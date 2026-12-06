@@ -177,6 +177,23 @@
 #define INK_MEMO_LOCATIONS_WORD_BITS ((size_t)64)
 
 /**
+ * The most keys of the memo locations of a program for each position
+ * (`INK_MEMO_MAX_KEYS`).
+ */
+#define INK_LOWERING_MAX_MEMO_KEYS UINT64_C(4294967295)
+
+/**
+ * The default of the most keys of the memo locations for each position
+ * of a program memoized so that `linear_time?` is true (a limit of
+ * compiling, to be in `nk_pattern_limits_t` with the compiler in C): 64
+ * bytes of the memo table for each byte of the string. A key is a bit
+ * for each position (see `MemoLocations.keys`).
+ */
+#define INK_LOWERING_DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR UINT64_C(512)
+
+#define INK_LOWERING_NEWLINE UINT32_C(0x0A)
+
+/**
  * A construction that the NFA does not have.
  *
  * The error code of `raise Automaton::Unsupported`.
@@ -273,6 +290,9 @@ typedef char ink_program_prefilter_loop_before_needle_check_t[INK_PREFILTER_LOOP
 
 // INK_PREFILTER_NO_BOUND is 4294967295 (tools/lib/kikyo/prelude.rbs).
 typedef char ink_program_prefilter_no_bound_check_t[INK_PREFILTER_NO_BOUND == 4294967295 ? 1 : -1];
+
+// sizeof(ink_nfa_state_t) is 16 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_program_nfa_state_size_check_t[sizeof(ink_nfa_state_t) == 16 ? 1 : -1];
 
 /**
  * The values of the C API of the case folding.
@@ -2945,6 +2965,264 @@ typedef struct {
 } ink_usize_to_bool_map_t;
 
 /**
+ * The opcodes of the instructions of a program, in the order of
+ * tools/lib/engine_insns.rb (those of `ink_opcode_t`).
+ */
+typedef enum {
+  INK_LOWERING_OPCODE_MATCH,
+  INK_LOWERING_OPCODE_FAIL,
+  INK_LOWERING_OPCODE_JUMP,
+  INK_LOWERING_OPCODE_PUSH,
+  INK_LOWERING_OPCODE_LOOP_SET,
+  INK_LOWERING_OPCODE_SPLIT_PEEK,
+  INK_LOWERING_OPCODE_LOOP_PEEK,
+  INK_LOWERING_OPCODE_MEMO,
+  INK_LOWERING_OPCODE_STR,
+  INK_LOWERING_OPCODE_SET,
+  INK_LOWERING_OPCODE_ANY,
+  INK_LOWERING_OPCODE_ANY_BUT_NEWLINE,
+  INK_LOWERING_OPCODE_GRAPHEME_CLUSTER,
+  INK_LOWERING_OPCODE_STR_FOLD,
+  INK_LOWERING_OPCODE_STR_BACK,
+  INK_LOWERING_OPCODE_SET_BACK,
+  INK_LOWERING_OPCODE_ANY_BACK,
+  INK_LOWERING_OPCODE_ANY_BUT_NEWLINE_BACK,
+  INK_LOWERING_OPCODE_GRAPHEME_CLUSTER_BACK,
+  INK_LOWERING_OPCODE_STR_FOLD_BACK,
+  INK_LOWERING_OPCODE_BEGIN_LINE,
+  INK_LOWERING_OPCODE_END_LINE,
+  INK_LOWERING_OPCODE_BEGIN_STRING,
+  INK_LOWERING_OPCODE_END_STRING,
+  INK_LOWERING_OPCODE_END_STRING_LOOSE,
+  INK_LOWERING_OPCODE_BEGIN_MATCHING,
+  INK_LOWERING_OPCODE_PEEK,
+  INK_LOWERING_OPCODE_WORD_BOUNDARY,
+  INK_LOWERING_OPCODE_NOT_WORD_BOUNDARY,
+  INK_LOWERING_OPCODE_GRAPHEME_BOUNDARY,
+  INK_LOWERING_OPCODE_NOT_GRAPHEME_BOUNDARY,
+  INK_LOWERING_OPCODE_CAPTURE_BEGIN,
+  INK_LOWERING_OPCODE_CAPTURE_END,
+  INK_LOWERING_OPCODE_CAPTURE_END_BACK,
+  INK_LOWERING_OPCODE_KEEP,
+  INK_LOWERING_OPCODE_BACK_REF,
+  INK_LOWERING_OPCODE_BACK_REF_BACK,
+  INK_LOWERING_OPCODE_BACK_REF_FOLD,
+  INK_LOWERING_OPCODE_BACK_REF_FOLD_BACK,
+  INK_LOWERING_OPCODE_JUMP_IF_SET,
+  INK_LOWERING_OPCODE_BACK_REF_LEVEL,
+  INK_LOWERING_OPCODE_BACK_REF_LEVEL_BACK,
+  INK_LOWERING_OPCODE_BACK_REF_LEVEL_FOLD,
+  INK_LOWERING_OPCODE_BACK_REF_LEVEL_FOLD_BACK,
+  INK_LOWERING_OPCODE_JUMP_IF_SET_LEVEL,
+  INK_LOWERING_OPCODE_REPEAT_INIT,
+  INK_LOWERING_OPCODE_REPEAT_GREEDY,
+  INK_LOWERING_OPCODE_REPEAT_LAZY,
+  INK_LOWERING_OPCODE_LOOP_ENTER,
+  INK_LOWERING_OPCODE_REPEAT_END,
+  INK_LOWERING_OPCODE_ATOMIC_BEGIN,
+  INK_LOWERING_OPCODE_ATOMIC_END,
+  INK_LOWERING_OPCODE_LOOK_BEGIN,
+  INK_LOWERING_OPCODE_LOOK_END,
+  INK_LOWERING_OPCODE_NEG_LOOK_BEGIN,
+  INK_LOWERING_OPCODE_NEG_LOOK_END,
+  INK_LOWERING_OPCODE_SHORTEST_MATCH_BEGIN,
+  INK_LOWERING_OPCODE_SHORTEST_MATCH_FROM,
+  INK_LOWERING_OPCODE_SHORTEST_MATCH_END,
+  INK_LOWERING_OPCODE_BEFORE_SHORTEST_MATCH,
+  INK_LOWERING_OPCODE_LOOP_BEFORE_SHORTEST_MATCH,
+  INK_LOWERING_OPCODE_CALL,
+  INK_LOWERING_OPCODE_RETURN,
+} ink_lowering_opcode_t;
+
+/**
+ * An instruction: its opcode and its three operands (0 for those that
+ * it does not have).
+ */
+typedef struct {
+  ink_lowering_opcode_t op;
+  uint32_t a;
+  uint32_t b;
+  uint32_t c;
+} ink_lowering_insn_t;
+
+/**
+ * Where a label is: at the beginning of a block, or of a stub (see
+ * `emit_stubs`).
+ */
+typedef enum {
+  INK_LOWERING_LABEL_KIND_BLOCK,
+  INK_LOWERING_LABEL_KIND_STUB,
+} ink_lowering_label_kind_t;
+
+/**
+ * A label: the beginning of the block or of the stub `index`.
+ */
+typedef struct {
+  ink_lowering_label_kind_t kind;
+  size_t index;
+} ink_lowering_label_t;
+
+/**
+ * An operand of an instruction that is a label, fixed when the label
+ * is placed: the instruction, the operand (1 to 3), and the label.
+ */
+typedef struct {
+  size_t insn;
+  size_t operand;
+  ink_lowering_label_t label;
+} ink_lowering_fixup_t;
+
+/**
+ * A stub of a choice: the block of the choice, and its branches, those
+ * of `targets` from `from`.
+ */
+typedef struct {
+  size_t block;
+  ink_usize_array_t* targets;
+  size_t from;
+} ink_lowering_stub_t;
+
+/**
+ * A greedy loop of a character (see `char_loops`): the instruction of
+ * its head and its operand, its iteration, and its exit.
+ */
+typedef struct {
+  ink_lowering_opcode_t op;
+  size_t operand;
+  size_t body;
+  size_t exit;
+} ink_lowering_char_loop_t;
+
+/**
+ * A memo location laid out and memoized: its instruction, and its
+ * block.
+ */
+typedef struct {
+  size_t pc;
+  size_t block;
+} ink_lowering_memoized_t;
+
+/**
+ * A memo location of the program (`ink_memo_location_t`): its
+ * instruction, its first dependency, the number of its dependencies,
+ * the instruction of the end of its lookaround (`nil` out of the
+ * lookarounds), and whether its record has the groups set.
+ */
+typedef struct {
+  size_t pc;
+  size_t dep_begin;
+  size_t num_deps;
+  size_t look_end;
+  bool captures;
+} ink_lowering_memo_location_t;
+
+/**
+ * An array of `ink_lowering_memo_location_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_lowering_memo_location_t* items;
+  size_t len;
+  size_t cap;
+} ink_lowering_memo_location_array_t;
+
+/**
+ * The memo locations of the program, their dependencies in a row, and
+ * whether the program is memoized so that `linear_time?` is true (see
+ * `memoization`).
+ */
+typedef struct {
+  ink_lowering_memo_location_array_t* locations;
+  ink_memo_locations_dep_array_t* deps;
+  bool linear;
+} ink_lowering_memoization_t;
+
+/**
+ * `ink_memo_locations_location_t` or none (`nil` of Ruby): its value if `present`.
+ */
+typedef struct {
+  bool present;
+  ink_memo_locations_location_t value;
+} ink_memo_locations_location_optional_t;
+
+/**
+ * An array of `ink_memo_locations_location_optional_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_memo_locations_location_optional_t* items;
+  size_t len;
+  size_t cap;
+} ink_memo_locations_location_optional_array_t;
+
+/**
+ * An array of `ink_lowering_memoized_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_lowering_memoized_t* items;
+  size_t len;
+  size_t cap;
+} ink_lowering_memoized_array_t;
+
+/**
+ * An array of `ink_lowering_insn_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_lowering_insn_t* items;
+  size_t len;
+  size_t cap;
+} ink_lowering_insn_array_t;
+
+/**
+ * An array of `ink_lowering_fixup_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_lowering_fixup_t* items;
+  size_t len;
+  size_t cap;
+} ink_lowering_fixup_array_t;
+
+/**
+ * An array of `ink_lowering_stub_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_lowering_stub_t* items;
+  size_t len;
+  size_t cap;
+} ink_lowering_stub_array_t;
+
+/**
+ * `ink_lowering_char_loop_t` or none (`nil` of Ruby): its value if `present`.
+ */
+typedef struct {
+  bool present;
+  ink_lowering_char_loop_t value;
+} ink_lowering_char_loop_optional_t;
+
+/**
+ * An array of `ink_lowering_char_loop_optional_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_lowering_char_loop_optional_t* items;
+  size_t len;
+  size_t cap;
+} ink_lowering_char_loop_optional_array_t;
+
+/**
+ * `ink_automaton_nfa_t` or none (`nil` of Ruby): its value if `present`.
+ */
+typedef struct {
+  bool present;
+  ink_automaton_nfa_t value;
+} ink_automaton_nfa_optional_t;
+
+/**
+ * `ink_automaton_absences_t` or none (`nil` of Ruby): its value if `present`.
+ */
+typedef struct {
+  bool present;
+  ink_automaton_absences_t value;
+} ink_automaton_absences_optional_t;
+
+/**
  * An array of `ink_class_set_reader_operation_t` (an Array of Ruby), in the arena of the compiler.
  */
 typedef struct {
@@ -3006,14 +3284,6 @@ typedef struct {
   size_t len;
   size_t cap;
 } ink_lengths_heap_item_array_t;
-
-/**
- * `ink_automaton_nfa_t` or none (`nil` of Ruby): its value if `present`.
- */
-typedef struct {
-  bool present;
-  ink_automaton_nfa_t value;
-} ink_automaton_nfa_optional_t;
 
 /**
  * `ink_automaton_absence_automata_t` or none (`nil` of Ruby): its value if `present`.
@@ -3094,14 +3364,6 @@ typedef struct {
   size_t len;
   size_t cap;
 } ink_memo_locations_group_word_array_array_t;
-
-/**
- * `ink_memo_locations_location_t` or none (`nil` of Ruby): its value if `present`.
- */
-typedef struct {
-  bool present;
-  ink_memo_locations_location_t value;
-} ink_memo_locations_location_optional_t;
 
 /**
  * An array of `ink_encoding_unfold_item_t` (an Array of Ruby), in the arena of the compiler.
@@ -3908,6 +4170,43 @@ typedef struct {
   ink_usize_optional_array_t* range_heads;
   ink_usize_array_array_t* successors;
 } ink_memo_locations_t;
+
+/**
+ * Lowers the IR to a program of the virtual machine: lays out the blocks,
+ * and assembles their operations and terminators into instructions.
+ *
+ * It is translated to C (tools/lib/kikyo/README.md), but the arguments of
+ * `Naraku::Program.new` that `lower` and `memo` make of its parts, which
+ * the C makes the program of (`ink_program_of`).
+ */
+typedef struct {
+  ink_ir_t* ir;
+  bool optimize;
+  uint64_t max_linear_keys;
+  size_t max_nfa_size;
+  ink_usize_to_bool_map_t* memo_places;
+  ink_memo_locations_location_optional_array_t* memo_deps;
+  bool memo_backward;
+  ink_lowering_memoized_array_t* memo;
+  size_t places;
+  size_t location;
+  ink_usize_optional_array_t* look_ends;
+  ink_lowering_insn_array_t* insns;
+  ink_lowering_fixup_array_t* fixups;
+  ink_usize_optional_array_t* block_starts;
+  ink_usize_array_t* stub_starts;
+  ink_lowering_stub_array_t* stubs;
+  bool nfa_too_large;
+  const nk_encoding_t* enc;
+  ink_first_bytes_t* first_bytes;
+  ink_lowering_char_loop_optional_array_t* char_loops;
+  ink_usize_optional_array_t* rotated;
+  ink_usize_array_t* layout;
+  ink_usize_optional_array_t* position;
+  ink_prefilter_fields_t prefilter;
+  ink_automaton_nfa_optional_t nfa;
+  ink_automaton_absences_optional_t absences;
+} ink_lowering_t;
 
 /**
  * The larger of `a` and `b` (`[a, b].max`).
@@ -5930,6 +6229,303 @@ static inline nk_error_t ink_memo_locations_dep_array_push(
     array->items = (ink_memo_locations_dep_t*)items;
   }
   array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t
+ink_lowering_memo_location_array_new(ink_compiler_t* compiler, ink_lowering_memo_location_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_lowering_memo_location_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_lowering_memo_location_array_t*)array;
+  **out_array = (ink_lowering_memo_location_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_lowering_memo_location_array_push(
+  ink_compiler_t* compiler,
+  ink_lowering_memo_location_array_t* array,
+  ink_lowering_memo_location_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err =
+      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_lowering_memo_location_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_lowering_memo_location_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t ink_memo_locations_location_optional_array_new(
+  ink_compiler_t* compiler,
+  ink_memo_locations_location_optional_array_t** out_array
+) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_memo_locations_location_optional_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_memo_locations_location_optional_array_t*)array;
+  **out_array = (ink_memo_locations_location_optional_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_memo_locations_location_optional_array_push(
+  ink_compiler_t* compiler,
+  ink_memo_locations_location_optional_array_t* array,
+  ink_memo_locations_location_optional_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err =
+      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_memo_locations_location_optional_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_memo_locations_location_optional_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline nk_error_t ink_memo_locations_location_optional_array_new_filled(
+  ink_compiler_t* compiler,
+  size_t len,
+  ink_memo_locations_location_optional_t item,
+  ink_memo_locations_location_optional_array_t** out_array
+) {
+  nk_error_t err = ink_memo_locations_location_optional_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (len > 0) {
+    void* items = NULL;
+    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_memo_locations_location_optional_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (ink_memo_locations_location_optional_t*)items;
+  }
+  for (size_t i = 0; i < len; i++) {
+    (*out_array)->items[i] = item;
+  }
+  (*out_array)->len = len;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t
+ink_lowering_memoized_array_new(ink_compiler_t* compiler, ink_lowering_memoized_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_lowering_memoized_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_lowering_memoized_array_t*)array;
+  **out_array = (ink_lowering_memoized_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_lowering_memoized_array_push(
+  ink_compiler_t* compiler,
+  ink_lowering_memoized_array_t* array,
+  ink_lowering_memoized_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_lowering_memoized_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_lowering_memoized_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t ink_lowering_insn_array_new(ink_compiler_t* compiler, ink_lowering_insn_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_lowering_insn_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_lowering_insn_array_t*)array;
+  **out_array = (ink_lowering_insn_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t
+ink_lowering_insn_array_push(ink_compiler_t* compiler, ink_lowering_insn_array_t* array, ink_lowering_insn_t item) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_lowering_insn_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_lowering_insn_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t
+ink_lowering_fixup_array_new(ink_compiler_t* compiler, ink_lowering_fixup_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_lowering_fixup_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_lowering_fixup_array_t*)array;
+  **out_array = (ink_lowering_fixup_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t
+ink_lowering_fixup_array_push(ink_compiler_t* compiler, ink_lowering_fixup_array_t* array, ink_lowering_fixup_t item) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_lowering_fixup_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_lowering_fixup_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t ink_lowering_stub_array_new(ink_compiler_t* compiler, ink_lowering_stub_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_lowering_stub_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_lowering_stub_array_t*)array;
+  **out_array = (ink_lowering_stub_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t
+ink_lowering_stub_array_push(ink_compiler_t* compiler, ink_lowering_stub_array_t* array, ink_lowering_stub_t item) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_lowering_stub_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_lowering_stub_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t ink_lowering_char_loop_optional_array_new(
+  ink_compiler_t* compiler,
+  ink_lowering_char_loop_optional_array_t** out_array
+) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_lowering_char_loop_optional_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_lowering_char_loop_optional_array_t*)array;
+  **out_array = (ink_lowering_char_loop_optional_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_lowering_char_loop_optional_array_push(
+  ink_compiler_t* compiler,
+  ink_lowering_char_loop_optional_array_t* array,
+  ink_lowering_char_loop_optional_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err =
+      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_lowering_char_loop_optional_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_lowering_char_loop_optional_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline nk_error_t ink_lowering_char_loop_optional_array_new_filled(
+  ink_compiler_t* compiler,
+  size_t len,
+  ink_lowering_char_loop_optional_t item,
+  ink_lowering_char_loop_optional_array_t** out_array
+) {
+  nk_error_t err = ink_lowering_char_loop_optional_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (len > 0) {
+    void* items = NULL;
+    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_lowering_char_loop_optional_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (ink_lowering_char_loop_optional_t*)items;
+  }
+  for (size_t i = 0; i < len; i++) {
+    (*out_array)->items[i] = item;
+  }
+  (*out_array)->len = len;
   return NK_SUCCESS;
 }
 
@@ -8783,6 +9379,13 @@ ink_usize_to_bool_map_put(ink_compiler_t* compiler, ink_usize_to_bool_map_t* map
 }
 
 /**
+ * Whether `table` has `key` (`map.key?(key)`).
+ */
+static inline bool ink_usize_to_bool_map_include(const ink_usize_to_bool_map_t* table, size_t key) {
+  return ink_usize_to_bool_map_index(table, key) < table->len;
+}
+
+/**
  * Makes an empty Hash (`{}`).
  */
 static inline nk_error_t ink_usize_to_memo_locations_location_map_new(
@@ -10438,5 +11041,40 @@ nk_error_t ink_memo_locations_locations(
  * matching may reach it before the position where it began.
  */
 bool ink_memo_locations_backward(ink_memo_locations_t* self, ink_usize_to_memo_locations_location_map_t* locations);
+
+nk_error_t ink_lowering_init(
+  ink_compiler_t* compiler,
+  ink_lowering_t* self,
+  ink_ir_t* ir,
+  uint64_t max_linear_keys,
+  size_t max_nfa_size,
+  bool optimize
+);
+
+/**
+ * Whether the program of the last `lower` has no NFA because it would be
+ * larger than its limit (see `Automaton#too_large?`).
+ */
+bool ink_lowering_nfa_too_large(ink_lowering_t* self);
+
+/**
+ * The prefilter that rules nothing out (see `Prefilter.of`).
+ */
+ink_prefilter_fields_t ink_lowering_no_prefilter(void);
+
+/**
+ * Lowers the IR for `enc` (`lower` gives the parts as the arguments of
+ * `Naraku::Program.new`): lays out the blocks, emits their instructions
+ * and those of the stubs, fixes the labels, and makes the prefilter, the
+ * NFA, and the automata of the absence operators.
+ */
+nk_error_t ink_lowering_lower_program(ink_compiler_t* compiler, ink_lowering_t* self, const nk_encoding_t* enc);
+
+/**
+ * The memo locations of the program, their dependencies, and whether it
+ * is memoized so that `linear_time?` is true (see `memo`).
+ */
+nk_error_t
+ink_lowering_memoization(ink_compiler_t* compiler, ink_lowering_t* self, ink_lowering_memoization_t* out_result);
 
 #endif  // NARAKU_INTERNAL_COMPILER_H

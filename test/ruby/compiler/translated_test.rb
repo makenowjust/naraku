@@ -17,8 +17,8 @@ require_relative '../../../rakelib/translated_files'
 # calls in them to expand and the first of a recursion at the same position,
 # their rewrites, the IRs of the patterns (by the calls of their methods that
 # the compiler makes), the alphabets of their automata, the first bytes of
-# their blocks, the lengths of their paths, their automata, and their memo
-# locations.
+# their blocks, the lengths of their paths, their automata, their memo
+# locations, and the programs lowered of them.
 #
 # The C checks its assertions (the extension of the tests is built with them),
 # and the Ruby checks the same and more (tools/lib/kikyo/ruby_checks.rb) while
@@ -255,6 +255,11 @@ class TranslatedCompilerTest < Minitest::Test
                      '[ab]', '[éa]', '\p{Lu}', '(?i:ss)', '(?i:k)', '[\q{ab|cde}]', '^', '\A', '\G', '$', '\z', '\Z', '\b',
                      '\K', '\1'].freeze
 
+  # The execution settings that the compiler reads, written at the head of
+  # some of the patterns of `test_lowerings_of_the_trees`: an NFA larger than
+  # the limit is an error with `(**no_backtrack)` too.
+  SETTINGS_PREFIXES = ['(**no_backtrack)', '(**must_be_memoizable)', '(**max_nfa_size=1600)(**no_backtrack)'].freeze
+
   # The methods of an IR that return nothing (whose values in Ruby are those
   # of their last expressions).
   IR_VOID_METHODS = %i[add_op terminate num_atomics= num_looks= num_shortest_matches= num_captures=
@@ -424,6 +429,41 @@ class TranslatedCompilerTest < Minitest::Test
     end
     assert_operator builds[:ir], :>, 3000, builds.inspect
     assert_operator builds[:error], :>, 200, builds.inspect
+  end
+
+  # The arguments of `Naraku::Program.new` (but the encoding) of the
+  # Lowering in C of the IR of the Builder in C (with the program of them,
+  # which checks them) and of the Lowering in Ruby, with the optimizations
+  # and without, of the trees of the patterns of `parser_patterns` that the
+  # builder takes; and the errors of the program in C (`ink_program_of`) and
+  # of the compiler in Ruby of some of them with the execution settings that
+  # the compiler reads.
+  def test_lowerings_of_the_trees
+    lowerings = Hash.new(0)
+    patterns = parser_patterns
+    patterns.each do |bytes, enc, options|
+      parser = Naraku::Parser.new(enc, bytes, **options)
+      root = parser.parse
+    rescue Naraku::ParseError
+      next
+    else
+      tree, = Tree.of(root)
+      [true, false].each do |optimize|
+        lowerings[check_lowering([bytes, enc, options], parser, tree, optimize)] += 1
+      end
+    end
+    patterns.each_slice(25).map(&:first).product(SETTINGS_PREFIXES).each do |(source, enc, options), prefix|
+      bytes = prefix.b + source
+      parser = Naraku::Parser.new(enc, bytes, **options)
+      root = parser.parse
+    rescue Naraku::ParseError
+      next
+    else
+      [true, false].each { |optimize| lowerings[check_settings([bytes, enc, options], parser, root, optimize)] += 1 }
+    end
+    assert_operator lowerings[:program], :>, 3000, lowerings.inspect
+    assert_operator lowerings[:settings_met], :>, 100, lowerings.inspect
+    assert_operator lowerings[:settings_error], :>, 100, lowerings.inspect
   end
 
   # The patterns of the test cases of the specification, of the generator of
@@ -1052,6 +1092,50 @@ class TranslatedCompilerTest < Minitest::Test
     end
     assert_equal [ir_state(ir), ir.shortest_match_contents], C.build(parser, enc, optimize), message
     :ir
+  end
+
+  # Compares the arguments of `Naraku::Program.new` of the Lowering in C of a
+  # pattern with those of the Lowering in Ruby of its tree `tree` (of the
+  # parser `parser` of it), and returns `:program`, or `:error` for an error
+  # of the builder (which `check_build` compares).
+  def check_lowering(pattern, parser, tree, optimize)
+    bytes, enc, options = pattern
+    message = [bytes, enc.name, options, optimize].inspect
+    begin
+      ir = Builder.new(tree, enc, optimize).build_pattern(parser.num_capture_groups)
+    rescue Naraku::Compiler::PatternError
+      return :error
+    end
+    max_nfa_size = parser.limits.fetch(:max_nfa_size)
+    args = Naraku::Compiler::Lowering.new(ir, optimize:, max_nfa_size:).lower(enc).drop(1)
+    assert_equal args, C.lower(Naraku::Parser.new(enc, bytes, **options), enc, optimize), message
+    :program
+  end
+
+  # Compares the error of the program in C of a pattern (`C.program_of`) with
+  # that of the compiler in Ruby of its tree `root` (of the parser `parser`
+  # of it), or that there is none, and returns `:settings_error` or
+  # `:settings_met`.
+  def check_settings(pattern, parser, root, optimize)
+    bytes, enc, options = pattern
+    message = [bytes, enc.name, options, optimize].inspect
+    begin
+      Naraku::Compiler.compile(parser, root, enc, optimize:)
+      error = nil
+    rescue Naraku::ParseError => e
+      error = [e.error_code, e.offset, e.length]
+    end
+    begin
+      c_error = C.program_of(Naraku::Parser.new(enc, bytes, **options), enc, optimize)
+    rescue Naraku::Compiler::PatternError => e
+      c_error = [e.code, e.offset, e.length]
+    end
+    if error.nil?
+      assert_nil c_error, message
+      return :settings_met
+    end
+    assert_equal error, c_error, message
+    :settings_error
   end
 
   # Random options of the parser for the random classes.

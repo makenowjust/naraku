@@ -26,6 +26,7 @@ module CompilerTranslation
     lib/naraku/compiler/automaton.rb
     lib/naraku/compiler/prefilter.rb
     lib/naraku/compiler/memo_locations.rb
+    lib/naraku/compiler/lowering.rb
   ].freeze
 
   # The header of their C; the source of each is in src/compiler/generated.

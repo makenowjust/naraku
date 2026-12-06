@@ -106,7 +106,8 @@ module Kikyo
     # an index never is (a value of `usize` is asserted to be another); `nil`
     # of a union has the tag `:none`; a tuple or a Struct is in a struct
     # with whether it is there (`present` and `value`); and `nil` of an Array,
-    # a String, a Hash or a Set is `NULL`, which their pointers never are. An
+    # a String, a Hash, a Set or an instance is `NULL`, which their pointers
+    # never are. An
     # integer of 64 bits but `usize` has no value left for `nil`, and no `T?`.
     Optional = Data.define(:inner) do
       def to_s = "#{inner}?"
@@ -212,13 +213,13 @@ module Kikyo
       end
     end
 
-    # The types whose `nil` is `NULL`: the Arrays, the Strings, the Hashes and
-    # the Sets.
-    POINTERS = [Array, Str, Map, Set].freeze
+    # The types whose `nil` is `NULL`: the Arrays, the Strings, the Hashes,
+    # the Sets and the instances of the translated classes.
+    POINTERS = [Array, Str, Map, Set, Instance].freeze
 
     # The types of `T?`: the integers (of 32 bits or less, and `usize`), the
-    # unions, the tuples, the Structs, the Arrays, the Strings, the Hashes and
-    # the Sets.
+    # unions, the tuples, the Structs, the Arrays, the Strings, the Hashes, the
+    # Sets and the instances.
     def self.optional_of?(type)
       return !type.wide? || type == USIZE if type.is_a?(Int)
 

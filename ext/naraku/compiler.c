@@ -1981,6 +1981,272 @@ static VALUE compiler_c_s_prefilter(VALUE self, VALUE calls, VALUE enc) {
   return with_compiler(prefilter_body, &call);
 }
 
+// The states of an NFA of a program, each the kind, the argument, the next
+// state and the other one in a row.
+static VALUE program_nfa_states_to_ruby(const ink_nfa_t* nfa) {
+  VALUE ary = rb_ary_new_capa((long)(4 * nfa->num_states));
+  for (size_t i = 0; i < nfa->num_states; i++) {
+    const ink_nfa_state_t* state = &nfa->states[i];
+    rb_ary_push(ary, UINT2NUM(state->op));
+    rb_ary_push(ary, UINT2NUM(state->arg));
+    rb_ary_push(ary, UINT2NUM(state->next));
+    rb_ary_push(ary, UINT2NUM(state->alt));
+  }
+  return ary;
+}
+
+// The alphabet of a program, `[num_classes, invalid, end, final_newline,
+// ranges]`, or nil for none.
+static VALUE program_alphabet_to_ruby(const ink_alphabet_t* alphabet) {
+  if (alphabet->num_classes == 0) {
+    return Qnil;
+  }
+  VALUE ranges = rb_ary_new_capa((long)(3 * alphabet->num_ranges));
+  for (size_t i = 0; i < 3 * alphabet->num_ranges; i++) {
+    rb_ary_push(ranges, UINT2NUM(alphabet->ranges[i]));
+  }
+  VALUE values[] = {
+    UINT2NUM(alphabet->num_classes),
+    UINT2NUM(alphabet->invalid),
+    UINT2NUM(alphabet->end),
+    UINT2NUM(alphabet->final_newline),
+    ranges,
+  };
+  return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
+}
+
+// The memo locations of a program as `Naraku::Program.new` takes them:
+// `[locations, deps, linear, backward, absences]`.
+static VALUE program_memo_to_ruby(const ink_program_desc_t* desc) {
+  VALUE locations = rb_ary_new_capa((long)(5 * desc->num_memo_locations));
+  for (size_t i = 0; i < desc->num_memo_locations; i++) {
+    const ink_memo_location_t* location = &desc->memo_locations[i];
+    rb_ary_push(locations, UINT2NUM(location->pc));
+    rb_ary_push(locations, UINT2NUM(location->dep_begin));
+    rb_ary_push(locations, UINT2NUM(location->num_deps));
+    rb_ary_push(locations, location->look_end == INK_NO_MEMO ? Qnil : UINT2NUM(location->look_end));
+    rb_ary_push(locations, NK_RBOOL(location->look_captures));
+  }
+  VALUE deps = rb_ary_new_capa((long)(3 * desc->num_memo_deps));
+  for (size_t i = 0; i < desc->num_memo_deps; i++) {
+    rb_ary_push(deps, UINT2NUM(desc->memo_deps[i].kind));
+    rb_ary_push(deps, UINT2NUM(desc->memo_deps[i].index));
+    rb_ary_push(deps, UINT2NUM(desc->memo_deps[i].radix));
+  }
+  VALUE absences = Qnil;
+  if (desc->absences != NULL) {
+    VALUE fields = rb_ary_new_capa((long)(3 * desc->num_shortest_matches));
+    for (size_t i = 0; i < desc->num_shortest_matches; i++) {
+      rb_ary_push(fields, UINT2NUM(desc->absences[i].flags));
+      rb_ary_push(fields, UINT2NUM(desc->absences[i].search));
+      rb_ary_push(fields, UINT2NUM(desc->absences[i].start));
+    }
+    VALUE values[] = {
+      fields,
+      program_nfa_states_to_ruby(&desc->absences_nfa),
+      program_nfa_states_to_ruby(&desc->absences_reverse_nfa),
+      program_alphabet_to_ruby(&desc->absences_alphabet),
+    };
+    absences = rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
+  }
+  VALUE values[] = {locations, deps, NK_RBOOL(desc->memo_linear), NK_RBOOL(desc->memo_backward), absences};
+  return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
+}
+
+// The description of a program as the arguments of `Naraku::Program.new`
+// after the encoding (see `Lowering#lower`).
+static VALUE program_desc_to_ruby(const ink_program_desc_t* desc) {
+  VALUE insns = rb_ary_new_capa((long)(4 * desc->num_insns));
+  for (size_t i = 0; i < desc->num_insns; i++) {
+    rb_ary_push(insns, UINT2NUM(desc->insns[i].op));
+    for (size_t j = 0; j < 3; j++) {
+      rb_ary_push(insns, UINT2NUM(desc->insns[i].args[j]));
+    }
+  }
+  VALUE strs = rb_ary_new_capa((long)desc->num_strs);
+  for (size_t i = 0; i < desc->num_strs; i++) {
+    rb_ary_push(strs, rb_str_new((const char*)desc->strs[i].bytes, (long)desc->strs[i].len));
+  }
+  VALUE fold_strs = rb_ary_new_capa((long)desc->num_fold_strs);
+  for (size_t i = 0; i < desc->num_fold_strs; i++) {
+    VALUE codes = rb_ary_new_capa((long)desc->fold_strs[i].len);
+    for (size_t j = 0; j < desc->fold_strs[i].len; j++) {
+      rb_ary_push(codes, UINT2NUM(desc->fold_strs[i].codes[j]));
+    }
+    rb_ary_push(fold_strs, codes);
+  }
+  VALUE folds = rb_ary_new_capa((long)desc->num_folds);
+  for (size_t i = 0; i < desc->num_folds; i++) {
+    const ink_fold_t* fold = &desc->folds[i];
+    rb_ary_push(
+      folds,
+      rb_ary_new_from_args(3, INT2NUM(fold->mode), INT2NUM(fold->case_fold.mode), INT2NUM(fold->case_fold.locale))
+    );
+  }
+  VALUE sets = rb_ary_new_capa((long)desc->num_sets);
+  for (size_t i = 0; i < desc->num_sets; i++) {
+    VALUE ranges = rb_ary_new_capa((long)(2 * desc->sets[i].num_ranges));
+    for (size_t j = 0; j < 2 * desc->sets[i].num_ranges; j++) {
+      rb_ary_push(ranges, UINT2NUM(desc->sets[i].ranges[j]));
+    }
+    rb_ary_push(sets, ranges);
+  }
+  VALUE group_lists = rb_ary_new_capa((long)desc->num_group_lists);
+  for (size_t i = 0; i < desc->num_group_lists; i++) {
+    VALUE nums = rb_ary_new_capa((long)desc->group_lists[i].len);
+    for (size_t j = 0; j < desc->group_lists[i].len; j++) {
+      rb_ary_push(nums, UINT2NUM(desc->group_lists[i].nums[j]));
+    }
+    rb_ary_push(group_lists, nums);
+  }
+  VALUE repeats = rb_ary_new_capa((long)(3 * desc->num_repeats));
+  for (size_t i = 0; i < desc->num_repeats; i++) {
+    const ink_repeat_t* repeat = &desc->repeats[i];
+    rb_ary_push(repeats, UINT2NUM(repeat->min));
+    rb_ary_push(repeats, repeat->max == INK_REPEAT_INFINITE ? Qnil : ULL2NUM(repeat->max));
+    rb_ary_push(repeats, NK_RBOOL(repeat->checks_empty));
+  }
+  const ink_prefilter_t* pf = &desc->prefilter;
+  VALUE prefilter[] = {
+    UINT2NUM(pf->kind),
+    UINT2NUM(pf->str),
+    UINT2NUM(pf->offset),
+    UINT2NUM(pf->offset2),
+    UINT2NUM(pf->min_distance),
+    UINT2NUM(pf->max_distance),
+    UINT2NUM(pf->flags),
+    UINT2NUM(pf->head),
+    UINT2NUM(pf->min_len),
+    UINT2NUM(pf->max_to_end),
+  };
+  VALUE nfa = Qnil;
+  if (desc->nfa.num_states > 0) {
+    VALUE values[] = {
+      program_nfa_states_to_ruby(&desc->nfa),
+      UINT2NUM(desc->nfa.start),
+      UINT2NUM(desc->nfa.search_start),
+      program_nfa_states_to_ruby(&desc->reverse_nfa),
+      UINT2NUM(desc->reverse_nfa.start),
+      program_alphabet_to_ruby(&desc->alphabet),
+    };
+    nfa = rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
+  }
+  VALUE values[] = {
+    insns,
+    strs,
+    fold_strs,
+    folds,
+    sets,
+    group_lists,
+    repeats,
+    SIZET2NUM(desc->num_atomics),
+    SIZET2NUM(desc->num_looks),
+    SIZET2NUM(desc->num_shortest_matches),
+    SIZET2NUM(desc->num_captures),
+    program_memo_to_ruby(desc),
+    rb_ary_new_from_values((long)(sizeof(prefilter) / sizeof(prefilter[0])), prefilter),
+    nfa,
+  };
+  return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
+}
+
+// The IR of the Builder in C of the tree of the parser of C, for the
+// encoding (`call.args[0]`), with the optimizations or not
+// (`call.args[1]`), and the options of its lowering (with the limit of the
+// NFA of the parser).
+static ink_ir_t* lowered_ir(parsed_call_t* parsed, ink_lowering_options_t* out_options) {
+  ink_compiler_t* compiler = &parsed->call.compiler;
+  ink_tree_t* tree;
+  check(compiler, ink_tree_of(compiler, parsed->parser, parsed->root, &tree));
+  ink_builder_t builder;
+  const nk_encoding_t* enc = naraku_encoding_get(parsed->call.args[0]);
+  bool optimize = RTEST(parsed->call.args[1]);
+  check(compiler, ink_builder_init(compiler, &builder, tree, enc, optimize));
+  ink_ir_t* ir;
+  check(compiler, ink_builder_build_pattern(compiler, &builder, parsed->parser->num_capture_groups, &ir));
+  *out_options = (ink_lowering_options_t){
+    .optimize = optimize,
+    .max_nfa_size = parsed->parser->limits.max_nfa_size,
+    .max_linear_memo_keys_per_char = INK_LOWERING_DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR,
+  };
+  return ir;
+}
+
+static VALUE lower_body(VALUE arg) {
+  parsed_call_t* parsed = (parsed_call_t*)arg;
+  ink_compiler_t* compiler = &parsed->call.compiler;
+  ink_lowering_options_t options;
+  ink_ir_t* ir = lowered_ir(parsed, &options);
+  const nk_encoding_t* enc = naraku_encoding_get(parsed->call.args[0]);
+  ink_program_desc_t desc;
+  ink_lowering_t* lowering;
+  check(compiler, ink_lower(compiler, ir, enc, &options, &desc, &lowering));
+  ink_program_t* prog;
+  check(compiler, ink_program_new(enc, &desc, &prog));
+  ink_program_free(prog);
+  return program_desc_to_ruby(&desc);
+}
+
+static VALUE lower_parsed(const nk_parser_t* parser, const nk_node_t* root, VALUE arg) {
+  const VALUE* args = (const VALUE*)arg;
+  parsed_call_t parsed = {.call = {.args = {args[0], args[1]}}, .parser = parser, .root = root};
+  return with_compiler(lower_body, &parsed.call);
+}
+
+// The arguments of `Naraku::Program.new` after the encoding (as
+// `Lowering#lower` makes them) of the description of the program that the
+// Lowering in C makes (`ink_lower`) of the IR of the Builder in C, of the
+// pattern of `parser` (a `Naraku::Parser` not parsed yet), which it parses in
+// C, for `enc`, with the optimizations if `optimize`, and with the limit of
+// the NFA of the parser; the program of the description is made (and
+// freed), which checks it. Raises `Naraku::Compiler::PatternError` for an
+// error of the pattern.
+static VALUE compiler_c_s_lower(VALUE self, VALUE parser, VALUE enc, VALUE optimize) {
+  VALUE args[2] = {enc, optimize};
+  return naraku_parser_with_c_tree(parser, lower_parsed, (VALUE)args);
+}
+
+static VALUE program_of_body(VALUE arg) {
+  parsed_call_t* parsed = (parsed_call_t*)arg;
+  ink_compiler_t* compiler = &parsed->call.compiler;
+  ink_lowering_options_t options;
+  ink_ir_t* ir = lowered_ir(parsed, &options);
+  const nk_encoding_t* enc = naraku_encoding_get(parsed->call.args[0]);
+  uint32_t written = parsed->parser->execution_settings.written;
+  ink_program_settings_t settings = {
+    .no_backtrack = (written & NK_EXECUTION_SETTING_NO_BACKTRACK) != 0,
+    .must_be_memoizable = (written & NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE) != 0,
+    .pattern_length = (size_t)(parsed->parser->pattern_bytes_end - parsed->parser->pattern_bytes_begin),
+  };
+  ink_program_t* prog;
+  nk_error_t err = ink_program_of(compiler, ir, enc, &options, &settings, &prog);
+  if (err == NK_SUCCESS) {
+    ink_program_free(prog);
+    return Qnil;
+  }
+  if (nk_error_category(err) != NK_ERROR_CATEGORY_PATTERN && nk_error_category(err) != NK_ERROR_CATEGORY_LIMIT) {
+    raise_compiler_error(compiler, err);
+  }
+  return rb_ary_new_from_args(3, INT2FIX(err), SIZET2NUM(compiler->error_offset), SIZET2NUM(compiler->error_length));
+}
+
+static VALUE program_of_parsed(const nk_parser_t* parser, const nk_node_t* root, VALUE arg) {
+  const VALUE* args = (const VALUE*)arg;
+  parsed_call_t parsed = {.call = {.args = {args[0], args[1]}}, .parser = parser, .root = root};
+  return with_compiler(program_of_body, &parsed.call);
+}
+
+// The program in C (`ink_program_of`) of the IR of the Builder in C of the
+// pattern of `parser` (a `Naraku::Parser` not parsed yet), which it parses in
+// C, for `enc`, with the optimizations if `optimize`, with the execution
+// settings written at its head that the compiler reads: nil if it is made
+// (and freed), or `[error_code, offset, length]` of an error of the pattern
+// or of a limit.
+static VALUE compiler_c_s_program_of(VALUE self, VALUE parser, VALUE enc, VALUE optimize) {
+  VALUE args[2] = {enc, optimize};
+  return naraku_parser_with_c_tree(parser, program_of_parsed, (VALUE)args);
+}
+
 void Init_naraku_compiler(void) {
   /* :nodoc: */
   VALUE module = rb_define_module_under(rb_mNaraku, "CompilerC");
@@ -2009,4 +2275,6 @@ void Init_naraku_compiler(void) {
   rb_define_singleton_method(module, "memo_locations", compiler_c_s_memo_locations, 1);
   rb_define_singleton_method(module, "memo_keys", compiler_c_s_memo_keys, 3);
   rb_define_singleton_method(module, "prefilter", compiler_c_s_prefilter, 2);
+  rb_define_singleton_method(module, "lower", compiler_c_s_lower, 3);
+  rb_define_singleton_method(module, "program_of", compiler_c_s_program_of, 3);
 }

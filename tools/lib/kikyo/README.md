@@ -90,7 +90,7 @@ is found from the modules in it, as a constant.
 | a Struct, a Data | Struct, Data | a struct, by value (`ink_class_set_node_t`; the fields of a Data are not written) |
 | a set of bits (`%a{bits: N} type T = Integer`) | an Integer from 0 below `1 << N` | a struct of the words of its bits, by value (`ink_first_bytes_byte_set_t`; see [Sets of bits](#sets-of-bits)) |
 | a union of classes of Data | a value of one of them | a struct of the tag of its class and a union of their structs, by value (`ink_ir_term_t`; see [Unions and nil](#unions-and-nil)) |
-| `T?` (`T` an integer of 32 bits or less, `usize`, a union, a tuple, a Struct, an Array, a String, a Hash or a Set) | a value or `nil` | an integer of 64 bits for an integer of 32 bits or less (`uint64_t` of `u32?`), `nil` being its largest value; `size_t` for `usize?`, `nil` being `SIZE_MAX`; `T` for a union, `nil` being the tag `NONE`; a struct of `present` and `value` for a tuple or a Struct (`ink_code_range_optional_t`); the pointer of an Array, a String, a Hash or a Set, `nil` being `NULL` |
+| `T?` (`T` an integer of 32 bits or less, `usize`, a union, a tuple, a Struct, an Array, a String, a Hash, a Set or an instance) | a value or `nil` | an integer of 64 bits for an integer of 32 bits or less (`uint64_t` of `u32?`), `nil` being its largest value; `size_t` for `usize?`, `nil` being `SIZE_MAX`; `T` for a union, `nil` being the tag `NONE`; a struct of `present` and `value` for a tuple or a Struct (`ink_code_range_optional_t`); the pointer of an Array, a String, a Hash, a Set or an instance, `nil` being `NULL` |
 | `Array[T]` | Array | a pointer to `{T* items; size_t len; size_t cap;}` in the arena (`ink_u32_array_t*`) |
 | `Hash[K, V]`, `Set[T]` | Hash, Set | a pointer to their entries and their hash table in the arena (`ink_u32_to_u32_array_map_t*`, `ink_u32_set_t*`; see [Hashes and Sets](#hashes-and-sets)) |
 | a class | its instance | a struct of its instance variables, which `self` points to (`ink_class_set_t`) |
@@ -340,8 +340,9 @@ or an index never is: a value of `usize` is asserted not to be it where it
 becomes one of `usize?`. An integer of 64 bits but `usize` has no value left
 for `nil`, and no `T?`. `nil` of a union has the tag `NONE`, `T?` of a
 tuple or a Struct is a struct of whether it is there (`present`) and the value
-(`value`), and `nil` of an Array, a String, a Hash or a Set is `NULL`, which
-their pointers to the arena never are (`x.nil?` is `x == NULL`).
+(`value`), and `nil` of an Array, a String, a Hash, a Set or an instance of a
+translated class (`FirstBytes?`) is `NULL`, which their pointers to the arena
+never are (`x.nil?` is `x == NULL`).
 
 A method of `T?` that ends with an `if` without `else`, or a `case` without
 `else` whose arms do not cover its subject, gives `nil` where no branch is
@@ -423,7 +424,7 @@ them, in `module Naraku`:
 | `def self.from_ext: (u32 mode, u32 locale) -> CaseFold` (a singleton method) | `nk_case_fold_t ink_case_fold_from_ext(uint32_t mode, uint32_t locale)`, without `self` |
 | `def to_ext: () -> ext` (a method of a struct of the prelude) | `ink_case_fold_ext_t ink_case_fold_to_ext(nk_case_fold_t self)`, on the value |
 | `%a{c: const nk_encoding_t*} class Encoding` | a pointer of C, which the translated methods only pass on |
-| `%a{c: NK_MAX_FOLD_LEN} MAX_FOLD_LEN: 3` | a macro of C, whose value is the literal type (the header checks that the macro has it); the properties of the character types and of the POSIX brackets (`%a{c: NK_CHAR_PROP_ALPHA} CHAR_PROP_ALPHA: 1`, ...) too, which the extension defines in Ruby, and the kinds, the flags and `PREFILTER_NO_BOUND` of the prefilters of `Naraku::Program` (`%a{c: const ink_program_t*} class Program`, `%a{c: INK_PREFILTER_HEAD} PREFILTER_HEAD: 1`, ...) |
+| `%a{c: NK_MAX_FOLD_LEN} MAX_FOLD_LEN: 3` | a macro of C, whose value is the literal type (the header checks that the macro has it); the properties of the character types and of the POSIX brackets (`%a{c: NK_CHAR_PROP_ALPHA} CHAR_PROP_ALPHA: 1`, ...) too, which the extension defines in Ruby, and the kinds, the flags and `PREFILTER_NO_BOUND` of the prefilters of `Naraku::Program` (`%a{c: const ink_program_t*} class Program`, `%a{c: INK_PREFILTER_HEAD} PREFILTER_HEAD: 1`, ...) and the size of a state of its NFA (`%a{c: sizeof(ink_nfa_state_t)} NFA_STATE_SIZE: 16`) |
 | `%a{fallible} def fold: (u32 code, CaseFold case_fold, mode: charset_mode) -> Array[u32]` | `nk_error_t ink_encoding_fold(ink_compiler_t* compiler, const nk_encoding_t* self, uint32_t code, nk_case_fold_t case_fold, nk_charset_mode_t mode, ink_u32_array_t** out_result)` |
 | `%a{fallible} def encode_with_status: (u32 code) -> encoded` (`encoded` a tuple of `encode_status`, an enum of `nk_encode_status_t`, and a String) | `nk_error_t ink_encoding_encode_with_status(..., uint32_t code, ink_encoding_encoded_t* out_result)`: the status and the bytes of `nk_scheme_encode` (none where the code is not encoded, in Ruby too) |
 | `def next_char: (String bytes, usize offset) -> next_char` (`next_char` a tuple of `char_status`, an enum of `nk_char_status_t`, and integers) | `ink_encoding_next_char_t ink_encoding_next_char(const nk_encoding_t* self, ink_u8_array_t* bytes, size_t offset)`: the character of `nk_scheme_next` at the byte `offset` (before the end of the bytes) |
@@ -661,7 +662,7 @@ have yet, and the modules and the C it depends on.
 | `automaton.rb` | translated | IR, Alphabet, the encoding (`next_char`, `fold`, `unfold`) |
 | `prefilter.rb` | translated (a module, `Prefilter.of`: the class `Prefilter` would have the names of the prefilter of the engine, `ink_prefilter_t`) | IR, Lengths, FirstBytes, the program (its constants of the prefilter in the prelude) |
 | `memo_locations.rb` | translated | IR |
-| `lowering.rb` (466) | `emit` of an operation with the values of its fields as the operands (`to_h.values`); `pack` | MemoLocations, FirstBytes, Prefilter, Automaton |
+| `lowering.rb` | translated (but the arguments of `Naraku::Program.new` that `lower` and `memo` make of its parts, which the C makes a program of by hand, `ink_program_of`) | MemoLocations, FirstBytes, Prefilter, Automaton, the program (the size of a state of its NFA in the prelude) |
 | `tree_rewrites.rb` | translated | the tree, Nullable, CharSets, the encoding (`ascii_compatible?`, `next_char`) |
 | `builder.rb` | translated (a stack of tasks in place of the recursion and of the lambdas) | the tree, Nullable, TreeRewrites, InlinedCalls, RecursionAtSamePosition, Names, CharSets, ClassSet, CaseFolds, IR, the encoding (`unicode?`, `encode_with_status`, `next_char`) |
 
@@ -755,7 +756,18 @@ The order, from the leaves, with what Kikyo needs for each batch:
    sequences of a set as arrays of their nodes; a value of a class of a
    union where one of the union goes; the writers of the attributes of an
    instance; the methods of a struct of the prelude, `CaseFold#to_ext`;
-   `negative?`) and Lowering (with its memo).
+   `negative?`) and Lowering (done: with its memo; the instructions as
+   tuples of an opcode, an enum in the order of the instructions of the
+   engine, which the C of the program checks, and three operands; the labels
+   as tuples of the block or the stub and its index, and the operands that
+   are labels fixed by their indices; the choices of more than two branches
+   as stubs of the branches from an index, in place of the arrays of the
+   rest; the arrays by the blocks in place of the Hashes; the operations
+   emitted by a `case` on their classes, with their fields; `T?` of an
+   instance, `NULL` for `nil`; the size of a state of the NFA of the program
+   in the prelude; and the arguments of `Naraku::Program.new` made in Ruby
+   only, of the parts that the C makes the description of a program of,
+   `ink_lower`).
 
 `MemoLocations.keys` multiplies the numbers of the iterations of the counted
 repetitions, which Ruby computed as bignums and C would overflow in 64 bits

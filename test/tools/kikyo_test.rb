@@ -1155,6 +1155,42 @@ class KikyoTest < Minitest::Test
     assert_includes c, "    default:\n      *out_result = NULL;\n      return NK_SUCCESS;\n"
   end
 
+  def test_instances_or_nil
+    header, c = translate(<<~RUBY)
+      class Counter
+        attr_reader :count #: u32
+
+        #: (u32 count) -> void
+        def initialize(count)
+          @count = count
+        end
+      end
+
+      class Tally
+        # @rbs @counter: Counter?
+
+        #: (bool counted) -> void
+        def initialize(counted)
+          @counter = nil
+          @counter = Counter.new(1) if counted
+        end
+
+        #: () -> u32
+        def count
+          counter = @counter
+          return 0 if counter.nil?
+
+          counter.count
+        end
+      end
+    RUBY
+    # nil of an instance is NULL, as of an Array.
+    assert_includes header, "  ink_sample_counter_t* counter;\n} ink_sample_tally_t;"
+    assert_includes c, "  self->counter = NULL;\n  if (counted) {\n"
+    assert_includes c, "  ink_sample_counter_t* counter = self->counter;\n  if (counter == NULL) {\n    return 0;\n  }\n  " \
+                       "return counter->count;\n"
+  end
+
   def test_bit_lengths_keys_of_hashes_and_constants_of_a_case
     header, c = translate(<<~RUBY, prelude: "LOW = 1 #: u32\nHIGH = 2 #: u32\n")
       #: (Hash[u32, u32] counts, u32 min, u32 max) -> u64

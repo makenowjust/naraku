@@ -155,6 +155,7 @@ NARAKU_COMPILER_SOURCES = \
 	src/compiler/generated/inlined_calls.c \
 	src/compiler/generated/ir.c \
 	src/compiler/generated/lengths.c \
+	src/compiler/generated/lowering.c \
 	src/compiler/generated/memo_locations.c \
 	src/compiler/generated/names.c \
 	src/compiler/generated/nullable.c \
@@ -162,6 +163,7 @@ NARAKU_COMPILER_SOURCES = \
 	src/compiler/generated/recursion_at_same_position.c \
 	src/compiler/generated/tree.c \
 	src/compiler/generated/tree_rewrites.c \
+	src/compiler/program_of.c \
 	src/compiler/runtime.c \
 	src/compiler/tree_of.c
 
