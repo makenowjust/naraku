@@ -252,10 +252,11 @@ module Naraku
 
       # The children of an expression of a class: those of an operation and
       # of a string, and the ends of a range (a code, or a name, without a
-      # span of its own).
+      # span of its own). A node as an item has none.
       #
       # @rbs skip
       def self.expr_children_of(expr)
+        return [] if expr.is_a?(Naraku::Node)
         return expr.child_exprs unless expr.is_a?(Naraku::ClassExpr::Range)
 
         [
