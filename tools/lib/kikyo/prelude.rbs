@@ -256,4 +256,39 @@ module Naraku
     %a{raises: UNSUPPORTED_CHAR_NAME_IN_PATTERN STRING_ESCAPES_REQUIRED}
     def lookup_char_name: (String name, mode: charset_mode, string_escapes: bool) -> char_name
   end
+
+  # The program of a pattern (`ink_program_t`): the constants of its
+  # prefilter (`ink_prefilter_t`), which the extension defines in Ruby.
+  %a{c: const ink_program_t*}
+  class Program
+    # The kinds of the prefilters (`ink_prefilter_kind_t`).
+    %a{c: INK_PREFILTER_NONE}
+    PREFILTER_NONE: 0
+    %a{c: INK_PREFILTER_BEGIN_STRING}
+    PREFILTER_BEGIN_STRING: 1
+    %a{c: INK_PREFILTER_BEGIN_MATCHING}
+    PREFILTER_BEGIN_MATCHING: 2
+    %a{c: INK_PREFILTER_LITERAL}
+    PREFILTER_LITERAL: 3
+    %a{c: INK_PREFILTER_SETS}
+    PREFILTER_SETS: 4
+    %a{c: INK_PREFILTER_LITERALS}
+    PREFILTER_LITERALS: 5
+
+    # The flags of the prefilters (`ink_prefilter_flag_t`).
+    %a{c: INK_PREFILTER_HEAD}
+    PREFILTER_HEAD: 1
+    %a{c: INK_PREFILTER_LINE_HEAD}
+    PREFILTER_LINE_HEAD: 2
+    %a{c: INK_PREFILTER_NEXT_LINE}
+    PREFILTER_NEXT_LINE: 4
+    %a{c: INK_PREFILTER_ONCE}
+    PREFILTER_ONCE: 8
+    %a{c: INK_PREFILTER_LOOP_BEFORE_NEEDLE}
+    PREFILTER_LOOP_BEFORE_NEEDLE: 16
+
+    # A distance of no bound.
+    %a{c: INK_PREFILTER_NO_BOUND}
+    PREFILTER_NO_BOUND: 4294967295
+  end
 end

@@ -120,7 +120,9 @@ module Kikyo
       elem = Types.c_value(block.elem)
       if block.params.size == 1
         local = block.params[0]
-        @out.line("#{Types.c_value(local.type)} #{local.c_name} = *(const #{elem}*)#{pointer};")
+        # The item that is a pointer is const, not what it points to.
+        item = Types.reference?(block.elem) ? "#{elem} const*" : "const #{elem}*"
+        @out.line("#{Types.c_value(local.type)} #{local.c_name} = *(#{item})#{pointer};")
         return
       end
       block.params.each_with_index do |local, i|
@@ -155,7 +157,16 @@ module Kikyo
             name
           end
         end
-        if i == values.size - 1
+        if Types.reference?(key.type)
+          # Arrays (or Strings) of integers, in their order.
+          order = temp_name('order')
+          @out.line("int #{order} = #{array_fn(Types.storage(key.type), :compare)}(#{keys[0]}, #{keys[1]});")
+          @out.line(i == values.size - 1 ? "return #{order};" : "if (#{order} != 0) {")
+          next if i == values.size - 1
+
+          @out.indented { @out.line("return #{order};") }
+          @out.line('}')
+        elsif i == values.size - 1
           @out.line("return (#{keys[0]} > #{keys[1]}) - (#{keys[0]} < #{keys[1]});")
         else
           @out.line("if (#{keys[0]} != #{keys[1]}) {")

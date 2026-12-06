@@ -78,6 +78,57 @@
 #define INK_AUTOMATON_MAX_STATES ((size_t)0x7FFFFFFF)
 
 /**
+ * The most literals of a set of literals (`INK_TEDDY_MAX_LITERALS`),
+ * and the most bytes of each.
+ */
+#define INK_PREFILTER_LITERALS_MAX_LITERALS ((size_t)64)
+
+#define INK_PREFILTER_LITERALS_MAX_LITERAL_LEN ((size_t)16)
+
+/**
+ * The most places on the paths where the literals are looked for.
+ */
+#define INK_PREFILTER_LITERALS_MAX_LITERAL_STATES ((size_t)4096)
+
+/**
+ * The most sets of the bytes of a needle of sets (those at its
+ * beginning are a condition too).
+ */
+#define INK_PREFILTER_READER_MAX_SETS ((size_t)32)
+
+/**
+ * The bits of the fraction of the values, and a bit.
+ */
+#define INK_PREFILTER_READER_FRACTION_BITS ((size_t)30)
+
+#define INK_PREFILTER_READER_ONE UINT64_C(1073741824)
+
+/**
+ * The least value of a needle at no bounded distance: a search finds
+ * it only to know that it is still there after a position.
+ */
+#define INK_PREFILTER_READER_MIN_UNBOUNDED_VALUE UINT64_C(8589934592)
+
+/**
+ * The least value of a needle of sets: a search for sets of many bytes
+ * each is slower than one for the first bytes alone.
+ */
+#define INK_PREFILTER_READER_MIN_SETS_VALUE UINT64_C(4294967296)
+
+/**
+ * The bytes from the most common in the strings to the less common:
+ * the space and the letters of English text by their frequency. The
+ * other bytes are ranked by `rank`.
+ */
+#define INK_PREFILTER_READER_COMMON (ink_prefilter_reader_common_string())
+
+/**
+ * The most bytes of the table of the first bytes that a search finds by
+ * `memchr` or by SIMD instead of the table.
+ */
+#define INK_PREFILTER_READER_MAX_SEARCHED_BYTES ((size_t)3)
+
+/**
  * The kinds of the dependencies (`ink_memo_dep_kind_t`).
  */
 #define INK_MEMO_LOCATIONS_COUNT UINT32_C(0)
@@ -179,6 +230,42 @@ typedef char ink_encoding_char_prop_alnum_check_t[NK_CHAR_PROP_ALNUM == 13 ? 1 :
 
 // NK_CHAR_PROP_ASCII is 14 (tools/lib/kikyo/prelude.rbs).
 typedef char ink_encoding_char_prop_ascii_check_t[NK_CHAR_PROP_ASCII == 14 ? 1 : -1];
+
+// INK_PREFILTER_NONE is 0 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_program_prefilter_none_check_t[INK_PREFILTER_NONE == 0 ? 1 : -1];
+
+// INK_PREFILTER_BEGIN_STRING is 1 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_program_prefilter_begin_string_check_t[INK_PREFILTER_BEGIN_STRING == 1 ? 1 : -1];
+
+// INK_PREFILTER_BEGIN_MATCHING is 2 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_program_prefilter_begin_matching_check_t[INK_PREFILTER_BEGIN_MATCHING == 2 ? 1 : -1];
+
+// INK_PREFILTER_LITERAL is 3 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_program_prefilter_literal_check_t[INK_PREFILTER_LITERAL == 3 ? 1 : -1];
+
+// INK_PREFILTER_SETS is 4 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_program_prefilter_sets_check_t[INK_PREFILTER_SETS == 4 ? 1 : -1];
+
+// INK_PREFILTER_LITERALS is 5 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_program_prefilter_literals_check_t[INK_PREFILTER_LITERALS == 5 ? 1 : -1];
+
+// INK_PREFILTER_HEAD is 1 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_program_prefilter_head_check_t[INK_PREFILTER_HEAD == 1 ? 1 : -1];
+
+// INK_PREFILTER_LINE_HEAD is 2 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_program_prefilter_line_head_check_t[INK_PREFILTER_LINE_HEAD == 2 ? 1 : -1];
+
+// INK_PREFILTER_NEXT_LINE is 4 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_program_prefilter_next_line_check_t[INK_PREFILTER_NEXT_LINE == 4 ? 1 : -1];
+
+// INK_PREFILTER_ONCE is 8 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_program_prefilter_once_check_t[INK_PREFILTER_ONCE == 8 ? 1 : -1];
+
+// INK_PREFILTER_LOOP_BEFORE_NEEDLE is 16 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_program_prefilter_loop_before_needle_check_t[INK_PREFILTER_LOOP_BEFORE_NEEDLE == 16 ? 1 : -1];
+
+// INK_PREFILTER_NO_BOUND is 4294967295 (tools/lib/kikyo/prelude.rbs).
+typedef char ink_program_prefilter_no_bound_check_t[INK_PREFILTER_NO_BOUND == 4294967295 ? 1 : -1];
 
 /**
  * A code that folds to the first `folded_len` codes of a sequence.
@@ -1677,6 +1764,36 @@ static inline bool ink_first_bytes_byte_set_zero_bits(ink_first_bytes_byte_set_t
 }
 
 /**
+ * The number of the bits of `bits` (`bits.to_s(2).count('1')`).
+ */
+static inline size_t ink_first_bytes_byte_set_count(ink_first_bytes_byte_set_t bits) {
+  size_t count = 0;
+  for (size_t i = 0; i < 5; i++) {
+    for (uint64_t word = bits.words[i]; word != 0; word &= word - 1) {
+      count++;
+    }
+  }
+  return count;
+}
+
+/**
+ * The bits of `bits` but its leading zeros (`bits.bit_length`).
+ */
+static inline size_t ink_first_bytes_byte_set_bit_length(ink_first_bytes_byte_set_t bits) {
+  for (size_t i = 5; i > 0; i--) {
+    uint64_t word = bits.words[i - 1];
+    if (word != 0) {
+      size_t length = 64 * (i - 1);
+      for (; word != 0; word >>= 1) {
+        length++;
+      }
+      return length;
+    }
+  }
+  return 0;
+}
+
+/**
  * A string after the case folding by a case folding of the IR: the
  * indices of both.
  */
@@ -2149,6 +2266,161 @@ typedef struct {
 } ink_automaton_pending_copy_array_t;
 
 /**
+ * The fields of the prefilter (`ink_prefilter_t`), in their order.
+ */
+typedef struct {
+  uint32_t kind;
+  uint32_t str;
+  uint32_t offset;
+  uint32_t offset2;
+  uint32_t min_distance;
+  uint32_t max_distance;
+  uint32_t flags;
+  uint32_t head;
+  uint32_t min_len;
+  uint32_t max_to_end;
+} ink_prefilter_fields_t;
+
+/**
+ * The sets of the bytes that an operation reads (`ByteSets#of`), and
+ * whether they are all that it reads.
+ */
+typedef struct {
+  ink_first_bytes_byte_set_array_t* sets;
+  bool all;
+} ink_prefilter_known_t;
+
+/**
+ * A row of the bytes that every path reads: the sets of the bytes, and
+ * the least and the most bytes from the position to it.
+ */
+typedef struct {
+  ink_first_bytes_byte_set_array_t* sets;
+  size_t min;
+  size_t max;
+} ink_prefilter_rows_row_t;
+
+/**
+ * A scan that waits for the end of a positive lookahead in its
+ * operations (`scan`): the index of the operation after the
+ * lookahead, the index where the scan stops, its position, and its
+ * row (the sets, and their position).
+ */
+typedef struct {
+  size_t resume;
+  size_t stop;
+  ink_lengths_length_t pos;
+  ink_first_bytes_byte_set_array_t* row;
+  ink_lengths_length_t row_pos;
+} ink_prefilter_rows_frame_t;
+
+/**
+ * An array of `ink_prefilter_rows_row_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_prefilter_rows_row_t* items;
+  size_t len;
+  size_t cap;
+} ink_prefilter_rows_row_array_t;
+
+/**
+ * A place where the literals go on: a block, the index of an
+ * operation of it, and the bytes read before it.
+ */
+typedef struct {
+  size_t block;
+  size_t index;
+  ink_u8_array_t* prefix;
+} ink_prefilter_literals_literal_place_t;
+
+/**
+ * The bytes before the sets with the bytes of the sets after them
+ * (`spell`), and whether they are with all the sets.
+ */
+typedef struct {
+  ink_u8_array_array_t* prefixes;
+  bool complete;
+} ink_prefilter_literals_spelling_t;
+
+/**
+ * An array of `ink_prefilter_literals_literal_place_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_prefilter_literals_literal_place_t* items;
+  size_t len;
+  size_t cap;
+} ink_prefilter_literals_literal_place_array_t;
+
+/**
+ * The kind of a needle: a literal (its sets each of one byte), or
+ * sets of bytes.
+ */
+typedef enum {
+  INK_PREFILTER_READER_NEEDLE_KIND_LITERAL,
+  INK_PREFILTER_READER_NEEDLE_KIND_SETS,
+} ink_prefilter_reader_needle_kind_t;
+
+/**
+ * A needle: its kind, the sets of its bytes, and the least and the most
+ * bytes (nil for no bound) from the position to it.
+ */
+typedef struct {
+  ink_prefilter_reader_needle_kind_t kind;
+  ink_first_bytes_byte_set_array_t* sets;
+  size_t min;
+  size_t max;
+} ink_prefilter_reader_needle_t;
+
+/**
+ * The fields of the needle of the prefilter (`needle_fields`).
+ */
+typedef struct {
+  uint32_t kind;
+  uint32_t str;
+  uint32_t offset;
+  uint32_t offset2;
+  uint32_t min_distance;
+  uint32_t max_distance;
+} ink_prefilter_reader_needle_fields_t;
+
+/**
+ * What the operations of a block meet first (`meets_first`): the
+ * assertion, an operation that reads, or neither of them.
+ */
+typedef enum {
+  INK_PREFILTER_READER_MEETING_ASSERTION,
+  INK_PREFILTER_READER_MEETING_READING,
+  INK_PREFILTER_READER_MEETING_NEITHER,
+} ink_prefilter_reader_meeting_t;
+
+/**
+ * How every path begins with `.*` (`dot_star`).
+ */
+typedef enum {
+  INK_PREFILTER_READER_DOT_STAR_NONE,
+  INK_PREFILTER_READER_DOT_STAR_ONCE,
+  INK_PREFILTER_READER_DOT_STAR_NEXT_LINE,
+} ink_prefilter_reader_dot_star_t;
+
+/**
+ * A block on a path from the beginning (`dot_star`), and whether `^`
+ * is before it.
+ */
+typedef struct {
+  size_t block;
+  bool line;
+} ink_prefilter_reader_entered_t;
+
+/**
+ * An array of `ink_usize_array_t*` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_usize_array_t** items;
+  size_t len;
+  size_t cap;
+} ink_usize_array_array_t;
+
+/**
  * A dependency (`ink_memo_dep_t`): its kind, the index of its
  * repetition, atomic group, group or shortest match, and its radix.
  */
@@ -2333,6 +2605,36 @@ static inline bool ink_memo_locations_group_word_zero_bits(ink_memo_locations_gr
 }
 
 /**
+ * The number of the bits of `bits` (`bits.to_s(2).count('1')`).
+ */
+static inline size_t ink_memo_locations_group_word_count(ink_memo_locations_group_word_t bits) {
+  size_t count = 0;
+  for (size_t i = 0; i < 1; i++) {
+    for (uint64_t word = bits.words[i]; word != 0; word &= word - 1) {
+      count++;
+    }
+  }
+  return count;
+}
+
+/**
+ * The bits of `bits` but its leading zeros (`bits.bit_length`).
+ */
+static inline size_t ink_memo_locations_group_word_bit_length(ink_memo_locations_group_word_t bits) {
+  for (size_t i = 1; i > 0; i--) {
+    uint64_t word = bits.words[i - 1];
+    if (word != 0) {
+      size_t length = 64 * (i - 1);
+      for (; word != 0; word >>= 1) {
+        length++;
+      }
+      return length;
+    }
+  }
+  return 0;
+}
+
+/**
  * An entry of `ink_usize_to_bool_map_t`.
  */
 typedef struct {
@@ -2351,15 +2653,6 @@ typedef struct {
   size_t cap;
   ink_compiler_slots_t slots;
 } ink_usize_to_bool_map_t;
-
-/**
- * An array of `ink_usize_array_t*` (an Array of Ruby), in the arena of the compiler.
- */
-typedef struct {
-  ink_usize_array_t** items;
-  size_t len;
-  size_t cap;
-} ink_usize_array_array_t;
 
 /**
  * An array of `ink_u32_array_array_t*` (an Array of Ruby), in the arena of the compiler.
@@ -2448,6 +2741,31 @@ typedef struct {
   bool present;
   ink_automaton_absence_automata_t value;
 } ink_automaton_absence_automata_optional_t;
+
+/**
+ * `ink_lengths_length_t` or none (`nil` of Ruby): its value if `present`.
+ */
+typedef struct {
+  bool present;
+  ink_lengths_length_t value;
+} ink_lengths_length_optional_t;
+
+/**
+ * `ink_prefilter_reader_needle_t` or none (`nil` of Ruby): its value if `present`.
+ */
+typedef struct {
+  bool present;
+  ink_prefilter_reader_needle_t value;
+} ink_prefilter_reader_needle_optional_t;
+
+/**
+ * An array of `ink_prefilter_reader_needle_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_prefilter_reader_needle_t* items;
+  size_t len;
+  size_t cap;
+} ink_prefilter_reader_needle_array_t;
 
 /**
  * An entry of `ink_usize_to_memo_locations_location_map_t`.
@@ -2580,6 +2898,48 @@ typedef struct {
   size_t len;
   size_t cap;
 } ink_lengths_frame_array_t;
+
+/**
+ * An array of `ink_prefilter_rows_frame_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_prefilter_rows_frame_t* items;
+  size_t len;
+  size_t cap;
+} ink_prefilter_rows_frame_array_t;
+
+/**
+ * A Set of Ruby of `ink_prefilter_literals_literal_place_t`, in the arena of the
+ * compiler: its entries in the order in which they were added (as Ruby iterates
+ * them), and their hash table (`ink_compiler_table_find`).
+ */
+typedef struct {
+  ink_prefilter_literals_literal_place_t* entries;
+  size_t len;
+  size_t cap;
+  ink_compiler_slots_t slots;
+} ink_prefilter_literals_literal_place_set_t;
+
+/**
+ * A Set of Ruby of `ink_prefilter_reader_entered_t`, in the arena of the compiler:
+ * its entries in the order in which they were added (as Ruby iterates them), and
+ * their hash table (`ink_compiler_table_find`).
+ */
+typedef struct {
+  ink_prefilter_reader_entered_t* entries;
+  size_t len;
+  size_t cap;
+  ink_compiler_slots_t slots;
+} ink_prefilter_reader_entered_set_t;
+
+/**
+ * An array of `ink_prefilter_reader_entered_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_prefilter_reader_entered_t* items;
+  size_t len;
+  size_t cap;
+} ink_prefilter_reader_entered_array_t;
 
 /**
  * `ink_memo_locations_count_left_t` or none (`nil` of Ruby): its value if `present`.
@@ -2982,6 +3342,51 @@ typedef struct {
 } ink_automaton_t;
 
 /**
+ * The sets of the bytes that the operations of the IR read, where they
+ * are known.
+ */
+typedef struct {
+  ink_ir_t* ir;
+  const nk_encoding_t* enc;
+  ink_lengths_t* lengths;
+} ink_prefilter_byte_sets_t;
+
+/**
+ * The rows of the bytes that every path reads (`of`).
+ */
+typedef struct {
+  ink_ir_t* ir;
+  ink_lengths_t* lengths;
+  ink_prefilter_byte_sets_t* byte_sets;
+  ink_prefilter_rows_row_array_t* rows;
+  ink_first_bytes_byte_set_array_t* row;
+  ink_lengths_length_t row_pos;
+} ink_prefilter_rows_t;
+
+/**
+ * The literals that every match begins with (`find`).
+ */
+typedef struct {
+  ink_ir_t* ir;
+  ink_prefilter_byte_sets_t* byte_sets;
+  ink_prefilter_literals_literal_place_array_t* stack;
+  ink_u8_array_array_t* literals;
+} ink_prefilter_literals_t;
+
+/**
+ * The paths of the IR, read for the conditions of the prefilter.
+ */
+typedef struct {
+  ink_ir_t* ir;
+  const nk_encoding_t* enc;
+  ink_first_bytes_t* first_bytes;
+  ink_lengths_t* lengths;
+  ink_prefilter_byte_sets_t* byte_sets;
+  ink_prefilter_rows_t* rows;
+  ink_usize_array_array_t* predecessors;
+} ink_prefilter_reader_t;
+
+/**
  * The memo locations of the IR: the places where the ways of the
  * matching meet, with their dependencies (`ink_memo_dep_t`): the
  * information that the keys of a location, besides the location and the
@@ -3192,6 +3597,13 @@ static inline uint32_t ink_min_u32(uint32_t a, uint32_t b) {
 }
 
 /**
+ * The smaller of `a` and `b` (`[a, b].min`).
+ */
+static inline uint64_t ink_min_u64(uint64_t a, uint64_t b) {
+  return a < b ? a : b;
+}
+
+/**
  * The larger of `a` and `b` (`[a, b].max`).
  */
 static inline uint8_t ink_max_u8(uint8_t a, uint8_t b) {
@@ -3224,6 +3636,18 @@ static inline size_t ink_min_usize(size_t a, size_t b) {
  */
 static inline uint64_t ink_bit_length_u64(uint64_t x) {
   uint64_t n = 0;
+  while (x != 0) {
+    n++;
+    x >>= 1;
+  }
+  return n;
+}
+
+/**
+ * The bits of `x` but its leading zeros (`x.bit_length`).
+ */
+static inline size_t ink_bit_length_usize(size_t x) {
+  size_t n = 0;
   while (x != 0) {
     n++;
     x >>= 1;
@@ -3433,6 +3857,41 @@ ink_u8_array_dup(ink_compiler_t* compiler, const ink_u8_array_t* array, ink_u8_a
 }
 
 /**
+ * Makes a new array of the items of `left` and then those of `right` (`left + right`).
+ */
+static inline nk_error_t ink_u8_array_concat(
+  ink_compiler_t* compiler,
+  const ink_u8_array_t* left,
+  const ink_u8_array_t* right,
+  ink_u8_array_t** out_array
+) {
+  nk_error_t err = ink_u8_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (right->len > SIZE_MAX - left->len) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  size_t len = left->len + right->len;
+  if (len > 0) {
+    void* items = NULL;
+    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(uint8_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (uint8_t*)items;
+    if (left->len > 0) {
+      memcpy((*out_array)->items, left->items, left->len * sizeof(uint8_t));
+    }
+    if (right->len > 0) {
+      memcpy((*out_array)->items + left->len, right->items, right->len * sizeof(uint8_t));
+    }
+  }
+  (*out_array)->len = len;
+  return NK_SUCCESS;
+}
+
+/**
  * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
  */
 static inline nk_error_t
@@ -3454,6 +3913,20 @@ ink_u8_array_new_filled(ink_compiler_t* compiler, size_t len, uint8_t item, ink_
   }
   (*out_array)->len = len;
   return NK_SUCCESS;
+}
+
+/**
+ * The order of `left` and `right` (`left <=> right`): by their items in order, the shorter first where one
+ * begins the other.
+ */
+static inline int ink_u8_array_compare(const ink_u8_array_t* left, const ink_u8_array_t* right) {
+  size_t len = left->len < right->len ? left->len : right->len;
+  for (size_t i = 0; i < len; i++) {
+    if (left->items[i] != right->items[i]) {
+      return left->items[i] < right->items[i] ? -1 : 1;
+    }
+  }
+  return (left->len > right->len) - (left->len < right->len);
 }
 
 /**
@@ -4073,6 +4546,41 @@ ink_u8_array_array_push(ink_compiler_t* compiler, ink_u8_array_array_t* array, i
 }
 
 /**
+ * Makes a copy of `array` (`array.dup`): a new array of the same items.
+ */
+static inline nk_error_t
+ink_u8_array_array_dup(ink_compiler_t* compiler, const ink_u8_array_array_t* array, ink_u8_array_array_t** out_array) {
+  nk_error_t err = ink_u8_array_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (array->len > 0) {
+    void* items = NULL;
+    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, array->len, sizeof(ink_u8_array_t*));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (ink_u8_array_t**)items;
+    memcpy(items, array->items, array->len * sizeof(ink_u8_array_t*));
+    (*out_array)->len = array->len;
+  }
+  return NK_SUCCESS;
+}
+
+/**
+ * Sorts `array` in place by `compare` (`ink_compiler_sort`): `array.sort_by! { ... }` with the block made
+ * a function that compares the items by their keys.
+ */
+static inline nk_error_t ink_u8_array_array_sort(
+  ink_compiler_t* compiler,
+  ink_u8_array_array_t* array,
+  ink_compiler_compare_t compare,
+  void* context
+) {
+  return ink_compiler_sort(compiler, array->items, array->len, sizeof(ink_u8_array_t*), compare, context);
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline nk_error_t ink_ir_fold_array_new(ink_compiler_t* compiler, ink_ir_fold_array_t** out_array) {
@@ -4297,6 +4805,36 @@ static inline nk_error_t ink_first_bytes_byte_set_array_push(
     array->items = (ink_first_bytes_byte_set_t*)items;
   }
   array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes a new array of the items of `array` from `start` (at most its length), at most `length` of them
+ * (`array[start, length]`).
+ */
+static inline nk_error_t ink_first_bytes_byte_set_array_slice(
+  ink_compiler_t* compiler,
+  const ink_first_bytes_byte_set_array_t* array,
+  size_t start,
+  size_t length,
+  ink_first_bytes_byte_set_array_t** out_array
+) {
+  INK_ASSERT(start <= array->len);
+  nk_error_t err = ink_first_bytes_byte_set_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  size_t len = array->len - start < length ? array->len - start : length;
+  if (len > 0) {
+    void* items = NULL;
+    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_first_bytes_byte_set_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (ink_first_bytes_byte_set_t*)items;
+    memcpy(items, array->items + start, len * sizeof(ink_first_bytes_byte_set_t));
+    (*out_array)->len = len;
+  }
   return NK_SUCCESS;
 }
 
@@ -4804,32 +5342,70 @@ static inline nk_error_t ink_automaton_pending_copy_array_push(
  * Makes an empty array (`[]`).
  */
 static inline nk_error_t
-ink_memo_locations_dep_array_new(ink_compiler_t* compiler, ink_memo_locations_dep_array_t** out_array) {
+ink_prefilter_rows_row_array_new(ink_compiler_t* compiler, ink_prefilter_rows_row_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_memo_locations_dep_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_prefilter_rows_row_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
-  *out_array = (ink_memo_locations_dep_array_t*)array;
-  **out_array = (ink_memo_locations_dep_array_t){NULL, 0, 0};
+  *out_array = (ink_prefilter_rows_row_array_t*)array;
+  **out_array = (ink_prefilter_rows_row_array_t){NULL, 0, 0};
   return NK_SUCCESS;
 }
 
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t ink_memo_locations_dep_array_push(
+static inline nk_error_t ink_prefilter_rows_row_array_push(
   ink_compiler_t* compiler,
-  ink_memo_locations_dep_array_t* array,
-  ink_memo_locations_dep_t item
+  ink_prefilter_rows_row_array_t* array,
+  ink_prefilter_rows_row_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_memo_locations_dep_t));
+    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_prefilter_rows_row_t));
     if (err != NK_SUCCESS) {
       return err;
     }
-    array->items = (ink_memo_locations_dep_t*)items;
+    array->items = (ink_prefilter_rows_row_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t ink_prefilter_literals_literal_place_array_new(
+  ink_compiler_t* compiler,
+  ink_prefilter_literals_literal_place_array_t** out_array
+) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_prefilter_literals_literal_place_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_prefilter_literals_literal_place_array_t*)array;
+  **out_array = (ink_prefilter_literals_literal_place_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_prefilter_literals_literal_place_array_push(
+  ink_compiler_t* compiler,
+  ink_prefilter_literals_literal_place_array_t* array,
+  ink_prefilter_literals_literal_place_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err =
+      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_prefilter_literals_literal_place_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_prefilter_literals_literal_place_t*)items;
   }
   array->items[array->len++] = item;
   return NK_SUCCESS;
@@ -4861,6 +5437,41 @@ ink_usize_array_array_push(ink_compiler_t* compiler, ink_usize_array_array_t* ar
       return err;
     }
     array->items = (ink_usize_array_t**)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t
+ink_memo_locations_dep_array_new(ink_compiler_t* compiler, ink_memo_locations_dep_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_memo_locations_dep_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_memo_locations_dep_array_t*)array;
+  **out_array = (ink_memo_locations_dep_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_memo_locations_dep_array_push(
+  ink_compiler_t* compiler,
+  ink_memo_locations_dep_array_t* array,
+  ink_memo_locations_dep_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_memo_locations_dep_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_memo_locations_dep_t*)items;
   }
   array->items[array->len++] = item;
   return NK_SUCCESS;
@@ -5178,6 +5789,42 @@ static inline nk_error_t ink_lengths_heap_item_array_push(
       return err;
     }
     array->items = (ink_lengths_heap_item_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t
+ink_prefilter_reader_needle_array_new(ink_compiler_t* compiler, ink_prefilter_reader_needle_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_prefilter_reader_needle_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_prefilter_reader_needle_array_t*)array;
+  **out_array = (ink_prefilter_reader_needle_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_prefilter_reader_needle_array_push(
+  ink_compiler_t* compiler,
+  ink_prefilter_reader_needle_array_t* array,
+  ink_prefilter_reader_needle_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err =
+      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_prefilter_reader_needle_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_prefilter_reader_needle_t*)items;
   }
   array->items[array->len++] = item;
   return NK_SUCCESS;
@@ -5532,6 +6179,78 @@ ink_lengths_frame_array_push(ink_compiler_t* compiler, ink_lengths_frame_array_t
 }
 
 /**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t
+ink_prefilter_rows_frame_array_new(ink_compiler_t* compiler, ink_prefilter_rows_frame_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_prefilter_rows_frame_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_prefilter_rows_frame_array_t*)array;
+  **out_array = (ink_prefilter_rows_frame_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_prefilter_rows_frame_array_push(
+  ink_compiler_t* compiler,
+  ink_prefilter_rows_frame_array_t* array,
+  ink_prefilter_rows_frame_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err =
+      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_prefilter_rows_frame_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_prefilter_rows_frame_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t
+ink_prefilter_reader_entered_array_new(ink_compiler_t* compiler, ink_prefilter_reader_entered_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_prefilter_reader_entered_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_prefilter_reader_entered_array_t*)array;
+  **out_array = (ink_prefilter_reader_entered_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_prefilter_reader_entered_array_push(
+  ink_compiler_t* compiler,
+  ink_prefilter_reader_entered_array_t* array,
+  ink_prefilter_reader_entered_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err =
+      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_prefilter_reader_entered_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_prefilter_reader_entered_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
  * Makes an array of the fields of the items of `array`, in their order (`array.flatten`).
  */
 static inline nk_error_t ink_alphabet_class_range_array_flatten(
@@ -5558,6 +6277,15 @@ static inline nk_error_t ink_alphabet_class_range_array_flatten(
     }
   }
   return NK_SUCCESS;
+}
+
+/**
+ * The String `COMMON` of `Prefilter::Reader`.
+ */
+static inline ink_u8_array_t* ink_prefilter_reader_common_string(void) {
+  static uint8_t bytes[] = " etaoinshrdlcumwfgypbvkjxqz";
+  static ink_u8_array_t string = {.items = bytes, .len = 27, .cap = 27};
+  return &string;
 }
 
 /**
@@ -5674,6 +6402,21 @@ static inline uint64_t ink_case_folds_table_key_hash(uint64_t hash, ink_case_fol
  */
 static inline bool ink_case_folds_table_key_equal(ink_case_folds_table_key_t left, ink_case_folds_table_key_t right) {
   return ink_case_fold_equal(left.case_fold, right.case_fold) && left.mode == right.mode;
+}
+
+/**
+ * Whether `left` and `right` are equal, by their contents (`left == right`).
+ */
+static inline bool ink_usize_array_equal(const ink_usize_array_t* left, const ink_usize_array_t* right) {
+  if (left->len != right->len) {
+    return false;
+  }
+  for (size_t i = 0; i < left->len; i++) {
+    if (left->items[i] != right->items[i]) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /**
@@ -5906,6 +6649,44 @@ static inline bool ink_automaton_copy_key_equal(ink_automaton_copy_key_t left, i
 }
 
 /**
+ * Mixes `value` into `hash`, by its contents.
+ */
+static inline uint64_t
+ink_prefilter_literals_literal_place_hash(uint64_t hash, ink_prefilter_literals_literal_place_t value) {
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.block);
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.index);
+  hash = ink_u8_array_hash(hash, value.prefix);
+  return hash;
+}
+
+/**
+ * Whether `left` and `right` are equal, by their contents (`left == right`).
+ */
+static inline bool ink_prefilter_literals_literal_place_equal(
+  ink_prefilter_literals_literal_place_t left,
+  ink_prefilter_literals_literal_place_t right
+) {
+  return left.block == right.block && left.index == right.index && ink_u8_array_equal(left.prefix, right.prefix);
+}
+
+/**
+ * Mixes `value` into `hash`, by its contents.
+ */
+static inline uint64_t ink_prefilter_reader_entered_hash(uint64_t hash, ink_prefilter_reader_entered_t value) {
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.block);
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.line);
+  return hash;
+}
+
+/**
+ * Whether `left` and `right` are equal, by their contents (`left == right`).
+ */
+static inline bool
+ink_prefilter_reader_entered_equal(ink_prefilter_reader_entered_t left, ink_prefilter_reader_entered_t right) {
+  return left.block == right.block && left.line == right.line;
+}
+
+/**
  * The hash of the key at `key` (`ink_compiler_hash_t`).
  */
 static inline uint64_t ink_case_folds_table_key_key_hash(const void* key) {
@@ -6108,6 +6889,40 @@ static inline uint64_t ink_alphabet_class_key_key_hash(const void* key) {
  */
 static inline bool ink_alphabet_class_key_key_equal(const void* left, const void* right) {
   return ink_alphabet_class_key_equal(*(ink_alphabet_class_key_t const*)left, *(ink_alphabet_class_key_t const*)right);
+}
+
+/**
+ * The hash of the key at `key` (`ink_compiler_hash_t`).
+ */
+static inline uint64_t ink_prefilter_literals_literal_place_key_hash(const void* key) {
+  return ink_prefilter_literals_literal_place_hash(0, *(ink_prefilter_literals_literal_place_t const*)key);
+}
+
+/**
+ * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ */
+static inline bool ink_prefilter_literals_literal_place_key_equal(const void* left, const void* right) {
+  return ink_prefilter_literals_literal_place_equal(
+    *(ink_prefilter_literals_literal_place_t const*)left,
+    *(ink_prefilter_literals_literal_place_t const*)right
+  );
+}
+
+/**
+ * The hash of the key at `key` (`ink_compiler_hash_t`).
+ */
+static inline uint64_t ink_prefilter_reader_entered_key_hash(const void* key) {
+  return ink_prefilter_reader_entered_hash(0, *(ink_prefilter_reader_entered_t const*)key);
+}
+
+/**
+ * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ */
+static inline bool ink_prefilter_reader_entered_key_equal(const void* left, const void* right) {
+  return ink_prefilter_reader_entered_equal(
+    *(ink_prefilter_reader_entered_t const*)left,
+    *(ink_prefilter_reader_entered_t const*)right
+  );
 }
 
 /**
@@ -6460,6 +7275,13 @@ static inline nk_error_t ink_u32_set_add(ink_compiler_t* compiler, ink_u32_set_t
   }
   set->entries[set->len++] = item;
   return ink_compiler_table_add(compiler, &set->slots, set->entries, set->len, sizeof(uint32_t), ink_u32_key_hash);
+}
+
+/**
+ * Whether `table` has `key` (`set.include?(key)`).
+ */
+static inline bool ink_u32_set_include(const ink_u32_set_t* table, uint32_t key) {
+  return ink_u32_set_index(table, key) < table->len;
 }
 
 /**
@@ -7558,6 +8380,156 @@ static inline nk_error_t ink_alphabet_class_key_to_u32_map_put(
 }
 
 /**
+ * Makes an empty Set (`Set.new`).
+ */
+static inline nk_error_t ink_prefilter_literals_literal_place_set_new(
+  ink_compiler_t* compiler,
+  ink_prefilter_literals_literal_place_set_t** out_table
+) {
+  void* table;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_prefilter_literals_literal_place_set_t), &table);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_table = (ink_prefilter_literals_literal_place_set_t*)table;
+  **out_table = (ink_prefilter_literals_literal_place_set_t){NULL, 0, 0, {NULL, 0}};
+  return NK_SUCCESS;
+}
+
+/**
+ * The index of the entry of `key` in `table`, or the number of its entries if it has none.
+ */
+static inline size_t ink_prefilter_literals_literal_place_set_index(
+  const ink_prefilter_literals_literal_place_set_t* table,
+  ink_prefilter_literals_literal_place_t key
+) {
+  return ink_compiler_table_find(
+    &table->slots,
+    table->entries,
+    table->len,
+    sizeof(ink_prefilter_literals_literal_place_t),
+    &key,
+    ink_prefilter_literals_literal_place_key_hash,
+    ink_prefilter_literals_literal_place_key_equal
+  );
+}
+
+/**
+ * Adds `item` to `set` if it does not have it (`set << item`).
+ */
+static inline nk_error_t ink_prefilter_literals_literal_place_set_add(
+  ink_compiler_t* compiler,
+  ink_prefilter_literals_literal_place_set_t* set,
+  ink_prefilter_literals_literal_place_t item
+) {
+  if (ink_prefilter_literals_literal_place_set_index(set, item) < set->len) {
+    return NK_SUCCESS;
+  }
+  if (set->len == set->cap) {
+    void* entries = set->entries;
+    nk_error_t err =
+      ink_compiler_grow(compiler, &entries, &set->cap, set->len + 1, sizeof(ink_prefilter_literals_literal_place_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    set->entries = (ink_prefilter_literals_literal_place_t*)entries;
+  }
+  set->entries[set->len++] = item;
+  return ink_compiler_table_add(
+    compiler,
+    &set->slots,
+    set->entries,
+    set->len,
+    sizeof(ink_prefilter_literals_literal_place_t),
+    ink_prefilter_literals_literal_place_key_hash
+  );
+}
+
+/**
+ * Whether `table` has `key` (`set.include?(key)`).
+ */
+static inline bool ink_prefilter_literals_literal_place_set_include(
+  const ink_prefilter_literals_literal_place_set_t* table,
+  ink_prefilter_literals_literal_place_t key
+) {
+  return ink_prefilter_literals_literal_place_set_index(table, key) < table->len;
+}
+
+/**
+ * Makes an empty Set (`Set.new`).
+ */
+static inline nk_error_t
+ink_prefilter_reader_entered_set_new(ink_compiler_t* compiler, ink_prefilter_reader_entered_set_t** out_table) {
+  void* table;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_prefilter_reader_entered_set_t), &table);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_table = (ink_prefilter_reader_entered_set_t*)table;
+  **out_table = (ink_prefilter_reader_entered_set_t){NULL, 0, 0, {NULL, 0}};
+  return NK_SUCCESS;
+}
+
+/**
+ * The index of the entry of `key` in `table`, or the number of its entries if it has none.
+ */
+static inline size_t ink_prefilter_reader_entered_set_index(
+  const ink_prefilter_reader_entered_set_t* table,
+  ink_prefilter_reader_entered_t key
+) {
+  return ink_compiler_table_find(
+    &table->slots,
+    table->entries,
+    table->len,
+    sizeof(ink_prefilter_reader_entered_t),
+    &key,
+    ink_prefilter_reader_entered_key_hash,
+    ink_prefilter_reader_entered_key_equal
+  );
+}
+
+/**
+ * Adds `item` to `set` if it does not have it (`set << item`).
+ */
+static inline nk_error_t ink_prefilter_reader_entered_set_add(
+  ink_compiler_t* compiler,
+  ink_prefilter_reader_entered_set_t* set,
+  ink_prefilter_reader_entered_t item
+) {
+  if (ink_prefilter_reader_entered_set_index(set, item) < set->len) {
+    return NK_SUCCESS;
+  }
+  if (set->len == set->cap) {
+    void* entries = set->entries;
+    nk_error_t err =
+      ink_compiler_grow(compiler, &entries, &set->cap, set->len + 1, sizeof(ink_prefilter_reader_entered_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    set->entries = (ink_prefilter_reader_entered_t*)entries;
+  }
+  set->entries[set->len++] = item;
+  return ink_compiler_table_add(
+    compiler,
+    &set->slots,
+    set->entries,
+    set->len,
+    sizeof(ink_prefilter_reader_entered_t),
+    ink_prefilter_reader_entered_key_hash
+  );
+}
+
+/**
+ * Whether `table` has `key` (`set.include?(key)`).
+ */
+static inline bool ink_prefilter_reader_entered_set_include(
+  const ink_prefilter_reader_entered_set_t* table,
+  ink_prefilter_reader_entered_t key
+) {
+  return ink_prefilter_reader_entered_set_index(table, key) < table->len;
+}
+
+/**
  * Makes an array of the items of `array` but those equal to one before them (`array.uniq`).
  */
 static inline nk_error_t ink_u32_array_array_uniq(
@@ -7759,6 +8731,49 @@ static inline nk_error_t ink_encoding_unfold_item_array_uniq(
       result->len,
       sizeof(ink_encoding_unfold_item_t),
       ink_encoding_unfold_item_key_hash
+    );
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an array of the items of `array` but those equal to one before them (`array.uniq`).
+ */
+static inline nk_error_t
+ink_u8_array_array_uniq(ink_compiler_t* compiler, const ink_u8_array_array_t* array, ink_u8_array_array_t** out_array) {
+  nk_error_t err = ink_u8_array_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  ink_compiler_slots_t slots = {NULL, 0};
+  for (size_t i = 0; i < array->len; i++) {
+    ink_u8_array_array_t* result = *out_array;
+    size_t found = ink_compiler_table_find(
+      &slots,
+      result->items,
+      result->len,
+      sizeof(ink_u8_array_t*),
+      &array->items[i],
+      ink_u8_array_key_hash,
+      ink_u8_array_key_equal
+    );
+    if (found < result->len) {
+      continue;
+    }
+    err = ink_u8_array_array_push(compiler, result, array->items[i]);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    err = ink_compiler_table_add(
+      compiler,
+      &slots,
+      result->items,
+      result->len,
+      sizeof(ink_u8_array_t*),
+      ink_u8_array_key_hash
     );
     if (err != NK_SUCCESS) {
       return err;
@@ -8614,6 +9629,138 @@ bool ink_automaton_too_large(ink_automaton_t* self);
  */
 nk_error_t
 ink_automaton_absences(ink_compiler_t* compiler, ink_automaton_t* self, ink_automaton_absences_t* out_result);
+
+/**
+ * The prefilter of the IR of a pattern, of the first bytes of its
+ * blocks.
+ */
+nk_error_t ink_prefilter_of(
+  ink_compiler_t* compiler,
+  ink_ir_t* ir,
+  const nk_encoding_t* enc,
+  ink_first_bytes_t* first_bytes,
+  ink_prefilter_fields_t* out_result
+);
+
+/**
+ * Whether the operation reads nothing and moves nowhere.
+ */
+bool ink_prefilter_zero_width(ink_ir_op_t op);
+
+/**
+ * The index of the end of the positive lookaround that the operation
+ * `i` of `ops` begins, if it is before the operation `stop`.
+ */
+size_t ink_prefilter_look_end_index(ink_ir_op_array_t* ops, size_t i, size_t stop);
+
+/**
+ * The block of the IR where a row goes on after a terminator, or nil:
+ * after a move, the first iteration of a repetition that has one, or
+ * after a negative lookaround (where the matching goes on at the
+ * position).
+ */
+size_t ink_prefilter_next_block(ink_ir_t* ir, ink_ir_term_t term);
+
+void ink_prefilter_byte_sets_init(
+  ink_prefilter_byte_sets_t* self,
+  ink_ir_t* ir,
+  const nk_encoding_t* enc,
+  ink_lengths_t* lengths
+);
+
+/**
+ * The sets of the bytes that the operation reads (none if it reads none
+ * of known bytes), and whether they are all that it reads.
+ */
+nk_error_t ink_prefilter_byte_sets_of(
+  ink_compiler_t* compiler,
+  ink_prefilter_byte_sets_t* self,
+  ink_ir_op_t op,
+  ink_prefilter_known_t* out_result
+);
+
+/**
+ * The sets of the bytes of a character of the set `set` (none if it is
+ * not one of them): the bytes of the character of a set of one, or the
+ * bytes of a set of characters of one byte. The code 0 is out of them,
+ * as an invalid byte sequence is read as it.
+ */
+nk_error_t ink_prefilter_byte_sets_of_set(
+  ink_compiler_t* compiler,
+  ink_prefilter_byte_sets_t* self,
+  size_t set,
+  ink_first_bytes_byte_set_array_t** out_result
+);
+
+/**
+ * The bytes of the code, or none where the encoding has no character of
+ * it.
+ */
+nk_error_t ink_prefilter_byte_sets_encode(
+  ink_compiler_t* compiler,
+  ink_prefilter_byte_sets_t* self,
+  uint32_t code,
+  ink_u8_array_t** out_result
+);
+
+nk_error_t ink_prefilter_rows_init(
+  ink_compiler_t* compiler,
+  ink_prefilter_rows_t* self,
+  ink_ir_t* ir,
+  ink_lengths_t* lengths,
+  ink_prefilter_byte_sets_t* byte_sets
+);
+
+/**
+ * The rows of the bytes that every path reads from the beginning of
+ * the block (if it is out of the lookarounds), and on.
+ */
+nk_error_t ink_prefilter_rows_of(
+  ink_compiler_t* compiler,
+  ink_prefilter_rows_t* self,
+  size_t block,
+  ink_prefilter_rows_row_array_t** out_result
+);
+
+nk_error_t ink_prefilter_literals_init(
+  ink_compiler_t* compiler,
+  ink_prefilter_literals_t* self,
+  ink_ir_t* ir,
+  ink_prefilter_byte_sets_t* byte_sets
+);
+
+/**
+ * The literals that every match begins with: the known bytes that each
+ * path reads first (at most `MAX_LITERAL_LEN` of them), but those that
+ * another one begins; nil if a path may read no known byte first. On a
+ * path, the operations that read nothing and the lookarounds are
+ * skipped; a string adds its bytes, and a character of a set or of a
+ * string under `i` (`ByteSets#of`) those of the character, a path for
+ * each byte that it may read there; the path goes on after a move,
+ * into the first iteration of a repetition that has one, after a
+ * negative lookaround, and into each branch of a choice. While the
+ * paths would be more than `MAX_LITERALS`, each ends where it would
+ * branch.
+ */
+nk_error_t ink_prefilter_literals_find(
+  ink_compiler_t* compiler,
+  ink_prefilter_literals_t* self,
+  ink_u8_array_array_t** out_result
+);
+
+nk_error_t ink_prefilter_reader_init(
+  ink_compiler_t* compiler,
+  ink_prefilter_reader_t* self,
+  ink_ir_t* ir,
+  const nk_encoding_t* enc,
+  ink_first_bytes_t* first_bytes
+);
+
+/**
+ * The fields of the prefilter.
+ */
+nk_error_t
+ink_prefilter_reader_fields(ink_compiler_t* compiler, ink_prefilter_reader_t* self, ink_prefilter_fields_t* out_result);
 
 /**
  * The number of the keys of a location of the dependencies `deps` in the

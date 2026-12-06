@@ -222,6 +222,7 @@ module Kikyo
       return unary_not(node) if name == :!
       return min_max(node, args, expected) if %i[max min].include?(name) && node.receiver.is_a?(Prism::ArrayNode)
       return bits_bit(node, args, expected) if name == :<< && expected.is_a?(Types::Bits)
+      return bits_count(node) if name == :count && binary_digits?(node.receiver)
       return constant_call(node, args, expected) if constant_receiver?(node.receiver)
 
       # `freeze` keeps the Ruby from changing a value that it shares; C does
@@ -243,6 +244,7 @@ module Kikyo
         return IR::Concat.new(receiver, value(args[0], receiver.type), node)
       end
       return bits_call(receiver, name, args, node) if receiver.type.is_a?(Types::Bits)
+      return between(receiver, args, node) if name == :between? && receiver.type.is_a?(Types::Int)
 
       if ARITH_OPS.include?(name)
         raise error(node, "#{name} takes one value") unless args.size == 1
@@ -414,8 +416,9 @@ module Kikyo
       IR::With.new(record, values, node)
     end
 
-    # The type that a symbol operand takes from the other operand.
-    def operand_type(other) = other.type.is_a?(Types::Enum) ? other.type : nil
+    # The type that a symbol operand, or an array literal, takes from the
+    # other operand.
+    def operand_type(other) = other.type.is_a?(Types::Enum) || other.type.is_a?(Types::Array) ? other.type : nil
 
     def coerce_int(ir, node)
       ir.type.is_a?(Types::Literal) ? int_literal(ir.value, Types::I64, node) : ir
@@ -537,7 +540,12 @@ module Kikyo
         IR::Uniq.new(array, node)
       when :sort
         no_args.call
-        raise error(node, "sort of an array of #{elem} (use sort_by)") unless elem.is_a?(Types::Int)
+        # Integers, or Arrays of integers and Strings, which Ruby compares by
+        # their elements (or bytes) in order, the shorter first where one
+        # begins the other.
+        unless elem.is_a?(Types::Int) || elem.is_a?(Types::Str) || (elem.is_a?(Types::Array) && elem.elem.is_a?(Types::Int))
+          raise error(node, "sort of an array of #{elem} (use sort_by)")
+        end
 
         IR::SortedCopy.new(array, identity_key(elem, node), node)
       when :max

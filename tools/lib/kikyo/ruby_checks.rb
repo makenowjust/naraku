@@ -68,7 +68,9 @@ module Kikyo
     end
 
     # The definitions of a translated method in Ruby: `[owner, name, the
-    # method, its visibility]` (two of a method of `module_function`).
+    # method, its visibility]` (two of a method of `module_function`). The
+    # method is that of the owner, not of a module prepended to it (as the
+    # tests record the calls of `Prefilter.of`).
     def saved_methods(method)
       mod = Object.const_get(method.namespace.names.join('::'))
       owners =
@@ -83,7 +85,9 @@ module Kikyo
           elsif owner.protected_method_defined?(method.name) then :protected
           else :public
           end
-        [owner, method.name, owner.instance_method(method.name), visibility]
+        defined = owner.instance_method(method.name)
+        defined = defined.super_method until defined.owner == owner
+        [owner, method.name, defined, visibility]
       end
     end
 
@@ -145,6 +149,7 @@ module Kikyo
           case ir
           when IR::Arith, IR::Negate then int(ir.node, ir.type) if ir.overflow
           when IR::Convert then int(ir.node, ir.type) if ir.check
+          when IR::Divisor then edit(ir.node, [:int, 1, ir.type.max, where(ir.node)])
           when IR::Element, IR::ElementTarget then element(ir)
           when IR::GetByte then edit(ir.node.arguments.arguments[0], [:index, ir.node.receiver, where(ir.node)])
           when IR::ArrayMax, IR::Pop, IR::Drop then edit(ir.node.receiver, [:nonempty, where(ir.node)])

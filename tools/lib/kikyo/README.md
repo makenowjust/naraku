@@ -44,7 +44,7 @@ A construction out of the subset is an error at its line
 | `checker.rb`, `expressions.rb`, `operators.rb`, `narrowings.rb`, `library_blocks.rb`, `multiple_assignments.rb`, `exception_classes.rb` | Checks the bodies of the methods, and makes their typed representation (`Checker`). |
 | `call_graph.rb` | Marks the methods that may fail and those that use `self`, and rejects a recursion. |
 | `ir.rb`, `types.rb` | The typed representation, and the types with their C. |
-| `c_header.rb`, `c_tables.rb`, `c_bits.rb`, `c_emitter.rb`, `c_expressions.rb`, `c_blocks.rb`, `c_calls.rb`, `placement.rb`, `c_code.rb` | Write the header and the sources, laid out as clang-format does (`.clang-format`): a call that does not fit its line with its arguments one per line, a chain of `&&` or `\|\|` with its operands broken after the operators, aligned with the first, and a condition of `if` or `while` that does not fit on the lines between `if (` and `) {`. |
+| `c_header.rb`, `c_constants.rb`, `c_tables.rb`, `c_bits.rb`, `c_emitter.rb`, `c_expressions.rb`, `c_blocks.rb`, `c_calls.rb`, `placement.rb`, `c_code.rb` | Write the header and the sources, laid out as clang-format does (`.clang-format`): a call that does not fit its line with its arguments one per line, a chain of `&&` or `\|\|` with its operands broken after the operators, aligned with the first, and a condition of `if` or `while` that does not fit on the lines between `if (` and `) {`. |
 | `ruby_checks.rb` | The checks in Ruby of the values that the C asserts, and of what it takes for granted, for the tests. |
 | `prelude.rbs` | The types of the integers of C, and the types and the functions of C that the translated methods use. |
 
@@ -63,7 +63,7 @@ Array, `nil` is `nil`.
 |-------|------------|
 | A method | `#: (u32 code, Array[code_range] ranges) -> bool` on the line before `def` (the names of the parameters are those of the `def`); `def name #: T` for a method without parameters. |
 | A local variable | `x = 0 #: usize` at its first assignment, when its value does not give its type (an integer literal, `[]`, `{}`, `Set.new`). |
-| A constant | `MAX_CODE = 0xFFFF_FFFF #: u32` (an integer literal), or `ANYTHING = ALL_BYTES \| END_OF_STRING #: byte_set` (a set of bits, whose value Kikyo computes from integer literals, the constants before it, `<< >> \| & ^ + -` and parentheses). |
+| A constant | `MAX_CODE = 0xFFFF_FFFF #: u32`, `ONE = 1 << FRACTION_BITS #: u64` (an integer), `ANYTHING = ALL_BYTES \| END_OF_STRING #: byte_set` (a set of bits), whose value Kikyo computes from integer literals, the constants before it, `<< >> \| & ^ + - *` and parentheses; or `COMMON = ' etaoin' #: String` (a string literal of its bytes). |
 | A Struct | `Node = Struct.new(:kind, #: kind` and so on, a type after each member; the comments before a member are those of its field. |
 | A Data | `Goto = Data.define(:block #: usize) do ... end`, as a Struct; the methods of its block are Ruby only (`kind`). A Data without members is a class of a union (below), and has no struct. |
 | An instance variable | `# @rbs @nodes: Array[Node]` in the body of the class, or `attr_reader :singles #: Array[code_range]` (or `attr_accessor`, whose writer the Ruby around calls). |
@@ -103,6 +103,12 @@ other translated methods read and call.
 A String is a name written in a pattern, as its bytes in the encoding of the
 pattern: the translated methods read its `bytesize` and pass it to the
 functions of the prelude, which take it as an `Array[u8]`.
+
+A constant String (`COMMON = ' etaoin' #: String`) is a macro of the call of
+a static inline function of the header, which gives its bytes in a static
+array (`INK_PREFILTER_READER_COMMON` is
+`ink_prefilter_reader_common_string()`): the translated methods do not write
+a String.
 
 ## Names
 
@@ -356,6 +362,7 @@ static inline function of each operation, which the C calls:
 | `a \| b`, `a & b`, `a ^ b`, `a >> n` (and `\|=`, `&=`, `^=`) | `T_or`, `T_and`, `T_xor`, `T_shift_right` (`n` asserted to be at most `N`) |
 | `a == b`, `a != b` | `T_equal` |
 | `a.allbits?(b)`, `a.anybits?(b)`, `a.nobits?(b)`, `a.zero?` | `T_all_bits`, `T_any_bits`, `T_none_bits`, `T_zero_bits` |
+| `a.to_s(2).count('1')` (the number of its bits; Ruby has no method of it), `a.bit_length` | `T_count`, `T_bit_length` (a `usize`) |
 
 The operations keep a set within its `N` bits: there is no `<<` of a set,
 nor `~`, nor arithmetic (`ALL_BYTES ^ x` complements within the set
@@ -412,7 +419,7 @@ them, in `module Naraku`:
 | `%a{c: nk_scheme_t} %a{prefix: NK_SCHEME} type scheme = :single_byte \| ...` | the schemes of the encodings (`@enc.scheme == :utf_8` is `ink_encoding_scheme(self->enc) == NK_SCHEME_UTF_8`) |
 | `def self.from_ext: (u32 mode, u32 locale) -> CaseFold` (a singleton method) | `nk_case_fold_t ink_case_fold_from_ext(uint32_t mode, uint32_t locale)`, without `self` |
 | `%a{c: const nk_encoding_t*} class Encoding` | a pointer of C, which the translated methods only pass on |
-| `%a{c: NK_MAX_FOLD_LEN} MAX_FOLD_LEN: 3` | a macro of C, whose value is the literal type (the header checks that the macro has it); the properties of the character types and of the POSIX brackets (`%a{c: NK_CHAR_PROP_ALPHA} CHAR_PROP_ALPHA: 1`, ...) too, which the extension defines in Ruby |
+| `%a{c: NK_MAX_FOLD_LEN} MAX_FOLD_LEN: 3` | a macro of C, whose value is the literal type (the header checks that the macro has it); the properties of the character types and of the POSIX brackets (`%a{c: NK_CHAR_PROP_ALPHA} CHAR_PROP_ALPHA: 1`, ...) too, which the extension defines in Ruby, and the kinds, the flags and `PREFILTER_NO_BOUND` of the prefilters of `Naraku::Program` (`%a{c: const ink_program_t*} class Program`, `%a{c: INK_PREFILTER_HEAD} PREFILTER_HEAD: 1`, ...) |
 | `%a{fallible} def fold: (u32 code, CaseFold case_fold, mode: charset_mode) -> Array[u32]` | `nk_error_t ink_encoding_fold(ink_compiler_t* compiler, const nk_encoding_t* self, uint32_t code, nk_case_fold_t case_fold, nk_charset_mode_t mode, ink_u32_array_t** out_result)` |
 | `%a{fallible} def encode_with_status: (u32 code) -> encoded` (`encoded` a tuple of `encode_status`, an enum of `nk_encode_status_t`, and a String) | `nk_error_t ink_encoding_encode_with_status(..., uint32_t code, ink_encoding_encoded_t* out_result)`: the status and the bytes of `nk_scheme_encode` (none where the code is not encoded, in Ruby too) |
 | `def next_char: (String bytes, usize offset) -> next_char` (`next_char` a tuple of `char_status`, an enum of `nk_char_status_t`, and integers) | `ink_encoding_next_char_t ink_encoding_next_char(const nk_encoding_t* self, ink_u8_array_t* bytes, size_t offset)`: the character of `nk_scheme_next` at the byte `offset` (before the end of the bytes) |
@@ -455,7 +462,8 @@ silently:
   return, a field), are asserted (below); the conversion has a cast in C where
   C needs one (`(uint32_t)next_code`);
 - `/` and `%` are of a value that is not negative by one that is positive (C
-  and Ruby round other quotients differently);
+  and Ruby round other quotients differently): a divisor that may be 0 (an
+  unsigned integer) is asserted not to be;
 - `*` of a signed type whose result may be out of it is out of the subset;
 - the comparisons compare the values: a cast is added where the conversions
   of C would make a signed value unsigned, and a signed value that may be
@@ -551,6 +559,7 @@ takes no block.
 | `term.block` (a union narrowed to `Goto`) | `term.as.goto_.block` |
 | `CONST`, `Mod::CONST`, `ErrorCode::NAME` | the macro, `NK_ERR_NAME` |
 | `+ - * / %`, `< <= > >= == !=`, `&&`, `\|\|`, `!`, `-x` | the same, with the casts of the integers above (`-x` in `int64_t`) |
+| `x.between?(a, b)` (`x` a variable) | `a <= x && x <= b` |
 | `a \| b`, `a & b`, `a ^ b`, `a >> n` (integers that are not negative) | the same, in a type of both (that of `a` for `>>`; `n` asserted to be below its bits) |
 | the operations of a set of bits | see [Sets of bits](#sets-of-bits) |
 | `c ? a : b`, `if` and `case` as values | `c ? a : b`, or an `if` or a `switch` that assigns the value |
@@ -561,14 +570,14 @@ takes no block.
 | `[a, b]` (a tuple), `Name.new(a, b)` (a Struct or a Data) | `(ink_code_range_t){.first = a, .last = b}` |
 | `t.dup` (a tuple, a Struct) | `t` (a value of C is a copy) |
 | `h[k] \|\|= v`, `h.key?(k)`, `s.include?(v)`, `h.size`, `h.empty?` | the value of the key (above), `ink_K_to_V_map_include`, `ink_T_set_include`, `h->len`, ... |
-| `a == b`, `a != b` (Arrays) | `ink_T_array_equal(a, b)`, `!ink_T_array_equal(a, b)` |
+| `a == b`, `a != b` (Arrays; an array literal takes the type of the other) | `ink_T_array_equal(a, b)`, `!ink_T_array_equal(a, b)` |
 | `x.freeze` | `x`: C has nothing that `freeze` keeps from a change |
 | `r.with(name: v)` (a struct of the prelude), `enc.fold(c, f, mode: m)` | see [The prelude](#the-prelude) |
 | `[a, b].max`, `[a, b].min` | `ink_max_u32(a, b)` |
 | `a.size`, `a.length`, `a.empty?`, `a[i]`, `a.first`, `a.last` | `a->len`, `a->len == 0`, `a->items[i]`, ... |
 | `a.pop` | the last item, in a temporary variable before `a->len--;` |
 | `(a << v).size` (`a << v` as a value) | `ink_T_array_push`, then `a->len` |
-| `a.uniq`, `a.sort` (integers), `a.max` (integers), `a.flatten` (tuples of integers of one type) | `ink_T_array_uniq`, `ink_T_array_dup` and `ink_T_array_sort`, `ink_T_array_max`, `ink_T_array_flatten` |
+| `a.uniq`, `a.sort` (integers, or Arrays of integers and Strings, in the order of Ruby: by their items in turn, the shorter first where one begins the other), `a.max` (integers), `a.flatten` (tuples of integers of one type) | `ink_T_array_uniq`, `ink_T_array_dup` and `ink_T_array_sort` (with `ink_u8_array_compare` of the items that are arrays), `ink_T_array_max`, `ink_T_array_flatten` |
 | `a.include?(v)` (the elements that a Hash may have as its keys: integers, enums, bools, tuples, Structs, Arrays and Strings of them) | `ink_T_array_include`, which compares the elements by their contents (`==`; `ink_T_equal` but for the integers, the enums and the bools, with the functions of the keys) |
 | `a.any?`, `a.any? { \|x\| c }`, `a.any? { \|first, last\| c }` (a tuple), `all?`, `none?` | `a->len != 0`, a loop that stops at the first answer |
 | `a.pack('C*')` (an `Array[u8]`) | a String of its bytes: `ink_u8_array_dup` (the C type of a String is that of `Array[u8]`) |
@@ -644,7 +653,7 @@ have yet, and the modules and the C it depends on.
 | `first_bytes.rb` | translated | IR, CaseFolds, the encoding (`scheme`, `ascii_compatible?`) |
 | `lengths.rb` | translated | IR, the encoding (`min_len`, `max_len`, `unfold`, `fold`, `encode_with_status`) |
 | `automaton.rb` | translated | IR, Alphabet, the encoding (`next_char`, `fold`, `unfold`) |
-| `prefilter.rb` (756) | floats (`Math.log2`); sets of 256 bits; Strings, `pack` | Lengths, FirstBytes |
+| `prefilter.rb` | translated (a module, `Prefilter.of`: the class `Prefilter` would have the names of the prefilter of the engine, `ink_prefilter_t`) | IR, Lengths, FirstBytes, the program (its constants of the prefilter in the prelude) |
 | `memo_locations.rb` | translated | IR |
 | `lowering.rb` (466) | `emit` of an operation with the values of its fields as the operands (`to_h.values`); `pack` | MemoLocations, FirstBytes, Prefilter, Automaton |
 | `tree_rewrites.rb` | translated | the tree, Nullable, CharSets, the encoding (`ascii_compatible?`, `next_char`) |
@@ -709,7 +718,18 @@ The order, from the leaves, with what Kikyo needs for each batch:
    end; the Hashes of tuples of arrays, and the loops in place of `count`,
    `flat_map` and `map`; `next_char` of the encoding, at an offset; and the
    chains of `&&` and `||` broken over lines, as clang-format breaks them).
-6. Prefilter: floats (`f64`, `Math.log2`).
+6. Prefilter (done: the values of the needles in integers, as numbers of a
+   fixed point of 30 bits of fraction, whose logarithms are truncated, and
+   their ratios compared exactly, in place of the floats, so that the Ruby
+   and the C choose the same prefilter on every platform; the lookaheads
+   read on a stack in place of the recursion; the number and the bit length
+   of the bits of a set; the bytes of a set packed bit by bit; the literals
+   as `Array[u8]`, with `sort` of the arrays of arrays; a constant String,
+   the constants of integers computed by Kikyo, a divisor asserted not to
+   be 0, `between?`; the constants of the prefilter of `Naraku::Program`
+   in the prelude; and the reader split into classes of the sets of the
+   bytes that the operations read, of the rows of them, and of the literals
+   at the beginning, with the functions that they share in the module).
 7. MemoLocations (done: the sets of the groups as arrays of words of 64
    bits, a set of bits of a fixed width, of as many words as the largest
    group in them needs, as the Integers of Ruby were; the blocks that each

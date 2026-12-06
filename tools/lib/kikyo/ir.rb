@@ -65,6 +65,9 @@ module Kikyo
     # `+`, `-`, `*`, `/`, `%`. `overflow` is whether the result may be out
     # of `type` (asserted in C, and checked in Ruby by the tests).
     Arith = Data.define(:op, :left, :right, :type, :range, :overflow, :node)
+    # A divisor (of `/` or `%`) that may be 0, asserted not to be in C (and
+    # checked in Ruby): `range` is that of `value` without 0.
+    Divisor = Data.define(:value, :type, :range, :node)
     Compare = Data.define(:op, :left, :right, :node) do
       def type = Types::BOOL
     end
@@ -163,6 +166,13 @@ module Kikyo
     # (`right` nil).
     BitsTest = Data.define(:test, :left, :right, :node) do
       def type = Types::BOOL
+    end
+    # The number of the bits of a set (`bits.to_s(2).count('1')`), or the
+    # bits but the leading zeros (`bits.bit_length`): `which` is `:count` or
+    # `:bit_length`.
+    BitsSize = Data.define(:which, :bits, :node) do
+      def type = Types::USIZE
+      def range = 0..bits.type.width
     end
     # `{}` of a Hash, `Set.new` of a Set (`type`).
     NewMap = Data.define(:type, :node)

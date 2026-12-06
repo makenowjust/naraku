@@ -625,27 +625,28 @@ module Kikyo
       elsif (rbs = file.trailing_type(node))
         @pending << lambda do
           type = resolve_type(rbs, ns, file, node.location.start_line)
-          if type.is_a?(Types::Int)
-            raise Error.at(file.path, node, "the value of #{name} is an integer literal") unless value.is_a?(Prism::IntegerNode)
-            raise Error.at(file.path, node, "the value of #{name} is not of #{type}") unless type.include?(value.value..value.value)
+          case type
+          when Types::Int, Types::Bits
+            const_value = constant_bits(file, ns, value)
+            fits = type.is_a?(Types::Int) ? type.include?(const_value..const_value) : const_value.between?(0, type.max)
+            raise Error.at(file.path, node, "the value of #{name} is not of #{type}") unless fits
+          when Types::Str
+            raise Error.at(file.path, node, "the value of #{name} is a string literal") unless value.is_a?(Prism::StringNode)
 
-            ns.constants[name] = Constant.new(name:, namespace: ns, type:, value: value.value, doc:, node:)
-          elsif type.is_a?(Types::Bits)
-            bits = constant_bits(file, ns, value)
-            raise Error.at(file.path, node, "the value of #{name} is not of #{type}") unless bits.between?(0, type.max)
-
-            ns.constants[name] = Constant.new(name:, namespace: ns, type:, value: bits, doc:, node:)
+            const_value = value.unescaped.b.freeze
           else
-            raise Error.at(file.path, node, "a constant of the subset is an integer, a set of bits or a Struct: #{name}")
+            raise Error.at(file.path, node, "a constant of the subset is an integer, a set of bits, a String or a Struct: #{name}")
           end
+          ns.constants[name] = Constant.new(name:, namespace: ns, type:, value: const_value, doc:, node:)
         end
       else
         raise Error.at(file.path, node, "the constant #{name} needs its type: #: TYPE (or @rbs skip)")
       end
     end
 
-    # The value of a constant of a set of bits: an expression of integer
-    # literals, the constants before it in the module, and `<< >> | & ^ + -`.
+    # The value of a constant of an integer or of a set of bits: an
+    # expression of integer literals, the constants before it in the module,
+    # and `<< >> | & ^ + - *`.
     def constant_bits(file, ns, node)
       case node
       when Prism::IntegerNode then node.value
@@ -656,12 +657,14 @@ module Kikyo
         constant_bits(file, ns, body.body[0])
       when Prism::ConstantReadNode
         const = ns.constants[node.name.to_s]
-        raise Error.at(file.path, node, "#{node.name} is not a constant before it of the module") unless const.is_a?(Constant)
+        unless const.is_a?(Constant) && const.value.is_a?(Integer)
+          raise Error.at(file.path, node, "#{node.name} is not a constant of an integer before it of the module")
+        end
 
         const.value
       when Prism::CallNode
         args = node.arguments&.arguments || []
-        unless %i[<< >> | & ^ + -].include?(node.name) && node.receiver && args.size == 1 && !node.block
+        unless %i[<< >> | & ^ + - *].include?(node.name) && node.receiver && args.size == 1 && !node.block
           raise Error.at(file.path, node, "an operation out of a constant: #{node.name}")
         end
 

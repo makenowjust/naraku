@@ -45,6 +45,7 @@ class TranslatedCompilerTest < Minitest::Test
   Lengths = Naraku::Compiler::Lengths
   Automaton = Naraku::Compiler::Automaton
   MemoLocations = Naraku::Compiler::MemoLocations
+  Prefilter = Naraku::Compiler::Prefilter
   C = Naraku::CompilerC
   MAX_CODE = CodeRanges::MAX_CODE
   # The kinds of the operations of two sets or more.
@@ -235,6 +236,22 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
   MemoLocations.singleton_class.prepend(MemoLocationsRecorder)
+
+  # The IRs (by their calls) and the encodings of the prefilters that the
+  # compiler makes, while `record_prefilters` runs.
+  module PrefilterRecorder
+    def of(ir, enc, first_bytes)
+      Thread.current[:naraku_prefilters]&.<<([Marshal.load(Marshal.dump(ir.recorded_calls || [])), enc])
+      super
+    end
+  end
+  Prefilter.singleton_class.prepend(PrefilterRecorder)
+
+  # The pieces of the random patterns of `test_prefilters`: bytes of each
+  # rank, characters out of ASCII, sets, strings under `i`, and assertions.
+  PREFILTER_ITEMS = ['e', 'zq', 'Q', '7', ',', '#', '\n', '\x01', 'é', 'あ', '[abc]', '[a-z]', '\d', '\s', '[^a]', '.', '(?m:.)',
+                     '[ab]', '[éa]', '\p{Lu}', '(?i:ss)', '(?i:k)', '[\q{ab|cde}]', '^', '\A', '\G', '$', '\z', '\Z', '\b',
+                     '\K', '\1'].freeze
 
   # The methods of an IR that return nothing (whose values in Ruby are those
   # of their last expressions).
@@ -666,6 +683,25 @@ class TranslatedCompilerTest < Minitest::Test
     assert(deps.any? { |kind, index, _| kind == MemoLocations::GROUP && index >= 64 })
     assert(deps.any? { |kind, index, _| kind == MemoLocations::GROUP_SET && index >= 64 })
     assert(deps.any? { |kind, index, _| kind == MemoLocations::GROUP_ENTERED && index >= 64 })
+  end
+
+  # The prefilters of the IRs of the patterns of the test cases of the
+  # specification, and of random patterns of the constructions that
+  # `Prefilter` reads, in encodings of each kind: of each kind and each flag.
+  def test_prefilters
+    random = Random.new(20_261_216)
+    sources = Array.new(600) { "#{'(*string_escapes)' if random.rand(4).zero?}#{random_prefilter_part(random, 3)}" }
+    encodings = [Naraku::Encoding::UTF_8, Naraku::Encoding::EUC_JP, Naraku::Encoding::WINDOWS_31J,
+                 Naraku::Encoding::UTF_16LE, Naraku::Encoding::ASCII_8BIT]
+    calls = record_prefilters do
+      SpecCases.all.flat_map(&:asserts).each { compile(it) }
+      sources.each_with_index { |source, i| compile_in(source, encodings[i % encodings.size]) }
+    end
+    refute_empty calls
+    assert_equal encodings, (encodings & calls.map(&:last).uniq)
+    fields = calls.map { |ir_calls, enc| check_prefilter(ir_calls, enc) }
+    assert_equal (0..5).to_a, fields.map(&:first).uniq.sort
+    assert_equal 0x1F, fields.map { it[6] }.reduce(:|)
   end
 
   # The keys of random locations, of the dependencies of each kind, with
@@ -1171,6 +1207,58 @@ class TranslatedCompilerTest < Minitest::Test
   ensure
     Thread.current[:naraku_irs] = nil
     Thread.current[:naraku_memo_locations] = nil
+  end
+
+  # Compares `Prefilter.of` the IR of the calls in the encoding (with its
+  # `FirstBytes`), and the strings of the IR after it, with those of the C
+  # (`C.prefilter`), and returns the fields of the prefilter.
+  def check_prefilter(calls, enc)
+    ir = IR.new
+    calls.each { |name, *args| ir.public_send(name, *args) }
+    fields = Prefilter.of(ir, enc, FirstBytes.new(ir, enc))
+    assert_equal [fields, ir.strs], C.prefilter(calls, enc), [enc.name, calls].inspect[0, 2000]
+    fields
+  end
+
+  # The calls of the IRs of the prefilters that the compiler makes while the
+  # block runs, and their encodings.
+  def record_prefilters
+    Thread.current[:naraku_irs] = []
+    Thread.current[:naraku_prefilters] = []
+    yield
+    Thread.current[:naraku_prefilters]
+  ensure
+    Thread.current[:naraku_irs] = nil
+    Thread.current[:naraku_prefilters] = nil
+  end
+
+  # A random pattern of the constructions that `Prefilter` reads: long
+  # literals, alternations of many literals, lookarounds, `.*` (also after
+  # `^`), loops before a literal, strings of `(*string_escapes)`, and the
+  # items above.
+  def random_prefilter_part(random, depth)
+    Array.new(random.rand(1..4)) do
+      inner = -> { random_prefilter_part(random, depth - 1) }
+      case depth.zero? ? 0 : random.rand(12)
+      when 0, 1, 2 then PREFILTER_ITEMS.sample(random:)
+      when 3 then 'xyz' * random.rand(6..40)
+      when 4 then "(?:#{Array.new(random.rand(2..70)) { |k| format('w%02d', (k * 7) % 100) }.join('|')})"
+      when 5 then "(?#{%w[= ! <= <!].sample(random:)}#{inner.call})"
+      when 6 then "#{['', '^'].sample(random:)}#{['.*', '(?m:.*)', '.*?'].sample(random:)}#{inner.call}"
+      when 7 then "#{%w[\s \w [a-z] [ab]].sample(random:)}*#{%w[foo q Zk].sample(random:)}"
+      when 8 then "(?:#{inner.call}|#{inner.call})"
+      when 9 then "(?:#{inner.call})#{%w[* + ? {2} {1,3} {3,}].sample(random:)}"
+      when 10 then "(#{inner.call})"
+      else ['[\q{ab|abc|x}]', '[\q{qqq|zzz}]', '\u{61 62 63}'].sample(random:)
+      end
+    end.join
+  end
+
+  # Compiles the pattern in the encoding, if it is one of it.
+  def compile_in(source, enc)
+    Naraku::Regexp.new(source.encode(enc.name).b, enc)
+  rescue EncodingError, Naraku::ParseError, Naraku::Compiler::PatternError, NotImplementedError
+    nil
   end
 
   # A random pattern of the constructions that `MemoLocations` reads, after

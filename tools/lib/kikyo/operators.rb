@@ -37,8 +37,16 @@ module Kikyo
 
       lr = range_of(left)
       rr = range_of(right)
-      if %i[/ %].include?(op) && (lr.begin.negative? || rr.begin <= 0)
-        raise error(node, "#{op} of the subset is of a value that is not negative by one that is positive")
+      if %i[/ %].include?(op)
+        if lr.begin.negative? || rr.begin.negative? || rr.end <= 0
+          raise error(node, "#{op} of the subset is of a value that is not negative by one that is positive")
+        end
+
+        # A divisor that may be 0 is asserted not to be.
+        if rr.begin.zero?
+          right = IR::Divisor.new(right, right.type, 1..rr.end, right.node)
+          rr = range_of(right)
+        end
       end
 
       range =
@@ -84,6 +92,16 @@ module Kikyo
       return Types::I64 if !a.wide? && !b.wide?
 
       raise error(node, "#{a} and #{b} have no common type")
+    end
+
+    # `x.between?(a, b)` of a variable `x`: `a <= x && x <= b` (which reads
+    # `x` twice).
+    def between(receiver, args, node)
+      raise error(node, 'between? takes two values') unless args.size == 2
+      raise error(node, 'the receiver of between? is a variable') unless receiver.is_a?(IR::LocalRef)
+
+      low = compare(:<=, expression(args[0], receiver.type), receiver, node)
+      IR::Logic.new(:and, low, compare(:<=, receiver, expression(args[1], receiver.type), node), node)
     end
 
     def compare(op, left, right, node)
@@ -179,6 +197,27 @@ module Kikyo
       IR::BitsLit.new(node.value, type, node)
     end
 
+    # The number of the bits of a set, `bits.to_s(2).count('1')` (the Ruby
+    # has no method of it): `node` is the call of `count`.
+    def bits_count(node)
+      to_s = node.receiver
+      args = node.arguments&.arguments || []
+      unless args.size == 1 && args[0].is_a?(Prism::StringNode) && args[0].unescaped == '1' && !node.block
+        raise error(node, "count of the bits of a set is bits.to_s(2).count('1')")
+      end
+
+      bits = expression(to_s.receiver)
+      raise error(node, "to_s(2).count('1') of #{bits.type} (not a set of bits)") unless bits.type.is_a?(Types::Bits)
+
+      IR::BitsSize.new(:count, bits, node)
+    end
+
+    # Whether the node is `x.to_s(2)`.
+    def binary_digits?(node)
+      node.is_a?(Prism::CallNode) && node.name == :to_s && node.receiver && node.arguments&.arguments&.size == 1 &&
+        node.arguments.arguments[0].is_a?(Prism::IntegerNode) && node.arguments.arguments[0].value == 2 && !node.block
+    end
+
     # `1 << index` of a set of bits: the bit `index`, below the width of the
     # set (asserted in C, checked in Ruby).
     def bits_bit(node, args, type)
@@ -192,10 +231,10 @@ module Kikyo
     # `zero?`.
     def bits_call(bits, name, args, node)
       type = bits.type
-      if name == :zero?
-        raise error(node, 'zero? takes no arguments') unless args.empty?
+      if %i[zero? bit_length].include?(name)
+        raise error(node, "#{name} takes no arguments") unless args.empty?
 
-        return IR::BitsTest.new(:zero, bits, nil, node)
+        return name == :zero? ? IR::BitsTest.new(:zero, bits, nil, node) : IR::BitsSize.new(:bit_length, bits, node)
       end
       raise error(node, "#{name} takes one value") unless args.size == 1
 

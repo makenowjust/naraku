@@ -1806,6 +1806,44 @@ static VALUE compiler_c_s_memo_keys(VALUE self, VALUE deps, VALUE look, VALUE re
   return with_compiler(memo_keys_body, &call);
 }
 
+static VALUE prefilter_body(VALUE arg) {
+  call_t* call = (call_t*)arg;
+  ink_compiler_t* compiler = &call->compiler;
+  ink_ir_t ir;
+  replay_ir(compiler, call->args[0], &ir);
+  const nk_encoding_t* enc = naraku_encoding_get(call->args[1]);
+  ink_first_bytes_t first_bytes;
+  check(compiler, ink_first_bytes_init(compiler, &first_bytes, &ir, enc));
+  ink_prefilter_fields_t fields;
+  check(compiler, ink_prefilter_of(compiler, &ir, enc, &first_bytes, &fields));
+  VALUE values[] = {
+    UINT2NUM(fields.kind),
+    UINT2NUM(fields.str),
+    UINT2NUM(fields.offset),
+    UINT2NUM(fields.offset2),
+    UINT2NUM(fields.min_distance),
+    UINT2NUM(fields.max_distance),
+    UINT2NUM(fields.flags),
+    UINT2NUM(fields.head),
+    UINT2NUM(fields.min_len),
+    UINT2NUM(fields.max_to_end),
+  };
+  VALUE strs = rb_ary_new_capa((long)ir.strs->len);
+  for (size_t i = 0; i < ir.strs->len; i++) {
+    rb_ary_push(strs, bytes_to_ruby(ir.strs->items[i]));
+  }
+  VALUE result[] = {rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values), strs};
+  return rb_ary_new_from_values((long)(sizeof(result) / sizeof(result[0])), result);
+}
+
+// `[fields, strs]` of `Prefilter.of` on the IR of the calls `calls` (as `C.ir`
+// takes them) in the encoding `enc`, with its `FirstBytes`: the fields of the
+// prefilter, and the strings of the IR after it (with those that it adds).
+static VALUE compiler_c_s_prefilter(VALUE self, VALUE calls, VALUE enc) {
+  call_t call = {.args = {calls, enc}};
+  return with_compiler(prefilter_body, &call);
+}
+
 void Init_naraku_compiler(void) {
   /* :nodoc: */
   VALUE module = rb_define_module_under(rb_mNaraku, "CompilerC");
@@ -1831,4 +1869,5 @@ void Init_naraku_compiler(void) {
   rb_define_singleton_method(module, "automaton", compiler_c_s_automaton, 4);
   rb_define_singleton_method(module, "memo_locations", compiler_c_s_memo_locations, 1);
   rb_define_singleton_method(module, "memo_keys", compiler_c_s_memo_keys, 3);
+  rb_define_singleton_method(module, "prefilter", compiler_c_s_prefilter, 2);
 }

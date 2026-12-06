@@ -16,7 +16,6 @@ encodings from [`Naraku::Encoding`](Encoding.md).
 ## Modules and classes
 
 - [`Naraku::Compiler::Builder`](Compiler/Builder.md)
-- [`Naraku::Compiler::Prefilter`](Compiler/Prefilter.md)
 
 ## Class methods
 

@@ -46,6 +46,8 @@ module Kikyo
       shift_right(out)
       TESTS.each { |name, (doc, cond, found)| test(out, name, doc, [text("#{@c} left"), text("#{@c} right")], cond, found) }
       test(out, :zero_bits, 'Whether `bits` has no bit (`bits.zero?`).', [text("#{@c} bits")], 'bits.words[i] != 0', false)
+      count(out)
+      bit_length(out)
     end
 
     private
@@ -93,6 +95,42 @@ module Kikyo
         end
         out.line('}')
         out.line('return result;')
+      end
+      out.line('}')
+    end
+
+    def count(out)
+      head(out, 'size_t', :count, "The number of the bits of `bits` (`bits.to_s(2).count('1')`).", [text("#{@c} bits")])
+      out.indented do
+        out.line('size_t count = 0;')
+        loop_words(out) do
+          out.line('for (uint64_t word = bits.words[i]; word != 0; word &= word - 1) {')
+          out.indented { out.line('count++;') }
+          out.line('}')
+        end
+        out.line('return count;')
+      end
+      out.line('}')
+    end
+
+    def bit_length(out)
+      head(out, 'size_t', :bit_length, 'The bits of `bits` but its leading zeros (`bits.bit_length`).', [text("#{@c} bits")])
+      out.indented do
+        out.line("for (size_t i = #{@words}; i > 0; i--) {")
+        out.indented do
+          out.line('uint64_t word = bits.words[i - 1];')
+          out.line('if (word != 0) {')
+          out.indented do
+            out.line('size_t length = 64 * (i - 1);')
+            out.line('for (; word != 0; word >>= 1) {')
+            out.indented { out.line('length++;') }
+            out.line('}')
+            out.line('return length;')
+          end
+          out.line('}')
+        end
+        out.line('}')
+        out.line('return 0;')
       end
       out.line('}')
     end

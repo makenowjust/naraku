@@ -67,7 +67,7 @@ module Naraku
       # larger than its limit (see `Automaton#too_large?`).
       def nfa_too_large? = @nfa_too_large
 
-      # The prefilter that rules nothing out (see `Prefilter#to_a`).
+      # The prefilter that rules nothing out (see `Prefilter.of`).
       def no_prefilter
         no_bound = Program::PREFILTER_NO_BOUND
         [Program::PREFILTER_NONE, 0, 0, 0, 0, 0, 0, 0, 0, no_bound]
@@ -85,7 +85,7 @@ module Naraku
         emit_stubs
         @fixups.each { |at, i, target| @insns[at][i] = @labels.fetch(target) }
         repeats = @ir.repeats.flatten
-        prefilter = @first_bytes ? Prefilter.new(@ir, enc, @first_bytes).to_a : no_prefilter
+        prefilter = @first_bytes ? Prefilter.of(@ir, enc, @first_bytes) : no_prefilter
         # The NFA may add sets to the IR.
         automaton = Automaton.new(@ir, enc, @max_nfa_size / Program::NFA_STATE_SIZE)
         nfa = automaton.to_a

@@ -697,6 +697,87 @@ class KikyoTest < Minitest::Test
     C
   end
 
+  # The constants of integers computed by Kikyo, and a constant String: a
+  # function of its bytes in static arrays.
+  def test_computed_constants_and_strings
+    header, c = translate(<<~'RUBY')
+      FRACTION_BITS = 30 #: usize
+      ONE = 1 << FRACTION_BITS #: u64
+      MIN = 8 * ONE #: u64
+      COMMON = " e\"\\\x01" #: String
+
+      #: (u8 byte) -> u64
+      def rank(byte)
+        COMMON.bytesize.times { |i| return i if COMMON.getbyte(i) == byte }
+        MIN / ONE
+      end
+    RUBY
+    assert_includes header, '#define INK_SAMPLE_ONE UINT64_C(1073741824)'
+    assert_includes header, '#define INK_SAMPLE_MIN UINT64_C(8589934592)'
+    assert_includes header, '#define INK_SAMPLE_COMMON (ink_sample_common_string())'
+    assert_includes header, <<~'C'
+      static inline ink_u8_array_t* ink_sample_common_string(void) {
+        static uint8_t bytes[] = " e\042\134\001";
+        static ink_u8_array_t string = {.items = bytes, .len = 5, .cap = 5};
+        return &string;
+      }
+    C
+    assert_includes c, <<~C
+      for (size_t i = 0, count = INK_SAMPLE_COMMON->len; i < count; i++) {
+          if (INK_SAMPLE_COMMON->items[i] == byte) {
+            return i;
+          }
+        }
+        return INK_SAMPLE_MIN / INK_SAMPLE_ONE;
+    C
+  end
+
+  # The number of the bits of a set and its bit length, a divisor that may be
+  # 0, and the sort of arrays of arrays, which are compared with an array
+  # literal.
+  def test_counts_of_bits_divisors_and_sorts_of_arrays
+    header, c = translate(<<~RUBY, prelude: <<~TYPES)
+      #: (bits set, u64 a, u64 b) -> usize
+      def weigh(set, a, b) = set.to_s(2).count('1') + set.bit_length + (a / b)
+
+      #: (Array[Array[u8]] literals) -> bool
+      def sorted?(literals) = literals.sort == literals && literals[0] == [1, 2]
+    RUBY
+      # @rbs!
+      #   %a{bits: 130}
+      #   type bits = Integer
+    TYPES
+    assert_includes header, 'static inline size_t ink_sample_bits_count(ink_sample_bits_t bits) {'
+    assert_includes header, 'static inline size_t ink_sample_bits_bit_length(ink_sample_bits_t bits) {'
+    assert_includes header, 'static inline int ink_u8_array_compare(const ink_u8_array_t* left, const ink_u8_array_t* right) {'
+    assert_includes c, <<~C
+      INK_ASSERT(b != 0);
+        INK_ASSERT(ink_sample_bits_count(set) + ink_sample_bits_bit_length(set) <= SIZE_MAX - a / b);
+        return ink_sample_bits_count(set) + ink_sample_bits_bit_length(set) + a / b;
+    C
+    assert_includes c, <<~C
+      ink_u8_array_t* item_left = *(ink_u8_array_t* const*)left;
+        ink_u8_array_t* item_right = *(ink_u8_array_t* const*)right;
+        ink_u8_array_t* key_left = item_left;
+        ink_u8_array_t* key_right = item_right;
+        int order = ink_u8_array_compare(key_left, key_right);
+        return order;
+    C
+    assert_includes c, 'err = ink_u8_array_array_sort(compiler, sorted, ink_sample_sorted_block, NULL);'
+    assert_includes c, 'both = ink_u8_array_equal(literals->items[0], array);'
+  end
+
+  # `between?` of a variable: two comparisons.
+  def test_between
+    _, c = translate(<<~RUBY)
+      #: (u8 byte) -> bool
+      def letter?(byte) = byte.between?(0x61, 0x7A) || !byte.between?(0x30, 0x39)
+    RUBY
+    assert_includes c, 'return (0x61 <= byte && byte <= 0x7A) || !(0x30 <= byte && byte <= 0x39);'
+    error = assert_raises(Kikyo::Error) { translate("#: (u8 byte) -> bool\ndef f(byte) = (byte + 1).between?(1, 2)\n") }
+    assert_includes error.message, 'the receiver of between? is a variable'
+  end
+
   def test_bitwise_operations_of_integers_parts_of_arrays_and_new_instances
     _, c = translate(<<~RUBY)
       class Counter
@@ -1104,6 +1185,23 @@ class KikyoTest < Minitest::Test
     assert_equal "#{PATH}:#{FIRST_LINE + 1}: the index 1 is out of the array of 1", error.message
     error = assert_raises(Kikyo::RubyChecks::CheckError) { sample.pick([0], 0) }
     assert_equal "#{PATH}:#{FIRST_LINE + 1}: -1 is out of 0..4294967295", error.message
+  end
+
+  # A divisor that may be 0 is checked not to be (Ruby would raise
+  # ZeroDivisionError, and C would be undefined).
+  def test_ruby_checks_of_divisors
+    source = module_source(<<~RUBY)
+      #: (u64 a, u64 b) -> u64
+      def share(a, b) = a / b
+    RUBY
+    _, functions = Kikyo.translate([PATH], sources: { PATH => source })
+    rewriter = Kikyo::RubyChecks::Rewriter.new(source)
+    rewriter.add(functions[0])
+    sample = Object.new
+    sample.singleton_class.class_eval(rewriter.rewrite(functions[0].decl.node))
+    assert_equal 2, sample.share(4, 2)
+    error = assert_raises(Kikyo::RubyChecks::CheckError) { sample.share(4, 0) }
+    assert_equal "#{PATH}:#{FIRST_LINE + 1}: 0 is out of 1..18446744073709551615", error.message
   end
 
   private

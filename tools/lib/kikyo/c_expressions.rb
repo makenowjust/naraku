@@ -51,6 +51,17 @@ module Kikyo
 
     private
 
+    # A value of another type: asserted to be of it if it may not be, and
+    # cast if C needs a cast.
+    def convert(ir)
+      inner = value(ir.value)
+      if ir.check
+        inner = reusable(ir.value, inner)
+        assert_in(range_of(ir.value), inner, ir.type)
+      end
+      ir.cast ? text("(#{ir.type.c})#{operand(inner, UNARY)}", UNARY) : inner
+    end
+
     # An operation of the bits of integers, or of a set of bits: a call of
     # its function of the header (`CBits`).
     def bits_value(ir)
@@ -61,6 +72,7 @@ module Kikyo
       when IR::BitsOp then Call.new(bits_fn(ir.type, BITS_FUNCTIONS.fetch(ir.op)), [value(ir.left), value(ir.right)])
       when IR::BitsTest
         Call.new(bits_fn(ir.left.type, :"#{ir.test}_bits"), [value(ir.left), *(ir.right ? [value(ir.right)] : [])])
+      when IR::BitsSize then Call.new(bits_fn(ir.bits.type, ir.which), [value(ir.bits)])
       end
     end
 
@@ -97,13 +109,11 @@ module Kikyo
       when IR::Compare then compare(ir)
       when IR::Logic then logic(ir)
       when IR::Not then negate(ir.operand)
-      when IR::Convert
-        inner = value(ir.value)
-        if ir.check
-          inner = reusable(ir.value, inner)
-          assert_in(range_of(ir.value), inner, ir.type)
-        end
-        ir.cast ? text("(#{ir.type.c})#{operand(inner, UNARY)}", UNARY) : inner
+      when IR::Convert then convert(ir)
+      when IR::Divisor
+        inner = reusable(ir.value, value(ir.value))
+        assert_line("#{operand(inner, EQUALITY + 1)} != 0")
+        inner
       when IR::Negate then negate_int(ir)
       when IR::BsearchIndex then bsearch_index(ir)
       when IR::Choice then choice(ir)
@@ -121,7 +131,7 @@ module Kikyo
       when IR::NewArray, IR::FilledArray, IR::DupArray, IR::CaseValue, IR::Quantified, IR::Concat, IR::SortedCopy,
            IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::Uniq, IR::Flatten, IR::Slice, IR::NewInstance
         hoist(ir)
-      when IR::Bitwise, IR::BitsLit, IR::BitsBit, IR::BitsOp, IR::BitsTest then bits_value(ir)
+      when IR::Bitwise, IR::BitsLit, IR::BitsBit, IR::BitsOp, IR::BitsTest, IR::BitsSize then bits_value(ir)
       when IR::MapHas then Call.new(array_fn(ir.map.type, :include), [value(ir.map), value(ir.key)])
       when IR::With then with(ir)
       when IR::ByteSize then text("#{operand(value(ir.string), PRIMARY)}->len")

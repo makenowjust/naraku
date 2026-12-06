@@ -2,6 +2,7 @@
 
 require_relative 'c_code'
 require_relative 'c_bits'
+require_relative 'c_constants'
 require_relative 'c_tables'
 require_relative 'ir'
 
@@ -41,11 +42,13 @@ module Kikyo
       out.line('#include <stddef.h>')
       out.line('#include <stdint.h>')
       out.line('#include <string.h>  // for memcpy')
-      constants(out)
+      constants = CConstants.new(@program)
+      constants.write(out)
       exception_codes(out)
-      extern_constants(out)
+      constants.write_checks(out)
       types(out)
       array_functions(out)
+      constants.write_strings(out)
       CTables.new(all_types, @functions).write(out)
       prototypes(out)
       out.line
@@ -54,18 +57,6 @@ module Kikyo
     end
 
     private
-
-    def constants(out)
-      @program.each_namespace do |ns|
-        ns.constants.each_value do |const|
-          next unless const.is_a?(Constant)
-
-          out.line
-          out.doc(const.doc)
-          out.line("#define #{const.c} #{const_value(const)}")
-        end
-      end
-    end
 
     # The error codes of the exception classes, from `INK_COMPILER_EXCEPTIONS`
     # in their order, which are codes of the internal errors (below 200) that
@@ -83,15 +74,6 @@ module Kikyo
       out.line
       out.comment(['The codes of the exception classes are those of the internal errors.'])
       out.line("typedef char ink_compiler_exceptions_check_t[INK_COMPILER_EXCEPTIONS + #{exceptions.size} <= 200 ? 1 : -1];")
-    end
-
-    def const_value(const)
-      return "(#{CExpressions.bits_literal(const.type, const.value)})" if const.type.is_a?(Types::Bits)
-
-      text = const.node.value.slice.delete('_')
-      macro = { 'uint8_t' => 'UINT8_C', 'uint16_t' => 'UINT16_C', 'uint32_t' => 'UINT32_C', 'uint64_t' => 'UINT64_C',
-                'int32_t' => 'INT32_C', 'int64_t' => 'INT64_C' }[const.type.c]
-      macro ? "#{macro}(#{text})" : "((#{const.type.c})#{text})"
     end
 
     # All the types of the program, each after the types it refers to.
@@ -131,21 +113,6 @@ module Kikyo
 
     # Whether the type is one of C of the prelude (declared by its header).
     def extern?(type) = (type.is_a?(Types::Enum) || type.is_a?(Types::Record)) && type.extern
-
-    # The checks that the macros of C of the prelude have the values that Kikyo
-    # takes (C99 has no static assertion: an array of a negative size does not
-    # compile).
-    def extern_constants(out)
-      @program.each_namespace do |ns|
-        ns.constants.each_value do |const|
-          next unless const.is_a?(ExternConstant)
-
-          out.line
-          out.comment(["#{const.c} is #{const.value} (tools/lib/kikyo/prelude.rbs)."])
-          out.line("typedef char #{ns.c_prefix}_#{const.name.downcase}_check_t[#{const.c} == #{const.value} ? 1 : -1];")
-        end
-      end
-    end
 
     def types(out)
       # A class of a union without fields has no struct (C has no empty
@@ -262,6 +229,7 @@ module Kikyo
           when IR::Slice then used[ir.type] << :slice
           when IR::SortedCopy then used[ir.type].push(:dup, :sort)
           when IR::SortInPlace then used[ir.array.type] << :sort
+          when IR::SortKey then ir.values.select { Types.reference?(it.type) }.each { used[Types.storage(it.type)] << :compare }
           when IR::BsearchIndex then used[ir.array.type] << :bsearch_index
           when IR::ArrayMax then used[ir.array.type] << :max
           when IR::Flatten then flattened << ir.array.type
@@ -278,11 +246,34 @@ module Kikyo
         array_slice(out, type) if used[type].include?(:slice)
         array_new_filled(out, type) if used[type].include?(:new_filled)
         array_include(out, type) if used[type].include?(:include)
+        array_compare(out, type) if used[type].include?(:compare)
         array_sort(out, type) if used[type].include?(:sort)
         array_bsearch_index(out, type) if used[type].include?(:bsearch_index)
         array_max(out, type) if used[type].include?(:max)
       end
       flattened.uniq.each { array_flatten(out, it) }
+    end
+
+    # The order of two arrays of integers (or Strings) as Ruby compares
+    # them (`left <=> right`): by their items in order, the shorter first
+    # where one begins the other.
+    def array_compare(out, type)
+      out.line
+      out.doc(['The order of `left` and `right` (`left <=> right`): by their items in order, the shorter first where one',
+               'begins the other.'])
+      out.line("static inline int #{array_fn(type, :compare)}(const #{type.c}* left, const #{type.c}* right) {")
+      out.indented do
+        out.line('size_t len = left->len < right->len ? left->len : right->len;')
+        out.line('for (size_t i = 0; i < len; i++) {')
+        out.indented do
+          out.line('if (left->items[i] != right->items[i]) {')
+          out.indented { out.line('return left->items[i] < right->items[i] ? -1 : 1;') }
+          out.line('}')
+        end
+        out.line('}')
+        out.line('return (left->len > right->len) - (left->len < right->len);')
+      end
+      out.line('}')
     end
 
     def array_max(out, type)
