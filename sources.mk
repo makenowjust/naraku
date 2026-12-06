@@ -144,26 +144,26 @@ NARAKU_ENGINE_SOURCES = \
 
 NARAKU_COMPILER_SOURCES = \
 	src/compiler/encoding.c \
-	src/compiler/generated/alphabet.c \
-	src/compiler/generated/automaton.c \
-	src/compiler/generated/builder.c \
 	src/compiler/generated/case_folds.c \
 	src/compiler/generated/char_sets.c \
 	src/compiler/generated/class_set.c \
 	src/compiler/generated/code_ranges.c \
-	src/compiler/generated/first_bytes.c \
-	src/compiler/generated/inlined_calls.c \
 	src/compiler/generated/ir.c \
-	src/compiler/generated/lengths.c \
-	src/compiler/generated/lowering.c \
-	src/compiler/generated/memo_locations.c \
 	src/compiler/generated/names.c \
-	src/compiler/generated/nullable.c \
+	src/compiler/generated/pass/build.c \
+	src/compiler/generated/pass/ir/alphabet.c \
+	src/compiler/generated/pass/ir/automaton.c \
+	src/compiler/generated/pass/ir/first_bytes.c \
+	src/compiler/generated/pass/ir/lengths.c \
+	src/compiler/generated/pass/ir/memo_locations.c \
+	src/compiler/generated/pass/ir/prefilter.c \
+	src/compiler/generated/pass/lower.c \
+	src/compiler/generated/pass/tree/inlined_calls.c \
+	src/compiler/generated/pass/tree/nullable.c \
+	src/compiler/generated/pass/tree/recursion_at_same_position.c \
+	src/compiler/generated/pass/tree/tree_rewrites.c \
 	src/compiler/generated/pipeline.c \
-	src/compiler/generated/prefilter.c \
-	src/compiler/generated/recursion_at_same_position.c \
 	src/compiler/generated/tree.c \
-	src/compiler/generated/tree_rewrites.c \
 	src/compiler/program_of.c \
 	src/compiler/runtime.c \
 	src/compiler/tree_of.c

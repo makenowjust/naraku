@@ -3175,6 +3175,15 @@ typedef struct {
 } ink_lowering_memoization_t;
 
 /**
+ * An array of `ink_lowering_insn_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_lowering_insn_t* items;
+  size_t len;
+  size_t cap;
+} ink_lowering_insn_array_t;
+
+/**
  * `ink_memo_locations_location_t` or none (`nil` of Ruby): its value if `present`.
  */
 typedef struct {
@@ -3199,15 +3208,6 @@ typedef struct {
   size_t len;
   size_t cap;
 } ink_lowering_memoized_array_t;
-
-/**
- * An array of `ink_lowering_insn_t` (an Array of Ruby), in the arena of the compiler.
- */
-typedef struct {
-  ink_lowering_insn_t* items;
-  size_t len;
-  size_t cap;
-} ink_lowering_insn_array_t;
 
 /**
  * An array of `ink_lowering_fixup_t` (an Array of Ruby), in the arena of the compiler.
@@ -3245,22 +3245,6 @@ typedef struct {
 } ink_lowering_char_loop_optional_array_t;
 
 /**
- * `ink_automaton_nfa_t` or none (`nil` of Ruby): its value if `present`.
- */
-typedef struct {
-  bool present;
-  ink_automaton_nfa_t value;
-} ink_automaton_nfa_optional_t;
-
-/**
- * `ink_automaton_absences_t` or none (`nil` of Ruby): its value if `present`.
- */
-typedef struct {
-  bool present;
-  ink_automaton_absences_t value;
-} ink_automaton_absences_optional_t;
-
-/**
  * The settings of a compilation.
  */
 typedef struct {
@@ -3285,6 +3269,22 @@ typedef struct {
   // execution settings.
   size_t pattern_length;
 } ink_pipeline_settings_t;
+
+/**
+ * `ink_automaton_nfa_t` or none (`nil` of Ruby): its value if `present`.
+ */
+typedef struct {
+  bool present;
+  ink_automaton_nfa_t value;
+} ink_automaton_nfa_optional_t;
+
+/**
+ * `ink_automaton_absences_t` or none (`nil` of Ruby): its value if `present`.
+ */
+typedef struct {
+  bool present;
+  ink_automaton_absences_t value;
+} ink_automaton_absences_optional_t;
 
 /**
  * An array of `ink_class_set_reader_operation_t` (an Array of Ruby), in the arena of the compiler.
@@ -4248,48 +4248,60 @@ typedef struct {
 
 /**
  * Lowers the IR to a program of the virtual machine: lays out the blocks,
- * and assembles their operations and terminators into instructions.
- *
- * It is translated to C (kikyo/README.md), but the arguments of
- * `Naraku::Program.new` that `program_args` makes of its parts, which the
- * C makes the program of (`ink_program_of`).
+ * and assembles their operations and terminators into instructions, with
+ * the memo locations of the program. It is translated to C
+ * (kikyo/README.md).
  */
 typedef struct {
+  // The IR, with the strings and the sets that the lowering adds to it.
   ink_ir_t* ir;
+  // The instructions of the program.
+  ink_lowering_insn_array_t* insns;
   bool optimize;
   uint64_t max_linear_keys;
-  size_t max_nfa_size;
   ink_usize_to_bool_map_t* memo_places;
   ink_memo_locations_location_optional_array_t* memo_deps;
-  bool memo_backward;
   ink_lowering_memoized_array_t* memo;
   size_t places;
   size_t location;
   ink_usize_optional_array_t* look_ends;
-  ink_lowering_insn_array_t* insns;
   ink_lowering_fixup_array_t* fixups;
   ink_usize_optional_array_t* block_starts;
   ink_usize_array_t* stub_starts;
   ink_lowering_stub_array_t* stubs;
-  bool nfa_too_large;
   const nk_encoding_t* enc;
   ink_first_bytes_t* first_bytes;
   ink_lowering_char_loop_optional_array_t* char_loops;
   ink_usize_optional_array_t* rotated;
   ink_usize_array_t* layout;
   ink_usize_optional_array_t* position;
-  ink_prefilter_fields_t prefilter;
-  ink_automaton_nfa_optional_t nfa;
-  ink_automaton_absences_optional_t absences;
 } ink_lowering_t;
 
 /**
- * The program lowered: the Lowering, with the parts of the program,
- * and the memo locations of the program (`Lowering#memoization`).
+ * The program lowered of the IR (`lower`), of which the program is made.
  */
 typedef struct {
+  // The Lowering, with the instructions of the program, and the IR with
+  // the strings and the sets that the lowering, the prefilter and the
+  // automata add to it.
   ink_lowering_t* lowering;
+  // The memo locations of the program (`Lowering#memoization`).
   ink_lowering_memoization_t memo;
+  // Whether a memo location is in a lookbehind, where the matching may
+  // reach it before the position where it began
+  // (`MemoLocations#backward?`).
+  bool memo_backward;
+  // The prefilter (`Prefilter.of`, or `Prefilter.none` without the
+  // optimizations).
+  ink_prefilter_fields_t prefilter;
+  // The NFA of the program (`Automaton#to_a`), or nil.
+  ink_automaton_nfa_optional_t nfa;
+  // Whether the program has no NFA because it would be larger than its
+  // limit (`Automaton#too_large?`).
+  bool nfa_too_large;
+  // The automata of the absence operators (`Automaton#absences`), nil for
+  // a pattern without them.
+  ink_automaton_absences_optional_t absences;
 } ink_pipeline_lowered_t;
 
 /**
@@ -6299,6 +6311,37 @@ static inline nk_error_t ink_lowering_memo_location_array_push(
 /**
  * Makes an empty array (`[]`).
  */
+static inline nk_error_t ink_lowering_insn_array_new(ink_compiler_t* compiler, ink_lowering_insn_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_lowering_insn_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_lowering_insn_array_t*)array;
+  **out_array = (ink_lowering_insn_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t
+ink_lowering_insn_array_push(ink_compiler_t* compiler, ink_lowering_insn_array_t* array, ink_lowering_insn_t item) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_lowering_insn_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_lowering_insn_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
 static inline nk_error_t ink_memo_locations_location_optional_array_new(
   ink_compiler_t* compiler,
   ink_memo_locations_location_optional_array_t** out_array
@@ -6392,37 +6435,6 @@ static inline nk_error_t ink_lowering_memoized_array_push(
       return err;
     }
     array->items = (ink_lowering_memoized_t*)items;
-  }
-  array->items[array->len++] = item;
-  return NK_SUCCESS;
-}
-
-/**
- * Makes an empty array (`[]`).
- */
-static inline nk_error_t ink_lowering_insn_array_new(ink_compiler_t* compiler, ink_lowering_insn_array_t** out_array) {
-  void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_lowering_insn_array_t), &array);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  *out_array = (ink_lowering_insn_array_t*)array;
-  **out_array = (ink_lowering_insn_array_t){NULL, 0, 0};
-  return NK_SUCCESS;
-}
-
-/**
- * Adds `item` at the end of `array` (`array << item`).
- */
-static inline nk_error_t
-ink_lowering_insn_array_push(ink_compiler_t* compiler, ink_lowering_insn_array_t* array, ink_lowering_insn_t item) {
-  if (array->len == array->cap) {
-    void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_lowering_insn_t));
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    array->items = (ink_lowering_insn_t*)items;
   }
   array->items[array->len++] = item;
   return NK_SUCCESS;
@@ -10721,19 +10733,39 @@ nk_error_t ink_ir_new_look(
 
 size_t ink_ir_new_shortest_match(ink_ir_t* self);
 
+/**
+ * The build reads the passes of the tree before it (see
+ * `Pipeline.build`): the nodes that may match the empty string
+ * (`nullable`), the rewrites (`rewrites`, made with `char_sets`), and the
+ * calls to expand (`inlined`, none without the optimizations). `names`,
+ * `folds` and `char_sets` are those of `enc`.
+ */
 nk_error_t ink_builder_init(
   ink_compiler_t* compiler,
   ink_builder_t* self,
   ink_tree_t* tree,
   const nk_encoding_t* enc,
-  bool optimize
+  bool optimize,
+  ink_names_t* names,
+  ink_case_folds_t* folds,
+  ink_char_sets_t* char_sets,
+  ink_nullable_t* nullable,
+  ink_tree_rewrites_t* rewrites,
+  ink_bool_array_t* inlined
 );
 
 /**
- * The IR of the pattern of `num_captures` groups.
+ * The IR of the pattern of `num_captures` groups, whose first call of a
+ * recursion at the same position is `recursion` (`nil` for none; see
+ * `RecursionAtSamePosition#find`).
  */
-nk_error_t
-ink_builder_build_pattern(ink_compiler_t* compiler, ink_builder_t* self, uint32_t num_captures, ink_ir_t** out_result);
+nk_error_t ink_builder_build_pattern(
+  ink_compiler_t* compiler,
+  ink_builder_t* self,
+  uint32_t num_captures,
+  size_t recursion,
+  ink_ir_t** out_result
+);
 
 /**
  * The alphabet of the states, or nil if it would have too many classes.
@@ -10921,6 +10953,12 @@ nk_error_t ink_prefilter_of(
 );
 
 /**
+ * The prefilter that rules nothing out (that of a program without the
+ * optimizations).
+ */
+ink_prefilter_fields_t ink_prefilter_none(void);
+
+/**
  * Whether the operation reads nothing and moves nowhere.
  */
 bool ink_prefilter_zero_width(ink_ir_op_t op);
@@ -11080,10 +11118,14 @@ nk_error_t ink_memo_locations_locations(
 bool ink_memo_locations_backward(ink_memo_locations_t* self, ink_usize_to_memo_locations_location_map_t* locations);
 
 /**
- * With `optimize` false, each choice is pushed (no SPLIT_PEEK), and the
- * heads of the loops are before their bodies. `max_nfa_size` is the
- * limit of the size of the NFA (`max_nfa_size` of `nk_pattern_limits_t`),
- * and `max_linear_keys` the most keys of the memo locations for each
+ * The lowering reads the passes of the IR before it (see
+ * `Pipeline.lower`): the blocks of the memo locations (`memo_places`, of
+ * `MemoLocations#places`) and the dependencies of those that are
+ * memoized by their blocks (`memo_locations`, of
+ * `MemoLocations#locations`), and the first bytes of the blocks
+ * (`first_bytes`, `nil` without the optimizations). With `optimize` false, each choice is pushed (no
+ * SPLIT_PEEK), and the heads of the loops are before their bodies.
+ * `max_linear_keys` is the most keys of the memo locations for each
  * position of a program memoized so that `linear_time?` is true (see
  * `memoization`).
  */
@@ -11091,41 +11133,46 @@ nk_error_t ink_lowering_init(
   ink_compiler_t* compiler,
   ink_lowering_t* self,
   ink_ir_t* ir,
+  ink_usize_to_bool_map_t* memo_places,
+  ink_usize_to_memo_locations_location_map_t* memo_locations,
+  ink_first_bytes_t* first_bytes,
   uint64_t max_linear_keys,
-  size_t max_nfa_size,
   bool optimize
 );
 
 /**
- * Whether the program of the last `lower_program` has no NFA because it
- * would be larger than its limit (see `Automaton#too_large?`).
- */
-bool ink_lowering_nfa_too_large(ink_lowering_t* self);
-
-/**
- * Whether the program of the last `lower_program` has an NFA.
- */
-bool ink_lowering_nfa(ink_lowering_t* self);
-
-/**
- * The prefilter that rules nothing out (see `Prefilter.of`).
- */
-ink_prefilter_fields_t ink_lowering_no_prefilter(void);
-
-/**
- * Lowers the IR for `enc` (`program_args` gives the parts as the
- * arguments of `Naraku::Program.new`): lays out the blocks, emits their
- * instructions and those of the stubs, fixes the labels, and makes the
- * prefilter, the NFA, and the automata of the absence operators.
+ * Lowers the IR for `enc`: lays out the blocks, emits their instructions
+ * and those of the stubs, and fixes the labels.
  */
 nk_error_t ink_lowering_lower_program(ink_compiler_t* compiler, ink_lowering_t* self, const nk_encoding_t* enc);
 
 /**
- * The memo locations of the program, their dependencies, and whether it
- * is memoized so that `linear_time?` is true (see `memo`). The locations
- * of the same dependencies share them: many locations in the same
- * atomic groups, or in the same repetitions that count, have the same
- * long list, which the program has once.
+ * The memo locations of the program of `lower_program`, their
+ * dependencies, and whether it is memoized so that `linear_time?` is
+ * true. The locations of the same dependencies share them: many
+ * locations in the same atomic groups, or in the same repetitions that
+ * count, have the same long list, which the program has once. The
+ * locations beyond the most keys of a program are not memoized.
+ *
+ * The compiler memoizes the program so that `linear_time?` is true if each
+ * memo location (see `MemoLocations`) is memoized, and its keys depend on
+ * the values of no groups (a bit of a group doubles the keys of the
+ * location), the keys of all the locations are at most
+ * `max_linear_memo_keys_per_char`, and the pattern has no call, absence
+ * operator, back reference nor condition with a level (a condition without
+ * one reads whether a group is set, a bit). A location skipped while the
+ * iteration of a repetition began at the position is reached from a key of
+ * the head of the repetition (after an iteration that was not empty) a
+ * number of times bounded by the pattern: the empty iterations in a row
+ * are.
+ *
+ * The limit is of the memory: the keys are the bits of a position in
+ * the memo table. A dependency on the iterations left takes the bits of
+ * the most iterations left, not a key for each number of the
+ * iterations; but the matching may still reach such a key with more
+ * left than its record once for each number, and go on from it. So the
+ * time for each position is bounded by the numbers of the iterations of
+ * the repetitions, as if they were written out, and not by the limit.
  */
 nk_error_t
 ink_lowering_memoization(ink_compiler_t* compiler, ink_lowering_t* self, ink_lowering_memoization_t* out_result);
@@ -11146,7 +11193,11 @@ nk_error_t ink_pipeline_compile(
 
 /**
  * The IR of the tree `tree` of a pattern of `num_captures` groups for
- * `enc`, with the optimizations if `optimize`.
+ * `enc`, with the optimizations if `optimize`: the passes that read the
+ * tree (pass/tree), and then the build of the IR (pass/build.rb), which
+ * reads their results. The build raises the error of the recursion at
+ * the same position that its pass finds, after its check of `\K` in the
+ * lookarounds (see `Builder#build_pattern`).
  */
 nk_error_t ink_pipeline_build(
   ink_compiler_t* compiler,
@@ -11158,30 +11209,35 @@ nk_error_t ink_pipeline_build(
 );
 
 /**
- * The IR `ir` lowered for `enc` with `settings`: the Lowering, with the
- * parts of the program. The lowering adds strings and sets to the IR.
+ * The program of the IR `ir` lowered for `enc` with `settings`: the
+ * passes that read the IR before the lowering (pass/ir: the memo
+ * locations, and the first bytes of the blocks with the optimizations),
+ * the lowering (pass/lower.rb), which reads their results, and the passes
+ * that make the other parts of the program of the IR after it (the
+ * prefilter with the optimizations, and the automata). The lowering, the
+ * prefilter and the automata add strings and sets to the IR, in this
+ * order, which the program has.
  */
 nk_error_t ink_pipeline_lower(
   ink_compiler_t* compiler,
   ink_ir_t* ir,
   const nk_encoding_t* enc,
   ink_pipeline_settings_t settings,
-  ink_lowering_t** out_result
+  ink_pipeline_lowered_t* out_result
 );
 
 /**
  * Raises an error of the pattern for an execution setting written at
- * its head that the program does not meet: `(**no_backtrack)` without
- * an NFA (`NFA_SIZE_LIMIT_EXCEEDED` if the NFA would be larger than its
- * limit, `BACKTRACKING_REQUIRED` for a construction that needs
- * backtracking), and `(**must_be_memoizable)` on a program not memoized
- * so that `linear_time?` is true (`NOT_MEMOIZABLE`). The span is the
- * whole pattern.
+ * its head that the program lowered `lowered` does not meet:
+ * `(**no_backtrack)` without an NFA (`NFA_SIZE_LIMIT_EXCEEDED` if the NFA
+ * would be larger than its limit, `BACKTRACKING_REQUIRED` for a
+ * construction that needs backtracking), and `(**must_be_memoizable)` on
+ * a program not memoized so that `linear_time?` is true
+ * (`NOT_MEMOIZABLE`). The span is the whole pattern.
  */
 nk_error_t ink_pipeline_check_execution_settings(
   ink_compiler_t* compiler,
-  ink_lowering_t* lowering,
-  ink_lowering_memoization_t memo,
+  ink_pipeline_lowered_t lowered,
   ink_pipeline_settings_t settings
 );
 
