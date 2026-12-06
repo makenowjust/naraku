@@ -47,7 +47,7 @@ class MemoryWatchdog
 
   # The variable that names a directory where each process of the tests
   # writes the name of the test that it runs, into the first line of the
-  # file named by its process ID (test/test_helper.rb, test/c/test_main.c,
+  # file named by its process ID (test/ruby/test_helper.rb, test/c/test_main.c,
   # verify/fuzz/replay.c): the watchdog names the test of the process that
   # passed the limit when it kills them.
   RUNNING_DIR_VARIABLE = 'NARAKU_TEST_RUNNING_DIR'

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
-require_relative '../rakelib/memory_watchdog'
+require_relative '../../rakelib/memory_watchdog'
 
 # The watchdog of the memory of the tests (rakelib/memory_watchdog.rb), on a
 # small limit.
@@ -70,7 +70,7 @@ class MemoryWatchdogTest < Minitest::Test
   # have spaces and parentheses, a kernel thread has no VmRSS, and a process
   # may end between the listing and the reading.
   def test_linux_sampler
-    root = File.expand_path("../build/test-memory-watchdog-#{Process.pid}", __dir__)
+    root = File.expand_path("../../build/test-memory-watchdog-#{Process.pid}", __dir__)
     {
       '100' => ['100 (ruby) S 1 100 100 0 -1 4194560', "Name:\truby\nVmRSS:\t  204800 kB\nVmSwap:\t   10240 kB\n"],
       '101' => ['101 (a (b) c) R 100 100 100 0 -1 0', "Name:\ta (b) c\nVmRSS:\t    1024 kB\nVmSwap:\t       0 kB\n"],

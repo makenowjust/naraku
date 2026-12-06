@@ -31,12 +31,12 @@ def test_loader(dir) = "Dir.glob(#{"#{dir}/**/*_test.rb".inspect}).sort.each { r
 
 # Runs the CRuby tests in `dir` with the extension in `ext_dir`, in JOBS
 # processes (by default, one per processor) that take the tests in turn
-# (test/test_helper.rb); the output of each process is printed after all have
+# (test/ruby/test_helper.rb); the output of each process is printed after all have
 # ended. `libs` are more directories to load from. Not through /bin/sh: macOS
 # drops DYLD_* variables of `env` when running a protected binary such as
 # /bin/sh.
-def run_cruby_tests(ext_dir, env = {}, dir: 'test', libs: [])
-  command = [RbConfig.ruby, "-I#{ext_dir}", '-Ilib', *libs.map { "-I#{it}" }, '-Itest', '-e', test_loader(dir), '--',
+def run_cruby_tests(ext_dir, env = {}, dir: 'test/ruby', libs: [])
+  command = [RbConfig.ruby, "-I#{ext_dir}", '-Ilib', *libs.map { "-I#{it}" }, '-e', test_loader(dir), '--',
              *Shellwords.split(ENV.fetch('TESTOPTS', ''))]
   count = Integer(ENV.fetch('JOBS', Etc.nprocessors))
   with_memory_watchdog do |watchdog|
@@ -261,7 +261,7 @@ namespace :test do
     task(:filc) { run_c_tests('filc', ENV.fetch('FILC_CC') { abort 'Set FILC_CC to the clang of Fil-C.' }) }
   end
 
-  desc 'Run the tests in Ruby (test/**/*_test.rb) with the CRuby extension'
+  desc 'Run the tests in Ruby (test/ruby) with the CRuby extension'
   task ruby: %w[build:ext data:mappings] do
     run_cruby_tests('build/ext')
   end

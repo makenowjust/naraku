@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../test_helper'
-require_relative '../../tools/lib/compat_rules'
+require_relative '../../../tools/lib/compat_rules'
 
 # Tests of the data of the Traditional Chinese encodings (Big5, CP950,
 # Big5-HKSCS, CP951, Big5-UAO, EUC-TW) made by their specification

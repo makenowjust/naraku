@@ -77,7 +77,7 @@ bundle exec rake test         # test:c, test:ruby and test:kagura
   `test/cases`), built with `cc` alone, without Ruby.
   - `rake test:c:asan`: with AddressSanitizer and UBSan.
   - `rake test:c:filc`: built with Fil-C (`FILC_CC`, Linux only).
-- `rake test:ruby`: the tests in Ruby (`test/**/*_test.rb`), which load Naraku
+- `rake test:ruby`: the tests in Ruby (`test/ruby`), which load Naraku
   as a CRuby extension (`ext/naraku`, with `lib/naraku`). Some of them make
   their expected values with the libraries of the generators (`tools/lib`), so
   they need the UCD in `data/unicode` (`rake data`).

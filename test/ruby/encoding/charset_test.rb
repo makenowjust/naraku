@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../test_helper'
-require_relative '../../tools/lib/compat_rules'
+require_relative '../../../tools/lib/compat_rules'
 
 # Tests of the compat charsets (`include/naraku/encoding.h`) against their
 # specification: the correct data (the UCD and the original mapping tables)

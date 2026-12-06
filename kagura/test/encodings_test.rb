@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative '../../test/test_helper'
+require_relative '../../test/ruby/test_helper'
 require 'kagura'
 
 # The encoding a string is matched in: a pattern whose encoding is not fixed
