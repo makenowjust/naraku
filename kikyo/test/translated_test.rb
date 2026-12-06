@@ -853,6 +853,18 @@ class TranslatedCompilerTest < Minitest::Test
     refute_nil too_many
     check_alphabet([], [], codes.call(too_many - 1))
     check_alphabet([], [], codes.call(too_many))
+    # Sets that part the codes into more classes, each a range in the ranges
+    # before it.
+    nested = ->(count) { Array.new(count) { [[0x100 + it, 0x100 + (2 * count) - it]] } }
+    states = ->(count) { Array.new(count) { [:set, it, 0, 0] } }
+    too_many = (1..Alphabet::MAX_CLASSES).bsearch do |count|
+      ir = IR.new
+      ir.sets.concat(nested.call(count))
+      Alphabet.of(ir, states.call(count)).nil?
+    end
+    refute_nil too_many
+    check_alphabet(nested.call(too_many - 1), [], states.call(too_many - 1))
+    check_alphabet(nested.call(too_many), [], states.call(too_many))
     table = (0..256).map { [0x41, 0x42, 0x61, 0x7F, 256].include?(it) ? 1 : 0 }.pack('C*')
     check_alphabet([], [table], [[:peek, 0, 0, 0], [:end_string_loose, 0, 0, 0]])
     check_alphabet([[[0, MAX_CODE]], [[MAX_CODE, MAX_CODE]]], [], [[:set, 0, 0, 0], [:set, 1, 0, 0], [:code, MAX_CODE, 0, 0]])

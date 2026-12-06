@@ -67,10 +67,13 @@ module Naraku
         sets = sets.uniq
         codes = codes.uniq.sort
         intervals = intervals_of(sets, codes)
-        classes = classes_of(intervals, sets, codes)
+        # The classes of the codes, and those of the end of the string (and
+        # of the newline that ends it).
+        classes = classes_of(intervals, sets, codes, loose ? MAX_CLASSES - 3 : MAX_CLASSES - 2)
+        return nil if classes.nil?
+
         num_codes = classes.max + 1 #: u32
         num = loose ? num_codes + 3 : num_codes + 2
-        return nil if num > MAX_CLASSES
 
         # The class of the interval of the newline.
         newline = (intervals.bsearch_index { it > NEWLINE } || intervals.size) - 1
@@ -118,37 +121,96 @@ module Naraku
         cuts.uniq.sort
       end
 
-      # The class of each interval: by the sets that have it, and the code it
-      # is if it is that of a CODE.
+      # The class of each interval, numbered in the order of their first
+      # intervals: two intervals are of the same class if the same sets have
+      # them, and neither is the code of a CODE or both are the same one. Nil
+      # if there would be more than `limit` classes.
       #
-      #: (Array[u32] intervals, Array[Array[code_range]] sets, Array[u32] codes) -> Array[u32]
-      def classes_of(intervals, sets, codes)
-        members = [] #: Array[Array[bool]]
-        sets.each { members << members_of(intervals, it) } # rubocop:disable Style/MapIntoArray
-        ids = {} #: Hash[class_key, u32]
-        classes = [] #: Array[u32]
+      # The intervals are parted by the codes first, then by each set in turn:
+      # the intervals that it has of a part that it does not have whole are a
+      # part of their own. A set reads only the intervals that it has, and a
+      # part only splits, so the parting stops once there are more than
+      # `limit` parts; the memory is that of the intervals and of the codes,
+      # whatever the number of the sets.
+      #
+      #: (Array[u32] intervals, Array[Array[code_range]] sets, Array[u32] codes, usize limit) -> Array[u32]?
+      def classes_of(intervals, sets, codes, limit)
+        # The part of each interval, and the number of the intervals of each
+        # part; the parts of the codes are by their indices, and the part of
+        # the other intervals is `codes.size`.
+        parts = [] #: Array[usize]
+        sizes = Array.new(codes.size + 1, 0) #: Array[usize]
         k = 0 #: usize
-        intervals.each_with_index do |first, i|
-          in_sets = [] #: Array[bool]
-          members.each { in_sets << it[i] } # rubocop:disable Style/MapIntoArray
+        intervals.each do |first|
           k += 1 while k < codes.size && codes[k] < first
-          code = k < codes.size && codes[k] == first ? k : codes.size
-          classes << (ids[[in_sets, code]] ||= ids.size)
+          part = k < codes.size && codes[k] == first ? k : codes.size
+          parts << part
+          sizes[part] += 1
+        end
+        count = 0 #: usize
+        sizes.each { count += 1 if it.positive? }
+        return nil if count > limit
+
+        # The intervals of each part that the set has, and the part that they
+        # make (for the parts that the set has).
+        had = Array.new(sizes.size, 0) #: Array[usize]
+        split = Array.new(sizes.size, nil) #: Array[usize?]
+        touched = [] #: Array[usize]
+        sets.each do |ranges|
+          ranges.each do |first, last|
+            i = intervals.bsearch_index { it >= first } || intervals.size
+            while i < intervals.size && intervals[i] <= last
+              part = parts[i]
+              touched << part if had[part].zero?
+              had[part] += 1
+              i += 1
+            end
+          end
+          touched.each do |part|
+            next if had[part] == sizes[part]
+
+            split[part] = sizes.size
+            sizes << 0
+            had << 0
+            split << nil
+            count += 1
+          end
+          return nil if count > limit
+
+          ranges.each do |first, last|
+            i = intervals.bsearch_index { it >= first } || intervals.size
+            while i < intervals.size && intervals[i] <= last
+              part = parts[i]
+              to = split[part]
+              unless to.nil?
+                parts[i] = to
+                sizes[part] -= 1
+                sizes[to] += 1
+              end
+              i += 1
+            end
+          end
+          until touched.empty?
+            part = touched.pop
+            had[part] = 0
+            split[part] = nil
+          end
+        end
+        # The parts numbered in the order of their first intervals.
+        ids = Array.new(sizes.size, nil) #: Array[u32?]
+        classes = [] #: Array[u32]
+        next_id = 0 #: u32
+        parts.each do |part|
+          id = ids[part]
+          if id.nil?
+            ids[part] = next_id
+            classes << next_id
+            next_id += 1
+          else
+            classes << id
+          end
         end
         classes
-      end
-
-      # Whether each interval is in the ranges (sorted).
-      #
-      #: (Array[u32] intervals, Array[code_range] ranges) -> Array[bool]
-      def members_of(intervals, ranges)
-        members = [] #: Array[bool]
-        j = 0 #: usize
-        intervals.each do |first|
-          j += 1 while j < ranges.size && ranges[j][1] < first
-          members << (j < ranges.size && ranges[j][0] <= first)
-        end
-        members
       end
 
       # The ranges of the classes: the intervals, with the next ones of the
