@@ -13,6 +13,9 @@ module Kikyo
     include CApiChecks
 
     INT_TESTS = { odd?: :odd, even?: :even, zero?: :zero, positive?: :positive, negative?: :negative }.freeze
+    # The tests of the bits of an integer that is not negative by another:
+    # whether they have a bit in common (`anybits?`), or none (`nobits?`).
+    INT_BITS_TESTS = %i[anybits? nobits?].freeze
     QUANTIFIERS = { any?: :any, all?: :all, none?: :none }.freeze
     # The methods of the arrays whose blocks are C functions of their own,
     # which the functions of the runtime call (`Block`).
@@ -268,6 +271,8 @@ module Kikyo
 
         return bitwise(name, receiver, expression(args[0]), node)
       end
+      return int_bits_test(name, receiver, args, node) if INT_BITS_TESTS.include?(name) && int_like?(receiver)
+
       if COMPARE_OPS.include?(name)
         raise error(node, "#{name} takes one value") unless args.size == 1
 
@@ -275,6 +280,18 @@ module Kikyo
       end
 
       receiver_call(receiver, name, args, node)
+    end
+
+    # Whether `ir` is an integer (of a type of integers, or a literal).
+    def int_like?(ir) = ir.type.is_a?(Types::Int) || ir.type.is_a?(Types::Literal)
+
+    # `x.anybits?(y)` and `x.nobits?(y)` of integers that are not negative:
+    # `(x & y) != 0` and `(x & y) == 0`.
+    def int_bits_test(name, receiver, args, node)
+      raise error(node, "#{name} takes one value") unless args.size == 1
+
+      bits = bitwise(:&, receiver, expression(args[0]), node)
+      compare(name == :anybits? ? :!= : :==, bits, IR::IntLit.new(0, Types::Literal.new(0), node), node)
     end
 
     # Whether the receiver of a call is a module or a class (not the value

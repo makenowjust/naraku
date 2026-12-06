@@ -42,6 +42,9 @@ module Kikyo
           when IR::RaiseException
             method.fallible = true
             method.exceptions |= [ir.exception]
+          when IR::RaiseCError
+            method.fallible = true
+            method.c_errors = true
           when IR::NewInstance
             method.fallible = true
             # A call of `initialize` on the new instance (not on `self`).

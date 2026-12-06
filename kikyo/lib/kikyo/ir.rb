@@ -360,6 +360,8 @@ module Kikyo
     Return = Data.define(:value, :node)
     # `raise PatternError.new(code, offset, length)`.
     RaisePattern = Data.define(:code, :offset, :length, :node)
+    # `raise C::Error.from_code(code)`: an error code of the C API.
+    RaiseCError = Data.define(:code, :node)
     # Any other `raise`: a bug of Naraku.
     RaiseInternal = Data.define(:node)
     # The statement of the body of a method that ends with `rescue

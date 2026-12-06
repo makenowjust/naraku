@@ -202,6 +202,7 @@ module Kikyo
       when IR::RaisePattern
         args = [text('compiler'), value(ir.code), value(ir.offset), value(ir.length)]
         @out.statement('return ', Call.new('ink_compiler_error', args), ';')
+      when IR::RaiseCError then @out.statement('return ', value(ir.code), ';')
       when IR::RaiseInternal then @out.line('return NK_ERR_INTERNAL_ERROR;')
       when IR::RaiseException then @out.line("return #{ir.exception.c_code};")
       when IR::RescueCall then rescue_call_statement(ir)

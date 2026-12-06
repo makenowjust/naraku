@@ -261,6 +261,7 @@ module Kikyo
         other =
           case ir
           when IR::CCall then c_called(ir) if ir.function.error? && !ir.equal?(rescue_call.call)
+          when IR::RaiseCError then 'raise'
           when IR::Call then ir.callee.to_s if ir.callee.c_errors
           end
         next unless other

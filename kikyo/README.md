@@ -185,7 +185,8 @@ it calls).
 
 `raise PatternError.new(C::ERR_NAME, offset, length)` is
 `return ink_compiler_error(compiler, NK_ERR_NAME, offset, length);`, which
-keeps the span in the compiler; `raise
+keeps the span in the compiler; `raise C::Error.from_code(C::ERR_NAME)` (an
+error of the C API, without a span) is `return NK_ERR_NAME;`; `raise
 Unsupported` of an exception class of the translated files returns its code
 (see [Exception classes](#exception-classes)); any other `raise` is a bug of
 Naraku, and returns `NK_ERR_INTERNAL_ERROR`.
@@ -565,8 +566,9 @@ return NK_SUCCESS;
 The error of an allocation of Kikyo around the call (an output converted, the
 array of a capacity) is not rescued, and passes up. The other statements
 before `rescue` do not raise `Naraku::C::Error` (they call no other such
-function, nor a method that calls one without rescuing it), which in C would
-pass up where Ruby rescues it.
+function, nor a method that calls one without rescuing it or raises it with
+`raise C::Error.from_code(code)`), which in C would pass up where Ruby
+rescues it.
 
 ## Integers
 
@@ -666,6 +668,7 @@ takes no block.
 | `s << v`, `s.add(v)`, `s.merge(a)` (a Set) | `ink_T_set_add`, of each element of `a` for `merge` |
 | `a.sort_by! { \|x\| key }`, `a.sort_by!(&:name)` | `ink_T_array_sort` (`ink_compiler_sort`), with the function of the block (below) |
 | `raise PatternError.new(code, offset, length)` | `return ink_compiler_error(...)` |
+| `raise C::Error.from_code(code)` | `return code;` |
 | `a, b = C.f(...)` (the results of a call of the C API; `_` for one that is not kept) | the call, with the locals as its outputs (see [The C API](#the-c-api)) |
 | `raise Unsupported`, `raise Unsupported, 'message'` (an exception class) | `return INK_AUTOMATON_UNSUPPORTED;` (see [Exception classes](#exception-classes)) |
 | `rescue C::Error => e` at the end of a method | an `if` on the error of the call of the C API of its body (see [The C API](#the-c-api)) |
@@ -710,6 +713,7 @@ takes no block.
 | `a.bsearch_index { \|x\| c } \|\| v` | `ink_T_array_bsearch_index` (`ink_compiler_bsearch_index`), with `v` when it gives `a->len` |
 | `t[0]`, `t.first`, `t.last` (a tuple), `s.name` (a Struct) | `t.first`, `t.last`, `s.name` |
 | `x.odd?`, `x.even?`, `x.zero?`, `x.positive?`, `x.negative?` | `x % 2 != 0`, ... |
+| `x.anybits?(y)`, `x.nobits?(y)` (integers that are not negative) | `(x & y) != 0`, `(x & y) == 0` |
 | `x.bit_length` (an integer that is not negative, a difference asserted to be) | `ink_bit_length_u32(x)`, of the type of `x` (`u64` for a difference), a function of the header for each type |
 | `''` (where a String goes), `s.bytesize`, `s.empty?`, `s.getbyte(i)`, `s.b` (a String) | `ink_u8_array_new`, `s->len`, `s->len == 0`, `s->items[i]`, `ink_u8_array_dup` |
 | `tree.nodes` (an attribute of an instance), `counter.above?(x)` (a method), `first_bytes[i]` (its method `[]`) | `tree->nodes`, `ink_sample_counter_above(counter, x)`, `ink_first_bytes_at(first_bytes, i)` |

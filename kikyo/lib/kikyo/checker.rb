@@ -24,9 +24,9 @@ module Kikyo
     include Stages
 
     # The statements that leave the statements after them.
-    JUMPS = [IR::Break, IR::Next, IR::Return, IR::RaisePattern, IR::RaiseInternal, IR::RaiseException].freeze
+    JUMPS = [IR::Break, IR::Next, IR::Return, IR::RaisePattern, IR::RaiseCError, IR::RaiseInternal, IR::RaiseException].freeze
     # The statements that end a method.
-    ENDS = [IR::Return, IR::RaisePattern, IR::RaiseInternal, IR::RaiseException].freeze
+    ENDS = [IR::Return, IR::RaisePattern, IR::RaiseCError, IR::RaiseInternal, IR::RaiseException].freeze
 
     def initialize(program)
       @program = program
@@ -522,6 +522,13 @@ module Kikyo
 
         return IR::RaisePattern.new(value(values[0], @program.c_api.error_type), value(values[1], Types::USIZE),
                                     value(values[2], Types::USIZE), node)
+      end
+      if error_node.is_a?(Prism::CallNode) && error_node.name == :from_code && error_node.receiver &&
+         c_error_class?(error_node.receiver)
+        values = error_node.arguments&.arguments || []
+        raise error(node, 'Naraku::C::Error.from_code takes the code') unless values.size == 1
+
+        return IR::RaiseCError.new(value(values[0], @program.c_api.error_type), node)
       end
       raise_exception_class(node, args) || IR::RaiseInternal.new(node)
     end

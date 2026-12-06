@@ -583,6 +583,18 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'return ink_compiler_error(compiler, NK_ERR_COMPLEMENT_OF_STRINGS, offset, 1);'
   end
 
+  def test_raise_of_an_error_of_the_c_api
+    _, c = translate(<<~RUBY)
+      #: (C::case_fold_t case_fold) -> u32
+      def checked(case_fold)
+        raise C::Error.from_code(C::ERR_INVALID_CASE_FOLD) unless C.case_fold_valid(case_fold)
+
+        1
+      end
+    RUBY
+    assert_includes c, "if (!nk_case_fold_valid(case_fold)) {\n    return NK_ERR_INVALID_CASE_FOLD;\n  }"
+  end
+
   # The exception classes of the methods: `Failed`, and its subclass `Big`.
   EXCEPTIONS = "class Failed < StandardError; end\nclass Big < Failed; end\n"
 
@@ -914,6 +926,16 @@ class KikyoTest < Minitest::Test
         INK_ASSERT(shift < 32);
         *out_result = (x | 0x80) ^ ((counter->count & 0xFF) >> shift);
     C
+  end
+
+  def test_bits_tests_of_integers
+    _, c = translate(<<~RUBY)
+      FLAG = 0x04 #: u32
+
+      #: (u32 flags, u32 mask) -> bool
+      def flagged(flags, mask) = flags.anybits?(FLAG) && flags.nobits?(mask)
+    RUBY
+    assert_includes c, 'return (flags & INK_SAMPLE_FLAG) != 0 && (flags & mask) == 0;'
   end
 
   def test_a_new_instance_as_the_value_of_a_method
@@ -1660,6 +1682,11 @@ class KikyoTest < Minitest::Test
       "Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, false, a)\nrescue C::Error\n  return\nend\n" \
       "#: (C::Encoding enc, String a) -> void\ndef g(enc, a)\n  Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, false, a)\nend\n" =>
         [3, 'Naraku::Compiler::Sample.g may raise Naraku::C::Error, which f rescues only of its call of'],
+      "#: (C::Encoding enc, String a) -> void\ndef f(enc, a)\n  raise C::Error.from_code(C::ERR_INVALID_CASE_FOLD) if a.empty?\n  " \
+      "Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, false, a)\nrescue C::Error\n  return\nend\n" =>
+        [3, 'raise may raise Naraku::C::Error, which f rescues only of its call of Internal.lookup_prop_name'],
+      "#: () -> void\ndef f = raise C::Error.from_code(C::ERR_INVALID_CASE_FOLD, 0)\n" =>
+        [2, 'Naraku::C::Error.from_code takes the code'],
       "#: (i64 x) -> i64\ndef f(x) = x * x\n" => [2, '* of i64 that may overflow is out of the subset'],
       "#: (Integer x) -> void\ndef f(x) = nil\n" => [2, 'unknown type: Integer'],
       "#: () -> String\ndef f = 'a'\n" => [2, "a string literal of the subset is '', a String of no bytes"],

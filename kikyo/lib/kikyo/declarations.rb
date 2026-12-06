@@ -169,7 +169,7 @@ module Kikyo
     # runs in an arena of its own, its result copied out of it (`Stages`);
     # `c_errors`: whether it may raise `Naraku::C::Error` (it calls a function
     # of the C API that returns an error code, but that of `rescue
-    # Naraku::C::Error`, also through the methods it calls).
+    # Naraku::C::Error`, or raises it, also through the methods it calls).
     attr_accessor :private, :fallible, :uses_self, :exceptions, :stage, :c_errors
 
     # The method whose statements before `rescue` of exception classes this
