@@ -19,7 +19,10 @@
 static const struct {
   const char* name;
   const nk_encoding_t* encoding;
-  /** The codes to ask: `0..last`, and `first_wide..last_wide`. */
+  /**
+   * The codes to ask: `0..last`, and `first_wide..last_wide` (none when
+   * `first_wide` is larger than `last_wide`).
+   */
   uint32_t last;
   uint32_t first_wide;
   uint32_t last_wide;
@@ -70,6 +73,28 @@ static void initialize(void) {
 }
 #endif
 
+static void print_answers(const char* name, const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t code) {
+  printf("%s %d %04X:", name, (int)m, code);
+  for (size_t p = 0; p < sizeof(PROPS) / sizeof(PROPS[0]); p++) {
+    printf(" %d", nk_encoding_has(enc, m, code, PROPS[p]));
+  }
+  printf(" %d", nk_encoding_starts_constant(enc, m, code, NK_UNICODE_VERSION));
+  uint32_t codes[NK_MAX_CASE_MAP_LEN + NK_MAX_FOLD_LEN];
+  size_t len = nk_encoding_fold(enc, m, nk_case_fold_default(), code, codes);
+  printf(" fold");
+  for (size_t i = 0; i < len; i++) {
+    printf(" %04X", codes[i]);
+  }
+  for (size_t o = 0; o < sizeof(OPS) / sizeof(OPS[0]); o++) {
+    len = nk_encoding_case_map_code(enc, m, OPS[o], NK_CASE_MAP_LOCALE_NONE, code, codes);
+    printf(" map");
+    for (size_t i = 0; i < len; i++) {
+      printf(" %04X", codes[i]);
+    }
+  }
+  printf("\n");
+}
+
 int main(void) {
 #if defined(NARAKU_SHARED_DATA_IMPORTED)
   for (size_t e = 0; e < ENCODING_COUNT; e++) {
@@ -85,31 +110,14 @@ int main(void) {
   }
 #endif
   for (size_t e = 0; e < ENCODING_COUNT; e++) {
+    const char* name = ENCODINGS[e].name;
     const nk_encoding_t* enc = ENCODINGS[e].encoding;
     for (int m = NK_CHARSET_COMPAT; m <= NK_CHARSET_CONSISTENT; m++) {
-      for (uint32_t code = 0; code <= ENCODINGS[e].last_wide; code++) {
-        if (code > ENCODINGS[e].last && code < ENCODINGS[e].first_wide) {
-          code = ENCODINGS[e].first_wide;
-        }
-        printf("%s %d %04X:", ENCODINGS[e].name, m, code);
-        for (size_t p = 0; p < sizeof(PROPS) / sizeof(PROPS[0]); p++) {
-          printf(" %d", nk_encoding_has(enc, (nk_charset_mode_t)m, code, PROPS[p]));
-        }
-        printf(" %d", nk_encoding_starts_constant(enc, (nk_charset_mode_t)m, code, NK_UNICODE_VERSION));
-        uint32_t codes[NK_MAX_CASE_MAP_LEN + NK_MAX_FOLD_LEN];
-        size_t len = nk_encoding_fold(enc, (nk_charset_mode_t)m, nk_case_fold_default(), code, codes);
-        printf(" fold");
-        for (size_t i = 0; i < len; i++) {
-          printf(" %04X", codes[i]);
-        }
-        for (size_t o = 0; o < sizeof(OPS) / sizeof(OPS[0]); o++) {
-          len = nk_encoding_case_map_code(enc, (nk_charset_mode_t)m, OPS[o], NK_CASE_MAP_LOCALE_NONE, code, codes);
-          printf(" map");
-          for (size_t i = 0; i < len; i++) {
-            printf(" %04X", codes[i]);
-          }
-        }
-        printf("\n");
+      for (uint32_t code = 0; code <= ENCODINGS[e].last; code++) {
+        print_answers(name, enc, (nk_charset_mode_t)m, code);
+      }
+      for (uint32_t code = ENCODINGS[e].first_wide; code <= ENCODINGS[e].last_wide; code++) {
+        print_answers(name, enc, (nk_charset_mode_t)m, code);
       }
     }
   }
