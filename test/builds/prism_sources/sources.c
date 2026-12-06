@@ -50,10 +50,10 @@ int main(void) {
   // A regexp literal: its named captures, and an error with its place.
   static const uint8_t named[] = "(?<a>x)(?<b>y)";
   nk_prism_regexp_result_t r =
-    nk_prism_parse_regexp(&nk_prism_encoding_utf_8, named, named + 14, nk_parser_options_default(), NULL);
+    nk_prism_parse_regexp(named, named + 14, &nk_prism_encoding_utf_8, nk_parser_options_default(), NULL);
   check(r.error == NK_SUCCESS && r.num_capture_groups == 2 && r.has_named_captures, "the named captures of a regexp");
   static const uint8_t unclosed[] = "a(b";
-  r = nk_prism_parse_regexp(&nk_prism_encoding_utf_8, unclosed, unclosed + 3, nk_parser_options_default(), NULL);
+  r = nk_prism_parse_regexp(unclosed, unclosed + 3, &nk_prism_encoding_utf_8, nk_parser_options_default(), NULL);
   check(
     r.error == NK_ERR_UNTERMINATED_GROUP && r.error_offset == 1 && r.error_length == 1,
     "the error of a regexp: the opening `(`"

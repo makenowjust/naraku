@@ -866,15 +866,15 @@ static inline nk_parser_options_t nk_parser_options_default(void) {
 }
 
 /**
- * Initializes a regex parser with the given pattern and options.
+ * Initializes a regex parser with the given pattern, its encoding and options.
  *
  * The pattern must live as long as the parser: the tree refers to it.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_parser_init(
-  const nk_encoding_t* enc,
   const uint8_t* pattern_bytes,
   const uint8_t* pattern_bytes_end,
+  const nk_encoding_t* enc,
   nk_parser_options_t options,
   nk_parser_t* out_parser
 );

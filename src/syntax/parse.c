@@ -7,13 +7,13 @@
 #include <stdint.h>  // for SIZE_MAX
 
 nk_error_t nk_parser_init(
-  const nk_encoding_t* enc,
   const uint8_t* pattern_bytes,
   const uint8_t* pattern_bytes_end,
+  const nk_encoding_t* enc,
   nk_parser_options_t options,
   nk_parser_t* out_parser
 ) {
-  return ink_parser_init(enc, enc->scheme, pattern_bytes, pattern_bytes_end, options, out_parser);
+  return ink_parser_init(pattern_bytes, pattern_bytes_end, enc, enc->scheme, options, out_parser);
 }
 
 // ==========================================================================

@@ -45,9 +45,9 @@ static void test_execution_settings(const void* arg) {
   options.limits.max_interval_bound = 1;
   nk_parser_t parser;
   nk_error_t err = nk_parser_init(
-    &nk_encoding_utf_8,
     (const uint8_t*)pattern,
     (const uint8_t*)pattern + strlen(pattern),
+    &nk_encoding_utf_8,
     options,
     &parser
   );
@@ -101,9 +101,9 @@ static void check_max_nfa_size_setting(const char* pattern, size_t host_limit, s
   options.limits.max_nfa_size = host_limit;
   nk_parser_t parser;
   nk_error_t err = nk_parser_init(
-    &nk_encoding_utf_8,
     (const uint8_t*)pattern,
     (const uint8_t*)pattern + strlen(pattern),
+    &nk_encoding_utf_8,
     options,
     &parser
   );

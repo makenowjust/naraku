@@ -49,7 +49,7 @@ class CTest < Minitest::Test
 
   def new_parser(pattern = 'a', encoding: UTF_8, options: OPTIONS)
     parser = C::Parser.allocate
-    assert_equal C::SUCCESS, C.parser_init(encoding, pattern, options, parser)
+    assert_equal C::SUCCESS, C.parser_init(pattern, encoding, options, parser)
     parser
   end
 
@@ -165,10 +165,10 @@ class CTest < Minitest::Test
     assert_equal 'a'.b, C.encoding_normalize(UTF_8, C::CHARSET_COMPAT, C::NORMALIZATION_NFC, bytes, changing(bytes, 8)).last
     bytes = long.call
     parser = C::Parser.allocate
-    assert_equal C::SUCCESS, C.parser_init(UTF_8, bytes, OPTIONS.merge(stack_base: changing(bytes, 0)), parser)
+    assert_equal C::SUCCESS, C.parser_init(bytes, UTF_8, OPTIONS.merge(stack_base: changing(bytes, 0)), parser)
     assert_equal 'a', C.parser_t(parser)[:pattern_bytes_begin]
     bytes = long.call
-    assert_equal C::SUCCESS, C.prism_parse_regexp(C::PrismEncoding::UTF_8, bytes, OPTIONS.merge(stack_base: changing(bytes, 0)), NO_CALLBACKS)[:error]
+    assert_equal C::SUCCESS, C.prism_parse_regexp(bytes, C::PrismEncoding::UTF_8, OPTIONS.merge(stack_base: changing(bytes, 0)), NO_CALLBACKS)[:error]
   end
 
   # The cache is of its bytes also when a conversion changes them or the cache.
@@ -259,7 +259,7 @@ class CTest < Minitest::Test
       assert_raises(TypeError) { C.encoding_t(object) }
       assert_raises(TypeError) { C.encoding_case_map_bound(object, C::CASE_MAP_UPCASE, 1) }
       assert_raises(TypeError) { C.encoding_normalize_bound(object, C::NORMALIZATION_NFC, 1) }
-      assert_raises(TypeError) { C.parser_init(object, 'a', OPTIONS, C::Parser.allocate) }
+      assert_raises(TypeError) { C.parser_init('a', object, OPTIONS, C::Parser.allocate) }
     end
     assert_raises(TypeError) { C::Encoding.allocate }
   end
@@ -326,7 +326,7 @@ class CTest < Minitest::Test
       assert_equal [0, []], C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, case_fold, [0x61], 18)
       assert_equal [0, []], C.encoding_unfold_exact(UTF_8, C::CHARSET_COMPAT, case_fold, [0x61], 18)
       assert_equal [0, []], C.encoding_fold_classes(UTF_8, C::CHARSET_COMPAT, case_fold, 100)
-      assert_equal C::ERR_INVALID_CASE_FOLD, C.parser_init(UTF_8, 'a', OPTIONS.merge(case_fold:), C::Parser.allocate)
+      assert_equal C::ERR_INVALID_CASE_FOLD, C.parser_init('a', UTF_8, OPTIONS.merge(case_fold:), C::Parser.allocate)
     end
     [nil, [0, 0], {}, { mode: 0 }, { mode: 0, locale: 0, more: 0 }, { mode: 0, local: 0 }].each do |case_fold|
       error = case_fold.is_a?(Hash) ? ArgumentError : TypeError
@@ -528,8 +528,8 @@ class CTest < Minitest::Test
     %i[parser_parse parser_warnings parser_execution_settings parser_t parser_free].each do |name|
       assert_raises(ArgumentError, name) { C.public_send(name, parser) }
     end
-    assert_equal C::SUCCESS, C.parser_init(UTF_8, '(a)', OPTIONS, parser)
-    assert_raises(ArgumentError) { C.parser_init(UTF_8, '(a)', OPTIONS, parser) }
+    assert_equal C::SUCCESS, C.parser_init('(a)', UTF_8, OPTIONS, parser)
+    assert_raises(ArgumentError) { C.parser_init('(a)', UTF_8, OPTIONS, parser) }
     err, node = C.parser_parse(parser)
     assert_equal C::SUCCESS, err
     # A parser parses once, and the tree before `parser_postprocess` is a tree.
@@ -545,7 +545,7 @@ class CTest < Minitest::Test
     %i[parser_parse parser_warnings parser_execution_settings parser_t parser_free].each do |name|
       assert_raises(ArgumentError, name) { C.public_send(name, parser) }
     end
-    assert_raises(ArgumentError) { C.parser_init(UTF_8, '(a)', OPTIONS, parser) }
+    assert_raises(ArgumentError) { C.parser_init('(a)', UTF_8, OPTIONS, parser) }
     assert_raises(ArgumentError) { C.node_t(node) }
     assert_raises(ArgumentError) { C.parser_postprocess(other, node) }
   end
@@ -559,9 +559,9 @@ class CTest < Minitest::Test
     assert_raises(TypeError) { C.parser_postprocess(parser, node) }
     # An error of initializing leaves a parser to initialize.
     parser = C::Parser.allocate
-    assert_equal C::ERR_INVALID_CASE_FOLD, C.parser_init(UTF_8, 'a', OPTIONS.merge(case_fold: { mode: 9, locale: 0 }), parser)
+    assert_equal C::ERR_INVALID_CASE_FOLD, C.parser_init('a', UTF_8, OPTIONS.merge(case_fold: { mode: 9, locale: 0 }), parser)
     assert_raises(ArgumentError) { C.parser_parse(parser) }
-    assert_equal C::SUCCESS, C.parser_init(UTF_8, 'a', OPTIONS, parser)
+    assert_equal C::SUCCESS, C.parser_init('a', UTF_8, OPTIONS, parser)
   end
 
   def test_parser_arguments_that_are_not_ones
@@ -569,28 +569,28 @@ class CTest < Minitest::Test
       %i[parser_parse parser_warnings parser_execution_settings parser_t parser_free].each do |name|
         assert_raises(TypeError, name) { C.public_send(name, object) }
       end
-      assert_raises(TypeError) { C.parser_init(UTF_8, 'a', OPTIONS, object) }
+      assert_raises(TypeError) { C.parser_init('a', UTF_8, OPTIONS, object) }
       assert_raises(TypeError) { C.node_t(object) }
       assert_raises(TypeError) { C.parser_postprocess(new_parser, object) }
     end
-    assert_raises(TypeError) { C.parser_init(UTF_8, nil, OPTIONS, C::Parser.allocate) }
+    assert_raises(TypeError) { C.parser_init(nil, UTF_8, OPTIONS, C::Parser.allocate) }
     assert_raises(TypeError) { C::Node.allocate }
-    [nil, [], OPTIONS.to_a].each { |options| assert_raises(TypeError) { C.parser_init(UTF_8, 'a', options, C::Parser.allocate) } }
+    [nil, [], OPTIONS.to_a].each { |options| assert_raises(TypeError) { C.parser_init('a', UTF_8, options, C::Parser.allocate) } }
     [
       {}, OPTIONS.except(:stack_base), OPTIONS.merge(more: 1), OPTIONS.except(:class_sets).merge(class_set: true),
       OPTIONS.merge(limits: {}), OPTIONS.merge(limits: OPTIONS[:limits].except(:max_nfa_size)), OPTIONS.merge(case_fold: {})
     ].each do |options|
-      assert_raises(ArgumentError, options.inspect) { C.parser_init(UTF_8, 'a', options, C::Parser.allocate) }
+      assert_raises(ArgumentError, options.inspect) { C.parser_init('a', UTF_8, options, C::Parser.allocate) }
     end
     [
       OPTIONS.merge(limits: nil), OPTIONS.merge(case_fold: [0, 0]), OPTIONS.merge(stack_base: nil),
       OPTIONS.merge(limits: OPTIONS[:limits].merge(max_parse_depth: nil))
     ].each do |options|
-      assert_raises(TypeError, options.inspect) { C.parser_init(UTF_8, 'a', options, C::Parser.allocate) }
+      assert_raises(TypeError, options.inspect) { C.parser_init('a', UTF_8, options, C::Parser.allocate) }
     end
-    assert_raises(RangeError) { C.parser_init(UTF_8, 'a', OPTIONS.merge(limits: OPTIONS[:limits].merge(max_parse_depth: 1 << 40)), C::Parser.allocate) }
+    assert_raises(RangeError) { C.parser_init('a', UTF_8, OPTIONS.merge(limits: OPTIONS[:limits].merge(max_parse_depth: 1 << 40)), C::Parser.allocate) }
     # A flag is by the truth of its value.
-    assert_equal C::SUCCESS, C.parser_init(UTF_8, 'a', OPTIONS.merge(ignore_case: 1, class_sets: nil), C::Parser.allocate)
+    assert_equal C::SUCCESS, C.parser_init('a', UTF_8, OPTIONS.merge(ignore_case: 1, class_sets: nil), C::Parser.allocate)
   end
 
   # The tree and the fields are made while the objects are collected.
@@ -629,16 +629,16 @@ class CTest < Minitest::Test
       error: ->(*arguments) { events << [:error, *arguments] },
     }
     pattern = '(?<a>x)\q'.encode(Encoding::Shift_JIS)
-    result = C.prism_parse_regexp(C::PrismEncoding::SHIFT_JIS, pattern, OPTIONS, callbacks)
+    result = C.prism_parse_regexp(pattern, C::PrismEncoding::SHIFT_JIS, OPTIONS, callbacks)
     assert_equal({ error: C::SUCCESS, error_offset: 0, error_length: 0, num_capture_groups: 1, has_named_captures: true }, result)
     assert_equal [[:warning, :data, C::WARN_UNKNOWN_ESCAPE, 7, 2], [:named_capture, :data, 'a'.encode(Encoding::Shift_JIS), 3, 1, [1]]], events
     assert_equal Encoding::Shift_JIS, events.last[2].encoding
     events.clear
-    result = C.prism_parse_regexp(C::PrismEncoding::UTF_8, '(?<>x))', OPTIONS, callbacks)
+    result = C.prism_parse_regexp('(?<>x))', C::PrismEncoding::UTF_8, OPTIONS, callbacks)
     refute_equal C::SUCCESS, result[:error]
     assert_equal %i[error error], events.map(&:first)
     # Without the callback of the errors, it stops at the first error.
-    assert_equal result.except(:error_offset, :error_length), C.prism_parse_regexp(C::PrismEncoding::UTF_8, '(?<>x))', OPTIONS, NO_CALLBACKS)
+    assert_equal result.except(:error_offset, :error_length), C.prism_parse_regexp('(?<>x))', C::PrismEncoding::UTF_8, OPTIONS, NO_CALLBACKS)
                                                                .except(:error_offset, :error_length)
   end
 
@@ -646,30 +646,30 @@ class CTest < Minitest::Test
     # An exception of a callback is raised after parsing, and the callbacks after it are not called.
     calls = 0
     callbacks = NO_CALLBACKS.merge(warning: ->(*) { raise IndexError, "warning #{calls += 1}" }, named_capture: ->(*) { calls += 1 })
-    error = assert_raises(IndexError) { C.prism_parse_regexp(C::PrismEncoding::UTF_8, '\q\q(?<a>x)', OPTIONS, callbacks) }
+    error = assert_raises(IndexError) { C.prism_parse_regexp('\q\q(?<a>x)', C::PrismEncoding::UTF_8, OPTIONS, callbacks) }
     assert_equal 'warning 1', error.message
     assert_equal 1, calls
-    assert_equal :thrown, catch(:done) { C.prism_parse_regexp(C::PrismEncoding::UTF_8, '\q', OPTIONS, NO_CALLBACKS.merge(warning: ->(*) { throw :done, :thrown })) }
+    assert_equal :thrown, catch(:done) { C.prism_parse_regexp('\q', C::PrismEncoding::UTF_8, OPTIONS, NO_CALLBACKS.merge(warning: ->(*) { throw :done, :thrown })) }
     # A callback that changes the pattern does not change what the parser reads.
     pattern = +'\q(?<name>x)\q'
     names = []
     callbacks = NO_CALLBACKS.merge(warning: ->(*) { pattern.replace('x' * 4096) }, named_capture: ->(_, name, *) { names << name })
-    assert_equal 1, C.prism_parse_regexp(C::PrismEncoding::UTF_8, pattern, OPTIONS, callbacks)[:num_capture_groups]
+    assert_equal 1, C.prism_parse_regexp(pattern, C::PrismEncoding::UTF_8, OPTIONS, callbacks)[:num_capture_groups]
     assert_equal %w[name], names
   end
 
   def test_prism_arguments_that_are_not_ones
     [nil, 'UTF-8', UTF_8, Encoding::UTF_8].each do |object|
-      assert_raises(TypeError) { C.prism_parse_regexp(object, 'a', OPTIONS, NO_CALLBACKS) }
+      assert_raises(TypeError) { C.prism_parse_regexp('a', object, OPTIONS, NO_CALLBACKS) }
     end
-    assert_raises(TypeError) { C.prism_parse_regexp(C::PrismEncoding::UTF_8, nil, OPTIONS, NO_CALLBACKS) }
-    assert_raises(ArgumentError) { C.prism_parse_regexp(C::PrismEncoding::UTF_8, 'a', {}, NO_CALLBACKS) }
-    assert_raises(TypeError) { C.prism_parse_regexp(C::PrismEncoding::UTF_8, 'a', OPTIONS, nil) }
-    assert_raises(ArgumentError) { C.prism_parse_regexp(C::PrismEncoding::UTF_8, 'a', OPTIONS, {}) }
-    assert_raises(ArgumentError) { C.prism_parse_regexp(C::PrismEncoding::UTF_8, 'a', OPTIONS, NO_CALLBACKS.except(:data)) }
+    assert_raises(TypeError) { C.prism_parse_regexp(nil, C::PrismEncoding::UTF_8, OPTIONS, NO_CALLBACKS) }
+    assert_raises(ArgumentError) { C.prism_parse_regexp('a', C::PrismEncoding::UTF_8, {}, NO_CALLBACKS) }
+    assert_raises(TypeError) { C.prism_parse_regexp('a', C::PrismEncoding::UTF_8, OPTIONS, nil) }
+    assert_raises(ArgumentError) { C.prism_parse_regexp('a', C::PrismEncoding::UTF_8, OPTIONS, {}) }
+    assert_raises(ArgumentError) { C.prism_parse_regexp('a', C::PrismEncoding::UTF_8, OPTIONS, NO_CALLBACKS.except(:data)) }
     %i[warning named_capture error].each do |name|
-      assert_raises(TypeError, name) { C.prism_parse_regexp(C::PrismEncoding::UTF_8, 'a', OPTIONS, NO_CALLBACKS.merge(name => 1)) }
-      assert_raises(TypeError, name) { C.prism_parse_regexp(C::PrismEncoding::UTF_8, 'a', OPTIONS, NO_CALLBACKS.merge(name => :call)) }
+      assert_raises(TypeError, name) { C.prism_parse_regexp('a', C::PrismEncoding::UTF_8, OPTIONS, NO_CALLBACKS.merge(name => 1)) }
+      assert_raises(TypeError, name) { C.prism_parse_regexp('a', C::PrismEncoding::UTF_8, OPTIONS, NO_CALLBACKS.merge(name => :call)) }
     end
     assert_raises(TypeError) { C::PrismEncoding.allocate }
   end

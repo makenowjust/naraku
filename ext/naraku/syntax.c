@@ -147,7 +147,7 @@ nk_parser_options_t naraku_c_parser_options_get(VALUE value) {
 
 /*
  * call-seq:
- *   parser_init(enc, pattern_bytes, options, parser) -> err
+ *   parser_init(pattern_bytes, enc, options, parser) -> err
  *
  * `nk_parser_init`: initializes `parser` (`out_parser`: a `Naraku::C::Parser`,
  * as `allocate` makes it) with the pattern `pattern_bytes` in the encoding
@@ -157,9 +157,9 @@ nk_parser_options_t naraku_c_parser_options_get(VALUE value) {
  * Strings that the functions make of its bytes have the encoding of
  * `pattern_bytes`.
  */
-static VALUE c_parser_init(VALUE self, VALUE enc, VALUE pattern_bytes, VALUE options, VALUE parser) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
+static VALUE c_parser_init(VALUE self, VALUE pattern_bytes, VALUE enc, VALUE options, VALUE parser) {
   StringValue(pattern_bytes);
+  const nk_encoding_t* encoding = naraku_encoding_get(enc);
   nk_parser_options_t opts = naraku_c_parser_options_get(options);
   parser_data_t* data = (parser_data_t*)rb_check_typeddata(parser, &parser_type);
   if (data->state != PARSER_NEW) {
@@ -169,7 +169,7 @@ static VALUE c_parser_init(VALUE self, VALUE enc, VALUE pattern_bytes, VALUE opt
   size_t len = NARAKU_BYTES_LEN(pattern_bytes);
   uint8_t* pattern = ALLOC_N(uint8_t, len > 0 ? len : 1);
   memcpy(pattern, RSTRING_PTR(pattern_bytes), len);
-  nk_error_t err = nk_parser_init(encoding, pattern, pattern + len, opts, &data->parser);
+  nk_error_t err = nk_parser_init(pattern, pattern + len, encoding, opts, &data->parser);
   if (err != NK_SUCCESS) {
     xfree(pattern);
     return INT2FIX(err);

@@ -310,7 +310,7 @@ module Naraku
   private_constant :Parsing
 
   # :call-seq:
-  #   parse(enc, pattern,
+  #   parse(pattern, enc,
   #         extended_mode: false, ignore_case: false, dot_allows_newline: false,
   #         char_type_is_ascii_only: true, posix_char_class_is_ascii_only: false,
   #         case_fold: Naraku::CaseFold::DEFAULT,
@@ -369,10 +369,10 @@ module Naraku
   #   (`Naraku::ParseResult#limits` has the ones that the parser keeps);
   #   parsing that exceeds a limit raises a `Naraku::ParseError` of a limit
   #   (e.g., `Naraku::ErrorCode::PARSE_DEPTH_LIMIT_EXCEEDED`).
-  def self.parse(enc, pattern, **options)
+  def self.parse(pattern, enc, **options)
     options = Parsing.options(enc, options)
     parser = C::Parser.allocate
-    err = C.parser_init(enc.c_encoding, pattern, options, parser)
+    err = C.parser_init(pattern, enc.c_encoding, options, parser)
     raise Error.from_code(err) unless err == C::SUCCESS
 
     # The tree lives in the arena of the parser of C, which is freed as soon
@@ -398,7 +398,7 @@ module Naraku
   end
 
   # :call-seq:
-  #   parse_light(enc, pattern, recovers_errors: false, **options) -> light_parse_result
+  #   parse_light(pattern, enc, recovers_errors: false, **options) -> light_parse_result
   #
   # Parses the pattern `pattern` (a String) in the encoding `enc` (a
   # `Naraku::Encoding`) by the light parser (`nk_prism_parse_regexp`), with
@@ -414,7 +414,7 @@ module Naraku
   # option that is not one. With `recovers_errors` true, it reads on after
   # the errors that keep the structure of the pattern, and the error has all
   # the errors (`Naraku::ParseError#errors`).
-  def self.parse_light(enc, pattern, recovers_errors: false, **options)
+  def self.parse_light(pattern, enc, recovers_errors: false, **options)
     options = Parsing.options(enc, options)
     prism_enc = enc.prism_encoding || raise(ArgumentError, 'the encoding has no encoding for prism')
     warnings = []
@@ -430,7 +430,7 @@ module Naraku
       end,
       error: recovers_errors ? ->(_, code, offset, length) { errors << ParseError.new(code, offset, length, pattern:, enc:) } : nil,
     }
-    result = C.prism_parse_regexp(prism_enc, pattern, options, callbacks)
+    result = C.prism_parse_regexp(pattern, prism_enc, options, callbacks)
     error = [result[:error], result[:error_offset], result[:error_length]]
     raise ParseError.new(*error, pattern:, enc:, warnings:, errors:) unless result[:error] == C::SUCCESS
 

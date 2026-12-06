@@ -145,7 +145,7 @@ static void on_named_capture(
 
 /*
  * call-seq:
- *   prism_parse_regexp(enc, pattern_bytes, options, callbacks) -> {error:, error_offset:, error_length:,
+ *   prism_parse_regexp(pattern_bytes, enc, options, callbacks) -> {error:, error_offset:, error_length:,
  * num_capture_groups:, has_named_captures:}
  *
  * `nk_prism_parse_regexp`: parses the pattern `pattern_bytes` in the encoding
@@ -163,9 +163,9 @@ static void on_named_capture(
  * An exception that a callback raises is raised after the function in C
  * returns, and no callback is called after it.
  */
-static VALUE c_prism_parse_regexp(VALUE self, VALUE enc, VALUE pattern_bytes, VALUE options, VALUE callbacks) {
-  const nk_prism_encoding_t* encoding = (const nk_prism_encoding_t*)rb_check_typeddata(enc, &prism_encoding_type);
+static VALUE c_prism_parse_regexp(VALUE self, VALUE pattern_bytes, VALUE enc, VALUE options, VALUE callbacks) {
   StringValue(pattern_bytes);
+  const nk_prism_encoding_t* encoding = (const nk_prism_encoding_t*)rb_check_typeddata(enc, &prism_encoding_type);
   nk_parser_options_t opts = naraku_c_parser_options_get(options);
   VALUE hash = naraku_c_struct(callbacks, 4);
   callbacks_t data = {
@@ -187,7 +187,7 @@ static VALUE c_prism_parse_regexp(VALUE self, VALUE enc, VALUE pattern_bytes, VA
   VALUE pattern = rb_str_new_frozen(pattern_bytes);
   const uint8_t* bytes = NARAKU_BYTES_PTR(pattern);
   nk_prism_regexp_result_t result =
-    nk_prism_parse_regexp(encoding, bytes, bytes + NARAKU_BYTES_LEN(pattern), opts, &c_callbacks);
+    nk_prism_parse_regexp(bytes, bytes + NARAKU_BYTES_LEN(pattern), encoding, opts, &c_callbacks);
   RB_GC_GUARD(pattern);
   if (data.state != 0) {
     rb_jump_tag(data.state);

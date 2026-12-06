@@ -10,10 +10,10 @@
 #include <stdint.h>  // for SIZE_MAX
 
 nk_error_t ink_parser_init(
-  const nk_encoding_t* enc,
-  nk_scheme_t scheme,
   const uint8_t* pattern_bytes,
   const uint8_t* pattern_bytes_end,
+  const nk_encoding_t* enc,
+  nk_scheme_t scheme,
   nk_parser_options_t options,
   nk_parser_t* out_parser
 ) {

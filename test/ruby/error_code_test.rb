@@ -6,7 +6,7 @@ class ErrorCodeTest < Minitest::Test
   def codes = Naraku::ErrorCode.constants.to_h { [it, Naraku::ErrorCode.const_get(it)] }
 
   def test_code_of_parse_error
-    error = assert_raises(Naraku::ParseError) { Naraku.parse(Naraku::Encoding::UTF_8, '(?<=a\K)') }
+    error = assert_raises(Naraku::ParseError) { Naraku.parse('(?<=a\K)', Naraku::Encoding::UTF_8) }
     assert_equal Naraku::ErrorCode::KEEP_IN_LOOKAROUND, error.code
     assert_equal :pattern, error.category
   end
@@ -46,7 +46,7 @@ class ErrorCodeTest < Minitest::Test
   def warning_codes = Naraku::WarningCode.constants.to_h { [it, Naraku::WarningCode.const_get(it)] }
 
   def test_code_of_parser_warning
-    warnings = Naraku.parse(Naraku::Encoding::UTF_8, '\\i]').warnings
+    warnings = Naraku.parse('\\i]', Naraku::Encoding::UTF_8).warnings
     assert_equal [Naraku::WarningCode::UNKNOWN_ESCAPE, Naraku::WarningCode::LITERAL_RIGHT_BRACKET_OUTSIDE_CHAR_CLASS],
                  warnings.map(&:code)
     assert_equal ['unknown escape sequence', 'literal `]` outside character class'], warnings.map(&:message)
@@ -56,7 +56,7 @@ class ErrorCodeTest < Minitest::Test
   # A warning is a value, not an exception.
   def test_warning_is_a_value
     warning = Naraku::Warning.new(code: Naraku::WarningCode::UNKNOWN_ESCAPE, offset: 0, length: 2)
-    assert_equal warning, Naraku.parse(Naraku::Encoding::UTF_8, '\\i').warnings.first
+    assert_equal warning, Naraku.parse('\\i', Naraku::Encoding::UTF_8).warnings.first
     refute_kind_of Exception, warning
     assert_raises(ArgumentError) { Naraku::Warning.new(code: 0, offset: 0) }
   end

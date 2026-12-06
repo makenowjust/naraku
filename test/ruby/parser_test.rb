@@ -11,7 +11,7 @@ class ParserTest < Minitest::Test
   # The tree of `pattern`, with the names and the references in it resolved.
   # Also checks that the light parser decides the same.
   def parse(pattern, encoding: Naraku::Encoding::UTF_8, **)
-    result = Naraku.parse(encoding, pattern, **).tree
+    result = Naraku.parse(pattern, encoding, **).tree
     assert_span_consistency(pattern, result)
     assert_light_parser_agrees(pattern, encoding:, **)
     result
@@ -21,7 +21,7 @@ class ParserTest < Minitest::Test
   def assert_parse_error(pattern, message, offset:, length:, encoding: Naraku::Encoding::UTF_8, **)
     assert_light_parser_agrees(pattern, encoding:, **)
     begin
-      Naraku.parse(encoding, pattern, **)
+      Naraku.parse(pattern, encoding, **)
     rescue Naraku::ParseError => e
       expected_message =
         if length.positive?
@@ -42,7 +42,7 @@ class ParserTest < Minitest::Test
 
   # The warnings of `pattern` (`Naraku::Warning`s).
   def collect_parse_warnings(pattern, encoding: Naraku::Encoding::UTF_8, **)
-    result = Naraku.parse(encoding, pattern, **)
+    result = Naraku.parse(pattern, encoding, **)
     assert_span_consistency(pattern, result.tree)
     assert_light_parser_agrees(pattern, encoding:, **)
     result.warnings
@@ -2208,7 +2208,7 @@ class ParserTest < Minitest::Test
   # The execution settings written at the head of `pattern` (by the names of
   # the fields). Also checks that the light parser decides the same.
   def execution_settings_of(pattern, **)
-    result = Naraku.parse(Naraku::Encoding::UTF_8, pattern, **)
+    result = Naraku.parse(pattern, Naraku::Encoding::UTF_8, **)
     assert_light_parser_agrees(pattern, **)
     result.execution_settings
   end
@@ -2277,7 +2277,7 @@ class ParserTest < Minitest::Test
     nested = ('(' * 100) + (')' * 100)
     pattern = "(**max_parse_stack_size=1000)#{nested}"
     %i[parse parse_light].each do |method|
-      error = assert_raises(Naraku::ParseError) { Naraku.public_send(method, Naraku::Encoding::UTF_8, pattern) }
+      error = assert_raises(Naraku::ParseError) { Naraku.public_send(method, pattern, Naraku::Encoding::UTF_8) }
       assert_match(/\Astack limit exceeded/, error.message, method)
       assert_equal '(', pattern.byteslice(error.offset, error.length), method
     end
@@ -2285,7 +2285,7 @@ class ParserTest < Minitest::Test
 
     alts = "#{'a|' * 1000}a"
     error = assert_raises(Naraku::ParseError) do
-      Naraku.parse(Naraku::Encoding::UTF_8, "(**max_parse_arena_size=4096)#{alts}")
+      Naraku.parse("(**max_parse_arena_size=4096)#{alts}", Naraku::Encoding::UTF_8)
     end
     assert_match(/\Amemory limit exceeded/, error.message)
     assert_equal :alt, parse("(**max_parse_arena_size=1000000)#{alts}").type
@@ -2335,18 +2335,18 @@ class ParserTest < Minitest::Test
     assert_equal lowered.with(max_parse_depth: 5, max_nfa_size: 100),
                  limits_of("#{head}a", limits: limits(max_parse_depth: 5, max_nfa_size: 100))
     # The light parser gives none (and no execution settings).
-    light = Naraku.parse_light(Naraku::Encoding::UTF_8, "#{head}a")
+    light = Naraku.parse_light("#{head}a", Naraku::Encoding::UTF_8)
     refute_respond_to light, :limits
     refute_respond_to light, :execution_settings
   end
 
   # The limits that the parser keeps after parsing `pattern`.
-  def limits_of(pattern, **) = Naraku.parse(Naraku::Encoding::UTF_8, pattern, **).limits
+  def limits_of(pattern, **) = Naraku.parse(pattern, Naraku::Encoding::UTF_8, **).limits
 
   # The execution settings and the limits of `pattern` whose parse raises an
   # error, with the message of the error.
   def settings_and_limits_at_error(pattern)
-    error = assert_raises(Naraku::ParseError) { Naraku.parse(Naraku::Encoding::UTF_8, pattern) }
+    error = assert_raises(Naraku::ParseError) { Naraku.parse(pattern, Naraku::Encoding::UTF_8) }
     [error.message.lines.first.chomp, error.execution_settings, error.limits]
   end
 
@@ -3272,7 +3272,7 @@ class ParserTest < Minitest::Test
     pattern = ('(' * 100) + (')' * 100)
     %i[parse parse_light].each do |method|
       error = assert_raises(Naraku::ParseError) do
-        Naraku.public_send(method, Naraku::Encoding::UTF_8, pattern, limits: limits(max_parse_stack_size: 1000))
+        Naraku.public_send(method, pattern, Naraku::Encoding::UTF_8, limits: limits(max_parse_stack_size: 1000))
       end
       assert_match(/\Astack limit exceeded/, error.message, method)
       assert_equal '(', pattern.byteslice(error.offset, error.length), method
@@ -3366,7 +3366,7 @@ class ParserTest < Minitest::Test
 
   # The errors of the light parser reading on after them, each with its span.
   def light_errors(pattern, encoding: Naraku::Encoding::UTF_8)
-    Naraku.parse_light(encoding, pattern, recovers_errors: true)
+    Naraku.parse_light(pattern, encoding, recovers_errors: true)
     []
   rescue Naraku::ParseError => e
     # The message of an error is the one of its code, with its place.

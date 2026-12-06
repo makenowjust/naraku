@@ -208,7 +208,7 @@ module Kagura
     def parse_in(enc, pattern, parser_options)
       @pattern = pattern
       @pattern_enc = enc
-      @result = Naraku.parse(enc, pattern, **parser_options)
+      @result = Naraku.parse(pattern, enc, **parser_options)
       @parsed = @result.tree
     end
 
@@ -218,7 +218,7 @@ module Kagura
     def non_ascii_only_by_unicode_escapes?(pattern, parser_options)
       return false unless pattern.bytes.all? { it < 0x80 }
 
-      Naraku.parse_light(Naraku::Encoding::US_ASCII, pattern, recovers_errors: true, **parser_options)
+      Naraku.parse_light(pattern, Naraku::Encoding::US_ASCII, recovers_errors: true, **parser_options)
       true
     rescue Naraku::ParseError => e
       e.errors.none? { ERRS_OF_NON_ASCII_ESCAPES.include?(it.code) }

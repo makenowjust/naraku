@@ -8,7 +8,7 @@ class ResolveTest < Minitest::Test
   include NarakuLightParserCheck
 
   # What the parser reads of `pattern` (a `Naraku::ParseResult`).
-  def parse(pattern, **) = Naraku.parse(Naraku::Encoding::UTF_8, pattern, **)
+  def parse(pattern, **) = Naraku.parse(pattern, Naraku::Encoding::UTF_8, **)
 
   def assert_resolve_error(pattern, message, offset:, length:)
     assert_light_parser_agrees(pattern)

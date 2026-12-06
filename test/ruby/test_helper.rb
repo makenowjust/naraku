@@ -67,14 +67,14 @@ module NarakuLightParserCheck
   end.freeze
 
   def assert_light_parser_agrees(pattern, encoding: Naraku::Encoding::UTF_8, **)
-    full, full_error = result_or_error { Naraku.parse(encoding, pattern, **) }
+    full, full_error = result_or_error { Naraku.parse(pattern, encoding, **) }
     return unless PRISM_ENCODINGS.include?(encoding)
 
-    light, light_error = result_or_error { Naraku.parse_light(encoding, pattern, **) }
+    light, light_error = result_or_error { Naraku.parse_light(pattern, encoding, **) }
     assert_equal (full || full_error).warnings, (light || light_error).warnings, "the warnings of the light parser: #{pattern.inspect}"
 
     # Reading on after the errors, the error is still the error of the parser.
-    _, recovering_error = result_or_error { Naraku.parse_light(encoding, pattern, recovers_errors: true, **) }
+    _, recovering_error = result_or_error { Naraku.parse_light(pattern, encoding, recovers_errors: true, **) }
     if full_error
       assert_equal error_summary(full_error), error_summary(recovering_error), "recovering: #{pattern.inspect}"
     else
