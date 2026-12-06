@@ -144,6 +144,14 @@ module Kikyo
     With = Data.define(:base, :values, :node) do
       def type = base.type
     end
+    # `e.error_code` of the error that `rescue Naraku::Error => e` rescues.
+    ExceptionCode = Data.define(:exception, :node) do
+      def type = Types::ERROR_CODE
+    end
+    # `string.bytesize`.
+    ByteSize = Data.define(:string, :node) do
+      def type = Types::USIZE
+    end
 
     # A block that is a C function of its own, which a function of the
     # runtime calls on the elements of an array (`compiler_runtime.h`):
@@ -207,6 +215,13 @@ module Kikyo
     RaisePattern = Data.define(:code, :offset, :length, :node)
     # Any other `raise`: a bug of Naraku.
     RaiseInternal = Data.define(:node)
+    # The call of a function of the prelude that raises `Naraku::Error` in a
+    # method that ends with `rescue Naraku::Error => exception`: `target =
+    # call`, the call alone (`target` nil), or the call as the value of the
+    # method (`target` `:result`). An error of one of `codes` (the names of
+    # `Naraku::ErrorCode`) runs `handler`, the statements of the rescue,
+    # which end the method; another error passes up.
+    Rescue = Data.define(:target, :call, :codes, :exception, :handler, :node)
 
     # Visits the nodes under `node` (statements and expressions), the outer
     # ones first.

@@ -33,15 +33,82 @@ module Kikyo
       @scopes = [{}]
       @locals = []
       @loops = 0
-      @it_name = local_names(method.node).include?(:item) ? 'item_' : 'item'
+      @local_names = local_names(method.node)
+      @it_name = @local_names.include?(:item) ? 'item_' : 'item'
       params = method.params.map { |name, type| declare(name, type) }
-      body = method_body(method.node.body, method.return_type)
+      node = method.node.body
+      body = rescued?(node) ? rescued_body(node, method.return_type) : method_body(node, method.return_type)
+      raising_calls_rescued(body)
       IR::Function.new(decl: method, params:, body:, locals: @locals)
     end
 
     private
 
     def error(node, message) = Error.at(@file.path, node, message)
+
+    # Rescues.
+
+    # Whether the body of a method ends with `rescue` (a `begin` without the
+    # keyword).
+    def rescued?(node) = node.is_a?(Prism::BeginNode) && node.begin_keyword_loc.nil? && !node.rescue_clause.nil?
+
+    # The body of a method that ends with `rescue Naraku::Error` (or `=> e`):
+    # its statement that calls a function of the prelude that raises it
+    # (`raises`) made a `Rescue`, whose handler is the statements of the
+    # rescue, which end the method.
+    def rescued_body(node, return_type)
+      clause = node.rescue_clause
+      unless node.else_clause.nil? && node.ensure_clause.nil? && clause.subsequent.nil? && clause.exceptions.size == 1 &&
+             constant_name(clause.exceptions[0]) == %w[Naraku Error] &&
+             (clause.reference.nil? || clause.reference.is_a?(Prism::LocalVariableTargetNode))
+        raise error(clause, 'a rescue of the subset ends a method: rescue Naraku::Error, or rescue Naraku::Error => e')
+      end
+
+      body = method_body(node.statements, return_type)
+      exception = clause.reference && declare(clause.reference.name, Types::EXCEPTION)
+      handler = method_body(clause.statements, return_type)
+      handler += [IR::Return.new(nil, clause)] if return_type == Types::VOID && !ends_method?(handler)
+      index = body.index { raising_call(it) }
+      raise error(clause, "#{@method.name} rescues Naraku::Error, but calls no function that raises it") unless index
+
+      stmt = body[index]
+      target =
+        case stmt
+        when IR::Assign then stmt.target
+        when IR::Return then :result
+        end
+      call = raising_call(stmt)
+      body[index] = IR::Rescue.new(target, call, call.callee.raises, exception, handler, stmt.node)
+      body
+    end
+
+    def ends_method?(stmts) = [IR::Return, IR::RaisePattern, IR::RaiseInternal].any? { stmts.last.is_a?(it) }
+
+    # The call of the statement `stmt` if it is a call of a function that
+    # raises `Naraku::Error`: `x = call` (or `x, y = call` of a tuple), or the
+    # value of the method.
+    def raising_call(stmt)
+      call =
+        case stmt
+        when IR::Assign then stmt.value if stmt.target.is_a?(IR::LocalTarget)
+        when IR::Return then stmt.value
+        end
+      call if call.is_a?(IR::Call) && !call.callee.raises.empty?
+    end
+
+    # A function that raises `Naraku::Error` is called only where a `Rescue`
+    # rescues it: in C, the error that it returns would otherwise pass up as
+    # it is, where the Ruby raises `Naraku::Error`.
+    def raising_calls_rescued(body)
+      rescued = nil
+      IR.walk(body) do |ir|
+        rescued = ir.call if ir.is_a?(IR::Rescue)
+        next unless ir.is_a?(IR::Call) && !ir.callee.raises.empty? && !ir.equal?(rescued)
+
+        raise error(ir.node, "#{ir.callee} raises Naraku::Error: it is called once in a method that ends with " \
+                             'rescue Naraku::Error, as a statement of its body (x = call, or its value)')
+      end
+    end
 
     # A block that is a C function of its own (`IR::Block`) returns its value
     # to the runtime, which has no error to return: it cannot fail (by the
@@ -171,7 +238,7 @@ module Kikyo
         target = index_target(node.receiver, node.arguments&.arguments || [], node)
         [IR::Assign.new(target, operator_value(element_of_target(target, node), node), node)]
       when Prism::IndexOrWriteNode then [map_cache(node)]
-      when Prism::MultiWriteNode then [multi_write(node)]
+      when Prism::MultiWriteNode then node.value.is_a?(Prism::ArrayNode) ? [multi_write(node)] : tuple_write(node)
       when Prism::IfNode then [if_statement(node)]
       when Prism::UnlessNode
         raise error(node, 'unless with else is out of the subset') if node.else_clause
@@ -261,6 +328,58 @@ module Kikyo
       end
       IR::MultiAssign.new(targets, values.elements.zip(targets).map { |v, t| value(v, t.type) }, node)
     end
+
+    # `a, b = tuple`: the tuple in a hidden local, and each of its fields
+    # assigned to a local, new or of the type of the field (a local whose name
+    # begins with `_` takes none).
+    def tuple_write(node)
+      raise error(node, 'a multiple assignment of the subset has no splat') if node.rest || !node.rights.empty?
+
+      value = expression(node.value)
+      type = value.type
+      unless type.is_a?(Types::Tuple) && type.fields.size == node.lefts.size
+        raise error(node, 'a multiple assignment of the subset assigns an array literal of as many values as its ' \
+                          "targets, or a tuple of as many fields (not #{type})")
+      end
+
+      tuple = declare_hidden(type)
+      stmts = [IR::Assign.new(IR::LocalTarget.new(tuple, node), value, node)]
+      node.lefts.zip(type.fields) do |left, field|
+        raise error(left, "a target of a multiple assignment of a tuple is a local, not #{left.type}") unless left.is_a?(Prism::LocalVariableTargetNode)
+        next if left.name.start_with?('_')
+
+        stmts << IR::Assign.new(*field_to_local(IR::Member.new(IR::LocalRef.new(tuple, left), field, left), left), left)
+      end
+      stmts
+    end
+
+    # The target and the value of the assignment of a field of a tuple to the
+    # local `left`.
+    def field_to_local(member, left)
+      scope = @scopes[-1 - left.depth]
+      if (local = scope[left.name])
+        converted = coerce(member, local.type, left)
+        raise error(left, "#{left.name} is not of #{member.type} (a field of a tuple)") if converted.is_a?(IR::Convert) && converted.check
+      else
+        converted = member
+        local = declare(left.name, member.type, scope)
+      end
+      [IR::LocalTarget.new(local, left), converted]
+    end
+
+    # A local of a value that the Ruby does not name, named after its type, as
+    # no local of the method is.
+    def declare_hidden(type)
+      base = type.name.to_s.split('::').last
+      name = base
+      count = 1
+      name = "#{base}_#{count += 1}" while hidden_name_taken?(name)
+      local = IR::Local.new(name.to_sym, type, CCode.local_name(name))
+      @locals << local
+      local
+    end
+
+    def hidden_name_taken?(name) = @local_names.include?(name.to_sym) || @locals.any? { it.c_name == name }
 
     # The target of `receiver[index] = ...`: an element of an array, or a
     # field of a tuple in place (in an array or an instance variable).

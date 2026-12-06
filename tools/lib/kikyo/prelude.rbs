@@ -78,5 +78,41 @@ module Naraku
     # (`nk_encoding_fold_classes`).
     %a{fallible}
     def fold_classes: (CaseFold case_fold, mode: charset_mode) -> Array[fold_class]
+
+    # What a name of `\p{...}` names (`nk_prop_name_kind_t`).
+    %a{c: nk_prop_name_kind_t}
+    %a{prefix: NK_PROP_NAME}
+    type prop_name_kind = :char | :string
+
+    # A property of characters (`nk_char_prop_t`) or of strings
+    # (`nk_string_prop_t`), by its number.
+    %a{fields: kind number}
+    type prop_name = [prop_name_kind, u32]
+
+    # What a name of `\N{...}` names (`nk_char_name_kind_t`): a character, or
+    # a named character sequence.
+    %a{c: nk_char_name_kind_t}
+    %a{prefix: NK_CHAR_NAME}
+    type char_name_kind = :char | :sequence
+
+    # The codes of a character or of a named character sequence.
+    %a{fields: kind codes}
+    type char_name = [char_name_kind, Array[u32]]
+
+    # The property that `name` (the bytes of the name of `\p{...}`) names at a
+    # place of the charset of `mode` in a pattern (`ink_lookup_prop_name`): a
+    # property of characters that the charset may name, or, under both
+    # `class_sets` and `string_escapes`, a property of strings that it has.
+    %a{raises: INVALID_CHAR_PROP_NAME_IN_PATTERN UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN}
+    %a{raises: CLASS_SETS_REQUIRED STRING_ESCAPES_REQUIRED}
+    def lookup_prop_name: (String name, mode: charset_mode, class_sets: bool, string_escapes: bool) -> prop_name
+
+    # The characters that `name` (the bytes of the name of `\N{...}`) names
+    # at a place of the charset of `mode` in a pattern
+    # (`ink_lookup_char_name`): a character, or, under `string_escapes`, a
+    # named character sequence.
+    %a{raises: INVALID_CHAR_NAME_IN_PATTERN CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN}
+    %a{raises: UNSUPPORTED_CHAR_NAME_IN_PATTERN STRING_ESCAPES_REQUIRED}
+    def lookup_char_name: (String name, mode: charset_mode, string_escapes: bool) -> char_name
   end
 end

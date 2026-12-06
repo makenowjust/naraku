@@ -153,14 +153,17 @@ module Kikyo
   # A method of a class of the prelude (`extern`) is a function of C written
   # by hand, which takes the receiver as `self`: its parameters are the
   # positional ones and then the keywords (`keywords`, their names), and it
-  # may fail if it is declared `%a{fallible}`.
+  # may fail if it is declared `%a{fallible}`. The error codes that it
+  # returns as the errors that the Ruby raises as `Naraku::Error`, declared by
+  # `%a{raises: CODE...}`, are `raises` (the names of `Naraku::ErrorCode`).
   class MethodDecl
     attr_reader :name, :namespace, :kind, :params, :return_type, :node, :file, :doc, :keywords
+    # `raises`: the codes of the errors of `Naraku::Error` (of an extern);
     # `fallible`: whether it may fail (`Checker#mark_calls`); `uses_self`:
     # whether an instance method reads or writes its instance variables,
     # also by the methods it calls (otherwise its C function takes no
     # `self`).
-    attr_accessor :private, :fallible, :uses_self
+    attr_accessor :private, :raises, :fallible, :uses_self
 
     def initialize(name:, namespace:, kind:, params:, return_type:, node:, file:, doc:, private:, keywords: nil)
       @name = name
@@ -173,6 +176,7 @@ module Kikyo
       @doc = doc
       @private = private
       @keywords = keywords
+      @raises = []
       @fallible = false
       @uses_self = false
     end
@@ -277,11 +281,13 @@ module Kikyo
 
     def all_methods = @namespaces.values.flat_map { it.methods.values.grep(MethodDecl) }
 
-    # An Array, a Hash or a Set, a Struct, or a class of the prelude.
+    # An Array, a Hash or a Set, a String, a Struct, or a class of the
+    # prelude.
     def resolve_class(type, ns, file, line)
       args = type.args.map { resolve_type(it, ns, file, line) }
       case [type.name.to_s, args.size]
       in ['Array', 1] then Types::Array.new(args[0])
+      in ['String', 0] then Types::STRING
       in ['Hash', 2] then Types::Map.new(*args).tap { @hashed << [it, file, line] }
       in ['Set', 1] then Types::Set.new(args[0]).tap { @hashed << [it, file, line] }
       in [_, 0]
@@ -294,8 +300,11 @@ module Kikyo
 
     # The value of the annotation `%a{KEY: VALUE}` of an RBS declaration, or
     # nil.
-    def annotation(decl, key)
-      decl.annotations.map(&:string).find { it.start_with?("#{key}:") }&.delete_prefix("#{key}:")&.strip
+    def annotation(decl, key) = annotations(decl, key).first
+
+    # The values of the annotations `%a{KEY: VALUE}` of an RBS declaration.
+    def annotations(decl, key)
+      decl.annotations.map(&:string).select { it.start_with?("#{key}:") }.map { it.delete_prefix("#{key}:").strip }
     end
 
     def rbs_doc(decl) = decl.comment&.string.to_s.lines(chomp: true)
@@ -371,6 +380,8 @@ module Kikyo
 
     # A function of the prelude: an instance method of a class, whose
     # parameters are positional and required, and then keywords, required.
+    # One that raises `Naraku::Error` in Ruby (`%a{raises: CODE...}`) may
+    # fail, with those codes and others.
     def read_extern_method(decl, ns)
       file = PRELUDE_FILE
       line = decl.location.start_line
@@ -391,10 +402,12 @@ module Kikyo
           [param.name, resolve_type(param.type, ns, file, line)]
         end
         keywords = function.required_keywords.map { |key, param| [key, resolve_type(param.type, ns, file, line)] }
+        raises = annotations(decl, 'raises').flat_map(&:split)
         method = MethodDecl.new(name: decl.name, namespace: ns, kind: :instance, params: positionals + keywords,
                                 return_type: resolve_type(function.return_type, ns, file, line), node: nil, file:,
                                 doc: rbs_doc(decl), private: false, keywords: keywords.map(&:first))
-        method.fallible = decl.annotations.any? { it.string == 'fallible' }
+        method.raises = raises
+        method.fallible = !raises.empty? || decl.annotations.any? { it.string == 'fallible' }
         method.uses_self = true
         ns.methods[decl.name] = method
       end

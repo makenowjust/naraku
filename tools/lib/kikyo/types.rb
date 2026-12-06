@@ -37,7 +37,8 @@ module Kikyo
       def to_s = "literal #{value}"
     end
 
-    # A simple type: `bool`, `void`, or `error_code` (`nk_error_t`).
+    # A simple type: `bool`, `void`, `error_code` (`nk_error_t`), or
+    # `exception`.
     Simple = Data.define(:name, :c) do
       def to_s = name.to_s
     end
@@ -45,6 +46,9 @@ module Kikyo
     BOOL = Simple.new(:bool, 'bool')
     VOID = Simple.new(:void, 'void')
     ERROR_CODE = Simple.new(:error_code, 'nk_error_t')
+    # The error that `rescue Naraku::Error => e` rescues (`e`): its code in C,
+    # which `e.error_code` reads.
+    EXCEPTION = Simple.new(:exception, 'nk_error_t')
 
     # An enumeration of symbols (`type kind = :a | :b`): a C enum whose
     # constants are `prefix` and the names of the symbols in capitals.
@@ -84,6 +88,28 @@ module Kikyo
       def to_s = "Array[#{elem}]"
       def c = "#{Types.c_stem(elem)}_array_t"
       def c_value = "#{c}*"
+    end
+
+    # A String of Ruby, of bytes (as `String#b` makes them): an array of `u8`
+    # in C (`Array[u8]`, whose C type it shares), but a type of its own, whose
+    # methods are those of a String.
+    Str = Data.define do
+      def to_s = 'String'
+      def stem = 'ink_u8_array'
+      def c = 'ink_u8_array_t'
+      def c_value = "#{c}*"
+    end
+
+    STRING = Str.new
+
+    # The type whose C type the header declares for `type`: `Array[u8]` for a
+    # String, also in an array.
+    def self.storage(type)
+      case type
+      when Str then Array.new(INTS.fetch(:u8))
+      when Array then Array.new(storage(type.elem))
+      else type
+      end
     end
 
     # A Hash of Ruby (`Hash[K, V]`): a hash table of the arena in C, whose
@@ -127,7 +153,7 @@ module Kikyo
     # The C type of a value of `type` (a variable, a parameter, a field).
     def self.c_value(type)
       case type
-      when Array, Map, Set then type.c_value
+      when Array, Map, Set, Str then type.c_value
       when Instance then "#{type.c}*"
       else type.c
       end
@@ -135,7 +161,7 @@ module Kikyo
 
     # Whether a value of `type` is a C pointer to an object of the arena
     # (shared as the Ruby object is), not a value that is copied.
-    def self.reference?(type) = [Array, Map, Set, Instance].any? { type.is_a?(it) }
+    def self.reference?(type) = [Array, Map, Set, Instance, Str].any? { type.is_a?(it) }
 
     # The zero value of `type` in C, for a variable declared before its
     # first assignment.
@@ -144,7 +170,7 @@ module Kikyo
       when Int then '0'
       when Simple then type == BOOL ? 'false' : '0'
       when Enum then type.constant(type.symbols.first)
-      when Array, Map, Set, Instance, Opaque then 'NULL'
+      when Array, Map, Set, Instance, Opaque, Str then 'NULL'
       else "(#{type.c}){0}"
       end
     end

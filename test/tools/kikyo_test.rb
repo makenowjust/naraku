@@ -299,6 +299,96 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'return ink_compiler_error(compiler, NK_ERR_COMPLEMENT_OF_STRINGS, offset, 1);'
   end
 
+  def test_rescue_of_a_function_that_raises_with_a_tuple_and_a_string
+    header, c = translate(<<~RUBY)
+      #: (Encoding enc, String name, usize offset) -> u32
+      def first_code(enc, name, offset)
+        _, codes = enc.lookup_char_name(name, mode: :compat, string_escapes: true)
+        codes[0]
+      rescue Naraku::Error => e
+        raise PatternError.new(e.error_code, offset, name.bytesize)
+      end
+    RUBY
+    assert_includes header, "typedef struct {\n  nk_char_name_kind_t kind;\n  ink_u32_array_t* codes;\n} " \
+                            'ink_encoding_char_name_t;'
+    assert_includes c, <<~C
+      nk_error_t ink_sample_first_code(
+        ink_compiler_t* compiler,
+        const nk_encoding_t* enc,
+        ink_u8_array_t* name,
+        size_t offset,
+        uint32_t* out_result
+      ) {
+        nk_error_t err;
+        ink_encoding_char_name_t char_name;
+        err = ink_encoding_lookup_char_name(compiler, enc, name, NK_CHARSET_COMPAT, true, &char_name);
+        switch (err) {
+          case NK_ERR_INVALID_CHAR_NAME_IN_PATTERN:
+          case NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN:
+          case NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN:
+          case NK_ERR_STRING_ESCAPES_REQUIRED:
+          {
+            nk_error_t e = err;
+            return ink_compiler_error(compiler, e, offset, name->len);
+          }
+          default:
+            break;
+        }
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        ink_u32_array_t* codes = char_name.codes;
+    C
+  end
+
+  def test_rescue_of_the_value_of_a_method_and_a_handler_that_goes_on
+    _, c = translate(<<~RUBY)
+      #: (Encoding enc, String name) -> Encoding::prop_name
+      def prop_at(enc, name)
+        enc.lookup_prop_name(name, mode: :consistent, class_sets: false, string_escapes: false)
+      rescue Naraku::Error
+        raise PatternError.new(ErrorCode::COMPLEMENT_OF_STRINGS, 0, name.bytesize)
+      end
+
+      #: (Encoding enc, String name, Array[u32] found) -> void
+      def note(enc, name, found)
+        kind, _number = enc.lookup_prop_name(name, mode: :compat, class_sets: true, string_escapes: true)
+        found << 1 if kind == :string
+      rescue Naraku::Error
+        found << 0
+      end
+    RUBY
+    assert_includes c, <<~C
+      err = ink_encoding_lookup_prop_name(compiler, enc, name, NK_CHARSET_CONSISTENT, false, false, out_result);
+        switch (err) {
+          case NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN:
+          case NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN:
+          case NK_ERR_CLASS_SETS_REQUIRED:
+          case NK_ERR_STRING_ESCAPES_REQUIRED:
+            return ink_compiler_error(compiler, NK_ERR_COMPLEMENT_OF_STRINGS, 0, name->len);
+          default:
+            break;
+        }
+        return err;
+      }
+    C
+    assert_includes c, <<~C
+      case NK_ERR_STRING_ESCAPES_REQUIRED:
+            err = ink_u32_array_push(compiler, found, 0);
+            if (err != NK_SUCCESS) {
+              return err;
+            }
+            return NK_SUCCESS;
+          default:
+            break;
+        }
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        nk_prop_name_kind_t kind = prop_name.kind;
+    C
+  end
+
   def test_enums_and_structs
     header, c = translate(<<~RUBY, prelude: <<~TYPES)
       Item = Struct.new(
@@ -376,6 +466,19 @@ class KikyoTest < Minitest::Test
       "def g(x)\n  raise PatternError.new(ErrorCode::COMPLEMENT_OF_STRINGS, 0, 0) if x.zero?\n\n  x\nend\n" =>
         [2, 'a block of sort_by or bsearch_index cannot fail'],
       "#: (Array[u32] a) -> Array[u32]\ndef f(a) = a.sort_by!(&:itself)\n" => [2, 'sort_by! is a statement'],
+      "#: (String s) -> usize\ndef f(s) = s.size\n" => [2, 'a method of a String out of the subset: size'],
+      "#: (Encoding enc, String s) -> Encoding::prop_name\ndef f(enc, s)\n  " \
+      "enc.lookup_prop_name(s, mode: :compat, class_sets: false, string_escapes: false)\nend\n" =>
+        [3, 'raises Naraku::Error: it is called once in a method that ends with rescue Naraku::Error'],
+      "#: (Encoding enc, String s) -> Encoding::prop_name\ndef f(enc, s)\n  " \
+      "enc.lookup_prop_name(s, mode: :compat, class_sets: false, string_escapes: false)\nrescue StandardError\n  " \
+      "raise PatternError.new(ErrorCode::COMPLEMENT_OF_STRINGS, 0, 0)\nend\n" =>
+        [4, 'a rescue of the subset ends a method: rescue Naraku::Error'],
+      "#: (u32 x) -> u32\ndef f(x)\n  x\nrescue Naraku::Error\n  0\nend\n" =>
+        [4, 'f rescues Naraku::Error, but calls no function that raises it'],
+      "#: (Encoding enc, String s) -> u32\ndef f(enc, s)\n  a, b, c = enc.lookup_prop_name(s, mode: :compat, " \
+      "class_sets: false, string_escapes: false)\n  b\nrescue Naraku::Error\n  0\nend\n" =>
+        [3, 'or a tuple of as many fields (not Naraku::Encoding::prop_name)'],
       "#: (i64 x) -> i64\ndef f(x) = x * x\n" => [2, '* of i64 that may overflow is out of the subset'],
     }.each do |body, (line, message)|
       error = assert_raises(Kikyo::Error, body) { translate(body) }

@@ -44,7 +44,7 @@ module Naraku
         @enc = enc
         @errors = errors
         @optimize = optimize
-        @names = Names.new(enc, errors)
+        @names = Names.new(enc)
         @folds = CaseFolds.new(enc)
         @char_sets = CharSets.new(enc, @names, @folds, errors)
         @ir = IR.new
@@ -75,6 +75,9 @@ module Naraku
         @ir.terminate(last, [:match])
         build_subroutines
         @ir
+      rescue PatternError => e
+        # An error of the pattern that a part translated to C raises.
+        @errors.raise_at(e.code, e.offset, e.length)
       end
 
       private
@@ -143,8 +146,10 @@ module Naraku
 
         mode = node[:charset_mode]
         case node[:type]
-        when :char_prop then @names.prop(node, mode, node[:class_sets], node[:string_escapes])
-        when :char_name then @names.char_name(node, mode, node[:string_escapes])
+        when :char_prop
+          @names.prop(node[:name], node[:name_offset], node[:name_length], mode, node[:class_sets], node[:string_escapes])
+        when :char_name
+          @names.char_name(node[:name], node[:name_offset], node[:name_length], mode, node[:string_escapes])
         when :char_class then check_item_names(node[:expr], mode, node[:class_sets], node[:string_escapes])
         end
         %i[child yes_child no_child].each { check_names(node[it]) }
@@ -153,8 +158,8 @@ module Naraku
 
       def check_item_names(expr, mode, class_sets, string_escapes)
         case expr[:type]
-        when :char_prop then @names.prop(expr, mode, class_sets, string_escapes)
-        when :char_name then @names.char_name(expr, mode, string_escapes)
+        when :char_prop then @names.prop(expr[:name], expr[:name_offset], expr[:name_length], mode, class_sets, string_escapes)
+        when :char_name then @names.char_name(expr[:name], expr[:name_offset], expr[:name_length], mode, string_escapes)
         when :range then @char_sets.range(expr, mode, string_escapes)
         when :complement then check_item_names(expr[:child], mode, class_sets, string_escapes)
         when :union, :intersection, :difference, :symmetric_difference
@@ -259,7 +264,8 @@ module Naraku
 
       # `\N{...}` out of a class: a literal of its characters.
       def literal_of(node)
-        _, codes = @names.char_name(node, node[:charset_mode], node[:string_escapes])
+        _, codes = @names.char_name(node[:name], node[:name_offset], node[:name_length], node[:charset_mode],
+                                    node[:string_escapes])
         node.merge(type: :literal, buf: codes.map { @enc.encode(it) }.join.b)
       end
 

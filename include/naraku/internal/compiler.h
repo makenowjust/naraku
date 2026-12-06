@@ -47,6 +47,23 @@ typedef struct {
 } ink_encoding_fold_class_t;
 
 /**
+ * A property of characters (`nk_char_prop_t`) or of strings
+ * (`nk_string_prop_t`), by its number.
+ */
+typedef struct {
+  nk_prop_name_kind_t kind;
+  uint32_t number;
+} ink_encoding_prop_name_t;
+
+/**
+ * The codes of a character or of a named character sequence.
+ */
+typedef struct {
+  nk_char_name_kind_t kind;
+  ink_u32_array_t* codes;
+} ink_encoding_char_name_t;
+
+/**
  * A range of codes, from the first code to the last.
  */
 typedef struct {
@@ -303,6 +320,15 @@ typedef struct {
 } ink_code_range_array_array_t;
 
 /**
+ * An array of `uint8_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  uint8_t* items;
+  size_t len;
+  size_t cap;
+} ink_u8_array_t;
+
+/**
  * An array of `ink_encoding_unfold_item_t` (an Array of Ruby), in the arena of the compiler.
  */
 typedef struct {
@@ -366,6 +392,18 @@ typedef struct {
   ink_case_folds_table_key_to_u32_set_map_t* folded_from_others;
   ink_case_folds_table_key_to_u32_array_array_map_t* classes;
 } ink_case_folds_t;
+
+/**
+ * The names written in a pattern: the properties of `\p{...}` and the
+ * characters of `\N{...}`. The parser leaves them as they are written;
+ * the compiler resolves them by the charset of the place, in the encoding
+ * it compiles for (`Naraku::Encoding#lookup_prop_name` and
+ * `#lookup_char_name`), and gives their errors at the names. It is
+ * translated to C (tools/lib/kikyo/README.md).
+ */
+typedef struct {
+  const nk_encoding_t* enc;
+} ink_names_t;
 
 /**
  * The larger of `a` and `b` (`[a, b].max`).
@@ -862,6 +900,36 @@ static inline nk_error_t ink_code_range_array_array_new_filled(
     (*out_array)->items[i] = item;
   }
   (*out_array)->len = len;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t ink_u8_array_new(ink_compiler_t* compiler, ink_u8_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_u8_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_u8_array_t*)array;
+  **out_array = (ink_u8_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_u8_array_push(ink_compiler_t* compiler, ink_u8_array_t* array, uint8_t item) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(uint8_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (uint8_t*)items;
+  }
+  array->items[array->len++] = item;
   return NK_SUCCESS;
 }
 
@@ -1477,6 +1545,37 @@ nk_error_t ink_encoding_fold_classes(
 );
 
 /**
+ * The property that `name` (the bytes of the name of `\p{...}`) names at a
+ * place of the charset of `mode` in a pattern (`ink_lookup_prop_name`): a
+ * property of characters that the charset may name, or, under both
+ * `class_sets` and `string_escapes`, a property of strings that it has.
+ */
+nk_error_t ink_encoding_lookup_prop_name(
+  ink_compiler_t* compiler,
+  const nk_encoding_t* self,
+  ink_u8_array_t* name,
+  nk_charset_mode_t mode,
+  bool class_sets,
+  bool string_escapes,
+  ink_encoding_prop_name_t* out_result
+);
+
+/**
+ * The characters that `name` (the bytes of the name of `\N{...}`) names
+ * at a place of the charset of `mode` in a pattern
+ * (`ink_lookup_char_name`): a character, or, under `string_escapes`, a
+ * named character sequence.
+ */
+nk_error_t ink_encoding_lookup_char_name(
+  ink_compiler_t* compiler,
+  const nk_encoding_t* self,
+  ink_u8_array_t* name,
+  nk_charset_mode_t mode,
+  bool string_escapes,
+  ink_encoding_char_name_t* out_result
+);
+
+/**
  * Sorts and merges any ranges.
  */
 nk_error_t ink_code_ranges_normalize(
@@ -1600,6 +1699,59 @@ nk_error_t ink_case_folds_folding_to(
   nk_case_fold_t case_fold,
   nk_charset_mode_t mode,
   ink_u32_array_t** out_result
+);
+
+void ink_names_init(ink_names_t* self, const nk_encoding_t* enc);
+
+/**
+ * The property of `\p{...}` whose name is `name`, written at
+ * `name_offset` and `name_length` bytes long: `[:char, char_prop]`, or
+ * `[:string, string_prop]` (only under both `(*string_escapes)` and
+ * `(*class_sets)`).
+ */
+nk_error_t ink_names_prop(
+  ink_compiler_t* compiler,
+  ink_names_t* self,
+  ink_u8_array_t* name,
+  size_t name_offset,
+  size_t name_length,
+  nk_charset_mode_t mode,
+  bool class_sets,
+  bool string_escapes,
+  ink_encoding_prop_name_t* out_result
+);
+
+/**
+ * The characters of `\N{...}` whose name is `name`, written at
+ * `name_offset` and `name_length` bytes long: `[:char, [code]]`, or
+ * `[:sequence, codes]` (a named character sequence, only under
+ * `(*string_escapes)`).
+ */
+nk_error_t ink_names_char_name(
+  ink_compiler_t* compiler,
+  ink_names_t* self,
+  ink_u8_array_t* name,
+  size_t name_offset,
+  size_t name_length,
+  nk_charset_mode_t mode,
+  bool string_escapes,
+  ink_encoding_char_name_t* out_result
+);
+
+/**
+ * An end of a range of a class given by `\N{...}` whose name is `name`,
+ * written at `name_offset` and `name_length` bytes long: one character
+ * (a named character sequence is not an end of a range).
+ */
+nk_error_t ink_names_range_end(
+  ink_compiler_t* compiler,
+  ink_names_t* self,
+  ink_u8_array_t* name,
+  size_t name_offset,
+  size_t name_length,
+  nk_charset_mode_t mode,
+  bool string_escapes,
+  uint32_t* out_result
 );
 
 #endif  // NARAKU_INTERNAL_COMPILER_H

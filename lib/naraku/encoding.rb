@@ -708,6 +708,27 @@ module Naraku
       CharName.new(kind: char_name[:kind] == C::CHAR_NAME_CHAR ? :char : :sequence, codes: C.char_name_strings(char_name).first)
     end
 
+    # The property that the name of `\p{...}` (the bytes of the name in this
+    # encoding) names at a place of the charset of `mode` in a pattern:
+    # `[:char, char_prop]` for a property of characters that the charset may
+    # name (as Ruby does), or, under both `(*string_escapes)`
+    # (`string_escapes`) and `(*class_sets)` (`class_sets`), `[:string,
+    # string_prop]` for a property of strings that it has. Raises
+    # `Naraku::Error` with the error of the pattern otherwise.
+    def lookup_prop_name(name, mode: :compat, class_sets: false, string_escapes: false)
+      _lookup_prop_name(name, MODES.fetch(mode), class_sets, string_escapes)
+    end
+
+    # The characters that the name of `\N{...}` (the bytes of the name in this
+    # encoding) names at a place of the charset of `mode` in a pattern, as
+    # codes of this encoding: `[:char, [code]]` for a character, or, under
+    # `(*string_escapes)` (`string_escapes`), `[:sequence, codes]` for a
+    # named character sequence. Raises `Naraku::Error` with the error of the
+    # pattern otherwise.
+    def lookup_char_name(name, mode: :compat, string_escapes: false)
+      _lookup_char_name(name, MODES.fetch(mode), string_escapes)
+    end
+
     # How the charset of `mode` has the property of strings `string_prop` (a
     # number, as `Encoding.prop_name_lookup` gives it)
     # (`nk_encoding_string_prop_kind`): `:unsupported`, `:static` or
@@ -1002,5 +1023,7 @@ module Naraku
         C.encoding_cache_free(cache)
       end
     end
+
+    private :_lookup_prop_name, :_lookup_char_name
   end
 end

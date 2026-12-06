@@ -1,9 +1,11 @@
 // The functions of the encoding that the translated parts of the compiler call
 // (`Naraku::Encoding` of tools/lib/kikyo/prelude.rbs): the case folding of
-// naraku/encoding.h, with the results in arrays in the arena of the compiler,
-// as the methods of the Ruby give them.
+// naraku/encoding.h, and the lookups of the names of a pattern of
+// naraku/internal/syntax.h, with the results in arrays in the arena of the
+// compiler, as the methods of the Ruby give them.
 
 #include <naraku/internal/compiler.h>
+#include <naraku/internal/syntax.h>
 #include <naraku/unfold_limit.h>
 
 #include <stdint.h>  // for SIZE_MAX
@@ -145,4 +147,51 @@ nk_error_t ink_encoding_fold_classes(
     }
   }
   return NK_SUCCESS;
+}
+
+// The bytes of `name` as a buffer of the parser.
+static nk_pbuf_t name_buf_of(const ink_u8_array_t* name) {
+  // An empty array may have no items (`NULL`, which no offset is added to).
+  const uint8_t* bytes = name->items;
+  nk_pbuf_t name_buf = {.type = NK_PBUF_VIEW, .bytes = bytes, .bytes_end = name->len > 0 ? bytes + name->len : bytes};
+  return name_buf;
+}
+
+nk_error_t ink_encoding_lookup_prop_name(
+  ink_compiler_t* compiler,
+  const nk_encoding_t* self,
+  ink_u8_array_t* name,
+  nk_charset_mode_t mode,
+  bool class_sets,
+  bool string_escapes,
+  ink_encoding_prop_name_t* out_result
+) {
+  (void)compiler;
+  nk_pbuf_t name_buf = name_buf_of(name);
+  nk_prop_name_t prop;
+  nk_error_t err = ink_lookup_prop_name(self, mode, class_sets, string_escapes, &name_buf, &prop);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  out_result->kind = prop.kind;
+  out_result->number = prop.kind == NK_PROP_NAME_CHAR ? prop.char_prop : prop.string_prop;
+  return NK_SUCCESS;
+}
+
+nk_error_t ink_encoding_lookup_char_name(
+  ink_compiler_t* compiler,
+  const nk_encoding_t* self,
+  ink_u8_array_t* name,
+  nk_charset_mode_t mode,
+  bool string_escapes,
+  ink_encoding_char_name_t* out_result
+) {
+  nk_pbuf_t name_buf = name_buf_of(name);
+  nk_char_name_t char_name;
+  nk_error_t err = ink_lookup_char_name(self, mode, string_escapes, &name_buf, &char_name);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  out_result->kind = char_name.kind;
+  return codes_array(compiler, &char_name.string[1], char_name.string[0], &out_result->codes);
 }

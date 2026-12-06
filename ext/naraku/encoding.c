@@ -1,6 +1,7 @@
 #include "naraku_ext.h"
 
 #include <naraku/encoding.h>
+#include <naraku/internal/syntax.h>  // for ink_lookup_prop_name and ink_lookup_char_name
 
 #include <stdint.h>
 #include <string.h>
@@ -284,6 +285,71 @@ static VALUE c_encoding_char_name_lookup(VALUE self, VALUE enc, VALUE m, VALUE n
     nk_encoding_char_name_lookup(encoding, mode, NARAKU_BYTES_PTR(name), NARAKU_BYTES_LEN(name), &char_name)
   );
   return char_name_new(&char_name);
+}
+
+// `[:char, codes]` for a character, or `[:sequence, codes]` for a named
+// character sequence.
+static VALUE char_name_to_ruby(const nk_char_name_t* char_name) {
+  // The codes are the one string of `nk_char_name_strings`.
+  nk_strings_t strings = nk_char_name_strings(char_name);
+  VALUE codes = codes_to_array(&strings.data[1], strings.data[0]);
+  VALUE kind = ID2SYM(rb_intern(char_name->kind == NK_CHAR_NAME_CHAR ? "char" : "sequence"));
+  return rb_ary_new_from_args(2, kind, codes);
+}
+
+// The name `name` (a String of the bytes in the encoding) as a buffer of the
+// parser.
+static nk_pbuf_t name_buf_of(VALUE name) {
+  nk_pbuf_t name_buf = {
+    .type = NK_PBUF_VIEW,
+    .bytes = BYTES_PTR(name),
+    .bytes_end = BYTES_PTR(name) + BYTES_LEN(name),
+  };
+  return name_buf;
+}
+
+// Returns `[:char, char_prop]` or `[:string, string_prop]`: the property that
+// the name of `\p{...}` (in the encoding) names at a place of the charset of
+// `mode` in a pattern, under `(*class_sets)` if `class_sets` and under
+// `(*string_escapes)` if `string_escapes` (`ink_lookup_prop_name`). Raises
+// the error of the pattern otherwise.
+static VALUE encoding_lookup_prop_name(VALUE self, VALUE name, VALUE mode, VALUE class_sets, VALUE string_escapes) {
+  StringValue(name);
+  nk_pbuf_t name_buf = name_buf_of(name);
+  nk_prop_name_t prop;
+  nk_error_t err = ink_lookup_prop_name(
+    naraku_encoding_get(self),
+    get_mode(mode),
+    RTEST(class_sets),
+    RTEST(string_escapes),
+    &name_buf,
+    &prop
+  );
+  RB_GC_GUARD(name);
+  if (err != NK_SUCCESS) {
+    naraku_raise_error(err);
+  }
+  if (prop.kind == NK_PROP_NAME_CHAR) {
+    return rb_ary_new_from_args(2, ID2SYM(rb_intern("char")), UINT2NUM(prop.char_prop));
+  }
+  return rb_ary_new_from_args(2, ID2SYM(rb_intern("string")), UINT2NUM(prop.string_prop));
+}
+
+// Returns `[:char, [code]]` or `[:sequence, codes]`: the characters that the
+// name of `\N{...}` (in the encoding) names at a place of the charset of
+// `mode` in a pattern, under `(*string_escapes)` if `string_escapes`
+// (`ink_lookup_char_name`). Raises the error of the pattern otherwise.
+static VALUE encoding_lookup_char_name(VALUE self, VALUE name, VALUE mode, VALUE string_escapes) {
+  StringValue(name);
+  nk_pbuf_t name_buf = name_buf_of(name);
+  nk_char_name_t char_name;
+  nk_error_t err =
+    ink_lookup_char_name(naraku_encoding_get(self), get_mode(mode), RTEST(string_escapes), &name_buf, &char_name);
+  RB_GC_GUARD(name);
+  if (err != NK_SUCCESS) {
+    naraku_raise_error(err);
+  }
+  return char_name_to_ruby(&char_name);
 }
 
 // ----------------------------------------------------------------------------
@@ -815,6 +881,8 @@ void Init_naraku_encoding(void) {
   rb_define_module_function(mC, "encoding_string_prop_strings_cached", c_encoding_string_prop_strings_cached, 4);
   rb_define_module_function(mC, "char_name_strings", c_char_name_strings, 1);
   rb_define_module_function(mC, "encoding_char_name_lookup", c_encoding_char_name_lookup, 3);
+  rb_define_method(c_cEncoding, "_lookup_prop_name", encoding_lookup_prop_name, 4);
+  rb_define_method(c_cEncoding, "_lookup_char_name", encoding_lookup_char_name, 3);
   rb_define_module_function(mC, "case_fold_valid", c_case_fold_valid, 1);
   rb_define_module_function(mC, "encoding_fold", c_encoding_fold, 4);
   rb_define_module_function(mC, "encoding_unfold", c_encoding_unfold, 4);

@@ -43,7 +43,7 @@ A construction out of the subset is an error at its line
 | `checker.rb`, `expressions.rb` | Checks the bodies of the methods, and makes their typed representation (`Checker`). |
 | `call_graph.rb` | Marks the methods that may fail and those that use `self`, and rejects a recursion. |
 | `ir.rb`, `types.rb` | The typed representation, and the types with their C. |
-| `c_header.rb`, `c_tables.rb`, `c_emitter.rb`, `c_expressions.rb`, `c_blocks.rb`, `placement.rb`, `c_code.rb` | Write the header and the sources, laid out as clang-format does (`.clang-format`). |
+| `c_header.rb`, `c_tables.rb`, `c_emitter.rb`, `c_expressions.rb`, `c_blocks.rb`, `c_calls.rb`, `placement.rb`, `c_code.rb` | Write the header and the sources, laid out as clang-format does (`.clang-format`). |
 | `ruby_checks.rb` | The checks in Ruby of the values that the C asserts, and of what it takes for granted, for the tests. |
 | `prelude.rbs` | The types of the integers of C, and the types and the functions of C that the translated methods use. |
 
@@ -79,6 +79,7 @@ is found from the modules in it, as a constant.
 | `usize` | Integer | `size_t` (its values taken as those of 64 bits) |
 | `bool` | `true`, `false` | `bool` |
 | `error_code` | `ErrorCode::NAME` | `nk_error_t` (`NK_ERR_NAME`) |
+| `String` | String (its bytes) | a pointer to the array of its bytes, `Array[u8]` (`ink_u8_array_t*`) |
 | an enum | Symbol | an enum (`INK_CLASS_SET_KIND_RANGES`) |
 | a tuple | Array of its fields | a struct, by value (`ink_code_range_t`) |
 | a Struct | Struct | a struct, by value (`ink_class_set_node_t`) |
@@ -86,9 +87,14 @@ is found from the modules in it, as a constant.
 | `Hash[K, V]`, `Set[T]` | Hash, Set | a pointer to their entries and their hash table in the arena (`ink_u32_to_u32_array_map_t*`, `ink_u32_set_t*`; see [Hashes and Sets](#hashes-and-sets)) |
 | a class | its instance | a struct of its instance variables, which `self` points to (`ink_class_set_t`) |
 | a type of the prelude | its value | the type of C (`nk_case_fold_t`, `const nk_encoding_t*`; see [The prelude](#the-prelude)) |
+| (`e` of `rescue Naraku::Error => e`) | `Naraku::Error` | its code, `nk_error_t` (see [Naraku::Error](#narakuerror)) |
 
 An Array, a Hash and a Set are shared as Ruby shares them: two variables of
 the same Array are two pointers to the same array.
+
+A String is a name written in a pattern, as its bytes in the encoding of the
+pattern: the translated methods read its `bytesize` and pass it to the
+functions of the prelude, which take it as an `Array[u8]`.
 
 ## Names
 
@@ -151,6 +157,53 @@ when it is full.
 A method that calls itself, directly or through others, is out of the subset:
 the C has no recursion whose depth grows with the input.
 
+### Naraku::Error
+
+A function of the prelude declared `%a{raises: CODE...}` raises
+`Naraku::Error` in Ruby, with its code (`Naraku::Error#error_code`), where its
+C returns one of the codes `CODE...` (the names of `Naraku::ErrorCode`). It may
+fail, and the method that calls it rescues it:
+
+```ruby
+def prop(name, name_offset, name_length, mode, class_sets, string_escapes)
+  @enc.lookup_prop_name(name, mode:, class_sets:, string_escapes:)
+rescue Naraku::Error => e
+  raise PatternError.new(e.error_code, name_offset, name_length)
+end
+```
+
+The method ends with `rescue Naraku::Error` (or `=> e`), without `else` and
+`ensure`, and calls the function once, as a statement of its body: `x = call`,
+`x, y = call` (a tuple), or the value of the method. The C is a `switch` on the
+error of the call, whose arm of the codes runs the statements after `rescue`
+(the handler), with `e` the code (`e.error_code` is `e`):
+
+```c
+err = ink_encoding_lookup_prop_name(compiler, self->enc, name, mode, class_sets, string_escapes, out_result);
+switch (err) {
+  case NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN:
+  case NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN:
+  case NK_ERR_CLASS_SETS_REQUIRED:
+  case NK_ERR_STRING_ESCAPES_REQUIRED:
+  {
+    nk_error_t e = err;
+    return ink_compiler_error(compiler, e, name_offset, name_length);
+  }
+  default:
+    break;
+}
+return err;
+```
+
+Another error of the call (of the arena) is returned as it is, and the body
+goes on after the call when it has none. A handler that does not end the
+method (by `return` or `raise`) returns from it, without a value.
+
+The Ruby rescues a `Naraku::Error` raised anywhere in the body, and the C only
+the codes of the call: the body calls nothing else that raises it in Ruby (the
+functions of the prelude raise no other error for the values that the
+compiler gives them).
+
 ## Hashes and Sets
 
 A Hash and a Set of the translated methods are of keys that C compares by
@@ -198,6 +251,7 @@ them, in `module Naraku`:
 | `%a{c: const nk_encoding_t*} class Encoding` | a pointer of C, which the translated methods only pass on |
 | `%a{c: NK_MAX_FOLD_LEN} MAX_FOLD_LEN: 3` | a macro of C, whose value is the literal type (the header checks that the macro has it) |
 | `%a{fallible} def fold: (u32 code, CaseFold case_fold, mode: charset_mode) -> Array[u32]` | `nk_error_t ink_encoding_fold(ink_compiler_t* compiler, const nk_encoding_t* self, uint32_t code, nk_case_fold_t case_fold, nk_charset_mode_t mode, ink_u32_array_t** out_result)` |
+| `%a{raises: INVALID_CHAR_PROP_NAME_IN_PATTERN ...} def lookup_prop_name: (String name, mode: charset_mode, class_sets: bool, string_escapes: bool) -> prop_name` | `nk_error_t ink_encoding_lookup_prop_name(..., ink_u8_array_t* name, nk_charset_mode_t mode, bool class_sets, bool string_escapes, ink_encoding_prop_name_t* out_result)`, which returns the codes as its errors (see [Naraku::Error](#narakuerror)) |
 
 A method of a class of the prelude is a function of C that takes the value of
 the class as `self`, its positional parameters and then its keywords. Its
@@ -205,7 +259,7 @@ parameters are required, and a call gives the keywords in the order of the
 declaration (that of the parameters of C):
 `@enc.fold(code, case_fold, mode:)` is
 `ink_encoding_fold(compiler, self->enc, code, case_fold, mode, &result)`. It
-may fail if it is `%a{fallible}`. The type aliases of a class (`%a{fields:
+may fail if it is `%a{fallible}` or `%a{raises: ...}`. The type aliases of a class (`%a{fields:
 ...}` tuples) are types of Kikyo (`ink_encoding_fold_class_t`).
 `case_fold.with(mode: :simple)` of a struct of the prelude is a copy with the
 fields given: `(nk_case_fold_t){.mode = NK_CASE_FOLD_MODE_SIMPLE, .locale =
@@ -213,6 +267,9 @@ case_fold.locale}`.
 
 The functions of `Naraku::Encoding` are in `src/compiler/encoding.c`; they
 give the values that the methods of the Ruby (`lib/naraku/encoding.rb`) give.
+The lookups of the names of `\p{...}` and `\N{...}` (`lookup_prop_name`,
+`lookup_char_name`) are those of the parser (`include/naraku/internal/syntax.h`),
+which the Ruby calls through the extension.
 
 ## Integers
 
@@ -295,6 +352,7 @@ parameters of a method are positional and required, and it takes no block.
 | `x += v` (`+ - * / %`), also of `@x`, `a[i]` | `x += v;` or `x = x + v;` by the types |
 | `a[i] = v`, `t[0] = v`, `s.name = v` | `a->items[i] = v;`, `t.first = v;`, `s.name = v;` (a tuple or a Struct in an array or an instance variable, not a copy in a local) |
 | `a, b = b, a` | a swap through a temporary |
+| `x, y = t` (a tuple; `_` for a field that is not read) | `ink_T_t t = ...;` (named after the type), then `x = t.first;`, ... |
 | `if`, `elsif`, `else`, `unless`, the modifiers | `if`, `else if`, `else` |
 | `case x when :a then ... else ... end` (an enum or an integer) | `switch`, or `if` and `else if` when an arm has a `break` of a loop |
 | `while`, `until`, `loop do ... end` | `while`, `for (;;)` |
@@ -306,6 +364,7 @@ parameters of a method are positional and required, and it takes no block.
 | `s << v`, `s.add(v)`, `s.merge(a)` (a Set) | `ink_T_set_add`, of each element of `a` for `merge` |
 | `a.sort_by! { \|x\| key }`, `a.sort_by!(&:name)` | `ink_T_array_sort` (`ink_compiler_sort`), with the function of the block (below) |
 | `raise PatternError.new(code, offset, length)` | `return ink_compiler_error(...)` |
+| `rescue Naraku::Error => e` at the end of a method | a `switch` on the error of the call that raises it (see [Naraku::Error](#narakuerror)) |
 | a call of a translated method | the call, with its error returned if it may fail |
 
 ### Expressions
@@ -332,6 +391,7 @@ parameters of a method are positional and required, and it takes no block.
 | `a.bsearch_index { \|x\| c } \|\| v` | `ink_T_array_bsearch_index` (`ink_compiler_bsearch_index`), with `v` when it gives `a->len` |
 | `t[0]`, `t.first`, `t.last` (a tuple), `s.name` (a Struct) | `t.first`, `t.last`, `s.name` |
 | `x.odd?`, `x.even?`, `x.zero?`, `x.positive?` | `x % 2 != 0`, ... |
+| `s.bytesize` (a String), `e.error_code` (`e` of a rescue) | `s->len`, `e` |
 
 ### The blocks of the library
 
@@ -369,8 +429,9 @@ new array each time they are called with a block (`map`, `select`,
 `flat_map`, ...) and the blocks of other calls (write the loop with `each`
 and an array of the results), `bsearch_index` without `||`, `h[k]` of a Hash
 without `||=`, the loops on a Hash or a Set, a Hash literal with entries,
-Strings, `nil`, Ranges, `rescue` and `ensure`, `&.`, splats, optional
-parameters, and keywords but those of the functions of the prelude, the
+the methods of a String but `bytesize`, `nil`, Ranges, `rescue` but that of
+`Naraku::Error` above, `ensure`, `&.`, splats, optional parameters, and
+keywords but those of the functions of the prelude, the
 numbered parameters (`_1`; `it` is in the subset), `begin ... end while`, and
 a recursion.
 
@@ -386,8 +447,8 @@ have yet, and the modules and the C it depends on.
 | `nullable.rb` (63) | a recursion on the tree; a Hash as a set | the tree of the parser |
 | `inlined_calls.rb` (108) | Hashes by identity; sets of bits as Integers wider than 64 bits (`1 << index`); a recursion; `map`, `sum`, `reduce`, `uniq` | the tree |
 | `recursion_at_same_position.rb` (199) | Data (`Reading`, `Edge`); a recursion with blocks; `group_by`, `min_by`; Hashes of `[num, dir]` | Nullable, the tree |
-| `names.rb` (148) | Strings; `rescue` of `Naraku::Error` by its message; constants made by lookups; `@errors.raise_at` | the encoding, the tree |
-| `char_sets.rb` (178) | a recursion (`of_expr`); a Hash as a cache | Names, CaseFolds, CodeRanges, the encoding (`prop_ranges` gives Ranges) |
+| `names.rb` | translated | the encoding (prelude) |
+| `char_sets.rb` (178) | a recursion (`of_expr`); a Hash as a cache | the tree, Names, CaseFolds, CodeRanges, the encoding (`prop_ranges` gives Ranges) |
 | `class_set.rb` (`Reader`) | a recursion on the tree | the tree, Names, CharSets, CaseFolds |
 | `alphabet.rb` (114) | Hashes of Arrays; `uniq`, `slice_when`, `flatten`; `nil` returned; `getbyte` | IR (`sets`, `strs`), the states of the automaton (`[op, arg, nxt, alt]`, the operations of the NFA of the engine) |
 | `first_bytes.rb` (204) | sets of 257 bits as Integers; Hashes as caches | IR, CaseFolds, the encoding (`scheme`, `ascii_compatible?`) |
@@ -405,21 +466,23 @@ The order, from the leaves, with what Kikyo needs for each batch:
    Hashes and Sets of keys by contents, `h[k] ||= v`, array literals, `==` of
    Arrays, `with`, `freeze`.
 2. The IR as typed values, once the work on `lowering.rb` and
-   `memo_locations.rb` that runs now is merged (this rewrites them): the
-   representation of the operations (a decision, below), and Strings as
-   bytes (`Array[u8]`). Then Alphabet, with the operations of the NFA as an
-   enum of the engine in the prelude.
-3. Names, and the functions of the encoding that the rest calls (`min_len`,
-   `max_len`, `scheme`, `encode_with_status`, `prop_ranges` as code ranges):
-   Strings as bytes, and the errors of the names as error codes.
-4. The modules of the tree, once the way to walk it is decided (below):
-   Nullable, InlinedCalls, RecursionAtSamePosition, CharSets and
-   `ClassSet::Reader`. They need the tree of the parser in the prelude, sets
+   `memo_locations.rb` that runs now is merged (this rewrites them): a Data of
+   each kind of operation (below). Then Alphabet, with the operations of the
+   NFA as an enum of the engine in the prelude.
+3. Names (done): Strings as bytes (`String`, `bytesize`), tuples assigned to
+   locals (`x, y = t`), the rescue of `Naraku::Error` of the functions of the
+   prelude that raise it (`%a{raises: ...}`), and `lookup_prop_name` and
+   `lookup_char_name` of the encoding. The other functions of the encoding
+   that the rest calls (`min_len`, `max_len`, `scheme`, `encode_with_status`,
+   `prop_ranges` as code ranges) come with the modules that call them.
+4. The modules of the tree, walked as a flattened array (below): Nullable,
+   InlinedCalls, RecursionAtSamePosition, CharSets and `ClassSet::Reader`.
+   They need the tree of the parser in the prelude, sets
    of bits wider than 64 (`Array[u64]`, or a type of the prelude), Data as
    Structs, and Hashes by identity (by the index of a node).
 5. FirstBytes, Lengths and Automaton: optional values (`T?`, narrowed by
-   `nil?` and `if x`), sets of 256 bits, and the exception `Unsupported` (a
-   decision, below).
+   `nil?` and `if x`), sets of 256 bits, and the exception `Unsupported`
+   (below).
 6. Prefilter: floats (`f64`, `Math.log2`).
 7. MemoLocations and the memo of Lowering, last (after the work on them that
    runs now): the sets of bits of the groups, and the bound of
@@ -434,19 +497,17 @@ returns a number above it), as a location with more keys is not memoized:
 `memo_locations.rb` compares it with that limit, and `lowering.rb` sees only
 the locations within it.
 
-The decisions that the next batches need:
+The decisions for the next batches:
 
-- The operations of the IR. (A) Keep the Arrays of a Symbol and its operands,
-  typed by a union of tuples in RBS and narrowed by `case op[0]`: no change to
-  the modules that read them. (B) A Data (a Struct) of each kind of operation,
-  with named fields: clearer in Ruby and in C, but it rewrites all the modules
-  of the IR at once. Recommended: (B), as one batch after the merge.
-- The walk of the tree. (a) Flatten the tree into an array in pre-order, as
-  `ClassSet::Node` is, and walk it by indices: no recursion in C, and the Ruby
-  stays iterative. (b) Allow a recursion bounded by the depth of the parse,
-  with a check of the stack: the chains of quantifiers may not count toward
-  that depth. (c) Explicit stacks in the Ruby. Recommended: (a).
-- The exception `Unsupported` of the automaton. (a) `raise` and `rescue` of an
-  exception class of the compiler, translated to an error code that the
-  fallible path passes up and the `rescue` checks. (b) Results: the methods
-  return whether they gave up. Recommended: (a), which keeps the Ruby as it is.
+- The operations of the IR are a Data (a Struct) of each kind of operation,
+  with named fields, clearer in Ruby and in C than the Arrays of a Symbol and
+  its operands. It rewrites all the modules of the IR at once, as one batch
+  after the work on `lowering.rb` and `memo_locations.rb` is merged.
+- The tree of the parser is flattened into an array in pre-order, as
+  `ClassSet::Node` is, and walked by indices: no recursion in C, and the Ruby
+  stays iterative.
+- The exception `Unsupported` of the automaton stays `raise` and `rescue` in
+  Ruby. `raise Unsupported` returns an error code of the compiler, which the
+  methods that may fail pass up, and `rescue Unsupported` (also of its
+  subclass `TooLarge`) catches only that code, passing the other errors (of
+  the arena) up.

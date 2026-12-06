@@ -221,7 +221,7 @@ module Naraku
     def compiles_for_ascii?
       compile(Encoding::US_ASCII)
       ascii_only?(@tree)
-    rescue ParseError
+    rescue ParseError, Compiler::PatternError
       false
     end
 
@@ -239,7 +239,7 @@ module Naraku
     def ascii_only_expr?(expr, node)
       case expr[:type]
       when :code then expr[:code] < 0x80
-      when :range then range_end_code(expr, :end, node) < 0x80
+      when :range then range_end_code(expr, node) < 0x80
       when :char_name then char_name_codes(expr, node).all? { it < 0x80 }
       when :complement then ascii_only_expr?(expr[:child], node)
       when :string, :union, :intersection, :difference, :symmetric_difference
@@ -250,17 +250,20 @@ module Naraku
 
     # The codes of a name of `\N{...}` in US-ASCII (an error if it has none).
     def char_name_codes(written, node = written)
-      ascii_names.char_name(written, node[:charset_mode], node[:string_escapes])[1]
+      ascii_names.char_name(written[:name], written[:name_offset], written[:name_length], node[:charset_mode],
+                            node[:string_escapes])[1]
     end
 
-    def range_end_code(range, which, node)
-      return range[:"#{which}_code"] unless range[:"#{which}_name"]
+    # The code of the end of a range of a class in US-ASCII.
+    def range_end_code(range, node)
+      return range[:end_code] unless range[:end_name]
 
-      ascii_names.range_end(range, which, node[:charset_mode], node[:string_escapes])
+      ascii_names.range_end(range[:end_name], range[:end_name_offset], range[:end_name_length], node[:charset_mode],
+                            node[:string_escapes])
     end
 
     def ascii_names
-      @ascii_names ||= Compiler::Names.new(Encoding::US_ASCII, Compiler.new(@parser, Encoding::US_ASCII))
+      @ascii_names ||= Compiler::Names.new(Encoding::US_ASCII)
     end
 
     # The program for the encoding the string is matched in (as `re.c`

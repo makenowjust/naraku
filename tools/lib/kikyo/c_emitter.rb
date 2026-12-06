@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'c_blocks'
+require_relative 'c_calls'
 require_relative 'c_code'
 require_relative 'c_expressions'
 require_relative 'ir'
@@ -19,6 +20,7 @@ module Kikyo
     include CCode
     include CExpressions
     include CBlocks
+    include CCalls
 
     # The names of the indices of the loops, the first one that is free.
     INDEX_NAMES = %w[i j k m n].freeze
@@ -185,6 +187,7 @@ module Kikyo
         args = [text('compiler'), value(ir.code), value(ir.offset), value(ir.length)]
         @out.statement('return ', Call.new('ink_compiler_error', args), ';')
       when IR::RaiseInternal then @out.line('return NK_ERR_INTERNAL_ERROR;')
+      when IR::Rescue then rescue_statement(ir)
       else raise "unknown statement #{ir.class}"
       end
     end
@@ -316,37 +319,6 @@ module Kikyo
         found = true if fallible_ir?(node) || node.is_a?(IR::Quantified) || node.is_a?(IR::CaseValue) || node.is_a?(IR::BsearchIndex)
       end
       found
-    end
-
-    def perform(call, tail: false)
-      if call.callee.fallible
-        return @out.statement('return ', fallible_call(call, nil), ';') if tail
-
-        call_checked(fallible_call(call, nil))
-      else
-        @out.statement('', value(call), ';')
-      end
-    end
-
-    # A call of a function that may fail, with the address of its result.
-    def fallible_call(ir, result)
-      case ir
-      when IR::Call
-        args = [text('compiler')]
-        args << (ir.receiver ? value(ir.receiver) : text('self')) if ir.callee.instance? && ir.callee.uses_self
-        args.concat(ir.args.map { value(it) })
-        args << result if result
-        Call.new(ir.callee.c_name, args)
-      when IR::NewArray, IR::NewMap then Call.new(array_fn(ir.type, :new), [text('compiler'), result])
-      when IR::FilledArray then Call.new(array_fn(ir.type, :new_filled), [text('compiler'), value(ir.size), value(ir.value), result])
-      when IR::DupArray then Call.new(array_fn(ir.type, :dup), [text('compiler'), value(ir.array), result])
-      when IR::Concat then Call.new(array_fn(ir.type, :concat), [text('compiler'), value(ir.left), value(ir.right), result])
-      end
-    end
-
-    def call_checked(call)
-      @out.statement('err = ', call, ';')
-      return_on_error(@out)
     end
 
     def if_statement(ir, else_if: false)

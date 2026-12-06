@@ -75,6 +75,7 @@ module Kikyo
 
       found = []
       visit = lambda do |type|
+        type = Types.storage(type)
         return if found.include?(type) || !type.is_a?(Data)
 
         case type

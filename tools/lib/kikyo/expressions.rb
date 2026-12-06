@@ -251,6 +251,14 @@ module Kikyo
         raise error(node, "#{name} takes no arguments") unless args.empty?
 
         IR::IntTest.new(test, coerce_int(receiver, node), node)
+      when Types::Str
+        raise error(node, "a method of a String out of the subset: #{name}") unless name == :bytesize && args.empty?
+
+        IR::ByteSize.new(receiver, node)
+      when Types::EXCEPTION
+        raise error(node, "a method of Naraku::Error out of the subset: #{name}") unless name == :error_code && args.empty?
+
+        IR::ExceptionCode.new(receiver, node)
       else raise error(node, "a method of #{receiver.type} out of the subset: #{name}")
       end
     end

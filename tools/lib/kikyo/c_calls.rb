@@ -1,0 +1,85 @@
+# frozen_string_literal: true
+
+require_relative 'c_code'
+require_relative 'ir'
+require_relative 'types'
+
+module Kikyo
+  # The calls of the functions that may fail for `CEmitter`: a call whose
+  # error the function returns, and a call that raises `Naraku::Error`,
+  # rescued by the method.
+  module CCalls
+    include CCode
+
+    private
+
+    def perform(call, tail: false)
+      if call.callee.fallible
+        return @out.statement('return ', fallible_call(call, nil), ';') if tail
+
+        call_checked(fallible_call(call, nil))
+      else
+        @out.statement('', value(call), ';')
+      end
+    end
+
+    # A call of a function that may fail, with the address of its result.
+    def fallible_call(ir, result)
+      case ir
+      when IR::Call
+        args = [text('compiler')]
+        args << (ir.receiver ? value(ir.receiver) : text('self')) if ir.callee.instance? && ir.callee.uses_self
+        args.concat(ir.args.map { value(it) })
+        args << result if result
+        Call.new(ir.callee.c_name, args)
+      when IR::NewArray, IR::NewMap then Call.new(array_fn(ir.type, :new), [text('compiler'), result])
+      when IR::FilledArray then Call.new(array_fn(ir.type, :new_filled), [text('compiler'), value(ir.size), value(ir.value), result])
+      when IR::DupArray then Call.new(array_fn(ir.type, :dup), [text('compiler'), value(ir.array), result])
+      when IR::Concat then Call.new(array_fn(ir.type, :concat), [text('compiler'), value(ir.left), value(ir.right), result])
+      end
+    end
+
+    def call_checked(call)
+      @out.statement('err = ', call, ';')
+      return_on_error(@out)
+    end
+
+    # The call of a function that raises `Naraku::Error`, rescued: a switch
+    # on its error, whose arm of the codes that it raises runs the handler
+    # (with the local of the error, if the handler reads it), and then the
+    # other errors returned.
+    def rescue_statement(ir)
+      result =
+        case ir.target
+        when nil then nil
+        when :result then text('out_result')
+        else
+          local = ir.target.local
+          @out.line("#{Types.c_value(local.type)} #{local.c_name};") unless @declared[local]
+          @declared[local] = true
+          text("&#{local.c_name}")
+        end
+      @out.statement('err = ', fallible_call(ir.call, result), ';')
+      handler = lambda do
+        if ir.exception && reads?(ir.handler, ir.exception)
+          @declared[ir.exception] = true
+          @out.line("#{Types.c_value(ir.exception.type)} #{ir.exception.c_name} = err;")
+        end
+        block(ir.handler, @placement.id_of(ir.handler))
+      end
+      err = IR::LocalRef.new(IR::Local.new(:err, Types::ERROR_CODE, 'err'), nil)
+      codes = ir.codes.map { IR::ErrorCodeRef.new(it, nil) }
+      switch(err, [[codes, handler, ir.handler]], nil, exhaustive: false, bodies: [ir.handler])
+      # The value of the method is that of the call, with its error.
+      return @out.line('return err;') if ir.target == :result
+
+      return_on_error(@out)
+    end
+
+    def reads?(stmts, local)
+      found = false
+      IR.walk(stmts) { found = true if it.is_a?(IR::LocalRef) && it.local.equal?(local) }
+      found
+    end
+  end
+end

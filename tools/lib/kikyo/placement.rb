@@ -55,6 +55,10 @@ module Kikyo
           visit_expr(stmt.count, path, stmt)
           @own[stmt.index] = true if stmt.index
           visit_block(stmt.body, [*path, id_of(stmt.body)], true)
+        when IR::Rescue
+          visit_expr([stmt.target, stmt.call], path, stmt)
+          @own[stmt.exception] = true if stmt.exception
+          visit_block(stmt.handler, [*path, id_of(stmt.handler)], in_loop)
         else visit_expr(stmt, path, stmt)
         end
       end
@@ -82,8 +86,15 @@ module Kikyo
 
         common = paths.reduce { |a, b| a.take_while.with_index { |id, i| b[i] == id } }
         stmt, path = @first[local]
-        direct = stmt.is_a?(IR::Assign) && stmt.target.is_a?(IR::LocalTarget) && stmt.target.local.equal?(local) &&
-                 path == common && !uses_in?(stmt.value, local)
+        # The value of the first assignment of the local (by a call that a
+        # `Rescue` rescues too).
+        value =
+          case stmt
+          when IR::Assign then stmt.value
+          when IR::Rescue then stmt.call
+          end
+        direct = value && stmt.target.is_a?(IR::LocalTarget) && stmt.target.local.equal?(local) && path == common &&
+                 !uses_in?(value, local)
         next if direct
 
         common = [@root] if @in_loop[common.last]

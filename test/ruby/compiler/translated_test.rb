@@ -8,8 +8,8 @@ require_relative '../../../rakelib/translated_files'
 # Compares the parts of the compiler translated to C (`Naraku::CompilerC`, the
 # C of include/naraku/internal/compiler.h) with their Ruby: the operations of
 # the code ranges on random sets, the class sets of random expressions and of
-# the patterns of the test cases of the specification, and the tables of the
-# case folding of the encodings.
+# the patterns of the test cases of the specification, the tables of the case
+# folding of the encodings, and the names of `\p{...}` and `\N{...}` in them.
 #
 # The C checks its assertions (the extension of the tests is built with them),
 # and the Ruby checks the same and more (tools/lib/kikyo/ruby_checks.rb) while
@@ -24,6 +24,7 @@ class TranslatedCompilerTest < Minitest::Test
   CodeRanges = Naraku::Compiler::CodeRanges
   ClassSet = Naraku::Compiler::ClassSet
   CaseFolds = Naraku::Compiler::CaseFolds
+  Names = Naraku::Compiler::Names
   C = Naraku::CompilerC
   MAX_CODE = CodeRanges::MAX_CODE
   # The kinds of the operations of two sets or more.
@@ -32,6 +33,16 @@ class TranslatedCompilerTest < Minitest::Test
   CASE_FOLD_KEYS = Naraku::CaseFold::MODES.keys.product(Naraku::CaseFold::LOCALES.keys, Naraku::Encoding::MODES.keys)
                                           .map { |mode, locale, charset| [Naraku::CaseFold.new(mode:, locale:), charset] }
                                           .freeze
+  # The names that `Names` looks up, by its methods: of properties, of
+  # characters and of named character sequences, unknown, out of ASCII (by
+  # their codes), invalid, too long, and empty.
+  NAME_QUERIES = [
+    *%w[Alpha alpha Punct XPosixPunct Newline Latin Hiragana Katakana Han Greek Cyrillic Arabic Emoji RGI_Emoji
+        Basic_Emoji Unknown_Property].map { [:prop, it] },
+    *%i[char_name range_end].product(['LATIN SMALL LETTER A', 'HIRAGANA LETTER A', 'GRINNING FACE',
+                                      'KEYCAP DIGIT ONE', 'NOT A CHARACTER NAME']),
+    *%i[prop char_name range_end].product([[0xE9], "\xFF".b, 'a' * 300, '']),
+  ].freeze
 
   # The class sets that the compiler makes (`ClassSet.new`), with their
   # results or their errors, while `record` runs.
@@ -128,7 +139,64 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
+  # The names of `\p{...}` and of `\N{...}` in each encoding, by each method
+  # of `Names`, in each charset, with and without `(*class_sets)`: the
+  # properties and the characters, or the errors at the names.
+  def test_names_of_the_encodings
+    encodings = Naraku::Encoding.constants.map { Naraku::Encoding.const_get(it) }.grep(Naraku::Encoding)
+    refute_empty encodings
+    encodings.each do |enc|
+      unit = enc.min_len
+      names = Names.new(enc)
+      NAME_QUERIES.each do |method, written|
+        name = encoded_name(enc, written) or next
+        Naraku::Encoding::MODES.each_key do |mode|
+          # The span of the name in `\p{name}` or `\N{name}`.
+          span = [5 + (3 * unit), name.bytesize]
+          if method == :prop
+            [false, true].product([false, true]).each do |class_sets, string_escapes|
+              check_names(names, enc, method, [name, *span, mode, class_sets, string_escapes])
+            end
+          else
+            [false, true].each { check_names(names, enc, method, [name, *span, mode, it]) }
+          end
+        end
+      end
+    end
+  end
+
   private
+
+  # The bytes of the name `written` in `enc`: a String of characters of
+  # ASCII, codes (an Array), or bytes; nil if `enc` has no code of it.
+  def encoded_name(enc, written)
+    case written
+    when Array then written.map { enc.encode(it) }.join.b
+    else written.ascii_only? ? written.bytes.map { enc.encode(it) }.join.b : written
+    end
+  rescue Naraku::Error
+    nil
+  end
+
+  # Compares the result of a method of `Names` (or its error) with that of
+  # the C.
+  def check_names(names, enc, method, query)
+    ruby =
+      begin
+        names.public_send(method, *query)
+      rescue Naraku::Compiler::PatternError => e
+        e
+      end
+    c_query = query.dup
+    c_query[3] = Naraku::Encoding::MODES.fetch(query[3])
+    message = [enc.name, method, *query].inspect
+    if ruby.is_a?(Naraku::Compiler::PatternError)
+      error = assert_raises(Naraku::Compiler::PatternError, message) { C.names(enc, method, c_query) }
+      assert_equal [ruby.code, ruby.offset, ruby.length], [error.code, error.offset, error.length], message
+    else
+      assert_equal ruby, C.names(enc, method, c_query), message
+    end
+  end
 
   # The sequences of codes to unfold in an encoding: the case foldings of two
   # codes or more, some of one code, a code that no other code folds to, and

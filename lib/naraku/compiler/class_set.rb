@@ -269,8 +269,8 @@ module Naraku
           @char_sets = char_sets
           @folds = folds
           @mode = node[:charset_mode]
-          @string_escapes = node[:string_escapes]
           @case_fold = node[:case_fold]
+          @string_escapes = node[:string_escapes]
           @ignore_case = node[:is_ignore_case]
           @nodes = []
           @keys = []
@@ -303,10 +303,10 @@ module Naraku
           when :char_type then ranges(@char_sets.named(expr[:char_type], expr[:is_ascii_only], true, @mode))
           when :posix_class then ranges(@char_sets.named(expr[:posix_class], expr[:is_ascii_only], true, @mode))
           when :char_prop
-            kind, number = @names.prop(expr, @mode, true, @string_escapes)
+            kind, number = @names.prop(expr[:name], expr[:name_offset], expr[:name_length], @mode, true, @string_escapes)
             kind == :char ? ranges(@char_sets.prop(number, @mode)) : strings(@enc.string_prop_strings(number, mode: @mode))
           when :char_name
-            kind, codes = @names.char_name(expr, @mode, @string_escapes)
+            kind, codes = @names.char_name(expr[:name], expr[:name_offset], expr[:name_length], @mode, @string_escapes)
             kind == :char ? ranges([[codes[0], codes[0]]]) : strings([codes])
           when :complement then complement_of(expr) { item(expr[:child]) }
           when :union, :intersection, :difference, :symmetric_difference

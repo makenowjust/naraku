@@ -42,10 +42,17 @@ module Naraku
 
       # The codes of a range of a class (`string_escapes` of the class).
       def range(expr, mode, string_escapes)
-        first = expr[:begin_name] ? @names.range_end(expr, :begin, mode, string_escapes) : expr[:begin_code]
-        last = expr[:end_name] ? @names.range_end(expr, :end, mode, string_escapes) : expr[:end_code]
+        first = expr[:begin_name] ? named_end(expr, :begin, mode, string_escapes) : expr[:begin_code]
+        last = expr[:end_name] ? named_end(expr, :end, mode, string_escapes) : expr[:end_code]
         @errors.raise_at(ErrorCode::CHAR_CLASS_RANGE_OUT_OF_ORDER, expr[:span_offset], expr[:span_length]) if first > last
         [[first, last]]
+      end
+
+      # The character of the end `which` (`:begin` or `:end`) of a range,
+      # given by `\N{...}`.
+      def named_end(expr, which, mode, string_escapes)
+        @names.range_end(expr[:"#{which}_name"], expr[:"#{which}_name_offset"], expr[:"#{which}_name_length"], mode,
+                         string_escapes)
       end
 
       # The set of a node that reads one character, without `i` (or a
@@ -55,7 +62,7 @@ module Naraku
         case node[:type]
         when :char_type then named(node[:char_type], node[:is_ascii_only], node[:is_positive], mode)
         when :char_prop
-          _, number = @names.prop(node, mode, false, node[:string_escapes])
+          _, number = @names.prop(node[:name], node[:name_offset], node[:name_length], mode, false, node[:string_escapes])
           ranges = prop(number, mode)
           node[:is_positive] ? ranges : CodeRanges.complement(ranges)
         when :char_class then of_expr(node[:expr], mode, node[:string_escapes])
@@ -155,13 +162,13 @@ module Naraku
 
           named(expr[:posix_class], expr[:is_ascii_only], expr[:is_positive], mode)
         when :char_prop
-          _, number = @names.prop(expr, mode, false, string_escapes)
+          _, number = @names.prop(expr[:name], expr[:name_offset], expr[:name_length], mode, false, string_escapes)
           return CodeRanges::EMPTY if !ascii_items && number == ASCII
 
           ranges = prop(number, mode)
           expr[:is_positive] ? ranges : CodeRanges.complement(ranges)
         when :char_name
-          kind, codes = @names.char_name(expr, mode, string_escapes)
+          kind, codes = @names.char_name(expr[:name], expr[:name_offset], expr[:name_length], mode, string_escapes)
           raise NotImplementedError, 'named character sequences in a class' if kind == :sequence
 
           [[codes[0], codes[0]]]

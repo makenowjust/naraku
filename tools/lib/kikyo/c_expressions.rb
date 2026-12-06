@@ -70,6 +70,8 @@ module Kikyo
         hoist(ir)
       when IR::MapHas then Call.new(array_fn(ir.map.type, :include), [value(ir.map), value(ir.key)])
       when IR::With then with(ir)
+      when IR::ByteSize then text("#{operand(value(ir.string), PRIMARY)}->len")
+      when IR::ExceptionCode then value(ir.exception)
       else raise "unknown expression #{ir.class}"
       end
     end

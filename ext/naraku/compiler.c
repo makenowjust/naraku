@@ -389,6 +389,78 @@ static VALUE compiler_c_s_case_folds(VALUE self, VALUE enc, VALUE keys, VALUE qu
   return with_compiler(case_folds_body, &call);
 }
 
+// `Names` of an encoding.
+
+static ink_u8_array_t* bytes_from_ruby(ink_compiler_t* compiler, VALUE str) {
+  StringValue(str);
+  ink_u8_array_t* bytes;
+  check(compiler, ink_u8_array_new(compiler, &bytes));
+  for (long i = 0; i < RSTRING_LEN(str); i++) {
+    check(compiler, ink_u8_array_push(compiler, bytes, (uint8_t)RSTRING_PTR(str)[i]));
+  }
+  return bytes;
+}
+
+static VALUE names_body(VALUE arg) {
+  call_t* call = (call_t*)arg;
+  ink_compiler_t* compiler = &call->compiler;
+  ink_names_t names;
+  ink_names_init(&names, naraku_encoding_get(call->args[0]));
+  ID method = SYM2ID(call->args[1]);
+  VALUE query = call->args[2];
+  Check_Type(query, T_ARRAY);
+  bool is_prop = method == rb_intern("prop");
+  if (RARRAY_LEN(query) != (is_prop ? 6 : 5)) {
+    rb_raise(
+      rb_eArgError,
+      is_prop ? "a query of a property is [name, name_offset, name_length, mode, class_sets, string_escapes]"
+              : "a query of a name is [name, name_offset, name_length, mode, string_escapes]"
+    );
+  }
+  ink_u8_array_t* name = bytes_from_ruby(compiler, rb_ary_entry(query, 0));
+  size_t name_offset = size_from_ruby(rb_ary_entry(query, 1));
+  size_t name_length = size_from_ruby(rb_ary_entry(query, 2));
+  nk_charset_mode_t mode = charset_mode_from_ruby(rb_ary_entry(query, 3));
+  if (is_prop) {
+    bool class_sets = RTEST(rb_ary_entry(query, 4));
+    bool string_escapes = RTEST(rb_ary_entry(query, 5));
+    ink_encoding_prop_name_t prop;
+    check(
+      compiler,
+      ink_names_prop(compiler, &names, name, name_offset, name_length, mode, class_sets, string_escapes, &prop)
+    );
+    VALUE kind = ID2SYM(rb_intern(prop.kind == NK_PROP_NAME_CHAR ? "char" : "string"));
+    return rb_assoc_new(kind, UINT2NUM(prop.number));
+  }
+  bool string_escapes = RTEST(rb_ary_entry(query, 4));
+  if (method == rb_intern("char_name")) {
+    ink_encoding_char_name_t char_name;
+    check(
+      compiler,
+      ink_names_char_name(compiler, &names, name, name_offset, name_length, mode, string_escapes, &char_name)
+    );
+    VALUE kind = ID2SYM(rb_intern(char_name.kind == NK_CHAR_NAME_CHAR ? "char" : "sequence"));
+    return rb_assoc_new(kind, codes_to_ruby(char_name.codes));
+  }
+  if (method != rb_intern("range_end")) {
+    rb_raise(rb_eArgError, "an unknown method of the names: %" PRIsVALUE, call->args[1]);
+  }
+  uint32_t code;
+  check(compiler, ink_names_range_end(compiler, &names, name, name_offset, name_length, mode, string_escapes, &code));
+  return UINT2NUM(code);
+}
+
+// The result of the method `method` (`:prop`, `:char_name` or `:range_end`)
+// of `Names` of `enc` for `query` (with the value of the charset mode):
+// `[name, name_offset, name_length, mode, class_sets, string_escapes]` of a
+// name of `\p{...}`, or `[name, name_offset, name_length, mode,
+// string_escapes]` of a name of `\N{...}`.
+static VALUE compiler_c_s_names(VALUE self, VALUE enc, VALUE method, VALUE query) {
+  Check_Type(method, T_SYMBOL);
+  call_t call = {.args = {enc, method, query}};
+  return with_compiler(names_body, &call);
+}
+
 void Init_naraku_compiler(void) {
   /* :nodoc: */
   VALUE module = rb_define_module_under(rb_mNaraku, "CompilerC");
@@ -400,4 +472,5 @@ void Init_naraku_compiler(void) {
   rb_define_singleton_method(module, "include?", compiler_c_s_include_p, 2);
   rb_define_singleton_method(module, "class_set", compiler_c_s_class_set, 4);
   rb_define_singleton_method(module, "case_folds", compiler_c_s_case_folds, 3);
+  rb_define_singleton_method(module, "names", compiler_c_s_names, 3);
 }
