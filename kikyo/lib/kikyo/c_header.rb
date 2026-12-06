@@ -117,9 +117,9 @@ module Kikyo
     def extern?(type) = (type.is_a?(Types::Enum) || type.is_a?(Types::Record)) && type.extern
 
     # The types, and the structs of the classes. A type that has an instance
-    # of a class in it (a pointer to its struct, as a tuple of the results of
-    # the stages of the compiler) goes after the structs of the classes, which
-    # cannot have it in their instance variables.
+    # of a class in it (a pointer to its struct, in an array, a tuple or a
+    # Struct) goes after the structs of the classes, which cannot have it in
+    # their instance variables.
     def types(out)
       # A class of a union without fields has no struct (C has no empty
       # struct).

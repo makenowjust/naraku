@@ -12,15 +12,17 @@ A file is listed after those whose classes it has in its instance variables
 have instances in them after the structs). Their C is
 
 - `include/naraku/internal/compiler.h` (generated): the types, the constants,
-  the functions of the arrays, the Hashes and the Sets, and the prototypes;
+  the functions of the arrays, the Hashes and the Sets, those of the copies of
+  the results of the stages, and the prototypes;
 - `src/compiler/generated/PATH.c` (generated): the functions of
   `lib/naraku/compiler/PATH.rb` (`pass/build.c` of `pass/build.rb`);
 - `include/naraku/internal/compiler_runtime.h` and `src/compiler/runtime.c`
-  (written by hand): the context of the compiler (`ink_compiler_t`), its arena
-  and its errors, and the library that the translated methods call: a stable
-  sort (`ink_compiler_sort`) and a binary search (`ink_compiler_bsearch_index`)
-  of the items of any size, with a function and a context, and the hash tables
-  of the Hashes and the Sets (`ink_compiler_table_find`,
+  (written by hand): the context of the compiler (`ink_compiler_t`), its arenas
+  (one for each stage, and the copies of the results of the stages) and its
+  errors, and the library that the translated methods call: a stable sort
+  (`ink_compiler_sort`) and a binary search (`ink_compiler_bsearch_index`) of
+  the items of any size, with a function and a context, and the hash tables of
+  the Hashes and the Sets (`ink_compiler_table_find`,
   `ink_compiler_table_add`);
 - `src/compiler/encoding.c` (written by hand): the functions of the prelude on
   the encoding (see [The prelude](#the-prelude));
@@ -55,10 +57,10 @@ The files of Kikyo are in `kikyo/lib/kikyo`:
 | File | What it does |
 |------|--------------|
 | `declarations.rb` | Reads the modules, the classes, the constants, the Structs, the methods and their annotations (`Program`). |
-| `checker.rb`, `expressions.rb`, `operators.rb`, `narrowings.rb`, `library_blocks.rb`, `multiple_assignments.rb`, `exception_classes.rb` | Checks the bodies of the methods, and makes their typed representation (`Checker`). |
+| `checker.rb`, `expressions.rb`, `operators.rb`, `narrowings.rb`, `library_blocks.rb`, `multiple_assignments.rb`, `exception_classes.rb`, `stages.rb` | Checks the bodies of the methods, and makes their typed representation (`Checker`). |
 | `call_graph.rb` | Marks the methods that may fail and those that use `self`, and rejects a recursion. |
 | `ir.rb`, `types.rb` | The typed representation, and the types with their C. |
-| `c_header.rb`, `c_constants.rb`, `c_tables.rb`, `c_bits.rb`, `c_emitter.rb`, `c_expressions.rb`, `c_optionals.rb`, `c_blocks.rb`, `c_calls.rb`, `placement.rb`, `c_code.rb` | Write the header and the sources, laid out as clang-format does (`.clang-format`): a call that does not fit its line with its arguments one per line, a chain of `&&` or `\|\|` with its operands broken after the operators, aligned with the first, and a condition of `if` or `while` that does not fit on the lines between `if (` and `) {`. |
+| `c_header.rb`, `c_constants.rb`, `c_tables.rb`, `c_copies.rb`, `c_bits.rb`, `c_emitter.rb`, `c_expressions.rb`, `c_optionals.rb`, `c_blocks.rb`, `c_calls.rb`, `placement.rb`, `c_code.rb` | Write the header and the sources, laid out as clang-format does (`.clang-format`): a call that does not fit its line with its arguments one per line, a chain of `&&` or `\|\|` with its operands broken after the operators, aligned with the first, and a condition of `if` or `while` that does not fit on the lines between `if (` and `) {`. |
 | `ruby_checks.rb` | The checks in Ruby of the values that the C asserts, and of what it takes for granted, for the tests. |
 | `prelude.rbs` | The types of the integers of C, and the types and the functions of C that the translated methods use. |
 
@@ -66,7 +68,8 @@ The tests are `kikyo/test/kikyo_test.rb` (the C of the constructions, and the
 errors) and `kikyo/test/translated_test.rb` (the C against the Ruby, through
 the functions of `Naraku::Internal` of `ext/naraku/compiler.c` and the two
 implementations of `Naraku::Compiler`), which `rake test:kikyo` runs, and
-`test/c/compiler_sets.c` and `test/c/compiler_maps.c`. The tests that compile
+`test/c/compiler_sets.c`, `test/c/compiler_maps.c` and
+`test/c/compiler_stages.c`. The tests that compile
 patterns (`test/ruby/engine`) run under both implementations.
 
 ## Annotations
@@ -77,7 +80,7 @@ Array, `nil` is `nil`.
 
 | Where | Annotation |
 |-------|------------|
-| A method | `#: (u32 code, Array[code_range] ranges) -> bool` on the line before `def` (the names of the parameters are those of the `def`); `def name #: T` for a method without parameters. |
+| A method | `#: (u32 code, Array[code_range] ranges) -> bool` on the line before `def` (the names of the parameters are those of the `def`); `def name #: T` for a method without parameters. `#: %a{stage} (Tree tree, ...) -> IR` is a stage of the compilation, which runs in an arena of its own in C (see [Stages](#stages)). |
 | A local variable | `x = 0 #: usize` at its first assignment, when its value does not give its type (an integer literal, `[]`, `{}`, `Set.new`). |
 | A constant | `MAX_CODE = 0xFFFF_FFFF #: u32`, `ONE = 1 << FRACTION_BITS #: u64` (an integer), `ANYTHING = ALL_BYTES \| END_OF_STRING #: byte_set` (a set of bits), whose value Kikyo computes from integer literals, the constants before it, `<< >> \| & ^ + - *` and parentheses; or `COMMON = ' etaoin' #: String` (a string literal of its bytes). |
 | A Struct | `Node = Struct.new(:kind, #: kind` and so on, a type after each member; the comments before a member are those of its field. |
@@ -194,10 +197,82 @@ The arrays are allocated from the arena of the compiler
 (`ink_compiler_init(compiler, size_limit)`): its limit is checked
 (`NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED`), as the sizes against an overflow, and
 `ink_compiler_free` releases them all at once. An array grows twice as large
-when it is full.
+when it is full. A stage runs in an arena of its own, which is freed after it
+(see [Stages](#stages)): the arenas of a compilation have the limit in all,
+and `ink_compiler_free` releases all of them.
 
 A method that calls itself, directly or through others, is out of the subset:
 the C has no recursion whose depth grows with the input.
+
+### Stages
+
+A method of `#: %a{stage} (PARAMS) -> TYPE` is a stage of the compilation
+(`Pipeline.build` and `Pipeline.lower`). In C, a stage runs in an arena of its
+own, and its result is copied into a new arena, which is then the arena of
+its caller; the arena of the stage, with the objects that the result does not
+have, and the arena of the caller before it, with the inputs of the stage,
+are freed. So the peak memory usage of a compilation is that of a stage with
+its input and its result, not that of all its objects. In Ruby, a stage is a
+call as another (the GC frees the objects, and the copy is the same object).
+
+The call of a stage is a statement of the body of its caller, `x = stage(...)`
+(or `stage(...)` of a stage of no value), whose C is
+
+```c
+ink_ir_t* ir;
+ink_compiler_begin_stage(compiler);
+err = ink_pipeline_build(compiler, tree, enc, num_captures, settings.optimize, &ir);
+if (err != NK_SUCCESS) {
+  ink_compiler_fail_stage(compiler);
+  return err;
+}
+ink_compiler_copy_stage(compiler);
+err = ink_ir_copy(compiler, ir, &ir);
+ink_compiler_end_stage(compiler);
+if (err != NK_SUCCESS) {
+  return err;
+}
+```
+
+The arguments are evaluated before the stage, in the arena of the caller.
+`ink_compiler_begin_stage` sets that arena aside and allocates from a new one,
+which `ink_compiler_fail_stage` frees if the stage fails;
+`ink_compiler_copy_stage` sets the arena of the stage aside and allocates from
+another, into which the result is copied; and `ink_compiler_end_stage` frees
+the arena of the stage and that of the caller.
+
+The header has a function of the copy of each type of the results of the
+stages, and of their parts that have objects of the arena (`ink_ir_copy`,
+`ink_u32_array_copy`, `ink_pipeline_lowered_copy`), each after those that it
+calls, as the functions of the keys of the Hashes and the Sets:
+
+- an Array, a String, a Hash, a Set or an instance is copied once:
+  `ink_compiler_copy` keeps a table from the objects to their copies, so that
+  an object that the result has twice is one object in the copy, as it was
+  (the keys of a Hash that are the elements of an array, as those of the
+  indices of the tables of the IR); its items, its entries, or its instance
+  variables are copied with the objects that they point to, and the hash
+  table of a Hash or a Set as it is (the hashes are of the contents of the
+  keys); an array has no room after its items (`cap` is `len`);
+- a tuple, a Struct, a union or a `T?` is copied as a value, with the copies
+  of the objects in its fields (in the fields of its class, for a union);
+- a value without objects of the arena (an integer, an enum, a struct of the
+  prelude, a pointer of the prelude such as the encoding) is copied as it is.
+
+As the caller frees its arena with the stage, Kikyo checks that
+
+- the call of a stage is a statement of the body of its caller, in the forms
+  above (not in a branch, a loop or an expression);
+- after the stage, the caller reads no variable of a type with objects of the
+  arena that it had before it (its parameters and its locals, those that it
+  gives to the stage among them), but the local of the result: integers,
+  enums and the structs of the prelude are read as they are;
+- the caller is a method of a module or a singleton method (an instance is in
+  the arena of the caller of the method), and no translated method calls it
+  (the C does, as `ink_program_of` calls `Pipeline.compile`, and takes the
+  arena of its result);
+- the result of a stage has no type that has itself in it (through the
+  instance variables of a class), whose copy would be a recursion.
 
 ### Naraku::Error
 
@@ -680,7 +755,7 @@ IR), and the flow of the compiler that calls them.
 | `pass/ir/prefilter.rb` | translated (a module, `Prefilter.of`: the class `Prefilter` would have the names of the prefilter of the engine, `ink_prefilter_t`) | IR, Lengths, FirstBytes, the program (its constants of the prefilter in the prelude) |
 | `pass/ir/memo_locations.rb` | translated | IR |
 | `pass/lower.rb` (Lowering) | translated | the results of MemoLocations, FirstBytes (the passes of the IR that `Pipeline.lower` gives it), IR |
-| `pipeline.rb` | translated (the flow from the tree to the program lowered, with the checks of the execution settings; the tree is made before it, and the program after it, by `Naraku::Compiler` in Ruby and by `ink_program_of` in C) | the passes, in their order (the passes of the tree, Builder, MemoLocations, FirstBytes, Lowering, Prefilter and Automaton), Names, CaseFolds, CharSets, the program (the size of a state of its NFA in the prelude), the error codes of the execution settings |
+| `pipeline.rb` | translated (the flow from the tree to the program lowered, with the checks of the execution settings, `build` and `lower` each a stage in an arena of its own; the tree is made before it, and the program after it, by `Naraku::Compiler` in Ruby and by `ink_program_of` in C) | the passes, in their order (the passes of the tree, Builder, MemoLocations, FirstBytes, Lowering, Prefilter and Automaton), Names, CaseFolds, CharSets, the program (the size of a state of its NFA in the prelude), the error codes of the execution settings |
 | `pass/tree/tree_rewrites.rb` | translated | the tree, Nullable, CharSets, the encoding (`ascii_compatible?`, `next_char`) |
 | `pass/build.rb` (Builder) | translated (a stack of tasks in place of the recursion and of the lambdas) | the tree, Nullable, TreeRewrites, the results of InlinedCalls and RecursionAtSamePosition (the passes of the tree that `Pipeline.build` gives it), Names, CharSets, ClassSet, CaseFolds, IR, the encoding (`unicode?`, `encode_with_status`, `next_char`) |
 
@@ -791,10 +866,10 @@ The order, from the leaves, with what Kikyo needs for each batch:
    execution settings written at the head of the pattern, which were written
    twice, in Ruby and in the C of the program; each stage calls its passes in
    their order, and gives their results to the passes after them; the
-   settings of a compilation as a Struct; and the types that have an instance
-   in them, as the Struct of the parts of the program lowered with the
-   Lowering, `Pipeline::Lowered`, after the structs of the classes in the
-   header).
+   settings of a compilation as a Struct; the types that have an instance in
+   them after the structs of the classes in the header; and `build` and
+   `lower` as stages, each in an arena of its own, whose results are copied
+   out of it, `Pipeline::Lowered` the parts of which the program is made).
 
 `MemoLocations.keys` multiplies the numbers of the iterations of the counted
 repetitions, which Ruby computed as bignums and C would overflow in 64 bits
