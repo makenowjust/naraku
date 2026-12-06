@@ -144,32 +144,9 @@ nk_error_t ink_encoding_unfold(
     return NK_ERR_INTERNAL_ERROR;
   }
 
-  // The items fit in NK_MAX_UNFOLD_ITEMS; with more (another charset), the
-  // total that unfold returns gives the room to ask again, in the arena.
-  size_t (*unfold)(
-    const nk_encoding_t*,
-    nk_charset_mode_t,
-    nk_case_fold_t,
-    const uint32_t*,
-    size_t,
-    nk_unfold_item_t*,
-    size_t
-  ) = exact ? nk_encoding_unfold_exact : nk_encoding_unfold;
-  nk_unfold_item_t buf[NK_MAX_UNFOLD_ITEMS];
-  nk_unfold_item_t* items = buf;
-  size_t count = unfold(self, mode, case_fold, codes->items, codes->len, items, NK_MAX_UNFOLD_ITEMS);
-  if (count > NK_MAX_UNFOLD_ITEMS) {
-    if (count > SIZE_MAX / sizeof(nk_unfold_item_t)) {
-      return NK_ERR_MEMORY_ALLOCATION_FAILED;
-    }
-    void* room;
-    nk_error_t err = ink_compiler_alloc(compiler, count * sizeof(nk_unfold_item_t), &room);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    items = room;
-    count = unfold(self, mode, case_fold, codes->items, codes->len, items, count);
-  }
+  nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
+  size_t count = exact ? nk_encoding_unfold_exact(self, mode, case_fold, codes->items, codes->len, items)
+                       : nk_encoding_unfold(self, mode, case_fold, codes->items, codes->len, items);
 
   nk_error_t err = ink_encoding_unfold_item_array_new(compiler, out_result);
   if (err != NK_SUCCESS) {
