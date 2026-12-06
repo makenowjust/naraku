@@ -235,6 +235,38 @@ nk_error_t ink_encoding_prop_ranges(
   return err;
 }
 
+nk_error_t ink_encoding_string_prop_strings(
+  ink_compiler_t* compiler,
+  const nk_encoding_t* self,
+  uint32_t prop,
+  nk_charset_mode_t mode,
+  ink_u32_array_array_t** out_result
+) {
+  // The strings (built for a property that the charset builds) in a cache of
+  // the call, as the Ruby has them, copied to the arena.
+  nk_prop_cache_t* cache = nk_prop_cache_new();
+  if (cache == NULL) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  nk_strings_t strings = {0, 0, NULL};
+  nk_error_t err = nk_encoding_string_prop_strings_cached(self, mode, prop, cache, &strings);
+  if (err == NK_SUCCESS) {
+    err = ink_u32_array_array_new(compiler, out_result);
+  }
+  for (size_t i = 0; err == NK_SUCCESS && i < strings.size; i += 1 + strings.data[i]) {
+    ink_u32_array_t* codes = NULL;
+    err = ink_u32_array_new(compiler, &codes);
+    for (size_t j = 0; err == NK_SUCCESS && j < strings.data[i]; j++) {
+      err = ink_u32_array_push(compiler, codes, strings.data[i + 1 + j]);
+    }
+    if (err == NK_SUCCESS) {
+      err = ink_u32_array_array_push(compiler, *out_result, codes);
+    }
+  }
+  nk_prop_cache_free(cache);
+  return err;
+}
+
 // The bytes of `name` as a buffer of the parser.
 static nk_pbuf_t name_buf_of(const ink_u8_array_t* name) {
   // An empty array may have no items (`NULL`, which no offset is added to).

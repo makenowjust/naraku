@@ -209,6 +209,11 @@ module Naraku
     %a{fallible}
     def prop_ranges: (u32 prop, mode: charset_mode) -> Array[Compiler::code_range]
 
+    # The strings of the property of strings `prop` in the charset of `mode`
+    # (`nk_encoding_string_prop_strings_cached`), as arrays of codes.
+    %a{fallible}
+    def string_prop_strings: (u32 prop, mode: charset_mode) -> Array[Array[u32]]
+
     # What a name of `\p{...}` names (`nk_prop_name_kind_t`).
     %a{c: nk_prop_name_kind_t}
     %a{prefix: NK_PROP_NAME}

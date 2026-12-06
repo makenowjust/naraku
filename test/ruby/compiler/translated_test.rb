@@ -11,7 +11,7 @@ require_relative '../../../rakelib/translated_files'
 # the patterns of the test cases of the specification, the tables of the case
 # folding of the encodings, the names of `\p{...}` and `\N{...}` in them, the
 # sets of characters of the nodes of the patterns and of random classes (by
-# the calls that the compiler makes), the
+# the calls that the compiler makes), the parts of their class sets, the
 # nodes of the trees of the patterns that may match the empty string, the
 # calls in them to expand and the first of a recursion at the same position,
 # the IRs of the patterns (by the calls of their
@@ -121,6 +121,23 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
   CharSets.singleton_class.prepend(CharSetsMaker)
+
+  # The parts of the class sets that the compiler reads (`ClassSet::Reader`),
+  # with their trees, their nodes and their encodings, while
+  # `record_class_set_readers` runs: the nodes and the keys as Arrays, or the
+  # errors.
+  module ReaderRecorder
+    def new(tree, i, enc, *rest)
+      reader = super
+      parts = [reader.nodes.map(&:to_a), reader.keys.map(&:to_a), reader.fold_classes, reader.ignore_case]
+      Thread.current[:naraku_readers]&.<<([tree, i, enc, parts])
+      reader
+    rescue Naraku::Compiler::PatternError => e
+      Thread.current[:naraku_readers]&.<<([tree, i, enc, e])
+      raise
+    end
+  end
+  ClassSet::Reader.singleton_class.prepend(ReaderRecorder)
 
   # The trees whose `Nullable` the compiler makes, while `record_trees` runs.
   module TreeRecorder
@@ -290,6 +307,39 @@ class TranslatedCompilerTest < Minitest::Test
     assert(calls.any? { it[3].is_a?(Naraku::Compiler::PatternError) })
     assert(calls.any? { it[1] == :ignore_case && !it[3][1].empty? })
     check_char_sets(calls)
+  end
+
+  # The parts of the class sets of the patterns of the test cases of the
+  # specification.
+  def test_class_set_readers_of_spec_cases
+    calls = record_class_set_readers { SpecCases.all.flat_map(&:asserts).each { compile(it) } }
+    check_class_set_readers(calls)
+  end
+
+  # The parts of random classes under `(*class_sets)` and random options (and
+  # the errors of their ranges and their names), in several encodings: read
+  # from the trees that the compiler makes, as it checks the names and the
+  # ranges before it reads the sets.
+  def test_class_set_readers_of_random_classes
+    random = Random.new(20_261_206)
+    encodings = [Naraku::Encoding::UTF_8, Naraku::Encoding::EUC_JP, Naraku::Encoding::ASCII_8BIT,
+                 Naraku::Encoding::UTF_16LE, Naraku::Encoding::ISO_8859_1]
+    trees = Array.new(400) do |i|
+      enc = encodings[i % encodings.size]
+      source = random.rand(5).zero? ? "\\#{%w[p P].sample(random:)}{#{CLASS_PROPS.sample(random:)}}" : random_class(random, 3)
+      options = random_class_options(random)
+      options[:class_sets] = true
+      found = record_trees do
+        Naraku::Regexp.new(source.encode(enc.name).b, enc, **options)
+      rescue Naraku::ParseError, NotImplementedError
+        nil
+      end
+      found.map { [it, enc] }
+    end
+    calls = record_class_set_readers { trees.flatten(1).each { |tree, enc| read_class_sets(tree, enc) } }
+    assert(calls.any? { it[3].is_a?(Naraku::Compiler::PatternError) })
+    assert(calls.any? { !it[3].is_a?(Naraku::Compiler::PatternError) && !it[3][1].empty? })
+    check_class_set_readers(calls)
   end
 
   # The trees of the patterns of the test cases of the specification: the
@@ -660,6 +710,46 @@ class TranslatedCompilerTest < Minitest::Test
         assert_equal ruby, C.char_sets(enc, tree, name, rest), message
       end
     end
+  end
+
+  # Compares the parts of the class sets (each once) with those of the C.
+  def check_class_set_readers(calls)
+    refute_empty calls
+    calls.uniq { |tree, i, enc, _| [enc.name, tree.nodes, tree.exprs, i] }.each do |tree, i, enc, ruby|
+      message = [enc.name, i, tree.nodes, tree.exprs].inspect[0, 2000]
+      if ruby.is_a?(Naraku::Compiler::PatternError)
+        error = assert_raises(Naraku::Compiler::PatternError, message) { C.class_set_reader(enc, tree, i) }
+        assert_equal [ruby.code, ruby.offset, ruby.length], [error.code, error.offset, error.length], message
+      else
+        assert_equal ruby, C.class_set_reader(enc, tree, i), message
+      end
+    end
+  end
+
+  # Reads the class sets of the nodes of `tree` (its classes and its
+  # properties) in `enc`, their errors kept by `record_class_set_readers`.
+  def read_class_sets(tree, enc)
+    names = Naraku::Compiler::Names.new(enc)
+    folds = Naraku::Compiler::CaseFolds.new(enc)
+    char_sets = CharSets.new(enc, names, folds)
+    tree.nodes.each_with_index do |node, i|
+      next unless %i[char_class char_prop].include?(node.type)
+
+      begin
+        ClassSet::Reader.new(tree, i, enc, names, char_sets, folds)
+      rescue Naraku::Compiler::PatternError
+        nil
+      end
+    end
+  end
+
+  # The parts of the class sets that the compiler reads while the block runs.
+  def record_class_set_readers
+    Thread.current[:naraku_readers] = []
+    yield
+    Thread.current[:naraku_readers]
+  ensure
+    Thread.current[:naraku_readers] = nil
   end
 
   # The calls of `CharSets` that the compiler makes while the block runs.

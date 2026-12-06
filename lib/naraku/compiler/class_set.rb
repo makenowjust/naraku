@@ -19,9 +19,8 @@ module Naraku
     # sequence, or the empty string, is an error of the pattern, at the span
     # of the complement.
     #
-    # The set is made from the parts of its expression (`Reader` reads them
-    # from the tree of the parser); the set operations on them are translated
-    # to C (tools/lib/kikyo/README.md).
+    # The set is made from the parts of its expression, which `Reader` reads
+    # from the tree; both are translated to C (tools/lib/kikyo/README.md).
     class ClassSet # :nodoc:
       # @rbs!
       #   # The kinds of the nodes of an expression: the items made sets
@@ -261,9 +260,24 @@ module Naraku
       # pre-order), the keys and the case folding. It reads a node of the tree
       # and its expression (`Tree`), and takes the names and the case foldings
       # from the encoding.
-      #
-      # @rbs skip
       class Reader
+        # @rbs!
+        #   # An operation whose children are being added: the index after the
+        #   # expression of the class that it is made from, and the index of
+        #   # its node.
+        #   %a{fields: expr_end node}
+        #   type operation = [usize, usize]
+
+        # @rbs @tree: Tree
+        # @rbs @enc: Encoding
+        # @rbs @names: Names
+        # @rbs @char_sets: CharSets
+        # @rbs @folds: CaseFolds
+        # @rbs @mode: charset_mode
+        # @rbs @case_fold: CaseFold
+        # @rbs @string_escapes: bool
+        # @rbs @key_indices: Hash[Array[u32], usize]
+
         # The nodes of the expression, in pre-order.
         attr_reader :nodes #: Array[Node]
 
@@ -376,15 +390,15 @@ module Naraku
           when :range then add_node(:ranges, @char_sets.range(@tree, e, @mode, @string_escapes), [], 0, 0)
           when :char_type, :posix_class then add_node(:ranges, @char_sets.named(@tree, e, true, @mode), [], 0, 0)
           when :char_prop
-            kind, number = @names.prop(expr.name, expr.name_offset, expr.name_length, @mode, true, @string_escapes)
-            if kind == :char
+            prop_kind, number = @names.prop(expr.name, expr.name_offset, expr.name_length, @mode, true, @string_escapes)
+            if prop_kind == :char
               add_node(:ranges, @char_sets.prop(number, @mode), [], 0, 0)
             else
               strings(@enc.string_prop_strings(number, mode: @mode))
             end
           when :char_name
-            kind, codes = @names.char_name(expr.name, expr.name_offset, expr.name_length, @mode, @string_escapes)
-            kind == :char ? add_node(:ranges, [[codes[0], codes[0]]], [], 0, 0) : strings([codes])
+            name_kind, codes = @names.char_name(expr.name, expr.name_offset, expr.name_length, @mode, @string_escapes)
+            name_kind == :char ? add_node(:ranges, [[codes[0], codes[0]]], [], 0, 0) : strings([codes])
           when :string then strings([string_codes(e)])
           else raise NotImplementedError, "class item #{expr.type}"
           end

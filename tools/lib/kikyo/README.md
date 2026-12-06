@@ -7,7 +7,8 @@ committed, as the other generated files.
 
 Kikyo translates the files it is given: `rakelib/translated_files.rb` lists
 them, for the rules of their C (`rakelib/generate.rake`) and for the tests.
-Their C is
+A file is listed after those whose classes it has in its instance variables
+(the header has the structs of the classes in that order). Their C is
 
 - `include/naraku/internal/compiler.h` (generated): the types, the constants,
   the functions of the arrays, the Hashes and the Sets, and the prototypes;
@@ -411,6 +412,7 @@ them, in `module Naraku`:
 | `%a{fallible} def encode_with_status: (u32 code) -> encoded` (`encoded` a tuple of `encode_status`, an enum of `nk_encode_status_t`, and a String) | `nk_error_t ink_encoding_encode_with_status(..., uint32_t code, ink_encoding_encoded_t* out_result)`: the status and the bytes of `nk_scheme_encode` (none where the code is not encoded, in Ruby too) |
 | `def next_char: (String bytes, usize offset) -> next_char` (`next_char` a tuple of `char_status`, an enum of `nk_char_status_t`, and integers) | `ink_encoding_next_char_t ink_encoding_next_char(const nk_encoding_t* self, ink_u8_array_t* bytes, size_t offset)`: the character of `nk_scheme_next` at the byte `offset` (before the end of the bytes) |
 | `%a{fallible} def prop_ranges: (u32 prop, mode: charset_mode) -> Array[Compiler::code_range]` | `nk_error_t ink_encoding_prop_ranges(..., uint32_t prop, nk_charset_mode_t mode, ink_code_range_array_t** out_result)`: the ranges of `nk_encoding_prop_ranges_cached` in a cache of the call (as the extension gives them to the Ruby), copied to the arena (a type of the compiler in the prelude, whose types are resolved after all the files are read) |
+| `%a{fallible} def string_prop_strings: (u32 prop, mode: charset_mode) -> Array[Array[u32]]` | `nk_error_t ink_encoding_string_prop_strings(..., uint32_t prop, nk_charset_mode_t mode, ink_u32_array_array_t** out_result)`: the strings of `nk_encoding_string_prop_strings_cached` in a cache of the call, copied to the arena |
 | `%a{raises: INVALID_CHAR_PROP_NAME_IN_PATTERN ...} def lookup_prop_name: (String name, mode: charset_mode, class_sets: bool, string_escapes: bool) -> prop_name` | `nk_error_t ink_encoding_lookup_prop_name(..., ink_u8_array_t* name, nk_charset_mode_t mode, bool class_sets, bool string_escapes, ink_encoding_prop_name_t* out_result)`, which returns the codes as its errors (see [Naraku::Error](#narakuerror)) |
 
 A method of a class of the prelude is a function of C that takes the value of
@@ -630,7 +632,7 @@ have yet, and the modules and the C it depends on.
 | `recursion_at_same_position.rb` | translated | Nullable, the tree |
 | `names.rb` | translated | the encoding (prelude) |
 | `char_sets.rb` | translated | the tree, Names, CaseFolds, CodeRanges, the encoding (`prop_ranges`) |
-| `class_set.rb` (`Reader`) | (read iteratively from the flattened tree, in Ruby only for now) `string_prop_strings` of the encoding | the tree, Names, CharSets, CaseFolds |
+| `class_set.rb` | translated (but `ClassSet.of_node`, which gives the errors to those of the builder) | the tree, Names, CharSets, CaseFolds, the encoding (`string_prop_strings`) |
 | `alphabet.rb` | translated (a module, `Alphabet.of`: the class `Alphabet` would be `ink_alphabet_t`, a type of the engine) | IR, the states of the automaton (the operations of the NFA of the engine in the prelude) |
 | `first_bytes.rb` | translated | IR, CaseFolds, the encoding (`scheme`, `ascii_compatible?`) |
 | `lengths.rb` | translated | IR, the encoding (`min_len`, `max_len`, `unfold`, `fold`, `encode_with_status`) |
@@ -672,7 +674,9 @@ The order, from the leaves, with what Kikyo needs for each batch:
    character types and of the POSIX brackets as constants of the prelude,
    and `prop_ranges` as code ranges; the names and the ranges of a class
    checked by CharSets, in place of the builder; the loops on a Hash; and
-   `include?` of the arrays of arrays), then `ClassSet::Reader`. `Tree.of`
+   `include?` of the arrays of arrays), and `ClassSet::Reader` (done: the
+   operations open on a stack of tuples, closed at the ends of their
+   expressions, and `string_prop_strings` of the encoding). `Tree.of`
    flattens the tree of the parser in Ruby; the C of the compiler will
    flatten that of the parser with a stack.
 5. FirstBytes (done: the sets of bits of a fixed width, with the constants

@@ -185,19 +185,22 @@ static VALUE member(VALUE obj, const char* name) {
   return rb_funcall(obj, rb_intern(name), 0);
 }
 
+// The kinds of the nodes of a class set, in the order of
+// `ink_class_set_kind_t`.
+static const char* const class_set_kinds[] = {
+  "ranges",
+  "strings",
+  "union",
+  "intersection",
+  "difference",
+  "symmetric_difference",
+  "complement",
+};
+
 static ink_class_set_kind_t kind_from_ruby(VALUE symbol) {
-  static const char* const names[] = {
-    "ranges",
-    "strings",
-    "union",
-    "intersection",
-    "difference",
-    "symmetric_difference",
-    "complement",
-  };
   Check_Type(symbol, T_SYMBOL);
-  for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
-    if (SYM2ID(symbol) == rb_intern(names[i])) {
+  for (size_t i = 0; i < sizeof(class_set_kinds) / sizeof(class_set_kinds[0]); i++) {
+    if (SYM2ID(symbol) == rb_intern(class_set_kinds[i])) {
       return (ink_class_set_kind_t)i;
     }
   }
@@ -763,6 +766,53 @@ static VALUE char_sets_body(VALUE arg) {
     rb_raise(rb_eArgError, "an unknown method of the character sets: %" PRIsVALUE, call->args[2]);
   }
   return ranges_to_ruby(ranges);
+}
+
+// `ClassSet::Reader`.
+
+static VALUE class_set_reader_body(VALUE arg) {
+  call_t* call = (call_t*)arg;
+  ink_compiler_t* compiler = &call->compiler;
+  const nk_encoding_t* enc = naraku_encoding_get(call->args[0]);
+  ink_tree_t tree;
+  tree_from_ruby(compiler, call->args[1], &tree);
+  size_t i = size_from_ruby(call->args[2]);
+  ink_names_t names;
+  ink_names_init(&names, enc);
+  ink_case_folds_t folds;
+  check(compiler, ink_case_folds_init(compiler, &folds, enc));
+  ink_char_sets_t char_sets;
+  check(compiler, ink_char_sets_init(compiler, &char_sets, enc, &names, &folds));
+  ink_class_set_reader_t reader;
+  check(compiler, ink_class_set_reader_init(compiler, &reader, &tree, i, enc, &names, &char_sets, &folds));
+  VALUE nodes = rb_ary_new_capa((long)reader.nodes->len);
+  for (size_t k = 0; k < reader.nodes->len; k++) {
+    ink_class_set_node_t node = reader.nodes->items[k];
+    VALUE values[] = {
+      ID2SYM(rb_intern(class_set_kinds[node.kind])),
+      SIZET2NUM(node.subtree_end),
+      ranges_to_ruby(node.ranges),
+      sizes_to_ruby(node.keys),
+      SIZET2NUM(node.span_offset),
+      SIZET2NUM(node.span_length),
+    };
+    rb_ary_push(nodes, rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values));
+  }
+  VALUE keys = rb_ary_new_capa((long)reader.keys->len);
+  for (size_t k = 0; k < reader.keys->len; k++) {
+    ink_class_set_key_t key = reader.keys->items[k];
+    rb_ary_push(keys, rb_assoc_new(codes_to_ruby(key.codes), codes_to_ruby(key.chars)));
+  }
+  VALUE values[] = {nodes, keys, code_lists_to_ruby(reader.fold_classes), NK_RBOOL(reader.ignore_case)};
+  return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
+}
+
+// `[nodes, keys, fold_classes, ignore_case]` of `ClassSet::Reader` of the node
+// `i` of `tree` (`Tree`) in `enc`: the nodes as `ClassSet::Node#to_a`, and the
+// keys as `ClassSet::Key#to_a`.
+static VALUE compiler_c_s_class_set_reader(VALUE self, VALUE enc, VALUE tree, VALUE i) {
+  call_t call = {.args = {enc, tree, i}};
+  return with_compiler(class_set_reader_body, &call);
 }
 
 // The result of the method `method` of `CharSets` of `enc` for `tree`
@@ -1622,6 +1672,7 @@ void Init_naraku_compiler(void) {
   rb_define_singleton_method(module, "inlined_calls", compiler_c_s_inlined_calls, 1);
   rb_define_singleton_method(module, "recursion_at_same_position", compiler_c_s_recursion_at_same_position, 1);
   rb_define_singleton_method(module, "char_sets", compiler_c_s_char_sets, 4);
+  rb_define_singleton_method(module, "class_set_reader", compiler_c_s_class_set_reader, 3);
   rb_define_singleton_method(module, "ir", compiler_c_s_ir, 1);
   rb_define_singleton_method(module, "alphabet", compiler_c_s_alphabet, 3);
   rb_define_singleton_method(module, "first_bytes", compiler_c_s_first_bytes, 2);

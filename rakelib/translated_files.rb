@@ -5,14 +5,15 @@
 # the rules of their C (rakelib/generate.rake) give it these files, and the
 # tests that compare the C with the Ruby check them.
 module CompilerTranslation
-  # The translated files.
+  # The translated files, each after those whose classes it has in its
+  # instance variables (tools/lib/kikyo/README.md).
   FILES = %w[
     lib/naraku/compiler/code_ranges.rb
-    lib/naraku/compiler/class_set.rb
     lib/naraku/compiler/case_folds.rb
     lib/naraku/compiler/names.rb
     lib/naraku/compiler/tree.rb
     lib/naraku/compiler/char_sets.rb
+    lib/naraku/compiler/class_set.rb
     lib/naraku/compiler/nullable.rb
     lib/naraku/compiler/inlined_calls.rb
     lib/naraku/compiler/recursion_at_same_position.rb
