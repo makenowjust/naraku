@@ -70,7 +70,9 @@ module Naraku
     # `#parse`: the written ones only, by the names of their fields, `true` for
     # a setting without a value, and the name of the value of `memo_table`
     # (e.g., `{max_parse_depth: 10, match_timeout_ns: 500_000_000,
-    # no_backtrack: true, memo_table: :evict}`).
+    # no_backtrack: true, memo_table: :evict}`). Also set when `#parse` raises
+    # `Naraku::ParseError`, with the ones read up to the error (as
+    # `nk_parser_execution_settings` gives them after it).
     # `#parse_light` leaves it empty.
     attr_reader :execution_settings
 
@@ -78,7 +80,9 @@ module Naraku
     # `#parse`: those of the options (`*_limit`), each lowered by the one
     # written at the head of the pattern, by the names of the fields of
     # `nk_pattern_limits_t` (`max_parse_stack_size` is `nil` for no limit).
-    # The limit of compiling, `max_nfa_size`, is kept for the compiler.
+    # The limit of compiling, `max_nfa_size`, is kept for the compiler. Also
+    # set when `#parse` raises `Naraku::ParseError`, lowered by the settings
+    # read up to the error.
     # `#parse_light` leaves it empty.
     attr_reader :limits
 
