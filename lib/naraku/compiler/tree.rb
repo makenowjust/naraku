@@ -16,7 +16,12 @@ module Naraku
     # names), and a range of its two ends (a code, or the name of `\N{...}`).
     # A node that reads one character of a set has the index of its
     # expression: that of a class, or, for a character type and a property out
-    # of a class, the item of its own.
+    # of a class, the item of its own; and so has a name of a character out of
+    # a class (`\N{...}`), whose item has the name.
+    #
+    # `Tree.of` flattens the tree of the parser as the Ruby has it (Hashes),
+    # and the C flattens the tree of the parser of C (`nk_node_t`,
+    # `ink_tree_of` of src/compiler/tree_of.c) into the same nodes.
     class Tree # :nodoc:
       # A node of the tree.
       Node = Struct.new(
@@ -30,7 +35,7 @@ module Naraku
         # The number of a capture, or of the group that a call reads (0 for
         # the whole pattern).
         :capture_num, #: u32
-        # The groups that a back reference reads.
+        # The groups that a back reference or a condition reads.
         :capture_nums, #: Array[u32]
         # Whether the set of a character class has the empty string (`\q{}`
         # under `(*string_escapes)`).
@@ -42,8 +47,8 @@ module Naraku
         :upper_bound, #: u32?
         # The type of an assertion (`:begin_of_line` for the other nodes).
         :assertion_type, #: assertion_type
-        # The index of the expression of a character class, a character type
-        # or a property (in `exprs`).
+        # The index of the expression of a character class, a character type,
+        # a property or a name of a character (in `exprs`).
         :expr, #: usize
         # How a node that reads characters reads them: under `i`, by a case
         # folding, in the charset of a mode.
@@ -57,7 +62,16 @@ module Naraku
         # Whether `.` reads a newline (under `m`).
         :allows_newline, #: bool
         # The kind of a quantifier: greedy, reluctant or possessive.
-        :quantifier_type #: quantifier_type
+        :quantifier_type, #: quantifier_type
+        # Whether `\b` and `\B` (and a character type) read the word
+        # characters of ASCII only (under `a`).
+        :is_ascii_only, #: bool
+        # The level of a back reference or a condition with one
+        # (`has_depth`), 0 for the other nodes.
+        :depth, #: i32
+        # The span of the node in the pattern.
+        :span_offset, #: usize
+        :span_length #: usize
       )
 
       # An expression of a character class (`nk_class_expr_t`), or the item of
@@ -182,19 +196,21 @@ module Naraku
         expr =
           case node[:type]
           when :char_class then add_exprs(node[:expr], exprs)
-          when :char_type, :char_prop then add_exprs(node, exprs)
+          when :char_type, :char_prop, :char_name then add_exprs(node, exprs)
           else 0
           end
         Node.new(node[:type], 0, node[:type] == :literal ? node[:buf] : ''.b, node[:min] || 0, capture_num,
-                 node[:type] == :back_ref ? node[:resolved_capture_nums] : [],
-                 node[:type] == :char_class && empty_string_in?(node[:expr]), node[:has_depth] || false,
-                 node[:max], node[:assertion_type] || :begin_of_line, expr, node[:is_ignore_case] || false,
-                 node[:case_fold] || CaseFold::DEFAULT, node[:charset_mode] || :compat, node[:string_escapes] || false,
-                 node[:class_sets] || false, node[:allows_newline] || false, node[:quantifier_type] || :greedy)
+                 node[:resolved_capture_nums] || [], node[:type] == :char_class && empty_string_in?(node[:expr]),
+                 node[:has_depth] || false, node[:max], node[:assertion_type] || :begin_of_line, expr,
+                 node[:is_ignore_case] || false, node[:case_fold] || CaseFold::DEFAULT, node[:charset_mode] || :compat,
+                 node[:string_escapes] || false, node[:class_sets] || false, node[:allows_newline] || false,
+                 node[:quantifier_type] || :greedy, node[:is_ascii_only] || false, node[:depth] || 0,
+                 node[:span_offset], node[:span_length])
       end
 
-      # Adds the expression `root` of a class (or a character type or a
-      # property, as an item) to `exprs` in pre-order, and returns its index.
+      # Adds the expression `root` of a class (or a character type, a
+      # property or a name of a character, as an item) to `exprs` in
+      # pre-order, and returns its index.
       #
       # @rbs skip
       def self.add_exprs(root, exprs)

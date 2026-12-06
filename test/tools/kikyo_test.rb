@@ -812,6 +812,31 @@ class KikyoTest < Minitest::Test
     C
   end
 
+  def test_a_new_instance_as_the_value_of_a_method
+    _, c = translate(<<~RUBY)
+      class Counter
+        attr_reader :count #: u32
+
+        #: (u32 count) -> void
+        def initialize(count)
+          @count = count
+        end
+
+        #: (u32 count) -> Counter
+        def self.of(count)
+          Counter.new(count)
+        end
+      end
+    RUBY
+    assert_includes c, <<~C
+      ink_sample_counter_t* counter = (ink_sample_counter_t*)allocated;
+        *counter = (ink_sample_counter_t){0};
+        ink_sample_counter_init(counter, count);
+        *out_result = counter;
+        return NK_SUCCESS;
+    C
+  end
+
   def test_enums_and_structs
     header, c = translate(<<~RUBY, prelude: <<~TYPES)
       Item = Struct.new(

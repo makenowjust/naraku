@@ -24,7 +24,10 @@ A file is listed after those whose classes it has in its instance variables
 - `src/compiler/encoding.c` (written by hand): the functions of the prelude on
   the encoding (see [The prelude](#the-prelude));
 - `include/naraku/internal/assertions.h` (written by hand): `INK_ASSERT` (see
-  [Integers](#integers)).
+  [Integers](#integers));
+- `include/naraku/internal/compile.h` and `src/compiler/tree_of.c` (written by
+  hand): the tree of the compiler made from the tree of the parser of C
+  (`ink_tree_of`, `Tree.of` of the Ruby), with a stack.
 
 After a change to a translated file or to Kikyo, `rake generate`
 writes the C again, and `rake lint:generated` checks that it is up to date.
@@ -565,7 +568,7 @@ takes no block.
 | `c ? a : b`, `if` and `case` as values | `c ? a : b`, or an `if` or a `switch` that assigns the value |
 | `[]`, `[a, b]` (of a type given by its place, also the left of `+`), `Array.new(n, v)`, `a.dup`, `a + b` | `ink_T_array_new` (and `ink_T_array_push` of each element), `ink_T_array_new_filled`, `ink_T_array_dup`, `ink_T_array_concat` |
 | `a[start, length]` | `ink_T_array_slice`, a new array (`start` asserted to be at most the size, where Ruby gives `nil`) |
-| `Klass.new(a, b)` (a translated class) | its struct allocated in the arena and zeroed, then its `initialize` (`ink_K_init(self, a, b)`) on it: a pointer, as the instance is shared |
+| `Klass.new(a, b)` (a translated class; also the value of a method) | its struct allocated in the arena and zeroed, then its `initialize` (`ink_K_init(self, a, b)`) on it: a pointer, as the instance is shared |
 | `{}`, `Set.new` (of a type given by its place) | `ink_K_to_V_map_new`, `ink_T_set_new` |
 | `[a, b]` (a tuple), `Name.new(a, b)` (a Struct or a Data) | `(ink_code_range_t){.first = a, .last = b}` |
 | `t.dup` (a tuple, a Struct) | `t` (a value of C is a copy) |
@@ -643,12 +646,12 @@ have yet, and the modules and the C it depends on.
 |----------------|-------------------|------------|
 | `case_folds.rb` | translated | the encoding (prelude) |
 | `ir.rb` | translated (but `dump`) | — |
-| `tree.rb`, `nullable.rb` | translated | the tree of the parser and the expressions of its classes, flattened (`Tree.of`, in Ruby only for now) |
+| `tree.rb`, `nullable.rb` | translated (`Tree.of` of the Hashes of the parser in Ruby, and of the tree of the parser of C by hand, `ink_tree_of`) | the tree of the parser and the expressions of its classes, flattened |
 | `inlined_calls.rb` | translated | the tree |
 | `recursion_at_same_position.rb` | translated | Nullable, the tree |
 | `names.rb` | translated | the encoding (prelude) |
 | `char_sets.rb` | translated | the tree, Names, CaseFolds, CodeRanges, the encoding (`prop_ranges`) |
-| `class_set.rb` | translated (but `ClassSet.of_node`, which gives the errors to those of the builder) | the tree, Names, CharSets, CaseFolds, the encoding (`string_prop_strings`) |
+| `class_set.rb` | translated | the tree, Names, CharSets, CaseFolds, the encoding (`string_prop_strings`) |
 | `alphabet.rb` | translated (a module, `Alphabet.of`: the class `Alphabet` would be `ink_alphabet_t`, a type of the engine) | IR, the states of the automaton (the operations of the NFA of the engine in the prelude) |
 | `first_bytes.rb` | translated | IR, CaseFolds, the encoding (`scheme`, `ascii_compatible?`) |
 | `lengths.rb` | translated | IR, the encoding (`min_len`, `max_len`, `unfold`, `fold`, `encode_with_status`) |
@@ -699,9 +702,12 @@ The order, from the leaves, with what Kikyo needs for each batch:
    `Tree`; the repetition built for a repetition as its index and its lower
    bound, of which the builder makes the node; `T?` of an Array and of a
    String, `NULL` for `nil`; `any?` of the fields of a tuple; and
-   `pack('C*')`). `Tree.of`
-   flattens the tree of the parser in Ruby; the C of the compiler will
-   flatten that of the parser with a stack.
+   `pack('C*')`). `Tree.of` flattens the Hashes of the parser in Ruby, and
+   `ink_tree_of` (by hand) the tree of the parser of C with a stack, into
+   the same nodes (done: with the spans of the nodes, the levels of the
+   references, `is_ascii_only` of `\b`, the groups of a condition, and the
+   item of a name of a character out of a class, which the builder reads;
+   and `ClassSet.of_node`, whose errors are those of the pattern).
 5. FirstBytes (done: the sets of bits of a fixed width, with the constants
    of them computed by Kikyo; `| & ^ >>` of integers; `a[start, length]`;
    `Klass.new` of a translated class; the singleton methods of the prelude;

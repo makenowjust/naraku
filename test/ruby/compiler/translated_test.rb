@@ -11,8 +11,9 @@ require_relative '../../../rakelib/translated_files'
 # the patterns of the test cases of the specification, the tables of the case
 # folding of the encodings, the names of `\p{...}` and `\N{...}` in them, the
 # sets of characters of the nodes of the patterns and of random classes (by
-# the calls that the compiler makes), the parts of their class sets, the
-# nodes of the trees of the patterns that may match the empty string, the
+# the calls that the compiler makes), the parts of their class sets, the trees
+# of the compiler made from the trees of the parser of C, the nodes of the
+# trees of the patterns that may match the empty string, the
 # calls in them to expand and the first of a recursion at the same position,
 # their rewrites, the IRs of the patterns (by the calls of their methods that
 # the compiler makes), the alphabets of their automata, the first bytes of
@@ -392,6 +393,33 @@ class TranslatedCompilerTest < Minitest::Test
       ruby = [tree.groups, Array.new(tree.nodes.size) { nullable.nullable?(it) }]
       assert_equal ruby, C.nullable(tree), tree.nodes.inspect
     end
+  end
+
+  # The trees of the compiler made in C from the tree of the parser of C
+  # (`ink_tree_of`), and in Ruby from the Hashes of the same tree (`Tree.of`),
+  # of the patterns of the test cases of the specification, of the generator
+  # of the comparison with Kagura, and of random patterns of each node and
+  # each expression of a class.
+  def test_trees_of_the_parser
+    patterns = SpecCases.all.flat_map(&:asserts).filter_map do |assert|
+      pattern = SpecCases::Inputs.pattern_of(assert) { nil }
+      pattern && [pattern.bytes, pattern.encoding, pattern.options]
+    end
+    require_relative '../engine/kagura_diff_test'
+    [EngineKaguraDiffTest::PatternGenerator.new(Random.new(3)),
+     EngineKaguraDiffTest::PatternGenerator.new(Random.new(4), strings: true)].each do |generator|
+      500.times { patterns << [generator.pattern.b, Naraku::Encoding::UTF_8, {}] }
+    end
+    random = Random.new(20_261_206)
+    1500.times do
+      enc = [Naraku::Encoding::UTF_8, Naraku::Encoding::EUC_JP, Naraku::Encoding::US_ASCII].sample(random:)
+      source = Array.new(random.rand(1..4)) { random_tree_item(random, 3) }.join
+      patterns << [source.encode(enc.name).b, enc, random_class_options(random)]
+    rescue EncodingError
+      next
+    end
+    trees = patterns.count { |bytes, enc, options| tree_of_checked?(bytes, enc, options) }
+    assert_operator trees, :>, 2000
   end
 
   # The calls to expand in the trees of the patterns of the test cases of the
@@ -936,6 +964,48 @@ class TranslatedCompilerTest < Minitest::Test
     when 10 then "#{random_class_body(random, depth - 1)}&&#{random_class_body(random, depth - 1)}"
     else "#{random_class_body(random, depth - 1)}#{%w[-- ~~].sample(random:)}#{random_class_body(random, depth - 1)}"
     end
+  end
+
+  # A random node of a pattern, of `depth` levels of groups at most.
+  def random_tree_item(random, depth)
+    inner = -> { Array.new(random.rand(1..3)) { random_tree_item(random, depth - 1) }.join }
+    case random.rand(depth.positive? ? 16 : 8)
+    when 0 then %w[a bc é ß xyz].sample(random:)
+    when 1 then random_class(random, 2)
+    when 2 then %w[\w \W \d \D \s \S \h \H . \R \X \K].sample(random:)
+    when 3 then "\\#{%w[p P].sample(random:)}{#{'^' if random.rand(4).zero?}#{CLASS_PROPS.sample(random:)}}"
+    when 4 then "\\N{#{CLASS_NAMES.sample(random:)}}"
+    when 5 then %w[^ $ \A \z \Z \G \b \B \y \Y].sample(random:)
+    when 6 then ['\1', '\k<n>', '\k<n+1>', '\k<1-1>', '\2', '\g<1>', '\g<n>', '\g<0>'].sample(random:)
+    when 7 then '(?a:\b\w)'
+    when 8 then "(#{inner.call})"
+    when 9 then "(?<n>#{inner.call})"
+    when 10 then "(?#{%w[= ! <= <! > ~ i: m: -i: : a:].sample(random:)}#{inner.call})"
+    when 11 then "(?:#{inner.call})#{['*', '+', '?', '{2}', '{1,3}', '{2,}', '*?', '++', '{,4}'].sample(random:)}"
+    when 12 then "(?(#{%w[1 <n> <n+0> 2].sample(random:)})#{inner.call}#{"|#{inner.call}" if random.rand(2).zero?})"
+    when 13 then "#{inner.call}|#{inner.call}"
+    else inner.call
+    end
+  end
+
+  # Compares the tree of the compiler of a pattern made in C with the one
+  # made in Ruby (or the errors of parsing it), and returns whether it has a
+  # tree.
+  def tree_of_checked?(bytes, enc, options)
+    begin
+      root = Naraku::Parser.new(enc, bytes, **options).parse
+    rescue Naraku::ParseError => e
+      error = assert_raises(Naraku::ParseError) { C.tree_of(Naraku::Parser.new(enc, bytes, **options)) }
+      assert_equal [e.error_code, e.offset, e.length], [error.error_code, error.offset, error.length]
+      return false
+    end
+    tree, = Tree.of(root)
+    nodes = tree.nodes.map do |node|
+      node.to_a.map { it.is_a?(Naraku::CaseFold) ? it.to_ext : it }.tap { it[2] = it[2].b }
+    end
+    exprs = tree.exprs.map { it.to_a.tap { |fields| fields[7] = fields[7].b } }
+    assert_equal [nodes, exprs], C.tree_of(Naraku::Parser.new(enc, bytes, **options)), bytes.inspect
+    true
   end
 
   # Random options of the parser for the random classes.

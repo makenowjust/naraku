@@ -28,7 +28,7 @@
 # - NARAKU_ENGINE_SOURCES: the matching (naraku/internal/engine.h), on the
 #   common sources.
 # - NARAKU_COMPILER_SOURCES: the compiler (naraku/internal/compiler.h), on
-#   the common sources.
+#   the common sources and the sources of the parser.
 # - NARAKU_INIT_ENCODINGS: the encodings that point to the data of the common
 #   sources (the Unicode charsets, and the compat charset of ASCII and its
 #   case mapping of strings), which may be in another library: under
@@ -161,7 +161,8 @@ NARAKU_COMPILER_SOURCES = \
 	src/compiler/generated/recursion_at_same_position.c \
 	src/compiler/generated/tree.c \
 	src/compiler/generated/tree_rewrites.c \
-	src/compiler/runtime.c
+	src/compiler/runtime.c \
+	src/compiler/tree_of.c
 
 NARAKU_INIT_ENCODINGS = \
 	ascii_8bit \

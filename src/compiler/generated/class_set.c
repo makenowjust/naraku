@@ -84,6 +84,43 @@ static nk_error_t ink_class_set_reader_chars_of(
   ink_u32_array_t** out_result
 );
 
+nk_error_t ink_class_set_of_node(
+  ink_compiler_t* compiler,
+  ink_tree_t* tree,
+  size_t i,
+  const nk_encoding_t* enc,
+  ink_names_t* names,
+  ink_char_sets_t* char_sets,
+  ink_case_folds_t* folds,
+  ink_class_set_t** out_result
+) {
+  nk_error_t err;
+  void* allocated = NULL;
+  err = ink_compiler_alloc(compiler, sizeof(ink_class_set_reader_t), &allocated);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  ink_class_set_reader_t* reader = (ink_class_set_reader_t*)allocated;
+  *reader = (ink_class_set_reader_t){0};
+  err = ink_class_set_reader_init(compiler, reader, tree, i, enc, names, char_sets, folds);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  void* allocated_2 = NULL;
+  err = ink_compiler_alloc(compiler, sizeof(ink_class_set_t), &allocated_2);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  ink_class_set_t* class_set = (ink_class_set_t*)allocated_2;
+  *class_set = (ink_class_set_t){0};
+  err = ink_class_set_init(compiler, class_set, reader->nodes, reader->keys, reader->fold_classes, reader->ignore_case);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_result = class_set;
+  return NK_SUCCESS;
+}
+
 nk_error_t ink_class_set_init(
   ink_compiler_t* compiler,
   ink_class_set_t* self,

@@ -68,14 +68,13 @@ module Naraku
       attr_reader :sequences #: Array[Array[u32]]
 
       # The set of a node (a character class, or a property out of a class:
-      # the node `i` of `tree`).
+      # the node `i` of `tree`). An error of the pattern in it is a
+      # `PatternError`.
       #
-      # @rbs skip
-      def self.of_node(tree, i, enc, names, char_sets, folds, errors)
+      #: (Tree tree, usize i, Encoding enc, Names names, CharSets char_sets, CaseFolds folds) -> ClassSet
+      def self.of_node(tree, i, enc, names, char_sets, folds)
         reader = Reader.new(tree, i, enc, names, char_sets, folds)
-        new(reader.nodes, reader.keys, reader.fold_classes, reader.ignore_case)
-      rescue PatternError => e
-        errors.raise_at(e.code, e.offset, e.length)
+        ClassSet.new(reader.nodes, reader.keys, reader.fold_classes, reader.ignore_case)
       end
 
       # The set of the expression `nodes` (with the keys of its strings, and of

@@ -76,6 +76,14 @@ static parser_data_t* parser_get(VALUE obj) {
   return data;
 }
 
+// Frees the parser of `data`, as `parser_free` does.
+static void parser_release(parser_data_t* data) {
+  nk_parser_free(&data->parser);
+  data->state = PARSER_FREED;
+  xfree(data->pattern);
+  data->pattern = NULL;
+}
+
 // ----------------------------------------------------------------------------
 // `Naraku::C::Node`: an `nk_node_t` in the arena of its parser
 // ----------------------------------------------------------------------------
@@ -219,11 +227,7 @@ static VALUE c_parser_execution_settings(VALUE self, VALUE parser) {
 }
 
 static VALUE c_parser_free(VALUE self, VALUE parser) {
-  parser_data_t* data = parser_get(parser);
-  nk_parser_free(&data->parser);
-  data->state = PARSER_FREED;
-  xfree(data->pattern);
-  data->pattern = NULL;
+  parser_release(parser_get(parser));
   return Qnil;
 }
 
@@ -319,6 +323,55 @@ static VALUE c_parser_t(VALUE self, VALUE parser) {
   SET(h, "error_bytes_end", pattern_offset(p, p->error_bytes_end));
   RB_GC_GUARD(parser);
   return h;
+}
+
+// ----------------------------------------------------------------------------
+// The tree of C, for the compiler in C
+// ----------------------------------------------------------------------------
+
+typedef struct {
+  parser_data_t* data;
+  const nk_node_t* root;
+  VALUE (*fn)(const nk_parser_t* parser, const nk_node_t* root, VALUE arg);
+  VALUE arg;
+} with_c_tree_t;
+
+static VALUE with_c_tree_body(VALUE arg) {
+  with_c_tree_t* call = (with_c_tree_t*)arg;
+  return call->fn(&call->data->parser, call->root, call->arg);
+}
+
+static VALUE with_c_tree_release(VALUE arg) {
+  parser_release(((with_c_tree_t*)arg)->data);
+  return Qnil;
+}
+
+VALUE naraku_parser_with_c_tree(
+  VALUE self,
+  VALUE (*fn)(const nk_parser_t* parser, const nk_node_t* root, VALUE arg),
+  VALUE arg
+) {
+  parser_data_t* data = parser_get(self);
+  if (data->parsed) {
+    rb_raise(rb_eArgError, "the pattern is already parsed");
+  }
+  data->parsed = true;
+  nk_node_t* node = NULL;
+  nk_error_t err = nk_parser_parse(&data->parser, &node);
+  if (err == NK_SUCCESS && node != NULL) {
+    err = nk_parser_postprocess(&data->parser, node);
+  }
+  if (err == NK_SUCCESS && node == NULL) {
+    err = NK_ERR_INTERNAL_ERROR;
+  }
+  if (err != NK_SUCCESS) {
+    // The error of `Naraku::Parser#parse`, at the place of the error.
+    VALUE error = rb_funcall(self, rb_intern("parse_error"), 2, INT2FIX(err), c_parser_t(Qnil, self));
+    parser_release(data);
+    rb_exc_raise(error);
+  }
+  with_c_tree_t call = {.data = data, .root = node, .fn = fn, .arg = arg};
+  return rb_ensure(with_c_tree_body, (VALUE)&call, with_c_tree_release, (VALUE)&call);
 }
 
 // ----------------------------------------------------------------------------

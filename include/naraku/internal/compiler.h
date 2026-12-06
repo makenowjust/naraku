@@ -518,7 +518,7 @@ typedef struct {
   // The number of a capture, or of the group that a call reads (0 for
   // the whole pattern).
   uint32_t capture_num;
-  // The groups that a back reference reads.
+  // The groups that a back reference or a condition reads.
   ink_u32_array_t* capture_nums;
   // Whether the set of a character class has the empty string (`\q{}`
   // under `(*string_escapes)`).
@@ -530,8 +530,8 @@ typedef struct {
   uint64_t upper_bound;
   // The type of an assertion (`:begin_of_line` for the other nodes).
   nk_assertion_type_t assertion_type;
-  // The index of the expression of a character class, a character type
-  // or a property (in `exprs`).
+  // The index of the expression of a character class, a character type,
+  // a property or a name of a character (in `exprs`).
   size_t expr;
   // How a node that reads characters reads them: under `i`, by a case
   // folding, in the charset of a mode.
@@ -546,6 +546,15 @@ typedef struct {
   bool allows_newline;
   // The kind of a quantifier: greedy, reluctant or possessive.
   nk_quantifier_type_t quantifier_type;
+  // Whether `\b` and `\B` (and a character type) read the word
+  // characters of ASCII only (under `a`).
+  bool is_ascii_only;
+  // The level of a back reference or a condition with one
+  // (`has_depth`), 0 for the other nodes.
+  int32_t depth;
+  // The span of the node in the pattern.
+  size_t span_offset;
+  size_t span_length;
 } ink_tree_node_t;
 
 /**
@@ -2990,7 +2999,12 @@ typedef struct {
  * names), and a range of its two ends (a code, or the name of `\N{...}`).
  * A node that reads one character of a set has the index of its
  * expression: that of a class, or, for a character type and a property out
- * of a class, the item of its own.
+ * of a class, the item of its own; and so has a name of a character out of
+ * a class (`\N{...}`), whose item has the name.
+ *
+ * `Tree.of` flattens the tree of the parser as the Ruby has it (Hashes),
+ * and the C flattens the tree of the parser of C (`nk_node_t`,
+ * `ink_tree_of` of src/compiler/tree_of.c) into the same nodes.
  */
 typedef struct {
   // The nodes, in pre-order: the root is the first.
@@ -9252,6 +9266,22 @@ nk_error_t ink_char_sets_ignore_case(
   ink_tree_t* tree,
   size_t i,
   ink_char_sets_char_set_t* out_result
+);
+
+/**
+ * The set of a node (a character class, or a property out of a class:
+ * the node `i` of `tree`). An error of the pattern in it is a
+ * `PatternError`.
+ */
+nk_error_t ink_class_set_of_node(
+  ink_compiler_t* compiler,
+  ink_tree_t* tree,
+  size_t i,
+  const nk_encoding_t* enc,
+  ink_names_t* names,
+  ink_char_sets_t* char_sets,
+  ink_case_folds_t* folds,
+  ink_class_set_t** out_result
 );
 
 /**

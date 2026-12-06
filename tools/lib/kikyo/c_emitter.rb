@@ -584,7 +584,7 @@ module Kikyo
         return @out.statement('return ', value(ir.value), ';')
       end
       if ir.value && fallible_ir?(ir.value) && !ir.value.is_a?(IR::SortedCopy) && !ir.value.is_a?(IR::MapCache) &&
-         !ir.value.is_a?(IR::ArrayLiteral)
+         !ir.value.is_a?(IR::ArrayLiteral) && !ir.value.is_a?(IR::NewInstance)
         # The value of a call that may fail is the result of the function.
         return @out.statement('return ', fallible_call(ir.value, text('out_result')), ';')
       end
