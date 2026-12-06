@@ -798,7 +798,9 @@ module Naraku
       # With the optimizations, the branches next to each other that read one
       # character each are one branch that reads a character of their sets:
       # those that read the character end at the same position, and set no
-      # group, so the later ones fail where the first one failed.
+      # group, so the later ones fail where the first one failed. The union
+      # is of the ranges of all the branches at once: one by one, each would
+      # copy those before it.
       #
       #: (usize i) -> void
       def build_alt(i)
@@ -810,16 +812,16 @@ module Naraku
           run_end = k + 1
           union = [] #: Array[code_range]
           unless set.nil?
-            union = set
+            set.each { union << it }
             while run_end < children.size
               next_set = @rewrites.one_char_set(children[run_end])
               break if next_set.nil?
 
-              union = CodeRanges.union(union, next_set)
+              next_set.each { union << it }
               run_end += 1
             end
           end
-          ways << (run_end == k + 1 ? Build.new(children[k]) : ReadSet.new(union))
+          ways << (run_end == k + 1 ? Build.new(children[k]) : ReadSet.new(CodeRanges.normalize(union)))
           k = run_end
         end
         push_ways(ways)

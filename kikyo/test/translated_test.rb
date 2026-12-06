@@ -445,6 +445,28 @@ class TranslatedCompilerTest < Minitest::Test
     assert_operator builds[:error], :>, 200, builds.inspect
   end
 
+  # The IR of the Builder in C and in Ruby of choices of many branches that
+  # read a character each, which are one branch of their union: ranges in no
+  # order, next to each other and overlapping, codes under `i`, and runs
+  # between other branches.
+  def test_builds_of_choices_of_characters
+    enc = Naraku::Encoding::UTF_8
+    ranges = Array.new(300) do |i|
+      first = 0x100 + (3 * ((7 * i) % 300))
+      format('[\\x{%X}-\\x{%X}]', first, first + (i.even? ? 2 : 4))
+    end
+    codes = Array.new(300) { format('\\x{%X}', 0x41 + ((11 * it) % 300)) }
+    sources = [ranges.join('|'), codes.join('|'), "(?i)#{codes.join('|')}", "(?:#{ranges.join('|')})+",
+               "#{codes.first(100).join('|')}|ab|#{ranges.first(100).join('|')}|(c)|#{codes.last(100).join('|')}"]
+    sources.each do |source|
+      parser = Naraku::Parser.new(enc, source.b)
+      tree, = Tree.of(parser.parse)
+      [true, false].each do |optimize|
+        assert_equal :ir, check_build([source.b, enc, {}], tree, parser.num_capture_groups, optimize)
+      end
+    end
+  end
+
   # The arguments of `Naraku::Program.new` (but the encoding) that the
   # compiler in C (with the program of them, which checks them) and the
   # compiler in Ruby lower (`Naraku::Compiler#lower`), with the optimizations

@@ -2260,7 +2260,9 @@ static nk_error_t ink_builder_build_concat(ink_compiler_t* compiler, ink_builder
  * With the optimizations, the branches next to each other that read one
  * character each are one branch that reads a character of their sets:
  * those that read the character end at the same position, and set no
- * group, so the later ones fail where the first one failed.
+ * group, so the later ones fail where the first one failed. The union
+ * is of the ranges of all the branches at once: one by one, each would
+ * copy those before it.
  */
 static nk_error_t ink_builder_build_alt(ink_compiler_t* compiler, ink_builder_t* self, size_t i) {
   nk_error_t err;
@@ -2293,7 +2295,13 @@ static nk_error_t ink_builder_build_alt(ink_compiler_t* compiler, ink_builder_t*
       return err;
     }
     if (set != NULL) {
-      union_ = set;
+      for (size_t j = 0; j < set->len; j++) {
+        ink_code_range_t item = set->items[j];
+        err = ink_code_range_array_push(compiler, union_, item);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+      }
       while (run_end < children->len) {
         ink_code_range_array_t* next_set;
         err = ink_tree_rewrites_one_char_set(compiler, self->rewrites, children->items[run_end], &next_set);
@@ -2303,9 +2311,12 @@ static nk_error_t ink_builder_build_alt(ink_compiler_t* compiler, ink_builder_t*
         if (next_set == NULL) {
           break;
         }
-        err = ink_code_ranges_union(compiler, union_, next_set, &union_);
-        if (err != NK_SUCCESS) {
-          return err;
+        for (size_t j = 0; j < next_set->len; j++) {
+          ink_code_range_t item = next_set->items[j];
+          err = ink_code_range_array_push(compiler, union_, item);
+          if (err != NK_SUCCESS) {
+            return err;
+          }
         }
         INK_ASSERT(run_end <= SIZE_MAX - 1);
         run_end += 1;
@@ -2316,7 +2327,12 @@ static nk_error_t ink_builder_build_alt(ink_compiler_t* compiler, ink_builder_t*
     if (run_end == k + 1) {
       value = (ink_builder_task_t){.tag = INK_BUILDER_TASK_BUILD, .as.build.node = children->items[k]};
     } else {
-      value = (ink_builder_task_t){.tag = INK_BUILDER_TASK_READ_SET, .as.read_set.ranges = union_};
+      ink_code_range_array_t* normalize;
+      err = ink_code_ranges_normalize(compiler, union_, &normalize);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+      value = (ink_builder_task_t){.tag = INK_BUILDER_TASK_READ_SET, .as.read_set.ranges = normalize};
     }
     err = ink_builder_task_array_push(compiler, ways, value);
     if (err != NK_SUCCESS) {
