@@ -244,10 +244,10 @@ module Naraku
     # ASCII-8BIT String), the code of the error (`Naraku::ErrorCode`, 0 for
     # none; e.g. `INVALID_BYTE_SEQUENCE` at `read`, or `UNSUPPORTED_ENCODING`
     # for an encoding without the normalization in the mode), whether some
-    # character was changed, and whether the first piece did not fit in the
-    # output. `cap` is the capacity of the output; `nil` (the default) takes
-    # the bound of `nk_encoding_normalize_bound` for the input, which is enough
-    # for the whole input.
+    # character of the read bytes was changed, and whether the first piece did
+    # not fit in the output. `cap` is the capacity of the output; `nil` (the
+    # default) takes the bound of `nk_encoding_normalize_bound` for the input,
+    # which is enough for the whole input.
     def normalize(form, bytes, cap: nil, mode: :compat)
       _normalize(NORMALIZATION_FORMS.fetch(form), bytes, cap, MODES.fetch(mode))
     end

@@ -910,7 +910,8 @@ The result of `nk_encoding_case_map`.
   (nothing is read or written; `nk_encoding_case_map_bound` of the
   character's length is enough). It is not an error: the caller grows the
   output and calls again.
-- `modified`: Whether some character was changed.
+- `modified`: Whether some character of the read bytes was changed (a character that
+  is not read, as its mapping does not fit, is not counted).
 
 ## `nk_case_map_state_t`
 
@@ -1055,7 +1056,8 @@ The result of `nk_encoding_normalize`.
   in the output (nothing is read or written; `nk_encoding_normalize_bound`
   of the input is enough). It is not an error: the caller grows the output
   and calls again.
-- `modified`: Whether some character was changed.
+- `modified`: Whether some character of the read bytes was changed (a piece that is
+  not read, as its normalization does not fit, is not counted).
 
 ## `nk_encoding_normalize`
 
