@@ -4,111 +4,110 @@
 
 A class, defined in `ext/naraku/prism.c`.
 
-An encoding for prism (an [`nk_prism_encoding_t`](../../../c/naraku_prism.md#nk_prism_encoding_t)), which
-`Naraku::C.prism_parse_regexp` takes: the ones of Naraku
-(`naraku/prism_encodings.h`) are its constants.
+[`nk_prism_encoding_t`](../../../c/naraku_prism.md#nk_prism_encoding_t)
 
 ## Constants
 
-### The constants of `define_prism_encoding` (90 constants)
+- `ASCII_8BIT`: [`nk_prism_encoding_ascii_8bit`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `BIG5`: [`nk_prism_encoding_big5`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `BIG5_HKSCS`: [`nk_prism_encoding_big5_hkscs`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `BIG5_UAO`: [`nk_prism_encoding_big5_uao`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `CESU_8`: [`nk_prism_encoding_cesu_8`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `CP51932`: [`nk_prism_encoding_cp51932`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `CP850`: [`nk_prism_encoding_cp850`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `CP852`: [`nk_prism_encoding_cp852`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `CP855`: [`nk_prism_encoding_cp855`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `CP949`: [`nk_prism_encoding_cp949`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `CP950`: [`nk_prism_encoding_cp950`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `CP951`: [`nk_prism_encoding_cp951`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `EMACS_MULE`: [`nk_prism_encoding_emacs_mule`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `EUCJP_MS`: [`nk_prism_encoding_eucjp_ms`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `EUC_JIS_2004`: [`nk_prism_encoding_euc_jis_2004`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `EUC_JP`: [`nk_prism_encoding_euc_jp`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `EUC_KR`: [`nk_prism_encoding_euc_kr`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `EUC_TW`: [`nk_prism_encoding_euc_tw`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `GB12345`: [`nk_prism_encoding_gb12345`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `GB18030`: [`nk_prism_encoding_gb18030`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `GB1988`: [`nk_prism_encoding_gb1988`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `GB2312`: [`nk_prism_encoding_gb2312`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `GBK`: [`nk_prism_encoding_gbk`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `IBM437`: [`nk_prism_encoding_ibm437`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `IBM720`: [`nk_prism_encoding_ibm720`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `IBM737`: [`nk_prism_encoding_ibm737`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `IBM775`: [`nk_prism_encoding_ibm775`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `KOI8_R`: [`nk_prism_encoding_koi8_r`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `KOI8_U`: [`nk_prism_encoding_koi8_u`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `SHIFT_JIS`: [`nk_prism_encoding_shift_jis`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `SJIS_DOCOMO`: [`nk_prism_encoding_sjis_docomo`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `SJIS_KDDI`: [`nk_prism_encoding_sjis_kddi`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `SJIS_SOFTBANK`: [`nk_prism_encoding_sjis_softbank`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `STATELESS_ISO_2022_JP`: [`nk_prism_encoding_stateless_iso_2022_jp`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `STATELESS_ISO_2022_JP_KDDI`: [`nk_prism_encoding_stateless_iso_2022_jp_kddi`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `TIS_620`: [`nk_prism_encoding_tis_620`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `US_ASCII`: [`nk_prism_encoding_us_ascii`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `UTF8_DOCOMO`: [`nk_prism_encoding_utf8_docomo`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `UTF8_KDDI`: [`nk_prism_encoding_utf8_kddi`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `UTF8_MAC`: [`nk_prism_encoding_utf8_mac`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `UTF8_SOFTBANK`: [`nk_prism_encoding_utf8_softbank`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `UTF_8`: [`nk_prism_encoding_utf_8`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
 
-```c
-define_prism_encoding("ASCII_8BIT", &nk_prism_encoding_ascii_8bit);
-define_prism_encoding("US_ASCII", &nk_prism_encoding_us_ascii);
-define_prism_encoding("UTF_8", &nk_prism_encoding_utf_8);
-define_prism_encoding("ISO_8859_1", &nk_prism_encoding_iso_8859_1);
-define_prism_encoding("SHIFT_JIS", &nk_prism_encoding_shift_jis);
-define_prism_encoding("EUC_JP", &nk_prism_encoding_euc_jp);
-define_prism_encoding("WINDOWS_31J", &nk_prism_encoding_windows_31j);
-define_prism_encoding("SJIS_DOCOMO", &nk_prism_encoding_sjis_docomo);
-define_prism_encoding("SJIS_KDDI", &nk_prism_encoding_sjis_kddi);
-define_prism_encoding("SJIS_SOFTBANK", &nk_prism_encoding_sjis_softbank);
-define_prism_encoding("CP51932", &nk_prism_encoding_cp51932);
-define_prism_encoding("EUCJP_MS", &nk_prism_encoding_eucjp_ms);
-define_prism_encoding("EUC_JIS_2004", &nk_prism_encoding_euc_jis_2004);
-define_prism_encoding("CESU_8", &nk_prism_encoding_cesu_8);
-define_prism_encoding("UTF8_MAC", &nk_prism_encoding_utf8_mac);
-define_prism_encoding("UTF8_DOCOMO", &nk_prism_encoding_utf8_docomo);
-define_prism_encoding("UTF8_KDDI", &nk_prism_encoding_utf8_kddi);
-define_prism_encoding("UTF8_SOFTBANK", &nk_prism_encoding_utf8_softbank);
-define_prism_encoding("EUC_KR", &nk_prism_encoding_euc_kr);
-define_prism_encoding("CP949", &nk_prism_encoding_cp949);
-define_prism_encoding("GB2312", &nk_prism_encoding_gb2312);
-define_prism_encoding("GB12345", &nk_prism_encoding_gb12345);
-define_prism_encoding("GBK", &nk_prism_encoding_gbk);
-define_prism_encoding("GB18030", &nk_prism_encoding_gb18030);
-define_prism_encoding("ISO_8859_2", &nk_prism_encoding_iso_8859_2);
-define_prism_encoding("ISO_8859_3", &nk_prism_encoding_iso_8859_3);
-define_prism_encoding("ISO_8859_4", &nk_prism_encoding_iso_8859_4);
-define_prism_encoding("ISO_8859_5", &nk_prism_encoding_iso_8859_5);
-define_prism_encoding("ISO_8859_6", &nk_prism_encoding_iso_8859_6);
-define_prism_encoding("ISO_8859_7", &nk_prism_encoding_iso_8859_7);
-define_prism_encoding("ISO_8859_8", &nk_prism_encoding_iso_8859_8);
-define_prism_encoding("ISO_8859_9", &nk_prism_encoding_iso_8859_9);
-define_prism_encoding("ISO_8859_10", &nk_prism_encoding_iso_8859_10);
-define_prism_encoding("ISO_8859_11", &nk_prism_encoding_iso_8859_11);
-define_prism_encoding("ISO_8859_13", &nk_prism_encoding_iso_8859_13);
-define_prism_encoding("ISO_8859_14", &nk_prism_encoding_iso_8859_14);
-define_prism_encoding("ISO_8859_15", &nk_prism_encoding_iso_8859_15);
-define_prism_encoding("ISO_8859_16", &nk_prism_encoding_iso_8859_16);
-define_prism_encoding("WINDOWS_1250", &nk_prism_encoding_windows_1250);
-define_prism_encoding("WINDOWS_1251", &nk_prism_encoding_windows_1251);
-define_prism_encoding("WINDOWS_1252", &nk_prism_encoding_windows_1252);
-define_prism_encoding("WINDOWS_1253", &nk_prism_encoding_windows_1253);
-define_prism_encoding("WINDOWS_1254", &nk_prism_encoding_windows_1254);
-define_prism_encoding("WINDOWS_1255", &nk_prism_encoding_windows_1255);
-define_prism_encoding("WINDOWS_1256", &nk_prism_encoding_windows_1256);
-define_prism_encoding("WINDOWS_1257", &nk_prism_encoding_windows_1257);
-define_prism_encoding("WINDOWS_1258", &nk_prism_encoding_windows_1258);
-define_prism_encoding("WINDOWS_874", &nk_prism_encoding_windows_874);
-define_prism_encoding("KOI8_R", &nk_prism_encoding_koi8_r);
-define_prism_encoding("KOI8_U", &nk_prism_encoding_koi8_u);
-define_prism_encoding("TIS_620", &nk_prism_encoding_tis_620);
-define_prism_encoding("IBM437", &nk_prism_encoding_ibm437);
-define_prism_encoding("IBM720", &nk_prism_encoding_ibm720);
-define_prism_encoding("IBM737", &nk_prism_encoding_ibm737);
-define_prism_encoding("IBM775", &nk_prism_encoding_ibm775);
-define_prism_encoding("CP850", &nk_prism_encoding_cp850);
-define_prism_encoding("IBM852", &nk_prism_encoding_ibm852);
-define_prism_encoding("CP852", &nk_prism_encoding_cp852);
-define_prism_encoding("IBM855", &nk_prism_encoding_ibm855);
-define_prism_encoding("CP855", &nk_prism_encoding_cp855);
-define_prism_encoding("IBM857", &nk_prism_encoding_ibm857);
-define_prism_encoding("IBM860", &nk_prism_encoding_ibm860);
-define_prism_encoding("IBM861", &nk_prism_encoding_ibm861);
-define_prism_encoding("IBM862", &nk_prism_encoding_ibm862);
-define_prism_encoding("IBM863", &nk_prism_encoding_ibm863);
-define_prism_encoding("IBM864", &nk_prism_encoding_ibm864);
-define_prism_encoding("IBM865", &nk_prism_encoding_ibm865);
-define_prism_encoding("IBM866", &nk_prism_encoding_ibm866);
-define_prism_encoding("IBM869", &nk_prism_encoding_ibm869);
-define_prism_encoding("MAC_CENT_EURO", &nk_prism_encoding_mac_cent_euro);
-define_prism_encoding("MAC_CROATIAN", &nk_prism_encoding_mac_croatian);
-define_prism_encoding("MAC_CYRILLIC", &nk_prism_encoding_mac_cyrillic);
-define_prism_encoding("MAC_GREEK", &nk_prism_encoding_mac_greek);
-define_prism_encoding("MAC_ICELAND", &nk_prism_encoding_mac_iceland);
-define_prism_encoding("MAC_ROMAN", &nk_prism_encoding_mac_roman);
-define_prism_encoding("MAC_ROMANIA", &nk_prism_encoding_mac_romania);
-define_prism_encoding("MAC_THAI", &nk_prism_encoding_mac_thai);
-define_prism_encoding("MAC_TURKISH", &nk_prism_encoding_mac_turkish);
-define_prism_encoding("MAC_UKRAINE", &nk_prism_encoding_mac_ukraine);
-define_prism_encoding("GB1988", &nk_prism_encoding_gb1988);
-define_prism_encoding("MAC_JAPANESE", &nk_prism_encoding_mac_japanese);
-define_prism_encoding("EMACS_MULE", &nk_prism_encoding_emacs_mule);
-define_prism_encoding("STATELESS_ISO_2022_JP", &nk_prism_encoding_stateless_iso_2022_jp);
-define_prism_encoding("STATELESS_ISO_2022_JP_KDDI", &nk_prism_encoding_stateless_iso_2022_jp_kddi);
-define_prism_encoding("BIG5", &nk_prism_encoding_big5);
-define_prism_encoding("CP950", &nk_prism_encoding_cp950);
-define_prism_encoding("BIG5_HKSCS", &nk_prism_encoding_big5_hkscs);
-define_prism_encoding("CP951", &nk_prism_encoding_cp951);
-define_prism_encoding("BIG5_UAO", &nk_prism_encoding_big5_uao);
-define_prism_encoding("EUC_TW", &nk_prism_encoding_euc_tw);
-```
+### `IBM8*` (11 constants)
 
-Defines the encoding for prism `enc` (`nk_prism_encoding_NAME`) as the
-constant `const_name` of `Naraku::C::PrismEncoding`, the name of the
-constant of [`Naraku::C::Encoding`](Encoding.md) of the encoding of the same name
-(`nk_encoding_NAME`).
+- `IBM852`: [`nk_prism_encoding_ibm852`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `IBM855`: [`nk_prism_encoding_ibm855`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `IBM857`: [`nk_prism_encoding_ibm857`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `IBM860`: [`nk_prism_encoding_ibm860`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `IBM861`: [`nk_prism_encoding_ibm861`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `IBM862`: [`nk_prism_encoding_ibm862`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `IBM863`: [`nk_prism_encoding_ibm863`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `IBM864`: [`nk_prism_encoding_ibm864`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `IBM865`: [`nk_prism_encoding_ibm865`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `IBM866`: [`nk_prism_encoding_ibm866`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `IBM869`: [`nk_prism_encoding_ibm869`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
 
-Defined in `ext/naraku/prism.c` (`define_prism_encoding`).
+### `ISO_8859_*` (15 constants)
+
+- `ISO_8859_1`: [`nk_prism_encoding_iso_8859_1`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `ISO_8859_10`: [`nk_prism_encoding_iso_8859_10`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `ISO_8859_11`: [`nk_prism_encoding_iso_8859_11`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `ISO_8859_13`: [`nk_prism_encoding_iso_8859_13`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `ISO_8859_14`: [`nk_prism_encoding_iso_8859_14`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `ISO_8859_15`: [`nk_prism_encoding_iso_8859_15`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `ISO_8859_16`: [`nk_prism_encoding_iso_8859_16`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `ISO_8859_2`: [`nk_prism_encoding_iso_8859_2`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `ISO_8859_3`: [`nk_prism_encoding_iso_8859_3`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `ISO_8859_4`: [`nk_prism_encoding_iso_8859_4`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `ISO_8859_5`: [`nk_prism_encoding_iso_8859_5`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `ISO_8859_6`: [`nk_prism_encoding_iso_8859_6`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `ISO_8859_7`: [`nk_prism_encoding_iso_8859_7`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `ISO_8859_8`: [`nk_prism_encoding_iso_8859_8`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `ISO_8859_9`: [`nk_prism_encoding_iso_8859_9`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+
+### `MAC_*` (11 constants)
+
+- `MAC_CENT_EURO`: [`nk_prism_encoding_mac_cent_euro`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `MAC_CROATIAN`: [`nk_prism_encoding_mac_croatian`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `MAC_CYRILLIC`: [`nk_prism_encoding_mac_cyrillic`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `MAC_GREEK`: [`nk_prism_encoding_mac_greek`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `MAC_ICELAND`: [`nk_prism_encoding_mac_iceland`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `MAC_JAPANESE`: [`nk_prism_encoding_mac_japanese`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `MAC_ROMAN`: [`nk_prism_encoding_mac_roman`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `MAC_ROMANIA`: [`nk_prism_encoding_mac_romania`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `MAC_THAI`: [`nk_prism_encoding_mac_thai`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `MAC_TURKISH`: [`nk_prism_encoding_mac_turkish`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `MAC_UKRAINE`: [`nk_prism_encoding_mac_ukraine`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+
+### `WINDOWS_*` (11 constants)
+
+- `WINDOWS_1250`: [`nk_prism_encoding_windows_1250`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `WINDOWS_1251`: [`nk_prism_encoding_windows_1251`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `WINDOWS_1252`: [`nk_prism_encoding_windows_1252`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `WINDOWS_1253`: [`nk_prism_encoding_windows_1253`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `WINDOWS_1254`: [`nk_prism_encoding_windows_1254`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `WINDOWS_1255`: [`nk_prism_encoding_windows_1255`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `WINDOWS_1256`: [`nk_prism_encoding_windows_1256`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `WINDOWS_1257`: [`nk_prism_encoding_windows_1257`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `WINDOWS_1258`: [`nk_prism_encoding_windows_1258`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `WINDOWS_31J`: [`nk_prism_encoding_windows_31j`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
+- `WINDOWS_874`: [`nk_prism_encoding_windows_874`](../../../c/naraku/prism_encodings.md#nk_prism_encoding_)
 

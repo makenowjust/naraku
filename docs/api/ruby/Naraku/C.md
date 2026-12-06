@@ -4,48 +4,6 @@
 
 A module, defined in `ext/naraku/encoding.c`, `ext/naraku/error.c`, `ext/naraku/limits.c`, `ext/naraku/match_options.c`, `ext/naraku/prism.c`, `ext/naraku/scheme.c` and `ext/naraku/syntax.c`.
 
-The C API of Naraku as it is, function by function: `Naraku::C.NAME` is
-the function `nk_NAME` of the public headers ([`include/naraku.h`](../../c/naraku.md),
-[`include/naraku_prism.h`](../../c/naraku_prism.md)), and the constant `Naraku::C::NAME` is the
-constant or the enumerator `NK_NAME`. It is not the API for the users of
-the extension, who use `Naraku.parse`, [`Naraku::Encoding`](Encoding.md) and the
-others: these are written in Ruby by the functions of this module. Not
-every function of the C API has its function here yet.
-
-A function takes the arguments of the function in C in the same order, as
-plain values, and returns what the function in C returns:
-
-- An integer, a value of an enumeration and a set of bits are an Integer,
-  and a `bool` is `true` or `false`.
-- Bytes (a pointer and a length, or two pointers) are one String, whose
-  encoding is ignored.
-- A struct is a Hash by the names of its fields, with all of them, and an
-  array (a pointer and a length) is an Array.
-- Data of C that lives over the calls is an object of a class of this
-  module that holds it: an [`nk_encoding_t`](../../c/naraku/encoding.md#nk_encoding_t) is a [`Naraku::C::Encoding`](C/Encoding.md),
-  an [`nk_parser_t`](../../c/naraku/syntax.md#nk_parser_t) a [`Naraku::C::Parser`](C/Parser.md), an [`nk_head_cache_t`](../../c/naraku/scheme.md#nk_head_cache_t) a
-  [`Naraku::C::HeadCache`](C/HeadCache.md), an [`nk_prop_cache_t`](../../c/naraku/encoding.md#nk_prop_cache_t) a [`Naraku::C::PropCache`](C/PropCache.md),
-  an [`nk_node_t`](../../c/naraku/syntax.md#nk_node_t) in the arena of its parser a [`Naraku::C::Node`](C/Node.md), and an
-  [`nk_prism_encoding_t`](../../c/naraku_prism.md#nk_prism_encoding_t) a [`Naraku::C::PrismEncoding`](C/PrismEncoding.md). The functions take
-  and return the objects of these classes only (not the ones of the API,
-  as a [`Naraku::Encoding`](Encoding.md)), and the function named as the type of the
-  data (`encoding_t`, `head_cache_t`, `parser_t`, `node_t`) reads its
-  fields, as a Hash.
-- A buffer for an output is not an argument (only its capacity is, where
-  the function in C takes it): the function returns what is written to
-  it, as a String or an Array. A function with output parameters returns
-  an Array of what the function in C returns and of them, in their order
-  (e.g., `[err, char_prop]`).
-
-Nothing is made into the ways of Ruby: an error code is returned as it is
-(`SUCCESS`, or an `ERR_*`), not raised, and there are no Symbols, no
-keyword arguments and no default values.
-
-The functions check what the functions in C require of their arguments
-(e.g., the values of an enumeration, a position in the bytes, a capacity,
-the data that a cache is used with), and raise `ArgumentError` or
-`TypeError` for an argument that they do not take.
-
 ## Modules and classes
 
 - [`Naraku::C::Encoding`](C/Encoding.md)
@@ -58,1707 +16,791 @@ the data that a cache is used with), and raise `ArgumentError` or
 
 ## Constants
 
-### `CASE_MAP_STATE_INIT`
-
-```c
-rb_define_const(mC, "CASE_MAP_STATE_INIT", case_map_state_init());
-```
-
-The state of a case mapping at the start of the text
-([`NK_CASE_MAP_STATE_INIT`](../../c/naraku/encoding.md#nk_case_map_state_init)), an [`nk_case_map_state_t`](../../c/naraku/encoding.md#nk_case_map_state_t).
-
-Defined in `ext/naraku/encoding.c`.
-
-### `DEFAULT_MATCH_TIMEOUT_NS`
-
-```c
-rb_define_const(mC, "DEFAULT_MATCH_TIMEOUT_NS", ULL2NUM(NK_DEFAULT_MATCH_TIMEOUT_NS));
-```
-
-The default timeout of a matching, in nanoseconds
-([`NK_DEFAULT_MATCH_TIMEOUT_NS`](../../c/naraku/limits.md#nk_default_)), the `match_timeout_ns` of an
-[`nk_match_limits_t`](../../c/naraku/limits.md#nk_match_limits_t). It is 0, no timeout.
-
-Defined in `ext/naraku/limits.c`, from [`NK_DEFAULT_MATCH_TIMEOUT_NS`](../../c/naraku/limits.md#nk_default_).
-
-### `DEFAULT_MAX_DFA_CACHE_SIZE`
-
-```c
-rb_define_const(mC, "DEFAULT_MAX_DFA_CACHE_SIZE", SIZET2NUM(NK_DEFAULT_MAX_DFA_CACHE_SIZE));
-```
-
-The default limit of the memory of the states of each DFA of a matching,
-in bytes ([`NK_DEFAULT_MAX_DFA_CACHE_SIZE`](../../c/naraku/limits.md#nk_default_)), the `max_dfa_cache_size` of
-an [`nk_match_limits_t`](../../c/naraku/limits.md#nk_match_limits_t).
-
-Defined in `ext/naraku/limits.c`, from [`NK_DEFAULT_MAX_DFA_CACHE_SIZE`](../../c/naraku/limits.md#nk_default_).
-
-### `DEFAULT_MAX_INTERVAL_BOUND`
-
-```c
-rb_define_const(mC, "DEFAULT_MAX_INTERVAL_BOUND", UINT2NUM(NK_DEFAULT_MAX_INTERVAL_BOUND));
-```
-
-The default limit of the largest number in an interval
-([`NK_DEFAULT_MAX_INTERVAL_BOUND`](../../c/naraku/limits.md#nk_default_)), the `max_interval_bound` of an
-[`nk_pattern_limits_t`](../../c/naraku/limits.md#nk_pattern_limits_t).
-
-Defined in `ext/naraku/limits.c`, from [`NK_DEFAULT_MAX_INTERVAL_BOUND`](../../c/naraku/limits.md#nk_default_).
-
-### `DEFAULT_MAX_MATCH_STACK_SIZE`
-
-```c
-rb_define_const(mC, "DEFAULT_MAX_MATCH_STACK_SIZE", SIZET2NUM(NK_DEFAULT_MAX_MATCH_STACK_SIZE));
-```
-
-The default limit of the memory of the stacks of a matching, in bytes
-([`NK_DEFAULT_MAX_MATCH_STACK_SIZE`](../../c/naraku/limits.md#nk_default_)), the `max_match_stack_size` of an
-[`nk_match_limits_t`](../../c/naraku/limits.md#nk_match_limits_t).
-
-Defined in `ext/naraku/limits.c`, from [`NK_DEFAULT_MAX_MATCH_STACK_SIZE`](../../c/naraku/limits.md#nk_default_).
-
-### `DEFAULT_MAX_MEMO_TABLE_SIZE`
-
-```c
-rb_define_const(mC, "DEFAULT_MAX_MEMO_TABLE_SIZE", SIZET2NUM(NK_DEFAULT_MAX_MEMO_TABLE_SIZE));
-```
-
-The default limit of the memory of the memo table of a matching, in bytes
-([`NK_DEFAULT_MAX_MEMO_TABLE_SIZE`](../../c/naraku/limits.md#nk_default_)), the `max_memo_table_size` of an
-[`nk_match_limits_t`](../../c/naraku/limits.md#nk_match_limits_t).
-
-Defined in `ext/naraku/limits.c`, from [`NK_DEFAULT_MAX_MEMO_TABLE_SIZE`](../../c/naraku/limits.md#nk_default_).
-
-### `DEFAULT_MAX_NFA_SIZE`
-
-```c
-rb_define_const(mC, "DEFAULT_MAX_NFA_SIZE", SIZET2NUM(NK_DEFAULT_MAX_NFA_SIZE));
-```
-
-The default limit of the memory of the NFA of a pattern, in bytes
-([`NK_DEFAULT_MAX_NFA_SIZE`](../../c/naraku/limits.md#nk_default_)), the `max_nfa_size` of an
-[`nk_pattern_limits_t`](../../c/naraku/limits.md#nk_pattern_limits_t).
-
-Defined in `ext/naraku/limits.c`, from [`NK_DEFAULT_MAX_NFA_SIZE`](../../c/naraku/limits.md#nk_default_).
-
-### `DEFAULT_MAX_PARSE_ARENA_SIZE`
-
-```c
-rb_define_const(mC, "DEFAULT_MAX_PARSE_ARENA_SIZE", SIZET2NUM(NK_DEFAULT_MAX_PARSE_ARENA_SIZE));
-```
-
-The default limit of the memory for the tree, in bytes
-([`NK_DEFAULT_MAX_PARSE_ARENA_SIZE`](../../c/naraku/limits.md#nk_default_)), the `max_parse_arena_size` of an
-[`nk_pattern_limits_t`](../../c/naraku/limits.md#nk_pattern_limits_t).
-
-Defined in `ext/naraku/limits.c`, from [`NK_DEFAULT_MAX_PARSE_ARENA_SIZE`](../../c/naraku/limits.md#nk_default_).
-
-### `DEFAULT_MAX_PARSE_DEPTH`
-
-```c
-rb_define_const(mC, "DEFAULT_MAX_PARSE_DEPTH", UINT2NUM(NK_DEFAULT_MAX_PARSE_DEPTH));
-```
-
-The default limit of the deepest nesting of groups and character classes
-([`NK_DEFAULT_MAX_PARSE_DEPTH`](../../c/naraku/limits.md#nk_default_)), the `max_parse_depth` of an
-[`nk_pattern_limits_t`](../../c/naraku/limits.md#nk_pattern_limits_t).
-
-Defined in `ext/naraku/limits.c`, from [`NK_DEFAULT_MAX_PARSE_DEPTH`](../../c/naraku/limits.md#nk_default_).
-
-### `DEFAULT_MAX_PARSE_STACK_SIZE`
-
-```c
-rb_define_const(mC, "DEFAULT_MAX_PARSE_STACK_SIZE", SIZET2NUM(NK_DEFAULT_MAX_PARSE_STACK_SIZE));
-```
-
-The default limit of the stack that parsing may use, in bytes
-([`NK_DEFAULT_MAX_PARSE_STACK_SIZE`](../../c/naraku/limits.md#nk_default_)), the `max_parse_stack_size` of an
-[`nk_pattern_limits_t`](../../c/naraku/limits.md#nk_pattern_limits_t). It is `SIZE_MAX`, which does not check the stack.
-
-Defined in `ext/naraku/limits.c`, from [`NK_DEFAULT_MAX_PARSE_STACK_SIZE`](../../c/naraku/limits.md#nk_default_).
-
-### `DEFAULT_MEMO_TABLE_STRATEGY`
-
-```c
-rb_define_const(mC, "DEFAULT_MEMO_TABLE_STRATEGY", INT2FIX(NK_DEFAULT_MEMO_TABLE_STRATEGY));
-```
-
-The default strategy of the memo table ([`NK_DEFAULT_MEMO_TABLE_STRATEGY`](../../c/naraku/match_options.md#nk_default_memo_table_strategy)).
-
-Defined in `ext/naraku/match_options.c`, from [`NK_DEFAULT_MEMO_TABLE_STRATEGY`](../../c/naraku/match_options.md#nk_default_memo_table_strategy).
-
-### `GRAPHEME_STATE_INIT`
-
-```c
-rb_define_const(mC, "GRAPHEME_STATE_INIT", grapheme_state_init());
-```
-
-The state of a scan of the grapheme clusters at the start of the text
-([`NK_GRAPHEME_STATE_INIT`](../../c/naraku/encoding.md#nk_grapheme_state_init)), an [`nk_grapheme_state_t`](../../c/naraku/encoding.md#nk_grapheme_state_t).
-
-Defined in `ext/naraku/encoding.c`.
-
-### `MAX_CASE_MAP_LEN`
-
-```c
-rb_define_const(mC, "MAX_CASE_MAP_LEN", INT2FIX(NK_MAX_CASE_MAP_LEN));
-```
-
-The maximum number of the codes that one code maps to ([`NK_MAX_CASE_MAP_LEN`](../../c/naraku/encoding.md#nk_max_case_map_len)).
-
-Defined in `ext/naraku/encoding.c`, from [`NK_MAX_CASE_MAP_LEN`](../../c/naraku/encoding.md#nk_max_case_map_len).
-
-### `MAX_CHAR_NAME_CODES`
-
-```c
-rb_define_const(mC, "MAX_CHAR_NAME_CODES", INT2FIX(NK_MAX_CHAR_NAME_CODES));
-```
-
-The largest number of the characters that a name names ([`NK_MAX_CHAR_NAME_CODES`](../../c/naraku/encoding.md#nk_max_char_name_codes)).
-
-Defined in `ext/naraku/encoding.c`, from [`NK_MAX_CHAR_NAME_CODES`](../../c/naraku/encoding.md#nk_max_char_name_codes).
-
-### `MAX_FOLD_LEN`
-
-```c
-rb_define_const(mC, "MAX_FOLD_LEN", INT2FIX(NK_MAX_FOLD_LEN));
-```
-
-The maximum number of the codes that a code folds to ([`NK_MAX_FOLD_LEN`](../../c/naraku/encoding.md#nk_max_fold_len)).
-
-Defined in `ext/naraku/encoding.c`, from [`NK_MAX_FOLD_LEN`](../../c/naraku/encoding.md#nk_max_fold_len).
-
-### `MAX_UNFOLD_ITEMS`
-
-```c
-rb_define_const(mC, "MAX_UNFOLD_ITEMS", INT2FIX(NK_MAX_UNFOLD_ITEMS));
-```
-
-The maximum number of the items of `encoding_unfold` for any charset
-([`NK_MAX_UNFOLD_ITEMS`](../../c/naraku/unfold_limit.md#nk_max_unfold_items), `naraku/unfold_limit.h`).
-
-Defined in `ext/naraku/encoding.c`, from [`NK_MAX_UNFOLD_ITEMS`](../../c/naraku/unfold_limit.md#nk_max_unfold_items).
-
-### `SCHEME_COUNT`
-
-```c
-rb_define_const(mC, "SCHEME_COUNT", INT2FIX(NK_SCHEME_COUNT));
-```
-
-The number of the schemes ([`NK_SCHEME_COUNT`](../../c/naraku/scheme.md#nk_scheme_count)), the largest `SCHEME_*` plus one.
-
-Defined in `ext/naraku/scheme.c`, from [`NK_SCHEME_COUNT`](../../c/naraku/scheme.md#nk_scheme_count).
-
-### `SCHEME_MAX_CHAR_LEN`
-
-```c
-rb_define_const(mC, "SCHEME_MAX_CHAR_LEN", INT2FIX(NK_SCHEME_MAX_CHAR_LEN));
-```
-
-The maximum length of a character in any scheme, in bytes ([`NK_SCHEME_MAX_CHAR_LEN`](../../c/naraku/scheme.md#nk_scheme_max_char_len)).
-
-Defined in `ext/naraku/scheme.c`, from [`NK_SCHEME_MAX_CHAR_LEN`](../../c/naraku/scheme.md#nk_scheme_max_char_len).
-
-### `SUCCESS`
-
-```c
-rb_define_const(mC, "SUCCESS", INT2FIX(NK_SUCCESS));
-```
-
-The code of no error ([`NK_SUCCESS`](../../c/naraku/error.md#enum-nk_error)), which a function returns in the place of an error code.
-
-Defined in `ext/naraku/error.c`, from [`NK_SUCCESS`](../../c/naraku/error.md#enum-nk_error).
-
-### `UNICODE_OLDEST_VERSION`
-
-```c
-rb_define_const(mC, "UNICODE_OLDEST_VERSION", UINT2NUM(NK_UNICODE_OLDEST_VERSION));
-```
-
-The oldest version of Unicode that `unicode_is_upper_or_titlecase`
-answers for ([`NK_UNICODE_OLDEST_VERSION`](../../c/naraku/unicode_versions.md#nk_unicode_oldest_version)), in the form of
-`UNICODE_VERSION`.
-
-Defined in `ext/naraku/encoding.c`, from [`NK_UNICODE_OLDEST_VERSION`](../../c/naraku/unicode_versions.md#nk_unicode_oldest_version).
-
-### `UNICODE_VERSION`
-
-```c
-rb_define_const(mC, "UNICODE_VERSION", UINT2NUM(NK_UNICODE_VERSION));
-```
-
-The version of Unicode of the Unicode charset ([`NK_UNICODE_VERSION`](../../c/naraku/unicode_versions.md#nk_unicode_version),
-`naraku/unicode_versions.h`), as `(major << 16) | (minor << 8) | update`.
-
-Defined in `ext/naraku/encoding.c`, from [`NK_UNICODE_VERSION`](../../c/naraku/unicode_versions.md#nk_unicode_version).
+- `CALL_TARGET_KIND_CAPTURE_NUM`: [`NK_CALL_TARGET_KIND_CAPTURE_NUM`](../../c/naraku/syntax.md#nk_call_target_kind_t)
+- `CALL_TARGET_KIND_NAME`: [`NK_CALL_TARGET_KIND_NAME`](../../c/naraku/syntax.md#nk_call_target_kind_t)
+- `CALL_TARGET_KIND_ROOT`: [`NK_CALL_TARGET_KIND_ROOT`](../../c/naraku/syntax.md#nk_call_target_kind_t)
+- `CASE_FOLD_FULL`: [`NK_CASE_FOLD_FULL`](../../c/naraku/encoding.md#nk_case_fold_kind_t)
+- `CASE_FOLD_SIMPLE`: [`NK_CASE_FOLD_SIMPLE`](../../c/naraku/encoding.md#nk_case_fold_kind_t)
+- `CASE_FOLD_LOCALE_ASCII`: [`NK_CASE_FOLD_LOCALE_ASCII`](../../c/naraku/encoding.md#nk_case_fold_locale_t)
+- `CASE_FOLD_LOCALE_LITHUANIAN`: [`NK_CASE_FOLD_LOCALE_LITHUANIAN`](../../c/naraku/encoding.md#nk_case_fold_locale_t)
+- `CASE_FOLD_LOCALE_NONE`: [`NK_CASE_FOLD_LOCALE_NONE`](../../c/naraku/encoding.md#nk_case_fold_locale_t)
+- `CASE_FOLD_LOCALE_TURKIC`: [`NK_CASE_FOLD_LOCALE_TURKIC`](../../c/naraku/encoding.md#nk_case_fold_locale_t)
+- `CASE_MAP_LOCALE_ASCII`: [`NK_CASE_MAP_LOCALE_ASCII`](../../c/naraku/encoding.md#nk_case_map_locale_t)
+- `CASE_MAP_LOCALE_LITHUANIAN`: [`NK_CASE_MAP_LOCALE_LITHUANIAN`](../../c/naraku/encoding.md#nk_case_map_locale_t)
+- `CASE_MAP_LOCALE_NONE`: [`NK_CASE_MAP_LOCALE_NONE`](../../c/naraku/encoding.md#nk_case_map_locale_t)
+- `CASE_MAP_LOCALE_TURKIC`: [`NK_CASE_MAP_LOCALE_TURKIC`](../../c/naraku/encoding.md#nk_case_map_locale_t)
+- `CASE_MAP_STATE_INIT`: [`NK_CASE_MAP_STATE_INIT`](../../c/naraku/encoding.md#nk_case_map_state_init)
+- `CHARSET_COMPAT`: [`NK_CHARSET_COMPAT`](../../c/naraku/encoding.md#nk_charset_mode_t)
+- `CHARSET_CONSISTENT`: [`NK_CHARSET_CONSISTENT`](../../c/naraku/encoding.md#nk_charset_mode_t)
+- `CHAR_INCOMPLETE`: [`NK_CHAR_INCOMPLETE`](../../c/naraku/scheme.md#nk_char_status_t)
+- `CHAR_INVALID`: [`NK_CHAR_INVALID`](../../c/naraku/scheme.md#nk_char_status_t)
+- `CHAR_VALID`: [`NK_CHAR_VALID`](../../c/naraku/scheme.md#nk_char_status_t)
+- `CHAR_NAME_CHAR`: [`NK_CHAR_NAME_CHAR`](../../c/naraku/encoding.md#nk_char_name_kind_t)
+- `CHAR_NAME_SEQUENCE`: [`NK_CHAR_NAME_SEQUENCE`](../../c/naraku/encoding.md#nk_char_name_kind_t)
+- `CHAR_TYPE_DIGIT`: [`NK_CHAR_TYPE_DIGIT`](../../c/naraku/syntax.md#nk_char_type_t)
+- `CHAR_TYPE_HEX_DIGIT`: [`NK_CHAR_TYPE_HEX_DIGIT`](../../c/naraku/syntax.md#nk_char_type_t)
+- `CHAR_TYPE_SPACE`: [`NK_CHAR_TYPE_SPACE`](../../c/naraku/syntax.md#nk_char_type_t)
+- `CHAR_TYPE_WORD`: [`NK_CHAR_TYPE_WORD`](../../c/naraku/syntax.md#nk_char_type_t)
+- `DEFAULT_MEMO_TABLE_STRATEGY`: [`NK_DEFAULT_MEMO_TABLE_STRATEGY`](../../c/naraku/match_options.md#nk_default_memo_table_strategy)
+- `ENCODE_INVALID_CODE`: [`NK_ENCODE_INVALID_CODE`](../../c/naraku/scheme.md#nk_encode_status_t)
+- `ENCODE_NO_ROOM`: [`NK_ENCODE_NO_ROOM`](../../c/naraku/scheme.md#nk_encode_status_t)
+- `ENCODE_OK`: [`NK_ENCODE_OK`](../../c/naraku/scheme.md#nk_encode_status_t)
+- `ENCODE_OUT_OF_RANGE`: [`NK_ENCODE_OUT_OF_RANGE`](../../c/naraku/scheme.md#nk_encode_status_t)
+- `SUCCESS`: [`NK_SUCCESS`](../../c/naraku/error.md#enum-nk_error)
+- `GRAPHEME_STATE_INIT`: [`NK_GRAPHEME_STATE_INIT`](../../c/naraku/encoding.md#nk_grapheme_state_init)
+- `MAX_CASE_MAP_LEN`: [`NK_MAX_CASE_MAP_LEN`](../../c/naraku/encoding.md#nk_max_case_map_len)
+- `MAX_CHAR_NAME_CODES`: [`NK_MAX_CHAR_NAME_CODES`](../../c/naraku/encoding.md#nk_max_char_name_codes)
+- `MAX_FOLD_LEN`: [`NK_MAX_FOLD_LEN`](../../c/naraku/encoding.md#nk_max_fold_len)
+- `MAX_UNFOLD_ITEMS`: [`NK_MAX_UNFOLD_ITEMS`](../../c/naraku/unfold_limit.md#nk_max_unfold_items)
+- `MEMO_TABLE_STRATEGY_AUTO`: [`NK_MEMO_TABLE_STRATEGY_AUTO`](../../c/naraku/match_options.md#nk_memo_table_strategy_t)
+- `MEMO_TABLE_STRATEGY_EVICT`: [`NK_MEMO_TABLE_STRATEGY_EVICT`](../../c/naraku/match_options.md#nk_memo_table_strategy_t)
+- `MEMO_TABLE_STRATEGY_KEEP_ALL`: [`NK_MEMO_TABLE_STRATEGY_KEEP_ALL`](../../c/naraku/match_options.md#nk_memo_table_strategy_t)
+- `MEMO_TABLE_STRATEGY_NONE`: [`NK_MEMO_TABLE_STRATEGY_NONE`](../../c/naraku/match_options.md#nk_memo_table_strategy_t)
+- `NORMALIZATION_NFC`: [`NK_NORMALIZATION_NFC`](../../c/naraku/encoding.md#nk_normalization_form_t)
+- `NORMALIZATION_NFD`: [`NK_NORMALIZATION_NFD`](../../c/naraku/encoding.md#nk_normalization_form_t)
+- `NORMALIZATION_NFKC`: [`NK_NORMALIZATION_NFKC`](../../c/naraku/encoding.md#nk_normalization_form_t)
+- `NORMALIZATION_NFKD`: [`NK_NORMALIZATION_NFKD`](../../c/naraku/encoding.md#nk_normalization_form_t)
+- `PROP_DERIVED`: [`NK_PROP_DERIVED`](../../c/naraku/encoding.md#nk_prop_kind_t)
+- `PROP_STATIC`: [`NK_PROP_STATIC`](../../c/naraku/encoding.md#nk_prop_kind_t)
+- `PROP_UNSUPPORTED`: [`NK_PROP_UNSUPPORTED`](../../c/naraku/encoding.md#nk_prop_kind_t)
+- `PROP_NAME_CHAR`: [`NK_PROP_NAME_CHAR`](../../c/naraku/encoding.md#nk_prop_name_kind_t)
+- `PROP_NAME_STRING`: [`NK_PROP_NAME_STRING`](../../c/naraku/encoding.md#nk_prop_name_kind_t)
+- `QUANTIFIER_TYPE_GREEDY`: [`NK_QUANTIFIER_TYPE_GREEDY`](../../c/naraku/syntax.md#nk_quantifier_type_t)
+- `QUANTIFIER_TYPE_POSSESSIVE`: [`NK_QUANTIFIER_TYPE_POSSESSIVE`](../../c/naraku/syntax.md#nk_quantifier_type_t)
+- `QUANTIFIER_TYPE_RELUCTANT`: [`NK_QUANTIFIER_TYPE_RELUCTANT`](../../c/naraku/syntax.md#nk_quantifier_type_t)
+- `RANGE_7BIT`: [`NK_RANGE_7BIT`](../../c/naraku/scheme.md#nk_range_kind_t)
+- `RANGE_BROKEN`: [`NK_RANGE_BROKEN`](../../c/naraku/scheme.md#nk_range_kind_t)
+- `RANGE_VALID`: [`NK_RANGE_VALID`](../../c/naraku/scheme.md#nk_range_kind_t)
+- `REF_TARGET_KIND_CAPTURE_NUM`: [`NK_REF_TARGET_KIND_CAPTURE_NUM`](../../c/naraku/syntax.md#nk_ref_target_kind_t)
+- `REF_TARGET_KIND_NAME`: [`NK_REF_TARGET_KIND_NAME`](../../c/naraku/syntax.md#nk_ref_target_kind_t)
+- `SCHEME_COUNT`: [`NK_SCHEME_COUNT`](../../c/naraku/scheme.md#nk_scheme_count)
+- `SCHEME_MAX_CHAR_LEN`: [`NK_SCHEME_MAX_CHAR_LEN`](../../c/naraku/scheme.md#nk_scheme_max_char_len)
+- `UNICODE_OLDEST_VERSION`: [`NK_UNICODE_OLDEST_VERSION`](../../c/naraku/unicode_versions.md#nk_unicode_oldest_version)
+- `UNICODE_VERSION`: [`NK_UNICODE_VERSION`](../../c/naraku/unicode_versions.md#nk_unicode_version)
 
 ### `ASSERTION_TYPE_*` (14 constants)
 
-```c
-DEFINE_CONSTANT(NK_ASSERTION_TYPE_BEGIN_OF_LINE);
-DEFINE_CONSTANT(NK_ASSERTION_TYPE_END_OF_LINE);
-DEFINE_CONSTANT(NK_ASSERTION_TYPE_BEGIN_OF_STRING);
-DEFINE_CONSTANT(NK_ASSERTION_TYPE_END_OF_STRING_STRICT);
-DEFINE_CONSTANT(NK_ASSERTION_TYPE_END_OF_STRING_LOOSE);
-DEFINE_CONSTANT(NK_ASSERTION_TYPE_BEGIN_OF_MATCHING);
-DEFINE_CONSTANT(NK_ASSERTION_TYPE_WORD_BOUNDARY);
-DEFINE_CONSTANT(NK_ASSERTION_TYPE_NON_WORD_BOUNDARY);
-DEFINE_CONSTANT(NK_ASSERTION_TYPE_GRAPHEME_BOUNDARY);
-DEFINE_CONSTANT(NK_ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY);
-DEFINE_CONSTANT(NK_ASSERTION_TYPE_POSITIVE_LOOKAHEAD);
-DEFINE_CONSTANT(NK_ASSERTION_TYPE_NEGATIVE_LOOKAHEAD);
-DEFINE_CONSTANT(NK_ASSERTION_TYPE_POSITIVE_LOOKBEHIND);
-DEFINE_CONSTANT(NK_ASSERTION_TYPE_NEGATIVE_LOOKBEHIND);
-```
-
-The types of the assertions ([`nk_assertion_type_t`](../../c/naraku/syntax.md#nk_assertion_type_t)), the `assertion_type` of an assertion.
-
-`ASSERTION_TYPE_BEGIN_OF_LINE`,
-`ASSERTION_TYPE_BEGIN_OF_MATCHING`,
-`ASSERTION_TYPE_BEGIN_OF_STRING`,
-`ASSERTION_TYPE_END_OF_LINE`,
-`ASSERTION_TYPE_END_OF_STRING_LOOSE`,
-`ASSERTION_TYPE_END_OF_STRING_STRICT`,
-`ASSERTION_TYPE_GRAPHEME_BOUNDARY`,
-`ASSERTION_TYPE_NEGATIVE_LOOKAHEAD`,
-`ASSERTION_TYPE_NEGATIVE_LOOKBEHIND`,
-`ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY`,
-`ASSERTION_TYPE_NON_WORD_BOUNDARY`,
-`ASSERTION_TYPE_POSITIVE_LOOKAHEAD`,
-`ASSERTION_TYPE_POSITIVE_LOOKBEHIND`,
-`ASSERTION_TYPE_WORD_BOUNDARY`
-
-Defined in `ext/naraku/syntax.c` (`DEFINE_CONSTANT`).
-
-### `CALL_TARGET_KIND_*` (3 constants)
-
-```c
-DEFINE_CONSTANT(NK_CALL_TARGET_KIND_ROOT);
-DEFINE_CONSTANT(NK_CALL_TARGET_KIND_CAPTURE_NUM);
-DEFINE_CONSTANT(NK_CALL_TARGET_KIND_NAME);
-```
-
-How a call names its group ([`nk_call_target_kind_t`](../../c/naraku/syntax.md#nk_call_target_kind_t)), its `target_kind`.
-
-`CALL_TARGET_KIND_CAPTURE_NUM`,
-`CALL_TARGET_KIND_NAME`,
-`CALL_TARGET_KIND_ROOT`
-
-Defined in `ext/naraku/syntax.c` (`DEFINE_CONSTANT`).
-
-### `CASE_FOLD_*` (2 constants)
-
-```c
-DEFINE_CONSTANT(NK_CASE_FOLD_FULL);
-DEFINE_CONSTANT(NK_CASE_FOLD_SIMPLE);
-```
-
-The kinds of case folding ([`nk_case_fold_kind_t`](../../c/naraku/encoding.md#nk_case_fold_kind_t)), the `kind` of an [`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t).
-
-`CASE_FOLD_FULL`,
-`CASE_FOLD_SIMPLE`
-
-Defined in `ext/naraku/encoding.c` (`DEFINE_CONSTANT`).
-
-### `CASE_FOLD_LOCALE_*` (4 constants)
-
-```c
-DEFINE_CONSTANT(NK_CASE_FOLD_LOCALE_NONE);
-DEFINE_CONSTANT(NK_CASE_FOLD_LOCALE_TURKIC);
-DEFINE_CONSTANT(NK_CASE_FOLD_LOCALE_LITHUANIAN);
-DEFINE_CONSTANT(NK_CASE_FOLD_LOCALE_ASCII);
-```
-
-The locales of case folding ([`nk_case_fold_locale_t`](../../c/naraku/encoding.md#nk_case_fold_locale_t)), the `locale` of an [`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t).
-
-`CASE_FOLD_LOCALE_ASCII`,
-`CASE_FOLD_LOCALE_LITHUANIAN`,
-`CASE_FOLD_LOCALE_NONE`,
-`CASE_FOLD_LOCALE_TURKIC`
-
-Defined in `ext/naraku/encoding.c` (`DEFINE_CONSTANT`).
+- `ASSERTION_TYPE_BEGIN_OF_LINE`: [`NK_ASSERTION_TYPE_BEGIN_OF_LINE`](../../c/naraku/syntax.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_BEGIN_OF_MATCHING`: [`NK_ASSERTION_TYPE_BEGIN_OF_MATCHING`](../../c/naraku/syntax.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_BEGIN_OF_STRING`: [`NK_ASSERTION_TYPE_BEGIN_OF_STRING`](../../c/naraku/syntax.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_END_OF_LINE`: [`NK_ASSERTION_TYPE_END_OF_LINE`](../../c/naraku/syntax.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_END_OF_STRING_LOOSE`: [`NK_ASSERTION_TYPE_END_OF_STRING_LOOSE`](../../c/naraku/syntax.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_END_OF_STRING_STRICT`: [`NK_ASSERTION_TYPE_END_OF_STRING_STRICT`](../../c/naraku/syntax.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_GRAPHEME_BOUNDARY`: [`NK_ASSERTION_TYPE_GRAPHEME_BOUNDARY`](../../c/naraku/syntax.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_NEGATIVE_LOOKAHEAD`: [`NK_ASSERTION_TYPE_NEGATIVE_LOOKAHEAD`](../../c/naraku/syntax.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_NEGATIVE_LOOKBEHIND`: [`NK_ASSERTION_TYPE_NEGATIVE_LOOKBEHIND`](../../c/naraku/syntax.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY`: [`NK_ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY`](../../c/naraku/syntax.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_NON_WORD_BOUNDARY`: [`NK_ASSERTION_TYPE_NON_WORD_BOUNDARY`](../../c/naraku/syntax.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_POSITIVE_LOOKAHEAD`: [`NK_ASSERTION_TYPE_POSITIVE_LOOKAHEAD`](../../c/naraku/syntax.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_POSITIVE_LOOKBEHIND`: [`NK_ASSERTION_TYPE_POSITIVE_LOOKBEHIND`](../../c/naraku/syntax.md#nk_assertion_type_t)
+- `ASSERTION_TYPE_WORD_BOUNDARY`: [`NK_ASSERTION_TYPE_WORD_BOUNDARY`](../../c/naraku/syntax.md#nk_assertion_type_t)
 
 ### `CASE_MAP_*` (5 constants)
 
-```c
-DEFINE_CONSTANT(NK_CASE_MAP_UPCASE);
-DEFINE_CONSTANT(NK_CASE_MAP_DOWNCASE);
-DEFINE_CONSTANT(NK_CASE_MAP_CAPITALIZE);
-DEFINE_CONSTANT(NK_CASE_MAP_SWAPCASE);
-DEFINE_CONSTANT(NK_CASE_MAP_FOLD);
-```
-
-The operations of case mapping ([`nk_case_map_op_t`](../../c/naraku/encoding.md#nk_case_map_op_t)).
-
-`CASE_MAP_CAPITALIZE`,
-`CASE_MAP_DOWNCASE`,
-`CASE_MAP_FOLD`,
-`CASE_MAP_SWAPCASE`,
-`CASE_MAP_UPCASE`
-
-Defined in `ext/naraku/encoding.c` (`DEFINE_CONSTANT`).
-
-### `CASE_MAP_LOCALE_*` (4 constants)
-
-```c
-DEFINE_CONSTANT(NK_CASE_MAP_LOCALE_NONE);
-DEFINE_CONSTANT(NK_CASE_MAP_LOCALE_TURKIC);
-DEFINE_CONSTANT(NK_CASE_MAP_LOCALE_LITHUANIAN);
-DEFINE_CONSTANT(NK_CASE_MAP_LOCALE_ASCII);
-```
-
-The locales of case mapping ([`nk_case_map_locale_t`](../../c/naraku/encoding.md#nk_case_map_locale_t)).
-
-`CASE_MAP_LOCALE_ASCII`,
-`CASE_MAP_LOCALE_LITHUANIAN`,
-`CASE_MAP_LOCALE_NONE`,
-`CASE_MAP_LOCALE_TURKIC`
-
-Defined in `ext/naraku/encoding.c` (`DEFINE_CONSTANT`).
-
-### `CHARSET_*` (2 constants)
-
-```c
-DEFINE_CONSTANT(NK_CHARSET_COMPAT);
-DEFINE_CONSTANT(NK_CHARSET_CONSISTENT);
-```
-
-The charsets of an encoding ([`nk_charset_mode_t`](../../c/naraku/encoding.md#nk_charset_mode_t)), the `m` of the functions.
-
-`CHARSET_COMPAT`,
-`CHARSET_CONSISTENT`
-
-Defined in `ext/naraku/encoding.c` (`DEFINE_CONSTANT`).
-
-### `CHAR_*` (3 constants)
-
-```c
-DEFINE_CONSTANT(NK_CHAR_VALID);
-DEFINE_CONSTANT(NK_CHAR_INVALID);
-DEFINE_CONSTANT(NK_CHAR_INCOMPLETE);
-```
-
-The statuses of a character that `scheme_next` reads ([`nk_char_status_t`](../../c/naraku/scheme.md#nk_char_status_t)).
-
-`CHAR_INCOMPLETE`,
-`CHAR_INVALID`,
-`CHAR_VALID`
-
-Defined in `ext/naraku/scheme.c` (`DEFINE_CONSTANT`).
-
-### `CHAR_NAME_*` (2 constants)
-
-```c
-DEFINE_CONSTANT(NK_CHAR_NAME_CHAR);
-DEFINE_CONSTANT(NK_CHAR_NAME_SEQUENCE);
-```
-
-What a name of a character names ([`nk_char_name_kind_t`](../../c/naraku/encoding.md#nk_char_name_kind_t)), the `kind` of an [`nk_char_name_t`](../../c/naraku/encoding.md#nk_char_name_t).
-
-`CHAR_NAME_CHAR`,
-`CHAR_NAME_SEQUENCE`
-
-Defined in `ext/naraku/encoding.c` (`DEFINE_CONSTANT`).
-
-### `CHAR_TYPE_*` (4 constants)
-
-```c
-DEFINE_CONSTANT(NK_CHAR_TYPE_WORD);
-DEFINE_CONSTANT(NK_CHAR_TYPE_DIGIT);
-DEFINE_CONSTANT(NK_CHAR_TYPE_SPACE);
-DEFINE_CONSTANT(NK_CHAR_TYPE_HEX_DIGIT);
-```
-
-The character types ([`nk_char_type_t`](../../c/naraku/syntax.md#nk_char_type_t)), as `\w` and `\d`.
-
-`CHAR_TYPE_DIGIT`,
-`CHAR_TYPE_HEX_DIGIT`,
-`CHAR_TYPE_SPACE`,
-`CHAR_TYPE_WORD`
-
-Defined in `ext/naraku/syntax.c` (`DEFINE_CONSTANT`).
+- `CASE_MAP_CAPITALIZE`: [`NK_CASE_MAP_CAPITALIZE`](../../c/naraku/encoding.md#nk_case_map_op_t)
+- `CASE_MAP_DOWNCASE`: [`NK_CASE_MAP_DOWNCASE`](../../c/naraku/encoding.md#nk_case_map_op_t)
+- `CASE_MAP_FOLD`: [`NK_CASE_MAP_FOLD`](../../c/naraku/encoding.md#nk_case_map_op_t)
+- `CASE_MAP_SWAPCASE`: [`NK_CASE_MAP_SWAPCASE`](../../c/naraku/encoding.md#nk_case_map_op_t)
+- `CASE_MAP_UPCASE`: [`NK_CASE_MAP_UPCASE`](../../c/naraku/encoding.md#nk_case_map_op_t)
 
 ### `CLASS_EXPR_*` (12 constants)
 
-```c
-DEFINE_CONSTANT(NK_CLASS_EXPR_CODE);
-DEFINE_CONSTANT(NK_CLASS_EXPR_RANGE);
-DEFINE_CONSTANT(NK_CLASS_EXPR_CHAR_TYPE);
-DEFINE_CONSTANT(NK_CLASS_EXPR_POSIX_CLASS);
-DEFINE_CONSTANT(NK_CLASS_EXPR_CHAR_PROP);
-DEFINE_CONSTANT(NK_CLASS_EXPR_CHAR_NAME);
-DEFINE_CONSTANT(NK_CLASS_EXPR_STRING);
-DEFINE_CONSTANT(NK_CLASS_EXPR_UNION);
-DEFINE_CONSTANT(NK_CLASS_EXPR_INTERSECTION);
-DEFINE_CONSTANT(NK_CLASS_EXPR_DIFFERENCE);
-DEFINE_CONSTANT(NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE);
-DEFINE_CONSTANT(NK_CLASS_EXPR_COMPLEMENT);
-```
+- `CLASS_EXPR_CHAR_NAME`: [`NK_CLASS_EXPR_CHAR_NAME`](../../c/naraku/syntax.md#nk_class_expr_type_t)
+- `CLASS_EXPR_CHAR_PROP`: [`NK_CLASS_EXPR_CHAR_PROP`](../../c/naraku/syntax.md#nk_class_expr_type_t)
+- `CLASS_EXPR_CHAR_TYPE`: [`NK_CLASS_EXPR_CHAR_TYPE`](../../c/naraku/syntax.md#nk_class_expr_type_t)
+- `CLASS_EXPR_CODE`: [`NK_CLASS_EXPR_CODE`](../../c/naraku/syntax.md#nk_class_expr_type_t)
+- `CLASS_EXPR_COMPLEMENT`: [`NK_CLASS_EXPR_COMPLEMENT`](../../c/naraku/syntax.md#nk_class_expr_type_t)
+- `CLASS_EXPR_DIFFERENCE`: [`NK_CLASS_EXPR_DIFFERENCE`](../../c/naraku/syntax.md#nk_class_expr_type_t)
+- `CLASS_EXPR_INTERSECTION`: [`NK_CLASS_EXPR_INTERSECTION`](../../c/naraku/syntax.md#nk_class_expr_type_t)
+- `CLASS_EXPR_POSIX_CLASS`: [`NK_CLASS_EXPR_POSIX_CLASS`](../../c/naraku/syntax.md#nk_class_expr_type_t)
+- `CLASS_EXPR_RANGE`: [`NK_CLASS_EXPR_RANGE`](../../c/naraku/syntax.md#nk_class_expr_type_t)
+- `CLASS_EXPR_STRING`: [`NK_CLASS_EXPR_STRING`](../../c/naraku/syntax.md#nk_class_expr_type_t)
+- `CLASS_EXPR_SYMMETRIC_DIFFERENCE`: [`NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE`](../../c/naraku/syntax.md#nk_class_expr_type_t)
+- `CLASS_EXPR_UNION`: [`NK_CLASS_EXPR_UNION`](../../c/naraku/syntax.md#nk_class_expr_type_t)
 
-The types of the expressions of a character class ([`nk_class_expr_type_t`](../../c/naraku/syntax.md#nk_class_expr_type_t)), the `type` of an [`nk_class_expr_t`](../../c/naraku/syntax.md#nk_class_expr_t).
+### `DEFAULT_*` (9 constants)
 
-`CLASS_EXPR_CHAR_NAME`,
-`CLASS_EXPR_CHAR_PROP`,
-`CLASS_EXPR_CHAR_TYPE`,
-`CLASS_EXPR_CODE`,
-`CLASS_EXPR_COMPLEMENT`,
-`CLASS_EXPR_DIFFERENCE`,
-`CLASS_EXPR_INTERSECTION`,
-`CLASS_EXPR_POSIX_CLASS`,
-`CLASS_EXPR_RANGE`,
-`CLASS_EXPR_STRING`,
-`CLASS_EXPR_SYMMETRIC_DIFFERENCE`,
-`CLASS_EXPR_UNION`
-
-Defined in `ext/naraku/syntax.c` (`DEFINE_CONSTANT`).
-
-### `ENCODE_*` (4 constants)
-
-```c
-DEFINE_CONSTANT(NK_ENCODE_OK);
-DEFINE_CONSTANT(NK_ENCODE_INVALID_CODE);
-DEFINE_CONSTANT(NK_ENCODE_OUT_OF_RANGE);
-DEFINE_CONSTANT(NK_ENCODE_NO_ROOM);
-```
-
-The statuses of `scheme_encode` ([`nk_encode_status_t`](../../c/naraku/scheme.md#nk_encode_status_t)).
-
-`ENCODE_INVALID_CODE`,
-`ENCODE_NO_ROOM`,
-`ENCODE_OK`,
-`ENCODE_OUT_OF_RANGE`
-
-Defined in `ext/naraku/scheme.c` (`DEFINE_CONSTANT`).
+- `DEFAULT_MATCH_TIMEOUT_NS`: [`NK_DEFAULT_MATCH_TIMEOUT_NS`](../../c/naraku/limits.md#nk_default_)
+- `DEFAULT_MAX_DFA_CACHE_SIZE`: [`NK_DEFAULT_MAX_DFA_CACHE_SIZE`](../../c/naraku/limits.md#nk_default_)
+- `DEFAULT_MAX_INTERVAL_BOUND`: [`NK_DEFAULT_MAX_INTERVAL_BOUND`](../../c/naraku/limits.md#nk_default_)
+- `DEFAULT_MAX_MATCH_STACK_SIZE`: [`NK_DEFAULT_MAX_MATCH_STACK_SIZE`](../../c/naraku/limits.md#nk_default_)
+- `DEFAULT_MAX_MEMO_TABLE_SIZE`: [`NK_DEFAULT_MAX_MEMO_TABLE_SIZE`](../../c/naraku/limits.md#nk_default_)
+- `DEFAULT_MAX_NFA_SIZE`: [`NK_DEFAULT_MAX_NFA_SIZE`](../../c/naraku/limits.md#nk_default_)
+- `DEFAULT_MAX_PARSE_ARENA_SIZE`: [`NK_DEFAULT_MAX_PARSE_ARENA_SIZE`](../../c/naraku/limits.md#nk_default_)
+- `DEFAULT_MAX_PARSE_DEPTH`: [`NK_DEFAULT_MAX_PARSE_DEPTH`](../../c/naraku/limits.md#nk_default_)
+- `DEFAULT_MAX_PARSE_STACK_SIZE`: [`NK_DEFAULT_MAX_PARSE_STACK_SIZE`](../../c/naraku/limits.md#nk_default_)
 
 ### `ERROR_CATEGORY_*` (7 constants)
 
-```c
-DEFINE_CONSTANT(NK_ERROR_CATEGORY_SUCCESS);
-DEFINE_CONSTANT(NK_ERROR_CATEGORY_RESOURCE);
-DEFINE_CONSTANT(NK_ERROR_CATEGORY_INTERNAL);
-DEFINE_CONSTANT(NK_ERROR_CATEGORY_API_MISUSE);
-DEFINE_CONSTANT(NK_ERROR_CATEGORY_PATTERN);
-DEFINE_CONSTANT(NK_ERROR_CATEGORY_LIMIT);
-DEFINE_CONSTANT(NK_ERROR_CATEGORY_INPUT);
-```
-
-The categories of the errors ([`nk_error_category_t`](../../c/naraku/error.md#nk_error_category_t)), which `error_category` returns.
-
-`ERROR_CATEGORY_API_MISUSE`,
-`ERROR_CATEGORY_INPUT`,
-`ERROR_CATEGORY_INTERNAL`,
-`ERROR_CATEGORY_LIMIT`,
-`ERROR_CATEGORY_PATTERN`,
-`ERROR_CATEGORY_RESOURCE`,
-`ERROR_CATEGORY_SUCCESS`
-
-Defined in `ext/naraku/error.c` (`DEFINE_CONSTANT`).
+- `ERROR_CATEGORY_API_MISUSE`: [`NK_ERROR_CATEGORY_API_MISUSE`](../../c/naraku/error.md#nk_error_category_t)
+- `ERROR_CATEGORY_INPUT`: [`NK_ERROR_CATEGORY_INPUT`](../../c/naraku/error.md#nk_error_category_t)
+- `ERROR_CATEGORY_INTERNAL`: [`NK_ERROR_CATEGORY_INTERNAL`](../../c/naraku/error.md#nk_error_category_t)
+- `ERROR_CATEGORY_LIMIT`: [`NK_ERROR_CATEGORY_LIMIT`](../../c/naraku/error.md#nk_error_category_t)
+- `ERROR_CATEGORY_PATTERN`: [`NK_ERROR_CATEGORY_PATTERN`](../../c/naraku/error.md#nk_error_category_t)
+- `ERROR_CATEGORY_RESOURCE`: [`NK_ERROR_CATEGORY_RESOURCE`](../../c/naraku/error.md#nk_error_category_t)
+- `ERROR_CATEGORY_SUCCESS`: [`NK_ERROR_CATEGORY_SUCCESS`](../../c/naraku/error.md#nk_error_category_t)
 
 ### `ERR_*` (91 constants)
 
-```c
-INK_PARSER_ERROR_MESSAGES(DEFINE_CODE)
-INK_NON_PARSER_ERROR_MESSAGES(DEFINE_CODE)
-```
-
-The codes of the errors ([`nk_error_t`](../../c/naraku/error.md#nk_error_t)), which the functions return.
-
-`ERR_AMBIGUOUS_SUBEXP_CALL`,
-`ERR_ARENA_SIZE_LIMIT_EXCEEDED`,
-`ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER`,
-`ERR_CHAR_NAME_NOT_IN_ENCODING`,
-`ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN`,
-`ERR_CLASS_SETS_REQUIRED`,
-`ERR_CODE_POINT_OUT_OF_RANGE`,
-`ERR_COMPLEMENT_OF_STRINGS`,
-`ERR_CONFLICTING_EXECUTION_SETTINGS`,
-`ERR_DUPLICATE_CONTROL_ESCAPE`,
-`ERR_DUPLICATE_EXECUTION_SETTING`,
-`ERR_DUPLICATE_META_ESCAPE`,
-`ERR_EMPTY_CHAR_CLASS`,
-`ERR_EMPTY_CHAR_CLASS_OPERAND`,
-`ERR_EMPTY_CHAR_NAME`,
-`ERR_EMPTY_CHAR_PROP_NAME`,
-`ERR_EMPTY_CODE_ESCAPE_BRACE`,
-`ERR_EMPTY_GROUP_NAME`,
-`ERR_EMPTY_POSIX_CHAR_CLASS_NAME`,
-`ERR_INCOMPLETE_CONTROL_ESCAPE`,
-`ERR_INCOMPLETE_ESCAPE`,
-`ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE`,
-`ERR_INCOMPLETE_HEX_ESCAPE`,
-`ERR_INCOMPLETE_META_ESCAPE`,
-`ERR_INCOMPLETE_UNICODE_ESCAPE`,
-`ERR_INTERNAL_ERROR`,
-`ERR_INVALID_BYTE_SEQUENCE`,
-`ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN`,
-`ERR_INVALID_CASE_FOLD`,
-`ERR_INVALID_CASE_MAP_LOCALE`,
-`ERR_INVALID_CHAR_CLASS_RANGE`,
-`ERR_INVALID_CHAR_NAME`,
-`ERR_INVALID_CHAR_NAME_IN_PATTERN`,
-`ERR_INVALID_CHAR_PROP_NAME`,
-`ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN`,
-`ERR_INVALID_CODE_ESCAPE`,
-`ERR_INVALID_CODE_POINT`,
-`ERR_INVALID_CONDITION`,
-`ERR_INVALID_CONTROL_ESCAPE_CODE`,
-`ERR_INVALID_ESCAPED_BYTE_SEQUENCE`,
-`ERR_INVALID_GROUP_NAME`,
-`ERR_INVALID_GROUP_NUMBER`,
-`ERR_INVALID_META_ESCAPE_CODE`,
-`ERR_INVALID_NORMALIZATION_FORM`,
-`ERR_INVALID_POSIX_CHAR_CLASS_NAME`,
-`ERR_INVALID_SWITCH_VALUE`,
-`ERR_KEEP_IN_LOOKAROUND`,
-`ERR_MATCH_INTERRUPTED`,
-`ERR_MATCH_MEMO_LIMIT_EXCEEDED`,
-`ERR_MATCH_STACK_LIMIT_EXCEEDED`,
-`ERR_MATCH_TIMEOUT`,
-`ERR_MEMORY_ALLOCATION_FAILED`,
-`ERR_MISPLACED_SWITCH`,
-`ERR_MIXED_CHAR_CLASS_OPERATORS`,
-`ERR_NON_BOOLEAN_GROUP_OPTION`,
-`ERR_NOTHING_TO_REPEAT`,
-`ERR_NUMBERED_REF_WITH_NAMED_GROUPS`,
-`ERR_NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER`,
-`ERR_PARSER_BUG`,
-`ERR_PARSE_DEPTH_LIMIT_EXCEEDED`,
-`ERR_QUANTIFIED_ASSERTION`,
-`ERR_RECURSION_AT_SAME_POSITION`,
-`ERR_SET_IN_STRING_DISJUNCTION`,
-`ERR_STACK_LIMIT_EXCEEDED`,
-`ERR_STRING_ESCAPES_REQUIRED`,
-`ERR_TOO_LARGE_CAPTURE_DEPTH`,
-`ERR_TOO_LARGE_CAPTURE_NUMBER`,
-`ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER`,
-`ERR_TOO_LARGE_OCTAL_ESCAPE`,
-`ERR_TOO_MANY_CAPTURE_GROUPS`,
-`ERR_TOO_MANY_CONDITIONAL_BRANCHES`,
-`ERR_UNDEFINED_GROUP`,
-`ERR_UNDEFINED_GROUP_OPTION`,
-`ERR_UNDEFINED_SWITCH`,
-`ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`,
-`ERR_UNKNOWN_ESCAPE`,
-`ERR_UNMATCHED_CLOSE_PARENTHESIS`,
-`ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN`,
-`ERR_UNSUPPORTED_CHAR_PROPERTY`,
-`ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`,
-`ERR_UNSUPPORTED_ENCODING`,
-`ERR_UNSUPPORTED_POSIX_BRACKET`,
-`ERR_UNTERMINATED_CHAR_CLASS`,
-`ERR_UNTERMINATED_CHAR_NAME`,
-`ERR_UNTERMINATED_CHAR_PROP`,
-`ERR_UNTERMINATED_CODE_ESCAPE`,
-`ERR_UNTERMINATED_GROUP`,
-`ERR_UNTERMINATED_GROUP_NAME`,
-`ERR_UNTERMINATED_STRING_DISJUNCTION`,
-`ERR_UNTERMINATED_SWITCH`,
-`ERR_WRONG_SWITCH_FORM`
-
-Defined in `ext/naraku/error.c` (`DEFINE_CODE`).
+- `ERR_AMBIGUOUS_SUBEXP_CALL`: [`NK_ERR_AMBIGUOUS_SUBEXP_CALL`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_ARENA_SIZE_LIMIT_EXCEEDED`: [`NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER`: [`NK_ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_CHAR_NAME_NOT_IN_ENCODING`: [`NK_ERR_CHAR_NAME_NOT_IN_ENCODING`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN`: [`NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_CLASS_SETS_REQUIRED`: [`NK_ERR_CLASS_SETS_REQUIRED`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_CODE_POINT_OUT_OF_RANGE`: [`NK_ERR_CODE_POINT_OUT_OF_RANGE`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_COMPLEMENT_OF_STRINGS`: [`NK_ERR_COMPLEMENT_OF_STRINGS`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_CONFLICTING_EXECUTION_SETTINGS`: [`NK_ERR_CONFLICTING_EXECUTION_SETTINGS`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_DUPLICATE_CONTROL_ESCAPE`: [`NK_ERR_DUPLICATE_CONTROL_ESCAPE`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_DUPLICATE_EXECUTION_SETTING`: [`NK_ERR_DUPLICATE_EXECUTION_SETTING`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_DUPLICATE_META_ESCAPE`: [`NK_ERR_DUPLICATE_META_ESCAPE`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_EMPTY_CHAR_CLASS`: [`NK_ERR_EMPTY_CHAR_CLASS`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_EMPTY_CHAR_CLASS_OPERAND`: [`NK_ERR_EMPTY_CHAR_CLASS_OPERAND`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_EMPTY_CHAR_NAME`: [`NK_ERR_EMPTY_CHAR_NAME`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_EMPTY_CHAR_PROP_NAME`: [`NK_ERR_EMPTY_CHAR_PROP_NAME`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_EMPTY_CODE_ESCAPE_BRACE`: [`NK_ERR_EMPTY_CODE_ESCAPE_BRACE`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_EMPTY_GROUP_NAME`: [`NK_ERR_EMPTY_GROUP_NAME`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_EMPTY_POSIX_CHAR_CLASS_NAME`: [`NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INCOMPLETE_CONTROL_ESCAPE`: [`NK_ERR_INCOMPLETE_CONTROL_ESCAPE`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INCOMPLETE_ESCAPE`: [`NK_ERR_INCOMPLETE_ESCAPE`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE`: [`NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INCOMPLETE_HEX_ESCAPE`: [`NK_ERR_INCOMPLETE_HEX_ESCAPE`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INCOMPLETE_META_ESCAPE`: [`NK_ERR_INCOMPLETE_META_ESCAPE`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INCOMPLETE_UNICODE_ESCAPE`: [`NK_ERR_INCOMPLETE_UNICODE_ESCAPE`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INTERNAL_ERROR`: [`NK_ERR_INTERNAL_ERROR`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INVALID_BYTE_SEQUENCE`: [`NK_ERR_INVALID_BYTE_SEQUENCE`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN`: [`NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INVALID_CASE_FOLD`: [`NK_ERR_INVALID_CASE_FOLD`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INVALID_CASE_MAP_LOCALE`: [`NK_ERR_INVALID_CASE_MAP_LOCALE`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INVALID_CHAR_CLASS_RANGE`: [`NK_ERR_INVALID_CHAR_CLASS_RANGE`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INVALID_CHAR_NAME`: [`NK_ERR_INVALID_CHAR_NAME`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INVALID_CHAR_NAME_IN_PATTERN`: [`NK_ERR_INVALID_CHAR_NAME_IN_PATTERN`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INVALID_CHAR_PROP_NAME`: [`NK_ERR_INVALID_CHAR_PROP_NAME`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN`: [`NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INVALID_CODE_ESCAPE`: [`NK_ERR_INVALID_CODE_ESCAPE`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INVALID_CODE_POINT`: [`NK_ERR_INVALID_CODE_POINT`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INVALID_CONDITION`: [`NK_ERR_INVALID_CONDITION`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INVALID_CONTROL_ESCAPE_CODE`: [`NK_ERR_INVALID_CONTROL_ESCAPE_CODE`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INVALID_ESCAPED_BYTE_SEQUENCE`: [`NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INVALID_GROUP_NAME`: [`NK_ERR_INVALID_GROUP_NAME`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INVALID_GROUP_NUMBER`: [`NK_ERR_INVALID_GROUP_NUMBER`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INVALID_META_ESCAPE_CODE`: [`NK_ERR_INVALID_META_ESCAPE_CODE`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INVALID_NORMALIZATION_FORM`: [`NK_ERR_INVALID_NORMALIZATION_FORM`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INVALID_POSIX_CHAR_CLASS_NAME`: [`NK_ERR_INVALID_POSIX_CHAR_CLASS_NAME`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INVALID_SWITCH_VALUE`: [`NK_ERR_INVALID_SWITCH_VALUE`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_KEEP_IN_LOOKAROUND`: [`NK_ERR_KEEP_IN_LOOKAROUND`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_MATCH_INTERRUPTED`: [`NK_ERR_MATCH_INTERRUPTED`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_MATCH_MEMO_LIMIT_EXCEEDED`: [`NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_MATCH_STACK_LIMIT_EXCEEDED`: [`NK_ERR_MATCH_STACK_LIMIT_EXCEEDED`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_MATCH_TIMEOUT`: [`NK_ERR_MATCH_TIMEOUT`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_MEMORY_ALLOCATION_FAILED`: [`NK_ERR_MEMORY_ALLOCATION_FAILED`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_MISPLACED_SWITCH`: [`NK_ERR_MISPLACED_SWITCH`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_MIXED_CHAR_CLASS_OPERATORS`: [`NK_ERR_MIXED_CHAR_CLASS_OPERATORS`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_NON_BOOLEAN_GROUP_OPTION`: [`NK_ERR_NON_BOOLEAN_GROUP_OPTION`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_NOTHING_TO_REPEAT`: [`NK_ERR_NOTHING_TO_REPEAT`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_NUMBERED_REF_WITH_NAMED_GROUPS`: [`NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER`: [`NK_ERR_NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_PARSER_BUG`: [`NK_ERR_PARSER_BUG`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_PARSE_DEPTH_LIMIT_EXCEEDED`: [`NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_QUANTIFIED_ASSERTION`: [`NK_ERR_QUANTIFIED_ASSERTION`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_RECURSION_AT_SAME_POSITION`: [`NK_ERR_RECURSION_AT_SAME_POSITION`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_SET_IN_STRING_DISJUNCTION`: [`NK_ERR_SET_IN_STRING_DISJUNCTION`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_STACK_LIMIT_EXCEEDED`: [`NK_ERR_STACK_LIMIT_EXCEEDED`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_STRING_ESCAPES_REQUIRED`: [`NK_ERR_STRING_ESCAPES_REQUIRED`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_TOO_LARGE_CAPTURE_DEPTH`: [`NK_ERR_TOO_LARGE_CAPTURE_DEPTH`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_TOO_LARGE_CAPTURE_NUMBER`: [`NK_ERR_TOO_LARGE_CAPTURE_NUMBER`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER`: [`NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_TOO_LARGE_OCTAL_ESCAPE`: [`NK_ERR_TOO_LARGE_OCTAL_ESCAPE`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_TOO_MANY_CAPTURE_GROUPS`: [`NK_ERR_TOO_MANY_CAPTURE_GROUPS`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_TOO_MANY_CONDITIONAL_BRANCHES`: [`NK_ERR_TOO_MANY_CONDITIONAL_BRANCHES`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_UNDEFINED_GROUP`: [`NK_ERR_UNDEFINED_GROUP`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_UNDEFINED_GROUP_OPTION`: [`NK_ERR_UNDEFINED_GROUP_OPTION`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_UNDEFINED_SWITCH`: [`NK_ERR_UNDEFINED_SWITCH`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`: [`NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_UNKNOWN_ESCAPE`: [`NK_ERR_UNKNOWN_ESCAPE`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_UNMATCHED_CLOSE_PARENTHESIS`: [`NK_ERR_UNMATCHED_CLOSE_PARENTHESIS`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN`: [`NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_UNSUPPORTED_CHAR_PROPERTY`: [`NK_ERR_UNSUPPORTED_CHAR_PROPERTY`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`: [`NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_UNSUPPORTED_ENCODING`: [`NK_ERR_UNSUPPORTED_ENCODING`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_UNSUPPORTED_POSIX_BRACKET`: [`NK_ERR_UNSUPPORTED_POSIX_BRACKET`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_UNTERMINATED_CHAR_CLASS`: [`NK_ERR_UNTERMINATED_CHAR_CLASS`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_UNTERMINATED_CHAR_NAME`: [`NK_ERR_UNTERMINATED_CHAR_NAME`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_UNTERMINATED_CHAR_PROP`: [`NK_ERR_UNTERMINATED_CHAR_PROP`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_UNTERMINATED_CODE_ESCAPE`: [`NK_ERR_UNTERMINATED_CODE_ESCAPE`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_UNTERMINATED_GROUP`: [`NK_ERR_UNTERMINATED_GROUP`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_UNTERMINATED_GROUP_NAME`: [`NK_ERR_UNTERMINATED_GROUP_NAME`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_UNTERMINATED_STRING_DISJUNCTION`: [`NK_ERR_UNTERMINATED_STRING_DISJUNCTION`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_UNTERMINATED_SWITCH`: [`NK_ERR_UNTERMINATED_SWITCH`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_WRONG_SWITCH_FORM`: [`NK_ERR_WRONG_SWITCH_FORM`](../../c/naraku/error.md#enum-nk_error)
 
 ### `EXECUTION_SETTING_*` (12 constants)
 
-```c
-DEFINE_CONSTANT(NK_EXECUTION_SETTING_MAX_INTERVAL_BOUND);
-DEFINE_CONSTANT(NK_EXECUTION_SETTING_MAX_PARSE_DEPTH);
-DEFINE_CONSTANT(NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS);
-DEFINE_CONSTANT(NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE);
-DEFINE_CONSTANT(NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE);
-DEFINE_CONSTANT(NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE);
-DEFINE_CONSTANT(NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE);
-DEFINE_CONSTANT(NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE);
-DEFINE_CONSTANT(NK_EXECUTION_SETTING_NO_BACKTRACK);
-DEFINE_CONSTANT(NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE);
-DEFINE_CONSTANT(NK_EXECUTION_SETTING_MEMO_TABLE);
-DEFINE_CONSTANT(NK_EXECUTION_SETTING_MAX_NFA_SIZE);
-```
-
-The execution settings ([`nk_execution_setting_t`](../../c/naraku/syntax.md#nk_execution_setting_t)), the bits of `written` of an [`nk_execution_settings_t`](../../c/naraku/syntax.md#nk_execution_settings_t).
-
-`EXECUTION_SETTING_MATCH_TIMEOUT_NS`,
-`EXECUTION_SETTING_MAX_DFA_CACHE_SIZE`,
-`EXECUTION_SETTING_MAX_INTERVAL_BOUND`,
-`EXECUTION_SETTING_MAX_MATCH_STACK_SIZE`,
-`EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE`,
-`EXECUTION_SETTING_MAX_NFA_SIZE`,
-`EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE`,
-`EXECUTION_SETTING_MAX_PARSE_DEPTH`,
-`EXECUTION_SETTING_MAX_PARSE_STACK_SIZE`,
-`EXECUTION_SETTING_MEMO_TABLE`,
-`EXECUTION_SETTING_MUST_BE_MEMOIZABLE`,
-`EXECUTION_SETTING_NO_BACKTRACK`
-
-Defined in `ext/naraku/syntax.c` (`DEFINE_CONSTANT`).
-
-### `MEMO_TABLE_STRATEGY_*` (4 constants)
-
-```c
-DEFINE_CONSTANT(NK_MEMO_TABLE_STRATEGY_AUTO);
-DEFINE_CONSTANT(NK_MEMO_TABLE_STRATEGY_KEEP_ALL);
-DEFINE_CONSTANT(NK_MEMO_TABLE_STRATEGY_EVICT);
-DEFINE_CONSTANT(NK_MEMO_TABLE_STRATEGY_NONE);
-```
-
-The strategies of the memo table of a matching
-([`nk_memo_table_strategy_t`](../../c/naraku/match_options.md#nk_memo_table_strategy_t)), the `memo_table` of an [`nk_match_options_t`](../../c/naraku/match_options.md#nk_match_options_t).
-
-`MEMO_TABLE_STRATEGY_AUTO`,
-`MEMO_TABLE_STRATEGY_EVICT`,
-`MEMO_TABLE_STRATEGY_KEEP_ALL`,
-`MEMO_TABLE_STRATEGY_NONE`
-
-Defined in `ext/naraku/match_options.c` (`DEFINE_CONSTANT`).
+- `EXECUTION_SETTING_MATCH_TIMEOUT_NS`: [`NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS`](../../c/naraku/syntax.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_MAX_DFA_CACHE_SIZE`: [`NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE`](../../c/naraku/syntax.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_MAX_INTERVAL_BOUND`: [`NK_EXECUTION_SETTING_MAX_INTERVAL_BOUND`](../../c/naraku/syntax.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_MAX_MATCH_STACK_SIZE`: [`NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE`](../../c/naraku/syntax.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE`: [`NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE`](../../c/naraku/syntax.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_MAX_NFA_SIZE`: [`NK_EXECUTION_SETTING_MAX_NFA_SIZE`](../../c/naraku/syntax.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE`: [`NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE`](../../c/naraku/syntax.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_MAX_PARSE_DEPTH`: [`NK_EXECUTION_SETTING_MAX_PARSE_DEPTH`](../../c/naraku/syntax.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_MAX_PARSE_STACK_SIZE`: [`NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE`](../../c/naraku/syntax.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_MEMO_TABLE`: [`NK_EXECUTION_SETTING_MEMO_TABLE`](../../c/naraku/syntax.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_MUST_BE_MEMOIZABLE`: [`NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE`](../../c/naraku/syntax.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_NO_BACKTRACK`: [`NK_EXECUTION_SETTING_NO_BACKTRACK`](../../c/naraku/syntax.md#nk_execution_setting_t)
 
 ### `NODE_TYPE_*` (21 constants)
 
-```c
-DEFINE_CONSTANT(NK_NODE_TYPE_UNKNOWN);
-DEFINE_CONSTANT(NK_NODE_TYPE_LITERAL);
-DEFINE_CONSTANT(NK_NODE_TYPE_CHAR_CLASS);
-DEFINE_CONSTANT(NK_NODE_TYPE_CHAR_TYPE);
-DEFINE_CONSTANT(NK_NODE_TYPE_CHAR_PROP);
-DEFINE_CONSTANT(NK_NODE_TYPE_CHAR_NAME);
-DEFINE_CONSTANT(NK_NODE_TYPE_DOT);
-DEFINE_CONSTANT(NK_NODE_TYPE_NEWLINE);
-DEFINE_CONSTANT(NK_NODE_TYPE_GRAPHEME_CLUSTER);
-DEFINE_CONSTANT(NK_NODE_TYPE_KEEP);
-DEFINE_CONSTANT(NK_NODE_TYPE_BACK_REF);
-DEFINE_CONSTANT(NK_NODE_TYPE_CALL);
-DEFINE_CONSTANT(NK_NODE_TYPE_ASSERTION);
-DEFINE_CONSTANT(NK_NODE_TYPE_QUANTIFIER);
-DEFINE_CONSTANT(NK_NODE_TYPE_CAPTURE);
-DEFINE_CONSTANT(NK_NODE_TYPE_GROUP);
-DEFINE_CONSTANT(NK_NODE_TYPE_ATOMIC);
-DEFINE_CONSTANT(NK_NODE_TYPE_ABSENCE);
-DEFINE_CONSTANT(NK_NODE_TYPE_CONDITIONAL);
-DEFINE_CONSTANT(NK_NODE_TYPE_CONCAT);
-DEFINE_CONSTANT(NK_NODE_TYPE_ALT);
-```
-
-The types of the nodes ([`nk_node_type_t`](../../c/naraku/syntax.md#nk_node_type_t)), the `type` of a node.
-
-`NODE_TYPE_ABSENCE`,
-`NODE_TYPE_ALT`,
-`NODE_TYPE_ASSERTION`,
-`NODE_TYPE_ATOMIC`,
-`NODE_TYPE_BACK_REF`,
-`NODE_TYPE_CALL`,
-`NODE_TYPE_CAPTURE`,
-`NODE_TYPE_CHAR_CLASS`,
-`NODE_TYPE_CHAR_NAME`,
-`NODE_TYPE_CHAR_PROP`,
-`NODE_TYPE_CHAR_TYPE`,
-`NODE_TYPE_CONCAT`,
-`NODE_TYPE_CONDITIONAL`,
-`NODE_TYPE_DOT`,
-`NODE_TYPE_GRAPHEME_CLUSTER`,
-`NODE_TYPE_GROUP`,
-`NODE_TYPE_KEEP`,
-`NODE_TYPE_LITERAL`,
-`NODE_TYPE_NEWLINE`,
-`NODE_TYPE_QUANTIFIER`,
-`NODE_TYPE_UNKNOWN`
-
-Defined in `ext/naraku/syntax.c` (`DEFINE_CONSTANT`).
-
-### `NORMALIZATION_*` (4 constants)
-
-```c
-DEFINE_CONSTANT(NK_NORMALIZATION_NFC);
-DEFINE_CONSTANT(NK_NORMALIZATION_NFD);
-DEFINE_CONSTANT(NK_NORMALIZATION_NFKC);
-DEFINE_CONSTANT(NK_NORMALIZATION_NFKD);
-```
-
-The normalization forms of Unicode ([`nk_normalization_form_t`](../../c/naraku/encoding.md#nk_normalization_form_t)).
-
-`NORMALIZATION_NFC`,
-`NORMALIZATION_NFD`,
-`NORMALIZATION_NFKC`,
-`NORMALIZATION_NFKD`
-
-Defined in `ext/naraku/encoding.c` (`DEFINE_CONSTANT`).
+- `NODE_TYPE_ABSENCE`: [`NK_NODE_TYPE_ABSENCE`](../../c/naraku/syntax.md#nk_node_type_t)
+- `NODE_TYPE_ALT`: [`NK_NODE_TYPE_ALT`](../../c/naraku/syntax.md#nk_node_type_t)
+- `NODE_TYPE_ASSERTION`: [`NK_NODE_TYPE_ASSERTION`](../../c/naraku/syntax.md#nk_node_type_t)
+- `NODE_TYPE_ATOMIC`: [`NK_NODE_TYPE_ATOMIC`](../../c/naraku/syntax.md#nk_node_type_t)
+- `NODE_TYPE_BACK_REF`: [`NK_NODE_TYPE_BACK_REF`](../../c/naraku/syntax.md#nk_node_type_t)
+- `NODE_TYPE_CALL`: [`NK_NODE_TYPE_CALL`](../../c/naraku/syntax.md#nk_node_type_t)
+- `NODE_TYPE_CAPTURE`: [`NK_NODE_TYPE_CAPTURE`](../../c/naraku/syntax.md#nk_node_type_t)
+- `NODE_TYPE_CHAR_CLASS`: [`NK_NODE_TYPE_CHAR_CLASS`](../../c/naraku/syntax.md#nk_node_type_t)
+- `NODE_TYPE_CHAR_NAME`: [`NK_NODE_TYPE_CHAR_NAME`](../../c/naraku/syntax.md#nk_node_type_t)
+- `NODE_TYPE_CHAR_PROP`: [`NK_NODE_TYPE_CHAR_PROP`](../../c/naraku/syntax.md#nk_node_type_t)
+- `NODE_TYPE_CHAR_TYPE`: [`NK_NODE_TYPE_CHAR_TYPE`](../../c/naraku/syntax.md#nk_node_type_t)
+- `NODE_TYPE_CONCAT`: [`NK_NODE_TYPE_CONCAT`](../../c/naraku/syntax.md#nk_node_type_t)
+- `NODE_TYPE_CONDITIONAL`: [`NK_NODE_TYPE_CONDITIONAL`](../../c/naraku/syntax.md#nk_node_type_t)
+- `NODE_TYPE_DOT`: [`NK_NODE_TYPE_DOT`](../../c/naraku/syntax.md#nk_node_type_t)
+- `NODE_TYPE_GRAPHEME_CLUSTER`: [`NK_NODE_TYPE_GRAPHEME_CLUSTER`](../../c/naraku/syntax.md#nk_node_type_t)
+- `NODE_TYPE_GROUP`: [`NK_NODE_TYPE_GROUP`](../../c/naraku/syntax.md#nk_node_type_t)
+- `NODE_TYPE_KEEP`: [`NK_NODE_TYPE_KEEP`](../../c/naraku/syntax.md#nk_node_type_t)
+- `NODE_TYPE_LITERAL`: [`NK_NODE_TYPE_LITERAL`](../../c/naraku/syntax.md#nk_node_type_t)
+- `NODE_TYPE_NEWLINE`: [`NK_NODE_TYPE_NEWLINE`](../../c/naraku/syntax.md#nk_node_type_t)
+- `NODE_TYPE_QUANTIFIER`: [`NK_NODE_TYPE_QUANTIFIER`](../../c/naraku/syntax.md#nk_node_type_t)
+- `NODE_TYPE_UNKNOWN`: [`NK_NODE_TYPE_UNKNOWN`](../../c/naraku/syntax.md#nk_node_type_t)
 
 ### `POSIX_CHAR_CLASS_*` (14 constants)
 
-```c
-DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_ALNUM);
-DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_ALPHA);
-DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_BLANK);
-DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_CNTRL);
-DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_DIGIT);
-DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_GRAPH);
-DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_LOWER);
-DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_PRINT);
-DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_PUNCT);
-DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_SPACE);
-DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_UPPER);
-DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_XDIGIT);
-DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_ASCII);
-DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_WORD);
-```
-
-The POSIX brackets ([`nk_posix_char_class_t`](../../c/naraku/syntax.md#nk_posix_char_class_t)), as `[[:alpha:]]`.
-
-`POSIX_CHAR_CLASS_ALNUM`,
-`POSIX_CHAR_CLASS_ALPHA`,
-`POSIX_CHAR_CLASS_ASCII`,
-`POSIX_CHAR_CLASS_BLANK`,
-`POSIX_CHAR_CLASS_CNTRL`,
-`POSIX_CHAR_CLASS_DIGIT`,
-`POSIX_CHAR_CLASS_GRAPH`,
-`POSIX_CHAR_CLASS_LOWER`,
-`POSIX_CHAR_CLASS_PRINT`,
-`POSIX_CHAR_CLASS_PUNCT`,
-`POSIX_CHAR_CLASS_SPACE`,
-`POSIX_CHAR_CLASS_UPPER`,
-`POSIX_CHAR_CLASS_WORD`,
-`POSIX_CHAR_CLASS_XDIGIT`
-
-Defined in `ext/naraku/syntax.c` (`DEFINE_CONSTANT`).
-
-### `PROP_*` (3 constants)
-
-```c
-DEFINE_CONSTANT(NK_PROP_UNSUPPORTED);
-DEFINE_CONSTANT(NK_PROP_STATIC);
-DEFINE_CONSTANT(NK_PROP_DERIVED);
-```
-
-How a charset has a property ([`nk_prop_kind_t`](../../c/naraku/encoding.md#nk_prop_kind_t)).
-
-`PROP_DERIVED`,
-`PROP_STATIC`,
-`PROP_UNSUPPORTED`
-
-Defined in `ext/naraku/encoding.c` (`DEFINE_CONSTANT`).
-
-### `PROP_NAME_*` (2 constants)
-
-```c
-DEFINE_CONSTANT(NK_PROP_NAME_CHAR);
-DEFINE_CONSTANT(NK_PROP_NAME_STRING);
-```
-
-The kinds of property that a name names ([`nk_prop_name_kind_t`](../../c/naraku/encoding.md#nk_prop_name_kind_t)), the `kind` of an [`nk_prop_name_t`](../../c/naraku/encoding.md#nk_prop_name_t).
-
-`PROP_NAME_CHAR`,
-`PROP_NAME_STRING`
-
-Defined in `ext/naraku/encoding.c` (`DEFINE_CONSTANT`).
-
-### `QUANTIFIER_TYPE_*` (3 constants)
-
-```c
-DEFINE_CONSTANT(NK_QUANTIFIER_TYPE_GREEDY);
-DEFINE_CONSTANT(NK_QUANTIFIER_TYPE_RELUCTANT);
-DEFINE_CONSTANT(NK_QUANTIFIER_TYPE_POSSESSIVE);
-```
-
-The types of the quantifiers ([`nk_quantifier_type_t`](../../c/naraku/syntax.md#nk_quantifier_type_t)), the `quantifier_type` of a quantifier.
-
-`QUANTIFIER_TYPE_GREEDY`,
-`QUANTIFIER_TYPE_POSSESSIVE`,
-`QUANTIFIER_TYPE_RELUCTANT`
-
-Defined in `ext/naraku/syntax.c` (`DEFINE_CONSTANT`).
-
-### `RANGE_*` (3 constants)
-
-```c
-DEFINE_CONSTANT(NK_RANGE_7BIT);
-DEFINE_CONSTANT(NK_RANGE_VALID);
-DEFINE_CONSTANT(NK_RANGE_BROKEN);
-```
-
-The kinds of the bytes that `scheme_scan` tells ([`nk_range_kind_t`](../../c/naraku/scheme.md#nk_range_kind_t)).
-
-`RANGE_7BIT`,
-`RANGE_BROKEN`,
-`RANGE_VALID`
-
-Defined in `ext/naraku/scheme.c` (`DEFINE_CONSTANT`).
-
-### `REF_TARGET_KIND_*` (2 constants)
-
-```c
-DEFINE_CONSTANT(NK_REF_TARGET_KIND_CAPTURE_NUM);
-DEFINE_CONSTANT(NK_REF_TARGET_KIND_NAME);
-```
-
-How a back reference and a conditional name their group ([`nk_ref_target_kind_t`](../../c/naraku/syntax.md#nk_ref_target_kind_t)), their `target_kind`.
-
-`REF_TARGET_KIND_CAPTURE_NUM`,
-`REF_TARGET_KIND_NAME`
-
-Defined in `ext/naraku/syntax.c` (`DEFINE_CONSTANT`).
+- `POSIX_CHAR_CLASS_ALNUM`: [`NK_POSIX_CHAR_CLASS_ALNUM`](../../c/naraku/syntax.md#nk_posix_char_class_t)
+- `POSIX_CHAR_CLASS_ALPHA`: [`NK_POSIX_CHAR_CLASS_ALPHA`](../../c/naraku/syntax.md#nk_posix_char_class_t)
+- `POSIX_CHAR_CLASS_ASCII`: [`NK_POSIX_CHAR_CLASS_ASCII`](../../c/naraku/syntax.md#nk_posix_char_class_t)
+- `POSIX_CHAR_CLASS_BLANK`: [`NK_POSIX_CHAR_CLASS_BLANK`](../../c/naraku/syntax.md#nk_posix_char_class_t)
+- `POSIX_CHAR_CLASS_CNTRL`: [`NK_POSIX_CHAR_CLASS_CNTRL`](../../c/naraku/syntax.md#nk_posix_char_class_t)
+- `POSIX_CHAR_CLASS_DIGIT`: [`NK_POSIX_CHAR_CLASS_DIGIT`](../../c/naraku/syntax.md#nk_posix_char_class_t)
+- `POSIX_CHAR_CLASS_GRAPH`: [`NK_POSIX_CHAR_CLASS_GRAPH`](../../c/naraku/syntax.md#nk_posix_char_class_t)
+- `POSIX_CHAR_CLASS_LOWER`: [`NK_POSIX_CHAR_CLASS_LOWER`](../../c/naraku/syntax.md#nk_posix_char_class_t)
+- `POSIX_CHAR_CLASS_PRINT`: [`NK_POSIX_CHAR_CLASS_PRINT`](../../c/naraku/syntax.md#nk_posix_char_class_t)
+- `POSIX_CHAR_CLASS_PUNCT`: [`NK_POSIX_CHAR_CLASS_PUNCT`](../../c/naraku/syntax.md#nk_posix_char_class_t)
+- `POSIX_CHAR_CLASS_SPACE`: [`NK_POSIX_CHAR_CLASS_SPACE`](../../c/naraku/syntax.md#nk_posix_char_class_t)
+- `POSIX_CHAR_CLASS_UPPER`: [`NK_POSIX_CHAR_CLASS_UPPER`](../../c/naraku/syntax.md#nk_posix_char_class_t)
+- `POSIX_CHAR_CLASS_WORD`: [`NK_POSIX_CHAR_CLASS_WORD`](../../c/naraku/syntax.md#nk_posix_char_class_t)
+- `POSIX_CHAR_CLASS_XDIGIT`: [`NK_POSIX_CHAR_CLASS_XDIGIT`](../../c/naraku/syntax.md#nk_posix_char_class_t)
 
 ### `SCHEME_*` (22 constants)
 
-```c
-DEFINE_CONSTANT(NK_SCHEME_SINGLE_BYTE);
-DEFINE_CONSTANT(NK_SCHEME_US_ASCII);
-DEFINE_CONSTANT(NK_SCHEME_UTF_8);
-DEFINE_CONSTANT(NK_SCHEME_WTF_8);
-DEFINE_CONSTANT(NK_SCHEME_CESU_8);
-DEFINE_CONSTANT(NK_SCHEME_UTF_16LE);
-DEFINE_CONSTANT(NK_SCHEME_UTF_16BE);
-DEFINE_CONSTANT(NK_SCHEME_WTF_16LE);
-DEFINE_CONSTANT(NK_SCHEME_WTF_16BE);
-DEFINE_CONSTANT(NK_SCHEME_UTF_32LE);
-DEFINE_CONSTANT(NK_SCHEME_UTF_32BE);
-DEFINE_CONSTANT(NK_SCHEME_SHIFT_JIS);
-DEFINE_CONSTANT(NK_SCHEME_EUC_JP);
-DEFINE_CONSTANT(NK_SCHEME_EUC_KR);
-DEFINE_CONSTANT(NK_SCHEME_EUC_TW);
-DEFINE_CONSTANT(NK_SCHEME_BIG5);
-DEFINE_CONSTANT(NK_SCHEME_BIG5_HKSCS);
-DEFINE_CONSTANT(NK_SCHEME_BIG5_UAO);
-DEFINE_CONSTANT(NK_SCHEME_GBK);
-DEFINE_CONSTANT(NK_SCHEME_CP949);
-DEFINE_CONSTANT(NK_SCHEME_GB18030);
-DEFINE_CONSTANT(NK_SCHEME_EMACS_MULE);
-```
-
-The schemes ([`nk_scheme_t`](../../c/naraku/scheme.md#nk_scheme_t)).
-
-`SCHEME_BIG5`,
-`SCHEME_BIG5_HKSCS`,
-`SCHEME_BIG5_UAO`,
-`SCHEME_CESU_8`,
-`SCHEME_CP949`,
-`SCHEME_EMACS_MULE`,
-`SCHEME_EUC_JP`,
-`SCHEME_EUC_KR`,
-`SCHEME_EUC_TW`,
-`SCHEME_GB18030`,
-`SCHEME_GBK`,
-`SCHEME_SHIFT_JIS`,
-`SCHEME_SINGLE_BYTE`,
-`SCHEME_US_ASCII`,
-`SCHEME_UTF_16BE`,
-`SCHEME_UTF_16LE`,
-`SCHEME_UTF_32BE`,
-`SCHEME_UTF_32LE`,
-`SCHEME_UTF_8`,
-`SCHEME_WTF_16BE`,
-`SCHEME_WTF_16LE`,
-`SCHEME_WTF_8`
-
-Defined in `ext/naraku/scheme.c` (`DEFINE_CONSTANT`).
+- `SCHEME_BIG5`: [`NK_SCHEME_BIG5`](../../c/naraku/scheme.md#nk_scheme_t)
+- `SCHEME_BIG5_HKSCS`: [`NK_SCHEME_BIG5_HKSCS`](../../c/naraku/scheme.md#nk_scheme_t)
+- `SCHEME_BIG5_UAO`: [`NK_SCHEME_BIG5_UAO`](../../c/naraku/scheme.md#nk_scheme_t)
+- `SCHEME_CESU_8`: [`NK_SCHEME_CESU_8`](../../c/naraku/scheme.md#nk_scheme_t)
+- `SCHEME_CP949`: [`NK_SCHEME_CP949`](../../c/naraku/scheme.md#nk_scheme_t)
+- `SCHEME_EMACS_MULE`: [`NK_SCHEME_EMACS_MULE`](../../c/naraku/scheme.md#nk_scheme_t)
+- `SCHEME_EUC_JP`: [`NK_SCHEME_EUC_JP`](../../c/naraku/scheme.md#nk_scheme_t)
+- `SCHEME_EUC_KR`: [`NK_SCHEME_EUC_KR`](../../c/naraku/scheme.md#nk_scheme_t)
+- `SCHEME_EUC_TW`: [`NK_SCHEME_EUC_TW`](../../c/naraku/scheme.md#nk_scheme_t)
+- `SCHEME_GB18030`: [`NK_SCHEME_GB18030`](../../c/naraku/scheme.md#nk_scheme_t)
+- `SCHEME_GBK`: [`NK_SCHEME_GBK`](../../c/naraku/scheme.md#nk_scheme_t)
+- `SCHEME_SHIFT_JIS`: [`NK_SCHEME_SHIFT_JIS`](../../c/naraku/scheme.md#nk_scheme_t)
+- `SCHEME_SINGLE_BYTE`: [`NK_SCHEME_SINGLE_BYTE`](../../c/naraku/scheme.md#nk_scheme_t)
+- `SCHEME_US_ASCII`: [`NK_SCHEME_US_ASCII`](../../c/naraku/scheme.md#nk_scheme_t)
+- `SCHEME_UTF_16BE`: [`NK_SCHEME_UTF_16BE`](../../c/naraku/scheme.md#nk_scheme_t)
+- `SCHEME_UTF_16LE`: [`NK_SCHEME_UTF_16LE`](../../c/naraku/scheme.md#nk_scheme_t)
+- `SCHEME_UTF_32BE`: [`NK_SCHEME_UTF_32BE`](../../c/naraku/scheme.md#nk_scheme_t)
+- `SCHEME_UTF_32LE`: [`NK_SCHEME_UTF_32LE`](../../c/naraku/scheme.md#nk_scheme_t)
+- `SCHEME_UTF_8`: [`NK_SCHEME_UTF_8`](../../c/naraku/scheme.md#nk_scheme_t)
+- `SCHEME_WTF_16BE`: [`NK_SCHEME_WTF_16BE`](../../c/naraku/scheme.md#nk_scheme_t)
+- `SCHEME_WTF_16LE`: [`NK_SCHEME_WTF_16LE`](../../c/naraku/scheme.md#nk_scheme_t)
+- `SCHEME_WTF_8`: [`NK_SCHEME_WTF_8`](../../c/naraku/scheme.md#nk_scheme_t)
 
 ### `SCHEME_FLAG_*` (8 constants)
 
-```c
-DEFINE_CONSTANT(NK_SCHEME_FLAG_ASCII_COMPATIBLE);
-DEFINE_CONSTANT(NK_SCHEME_FLAG_UNICODE_CODES);
-DEFINE_CONSTANT(NK_SCHEME_FLAG_FIXED_WIDTH);
-DEFINE_CONSTANT(NK_SCHEME_FLAG_SELF_SYNC);
-DEFINE_CONSTANT(NK_SCHEME_FLAG_BACK_NEEDS_START);
-DEFINE_CONSTANT(NK_SCHEME_FLAG_BACK_LINEAR);
-DEFINE_CONSTANT(NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES);
-DEFINE_CONSTANT(NK_SCHEME_FLAG_UNIMPLEMENTED);
-```
-
-The flags of a scheme ([`nk_scheme_flag_t`](../../c/naraku/scheme.md#nk_scheme_flag_t)), the bits of `flags` of `scheme_info`.
-
-`SCHEME_FLAG_ASCII_COMPATIBLE`,
-`SCHEME_FLAG_BACK_LINEAR`,
-`SCHEME_FLAG_BACK_NEEDS_START`,
-`SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES`,
-`SCHEME_FLAG_FIXED_WIDTH`,
-`SCHEME_FLAG_SELF_SYNC`,
-`SCHEME_FLAG_UNICODE_CODES`,
-`SCHEME_FLAG_UNIMPLEMENTED`
-
-Defined in `ext/naraku/scheme.c` (`DEFINE_CONSTANT`).
+- `SCHEME_FLAG_ASCII_COMPATIBLE`: [`NK_SCHEME_FLAG_ASCII_COMPATIBLE`](../../c/naraku/scheme.md#nk_scheme_flag_t)
+- `SCHEME_FLAG_BACK_LINEAR`: [`NK_SCHEME_FLAG_BACK_LINEAR`](../../c/naraku/scheme.md#nk_scheme_flag_t)
+- `SCHEME_FLAG_BACK_NEEDS_START`: [`NK_SCHEME_FLAG_BACK_NEEDS_START`](../../c/naraku/scheme.md#nk_scheme_flag_t)
+- `SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES`: [`NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES`](../../c/naraku/scheme.md#nk_scheme_flag_t)
+- `SCHEME_FLAG_FIXED_WIDTH`: [`NK_SCHEME_FLAG_FIXED_WIDTH`](../../c/naraku/scheme.md#nk_scheme_flag_t)
+- `SCHEME_FLAG_SELF_SYNC`: [`NK_SCHEME_FLAG_SELF_SYNC`](../../c/naraku/scheme.md#nk_scheme_flag_t)
+- `SCHEME_FLAG_UNICODE_CODES`: [`NK_SCHEME_FLAG_UNICODE_CODES`](../../c/naraku/scheme.md#nk_scheme_flag_t)
+- `SCHEME_FLAG_UNIMPLEMENTED`: [`NK_SCHEME_FLAG_UNIMPLEMENTED`](../../c/naraku/scheme.md#nk_scheme_flag_t)
 
 ### `WARN_*` (9 constants)
 
-```c
-INK_WARNING_MESSAGES(DEFINE_CODE)
-```
-
-The codes of the warnings ([`nk_warning_t`](../../c/naraku/error.md#nk_warning_t)).
-
-`WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS`,
-`WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS`,
-`WARN_LITERAL_HYPHEN_IN_CHAR_CLASS`,
-`WARN_LITERAL_RIGHT_BRACKET_IN_CHAR_CLASS`,
-`WARN_LITERAL_RIGHT_BRACKET_OUTSIDE_CHAR_CLASS`,
-`WARN_REDUNDANT_GROUP_OPTION_MINUS`,
-`WARN_REDUNDANT_NESTED_QUANTIFIER`,
-`WARN_UNKNOWN_ESCAPE`,
-`WARN_UNKNOWN_IMPLEMENTATION_SETTING`
-
-Defined in `ext/naraku/error.c` (`DEFINE_CODE`).
+- `WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS`: [`NK_WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS`](../../c/naraku/error.md#enum-nk_warning)
+- `WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS`: [`NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS`](../../c/naraku/error.md#enum-nk_warning)
+- `WARN_LITERAL_HYPHEN_IN_CHAR_CLASS`: [`NK_WARN_LITERAL_HYPHEN_IN_CHAR_CLASS`](../../c/naraku/error.md#enum-nk_warning)
+- `WARN_LITERAL_RIGHT_BRACKET_IN_CHAR_CLASS`: [`NK_WARN_LITERAL_RIGHT_BRACKET_IN_CHAR_CLASS`](../../c/naraku/error.md#enum-nk_warning)
+- `WARN_LITERAL_RIGHT_BRACKET_OUTSIDE_CHAR_CLASS`: [`NK_WARN_LITERAL_RIGHT_BRACKET_OUTSIDE_CHAR_CLASS`](../../c/naraku/error.md#enum-nk_warning)
+- `WARN_REDUNDANT_GROUP_OPTION_MINUS`: [`NK_WARN_REDUNDANT_GROUP_OPTION_MINUS`](../../c/naraku/error.md#enum-nk_warning)
+- `WARN_REDUNDANT_NESTED_QUANTIFIER`: [`NK_WARN_REDUNDANT_NESTED_QUANTIFIER`](../../c/naraku/error.md#enum-nk_warning)
+- `WARN_UNKNOWN_ESCAPE`: [`NK_WARN_UNKNOWN_ESCAPE`](../../c/naraku/error.md#enum-nk_warning)
+- `WARN_UNKNOWN_IMPLEMENTATION_SETTING`: [`NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING`](../../c/naraku/error.md#enum-nk_warning)
 
 ## Class methods
 
 ### `.case_fold_valid`
 
 ```ruby
-case_fold_valid(case_fold) -> true or false
+case_fold_valid(case_fold)
 ```
 
-[`nk_case_fold_valid`](../../c/naraku/encoding.md#nk_case_fold_valid): whether `case_fold` (an [`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t),
-`{kind:, locale:}`) is valid, that is, its kind is `CASE_FOLD_FULL` or
-`CASE_FOLD_SIMPLE`, and its locale a `CASE_FOLD_LOCALE_*`.
-
-Defined in `ext/naraku/encoding.c` (`c_case_fold_valid`). Calls [`nk_case_fold_valid`](../../c/naraku/encoding.md#nk_case_fold_valid).
+[`nk_case_fold_valid`](../../c/naraku/encoding.md#nk_case_fold_valid)
 
 ### `.char_name_strings`
 
 ```ruby
-char_name_strings(char_name) -> strings
+char_name_strings(char_name)
 ```
 
-[`nk_char_name_strings`](../../c/naraku/encoding.md#nk_char_name_strings): the codes of `char_name` (an [`nk_char_name_t`](../../c/naraku/encoding.md#nk_char_name_t), as
-`encoding_char_name_lookup` returns it) as a list of one string (an
-[`nk_strings_t`](../../c/naraku/encoding.md#nk_strings_t)): an Array of one Array of the codes.
-
-Defined in `ext/naraku/encoding.c` (`c_char_name_strings`). Calls [`nk_char_name_strings`](../../c/naraku/encoding.md#nk_char_name_strings).
+[`nk_char_name_strings`](../../c/naraku/encoding.md#nk_char_name_strings)
 
 ### `.encoding_case_map`
 
 ```ruby
-encoding_case_map(enc, m, op, locale, state, src, cap) -> [{read:, written:, error:, no_room:, modified:}, state,
+encoding_case_map(enc, m, op, locale, state, src, cap)
 ```
 
-dst]
-
-[`nk_encoding_case_map`](../../c/naraku/encoding.md#nk_encoding_case_map): maps the case of the bytes `src` by the operation
-`op` (a `CASE_MAP_*`) and the locale `locale` (a `CASE_MAP_LOCALE_*`) with
-the charset of the mode `m` of `enc`, into a buffer of `cap` bytes. Returns
-the [`nk_case_map_t`](../../c/naraku/encoding.md#nk_case_map_t), the state after it, and the written bytes. `state` is
-an [`nk_case_map_state_t`](../../c/naraku/encoding.md#nk_case_map_state_t) (`{bits:}`, `{bits: 0}` at the start of the text),
-or `nil` (`NULL`, then also returned as `nil`).
-
-Defined in `ext/naraku/encoding.c` (`c_encoding_case_map`). Calls [`nk_encoding_case_map`](../../c/naraku/encoding.md#nk_encoding_case_map).
+[`nk_encoding_case_map`](../../c/naraku/encoding.md#nk_encoding_case_map)
 
 ### `.encoding_case_map_bound`
 
 ```ruby
-encoding_case_map_bound(enc, op, n) -> integer
+encoding_case_map_bound(enc, op, n)
 ```
 
-[`nk_encoding_case_map_bound`](../../c/naraku/encoding.md#nk_encoding_case_map_bound): an upper bound of the number of the bytes
-that `encoding_case_map` writes for `n` bytes of input.
-
-Defined in `ext/naraku/encoding.c` (`c_encoding_case_map_bound`). Calls [`nk_encoding_case_map_bound`](../../c/naraku/encoding.md#nk_encoding_case_map_bound).
+[`nk_encoding_case_map_bound`](../../c/naraku/encoding.md#nk_encoding_case_map_bound)
 
 ### `.encoding_case_map_code`
 
 ```ruby
-encoding_case_map_code(enc, m, op, locale, code) -> codes
+encoding_case_map_code(enc, m, op, locale, code)
 ```
 
-[`nk_encoding_case_map_code`](../../c/naraku/encoding.md#nk_encoding_case_map_code): the case mapping of the code `code` alone by
-the operation `op` and the locale `locale` in the charset of the mode `m`
-of `enc`: the codes written to `out_codes`, as many as the function returns
-(none for an invalid locale).
-
-Defined in `ext/naraku/encoding.c` (`c_encoding_case_map_code`). Calls [`nk_encoding_case_map_code`](../../c/naraku/encoding.md#nk_encoding_case_map_code).
+[`nk_encoding_case_map_code`](../../c/naraku/encoding.md#nk_encoding_case_map_code)
 
 ### `.encoding_char_name_lookup`
 
 ```ruby
-encoding_char_name_lookup(enc, m, name) -> [err, {kind:, string:}]
+encoding_char_name_lookup(enc, m, name)
 ```
 
-[`nk_encoding_char_name_lookup`](../../c/naraku/encoding.md#nk_encoding_char_name_lookup): the error code, and the characters that
-`name` names as codes of `enc` with the charset of the mode `m`, as an
-[`nk_char_name_t`](../../c/naraku/encoding.md#nk_char_name_t) (`out_char_name`; `nil` on an error). `kind` is a
-`CHAR_NAME_*`, and `string` an Array of the number of the codes and the
-codes (`1 + MAX_CHAR_NAME_CODES` elements, 0 after the codes).
-
-Defined in `ext/naraku/encoding.c` (`c_encoding_char_name_lookup`). Calls [`nk_encoding_char_name_lookup`](../../c/naraku/encoding.md#nk_encoding_char_name_lookup).
+[`nk_encoding_char_name_lookup`](../../c/naraku/encoding.md#nk_encoding_char_name_lookup)
 
 ### `.encoding_fold`
 
 ```ruby
-encoding_fold(enc, m, case_fold, code) -> codes
+encoding_fold(enc, m, case_fold, code)
 ```
 
-[`nk_encoding_fold`](../../c/naraku/encoding.md#nk_encoding_fold): the case folding of `code` by `case_fold` (an
-[`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t), `{kind:, locale:}`) in the charset of the mode `m` of
-`enc`: the codes written to `out_codes`, as many as the function returns
-(none for an invalid `case_fold`).
-
-Defined in `ext/naraku/encoding.c` (`c_encoding_fold`). Calls [`nk_encoding_fold`](../../c/naraku/encoding.md#nk_encoding_fold).
+[`nk_encoding_fold`](../../c/naraku/encoding.md#nk_encoding_fold)
 
 ### `.encoding_fold_classes`
 
 ```ruby
-encoding_fold_classes(enc, m, case_fold, cap) -> [total, elements]
+encoding_fold_classes(enc, m, case_fold, cap)
 ```
 
-[`nk_encoding_fold_classes`](../../c/naraku/encoding.md#nk_encoding_fold_classes): the number of the elements of all the classes
-of case folding of the charset of the mode `m` of `enc`, and the elements
-written to `out` of `cap` elements (at most `cap` of them), an Array of
-Integers: for each class, the number of its folded codes, these codes, the
-number of the codes that fold to them, and these codes.
-
-Defined in `ext/naraku/encoding.c` (`c_encoding_fold_classes`). Calls [`nk_encoding_fold_classes`](../../c/naraku/encoding.md#nk_encoding_fold_classes).
+[`nk_encoding_fold_classes`](../../c/naraku/encoding.md#nk_encoding_fold_classes)
 
 ### `.encoding_grapheme_count`
 
 ```ruby
-encoding_grapheme_count(enc, m, bytes) -> integer
+encoding_grapheme_count(enc, m, bytes)
 ```
 
-[`nk_encoding_grapheme_count`](../../c/naraku/encoding.md#nk_encoding_grapheme_count): the number of the grapheme clusters of the
-whole text `bytes` with the charset of the mode `m` of `enc`.
-
-Defined in `ext/naraku/encoding.c` (`c_encoding_grapheme_count`). Calls [`nk_encoding_grapheme_count`](../../c/naraku/encoding.md#nk_encoding_grapheme_count).
+[`nk_encoding_grapheme_count`](../../c/naraku/encoding.md#nk_encoding_grapheme_count)
 
 ### `.encoding_grapheme_is_boundary`
 
 ```ruby
-encoding_grapheme_is_boundary(enc, m, bytes, pos, cache) -> true or false
+encoding_grapheme_is_boundary(enc, m, bytes, pos, cache)
 ```
 
-[`nk_encoding_grapheme_is_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_is_boundary): whether the position `pos` (at most
-the length of `bytes`) of the whole text `bytes` is a boundary of the
-grapheme clusters. `cache` is `nil` (`NULL`) or a
-[`Naraku::C::GraphemeCache`](C/GraphemeCache.md) that `grapheme_cache_init` initialized. A cache
-is valid only for the encoding, the mode and the bytes that it was first
-used with: `ArgumentError` with another encoding, another mode or other
-bytes.
-
-Defined in `ext/naraku/encoding.c` (`c_encoding_grapheme_is_boundary`). Calls [`nk_encoding_grapheme_is_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_is_boundary).
+[`nk_encoding_grapheme_is_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_is_boundary)
 
 ### `.encoding_grapheme_next`
 
 ```ruby
-encoding_grapheme_next(enc, m, state, bytes) -> [len, state]
+encoding_grapheme_next(enc, m, state, bytes)
 ```
 
-[`nk_encoding_grapheme_next`](../../c/naraku/encoding.md#nk_encoding_grapheme_next): the length of the grapheme cluster at the
-head of `bytes` (the text from a boundary to its end; 0 for no bytes) with
-the charset of the mode `m` of `enc`, and the state at the next boundary.
-`state` is an [`nk_grapheme_state_t`](../../c/naraku/encoding.md#nk_grapheme_state_t) (`{value:}`, `{value: 0}` at the start
-of the text), or `nil` (`NULL`, then also returned as `nil`).
-
-Defined in `ext/naraku/encoding.c` (`c_encoding_grapheme_next`). Calls [`nk_encoding_grapheme_next`](../../c/naraku/encoding.md#nk_encoding_grapheme_next).
+[`nk_encoding_grapheme_next`](../../c/naraku/encoding.md#nk_encoding_grapheme_next)
 
 ### `.encoding_grapheme_next_boundary`
 
 ```ruby
-encoding_grapheme_next_boundary(enc, m, bytes, pos, cache) -> integer
+encoding_grapheme_next_boundary(enc, m, bytes, pos, cache)
 ```
 
-[`nk_encoding_grapheme_next_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_next_boundary): the first boundary of the grapheme
-clusters of the whole text `bytes` after the position `pos` (the length of
-`bytes` when `pos` is it or more). `cache` is `nil` (`NULL`) or a
-[`Naraku::C::GraphemeCache`](C/GraphemeCache.md), as for `encoding_grapheme_is_boundary`.
-
-Defined in `ext/naraku/encoding.c` (`c_encoding_grapheme_next_boundary`). Calls [`nk_encoding_grapheme_next_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_next_boundary).
+[`nk_encoding_grapheme_next_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_next_boundary)
 
 ### `.encoding_grapheme_prev_boundary`
 
 ```ruby
-encoding_grapheme_prev_boundary(enc, m, bytes, pos, cache) -> integer
+encoding_grapheme_prev_boundary(enc, m, bytes, pos, cache)
 ```
 
-[`nk_encoding_grapheme_prev_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_prev_boundary): the last boundary of the grapheme
-clusters of the whole text `bytes` before the position `pos` (at most the
-length of `bytes`). `cache` is `nil` (`NULL`) or a
-[`Naraku::C::GraphemeCache`](C/GraphemeCache.md), as for `encoding_grapheme_is_boundary`.
-
-Defined in `ext/naraku/encoding.c` (`c_encoding_grapheme_prev_boundary`). Calls [`nk_encoding_grapheme_prev_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_prev_boundary).
+[`nk_encoding_grapheme_prev_boundary`](../../c/naraku/encoding.md#nk_encoding_grapheme_prev_boundary)
 
 ### `.encoding_has`
 
 ```ruby
-encoding_has(enc, m, code, char_prop) -> true or false
+encoding_has(enc, m, code, char_prop)
 ```
 
-[`nk_encoding_has`](../../c/naraku/encoding.md#nk_encoding_has): whether `code` has the property of characters
-`char_prop` in the charset of the mode `m` of `enc`.
-
-Defined in `ext/naraku/encoding.c` (`c_encoding_has`). Calls [`nk_encoding_has`](../../c/naraku/encoding.md#nk_encoding_has).
+[`nk_encoding_has`](../../c/naraku/encoding.md#nk_encoding_has)
 
 ### `.encoding_is_normalized`
 
 ```ruby
-encoding_is_normalized(enc, m, form, src) -> [err, normalized]
+encoding_is_normalized(enc, m, form, src)
 ```
 
-[`nk_encoding_is_normalized`](../../c/naraku/encoding.md#nk_encoding_is_normalized): the error code, and whether the bytes `src`
-are in the normalization form `form` (`out_normalized`; `nil` on an error).
-
-Defined in `ext/naraku/encoding.c` (`c_encoding_is_normalized`). Calls [`nk_encoding_is_normalized`](../../c/naraku/encoding.md#nk_encoding_is_normalized).
+[`nk_encoding_is_normalized`](../../c/naraku/encoding.md#nk_encoding_is_normalized)
 
 ### `.encoding_normalize`
 
 ```ruby
-encoding_normalize(enc, m, form, src, cap) -> [{read:, written:, error:, no_room:, modified:}, dst]
+encoding_normalize(enc, m, form, src, cap)
 ```
 
-[`nk_encoding_normalize`](../../c/naraku/encoding.md#nk_encoding_normalize): normalizes the bytes `src` to the normalization
-form `form` (a `NORMALIZATION_*`) with the charset of the mode `m` of
-`enc`, into a buffer of `cap` bytes. Returns the [`nk_normalize_t`](../../c/naraku/encoding.md#nk_normalize_t) and the
-written bytes.
-
-Defined in `ext/naraku/encoding.c` (`c_encoding_normalize`). Calls [`nk_encoding_normalize`](../../c/naraku/encoding.md#nk_encoding_normalize).
+[`nk_encoding_normalize`](../../c/naraku/encoding.md#nk_encoding_normalize)
 
 ### `.encoding_normalize_bound`
 
 ```ruby
-encoding_normalize_bound(enc, form, n) -> integer
+encoding_normalize_bound(enc, form, n)
 ```
 
-[`nk_encoding_normalize_bound`](../../c/naraku/encoding.md#nk_encoding_normalize_bound): an upper bound of the number of the bytes
-that `encoding_normalize` writes for `n` bytes of input (`SIZE_MAX` when
-it does not fit).
-
-Defined in `ext/naraku/encoding.c` (`c_encoding_normalize_bound`). Calls [`nk_encoding_normalize_bound`](../../c/naraku/encoding.md#nk_encoding_normalize_bound).
+[`nk_encoding_normalize_bound`](../../c/naraku/encoding.md#nk_encoding_normalize_bound)
 
 ### `.encoding_normalized_span`
 
 ```ruby
-encoding_normalized_span(enc, m, form, src) -> [err, span]
+encoding_normalized_span(enc, m, form, src)
 ```
 
-[`nk_encoding_normalized_span`](../../c/naraku/encoding.md#nk_encoding_normalized_span): the error code, and the length of the bytes
-`src` before the first piece that the normalization to `form` changes
-(`out_span`; `nil` on an error).
-
-Defined in `ext/naraku/encoding.c` (`c_encoding_normalized_span`). Calls [`nk_encoding_normalized_span`](../../c/naraku/encoding.md#nk_encoding_normalized_span).
+[`nk_encoding_normalized_span`](../../c/naraku/encoding.md#nk_encoding_normalized_span)
 
 ### `.encoding_prop_kind`
 
 ```ruby
-encoding_prop_kind(enc, m, char_prop) -> integer
+encoding_prop_kind(enc, m, char_prop)
 ```
 
-[`nk_encoding_prop_kind`](../../c/naraku/encoding.md#nk_encoding_prop_kind): how the charset of the mode `m` (a `CHARSET_*`)
-of `enc` has the property of characters `char_prop`, a `PROP_*`.
-
-Defined in `ext/naraku/encoding.c` (`c_encoding_prop_kind`). Calls [`nk_encoding_prop_kind`](../../c/naraku/encoding.md#nk_encoding_prop_kind).
+[`nk_encoding_prop_kind`](../../c/naraku/encoding.md#nk_encoding_prop_kind)
 
 ### `.encoding_prop_ranges_cached`
 
 ```ruby
-encoding_prop_ranges_cached(enc, m, char_prop, cache) -> [err, ranges]
+encoding_prop_ranges_cached(enc, m, char_prop, cache)
 ```
 
-[`nk_encoding_prop_ranges_cached`](../../c/naraku/encoding.md#nk_encoding_prop_ranges_cached): the error code, and the ranges of the
-codes that have the property of characters `char_prop` in the charset of
-the mode `m` of `enc` (the [`nk_ranges_t`](../../c/naraku/encoding.md#nk_ranges_t) of `out_ranges`, copied; `nil` on
-an error), each as an inclusive Range of its first and last codes. `cache`
-is a [`Naraku::C::PropCache`](C/PropCache.md).
-
-Defined in `ext/naraku/encoding.c` (`c_encoding_prop_ranges_cached`). Calls [`nk_encoding_prop_ranges_cached`](../../c/naraku/encoding.md#nk_encoding_prop_ranges_cached).
+[`nk_encoding_prop_ranges_cached`](../../c/naraku/encoding.md#nk_encoding_prop_ranges_cached)
 
 ### `.encoding_starts_constant`
 
 ```ruby
-encoding_starts_constant(enc, m, code, unicode_version) -> true or false
+encoding_starts_constant(enc, m, code, unicode_version)
 ```
 
-[`nk_encoding_starts_constant`](../../c/naraku/encoding.md#nk_encoding_starts_constant): whether `code` begins a constant name of
-Ruby with the charset of the mode `m` of `enc`.
-
-Defined in `ext/naraku/encoding.c` (`c_encoding_starts_constant`). Calls [`nk_encoding_starts_constant`](../../c/naraku/encoding.md#nk_encoding_starts_constant).
+[`nk_encoding_starts_constant`](../../c/naraku/encoding.md#nk_encoding_starts_constant)
 
 ### `.encoding_string_prop_kind`
 
 ```ruby
-encoding_string_prop_kind(enc, m, string_prop) -> integer
+encoding_string_prop_kind(enc, m, string_prop)
 ```
 
-[`nk_encoding_string_prop_kind`](../../c/naraku/encoding.md#nk_encoding_string_prop_kind): how the charset of the mode `m` of `enc`
-has the property of strings `string_prop`, a `PROP_*`.
-
-Defined in `ext/naraku/encoding.c` (`c_encoding_string_prop_kind`). Calls [`nk_encoding_string_prop_kind`](../../c/naraku/encoding.md#nk_encoding_string_prop_kind).
+[`nk_encoding_string_prop_kind`](../../c/naraku/encoding.md#nk_encoding_string_prop_kind)
 
 ### `.encoding_string_prop_strings_cached`
 
 ```ruby
-encoding_string_prop_strings_cached(enc, m, string_prop, cache) -> [err, strings]
+encoding_string_prop_strings_cached(enc, m, string_prop, cache)
 ```
 
-[`nk_encoding_string_prop_strings_cached`](../../c/naraku/encoding.md#nk_encoding_string_prop_strings_cached): the error code, and the strings
-of the property of strings `string_prop` in the codes of `enc` with the
-charset of the mode `m` (the [`nk_strings_t`](../../c/naraku/encoding.md#nk_strings_t) of `out_strings`, copied; `nil`
-on an error), each as an Array of its codes. `cache` is a
-[`Naraku::C::PropCache`](C/PropCache.md).
-
-Defined in `ext/naraku/encoding.c` (`c_encoding_string_prop_strings_cached`). Calls [`nk_encoding_string_prop_strings_cached`](../../c/naraku/encoding.md#nk_encoding_string_prop_strings_cached).
+[`nk_encoding_string_prop_strings_cached`](../../c/naraku/encoding.md#nk_encoding_string_prop_strings_cached)
 
 ### `.encoding_t`
 
 ```ruby
-encoding_t(enc) -> {scheme:}
+encoding_t(enc)
 ```
 
-The fields of the [`nk_encoding_t`](../../c/naraku/encoding.md#nk_encoding_t) of `enc` (a [`Naraku::C::Encoding`](C/Encoding.md)), without
-its charsets (which are opaque): its scheme, a `SCHEME_*`.
-
-Defined in `ext/naraku/encoding.c` (`c_encoding_t`).
+[`nk_encoding_t`](../../c/naraku/encoding.md#nk_encoding_t)
 
 ### `.encoding_unfold`
 
 ```ruby
-encoding_unfold(enc, m, case_fold, codes, cap) -> [total, items]
+encoding_unfold(enc, m, case_fold, codes, cap)
 ```
 
-[`nk_encoding_unfold`](../../c/naraku/encoding.md#nk_encoding_unfold): the total number of the codes, other than `codes[0]`
-itself, that fold to a prefix of `codes` (an Array of 1 to `MAX_FOLD_LEN`
-folded codes), and the items written to `out_items` of `cap` items (at most
-`cap` of them), each an [`nk_unfold_item_t`](../../c/naraku/encoding.md#nk_unfold_item_t), `{folded_len:, code:}`.
-
-Defined in `ext/naraku/encoding.c` (`c_encoding_unfold`). Calls [`nk_encoding_unfold`](../../c/naraku/encoding.md#nk_encoding_unfold).
+[`nk_encoding_unfold`](../../c/naraku/encoding.md#nk_encoding_unfold)
 
 ### `.encoding_unfold_exact`
 
 ```ruby
-encoding_unfold_exact(enc, m, case_fold, codes, cap) -> [total, items]
+encoding_unfold_exact(enc, m, case_fold, codes, cap)
 ```
 
-[`nk_encoding_unfold_exact`](../../c/naraku/encoding.md#nk_encoding_unfold_exact): `encoding_unfold` for the codes that fold to
-all of `codes`.
-
-Defined in `ext/naraku/encoding.c` (`c_encoding_unfold_exact`). Calls [`nk_encoding_unfold_exact`](../../c/naraku/encoding.md#nk_encoding_unfold_exact).
+[`nk_encoding_unfold_exact`](../../c/naraku/encoding.md#nk_encoding_unfold_exact)
 
 ### `.error_category`
 
 ```ruby
-error_category(err) -> integer
+error_category(err)
 ```
 
-[`nk_error_category`](../../c/naraku/error.md#nk_error_category): the category of the error code `err`, an
-`ERROR_CATEGORY_*`.
-
-Defined in `ext/naraku/error.c` (`c_error_category`). Calls [`nk_error_category`](../../c/naraku/error.md#nk_error_category).
+[`nk_error_category`](../../c/naraku/error.md#nk_error_category)
 
 ### `.error_message`
 
 ```ruby
-error_message(err) -> string or nil
+error_message(err)
 ```
 
-[`nk_error_message`](../../c/naraku/error.md#nk_error_message): the message of the error code `err`, or `nil` (`NULL`)
-for `SUCCESS`.
-
-Defined in `ext/naraku/error.c` (`c_error_message`). Calls [`nk_error_message`](../../c/naraku/error.md#nk_error_message).
+[`nk_error_message`](../../c/naraku/error.md#nk_error_message)
 
 ### `.grapheme_cache_init`
 
 ```ruby
-grapheme_cache_init(cache, bits_cap) -> nil
+grapheme_cache_init(cache, bits_cap)
 ```
 
-[`nk_grapheme_cache_init`](../../c/naraku/encoding.md#nk_grapheme_cache_init): initializes `cache` (a
-[`Naraku::C::GraphemeCache`](C/GraphemeCache.md), as `allocate` makes it) with a storage of
-`bits_cap` words. The cache owns the storage, so `bits` is not an argument.
-A cache that is initialized again is a new cache.
-
-Defined in `ext/naraku/encoding.c` (`c_grapheme_cache_init`). Calls [`nk_grapheme_cache_init`](../../c/naraku/encoding.md#nk_grapheme_cache_init).
+[`nk_grapheme_cache_init`](../../c/naraku/encoding.md#nk_grapheme_cache_init)
 
 ### `.grapheme_cache_t`
 
 ```ruby
-grapheme_cache_t(cache) -> {bits_cap:, origin:, scanned_to:, state:}
+grapheme_cache_t(cache)
 ```
 
-The fields of the [`nk_grapheme_cache_t`](../../c/naraku/encoding.md#nk_grapheme_cache_t) of `cache` (a
-[`Naraku::C::GraphemeCache`](C/GraphemeCache.md)), without its storage (`bits`). `state` is an
-[`nk_grapheme_state_t`](../../c/naraku/encoding.md#nk_grapheme_state_t) (`{value:}`).
-
-Defined in `ext/naraku/encoding.c` (`c_grapheme_cache_t`).
+[`nk_grapheme_cache_t`](../../c/naraku/encoding.md#nk_grapheme_cache_t)
 
 ### `.head_cache_init`
 
 ```ruby
-head_cache_init(cache, bits_cap) -> nil
+head_cache_init(cache, bits_cap)
 ```
 
-[`nk_head_cache_init`](../../c/naraku/scheme.md#nk_head_cache_init): initializes `cache` (a
-[`Naraku::C::HeadCache`](C/HeadCache.md), as `allocate` makes it) with a storage of
-`bits_cap` words. The cache owns the storage, so `bits` is not an argument.
-A cache that is initialized again is a new cache.
-
-Defined in `ext/naraku/scheme.c` (`c_head_cache_init`). Calls [`nk_head_cache_init`](../../c/naraku/scheme.md#nk_head_cache_init).
+[`nk_head_cache_init`](../../c/naraku/scheme.md#nk_head_cache_init)
 
 ### `.head_cache_t`
 
 ```ruby
-head_cache_t(cache) -> {bits_cap:, filled_to:}
+head_cache_t(cache)
 ```
 
-The fields of the [`nk_head_cache_t`](../../c/naraku/scheme.md#nk_head_cache_t) of `cache` (a
-[`Naraku::C::HeadCache`](C/HeadCache.md)), without its storage (`bits`).
-
-Defined in `ext/naraku/scheme.c` (`c_head_cache_t`).
+[`nk_head_cache_t`](../../c/naraku/scheme.md#nk_head_cache_t)
 
 ### `.node_t`
 
 ```ruby
-node_t(node) -> hash
+node_t(node)
 ```
 
-The tree of `node` (a [`Naraku::C::Node`](C/Node.md), whose parser is not freed), an
-[`nk_node_t`](../../c/naraku/syntax.md#nk_node_t), as Hashes: a node is the Hash of the fields of its base
-(`type`, a `NODE_TYPE_*`; `span_offset`; `span_length`) and of the fields of
-its type, with these differences from the fields of the structs.
-
-- The fields of an [`nk_char_settings_t`](../../c/naraku/syntax.md#nk_char_settings_t) are the keys of the node itself
-  (`ignore_case`; `case_fold`, an [`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t); `charset_mode`, a
-  `CHARSET_*`).
-- A pattern buffer is a String: `buf`, and `name` for a `name_buf`
-  (`nil` when the node has no name).
-- The `type` of an assertion is `assertion_type` (an `ASSERTION_TYPE_*`),
-  and the one of a quantifier `quantifier_type` (a `QUANTIFIER_TYPE_*`).
-- A field that another field makes void is `nil` (`max` without `has_max`,
-  `depth` without `has_depth`, `capture_num` of a reference by a name).
-- A reference (a back reference, a call and a conditional) has `has_name`,
-  whether its `target_kind` (a `REF_TARGET_KIND_*`, or a
-  `CALL_TARGET_KIND_*` for a call) is the one of a name, and a back
-  reference and a conditional have `resolved_capture_nums`, the numbers
-  that [`nk_node_get_resolved_capture_nums`](../../c/naraku/syntax.md#nk_node_get_resolved_capture_nums) gives (`nil` on an error of it),
-  in the place of the fields that it reads.
-- A child is the Hash of its node (`nil` for `NULL`), and `children` an
-  Array of them.
-- The `expr` of a character class is the Hash of its [`nk_class_expr_t`](../../c/naraku/syntax.md#nk_class_expr_t):
-  `type` (a `CLASS_EXPR_*`), `span_offset`, `span_length`, and the fields
-  of the member of `data` of its type (`char_type`, a `CHAR_TYPE_*`;
-  `posix_class`, a `POSIX_CHAR_CLASS_*`). An end of a range is its code
-  (`begin_code`, `end_code`) or its name (`begin_name`, `begin_name_offset`
-  and `begin_name_length`; the same of `end`).
-
-Defined in `ext/naraku/syntax.c` (`c_node_t`).
+[`nk_node_t`](../../c/naraku/syntax.md#nk_node_t)
 
 ### `.parser_execution_settings`
 
 ```ruby
-parser_execution_settings(parser) -> {written:, pattern_limits:, match_limits:, match_options:}
+parser_execution_settings(parser)
 ```
 
-[`nk_parser_execution_settings`](../../c/naraku/syntax.md#nk_parser_execution_settings): the execution settings written at the head
-of the pattern of `parser`, as an [`nk_execution_settings_t`](../../c/naraku/syntax.md#nk_execution_settings_t): `written` is
-the bits of `EXECUTION_SETTING_*`, `pattern_limits` an
-[`nk_pattern_limits_t`](../../c/naraku/limits.md#nk_pattern_limits_t), `match_limits` an [`nk_match_limits_t`](../../c/naraku/limits.md#nk_match_limits_t), and
-`match_options` an [`nk_match_options_t`](../../c/naraku/match_options.md#nk_match_options_t).
-
-Defined in `ext/naraku/syntax.c` (`c_parser_execution_settings`). Calls [`nk_parser_execution_settings`](../../c/naraku/syntax.md#nk_parser_execution_settings).
+[`nk_parser_execution_settings`](../../c/naraku/syntax.md#nk_parser_execution_settings)
 
 ### `.parser_free`
 
 ```ruby
-parser_free(parser) -> nil
+parser_free(parser)
 ```
 
-[`nk_parser_free`](../../c/naraku/syntax.md#nk_parser_free): releases the memory of `parser`, with its tree: no
-function takes the parser and the nodes of its tree after it
-(`ArgumentError`). A parser that is not freed is freed with its object.
-
-Defined in `ext/naraku/syntax.c` (`c_parser_free`). Calls [`nk_parser_free`](../../c/naraku/syntax.md#nk_parser_free).
+[`nk_parser_free`](../../c/naraku/syntax.md#nk_parser_free)
 
 ### `.parser_init`
 
 ```ruby
-parser_init(pattern_bytes, enc, options, parser) -> err
+parser_init(pattern_bytes, enc, options, parser)
 ```
 
-[`nk_parser_init`](../../c/naraku/syntax.md#nk_parser_init): initializes `parser` (`out_parser`: a [`Naraku::C::Parser`](C/Parser.md),
-as `allocate` makes it) with the pattern `pattern_bytes` in the encoding
-`enc` and `options` (an [`nk_parser_options_t`](../../c/naraku/syntax.md#nk_parser_options_t), with `case_fold` as an
-[`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t) and `limits` as an [`nk_pattern_limits_t`](../../c/naraku/limits.md#nk_pattern_limits_t)), and returns the
-error code. The parser keeps a copy of the bytes of the pattern, and the
-Strings that the functions make of its bytes have the encoding of
-`pattern_bytes`.
-
-Defined in `ext/naraku/syntax.c` (`c_parser_init`). Calls [`nk_parser_init`](../../c/naraku/syntax.md#nk_parser_init).
+[`nk_parser_init`](../../c/naraku/syntax.md#nk_parser_init)
 
 ### `.parser_parse`
 
 ```ruby
-parser_parse(parser) -> [err, node]
+parser_parse(parser)
 ```
 
-[`nk_parser_parse`](../../c/naraku/syntax.md#nk_parser_parse): parses the pattern of `parser`, and returns the error
-code and the root of the tree (`out_node_ptr`: a [`Naraku::C::Node`](C/Node.md), or
-`nil` on an error and without a tree). The tree lives until
-`parser_free`. A parser parses once (`ArgumentError` again).
-
-Defined in `ext/naraku/syntax.c` (`c_parser_parse`). Calls [`nk_parser_parse`](../../c/naraku/syntax.md#nk_parser_parse).
+[`nk_parser_parse`](../../c/naraku/syntax.md#nk_parser_parse)
 
 ### `.parser_postprocess`
 
 ```ruby
-parser_postprocess(parser, root_node) -> err
+parser_postprocess(parser, root_node)
 ```
 
-[`nk_parser_postprocess`](../../c/naraku/syntax.md#nk_parser_postprocess): resolves the names and the references in the tree
-of `root_node` (the [`Naraku::C::Node`](C/Node.md) that `parser_parse` of `parser`
-returned), and returns the error code.
-
-Defined in `ext/naraku/syntax.c` (`c_parser_postprocess`). Calls [`nk_parser_postprocess`](../../c/naraku/syntax.md#nk_parser_postprocess).
+[`nk_parser_postprocess`](../../c/naraku/syntax.md#nk_parser_postprocess)
 
 ### `.parser_t`
 
 ```ruby
-parser_t(parser) -> hash
+parser_t(parser)
 ```
 
-The fields of the [`nk_parser_t`](../../c/naraku/syntax.md#nk_parser_t) of `parser` (a [`Naraku::C::Parser`](C/Parser.md)), by their
-names, without the states of parsing:
-
-- `scheme`, `ascii_compatible`;
-- `pattern_bytes_begin`: the pattern (`pattern_bytes_begin` to
-  `pattern_bytes_end`), a String;
-- the options and the switches (`extended_mode`, `ignore_case`,
-  `dot_allows_newline`, `char_type_is_ascii_only`,
-  `posix_char_class_is_ascii_only`, `class_sets`, `string_escapes`,
-  `unicode_consistent`, `strict_escapes`, `grapheme_cluster_boundaries`,
-  `strict_assertion_quantifiers`, `character_names`,
-  `possessive_intervals`), `case_fold` (an [`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t)), `limits` (an
-  [`nk_pattern_limits_t`](../../c/naraku/limits.md#nk_pattern_limits_t)) and `stack_base`: with these names, the fields of
-  an [`nk_parser_options_t`](../../c/naraku/syntax.md#nk_parser_options_t);
-- `num_capture_groups`, `has_named_captures`;
-- `capture_entries`: the [`nk_capture_entry_t`](../../c/naraku/syntax.md#nk_capture_entry_t)s, each
-  `{name:, name_offset:, name_length:, capture_nums:}` (the name and its
-  place are `nil` without the names);
-- `capture_names_map`: the index in `capture_entries` of each name;
-- `error_bytes`, `error_bytes_end`: the place of the error, as offsets in
-  the pattern (`nil` for `NULL`).
-
-Defined in `ext/naraku/syntax.c` (`c_parser_t`).
+[`nk_parser_t`](../../c/naraku/syntax.md#nk_parser_t)
 
 ### `.parser_warnings`
 
 ```ruby
-parser_warnings(parser) -> warnings
+parser_warnings(parser)
 ```
 
-[`nk_parser_warnings`](../../c/naraku/syntax.md#nk_parser_warnings): the warnings that `parser` found, in the order they
-are found, each an [`nk_parser_warning_t`](../../c/naraku/syntax.md#nk_parser_warning_t), `{warning:, offset:, length:}`
-(`out_len` is the size of the Array).
-
-Defined in `ext/naraku/syntax.c` (`c_parser_warnings`). Calls [`nk_parser_warnings`](../../c/naraku/syntax.md#nk_parser_warnings).
+[`nk_parser_warnings`](../../c/naraku/syntax.md#nk_parser_warnings)
 
 ### `.prism_parse_regexp`
 
 ```ruby
-prism_parse_regexp(pattern_bytes, enc, options, callbacks) -> {error:, error_offset:, error_length:,
+prism_parse_regexp(pattern_bytes, enc, options, callbacks)
 ```
 
-num_capture_groups:, has_named_captures:}
-
-[`nk_prism_parse_regexp`](../../c/naraku_prism.md#nk_prism_parse_regexp): parses the pattern `pattern_bytes` in the encoding
-for prism `enc` (a [`Naraku::C::PrismEncoding`](C/PrismEncoding.md)) with `options` (an
-[`nk_parser_options_t`](../../c/naraku/syntax.md#nk_parser_options_t), as `parser_init` takes it) without the tree, and
-returns the [`nk_prism_regexp_result_t`](../../c/naraku_prism.md#nk_prism_regexp_result_t).
-
-`callbacks` is an [`nk_prism_regexp_callbacks_t`](../../c/naraku_prism.md#nk_prism_regexp_callbacks_t),
-`{data:, warning:, named_capture:, error:}`: `data` is any object, and each
-of the others is `nil` (`NULL`) or what answers `call`, called with the
-arguments of the callback in C: `warning.call(data, warning, offset,
-length)`, `named_capture.call(data, name_bytes, name_offset, name_length,
-capture_nums)` (the name is a String in the encoding of `pattern_bytes`,
-and the numbers an Array) and `error.call(data, error, offset, length)`.
-An exception that a callback raises is raised after the function in C
-returns, and no callback is called after it.
-
-Defined in `ext/naraku/prism.c` (`c_prism_parse_regexp`). Calls [`nk_prism_parse_regexp`](../../c/naraku_prism.md#nk_prism_parse_regexp).
+[`nk_prism_parse_regexp`](../../c/naraku_prism.md#nk_prism_parse_regexp)
 
 ### `.prop_cache_free`
 
 ```ruby
-prop_cache_free(cache) -> nil
+prop_cache_free(cache)
 ```
 
-[`nk_prop_cache_free`](../../c/naraku/encoding.md#nk_prop_cache_free): frees `cache` (a [`Naraku::C::PropCache`](C/PropCache.md)), which no
-function takes after it (`ArgumentError`).
-
-Defined in `ext/naraku/encoding.c` (`c_prop_cache_free`). Calls [`nk_prop_cache_free`](../../c/naraku/encoding.md#nk_prop_cache_free).
+[`nk_prop_cache_free`](../../c/naraku/encoding.md#nk_prop_cache_free)
 
 ### `.prop_cache_new`
 
 ```ruby
-prop_cache_new -> cache or nil
+prop_cache_new
 ```
 
-[`nk_prop_cache_new`](../../c/naraku/encoding.md#nk_prop_cache_new): an empty cache of the derived ranges and strings of
-the properties (a [`Naraku::C::PropCache`](C/PropCache.md)), or `nil` (`NULL`) if the
-allocation fails. A cache that is not freed is freed with its object.
-
-Defined in `ext/naraku/encoding.c` (`c_prop_cache_new`). Calls [`nk_prop_cache_new`](../../c/naraku/encoding.md#nk_prop_cache_new).
+[`nk_prop_cache_new`](../../c/naraku/encoding.md#nk_prop_cache_new)
 
 ### `.prop_lookup`
 
 ```ruby
-prop_lookup(name) -> [err, char_prop]
+prop_lookup(name)
 ```
 
-[`nk_prop_lookup`](../../c/naraku/encoding.md#nk_prop_lookup): the error code, and the number of the property of
-characters that `name` names (`out_char_prop`; `nil` on an error).
-
-Defined in `ext/naraku/encoding.c` (`c_prop_lookup`). Calls [`nk_prop_lookup`](../../c/naraku/encoding.md#nk_prop_lookup).
+[`nk_prop_lookup`](../../c/naraku/encoding.md#nk_prop_lookup)
 
 ### `.prop_name_lookup`
 
 ```ruby
-prop_name_lookup(name) -> [err, {kind:, char_prop:, string_prop:}]
+prop_name_lookup(name)
 ```
 
-[`nk_prop_name_lookup`](../../c/naraku/encoding.md#nk_prop_name_lookup): the error code, and the property that `name` names,
-as an [`nk_prop_name_t`](../../c/naraku/encoding.md#nk_prop_name_t) (`out_prop`; `nil` on an error). `kind` is a
-`PROP_NAME_*`.
-
-Defined in `ext/naraku/encoding.c` (`c_prop_name_lookup`). Calls [`nk_prop_name_lookup`](../../c/naraku/encoding.md#nk_prop_name_lookup).
+[`nk_prop_name_lookup`](../../c/naraku/encoding.md#nk_prop_name_lookup)
 
 ### `.scheme_can_be_non_first_byte`
 
 ```ruby
-scheme_can_be_non_first_byte(s, b) -> true or false
+scheme_can_be_non_first_byte(s, b)
 ```
 
-[`nk_scheme_can_be_non_first_byte`](../../c/naraku/scheme.md#nk_scheme_can_be_non_first_byte): whether the byte `b` (0 to 255) can be a
-byte other than the first byte of a character in the scheme `s`.
-
-Defined in `ext/naraku/scheme.c` (`c_scheme_can_be_non_first_byte`). Calls [`nk_scheme_can_be_non_first_byte`](../../c/naraku/scheme.md#nk_scheme_can_be_non_first_byte).
+[`nk_scheme_can_be_non_first_byte`](../../c/naraku/scheme.md#nk_scheme_can_be_non_first_byte)
 
 ### `.scheme_char_head`
 
 ```ruby
-scheme_char_head(s, bytes, pos) -> integer
+scheme_char_head(s, bytes, pos)
 ```
 
-[`nk_scheme_char_head`](../../c/naraku/scheme.md#nk_scheme_char_head): the offset of the head of the character that covers
-the byte at the position `pos` of `bytes`. `pos` is at most the length of
-`bytes`.
-
-Defined in `ext/naraku/scheme.c` (`c_scheme_char_head`). Calls [`nk_scheme_char_head`](../../c/naraku/scheme.md#nk_scheme_char_head).
+[`nk_scheme_char_head`](../../c/naraku/scheme.md#nk_scheme_char_head)
 
 ### `.scheme_char_head_cached`
 
 ```ruby
-scheme_char_head_cached(s, bytes, pos, cache) -> integer
+scheme_char_head_cached(s, bytes, pos, cache)
 ```
 
-[`nk_scheme_char_head_cached`](../../c/naraku/scheme.md#nk_scheme_char_head_cached): `scheme_char_head` with the cache `cache` (a
-[`Naraku::C::HeadCache`](C/HeadCache.md) that `head_cache_init` initialized). A cache
-is valid only for the scheme and the bytes that it was first used with:
-`ArgumentError` with another scheme or other bytes.
-
-Defined in `ext/naraku/scheme.c` (`c_scheme_char_head_cached`). Calls [`nk_scheme_char_head_cached`](../../c/naraku/scheme.md#nk_scheme_char_head_cached).
+[`nk_scheme_char_head_cached`](../../c/naraku/scheme.md#nk_scheme_char_head_cached)
 
 ### `.scheme_count`
 
 ```ruby
-scheme_count(s, bytes) -> integer
+scheme_count(s, bytes)
 ```
 
-[`nk_scheme_count`](../../c/naraku/scheme.md#nk_scheme_count-1): the number of the characters of `bytes`, an invalid unit
-counted as one character.
-
-Defined in `ext/naraku/scheme.c` (`c_scheme_count`). Calls [`nk_scheme_count`](../../c/naraku/scheme.md#nk_scheme_count-1).
+[`nk_scheme_count`](../../c/naraku/scheme.md#nk_scheme_count-1)
 
 ### `.scheme_encode`
 
 ```ruby
-scheme_encode(s, code, cap) -> [{len:, status:}, bytes]
+scheme_encode(s, code, cap)
 ```
 
-[`nk_scheme_encode`](../../c/naraku/scheme.md#nk_scheme_encode): encodes `code` in the scheme `s` into a buffer of `cap`
-bytes (at most `SCHEME_MAX_CHAR_LEN`). Returns the [`nk_encode_t`](../../c/naraku/scheme.md#nk_encode_t) (`status`
-is an `ENCODE_*`) and the written bytes. With `cap` `nil`, the buffer is
-`NULL` (`len` is the length that the code would take), and the bytes are
-`nil`.
-
-Defined in `ext/naraku/scheme.c` (`c_scheme_encode`). Calls [`nk_scheme_encode`](../../c/naraku/scheme.md#nk_scheme_encode).
+[`nk_scheme_encode`](../../c/naraku/scheme.md#nk_scheme_encode)
 
 ### `.scheme_info`
 
 ```ruby
-scheme_info(s) -> {min_len:, max_len:, single_byte_below:, flags:, single_byte_chars:}
+scheme_info(s)
 ```
 
-[`nk_scheme_info`](../../c/naraku/scheme.md#nk_scheme_info): the [`nk_scheme_info_t`](../../c/naraku/scheme.md#nk_scheme_info_t) of the scheme `s` (a
-`SCHEME_*`), with `single_byte_chars` as an Array of its 4 words.
-
-Defined in `ext/naraku/scheme.c` (`c_scheme_info`). Calls [`nk_scheme_info`](../../c/naraku/scheme.md#nk_scheme_info).
+[`nk_scheme_info`](../../c/naraku/scheme.md#nk_scheme_info)
 
 ### `.scheme_info_is_single_byte_char`
 
 ```ruby
-scheme_info_is_single_byte_char(info, b) -> true or false
+scheme_info_is_single_byte_char(info, b)
 ```
 
-[`nk_scheme_info_is_single_byte_char`](../../c/naraku/scheme.md#nk_scheme_info_is_single_byte_char): whether the byte `b` (0 to 255) is a
-single-byte character by itself in the scheme of `info`, an
-[`nk_scheme_info_t`](../../c/naraku/scheme.md#nk_scheme_info_t) as `scheme_info` returns it.
-
-Defined in `ext/naraku/scheme.c` (`c_scheme_info_is_single_byte_char`). Calls [`nk_scheme_info_is_single_byte_char`](../../c/naraku/scheme.md#nk_scheme_info_is_single_byte_char).
+[`nk_scheme_info_is_single_byte_char`](../../c/naraku/scheme.md#nk_scheme_info_is_single_byte_char)
 
 ### `.scheme_invalid_span`
 
 ```ruby
-scheme_invalid_span(s, bytes) -> integer
+scheme_invalid_span(s, bytes)
 ```
 
-[`nk_scheme_invalid_span`](../../c/naraku/scheme.md#nk_scheme_invalid_span): the length of the maximal invalid subpart at the
-head of `bytes`, or 0 when the character there is valid. `bytes` is not
-empty.
-
-Defined in `ext/naraku/scheme.c` (`c_scheme_invalid_span`). Calls [`nk_scheme_invalid_span`](../../c/naraku/scheme.md#nk_scheme_invalid_span).
+[`nk_scheme_invalid_span`](../../c/naraku/scheme.md#nk_scheme_invalid_span)
 
 ### `.scheme_next`
 
 ```ruby
-scheme_next(s, bytes) -> {code:, len:, status:, missing:}
+scheme_next(s, bytes)
 ```
 
-[`nk_scheme_next`](../../c/naraku/scheme.md#nk_scheme_next): the character at the head of `bytes` in the scheme `s`,
-as an [`nk_char_t`](../../c/naraku/scheme.md#nk_char_t) (`status` is a `CHAR_*`). `bytes` is not empty.
-
-Defined in `ext/naraku/scheme.c` (`c_scheme_next`). Calls [`nk_scheme_next`](../../c/naraku/scheme.md#nk_scheme_next).
+[`nk_scheme_next`](../../c/naraku/scheme.md#nk_scheme_next)
 
 ### `.scheme_offset_of`
 
 ```ruby
-scheme_offset_of(s, bytes, index) -> integer
+scheme_offset_of(s, bytes, index)
 ```
 
-[`nk_scheme_offset_of`](../../c/naraku/scheme.md#nk_scheme_offset_of): the offset of the character at the index `index` of
-`bytes`, or the length of `bytes`.
-
-Defined in `ext/naraku/scheme.c` (`c_scheme_offset_of`). Calls [`nk_scheme_offset_of`](../../c/naraku/scheme.md#nk_scheme_offset_of).
+[`nk_scheme_offset_of`](../../c/naraku/scheme.md#nk_scheme_offset_of)
 
 ### `.scheme_scan`
 
 ```ruby
-scheme_scan(s, bytes) -> {kind:, first_invalid:}
+scheme_scan(s, bytes)
 ```
 
-[`nk_scheme_scan`](../../c/naraku/scheme.md#nk_scheme_scan): the kind of the whole `bytes` (a `RANGE_*`) and the
-offset of the first invalid or incomplete character, as an [`nk_scan_t`](../../c/naraku/scheme.md#nk_scan_t).
-
-Defined in `ext/naraku/scheme.c` (`c_scheme_scan`). Calls [`nk_scheme_scan`](../../c/naraku/scheme.md#nk_scheme_scan).
+[`nk_scheme_scan`](../../c/naraku/scheme.md#nk_scheme_scan)
 
 ### `.unicode_is_upper_or_titlecase`
 
 ```ruby
-unicode_is_upper_or_titlecase(code, unicode_version) -> true or false
+unicode_is_upper_or_titlecase(code, unicode_version)
 ```
 
-[`nk_unicode_is_upper_or_titlecase`](../../c/naraku/encoding.md#nk_unicode_is_upper_or_titlecase): whether the code point `code` is
-uppercase or titlecase in the version `unicode_version` of Unicode.
-
-Defined in `ext/naraku/encoding.c` (`c_unicode_is_upper_or_titlecase`). Calls [`nk_unicode_is_upper_or_titlecase`](../../c/naraku/encoding.md#nk_unicode_is_upper_or_titlecase).
+[`nk_unicode_is_upper_or_titlecase`](../../c/naraku/encoding.md#nk_unicode_is_upper_or_titlecase)
 
 ### `.warning_message`
 
 ```ruby
-warning_message(warning) -> string or nil
+warning_message(warning)
 ```
 
-[`nk_warning_message`](../../c/naraku/error.md#nk_warning_message): the message of the warning code `warning`.
-
-Defined in `ext/naraku/error.c` (`c_warning_message`). Calls [`nk_warning_message`](../../c/naraku/error.md#nk_warning_message).
+[`nk_warning_message`](../../c/naraku/error.md#nk_warning_message)
 

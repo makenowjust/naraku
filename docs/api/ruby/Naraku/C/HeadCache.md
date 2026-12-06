@@ -4,8 +4,5 @@
 
 A class, defined in `ext/naraku/scheme.c`.
 
-A cache of the heads of the characters of a text (an [`nk_head_cache_t`](../../../c/naraku/scheme.md#nk_head_cache_t)
-and its storage), which `Naraku::C.scheme_char_head_cached` takes:
-`allocate` makes one, and `Naraku::C.head_cache_init` initializes it.
-`Naraku::C.head_cache_t` reads its fields.
+[`nk_head_cache_t`](../../../c/naraku/scheme.md#nk_head_cache_t)
 

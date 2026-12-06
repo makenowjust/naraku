@@ -4,118 +4,121 @@
 
 A class, defined in `ext/naraku/encoding.c`.
 
-An encoding (an [`nk_encoding_t`](../../../c/naraku/encoding.md#nk_encoding_t)), which the functions of the encodings
-take as `enc`: the ones of Naraku (`naraku/encoding.h`) are its
-constants, and it has no other objects. `Naraku::C.encoding_t` reads its
-fields.
+[`nk_encoding_t`](../../../c/naraku/encoding.md#nk_encoding_t)
 
 ## Constants
 
-### The constants of `define_encoding` (98 constants)
+- `ASCII_8BIT`: [`nk_encoding_ascii_8bit`](../../../c/naraku/encoding.md#nk_encoding_)
+- `BIG5`: [`nk_encoding_big5`](../../../c/naraku/encoding.md#nk_encoding_)
+- `BIG5_HKSCS`: [`nk_encoding_big5_hkscs`](../../../c/naraku/encoding.md#nk_encoding_)
+- `BIG5_UAO`: [`nk_encoding_big5_uao`](../../../c/naraku/encoding.md#nk_encoding_)
+- `CESU_8`: [`nk_encoding_cesu_8`](../../../c/naraku/encoding.md#nk_encoding_)
+- `CP51932`: [`nk_encoding_cp51932`](../../../c/naraku/encoding.md#nk_encoding_)
+- `CP850`: [`nk_encoding_cp850`](../../../c/naraku/encoding.md#nk_encoding_)
+- `CP852`: [`nk_encoding_cp852`](../../../c/naraku/encoding.md#nk_encoding_)
+- `CP855`: [`nk_encoding_cp855`](../../../c/naraku/encoding.md#nk_encoding_)
+- `CP949`: [`nk_encoding_cp949`](../../../c/naraku/encoding.md#nk_encoding_)
+- `CP950`: [`nk_encoding_cp950`](../../../c/naraku/encoding.md#nk_encoding_)
+- `CP951`: [`nk_encoding_cp951`](../../../c/naraku/encoding.md#nk_encoding_)
+- `EMACS_MULE`: [`nk_encoding_emacs_mule`](../../../c/naraku/encoding.md#nk_encoding_)
+- `EUCJP_MS`: [`nk_encoding_eucjp_ms`](../../../c/naraku/encoding.md#nk_encoding_)
+- `EUC_JIS_2004`: [`nk_encoding_euc_jis_2004`](../../../c/naraku/encoding.md#nk_encoding_)
+- `EUC_JP`: [`nk_encoding_euc_jp`](../../../c/naraku/encoding.md#nk_encoding_)
+- `EUC_KR`: [`nk_encoding_euc_kr`](../../../c/naraku/encoding.md#nk_encoding_)
+- `EUC_TW`: [`nk_encoding_euc_tw`](../../../c/naraku/encoding.md#nk_encoding_)
+- `GB12345`: [`nk_encoding_gb12345`](../../../c/naraku/encoding.md#nk_encoding_)
+- `GB18030`: [`nk_encoding_gb18030`](../../../c/naraku/encoding.md#nk_encoding_)
+- `GB1988`: [`nk_encoding_gb1988`](../../../c/naraku/encoding.md#nk_encoding_)
+- `GB2312`: [`nk_encoding_gb2312`](../../../c/naraku/encoding.md#nk_encoding_)
+- `GBK`: [`nk_encoding_gbk`](../../../c/naraku/encoding.md#nk_encoding_)
+- `IBM437`: [`nk_encoding_ibm437`](../../../c/naraku/encoding.md#nk_encoding_)
+- `IBM720`: [`nk_encoding_ibm720`](../../../c/naraku/encoding.md#nk_encoding_)
+- `IBM737`: [`nk_encoding_ibm737`](../../../c/naraku/encoding.md#nk_encoding_)
+- `IBM775`: [`nk_encoding_ibm775`](../../../c/naraku/encoding.md#nk_encoding_)
+- `KOI8_R`: [`nk_encoding_koi8_r`](../../../c/naraku/encoding.md#nk_encoding_)
+- `KOI8_U`: [`nk_encoding_koi8_u`](../../../c/naraku/encoding.md#nk_encoding_)
+- `SHIFT_JIS`: [`nk_encoding_shift_jis`](../../../c/naraku/encoding.md#nk_encoding_)
+- `SHIFT_JIS_2004`: [`nk_encoding_shift_jis_2004`](../../../c/naraku/encoding.md#nk_encoding_)
+- `SJIS_DOCOMO`: [`nk_encoding_sjis_docomo`](../../../c/naraku/encoding.md#nk_encoding_)
+- `SJIS_KDDI`: [`nk_encoding_sjis_kddi`](../../../c/naraku/encoding.md#nk_encoding_)
+- `SJIS_SOFTBANK`: [`nk_encoding_sjis_softbank`](../../../c/naraku/encoding.md#nk_encoding_)
+- `STATELESS_ISO_2022_JP`: [`nk_encoding_stateless_iso_2022_jp`](../../../c/naraku/encoding.md#nk_encoding_)
+- `STATELESS_ISO_2022_JP_KDDI`: [`nk_encoding_stateless_iso_2022_jp_kddi`](../../../c/naraku/encoding.md#nk_encoding_)
+- `TIS_620`: [`nk_encoding_tis_620`](../../../c/naraku/encoding.md#nk_encoding_)
+- `US_ASCII`: [`nk_encoding_us_ascii`](../../../c/naraku/encoding.md#nk_encoding_)
+- `UTF8_DOCOMO`: [`nk_encoding_utf8_docomo`](../../../c/naraku/encoding.md#nk_encoding_)
+- `UTF8_KDDI`: [`nk_encoding_utf8_kddi`](../../../c/naraku/encoding.md#nk_encoding_)
+- `UTF8_MAC`: [`nk_encoding_utf8_mac`](../../../c/naraku/encoding.md#nk_encoding_)
+- `UTF8_SOFTBANK`: [`nk_encoding_utf8_softbank`](../../../c/naraku/encoding.md#nk_encoding_)
+- `WTF_16BE`: [`nk_encoding_wtf_16be`](../../../c/naraku/encoding.md#nk_encoding_)
+- `WTF_16LE`: [`nk_encoding_wtf_16le`](../../../c/naraku/encoding.md#nk_encoding_)
+- `WTF_8`: [`nk_encoding_wtf_8`](../../../c/naraku/encoding.md#nk_encoding_)
 
-```c
-define_encoding("ASCII_8BIT", &nk_encoding_ascii_8bit);
-define_encoding("US_ASCII", &nk_encoding_us_ascii);
-define_encoding("UTF_8", &nk_encoding_utf_8);
-define_encoding("ISO_8859_1", &nk_encoding_iso_8859_1);
-define_encoding("SHIFT_JIS", &nk_encoding_shift_jis);
-define_encoding("EUC_JP", &nk_encoding_euc_jp);
-define_encoding("WINDOWS_31J", &nk_encoding_windows_31j);
-define_encoding("SJIS_DOCOMO", &nk_encoding_sjis_docomo);
-define_encoding("SJIS_KDDI", &nk_encoding_sjis_kddi);
-define_encoding("SJIS_SOFTBANK", &nk_encoding_sjis_softbank);
-define_encoding("CP51932", &nk_encoding_cp51932);
-define_encoding("EUCJP_MS", &nk_encoding_eucjp_ms);
-define_encoding("EUC_JIS_2004", &nk_encoding_euc_jis_2004);
-define_encoding("SHIFT_JIS_2004", &nk_encoding_shift_jis_2004);
-define_encoding("UTF_16LE", &nk_encoding_utf_16le);
-define_encoding("UTF_16BE", &nk_encoding_utf_16be);
-define_encoding("UTF_32LE", &nk_encoding_utf_32le);
-define_encoding("UTF_32BE", &nk_encoding_utf_32be);
-define_encoding("CESU_8", &nk_encoding_cesu_8);
-define_encoding("WTF_8", &nk_encoding_wtf_8);
-define_encoding("WTF_16LE", &nk_encoding_wtf_16le);
-define_encoding("WTF_16BE", &nk_encoding_wtf_16be);
-define_encoding("UTF8_MAC", &nk_encoding_utf8_mac);
-define_encoding("UTF8_DOCOMO", &nk_encoding_utf8_docomo);
-define_encoding("UTF8_KDDI", &nk_encoding_utf8_kddi);
-define_encoding("UTF8_SOFTBANK", &nk_encoding_utf8_softbank);
-define_encoding("EUC_KR", &nk_encoding_euc_kr);
-define_encoding("CP949", &nk_encoding_cp949);
-define_encoding("GB2312", &nk_encoding_gb2312);
-define_encoding("GB12345", &nk_encoding_gb12345);
-define_encoding("GBK", &nk_encoding_gbk);
-define_encoding("GB18030", &nk_encoding_gb18030);
-define_encoding("BIG5", &nk_encoding_big5);
-define_encoding("CP950", &nk_encoding_cp950);
-define_encoding("BIG5_HKSCS", &nk_encoding_big5_hkscs);
-define_encoding("CP951", &nk_encoding_cp951);
-define_encoding("BIG5_UAO", &nk_encoding_big5_uao);
-define_encoding("EUC_TW", &nk_encoding_euc_tw);
-define_encoding("MAC_JAPANESE", &nk_encoding_mac_japanese);
-define_encoding("EMACS_MULE", &nk_encoding_emacs_mule);
-define_encoding("STATELESS_ISO_2022_JP", &nk_encoding_stateless_iso_2022_jp);
-define_encoding("STATELESS_ISO_2022_JP_KDDI", &nk_encoding_stateless_iso_2022_jp_kddi);
-define_encoding("ISO_8859_2", &nk_encoding_iso_8859_2);
-define_encoding("ISO_8859_3", &nk_encoding_iso_8859_3);
-define_encoding("ISO_8859_4", &nk_encoding_iso_8859_4);
-define_encoding("ISO_8859_5", &nk_encoding_iso_8859_5);
-define_encoding("ISO_8859_6", &nk_encoding_iso_8859_6);
-define_encoding("ISO_8859_7", &nk_encoding_iso_8859_7);
-define_encoding("ISO_8859_8", &nk_encoding_iso_8859_8);
-define_encoding("ISO_8859_9", &nk_encoding_iso_8859_9);
-define_encoding("ISO_8859_10", &nk_encoding_iso_8859_10);
-define_encoding("ISO_8859_11", &nk_encoding_iso_8859_11);
-define_encoding("ISO_8859_13", &nk_encoding_iso_8859_13);
-define_encoding("ISO_8859_14", &nk_encoding_iso_8859_14);
-define_encoding("ISO_8859_15", &nk_encoding_iso_8859_15);
-define_encoding("ISO_8859_16", &nk_encoding_iso_8859_16);
-define_encoding("WINDOWS_1250", &nk_encoding_windows_1250);
-define_encoding("WINDOWS_1251", &nk_encoding_windows_1251);
-define_encoding("WINDOWS_1252", &nk_encoding_windows_1252);
-define_encoding("WINDOWS_1253", &nk_encoding_windows_1253);
-define_encoding("WINDOWS_1254", &nk_encoding_windows_1254);
-define_encoding("WINDOWS_1255", &nk_encoding_windows_1255);
-define_encoding("WINDOWS_1256", &nk_encoding_windows_1256);
-define_encoding("WINDOWS_1257", &nk_encoding_windows_1257);
-define_encoding("WINDOWS_1258", &nk_encoding_windows_1258);
-define_encoding("WINDOWS_874", &nk_encoding_windows_874);
-define_encoding("KOI8_R", &nk_encoding_koi8_r);
-define_encoding("KOI8_U", &nk_encoding_koi8_u);
-define_encoding("TIS_620", &nk_encoding_tis_620);
-define_encoding("IBM437", &nk_encoding_ibm437);
-define_encoding("IBM720", &nk_encoding_ibm720);
-define_encoding("IBM737", &nk_encoding_ibm737);
-define_encoding("IBM775", &nk_encoding_ibm775);
-define_encoding("CP850", &nk_encoding_cp850);
-define_encoding("IBM852", &nk_encoding_ibm852);
-define_encoding("CP852", &nk_encoding_cp852);
-define_encoding("IBM855", &nk_encoding_ibm855);
-define_encoding("CP855", &nk_encoding_cp855);
-define_encoding("IBM857", &nk_encoding_ibm857);
-define_encoding("IBM860", &nk_encoding_ibm860);
-define_encoding("IBM861", &nk_encoding_ibm861);
-define_encoding("IBM862", &nk_encoding_ibm862);
-define_encoding("IBM863", &nk_encoding_ibm863);
-define_encoding("IBM864", &nk_encoding_ibm864);
-define_encoding("IBM865", &nk_encoding_ibm865);
-define_encoding("IBM866", &nk_encoding_ibm866);
-define_encoding("IBM869", &nk_encoding_ibm869);
-define_encoding("MAC_CENT_EURO", &nk_encoding_mac_cent_euro);
-define_encoding("MAC_CROATIAN", &nk_encoding_mac_croatian);
-define_encoding("MAC_CYRILLIC", &nk_encoding_mac_cyrillic);
-define_encoding("MAC_GREEK", &nk_encoding_mac_greek);
-define_encoding("MAC_ICELAND", &nk_encoding_mac_iceland);
-define_encoding("MAC_ROMAN", &nk_encoding_mac_roman);
-define_encoding("MAC_ROMANIA", &nk_encoding_mac_romania);
-define_encoding("MAC_THAI", &nk_encoding_mac_thai);
-define_encoding("MAC_TURKISH", &nk_encoding_mac_turkish);
-define_encoding("MAC_UKRAINE", &nk_encoding_mac_ukraine);
-define_encoding("GB1988", &nk_encoding_gb1988);
-```
+### `IBM8*` (11 constants)
 
-Defines the encoding `enc` (`nk_encoding_NAME`) as the constant
-`const_name` of `Naraku::C::Encoding`.
+- `IBM852`: [`nk_encoding_ibm852`](../../../c/naraku/encoding.md#nk_encoding_)
+- `IBM855`: [`nk_encoding_ibm855`](../../../c/naraku/encoding.md#nk_encoding_)
+- `IBM857`: [`nk_encoding_ibm857`](../../../c/naraku/encoding.md#nk_encoding_)
+- `IBM860`: [`nk_encoding_ibm860`](../../../c/naraku/encoding.md#nk_encoding_)
+- `IBM861`: [`nk_encoding_ibm861`](../../../c/naraku/encoding.md#nk_encoding_)
+- `IBM862`: [`nk_encoding_ibm862`](../../../c/naraku/encoding.md#nk_encoding_)
+- `IBM863`: [`nk_encoding_ibm863`](../../../c/naraku/encoding.md#nk_encoding_)
+- `IBM864`: [`nk_encoding_ibm864`](../../../c/naraku/encoding.md#nk_encoding_)
+- `IBM865`: [`nk_encoding_ibm865`](../../../c/naraku/encoding.md#nk_encoding_)
+- `IBM866`: [`nk_encoding_ibm866`](../../../c/naraku/encoding.md#nk_encoding_)
+- `IBM869`: [`nk_encoding_ibm869`](../../../c/naraku/encoding.md#nk_encoding_)
 
-Defined in `ext/naraku/encoding.c` (`define_encoding`).
+### `ISO_8859_*` (15 constants)
+
+- `ISO_8859_1`: [`nk_encoding_iso_8859_1`](../../../c/naraku/encoding.md#nk_encoding_)
+- `ISO_8859_10`: [`nk_encoding_iso_8859_10`](../../../c/naraku/encoding.md#nk_encoding_)
+- `ISO_8859_11`: [`nk_encoding_iso_8859_11`](../../../c/naraku/encoding.md#nk_encoding_)
+- `ISO_8859_13`: [`nk_encoding_iso_8859_13`](../../../c/naraku/encoding.md#nk_encoding_)
+- `ISO_8859_14`: [`nk_encoding_iso_8859_14`](../../../c/naraku/encoding.md#nk_encoding_)
+- `ISO_8859_15`: [`nk_encoding_iso_8859_15`](../../../c/naraku/encoding.md#nk_encoding_)
+- `ISO_8859_16`: [`nk_encoding_iso_8859_16`](../../../c/naraku/encoding.md#nk_encoding_)
+- `ISO_8859_2`: [`nk_encoding_iso_8859_2`](../../../c/naraku/encoding.md#nk_encoding_)
+- `ISO_8859_3`: [`nk_encoding_iso_8859_3`](../../../c/naraku/encoding.md#nk_encoding_)
+- `ISO_8859_4`: [`nk_encoding_iso_8859_4`](../../../c/naraku/encoding.md#nk_encoding_)
+- `ISO_8859_5`: [`nk_encoding_iso_8859_5`](../../../c/naraku/encoding.md#nk_encoding_)
+- `ISO_8859_6`: [`nk_encoding_iso_8859_6`](../../../c/naraku/encoding.md#nk_encoding_)
+- `ISO_8859_7`: [`nk_encoding_iso_8859_7`](../../../c/naraku/encoding.md#nk_encoding_)
+- `ISO_8859_8`: [`nk_encoding_iso_8859_8`](../../../c/naraku/encoding.md#nk_encoding_)
+- `ISO_8859_9`: [`nk_encoding_iso_8859_9`](../../../c/naraku/encoding.md#nk_encoding_)
+
+### `MAC_*` (11 constants)
+
+- `MAC_CENT_EURO`: [`nk_encoding_mac_cent_euro`](../../../c/naraku/encoding.md#nk_encoding_)
+- `MAC_CROATIAN`: [`nk_encoding_mac_croatian`](../../../c/naraku/encoding.md#nk_encoding_)
+- `MAC_CYRILLIC`: [`nk_encoding_mac_cyrillic`](../../../c/naraku/encoding.md#nk_encoding_)
+- `MAC_GREEK`: [`nk_encoding_mac_greek`](../../../c/naraku/encoding.md#nk_encoding_)
+- `MAC_ICELAND`: [`nk_encoding_mac_iceland`](../../../c/naraku/encoding.md#nk_encoding_)
+- `MAC_JAPANESE`: [`nk_encoding_mac_japanese`](../../../c/naraku/encoding.md#nk_encoding_)
+- `MAC_ROMAN`: [`nk_encoding_mac_roman`](../../../c/naraku/encoding.md#nk_encoding_)
+- `MAC_ROMANIA`: [`nk_encoding_mac_romania`](../../../c/naraku/encoding.md#nk_encoding_)
+- `MAC_THAI`: [`nk_encoding_mac_thai`](../../../c/naraku/encoding.md#nk_encoding_)
+- `MAC_TURKISH`: [`nk_encoding_mac_turkish`](../../../c/naraku/encoding.md#nk_encoding_)
+- `MAC_UKRAINE`: [`nk_encoding_mac_ukraine`](../../../c/naraku/encoding.md#nk_encoding_)
+
+### `UTF_*` (5 constants)
+
+- `UTF_16BE`: [`nk_encoding_utf_16be`](../../../c/naraku/encoding.md#nk_encoding_)
+- `UTF_16LE`: [`nk_encoding_utf_16le`](../../../c/naraku/encoding.md#nk_encoding_)
+- `UTF_32BE`: [`nk_encoding_utf_32be`](../../../c/naraku/encoding.md#nk_encoding_)
+- `UTF_32LE`: [`nk_encoding_utf_32le`](../../../c/naraku/encoding.md#nk_encoding_)
+- `UTF_8`: [`nk_encoding_utf_8`](../../../c/naraku/encoding.md#nk_encoding_)
+
+### `WINDOWS_*` (11 constants)
+
+- `WINDOWS_1250`: [`nk_encoding_windows_1250`](../../../c/naraku/encoding.md#nk_encoding_)
+- `WINDOWS_1251`: [`nk_encoding_windows_1251`](../../../c/naraku/encoding.md#nk_encoding_)
+- `WINDOWS_1252`: [`nk_encoding_windows_1252`](../../../c/naraku/encoding.md#nk_encoding_)
+- `WINDOWS_1253`: [`nk_encoding_windows_1253`](../../../c/naraku/encoding.md#nk_encoding_)
+- `WINDOWS_1254`: [`nk_encoding_windows_1254`](../../../c/naraku/encoding.md#nk_encoding_)
+- `WINDOWS_1255`: [`nk_encoding_windows_1255`](../../../c/naraku/encoding.md#nk_encoding_)
+- `WINDOWS_1256`: [`nk_encoding_windows_1256`](../../../c/naraku/encoding.md#nk_encoding_)
+- `WINDOWS_1257`: [`nk_encoding_windows_1257`](../../../c/naraku/encoding.md#nk_encoding_)
+- `WINDOWS_1258`: [`nk_encoding_windows_1258`](../../../c/naraku/encoding.md#nk_encoding_)
+- `WINDOWS_31J`: [`nk_encoding_windows_31j`](../../../c/naraku/encoding.md#nk_encoding_)
+- `WINDOWS_874`: [`nk_encoding_windows_874`](../../../c/naraku/encoding.md#nk_encoding_)
 
