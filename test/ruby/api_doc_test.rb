@@ -106,10 +106,6 @@ class ApiDocTest < Minitest::Test
     refute_includes documented(Naraku::ParseError).instance_methods.map(&:name), 'build_message'
     assert_includes Naraku::Encoding.singleton_class.private_instance_methods(false), :new
     assert_empty(documented(Naraku::Encoding).class_methods.map(&:name) & %w[new])
-    # A member of a `Data` that is private, for a method of its name with `?`.
-    assert_includes Naraku::ParseResult.private_instance_methods(false), :has_named_captures
-    assert_includes documented(Naraku::ParseResult).instance_methods.map(&:name), 'has_named_captures?'
-    refute_includes documented(Naraku::ParseResult).instance_methods.map(&:name), 'has_named_captures'
     assert_includes Naraku.constants, :Internal
     refute_includes MODULES, Naraku::Internal
     refute_includes Naraku.constants, :Parsing

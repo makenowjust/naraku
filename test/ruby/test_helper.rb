@@ -98,9 +98,9 @@ module NarakuLightParserCheck
     end
     assert_nil error_summary(light_error), "the light parser: #{pattern.inspect}"
 
-    names = %i[num_capture_groups has_named_captures?]
+    names = %i[num_capture_groups has_named_captures]
     # Without the names, the light parser makes no table of the captures.
-    names += %i[capture_entries capture_names_map] if full.has_named_captures?
+    names += %i[capture_entries capture_names_map] if full.has_named_captures
     names.each do |name|
       assert_equal full.public_send(name), light.public_send(name), "the light parser: #{name} of #{pattern.inspect}"
     end

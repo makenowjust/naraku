@@ -58,6 +58,12 @@ module Naraku
     # the groups without a name do not capture, and are not counted.
 
     ##
+    # :attr_reader: has_named_captures
+    #
+    # Whether the pattern has a named group (`has_named_captures` of
+    # `nk_parser_t`): `true` or `false`.
+
+    ##
     # :attr_reader: capture_entries
     #
     # The groups of each name of the pattern, as an Array of
@@ -86,12 +92,6 @@ module Naraku
     # `Naraku::PatternLimits`: the given ones (`limits:`), each lowered by the
     # one written at the head of the pattern. The limit of compiling,
     # `max_nfa_size`, is kept for the compiler.
-
-    private :has_named_captures
-
-    # Whether the pattern has a named group (`has_named_captures` of
-    # `nk_parser_t`): `true` or `false`.
-    def has_named_captures? = has_named_captures # rubocop:disable Naming/PredicatePrefix
   end
 
   # What `Naraku.parse_light` reads of a pattern: its warnings, and the
@@ -113,6 +113,12 @@ module Naraku
     # `Naraku::ParseResult#num_capture_groups`.
 
     ##
+    # :attr_reader: has_named_captures
+    #
+    # Whether the pattern has a named group (`has_named_captures` of
+    # `nk_prism_regexp_result_t`): `true` or `false`.
+
+    ##
     # :attr_reader: capture_entries
     #
     # The groups of each name of the pattern, as an Array of
@@ -123,12 +129,6 @@ module Naraku
     #
     # The index in `capture_entries` of each name, as a Hash by the names
     # (Strings in the encoding of the pattern).
-
-    private :has_named_captures
-
-    # Whether the pattern has a named group (`has_named_captures` of
-    # `nk_prism_regexp_result_t`): `true` or `false`.
-    def has_named_captures? = has_named_captures # rubocop:disable Naming/PredicatePrefix
   end
 
   # What `Naraku.parse` and `Naraku.parse_light` share: the options as the C

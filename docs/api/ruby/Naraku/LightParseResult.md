@@ -32,16 +32,16 @@ The index in `capture_entries` of each name, as a Hash by the names
 
 A member, defined in `lib/naraku/parse.rb`.
 
-### `#has_named_captures?`
+### `#has_named_captures`
 
 ```ruby
-has_named_captures?
+has_named_captures
 ```
 
 Whether the pattern has a named group (`has_named_captures` of
 [`nk_prism_regexp_result_t`](../../c/naraku_prism.md#nk_prism_regexp_result_t)): `true` or `false`.
 
-Defined in `lib/naraku/parse.rb`.
+A member, defined in `lib/naraku/parse.rb`.
 
 ### `#num_capture_groups`
 

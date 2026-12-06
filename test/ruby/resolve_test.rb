@@ -37,7 +37,7 @@ class ResolveTest < Minitest::Test
     parsed = parse('(?<a>x)(y)(?<b>z)')
     result = parsed.tree
 
-    assert_equal true, parsed.has_named_captures?
+    assert_equal true, parsed.has_named_captures
     assert_equal 2, parsed.num_capture_groups
 
     assert_equal :concat, result.type
@@ -86,7 +86,7 @@ class ResolveTest < Minitest::Test
   def test_capture_information
     parsed = parse('(?<a>x)(?<b>y)(?<a>z)')
     assert_equal 3, parsed.num_capture_groups
-    assert_equal true, parsed.has_named_captures?
+    assert_equal true, parsed.has_named_captures
     entries = parsed.capture_entries
     names = parsed.capture_names_map
     assert_equal [1, 3], entries[names['a']].capture_nums
@@ -106,7 +106,7 @@ class ResolveTest < Minitest::Test
     parsed = parse('(a)(b)')
     after = parsed.tree
 
-    assert_equal false, parsed.has_named_captures?
+    assert_equal false, parsed.has_named_captures
     assert_equal 2, parsed.num_capture_groups
     # Without the names, an entry is of a group by its number.
     assert_equal([[nil, [1]], [nil, [2]]], parsed.capture_entries.map { [it.name, it.capture_nums] })

@@ -47,16 +47,16 @@ match_timeout_ns: 500_000_000, no_backtrack: true, memo_table: :evict}`).
 
 A member, defined in `lib/naraku/parse.rb`.
 
-### `#has_named_captures?`
+### `#has_named_captures`
 
 ```ruby
-has_named_captures?
+has_named_captures
 ```
 
 Whether the pattern has a named group (`has_named_captures` of
 [`nk_parser_t`](../../c/naraku/syntax.md#nk_parser_t)): `true` or `false`.
 
-Defined in `lib/naraku/parse.rb`.
+A member, defined in `lib/naraku/parse.rb`.
 
 ### `#limits`
 
