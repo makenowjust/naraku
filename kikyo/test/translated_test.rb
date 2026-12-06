@@ -479,6 +479,24 @@ class TranslatedCompilerTest < Minitest::Test
     assert_operator lowerings[:settings_error], :>, 100, lowerings.inspect
   end
 
+  # The Lowering in C and in Ruby of choices of many branches, whose stubs
+  # share the branches and their first bytes: of words, of branches that
+  # begin with distinct bytes, in a loop, where the matching moves backward,
+  # and of two branches at the head of a loop (LOOP_PEEK).
+  def test_lowerings_of_large_choices
+    enc = Naraku::Encoding::UTF_8
+    words = Array.new(300) { format('w%04d', it) }
+    sources = [words.join('|'), Array.new(300) { "#{[0x100 + it].pack('U')}x" }.join('|'), "(?:#{words.join('|')})*z",
+               "(?<=#{words.first(50).join('|')})a", "x(?:#{words.first(50).join('|')}|)y", '(?:ab|cd)*e']
+    sources.each do |source|
+      parser = Naraku::Parser.new(enc, source.b)
+      root = parser.parse
+      [true, false].each do |optimize|
+        assert_equal :program, check_lowering([source.b, enc, {}], parser, root, optimize)
+      end
+    end
+  end
+
   # The patterns of the test cases of the specification, of the generator of
   # the comparison with Kagura, and random patterns of each node and each
   # expression of a class: `[bytes, enc, options]` of each.

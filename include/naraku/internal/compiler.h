@@ -3086,13 +3086,15 @@ typedef struct {
 } ink_lowering_fixup_t;
 
 /**
- * A stub of a choice: the block of the choice, and its branches, those
- * of `targets` from `from`.
+ * A stub of a choice: the block of the choice, its branches, those of
+ * `targets` from `from`, and the first bytes of the branches of
+ * `targets` from each one to the last (see `rest_bytes`).
  */
 typedef struct {
   size_t block;
   ink_usize_array_t* targets;
   size_t from;
+  ink_first_bytes_byte_set_array_t* rest;
 } ink_lowering_stub_t;
 
 /**

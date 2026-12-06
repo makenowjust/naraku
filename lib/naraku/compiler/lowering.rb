@@ -43,10 +43,11 @@ module Naraku
       #   %a{fields: insn operand label}
       #   type fixup = [usize, usize, label]
       #
-      #   # A stub of a choice: the block of the choice, and its branches, those
-      #   # of `targets` from `from`.
-      #   %a{fields: block targets from}
-      #   type stub = [usize, Array[usize], usize]
+      #   # A stub of a choice: the block of the choice, its branches, those of
+      #   # `targets` from `from`, and the first bytes of the branches of
+      #   # `targets` from each one to the last (see `rest_bytes`).
+      #   %a{fields: block targets from rest}
+      #   type stub = [usize, Array[usize], usize, Array[FirstBytes::byte_set]]
       #
       #   # A greedy loop of a character (see `char_loops`): the instruction of
       #   # its head and its operand, its iteration, and its exit.
@@ -463,9 +464,9 @@ module Naraku
       def emit_stubs
         i = 0 #: usize
         while i < @stubs.size
-          block, targets, from = @stubs[i]
+          block, targets, from, rest = @stubs[i]
           @stub_starts << @insns.size
-          choose(targets, from, block)
+          choose(targets, from, rest, block)
           emit(:jump, 0, 0, 0)
           label_operand(1, label(targets[from]))
           i += 1
@@ -539,8 +540,11 @@ module Naraku
         char_loop = @char_loops[block]
         unless char_loop.nil?
           op, operand, body, out = char_loop
+          first_bytes = @first_bytes
+          raise 'a loop of a character without the first bytes' if first_bytes.nil?
+
           memo_location
-          emit(op, operand, peek_str(peek_table(body, [out], 0)), 0)
+          emit(op, operand, peek_str(peek_table(first_bytes[body], first_bytes[out])), 0)
           jump(out, block)
           return
         end
@@ -614,13 +618,14 @@ module Naraku
         when 0 then emit(:fail, 0, 0, 0)
         when 1 then jump(targets[0], block)
         else
+          rest = rest_bytes(targets, block)
           location = @location
           if !location.nil? && location == block && loop_peek?(block, targets)
             memo_location
-            emit(:loop_peek, peek_str(table(block, targets, 0)), 0, 0)
+            emit(:loop_peek, peek_str(table(targets, 0, rest)), 0, 0)
             label_operand(2, label(@ir.through(targets[0])))
           else
-            choose(targets, 0, block)
+            choose(targets, 0, rest, block)
             jump(targets[0], block)
           end
         end
@@ -629,12 +634,16 @@ module Naraku
       # The choice of the branches of `targets` after the one at `from` (the
       # next instruction goes to the one at `from`): pushed, or by the byte at
       # the position (SPLIT_PEEK) if the first bytes of the branches tell more
-      # than that both may succeed (not where the matching moves backward).
+      # than that both may succeed. `rest` are the first bytes of the branches
+      # from each one to the last (`rest_bytes`), which the stub of the
+      # branches after the next one shares, as it shares `targets`: a choice
+      # takes the memory and the time of its branches.
       #
-      #: (Array[usize] targets, usize from, usize block) -> void
-      def choose(targets, from, block)
-        target = targets.size - from == 2 ? label(@ir.through(targets[from + 1])) : stub(targets, from + 1, block)
-        table = table(block, targets, from)
+      #: (Array[usize] targets, usize from, Array[FirstBytes::byte_set] rest, usize block) -> void
+      def choose(targets, from, rest, block)
+        target =
+          targets.size - from == 2 ? label(@ir.through(targets[from + 1])) : stub(targets, from + 1, rest, block)
+        table = table(targets, from, rest)
         if table.nil?
           emit(:push, 0, 0, 0)
           label_operand(1, target)
@@ -644,33 +653,43 @@ module Naraku
         end
       end
 
-      # The table of the choice of the terminator of `block` of the branches
-      # of `targets` from `from`, if it tells more than that both may succeed
-      # (not where the matching moves backward).
+      # The first bytes of the branches `targets` of the terminator of `block`
+      # from each one to the last, and none after the last; none at all
+      # (an empty array) where the choice is not by the byte at the position
+      # (without the first bytes, or where the matching moves backward).
       #
-      #: (usize block, Array[usize] targets, usize from) -> String?
-      def table(block, targets, from)
-        return nil if @first_bytes.nil? || FirstBytes.backward?(@ir, block)
+      #: (Array[usize] targets, usize block) -> Array[FirstBytes::byte_set]
+      def rest_bytes(targets, block)
+        first_bytes = @first_bytes
+        return [] if first_bytes.nil? || FirstBytes.backward?(@ir, block)
 
-        peek_table(targets[from], targets, from + 1)
+        rest = Array.new(targets.size + 1, 0) #: Array[FirstBytes::byte_set]
+        i = targets.size
+        while i.positive?
+          i -= 1
+          rest[i] = rest[i + 1] | first_bytes[targets[i]]
+        end
+        rest
       end
 
-      # The table of SPLIT_PEEK (`INK_PEEK_SIZE` bytes) of the branches `first`
-      # (bit 0) and those of `targets` from `from` (bit 1), or `nil` if both
-      # may succeed from each.
+      # The table of the choice of the branch of `targets` at `from` and those
+      # after it (with their first bytes from each one to the last, `rest`),
+      # if it tells more than that both may succeed; none for no `rest`.
       #
-      #: (usize first, Array[usize] targets, usize from) -> String?
-      def peek_table(first, targets, from)
+      #: (Array[usize] targets, usize from, Array[FirstBytes::byte_set] rest) -> String?
+      def table(targets, from, rest)
         first_bytes = @first_bytes
-        raise 'a table of a choice without the first bytes' if first_bytes.nil?
+        return nil if first_bytes.nil? || rest.empty?
 
-        a = first_bytes[first]
-        b = 0 #: FirstBytes::byte_set
-        i = from
-        while i < targets.size
-          b |= first_bytes[targets[i]]
-          i += 1
-        end
+        peek_table(first_bytes[targets[from]], rest[from + 1])
+      end
+
+      # The table of SPLIT_PEEK (`INK_PEEK_SIZE` bytes) of a branch whose first
+      # bytes are `a` (bit 0) and of the others, whose first bytes are `b`
+      # (bit 1), or `nil` if both may succeed from each.
+      #
+      #: (FirstBytes::byte_set a, FirstBytes::byte_set b) -> String?
+      def peek_table(a, b)
         return nil if (a & b) == FirstBytes::ANYTHING
 
         table = [] #: Array[u8]
@@ -794,11 +813,11 @@ module Naraku
       end
 
       # A stub of the choice of the branches of `targets` from `from`, of the
-      # terminator of `block`.
+      # terminator of `block` (with the first bytes `rest` of `choose`).
       #
-      #: (Array[usize] targets, usize from, usize block) -> label
-      def stub(targets, from, block)
-        @stubs << [block, targets, from]
+      #: (Array[usize] targets, usize from, Array[FirstBytes::byte_set] rest, usize block) -> label
+      def stub(targets, from, rest, block)
+        @stubs << [block, targets, from, rest]
         [:stub, @stubs.size - 1]
       end
 

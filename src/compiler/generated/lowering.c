@@ -32,22 +32,28 @@ static nk_error_t ink_lowering_choose(
   ink_lowering_t* self,
   ink_usize_array_t* targets,
   size_t from,
+  ink_first_bytes_byte_set_array_t* rest,
   size_t block
+);
+static nk_error_t ink_lowering_rest_bytes(
+  ink_compiler_t* compiler,
+  ink_lowering_t* self,
+  ink_usize_array_t* targets,
+  size_t block,
+  ink_first_bytes_byte_set_array_t** out_result
 );
 static nk_error_t ink_lowering_table(
   ink_compiler_t* compiler,
   ink_lowering_t* self,
-  size_t block,
   ink_usize_array_t* targets,
   size_t from,
+  ink_first_bytes_byte_set_array_t* rest,
   ink_u8_array_t** out_result
 );
 static nk_error_t ink_lowering_peek_table(
   ink_compiler_t* compiler,
-  ink_lowering_t* self,
-  size_t first,
-  ink_usize_array_t* targets,
-  size_t from,
+  ink_first_bytes_byte_set_t a,
+  ink_first_bytes_byte_set_t b,
   ink_u8_array_t** out_result
 );
 static nk_error_t
@@ -75,6 +81,7 @@ static nk_error_t ink_lowering_stub(
   ink_lowering_t* self,
   ink_usize_array_t* targets,
   size_t from,
+  ink_first_bytes_byte_set_array_t* rest,
   size_t block,
   ink_lowering_label_t* out_result
 );
@@ -755,11 +762,12 @@ static nk_error_t ink_lowering_emit_stubs(ink_compiler_t* compiler, ink_lowering
     size_t block = stub.block;
     ink_usize_array_t* targets = stub.targets;
     size_t from = stub.from;
+    ink_first_bytes_byte_set_array_t* rest = stub.rest;
     err = ink_usize_array_push(compiler, self->stub_starts, self->insns->len);
     if (err != NK_SUCCESS) {
       return err;
     }
-    err = ink_lowering_choose(compiler, self, targets, from, block);
+    err = ink_lowering_choose(compiler, self, targets, from, rest, block);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -1177,6 +1185,10 @@ ink_lowering_emit_term(ink_compiler_t* compiler, ink_lowering_t* self, ink_ir_te
     size_t operand = char_loop_2.operand;
     size_t body = char_loop_2.body;
     size_t out = char_loop_2.exit;
+    ink_first_bytes_t* first_bytes = self->first_bytes;
+    if (first_bytes == NULL) {
+      return NK_ERR_INTERNAL_ERROR;
+    }
     bool memo_location;
     err = ink_lowering_memo_location(compiler, self, &memo_location);
     if (err != NK_SUCCESS) {
@@ -1185,16 +1197,12 @@ ink_lowering_emit_term(ink_compiler_t* compiler, ink_lowering_t* self, ink_ir_te
     INK_ASSERT(operand <= UINT32_MAX);
     size_t peek_str;
     ink_u8_array_t* peek_table;
-    ink_usize_array_t* array;
-    err = ink_usize_array_new(compiler, &array);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    err = ink_usize_array_push(compiler, array, out);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    err = ink_lowering_peek_table(compiler, self, body, array, 0, &peek_table);
+    err = ink_lowering_peek_table(
+      compiler,
+      ink_first_bytes_at(first_bytes, body),
+      ink_first_bytes_at(first_bytes, out),
+      &peek_table
+    );
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -1477,6 +1485,11 @@ ink_lowering_split(ink_compiler_t* compiler, ink_lowering_t* self, ink_usize_arr
       break;
     default:
     {
+      ink_first_bytes_byte_set_array_t* rest;
+      err = ink_lowering_rest_bytes(compiler, self, targets, block, &rest);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
       size_t location = self->location;
       bool both = location != SIZE_MAX && location == block;
       if (both) {
@@ -1495,7 +1508,7 @@ ink_lowering_split(ink_compiler_t* compiler, ink_lowering_t* self, ink_usize_arr
         }
         size_t peek_str;
         ink_u8_array_t* table;
-        err = ink_lowering_table(compiler, self, block, targets, 0, &table);
+        err = ink_lowering_table(compiler, self, targets, 0, rest, &table);
         if (err != NK_SUCCESS) {
           return err;
         }
@@ -1519,7 +1532,7 @@ ink_lowering_split(ink_compiler_t* compiler, ink_lowering_t* self, ink_usize_arr
           return err;
         }
       } else {
-        err = ink_lowering_choose(compiler, self, targets, 0, block);
+        err = ink_lowering_choose(compiler, self, targets, 0, rest, block);
         if (err != NK_SUCCESS) {
           return err;
         }
@@ -1538,13 +1551,17 @@ ink_lowering_split(ink_compiler_t* compiler, ink_lowering_t* self, ink_usize_arr
  * The choice of the branches of `targets` after the one at `from` (the
  * next instruction goes to the one at `from`): pushed, or by the byte at
  * the position (SPLIT_PEEK) if the first bytes of the branches tell more
- * than that both may succeed (not where the matching moves backward).
+ * than that both may succeed. `rest` are the first bytes of the branches
+ * from each one to the last (`rest_bytes`), which the stub of the
+ * branches after the next one shares, as it shares `targets`: a choice
+ * takes the memory and the time of its branches.
  */
 static nk_error_t ink_lowering_choose(
   ink_compiler_t* compiler,
   ink_lowering_t* self,
   ink_usize_array_t* targets,
   size_t from,
+  ink_first_bytes_byte_set_array_t* rest,
   size_t block
 ) {
   nk_error_t err;
@@ -1560,13 +1577,13 @@ static nk_error_t ink_lowering_choose(
     target = ink_lowering_label(through);
   } else {
     INK_ASSERT(from <= SIZE_MAX - 1);
-    err = ink_lowering_stub(compiler, self, targets, from + 1, block, &target);
+    err = ink_lowering_stub(compiler, self, targets, from + 1, rest, block, &target);
     if (err != NK_SUCCESS) {
       return err;
     }
   }
   ink_u8_array_t* table;
-  err = ink_lowering_table(compiler, self, block, targets, from, &table);
+  err = ink_lowering_table(compiler, self, targets, from, rest, &table);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -1600,52 +1617,80 @@ static nk_error_t ink_lowering_choose(
 }
 
 /**
- * The table of the choice of the terminator of `block` of the branches
- * of `targets` from `from`, if it tells more than that both may succeed
- * (not where the matching moves backward).
+ * The first bytes of the branches `targets` of the terminator of `block`
+ * from each one to the last, and none after the last; none at all
+ * (an empty array) where the choice is not by the byte at the position
+ * (without the first bytes, or where the matching moves backward).
+ */
+static nk_error_t ink_lowering_rest_bytes(
+  ink_compiler_t* compiler,
+  ink_lowering_t* self,
+  ink_usize_array_t* targets,
+  size_t block,
+  ink_first_bytes_byte_set_array_t** out_result
+) {
+  nk_error_t err;
+  ink_first_bytes_t* first_bytes = self->first_bytes;
+  if (first_bytes == NULL || ink_first_bytes_backward(self->ir, block)) {
+    return ink_first_bytes_byte_set_array_new(compiler, out_result);
+  }
+  ink_first_bytes_byte_set_array_t* rest;
+  INK_ASSERT(targets->len <= SIZE_MAX - 1);
+  err = ink_first_bytes_byte_set_array_new_filled(compiler, targets->len + 1, (ink_first_bytes_byte_set_t){{0}}, &rest);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  size_t i = targets->len;
+  while (i > 0) {
+    INK_ASSERT(i >= 1);
+    i -= 1;
+    INK_ASSERT(i <= SIZE_MAX - 1);
+    rest->items[i] =
+      ink_first_bytes_byte_set_or(rest->items[i + 1], ink_first_bytes_at(first_bytes, targets->items[i]));
+  }
+  *out_result = rest;
+  return NK_SUCCESS;
+}
+
+/**
+ * The table of the choice of the branch of `targets` at `from` and those
+ * after it (with their first bytes from each one to the last, `rest`),
+ * if it tells more than that both may succeed; none for no `rest`.
  */
 static nk_error_t ink_lowering_table(
   ink_compiler_t* compiler,
   ink_lowering_t* self,
-  size_t block,
   ink_usize_array_t* targets,
   size_t from,
+  ink_first_bytes_byte_set_array_t* rest,
   ink_u8_array_t** out_result
 ) {
-  if (self->first_bytes == NULL || ink_first_bytes_backward(self->ir, block)) {
+  ink_first_bytes_t* first_bytes = self->first_bytes;
+  if (first_bytes == NULL || rest->len == 0) {
     *out_result = NULL;
     return NK_SUCCESS;
   }
   INK_ASSERT(from <= SIZE_MAX - 1);
-  return ink_lowering_peek_table(compiler, self, targets->items[from], targets, from + 1, out_result);
+  return ink_lowering_peek_table(
+    compiler,
+    ink_first_bytes_at(first_bytes, targets->items[from]),
+    rest->items[from + 1],
+    out_result
+  );
 }
 
 /**
- * The table of SPLIT_PEEK (`INK_PEEK_SIZE` bytes) of the branches `first`
- * (bit 0) and those of `targets` from `from` (bit 1), or `nil` if both
- * may succeed from each.
+ * The table of SPLIT_PEEK (`INK_PEEK_SIZE` bytes) of a branch whose first
+ * bytes are `a` (bit 0) and of the others, whose first bytes are `b`
+ * (bit 1), or `nil` if both may succeed from each.
  */
 static nk_error_t ink_lowering_peek_table(
   ink_compiler_t* compiler,
-  ink_lowering_t* self,
-  size_t first,
-  ink_usize_array_t* targets,
-  size_t from,
+  ink_first_bytes_byte_set_t a,
+  ink_first_bytes_byte_set_t b,
   ink_u8_array_t** out_result
 ) {
   nk_error_t err;
-  ink_first_bytes_t* first_bytes = self->first_bytes;
-  if (first_bytes == NULL) {
-    return NK_ERR_INTERNAL_ERROR;
-  }
-  ink_first_bytes_byte_set_t a = ink_first_bytes_at(first_bytes, first);
-  ink_first_bytes_byte_set_t b = (ink_first_bytes_byte_set_t){{0}};
-  size_t i = from;
-  while (i < targets->len) {
-    b = ink_first_bytes_byte_set_or(b, ink_first_bytes_at(first_bytes, targets->items[i]));
-    INK_ASSERT(i <= SIZE_MAX - 1);
-    i += 1;
-  }
   if (ink_first_bytes_byte_set_equal(ink_first_bytes_byte_set_and(a, b), INK_FIRST_BYTES_ANYTHING)) {
     *out_result = NULL;
     return NK_SUCCESS;
@@ -1965,13 +2010,14 @@ ink_lowering_char_set_of(ink_compiler_t* compiler, ink_lowering_t* self, ink_ir_
 
 /**
  * A stub of the choice of the branches of `targets` from `from`, of the
- * terminator of `block`.
+ * terminator of `block` (with the first bytes `rest` of `choose`).
  */
 static nk_error_t ink_lowering_stub(
   ink_compiler_t* compiler,
   ink_lowering_t* self,
   ink_usize_array_t* targets,
   size_t from,
+  ink_first_bytes_byte_set_array_t* rest,
   size_t block,
   ink_lowering_label_t* out_result
 ) {
@@ -1979,7 +2025,7 @@ static nk_error_t ink_lowering_stub(
   err = ink_lowering_stub_array_push(
     compiler,
     self->stubs,
-    (ink_lowering_stub_t){.block = block, .targets = targets, .from = from}
+    (ink_lowering_stub_t){.block = block, .targets = targets, .from = from, .rest = rest}
   );
   if (err != NK_SUCCESS) {
     return err;
