@@ -28,12 +28,17 @@ class MemoryWatchdogTest < Minitest::Test
     skip "The memory is not watched on #{RUBY_PLATFORM}." unless RUBY_PLATFORM.match?(/darwin|linux/)
   end
 
+  # Spawns Ruby without Bundler and RubyGems, so that the process spawned stays
+  # far under the limit: with them, and with ASan, it takes about as much as
+  # the limit, and the watchdog may kill it for itself.
+  def spawn_light_ruby(watchdog, script, **)
+    watchdog.spawn({ 'RUBYOPT' => nil }, RbConfig.ruby, '--disable-gems', '-e', script, **)
+  end
+
   def test_kills_the_group_over_the_limit
     skip_unless_watched
     watchdog = MemoryWatchdog.new(limit: LIMIT)
-    # Without Bundler and RubyGems, so that the parent stays far under the limit
-    # (with ASan it is close to it with them) and the forked process passes it.
-    pid = watchdog.spawn({ 'RUBYOPT' => nil }, RbConfig.ruby, '--disable-gems', '-e', RUNAWAY, label: 'the runaway')
+    pid = spawn_light_ruby(watchdog, RUNAWAY, label: 'the runaway')
     status = watchdog.wait.first
     assert_predicate watchdog, :killed?
     assert_equal Signal.list.fetch('KILL'), status.termsig
@@ -42,7 +47,9 @@ class MemoryWatchdogTest < Minitest::Test
     assert_match(/passed the limit of memory of 100 MB \(MEMORY_LIMIT\)/, report)
     assert_match(/its process group: \d+ MB, the runaway$/, report)
     # The process over the limit is the forked one, killed with its group.
-    forked = Integer(report[/the process: \d+ MB, PID (\d+), in the test RunawayTest#test_memory$/, 1])
+    in_the_test = /the process: \d+ MB, PID (\d+), in the test RunawayTest#test_memory$/
+    assert_match(in_the_test, report)
+    forked = Integer(report[in_the_test, 1])
     refute_equal pid, forked
     deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 5
     sleep 0.05 while alive?(forked) && Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
@@ -52,7 +59,7 @@ class MemoryWatchdogTest < Minitest::Test
   def test_passes_a_process_under_the_limit
     skip_unless_watched
     watchdog = MemoryWatchdog.new(limit: LIMIT)
-    watchdog.spawn({}, RbConfig.ruby, '-e', 'exit 3')
+    spawn_light_ruby(watchdog, 'exit 3')
     assert_equal 3, watchdog.wait.first.exitstatus
     refute_predicate watchdog, :killed?
     assert_match(/\AThe peak of the memory of the tests: \d+ MB in a process, \d+ MB in all \(the limit of a process: 100 MB, MEMORY_LIMIT\)\.\z/,
