@@ -70,6 +70,12 @@ module Naraku
       #: (IR ir, Encoding enc, FirstBytes first_bytes) -> fields
       def self.of(ir, enc, first_bytes) = Reader.new(ir, enc, first_bytes).fields
 
+      # The prefilter that rules nothing out (that of a program without the
+      # optimizations).
+      #
+      #: () -> fields
+      def self.none = [Program::PREFILTER_NONE, 0, 0, 0, 0, 0, 0, 0, 0, Program::PREFILTER_NO_BOUND]
+
       # Whether the operation reads nothing and moves nowhere.
       #
       #: (IR::op op) -> bool

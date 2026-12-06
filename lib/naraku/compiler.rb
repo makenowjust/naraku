@@ -23,6 +23,12 @@ module Naraku
     # The implementations of the compiler.
     IMPLEMENTATIONS = %i[c ruby].freeze
 
+    # The opcodes of the instructions, by their names (tools/lib/engine_insns.rb).
+    OPCODES = Program::INSNS.each_with_index.to_h { |(name, _), op| [name, op] }.freeze # :nodoc:
+
+    # The kinds of the states of an NFA (`ink_nfa_op_t`), by their names.
+    NFA_OPS = Program::NFA_OPS.each_with_index.to_h.freeze # :nodoc:
+
     # :call-seq:
     #   compile(parser, tree, enc, implementation: :c, optimize: true, **options) -> Naraku::Program
     #
@@ -66,8 +72,8 @@ module Naraku
         return Program.new(@enc) { Internal.program_of(@parser.c_root, @enc, options, it) }
       end
 
-      lowering, memo = Pipeline.compile(Tree.of(tree).first, @enc, @parser.num_capture_groups, pipeline_settings)
-      Program.new(@enc, *lowering.program_args(memo), settings)
+      lowered = Pipeline.compile(Tree.of(tree).first, @enc, @parser.num_capture_groups, pipeline_settings)
+      Program.new(@enc, *program_args(lowered), settings)
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
     end
@@ -79,8 +85,7 @@ module Naraku
       return Program.args_of(Internal.lower(@parser.c_root, @enc, c_options({}))) if @implementation == :c
 
       settings = pipeline_settings(checks: false)
-      lowering, memo = Pipeline.compile(Tree.of(tree).first, @enc, @parser.num_capture_groups, settings)
-      lowering.program_args(memo)
+      program_args(Pipeline.compile(Tree.of(tree).first, @enc, @parser.num_capture_groups, settings))
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
     end
@@ -123,6 +128,47 @@ module Naraku
         pattern_length: @parser.pattern.bytesize
       )
     end
+
+    # The arguments of `Naraku::Program.new` after the encoding, of the
+    # program lowered `lowered` (`Pipeline::Lowered`), of which the C makes
+    # the program by `ink_program_of`: the instructions, the parts of the IR,
+    # the memo locations, the prefilter, and the NFA.
+    def program_args(lowered)
+      ir = lowered.lowering.ir
+      insns = lowered.lowering.insns.flat_map { |op, a, b, c| [OPCODES.fetch(op), a, b, c] }
+      [insns, ir.strs, ir.fold_strs, ir.folds, ir.sets.map(&:flatten), ir.group_lists, ir.repeats.flatten,
+       ir.num_atomics, ir.num_looks, ir.num_shortest_matches, ir.num_captures, memo_args(lowered), lowered.prefilter,
+       lowered.nfa && nfa_args(lowered.nfa)]
+    end
+
+    # The memo locations of the program lowered `lowered` as
+    # `Naraku::Program.new` takes them: `[locations, deps, linear, backward,
+    # absences]`, with how the matching finds the nearest ends of the
+    # shortest matches of the absence operators while it uses the memo table
+    # (`Automaton#absences`, or nil for none).
+    def memo_args(lowered)
+      locations, deps, linear = lowered.memo
+      absences = lowered.absences
+      [locations.flatten, deps.flatten, linear, lowered.memo_backward, absences && absences_args(absences)]
+    end
+
+    # The NFA of `Automaton#to_a` as `Naraku::Program.new` takes it: the
+    # states each `[op, arg, next, alt]` in a row, `op` the index of its kind
+    # in `Program::NFA_OPS`.
+    def nfa_args(nfa)
+      states, start, search_start, reverse_states, reverse_start, alphabet = nfa
+      [states_args(states), start, search_start, states_args(reverse_states), reverse_start, alphabet]
+    end
+
+    # The automata of `Automaton#absences` as `Naraku::Program.new` takes
+    # them: the flags and the starts of each absence operator in a row, and
+    # the states as `nfa_args` has them.
+    def absences_args(absences)
+      flags_and_starts, forward_states, backward_states, alphabet = absences
+      [flags_and_starts.flatten, states_args(forward_states), states_args(backward_states), alphabet]
+    end
+
+    def states_args(states) = states.flat_map { |op, arg, nxt, alt| [NFA_OPS.fetch(op), arg, nxt, alt] }
 
     # The settings of the program (see `Naraku::Program.new`): the limits of
     # its matchings, those of the host (over `Program::DEFAULT_MATCH_LIMITS`)

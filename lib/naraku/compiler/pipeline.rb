@@ -7,23 +7,20 @@ module Naraku
     #
     # 1. the IR of the tree (`build`: the passes that read the tree, and the
     #    build of the IR by `Builder`);
-    # 2. the instructions of the virtual machine of the IR, with the parts
-    #    of the program and its memo locations (`lower`, by `Lowering`);
+    # 2. the program of the IR (`lower`: the passes that read the IR, and the
+    #    instructions of the virtual machine by `Lowering`, with the memo
+    #    locations of the program);
     # 3. the checks of the execution settings written at the head of the
     #    pattern that the compiler reads (`check_execution_settings`).
     #
-    # The tree is made of the tree of the parser before it (`Tree.of` of its
-    # Hashes in Ruby, `ink_tree_of` of the tree of the parser of C), and the
-    # program of the parts lowered after it (`Naraku::Program.new` in Ruby,
-    # `ink_program_of` in C; see `Naraku::Compiler`). It is translated to C
-    # (kikyo/README.md), so that the order of the stages is written once.
+    # Each stage calls its passes in their order (lib/naraku/compiler/pass),
+    # and gives their results to the passes after them. The tree is made of
+    # the tree of the parser before it (`Tree.of` of its Hashes in Ruby,
+    # `ink_tree_of` of the tree of the parser of C), and the program of the
+    # parts lowered after it (`Naraku::Program.new` in Ruby, `ink_program_of`
+    # in C; see `Naraku::Compiler`). It is translated to C (kikyo/README.md),
+    # so that the order of the stages and of the passes is written once.
     module Pipeline # :nodoc:
-      # @rbs!
-      #   # The program lowered: the Lowering, with the parts of the program,
-      #   # and the memo locations of the program (`Lowering#memoization`).
-      #   %a{fields: lowering memo}
-      #   type lowered = [Lowering, Lowering::memoization]
-
       # The settings of a compilation.
       Settings = Struct.new(
         # Whether the program is made with the optimizations (without them,
@@ -48,19 +45,43 @@ module Naraku
         :pattern_length #: usize
       )
 
+      # The program lowered of the IR (`lower`), of which the program is made.
+      Lowered = Struct.new(
+        # The Lowering, with the instructions of the program, and the IR with
+        # the strings and the sets that the lowering, the prefilter and the
+        # automata add to it.
+        :lowering, #: Lowering
+        # The memo locations of the program (`Lowering#memoization`).
+        :memo, #: Lowering::memoization
+        # Whether a memo location is in a lookbehind, where the matching may
+        # reach it before the position where it began
+        # (`MemoLocations#backward?`).
+        :memo_backward, #: bool
+        # The prefilter (`Prefilter.of`, or `Prefilter.none` without the
+        # optimizations).
+        :prefilter, #: Prefilter::fields
+        # The NFA of the program (`Automaton#to_a`), or nil.
+        :nfa, #: Automaton::nfa?
+        # Whether the program has no NFA because it would be larger than its
+        # limit (`Automaton#too_large?`).
+        :nfa_too_large, #: bool
+        # The automata of the absence operators (`Automaton#absences`), nil for
+        # a pattern without them.
+        :absences #: Automaton::absences?
+      )
+
       module_function
 
       # The program of the tree `tree` of a pattern of `num_captures` groups
       # for `enc`, lowered with `settings`. An error of the pattern is a
       # `PatternError`.
       #
-      #: (Tree tree, Encoding enc, u32 num_captures, Settings settings) -> lowered
+      #: (Tree tree, Encoding enc, u32 num_captures, Settings settings) -> Lowered
       def compile(tree, enc, num_captures, settings)
         ir = build(tree, enc, num_captures, settings.optimize)
-        lowering = lower(ir, enc, settings)
-        memo = lowering.memoization
-        check_execution_settings(lowering, memo, settings)
-        [lowering, memo]
+        lowered = lower(ir, enc, settings)
+        check_execution_settings(lowered, settings)
+        lowered
       end
 
       # The IR of the tree `tree` of a pattern of `num_captures` groups for
@@ -84,31 +105,49 @@ module Naraku
         builder.build_pattern(num_captures, recursion)
       end
 
-      # The IR `ir` lowered for `enc` with `settings`: the Lowering, with the
-      # parts of the program. The lowering adds strings and sets to the IR.
+      # The program of the IR `ir` lowered for `enc` with `settings`: the
+      # passes that read the IR before the lowering (pass/ir: the memo
+      # locations, and the first bytes of the blocks with the optimizations),
+      # the lowering (pass/lower.rb), which reads their results, and the passes
+      # that make the other parts of the program of the IR after it (the
+      # prefilter with the optimizations, and the automata). The lowering, the
+      # prefilter and the automata add strings and sets to the IR, in this
+      # order, which the program has.
       #
-      #: (IR ir, Encoding enc, Settings settings) -> Lowering
+      #: (IR ir, Encoding enc, Settings settings) -> Lowered
       def lower(ir, enc, settings)
-        lowering = Lowering.new(ir, settings.max_linear_memo_keys_per_char, settings.max_nfa_size, settings.optimize)
+        memo_locations = MemoLocations.new(ir)
+        locations = memo_locations.locations
+        memo_backward = memo_locations.backward?(locations)
+        first_bytes = nil #: FirstBytes?
+        first_bytes = FirstBytes.new(ir, enc) if settings.optimize
+        lowering = Lowering.new(ir, memo_locations.places, locations, first_bytes, settings.max_linear_memo_keys_per_char,
+                                settings.optimize)
         lowering.lower_program(enc)
-        lowering
+        memo = lowering.memoization
+        prefilter = first_bytes.nil? ? Prefilter.none : Prefilter.of(ir, enc, first_bytes)
+        automaton = Automaton.new(ir, enc, settings.max_nfa_size / Program::NFA_STATE_SIZE)
+        nfa = automaton.to_a
+        absences = nil #: Automaton::absences?
+        absences = automaton.absences if ir.num_shortest_matches.positive?
+        Lowered.new(lowering, memo, memo_backward, prefilter, nfa, automaton.too_large?, absences)
       end
 
       # Raises an error of the pattern for an execution setting written at
-      # its head that the program does not meet: `(**no_backtrack)` without
-      # an NFA (`NFA_SIZE_LIMIT_EXCEEDED` if the NFA would be larger than its
-      # limit, `BACKTRACKING_REQUIRED` for a construction that needs
-      # backtracking), and `(**must_be_memoizable)` on a program not memoized
-      # so that `linear_time?` is true (`NOT_MEMOIZABLE`). The span is the
-      # whole pattern.
+      # its head that the program lowered `lowered` does not meet:
+      # `(**no_backtrack)` without an NFA (`NFA_SIZE_LIMIT_EXCEEDED` if the NFA
+      # would be larger than its limit, `BACKTRACKING_REQUIRED` for a
+      # construction that needs backtracking), and `(**must_be_memoizable)` on
+      # a program not memoized so that `linear_time?` is true
+      # (`NOT_MEMOIZABLE`). The span is the whole pattern.
       #
-      #: (Lowering lowering, Lowering::memoization memo, Settings settings) -> void
-      def check_execution_settings(lowering, memo, settings)
-        if settings.no_backtrack && !lowering.nfa?
-          code = lowering.nfa_too_large? ? ErrorCode::NFA_SIZE_LIMIT_EXCEEDED : ErrorCode::BACKTRACKING_REQUIRED
+      #: (Lowered lowered, Settings settings) -> void
+      def check_execution_settings(lowered, settings)
+        if settings.no_backtrack && lowered.nfa.nil?
+          code = lowered.nfa_too_large ? ErrorCode::NFA_SIZE_LIMIT_EXCEEDED : ErrorCode::BACKTRACKING_REQUIRED
           raise PatternError.new(code, 0, settings.pattern_length)
         end
-        _, _, linear = memo
+        _, _, linear = lowered.memo
         raise PatternError.new(ErrorCode::NOT_MEMOIZABLE, 0, settings.pattern_length) if settings.must_be_memoizable && !linear
       end
     end

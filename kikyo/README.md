@@ -679,8 +679,8 @@ IR), and the flow of the compiler that calls them.
 | `pass/ir/automaton.rb` | translated | IR, Alphabet, the encoding (`next_char`, `fold`, `unfold`) |
 | `pass/ir/prefilter.rb` | translated (a module, `Prefilter.of`: the class `Prefilter` would have the names of the prefilter of the engine, `ink_prefilter_t`) | IR, Lengths, FirstBytes, the program (its constants of the prefilter in the prelude) |
 | `pass/ir/memo_locations.rb` | translated | IR |
-| `pass/lower.rb` (Lowering) | translated (but the arguments of `Naraku::Program.new` that `program_args` makes of its parts, which the C makes a program of by hand, `ink_program_of`) | MemoLocations, FirstBytes, Prefilter, Automaton, the program (the size of a state of its NFA in the prelude) |
-| `pipeline.rb` | translated (the flow from the tree to the program lowered, with the checks of the execution settings; the tree is made before it, and the program after it, by `Naraku::Compiler` in Ruby and by `ink_program_of` in C) | the passes, in their order (the passes of the tree, Builder, the passes of the IR and Lowering), Names, CaseFolds, CharSets, the error codes of the execution settings |
+| `pass/lower.rb` (Lowering) | translated | the results of MemoLocations, FirstBytes (the passes of the IR that `Pipeline.lower` gives it), IR |
+| `pipeline.rb` | translated (the flow from the tree to the program lowered, with the checks of the execution settings; the tree is made before it, and the program after it, by `Naraku::Compiler` in Ruby and by `ink_program_of` in C) | the passes, in their order (the passes of the tree, Builder, MemoLocations, FirstBytes, Lowering, Prefilter and Automaton), Names, CaseFolds, CharSets, the program (the size of a state of its NFA in the prelude), the error codes of the execution settings |
 | `pass/tree/tree_rewrites.rb` | translated | the tree, Nullable, CharSets, the encoding (`ascii_compatible?`, `next_char`) |
 | `pass/build.rb` (Builder) | translated (a stack of tasks in place of the recursion and of the lambdas) | the tree, Nullable, TreeRewrites, the results of InlinedCalls and RecursionAtSamePosition (the passes of the tree that `Pipeline.build` gives it), Names, CharSets, ClassSet, CaseFolds, IR, the encoding (`unicode?`, `encode_with_status`, `next_char`) |
 
@@ -784,15 +784,17 @@ The order, from the leaves, with what Kikyo needs for each batch:
    emitted by a `case` on their classes, with their fields; `T?` of an
    instance, `NULL` for `nil`; the size of a state of the NFA of the program
    in the prelude; and the arguments of `Naraku::Program.new` made in Ruby
-   only, of the parts that the C makes the description of a program of,
-   `ink_lower`).
+   only (by `Naraku::Compiler`), of the parts that the C makes the
+   description of a program of, `ink_lower`).
 9. The flow of the compiler, `Pipeline` (done: a stage after another, each a
    method, from the tree to the program lowered, and the checks of the
    execution settings written at the head of the pattern, which were written
-   twice, in Ruby and in the C of the program; the settings of a compilation
-   as a Struct; and the types that have an instance in them, as the tuple of
-   the Lowering and its memo locations, after the structs of the classes in
-   the header).
+   twice, in Ruby and in the C of the program; each stage calls its passes in
+   their order, and gives their results to the passes after them; the
+   settings of a compilation as a Struct; and the types that have an instance
+   in them, as the Struct of the parts of the program lowered with the
+   Lowering, `Pipeline::Lowered`, after the structs of the classes in the
+   header).
 
 `MemoLocations.keys` multiplies the numbers of the iterations of the counted
 repetitions, which Ruby computed as bignums and C would overflow in 64 bits

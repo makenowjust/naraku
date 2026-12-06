@@ -1,9 +1,9 @@
 // The program of a pattern by the compiler in C: the tree of the compiler made
 // of the tree of the parser (`ink_tree_of`), compiled by the translated flow
 // (`Pipeline` of lib/naraku/compiler/pipeline.rb), and the parts of the
-// translated Lowering in the arrays of a description of a program
-// (`ink_program_desc_t`), as the extension makes them of the arguments of
-// `Naraku::Program.new`, and the program of them.
+// program that it lowers (`Pipeline::Lowered`) in the arrays of a description
+// of a program (`ink_program_desc_t`), as the extension makes them of the
+// arguments of `Naraku::Program.new`, and the program of them.
 
 #include <naraku/internal/compile.h>
 
@@ -36,7 +36,7 @@ static nk_error_t alloc_items(ink_compiler_t* compiler, size_t n, size_t size, v
   return ink_compiler_alloc(compiler, n * size, out_items);
 }
 
-// The states of an NFA of the Lowering, as those of a program.
+// The states of an NFA of the automata (`Automaton`), as those of a program.
 static nk_error_t
 nfa_of(ink_compiler_t* compiler, const ink_alphabet_nfa_state_array_t* states, uint32_t start, ink_nfa_t* out) {
   void* items;
@@ -188,14 +188,11 @@ static nk_error_t parts_of(ink_compiler_t* compiler, const ink_lowering_t* lower
   return NK_SUCCESS;
 }
 
-// The memo locations, their dependencies, and whether the program is memoized
-// so that `linear_time?` is true (`Lowering#memoization`).
-static nk_error_t memo_of(
-  ink_compiler_t* compiler,
-  const ink_lowering_t* lowering,
-  ink_lowering_memoization_t memo,
-  ink_program_desc_t* desc
-) {
+// The memo locations, their dependencies, whether the program is memoized so
+// that `linear_time?` is true (`Lowering#memoization`), and whether a memo
+// location is in a lookbehind (`MemoLocations#backward?`).
+static nk_error_t memo_of(ink_compiler_t* compiler, const ink_pipeline_lowered_t* lowered, ink_program_desc_t* desc) {
+  ink_lowering_memoization_t memo = lowered->memo;
   void* items;
   nk_error_t err = alloc_items(compiler, memo.locations->len, sizeof(ink_memo_location_t), &items);
   if (err != NK_SUCCESS) {
@@ -237,16 +234,17 @@ static nk_error_t memo_of(
   desc->memo_deps = deps;
   desc->num_memo_deps = memo.deps->len;
   desc->memo_linear = memo.linear;
-  desc->memo_backward = lowering->memo_backward;
+  desc->memo_backward = lowered->memo_backward;
   return NK_SUCCESS;
 }
 
 // The NFA and the reverse NFA of the program and their alphabet (none for
 // none), and the automata of its absence operators.
-static nk_error_t automata_of(ink_compiler_t* compiler, const ink_lowering_t* lowering, ink_program_desc_t* desc) {
+static nk_error_t
+automata_of(ink_compiler_t* compiler, const ink_pipeline_lowered_t* lowered, ink_program_desc_t* desc) {
   nk_error_t err;
-  if (lowering->nfa.present) {
-    const ink_automaton_nfa_t* nfa = &lowering->nfa.value;
+  if (lowered->nfa.present) {
+    const ink_automaton_nfa_t* nfa = &lowered->nfa.value;
     err = nfa_of(compiler, nfa->states, nfa->start, &desc->nfa);
     if (err != NK_SUCCESS) {
       return err;
@@ -258,10 +256,10 @@ static nk_error_t automata_of(ink_compiler_t* compiler, const ink_lowering_t* lo
     }
     desc->alphabet = alphabet_of(nfa->alphabet);
   }
-  if (!lowering->absences.present) {
+  if (!lowered->absences.present) {
     return NK_SUCCESS;
   }
-  const ink_automaton_absences_t* absences = &lowering->absences.value;
+  const ink_automaton_absences_t* absences = &lowered->absences.value;
   if (absences->absences->len != desc->num_shortest_matches) {
     return NK_ERR_INTERNAL_ERROR;
   }
@@ -288,34 +286,34 @@ static nk_error_t automata_of(ink_compiler_t* compiler, const ink_lowering_t* lo
   return NK_SUCCESS;
 }
 
-// The description of the program lowered by the flow (`Pipeline.compile`):
-// the prefilter, the parts of the IR after the lowering (which adds strings
-// and sets), the memo locations and the automata.
+// The description of the program lowered by the flow (`Pipeline.compile`,
+// `Pipeline::Lowered`): the prefilter, the instructions and the parts of the
+// IR (with the strings and the sets that the lowering, the prefilter and the
+// automata add to it), the memo locations and the automata.
 static nk_error_t desc_of(ink_compiler_t* compiler, ink_pipeline_lowered_t lowered, ink_program_desc_t* out_desc) {
-  const ink_lowering_t* lowering = lowered.lowering;
   ink_program_desc_t desc = {
     .prefilter = {
-      .kind = (ink_prefilter_kind_t)lowering->prefilter.kind,
-      .str = lowering->prefilter.str,
-      .offset = lowering->prefilter.offset,
-      .offset2 = lowering->prefilter.offset2,
-      .min_distance = lowering->prefilter.min_distance,
-      .max_distance = lowering->prefilter.max_distance,
-      .flags = lowering->prefilter.flags,
-      .head = lowering->prefilter.head,
-      .min_len = lowering->prefilter.min_len,
-      .max_to_end = lowering->prefilter.max_to_end,
+      .kind = (ink_prefilter_kind_t)lowered.prefilter.kind,
+      .str = lowered.prefilter.str,
+      .offset = lowered.prefilter.offset,
+      .offset2 = lowered.prefilter.offset2,
+      .min_distance = lowered.prefilter.min_distance,
+      .max_distance = lowered.prefilter.max_distance,
+      .flags = lowered.prefilter.flags,
+      .head = lowered.prefilter.head,
+      .min_len = lowered.prefilter.min_len,
+      .max_to_end = lowered.prefilter.max_to_end,
     },
   };
-  nk_error_t err = parts_of(compiler, lowering, &desc);
+  nk_error_t err = parts_of(compiler, lowered.lowering, &desc);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = memo_of(compiler, lowering, lowered.memo, &desc);
+  err = memo_of(compiler, &lowered, &desc);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = automata_of(compiler, lowering, &desc);
+  err = automata_of(compiler, &lowered, &desc);
   if (err != NK_SUCCESS) {
     return err;
   }

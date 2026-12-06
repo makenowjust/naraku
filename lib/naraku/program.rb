@@ -90,9 +90,9 @@ module Naraku
     # The program for `enc` of the arguments `insns, strs, fold_strs, folds,
     # sets, group_lists, repeats, num_atomics, num_looks,
     # num_shortest_matches, num_captures, memo, prefilter, nfa` (as
-    # `Lowering#program_args` makes them; see `desc_of`) and the settings
-    # `settings` (see `settings_of`), or, with a block, the one that the block
-    # makes of the object (by `Naraku::Internal.program_of`).
+    # `Naraku::Compiler#program_args` makes them; see `desc_of`) and the
+    # settings `settings` (see `settings_of`), or, with a block, the one that
+    # the block makes of the object (by `Naraku::Internal.program_of`).
     def initialize(enc, *args)
       if block_given?
         yield self

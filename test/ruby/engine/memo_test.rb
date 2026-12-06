@@ -817,7 +817,8 @@ module EngineMemoTest
 
   private
 
-  # The memo locations of the program of `source` (see `Lowering#memo`).
+  # The memo locations of the program of `source` (see
+  # `Naraku::Compiler#memo_args`).
   def memo_locations(source, optimize) = lower(source, optimize)[-3][0]
 
   # The dependencies of the memo locations of the program of `source`, each
