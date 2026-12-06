@@ -199,6 +199,7 @@ Rubyの文字列リテラルや正規表現リテラルの行の継続と同じ�
 
 続けて書いたバイトのエスケープの連なりは、まずバイト列にまとめ、そのバイト列を先頭からパターンのエンコーディングで文字に区切ります。
 連なりは、バイトのエスケープでないものが現れたところで終わります。
+制御文字のエスケープ (`\n` など)、特別な意味を持つ文字のエスケープ (`\\` など)、後方参照になる `\1`〜`\9` もバイトのエスケープではないので、連なりはそこで終わります。
 複数バイトの文字は、エスケープしたバイトを並べて書けます。
 区切った文字はそのエンコーディングで正しい文字になっていなければなりません。
 正しくない文字はエラー `INVALID_ESCAPED_BYTE_SEQUENCE` です。
@@ -214,8 +215,14 @@ Rubyの文字列リテラルや正規表現リテラルの行の継続と同じ�
 > * `/\xED/ =~ "a"` => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
 > * `/\xED\xA0\xBD/ =~ "a"` => ERROR `INVALID_ESCAPED_BYTE_SEQUENCE`
 > * `/\xE3\x81\x82+/ =~ "ああ"` => MATCH `[(0, 6)]`
+> * `/\xE3\x81\x82\n/ =~ "あ\n"` => MATCH `[(0, 4)]`
+> * `/\xE3\x81\n/ =~ "a"` => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
+> * `/(a)\xE3\1/ =~ "a"` => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`
+> * `/\x95\x5C/ =~ "表"` (enc=Windows-31J) => MATCH `[(0, 2)]`
+> * `/\x95\\/ =~ "表"` (enc=Windows-31J) => ERROR `INCOMPLETE_ESCAPED_BYTE_SEQUENCE` (onigmo=MATCH `[(0, 2)]`)
 >
 > `\xE3\C-\x81\M-\C-B` は `Regexp.new` ではエラーでした ([`escapes_differ_by_path`](./onigmo_bugs/escapes_differ_by_path.md))。
+> `\x95\\` は、Onigmoでは `\\` をバイト0x5Cとして読み、Windows-31Jの `表` でした ([`escaped_backslash_as_byte`](./onigmo_quirks/escaped_backslash_as_byte.md))。
 
 ### Unicodeのエスケープ
 
