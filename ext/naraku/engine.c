@@ -539,28 +539,28 @@ VALUE naraku_internal_program_desc_new(const ink_program_desc_t* desc) {
 
 /*
  * call-seq:
- *   program_new(enc, desc, program) -> err
+ *   program_new(enc, desc, program) -> nil
  *
  * `ink_program_new`: makes `program` (`out`: a `Naraku::Internal::Program`, as
- * `allocate` makes it) the program of `desc` for the encoding `enc`, and
- * returns the error code. `desc` is an `ink_program_desc_t`, a Hash by the
- * names of all its fields, whose arrays of structs are the values of their
- * fields in a row: `insns`, the opcode and the three operands of each
- * instruction; `folds`, the charset mode, the mode and the locale of each case
- * folding; `repeats`, the lower and the upper bounds of each repetition
- * (`nil` for `INK_REPEAT_INFINITE`) and `checks_empty`; `memo_locations`, the
- * fields of each memo location (`look_end` `nil` for `INK_NO_MEMO`);
- * `memo_deps`, the kind, the index and the radix of each dependency; and
- * `absences`, the fields of each absence operator (`nil` for `NULL`). A set
- * (of `sets`) is its ranges in a row, and the strings (`strs`), the folded
- * strings (`fold_strs`) and the lists of groups (`group_lists`) are Strings
- * and Arrays. `prefilter` is an `ink_prefilter_t`, an NFA (`nfa`,
- * `reverse_nfa`, `absences_nfa`, `absences_reverse_nfa`) an `ink_nfa_t`
- * `{states:, start:, search_start:}` with its states in a row (the kind, the
- * argument, the next state and the other one of each), an alphabet
- * (`alphabet`, `absences_alphabet`) an `ink_alphabet_t` with its ranges in a
- * row, and `match_limits` and `match_options` an `nk_match_limits_t` and an
- * `nk_match_options_t`, or `nil` for the defaults.
+ * `allocate` makes it) the program of `desc` for the encoding `enc`. `desc` is
+ * an `ink_program_desc_t`, a Hash by the names of all its fields, whose arrays
+ * of structs are the values of their fields in a row: `insns`, the opcode and
+ * the three operands of each instruction; `folds`, the charset mode, the mode
+ * and the locale of each case folding; `repeats`, the lower and the upper
+ * bounds of each repetition (`nil` for `INK_REPEAT_INFINITE`) and
+ * `checks_empty`; `memo_locations`, the fields of each memo location
+ * (`look_end` `nil` for `INK_NO_MEMO`); `memo_deps`, the kind, the index and
+ * the radix of each dependency; and `absences`, the fields of each absence
+ * operator (`nil` for `NULL`). A set (of `sets`) is its ranges in a row, and
+ * the strings (`strs`), the folded strings (`fold_strs`) and the lists of
+ * groups (`group_lists`) are Strings and Arrays. `prefilter` is an
+ * `ink_prefilter_t`, an NFA (`nfa`, `reverse_nfa`, `absences_nfa`,
+ * `absences_reverse_nfa`) an `ink_nfa_t` `{states:, start:, search_start:}`
+ * with its states in a row (the kind, the argument, the next state and the
+ * other one of each), an alphabet (`alphabet`, `absences_alphabet`) an
+ * `ink_alphabet_t` with its ranges in a row, and `match_limits` and
+ * `match_options` an `nk_match_limits_t` and an `nk_match_options_t`, or `nil`
+ * for the defaults.
  */
 static VALUE c_internal_program_new(VALUE self, VALUE enc, VALUE desc, VALUE program) {
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
@@ -575,10 +575,9 @@ static VALUE c_internal_program_new(VALUE self, VALUE enc, VALUE desc, VALUE pro
   ink_program_t* prog = NULL;
   nk_error_t err = ink_program_new(encoding, &d, &prog);
   RB_GC_GUARD(keep);
-  if (err == NK_SUCCESS) {
-    data->prog = prog;
-  }
-  return INT2FIX(err);
+  naraku_c_check_error(err);
+  data->prog = prog;
+  return Qnil;
 }
 
 /*
@@ -750,11 +749,10 @@ static VALUE c_internal_nfa_op_name(VALUE self, VALUE op) {
 
 /*
  * call-seq:
- *   matching_state_new -> [err, state]
+ *   matching_state_new -> state
  *
- * `ink_matching_state_new`: the error code, and a new matching state (`out`:
- * a `Naraku::Internal::MatchingState`; `nil` on an error), freed with its
- * object.
+ * `ink_matching_state_new`: a new matching state (`out`: a
+ * `Naraku::Internal::MatchingState`), freed with its object.
  */
 static VALUE c_internal_matching_state_new(VALUE self) {
   matching_state_data_t* data;
@@ -762,8 +760,8 @@ static VALUE c_internal_matching_state_new(VALUE self) {
   data->clock = Qnil;
   data->interrupt_check = Qnil;
   data->raised = Qnil;
-  nk_error_t err = ink_matching_state_new(&data->state);
-  return rb_ary_new_from_args(2, INT2FIX(err), err == NK_SUCCESS ? obj : Qnil);
+  naraku_c_check_error(ink_matching_state_new(&data->state));
+  return obj;
 }
 
 /*
@@ -934,7 +932,7 @@ static VALUE written_value(size_t value) {
   return value == NOT_WRITTEN ? Qnil : SIZET2NUM(value);
 }
 
-// `[err, {captures:, tried_at:}, matched]` of a matching.
+// `[{captures:, tried_at:}, matched]` of a matching.
 static VALUE run_matching(matching_fn fn, VALUE program, VALUE state, VALUE str, VALUE pos, VALUE begin_of_matching) {
   const ink_program_t* prog = program_get(program);
   matching_state_data_t* data = matching_state_get(state);
@@ -962,22 +960,23 @@ static VALUE run_matching(matching_fn fn, VALUE program, VALUE state, VALUE str,
     data->raised = Qnil;
     rb_exc_raise(raised);
   }
+  naraku_c_check_error(err);
   VALUE h = rb_hash_new();
   SET(h, "captures", values);
   SET(h, "tried_at", written_value(match.tried_at));
   RB_GC_GUARD(program);
   RB_GC_GUARD(state);
-  return rb_ary_new_from_args(3, INT2FIX(err), h, NK_RBOOL(matched));
+  return rb_ary_new_from_args(2, h, NK_RBOOL(matched));
 }
 
 /*
  * call-seq:
- *   search(prog, state, str, start, begin_of_matching) -> [err, match, matched]
+ *   search(prog, state, str, start, begin_of_matching) -> [match, matched]
  *
  * `ink_search`: searches the bytes of `str` from the byte `start` to their
  * end by the program `prog` with the matching state `state`, and returns the
- * error code, the match (`match`: an `ink_match_t`, `{captures:, tried_at:}`,
- * whose `captures` has `2 * (program_num_captures(prog) + 1)` values; each
+ * match (`match`: an `ink_match_t`, `{captures:, tried_at:}`, whose
+ * `captures` has `2 * (program_num_captures(prog) + 1)` values; each
  * value that the search did not write is `nil`, and `UNSET` is
  * `INK_UNSET`), and whether it matched (`matched`). An exception of the clock
  * or of the interrupt check of the state is raised.
@@ -988,7 +987,7 @@ static VALUE c_internal_search(VALUE self, VALUE prog, VALUE state, VALUE str, V
 
 /*
  * call-seq:
- *   search_again(prog, state, str, start, begin_of_matching) -> [err, match, matched]
+ *   search_again(prog, state, str, start, begin_of_matching) -> [match, matched]
  *
  * `ink_search_again`: `search` on the same string (unchanged) as the last
  * search by `state` with `prog`, keeping the records of its memo table.
@@ -1000,7 +999,7 @@ c_internal_search_again(VALUE self, VALUE prog, VALUE state, VALUE str, VALUE st
 
 /*
  * call-seq:
- *   match_at(prog, state, str, pos, begin_of_matching) -> [err, match, matched]
+ *   match_at(prog, state, str, pos, begin_of_matching) -> [match, matched]
  *
  * `ink_match_at`: `search` only from the byte `pos`.
  */

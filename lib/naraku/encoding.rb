@@ -744,9 +744,7 @@ module Naraku
     # string_prop]` for a property of strings that it has. Raises
     # `Naraku::Error` with the error of the pattern otherwise.
     def lookup_prop_name(name, mode: :compat, class_sets: false, string_escapes: false)
-      err, prop = Internal.lookup_prop_name(@c_encoding, MODES.fetch(mode), class_sets, string_escapes, name)
-      raise Error.from_code(err) unless err == C::SUCCESS
-
+      prop = Internal.lookup_prop_name(@c_encoding, MODES.fetch(mode), class_sets, string_escapes, name)
       prop[:kind] == C::PROP_NAME_CHAR ? [:char, prop[:char_prop]] : [:string, prop[:string_prop]]
     end
 
@@ -757,9 +755,7 @@ module Naraku
     # named character sequence. Raises `Naraku::Error` with the error of the
     # pattern otherwise.
     def lookup_char_name(name, mode: :compat, string_escapes: false)
-      err, char_name = Internal.lookup_char_name(@c_encoding, MODES.fetch(mode), string_escapes, name)
-      raise Error.from_code(err) unless err == C::SUCCESS
-
+      char_name = Internal.lookup_char_name(@c_encoding, MODES.fetch(mode), string_escapes, name)
       # The codes are the one string of `nk_char_name_strings`.
       [char_name[:kind] == C::CHAR_NAME_CHAR ? :char : :sequence, C.char_name_strings(char_name).first]
     end

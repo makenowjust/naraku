@@ -215,12 +215,11 @@ static VALUE c_parser_postprocess(VALUE self, VALUE parser, VALUE root_node) {
   if (owner != data) {
     rb_raise(rb_eArgError, "the node is of another parser");
   }
-  nk_error_t err = nk_parser_postprocess(&data->parser, node);
+  naraku_c_check_error(nk_parser_postprocess(&data->parser, node));
   // The tree resolved is kept for the compiler in C.
-  if (err == NK_SUCCESS && data->kept_size == 0) {
+  if (data->kept_size == 0) {
     keep_tree(data);
   }
-  naraku_c_check_error(err);
   return Qnil;
 }
 

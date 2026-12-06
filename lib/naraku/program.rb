@@ -102,13 +102,10 @@ module Naraku
       else
         *parts, settings = args
         desc = Program.desc_of(*parts).merge(Program.settings_of(settings))
-        err = Internal.program_new(enc.c_encoding, desc, @program)
-        raise Error.from_code(err) unless err == C::SUCCESS
+        Internal.program_new(enc.c_encoding, desc, @program)
       end
       @encoding = enc
-      err, @state = Internal.matching_state_new
-      raise Error.from_code(err) unless err == C::SUCCESS
-
+      @state = Internal.matching_state_new
       @clock_now = 0
       @interrupt_calls = 0
       self.clock_step = TEST_CLOCK_STEP_NS
@@ -270,12 +267,6 @@ module Naraku
       run(Internal.match_at(@program, @state, string, pos, begin_of_matching))
     end
 
-    # Whether the last matching by the program said that it matched, and
-    # whether it set any value of its match, even if it failed with an error
-    # (for the tests).
-    def last_matched? = @last_matched # :nodoc:
-    def last_match_set? = @last_match_set # :nodoc:
-
     # When the matchings use the memo table, `:auto` (by default), `:always`
     # (for the tests) or `:never`.
     def memo_mode=(mode) # :nodoc:
@@ -403,15 +394,12 @@ module Naraku
 
     private
 
-    # The match of a matching (`[err, match, matched]`), as `search` gives it.
+    # The match of a matching (`[match, matched]`), as `search` gives it.
     def run(result)
-      err, match, matched = result
-      captures, tried_at = match.values_at(:captures, :tried_at)
-      @last_matched = matched
-      @last_match_set = !tried_at.nil? || captures.any?
-      raise Error.from_code(err) unless err == C::SUCCESS
+      match, matched = result
       return nil unless matched
 
+      captures, tried_at = match.values_at(:captures, :tried_at)
       [captures.map { it == Internal::UNSET ? nil : it }, tried_at]
     end
 

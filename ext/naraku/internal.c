@@ -37,13 +37,12 @@ c_internal_lookup_prop_name(VALUE self, VALUE enc, VALUE mode, VALUE class_sets,
 
 /*
  * call-seq:
- *   lookup_char_name(enc, mode, string_escapes, name_buf) -> [err, {kind:, string:}]
+ *   lookup_char_name(enc, mode, string_escapes, name_buf) -> {kind:, string:}
  *
- * `ink_lookup_char_name`: the error code, and the characters that the name
- * `name_buf` of `\N{...}` (a String, in the scheme of `enc`) names in a
- * pattern at a place whose charset is of `mode`, as an `nk_char_name_t`
- * (`out_char_name`, as `Naraku::C.encoding_char_name_lookup` gives it; `nil`
- * on an error).
+ * `ink_lookup_char_name`: the characters that the name `name_buf` of
+ * `\N{...}` (a String, in the scheme of `enc`) names in a pattern at a place
+ * whose charset is of `mode`, as an `nk_char_name_t` (`out_char_name`, as
+ * `Naraku::C.encoding_char_name_lookup` gives it).
  */
 static VALUE c_internal_lookup_char_name(VALUE self, VALUE enc, VALUE mode, VALUE string_escapes, VALUE name_buf) {
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
@@ -58,7 +57,8 @@ static VALUE c_internal_lookup_char_name(VALUE self, VALUE enc, VALUE mode, VALU
   nk_char_name_t char_name = {NK_CHAR_NAME_CHAR, {0}};
   nk_error_t err = ink_lookup_char_name(encoding, m, RTEST(string_escapes), &name, &char_name);
   RB_GC_GUARD(name_buf);
-  return rb_ary_new_from_args(2, INT2FIX(err), err == NK_SUCCESS ? naraku_c_char_name_new(&char_name) : Qnil);
+  naraku_c_check_error(err);
+  return naraku_c_char_name_new(&char_name);
 }
 
 void Init_naraku_internal(void) {

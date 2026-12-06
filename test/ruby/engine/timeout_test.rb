@@ -135,8 +135,8 @@ module EngineTimeoutTest
     end
   end
 
-  # A matching that stops says that it did not match, and sets no match, even
-  # where its engine found one before it stopped: after the match of `a`,
+  # A matching that stops raises its error and gives no match, even where its
+  # engine found one before it stopped: after the match of `a`,
   # the Pike VM and the DFA go on for one of `[a-z]*\d`, which comes first.
   def test_no_match_at_a_stop
     string = "a#{'b' * (1 << 20)}"
@@ -147,18 +147,12 @@ module EngineTimeoutTest
         prog.interrupt_after = nil
         prog.match_limits = { match_timeout_ns: 1 }
         assert_stops(TIMEOUT, engine, method) { prog.public_send(method, string, 0, 0) }
-        refute_predicate prog, :last_matched?, "#{engine} #{method} at a timeout"
-        refute_predicate prog, :last_match_set?, "#{engine} #{method} at a timeout"
         prog.clock_step = nil
         prog.interrupt_after = 1
         assert_stops(INTERRUPTED, engine, method) { prog.public_send(method, string, 0, 0) }
-        refute_predicate prog, :last_matched?, "#{engine} #{method} at an interrupt"
-        refute_predicate prog, :last_match_set?, "#{engine} #{method} at an interrupt"
         prog.interrupt_after = nil
         prog.match_limits = nil
         assert_equal [0, 1], range(prog.public_send(method, string, 0, 0)), "#{engine} #{method}"
-        assert_predicate prog, :last_matched?, "#{engine} #{method}"
-        assert_predicate prog, :last_match_set?, "#{engine} #{method}"
       end
     end
   end
