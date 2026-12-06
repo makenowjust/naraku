@@ -36,6 +36,7 @@ class TranslatedCompilerTest < Minitest::Test
   Names = Naraku::Compiler::Names
   CharSets = Naraku::Compiler::CharSets
   Tree = Naraku::Compiler::Tree
+  Builder = Naraku::Compiler::Builder
   Nullable = Naraku::Compiler::Nullable
   InlinedCalls = Naraku::Compiler::InlinedCalls
   RecursionAtSamePosition = Naraku::Compiler::RecursionAtSamePosition
@@ -401,6 +402,34 @@ class TranslatedCompilerTest < Minitest::Test
   # of the comparison with Kagura, and of random patterns of each node and
   # each expression of a class.
   def test_trees_of_the_parser
+    trees = parser_patterns.count { |bytes, enc, options| tree_of_checked?(bytes, enc, options) }
+    assert_operator trees, :>, 2000
+  end
+
+  # The IR of the Builder in C and in Ruby (or the errors of the pattern),
+  # with the optimizations and without, of the trees of the patterns of
+  # `parser_patterns`.
+  def test_builds_of_the_trees
+    builds = Hash.new(0)
+    parser_patterns.each do |bytes, enc, options|
+      parser = Naraku::Parser.new(enc, bytes, **options)
+      root = parser.parse
+    rescue Naraku::ParseError
+      next
+    else
+      tree, = Tree.of(root)
+      [true, false].each do |optimize|
+        builds[check_build([bytes, enc, options], tree, parser.num_capture_groups, optimize)] += 1
+      end
+    end
+    assert_operator builds[:ir], :>, 3000, builds.inspect
+    assert_operator builds[:error], :>, 200, builds.inspect
+  end
+
+  # The patterns of the test cases of the specification, of the generator of
+  # the comparison with Kagura, and random patterns of each node and each
+  # expression of a class: `[bytes, enc, options]` of each.
+  def parser_patterns
     patterns = SpecCases.all.flat_map(&:asserts).filter_map do |assert|
       pattern = SpecCases::Inputs.pattern_of(assert) { nil }
       pattern && [pattern.bytes, pattern.encoding, pattern.options]
@@ -418,8 +447,7 @@ class TranslatedCompilerTest < Minitest::Test
     rescue EncodingError
       next
     end
-    trees = patterns.count { |bytes, enc, options| tree_of_checked?(bytes, enc, options) }
-    assert_operator trees, :>, 2000
+    patterns
   end
 
   # The calls to expand in the trees of the patterns of the test cases of the
@@ -1006,6 +1034,24 @@ class TranslatedCompilerTest < Minitest::Test
     exprs = tree.exprs.map { it.to_a.tap { |fields| fields[7] = fields[7].b } }
     assert_equal [nodes, exprs], C.tree_of(Naraku::Parser.new(enc, bytes, **options)), bytes.inspect
     true
+  end
+
+  # Compares the IR of the Builder in C of a pattern with that of the
+  # Builder in Ruby of its tree `tree` (or the errors of the pattern), and
+  # returns `:ir` or `:error`.
+  def check_build(pattern, tree, num_captures, optimize)
+    bytes, enc, options = pattern
+    parser = Naraku::Parser.new(enc, bytes, **options)
+    message = [bytes, enc.name, options, optimize].inspect
+    begin
+      ir = Builder.new(tree, enc, optimize).build_pattern(num_captures)
+    rescue Naraku::Compiler::PatternError => e
+      error = assert_raises(Naraku::Compiler::PatternError, message) { C.build(parser, enc, optimize) }
+      assert_equal [e.code, e.offset, e.length], [error.code, error.offset, error.length], message
+      return :error
+    end
+    assert_equal [ir_state(ir), ir.shortest_match_contents], C.build(parser, enc, optimize), message
+    :ir
   end
 
   # Random options of the parser for the random classes.

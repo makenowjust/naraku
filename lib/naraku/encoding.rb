@@ -450,6 +450,9 @@ module Naraku
     # The charset mode of the value of the C API (`MODES`).
     def self.charset_mode(value) = MODES.key(value)
 
+    # The value of the C API of a charset mode (`MODES`).
+    def self.charset_mode_value(mode) = MODES.fetch(mode)
+
     # The number of the property of characters (`nk_char_prop_t`) that the name
     # `name` (as in `\p{...}`) names (`nk_prop_lookup`): an Integer. The name is
     # matched ignoring ASCII case, `_`, `-` and white space. Raises

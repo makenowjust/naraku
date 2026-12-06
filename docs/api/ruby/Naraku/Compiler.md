@@ -13,10 +13,6 @@ It is written in Ruby for now, to be moved to C: it keeps its parts in
 arrays referred to by indices, and takes the computations of the
 encodings from [`Naraku::Encoding`](Encoding.md).
 
-## Modules and classes
-
-- [`Naraku::Compiler::Builder`](Compiler/Builder.md)
-
 ## Class methods
 
 ### `.compile`
@@ -50,18 +46,6 @@ new(parser, enc, optimize: true, match_limits: nil, match_options: nil, **option
 (No description.)
 
 Defined in `lib/naraku/compiler.rb` (`initialize`).
-
-## Instance methods
-
-### `#build`
-
-```ruby
-build(tree)
-```
-
-The IR of the tree (for the tests).
-
-Defined in `lib/naraku/compiler.rb`.
 
 ## Without a description
 

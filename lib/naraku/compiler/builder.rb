@@ -2,304 +2,564 @@
 
 module Naraku
   class Compiler
-    # Makes the IR of a tree of the parser (`Naraku::Parser#parse`) for an
-    # encoding: the settings of each node applied, the names resolved, and
-    # the nodes that read one character made sets of characters.
+    # Makes the IR of a tree (`Tree`) for an encoding: the settings of each
+    # node applied, the names resolved, and the nodes that read one character
+    # made sets of characters. It is translated to C (tools/lib/kikyo/README.md).
     #
-    # `build(node, block)` adds the node to the block where the matching is,
-    # and returns the block where it goes on after the node.
+    # The build takes the tasks on a stack (`@tasks`) in turn: a task builds
+    # a node, or does a step before or after the nodes in it, so that the
+    # depth of the tree takes no depth of calls. A task adds to the block
+    # where the matching is (`@block`), and may move it: after the tasks of a
+    # node, `@block` is the block where the matching goes on after the node.
     #
     # The nodes are read in the direction `@dir`: `:forward`, or `:backward`
     # in a lookbehind, where a node reads the string that ends at the current
     # position, and a concatenation reads its last part first.
-    class Builder
-      NEWLINE_CODES = [0x0A, 0x0B, 0x0C, 0x0D].freeze
-      UNICODE_NEWLINE_CODES = [0x85, 0x2028, 0x2029].freeze
+    class Builder # :nodoc: # rubocop:disable Metrics/ClassLength
+      # @rbs!
+      #   # A subroutine of the calls: the number of the group (0 for the whole
+      #   # pattern), and the direction.
+      #   %a{fields: group dir}
+      #   type subroutine = [u32, direction]
+      #
+      #   # An edge of a trie: the node it leaves, and what it reads.
+      #   %a{fields: node unit}
+      #   type trie_edge = [usize, String]
 
-      # The lookarounds: the direction of their contents, and whether they are
-      # positive.
-      LOOKAROUNDS = {
-        positive_lookahead: [:forward, true], negative_lookahead: [:forward, false],
-        positive_lookbehind: [:backward, true], negative_lookbehind: [:backward, false]
-      }.freeze
+      # Builds the node at `node`.
+      Build = Data.define(
+        :node #: usize
+      )
+
+      # Reads a character of a set.
+      ReadSet = Data.define(
+        :ranges #: Array[code_range]
+      )
+
+      # Reads the bytes `bytes`.
+      ReadStr = Data.define(
+        :bytes #: String
+      )
+
+      # Reads the empty string (one of the sequences of a set).
+      ReadNothing = Data.define
+
+      # Under `i`, reads a character of the set `ranges`, then the case
+      # folding `rest`, by the case folding of the node at `node`.
+      ReadFolded = Data.define(
+        :ranges, #: Array[code_range]
+        :rest, #: Array[u32]
+        :node #: usize
+      )
+
+      # Reads the bytes `bytes` to the node `trie` of a trie, then one of the
+      # ways on from it (see `trie_ways`).
+      ReadTrie = Data.define(
+        :trie, #: usize
+        :bytes, #: String
+        :shorter_first #: bool
+      )
+
+      # Begins a branch of a choice: a new block, one of `entries`.
+      BeginBranch = Data.define(
+        :entries #: Array[usize]
+      )
+
+      # Ends the choice of the block `block` between the branches that begin
+      # at `entries`, and goes on at `join`, where they end.
+      EndChoice = Data.define(
+        :block, #: usize
+        :entries, #: Array[usize]
+        :join #: usize
+      )
+
+      # Adds the operation `op`.
+      AddOp = Data.define(
+        :op #: IR::op
+      )
+
+      # Ends the block with the terminator `term`.
+      Terminate = Data.define(
+        :term #: IR::term
+      )
+
+      # Ends the block `block` with the terminator `term`.
+      TerminateAt = Data.define(
+        :block, #: usize
+        :term #: IR::term
+      )
+
+      # Goes on at the block `block`.
+      GoOn = Data.define(
+        :block #: usize
+      )
+
+      # Leaves the region for its parent, `parent`.
+      LeaveRegion = Data.define(
+        :parent #: usize?
+      )
+
+      # Reads in the direction `dir` again (after the contents of a
+      # lookaround).
+      RestoreDir = Data.define(
+        :dir #: direction
+      )
+
+      # The rest of a repetition at `node` from `min` to `max` (`nil` for no
+      # upper bound), after the mandatory iterations read before it if
+      # `unrolled`.
+      RepeatRest = Data.define(
+        :node, #: usize
+        :min, #: u32
+        :max, #: u32?
+        :greedy, #: bool
+        :unrolled #: bool
+      )
+
+      # An optional iteration of a repetition: a choice between it (with the
+      # next ones) and `exit`.
+      OptionalIteration = Data.define(
+        :exit, #: usize
+        :greedy #: bool
+      )
+
+      # The ranges of an absence operator, after the contents of its shortest
+      # match `shortest_match`, from the block `after`.
+      AfterAbsence = Data.define(
+        :shortest_match, #: usize
+        :after #: usize
+      )
+
+      # @rbs!
+      #   # A task of the build.
+      #   type task = Build | ReadSet | ReadStr | ReadNothing | ReadFolded | ReadTrie | BeginBranch | EndChoice | AddOp
+      #             | Terminate | TerminateAt | GoOn | LeaveRegion | RestoreDir | RepeatRest | OptionalIteration
+      #             | AfterAbsence
 
       # The most nodes of the contents of a repetition, times its lower bound,
       # whose mandatory iterations are read before its loop; times its upper
       # bound, whose optional iterations are choices one in another.
-      UNROLL_LIMIT = 16
+      UNROLL_LIMIT = 16 #: usize
 
-      # The nodes that are sets under `(*class_sets)`.
-      CLASS_SET_NODES = %i[char_class char_prop].freeze
+      # @rbs @tree: Tree
+      # @rbs @enc: Encoding
+      # @rbs @optimize: bool
+      # @rbs @names: Names
+      # @rbs @folds: CaseFolds
+      # @rbs @char_sets: CharSets
+      # @rbs @nullable: Nullable
+      # @rbs @rewrites: TreeRewrites
+      # @rbs @inlined: Array[bool]
+      # @rbs @class_set_singles: Array[Array[code_range]]
+      # @rbs @class_set_sequences: Array[Array[Array[u32]]]
+      # @rbs @ir: IR
+      # @rbs @region: usize?
+      # @rbs @dir: direction
+      # @rbs @block: usize
+      # @rbs @tasks: Array[task]
+      # @rbs @subroutines: Array[subroutine]
+      # @rbs @subroutine_entries: Array[usize]
+      # @rbs @subroutine_indices: Hash[subroutine, usize]
+      # @rbs @trie_units: Array[String]
+      # @rbs @trie_children: Array[Array[usize]]
+      # @rbs @trie_terminals: Array[bool]
+      # @rbs @trie_indices: Hash[trie_edge, usize]
 
-      # The instructions of the assertions that read no set.
-      ASSERTION_OPS = {
-        begin_of_line: :begin_line, end_of_line: :end_line, begin_of_string: :begin_string,
-        end_of_string_strict: :end_string, end_of_string_loose: :end_string_loose,
-        begin_of_matching: :begin_matching
-      }.freeze
-
-      def initialize(enc, errors, optimize: true)
+      #: (Tree tree, Encoding enc, bool optimize) -> void
+      def initialize(tree, enc, optimize)
+        @tree = tree
         @enc = enc
-        @errors = errors
         @optimize = optimize
         @names = Names.new(enc)
         @folds = CaseFolds.new(enc)
         @char_sets = CharSets.new(enc, @names, @folds)
+        @nullable = Nullable.new(tree)
+        @rewrites = TreeRewrites.new(tree, enc, @char_sets, @nullable)
+        @inlined = Array.new(tree.nodes.size, false)
+        # The sets under `(*class_sets)` by their nodes: their characters and
+        # their sequences.
+        @class_set_singles = Array.new(tree.nodes.size, [])
+        @class_set_sequences = Array.new(tree.nodes.size, [])
         @ir = IR.new
         @region = nil
         @dir = :forward
-        # The subroutines of the calls, by the number of the group (0 for the
-        # whole pattern) and the direction: the blocks where they begin, and
-        # those not built yet.
-        @subroutines = {}
-        @unbuilt = []
+        @block = 0
+        @tasks = []
+        # The subroutines of the calls, in the order they are found, and the
+        # blocks where they begin.
+        @subroutines = []
+        @subroutine_entries = []
+        @subroutine_indices = {}
+        # The nodes of the tries of the sequences of the sets: what the edge
+        # to each reads, its children, and whether a sequence ends at it.
+        @trie_units = []
+        @trie_children = []
+        @trie_terminals = []
+        @trie_indices = {}
       end
 
-      def build_pattern(tree, num_captures)
-        @root = tree
-        @captures = {}
-        collect_captures(tree)
-        @tree, @node_indices = Tree.of(tree)
-        # The nodes of the parser by their indices in the flattened tree.
-        @parser_nodes = @node_indices.keys
-        @nullable = Nullable.new(@tree)
-        @rewrites = TreeRewrites.new(@tree, @enc, @char_sets, @nullable)
-        check_keeps(tree)
+      # The IR of the pattern of `num_captures` groups.
+      #
+      #: (u32 num_captures) -> IR
+      def build_pattern(num_captures)
+        check_keeps
         check_recursions
-        @inlined = @optimize ? InlinedCalls.new(@tree).find : Array.new(@tree.nodes.size, false)
-        check_names(tree)
-        @class_sets = {}.compare_by_identity
-        collect_class_sets(tree)
+        @inlined = InlinedCalls.new(@tree).find if @optimize
+        check_names
+        collect_class_sets
         @ir.num_captures = num_captures
         entry = @ir.new_block
-        @region = @ir.current_region = @ir.new_region(IR::PatternRegion.new, nil, entry)
-        last = build(tree, entry)
-        @ir.terminate(last, IR::Match.new)
+        enter_region(IR::PatternRegion.new, entry)
+        @block = entry
+        @tasks << Build.new(0)
+        run
+        @ir.terminate(@block, IR::Match.new)
         build_subroutines
         @ir
-      rescue PatternError => e
-        # An error of the pattern that a part translated to C raises.
-        @errors.raise_at(e.code, e.offset, e.length)
       end
 
       private
 
-      def collect_captures(node)
-        return if node.nil?
-
-        @captures[node[:capture_num]] = node if node[:type] == :capture
-        %i[child yes_child no_child].each { collect_captures(node[it]) }
-        node[:children]&.each { collect_captures(it) }
-      end
-
-      # The group (or the whole pattern) that a call reads.
-      def call_target(node)
-        num = node[:resolved_capture_num]
-        num.zero? ? @root : @captures.fetch(num)
-      end
+      # The group (or the whole pattern) that a call of the group `num`
+      # reads.
+      #
+      #: (u32 num) -> usize
+      def call_target(num) = num.zero? ? 0 : @tree.groups[num]
 
       # `\K` in a lookaround, or in a group that a call in a lookaround
       # reaches, is an error of the pattern, so that the beginning of a match
       # does not move after its end, or before where the search began. The
       # parser finds the ones written in a lookaround; the check also finds
       # them, so that it states the whole rule.
-      def check_keeps(node, in_lookaround: false)
-        return if node.nil?
-
-        case node[:type]
-        when :keep
-          raise_at(ErrorCode::KEEP_IN_LOOKAROUND, node) if in_lookaround
-        when :call
-          raise_at(ErrorCode::KEEP_IN_LOOKAROUND, node) if in_lookaround && @tree.keep_reachable?(index_of(call_target(node)))
-        when :assertion
-          in_lookaround ||= LOOKAROUNDS.key?(node[:assertion_type])
+      #
+      #: () -> void
+      def check_keeps
+        # The end of the outermost lookaround around the node.
+        lookaround_end = 0 #: usize
+        @tree.nodes.each_with_index do |node, i|
+          if i < lookaround_end
+            raise PatternError.new(ErrorCode::KEEP_IN_LOOKAROUND, node.span_offset, node.span_length) if reaches_keep?(node)
+          elsif node.type == :assertion && lookaround?(node.assertion_type)
+            lookaround_end = node.subtree_end
+          end
         end
-        %i[child yes_child no_child].each { check_keeps(node[it], in_lookaround:) }
-        node[:children]&.each { check_keeps(it, in_lookaround:) }
+      end
+
+      # Whether the node is `\K`, or a call of a group that reaches one.
+      #
+      #: (Tree::Node node) -> bool
+      def reaches_keep?(node)
+        return true if node.type == :keep
+
+        node.type == :call && @tree.keep_reachable?(call_target(node.capture_num))
+      end
+
+      #: (assertion_type type) -> bool
+      def lookaround?(type)
+        case type
+        when :positive_lookahead, :negative_lookahead, :positive_lookbehind, :negative_lookbehind then true
+        else false
+        end
       end
 
       # A recursion at the same position is an error of the pattern, at its
       # first call (see `RecursionAtSamePosition`).
+      #
+      #: () -> void
       def check_recursions
         call = RecursionAtSamePosition.new(@tree, @nullable).find
-        raise_at(ErrorCode::RECURSION_AT_SAME_POSITION, @node_indices.key(call)) if call
+        return if call.nil?
+
+        node = @tree.nodes[call]
+        raise PatternError.new(ErrorCode::RECURSION_AT_SAME_POSITION, node.span_offset, node.span_length)
       end
-
-      # Whether a node of the tree may match the empty string.
-      def nullable?(node) = @nullable.nullable?(@node_indices.fetch(node))
-
-      # The index of a node of the tree of the parser in the flattened tree.
-      def index_of(node) = @node_indices.fetch(node)
-
-      def raise_at(code, node) = @errors.raise_at(code, node[:span_offset], node[:span_length])
 
       # The names of the properties and of the characters, and the ranges of
       # the classes, are looked up before the build, in the order of the
       # pattern (a lookbehind is built from its end), so that an error is
       # given at the first.
-      def check_names(node)
-        return if node.nil?
-
-        mode = node[:charset_mode]
-        case node[:type]
-        when :char_prop
-          @names.prop(node[:name], node[:name_offset], node[:name_length], mode, node[:class_sets], node[:string_escapes])
-        when :char_name
-          @names.char_name(node[:name], node[:name_offset], node[:name_length], mode, node[:string_escapes])
-        when :char_class then @char_sets.check_names(@tree, index_of(node), node[:class_sets])
+      #
+      #: () -> void
+      def check_names
+        @tree.nodes.each_with_index do |node, i|
+          case node.type
+          when :char_prop
+            expr = @tree.exprs[node.expr]
+            @names.prop(expr.name, expr.name_offset, expr.name_length, node.charset_mode, node.class_sets,
+                        node.string_escapes)
+          when :char_name
+            expr = @tree.exprs[node.expr]
+            @names.char_name(expr.name, expr.name_offset, expr.name_length, node.charset_mode, node.string_escapes)
+          when :char_class then @char_sets.check_names(@tree, i, node.class_sets)
+          end
         end
-        %i[child yes_child no_child].each { check_names(node[it]) }
-        node[:children]&.each { check_names(it) }
       end
 
       # The sets under `(*class_sets)`, made in the order of the pattern, and
       # the complements of the other classes checked (a complement of a set
       # that may have a sequence or a string is an error).
-      def collect_class_sets(node)
-        return if node.nil?
-
-        @class_sets[node] = class_set(node) if node[:class_sets] && CLASS_SET_NODES.include?(node[:type])
-        @char_sets.check_complements(@tree, index_of(node)) unless node[:class_sets]
-        %i[child yes_child no_child].each { collect_class_sets(node[it]) }
-        node[:children]&.each { collect_class_sets(it) }
+      #
+      #: () -> void
+      def collect_class_sets
+        @tree.nodes.each_with_index do |node, i|
+          if node.class_sets && (node.type == :char_class || node.type == :char_prop) # rubocop:disable Style/MultipleComparison
+            set = ClassSet.of_node(@tree, i, @enc, @names, @char_sets, @folds)
+            @class_set_singles[i] = set.singles
+            @class_set_sequences[i] = set.sequences
+          end
+          @char_sets.check_complements(@tree, i) unless node.class_sets
+        end
       end
 
-      def class_set(node) = ClassSet.of_node(@tree, index_of(node), @enc, @names, @char_sets, @folds)
+      # Takes the tasks until none is left.
+      #
+      #: () -> void
+      def run
+        step(@tasks.pop) until @tasks.empty?
+      end
 
-      def build(node, block)
-        return block if node.nil?
-
-        case node[:type]
-        when :literal then build_literal(node, block)
-        when :char_name then build_literal(literal_of(node), block)
-        when :char_type then read_set(block, @char_sets.of_node(@tree, index_of(node)))
-        when :char_prop, :char_class then build_char_set(node, block)
-        when :dot then node[:allows_newline] ? read_any(block) : read(block, IR::AnyButNewline, IR::AnyButNewlineBack)
-        when :grapheme_cluster then read(block, IR::GraphemeCluster, IR::GraphemeClusterBack, mode: mode_of(node))
-        when :newline then build_newline(block)
-        when :assertion then build_assertion(node, block)
-        when :quantifier then build_quantifier(node, block)
-        when :capture then build_capture(node, block)
-        when :group then build(node[:child], block)
-        when :atomic then atomic(block) { build(node[:child], it) }
-        when :back_ref then build_back_ref(node, block)
-        when :call then build_call(node, block)
-        when :absence then build_absence(node, block)
-        when :keep
-          @ir.add_op(block, IR::Keep.new)
-          block
-        when :conditional then build_conditional(node, block)
-        when :concat then build_concat(node[:children], block)
-        when :alt then build_alt(node[:children], block)
-        else raise NotImplementedError, "node #{node[:type]}"
+      #: (task task) -> void
+      def step(task)
+        case task
+        when Build then build(task.node)
+        when ReadSet then read_set(task.ranges)
+        when ReadStr then read_str(task.bytes)
+        when ReadNothing
+          # The empty string is read where the matching is.
+        when ReadFolded
+          read_set(task.ranges)
+          read_fold_str(task.rest, task.node)
+        when ReadTrie then read_trie(task.trie, task.bytes, task.shorter_first)
+        when BeginBranch
+          @block = @ir.new_block
+          task.entries << @block
+        when EndChoice
+          @ir.terminate(task.block, IR::Split.new(task.entries))
+          @block = task.join
+        when AddOp then @ir.add_op(@block, task.op)
+        when Terminate then @ir.terminate(@block, task.term)
+        when TerminateAt then @ir.terminate(task.block, task.term)
+        when GoOn then @block = task.block
+        when LeaveRegion then leave_region(task.parent)
+        when RestoreDir then @dir = task.dir
+        when RepeatRest then repeat_rest(task.node, task.min, task.max, task.greedy, task.unrolled)
+        when OptionalIteration
+          body = @ir.new_block
+          @ir.terminate(@block, IR::Split.new(task.greedy ? [body, task.exit] : [task.exit, body]))
+          @block = body
+        when AfterAbsence then absence_ranges(task.shortest_match, task.after)
         end
+      end
+
+      #: (usize i) -> void
+      def build(i)
+        node = @tree.nodes[i]
+        case node.type
+        when :literal then build_literal(i, node.buf)
+        when :char_name then build_literal(i, char_name_bytes(i))
+        when :char_type then read_set(@char_sets.of_node(@tree, i))
+        when :char_prop, :char_class then build_char_set(i)
+        when :dot
+          if node.allows_newline
+            read_any(@block)
+          else
+            add_read(@block, IR::AnyButNewline.new, IR::AnyButNewlineBack.new)
+          end
+        when :grapheme_cluster
+          mode = mode_of(i)
+          add_read(@block, IR::GraphemeCluster.new(mode), IR::GraphemeClusterBack.new(mode))
+        when :newline then build_newline
+        when :assertion then build_assertion(i)
+        when :quantifier then build_quantifier(i)
+        when :capture then build_capture(i)
+        when :group then build_child(i)
+        when :atomic
+          begin_atomic
+          build_child(i)
+        when :back_ref then build_back_ref(i)
+        when :call then build_call(i)
+        when :absence then build_absence(i)
+        when :keep then @ir.add_op(@block, IR::Keep.new)
+        when :conditional then build_conditional(i)
+        when :concat then build_concat(i)
+        when :alt then build_alt(i)
+        else raise NotImplementedError, "node #{node.type}"
+        end
+      end
+
+      # Builds the child of the node at `i`, if it has one.
+      #
+      #: (usize i) -> void
+      def build_child(i)
+        @tasks << Build.new(i + 1) if child?(i)
+      end
+
+      #: (usize i) -> bool
+      def child?(i) = @tree.nodes[i].subtree_end > i + 1
+
+      # The children of the node at `i`.
+      #
+      #: (usize i) -> Array[usize]
+      def children_of(i)
+        children = [] #: Array[usize]
+        child = i + 1
+        while child < @tree.nodes[i].subtree_end
+          children << child
+          child = @tree.nodes[child].subtree_end
+        end
+        children
       end
 
       # ----------------------------------------------------------------------
       # Characters
       # ----------------------------------------------------------------------
 
-      # A literal reads its characters as they are, or, under `i`, the
+      # A literal reads its characters `buf` as they are, or, under `i`, the
       # characters whose case foldings, joined, are the case folding of the
       # literal. The codes of the case folding that only their characters
       # fold to are read as their bytes.
-      def build_literal(node, block)
-        return read_str(block, node[:buf]) unless node[:is_ignore_case]
+      #
+      #: (usize i, String buf) -> void
+      def build_literal(i, buf)
+        node = @tree.nodes[i]
+        unless node.is_ignore_case
+          read_str(buf)
+          return
+        end
 
-        mode = node[:charset_mode]
-        case_fold = node[:case_fold]
-        folded = codes_of(node[:buf]).flat_map { @folds.fold(it, case_fold, mode) }
-        others = @folds.folded_from_others(case_fold, mode)
-        parts = folded.chunk_while { |a, b| others.include?(a) == others.include?(b) }.to_a
-        parts.reverse! if @dir == :backward
-        parts.each do |part|
-          if others.include?(part[0])
-            read(block, IR::StrFold, IR::StrFoldBack, fold_str: @ir.fold_str(part), fold: fold_of(node))
+        folded = [] #: Array[u32]
+        codes_of(buf).each { |code| @folds.fold(code, node.case_fold, node.charset_mode).each { folded << it } }
+        others = @folds.folded_from_others(node.case_fold, node.charset_mode)
+        # The runs of the codes that the others fold to, and of the other
+        # codes.
+        parts = [] #: Array[Array[u32]]
+        folded.each do |code|
+          if parts.empty? || others.include?(parts.last.first) != others.include?(code)
+            parts << [code]
           else
-            read_str(block, part.map { @enc.encode(it) }.join)
+            parts.last << code
           end
         end
-        block
+        parts.size.times do |k|
+          part = @dir == :forward ? parts[k] : parts[parts.size - 1 - k]
+          if others.include?(part.first)
+            read_fold_str(part, i)
+          else
+            read_str(encode_all(part))
+          end
+        end
       end
 
+      #: (String bytes) -> Array[u32]
       def codes_of(bytes)
-        codes = []
-        pos = 0
+        codes = [] #: Array[u32]
+        pos = 0 #: usize
         while pos < bytes.bytesize
-          _, len, code = @enc.next_char(bytes.byteslice(pos, bytes.bytesize - pos))
+          _, len, code, = @enc.next_char(bytes, pos)
           codes << code
           pos += len
         end
         codes
       end
 
-      # The case folding of the node, for the instructions.
-      def fold_of(node) = @ir.fold([mode_of(node), *node[:case_fold].to_ext])
+      #: (u32 code) -> String
+      def encode(code)
+        status, bytes = @enc.encode_with_status(code)
+        raise Naraku::Error, "cannot encode #{code}: #{status}" unless status == :ok
 
-      # The charset mode of the node, as the value of the C API.
-      def mode_of(node) = Encoding::MODES.fetch(node[:charset_mode])
-
-      # Reads the bytes `bytes`, a set of characters, or any character, in
-      # the direction.
-      def read_str(block, bytes) = read(block, IR::Str, IR::StrBack, str: @ir.str(bytes))
-      def read_set(block, ranges) = read(block, IR::CharSet, IR::CharSetBack, set: @ir.set(ranges))
-      def read_any(block) = read(block, IR::Any, IR::AnyBack)
-
-      # Adds the operation of the fields `fields` that reads in the direction:
-      # of the class `forward`, or of `backward` (in a lookbehind).
-      def read(block, forward, backward, **fields)
-        @ir.add_op(block, (@dir == :forward ? forward : backward).new(**fields))
-        block
+        bytes
       end
 
-      # `\N{...}` out of a class: a literal of its characters.
-      def literal_of(node)
-        _, codes = @names.char_name(node[:name], node[:name_offset], node[:name_length], node[:charset_mode],
-                                    node[:string_escapes])
-        node.merge(type: :literal, buf: codes.map { @enc.encode(it) }.join.b)
+      # The bytes of the codes, one after another.
+      #
+      #: (Array[u32] codes) -> String
+      def encode_all(codes)
+        bytes = [] #: Array[u8]
+        codes.each do |code|
+          char = encode(code)
+          char.bytesize.times { bytes << char.getbyte(it) }
+        end
+        bytes.pack('C*')
+      end
+
+      # The case folding of the node at `i`, for the instructions.
+      #
+      #: (usize i) -> usize
+      def fold_of(i)
+        mode, locale = @tree.nodes[i].case_fold.to_ext
+        @ir.fold([mode_of(i), mode, locale])
+      end
+
+      # The charset mode of the node at `i`, as the value of the C API.
+      #
+      #: (usize i) -> u32
+      def mode_of(i) = Encoding.charset_mode_value(@tree.nodes[i].charset_mode)
+
+      # Adds to the block `block` the operation that reads in the direction:
+      # `forward`, or `backward` (in a lookbehind).
+      #
+      #: (usize block, IR::op forward, IR::op backward) -> void
+      def add_read(block, forward, backward)
+        @ir.add_op(block, @dir == :forward ? forward : backward)
+      end
+
+      # Reads the bytes `bytes`, a set of characters, any character, or the
+      # case folding `codes` of the node at `i`, in the direction.
+      #
+      #: (String bytes) -> void
+      def read_str(bytes)
+        str = @ir.str(bytes)
+        add_read(@block, IR::Str.new(str), IR::StrBack.new(str))
+      end
+
+      #: (Array[code_range] ranges) -> void
+      def read_set(ranges)
+        set = @ir.set(ranges)
+        add_read(@block, IR::CharSet.new(set), IR::CharSetBack.new(set))
+      end
+
+      #: (usize block) -> void
+      def read_any(block) = add_read(block, IR::Any.new, IR::AnyBack.new)
+
+      #: (Array[u32] codes, usize i) -> void
+      def read_fold_str(codes, i)
+        fold_str = @ir.fold_str(codes)
+        fold = fold_of(i)
+        add_read(@block, IR::StrFold.new(fold_str, fold), IR::StrFoldBack.new(fold_str, fold))
+      end
+
+      # `\N{...}` out of a class: the bytes of its characters.
+      #
+      #: (usize i) -> String
+      def char_name_bytes(i)
+        node = @tree.nodes[i]
+        expr = @tree.exprs[node.expr]
+        _, codes = @names.char_name(expr.name, expr.name_offset, expr.name_length, node.charset_mode,
+                                    node.string_escapes)
+        encode_all(codes)
       end
 
       # A set without `(*class_sets)` reads one character, then the sequences
       # of characters it also reads, the shorter first (the empty string
       # first): under `i`, those of the case foldings, and the strings of a
       # class under `(*string_escapes)`. It is not atomic.
-      def build_char_set(node, block)
-        return build_class_set(node, block) if node[:class_sets]
-
-        i = index_of(node)
-        ranges, sequences =
-          node[:is_ignore_case] ? @char_sets.ignore_case(@tree, i) : [@char_sets.of_node(@tree, i), @char_sets.strings(@tree, i)]
-        return read_set(block, ranges) if sequences.empty?
-
-        read_sequences(node, block, ranges, sequences, shorter_first: true)
-      end
-
-      # The ways to read two characters or more whose case foldings, joined,
-      # are `folded`: by the first character read (the last one, backward),
-      # whose case folding is a part of it, and the rest.
-      def sequence_branches(node, folded)
-        mode = node[:charset_mode]
-        case_fold = node[:case_fold]
-        (1...folded.size).filter_map do |n|
-          first, rest = @dir == :forward ? [folded[0, n], folded[n..]] : [folded[-n..], folded[0, folded.size - n]]
-          chars = @folds.folding_to(first, case_fold, mode)
-          next if chars.empty?
-
-          lambda { |b|
-            read_set(b, CodeRanges.normalize(chars.map { [it, it] }))
-            read(b, IR::StrFold, IR::StrFoldBack, fold_str: @ir.fold_str(rest), fold: fold_of(node))
-          }
-        end
-      end
-
+      #
       # A set under `(*class_sets)` reads a sequence of characters of the set,
       # the longer first, then a character, then the empty string. It is not
       # atomic.
-      def build_class_set(node, block)
-        set = @class_sets.fetch(node)
-        return read_set(block, set.singles) if set.sequences.empty?
-
-        read_sequences(node, block, set.singles, set.sequences, shorter_first: false)
+      #
+      #: (usize i) -> void
+      def build_char_set(i)
+        node = @tree.nodes[i]
+        if node.class_sets
+          read_sequences(i, @class_set_singles[i], @class_set_sequences[i], false)
+        elsif node.is_ignore_case
+          ranges, sequences = @char_sets.ignore_case(@tree, i)
+          read_sequences(i, ranges, sequences, true)
+        else
+          ranges = @char_sets.of_node(@tree, i)
+          read_sequences(i, ranges, @char_sets.strings(@tree, i), true)
+        end
       end
 
       # Reads one of the characters `ranges`, or one of `sequences` (in their
@@ -308,170 +568,293 @@ module Naraku
       # first of them; otherwise the longer sequences first, then the
       # character, then the empty string. Without `i`, the sequences are read
       # as they are, by a trie; under `i`, by their case foldings.
-      def read_sequences(node, block, ranges, sequences, shorter_first:)
-        nonempty = sequences.reject(&:empty?)
-        others = node[:is_ignore_case] ? nonempty.flat_map { sequence_branches(node, it) } : trie_branches(trie(nonempty), shorter_first:)
-        set = ranges.empty? ? [] : [->(b) { read_set(b, ranges) }]
-        empty = nonempty.size < sequences.size ? [->(b) { b }] : []
-        branches = shorter_first ? set + empty + others : others + set + empty
-        return read_set(block, CodeRanges::EMPTY) if branches.empty?
+      #
+      #: (usize i, Array[code_range] ranges, Array[Array[u32]] sequences, bool shorter_first) -> void
+      def read_sequences(i, ranges, sequences, shorter_first)
+        if sequences.empty?
+          read_set(ranges)
+          return
+        end
 
-        branches.size == 1 ? branches[0].call(block) : alt(block, branches)
+        nonempty = [] #: Array[Array[u32]]
+        sequences.each { nonempty << it unless it.empty? }
+        others = [] #: Array[task]
+        if @tree.nodes[i].is_ignore_case
+          nonempty.each { add_folded_ways(others, i, it) }
+        else
+          add_trie_ways(others, new_trie(nonempty), shorter_first)
+        end
+        ways = [] #: Array[task]
+        others.each { ways << it } unless shorter_first
+        ways << ReadSet.new(ranges) unless ranges.empty?
+        ways << ReadNothing.new if nonempty.size < sequences.size
+        others.each { ways << it } if shorter_first
+        if ways.empty?
+          read_set([])
+        else
+          push_ways(ways)
+        end
+      end
+
+      # The ways to read two characters or more whose case foldings, joined,
+      # are `folded`, under `i` of the node at `i`: by the first character
+      # read (the last one, backward), whose case folding is a part of it,
+      # and the rest.
+      #
+      #: (Array[task] ways, usize i, Array[u32] folded) -> void
+      def add_folded_ways(ways, i, folded)
+        node = @tree.nodes[i]
+        n = 1 #: usize
+        while n < folded.size
+          first = @dir == :forward ? folded[0, n] : folded[folded.size - n, n]
+          rest = @dir == :forward ? folded[n, folded.size - n] : folded[0, folded.size - n]
+          chars = @folds.folding_to(first, node.case_fold, node.charset_mode)
+          unless chars.empty?
+            ranges = [] #: Array[code_range]
+            chars.each { ranges << [it, it] } # rubocop:disable Style/MapIntoArray
+            ways << ReadFolded.new(CodeRanges.normalize(ranges), rest, i)
+          end
+          n += 1
+        end
       end
 
       # The sequences (arrays of codes) as a trie of what is read: their
-      # bytes forward; their characters backward, from the last.
-      def trie(sequences)
-        root = { children: {}, terminal: false }
+      # bytes forward; their characters backward, from the last. Its root.
+      #
+      #: (Array[Array[u32]] sequences) -> usize
+      def new_trie(sequences)
+        root = add_trie_node('')
         sequences.each do |codes|
-          chars = codes.map { @enc.encode(it).b }
-          units = @dir == :forward ? chars.join.bytes : chars.reverse
-          node = units.reduce(root) { |n, unit| n[:children][unit] ||= { children: {}, terminal: false } }
-          node[:terminal] = true
+          node = root
+          k = 0 #: usize
+          while k < codes.size
+            char = encode(@dir == :forward ? codes[k] : codes[codes.size - 1 - k])
+            if @dir == :forward
+              char.bytesize.times do |b|
+                unit = [char.getbyte(b)] #: Array[u8]
+                node = trie_child(node, unit.pack('C*'))
+              end
+            else
+              node = trie_child(node, char)
+            end
+            k += 1
+          end
+          @trie_terminals[node] = true
         end
         root
       end
 
-      # The ways on from a node of a trie: each reads the units to the next
-      # node where the trie branches or a sequence ends, then goes on from it,
-      # and the sequence that ends there last (the longer first), or first
-      # with `shorter_first`. The ways from a node read different units, so
-      # at most one of them can match.
-      def trie_branches(node, shorter_first: false)
-        node[:children].map do |unit, child|
-          path = [unit]
-          while child[:children].size == 1 && !child[:terminal]
-            unit, child = child[:children].first
-            path << unit
+      # The child of the node `node` of a trie that reads `unit`, added if it
+      # has none.
+      #
+      #: (usize node, String unit) -> usize
+      def trie_child(node, unit)
+        key = [node, unit] #: trie_edge
+        @trie_indices[key] ||= add_trie_child(node, unit)
+      end
+
+      #: (usize node, String unit) -> usize
+      def add_trie_child(node, unit)
+        child = add_trie_node(unit)
+        @trie_children[node] << child
+        child
+      end
+
+      #: (String unit) -> usize
+      def add_trie_node(unit)
+        @trie_units << unit
+        @trie_children << []
+        @trie_terminals << false
+        @trie_units.size - 1
+      end
+
+      # The ways on from the node `node` of a trie: each reads the units to
+      # the next node where the trie branches or a sequence ends, then goes
+      # on from it, and the sequence that ends there last (the longer first),
+      # or first with `shorter_first`. The ways from a node read different
+      # units, so at most one of them can match.
+      #
+      #: (Array[task] ways, usize node, bool shorter_first) -> void
+      def add_trie_ways(ways, node, shorter_first)
+        @trie_children[node].each do |first|
+          path = [first] #: Array[usize]
+          child = first
+          while @trie_children[child].size == 1 && !@trie_terminals[child]
+            child = @trie_children[child].first
+            path << child
           end
-          bytes = @dir == :forward ? path.pack('C*') : path.reverse.join
-          lambda do |b|
-            read_str(b, bytes)
-            rest = trie_branches(child, shorter_first:)
-            rest.insert(shorter_first ? 0 : rest.size, ->(x) { x }) if child[:terminal]
-            rest.size == 1 ? rest[0].call(b) : alt(b, rest)
+          bytes = [] #: Array[u8]
+          path.size.times do |k|
+            unit = @trie_units[path[@dir == :forward ? k : path.size - 1 - k]]
+            unit.bytesize.times { bytes << unit.getbyte(it) }
           end
+          ways << ReadTrie.new(child, bytes.pack('C*'), shorter_first)
         end
       end
 
+      #: (usize trie, String bytes, bool shorter_first) -> void
+      def read_trie(trie, bytes, shorter_first)
+        read_str(bytes)
+        ways = [] #: Array[task]
+        terminal = @trie_terminals[trie]
+        ways << ReadNothing.new if terminal && shorter_first
+        add_trie_ways(ways, trie, shorter_first)
+        ways << ReadNothing.new if terminal && !shorter_first
+        push_ways(ways)
+      end
+
       # `\R`: CR LF, or one of the newlines; atomic (CR LF is not given back).
-      def build_newline(block)
-        crlf = @enc.encode(0x0D) + @enc.encode(0x0A)
-        codes = NEWLINE_CODES + (@enc.unicode? ? UNICODE_NEWLINE_CODES : [])
-        newlines = CodeRanges.normalize(codes.map { [it, it] })
-        atomic(block) do |b|
-          alt(b, [->(x) { read_str(x, crlf) }, ->(x) { read_set(x, newlines) }])
+      #
+      #: () -> void
+      def build_newline
+        crlf = encode_all([0x0D, 0x0A])
+        codes = [0x0A, 0x0B, 0x0C, 0x0D] #: Array[u32]
+        if @enc.unicode?
+          codes << 0x85
+          codes << 0x2028
+          codes << 0x2029
         end
+        ranges = [] #: Array[code_range]
+        codes.each { ranges << [it, it] } # rubocop:disable Style/MapIntoArray
+        newlines = CodeRanges.normalize(ranges)
+        begin_atomic
+        push_ways([ReadStr.new(crlf), ReadSet.new(newlines)])
       end
 
       # ----------------------------------------------------------------------
       # Assertions
       # ----------------------------------------------------------------------
 
-      def build_assertion(node, block)
-        type = node[:assertion_type]
-        if (dir, positive = LOOKAROUNDS[type])
-          build_lookaround(node, block, dir, positive)
-        else
-          build_position_assertion(node, block, type)
+      #: (usize i) -> void
+      def build_assertion(i)
+        node = @tree.nodes[i]
+        case node.assertion_type
+        when :begin_of_line then @ir.add_op(@block, IR::Assert.new(:begin_line))
+        when :end_of_line then @ir.add_op(@block, IR::Assert.new(:end_line))
+        when :begin_of_string then @ir.add_op(@block, IR::Assert.new(:begin_string))
+        when :end_of_string_strict then @ir.add_op(@block, IR::Assert.new(:end_string))
+        when :end_of_string_loose then @ir.add_op(@block, IR::Assert.new(:end_string_loose))
+        when :begin_of_matching then @ir.add_op(@block, IR::Assert.new(:begin_matching))
+        when :word_boundary, :non_word_boundary
+          word = @ir.set(@char_sets.word(node.charset_mode, node.is_ascii_only))
+          op = node.assertion_type == :word_boundary ? IR::WordBoundary.new(word) : IR::NotWordBoundary.new(word) #: IR::op
+          @ir.add_op(@block, op)
+        when :grapheme_boundary then @ir.add_op(@block, IR::GraphemeBoundary.new(mode_of(i)))
+        when :non_grapheme_boundary then @ir.add_op(@block, IR::NotGraphemeBoundary.new(mode_of(i)))
+        when :positive_lookahead then build_lookaround(i, :forward, true)
+        when :negative_lookahead then build_lookaround(i, :forward, false)
+        when :positive_lookbehind then build_lookaround(i, :backward, true)
+        when :negative_lookbehind then build_lookaround(i, :backward, false)
         end
-      end
-
-      def build_position_assertion(node, block, type)
-        if (kind = ASSERTION_OPS[type])
-          @ir.add_op(block, IR::Assert.new(assertion: kind))
-        elsif %i[word_boundary non_word_boundary].include?(type)
-          word = @ir.set(@char_sets.word(node[:charset_mode], node[:is_ascii_only]))
-          @ir.add_op(block, (type == :word_boundary ? IR::WordBoundary : IR::NotWordBoundary).new(set: word))
-        elsif %i[grapheme_boundary non_grapheme_boundary].include?(type)
-          op = type == :grapheme_boundary ? IR::GraphemeBoundary : IR::NotGraphemeBoundary
-          @ir.add_op(block, op.new(mode: mode_of(node)))
-        else
-          raise NotImplementedError, "assertion #{type}"
-        end
-        block
       end
 
       # A lookaround is atomic: it takes the first way its contents match. A
       # positive one keeps the captures made in it, and goes back to the
       # position; after a negative one, nothing is changed.
-      def build_lookaround(node, block, dir, positive)
-        if @optimize && (table = @rewrites.byte_peek(index_of(node)))
-          @ir.add_op(block, IR::Peek.new(table: @ir.str(table)))
-          return block
+      #
+      #: (usize i, direction dir, bool positive) -> void
+      def build_lookaround(i, dir, positive)
+        if @optimize
+          table = @rewrites.byte_peek(i)
+          unless table.nil?
+            @ir.add_op(@block, IR::Peek.new(@ir.str(table)))
+            return
+          end
         end
 
-        index = @ir.new_look(positive, sets_groups?(node[:child]), dir == :backward)
+        index = @ir.new_look(positive, child?(i) && @tree.sets_groups?(i + 1), dir == :backward)
         if positive
-          @ir.add_op(block, IR::LookBegin.new(look: index))
-          last = within(IR::LookaroundRegion.new(look: index), block) { reading(dir) { build(node[:child], block) } }
-          @ir.add_op(last, IR::LookEnd.new(look: index))
-          return last
+          @ir.add_op(@block, IR::LookBegin.new(index))
+          parent = enter_region(IR::LookaroundRegion.new(index), @block)
+          @tasks << AddOp.new(IR::LookEnd.new(index))
+          @tasks << LeaveRegion.new(parent)
+        else
+          body = @ir.new_block
+          after = @ir.new_block
+          @ir.terminate(@block, IR::NegLook.new(index, body, after))
+          parent = enter_region(IR::LookaroundRegion.new(index), @block)
+          @block = body
+          @tasks << GoOn.new(after)
+          @tasks << LeaveRegion.new(parent)
+          @tasks << Terminate.new(IR::NegLookEnd.new(index))
         end
-
-        body = @ir.new_block
-        after = @ir.new_block
-        @ir.terminate(block, IR::NegLook.new(look: index, body:, after:))
-        within(IR::LookaroundRegion.new(look: index), block) do
-          last = reading(dir) { build(node[:child], body) }
-          @ir.terminate(last, IR::NegLookEnd.new(look: index))
-        end
-        after
-      end
-
-      def reading(dir)
-        outer = @dir
+        @tasks << RestoreDir.new(@dir)
         @dir = dir
-        yield
-      ensure
-        @dir = outer
+        build_child(i)
       end
 
       # ----------------------------------------------------------------------
       # Structures
       # ----------------------------------------------------------------------
 
-      def build_concat(children, block)
-        children = children.reverse if @dir == :backward
-        children.reduce(block) { |b, child| build(child, b) }
+      #: (usize i) -> void
+      def build_concat(i)
+        children = children_of(i)
+        children.size.times do |k|
+          @tasks << Build.new(children[@dir == :forward ? children.size - 1 - k : k])
+        end
       end
 
       # With the optimizations, the branches next to each other that read one
       # character each are one branch that reads a character of their sets:
       # those that read the character end at the same position, and set no
       # group, so the later ones fail where the first one failed.
-      def build_alt(children, block)
-        runs = @optimize ? children.chunk_while { |a, b| one_char_set(a) && one_char_set(b) } : children.map { [it] }
-        branches = runs.map do |run|
-          next ->(b) { build(run[0], b) } if run.size == 1
+      #
+      #: (usize i) -> void
+      def build_alt(i)
+        children = children_of(i)
+        ways = [] #: Array[task]
+        k = 0 #: usize
+        while k < children.size
+          set = @optimize ? @rewrites.one_char_set(children[k]) : nil #: Array[code_range]?
+          run_end = k + 1
+          union = [] #: Array[code_range]
+          unless set.nil?
+            union = set
+            while run_end < children.size
+              next_set = @rewrites.one_char_set(children[run_end])
+              break if next_set.nil?
 
-          ranges = run.map { one_char_set(it) }.reduce { |acc, r| CodeRanges.union(acc, r) }
-          ->(b) { read_set(b, ranges) }
+              union = CodeRanges.union(union, next_set)
+              run_end += 1
+            end
+          end
+          ways << (run_end == k + 1 ? Build.new(children[k]) : ReadSet.new(union))
+          k = run_end
         end
-        branches.size == 1 ? branches[0].call(block) : alt(block, branches)
+        push_ways(ways)
       end
 
-      def one_char_set(node) = @rewrites.one_char_set(index_of(node))
+      # The ways (tasks) in the order of the priority: one, or the branches of
+      # a choice, joined after them.
+      #
+      #: (Array[task] ways) -> void
+      def push_ways(ways)
+        if ways.size == 1
+          @tasks << ways.first
+          return
+        end
 
-      # The branches (each a lambda that builds from its block and returns
-      # where it goes on) in the order of the priority, joined after them.
-      def alt(block, branches)
         join = @ir.new_block
-        entries = branches.map do |branch|
-          entry = @ir.new_block
-          @ir.terminate(branch.call(entry), IR::Goto.new(block: join))
-          entry
+        entries = [] #: Array[usize]
+        @tasks << EndChoice.new(@block, entries, join)
+        ways.size.times do |k|
+          @tasks << Terminate.new(IR::Goto.new(join))
+          @tasks << ways[ways.size - 1 - k]
+          @tasks << BeginBranch.new(entries)
         end
-        @ir.terminate(block, IR::Split.new(blocks: entries))
-        join
       end
 
-      def atomic(block)
+      # Begins an atomic group at the block, which the tasks pushed after it
+      # build the contents of.
+      #
+      #: () -> void
+      def begin_atomic
         index = @ir.new_atomic
-        @ir.add_op(block, IR::AtomicBegin.new(atomic: index))
-        last = within(IR::AtomicRegion.new(atomic: index), block) { yield block }
-        @ir.add_op(last, IR::AtomicEnd.new(atomic: index))
-        last
+        @ir.add_op(@block, IR::AtomicBegin.new(index))
+        parent = enter_region(IR::AtomicRegion.new(index), @block)
+        @tasks << AddOp.new(IR::AtomicEnd.new(index))
+        @tasks << LeaveRegion.new(parent)
       end
 
       # `(?~X)` reads the ranges from the position (to the position, read
@@ -484,49 +867,59 @@ module Naraku
       # captures made in X do not stay), and the matching goes on after it
       # with the ranges: a greedy loop of a character that stays before the
       # nearest end (none if it is the position).
-      def build_absence(node, block)
+      #
+      #: (usize i) -> void
+      def build_absence(i)
         index = @ir.new_shortest_match
         head = @ir.new_block
         after = @ir.new_block
-        @ir.terminate(block, IR::ShortestMatch.new(shortest_match: index, body: head, after:))
-        within(IR::ShortestMatchRegion.new(shortest_match: index), block) do
-          x = @ir.new_block
-          step = @ir.new_block
-          @ir.shortest_match_contents[index] = [x, @dir == :backward]
-          @ir.add_op(head, IR::ShortestMatchFrom.new(shortest_match: index))
-          @ir.terminate(head, IR::Split.new(blocks: [x, step]))
-          @ir.terminate(read_any(step), IR::Goto.new(block: head))
-          @ir.terminate(build(node[:child], x), IR::ShortestMatchEnd.new(shortest_match: index))
-        end
-        @ir.add_op(after, IR::BeforeShortestMatch.new(shortest_match: index))
-        absence_ranges(after, index)
+        @ir.terminate(@block, IR::ShortestMatch.new(index, head, after))
+        parent = enter_region(IR::ShortestMatchRegion.new(index), @block)
+        x = @ir.new_block
+        step = @ir.new_block
+        @ir.shortest_match_contents << [x, @dir == :backward]
+        @ir.add_op(head, IR::ShortestMatchFrom.new(index))
+        @ir.terminate(head, IR::Split.new([x, step]))
+        read_any(step)
+        @ir.terminate(step, IR::Goto.new(head))
+        @block = x
+        @tasks << AfterAbsence.new(index, after)
+        @tasks << LeaveRegion.new(parent)
+        @tasks << Terminate.new(IR::ShortestMatchEnd.new(index))
+        build_child(i)
       end
 
-      # The greedy loop of a character of the ranges of an absence operator,
-      # each of whose iterations ends before the end of the shortest match
-      # `shortest_match` (the data of the region of the loop).
-      def absence_ranges(block, shortest_match)
+      # The greedy loop of a character of the ranges of an absence operator
+      # from the block `block`, each of whose iterations ends before the end
+      # of the shortest match `shortest_match` (the data of the region of the
+      # loop).
+      #
+      #: (usize shortest_match, usize block) -> void
+      def absence_ranges(shortest_match, block)
+        @ir.add_op(block, IR::BeforeShortestMatch.new(shortest_match))
         head = @ir.new_block
-        @ir.terminate(block, IR::Goto.new(block: head))
+        @ir.terminate(block, IR::Goto.new(head))
         body = @ir.new_block
-        exit = @ir.new_block
-        within(IR::LoopRegion.new(shortest_match:), head) do
-          read_any(body)
-          @ir.add_op(body, IR::BeforeShortestMatch.new(shortest_match:))
-          @ir.terminate(body, IR::Goto.new(block: head))
-        end
-        @ir.terminate(head, IR::Split.new(blocks: [body, exit]))
-        exit
+        exit_block = @ir.new_block
+        parent = enter_region(IR::LoopRegion.new(shortest_match), head)
+        read_any(body)
+        @ir.add_op(body, IR::BeforeShortestMatch.new(shortest_match))
+        @ir.terminate(body, IR::Goto.new(head))
+        leave_region(parent)
+        @ir.terminate(head, IR::Split.new([body, exit_block]))
+        @block = exit_block
       end
 
-      def build_capture(node, block)
-        num = node[:capture_num]
-        return build(node[:child], block) unless num.positive?
-
-        @ir.add_op(block, IR::CaptureBegin.new(group: num))
-        last = within(IR::CaptureRegion.new(group: num), block) { build(node[:child], block) }
-        @ir.add_op(last, (@dir == :forward ? IR::CaptureEnd : IR::CaptureEndBack).new(group: num))
-        last
+      #: (usize i) -> void
+      def build_capture(i)
+        num = @tree.nodes[i].capture_num
+        if num.positive?
+          @ir.add_op(@block, IR::CaptureBegin.new(num))
+          parent = enter_region(IR::CaptureRegion.new(num), @block)
+          @tasks << AddOp.new(@dir == :forward ? IR::CaptureEnd.new(num) : IR::CaptureEndBack.new(num))
+          @tasks << LeaveRegion.new(parent)
+        end
+        build_child(i)
       end
 
       # ----------------------------------------------------------------------
@@ -540,71 +933,120 @@ module Naraku
       #
       # With a level, the groups are those set at the depth of the calls of
       # the level from the current one.
-      def build_back_ref(node, block)
-        groups = @ir.group_list(node[:resolved_capture_nums].sort.reverse)
-        if node[:has_depth]
-          level = level_of(node)
-          if node[:is_ignore_case]
-            read(block, IR::BackRefLevelFold, IR::BackRefLevelFoldBack, groups:, fold: fold_of(node), level:)
+      #
+      #: (usize i) -> void
+      def build_back_ref(i)
+        node = @tree.nodes[i]
+        groups = @ir.group_list(descending(node.capture_nums))
+        if node.has_depth
+          level = level_of(i)
+          if node.is_ignore_case
+            fold = fold_of(i)
+            add_read(@block, IR::BackRefLevelFold.new(groups, fold, level), IR::BackRefLevelFoldBack.new(groups, fold, level))
           else
-            read(block, IR::BackRefLevel, IR::BackRefLevelBack, groups:, level:)
+            add_read(@block, IR::BackRefLevel.new(groups, level), IR::BackRefLevelBack.new(groups, level))
           end
-        elsif node[:is_ignore_case]
-          read(block, IR::BackRefFold, IR::BackRefFoldBack, groups:, fold: fold_of(node))
+        elsif node.is_ignore_case
+          fold = fold_of(i)
+          add_read(@block, IR::BackRefFold.new(groups, fold), IR::BackRefFoldBack.new(groups, fold))
         else
-          read(block, IR::BackRef, IR::BackRefBack, groups:)
+          add_read(@block, IR::BackRef.new(groups), IR::BackRefBack.new(groups))
         end
       end
 
-      # The level of a reference, as an operand (in two's complement).
-      def level_of(node) = node[:depth] & 0xFFFF_FFFF
+      # The numbers from the largest.
+      #
+      #: (Array[u32] nums) -> Array[u32]
+      def descending(nums)
+        sorted = nums.sort
+        result = [] #: Array[u32]
+        sorted.size.times { result << sorted[sorted.size - 1 - it] }
+        result
+      end
+
+      # The level of the reference at `i`, as an operand (in two's
+      # complement).
+      #
+      #: (usize i) -> u32
+      def level_of(i)
+        depth = @tree.nodes[i].depth
+        depth.negative? ? depth + 0x1_0000_0000 : depth
+      end
 
       # `(?(cond)yes|no)`: `yes` if a group of the reference is set (at the
       # depth of the level, if any).
-      def build_conditional(node, block)
+      #
+      #: (usize i) -> void
+      def build_conditional(i)
+        node = @tree.nodes[i]
         yes = @ir.new_block
-        check = block
-        node[:resolved_capture_nums].sort.reverse_each do |num|
+        check = @block
+        descending(node.capture_nums).each do |num|
           following = @ir.new_block
-          fields = { group: num, yes:, no: following }
-          test = node[:has_depth] ? IR::IfSetLevel.new(**fields, level: level_of(node)) : IR::IfSet.new(**fields)
+          test = node.has_depth ? IR::IfSetLevel.new(num, level_of(i), yes, following) : IR::IfSet.new(num, yes, following) #: IR::term
           @ir.terminate(check, test)
           check = following
         end
         join = @ir.new_block
-        @ir.terminate(build(node[:yes_child], yes), IR::Goto.new(block: join))
-        @ir.terminate(build(node[:no_child], check), IR::Goto.new(block: join))
-        join
+        branches = children_of(i)
+        @block = yes
+        @tasks << GoOn.new(join)
+        @tasks << Terminate.new(IR::Goto.new(join))
+        @tasks << Build.new(branches[1]) if branches.size > 1
+        @tasks << GoOn.new(check)
+        @tasks << Terminate.new(IR::Goto.new(join))
+        @tasks << Build.new(branches.first) unless branches.empty?
       end
 
       # A call reads the group (or the whole pattern for `\g<0>`) one depth
       # deeper, in the direction: in place if it is expanded (see
       # `InlinedCalls`), otherwise by the subroutine of the group in the
       # direction, built once.
-      def build_call(node, block)
-        return build_capture(@captures.fetch(node[:resolved_capture_num]), block) if @inlined[@node_indices.fetch(node)]
-
-        key = [node[:resolved_capture_num], @dir]
-        target = @subroutines[key] ||= begin
-          @unbuilt << key
-          @ir.new_block
+      #
+      #: (usize i) -> void
+      def build_call(i)
+        num = @tree.nodes[i].capture_num
+        if @inlined[i]
+          build_capture(@tree.groups[num])
+          return
         end
+
+        key = [num, @dir] #: subroutine
+        index = @subroutine_indices[key] ||= add_subroutine(key)
         after = @ir.new_block
-        @ir.terminate(block, IR::Call.new(target:, after:))
-        after
+        @ir.terminate(@block, IR::Call.new(@subroutine_entries[index], after))
+        @block = after
+      end
+
+      #: (subroutine key) -> usize
+      def add_subroutine(key)
+        @subroutines << key
+        @subroutine_entries << @ir.new_block
+        @subroutines.size - 1
       end
 
       # The subroutines of the calls, those that their calls need included.
+      #
+      #: () -> void
       def build_subroutines
-        until @unbuilt.empty?
-          key = @unbuilt.shift
-          num, dir = key
-          entry = @subroutines.fetch(key)
-          @region = @ir.current_region = nil
-          within(IR::SubroutineRegion.new(group: num, backward: dir == :backward), entry) do
-            last = reading(dir) { num.zero? ? build(@root, entry) : build_capture(@captures.fetch(num), entry) }
-            @ir.terminate(last, IR::Return.new)
+        k = 0 #: usize
+        while k < @subroutines.size
+          num, dir = @subroutines[k]
+          entry = @subroutine_entries[k]
+          leave_region(nil)
+          enter_region(IR::SubroutineRegion.new(num, dir == :backward), entry)
+          @dir = dir
+          @block = entry
+          @tasks << Terminate.new(IR::Return.new)
+          if num.zero?
+            @tasks << Build.new(0)
+          else
+            build_capture(@tree.groups[num])
           end
+          run
+          @dir = :forward
+          leave_region(nil)
+          k += 1
         end
       end
 
@@ -613,108 +1055,127 @@ module Naraku
       # ----------------------------------------------------------------------
 
       # A greedy or a reluctant repetition, or a possessive one (atomic, as
-      # the greedy one).
-      def build_quantifier(node, block)
-        if @optimize
-          index, min = @rewrites.reduce_nested(index_of(node))
-          node = @parser_nodes[index].merge(min:)
+      # the greedy one). With the optimizations, a repetition of a repetition
+      # may be one (see `TreeRewrites#reduce_nested`), and the mandatory
+      # iterations of small contents that cannot match the empty string are
+      # read before the loop, so that a position where the first one fails
+      # takes nothing more.
+      #
+      #: (usize i) -> void
+      def build_quantifier(i)
+        index = i
+        min = @tree.nodes[i].lower_bound
+        index, min = @rewrites.reduce_nested(i) if @optimize
+        node = @tree.nodes[index]
+        max = node.upper_bound
+        greedy = node.quantifier_type != :reluctant
+        begin_atomic if node.quantifier_type == :possessive
+        child = index + 1
+        if @optimize && !@nullable.nullable?(child) && min.positive? && min * subtree_size(child) <= UNROLL_LIMIT
+          @tasks << RepeatRest.new(index, 0, max.nil? ? nil : max - min, greedy, true)
+          min.times { @tasks << Build.new(child) }
+        else
+          repeat_rest(index, min, max, greedy, false)
         end
-        return atomic(block) { repeat(node, it, true) } if node[:quantifier_type] == :possessive
-
-        repeat(node, block, node[:quantifier_type] == :greedy)
       end
 
-      def repeat(node, block, greedy)
-        min = node[:min]
-        max = node[:max]
+      # The repetition at `node` from `min` to `max` (see `RepeatRest`).
+      #
+      #: (usize node, u32 min, u32? max, bool greedy, bool unrolled) -> void
+      def repeat_rest(node, min, max, greedy, unrolled)
+        return if unrolled && !max.nil? && max.zero?
+
         # An iteration that cannot match the empty string cannot end where it
         # began: the repetition does not check its iterations for emptiness.
-        checks_empty = nullable?(node[:child])
-        size = tree_size(node[:child])
-        if @optimize && !checks_empty
-          # Then the mandatory iterations of small contents are read before
-          # the loop, so that a position where the first one fails takes
-          # nothing more.
-          if min.positive? && min * size <= UNROLL_LIMIT
-            min.times { block = build(node[:child], block) }
-            max -= min if max
-            min = 0
-            return block if max&.zero?
-          end
-          # Without an upper bound, the rest is a loop that counts nothing.
-          return uncounted_loop(node, block, greedy) if min.zero? && max.nil?
-        end
-        # The optional iterations of small contents up to an upper bound are
+        child = node + 1
+        checks_empty = @nullable.nullable?(child)
+        # Without an upper bound, the rest is a loop that counts nothing. The
+        # optional iterations of small contents up to an upper bound are
         # choices one in another: `x{0,2}` is `(?:x(?:x)?)?`. One optional
         # iteration is so whether its contents may match the empty string or
         # not, as it ends the repetition either way.
-        return optionals(node, block, greedy, max) if @optimize && min.zero? && (max == 1 || (!checks_empty && max && max * size <= UNROLL_LIMIT))
+        if @optimize && !checks_empty && min.zero? && max.nil?
+          uncounted_loop(child, greedy)
+        elsif @optimize && min.zero? && !max.nil? && (max == 1 || (!checks_empty && max * subtree_size(child) <= UNROLL_LIMIT))
+          optionals(child, greedy, max)
+        else
+          counted_repeat(child, min, max, greedy, checks_empty)
+        end
+      end
 
-        index = @ir.new_repeat(min, max, checks_empty, sets_groups?(node[:child]))
+      # The number of the nodes of the tree at `i`.
+      #
+      #: (usize i) -> usize
+      def subtree_size(i) = @tree.nodes[i].subtree_end - i
+
+      #: (usize child, u32 min, u32? max, bool greedy, bool checks_empty) -> void
+      def counted_repeat(child, min, max, greedy, checks_empty)
+        index = @ir.new_repeat(min, max, checks_empty, @tree.sets_groups?(child))
         # A repetition from 0 without an upper bound that does not check its
         # iterations has nothing to begin.
-        @ir.add_op(block, IR::RepeatInit.new(repeat: index)) if checks_empty || !min.zero? || !max.nil?
+        @ir.add_op(@block, IR::RepeatInit.new(index)) if checks_empty || !min.zero? || !max.nil?
         head = @ir.new_block
-        @ir.terminate(block, IR::Goto.new(block: head))
+        @ir.terminate(@block, IR::Goto.new(head))
         body = @ir.new_block
-        exit = @ir.new_block
-        within(IR::RepeatRegion.new(repeat: index), head) do
-          last = build(node[:child], body)
-          @ir.terminate(last, IR::RepeatEnd.new(repeat: index, head:, exit:))
-        end
-        @ir.terminate(head, IR::Repeat.new(repeat: index, greedy:, body:, exit:))
-        exit
+        exit_block = @ir.new_block
+        parent = enter_region(IR::RepeatRegion.new(index), head)
+        @block = body
+        @tasks << GoOn.new(exit_block)
+        @tasks << TerminateAt.new(head, IR::Repeat.new(index, greedy, body, exit_block))
+        @tasks << LeaveRegion.new(parent)
+        @tasks << Terminate.new(IR::RepeatEnd.new(index, head, exit_block))
+        @tasks << Build.new(child)
       end
 
       # A repetition from 0 without an upper bound whose contents cannot match
       # the empty string: the head is a choice between an iteration, which
       # goes back to it, and the exit (the exit first if it is reluctant).
-      def uncounted_loop(node, block, greedy)
+      #
+      #: (usize child, bool greedy) -> void
+      def uncounted_loop(child, greedy)
         head = @ir.new_block
-        @ir.terminate(block, IR::Goto.new(block: head))
+        @ir.terminate(@block, IR::Goto.new(head))
         body = @ir.new_block
-        exit = @ir.new_block
-        within(IR::LoopRegion.new(shortest_match: nil), head) do
-          last = build(node[:child], body)
-          @ir.terminate(last, IR::Goto.new(block: head))
-        end
-        @ir.terminate(head, IR::Split.new(blocks: greedy ? [body, exit] : [exit, body]))
-        exit
+        exit_block = @ir.new_block
+        parent = enter_region(IR::LoopRegion.new(nil), head)
+        @block = body
+        @tasks << GoOn.new(exit_block)
+        @tasks << TerminateAt.new(head, IR::Split.new(greedy ? [body, exit_block] : [exit_block, body]))
+        @tasks << LeaveRegion.new(parent)
+        @tasks << Terminate.new(IR::Goto.new(head))
+        @tasks << Build.new(child)
       end
 
       # Up to `max` optional iterations: each is a choice between it (with
       # the next ones) and the exit.
-      def optionals(node, block, greedy, max)
-        exit = @ir.new_block
+      #
+      #: (usize child, bool greedy, u32 max) -> void
+      def optionals(child, greedy, max)
+        exit_block = @ir.new_block
+        @tasks << GoOn.new(exit_block)
+        @tasks << Terminate.new(IR::Goto.new(exit_block))
         max.times do
-          body = @ir.new_block
-          @ir.terminate(block, IR::Split.new(blocks: greedy ? [body, exit] : [exit, body]))
-          block = build(node[:child], body)
+          @tasks << Build.new(child)
+          @tasks << OptionalIteration.new(exit_block, greedy)
         end
-        @ir.terminate(block, IR::Goto.new(block: exit))
-        exit
       end
 
-      # Whether the matching of a tree may set a group: it has a group, or a
-      # call.
-      def sets_groups?(node) = !node.nil? && @tree.sets_groups?(index_of(node))
-
-      # The number of the nodes of a tree.
-      def tree_size(node)
-        return 0 if node.nil?
-
-        size = 1
-        %i[child yes_child no_child].each { size += tree_size(node[it]) }
-        node[:children]&.each { size += tree_size(it) }
-        size
-      end
-
-      def within(kind, entry)
+      # Enters a region of the kind `kind` that begins at the block `entry`,
+      # and returns the region it is in.
+      #
+      #: (IR::region_kind kind, usize entry) -> usize?
+      def enter_region(kind, entry)
         parent = @region
-        @region = @ir.current_region = @ir.new_region(kind, parent, entry)
-        yield
-      ensure
-        @region = @ir.current_region = parent
+        region = @ir.new_region(kind, parent, entry)
+        @region = region
+        @ir.current_region = region
+        parent
+      end
+
+      #: (usize? parent) -> void
+      def leave_region(parent)
+        @region = parent
+        @ir.current_region = parent
       end
     end
   end

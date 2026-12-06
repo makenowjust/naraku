@@ -223,10 +223,6 @@ module Kikyo
       end
 
       # Adds lines taken by `capture`, one level deeper.
-      def add_indented(lines)
-        lines.each { @lines << (it.empty? ? it : "  #{it}") }
-      end
-
       def add(lines) = @lines.concat(lines)
 
       def comment(lines)

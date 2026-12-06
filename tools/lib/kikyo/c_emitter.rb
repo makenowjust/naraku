@@ -4,6 +4,7 @@ require_relative 'c_blocks'
 require_relative 'c_calls'
 require_relative 'c_code'
 require_relative 'c_expressions'
+require_relative 'c_optionals'
 require_relative 'ir'
 require_relative 'placement'
 
@@ -19,6 +20,7 @@ module Kikyo
   class CEmitter
     include CCode
     include CExpressions
+    include COptionals
     include CBlocks
     include CCalls
 
@@ -345,10 +347,8 @@ module Kikyo
         # The statements of the condition go in the else, made there again.
         @temps = temps
         @out.line('} else {')
-        @out.indented do
-          if_statement(ir)
-          @out.line('}')
-        end
+        @out.indented { if_statement(ir) }
+        @out.line('}')
         return
       end
       @out.add(lines)
@@ -363,7 +363,7 @@ module Kikyo
         @out.line('} else {')
         @out.indented { block(ir.else_body, @placement.id_of(ir.else_body)) }
       end
-      @out.line('}') unless else_if && false
+      @out.line('}')
     end
 
     def case_statement(ir)
@@ -598,6 +598,7 @@ module Kikyo
       case target
       when IR::LocalTarget then target.local.c_name
       when IR::FieldTarget then "self->#{target.field.name}"
+      when IR::InstanceFieldTarget then "#{operand(value(target.instance), PRIMARY)}->#{target.field.name}"
       when IR::ElementTarget then "#{operand(value(target.array), PRIMARY)}->items[#{value(target.index).flat}]"
       when IR::MemberTarget then "#{operand(value(target.base), PRIMARY)}.#{target.field}"
       end

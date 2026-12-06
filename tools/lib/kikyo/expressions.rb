@@ -10,7 +10,7 @@ module Kikyo
   module Expressions
     include Operators
 
-    INT_TESTS = { odd?: :odd, even?: :even, zero?: :zero, positive?: :positive }.freeze
+    INT_TESTS = { odd?: :odd, even?: :even, zero?: :zero, positive?: :positive, negative?: :negative }.freeze
     QUANTIFIERS = { any?: :any, all?: :all, none?: :none }.freeze
     # The methods of the arrays whose blocks are C functions of their own,
     # which the functions of the runtime call (`Block`).
@@ -51,6 +51,7 @@ module Kikyo
         return IR::Convert.new(ir, type, range, cast, check, node)
       end
       return optional(ir, type, node) if type.is_a?(Types::Optional) && from != type
+      return IR::ToUnion.new(ir, type, from, node) if type.is_a?(Types::Union) && type.variants.include?(from)
       raise error(node, "#{from} for #{type}") unless from == type
 
       ir
@@ -171,7 +172,11 @@ module Kikyo
       then_value = narrowed(facts_of(cond)) { single_value(node.statements, expected, node) }
       else_value = narrowed(false_facts_of(cond)) { single_value(node.subsequent.statements, expected || then_value.type, node) }
       type = expected || then_value.type
-      IR::Choice.new(cond, coerce(then_value, type, node), coerce(else_value, type, node), type, node)
+      # A conversion of a branch is of its expression (where the checks of
+      # Ruby wrap it).
+      then_node = node.statements.body.first
+      else_node = node.subsequent.statements.body.first
+      IR::Choice.new(cond, coerce(then_value, type, then_node), coerce(else_value, type, else_node), type, node)
     end
 
     def single_value(stmts_node, expected, owner)
@@ -295,6 +300,7 @@ module Kikyo
       when Types::Instance then instance_call(receiver, name, args, node)
       when Types::Record
         return record_with(receiver, args, node) if name == :with && receiver.type.extern
+        return extern_call(receiver, name, args, node) if receiver.type.extern && prelude_method?(receiver.type, name)
 
         raise error(node, "#{receiver.type} has no member #{name}") unless args.empty? && receiver.type.fields.include?(name)
 
@@ -383,6 +389,13 @@ module Kikyo
 
       values = [*positional, *keywords.values].zip(method.params).map { |arg, (_, type)| value(arg, type) }
       IR::Call.new(method, receiver, values, node)
+    end
+
+    # Whether the struct of the prelude `record` has the method `name` (a
+    # function of C on its value).
+    def prelude_method?(record, name)
+      method = @program.namespaces[record.name]&.methods&.[](name)
+      method.is_a?(MethodDecl) && method.instance?
     end
 
     # A method of an instance of a translated class: an attribute that it

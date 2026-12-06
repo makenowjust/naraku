@@ -249,6 +249,11 @@ module Kikyo
     Variant = Data.define(:value, :record, :node) do
       def type = record
     end
+    # A value of the class `record` (a Data) as a value of the union `union`,
+    # where the union goes (`Goto.new(b)` of a `term`).
+    ToUnion = Data.define(:value, :union, :record, :node) do
+      def type = union
+    end
     # `value.is_a?(record)` of a value of a union (or of `T?` of one).
     IsA = Data.define(:value, :record, :node) do
       def type = Types::BOOL
@@ -277,6 +282,10 @@ module Kikyo
       def type = local.type
     end
     FieldTarget = Data.define(:field, :node) do
+      def type = field.type
+    end
+    # `instance.name = value` of an attribute of `attr_accessor`.
+    InstanceFieldTarget = Data.define(:instance, :field, :node) do
       def type = field.type
     end
     # `array[index] = value`.

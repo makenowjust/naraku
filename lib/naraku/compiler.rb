@@ -48,9 +48,12 @@ module Naraku
       Program.new(*args, program_settings(settings))
     end
 
-    # The IR of the tree (for the tests).
-    def build(tree)
-      Builder.new(@enc, self, optimize: @optimize).build_pattern(tree, @parser.num_capture_groups)
+    # The IR of the tree of the parser `root` (for the tests).
+    def build(root) # :nodoc:
+      tree, = Tree.of(root)
+      Builder.new(tree, @enc, @optimize).build_pattern(@parser.num_capture_groups)
+    rescue PatternError => e
+      raise_at(e.code, e.offset, e.length)
     end
 
     # Raises an error of the pattern at a span of it.

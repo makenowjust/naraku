@@ -19,6 +19,7 @@ module CompilerTranslation
     lib/naraku/compiler/recursion_at_same_position.rb
     lib/naraku/compiler/tree_rewrites.rb
     lib/naraku/compiler/ir.rb
+    lib/naraku/compiler/builder.rb
     lib/naraku/compiler/alphabet.rb
     lib/naraku/compiler/first_bytes.rb
     lib/naraku/compiler/lengths.rb

@@ -121,6 +121,7 @@ module Kikyo
       when IR::IntTest then int_test(ir)
       when IR::Contains then Call.new(array_fn(ir.array.type, :include), [value(ir.array), value(ir.value)])
       when IR::Compose then compose(ir)
+      when IR::ToUnion then to_union(ir)
       when IR::Call
         return hoist(ir) if ir.callee.fallible
 
@@ -187,49 +188,6 @@ module Kikyo
       @out.line("#{Types.c_value(ir.type)} #{name} = #{array}->items[#{array}->len - 1];")
       @out.line("#{array}->len--;")
       text(name)
-    end
-
-    # A value of `T` as one of `T?`: in a struct with `present` for a tuple or
-    # a Struct, and otherwise as it is (a `usize` asserted not to be
-    # `SIZE_MAX`, which is `nil`).
-    def some(ir)
-      inner = value(ir.value)
-      return Braced.new(ir.type.c, [[:present, text('true')], [:value, inner]]) if ir.type.boxed?
-
-      if ir.check
-        inner = reusable(ir.value, inner)
-        assert_line("#{operand(inner, EQUALITY + 1)} != #{Types.c_nil(ir.type)}")
-      end
-      inner
-    end
-
-    # A value of `T?` known not to be `nil`, as one of `T`: the value of its
-    # struct, or an integer of 64 bits cast back to `T`.
-    def unwrap(ir)
-      inner = value(ir.value)
-      optional = ir.value.type
-      if optional.boxed? then text("#{operand(inner, PRIMARY)}.value")
-      elsif optional.widened? then text("(#{optional.inner.c})#{operand(inner, UNARY)}", UNARY)
-      else inner
-      end
-    end
-
-    # Whether a value of a union is of the class (`==`), or is not (`!=`).
-    def tag_test(ir, op)
-      union = ir.value.type.is_a?(Types::Optional) ? ir.value.type.inner : ir.value.type
-      text("#{operand(value(ir.value), PRIMARY)}.tag #{op} #{union.tag.constant(union.symbol_of(ir.record))}", EQUALITY)
-    end
-
-    # Whether a value of `T?` is not `nil` (`present`), or is (not `present`).
-    def present(ir, present)
-      c = operand(value(ir), PRIMARY)
-      type = ir.type
-      op = present ? '!=' : '=='
-      case type.inner
-      when Types::Int, *Types::POINTERS then text("#{operand(value(ir), EQUALITY)} #{op} #{Types.c_nil(type)}", EQUALITY)
-      when Types::Union then text("#{c}.tag #{op} #{type.inner.tag.constant(:none)}", EQUALITY)
-      else present ? text("#{c}.present") : text("!#{c}.present", UNARY)
-      end
     end
 
     # An expression to be read more than once: itself if it is a variable or
@@ -426,9 +384,9 @@ module Kikyo
 
       name = temp_name('index')
       @out.statement("size_t #{name} = ", call, ';')
-      lines = @out.capture { @fallback = value(ir.fallback) }
+      lines = @out.indented { @out.capture { @fallback = value(ir.fallback) } }
       @out.line("if (#{name} == #{operand(array, PRIMARY)}->len) {")
-      @out.add_indented(lines)
+      @out.add(lines)
       @out.indented { @out.line("#{name} = #{@fallback.flat};") }
       @out.line('}')
       text(name)
@@ -479,7 +437,9 @@ module Kikyo
     def logic(ir)
       op, prec = ir.op == :and ? ['&&', AND] : ['||', OR]
       left = value(ir.left)
-      right_lines = @out.capture { @right = value(ir.right) }
+      # The statements of the right operand, laid out where they go, in the
+      # `if` below.
+      right_lines = @out.indented { @out.capture { @right = value(ir.right) } }
       right = @right
       if right_lines.empty?
         # clang wants && in || in parentheses.
@@ -494,7 +454,7 @@ module Kikyo
       temp = temp_name(ir.op == :and ? 'both' : 'either')
       @out.line("bool #{temp} = #{left.flat};")
       @out.line("if (#{ir.op == :and ? temp : "!#{temp}"}) {")
-      @out.add_indented(right_lines)
+      @out.add(right_lines)
       @out.indented { @out.line("#{temp} = #{right.flat};") }
       @out.line('}')
       text(temp)
@@ -555,6 +515,7 @@ module Kikyo
       when :even then text("#{operand(x, MULTIPLICATIVE)} % 2 == 0", EQUALITY)
       when :zero then text("#{operand(x, EQUALITY)} == 0", EQUALITY)
       when :positive then text("#{operand(x, RELATIONAL)} > 0", RELATIONAL)
+      when :negative then text("#{operand(x, RELATIONAL)} < 0", RELATIONAL)
       end
     end
 

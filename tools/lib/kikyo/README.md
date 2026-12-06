@@ -47,7 +47,7 @@ A construction out of the subset is an error at its line
 | `checker.rb`, `expressions.rb`, `operators.rb`, `narrowings.rb`, `library_blocks.rb`, `multiple_assignments.rb`, `exception_classes.rb` | Checks the bodies of the methods, and makes their typed representation (`Checker`). |
 | `call_graph.rb` | Marks the methods that may fail and those that use `self`, and rejects a recursion. |
 | `ir.rb`, `types.rb` | The typed representation, and the types with their C. |
-| `c_header.rb`, `c_constants.rb`, `c_tables.rb`, `c_bits.rb`, `c_emitter.rb`, `c_expressions.rb`, `c_blocks.rb`, `c_calls.rb`, `placement.rb`, `c_code.rb` | Write the header and the sources, laid out as clang-format does (`.clang-format`): a call that does not fit its line with its arguments one per line, a chain of `&&` or `\|\|` with its operands broken after the operators, aligned with the first, and a condition of `if` or `while` that does not fit on the lines between `if (` and `) {`. |
+| `c_header.rb`, `c_constants.rb`, `c_tables.rb`, `c_bits.rb`, `c_emitter.rb`, `c_expressions.rb`, `c_optionals.rb`, `c_blocks.rb`, `c_calls.rb`, `placement.rb`, `c_code.rb` | Write the header and the sources, laid out as clang-format does (`.clang-format`): a call that does not fit its line with its arguments one per line, a chain of `&&` or `\|\|` with its operands broken after the operators, aligned with the first, and a condition of `if` or `while` that does not fit on the lines between `if (` and `) {`. |
 | `ruby_checks.rb` | The checks in Ruby of the values that the C asserts, and of what it takes for granted, for the tests. |
 | `prelude.rbs` | The types of the integers of C, and the types and the functions of C that the translated methods use. |
 
@@ -69,7 +69,7 @@ Array, `nil` is `nil`.
 | A constant | `MAX_CODE = 0xFFFF_FFFF #: u32`, `ONE = 1 << FRACTION_BITS #: u64` (an integer), `ANYTHING = ALL_BYTES \| END_OF_STRING #: byte_set` (a set of bits), whose value Kikyo computes from integer literals, the constants before it, `<< >> \| & ^ + - *` and parentheses; or `COMMON = ' etaoin' #: String` (a string literal of its bytes). |
 | A Struct | `Node = Struct.new(:kind, #: kind` and so on, a type after each member; the comments before a member are those of its field. |
 | A Data | `Goto = Data.define(:block #: usize) do ... end`, as a Struct; the methods of its block are Ruby only (`kind`). A Data without members is a class of a union (below), and has no struct. |
-| An instance variable | `# @rbs @nodes: Array[Node]` in the body of the class, or `attr_reader :singles #: Array[code_range]` (or `attr_accessor`, whose writer the Ruby around calls). |
+| An instance variable | `# @rbs @nodes: Array[Node]` in the body of the class, or `attr_reader :singles #: Array[code_range]` (or `attr_accessor`, whose writer the translated methods call as well). |
 | Types | A block `# @rbs!` of `type NAME = TYPE`: a union of symbols is an enum (`type kind = :ranges \| :strings`), a union of classes of Data is a union (`type term = Goto \| Split \| Match`), a tuple names its fields with `%a{fields: first last}` (`type code_range = [u32, u32]`), and `%a{bits: 257} type byte_set = Integer` is a set of 257 bits. `T?` is a value of `T` or `nil`. |
 | Ruby only | `# @rbs skip` before a method, a constant or a class: it is not translated (and not callable from the translated methods). |
 
@@ -421,6 +421,7 @@ them, in `module Naraku`:
 | `%a{c: nk_case_fold_t} class CaseFold` with `attr_reader mode: mode` | a struct of C of the attributes (a Data of Ruby), by value |
 | `%a{c: nk_scheme_t} %a{prefix: NK_SCHEME} type scheme = :single_byte \| ...` | the schemes of the encodings (`@enc.scheme == :utf_8` is `ink_encoding_scheme(self->enc) == NK_SCHEME_UTF_8`) |
 | `def self.from_ext: (u32 mode, u32 locale) -> CaseFold` (a singleton method) | `nk_case_fold_t ink_case_fold_from_ext(uint32_t mode, uint32_t locale)`, without `self` |
+| `def to_ext: () -> ext` (a method of a struct of the prelude) | `ink_case_fold_ext_t ink_case_fold_to_ext(nk_case_fold_t self)`, on the value |
 | `%a{c: const nk_encoding_t*} class Encoding` | a pointer of C, which the translated methods only pass on |
 | `%a{c: NK_MAX_FOLD_LEN} MAX_FOLD_LEN: 3` | a macro of C, whose value is the literal type (the header checks that the macro has it); the properties of the character types and of the POSIX brackets (`%a{c: NK_CHAR_PROP_ALPHA} CHAR_PROP_ALPHA: 1`, ...) too, which the extension defines in Ruby, and the kinds, the flags and `PREFILTER_NO_BOUND` of the prefilters of `Naraku::Program` (`%a{c: const ink_program_t*} class Program`, `%a{c: INK_PREFILTER_HEAD} PREFILTER_HEAD: 1`, ...) |
 | `%a{fallible} def fold: (u32 code, CaseFold case_fold, mode: charset_mode) -> Array[u32]` | `nk_error_t ink_encoding_fold(ink_compiler_t* compiler, const nk_encoding_t* self, uint32_t code, nk_case_fold_t case_fold, nk_charset_mode_t mode, ink_u32_array_t** out_result)` |
@@ -571,6 +572,8 @@ takes no block.
 | `Klass.new(a, b)` (a translated class; also the value of a method) | its struct allocated in the arena and zeroed, then its `initialize` (`ink_K_init(self, a, b)`) on it: a pointer, as the instance is shared |
 | `{}`, `Set.new` (of a type given by its place) | `ink_K_to_V_map_new`, `ink_T_set_new` |
 | `[a, b]` (a tuple), `Name.new(a, b)` (a Struct or a Data) | `(ink_code_range_t){.first = a, .last = b}` |
+| `Goto.new(b)` (a class of a union) where a value of the union goes | `(ink_ir_term_t){.tag = INK_IR_TERM_GOTO, .as.goto_.block = b}` (the tag alone for a class without fields) |
+| `x.name = v` (an instance, an attribute of `attr_accessor`) | `x->name = v` |
 | `t.dup` (a tuple, a Struct) | `t` (a value of C is a copy) |
 | `h[k] \|\|= v`, `h.key?(k)`, `s.include?(v)`, `h.size`, `h.empty?` | the value of the key (above), `ink_K_to_V_map_include`, `ink_T_set_include`, `h->len`, ... |
 | `a == b`, `a != b` (Arrays; an array literal takes the type of the other) | `ink_T_array_equal(a, b)`, `!ink_T_array_equal(a, b)` |
@@ -587,7 +590,7 @@ takes no block.
 | `a.sort_by { \|x\| key }`, `a.sort_by(&:name)` | `ink_T_array_dup`, then `ink_T_array_sort` |
 | `a.bsearch_index { \|x\| c } \|\| v` | `ink_T_array_bsearch_index` (`ink_compiler_bsearch_index`), with `v` when it gives `a->len` |
 | `t[0]`, `t.first`, `t.last` (a tuple), `s.name` (a Struct) | `t.first`, `t.last`, `s.name` |
-| `x.odd?`, `x.even?`, `x.zero?`, `x.positive?` | `x % 2 != 0`, ... |
+| `x.odd?`, `x.even?`, `x.zero?`, `x.positive?`, `x.negative?` | `x % 2 != 0`, ... |
 | `x.bit_length` (an integer that is not negative, a difference asserted to be) | `ink_bit_length_u32(x)`, of the type of `x` (`u64` for a difference), a function of the header for each type |
 | `''` (where a String goes), `s.bytesize`, `s.empty?`, `s.getbyte(i)`, `s.b` (a String), `e.error_code` (`e` of a rescue) | `ink_u8_array_new`, `s->len`, `s->len == 0`, `s->items[i]`, `ink_u8_array_dup`, `e` |
 | `tree.nodes` (an attribute of an instance), `counter.above?(x)` (a method), `first_bytes[i]` (its method `[]`) | `tree->nodes`, `ink_sample_counter_above(counter, x)`, `ink_first_bytes_at(first_bytes, i)` |
@@ -660,7 +663,7 @@ have yet, and the modules and the C it depends on.
 | `memo_locations.rb` | translated | IR |
 | `lowering.rb` (466) | `emit` of an operation with the values of its fields as the operands (`to_h.values`); `pack` | MemoLocations, FirstBytes, Prefilter, Automaton |
 | `tree_rewrites.rb` | translated | the tree, Nullable, CharSets, the encoding (`ascii_compatible?`, `next_char`) |
-| `builder.rb` (712) | most: lambdas, the tree, Strings | all |
+| `builder.rb` | translated (a stack of tasks in place of the recursion and of the lambdas) | the tree, Nullable, TreeRewrites, InlinedCalls, RecursionAtSamePosition, Names, CharSets, ClassSet, CaseFolds, IR, the encoding (`unicode?`, `encode_with_status`, `next_char`) |
 
 The order, from the leaves, with what Kikyo needs for each batch:
 
@@ -744,7 +747,15 @@ The order, from the leaves, with what Kikyo needs for each batch:
    the groups; `bit_length` of an integer, `each_key` of a Hash, and the
    constants of the integers as the values of a `case`; and the bound of
    `MemoLocations.keys` below).
-8. Builder and Lowering (with its memo): lambdas made methods.
+8. Builder (done: built from the flattened tree, `Tree`, by a stack of
+   tasks, each a Data of a union, in place of the recursion on the nodes and
+   of the lambdas of the branches, in the order of the recursion, so that
+   the IR is the same; the checks of the names and of `\K` and the sets
+   under `(*class_sets)` over the nodes in pre-order; the tries of the
+   sequences of a set as arrays of their nodes; a value of a class of a
+   union where one of the union goes; the writers of the attributes of an
+   instance; the methods of a struct of the prelude, `CaseFold#to_ext`;
+   `negative?`) and Lowering (with its memo).
 
 `MemoLocations.keys` multiplies the numbers of the iterations of the counted
 repetitions, which Ruby computed as bignums and C would overflow in 64 bits

@@ -96,6 +96,13 @@ module Naraku
 
     # The case folding of the values of the C API (`ink_case_fold_from_ext`).
     def self.from_ext: (u32 mode, u32 locale) -> CaseFold
+
+    # The values of the C API of the case folding.
+    %a{fields: mode locale}
+    type ext = [u32, u32]
+
+    # The values of the C API of the case folding (`ink_case_fold_to_ext`).
+    def to_ext: () -> ext
   end
 
   # An encoding (`const nk_encoding_t*`), with the functions of
@@ -166,12 +173,18 @@ module Naraku
     # The charset mode of the value of the C API.
     def self.charset_mode: (u32 value) -> charset_mode
 
+    # The value of the C API of a charset mode.
+    def self.charset_mode_value: (charset_mode mode) -> u32
+
     # The scheme of the encoding.
     def scheme: () -> scheme
 
     # Whether the bytes below 0x80 are the characters of ASCII
     # (`NK_SCHEME_FLAG_ASCII_COMPATIBLE`).
     def ascii_compatible?: () -> bool
+
+    # Whether the codes are those of Unicode (`NK_SCHEME_FLAG_UNICODE_CODES`).
+    def unicode?: () -> bool
 
     # The least and the most bytes of a character.
     def min_len: () -> usize

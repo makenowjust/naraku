@@ -34,8 +34,16 @@ nk_case_fold_t ink_case_fold_from_ext(uint32_t mode, uint32_t locale) {
   return (nk_case_fold_t){.mode = (nk_case_fold_mode_t)mode, .locale = (nk_case_fold_locale_t)locale};
 }
 
+ink_case_fold_ext_t ink_case_fold_to_ext(nk_case_fold_t self) {
+  return (ink_case_fold_ext_t){.mode = (uint32_t)self.mode, .locale = (uint32_t)self.locale};
+}
+
 nk_charset_mode_t ink_encoding_charset_mode(uint32_t value) {
   return (nk_charset_mode_t)value;
+}
+
+uint32_t ink_encoding_charset_mode_value(nk_charset_mode_t mode) {
+  return (uint32_t)mode;
 }
 
 nk_scheme_t ink_encoding_scheme(const nk_encoding_t* self) {
@@ -44,6 +52,10 @@ nk_scheme_t ink_encoding_scheme(const nk_encoding_t* self) {
 
 bool ink_encoding_ascii_compatible(const nk_encoding_t* self) {
   return (nk_scheme_info(self->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
+}
+
+bool ink_encoding_unicode(const nk_encoding_t* self) {
+  return (nk_scheme_info(self->scheme)->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0;
 }
 
 size_t ink_encoding_min_len(const nk_encoding_t* self) {

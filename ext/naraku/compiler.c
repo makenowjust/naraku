@@ -1392,6 +1392,44 @@ static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_ir_t* ir) {
   return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
 }
 
+// The IR of the Builder in C of the tree of the parser of C, for the
+// encoding (`call.args[0]`), with the optimizations or not
+// (`call.args[1]`): its parts (see `ir_to_ruby`), and the contents of its
+// shortest matches.
+static VALUE build_body(VALUE arg) {
+  parsed_call_t* parsed = (parsed_call_t*)arg;
+  ink_compiler_t* compiler = &parsed->call.compiler;
+  ink_tree_t* tree;
+  check(compiler, ink_tree_of(compiler, parsed->parser, parsed->root, &tree));
+  ink_builder_t builder;
+  const nk_encoding_t* enc = naraku_encoding_get(parsed->call.args[0]);
+  check(compiler, ink_builder_init(compiler, &builder, tree, enc, RTEST(parsed->call.args[1])));
+  ink_ir_t* ir;
+  check(compiler, ink_builder_build_pattern(compiler, &builder, parsed->parser->num_capture_groups, &ir));
+  VALUE contents = rb_ary_new_capa((long)ir->shortest_match_contents->len);
+  for (size_t i = 0; i < ir->shortest_match_contents->len; i++) {
+    const ink_ir_shortest_match_contents_t* x = &ir->shortest_match_contents->items[i];
+    rb_ary_push(contents, rb_assoc_new(SIZET2NUM(x->entry), NK_RBOOL(x->backward)));
+  }
+  return rb_assoc_new(ir_to_ruby(compiler, ir), contents);
+}
+
+static VALUE build_parsed(const nk_parser_t* parser, const nk_node_t* root, VALUE arg) {
+  const VALUE* args = (const VALUE*)arg;
+  parsed_call_t parsed = {.call = {.args = {args[0], args[1]}}, .parser = parser, .root = root};
+  return with_compiler(build_body, &parsed.call);
+}
+
+// `[parts, contents]` of the IR of the pattern of `parser` (a
+// `Naraku::Parser` not parsed yet), which it parses in C, by the Builder in
+// C for `enc`, with the optimizations if `optimize`: the parts of the IR as
+// `C.ir` gives them, and its contents of the shortest matches. Raises
+// `Naraku::Compiler::PatternError` for an error of the pattern.
+static VALUE compiler_c_s_build(VALUE self, VALUE parser, VALUE enc, VALUE optimize) {
+  VALUE args[2] = {enc, optimize};
+  return naraku_parser_with_c_tree(parser, build_parsed, (VALUE)args);
+}
+
 // Makes the IR of the calls of the methods of `IR` (each `[name, *args]`,
 // with the writers of its attributes) on a new one, and returns the result
 // of each.
@@ -1956,6 +1994,7 @@ void Init_naraku_compiler(void) {
   rb_define_singleton_method(module, "case_folds", compiler_c_s_case_folds, 3);
   rb_define_singleton_method(module, "names", compiler_c_s_names, 3);
   rb_define_singleton_method(module, "tree_of", compiler_c_s_tree_of, 1);
+  rb_define_singleton_method(module, "build", compiler_c_s_build, 3);
   rb_define_singleton_method(module, "nullable", compiler_c_s_nullable, 1);
   rb_define_singleton_method(module, "inlined_calls", compiler_c_s_inlined_calls, 1);
   rb_define_singleton_method(module, "recursion_at_same_position", compiler_c_s_recursion_at_same_position, 1);

@@ -471,6 +471,16 @@ module Kikyo
       IR::Return.new(value(args[0], @method.return_type), node)
     end
 
+    # `instance.name = value` of an attribute of `attr_accessor`.
+    def instance_field_write(instance, node)
+      klass = instance.type.klass
+      field = klass.fields[node.name.to_s.delete_suffix('=').to_sym]
+      raise error(node, "#{klass.name}##{node.name} is not a writer of an attribute") unless field&.writer
+
+      target = IR::InstanceFieldTarget.new(instance, field, node)
+      IR::Assign.new(target, value(node.arguments.arguments[0], field.type), node)
+    end
+
     def call_statement(node)
       return [raise_statement(node)] if node.name == :raise && node.receiver.nil?
       return [sort_in_place(node)] if node.name == :sort_by! && node.receiver
@@ -491,6 +501,7 @@ module Kikyo
 
       if node.attribute_write? && node.receiver
         base = expression(node.receiver)
+        return [instance_field_write(base, node)] if base.type.is_a?(Types::Instance)
         raise error(node, "an attribute is written to a Struct, not #{base.type}") unless base.type.is_a?(Types::Record)
         raise error(node, "#{base.type} is a Data, whose fields are not written") if base.type.immutable?
 

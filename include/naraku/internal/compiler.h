@@ -29,6 +29,13 @@
 #define INK_TREE_REWRITES_NEWLINE UINT32_C(0x0A)
 
 /**
+ * The most nodes of the contents of a repetition, times its lower bound,
+ * whose mandatory iterations are read before its loop; times its upper
+ * bound, whose optional iterations are choices one in another.
+ */
+#define INK_BUILDER_UNROLL_LIMIT ((size_t)16)
+
+/**
  * The most classes of an alphabet (`INK_MAX_CLASSES`): the transitions
  * of a state of the DFA are an array by the classes.
  */
@@ -266,6 +273,14 @@ typedef char ink_program_prefilter_loop_before_needle_check_t[INK_PREFILTER_LOOP
 
 // INK_PREFILTER_NO_BOUND is 4294967295 (tools/lib/kikyo/prelude.rbs).
 typedef char ink_program_prefilter_no_bound_check_t[INK_PREFILTER_NO_BOUND == 4294967295 ? 1 : -1];
+
+/**
+ * The values of the C API of the case folding.
+ */
+typedef struct {
+  uint32_t mode;
+  uint32_t locale;
+} ink_case_fold_ext_t;
 
 /**
  * A code that folds to the first `folded_len` codes of a sequence.
@@ -1595,6 +1610,281 @@ typedef struct {
 } ink_code_range_array_to_usize_map_t;
 
 /**
+ * Builds the node at `node`.
+ */
+typedef struct {
+  size_t node;
+} ink_builder_build_t;
+
+/**
+ * Reads a character of a set.
+ */
+typedef struct {
+  ink_code_range_array_t* ranges;
+} ink_builder_read_set_t;
+
+/**
+ * Reads the bytes `bytes`.
+ */
+typedef struct {
+  ink_u8_array_t* bytes;
+} ink_builder_read_str_t;
+
+/**
+ * Under `i`, reads a character of the set `ranges`, then the case
+ * folding `rest`, by the case folding of the node at `node`.
+ */
+typedef struct {
+  ink_code_range_array_t* ranges;
+  ink_u32_array_t* rest;
+  size_t node;
+} ink_builder_read_folded_t;
+
+/**
+ * Reads the bytes `bytes` to the node `trie` of a trie, then one of the
+ * ways on from it (see `trie_ways`).
+ */
+typedef struct {
+  size_t trie;
+  ink_u8_array_t* bytes;
+  bool shorter_first;
+} ink_builder_read_trie_t;
+
+/**
+ * Begins a branch of a choice: a new block, one of `entries`.
+ */
+typedef struct {
+  ink_usize_array_t* entries;
+} ink_builder_begin_branch_t;
+
+/**
+ * Ends the choice of the block `block` between the branches that begin
+ * at `entries`, and goes on at `join`, where they end.
+ */
+typedef struct {
+  size_t block;
+  ink_usize_array_t* entries;
+  size_t join;
+} ink_builder_end_choice_t;
+
+/**
+ * Adds the operation `op`.
+ */
+typedef struct {
+  ink_ir_op_t op;
+} ink_builder_add_op_t;
+
+/**
+ * Ends the block with the terminator `term`.
+ */
+typedef struct {
+  ink_ir_term_t term;
+} ink_builder_terminate_t;
+
+/**
+ * Ends the block `block` with the terminator `term`.
+ */
+typedef struct {
+  size_t block;
+  ink_ir_term_t term;
+} ink_builder_terminate_at_t;
+
+/**
+ * Goes on at the block `block`.
+ */
+typedef struct {
+  size_t block;
+} ink_builder_go_on_t;
+
+/**
+ * Leaves the region for its parent, `parent`.
+ */
+typedef struct {
+  size_t parent;
+} ink_builder_leave_region_t;
+
+/**
+ * Reads in the direction `dir` again (after the contents of a
+ * lookaround).
+ */
+typedef struct {
+  ink_direction_t dir;
+} ink_builder_restore_dir_t;
+
+/**
+ * The rest of a repetition at `node` from `min` to `max` (`nil` for no
+ * upper bound), after the mandatory iterations read before it if
+ * `unrolled`.
+ */
+typedef struct {
+  size_t node;
+  uint32_t min;
+  uint64_t max;
+  bool greedy;
+  bool unrolled;
+} ink_builder_repeat_rest_t;
+
+/**
+ * An optional iteration of a repetition: a choice between it (with the
+ * next ones) and `exit`.
+ */
+typedef struct {
+  size_t exit;
+  bool greedy;
+} ink_builder_optional_iteration_t;
+
+/**
+ * The ranges of an absence operator, after the contents of its shortest
+ * match `shortest_match`, from the block `after`.
+ */
+typedef struct {
+  size_t shortest_match;
+  size_t after;
+} ink_builder_after_absence_t;
+
+/**
+ * A subroutine of the calls: the number of the group (0 for the whole
+ * pattern), and the direction.
+ */
+typedef struct {
+  uint32_t group;
+  ink_direction_t dir;
+} ink_builder_subroutine_t;
+
+/**
+ * An edge of a trie: the node it leaves, and what it reads.
+ */
+typedef struct {
+  size_t node;
+  ink_u8_array_t* unit;
+} ink_builder_trie_edge_t;
+
+/**
+ * The classes of the values of `ink_builder_task_t` (`:none` for `nil`).
+ */
+typedef enum {
+  INK_BUILDER_TASK_NONE,
+  INK_BUILDER_TASK_BUILD,
+  INK_BUILDER_TASK_READ_SET,
+  INK_BUILDER_TASK_READ_STR,
+  INK_BUILDER_TASK_READ_NOTHING,
+  INK_BUILDER_TASK_READ_FOLDED,
+  INK_BUILDER_TASK_READ_TRIE,
+  INK_BUILDER_TASK_BEGIN_BRANCH,
+  INK_BUILDER_TASK_END_CHOICE,
+  INK_BUILDER_TASK_ADD_OP,
+  INK_BUILDER_TASK_TERMINATE,
+  INK_BUILDER_TASK_TERMINATE_AT,
+  INK_BUILDER_TASK_GO_ON,
+  INK_BUILDER_TASK_LEAVE_REGION,
+  INK_BUILDER_TASK_RESTORE_DIR,
+  INK_BUILDER_TASK_REPEAT_REST,
+  INK_BUILDER_TASK_OPTIONAL_ITERATION,
+  INK_BUILDER_TASK_AFTER_ABSENCE,
+} ink_builder_task_tag_t;
+
+/**
+ * A task of the build.
+ */
+typedef struct {
+  ink_builder_task_tag_t tag;
+  union {
+    ink_builder_build_t build;
+    ink_builder_read_set_t read_set;
+    ink_builder_read_str_t read_str;
+    ink_builder_read_folded_t read_folded;
+    ink_builder_read_trie_t read_trie;
+    ink_builder_begin_branch_t begin_branch;
+    ink_builder_end_choice_t end_choice;
+    ink_builder_add_op_t add_op;
+    ink_builder_terminate_t terminate;
+    ink_builder_terminate_at_t terminate_at;
+    ink_builder_go_on_t go_on;
+    ink_builder_leave_region_t leave_region;
+    ink_builder_restore_dir_t restore_dir;
+    ink_builder_repeat_rest_t repeat_rest;
+    ink_builder_optional_iteration_t optional_iteration;
+    ink_builder_after_absence_t after_absence;
+  } as;
+} ink_builder_task_t;
+
+/**
+ * An array of `ink_u32_array_array_t*` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_u32_array_array_t** items;
+  size_t len;
+  size_t cap;
+} ink_u32_array_array_array_t;
+
+/**
+ * An array of `ink_builder_task_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_builder_task_t* items;
+  size_t len;
+  size_t cap;
+} ink_builder_task_array_t;
+
+/**
+ * An array of `ink_builder_subroutine_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_builder_subroutine_t* items;
+  size_t len;
+  size_t cap;
+} ink_builder_subroutine_array_t;
+
+/**
+ * An entry of `ink_builder_subroutine_to_usize_map_t`.
+ */
+typedef struct {
+  ink_builder_subroutine_t key;
+  size_t value;
+} ink_builder_subroutine_to_usize_map_entry_t;
+
+/**
+ * A Hash of Ruby from `ink_builder_subroutine_t` to `size_t`, in the arena of the
+ * compiler: its entries in the order in which they were added (as Ruby iterates
+ * them), and their hash table (`ink_compiler_table_find`).
+ */
+typedef struct {
+  ink_builder_subroutine_to_usize_map_entry_t* entries;
+  size_t len;
+  size_t cap;
+  ink_compiler_slots_t slots;
+} ink_builder_subroutine_to_usize_map_t;
+
+/**
+ * An array of `ink_usize_array_t*` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_usize_array_t** items;
+  size_t len;
+  size_t cap;
+} ink_usize_array_array_t;
+
+/**
+ * An entry of `ink_builder_trie_edge_to_usize_map_t`.
+ */
+typedef struct {
+  ink_builder_trie_edge_t key;
+  size_t value;
+} ink_builder_trie_edge_to_usize_map_entry_t;
+
+/**
+ * A Hash of Ruby from `ink_builder_trie_edge_t` to `size_t`, in the arena of the
+ * compiler: its entries in the order in which they were added (as Ruby iterates
+ * them), and their hash table (`ink_compiler_table_find`).
+ */
+typedef struct {
+  ink_builder_trie_edge_to_usize_map_entry_t* entries;
+  size_t len;
+  size_t cap;
+  ink_compiler_slots_t slots;
+} ink_builder_trie_edge_to_usize_map_t;
+
+/**
  * A state of an NFA (`ink_nfa_state_t`): its kind, and the argument
  * and the states after it, as the kind takes them.
  */
@@ -2421,15 +2711,6 @@ typedef struct {
 } ink_prefilter_reader_entered_t;
 
 /**
- * An array of `ink_usize_array_t*` (an Array of Ruby), in the arena of the compiler.
- */
-typedef struct {
-  ink_usize_array_t** items;
-  size_t len;
-  size_t cap;
-} ink_usize_array_array_t;
-
-/**
  * A dependency (`ink_memo_dep_t`): its kind, the index of its
  * repetition, atomic group, group or shortest match, and its radix.
  */
@@ -2662,15 +2943,6 @@ typedef struct {
   size_t cap;
   ink_compiler_slots_t slots;
 } ink_usize_to_bool_map_t;
-
-/**
- * An array of `ink_u32_array_array_t*` (an Array of Ruby), in the arena of the compiler.
- */
-typedef struct {
-  ink_u32_array_array_t** items;
-  size_t len;
-  size_t cap;
-} ink_u32_array_array_array_t;
 
 /**
  * An array of `ink_class_set_reader_operation_t` (an Array of Ruby), in the arena of the compiler.
@@ -3229,6 +3501,47 @@ typedef struct {
   ink_code_range_array_to_usize_map_t* set_index;
   ink_u32_array_to_usize_map_t* group_list_index;
 } ink_ir_t;
+
+/**
+ * Makes the IR of a tree (`Tree`) for an encoding: the settings of each
+ * node applied, the names resolved, and the nodes that read one character
+ * made sets of characters. It is translated to C (tools/lib/kikyo/README.md).
+ *
+ * The build takes the tasks on a stack (`@tasks`) in turn: a task builds
+ * a node, or does a step before or after the nodes in it, so that the
+ * depth of the tree takes no depth of calls. A task adds to the block
+ * where the matching is (`@block`), and may move it: after the tasks of a
+ * node, `@block` is the block where the matching goes on after the node.
+ *
+ * The nodes are read in the direction `@dir`: `:forward`, or `:backward`
+ * in a lookbehind, where a node reads the string that ends at the current
+ * position, and a concatenation reads its last part first.
+ */
+typedef struct {
+  ink_tree_t* tree;
+  const nk_encoding_t* enc;
+  bool optimize;
+  ink_names_t* names;
+  ink_case_folds_t* folds;
+  ink_char_sets_t* char_sets;
+  ink_nullable_t* nullable;
+  ink_tree_rewrites_t* rewrites;
+  ink_bool_array_t* inlined;
+  ink_code_range_array_array_t* class_set_singles;
+  ink_u32_array_array_array_t* class_set_sequences;
+  ink_ir_t* ir;
+  size_t region;
+  ink_direction_t dir;
+  size_t block;
+  ink_builder_task_array_t* tasks;
+  ink_builder_subroutine_array_t* subroutines;
+  ink_usize_array_t* subroutine_entries;
+  ink_builder_subroutine_to_usize_map_t* subroutine_indices;
+  ink_u8_array_array_t* trie_units;
+  ink_usize_array_array_t* trie_children;
+  ink_bool_array_t* trie_terminals;
+  ink_builder_trie_edge_to_usize_map_t* trie_indices;
+} ink_builder_t;
 
 /**
  * The bytes from which the matching from each block may succeed: for each
@@ -4790,6 +5103,166 @@ static inline nk_error_t ink_ir_shortest_match_contents_array_push(
  * Makes an empty array (`[]`).
  */
 static inline nk_error_t
+ink_u32_array_array_array_new(ink_compiler_t* compiler, ink_u32_array_array_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_u32_array_array_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_u32_array_array_array_t*)array;
+  **out_array = (ink_u32_array_array_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_u32_array_array_array_push(
+  ink_compiler_t* compiler,
+  ink_u32_array_array_array_t* array,
+  ink_u32_array_array_t* item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_u32_array_array_t*));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_u32_array_array_t**)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline nk_error_t ink_u32_array_array_array_new_filled(
+  ink_compiler_t* compiler,
+  size_t len,
+  ink_u32_array_array_t* item,
+  ink_u32_array_array_array_t** out_array
+) {
+  nk_error_t err = ink_u32_array_array_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (len > 0) {
+    void* items = NULL;
+    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_u32_array_array_t*));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (ink_u32_array_array_t**)items;
+  }
+  for (size_t i = 0; i < len; i++) {
+    (*out_array)->items[i] = item;
+  }
+  (*out_array)->len = len;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t ink_builder_task_array_new(ink_compiler_t* compiler, ink_builder_task_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_builder_task_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_builder_task_array_t*)array;
+  **out_array = (ink_builder_task_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t
+ink_builder_task_array_push(ink_compiler_t* compiler, ink_builder_task_array_t* array, ink_builder_task_t item) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_builder_task_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_builder_task_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t
+ink_builder_subroutine_array_new(ink_compiler_t* compiler, ink_builder_subroutine_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_builder_subroutine_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_builder_subroutine_array_t*)array;
+  **out_array = (ink_builder_subroutine_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_builder_subroutine_array_push(
+  ink_compiler_t* compiler,
+  ink_builder_subroutine_array_t* array,
+  ink_builder_subroutine_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_builder_subroutine_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_builder_subroutine_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t ink_usize_array_array_new(ink_compiler_t* compiler, ink_usize_array_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_usize_array_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_usize_array_array_t*)array;
+  **out_array = (ink_usize_array_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t
+ink_usize_array_array_push(ink_compiler_t* compiler, ink_usize_array_array_t* array, ink_usize_array_t* item) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_usize_array_t*));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_usize_array_t**)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t
 ink_first_bytes_byte_set_array_new(ink_compiler_t* compiler, ink_first_bytes_byte_set_array_t** out_array) {
   void* array;
   nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_first_bytes_byte_set_array_t), &array);
@@ -5428,37 +5901,6 @@ static inline nk_error_t ink_prefilter_literals_literal_place_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_usize_array_array_new(ink_compiler_t* compiler, ink_usize_array_array_t** out_array) {
-  void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_usize_array_array_t), &array);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  *out_array = (ink_usize_array_array_t*)array;
-  **out_array = (ink_usize_array_array_t){NULL, 0, 0};
-  return NK_SUCCESS;
-}
-
-/**
- * Adds `item` at the end of `array` (`array << item`).
- */
-static inline nk_error_t
-ink_usize_array_array_push(ink_compiler_t* compiler, ink_usize_array_array_t* array, ink_usize_array_t* item) {
-  if (array->len == array->cap) {
-    void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_usize_array_t*));
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    array->items = (ink_usize_array_t**)items;
-  }
-  array->items[array->len++] = item;
-  return NK_SUCCESS;
-}
-
-/**
- * Makes an empty array (`[]`).
- */
 static inline nk_error_t
 ink_memo_locations_dep_array_new(ink_compiler_t* compiler, ink_memo_locations_dep_array_t** out_array) {
   void* array;
@@ -5488,69 +5930,6 @@ static inline nk_error_t ink_memo_locations_dep_array_push(
     array->items = (ink_memo_locations_dep_t*)items;
   }
   array->items[array->len++] = item;
-  return NK_SUCCESS;
-}
-
-/**
- * Makes an empty array (`[]`).
- */
-static inline nk_error_t
-ink_u32_array_array_array_new(ink_compiler_t* compiler, ink_u32_array_array_array_t** out_array) {
-  void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_u32_array_array_array_t), &array);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  *out_array = (ink_u32_array_array_array_t*)array;
-  **out_array = (ink_u32_array_array_array_t){NULL, 0, 0};
-  return NK_SUCCESS;
-}
-
-/**
- * Adds `item` at the end of `array` (`array << item`).
- */
-static inline nk_error_t ink_u32_array_array_array_push(
-  ink_compiler_t* compiler,
-  ink_u32_array_array_array_t* array,
-  ink_u32_array_array_t* item
-) {
-  if (array->len == array->cap) {
-    void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_u32_array_array_t*));
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    array->items = (ink_u32_array_array_t**)items;
-  }
-  array->items[array->len++] = item;
-  return NK_SUCCESS;
-}
-
-/**
- * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
- */
-static inline nk_error_t ink_u32_array_array_array_new_filled(
-  ink_compiler_t* compiler,
-  size_t len,
-  ink_u32_array_array_t* item,
-  ink_u32_array_array_array_t** out_array
-) {
-  nk_error_t err = ink_u32_array_array_array_new(compiler, out_array);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  if (len > 0) {
-    void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_u32_array_array_t*));
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    (*out_array)->items = (ink_u32_array_array_t**)items;
-  }
-  for (size_t i = 0; i < len; i++) {
-    (*out_array)->items[i] = item;
-  }
-  (*out_array)->len = len;
   return NK_SUCCESS;
 }
 
@@ -6521,6 +6900,38 @@ static inline bool ink_ir_fold_equal(ink_ir_fold_t left, ink_ir_fold_t right) {
 /**
  * Mixes `value` into `hash`, by its contents.
  */
+static inline uint64_t ink_builder_subroutine_hash(uint64_t hash, ink_builder_subroutine_t value) {
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.group);
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.dir);
+  return hash;
+}
+
+/**
+ * Whether `left` and `right` are equal, by their contents (`left == right`).
+ */
+static inline bool ink_builder_subroutine_equal(ink_builder_subroutine_t left, ink_builder_subroutine_t right) {
+  return left.group == right.group && left.dir == right.dir;
+}
+
+/**
+ * Mixes `value` into `hash`, by its contents.
+ */
+static inline uint64_t ink_builder_trie_edge_hash(uint64_t hash, ink_builder_trie_edge_t value) {
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.node);
+  hash = ink_u8_array_hash(hash, value.unit);
+  return hash;
+}
+
+/**
+ * Whether `left` and `right` are equal, by their contents (`left == right`).
+ */
+static inline bool ink_builder_trie_edge_equal(ink_builder_trie_edge_t left, ink_builder_trie_edge_t right) {
+  return left.node == right.node && ink_u8_array_equal(left.unit, right.unit);
+}
+
+/**
+ * Mixes `value` into `hash`, by its contents.
+ */
 static inline uint64_t ink_alphabet_class_key_hash(uint64_t hash, ink_alphabet_class_key_t value) {
   hash = ink_bool_array_hash(hash, value.in_sets);
   hash = ink_compiler_hash_mix(hash, (uint64_t)value.code);
@@ -6799,6 +7210,34 @@ static inline uint64_t ink_code_range_array_key_hash(const void* key) {
  */
 static inline bool ink_code_range_array_key_equal(const void* left, const void* right) {
   return ink_code_range_array_equal(*(ink_code_range_array_t* const*)left, *(ink_code_range_array_t* const*)right);
+}
+
+/**
+ * The hash of the key at `key` (`ink_compiler_hash_t`).
+ */
+static inline uint64_t ink_builder_subroutine_key_hash(const void* key) {
+  return ink_builder_subroutine_hash(0, *(ink_builder_subroutine_t const*)key);
+}
+
+/**
+ * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ */
+static inline bool ink_builder_subroutine_key_equal(const void* left, const void* right) {
+  return ink_builder_subroutine_equal(*(ink_builder_subroutine_t const*)left, *(ink_builder_subroutine_t const*)right);
+}
+
+/**
+ * The hash of the key at `key` (`ink_compiler_hash_t`).
+ */
+static inline uint64_t ink_builder_trie_edge_key_hash(const void* key) {
+  return ink_builder_trie_edge_hash(0, *(ink_builder_trie_edge_t const*)key);
+}
+
+/**
+ * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ */
+static inline bool ink_builder_trie_edge_key_equal(const void* left, const void* right) {
+  return ink_builder_trie_edge_equal(*(ink_builder_trie_edge_t const*)left, *(ink_builder_trie_edge_t const*)right);
 }
 
 /**
@@ -7700,6 +8139,150 @@ static inline nk_error_t ink_code_range_array_to_usize_map_put(
     map->len,
     sizeof(ink_code_range_array_to_usize_map_entry_t),
     ink_code_range_array_key_hash
+  );
+}
+
+/**
+ * Makes an empty Hash (`{}`).
+ */
+static inline nk_error_t
+ink_builder_subroutine_to_usize_map_new(ink_compiler_t* compiler, ink_builder_subroutine_to_usize_map_t** out_table) {
+  void* table;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_builder_subroutine_to_usize_map_t), &table);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_table = (ink_builder_subroutine_to_usize_map_t*)table;
+  **out_table = (ink_builder_subroutine_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+  return NK_SUCCESS;
+}
+
+/**
+ * The index of the entry of `key` in `table`, or the number of its entries if it has none.
+ */
+static inline size_t ink_builder_subroutine_to_usize_map_index(
+  const ink_builder_subroutine_to_usize_map_t* table,
+  ink_builder_subroutine_t key
+) {
+  return ink_compiler_table_find(
+    &table->slots,
+    table->entries,
+    table->len,
+    sizeof(ink_builder_subroutine_to_usize_map_entry_t),
+    &key,
+    ink_builder_subroutine_key_hash,
+    ink_builder_subroutine_key_equal
+  );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline nk_error_t ink_builder_subroutine_to_usize_map_put(
+  ink_compiler_t* compiler,
+  ink_builder_subroutine_to_usize_map_t* map,
+  ink_builder_subroutine_t key,
+  size_t value
+) {
+  size_t index = ink_builder_subroutine_to_usize_map_index(map, key);
+  if (index < map->len) {
+    map->entries[index].value = value;
+    return NK_SUCCESS;
+  }
+  if (map->len == map->cap) {
+    void* entries = map->entries;
+    nk_error_t err = ink_compiler_grow(
+      compiler,
+      &entries,
+      &map->cap,
+      map->len + 1,
+      sizeof(ink_builder_subroutine_to_usize_map_entry_t)
+    );
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    map->entries = (ink_builder_subroutine_to_usize_map_entry_t*)entries;
+  }
+  map->entries[map->len++] = (ink_builder_subroutine_to_usize_map_entry_t){key, value};
+  return ink_compiler_table_add(
+    compiler,
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_builder_subroutine_to_usize_map_entry_t),
+    ink_builder_subroutine_key_hash
+  );
+}
+
+/**
+ * Makes an empty Hash (`{}`).
+ */
+static inline nk_error_t
+ink_builder_trie_edge_to_usize_map_new(ink_compiler_t* compiler, ink_builder_trie_edge_to_usize_map_t** out_table) {
+  void* table;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_builder_trie_edge_to_usize_map_t), &table);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_table = (ink_builder_trie_edge_to_usize_map_t*)table;
+  **out_table = (ink_builder_trie_edge_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+  return NK_SUCCESS;
+}
+
+/**
+ * The index of the entry of `key` in `table`, or the number of its entries if it has none.
+ */
+static inline size_t ink_builder_trie_edge_to_usize_map_index(
+  const ink_builder_trie_edge_to_usize_map_t* table,
+  ink_builder_trie_edge_t key
+) {
+  return ink_compiler_table_find(
+    &table->slots,
+    table->entries,
+    table->len,
+    sizeof(ink_builder_trie_edge_to_usize_map_entry_t),
+    &key,
+    ink_builder_trie_edge_key_hash,
+    ink_builder_trie_edge_key_equal
+  );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline nk_error_t ink_builder_trie_edge_to_usize_map_put(
+  ink_compiler_t* compiler,
+  ink_builder_trie_edge_to_usize_map_t* map,
+  ink_builder_trie_edge_t key,
+  size_t value
+) {
+  size_t index = ink_builder_trie_edge_to_usize_map_index(map, key);
+  if (index < map->len) {
+    map->entries[index].value = value;
+    return NK_SUCCESS;
+  }
+  if (map->len == map->cap) {
+    void* entries = map->entries;
+    nk_error_t err = ink_compiler_grow(
+      compiler,
+      &entries,
+      &map->cap,
+      map->len + 1,
+      sizeof(ink_builder_trie_edge_to_usize_map_entry_t)
+    );
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    map->entries = (ink_builder_trie_edge_to_usize_map_entry_t*)entries;
+  }
+  map->entries[map->len++] = (ink_builder_trie_edge_to_usize_map_entry_t){key, value};
+  return ink_compiler_table_add(
+    compiler,
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_builder_trie_edge_to_usize_map_entry_t),
+    ink_builder_trie_edge_key_hash
   );
 }
 
@@ -8814,9 +9397,19 @@ static inline bool ink_u32_array_array_include(const ink_u32_array_array_t* arra
 nk_case_fold_t ink_case_fold_from_ext(uint32_t mode, uint32_t locale);
 
 /**
+ * The values of the C API of the case folding (`ink_case_fold_to_ext`).
+ */
+ink_case_fold_ext_t ink_case_fold_to_ext(nk_case_fold_t self);
+
+/**
  * The charset mode of the value of the C API.
  */
 nk_charset_mode_t ink_encoding_charset_mode(uint32_t value);
+
+/**
+ * The value of the C API of a charset mode.
+ */
+uint32_t ink_encoding_charset_mode_value(nk_charset_mode_t mode);
 
 /**
  * The scheme of the encoding.
@@ -8828,6 +9421,11 @@ nk_scheme_t ink_encoding_scheme(const nk_encoding_t* self);
  * (`NK_SCHEME_FLAG_ASCII_COMPATIBLE`).
  */
 bool ink_encoding_ascii_compatible(const nk_encoding_t* self);
+
+/**
+ * Whether the codes are those of Unicode (`NK_SCHEME_FLAG_UNICODE_CODES`).
+ */
+bool ink_encoding_unicode(const nk_encoding_t* self);
 
 /**
  * The least and the most bytes of a character.
@@ -9486,6 +10084,20 @@ nk_error_t ink_ir_new_look(
 );
 
 size_t ink_ir_new_shortest_match(ink_ir_t* self);
+
+nk_error_t ink_builder_init(
+  ink_compiler_t* compiler,
+  ink_builder_t* self,
+  ink_tree_t* tree,
+  const nk_encoding_t* enc,
+  bool optimize
+);
+
+/**
+ * The IR of the pattern of `num_captures` groups.
+ */
+nk_error_t
+ink_builder_build_pattern(ink_compiler_t* compiler, ink_builder_t* self, uint32_t num_captures, ink_ir_t** out_result);
 
 /**
  * The alphabet of the states, or nil if it would have too many classes.

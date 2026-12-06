@@ -161,7 +161,7 @@ module Kikyo
   # An instance variable of a translated class (a field of its C struct);
   # `reader`: whether `attr_reader` declares it, which the other translated
   # methods read.
-  Field = Data.define(:name, :type, :doc, :line, :reader)
+  Field = Data.define(:name, :type, :doc, :line, :reader, :writer)
 
   # A method of a translated module or class: `kind` is `:module` (of
   # `module_function`), `:singleton` (`def self.x`) or `:instance`.
@@ -792,26 +792,27 @@ module Kikyo
         when :private then return state.private = true
         end
       end
-      # An attribute that the other translated methods read: of
-      # `attr_accessor` as well (whose writer the methods do not call yet).
+      # An attribute that the other translated methods read, and, of
+      # `attr_accessor`, write.
       if node.receiver.nil? && %i[attr_reader attr_accessor].include?(node.name) && node.block.nil?
         rbs = file.trailing_type(node)
         node.arguments.arguments.each do |arg|
           raise Error.at(file.path, arg, 'an attribute is named by a symbol') unless arg.is_a?(Prism::SymbolNode)
           raise Error.at(file.path, node, "the attribute #{arg.unescaped} needs its type: #: TYPE") unless rbs
 
-          add_field(file, ns, arg.unescaped.to_sym, rbs, doc, node.location.start_line, reader: true)
+          add_field(file, ns, arg.unescaped.to_sym, rbs, doc, node.location.start_line,
+                    reader: true, writer: node.name == :attr_accessor)
         end
         return
       end
       raise Error.at(file.path, node, "a call out of the subset in a module or a class: #{node.name}")
     end
 
-    def add_field(file, ns, name, rbs, doc, line, reader: false)
+    def add_field(file, ns, name, rbs, doc, line, reader: false, writer: false)
       raise Error.new(file.path, line, "instance variables are of a class: @#{name}") unless ns.class?
       raise Error.new(file.path, line, "@#{name} is declared twice") if ns.fields.key?(name)
 
-      ns.fields[name] = Field.new(name:, type: [rbs, file], doc:, line:, reader:)
+      ns.fields[name] = Field.new(name:, type: [rbs, file], doc:, line:, reader:, writer:)
     end
 
     # The blocks of comments that are not of a node: `@rbs!` (types) and

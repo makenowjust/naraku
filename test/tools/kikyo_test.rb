@@ -837,6 +837,113 @@ class KikyoTest < Minitest::Test
     C
   end
 
+  def test_writers_of_the_attributes_of_an_instance
+    _, c = translate(<<~RUBY)
+      class Counter
+        attr_accessor :count #: u32
+        attr_reader :limit #: u32
+
+        #: (u32 count) -> void
+        def initialize(count)
+          @count = count
+          @limit = count
+        end
+      end
+
+      #: (Counter counter) -> void
+      def reset(counter)
+        counter.count = counter.limit
+      end
+    RUBY
+    assert_includes c, 'counter->count = counter->limit;'
+    error = assert_raises(Kikyo::Error) { translate(<<~RUBY) }
+      class Counter
+        attr_reader :count #: u32
+
+        #: (u32 count) -> void
+        def initialize(count)
+          @count = count
+        end
+      end
+
+      #: (Counter counter) -> void
+      def reset(counter)
+        counter.count = 0
+      end
+    RUBY
+    assert_match(/Counter#count= is not a writer of an attribute/, error.message)
+  end
+
+  def test_an_elsif_whose_condition_needs_statements
+    _, c = translate(<<~RUBY)
+      #: (Array[u32] codes, u32 code) -> void
+      def add(codes, code)
+        if codes.empty?
+          codes << code
+        elsif codes.dup.include?(code)
+          codes << 0
+        end
+      end
+    RUBY
+    # The condition is in an else, which ends after the if in it.
+    assert_includes c, "  } else {\n    ink_u32_array_t* copy;\n"
+    assert_includes c, "      }\n    }\n  }\n  return NK_SUCCESS;\n"
+  end
+
+  def test_a_method_of_a_struct_of_the_prelude_and_negative_integers
+    _, c = translate(<<~RUBY)
+      #: (CaseFold case_fold, i32 depth) -> u32
+      def mode_of(case_fold, depth)
+        mode, = case_fold.to_ext
+        depth.negative? ? 0 : mode
+      end
+    RUBY
+    assert_includes c, "ink_case_fold_ext_t ext = ink_case_fold_to_ext(case_fold);\n"
+    assert_includes c, "return depth < 0 ? 0 : mode;\n"
+  end
+
+  WRAPPINGS = <<~RUBY
+    Wrapped = Data.define(
+      :inner #: shape
+    )
+
+    # @rbs!
+    #   type wrapping = Wrapped | Empty
+  RUBY
+
+  def test_a_value_of_a_class_of_a_union
+    _, c = translate(<<~RUBY, prelude: "#{SHAPES}\n#{WRAPPINGS}")
+      #: (u32 code, bool pair) -> shape
+      def shape_of(code, pair)
+        return Pair.new(code, code) if pair
+        return Empty.new if code.zero?
+
+        Leaf.new(code)
+      end
+
+      #: (Array[shape] shapes) -> void
+      def add_mark(shapes)
+        shapes << Mark.new(1)
+      end
+
+      #: (u32 code) -> wrapping
+      def wrap(code) = Wrapped.new(Leaf.new(code))
+    RUBY
+    assert_includes c, 'return (ink_sample_shape_t){.tag = INK_SAMPLE_SHAPE_PAIR, .as.pair.left = code, .as.pair.right = code};'
+    assert_includes c, 'return (ink_sample_shape_t){.tag = INK_SAMPLE_SHAPE_EMPTY};'
+    assert_includes c, 'return (ink_sample_shape_t){.tag = INK_SAMPLE_SHAPE_LEAF, .as.leaf.code = code};'
+    # A class of a union, where a value of the union goes.
+    assert_includes c, "(ink_sample_shape_t){.tag = INK_SAMPLE_SHAPE_MARK, .as.mark.code = 1}\n"
+    # A value of a union in one: its fields designated one by one as well.
+    assert_includes c, <<~C
+      return (ink_sample_wrapping_t){
+          .tag = INK_SAMPLE_WRAPPING_WRAPPED,
+          .as.wrapped.inner.tag = INK_SAMPLE_SHAPE_LEAF,
+          .as.wrapped.inner.as.leaf.code = code
+        };
+    C
+  end
+
   def test_enums_and_structs
     header, c = translate(<<~RUBY, prelude: <<~TYPES)
       Item = Struct.new(
