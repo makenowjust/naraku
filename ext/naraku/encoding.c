@@ -78,6 +78,23 @@ static nk_charset_mode_t get_mode(VALUE mode) {
   return (nk_charset_mode_t)m;
 }
 
+// A position in `bytes`, at most its length.
+static size_t get_position(VALUE bytes, VALUE pos) {
+  size_t p = NUM2SIZET(pos);
+  if (p > BYTES_LEN(bytes)) {
+    rb_raise(rb_eArgError, "position out of range");
+  }
+  return p;
+}
+
+// A capacity of an output String (`rb_str_buf_new` takes a `long`).
+static size_t check_capacity(size_t capacity) {
+  if (capacity >= (size_t)LONG_MAX) {
+    rb_raise(rb_eArgError, "invalid capacity");
+  }
+  return capacity;
+}
+
 // ----------------------------------------------------------------------------
 // Class methods
 // ----------------------------------------------------------------------------
@@ -105,6 +122,12 @@ static VALUE encoding_s_prop_name_lookup(VALUE self, VALUE name) {
     return rb_ary_new_from_args(2, ID2SYM(rb_intern("char")), UINT2NUM(prop.char_prop));
   }
   return rb_ary_new_from_args(2, ID2SYM(rb_intern("string")), UINT2NUM(prop.string_prop));
+}
+
+// Whether the code point `code` is uppercase or titlecase in the version
+// `unicode_version` of Unicode (`nk_unicode_is_upper_or_titlecase`).
+static VALUE encoding_s_unicode_upper_or_titlecase_p(VALUE self, VALUE code, VALUE unicode_version) {
+  return NK_RBOOL(nk_unicode_is_upper_or_titlecase(NUM2UINT(code), NUM2UINT(unicode_version)));
 }
 
 static VALUE encoding_s_scheme_info(VALUE self, VALUE scheme) {
@@ -241,6 +264,12 @@ static VALUE encoding_prop_kind(VALUE self, VALUE char_prop, VALUE mode) {
 
 static VALUE encoding_has(VALUE self, VALUE code, VALUE char_prop, VALUE mode) {
   return NK_RBOOL(nk_encoding_has(naraku_encoding_get(self), get_mode(mode), NUM2UINT(code), NUM2UINT(char_prop)));
+}
+
+// Whether `code` begins a constant name of Ruby (`nk_encoding_starts_constant`).
+static VALUE encoding_starts_constant_p(VALUE self, VALUE code, VALUE mode, VALUE unicode_version) {
+  nk_charset_mode_t m = get_mode(mode);
+  return NK_RBOOL(nk_encoding_starts_constant(naraku_encoding_get(self), m, NUM2UINT(code), NUM2UINT(unicode_version)));
 }
 
 // The ranges of static and derived properties (with a cache for the call).
@@ -405,12 +434,18 @@ static VALUE encoding_char_name_lookup(VALUE self, VALUE name, VALUE mode) {
   if (err != NK_SUCCESS) {
     naraku_raise_error(err);
   }
-  VALUE codes = rb_ary_new_capa((long)char_name.string[0]);
-  for (uint32_t i = 1; i <= char_name.string[0]; i++) {
-    rb_ary_push(codes, UINT2NUM(char_name.string[i]));
-  }
+  // The codes are the one string of `nk_char_name_strings`.
+  nk_strings_t strings = nk_char_name_strings(&char_name);
+  VALUE codes = codes_to_array(&strings.data[1], strings.data[0]);
   VALUE kind = ID2SYM(rb_intern(char_name.kind == NK_CHAR_NAME_CHAR ? "char" : "sequence"));
   return rb_ary_new_from_args(2, kind, codes);
+}
+
+// How the charset has a property of strings, as the value of `nk_prop_kind_t`
+// (`nk_encoding_string_prop_kind`).
+static VALUE encoding_string_prop_kind(VALUE self, VALUE string_prop, VALUE mode) {
+  nk_charset_mode_t m = get_mode(mode);
+  return INT2FIX(nk_encoding_string_prop_kind(naraku_encoding_get(self), m, NUM2UINT(string_prop)));
 }
 
 // Returns the strings of a property of strings (static or built, with a cache
@@ -458,6 +493,100 @@ static VALUE encoding_grapheme_boundaries(VALUE self, VALUE bytes, VALUE mode) {
   return ary;
 }
 
+// The number of the grapheme clusters of the whole text `bytes`
+// (`nk_encoding_grapheme_count`).
+static VALUE encoding_grapheme_count(VALUE self, VALUE bytes, VALUE mode) {
+  StringValue(bytes);
+  nk_charset_mode_t m = get_mode(mode);
+  return SIZET2NUM(nk_encoding_grapheme_count(naraku_encoding_get(self), m, BYTES_PTR(bytes), BYTES_LEN(bytes)));
+}
+
+// The questions about the boundaries of the grapheme clusters at a position
+// of the text `bytes` ask without a cache (`cache` is NULL): a cache
+// (`nk_grapheme_cache_t`) gives the same answers, and is for a host that asks
+// about many positions of one text.
+
+// Whether `pos` is a boundary (`nk_encoding_grapheme_is_boundary`).
+static VALUE encoding_grapheme_is_boundary(VALUE self, VALUE bytes, VALUE pos, VALUE mode) {
+  StringValue(bytes);
+  nk_charset_mode_t m = get_mode(mode);
+  size_t p = get_position(bytes, pos);
+  return NK_RBOOL(
+    nk_encoding_grapheme_is_boundary(naraku_encoding_get(self), m, BYTES_PTR(bytes), BYTES_LEN(bytes), p, NULL)
+  );
+}
+
+// The first boundary after `pos` (`nk_encoding_grapheme_next_boundary`; the
+// length of `bytes` when `pos` is it or more).
+static VALUE encoding_grapheme_next_boundary(VALUE self, VALUE bytes, VALUE pos, VALUE mode) {
+  StringValue(bytes);
+  nk_charset_mode_t m = get_mode(mode);
+  size_t p = NUM2SIZET(pos);
+  return SIZET2NUM(
+    nk_encoding_grapheme_next_boundary(naraku_encoding_get(self), m, BYTES_PTR(bytes), BYTES_LEN(bytes), p, NULL)
+  );
+}
+
+// The last boundary before `pos` (`nk_encoding_grapheme_prev_boundary`).
+static VALUE encoding_grapheme_prev_boundary(VALUE self, VALUE bytes, VALUE pos, VALUE mode) {
+  StringValue(bytes);
+  nk_charset_mode_t m = get_mode(mode);
+  size_t p = get_position(bytes, pos);
+  return SIZET2NUM(
+    nk_encoding_grapheme_prev_boundary(naraku_encoding_get(self), m, BYTES_PTR(bytes), BYTES_LEN(bytes), p, NULL)
+  );
+}
+
+// ----------------------------------------------------------------------------
+// Unicode normalization
+// ----------------------------------------------------------------------------
+
+// Returns `[read, written_bytes, error, modified, no_room]` of one call of
+// `nk_encoding_normalize`. `cap` is the capacity of the output, or `nil` for
+// the bound of `nk_encoding_normalize_bound`, which is enough for the whole
+// input.
+static VALUE encoding_normalize(VALUE self, VALUE form, VALUE bytes, VALUE cap, VALUE mode) {
+  StringValue(bytes);
+  const nk_encoding_t* enc = naraku_encoding_get(self);
+  nk_charset_mode_t m = get_mode(mode);
+  nk_normalization_form_t f = (nk_normalization_form_t)NUM2INT(form);
+  size_t capacity = check_capacity(NIL_P(cap) ? nk_encoding_normalize_bound(enc, f, BYTES_LEN(bytes)) : NUM2SIZET(cap));
+  VALUE out = rb_str_buf_new((long)(capacity > 0 ? capacity : 1));
+  nk_normalize_t r =
+    nk_encoding_normalize(enc, m, f, BYTES_PTR(bytes), BYTES_LEN(bytes), (uint8_t*)RSTRING_PTR(out), capacity);
+  rb_str_set_len(out, (long)r.written);
+  return rb_ary_new_from_args(5, SIZET2NUM(r.read), out, INT2NUM(r.error), NK_RBOOL(r.modified), NK_RBOOL(r.no_room));
+}
+
+// Whether `bytes` is in the normalization form (`nk_encoding_is_normalized`).
+static VALUE encoding_is_normalized(VALUE self, VALUE form, VALUE bytes, VALUE mode) {
+  StringValue(bytes);
+  nk_charset_mode_t m = get_mode(mode);
+  nk_normalization_form_t f = (nk_normalization_form_t)NUM2INT(form);
+  bool normalized;
+  nk_error_t err =
+    nk_encoding_is_normalized(naraku_encoding_get(self), m, f, BYTES_PTR(bytes), BYTES_LEN(bytes), &normalized);
+  if (err != NK_SUCCESS) {
+    naraku_raise_error(err);
+  }
+  return NK_RBOOL(normalized);
+}
+
+// The length of the text before the first piece that the normalization
+// changes (`nk_encoding_normalized_span`).
+static VALUE encoding_normalized_span(VALUE self, VALUE form, VALUE bytes, VALUE mode) {
+  StringValue(bytes);
+  nk_charset_mode_t m = get_mode(mode);
+  nk_normalization_form_t f = (nk_normalization_form_t)NUM2INT(form);
+  size_t span;
+  nk_error_t err =
+    nk_encoding_normalized_span(naraku_encoding_get(self), m, f, BYTES_PTR(bytes), BYTES_LEN(bytes), &span);
+  if (err != NK_SUCCESS) {
+    naraku_raise_error(err);
+  }
+  return SIZET2NUM(span);
+}
+
 // ----------------------------------------------------------------------------
 // `Naraku::Encoding::HeadCache`
 // ----------------------------------------------------------------------------
@@ -502,6 +631,12 @@ void Init_naraku_encoding(void) {
   rb_define_singleton_method(naraku_cEncoding, "prop_lookup", encoding_s_prop_lookup, 1);
   rb_define_singleton_method(naraku_cEncoding, "prop_name_lookup", encoding_s_prop_name_lookup, 1);
   rb_define_singleton_method(naraku_cEncoding, "_scheme_info", encoding_s_scheme_info, 1);
+  rb_define_singleton_method(
+    naraku_cEncoding,
+    "_unicode_upper_or_titlecase?",
+    encoding_s_unicode_upper_or_titlecase_p,
+    2
+  );
 
   rb_define_method(naraku_cEncoding, "_scheme", encoding_scheme, 0);
   rb_define_method(naraku_cEncoding, "_next_char", encoding_next_char, 1);
@@ -521,11 +656,20 @@ void Init_naraku_encoding(void) {
 
   rb_define_method(naraku_cEncoding, "_prop_kind", encoding_prop_kind, 2);
   rb_define_method(naraku_cEncoding, "_has?", encoding_has, 3);
+  rb_define_method(naraku_cEncoding, "_starts_constant?", encoding_starts_constant_p, 3);
   rb_define_method(naraku_cEncoding, "_prop_ranges", encoding_prop_ranges, 2);
   rb_define_method(naraku_cEncoding, "_fold", encoding_fold, 3);
   rb_define_method(naraku_cEncoding, "_unfold", encoding_unfold, 4);
   rb_define_method(naraku_cEncoding, "_fold_classes", encoding_fold_classes, 2);
+  rb_define_method(naraku_cEncoding, "_normalize", encoding_normalize, 4);
+  rb_define_method(naraku_cEncoding, "_normalized?", encoding_is_normalized, 3);
+  rb_define_method(naraku_cEncoding, "_normalized_span", encoding_normalized_span, 3);
   rb_define_method(naraku_cEncoding, "_grapheme_boundaries", encoding_grapheme_boundaries, 2);
+  rb_define_method(naraku_cEncoding, "_grapheme_count", encoding_grapheme_count, 2);
+  rb_define_method(naraku_cEncoding, "_grapheme_boundary?", encoding_grapheme_is_boundary, 3);
+  rb_define_method(naraku_cEncoding, "_grapheme_next_boundary", encoding_grapheme_next_boundary, 3);
+  rb_define_method(naraku_cEncoding, "_grapheme_prev_boundary", encoding_grapheme_prev_boundary, 3);
+  rb_define_method(naraku_cEncoding, "_string_prop_kind", encoding_string_prop_kind, 2);
   rb_define_method(naraku_cEncoding, "_string_prop_strings", encoding_string_prop_strings, 2);
   rb_define_method(naraku_cEncoding, "_char_name_lookup", encoding_char_name_lookup, 2);
   rb_define_method(naraku_cEncoding, "single_byte_char?", encoding_single_byte_char_p, 1);
@@ -534,6 +678,8 @@ void Init_naraku_encoding(void) {
   rb_define_const(naraku_cEncoding, "SCHEME_COUNT", INT2FIX(NK_SCHEME_COUNT));
   rb_define_const(naraku_cEncoding, "MAX_CHAR_LEN", INT2FIX(NK_SCHEME_MAX_CHAR_LEN));
   rb_define_const(naraku_cEncoding, "MAX_FOLD_LEN", INT2FIX(NK_MAX_FOLD_LEN));
+  rb_define_const(naraku_cEncoding, "UNICODE_VERSION", UINT2NUM(NK_UNICODE_VERSION));
+  rb_define_const(naraku_cEncoding, "UNICODE_OLDEST_VERSION", UINT2NUM(NK_UNICODE_OLDEST_VERSION));
   rb_define_const(naraku_cEncoding, "FLAG_ASCII_COMPATIBLE", INT2FIX(NK_SCHEME_FLAG_ASCII_COMPATIBLE));
   rb_define_const(naraku_cEncoding, "FLAG_UNICODE_CODES", INT2FIX(NK_SCHEME_FLAG_UNICODE_CODES));
   rb_define_const(naraku_cEncoding, "FLAG_FIXED_WIDTH", INT2FIX(NK_SCHEME_FLAG_FIXED_WIDTH));

@@ -29,6 +29,19 @@ module Naraku
       prop.is_a?(String) ? prop_lookup(prop) : prop
     end
 
+    # Whether the code point `code` is uppercase or titlecase (it has the
+    # Uppercase property, or the general category Lt) in the version
+    # `unicode_version` of Unicode (`nk_unicode_is_upper_or_titlecase`):
+    # `true` or `false`. `unicode_version` is `(major << 16) | (minor << 8) |
+    # update`, `UNICODE_VERSION` by default; a version older than
+    # `UNICODE_OLDEST_VERSION` is answered as `UNICODE_OLDEST_VERSION`, and a
+    # newer one than `UNICODE_VERSION` as `UNICODE_VERSION`.
+    def self.unicode_upper_or_titlecase?(code, unicode_version: UNICODE_VERSION)
+      _unicode_upper_or_titlecase?(code, unicode_version)
+    end
+
+    private_class_method :_unicode_upper_or_titlecase?
+
     def scheme
       SCHEMES[_scheme]
     end
@@ -102,6 +115,15 @@ module Naraku
       _has?(code, Encoding.char_prop(prop), MODES.fetch(mode))
     end
 
+    # Whether the code `code` begins a constant name of Ruby with the charset
+    # of `mode` (`nk_encoding_starts_constant`): `true` or `false`. With the
+    # Unicode charset, an uppercase or titlecase letter in the version
+    # `unicode_version` of Unicode (as `Encoding.unicode_upper_or_titlecase?`);
+    # the other charsets do not use `unicode_version`.
+    def starts_constant?(code, mode: :compat, unicode_version: UNICODE_VERSION)
+      _starts_constant?(code, MODES.fetch(mode), unicode_version)
+    end
+
     def prop_ranges(prop, mode: :compat)
       _prop_ranges(Encoding.char_prop(prop), MODES.fetch(mode))
     end
@@ -111,6 +133,15 @@ module Naraku
     # `[:sequence, codes]` for a named character sequence.
     def char_name_lookup(name, mode: :compat)
       _char_name_lookup(name, MODES.fetch(mode))
+    end
+
+    # How the charset of `mode` has the property of strings `string_prop` (a
+    # number, as `Encoding.prop_name_lookup` gives it): one of `PROP_KINDS`
+    # (`nk_encoding_string_prop_kind`). `:static` and `:derived` ones have
+    # their strings (`string_prop_strings`); `:unsupported` also for a number
+    # that is not a property of strings.
+    def string_prop_kind(string_prop, mode: :compat)
+      PROP_KINDS[_string_prop_kind(string_prop, MODES.fetch(mode))]
     end
 
     # The strings of the property of strings `string_prop` (a number, as the
@@ -123,6 +154,43 @@ module Naraku
     # to `bytes.bytesize`.
     def grapheme_boundaries(bytes, mode: :compat)
       _grapheme_boundaries(bytes, MODES.fetch(mode))
+    end
+
+    # The number of the grapheme clusters of the whole text `bytes` with the
+    # charset of `mode` (`nk_encoding_grapheme_count`): an Integer, one less
+    # than the size of `grapheme_boundaries`.
+    def grapheme_count(bytes, mode: :compat)
+      _grapheme_count(bytes, MODES.fetch(mode))
+    end
+
+    # The methods below ask about a position `pos` (a byte offset) of the whole
+    # text `bytes`, one question per call, without a cache: a cache
+    # (`nk_grapheme_cache_t`, `nk_grapheme_cache_init`) gives the same answers,
+    # and is for a host that asks about many positions of one text.
+
+    # Whether the position `pos` (0 to `bytes.bytesize`) of the text `bytes` is
+    # a boundary of the grapheme clusters with the charset of `mode`
+    # (`nk_encoding_grapheme_is_boundary`): `true` or `false`. Raises
+    # `ArgumentError` for a position out of the text.
+    def grapheme_boundary?(bytes, pos, mode: :compat)
+      _grapheme_boundary?(bytes, pos, MODES.fetch(mode))
+    end
+
+    # The first boundary of the grapheme clusters of the text `bytes` after the
+    # position `pos`, with the charset of `mode`
+    # (`nk_encoding_grapheme_next_boundary`): the end of the cluster at `pos`
+    # when `pos` is a boundary, and `bytes.bytesize` when `pos` is it or more.
+    def grapheme_next_boundary(bytes, pos, mode: :compat)
+      _grapheme_next_boundary(bytes, pos, MODES.fetch(mode))
+    end
+
+    # The last boundary of the grapheme clusters of the text `bytes` before the
+    # position `pos` (0 to `bytes.bytesize`), with the charset of `mode`
+    # (`nk_encoding_grapheme_prev_boundary`): the head of the cluster that has
+    # the character before `pos`, and 0 when `pos` is 0. Raises
+    # `ArgumentError` for a position out of the text.
+    def grapheme_prev_boundary(bytes, pos, mode: :compat)
+      _grapheme_prev_boundary(bytes, pos, MODES.fetch(mode))
     end
 
     def fold(code, case_fold = CaseFold::DEFAULT, mode: :compat)
@@ -165,11 +233,50 @@ module Naraku
       _case_map_code(CASE_MAP_OPS.fetch(op), Encoding.case_map_locale(options), code, MODES.fetch(mode))
     end
 
+    # The normalization forms of Unicode (`nk_normalization_form_t`).
+    NORMALIZATION_FORMS = { nfc: 0, nfd: 1, nfkc: 2, nfkd: 3 }.freeze
+
+    # Normalizes `bytes` to the normalization form `form` (a key of
+    # `NORMALIZATION_FORMS`) with the charset of `mode`, by one call of
+    # `nk_encoding_normalize`. Returns `[read, written_bytes, error, modified,
+    # no_room]`: the number of the bytes read, the bytes written (an
+    # ASCII-8BIT String), the code of the error (`Naraku::ErrorCode`, 0 for
+    # none; e.g. `INVALID_BYTE_SEQUENCE` at `read`, or `UNSUPPORTED_ENCODING`
+    # for an encoding without the normalization in the mode), whether some
+    # character was changed, and whether the first piece did not fit in the
+    # output. `cap` is the capacity of the output; `nil` (the default) takes
+    # the bound of `nk_encoding_normalize_bound` for the input, which is enough
+    # for the whole input.
+    def normalize(form, bytes, cap: nil, mode: :compat)
+      _normalize(NORMALIZATION_FORMS.fetch(form), bytes, cap, MODES.fetch(mode))
+    end
+
+    # Whether `bytes` is in the normalization form `form` (a key of
+    # `NORMALIZATION_FORMS`) with the charset of `mode`, that is, `normalize`
+    # leaves it as it is (`nk_encoding_is_normalized`): `true` or `false`.
+    # Raises `Naraku::Error` for the errors of `normalize` (also for an invalid
+    # character after a piece that is not normalized).
+    def normalized?(form, bytes, mode: :compat)
+      _normalized?(NORMALIZATION_FORMS.fetch(form), bytes, MODES.fetch(mode))
+    end
+
+    # The length of the text `bytes` before the first piece that the
+    # normalization to `form` (a key of `NORMALIZATION_FORMS`) with the charset
+    # of `mode` changes, or `bytes.bytesize` when it changes none
+    # (`nk_encoding_normalized_span`): an Integer. It reads `bytes` only up to
+    # the end of that piece. Raises `Naraku::Error` for the errors of
+    # `normalize` there.
+    def normalized_span(form, bytes, mode: :compat)
+      _normalized_span(NORMALIZATION_FORMS.fetch(form), bytes, MODES.fetch(mode))
+    end
+
     def inspect
       "#<Naraku::Encoding #{name}>"
     end
 
-    private :_scheme, :_next_char, :_scan, :_encode, :_prop_kind, :_has?,
-            :_prop_ranges, :_fold, :_unfold, :_fold_classes, :_case_map, :_case_map_code, :_case_map_bound
+    private :_scheme, :_next_char, :_scan, :_encode, :_prop_kind, :_has?, :_starts_constant?,
+            :_prop_ranges, :_fold, :_unfold, :_fold_classes, :_case_map, :_case_map_code, :_case_map_bound,
+            :_normalize, :_normalized?, :_normalized_span, :_char_name_lookup, :_string_prop_kind, :_string_prop_strings,
+            :_grapheme_boundaries, :_grapheme_count, :_grapheme_boundary?, :_grapheme_next_boundary, :_grapheme_prev_boundary
   end
 end
