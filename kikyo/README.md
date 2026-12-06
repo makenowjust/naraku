@@ -185,8 +185,7 @@ it calls).
 
 `raise PatternError.new(C::ERR_NAME, offset, length)` is
 `return ink_compiler_error(compiler, NK_ERR_NAME, offset, length);`, which
-keeps the span in the compiler; `raise FunctionError.new(err)` returns the
-error code that a function of the C API returned (`return err;`); `raise
+keeps the span in the compiler; `raise
 Unsupported` of an exception class of the translated files returns its code
 (see [Exception classes](#exception-classes)); any other `raise` is a bug of
 Naraku, and returns `NK_ERR_INTERNAL_ERROR`.
@@ -506,11 +505,10 @@ outputs (`out_*`):
   checks them, below). Another `const T*` and its length are an Array;
 - a `size_t cap` right after an output is its capacity, an argument.
 
-Its results are the returned value (but `void`) and then the outputs: a call
-of one result is a value, and one of more is assigned to locals, `err, prop =
-Internal.lookup_prop_name(enc, mode, class_sets, string_escapes, name)` (`_`
-for a result that is not kept), each in C directly. An output is a variable
-of the call:
+Its results are the returned value (but `void` and `nk_error_t`) and then
+the outputs: a call of one result is a value, and one of more is assigned to
+locals, `encoded, bytes = C.scheme_encode(scheme, code, 4)` (`_` for a result
+that is not kept), each in C directly. An output is a variable of the call:
 
 - an output of a capacity is an Array (a String, of bytes) of it in the
   arena, which has as many elements as the total, if not more: the returned
@@ -524,11 +522,51 @@ of the call:
 - `nk_ranges_t` and `nk_strings_t` are converted into their Arrays; another
   output is a value of C.
 
-The outputs of a function that returns `nk_error_t` are read only for
-`NK_SUCCESS` (in Ruby they are `nil` for another code, which the methods do
-not read). A call that makes an Array may fail, as a method that makes one.
-`raise FunctionError.new(err)` returns the error code `err` (`C::error_t`),
-which the function of the method returns as its error.
+A function that returns `nk_error_t` raises `Naraku::C::Error` in Ruby for a
+code but `NK_SUCCESS`. Its call may fail, as one that makes an Array: the
+function of the method returns its error, before the outputs are read (then
+converted, which may fail too):
+
+```c
+nk_ranges_t ranges = {0};
+err = nk_encoding_prop_ranges_cached(enc, NK_CHARSET_COMPAT, prop, cache, &ranges);
+if (err != NK_SUCCESS) {
+  return err;
+}
+err = ink_range_array_of_ranges(compiler, ranges, out_result);
+```
+
+A method may end with `rescue C::Error` or `rescue C::Error => e` (written
+`C::Error` or `Naraku::C::Error`, as Ruby finds the constant from the
+module of the method; one class, without `else` and `ensure`). The rescue
+takes the call of the first statement of the body that calls such a function
+as `x = C.f(...)`, `a, b = C.f(...)`, `C.f(...)`, or the value of the method.
+Any error that the function returns runs the statements of the rescue, which
+end the method (a method of `void` returns after them), and `e.code` is the
+code (`C::error_t`):
+
+```ruby
+def prop(enc, name, offset)
+  Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, false, name)
+rescue C::Error => e
+  raise PatternError.new(e.code, offset, name.bytesize)
+end
+```
+
+```c
+err = ink_lookup_prop_name(enc, NK_CHARSET_COMPAT, true, false, &name_buf, out_result);
+if (err != NK_SUCCESS) {
+  nk_error_t e = err;
+  return ink_compiler_error(compiler, e, offset, name->len);
+}
+return NK_SUCCESS;
+```
+
+The error of an allocation of Kikyo around the call (an output converted, the
+array of a capacity) is not rescued, and passes up. The other statements
+before `rescue` do not raise `Naraku::C::Error` (they call no other such
+function, nor a method that calls one without rescuing it), which in C would
+pass up where Ruby rescues it.
 
 ## Integers
 
@@ -628,9 +666,9 @@ takes no block.
 | `s << v`, `s.add(v)`, `s.merge(a)` (a Set) | `ink_T_set_add`, of each element of `a` for `merge` |
 | `a.sort_by! { \|x\| key }`, `a.sort_by!(&:name)` | `ink_T_array_sort` (`ink_compiler_sort`), with the function of the block (below) |
 | `raise PatternError.new(code, offset, length)` | `return ink_compiler_error(...)` |
-| `raise FunctionError.new(err)` | `return err;` |
 | `a, b = C.f(...)` (the results of a call of the C API; `_` for one that is not kept) | the call, with the locals as its outputs (see [The C API](#the-c-api)) |
 | `raise Unsupported`, `raise Unsupported, 'message'` (an exception class) | `return INK_AUTOMATON_UNSUPPORTED;` (see [Exception classes](#exception-classes)) |
+| `rescue C::Error => e` at the end of a method | an `if` on the error of the call of the C API of its body (see [The C API](#the-c-api)) |
 | `rescue Unsupported` (exception classes) at the end of a method | a function of the statements before `rescue`, and an `if` on its error for each clause |
 | a call of a translated method | the call, with its error returned if it may fail (and its value, if it gives one that is not used, in a temporary) |
 
@@ -714,7 +752,7 @@ and an array of the results), `bsearch_index` without `||`, `h[k]` of a Hash
 without `||=`, the loops on a Set, a Hash literal with entries,
 the methods of a String but those above, `nil` but that of `T?`, a field of a
 union not narrowed to its class, Ranges but those of `nk_ranges_t`, `rescue`
-but that of the exception classes above, `ensure` (a method restores what it
+but those of `Naraku::C::Error` and of the exception classes above, `ensure` (a method restores what it
 changed after it calls a method that rescues the exceptions), `&.`, splats,
 optional parameters, keywords, `byteslice` but as an argument of the C API, the
 numbered parameters (`_1`; `it` is in the subset), `begin ... end while`, and
