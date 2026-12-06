@@ -2,7 +2,7 @@
 
 # Naraku
 
-A module, defined in `ext/naraku/encoding.c`, `ext/naraku/naraku.c` and `lib/naraku.rb`.
+A module, defined in `ext/naraku/encoding.c` and `lib/naraku.rb`.
 
 Naraku, the regular expression engine, as a CRuby extension (the entry
 point of the tests in Ruby): the parser of the patterns
@@ -107,7 +107,7 @@ Symbol: `:success` (0), `:resource`, `:internal`, `:api_misuse`, `:pattern`,
 `:limit` or `:input` ([`nk_error_category`](../c/naraku/error.md#nk_error_category), whose [`nk_error_category_t`](../c/naraku/error.md#nk_error_category_t) it
 names without `NK_ERROR_CATEGORY_`).
 
-Defined in `ext/naraku/naraku.c` (`naraku_s_error_category`). Calls [`nk_error_category`](../c/naraku/error.md#nk_error_category).
+Defined in `lib/naraku.rb`. Calls [`nk_error_category`](../c/naraku/error.md#nk_error_category) (through [`Naraku::C.error_category`](Naraku/C.md#error_category)).
 
 ### `.error_message`
 
@@ -117,7 +117,7 @@ error_message(err) -> string or nil
 
 The message of the error of the code `err` ([`nk_error_message`](../c/naraku/error.md#nk_error_message)).
 
-Defined in `ext/naraku/naraku.c` (`naraku_s_error_message`). Calls [`nk_error_message`](../c/naraku/error.md#nk_error_message).
+Defined in `lib/naraku.rb`. Calls [`nk_error_message`](../c/naraku/error.md#nk_error_message) (through [`Naraku::C.error_message`](Naraku/C.md#error_message)).
 
 ### `.warning_message`
 
@@ -127,5 +127,5 @@ warning_message(warning) -> string or nil
 
 The message of the warning of the code `warning` ([`nk_warning_message`](../c/naraku/error.md#nk_warning_message)).
 
-Defined in `ext/naraku/naraku.c` (`naraku_s_warning_message`). Calls [`nk_warning_message`](../c/naraku/error.md#nk_warning_message).
+Defined in `lib/naraku.rb`. Calls [`nk_warning_message`](../c/naraku/error.md#nk_warning_message) (through [`Naraku::C.warning_message`](Naraku/C.md#warning_message)).
 

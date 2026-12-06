@@ -1812,7 +1812,9 @@ class ParserTest < Minitest::Test
       node = parse(pattern, encoding: sjis, **options)
       node = node[:children].last if node[:type] == :concat
       node = node[:child] if node[:type] == :group
-      Naraku::Parser._lookup_prop_name(sjis, node[:name], node[:charset_mode] == :consistent, false, false) >= 0
+      mode = Naraku::Encoding::MODES.fetch(node[:charset_mode])
+      err, = Naraku::Internal.lookup_prop_name(sjis, mode, false, false, node[:name])
+      err == Naraku::C::SUCCESS
     end
     assert allowed.call('(*unicode_consistent)\\p{Lu}')
     assert allowed.call('(?:(*unicode_consistent)\\p{Hiragana})')

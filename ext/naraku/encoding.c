@@ -26,18 +26,6 @@ const nk_encoding_t* naraku_encoding_get(VALUE obj) {
   return (const nk_encoding_t*)rb_check_typeddata(obj, &encoding_type);
 }
 
-// The encoding for prism of the same name as `enc`, or `NULL` (for the
-// methods of `Naraku::Parser` in C).
-const nk_prism_encoding_t* naraku_prism_encoding_of(const nk_encoding_t* enc) {
-#define PRISM_ENCODING_OF(name)       \
-  if (enc == &nk_encoding_##name) {   \
-    return &nk_prism_encoding_##name; \
-  }
-  NK_PRISM_ENCODING_NAMES(PRISM_ENCODING_OF)
-#undef PRISM_ENCODING_OF
-  return NULL;
-}
-
 // ----------------------------------------------------------------------------
 // `Naraku::C::PropCache`: an `nk_prop_cache_t`
 // ----------------------------------------------------------------------------

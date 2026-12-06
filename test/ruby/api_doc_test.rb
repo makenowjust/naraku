@@ -94,19 +94,19 @@ class ApiDocTest < Minitest::Test
   end
 
   # For example, a private method, a method out of the documentation
-  # (`:nodoc:`), a method of the extension that a method of `lib/` wraps (a
-  # public one), and a private class method.
+  # (`:nodoc:`), a private class method, and a module out of the
+  # documentation.
   def test_examples_of_hidden_methods
     assert_includes Naraku::Encoding.private_instance_methods(false), :c_scheme
     refute_includes documented(Naraku::Encoding).instance_methods.map(&:name), 'c_scheme'
     assert_includes Naraku::Encoding.public_instance_methods(false), :prism_encoding
     refute_includes documented(Naraku::Encoding).instance_methods.map(&:name), 'prism_encoding'
-    assert_includes Naraku::Parser.singleton_class.public_instance_methods(false), :_lookup_prop_name
-    refute_includes documented(Naraku::Parser).class_methods.map(&:name), '_lookup_prop_name'
     assert_includes Naraku::ParseError.private_instance_methods(false), :build_message
     refute_includes documented(Naraku::ParseError).instance_methods.map(&:name), 'build_message'
-    assert_includes Naraku::Parser.singleton_class.private_instance_methods(false), :_new
+    assert_includes Naraku::Parser.singleton_class.private_instance_methods(false), :names_of
     assert_equal %w[new], documented(Naraku::Parser).class_methods.map(&:name)
+    assert_includes Naraku.constants, :Internal
+    refute_includes MODULES, Naraku::Internal
   end
 
   # The signature of a method written from its definition is the one of the

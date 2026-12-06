@@ -9,37 +9,19 @@
 
 #define NK_RBOOL(x) ((x) ? Qtrue : Qfalse)
 
-extern VALUE rb_mNaraku;
-extern VALUE rb_eNarakuError;
-extern VALUE rb_eNarakuParseError;
-
-NORETURN(void naraku_raise_error(nk_error_t err));
-
-const nk_encoding_t* naraku_encoding_get(VALUE obj);
-
-// The encoding for prism of the same name as `enc`, or `NULL`.
-const nk_prism_encoding_t* naraku_prism_encoding_of(const nk_encoding_t* enc);
-
-// The case folding of `{mode:, locale:}` (the values of `nk_case_fold_mode_t`
-// and `nk_case_fold_locale_t`), as `Naraku::CaseFold#to_ext` gives it.
-nk_case_fold_t naraku_case_fold_get(VALUE value);
-
-// The case folding as a `Naraku::CaseFold`.
-VALUE naraku_case_fold_new(nk_case_fold_t case_fold);
-
-void Init_naraku_encoding(void);
-void Init_naraku_parser(void);
-
 // ============================================================================
 //
 // `Naraku::C`: what its files share.
 //
 // A file is of a header of the C API (scheme.c of `naraku/scheme.h`), and
 // defines the functions and the constants of `Naraku::C` of the header, and
-// the classes of the data of C that the header declares.
+// the classes of the data of C that the header declares. The classes of the
+// API (`Naraku::Encoding`, `Naraku::Parser` and the others) have no methods
+// here: they are defined in Ruby (`lib/`), by the functions of `Naraku::C`.
 //
 // ============================================================================
 
+void Init_naraku_encoding(void);
 void Init_naraku_error(void);
 void Init_naraku_limits(void);
 void Init_naraku_match_options(void);
@@ -88,6 +70,9 @@ VALUE naraku_c_field(VALUE hash, VALUE key, const char* name);
 // `nk_case_fold_t`.
 nk_case_fold_t naraku_c_case_fold_get(VALUE value);
 VALUE naraku_c_case_fold_new(nk_case_fold_t case_fold);
+
+// The `nk_encoding_t` of a `Naraku::Encoding` (encoding.c).
+const nk_encoding_t* naraku_encoding_get(VALUE obj);
 
 // `nk_prop_name_t` (encoding.c).
 VALUE naraku_c_prop_name_new(const nk_prop_name_t* prop);

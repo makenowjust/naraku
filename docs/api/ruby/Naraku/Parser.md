@@ -2,7 +2,7 @@
 
 # Naraku::Parser
 
-A class, defined in `ext/naraku/parser.c` and `lib/naraku/parser.rb`.
+A class, defined in `ext/naraku/syntax.c` and `lib/naraku/parser.rb`.
 
 A parser of a pattern ([`nk_parser_t`](../../c/naraku/syntax.md#nk_parser_t)). `Naraku::Parser.new` takes the
 pattern, its encoding and the options of parsing, and one of these parses
@@ -23,51 +23,51 @@ attributes).
 
 ### `DEFAULT_MAX_INTERVAL_BOUND`
 
-```c
-rb_define_const(naraku_cParser, "DEFAULT_MAX_INTERVAL_BOUND", UINT2NUM(NK_DEFAULT_MAX_INTERVAL_BOUND));
+```ruby
+DEFAULT_MAX_INTERVAL_BOUND = C::DEFAULT_MAX_INTERVAL_BOUND
 ```
 
 The default limit of the largest number in an interval (e.g., `a{n,m}`)
 ([`NK_DEFAULT_MAX_INTERVAL_BOUND`](../../c/naraku/limits.md#nk_default_)), the default of the option
 `max_interval_bound_limit` of `Naraku::Parser.new`.
 
-Defined in `ext/naraku/parser.c`, from [`NK_DEFAULT_MAX_INTERVAL_BOUND`](../../c/naraku/limits.md#nk_default_).
+Defined in `lib/naraku/parser.rb`.
 
 ### `DEFAULT_MAX_NFA_SIZE`
 
-```c
-rb_define_const(naraku_cParser, "DEFAULT_MAX_NFA_SIZE", SIZET2NUM(NK_DEFAULT_MAX_NFA_SIZE));
+```ruby
+DEFAULT_MAX_NFA_SIZE = C::DEFAULT_MAX_NFA_SIZE
 ```
 
 The default limit of the memory of the NFA of a pattern, in bytes
 ([`NK_DEFAULT_MAX_NFA_SIZE`](../../c/naraku/limits.md#nk_default_)), the default of the option
 `max_nfa_size_limit` of `Naraku::Parser.new`.
 
-Defined in `ext/naraku/parser.c`, from [`NK_DEFAULT_MAX_NFA_SIZE`](../../c/naraku/limits.md#nk_default_).
+Defined in `lib/naraku/parser.rb`.
 
 ### `DEFAULT_MAX_PARSE_ARENA_SIZE`
 
-```c
-rb_define_const(naraku_cParser, "DEFAULT_MAX_PARSE_ARENA_SIZE", SIZET2NUM(NK_DEFAULT_MAX_PARSE_ARENA_SIZE));
+```ruby
+DEFAULT_MAX_PARSE_ARENA_SIZE = C::DEFAULT_MAX_PARSE_ARENA_SIZE
 ```
 
 The default limit of the memory for the tree, in bytes
 ([`NK_DEFAULT_MAX_PARSE_ARENA_SIZE`](../../c/naraku/limits.md#nk_default_)), the default of the option
 `max_parse_arena_size_limit` of `Naraku::Parser.new`.
 
-Defined in `ext/naraku/parser.c`, from [`NK_DEFAULT_MAX_PARSE_ARENA_SIZE`](../../c/naraku/limits.md#nk_default_).
+Defined in `lib/naraku/parser.rb`.
 
 ### `DEFAULT_MAX_PARSE_DEPTH`
 
-```c
-rb_define_const(naraku_cParser, "DEFAULT_MAX_PARSE_DEPTH", UINT2NUM(NK_DEFAULT_MAX_PARSE_DEPTH));
+```ruby
+DEFAULT_MAX_PARSE_DEPTH = C::DEFAULT_MAX_PARSE_DEPTH
 ```
 
 The default limit of the deepest nesting of groups and character classes
 ([`NK_DEFAULT_MAX_PARSE_DEPTH`](../../c/naraku/limits.md#nk_default_)), the default of the option
 `max_parse_depth_limit` of `Naraku::Parser.new`.
 
-Defined in `ext/naraku/parser.c`, from [`NK_DEFAULT_MAX_PARSE_DEPTH`](../../c/naraku/limits.md#nk_default_).
+Defined in `lib/naraku/parser.rb`.
 
 ## Class methods
 
@@ -140,7 +140,7 @@ limit raises a [`Naraku::ParseError`](ParseError.md) of a limit (e.g.,
   NFA of the pattern, in bytes, which the parser only keeps for the
   compiler.
 
-Defined in `lib/naraku/parser.rb`. Calls [`nk_parser_init`](../../c/naraku/syntax.md#nk_parser_init) (through `_new`).
+Defined in `lib/naraku/parser.rb`. Calls [`nk_parser_init`](../../c/naraku/syntax.md#nk_parser_init) (through [`Naraku::C.parser_init`](C.md#parser_init)).
 
 ## Instance methods
 
@@ -260,7 +260,7 @@ the information of the captures
 step, with the warnings, the execution settings and the limits read until
 it.
 
-Defined in `ext/naraku/parser.c` (`parser_parse`). Calls [`nk_parser_parse`](../../c/naraku/syntax.md#nk_parser_parse), [`nk_parser_postprocess`](../../c/naraku/syntax.md#nk_parser_postprocess).
+Defined in `lib/naraku/parser.rb`. Calls [`nk_parser_parse`](../../c/naraku/syntax.md#nk_parser_parse), [`nk_parser_postprocess`](../../c/naraku/syntax.md#nk_parser_postprocess), [`nk_parser_warnings`](../../c/naraku/syntax.md#nk_parser_warnings), [`nk_parser_execution_settings`](../../c/naraku/syntax.md#nk_parser_execution_settings), [`nk_parser_free`](../../c/naraku/syntax.md#nk_parser_free) (through [`Naraku::C.parser_parse`](C.md#parser_parse), [`Naraku::C.parser_postprocess`](C.md#parser_postprocess), [`Naraku::C.parser_warnings`](C.md#parser_warnings), [`Naraku::C.parser_execution_settings`](C.md#parser_execution_settings), [`Naraku::C.parser_t`](C.md#parser_t), [`Naraku::C.node_t`](C.md#node_t), [`Naraku::C.parser_free`](C.md#parser_free)).
 
 ### `#parse_light`
 
@@ -277,7 +277,7 @@ encoding has no encoding for prism. With `recovers_errors` true, it reads
 on after the errors that keep the structure, and sets all the errors
 (`[{error:, offset:, length:}, ...]`, also when it raises).
 
-Defined in `ext/naraku/parser.c` (`parser_parse_light`). Calls [`nk_prism_parse_regexp`](../../c/naraku_prism.md#nk_prism_parse_regexp).
+Defined in `lib/naraku/parser.rb`. Calls [`nk_prism_parse_regexp`](../../c/naraku_prism.md#nk_prism_parse_regexp), [`nk_parser_free`](../../c/naraku/syntax.md#nk_parser_free) (through [`Naraku::C.parser_t`](C.md#parser_t), [`Naraku::C.prism_parse_regexp`](C.md#prism_parse_regexp), [`Naraku::C.parser_free`](C.md#parser_free)).
 
 ### `#pattern`
 

@@ -2,7 +2,7 @@
 
 # Naraku::Error
 
-A class, a subclass of `StandardError`, defined in `ext/naraku/naraku.c` and `lib/naraku/error.rb`.
+A class, a subclass of `StandardError`, defined in `lib/naraku/error.rb`.
 
 An error that a function of the C API returns ([`nk_error_t`](../../c/naraku/error.md#nk_error_t)): its message
 is the one of the code ([`nk_error_message`](../../c/naraku/error.md#nk_error_message)), and `#error_code` is the
