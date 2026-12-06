@@ -473,6 +473,8 @@ module Naraku
 
       # The characters of the union or the intersection `i` of the characters
       # of its children (the expressions from `e` have theirs in `results`).
+      # The union is of the ranges of all the children at once: one by one,
+      # each would copy those before it.
       #
       #: (Tree tree, usize i, usize e, Array[Array[code_range]] results) -> Array[code_range]
       def combine(tree, i, e, results)
@@ -481,10 +483,14 @@ module Naraku
         child = i + 1
         while child < tree.exprs[i].subtree_end
           other = results[child - e]
-          result = union ? CodeRanges.union(result, other) : CodeRanges.intersection(result, other)
+          if union
+            other.each { result << it }
+          else
+            result = CodeRanges.intersection(result, other)
+          end
           child = tree.exprs[child].subtree_end
         end
-        result
+        union ? CodeRanges.normalize(result) : result
       end
 
       # The characters of an item of a class (the expression `e` of `tree`;

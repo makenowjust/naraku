@@ -357,6 +357,19 @@ class TranslatedCompilerTest < Minitest::Test
     check_char_sets(calls)
   end
 
+  # The sets of characters of classes of many items: codes in no order,
+  # ranges that overlap, and those in a nested class and in an
+  # intersection.
+  def test_char_sets_of_large_classes
+    codes = Array.new(2000) { format('\\x{%X}', 0x100 + (2 * ((7 * it) % 2000))) }
+    ranges = Array.new(1000) { format('\\x{%X}-\\x{%X}', 0x200 + (3 * it), 0x204 + (3 * it)) }
+    sources = ["[#{codes.join}]", "[^#{ranges.join}]", "[#{codes.first(500).join}[#{ranges.first(500).join}]]",
+               "[#{codes.join}&&[#{ranges.join}]]"]
+    calls = record_char_sets { sources.each { compile_source(it) } }
+    assert_equal(sources.size, calls.count { it[1] == :of_node })
+    check_char_sets(calls)
+  end
+
   # The parts of the class sets of the patterns of the test cases of the
   # specification.
   def test_class_set_readers_of_spec_cases

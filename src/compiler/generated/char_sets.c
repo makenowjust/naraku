@@ -1297,6 +1297,8 @@ static nk_error_t ink_char_sets_of_expr(
 /**
  * The characters of the union or the intersection `i` of the characters
  * of its children (the expressions from `e` have theirs in `results`).
+ * The union is of the ranges of all the children at once: one by one,
+ * each would copy those before it.
  */
 static nk_error_t ink_char_sets_combine(
   ink_compiler_t* compiler,
@@ -1330,9 +1332,12 @@ static nk_error_t ink_char_sets_combine(
     INK_ASSERT(child >= e);
     ink_code_range_array_t* other = results->items[child - e];
     if (union_) {
-      err = ink_code_ranges_union(compiler, result, other, &result);
-      if (err != NK_SUCCESS) {
-        return err;
+      for (size_t j = 0; j < other->len; j++) {
+        ink_code_range_t item = other->items[j];
+        err = ink_code_range_array_push(compiler, result, item);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
       }
     } else {
       err = ink_code_ranges_intersection(compiler, result, other, &result);
@@ -1342,7 +1347,14 @@ static nk_error_t ink_char_sets_combine(
     }
     child = tree->exprs->items[child].subtree_end;
   }
-  *out_result = result;
+  if (union_) {
+    err = ink_code_ranges_normalize(compiler, result, out_result);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  } else {
+    *out_result = result;
+  }
   return NK_SUCCESS;
 }
 
