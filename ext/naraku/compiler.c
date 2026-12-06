@@ -29,22 +29,32 @@ typedef nk_error_t (*binary_t)(
 );
 
 // A call of a translated function: the compiler, whose arenas have the objects
-// of the call (released by `with_compiler` also when the Ruby raises, in a
-// stage of the flow too), the function of `CodeRanges` with one or two sets,
+// of the call, and the cache of the ranges and the strings of the properties
+// of the call (both released by `with_compiler` also when the Ruby raises, in
+// a stage of the flow too), the function of `CodeRanges` with one or two sets,
 // and the arguments.
 typedef struct {
   ink_compiler_t compiler;
+  nk_prop_cache_t* prop_cache;
   unary_t unary;
   binary_t binary;
   VALUE args[4];
 } call_t;
 
 static VALUE free_compiler(VALUE arg) {
-  ink_compiler_free(&((call_t*)arg)->compiler);
+  call_t* call = (call_t*)arg;
+  ink_compiler_free(&call->compiler);
+  nk_prop_cache_free(call->prop_cache);
   return Qnil;
 }
 
 static VALUE with_compiler(VALUE (*body)(VALUE), call_t* call) {
+  call->prop_cache = nk_prop_cache_new();
+  if (call->prop_cache == NULL) {
+    rb_exc_raise(
+      rb_funcall(rb_path2class("Naraku::Error"), rb_intern("from_code"), 1, INT2FIX(NK_ERR_MEMORY_ALLOCATION_FAILED))
+    );
+  }
   ink_compiler_init(&call->compiler, COMPILER_SIZE_LIMIT);
   return rb_ensure(body, (VALUE)call, free_compiler, (VALUE)call);
 }
@@ -447,8 +457,8 @@ static VALUE case_folds_body(VALUE arg) {
  *
  * `ink_case_folds_init`: `[[[simple_classes, multi_folds, folded_from_others,
  * classes, folding_to], ...], cached]` of `CaseFolds` of `enc` for each of
- * `keys`, `[case_fold, mode]` (`CaseFold#to_ext` and the value of the charset
- * mode), where `folding_to` are the codes that fold to each of `queries`, and
+ * `keys`, `[case_fold, mode]` (an `nk_case_fold_t` and an `nk_charset_mode_t`
+ * of `Naraku::C`), where `folding_to` are the codes that fold to each of `queries`, and
  * `cached` is whether the tables of the keys are the same when they are asked
  * again.
  */
@@ -496,23 +506,21 @@ static VALUE names_body(VALUE arg) {
   if (is_prop) {
     bool class_sets = RTEST(rb_ary_entry(query, 4));
     bool string_escapes = RTEST(rb_ary_entry(query, 5));
-    ink_encoding_prop_name_t prop;
+    ink_names_prop_name_t prop;
     check(
       compiler,
       ink_names_prop(compiler, &names, name, name_offset, name_length, mode, class_sets, string_escapes, &prop)
     );
-    VALUE kind = ID2SYM(rb_intern(prop.kind == NK_PROP_NAME_CHAR ? "char" : "string"));
-    return rb_assoc_new(kind, UINT2NUM(prop.number));
+    return rb_assoc_new(INT2FIX(prop.kind), UINT2NUM(prop.number));
   }
   bool string_escapes = RTEST(rb_ary_entry(query, 4));
   if (method == rb_intern("char_name")) {
-    ink_encoding_char_name_t char_name;
+    ink_names_char_name_t char_name;
     check(
       compiler,
       ink_names_char_name(compiler, &names, name, name_offset, name_length, mode, string_escapes, &char_name)
     );
-    VALUE kind = ID2SYM(rb_intern(char_name.kind == NK_CHAR_NAME_CHAR ? "char" : "sequence"));
-    return rb_assoc_new(kind, codes_to_ruby(char_name.codes));
+    return rb_assoc_new(INT2FIX(char_name.kind), codes_to_ruby(char_name.codes));
   }
   if (method != rb_intern("range_end")) {
     rb_raise(rb_eArgError, "an unknown method of the names: %" PRIsVALUE, call->args[1]);
@@ -535,118 +543,47 @@ static VALUE names(VALUE enc, VALUE method, VALUE query) {
 
 // `Tree` and `Nullable`.
 
-// The names of the values of the enums of the tree, in their order: the types
-// of the nodes from `NK_NODE_TYPE_LITERAL`, the types of the assertions, the
-// charset modes, the kinds of the quantifiers, the types of the expressions
-// of the classes, the character types and the POSIX brackets.
-static const char* const node_type_names[] = {
-  "literal", "char_class",  "char_type", "char_prop", "char_name",  "dot",     "newline", "grapheme_cluster",
-  "keep",    "back_ref",    "call",      "assertion", "quantifier", "capture", "group",   "atomic",
-  "absence", "conditional", "concat",    "alt",
-};
-static const char* const assertion_type_names[] = {
-  "begin_of_line",
-  "end_of_line",
-  "begin_of_string",
-  "end_of_string_strict",
-  "end_of_string_loose",
-  "begin_of_matching",
-  "word_boundary",
-  "non_word_boundary",
-  "grapheme_boundary",
-  "non_grapheme_boundary",
-  "positive_lookahead",
-  "negative_lookahead",
-  "positive_lookbehind",
-  "negative_lookbehind",
-};
-static const char* const charset_mode_names[] = {"compat", "consistent"};
-static const char* const quantifier_type_names[] = {"greedy", "reluctant", "possessive"};
-static const char* const class_expr_type_names[] = {
-  "code",
-  "range",
-  "char_type",
-  "posix_class",
-  "char_prop",
-  "char_name",
-  "string",
-  "union",
-  "intersection",
-  "difference",
-  "symmetric_difference",
-  "complement",
-};
-static const char* const char_type_names[] = {"word", "digit", "space", "hex_digit"};
-static const char* const posix_class_names[] = {
-  "alnum",
-  "alpha",
-  "blank",
-  "cntrl",
-  "digit",
-  "graph",
-  "lower",
-  "print",
-  "punct",
-  "space",
-  "upper",
-  "xdigit",
-  "ascii",
-  "word",
-};
-
-#define NAMES_LEN(names) (sizeof(names) / sizeof((names)[0]))
-
-// The index of `symbol` in `names` (of `len` names), the value of an enum of
-// C whose constants are in their order from 0.
-static int symbol_index(VALUE symbol, const char* const* names, size_t len, const char* what) {
-  Check_Type(symbol, T_SYMBOL);
-  for (size_t i = 0; i < len; i++) {
-    if (SYM2ID(symbol) == rb_intern(names[i])) {
-      return (int)i;
-    }
+// The value `value` (an Integer) of an enum of C of the tree, whose constants
+// are from `first` to `last`.
+static int enum_from_ruby(VALUE value, int first, int last, const char* what) {
+  int number = NUM2INT(value);
+  if (number < first || number > last) {
+    rb_raise(rb_eArgError, "an unknown %s: %d", what, number);
   }
-  rb_raise(rb_eArgError, "an unknown %s: %" PRIsVALUE, what, symbol);
+  return number;
 }
 
-// The Symbol of the value `value` of an enum of C whose constants are in the
-// order of `names` (of `len` names) from 0.
-static VALUE name_symbol(const char* const* names, size_t len, int value) {
-  if (value < 0 || (size_t)value >= len) {
-    rb_raise(rb_eArgError, "an unknown value of an enum: %d", value);
-  }
-  return ID2SYM(rb_intern(names[value]));
+static nk_node_type_t node_type_from_ruby(VALUE value) {
+  return (nk_node_type_t)enum_from_ruby(value, NK_NODE_TYPE_LITERAL, NK_NODE_TYPE_ALT, "type of a node");
 }
 
-static nk_node_type_t node_type_from_ruby(VALUE symbol) {
-  int index = symbol_index(symbol, node_type_names, NAMES_LEN(node_type_names), "type of a node");
-  return (nk_node_type_t)(NK_NODE_TYPE_LITERAL + index);
+static nk_assertion_type_t assertion_type_from_ruby(VALUE value) {
+  int type = enum_from_ruby(
+    value,
+    NK_ASSERTION_TYPE_BEGIN_OF_LINE,
+    NK_ASSERTION_TYPE_NEGATIVE_LOOKBEHIND,
+    "type of an assertion"
+  );
+  return (nk_assertion_type_t)type;
 }
 
-static nk_assertion_type_t assertion_type_from_ruby(VALUE symbol) {
-  int index = symbol_index(symbol, assertion_type_names, NAMES_LEN(assertion_type_names), "type of an assertion");
-  return (nk_assertion_type_t)index;
+static nk_quantifier_type_t quantifier_type_from_ruby(VALUE value) {
+  int type = enum_from_ruby(value, NK_QUANTIFIER_TYPE_GREEDY, NK_QUANTIFIER_TYPE_POSSESSIVE, "quantifier type");
+  return (nk_quantifier_type_t)type;
 }
 
-static nk_charset_mode_t charset_mode_from_symbol(VALUE symbol) {
-  return (nk_charset_mode_t)symbol_index(symbol, charset_mode_names, NAMES_LEN(charset_mode_names), "charset mode");
+static nk_class_expr_type_t class_expr_type_from_ruby(VALUE value) {
+  int type = enum_from_ruby(value, NK_CLASS_EXPR_CODE, NK_CLASS_EXPR_COMPLEMENT, "class expression");
+  return (nk_class_expr_type_t)type;
 }
 
-static nk_quantifier_type_t quantifier_type_from_ruby(VALUE symbol) {
-  int index = symbol_index(symbol, quantifier_type_names, NAMES_LEN(quantifier_type_names), "quantifier type");
-  return (nk_quantifier_type_t)index;
+static nk_char_type_t char_type_from_ruby(VALUE value) {
+  return (nk_char_type_t)enum_from_ruby(value, NK_CHAR_TYPE_WORD, NK_CHAR_TYPE_HEX_DIGIT, "character type");
 }
 
-static nk_class_expr_type_t class_expr_type_from_ruby(VALUE symbol) {
-  int index = symbol_index(symbol, class_expr_type_names, NAMES_LEN(class_expr_type_names), "class expression");
-  return (nk_class_expr_type_t)index;
-}
-
-static nk_char_type_t char_type_from_ruby(VALUE symbol) {
-  return (nk_char_type_t)symbol_index(symbol, char_type_names, NAMES_LEN(char_type_names), "character type");
-}
-
-static nk_posix_char_class_t posix_class_from_ruby(VALUE symbol) {
-  return (nk_posix_char_class_t)symbol_index(symbol, posix_class_names, NAMES_LEN(posix_class_names), "POSIX bracket");
+static nk_posix_char_class_t posix_class_from_ruby(VALUE value) {
+  int posix_class = enum_from_ruby(value, NK_POSIX_CHAR_CLASS_ALNUM, NK_POSIX_CHAR_CLASS_WORD, "POSIX bracket");
+  return (nk_posix_char_class_t)posix_class;
 }
 
 // The tree of a `Tree` of the Ruby: its nodes (`Tree::Node`) and the
@@ -673,8 +610,8 @@ static void tree_from_ruby(ink_compiler_t* compiler, VALUE tree_obj, ink_tree_t*
       .assertion_type = assertion_type_from_ruby(member(node, "assertion_type")),
       .expr = size_from_ruby(member(node, "expr")),
       .ignore_case = RTEST(member(node, "ignore_case")),
-      .case_fold = naraku_c_case_fold_get(member(member(node, "case_fold"), "to_ext")),
-      .charset_mode = charset_mode_from_symbol(member(node, "charset_mode")),
+      .case_fold = naraku_c_case_fold_get(member(node, "case_fold")),
+      .charset_mode = charset_mode_from_ruby(member(node, "charset_mode")),
       .string_escapes = RTEST(member(node, "string_escapes")),
       .class_sets = RTEST(member(node, "class_sets")),
       .allows_newline = RTEST(member(node, "allows_newline")),
@@ -714,14 +651,13 @@ static VALUE optional_code_to_ruby(uint64_t code) {
 }
 
 // `[nodes, exprs]` of a tree, each node and each expression an Array of its
-// fields in the order of the members of `Tree::Node` and `Tree::ClassExpr`
-// (a case folding as `CaseFold#to_ext`).
+// fields in the order of the members of `Tree::Node` and `Tree::ClassExpr`.
 static VALUE tree_to_ruby(const ink_tree_t* tree) {
   VALUE nodes = rb_ary_new_capa((long)tree->nodes->len);
   for (size_t i = 0; i < tree->nodes->len; i++) {
     const ink_tree_node_t* node = &tree->nodes->items[i];
     VALUE fields[] = {
-      name_symbol(node_type_names, NAMES_LEN(node_type_names), (int)node->type - NK_NODE_TYPE_LITERAL),
+      INT2FIX(node->type),
       SIZET2NUM(node->subtree_end),
       bytes_to_ruby(node->buf),
       UINT2NUM(node->lower_bound),
@@ -730,40 +666,40 @@ static VALUE tree_to_ruby(const ink_tree_t* tree) {
       NK_RBOOL(node->has_empty_string),
       NK_RBOOL(node->has_depth),
       optional_code_to_ruby(node->upper_bound),
-      name_symbol(assertion_type_names, NAMES_LEN(assertion_type_names), (int)node->assertion_type),
+      INT2FIX(node->assertion_type),
       SIZET2NUM(node->expr),
       NK_RBOOL(node->ignore_case),
       naraku_c_case_fold_new(node->case_fold),
-      name_symbol(charset_mode_names, NAMES_LEN(charset_mode_names), (int)node->charset_mode),
+      INT2FIX(node->charset_mode),
       NK_RBOOL(node->string_escapes),
       NK_RBOOL(node->class_sets),
       NK_RBOOL(node->allows_newline),
-      name_symbol(quantifier_type_names, NAMES_LEN(quantifier_type_names), (int)node->quantifier_type),
+      INT2FIX(node->quantifier_type),
       NK_RBOOL(node->is_ascii_only),
       INT2NUM(node->depth),
       SIZET2NUM(node->span_offset),
       SIZET2NUM(node->span_length),
     };
-    rb_ary_push(nodes, rb_ary_new_from_values((long)NAMES_LEN(fields), fields));
+    rb_ary_push(nodes, rb_ary_new_from_values((long)(sizeof(fields) / sizeof(fields[0])), fields));
   }
   VALUE exprs = rb_ary_new_capa((long)tree->exprs->len);
   for (size_t i = 0; i < tree->exprs->len; i++) {
     const ink_tree_class_expr_t* expr = &tree->exprs->items[i];
     VALUE fields[] = {
-      name_symbol(class_expr_type_names, NAMES_LEN(class_expr_type_names), (int)expr->type),
+      INT2FIX(expr->type),
       SIZET2NUM(expr->subtree_end),
       UINT2NUM(expr->code),
       NK_RBOOL(expr->is_positive),
       NK_RBOOL(expr->is_ascii_only),
-      name_symbol(char_type_names, NAMES_LEN(char_type_names), (int)expr->char_type),
-      name_symbol(posix_class_names, NAMES_LEN(posix_class_names), (int)expr->posix_class),
+      INT2FIX(expr->char_type),
+      INT2FIX(expr->posix_class),
       bytes_to_ruby(expr->name),
       SIZET2NUM(expr->name_offset),
       SIZET2NUM(expr->name_length),
       SIZET2NUM(expr->span_offset),
       SIZET2NUM(expr->span_length),
     };
-    rb_ary_push(exprs, rb_ary_new_from_values((long)NAMES_LEN(fields), fields));
+    rb_ary_push(exprs, rb_ary_new_from_values((long)(sizeof(fields) / sizeof(fields[0])), fields));
   }
   return rb_assoc_new(nodes, exprs);
 }
@@ -920,7 +856,7 @@ static VALUE tree_rewrites_body(VALUE arg) {
   ink_case_folds_t folds;
   check(compiler, ink_case_folds_init(compiler, &folds, enc));
   ink_char_sets_t char_sets;
-  check(compiler, ink_char_sets_init(compiler, &char_sets, enc, &names, &folds));
+  check(compiler, ink_char_sets_init(compiler, &char_sets, enc, call->prop_cache, &names, &folds));
   ink_nullable_t nullable;
   check(compiler, ink_nullable_init(compiler, &nullable, &tree));
   ink_tree_rewrites_t rewrites;
@@ -981,7 +917,7 @@ static VALUE char_sets_body(VALUE arg) {
   ink_case_folds_t folds;
   check(compiler, ink_case_folds_init(compiler, &folds, enc));
   ink_char_sets_t char_sets;
-  check(compiler, ink_char_sets_init(compiler, &char_sets, enc, &names, &folds));
+  check(compiler, ink_char_sets_init(compiler, &char_sets, enc, call->prop_cache, &names, &folds));
   ink_code_range_array_t* ranges;
   if (method == rb_intern("strings")) {
     size_t i = size_from_ruby(rb_ary_entry(args, 0));
@@ -1010,21 +946,21 @@ static VALUE char_sets_body(VALUE arg) {
     check(compiler, ink_char_sets_of_node(compiler, &char_sets, &tree, i, &ranges));
   } else if (method == rb_intern("range")) {
     size_t e = size_from_ruby(rb_ary_entry(args, 0));
-    nk_charset_mode_t mode = charset_mode_from_symbol(rb_ary_entry(args, 1));
+    nk_charset_mode_t mode = charset_mode_from_ruby(rb_ary_entry(args, 1));
     bool string_escapes = RTEST(rb_ary_entry(args, 2));
     check(compiler, ink_char_sets_range(compiler, &char_sets, &tree, e, mode, string_escapes, &ranges));
   } else if (method == rb_intern("named")) {
     size_t e = size_from_ruby(rb_ary_entry(args, 0));
     bool positive = RTEST(rb_ary_entry(args, 1));
-    nk_charset_mode_t mode = charset_mode_from_symbol(rb_ary_entry(args, 2));
+    nk_charset_mode_t mode = charset_mode_from_ruby(rb_ary_entry(args, 2));
     check(compiler, ink_char_sets_named(compiler, &char_sets, &tree, e, positive, mode, &ranges));
   } else if (method == rb_intern("word")) {
-    nk_charset_mode_t mode = charset_mode_from_symbol(rb_ary_entry(args, 0));
+    nk_charset_mode_t mode = charset_mode_from_ruby(rb_ary_entry(args, 0));
     bool ascii_only = RTEST(rb_ary_entry(args, 1));
     check(compiler, ink_char_sets_word(compiler, &char_sets, mode, ascii_only, &ranges));
   } else if (method == rb_intern("prop")) {
     uint32_t prop = code_from_ruby(rb_ary_entry(args, 0));
-    nk_charset_mode_t mode = charset_mode_from_symbol(rb_ary_entry(args, 1));
+    nk_charset_mode_t mode = charset_mode_from_ruby(rb_ary_entry(args, 1));
     check(compiler, ink_char_sets_prop(compiler, &char_sets, prop, mode, &ranges));
   } else {
     rb_raise(rb_eArgError, "an unknown method of the character sets: %" PRIsVALUE, call->args[2]);
@@ -1046,9 +982,9 @@ static VALUE class_set_reader_body(VALUE arg) {
   ink_case_folds_t folds;
   check(compiler, ink_case_folds_init(compiler, &folds, enc));
   ink_char_sets_t char_sets;
-  check(compiler, ink_char_sets_init(compiler, &char_sets, enc, &names, &folds));
+  check(compiler, ink_char_sets_init(compiler, &char_sets, enc, call->prop_cache, &names, &folds));
   ink_class_set_reader_t reader;
-  check(compiler, ink_class_set_reader_init(compiler, &reader, &tree, i, enc, &names, &char_sets, &folds));
+  check(compiler, ink_class_set_reader_init(compiler, &reader, &tree, i, &names, &char_sets, &folds));
   VALUE nodes = rb_ary_new_capa((long)reader.nodes->len);
   for (size_t k = 0; k < reader.nodes->len; k++) {
     ink_class_set_node_t node = reader.nodes->items[k];
@@ -1448,7 +1384,7 @@ static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_ir_t* ir) {
   VALUE folds = rb_ary_new_capa((long)ir->folds->len);
   for (size_t i = 0; i < ir->folds->len; i++) {
     const ink_ir_fold_t* fold = &ir->folds->items[i];
-    VALUE values[] = {UINT2NUM(fold->charset_mode), UINT2NUM(fold->kind), UINT2NUM(fold->locale)};
+    VALUE values[] = {INT2FIX(fold->charset_mode), INT2FIX(fold->kind), INT2FIX(fold->locale)};
     rb_ary_push(folds, rb_ary_new_from_values(3, values));
   }
   VALUE sets = rb_ary_new_capa((long)ir->sets->len);
@@ -1508,7 +1444,10 @@ static VALUE build_body(VALUE arg) {
   const nk_encoding_t* enc = naraku_encoding_get(parsed->call.args[0]);
   bool optimize = RTEST(parsed->call.args[1]);
   ink_ir_t* ir;
-  check(compiler, ink_pipeline_build(compiler, tree, enc, parsed->parser->num_capture_groups, optimize, &ir));
+  check(
+    compiler,
+    ink_pipeline_build(compiler, tree, enc, parsed->call.prop_cache, parsed->parser->num_capture_groups, optimize, &ir)
+  );
   VALUE contents = rb_ary_new_capa((long)ir->shortest_match_contents->len);
   for (size_t i = 0; i < ir->shortest_match_contents->len; i++) {
     const ink_ir_shortest_match_contents_t* x = &ir->shortest_match_contents->items[i];
@@ -1574,9 +1513,9 @@ static VALUE replay_ir(ink_compiler_t* compiler, VALUE calls, ink_ir_t* out_ir) 
     } else if (name == rb_intern("fold")) {
       Check_Type(a, T_ARRAY);
       ink_ir_fold_t fold = {
-        .charset_mode = code_from_ruby(rb_ary_entry(a, 0)),
-        .kind = code_from_ruby(rb_ary_entry(a, 1)),
-        .locale = code_from_ruby(rb_ary_entry(a, 2)),
+        .charset_mode = charset_mode_from_ruby(rb_ary_entry(a, 0)),
+        .kind = (nk_case_fold_kind_t)NUM2INT(rb_ary_entry(a, 1)),
+        .locale = (nk_case_fold_locale_t)NUM2INT(rb_ary_entry(a, 2)),
       };
       check(compiler, ink_ir_fold(compiler, &ir, fold, &index));
       result = SIZET2NUM(index);
@@ -1647,33 +1586,13 @@ static VALUE c_internal_ir_init(VALUE self, VALUE calls) {
   return with_compiler(ir_body, &call);
 }
 
-// The names of the kinds of the states of an NFA (`ink_nfa_op_t`).
-static const char* const nfa_op_names[INK_NFA_OP_COUNT] = {
-  [INK_NFA_CODE] = "code",
-  [INK_NFA_SET] = "set",
-  [INK_NFA_SPLIT] = "split",
-  [INK_NFA_BEGIN_LINE] = "begin_line",
-  [INK_NFA_END_LINE] = "end_line",
-  [INK_NFA_BEGIN_STRING] = "begin_string",
-  [INK_NFA_END_STRING] = "end_string",
-  [INK_NFA_END_STRING_LOOSE] = "end_string_loose",
-  [INK_NFA_BEGIN_MATCHING] = "begin_matching",
-  [INK_NFA_WORD_BOUNDARY] = "word_boundary",
-  [INK_NFA_NOT_WORD_BOUNDARY] = "not_word_boundary",
-  [INK_NFA_PEEK] = "peek",
-  [INK_NFA_SAVE] = "save",
-  [INK_NFA_MATCH] = "match",
-  [INK_NFA_FAIL] = "fail",
-};
-
-static ink_nfa_op_t nfa_op_from_ruby(VALUE symbol) {
-  Check_Type(symbol, T_SYMBOL);
-  for (size_t i = 0; i < INK_NFA_OP_COUNT; i++) {
-    if (SYM2ID(symbol) == rb_intern(nfa_op_names[i])) {
-      return (ink_nfa_op_t)i;
-    }
+// The kind of a state of an NFA (`ink_nfa_op_t`), an Integer.
+static ink_nfa_op_t nfa_op_from_ruby(VALUE value) {
+  int op = NUM2INT(value);
+  if (op < 0 || op >= INK_NFA_OP_COUNT) {
+    rb_raise(rb_eArgError, "an unknown kind of a state of an NFA: %d", op);
   }
-  rb_raise(rb_eArgError, "an unknown kind of a state of an NFA");
+  return (ink_nfa_op_t)op;
 }
 
 // The states of an NFA, each `[op, arg, next, alt]`.
@@ -1682,7 +1601,7 @@ static VALUE nfa_states_to_ruby(const ink_alphabet_nfa_state_array_t* states) {
   for (size_t i = 0; i < states->len; i++) {
     const ink_alphabet_nfa_state_t* state = &states->items[i];
     VALUE values[] = {
-      ID2SYM(rb_intern(nfa_op_names[state->op])),
+      INT2FIX(state->op),
       UINT2NUM(state->arg),
       UINT2NUM(state->next),
       UINT2NUM(state->alt),

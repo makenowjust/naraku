@@ -143,7 +143,6 @@ NARAKU_ENGINE_SOURCES = \
 	src/engine/vm.c
 
 NARAKU_COMPILER_SOURCES = \
-	src/compiler/encoding.c \
 	src/compiler/generated/case_folds.c \
 	src/compiler/generated/char_sets.c \
 	src/compiler/generated/class_set.c \

@@ -120,9 +120,9 @@ static nk_error_t parts_of(ink_compiler_t* compiler, const ink_pipeline_lowered_
   ink_fold_t* folds = (ink_fold_t*)items;
   for (size_t i = 0; i < lowered->folds->len; i++) {
     const ink_ir_fold_t* fold = &lowered->folds->items[i];
-    folds[i].mode = (nk_charset_mode_t)fold->charset_mode;
-    folds[i].case_fold.kind = (nk_case_fold_kind_t)fold->kind;
-    folds[i].case_fold.locale = (nk_case_fold_locale_t)fold->locale;
+    folds[i].mode = fold->charset_mode;
+    folds[i].case_fold.kind = fold->kind;
+    folds[i].case_fold.locale = fold->locale;
   }
   desc->folds = folds;
   desc->num_folds = lowered->folds->len;
@@ -343,7 +343,8 @@ settings_of(const nk_parser_t* parser, const ink_compile_options_t* options, boo
 // by the flow with `settings`. The tree is in the arena of the compiler, which
 // the first stage of the flow (`build`) frees with the objects before it; the
 // parts lowered, and the description of them, are in the arena of the compiler
-// after the last (`lower`).
+// after the last (`lower`). The ranges and the strings of the properties are
+// kept in a cache of the compilation.
 static nk_error_t lower(
   ink_compiler_t* compiler,
   const nk_parser_t* parser,
@@ -357,8 +358,13 @@ static nk_error_t lower(
   if (err != NK_SUCCESS) {
     return err;
   }
+  nk_prop_cache_t* prop_cache = nk_prop_cache_new();
+  if (prop_cache == NULL) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
   ink_pipeline_lowered_t lowered;
-  err = ink_pipeline_compile(compiler, tree, enc, parser->num_capture_groups, settings, &lowered);
+  err = ink_pipeline_compile(compiler, tree, enc, prop_cache, parser->num_capture_groups, settings, &lowered);
+  nk_prop_cache_free(prop_cache);
   if (err != NK_SUCCESS) {
     return err;
   }

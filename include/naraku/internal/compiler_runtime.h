@@ -286,22 +286,4 @@ nk_error_t ink_compiler_table_add(
   ink_compiler_hash_t hash
 );
 
-// ==========================================================================
-// The results of the encoding that the translated parts read
-// ==========================================================================
-
-/**
- * A class of case folding (`Naraku::Encoding::FoldClass` of
- * kikyo/lib/kikyo/prelude.rbs), in the arena of the compiler: its fields are
- * those of src/compiler/encoding.c, which the functions of the class read.
- */
-typedef struct ink_encoding_fold_class ink_encoding_fold_class_t;
-
-/**
- * The status of the encoding of a code and its bytes
- * (`Naraku::Encoding::EncodeResult` of kikyo/lib/kikyo/prelude.rbs), in the
- * arena of the compiler, as `ink_encoding_fold_class_t`.
- */
-typedef struct ink_encoding_encode_result ink_encoding_encode_result_t;
-
 #endif  // NARAKU_INTERNAL_COMPILER_RUNTIME_H
