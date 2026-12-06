@@ -66,8 +66,9 @@ module Naraku
       #   %a{fields: pc dep_begin num_deps look_end captures}
       #   type memo_location = [usize, usize, usize, usize?, bool]
       #
-      #   # The memo locations of the program, their dependencies in a row, and
-      #   # whether the program is memoized so that `linear_time?` is true (see
+      #   # The memo locations of the program, their dependencies in a row (a
+      #   # list of them once for the locations that have it), and whether the
+      #   # program is memoized so that `linear_time?` is true (see
       #   # `memoization`).
       #   %a{fields: locations deps linear}
       #   type memoization = [Array[memo_location], Array[MemoLocations::dep], bool]
@@ -254,12 +255,17 @@ module Naraku
       end
 
       # The memo locations of the program, their dependencies, and whether it
-      # is memoized so that `linear_time?` is true (see `memo`).
+      # is memoized so that `linear_time?` is true (see `memo`). The locations
+      # of the same dependencies share them: many locations in the same
+      # atomic groups, or in the same repetitions that count, have the same
+      # long list, which the program has once.
       #
       #: () -> memoization
       def memoization
         locations = [] #: Array[memo_location]
         deps = [] #: Array[MemoLocations::dep]
+        # Where each list of the dependencies begins in `deps`.
+        starts = {} #: Hash[Array[MemoLocations::dep], usize]
         keys = 0 #: u64
         linear = linear_constructs?
         @memo.each do |pc, block|
@@ -275,14 +281,23 @@ module Naraku
 
           keys += n
           linear = false if block_deps.any? { it[0] == MemoLocations::GROUP }
-          locations << [pc, deps.size, block_deps.size, look_end(look), captures]
-          block_deps.each { deps << it }
+          start = starts[block_deps] ||= add_deps(deps, block_deps)
+          locations << [pc, start, block_deps.size, look_end(look), captures]
         end
         linear = linear && locations.size == @places && keys <= @max_linear_keys
         [locations, deps, linear]
       end
 
       private
+
+      # Adds the dependencies `list` to `deps`, and returns where they begin.
+      #
+      #: (Array[MemoLocations::dep] deps, Array[MemoLocations::dep] list) -> usize
+      def add_deps(deps, list)
+        start = deps.size
+        list.each { deps << it }
+        start
+      end
 
       # The NFA of `Automaton#to_a` as `Naraku::Program.new` takes it: the
       # states each `[op, arg, next, alt]` in a row, `op` the index of its kind

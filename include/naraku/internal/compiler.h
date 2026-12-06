@@ -3163,8 +3163,9 @@ typedef struct {
 } ink_lowering_memo_location_array_t;
 
 /**
- * The memo locations of the program, their dependencies in a row, and
- * whether the program is memoized so that `linear_time?` is true (see
+ * The memo locations of the program, their dependencies in a row (a
+ * list of them once for the locations that have it), and whether the
+ * program is memoized so that `linear_time?` is true (see
  * `memoization`).
  */
 typedef struct {
@@ -3534,6 +3535,26 @@ typedef struct {
   bool present;
   ink_memo_locations_count_left_t value;
 } ink_memo_locations_count_left_optional_t;
+
+/**
+ * An entry of `ink_memo_locations_dep_array_to_usize_map_t`.
+ */
+typedef struct {
+  ink_memo_locations_dep_array_t* key;
+  size_t value;
+} ink_memo_locations_dep_array_to_usize_map_entry_t;
+
+/**
+ * A Hash of Ruby from `ink_memo_locations_dep_array_t*` to `size_t`, in the arena
+ * of the compiler: its entries in the order in which they were added (as Ruby
+ * iterates them), and their hash table (`ink_compiler_table_find`).
+ */
+typedef struct {
+  ink_memo_locations_dep_array_to_usize_map_entry_t* entries;
+  size_t len;
+  size_t cap;
+  ink_compiler_slots_t slots;
+} ink_memo_locations_dep_array_to_usize_map_t;
 
 /**
  * The case folding of the encoding a pattern is compiled for, by a case
@@ -7655,6 +7676,52 @@ ink_prefilter_reader_entered_equal(ink_prefilter_reader_entered_t left, ink_pref
 }
 
 /**
+ * Mixes `value` into `hash`, by its contents.
+ */
+static inline uint64_t ink_memo_locations_dep_hash(uint64_t hash, ink_memo_locations_dep_t value) {
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.kind);
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.index);
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.radix);
+  return hash;
+}
+
+/**
+ * Whether `left` and `right` are equal, by their contents (`left == right`).
+ */
+static inline bool ink_memo_locations_dep_equal(ink_memo_locations_dep_t left, ink_memo_locations_dep_t right) {
+  return left.kind == right.kind && left.index == right.index && left.radix == right.radix;
+}
+
+/**
+ * Mixes `value` into `hash`, by its contents.
+ */
+static inline uint64_t ink_memo_locations_dep_array_hash(uint64_t hash, const ink_memo_locations_dep_array_t* value) {
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value->len);
+  for (size_t i = 0; i < value->len; i++) {
+    hash = ink_memo_locations_dep_hash(hash, value->items[i]);
+  }
+  return hash;
+}
+
+/**
+ * Whether `left` and `right` are equal, by their contents (`left == right`).
+ */
+static inline bool ink_memo_locations_dep_array_equal(
+  const ink_memo_locations_dep_array_t* left,
+  const ink_memo_locations_dep_array_t* right
+) {
+  if (left->len != right->len) {
+    return false;
+  }
+  for (size_t i = 0; i < left->len; i++) {
+    if (!ink_memo_locations_dep_equal(left->items[i], right->items[i])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
  * The hash of the key at `key` (`ink_compiler_hash_t`).
  */
 static inline uint64_t ink_case_folds_table_key_key_hash(const void* key) {
@@ -7904,6 +7971,23 @@ static inline bool ink_prefilter_reader_entered_key_equal(const void* left, cons
   return ink_prefilter_reader_entered_equal(
     *(ink_prefilter_reader_entered_t const*)left,
     *(ink_prefilter_reader_entered_t const*)right
+  );
+}
+
+/**
+ * The hash of the key at `key` (`ink_compiler_hash_t`).
+ */
+static inline uint64_t ink_memo_locations_dep_array_key_hash(const void* key) {
+  return ink_memo_locations_dep_array_hash(0, *(ink_memo_locations_dep_array_t* const*)key);
+}
+
+/**
+ * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ */
+static inline bool ink_memo_locations_dep_array_key_equal(const void* left, const void* right) {
+  return ink_memo_locations_dep_array_equal(
+    *(ink_memo_locations_dep_array_t* const*)left,
+    *(ink_memo_locations_dep_array_t* const*)right
   );
 }
 
@@ -9596,6 +9680,80 @@ static inline bool ink_prefilter_reader_entered_set_include(
 }
 
 /**
+ * Makes an empty Hash (`{}`).
+ */
+static inline nk_error_t ink_memo_locations_dep_array_to_usize_map_new(
+  ink_compiler_t* compiler,
+  ink_memo_locations_dep_array_to_usize_map_t** out_table
+) {
+  void* table;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_memo_locations_dep_array_to_usize_map_t), &table);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_table = (ink_memo_locations_dep_array_to_usize_map_t*)table;
+  **out_table = (ink_memo_locations_dep_array_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+  return NK_SUCCESS;
+}
+
+/**
+ * The index of the entry of `key` in `table`, or the number of its entries if it has none.
+ */
+static inline size_t ink_memo_locations_dep_array_to_usize_map_index(
+  const ink_memo_locations_dep_array_to_usize_map_t* table,
+  ink_memo_locations_dep_array_t* key
+) {
+  return ink_compiler_table_find(
+    &table->slots,
+    table->entries,
+    table->len,
+    sizeof(ink_memo_locations_dep_array_to_usize_map_entry_t),
+    &key,
+    ink_memo_locations_dep_array_key_hash,
+    ink_memo_locations_dep_array_key_equal
+  );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline nk_error_t ink_memo_locations_dep_array_to_usize_map_put(
+  ink_compiler_t* compiler,
+  ink_memo_locations_dep_array_to_usize_map_t* map,
+  ink_memo_locations_dep_array_t* key,
+  size_t value
+) {
+  size_t index = ink_memo_locations_dep_array_to_usize_map_index(map, key);
+  if (index < map->len) {
+    map->entries[index].value = value;
+    return NK_SUCCESS;
+  }
+  if (map->len == map->cap) {
+    void* entries = map->entries;
+    nk_error_t err = ink_compiler_grow(
+      compiler,
+      &entries,
+      &map->cap,
+      map->len + 1,
+      sizeof(ink_memo_locations_dep_array_to_usize_map_entry_t)
+    );
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    map->entries = (ink_memo_locations_dep_array_to_usize_map_entry_t*)entries;
+  }
+  map->entries[map->len++] = (ink_memo_locations_dep_array_to_usize_map_entry_t){key, value};
+  return ink_compiler_table_add(
+    compiler,
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_memo_locations_dep_array_to_usize_map_entry_t),
+    ink_memo_locations_dep_array_key_hash
+  );
+}
+
+/**
  * Makes an array of the items of `array` but those equal to one before them (`array.uniq`).
  */
 static inline nk_error_t ink_u32_array_array_uniq(
@@ -10962,7 +11120,10 @@ nk_error_t ink_lowering_lower_program(ink_compiler_t* compiler, ink_lowering_t* 
 
 /**
  * The memo locations of the program, their dependencies, and whether it
- * is memoized so that `linear_time?` is true (see `memo`).
+ * is memoized so that `linear_time?` is true (see `memo`). The locations
+ * of the same dependencies share them: many locations in the same
+ * atomic groups, or in the same repetitions that count, have the same
+ * long list, which the program has once.
  */
 nk_error_t
 ink_lowering_memoization(ink_compiler_t* compiler, ink_lowering_t* self, ink_lowering_memoization_t* out_result);

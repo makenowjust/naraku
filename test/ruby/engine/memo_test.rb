@@ -799,14 +799,41 @@ module EngineMemoTest
     end
   end
 
+  # The memo locations of the same dependencies share them: the dependency
+  # array has each list once. The locations of the `b?` in the atomic groups
+  # one in another depend on the groups alone (without the optimizations,
+  # those in each `?` also on its count): most have the list of one before.
+  def test_shared_dependencies
+    [100, 200].each do |n|
+      source = "#{'(?>a?' * 20}#{'b?' * n}#{')' * 20}"
+      VARIANTS.each_value do |optimize|
+        locations, deps = memo_locations_and_deps(source, optimize)
+        lists = locations.each_slice(5).map { |_, start, count| deps[start, count] }
+        assert_operator lists.size - lists.uniq.size, :>=, n - 1, "#{source} (optimize: #{optimize})"
+        assert_equal lists.uniq.sum(&:size), deps.size, "#{source} (optimize: #{optimize})"
+      end
+    end
+  end
+
   private
 
   # The memo locations of the program of `source` (see `Lowering#memo`).
   def memo_locations(source, optimize) = lower(source, optimize)[-3][0]
 
   # The dependencies of the memo locations of the program of `source`, each
-  # `[kind, index, radix]`, in their order.
-  def memo_deps(source, optimize) = lower(source, optimize)[-3][1].each_slice(3).to_a
+  # `[kind, index, radix]`, of each location in turn.
+  def memo_deps(source, optimize)
+    locations, deps = memo_locations_and_deps(source, optimize)
+    locations.each_slice(5).flat_map { |_, start, count| deps[start, count] }
+  end
+
+  # The memo locations of the program of `source`, each `[pc, start, count,
+  # look_end, captures]` (in a row), and the dependencies that they share
+  # (`start` and `count` of each), each `[kind, index, radix]`.
+  def memo_locations_and_deps(source, optimize)
+    locations, deps = lower(source, optimize)[-3]
+    [locations, deps.each_slice(3).to_a]
+  end
 
   # The names of the instructions of the memo locations of the program of
   # `source`, in their order.

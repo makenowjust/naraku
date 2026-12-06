@@ -3,6 +3,12 @@
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/compiler.h>
 
+static nk_error_t ink_lowering_add_deps(
+  ink_compiler_t* compiler,
+  ink_memo_locations_dep_array_t* deps,
+  ink_memo_locations_dep_array_t* list,
+  size_t* out_result
+);
 static nk_error_t
 ink_lowering_look_end(ink_compiler_t* compiler, ink_lowering_t* self, size_t look, size_t* out_result);
 static bool ink_lowering_linear_constructs(ink_lowering_t* self);
@@ -351,6 +357,12 @@ ink_lowering_memoization(ink_compiler_t* compiler, ink_lowering_t* self, ink_low
   if (err != NK_SUCCESS) {
     return err;
   }
+  // Where each list of the dependencies begins in `deps`.
+  ink_memo_locations_dep_array_to_usize_map_t* starts;
+  err = ink_memo_locations_dep_array_to_usize_map_new(compiler, &starts);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
   uint64_t keys = 0;
   bool linear = ink_lowering_linear_constructs(self);
   for (size_t i = 0; i < self->memo->len; i++) {
@@ -383,6 +395,20 @@ ink_lowering_memoization(ink_compiler_t* compiler, ink_lowering_t* self, ink_low
     if (found) {
       linear = false;
     }
+    size_t start;
+    size_t index = ink_memo_locations_dep_array_to_usize_map_index(starts, block_deps);
+    if (index < starts->len) {
+      start = starts->entries[index].value;
+    } else {
+      err = ink_lowering_add_deps(compiler, deps, block_deps, &start);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+      err = ink_memo_locations_dep_array_to_usize_map_put(compiler, starts, block_deps, start);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+    }
     size_t look_end;
     err = ink_lowering_look_end(compiler, self, look, &look_end);
     if (err != NK_SUCCESS) {
@@ -393,21 +419,36 @@ ink_lowering_memoization(ink_compiler_t* compiler, ink_lowering_t* self, ink_low
       locations,
       (
         ink_lowering_memo_location_t
-      ){.pc = pc, .dep_begin = deps->len, .num_deps = block_deps->len, .look_end = look_end, .captures = captures}
+      ){.pc = pc, .dep_begin = start, .num_deps = block_deps->len, .look_end = look_end, .captures = captures}
     );
     if (err != NK_SUCCESS) {
       return err;
     }
-    for (size_t j = 0; j < block_deps->len; j++) {
-      ink_memo_locations_dep_t item = block_deps->items[j];
-      err = ink_memo_locations_dep_array_push(compiler, deps, item);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
-    }
   }
   linear = linear && locations->len == self->places && keys <= self->max_linear_keys;
   *out_result = (ink_lowering_memoization_t){.locations = locations, .deps = deps, .linear = linear};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds the dependencies `list` to `deps`, and returns where they begin.
+ */
+static nk_error_t ink_lowering_add_deps(
+  ink_compiler_t* compiler,
+  ink_memo_locations_dep_array_t* deps,
+  ink_memo_locations_dep_array_t* list,
+  size_t* out_result
+) {
+  nk_error_t err;
+  size_t start = deps->len;
+  for (size_t i = 0; i < list->len; i++) {
+    ink_memo_locations_dep_t item = list->items[i];
+    err = ink_memo_locations_dep_array_push(compiler, deps, item);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+  *out_result = start;
   return NK_SUCCESS;
 }
 
