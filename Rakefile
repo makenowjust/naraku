@@ -116,6 +116,12 @@ def asan_preload_env
   runtime ? { variable => runtime } : {}
 end
 
+# The flag of the compiler of Ruby, which builds the extension, that keeps
+# ASan from instrumenting the stack: no redzones around the local variables.
+def asan_no_stack_flag
+  `#{RbConfig::CONFIG['CC']} --version`.include?('clang') ? '-mllvm -asan-stack=0' : '--param asan-stack=0'
+end
+
 def run_cruby_tests_with_asan
   asan = ENV.fetch('ASAN_FLAGS', '-fsanitize=address -fno-omit-frame-pointer')
   sh 'make clean'
@@ -123,8 +129,14 @@ def run_cruby_tests_with_asan
   mkdir_p 'build/ext-asan/naraku'
   Dir.chdir('build/ext-asan/naraku') do
     rm_f Dir['naraku.{bundle,so,dll}']
+    # The stack of the extension is not instrumented: an exception of Ruby
+    # leaves its functions by a jump that ASan does not see (`__builtin_longjmp`
+    # in a Ruby built by gcc), so the redzones of their local variables would
+    # stay poisoned, and ASan would report the next use of that stack by Ruby.
+    # The heap is checked, and the stack of the library (libnaraku.a), which no
+    # exception leaves, is instrumented.
     sh(
-      { 'NARAKU_EXT_CFLAGS' => asan, 'NARAKU_EXT_LDFLAGS' => asan },
+      { 'NARAKU_EXT_CFLAGS' => "#{asan} #{asan_no_stack_flag}", 'NARAKU_EXT_LDFLAGS' => asan },
       "#{RbConfig.ruby} ../../../ext/naraku/extconf.rb > /dev/null && make V=0"
     )
   end
