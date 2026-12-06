@@ -38,6 +38,11 @@ then the encodings of `NARAKU_INIT_ENCODINGS`, which point to the charsets of
 the common sources, take those addresses through a function that the host
 calls when it loads the library.
 
+A build of prism takes the sources of Naraku that prism compiles from
+`prism_sources.mk`, also generated: `NARAKU_PRISM_BUILD_SOURCES` with all the
+encodings for prism, and `NARAKU_PRISM_MINIMAL_BUILD_SOURCES` with only those of
+prism's minimal build.
+
 The same through Rake, the task runner of the development (`bundle install` first):
 
 ```sh
@@ -46,8 +51,8 @@ bundle exec rake -T     # the list of the tasks
 ```
 
 The generated files (the tables in `generated/` directories, the generated
-headers, `sources.mk`, the documentation of the API in `docs/api` and some
-cases of the tests) are in the repository, so the build needs neither Ruby nor
+headers, `sources.mk` and `prism_sources.mk`, the documentation of the API in
+`docs/api` and some cases of the tests) are in the repository, so the build needs neither Ruby nor
 the Unicode Character Database. After a change to a generator
 (`rakelib/generators/`, with the libraries of `tools/lib/`) or to its inputs,
 generate them again (`rakelib/generate.rake`):
@@ -104,7 +109,8 @@ bundle exec rake format       # format:c (clang-format) and format:ruby (RuboCop
 - `rake lint:mappings`: the mappings of the compat charsets against the converters of Ruby
   (`CONVERTER_RUBY` is the command of the Ruby to run).
 - `rake lint:prism_sources`: the sources of Naraku for prism build and link alone, with all the encodings for prism
-  and with only those of prism's minimal build (`ruby tools/prism_encodings.rb --sources` and `--minimal-sources`).
+  and with only those of prism's minimal build (`NARAKU_PRISM_BUILD_SOURCES` and `NARAKU_PRISM_MINIMAL_BUILD_SOURCES`
+  of `prism_sources.mk`).
 - `rake lint:encoding_sources`: `sources.mk` lists the sources of `src/`, and each encoding links with the common
   sources and its own alone, without the other encodings; the parser and the API for prism link on the common
   sources with their own. Built with `NARAKU_SHARED_DATA_IMPORTED`, the data of the sources of the encodings of a

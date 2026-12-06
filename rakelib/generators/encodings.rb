@@ -2,13 +2,12 @@
 
 require_relative '../generated_files'
 require_relative '../../tools/lib/encodings'
-require_relative '../../tools/lib/prism_encodings'
 
 module Generators
   # The generators of the sources of the encodings from the tables of
-  # tools/lib/encodings.rb, of the list of the sources by the encodings
-  # (sources.mk), and of the encodings for prism from
-  # tools/lib/prism_encodings.rb.
+  # tools/lib/encodings.rb, of the lists of the sources by the encodings
+  # (sources.mk), and of the encodings for prism and the lists of the sources
+  # that prism compiles (prism_sources.mk).
   module Encodings
     NOTICE = GeneratedFiles.notice(__FILE__)
 
@@ -208,7 +207,7 @@ module Generators
     # a constant name of their compat charsets
     # (src/prism/generated/constant_start_*.gen.c): those of prism's minimal
     # build (compiled by src/prism/prism.c) and the others (compiled by
-    # src/prism/others.c).
+    # src/prism/others.c), and the lists of the sources that prism compiles.
 
     # The declarations and the lists of the names (include/naraku/prism_encodings.h).
     def prism_header(out)
@@ -274,6 +273,32 @@ module Generators
         end
         out.puts '};'
       end
+    end
+
+    # The sources of Naraku that prism compiles (`prism_sources`), as a fragment
+    # of a Makefile (prism_sources.mk), so that a build of prism takes them
+    # without Ruby.
+    def prism_build_sources(out)
+      out.puts "# #{NOTICE}"
+      out.puts <<~COMMENT.gsub(/^(?=.)/, '# ').gsub(/^$/, '#')
+        The sources of Naraku that prism compiles (include/naraku_prism.h), for
+        the builds of prism. The paths are relative to the root of Naraku.
+
+        - NARAKU_PRISM_BUILD_SOURCES: the sources with all the encodings for
+          prism.
+        - NARAKU_PRISM_MINIMAL_BUILD_SOURCES: the sources with only the encodings
+          of prism's minimal build (`NK_PRISM_MINIMAL_ENCODING_NAMES`).
+
+        Each list builds alone, without the other sources of Naraku: the reading
+        of a character of the schemes, the sets of the codes that begin a constant
+        name, the definitions of the encodings for prism, and the parse of the
+        regexp literals (`nk_prism_parse_regexp`); not the charsets, nor
+        `nk_encoding_t` (`make check-prism-sources`).
+      COMMENT
+      out.puts
+      make_variable(out, 'NARAKU_PRISM_BUILD_SOURCES', prism_sources(PRISM_ENCODINGS.keys))
+      out.puts
+      make_variable(out, 'NARAKU_PRISM_MINIMAL_BUILD_SOURCES', prism_sources(PRISM_ENCODINGS.keys & PRISM_MINIMAL_ENCODINGS))
     end
   end
 end

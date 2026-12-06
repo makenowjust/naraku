@@ -1,5 +1,5 @@
 // The encodings for prism (include/naraku_prism.h) out of prism's minimal
-// build (generated from tools/lib/prism_encodings.rb by
+// build (generated from tools/lib/encodings.rb by
 // rakelib/generators/encodings.rb), which point to the copies of the
 // sets of the codes that begin a constant name of their compat charsets
 // (src/prism/generated/constant_start_*.gen.c).

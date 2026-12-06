@@ -300,7 +300,7 @@ namespace :lint do
     end
   end
 
-  desc 'Check that the sources for prism (tools/prism_encodings.rb --sources, --minimal-sources) build and link alone'
+  desc 'Check that the sources for prism (prism_sources.mk) build and link alone'
   task(:prism_sources) { sh 'make', 'check-prism-sources' }
 
   desc 'Check that the sources of each encoding, of the parser and for prism (sources.mk) link alone on the common sources'

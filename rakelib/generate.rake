@@ -58,7 +58,6 @@ module GeneratedRules
       *Downloads::Mappings::FILES.keys.map { Downloads::Mappings.path(it) }, *unicode
     ]
     encodings = ['tools/lib/encodings.rb']
-    prism = ['tools/lib/prism_encodings.rb']
     charsets = 'rakelib/generators/charsets.rb'
     g = Generators
 
@@ -117,12 +116,12 @@ module GeneratedRules
         inputs: unicode_versions
       },
       'include/naraku/prism_encodings.h' => {
-        generator: g::Encodings.method(:prism_header), args: [], inputs: [*encodings, *prism]
+        generator: g::Encodings.method(:prism_header), args: [], inputs: encodings
       },
       **%w[minimal others].to_h do |group|
         [
           generated_source('src/prism', "prism_encodings_#{group}.h"),
-          { generator: g::Encodings.method(:prism_encodings), args: [group], inputs: [*encodings, *prism] },
+          { generator: g::Encodings.method(:prism_encodings), args: [group], inputs: encodings },
         ]
       end,
       # A compat charset (with its set of the codes that begin a constant name), its
@@ -174,8 +173,13 @@ module GeneratedRules
         generator: g::Charsets.method(:unfold_limit), args: [UNICODE_VERSION, *charset_files],
         inputs: [*unicode, *charset_files]
       },
+      # The sources that prism compiles (prism_sources.mk), for the builds of
+      # prism without Ruby.
+      'prism_sources.mk' => {
+        generator: g::Encodings.method(:prism_build_sources), args: [], inputs: encodings
+      },
       'sources.mk' => {
-        generator: g::Encodings.method(:sources), args: [], inputs: [*encodings, *prism, *sources]
+        generator: g::Encodings.method(:sources), args: [], inputs: [*encodings, *sources]
       }
     )
   end
