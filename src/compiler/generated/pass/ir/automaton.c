@@ -1555,18 +1555,18 @@ static nk_error_t ink_automaton_emit_fold(
     if (err != NK_SUCCESS) {
       return err;
     }
-    ink_encoding_unfold_item_array_t* unfold;
+    ink_encoding_unfold_item_array_t* unfolded;
     ink_u32_array_t* part;
     err = ink_u32_array_slice(compiler, codes, i, NK_MAX_FOLD_LEN, &part);
     if (err != NK_SUCCESS) {
       return err;
     }
-    err = ink_encoding_unfold(compiler, self->enc, part, case_fold, charset_mode, false, &unfold);
+    err = ink_encoding_unfold(compiler, self->enc, part, case_fold, charset_mode, false, &unfolded);
     if (err != NK_SUCCESS) {
       return err;
     }
-    for (size_t j = 0; j < unfold->len; j++) {
-      nk_unfold_item_t item = unfold->items[j];
+    for (size_t j = 0; j < unfolded->len; j++) {
+      nk_unfold_item_t item = unfolded->items[j];
       err = ink_automaton_fold_way_array_push(
         compiler,
         ways,

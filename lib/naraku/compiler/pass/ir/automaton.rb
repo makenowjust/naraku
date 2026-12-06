@@ -26,7 +26,7 @@ module Naraku
     # `nk_pattern_limits_t` by the size of a state).
     #
     # It is translated to C (kikyo/README.md).
-    class Automaton # :nodoc:
+    class Automaton # :nodoc: # rubocop:disable Metrics/ClassLength
       # @rbs!
       #   # The kind of a state while the automaton is made: those of the NFA
       #   # (`nfa_op`), GOTO, which only goes on to the state `next`, and
@@ -614,9 +614,8 @@ module Naraku
         codes.size.times do |k|
           i = codes.size - 1 - k
           ways = [] #: Array[fold_way]
-          @enc.unfold(codes[i, Encoding::MAX_FOLD_LEN], case_fold:, mode: charset_mode, exact: false).each do |item|
-            ways << [item.folded_len, item.code]
-          end
+          unfolded = @enc.unfold(codes[i, Encoding::MAX_FOLD_LEN], case_fold:, mode: charset_mode, exact: false)
+          unfolded.each { ways << [it.folded_len, it.code] } # rubocop:disable Style/MapIntoArray
           folded = @enc.fold(codes[i], case_fold:, mode: charset_mode)
           ways << [1, codes[i]] if folded.size == 1 && folded[0] == codes[i]
           states = [] #: Array[usize]
