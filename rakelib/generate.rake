@@ -162,6 +162,16 @@ module GeneratedRules
       'docs/api/c/README.md' => {
         generator: g::ApiDoc.method(:index), args: [], inputs: api_doc_inputs, group: 'api doc'
       },
+      # The documentation of the API of the Ruby extension (docs/api/ruby): a page
+      # per module or class and the index, from the sources of the extension in
+      # C and in Ruby (with the headers, for the links to the C API).
+      **g::RubyApiDoc.namespace_paths.to_h do |path|
+        ["docs/api/#{g::RubyApiDoc.page_path(path)}",
+         { generator: g::RubyApiDoc.method(:page), args: [path], inputs: g::RubyApiDoc.inputs, group: 'api doc' }]
+      end,
+      'docs/api/ruby/README.md' => {
+        generator: g::RubyApiDoc.method(:index), args: [], inputs: g::RubyApiDoc.inputs, group: 'api doc'
+      },
     }
     # NK_MAX_UNFOLD_ITEMS, from the Unicode charset and the tables of all the charsets above.
     charset_files = rules.keys.grep(%r{/generated/charset_}).sort
@@ -267,7 +277,8 @@ def codegen(only: nil)
 end
 
 # Generates the documentation of the API (the files of docs/api whose inputs
-# have changed), or with INTERNAL=1, the documentation of all the headers
+# have changed: the C API and the API of the Ruby extension), or with
+# INTERNAL=1, the documentation of all the headers
 # (with the internal ones) into build/doc-internal, apart from the repository.
 def generate_api_doc
   if ENV['INTERNAL'] == '1'
@@ -284,7 +295,7 @@ def generate_api_doc
     puts 'The documentation of all the headers is in build/doc-internal/README.md.'
   else
     codegen(only: %r{\Adocs/api/})
-    puts 'The documentation of the API is in docs/api/c/README.md.'
+    puts 'The documentation of the API is in docs/api/README.md.'
   end
 end
 
