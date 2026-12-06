@@ -34,7 +34,10 @@ class NormalizationTest < Minitest::Test
     results = %i[nfc nfd nfkc nfkd].to_h { [it, UTF_8.normalize(it, text).bytes] }
     expected = { nfc: FI + E_ACUTE, nfd: FI + E_ACUTE_NFD, nfkc: "fi#{E_ACUTE}", nfkd: "fi#{E_ACUTE_NFD}" }
     assert_equal expected.transform_values(&:b), results
-    assert_raises(KeyError) { UTF_8.normalize(:nfx, 'a') }
+    assert_raises(ArgumentError) { UTF_8.normalize(:nfx, 'a') }
+    assert_raises(ArgumentError) { UTF_8.normalized?(:nfx, 'a') }
+    assert_raises(ArgumentError) { UTF_8.normalized_span(:nfx, 'a') }
+    assert_raises(ArgumentError) { UTF_8.normalize(:nfc, 'a', mode: :unicode) }
   end
 
   # Without room for the first piece, nothing is read: `no_room`.
