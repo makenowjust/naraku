@@ -744,7 +744,7 @@ static nk_error_t ink_char_sets_sequences(
   if (err != NK_SUCCESS) {
     return err;
   }
-  if (case_fold.mode == NK_CASE_FOLD_MODE_SIMPLE) {
+  if (case_fold.kind == NK_CASE_FOLD_SIMPLE) {
     *out_result = result;
     return NK_SUCCESS;
   }

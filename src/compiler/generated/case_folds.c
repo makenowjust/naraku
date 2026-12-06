@@ -8,7 +8,14 @@ static nk_error_t ink_case_folds_fold_classes(
   ink_case_folds_t* self,
   nk_case_fold_t case_fold,
   nk_charset_mode_t mode,
-  ink_encoding_fold_class_array_t** out_result
+  ink_case_folds_fold_class_array_t** out_result
+);
+static nk_error_t ink_case_folds_fold_classes_of(
+  ink_compiler_t* compiler,
+  ink_case_folds_t* self,
+  nk_case_fold_t case_fold,
+  nk_charset_mode_t mode,
+  ink_case_folds_fold_class_array_t** out_result
 );
 static nk_error_t ink_case_folds_simple_classes_of(
   ink_compiler_t* compiler,
@@ -42,7 +49,7 @@ static nk_error_t ink_case_folds_classes_of(
 nk_error_t ink_case_folds_init(ink_compiler_t* compiler, ink_case_folds_t* self, const nk_encoding_t* enc) {
   nk_error_t err;
   self->enc = enc;
-  err = ink_case_folds_table_key_to_encoding_fold_class_array_map_new(compiler, &self->fold_classes);
+  err = ink_case_folds_table_key_to_case_folds_fold_class_array_map_new(compiler, &self->fold_classes);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -200,7 +207,7 @@ nk_error_t ink_case_folds_folding_to(
     return err;
   }
   for (size_t i = 0; i < unfold->len; i++) {
-    ink_encoding_unfold_item_t item = unfold->items[i];
+    nk_unfold_item_t item = unfold->items[i];
     err = ink_u32_array_push(compiler, codes, item.code);
     if (err != NK_SUCCESS) {
       return err;
@@ -235,23 +242,60 @@ static nk_error_t ink_case_folds_fold_classes(
   ink_case_folds_t* self,
   nk_case_fold_t case_fold,
   nk_charset_mode_t mode,
-  ink_encoding_fold_class_array_t** out_result
+  ink_case_folds_fold_class_array_t** out_result
 ) {
   nk_error_t err;
   ink_case_folds_table_key_t key = (ink_case_folds_table_key_t){.case_fold = case_fold, .mode = mode};
-  size_t index = ink_case_folds_table_key_to_encoding_fold_class_array_map_index(self->fold_classes, key);
+  size_t index = ink_case_folds_table_key_to_case_folds_fold_class_array_map_index(self->fold_classes, key);
   if (index < self->fold_classes->len) {
     *out_result = self->fold_classes->entries[index].value;
   } else {
-    err = ink_encoding_fold_classes(compiler, self->enc, case_fold, mode, out_result);
+    err = ink_case_folds_fold_classes_of(compiler, self, case_fold, mode, out_result);
     if (err != NK_SUCCESS) {
       return err;
     }
-    err = ink_case_folds_table_key_to_encoding_fold_class_array_map_put(compiler, self->fold_classes, key, *out_result);
+    err =
+      ink_case_folds_table_key_to_case_folds_fold_class_array_map_put(compiler, self->fold_classes, key, *out_result);
     if (err != NK_SUCCESS) {
       return err;
     }
   }
+  return NK_SUCCESS;
+}
+
+static nk_error_t ink_case_folds_fold_classes_of(
+  ink_compiler_t* compiler,
+  ink_case_folds_t* self,
+  nk_case_fold_t case_fold,
+  nk_charset_mode_t mode,
+  ink_case_folds_fold_class_array_t** out_result
+) {
+  nk_error_t err;
+  ink_case_folds_fold_class_array_t* classes;
+  err = ink_case_folds_fold_class_array_new(compiler, &classes);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  // The C has no `map` (kikyo/README.md).
+  ink_encoding_fold_class_array_t* fold_classes;
+  err = ink_encoding_fold_classes(compiler, self->enc, case_fold, mode, &fold_classes);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  for (size_t i = 0; i < fold_classes->len; i++) {
+    const ink_encoding_fold_class_t* item = fold_classes->items[i];
+    err = ink_case_folds_fold_class_array_push(
+      compiler,
+      classes,
+      (
+        ink_case_folds_fold_class_t
+      ){.folded = ink_encoding_fold_class_folded(item), .codes = ink_encoding_fold_class_codes(item)}
+    );
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+  *out_result = classes;
   return NK_SUCCESS;
 }
 
@@ -269,11 +313,11 @@ static nk_error_t ink_case_folds_simple_classes_of(
     return err;
   }
   // The C has no `map` (kikyo/README.md).
-  ink_encoding_fold_class_array_t* fold_classes;
+  ink_case_folds_fold_class_array_t* fold_classes;
   err = ink_case_folds_fold_classes(
     compiler,
     self,
-    (nk_case_fold_t){.mode = NK_CASE_FOLD_MODE_SIMPLE, .locale = case_fold.locale},
+    (nk_case_fold_t){.kind = NK_CASE_FOLD_SIMPLE, .locale = case_fold.locale},
     mode,
     &fold_classes
   );
@@ -331,7 +375,7 @@ static nk_error_t ink_case_folds_multi_folds_of(
   if (err != NK_SUCCESS) {
     return err;
   }
-  ink_encoding_fold_class_array_t* fold_classes;
+  ink_case_folds_fold_class_array_t* fold_classes;
   err = ink_case_folds_fold_classes(compiler, self, case_fold, mode, &fold_classes);
   if (err != NK_SUCCESS) {
     return err;
@@ -388,7 +432,7 @@ static nk_error_t ink_case_folds_folded_from_others_of(
   if (err != NK_SUCCESS) {
     return err;
   }
-  ink_encoding_fold_class_array_t* fold_classes;
+  ink_case_folds_fold_class_array_t* fold_classes;
   err = ink_case_folds_fold_classes(compiler, self, case_fold, mode, &fold_classes);
   if (err != NK_SUCCESS) {
     return err;
@@ -422,7 +466,7 @@ static nk_error_t ink_case_folds_classes_of(
   if (err != NK_SUCCESS) {
     return err;
   }
-  ink_encoding_fold_class_array_t* fold_classes;
+  ink_case_folds_fold_class_array_t* fold_classes;
   err = ink_case_folds_fold_classes(compiler, self, case_fold, mode, &fold_classes);
   if (err != NK_SUCCESS) {
     return err;

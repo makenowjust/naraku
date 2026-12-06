@@ -2,12 +2,13 @@
 
 # Naraku::Program
 
-A class, defined in `ext/naraku/engine.c` and `lib/naraku/program.rb`.
+A class, defined in `lib/naraku/program.rb`.
 
 A program of the matching, which the compiler makes of a pattern for an
 encoding (`Naraku::Compiler.compile`). Its matchings run on the bytes of a
 string by the virtual machine, which backtracks, or, when the program has
-an NFA, by the Pike VM and the DFA of the NFA.
+an NFA, by the Pike VM and the DFA of the NFA. It holds the program of C
+(`Naraku::Internal::Program`, an `ink_program_t`).
 
 A program has a matching state of its own, which runs its matchings. For
 the tests, the state reads a fake clock by default, whose time goes on by

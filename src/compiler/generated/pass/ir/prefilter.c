@@ -417,15 +417,13 @@ nk_error_t ink_prefilter_byte_sets_encode(
   ink_u8_array_t** out_result
 ) {
   nk_error_t err;
-  ink_encoding_encoded_t encoded;
-  err = ink_encoding_encode_with_status(compiler, self->enc, code, &encoded);
+  const ink_encoding_encode_result_t* result;
+  err = ink_encoding_encode_with_status(compiler, self->enc, code, &result);
   if (err != NK_SUCCESS) {
     return err;
   }
-  nk_encode_status_t status = encoded.status;
-  ink_u8_array_t* bytes = encoded.bytes;
-  if (status == NK_ENCODE_OK) {
-    *out_result = bytes;
+  if (ink_encoding_encode_result_status(result) == NK_ENCODE_OK) {
+    *out_result = ink_encoding_encode_result_bytes(result);
   } else {
     err = ink_u8_array_new(compiler, out_result);
     if (err != NK_SUCCESS) {

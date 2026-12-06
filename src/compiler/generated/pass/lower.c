@@ -1929,18 +1929,15 @@ ink_lowering_char_set_of(ink_compiler_t* compiler, ink_lowering_t* self, ink_ir_
     case INK_IR_OP_STR:
     {
       ink_u8_array_t* bytes = self->ir->strs->items[op.as.str.str];
-      ink_encoding_next_char_t next_char = ink_encoding_next_char(self->enc, bytes, 0);
-      nk_char_status_t status = next_char.status;
-      size_t len = next_char.len;
-      uint32_t code = next_char.code;
-      if (status == NK_CHAR_VALID && len == bytes->len) {
+      nk_char_t char_ = ink_encoding_next_char(self->enc, bytes, 0);
+      if (char_.status == NK_CHAR_VALID && char_.len == bytes->len) {
         size_t set_3;
         ink_code_range_array_t* array_3;
         err = ink_code_range_array_new(compiler, &array_3);
         if (err != NK_SUCCESS) {
           return err;
         }
-        err = ink_code_range_array_push(compiler, array_3, (ink_code_range_t){.first = code, .last = code});
+        err = ink_code_range_array_push(compiler, array_3, (ink_code_range_t){.first = char_.code, .last = char_.code});
         if (err != NK_SUCCESS) {
           return err;
         }

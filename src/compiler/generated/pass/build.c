@@ -951,7 +951,7 @@ static nk_error_t
 ink_builder_build_literal(ink_compiler_t* compiler, ink_builder_t* self, size_t i, ink_u8_array_t* buf) {
   nk_error_t err;
   ink_tree_node_t node = self->tree->nodes->items[i];
-  if (!node.is_ignore_case) {
+  if (!node.ignore_case) {
     err = ink_builder_read_str(compiler, self, buf);
     if (err != NK_SUCCESS) {
       return err;
@@ -1064,15 +1064,13 @@ static nk_error_t ink_builder_codes_of(
   }
   size_t pos = 0;
   while (pos < bytes->len) {
-    ink_encoding_next_char_t next_char = ink_encoding_next_char(self->enc, bytes, pos);
-    size_t len = next_char.len;
-    uint32_t code = next_char.code;
-    err = ink_u32_array_push(compiler, codes, code);
+    nk_char_t char_ = ink_encoding_next_char(self->enc, bytes, pos);
+    err = ink_u32_array_push(compiler, codes, char_.code);
     if (err != NK_SUCCESS) {
       return err;
     }
-    INK_ASSERT(pos <= SIZE_MAX - len);
-    pos += len;
+    INK_ASSERT(pos <= SIZE_MAX - char_.len);
+    pos += char_.len;
   }
   *out_result = codes;
   return NK_SUCCESS;
@@ -1081,17 +1079,16 @@ static nk_error_t ink_builder_codes_of(
 static nk_error_t
 ink_builder_encode(ink_compiler_t* compiler, ink_builder_t* self, uint32_t code, ink_u8_array_t** out_result) {
   nk_error_t err;
-  ink_encoding_encoded_t encoded;
-  err = ink_encoding_encode_with_status(compiler, self->enc, code, &encoded);
+  const ink_encoding_encode_result_t* result;
+  err = ink_encoding_encode_with_status(compiler, self->enc, code, &result);
   if (err != NK_SUCCESS) {
     return err;
   }
-  nk_encode_status_t status = encoded.status;
-  ink_u8_array_t* bytes = encoded.bytes;
+  nk_encode_status_t status = ink_encoding_encode_result_status(result);
   if (status != NK_ENCODE_OK) {
     return NK_ERR_INTERNAL_ERROR;
   }
-  *out_result = bytes;
+  *out_result = ink_encoding_encode_result_bytes(result);
   return NK_SUCCESS;
 }
 
@@ -1132,12 +1129,12 @@ static nk_error_t ink_builder_encode_all(
  */
 static nk_error_t ink_builder_fold_of(ink_compiler_t* compiler, ink_builder_t* self, size_t i, size_t* out_result) {
   ink_case_fold_ext_t ext = ink_case_fold_to_ext_values(self->tree->nodes->items[i].case_fold);
-  uint32_t mode = ext.mode;
+  uint32_t kind = ext.kind;
   uint32_t locale = ext.locale;
   return ink_ir_fold(
     compiler,
     self->ir,
-    (ink_ir_fold_t){.charset_mode = ink_builder_mode_of(self, i), .mode = mode, .locale = locale},
+    (ink_ir_fold_t){.charset_mode = ink_builder_mode_of(self, i), .kind = kind, .locale = locale},
     out_result
   );
 }
@@ -1284,7 +1281,7 @@ static nk_error_t ink_builder_build_char_set(ink_compiler_t* compiler, ink_build
     }
   } else {
     ink_code_range_array_t* ranges = NULL;
-    if (node.is_ignore_case) {
+    if (node.ignore_case) {
       ink_char_sets_char_set_t char_set;
       err = ink_char_sets_ignore_case(compiler, self->char_sets, self->tree, i, &char_set);
       if (err != NK_SUCCESS) {
@@ -1358,7 +1355,7 @@ static nk_error_t ink_builder_read_sequences(
   if (err != NK_SUCCESS) {
     return err;
   }
-  if (self->tree->nodes->items[i].is_ignore_case) {
+  if (self->tree->nodes->items[i].ignore_case) {
     for (size_t j = 0; j < nonempty->len; j++) {
       ink_u32_array_t* item = nonempty->items[j];
       err = ink_builder_add_folded_ways(compiler, self, others, i, item);
@@ -2726,7 +2723,7 @@ static nk_error_t ink_builder_build_back_ref(ink_compiler_t* compiler, ink_build
   }
   if (node.has_depth) {
     uint32_t level = ink_builder_level_of(self, i);
-    if (node.is_ignore_case) {
+    if (node.ignore_case) {
       err = ink_builder_fold_of(compiler, self, i, &fold);
       if (err != NK_SUCCESS) {
         return err;
@@ -2769,7 +2766,7 @@ static nk_error_t ink_builder_build_back_ref(ink_compiler_t* compiler, ink_build
         return err;
       }
     }
-  } else if (node.is_ignore_case) {
+  } else if (node.ignore_case) {
     err = ink_builder_fold_of(compiler, self, i, &fold);
     if (err != NK_SUCCESS) {
       return err;

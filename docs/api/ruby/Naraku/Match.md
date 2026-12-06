@@ -39,7 +39,8 @@ Defined in `lib/naraku/regexp.rb`.
 captures
 ```
 
-(No description.)
+The range of each group by its number: `[begin, end]` in bytes, or
+`nil` if the group is not set (`nil` at 0, the whole match).
 
 A member, defined in `lib/naraku/regexp.rb`.
 
@@ -60,7 +61,8 @@ Defined in `lib/naraku/regexp.rb`.
 names
 ```
 
-(No description.)
+The numbers of the groups of each name (a String of the bytes of the
+name), in order.
 
 A member, defined in `lib/naraku/regexp.rb`.
 
@@ -81,7 +83,7 @@ Defined in `lib/naraku/regexp.rb`.
 range
 ```
 
-(No description.)
+The range of the whole match: `[begin, end]` in bytes.
 
 A member, defined in `lib/naraku/regexp.rb`.
 
@@ -101,14 +103,7 @@ Defined in `lib/naraku/regexp.rb`.
 tried_at
 ```
 
-(No description.)
+The position the matching was tried from, in bytes.
 
 A member, defined in `lib/naraku/regexp.rb`.
-
-## Without a description
-
-- `#captures`
-- `#names`
-- `#range`
-- `#tried_at`
 

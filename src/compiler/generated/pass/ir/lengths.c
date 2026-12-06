@@ -239,14 +239,17 @@ nk_error_t ink_lengths_fold_options(
     return err;
   }
   for (size_t j = 0; j < unfold->len; j++) {
-    size_t n = unfold->items[j].folded_len;
-    uint32_t code = unfold->items[j].code;
+    nk_unfold_item_t item = unfold->items[j];
     ink_u8_array_t* encode;
-    err = ink_lengths_encode(compiler, self, code, &encode);
+    err = ink_lengths_encode(compiler, self, item.code, &encode);
     if (err != NK_SUCCESS) {
       return err;
     }
-    err = ink_lengths_fold_option_array_push(compiler, options, (ink_lengths_fold_option_t){.len = n, .bytes = encode});
+    err = ink_lengths_fold_option_array_push(
+      compiler,
+      options,
+      (ink_lengths_fold_option_t){.len = item.folded_len, .bytes = encode}
+    );
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -279,15 +282,13 @@ nk_error_t ink_lengths_fold_options(
 static nk_error_t
 ink_lengths_encode(ink_compiler_t* compiler, ink_lengths_t* self, uint32_t code, ink_u8_array_t** out_result) {
   nk_error_t err;
-  ink_encoding_encoded_t encoded;
-  err = ink_encoding_encode_with_status(compiler, self->enc, code, &encoded);
+  const ink_encoding_encode_result_t* result;
+  err = ink_encoding_encode_with_status(compiler, self->enc, code, &result);
   if (err != NK_SUCCESS) {
     return err;
   }
-  nk_encode_status_t status = encoded.status;
-  ink_u8_array_t* bytes = encoded.bytes;
-  if (status == NK_ENCODE_OK) {
-    *out_result = bytes;
+  if (ink_encoding_encode_result_status(result) == NK_ENCODE_OK) {
+    *out_result = ink_encoding_encode_result_bytes(result);
   } else {
     err = ink_u8_array_new(compiler, out_result);
     if (err != NK_SUCCESS) {

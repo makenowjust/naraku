@@ -730,7 +730,7 @@ nk_error_t ink_class_set_reader_init(
   self->mode = node.charset_mode;
   self->case_fold = node.case_fold;
   self->string_escapes = node.string_escapes;
-  self->ignore_case = node.is_ignore_case;
+  self->ignore_case = node.ignore_case;
   err = ink_class_set_node_array_new(compiler, &self->nodes);
   if (err != NK_SUCCESS) {
     return err;
@@ -1365,7 +1365,7 @@ static nk_error_t ink_class_set_reader_add_node(
  */
 static nk_error_t ink_class_set_reader_add_multi_folds(ink_compiler_t* compiler, ink_class_set_reader_t* self) {
   nk_error_t err;
-  if (!(self->ignore_case && self->case_fold.mode != NK_CASE_FOLD_MODE_SIMPLE)) {
+  if (!(self->ignore_case && self->case_fold.kind != NK_CASE_FOLD_SIMPLE)) {
     return NK_SUCCESS;
   }
   ink_u32_to_u32_array_map_t* multi_folds;

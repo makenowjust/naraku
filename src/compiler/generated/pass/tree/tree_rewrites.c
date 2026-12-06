@@ -104,21 +104,18 @@ nk_error_t ink_tree_rewrites_one_char_set(
   switch (node.type) {
     case NK_NODE_TYPE_LITERAL:
     {
-      if (node.is_ignore_case) {
+      if (node.ignore_case) {
         *out_result = NULL;
         return NK_SUCCESS;
       }
-      ink_encoding_next_char_t next_char = ink_encoding_next_char(self->enc, node.buf, 0);
-      nk_char_status_t status = next_char.status;
-      size_t len = next_char.len;
-      uint32_t code = next_char.code;
-      if (status == NK_CHAR_VALID && len == node.buf->len) {
+      nk_char_t char_ = ink_encoding_next_char(self->enc, node.buf, 0);
+      if (char_.status == NK_CHAR_VALID && char_.len == node.buf->len) {
         ink_code_range_array_t* array;
         err = ink_code_range_array_new(compiler, &array);
         if (err != NK_SUCCESS) {
           return err;
         }
-        err = ink_code_range_array_push(compiler, array, (ink_code_range_t){.first = code, .last = code});
+        err = ink_code_range_array_push(compiler, array, (ink_code_range_t){.first = char_.code, .last = char_.code});
         if (err != NK_SUCCESS) {
           return err;
         }
@@ -184,7 +181,7 @@ nk_error_t ink_tree_rewrites_one_char_set(
     case NK_NODE_TYPE_CHAR_PROP:
     case NK_NODE_TYPE_CHAR_CLASS:
     {
-      bool either = node.class_sets || node.is_ignore_case;
+      bool either = node.class_sets || node.ignore_case;
       if (!either) {
         ink_u32_array_array_t* strings;
         err = ink_char_sets_strings(compiler, self->char_sets, self->tree, i, &strings);
