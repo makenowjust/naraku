@@ -316,7 +316,7 @@ static void walk_valid_sequences(nk_scheme_t s, uint8_t* prefix, size_t len, cod
   for (unsigned b = 0; b < 256; b++) {
     prefix[len] = (uint8_t)b;
     nk_char_t r = nk_scheme_next(s, prefix, len + 1);
-    if (r.status == NK_CHAR_VALID && r.len == len + 1) {
+    if (r.status == NK_CHAR_VALID && r.written == len + 1) {
       code_list_push(out, r.code);
     } else if (r.status == NK_CHAR_INCOMPLETE && len + 1 < NK_SCHEME_MAX_CHAR_LEN) {
       walk_valid_sequences(s, prefix, len + 1, out);

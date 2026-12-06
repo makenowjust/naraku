@@ -107,7 +107,7 @@ nk_error_t ink_encoding_encode_with_status(
   if (err != NK_SUCCESS) {
     return err;
   }
-  for (size_t i = 0; i < encoded.len; i++) {
+  for (size_t i = 0; i < encoded.written; i++) {
     err = ink_u8_array_push(compiler, result->bytes, buf[i]);
     if (err != NK_SUCCESS) {
       return err;
