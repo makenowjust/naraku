@@ -13,8 +13,7 @@ module Naraku
   # integer in the others (e.g. `0x82A0` for U+3042 in Shift_JIS). The methods
   # of the charsets take the charset (`nk_charset_mode_t`) as `mode:`:
   # `:compat`, the compat charset (the default), or `:consistent`, the
-  # consistent charset (as under `(*unicode_consistent)`); `ArgumentError`
-  # for another value.
+  # consistent charset (as under `(*unicode_consistent)`).
   class Encoding
     # The names of the schemes (`nk_scheme_t`) by their values.
     # rubocop:disable Naming/VariableNumber
@@ -862,7 +861,7 @@ module Naraku
     # (`nk_case_map_locale_t`) is `:none` (the default; no rules of a locale),
     # `:turkic` (the Turkic and Azeri rules for dotted and dotless I),
     # `:lithuanian` (the Lithuanian rules) or `:ascii` (only the ASCII
-    # characters are changed). `ArgumentError` for another value of either.
+    # characters are changed); `ArgumentError` for another value.
     #
     # `cap` is the capacity of the output; `nil` (the default) takes the bound
     # of `nk_encoding_case_map_bound` for the input, which is enough for the
@@ -897,8 +896,8 @@ module Naraku
     end
 
     # Normalizes the text `bytes` to the normalization form `form`
-    # (`nk_normalization_form_t`: `:nfc`, `:nfd`, `:nfkc` or `:nfkd`;
-    # `ArgumentError` for another value) with the charset of `mode`, by one call of `nk_encoding_normalize`: a
+    # (`nk_normalization_form_t`: `:nfc`, `:nfd`, `:nfkc` or `:nfkd`) with the
+    # charset of `mode`, by one call of `nk_encoding_normalize`: a
     # `Naraku::Encoding::NormalizeResult`, with the number of the read bytes
     # and the written bytes.
     #
@@ -987,10 +986,10 @@ module Naraku
       prop.is_a?(String) ? Encoding.prop_lookup(prop) : prop
     end
 
-    # The charset (`nk_charset_mode_t`) of its name: `:compat` or
+    # The mode of the charset (`nk_charset_mode_t`) of its name: `:compat` or
     # `:consistent`.
     def charset_mode(mode)
-      MODES.fetch(mode) { raise ArgumentError, "invalid charset mode: #{mode.inspect}" }
+      MODES.fetch(mode) { raise ArgumentError, "invalid mode of the charset: #{mode.inspect}" }
     end
 
     # The operation of case mapping (`nk_case_map_op_t`) of its name:

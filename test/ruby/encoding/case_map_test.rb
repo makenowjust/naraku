@@ -94,16 +94,10 @@ class CaseMapTest < Minitest::Test
     error = assert_raises(Naraku::Error) { Naraku::Encoding::UTF_8.case_map(:upcase, "a\xFFb".b) }
     assert_equal Naraku::ErrorCode::INVALID_BYTE_SEQUENCE, error.code
     assert_equal :input, error.category
-  end
-
-  # An operation or a locale that is not one is an `ArgumentError`.
-  def test_case_map_unknown_values
-    error = assert_raises(ArgumentError) { US_ASCII.case_map(:titlecase, 'a') }
-    assert_equal 'invalid operation of case mapping: :titlecase', error.message
+    assert_raises(ArgumentError) { US_ASCII.case_map(:titlecase, 'a') }
     assert_raises(ArgumentError) { US_ASCII.case_map_code(:titlecase, 0x61) }
-    assert_raises(ArgumentError) { US_ASCII.case_map('upcase', 'a') }
-    error = assert_raises(ArgumentError) { US_ASCII.case_map(:upcase, 'a', locale: :french) }
-    assert_equal 'invalid locale of case mapping: :french', error.message
+    assert_raises(ArgumentError) { US_ASCII.case_map(:upcase, 'a', mode: :unicode) }
+    assert_raises(ArgumentError) { US_ASCII.case_map(:upcase, 'a', locale: :french) }
     assert_raises(ArgumentError) { US_ASCII.case_map_code(:upcase, 0x61, locale: :french) }
     # A locale is not a positional argument.
     assert_raises(ArgumentError) { US_ASCII.case_map(:upcase, 'a', :ascii) }

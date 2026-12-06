@@ -183,7 +183,7 @@ class EncodingLookupTest < Minitest::Test
     assert_equal MODE_CALLS.keys.sort, takes_mode.sort
     MODE_CALLS.each do |name, arguments|
       error = assert_raises(ArgumentError, name) { UTF_8.public_send(name, *arguments, mode: :unicode) }
-      assert_equal 'invalid charset mode: :unicode', error.message, name
+      assert_equal 'invalid mode of the charset: :unicode', error.message, name
       assert_raises(ArgumentError, name) { UTF_8.public_send(name, *arguments, mode: 'compat') }
     end
   end
