@@ -1206,6 +1206,12 @@ module Generators
         out.puts 'The public constants and methods only: not the methods whose names begin'
         out.puts 'with `_`, the private ones, and the ones with `:nodoc:`.'
         out.puts
+        if @pages.key?('Naraku::C')
+          out.puts "#{link(from, 'Naraku::C')} is the C API as it is, function by function, defined in C. The other"
+          out.puts 'modules and classes are the API of the extension for its users, defined in'
+          out.puts 'Ruby by the functions of `Naraku::C`.'
+          out.puts
+        end
         out.puts '| Module or class | Constants | Class methods | Instance methods | Without a description |'
         out.puts '|---|--:|--:|--:|--:|'
         namespaces.each do |namespace|

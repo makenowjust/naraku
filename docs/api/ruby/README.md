@@ -8,6 +8,10 @@ and in Ruby (`lib/`) (`rake doc`, `rakelib/generators/ruby_api_doc.rb`).
 The public constants and methods only: not the methods whose names begin
 with `_`, the private ones, and the ones with `:nodoc:`.
 
+[`Naraku::C`](Naraku/C.md) is the C API as it is, function by function, defined in C. The other
+modules and classes are the API of the extension for its users, defined in
+Ruby by the functions of `Naraku::C`.
+
 | Module or class | Constants | Class methods | Instance methods | Without a description |
 |---|--:|--:|--:|--:|
 | [Naraku](Naraku.md) | 6 | 3 | 0 | 0 |
