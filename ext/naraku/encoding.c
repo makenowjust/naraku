@@ -9,7 +9,7 @@
 // `Naraku::Encoding` and `Naraku::Encoding::HeadCache`.
 //
 // The binding is thin: `lib/naraku/encoding.rb` converts symbols to the C
-// values. Bytes are passed as Strings (their encoding is ignored).
+// values.
 //
 // ============================================================================
 
@@ -26,10 +26,16 @@ const nk_encoding_t* naraku_encoding_get(VALUE obj) {
   return (const nk_encoding_t*)rb_check_typeddata(obj, &encoding_type);
 }
 
+// The scheme of a `head_cache_t` that is not used yet.
+#define HEAD_CACHE_NO_SCHEME (-1)
+
 typedef struct {
   nk_head_cache_t cache;
   uint8_t* bytes;
   size_t len;
+  // The scheme (`nk_scheme_t`) that the cache was first used with, or
+  // `HEAD_CACHE_NO_SCHEME`: a cache is valid only for one scheme.
+  int scheme;
 } head_cache_t;
 
 static void head_cache_free(void* ptr) {
@@ -87,6 +93,15 @@ static size_t get_position(VALUE bytes, VALUE pos) {
   return p;
 }
 
+// A byte, an Integer of 0 to 255 (`NUM2UINT` would wrap a negative one).
+static uint8_t get_byte(VALUE byte) {
+  VALUE b = rb_to_int(byte);
+  if (!FIXNUM_P(b) || FIX2LONG(b) < 0 || FIX2LONG(b) > 0xFF) {
+    rb_raise(rb_eArgError, "byte out of range");
+  }
+  return (uint8_t)FIX2LONG(b);
+}
+
 // A capacity of an output String (`rb_str_buf_new` takes a `long`).
 static size_t check_capacity(size_t capacity) {
   if (capacity >= (size_t)LONG_MAX) {
@@ -99,6 +114,13 @@ static size_t check_capacity(size_t capacity) {
 // Class methods
 // ----------------------------------------------------------------------------
 
+/*
+ * The number of the property of characters (`nk_char_prop_t`) that the name
+ * `name` (as in `\p{...}`) names (`nk_prop_lookup`): an Integer. The name is
+ * matched ignoring ASCII case, `_`, `-` and white space. Raises
+ * `Naraku::Error` for an unknown name, also for the name of a property of
+ * strings (`Encoding.prop_name_lookup` finds both).
+ */
 static VALUE encoding_s_prop_lookup(VALUE self, VALUE name) {
   StringValue(name);
   nk_char_prop_t char_prop;
@@ -155,13 +177,28 @@ static VALUE encoding_scheme(VALUE self) {
   return INT2FIX(naraku_encoding_get(self)->scheme);
 }
 
+/*
+ * Whether the byte `byte` (0 to 255) is a single-byte character by itself in
+ * the scheme (`nk_scheme_info_is_single_byte_char`): `true` or `false`. They
+ * are not always the bytes below `single_byte_below`: in Shift_JIS,
+ * 0xA1..0xDF (the single-byte katakana) are also single-byte characters.
+ * Raises `ArgumentError` for another value of `byte`.
+ */
 static VALUE encoding_single_byte_char_p(VALUE self, VALUE byte) {
   const nk_scheme_info_t* info = nk_scheme_info(naraku_encoding_get(self)->scheme);
-  return nk_scheme_info_is_single_byte_char(info, (uint8_t)NUM2UINT(byte)) ? Qtrue : Qfalse;
+  return NK_RBOOL(nk_scheme_info_is_single_byte_char(info, get_byte(byte)));
 }
 
+/*
+ * Whether the byte `byte` (0 to 255) can be a byte other than the first byte
+ * of a character (a continuation byte or a trail byte) in the scheme
+ * (`nk_scheme_can_be_non_first_byte`): `true` or `false`. For example,
+ * 0x80..0xBF in UTF-8, and 0x40..0x7E and 0x80..0xFC in Shift_JIS; always
+ * `false` in the single-byte schemes. Raises `ArgumentError` for another
+ * value of `byte`.
+ */
 static VALUE encoding_can_be_non_first_byte_p(VALUE self, VALUE byte) {
-  return nk_scheme_can_be_non_first_byte(naraku_encoding_get(self)->scheme, (uint8_t)NUM2UINT(byte)) ? Qtrue : Qfalse;
+  return NK_RBOOL(nk_scheme_can_be_non_first_byte(naraku_encoding_get(self)->scheme, get_byte(byte)));
 }
 
 // Returns `[status, len, code, missing]`.
@@ -188,11 +225,22 @@ static VALUE encoding_scan(VALUE self, VALUE bytes) {
   return rb_ary_new_from_args(2, INT2FIX(r.kind), SIZET2NUM(r.first_invalid));
 }
 
+/*
+ * The number of the characters of the text `bytes`, an invalid unit (as
+ * `next_char` reads it) counted as one character (`nk_scheme_count`): an
+ * Integer.
+ */
 static VALUE encoding_count(VALUE self, VALUE bytes) {
   StringValue(bytes);
   return SIZET2NUM(nk_scheme_count(naraku_encoding_get(self)->scheme, BYTES_PTR(bytes), BYTES_LEN(bytes)));
 }
 
+/*
+ * The offset of the character at the index `index` (from 0) of the text
+ * `bytes`, the characters counted as `count` counts them
+ * (`nk_scheme_offset_of`), or `bytes.bytesize` when the text has `index`
+ * characters or less.
+ */
 static VALUE encoding_offset_of(VALUE self, VALUE bytes, VALUE index) {
   StringValue(bytes);
   return SIZET2NUM(
@@ -200,11 +248,21 @@ static VALUE encoding_offset_of(VALUE self, VALUE bytes, VALUE index) {
   );
 }
 
+/*
+ * `count` for a text whose characters are all valid (`nk_scheme_count_valid`).
+ * The result for a text with an invalid or incomplete character is not
+ * specified.
+ */
 static VALUE encoding_count_valid(VALUE self, VALUE bytes) {
   StringValue(bytes);
   return SIZET2NUM(nk_scheme_count_valid(naraku_encoding_get(self)->scheme, BYTES_PTR(bytes), BYTES_LEN(bytes)));
 }
 
+/*
+ * `offset_of` for a text whose characters are all valid
+ * (`nk_scheme_offset_of_valid`). The result for a text with an invalid or
+ * incomplete character is not specified, but is at most `bytes.bytesize`.
+ */
 static VALUE encoding_offset_of_valid(VALUE self, VALUE bytes, VALUE index) {
   StringValue(bytes);
   return SIZET2NUM(
@@ -212,12 +270,27 @@ static VALUE encoding_offset_of_valid(VALUE self, VALUE bytes, VALUE index) {
   );
 }
 
+/*
+ * The length of the maximal invalid subpart at the head of the text `bytes`
+ * (as `String#scrub` replaces it), or 0 when the character there is valid
+ * (`nk_scheme_invalid_span`): the longest prefix that can still be the start
+ * of a valid character, or 1 when there is no such prefix. Raises
+ * `ArgumentError` for an empty `bytes`.
+ */
 static VALUE encoding_invalid_span(VALUE self, VALUE bytes) {
   StringValue(bytes);
   check_nonempty(bytes);
   return SIZET2NUM(nk_scheme_invalid_span(naraku_encoding_get(self)->scheme, BYTES_PTR(bytes), BYTES_LEN(bytes)));
 }
 
+/*
+ * The offset of the head of the character that covers the byte at the
+ * position `pos` of the text `bytes` (`nk_scheme_char_head`): the start of
+ * the sequence that its first byte declares (which may be invalid or cut off
+ * by the end), and `bytes.bytesize` when `pos` is it. For a broken text, it
+ * may not agree with the characters that `next_char` reads. Raises
+ * `ArgumentError` for a position beyond the text.
+ */
 static VALUE encoding_char_head(VALUE self, VALUE bytes, VALUE pos) {
   StringValue(bytes);
   size_t p = NUM2SIZET(pos);
@@ -227,15 +300,30 @@ static VALUE encoding_char_head(VALUE self, VALUE bytes, VALUE pos) {
   return SIZET2NUM(nk_scheme_char_head(naraku_encoding_get(self)->scheme, BYTES_PTR(bytes), BYTES_LEN(bytes), p));
 }
 
+/*
+ * call-seq:
+ *   char_head_cached(cache, pos)
+ *
+ * `char_head` of the text of the cache `cache` (a
+ * `Naraku::Encoding::HeadCache`) at the position `pos`, with the cache for a
+ * scheme with `FLAG_BACK_LINEAR` (`nk_scheme_char_head_cached`); a position
+ * beyond the storage of the cache is answered without it. A cache is for one
+ * scheme, the one of the encoding that first uses it: the encodings of the
+ * same scheme (`scheme`) may share it. Raises `ArgumentError` for a position
+ * beyond the text, and when the cache is of another scheme.
+ */
 static VALUE encoding_char_head_cached(VALUE self, VALUE cache_obj, VALUE pos) {
   head_cache_t* data = (head_cache_t*)rb_check_typeddata(cache_obj, &head_cache_type);
+  nk_scheme_t scheme = naraku_encoding_get(self)->scheme;
+  if (data->scheme != HEAD_CACHE_NO_SCHEME && data->scheme != (int)scheme) {
+    rb_raise(rb_eArgError, "the cache is of another scheme");
+  }
   size_t p = NUM2SIZET(pos);
   if (p > data->len) {
     rb_raise(rb_eArgError, "position out of range");
   }
-  return SIZET2NUM(
-    nk_scheme_char_head_cached(naraku_encoding_get(self)->scheme, data->bytes, data->len, p, &data->cache)
-  );
+  data->scheme = (int)scheme;
+  return SIZET2NUM(nk_scheme_char_head_cached(scheme, data->bytes, data->len, p, &data->cache));
 }
 
 // Returns `[status, bytes]`, or `[status, len]` if `cap` is `nil`.
@@ -616,6 +704,14 @@ static VALUE encoding_has_prism_encoding_p(VALUE self) {
 // `Naraku::Encoding::HeadCache`
 // ----------------------------------------------------------------------------
 
+/*
+ * A cache for the text `bytes` (copied), with the storage of `words` 64-bit
+ * words for the heads at the offsets below `words * 64`
+ * (`nk_head_cache_init`). The cache takes the scheme of the encoding that
+ * first uses it (`Naraku::Encoding#char_head_cached`), which raises
+ * `ArgumentError` when it is used with an encoding of another scheme. Raises
+ * `ArgumentError` for a negative `words`.
+ */
 static VALUE head_cache_s_new(VALUE klass, VALUE bytes, VALUE words) {
   StringValue(bytes);
   long w = NUM2LONG(words);
@@ -624,6 +720,7 @@ static VALUE head_cache_s_new(VALUE klass, VALUE bytes, VALUE words) {
   }
 
   head_cache_t* data = ALLOC(head_cache_t);
+  data->scheme = HEAD_CACHE_NO_SCHEME;
   data->len = BYTES_LEN(bytes);
   data->bytes = ALLOC_N(uint8_t, data->len > 0 ? data->len : 1);
   memcpy(data->bytes, BYTES_PTR(bytes), data->len);
@@ -632,6 +729,11 @@ static VALUE head_cache_s_new(VALUE klass, VALUE bytes, VALUE words) {
   return TypedData_Wrap_Struct(klass, &head_cache_type, data);
 }
 
+/*
+ * The offset of the text before which the heads of all the characters are
+ * recorded in the cache (`nk_head_cache_t`), which is always a head: 0 for a
+ * new cache.
+ */
 static VALUE head_cache_filled_to(VALUE self) {
   head_cache_t* data = (head_cache_t*)rb_check_typeddata(self, &head_cache_type);
   return SIZET2NUM(data->cache.filled_to);
@@ -701,18 +803,71 @@ void Init_naraku_encoding(void) {
   rb_define_method(naraku_cEncoding, "can_be_non_first_byte?", encoding_can_be_non_first_byte_p, 1);
   rb_define_method(naraku_cEncoding, "has_prism_encoding?", encoding_has_prism_encoding_p, 0);
 
+  /* The number of the schemes (`NK_SCHEME_COUNT`), the size of `SCHEMES`. */
   rb_define_const(naraku_cEncoding, "SCHEME_COUNT", INT2FIX(NK_SCHEME_COUNT));
+  /*
+   * The maximum length of a character in any scheme, in bytes
+   * (`NK_SCHEME_MAX_CHAR_LEN`), the default capacity of `encode_with_status`.
+   */
   rb_define_const(naraku_cEncoding, "MAX_CHAR_LEN", INT2FIX(NK_SCHEME_MAX_CHAR_LEN));
+  /*
+   * The maximum number of the codes that a code folds to (`NK_MAX_FOLD_LEN`),
+   * the largest size of the result of `fold` and of the codes of `unfold`.
+   */
   rb_define_const(naraku_cEncoding, "MAX_FOLD_LEN", INT2FIX(NK_MAX_FOLD_LEN));
+  /*
+   * The version of Unicode of the Unicode charset (`NK_UNICODE_VERSION`), as
+   * `(major << 16) | (minor << 8) | update`.
+   */
   rb_define_const(naraku_cEncoding, "UNICODE_VERSION", UINT2NUM(NK_UNICODE_VERSION));
+  /*
+   * The oldest version of Unicode that `Encoding.unicode_upper_or_titlecase?`
+   * and `starts_constant?` answer for (`NK_UNICODE_OLDEST_VERSION`), in the
+   * form of `UNICODE_VERSION`.
+   */
   rb_define_const(naraku_cEncoding, "UNICODE_OLDEST_VERSION", UINT2NUM(NK_UNICODE_OLDEST_VERSION));
+  /*
+   * The bit of `flags` set when the bytes 0x00..0x7F are the ASCII characters
+   * (`NK_SCHEME_FLAG_ASCII_COMPATIBLE`, `ascii_compatible?`).
+   */
   rb_define_const(naraku_cEncoding, "FLAG_ASCII_COMPATIBLE", INT2FIX(NK_SCHEME_FLAG_ASCII_COMPATIBLE));
+  /*
+   * The bit of `flags` set when the codes are the code points of Unicode
+   * (`NK_SCHEME_FLAG_UNICODE_CODES`, `unicode?`).
+   */
   rb_define_const(naraku_cEncoding, "FLAG_UNICODE_CODES", INT2FIX(NK_SCHEME_FLAG_UNICODE_CODES));
+  /*
+   * The bit of `flags` set when all the characters have the same length
+   * (`NK_SCHEME_FLAG_FIXED_WIDTH`, `fixed_width?`).
+   */
   rb_define_const(naraku_cEncoding, "FLAG_FIXED_WIDTH", INT2FIX(NK_SCHEME_FLAG_FIXED_WIDTH));
+  /*
+   * The bit of `flags` set when the bytes near a position decide the head of
+   * the character there (`NK_SCHEME_FLAG_SELF_SYNC`, `self_sync?`).
+   */
   rb_define_const(naraku_cEncoding, "FLAG_SELF_SYNC", INT2FIX(NK_SCHEME_FLAG_SELF_SYNC));
+  /*
+   * The bit of `flags` set when the head of a character needs the parity from
+   * the start of the text, e.g. in UTF-16 (`NK_SCHEME_FLAG_BACK_NEEDS_START`).
+   */
   rb_define_const(naraku_cEncoding, "FLAG_BACK_NEEDS_START", INT2FIX(NK_SCHEME_FLAG_BACK_NEEDS_START));
+  /*
+   * The bit of `flags` set when finding the head of a character may scan back
+   * to the start of the text, e.g. in Shift_JIS (`NK_SCHEME_FLAG_BACK_LINEAR`,
+   * `back_linear?`).
+   */
   rb_define_const(naraku_cEncoding, "FLAG_BACK_LINEAR", INT2FIX(NK_SCHEME_FLAG_BACK_LINEAR));
+  /*
+   * The bit of `flags` set when the scheme is declared but not implemented
+   * yet (`NK_SCHEME_FLAG_UNIMPLEMENTED`).
+   */
   rb_define_const(naraku_cEncoding, "FLAG_UNIMPLEMENTED", INT2FIX(NK_SCHEME_FLAG_UNIMPLEMENTED));
+  /*
+   * The bit of `flags` set when, with the compat charset, `\p{...}` accepts
+   * the names of the Japanese scripts (Latin, Greek, Cyrillic, Hiragana,
+   * Katakana and Han) besides the POSIX ones, as in Shift_JIS and EUC-JP
+   * (`NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES`).
+   */
   rb_define_const(naraku_cEncoding, "FLAG_COMPAT_JIS_SCRIPT_NAMES", INT2FIX(NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES));
 
   define_encoding("ASCII_8BIT", "ASCII-8BIT", &nk_encoding_ascii_8bit);
@@ -824,6 +979,14 @@ void Init_naraku_encoding(void) {
   define_encoding("MAC_UKRAINE", "macUkraine", &nk_encoding_mac_ukraine);
   define_encoding("GB1988", "GB1988", &nk_encoding_gb1988);
 
+  /*
+   * A cache of the heads of the characters of a text for
+   * `Naraku::Encoding#char_head_cached` (`nk_head_cache_t`): a copy of the
+   * text and the storage of the cache. A cache is valid only for one scheme
+   * (`Naraku::Encoding#scheme`), the one of the encoding that first uses it:
+   * the encodings of that scheme may share it, and the others raise
+   * `ArgumentError`.
+   */
   naraku_cHeadCache = rb_define_class_under(naraku_cEncoding, "HeadCache", rb_cObject);
   rb_undef_alloc_func(naraku_cHeadCache);
   rb_define_singleton_method(naraku_cHeadCache, "new", head_cache_s_new, 2);

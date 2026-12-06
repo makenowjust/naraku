@@ -11,9 +11,9 @@ with `_`, the private ones, and the ones with `:nodoc:`.
 | Module or class | Constants | Class methods | Instance methods | Without a description |
 |---|--:|--:|--:|--:|
 | [Naraku](Naraku.md) | 6 | 3 | 0 | 0 |
-| [Naraku::CaseFold](Naraku/CaseFold.md) | 3 | 2 | 4 | 6 |
-| [Naraku::Encoding](Naraku/Encoding.md) | 120 | 6 | 47 | 49 |
-| [Naraku::Encoding::HeadCache](Naraku/Encoding/HeadCache.md) | 0 | 1 | 1 | 3 |
+| [Naraku::CaseFold](Naraku/CaseFold.md) | 3 | 1 | 3 | 2 |
+| [Naraku::Encoding](Naraku/Encoding.md) | 120 | 4 | 47 | 0 |
+| [Naraku::Encoding::HeadCache](Naraku/Encoding/HeadCache.md) | 0 | 1 | 1 | 0 |
 | [Naraku::Error](Naraku/Error.md) | 0 | 0 | 1 | 0 |
 | [Naraku::ErrorCode](Naraku/ErrorCode.md) | 91 | 0 | 0 | 0 |
 | [Naraku::ParseError](Naraku/ParseError.md) | 0 | 1 | 3 | 0 |
@@ -22,9 +22,7 @@ with `_`, the private ones, and the ones with `:nodoc:`.
 
 ## Without a description
 
-- [Naraku::CaseFold](Naraku/CaseFold.md): `DEFAULT`, `LOCALES`, `MODES`, `.new`, `#locale`, `#mode`
-- [Naraku::Encoding](Naraku/Encoding.md): `CASE_MAP_LOCALES`, `CASE_MAP_OPS`, `CHAR_STATUSES`, `ENCODE_STATUSES`, `FLAG_*` (8 constants), `MAX_CHAR_LEN`, `MAX_FOLD_LEN`, `MODES`, `PROP_KINDS`, `RANGE_KINDS`, `SCHEMES`, `SCHEME_COUNT`, `UNICODE_OLDEST_VERSION`, `UNICODE_VERSION`, `.char_prop`, `.prop_lookup`, `#ascii_compatible?`, `#back_linear?`, `#can_be_non_first_byte?`, `#case_map_code`, `#char_head`, `#char_head_cached`, `#count`, `#count_valid`, `#encode`, `#fixed_width?`, `#flags`, `#fold`, `#has?`, `#inspect`, `#invalid_span`, `#max_len`, `#min_len`, `#offset_of`, `#offset_of_valid`, `#prop_kind`, `#prop_ranges`, `#scheme`, `#self_sync?`, `#single_byte_below`, `#single_byte_char?`, `#unicode?`
-- [Naraku::Encoding::HeadCache](Naraku/Encoding/HeadCache.md): the class itself, `.new`, `#filled_to`
+- [Naraku::CaseFold](Naraku/CaseFold.md): `#locale`, `#mode`
 
 ## Writing the descriptions
 

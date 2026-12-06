@@ -4,7 +4,12 @@
 
 A class, defined in `ext/naraku/encoding.c`.
 
-(No description.)
+A cache of the heads of the characters of a text for
+`Naraku::Encoding#char_head_cached` ([`nk_head_cache_t`](../../../c/naraku/scheme.md#nk_head_cache_t)): a copy of the
+text and the storage of the cache. A cache is valid only for one scheme
+(`Naraku::Encoding#scheme`), the one of the encoding that first uses it:
+the encodings of that scheme may share it, and the others raise
+`ArgumentError`.
 
 ## Class methods
 
@@ -14,7 +19,12 @@ A class, defined in `ext/naraku/encoding.c`.
 new(bytes, words)
 ```
 
-(No description.)
+A cache for the text `bytes` (copied), with the storage of `words` 64-bit
+words for the heads at the offsets below `words * 64`
+([`nk_head_cache_init`](../../../c/naraku/scheme.md#nk_head_cache_init)). The cache takes the scheme of the encoding that
+first uses it (`Naraku::Encoding#char_head_cached`), which raises
+`ArgumentError` when it is used with an encoding of another scheme. Raises
+`ArgumentError` for a negative `words`.
 
 Defined in `ext/naraku/encoding.c` (`head_cache_s_new`). Calls [`nk_head_cache_init`](../../../c/naraku/scheme.md#nk_head_cache_init).
 
@@ -26,13 +36,9 @@ Defined in `ext/naraku/encoding.c` (`head_cache_s_new`). Calls [`nk_head_cache_i
 filled_to
 ```
 
-(No description.)
+The offset of the text before which the heads of all the characters are
+recorded in the cache ([`nk_head_cache_t`](../../../c/naraku/scheme.md#nk_head_cache_t)), which is always a head: 0 for a
+new cache.
 
 Defined in `ext/naraku/encoding.c` (`head_cache_filled_to`).
-
-## Without a description
-
-- the class itself
-- `.new`
-- `#filled_to`
 
