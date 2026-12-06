@@ -5,6 +5,9 @@
 
 static nk_error_t
 ink_lengths_encode(ink_compiler_t* compiler, ink_lengths_t* self, uint32_t code, ink_u8_array_t** out_result);
+static nk_scheme_t ink_lengths_scheme(ink_lengths_t* self);
+static size_t ink_lengths_min_len(ink_lengths_t* self);
+static size_t ink_lengths_max_len(ink_lengths_t* self);
 static nk_error_t ink_lengths_fold_length(
   ink_compiler_t* compiler,
   ink_lengths_t* self,
@@ -158,13 +161,13 @@ ink_lengths_op_length(ink_compiler_t* compiler, ink_lengths_t* self, ink_ir_op_t
     case INK_IR_OP_ANY:
     case INK_IR_OP_ANY_BUT_NEWLINE:
     {
-      size_t value = ink_encoding_max_len(self->enc);
+      size_t value = ink_lengths_max_len(self);
       INK_ASSERT(value != SIZE_MAX);
-      *out_result = (ink_lengths_length_t){.min = ink_encoding_min_len(self->enc), .max = value};
+      *out_result = (ink_lengths_length_t){.min = ink_lengths_min_len(self), .max = value};
       return NK_SUCCESS;
     }
     case INK_IR_OP_GRAPHEME_CLUSTER:
-      *out_result = (ink_lengths_length_t){.min = ink_encoding_min_len(self->enc), .max = SIZE_MAX};
+      *out_result = (ink_lengths_length_t){.min = ink_lengths_min_len(self), .max = SIZE_MAX};
       return NK_SUCCESS;
     case INK_IR_OP_STR_FOLD:
     {
@@ -228,18 +231,21 @@ nk_error_t ink_lengths_fold_options(
   if (err != NK_SUCCESS) {
     return err;
   }
-  ink_encoding_unfold_item_array_t* unfold;
   ink_u32_array_t* part;
   err = ink_u32_array_slice(compiler, codes, i, NK_MAX_FOLD_LEN, &part);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_encoding_unfold(compiler, self->enc, part, case_fold, charset_mode, false, &unfold);
+  ink_unfold_item_array_t* encoding_unfold = NULL;
+  nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
+  size_t count = nk_encoding_unfold(self->enc, charset_mode, case_fold, part->items, part->len, items);
+  INK_ASSERT(count <= NK_MAX_UNFOLD_ITEMS);
+  err = ink_unfold_item_array_from(compiler, items, count, &encoding_unfold);
   if (err != NK_SUCCESS) {
     return err;
   }
-  for (size_t j = 0; j < unfold->len; j++) {
-    nk_unfold_item_t item = unfold->items[j];
+  for (size_t j = 0; j < encoding_unfold->len; j++) {
+    nk_unfold_item_t item = encoding_unfold->items[j];
     ink_u8_array_t* encode;
     err = ink_lengths_encode(compiler, self, item.code, &encode);
     if (err != NK_SUCCESS) {
@@ -254,8 +260,11 @@ nk_error_t ink_lengths_fold_options(
       return err;
     }
   }
-  ink_u32_array_t* folded;
-  err = ink_encoding_fold(compiler, self->enc, codes->items[i], case_fold, charset_mode, &folded);
+  ink_u32_array_t* folded = NULL;
+  uint32_t codes_2[NK_MAX_FOLD_LEN];
+  size_t count_2 = nk_encoding_fold(self->enc, charset_mode, case_fold, codes->items[i], codes_2);
+  INK_ASSERT(count_2 <= NK_MAX_FOLD_LEN);
+  err = ink_u32_array_from(compiler, codes_2, count_2, &folded);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -282,13 +291,16 @@ nk_error_t ink_lengths_fold_options(
 static nk_error_t
 ink_lengths_encode(ink_compiler_t* compiler, ink_lengths_t* self, uint32_t code, ink_u8_array_t** out_result) {
   nk_error_t err;
-  const ink_encoding_encode_result_t* result;
-  err = ink_encoding_encode_with_status(compiler, self->enc, code, &result);
+  size_t cap = NK_SCHEME_MAX_CHAR_LEN;
+  ink_u8_array_t* bytes = NULL;
+  err = ink_u8_array_new_capacity(compiler, cap, &bytes);
   if (err != NK_SUCCESS) {
     return err;
   }
-  if (ink_encoding_encode_result_status(result) == NK_ENCODE_OK) {
-    *out_result = ink_encoding_encode_result_bytes(result);
+  nk_encode_t result = nk_scheme_encode(ink_lengths_scheme(self), code, bytes->items, cap);
+  bytes->len = result.written < cap ? result.written : cap;
+  if (result.status == NK_ENCODE_OK) {
+    *out_result = bytes;
   } else {
     err = ink_u8_array_new(compiler, out_result);
     if (err != NK_SUCCESS) {
@@ -296,6 +308,24 @@ ink_lengths_encode(ink_compiler_t* compiler, ink_lengths_t* self, uint32_t code,
     }
   }
   return NK_SUCCESS;
+}
+
+/**
+ * The scheme of the encoding.
+ */
+static nk_scheme_t ink_lengths_scheme(ink_lengths_t* self) {
+  return self->enc->scheme;
+}
+
+/**
+ * The least and the most bytes of a character of the encoding.
+ */
+static size_t ink_lengths_min_len(ink_lengths_t* self) {
+  return nk_scheme_info(ink_lengths_scheme(self))->min_len;
+}
+
+static size_t ink_lengths_max_len(ink_lengths_t* self) {
+  return nk_scheme_info(ink_lengths_scheme(self))->max_len;
 }
 
 /**
@@ -380,9 +410,9 @@ static nk_error_t ink_lengths_fold_length(
     return NK_SUCCESS;
   }
   INK_ASSERT(n <= SIZE_MAX - NK_MAX_FOLD_LEN);
-  size_t value = ink_encoding_min_len(self->enc);
+  size_t value = ink_lengths_min_len(self);
   INK_ASSERT(value == 0 || (n + NK_MAX_FOLD_LEN - 1) / NK_MAX_FOLD_LEN <= SIZE_MAX / value);
-  size_t value_2 = ink_encoding_max_len(self->enc);
+  size_t value_2 = ink_lengths_max_len(self);
   INK_ASSERT(value_2 == 0 || n <= SIZE_MAX / value_2);
   size_t value_3 = n * value_2;
   INK_ASSERT(value_3 != SIZE_MAX);
@@ -407,7 +437,7 @@ static nk_error_t ink_lengths_fold_ways(
     err = ink_lengths_fold_way_array_push(
       compiler,
       *out_result,
-      (ink_lengths_fold_way_t){.len = 1, .min = ink_encoding_min_len(self->enc), .max = ink_encoding_max_len(self->enc)}
+      (ink_lengths_fold_way_t){.len = 1, .min = ink_lengths_min_len(self), .max = ink_lengths_max_len(self)}
     );
     if (err != NK_SUCCESS) {
       return err;
@@ -823,22 +853,22 @@ static nk_error_t ink_lengths_weight(
  */
 static ink_lengths_length_t ink_lengths_char_length_of_set(ink_lengths_t* self, ink_code_range_array_t* ranges) {
   if (ranges->len == 0 || ranges->items[0].first == 0) {
-    size_t value = ink_encoding_max_len(self->enc);
+    size_t value = ink_lengths_max_len(self);
     INK_ASSERT(value != SIZE_MAX);
-    return (ink_lengths_length_t){.min = ink_encoding_min_len(self->enc), .max = value};
+    return (ink_lengths_length_t){.min = ink_lengths_min_len(self), .max = value};
   }
   uint32_t last = ranges->items[ranges->len - 1].last;
-  if (ink_encoding_ascii_compatible(self->enc) && last <= 0x7F) {
+  if ((nk_scheme_info(ink_lengths_scheme(self))->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 && last <= 0x7F) {
     return (ink_lengths_length_t){.min = 1, .max = 1};
   }
-  if (ink_encoding_scheme(self->enc) == NK_SCHEME_UTF_8) {
+  if (ink_lengths_scheme(self) == NK_SCHEME_UTF_8) {
     size_t value_2 = ink_lengths_utf_8_length(last);
     INK_ASSERT(value_2 != SIZE_MAX);
     return (ink_lengths_length_t){.min = 1, .max = value_2};
   }
-  size_t value_3 = ink_encoding_max_len(self->enc);
+  size_t value_3 = ink_lengths_max_len(self);
   INK_ASSERT(value_3 != SIZE_MAX);
-  return (ink_lengths_length_t){.min = ink_encoding_min_len(self->enc), .max = value_3};
+  return (ink_lengths_length_t){.min = ink_lengths_min_len(self), .max = value_3};
 }
 
 /**

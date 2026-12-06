@@ -1929,7 +1929,7 @@ ink_lowering_char_set_of(ink_compiler_t* compiler, ink_lowering_t* self, ink_ir_
     case INK_IR_OP_STR:
     {
       ink_u8_array_t* bytes = self->ir->strs->items[op.as.str.str];
-      nk_char_t char_ = ink_encoding_next_char(self->enc, bytes, 0);
+      nk_char_t char_ = nk_scheme_next(self->enc->scheme, bytes->items, bytes->len);
       if (char_.status == NK_CHAR_VALID && char_.len == bytes->len) {
         size_t set_3;
         ink_code_range_array_t* array_3;

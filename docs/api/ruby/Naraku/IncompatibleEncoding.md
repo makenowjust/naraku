@@ -2,7 +2,7 @@
 
 # Naraku::IncompatibleEncoding
 
-A class, a subclass of [`Naraku::Error`](Error.md), defined in `lib/naraku/regexp.rb`.
+A class, a subclass of [`Naraku::C::Error`](C/Error.md), defined in `lib/naraku/regexp.rb`.
 
 A string cannot be matched to a pattern in its encoding.
 

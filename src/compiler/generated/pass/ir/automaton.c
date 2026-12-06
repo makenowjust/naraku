@@ -1503,7 +1503,11 @@ static nk_error_t ink_automaton_decode(
   }
   size_t offset = 0;
   while (offset < bytes->len) {
-    nk_char_t char_ = ink_encoding_next_char(self->enc, bytes, offset);
+    INK_ASSERT(bytes->len >= offset);
+    size_t length = bytes->len - offset;
+    INK_ASSERT(offset <= bytes->len);
+    INK_ASSERT(length <= bytes->len - offset);
+    nk_char_t char_ = nk_scheme_next(self->enc->scheme, ink_u8_array_at(bytes, offset), length);
     if (char_.status != NK_CHAR_VALID) {
       return INK_AUTOMATON_UNSUPPORTED;
     }
@@ -1555,13 +1559,16 @@ static nk_error_t ink_automaton_emit_fold(
     if (err != NK_SUCCESS) {
       return err;
     }
-    ink_encoding_unfold_item_array_t* unfolded;
     ink_u32_array_t* part;
     err = ink_u32_array_slice(compiler, codes, i, NK_MAX_FOLD_LEN, &part);
     if (err != NK_SUCCESS) {
       return err;
     }
-    err = ink_encoding_unfold(compiler, self->enc, part, case_fold, charset_mode, false, &unfolded);
+    ink_unfold_item_array_t* unfolded = NULL;
+    nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
+    size_t count_2 = nk_encoding_unfold(self->enc, charset_mode, case_fold, part->items, part->len, items);
+    INK_ASSERT(count_2 <= NK_MAX_UNFOLD_ITEMS);
+    err = ink_unfold_item_array_from(compiler, items, count_2, &unfolded);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -1576,8 +1583,11 @@ static nk_error_t ink_automaton_emit_fold(
         return err;
       }
     }
-    ink_u32_array_t* folded;
-    err = ink_encoding_fold(compiler, self->enc, codes->items[i], case_fold, charset_mode, &folded);
+    ink_u32_array_t* folded = NULL;
+    uint32_t codes_2[NK_MAX_FOLD_LEN];
+    size_t count_3 = nk_encoding_fold(self->enc, charset_mode, case_fold, codes->items[i], codes_2);
+    INK_ASSERT(count_3 <= NK_MAX_FOLD_LEN);
+    err = ink_u32_array_from(compiler, codes_2, count_3, &folded);
     if (err != NK_SUCCESS) {
       return err;
     }

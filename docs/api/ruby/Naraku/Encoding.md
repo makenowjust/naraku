@@ -168,26 +168,6 @@ Defined in `lib/naraku/encoding.rb`, from the constants of [`Naraku::C::Encoding
 
 ## Class methods
 
-### `.charset_mode`
-
-```ruby
-charset_mode(value)
-```
-
-The charset mode of the value of the C API (`MODES`).
-
-Defined in `lib/naraku/encoding.rb`.
-
-### `.charset_mode_value`
-
-```ruby
-charset_mode_value(mode)
-```
-
-The value of the C API of a charset mode (`MODES`).
-
-Defined in `lib/naraku/encoding.rb`.
-
 ### `.prop_lookup`
 
 ```ruby
@@ -574,37 +554,6 @@ of a valid character, or 1 when there is no such prefix. Raises
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_invalid_span`](../../c/naraku/scheme.md#nk_scheme_invalid_span) (through [`Naraku::C.scheme_invalid_span`](C.md#scheme_invalid_span)).
 
-### `#lookup_char_name`
-
-```ruby
-lookup_char_name(name, mode: :compat, string_escapes: false)
-```
-
-The characters that the name of `\N{...}` (the bytes of the name in this
-encoding) names at a place of the charset of `mode` in a pattern, as
-codes of this encoding: `[:char, [code]]` for a character, or, under
-`(*string_escapes)` (`string_escapes`), `[:sequence, codes]` for a
-named character sequence. Raises [`Naraku::Error`](Error.md) with the error of the
-pattern otherwise.
-
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_char_name_strings`](../../c/naraku/encoding.md#nk_char_name_strings) (through `Naraku::Internal.lookup_char_name`, [`Naraku::C.char_name_strings`](C.md#char_name_strings)).
-
-### `#lookup_prop_name`
-
-```ruby
-lookup_prop_name(name, mode: :compat, class_sets: false, string_escapes: false)
-```
-
-The property that the name of `\p{...}` (the bytes of the name in this
-encoding) names at a place of the charset of `mode` in a pattern:
-`[:char, char_prop]` for a property of characters that the charset may
-name (as Ruby does), or, under both `(*string_escapes)`
-(`string_escapes`) and `(*class_sets)` (`class_sets`), `[:string,
-string_prop]` for a property of strings that it has. Raises
-[`Naraku::Error`](Error.md) with the error of the pattern otherwise.
-
-Defined in `lib/naraku/encoding.rb`.
-
 ### `#max_len`
 
 ```ruby
@@ -640,13 +589,12 @@ An attribute, defined in `lib/naraku/encoding.rb`.
 ### `#next_char`
 
 ```ruby
-next_char(bytes, offset = 0)
+next_char(bytes)
 ```
 
-The character at the byte `offset` of the text `bytes` (before their
-end) ([`nk_scheme_next`](../../c/naraku/scheme.md#nk_scheme_next)): a [`Naraku::Encoding::Char`](Encoding/Char.md), with its status,
-the number of the bytes to advance, and its code. Raises `ArgumentError`
-for an empty `bytes`.
+The character at the head of the text `bytes` ([`nk_scheme_next`](../../c/naraku/scheme.md#nk_scheme_next)): a
+[`Naraku::Encoding::Char`](Encoding/Char.md), with its status, the number of the bytes to
+advance, and its code. Raises `ArgumentError` for an empty `bytes`.
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_next`](../../c/naraku/scheme.md#nk_scheme_next) (through [`Naraku::C.scheme_next`](C.md#scheme_next)).
 

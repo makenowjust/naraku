@@ -31,7 +31,7 @@ nk_error_t ink_tree_rewrites_byte_peek(
   }
   // A lookahead with contents, in an encoding compatible with ASCII.
   INK_ASSERT(look <= SIZE_MAX - 1);
-  if (!(node.subtree_end > look + 1 && ink_encoding_ascii_compatible(self->enc))) {
+  if (!(node.subtree_end > look + 1 && ink_tree_rewrites_ascii_compatible(self))) {
     *out_result = NULL;
     return NK_SUCCESS;
   }
@@ -81,6 +81,10 @@ nk_error_t ink_tree_rewrites_byte_peek(
   return NK_SUCCESS;
 }
 
+bool ink_tree_rewrites_ascii_compatible(ink_tree_rewrites_t* self) {
+  return (nk_scheme_info(self->enc->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
+}
+
 nk_error_t ink_tree_rewrites_one_char_set(
   ink_compiler_t* compiler,
   ink_tree_rewrites_t* self,
@@ -108,7 +112,7 @@ nk_error_t ink_tree_rewrites_one_char_set(
         *out_result = NULL;
         return NK_SUCCESS;
       }
-      nk_char_t char_ = ink_encoding_next_char(self->enc, node.buf, 0);
+      nk_char_t char_ = nk_scheme_next(self->enc->scheme, node.buf->items, node.buf->len);
       if (char_.status == NK_CHAR_VALID && char_.len == node.buf->len) {
         ink_code_range_array_t* array;
         err = ink_code_range_array_new(compiler, &array);

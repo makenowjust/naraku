@@ -102,7 +102,6 @@ nk_error_t ink_class_set_of_node(
   ink_compiler_t* compiler,
   ink_tree_t* tree,
   size_t i,
-  const nk_encoding_t* enc,
   ink_names_t* names,
   ink_char_sets_t* char_sets,
   ink_case_folds_t* folds,
@@ -116,7 +115,7 @@ nk_error_t ink_class_set_of_node(
   }
   ink_class_set_reader_t* reader = (ink_class_set_reader_t*)allocated;
   *reader = (ink_class_set_reader_t){0};
-  err = ink_class_set_reader_init(compiler, reader, tree, i, enc, names, char_sets, folds);
+  err = ink_class_set_reader_init(compiler, reader, tree, i, names, char_sets, folds);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -715,7 +714,6 @@ nk_error_t ink_class_set_reader_init(
   ink_class_set_reader_t* self,
   ink_tree_t* tree,
   size_t i,
-  const nk_encoding_t* enc,
   ink_names_t* names,
   ink_char_sets_t* char_sets,
   ink_case_folds_t* folds
@@ -723,7 +721,6 @@ nk_error_t ink_class_set_reader_init(
   nk_error_t err;
   ink_tree_node_t node = tree->nodes->items[i];
   self->tree = tree;
-  self->enc = enc;
   self->names = names;
   self->char_sets = char_sets;
   self->folds = folds;
@@ -1089,7 +1086,7 @@ static nk_error_t ink_class_set_reader_item(ink_compiler_t* compiler, ink_class_
     }
     case NK_CLASS_EXPR_CHAR_PROP:
     {
-      ink_encoding_prop_name_t prop_name;
+      ink_names_prop_name_t prop_name;
       err = ink_names_prop(
         compiler,
         self->names,
@@ -1125,12 +1122,12 @@ static nk_error_t ink_class_set_reader_item(ink_compiler_t* compiler, ink_class_
         }
       } else {
         size_t strings;
-        ink_u32_array_array_t* string_prop_strings;
-        err = ink_encoding_string_prop_strings(compiler, self->enc, number, self->mode, &string_prop_strings);
+        ink_u32_array_array_t* string_prop;
+        err = ink_char_sets_string_prop(compiler, self->char_sets, number, self->mode, &string_prop);
         if (err != NK_SUCCESS) {
           return err;
         }
-        err = ink_class_set_reader_strings(compiler, self, string_prop_strings, &strings);
+        err = ink_class_set_reader_strings(compiler, self, string_prop, &strings);
         if (err != NK_SUCCESS) {
           return err;
         }
@@ -1139,7 +1136,7 @@ static nk_error_t ink_class_set_reader_item(ink_compiler_t* compiler, ink_class_
     }
     case NK_CLASS_EXPR_CHAR_NAME:
     {
-      ink_encoding_char_name_t char_name;
+      ink_names_char_name_t char_name;
       err = ink_names_char_name(
         compiler,
         self->names,
@@ -1253,7 +1250,7 @@ static nk_error_t ink_class_set_reader_string_codes(
         return err;
       }
     } else {
-      ink_encoding_char_name_t char_name;
+      ink_names_char_name_t char_name;
       err = ink_names_char_name(
         compiler,
         self->names,

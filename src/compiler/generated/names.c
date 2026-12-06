@@ -16,23 +16,22 @@ nk_error_t ink_names_prop(
   nk_charset_mode_t mode,
   bool class_sets,
   bool string_escapes,
-  ink_encoding_prop_name_t* out_result
+  ink_names_prop_name_t* out_result
 ) {
   nk_error_t err;
-  err = ink_encoding_lookup_prop_name(compiler, self->enc, name, mode, class_sets, string_escapes, out_result);
-  switch (err) {
-    case NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN:
-    case NK_ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN:
-    case NK_ERR_CLASS_SETS_REQUIRED:
-    case NK_ERR_STRING_ESCAPES_REQUIRED:
-    {
-      nk_error_t e = err;
-      return ink_compiler_error(compiler, e, name_offset, name_length);
-    }
-    default:
-      break;
+  nk_pbuf_t name_buf =
+    (nk_pbuf_t){.type = NK_PBUF_VIEW, .cap = 0, .bytes = name->items, .bytes_end = ink_u8_array_at(name, name->len)};
+  nk_prop_name_t found = (nk_prop_name_t){0};
+  err = ink_lookup_prop_name(self->enc, mode, class_sets, string_escapes, &name_buf, &found);
+  if (err != NK_SUCCESS) {
+    nk_error_t e = err;
+    return ink_compiler_error(compiler, e, name_offset, name_length);
   }
-  return err;
+  *out_result = (ink_names_prop_name_t){
+    .kind = found.kind,
+    .number = found.kind == NK_PROP_NAME_CHAR ? found.char_prop : found.string_prop
+  };
+  return NK_SUCCESS;
 }
 
 nk_error_t ink_names_char_name(
@@ -43,23 +42,30 @@ nk_error_t ink_names_char_name(
   size_t name_length,
   nk_charset_mode_t mode,
   bool string_escapes,
-  ink_encoding_char_name_t* out_result
+  ink_names_char_name_t* out_result
 ) {
   nk_error_t err;
-  err = ink_encoding_lookup_char_name(compiler, self->enc, name, mode, string_escapes, out_result);
-  switch (err) {
-    case NK_ERR_INVALID_CHAR_NAME_IN_PATTERN:
-    case NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN:
-    case NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN:
-    case NK_ERR_STRING_ESCAPES_REQUIRED:
-    {
-      nk_error_t e = err;
-      return ink_compiler_error(compiler, e, name_offset, name_length);
-    }
-    default:
-      break;
+  nk_pbuf_t name_buf =
+    (nk_pbuf_t){.type = NK_PBUF_VIEW, .cap = 0, .bytes = name->items, .bytes_end = ink_u8_array_at(name, name->len)};
+  nk_char_name_t found = (nk_char_name_t){0};
+  err = ink_lookup_char_name(self->enc, mode, string_escapes, &name_buf, &found);
+  if (err != NK_SUCCESS) {
+    nk_error_t e = err;
+    return ink_compiler_error(compiler, e, name_offset, name_length);
   }
-  return err;
+  // The number of the codes, and then the codes.
+  ink_u32_array_t* string;
+  err = ink_u32_array_from(compiler, found.string, 5, &string);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  ink_u32_array_t* part;
+  err = ink_u32_array_slice(compiler, string, 1, string->items[0], &part);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_result = (ink_names_char_name_t){.kind = found.kind, .codes = part};
+  return NK_SUCCESS;
 }
 
 nk_error_t ink_names_range_end(
@@ -73,7 +79,7 @@ nk_error_t ink_names_range_end(
   uint32_t* out_result
 ) {
   nk_error_t err;
-  ink_encoding_char_name_t char_name;
+  ink_names_char_name_t char_name;
   err = ink_names_char_name(compiler, self, name, name_offset, name_length, mode, string_escapes, &char_name);
   if (err != NK_SUCCESS) {
     return err;

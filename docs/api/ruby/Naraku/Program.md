@@ -116,7 +116,7 @@ match from the first position that matches, as `[ranges, tried_at]`, or
 `nil`. `ranges` is `[begin, end, begin, end, ...]`, the range of the
 whole match and then of each group (`nil` and `nil` for a group not
 set), in bytes, and `tried_at` the position the matching was tried
-from. `\G` matches at `begin_of_matching`. Raises [`Naraku::Error`](Error.md) for an
+from. `\G` matches at `begin_of_matching`. Raises [`Naraku::Error`](C/Error.md) for an
 error of the matching (e.g., of its limits).
 
 Defined in `lib/naraku/program.rb`.

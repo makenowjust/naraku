@@ -3,6 +3,7 @@
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/compiler.h>
 
+static bool ink_prefilter_byte_sets_ascii_compatible(ink_prefilter_byte_sets_t* self);
 static nk_error_t ink_prefilter_byte_sets_of_bytes(
   ink_compiler_t* compiler,
   ink_u8_array_t* bytes,
@@ -385,7 +386,7 @@ nk_error_t ink_prefilter_byte_sets_of_set(
     }
     return ink_prefilter_byte_sets_of_bytes(compiler, char_, char_->len, out_result);
   }
-  if (!(ink_encoding_ascii_compatible(self->enc) && ranges->items[ranges->len - 1].last <= 0x7F)) {
+  if (!(ink_prefilter_byte_sets_ascii_compatible(self) && ranges->items[ranges->len - 1].last <= 0x7F)) {
     return ink_first_bytes_byte_set_array_new(compiler, out_result);
   }
   ink_first_bytes_byte_set_t bytes = (ink_first_bytes_byte_set_t){{0}};
@@ -417,13 +418,16 @@ nk_error_t ink_prefilter_byte_sets_encode(
   ink_u8_array_t** out_result
 ) {
   nk_error_t err;
-  const ink_encoding_encode_result_t* result;
-  err = ink_encoding_encode_with_status(compiler, self->enc, code, &result);
+  size_t cap = NK_SCHEME_MAX_CHAR_LEN;
+  ink_u8_array_t* bytes = NULL;
+  err = ink_u8_array_new_capacity(compiler, cap, &bytes);
   if (err != NK_SUCCESS) {
     return err;
   }
-  if (ink_encoding_encode_result_status(result) == NK_ENCODE_OK) {
-    *out_result = ink_encoding_encode_result_bytes(result);
+  nk_encode_t result = nk_scheme_encode(self->enc->scheme, code, bytes->items, cap);
+  bytes->len = result.written < cap ? result.written : cap;
+  if (result.status == NK_ENCODE_OK) {
+    *out_result = bytes;
   } else {
     err = ink_u8_array_new(compiler, out_result);
     if (err != NK_SUCCESS) {
@@ -431,6 +435,13 @@ nk_error_t ink_prefilter_byte_sets_encode(
     }
   }
   return NK_SUCCESS;
+}
+
+/**
+ * Whether the encoding is compatible with ASCII.
+ */
+static bool ink_prefilter_byte_sets_ascii_compatible(ink_prefilter_byte_sets_t* self) {
+  return (nk_scheme_info(self->enc->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
 }
 
 /**
@@ -1574,7 +1585,7 @@ ink_prefilter_reader_max_to_end(ink_compiler_t* compiler, ink_prefilter_reader_t
     if (err != NK_SUCCESS) {
       return err;
     }
-    newline = bytes->len == 0 ? ink_encoding_max_len(self->enc) : bytes->len;
+    newline = bytes->len == 0 ? nk_scheme_info(self->enc->scheme)->max_len : bytes->len;
   }
   INK_ASSERT(max <= SIZE_MAX - newline);
   INK_ASSERT(max + newline != SIZE_MAX);
@@ -3274,7 +3285,7 @@ static uint8_t ink_prefilter_reader_rank(ink_prefilter_reader_t* self, uint8_t b
       return (uint8_t)(255 - i);
     }
   }
-  bool utf8 = ink_encoding_scheme(self->enc) == NK_SCHEME_UTF_8;
+  bool utf8 = self->enc->scheme == NK_SCHEME_UTF_8;
   if (byte >= 0xC0) {
     return utf8 ? 190 : 150;
   }

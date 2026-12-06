@@ -239,124 +239,6 @@
 // The codes of the exception classes are those of the internal errors.
 typedef char ink_compiler_exceptions_check_t[INK_COMPILER_EXCEPTIONS + 2 <= 200 ? 1 : -1];
 
-// NK_MAX_FOLD_LEN is 3 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_encoding_max_fold_len_check_t[NK_MAX_FOLD_LEN == 3 ? 1 : -1];
-
-// NK_CHAR_PROP_ALPHA is 1 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_encoding_char_prop_alpha_check_t[NK_CHAR_PROP_ALPHA == 1 ? 1 : -1];
-
-// NK_CHAR_PROP_BLANK is 2 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_encoding_char_prop_blank_check_t[NK_CHAR_PROP_BLANK == 2 ? 1 : -1];
-
-// NK_CHAR_PROP_CNTRL is 3 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_encoding_char_prop_cntrl_check_t[NK_CHAR_PROP_CNTRL == 3 ? 1 : -1];
-
-// NK_CHAR_PROP_DIGIT is 4 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_encoding_char_prop_digit_check_t[NK_CHAR_PROP_DIGIT == 4 ? 1 : -1];
-
-// NK_CHAR_PROP_GRAPH is 5 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_encoding_char_prop_graph_check_t[NK_CHAR_PROP_GRAPH == 5 ? 1 : -1];
-
-// NK_CHAR_PROP_LOWER is 6 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_encoding_char_prop_lower_check_t[NK_CHAR_PROP_LOWER == 6 ? 1 : -1];
-
-// NK_CHAR_PROP_PRINT is 7 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_encoding_char_prop_print_check_t[NK_CHAR_PROP_PRINT == 7 ? 1 : -1];
-
-// NK_CHAR_PROP_XPOSIXPUNCT is 8 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_encoding_char_prop_xposixpunct_check_t[NK_CHAR_PROP_XPOSIXPUNCT == 8 ? 1 : -1];
-
-// NK_CHAR_PROP_SPACE is 9 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_encoding_char_prop_space_check_t[NK_CHAR_PROP_SPACE == 9 ? 1 : -1];
-
-// NK_CHAR_PROP_UPPER is 10 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_encoding_char_prop_upper_check_t[NK_CHAR_PROP_UPPER == 10 ? 1 : -1];
-
-// NK_CHAR_PROP_XDIGIT is 11 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_encoding_char_prop_xdigit_check_t[NK_CHAR_PROP_XDIGIT == 11 ? 1 : -1];
-
-// NK_CHAR_PROP_WORD is 12 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_encoding_char_prop_word_check_t[NK_CHAR_PROP_WORD == 12 ? 1 : -1];
-
-// NK_CHAR_PROP_ALNUM is 13 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_encoding_char_prop_alnum_check_t[NK_CHAR_PROP_ALNUM == 13 ? 1 : -1];
-
-// NK_CHAR_PROP_ASCII is 14 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_encoding_char_prop_ascii_check_t[NK_CHAR_PROP_ASCII == 14 ? 1 : -1];
-
-// INK_PREFILTER_NONE is 0 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_program_prefilter_none_check_t[INK_PREFILTER_NONE == 0 ? 1 : -1];
-
-// INK_PREFILTER_BEGIN_STRING is 1 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_program_prefilter_begin_string_check_t[INK_PREFILTER_BEGIN_STRING == 1 ? 1 : -1];
-
-// INK_PREFILTER_BEGIN_MATCHING is 2 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_program_prefilter_begin_matching_check_t[INK_PREFILTER_BEGIN_MATCHING == 2 ? 1 : -1];
-
-// INK_PREFILTER_LITERAL is 3 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_program_prefilter_literal_check_t[INK_PREFILTER_LITERAL == 3 ? 1 : -1];
-
-// INK_PREFILTER_SETS is 4 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_program_prefilter_sets_check_t[INK_PREFILTER_SETS == 4 ? 1 : -1];
-
-// INK_PREFILTER_LITERALS is 5 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_program_prefilter_literals_check_t[INK_PREFILTER_LITERALS == 5 ? 1 : -1];
-
-// INK_PREFILTER_HEAD is 1 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_program_prefilter_head_check_t[INK_PREFILTER_HEAD == 1 ? 1 : -1];
-
-// INK_PREFILTER_LINE_HEAD is 2 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_program_prefilter_line_head_check_t[INK_PREFILTER_LINE_HEAD == 2 ? 1 : -1];
-
-// INK_PREFILTER_NEXT_LINE is 4 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_program_prefilter_next_line_check_t[INK_PREFILTER_NEXT_LINE == 4 ? 1 : -1];
-
-// INK_PREFILTER_ONCE is 8 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_program_prefilter_once_check_t[INK_PREFILTER_ONCE == 8 ? 1 : -1];
-
-// INK_PREFILTER_LOOP_BEFORE_NEEDLE is 16 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_program_prefilter_loop_before_needle_check_t[INK_PREFILTER_LOOP_BEFORE_NEEDLE == 16 ? 1 : -1];
-
-// INK_PREFILTER_NO_BOUND is 4294967295 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_program_prefilter_no_bound_check_t[INK_PREFILTER_NO_BOUND == 4294967295 ? 1 : -1];
-
-// sizeof(ink_nfa_state_t) is 16 (kikyo/lib/kikyo/prelude.rbs).
-typedef char ink_program_nfa_state_size_check_t[sizeof(ink_nfa_state_t) == 16 ? 1 : -1];
-
-/**
- * The values of the C API of the case folding.
- */
-typedef struct {
-  uint32_t kind;
-  uint32_t locale;
-} ink_case_fold_ext_t;
-
-/**
- * A property of characters (`nk_char_prop_t`) or of strings
- * (`nk_string_prop_t`), by its number.
- */
-typedef struct {
-  nk_prop_name_kind_t kind;
-  uint32_t number;
-} ink_encoding_prop_name_t;
-
-/**
- * An array of `uint32_t` (an Array of Ruby), in the arena of the compiler.
- */
-typedef struct {
-  uint32_t* items;
-  size_t len;
-  size_t cap;
-} ink_u32_array_t;
-
-/**
- * The codes of a character or of a named character sequence.
- */
-typedef struct {
-  nk_char_name_kind_t kind;
-  ink_u32_array_t* codes;
-} ink_encoding_char_name_t;
-
 /**
  * A range of codes, from the first code to the last.
  */
@@ -380,6 +262,15 @@ typedef struct {
   nk_case_fold_t case_fold;
   nk_charset_mode_t mode;
 } ink_case_folds_table_key_t;
+
+/**
+ * An array of `uint32_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  uint32_t* items;
+  size_t len;
+  size_t cap;
+} ink_u32_array_t;
 
 /**
  * A code whose case folding is two codes or more, and its case
@@ -532,6 +423,23 @@ typedef struct {
 } ink_case_folds_table_key_to_u32_set_map_t;
 
 /**
+ * The property that a name names: its kind, and the property of
+ * characters or of strings.
+ */
+typedef struct {
+  nk_prop_name_kind_t kind;
+  uint32_t number;
+} ink_names_prop_name_t;
+
+/**
+ * The characters that a name names: its kind, and their codes.
+ */
+typedef struct {
+  nk_char_name_kind_t kind;
+  ink_u32_array_t* codes;
+} ink_names_char_name_t;
+
+/**
  * An array of `uint8_t` (an Array of Ruby), in the arena of the compiler.
  */
 typedef struct {
@@ -564,7 +472,8 @@ typedef struct {
   bool has_depth;
   // The upper bound of a quantifier (`max`), `nil` if it has none.
   uint64_t upper_bound;
-  // The type of an assertion (`:begin_of_line` for the other nodes).
+  // The type of an assertion (`C::ASSERTION_TYPE_BEGIN_OF_LINE` for the
+  // other nodes).
   nk_assertion_type_t assertion_type;
   // The index of the expression of a character class, a character type,
   // a property or a name of a character (in `exprs`).
@@ -601,7 +510,7 @@ typedef struct {
   nk_class_expr_type_t type;
   // The index after the last of its descendants.
   size_t subtree_end;
-  // The code of a character (`:code`).
+  // The code of a character (`C::CLASS_EXPR_CODE`).
   uint32_t code;
   // Whether a character type, a POSIX bracket or a property is not
   // negated (`\W`, `[:^alpha:]` and `\P{...}` are).
@@ -1481,13 +1390,12 @@ typedef struct {
 } ink_ir_look_t;
 
 /**
- * A case folding: the charset mode, the kind and the locale, as the
- * values of the C API.
+ * A case folding: the charset mode, the kind and the locale.
  */
 typedef struct {
-  uint32_t charset_mode;
-  uint32_t kind;
-  uint32_t locale;
+  nk_charset_mode_t charset_mode;
+  nk_case_fold_kind_t kind;
+  nk_case_fold_locale_t locale;
 } ink_ir_fold_t;
 
 /**
@@ -2316,8 +2224,8 @@ typedef struct {
 
 /**
  * The kind of a state while the automaton is made: those of the NFA
- * (`nfa_op`), GOTO, which only goes on to the state `next`, and
- * LOOP_ENTER and LOOP_END (`unfold_loops`).
+ * (`Internal::nfa_op_t`), GOTO, which only goes on to the state
+ * `next`, and LOOP_ENTER and LOOP_END (`unfold_loops`).
  */
 typedef enum {
   INK_AUTOMATON_OP_CODE,
@@ -3465,16 +3373,7 @@ typedef struct {
   nk_unfold_item_t* items;
   size_t len;
   size_t cap;
-} ink_encoding_unfold_item_array_t;
-
-/**
- * An array of `const ink_encoding_fold_class_t*` (an Array of Ruby), in the arena of the compiler.
- */
-typedef struct {
-  const ink_encoding_fold_class_t** items;
-  size_t len;
-  size_t cap;
-} ink_encoding_fold_class_array_t;
+} ink_unfold_item_array_t;
 
 /**
  * An array of `ink_case_folds_multi_fold_t` (an Array of Ruby), in the arena of the compiler.
@@ -3484,6 +3383,23 @@ typedef struct {
   size_t len;
   size_t cap;
 } ink_case_folds_multi_fold_array_t;
+
+/**
+ * A range of the codes of `nk_ranges_t`, from `first` to `last` (a Range of Ruby).
+ */
+typedef struct {
+  uint32_t first;
+  uint32_t last;
+} ink_range_t;
+
+/**
+ * An array of `ink_range_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_range_t* items;
+  size_t len;
+  size_t cap;
+} ink_range_array_t;
 
 /**
  * An array of `ink_recursion_at_same_position_cursor_t` (an Array of Ruby), in the arena of the compiler.
@@ -3605,7 +3521,7 @@ typedef struct {
 
 /**
  * The case folding of the encoding a pattern is compiled for, by a case
- * folding (`Naraku::CaseFold`) and the charset of a mode, with the tables
+ * folding (`C::case_fold_t`) and the charset of a mode, with the tables
  * made from it kept for the next nodes.
  */
 typedef struct {
@@ -3621,8 +3537,8 @@ typedef struct {
  * The names written in a pattern: the properties of `\p{...}` and the
  * characters of `\N{...}`. The parser leaves them as they are written;
  * the compiler resolves them by the charset of the place, in the encoding
- * it compiles for (`Naraku::Encoding#lookup_prop_name` and
- * `#lookup_char_name`), and gives their errors at the names. It is
+ * it compiles for (`Naraku::Internal.lookup_prop_name` and
+ * `.lookup_char_name`), and gives their errors at the names. It is
  * translated to C (kikyo/README.md).
  */
 typedef struct {
@@ -3671,6 +3587,7 @@ typedef struct {
  */
 typedef struct {
   const nk_encoding_t* enc;
+  nk_prop_cache_t* prop_cache;
   ink_names_t* names;
   ink_case_folds_t* folds;
   ink_char_sets_prop_key_to_code_range_array_map_t* props;
@@ -3731,7 +3648,6 @@ typedef struct {
   // Whether the set is under `i`.
   bool ignore_case;
   ink_tree_t* tree;
-  const nk_encoding_t* enc;
   ink_names_t* names;
   ink_char_sets_t* char_sets;
   ink_case_folds_t* folds;
@@ -4548,6 +4464,47 @@ static inline uint32_t ink_u32_array_max(const ink_u32_array_t* array) {
 }
 
 /**
+ * Makes an empty array with room for `cap` items (none for 0), into which a function of the C API writes.
+ */
+static inline nk_error_t ink_u32_array_new_capacity(ink_compiler_t* compiler, size_t cap, ink_u32_array_t** out_array) {
+  nk_error_t err = ink_u32_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (cap > 0) {
+    void* items = NULL;
+    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, cap, sizeof(uint32_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (uint32_t*)items;
+  }
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes a new array of the `len` items at `items` (copies of them).
+ */
+static inline nk_error_t
+ink_u32_array_from(ink_compiler_t* compiler, const uint32_t* items, size_t len, ink_u32_array_t** out_array) {
+  nk_error_t err = ink_u32_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (len > 0) {
+    void* copied = NULL;
+    err = ink_compiler_grow(compiler, &copied, &(*out_array)->cap, len, sizeof(uint32_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (uint32_t*)copied;
+    memcpy(copied, items, len * sizeof(uint32_t));
+    (*out_array)->len = len;
+  }
+  return NK_SUCCESS;
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline nk_error_t
@@ -4647,6 +4604,22 @@ static inline nk_error_t ink_u32_array_array_concat(
   }
   (*out_array)->len = len;
   return NK_SUCCESS;
+}
+
+/**
+ * Makes a new array of the strings of `strings`, each an array of its codes.
+ */
+static inline nk_error_t
+ink_u32_array_array_of_strings(ink_compiler_t* compiler, nk_strings_t strings, ink_u32_array_array_t** out_array) {
+  nk_error_t err = ink_u32_array_array_new(compiler, out_array);
+  for (size_t i = 0; err == NK_SUCCESS && i < strings.size; i += 1 + strings.data[i]) {
+    ink_u32_array_t* string = NULL;
+    err = ink_u32_array_from(compiler, &strings.data[i + 1], strings.data[i], &string);
+    if (err == NK_SUCCESS) {
+      err = ink_u32_array_array_push(compiler, *out_array, string);
+    }
+  }
+  return err;
 }
 
 /**
@@ -4772,6 +4745,34 @@ static inline int ink_u8_array_compare(const ink_u8_array_t* left, const ink_u8_
     }
   }
   return (left->len > right->len) - (left->len < right->len);
+}
+
+/**
+ * The pointer to the item `index` of `array` (at most its length): its items, which are `NULL` in an empty
+ * array, plus `index`.
+ */
+static inline const uint8_t* ink_u8_array_at(const ink_u8_array_t* array, size_t index) {
+  INK_ASSERT(index <= array->len);
+  return index == 0 ? array->items : array->items + index;
+}
+
+/**
+ * Makes an empty array with room for `cap` items (none for 0), into which a function of the C API writes.
+ */
+static inline nk_error_t ink_u8_array_new_capacity(ink_compiler_t* compiler, size_t cap, ink_u8_array_t** out_array) {
+  nk_error_t err = ink_u8_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (cap > 0) {
+    void* items = NULL;
+    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, cap, sizeof(uint8_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (uint8_t*)items;
+  }
+  return NK_SUCCESS;
 }
 
 /**
@@ -7046,26 +7047,22 @@ static inline nk_error_t ink_memo_locations_group_word_array_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t
-ink_encoding_unfold_item_array_new(ink_compiler_t* compiler, ink_encoding_unfold_item_array_t** out_array) {
+static inline nk_error_t ink_unfold_item_array_new(ink_compiler_t* compiler, ink_unfold_item_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_encoding_unfold_item_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_unfold_item_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
-  *out_array = (ink_encoding_unfold_item_array_t*)array;
-  **out_array = (ink_encoding_unfold_item_array_t){NULL, 0, 0};
+  *out_array = (ink_unfold_item_array_t*)array;
+  **out_array = (ink_unfold_item_array_t){NULL, 0, 0};
   return NK_SUCCESS;
 }
 
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t ink_encoding_unfold_item_array_push(
-  ink_compiler_t* compiler,
-  ink_encoding_unfold_item_array_t* array,
-  nk_unfold_item_t item
-) {
+static inline nk_error_t
+ink_unfold_item_array_push(ink_compiler_t* compiler, ink_unfold_item_array_t* array, nk_unfold_item_t item) {
   if (array->len == array->cap) {
     void* items = array->items;
     nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(nk_unfold_item_t));
@@ -7079,38 +7076,28 @@ static inline nk_error_t ink_encoding_unfold_item_array_push(
 }
 
 /**
- * Makes an empty array (`[]`).
+ * Makes a new array of the `len` items at `items` (copies of them).
  */
-static inline nk_error_t
-ink_encoding_fold_class_array_new(ink_compiler_t* compiler, ink_encoding_fold_class_array_t** out_array) {
-  void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_encoding_fold_class_array_t), &array);
+static inline nk_error_t ink_unfold_item_array_from(
+  ink_compiler_t* compiler,
+  const nk_unfold_item_t* items,
+  size_t len,
+  ink_unfold_item_array_t** out_array
+) {
+  nk_error_t err = ink_unfold_item_array_new(compiler, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
-  *out_array = (ink_encoding_fold_class_array_t*)array;
-  **out_array = (ink_encoding_fold_class_array_t){NULL, 0, 0};
-  return NK_SUCCESS;
-}
-
-/**
- * Adds `item` at the end of `array` (`array << item`).
- */
-static inline nk_error_t ink_encoding_fold_class_array_push(
-  ink_compiler_t* compiler,
-  ink_encoding_fold_class_array_t* array,
-  const ink_encoding_fold_class_t* item
-) {
-  if (array->len == array->cap) {
-    void* items = array->items;
-    nk_error_t err =
-      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(const ink_encoding_fold_class_t*));
+  if (len > 0) {
+    void* copied = NULL;
+    err = ink_compiler_grow(compiler, &copied, &(*out_array)->cap, len, sizeof(nk_unfold_item_t));
     if (err != NK_SUCCESS) {
       return err;
     }
-    array->items = (const ink_encoding_fold_class_t**)items;
+    (*out_array)->items = (nk_unfold_item_t*)copied;
+    memcpy(copied, items, len * sizeof(nk_unfold_item_t));
+    (*out_array)->len = len;
   }
-  array->items[array->len++] = item;
   return NK_SUCCESS;
 }
 
@@ -7161,6 +7148,49 @@ static inline nk_error_t ink_case_folds_multi_fold_array_sort(
   void* context
 ) {
   return ink_compiler_sort(compiler, array->items, array->len, sizeof(ink_case_folds_multi_fold_t), compare, context);
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t ink_range_array_new(ink_compiler_t* compiler, ink_range_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_range_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_range_array_t*)array;
+  **out_array = (ink_range_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_range_array_push(ink_compiler_t* compiler, ink_range_array_t* array, ink_range_t item) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_range_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_range_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes a new array of the ranges of `ranges`, from `intervals[2 * i]` to `intervals[2 * i + 1]`.
+ */
+static inline nk_error_t
+ink_range_array_of_ranges(ink_compiler_t* compiler, nk_ranges_t ranges, ink_range_array_t** out_array) {
+  nk_error_t err = ink_range_array_new(compiler, out_array);
+  for (size_t i = 0; err == NK_SUCCESS && i < ranges.len; i++) {
+    ink_range_t range = {.first = ranges.intervals[i * 2], .last = ranges.intervals[(i * 2) + 1]};
+    err = ink_range_array_push(compiler, *out_array, range);
+  }
+  return err;
 }
 
 /**
@@ -7439,6 +7469,22 @@ static inline ink_u8_array_t* ink_prefilter_reader_common_string(void) {
 /**
  * Mixes `value` into `hash`, by its contents.
  */
+static inline uint64_t ink_code_range_hash(uint64_t hash, ink_code_range_t value) {
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.first);
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.last);
+  return hash;
+}
+
+/**
+ * Whether `left` and `right` are equal, by their contents (`left == right`).
+ */
+static inline bool ink_code_range_equal(ink_code_range_t left, ink_code_range_t right) {
+  return left.first == right.first && left.last == right.last;
+}
+
+/**
+ * Mixes `value` into `hash`, by its contents.
+ */
 static inline uint64_t ink_case_fold_hash(uint64_t hash, nk_case_fold_t value) {
   hash = ink_compiler_hash_mix(hash, (uint64_t)value.kind);
   hash = ink_compiler_hash_mix(hash, (uint64_t)value.locale);
@@ -7450,6 +7496,22 @@ static inline uint64_t ink_case_fold_hash(uint64_t hash, nk_case_fold_t value) {
  */
 static inline bool ink_case_fold_equal(nk_case_fold_t left, nk_case_fold_t right) {
   return left.kind == right.kind && left.locale == right.locale;
+}
+
+/**
+ * Mixes `value` into `hash`, by its contents.
+ */
+static inline uint64_t ink_case_folds_table_key_hash(uint64_t hash, ink_case_folds_table_key_t value) {
+  hash = ink_case_fold_hash(hash, value.case_fold);
+  hash = ink_compiler_hash_mix(hash, (uint64_t)value.mode);
+  return hash;
+}
+
+/**
+ * Whether `left` and `right` are equal, by their contents (`left == right`).
+ */
+static inline bool ink_case_folds_table_key_equal(ink_case_folds_table_key_t left, ink_case_folds_table_key_t right) {
+  return ink_case_fold_equal(left.case_fold, right.case_fold) && left.mode == right.mode;
 }
 
 /**
@@ -7476,38 +7538,6 @@ static inline bool ink_u32_array_equal(const ink_u32_array_t* left, const ink_u3
     }
   }
   return true;
-}
-
-/**
- * Mixes `value` into `hash`, by its contents.
- */
-static inline uint64_t ink_code_range_hash(uint64_t hash, ink_code_range_t value) {
-  hash = ink_compiler_hash_mix(hash, (uint64_t)value.first);
-  hash = ink_compiler_hash_mix(hash, (uint64_t)value.last);
-  return hash;
-}
-
-/**
- * Whether `left` and `right` are equal, by their contents (`left == right`).
- */
-static inline bool ink_code_range_equal(ink_code_range_t left, ink_code_range_t right) {
-  return left.first == right.first && left.last == right.last;
-}
-
-/**
- * Mixes `value` into `hash`, by its contents.
- */
-static inline uint64_t ink_case_folds_table_key_hash(uint64_t hash, ink_case_folds_table_key_t value) {
-  hash = ink_case_fold_hash(hash, value.case_fold);
-  hash = ink_compiler_hash_mix(hash, (uint64_t)value.mode);
-  return hash;
-}
-
-/**
- * Whether `left` and `right` are equal, by their contents (`left == right`).
- */
-static inline bool ink_case_folds_table_key_equal(ink_case_folds_table_key_t left, ink_case_folds_table_key_t right) {
-  return ink_case_fold_equal(left.case_fold, right.case_fold) && left.mode == right.mode;
 }
 
 /**
@@ -11320,169 +11350,6 @@ ink_pipeline_lowered_copy(ink_compiler_t* compiler, ink_pipeline_lowered_t value
 }
 
 /**
- * The case folding of the values of the C API
- * (`ink_case_fold_from_ext_values`).
- */
-nk_case_fold_t ink_case_fold_from_ext_values(uint32_t kind, uint32_t locale);
-
-/**
- * The values of the C API of the case folding
- * (`ink_case_fold_to_ext_values`).
- */
-ink_case_fold_ext_t ink_case_fold_to_ext_values(nk_case_fold_t self);
-
-/**
- * The charset mode of the value of the C API.
- */
-nk_charset_mode_t ink_encoding_charset_mode(uint32_t value);
-
-/**
- * The value of the C API of a charset mode.
- */
-uint32_t ink_encoding_charset_mode_value(nk_charset_mode_t mode);
-
-/**
- * The scheme of the encoding.
- */
-nk_scheme_t ink_encoding_scheme(const nk_encoding_t* self);
-
-/**
- * Whether the bytes below 0x80 are the characters of ASCII
- * (`NK_SCHEME_FLAG_ASCII_COMPATIBLE`).
- */
-bool ink_encoding_ascii_compatible(const nk_encoding_t* self);
-
-/**
- * Whether the codes are those of Unicode (`NK_SCHEME_FLAG_UNICODE_CODES`).
- */
-bool ink_encoding_unicode(const nk_encoding_t* self);
-
-/**
- * The least and the most bytes of a character.
- */
-size_t ink_encoding_min_len(const nk_encoding_t* self);
-
-size_t ink_encoding_max_len(const nk_encoding_t* self);
-
-/**
- * The character of `bytes` at the byte `offset`, before their end
- * (`nk_scheme_next`).
- */
-nk_char_t ink_encoding_next_char(const nk_encoding_t* self, ink_u8_array_t* bytes, size_t offset);
-
-/**
- * The bytes of `code` in the encoding (`nk_scheme_encode`).
- */
-nk_error_t ink_encoding_encode_with_status(
-  ink_compiler_t* compiler,
-  const nk_encoding_t* self,
-  uint32_t code,
-  const ink_encoding_encode_result_t** out_result
-);
-
-/**
- * The case folding of `code` (`nk_encoding_fold`).
- */
-nk_error_t ink_encoding_fold(
-  ink_compiler_t* compiler,
-  const nk_encoding_t* self,
-  uint32_t code,
-  nk_case_fold_t case_fold,
-  nk_charset_mode_t mode,
-  ink_u32_array_t** out_result
-);
-
-/**
- * The codes, but `codes[0]`, that fold to a part of `codes` from its
- * beginning (`nk_encoding_unfold`), or to all of them if `exact`
- * (`nk_encoding_unfold_exact`).
- */
-nk_error_t ink_encoding_unfold(
-  ink_compiler_t* compiler,
-  const nk_encoding_t* self,
-  ink_u32_array_t* codes,
-  nk_case_fold_t case_fold,
-  nk_charset_mode_t mode,
-  bool exact,
-  ink_encoding_unfold_item_array_t** out_result
-);
-
-/**
- * The classes of the codes by their case foldings
- * (`nk_encoding_fold_classes`).
- */
-nk_error_t ink_encoding_fold_classes(
-  ink_compiler_t* compiler,
-  const nk_encoding_t* self,
-  nk_case_fold_t case_fold,
-  nk_charset_mode_t mode,
-  ink_encoding_fold_class_array_t** out_result
-);
-
-/**
- * The codes of the property of characters `prop` in the charset of `mode`
- * (`nk_encoding_prop_ranges_cached`), as code ranges.
- */
-nk_error_t ink_encoding_prop_ranges(
-  ink_compiler_t* compiler,
-  const nk_encoding_t* self,
-  uint32_t prop,
-  nk_charset_mode_t mode,
-  ink_code_range_array_t** out_result
-);
-
-/**
- * The strings of the property of strings `prop` in the charset of `mode`
- * (`nk_encoding_string_prop_strings_cached`), as arrays of codes.
- */
-nk_error_t ink_encoding_string_prop_strings(
-  ink_compiler_t* compiler,
-  const nk_encoding_t* self,
-  uint32_t prop,
-  nk_charset_mode_t mode,
-  ink_u32_array_array_t** out_result
-);
-
-/**
- * The property that `name` (the bytes of the name of `\p{...}`) names at a
- * place of the charset of `mode` in a pattern (`ink_lookup_prop_name`): a
- * property of characters that the charset may name, or, under both
- * `class_sets` and `string_escapes`, a property of strings that it has.
- */
-nk_error_t ink_encoding_lookup_prop_name(
-  ink_compiler_t* compiler,
-  const nk_encoding_t* self,
-  ink_u8_array_t* name,
-  nk_charset_mode_t mode,
-  bool class_sets,
-  bool string_escapes,
-  ink_encoding_prop_name_t* out_result
-);
-
-/**
- * The characters that `name` (the bytes of the name of `\N{...}`) names
- * at a place of the charset of `mode` in a pattern
- * (`ink_lookup_char_name`): a character, or, under `string_escapes`, a
- * named character sequence.
- */
-nk_error_t ink_encoding_lookup_char_name(
-  ink_compiler_t* compiler,
-  const nk_encoding_t* self,
-  ink_u8_array_t* name,
-  nk_charset_mode_t mode,
-  bool string_escapes,
-  ink_encoding_char_name_t* out_result
-);
-
-ink_u32_array_t* ink_encoding_fold_class_folded(const ink_encoding_fold_class_t* self);
-
-ink_u32_array_t* ink_encoding_fold_class_codes(const ink_encoding_fold_class_t* self);
-
-nk_encode_status_t ink_encoding_encode_result_status(const ink_encoding_encode_result_t* self);
-
-ink_u8_array_t* ink_encoding_encode_result_bytes(const ink_encoding_encode_result_t* self);
-
-/**
  * Sorts and merges any ranges.
  */
 nk_error_t ink_code_ranges_normalize(
@@ -11597,9 +11464,9 @@ void ink_names_init(ink_names_t* self, const nk_encoding_t* enc);
 
 /**
  * The property of `\p{...}` whose name is `name`, written at
- * `name_offset` and `name_length` bytes long: `[:char, char_prop]`, or
- * `[:string, string_prop]` (only under both `(*string_escapes)` and
- * `(*class_sets)`).
+ * `name_offset` and `name_length` bytes long: `[C::PROP_NAME_CHAR,
+ * char_prop]`, or `[C::PROP_NAME_STRING, string_prop]` (only under both
+ * `(*string_escapes)` and `(*class_sets)`).
  */
 nk_error_t ink_names_prop(
   ink_compiler_t* compiler,
@@ -11610,14 +11477,14 @@ nk_error_t ink_names_prop(
   nk_charset_mode_t mode,
   bool class_sets,
   bool string_escapes,
-  ink_encoding_prop_name_t* out_result
+  ink_names_prop_name_t* out_result
 );
 
 /**
  * The characters of `\N{...}` whose name is `name`, written at
- * `name_offset` and `name_length` bytes long: `[:char, [code]]`, or
- * `[:sequence, codes]` (a named character sequence, only under
- * `(*string_escapes)`).
+ * `name_offset` and `name_length` bytes long: `[C::CHAR_NAME_CHAR,
+ * [code]]`, or `[C::CHAR_NAME_SEQUENCE, codes]` (a named character
+ * sequence, only under `(*string_escapes)`).
  */
 nk_error_t ink_names_char_name(
   ink_compiler_t* compiler,
@@ -11627,7 +11494,7 @@ nk_error_t ink_names_char_name(
   size_t name_length,
   nk_charset_mode_t mode,
   bool string_escapes,
-  ink_encoding_char_name_t* out_result
+  ink_names_char_name_t* out_result
 );
 
 /**
@@ -11672,10 +11539,15 @@ bool ink_tree_reads_levels(ink_tree_t* self);
  */
 nk_error_t ink_tree_keep_reachable(ink_compiler_t* compiler, ink_tree_t* self, size_t index, bool* out_result);
 
+/**
+ * The sets of `enc`, whose ranges and strings of the properties are kept
+ * in `prop_cache` (of the compilation).
+ */
 nk_error_t ink_char_sets_init(
   ink_compiler_t* compiler,
   ink_char_sets_t* self,
   const nk_encoding_t* enc,
+  nk_prop_cache_t* prop_cache,
   ink_names_t* names,
   ink_case_folds_t* folds
 );
@@ -11689,6 +11561,18 @@ nk_error_t ink_char_sets_prop(
   uint32_t prop,
   nk_charset_mode_t mode,
   ink_code_range_array_t** out_result
+);
+
+/**
+ * The strings of the property of strings `prop` in the charset of
+ * `mode`, as arrays of codes.
+ */
+nk_error_t ink_char_sets_string_prop(
+  ink_compiler_t* compiler,
+  ink_char_sets_t* self,
+  uint32_t prop,
+  nk_charset_mode_t mode,
+  ink_u32_array_array_t** out_result
 );
 
 /**
@@ -11820,7 +11704,6 @@ nk_error_t ink_class_set_of_node(
   ink_compiler_t* compiler,
   ink_tree_t* tree,
   size_t i,
-  const nk_encoding_t* enc,
   ink_names_t* names,
   ink_char_sets_t* char_sets,
   ink_case_folds_t* folds,
@@ -11851,7 +11734,6 @@ nk_error_t ink_class_set_reader_init(
   ink_class_set_reader_t* self,
   ink_tree_t* tree,
   size_t i,
-  const nk_encoding_t* enc,
   ink_names_t* names,
   ink_char_sets_t* char_sets,
   ink_case_folds_t* folds
@@ -11909,6 +11791,11 @@ nk_error_t ink_tree_rewrites_byte_peek(
   size_t look,
   ink_u8_array_t** out_result
 );
+
+/**
+ * Whether the encoding is compatible with ASCII.
+ */
+bool ink_tree_rewrites_ascii_compatible(ink_tree_rewrites_t* self);
 
 /**
  * The set of the characters that the node at `index` reads, if it reads
@@ -12476,8 +12363,9 @@ ink_lowering_memoization(ink_compiler_t* compiler, ink_lowering_t* self, ink_low
 
 /**
  * The program of the tree `tree` of a pattern of `num_captures` groups
- * for `enc`, lowered with `settings`. An error of the pattern is a
- * `PatternError`. In C, the C calls it with the tree in the arena of the
+ * for `enc`, lowered with `settings`, the ranges and the strings of the
+ * properties kept in `prop_cache` (of the compilation, which its caller
+ * makes and frees). An error of the pattern is a `PatternError`. In C, the C calls it with the tree in the arena of the
  * compiler, which `build` frees, and the result is in the arena of the
  * compiler after it.
  */
@@ -12485,6 +12373,7 @@ nk_error_t ink_pipeline_compile(
   ink_compiler_t* compiler,
   ink_tree_t* tree,
   const nk_encoding_t* enc,
+  nk_prop_cache_t* prop_cache,
   uint32_t num_captures,
   ink_pipeline_settings_t settings,
   ink_pipeline_lowered_t* out_result
@@ -12502,6 +12391,7 @@ nk_error_t ink_pipeline_build(
   ink_compiler_t* compiler,
   ink_tree_t* tree,
   const nk_encoding_t* enc,
+  nk_prop_cache_t* prop_cache,
   uint32_t num_captures,
   bool optimize,
   ink_ir_t** out_result

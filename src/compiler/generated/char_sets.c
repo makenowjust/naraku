@@ -12,6 +12,13 @@ static nk_error_t ink_char_sets_of_prop(
   nk_charset_mode_t mode,
   ink_code_range_array_t** out_result
 );
+static nk_error_t ink_char_sets_prop_ranges(
+  ink_compiler_t* compiler,
+  ink_char_sets_t* self,
+  uint32_t prop,
+  nk_charset_mode_t mode,
+  ink_code_range_array_t** out_result
+);
 static uint32_t ink_char_sets_char_type_prop(nk_char_type_t char_type);
 static uint32_t ink_char_sets_posix_class_prop(nk_posix_char_class_t posix_class);
 static nk_error_t ink_char_sets_range_end(
@@ -125,11 +132,13 @@ nk_error_t ink_char_sets_init(
   ink_compiler_t* compiler,
   ink_char_sets_t* self,
   const nk_encoding_t* enc,
+  nk_prop_cache_t* prop_cache,
   ink_names_t* names,
   ink_case_folds_t* folds
 ) {
   nk_error_t err;
   self->enc = enc;
+  self->prop_cache = prop_cache;
   self->names = names;
   self->folds = folds;
   err = ink_char_sets_prop_key_to_code_range_array_map_new(compiler, &self->props);
@@ -153,7 +162,7 @@ nk_error_t ink_char_sets_prop(
     *out_result = self->props->entries[index].value;
   } else {
     ink_code_range_array_t* prop_ranges;
-    err = ink_encoding_prop_ranges(compiler, self->enc, prop, mode, &prop_ranges);
+    err = ink_char_sets_prop_ranges(compiler, self, prop, mode, &prop_ranges);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -165,6 +174,26 @@ nk_error_t ink_char_sets_prop(
     if (err != NK_SUCCESS) {
       return err;
     }
+  }
+  return NK_SUCCESS;
+}
+
+nk_error_t ink_char_sets_string_prop(
+  ink_compiler_t* compiler,
+  ink_char_sets_t* self,
+  uint32_t prop,
+  nk_charset_mode_t mode,
+  ink_u32_array_array_t** out_result
+) {
+  nk_error_t err;
+  nk_strings_t strings = {0};
+  err = nk_encoding_string_prop_strings_cached(self->enc, mode, prop, self->prop_cache, &strings);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_u32_array_array_of_strings(compiler, strings, out_result);
+  if (err != NK_SUCCESS) {
+    return err;
   }
   return NK_SUCCESS;
 }
@@ -297,7 +326,7 @@ nk_error_t ink_char_sets_check_names(
     switch (expr.type) {
       case NK_CLASS_EXPR_CHAR_PROP:
       {
-        ink_encoding_prop_name_t prop;
+        ink_names_prop_name_t prop;
         err = ink_names_prop(
           compiler,
           self->names,
@@ -316,7 +345,7 @@ nk_error_t ink_char_sets_check_names(
       }
       case NK_CLASS_EXPR_CHAR_NAME:
       {
-        ink_encoding_char_name_t char_name;
+        ink_names_char_name_t char_name;
         err = ink_names_char_name(
           compiler,
           self->names,
@@ -535,6 +564,44 @@ static nk_error_t ink_char_sets_of_prop(
       return err;
     }
   }
+  return NK_SUCCESS;
+}
+
+/**
+ * The ranges of the property `prop` in the charset of `mode`.
+ */
+static nk_error_t ink_char_sets_prop_ranges(
+  ink_compiler_t* compiler,
+  ink_char_sets_t* self,
+  uint32_t prop,
+  nk_charset_mode_t mode,
+  ink_code_range_array_t** out_result
+) {
+  nk_error_t err;
+  ink_code_range_array_t* ranges;
+  err = ink_code_range_array_new(compiler, &ranges);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  // The C has no `map` (kikyo/README.md).
+  ink_range_array_t* encoding_prop_ranges_cached = NULL;
+  nk_ranges_t ranges_2 = {0};
+  err = nk_encoding_prop_ranges_cached(self->enc, mode, prop, self->prop_cache, &ranges_2);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_range_array_of_ranges(compiler, ranges_2, &encoding_prop_ranges_cached);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  for (size_t i = 0; i < encoding_prop_ranges_cached->len; i++) {
+    ink_range_t item = encoding_prop_ranges_cached->items[i];
+    err = ink_code_range_array_push(compiler, ranges, (ink_code_range_t){.first = item.first, .last = item.last});
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+  *out_result = ranges;
   return NK_SUCCESS;
 }
 
@@ -1061,7 +1128,7 @@ static nk_error_t ink_char_sets_string_codes(
   switch (expr.type) {
     case NK_CLASS_EXPR_CHAR_NAME:
     {
-      ink_encoding_char_name_t char_name;
+      ink_names_char_name_t char_name;
       err = ink_names_char_name(
         compiler,
         self->names,
@@ -1111,7 +1178,7 @@ static nk_error_t ink_char_sets_string_codes(
             return err;
           }
         } else {
-          ink_encoding_char_name_t char_name_2;
+          ink_names_char_name_t char_name_2;
           err = ink_names_char_name(
             compiler,
             self->names,
@@ -1400,7 +1467,7 @@ static nk_error_t ink_char_sets_of_item(
       return ink_char_sets_named(compiler, self, tree, e, positive || expr.is_positive, mode, out_result);
     case NK_CLASS_EXPR_CHAR_PROP:
     {
-      ink_encoding_prop_name_t prop_name;
+      ink_names_prop_name_t prop_name;
       err = ink_names_prop(
         compiler,
         self->names,
@@ -1437,7 +1504,7 @@ static nk_error_t ink_char_sets_of_item(
     case NK_CLASS_EXPR_CHAR_NAME:
     {
       // A named character sequence is a string.
-      ink_encoding_char_name_t char_name;
+      ink_names_char_name_t char_name;
       err = ink_names_char_name(
         compiler,
         self->names,

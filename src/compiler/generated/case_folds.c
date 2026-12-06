@@ -80,7 +80,15 @@ nk_error_t ink_case_folds_fold(
   nk_charset_mode_t mode,
   ink_u32_array_t** out_result
 ) {
-  return ink_encoding_fold(compiler, self->enc, code, case_fold, mode, out_result);
+  nk_error_t err;
+  uint32_t codes[NK_MAX_FOLD_LEN];
+  size_t count = nk_encoding_fold(self->enc, mode, case_fold, code, codes);
+  INK_ASSERT(count <= NK_MAX_FOLD_LEN);
+  err = ink_u32_array_from(compiler, codes, count, out_result);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  return NK_SUCCESS;
 }
 
 nk_error_t ink_case_folds_simple_classes(
@@ -201,13 +209,16 @@ nk_error_t ink_case_folds_folding_to(
     *out_result = codes;
     return NK_SUCCESS;
   }
-  ink_encoding_unfold_item_array_t* unfold;
-  err = ink_encoding_unfold(compiler, self->enc, folded, case_fold, mode, true, &unfold);
+  ink_unfold_item_array_t* encoding_unfold_exact = NULL;
+  nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
+  size_t count = nk_encoding_unfold_exact(self->enc, mode, case_fold, folded->items, folded->len, items);
+  INK_ASSERT(count <= NK_MAX_UNFOLD_ITEMS);
+  err = ink_unfold_item_array_from(compiler, items, count, &encoding_unfold_exact);
   if (err != NK_SUCCESS) {
     return err;
   }
-  for (size_t i = 0; i < unfold->len; i++) {
-    nk_unfold_item_t item = unfold->items[i];
+  for (size_t i = 0; i < encoding_unfold_exact->len; i++) {
+    nk_unfold_item_t item = encoding_unfold_exact->items[i];
     err = ink_u32_array_push(compiler, codes, item.code);
     if (err != NK_SUCCESS) {
       return err;
@@ -271,25 +282,58 @@ static nk_error_t ink_case_folds_fold_classes_of(
   ink_case_folds_fold_class_array_t** out_result
 ) {
   nk_error_t err;
+  if (!nk_case_fold_valid(case_fold)) {
+    return NK_ERR_INVALID_CASE_FOLD;
+  }
+  // The number of the elements of all the classes, and then the classes,
+  // each the folded sequence and the codes that fold to it, each its
+  // length and then its codes.
+  size_t cap = 0;
+  ink_u32_array_t* elements_2 = NULL;
+  err = ink_u32_array_new_capacity(compiler, cap, &elements_2);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  size_t total = nk_encoding_fold_classes(self->enc, mode, case_fold, elements_2->items, cap);
+  elements_2->len = total < cap ? total : cap;
+  ink_u32_array_t* elements = NULL;
+  err = ink_u32_array_new_capacity(compiler, total, &elements);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  size_t encoding_fold_classes = nk_encoding_fold_classes(self->enc, mode, case_fold, elements->items, total);
+  elements->len = encoding_fold_classes < total ? encoding_fold_classes : total;
   ink_case_folds_fold_class_array_t* classes;
   err = ink_case_folds_fold_class_array_new(compiler, &classes);
   if (err != NK_SUCCESS) {
     return err;
   }
-  // The C has no `map` (kikyo/README.md).
-  ink_encoding_fold_class_array_t* fold_classes;
-  err = ink_encoding_fold_classes(compiler, self->enc, case_fold, mode, &fold_classes);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  for (size_t i = 0; i < fold_classes->len; i++) {
-    const ink_encoding_fold_class_t* item = fold_classes->items[i];
+  size_t i = 0;
+  while (i < elements->len) {
+    size_t folded_len = elements->items[i];
+    ink_u32_array_t* folded;
+    INK_ASSERT(i <= SIZE_MAX - 1);
+    err = ink_u32_array_slice(compiler, elements, i + 1, folded_len, &folded);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    INK_ASSERT(1 <= SIZE_MAX - folded_len);
+    INK_ASSERT(i <= SIZE_MAX - (1 + folded_len));
+    i += 1 + folded_len;
+    size_t codes_len = elements->items[i];
+    ink_u32_array_t* codes;
+    INK_ASSERT(i <= SIZE_MAX - 1);
+    err = ink_u32_array_slice(compiler, elements, i + 1, codes_len, &codes);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    INK_ASSERT(1 <= SIZE_MAX - codes_len);
+    INK_ASSERT(i <= SIZE_MAX - (1 + codes_len));
+    i += 1 + codes_len;
     err = ink_case_folds_fold_class_array_push(
       compiler,
       classes,
-      (
-        ink_case_folds_fold_class_t
-      ){.folded = ink_encoding_fold_class_folded(item), .codes = ink_encoding_fold_class_codes(item)}
+      (ink_case_folds_fold_class_t){.folded = folded, .codes = codes}
     );
     if (err != NK_SUCCESS) {
       return err;

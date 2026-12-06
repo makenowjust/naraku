@@ -36,7 +36,8 @@ static nk_error_t ink_builder_encode_all(
   ink_u8_array_t** out_result
 );
 static nk_error_t ink_builder_fold_of(ink_compiler_t* compiler, ink_builder_t* self, size_t i, size_t* out_result);
-static uint32_t ink_builder_mode_of(ink_builder_t* self, size_t i);
+static nk_charset_mode_t ink_builder_mode_of(ink_builder_t* self, size_t i);
+static nk_scheme_t ink_builder_scheme(ink_builder_t* self);
 static nk_error_t ink_builder_add_read(
   ink_compiler_t* compiler,
   ink_builder_t* self,
@@ -458,7 +459,7 @@ static nk_error_t ink_builder_check_names(ink_compiler_t* compiler, ink_builder_
       case NK_NODE_TYPE_CHAR_PROP:
       {
         expr = self->tree->exprs->items[node.expr];
-        ink_encoding_prop_name_t prop;
+        ink_names_prop_name_t prop;
         err = ink_names_prop(
           compiler,
           self->names,
@@ -478,7 +479,7 @@ static nk_error_t ink_builder_check_names(ink_compiler_t* compiler, ink_builder_
       case NK_NODE_TYPE_CHAR_NAME:
       {
         expr = self->tree->exprs->items[node.expr];
-        ink_encoding_char_name_t char_name;
+        ink_names_char_name_t char_name;
         err = ink_names_char_name(
           compiler,
           self->names,
@@ -519,7 +520,7 @@ static nk_error_t ink_builder_collect_class_sets(ink_compiler_t* compiler, ink_b
     ink_tree_node_t node = nodes->items[i];
     if (node.class_sets && (node.type == NK_NODE_TYPE_CHAR_CLASS || node.type == NK_NODE_TYPE_CHAR_PROP)) {
       ink_class_set_t* set;
-      err = ink_class_set_of_node(compiler, self->tree, i, self->enc, self->names, self->char_sets, self->folds, &set);
+      err = ink_class_set_of_node(compiler, self->tree, i, self->names, self->char_sets, self->folds, &set);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -785,7 +786,7 @@ static nk_error_t ink_builder_build(ink_compiler_t* compiler, ink_builder_t* sel
       break;
     case NK_NODE_TYPE_GRAPHEME_CLUSTER:
     {
-      uint32_t mode = ink_builder_mode_of(self, i);
+      nk_charset_mode_t mode = ink_builder_mode_of(self, i);
       err = ink_builder_add_read(
         compiler,
         self,
@@ -1064,7 +1065,11 @@ static nk_error_t ink_builder_codes_of(
   }
   size_t pos = 0;
   while (pos < bytes->len) {
-    nk_char_t char_ = ink_encoding_next_char(self->enc, bytes, pos);
+    INK_ASSERT(bytes->len >= pos);
+    size_t length = bytes->len - pos;
+    INK_ASSERT(pos <= bytes->len);
+    INK_ASSERT(length <= bytes->len - pos);
+    nk_char_t char_ = nk_scheme_next(ink_builder_scheme(self), ink_u8_array_at(bytes, pos), length);
     err = ink_u32_array_push(compiler, codes, char_.code);
     if (err != NK_SUCCESS) {
       return err;
@@ -1079,16 +1084,19 @@ static nk_error_t ink_builder_codes_of(
 static nk_error_t
 ink_builder_encode(ink_compiler_t* compiler, ink_builder_t* self, uint32_t code, ink_u8_array_t** out_result) {
   nk_error_t err;
-  const ink_encoding_encode_result_t* result;
-  err = ink_encoding_encode_with_status(compiler, self->enc, code, &result);
+  size_t cap = NK_SCHEME_MAX_CHAR_LEN;
+  ink_u8_array_t* bytes = NULL;
+  err = ink_u8_array_new_capacity(compiler, cap, &bytes);
   if (err != NK_SUCCESS) {
     return err;
   }
-  nk_encode_status_t status = ink_encoding_encode_result_status(result);
+  nk_encode_t result = nk_scheme_encode(ink_builder_scheme(self), code, bytes->items, cap);
+  bytes->len = result.written < cap ? result.written : cap;
+  uint8_t status = result.status;
   if (status != NK_ENCODE_OK) {
     return NK_ERR_INTERNAL_ERROR;
   }
-  *out_result = ink_encoding_encode_result_bytes(result);
+  *out_result = bytes;
   return NK_SUCCESS;
 }
 
@@ -1128,22 +1136,27 @@ static nk_error_t ink_builder_encode_all(
  * The case folding of the node at `i`, for the instructions.
  */
 static nk_error_t ink_builder_fold_of(ink_compiler_t* compiler, ink_builder_t* self, size_t i, size_t* out_result) {
-  ink_case_fold_ext_t ext = ink_case_fold_to_ext_values(self->tree->nodes->items[i].case_fold);
-  uint32_t kind = ext.kind;
-  uint32_t locale = ext.locale;
+  ink_tree_node_t node = self->tree->nodes->items[i];
   return ink_ir_fold(
     compiler,
     self->ir,
-    (ink_ir_fold_t){.charset_mode = ink_builder_mode_of(self, i), .kind = kind, .locale = locale},
+    (ink_ir_fold_t){.charset_mode = node.charset_mode, .kind = node.case_fold.kind, .locale = node.case_fold.locale},
     out_result
   );
 }
 
 /**
- * The charset mode of the node at `i`, as the value of the C API.
+ * The charset mode of the node at `i`.
  */
-static uint32_t ink_builder_mode_of(ink_builder_t* self, size_t i) {
-  return ink_encoding_charset_mode_value(self->tree->nodes->items[i].charset_mode);
+static nk_charset_mode_t ink_builder_mode_of(ink_builder_t* self, size_t i) {
+  return self->tree->nodes->items[i].charset_mode;
+}
+
+/**
+ * The scheme of the encoding.
+ */
+static nk_scheme_t ink_builder_scheme(ink_builder_t* self) {
+  return self->enc->scheme;
 }
 
 /**
@@ -1236,7 +1249,7 @@ ink_builder_char_name_bytes(ink_compiler_t* compiler, ink_builder_t* self, size_
   nk_error_t err;
   ink_tree_node_t node = self->tree->nodes->items[i];
   ink_tree_class_expr_t expr = self->tree->exprs->items[node.expr];
-  ink_encoding_char_name_t char_name;
+  ink_names_char_name_t char_name;
   err = ink_names_char_name(
     compiler,
     self->names,
@@ -1829,7 +1842,7 @@ static nk_error_t ink_builder_build_newline(ink_compiler_t* compiler, ink_builde
   if (err != NK_SUCCESS) {
     return err;
   }
-  if (ink_encoding_unicode(self->enc)) {
+  if ((nk_scheme_info(ink_builder_scheme(self))->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0) {
     err = ink_u32_array_push(compiler, codes, 0x85);
     if (err != NK_SUCCESS) {
       return err;

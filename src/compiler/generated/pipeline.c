@@ -7,6 +7,7 @@ nk_error_t ink_pipeline_compile(
   ink_compiler_t* compiler,
   ink_tree_t* tree,
   const nk_encoding_t* enc,
+  nk_prop_cache_t* prop_cache,
   uint32_t num_captures,
   ink_pipeline_settings_t settings,
   ink_pipeline_lowered_t* out_result
@@ -14,7 +15,7 @@ nk_error_t ink_pipeline_compile(
   nk_error_t err;
   ink_ir_t* ir;
   ink_compiler_begin_stage(compiler);
-  err = ink_pipeline_build(compiler, tree, enc, num_captures, settings.optimize, &ir);
+  err = ink_pipeline_build(compiler, tree, enc, prop_cache, num_captures, settings.optimize, &ir);
   if (err != NK_SUCCESS) {
     ink_compiler_fail_stage(compiler);
     return err;
@@ -50,6 +51,7 @@ nk_error_t ink_pipeline_build(
   ink_compiler_t* compiler,
   ink_tree_t* tree,
   const nk_encoding_t* enc,
+  nk_prop_cache_t* prop_cache,
   uint32_t num_captures,
   bool optimize,
   ink_ir_t** out_result
@@ -81,7 +83,7 @@ nk_error_t ink_pipeline_build(
   }
   ink_char_sets_t* char_sets = (ink_char_sets_t*)allocated_3;
   *char_sets = (ink_char_sets_t){0};
-  err = ink_char_sets_init(compiler, char_sets, enc, names, folds);
+  err = ink_char_sets_init(compiler, char_sets, enc, prop_cache, names, folds);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -238,7 +240,7 @@ nk_error_t ink_pipeline_lower(
   }
   ink_automaton_t* automaton = (ink_automaton_t*)allocated_4;
   *automaton = (ink_automaton_t){0};
-  ink_automaton_init(automaton, ir, enc, settings.max_nfa_size / sizeof(ink_nfa_state_t));
+  ink_automaton_init(automaton, ir, enc, settings.max_nfa_size / INK_NFA_STATE_SIZE);
   ink_automaton_nfa_optional_t nfa;
   err = ink_automaton_to_a(compiler, automaton, &nfa);
   if (err != NK_SUCCESS) {

@@ -30,6 +30,7 @@ static nk_error_t ink_first_bytes_fold_first_bytes(
   ink_first_bytes_byte_set_t* out_result
 );
 static ink_first_bytes_byte_set_t ink_first_bytes_first_bytes(ink_first_bytes_t* self, ink_code_range_array_t* ranges);
+static bool ink_first_bytes_ascii_compatible(ink_first_bytes_t* self);
 static ink_first_bytes_byte_set_t ink_first_bytes_utf_8_first_bytes(ink_code_range_array_t* ranges);
 static ink_first_bytes_byte_set_t
 ink_first_bytes_lead_bytes(uint32_t first, uint32_t last, uint32_t lo, uint32_t hi, uint32_t lead, uint32_t shift);
@@ -311,7 +312,7 @@ static nk_error_t ink_first_bytes_before_op(
     case INK_IR_OP_ANY_BUT_NEWLINE:
     {
       ink_first_bytes_byte_set_t value_2;
-      if (ink_encoding_ascii_compatible(self->enc)) {
+      if (ink_first_bytes_ascii_compatible(self)) {
         value_2 = ink_first_bytes_byte_set_xor(
           INK_FIRST_BYTES_ALL_BYTES,
           ink_first_bytes_byte_set_bit(INK_FIRST_BYTES_NEWLINE)
@@ -467,8 +468,8 @@ static nk_error_t ink_first_bytes_fold_first_bytes(
  * known of the bytes of the encodings incompatible with ASCII.
  */
 static ink_first_bytes_byte_set_t ink_first_bytes_first_bytes(ink_first_bytes_t* self, ink_code_range_array_t* ranges) {
-  bool utf_8 = ink_encoding_scheme(self->enc) == NK_SCHEME_UTF_8;
-  if (!(utf_8 || ink_encoding_ascii_compatible(self->enc))) {
+  bool utf_8 = self->enc->scheme == NK_SCHEME_UTF_8;
+  if (!(utf_8 || ink_first_bytes_ascii_compatible(self))) {
     return INK_FIRST_BYTES_ALL_BYTES;
   }
   ink_first_bytes_byte_set_t bytes;
@@ -486,6 +487,13 @@ static ink_first_bytes_byte_set_t ink_first_bytes_first_bytes(ink_first_bytes_t*
     }
   }
   return invalid ? ink_first_bytes_byte_set_or(bytes, ink_first_bytes_byte_range(0x80, 0xFF)) : bytes;
+}
+
+/**
+ * Whether the encoding is compatible with ASCII.
+ */
+static bool ink_first_bytes_ascii_compatible(ink_first_bytes_t* self) {
+  return (nk_scheme_info(self->enc->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
 }
 
 static ink_first_bytes_byte_set_t ink_first_bytes_utf_8_first_bytes(ink_code_range_array_t* ranges) {
