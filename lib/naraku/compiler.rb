@@ -2,7 +2,7 @@
 
 module Naraku
   # The compiler of a pattern, from the tree of the parser
-  # (`Naraku::Parser#parse`) to a program of the matching (`Naraku::Program`)
+  # (`Naraku::ParseResult#tree`) to a program of the matching (`Naraku::Program`)
   # for an encoding: the tree of the compiler (`Tree`) is made of the tree of
   # the parser, and then compiled by the stages of `Pipeline` (the IR built
   # of it, and lowered to the instructions of the virtual machine).
@@ -11,7 +11,8 @@ module Naraku
   # same programs and raise the same errors: `:c`, the C translated from the
   # Ruby by Kikyo (kikyo/README.md), on the tree of the parser of C, through
   # the extension (`Naraku::Internal.program_of`); and `:ruby`, the Ruby of
-  # lib/naraku/compiler, on the tree of the parser as Hashes. The merging of
+  # lib/naraku/compiler, on the tree of the parser as Ruby has it
+  # (`Naraku::Node`). The merging of
   # the limits and the options of the matchings (`program_settings`) is in
   # Ruby for both.
   class Compiler
@@ -30,16 +31,17 @@ module Naraku
     NFA_OPS = Program::NFA_OPS.each_with_index.to_h.freeze # :nodoc:
 
     # :call-seq:
-    #   compile(parser, tree, enc, implementation: :c, optimize: true, **options) -> Naraku::Program
+    #   compile(pattern, result, enc, implementation: :c, optimize: true, **options) -> Naraku::Program
     #
-    # Compiles the tree `tree` of `parser` for `enc` with the implementation
+    # Compiles the tree of `result`, the `Naraku::ParseResult` of the pattern
+    # `pattern` (a String, `Naraku.parse`), for `enc` with the implementation
     # `implementation:` (`:c` by default, or `:ruby`). An error of the pattern
     # is a `Naraku::ParseError`. With `optimize: false`, the program is made
     # without the optimizations (for the tests that compare the matchings
-    # with and without them). The limits of compiling are those that the
-    # parser keeps (`Naraku::Parser#limits`: the host gives them to the
-    # parser, as `max_nfa_size_limit`, and the head of the pattern lowers
-    # them), and `max_linear_memo_keys_per_char:`, the most keys of the memo
+    # with and without them). The limits of compiling are those of `result`
+    # (`Naraku::ParseResult#limits`: the host gives them to the parser, as
+    # `limits:`, and the head of the pattern lowers them), and
+    # `max_linear_memo_keys_per_char:`, the most keys of the memo
     # locations for each position of a program memoized so that its
     # `linear_time?` is true. The host gives the limits and the options of the
     # matchings that the program keeps (`match_limits` and `match_options`,
@@ -47,14 +49,15 @@ module Naraku
     # `nk_match_options_t`), each `nil` for the defaults: the execution
     # settings written at the head of the pattern lower the limits and set
     # the options.
-    def self.compile(parser, tree, enc, **) = new(parser, enc, **).compile(tree)
+    def self.compile(pattern, result, enc, **) = new(pattern, result, enc, **).compile
 
     # :nodoc:
-    def initialize(parser, enc, implementation: :c, optimize: true, match_limits: nil, match_options: nil,
+    def initialize(pattern, result, enc, implementation: :c, optimize: true, match_limits: nil, match_options: nil,
                    max_linear_memo_keys_per_char: Lowering::DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR)
       raise ArgumentError, "unknown implementation: #{implementation.inspect}" unless IMPLEMENTATIONS.include?(implementation)
 
-      @parser = parser
+      @pattern = pattern
+      @result = result
       @enc = enc
       @implementation = implementation
       @optimize = optimize
@@ -63,43 +66,46 @@ module Naraku
       @max_linear_memo_keys_per_char = max_linear_memo_keys_per_char
     end
 
-    # The program of the tree `tree` of the parser: the C compiles the tree of
-    # C that the parser keeps, of which `tree` was made, and the Ruby `tree`.
-    def compile(tree) # :nodoc:
-      settings = program_settings(@parser.execution_settings)
+    # The program of the tree of the result: the C compiles the tree of C
+    # that the result keeps (`Naraku::ParseResult#c_root`), of which the tree
+    # was made, and the Ruby the tree.
+    def compile # :nodoc:
+      settings = program_settings(@result.execution_settings)
       if @implementation == :c
         options = c_options(Program.settings_of(settings))
-        return Program.new(@enc) { Internal.program_of(@parser.c_root, @enc, options, it) }
+        return Program.new(@enc) { Internal.program_of(@result.c_root, @enc, options, it) }
       end
 
-      lowered = Pipeline.compile(Tree.of(tree).first, @enc, @parser.num_capture_groups, pipeline_settings)
+      lowered = Pipeline.compile(Tree.of(@result.tree).first, @enc, @result.num_capture_groups, pipeline_settings)
       Program.new(@enc, *program_args(lowered), settings)
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
     end
 
     # The arguments of `Naraku::Program.new` after the encoding of the program
-    # of the tree `tree` (as `compile` compiles it), without the checks of the
-    # execution settings (for the tests).
-    def lower(tree) # :nodoc:
-      return Program.args_of(Internal.lower(@parser.c_root, @enc, c_options({}))) if @implementation == :c
+    # of the tree of the result (as `compile` compiles it), without the checks
+    # of the execution settings (for the tests).
+    def lower # :nodoc:
+      return Program.args_of(Internal.lower(@result.c_root, @enc, c_options({}))) if @implementation == :c
 
       settings = pipeline_settings(checks: false)
-      program_args(Pipeline.compile(Tree.of(tree).first, @enc, @parser.num_capture_groups, settings))
+      program_args(Pipeline.compile(Tree.of(@result.tree).first, @enc, @result.num_capture_groups, settings))
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
     end
 
-    # The IR of the tree of the parser `root`, by the Ruby (for the tests).
-    def build(root) # :nodoc:
-      Pipeline.build(Tree.of(root).first, @enc, @parser.num_capture_groups, @optimize)
+    # The IR of the tree of the result, by the Ruby (for the tests).
+    def build # :nodoc:
+      Pipeline.build(Tree.of(@result.tree).first, @enc, @result.num_capture_groups, @optimize)
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
     end
 
-    # Raises an error of the pattern at a span of it.
+    # Raises an error of the pattern at a span of it, with what the parser
+    # read of the pattern.
     def raise_at(error_code, offset, length) # :nodoc:
-      raise ParseError.new(@parser, error_code, offset, length)
+      raise ParseError.new(error_code, offset, length, pattern: @pattern, enc: @enc, warnings: @result.warnings,
+                                                       execution_settings: @result.execution_settings, limits: @result.limits)
     end
 
     private
@@ -114,18 +120,18 @@ module Naraku
       }
     end
 
-    # The settings of the stages (`Pipeline::Settings`) of the pattern of the
-    # parser, with the execution settings written at its head that the
-    # compiler checks, unless `checks` is false.
+    # The settings of the stages (`Pipeline::Settings`) of the pattern, with
+    # the execution settings written at its head that the compiler checks,
+    # unless `checks` is false.
     def pipeline_settings(checks: true)
-      settings = @parser.execution_settings
+      settings = @result.execution_settings
       Pipeline::Settings.new(
         optimize: @optimize,
-        max_nfa_size: @parser.limits.fetch(:max_nfa_size),
+        max_nfa_size: @result.limits.max_nfa_size,
         max_linear_memo_keys_per_char: @max_linear_memo_keys_per_char,
         no_backtrack: checks && settings.fetch(:no_backtrack, false),
         must_be_memoizable: checks && settings.fetch(:must_be_memoizable, false),
-        pattern_length: @parser.pattern.bytesize
+        pattern_length: @pattern.bytesize
       )
     end
 

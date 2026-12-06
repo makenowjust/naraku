@@ -164,8 +164,7 @@ module EngineCharLoopTest
   end
 
   def insn_names(source, optimize:)
-    parser = Naraku::Parser.new(UTF_8, source.b)
-    insns = lower_tree(parser, parser.parse, UTF_8, optimize:)[0].each_slice(4)
+    insns = lower_tree(source.b, Naraku.parse(source.b, UTF_8), UTF_8, optimize:)[0].each_slice(4)
     insns.map { Naraku::Program::INSNS[it[0]][0].to_sym }.uniq
   end
 end

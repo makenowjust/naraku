@@ -80,13 +80,14 @@ module NarakuImplementations
   # `Naraku::Regexp.new` by the implementation of the test class.
   def new_regexp(pattern, enc, **) = Naraku::Regexp.new(pattern, enc, implementation:, **)
 
-  # `Naraku::Compiler.compile` by the implementation of the test class.
-  def compile_tree(parser, tree, enc, **) = Naraku::Compiler.compile(parser, tree, enc, implementation:, **)
+  # `Naraku::Compiler.compile` of the tree of `result` (`Naraku.parse` of
+  # `pattern`) by the implementation of the test class.
+  def compile_tree(pattern, result, enc, **) = Naraku::Compiler.compile(pattern, result, enc, implementation:, **)
 
   # The arguments of `Naraku::Program.new` (but the encoding) of the program
-  # of `tree`, by the implementation of the test class
-  # (`Naraku::Compiler#lower`).
-  def lower_tree(parser, tree, enc, **) = Naraku::Compiler.new(parser, enc, implementation:, **).lower(tree)
+  # of the tree of `result` (`Naraku.parse` of `pattern`), by the
+  # implementation of the test class (`Naraku::Compiler#lower`).
+  def lower_tree(pattern, result, enc, **) = Naraku::Compiler.new(pattern, result, enc, implementation:, **).lower
 end
 
 # The light parser (`Naraku.parse_light`) decides as the parser

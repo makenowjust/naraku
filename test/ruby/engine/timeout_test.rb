@@ -239,8 +239,7 @@ module EngineTimeoutTest
   def range(result) = result&.first&.first(2)
 
   def compile(source, **)
-    parser = Naraku::Parser.new(ENC, source.b)
-    compile_tree(parser, parser.parse, ENC, **)
+    compile_tree(source.b, Naraku.parse(source.b, ENC), ENC, **)
   end
 
   def program(source, engine)

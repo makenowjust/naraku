@@ -438,7 +438,7 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   # The trees of the compiler made in C from the tree of the parser of C
-  # (`ink_tree_of`), and in Ruby from the Hashes of the same tree (`Tree.of`),
+  # (`ink_tree_of`), and in Ruby from the same tree as Ruby has it (`Tree.of`),
   # of the patterns of the test cases of the specification, of the generator
   # of the comparison with Kagura, and of random patterns of each node and
   # each expression of a class.
@@ -453,14 +453,13 @@ class TranslatedCompilerTest < Minitest::Test
   def test_builds_of_the_trees
     builds = Hash.new(0)
     parser_patterns.each do |bytes, enc, options|
-      parser = Naraku::Parser.new(enc, bytes, **options)
-      root = parser.parse
+      result = Naraku.parse(bytes, enc, **options)
     rescue Naraku::ParseError
       next
     else
-      tree, = Tree.of(root)
+      tree, = Tree.of(result.tree)
       [true, false].each do |optimize|
-        builds[check_build([bytes, enc, options], tree, parser.num_capture_groups, optimize)] += 1
+        builds[check_build([bytes, enc, options], tree, result.num_capture_groups, optimize)] += 1
       end
     end
     assert_operator builds[:ir], :>, 3000, builds.inspect
@@ -481,10 +480,10 @@ class TranslatedCompilerTest < Minitest::Test
     sources = [ranges.join('|'), codes.join('|'), "(?i)#{codes.join('|')}", "(?:#{ranges.join('|')})+",
                "#{codes.first(100).join('|')}|ab|#{ranges.first(100).join('|')}|(c)|#{codes.last(100).join('|')}"]
     sources.each do |source|
-      parser = Naraku::Parser.new(enc, source.b)
-      tree, = Tree.of(parser.parse)
+      result = Naraku.parse(source.b, enc)
+      tree, = Tree.of(result.tree)
       [true, false].each do |optimize|
-        assert_equal :ir, check_build([source.b, enc, {}], tree, parser.num_capture_groups, optimize)
+        assert_equal :ir, check_build([source.b, enc, {}], tree, result.num_capture_groups, optimize)
       end
     end
   end
@@ -500,23 +499,21 @@ class TranslatedCompilerTest < Minitest::Test
     lowerings = Hash.new(0)
     patterns = parser_patterns
     patterns.each do |bytes, enc, options|
-      parser = Naraku::Parser.new(enc, bytes, **options)
-      root = parser.parse
+      result = Naraku.parse(bytes, enc, **options)
     rescue Naraku::ParseError
       next
     else
       [true, false].each do |optimize|
-        lowerings[check_lowering([bytes, enc, options], parser, root, optimize)] += 1
+        lowerings[check_lowering([bytes, enc, options], result, optimize)] += 1
       end
     end
     patterns.each_slice(25).map(&:first).product(SETTINGS_PREFIXES).each do |(source, enc, options), prefix|
       bytes = prefix.b + source
-      parser = Naraku::Parser.new(enc, bytes, **options)
-      root = parser.parse
+      result = Naraku.parse(bytes, enc, **options)
     rescue Naraku::ParseError
       next
     else
-      [true, false].each { |optimize| lowerings[check_settings([bytes, enc, options], parser, root, optimize)] += 1 }
+      [true, false].each { |optimize| lowerings[check_settings([bytes, enc, options], result, optimize)] += 1 }
     end
     assert_operator lowerings[:program], :>, 3000, lowerings.inspect
     assert_operator lowerings[:settings_met], :>, 100, lowerings.inspect
@@ -533,10 +530,9 @@ class TranslatedCompilerTest < Minitest::Test
     sources = [words.join('|'), Array.new(300) { "#{[0x100 + it].pack('U')}x" }.join('|'), "(?:#{words.join('|')})*z",
                "(?<=#{words.first(50).join('|')})a", "x(?:#{words.first(50).join('|')}|)y", '(?:ab|cd)*e']
     sources.each do |source|
-      parser = Naraku::Parser.new(enc, source.b)
-      root = parser.parse
+      result = Naraku.parse(source.b, enc)
       [true, false].each do |optimize|
-        assert_equal :program, check_lowering([source.b, enc, {}], parser, root, optimize)
+        assert_equal :program, check_lowering([source.b, enc, {}], result, optimize)
       end
     end
   end
@@ -659,7 +655,8 @@ class TranslatedCompilerTest < Minitest::Test
     trees = nil
     irs = record_ir_calls do
       trees = record_trees do
-        sources.each { ruby_regexp(it.b, Naraku::Encoding::UTF_8, max_interval_bound_limit: largest) }
+        limits = Naraku::PatternLimits.new(max_interval_bound: largest)
+        sources.each { ruby_regexp(it.b, Naraku::Encoding::UTF_8, limits:) }
       end
     end
     refute_empty trees
@@ -1153,9 +1150,9 @@ class TranslatedCompilerTest < Minitest::Test
   # tree.
   def tree_of_checked?(bytes, enc, options)
     begin
-      root = Naraku::Parser.new(enc, bytes, **options).parse
+      root = Naraku.parse(bytes, enc, **options).tree
     rescue Naraku::ParseError => e
-      error = assert_raises(Naraku::ParseError) { C.tree_of(c_root(Naraku::Parser.new(enc, bytes, **options))) }
+      error = assert_raises(Naraku::ParseError) { C.tree_of(c_root(bytes, enc, options)) }
       assert_equal [e.code, e.offset, e.length], [error.code, error.offset, error.length]
       return false
     end
@@ -1164,16 +1161,13 @@ class TranslatedCompilerTest < Minitest::Test
       node.to_a.map { it.is_a?(Naraku::CaseFold) ? it.to_ext : it }.tap { it[2] = it[2].b }
     end
     exprs = tree.exprs.map { it.to_a.tap { |fields| fields[7] = fields[7].b } }
-    assert_equal [nodes, exprs], C.tree_of(c_root(Naraku::Parser.new(enc, bytes, **options))), bytes.inspect
+    assert_equal [nodes, exprs], C.tree_of(c_root(bytes, enc, options)), bytes.inspect
     true
   end
 
-  # The root of the tree of C of the pattern of `parser`
-  # (`Naraku::Parser#c_root`), which it parses.
-  def c_root(parser)
-    parser.parse
-    parser.c_root
-  end
+  # The root of the tree of C of the pattern `bytes` (`Naraku.parse` of it,
+  # `Naraku::ParseResult#c_root`).
+  def c_root(bytes, enc, options) = Naraku.parse(bytes, enc, **options).c_root
 
   # Compares the IR of the build in C of a pattern (with the passes of the
   # tree before it, `Pipeline.build`) with that of the build in Ruby of its
@@ -1181,46 +1175,47 @@ class TranslatedCompilerTest < Minitest::Test
   # `:error`.
   def check_build(pattern, tree, num_captures, optimize)
     bytes, enc, options = pattern
-    parser = Naraku::Parser.new(enc, bytes, **options)
     message = [bytes, enc.name, options, optimize].inspect
     begin
       ir = Pipeline.build(tree, enc, num_captures, optimize)
     rescue Naraku::Compiler::PatternError => e
-      error = assert_raises(Naraku::Compiler::PatternError, message) { C.pipeline_build(c_root(parser), enc, optimize) }
+      error = assert_raises(Naraku::Compiler::PatternError, message) do
+        C.pipeline_build(c_root(bytes, enc, options), enc, optimize)
+      end
       assert_equal [e.code, e.offset, e.length], [error.code, error.offset, error.length], message
       return :error
     end
-    assert_equal [ir_state(ir), ir.shortest_match_contents], C.pipeline_build(c_root(parser), enc, optimize), message
+    assert_equal [ir_state(ir), ir.shortest_match_contents], C.pipeline_build(c_root(bytes, enc, options), enc, optimize), message
     :ir
   end
 
   # Compares the arguments of `Naraku::Program.new` that the compiler in C
-  # lowers of a pattern (of the tree of C that the parser `parser` keeps) with
-  # those that the compiler in Ruby lowers of its tree `root`, and returns
-  # `:program`, or `:error` for an error of the builder (which `check_build`
-  # compares).
-  def check_lowering(pattern, parser, root, optimize)
-    _, enc, options = pattern
-    message = [pattern[0], enc.name, options, optimize].inspect
+  # lowers of a pattern (of the tree of C that its `Naraku::ParseResult`
+  # `result` keeps) with those that the compiler in Ruby lowers of the tree
+  # of `result`, and returns `:program`, or `:error` for an error of the
+  # builder (which `check_build` compares).
+  def check_lowering(pattern, result, optimize)
+    bytes, enc, options = pattern
+    message = [bytes, enc.name, options, optimize].inspect
     begin
-      args = Naraku::Compiler.new(parser, enc, implementation: :ruby, optimize:).lower(root)
+      args = Naraku::Compiler.new(bytes, result, enc, implementation: :ruby, optimize:).lower
     rescue Naraku::ParseError
-      assert_raises(Naraku::ParseError, message) { Naraku::Compiler.new(parser, enc, optimize:).lower(root) }
+      assert_raises(Naraku::ParseError, message) { Naraku::Compiler.new(bytes, result, enc, optimize:).lower }
       return :error
     end
-    assert_equal args, Naraku::Compiler.new(parser, enc, optimize:).lower(root), message
+    assert_equal args, Naraku::Compiler.new(bytes, result, enc, optimize:).lower, message
     :program
   end
 
   # Compares the error of the compiler in C of a pattern (of the tree of C
-  # that the parser `parser` keeps) with that of the compiler in Ruby of its
-  # tree `root`, or that there is none, and returns `:settings_error` or
-  # `:settings_met`.
-  def check_settings(pattern, parser, root, optimize)
-    _, enc, options = pattern
-    message = [pattern[0], enc.name, options, optimize].inspect
+  # that its `Naraku::ParseResult` `result` keeps) with that of the compiler
+  # in Ruby of the tree of `result`, or that there is none, and returns
+  # `:settings_error` or `:settings_met`.
+  def check_settings(pattern, result, optimize)
+    bytes, enc, options = pattern
+    message = [bytes, enc.name, options, optimize].inspect
     error, c_error = %i[ruby c].map do |implementation|
-      Naraku::Compiler.compile(parser, root, enc, implementation:, optimize:)
+      Naraku::Compiler.compile(bytes, result, enc, implementation:, optimize:)
       nil
     rescue Naraku::ParseError => e
       [e.code, e.offset, e.length]

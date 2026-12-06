@@ -350,10 +350,10 @@ module EngineMemoTest
                 "a{#{largest},}" => [[largest, nil]] }
     VARIANTS.each_value do |optimize|
       repeats.each do |source, expected|
-        regexp = new_regexp(source.b, ENC, optimize:, max_interval_bound_limit: largest)
+        regexp = new_regexp(source.b, ENC, optimize:, limits: Naraku::PatternLimits.new(max_interval_bound: largest))
         assert_equal expected, regexp.program.repeats, source
       end
-      regexp = new_regexp("\\A(?:a|a){0,#{largest}}b".b, ENC, optimize:, max_interval_bound_limit: largest)
+      regexp = new_regexp("\\A(?:a|a){0,#{largest}}b".b, ENC, optimize:, limits: Naraku::PatternLimits.new(max_interval_bound: largest))
       assert_predicate regexp, :linear_time?
       assert_equal :no_match, search(regexp, 'a' * 2000, :always)
     end
@@ -367,8 +367,8 @@ module EngineMemoTest
   def test_keys_of_the_iterations_left
     VARIANTS.each_value do |optimize|
       { 23 => true, 22 => false }.each do |max, expected|
-        parser = Naraku::Parser.new(ENC, '\A(?:a|ab){2,1000}c'.b)
-        program = compile_tree(parser, parser.parse, ENC, optimize:, max_linear_memo_keys_per_char: max)
+        source = '\A(?:a|ab){2,1000}c'.b
+        program = compile_tree(source, Naraku.parse(source, ENC), ENC, optimize:, max_linear_memo_keys_per_char: max)
         assert_equal expected, program.linear_time?, "at most #{max} keys"
       end
     end
@@ -477,9 +477,8 @@ module EngineMemoTest
         assert_equal expected, program.linear_time?, "#{n} joins (optimize: #{optimize})"
       end
     end
-    parser = Naraku::Parser.new(ENC, '(?:a{0,45}){0,45}'.b)
-    tree = parser.parse
-    assert compile_tree(parser, tree, ENC, max_linear_memo_keys_per_char: 1 << 20).linear_time?
+    source = '(?:a{0,45}){0,45}'.b
+    assert compile_tree(source, Naraku.parse(source, ENC), ENC, max_linear_memo_keys_per_char: 1 << 20).linear_time?
   end
 
   # The locations in a subroutine (of a call that recurses) are not memoized,
@@ -846,8 +845,7 @@ module EngineMemoTest
 
   # The arguments of `Naraku::Program.new` (but the encoding) for `source`.
   def lower(source, optimize)
-    parser = Naraku::Parser.new(ENC, source.b)
-    lower_tree(parser, parser.parse, ENC, optimize:)
+    lower_tree(source.b, Naraku.parse(source.b, ENC), ENC, optimize:)
   end
 
   # The ranges and the captures of the successive matches of `string`, by
@@ -884,8 +882,7 @@ class EngineMemoLocationsTest < Minitest::Test
     n = kinds::MAX_GROUPS_OF_LOCATION + 1
     conditions = (1..n).map { "(?(#{it})d)" }.join
     ["\\A(?:#{'(a?)' * n})*b", "\\A#{'(a)?' * n}(?:b|bc)#{conditions}e"].each do |source|
-      parser = Naraku::Parser.new(ENC, source.b)
-      locations = kinds.new(Naraku::Compiler.new(parser, ENC).build(parser.parse))
+      locations = kinds.new(Naraku::Compiler.new(source.b, Naraku.parse(source.b, ENC), ENC).build)
       assert_equal locations.places.size, locations.locations.size, source
       bit_kinds = [kinds::GROUP_EMPTY, kinds::GROUP_SET]
       bits = locations.locations.each_value.map { |deps, _, _| deps.count { bit_kinds.include?(it[0]) } }
@@ -903,8 +900,7 @@ class EngineMemoLocationsTest < Minitest::Test
     [max_bits, max_bits + 1].each do |n|
       conditions = (1..n).map { "(?(#{it})d)" }.join
       source = "\\A#{'(a)?' * n}(?:b|bc)#{conditions}e"
-      parser = Naraku::Parser.new(ENC, source.b)
-      locations = kinds.new(Naraku::Compiler.new(parser, ENC).build(parser.parse)).locations
+      locations = kinds.new(Naraku::Compiler.new(source.b, Naraku.parse(source.b, ENC), ENC).build).locations
       bits = locations.each_value.map { |deps, _, _| deps.count { it[0] == kinds::GROUP_SET } }
       assert_equal max_bits, bits.max, source
     end

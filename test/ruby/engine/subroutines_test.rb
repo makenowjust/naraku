@@ -20,8 +20,8 @@ module EngineSubroutinesTest
   # the program would grow as the square of their number).
   def test_program_of_recursive_groups_one_in_another
     [true, false].each do |optimize|
-      parser = Naraku::Parser.new(ENC, EngineSubroutinesTest.recursion_nested(200).b)
-      insns = lower_tree(parser, parser.parse, ENC, optimize:)[0].size / 4
+      source = EngineSubroutinesTest.recursion_nested(200).b
+      insns = lower_tree(source, Naraku.parse(source, ENC), ENC, optimize:)[0].size / 4
       assert_operator insns, :<=, 25 * 200, "optimize: #{optimize}"
     end
   end
@@ -86,8 +86,7 @@ class EngineSubroutineBuildTest < Minitest::Test
   private
 
   def build(source, optimize)
-    parser = Naraku::Parser.new(ENC, source.b)
-    Naraku::Compiler.new(parser, ENC, optimize:).build(parser.parse)
+    Naraku::Compiler.new(source.b, Naraku.parse(source.b, ENC), ENC, optimize:).build
   end
 
   # The entries of the subroutines (forward) by their groups.

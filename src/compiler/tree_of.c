@@ -1,8 +1,8 @@
 // The tree of the compiler of a tree of the parser (`Tree.of` of
 // lib/naraku/compiler/tree.rb, on the tree of the parser of C): the nodes in
 // pre-order, with the expressions of their classes, each read with a stack
-// as the Ruby reads the Hashes of the same tree, so that both make the same
-// nodes.
+// as the Ruby reads the same tree (`Naraku::Node`), so that both make the
+// same nodes.
 
 #include <naraku/internal/compile.h>
 

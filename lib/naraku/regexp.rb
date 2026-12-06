@@ -82,10 +82,11 @@ module Naraku
                    match_limits: nil, match_options: nil, **parser_options)
       @optimize = optimize
       @compile_options = { implementation:, match_limits:, match_options: }
-      enc, fixed_encoding = parse(pattern.b, enc, fixed_encoding, no_encoding, parser_options)
-      @num_capture_groups = @parser.num_capture_groups
-      entries = @parser.capture_entries
-      @names = @parser.capture_names_map.to_h { |name, index| [name.b.freeze, entries[index][:capture_nums].sort.freeze] }
+      @pattern = pattern.b
+      enc, fixed_encoding = parse(@pattern, enc, fixed_encoding, no_encoding, parser_options)
+      @num_capture_groups = @result.num_capture_groups
+      entries = @result.capture_entries
+      @names = @result.capture_names_map.to_h { |name, index| [name.b.freeze, entries[index].capture_nums.sort.freeze] }
                                         .freeze
       @fixed_encoding = fixed_encoding || !enc.ascii_compatible? || !compiles_for_ascii?
       @enc = @fixed_encoding ? enc : Encoding::US_ASCII
@@ -184,32 +185,27 @@ module Naraku
     # encoding, or it writes other characters out of ASCII. Returns the
     # encoding and whether it is fixed.
     def parse(pattern, enc, fixed_encoding, no_encoding, parser_options)
-      @parser = Parser.new(enc, pattern, **parser_options)
-      @tree = @parser.parse
+      @result = Naraku.parse(pattern, enc, **parser_options)
       [enc, fixed_encoding]
     rescue ParseError => e
-      raise unless e.error_code == ErrorCode::UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING && !fixed_encoding && !no_encoding &&
+      raise unless e.code == ErrorCode::UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING && !fixed_encoding && !no_encoding &&
                    non_ascii_only_by_unicode_escapes?(pattern, parser_options)
 
-      @parser = Parser.new(Encoding::UTF_8, pattern, **parser_options)
-      @tree = @parser.parse
+      @result = Naraku.parse(pattern, Encoding::UTF_8, **parser_options)
       [Encoding::UTF_8, true]
     end
 
     def non_ascii_only_by_unicode_escapes?(pattern, parser_options)
       return false unless pattern.bytes.all? { it < 0x80 }
 
-      parser = Parser.new(Encoding::US_ASCII, pattern, **parser_options)
-      begin
-        parser.parse_light(true)
-      rescue ParseError
-        nil
-      end
-      parser.errors.none? { ERRS_OF_NON_ASCII_ESCAPES.include?(it[:error]) }
+      Naraku.parse_light(pattern, Encoding::US_ASCII, recovers_errors: true, **parser_options)
+      true
+    rescue ParseError => e
+      e.errors.none? { ERRS_OF_NON_ASCII_ESCAPES.include?(it.code) }
     end
 
     def compile(enc)
-      prog = Compiler.compile(@parser, @tree, enc, optimize: @optimize, **@compile_options)
+      prog = Compiler.compile(@pattern, @result, enc, optimize: @optimize, **@compile_options)
       prog.memo_mode = @memo_mode if @memo_mode
       prog.engine = @engine if @engine
       prog.dfa_cache_size = @dfa_cache_size if @dfa_cache_size
@@ -221,7 +217,7 @@ module Naraku
     # its names. It is compiled only if it reads ASCII only (a string of a
     # class out of ASCII does not encode in US-ASCII).
     def compiles_for_ascii?
-      return false unless ascii_only?(@tree)
+      return false unless ascii_only?(@result.tree)
 
       compile(Encoding::US_ASCII)
       true
@@ -232,38 +228,36 @@ module Naraku
     def ascii_only?(node)
       return true if node.nil?
 
-      case node[:type]
-      when :literal then return false unless node[:buf].b.bytes.all? { it < 0x80 }
-      when :char_name then return false unless node[:name] && char_name_codes(node).all? { it < 0x80 }
-      when :char_class then return false unless ascii_only_expr?(node[:expr], node)
+      case node
+      when Node::Literal then return false unless node.buf.b.bytes.all? { it < 0x80 }
+      when Node::CharName then return false unless node.name && char_name_codes(node).all? { it < 0x80 }
+      when Node::CharClass then return false unless ascii_only_expr?(node.expr, node)
       end
-      %i[child yes_child no_child].all? { ascii_only?(node[it]) } && (node[:children] || []).all? { ascii_only?(it) }
+      node.child_nodes.all? { ascii_only?(it) }
     end
 
     def ascii_only_expr?(expr, node)
-      case expr[:type]
-      when :code then expr[:code] < 0x80
-      when :range then range_end_code(expr, node) < 0x80
-      when :char_name then char_name_codes(expr, node).all? { it < 0x80 }
-      when :complement then ascii_only_expr?(expr[:child], node)
-      when :string, :union, :intersection, :difference, :symmetric_difference
-        expr[:children].all? { ascii_only_expr?(it, node) }
+      case expr
+      when ClassExpr::Code then expr.code < 0x80
+      when ClassExpr::Range then range_end_code(expr, node) < 0x80
+      when ClassExpr::CharName then char_name_codes(expr, node).all? { it < 0x80 }
+      when ClassExpr::Complement, ClassExpr::String, ClassExpr::Union, ClassExpr::Intersection, ClassExpr::Difference,
+           ClassExpr::SymmetricDifference
+        expr.child_exprs.all? { ascii_only_expr?(it, node) }
       else true
       end
     end
 
     # The codes of a name of `\N{...}` in US-ASCII (an error if it has none).
     def char_name_codes(written, node = written)
-      ascii_names.char_name(written[:name], written[:name_offset], written[:name_length], node[:charset_mode],
-                            node[:string_escapes])[1]
+      ascii_names.char_name(written.name, written.name_offset, written.name_length, node.charset_mode, node.string_escapes)[1]
     end
 
     # The code of the end of a range of a class in US-ASCII.
     def range_end_code(range, node)
-      return range[:end_code] unless range[:end_name]
+      return range.end_code unless range.end_name
 
-      ascii_names.range_end(range[:end_name], range[:end_name_offset], range[:end_name_length], node[:charset_mode],
-                            node[:string_escapes])
+      ascii_names.range_end(range.end_name, range.end_name_offset, range.end_name_length, node.charset_mode, node.string_escapes)
     end
 
     def ascii_names
@@ -290,8 +284,7 @@ module Naraku
     end
 
     def char_length(enc, bytes, pos)
-      _, len, = enc.next_char(bytes.byteslice(pos, bytes.bytesize - pos))
-      len
+      enc.next_char(bytes.byteslice(pos, bytes.bytesize - pos)).len
     end
   end
 end

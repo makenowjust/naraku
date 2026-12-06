@@ -2,8 +2,8 @@
 
 module Naraku
   class Compiler
-    # The tree of the parser (`Naraku::Parser#parse`), flattened for the parts
-    # of the compiler translated to C (kikyo/README.md): its nodes in
+    # The tree of the parser (`Naraku::ParseResult#tree`), flattened for the
+    # parts of the compiler translated to C (kikyo/README.md): its nodes in
     # pre-order, walked by their indices. The children of a node follow it,
     # each after the descendants of the one before, up to `subtree_end`: the
     # child of a quantifier, a group or a lookaround, the two branches of a
@@ -19,9 +19,10 @@ module Naraku
     # of a class, the item of its own; and so has a name of a character out of
     # a class (`\N{...}`), whose item has the name.
     #
-    # `Tree.of` flattens the tree of the parser as the Ruby has it (Hashes),
-    # and the C flattens the tree of the parser of C (`nk_node_t`,
-    # `ink_tree_of` of src/compiler/tree_of.c) into the same nodes.
+    # `Tree.of` flattens the tree of the parser as the Ruby has it
+    # (`Naraku::Node`), and the C flattens the tree of the parser of C
+    # (`nk_node_t`, `ink_tree_of` of src/compiler/tree_of.c) into the same
+    # nodes.
     class Tree # :nodoc:
       # A node of the tree.
       Node = Struct.new(
@@ -166,8 +167,8 @@ module Naraku
         false
       end
 
-      # The tree of the root `root` of the parser, and the indices of its
-      # nodes (by identity).
+      # The tree of the root `root` of the parser (a `Naraku::Node`), and the
+      # indices of its nodes (by identity).
       #
       # @rbs skip
       def self.of(root)
@@ -176,43 +177,48 @@ module Naraku
         until stack.empty?
           node = stack.pop
           written << node
-          stack.concat(children_of(node).reverse)
+          stack.concat(node.child_nodes.reverse)
         end
         indices = written.each_with_index.to_h.compare_by_identity
         exprs = []
         nodes = written.map { node_of(it, exprs) }
         # The end of each subtree: that of its last child, or after itself.
         (written.size - 1).downto(0) do |i|
-          last = children_of(written[i]).last
+          last = written[i].child_nodes.last
           nodes[i].subtree_end = last ? nodes[indices[last]].subtree_end : i + 1
         end
         [new(nodes, exprs), indices]
       end
 
+      # The member `name` of a node or an expression of the parser, or `nil`
+      # for one whose class does not have it.
+      #
       # @rbs skip
-      def self.children_of(node) = [node[:child], node[:yes_child], node[:no_child], *node[:children]].compact
+      def self.member(written, name) = written.class.members.include?(name) ? written.public_send(name) : nil
 
       # @rbs skip
       def self.node_of(node, exprs)
+        type = node.type
         capture_num =
-          case node[:type]
-          when :capture then node[:capture_num]
-          when :call then node[:resolved_capture_num]
+          case type
+          when :capture then node.capture_num
+          when :call then node.resolved_capture_num
           else 0
           end
         expr =
-          case node[:type]
-          when :char_class then add_exprs(node[:expr], exprs)
+          case type
+          when :char_class then add_exprs(node.expr, exprs)
           when :char_type, :char_prop, :char_name then add_exprs(node, exprs)
           else 0
           end
-        Node.new(node[:type], 0, node[:type] == :literal ? node[:buf] : ''.b, node[:min] || 0, capture_num,
-                 node[:resolved_capture_nums] || [], node[:type] == :char_class && empty_string_in?(node[:expr]),
-                 node[:has_depth] || false, node[:max], node[:assertion_type] || :begin_of_line, expr,
-                 node[:is_ignore_case] || false, node[:case_fold] || CaseFold::DEFAULT, node[:charset_mode] || :compat,
-                 node[:string_escapes] || false, node[:class_sets] || false, node[:allows_newline] || false,
-                 node[:quantifier_type] || :greedy, node[:is_ascii_only] || false, node[:depth] || 0,
-                 node[:span_offset], node[:span_length])
+        Node.new(type, 0, type == :literal ? node.buf : ''.b, member(node, :min) || 0, capture_num,
+                 member(node, :resolved_capture_nums) || [], type == :char_class && empty_string_in?(node.expr),
+                 member(node, :has_depth) || false, member(node, :max), member(node, :assertion_type) || :begin_of_line,
+                 expr, member(node, :ignore_case) || false, member(node, :case_fold) || CaseFold::DEFAULT,
+                 member(node, :charset_mode) || :compat, member(node, :string_escapes) || false,
+                 member(node, :class_sets) || false, member(node, :allows_newline) || false,
+                 member(node, :quantifier_type) || :greedy, member(node, :is_ascii_only) || false,
+                 member(node, :depth) || 0, node.span_offset, node.span_length)
       end
 
       # Adds the expression `root` of a class (or a character type, a
@@ -227,10 +233,11 @@ module Naraku
         until stack.empty?
           expr = stack.pop
           children = expr_children_of(expr)
-          exprs << ClassExpr.new(expr[:type], 0, expr[:code] || 0, expr[:is_positive] != false,
-                                 expr[:is_ascii_only] || false, expr[:char_type] || :word,
-                                 expr[:posix_class] || :alnum, expr[:name] || '', expr[:name_offset] || 0,
-                                 expr[:name_length] || 0, expr[:span_offset] || 0, expr[:span_length] || 0)
+          exprs << ClassExpr.new(expr.type, 0, member(expr, :code) || 0, member(expr, :is_positive) != false,
+                                 member(expr, :is_ascii_only) || false, member(expr, :char_type) || :word,
+                                 member(expr, :posix_class) || :alnum, member(expr, :name) || '',
+                                 member(expr, :name_offset) || 0, member(expr, :name_length) || 0,
+                                 expr.span_offset, expr.span_length)
           counts << children.size
           stack.concat(children.reverse)
         end
@@ -244,19 +251,26 @@ module Naraku
       end
 
       # The children of an expression of a class: those of an operation and
-      # of a string, and the ends of a range (a code, or a name).
+      # of a string, and the ends of a range (a code, or a name, without a
+      # span of its own).
       #
       # @rbs skip
       def self.expr_children_of(expr)
-        return expr[:children] || [expr[:child]].compact unless expr[:type] == :range
+        return expr.child_exprs unless expr.is_a?(Naraku::ClassExpr::Range)
 
-        %i[begin end].map do |which|
-          name = expr[:"#{which}_name"]
-          next { type: :code, code: expr[:"#{which}_code"] } unless name
+        [
+          range_end(expr.begin_code, expr.begin_name, expr.begin_name_offset, expr.begin_name_length),
+          range_end(expr.end_code, expr.end_name, expr.end_name_offset, expr.end_name_length),
+        ]
+      end
 
-          { type: :char_name, name:, name_offset: expr[:"#{which}_name_offset"],
-            name_length: expr[:"#{which}_name_length"] }
-        end
+      # An end of a range of a class: a code, or a name of `\N{...}`.
+      #
+      # @rbs skip
+      def self.range_end(code, name, name_offset, name_length)
+        return Naraku::ClassExpr::Code.new(span_offset: 0, span_length: 0, code:) unless name
+
+        Naraku::ClassExpr::CharName.new(span_offset: 0, span_length: 0, name:, name_offset:, name_length:)
       end
 
       # Whether the set of the expression of a class has the empty string,
@@ -264,14 +278,14 @@ module Naraku
       #
       # @rbs skip
       def self.empty_string_in?(expr)
-        case expr[:type]
-        when :string then expr[:children].empty?
-        when :union then expr[:children].any? { empty_string_in?(it) }
-        when :intersection then expr[:children].all? { empty_string_in?(it) }
+        case expr.type
+        when :string then expr.children.empty?
+        when :union then expr.children.any? { empty_string_in?(it) }
+        when :intersection then expr.children.all? { empty_string_in?(it) }
         when :difference
-          first, *rest = expr[:children]
+          first, *rest = expr.children
           empty_string_in?(first) && rest.none? { empty_string_in?(it) }
-        when :symmetric_difference then expr[:children].count { empty_string_in?(it) }.odd?
+        when :symmetric_difference then expr.children.count { empty_string_in?(it) }.odd?
         else false
         end
       end

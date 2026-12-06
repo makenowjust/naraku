@@ -28,7 +28,7 @@ typedef enum {
 } parser_state_t;
 
 // The parser keeps the tree of its pattern once it is resolved, for the
-// compiler in C (`Naraku::Parser#parse` frees the parser only on an error),
+// compiler in C (`Naraku.parse` frees the parser only on an error),
 // until it is freed: the GC is told of the memory of its arena
 // (`kept_size`).
 typedef struct {

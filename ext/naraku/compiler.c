@@ -805,8 +805,8 @@ static VALUE tree_of_parsed(const nk_parser_t* parser, const nk_node_t* root, VA
  *   tree_of(root) -> [nodes, exprs]
  *
  * `ink_tree_of`: the tree of the compiler (`Tree.of` in C) of the tree of
- * the parser `root` (a `Naraku::C::Node`, as `Naraku::Parser#c_root` keeps
- * it), each node and each expression as an Array of its fields (see
+ * the parser `root` (a `Naraku::C::Node`, as `Naraku::ParseResult#c_root`
+ * keeps it), each node and each expression as an Array of its fields (see
  * `tree_to_ruby`).
  */
 static VALUE c_internal_tree_of(VALUE self, VALUE root) {

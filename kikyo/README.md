@@ -744,7 +744,7 @@ IR), and the flow of the compiler that calls them.
 |----------------|-------------------|------------|
 | `case_folds.rb` | translated | the encoding (prelude) |
 | `ir.rb` | translated (but `dump`) | — |
-| `tree.rb`, `pass/tree/nullable.rb` | translated (`Tree.of` of the Hashes of the parser in Ruby, and of the tree of the parser of C by hand, `ink_tree_of`) | the tree of the parser and the expressions of its classes, flattened |
+| `tree.rb`, `pass/tree/nullable.rb` | translated (`Tree.of` of the tree of the parser in Ruby, `Naraku::Node`, and of the tree of the parser of C by hand, `ink_tree_of`) | the tree of the parser and the expressions of its classes, flattened |
 | `pass/tree/inlined_calls.rb` | translated | the tree |
 | `pass/tree/recursion_at_same_position.rb` | translated | Nullable, the tree |
 | `names.rb` | translated | the encoding (prelude) |
@@ -801,7 +801,7 @@ The order, from the leaves, with what Kikyo needs for each batch:
    `Tree`; the repetition built for a repetition as its index and its lower
    bound, of which the builder makes the node; `T?` of an Array and of a
    String, `NULL` for `nil`; `any?` of the fields of a tuple; and
-   `pack('C*')`). `Tree.of` flattens the Hashes of the parser in Ruby, and
+   `pack('C*')`). `Tree.of` flattens the tree of the parser in Ruby, and
    `ink_tree_of` (by hand) the tree of the parser of C with a stack, into
    the same nodes (done: with the spans of the nodes, the levels of the
    references, `is_ascii_only` of `\b`, the groups of a condition, and the

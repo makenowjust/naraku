@@ -269,14 +269,12 @@ module EnginePrefilterTest
   # The kind of the prefilter of the pattern, and its string (that of a
   # literal).
   def needle(pattern)
-    parser = Naraku::Parser.new(UTF_8, pattern.b)
-    args = lower_tree(parser, parser.parse, UTF_8)
+    args = lower_tree(pattern.b, Naraku.parse(pattern.b, UTF_8), UTF_8)
     [args[-2][0], args[1][args[-2][1]]]
   end
 
   def describe(pattern, enc, optimize: true)
-    parser = Naraku::Parser.new(enc, pattern.b)
-    kind, _, _, _, min, max, flags, _, min_len, max_to_end = lower_tree(parser, parser.parse, enc, optimize:)[-2]
+    kind, _, _, _, min, max, flags, _, min_len, max_to_end = lower_tree(pattern.b, Naraku.parse(pattern.b, enc), enc, optimize:)[-2]
     words = [constant_name(kind) { !FLAGS.include?(it.to_s.delete_prefix('PREFILTER_').downcase.to_sym) }]
     words << distances(min, max) if %w[literal sets literals].include?(words[0])
     words.concat(FLAGS.select { flags.anybits?(Naraku::Program.const_get("PREFILTER_#{it.upcase}")) })

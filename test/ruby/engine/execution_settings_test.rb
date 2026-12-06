@@ -267,29 +267,30 @@ module EngineExecutionSettingsTest
 
   # The limit of the size of the NFA: a pattern whose NFA would be larger
   # has none, and an error with `(**no_backtrack)` (unless it needs
-  # backtracking anyway). The host gives it to the parser
-  # (`max_nfa_size_limit`), which keeps it for the compiler, and the pattern
+  # backtracking anyway). The host gives it to the parser (`max_nfa_size`
+  # of `limits:`), which keeps it for the compiler, and the pattern
   # lowers it. `a{100}` takes more than 100 states and fewer than 1000, of
   # 16 bytes each; `(?:a{1000}){100}` takes more than the default.
   def test_max_nfa_size
-    assert_equal 65_536 * 16, Naraku::Parser::DEFAULT_MAX_NFA_SIZE
+    assert_equal 65_536 * 16, Naraku::PatternLimits::DEFAULT.max_nfa_size
     assert_equal 16, Naraku::Program::NFA_STATE_SIZE
     { 100 * 16 => false, 1_000 * 16 => true }.each do |size, nfa|
-      assert_equal nfa, compile('a{100}', max_nfa_size_limit: size).nfa?, size
+      assert_equal nfa, compile('a{100}', max_nfa_size: size).nfa?, size
       if nfa
-        assert_predicate compile('(**no_backtrack)a{100}', max_nfa_size_limit: size), :nfa?
+        assert_predicate compile('(**no_backtrack)a{100}', max_nfa_size: size), :nfa?
       else
-        assert_too_large('(**no_backtrack)a{100}', max_nfa_size_limit: size)
+        assert_too_large('(**no_backtrack)a{100}', max_nfa_size: size)
       end
       # Through `Naraku::Regexp`, as an option of the parser.
-      assert_equal nfa, new_regexp('a{100}'.b, ENC, max_nfa_size_limit: size).program(ENC).nfa?, size
+      limits = Naraku::PatternLimits.new(max_nfa_size: size)
+      assert_equal nfa, new_regexp('a{100}'.b, ENC, limits:).program(ENC).nfa?, size
     end
     refute_predicate compile('(?:a{1000}){100}'), :nfa?
     assert_too_large('(**no_backtrack)(?:a{1000}){100}')
     error = assert_raises(Naraku::ParseError) { compile('(**no_backtrack)(?:a{1000}){100}(?=ab)') }
     assert_equal Naraku::ErrorCode::BACKTRACKING_REQUIRED, error.code, 'a construction needing backtracking first'
     source = '(**no_backtrack)a{100}'
-    error = assert_raises(Naraku::ParseError) { new_regexp(source.b, ENC, max_nfa_size_limit: 1_600) }
+    error = assert_raises(Naraku::ParseError) { new_regexp(source.b, ENC, limits: Naraku::PatternLimits.new(max_nfa_size: 1_600)) }
     assert_equal Naraku::ErrorCode::NFA_SIZE_LIMIT_EXCEEDED, error.code
   end
 
@@ -299,7 +300,7 @@ module EngineExecutionSettingsTest
   def test_max_nfa_size_lowered_by_the_pattern
     { [1_000 * 16, 100 * 16] => false, [100 * 16, 1_000 * 16] => false, [1_000 * 16, 2_000 * 16] => true,
       [nil, 100 * 16] => false, [nil, 1_000 * 16] => true, [nil, 0] => false }.each do |(host, written), nfa|
-      limit = { max_nfa_size_limit: host }.compact
+      limit = { max_nfa_size: host }.compact
       source = "(**max_nfa_size=#{written})a{100}"
       assert_equal nfa, compile(source, **limit).nfa?, "#{host} and #{written}"
       if nfa
@@ -352,11 +353,10 @@ module EngineExecutionSettingsTest
 
   private
 
-  # The program of `source` for `ENC`: `max_nfa_size_limit` is the option of
-  # the parser, and the others are those of the compiler.
-  def compile(source, max_nfa_size_limit: Naraku::Parser::DEFAULT_MAX_NFA_SIZE, **)
-    parser = Naraku::Parser.new(ENC, source.b, max_nfa_size_limit:)
-    compile_tree(parser, parser.parse, ENC, **)
+  # The program of `source` for `ENC`: `max_nfa_size` is the limit of the
+  # parser (`limits:`), and the others are the options of the compiler.
+  def compile(source, max_nfa_size: Naraku::PatternLimits::DEFAULT.max_nfa_size, **)
+    compile_tree(source.b, Naraku.parse(source.b, ENC, limits: Naraku::PatternLimits.new(max_nfa_size:)), ENC, **)
   end
 
   # The visits of the memo locations by a search of `string` by the virtual
