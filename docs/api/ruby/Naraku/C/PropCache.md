@@ -4,7 +4,5 @@
 
 A class, defined in `ext/naraku/encoding.c`.
 
-A cache of the derived ranges and strings of the properties (an
-[`nk_prop_cache_t`](../../../c/naraku/encoding.md#nk_prop_cache_t)), which `Naraku::C.prop_cache_new` makes and
-`Naraku::C.prop_cache_free` frees (it is also freed with its object).
+[`nk_prop_cache_t`](../../../c/naraku/encoding.md#nk_prop_cache_t)
 

@@ -4,8 +4,5 @@
 
 A class, defined in `ext/naraku/syntax.c`.
 
-A parser of a pattern (an [`nk_parser_t`](../../../c/naraku/syntax.md#nk_parser_t) and the copy of its pattern):
-`allocate` makes one, `Naraku::C.parser_init` initializes it, and
-`Naraku::C.parser_free` frees it (it is also freed with its object).
-`Naraku::C.parser_t` reads its fields.
+[`nk_parser_t`](../../../c/naraku/syntax.md#nk_parser_t)
 

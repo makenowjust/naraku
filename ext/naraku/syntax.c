@@ -145,18 +145,6 @@ nk_parser_options_t naraku_c_parser_options_get(VALUE value) {
 // The parser
 // ----------------------------------------------------------------------------
 
-/*
- * call-seq:
- *   parser_init(pattern_bytes, enc, options, parser) -> err
- *
- * `nk_parser_init`: initializes `parser` (`out_parser`: a `Naraku::C::Parser`,
- * as `allocate` makes it) with the pattern `pattern_bytes` in the encoding
- * `enc` and `options` (an `nk_parser_options_t`, with `case_fold` as an
- * `nk_case_fold_t` and `limits` as an `nk_pattern_limits_t`), and returns the
- * error code. The parser keeps a copy of the bytes of the pattern, and the
- * Strings that the functions make of its bytes have the encoding of
- * `pattern_bytes`.
- */
 static VALUE c_parser_init(VALUE self, VALUE pattern_bytes, VALUE enc, VALUE options, VALUE parser) {
   StringValue(pattern_bytes);
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
@@ -180,15 +168,6 @@ static VALUE c_parser_init(VALUE self, VALUE pattern_bytes, VALUE enc, VALUE opt
   return INT2FIX(err);
 }
 
-/*
- * call-seq:
- *   parser_parse(parser) -> [err, node]
- *
- * `nk_parser_parse`: parses the pattern of `parser`, and returns the error
- * code and the root of the tree (`out_node_ptr`: a `Naraku::C::Node`, or
- * `nil` on an error and without a tree). The tree lives until
- * `parser_free`. A parser parses once (`ArgumentError` again).
- */
 static VALUE c_parser_parse(VALUE self, VALUE parser) {
   parser_data_t* data = parser_get(parser);
   if (data->parsed) {
@@ -200,14 +179,6 @@ static VALUE c_parser_parse(VALUE self, VALUE parser) {
   return rb_ary_new_from_args(2, INT2FIX(err), err == NK_SUCCESS && node != NULL ? node_new(parser, node) : Qnil);
 }
 
-/*
- * call-seq:
- *   parser_postprocess(parser, root_node) -> err
- *
- * `nk_parser_postprocess`: resolves the names and the references in the tree
- * of `root_node` (the `Naraku::C::Node` that `parser_parse` of `parser`
- * returned), and returns the error code.
- */
 static VALUE c_parser_postprocess(VALUE self, VALUE parser, VALUE root_node) {
   parser_data_t* data = parser_get(parser);
   parser_data_t* owner;
@@ -218,14 +189,6 @@ static VALUE c_parser_postprocess(VALUE self, VALUE parser, VALUE root_node) {
   return INT2FIX(nk_parser_postprocess(&data->parser, node));
 }
 
-/*
- * call-seq:
- *   parser_warnings(parser) -> warnings
- *
- * `nk_parser_warnings`: the warnings that `parser` found, in the order they
- * are found, each an `nk_parser_warning_t`, `{warning:, offset:, length:}`
- * (`out_len` is the size of the Array).
- */
 static VALUE c_parser_warnings(VALUE self, VALUE parser) {
   parser_data_t* data = parser_get(parser);
   size_t len = 0;
@@ -242,16 +205,6 @@ static VALUE c_parser_warnings(VALUE self, VALUE parser) {
   return ary;
 }
 
-/*
- * call-seq:
- *   parser_execution_settings(parser) -> {written:, pattern_limits:, match_limits:, match_options:}
- *
- * `nk_parser_execution_settings`: the execution settings written at the head
- * of the pattern of `parser`, as an `nk_execution_settings_t`: `written` is
- * the bits of `EXECUTION_SETTING_*`, `pattern_limits` an
- * `nk_pattern_limits_t`, `match_limits` an `nk_match_limits_t`, and
- * `match_options` an `nk_match_options_t`.
- */
 static VALUE c_parser_execution_settings(VALUE self, VALUE parser) {
   parser_data_t* data = parser_get(parser);
   const nk_execution_settings_t* settings = nk_parser_execution_settings(&data->parser);
@@ -264,14 +217,6 @@ static VALUE c_parser_execution_settings(VALUE self, VALUE parser) {
   return h;
 }
 
-/*
- * call-seq:
- *   parser_free(parser) -> nil
- *
- * `nk_parser_free`: releases the memory of `parser`, with its tree: no
- * function takes the parser and the nodes of its tree after it
- * (`ArgumentError`). A parser that is not freed is freed with its object.
- */
 static VALUE c_parser_free(VALUE self, VALUE parser) {
   parser_data_t* data = parser_get(parser);
   nk_parser_free(&data->parser);
@@ -338,32 +283,6 @@ static VALUE pattern_offset(const nk_parser_t* parser, const uint8_t* bytes) {
   return bytes != NULL ? LL2NUM((long long)(bytes - parser->pattern_bytes_begin)) : Qnil;
 }
 
-/*
- * call-seq:
- *   parser_t(parser) -> hash
- *
- * The fields of the `nk_parser_t` of `parser` (a `Naraku::C::Parser`), by their
- * names, without the states of parsing:
- *
- * - `scheme`, `ascii_compatible`;
- * - `pattern_bytes_begin`: the pattern (`pattern_bytes_begin` to
- *   `pattern_bytes_end`), a String;
- * - the options and the switches (`extended_mode`, `ignore_case`,
- *   `dot_allows_newline`, `char_type_is_ascii_only`,
- *   `posix_char_class_is_ascii_only`, `class_sets`, `string_escapes`,
- *   `unicode_consistent`, `strict_escapes`, `grapheme_cluster_boundaries`,
- *   `strict_assertion_quantifiers`, `character_names`,
- *   `possessive_intervals`), `case_fold` (an `nk_case_fold_t`), `limits` (an
- *   `nk_pattern_limits_t`) and `stack_base`: with these names, the fields of
- *   an `nk_parser_options_t`;
- * - `num_capture_groups`, `has_named_captures`;
- * - `capture_entries`: the `nk_capture_entry_t`s, each
- *   `{name:, name_offset:, name_length:, capture_nums:}` (the name and its
- *   place are `nil` without the names);
- * - `capture_names_map`: the index in `capture_entries` of each name;
- * - `error_bytes`, `error_bytes_end`: the place of the error, as offsets in
- *   the pattern (`nil` for `NULL`).
- */
 static VALUE c_parser_t(VALUE self, VALUE parser) {
   parser_data_t* data = parser_get(parser);
   const nk_parser_t* p = &data->parser;
@@ -638,39 +557,6 @@ static VALUE node_to_h(const parser_data_t* data, const nk_node_t* node) {
   return h;
 }
 
-/*
- * call-seq:
- *   node_t(node) -> hash
- *
- * The tree of `node` (a `Naraku::C::Node`, whose parser is not freed), an
- * `nk_node_t`, as Hashes: a node is the Hash of the fields of its base
- * (`type`, a `NODE_TYPE_*`; `span_offset`; `span_length`) and of the fields of
- * its type, with these differences from the fields of the structs.
- *
- * - The fields of an `nk_char_settings_t` are the keys of the node itself
- *   (`ignore_case`; `case_fold`, an `nk_case_fold_t`; `charset_mode`, a
- *   `CHARSET_*`).
- * - A pattern buffer is a String: `buf`, and `name` for a `name_buf`
- *   (`nil` when the node has no name).
- * - The `type` of an assertion is `assertion_type` (an `ASSERTION_TYPE_*`),
- *   and the one of a quantifier `quantifier_type` (a `QUANTIFIER_TYPE_*`).
- * - A field that another field makes void is `nil` (`max` without `has_max`,
- *   `depth` without `has_depth`, `capture_num` of a reference by a name).
- * - A reference (a back reference, a call and a conditional) has `has_name`,
- *   whether its `target_kind` (a `REF_TARGET_KIND_*`, or a
- *   `CALL_TARGET_KIND_*` for a call) is the one of a name, and a back
- *   reference and a conditional have `resolved_capture_nums`, the numbers
- *   that `nk_node_get_resolved_capture_nums` gives (`nil` on an error of it),
- *   in the place of the fields that it reads.
- * - A child is the Hash of its node (`nil` for `NULL`), and `children` an
- *   Array of them.
- * - The `expr` of a character class is the Hash of its `nk_class_expr_t`:
- *   `type` (a `CLASS_EXPR_*`), `span_offset`, `span_length`, and the fields
- *   of the member of `data` of its type (`char_type`, a `CHAR_TYPE_*`;
- *   `posix_class`, a `POSIX_CHAR_CLASS_*`). An end of a range is its code
- *   (`begin_code`, `end_code`) or its name (`begin_name`, `begin_name_offset`
- *   and `begin_name_length`; the same of `end`).
- */
 static VALUE c_node_t(VALUE self, VALUE node) {
   parser_data_t* data;
   const nk_node_t* root = node_get(node, &data);
@@ -685,28 +571,13 @@ static VALUE c_node_t(VALUE self, VALUE node) {
 //
 // ============================================================================
 
-/*
- * Defines the constant of `Naraku::C` of an enumerator of `naraku/syntax.h`,
- * by its name without `NK_`.
- */
 #define DEFINE_CONSTANT(name) rb_define_const(mC, &(#name)[sizeof("NK_") - 1], INT2FIX(name))
 
 void Init_naraku_syntax(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   VALUE mC = rb_define_module_under(mNaraku, "C");
-  /*
-   * A parser of a pattern (an `nk_parser_t` and the copy of its pattern):
-   * `allocate` makes one, `Naraku::C.parser_init` initializes it, and
-   * `Naraku::C.parser_free` frees it (it is also freed with its object).
-   * `Naraku::C.parser_t` reads its fields.
-   */
   VALUE cParser = rb_define_class_under(mC, "Parser", rb_cObject);
   rb_define_alloc_func(cParser, parser_alloc);
-  /*
-   * A node of the tree of a pattern (an `nk_node_t`) in the arena of its
-   * parser, which `Naraku::C.parser_parse` returns: `Naraku::C.node_t` reads
-   * its tree. It lives until its parser is freed.
-   */
   c_cNode = rb_define_class_under(mC, "Node", rb_cObject);
   rb_undef_alloc_func(c_cNode);
 
@@ -719,7 +590,6 @@ void Init_naraku_syntax(void) {
   rb_define_module_function(mC, "parser_t", c_parser_t, 1);
   rb_define_module_function(mC, "node_t", c_node_t, 1);
 
-  /* The types of the nodes (`nk_node_type_t`), the `type` of a node. */
   DEFINE_CONSTANT(NK_NODE_TYPE_UNKNOWN);
   DEFINE_CONSTANT(NK_NODE_TYPE_LITERAL);
   DEFINE_CONSTANT(NK_NODE_TYPE_CHAR_CLASS);
@@ -742,13 +612,11 @@ void Init_naraku_syntax(void) {
   DEFINE_CONSTANT(NK_NODE_TYPE_CONCAT);
   DEFINE_CONSTANT(NK_NODE_TYPE_ALT);
 
-  /* The character types (`nk_char_type_t`), as `\w` and `\d`. */
   DEFINE_CONSTANT(NK_CHAR_TYPE_WORD);
   DEFINE_CONSTANT(NK_CHAR_TYPE_DIGIT);
   DEFINE_CONSTANT(NK_CHAR_TYPE_SPACE);
   DEFINE_CONSTANT(NK_CHAR_TYPE_HEX_DIGIT);
 
-  /* The POSIX brackets (`nk_posix_char_class_t`), as `[[:alpha:]]`. */
   DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_ALNUM);
   DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_ALPHA);
   DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_BLANK);
@@ -764,7 +632,6 @@ void Init_naraku_syntax(void) {
   DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_ASCII);
   DEFINE_CONSTANT(NK_POSIX_CHAR_CLASS_WORD);
 
-  /* The types of the expressions of a character class (`nk_class_expr_type_t`), the `type` of an `nk_class_expr_t`. */
   DEFINE_CONSTANT(NK_CLASS_EXPR_CODE);
   DEFINE_CONSTANT(NK_CLASS_EXPR_RANGE);
   DEFINE_CONSTANT(NK_CLASS_EXPR_CHAR_TYPE);
@@ -778,16 +645,13 @@ void Init_naraku_syntax(void) {
   DEFINE_CONSTANT(NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE);
   DEFINE_CONSTANT(NK_CLASS_EXPR_COMPLEMENT);
 
-  /* How a back reference and a conditional name their group (`nk_ref_target_kind_t`), their `target_kind`. */
   DEFINE_CONSTANT(NK_REF_TARGET_KIND_CAPTURE_NUM);
   DEFINE_CONSTANT(NK_REF_TARGET_KIND_NAME);
 
-  /* How a call names its group (`nk_call_target_kind_t`), its `target_kind`. */
   DEFINE_CONSTANT(NK_CALL_TARGET_KIND_ROOT);
   DEFINE_CONSTANT(NK_CALL_TARGET_KIND_CAPTURE_NUM);
   DEFINE_CONSTANT(NK_CALL_TARGET_KIND_NAME);
 
-  /* The types of the assertions (`nk_assertion_type_t`), the `assertion_type` of an assertion. */
   DEFINE_CONSTANT(NK_ASSERTION_TYPE_BEGIN_OF_LINE);
   DEFINE_CONSTANT(NK_ASSERTION_TYPE_END_OF_LINE);
   DEFINE_CONSTANT(NK_ASSERTION_TYPE_BEGIN_OF_STRING);
@@ -803,12 +667,10 @@ void Init_naraku_syntax(void) {
   DEFINE_CONSTANT(NK_ASSERTION_TYPE_POSITIVE_LOOKBEHIND);
   DEFINE_CONSTANT(NK_ASSERTION_TYPE_NEGATIVE_LOOKBEHIND);
 
-  /* The types of the quantifiers (`nk_quantifier_type_t`), the `quantifier_type` of a quantifier. */
   DEFINE_CONSTANT(NK_QUANTIFIER_TYPE_GREEDY);
   DEFINE_CONSTANT(NK_QUANTIFIER_TYPE_RELUCTANT);
   DEFINE_CONSTANT(NK_QUANTIFIER_TYPE_POSSESSIVE);
 
-  /* The execution settings (`nk_execution_setting_t`), the bits of `written` of an `nk_execution_settings_t`. */
   DEFINE_CONSTANT(NK_EXECUTION_SETTING_MAX_INTERVAL_BOUND);
   DEFINE_CONSTANT(NK_EXECUTION_SETTING_MAX_PARSE_DEPTH);
   DEFINE_CONSTANT(NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS);

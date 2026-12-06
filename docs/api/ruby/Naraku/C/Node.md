@@ -4,7 +4,5 @@
 
 A class, defined in `ext/naraku/syntax.c`.
 
-A node of the tree of a pattern (an [`nk_node_t`](../../../c/naraku/syntax.md#nk_node_t)) in the arena of its
-parser, which `Naraku::C.parser_parse` returns: `Naraku::C.node_t` reads
-its tree. It lives until its parser is freed.
+[`nk_node_t`](../../../c/naraku/syntax.md#nk_node_t)
 
