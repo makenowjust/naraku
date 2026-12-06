@@ -589,6 +589,28 @@ static VALUE encoding_normalized_span(VALUE self, VALUE form, VALUE bytes, VALUE
 }
 
 // ----------------------------------------------------------------------------
+// Encodings for prism
+// ----------------------------------------------------------------------------
+
+const nk_prism_encoding_t* naraku_prism_encoding_of(const nk_encoding_t* enc) {
+#define PRISM_ENCODING_OF(name)       \
+  if (enc == &nk_encoding_##name) {   \
+    return &nk_prism_encoding_##name; \
+  }
+  NK_PRISM_ENCODING_NAMES(PRISM_ENCODING_OF)
+#undef PRISM_ENCODING_OF
+  return NULL;
+}
+
+// `has_prism_encoding?`: whether the encoding has an encoding for prism of the
+// same name, that is, whether `nk_prism_encoding_NAME` (`naraku_prism.h`,
+// `naraku/prism_encodings.h`) exists for it: `true` or `false`. The light
+// parser (`Naraku::Parser#parse_light`) takes only these encodings.
+static VALUE encoding_has_prism_encoding_p(VALUE self) {
+  return NK_RBOOL(naraku_prism_encoding_of(naraku_encoding_get(self)) != NULL);
+}
+
+// ----------------------------------------------------------------------------
 // `Naraku::Encoding::HeadCache`
 // ----------------------------------------------------------------------------
 
@@ -675,6 +697,7 @@ void Init_naraku_encoding(void) {
   rb_define_method(naraku_cEncoding, "_char_name_lookup", encoding_char_name_lookup, 2);
   rb_define_method(naraku_cEncoding, "single_byte_char?", encoding_single_byte_char_p, 1);
   rb_define_method(naraku_cEncoding, "can_be_non_first_byte?", encoding_can_be_non_first_byte_p, 1);
+  rb_define_method(naraku_cEncoding, "has_prism_encoding?", encoding_has_prism_encoding_p, 0);
 
   rb_define_const(naraku_cEncoding, "SCHEME_COUNT", INT2FIX(NK_SCHEME_COUNT));
   rb_define_const(naraku_cEncoding, "MAX_CHAR_LEN", INT2FIX(NK_SCHEME_MAX_CHAR_LEN));

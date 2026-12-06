@@ -759,17 +759,6 @@ static VALUE parser_parse(VALUE self) {
 // `Naraku::Parser#parse_light`
 // ----------------------------------------------------------------------------
 
-// The encoding for prism of the same name as `enc`, or `NULL`.
-static const nk_prism_encoding_t* prism_encoding_of(const nk_encoding_t* enc) {
-#define PRISM_ENCODING_OF(name)       \
-  if (enc == &nk_encoding_##name) {   \
-    return &nk_prism_encoding_##name; \
-  }
-  NK_PRISM_ENCODING_NAMES(PRISM_ENCODING_OF)
-#undef PRISM_ENCODING_OF
-  return NULL;
-}
-
 typedef struct {
   VALUE errors;
   VALUE warnings;
@@ -841,7 +830,7 @@ static VALUE parser_parse_light(int argc, VALUE* argv, VALUE self) {
   if (!data->initialized) {
     rb_raise(rb_eRuntimeError, "the pattern is already parsed");
   }
-  const nk_prism_encoding_t* prism_enc = prism_encoding_of(data->parser.enc);
+  const nk_prism_encoding_t* prism_enc = naraku_prism_encoding_of(data->parser.enc);
   if (prism_enc == NULL) {
     rb_raise(rb_eArgError, "the encoding has no encoding for prism");
   }
