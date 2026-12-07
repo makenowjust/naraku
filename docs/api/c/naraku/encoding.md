@@ -369,17 +369,28 @@ time, with one lookup; the consistent charsets of the UTF-8 of the Japanese
 mobile carriers, by a set of their emoji and by the same rule on the data
 of Unicode for the other codes.
 
+## `nk_range_t`
+
+```c
+typedef struct {
+  uint32_t first;
+  uint32_t last;
+} nk_range_t;
+```
+
+An inclusive range of codes, `first..last`.
+
 ## `nk_ranges_t`
 
 ```c
 typedef struct {
   size_t len;
-  const uint32_t* intervals;
+  const nk_range_t* ranges;
 } nk_ranges_t;
 ```
 
-Sorted, non-overlapping, inclusive ranges of codes:
-`[intervals[0], intervals[1]], [intervals[2], intervals[3]], ...`.
+Ranges of codes, sorted, neither overlapping nor adjacent: each range begins
+after the `last + 1` of the one before it.
 
 ## `nk_encoding_prop_ranges`
 

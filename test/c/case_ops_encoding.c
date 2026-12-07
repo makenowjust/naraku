@@ -528,7 +528,7 @@ static bool get_ranges(case_call_t* call, const nk_encoding_t* enc, const char* 
 
 static bool covers(const nk_ranges_t* r, uint32_t code) {
   for (size_t i = 0; i < r->len; i++) {
-    if (r->intervals[2 * i] <= code && code <= r->intervals[2 * i + 1]) {
+    if (r->ranges[i].first <= code && code <= r->ranges[i].last) {
       return true;
     }
   }
@@ -555,7 +555,7 @@ static void op_prop_range(case_call_t* call) {
   if (case_hex(call, call->args[2], &lo) && case_hex(call, call->args[3], &hi) && get_ranges(call, enc, "mode", &r)) {
     bool found = false;
     for (size_t i = 0; i < r.ranges.len; i++) {
-      found = found || (r.ranges.intervals[2 * i] == lo && r.ranges.intervals[2 * i + 1] == hi);
+      found = found || (r.ranges.ranges[i].first == lo && r.ranges.ranges[i].last == hi);
     }
     case_result_bool(call, NULL, found);
     nk_encoding_cache_free(r.cache);
@@ -571,8 +571,8 @@ static void op_prop_end_range(case_call_t* call) {
       case_result_none(call);
     } else {
       size_t i = strcmp(call->op, "prop_first_range") == 0 ? 0 : r.ranges.len - 1;
-      case_result_code(call, "first", r.ranges.intervals[2 * i]);
-      case_result_code(call, "last", r.ranges.intervals[2 * i + 1]);
+      case_result_code(call, "first", r.ranges.ranges[i].first);
+      case_result_code(call, "last", r.ranges.ranges[i].last);
     }
     nk_encoding_cache_free(r.cache);
   }
@@ -587,8 +587,8 @@ static void op_prop_ends_have(case_call_t* call) {
   if (get_prop(call, call->args[1], &char_prop) && get_mode(call, "mode", &m) && get_ranges(call, enc, "mode", &r)) {
     bool all = true;
     for (size_t i = 0; i < r.ranges.len; i++) {
-      all = all && nk_encoding_has(enc, m, r.ranges.intervals[2 * i], char_prop) &&
-            nk_encoding_has(enc, m, r.ranges.intervals[2 * i + 1], char_prop);
+      all = all && nk_encoding_has(enc, m, r.ranges.ranges[i].first, char_prop) &&
+            nk_encoding_has(enc, m, r.ranges.ranges[i].last, char_prop);
     }
     case_result_bool(call, NULL, all);
     nk_encoding_cache_free(r.cache);
@@ -611,7 +611,7 @@ static void op_prop_size(case_call_t* call) {
   }
   uint64_t size = 0;
   for (size_t i = 0; i < r.ranges.len; i++) {
-    for (uint64_t c = r.ranges.intervals[2 * i]; c <= r.ranges.intervals[2 * i + 1]; c++) {
+    for (uint64_t c = r.ranges.ranges[i].first; c <= r.ranges.ranges[i].last; c++) {
       size += !(minus && covers(&other.ranges, (uint32_t)c));
     }
   }

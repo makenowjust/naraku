@@ -285,18 +285,18 @@ module Generators
         end
         written[char_prop.range_set] = char_prop
 
-        out.puts "static const uint32_t UNICODE_CHAR_PROP_#{char_prop.constant_name}_RANGE[] = {"
-        out.puts "  #{char_prop.range_set.range_size},"
+        out.puts "static const nk_range_t UNICODE_CHAR_PROP_#{char_prop.constant_name}_RANGE[] = {"
         char_prop.range_set.each_range do |r|
-          out.puts "  0x#{r.begin.to_s(16).upcase}, 0x#{r.end.to_s(16).upcase},"
+          out.puts "  {0x#{r.begin.to_s(16).upcase}, 0x#{r.end.to_s(16).upcase}},"
         end
+        out.puts '  {0, 0},' if char_prop.range_set.range_size.zero?
         out.puts '};'
         out.puts
       end
 
-      out.puts 'static const uint32_t* UNICODE_CHAR_PROP_RANGES[] = {'
+      out.puts 'static const nk_ranges_t UNICODE_CHAR_PROP_RANGES[] = {'
       cat.char_props.each do |char_prop|
-        out.puts "  UNICODE_CHAR_PROP_#{char_prop.constant_name}_RANGE,"
+        out.puts "  {#{char_prop.range_set.range_size}, UNICODE_CHAR_PROP_#{char_prop.constant_name}_RANGE},"
       end
       out.puts '};'
     end

@@ -241,18 +241,18 @@ module Generators
 
       def write_props(out)
         @table.props.each do |prop|
-          out.puts "static const uint32_t #{@prefix}_#{prop.constant_name}[] = {"
+          out.puts "static const nk_range_t #{@prefix}_#{prop.constant_name}[] = {"
           prop.ranges.each_slice(4) do |slice|
-            out.puts "  #{slice.map { |a, b| "#{hex(a)}, #{hex(b)}," }.join(' ')}"
+            out.puts "  #{slice.map { |a, b| "{#{hex(a)}, #{hex(b)}}," }.join(' ')}"
           end
-          out.puts '  0, 0,' if prop.ranges.empty?
+          out.puts '  {0, 0},' if prop.ranges.empty?
           out.puts '};'
           out.puts
         end
 
         out.puts "static const ink_charset_prop_t #{@prefix}_PROPS[] = {"
         @table.props.each do |prop|
-          out.puts "  {NK_CHAR_PROP_#{prop.constant_name}, #{prop.ranges.size}, #{@prefix}_#{prop.constant_name}},"
+          out.puts "  {NK_CHAR_PROP_#{prop.constant_name}, {#{prop.ranges.size}, #{@prefix}_#{prop.constant_name}}},"
         end
         out.puts '};'
         out.puts

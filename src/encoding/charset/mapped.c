@@ -348,7 +348,7 @@ static bool unicode_has(uint32_t u, nk_char_prop_t char_prop) {
   if (ink_charset_unicode_prop_ranges(char_prop, &ranges) != NK_SUCCESS) {
     return false;
   }
-  return ink_ranges_contain(ranges.intervals, ranges.len, u);
+  return ink_ranges_contain(&ranges, u);
 }
 
 // The properties of a code without a mapping: those of a code of the private
@@ -429,31 +429,30 @@ bool ink_charset_mapped_has(const ink_charset_t* cs, uint32_t code, nk_char_prop
   return unmapped_has(in_ranges(cs->private_use, cs->private_use_count, code), char_prop);
 }
 
-// Appends the interval of codes `[from, to]` to `*intervals` (merged with the
-// last one when adjacent or overlapping; the codes between are not valid).
-static nk_error_t push_interval(uint32_t** intervals, size_t* len, size_t* cap, uint32_t from, uint32_t to) {
-  if (*len > 0 && (*intervals)[2 * *len - 1] + 1 >= from) {
-    if ((*intervals)[2 * *len - 1] < to) {
-      (*intervals)[2 * *len - 1] = to;
+// Appends the range of codes `from..to` to `*ranges` (merged with the last one
+// when adjacent or overlapping; the codes between are not valid).
+static nk_error_t push_range(nk_range_t** ranges, size_t* len, size_t* cap, uint32_t from, uint32_t to) {
+  if (*len > 0 && (*ranges)[*len - 1].last + 1 >= from) {
+    if ((*ranges)[*len - 1].last < to) {
+      (*ranges)[*len - 1].last = to;
     }
     return NK_SUCCESS;
   }
   if (*len == *cap) {
     size_t grown_cap = *cap * 2;
-    uint32_t* grown = NARAKU_XREALLOC_SIZED(*intervals, grown_cap * 2 * sizeof(uint32_t), *cap * 2 * sizeof(uint32_t));
+    nk_range_t* grown = NARAKU_XREALLOC_SIZED(*ranges, grown_cap * sizeof(nk_range_t), *cap * sizeof(nk_range_t));
     if (grown == NULL) {
       return NK_ERR_MEMORY_ALLOCATION_FAILED;
     }
-    *intervals = grown;
+    *ranges = grown;
     *cap = grown_cap;
   }
-  (*intervals)[2 * *len] = from;
-  (*intervals)[2 * *len + 1] = to;
+  (*ranges)[*len] = (nk_range_t){from, to};
   (*len)++;
   return NK_SUCCESS;
 }
 
-// Appends the intervals of the codes of the indexes `[from, to)` out of the
+// Appends the ranges of the codes of the indexes `[from, to)` out of the
 // linear ranges: the exceptions with `char_prop`, and the others (no mapping) if
 // `cn`. With INK_CHARSET_LINEAR_UNICODE, the codes out of the ranges are in
 // the rows (a few), and are walked one by one.
@@ -463,7 +462,7 @@ static nk_error_t linear_gap_prop_ranges(
   bool cn,
   uint32_t from,
   uint32_t to,
-  uint32_t** intervals,
+  nk_range_t** ranges,
   size_t* len,
   size_t* cap
 ) {
@@ -474,7 +473,7 @@ static nk_error_t linear_gap_prop_ranges(
       }
       uint32_t u = mapped_unicode(cs, code);
       if (u != UNMAPPED ? unicode_has(u, char_prop) : cn) {
-        nk_error_t err = push_interval(intervals, len, cap, code, code);
+        nk_error_t err = push_range(ranges, len, cap, code, code);
         if (err != NK_SUCCESS) {
           return err;
         }
@@ -489,14 +488,14 @@ static nk_error_t linear_gap_prop_ranges(
     }
     if (cn && from < index) {
       nk_error_t err =
-        push_interval(intervals, len, cap, linear_code(cs->linear_form, from), linear_code(cs->linear_form, index - 1));
+        push_range(ranges, len, cap, linear_code(cs->linear_form, from), linear_code(cs->linear_form, index - 1));
       if (err != NK_SUCCESS) {
         return err;
       }
     }
     if (index < to && unicode_has(cs->linear_exceptions[e].unicode, char_prop)) {
       uint32_t code = linear_code(cs->linear_form, index);
-      nk_error_t err = push_interval(intervals, len, cap, code, code);
+      nk_error_t err = push_range(ranges, len, cap, code, code);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -506,15 +505,15 @@ static nk_error_t linear_gap_prop_ranges(
   return NK_SUCCESS;
 }
 
-// Appends the intervals of the codes of the linear area with `char_prop`: a range
-// of indexes maps to one interval of codes (the codes between two codes of
+// Appends the ranges of the codes of the linear area with `char_prop`: a range
+// of indexes maps to one range of codes (the codes between two codes of
 // the area are not valid), and the indexes out of the ranges have no mapping
 // (Cn, `cn`), except the exceptions.
 static nk_error_t linear_prop_ranges(
   const ink_charset_t* cs,
   nk_char_prop_t char_prop,
   bool cn,
-  uint32_t** intervals,
+  nk_range_t** ranges,
   size_t* len,
   size_t* cap
 ) {
@@ -523,7 +522,7 @@ static nk_error_t linear_prop_ranges(
   uint32_t next = 0;  // the first index not walked yet
   for (size_t i = 0; i <= cs->linear_range_count; i++) {
     uint32_t gap_end = i < cs->linear_range_count ? cs->linear_ranges[i].first : linear_index_count(cs->linear_form);
-    nk_error_t gap_err = linear_gap_prop_ranges(cs, char_prop, cn, next, gap_end, intervals, len, cap);
+    nk_error_t gap_err = linear_gap_prop_ranges(cs, char_prop, cn, next, gap_end, ranges, len, cap);
     if (gap_err != NK_SUCCESS) {
       return gap_err;
     }
@@ -535,13 +534,13 @@ static nk_error_t linear_prop_ranges(
     uint32_t u_last = r->unicode + (r->last - r->first);
     if (by_ranges) {
       for (size_t k = 0; k < unicode_ranges.len; k++) {
-        uint32_t from = unicode_ranges.intervals[2 * k] > u_first ? unicode_ranges.intervals[2 * k] : u_first;
-        uint32_t to = unicode_ranges.intervals[2 * k + 1] < u_last ? unicode_ranges.intervals[2 * k + 1] : u_last;
+        uint32_t from = unicode_ranges.ranges[k].first > u_first ? unicode_ranges.ranges[k].first : u_first;
+        uint32_t to = unicode_ranges.ranges[k].last < u_last ? unicode_ranges.ranges[k].last : u_last;
         if (from > to) {
           continue;
         }
-        nk_error_t err = push_interval(
-          intervals,
+        nk_error_t err = push_range(
+          ranges,
           len,
           cap,
           linear_code(cs->linear_form, r->first + (from - u_first)),
@@ -555,7 +554,7 @@ static nk_error_t linear_prop_ranges(
       for (uint32_t u = u_first; u <= u_last; u++) {
         if (unicode_has(u, char_prop)) {
           uint32_t code = linear_code(cs->linear_form, r->first + (u - u_first));
-          nk_error_t err = push_interval(intervals, len, cap, code, code);
+          nk_error_t err = push_range(ranges, len, cap, code, code);
           if (err != NK_SUCCESS) {
             return err;
           }
@@ -570,11 +569,11 @@ static nk_error_t linear_prop_ranges(
 nk_error_t ink_charset_mapped_prop_ranges(
   const ink_charset_t* cs,
   nk_char_prop_t char_prop,
-  uint32_t** out_intervals,
+  nk_range_t** out_ranges,
   size_t* out_len,
   size_t* out_cap
 ) {
-  *out_intervals = NULL;
+  *out_ranges = NULL;
   *out_len = 0;
   *out_cap = 0;
   if (char_prop > NK_MAX_CHAR_PROP) {
@@ -585,8 +584,8 @@ nk_error_t ink_charset_mapped_prop_ranges(
   bool cn = unmapped_has(false, char_prop);
   size_t cap = 16;
   size_t len = 0;
-  uint32_t* intervals = NARAKU_XMALLOC(cap * 2 * sizeof(uint32_t));
-  if (intervals == NULL) {
+  nk_range_t* ranges = NARAKU_XMALLOC(cap * sizeof(nk_range_t));
+  if (ranges == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
 
@@ -620,20 +619,19 @@ nk_error_t ink_charset_mapped_prop_ranges(
       }
 
       if (member) {
-        if (len > 0 && intervals[2 * len - 1] + 1 == code) {
-          intervals[2 * len - 1] = code;
+        if (len > 0 && ranges[len - 1].last + 1 == code) {
+          ranges[len - 1].last = code;
         } else {
           if (len == cap) {
-            uint32_t* grown = NARAKU_XREALLOC_SIZED(intervals, cap * 4 * sizeof(uint32_t), cap * 2 * sizeof(uint32_t));
+            nk_range_t* grown = NARAKU_XREALLOC_SIZED(ranges, cap * 2 * sizeof(nk_range_t), cap * sizeof(nk_range_t));
             if (grown == NULL) {
-              NARAKU_XFREE_SIZED(intervals, cap * 2 * sizeof(uint32_t));
+              NARAKU_XFREE_SIZED(ranges, cap * sizeof(nk_range_t));
               return NK_ERR_MEMORY_ALLOCATION_FAILED;
             }
-            intervals = grown;
+            ranges = grown;
             cap *= 2;
           }
-          intervals[2 * len] = code;
-          intervals[2 * len + 1] = code;
+          ranges[len] = (nk_range_t){code, code};
           len++;
         }
       }
@@ -644,14 +642,14 @@ nk_error_t ink_charset_mapped_prop_ranges(
   }
 
   if (cs->linear_form != INK_CHARSET_LINEAR_NONE) {
-    nk_error_t err = linear_prop_ranges(cs, char_prop, cn, &intervals, &len, &cap);
+    nk_error_t err = linear_prop_ranges(cs, char_prop, cn, &ranges, &len, &cap);
     if (err != NK_SUCCESS) {
-      NARAKU_XFREE_SIZED(intervals, cap * 2 * sizeof(uint32_t));
+      NARAKU_XFREE_SIZED(ranges, cap * sizeof(nk_range_t));
       return err;
     }
   }
 
-  *out_intervals = intervals;
+  *out_ranges = ranges;
   *out_len = len;
   *out_cap = cap;
   return NK_SUCCESS;
@@ -842,43 +840,44 @@ nk_error_t ink_charset_unicode_limited_prop_ranges(
   const ink_charset_t* cs,
   nk_scheme_t scheme,
   nk_char_prop_t char_prop,
-  uint32_t** out_intervals,
+  nk_range_t** out_ranges,
   size_t* out_len,
   size_t* out_cap
 ) {
-  *out_intervals = NULL;
+  *out_ranges = NULL;
   *out_len = 0;
   *out_cap = 0;
-  nk_ranges_t ranges;
-  if (char_prop > NK_MAX_CHAR_PROP || ink_charset_unicode_prop_ranges(char_prop, &ranges) != NK_SUCCESS) {
+  nk_ranges_t unicode_ranges;
+  if (char_prop > NK_MAX_CHAR_PROP || ink_charset_unicode_prop_ranges(char_prop, &unicode_ranges) != NK_SUCCESS) {
     return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
   }
 
-  size_t cap = ranges.len + 2;
+  size_t cap = unicode_ranges.len + 2;
   size_t len = 0;
-  uint32_t* intervals = NARAKU_XMALLOC(cap * 2 * sizeof(uint32_t));
-  if (intervals == NULL) {
+  nk_range_t* ranges = NARAKU_XMALLOC(cap * sizeof(nk_range_t));
+  if (ranges == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
   nk_error_t err = NK_SUCCESS;
   // The ranges of the Unicode charset up to the limit.
-  for (size_t i = 0; i < ranges.len && ranges.intervals[2 * i] <= cs->max_code && err == NK_SUCCESS; i++) {
-    uint32_t to = ranges.intervals[2 * i + 1];
-    err = push_interval(&intervals, &len, &cap, ranges.intervals[2 * i], to < cs->max_code ? to : cs->max_code);
+  for (size_t i = 0; i < unicode_ranges.len && unicode_ranges.ranges[i].first <= cs->max_code && err == NK_SUCCESS;
+       i++) {
+    uint32_t to = unicode_ranges.ranges[i].last;
+    err = push_range(&ranges, &len, &cap, unicode_ranges.ranges[i].first, to < cs->max_code ? to : cs->max_code);
   }
   // The codes of the scheme above the limit (Cn).
   if (unmapped_has(false, char_prop)) {
     for (uint32_t code = cs->max_code + 1; code < 0x100 && err == NK_SUCCESS; code++) {
       if (beyond_limit_valid(cs, scheme, code)) {
-        err = push_interval(&intervals, &len, &cap, code, code);
+        err = push_range(&ranges, &len, &cap, code, code);
       }
     }
   }
   if (err != NK_SUCCESS) {
-    NARAKU_XFREE_SIZED(intervals, cap * 2 * sizeof(uint32_t));
+    NARAKU_XFREE_SIZED(ranges, cap * sizeof(nk_range_t));
     return err;
   }
-  *out_intervals = intervals;
+  *out_ranges = ranges;
   *out_len = len;
   *out_cap = cap;
   return NK_SUCCESS;
