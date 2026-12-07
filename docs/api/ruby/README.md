@@ -15,7 +15,7 @@ Ruby by the functions of `Naraku::C`.
 | Module or class | Constants | Class methods | Instance methods | Without a description |
 |---|--:|--:|--:|--:|
 | [Naraku](Naraku.md) | 1 | 2 | 0 | 0 |
-| [Naraku::C](Naraku/C.md) | 285 | 60 | 0 | 0 |
+| [Naraku::C](Naraku/C.md) | 303 | 60 | 0 | 0 |
 | [Naraku::C::Encoding](Naraku/C/Encoding.md) | 98 | 0 | 0 | 0 |
 | [Naraku::C::EncodingCache](Naraku/C/EncodingCache.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::Error](Naraku/C/Error.md) | 0 | 1 | 2 | 0 |
@@ -39,6 +39,7 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::ClassExpr::String](Naraku/ClassExpr/String.md) | 0 | 0 | 3 | 0 |
 | [Naraku::ClassExpr::SymmetricDifference](Naraku/ClassExpr/SymmetricDifference.md) | 0 | 0 | 3 | 0 |
 | [Naraku::ClassExpr::Union](Naraku/ClassExpr/Union.md) | 0 | 0 | 3 | 0 |
+| [Naraku::Compiler](Naraku/Compiler.md) | 1 | 1 | 0 | 0 |
 | [Naraku::Encoding](Naraku/Encoding.md) | 100 | 3 | 46 | 0 |
 | [Naraku::Encoding::CaseMapResult](Naraku/Encoding/CaseMapResult.md) | 0 | 0 | 5 | 0 |
 | [Naraku::Encoding::Char](Naraku/Encoding/Char.md) | 0 | 0 | 4 | 0 |
@@ -49,8 +50,10 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::Encoding::PropName](Naraku/Encoding/PropName.md) | 0 | 0 | 3 | 0 |
 | [Naraku::Encoding::ScanResult](Naraku/Encoding/ScanResult.md) | 0 | 0 | 2 | 0 |
 | [Naraku::Encoding::UnfoldItem](Naraku/Encoding/UnfoldItem.md) | 0 | 0 | 2 | 0 |
-| [Naraku::ErrorCode](Naraku/ErrorCode.md) | 91 | 0 | 0 | 0 |
+| [Naraku::ErrorCode](Naraku/ErrorCode.md) | 95 | 0 | 0 | 0 |
+| [Naraku::IncompatibleEncoding](Naraku/IncompatibleEncoding.md) | 0 | 0 | 0 | 0 |
 | [Naraku::LightParseResult](Naraku/LightParseResult.md) | 0 | 0 | 5 | 0 |
+| [Naraku::Match](Naraku/Match.md) | 0 | 0 | 9 | 0 |
 | [Naraku::Node](Naraku/Node.md) | 0 | 0 | 2 | 0 |
 | [Naraku::Node::Absence](Naraku/Node/Absence.md) | 0 | 0 | 3 | 0 |
 | [Naraku::Node::Alt](Naraku/Node/Alt.md) | 0 | 0 | 3 | 0 |
@@ -76,6 +79,8 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::ParseError](Naraku/ParseError.md) | 0 | 1 | 8 | 0 |
 | [Naraku::ParseResult](Naraku/ParseResult.md) | 0 | 0 | 8 | 0 |
 | [Naraku::PatternLimits](Naraku/PatternLimits.md) | 1 | 2 | 6 | 2 |
+| [Naraku::Program](Naraku/Program.md) | 0 | 0 | 10 | 0 |
+| [Naraku::Regexp](Naraku/Regexp.md) | 0 | 1 | 8 | 0 |
 | [Naraku::Warning](Naraku/Warning.md) | 0 | 0 | 4 | 0 |
 | [Naraku::WarningCode](Naraku/WarningCode.md) | 9 | 0 | 0 | 0 |
 

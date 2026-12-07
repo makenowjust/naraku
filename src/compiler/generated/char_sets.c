@@ -156,13 +156,13 @@ nk_error_t ink_char_sets_init(
   nk_arena_t* arena,
   ink_char_sets_t* self,
   const nk_encoding_t* enc,
-  nk_prop_cache_t* prop_cache,
+  nk_encoding_cache_t* encoding_cache,
   ink_names_t* names,
   ink_case_folds_t* folds
 ) {
   nk_error_t err;
   self->enc = enc;
-  self->prop_cache = prop_cache;
+  self->encoding_cache = encoding_cache;
   self->names = names;
   self->folds = folds;
   err = ink_char_sets_prop_key_to_code_range_array_map_new(compiler, arena, &self->props);
@@ -208,7 +208,7 @@ nk_error_t ink_char_sets_string_prop(
 ) {
   nk_error_t err;
   nk_strings_t strings = {0};
-  err = nk_encoding_string_prop_strings_cached(self->enc, mode, prop, self->prop_cache, &strings);
+  err = nk_encoding_string_prop_strings_cached(self->enc, mode, prop, self->encoding_cache, &strings);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -634,7 +634,7 @@ static nk_error_t ink_char_sets_prop_ranges(
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_range_array_t* all = NULL;
   nk_ranges_t ranges_2 = {0};
-  err = nk_encoding_prop_ranges_cached(self->enc, mode, prop, self->prop_cache, &ranges_2);
+  err = nk_encoding_prop_ranges_cached(self->enc, mode, prop, self->encoding_cache, &ranges_2);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
@@ -824,6 +824,7 @@ static nk_error_t ink_char_sets_widen(
   nk_error_t err;
   nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  uint32_t code = 0;
   ink_code_range_array_t* ascii;
   err = ink_char_sets_prop(compiler, arena, self, NK_CHAR_PROP_ASCII, mode, &ascii);
   if (err != NK_SUCCESS) {
@@ -835,49 +836,65 @@ static nk_error_t ink_char_sets_widen(
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
   ink_u32_array_t* classes;
-  err = ink_case_folds_simple_classes(compiler, arena, self->folds, case_fold, mode, &classes);
+  err = ink_case_folds_simple_classes(compiler, scratch, self->folds, case_fold, mode, &classes);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
   size_t i = 0;
   while (i < classes->len) {
+    // A class of the simple case folding: its members are its folded
+    // code (at `folded`, one code) and the codes that fold to it (after
+    // their number at `codes`).
     INK_ASSERT(i <= SIZE_MAX - 1);
-    size_t first = i + 1;
-    INK_ASSERT(first <= SIZE_MAX - classes->items[i]);
-    size_t stop = first + classes->items[i];
-    i = stop;
+    size_t folded = i + 1;
+    INK_ASSERT(folded <= SIZE_MAX - 1);
+    size_t codes = folded + 1;
+    size_t size = (size_t)(1 + (int64_t)classes->items[codes]);
+    INK_ASSERT(codes <= SIZE_MAX - size);
+    i = codes + size;
     // The members of the class in the set: how many, whether one of
     // them is of `not_ascii_items`, and whether one of them is ASCII.
     size_t members = 0;
     bool by_items = false;
     bool ascii_member = false;
-    size_t k = first;
-    while (k < stop) {
-      if (ink_code_ranges_include(written, classes->items[k])) {
-        INK_ASSERT(members <= SIZE_MAX - 1);
-        members += 1;
-        if (ink_code_ranges_include(not_ascii_items, classes->items[k])) {
-          by_items = true;
-        }
-        if (ink_code_ranges_include(ascii, classes->items[k])) {
-          ascii_member = true;
-        }
+    size_t k = 0;
+    while (k < size) {
+      size_t value;
+      if (k == 0) {
+        value = folded;
+      } else {
+        INK_ASSERT(codes <= SIZE_MAX - k);
+        value = codes + k;
       }
+      code = classes->items[value];
       INK_ASSERT(k <= SIZE_MAX - 1);
       k += 1;
+      if (!ink_code_ranges_include(written, code)) {
+        continue;
+      }
+      INK_ASSERT(members <= SIZE_MAX - 1);
+      members += 1;
+      if (ink_code_ranges_include(not_ascii_items, code)) {
+        by_items = true;
+      }
+      if (ink_code_ranges_include(ascii, code)) {
+        ascii_member = true;
+      }
     }
-    bool either = members == 0;
-    if (!either) {
-      INK_ASSERT(stop >= first);
-      either = members == stop - first;
-    }
-    if (either) {
+    if (members == 0 || members == size) {
       continue;
     }
     // The codes of the class out of the set.
-    k = first;
-    while (k < stop) {
-      uint32_t code = classes->items[k];
+    k = 0;
+    while (k < size) {
+      size_t value_2;
+      if (k == 0) {
+        value_2 = folded;
+      } else {
+        INK_ASSERT(codes <= SIZE_MAX - k);
+        value_2 = codes + k;
+      }
+      code = classes->items[value_2];
       INK_ASSERT(k <= SIZE_MAX - 1);
       k += 1;
       if (ink_code_ranges_include(written, code)) {

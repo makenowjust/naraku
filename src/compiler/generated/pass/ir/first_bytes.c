@@ -45,7 +45,8 @@ nk_error_t ink_first_bytes_init(
   nk_arena_t* arena,
   ink_first_bytes_t* self,
   ink_ir_t* ir,
-  const nk_encoding_t* enc
+  const nk_encoding_t* enc,
+  nk_encoding_cache_t* encoding_cache
 ) {
   nk_error_t err;
   self->ir = ir;
@@ -69,7 +70,7 @@ nk_error_t ink_first_bytes_init(
   }
   ink_case_folds_t* case_folds = (ink_case_folds_t*)allocated;
   *case_folds = (ink_case_folds_t){0};
-  err = ink_case_folds_init(compiler, arena, case_folds, enc);
+  err = ink_case_folds_init(compiler, arena, case_folds, enc, encoding_cache);
   if (err != NK_SUCCESS) {
     return err;
   }

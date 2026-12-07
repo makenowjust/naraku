@@ -2,7 +2,7 @@
 
 # Naraku
 
-A module, defined in `ext/naraku/encoding.c`, `lib/naraku/error.rb` and `lib/naraku/parse.rb`.
+A module, defined in `ext/naraku/compiler.c`, `lib/naraku/error.rb` and `lib/naraku/parse.rb`.
 
 Naraku, the regular expression engine, as a CRuby extension (the entry
 point of the tests in Ruby): the parser of the patterns (`Naraku.parse`,
@@ -19,13 +19,18 @@ and the classes that hold the data of C) is in [`Naraku::C`](Naraku/C.md) only.
 - [`Naraku::CaptureEntry`](Naraku/CaptureEntry.md)
 - [`Naraku::CaseFold`](Naraku/CaseFold.md)
 - [`Naraku::ClassExpr`](Naraku/ClassExpr.md)
+- [`Naraku::Compiler`](Naraku/Compiler.md)
 - [`Naraku::Encoding`](Naraku/Encoding.md)
 - [`Naraku::ErrorCode`](Naraku/ErrorCode.md)
+- [`Naraku::IncompatibleEncoding`](Naraku/IncompatibleEncoding.md)
 - [`Naraku::LightParseResult`](Naraku/LightParseResult.md)
+- [`Naraku::Match`](Naraku/Match.md)
 - [`Naraku::Node`](Naraku/Node.md)
 - [`Naraku::ParseError`](Naraku/ParseError.md)
 - [`Naraku::ParseResult`](Naraku/ParseResult.md)
 - [`Naraku::PatternLimits`](Naraku/PatternLimits.md)
+- [`Naraku::Program`](Naraku/Program.md)
+- [`Naraku::Regexp`](Naraku/Regexp.md)
 - [`Naraku::Warning`](Naraku/Warning.md)
 - [`Naraku::WarningCode`](Naraku/WarningCode.md)
 

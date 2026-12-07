@@ -8,7 +8,7 @@ nk_error_t ink_pipeline_compile(
   nk_arena_t* arena,
   ink_tree_t* tree,
   const nk_encoding_t* enc,
-  nk_prop_cache_t* prop_cache,
+  nk_encoding_cache_t* encoding_cache,
   uint32_t num_captures,
   ink_pipeline_settings_t settings,
   ink_pipeline_lowered_t* out_result
@@ -16,7 +16,7 @@ nk_error_t ink_pipeline_compile(
   nk_error_t err;
   ink_ir_t* ir;
   ink_compiler_begin_stage(compiler);
-  err = ink_pipeline_build(compiler, arena, tree, enc, prop_cache, num_captures, settings.optimize, &ir);
+  err = ink_pipeline_build(compiler, arena, tree, enc, encoding_cache, num_captures, settings.optimize, &ir);
   if (err != NK_SUCCESS) {
     ink_compiler_fail_stage(compiler);
     return err;
@@ -29,7 +29,7 @@ nk_error_t ink_pipeline_compile(
   }
   ink_pipeline_lowered_t lowered;
   ink_compiler_begin_stage(compiler);
-  err = ink_pipeline_lower(compiler, arena, ir, enc, settings, &lowered);
+  err = ink_pipeline_lower(compiler, arena, ir, enc, encoding_cache, settings, &lowered);
   if (err != NK_SUCCESS) {
     ink_compiler_fail_stage(compiler);
     return err;
@@ -53,7 +53,7 @@ nk_error_t ink_pipeline_build(
   nk_arena_t* arena,
   ink_tree_t* tree,
   const nk_encoding_t* enc,
-  nk_prop_cache_t* prop_cache,
+  nk_encoding_cache_t* encoding_cache,
   uint32_t num_captures,
   bool optimize,
   ink_ir_t** out_result
@@ -76,7 +76,7 @@ nk_error_t ink_pipeline_build(
   }
   ink_case_folds_t* folds = (ink_case_folds_t*)allocated_2;
   *folds = (ink_case_folds_t){0};
-  err = ink_case_folds_init(compiler, scratch, folds, enc);
+  err = ink_case_folds_init(compiler, scratch, folds, enc, encoding_cache);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
@@ -87,7 +87,7 @@ nk_error_t ink_pipeline_build(
   }
   ink_char_sets_t* char_sets = (ink_char_sets_t*)allocated_3;
   *char_sets = (ink_char_sets_t){0};
-  err = ink_char_sets_init(compiler, scratch, char_sets, enc, prop_cache, names, folds);
+  err = ink_char_sets_init(compiler, scratch, char_sets, enc, encoding_cache, names, folds);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
@@ -181,6 +181,7 @@ nk_error_t ink_pipeline_lower(
   nk_arena_t* arena,
   ink_ir_t* ir,
   const nk_encoding_t* enc,
+  nk_encoding_cache_t* encoding_cache,
   ink_pipeline_settings_t settings,
   ink_pipeline_lowered_t* out_result
 ) {
@@ -213,7 +214,7 @@ nk_error_t ink_pipeline_lower(
     }
     ink_first_bytes_t* first_bytes_2 = (ink_first_bytes_t*)allocated_2;
     *first_bytes_2 = (ink_first_bytes_t){0};
-    err = ink_first_bytes_init(compiler, scratch, first_bytes_2, ir, enc);
+    err = ink_first_bytes_init(compiler, scratch, first_bytes_2, ir, enc, encoding_cache);
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);
     }
