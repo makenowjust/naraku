@@ -183,7 +183,8 @@ class CModuleTest < Minitest::Test
   # The names of the parameters of the signature of a function
   # (`name(a, b)`, of the parameters of its function in C).
   def self.params_of(entry)
-    entry.signature&.first&.match(/\A\w+(?:\((.*?)\))?\z/)&.then { it[1].to_s.split(',').map(&:strip) }
+    match = entry.signature&.first&.match(/\A\w+(?:\((.*?)\))?\z/)
+    match && match[1].to_s.split(',').map(&:strip)
   end
 
   # A function that the translated compiler calls has the shape of the rule
