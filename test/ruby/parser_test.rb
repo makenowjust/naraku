@@ -2748,6 +2748,8 @@ class ParserTest < Minitest::Test
     assert_parse_error('[[:foo:]]', 'invalid POSIX character class name', offset: 3, length: 3)
     assert_parse_error('[[:^foo:]]', 'invalid POSIX character class name', offset: 4, length: 3)
     assert_parse_error('[[:digitx:]]', 'invalid POSIX character class name', offset: 3, length: 6)
+    assert_parse_error('[[:Alpha:]]', 'invalid POSIX character class name', offset: 3, length: 5)
+    assert_parse_error('[[:^ALPHA:]]', 'invalid POSIX character class name', offset: 4, length: 5)
   end
 
   def test_char_class_warnings
