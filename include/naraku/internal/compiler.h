@@ -2568,6 +2568,24 @@ typedef struct {
 } ink_prefilter_rows_row_array_t;
 
 /**
+ * An array of `ink_first_bytes_byte_set_array_t*` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_first_bytes_byte_set_array_t** items;
+  size_t len;
+  size_t cap;
+} ink_first_bytes_byte_set_array_array_t;
+
+/**
+ * An array of `ink_prefilter_rows_frame_t` (an Array of Ruby), in the arena of the compiler.
+ */
+typedef struct {
+  ink_prefilter_rows_frame_t* items;
+  size_t len;
+  size_t cap;
+} ink_prefilter_rows_frame_array_t;
+
+/**
  * A place where the literals go on: a block, the index of an
  * operation of it, and the bytes read before it.
  */
@@ -2654,6 +2672,14 @@ typedef struct {
   size_t block;
   bool line;
 } ink_prefilter_reader_entered_t;
+
+/**
+ * `ink_prefilter_reader_needle_t` or none (`nil` of Ruby): its value if `present`.
+ */
+typedef struct {
+  bool present;
+  ink_prefilter_reader_needle_t value;
+} ink_prefilter_reader_needle_optional_t;
 
 /**
  * A dependency (`ink_memo_dep_t`): its kind, the index of its
@@ -3303,23 +3329,6 @@ typedef struct {
 } ink_lengths_length_optional_t;
 
 /**
- * `ink_prefilter_reader_needle_t` or none (`nil` of Ruby): its value if `present`.
- */
-typedef struct {
-  bool present;
-  ink_prefilter_reader_needle_t value;
-} ink_prefilter_reader_needle_optional_t;
-
-/**
- * An array of `ink_prefilter_reader_needle_t` (an Array of Ruby), in the arena of the compiler.
- */
-typedef struct {
-  ink_prefilter_reader_needle_t* items;
-  size_t len;
-  size_t cap;
-} ink_prefilter_reader_needle_array_t;
-
-/**
  * An entry of `ink_usize_to_memo_locations_location_map_t`.
  */
 typedef struct {
@@ -3448,15 +3457,6 @@ typedef struct {
   size_t len;
   size_t cap;
 } ink_automaton_fold_way_array_t;
-
-/**
- * An array of `ink_prefilter_rows_frame_t` (an Array of Ruby), in the arena of the compiler.
- */
-typedef struct {
-  ink_prefilter_rows_frame_t* items;
-  size_t len;
-  size_t cap;
-} ink_prefilter_rows_frame_array_t;
 
 /**
  * A Set of Ruby of `ink_prefilter_literals_literal_place_t`, in the arena of the
@@ -3987,6 +3987,10 @@ typedef struct {
   ink_lengths_length_t row_pos;
   bool full;
   ink_bool_array_t* required;
+  ink_first_bytes_byte_set_array_array_t* spare;
+  ink_prefilter_rows_frame_array_t* frames;
+  ink_usize_array_t* scanned;
+  size_t scans;
 } ink_prefilter_rows_t;
 
 /**
@@ -4010,6 +4014,8 @@ typedef struct {
   ink_prefilter_byte_sets_t* byte_sets;
   ink_prefilter_rows_t* rows;
   ink_usize_array_array_t* predecessors;
+  ink_prefilter_reader_needle_optional_t best;
+  uint64_t best_value;
 } ink_prefilter_reader_t;
 
 /**
@@ -6224,6 +6230,78 @@ static inline nk_error_t ink_prefilter_rows_row_array_push(
 /**
  * Makes an empty array (`[]`).
  */
+static inline nk_error_t
+ink_first_bytes_byte_set_array_array_new(ink_compiler_t* compiler, ink_first_bytes_byte_set_array_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_first_bytes_byte_set_array_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_first_bytes_byte_set_array_array_t*)array;
+  **out_array = (ink_first_bytes_byte_set_array_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_first_bytes_byte_set_array_array_push(
+  ink_compiler_t* compiler,
+  ink_first_bytes_byte_set_array_array_t* array,
+  ink_first_bytes_byte_set_array_t* item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err =
+      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_first_bytes_byte_set_array_t*));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_first_bytes_byte_set_array_t**)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t
+ink_prefilter_rows_frame_array_new(ink_compiler_t* compiler, ink_prefilter_rows_frame_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_prefilter_rows_frame_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_prefilter_rows_frame_array_t*)array;
+  **out_array = (ink_prefilter_rows_frame_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_prefilter_rows_frame_array_push(
+  ink_compiler_t* compiler,
+  ink_prefilter_rows_frame_array_t* array,
+  ink_prefilter_rows_frame_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err =
+      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_prefilter_rows_frame_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_prefilter_rows_frame_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
 static inline nk_error_t ink_prefilter_literals_literal_place_array_new(
   ink_compiler_t* compiler,
   ink_prefilter_literals_literal_place_array_t** out_array
@@ -6849,42 +6927,6 @@ static inline nk_error_t ink_lengths_heap_item_array_push(
  * Makes an empty array (`[]`).
  */
 static inline nk_error_t
-ink_prefilter_reader_needle_array_new(ink_compiler_t* compiler, ink_prefilter_reader_needle_array_t** out_array) {
-  void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_prefilter_reader_needle_array_t), &array);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  *out_array = (ink_prefilter_reader_needle_array_t*)array;
-  **out_array = (ink_prefilter_reader_needle_array_t){NULL, 0, 0};
-  return NK_SUCCESS;
-}
-
-/**
- * Adds `item` at the end of `array` (`array << item`).
- */
-static inline nk_error_t ink_prefilter_reader_needle_array_push(
-  ink_compiler_t* compiler,
-  ink_prefilter_reader_needle_array_t* array,
-  ink_prefilter_reader_needle_t item
-) {
-  if (array->len == array->cap) {
-    void* items = array->items;
-    nk_error_t err =
-      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_prefilter_reader_needle_t));
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    array->items = (ink_prefilter_reader_needle_t*)items;
-  }
-  array->items[array->len++] = item;
-  return NK_SUCCESS;
-}
-
-/**
- * Makes an empty array (`[]`).
- */
-static inline nk_error_t
 ink_memo_locations_sureness_array_new(ink_compiler_t* compiler, ink_memo_locations_sureness_array_t** out_array) {
   void* array;
   nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_memo_locations_sureness_array_t), &array);
@@ -7351,42 +7393,6 @@ static inline nk_error_t ink_automaton_fold_way_array_push(
       return err;
     }
     array->items = (ink_automaton_fold_way_t*)items;
-  }
-  array->items[array->len++] = item;
-  return NK_SUCCESS;
-}
-
-/**
- * Makes an empty array (`[]`).
- */
-static inline nk_error_t
-ink_prefilter_rows_frame_array_new(ink_compiler_t* compiler, ink_prefilter_rows_frame_array_t** out_array) {
-  void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_prefilter_rows_frame_array_t), &array);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  *out_array = (ink_prefilter_rows_frame_array_t*)array;
-  **out_array = (ink_prefilter_rows_frame_array_t){NULL, 0, 0};
-  return NK_SUCCESS;
-}
-
-/**
- * Adds `item` at the end of `array` (`array << item`).
- */
-static inline nk_error_t ink_prefilter_rows_frame_array_push(
-  ink_compiler_t* compiler,
-  ink_prefilter_rows_frame_array_t* array,
-  ink_prefilter_rows_frame_t item
-) {
-  if (array->len == array->cap) {
-    void* items = array->items;
-    nk_error_t err =
-      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_prefilter_rows_frame_t));
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    array->items = (ink_prefilter_rows_frame_t*)items;
   }
   array->items[array->len++] = item;
   return NK_SUCCESS;
@@ -12182,6 +12188,19 @@ nk_error_t ink_prefilter_byte_sets_of(
 );
 
 /**
+ * Adds the sets of `of` to `sets`, and returns whether they are all
+ * that the operation reads.
+ */
+nk_error_t ink_prefilter_byte_sets_append(
+  ink_compiler_t* compiler,
+  ink_prefilter_byte_sets_t* self,
+  ink_first_bytes_byte_set_array_t* sets,
+  ink_ir_op_t op,
+  size_t max,
+  bool* out_result
+);
+
+/**
  * The sets of the bytes of a character of the set `set` (none if it is
  * not one of them): the bytes of the character of a set of one, or the
  * bytes of a set of characters of one byte. The code 0 is out of them,
@@ -12192,6 +12211,16 @@ nk_error_t ink_prefilter_byte_sets_of_set(
   ink_prefilter_byte_sets_t* self,
   size_t set,
   ink_first_bytes_byte_set_array_t** out_result
+);
+
+/**
+ * Adds the sets of `of_set` to `sets`.
+ */
+nk_error_t ink_prefilter_byte_sets_append_set(
+  ink_compiler_t* compiler,
+  ink_prefilter_byte_sets_t* self,
+  ink_first_bytes_byte_set_array_t* sets,
+  size_t set
 );
 
 /**
@@ -12217,7 +12246,8 @@ nk_error_t ink_prefilter_rows_init(
  * The rows of the bytes that every path reads from the beginning of
  * the block (if it is out of the lookarounds), and on, until one has
  * `MAX_ROW_LEN` sets, or until a block whose own rows these would be
- * (`own_rows?`).
+ * (`own_rows?`). They are those of the block until the next call:
+ * their arrays are those of the rows of the next.
  */
 nk_error_t ink_prefilter_rows_of(
   ink_compiler_t* compiler,

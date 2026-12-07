@@ -140,17 +140,30 @@ module Naraku
         #
         #: (IR::op op, usize max) -> known
         def of(op, max)
+          sets = [] #: Array[byte_set]
+          all = append(sets, op, max)
+          [sets, all]
+        end
+
+        # Adds the sets of `of` to `sets`, and returns whether they are all
+        # that the operation reads.
+        #
+        #: (Array[byte_set] sets, IR::op op, usize max) -> bool
+        def append(sets, op, max)
           case op
           when IR::Str
             bytes = @ir.strs[op.str]
-            [of_bytes(bytes, max), bytes.bytesize <= max]
+            append_bytes(sets, bytes, max)
+            bytes.bytesize <= max
           when IR::CharSet
-            sets = of_set(op.set)
-            return [sets[0, max], false] if sets.size > max
+            first = sets.size
+            append_set(sets, op.set)
+            return sets.size != first if sets.size - first <= max
 
-            [sets, !sets.empty?]
-          when IR::StrFold then of_fold(op.fold_str, op.fold, max)
-          else [[], false]
+            sets.pop while sets.size - first > max
+            false
+          when IR::StrFold then append_fold(sets, op.fold_str, op.fold, max)
+          else false
           end
         end
 
@@ -161,14 +174,24 @@ module Naraku
         #
         #: (usize set) -> Array[byte_set]
         def of_set(set)
+          sets = [] #: Array[byte_set]
+          append_set(sets, set)
+          sets
+        end
+
+        # Adds the sets of `of_set` to `sets`.
+        #
+        #: (Array[byte_set] sets, usize set) -> void
+        def append_set(sets, set)
           ranges = @ir.sets[set]
-          return [] if ranges.empty? || ranges[0][0].zero?
+          return if ranges.empty? || ranges[0][0].zero?
 
           if ranges.size == 1 && ranges[0][0] == ranges[0][1]
             char = encode(ranges[0][0])
-            return of_bytes(char, char.bytesize)
+            append_bytes(sets, char, char.bytesize)
+            return
           end
-          return [] unless ascii_compatible? && ranges.last[1] <= 0x7F
+          return unless ascii_compatible? && ranges.last[1] <= 0x7F
 
           bytes = 0 #: byte_set
           ranges.each do |first, last|
@@ -178,7 +201,7 @@ module Naraku
               code += 1
             end
           end
-          [bytes]
+          sets << bytes
         end
 
         # The bytes of the code, or none where the encoding has no character of
@@ -197,38 +220,37 @@ module Naraku
         #: () -> bool
         def ascii_compatible? = C.scheme_info(C.encoding_t(@enc)[:scheme])[:flags].anybits?(C::SCHEME_FLAG_ASCII_COMPATIBLE)
 
-        # The set of each byte of the first `max` bytes of the bytes at most.
+        # Adds the set of each byte of the first `max` bytes of the bytes at
+        # most to `sets`.
         #
-        #: (String bytes, usize max) -> Array[byte_set]
-        def of_bytes(bytes, max)
-          sets = [] #: Array[byte_set]
+        #: (Array[byte_set] sets, String bytes, usize max) -> void
+        def append_bytes(sets, bytes, max)
           [bytes.bytesize, max].min.times { sets << (1 << bytes.getbyte(it)) }
-          sets
         end
 
-        # The sets of the bytes of the characters that the string after the
-        # case folding `fold_str` by the case folding `fold` (of the IR)
-        # reads, while the characters that fold to each of its codes are of
-        # the same length, and none folds to codes from it on, more than one,
-        # the first `max` of them at most; and whether they are those of all
-        # the codes.
+        # Adds the sets of the bytes of the characters that the string after
+        # the case folding `fold_str` by the case folding `fold` (of the IR)
+        # reads to `sets`, while the characters that fold to each of its codes
+        # are of the same length, and none folds to codes from it on, more
+        # than one, the first `max` of them at most; and returns whether they
+        # are those of all the codes.
         #
-        #: (usize fold_str, usize fold, usize max) -> known
-        def of_fold(fold_str, fold, max)
-          sets = [] #: Array[byte_set]
+        #: (Array[byte_set] sets, usize fold_str, usize fold, usize max) -> bool
+        def append_fold(sets, fold_str, fold, max) # rubocop:disable Naming/PredicateMethod
+          first = sets.size
           @ir.fold_strs[fold_str].size.times do |i|
             encoded = fold_variants(fold_str, fold, i)
-            return [sets, false] if encoded.empty?
+            return false if encoded.empty?
 
             encoded[0].bytesize.times do |j|
-              return [sets, false] if sets.size == max
+              return false if sets.size - first == max
 
               set = 0 #: byte_set
               encoded.each { set |= 1 << it.getbyte(j) }
               sets << set
             end
           end
-          [sets, true]
+          true
         end
 
         # The bytes of the characters that fold to the code `i` of the string,
@@ -287,6 +309,10 @@ module Naraku
         # @rbs @row_pos: Lengths::length
         # @rbs @full: bool
         # @rbs @required: Array[bool]
+        # @rbs @spare: Array[Array[byte_set]]
+        # @rbs @frames: Array[Frame]
+        # @rbs @scanned: Array[usize]
+        # @rbs @scans: usize
 
         #: (IR ir, Lengths lengths, ByteSets byte_sets) -> void
         def initialize(ir, lengths, byte_sets)
@@ -302,29 +328,39 @@ module Naraku
           @row = []
           @row_pos = [0, 0]
           @full = false
+          # The arrays of the rows that `of` gave before, emptied: the rows of
+          # each block are made in them, so that the scans of all the blocks
+          # take the space of the rows of one, not of all.
+          @spare = []
+          # The scans that wait for the ends of the positive lookaheads
+          # (`scan`), and the number of the scan of `of` that read each block
+          # last (`@scans` is that of the last).
+          @frames = []
+          @scanned = Array.new(ir.blocks.size, 0)
+          @scans = 0
         end
 
         # The rows of the bytes that every path reads from the beginning of
         # the block (if it is out of the lookarounds), and on, until one has
         # `MAX_ROW_LEN` sets, or until a block whose own rows these would be
-        # (`own_rows?`).
+        # (`own_rows?`). They are those of the block until the next call:
+        # their arrays are those of the rows of the next.
         #
         #: (usize block) -> Array[Row]
         def of(block)
-          @rows = []
+          recycle_rows
           @full = false
           depth = @lengths.depth(block)
           min, max = @lengths.distance(block)
           return @rows if depth.nil? || !depth.zero? || min.nil?
 
           pos = [min, max] #: Lengths::length?
-          @row = []
-          seen = Set.new #: Set[usize]
+          @scans += 1
           current = block #: usize?
-          while current && !seen.include?(current) && pos
+          while current && @scanned[current] != @scans && pos
             break if current != block && @row.empty? && own_rows?(current, pos)
 
-            seen << current
+            @scanned[current] = @scans
             pos = scan(@ir.blocks[current].ops, pos)
             current = Prefilter.next_block(@ir, @ir.blocks[current].term)
           end
@@ -333,6 +369,28 @@ module Naraku
         end
 
         private
+
+        # Empties the rows that `of` gave before, with their arrays kept for
+        # the next rows.
+        #
+        #: () -> void
+        def recycle_rows
+          until @rows.empty?
+            sets = @rows.last.sets
+            sets.pop until sets.empty?
+            @spare << sets
+            @rows.pop
+          end
+        end
+
+        # An empty array for a row.
+        #
+        #: () -> Array[byte_set]
+        def new_row
+          return [] if @spare.empty?
+
+          @spare.pop
+        end
 
         # Whether the rows from the beginning of the block at the position
         # `pos`, after a row has ended, are those of the block: it is one that
@@ -368,7 +426,7 @@ module Naraku
         #
         #: (Array[IR::op] ops, Lengths::length pos) -> Lengths::length?
         def scan(ops, pos)
-          frames = [] #: Array[Frame]
+          frames = @frames
           i = 0 #: usize
           stop = ops.size
           while i < stop || !frames.empty?
@@ -378,8 +436,7 @@ module Naraku
               i = frame.resume
               stop = frame.stop
               pos = frame.pos
-              @row = frame.row
-              @row_pos = frame.row_pos
+              resume_row(frame)
               next
             end
             op = ops[i]
@@ -393,7 +450,7 @@ module Naraku
                 i = j + 1
               else
                 frames << Frame.new(j + 1, stop, pos, @row, @row_pos)
-                @row = []
+                @row = new_row
                 stop = j
                 i += 1
               end
@@ -402,9 +459,7 @@ module Naraku
               i += 1
               if @full
                 until frames.empty?
-                  frame = frames.pop
-                  @row = frame.row
-                  @row_pos = frame.row_pos
+                  resume_row(frames.pop)
                   flush
                 end
                 return nil
@@ -414,6 +469,16 @@ module Naraku
           pos
         end
 
+        # Goes on with the row of the scan of the frame, after the row of the
+        # lookahead has ended (the array of that is kept for the next rows).
+        #
+        #: (Frame frame) -> void
+        def resume_row(frame)
+          @spare << @row
+          @row = frame.row
+          @row_pos = frame.row_pos
+        end
+
         # Adds the sets of the bytes that the operation reads to the row, and
         # returns the position after it; or ends the row at `MAX_ROW_LEN` sets
         # (`@full`).
@@ -421,17 +486,17 @@ module Naraku
         #: (IR::op op, Lengths::length pos) -> Lengths::length
         def scan_op(op, pos)
           room = MAX_ROW_LEN - @row.size
-          sets, all = @byte_sets.of(op, room + 1)
-          unless sets.empty?
-            @row_pos = pos if @row.empty?
-            sets.each { @row << it if @row.size < MAX_ROW_LEN }
-          end
-          if sets.size > room
+          first = @row.size
+          all = @byte_sets.append(@row, op, room + 1)
+          added = @row.size - first
+          @row_pos = pos if first.zero? && added.positive?
+          if added > room
+            @row.pop
             flush
             @full = true
             return pos
           end
-          return add(pos, [sets.size, sets.size]) if all
+          return add(pos, [added, added]) if all
 
           flush
           add(pos, @lengths.op_length(op))
@@ -444,13 +509,16 @@ module Naraku
           [min + len_min, max.nil? || len_max.nil? ? nil : max + len_max]
         end
 
-        # Ends the row: a row of the rows, if it has sets.
+        # Ends the row: a row of the rows, if it has sets, and the next in
+        # another array.
         #
         #: () -> void
         def flush
+          return if @row.empty?
+
           min, max = @row_pos
-          @rows << Row.new(@row, min, max) unless @row.empty?
-          @row = []
+          @rows << Row.new(@row, min, max)
+          @row = new_row
         end
       end
 
@@ -681,6 +749,8 @@ module Naraku
         # @rbs @byte_sets: ByteSets
         # @rbs @rows: Rows
         # @rbs @predecessors: Array[Array[usize]]
+        # @rbs @best: Needle?
+        # @rbs @best_value: u64
 
         #: (IR ir, C::Encoding enc, FirstBytes first_bytes) -> void
         def initialize(ir, enc, first_bytes)
@@ -692,6 +762,9 @@ module Naraku
           @rows = Rows.new(ir, @lengths, @byte_sets)
           # The blocks that go to each block, made when they are first read.
           @predecessors = []
+          # The best needle so far, and its value (`best_needle`).
+          @best = nil
+          @best_value = 0
         end
 
         # The fields of the prefilter.
@@ -942,23 +1015,56 @@ module Naraku
         #
         #: () -> Needle?
         def best_needle
-          best = nil #: Needle?
-          best_value = 0 #: u64
+          @best = nil
+          @best_value = 0
           @lengths.required_blocks.each do |block|
-            @rows.of(block).each do |row|
-              needles_of(row).each do |needle|
-                value = value_of(needle)
-                next if needle.kind == :sets && needle.sets.size == 1 && at_position?(needle)
-                next if needle.max.nil? && value < MIN_UNBOUNDED_VALUE
-                next if needle.kind == :sets && value < MIN_SETS_VALUE
-                next unless best.nil? || better?(needle, value, best, best_value)
-
-                best = needle
-                best_value = value
-              end
-            end
+            @rows.of(block).each { consider_row(it) }
           end
-          best
+          @best
+        end
+
+        # Takes the best of the needles of a row (`consider`): the row (its
+        # first `MAX_SETS` sets, if they are not all of one byte), and its rows
+        # of single bytes.
+        #
+        #: (Rows::Row row) -> void
+        def consider_row(row)
+          sets = row.sets
+          min = row.min
+          max = row.max
+          if sets.all? { single?(it) }
+            consider(:literal, sets, 0, sets.size, min, max)
+            return
+          end
+
+          consider(:sets, sets, 0, [sets.size, MAX_SETS].min, min, max)
+          i = 0 #: usize
+          while i < sets.size
+            j = i
+            j += 1 while j < sets.size && single?(sets[j])
+            consider(:literal, sets, i, j - i, min + i, max.nil? ? nil : max + i) if j > i
+            i = j + 1
+          end
+        end
+
+        # Takes the needle of the kind `kind`, of the `size` sets of `sets`
+        # from `first`, at `min` to `max` bytes from the position, as the best
+        # (`@best`, a copy of its sets, as the arrays of the rows are made
+        # again), if it rules out more positions than the best so far
+        # (`better?`).
+        #
+        #: (needle_kind kind, Array[byte_set] sets, usize first, usize size, usize min, usize? max) -> void
+        def consider(kind, sets, first, size, min, max)
+          value = value_of(kind, sets, first, size)
+          return if kind == :sets && size == 1 && zero_distance?(min, max)
+          return if max.nil? && value < MIN_UNBOUNDED_VALUE
+          return if kind == :sets && value < MIN_SETS_VALUE
+
+          best = @best
+          return unless best.nil? || better?(value, size, min, max, best, @best_value)
+
+          @best = Needle.new(kind, sets[first, size], min, max)
+          @best_value = value
         end
 
         # Whether the needle is where the matching begins (none is not).
@@ -967,33 +1073,35 @@ module Naraku
         def at_position?(needle)
           return false if needle.nil?
 
-          max = needle.max
-          needle.min.zero? && !max.nil? && max.zero?
+          zero_distance?(needle.min, needle.max)
         end
 
-        # Whether the needle `a` of the value `a_value` rules out more positions
-        # than the needle `b` of the value `b_value`: its value divided by the
+        # Whether the distances from `min` to `max` are only 0.
+        #
+        #: (usize min, usize? max) -> bool
+        def zero_distance?(min, max) = min.zero? && !max.nil? && max.zero?
+
+        # Whether a needle of the value `value`, of `size` sets at `min` to
+        # `max` bytes from the position, rules out more positions than the
+        # needle `best` of the value `best_value`: its value divided by the
         # number of the distances from the position to it (`spread`), compared
         # exactly; then whether it is as many and nearer to the position, or
         # as near and of more sets.
         #
-        #: (Needle a, u64 a_value, Needle b, u64 b_value) -> bool
-        def better?(a, a_value, b, b_value)
-          order = compare_ratios(a_value, spread(a), b_value, spread(b))
+        #: (u64 value, usize size, usize min, usize? max, Needle best, u64 best_value) -> bool
+        def better?(value, size, min, max, best, best_value)
+          order = compare_ratios(value, spread(min, max), best_value, spread(best.min, best.max))
           return order.positive? unless order.zero?
-          return a.min < b.min unless a.min == b.min
+          return min < best.min unless min == best.min
 
-          a.sets.size > b.sets.size
+          size > best.sets.size
         end
 
-        # The number of the distances from the position to the needle (20 if
-        # they are not bounded, a guess).
+        # The number of the distances from `min` to `max` bytes from the
+        # position (20 if they are not bounded, a guess).
         #
-        #: (Needle needle) -> u64
-        def spread(needle)
-          max = needle.max
-          max.nil? ? 20 : max - needle.min + 1
-        end
+        #: (usize min, usize? max) -> u64
+        def spread(min, max) = max.nil? ? 20 : max - min + 1
 
         # Compares `a / b` with `c / d` (`b` and `d` positive) exactly: -1, 0
         # or 1. The integer parts first, then the fractions left, `r / b` and
@@ -1020,38 +1128,18 @@ module Naraku
           q < s ? -1 : 1
         end
 
-        # The needles of a row: the row (its first `MAX_SETS` sets, if they are
-        # not all of one byte), and its rows of single bytes.
-        #
-        #: (Rows::Row row) -> Array[Needle]
-        def needles_of(row)
-          sets = row.sets
-          min = row.min
-          max = row.max
-          return [Needle.new(:literal, sets, min, max)] if sets.all? { single?(it) }
-
-          needles = [Needle.new(:sets, sets[0, MAX_SETS], min, max)] #: Array[Needle]
-          i = 0 #: usize
-          while i < sets.size
-            j = i
-            j += 1 while j < sets.size && single?(sets[j])
-            needles << Needle.new(:literal, sets[i, j - i], min + i, max.nil? ? nil : max + i) if j > i
-            i = j + 1
-          end
-          needles
-        end
-
         #: (byte_set set) -> bool
         def single?(set) = set.to_s(2).count('1') == 1
 
-        # How rare the bytes of a needle are in the strings (a guess), in bits:
-        # twice for a literal, which a search finds faster.
+        # How rare the bytes of a needle of the kind `kind`, of the `size` sets
+        # of `sets` from `first`, are in the strings (a guess), in bits: twice
+        # for a literal, which a search finds faster.
         #
-        #: (Needle needle) -> u64
-        def value_of(needle)
+        #: (needle_kind kind, Array[byte_set] sets, usize first, usize size) -> u64
+        def value_of(kind, sets, first, size)
           value = 0 #: u64
-          needle.sets.each { value += value_of_set(it) }
-          needle.kind == :literal ? 2 * value : value
+          size.times { value += value_of_set(sets[first + it]) }
+          kind == :literal ? 2 * value : value
         end
 
         # How rare the bytes of a set are (a guess), in bits: 4 and more for a
@@ -1165,7 +1253,8 @@ module Naraku
             penalty = 2 * log2(literals.size)
             return nil if weakest <= penalty
 
-            order = compare_ratios(weakest - penalty, 1, value_of(best), spread(best))
+            order = compare_ratios(weakest - penalty, 1, value_of(best.kind, best.sets, 0, best.sets.size),
+                                   spread(best.min, best.max))
             return nil if order <= 0
           end
           return nil if literals.all? { it.size == 1 } && few_first_bytes?

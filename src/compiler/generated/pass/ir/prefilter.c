@@ -4,19 +4,20 @@
 #include <naraku/internal/compiler.h>
 
 static bool ink_prefilter_byte_sets_ascii_compatible(ink_prefilter_byte_sets_t* self);
-static nk_error_t ink_prefilter_byte_sets_of_bytes(
+static nk_error_t ink_prefilter_byte_sets_append_bytes(
   ink_compiler_t* compiler,
+  ink_first_bytes_byte_set_array_t* sets,
   ink_u8_array_t* bytes,
-  size_t max,
-  ink_first_bytes_byte_set_array_t** out_result
+  size_t max
 );
-static nk_error_t ink_prefilter_byte_sets_of_fold(
+static nk_error_t ink_prefilter_byte_sets_append_fold(
   ink_compiler_t* compiler,
   ink_prefilter_byte_sets_t* self,
+  ink_first_bytes_byte_set_array_t* sets,
   size_t fold_str,
   size_t fold,
   size_t max,
-  ink_prefilter_known_t* out_result
+  bool* out_result
 );
 static nk_error_t ink_prefilter_byte_sets_fold_variants(
   ink_compiler_t* compiler,
@@ -26,6 +27,12 @@ static nk_error_t ink_prefilter_byte_sets_fold_variants(
   size_t i,
   ink_u8_array_array_t** out_result
 );
+static nk_error_t ink_prefilter_rows_recycle_rows(ink_compiler_t* compiler, ink_prefilter_rows_t* self);
+static nk_error_t ink_prefilter_rows_new_row(
+  ink_compiler_t* compiler,
+  ink_prefilter_rows_t* self,
+  ink_first_bytes_byte_set_array_t** out_result
+);
 static bool ink_prefilter_rows_own_rows(ink_prefilter_rows_t* self, size_t block, ink_lengths_length_t pos);
 static nk_error_t ink_prefilter_rows_scan(
   ink_compiler_t* compiler,
@@ -34,6 +41,8 @@ static nk_error_t ink_prefilter_rows_scan(
   ink_lengths_length_t pos,
   ink_lengths_length_optional_t* out_result
 );
+static nk_error_t
+ink_prefilter_rows_resume_row(ink_compiler_t* compiler, ink_prefilter_rows_t* self, ink_prefilter_rows_frame_t frame);
 static nk_error_t ink_prefilter_rows_scan_op(
   ink_compiler_t* compiler,
   ink_prefilter_rows_t* self,
@@ -109,22 +118,38 @@ static nk_error_t ink_prefilter_reader_best_needle(
   ink_prefilter_reader_t* self,
   ink_prefilter_reader_needle_optional_t* out_result
 );
-static bool ink_prefilter_reader_at_position(ink_prefilter_reader_needle_optional_t needle);
-static bool ink_prefilter_reader_better(
-  ink_prefilter_reader_needle_t a,
-  uint64_t a_value,
-  ink_prefilter_reader_needle_t b,
-  uint64_t b_value
-);
-static uint64_t ink_prefilter_reader_spread(ink_prefilter_reader_needle_t needle);
-static int32_t ink_prefilter_reader_compare_ratios(uint64_t a, uint64_t b, uint64_t c, uint64_t d);
-static nk_error_t ink_prefilter_reader_needles_of(
+static nk_error_t
+ink_prefilter_reader_consider_row(ink_compiler_t* compiler, ink_prefilter_reader_t* self, ink_prefilter_rows_row_t row);
+static nk_error_t ink_prefilter_reader_consider(
   ink_compiler_t* compiler,
-  ink_prefilter_rows_row_t row,
-  ink_prefilter_reader_needle_array_t** out_result
+  ink_prefilter_reader_t* self,
+  ink_prefilter_reader_needle_kind_t kind,
+  ink_first_bytes_byte_set_array_t* sets,
+  size_t first,
+  size_t size,
+  size_t min,
+  size_t max
 );
+static bool ink_prefilter_reader_at_position(ink_prefilter_reader_needle_optional_t needle);
+static bool ink_prefilter_reader_zero_distance(size_t min, size_t max);
+static bool ink_prefilter_reader_better(
+  uint64_t value,
+  size_t size,
+  size_t min,
+  size_t max,
+  ink_prefilter_reader_needle_t best,
+  uint64_t best_value
+);
+static uint64_t ink_prefilter_reader_spread(size_t min, size_t max);
+static int32_t ink_prefilter_reader_compare_ratios(uint64_t a, uint64_t b, uint64_t c, uint64_t d);
 static bool ink_prefilter_reader_single(ink_first_bytes_byte_set_t set);
-static uint64_t ink_prefilter_reader_value_of(ink_prefilter_reader_t* self, ink_prefilter_reader_needle_t needle);
+static uint64_t ink_prefilter_reader_value_of(
+  ink_prefilter_reader_t* self,
+  ink_prefilter_reader_needle_kind_t kind,
+  ink_first_bytes_byte_set_array_t* sets,
+  size_t first,
+  size_t size
+);
 static uint64_t ink_prefilter_reader_value_of_set(ink_prefilter_reader_t* self, ink_first_bytes_byte_set_t set);
 static uint64_t ink_prefilter_reader_log2(size_t n);
 static nk_error_t ink_prefilter_reader_needle_fields(
@@ -314,56 +339,76 @@ nk_error_t ink_prefilter_byte_sets_of(
   ink_prefilter_known_t* out_result
 ) {
   nk_error_t err;
+  ink_first_bytes_byte_set_array_t* sets;
+  err = ink_first_bytes_byte_set_array_new(compiler, &sets);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  bool all;
+  err = ink_prefilter_byte_sets_append(compiler, self, sets, op, max, &all);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_result = (ink_prefilter_known_t){.sets = sets, .all = all};
+  return NK_SUCCESS;
+}
+
+nk_error_t ink_prefilter_byte_sets_append(
+  ink_compiler_t* compiler,
+  ink_prefilter_byte_sets_t* self,
+  ink_first_bytes_byte_set_array_t* sets,
+  ink_ir_op_t op,
+  size_t max,
+  bool* out_result
+) {
+  nk_error_t err;
   switch (op.tag) {
     case INK_IR_OP_STR:
     {
       ink_u8_array_t* bytes = self->ir->strs->items[op.as.str.str];
-      ink_first_bytes_byte_set_array_t* of_bytes;
-      err = ink_prefilter_byte_sets_of_bytes(compiler, bytes, max, &of_bytes);
+      err = ink_prefilter_byte_sets_append_bytes(compiler, sets, bytes, max);
       if (err != NK_SUCCESS) {
         return err;
       }
-      *out_result = (ink_prefilter_known_t){.sets = of_bytes, .all = bytes->len <= max};
+      *out_result = bytes->len <= max;
       return NK_SUCCESS;
     }
     case INK_IR_OP_CHAR_SET:
     {
-      ink_first_bytes_byte_set_array_t* sets;
-      err = ink_prefilter_byte_sets_of_set(compiler, self, op.as.char_set.set, &sets);
+      size_t first = sets->len;
+      err = ink_prefilter_byte_sets_append_set(compiler, self, sets, op.as.char_set.set);
       if (err != NK_SUCCESS) {
         return err;
       }
-      if (sets->len > max) {
-        ink_first_bytes_byte_set_array_t* part;
-        err = ink_first_bytes_byte_set_array_slice(compiler, sets, 0, max, &part);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
-        *out_result = (ink_prefilter_known_t){.sets = part, .all = false};
+      INK_ASSERT(sets->len >= first);
+      if (sets->len - first <= max) {
+        *out_result = sets->len != first;
         return NK_SUCCESS;
       }
-      *out_result = (ink_prefilter_known_t){.sets = sets, .all = sets->len != 0};
+      for (;;) {
+        INK_ASSERT(sets->len >= first);
+        if (sets->len - first <= max) {
+          break;
+        }
+        INK_ASSERT(sets->len > 0);
+        sets->len--;
+      }
+      *out_result = false;
       return NK_SUCCESS;
     }
     case INK_IR_OP_STR_FOLD:
-      return ink_prefilter_byte_sets_of_fold(
+      return ink_prefilter_byte_sets_append_fold(
         compiler,
         self,
+        sets,
         op.as.str_fold.fold_str,
         op.as.str_fold.fold,
         max,
         out_result
       );
     default:
-    {
-      ink_first_bytes_byte_set_array_t* array;
-      err = ink_first_bytes_byte_set_array_new(compiler, &array);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
-      *out_result = (ink_prefilter_known_t){.sets = array, .all = false};
+      *out_result = false;
       return NK_SUCCESS;
-    }
   }
 }
 
@@ -374,9 +419,29 @@ nk_error_t ink_prefilter_byte_sets_of_set(
   ink_first_bytes_byte_set_array_t** out_result
 ) {
   nk_error_t err;
+  ink_first_bytes_byte_set_array_t* sets;
+  err = ink_first_bytes_byte_set_array_new(compiler, &sets);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_prefilter_byte_sets_append_set(compiler, self, sets, set);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_result = sets;
+  return NK_SUCCESS;
+}
+
+nk_error_t ink_prefilter_byte_sets_append_set(
+  ink_compiler_t* compiler,
+  ink_prefilter_byte_sets_t* self,
+  ink_first_bytes_byte_set_array_t* sets,
+  size_t set
+) {
+  nk_error_t err;
   ink_code_range_array_t* ranges = self->ir->sets->items[set];
   if (ranges->len == 0 || ranges->items[0].first == 0) {
-    return ink_first_bytes_byte_set_array_new(compiler, out_result);
+    return NK_SUCCESS;
   }
   if (ranges->len == 1 && ranges->items[0].first == ranges->items[0].last) {
     ink_u8_array_t* char_;
@@ -384,10 +449,14 @@ nk_error_t ink_prefilter_byte_sets_of_set(
     if (err != NK_SUCCESS) {
       return err;
     }
-    return ink_prefilter_byte_sets_of_bytes(compiler, char_, char_->len, out_result);
+    err = ink_prefilter_byte_sets_append_bytes(compiler, sets, char_, char_->len);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    return NK_SUCCESS;
   }
   if (!(ink_prefilter_byte_sets_ascii_compatible(self) && ranges->items[ranges->len - 1].last <= 0x7F)) {
-    return ink_first_bytes_byte_set_array_new(compiler, out_result);
+    return NK_SUCCESS;
   }
   ink_first_bytes_byte_set_t bytes = (ink_first_bytes_byte_set_t){{0}};
   for (size_t i = 0; i < ranges->len; i++) {
@@ -400,11 +469,7 @@ nk_error_t ink_prefilter_byte_sets_of_set(
       code += 1;
     }
   }
-  err = ink_first_bytes_byte_set_array_new(compiler, out_result);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = ink_first_bytes_byte_set_array_push(compiler, *out_result, bytes);
+  err = ink_first_bytes_byte_set_array_push(compiler, sets, bytes);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -445,52 +510,44 @@ static bool ink_prefilter_byte_sets_ascii_compatible(ink_prefilter_byte_sets_t* 
 }
 
 /**
- * The set of each byte of the first `max` bytes of the bytes at most.
+ * Adds the set of each byte of the first `max` bytes of the bytes at
+ * most to `sets`.
  */
-static nk_error_t ink_prefilter_byte_sets_of_bytes(
+static nk_error_t ink_prefilter_byte_sets_append_bytes(
   ink_compiler_t* compiler,
+  ink_first_bytes_byte_set_array_t* sets,
   ink_u8_array_t* bytes,
-  size_t max,
-  ink_first_bytes_byte_set_array_t** out_result
+  size_t max
 ) {
   nk_error_t err;
-  ink_first_bytes_byte_set_array_t* sets;
-  err = ink_first_bytes_byte_set_array_new(compiler, &sets);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
   for (size_t item = 0, count = ink_min_usize(bytes->len, max); item < count; item++) {
     err = ink_first_bytes_byte_set_array_push(compiler, sets, ink_first_bytes_byte_set_bit(bytes->items[item]));
     if (err != NK_SUCCESS) {
       return err;
     }
   }
-  *out_result = sets;
   return NK_SUCCESS;
 }
 
 /**
- * The sets of the bytes of the characters that the string after the
- * case folding `fold_str` by the case folding `fold` (of the IR)
- * reads, while the characters that fold to each of its codes are of
- * the same length, and none folds to codes from it on, more than one,
- * the first `max` of them at most; and whether they are those of all
- * the codes.
+ * Adds the sets of the bytes of the characters that the string after
+ * the case folding `fold_str` by the case folding `fold` (of the IR)
+ * reads to `sets`, while the characters that fold to each of its codes
+ * are of the same length, and none folds to codes from it on, more
+ * than one, the first `max` of them at most; and returns whether they
+ * are those of all the codes.
  */
-static nk_error_t ink_prefilter_byte_sets_of_fold(
+static nk_error_t ink_prefilter_byte_sets_append_fold(
   ink_compiler_t* compiler,
   ink_prefilter_byte_sets_t* self,
+  ink_first_bytes_byte_set_array_t* sets,
   size_t fold_str,
   size_t fold,
   size_t max,
-  ink_prefilter_known_t* out_result
+  bool* out_result
 ) {
   nk_error_t err;
-  ink_first_bytes_byte_set_array_t* sets;
-  err = ink_first_bytes_byte_set_array_new(compiler, &sets);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  size_t first = sets->len;
   for (size_t i = 0, count = self->ir->fold_strs->items[fold_str]->len; i < count; i++) {
     ink_u8_array_array_t* encoded;
     err = ink_prefilter_byte_sets_fold_variants(compiler, self, fold_str, fold, i, &encoded);
@@ -498,12 +555,13 @@ static nk_error_t ink_prefilter_byte_sets_of_fold(
       return err;
     }
     if (encoded->len == 0) {
-      *out_result = (ink_prefilter_known_t){.sets = sets, .all = false};
+      *out_result = false;
       return NK_SUCCESS;
     }
     for (size_t j = 0, count_2 = encoded->items[0]->len; j < count_2; j++) {
-      if (sets->len == max) {
-        *out_result = (ink_prefilter_known_t){.sets = sets, .all = false};
+      INK_ASSERT(sets->len >= first);
+      if (sets->len - first == max) {
+        *out_result = false;
         return NK_SUCCESS;
       }
       ink_first_bytes_byte_set_t set = (ink_first_bytes_byte_set_t){{0}};
@@ -517,7 +575,7 @@ static nk_error_t ink_prefilter_byte_sets_of_fold(
       }
     }
   }
-  *out_result = (ink_prefilter_known_t){.sets = sets, .all = true};
+  *out_result = true;
   return NK_SUCCESS;
 }
 
@@ -623,6 +681,25 @@ nk_error_t ink_prefilter_rows_init(
   }
   self->row_pos = (ink_lengths_length_t){.min = 0, .max = 0};
   self->full = false;
+  // The arrays of the rows that `of` gave before, emptied: the rows of
+  // each block are made in them, so that the scans of all the blocks
+  // take the space of the rows of one, not of all.
+  err = ink_first_bytes_byte_set_array_array_new(compiler, &self->spare);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  // The scans that wait for the ends of the positive lookaheads
+  // (`scan`), and the number of the scan of `of` that read each block
+  // last (`@scans` is that of the last).
+  err = ink_prefilter_rows_frame_array_new(compiler, &self->frames);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_usize_array_new_filled(compiler, ir->blocks->len, 0, &self->scanned);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  self->scans = 0;
   return NK_SUCCESS;
 }
 
@@ -633,7 +710,7 @@ nk_error_t ink_prefilter_rows_of(
   ink_prefilter_rows_row_array_t** out_result
 ) {
   nk_error_t err;
-  err = ink_prefilter_rows_row_array_new(compiler, &self->rows);
+  err = ink_prefilter_rows_recycle_rows(compiler, self);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -648,25 +725,15 @@ nk_error_t ink_prefilter_rows_of(
   }
   ink_lengths_length_optional_t pos =
     (ink_lengths_length_optional_t){.present = true, .value = (ink_lengths_length_t){.min = min, .max = max}};
-  err = ink_first_bytes_byte_set_array_new(compiler, &self->row);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  ink_usize_set_t* seen;
-  err = ink_usize_set_new(compiler, &seen);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  INK_ASSERT(self->scans <= SIZE_MAX - 1);
+  self->scans += 1;
   INK_ASSERT(block != SIZE_MAX);
   size_t current = block;
-  while (current != SIZE_MAX && !ink_usize_set_include(seen, current) && pos.present) {
+  while (current != SIZE_MAX && self->scanned->items[current] != self->scans && pos.present) {
     if (current != block && self->row->len == 0 && ink_prefilter_rows_own_rows(self, current, pos.value)) {
       break;
     }
-    err = ink_usize_set_add(compiler, seen, current);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    self->scanned->items[current] = self->scans;
     err = ink_prefilter_rows_scan(compiler, self, self->ir->blocks->items[current].ops, pos.value, &pos);
     if (err != NK_SUCCESS) {
       return err;
@@ -678,6 +745,46 @@ nk_error_t ink_prefilter_rows_of(
     return err;
   }
   *out_result = self->rows;
+  return NK_SUCCESS;
+}
+
+/**
+ * Empties the rows that `of` gave before, with their arrays kept for
+ * the next rows.
+ */
+static nk_error_t ink_prefilter_rows_recycle_rows(ink_compiler_t* compiler, ink_prefilter_rows_t* self) {
+  nk_error_t err;
+  while (self->rows->len != 0) {
+    ink_first_bytes_byte_set_array_t* sets = self->rows->items[self->rows->len - 1].sets;
+    while (sets->len != 0) {
+      INK_ASSERT(sets->len > 0);
+      sets->len--;
+    }
+    err = ink_first_bytes_byte_set_array_array_push(compiler, self->spare, sets);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    INK_ASSERT(self->rows->len > 0);
+    self->rows->len--;
+  }
+  return NK_SUCCESS;
+}
+
+/**
+ * An empty array for a row.
+ */
+static nk_error_t ink_prefilter_rows_new_row(
+  ink_compiler_t* compiler,
+  ink_prefilter_rows_t* self,
+  ink_first_bytes_byte_set_array_t** out_result
+) {
+  if (self->spare->len == 0) {
+    return ink_first_bytes_byte_set_array_new(compiler, out_result);
+  }
+  INK_ASSERT(self->spare->len > 0);
+  ink_first_bytes_byte_set_array_t* last = self->spare->items[self->spare->len - 1];
+  self->spare->len--;
+  *out_result = last;
   return NK_SUCCESS;
 }
 
@@ -730,12 +837,7 @@ static nk_error_t ink_prefilter_rows_scan(
   ink_lengths_length_optional_t* out_result
 ) {
   nk_error_t err;
-  ink_prefilter_rows_frame_t frame = (ink_prefilter_rows_frame_t){0};
-  ink_prefilter_rows_frame_array_t* frames;
-  err = ink_prefilter_rows_frame_array_new(compiler, &frames);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  ink_prefilter_rows_frame_array_t* frames = self->frames;
   size_t i = 0;
   size_t stop = ops->len;
   while (i < stop || frames->len != 0) {
@@ -747,12 +849,14 @@ static nk_error_t ink_prefilter_rows_scan(
       INK_ASSERT(frames->len > 0);
       ink_prefilter_rows_frame_t last = frames->items[frames->len - 1];
       frames->len--;
-      frame = last;
+      ink_prefilter_rows_frame_t frame = last;
       i = frame.resume;
       stop = frame.stop;
       pos = frame.pos;
-      self->row = frame.row;
-      self->row_pos = frame.row_pos;
+      err = ink_prefilter_rows_resume_row(compiler, self, frame);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
       continue;
     }
     ink_ir_op_t op = ops->items[i];
@@ -777,7 +881,7 @@ static nk_error_t ink_prefilter_rows_scan(
         if (err != NK_SUCCESS) {
           return err;
         }
-        err = ink_first_bytes_byte_set_array_new(compiler, &self->row);
+        err = ink_prefilter_rows_new_row(compiler, self, &self->row);
         if (err != NK_SUCCESS) {
           return err;
         }
@@ -799,9 +903,10 @@ static nk_error_t ink_prefilter_rows_scan(
           INK_ASSERT(frames->len > 0);
           ink_prefilter_rows_frame_t last_2 = frames->items[frames->len - 1];
           frames->len--;
-          frame = last_2;
-          self->row = frame.row;
-          self->row_pos = frame.row_pos;
+          err = ink_prefilter_rows_resume_row(compiler, self, last_2);
+          if (err != NK_SUCCESS) {
+            return err;
+          }
           err = ink_prefilter_rows_flush(compiler, self);
           if (err != NK_SUCCESS) {
             return err;
@@ -813,6 +918,22 @@ static nk_error_t ink_prefilter_rows_scan(
     }
   }
   *out_result = (ink_lengths_length_optional_t){.present = true, .value = pos};
+  return NK_SUCCESS;
+}
+
+/**
+ * Goes on with the row of the scan of the frame, after the row of the
+ * lookahead has ended (the array of that is kept for the next rows).
+ */
+static nk_error_t
+ink_prefilter_rows_resume_row(ink_compiler_t* compiler, ink_prefilter_rows_t* self, ink_prefilter_rows_frame_t frame) {
+  nk_error_t err;
+  err = ink_first_bytes_byte_set_array_array_push(compiler, self->spare, self->row);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  self->row = frame.row;
+  self->row_pos = frame.row_pos;
   return NK_SUCCESS;
 }
 
@@ -831,29 +952,21 @@ static nk_error_t ink_prefilter_rows_scan_op(
   nk_error_t err;
   INK_ASSERT(INK_PREFILTER_ROWS_MAX_ROW_LEN >= self->row->len);
   size_t room = INK_PREFILTER_ROWS_MAX_ROW_LEN - self->row->len;
-  ink_prefilter_known_t known;
+  size_t first = self->row->len;
+  bool all;
   INK_ASSERT(room <= SIZE_MAX - 1);
-  err = ink_prefilter_byte_sets_of(compiler, self->byte_sets, op, room + 1, &known);
+  err = ink_prefilter_byte_sets_append(compiler, self->byte_sets, self->row, op, room + 1, &all);
   if (err != NK_SUCCESS) {
     return err;
   }
-  ink_first_bytes_byte_set_array_t* sets = known.sets;
-  bool all = known.all;
-  if (sets->len != 0) {
-    if (self->row->len == 0) {
-      self->row_pos = pos;
-    }
-    for (size_t i = 0; i < sets->len; i++) {
-      ink_first_bytes_byte_set_t item = sets->items[i];
-      if (self->row->len < INK_PREFILTER_ROWS_MAX_ROW_LEN) {
-        err = ink_first_bytes_byte_set_array_push(compiler, self->row, item);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
-      }
-    }
+  INK_ASSERT(self->row->len >= first);
+  size_t added = self->row->len - first;
+  if (first == 0 && added > 0) {
+    self->row_pos = pos;
   }
-  if (sets->len > room) {
+  if (added > room) {
+    INK_ASSERT(self->row->len > 0);
+    self->row->len--;
     err = ink_prefilter_rows_flush(compiler, self);
     if (err != NK_SUCCESS) {
       return err;
@@ -863,8 +976,8 @@ static nk_error_t ink_prefilter_rows_scan_op(
     return NK_SUCCESS;
   }
   if (all) {
-    INK_ASSERT(sets->len != SIZE_MAX);
-    *out_result = ink_prefilter_rows_add(pos, (ink_lengths_length_t){.min = sets->len, .max = sets->len});
+    INK_ASSERT(added != SIZE_MAX);
+    *out_result = ink_prefilter_rows_add(pos, (ink_lengths_length_t){.min = added, .max = added});
     return NK_SUCCESS;
   }
   err = ink_prefilter_rows_flush(compiler, self);
@@ -900,24 +1013,26 @@ static ink_lengths_length_t ink_prefilter_rows_add(ink_lengths_length_t pos, ink
 }
 
 /**
- * Ends the row: a row of the rows, if it has sets.
+ * Ends the row: a row of the rows, if it has sets, and the next in
+ * another array.
  */
 static nk_error_t ink_prefilter_rows_flush(ink_compiler_t* compiler, ink_prefilter_rows_t* self) {
   nk_error_t err;
+  if (self->row->len == 0) {
+    return NK_SUCCESS;
+  }
   ink_lengths_length_t length = self->row_pos;
   size_t min = length.min;
   size_t max = length.max;
-  if (self->row->len != 0) {
-    err = ink_prefilter_rows_row_array_push(
-      compiler,
-      self->rows,
-      (ink_prefilter_rows_row_t){.sets = self->row, .min = min, .max = max}
-    );
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+  err = ink_prefilter_rows_row_array_push(
+    compiler,
+    self->rows,
+    (ink_prefilter_rows_row_t){.sets = self->row, .min = min, .max = max}
+  );
+  if (err != NK_SUCCESS) {
+    return err;
   }
-  err = ink_first_bytes_byte_set_array_new(compiler, &self->row);
+  err = ink_prefilter_rows_new_row(compiler, self, &self->row);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -1377,6 +1492,9 @@ nk_error_t ink_prefilter_reader_init(
   if (err != NK_SUCCESS) {
     return err;
   }
+  // The best needle so far, and its value (`best_needle`).
+  self->best = (ink_prefilter_reader_needle_optional_t){.present = false};
+  self->best_value = 0;
   return NK_SUCCESS;
 }
 
@@ -2217,8 +2335,8 @@ static nk_error_t ink_prefilter_reader_best_needle(
   ink_prefilter_reader_needle_optional_t* out_result
 ) {
   nk_error_t err;
-  ink_prefilter_reader_needle_optional_t best = (ink_prefilter_reader_needle_optional_t){.present = false};
-  uint64_t best_value = 0;
+  self->best = (ink_prefilter_reader_needle_optional_t){.present = false};
+  self->best_value = 0;
   ink_usize_array_t* required_blocks = self->lengths->required_blocks;
   for (size_t i = 0; i < required_blocks->len; i++) {
     size_t block = required_blocks->items[i];
@@ -2228,36 +2346,148 @@ static nk_error_t ink_prefilter_reader_best_needle(
       return err;
     }
     for (size_t j = 0; j < of->len; j++) {
-      ink_prefilter_rows_row_t row = of->items[j];
-      ink_prefilter_reader_needle_array_t* needles_of;
-      err = ink_prefilter_reader_needles_of(compiler, row, &needles_of);
+      ink_prefilter_rows_row_t item = of->items[j];
+      err = ink_prefilter_reader_consider_row(compiler, self, item);
       if (err != NK_SUCCESS) {
         return err;
       }
-      for (size_t k = 0; k < needles_of->len; k++) {
-        ink_prefilter_reader_needle_t needle = needles_of->items[k];
-        uint64_t value = ink_prefilter_reader_value_of(self, needle);
-        if (
-          needle.kind == INK_PREFILTER_READER_NEEDLE_KIND_SETS && needle.sets->len == 1 &&
-          ink_prefilter_reader_at_position((ink_prefilter_reader_needle_optional_t){.present = true, .value = needle})
-        ) {
-          continue;
-        }
-        if (needle.max == SIZE_MAX && value < INK_PREFILTER_READER_MIN_UNBOUNDED_VALUE) {
-          continue;
-        }
-        if (needle.kind == INK_PREFILTER_READER_NEEDLE_KIND_SETS && value < INK_PREFILTER_READER_MIN_SETS_VALUE) {
-          continue;
-        }
-        if (!(!best.present || ink_prefilter_reader_better(needle, value, best.value, best_value))) {
-          continue;
-        }
-        best = (ink_prefilter_reader_needle_optional_t){.present = true, .value = needle};
-        best_value = value;
-      }
     }
   }
-  *out_result = best;
+  *out_result = self->best;
+  return NK_SUCCESS;
+}
+
+/**
+ * Takes the best of the needles of a row (`consider`): the row (its
+ * first `MAX_SETS` sets, if they are not all of one byte), and its rows
+ * of single bytes.
+ */
+static nk_error_t ink_prefilter_reader_consider_row(
+  ink_compiler_t* compiler,
+  ink_prefilter_reader_t* self,
+  ink_prefilter_rows_row_t row
+) {
+  nk_error_t err;
+  ink_first_bytes_byte_set_array_t* sets = row.sets;
+  size_t min = row.min;
+  size_t max = row.max;
+  bool all = true;
+  for (size_t k = 0; k < sets->len; k++) {
+    ink_first_bytes_byte_set_t item = sets->items[k];
+    if (!ink_prefilter_reader_single(item)) {
+      all = false;
+      break;
+    }
+  }
+  if (all) {
+    err = ink_prefilter_reader_consider(
+      compiler,
+      self,
+      INK_PREFILTER_READER_NEEDLE_KIND_LITERAL,
+      sets,
+      0,
+      sets->len,
+      min,
+      max
+    );
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    return NK_SUCCESS;
+  }
+  err = ink_prefilter_reader_consider(
+    compiler,
+    self,
+    INK_PREFILTER_READER_NEEDLE_KIND_SETS,
+    sets,
+    0,
+    ink_min_usize(sets->len, INK_PREFILTER_READER_MAX_SETS),
+    min,
+    max
+  );
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  size_t i = 0;
+  while (i < sets->len) {
+    size_t j = i;
+    while (j < sets->len && ink_prefilter_reader_single(sets->items[j])) {
+      INK_ASSERT(j <= SIZE_MAX - 1);
+      j += 1;
+    }
+    if (j > i) {
+      INK_ASSERT(j >= i);
+      INK_ASSERT(min <= SIZE_MAX - i);
+      size_t value;
+      if (max == SIZE_MAX) {
+        value = SIZE_MAX;
+      } else {
+        INK_ASSERT(max <= SIZE_MAX - i);
+        INK_ASSERT(max + i != SIZE_MAX);
+        value = max + i;
+      }
+      err = ink_prefilter_reader_consider(
+        compiler,
+        self,
+        INK_PREFILTER_READER_NEEDLE_KIND_LITERAL,
+        sets,
+        i,
+        j - i,
+        min + i,
+        value
+      );
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+    }
+    INK_ASSERT(j <= SIZE_MAX - 1);
+    i = j + 1;
+  }
+  return NK_SUCCESS;
+}
+
+/**
+ * Takes the needle of the kind `kind`, of the `size` sets of `sets`
+ * from `first`, at `min` to `max` bytes from the position, as the best
+ * (`@best`, a copy of its sets, as the arrays of the rows are made
+ * again), if it rules out more positions than the best so far
+ * (`better?`).
+ */
+static nk_error_t ink_prefilter_reader_consider(
+  ink_compiler_t* compiler,
+  ink_prefilter_reader_t* self,
+  ink_prefilter_reader_needle_kind_t kind,
+  ink_first_bytes_byte_set_array_t* sets,
+  size_t first,
+  size_t size,
+  size_t min,
+  size_t max
+) {
+  nk_error_t err;
+  uint64_t value = ink_prefilter_reader_value_of(self, kind, sets, first, size);
+  if (kind == INK_PREFILTER_READER_NEEDLE_KIND_SETS && size == 1 && ink_prefilter_reader_zero_distance(min, max)) {
+    return NK_SUCCESS;
+  }
+  if (max == SIZE_MAX && value < INK_PREFILTER_READER_MIN_UNBOUNDED_VALUE) {
+    return NK_SUCCESS;
+  }
+  if (kind == INK_PREFILTER_READER_NEEDLE_KIND_SETS && value < INK_PREFILTER_READER_MIN_SETS_VALUE) {
+    return NK_SUCCESS;
+  }
+  ink_prefilter_reader_needle_optional_t best = self->best;
+  if (!(!best.present || ink_prefilter_reader_better(value, size, min, max, best.value, self->best_value))) {
+    return NK_SUCCESS;
+  }
+  ink_first_bytes_byte_set_array_t* part;
+  err = ink_first_bytes_byte_set_array_slice(compiler, sets, first, size, &part);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  self->best = (ink_prefilter_reader_needle_optional_t){
+    .present = true,
+    .value = (ink_prefilter_reader_needle_t){.kind = kind, .sets = part, .min = min, .max = max}
+  };
+  self->best_value = value;
   return NK_SUCCESS;
 }
 
@@ -2268,50 +2498,58 @@ static bool ink_prefilter_reader_at_position(ink_prefilter_reader_needle_optiona
   if (!needle.present) {
     return false;
   }
-  size_t max = needle.value.max;
-  return needle.value.min == 0 && max != SIZE_MAX && max == 0;
+  return ink_prefilter_reader_zero_distance(needle.value.min, needle.value.max);
 }
 
 /**
- * Whether the needle `a` of the value `a_value` rules out more positions
- * than the needle `b` of the value `b_value`: its value divided by the
+ * Whether the distances from `min` to `max` are only 0.
+ */
+static bool ink_prefilter_reader_zero_distance(size_t min, size_t max) {
+  return min == 0 && max != SIZE_MAX && max == 0;
+}
+
+/**
+ * Whether a needle of the value `value`, of `size` sets at `min` to
+ * `max` bytes from the position, rules out more positions than the
+ * needle `best` of the value `best_value`: its value divided by the
  * number of the distances from the position to it (`spread`), compared
  * exactly; then whether it is as many and nearer to the position, or
  * as near and of more sets.
  */
 static bool ink_prefilter_reader_better(
-  ink_prefilter_reader_needle_t a,
-  uint64_t a_value,
-  ink_prefilter_reader_needle_t b,
-  uint64_t b_value
+  uint64_t value,
+  size_t size,
+  size_t min,
+  size_t max,
+  ink_prefilter_reader_needle_t best,
+  uint64_t best_value
 ) {
   int32_t order = ink_prefilter_reader_compare_ratios(
-    a_value,
-    ink_prefilter_reader_spread(a),
-    b_value,
-    ink_prefilter_reader_spread(b)
+    value,
+    ink_prefilter_reader_spread(min, max),
+    best_value,
+    ink_prefilter_reader_spread(best.min, best.max)
   );
   if (!(order == 0)) {
     return order > 0;
   }
-  if (a.min != b.min) {
-    return a.min < b.min;
+  if (min != best.min) {
+    return min < best.min;
   }
-  return a.sets->len > b.sets->len;
+  return size > best.sets->len;
 }
 
 /**
- * The number of the distances from the position to the needle (20 if
- * they are not bounded, a guess).
+ * The number of the distances from `min` to `max` bytes from the
+ * position (20 if they are not bounded, a guess).
  */
-static uint64_t ink_prefilter_reader_spread(ink_prefilter_reader_needle_t needle) {
-  size_t max = needle.max;
+static uint64_t ink_prefilter_reader_spread(size_t min, size_t max) {
   uint64_t value;
   if (max == SIZE_MAX) {
     value = 20;
   } else {
-    INK_ASSERT(max >= needle.min);
-    value = max - needle.min + 1;
+    INK_ASSERT(max >= min);
+    value = max - min + 1;
   }
   return value;
 }
@@ -2350,121 +2588,30 @@ static int32_t ink_prefilter_reader_compare_ratios(uint64_t a, uint64_t b, uint6
   return q < s ? -1 : 1;
 }
 
-/**
- * The needles of a row: the row (its first `MAX_SETS` sets, if they are
- * not all of one byte), and its rows of single bytes.
- */
-static nk_error_t ink_prefilter_reader_needles_of(
-  ink_compiler_t* compiler,
-  ink_prefilter_rows_row_t row,
-  ink_prefilter_reader_needle_array_t** out_result
-) {
-  nk_error_t err;
-  ink_first_bytes_byte_set_array_t* sets = row.sets;
-  size_t min = row.min;
-  size_t max = row.max;
-  bool all = true;
-  for (size_t k = 0; k < sets->len; k++) {
-    ink_first_bytes_byte_set_t item = sets->items[k];
-    if (!ink_prefilter_reader_single(item)) {
-      all = false;
-      break;
-    }
-  }
-  if (all) {
-    err = ink_prefilter_reader_needle_array_new(compiler, out_result);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    err = ink_prefilter_reader_needle_array_push(
-      compiler,
-      *out_result,
-      (
-        ink_prefilter_reader_needle_t
-      ){.kind = INK_PREFILTER_READER_NEEDLE_KIND_LITERAL, .sets = sets, .min = min, .max = max}
-    );
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    return NK_SUCCESS;
-  }
-  ink_prefilter_reader_needle_array_t* needles;
-  err = ink_prefilter_reader_needle_array_new(compiler, &needles);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  ink_first_bytes_byte_set_array_t* part;
-  err = ink_first_bytes_byte_set_array_slice(compiler, sets, 0, INK_PREFILTER_READER_MAX_SETS, &part);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = ink_prefilter_reader_needle_array_push(
-    compiler,
-    needles,
-    (ink_prefilter_reader_needle_t){.kind = INK_PREFILTER_READER_NEEDLE_KIND_SETS, .sets = part, .min = min, .max = max}
-  );
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  size_t i = 0;
-  while (i < sets->len) {
-    size_t j = i;
-    while (j < sets->len && ink_prefilter_reader_single(sets->items[j])) {
-      INK_ASSERT(j <= SIZE_MAX - 1);
-      j += 1;
-    }
-    if (j > i) {
-      ink_first_bytes_byte_set_array_t* part_2;
-      INK_ASSERT(j >= i);
-      err = ink_first_bytes_byte_set_array_slice(compiler, sets, i, j - i, &part_2);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
-      INK_ASSERT(min <= SIZE_MAX - i);
-      size_t value;
-      if (max == SIZE_MAX) {
-        value = SIZE_MAX;
-      } else {
-        INK_ASSERT(max <= SIZE_MAX - i);
-        INK_ASSERT(max + i != SIZE_MAX);
-        value = max + i;
-      }
-      err = ink_prefilter_reader_needle_array_push(
-        compiler,
-        needles,
-        (
-          ink_prefilter_reader_needle_t
-        ){.kind = INK_PREFILTER_READER_NEEDLE_KIND_LITERAL, .sets = part_2, .min = min + i, .max = value}
-      );
-      if (err != NK_SUCCESS) {
-        return err;
-      }
-    }
-    INK_ASSERT(j <= SIZE_MAX - 1);
-    i = j + 1;
-  }
-  *out_result = needles;
-  return NK_SUCCESS;
-}
-
 static bool ink_prefilter_reader_single(ink_first_bytes_byte_set_t set) {
   return ink_first_bytes_byte_set_count(set) == 1;
 }
 
 /**
- * How rare the bytes of a needle are in the strings (a guess), in bits:
- * twice for a literal, which a search finds faster.
+ * How rare the bytes of a needle of the kind `kind`, of the `size` sets
+ * of `sets` from `first`, are in the strings (a guess), in bits: twice
+ * for a literal, which a search finds faster.
  */
-static uint64_t ink_prefilter_reader_value_of(ink_prefilter_reader_t* self, ink_prefilter_reader_needle_t needle) {
+static uint64_t ink_prefilter_reader_value_of(
+  ink_prefilter_reader_t* self,
+  ink_prefilter_reader_needle_kind_t kind,
+  ink_first_bytes_byte_set_array_t* sets,
+  size_t first,
+  size_t size
+) {
   uint64_t value = 0;
-  ink_first_bytes_byte_set_array_t* sets = needle.sets;
-  for (size_t i = 0; i < sets->len; i++) {
-    ink_first_bytes_byte_set_t item = sets->items[i];
-    INK_ASSERT(value <= UINT64_MAX - ink_prefilter_reader_value_of_set(self, item));
-    value += ink_prefilter_reader_value_of_set(self, item);
+  for (size_t item = 0; item < size; item++) {
+    INK_ASSERT(first <= SIZE_MAX - item);
+    INK_ASSERT(value <= UINT64_MAX - ink_prefilter_reader_value_of_set(self, sets->items[first + item]));
+    value += ink_prefilter_reader_value_of_set(self, sets->items[first + item]);
   }
   uint64_t value_2;
-  if (needle.kind == INK_PREFILTER_READER_NEEDLE_KIND_LITERAL) {
+  if (kind == INK_PREFILTER_READER_NEEDLE_KIND_LITERAL) {
     INK_ASSERT(value <= UINT64_MAX / 2);
     value_2 = 2 * value;
   } else {
@@ -2768,8 +2915,8 @@ static nk_error_t ink_prefilter_reader_literals_of(
     int32_t order = ink_prefilter_reader_compare_ratios(
       weakest - penalty,
       1,
-      ink_prefilter_reader_value_of(self, best.value),
-      ink_prefilter_reader_spread(best.value)
+      ink_prefilter_reader_value_of(self, best.value.kind, best.value.sets, 0, best.value.sets->len),
+      ink_prefilter_reader_spread(best.value.min, best.value.max)
     );
     if (order <= 0) {
       *out_result = NULL;
