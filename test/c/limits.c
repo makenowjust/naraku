@@ -147,8 +147,7 @@ static nk_error_t parse_from(const char* pattern, uintptr_t stack_base, size_t l
 static void test_stack_base(const void* arg) {
   (void)arg;
   enum { LIMIT = 64 * 1024, FAR = 1024 * 1024 };
-  volatile char host = 0;
-  uintptr_t here = (uintptr_t)&host;
+  uintptr_t here = ink_stack_address();
   const char* pattern = "(((a)))";
   for (int light = 0; light < 2; light++) {
     CHECK_EQ(parse_from(pattern, 0, LIMIT, light), NK_SUCCESS, "from where parsing begins (light: %d)", light);
