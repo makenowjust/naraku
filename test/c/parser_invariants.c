@@ -683,9 +683,36 @@ static void test_names_of_strings_need_switches(const void* arg) {
   }
 }
 
+static void test_longest_names(const void* arg) {
+  (void)arg;
+  static const struct {
+    const char* head;
+    const char* tail;
+    nk_error_t error;
+  } NAMES[] = {
+    {"\\p{L", "u}", NK_ERR_INVALID_CHAR_PROP_NAME_IN_PATTERN},
+    {"\\N{LATIN SMALL LETTER", "A}", NK_ERR_INVALID_CHAR_NAME_IN_PATTERN},
+  };
+  for (size_t i = 0; i < sizeof(NAMES) / sizeof(NAMES[0]); i++) {
+    size_t head_len = strlen(NAMES[i].head);
+    size_t tail_len = strlen(NAMES[i].tail);
+    size_t padding = 256 - (head_len - 3) - (tail_len - 1);
+    for (size_t extra = 0; extra <= 1; extra++) {
+      char pattern[300];
+      memcpy(pattern, NAMES[i].head, head_len);
+      memset(pattern + head_len, '_', padding + extra);
+      memcpy(pattern + head_len + padding + extra, NAMES[i].tail, tail_len + 1);
+      nk_error_t expected = extra == 0 ? NK_SUCCESS : NAMES[i].error;
+      nk_error_t err = parse_and_look_up_name(pattern);
+      CHECK(err == expected, "%s: %d (expected %d)", pattern, (int)err, (int)expected);
+    }
+  }
+}
+
 void parser_invariants_register(test_add_fn_t add) {
   add("parser/random_patterns", test_random_patterns, NULL);
   add("parser/light_parser", test_light_parser, NULL);
   add("parser/strict_char_prop_ascii", test_strict_char_prop_ascii, NULL);
   add("parser/names_of_strings_need_switches", test_names_of_strings_need_switches, NULL);
+  add("parser/longest_names", test_longest_names, NULL);
 }

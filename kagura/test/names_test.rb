@@ -43,6 +43,15 @@ class KaguraNamesTest < Minitest::Test
     assert_compile_error 'invalid character property name (at span 4...13)', '[\p{No\x53uch}]'
   end
 
+  def test_longest_names
+    [['\p{L', 'u}', 'A', 'invalid character property name'],
+     ['\N{LATIN SMALL LETTER', 'A}', 'a', 'invalid character name']].each do |head, tail, string, message|
+      padding = 256 - (head.size - 3) - (tail.size - 1)
+      assert_search [[0, 1]], "#{head}#{'_' * padding}#{tail}", string
+      assert_compile_error "#{message} (at span 3...260)", "#{head}#{'_' * (padding + 1)}#{tail}"
+    end
+  end
+
   def test_string_prop_needs_switches
     assert_compile_error 'strings without (*string_escapes) (at span 3...12)', '\p{RGI_Emoji}'
     assert_compile_error 'strings without (*string_escapes) (at span 16...25)', '(*class_sets)\p{RGI_Emoji}'
