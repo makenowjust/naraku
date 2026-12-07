@@ -566,20 +566,22 @@ parse_char_prop_with(const nk_encoding_t* enc, const char* pattern, bool consist
     if (err == NK_SUCCESS) {
       err = nk_parser_postprocess(&parser, node);
     }
-    if (err == NK_SUCCESS && node != NULL && node->base.type == NK_NODE_TYPE_CONCAT) {
-      node = node->concat.children[node->concat.children_len - 1];
+    if (err == NK_SUCCESS && node != NULL && node->type == NK_NODE_TYPE_CONCAT) {
+      const nk_concat_node_t* concat = (const nk_concat_node_t*)node;
+      node = concat->children[concat->children_len - 1];
     }
     if (err == NK_SUCCESS) {
-      if (node == NULL || node->base.type != NK_NODE_TYPE_CHAR_PROP) {
+      if (node == NULL || node->type != NK_NODE_TYPE_CHAR_PROP) {
         err = NK_ERR_PARSER_BUG;
       } else {
+        const nk_char_prop_node_t* char_prop = (const nk_char_prop_node_t*)node;
         nk_prop_name_t prop;
         err = ink_lookup_prop_name(
           enc,
-          node->char_prop.char_settings.charset_mode,
-          node->char_prop.class_sets,
-          node->char_prop.string_escapes,
-          &node->char_prop.name_buf,
+          char_prop->char_settings.charset_mode,
+          char_prop->class_sets,
+          char_prop->string_escapes,
+          &char_prop->name_buf,
           &prop
         );
         if (err == NK_SUCCESS) {
@@ -669,29 +671,32 @@ static nk_error_t parse_and_look_up_name(const char* pattern) {
   if (err == NK_SUCCESS) {
     nk_node_t* node = NULL;
     err = nk_parser_parse(&parser, &node);
-    if (err == NK_SUCCESS && node != NULL && node->base.type == NK_NODE_TYPE_CONCAT) {
-      node = node->concat.children[node->concat.children_len - 1];
+    if (err == NK_SUCCESS && node != NULL && node->type == NK_NODE_TYPE_CONCAT) {
+      const nk_concat_node_t* concat = (const nk_concat_node_t*)node;
+      node = concat->children[concat->children_len - 1];
     }
-    while (err == NK_SUCCESS && node != NULL && node->base.type == NK_NODE_TYPE_GROUP) {
-      node = node->group.child;
+    while (err == NK_SUCCESS && node != NULL && node->type == NK_NODE_TYPE_GROUP) {
+      node = ((const nk_group_node_t*)node)->child;
     }
-    if (err == NK_SUCCESS && node != NULL && node->base.type == NK_NODE_TYPE_CHAR_PROP) {
+    if (err == NK_SUCCESS && node != NULL && node->type == NK_NODE_TYPE_CHAR_PROP) {
+      const nk_char_prop_node_t* char_prop = (const nk_char_prop_node_t*)node;
       nk_prop_name_t prop;
       err = ink_lookup_prop_name(
         enc,
-        node->char_prop.char_settings.charset_mode,
-        node->char_prop.class_sets,
-        node->char_prop.string_escapes,
-        &node->char_prop.name_buf,
+        char_prop->char_settings.charset_mode,
+        char_prop->class_sets,
+        char_prop->string_escapes,
+        &char_prop->name_buf,
         &prop
       );
-    } else if (err == NK_SUCCESS && node != NULL && node->base.type == NK_NODE_TYPE_CHAR_NAME) {
+    } else if (err == NK_SUCCESS && node != NULL && node->type == NK_NODE_TYPE_CHAR_NAME) {
+      const nk_char_name_node_t* char_name_node = (const nk_char_name_node_t*)node;
       nk_char_name_t char_name;
       err = ink_lookup_char_name(
         enc,
-        node->char_name.char_settings.charset_mode,
-        node->char_name.string_escapes,
-        &node->char_name.name.name_buf,
+        char_name_node->char_settings.charset_mode,
+        char_name_node->string_escapes,
+        &char_name_node->name.name_buf,
         &char_name
       );
     } else if (err == NK_SUCCESS) {

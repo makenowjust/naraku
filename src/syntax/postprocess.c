@@ -6,15 +6,15 @@
 #include <string.h>
 
 static inline void set_error_span_from_node(nk_parser_t* parser, nk_node_t* node) {
-  parser->error_bytes = parser->pattern_bytes_begin + node->base.span_offset;
-  parser->error_bytes_end = parser->error_bytes + node->base.span_length;
+  parser->error_bytes = parser->pattern_bytes_begin + node->span_offset;
+  parser->error_bytes_end = parser->error_bytes + node->span_length;
 }
 
 static nk_error_t set_capture_num_impl(nk_node_t* node, uint32_t* next_capture_num) {
   if (node == NULL) {
     return NK_SUCCESS;
   }
-  switch (node->base.type) {
+  switch (node->type) {
     case NK_NODE_TYPE_UNKNOWN:
     case NK_NODE_TYPE_LITERAL:
     case NK_NODE_TYPE_CHAR_CLASS:
@@ -29,55 +29,65 @@ static nk_error_t set_capture_num_impl(nk_node_t* node, uint32_t* next_capture_n
     case NK_NODE_TYPE_CALL:
       return NK_SUCCESS;
     case NK_NODE_TYPE_ASSERTION:
-      return set_capture_num_impl(node->assertion.child, next_capture_num);
+      return set_capture_num_impl(((nk_assertion_node_t*)node)->child, next_capture_num);
     case NK_NODE_TYPE_QUANTIFIER:
-      return set_capture_num_impl(node->quantifier.child, next_capture_num);
+      return set_capture_num_impl(((nk_quantifier_node_t*)node)->child, next_capture_num);
     case NK_NODE_TYPE_CAPTURE:
     {
-      if (node->capture.has_name) {
-        node->capture.capture_num = *next_capture_num;
+      nk_capture_node_t* capture = (nk_capture_node_t*)node;
+      if (capture->has_name) {
+        capture->capture_num = *next_capture_num;
         if (*next_capture_num == UINT32_MAX) {
           return NK_ERR_TOO_MANY_CAPTURE_GROUPS;
         }
         *next_capture_num += 1;
-        return set_capture_num_impl(node->capture.child, next_capture_num);
+        return set_capture_num_impl(capture->child, next_capture_num);
       }
 
-      nk_node_t* child = node->capture.child;
-      node->base.type = NK_NODE_TYPE_GROUP;
-      node->group.child = child;
-      return set_capture_num_impl(node->group.child, next_capture_num);
+      // An unnamed group does not capture in a pattern with named groups: the
+      // node becomes a group in place, whose struct fits in a capture's.
+      nk_node_t* child = capture->child;
+      nk_group_node_t* group = (nk_group_node_t*)node;
+      group->base.type = NK_NODE_TYPE_GROUP;
+      group->child = child;
+      return set_capture_num_impl(child, next_capture_num);
     }
     case NK_NODE_TYPE_GROUP:
-      return set_capture_num_impl(node->group.child, next_capture_num);
+      return set_capture_num_impl(((nk_group_node_t*)node)->child, next_capture_num);
     case NK_NODE_TYPE_ATOMIC:
-      return set_capture_num_impl(node->atomic.child, next_capture_num);
+      return set_capture_num_impl(((nk_atomic_node_t*)node)->child, next_capture_num);
     case NK_NODE_TYPE_ABSENCE:
-      return set_capture_num_impl(node->absence.child, next_capture_num);
+      return set_capture_num_impl(((nk_absence_node_t*)node)->child, next_capture_num);
     case NK_NODE_TYPE_CONDITIONAL:
     {
-      nk_error_t err = set_capture_num_impl(node->conditional.yes_child, next_capture_num);
+      nk_error_t err = set_capture_num_impl(((nk_conditional_node_t*)node)->yes_child, next_capture_num);
       if (err != NK_SUCCESS) {
         return err;
       }
-      return set_capture_num_impl(node->conditional.no_child, next_capture_num);
+      return set_capture_num_impl(((nk_conditional_node_t*)node)->no_child, next_capture_num);
     }
     case NK_NODE_TYPE_CONCAT:
-      for (size_t i = 0; i < node->concat.children_len; i++) {
-        nk_error_t err = set_capture_num_impl(node->concat.children[i], next_capture_num);
+    {
+      const nk_concat_node_t* concat = (const nk_concat_node_t*)node;
+      for (size_t i = 0; i < concat->children_len; i++) {
+        nk_error_t err = set_capture_num_impl(concat->children[i], next_capture_num);
         if (err != NK_SUCCESS) {
           return err;
         }
       }
       return NK_SUCCESS;
+    }
     case NK_NODE_TYPE_ALT:
-      for (size_t i = 0; i < node->alt.children_len; i++) {
-        nk_error_t err = set_capture_num_impl(node->alt.children[i], next_capture_num);
+    {
+      const nk_alt_node_t* alt = (const nk_alt_node_t*)node;
+      for (size_t i = 0; i < alt->children_len; i++) {
+        nk_error_t err = set_capture_num_impl(alt->children[i], next_capture_num);
         if (err != NK_SUCCESS) {
           return err;
         }
       }
       return NK_SUCCESS;
+    }
   }
   return NK_ERR_PARSER_BUG;
 }
@@ -102,7 +112,7 @@ static nk_error_t collect_named_capture_entries_impl(nk_parser_t* parser, nk_nod
     return NK_SUCCESS;
   }
 
-  switch (node->base.type) {
+  switch (node->type) {
     case NK_NODE_TYPE_UNKNOWN:
     case NK_NODE_TYPE_LITERAL:
     case NK_NODE_TYPE_CHAR_CLASS:
@@ -117,57 +127,64 @@ static nk_error_t collect_named_capture_entries_impl(nk_parser_t* parser, nk_nod
     case NK_NODE_TYPE_CALL:
       return NK_SUCCESS;
     case NK_NODE_TYPE_ASSERTION:
-      return collect_named_capture_entries_impl(parser, node->assertion.child);
+      return collect_named_capture_entries_impl(parser, ((nk_assertion_node_t*)node)->child);
     case NK_NODE_TYPE_QUANTIFIER:
-      return collect_named_capture_entries_impl(parser, node->quantifier.child);
+      return collect_named_capture_entries_impl(parser, ((nk_quantifier_node_t*)node)->child);
     case NK_NODE_TYPE_CAPTURE:
     {
+      const nk_capture_node_t* capture = (const nk_capture_node_t*)node;
       size_t entry_index = SIZE_MAX;
-      nk_error_t err = ink_capture_entry_for_name(parser, &node->capture.name_buf, &entry_index);
+      nk_error_t err = ink_capture_entry_for_name(parser, &capture->name_buf, &entry_index);
       if (err != NK_SUCCESS) {
         return err;
       }
       nk_capture_entry_t* entry = &parser->capture_entries[entry_index];
       if (entry->capture_nums_len == 0) {  // the first group of the name
-        entry->name_offset = node->capture.name_offset;
-        entry->name_length = node->capture.name_length;
+        entry->name_offset = capture->name_offset;
+        entry->name_length = capture->name_length;
       }
-      err = ink_append_capture_num(&parser->arena, entry, node->capture.capture_num);
+      err = ink_append_capture_num(&parser->arena, entry, capture->capture_num);
       if (err != NK_SUCCESS) {
         return err;
       }
-      return collect_named_capture_entries_impl(parser, node->capture.child);
+      return collect_named_capture_entries_impl(parser, capture->child);
     }
     case NK_NODE_TYPE_GROUP:
-      return collect_named_capture_entries_impl(parser, node->group.child);
+      return collect_named_capture_entries_impl(parser, ((nk_group_node_t*)node)->child);
     case NK_NODE_TYPE_ATOMIC:
-      return collect_named_capture_entries_impl(parser, node->atomic.child);
+      return collect_named_capture_entries_impl(parser, ((nk_atomic_node_t*)node)->child);
     case NK_NODE_TYPE_ABSENCE:
-      return collect_named_capture_entries_impl(parser, node->absence.child);
+      return collect_named_capture_entries_impl(parser, ((nk_absence_node_t*)node)->child);
     case NK_NODE_TYPE_CONDITIONAL:
     {
-      nk_error_t err = collect_named_capture_entries_impl(parser, node->conditional.yes_child);
+      nk_error_t err = collect_named_capture_entries_impl(parser, ((nk_conditional_node_t*)node)->yes_child);
       if (err != NK_SUCCESS) {
         return err;
       }
-      return collect_named_capture_entries_impl(parser, node->conditional.no_child);
+      return collect_named_capture_entries_impl(parser, ((nk_conditional_node_t*)node)->no_child);
     }
     case NK_NODE_TYPE_CONCAT:
-      for (size_t i = 0; i < node->concat.children_len; i++) {
-        nk_error_t err = collect_named_capture_entries_impl(parser, node->concat.children[i]);
+    {
+      const nk_concat_node_t* concat = (const nk_concat_node_t*)node;
+      for (size_t i = 0; i < concat->children_len; i++) {
+        nk_error_t err = collect_named_capture_entries_impl(parser, concat->children[i]);
         if (err != NK_SUCCESS) {
           return err;
         }
       }
       return NK_SUCCESS;
+    }
     case NK_NODE_TYPE_ALT:
-      for (size_t i = 0; i < node->alt.children_len; i++) {
-        nk_error_t err = collect_named_capture_entries_impl(parser, node->alt.children[i]);
+    {
+      const nk_alt_node_t* alt = (const nk_alt_node_t*)node;
+      for (size_t i = 0; i < alt->children_len; i++) {
+        nk_error_t err = collect_named_capture_entries_impl(parser, alt->children[i]);
         if (err != NK_SUCCESS) {
           return err;
         }
       }
       return NK_SUCCESS;
+    }
   }
   return NK_ERR_PARSER_BUG;
 }
@@ -202,7 +219,7 @@ static void clear_resolved_refs_impl(nk_node_t* node) {
   if (node == NULL) {
     return;
   }
-  switch (node->base.type) {
+  switch (node->type) {
     case NK_NODE_TYPE_UNKNOWN:
     case NK_NODE_TYPE_LITERAL:
     case NK_NODE_TYPE_CHAR_CLASS:
@@ -215,42 +232,54 @@ static void clear_resolved_refs_impl(nk_node_t* node) {
     case NK_NODE_TYPE_KEEP:
       return;
     case NK_NODE_TYPE_BACK_REF:
-      node->back_ref.resolved_capture_name_map_entry_index = NK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED;
-      node->back_ref.resolved_capture_num_count = 0;
+    {
+      nk_back_ref_node_t* back_ref = (nk_back_ref_node_t*)node;
+      back_ref->resolved_capture_name_map_entry_index = NK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED;
+      back_ref->resolved_capture_num_count = 0;
       return;
+    }
     case NK_NODE_TYPE_CALL:
-      node->call.resolved_capture_num = 0;
+      ((nk_call_node_t*)node)->resolved_capture_num = 0;
       return;
     case NK_NODE_TYPE_ASSERTION:
-      clear_resolved_refs_impl(node->assertion.child);
+      clear_resolved_refs_impl(((nk_assertion_node_t*)node)->child);
       return;
     case NK_NODE_TYPE_QUANTIFIER:
-      clear_resolved_refs_impl(node->quantifier.child);
+      clear_resolved_refs_impl(((nk_quantifier_node_t*)node)->child);
       return;
     case NK_NODE_TYPE_CAPTURE:
-      clear_resolved_refs_impl(node->capture.child);
+      clear_resolved_refs_impl(((nk_capture_node_t*)node)->child);
       return;
     case NK_NODE_TYPE_GROUP:
-      clear_resolved_refs_impl(node->group.child);
+      clear_resolved_refs_impl(((nk_group_node_t*)node)->child);
       return;
     case NK_NODE_TYPE_ATOMIC:
-      clear_resolved_refs_impl(node->atomic.child);
+      clear_resolved_refs_impl(((nk_atomic_node_t*)node)->child);
       return;
     case NK_NODE_TYPE_ABSENCE:
-      clear_resolved_refs_impl(node->absence.child);
+      clear_resolved_refs_impl(((nk_absence_node_t*)node)->child);
       return;
     case NK_NODE_TYPE_CONDITIONAL:
-      node->conditional.resolved_capture_name_map_entry_index = NK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED;
-      node->conditional.resolved_capture_num_count = 0;
-      clear_resolved_refs_impl(node->conditional.yes_child);
-      clear_resolved_refs_impl(node->conditional.no_child);
+    {
+      nk_conditional_node_t* conditional = (nk_conditional_node_t*)node;
+      conditional->resolved_capture_name_map_entry_index = NK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED;
+      conditional->resolved_capture_num_count = 0;
+      clear_resolved_refs_impl(conditional->yes_child);
+      clear_resolved_refs_impl(conditional->no_child);
       return;
+    }
     case NK_NODE_TYPE_CONCAT:
-      for (size_t i = 0; i < node->concat.children_len; i++) clear_resolved_refs_impl(node->concat.children[i]);
+    {
+      const nk_concat_node_t* concat = (const nk_concat_node_t*)node;
+      for (size_t i = 0; i < concat->children_len; i++) clear_resolved_refs_impl(concat->children[i]);
       return;
+    }
     case NK_NODE_TYPE_ALT:
-      for (size_t i = 0; i < node->alt.children_len; i++) clear_resolved_refs_impl(node->alt.children[i]);
+    {
+      const nk_alt_node_t* alt = (const nk_alt_node_t*)node;
+      for (size_t i = 0; i < alt->children_len; i++) clear_resolved_refs_impl(alt->children[i]);
       return;
+    }
   }
 }
 
@@ -259,78 +288,81 @@ static void clear_resolved_refs_impl(nk_node_t* node) {
 // by names; without them, only by numbers (a name refers to no group).
 
 static nk_error_t resolve_back_ref(nk_parser_t* parser, nk_node_t* node) {
+  nk_back_ref_node_t* back_ref = (nk_back_ref_node_t*)node;
   if (parser->has_named_captures) {
-    if (node->back_ref.target_kind != NK_REF_TARGET_KIND_NAME) {
+    if (back_ref->target_kind != NK_REF_TARGET_KIND_NAME) {
       set_error_span_from_node(parser, node);
       return NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS;
     }
     size_t entry_index = SIZE_MAX;
-    if (ink_find_capture_entry(parser, &node->back_ref.name_buf, &entry_index) != NK_SUCCESS) {
+    if (ink_find_capture_entry(parser, &back_ref->name_buf, &entry_index) != NK_SUCCESS) {
       set_error_span_from_node(parser, node);
       return NK_ERR_UNDEFINED_GROUP;
     }
     // All the groups of the name are the candidates, also the ones defined
     // after the reference, as `MatchData` resolves the name.
-    node->back_ref.resolved_capture_name_map_entry_index = entry_index;
-    node->back_ref.resolved_capture_num_count = parser->capture_entries[entry_index].capture_nums_len;
+    back_ref->resolved_capture_name_map_entry_index = entry_index;
+    back_ref->resolved_capture_num_count = parser->capture_entries[entry_index].capture_nums_len;
     return NK_SUCCESS;
   }
 
   if (
-    node->back_ref.target_kind != NK_REF_TARGET_KIND_CAPTURE_NUM ||
-    !is_valid_numeric_capture_ref(parser, node->back_ref.capture_num)
+    back_ref->target_kind != NK_REF_TARGET_KIND_CAPTURE_NUM ||
+    !is_valid_numeric_capture_ref(parser, back_ref->capture_num)
   ) {
     set_error_span_from_node(parser, node);
     return NK_ERR_UNDEFINED_GROUP;
   }
-  node->back_ref.resolved_capture_name_map_entry_index = (size_t)node->back_ref.capture_num - 1;
-  node->back_ref.resolved_capture_num_count = 1;
+  back_ref->resolved_capture_name_map_entry_index = (size_t)back_ref->capture_num - 1;
+  back_ref->resolved_capture_num_count = 1;
   return NK_SUCCESS;
 }
 
 static nk_error_t resolve_conditional(nk_parser_t* parser, nk_node_t* node) {
+  nk_conditional_node_t* conditional = (nk_conditional_node_t*)node;
   if (parser->has_named_captures) {
-    if (node->conditional.target_kind != NK_REF_TARGET_KIND_NAME) {
+    if (conditional->target_kind != NK_REF_TARGET_KIND_NAME) {
       set_error_span_from_node(parser, node);
       return NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS;
     }
     size_t entry_index = SIZE_MAX;
-    if (ink_find_capture_entry(parser, &node->conditional.name_buf, &entry_index) != NK_SUCCESS) {
+    if (ink_find_capture_entry(parser, &conditional->name_buf, &entry_index) != NK_SUCCESS) {
       set_error_span_from_node(parser, node);
       return NK_ERR_UNDEFINED_GROUP;
     }
     // All the groups of the name are the candidates, also the ones defined
     // after the reference, as `MatchData` resolves the name.
-    node->conditional.resolved_capture_name_map_entry_index = entry_index;
-    node->conditional.resolved_capture_num_count = parser->capture_entries[entry_index].capture_nums_len;
+    conditional->resolved_capture_name_map_entry_index = entry_index;
+    conditional->resolved_capture_num_count = parser->capture_entries[entry_index].capture_nums_len;
     return NK_SUCCESS;
   }
 
   if (
-    node->conditional.target_kind != NK_REF_TARGET_KIND_CAPTURE_NUM ||
-    !is_valid_numeric_capture_ref(parser, node->conditional.capture_num)
+    conditional->target_kind != NK_REF_TARGET_KIND_CAPTURE_NUM ||
+    !is_valid_numeric_capture_ref(parser, conditional->capture_num)
   ) {
     set_error_span_from_node(parser, node);
     return NK_ERR_UNDEFINED_GROUP;
   }
-  node->conditional.resolved_capture_name_map_entry_index = (size_t)node->conditional.capture_num - 1;
-  node->conditional.resolved_capture_num_count = 1;
+  conditional->resolved_capture_name_map_entry_index = (size_t)conditional->capture_num - 1;
+  conditional->resolved_capture_num_count = 1;
   return NK_SUCCESS;
 }
 
 static nk_error_t resolve_call(nk_parser_t* parser, nk_node_t* node) {
-  if (node->call.target_kind == NK_CALL_TARGET_KIND_ROOT) {
-    node->call.resolved_capture_num = 0;
+  nk_call_node_t* call = (nk_call_node_t*)node;
+  if (call->target_kind == NK_CALL_TARGET_KIND_ROOT) {
+    call->resolved_capture_num = 0;
     return NK_SUCCESS;
   }
 
   if (parser->has_named_captures) {
-    if (node->call.target_kind != NK_CALL_TARGET_KIND_NAME) {
+    if (call->target_kind != NK_CALL_TARGET_KIND_NAME) {
       set_error_span_from_node(parser, node);
       return NK_ERR_NUMBERED_REF_WITH_NAMED_GROUPS;
     }
     size_t entry_index = SIZE_MAX;
-    if (ink_find_capture_entry(parser, &node->call.name_buf, &entry_index) != NK_SUCCESS) {
+    if (ink_find_capture_entry(parser, &call->name_buf, &entry_index) != NK_SUCCESS) {
       set_error_span_from_node(parser, node);
       return NK_ERR_UNDEFINED_GROUP;
     }
@@ -339,18 +371,17 @@ static nk_error_t resolve_call(nk_parser_t* parser, nk_node_t* node) {
       set_error_span_from_node(parser, node);
       return NK_ERR_AMBIGUOUS_SUBEXP_CALL;
     }
-    node->call.resolved_capture_num = entry->capture_nums[0];
+    call->resolved_capture_num = entry->capture_nums[0];
     return NK_SUCCESS;
   }
 
   if (
-    node->call.target_kind != NK_CALL_TARGET_KIND_CAPTURE_NUM ||
-    !is_valid_numeric_capture_ref(parser, node->call.capture_num)
+    call->target_kind != NK_CALL_TARGET_KIND_CAPTURE_NUM || !is_valid_numeric_capture_ref(parser, call->capture_num)
   ) {
     set_error_span_from_node(parser, node);
     return NK_ERR_UNDEFINED_GROUP;
   }
-  node->call.resolved_capture_num = node->call.capture_num;
+  call->resolved_capture_num = call->capture_num;
   return NK_SUCCESS;
 }
 
@@ -358,7 +389,7 @@ static nk_error_t resolve_refs_impl(nk_parser_t* parser, nk_node_t* node) {
   if (node == NULL) {
     return NK_SUCCESS;
   }
-  switch (node->base.type) {
+  switch (node->type) {
     case NK_NODE_TYPE_UNKNOWN:
     case NK_NODE_TYPE_LITERAL:
     case NK_NODE_TYPE_CHAR_CLASS:
@@ -375,45 +406,51 @@ static nk_error_t resolve_refs_impl(nk_parser_t* parser, nk_node_t* node) {
     case NK_NODE_TYPE_CALL:
       return resolve_call(parser, node);
     case NK_NODE_TYPE_ASSERTION:
-      return resolve_refs_impl(parser, node->assertion.child);
+      return resolve_refs_impl(parser, ((nk_assertion_node_t*)node)->child);
     case NK_NODE_TYPE_QUANTIFIER:
-      return resolve_refs_impl(parser, node->quantifier.child);
+      return resolve_refs_impl(parser, ((nk_quantifier_node_t*)node)->child);
     case NK_NODE_TYPE_CAPTURE:
-      return resolve_refs_impl(parser, node->capture.child);
+      return resolve_refs_impl(parser, ((nk_capture_node_t*)node)->child);
     case NK_NODE_TYPE_GROUP:
-      return resolve_refs_impl(parser, node->group.child);
+      return resolve_refs_impl(parser, ((nk_group_node_t*)node)->child);
     case NK_NODE_TYPE_ATOMIC:
-      return resolve_refs_impl(parser, node->atomic.child);
+      return resolve_refs_impl(parser, ((nk_atomic_node_t*)node)->child);
     case NK_NODE_TYPE_ABSENCE:
-      return resolve_refs_impl(parser, node->absence.child);
+      return resolve_refs_impl(parser, ((nk_absence_node_t*)node)->child);
     case NK_NODE_TYPE_CONDITIONAL:
     {
       nk_error_t err = resolve_conditional(parser, node);
       if (err != NK_SUCCESS) {
         return err;
       }
-      err = resolve_refs_impl(parser, node->conditional.yes_child);
+      err = resolve_refs_impl(parser, ((nk_conditional_node_t*)node)->yes_child);
       if (err != NK_SUCCESS) {
         return err;
       }
-      return resolve_refs_impl(parser, node->conditional.no_child);
+      return resolve_refs_impl(parser, ((nk_conditional_node_t*)node)->no_child);
     }
     case NK_NODE_TYPE_CONCAT:
-      for (size_t i = 0; i < node->concat.children_len; i++) {
-        nk_error_t err = resolve_refs_impl(parser, node->concat.children[i]);
+    {
+      const nk_concat_node_t* concat = (const nk_concat_node_t*)node;
+      for (size_t i = 0; i < concat->children_len; i++) {
+        nk_error_t err = resolve_refs_impl(parser, concat->children[i]);
         if (err != NK_SUCCESS) {
           return err;
         }
       }
       return NK_SUCCESS;
+    }
     case NK_NODE_TYPE_ALT:
-      for (size_t i = 0; i < node->alt.children_len; i++) {
-        nk_error_t err = resolve_refs_impl(parser, node->alt.children[i]);
+    {
+      const nk_alt_node_t* alt = (const nk_alt_node_t*)node;
+      for (size_t i = 0; i < alt->children_len; i++) {
+        nk_error_t err = resolve_refs_impl(parser, alt->children[i]);
         if (err != NK_SUCCESS) {
           return err;
         }
       }
       return NK_SUCCESS;
+    }
   }
   return NK_ERR_PARSER_BUG;
 }
@@ -456,15 +493,21 @@ nk_node_get_resolved_capture_nums(const nk_parser_t* parser, const nk_node_t* no
 
   size_t entry_index = NK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED;
   size_t count = 0;
-  switch (node->base.type) {
+  switch (node->type) {
     case NK_NODE_TYPE_BACK_REF:
-      entry_index = node->back_ref.resolved_capture_name_map_entry_index;
-      count = node->back_ref.resolved_capture_num_count;
+    {
+      const nk_back_ref_node_t* back_ref = (const nk_back_ref_node_t*)node;
+      entry_index = back_ref->resolved_capture_name_map_entry_index;
+      count = back_ref->resolved_capture_num_count;
       break;
+    }
     case NK_NODE_TYPE_CONDITIONAL:
-      entry_index = node->conditional.resolved_capture_name_map_entry_index;
-      count = node->conditional.resolved_capture_num_count;
+    {
+      const nk_conditional_node_t* conditional = (const nk_conditional_node_t*)node;
+      entry_index = conditional->resolved_capture_name_map_entry_index;
+      count = conditional->resolved_capture_num_count;
       break;
+    }
     default:
       return NK_ERR_INTERNAL_ERROR;
   }
