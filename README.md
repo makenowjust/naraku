@@ -38,7 +38,7 @@ $ bundle exec rake test:ruby     # tests in Ruby, with the CRuby extension
 $ bundle exec rake test:kagura   # the spec's test cases on Kagura, a plain matcher in Ruby
 $ bundle exec rake test:kikyo    # tests of Kikyo, the translator of the compiler to C
 $ bundle exec rake test:tools    # tests of the Rake tasks and the generators
-$ bundle exec rake test:builds   # tests of the builds that a host may make
+$ bundle exec rake test:builds   # tests of building the sources as Ruby and prism do
 ```
 
 Options:
