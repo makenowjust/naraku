@@ -140,6 +140,24 @@ module EngineAutomataTest
     end
   end
 
+  def test_code_zero_on_invalid_characters
+    [
+      [UTF_8, '\x00', "\xFF", nil, nil],
+      [UTF_8, '\x00|\x00\x00', "\xFF\x00", nil, [1, 2]],
+      [UTF_8, '(?:\x00|a\x00)+b', "a\xFF\x00b", nil, [2, 4]],
+      [UTF_16LE, "\x00\x00", "\x00\xD8\x00\x00", nil, [2, 4]],
+      [SHIFT_JIS, "\x00", "\x82\x20\x00", nil, [2, 3]],
+    ].each do |enc, pattern, string, at_start, found|
+      ENGINES.each do |engine|
+        regexp = new_regexp(pattern.b, enc)
+        regexp.engine = engine
+        where = "/#{pattern}/ =~ #{string.b.inspect} (#{enc.name}, #{engine})"
+        assert_equal [at_start], [regexp.match_at(string.b, enc, 0)&.to_a&.first], where
+        assert_equal [found], [regexp.search(string.b, enc, 0)&.to_a&.first], where
+      end
+    end
+  end
+
   private
 
   def compare(vm, regexp, enc, pattern, bytes, engine)
