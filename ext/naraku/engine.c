@@ -237,7 +237,7 @@ static VALUE nfa_new(const ink_nfa_t* nfa) {
 static ink_alphabet_t alphabet_get(VALUE value, VALUE keep) {
   VALUE hash = naraku_c_struct(value, 5);
   VALUE ranges = NARAKU_C_FIELD(hash, "ranges");
-  long n = rows_of(ranges, 3, "the ranges of an alphabet");
+  long n = rows_of(ranges, 2, "the ranges of an alphabet");
   ink_alphabet_t alphabet = {
     .num_classes = u32_of(NARAKU_C_FIELD(hash, "num_classes")),
     .invalid = u32_of(NARAKU_C_FIELD(hash, "invalid")),
@@ -250,8 +250,8 @@ static ink_alphabet_t alphabet_get(VALUE value, VALUE keep) {
 }
 
 static VALUE alphabet_new(const ink_alphabet_t* alphabet) {
-  VALUE ranges = rb_ary_new_capa((long)(3 * alphabet->num_ranges));
-  for (size_t i = 0; i < 3 * alphabet->num_ranges; i++) {
+  VALUE ranges = rb_ary_new_capa((long)(2 * alphabet->num_ranges));
+  for (size_t i = 0; i < 2 * alphabet->num_ranges; i++) {
     rb_ary_push(ranges, UINT2NUM(alphabet->ranges[i]));
   }
   VALUE h = rb_hash_new();

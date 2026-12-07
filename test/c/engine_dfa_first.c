@@ -43,23 +43,7 @@ static const ink_nfa_state_t REVERSE[] = {
 
 // The classes: the codes before `a` (with the newline), `a`, `b`, `c`, the
 // codes after it, an invalid character and the end of the string.
-static const uint32_t RANGES[] = {
-  0,
-  'a' - 1,
-  0,
-  'a',
-  'a',
-  1,
-  'b',
-  'b',
-  2,
-  'c',
-  'c',
-  3,
-  'c' + 1,
-  UINT32_MAX,
-  4,
-};
+static const uint32_t RANGES[] = {0, 0, 'a', 1, 'b', 2, 'c', 3, 'c' + 1, 4};
 
 static const uint32_t ALL_CODES[] = {0, UINT32_MAX};
 static const ink_code_set_t ALL_SETS[] = {{.num_ranges = 1, .ranges = ALL_CODES}};

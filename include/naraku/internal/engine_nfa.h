@@ -87,22 +87,23 @@ static inline uint32_t ink_class_of_code(const ink_program_t* prog, uint32_t cod
     return prog->ascii_classes[code];
   }
   const uint32_t* ranges = prog->alphabet.ranges;
-  const uint32_t* r = &ranges[3 * *range];
-  if (r[0] <= code && code <= r[1]) {
-    return r[2];
+  size_t n = prog->alphabet.num_ranges;
+  const uint32_t* r = &ranges[2 * *range];
+  if (r[0] <= code && (*range + 1 == n || code < r[2])) {
+    return r[1];
   }
   size_t lo = 0;
-  size_t hi = prog->alphabet.num_ranges;
+  size_t hi = n;
   while (hi - lo > 1) {
     size_t mid = lo + (hi - lo) / 2;
-    if (code < ranges[3 * mid]) {
+    if (code < ranges[2 * mid]) {
       hi = mid;
     } else {
       lo = mid;
     }
   }
   *range = lo;
-  return ranges[3 * lo + 2];
+  return ranges[2 * lo + 1];
 }
 
 /**

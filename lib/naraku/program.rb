@@ -115,8 +115,9 @@ module Naraku
     # `nil` for none: `[states, start, search_start, reverse_states,
     # reverse_start, alphabet]`, each state the kind, the argument, the next
     # state and the other one in a row, and the alphabet `[num_classes,
-    # invalid, end, final_newline, ranges]` (the first and the last codes and
-    # the class of each range in a row), or `nil` for none.
+    # invalid, end, final_newline, ranges]` (the first code and the class of
+    # each range in a row, a range up to the first code of the next one), or
+    # `nil` for none.
     def self.desc_of(insns, strs, fold_strs, folds, sets, group_lists, repeats, num_atomics, num_looks, # rubocop:disable Metrics/ParameterLists
                      num_shortest_matches, num_captures, memo, prefilter, nfa)
       locations, deps, linear, backward, absences = memo

@@ -522,9 +522,9 @@ typedef struct {
   uint32_t end;
   uint32_t final_newline;
   /**
-   * The ranges of the codes of the classes, from 0 to `UINT32_MAX` in turn
-   * (each after the one before it): the first and the last codes and the
-   * class of each, in a row.
+   * The ranges of the codes of the classes, from 0 to `UINT32_MAX` in turn:
+   * the first code and the class of each, in a row (a range ends before the
+   * first code of the next one, and the last one at `UINT32_MAX`).
    */
   const uint32_t* ranges;
   size_t num_ranges;

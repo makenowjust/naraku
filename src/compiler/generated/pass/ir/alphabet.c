@@ -546,23 +546,12 @@ nk_error_t ink_alphabet_merge(
   }
   for (size_t i = 0; i < intervals->len; i++) {
     uint32_t first = intervals->items[i];
-    uint32_t last;
-    INK_ASSERT(i <= SIZE_MAX - 1);
-    if (i + 1 < intervals->len) {
-      INK_ASSERT(i <= SIZE_MAX - 1);
-      INK_ASSERT((int64_t)intervals->items[i + 1] - 1 >= 0);
-      last = (uint32_t)((int64_t)intervals->items[i + 1] - 1);
-    } else {
-      last = INK_CODE_RANGES_MAX_CODE;
-    }
-    if (ranges->len != 0 && ranges->items[ranges->len - 1].klass == classes->items[i]) {
-      ranges->items[ranges->len - 1].last = last;
-    } else {
+    if (ranges->len == 0 || ranges->items[ranges->len - 1].klass != classes->items[i]) {
       err = ink_alphabet_class_range_array_push(
         compiler,
         arena,
         ranges,
-        (ink_alphabet_class_range_t){.first = first, .last = last, .klass = classes->items[i]}
+        (ink_alphabet_class_range_t){.first = first, .klass = classes->items[i]}
       );
       if (err != NK_SUCCESS) {
         return err;

@@ -74,7 +74,7 @@ static ink_alphabet_t alphabet_of(ink_alphabet_classes_optional_t classes) {
     .end = classes.value.end,
     .final_newline = classes.value.final_newline,
     .ranges = classes.value.ranges->items,
-    .num_ranges = classes.value.ranges->len / 3,
+    .num_ranges = classes.value.ranges->len / 2,
   };
 }
 

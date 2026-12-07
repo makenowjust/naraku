@@ -23,14 +23,16 @@ module Naraku
       #   # An alphabet: the number of its classes, the classes of an invalid
       #   # character, of the end of the string and of the newline that ends
       #   # the string, and the ranges of the codes of the classes (the first
-      #   # and the last codes, and the class of each in a row, from 0 to the
-      #   # largest code).
+      #   # code and the class of each in a row, from 0: a range ends before
+      #   # the first code of the next one, and the last one at the largest
+      #   # code).
       #   %a{fields: num_classes invalid end final_newline ranges}
       #   type classes = [u32, u32, u32, u32, Array[u32]]
       #
-      #   # The codes from `first` to `last` of the class `klass`.
-      #   %a{fields: first last klass}
-      #   type class_range = [u32, u32, u32]
+      #   # The codes from `first` (to the first code of the next range) of
+      #   # the class `klass`.
+      #   %a{fields: first klass}
+      #   type class_range = [u32, u32]
       #
       #   # The intervals of a class: whether each set has them, and the index
       #   # of their code in the codes of the CODEs (their number if none).
@@ -220,12 +222,7 @@ module Naraku
       def merge(intervals, classes)
         ranges = [] #: Array[class_range]
         intervals.each_with_index do |first, i|
-          last = i + 1 < intervals.size ? intervals[i + 1] - 1 : CodeRanges::MAX_CODE #: u32
-          if !ranges.empty? && ranges.last[2] == classes[i]
-            ranges.last[1] = last
-          else
-            ranges << [first, last, classes[i]]
-          end
+          ranges << [first, classes[i]] if ranges.empty? || ranges.last[1] != classes[i]
         end
         ranges
       end

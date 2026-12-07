@@ -1828,8 +1828,9 @@ typedef struct {
  * An alphabet: the number of its classes, the classes of an invalid
  * character, of the end of the string and of the newline that ends
  * the string, and the ranges of the codes of the classes (the first
- * and the last codes, and the class of each in a row, from 0 to the
- * largest code).
+ * code and the class of each in a row, from 0: a range ends before
+ * the first code of the next one, and the last one at the largest
+ * code).
  */
 typedef struct {
   uint32_t num_classes;
@@ -1840,11 +1841,11 @@ typedef struct {
 } ink_alphabet_classes_t;
 
 /**
- * The codes from `first` to `last` of the class `klass`.
+ * The codes from `first` (to the first code of the next range) of
+ * the class `klass`.
  */
 typedef struct {
   uint32_t first;
-  uint32_t last;
   uint32_t klass;
 } ink_alphabet_class_range_t;
 
@@ -7942,10 +7943,6 @@ static inline nk_error_t ink_alphabet_class_range_array_flatten(
   }
   for (size_t i = 0; i < array->len; i++) {
     err = ink_u32_array_push(compiler, arena, *out_array, array->items[i].first);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    err = ink_u32_array_push(compiler, arena, *out_array, array->items[i].last);
     if (err != NK_SUCCESS) {
       return err;
     }

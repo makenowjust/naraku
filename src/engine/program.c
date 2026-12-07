@@ -216,29 +216,24 @@ static bool alphabet_valid(const ink_program_t* prog) {
   }
   if (
     prog->nfa.num_states == 0 || n > INK_MAX_CLASSES || a->invalid >= n || a->end >= n || a->final_newline >= n ||
-    a->invalid == a->end || a->num_ranges == 0 || a->ranges[0] != 0 ||
-    a->ranges[3 * (a->num_ranges - 1) + 1] != UINT32_MAX
+    a->invalid == a->end || a->num_ranges == 0 || a->ranges[0] != 0
   ) {
     return false;
   }
   uint32_t newline = n;
   for (size_t i = 0; i < a->num_ranges; i++) {
-    uint32_t first = a->ranges[3 * i];
-    uint32_t last = a->ranges[3 * i + 1];
-    uint32_t c = a->ranges[3 * i + 2];
-    if (
-      first > last || (i > 0 && first != a->ranges[3 * (i - 1) + 1] + 1) ||
-      (i + 1 < a->num_ranges && last == UINT32_MAX) || c >= n || c == a->invalid || c == a->end
-    ) {
+    uint32_t first = a->ranges[2 * i];
+    uint32_t c = a->ranges[2 * i + 1];
+    if ((i > 0 && first <= a->ranges[2 * (i - 1)]) || c >= n || c == a->invalid || c == a->end) {
       return false;
     }
-    if (first <= 0x0A && 0x0A <= last) {
+    if (first <= 0x0A) {
       newline = c;
     }
   }
   if (a->final_newline != newline) {
     for (size_t i = 0; i < a->num_ranges; i++) {
-      if (a->ranges[3 * i + 2] == a->final_newline) {
+      if (a->ranges[2 * i + 1] == a->final_newline) {
         return false;
       }
     }
@@ -256,10 +251,11 @@ static void set_classes(ink_program_t* prog) {
     prog->class_codes[c] = 0;
   }
   for (size_t i = a->num_ranges; i > 0; i--) {
-    const uint32_t* r = &a->ranges[3 * (i - 1)];
-    prog->class_codes[r[2]] = r[0];
-    for (uint32_t code = r[0]; code <= r[1] && code < 0x80; code++) {
-      prog->ascii_classes[code] = (uint16_t)r[2];
+    const uint32_t* r = &a->ranges[2 * (i - 1)];
+    uint32_t end = i < a->num_ranges ? r[2] : UINT32_MAX;
+    prog->class_codes[r[1]] = r[0];
+    for (uint32_t code = r[0]; code < end && code < 0x80; code++) {
+      prog->ascii_classes[code] = (uint16_t)r[1];
     }
   }
   if (a->num_classes > 0) {
@@ -287,7 +283,7 @@ static uint64_t fingerprint(const ink_program_t* prog) {
   h = hash_bytes(h, &prog->nfa.search_start, sizeof(prog->nfa.search_start));
   h = hash_bytes(h, prog->reverse_nfa.states, prog->reverse_nfa.num_states * sizeof(ink_nfa_state_t));
   h = hash_bytes(h, &prog->reverse_nfa.start, sizeof(prog->reverse_nfa.start));
-  h = hash_bytes(h, prog->alphabet.ranges, prog->alphabet.num_ranges * 3 * sizeof(uint32_t));
+  h = hash_bytes(h, prog->alphabet.ranges, prog->alphabet.num_ranges * 2 * sizeof(uint32_t));
   const ink_alphabet_t* a = &prog->alphabet;
   uint32_t specials[] = {a->num_classes, a->invalid, a->end, a->final_newline};
   h = hash_bytes(h, specials, sizeof(specials));
@@ -905,8 +901,8 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     !reserve(&size, desc->prefilter.kind == INK_PREFILTER_LITERALS, sizeof(ink_teddy_t), ALIGN_32, &prefilter_teddy_at) ||
     !reserve(&size, desc->nfa.num_states, sizeof(ink_nfa_state_t), ALIGN_32, &nfa_at) ||
     !reserve(&size, desc->reverse_nfa.num_states, sizeof(ink_nfa_state_t), ALIGN_32, &reverse_nfa_at) ||
-    desc->alphabet.num_ranges > SIZE_MAX / 3 ||
-    !reserve(&size, 3 * desc->alphabet.num_ranges, sizeof(uint32_t), ALIGN_32, &alphabet_at) ||
+    desc->alphabet.num_ranges > SIZE_MAX / 2 ||
+    !reserve(&size, 2 * desc->alphabet.num_ranges, sizeof(uint32_t), ALIGN_32, &alphabet_at) ||
     !reserve(&size, desc->alphabet.num_classes, sizeof(uint32_t), ALIGN_32, &class_codes_at) ||
     !reserve(&size, total_codes, sizeof(uint32_t), ALIGN_32, &codes_at) ||
     !reserve(&size, total_nums, sizeof(uint32_t), ALIGN_32, &nums_at) ||
@@ -1055,7 +1051,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->reverse_nfa.states = reverse_nfa_states;
   uint32_t* alphabet_ranges = (uint32_t*)(void*)(block + alphabet_at);
   if (desc->alphabet.num_ranges > 0) {
-    memcpy(alphabet_ranges, desc->alphabet.ranges, 3 * desc->alphabet.num_ranges * sizeof(uint32_t));
+    memcpy(alphabet_ranges, desc->alphabet.ranges, 2 * desc->alphabet.num_ranges * sizeof(uint32_t));
   }
   prog->alphabet = desc->alphabet;
   prog->alphabet.ranges = alphabet_ranges;
