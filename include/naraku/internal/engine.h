@@ -727,7 +727,7 @@ typedef struct ink_program {
    * the table `head` (none 0 without `INK_PREFILTER_HEAD`): 0 if it rules the
    * position out; otherwise 1 if the byte begins a character wherever it is
    * (and for the end), 2 if it may be one after the first of a character.
-   * Without `INK_PREFILTER_HEAD`, a static table of the scheme, if it has
+   * Without `INK_PREFILTER_HEAD`, a static array of the scheme, if it has
    * one (see `heads`).
    */
   const uint8_t* prefilter_table;
@@ -747,12 +747,12 @@ typedef struct ink_program {
    */
   uint16_t* prefilter_shift;
   /**
-   * For `INK_PREFILTER_LITERALS` (otherwise NULL), the tables of the search
-   * for the literals.
+   * For `INK_PREFILTER_LITERALS` (otherwise NULL), the masks of the nibbles
+   * and the literals by their buckets, by which Teddy searches for them.
    */
   ink_teddy_t* prefilter_teddy;
   /**
-   * Whether each byte begins a character wherever it is: a static table of
+   * Whether each byte begins a character wherever it is: a static array of
    * the scheme, if it has one, otherwise in the block of the program.
    */
   const bool* heads;
