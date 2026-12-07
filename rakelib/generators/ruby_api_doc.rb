@@ -14,9 +14,11 @@ module Generators
   # - The sources in Ruby are read with Prism: `module`, `class`, `class <<
   #   self`, `def`, `attr_reader` (`attr_writer`, `attr_accessor`), the
   #   constants (a `Data.define` or a `Struct.new` is a class with its
-  #   members), the comments of the attributes that the code does not define
-  #   by an `attr_reader` (`##` and `:attr_reader: NAME`, e.g., of the
-  #   members), the constants taken from another module
+  #   members; a constant of a module or a class, as `Error = C::Error`, is
+  #   another name of it, which a `class` of that name reopens), the comments
+  #   of the attributes that the code does not define by an `attr_reader`
+  #   (`##` and `:attr_reader: NAME`, e.g., of the members, or of a method of
+  #   C), the constants taken from another module
   #   (`MODULE.constants.grep(/\APREFIX/).each { const_set(...) }`, or
   #   without `grep`), and
   #   `private` and the like. Other ways to define a method are not read.
@@ -65,10 +67,15 @@ module Generators
         (for all its names), a constant, a `class` or a `module`, with no
         empty line between them.
       - A member of a `Data.define` or of a `Struct.new` (an attribute that
-        no `attr_reader` defines) is described in the `class` of it, by a
-        comment of its own that begins with the lines `##` and
-        `:attr_reader: NAME` (`:attr_accessor: NAME` for a member of a
-        `Struct`), with an empty line after the comment.
+        no `attr_reader` defines), and a method that C defines in a class
+        that Ruby reopens, is described in the `class` of it, by a comment of
+        its own that begins with the lines `##` and `:attr_reader: NAME`
+        (`:attr_accessor: NAME` for a member of a `Struct`), with an empty
+        line after the comment.
+      - A constant of a module or a class (as `Error = C::Error`) is another
+        name of it, described by its comment as a constant; a `class` or a
+        `module` of that name reopens the one that it names, whose page has
+        the definitions of both.
       - To write the signature of a method (the result, the optional
         arguments), begin the comment with `:call-seq:` and the indented
         lines of the signature, up to an empty line.
@@ -225,7 +232,18 @@ module Generators
         @namespaces = {}
         @private_constants = {}
         @taken = []
+        @aliases = {}
       end
+
+      # The constant `path` names the module or the class `target` (e.g.,
+      # `Naraku::Error = Naraku::C::Error`).
+      def add_alias(path, target)
+        @aliases[path] = target
+      end
+
+      # The path of the module or the class that `path` names: the one of a
+      # constant that names another, or `path` itself.
+      def aliased(path) = @aliases.fetch(path, path)
 
       def namespace(path, kind, file, superclass: nil)
         namespace = @namespaces[path] ||= Namespace.new(path:, kind:, files: [file], definitions: {}, nodoc: false, hidden: false)
@@ -315,7 +333,7 @@ module Generators
         parts = scope.split('::')
         parts.size.downto(0) do |size|
           path = [*parts.take(size), name].join('::')
-          return path if @namespaces.key?(path)
+          return aliased(path) if @namespaces.key?(path) || @aliases.key?(path)
         end
         name
       end
@@ -376,7 +394,7 @@ module Generators
       def visit_namespace(node, scope)
         kind = node.is_a?(Prism::ClassNode) ? :class : :module
         superclass = node.superclass.slice if kind == :class && node.superclass
-        namespace = @model.namespace(path_in(scope, node.constant_path.slice), kind, @file, superclass:)
+        namespace = @model.namespace(@model.aliased(path_in(scope, node.constant_path.slice)), kind, @file, superclass:)
         comment = comment_of(node)
         namespace.doc ||= comment.text
         namespace.nodoc ||= comment.nodoc
@@ -414,8 +432,9 @@ module Generators
         comment = RubyApiDoc.parse_comment(lines)
         origins = ATTRIBUTES.fetch(directive[1] == 'attr' ? :attr_reader : directive[1].to_sym)
         defined = origins.filter_map { namespace.definitions[[:instance_method, it == :attr_writer ? "#{directive[2]}=" : directive[2]]] }
-        # A member keeps how it is defined.
-        return add_attribute(namespace, directive[2], origins, comment.text, :public, comment.nodoc) unless defined.any? { it.origin == :member }
+        # A member and a method of C keep how they are defined.
+        kept = defined.any? { %i[member c].include?(it.origin) }
+        return add_attribute(namespace, directive[2], origins, comment.text, :public, comment.nodoc) unless kept
 
         defined.each do |entry|
           entry.doc = comment.text
@@ -481,7 +500,17 @@ module Generators
           @model.add(scope.namespace, entry)
         end
         visit_class_value(node, scope)
+        visit_alias(node, scope)
         scope.namespace ? [[:constant, node.name.to_s]] : []
+      end
+
+      # A constant of a module or a class (`Error = C::Error`) is another name
+      # of it.
+      def visit_alias(node, scope)
+        return unless scope.namespace && constant?(node.value)
+
+        target = @model.resolve(node.value.slice, scope.namespace.path)
+        @model.add_alias(path_in(scope, node.name.to_s), target) if @model.namespaces.key?(target)
       end
 
       # A constant of `Data.define(...)` or `Struct.new(...)` is a class with
@@ -1006,7 +1035,7 @@ module Generators
       def generated_line = "<!-- #{NOTICE} -->"
 
       def link(from, name)
-        target = @c_index[name] || @pages[name]
+        target = @c_index[name] || @pages[@model.aliased(name)]
         target && target != from ? "[`#{name}`](#{RubyApiDoc.relative(from, target)})" : "`#{name}`"
       end
 
