@@ -73,7 +73,7 @@ module Naraku
         return Program.new(@enc) { Internal.program_of(@result.c_root, @enc.c_encoding, options, it) }
       end
 
-      lowered = with_prop_cache { Pipeline.compile(tree, @enc.c_encoding, it, @result.num_capture_groups, pipeline_settings) }
+      lowered = with_encoding_cache { Pipeline.compile(tree, @enc.c_encoding, it, @result.num_capture_groups, pipeline_settings) }
       Program.new(@enc, *program_args(lowered), settings)
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
@@ -86,14 +86,14 @@ module Naraku
       return Program.args_of(Internal.lower(@result.c_root, @enc.c_encoding, c_options({}))) if @implementation == :c
 
       settings = pipeline_settings(checks: false)
-      program_args(with_prop_cache { Pipeline.compile(tree, @enc.c_encoding, it, @result.num_capture_groups, settings) })
+      program_args(with_encoding_cache { Pipeline.compile(tree, @enc.c_encoding, it, @result.num_capture_groups, settings) })
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
     end
 
     # The IR of the tree of the result, by the Ruby (for the tests).
     def build # :nodoc:
-      with_prop_cache { Pipeline.build(tree, @enc.c_encoding, it, @result.num_capture_groups, @optimize) }
+      with_encoding_cache { Pipeline.build(tree, @enc.c_encoding, it, @result.num_capture_groups, @optimize) }
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
     end
@@ -110,15 +110,15 @@ module Naraku
     # The tree of the compiler (`Tree`) of the tree of the result.
     def tree = Tree.of(@result.tree).first
 
-    # The value of the block, given a cache of the ranges and the strings of
-    # the properties (`Naraku::C::PropCache`) for one compilation, which is
-    # freed after it.
-    def with_prop_cache
-      cache = C.prop_cache_new || raise(Error.from_code(C::ERR_MEMORY_ALLOCATION_FAILED))
+    # The value of the block, given an encoding cache
+    # (`Naraku::C::EncodingCache`) for one compilation, which is freed after
+    # it.
+    def with_encoding_cache
+      cache = C.encoding_cache_new || raise(Error.from_code(C::ERR_MEMORY_ALLOCATION_FAILED))
       begin
         yield cache
       ensure
-        C.prop_cache_free(cache)
+        C.encoding_cache_free(cache)
       end
     end
 

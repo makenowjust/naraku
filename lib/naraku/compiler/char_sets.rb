@@ -27,18 +27,18 @@ module Naraku
       #   type outermost = [bool, usize, bool]
 
       # @rbs @enc: C::Encoding
-      # @rbs @prop_cache: C::PropCache
+      # @rbs @encoding_cache: C::EncodingCache
       # @rbs @names: Names
       # @rbs @folds: CaseFolds
       # @rbs @props: Hash[prop_key, Array[code_range]]
 
       # The sets of `enc`, whose ranges and strings of the properties are kept
-      # in `prop_cache` (of the compilation).
+      # in `encoding_cache` (of the compilation).
       #
-      #: (C::Encoding enc, C::PropCache prop_cache, Names names, CaseFolds folds) -> void
-      def initialize(enc, prop_cache, names, folds)
+      #: (C::Encoding enc, C::EncodingCache encoding_cache, Names names, CaseFolds folds) -> void
+      def initialize(enc, encoding_cache, names, folds)
         @enc = enc
-        @prop_cache = prop_cache
+        @encoding_cache = encoding_cache
         @names = names
         @folds = folds
         @props = {}
@@ -55,7 +55,7 @@ module Naraku
       # `mode`, as arrays of codes.
       #
       #: (C::string_prop_t prop, C::charset_mode_t mode) -> Array[Array[u32]]
-      def string_prop(prop, mode) = C.encoding_string_prop_strings_cached(@enc, mode, prop, @prop_cache)
+      def string_prop(prop, mode) = C.encoding_string_prop_strings_cached(@enc, mode, prop, @encoding_cache)
 
       # The word characters, of ASCII only with `ascii_only` (`\b`, `\B`).
       #
@@ -214,7 +214,7 @@ module Naraku
       #
       #: (C::char_prop_t prop, C::charset_mode_t mode) -> Array[code_range]
       def prop_ranges(prop, mode)
-        all = C.encoding_prop_ranges_cached(@enc, mode, prop, @prop_cache)
+        all = C.encoding_prop_ranges_cached(@enc, mode, prop, @encoding_cache)
         # The ranges are counted first, so that the array has no more room
         # than them (the ranges of a property may be many).
         count = 0 #: usize

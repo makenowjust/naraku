@@ -592,7 +592,7 @@ namespaces:
 |------|---|
 | `C::MAX_FOLD_LEN`, `C::NODE_TYPE_LITERAL`, `C::ERR_INTERNAL_ERROR`, `Internal::NFA_STATE_SIZE` | the macro or the enumerator (`NK_MAX_FOLD_LEN`): an enumerator is of the type of its enum, and a macro of the narrowest integer of its value |
 | `C::case_fold_t`, `C::error_t`, `Internal::nfa_op_t` (in a type) | the typedef `nk_case_fold_t`, ... |
-| `C::Encoding`, `C::PropCache` (in a type) | an object of the C API, a pointer to `nk_encoding_t` (`const nk_encoding_t*` when every parameter of the headers that points to it is `const`), `nk_prop_cache_t*` |
+| `C::Encoding`, `C::EncodingCache` (in a type) | an object of the C API, a pointer to `nk_encoding_t` (`const nk_encoding_t*` when every parameter of the headers that points to it is `const`), `nk_encoding_cache_t*` |
 | `C::range` (in a type) | a range of `nk_ranges_t`, a Range of Ruby (`ink_range_t`, of `first` and `last`) |
 | `C.encoding_fold(enc, mode, case_fold, code)` | a call of `nk_encoding_fold` (below) |
 | `C.encoding_t(enc)` | the struct that an object points to (`*enc`; `C.encoding_t(enc)[:scheme]` is `enc->scheme`) |
@@ -611,7 +611,7 @@ The types of C are those of Kikyo:
   literal of all the fields (in any order) is one where a struct goes. A
   field of a type that Kikyo does not translate (a pointer) is not read;
 - a pointer to a struct that the headers do not define, or that a function
-  takes as not `const`, is an object (`C::PropCache`); one that may be
+  takes as not `const`, is an object (`C::EncodingCache`); one that may be
   `NULL` (a returned pointer) is `T?`, `nil` for `NULL`;
 - `nk_ranges_t` is `Array[C::range]`, and `nk_strings_t` is
   `Array[Array[u32]]`.

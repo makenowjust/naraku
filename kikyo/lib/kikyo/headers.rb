@@ -69,7 +69,8 @@ module Kikyo
     Field = Data.define(:name, :type)
 
     # A struct of a typedef (`nk_case_fold_t`): its fields, or nil if the
-    # headers do not define it (`nk_prop_cache_t`, an object of the library).
+    # headers do not define it (`nk_encoding_cache_t`, an object of the
+    # library).
     Struct = Data.define(:name, :fields) do
       def complete? = !fields.nil?
       def field(name) = fields&.find { it.name == name.to_s }

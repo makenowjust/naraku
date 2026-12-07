@@ -1071,8 +1071,8 @@ class TranslatedCompilerTest < Minitest::Test
   def read_class_sets(tree, enc)
     names = Naraku::Compiler::Names.new(enc.c_encoding)
     folds = Naraku::Compiler::CaseFolds.new(enc.c_encoding)
-    with_prop_cache do |prop_cache|
-      char_sets = CharSets.new(enc.c_encoding, prop_cache, names, folds)
+    with_encoding_cache do |encoding_cache|
+      char_sets = CharSets.new(enc.c_encoding, encoding_cache, names, folds)
       tree.nodes.each_with_index do |node, i|
         next unless [Naraku::C::NODE_TYPE_CHAR_CLASS, Naraku::C::NODE_TYPE_CHAR_PROP].include?(node.type)
 
@@ -1085,13 +1085,13 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
-  # The value of the block, given a cache of the properties
-  # (`Naraku::C::PropCache`), which is freed after it.
-  def with_prop_cache
-    cache = Naraku::C.prop_cache_new
+  # The value of the block, given an encoding cache
+  # (`Naraku::C::EncodingCache`), which is freed after it.
+  def with_encoding_cache
+    cache = Naraku::C.encoding_cache_new
     yield cache
   ensure
-    Naraku::C.prop_cache_free(cache) if cache
+    Naraku::C.encoding_cache_free(cache) if cache
   end
 
   # The parts of the class sets that the compiler reads while the block runs.
@@ -1191,7 +1191,7 @@ class TranslatedCompilerTest < Minitest::Test
     bytes, enc, options = pattern
     message = [bytes, enc.name, options, optimize].inspect
     begin
-      ir = with_prop_cache { Pipeline.build(tree, enc.c_encoding, it, num_captures, optimize) }
+      ir = with_encoding_cache { Pipeline.build(tree, enc.c_encoding, it, num_captures, optimize) }
     rescue Naraku::Compiler::PatternError => e
       error = assert_raises(Naraku::Compiler::PatternError, message) do
         C.pipeline_build(c_root(bytes, enc, options), enc.c_encoding, optimize)
@@ -1639,8 +1639,8 @@ class TranslatedCompilerTest < Minitest::Test
   # Ruby (or the same error of the pattern), and the results of the Ruby.
   def check_tree_rewrites(tree, enc)
     nullable = Nullable.new(tree)
-    ruby = with_prop_cache do |prop_cache|
-      char_sets = CharSets.new(enc.c_encoding, prop_cache, Names.new(enc.c_encoding), CaseFolds.new(enc.c_encoding))
+    ruby = with_encoding_cache do |encoding_cache|
+      char_sets = CharSets.new(enc.c_encoding, encoding_cache, Names.new(enc.c_encoding), CaseFolds.new(enc.c_encoding))
       rewrites = TreeRewrites.new(tree, enc.c_encoding, char_sets, nullable)
       Array.new(tree.nodes.size) do |i|
         type = tree.nodes[i].type

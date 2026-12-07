@@ -36,7 +36,7 @@ typedef nk_error_t (*binary_t)(
 // and the arguments.
 typedef struct {
   ink_compiler_t compiler;
-  nk_prop_cache_t* prop_cache;
+  nk_encoding_cache_t* encoding_cache;
   unary_t unary;
   binary_t binary;
   VALUE args[4];
@@ -45,13 +45,13 @@ typedef struct {
 static VALUE free_compiler(VALUE arg) {
   call_t* call = (call_t*)arg;
   ink_compiler_free(&call->compiler);
-  nk_prop_cache_free(call->prop_cache);
+  nk_encoding_cache_free(call->encoding_cache);
   return Qnil;
 }
 
 static VALUE with_compiler(VALUE (*body)(VALUE), call_t* call) {
-  call->prop_cache = nk_prop_cache_new();
-  if (call->prop_cache == NULL) {
+  call->encoding_cache = nk_encoding_cache_new();
+  if (call->encoding_cache == NULL) {
     rb_exc_raise(
       rb_funcall(rb_path2class("Naraku::Error"), rb_intern("from_code"), 1, INT2FIX(NK_ERR_MEMORY_ALLOCATION_FAILED))
     );
@@ -879,7 +879,7 @@ static VALUE tree_rewrites_body(VALUE arg) {
   ink_case_folds_t folds;
   check(compiler, ink_case_folds_init(compiler, arena, &folds, enc));
   ink_char_sets_t char_sets;
-  check(compiler, ink_char_sets_init(compiler, arena, &char_sets, enc, call->prop_cache, &names, &folds));
+  check(compiler, ink_char_sets_init(compiler, arena, &char_sets, enc, call->encoding_cache, &names, &folds));
   ink_nullable_t nullable;
   check(compiler, ink_nullable_init(compiler, arena, &nullable, &tree));
   ink_tree_rewrites_t rewrites;
@@ -941,7 +941,7 @@ static VALUE char_sets_body(VALUE arg) {
   ink_case_folds_t folds;
   check(compiler, ink_case_folds_init(compiler, arena, &folds, enc));
   ink_char_sets_t char_sets;
-  check(compiler, ink_char_sets_init(compiler, arena, &char_sets, enc, call->prop_cache, &names, &folds));
+  check(compiler, ink_char_sets_init(compiler, arena, &char_sets, enc, call->encoding_cache, &names, &folds));
   ink_code_range_array_t* ranges;
   if (method == rb_intern("strings")) {
     size_t i = size_from_ruby(rb_ary_entry(args, 0));
@@ -1007,7 +1007,7 @@ static VALUE class_set_reader_body(VALUE arg) {
   ink_case_folds_t folds;
   check(compiler, ink_case_folds_init(compiler, arena, &folds, enc));
   ink_char_sets_t char_sets;
-  check(compiler, ink_char_sets_init(compiler, arena, &char_sets, enc, call->prop_cache, &names, &folds));
+  check(compiler, ink_char_sets_init(compiler, arena, &char_sets, enc, call->encoding_cache, &names, &folds));
   ink_class_set_reader_t reader;
   check(compiler, ink_class_set_reader_init(compiler, arena, &reader, &tree, i, &names, &char_sets, &folds));
   VALUE nodes = rb_ary_new_capa((long)reader.nodes->len);
@@ -1483,7 +1483,7 @@ static VALUE build_body(VALUE arg) {
       arena,
       tree,
       enc,
-      parsed->call.prop_cache,
+      parsed->call.encoding_cache,
       parsed->parser->num_capture_groups,
       optimize,
       &ir

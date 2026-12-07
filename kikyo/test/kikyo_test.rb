@@ -490,21 +490,21 @@ class KikyoTest < Minitest::Test
         found << 0
       end
 
-      #: (C::Encoding enc, C::PropCache cache, C::char_prop_t prop) -> Array[C::range]
+      #: (C::Encoding enc, C::EncodingCache cache, C::char_prop_t prop) -> Array[C::range]
       def ranges(enc, cache, prop) = C.encoding_prop_ranges_cached(enc, C::CHARSET_COMPAT, prop, cache)
 
-      #: (C::Encoding enc, C::PropCache cache, C::string_prop_t prop) -> Array[Array[u32]]
+      #: (C::Encoding enc, C::EncodingCache cache, C::string_prop_t prop) -> Array[Array[u32]]
       def strings(enc, cache, prop) = C.encoding_string_prop_strings_cached(enc, C::CHARSET_COMPAT, prop, cache)
 
-      #: (C::Encoding enc, C::PropCache cache, C::char_prop_t prop) -> usize
+      #: (C::Encoding enc, C::EncodingCache cache, C::char_prop_t prop) -> usize
       def count(enc, cache, prop) = ranges(enc, cache, prop).size
 
       #: () -> bool
       def cache_made
-        cache = C.prop_cache_new
+        cache = C.encoding_cache_new
         return false unless cache
 
-        C.prop_cache_free(cache)
+        C.encoding_cache_free(cache)
         true
       end
     RUBY
@@ -553,7 +553,7 @@ class KikyoTest < Minitest::Test
     assert_includes c, "err = ink_sample_ranges(compiler, scratch, enc, cache, prop, &ranges);\n  if (err != NK_SUCCESS) {\n    " \
                        "return ink_compiler_leave(scratch, scratch_mark, err);\n"
     # A pointer that may be NULL is an object or nil.
-    assert_includes c, "nk_prop_cache_t* cache = nk_prop_cache_new();\n  if (cache == NULL) {\n    return false;\n"
+    assert_includes c, "nk_encoding_cache_t* cache = nk_encoding_cache_new();\n  if (cache == NULL) {\n    return false;\n"
   end
 
   def test_views_of_bytes_and_fixed_arrays_of_fields

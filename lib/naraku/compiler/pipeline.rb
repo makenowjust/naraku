@@ -99,15 +99,15 @@ module Naraku
       module_function
 
       # The program of the tree `tree` of a pattern of `num_captures` groups
-      # for `enc`, lowered with `settings`, the ranges and the strings of the
-      # properties kept in `prop_cache` (of the compilation, which its caller
-      # makes and frees). An error of the pattern is a `PatternError`. In C, the C calls it with the tree in the arena of the
+      # for `enc`, lowered with `settings`, the data of the encoding kept in
+      # `encoding_cache` (of the compilation, which its caller makes and
+      # frees). An error of the pattern is a `PatternError`. In C, the C calls it with the tree in the arena of the
       # compiler, which `build` frees, and the result is in the arena of the
       # compiler after it.
       #
-      #: (Tree tree, C::Encoding enc, C::PropCache prop_cache, u32 num_captures, Settings settings) -> Lowered
-      def compile(tree, enc, prop_cache, num_captures, settings)
-        ir = build(tree, enc, prop_cache, num_captures, settings.optimize)
+      #: (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures, Settings settings) -> Lowered
+      def compile(tree, enc, encoding_cache, num_captures, settings)
+        ir = build(tree, enc, encoding_cache, num_captures, settings.optimize)
         lowered = lower(ir, enc, settings)
         check_execution_settings(lowered, settings)
         lowered
@@ -120,11 +120,11 @@ module Naraku
       # the same position that its pass finds, after its check of `\K` in the
       # lookarounds (see `Builder#build_pattern`).
       #
-      #: %a{stage} (Tree tree, C::Encoding enc, C::PropCache prop_cache, u32 num_captures, bool optimize) -> IR
-      def build(tree, enc, prop_cache, num_captures, optimize)
+      #: %a{stage} (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures, bool optimize) -> IR
+      def build(tree, enc, encoding_cache, num_captures, optimize)
         names = Names.new(enc)
         folds = CaseFolds.new(enc)
-        char_sets = CharSets.new(enc, prop_cache, names, folds)
+        char_sets = CharSets.new(enc, encoding_cache, names, folds)
         nullable = Nullable.new(tree)
         recursion = RecursionAtSamePosition.new(tree, nullable).find
         inlined = Array.new(tree.nodes.size, false)

@@ -175,15 +175,15 @@ class EscapesTest < Minitest::Test
   # result is not.
   def test_the_arrays_in_a_result_of_the_c_api
     analyses = analyze(<<~RUBY)
-      #: (C::Encoding enc, C::PropCache cache, C::string_prop_t prop) -> Array[Array[u32]]
+      #: (C::Encoding enc, C::EncodingCache cache, C::string_prop_t prop) -> Array[Array[u32]]
       def strings(enc, cache, prop) = C.encoding_string_prop_strings_cached(enc, C::CHARSET_COMPAT, prop, cache)
 
-      #: (Array[Array[u32]] out, C::Encoding enc, C::PropCache cache, C::string_prop_t prop) -> void
+      #: (Array[Array[u32]] out, C::Encoding enc, C::EncodingCache cache, C::string_prop_t prop) -> void
       def keep_first(out, enc, cache, prop)
         out << strings(enc, cache, prop)[0]
       end
 
-      #: (C::Encoding enc, C::PropCache cache, C::string_prop_t prop) -> usize
+      #: (C::Encoding enc, C::EncodingCache cache, C::string_prop_t prop) -> usize
       def count(enc, cache, prop) = strings(enc, cache, prop)[0].size
     RUBY
     assert_equal %w[arena arena], arenas(analyses[:keep_first], IR::Call, IR::Push)

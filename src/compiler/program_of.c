@@ -370,13 +370,14 @@ static nk_error_t lower(
   if (err != NK_SUCCESS) {
     return err;
   }
-  nk_prop_cache_t* prop_cache = nk_prop_cache_new();
-  if (prop_cache == NULL) {
+  nk_encoding_cache_t* encoding_cache = nk_encoding_cache_new();
+  if (encoding_cache == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
   ink_pipeline_lowered_t lowered;
-  err = ink_pipeline_compile(compiler, arena, tree, enc, prop_cache, parser->num_capture_groups, settings, &lowered);
-  nk_prop_cache_free(prop_cache);
+  err =
+    ink_pipeline_compile(compiler, arena, tree, enc, encoding_cache, parser->num_capture_groups, settings, &lowered);
+  nk_encoding_cache_free(encoding_cache);
   if (err != NK_SUCCESS) {
     return err;
   }
