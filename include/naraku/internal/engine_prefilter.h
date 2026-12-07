@@ -110,7 +110,7 @@ ink_needle_find(const ink_program_t* prog, ink_prefilter_cursor_t* cur, const ui
     while (at < len) {
       size_t piece = ink_scan_end(cur, at, len);
       size_t window = len - piece > UINT8_MAX ? piece + UINT8_MAX : len;
-      size_t found = ink_teddy_find(&prog->prefilter_teddy, s->bytes, str, window, at);
+      size_t found = ink_teddy_find(prog->prefilter_teddy, s->bytes, str, window, at);
       if (found < piece) {
         return ink_scan_count(cur, at, found + 1) ? found : SIZE_MAX;
       }

@@ -392,7 +392,6 @@ static void set_prefilter_tables(ink_program_t* prog) {
   } else {
     prog->search_next = INK_SEARCH_NEXT_PREFILTER;
   }
-  memset(prog->prefilter_shift, 0, sizeof(prog->prefilter_shift));
   if (pf->kind == INK_PREFILTER_SETS) {
     const uint8_t* sets = prog->strs[pf->str].bytes;
     size_t n = prog->strs[pf->str].len / 32;
@@ -405,9 +404,8 @@ static void set_prefilter_tables(ink_program_t* prog) {
       }
     }
   }
-  memset(&prog->prefilter_teddy, 0, sizeof(prog->prefilter_teddy));
   if (pf->kind == INK_PREFILTER_LITERALS) {
-    ink_teddy_init(&prog->prefilter_teddy, prog->strs[pf->str].bytes, prog->strs[pf->str].len);
+    ink_teddy_init(prog->prefilter_teddy, prog->strs[pf->str].bytes, prog->strs[pf->str].len);
   }
 }
 
@@ -711,10 +709,10 @@ static bool reserve(size_t* offset, size_t count, size_t size, size_t align, siz
 }
 
 // The alignments of the arrays of a program: of those whose items have sizes,
-// pointers or 64-bit integers, and of those of 32-bit integers only. The block
-// has the arrays of the first after `ink_program_t`, then those of the second,
-// then the bytes of the strings, so that none is padded (the sizes of the
-// items are multiples of their alignments).
+// pointers or 64-bit integers, and of those of narrower integers (in a whole
+// number of 32-bit words). The block has the arrays of the first after
+// `ink_program_t`, then those of the second, then the bytes of the strings,
+// so that none is padded.
 #define ALIGN 8
 #define ALIGN_32 4
 
@@ -799,7 +797,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   size_t insns_at, strs_at, fold_strs_at, folds_at, sets_at, group_lists_at, repeats_at, bytes_at, codes_at, nums_at,
     ranges_at, memo_locations_at, memo_deps_at, memo_of_pc_at, memo_bases_at, memo_value_bits_at,
     memo_location_groups_at, memo_plain_keys_at, memo_strides_at, nfa_at, reverse_nfa_at, alphabet_at, class_codes_at,
-    absences_at;
+    absences_at, prefilter_shift_at, prefilter_teddy_at;
   size_t total_bytes = 0;
   size_t total_codes = 0;
   size_t total_nums = 0;
@@ -846,6 +844,8 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     !reserve(&size, desc->num_memo_locations, sizeof(uint32_t), ALIGN_32, &memo_value_bits_at) ||
     !reserve(&size, desc->num_memo_locations, sizeof(uint32_t), ALIGN_32, &memo_location_groups_at) ||
     !reserve(&size, desc->num_shortest_matches, sizeof(ink_absence_t), ALIGN_32, &absences_at) ||
+    !reserve(&size, desc->prefilter.kind == INK_PREFILTER_SETS ? 256 : 0, sizeof(uint16_t), ALIGN_32, &prefilter_shift_at) ||
+    !reserve(&size, desc->prefilter.kind == INK_PREFILTER_LITERALS, sizeof(ink_teddy_t), ALIGN_32, &prefilter_teddy_at) ||
     !reserve(&size, desc->nfa.num_states, sizeof(ink_nfa_state_t), ALIGN_32, &nfa_at) ||
     !reserve(&size, desc->reverse_nfa.num_states, sizeof(ink_nfa_state_t), ALIGN_32, &reverse_nfa_at) ||
     desc->alphabet.num_ranges > SIZE_MAX / 3 ||
@@ -891,6 +891,10 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->no_backtrack = desc->no_backtrack;
   prog->memo_backward = desc->memo_backward;
   prog->prefilter = desc->prefilter;
+  prog->prefilter_shift =
+    desc->prefilter.kind == INK_PREFILTER_SETS ? (uint16_t*)(void*)(block + prefilter_shift_at) : NULL;
+  prog->prefilter_teddy =
+    desc->prefilter.kind == INK_PREFILTER_LITERALS ? (ink_teddy_t*)(void*)(block + prefilter_teddy_at) : NULL;
   prog->match_limits = desc->match_limits != NULL ? *desc->match_limits : nk_match_limits_default();
   prog->match_options = desc->match_options != NULL ? *desc->match_options : nk_match_options_default();
   prog->memo_of_pc = (uint32_t*)(void*)(block + memo_of_pc_at);

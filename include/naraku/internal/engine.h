@@ -727,14 +727,17 @@ typedef struct ink_program {
   uint16_t prefilter_num_bytes;
   uint8_t prefilter_bytes[3];
   /**
-   * For `INK_PREFILTER_SETS`, how far the search moves on from a position
-   * that it ruled out, by the byte after its sets (the quick search of
-   * Sunday): one more than the number of the sets, or the distance from the
-   * last set that has the byte to the end of the sets.
+   * For `INK_PREFILTER_SETS` (otherwise NULL), how far the search moves on
+   * from a position that it ruled out, by each byte after its sets (the
+   * quick search of Sunday): one more than the number of the sets, or the
+   * distance from the last set that has the byte to the end of the sets.
    */
-  uint16_t prefilter_shift[256];
-  /** For `INK_PREFILTER_LITERALS`, the tables of the search for the literals. */
-  ink_teddy_t prefilter_teddy;
+  uint16_t* prefilter_shift;
+  /**
+   * For `INK_PREFILTER_LITERALS` (otherwise NULL), the tables of the search
+   * for the literals.
+   */
+  ink_teddy_t* prefilter_teddy;
   /** Whether each byte begins a character wherever it is. */
   bool heads[256];
   /** Whether the newline is its byte, which is no other byte of a character. */
