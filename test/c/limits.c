@@ -2,6 +2,7 @@
 
 #include <naraku/encoding.h>
 #include <naraku/limits.h>
+#include <naraku/internal/syntax.h>
 #include <naraku/syntax.h>
 
 #include <stdint.h>
@@ -113,9 +114,70 @@ static void test_max_nfa_size_setting(const void* arg) {
   check_max_nfa_size_setting("(**max_nfa_size=2097152)a", NK_DEFAULT_MAX_NFA_SIZE, 2097152, NK_DEFAULT_MAX_NFA_SIZE);
 }
 
+static nk_error_t parse_from(const char* pattern, uintptr_t stack_base, size_t limit, bool light) {
+  nk_parser_options_t options = nk_parser_options_default();
+  options.limits.max_parse_stack_size = limit;
+  options.stack_base = stack_base;
+  nk_parser_t parser;
+  nk_error_t err = nk_parser_init(
+    (const uint8_t*)pattern,
+    (const uint8_t*)pattern + strlen(pattern),
+    &nk_encoding_utf_8,
+    options,
+    &parser
+  );
+  if (err == NK_SUCCESS) {
+    if (light) {
+      err = ink_parse_light(&parser);
+    } else {
+      nk_node_t* node = NULL;
+      err = nk_parser_parse(&parser, &node);
+    }
+  }
+  nk_parser_free(&parser);
+  return err;
+}
+
+static void test_stack_base(const void* arg) {
+  (void)arg;
+  enum { LIMIT = 64 * 1024, FAR = 1024 * 1024 };
+  volatile char host = 0;
+  uintptr_t here = (uintptr_t)&host;
+  const char* pattern = "(((a)))";
+  for (int light = 0; light < 2; light++) {
+    CHECK_EQ(parse_from(pattern, 0, LIMIT, light), NK_SUCCESS, "from where parsing begins (light: %d)", light);
+    CHECK_EQ(parse_from(pattern, here, LIMIT, light), NK_SUCCESS, "from the host (light: %d)", light);
+    CHECK_EQ(
+      parse_from(pattern, here + LIMIT / 2, LIMIT, light),
+      NK_SUCCESS,
+      "from half of the limit above (light: %d)",
+      light
+    );
+    CHECK_EQ(
+      parse_from(pattern, here - LIMIT / 2, LIMIT, light),
+      NK_SUCCESS,
+      "from half of the limit below (light: %d)",
+      light
+    );
+    CHECK_EQ(
+      parse_from(pattern, here + FAR, LIMIT, light),
+      NK_ERR_STACK_LIMIT_EXCEEDED,
+      "from far above (light: %d)",
+      light
+    );
+    CHECK_EQ(
+      parse_from(pattern, here - FAR, LIMIT, light),
+      NK_ERR_STACK_LIMIT_EXCEEDED,
+      "from far below (light: %d)",
+      light
+    );
+  }
+}
+
 void limits_register(test_add_fn_t add) {
   add("limits/pattern_limits_default", test_pattern_limits_default, NULL);
   add("limits/match_limits_default", test_match_limits_default, NULL);
   add("limits/execution_settings", test_execution_settings, NULL);
   add("limits/max_nfa_size_setting", test_max_nfa_size_setting, NULL);
+  add("limits/stack_base", test_stack_base, NULL);
 }
