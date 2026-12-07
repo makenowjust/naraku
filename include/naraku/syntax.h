@@ -55,7 +55,7 @@ typedef struct {
 
 // Forward declarations of typedefs.
 
-typedef struct nk_node_base nk_node_base_t;
+typedef struct nk_node nk_node_t;
 typedef struct nk_literal_node nk_literal_node_t;
 typedef struct nk_char_class_node nk_char_class_node_t;
 typedef struct nk_char_type_node nk_char_type_node_t;
@@ -77,13 +77,12 @@ typedef struct nk_conditional_node nk_conditional_node_t;
 typedef struct nk_concat_node nk_concat_node_t;
 typedef struct nk_alt_node nk_alt_node_t;
 typedef struct nk_capture_names_map nk_capture_names_map_t;
-typedef union nk_node nk_node_t;
 
 /**
  * Enumeration of node types.
  *
- * The `type` field in `nk_node_base_t` indicates the actual type of the node,
- * which determines which member of the `nk_node` union is valid.
+ * The `type` field in `nk_node_t` indicates the actual type of the node,
+ * which determines the struct of the node (see `nk_node_t`).
  */
 typedef enum {
   NK_NODE_TYPE_UNKNOWN = 0,
@@ -110,9 +109,14 @@ typedef enum {
 } nk_node_type_t;
 
 /**
- * Base structure for all regex AST nodes.
+ * Structure of the part common to all regex AST nodes.
+ *
+ * Each node is the struct of its type (e.g., `nk_literal_node_t` for
+ * `NK_NODE_TYPE_LITERAL`), whose first member `base` is this part. A node is
+ * passed as a pointer to this part (`nk_node_t*`), which is cast to a pointer
+ * to the struct of its `type` to read the rest.
  */
-struct nk_node_base {
+struct nk_node {
   nk_node_type_t type;  // indicates the actual type of the node
   size_t span_offset;   // byte offset from the beginning of the pattern
   size_t span_length;   // byte length of this node in the pattern
@@ -138,7 +142,7 @@ typedef struct {
  * joins the literals next to it as the other characters.
  */
 struct nk_literal_node {
-  nk_node_base_t base;
+  nk_node_t base;
   nk_pbuf_t buf;
   nk_char_settings_t char_settings;
 };
@@ -308,7 +312,7 @@ struct nk_class_expr {
  * Structure representing a character class node in the regex AST.
  */
 struct nk_char_class_node {
-  nk_node_base_t base;
+  nk_node_t base;
   nk_char_settings_t char_settings;
   bool class_sets;        // under `(*class_sets)`
   bool string_escapes;    // under `(*string_escapes)`
@@ -320,7 +324,7 @@ struct nk_char_class_node {
  * (e.g., `\w`, `\d`, `\s`, `\h`).
  */
 struct nk_char_type_node {
-  nk_node_base_t base;
+  nk_node_t base;
   nk_char_settings_t char_settings;
   bool is_positive;
   bool is_ascii_only;
@@ -334,7 +338,7 @@ struct nk_char_type_node {
  * `(*string_escapes)` and `(*class_sets)`.
  */
 struct nk_char_prop_node {
-  nk_node_base_t base;
+  nk_node_t base;
   nk_char_settings_t char_settings;
   bool class_sets;      // under `(*class_sets)`
   bool string_escapes;  // under `(*string_escapes)`
@@ -352,7 +356,7 @@ struct nk_char_prop_node {
  * (e.g., `\N{KEYCAP DIGIT ONE}+`).
  */
 struct nk_char_name_node {
-  nk_node_base_t base;
+  nk_node_t base;
   nk_char_settings_t char_settings;
   bool string_escapes;  // under `(*string_escapes)`
   nk_char_name_ref_t name;
@@ -362,7 +366,7 @@ struct nk_char_name_node {
  * Structure representing a dot node in the regex AST (i.e., `.`).
  */
 struct nk_dot_node {
-  nk_node_base_t base;
+  nk_node_t base;
   bool allows_newline;
 };
 
@@ -370,14 +374,14 @@ struct nk_dot_node {
  * Structure representing a newline node in the regex AST (i.e., `\R`).
  */
 struct nk_newline_node {
-  nk_node_base_t base;
+  nk_node_t base;
 };
 
 /**
  * Structure representing a grapheme cluster node in the regex AST (i.e., `\X`).
  */
 struct nk_grapheme_cluster_node {
-  nk_node_base_t base;
+  nk_node_t base;
   nk_charset_mode_t charset_mode;  // `NK_CHARSET_CONSISTENT` under `(*unicode_consistent)`
 };
 
@@ -385,7 +389,7 @@ struct nk_grapheme_cluster_node {
  * Structure representing a keep node in the regex AST (i.e., `\K`).
  */
 struct nk_keep_node {
-  nk_node_base_t base;
+  nk_node_t base;
 };
 
 /**
@@ -402,7 +406,7 @@ typedef enum {
  * `\k<name>`).
  */
 struct nk_back_ref_node {
-  nk_node_base_t base;
+  nk_node_t base;
   nk_char_settings_t char_settings;
   nk_ref_target_kind_t target_kind;
   nk_pbuf_t name_buf;    // valid when `target_kind == NK_REF_TARGET_KIND_NAME`
@@ -423,7 +427,7 @@ typedef enum {
 } nk_call_target_kind_t;
 
 struct nk_call_node {
-  nk_node_base_t base;
+  nk_node_t base;
   nk_call_target_kind_t target_kind;
   nk_pbuf_t name_buf;             // valid when `target_kind == NK_CALL_TARGET_KIND_NAME`
   uint32_t capture_num;           // valid (`capture_num > 0`) when `target_kind == NK_CALL_TARGET_KIND_CAPTURE_NUM`
@@ -455,7 +459,7 @@ typedef enum {
  * (e.g., `^`, `$`, `\b`, `(?=...)`, `(?<!...)`).
  */
 struct nk_assertion_node {
-  nk_node_base_t base;
+  nk_node_t base;
   nk_assertion_type_t type;
   // For the boundaries (`\b`, `\B`, `\y`, `\Y`): the charset whose
   // properties decide them (`NK_CHARSET_CONSISTENT` under
@@ -480,7 +484,7 @@ typedef enum {
  * `a?`).
  */
 struct nk_quantifier_node {
-  nk_node_base_t base;
+  nk_node_t base;
   nk_node_t* child;
   uint32_t min;
   bool has_max;
@@ -493,7 +497,7 @@ struct nk_quantifier_node {
  * (e.g., `(abc)`, `(?<name>abc)`).
  */
 struct nk_capture_node {
-  nk_node_base_t base;
+  nk_node_t base;
   bool has_name;
   nk_pbuf_t name_buf;  // valid when `has_name == true`
   size_t name_offset;  // the span of the name as written in the pattern (when `has_name == true`)
@@ -507,7 +511,7 @@ struct nk_capture_node {
  * (e.g., `(?:abc)`, `(?imx:abc)`, `(?imx)abc`).
  */
 struct nk_group_node {
-  nk_node_base_t base;
+  nk_node_t base;
   nk_node_t* child;
 };
 
@@ -516,7 +520,7 @@ struct nk_group_node {
  * `(?>abc)`).
  */
 struct nk_atomic_node {
-  nk_node_base_t base;
+  nk_node_t base;
   nk_node_t* child;
 };
 
@@ -524,7 +528,7 @@ struct nk_atomic_node {
  * Structure representing an absence node in the regex AST (e.g., `(?~abc)`).
  */
 struct nk_absence_node {
-  nk_node_base_t base;
+  nk_node_t base;
   nk_node_t* child;
 };
 
@@ -533,7 +537,7 @@ struct nk_absence_node {
  * `(?(condition)yes|no)`).
  */
 struct nk_conditional_node {
-  nk_node_base_t base;
+  nk_node_t base;
   nk_ref_target_kind_t target_kind;
   nk_pbuf_t name_buf;    // valid when `target_kind == NK_REF_TARGET_KIND_NAME`
   uint32_t capture_num;  // valid (`capture_num > 0`) when `target_kind == NK_REF_TARGET_KIND_CAPTURE_NUM`
@@ -549,7 +553,7 @@ struct nk_conditional_node {
  * Structure representing a concatenation node in the regex AST (e.g., `abc`).
  */
 struct nk_concat_node {
-  nk_node_base_t base;
+  nk_node_t base;
   size_t children_len;
   nk_node_t** children;
 };
@@ -558,36 +562,9 @@ struct nk_concat_node {
  * Structure representing an alternation node in the regex AST (e.g., `a|b|c`).
  */
 struct nk_alt_node {
-  nk_node_base_t base;
+  nk_node_t base;
   size_t children_len;
   nk_node_t** children;
-};
-
-/**
- * Type representing a regex AST node.
- */
-union nk_node {
-  nk_node_base_t base;
-  nk_literal_node_t literal;
-  nk_char_class_node_t char_class;
-  nk_char_type_node_t char_type;
-  nk_char_prop_node_t char_prop;
-  nk_char_name_node_t char_name;
-  nk_dot_node_t dot;
-  nk_newline_node_t newline;
-  nk_grapheme_cluster_node_t grapheme_cluster;
-  nk_keep_node_t keep;
-  nk_back_ref_node_t back_ref;
-  nk_call_node_t call;
-  nk_assertion_node_t assertion;
-  nk_quantifier_node_t quantifier;
-  nk_capture_node_t capture;
-  nk_group_node_t group;
-  nk_atomic_node_t atomic;
-  nk_absence_node_t absence;
-  nk_conditional_node_t conditional;
-  nk_concat_node_t concat;
-  nk_alt_node_t alt;
 };
 
 // ==========================================================================

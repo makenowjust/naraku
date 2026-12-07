@@ -419,50 +419,63 @@ static VALUE node_to_h(const parser_data_t* data, const nk_node_t* node) {
   }
 
   VALUE h = rb_hash_new();
-  SET(h, "type", INT2FIX(node->base.type));
-  SET(h, "span_offset", SIZET2NUM(node->base.span_offset));
-  SET(h, "span_length", SIZET2NUM(node->base.span_length));
+  SET(h, "type", INT2FIX(node->type));
+  SET(h, "span_offset", SIZET2NUM(node->span_offset));
+  SET(h, "span_length", SIZET2NUM(node->span_length));
 
-  switch (node->base.type) {
+  switch (node->type) {
     case NK_NODE_TYPE_LITERAL:
-      SET(h, "buf", pbuf_to_str(&node->literal.buf, data->encindex));
-      set_char_settings(h, &node->literal.char_settings);
+    {
+      const nk_literal_node_t* literal = (const nk_literal_node_t*)node;
+      SET(h, "buf", pbuf_to_str(&literal->buf, data->encindex));
+      set_char_settings(h, &literal->char_settings);
       break;
+    }
     case NK_NODE_TYPE_CHAR_CLASS:
     {
-      SET(h, "class_sets", NK_RBOOL(node->char_class.class_sets));
-      SET(h, "string_escapes", NK_RBOOL(node->char_class.string_escapes));
-      set_char_settings(h, &node->char_class.char_settings);
-      SET(h, "expr", class_expr_to_h(data, node->char_class.expr));
+      const nk_char_class_node_t* char_class = (const nk_char_class_node_t*)node;
+      SET(h, "class_sets", NK_RBOOL(char_class->class_sets));
+      SET(h, "string_escapes", NK_RBOOL(char_class->string_escapes));
+      set_char_settings(h, &char_class->char_settings);
+      SET(h, "expr", class_expr_to_h(data, char_class->expr));
       break;
     }
     case NK_NODE_TYPE_CHAR_TYPE:
-      set_char_settings(h, &node->char_type.char_settings);
-      SET(h, "is_positive", NK_RBOOL(node->char_type.is_positive));
-      SET(h, "is_ascii_only", NK_RBOOL(node->char_type.is_ascii_only));
-      SET(h, "char_type", INT2FIX(node->char_type.char_type));
+    {
+      const nk_char_type_node_t* char_type = (const nk_char_type_node_t*)node;
+      set_char_settings(h, &char_type->char_settings);
+      SET(h, "is_positive", NK_RBOOL(char_type->is_positive));
+      SET(h, "is_ascii_only", NK_RBOOL(char_type->is_ascii_only));
+      SET(h, "char_type", INT2FIX(char_type->char_type));
       break;
+    }
     case NK_NODE_TYPE_CHAR_PROP:
-      set_char_settings(h, &node->char_prop.char_settings);
-      SET(h, "class_sets", NK_RBOOL(node->char_prop.class_sets));
-      SET(h, "string_escapes", NK_RBOOL(node->char_prop.string_escapes));
-      SET(h, "is_positive", NK_RBOOL(node->char_prop.is_positive));
-      SET(h, "name", pbuf_to_str(&node->char_prop.name_buf, data->encindex));
-      SET(h, "name_offset", SIZET2NUM(node->char_prop.name_offset));
-      SET(h, "name_length", SIZET2NUM(node->char_prop.name_length));
+    {
+      const nk_char_prop_node_t* char_prop = (const nk_char_prop_node_t*)node;
+      set_char_settings(h, &char_prop->char_settings);
+      SET(h, "class_sets", NK_RBOOL(char_prop->class_sets));
+      SET(h, "string_escapes", NK_RBOOL(char_prop->string_escapes));
+      SET(h, "is_positive", NK_RBOOL(char_prop->is_positive));
+      SET(h, "name", pbuf_to_str(&char_prop->name_buf, data->encindex));
+      SET(h, "name_offset", SIZET2NUM(char_prop->name_offset));
+      SET(h, "name_length", SIZET2NUM(char_prop->name_length));
       break;
+    }
     case NK_NODE_TYPE_CHAR_NAME:
-      set_char_settings(h, &node->char_name.char_settings);
-      SET(h, "string_escapes", NK_RBOOL(node->char_name.string_escapes));
-      SET(h, "name", pbuf_to_str(&node->char_name.name.name_buf, data->encindex));
-      SET(h, "name_offset", SIZET2NUM(node->char_name.name.name_offset));
-      SET(h, "name_length", SIZET2NUM(node->char_name.name.name_length));
+    {
+      const nk_char_name_node_t* char_name = (const nk_char_name_node_t*)node;
+      set_char_settings(h, &char_name->char_settings);
+      SET(h, "string_escapes", NK_RBOOL(char_name->string_escapes));
+      SET(h, "name", pbuf_to_str(&char_name->name.name_buf, data->encindex));
+      SET(h, "name_offset", SIZET2NUM(char_name->name.name_offset));
+      SET(h, "name_length", SIZET2NUM(char_name->name.name_length));
       break;
+    }
     case NK_NODE_TYPE_DOT:
-      SET(h, "allows_newline", NK_RBOOL(node->dot.allows_newline));
+      SET(h, "allows_newline", NK_RBOOL(((const nk_dot_node_t*)node)->allows_newline));
       break;
     case NK_NODE_TYPE_GRAPHEME_CLUSTER:
-      SET(h, "charset_mode", INT2FIX(node->grapheme_cluster.charset_mode));
+      SET(h, "charset_mode", INT2FIX(((const nk_grapheme_cluster_node_t*)node)->charset_mode));
       break;
     case NK_NODE_TYPE_NEWLINE:
     case NK_NODE_TYPE_KEEP:
@@ -470,84 +483,99 @@ static VALUE node_to_h(const parser_data_t* data, const nk_node_t* node) {
       break;
     case NK_NODE_TYPE_BACK_REF:
     {
-      bool by_name = node->back_ref.target_kind == NK_REF_TARGET_KIND_NAME;
-      SET(h, "target_kind", INT2FIX(node->back_ref.target_kind));
-      set_char_settings(h, &node->back_ref.char_settings);
+      const nk_back_ref_node_t* back_ref = (const nk_back_ref_node_t*)node;
+      bool by_name = back_ref->target_kind == NK_REF_TARGET_KIND_NAME;
+      SET(h, "target_kind", INT2FIX(back_ref->target_kind));
+      set_char_settings(h, &back_ref->char_settings);
       SET(h, "has_name", NK_RBOOL(by_name));
-      SET(h, "name", by_name ? pbuf_to_str(&node->back_ref.name_buf, data->encindex) : Qnil);
-      SET(h, "capture_num", by_name ? Qnil : UINT2NUM(node->back_ref.capture_num));
-      SET(h, "resolved_capture_nums", resolved_capture_nums(data, node, node->back_ref.resolved_capture_num_count));
-      SET(h, "has_depth", NK_RBOOL(node->back_ref.has_depth));
-      SET(h, "depth", node->back_ref.has_depth ? INT2NUM(node->back_ref.depth) : Qnil);
+      SET(h, "name", by_name ? pbuf_to_str(&back_ref->name_buf, data->encindex) : Qnil);
+      SET(h, "capture_num", by_name ? Qnil : UINT2NUM(back_ref->capture_num));
+      SET(h, "resolved_capture_nums", resolved_capture_nums(data, node, back_ref->resolved_capture_num_count));
+      SET(h, "has_depth", NK_RBOOL(back_ref->has_depth));
+      SET(h, "depth", back_ref->has_depth ? INT2NUM(back_ref->depth) : Qnil);
       break;
     }
     case NK_NODE_TYPE_CALL:
     {
-      SET(h, "target_kind", INT2FIX(node->call.target_kind));
-      bool by_name = node->call.target_kind == NK_CALL_TARGET_KIND_NAME;
+      const nk_call_node_t* call = (const nk_call_node_t*)node;
+      SET(h, "target_kind", INT2FIX(call->target_kind));
+      bool by_name = call->target_kind == NK_CALL_TARGET_KIND_NAME;
       SET(h, "has_name", NK_RBOOL(by_name));
-      SET(h, "name", by_name ? pbuf_to_str(&node->call.name_buf, data->encindex) : Qnil);
-      SET(
-        h,
-        "capture_num",
-        node->call.target_kind == NK_CALL_TARGET_KIND_CAPTURE_NUM ? UINT2NUM(node->call.capture_num) : Qnil
-      );
-      SET(h, "resolved_capture_num", UINT2NUM(node->call.resolved_capture_num));
+      SET(h, "name", by_name ? pbuf_to_str(&call->name_buf, data->encindex) : Qnil);
+      SET(h, "capture_num", call->target_kind == NK_CALL_TARGET_KIND_CAPTURE_NUM ? UINT2NUM(call->capture_num) : Qnil);
+      SET(h, "resolved_capture_num", UINT2NUM(call->resolved_capture_num));
       break;
     }
     case NK_NODE_TYPE_ASSERTION:
-      SET(h, "assertion_type", INT2FIX(node->assertion.type));
-      SET(h, "charset_mode", INT2FIX(node->assertion.charset_mode));
-      SET(h, "is_ascii_only", NK_RBOOL(node->assertion.is_ascii_only));
-      SET(h, "child", node_to_h(data, node->assertion.child));
+    {
+      const nk_assertion_node_t* assertion = (const nk_assertion_node_t*)node;
+      SET(h, "assertion_type", INT2FIX(assertion->type));
+      SET(h, "charset_mode", INT2FIX(assertion->charset_mode));
+      SET(h, "is_ascii_only", NK_RBOOL(assertion->is_ascii_only));
+      SET(h, "child", node_to_h(data, assertion->child));
       break;
+    }
     case NK_NODE_TYPE_QUANTIFIER:
-      SET(h, "min", UINT2NUM(node->quantifier.min));
-      SET(h, "has_max", NK_RBOOL(node->quantifier.has_max));
-      SET(h, "max", node->quantifier.has_max ? UINT2NUM(node->quantifier.max) : Qnil);
-      SET(h, "quantifier_type", INT2FIX(node->quantifier.type));
-      SET(h, "child", node_to_h(data, node->quantifier.child));
+    {
+      const nk_quantifier_node_t* quantifier = (const nk_quantifier_node_t*)node;
+      SET(h, "min", UINT2NUM(quantifier->min));
+      SET(h, "has_max", NK_RBOOL(quantifier->has_max));
+      SET(h, "max", quantifier->has_max ? UINT2NUM(quantifier->max) : Qnil);
+      SET(h, "quantifier_type", INT2FIX(quantifier->type));
+      SET(h, "child", node_to_h(data, quantifier->child));
       break;
+    }
     case NK_NODE_TYPE_CAPTURE:
-      SET(h, "has_name", NK_RBOOL(node->capture.has_name));
-      SET(h, "name", node->capture.has_name ? pbuf_to_str(&node->capture.name_buf, data->encindex) : Qnil);
+    {
+      const nk_capture_node_t* capture = (const nk_capture_node_t*)node;
+      SET(h, "has_name", NK_RBOOL(capture->has_name));
+      SET(h, "name", capture->has_name ? pbuf_to_str(&capture->name_buf, data->encindex) : Qnil);
       // The span of the name as written in this group (`nil` without a name).
-      SET(h, "name_offset", node->capture.has_name ? SIZET2NUM(node->capture.name_offset) : Qnil);
-      SET(h, "name_length", node->capture.has_name ? SIZET2NUM(node->capture.name_length) : Qnil);
-      SET(h, "capture_num", UINT2NUM(node->capture.capture_num));
-      SET(h, "child", node_to_h(data, node->capture.child));
+      SET(h, "name_offset", capture->has_name ? SIZET2NUM(capture->name_offset) : Qnil);
+      SET(h, "name_length", capture->has_name ? SIZET2NUM(capture->name_length) : Qnil);
+      SET(h, "capture_num", UINT2NUM(capture->capture_num));
+      SET(h, "child", node_to_h(data, capture->child));
       break;
+    }
     case NK_NODE_TYPE_GROUP:
-      SET(h, "child", node_to_h(data, node->group.child));
+      SET(h, "child", node_to_h(data, ((const nk_group_node_t*)node)->child));
       break;
     case NK_NODE_TYPE_ATOMIC:
-      SET(h, "child", node_to_h(data, node->atomic.child));
+      SET(h, "child", node_to_h(data, ((const nk_atomic_node_t*)node)->child));
       break;
     case NK_NODE_TYPE_ABSENCE:
-      SET(h, "child", node_to_h(data, node->absence.child));
+      SET(h, "child", node_to_h(data, ((const nk_absence_node_t*)node)->child));
       break;
     case NK_NODE_TYPE_CONDITIONAL:
     {
-      bool by_name = node->conditional.target_kind == NK_REF_TARGET_KIND_NAME;
-      SET(h, "target_kind", INT2FIX(node->conditional.target_kind));
+      const nk_conditional_node_t* conditional = (const nk_conditional_node_t*)node;
+      bool by_name = conditional->target_kind == NK_REF_TARGET_KIND_NAME;
+      SET(h, "target_kind", INT2FIX(conditional->target_kind));
       SET(h, "has_name", NK_RBOOL(by_name));
-      SET(h, "name", by_name ? pbuf_to_str(&node->conditional.name_buf, data->encindex) : Qnil);
-      SET(h, "capture_num", by_name ? Qnil : UINT2NUM(node->conditional.capture_num));
-      SET(h, "resolved_capture_nums", resolved_capture_nums(data, node, node->conditional.resolved_capture_num_count));
-      SET(h, "has_depth", NK_RBOOL(node->conditional.has_depth));
-      SET(h, "depth", node->conditional.has_depth ? INT2NUM(node->conditional.depth) : Qnil);
-      SET(h, "yes_child", node_to_h(data, node->conditional.yes_child));
-      SET(h, "no_child", node_to_h(data, node->conditional.no_child));
+      SET(h, "name", by_name ? pbuf_to_str(&conditional->name_buf, data->encindex) : Qnil);
+      SET(h, "capture_num", by_name ? Qnil : UINT2NUM(conditional->capture_num));
+      SET(h, "resolved_capture_nums", resolved_capture_nums(data, node, conditional->resolved_capture_num_count));
+      SET(h, "has_depth", NK_RBOOL(conditional->has_depth));
+      SET(h, "depth", conditional->has_depth ? INT2NUM(conditional->depth) : Qnil);
+      SET(h, "yes_child", node_to_h(data, conditional->yes_child));
+      SET(h, "no_child", node_to_h(data, conditional->no_child));
       break;
     }
     case NK_NODE_TYPE_CONCAT:
     case NK_NODE_TYPE_ALT:
     {
+      nk_node_t* const* list;
+      size_t len;
+      if (node->type == NK_NODE_TYPE_CONCAT) {
+        const nk_concat_node_t* concat = (const nk_concat_node_t*)node;
+        list = concat->children;
+        len = concat->children_len;
+      } else {
+        const nk_alt_node_t* alt = (const nk_alt_node_t*)node;
+        list = alt->children;
+        len = alt->children_len;
+      }
       VALUE children = rb_ary_new();
-      const nk_node_t* const* list = node->base.type == NK_NODE_TYPE_CONCAT
-                                       ? (const nk_node_t* const*)node->concat.children
-                                       : (const nk_node_t* const*)node->alt.children;
-      size_t len = node->base.type == NK_NODE_TYPE_CONCAT ? node->concat.children_len : node->alt.children_len;
       for (size_t i = 0; i < len; i++) {
         rb_ary_push(children, node_to_h(data, list[i]));
       }

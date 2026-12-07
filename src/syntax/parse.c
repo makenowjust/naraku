@@ -690,8 +690,8 @@ static inline void set_node_span_from_bytes(
   const uint8_t* span_bytes,
   const uint8_t* span_bytes_end
 ) {
-  node->base.span_offset = span_offset_from_bytes(parser, span_bytes);
-  node->base.span_length = span_length_from_bytes(span_bytes, span_bytes_end);
+  node->span_offset = span_offset_from_bytes(parser, span_bytes);
+  node->span_length = span_length_from_bytes(span_bytes, span_bytes_end);
 }
 
 static inline void set_node_span_from_token(nk_parser_t* parser, nk_node_t* node, const token_t* tok) {
@@ -699,20 +699,70 @@ static inline void set_node_span_from_token(nk_parser_t* parser, nk_node_t* node
 }
 
 static inline const uint8_t* node_span_end_bytes(nk_parser_t* parser, const nk_node_t* node) {
-  return parser->pattern_bytes_begin + node->base.span_offset + node->base.span_length;
+  return parser->pattern_bytes_begin + node->span_offset + node->span_length;
 }
 
 static inline const uint8_t* node_span_begin_bytes(nk_parser_t* parser, const nk_node_t* node) {
-  return parser->pattern_bytes_begin + node->base.span_offset;
+  return parser->pattern_bytes_begin + node->span_offset;
+}
+
+// The size of the struct of a node of `type`. The switch has no `default`, so
+// that the compiler warns of a type missing here.
+static size_t node_size(nk_node_type_t type) {
+  switch (type) {
+    case NK_NODE_TYPE_UNKNOWN:
+      break;
+    case NK_NODE_TYPE_LITERAL:
+      return sizeof(nk_literal_node_t);
+    case NK_NODE_TYPE_CHAR_CLASS:
+      return sizeof(nk_char_class_node_t);
+    case NK_NODE_TYPE_CHAR_TYPE:
+      return sizeof(nk_char_type_node_t);
+    case NK_NODE_TYPE_CHAR_PROP:
+      return sizeof(nk_char_prop_node_t);
+    case NK_NODE_TYPE_CHAR_NAME:
+      return sizeof(nk_char_name_node_t);
+    case NK_NODE_TYPE_DOT:
+      return sizeof(nk_dot_node_t);
+    case NK_NODE_TYPE_NEWLINE:
+      return sizeof(nk_newline_node_t);
+    case NK_NODE_TYPE_GRAPHEME_CLUSTER:
+      return sizeof(nk_grapheme_cluster_node_t);
+    case NK_NODE_TYPE_KEEP:
+      return sizeof(nk_keep_node_t);
+    case NK_NODE_TYPE_BACK_REF:
+      return sizeof(nk_back_ref_node_t);
+    case NK_NODE_TYPE_CALL:
+      return sizeof(nk_call_node_t);
+    case NK_NODE_TYPE_ASSERTION:
+      return sizeof(nk_assertion_node_t);
+    case NK_NODE_TYPE_QUANTIFIER:
+      return sizeof(nk_quantifier_node_t);
+    case NK_NODE_TYPE_CAPTURE:
+      return sizeof(nk_capture_node_t);
+    case NK_NODE_TYPE_GROUP:
+      return sizeof(nk_group_node_t);
+    case NK_NODE_TYPE_ATOMIC:
+      return sizeof(nk_atomic_node_t);
+    case NK_NODE_TYPE_ABSENCE:
+      return sizeof(nk_absence_node_t);
+    case NK_NODE_TYPE_CONDITIONAL:
+      return sizeof(nk_conditional_node_t);
+    case NK_NODE_TYPE_CONCAT:
+      return sizeof(nk_concat_node_t);
+    case NK_NODE_TYPE_ALT:
+      return sizeof(nk_alt_node_t);
+  }
+  return sizeof(nk_node_t);
 }
 
 static inline nk_error_t alloc_node(nk_parser_t* parser, nk_node_type_t type, nk_node_t** out_node_ptr) {
   nk_node_t* node = NULL;
-  nk_error_t err = ink_arena_alloc(&parser->arena, sizeof(nk_node_t), (void**)&node);
+  nk_error_t err = ink_arena_alloc(&parser->arena, node_size(type), (void**)&node);
   if (err != NK_SUCCESS) {
     return err;
   }
-  node->base.type = type;
+  node->type = type;
   *out_node_ptr = node;
   return NK_SUCCESS;
 }
@@ -925,9 +975,10 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
       if (err != NK_SUCCESS) {
         return err;
       }
-      literal_node->literal.buf =
+      nk_literal_node_t* literal = (nk_literal_node_t*)literal_node;
+      literal->buf =
         (nk_pbuf_t){.type = NK_PBUF_VIEW, .bytes = tok->data.literal.bytes, .bytes_end = tok->data.literal.bytes_end};
-      literal_node->literal.char_settings = current_char_settings(parser);
+      literal->char_settings = current_char_settings(parser);
       *out_node_ptr = literal_node;
       break;
     }
@@ -953,8 +1004,9 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
       if (err != NK_SUCCESS) {
         return err;
       }
-      literal_node->literal.buf = buf;
-      literal_node->literal.char_settings = current_char_settings(parser);
+      nk_literal_node_t* literal = (nk_literal_node_t*)literal_node;
+      literal->buf = buf;
+      literal->char_settings = current_char_settings(parser);
 
       *out_node_ptr = literal_node;
       break;
@@ -978,11 +1030,12 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
       if (err != NK_SUCCESS) {
         return err;
       }
+      nk_char_class_node_t* char_class = (nk_char_class_node_t*)char_class_node;
 
-      char_class_node->char_class.class_sets = parser->class_sets;
-      char_class_node->char_class.string_escapes = parser->string_escapes;
-      char_class_node->char_class.char_settings = current_char_settings(parser);
-      char_class_node->char_class.expr = expr;
+      char_class->class_sets = parser->class_sets;
+      char_class->string_escapes = parser->string_escapes;
+      char_class->char_settings = current_char_settings(parser);
+      char_class->expr = expr;
 
       *out_node_ptr = char_class_node;
       break;
@@ -994,8 +1047,9 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
       if (err != NK_SUCCESS) {
         return err;
       }
+      nk_dot_node_t* dot = (nk_dot_node_t*)dot_node;
 
-      dot_node->dot.allows_newline = parser->dot_allows_newline;
+      dot->allows_newline = parser->dot_allows_newline;
 
       *out_node_ptr = dot_node;
       break;
@@ -1007,15 +1061,16 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
       if (err != NK_SUCCESS) {
         return err;
       }
+      nk_assertion_node_t* assertion = (nk_assertion_node_t*)assertion_node;
 
       nk_assertion_type_t type = tok->data.assertion.type;
-      assertion_node->assertion.type = type;
-      assertion_node->assertion.charset_mode = current_charset_mode(parser);
+      assertion->type = type;
+      assertion->charset_mode = current_charset_mode(parser);
       // The word characters of `\b` follow `a`, as the POSIX brackets.
-      assertion_node->assertion.is_ascii_only =
+      assertion->is_ascii_only =
         (type == NK_ASSERTION_TYPE_WORD_BOUNDARY || type == NK_ASSERTION_TYPE_NON_WORD_BOUNDARY) &&
         parser->posix_char_class_is_ascii_only;
-      assertion_node->assertion.child = NULL;
+      assertion->child = NULL;
 
       *out_node_ptr = assertion_node;
       break;
@@ -1029,11 +1084,12 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
       if (err != NK_SUCCESS) {
         return err;
       }
+      nk_char_type_node_t* char_type = (nk_char_type_node_t*)char_type_node;
 
-      char_type_node->char_type.char_type = tok->data.char_type.type;
-      char_type_node->char_type.is_positive = tok->data.char_type.is_positive;
-      char_type_node->char_type.is_ascii_only = parser->char_type_is_ascii_only;
-      char_type_node->char_type.char_settings = current_char_settings(parser);
+      char_type->char_type = tok->data.char_type.type;
+      char_type->is_positive = tok->data.char_type.is_positive;
+      char_type->is_ascii_only = parser->char_type_is_ascii_only;
+      char_type->char_settings = current_char_settings(parser);
 
       *out_node_ptr = char_type_node;
       break;
@@ -1045,14 +1101,15 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
       if (err != NK_SUCCESS) {
         return err;
       }
+      nk_char_prop_node_t* char_prop = (nk_char_prop_node_t*)char_prop_node;
 
-      char_prop_node->char_prop.char_settings = current_char_settings(parser);
-      char_prop_node->char_prop.class_sets = parser->class_sets;
-      char_prop_node->char_prop.string_escapes = parser->string_escapes;
-      char_prop_node->char_prop.is_positive = tok->data.char_prop.is_positive;
-      char_prop_node->char_prop.name_buf = tok->data.char_prop.name_buf;
-      char_prop_node->char_prop.name_offset = span_offset_from_bytes(parser, tok->data.char_prop.name_bytes);
-      char_prop_node->char_prop.name_length =
+      char_prop->char_settings = current_char_settings(parser);
+      char_prop->class_sets = parser->class_sets;
+      char_prop->string_escapes = parser->string_escapes;
+      char_prop->is_positive = tok->data.char_prop.is_positive;
+      char_prop->name_buf = tok->data.char_prop.name_buf;
+      char_prop->name_offset = span_offset_from_bytes(parser, tok->data.char_prop.name_bytes);
+      char_prop->name_length =
         span_length_from_bytes(tok->data.char_prop.name_bytes, tok->data.char_prop.name_bytes_end);
 
       *out_node_ptr = char_prop_node;
@@ -1065,10 +1122,11 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
       if (err != NK_SUCCESS) {
         return err;
       }
+      nk_char_name_node_t* char_name = (nk_char_name_node_t*)char_name_node;
 
-      char_name_node->char_name.char_settings = current_char_settings(parser);
-      char_name_node->char_name.string_escapes = parser->string_escapes;
-      char_name_node->char_name.name = char_name_ref_from_token(parser, tok);
+      char_name->char_settings = current_char_settings(parser);
+      char_name->string_escapes = parser->string_escapes;
+      char_name->name = char_name_ref_from_token(parser, tok);
 
       *out_node_ptr = char_name_node;
       break;
@@ -1080,8 +1138,9 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
       if (err != NK_SUCCESS) {
         return err;
       }
+      nk_grapheme_cluster_node_t* grapheme_cluster = (nk_grapheme_cluster_node_t*)gc_node;
 
-      gc_node->grapheme_cluster.charset_mode = current_charset_mode(parser);
+      grapheme_cluster->charset_mode = current_charset_mode(parser);
       *out_node_ptr = gc_node;
       break;
     }
@@ -1121,17 +1180,18 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
       if (err != NK_SUCCESS) {
         return err;
       }
+      nk_back_ref_node_t* back_ref = (nk_back_ref_node_t*)back_ref_node;
 
-      back_ref_node->back_ref.char_settings = current_char_settings(parser);
-      back_ref_node->back_ref.target_kind = tok->data.back_ref.target_kind;
+      back_ref->char_settings = current_char_settings(parser);
+      back_ref->target_kind = tok->data.back_ref.target_kind;
       if (tok->data.back_ref.target_kind == NK_REF_TARGET_KIND_NAME) {
-        back_ref_node->back_ref.name_buf = tok->data.back_ref.name_buf;
+        back_ref->name_buf = tok->data.back_ref.name_buf;
       }
-      back_ref_node->back_ref.capture_num = tok->data.back_ref.capture_num;
-      back_ref_node->back_ref.resolved_capture_name_map_entry_index = SIZE_MAX;
-      back_ref_node->back_ref.resolved_capture_num_count = 0;
-      back_ref_node->back_ref.has_depth = tok->data.back_ref.has_depth;
-      back_ref_node->back_ref.depth = tok->data.back_ref.depth;
+      back_ref->capture_num = tok->data.back_ref.capture_num;
+      back_ref->resolved_capture_name_map_entry_index = SIZE_MAX;
+      back_ref->resolved_capture_num_count = 0;
+      back_ref->has_depth = tok->data.back_ref.has_depth;
+      back_ref->depth = tok->data.back_ref.depth;
 
       *out_node_ptr = back_ref_node;
       break;
@@ -1143,12 +1203,13 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
       if (err != NK_SUCCESS) {
         return err;
       }
-      call_node->call.target_kind = tok->data.call.target_kind;
+      nk_call_node_t* call = (nk_call_node_t*)call_node;
+      call->target_kind = tok->data.call.target_kind;
       if (tok->data.call.target_kind == NK_CALL_TARGET_KIND_NAME) {
-        call_node->call.name_buf = tok->data.call.name_buf;
+        call->name_buf = tok->data.call.name_buf;
       }
-      call_node->call.capture_num = tok->data.call.capture_num;
-      call_node->call.resolved_capture_num = 0;
+      call->capture_num = tok->data.call.capture_num;
+      call->resolved_capture_num = 0;
 
       *out_node_ptr = call_node;
       break;
@@ -1173,10 +1234,11 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
       if (err != NK_SUCCESS) {
         return err;
       }
+      nk_capture_node_t* capture = (nk_capture_node_t*)capture_node;
 
-      capture_node->capture.child = child_node;
-      capture_node->capture.has_name = false;
-      capture_node->capture.capture_num = capture_num;
+      capture->child = child_node;
+      capture->has_name = false;
+      capture->capture_num = capture_num;
 
       *out_node_ptr = capture_node;
       break;
@@ -1205,13 +1267,14 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
       if (err != NK_SUCCESS) {
         return err;
       }
+      nk_capture_node_t* capture = (nk_capture_node_t*)capture_node;
 
-      capture_node->capture.child = child_node;
-      capture_node->capture.has_name = true;
-      capture_node->capture.name_buf = name_buf;
-      capture_node->capture.name_offset = name_offset;
-      capture_node->capture.name_length = name_length;
-      capture_node->capture.capture_num = 0;
+      capture->child = child_node;
+      capture->has_name = true;
+      capture->name_buf = name_buf;
+      capture->name_offset = name_offset;
+      capture->name_length = name_length;
+      capture->capture_num = 0;
 
       *out_node_ptr = capture_node;
       break;
@@ -1233,11 +1296,12 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
       if (err != NK_SUCCESS) {
         return err;
       }
+      nk_assertion_node_t* lookaround = (nk_assertion_node_t*)lookaround_node;
 
-      lookaround_node->assertion.type = type;
-      lookaround_node->assertion.charset_mode = current_charset_mode(parser);
-      lookaround_node->assertion.is_ascii_only = false;
-      lookaround_node->assertion.child = child_node;
+      lookaround->type = type;
+      lookaround->charset_mode = current_charset_mode(parser);
+      lookaround->is_ascii_only = false;
+      lookaround->child = child_node;
 
       *out_node_ptr = lookaround_node;
       break;
@@ -1255,8 +1319,9 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
       if (err != NK_SUCCESS) {
         return err;
       }
+      nk_atomic_node_t* atomic = (nk_atomic_node_t*)atomic_node;
 
-      atomic_node->atomic.child = child_node;
+      atomic->child = child_node;
 
       *out_node_ptr = atomic_node;
       break;
@@ -1274,8 +1339,9 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
       if (err != NK_SUCCESS) {
         return err;
       }
+      nk_absence_node_t* absence = (nk_absence_node_t*)absence_node;
 
-      absence_node->absence.child = child_node;
+      absence->child = child_node;
 
       *out_node_ptr = absence_node;
       break;
@@ -1299,10 +1365,11 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
         parser_state_restore(parser, &saved_state);
         return err;
       }
+      nk_group_node_t* group = (nk_group_node_t*)group_node;
 
       parser_state_restore(parser, &saved_state);
 
-      group_node->group.child = child_node;
+      group->child = child_node;
 
       *out_node_ptr = group_node;
       break;
@@ -1348,10 +1415,11 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
         parser_state_restore(parser, &saved_state);
         return err;
       }
+      nk_group_node_t* group = (nk_group_node_t*)group_node;
 
       parser_state_restore(parser, &saved_state);
 
-      group_node->group.child = child_node;
+      group->child = child_node;
 
       *out_node_ptr = group_node;
 
@@ -1423,18 +1491,19 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
       if (err != NK_SUCCESS) {
         return err;
       }
+      nk_conditional_node_t* conditional = (nk_conditional_node_t*)conditional_node;
 
-      conditional_node->conditional.target_kind = target_kind;
+      conditional->target_kind = target_kind;
       if (target_kind == NK_REF_TARGET_KIND_NAME) {
-        conditional_node->conditional.name_buf = name_buf;
+        conditional->name_buf = name_buf;
       }
-      conditional_node->conditional.capture_num = capture_num;
-      conditional_node->conditional.resolved_capture_name_map_entry_index = SIZE_MAX;
-      conditional_node->conditional.resolved_capture_num_count = 0;
-      conditional_node->conditional.has_depth = has_depth;
-      conditional_node->conditional.depth = depth;
-      conditional_node->conditional.yes_child = yes_node;
-      conditional_node->conditional.no_child = no_node;
+      conditional->capture_num = capture_num;
+      conditional->resolved_capture_name_map_entry_index = SIZE_MAX;
+      conditional->resolved_capture_num_count = 0;
+      conditional->has_depth = has_depth;
+      conditional->depth = depth;
+      conditional->yes_child = yes_node;
+      conditional->no_child = no_node;
 
       *out_node_ptr = conditional_node;
       break;
@@ -1472,16 +1541,16 @@ static nk_error_t parse_quantifier(nk_parser_t* parser, token_t* tok, nk_node_t*
     // or a lookaround cannot be repeated (e.g., `^*`, `(?=a)*`, `(?:^)*`). A
     // quantifier on a quantifier may be redundant (e.g., `a?*`, `(?:a?)*`).
     const nk_node_t* target = *out_node_ptr;
-    while (target->base.type == NK_NODE_TYPE_GROUP) {
-      target = target->group.child;
+    while (target->type == NK_NODE_TYPE_GROUP) {
+      target = ((const nk_group_node_t*)target)->child;
     }
-    if (parser->strict_assertion_quantifiers && target->base.type == NK_NODE_TYPE_ASSERTION) {
+    if (parser->strict_assertion_quantifiers && target->type == NK_NODE_TYPE_ASSERTION) {
       *out_node_ptr = NULL;
       set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
       return NK_ERR_QUANTIFIED_ASSERTION;
     }
-    if (target->base.type == NK_NODE_TYPE_QUANTIFIER) {
-      const nk_quantifier_node_t* inner = &target->quantifier;
+    if (target->type == NK_NODE_TYPE_QUANTIFIER) {
+      const nk_quantifier_node_t* inner = (const nk_quantifier_node_t*)target;
       warn_nested_quantifier(parser, simple_quantifier_of(inner->min, inner->has_max, inner->max, inner->type), tok);
     }
 
@@ -1497,12 +1566,13 @@ static nk_error_t parse_quantifier(nk_parser_t* parser, token_t* tok, nk_node_t*
       *out_node_ptr = NULL;
       return err;
     }
+    nk_quantifier_node_t* quantifier = (nk_quantifier_node_t*)quantifier_node;
 
-    quantifier_node->quantifier.child = *out_node_ptr;
-    quantifier_node->quantifier.min = tok->data.quantifier.min;
-    quantifier_node->quantifier.has_max = tok->data.quantifier.has_max;
-    quantifier_node->quantifier.max = tok->data.quantifier.max;
-    quantifier_node->quantifier.type = tok->data.quantifier.type;
+    quantifier->child = *out_node_ptr;
+    quantifier->min = tok->data.quantifier.min;
+    quantifier->has_max = tok->data.quantifier.has_max;
+    quantifier->max = tok->data.quantifier.max;
+    quantifier->type = tok->data.quantifier.type;
 
     *out_node_ptr = quantifier_node;
 
@@ -1523,8 +1593,9 @@ static nk_error_t parse_concat(nk_parser_t* parser, token_t* tok, nk_node_t** ou
     if (err != NK_SUCCESS) {
       return err;
     }
-    empty_node->concat.children = NULL;
-    empty_node->concat.children_len = 0;
+    nk_concat_node_t* empty = (nk_concat_node_t*)empty_node;
+    empty->children = NULL;
+    empty->children_len = 0;
 
     *out_node_ptr = empty_node;
     return NK_SUCCESS;
@@ -1547,7 +1618,7 @@ static nk_error_t parse_concat(nk_parser_t* parser, token_t* tok, nk_node_t** ou
     return err;
   }
 
-  bool last_child_is_string = (*out_node_ptr)->base.type == NK_NODE_TYPE_LITERAL;
+  bool last_child_is_string = (*out_node_ptr)->type == NK_NODE_TYPE_LITERAL;
 
   size_t concat_children_len = 0;
   concat_children[concat_children_len++] = *out_node_ptr;
@@ -1572,13 +1643,16 @@ static nk_error_t parse_concat(nk_parser_t* parser, token_t* tok, nk_node_t** ou
       return err;
     }
 
-    if (concat_children[concat_children_len - 1]->base.type == NK_NODE_TYPE_LITERAL) {
+    if (concat_children[concat_children_len - 1]->type == NK_NODE_TYPE_LITERAL) {
       if (last_child_is_string) {
         nk_node_t* last_literal_node = concat_children[concat_children_len - 2];
         nk_node_t* new_literal_node = concat_children[concat_children_len - 1];
 
-        nk_error_t err =
-          ink_pbuf_append(&parser->arena, &last_literal_node->literal.buf, &new_literal_node->literal.buf);
+        nk_error_t err = ink_pbuf_append(
+          &parser->arena,
+          &((nk_literal_node_t*)last_literal_node)->buf,
+          &((nk_literal_node_t*)new_literal_node)->buf
+        );
         if (err != NK_SUCCESS) {
           *out_node_ptr = NULL;
           return err;
@@ -1621,9 +1695,10 @@ static nk_error_t parse_concat(nk_parser_t* parser, token_t* tok, nk_node_t** ou
     *out_node_ptr = NULL;
     return err;
   }
+  nk_concat_node_t* concat = (nk_concat_node_t*)concat_node;
 
-  concat_node->concat.children = concat_children;
-  concat_node->concat.children_len = concat_children_len;
+  concat->children = concat_children;
+  concat->children_len = concat_children_len;
 
   *out_node_ptr = concat_node;
   return NK_SUCCESS;
@@ -1683,9 +1758,10 @@ static nk_error_t parse_alt(nk_parser_t* parser, token_t* tok, nk_node_t** out_n
     *out_node_ptr = NULL;
     return err;
   }
+  nk_alt_node_t* alt = (nk_alt_node_t*)alt_node;
 
-  alt_node->alt.children = alt_children;
-  alt_node->alt.children_len = alt_children_len;
+  alt->children = alt_children;
+  alt->children_len = alt_children_len;
 
   *out_node_ptr = alt_node;
   return NK_SUCCESS;
