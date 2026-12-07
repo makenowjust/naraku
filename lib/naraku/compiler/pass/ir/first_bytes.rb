@@ -223,8 +223,8 @@ module Naraku
         [codes.size, C::MAX_FOLD_LEN].min.times do |i|
           @case_folds.folding_to(codes[0, i + 1], case_fold, charset_mode).each { chars << it }
         end
-        ranges = [] #: Array[code_range]
-        chars.uniq.each { ranges << [it, it] } # rubocop:disable Style/MapIntoArray
+        ranges = [] #: Array[C::range]
+        chars.uniq.each { ranges << (it..it) } # rubocop:disable Style/MapIntoArray
         first_bytes(CodeRanges.normalize(ranges))
       end
 
@@ -232,13 +232,13 @@ module Naraku
       # `ranges`. An invalid byte sequence is read as the code 0. Nothing is
       # known of the bytes of the encodings incompatible with ASCII.
       #
-      #: (Array[code_range] ranges) -> byte_set
+      #: (Array[C::range] ranges) -> byte_set
       def first_bytes(ranges)
         utf_8 = C.encoding_t(@enc)[:scheme] == C::SCHEME_UTF_8 # rubocop:disable Naming/VariableNumber
         return ALL_BYTES unless utf_8 || ascii_compatible?
 
         bytes = utf_8 ? utf_8_first_bytes(ranges) : ascii_first_bytes(ranges)
-        invalid = ranges.any? { it[0].zero? }
+        invalid = ranges.any? { it.first.zero? }
         invalid ? bytes | byte_range(0x80, 0xFF) : bytes
       end
 
@@ -247,14 +247,14 @@ module Naraku
       #: () -> bool
       def ascii_compatible? = C.scheme_info(C.encoding_t(@enc)[:scheme])[:flags].anybits?(C::SCHEME_FLAG_ASCII_COMPATIBLE)
 
-      #: (Array[code_range] ranges) -> byte_set
+      #: (Array[C::range] ranges) -> byte_set
       def utf_8_first_bytes(ranges)
         bits = 0 #: byte_set
-        ranges.each do |first, last|
-          bits |= lead_bytes(first, last, 0, 0x7F, 0, 0)
-          bits |= lead_bytes(first, last, 0x80, 0x7FF, 0xC0, 6)
-          bits |= lead_bytes(first, last, 0x800, 0xFFFF, 0xE0, 12)
-          bits |= lead_bytes(first, last, 0x10000, 0x10FFFF, 0xF0, 18)
+        ranges.each do |range|
+          bits |= lead_bytes(range.first, range.last, 0, 0x7F, 0, 0)
+          bits |= lead_bytes(range.first, range.last, 0x80, 0x7FF, 0xC0, 6)
+          bits |= lead_bytes(range.first, range.last, 0x800, 0xFFFF, 0xE0, 12)
+          bits |= lead_bytes(range.first, range.last, 0x10000, 0x10FFFF, 0xF0, 18)
         end
         bits
       end
@@ -273,11 +273,11 @@ module Naraku
       # In an encoding compatible with ASCII, a byte of ASCII is its
       # character; any other character begins with a byte out of it.
       #
-      #: (Array[code_range] ranges) -> byte_set
+      #: (Array[C::range] ranges) -> byte_set
       def ascii_first_bytes(ranges)
         bits = 0 #: byte_set
-        ranges.each { |first, last| bits |= byte_range(first, [last, 0x7F].min) if first <= 0x7F }
-        ranges.any? { it[1] > 0x7F } ? bits | byte_range(0x80, 0xFF) : bits
+        ranges.each { |range| bits |= byte_range(range.first, [range.last, 0x7F].min) if range.first <= 0x7F }
+        ranges.any? { it.last > 0x7F } ? bits | byte_range(0x80, 0xFF) : bits
       end
 
       # The bytes from `first` to `last`: those up to `last` but those below

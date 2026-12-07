@@ -123,9 +123,10 @@ module Kikyo
     # Struct) goes after the structs of the classes, which cannot have it in
     # their instance variables.
     def types(out)
-      # A struct of the C API is declared by its headers, and a class of a
-      # union without fields has no struct (C has no empty struct).
-      declared = all_types.reject { it.is_a?(Types::Record) && (it.extern || it.fields.empty?) }
+      # A struct of the C API (`nk_range_t` too) is declared by its headers,
+      # and a class of a union without fields has no struct (C has no empty
+      # struct).
+      declared = all_types.reject { it == CApi::Mapping::RANGE || (it.is_a?(Types::Record) && (it.extern || it.fields.empty?)) }
       declared.group_by(&:c).each do |c, same|
         raise Error.new(@path, 1, "#{same.join(' and ')} are #{c} in C: rename one") if same.size > 1
       end

@@ -20,13 +20,13 @@
 // The limit of the arenas of a call, in all.
 #define COMPILER_SIZE_LIMIT ((size_t)1 << 30)
 
-typedef nk_error_t (*unary_t)(ink_compiler_t*, nk_arena_t*, ink_code_range_array_t*, ink_code_range_array_t**);
+typedef nk_error_t (*unary_t)(ink_compiler_t*, nk_arena_t*, ink_range_array_t*, ink_range_array_t**);
 typedef nk_error_t (*binary_t)(
   ink_compiler_t*,
   nk_arena_t*,
-  ink_code_range_array_t*,
-  ink_code_range_array_t*,
-  ink_code_range_array_t**
+  ink_range_array_t*,
+  ink_range_array_t*,
+  ink_range_array_t**
 );
 
 // A call of a translated function: the compiler, whose arenas have the objects
@@ -90,28 +90,29 @@ static size_t size_from_ruby(VALUE value) {
   return (size_t)size;
 }
 
-// Code ranges (an Array of `[first, last]`).
+// Code ranges (an Array of Ranges `first..last`).
 
-static ink_code_range_array_t* ranges_from_ruby(ink_compiler_t* compiler, nk_arena_t* arena, VALUE ary) {
+static ink_range_array_t* ranges_from_ruby(ink_compiler_t* compiler, nk_arena_t* arena, VALUE ary) {
   Check_Type(ary, T_ARRAY);
-  ink_code_range_array_t* ranges;
-  check(compiler, ink_code_range_array_new(compiler, arena, &ranges));
+  ink_range_array_t* ranges;
+  check(compiler, ink_range_array_new(compiler, arena, &ranges));
   for (long i = 0; i < RARRAY_LEN(ary); i++) {
-    VALUE pair = rb_ary_entry(ary, i);
-    Check_Type(pair, T_ARRAY);
-    if (RARRAY_LEN(pair) != 2) {
-      rb_raise(rb_eArgError, "a code range is [first, last]");
+    VALUE first;
+    VALUE last;
+    int exclude_end;
+    if (!rb_range_values(rb_ary_entry(ary, i), &first, &last, &exclude_end) || exclude_end) {
+      rb_raise(rb_eArgError, "a code range is first..last");
     }
-    ink_code_range_t range = {code_from_ruby(rb_ary_entry(pair, 0)), code_from_ruby(rb_ary_entry(pair, 1))};
-    check(compiler, ink_code_range_array_push(compiler, arena, ranges, range));
+    nk_range_t range = {code_from_ruby(first), code_from_ruby(last)};
+    check(compiler, ink_range_array_push(compiler, arena, ranges, range));
   }
   return ranges;
 }
 
-static VALUE ranges_to_ruby(const ink_code_range_array_t* ranges) {
+static VALUE ranges_to_ruby(const ink_range_array_t* ranges) {
   VALUE ary = rb_ary_new_capa((long)ranges->len);
   for (size_t i = 0; i < ranges->len; i++) {
-    rb_ary_push(ary, rb_assoc_new(UINT2NUM(ranges->items[i].first), UINT2NUM(ranges->items[i].last)));
+    rb_ary_push(ary, rb_range_new(UINT2NUM(ranges->items[i].first), UINT2NUM(ranges->items[i].last), 0));
   }
   return ary;
 }
@@ -140,8 +141,8 @@ static VALUE unary_body(VALUE arg) {
   call_t* call = (call_t*)arg;
   ink_compiler_t* compiler = &call->compiler;
   nk_arena_t* arena = &compiler->arenas[0];
-  ink_code_range_array_t* a = ranges_from_ruby(compiler, arena, call->args[0]);
-  ink_code_range_array_t* result;
+  ink_range_array_t* a = ranges_from_ruby(compiler, arena, call->args[0]);
+  ink_range_array_t* result;
   check(compiler, call->unary(compiler, arena, a, &result));
   return ranges_to_ruby(result);
 }
@@ -150,9 +151,9 @@ static VALUE binary_body(VALUE arg) {
   call_t* call = (call_t*)arg;
   ink_compiler_t* compiler = &call->compiler;
   nk_arena_t* arena = &compiler->arenas[0];
-  ink_code_range_array_t* a = ranges_from_ruby(compiler, arena, call->args[0]);
-  ink_code_range_array_t* b = ranges_from_ruby(compiler, arena, call->args[1]);
-  ink_code_range_array_t* result;
+  ink_range_array_t* a = ranges_from_ruby(compiler, arena, call->args[0]);
+  ink_range_array_t* b = ranges_from_ruby(compiler, arena, call->args[1]);
+  ink_range_array_t* result;
   check(compiler, call->binary(compiler, arena, a, b, &result));
   return ranges_to_ruby(result);
 }
@@ -171,7 +172,7 @@ static VALUE binary(binary_t fn, VALUE a, VALUE b) {
  * call-seq:
  *   code_ranges_normalize(ranges) -> ranges
  *
- * `ink_code_ranges_normalize`: the code ranges `ranges` (each `[first, last]`)
+ * `ink_code_ranges_normalize`: the code ranges `ranges` (each `first..last`)
  * sorted and joined (`CodeRanges.normalize`).
  */
 static VALUE c_internal_code_ranges_normalize(VALUE self, VALUE ranges) {
@@ -224,7 +225,7 @@ static VALUE c_internal_code_ranges_difference(VALUE self, VALUE a, VALUE b) {
 
 static VALUE include_body(VALUE arg) {
   call_t* call = (call_t*)arg;
-  ink_code_range_array_t* a = ranges_from_ruby(&call->compiler, &call->compiler.arenas[0], call->args[0]);
+  ink_range_array_t* a = ranges_from_ruby(&call->compiler, &call->compiler.arenas[0], call->args[0]);
   return NK_RBOOL(ink_code_ranges_include(a, code_from_ruby(call->args[1])));
 }
 
@@ -886,7 +887,7 @@ static VALUE tree_rewrites_body(VALUE arg) {
   VALUE result = rb_ary_new_capa((long)tree.nodes->len);
   for (size_t i = 0; i < tree.nodes->len; i++) {
     nk_node_type_t type = tree.nodes->items[i].type;
-    ink_code_range_array_t* set;
+    ink_range_array_t* set;
     check(compiler, ink_tree_rewrites_one_char_set(compiler, arena, &rewrites, i, &set));
     VALUE peek = Qnil;
     if (type == NK_NODE_TYPE_ASSERTION) {
@@ -942,7 +943,7 @@ static VALUE char_sets_body(VALUE arg) {
   check(compiler, ink_case_folds_init(compiler, arena, &folds, enc, call->encoding_cache));
   ink_char_sets_t char_sets;
   check(compiler, ink_char_sets_init(compiler, arena, &char_sets, enc, call->encoding_cache, &names, &folds));
-  ink_code_range_array_t* ranges;
+  ink_range_array_t* ranges;
   if (method == rb_intern("strings")) {
     size_t i = size_from_ruby(rb_ary_entry(args, 0));
     ink_u32_array_array_t* strings;
@@ -1690,12 +1691,7 @@ static VALUE alphabet_body(VALUE arg) {
   for (long i = 0; i < RARRAY_LEN(sets); i++) {
     check(
       compiler,
-      ink_code_range_array_array_push(
-        compiler,
-        arena,
-        ir.sets,
-        ranges_from_ruby(compiler, arena, rb_ary_entry(sets, i))
-      )
+      ink_range_array_array_push(compiler, arena, ir.sets, ranges_from_ruby(compiler, arena, rb_ary_entry(sets, i)))
     );
   }
   for (long i = 0; i < RARRAY_LEN(strs); i++) {

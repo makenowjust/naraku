@@ -767,12 +767,12 @@ module Naraku
       def char_set_of(op)
         case op
         when IR::CharSet then op.set
-        when IR::Any then @ir.set([[0, CodeRanges::MAX_CODE]])
-        when IR::AnyButNewline then @ir.set([[0, NEWLINE - 1], [NEWLINE + 1, CodeRanges::MAX_CODE]])
+        when IR::Any then @ir.set([0..CodeRanges::MAX_CODE])
+        when IR::AnyButNewline then @ir.set([0..(NEWLINE - 1), (NEWLINE + 1)..CodeRanges::MAX_CODE])
         when IR::Str
           bytes = @ir.strs[op.str]
           char = C.scheme_next(C.encoding_t(@enc)[:scheme], bytes)
-          @ir.set([[char[:code], char[:code]]]) if char[:status] == C::CHAR_VALID && char[:len] == bytes.bytesize
+          @ir.set([char[:code]..char[:code]]) if char[:status] == C::CHAR_VALID && char[:len] == bytes.bytesize
         end
       end
 

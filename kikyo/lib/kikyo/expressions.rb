@@ -108,6 +108,7 @@ module Kikyo
       when Prism::IfNode then choice(node, expected)
       when Prism::CaseNode then case_value(node, expected)
       when Prism::ArrayNode then array_literal(node, expected)
+      when Prism::RangeNode then range_literal(node, expected)
       when Prism::HashNode, Prism::KeywordHashNode
         return struct_literal(node, expected) if expected.is_a?(Types::Record) && expected.extern
         raise error(node, "a hash literal needs its type from where it goes (#{expected || 'unknown'})") unless expected.is_a?(Types::Map)
@@ -215,11 +216,23 @@ module Kikyo
 
         IR::ArrayLiteral.new(expected, node.elements.map { value(it, expected.elem) }, node)
       when Types::Tuple
+        raise error(node, 'a range of the C API is a Range of Ruby: first..last makes one') if expected == CApi::Mapping::RANGE
         raise error(node, "a tuple #{expected} has #{expected.fields.size} values") unless node.elements.size == expected.fields.size
 
         IR::Compose.new(expected, node.elements.zip(expected.types).map { |v, t| value(v, t) }, node)
       else raise error(node, "an array literal needs its type from where it goes (#{expected || 'unknown'})")
       end
+    end
+
+    # `first..last`, a range of the C API (`C::range`), which has both ends.
+    def range_literal(node, expected)
+      unless expected == CApi::Mapping::RANGE
+        raise error(node, "a range literal of the subset is a range of the C API, C::range (not #{expected || 'unknown'})")
+      end
+      raise error(node, 'a range of the C API has its last: first..last (not first...last)') if node.exclude_end?
+      raise error(node, 'a range of the C API has both ends: first..last') unless node.left && node.right
+
+      IR::Compose.new(expected, [node.left, node.right].map { value(it, Types::INTS.fetch(:u32)) }, node)
     end
 
     # Calls.

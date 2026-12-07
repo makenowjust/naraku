@@ -184,19 +184,19 @@ module Naraku
         #: (Array[byte_set] sets, usize set) -> void
         def append_set(sets, set)
           ranges = @ir.sets[set]
-          return if ranges.empty? || ranges[0][0].zero?
+          return if ranges.empty? || ranges[0].first.zero?
 
-          if ranges.size == 1 && ranges[0][0] == ranges[0][1]
-            char = encode(ranges[0][0])
+          if ranges.size == 1 && ranges[0].first == ranges[0].last
+            char = encode(ranges[0].first)
             append_bytes(sets, char, char.bytesize)
             return
           end
-          return unless ascii_compatible? && ranges.last[1] <= 0x7F
+          return unless ascii_compatible? && ranges.last.last <= 0x7F
 
           bytes = 0 #: byte_set
-          ranges.each do |first, last|
-            code = first
-            while code <= last
+          ranges.each do |range|
+            code = range.first
+            while code <= range.last
               bytes |= 1 << code
               code += 1
             end

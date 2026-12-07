@@ -8,8 +8,8 @@ module Kikyo
   # The functions of the arrays of the calls of the C API for `CHeader`: the
   # pointers to the bytes of a String from an index, the arrays of a capacity
   # into which a function writes, the copies of the arrays of C, the arrays
-  # that read the elements of C in place, and the arrays of `nk_ranges_t` and
-  # `nk_strings_t`.
+  # that read the elements of C in place (of `nk_ranges_t` too), and the
+  # arrays of `nk_strings_t`.
   module CApiArrays
     include CCode
 
@@ -35,7 +35,6 @@ module Kikyo
       array_new_capacity(out, type) if used.include?(:new_capacity)
       array_from(out, type) if used.include?(:from)
       array_view(out, type) if used.include?(:view)
-      array_of_ranges(out, type) if used.include?(:of_ranges)
       array_of_strings(out, type) if used.include?(:of_strings)
     end
 
@@ -54,8 +53,7 @@ module Kikyo
         case output.kind
         when :capped then used[type] << :new_capacity
         when :fixed then used[type] << :from
-        when :view then used[type] << :view
-        when :ranges then used[type] << :of_ranges
+        when :view, :ranges then used[type] << :view
         when :strings
           used[type] << :of_strings
           used[type.elem] << :from
@@ -142,36 +140,6 @@ module Kikyo
         out.line("(*out_array)->items = (#{elem}*)items;")
         out.line('(*out_array)->len = len;')
         out.line('(*out_array)->cap = len;')
-        out.line('return NK_SUCCESS;')
-      end
-      out.line('}')
-    end
-
-    # The ranges of `nk_ranges_t` as an array of tuples.
-    def array_of_ranges(out, type)
-      elem = Types.c_value(type.elem)
-      out.line
-      out.doc(['Makes a new array of the ranges of `ranges`, from `ranges[i].first` to `ranges[i].last`.'])
-      params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text('nk_ranges_t ranges'), text("#{type.c}** out_array")]
-      out.function_head('static inline nk_error_t', Call.new(array_fn(type, :of_ranges), params), ' {')
-      out.indented do
-        out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, arena, out_array);")
-        return_on_error(out)
-        out.line('if (ranges.len > 0) {')
-        out.indented do
-          out.line('void* items = NULL;')
-          call_line(out, 'err = ', 'ink_compiler_alloc_items',
-                    ['compiler', 'arena', '&items', '&(*out_array)->cap', 'ranges.len', "sizeof(#{elem})"])
-          return_on_error(out)
-          out.line("(*out_array)->items = (#{elem}*)items;")
-        end
-        out.line('}')
-        out.line('for (size_t i = 0; i < ranges.len; i++) {')
-        out.indented do
-          out.line("(*out_array)->items[i] = (#{elem}){.first = ranges.ranges[i].first, .last = ranges.ranges[i].last};")
-        end
-        out.line('}')
-        out.line('(*out_array)->len = ranges.len;')
         out.line('return NK_SUCCESS;')
       end
       out.line('}')

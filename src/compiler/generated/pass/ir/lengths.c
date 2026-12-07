@@ -63,7 +63,7 @@ static nk_error_t ink_lengths_weight(
   size_t depth,
   ink_lengths_length_t* out_result
 );
-static ink_lengths_length_t ink_lengths_char_length_of_set(ink_lengths_t* self, ink_code_range_array_t* ranges);
+static ink_lengths_length_t ink_lengths_char_length_of_set(ink_lengths_t* self, ink_range_array_t* ranges);
 static size_t ink_lengths_utf_8_length(uint32_t code);
 static bool ink_lengths_match(ink_lengths_t* self, size_t block);
 static nk_error_t ink_lengths_reaching_match(
@@ -981,7 +981,7 @@ static nk_error_t ink_lengths_weight(
  * in an encoding compatible with it (not the code 0, which an invalid
  * byte sequence is read as); in UTF-8, at most that of its largest code.
  */
-static ink_lengths_length_t ink_lengths_char_length_of_set(ink_lengths_t* self, ink_code_range_array_t* ranges) {
+static ink_lengths_length_t ink_lengths_char_length_of_set(ink_lengths_t* self, ink_range_array_t* ranges) {
   if (ranges->len == 0 || ranges->items[0].first == 0) {
     size_t value = ink_lengths_max_len(self);
     INK_ASSERT(value != SIZE_MAX);

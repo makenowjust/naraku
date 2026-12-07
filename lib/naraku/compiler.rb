@@ -145,7 +145,7 @@ module Naraku
     # the memo locations, the prefilter, and the NFA.
     def program_args(lowered)
       insns = lowered.insns.flat_map { |op, a, b, c| [OPCODES.fetch(op), a, b, c] }
-      [insns, lowered.strs, lowered.fold_strs, lowered.folds, lowered.sets.map(&:flatten), lowered.group_lists,
+      [insns, lowered.strs, lowered.fold_strs, lowered.folds, lowered.sets.map { |ranges| ranges.flat_map { [it.first, it.last] } }, lowered.group_lists,
        repeats_args(lowered), lowered.num_atomics, lowered.num_looks, lowered.num_shortest_matches,
        lowered.num_captures, memo_args(lowered), lowered.prefilter, lowered.nfa && nfa_args(lowered.nfa)]
     end

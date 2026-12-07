@@ -80,13 +80,13 @@ Array, `nil` is `nil`.
 
 | Where | Annotation |
 |-------|------------|
-| A method | `#: (u32 code, Array[code_range] ranges) -> bool` on the line before `def` (the names of the parameters are those of the `def`); `def name #: T` for a method without parameters. `#: %a{stage} (Tree tree, ...) -> IR` is a stage of the compilation, which runs in an arena of its own in C (see [Stages](#stages)). |
+| A method | `#: (u32 code, Array[C::range] ranges) -> bool` on the line before `def` (the names of the parameters are those of the `def`); `def name #: T` for a method without parameters. `#: %a{stage} (Tree tree, ...) -> IR` is a stage of the compilation, which runs in an arena of its own in C (see [Stages](#stages)). |
 | A local variable | `x = 0 #: usize` at its first assignment, when its value does not give its type (an integer literal, `[]`, `{}`, `Set.new`). |
 | A constant | `MAX_CODE = 0xFFFF_FFFF #: u32`, `ONE = 1 << FRACTION_BITS #: u64` (an integer), `ANYTHING = ALL_BYTES \| END_OF_STRING #: byte_set` (a set of bits), whose value Kikyo computes from integer literals, the constants before it, `<< >> \| & ^ + - *` and parentheses; or `COMMON = ' etaoin' #: String` (a string literal of its bytes). |
 | A Struct | `Node = Struct.new(:kind, #: kind` and so on, a type after each member; the comments before a member are those of its field. |
 | A Data | `Goto = Data.define(:block #: usize) do ... end`, as a Struct; the methods of its block are Ruby only (`kind`). A Data without members is a class of a union (below), and has no struct. |
-| An instance variable | `# @rbs @nodes: Array[Node]` in the body of the class, or `attr_reader :singles #: Array[code_range]` (or `attr_accessor`, whose writer the translated methods call as well). |
-| Types | A block `# @rbs!` of `type NAME = TYPE`: a union of symbols is an enum (`type kind = :ranges \| :strings`), a union of classes of Data is a union (`type term = Goto \| Split \| Match`), a tuple names its fields with `%a{fields: first last}` (`type code_range = [u32, u32]`), and `%a{bits: 257} type byte_set = Integer` is a set of 257 bits. `T?` is a value of `T` or `nil`. |
+| An instance variable | `# @rbs @nodes: Array[Node]` in the body of the class, or `attr_reader :singles #: Array[C::range]` (or `attr_accessor`, whose writer the translated methods call as well). |
+| Types | A block `# @rbs!` of `type NAME = TYPE`: a union of symbols is an enum (`type kind = :ranges \| :strings`), a union of classes of Data is a union (`type term = Goto \| Split \| Match`), a tuple names its fields with `%a{fields: prop mode}` (`type prop_key = [u32, C::charset_mode_t]`), and `%a{bits: 257} type byte_set = Integer` is a set of 257 bits. `T?` is a value of `T` or `nil`. |
 | Ruby only | `# @rbs skip` before a method, a constant or a class: it is not translated (and not callable from the translated methods). |
 
 A type of a block `@rbs!` belongs to the module or the class around it, and
@@ -101,11 +101,11 @@ is found from the modules in it, as a constant.
 | `bool` | `true`, `false` | `bool` |
 | `String` | String (its bytes) | a pointer to the array of its bytes, `Array[u8]` (`ink_u8_array_t*`) |
 | an enum | Symbol | an enum (`INK_CLASS_SET_KIND_RANGES`) |
-| a tuple | Array of its fields | a struct, by value (`ink_code_range_t`) |
+| a tuple | Array of its fields | a struct, by value (`ink_char_sets_prop_key_t`) |
 | a Struct, a Data | Struct, Data | a struct, by value (`ink_class_set_node_t`; the fields of a Data are not written) |
 | a set of bits (`%a{bits: N} type T = Integer`) | an Integer from 0 below `1 << N` | a struct of the words of its bits, by value (`ink_first_bytes_byte_set_t`; see [Sets of bits](#sets-of-bits)) |
 | a union of classes of Data | a value of one of them | a struct of the tag of its class and a union of their structs, by value (`ink_ir_term_t`; see [Unions and nil](#unions-and-nil)) |
-| `T?` (`T` an integer of 32 bits or less, `usize`, a union, a tuple, a Struct, an Array, a String, a Hash, a Set or an instance) | a value or `nil` | an integer of 64 bits for an integer of 32 bits or less (`uint64_t` of `u32?`), `nil` being its largest value; `size_t` for `usize?`, `nil` being `SIZE_MAX`; `T` for a union, `nil` being the tag `NONE`; a struct of `present` and `value` for a tuple or a Struct (`ink_code_range_optional_t`); the pointer of an Array, a String, a Hash, a Set or an instance, `nil` being `NULL` |
+| `T?` (`T` an integer of 32 bits or less, `usize`, a union, a tuple, a Struct, an Array, a String, a Hash, a Set or an instance) | a value or `nil` | an integer of 64 bits for an integer of 32 bits or less (`uint64_t` of `u32?`), `nil` being its largest value; `size_t` for `usize?`, `nil` being `SIZE_MAX`; `T` for a union, `nil` being the tag `NONE`; a struct of `present` and `value` for a tuple or a Struct (`ink_range_optional_t`); the pointer of an Array, a String, a Hash, a Set or an instance, `nil` being `NULL` |
 | `Array[T]` | Array | a pointer to `{T* items; size_t len; size_t cap;}` in the arena (`ink_u32_array_t*`) |
 | `Hash[K, V]`, `Set[T]` | Hash, Set | a pointer to their entries and their hash table in the arena (`ink_u32_to_u32_array_map_t*`, `ink_u32_set_t*`; see [Hashes and Sets](#hashes-and-sets)) |
 | a class | its instance | a struct of its instance variables, which `self` points to (`ink_class_set_t`) |
@@ -136,9 +136,9 @@ The names of C begin with `ink_` and the names of the modules below
   dropped (`include?` is `ink_code_ranges_include`), and `initialize` is
   `init` (`ink_class_set_init`);
 - `CodeRanges::MAX_CODE` is `INK_CODE_RANGES_MAX_CODE`;
-- `ClassSet::Node` is `ink_class_set_node_t`, the type `code_range` of
-  `Compiler` is `ink_code_range_t`, and the symbol `:ranges` of `kind` is
-  `INK_CLASS_SET_KIND_RANGES`;
+- `ClassSet::Node` is `ink_class_set_node_t`, the type `prop_key` of
+  `CharSets` is `ink_char_sets_prop_key_t`, and the symbol `:ranges` of
+  `kind` is `INK_CLASS_SET_KIND_RANGES`;
 - `Array[u32]` is `ink_u32_array_t`, with `ink_u32_array_new`,
   `ink_u32_array_push`, and so on (`Array[usize?]` is
   `ink_usize_optional_array_t`); `Hash[u32, Array[u32]]` is
@@ -169,13 +169,13 @@ out first (see [Arenas](#arenas)), and gives its value through its last
 parameter:
 
 ```c
-nk_error_t ink_code_ranges_complement(ink_compiler_t* compiler, nk_arena_t* arena, ink_code_range_array_t* a, ink_code_range_array_t** out_result);
+nk_error_t ink_code_ranges_complement(ink_compiler_t* compiler, nk_arena_t* arena, ink_range_array_t* a, ink_range_array_t** out_result);
 ```
 
 Each call of one returns its error:
 
 ```c
-err = ink_code_range_array_push(compiler, result, (ink_code_range_t){.first = first, .last = last});
+err = ink_range_array_push(compiler, result, (nk_range_t){.first = first, .last = last});
 if (err != NK_SUCCESS) {
   return err;
 }
@@ -593,7 +593,7 @@ namespaces:
 | `C::MAX_FOLD_LEN`, `C::NODE_TYPE_LITERAL`, `C::ERR_INTERNAL_ERROR`, `Internal::NFA_STATE_SIZE` | the macro or the enumerator (`NK_MAX_FOLD_LEN`): an enumerator is of the type of its enum, and a macro of the narrowest integer of its value |
 | `C::case_fold_t`, `C::error_t`, `Internal::nfa_op_t` (in a type) | the typedef `nk_case_fold_t`, ... |
 | `C::Encoding`, `C::EncodingCache` (in a type) | an object of the C API, a pointer to `nk_encoding_t` (`const nk_encoding_t*` when every parameter of the headers that points to it is `const`), `nk_encoding_cache_t*` |
-| `C::range` (in a type) | a range of `nk_ranges_t`, a Range of Ruby (`ink_range_t`, of `first` and `last`) |
+| `C::range` (in a type) | a range of codes, a Range of Ruby `first..last` read by `first` and `last` (`nk_range_t`, of which `nk_ranges_t` is made) |
 | `C.encoding_fold(enc, mode, case_fold, code)` | a call of `nk_encoding_fold` (below) |
 | `C.encoding_t(enc)` | the struct that an object points to (`*enc`; `C.encoding_t(enc)[:scheme]` is `enc->scheme`) |
 
@@ -651,8 +651,10 @@ that is not kept), each in C directly. An output is a variable of the call:
   an element or a field may have it), or a call of a method or a stage that
   may write one of them (by its summary). A copy (`dup`) is an Array of its
   own;
-- `nk_ranges_t` and `nk_strings_t` are converted into their Arrays; another
-  output is a value of C.
+- `nk_ranges_t` (of `nk_encoding_prop_ranges_cached`) is an Array of its
+  ranges read in place as well, with the same errors for a write of it;
+- `nk_strings_t` is converted into an Array of Arrays; another output is a
+  value of C.
 
 A function that returns `nk_error_t` raises `Naraku::C::Error` in Ruby for a
 code but `NK_SUCCESS`. Its call may fail, as one that makes an Array: the
@@ -665,7 +667,7 @@ err = nk_encoding_prop_ranges_cached(enc, NK_CHARSET_COMPAT, prop, cache, &range
 if (err != NK_SUCCESS) {
   return err;
 }
-err = ink_range_array_of_ranges(compiler, ranges, out_result);
+err = ink_range_array_view(compiler, arena, ranges.ranges, ranges.len, out_result);
 ```
 
 A method may end with `rescue C::Error` or `rescue C::Error => e` (written
@@ -825,7 +827,7 @@ takes no block.
 | `a[start, length]` | `ink_T_array_slice`, a new array (`start` asserted to be at most the size, where Ruby gives `nil`) |
 | `Klass.new(a, b)` (a translated class; also the value of a method) | its struct allocated in the arena and zeroed, then its `initialize` (`ink_K_init(self, a, b)`) on it: a pointer, as the instance is shared |
 | `{}`, `Set.new` (of a type given by its place) | `ink_K_to_V_map_new`, `ink_T_set_new` |
-| `[a, b]` (a tuple), `Name.new(a, b)` (a Struct or a Data) | `(ink_code_range_t){.first = a, .last = b}` |
+| `[a, b]` (a tuple), `a..b` (a `C::range`), `Name.new(a, b)` (a Struct or a Data) | `(ink_char_sets_prop_key_t){.prop = a, .mode = b}`, `(nk_range_t){.first = a, .last = b}`, ... |
 | `Goto.new(b)` (a class of a union) where a value of the union goes | `(ink_ir_term_t){.tag = INK_IR_TERM_GOTO, .as.goto_.block = b}` (the tag alone for a class without fields) |
 | `x.name = v` (an instance, an attribute of `attr_accessor`) | `x->name = v` |
 | `t.dup` (a tuple, a Struct) | `t` (a value of C is a copy) |
@@ -887,7 +889,7 @@ new array each time they are called with a block (`map`, `select`,
 and an array of the results), `bsearch_index` without `||`, `h[k]` of a Hash
 without `||=`, the loops on a Set, a Hash literal with entries,
 the methods of a String but those above, `nil` but that of `T?`, a field of a
-union not narrowed to its class, Ranges but those of `nk_ranges_t`, `rescue`
+union not narrowed to its class, Ranges but `C::range` (`first...last`, an array literal of one, `[first, last]`, and a write of its ends are errors), `rescue`
 but those of `Naraku::C::Error` and of the exception classes above, `ensure` (a method restores what it
 changed after it calls a method that rescues the exceptions), `&.`, splats,
 optional parameters, keywords, `byteslice` but as an argument of the C API, the

@@ -52,7 +52,7 @@ module Naraku
       #
       #: (IR ir, Array[nfa_state] states) -> classes?
       def of(ir, states)
-        sets = [] #: Array[Array[code_range]]
+        sets = [] #: Array[Array[C::range]]
         codes = [] #: Array[u32]
         lines = false
         loose = false
@@ -65,7 +65,7 @@ module Naraku
           when Internal::NFA_END_STRING_LOOSE then lines = loose = true
           end
         end
-        sets << [[NEWLINE, NEWLINE]] if lines
+        sets << [NEWLINE..NEWLINE] if lines
         sets = sets.uniq
         codes = codes.uniq.sort
         intervals = intervals_of(sets, codes)
@@ -88,17 +88,17 @@ module Naraku
       # byte; a character out of ASCII, or an invalid one, begins with a byte
       # from 0x80).
       #
-      #: (String table) -> Array[code_range]
+      #: (String table) -> Array[C::range]
       def peek_set(table)
         other = table.getbyte(256).odd?
-        ranges = [] #: Array[code_range]
+        ranges = [] #: Array[C::range]
         0x80.times do |code|
           next if table.getbyte(code).odd? == other
 
-          if !ranges.empty? && ranges.last[1] + 1 == code
-            ranges.last[1] = code
+          if !ranges.empty? && ranges.last.last + 1 == code
+            ranges[ranges.size - 1] = ranges.last.first..code
           else
-            ranges << [code, code]
+            ranges << (code..code)
           end
         end
         ranges
@@ -107,13 +107,13 @@ module Naraku
       # The first codes of the intervals where the sets and the codes do not
       # change, from 0.
       #
-      #: (Array[Array[code_range]] sets, Array[u32] codes) -> Array[u32]
+      #: (Array[Array[C::range]] sets, Array[u32] codes) -> Array[u32]
       def intervals_of(sets, codes)
         cuts = [0] #: Array[u32]
         sets.each do |ranges|
-          ranges.each do |first, last|
-            cuts << first
-            cuts << (last + 1) if last < CodeRanges::MAX_CODE
+          ranges.each do |range|
+            cuts << range.first
+            cuts << (range.last + 1) if range.last < CodeRanges::MAX_CODE
           end
         end
         codes.each do |code|
@@ -135,7 +135,7 @@ module Naraku
       # `limit` parts; the memory is that of the intervals and of the codes,
       # whatever the number of the sets.
       #
-      #: (Array[u32] intervals, Array[Array[code_range]] sets, Array[u32] codes, usize limit) -> Array[u32]?
+      #: (Array[u32] intervals, Array[Array[C::range]] sets, Array[u32] codes, usize limit) -> Array[u32]?
       def classes_of(intervals, sets, codes, limit)
         # The part of each interval, and the number of the intervals of each
         # part; the parts of the codes are by their indices, and the part of
@@ -159,9 +159,9 @@ module Naraku
         split = Array.new(sizes.size, nil) #: Array[usize?]
         touched = [] #: Array[usize]
         sets.each do |ranges|
-          ranges.each do |first, last|
-            i = intervals.bsearch_index { it >= first } || intervals.size
-            while i < intervals.size && intervals[i] <= last
+          ranges.each do |range|
+            i = intervals.bsearch_index { it >= range.first } || intervals.size
+            while i < intervals.size && intervals[i] <= range.last
               part = parts[i]
               touched << part if had[part].zero?
               had[part] += 1
@@ -179,9 +179,9 @@ module Naraku
           end
           return nil if count > limit
 
-          ranges.each do |first, last|
-            i = intervals.bsearch_index { it >= first } || intervals.size
-            while i < intervals.size && intervals[i] <= last
+          ranges.each do |range|
+            i = intervals.bsearch_index { it >= range.first } || intervals.size
+            while i < intervals.size && intervals[i] <= range.last
               part = parts[i]
               to = split[part]
               unless to.nil?

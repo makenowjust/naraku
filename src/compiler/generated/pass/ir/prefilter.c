@@ -505,7 +505,7 @@ nk_error_t ink_prefilter_byte_sets_append_set(
   nk_error_t err;
   nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_code_range_array_t* ranges = self->ir->sets->items[set];
+  ink_range_array_t* ranges = self->ir->sets->items[set];
   if (ranges->len == 0 || ranges->items[0].first == 0) {
     return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
   }
@@ -526,10 +526,9 @@ nk_error_t ink_prefilter_byte_sets_append_set(
   }
   ink_first_bytes_byte_set_t bytes = (ink_first_bytes_byte_set_t){{0}};
   for (size_t i = 0; i < ranges->len; i++) {
-    uint32_t first = ranges->items[i].first;
-    uint32_t last = ranges->items[i].last;
-    uint32_t code = first;
-    while (code <= last) {
+    nk_range_t range = ranges->items[i];
+    uint32_t code = range.first;
+    while (code <= range.last) {
       bytes = ink_first_bytes_byte_set_or(bytes, ink_first_bytes_byte_set_bit(code));
       INK_ASSERT((int64_t)code + 1 <= UINT32_MAX);
       code += 1;

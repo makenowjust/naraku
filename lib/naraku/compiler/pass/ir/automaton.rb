@@ -184,7 +184,7 @@ module Naraku
         reverse_states, reverse_start = reverse_of(states, start)
         search_start = states.size
         states << [:split, 0, start, search_start + 1]
-        states << [:set, @ir.set([[0, CodeRanges::MAX_CODE]]), search_start, 0]
+        states << [:set, @ir.set([0..CodeRanges::MAX_CODE]), search_start, 0]
         nfa = nfa_states(states)
         alphabet = Alphabet.of(@ir, nfa)
         [nfa, start, search_start, nfa_states(reverse_states), reverse_start, alphabet]
@@ -329,7 +329,7 @@ module Naraku
         raise Unsupported, 'where the matching began' if states.any? { it[0] == :begin_matching }
 
         reversed = reverse(states, start)
-        any = @ir.set([[0, CodeRanges::MAX_CODE]])
+        any = @ir.set([0..CodeRanges::MAX_CODE])
         search = states.size
         states << [:split, 0, start, search + 1]
         states << [:set, any, search, 0]
@@ -581,9 +581,9 @@ module Naraku
           codes.each { nxt = new_state(:code, it, nxt, 0) }
           nxt
         when IR::CharSet, IR::CharSetBack then new_state(:set, op.set, nxt, 0)
-        when IR::Any, IR::AnyBack then new_state(:set, @ir.set([[0, CodeRanges::MAX_CODE]]), nxt, 0)
+        when IR::Any, IR::AnyBack then new_state(:set, @ir.set([0..CodeRanges::MAX_CODE]), nxt, 0)
         when IR::AnyButNewline, IR::AnyButNewlineBack
-          new_state(:set, @ir.set([[0, NEWLINE - 1], [NEWLINE + 1, CodeRanges::MAX_CODE]]), nxt, 0)
+          new_state(:set, @ir.set([0..(NEWLINE - 1), (NEWLINE + 1)..CodeRanges::MAX_CODE]), nxt, 0)
         when IR::StrFold then emit_fold(op.fold_str, op.fold, nxt)
         when IR::Assert then new_state(assertion_op(op.assertion), 0, nxt, 0)
         when IR::Peek then new_state(:peek, op.table, nxt, 0)
@@ -668,7 +668,7 @@ module Naraku
       #
       #: (u32 code, usize nxt) -> usize
       def read_folded(code, nxt)
-        code.zero? ? new_state(:set, @ir.set([[0, 0]]), nxt, 0) : new_state(:code, code, nxt, 0)
+        code.zero? ? new_state(:set, @ir.set([0..0]), nxt, 0) : new_state(:code, code, nxt, 0)
       end
 
       # The state of the terminator of a block.

@@ -69,7 +69,7 @@ module Naraku
         :strs, #: Array[String]
         :fold_strs, #: Array[Array[u32]]
         :folds, #: Array[IR::fold]
-        :sets, #: Array[Array[code_range]]
+        :sets, #: Array[Array[C::range]]
         :group_lists, #: Array[Array[u32]]
         :repeats, #: Array[IR::repetition]
         # The label of the exit of each repetition (`Lowering#repeat_exits`).

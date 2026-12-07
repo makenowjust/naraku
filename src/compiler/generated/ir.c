@@ -39,11 +39,11 @@ nk_error_t ink_ir_init(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_t* se
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_code_range_array_array_new(compiler, arena, &self->sets);
+  err = ink_range_array_array_new(compiler, arena, &self->sets);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_code_range_array_to_usize_map_new(compiler, arena, &self->set_index);
+  err = ink_range_array_to_usize_map_new(compiler, arena, &self->set_index);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -371,37 +371,25 @@ ink_ir_case_folding_t ink_ir_case_fold_of(ink_ir_t* self, size_t fold) {
   ){.charset_mode = charset_mode, .case_fold = (nk_case_fold_t){.kind = kind, .locale = locale}};
 }
 
-nk_error_t ink_ir_set(
-  ink_compiler_t* compiler,
-  nk_arena_t* arena,
-  ink_ir_t* self,
-  ink_code_range_array_t* ranges,
-  size_t* out_result
-) {
+nk_error_t
+ink_ir_set(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_t* self, ink_range_array_t* ranges, size_t* out_result) {
   nk_error_t err;
-  ink_code_range_array_t* key;
-  err = ink_code_range_array_new(compiler, arena, &key);
+  ink_range_array_t* key;
+  err = ink_range_array_dup(compiler, arena, ranges, &key);
   if (err != NK_SUCCESS) {
     return err;
   }
-  for (size_t i = 0; i < ranges->len; i++) {
-    ink_code_range_t item = ranges->items[i];
-    err = ink_code_range_array_push(compiler, arena, key, item);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-  }
-  size_t index = ink_code_range_array_to_usize_map_index(self->set_index, key);
+  size_t index = ink_range_array_to_usize_map_index(self->set_index, key);
   if (index < self->set_index->len) {
     *out_result = self->set_index->entries[index].value;
   } else {
-    err = ink_code_range_array_array_push(compiler, arena, self->sets, key);
+    err = ink_range_array_array_push(compiler, arena, self->sets, key);
     if (err != NK_SUCCESS) {
       return err;
     }
     INK_ASSERT(self->sets->len >= 1);
     *out_result = self->sets->len - 1;
-    err = ink_code_range_array_to_usize_map_put(compiler, arena, self->set_index, key, *out_result);
+    err = ink_range_array_to_usize_map_put(compiler, arena, self->set_index, key, *out_result);
     if (err != NK_SUCCESS) {
       return err;
     }

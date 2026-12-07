@@ -38,7 +38,7 @@ module Naraku
         # The index after the last of its descendants.
         :subtree_end, #: usize
         # The codes of `:ranges`, as code ranges.
-        :ranges, #: Array[code_range]
+        :ranges, #: Array[C::range]
         # The indices of the keys of `:strings`.
         :keys, #: Array[usize]
         # The span of a complement in the pattern.
@@ -64,7 +64,7 @@ module Naraku
       # @rbs @ranges_nodes: Array[usize]
 
       # The characters the set reads, as code ranges.
-      attr_reader :singles #: Array[code_range]
+      attr_reader :singles #: Array[C::range]
 
       # The keys of two codes or more of the sequences the set reads, the
       # longer first, then the key of the empty string (no codes) if the set
@@ -221,7 +221,7 @@ module Naraku
 
       # Whether one of the characters `chars` is in `ranges`.
       #
-      #: (Array[u32] chars, Array[code_range] ranges) -> bool
+      #: (Array[u32] chars, Array[C::range] ranges) -> bool
       def chars_in?(chars, ranges) = chars.any? { CodeRanges.include?(ranges, it) }
 
       # The characters of the expression: the characters whose key is in it.
@@ -229,9 +229,9 @@ module Naraku
       # members (it is closed), and so has each set made from them. The nodes
       # are made from the last, after their children.
       #
-      #: () -> Array[code_range]
+      #: () -> Array[C::range]
       def singles_of_nodes
-        results = Array.new(@nodes.size, []) #: Array[Array[code_range]]
+        results = Array.new(@nodes.size, []) #: Array[Array[C::range]]
         i = @nodes.size
         while i.positive?
           i -= 1
@@ -248,48 +248,64 @@ module Naraku
       end
 
       # The characters of the operation of the node `i` on the characters of
-      # its children. A union is of the ranges of all the children at once:
-      # one by one, each would copy those before it.
+      # its children.
       #
-      #: (usize i, Array[Array[code_range]] results) -> Array[code_range]
+      #: (usize i, Array[Array[C::range]] results) -> Array[C::range]
       def combine(i, results)
         kind = @nodes[i].kind
-        # Not the ranges of the first child, which the union adds to.
-        result = kind == :union ? results[i + 1].dup : results[i + 1]
+        return union_of_children(i, results) if kind == :union
+
+        result = results[i + 1]
         child = @nodes[i + 1].subtree_end
         while child < @nodes[i].subtree_end
           other = results[child]
-          case kind
-          when :union then other.each { result << it }
-          when :intersection then result = CodeRanges.intersection(result, other)
-          when :difference then result = CodeRanges.difference(result, other)
-          else result = CodeRanges.union(CodeRanges.difference(result, other), CodeRanges.difference(other, result))
-          end
+          result =
+            case kind
+            when :intersection then CodeRanges.intersection(result, other)
+            when :difference then CodeRanges.difference(result, other)
+            else CodeRanges.union(CodeRanges.difference(result, other), CodeRanges.difference(other, result))
+            end
           child = @nodes[child].subtree_end
         end
-        kind == :union ? CodeRanges.normalize(result) : result
+        result
+      end
+
+      # The characters of the union `i`, of the ranges of all its children at
+      # once: one by one, each would copy those before it. The ranges are
+      # added to a new array, not to those of a child (which may be those of
+      # the encoding, read in place).
+      #
+      #: (usize i, Array[Array[C::range]] results) -> Array[C::range]
+      def union_of_children(i, results)
+        union = [] #: Array[C::range]
+        child = i + 1
+        while child < @nodes[i].subtree_end
+          results[child].each { union << it }
+          child = @nodes[child].subtree_end
+        end
+        CodeRanges.normalize(union)
       end
 
       # The characters whose keys are `keys`.
       #
-      #: (Array[usize] keys) -> Array[code_range]
+      #: (Array[usize] keys) -> Array[C::range]
       def chars_of_keys(keys)
-        ranges = [] #: Array[code_range]
+        ranges = [] #: Array[C::range]
         keys.each do |k|
-          @keys[k].chars.each { ranges << [it, it] }
+          @keys[k].chars.each { ranges << (it..it) }
         end
         CodeRanges.normalize(ranges)
       end
 
       # The characters whose key is that of a character of `ranges`.
       #
-      #: (Array[code_range] ranges) -> Array[code_range]
+      #: (Array[C::range] ranges) -> Array[C::range]
       def close(ranges)
-        added = [] #: Array[code_range]
+        added = [] #: Array[C::range]
         @fold_classes.each do |codes|
           next unless chars_in?(codes, ranges)
 
-          codes.each { added << [it, it] }
+          codes.each { added << (it..it) }
         end
         CodeRanges.union(ranges, added)
       end
@@ -423,7 +439,7 @@ module Naraku
         def item(e)
           expr = @tree.exprs[e]
           case expr.type
-          when C::CLASS_EXPR_CODE then add_node(:ranges, [[expr.code, expr.code]], [], 0, 0)
+          when C::CLASS_EXPR_CODE then add_node(:ranges, [expr.code..expr.code], [], 0, 0)
           when C::CLASS_EXPR_RANGE then add_node(:ranges, @char_sets.range(@tree, e, @mode, @string_escapes), [], 0, 0)
           when C::CLASS_EXPR_CHAR_TYPE, C::CLASS_EXPR_POSIX_CLASS
             add_node(:ranges, @char_sets.named(@tree, e, true, @mode), [], 0, 0)
@@ -436,7 +452,7 @@ module Naraku
             end
           when C::CLASS_EXPR_CHAR_NAME
             name_kind, codes = @names.char_name(expr.name, expr.name_offset, expr.name_length, @mode, @string_escapes)
-            name_kind == C::CHAR_NAME_CHAR ? add_node(:ranges, [[codes[0], codes[0]]], [], 0, 0) : strings([codes])
+            name_kind == C::CHAR_NAME_CHAR ? add_node(:ranges, [codes[0]..codes[0]], [], 0, 0) : strings([codes])
           when C::CLASS_EXPR_STRING then strings([string_codes(e)])
           else raise NotImplementedError, "class item #{expr.type}"
           end
@@ -470,7 +486,7 @@ module Naraku
           add_node(:strings, [], keys.uniq, 0, 0)
         end
 
-        #: (kind kind, Array[code_range] ranges, Array[usize] keys, usize span_offset, usize span_length) -> usize
+        #: (kind kind, Array[C::range] ranges, Array[usize] keys, usize span_offset, usize span_length) -> usize
         def add_node(kind, ranges, keys, span_offset, span_length)
           @nodes << Node.new(kind, @nodes.size + 1, ranges, keys, span_offset, span_length)
           @nodes.size - 1

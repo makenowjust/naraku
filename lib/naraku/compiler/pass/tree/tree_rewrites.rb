@@ -47,10 +47,10 @@ module Naraku
         return nil unless node.subtree_end > look + 1 && ascii_compatible?
 
         ranges = one_char_set(look + 1)
-        return nil if ranges.nil? || ranges.any? { |first, last| first.zero? || last > 0x7F }
+        return nil if ranges.nil? || ranges.any? { it.first.zero? || it.last > 0x7F }
 
         table = Array.new(INK_PEEK_SIZE, positive ? 0 : 1) #: Array[u8]
-        ranges.each { |first, last| (last - first + 1).times { table[first + it] = positive ? 1 : 0 } }
+        ranges.each { |range| (range.last - range.first + 1).times { table[range.first + it] = positive ? 1 : 0 } }
         table.pack('C*')
       end
 
@@ -63,7 +63,7 @@ module Naraku
       # one character of a set as it is (not a sequence, nor a string of a
       # class), or `nil`.
       #
-      #: (usize index) -> Array[code_range]?
+      #: (usize index) -> Array[C::range]?
       def one_char_set(index)
         nodes = @tree.nodes
         i = index
@@ -79,9 +79,9 @@ module Naraku
           return nil if node.ignore_case
 
           char = C.scheme_next(C.encoding_t(@enc)[:scheme], node.buf)
-          char[:status] == C::CHAR_VALID && char[:len] == node.buf.bytesize ? [[char[:code], char[:code]]] : nil
+          char[:status] == C::CHAR_VALID && char[:len] == node.buf.bytesize ? [char[:code]..char[:code]] : nil
         when C::NODE_TYPE_DOT
-          node.allows_newline ? [[0, CodeRanges::MAX_CODE]] : [[0, NEWLINE - 1], [NEWLINE + 1, CodeRanges::MAX_CODE]]
+          node.allows_newline ? [0..CodeRanges::MAX_CODE] : [0..(NEWLINE - 1), (NEWLINE + 1)..CodeRanges::MAX_CODE]
         when C::NODE_TYPE_CHAR_TYPE then @char_sets.of_node(@tree, i)
         when C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS
           return nil if node.class_sets || node.ignore_case || !@char_sets.strings(@tree, i).empty?

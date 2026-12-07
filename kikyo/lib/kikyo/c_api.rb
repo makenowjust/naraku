@@ -44,7 +44,7 @@ module Kikyo
       # `C::NAME`: the enumerator or the macro `NK_NAME`.
       @constants = Table.new { mapping.constant("#{prefix.upcase}_#{it}") }
       # `C::NAME_t` in a type: the type `nk_NAME_t`; `C::range`: a range of
-      # `nk_ranges_t`.
+      # codes (`nk_range_t`).
       @aliases = Table.new do |name|
         if name == :range then Mapping::RANGE
         elsif name.end_with?('_t') then mapping.named_type("#{prefix}_#{name}")
@@ -92,11 +92,11 @@ module Kikyo
         'int64_t' => :i64, 'size_t' => :usize
       }.freeze
 
-      # A range of `nk_ranges_t` (`ranges[i].first..ranges[i].last`): a Range
-      # of Ruby, read by `first` and `last`, and a tuple in C.
-      RANGE = Types::Tuple.new(name: 'Naraku::C::range', c: 'ink_range_t', stem: 'ink_range', fields: %i[first last],
-                               types: [Types::INTS.fetch(:u32)] * 2,
-                               doc: ['A range of the codes of `nk_ranges_t`, from `first` to `last` (a Range of Ruby).'])
+      # A range of codes, from `first` to `last` (`nk_range_t`, of which
+      # `nk_ranges_t` is made): a Range of Ruby (`first..last`), read by
+      # `first` and `last`, and a tuple in C of the struct of the headers.
+      RANGE = Types::Tuple.new(name: 'Naraku::C::range', c: 'nk_range_t', stem: 'ink_range', fields: %i[first last],
+                               types: [Types::INTS.fetch(:u32)] * 2, doc: [])
 
       # `nk_strings_t`: an Array of Arrays of codes.
       STRINGS = Types::Array.new(Types::Array.new(Types::INTS.fetch(:u32)))
@@ -219,6 +219,7 @@ module Kikyo
 
       def resolve_named(c)
         case c
+        when 'nk_range_t' then return RANGE
         when 'nk_ranges_t' then return Types::Array.new(RANGE)
         when 'nk_strings_t' then return STRINGS
         when 'nk_pbuf_t' then return Types::STRING
@@ -306,7 +307,8 @@ module Kikyo
     # the elements `elem`, at most the macro `fixed`), `:view` (an Array of
     # the elements `elem` of C that a `const T**` and the `size_t*` after it
     # give, read in place, not copied), `:value` (a C value, an integer or a
-    # struct), `:ranges` (`nk_ranges_t`) or `:strings` (`nk_strings_t`).
+    # struct), `:ranges` (`nk_ranges_t`, an Array of its ranges read in place
+    # as a view is) or `:strings` (`nk_strings_t`).
     Output = Data.define(:kind, :param, :type, :elem, :cap, :fixed, :total) do
       def allocates? = %i[capped fixed view ranges strings].include?(kind)
     end

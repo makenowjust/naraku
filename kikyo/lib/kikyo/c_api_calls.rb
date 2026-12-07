@@ -15,10 +15,11 @@ module Kikyo
   # variables: an Array or a String of a capacity is made with it, and then
   # has as many elements as the total, if not more; a fixed output is an
   # array of C of the most elements, copied into an Array of the number
-  # returned; a view is an Array of the elements of C, read in place; and
-  # `nk_ranges_t` and `nk_strings_t` are converted into their Arrays. The
-  # error code of a function that returns one is returned (as
-  # that of an allocation), or rescued, before the outputs are read.
+  # returned; a view, and the ranges of `nk_ranges_t`, are an Array of the
+  # elements of C, read in place; and `nk_strings_t` is converted into an
+  # Array of Arrays. The error code of a function that returns one is
+  # returned (as that of an allocation), or rescued, before the outputs are
+  # read.
   module CApiCalls
     include CCode
 
@@ -246,15 +247,22 @@ module Kikyo
           call_checked(Call.new(array_fn(output.type, :view), [text('compiler'), @c_call_arena, text(items), text(len), text(address_of(lvalue))]))
         end)
         [text("&#{items}", UNARY), text("&#{len}", UNARY)]
-      when :ranges, :strings
-        c = output.param.type.target.name
-        converted = temp_name(output.param.name.delete_prefix('out_'))
-        @out.line("#{c} #{converted} = {0};")
-        conversion = array_fn(Types.storage(output.type), :"of_#{output.kind}")
+      when :ranges
+        ranges = temp_name(output.param.name.delete_prefix('out_'))
+        @out.line("nk_ranges_t #{ranges} = {0};")
         after << (lambda do |_|
-          call_checked(Call.new(conversion, [text('compiler'), @c_call_arena, text(converted), text(address_of(lvalue))]))
+          call_checked(Call.new(array_fn(output.type, :view),
+                                [text('compiler'), @c_call_arena, text("#{ranges}.ranges"), text("#{ranges}.len"), text(address_of(lvalue))]))
         end)
-        text("&#{converted}", UNARY)
+        text("&#{ranges}", UNARY)
+      when :strings
+        strings = temp_name(output.param.name.delete_prefix('out_'))
+        @out.line("nk_strings_t #{strings} = {0};")
+        after << (lambda do |_|
+          call_checked(Call.new(array_fn(Types.storage(output.type), :of_strings),
+                                [text('compiler'), @c_call_arena, text(strings), text(address_of(lvalue))]))
+        end)
+        text("&#{strings}", UNARY)
       else text(address_of(lvalue), UNARY)
       end
     end

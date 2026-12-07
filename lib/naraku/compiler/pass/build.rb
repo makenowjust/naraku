@@ -33,7 +33,7 @@ module Naraku
 
       # Reads a character of a set.
       ReadSet = Data.define(
-        :ranges #: Array[code_range]
+        :ranges #: Array[C::range]
       )
 
       # Reads the bytes `bytes`.
@@ -47,7 +47,7 @@ module Naraku
       # Under `i`, reads a character of the set `ranges`, then the case
       # folding `rest`, by the case folding of the node at `node`.
       ReadFolded = Data.define(
-        :ranges, #: Array[code_range]
+        :ranges, #: Array[C::range]
         :rest, #: Array[u32]
         :node #: usize
       )
@@ -161,7 +161,7 @@ module Naraku
       # @rbs @inlined: Array[bool]
       # @rbs @called: Array[bool]
       # @rbs @in_subroutine: bool
-      # @rbs @class_set_singles: Array[Array[code_range]]
+      # @rbs @class_set_singles: Array[Array[C::range]]
       # @rbs @class_set_sequences: Array[Array[Array[u32]]]
       # @rbs @ir: IR
       # @rbs @region: usize?
@@ -563,7 +563,7 @@ module Naraku
         add_read(@block, IR::Str.new(str), IR::StrBack.new(str))
       end
 
-      #: (Array[code_range] ranges) -> void
+      #: (Array[C::range] ranges) -> void
       def read_set(ranges)
         set = @ir.set(ranges)
         add_read(@block, IR::CharSet.new(set), IR::CharSetBack.new(set))
@@ -620,7 +620,7 @@ module Naraku
       # character, then the empty string. Without `i`, the sequences are read
       # as they are, by a trie; under `i`, by their case foldings.
       #
-      #: (usize i, Array[code_range] ranges, Array[Array[u32]] sequences, bool shorter_first) -> void
+      #: (usize i, Array[C::range] ranges, Array[Array[u32]] sequences, bool shorter_first) -> void
       def read_sequences(i, ranges, sequences, shorter_first)
         if sequences.empty?
           read_set(ranges)
@@ -661,8 +661,8 @@ module Naraku
           rest = @dir == :forward ? folded[n, folded.size - n] : folded[0, folded.size - n]
           chars = @folds.folding_to(first, node.case_fold, node.charset_mode)
           unless chars.empty?
-            ranges = [] #: Array[code_range]
-            chars.each { ranges << [it, it] } # rubocop:disable Style/MapIntoArray
+            ranges = [] #: Array[C::range]
+            chars.each { ranges << (it..it) } # rubocop:disable Style/MapIntoArray
             ways << ReadFolded.new(CodeRanges.normalize(ranges), rest, i)
           end
           n += 1
@@ -765,8 +765,8 @@ module Naraku
           codes << 0x2028
           codes << 0x2029
         end
-        ranges = [] #: Array[code_range]
-        codes.each { ranges << [it, it] } # rubocop:disable Style/MapIntoArray
+        ranges = [] #: Array[C::range]
+        codes.each { ranges << (it..it) } # rubocop:disable Style/MapIntoArray
         newlines = CodeRanges.normalize(ranges)
         begin_atomic
         push_ways([ReadStr.new(crlf), ReadSet.new(newlines)])
@@ -859,9 +859,9 @@ module Naraku
         ways = [] #: Array[task]
         k = 0 #: usize
         while k < children.size
-          set = @optimize ? @rewrites.one_char_set(children[k]) : nil #: Array[code_range]?
+          set = @optimize ? @rewrites.one_char_set(children[k]) : nil #: Array[C::range]?
           run_end = k + 1
-          union = [] #: Array[code_range]
+          union = [] #: Array[C::range]
           unless set.nil?
             set.each { union << it }
             while run_end < children.size

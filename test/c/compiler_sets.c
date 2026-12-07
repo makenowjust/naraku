@@ -14,21 +14,21 @@
 #define MAX_CODE INK_CODE_RANGES_MAX_CODE
 
 // A set of code ranges of `count` ranges `[first, last]` (2 * `count` codes).
-static ink_code_range_array_t*
+static ink_range_array_t*
 make_ranges(ink_compiler_t* compiler, nk_arena_t* arena, const uint32_t* codes, size_t count) {
-  ink_code_range_array_t* ranges = NULL;
-  if (!CHECK(ink_code_range_array_new(compiler, arena, &ranges) == NK_SUCCESS, "a new array")) {
+  ink_range_array_t* ranges = NULL;
+  if (!CHECK(ink_range_array_new(compiler, arena, &ranges) == NK_SUCCESS, "a new array")) {
     return NULL;
   }
   for (size_t i = 0; i < count; i++) {
-    ink_code_range_t range = {codes[2 * i], codes[2 * i + 1]};
-    CHECK(ink_code_range_array_push(compiler, arena, ranges, range) == NK_SUCCESS, "a push");
+    nk_range_t range = {codes[2 * i], codes[2 * i + 1]};
+    CHECK(ink_range_array_push(compiler, arena, ranges, range) == NK_SUCCESS, "a push");
   }
   return ranges;
 }
 
 // Checks that `ranges` are the `count` ranges of `codes`.
-static void check_ranges(const ink_code_range_array_t* ranges, const uint32_t* codes, size_t count, const char* what) {
+static void check_ranges(const ink_range_array_t* ranges, const uint32_t* codes, size_t count, const char* what) {
   if (!CHECK(ranges != NULL, "%s: no ranges", what)) {
     return;
   }
@@ -46,7 +46,7 @@ static void test_complement_at_the_largest_code(const void* arg) {
   ink_compiler_t compiler;
   ink_compiler_init(&compiler, 1 << 20);
   nk_arena_t* arena = &compiler.arenas[0];
-  ink_code_range_array_t* result = NULL;
+  ink_range_array_t* result = NULL;
 
   static const uint32_t to_the_end[] = {0, 5, 10, MAX_CODE};
   static const uint32_t between[] = {6, 9};
@@ -84,7 +84,7 @@ static void test_operations(const void* arg) {
   ink_compiler_t compiler;
   ink_compiler_init(&compiler, 1 << 20);
   nk_arena_t* arena = &compiler.arenas[0];
-  ink_code_range_array_t* result = NULL;
+  ink_range_array_t* result = NULL;
 
   // Unsorted ranges that overlap and touch, and one that ends at the largest code.
   static const uint32_t written[] = {20, 30, 1, 2, MAX_CODE - 1, MAX_CODE, 3, 3, 25, 40, 0, 0};
@@ -97,8 +97,8 @@ static void test_operations(const void* arg) {
 
   static const uint32_t a_codes[] = {0, 10, 20, 30};
   static const uint32_t b_codes[] = {5, 19, 31, MAX_CODE};
-  ink_code_range_array_t* a = make_ranges(&compiler, arena, a_codes, 2);
-  ink_code_range_array_t* b = make_ranges(&compiler, arena, b_codes, 2);
+  ink_range_array_t* a = make_ranges(&compiler, arena, a_codes, 2);
+  ink_range_array_t* b = make_ranges(&compiler, arena, b_codes, 2);
 
   static const uint32_t union_codes[] = {0, MAX_CODE};
   CHECK(ink_code_ranges_union(&compiler, arena, a, b, &result) == NK_SUCCESS, "ok");
@@ -144,7 +144,7 @@ static nk_error_t add_node(
   class_set_parts_t* parts,
   ink_class_set_kind_t kind,
   size_t subtree_end,
-  ink_code_range_array_t* ranges,
+  ink_range_array_t* ranges,
   size_t key,
   size_t span_offset
 ) {
@@ -154,7 +154,7 @@ static nk_error_t add_node(
     err = ink_usize_array_push(compiler, arena, keys, key);
   }
   if (err == NK_SUCCESS && ranges == NULL) {
-    err = ink_code_range_array_new(compiler, arena, &ranges);
+    err = ink_range_array_new(compiler, arena, &ranges);
   }
   if (err != NK_SUCCESS) {
     return err;
@@ -217,8 +217,8 @@ static void test_class_sets(const void* arg) {
   class_set_parts_t parts;
   CHECK(new_parts(&compiler, arena, &parts) == NK_SUCCESS, "new parts");
   CHECK(add_key_ab(&compiler, arena, &parts) == NK_SUCCESS, "a key");
-  ink_code_range_array_t* letter_ranges = make_ranges(&compiler, arena, letters, 1);
-  ink_code_range_array_t* middle_ranges = make_ranges(&compiler, arena, middle, 1);
+  ink_range_array_t* letter_ranges = make_ranges(&compiler, arena, letters, 1);
+  ink_range_array_t* middle_ranges = make_ranges(&compiler, arena, middle, 1);
   CHECK(add_node(&compiler, arena, &parts, INK_CLASS_SET_KIND_UNION, 5, NULL, 0, 0) == NK_SUCCESS, "a node");
   CHECK(add_node(&compiler, arena, &parts, INK_CLASS_SET_KIND_DIFFERENCE, 4, NULL, 0, 0) == NK_SUCCESS, "a node");
   CHECK(add_node(&compiler, arena, &parts, INK_CLASS_SET_KIND_RANGES, 3, letter_ranges, 0, 0) == NK_SUCCESS, "a node");
@@ -250,21 +250,21 @@ static void test_arena_limit(const void* arg) {
   ink_compiler_init(&compiler, 1 << 20);
   nk_arena_t* arena = &compiler.arenas[0];
   enum { COUNT = 2000 };
-  ink_code_range_array_t* ranges = NULL;
-  CHECK(ink_code_range_array_new(&compiler, arena, &ranges) == NK_SUCCESS, "a new array");
+  ink_range_array_t* ranges = NULL;
+  CHECK(ink_range_array_new(&compiler, arena, &ranges) == NK_SUCCESS, "a new array");
   for (uint32_t i = COUNT; i > 0; i--) {
-    ink_code_range_t range = {2 * i, 2 * i};
-    CHECK(ink_code_range_array_push(&compiler, arena, ranges, range) == NK_SUCCESS, "a push");
+    nk_range_t range = {2 * i, 2 * i};
+    CHECK(ink_range_array_push(&compiler, arena, ranges, range) == NK_SUCCESS, "a push");
   }
 
   ink_compiler_t small;
   ink_compiler_init(&small, 4096);
-  ink_code_range_array_t* result = NULL;
+  ink_range_array_t* result = NULL;
   nk_error_t err = ink_code_ranges_normalize(&small, &small.arenas[0], ranges, &result);
   CHECK_EQ(err, NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED, "the limit of the arena of normalize");
   ink_compiler_free(&small);
 
-  ink_code_range_array_t* sorted = NULL;
+  ink_range_array_t* sorted = NULL;
   CHECK(ink_code_ranges_normalize(&compiler, arena, ranges, &sorted) == NK_SUCCESS, "normalize in a larger arena");
   if (CHECK_EQ(sorted->len, COUNT, "the ranges that do not touch")) {
     CHECK_EQ(sorted->items[0].first, 2, "the first range");

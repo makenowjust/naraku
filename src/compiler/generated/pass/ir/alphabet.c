@@ -34,8 +34,8 @@ nk_error_t ink_alphabet_of(
   nk_error_t err;
   nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_code_range_array_array_t* sets;
-  err = ink_code_range_array_array_new(compiler, scratch, &sets);
+  ink_range_array_array_t* sets;
+  err = ink_range_array_array_new(compiler, scratch, &sets);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
@@ -59,19 +59,19 @@ nk_error_t ink_alphabet_of(
       case INK_NFA_SET:
       case INK_NFA_WORD_BOUNDARY:
       case INK_NFA_NOT_WORD_BOUNDARY:
-        err = ink_code_range_array_array_push(compiler, scratch, sets, ir->sets->items[arg]);
+        err = ink_range_array_array_push(compiler, scratch, sets, ir->sets->items[arg]);
         if (err != NK_SUCCESS) {
           return ink_compiler_leave(scratch, scratch_mark, err);
         }
         break;
       case INK_NFA_PEEK:
       {
-        ink_code_range_array_t* peek_set;
+        ink_range_array_t* peek_set;
         err = ink_alphabet_peek_set(compiler, arena, ir->strs->items[arg], &peek_set);
         if (err != NK_SUCCESS) {
           return ink_compiler_leave(scratch, scratch_mark, err);
         }
-        err = ink_code_range_array_array_push(compiler, scratch, sets, peek_set);
+        err = ink_range_array_array_push(compiler, scratch, sets, peek_set);
         if (err != NK_SUCCESS) {
           return ink_compiler_leave(scratch, scratch_mark, err);
         }
@@ -90,26 +90,26 @@ nk_error_t ink_alphabet_of(
     }
   }
   if (lines) {
-    ink_code_range_array_t* array;
-    err = ink_code_range_array_new(compiler, arena, &array);
+    ink_range_array_t* array;
+    err = ink_range_array_new(compiler, arena, &array);
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);
     }
-    err = ink_code_range_array_push(
+    err = ink_range_array_push(
       compiler,
       arena,
       array,
-      (ink_code_range_t){.first = INK_ALPHABET_NEWLINE, .last = INK_ALPHABET_NEWLINE}
+      (nk_range_t){.first = INK_ALPHABET_NEWLINE, .last = INK_ALPHABET_NEWLINE}
     );
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);
     }
-    err = ink_code_range_array_array_push(compiler, scratch, sets, array);
+    err = ink_range_array_array_push(compiler, scratch, sets, array);
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);
     }
   }
-  err = ink_code_range_array_array_uniq(compiler, scratch, sets, &sets);
+  err = ink_range_array_array_uniq(compiler, scratch, sets, &sets);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
@@ -200,12 +200,12 @@ nk_error_t ink_alphabet_peek_set(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
   ink_u8_array_t* table,
-  ink_code_range_array_t** out_result
+  ink_range_array_t** out_result
 ) {
   nk_error_t err;
   bool other = table->items[256] % 2 != 0;
-  ink_code_range_array_t* ranges;
-  err = ink_code_range_array_new(compiler, arena, &ranges);
+  ink_range_array_t* ranges;
+  err = ink_range_array_new(compiler, arena, &ranges);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -214,17 +214,15 @@ nk_error_t ink_alphabet_peek_set(
       continue;
     }
     if (ranges->len != 0 && (size_t)((int64_t)ranges->items[ranges->len - 1].last + 1) == code) {
+      INK_ASSERT(ranges->len >= 1);
       INK_ASSERT(code <= UINT32_MAX);
-      ranges->items[ranges->len - 1].last = (uint32_t)code;
+      ranges->items[ranges->len - 1] =
+        (nk_range_t){.first = ranges->items[ranges->len - 1].first, .last = (uint32_t)code};
     } else {
       INK_ASSERT(code <= UINT32_MAX);
       INK_ASSERT(code <= UINT32_MAX);
-      err = ink_code_range_array_push(
-        compiler,
-        arena,
-        ranges,
-        (ink_code_range_t){.first = (uint32_t)code, .last = (uint32_t)code}
-      );
+      err =
+        ink_range_array_push(compiler, arena, ranges, (nk_range_t){.first = (uint32_t)code, .last = (uint32_t)code});
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -249,7 +247,7 @@ static int ink_alphabet_intervals_of_block(const void* left, const void* right, 
 nk_error_t ink_alphabet_intervals_of(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
-  ink_code_range_array_array_t* sets,
+  ink_range_array_array_t* sets,
   ink_u32_array_t* codes,
   ink_u32_array_t** out_result
 ) {
@@ -266,17 +264,16 @@ nk_error_t ink_alphabet_intervals_of(
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
   for (size_t i = 0; i < sets->len; i++) {
-    ink_code_range_array_t* ranges = sets->items[i];
+    ink_range_array_t* ranges = sets->items[i];
     for (size_t j = 0; j < ranges->len; j++) {
-      uint32_t first = ranges->items[j].first;
-      uint32_t last = ranges->items[j].last;
-      err = ink_u32_array_push(compiler, scratch, cuts, first);
+      nk_range_t range = ranges->items[j];
+      err = ink_u32_array_push(compiler, scratch, cuts, range.first);
       if (err != NK_SUCCESS) {
         return ink_compiler_leave(scratch, scratch_mark, err);
       }
-      if (last < INK_CODE_RANGES_MAX_CODE) {
-        INK_ASSERT((int64_t)last + 1 <= UINT32_MAX);
-        err = ink_u32_array_push(compiler, scratch, cuts, (uint32_t)((int64_t)last + 1));
+      if (range.last < INK_CODE_RANGES_MAX_CODE) {
+        INK_ASSERT((int64_t)range.last + 1 <= UINT32_MAX);
+        err = ink_u32_array_push(compiler, scratch, cuts, (uint32_t)((int64_t)range.last + 1));
         if (err != NK_SUCCESS) {
           return ink_compiler_leave(scratch, scratch_mark, err);
         }
@@ -317,7 +314,7 @@ nk_error_t ink_alphabet_intervals_of(
  * The values that the block of `bsearch_index` in `classes_of` reads.
  */
 typedef struct {
-  uint32_t first;
+  nk_range_t range;
 } ink_alphabet_classes_of_block_context_t;
 
 /**
@@ -325,16 +322,16 @@ typedef struct {
  */
 static bool ink_alphabet_classes_of_block(const void* element, void* context) {
   const ink_alphabet_classes_of_block_context_t* captured = context;
-  uint32_t first = captured->first;
+  nk_range_t range = captured->range;
   uint32_t item = *(const uint32_t*)element;
-  return item >= first;
+  return item >= range.first;
 }
 
 /**
  * The values that the block of `bsearch_index` in `classes_of` reads.
  */
 typedef struct {
-  uint32_t first;
+  nk_range_t range;
 } ink_alphabet_classes_of_block_2_context_t;
 
 /**
@@ -342,16 +339,16 @@ typedef struct {
  */
 static bool ink_alphabet_classes_of_block_2(const void* element, void* context) {
   const ink_alphabet_classes_of_block_2_context_t* captured = context;
-  uint32_t first = captured->first;
+  nk_range_t range = captured->range;
   uint32_t item = *(const uint32_t*)element;
-  return item >= first;
+  return item >= range.first;
 }
 
 nk_error_t ink_alphabet_classes_of(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
   ink_u32_array_t* intervals,
-  ink_code_range_array_array_t* sets,
+  ink_range_array_array_t* sets,
   ink_u32_array_t* codes,
   size_t limit,
   ink_u32_array_t** out_result
@@ -423,13 +420,12 @@ nk_error_t ink_alphabet_classes_of(
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
   for (size_t j = 0; j < sets->len; j++) {
-    ink_code_range_array_t* ranges = sets->items[j];
+    ink_range_array_t* ranges = sets->items[j];
     for (size_t m = 0; m < ranges->len; m++) {
-      uint32_t first = ranges->items[m].first;
-      uint32_t last = ranges->items[m].last;
-      ink_alphabet_classes_of_block_context_t context = {.first = first};
+      nk_range_t range = ranges->items[m];
+      ink_alphabet_classes_of_block_context_t context = {.range = range};
       size_t i = ink_u32_array_bsearch_index(intervals, ink_alphabet_classes_of_block, &context);
-      while (i < intervals->len && intervals->items[i] <= last) {
+      while (i < intervals->len && intervals->items[i] <= range.last) {
         size_t part = parts->items[i];
         if (had->items[part] == 0) {
           err = ink_usize_array_push(compiler, scratch, touched, part);
@@ -470,11 +466,10 @@ nk_error_t ink_alphabet_classes_of(
       return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
     }
     for (size_t m = 0; m < ranges->len; m++) {
-      uint32_t first = ranges->items[m].first;
-      uint32_t last = ranges->items[m].last;
-      ink_alphabet_classes_of_block_2_context_t context_2 = {.first = first};
+      nk_range_t range = ranges->items[m];
+      ink_alphabet_classes_of_block_2_context_t context_2 = {.range = range};
       size_t i = ink_u32_array_bsearch_index(intervals, ink_alphabet_classes_of_block_2, &context_2);
-      while (i < intervals->len && intervals->items[i] <= last) {
+      while (i < intervals->len && intervals->items[i] <= range.last) {
         size_t part = parts->items[i];
         size_t to = split->items[part];
         if (to != SIZE_MAX) {
@@ -490,9 +485,9 @@ nk_error_t ink_alphabet_classes_of(
     }
     while (touched->len != 0) {
       INK_ASSERT(touched->len > 0);
-      size_t last_2 = touched->items[touched->len - 1];
+      size_t last = touched->items[touched->len - 1];
       touched->len--;
-      size_t part = last_2;
+      size_t part = last;
       had->items[part] = 0;
       split->items[part] = SIZE_MAX;
     }

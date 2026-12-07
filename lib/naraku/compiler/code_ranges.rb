@@ -2,74 +2,69 @@
 
 module Naraku
   class Compiler
-    # @rbs!
-    #   # A range of codes, from the first code to the last.
-    #   %a{fields: first last}
-    #   type code_range = [u32, u32]
-
-    # Sets of codes as arrays of ranges `[first, last]`, sorted, that neither
-    # overlap nor touch. The operations take time in proportion to the
-    # numbers of the ranges. It is translated to C (kikyo/README.md).
+    # Sets of codes as arrays of ranges `first..last` (`C::range`), sorted,
+    # that neither overlap nor touch. The operations take time in proportion
+    # to the numbers of the ranges. It is translated to C (kikyo/README.md).
     module CodeRanges # :nodoc:
       # The largest code (of any encoding).
       MAX_CODE = 0xFFFF_FFFF #: u32
 
       # @rbs skip
-      ALL = [[0, MAX_CODE].freeze].freeze
+      ALL = [0..MAX_CODE].freeze
       # @rbs skip
       EMPTY = [].freeze
 
       module_function
 
       # Sorts and merges any ranges.
-      #: (Array[code_range] ranges) -> Array[code_range]
+      #: (Array[C::range] ranges) -> Array[C::range]
       def normalize(ranges)
-        merged = [] #: Array[code_range]
-        ranges.sort_by(&:first).each do |first, last|
-          if merged.empty? || first > merged.last[1] + 1
-            merged << [first, last]
-          elsif last > merged.last[1]
-            merged.last[1] = last
+        merged = [] #: Array[C::range]
+        ranges.sort_by(&:first).each do |range|
+          if merged.empty? || range.first > merged.last.last + 1
+            merged << range
+          elsif range.last > merged.last.last
+            merged[merged.size - 1] = merged.last.first..range.last
           end
         end
         merged
       end
 
-      #: (Array[code_range] a, Array[code_range] b) -> Array[code_range]
+      #: (Array[C::range] a, Array[C::range] b) -> Array[C::range]
       def union(a, b) = normalize(a + b)
 
-      #: (Array[code_range] a) -> Array[code_range]
+      #: (Array[C::range] a) -> Array[C::range]
       def complement(a)
-        result = [] #: Array[code_range]
+        result = [] #: Array[C::range]
         next_code = 0 #: i64
-        a.each do |first, last|
-          result << [next_code, first - 1] if first > next_code
-          next_code = last + 1
+        a.each do |range|
+          result << (next_code..(range.first - 1)) if range.first > next_code
+          next_code = range.last + 1
         end
-        result << [next_code, MAX_CODE] if next_code <= MAX_CODE
+        result << (next_code..MAX_CODE) if next_code <= MAX_CODE
         result
       end
 
-      #: (Array[code_range] a, Array[code_range] b) -> Array[code_range]
+      #: (Array[C::range] a, Array[C::range] b) -> Array[C::range]
       def intersection(a, b)
-        result = [] #: Array[code_range]
+        result = [] #: Array[C::range]
         i = j = 0 #: usize
         while i < a.size && j < b.size
-          first = [a[i][0], b[j][0]].max
-          last = [a[i][1], b[j][1]].min
-          result << [first, last] if first <= last
-          a[i][1] < b[j][1] ? i += 1 : j += 1
+          first = [a[i].first, b[j].first].max
+          last = [a[i].last, b[j].last].min
+          result << (first..last) if first <= last
+          a[i].last < b[j].last ? i += 1 : j += 1
         end
         result
       end
 
-      #: (Array[code_range] a, Array[code_range] b) -> Array[code_range]
+      #: (Array[C::range] a, Array[C::range] b) -> Array[C::range]
       def difference(a, b) = intersection(a, complement(b))
 
-      #: (Array[code_range] a, u32 code) -> bool
+      #: (Array[C::range] a, u32 code) -> bool
       def include?(a, code)
-        i = a.bsearch_index { |_, last| last >= code } || a.size
-        i < a.size && a[i][0] <= code
+        i = a.bsearch_index { it.last >= code } || a.size
+        i < a.size && a[i].first <= code
       end
     end
   end

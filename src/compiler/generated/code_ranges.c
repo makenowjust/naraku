@@ -8,8 +8,8 @@
  */
 static int ink_code_ranges_normalize_block(const void* left, const void* right, void* context) {
   (void)context;
-  ink_code_range_t item_left = *(const ink_code_range_t*)left;
-  ink_code_range_t item_right = *(const ink_code_range_t*)right;
+  nk_range_t item_left = *(const nk_range_t*)left;
+  nk_range_t item_right = *(const nk_range_t*)right;
   uint32_t key_left = item_left.first;
   uint32_t key_right = item_right.first;
   return (key_left > key_right) - (key_left < key_right);
@@ -18,36 +18,36 @@ static int ink_code_ranges_normalize_block(const void* left, const void* right, 
 nk_error_t ink_code_ranges_normalize(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
-  ink_code_range_array_t* ranges,
-  ink_code_range_array_t** out_result
+  ink_range_array_t* ranges,
+  ink_range_array_t** out_result
 ) {
   nk_error_t err;
   nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_code_range_array_t* merged;
-  err = ink_code_range_array_new(compiler, arena, &merged);
+  ink_range_array_t* merged;
+  err = ink_range_array_new(compiler, arena, &merged);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  ink_code_range_array_t* sorted;
-  err = ink_code_range_array_dup(compiler, scratch, ranges, &sorted);
+  ink_range_array_t* sorted;
+  err = ink_range_array_dup(compiler, scratch, ranges, &sorted);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  err = ink_code_range_array_sort(compiler, scratch, sorted, ink_code_ranges_normalize_block, NULL);
+  err = ink_range_array_sort(compiler, scratch, sorted, ink_code_ranges_normalize_block, NULL);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
   for (size_t i = 0; i < sorted->len; i++) {
-    uint32_t first = sorted->items[i].first;
-    uint32_t last = sorted->items[i].last;
-    if (merged->len == 0 || first > (int64_t)merged->items[merged->len - 1].last + 1) {
-      err = ink_code_range_array_push(compiler, arena, merged, (ink_code_range_t){.first = first, .last = last});
+    nk_range_t range = sorted->items[i];
+    if (merged->len == 0 || range.first > (int64_t)merged->items[merged->len - 1].last + 1) {
+      err = ink_range_array_push(compiler, arena, merged, range);
       if (err != NK_SUCCESS) {
         return ink_compiler_leave(scratch, scratch_mark, err);
       }
-    } else if (last > merged->items[merged->len - 1].last) {
-      merged->items[merged->len - 1].last = last;
+    } else if (range.last > merged->items[merged->len - 1].last) {
+      INK_ASSERT(merged->len >= 1);
+      merged->items[merged->len - 1] = (nk_range_t){.first = merged->items[merged->len - 1].first, .last = range.last};
     }
   }
   *out_result = merged;
@@ -57,15 +57,15 @@ nk_error_t ink_code_ranges_normalize(
 nk_error_t ink_code_ranges_union(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
-  ink_code_range_array_t* a,
-  ink_code_range_array_t* b,
-  ink_code_range_array_t** out_result
+  ink_range_array_t* a,
+  ink_range_array_t* b,
+  ink_range_array_t** out_result
 ) {
   nk_error_t err;
   nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_code_range_array_t* joined;
-  err = ink_code_range_array_concat(compiler, scratch, a, b, &joined);
+  ink_range_array_t* joined;
+  err = ink_range_array_concat(compiler, scratch, a, b, &joined);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
@@ -75,43 +75,42 @@ nk_error_t ink_code_ranges_union(
 nk_error_t ink_code_ranges_complement(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
-  ink_code_range_array_t* a,
-  ink_code_range_array_t** out_result
+  ink_range_array_t* a,
+  ink_range_array_t** out_result
 ) {
   nk_error_t err;
-  ink_code_range_array_t* result;
-  err = ink_code_range_array_new(compiler, arena, &result);
+  ink_range_array_t* result;
+  err = ink_range_array_new(compiler, arena, &result);
   if (err != NK_SUCCESS) {
     return err;
   }
   int64_t next_code = 0;
   for (size_t i = 0; i < a->len; i++) {
-    uint32_t first = a->items[i].first;
-    uint32_t last = a->items[i].last;
-    if (first > next_code) {
+    nk_range_t range = a->items[i];
+    if (range.first > next_code) {
       INK_ASSERT(next_code >= 0);
       INK_ASSERT(next_code <= UINT32_MAX);
-      INK_ASSERT((int64_t)first - 1 >= 0);
-      err = ink_code_range_array_push(
+      INK_ASSERT((int64_t)range.first - 1 >= 0);
+      err = ink_range_array_push(
         compiler,
         arena,
         result,
-        (ink_code_range_t){.first = (uint32_t)next_code, .last = (uint32_t)((int64_t)first - 1)}
+        (nk_range_t){.first = (uint32_t)next_code, .last = (uint32_t)((int64_t)range.first - 1)}
       );
       if (err != NK_SUCCESS) {
         return err;
       }
     }
-    next_code = (int64_t)last + 1;
+    next_code = (int64_t)range.last + 1;
   }
   if (next_code <= INK_CODE_RANGES_MAX_CODE) {
     INK_ASSERT(next_code >= 0);
     INK_ASSERT(next_code <= UINT32_MAX);
-    err = ink_code_range_array_push(
+    err = ink_range_array_push(
       compiler,
       arena,
       result,
-      (ink_code_range_t){.first = (uint32_t)next_code, .last = INK_CODE_RANGES_MAX_CODE}
+      (nk_range_t){.first = (uint32_t)next_code, .last = INK_CODE_RANGES_MAX_CODE}
     );
     if (err != NK_SUCCESS) {
       return err;
@@ -124,13 +123,13 @@ nk_error_t ink_code_ranges_complement(
 nk_error_t ink_code_ranges_intersection(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
-  ink_code_range_array_t* a,
-  ink_code_range_array_t* b,
-  ink_code_range_array_t** out_result
+  ink_range_array_t* a,
+  ink_range_array_t* b,
+  ink_range_array_t** out_result
 ) {
   nk_error_t err;
-  ink_code_range_array_t* result;
-  err = ink_code_range_array_new(compiler, arena, &result);
+  ink_range_array_t* result;
+  err = ink_range_array_new(compiler, arena, &result);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -140,7 +139,7 @@ nk_error_t ink_code_ranges_intersection(
     uint32_t first = ink_max_u32(a->items[i].first, b->items[j].first);
     uint32_t last = ink_min_u32(a->items[i].last, b->items[j].last);
     if (first <= last) {
-      err = ink_code_range_array_push(compiler, arena, result, (ink_code_range_t){.first = first, .last = last});
+      err = ink_range_array_push(compiler, arena, result, (nk_range_t){.first = first, .last = last});
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -160,14 +159,14 @@ nk_error_t ink_code_ranges_intersection(
 nk_error_t ink_code_ranges_difference(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
-  ink_code_range_array_t* a,
-  ink_code_range_array_t* b,
-  ink_code_range_array_t** out_result
+  ink_range_array_t* a,
+  ink_range_array_t* b,
+  ink_range_array_t** out_result
 ) {
   nk_error_t err;
   nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_code_range_array_t* complement;
+  ink_range_array_t* complement;
   err = ink_code_ranges_complement(compiler, scratch, b, &complement);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
@@ -192,12 +191,12 @@ typedef struct {
 static bool ink_code_ranges_include_block(const void* element, void* context) {
   const ink_code_ranges_include_block_context_t* captured = context;
   uint32_t code = captured->code;
-  uint32_t last = ((const ink_code_range_t*)element)->last;
-  return last >= code;
+  nk_range_t item = *(const nk_range_t*)element;
+  return item.last >= code;
 }
 
-bool ink_code_ranges_include(ink_code_range_array_t* a, uint32_t code) {
+bool ink_code_ranges_include(ink_range_array_t* a, uint32_t code) {
   ink_code_ranges_include_block_context_t context = {.code = code};
-  size_t i = ink_code_range_array_bsearch_index(a, ink_code_ranges_include_block, &context);
+  size_t i = ink_range_array_bsearch_index(a, ink_code_ranges_include_block, &context);
   return i < a->len && a->items[i].first <= code;
 }

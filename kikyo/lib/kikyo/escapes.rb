@@ -594,7 +594,7 @@ module Kikyo
         # The results are new, of the arena of the call, with all that they
         # have (one class of the objects of all of them), or read in place.
         nodes = [made(ir)]
-        nodes[0].view = ir.function if ir.function.outputs.any? { it.kind == :view }
+        nodes[0].view = ir.function if ir.function.outputs.any? { %i[view ranges].include?(it.kind) }
         ir.results.each { allocate_all(ir, nodes, it) }
         ir.results.any? { Types.arena?(it) } ? nodes : []
       # A constant String is a static array of C.
@@ -690,6 +690,10 @@ module Kikyo
       end
       instantiate.call(summary.self_port, receivers) if callee.instance?
       summary.params.zip(values) { |index, nodes| instantiate.call(index, nodes) }
+      # The classes that the callee reaches from its `self` and its
+      # arguments; the others are of the objects that it makes, which it
+      # writes before the caller has them (not an Array read in place).
+      reached = images.keys
       result = summary.result.flat_map do |index|
         # A class that the callee makes, of the objects of its result.
         instantiate.call(index, [made(ir, index)]) unless images.key?(index)
@@ -697,7 +701,7 @@ module Kikyo
       end
       images.each do |index, nodes|
         place(ir, nodes) if summary.dirty[index]
-        write(ir, nodes, callee) if summary.written[index]
+        write(ir, nodes, callee) if summary.written[index] && reached.include?(index)
         nodes.each { it.find.view ||= summary.view[index] }
       end
       result

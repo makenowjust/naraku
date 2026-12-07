@@ -546,17 +546,18 @@ class KikyoTest < Minitest::Test
         }
         if (prop.kind == NK_PROP_NAME_STRING) {
     C
-    # Otherwise the error is returned, as that of an allocation, before
-    # nk_ranges_t is converted into an Array of ranges, which are Ranges of
-    # Ruby.
-    assert_includes header, "typedef struct {\n  uint32_t first;\n  uint32_t last;\n} ink_range_t;"
+    # Otherwise the error is returned, as that of an allocation, before the
+    # ranges of nk_ranges_t are read in place as an Array of nk_range_t (of
+    # the headers), which are Ranges of Ruby.
+    refute_includes header, '} nk_range_t;'
+    assert_includes header, "typedef struct {\n  nk_range_t* items;\n  size_t len;\n  size_t cap;\n} ink_range_array_t;"
     assert_includes c, <<~C
       nk_ranges_t ranges = {0};
         err = nk_encoding_prop_ranges_cached(enc, NK_CHARSET_COMPAT, prop, cache, &ranges);
         if (err != NK_SUCCESS) {
           return err;
         }
-        err = ink_range_array_of_ranges(compiler, arena, ranges, out_result);
+        err = ink_range_array_view(compiler, arena, ranges.ranges, ranges.len, out_result);
         if (err != NK_SUCCESS) {
           return err;
         }
@@ -596,6 +597,30 @@ class KikyoTest < Minitest::Test
       end
     RUBY
     assert_includes c, 'return ink_compiler_error(compiler, NK_ERR_COMPLEMENT_OF_STRINGS, offset, 1);'
+  end
+
+  # A range of the C API is made by `first..last`, a struct of the headers.
+  def test_ranges_of_the_c_api_made
+    header, c = translate(<<~RUBY)
+      #: (Array[C::range] ranges, u32 code) -> Array[C::range]
+      def added(ranges, code)
+        result = [code..code] #: Array[C::range]
+        ranges.each { result << (it.first..(it.last + 1)) }
+        result
+      end
+    RUBY
+    refute_includes header, '} nk_range_t;'
+    assert_includes c, 'err = ink_range_array_push(compiler, arena, result, (nk_range_t){.first = code, .last = code});'
+    assert_includes c, <<~C
+      nk_range_t item = ranges->items[i];
+          INK_ASSERT((int64_t)item.last + 1 <= UINT32_MAX);
+          err = ink_range_array_push(
+            compiler,
+            arena,
+            result,
+            (nk_range_t){.first = item.first, .last = (uint32_t)((int64_t)item.last + 1)}
+          );
+    C
   end
 
   def test_raise_of_an_error_of_the_c_api
@@ -1711,6 +1736,14 @@ class KikyoTest < Minitest::Test
       "#: (C::Encoding enc) -> u32\ndef f(enc) = enc.scheme\n" => [2, 'an object of the C API (Naraku::C::Encoding) has no methods'],
       "#: (Array[C::range] ranges) -> u32\ndef f(ranges)\n  ranges.each { |first, last| return first }\n  0\nend\n" =>
         [3, 'a range of the C API is a Range of Ruby: its ends are read by first and last'],
+      "#: (u32 a, u32 b) -> Array[C::range]\ndef f(a, b) = [[a, b]]\n" => [2, 'a range of the C API is a Range of Ruby: first..last makes one'],
+      "#: (u32 a, u32 b) -> Array[C::range]\ndef f(a, b) = [a...b]\n" =>
+        [2, 'a range of the C API has its last: first..last (not first...last)'],
+      "#: (u32 a) -> Array[C::range]\ndef f(a) = [a..]\n" => [2, 'a range of the C API has both ends: first..last'],
+      "#: (u32 a, u32 b) -> u32\ndef f(a, b)\n  r = a..b\n  r.first\nend\n" =>
+        [3, 'a range literal of the subset is a range of the C API, C::range (not unknown)'],
+      "#: (Array[C::range] ranges) -> void\ndef f(ranges)\n  ranges[0][1] = 0\nend\n" =>
+        [3, 'a range of the C API is a Range of Ruby, whose ends are not written'],
       "#: (u32 x) -> u32\ndef f(x)\n  x\nrescue C::Error\n  0\nend\n" =>
         [4, 'f rescues Naraku::C::Error, but no statement of its body calls a function of the C API that returns an error code'],
       "#: (u32 x) -> u32\ndef f(x)\n  x\nrescue C::Error, StandardError\n  0\nend\n" =>

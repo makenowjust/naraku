@@ -373,17 +373,12 @@ static nk_error_t ink_automaton_to_a_body(
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
   size_t set;
-  ink_code_range_array_t* array;
-  err = ink_code_range_array_new(compiler, scratch, &array);
+  ink_range_array_t* array;
+  err = ink_range_array_new(compiler, scratch, &array);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  err = ink_code_range_array_push(
-    compiler,
-    scratch,
-    array,
-    (ink_code_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE}
-  );
+  err = ink_range_array_push(compiler, scratch, array, (nk_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE});
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
@@ -812,17 +807,12 @@ static nk_error_t ink_automaton_contents_automata_body(
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
   size_t any;
-  ink_code_range_array_t* array;
-  err = ink_code_range_array_new(compiler, scratch, &array);
+  ink_range_array_t* array;
+  err = ink_range_array_new(compiler, scratch, &array);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  err = ink_code_range_array_push(
-    compiler,
-    scratch,
-    array,
-    (ink_code_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE}
-  );
+  err = ink_range_array_push(compiler, scratch, array, (nk_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE});
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
@@ -1602,17 +1592,12 @@ static nk_error_t ink_automaton_emit_op(
     case INK_IR_OP_ANY_BACK:
     {
       size_t set;
-      ink_code_range_array_t* array;
-      err = ink_code_range_array_new(compiler, scratch, &array);
+      ink_range_array_t* array;
+      err = ink_range_array_new(compiler, scratch, &array);
       if (err != NK_SUCCESS) {
         return ink_compiler_leave(scratch, scratch_mark, err);
       }
-      err = ink_code_range_array_push(
-        compiler,
-        scratch,
-        array,
-        (ink_code_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE}
-      );
+      err = ink_range_array_push(compiler, scratch, array, (nk_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE});
       if (err != NK_SUCCESS) {
         return ink_compiler_leave(scratch, scratch_mark, err);
       }
@@ -1630,25 +1615,21 @@ static nk_error_t ink_automaton_emit_op(
     case INK_IR_OP_ANY_BUT_NEWLINE_BACK:
     {
       size_t set_2;
-      ink_code_range_array_t* array_2;
-      err = ink_code_range_array_new(compiler, scratch, &array_2);
+      ink_range_array_t* array_2;
+      err = ink_range_array_new(compiler, scratch, &array_2);
       if (err != NK_SUCCESS) {
         return ink_compiler_leave(scratch, scratch_mark, err);
       }
-      err = ink_code_range_array_push(
-        compiler,
-        scratch,
-        array_2,
-        (ink_code_range_t){.first = 0, .last = INK_AUTOMATON_NEWLINE - 1}
-      );
+      err =
+        ink_range_array_push(compiler, scratch, array_2, (nk_range_t){.first = 0, .last = INK_AUTOMATON_NEWLINE - 1});
       if (err != NK_SUCCESS) {
         return ink_compiler_leave(scratch, scratch_mark, err);
       }
-      err = ink_code_range_array_push(
+      err = ink_range_array_push(
         compiler,
         scratch,
         array_2,
-        (ink_code_range_t){.first = INK_AUTOMATON_NEWLINE + 1, .last = INK_CODE_RANGES_MAX_CODE}
+        (nk_range_t){.first = INK_AUTOMATON_NEWLINE + 1, .last = INK_CODE_RANGES_MAX_CODE}
       );
       if (err != NK_SUCCESS) {
         return ink_compiler_leave(scratch, scratch_mark, err);
@@ -1991,12 +1972,12 @@ static nk_error_t ink_automaton_read_folded(
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   if (code == 0) {
     size_t set;
-    ink_code_range_array_t* array;
-    err = ink_code_range_array_new(compiler, scratch, &array);
+    ink_range_array_t* array;
+    err = ink_range_array_new(compiler, scratch, &array);
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);
     }
-    err = ink_code_range_array_push(compiler, scratch, array, (ink_code_range_t){.first = 0, .last = 0});
+    err = ink_range_array_push(compiler, scratch, array, (nk_range_t){.first = 0, .last = 0});
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);
     }

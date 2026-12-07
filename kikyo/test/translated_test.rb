@@ -283,17 +283,17 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   def test_complement_up_to_the_largest_code
-    assert_equal [[6, 9]], C.code_ranges_complement([[0, 5], [10, MAX_CODE]])
-    assert_equal [], C.code_ranges_complement([[0, MAX_CODE]])
-    assert_equal [[0, MAX_CODE - 1]], C.code_ranges_complement([[MAX_CODE, MAX_CODE]])
-    assert_equal [[0, MAX_CODE]], C.code_ranges_complement([])
-    [[[0, 5], [10, MAX_CODE]], [[0, MAX_CODE]], [[MAX_CODE, MAX_CODE]], []].each do |set|
+    assert_equal [6..9], C.code_ranges_complement([0..5, 10..MAX_CODE])
+    assert_equal [], C.code_ranges_complement([0..MAX_CODE])
+    assert_equal [0..(MAX_CODE - 1)], C.code_ranges_complement([MAX_CODE..MAX_CODE])
+    assert_equal [0..MAX_CODE], C.code_ranges_complement([])
+    [[0..5, 10..MAX_CODE], [0..MAX_CODE], [MAX_CODE..MAX_CODE], []].each do |set|
       assert_equal CodeRanges.complement(set), C.code_ranges_complement(set)
     end
   end
 
   def test_ranges_at_the_ends
-    sets = [[[0, 0]], [[MAX_CODE, MAX_CODE]], [[0, MAX_CODE]], [[0, 0], [MAX_CODE, MAX_CODE]], []]
+    sets = [[0..0], [MAX_CODE..MAX_CODE], [0..MAX_CODE], [0..0, MAX_CODE..MAX_CODE], []]
     sets.product(sets).each { |a, b| check_binary(a, b) }
   end
 
@@ -307,7 +307,8 @@ class TranslatedCompilerTest < Minitest::Test
       b = CodeRanges.normalize(b)
       check_binary(a, b)
       assert_equal CodeRanges.complement(a), C.code_ranges_complement(a), a.inspect
-      [*a.flatten, *a.flatten.map { it + 1 }, random_code(random)].each do |code|
+      ends = a.flat_map { [it.first, it.last] }
+      [*ends, *ends.map { it + 1 }, random_code(random)].each do |code|
         code = [code, MAX_CODE].min
         assert_equal CodeRanges.include?(a, code), C.code_ranges_include(a, code), [a, code].inspect
       end
@@ -939,7 +940,7 @@ class TranslatedCompilerTest < Minitest::Test
     check_alphabet([], [], codes.call(too_many))
     # Sets that part the codes into more classes, each a range in the ranges
     # before it.
-    nested = ->(count) { Array.new(count) { [[0x100 + it, 0x100 + (2 * count) - it]] } }
+    nested = ->(count) { Array.new(count) { [(0x100 + it)..(0x100 + (2 * count) - it)] } }
     states = ->(count) { Array.new(count) { [C::NFA_SET, it, 0] } }
     too_many = (1..Alphabet::MAX_CLASSES).bsearch do |count|
       ir = IR.new
@@ -951,9 +952,9 @@ class TranslatedCompilerTest < Minitest::Test
     check_alphabet(nested.call(too_many), [], states.call(too_many))
     table = (0..256).map { [0x41, 0x42, 0x61, 0x7F, 256].include?(it) ? 1 : 0 }.pack('C*')
     check_alphabet([], [table], [[C::NFA_PEEK, 0, 0], [C::NFA_END_STRING_LOOSE, 0, 0]])
-    check_alphabet([[[0, MAX_CODE]], [[MAX_CODE, MAX_CODE]]], [],
+    check_alphabet([[0..MAX_CODE], [MAX_CODE..MAX_CODE]], [],
                    [[C::NFA_SET, 0, 0], [C::NFA_SET, 1, 0], [C::NFA_CODE, MAX_CODE, 0]])
-    check_alphabet([[[0x0A, 0x0A], [0x20, 0x7E]]], [], [[C::NFA_WORD_BOUNDARY, 0, 0], [C::NFA_BEGIN_LINE, 0, 0]])
+    check_alphabet([[0x0A..0x0A, 0x20..0x7E]], [], [[C::NFA_WORD_BOUNDARY, 0, 0], [C::NFA_BEGIN_LINE, 0, 0]])
   end
 
   # The tables of the case folding of each encoding, by each case folding and
@@ -1270,7 +1271,7 @@ class TranslatedCompilerTest < Minitest::Test
   def random_ranges(random)
     Array.new(random.rand(6)) do
       first = random_code(random)
-      [first, [first + random.rand(0x30), MAX_CODE].min]
+      first..[first + random.rand(0x30), MAX_CODE].min
     end
   end
 
@@ -1298,7 +1299,7 @@ class TranslatedCompilerTest < Minitest::Test
 
   def random_small_range(random)
     first = random.rand(0x60)
-    [first, first + random.rand(4)]
+    first..(first + random.rand(4))
   end
 
   # Compares the class set of the Ruby (or its result `ruby`, a `ClassSet` or

@@ -162,7 +162,7 @@ parts_of(ink_compiler_t* compiler, nk_arena_t* arena, const ink_pipeline_lowered
   ink_code_set_t* sets = (ink_code_set_t*)items;
   size_t k = 0;
   for (size_t i = 0; i < lowered->sets->len; i++) {
-    const ink_code_range_array_t* ranges = lowered->sets->items[i];
+    const ink_range_array_t* ranges = lowered->sets->items[i];
     sets[i] = (ink_code_set_t){.num_ranges = ranges->len, .ranges = ranges->len == 0 ? NULL : &codes[k]};
     for (size_t j = 0; j < ranges->len; j++) {
       codes[k++] = ranges->items[j].first;

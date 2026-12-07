@@ -32,12 +32,12 @@ static nk_error_t ink_first_bytes_fold_first_bytes(
   size_t fold,
   ink_first_bytes_byte_set_t* out_result
 );
-static ink_first_bytes_byte_set_t ink_first_bytes_first_bytes(ink_first_bytes_t* self, ink_code_range_array_t* ranges);
+static ink_first_bytes_byte_set_t ink_first_bytes_first_bytes(ink_first_bytes_t* self, ink_range_array_t* ranges);
 static bool ink_first_bytes_ascii_compatible(ink_first_bytes_t* self);
-static ink_first_bytes_byte_set_t ink_first_bytes_utf_8_first_bytes(ink_code_range_array_t* ranges);
+static ink_first_bytes_byte_set_t ink_first_bytes_utf_8_first_bytes(ink_range_array_t* ranges);
 static ink_first_bytes_byte_set_t
 ink_first_bytes_lead_bytes(uint32_t first, uint32_t last, uint32_t lo, uint32_t hi, uint32_t lead, uint32_t shift);
-static ink_first_bytes_byte_set_t ink_first_bytes_ascii_first_bytes(ink_code_range_array_t* ranges);
+static ink_first_bytes_byte_set_t ink_first_bytes_ascii_first_bytes(ink_range_array_t* ranges);
 static ink_first_bytes_byte_set_t ink_first_bytes_byte_range(uint32_t first, uint32_t last);
 
 nk_error_t ink_first_bytes_init(
@@ -467,8 +467,8 @@ static nk_error_t ink_first_bytes_fold_first_bytes(
       }
     }
   }
-  ink_code_range_array_t* ranges;
-  err = ink_code_range_array_new(compiler, scratch, &ranges);
+  ink_range_array_t* ranges;
+  err = ink_range_array_new(compiler, scratch, &ranges);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
@@ -479,12 +479,12 @@ static nk_error_t ink_first_bytes_fold_first_bytes(
   }
   for (size_t j = 0; j < unique->len; j++) {
     uint32_t item = unique->items[j];
-    err = ink_code_range_array_push(compiler, scratch, ranges, (ink_code_range_t){.first = item, .last = item});
+    err = ink_range_array_push(compiler, scratch, ranges, (nk_range_t){.first = item, .last = item});
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);
     }
   }
-  ink_code_range_array_t* normalize;
+  ink_range_array_t* normalize;
   err = ink_code_ranges_normalize(compiler, scratch, ranges, &normalize);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
@@ -498,7 +498,7 @@ static nk_error_t ink_first_bytes_fold_first_bytes(
  * `ranges`. An invalid byte sequence is read as the code 0. Nothing is
  * known of the bytes of the encodings incompatible with ASCII.
  */
-static ink_first_bytes_byte_set_t ink_first_bytes_first_bytes(ink_first_bytes_t* self, ink_code_range_array_t* ranges) {
+static ink_first_bytes_byte_set_t ink_first_bytes_first_bytes(ink_first_bytes_t* self, ink_range_array_t* ranges) {
   bool utf_8 = self->enc->scheme == NK_SCHEME_UTF_8;
   if (!(utf_8 || ink_first_bytes_ascii_compatible(self))) {
     return INK_FIRST_BYTES_ALL_BYTES;
@@ -511,7 +511,7 @@ static ink_first_bytes_byte_set_t ink_first_bytes_first_bytes(ink_first_bytes_t*
   }
   bool invalid = false;
   for (size_t i = 0; i < ranges->len; i++) {
-    ink_code_range_t item = ranges->items[i];
+    nk_range_t item = ranges->items[i];
     if (item.first == 0) {
       invalid = true;
       break;
@@ -527,15 +527,18 @@ static bool ink_first_bytes_ascii_compatible(ink_first_bytes_t* self) {
   return (nk_scheme_info(self->enc->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
 }
 
-static ink_first_bytes_byte_set_t ink_first_bytes_utf_8_first_bytes(ink_code_range_array_t* ranges) {
+static ink_first_bytes_byte_set_t ink_first_bytes_utf_8_first_bytes(ink_range_array_t* ranges) {
   ink_first_bytes_byte_set_t bits = (ink_first_bytes_byte_set_t){{0}};
   for (size_t i = 0; i < ranges->len; i++) {
-    uint32_t first = ranges->items[i].first;
-    uint32_t last = ranges->items[i].last;
-    bits = ink_first_bytes_byte_set_or(bits, ink_first_bytes_lead_bytes(first, last, 0, 0x7F, 0, 0));
-    bits = ink_first_bytes_byte_set_or(bits, ink_first_bytes_lead_bytes(first, last, 0x80, 0x7FF, 0xC0, 6));
-    bits = ink_first_bytes_byte_set_or(bits, ink_first_bytes_lead_bytes(first, last, 0x800, 0xFFFF, 0xE0, 12));
-    bits = ink_first_bytes_byte_set_or(bits, ink_first_bytes_lead_bytes(first, last, 0x10000, 0x10FFFF, 0xF0, 18));
+    nk_range_t range = ranges->items[i];
+    bits = ink_first_bytes_byte_set_or(bits, ink_first_bytes_lead_bytes(range.first, range.last, 0, 0x7F, 0, 0));
+    bits = ink_first_bytes_byte_set_or(bits, ink_first_bytes_lead_bytes(range.first, range.last, 0x80, 0x7FF, 0xC0, 6));
+    bits =
+      ink_first_bytes_byte_set_or(bits, ink_first_bytes_lead_bytes(range.first, range.last, 0x800, 0xFFFF, 0xE0, 12));
+    bits = ink_first_bytes_byte_set_or(
+      bits,
+      ink_first_bytes_lead_bytes(range.first, range.last, 0x10000, 0x10FFFF, 0xF0, 18)
+    );
   }
   return bits;
 }
@@ -564,19 +567,18 @@ ink_first_bytes_lead_bytes(uint32_t first, uint32_t last, uint32_t lo, uint32_t 
  * In an encoding compatible with ASCII, a byte of ASCII is its
  * character; any other character begins with a byte out of it.
  */
-static ink_first_bytes_byte_set_t ink_first_bytes_ascii_first_bytes(ink_code_range_array_t* ranges) {
+static ink_first_bytes_byte_set_t ink_first_bytes_ascii_first_bytes(ink_range_array_t* ranges) {
   ink_first_bytes_byte_set_t bits = (ink_first_bytes_byte_set_t){{0}};
   for (size_t i = 0; i < ranges->len; i++) {
-    uint32_t first = ranges->items[i].first;
-    uint32_t last = ranges->items[i].last;
-    if (first <= 0x7F) {
-      bits = ink_first_bytes_byte_set_or(bits, ink_first_bytes_byte_range(first, ink_min_u32(last, 0x7F)));
+    nk_range_t range = ranges->items[i];
+    if (range.first <= 0x7F) {
+      bits = ink_first_bytes_byte_set_or(bits, ink_first_bytes_byte_range(range.first, ink_min_u32(range.last, 0x7F)));
     }
   }
   ink_first_bytes_byte_set_t value;
   bool found = false;
   for (size_t i = 0; i < ranges->len; i++) {
-    ink_code_range_t item = ranges->items[i];
+    nk_range_t item = ranges->items[i];
     if (item.last > 0x7F) {
       found = true;
       break;

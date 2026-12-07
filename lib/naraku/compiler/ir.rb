@@ -546,7 +546,7 @@ module Naraku
       attr_reader :fold_strs #: Array[Array[u32]]
       attr_reader :folds #: Array[fold]
       # The sets, of code ranges.
-      attr_reader :sets #: Array[Array[code_range]]
+      attr_reader :sets #: Array[Array[C::range]]
       # The lists of the numbers of groups (of the back references).
       attr_reader :group_lists #: Array[Array[u32]]
       attr_reader :repeats #: Array[repetition]
@@ -564,7 +564,7 @@ module Naraku
       # @rbs @str_index: Hash[String, usize]
       # @rbs @fold_str_index: Hash[Array[u32], usize]
       # @rbs @fold_index: Hash[fold, usize]
-      # @rbs @set_index: Hash[Array[code_range], usize]
+      # @rbs @set_index: Hash[Array[C::range], usize]
       # @rbs @group_list_index: Hash[Array[u32], usize]
 
       #: () -> void
@@ -694,11 +694,10 @@ module Naraku
 
       # The index of the set of the code ranges `ranges`.
       #
-      #: (Array[code_range] ranges) -> usize
+      #: (Array[C::range] ranges) -> usize
       def set(ranges)
-        key = [] #: Array[code_range]
-        ranges.each { key << it.dup.freeze } # rubocop:disable Style/MapIntoArray
-        @set_index[key.freeze] ||= (@sets << key).size - 1
+        key = ranges.dup.freeze
+        @set_index[key] ||= (@sets << key).size - 1
       end
 
       # The index of the list of the numbers of groups `nums`.

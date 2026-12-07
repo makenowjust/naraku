@@ -155,6 +155,59 @@ class ViewsTest < Minitest::Test
     assert_includes error.message, "Naraku::Compiler::Holder#add may write #{MESSAGE}"
   end
 
+  # The ranges of `nk_ranges_t` are read in place as well.
+  def test_ranges_read_in_place_and_written
+    c = emit(<<~RUBY)
+      #: (C::Encoding enc, C::EncodingCache cache, C::char_prop_t prop) -> u32
+      def f(enc, cache, prop) = C.encoding_prop_ranges_cached(enc, C::CHARSET_COMPAT, prop, cache)[0].last
+    RUBY
+    assert_includes c, 'err = ink_range_array_view(compiler, scratch, ranges.ranges, ranges.len, &encoding_prop_ranges_cached);'
+    error = assert_raises(Kikyo::Error) { emit(<<~RUBY) }
+      #: (C::Encoding enc, C::EncodingCache cache, C::char_prop_t prop) -> void
+      def f(enc, cache, prop)
+        ranges = C.encoding_prop_ranges_cached(enc, C::CHARSET_COMPAT, prop, cache)
+        ranges << (0..0)
+      end
+    RUBY
+    assert_includes error.message,
+                    'this may write an Array that nk_encoding_prop_ranges_cached gives read in place (its items are those of C)'
+  end
+
+  # A method writes the Arrays that it makes before its caller has them, so
+  # one of them and a view may be one class of the caller.
+  def test_an_array_made_and_written_by_a_callee_with_a_view
+    c = emit(<<~RUBY)
+      #: (C::Encoding enc, C::EncodingCache cache, C::case_fold_t cf, bool fresh) -> usize
+      def f(enc, cache, cf, fresh)
+        classes = fresh ? made : C.encoding_fold_classes_cached(enc, C::CHARSET_COMPAT, cf, cache)
+        classes.size
+      end
+
+      #: () -> Array[u32]
+      def made
+        a = [] #: Array[u32]
+        a << 0
+        a
+      end
+    RUBY
+    assert_includes c, 'ink_u32_array_view('
+    # But not where the callee writes one that it is given.
+    error = assert_raises(Kikyo::Error) { emit(<<~RUBY) }
+      #: (C::Encoding enc, C::EncodingCache cache, C::case_fold_t cf, bool fresh) -> usize
+      def f(enc, cache, cf, fresh)
+        classes = fresh ? [] : C.encoding_fold_classes_cached(enc, C::CHARSET_COMPAT, cf, cache) #: Array[u32]
+        added(classes).size
+      end
+
+      #: (Array[u32] a) -> Array[u32]
+      def added(a)
+        a << 0
+        a
+      end
+    RUBY
+    assert_includes error.message, "Naraku::Compiler::Sample.added may write #{MESSAGE}"
+  end
+
   private
 
   def emit(body, declarations: '')

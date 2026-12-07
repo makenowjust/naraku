@@ -5,11 +5,11 @@ require_relative 'error'
 module Kikyo
   class Escapes
     # The checks of the Arrays that a function of the C API gives read in
-    # place (an output `:view` of `CApi::Signature`), for `Escapes`: their
-    # items are those of C, so a write of one of the objects of their class
-    # (`<<`, `push`, `pop`, `[]=`, `clear`, `sort_by!`), or a call of a
-    # method or a stage that may write one of them (by its summary), is an
-    # error.
+    # place (an output `:view` or `:ranges` of `CApi::Signature`), for
+    # `Escapes`: their items are those of C, so a write of one of the objects
+    # of their class (`<<`, `push`, `pop`, `[]=`, `clear`, `sort_by!`), or a
+    # call of a method or a stage that may write one of them (by its
+    # summary), is an error.
     module Views
       private
 
