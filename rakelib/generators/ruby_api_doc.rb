@@ -57,11 +57,11 @@ module Generators
     # The module of the C API: it and the classes in it have no descriptions,
     # and their pages link each item to the item of the C API of its name.
     C_API = 'Naraku::C'
-    # The methods in the module of the C API that Ruby defines, of no item of
-    # the C API, by the paths of their classes in the module: they are
-    # described by their comments (`Naraku::Error.from_code` and
-    # `Naraku::Error#category`, of `Naraku::Error = Naraku::C::Error`).
-    METHODS_IN_RUBY = { 'Error' => %w[.from_code #category] }.freeze
+    # The class in the module of the C API, by its path in the module, whose
+    # page is of a class of the API, with the descriptions of Ruby:
+    # `Naraku::C::Error` (`Naraku::Error`), which Ruby reopens. It is of
+    # `nk_error_t`, an enumeration of the codes, not a type of data of C.
+    CLASS_OF_RUBY_IN_C_API = 'Error'
 
     # How to write the descriptions, written in the index.
     CONVENTIONS = <<~MARKDOWN
@@ -1204,15 +1204,14 @@ module Generators
         end
       end
 
-      # Whether the method `name` (`.NAME` or `#NAME`) of a class in the module
-      # of the C API is one of `METHODS_IN_RUBY`.
-      def method_in_ruby?(namespace, name)
-        METHODS_IN_RUBY.fetch(namespace.path.delete_prefix("#{@model.c_api}::"), []).include?(name)
+      # Whether the page of a namespace links its items to the C API: the
+      # module of the C API and the classes in it, but `CLASS_OF_RUBY_IN_C_API`.
+      def c_api_page?(namespace)
+        @model.c_api?(namespace.path) && namespace.path != "#{@model.c_api}::#{CLASS_OF_RUBY_IN_C_API}"
       end
 
       # The page of the module of the C API, or of a class in it: no
-      # descriptions, and each item with the link to the item of the C API
-      # (but the methods of `METHODS_IN_RUBY`, with their descriptions).
+      # descriptions, and each item with the link to the item of the C API.
       def write_c_api_page(out, from, namespace)
         if namespace.path != @model.c_api
           out.puts c_link(from, c_type_of(namespace), namespace.path)
@@ -1226,8 +1225,6 @@ module Generators
           out.puts "## #{title}"
           out.puts
           entries.each do |entry|
-            next write_method(out, from, namespace, entry) if method_in_ruby?(namespace, "#{mark}#{entry.name}")
-
             out.puts "### `#{mark}#{entry.name}`"
             out.puts
             write_code(out, 'ruby', entry.signature.join("\n"))
@@ -1271,7 +1268,7 @@ module Generators
         files = namespace.files.map { "`#{it}`" }
         out.puts "A #{namespace.kind}#{superclass}, defined in #{[files[..-2].join(', '), files.last].reject(&:empty?).join(' and ')}."
         out.puts
-        return write_c_api_page(out, from, namespace) if @model.c_api?(path)
+        return write_c_api_page(out, from, namespace) if c_api_page?(namespace)
 
         write_description(out, from, namespace.doc)
         write_inner(out, from, path)
@@ -1322,7 +1319,7 @@ module Generators
           entries = namespace.public_entries_of_all_kinds
           missing = entries.count { (it.family ? it.family.doc : it.doc).nil? } + (namespace.doc ? 0 : 1)
           # The module of the C API and the classes in it have no descriptions.
-          missing = 0 if @model.c_api?(namespace.path)
+          missing = 0 if c_api_page?(namespace)
           out.puts "| [#{namespace.path}](#{RubyApiDoc.relative(from, @pages.fetch(namespace.path))}) | " \
                    "#{namespace.constants.size} | #{namespace.class_methods.size} | #{namespace.instance_methods.size} | #{missing} |"
         end
@@ -1330,7 +1327,7 @@ module Generators
         out.puts '## Without a description'
         out.puts
         namespaces.each do |namespace|
-          next if @model.c_api?(namespace.path)
+          next if c_api_page?(namespace)
 
           items = Writer.undocumented(namespace, constant_items(namespace))
           next if items.empty?
