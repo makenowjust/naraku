@@ -400,7 +400,7 @@ module Kikyo
         out.line('if (array->len > 0) {')
         out.indented do
           out.line('void* items = NULL;')
-          call_line(out, 'err = ', 'ink_compiler_grow', ['compiler', 'arena', '&items', '&(*out_array)->cap', 'array->len', "sizeof(#{elem})"])
+          call_line(out, 'err = ', 'ink_compiler_alloc_items', ['compiler', 'arena', '&items', '&(*out_array)->cap', 'array->len', "sizeof(#{elem})"])
           return_on_error(out)
           out.line("(*out_array)->items = (#{elem}*)items;")
           call_line(out, '', 'memcpy', ['items', 'array->items', "array->len * sizeof(#{elem})"])
@@ -428,7 +428,7 @@ module Kikyo
         out.line('if (len > 0) {')
         out.indented do
           out.line('void* items = NULL;')
-          call_line(out, 'err = ', 'ink_compiler_grow', ['compiler', 'arena', '&items', '&(*out_array)->cap', 'len', "sizeof(#{elem})"])
+          call_line(out, 'err = ', 'ink_compiler_alloc_items', ['compiler', 'arena', '&items', '&(*out_array)->cap', 'len', "sizeof(#{elem})"])
           return_on_error(out)
           out.line("(*out_array)->items = (#{elem}*)items;")
           call_line(out, '', 'memcpy', ['items', 'array->items + start', "len * sizeof(#{elem})"])
@@ -457,7 +457,7 @@ module Kikyo
         out.line('if (len > 0) {')
         out.indented do
           out.line('void* items = NULL;')
-          call_line(out, 'err = ', 'ink_compiler_grow', ['compiler', 'arena', '&items', '&(*out_array)->cap', 'len', "sizeof(#{elem})"])
+          call_line(out, 'err = ', 'ink_compiler_alloc_items', ['compiler', 'arena', '&items', '&(*out_array)->cap', 'len', "sizeof(#{elem})"])
           return_on_error(out)
           out.line("(*out_array)->items = (#{elem}*)items;")
           out.line('if (left->len > 0) {')
@@ -514,7 +514,7 @@ module Kikyo
         out.line('if (len > 0) {')
         out.indented do
           out.line('void* items = NULL;')
-          call_line(out, 'err = ', 'ink_compiler_grow', ['compiler', 'arena', '&items', '&(*out_array)->cap', 'len', "sizeof(#{elem})"])
+          call_line(out, 'err = ', 'ink_compiler_alloc_items', ['compiler', 'arena', '&items', '&(*out_array)->cap', 'len', "sizeof(#{elem})"])
           return_on_error(out)
           out.line("(*out_array)->items = (#{elem}*)items;")
         end

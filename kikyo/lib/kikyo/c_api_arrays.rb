@@ -89,7 +89,7 @@ module Kikyo
         out.line('if (cap > 0) {')
         out.indented do
           out.line('void* items = NULL;')
-          call_line(out, 'err = ', 'ink_compiler_grow', ['compiler', 'arena', '&items', '&(*out_array)->cap', 'cap', "sizeof(#{elem})"])
+          call_line(out, 'err = ', 'ink_compiler_alloc_items', ['compiler', 'arena', '&items', '&(*out_array)->cap', 'cap', "sizeof(#{elem})"])
           return_on_error(out)
           out.line("(*out_array)->items = (#{elem}*)items;")
         end
@@ -112,7 +112,7 @@ module Kikyo
         out.line('if (len > 0) {')
         out.indented do
           out.line('void* copied = NULL;')
-          call_line(out, 'err = ', 'ink_compiler_grow', ['compiler', 'arena', '&copied', '&(*out_array)->cap', 'len', "sizeof(#{elem})"])
+          call_line(out, 'err = ', 'ink_compiler_alloc_items', ['compiler', 'arena', '&copied', '&(*out_array)->cap', 'len', "sizeof(#{elem})"])
           return_on_error(out)
           out.line("(*out_array)->items = (#{elem}*)copied;")
           call_line(out, '', 'memcpy', ['copied', 'items', "len * sizeof(#{elem})"])
@@ -133,13 +133,23 @@ module Kikyo
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :of_ranges), params), ' {')
       out.indented do
         out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, arena, out_array);")
-        out.line('for (size_t i = 0; err == NK_SUCCESS && i < ranges.len; i++) {')
+        return_on_error(out)
+        out.line('if (ranges.len > 0) {')
         out.indented do
-          out.line("#{elem} range = {.first = ranges.intervals[i * 2], .last = ranges.intervals[(i * 2) + 1]};")
-          call_line(out, 'err = ', array_fn(type, :push), ['compiler', 'arena', '*out_array', 'range'])
+          out.line('void* items = NULL;')
+          call_line(out, 'err = ', 'ink_compiler_alloc_items',
+                    ['compiler', 'arena', '&items', '&(*out_array)->cap', 'ranges.len', "sizeof(#{elem})"])
+          return_on_error(out)
+          out.line("(*out_array)->items = (#{elem}*)items;")
         end
         out.line('}')
-        out.line('return err;')
+        out.line('for (size_t i = 0; i < ranges.len; i++) {')
+        out.indented do
+          out.line("(*out_array)->items[i] = (#{elem}){.first = ranges.intervals[i * 2], .last = ranges.intervals[(i * 2) + 1]};")
+        end
+        out.line('}')
+        out.line('(*out_array)->len = ranges.len;')
+        out.line('return NK_SUCCESS;')
       end
       out.line('}')
     end

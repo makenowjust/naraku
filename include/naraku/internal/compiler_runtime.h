@@ -227,6 +227,20 @@ nk_error_t ink_compiler_grow(
 );
 
 /**
+ * Allocates the items of an empty array (of capacity `*cap` 0) in `arena`:
+ * room for `len` items (1 or more) of `item_size` bytes, no more, as for an
+ * array whose length is known when it is made, and sets `*cap` to `len`.
+ */
+nk_error_t ink_compiler_alloc_items(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  void** items,
+  size_t* cap,
+  size_t len,
+  size_t item_size
+);
+
+/**
  * Sorts the `len` items of `item_size` bytes at `items` by `compare`, stably:
  * the items that compare equal keep their order (`sort_by!` of the Ruby, whose
  * order of such items is not given). It merges runs of the items through a

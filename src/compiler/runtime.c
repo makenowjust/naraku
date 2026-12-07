@@ -138,6 +138,26 @@ nk_error_t ink_compiler_grow(
   return NK_SUCCESS;
 }
 
+nk_error_t ink_compiler_alloc_items(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  void** items,
+  size_t* cap,
+  size_t len,
+  size_t item_size
+) {
+  INK_ASSERT(*cap == 0 && len > 0);
+  if (len > SIZE_MAX / item_size) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  nk_error_t err = ink_compiler_alloc(compiler, arena, len * item_size, items);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *cap = len;
+  return NK_SUCCESS;
+}
+
 // The runs of this many items that `ink_compiler_sort` sorts by insertion
 // before it merges them.
 #define SORT_RUN 16

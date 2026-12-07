@@ -40,7 +40,7 @@ bytes_of(ink_compiler_t* compiler, nk_arena_t* arena, const nk_pbuf_t* pbuf, ink
     return err;
   }
   void* items = NULL;
-  err = ink_compiler_grow(compiler, arena, &items, &(*out_bytes)->cap, len, 1);
+  err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_bytes)->cap, len, 1);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -64,7 +64,7 @@ static nk_error_t capture_nums_of(
     return err;
   }
   void* items = NULL;
-  err = ink_compiler_grow(compiler, arena, &items, &(*out_nums)->cap, count, sizeof(uint32_t));
+  err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_nums)->cap, count, sizeof(uint32_t));
   if (err != NK_SUCCESS) {
     return err;
   }

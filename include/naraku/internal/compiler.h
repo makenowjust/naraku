@@ -4350,7 +4350,7 @@ static inline nk_error_t ink_u32_array_dup(
   }
   if (array->len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, array->len, sizeof(uint32_t));
+    err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, array->len, sizeof(uint32_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4381,7 +4381,7 @@ static inline nk_error_t ink_u32_array_slice(
   size_t len = array->len - start < length ? array->len - start : length;
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(uint32_t));
+    err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, len, sizeof(uint32_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4408,7 +4408,7 @@ static inline nk_error_t ink_u32_array_new_filled(
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(uint32_t));
+    err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, len, sizeof(uint32_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4481,7 +4481,7 @@ ink_u32_array_new_capacity(ink_compiler_t* compiler, nk_arena_t* arena, size_t c
   }
   if (cap > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, cap, sizeof(uint32_t));
+    err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, cap, sizeof(uint32_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4506,7 +4506,7 @@ static inline nk_error_t ink_u32_array_from(
   }
   if (len > 0) {
     void* copied = NULL;
-    err = ink_compiler_grow(compiler, arena, &copied, &(*out_array)->cap, len, sizeof(uint32_t));
+    err = ink_compiler_alloc_items(compiler, arena, &copied, &(*out_array)->cap, len, sizeof(uint32_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4573,7 +4573,7 @@ static inline nk_error_t ink_u32_array_array_concat(
   size_t len = left->len + right->len;
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_u32_array_t*));
+    err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_u32_array_t*));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4651,7 +4651,7 @@ ink_u8_array_dup(ink_compiler_t* compiler, nk_arena_t* arena, const ink_u8_array
   }
   if (array->len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, array->len, sizeof(uint8_t));
+    err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, array->len, sizeof(uint8_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4682,7 +4682,7 @@ static inline nk_error_t ink_u8_array_concat(
   size_t len = left->len + right->len;
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(uint8_t));
+    err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, len, sizeof(uint8_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4714,7 +4714,7 @@ static inline nk_error_t ink_u8_array_new_filled(
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(uint8_t));
+    err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, len, sizeof(uint8_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4761,7 +4761,7 @@ ink_u8_array_new_capacity(ink_compiler_t* compiler, nk_arena_t* arena, size_t ca
   }
   if (cap > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, cap, sizeof(uint8_t));
+    err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, cap, sizeof(uint8_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4890,7 +4890,7 @@ static inline nk_error_t ink_usize_array_dup(
   }
   if (array->len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, array->len, sizeof(size_t));
+    err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, array->len, sizeof(size_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4921,7 +4921,7 @@ static inline nk_error_t ink_usize_array_slice(
   size_t len = array->len - start < length ? array->len - start : length;
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(size_t));
+    err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, len, sizeof(size_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4948,7 +4948,7 @@ static inline nk_error_t ink_usize_array_new_filled(
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(size_t));
+    err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, len, sizeof(size_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5038,7 +5038,7 @@ static inline nk_error_t ink_code_range_array_dup(
   }
   if (array->len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, array->len, sizeof(ink_code_range_t));
+    err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, array->len, sizeof(ink_code_range_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5069,7 +5069,7 @@ static inline nk_error_t ink_code_range_array_concat(
   size_t len = left->len + right->len;
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_code_range_t));
+    err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_code_range_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5270,7 +5270,7 @@ static inline nk_error_t ink_bool_array_new_filled(
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(bool));
+    err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, len, sizeof(bool));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5446,7 +5446,7 @@ static inline nk_error_t ink_u8_array_array_dup(
   }
   if (array->len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, array->len, sizeof(ink_u8_array_t*));
+    err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, array->len, sizeof(ink_u8_array_t*));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5556,7 +5556,7 @@ static inline nk_error_t ink_code_range_array_array_new_filled(
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_code_range_array_t*));
+    err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_code_range_array_t*));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5731,7 +5731,7 @@ static inline nk_error_t ink_u32_array_array_array_new_filled(
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_u32_array_array_t*));
+    err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_u32_array_array_t*));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5881,7 +5881,8 @@ static inline nk_error_t ink_first_bytes_byte_set_array_slice(
   size_t len = array->len - start < length ? array->len - start : length;
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_first_bytes_byte_set_t));
+    err =
+      ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_first_bytes_byte_set_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5908,7 +5909,8 @@ static inline nk_error_t ink_first_bytes_byte_set_array_new_filled(
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_first_bytes_byte_set_t));
+    err =
+      ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_first_bytes_byte_set_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6050,7 +6052,7 @@ static inline nk_error_t ink_usize_optional_array_new_filled(
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(size_t));
+    err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, len, sizeof(size_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6157,7 +6159,7 @@ static inline nk_error_t ink_automaton_state_array_concat(
   size_t len = left->len + right->len;
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_automaton_state_t));
+    err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_automaton_state_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6189,7 +6191,7 @@ static inline nk_error_t ink_automaton_state_array_new_filled(
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_automaton_state_t));
+    err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_automaton_state_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6258,7 +6260,7 @@ static inline nk_error_t ink_alphabet_nfa_state_array_new_filled(
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_alphabet_nfa_state_t));
+    err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_alphabet_nfa_state_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6782,7 +6784,7 @@ static inline nk_error_t ink_memo_locations_location_optional_array_new_filled(
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(
+    err = ink_compiler_alloc_items(
       compiler,
       arena,
       &items,
@@ -6978,8 +6980,14 @@ static inline nk_error_t ink_lowering_char_loop_optional_array_new_filled(
   }
   if (len > 0) {
     void* items = NULL;
-    err =
-      ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_lowering_char_loop_optional_t));
+    err = ink_compiler_alloc_items(
+      compiler,
+      arena,
+      &items,
+      &(*out_array)->cap,
+      len,
+      sizeof(ink_lowering_char_loop_optional_t)
+    );
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -7337,7 +7345,8 @@ static inline nk_error_t ink_memo_locations_sureness_array_new_filled(
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_memo_locations_sureness_t));
+    err =
+      ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_memo_locations_sureness_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -7488,7 +7497,7 @@ static inline nk_error_t ink_unfold_item_array_from(
   }
   if (len > 0) {
     void* copied = NULL;
-    err = ink_compiler_grow(compiler, arena, &copied, &(*out_array)->cap, len, sizeof(nk_unfold_item_t));
+    err = ink_compiler_alloc_items(compiler, arena, &copied, &(*out_array)->cap, len, sizeof(nk_unfold_item_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -7603,11 +7612,22 @@ static inline nk_error_t ink_range_array_of_ranges(
   ink_range_array_t** out_array
 ) {
   nk_error_t err = ink_range_array_new(compiler, arena, out_array);
-  for (size_t i = 0; err == NK_SUCCESS && i < ranges.len; i++) {
-    ink_range_t range = {.first = ranges.intervals[i * 2], .last = ranges.intervals[(i * 2) + 1]};
-    err = ink_range_array_push(compiler, arena, *out_array, range);
+  if (err != NK_SUCCESS) {
+    return err;
   }
-  return err;
+  if (ranges.len > 0) {
+    void* items = NULL;
+    err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, ranges.len, sizeof(ink_range_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (ink_range_t*)items;
+  }
+  for (size_t i = 0; i < ranges.len; i++) {
+    (*out_array)->items[i] = (ink_range_t){.first = ranges.intervals[i * 2], .last = ranges.intervals[(i * 2) + 1]};
+  }
+  (*out_array)->len = ranges.len;
+  return NK_SUCCESS;
 }
 
 /**
@@ -7708,7 +7728,7 @@ static inline nk_error_t ink_u32_optional_array_new_filled(
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(uint64_t));
+    err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, len, sizeof(uint64_t));
     if (err != NK_SUCCESS) {
       return err;
     }
