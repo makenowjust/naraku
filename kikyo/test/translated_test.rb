@@ -967,7 +967,8 @@ class TranslatedCompilerTest < Minitest::Test
       queries = folding_queries(enc)
       expected = CASE_FOLD_KEYS.map do |case_fold, charset|
         [folds.simple_classes(case_fold, charset), folds.multi_folds(case_fold, charset).to_a,
-         folds.folded_from_others(case_fold, charset).to_a, folds.classes(case_fold, charset),
+         queries.map { |codes| codes.map { folds.folded_from_others?(it, case_fold, charset) } },
+         folds.classes(case_fold, charset),
          queries.map { folds.folding_to(it, case_fold, charset) }]
       end
       assert_equal [expected, true], C.case_folds_init(enc.c_encoding, CASE_FOLD_KEYS, queries), enc.name

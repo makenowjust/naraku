@@ -471,12 +471,11 @@ module Naraku
 
         folded = [] #: Array[u32]
         codes_of(buf).each { |code| @folds.fold(code, node.case_fold, node.charset_mode).each { folded << it } }
-        others = @folds.folded_from_others(node.case_fold, node.charset_mode)
         # The runs of the codes that the others fold to, and of the other
         # codes.
         parts = [] #: Array[Array[u32]]
         folded.each do |code|
-          if parts.empty? || sorted_include?(others, parts.last.first) != sorted_include?(others, code)
+          if parts.empty? || folded_from_others?(parts.last.first, node) != folded_from_others?(code, node)
             parts << [code]
           else
             parts.last << code
@@ -484,7 +483,7 @@ module Naraku
         end
         parts.size.times do |k|
           part = @dir == :forward ? parts[k] : parts[parts.size - 1 - k]
-          if sorted_include?(others, part.first)
+          if folded_from_others?(part.first, node)
             read_fold_str(part, i)
           else
             read_str(encode_all(part))
@@ -492,13 +491,8 @@ module Naraku
         end
       end
 
-      # Whether the sorted codes `codes` have `code`.
-      #
-      #: (Array[u32] codes, u32 code) -> bool
-      def sorted_include?(codes, code)
-        k = codes.bsearch_index { it >= code } || codes.size
-        k < codes.size && codes[k] == code
-      end
+      #: (u32 code, Tree::Node node) -> bool
+      def folded_from_others?(code, node) = @folds.folded_from_others?(code, node.case_fold, node.charset_mode)
 
       #: (String bytes) -> Array[u32]
       def codes_of(bytes)

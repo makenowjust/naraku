@@ -38,7 +38,14 @@ static nk_error_t ink_builder_build_literal(
   size_t i,
   ink_u8_array_t* buf
 );
-static bool ink_builder_sorted_include(ink_u32_array_t* codes, uint32_t code);
+static nk_error_t ink_builder_folded_from_others(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_builder_t* self,
+  uint32_t code,
+  ink_tree_node_t node,
+  bool* out_result
+);
 static nk_error_t ink_builder_codes_of(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1111,11 +1118,6 @@ static nk_error_t ink_builder_build_literal(
       }
     }
   }
-  ink_u32_array_t* others;
-  err = ink_case_folds_folded_from_others(compiler, arena, self->folds, node.case_fold, node.charset_mode, &others);
-  if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
-  }
   // The runs of the codes that the others fold to, and of the other
   // codes.
   ink_u32_array_array_t* parts;
@@ -1125,10 +1127,28 @@ static nk_error_t ink_builder_build_literal(
   }
   for (size_t j = 0; j < folded->len; j++) {
     uint32_t code = folded->items[j];
-    if (
-      parts->len == 0 ||
-      ink_builder_sorted_include(others, parts->items[parts->len - 1]->items[0]) != ink_builder_sorted_include(others, code)
-    ) {
+    bool either = parts->len == 0;
+    if (!either) {
+      bool folded_from_others;
+      err = ink_builder_folded_from_others(
+        compiler,
+        arena,
+        self,
+        parts->items[parts->len - 1]->items[0],
+        node,
+        &folded_from_others
+      );
+      if (err != NK_SUCCESS) {
+        return ink_compiler_leave(scratch, scratch_mark, err);
+      }
+      bool folded_from_others_2;
+      err = ink_builder_folded_from_others(compiler, arena, self, code, node, &folded_from_others_2);
+      if (err != NK_SUCCESS) {
+        return ink_compiler_leave(scratch, scratch_mark, err);
+      }
+      either = folded_from_others != folded_from_others_2;
+    }
+    if (either) {
       ink_u32_array_t* array;
       err = ink_u32_array_new(compiler, scratch, &array);
       if (err != NK_SUCCESS) {
@@ -1158,7 +1178,12 @@ static nk_error_t ink_builder_build_literal(
       INK_ASSERT(parts->len - 1 >= k);
       part = parts->items[parts->len - 1 - k];
     }
-    if (ink_builder_sorted_include(others, part->items[0])) {
+    bool folded_from_others_3;
+    err = ink_builder_folded_from_others(compiler, arena, self, part->items[0], node, &folded_from_others_3);
+    if (err != NK_SUCCESS) {
+      return ink_compiler_leave(scratch, scratch_mark, err);
+    }
+    if (folded_from_others_3) {
       err = ink_builder_read_fold_str(compiler, arena, self, part, i);
       if (err != NK_SUCCESS) {
         return ink_compiler_leave(scratch, scratch_mark, err);
@@ -1178,30 +1203,23 @@ static nk_error_t ink_builder_build_literal(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * The values that the block of `bsearch_index` in `sorted_include?` reads.
- */
-typedef struct {
-  uint32_t code;
-} ink_builder_sorted_include_block_context_t;
-
-/**
- * Whether an item satisfies the condition of the block of `bsearch_index` in `sorted_include?`.
- */
-static bool ink_builder_sorted_include_block(const void* element, void* context) {
-  const ink_builder_sorted_include_block_context_t* captured = context;
-  uint32_t code = captured->code;
-  uint32_t item = *(const uint32_t*)element;
-  return item >= code;
-}
-
-/**
- * Whether the sorted codes `codes` have `code`.
- */
-static bool ink_builder_sorted_include(ink_u32_array_t* codes, uint32_t code) {
-  ink_builder_sorted_include_block_context_t context = {.code = code};
-  size_t k = ink_u32_array_bsearch_index(codes, ink_builder_sorted_include_block, &context);
-  return k < codes->len && codes->items[k] == code;
+static nk_error_t ink_builder_folded_from_others(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_builder_t* self,
+  uint32_t code,
+  ink_tree_node_t node,
+  bool* out_result
+) {
+  return ink_case_folds_folded_from_others(
+    compiler,
+    arena,
+    self->folds,
+    code,
+    node.case_fold,
+    node.charset_mode,
+    out_result
+  );
 }
 
 static nk_error_t ink_builder_codes_of(

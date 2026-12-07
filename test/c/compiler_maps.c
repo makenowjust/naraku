@@ -173,24 +173,22 @@ static void test_case_folds(const void* arg) {
   static const uint32_t to_a[] = {0x41, 0x61};
   CHECK(same_codes(codes, to_a, 2), "the codes that fold to a");
 
-  // The codes of the case folding of others, sorted: `s` (of `S`, `ſ` and
-  // `ß`).
-  ink_u32_array_t* others = NULL;
-  CHECK(
-    ink_case_folds_folded_from_others(&compiler, arena, &folds, full, NK_CHARSET_COMPAT, &others) == NK_SUCCESS,
-    "ok"
-  );
-  bool has_s = false;
-  bool has_upper_a = false;
-  for (size_t i = 0; others != NULL && i < others->len; i++) {
-    has_s = has_s || others->items[i] == 0x73;
-    has_upper_a = has_upper_a || others->items[i] == 0x41;
-    if (i > 0) {
-      CHECK(others->items[i - 1] < others->items[i], "the codes in order, once each");
-    }
+  // The codes in the case folding of others: `s` (of `S`, `ſ` and `ß`), and
+  // U+0307 only in that of `İ` (`i` and U+0307); `A` is not, also when it is
+  // asked again.
+  static const struct {
+    uint32_t code;
+    bool other;
+  } others[] = {{0x73, true}, {0x307, true}, {0x41, false}, {0x41, false}};
+  for (size_t i = 0; i < sizeof(others) / sizeof(others[0]); i++) {
+    bool other = !others[i].other;
+    CHECK(
+      ink_case_folds_folded_from_others(&compiler, arena, &folds, others[i].code, full, NK_CHARSET_COMPAT, &other) ==
+        NK_SUCCESS,
+      "ok"
+    );
+    CHECK_EQ(other, others[i].other, "in the case folding of others");
   }
-  CHECK(has_s, "s is the case folding of others");
-  CHECK(!has_upper_a, "A is not");
 
   // An invalid case folding is an error of the encoding.
   ink_u32_array_array_t* classes = NULL;

@@ -20,7 +20,7 @@ module Naraku
       # @rbs @fold_classes: Hash[table_key, Array[u32]]
       # @rbs @simple_classes: Hash[table_key, Array[u32]]
       # @rbs @multi_folds: Hash[table_key, Hash[u32, Array[u32]]]
-      # @rbs @folded_from_others: Hash[table_key, Array[u32]]
+      # @rbs @folded_from_others: Hash[table_key, Hash[u32, u8]]
       # @rbs @classes: Hash[table_key, Array[Array[u32]]]
 
       #: (C::Encoding enc) -> void
@@ -55,13 +55,16 @@ module Naraku
         @multi_folds[[case_fold, mode]] ||= multi_folds_of(case_fold, mode).freeze
       end
 
-      # The codes in the case foldings of the codes that do not fold to
-      # themselves, sorted. A code of a string after the case folding that is
-      # not one of them is read only as the character of the code.
+      # Whether `code` is in the case folding of a code that does not fold to
+      # itself. A code of a string after the case folding that is not is read
+      # only as the character of the code. The answers are kept for each code
+      # (1 for true), as a pattern asks of few codes.
       #
-      #: (C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[u32]
-      def folded_from_others(case_fold, mode)
-        @folded_from_others[[case_fold, mode]] ||= folded_from_others_of(case_fold, mode).freeze
+      #: (u32 code, C::case_fold_t case_fold, C::charset_mode_t mode) -> bool
+      def folded_from_others?(code, case_fold, mode)
+        known = @folded_from_others[[case_fold, mode]] ||= {}
+        answer = known[code] ||= folded_from_others_of?(code, case_fold, mode) ? 1 : 0
+        answer == 1
       end
 
       # The classes of the codes by their case foldings: arrays of two codes
@@ -151,29 +154,16 @@ module Naraku
         result
       end
 
-      #: (C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[u32]
-      def folded_from_others_of(case_fold, mode)
-        codes = [] #: Array[u32]
+      #: (u32 code, C::case_fold_t case_fold, C::charset_mode_t mode) -> bool
+      def folded_from_others_of?(code, case_fold, mode)
         elements = fold_classes(case_fold, mode)
         i = 0 #: usize
         while i < elements.size
           at = codes_at(elements, i)
-          elements[i].times { codes << elements[i + 1 + it] } unless elements[at].zero?
+          elements[i].times { return true if elements[i + 1 + it] == code } unless elements[at].zero?
           i = next_class(elements, i)
         end
-        codes.sort_by! { it }
-        # The repeated codes dropped.
-        size = 0 #: usize
-        k = 0 #: usize
-        while k < codes.size
-          unless size.positive? && codes[size - 1] == codes[k]
-            codes[size] = codes[k]
-            size += 1
-          end
-          k += 1
-        end
-        codes.pop while codes.size > size
-        codes
+        false
       end
 
       #: (C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[Array[u32]]

@@ -367,7 +367,8 @@ static VALUE code_lists_to_ruby(const ink_u32_array_array_t* lists) {
 }
 
 // The tables of a case folding and a charset, as the Ruby gives them (a Hash
-// as its entries in order), and the codes that fold to each of `queries`.
+// as its entries in order), whether each code of each of `queries` is in the
+// case folding of others, and the codes that fold to each of `queries`.
 static VALUE case_folds_tables(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -379,16 +380,13 @@ static VALUE case_folds_tables(
 ) {
   ink_u32_array_t* simple_classes;
   ink_u32_to_u32_array_map_t* multi_folds;
-  ink_u32_array_t* folded_from_others;
   ink_u32_array_array_t* classes;
   check(compiler, ink_case_folds_simple_classes(compiler, arena, folds, case_fold, mode, &simple_classes));
   check(compiler, ink_case_folds_multi_folds(compiler, arena, folds, case_fold, mode, &multi_folds));
-  check(compiler, ink_case_folds_folded_from_others(compiler, arena, folds, case_fold, mode, &folded_from_others));
   check(compiler, ink_case_folds_classes(compiler, arena, folds, case_fold, mode, &classes));
   tables[0] = simple_classes;
   tables[1] = multi_folds;
-  tables[2] = folded_from_others;
-  tables[3] = classes;
+  tables[2] = classes;
   if (NIL_P(queries)) {
     return Qnil;
   }
@@ -398,9 +396,17 @@ static VALUE case_folds_tables(
     VALUE code = UINT2NUM(multi_folds->entries[i].key);
     rb_ary_push(multi_folds_ary, rb_assoc_new(code, codes_to_ruby(multi_folds->entries[i].value)));
   }
+  VALUE folded_from_others = rb_ary_new_capa(RARRAY_LEN(queries));
   VALUE folding_to = rb_ary_new_capa(RARRAY_LEN(queries));
   for (long i = 0; i < RARRAY_LEN(queries); i++) {
     ink_u32_array_t* folded = codes_from_ruby(compiler, arena, rb_ary_entry(queries, i));
+    VALUE others = rb_ary_new_capa((long)folded->len);
+    for (size_t k = 0; k < folded->len; k++) {
+      bool other;
+      check(compiler, ink_case_folds_folded_from_others(compiler, arena, folds, folded->items[k], case_fold, mode, &other));
+      rb_ary_push(others, NK_RBOOL(other));
+    }
+    rb_ary_push(folded_from_others, others);
     ink_u32_array_t* codes;
     check(compiler, ink_case_folds_folding_to(compiler, arena, folds, folded, case_fold, mode, &codes));
     rb_ary_push(folding_to, codes_to_ruby(codes));
@@ -408,7 +414,7 @@ static VALUE case_folds_tables(
   VALUE values[] = {
     codes_to_ruby(simple_classes),
     multi_folds_ary,
-    codes_to_ruby(folded_from_others),
+    folded_from_others,
     code_lists_to_ruby(classes),
     folding_to,
   };
@@ -426,10 +432,10 @@ static VALUE case_folds_body(VALUE arg) {
 
   ink_case_folds_t folds;
   check(compiler, ink_case_folds_init(compiler, arena, &folds, naraku_encoding_get(call->args[0])));
-  // The tables of each key (four), made at the first time and kept.
+  // The tables of each key (three), made at the first time and kept.
   long count = RARRAY_LEN(keys);
   void* room;
-  check(compiler, ink_compiler_alloc(compiler, arena, (size_t)(count > 0 ? count : 1) * 4 * sizeof(void*), &room));
+  check(compiler, ink_compiler_alloc(compiler, arena, (size_t)(count > 0 ? count : 1) * 3 * sizeof(void*), &room));
   void** tables = room;
   VALUE results = rb_ary_new_capa(count);
   bool cached = true;
@@ -439,15 +445,15 @@ static VALUE case_folds_body(VALUE arg) {
       Check_Type(key, T_ARRAY);
       nk_case_fold_t case_fold = naraku_c_case_fold_get(rb_ary_entry(key, 0));
       nk_charset_mode_t mode = charset_mode_from_ruby(rb_ary_entry(key, 1));
-      void* again[4];
-      void** out = pass == 0 ? &tables[i * 4] : again;
+      void* again[3];
+      void** out = pass == 0 ? &tables[i * 3] : again;
       VALUE result = case_folds_tables(compiler, arena, &folds, case_fold, mode, pass == 0 ? queries : Qnil, out);
       if (pass == 0) {
         rb_ary_push(results, result);
         continue;
       }
-      for (int t = 0; t < 4; t++) {
-        cached = cached && again[t] == tables[i * 4 + t];
+      for (int t = 0; t < 3; t++) {
+        cached = cached && again[t] == tables[i * 3 + t];
       }
     }
   }
@@ -461,7 +467,9 @@ static VALUE case_folds_body(VALUE arg) {
  * `ink_case_folds_init`: `[[[simple_classes, multi_folds, folded_from_others,
  * classes, folding_to], ...], cached]` of `CaseFolds` of `enc` for each of
  * `keys`, `[case_fold, mode]` (an `nk_case_fold_t` and an `nk_charset_mode_t`
- * of `Naraku::C`), where `folding_to` are the codes that fold to each of `queries`, and
+ * of `Naraku::C`), where `folded_from_others` are whether each code of each of
+ * `queries` is in the case folding of others, `folding_to` are the codes that
+ * fold to each of `queries`, and
  * `cached` is whether the tables of the keys are the same when they are asked
  * again.
  */
