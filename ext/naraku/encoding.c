@@ -368,7 +368,7 @@ static VALUE c_encoding_fold_classes_cached(VALUE self, VALUE enc, VALUE m, VALU
   naraku_c_check_error(
     nk_encoding_fold_classes_cached(encoding, mode, fold, encoding_cache_get(cache), &classes, &len)
   );
-  VALUE ary = naraku_c_codes_new(classes, len);
+  VALUE ary = rb_obj_freeze(naraku_c_codes_new(classes, len));
   RB_GC_GUARD(cache);
   return ary;
 }

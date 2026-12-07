@@ -422,6 +422,9 @@ class CTest < Minitest::Test
     end
     classes = C.encoding_fold_classes_cached(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, cache)
     assert_equal [1, 0x61, 1, 0x41], classes.first(4)
+    # The elements that the C has: a frozen Array, as they cannot be written.
+    assert_predicate classes, :frozen?
+    assert_raises(FrozenError) { classes << 0 }
     assert C.encoding_folded_from_others_cached(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, cache, 0x61)
     refute C.encoding_folded_from_others_cached(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, cache, 0x41)
     refute C.encoding_folded_from_others_cached(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, cache, 0xFFFF_FFFF)

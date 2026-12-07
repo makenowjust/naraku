@@ -126,7 +126,9 @@ RUBY_FUNC_EXPORTED void Init_naraku(void) {
   // - An output with a capacity has min(total, cap) elements, where total is
   //   the returned `size_t`, or the `written` of the returned struct. An output
   //   without one (`nk_encoding_fold`, `nk_encoding_unfold`) has the returned
-  //   `size_t` elements.
+  //   `size_t` elements. A `const T**` and the `size_t*` after it, the
+  //   elements that the C has (`nk_encoding_fold_classes_cached`): a frozen
+  //   Array.
   // - An integer, an enumerator, a set of bits: Integer. `bool`: true or false.
   // - A struct, also one that a `const T*` without a length points to: a Hash
   //   of all its fields.
