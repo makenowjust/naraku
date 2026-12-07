@@ -559,12 +559,6 @@ class RubyApiDocTest < Minitest::Test
     Doc::Writer.new(model, {}).write_page(out, 'Geometry::PointError')
     assert_includes out.string, 'A class, a subclass of [`Geometry::Low::Error`](Low/Error.md), defined in `lib/geometry.rb`.'
     assert_includes out.string, 'An error of a point, a [`Geometry::Error`](Low/Error.md).'
-    # The class in the module of the C API that Ruby reopens is described, not
-    # linked to the C API.
-    out = StringIO.new
-    Doc::Writer.new(model, {}).write_page(out, 'Geometry::Low::Error')
-    assert_includes out.string, 'An error of the geometry.'
-    assert_includes out.string, 'The code of the error.'
   end
 
   def test_forms_that_are_not_read
@@ -799,6 +793,36 @@ class RubyApiDocTest < Minitest::Test
     # A comment that only has a signature is a description too.
     source = C_API_SOURCE.sub('static VALUE low_point_x') { "/*\n * call-seq:\n *   point_x(point) -> integer\n */\nstatic VALUE low_point_x" }
     assert_raises(NotImplementedError) { c_api_model(source) }
+  end
+
+  # The methods of `METHODS_IN_RUBY` (`.from_code` and `#category` of
+  # `Error`), which Ruby defines in a class of the C API, are described by
+  # their comments; the other items of the class link to the C API.
+  def test_methods_in_ruby_of_a_class_of_the_c_api
+    source = C_API_SOURCE.sub("  rb_define_module_function(low, \"point_t\"", "  rb_define_class_under(low, \"Error\", rb_eStandardError);\n  rb_define_module_function(low, \"point_t\"")
+    ruby = <<~RUBY
+      module Geometry
+        module Low
+          # An error of the geometry.
+          class Error
+            # The error of a code.
+            def self.from_code(code) = new(code.to_s)
+
+            # The category of the error.
+            def category = :geometry
+          end
+        end
+      end
+    RUBY
+    index = C_API_INDEX.merge('nk_error_t' => Doc::Target.new(page: 'c/naraku/point.md', anchor: 'nk_error_t', callable: false))
+    page = c_api_page('Geometry::Low::Error', c_api_model(source, ruby), index)
+    assert_includes page, "[`nk_error_t`](../../../c/naraku/point.md#nk_error_t)\n"
+    assert_includes page, "### `.from_code`\n\n```ruby\nfrom_code(code)\n```\n\nThe error of a code.\n\nDefined in `lib/geometry.rb`.\n"
+    assert_includes page, "### `#category`\n\n```ruby\ncategory\n```\n\nThe category of the error.\n\nDefined in `lib/geometry.rb`.\n"
+    refute_includes page, 'An error of the geometry.'
+    # Another method in Ruby has no item of the C API.
+    ruby = ruby.sub('def category', 'def kind')
+    assert_raises(NotImplementedError) { c_api_page('Geometry::Low::Error', c_api_model(source, ruby), index) }
   end
 
   # The module of the C API and the classes in it are not counted as without
