@@ -1870,10 +1870,12 @@ typedef struct {
 } compile_call_t;
 
 static void compile_options_get(VALUE value, compile_call_t* call) {
-  VALUE hash = naraku_c_struct(value, 4);
+  VALUE hash = naraku_c_struct(value, 6);
   call->options = (ink_compile_options_t){
     .optimize = RTEST(NARAKU_C_FIELD(hash, "optimize")),
     .max_linear_memo_keys_per_char = NUM2ULL(NARAKU_C_FIELD(hash, "max_linear_memo_keys_per_char")),
+    .no_backtrack = RTEST(NARAKU_C_FIELD(hash, "no_backtrack")),
+    .must_be_memoizable = RTEST(NARAKU_C_FIELD(hash, "must_be_memoizable")),
   };
   VALUE limits = NARAKU_C_FIELD(hash, "match_limits");
   if (!NIL_P(limits)) {
@@ -1904,9 +1906,9 @@ static VALUE lower_body(VALUE arg) {
       &desc
     )
   );
-  ink_program_t* prog;
+  nk_program_t* prog;
   check(compiler, ink_program_new(enc, &desc, &prog));
-  ink_program_free(prog);
+  nk_program_free(prog);
   return naraku_internal_program_desc_new(&desc);
 }
 
@@ -1929,7 +1931,7 @@ static VALUE program_of_body(VALUE arg) {
   compile_call_t* call = (compile_call_t*)arg;
   ink_compiler_t* compiler = &call->parsed.call.compiler;
   const nk_encoding_t* enc = naraku_encoding_get(call->parsed.call.args[0]);
-  ink_program_t* prog;
+  nk_program_t* prog;
   check(
     compiler,
     ink_program_of(

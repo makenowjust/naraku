@@ -18,14 +18,17 @@ one of UTF-8, its encoding fixed.
 ### `.new`
 
 ```ruby
-new(pattern, enc, encoding_cache, fixed_encoding: false, no_encoding: false, optimize: true,
-                   implementation: :c, match_limits: nil, match_options: nil, **parser_options)
+new(pattern, enc, encoding_cache, fixed_encoding: false, no_encoding: false, optimize: true, # rubocop:disable Metrics/ParameterLists
+                   implementation: :c, match_limits: nil, match_options: nil, no_backtrack: false,
+                   must_be_memoizable: false, **parser_options)
 ```
 
 The pattern `pattern` in the encoding `enc`, parsed and compiled; raises
 [`Naraku::ParseError`](ParseError.md) for an error of the pattern. `implementation` is
-that of the compiler (`:c` or `:ruby`), and the other options are those
-of the parser.
+that of the compiler (`:c` or `:ruby`); `no_backtrack` and
+`must_be_memoizable` act as the settings at the head of the pattern, and
+the other options are those of the parser. The programs of the compiler
+of C with `optimize` are those of the C API ([`nk_program_new`](../../c/naraku/engine.md#nk_program_new)).
 
 Defined in `lib/naraku/regexp.rb` (`initialize`).
 
@@ -66,11 +69,11 @@ Defined in `lib/naraku/regexp.rb`.
 ### `#match_at`
 
 ```ruby
-match_at(string, enc, pos, begin_of_matching: pos)
+match_at(string, enc, pos)
 ```
 
 The match of `string` in the encoding `enc` from `pos` exactly, or
-`nil`. `\G` matches at `begin_of_matching`.
+`nil`. `\G` matches at `pos`.
 
 Defined in `lib/naraku/regexp.rb`.
 

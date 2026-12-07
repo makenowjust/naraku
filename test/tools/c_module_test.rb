@@ -23,7 +23,7 @@ class CModuleTest < Minitest::Test
     ],
     'a default value, which the API in Ruby gives by its own default arguments' => %w[
       nk_case_fold_default nk_parser_options_default nk_pattern_limits_default nk_match_limits_default
-      nk_match_options_default
+      nk_match_options_default nk_pattern_options_default
     ],
     'the version without a cache of a function that is bound with a cache' => %w[
       nk_encoding_prop_ranges nk_encoding_string_prop_strings
@@ -178,6 +178,6 @@ class CModuleTest < Minitest::Test
   def test_internal_readers_are_types_of_the_internal_headers
     assert_equal %w[program_t], internal_readers
     types = CModuleTest.declarations('internal')[:type].map { it.delete_prefix('struct ').delete_prefix('union ') }
-    assert_empty(internal_readers.reject { types.include?("ink_#{it}") })
+    assert_empty(internal_readers.reject { types.include?("ink_#{it}") || types.include?("nk_#{it}") })
   end
 end

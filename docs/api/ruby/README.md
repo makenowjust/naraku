@@ -15,15 +15,18 @@ Ruby by the functions of `Naraku::C`.
 | Module or class | Constants | Class methods | Instance methods | Without a description |
 |---|--:|--:|--:|--:|
 | [Naraku](Naraku.md) | 1 | 2 | 0 | 0 |
-| [Naraku::C](Naraku/C.md) | 304 | 60 | 0 | 0 |
+| [Naraku::C](Naraku/C.md) | 305 | 78 | 0 | 0 |
 | [Naraku::C::Encoding](Naraku/C/Encoding.md) | 98 | 0 | 0 | 0 |
 | [Naraku::C::EncodingCache](Naraku/C/EncodingCache.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::Error](Naraku/C/Error.md) | 0 | 1 | 2 | 0 |
 | [Naraku::C::GraphemeCache](Naraku/C/GraphemeCache.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::HeadCache](Naraku/C/HeadCache.md) | 0 | 0 | 0 | 0 |
+| [Naraku::C::MatchingState](Naraku/C/MatchingState.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::Node](Naraku/C/Node.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::Parser](Naraku/C/Parser.md) | 0 | 0 | 0 | 0 |
+| [Naraku::C::Pattern](Naraku/C/Pattern.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::PrismEncoding](Naraku/C/PrismEncoding.md) | 90 | 0 | 0 | 0 |
+| [Naraku::C::Program](Naraku/C/Program.md) | 0 | 0 | 0 | 0 |
 | [Naraku::CaptureEntry](Naraku/CaptureEntry.md) | 0 | 0 | 4 | 2 |
 | [Naraku::CaseFold](Naraku/CaseFold.md) | 1 | 2 | 4 | 2 |
 | [Naraku::ClassExpr](Naraku/ClassExpr.md) | 0 | 0 | 2 | 0 |
@@ -79,7 +82,7 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::ParseError](Naraku/ParseError.md) | 0 | 1 | 8 | 1 |
 | [Naraku::ParseResult](Naraku/ParseResult.md) | 0 | 0 | 8 | 2 |
 | [Naraku::PatternLimits](Naraku/PatternLimits.md) | 1 | 2 | 6 | 3 |
-| [Naraku::Program](Naraku/Program.md) | 0 | 0 | 10 | 1 |
+| [Naraku::Program](Naraku/Program.md) | 0 | 0 | 12 | 1 |
 | [Naraku::Regexp](Naraku/Regexp.md) | 0 | 1 | 8 | 0 |
 | [Naraku::Warning](Naraku/Warning.md) | 0 | 0 | 4 | 1 |
 | [Naraku::WarningCode](Naraku/WarningCode.md) | 9 | 0 | 0 | 0 |

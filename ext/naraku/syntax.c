@@ -208,10 +208,7 @@ static VALUE c_parser_postprocess(VALUE self, VALUE parser, VALUE root_node) {
   return Qnil;
 }
 
-static VALUE c_parser_warnings(VALUE self, VALUE parser) {
-  parser_data_t* data = parser_get(parser);
-  size_t len = 0;
-  const nk_parser_warning_t* warnings = nk_parser_warnings(&data->parser, &len);
+VALUE naraku_c_parser_warnings_new(const nk_parser_warning_t* warnings, size_t len) {
   VALUE ary = rb_ary_new_capa((long)len);
   for (size_t i = 0; i < len; i++) {
     VALUE h = rb_hash_new();
@@ -220,18 +217,30 @@ static VALUE c_parser_warnings(VALUE self, VALUE parser) {
     SET(h, "length", SIZET2NUM(warnings[i].length));
     rb_ary_push(ary, h);
   }
+  return ary;
+}
+
+VALUE naraku_c_execution_settings_new(const nk_execution_settings_t* settings) {
+  VALUE h = rb_hash_new();
+  SET(h, "written", UINT2NUM(settings->written));
+  SET(h, "pattern_limits", naraku_c_pattern_limits_new(&settings->pattern_limits));
+  SET(h, "match_limits", naraku_c_match_limits_new(&settings->match_limits));
+  SET(h, "match_options", naraku_c_match_options_new(&settings->match_options));
+  return h;
+}
+
+static VALUE c_parser_warnings(VALUE self, VALUE parser) {
+  parser_data_t* data = parser_get(parser);
+  size_t len = 0;
+  const nk_parser_warning_t* warnings = nk_parser_warnings(&data->parser, &len);
+  VALUE ary = naraku_c_parser_warnings_new(warnings, len);
   RB_GC_GUARD(parser);
   return ary;
 }
 
 static VALUE c_parser_execution_settings(VALUE self, VALUE parser) {
   parser_data_t* data = parser_get(parser);
-  const nk_execution_settings_t* settings = nk_parser_execution_settings(&data->parser);
-  VALUE h = rb_hash_new();
-  SET(h, "written", UINT2NUM(settings->written));
-  SET(h, "pattern_limits", naraku_c_pattern_limits_new(&settings->pattern_limits));
-  SET(h, "match_limits", naraku_c_match_limits_new(&settings->match_limits));
-  SET(h, "match_options", naraku_c_match_options_new(&settings->match_options));
+  VALUE h = naraku_c_execution_settings_new(nk_parser_execution_settings(&data->parser));
   RB_GC_GUARD(parser);
   return h;
 }
