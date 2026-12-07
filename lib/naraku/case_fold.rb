@@ -8,15 +8,13 @@ module Naraku
     ##
     # :attr_reader: kind
     #
-    # The kind of the case folding (`nk_case_fold_kind_t`): `:full` (the
-    # default) or `:simple`.
+    # `:full` or `:simple`.
 
     ##
     # :attr_reader: locale
     #
-    # The locale of the case folding (`nk_case_fold_locale_t`): `:none` (the
-    # default), `:turkic` (only in the Unicode charset), `:lithuanian` (the
-    # same as `:none`), or `:ascii` (only `A`-`Z` to `a`-`z`).
+    # `:none`, `:turkic` (only in the Unicode charset), `:lithuanian` (the same
+    # as `:none`), or `:ascii` (only `A`-`Z` to `a`-`z`).
 
     KINDS = { full: C::CASE_FOLD_FULL, simple: C::CASE_FOLD_SIMPLE }.freeze
 

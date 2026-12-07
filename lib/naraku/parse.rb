@@ -9,22 +9,12 @@ module Naraku
     ##
     # :attr_reader: name
     #
-    # The name of the groups, or `nil` in a pattern without a named group.
+    # `nil` in a pattern without a named group.
 
     ##
     # :attr_reader: name_offset
     #
     # The offset of the name in the first group of the name, in bytes.
-
-    ##
-    # :attr_reader: name_length
-    #
-    # The length of the name in the first group of the name, in bytes.
-
-    ##
-    # :attr_reader: capture_nums
-    #
-    # The numbers of the groups of the name.
   end
 
   # What `Naraku.parse` reads of a pattern.
@@ -35,30 +25,18 @@ module Naraku
     ##
     # :attr_reader: tree
     #
-    # The tree of the pattern with the names and the references resolved, or
-    # `nil`.
-
-    ##
-    # :attr_reader: warnings
-    #
-    # The warnings of the pattern.
+    # With the names and the references resolved, or `nil`.
 
     ##
     # :attr_reader: num_capture_groups
     #
-    # The number of the capturing groups of the pattern: with a named group,
-    # the groups without a name do not capture, and are not counted.
-
-    ##
-    # :attr_reader: has_named_captures?
-    #
-    # Whether the pattern has a named group.
+    # With a named group, the groups without a name do not capture, and are not
+    # counted.
 
     ##
     # :attr_reader: capture_entries
     #
-    # The groups of each name of the pattern; in a pattern without a named
-    # group, each group.
+    # The groups of each name; in a pattern without a named group, each group.
 
     ##
     # :attr_reader: capture_names_map
@@ -68,8 +46,7 @@ module Naraku
     ##
     # :attr_reader: execution_settings
     #
-    # The execution settings written at the head of the pattern by their
-    # names, with `true` for a setting without a value.
+    # By their names, with `true` for a setting without a value.
 
     ##
     # :attr_reader: limits
@@ -91,24 +68,9 @@ module Naraku
 
   class LightParseResult
     ##
-    # :attr_reader: warnings
-    #
-    # The warnings of the pattern.
-
-    ##
-    # :attr_reader: num_capture_groups
-    #
-    # The number of the capturing groups of the pattern.
-
-    ##
-    # :attr_reader: has_named_captures?
-    #
-    # Whether the pattern has a named group.
-
-    ##
     # :attr_reader: capture_entries
     #
-    # The groups of each name of the pattern (empty without a named group).
+    # Empty without a named group.
 
     ##
     # :attr_reader: capture_names_map

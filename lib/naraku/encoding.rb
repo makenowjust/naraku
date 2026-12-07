@@ -73,8 +73,7 @@ module Naraku
       ##
       # :attr_reader: status
       #
-      # The status of the character (`nk_char_status_t`): `:valid`,
-      # `:invalid`, or `:incomplete`.
+      # `:valid`, `:invalid`, or `:incomplete`.
 
       ##
       # :attr_reader: len
@@ -85,7 +84,7 @@ module Naraku
       ##
       # :attr_reader: code
       #
-      # The code of the character, and 0 unless the status is `:valid`.
+      # 0 unless the status is `:valid`.
 
       ##
       # :attr_reader: missing
@@ -101,8 +100,7 @@ module Naraku
       ##
       # :attr_reader: kind
       #
-      # The kind of the text (`nk_range_kind_t`): `:seven_bit`, `:valid`, or
-      # `:broken`.
+      # `:seven_bit`, `:valid`, or `:broken`.
 
       ##
       # :attr_reader: first_invalid
@@ -118,8 +116,7 @@ module Naraku
       ##
       # :attr_reader: status
       #
-      # The status (`nk_encode_status_t`): `:ok`, `:invalid_code`,
-      # `:out_of_range`, or `:no_room`.
+      # `:ok`, `:invalid_code`, `:out_of_range`, or `:no_room`.
 
       ##
       # :attr_reader: len
@@ -141,18 +138,17 @@ module Naraku
       ##
       # :attr_reader: kind
       #
-      # Whether it is a property of characters (`:char`) or a property of
-      # strings (`:string`).
+      # `:char` or `:string`.
 
       ##
       # :attr_reader: char_prop
       #
-      # The number of the property of characters (`nk_char_prop_t`), or `nil`.
+      # A value of `nk_char_prop_t`, or `nil`.
 
       ##
       # :attr_reader: string_prop
       #
-      # The number of the property of strings (`nk_string_prop_t`), or `nil`.
+      # A value of `nk_string_prop_t`, or `nil`.
     end
 
     # The characters that a name of `\N{...}` names (`nk_char_name_t`).
@@ -162,13 +158,12 @@ module Naraku
       ##
       # :attr_reader: kind
       #
-      # Whether the name is of a character (`:char`) or of a named character
-      # sequence (`:sequence`).
+      # `:char`, or `:sequence` for a named character sequence.
 
       ##
       # :attr_reader: codes
       #
-      # The codes of the characters in the encoding.
+      # In the encoding.
     end
 
     # A code that folds to the head of a sequence of codes
@@ -181,22 +176,12 @@ module Naraku
       #
       # The number of the codes at the head of the given sequence that the
       # code folds to.
-
-      ##
-      # :attr_reader: code
-      #
-      # The code that folds to them.
     end
 
     # A class of case folding: the codes that fold to the same codes.
     FoldClass = Data.define(:folded, :codes)
 
     class FoldClass
-      ##
-      # :attr_reader: folded
-      #
-      # The codes that the codes of the class fold to.
-
       ##
       # :attr_reader: codes
       #
@@ -214,16 +199,6 @@ module Naraku
       # The number of the read bytes, whole characters.
 
       ##
-      # :attr_reader: bytes
-      #
-      # The written bytes.
-
-      ##
-      # :attr_reader: modified?
-      #
-      # Whether some character of the read bytes was changed.
-
-      ##
       # :attr_reader: no_room?
       #
       # Whether the mapping of the first character did not fit in the output.
@@ -231,7 +206,7 @@ module Naraku
       ##
       # :attr_reader: state
       #
-      # The state after the read bytes, which the next call takes as `state:`.
+      # The next call takes it as `state:`.
     end
 
     # The result of one call of `Naraku::Encoding#normalize`
@@ -243,16 +218,6 @@ module Naraku
       # :attr_reader: read
       #
       # The number of the read bytes, up to a boundary of the normalization.
-
-      ##
-      # :attr_reader: bytes
-      #
-      # The written bytes.
-
-      ##
-      # :attr_reader: modified?
-      #
-      # Whether some character of the read bytes was changed.
 
       ##
       # :attr_reader: no_room?
@@ -364,10 +329,9 @@ module Naraku
     # rubocop:enable Naming/VariableNumber
     private_constant :NAMES
 
-    # The name of the encoding.
     attr_reader :name
 
-    # The encoding of the C API (a `Naraku::C::Encoding`).
+    # A `Naraku::C::Encoding`.
     attr_reader :c_encoding
 
     def initialize(c_encoding, name)

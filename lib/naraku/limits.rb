@@ -7,11 +7,6 @@ module Naraku
 
   class PatternLimits
     ##
-    # :attr_reader: max_interval_bound
-    #
-    # The largest number in an interval.
-
-    ##
     # :attr_reader: max_parse_depth
     #
     # The deepest nesting of groups and character classes.
@@ -24,13 +19,12 @@ module Naraku
     ##
     # :attr_reader: max_parse_stack_size
     #
-    # The most stack that parsing may use, in bytes, or `nil` (the default)
-    # for no limit.
+    # In bytes, or `nil` for no limit.
 
     ##
     # :attr_reader: max_nfa_size
     #
-    # The most memory of the NFA of the pattern, in bytes.
+    # In bytes.
 
     # The limits, each the default one of the C API unless it is given.
     def initialize(max_interval_bound: C::DEFAULT_MAX_INTERVAL_BOUND, max_parse_depth: C::DEFAULT_MAX_PARSE_DEPTH,

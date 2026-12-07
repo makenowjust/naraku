@@ -37,7 +37,6 @@ module Naraku
     }.freeze
     private_constant :MEMO_MODES, :ENGINES
 
-    # The encoding of the program.
     attr_reader :encoding
 
     # :nodoc:

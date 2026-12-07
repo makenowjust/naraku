@@ -16,8 +16,7 @@ module Naraku
     ##
     # :attr_reader: code
     #
-    # The code of the error (a value of `Naraku::ErrorCode`), or `nil` for an
-    # error raised without one.
+    # `nil` for an error raised without a code.
 
     # The error of the code `code` (a value of `Naraku::ErrorCode`).
     def self.from_code(code)
@@ -37,16 +36,15 @@ module Naraku
   # characters in an encoding whose characters are one byte at least, the
   # message also shows the pattern with a mark under the place.
   class ParseError < Error
-    # The pattern that has the error, as given to the parser.
     attr_reader :pattern
 
-    # The encoding of the pattern (a `Naraku::Encoding`).
+    # A `Naraku::Encoding`.
     attr_reader :enc
 
     # The place of the error in the pattern, in bytes.
     attr_reader :offset, :length
 
-    # The warnings found up to the error (an Array of `Naraku::Warning`).
+    # The warnings found up to the error.
     attr_reader :warnings
 
     # The execution settings read up to the error; empty for an error of
@@ -117,19 +115,14 @@ module Naraku
 
   class Warning
     ##
-    # :attr_reader: code
-    #
-    # The code of the warning (a value of `Naraku::WarningCode`).
-
-    ##
     # :attr_reader: offset
     #
-    # The offset of the place of the warning in the pattern, in bytes.
+    # In bytes.
 
     ##
     # :attr_reader: length
     #
-    # The length of the place of the warning in the pattern, in bytes.
+    # In bytes.
 
     # The message of the code of the warning (`nk_warning_message`).
     def message

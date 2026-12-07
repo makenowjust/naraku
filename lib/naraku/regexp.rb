@@ -6,26 +6,19 @@ module Naraku
 
   class Match
     ##
-    # :attr_reader: range
-    #
-    # The range of the whole match.
-
-    ##
     # :attr_reader: captures
     #
-    # The range of each group by its number, or `nil` if the group is not set
-    # (`nil` at 0).
+    # The range of each group by its number, `nil` for a group not set and at 0.
 
     ##
     # :attr_reader: tried_at
     #
-    # The position the matching was tried from, in bytes.
+    # In bytes.
 
     ##
     # :attr_reader: names
     #
-    # The numbers of the groups of each name (by the bytes of the name), in
-    # order.
+    # The numbers of the groups by the bytes of each name, in order.
 
     # The range of the group `group` (a number or a name), or `nil` if the
     # group is not set.
@@ -72,8 +65,7 @@ module Naraku
       ErrorCode::CODE_POINT_OUT_OF_RANGE,
     ].freeze
 
-    # The encoding of the pattern, the number of its capture groups, and the
-    # numbers of the groups of each name.
+    # `names` has the numbers of the groups of each name.
     attr_reader :enc, :num_capture_groups, :names
 
     # The pattern `pattern` in the encoding `enc`, parsed and compiled; raises
