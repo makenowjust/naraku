@@ -168,7 +168,7 @@ static uint32_t bits_of_class(const ink_dfa_t* d, uint32_t c) {
   for (uint32_t k = 0; k < d->num_peek_tables; k++) {
     // A code below 0x80 is its byte; another character (or an invalid one)
     // begins with a byte from 0x80, whose entry is that of the end.
-    const uint8_t* table = prog->strs[d->peek_tables[k]].bytes;
+    const uint8_t* table = ink_str_bytes(prog, d->peek_tables[k]);
     bool ascii = is_char && c != a->invalid && code < 0x80;
     if ((table[ascii ? code : INK_PEEK_SIZE - 1] & 1) != 0) {
       bits |= CTX_PEEK << k;

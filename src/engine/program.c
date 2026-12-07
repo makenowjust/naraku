@@ -83,13 +83,15 @@ static bool falls_through(uint32_t op) {
          op != INK_OP_NEG_LOOK_END && op != INK_OP_RETURN && op != INK_OP_SHORTEST_MATCH_END;
 }
 
-// A table of the bytes of SPLIT_PEEK: 257 bytes, each 0 to 3.
-static bool peek_valid(const ink_bytes_t* table) {
-  if (table->len != INK_PEEK_SIZE) {
+// The entries of the bytes of SPLIT_PEEK (the string `i` of the program):
+// 257 bytes, each 0 to 3.
+static bool peek_valid(const ink_program_t* prog, size_t i) {
+  if (prog->strs[i].len != INK_PEEK_SIZE) {
     return false;
   }
-  for (size_t i = 0; i < INK_PEEK_SIZE; i++) {
-    if (table->bytes[i] > 3) {
+  const uint8_t* table = ink_str_bytes(prog, i);
+  for (size_t b = 0; b < INK_PEEK_SIZE; b++) {
+    if (table[b] > 3) {
       return false;
     }
   }
@@ -127,7 +129,7 @@ static bool operand_valid(const ink_program_t* prog, uint8_t kind, uint32_t valu
     case INK_OPERAND_LEVEL:
       return true;
     case INK_OPERAND_PEEK:
-      return value < prog->num_strs && peek_valid(&prog->strs[value]);
+      return value < prog->num_strs && peek_valid(prog, value);
   }
   return false;
 }
@@ -172,7 +174,7 @@ static bool nfa_valid(const ink_program_t* prog, const ink_nfa_t* nfa) {
         arg_valid = st->arg < prog->num_sets;
         break;
       case INK_NFA_PEEK:
-        arg_valid = st->arg < prog->num_strs && peek_valid(&prog->strs[st->arg]);
+        arg_valid = st->arg < prog->num_strs && peek_valid(prog, st->arg);
         break;
       case INK_NFA_SAVE:
         arg_valid = st->arg < 2 * (prog->num_captures + 1);
@@ -292,8 +294,8 @@ static uint64_t fingerprint(const ink_program_t* prog) {
     h = hash_bytes(h, &prog->sets[i].num_ranges, sizeof(size_t));
   }
   for (size_t i = 0; i < prog->num_strs; i++) {
-    h = hash_bytes(h, prog->strs[i].bytes, prog->strs[i].len);
-    h = hash_bytes(h, &prog->strs[i].len, sizeof(size_t));
+    h = hash_bytes(h, ink_str_bytes(prog, i), prog->strs[i].len);
+    h = hash_bytes(h, &prog->strs[i].len, sizeof(prog->strs[i].len));
   }
   h = hash_bytes(h, &prog->enc, sizeof(prog->enc));
   return h;
@@ -336,17 +338,17 @@ static bool prefilter_valid(const ink_program_t* prog) {
   if (pf->str >= prog->num_strs || pf->min_distance > pf->max_distance) {
     return false;
   }
-  const ink_bytes_t* str = &prog->strs[pf->str];
+  size_t len = prog->strs[pf->str].len;
   if (pf->kind == INK_PREFILTER_LITERAL) {
-    return pf->offset < str->len && pf->offset2 < str->len;
+    return pf->offset < len && pf->offset2 < len;
   }
   if (pf->offset != 0 || pf->offset2 != 0) {
     return false;
   }
   if (pf->kind == INK_PREFILTER_LITERALS) {
-    return ink_teddy_valid(str->bytes, str->len);
+    return ink_teddy_valid(ink_str_bytes(prog, pf->str), len);
   }
-  return str->len > 0 && str->len % 32 == 0 && str->len / 32 <= INK_PREFILTER_MAX_SETS;
+  return len > 0 && len % 32 == 0 && len / 32 <= INK_PREFILTER_MAX_SETS;
 }
 
 // The tables of the prefilter: the entries of the bytes of the table `head`
@@ -360,7 +362,7 @@ static void set_prefilter_tables(ink_program_t* prog, uint8_t* table) {
   nk_scheme_t s = prog->enc->scheme;
   const ink_prefilter_t* pf = &prog->prefilter;
   if (table != NULL) {
-    const uint8_t* head = (pf->flags & INK_PREFILTER_HEAD) != 0 ? prog->strs[pf->head].bytes : NULL;
+    const uint8_t* head = (pf->flags & INK_PREFILTER_HEAD) != 0 ? ink_str_bytes(prog, pf->head) : NULL;
     for (size_t b = 0; b < 256; b++) {
       table[b] = head != NULL && head[b] == 0 ? 0 : prog->heads[b] ? 1 : 2;
     }
@@ -390,7 +392,7 @@ static void set_prefilter_tables(ink_program_t* prog, uint8_t* table) {
     prog->search_next = INK_SEARCH_NEXT_PREFILTER;
   }
   if (pf->kind == INK_PREFILTER_SETS) {
-    const uint8_t* sets = prog->strs[pf->str].bytes;
+    const uint8_t* sets = ink_str_bytes(prog, pf->str);
     size_t n = prog->strs[pf->str].len / 32;
     for (size_t b = 0; b < 256; b++) {
       prog->prefilter_shift[b] = (uint16_t)(n + 1);
@@ -402,7 +404,7 @@ static void set_prefilter_tables(ink_program_t* prog, uint8_t* table) {
     }
   }
   if (pf->kind == INK_PREFILTER_LITERALS) {
-    ink_teddy_init(prog->prefilter_teddy, prog->strs[pf->str].bytes, prog->strs[pf->str].len);
+    ink_teddy_init(prog->prefilter_teddy, ink_str_bytes(prog, pf->str), prog->strs[pf->str].len);
   }
 }
 
@@ -853,6 +855,10 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     }
     total_bytes += desc->strs[i].len;
   }
+  // The strings are by their 32-bit offsets.
+  if (total_bytes > UINT32_MAX) {
+    return NK_ERR_INVALID_PROGRAM;
+  }
   for (size_t i = 0; i < desc->num_fold_strs; i++) {
     if (desc->fold_strs[i].len > SIZE_MAX - total_codes) {
       return NK_ERR_INVALID_PROGRAM;
@@ -880,7 +886,6 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   const scheme_tables_t* tables = scheme_tables_of(heads);
   bool own_table = tables == NULL || (desc->prefilter.flags & INK_PREFILTER_HEAD) != 0;
   if (
-    !reserve(&size, desc->num_strs, sizeof(ink_bytes_t), ALIGN, &strs_at) ||
     !reserve(&size, desc->num_fold_strs, sizeof(ink_codes_t), ALIGN, &fold_strs_at) ||
     !reserve(&size, desc->num_sets, sizeof(ink_code_set_t), ALIGN, &sets_at) ||
     !reserve(&size, desc->num_group_lists, sizeof(ink_groups_t), ALIGN, &group_lists_at) ||
@@ -890,6 +895,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     !reserve(&size, desc->num_memo_deps, sizeof(size_t), ALIGN, &memo_strides_at) ||
     desc->num_insns > SIZE_MAX - NUM_BOTTOM_INSNS ||
     !reserve(&size, desc->num_insns + NUM_BOTTOM_INSNS, sizeof(ink_insn_t), ALIGN_32, &insns_at) ||
+    !reserve(&size, desc->num_strs, sizeof(ink_str_t), ALIGN_32, &strs_at) ||
     !reserve(&size, desc->num_folds, sizeof(ink_fold_t), ALIGN_32, &folds_at) ||
     !reserve(&size, desc->num_memo_locations, sizeof(ink_memo_location_t), ALIGN_32, &memo_locations_at) ||
     !reserve(&size, desc->num_memo_deps, sizeof(ink_memo_dep_t), ALIGN_32, &memo_deps_at) ||
@@ -921,7 +927,8 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->enc = enc;
   prog->insns = (ink_insn_t*)(void*)(block + insns_at);
   prog->num_insns = desc->num_insns;
-  prog->strs = (ink_bytes_t*)(void*)(block + strs_at);
+  prog->strs = (ink_str_t*)(void*)(block + strs_at);
+  prog->str_bytes = block + bytes_at;
   prog->num_strs = desc->num_strs;
   prog->fold_strs = (ink_codes_t*)(void*)(block + fold_strs_at);
   prog->num_fold_strs = desc->num_fold_strs;
@@ -982,14 +989,15 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   bottom[1].op = INK_OP_NO_MATCH;
   bottom[2].op = INK_OP_RUN_BACK;
   uint8_t* bytes = block + bytes_at;
+  size_t offset = 0;
   for (size_t i = 0; i < desc->num_strs; i++) {
     size_t len = desc->strs[i].len;
     if (len > 0) {
-      memcpy(bytes, desc->strs[i].bytes, len);
+      memcpy(bytes + offset, desc->strs[i].bytes, len);
     }
-    prog->strs[i].bytes = bytes;
-    prog->strs[i].len = len;
-    bytes += len;
+    prog->strs[i].offset = (uint32_t)offset;
+    prog->strs[i].len = (uint32_t)len;
+    offset += len;
   }
   uint32_t* codes = (uint32_t*)(void*)(block + codes_at);
   for (size_t i = 0; i < desc->num_fold_strs; i++) {

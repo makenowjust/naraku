@@ -740,7 +740,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   // countdown is over, which the instruction visits from.
   INSN(LOOP_SET) {
     MEMO_VISIT();
-    const uint8_t* table = prog->strs[ARG(LOOP_SET, PEEK)].bytes;
+    const uint8_t* table = ink_str_bytes(prog, ARG(LOOP_SET, PEEK));
     uint8_t ways = table[pos < len ? str[pos] : INK_PEEK_SIZE - 1];
     if ((ways & 1) != 0 && pos < len) {
       const ink_code_set_t* set = &prog->sets[ARG(LOOP_SET, SET)];
@@ -851,7 +851,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   }
 
   INSN(SPLIT_PEEK) {
-    const uint8_t* table = prog->strs[ARG(SPLIT_PEEK, PEEK)].bytes;
+    const uint8_t* table = ink_str_bytes(prog, ARG(SPLIT_PEEK, PEEK));
     uint8_t ways = table[pos < len ? str[pos] : INK_PEEK_SIZE - 1];
     if (ways == 3) {
       PUSH_CHOICE(ARG(SPLIT_PEEK, TARGET), pos);
@@ -873,7 +873,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   // reached at each position once.
   INSN(LOOP_PEEK) {
     MEMO_VISIT();
-    const uint8_t* table = prog->strs[ARG(LOOP_PEEK, PEEK)].bytes;
+    const uint8_t* table = ink_str_bytes(prog, ARG(LOOP_PEEK, PEEK));
     uint8_t ways = table[pos < len ? str[pos] : INK_PEEK_SIZE - 1];
     if (ways == 3) {
       PUSH_CHOICE((uint32_t)(pc - insns) + 1, pos);
@@ -894,11 +894,9 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
 
   INSN(STR) {
     // Not empty (the verifier says so): the first byte before the call.
-    const ink_bytes_t* bytes = &prog->strs[ARG(STR, STR)];
-    size_t n = bytes->len;
-    if (
-      len - pos < n || str[pos] != bytes->bytes[0] || (n > 1 && memcmp(str + pos + 1, bytes->bytes + 1, n - 1) != 0)
-    ) {
+    const uint8_t* bytes = ink_str_bytes(prog, ARG(STR, STR));
+    size_t n = prog->strs[ARG(STR, STR)].len;
+    if (len - pos < n || str[pos] != bytes[0] || (n > 1 && memcmp(str + pos + 1, bytes + 1, n - 1) != 0)) {
       goto fail;
     }
     pos += n;
@@ -975,11 +973,10 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   }
 
   INSN(STR_BACK) {
-    const ink_bytes_t* bytes = &prog->strs[ARG(STR_BACK, STR)];
-    size_t n = bytes->len;
+    const uint8_t* bytes = ink_str_bytes(prog, ARG(STR_BACK, STR));
+    size_t n = prog->strs[ARG(STR_BACK, STR)].len;
     if (
-      pos < n || str[pos - n] != bytes->bytes[0] ||
-      (n > 1 && memcmp(str + pos - n + 1, bytes->bytes + 1, n - 1) != 0) ||
+      pos < n || str[pos - n] != bytes[0] || (n > 1 && memcmp(str + pos - n + 1, bytes + 1, n - 1) != 0) ||
       (!back_bytes_aligned && nk_scheme_char_head_inline(s, str, len, pos - n) != pos - n)
     ) {
       goto fail;
@@ -1102,7 +1099,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   }
 
   INSN(PEEK) {
-    const uint8_t* table = prog->strs[ARG(PEEK, PEEK)].bytes;
+    const uint8_t* table = ink_str_bytes(prog, ARG(PEEK, PEEK));
     if ((table[pos < len ? str[pos] : INK_PEEK_SIZE - 1] & 1) == 0) {
       goto fail;
     }
@@ -1381,7 +1378,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   INSN(LOOP_BEFORE_SHORTEST_MATCH) {
     MEMO_VISIT();
     size_t* a = SHORTEST_REGS_OF(LOOP_BEFORE_SHORTEST_MATCH);
-    const uint8_t* table = prog->strs[ARG(LOOP_BEFORE_SHORTEST_MATCH, PEEK)].bytes;
+    const uint8_t* table = ink_str_bytes(prog, ARG(LOOP_BEFORE_SHORTEST_MATCH, PEEK));
     uint8_t ways = table[pos < len ? str[pos] : INK_PEEK_SIZE - 1];
     if ((ways & 1) != 0 && pos < len) {
       size_t clen;
@@ -1730,7 +1727,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     size_t from = REGS(run)[0];
     const ink_insn_t* loop = insns + REGS(run)[1];
     size_t peek = loop->op == INK_OP_LOOP_SET ? INK_ARG_LOOP_SET_PEEK : INK_ARG_LOOP_BEFORE_SHORTEST_MATCH_PEEK;
-    const uint8_t* table = prog->strs[loop->args[peek]].bytes;
+    const uint8_t* table = ink_str_bytes(prog, loop->args[peek]);
     while (pos > from) {
       TICK();
       if (back_linear) {

@@ -321,7 +321,7 @@ static bool holds(const pike_t* p, const ink_nfa_state_t* st, size_t pos) {
     case INK_NFA_NOT_WORD_BOUNDARY:
       return !ink_word_boundary(&p->prog->sets[st->arg], p->s, p->ascii, str, len, pos);
     case INK_NFA_PEEK:
-      return (p->prog->strs[st->arg].bytes[pos < len ? str[pos] : INK_PEEK_SIZE - 1] & 1) != 0;
+      return (ink_str_bytes(p->prog, st->arg)[pos < len ? str[pos] : INK_PEEK_SIZE - 1] & 1) != 0;
     default:
       return false;
   }

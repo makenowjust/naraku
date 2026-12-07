@@ -64,7 +64,8 @@ static inline bool ink_scan_count(ink_prefilter_cursor_t* cur, size_t from, size
 static inline size_t
 ink_needle_find(const ink_program_t* prog, ink_prefilter_cursor_t* cur, const uint8_t* str, size_t len, size_t from) {
   const ink_prefilter_t* pf = &prog->prefilter;
-  const ink_bytes_t* s = &prog->strs[pf->str];
+  const ink_str_t* s = &prog->strs[pf->str];
+  const uint8_t* s_bytes = ink_str_bytes(prog, pf->str);
   size_t at = from;
   if (pf->kind == INK_PREFILTER_LITERAL) {
     size_t n = s->len;
@@ -75,8 +76,8 @@ ink_needle_find(const ink_program_t* prog, ink_prefilter_cursor_t* cur, const ui
     size_t end = len - n + 1;
     size_t k1 = pf->offset;
     size_t k2 = pf->offset2;
-    uint8_t b1 = s->bytes[k1];
-    uint8_t b2 = s->bytes[k2];
+    uint8_t b1 = s_bytes[k1];
+    uint8_t b2 = s_bytes[k2];
     // The searches for the pair, by the first byte where it is rare, go on
     // with one state past the positions of the pair that the literal is not
     // at, and from a piece to the next.
@@ -96,7 +97,7 @@ ink_needle_find(const ink_program_t* prog, ink_prefilter_cursor_t* cur, const ui
       if (!ink_scan_count(cur, at, next + candidate)) {
         return SIZE_MAX;
       }
-      if (candidate && memcmp(str + next, s->bytes, n) == 0) {
+      if (candidate && memcmp(str + next, s_bytes, n) == 0) {
         return next;
       }
       at = next + candidate;
@@ -110,7 +111,7 @@ ink_needle_find(const ink_program_t* prog, ink_prefilter_cursor_t* cur, const ui
     while (at < len) {
       size_t piece = ink_scan_end(cur, at, len);
       size_t window = len - piece > UINT8_MAX ? piece + UINT8_MAX : len;
-      size_t found = ink_teddy_find(prog->prefilter_teddy, s->bytes, str, window, at);
+      size_t found = ink_teddy_find(prog->prefilter_teddy, s_bytes, str, window, at);
       if (found < piece) {
         return ink_scan_count(cur, at, found + 1) ? found : SIZE_MAX;
       }
@@ -123,7 +124,7 @@ ink_needle_find(const ink_program_t* prog, ink_prefilter_cursor_t* cur, const ui
   }
   // INK_PREFILTER_SETS
   size_t n = s->len / 32;
-  const uint8_t* sets = s->bytes;
+  const uint8_t* sets = s_bytes;
   size_t counted = at;
   while (at <= len && len - at >= n) {
     if (at - counted >= cur->scan_left) {

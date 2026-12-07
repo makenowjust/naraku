@@ -65,11 +65,20 @@ typedef struct {
   bool checks_empty;
 } ink_repeat_t;
 
-/** A string of the program. */
+/** A string of the program, in the arrays of the caller (`ink_program_desc_t`). */
 typedef struct {
   const uint8_t* bytes;
   size_t len;
 } ink_bytes_t;
+
+/**
+ * A string of a program: its bytes from `offset` in the bytes of the strings
+ * of the program (`str_bytes` of `ink_program_t`, see `ink_str_bytes`).
+ */
+typedef struct {
+  uint32_t offset;
+  uint32_t len;
+} ink_str_t;
 
 /** A string of codes of the program: those of a string after the case folding. */
 typedef struct {
@@ -627,8 +636,10 @@ typedef struct ink_program {
    */
   ink_insn_t* insns;
   size_t num_insns;
-  ink_bytes_t* strs;
+  /** The strings, whose bytes are in `str_bytes` (at most `UINT32_MAX` in all). */
+  ink_str_t* strs;
   size_t num_strs;
+  const uint8_t* str_bytes;
   ink_codes_t* fold_strs;
   size_t num_fold_strs;
   ink_fold_t* folds;
@@ -784,6 +795,10 @@ typedef struct ink_program {
   /** The size of the block of the program (with its arrays). */
   size_t size;
 } ink_program_t;
+
+static inline const uint8_t* ink_str_bytes(const ink_program_t* prog, size_t i) {
+  return prog->str_bytes + prog->strs[i].offset;
+}
 
 /**
  * Makes a program for `enc` from `desc` (copied), and checks it. Returns
