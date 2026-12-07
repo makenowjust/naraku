@@ -13,6 +13,7 @@
 // reads where the matching began.
 
 #include <naraku/internal/allocator.h>
+#include <naraku/internal/assertions.h>
 #include <naraku/internal/engine_memo.h>
 #include <naraku/internal/engine_nfa.h>
 #include <naraku/internal/engine_read.h>
@@ -464,6 +465,7 @@ ink_memo_result_t ink_memo_settle(
         size_t* stamps = state->memo.scratch;
         size_t* entered = state->memo.scratch + groups;
         size_t* list = state->memo.scratch + 2 * groups;
+        INK_ASSERT(entry->trail <= scanned);
         for (size_t t = scanned; t > entry->trail; t--) {
           const ink_trail_t* e = &trail[t - 1];
           if (e->kind == INK_TRAIL_RETURN) {
