@@ -19,13 +19,6 @@ static bool ink_recursion_at_same_position_any_child(
   ink_bool_array_t* values,
   size_t index
 );
-static nk_error_t ink_recursion_at_same_position_children_of(
-  ink_compiler_t* compiler,
-  ink_recursion_at_same_position_t* self,
-  size_t index,
-  ink_direction_t dir,
-  ink_usize_array_t** out_result
-);
 static ink_recursion_at_same_position_reading_t ink_recursion_at_same_position_then_read(
   ink_recursion_at_same_position_reading_t reading,
   ink_direction_t dir,
@@ -41,6 +34,7 @@ static nk_error_t ink_recursion_at_same_position_add_calls(
   ink_compiler_t* compiler,
   ink_recursion_at_same_position_t* self,
   ink_recursion_at_same_position_edge_array_t* edges,
+  ink_recursion_at_same_position_visit_array_t* pending,
   size_t from
 );
 static nk_error_t ink_recursion_at_same_position_push_children(
@@ -51,6 +45,16 @@ static nk_error_t ink_recursion_at_same_position_push_children(
   ink_direction_t dir,
   ink_recursion_at_same_position_reading_t reading
 );
+static nk_error_t ink_recursion_at_same_position_add_children(
+  ink_compiler_t* compiler,
+  ink_recursion_at_same_position_t* self,
+  ink_recursion_at_same_position_visit_array_t* pending,
+  size_t index,
+  ink_direction_t dir,
+  ink_recursion_at_same_position_reading_t reading
+);
+static void
+ink_recursion_at_same_position_reverse_from(ink_recursion_at_same_position_visit_array_t* pending, size_t first);
 static nk_error_t ink_recursion_at_same_position_components(
   ink_compiler_t* compiler,
   ink_recursion_at_same_position_t* self,
@@ -273,54 +277,6 @@ static bool ink_recursion_at_same_position_any_child(
 }
 
 /**
- * The children of the node at `index`, in the order in which they are
- * read in the direction `dir`.
- */
-static nk_error_t ink_recursion_at_same_position_children_of(
-  ink_compiler_t* compiler,
-  ink_recursion_at_same_position_t* self,
-  size_t index,
-  ink_direction_t dir,
-  ink_usize_array_t** out_result
-) {
-  nk_error_t err;
-  ink_tree_node_array_t* nodes = self->tree->nodes;
-  ink_usize_array_t* children;
-  err = ink_usize_array_new(compiler, &children);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  INK_ASSERT(index <= SIZE_MAX - 1);
-  size_t child = index + 1;
-  while (child < nodes->items[index].subtree_end) {
-    err = ink_usize_array_push(compiler, children, child);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    child = nodes->items[child].subtree_end;
-  }
-  if (dir == INK_DIRECTION_FORWARD) {
-    *out_result = children;
-    return NK_SUCCESS;
-  }
-  ink_usize_array_t* reversed;
-  err = ink_usize_array_new(compiler, &reversed);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  for (size_t item = 0, count = children->len; item < count; item++) {
-    INK_ASSERT(children->len >= 1);
-    INK_ASSERT(children->len - 1 >= item);
-    err = ink_usize_array_push(compiler, reversed, children->items[children->len - 1 - item]);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-  }
-  *out_result = reversed;
-  return NK_SUCCESS;
-}
-
-/**
  * The reading after an element read in the direction `dir`, which may
  * read a character if `may_read`, and may read nothing if `nullable`.
  */
@@ -370,10 +326,15 @@ static nk_error_t ink_recursion_at_same_position_entered_edges(
   if (err != NK_SUCCESS) {
     return err;
   }
+  ink_recursion_at_same_position_visit_array_t* pending;
+  err = ink_recursion_at_same_position_visit_array_new(compiler, &pending);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
   size_t k = 0;
   while (k < keys->len) {
     size_t first = edges->len;
-    err = ink_recursion_at_same_position_add_calls(compiler, self, edges, keys->items[k]);
+    err = ink_recursion_at_same_position_add_calls(compiler, self, edges, pending, keys->items[k]);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -400,23 +361,21 @@ static nk_error_t ink_recursion_at_same_position_entered_edges(
  * Adds the calls that the matching of the group and the direction of
  * the key `from` may reach to `edges`: each with the direction it is
  * read in and the reading on the way there, in the order of the
- * matching.
+ * matching. `pending` is the stack of the nodes to read, empty before
+ * and after (one for all the keys, so that the search from each key
+ * allocates nothing but its edges).
  */
 static nk_error_t ink_recursion_at_same_position_add_calls(
   ink_compiler_t* compiler,
   ink_recursion_at_same_position_t* self,
   ink_recursion_at_same_position_edge_array_t* edges,
+  ink_recursion_at_same_position_visit_array_t* pending,
   size_t from
 ) {
   nk_error_t err;
   ink_tree_node_array_t* nodes = self->tree->nodes;
   ink_recursion_at_same_position_reading_t start =
     (ink_recursion_at_same_position_reading_t){.none = true, .forward = false, .backward = false};
-  ink_recursion_at_same_position_visit_array_t* pending;
-  err = ink_recursion_at_same_position_visit_array_new(compiler, &pending);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
   err = ink_recursion_at_same_position_visit_array_push(
     compiler,
     pending,
@@ -526,42 +485,29 @@ static nk_error_t ink_recursion_at_same_position_add_calls(
       case NK_NODE_TYPE_CONCAT:
       {
         // Each child after the readings of those before it in the
-        // direction.
-        ink_recursion_at_same_position_visit_array_t* visits;
-        err = ink_recursion_at_same_position_visit_array_new(compiler, &visits);
+        // direction: the first read on the top, and the readings from
+        // there.
+        size_t first = pending->len;
+        err = ink_recursion_at_same_position_add_children(compiler, self, pending, index, dir, reading);
         if (err != NK_SUCCESS) {
           return err;
         }
-        ink_usize_array_t* children_of;
-        err = ink_recursion_at_same_position_children_of(compiler, self, index, dir, &children_of);
-        if (err != NK_SUCCESS) {
-          return err;
+        if (dir == INK_DIRECTION_FORWARD) {
+          ink_recursion_at_same_position_reverse_from(pending, first);
         }
-        for (size_t i = 0; i < children_of->len; i++) {
-          size_t child = children_of->items[i];
-          err = ink_recursion_at_same_position_visit_array_push(
-            compiler,
-            visits,
-            (ink_recursion_at_same_position_visit_t){.index = child, .dir = dir, .reading = reading}
-          );
-          if (err != NK_SUCCESS) {
-            return err;
-          }
+        size_t j = pending->len;
+        while (j > first) {
+          INK_ASSERT(j >= 1);
+          j -= 1;
+          ink_recursion_at_same_position_visit_t visit_2 = pending->items[j];
+          size_t child = visit_2.index;
+          pending->items[j] = (ink_recursion_at_same_position_visit_t){.index = child, .dir = dir, .reading = reading};
           reading = ink_recursion_at_same_position_then_read(
             reading,
             dir,
             self->may_read->items[child],
             ink_nullable_nullable(self->nullable, child)
           );
-        }
-        for (size_t item = 0, count = visits->len; item < count; item++) {
-          INK_ASSERT(visits->len >= 1);
-          INK_ASSERT(visits->len - 1 >= item);
-          err =
-            ink_recursion_at_same_position_visit_array_push(compiler, pending, visits->items[visits->len - 1 - item]);
-          if (err != NK_SUCCESS) {
-            return err;
-          }
         }
         break;
       }
@@ -589,15 +535,32 @@ static nk_error_t ink_recursion_at_same_position_push_children(
   ink_recursion_at_same_position_reading_t reading
 ) {
   nk_error_t err;
-  ink_usize_array_t* children;
-  err = ink_recursion_at_same_position_children_of(compiler, self, index, INK_DIRECTION_FORWARD, &children);
+  size_t first = pending->len;
+  err = ink_recursion_at_same_position_add_children(compiler, self, pending, index, dir, reading);
   if (err != NK_SUCCESS) {
     return err;
   }
-  for (size_t k = 0, count = children->len; k < count; k++) {
-    INK_ASSERT(children->len >= 1);
-    INK_ASSERT(children->len - 1 >= k);
-    size_t child = children->items[children->len - 1 - k];
+  ink_recursion_at_same_position_reverse_from(pending, first);
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds the children of the node at `index` to `pending`, each to read
+ * in the direction `dir` after `reading`, the last on the top.
+ */
+static nk_error_t ink_recursion_at_same_position_add_children(
+  ink_compiler_t* compiler,
+  ink_recursion_at_same_position_t* self,
+  ink_recursion_at_same_position_visit_array_t* pending,
+  size_t index,
+  ink_direction_t dir,
+  ink_recursion_at_same_position_reading_t reading
+) {
+  nk_error_t err;
+  ink_tree_node_array_t* nodes = self->tree->nodes;
+  INK_ASSERT(index <= SIZE_MAX - 1);
+  size_t child = index + 1;
+  while (child < nodes->items[index].subtree_end) {
     err = ink_recursion_at_same_position_visit_array_push(
       compiler,
       pending,
@@ -606,8 +569,32 @@ static nk_error_t ink_recursion_at_same_position_push_children(
     if (err != NK_SUCCESS) {
       return err;
     }
+    child = nodes->items[child].subtree_end;
   }
   return NK_SUCCESS;
+}
+
+/**
+ * Reverses the visits of `pending` from the index `first`.
+ */
+static void
+ink_recursion_at_same_position_reverse_from(ink_recursion_at_same_position_visit_array_t* pending, size_t first) {
+  INK_ASSERT(pending->len >= first);
+  if (pending->len - first < 2) {
+    return;
+  }
+  size_t i = first;
+  INK_ASSERT(pending->len >= 1);
+  size_t j = pending->len - 1;
+  while (i < j) {
+    ink_recursion_at_same_position_visit_t visit = pending->items[i];
+    pending->items[i] = pending->items[j];
+    pending->items[j] = visit;
+    INK_ASSERT(i <= SIZE_MAX - 1);
+    i += 1;
+    INK_ASSERT(j >= 1);
+    j -= 1;
+  }
 }
 
 /**

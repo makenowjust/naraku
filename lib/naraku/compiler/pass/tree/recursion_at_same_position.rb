@@ -172,25 +172,6 @@ module Naraku
         false
       end
 
-      # The children of the node at `index`, in the order in which they are
-      # read in the direction `dir`.
-      #
-      #: (usize index, direction dir) -> Array[usize]
-      def children_of(index, dir)
-        nodes = @tree.nodes
-        children = [] #: Array[usize]
-        child = index + 1
-        while child < nodes[index].subtree_end
-          children << child
-          child = nodes[child].subtree_end
-        end
-        return children if dir == :forward
-
-        reversed = [] #: Array[usize]
-        children.size.times { reversed << children[children.size - 1 - it] }
-        reversed
-      end
-
       # The reading after an element read in the direction `dir`, which may
       # read a character if `may_read`, and may read nothing if `nullable`.
       #
@@ -211,10 +192,11 @@ module Naraku
         entered[start] = true
         keys = [start] #: Array[usize]
         edges = [] #: Array[Edge]
+        pending = [] #: Array[visit]
         k = 0 #: usize
         while k < keys.size
           first = edges.size
-          add_calls(edges, keys[k])
+          add_calls(edges, pending, keys[k])
           while first < edges.size
             target = target_of(edges[first])
             unless entered[target]
@@ -231,13 +213,15 @@ module Naraku
       # Adds the calls that the matching of the group and the direction of
       # the key `from` may reach to `edges`: each with the direction it is
       # read in and the reading on the way there, in the order of the
-      # matching.
+      # matching. `pending` is the stack of the nodes to read, empty before
+      # and after (one for all the keys, so that the search from each key
+      # allocates nothing but its edges).
       #
-      #: (Array[Edge] edges, usize from) -> void
-      def add_calls(edges, from)
+      #: (Array[Edge] edges, Array[visit] pending, usize from) -> void
+      def add_calls(edges, pending, from)
         nodes = @tree.nodes
         start = Reading.new(true, false, false)
-        pending = [[@tree.groups[from / 2], from.even? ? :forward : :backward, start]] #: Array[visit]
+        pending << [@tree.groups[from / 2], from.even? ? :forward : :backward, start]
         until pending.empty?
           index, dir, reading = pending.pop
           node = nodes[index]
@@ -260,13 +244,18 @@ module Naraku
             push_children(pending, index, dir, then_read(reading, dir, true, true))
           when C::NODE_TYPE_CONCAT
             # Each child after the readings of those before it in the
-            # direction.
-            visits = [] #: Array[visit]
-            children_of(index, dir).each do |child|
-              visits << [child, dir, reading]
+            # direction: the first read on the top, and the readings from
+            # there.
+            first = pending.size
+            add_children(pending, index, dir, reading)
+            reverse_from(pending, first) if dir == :forward
+            j = pending.size
+            while j > first
+              j -= 1
+              child, = pending[j]
+              pending[j] = [child, dir, reading]
               reading = then_read(reading, dir, @may_read[child], @nullable.nullable?(child))
             end
-            visits.size.times { pending << visits[visits.size - 1 - it] }
           else push_children(pending, index, dir, reading)
           end
         end
@@ -277,10 +266,38 @@ module Naraku
       #
       #: (Array[visit] pending, usize index, direction dir, Reading reading) -> void
       def push_children(pending, index, dir, reading)
-        children = children_of(index, :forward)
-        children.size.times do |k|
-          child = children[children.size - 1 - k]
+        first = pending.size
+        add_children(pending, index, dir, reading)
+        reverse_from(pending, first)
+      end
+
+      # Adds the children of the node at `index` to `pending`, each to read
+      # in the direction `dir` after `reading`, the last on the top.
+      #
+      #: (Array[visit] pending, usize index, direction dir, Reading reading) -> void
+      def add_children(pending, index, dir, reading)
+        nodes = @tree.nodes
+        child = index + 1
+        while child < nodes[index].subtree_end
           pending << [child, dir, reading]
+          child = nodes[child].subtree_end
+        end
+      end
+
+      # Reverses the visits of `pending` from the index `first`.
+      #
+      #: (Array[visit] pending, usize first) -> void
+      def reverse_from(pending, first)
+        return if pending.size - first < 2
+
+        i = first
+        j = pending.size - 1
+        while i < j
+          visit = pending[i]
+          pending[i] = pending[j]
+          pending[j] = visit
+          i += 1
+          j -= 1
         end
       end
 
