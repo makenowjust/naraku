@@ -504,6 +504,33 @@ static void test_scheme_info(const void* arg) {
   }
 }
 
+static void test_ascii_heads_of_self_sync(const void* arg) {
+  (void)arg;
+  size_t checked = 0;
+  size_t stride = test_by_depth(85, 17, 1);
+  for (int si = 0; si < NK_SCHEME_COUNT; si++) {
+    nk_scheme_t s = (nk_scheme_t)si;
+    unsigned flags = nk_scheme_info(s)->flags;
+    if ((flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) == 0 || (flags & NK_SCHEME_FLAG_SELF_SYNC) == 0) {
+      continue;
+    }
+    checked++;
+    for (unsigned x = 0; x < 256; x += (unsigned)stride) {
+      for (unsigned yz = 0; yz < 256 * 256; yz++) {
+        for (unsigned a = 0; a < 0x80; a++) {
+          uint8_t p[4] = {(uint8_t)x, (uint8_t)(yz >> 8), (uint8_t)yz, (uint8_t)a};
+          size_t head = nk_scheme_char_head(s, p, sizeof(p), 3);
+          if (head != 3) {
+            CHECK_EQ(head, 3, "%s: the head of %s at 3", test_scheme_name(s), test_hex(p, sizeof(p)));
+            return;
+          }
+        }
+      }
+    }
+  }
+  CHECK(checked > 0, "no self-synchronizing scheme compatible with ASCII");
+}
+
 static void test_scheme_valid_codes(const void* arg) {
   nk_scheme_t s = *(const nk_scheme_t*)arg;
   const char* name = test_scheme_name(s);
@@ -663,6 +690,7 @@ static const nk_scheme_t ALL_SCHEMES[NK_SCHEME_COUNT] = {
 void scheme_invariants_register(test_add_fn_t add) {
   char name[96];
   add("scheme/info", test_scheme_info, NULL);
+  add("scheme/ascii_heads_of_self_sync", test_ascii_heads_of_self_sync, NULL);
   for (int i = 0; i < NK_SCHEME_COUNT; i++) {
     snprintf(name, sizeof(name), "scheme/valid_codes/%s", test_scheme_name(ALL_SCHEMES[i]));
     add(name, test_scheme_valid_codes, &ALL_SCHEMES[i]);
