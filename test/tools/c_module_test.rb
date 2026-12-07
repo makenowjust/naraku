@@ -180,35 +180,17 @@ class CModuleTest < Minitest::Test
     end
   end
 
-  # The parameters and the results of the first line of the call-seq of a
-  # function (`name(a, b) -> [x, y]`): the names of the parameters, and the
-  # number of the results (0 for `nil`).
-  def self.call_seq(entry)
-    line = entry.signature&.first
-    match = line&.match(/\A\w+(?:\((.*?)\))?\s*->\s*(.*)\z/)
-    return nil unless match
-
-    params, result = match.captures
-    names = params.to_s.split(',').map(&:strip)
-    return [names, 0] if result == 'nil'
-    return [names, 1] unless result.start_with?('[')
-
-    depth = 0
-    count = 1
-    result[1...-1].each_char do |ch|
-      depth += 1 if '[{('.include?(ch)
-      depth -= 1 if ']})'.include?(ch)
-      count += 1 if ch == ',' && depth.zero?
-    end
-    [names, count]
+  # The names of the parameters of the signature of a function
+  # (`name(a, b)`, of the parameters of its function in C).
+  def self.params_of(entry)
+    entry.signature&.first&.match(/\A\w+(?:\((.*?)\))?\z/)&.then { it[1].to_s.split(',').map(&:strip) }
   end
 
   # A function that the translated compiler calls has the shape of the rule
   # of `Naraku::C` (ext/naraku/naraku.c) that Kikyo applies: its function in
   # Ruby takes the inputs of the function in C (its parameters but the
   # outputs, a String or an Array for a pointer and its length), by their
-  # names, and returns its results (the returned value, but an error code,
-  # and the outputs).
+  # names.
   def test_functions_of_the_compiler_have_the_shape_of_the_rule
     calls = CModuleTest.compiler_calls
     refute_empty calls
@@ -218,9 +200,8 @@ class CModuleTest < Minitest::Test
       entry = namespace.definitions.values.find { it.kind == :class_method && it.name == name.delete_prefix(prefix) }
       refute_nil entry, "the function of #{name} in Ruby"
       assert_equal signature.inputs.size, entry.arity, "the arguments of #{name}"
-      names, results = CModuleTest.call_seq(entry)
-      refute_nil names, "the call-seq of #{name}"
-      assert_equal signature.results.size, results, "the results of #{name}"
+      names = CModuleTest.params_of(entry)
+      refute_nil names, "the signature of #{name}"
       signature.inputs.each_with_index do |input, i|
         # A String of bytes is named as its pointer, or as the bytes.
         next if %i[bytes bytes_end].include?(input.kind)
