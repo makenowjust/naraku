@@ -12,30 +12,16 @@ extern "C" {
 #endif
 
 /**
- * Enumeration of the strategies of the memo table of a matching (the records
- * of the failed matchings from the points where it backtracks).
- *
- * A matching starts to use the memo table only after it has backtracked
- * enough times, so that a short matching does not pay for it.
+ * The strategies of the memo table of a matching. A matching uses it only after
+ * it has backtracked enough times.
  */
 typedef enum {
-  /**
-   * The default: as `NK_MEMO_TABLE_STRATEGY_KEEP_ALL` when the compiler has
-   * memoized the pattern so that `Regexp.linear_time?` is true, and as
-   * `NK_MEMO_TABLE_STRATEGY_EVICT` otherwise.
-   */
+  /** `KEEP_ALL` when `Regexp.linear_time?` is true for the pattern, and `EVICT` otherwise. */
   NK_MEMO_TABLE_STRATEGY_AUTO = 0,
-  /**
-   * Never drops a record: a matching whose memo table would exceed
-   * `max_memo_table_size` stops with an error.
-   */
+  /** Exceeding `max_memo_table_size` is an error. */
   NK_MEMO_TABLE_STRATEGY_KEEP_ALL,
-  /**
-   * When the memo table would exceed `max_memo_table_size`, drops the records
-   * of the oldest positions, and the matching goes on.
-   */
+  /** Exceeding `max_memo_table_size` drops the records of the oldest positions. */
   NK_MEMO_TABLE_STRATEGY_EVICT,
-  /** Never uses the memo table. */
   NK_MEMO_TABLE_STRATEGY_NONE,
 } nk_memo_table_strategy_t;
 
@@ -43,15 +29,11 @@ typedef enum {
 #define NK_DEFAULT_MEMO_TABLE_STRATEGY NK_MEMO_TABLE_STRATEGY_AUTO
 
 /**
- * Structure representing the options of the matchings by a compiled pattern
- * that are not limits. They are given when the pattern is compiled; a matching
- * may be given options of its own instead.
+ * The options of the matchings that are not limits, given when the pattern is
+ * compiled; a matching may be given options of its own instead.
  */
 typedef struct {
-  /**
-   * The strategy of the memo table. Setting of the implementation:
-   * `(**memo_table=...)`.
-   */
+  /** Setting: `(**memo_table=...)`. */
   nk_memo_table_strategy_t memo_table;
 } nk_match_options_t;
 

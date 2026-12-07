@@ -1,8 +1,7 @@
 /**
  * @file naraku.h
  *
- * The API of Naraku: all the public headers of `naraku/` but the ones for
- * prism.
+ * The API of Naraku: the public headers but the ones for prism.
  */
 
 #ifndef NARAKU_H

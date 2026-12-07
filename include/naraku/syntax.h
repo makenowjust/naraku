@@ -29,9 +29,8 @@ typedef enum {
 } nk_pbuf_type_t;
 
 /**
- * Structure representing a pattern buffer: a portion of the pattern, either a
- * view into the pattern string or a buffer allocated from the arena of the
- * parser, e.g., for a name with escapes. Both live as long as the parser.
+ * Structure representing a pattern buffer: a view into the pattern or a buffer
+ * in the arena of the parser. Both live as long as the parser.
  */
 typedef struct {
   nk_pbuf_type_t type;
@@ -109,7 +108,7 @@ struct nk_node {
  * settings at its position.
  */
 typedef struct {
-  bool ignore_case;                // `i`
+  bool ignore_case;
   nk_case_fold_t case_fold;        // `(*case_fold=...)` and `(*case_fold_locale=...)`
   nk_charset_mode_t charset_mode;  // `NK_CHARSET_CONSISTENT` under `(*unicode_consistent)`
 } nk_char_settings_t;
@@ -127,10 +126,10 @@ struct nk_literal_node {
 
 /** Enumeration of character types. */
 typedef enum {
-  NK_CHAR_TYPE_WORD = 0,   // `\w`, `\W`
-  NK_CHAR_TYPE_DIGIT,      // `\d`, `\D`
-  NK_CHAR_TYPE_SPACE,      // `\s`, `\S`
-  NK_CHAR_TYPE_HEX_DIGIT,  // `\h`, `\H`
+  NK_CHAR_TYPE_WORD = 0,
+  NK_CHAR_TYPE_DIGIT,
+  NK_CHAR_TYPE_SPACE,
+  NK_CHAR_TYPE_HEX_DIGIT,
 } nk_char_type_t;
 
 /** Enumeration of POSIX character classes. */
@@ -157,7 +156,7 @@ typedef enum {
  */
 typedef struct {
   nk_pbuf_t name_buf;
-  size_t name_offset;  // the span of the name in the pattern
+  size_t name_offset;
   size_t name_length;
 } nk_char_name_ref_t;
 
@@ -166,41 +165,26 @@ typedef struct {
  * leaves are the items, and the inner nodes are the operations.
  */
 typedef enum {
-  // Leaves:
-  NK_CLASS_EXPR_CODE = 0,     // `a`, `\x61`, `\u{E9}`
-  NK_CLASS_EXPR_RANGE,        // `a-z`
-  NK_CLASS_EXPR_CHAR_TYPE,    // `\w`, `\D`
-  NK_CLASS_EXPR_POSIX_CLASS,  // `[:alpha:]`, `[:^alpha:]`
-  NK_CLASS_EXPR_CHAR_PROP,    // `\p{Lu}`, `\P{Lu}`, `\p{RGI_Emoji}`
-  NK_CLASS_EXPR_CHAR_NAME,    // `\N{LATIN SMALL LETTER A}`
-  // A string under `(*string_escapes)`, of its characters as children: none or
-  // two or more.
+  NK_CLASS_EXPR_CODE = 0,
+  NK_CLASS_EXPR_RANGE,
+  NK_CLASS_EXPR_CHAR_TYPE,
+  NK_CLASS_EXPR_POSIX_CLASS,
+  NK_CLASS_EXPR_CHAR_PROP,
+  NK_CLASS_EXPR_CHAR_NAME,
+  // Under `(*string_escapes)`, of its characters as children: none or two or more.
   NK_CLASS_EXPR_STRING,
-  // Inner nodes:
-  NK_CLASS_EXPR_UNION,                 // the items written in a row (`ab`, `a-z\d`); two or more children
-  NK_CLASS_EXPR_INTERSECTION,          // `&&`; two or more children
-  NK_CLASS_EXPR_DIFFERENCE,            // `--` under `(*class_sets)`; two or more children, folded from the left
-  NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE,  // `~~` under `(*class_sets)`; two or more children
-  NK_CLASS_EXPR_COMPLEMENT,            // `[^...]` (the outer one and a nested one)
+  NK_CLASS_EXPR_UNION,                 // the items written in a row; two or more children
+  NK_CLASS_EXPR_INTERSECTION,          // two or more children
+  NK_CLASS_EXPR_DIFFERENCE,            // two or more children, folded from the left
+  NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE,  // two or more children
+  NK_CLASS_EXPR_COMPLEMENT,
 } nk_class_expr_type_t;
 
 typedef struct nk_class_expr nk_class_expr_t;
 
 /**
- * Structure representing an expression in a character class.
- *
- * The items written in a row bind tighter than the operators, and a chain of
- * one operator is one node. A nested class is the expression of its contents,
- * whose span is widened to the brackets; a negated one is a `COMPLEMENT`.
- *
- * Under `(*string_escapes)`, `\u{...}` and `\x{...}` of two or more codes are a
- * `STRING` of `CODE`s, and `\q{...}` is the `UNION` of its alternatives, an
- * alternative of one character being the character. One alternative alone is
- * itself, spanning `\q{...}`.
- *
- * The names of `\p{...}` and `\N{...}` are left as they are written: what they
- * name, and whether a negated set may have strings, are decided by the meaning
- * of the matching.
+ * Structure representing an expression in a character class. A nested class is
+ * the expression of its contents, whose span is widened to the brackets.
  */
 struct nk_class_expr {
   nk_class_expr_type_t type;
@@ -210,8 +194,7 @@ struct nk_class_expr {
     struct {
       uint32_t code;
     } code;
-    // An end of `\N{...}` has its name (`NULL` otherwise), and then its code
-    // is 0.
+    // An end written as `\N{...}` has its name and the code 0.
     struct {
       uint32_t begin_code;
       uint32_t end_code;
@@ -324,45 +307,45 @@ struct nk_back_ref_node {
   nk_node_t base;
   nk_char_settings_t char_settings;
   nk_ref_target_kind_t target_kind;
-  nk_pbuf_t name_buf;    // valid when `target_kind == NK_REF_TARGET_KIND_NAME`
-  uint32_t capture_num;  // valid (`capture_num > 0`) when `target_kind == NK_REF_TARGET_KIND_CAPTURE_NUM`
+  nk_pbuf_t name_buf;
+  uint32_t capture_num;
   size_t resolved_capture_name_map_entry_index;
   size_t resolved_capture_num_count;
   bool has_depth;
-  int32_t depth;  // valid when `has_depth == true`
+  int32_t depth;
 };
 
 /** Enumeration of the targets of a call (`\g<...>`). */
 typedef enum {
-  NK_CALL_TARGET_KIND_ROOT = 0,     // `\g<0>`
-  NK_CALL_TARGET_KIND_CAPTURE_NUM,  // `\g<1>`
-  NK_CALL_TARGET_KIND_NAME,         // `\g<name>`
+  NK_CALL_TARGET_KIND_ROOT = 0,  // `\g<0>`
+  NK_CALL_TARGET_KIND_CAPTURE_NUM,
+  NK_CALL_TARGET_KIND_NAME,
 } nk_call_target_kind_t;
 
 struct nk_call_node {
   nk_node_t base;
   nk_call_target_kind_t target_kind;
-  nk_pbuf_t name_buf;             // valid when `target_kind == NK_CALL_TARGET_KIND_NAME`
-  uint32_t capture_num;           // valid (`capture_num > 0`) when `target_kind == NK_CALL_TARGET_KIND_CAPTURE_NUM`
+  nk_pbuf_t name_buf;
+  uint32_t capture_num;
   uint32_t resolved_capture_num;  // `0` means root
 };
 
 /** Enumeration of assertion types. */
 typedef enum {
-  NK_ASSERTION_TYPE_BEGIN_OF_LINE = 0,      // `^`
-  NK_ASSERTION_TYPE_END_OF_LINE,            // `$`
-  NK_ASSERTION_TYPE_BEGIN_OF_STRING,        // `\A`
-  NK_ASSERTION_TYPE_END_OF_STRING_STRICT,   // `\z`
-  NK_ASSERTION_TYPE_END_OF_STRING_LOOSE,    // `\Z`
-  NK_ASSERTION_TYPE_BEGIN_OF_MATCHING,      // `\G`
-  NK_ASSERTION_TYPE_WORD_BOUNDARY,          // `\b`
-  NK_ASSERTION_TYPE_NON_WORD_BOUNDARY,      // `\B`
-  NK_ASSERTION_TYPE_GRAPHEME_BOUNDARY,      // `\y` under `(*grapheme_cluster_boundaries)`
-  NK_ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY,  // `\Y` under `(*grapheme_cluster_boundaries)`
-  NK_ASSERTION_TYPE_POSITIVE_LOOKAHEAD,     // `(?=...)`
-  NK_ASSERTION_TYPE_NEGATIVE_LOOKAHEAD,     // `(?!...)`
-  NK_ASSERTION_TYPE_POSITIVE_LOOKBEHIND,    // `(?<=...)`
-  NK_ASSERTION_TYPE_NEGATIVE_LOOKBEHIND,    // `(?<!...)`
+  NK_ASSERTION_TYPE_BEGIN_OF_LINE = 0,
+  NK_ASSERTION_TYPE_END_OF_LINE,
+  NK_ASSERTION_TYPE_BEGIN_OF_STRING,
+  NK_ASSERTION_TYPE_END_OF_STRING_STRICT,  // `\z`
+  NK_ASSERTION_TYPE_END_OF_STRING_LOOSE,   // `\Z`
+  NK_ASSERTION_TYPE_BEGIN_OF_MATCHING,     // `\G`
+  NK_ASSERTION_TYPE_WORD_BOUNDARY,
+  NK_ASSERTION_TYPE_NON_WORD_BOUNDARY,
+  NK_ASSERTION_TYPE_GRAPHEME_BOUNDARY,      // `\y`
+  NK_ASSERTION_TYPE_NON_GRAPHEME_BOUNDARY,  // `\Y`
+  NK_ASSERTION_TYPE_POSITIVE_LOOKAHEAD,
+  NK_ASSERTION_TYPE_NEGATIVE_LOOKAHEAD,
+  NK_ASSERTION_TYPE_POSITIVE_LOOKBEHIND,
+  NK_ASSERTION_TYPE_NEGATIVE_LOOKBEHIND,
 } nk_assertion_type_t;
 
 /** Structure representing an assertion node in the regex AST. */
@@ -373,14 +356,14 @@ struct nk_assertion_node {
   // `\b` and `\B`, whether the word characters are ASCII only.
   nk_charset_mode_t charset_mode;
   bool is_ascii_only;
-  nk_node_t* child;  // nullable, used for lookaround assertions
+  nk_node_t* child;  // only for lookarounds
 };
 
 /** Enumeration of quantifier types. */
 typedef enum {
-  NK_QUANTIFIER_TYPE_GREEDY = 0,  // e.g., `a*`
-  NK_QUANTIFIER_TYPE_RELUCTANT,   // e.g., `a*?`
-  NK_QUANTIFIER_TYPE_POSSESSIVE,  // e.g., `a*+`
+  NK_QUANTIFIER_TYPE_GREEDY = 0,
+  NK_QUANTIFIER_TYPE_RELUCTANT,
+  NK_QUANTIFIER_TYPE_POSSESSIVE,
 } nk_quantifier_type_t;
 
 /** Structure representing a quantifier node in the regex AST. */
@@ -389,7 +372,7 @@ struct nk_quantifier_node {
   nk_node_t* child;
   uint32_t min;
   bool has_max;
-  uint32_t max;  // only meaningful when `has_max == true`
+  uint32_t max;
   nk_quantifier_type_t type;
 };
 
@@ -397,10 +380,10 @@ struct nk_quantifier_node {
 struct nk_capture_node {
   nk_node_t base;
   bool has_name;
-  nk_pbuf_t name_buf;  // valid when `has_name == true`
-  size_t name_offset;  // the span of the name as written in the pattern
+  nk_pbuf_t name_buf;
+  size_t name_offset;
   size_t name_length;
-  uint32_t capture_num;  // `> 0` for numbered captures; otherwise 0
+  uint32_t capture_num;  // 0 for an unnumbered capture
   nk_node_t* child;
 };
 
@@ -426,12 +409,12 @@ struct nk_absence_node {
 struct nk_conditional_node {
   nk_node_t base;
   nk_ref_target_kind_t target_kind;
-  nk_pbuf_t name_buf;    // valid when `target_kind == NK_REF_TARGET_KIND_NAME`
-  uint32_t capture_num;  // valid (`capture_num > 0`) when `target_kind == NK_REF_TARGET_KIND_CAPTURE_NUM`
+  nk_pbuf_t name_buf;
+  uint32_t capture_num;
   size_t resolved_capture_name_map_entry_index;
   size_t resolved_capture_num_count;
   bool has_depth;
-  int32_t depth;  // valid when `has_depth == true`
+  int32_t depth;
   nk_node_t* yes_child;
   nk_node_t* no_child;  // nullable
 };
@@ -475,15 +458,8 @@ typedef struct {
 
 /**
  * Enumeration of the execution settings that the switches at the head of a
- * pattern write, one bit for each.
- *
- * A switch of the specification, `(*name=value)`, is one that every engine
- * follows. A setting of the implementation, `(**name)` or `(**name=value)`,
- * is one of Naraku's engine, which another engine may ignore; Naraku ignores
- * one of a name it does not know, with `NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING`.
- *
- * The value of a limit is decimal digits, in the unit of its field, but the
- * one of `(*timeout=...)`, which is seconds with up to 9 digits after `.`.
+ * pattern write, one bit for each. A setting of the implementation, `(**...)`,
+ * is one of Naraku's engine, which another engine may ignore.
  */
 typedef enum {
   /** `(*max_interval_bound=...)`. */
@@ -502,32 +478,23 @@ typedef enum {
   NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE = 1 << 6,
   /** `(**max_dfa_cache_size=...)`. */
   NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE = 1 << 7,
-  /** `(**no_backtrack)`, which the compiler reads. */
+  /** `(**no_backtrack)`. */
   NK_EXECUTION_SETTING_NO_BACKTRACK = 1 << 8,
-  /**
-   * `(**must_be_memoizable)`: the compiler must memoize the pattern so that
-   * `Regexp.linear_time?` is true, or compiling the pattern is an error.
-   */
+  /** `(**must_be_memoizable)`: compiling fails unless `Regexp.linear_time?` would be true. */
   NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE = 1 << 9,
   /** `(**memo_table=...)`. */
   NK_EXECUTION_SETTING_MEMO_TABLE = 1 << 10,
-  /** `(**max_nfa_size=...)`, which the compiler reads. */
+  /** `(**max_nfa_size=...)`. */
   NK_EXECUTION_SETTING_MAX_NFA_SIZE = 1 << 11,
 } nk_execution_setting_t;
 
 /**
  * Structure representing the execution settings written at the head of a
- * pattern, by the switches before anything else. A setting is written only if
- * its bit is in `written`; the fields of the others are 0.
- *
- * A limit written there can only lower the limit of the host. The parser
- * uses the smaller of each limit of reading the pattern and the one of its
- * options. The limits of the matchings are only recorded: the compiler takes
- * the smaller of each and the host's, and a limit that the host gives to a
- * matching takes precedence over both.
+ * pattern; the fields of the settings not in `written` are 0. A limit written
+ * there can only lower the limit of the host.
  */
 typedef struct {
-  /** The settings written, as the bits of `nk_execution_setting_t`. */
+  /** The bits of `nk_execution_setting_t`. */
   uint32_t written;
   nk_pattern_limits_t pattern_limits;
   nk_match_limits_t match_limits;
@@ -539,8 +506,8 @@ typedef struct {
  * or the number of a group without the names.
  */
 typedef struct {
-  nk_pbuf_t name_buf;  // the name (empty without the names)
-  // The span of the name as written in the first group of the name.
+  nk_pbuf_t name_buf;  // empty without the names
+  // The span of the name in the first group of the name.
   size_t name_offset;
   size_t name_length;
   uint32_t* capture_nums;
@@ -557,17 +524,14 @@ struct nk_parser {
   const uint8_t* pattern_bytes_begin;
   const uint8_t* pattern_bytes_end;
 
-  // States:
   const uint8_t* pattern_bytes;
 
-  // Options:
   bool extended_mode;
   bool ignore_case;
   bool dot_allows_newline;
   bool char_type_is_ascii_only;
   bool posix_char_class_is_ascii_only;
 
-  // Switches:
   bool class_sets;
   bool string_escapes;
   bool unicode_consistent;
@@ -583,12 +547,9 @@ struct nk_parser {
   uintptr_t stack_base;  // 0 until parsing begins, without the one of the options
   nk_execution_settings_t execution_settings;
 
-  // The tree lives until the parser is freed.
   nk_arena_t arena;
 
-  // Internal states:
-  // The opening `\u{` or `\x{` with more codes to read, or NULL, and the most
-  // digits of its codes.
+  // The opening `\u{` or `\x{` with more codes to read, or NULL.
   const uint8_t* code_escape_brace_bytes;
   const uint8_t* code_escape_brace_bytes_end;
   int code_escape_max_digits;
@@ -601,7 +562,6 @@ struct nk_parser {
   uint32_t parse_depth;
   uint32_t lookaround_depth;
 
-  // Statistics:
   bool has_named_captures;
   nk_capture_entry_t* capture_entries;
   size_t capture_entries_len;
@@ -614,11 +574,9 @@ struct nk_parser {
   // An error in recording a warning, returned at the end of parsing.
   nk_error_t warnings_error;
 
-  // Error reporting:
   const uint8_t* error_bytes;
   const uint8_t* error_bytes_end;
-  // Whether parsing goes on after an error that keeps the structure of the
-  // pattern, recording the errors here.
+  // Whether parsing goes on after an error that keeps the structure of the pattern.
   bool recovers_errors;
   // Whether the escape of a code just read was given up after an error: its
   // code is not a code of the pattern.
@@ -630,14 +588,13 @@ struct nk_parser {
 
 /** Structure representing the options for a regex parser. */
 typedef struct {
-  bool extended_mode;                   // `x`
-  bool ignore_case;                     // `i`
-  bool dot_allows_newline;              // `m`
-  bool char_type_is_ascii_only;         // `a`, `d`, `u`
-  bool posix_char_class_is_ascii_only;  // `a`, `d`, `u`
+  bool extended_mode;
+  bool ignore_case;
+  bool dot_allows_newline;
+  bool char_type_is_ascii_only;
+  bool posix_char_class_is_ascii_only;
 
-  // The switches, as if the pattern began with them. A switch in the pattern
-  // overrides them.
+  // The switches, as if the pattern began with them.
   bool class_sets;
   bool string_escapes;
   bool unicode_consistent;
@@ -652,8 +609,7 @@ typedef struct {
   nk_pattern_limits_t limits;
 
   // The address in the stack from which `limits.max_parse_stack_size` counts,
-  // so that the host and Naraku may share one budget; 0 for where parsing
-  // begins.
+  // or 0 for where parsing begins.
   uintptr_t stack_base;
 } nk_parser_options_t;
 
@@ -698,10 +654,7 @@ nk_error_t nk_parser_init(
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_parser_parse(nk_parser_t* parser, nk_node_t** out_node_ptr);
 
-/**
- * Resolves the references in the parsed AST: numbers the captures, makes the
- * table of the captures, and resolves the references to the groups.
- */
+/** Numbers the captures and resolves the references in the parsed AST. */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_parser_postprocess(nk_parser_t* parser, nk_node_t* root_node);
 
@@ -710,18 +663,11 @@ NARAKU_EXPORTED_FUNCTION
 nk_error_t
 nk_node_get_resolved_capture_nums(const nk_parser_t* parser, const nk_node_t* node, uint32_t* out_capture_nums);
 
-/**
- * Returns the warnings found by `nk_parser_parse` and
- * `nk_parser_postprocess`, and stores their number in `*out_len`. They live
- * until the parser is freed.
- */
+/** Returns the warnings found so far and their number in `*out_len`. They live until the parser is freed. */
 NARAKU_EXPORTED_FUNCTION
 const nk_parser_warning_t* nk_parser_warnings(const nk_parser_t* parser, size_t* out_len);
 
-/**
- * Returns the execution settings written at the head of the pattern, read by
- * `nk_parser_parse`. They live until the parser is freed.
- */
+/** Returns the execution settings read by `nk_parser_parse`. They live until the parser is freed. */
 NARAKU_EXPORTED_FUNCTION
 const nk_execution_settings_t* nk_parser_execution_settings(const nk_parser_t* parser);
 

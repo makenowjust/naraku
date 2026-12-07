@@ -1,17 +1,9 @@
 /**
  * @file naraku/encoding.h
  *
- * The charset and encoding API.
- *
- * - A charset answers the properties of codes. It is data only, made by
- *   Naraku's generator and verified at build time.
- * - An encoding is a pair of a scheme and its charsets: the compat charset
- *   (the default; it reproduces the current Ruby) and the consistent charset
- *   (under `(*unicode_consistent)`; derived from Unicode).
- *
- * The functions asking about properties take an encoding and a
- * `nk_charset_mode_t`, never a charset directly, so that a charset cannot be
- * used with a wrong scheme.
+ * The charset and encoding API. An encoding is a scheme and two charsets: the
+ * compat charset, which reproduces the current Ruby, and the consistent
+ * charset (under `(*unicode_consistent)`), derived from Unicode.
  */
 
 #ifndef NARAKU_ENCODING_H
@@ -36,7 +28,7 @@ extern "C" {
 /** A charset (opaque). */
 struct ink_charset;
 
-/** The case mapping of strings of a compat charset (opaque), apart from the charset. */
+/** The case mapping of strings of a compat charset (opaque). */
 struct ink_case_map_table;
 
 /**
@@ -45,23 +37,15 @@ struct ink_case_map_table;
  */
 typedef struct {
   nk_scheme_t scheme;
-  /** The compat charset (the default). */
   const struct ink_charset* compat_charset;
   /**
-   * The consistent charset, under `(*unicode_consistent)`. The same as
-   * `compat_charset` for Unicode encodings but the UTF-8 of the Japanese
-   * mobile carriers, whose consistent charsets map their emoji to Unicode.
-   * For the other encodings, it maps the codes to Unicode, and its properties
-   * are derived. It maps the case of strings through Unicode; a character
-   * whose mapping has a character without a code in the charset stays as it
-   * is.
+   * The same as `compat_charset` for Unicode encodings but the UTF-8 of the
+   * Japanese mobile carriers; for the others, it maps the codes to Unicode.
    */
   const struct ink_charset* consistent_charset;
   /**
-   * The case mapping of strings of the compat charset, for a non-Unicode
-   * encoding whose compat charset is a table of Onigmo's behavior; `NULL` for
-   * the others, which map through Unicode. It is apart from the charset, so
-   * that a build without the case mapping of strings does not compile it.
+   * The case mapping of strings for a non-Unicode encoding whose compat charset
+   * follows Onigmo; `NULL` for the others, which map through Unicode.
    */
   const struct ink_case_map_table* case_map_table;
 } nk_encoding_t;
@@ -77,9 +61,6 @@ typedef enum {
 // Encodings defined by Naraku
 //
 // ============================================================================
-
-// An encoding with NARAKU_CONST_UNLESS_IMPORTED points to the charsets of the
-// common sources, which a host may build into another library.
 
 NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_ascii_8bit;
 NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_us_ascii;
@@ -197,38 +178,29 @@ NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_gb19
 // ============================================================================
 
 /**
- * A character property, one namespace for all charsets: 0..14 are in the same
- * order as Onigmo's `ONIGENC_CTYPE_*`. The functions taking a property of
- * characters answer a number out of `NK_MIN_CHAR_PROP..NK_MAX_CHAR_PROP` as a
- * property that no charset has.
+ * A property of characters, one namespace for all charsets; 0..14 are in the
+ * order of Onigmo's `ONIGENC_CTYPE_*`. A number out of
+ * `NK_MIN_CHAR_PROP..NK_MAX_CHAR_PROP` is a property that no charset has.
  */
 typedef uint32_t nk_char_prop_t;
 
 /**
- * Resolves a property name (as in `\p{...}`) to a property, independently of
- * any charset.
- *
- * The names are matched ignoring ASCII case, `_`, `-` and the ASCII white
- * space, as UAX44-LM3; an initial prefix "is" is not ignored.
- *
- * Returns `NK_ERR_INVALID_CHAR_PROP_NAME` if the name is unknown, also for
- * the name of a property of strings.
+ * Resolves a property name (as in `\p{...}`) to a property of characters,
+ * ignoring ASCII case, `_`, `-` and the ASCII white space as UAX44-LM3, but not
+ * an initial "is". A property of strings is `NK_ERR_INVALID_CHAR_PROP_NAME`.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_prop_lookup(const uint8_t* name, size_t n, nk_char_prop_t* out_char_prop);
 
 /**
- * A property of strings (`RGI_Emoji` and its parts), whose members are
- * strings of one or more characters. The numbers are above every property of
- * characters.
+ * A property of strings (`RGI_Emoji` and its parts); the numbers are above
+ * every property of characters.
  */
 typedef uint32_t nk_string_prop_t;
 
 /** The kind of property a name names. */
 typedef enum {
-  /** A property of characters (`nk_char_prop_t`). */
   NK_PROP_NAME_CHAR = 0,
-  /** A property of strings (`nk_string_prop_t`). */
   NK_PROP_NAME_STRING = 1,
 } nk_prop_name_kind_t;
 
@@ -242,30 +214,21 @@ typedef struct {
 /**
  * Resolves a property name to a property of characters or of strings, as
  * `nk_prop_lookup` does.
- *
- * Returns `NK_ERR_INVALID_CHAR_PROP_NAME` if the name is unknown.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_prop_name_lookup(const uint8_t* name, size_t n, nk_prop_name_t* out_prop);
 
 /** How a charset has a property. */
 typedef enum {
-  /** The charset does not have the property. */
   NK_PROP_UNSUPPORTED = 0,
-  /** The charset has a static table of the property. */
   NK_PROP_STATIC = 1,
-  /**
-   * The ranges, or the strings of a property of strings, are derived from the
-   * table from codes to Unicode, and given only with a cache.
-   */
+  /** Derived from the table from codes to Unicode, and given only with a cache. */
   NK_PROP_DERIVED = 2,
 } nk_prop_kind_t;
 
 /**
- * Returns how the charset of mode `m` has `char_prop`.
- *
- * A property may be in a charset only for internal use: the parser decides
- * whether `\p{...}` may name a property.
+ * Returns how the charset of mode `m` has `char_prop`. A property may be there
+ * only for internal use: the parser decides which `\p{...}` may name.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_prop_kind_t nk_encoding_prop_kind(const nk_encoding_t* enc, nk_charset_mode_t m, nk_char_prop_t char_prop);
@@ -278,24 +241,16 @@ NARAKU_EXPORTED_FUNCTION
 bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t code, nk_char_prop_t char_prop);
 
 /**
- * Returns whether the code point `code` is uppercase or titlecase in the
- * version `unicode_version` of Unicode. These are the characters that begin a
- * constant name of Ruby in a Unicode encoding.
- *
- * `unicode_version` is `(major << 16) | (minor << 8) | update`. A version
- * out of `NK_UNICODE_OLDEST_VERSION..NK_UNICODE_VERSION` is answered as the
- * nearest of them, and a version between two versions of the data as the
- * older of them.
+ * Returns whether `code` is uppercase or titlecase in the version
+ * `(major << 16) | (minor << 8) | update` of Unicode. A version without data
+ * is answered as the newest version of the data not after it, or the oldest.
  */
 NARAKU_EXPORTED_FUNCTION
 bool nk_unicode_is_upper_or_titlecase(uint32_t code, uint32_t unicode_version);
 
 /**
- * Returns whether the character `code` begins a constant name of Ruby with
- * the charset of mode `m`, as Ruby's `rb_sym_constant_char_p`: with the
- * Unicode charset, `nk_unicode_is_upper_or_titlecase`; with the others, an
- * uppercase code, or a code neither uppercase nor lowercase that the full case
- * folding changes.
+ * Returns whether the character `code` begins a constant name of Ruby with the
+ * charset of mode `m`, as Ruby's `rb_sym_constant_char_p`.
  */
 NARAKU_EXPORTED_FUNCTION
 bool nk_encoding_starts_constant(
@@ -318,11 +273,9 @@ typedef struct {
 } nk_ranges_t;
 
 /**
- * Writes the ranges of `char_prop` to `out_ranges` for a `NK_PROP_STATIC` property.
- * The ranges may contain codes that are not valid characters of the scheme.
- *
- * Returns `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` if the property is not
- * `NK_PROP_STATIC`.
+ * Writes the ranges of `char_prop`, a `NK_PROP_STATIC` property, to
+ * `out_ranges`. They may contain codes that are not valid characters of the
+ * scheme.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_encoding_prop_ranges(
@@ -333,11 +286,9 @@ nk_error_t nk_encoding_prop_ranges(
 );
 
 /**
- * The cache of an encoding's data built on demand, owned by the host: the
- * derived ranges of properties, the strings of the properties of strings, and
- * the classes of case folding. Naraku has no global state: the host decides
- * its lifetime and synchronizes it between threads. A cache may be shared by
- * all the encodings and modes.
+ * The cache of an encoding's data built on demand, owned by the host, which
+ * decides its lifetime and synchronizes it between threads. A cache may be
+ * shared by all the encodings and modes.
  */
 typedef struct nk_encoding_cache nk_encoding_cache_t;
 
@@ -351,13 +302,8 @@ void nk_encoding_cache_free(nk_encoding_cache_t* cache);
 
 /**
  * `nk_encoding_prop_ranges` that also derives the ranges of a `NK_PROP_DERIVED`
- * property into `cache`. The ranges are valid until the cache is freed. They
- * contain only the valid codes of the scheme, except in the four-byte codes of
- * GB18030, where a range may cover invalid codes between valid ends.
- *
- * Returns `NK_ERR_MEMORY_ALLOCATION_FAILED` if the allocation fails, and
- * `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` for a number that is not a property of
- * characters.
+ * property into `cache`. They contain only valid codes, except that a range of
+ * the four-byte codes of GB18030 may cover invalid codes.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_encoding_prop_ranges_cached(
@@ -375,10 +321,8 @@ nk_error_t nk_encoding_prop_ranges_cached(
 // ============================================================================
 
 /**
- * A list of strings of codes, one after another in `data`: each string is its
- * length `n` (at least 1) and then its `n` codes. `count` is the number of the
- * strings, and `size` the number of the elements of `data`. `data` is not
- * NULL, also for no strings.
+ * `count` strings of codes in the `size` elements of `data`, each its length
+ * (at least 1) and then its codes. `data` is not NULL, also for no strings.
  */
 typedef struct {
   size_t count;
@@ -397,20 +341,10 @@ nk_prop_kind_t
 nk_encoding_string_prop_kind(const nk_encoding_t* enc, nk_charset_mode_t m, nk_string_prop_t string_prop);
 
 /**
- * Writes the strings of the property of strings `string_prop` in the codes of
- * the encoding with the charset of mode `m` to `out_strings`, for a
- * `NK_PROP_STATIC` property. The strings are static data: no string is listed
- * twice, and no string is empty.
- *
- * In the consistent mode of an encoding not of Unicode codes, they are the
- * strings of Unicode all of whose characters have codes in the charset, as
- * every string of codes that maps to one of them.
- *
- * The strings are in the order of the parts of `NK_STRING_PROP_RGI_EMOJI`,
+ * Writes the strings of `string_prop`, a `NK_PROP_STATIC` property, in the
+ * codes of the charset of mode `m` to `out_strings`. They are static data,
+ * without duplicates, in the order of the parts of `NK_STRING_PROP_RGI_EMOJI`,
  * each part sorted by the codes.
- *
- * Returns `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` if the property is not
- * `NK_PROP_STATIC`.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_encoding_string_prop_strings(
@@ -422,11 +356,7 @@ nk_error_t nk_encoding_string_prop_strings(
 
 /**
  * `nk_encoding_string_prop_strings` that also builds the strings of a
- * `NK_PROP_DERIVED` property into `cache`. The strings are valid until the
- * cache is freed.
- *
- * Returns `NK_ERR_MEMORY_ALLOCATION_FAILED` if the allocation fails, and
- * `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` for a `NK_PROP_UNSUPPORTED` property.
+ * `NK_PROP_DERIVED` property into `cache`.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_encoding_string_prop_strings_cached(
@@ -445,9 +375,7 @@ nk_error_t nk_encoding_string_prop_strings_cached(
 
 /** What a name of `nk_encoding_char_name_lookup` names. */
 typedef enum {
-  /** A character: a name of the Name property, or an alias. */
   NK_CHAR_NAME_CHAR = 0,
-  /** A named character sequence: two or more characters. */
   NK_CHAR_NAME_SEQUENCE = 1,
 } nk_char_name_kind_t;
 
@@ -471,18 +399,9 @@ NARAKU_INLINE nk_strings_t nk_char_name_strings(const nk_char_name_t* char_name)
 
 /**
  * Looks up a character or a named character sequence by its name (as in
- * `\N{...}`), and writes its codes in the encoding with the charset of mode
- * `m` to `out_char_name`.
- *
- * The names are matched by UAX44-LM2. A name derived from a code has the code
- * in 4 to 6 digits, without more zeros.
- *
- * In the consistent mode of an encoding not of Unicode codes, the codes are
- * those of the characters in the charset, or `NK_ERR_CHAR_NAME_NOT_IN_ENCODING`
- * if some character has no code. The compat mode of such an encoding returns
- * `NK_ERR_UNSUPPORTED_ENCODING`.
- *
- * Returns `NK_ERR_INVALID_CHAR_NAME` if the name is unknown.
+ * `\N{...}`, matched by UAX44-LM2) and writes its codes in the charset of mode
+ * `m` to `out_char_name`. An encoding not of Unicode codes returns
+ * `NK_ERR_UNSUPPORTED_ENCODING` in the compat mode.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_encoding_char_name_lookup(
@@ -501,31 +420,24 @@ nk_error_t nk_encoding_char_name_lookup(
 
 /** The kind of case folding (`(*case_fold=...)` in a pattern). */
 typedef enum {
-  /** Full case folding, including 1-to-many (the default). */
   NK_CASE_FOLD_FULL = 0,
-  /** Simple 1-to-1 case folding. */
   NK_CASE_FOLD_SIMPLE = 1,
 } nk_case_fold_kind_t;
 
 /** The locale of case folding (`(*case_fold_locale=...)` in a pattern). */
 typedef enum {
-  /** No rules of a locale (the default). */
   NK_CASE_FOLD_LOCALE_NONE = 0,
-  /** The Turkic rules. Only for the Unicode charset. */
+  /** Only for the Unicode charset. */
   NK_CASE_FOLD_LOCALE_TURKIC = 1,
-  /**
-   * The Lithuanian rules: the same as no rules, as Unicode has the rules of a
-   * language only for the Turkic case folding.
-   */
+  /** The same as no rules: Unicode has no Lithuanian rules of case folding. */
   NK_CASE_FOLD_LOCALE_LITHUANIAN = 2,
-  /** ASCII: `A`-`Z` fold to `a`-`z`, and no other code folds, in both modes. */
+  /** Only `A`-`Z` fold, in both modes. */
   NK_CASE_FOLD_LOCALE_ASCII = 3,
 } nk_case_fold_locale_t;
 
 /**
- * The case folding: its mode and its locale. A value with a mode or a locale
- * out of their enumerations is invalid: the functions returning a number
- * return 0 for it, and the others `NK_ERR_INVALID_CASE_FOLD`.
+ * The case folding: its kind and its locale. With a value out of their
+ * enumerations, the functions return 0 or `NK_ERR_INVALID_CASE_FOLD`.
  */
 typedef struct {
   nk_case_fold_kind_t kind;
@@ -548,11 +460,8 @@ static inline bool nk_case_fold_valid(nk_case_fold_t case_fold) {
 
 /**
  * Writes the case folding of `code` to `out_codes` (`NK_MAX_FOLD_LEN` codes)
- * and returns the number of the written codes (at least 1), or 0 for an
- * invalid `case_fold`.
- *
- * The equivalence classes are limited to the codes of the charset, and a
- * multi-code folding is used only when all of its codes are in the charset.
+ * and returns their number, or 0 for an invalid `case_fold`. A folding to
+ * several codes is used only when all of them are in the charset.
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_fold(
@@ -573,12 +482,9 @@ typedef struct {
 } nk_unfold_item_t;
 
 /**
- * Lists the codes, other than `codes[0]` itself, that fold to a prefix of
- * `codes[0..len)`. `len` is 1..`NK_MAX_FOLD_LEN`, and the codes must be folded
- * ones.
- *
- * Writes the items to `out_items` (`NK_MAX_UNFOLD_ITEMS` items) and returns
- * the number of the written items, or 0 for an invalid `case_fold`.
+ * Writes the codes, other than `codes[0]`, that fold to a prefix of the folded
+ * codes `codes[0..len)` to `out_items` (`NK_MAX_UNFOLD_ITEMS` items), and
+ * returns their number, or 0 for an invalid `case_fold`.
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_unfold(
@@ -602,17 +508,10 @@ size_t nk_encoding_unfold_exact(
 );
 
 /**
- * Writes the classes of case folding of the charset of mode `m` to
- * `out_elements`: one class for every folded sequence that other codes fold
- * to. Every code whose case folding is not itself is in exactly one class.
- *
- * A class is two lists of codes, each its length and then its codes: the
- * folded sequence, and the codes that fold to it (sorted), other than the
- * code of the sequence itself when it is one code. The classes are one after
- * another.
- *
- * Writes at most `cap` elements, and returns the number of the elements of
- * all the classes, or 0 for an invalid `case_fold`.
+ * Writes at most `cap` elements of the classes of case folding to
+ * `out_elements`, and returns the number of the elements of all of them, or 0
+ * for an invalid `case_fold`. A class is a folded sequence and the other codes
+ * that fold to it (sorted), each its length and then its codes.
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_fold_classes(
@@ -624,12 +523,8 @@ size_t nk_encoding_fold_classes(
 );
 
 /**
- * `nk_encoding_fold_classes` built into `cache`: writes the classes to
- * `out_classes` (not NULL, also for no class) and the number of their elements
- * to `out_len`. The classes are valid until the cache is freed.
- *
- * Returns `NK_ERR_INVALID_CASE_FOLD` for an invalid `case_fold`, and
- * `NK_ERR_MEMORY_ALLOCATION_FAILED` if the allocation fails.
+ * `nk_encoding_fold_classes` built into `cache`; `*out_classes` is not NULL,
+ * also for no class.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_encoding_fold_classes_cached(
@@ -642,11 +537,8 @@ nk_error_t nk_encoding_fold_classes_cached(
 );
 
 /**
- * Writes to `out_folded` whether some code whose case folding is not itself
- * folds to a sequence containing `code`, by the classes built into `cache`.
- *
- * Returns `NK_ERR_INVALID_CASE_FOLD` for an invalid `case_fold`, and
- * `NK_ERR_MEMORY_ALLOCATION_FAILED` if the allocation fails.
+ * Writes to `out_folded` whether some other code folds to a sequence
+ * containing `code`, by the classes built into `cache`.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_encoding_folded_from_others_cached(
@@ -664,36 +556,25 @@ nk_error_t nk_encoding_folded_from_others_cached(
 //
 // ============================================================================
 
-/** Operations of case mapping. */
+/** Operations of case mapping, as Ruby's `String` methods. */
 typedef enum {
-  /** Ruby's String#upcase. */
   NK_CASE_MAP_UPCASE = 0,
-  /** Ruby's String#downcase, with the final sigma. */
   NK_CASE_MAP_DOWNCASE = 1,
-  /**
-   * Ruby's String#capitalize: titlecase for the first character and downcase
-   * for the rest, except that a first character of Georgian Mtavruli is
-   * downcased to Mkhedruli, as Ruby does.
-   */
+  /** A first character of Georgian Mtavruli is downcased to Mkhedruli, as Ruby does. */
   NK_CASE_MAP_CAPITALIZE = 2,
-  /**
-   * Ruby's String#swapcase, with the final sigma. A titlecase character swaps
-   * the case of each of its letters, as Ruby does.
-   */
+  /** A titlecase character swaps the case of each of its letters, as Ruby does. */
   NK_CASE_MAP_SWAPCASE = 3,
-  /** Full case folding (`String#downcase(:fold)`). */
+  /** `String#downcase(:fold)`. */
   NK_CASE_MAP_FOLD = 4,
 } nk_case_map_op_t;
 
 /** The locale of case mapping. The values are those of `nk_case_fold_locale_t`. */
 typedef enum {
-  /** No rules of a locale. */
   NK_CASE_MAP_LOCALE_NONE = 0,
-  /** The Turkic rules (`:turkic`). */
   NK_CASE_MAP_LOCALE_TURKIC = 1,
-  /** The Lithuanian rules (`:lithuanian`). `NK_CASE_MAP_FOLD` is the default case folding with it. */
+  /** `NK_CASE_MAP_FOLD` is the default case folding with it. */
   NK_CASE_MAP_LOCALE_LITHUANIAN = 2,
-  /** Only ASCII characters are changed (`:ascii`). */
+  /** Only ASCII characters are changed. */
   NK_CASE_MAP_LOCALE_ASCII = 3,
 } nk_case_map_locale_t;
 
@@ -702,27 +583,18 @@ typedef enum {
 
 /** The result of `nk_encoding_case_map`. */
 typedef struct {
-  /** The number of the read bytes (whole characters). */
   size_t read;
-  /** The number of the written bytes. */
   size_t written;
-  /**
-   * `NK_SUCCESS`, or `NK_ERR_INVALID_BYTE_SEQUENCE` if the input has an
-   * invalid or incomplete character at `read`.
-   */
+  /** `NK_ERR_INVALID_BYTE_SEQUENCE` for an invalid or incomplete character at `read`. */
   nk_error_t error;
-  /**
-   * Whether the mapping of the first character does not fit in the output.
-   * It is not an error: the caller grows the output and calls again.
-   */
+  /** The next character does not fit: not an error; grow the output and call again. */
   bool no_room;
-  /** Whether some character of the read bytes was changed. */
   bool modified;
 } nk_case_map_t;
 
 /**
- * What precedes the next character of a case mapping that continues over
- * calls of `nk_encoding_case_map`. Start with `NK_CASE_MAP_STATE_INIT`.
+ * The state of a case mapping that continues over calls of
+ * `nk_encoding_case_map`. Start with `NK_CASE_MAP_STATE_INIT`.
  */
 typedef struct {
   uint32_t bits;
@@ -731,26 +603,11 @@ typedef struct {
 #define NK_CASE_MAP_STATE_INIT {0}
 
 /**
- * Maps the case of `src[0..n)` into `dst[0..cap)` with the charset of mode `m`.
- *
- * A consistent charset of a non-Unicode encoding maps the case through
- * Unicode. When some character of a mapping has no code in the charset, it
- * falls back in order to the mapping with the conditions and the locale, the
- * full mapping without them, and the simple mapping; with none, the character
- * stays as it is.
- *
- * The Unicode charset follows the default case conversion of the Unicode
- * Standard (3.13), with SpecialCasing.txt. Its conditions look at the
- * characters before (kept in `*state`) and after (in `src`), so `src` must
- * extend to the end of the text.
- *
- * It writes whole characters only: when the mapping of the next character does
- * not fit in the rest of `dst`, it stops before the character. Call it again
- * with the rest of the input and the same `state` and `op` to continue.
- * `state` may be NULL for a text mapped in one call.
- *
- * Returns `NK_ERR_INVALID_CASE_MAP_LOCALE` in `error` for a value out of
- * `nk_case_map_locale_t`.
+ * Maps the case of `src[0..n)` into `dst[0..cap)` with the charset of mode
+ * `m`, writing whole characters only; call it again with the rest of the input
+ * and the same `state` (or NULL for a text mapped in one call) to continue.
+ * `src` must extend to the end of the text, as the conditions of
+ * SpecialCasing.txt look at the characters after.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_case_map_t nk_encoding_case_map(
@@ -773,9 +630,9 @@ NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_case_map_bound(const nk_encoding_t* enc, nk_case_map_op_t op, size_t n);
 
 /**
- * Maps the case of one code, as a text of the code alone: writes the codes to
- * `out_codes` (`NK_MAX_CASE_MAP_LEN` codes) and returns their number (at least
- * 1), or 0 for an invalid locale.
+ * Maps the case of one code, as a text of the code alone, to `out_codes`
+ * (`NK_MAX_CASE_MAP_LEN` codes) and returns their number, or 0 for an invalid
+ * locale.
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_case_map_code(
@@ -795,56 +652,31 @@ size_t nk_encoding_case_map_code(
 
 /** The normalization forms of Unicode (UAX #15). */
 typedef enum {
-  /** Canonical decomposition, then canonical composition. */
   NK_NORMALIZATION_NFC = 0,
-  /** Canonical decomposition. */
   NK_NORMALIZATION_NFD = 1,
-  /** Compatibility decomposition, then canonical composition. */
   NK_NORMALIZATION_NFKC = 2,
-  /** Compatibility decomposition. */
   NK_NORMALIZATION_NFKD = 3,
 } nk_normalization_form_t;
 
 /** The result of `nk_encoding_normalize`. */
 typedef struct {
-  /** The number of the read bytes (up to a boundary of the normalization). */
   size_t read;
-  /** The number of the written bytes. */
   size_t written;
   /**
-   * `NK_SUCCESS`, or `NK_ERR_INVALID_BYTE_SEQUENCE` if the input has an
-   * invalid or incomplete character at `read`. `NK_ERR_UNSUPPORTED_ENCODING`
-   * and `NK_ERR_INVALID_NORMALIZATION_FORM` read and write nothing.
+   * `NK_ERR_INVALID_BYTE_SEQUENCE` for an invalid or incomplete character at
+   * `read`; with the other errors, nothing is read.
    */
   nk_error_t error;
-  /**
-   * Whether the normalization of the first piece of the input does not fit
-   * in the output. It is not an error: the caller grows the output and calls
-   * again.
-   */
+  /** The next piece does not fit: not an error; grow the output and call again. */
   bool no_room;
-  /** Whether some character of the read bytes was changed. */
   bool modified;
 } nk_normalize_t;
 
 /**
- * Normalizes `src[0..n)` to the normalization form `form` into
- * `dst[0..cap)`.
- *
- * US-ASCII in the compat mode leaves the text as it is, as Ruby does; the
- * other encodings not of Unicode codes but GB18030 have no normalization in
- * the compat mode, and normalize through Unicode in the consistent mode. Then
- * a piece whose result has a character without a code in the charset stays
- * as it is, and a character of several codes is mapped back to the code in
- * the area of the code it comes from.
- *
- * Nothing is allocated.
- *
- * It writes whole pieces only: when the normalization of the next piece does
- * not fit in the rest of `dst`, it stops before the piece. The pieces are cut
- * where the normalization of the text after does not depend on the text
- * before, so call it again with the rest of the input to continue. `src` must
- * extend to the end of the text.
+ * Normalizes `src[0..n)` to `form` into `dst[0..cap)`, writing whole pieces
+ * only; call it again with the rest of the input to continue. `src` must extend
+ * to the end of the text. The encodings not of Unicode codes but US-ASCII and
+ * GB18030 normalize only in the consistent mode, through Unicode.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_normalize_t nk_encoding_normalize(
@@ -859,20 +691,15 @@ nk_normalize_t nk_encoding_normalize(
 
 /**
  * Returns an upper bound of the number of the bytes `nk_encoding_normalize`
- * writes for `n` bytes of input (`SIZE_MAX` when it does not fit in `size_t`).
- * The compatibility forms expand much, so a host may also start with a
- * smaller buffer and grow it.
+ * writes for `n` bytes of input, or `SIZE_MAX` when it does not fit.
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_normalize_bound(const nk_encoding_t* enc, nk_normalization_form_t form, size_t n);
 
 /**
- * Sets `*out_normalized` to whether `src[0..n)` is in the normalization form
- * `form`, by a scan with the quick check properties.
- *
- * Returns the errors of `nk_encoding_normalize`; `*out_normalized` is then not
- * set. An invalid character is an error, also after a piece that is not
- * normalized.
+ * Sets `*out_normalized` to whether `src[0..n)` is in `form`, or returns an
+ * error of `nk_encoding_normalize`, also for an invalid character after a
+ * piece that is not normalized.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_encoding_is_normalized(
@@ -886,14 +713,9 @@ nk_error_t nk_encoding_is_normalized(
 
 /**
  * Sets `*out_span` to the length of the text before the first piece of
- * `src[0..n)` that the normalization to `form` changes, or to `n` when it
- * changes none.
- *
- * It reads `src` only up to the end of that piece: an invalid character
- * after it is not an error, unlike `nk_encoding_is_normalized`.
- *
- * Returns the errors of `nk_encoding_normalize`; `*out_span` is then not
- * set.
+ * `src[0..n)` that the normalization to `form` changes, or to `n`. Unlike
+ * `nk_encoding_is_normalized`, an invalid character after that piece is not an
+ * error.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_encoding_normalized_span(
@@ -911,10 +733,7 @@ nk_error_t nk_encoding_normalized_span(
 //
 // ============================================================================
 
-/**
- * The state of a forward scan of the grapheme clusters at a boundary: what the
- * rules need of the text before it (opaque).
- */
+/** The state of a forward scan of the grapheme clusters at a boundary (opaque). */
 typedef struct {
   uint32_t value;
 } nk_grapheme_state_t;
@@ -923,18 +742,11 @@ typedef struct {
 #define NK_GRAPHEME_STATE_INIT {0}
 
 /**
- * Returns the length of the grapheme cluster at `p` (0 when `n` is 0).
- * `p[0..n)` is the text from a boundary to the end of the text, and `*state`
- * is the state at the boundary; it is updated to the state at the next
- * boundary. `state` may be NULL for `p` at the start of the text.
- *
- * The boundaries of the grapheme clusters, here and in the functions below,
- * are those of the extended grapheme clusters of UAX #29 for an encoding of
- * Unicode codes. In the compat mode of another encoding, a cluster is CR LF or
- * one character, as Ruby's `(?>\r\n|(?m:.))`; in its consistent mode, the
- * boundaries of UAX #29 are found in the characters of Unicode of the codes,
- * and the ones in the middle of a code are dropped. An invalid unit is a
- * cluster by itself.
+ * Returns the length of the grapheme cluster at `p`, where `p[0..n)` is the
+ * text from a boundary to the end, and updates `*state` (NULL at the start of
+ * the text) to the next boundary. The boundaries are those of UAX #29, except
+ * that the compat mode of an encoding not of Unicode codes takes CR LF or one
+ * character, as Ruby's `(?>\r\n|(?m:.))`.
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_grapheme_next(
@@ -967,8 +779,7 @@ NARAKU_INLINE size_t nk_encoding_grapheme_next_simple(
   if (n == 0) {
     return 0;
   }
-  // The state at every boundary of these clusters is the state at the start
-  // of the text.
+  // Every boundary of these clusters has the state at the start of the text.
   if (m == NK_CHARSET_COMPAT && !unicode_codes) {
     // A non-Unicode scheme is ASCII-compatible.
     int len = nk_scheme_length_inline(s, p, n);
@@ -1002,31 +813,21 @@ NARAKU_INLINE size_t nk_encoding_grapheme_next_inline(
 }
 
 /**
- * A cache of the boundaries of the grapheme clusters of a text for
- * `nk_encoding_grapheme_is_boundary` and the functions after it.
- *
- * The caller owns the storage of `bits` (`bits_cap` words) and initializes
- * the cache with `nk_grapheme_cache_init`. A cache is valid only for the same
- * `(enc, m, p, n)`. It records the boundaries from the position of the first
- * question, extending them forward as the questions need; a question about a
- * position that the cache does not cover is answered without the cache.
- *
- * The fields are read and written by the functions only.
+ * A cache of the boundaries of the grapheme clusters of a text, valid only for
+ * the same `(enc, m, p, n)`, in the storage `bits` that the caller owns. The
+ * fields are internal.
  */
 typedef struct {
   uint64_t* bits;
   size_t bits_cap;
-  /** The position of `bits[0]` (SIZE_MAX before the first question). */
   size_t origin;
-  /** The last boundary found. */
   size_t scanned_to;
-  /** The state at `scanned_to`. */
   nk_grapheme_state_t state;
 } nk_grapheme_cache_t;
 
 /**
- * Initializes `cache` with the storage `bits` of `bits_cap` words, which may
- * be NULL with no words. The storage need not be initialized.
+ * Initializes `cache` with the storage `bits` of `bits_cap` words (NULL with
+ * none), which need not be initialized.
  */
 NARAKU_EXPORTED_FUNCTION
 void nk_grapheme_cache_init(nk_grapheme_cache_t* cache, uint64_t* bits, size_t bits_cap);
@@ -1060,8 +861,8 @@ size_t nk_encoding_grapheme_next_boundary(
 );
 
 /**
- * Returns the last boundary before the position `pos` (0 when `pos` is 0).
- * `pos` is at most `n`. `cache` may be NULL.
+ * Returns the last boundary before the position `pos` (at most `n`), or 0 when
+ * `pos` is 0. `cache` may be NULL.
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_grapheme_prev_boundary(

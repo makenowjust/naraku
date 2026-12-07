@@ -17,9 +17,8 @@
 #endif
 
 /*
- * The qualifier of the data that point to the data of another library: none
- * with NARAKU_SHARED_DATA_IMPORTED, where the host fills their pointers when it
- * loads the library.
+ * For the data that point to the data of another library: with
+ * NARAKU_SHARED_DATA_IMPORTED, the host fills their pointers when it loads it.
  */
 #if defined(NARAKU_SHARED_DATA_IMPORTED)
 #define NARAKU_CONST_UNLESS_IMPORTED
@@ -52,9 +51,8 @@
 #endif
 #endif
 
-// In the inline decoders, it keeps a branch where the compiler would select
-// between two constants, so that a caller that advances by the length of a
-// character is not serialized on the loads.
+// Keeps a branch where the compiler would select between two constants, so that
+// a caller that advances by the length of a character is not serialized on the loads.
 #if !defined(NARAKU_LIKELY)
 #if defined(__GNUC__) || defined(__clang__)
 #define NARAKU_LIKELY(cond) __builtin_expect(!!(cond), 1)
@@ -63,9 +61,8 @@
 #endif
 #endif
 
-// `cond` holds more often than not, and the other branch is common too. Unlike
-// NARAKU_LIKELY, it keeps a return on each of the other paths: GCC would make
-// them jump to the return of `cond`.
+// Unlike NARAKU_LIKELY, it keeps a return on each of the other paths: GCC would
+// make them jump to the return of `cond`.
 #if !defined(NARAKU_PROBABLY) && defined(__has_builtin)
 #if __has_builtin(__builtin_expect_with_probability)
 #define NARAKU_PROBABLY(cond) __builtin_expect_with_probability(!!(cond), 1, 0.6)
