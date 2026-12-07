@@ -1399,34 +1399,12 @@ ink_lengths_dominators(ink_compiler_t* compiler, ink_lengths_t* self, ink_usize_
     if (!self->reaches->items[b]) {
       continue;
     }
-    ink_usize_array_t* targets;
-    err = ink_usize_array_new(compiler, &targets);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
     ink_lengths_edge_array_t* array_3 = self->edges->items[b];
     for (size_t j = 0; j < array_3->len; j++) {
       size_t succ = array_3->items[j].block;
-      if (self->reaches->items[succ]) {
-        err = ink_usize_array_push(compiler, targets, succ);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
+      if (!(self->reaches->items[succ] && !ink_usize_array_include(succs->items[b], succ))) {
+        continue;
       }
-    }
-    if (ink_lengths_match(self, b)) {
-      err = ink_usize_array_push(compiler, targets, sink);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
-    }
-    ink_usize_array_t* unique;
-    err = ink_usize_array_uniq(compiler, targets, &unique);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    for (size_t j = 0; j < unique->len; j++) {
-      size_t succ = unique->items[j];
       err = ink_usize_array_push(compiler, succs->items[b], succ);
       if (err != NK_SUCCESS) {
         return err;
@@ -1435,6 +1413,17 @@ ink_lengths_dominators(ink_compiler_t* compiler, ink_lengths_t* self, ink_usize_
       if (err != NK_SUCCESS) {
         return err;
       }
+    }
+    if (!ink_lengths_match(self, b)) {
+      continue;
+    }
+    err = ink_usize_array_push(compiler, succs->items[b], sink);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    err = ink_usize_array_push(compiler, preds->items[sink], b);
+    if (err != NK_SUCCESS) {
+      return err;
     }
   }
   ink_usize_array_t* order;

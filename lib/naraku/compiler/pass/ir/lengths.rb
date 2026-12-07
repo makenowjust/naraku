@@ -641,13 +641,16 @@ module Naraku
         @ir.blocks.size.times do |b|
           next unless @reaches[b]
 
-          targets = [] #: Array[usize]
-          @edges[b].each { |(succ, _)| targets << succ if @reaches[succ] }
-          targets << sink if match?(b)
-          targets.uniq.each do |succ|
+          @edges[b].each do |(succ, _)|
+            next unless @reaches[succ] && !succs[b].include?(succ)
+
             succs[b] << succ
             preds[succ] << b
           end
+          next unless match?(b)
+
+          succs[b] << sink
+          preds[sink] << b
         end
         order = postorder(succs)
         # The index of each node in the order (of those in it).

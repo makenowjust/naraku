@@ -4987,6 +4987,18 @@ ink_usize_array_new_filled(ink_compiler_t* compiler, size_t len, size_t item, in
 }
 
 /**
+ * Whether `array` has `item` (`array.include?(item)`).
+ */
+static inline bool ink_usize_array_include(const ink_usize_array_t* array, size_t item) {
+  for (size_t i = 0; i < array->len; i++) {
+    if (array->items[i] == item) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Sorts `array` in place by `compare` (`ink_compiler_sort`): `array.sort_by! { ... }` with the block made
  * a function that compares the items by their keys.
  */
