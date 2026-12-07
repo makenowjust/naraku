@@ -3,27 +3,19 @@
 require_relative '../kikyo'
 
 module Kikyo
-  # The checks in Ruby of what the C of the translated methods takes for
-  # granted, for the tests: a value out of its C type or an index out of its
-  # array raises `CheckError` where the C would wrap around or read out of
-  # the array.
-  #
-  # The checks make the methods slower; `with` has them only while its block
-  # runs.
+  # Checks in Ruby, for the tests, of what the C of the translated methods
+  # takes for granted. `with` has them only during its block, as they are slow.
   module RubyChecks
-    # A value out of its C type, or an index out of its array.
     class CheckError < StandardError; end
 
     module_function
 
-    # Defines the translated methods of `paths` again with the checks.
     def install(paths)
       root = File.expand_path('../../..', __dir__)
       program, functions = Dir.chdir(root) { Kikyo.translate(paths) }
       functions.group_by { it.decl.file }.each do |file, list|
         rewriter = Rewriter.new(file.source)
-        # The function of the statements of a method before its `rescue` is
-        # of the method, defined with the other.
+        # The body before `rescue` is defined with its method.
         list.each do |function|
           rewriter.add(function)
           define(function.decl, rewriter, File.join(root, file.path)) unless function.decl.body_of
@@ -32,8 +24,6 @@ module Kikyo
       program
     end
 
-    # Runs the block with the translated methods of `paths` checked, and then
-    # defines them again as they were.
     def with(paths)
       root = File.expand_path('../../..', __dir__)
       _, functions = Dir.chdir(root) { Kikyo.translate(paths) }
@@ -47,9 +37,7 @@ module Kikyo
       end
     end
 
-    # The definitions of a translated method in Ruby, two of a method of
-    # `module_function`. The method is that of the owner, not of a module
-    # that the tests prepend to it.
+    # Those of the owner, not of a module that the tests prepend to it.
     def saved_methods(method)
       mod = Object.const_get(method.namespace.names.join('::'))
       owners =
@@ -83,8 +71,6 @@ module Kikyo
       TOPLEVEL_BINDING.eval(text, path, node.location.start_line)
     end
 
-    # The checks that the rewritten methods call.
-
     def int(value, min, max, where)
       raise CheckError, "#{where}: #{value.inspect} is out of #{min}..#{max}" unless value.is_a?(Integer) && value.between?(min, max)
 
@@ -97,16 +83,14 @@ module Kikyo
       index
     end
 
-    # The start of a part of an array: at most its size, as Ruby gives nil
-    # after it.
+    # At most the size, as Ruby gives nil after it.
     def start(array, start, where)
       raise CheckError, "#{where}: the start #{start} is out of the array of #{array.size}" unless start.between?(0, array.size)
 
       start
     end
 
-    # The bytes of a String given to a function of the C API: in the String,
-    # as Ruby gives fewer or nil.
+    # In the String, as Ruby gives fewer bytes or nil.
     def byteslice(string, start, length, where)
       unless start.between?(0, string.bytesize) && length.between?(0, string.bytesize - start)
         raise CheckError, "#{where}: the bytes from #{start}, #{length} of them, are out of the String of #{string.bytesize}"
@@ -121,7 +105,6 @@ module Kikyo
       array
     end
 
-    # The source of the methods with the checks put in.
     class Rewriter
       CHECKS = '::Kikyo::RubyChecks'
 
@@ -168,7 +151,6 @@ module Kikyo
 
       def where(node) = "#{@path}:#{node.location.start_line}"
 
-      # The source of `node` with the checks of it and of the nodes in it.
       def rewrite(node)
         text = +''
         pos = node.location.start_offset

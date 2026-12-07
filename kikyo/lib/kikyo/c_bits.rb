@@ -4,22 +4,17 @@ require_relative 'c_code'
 require_relative 'types'
 
 module Kikyo
-  # Writes a set of bits of a fixed width in the header: the struct of its
-  # words, and a static inline function of each of its operations. The bits
-  # above the width are 0 in each word: no operation sets them.
+  # Writes a set of bits of a fixed width in the header. The bits above the
+  # width are 0: no operation sets them.
   class CBits
     include CCode
 
-    # The functions of two sets that give a set, by the operator of C on
-    # their words.
     BINARY = {
       or: ['The bits of `left` or of `right` (`left | right`).', '|'],
       and: ['The bits of `left` and of `right` (`left & right`).', '&'],
       xor: ['The bits of one of `left` and `right` (`left ^ right`).', '^'],
     }.freeze
 
-    # The functions of two sets that give whether they are so: the condition
-    # on a word of each that decides it, and the answer then.
     TESTS = {
       equal: ['Whether `left` and `right` have the same bits (`left == right`).', 'left.words[i] != right.words[i]', false],
       all_bits: ['Whether `left` has all the bits of `right` (`left.allbits?(right)`).',

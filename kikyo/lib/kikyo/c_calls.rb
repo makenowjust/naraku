@@ -6,16 +6,11 @@ require_relative 'ir'
 require_relative 'types'
 
 module Kikyo
-  # The calls of the functions that may fail for `CEmitter`: a call whose
-  # error the function returns, and the call of the statements of a method
-  # before its `rescue` of exception classes.
   module CCalls
     include CCode
 
     private
 
-    # A call whose value is not used. A function that may fail and gives a
-    # value writes it to a temporary, named after the method.
     def perform(call, tail: false)
       return c_call_statement(call) if call.is_a?(IR::CCall)
 
@@ -34,7 +29,6 @@ module Kikyo
       end
     end
 
-    # A call of a function that may fail, with the address of its result.
     def fallible_call(ir, result)
       case ir
       when IR::Call
@@ -63,10 +57,6 @@ module Kikyo
       return_on_error(@out)
     end
 
-    # The call of a stage in arenas of its own: the stage in new ones, freed
-    # if it fails, and its result copied into new ones again, which are then
-    # those of the caller, with the arenas of the stage and those of the
-    # caller before it freed.
     def stage_statement(ir)
       call = ir.call
       local = ir.target&.local
@@ -102,10 +92,8 @@ module Kikyo
       return_on_error(@out)
     end
 
-    # The call of the statements of a method before its `rescue` of exception
-    # classes: an `if` for each clause, on the codes of its classes. The codes
-    # are not of `nk_error_t`: the `case` of a `switch` would be out of the
-    # enum.
+    # An `if` per clause, not a `switch`: the codes are not of `nk_error_t`, so
+    # a `case` would be out of the enum.
     def rescue_classes_statement(ir)
       result = ir.target == :result ? text('out_result') : nil
       @out.statement('err = ', fallible_call(ir.call, result), ';')

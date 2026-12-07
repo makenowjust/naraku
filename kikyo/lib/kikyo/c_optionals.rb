@@ -11,9 +11,7 @@ module Kikyo
 
     private
 
-    # A value of `T` as one of `T?`: in a struct with `present` for a tuple or
-    # a Struct, and otherwise as it is. A `usize` is asserted not to be
-    # `SIZE_MAX`, which is `nil`.
+    # An unboxed `T?` takes a value of `T` for `nil`: the value is asserted not to be it.
     def some(ir)
       inner = value(ir.value)
       return Braced.new(ir.type.c, [[:present, text('true')], [:value, inner]]) if ir.type.boxed?
@@ -25,8 +23,6 @@ module Kikyo
       inner
     end
 
-    # A value of `T?` known not to be `nil`, as one of `T`: the value of its
-    # struct, or an integer of 64 bits cast back to `T`.
     def unwrap(ir)
       inner = value(ir.value)
       optional = ir.value.type
@@ -52,12 +48,8 @@ module Kikyo
       end
     end
 
-    # A value of a class of a union: its tag, and its fields designated one by
-    # one.
     def to_union(ir) = Braced.new(ir.union.c, union_fields(nil, ir))
 
-    # The designators under the member `prefix` and the values of the fields
-    # of a value of a class of a union.
     def union_fields(prefix, ir)
       union = ir.union
       fields = [[[prefix, :tag].compact.join('.'), text(union.tag.constant(union.symbol_of(ir.record)))]]

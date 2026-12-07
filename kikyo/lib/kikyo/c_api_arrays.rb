@@ -5,14 +5,12 @@ require_relative 'ir'
 require_relative 'types'
 
 module Kikyo
-  # The functions of the arrays of the calls of the C API for `CHeader`.
+  # The functions of the arrays of the calls of the C API.
   module CApiArrays
     include CCode
 
     private
 
-    # The types of the values of the C API in the function that are not of
-    # its locals: the arrays of a call, made into a temporary variable.
     def c_api_types(function)
       found = []
       IR.walk(function.body) do |ir|
@@ -32,8 +30,6 @@ module Kikyo
       array_of_strings(out, type) if used.include?(:of_strings)
     end
 
-    # The functions of the arrays that a call of the C API, or a fixed array
-    # of a struct, uses.
     def c_api_functions(ir, used)
       return used[ir.type] << :from if ir.is_a?(IR::CArrayField)
 
@@ -57,8 +53,7 @@ module Kikyo
     def array_at(out, type)
       elem = Types.c_value(type.elem)
       out.line
-      out.doc(['The pointer to the item `index` of `array` (at most its length): its items, which are `NULL` in an empty',
-               'array, plus `index`.'])
+      out.doc(['The pointer to the item `index` of `array`, where `index` is at most its length; `NULL` in an empty array.'])
       out.line("static inline const #{elem}* #{array_fn(type, :at)}(const #{type.c}* array, size_t index) {")
       out.indented do
         out.line('INK_ASSERT(index <= array->len);')
@@ -70,7 +65,7 @@ module Kikyo
     def array_new_capacity(out, type)
       elem = Types.c_value(type.elem)
       out.line
-      out.doc(['Makes an empty array with room for `cap` items (none for 0), into which a function of the C API writes.'])
+      out.doc(['Makes an empty array with room for `cap` items, into which a function of the C API writes.'])
       params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text('size_t cap'), text("#{type.c}** out_array")]
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :new_capacity), params), ' {')
       out.indented do
@@ -116,8 +111,7 @@ module Kikyo
     def array_view(out, type)
       elem = Types.c_value(type.elem)
       out.line
-      out.doc(['Makes a new array of the `len` items at `items`, not copied: its items are those of C, which are not',
-               'written.'])
+      out.doc(['Makes an array that shares the `len` items at `items`, which are not written.'])
       params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text("const #{elem}* items"), text('size_t len'), text("#{type.c}** out_array")]
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :view), params), ' {')
       out.indented do

@@ -39,7 +39,6 @@ class ClearsTest < Minitest::Test
     C
   end
 
-  # `kept`, which a local has, is not cleared.
   def test_the_arrays_of_tuples
     c = emit(<<~RUBY)
       # @rbs!
@@ -129,7 +128,6 @@ class ClearsTest < Minitest::Test
     assert_includes error.message, 'the object of t is cleared, but the local u may have it too'
   end
 
-  # A constant String in the array is not cleared with it.
   def test_a_constant_in_an_array
     c = emit(<<~RUBY)
       #: (u32 n) -> usize
@@ -188,7 +186,6 @@ class ClearsTest < Minitest::Test
 
   private
 
-  # A class whose `drain` clears `@items`, with the method `other` of the type `type`.
   def counter(type, other, reader: false)
     <<~RUBY
       class Counter

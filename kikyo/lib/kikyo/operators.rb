@@ -4,9 +4,6 @@ require_relative 'ir'
 require_relative 'types'
 
 module Kikyo
-  # The checks of the operators for `Expressions`: those of integers, and
-  # those of the sets of bits of a fixed width, which are Integers in Ruby and
-  # structs of words in C.
   module Operators
     ARITH_OPS = %i[+ - * / %].freeze
     COMPARE_OPS = %i[< <= > >= == !=].freeze
@@ -15,8 +12,7 @@ module Kikyo
 
     private
 
-    # Arithmetic. The result is of the type of the operands if it has all the
-    # values the result may take, of `i64` if the operands are of 32 bits or
+    # The result is of the type of the operands if it has its range, of `i64` if the operands are of 32 bits or
     # less, and otherwise of that type, with `overflow`.
     def arith(op, left, right, node)
       left = expression_literal(left, right)
@@ -57,8 +53,7 @@ module Kikyo
       elsif !type.wide? && Types::I64.include?(range)
         IR::Arith.new(op, left, right, Types::I64, range, false, node)
       else
-        # The C asserts that the operands do not overflow, which is simple
-        # but of a product of signed integers.
+        # The C asserts no overflow, which is not simple for a product of signed integers.
         raise error(node, "* of #{type} that may overflow is out of the subset") if op == :* && type.signed?
 
         clamped = [range.begin, type.min].max..[range.end, type.max].min
@@ -73,7 +68,6 @@ module Kikyo
       IR::IntLit.new(ir.value, other.type, ir.node)
     end
 
-    # The type of two integer operands: one that has the values of both.
     def common_type(left, right, node)
       types = [left.type, right.type].grep(Types::Int)
       return types[0] if types.size == 1
@@ -88,8 +82,7 @@ module Kikyo
       raise error(node, "#{a} and #{b} have no common type")
     end
 
-    # `x.between?(a, b)` of a variable `x`, as `a <= x && x <= b` reads `x`
-    # twice.
+    # The receiver is a variable, as `a <= x && x <= b` reads `x` twice.
     def between(receiver, args, node)
       raise error(node, 'between? takes two values') unless args.size == 2
       raise error(node, 'the receiver of between? is a variable') unless receiver.is_a?(IR::LocalRef)
@@ -108,8 +101,6 @@ module Kikyo
 
         comparable!(left, right, node)
       elsif %i[== !=].include?(op)
-        # Two arrays are equal if their elements are, as the keys of a Hash
-        # are compared.
         comparable = lt.is_a?(Types::Enum) || lt == Types::BOOL || lt.is_a?(Types::Bits) ||
                      (lt.is_a?(Types::Array) && Types.hashable?(lt))
         raise error(node, "#{op} of #{lt} and #{rt}") unless lt == rt && comparable
@@ -119,8 +110,6 @@ module Kikyo
       IR::Compare.new(op, left, right, node)
     end
 
-    # A signed value that may be negative is not compared with an unsigned
-    # one of 64 bits.
     def comparable!(left, right, node)
       signed, unsigned = [left, right].partition { it.type.signed? }
       return if signed.empty? || unsigned.empty?
@@ -129,7 +118,6 @@ module Kikyo
       raise error(node, "#{signed[0].type} that may be negative is compared with #{unsigned[0].type}")
     end
 
-    # The value of `x += v` where `x` is `current`.
     def operator_value(current, node)
       op = node.binary_operator
       return bitwise_assign(op, current, node) if BITWISE_OPS.include?(op)
@@ -138,9 +126,7 @@ module Kikyo
       coerce(arith(op, current, expression(node.value, current.type), node), current.type, node)
     end
 
-    # `|`, `&`, `^` and `>>` of integers that are not negative. A shift by as
-    # many bits as the type has or more is asserted not to be, as C does not
-    # shift by them.
+    # A shift by the width of the type or more is asserted not to be, as C does not define it.
     def bitwise(op, left, right, node)
       left = expression_literal(left, right)
       right = expression_literal(right, left)
@@ -172,7 +158,6 @@ module Kikyo
       IR::Bitwise.new(op, coerce(left, type, node), coerce(right, type, node), type, range, false, node)
     end
 
-    # `x |= v` of an integer or a set of bits `current`.
     def bitwise_assign(op, current, node)
       if current.type.is_a?(Types::Bits)
         right = value(node.value, op == :>> ? Types::USIZE : current.type)
@@ -181,15 +166,13 @@ module Kikyo
       coerce(bitwise(op, current, expression(node.value), node), current.type, node)
     end
 
-    # An integer literal of a set of bits.
     def bits_literal(node, type)
       raise error(node, "#{node.value} is out of #{type}") unless node.value.between?(0, type.max)
 
       IR::BitsLit.new(node.value, type, node)
     end
 
-    # `bits.to_s(2).count('1')`, as the Ruby has no method of the number of
-    # the bits.
+    # `bits.to_s(2).count('1')`, as Ruby has no popcount method.
     def bits_count(node)
       to_s = node.receiver
       args = node.arguments&.arguments || []
@@ -203,21 +186,17 @@ module Kikyo
       IR::BitsSize.new(:count, bits, node)
     end
 
-    # Whether the node is `x.to_s(2)`.
     def binary_digits?(node)
       node.is_a?(Prism::CallNode) && node.name == :to_s && node.receiver && node.arguments&.arguments&.size == 1 &&
         node.arguments.arguments[0].is_a?(Prism::IntegerNode) && node.arguments.arguments[0].value == 2 && !node.block
     end
 
-    # `1 << index` of a set of bits: the bit `index`, below the width of the
-    # set.
     def bits_bit(node, args, type)
       raise error(node, "<< of #{type} is 1 << index") unless node.receiver.is_a?(Prism::IntegerNode) && node.receiver.value == 1 && args.size == 1
 
       IR::BitsBit.new(value(args[0], Types::USIZE), type, node)
     end
 
-    # The operations of a set of bits.
     def bits_call(bits, name, args, node)
       type = bits.type
       if %i[zero? bit_length].include?(name)

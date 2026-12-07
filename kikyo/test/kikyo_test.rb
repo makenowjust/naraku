@@ -6,7 +6,7 @@ require_relative '../lib/kikyo/ruby_checks'
 class KikyoTest < Minitest::Test
   PATH = 'lib/naraku/compiler/sample.rb'
 
-  # The methods are on the lines from this one of the source of `module_source`.
+  # The line of the first method of `module_source`.
   FIRST_LINE = 9
 
   def test_arithmetic_of_32_bits_in_64_bits
@@ -303,8 +303,6 @@ class KikyoTest < Minitest::Test
     assert_includes c, "ink_code_range_t code_range = ranges->items[0];\n  uint32_t first = code_range.first;\n  return first;"
   end
 
-  # A call of a method that may fail whose value is not used writes it to a
-  # temporary.
   def test_the_value_of_a_call_not_used
     _, c = translate(<<~RUBY)
       #: (u32 code) -> Array[u32]
@@ -350,8 +348,6 @@ class KikyoTest < Minitest::Test
       #: (Internal::prefilter_flag_t flags) -> u8
       def low(flags) = flags
     RUBY
-    # The macros of the C API are those of its headers, which the header does
-    # not check.
     refute_includes header, '_check_t[NK_'
     assert_includes c, "if (len > NK_MAX_FOLD_LEN) {\n    return NK_MAX_FOLD_LEN;\n  }\n"
     assert_includes c, <<~C
@@ -366,7 +362,6 @@ class KikyoTest < Minitest::Test
     C
     assert_includes c, "bool ink_sample_turkic(nk_case_fold_locale_t locale) {\n  switch (locale) {\n    " \
                        "case NK_CASE_FOLD_LOCALE_TURKIC:\n      return true;\n    default:\n      return false;\n"
-    # The flags are from 0 to all of them (31), in u8.
     assert_includes c, "uint8_t ink_sample_low(ink_prefilter_flag_t flags) {\n  return flags;\n}"
   end
 
@@ -390,7 +385,6 @@ class KikyoTest < Minitest::Test
     refute_includes header, '} nk_case_fold_t;'
     assert_includes c, "nk_case_fold_t ink_sample_simple(nk_case_fold_t case_fold) {\n  " \
                        "return (nk_case_fold_t){.kind = NK_CASE_FOLD_SIMPLE, .locale = case_fold.locale};\n}"
-    # A Hash literal of all the fields, in any order.
     assert_includes c, 'return (nk_case_fold_t){.kind = NK_CASE_FOLD_FULL, .locale = NK_CASE_FOLD_LOCALE_NONE};'
     assert_includes c, "nk_scheme_info_t info = *nk_scheme_info(enc->scheme);\n"
     assert_includes c, '(info.flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 && nk_scheme_info(enc->scheme)->max_len == 1'
@@ -437,7 +431,6 @@ class KikyoTest < Minitest::Test
         size_t count = nk_encoding_unfold(enc, NK_CHARSET_COMPAT, case_fold, codes->items, codes->len, items);
     C
     assert_includes header, "typedef struct {\n  nk_unfold_item_t* items;\n  size_t len;\n  size_t cap;\n} ink_unfold_item_array_t;"
-    # An output of a capacity: as many elements as the total, if not more.
     assert_includes c, <<~C
       ink_u32_array_t* elements = NULL;
         err = ink_u32_array_new_capacity(compiler, arena, cap, &elements);
@@ -457,7 +450,6 @@ class KikyoTest < Minitest::Test
         err = ink_u32_array_view(compiler, arena, classes, classes_len, out_result);
     C
     assert_includes header, "  (*out_array)->items = (uint32_t*)items;\n  (*out_array)->len = len;\n  (*out_array)->cap = len;\n"
-    # The total of a String is the written of the returned struct.
     assert_includes c, <<~C
       size_t cap = 4;
         ink_u8_array_t* bytes = NULL;
@@ -527,8 +519,6 @@ class KikyoTest < Minitest::Test
         }
         if (prop.kind == NK_PROP_NAME_STRING) {
     C
-    # The ranges of nk_ranges_t are read in place as an Array of nk_range_t of
-    # the headers.
     refute_includes header, '} nk_range_t;'
     assert_includes header, "typedef struct {\n  nk_range_t* items;\n  size_t len;\n  size_t cap;\n} ink_range_array_t;"
     assert_includes c, <<~C
@@ -547,7 +537,6 @@ class KikyoTest < Minitest::Test
     assert_includes header, 'err = ink_u32_array_from(compiler, arena, &strings.data[i + 1], strings.data[i], &string);'
     assert_includes c, "err = ink_sample_ranges(compiler, scratch, enc, cache, prop, &ranges);\n  if (err != NK_SUCCESS) {\n    " \
                        "return ink_compiler_leave(scratch, scratch_mark, err);\n"
-    # A pointer that may be NULL is an object or nil.
     assert_includes c, "nk_encoding_cache_t* cache = nk_encoding_cache_new();\n  if (cache == NULL) {\n    return false;\n"
   end
 
@@ -755,7 +744,6 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'return (code % 2 != 0) == (code < limit);'
   end
 
-  # The comment of a statement of Ruby that is several of C is written once.
   def test_a_comment_of_a_tuple_assigned_to_locals
     _, c = translate(<<~RUBY)
       #: (code_range r) -> u32
@@ -768,8 +756,6 @@ class KikyoTest < Minitest::Test
     assert_equal 1, c.scan('// The ends of the range.').size, c
   end
 
-  # A temporary of C named after a method takes `_` after a keyword of C, and
-  # a choice of a value of a local is of the range of the type of the local.
   def test_keywords_of_c_and_choices_of_locals
     _, c = translate(<<~RUBY)
       #: (Array[u32] a) -> usize
@@ -1032,7 +1018,6 @@ class KikyoTest < Minitest::Test
         end
       end
     RUBY
-    # The condition is in an else, which ends after the if in it.
     assert_includes c, "  } else {\n    ink_u32_array_t* copy;\n"
     assert_includes c, "      }\n    }\n  }\n  return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);\n"
   end
@@ -1080,7 +1065,6 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'return (ink_sample_shape_t){.tag = INK_SAMPLE_SHAPE_EMPTY};'
     assert_includes c, 'return (ink_sample_shape_t){.tag = INK_SAMPLE_SHAPE_LEAF, .as.leaf.code = code};'
     assert_includes c, "(ink_sample_shape_t){.tag = INK_SAMPLE_SHAPE_MARK, .as.mark.code = 1}\n"
-    # A value of a union in one: its fields designated one by one as well.
     assert_includes c, <<~C
       return (ink_sample_wrapping_t){
           .tag = INK_SAMPLE_WRAPPING_WRAPPED,
@@ -1174,7 +1158,6 @@ class KikyoTest < Minitest::Test
     assert_includes header, "/**\n * A shape.\n */\ntypedef struct {\n  ink_sample_shape_tag_t tag;\n  union {\n    " \
                             "ink_sample_leaf_t leaf;\n    ink_sample_mark_t mark;\n    ink_sample_pair_t pair;\n  " \
                             "} as;\n} ink_sample_shape_t;"
-    # An arm of two classes that reads a field is an arm for each.
     assert_includes c, <<~C
       switch (s.tag) {
           case INK_SAMPLE_SHAPE_LEAF:
@@ -1214,9 +1197,6 @@ class KikyoTest < Minitest::Test
       def open?(upper, s) = (upper.nil? || upper.positive?) && s.is_a?(Leaf) && s.code.odd?
     RUBY
     assert_includes header, "typedef struct {\n  bool present;\n  ink_sample_span_t value;\n} ink_sample_span_optional_t;"
-    # A u32? is held in 64 bits, whose largest value is nil, and every u32 is
-    # a value of it; nil of a usize? is SIZE_MAX, which a usize is asserted
-    # not to be.
     assert_includes c, "ink_sample_span_optional_t ink_sample_span_below(uint64_t limit, ink_u32_array_t* codes) {\n  " \
                        "if (limit == UINT64_MAX || codes->len == 0) {\n    " \
                        "return (ink_sample_span_optional_t){.present = false};\n  }\n"
@@ -1289,15 +1269,11 @@ class KikyoTest < Minitest::Test
         end
       end
     RUBY
-    # nil of an Array is NULL, and a block of any? takes the fields of a
-    # tuple, as one of each.
     assert_includes c, "      uint32_t first = ranges->items[i].first;\n      uint32_t last = ranges->items[i].last;\n      " \
                        "if (first == 0 || last > 0x7F) {\n"
     assert_includes c, "  if (either) {\n    return NULL;\n  }\n  return small ? ranges : NULL;\n"
-    # A String of the bytes of an array of u8 is a copy of it.
     assert_includes c, "  if (ranges == NULL) {\n    *out_result = NULL;\n"
     assert_includes c, 'err = ink_u8_array_dup(compiler, arena, table, &copy);'
-    # A case of T? without else is nil where no arm is taken.
     assert_includes c, "    default:\n      *out_result = NULL;\n      return NK_SUCCESS;\n"
   end
 
@@ -1330,7 +1306,6 @@ class KikyoTest < Minitest::Test
         end
       end
     RUBY
-    # nil of an instance is NULL, as of an Array.
     assert_includes header, "  ink_sample_counter_t* counter;\n} ink_sample_tally_t;"
     assert_includes c, "  self->counter = NULL;\n  if (counted) {\n"
     assert_includes c, "  ink_sample_counter_t* counter = self->counter;\n  if (counter == NULL) {\n    return 0;\n  }\n  " \
@@ -1350,13 +1325,10 @@ class KikyoTest < Minitest::Test
         total
       end
     RUBY
-    # The bits of a difference, asserted not to be negative, are those of a
-    # u64; those of a u32 are a u32.
     assert_includes c, "  INK_ASSERT((int64_t)max - min >= 0);\n  " \
                        "uint64_t total = ink_bit_length_u64((uint64_t)((int64_t)max - min));\n"
     assert_includes header, "static inline uint32_t ink_bit_length_u32(uint32_t x) {\n"
     assert_includes c, "  for (size_t i = 0; i < counts->len; i++) {\n    uint32_t kind = counts->entries[i].key;\n"
-    # The constants of an integer are the values of the arms of a case.
     assert_includes c, "      case INK_SAMPLE_LOW:\n      case INK_SAMPLE_HIGH:\n"
   end
 
@@ -1399,14 +1371,11 @@ class KikyoTest < Minitest::Test
         [4, 'Naraku::Compiler::Sample::Leaf is in two arms'],
     }.each do |body, (line, message)|
       error = assert_raises(Kikyo::Error, body) { translate(body, declarations: SHAPES) }
-      # The declarations (and a blank line) are before the method.
       assert error.message.start_with?("#{PATH}:#{FIRST_LINE + SHAPES.lines.size + line}: "), "#{body}: #{error.message}"
       assert_includes error.message, message, body
     end
   end
 
-  # The copies of the results of the stages share the objects that they share:
-  # the keys of the Hash are the elements of the array.
   STAGES = <<~RUBY
     Leaf = Data.define(
       :strs #: Array[String]
@@ -1490,7 +1459,6 @@ class KikyoTest < Minitest::Test
           return err;
         }
     C
-    # An object is copied once, with its items as many as they are.
     assert_includes header, <<~C
       static inline nk_error_t ink_u8_array_array_copy(
         ink_compiler_t* compiler,
@@ -1524,7 +1492,6 @@ class KikyoTest < Minitest::Test
         for (size_t i = 0; i < value->len; i++) {
           err = ink_u8_array_copy(compiler, arena, value->items[i], &array->items[i]);
     C
-    # The keys of a Hash, and its hash table as it is.
     assert_includes header, <<~C
         for (size_t i = 0; i < map->len; i++) {
           err = ink_u8_array_copy(compiler, arena, value->entries[i].key, &map->entries[i].key);
@@ -1596,7 +1563,6 @@ class KikyoTest < Minitest::Test
         return ink_sample_shape_copy(compiler, arena, value.shape, &out_value->shape);
       }
     C
-    # The types without objects of the arena have no copies.
     refute_includes header, 'ink_sample_mark_copy'
   end
 
@@ -1757,8 +1723,6 @@ class KikyoTest < Minitest::Test
     assert_equal "#{PATH}:#{FIRST_LINE + 1}: -1 is out of 0..4294967295", error.message
   end
 
-  # A divisor that may be 0 is checked not to be (Ruby would raise
-  # ZeroDivisionError, and C would be undefined).
   def test_ruby_checks_of_divisors
     source = module_source(<<~RUBY)
       #: (u64 a, u64 b) -> u64
@@ -1774,8 +1738,6 @@ class KikyoTest < Minitest::Test
     assert_equal "#{PATH}:#{FIRST_LINE + 1}: 0 is out of 1..18446744073709551615", error.message
   end
 
-  # The bytes of a String given to a function of the C API are checked to be
-  # in it (Ruby would give fewer, and C would read out of it).
   def test_ruby_checks_of_views_of_bytes
     source = module_source(<<~RUBY)
       #: (C::scheme_t scheme, String s, usize i, usize n) -> u8
@@ -1794,12 +1756,9 @@ class KikyoTest < Minitest::Test
 
   private
 
-  # The source of the methods `body` in a module of the compiler, after the
-  # declarations `declarations` and the type of the code ranges.
   def module_source(body, declarations: '')
     indent = ->(text) { text.gsub(/^(?=.)/, '      ') }
-    # The type of the code ranges and the opening of the module take the
-    # lines before `FIRST_LINE` (with `declarations` on the line of the module).
+    # These take the lines before `FIRST_LINE`.
     <<~RUBY
       module Naraku
         class Compiler

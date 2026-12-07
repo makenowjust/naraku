@@ -24,7 +24,6 @@ module Kikyo
 
     def id_of(stmts) = @ids[stmts] ||= @ids.size
 
-    # The locals to declare at the top of the block `id`.
     def top_of(id) = @tops[id]
 
     private
@@ -70,7 +69,6 @@ module Kikyo
         case ir
         when IR::LocalRef, IR::LocalTarget then use(ir.local, path, stmt)
         when IR::Quantified then ir.params.compact.each { @own[it] = true }
-        # The locals of a block that is a function of its own are of it.
         when IR::Block then IR.walk(ir.body) { |inner| @own[inner.local] = true if inner.is_a?(IR::LocalRef) && ir.captures.none? { it.equal?(inner.local) } }
         end
       end

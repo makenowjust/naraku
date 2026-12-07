@@ -4,11 +4,8 @@ require 'json'
 require 'open3'
 
 module Kikyo
-  # The declarations of the C API that the translated methods call, read
-  # from the headers by clang. The value of a macro is evaluated by clang
-  # when it is asked for, as an enumerator of its own.
+  # The declarations of the C API, read from the headers by clang.
   class Headers
-    # An error of clang, or of a macro that is not an integer constant.
     class Error < StandardError; end
 
     CLANG = ENV.fetch('CLANG', 'clang')
@@ -19,18 +16,15 @@ module Kikyo
 
     NAME = /\A(?:nk|ink|NK|INK)_\w+\z/
 
-    # A type of C as clang writes it. `name` is nil for a type out of the
-    # forms of `TYPE`, as a pointer to a function.
+    # `name` is nil for a type out of the forms of `TYPE`, as a pointer to a function.
     Type = Data.define(:text, :name, :const, :pointers, :length) do
       def to_s = text
       def pointer? = pointers.positive?
       def array? = !length.nil?
 
-      # The type pointed to by a pointer, or the element of a fixed array.
       def target = with(text: [('const ' if const), name].compact.join, pointers: [pointers - 1, 0].max, length: nil)
     end
 
-    # The form of the types of C.
     TYPE = /\A(?<const>const[ ])?(?<name>(?:(?:struct|enum|union)[ ])?[A-Za-z_]\w*(?:[ ][A-Za-z_]\w*)*?)
             (?:\s*(?<pointers>\*+)(?:const)?)?(?:\[(?<length>\d+)\])?\z/x
 
@@ -43,24 +37,20 @@ module Kikyo
                length: match[:length]&.to_i)
     end
 
-    # A parameter of a function, whose name is nil if the header gives none.
+    # `name` is nil if the header gives none.
     Param = Data.define(:name, :type)
 
     Function = Data.define(:name, :return_type, :params)
 
     Field = Data.define(:name, :type)
 
-    # A struct of a typedef: its fields, or nil if the headers do not define
-    # it.
     Struct = Data.define(:name, :fields) do
       def complete? = !fields.nil?
       def field(name) = fields&.find { it.name == name.to_s }
     end
 
-    # An enum of a typedef: its enumerators and their values, in their order.
     Enum = Data.define(:name, :enumerators)
 
-    # The headers of the include directory of the repository, read once.
     def self.default = (@default ||= {})[[INCLUDE_DIR, CLANG]] ||= new
 
     attr_reader :functions, :structs, :enums, :typedefs
@@ -72,10 +62,8 @@ module Kikyo
       @structs = {}
       @enums = {}
       @typedefs = {}
-      # The enumerators of all the enums: their names to `[enum, value]`,
-      # the enum nil for an enum without a typedef.
+      # Names to `[enum, value]`, the enum nil for an enum without a typedef.
       @enumerators = {}
-      # The enumerators of each enum, by the id of its declaration.
       @enum_lists = {}
       read_tree(JSON.parse(run(%w[-Xclang -ast-dump=json -fsyntax-only], UNIT)))
       @macros = run(%w[-E -dM], UNIT).lines.filter_map { it[/\A#define (\w+)(?=[ \n])/, 1] }.grep(NAME).to_h { [it, true] }
@@ -86,21 +74,15 @@ module Kikyo
     def struct(name) = @structs[name]
     def enum(name) = @enums[name]
 
-    # The type that a typedef of another type (an integer) names.
     def typedef(name) = @typedefs[name]
 
-    # The enum of an enumerator and its value, or nil. The enum is nil for an
-    # enum without a typedef.
     def enumerator(name) = @enumerators[name]
 
-    # Whether `name` is an object-like macro of the headers.
     def macro?(name) = @macros.key?(name)
 
     def macros = @macros.keys
 
-    # The values of the macros `names`, evaluated by clang in one run for
-    # those not evaluated before; a macro that is not an integer constant has
-    # nil.
+    # A macro that is not an integer constant has nil.
     def macro_values(names)
       missing = names.uniq.select { macro?(it) && !@macro_values.key?(it) }
       evaluate(missing) unless missing.empty?
@@ -121,8 +103,7 @@ module Kikyo
     def read_tree(tree)
       decls = tree.fetch('inner', [])
       by_id = decls.to_h { [it['id'], it] }
-      # The complete definitions of the structs by their tags, as a typedef may
-      # name the struct before its definition.
+      # A typedef may name a struct before its definition.
       complete = decls.select { it['kind'] == 'RecordDecl' && it['completeDefinition'] && it['name'] }.to_h { [it['name'], it] }
       decls.each do |decl|
         case decl['kind']
@@ -148,7 +129,6 @@ module Kikyo
       list.each { |name, v| @enumerators[name] = [nil, v] }
     end
 
-    # The value of the first `ConstantExpr` in `node`, or nil.
     def constant_value(node)
       return Integer(node['value']) if node['kind'] == 'ConstantExpr' && node['value']
 
@@ -195,7 +175,6 @@ module Kikyo
       end
     end
 
-    # The type of an enum or a struct that a typedef names, or nil.
     def tag_type(node)
       return node if %w[EnumType RecordType].include?(node['kind'])
 
@@ -208,9 +187,7 @@ module Kikyo
       nil
     end
 
-    # Evaluates the macros `names`, each the value of an enumerator of its
-    # own. If clang fails, a macro that is not an integer constant fails it:
-    # each is evaluated alone, and those that fail have nil.
+    # A macro that is not an integer constant fails the whole run, so on a failure each is evaluated alone.
     def evaluate(names)
       source = UNIT + names.each_with_index.map { |name, i| "enum { kikyo_value_#{i} = (#{name}) };\n" }.join
       begin

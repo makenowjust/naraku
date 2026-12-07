@@ -4,19 +4,13 @@ require_relative 'c_code'
 require_relative 'types'
 
 module Kikyo
-  # Writes the functions of the header that copy the results of the stages of
-  # the compilation into the arena of their caller, each after those that it
-  # calls.
-  #
-  # An Array, a String, a Hash, a Set or an instance is copied once, so that
-  # the copy shares what Ruby shares. A tuple, a Struct, a union or a `T?` is
-  # copied as a value. A value without objects of the arena is copied as it
-  # is.
+  # Writes the functions that copy the results of the stages into the arena of
+  # their caller. An object is copied once, so that the copy shares what Ruby
+  # shares.
   class CCopies
     include CCode
 
-    # A type of the result of a stage that has itself in it, through the
-    # instance variables of a class: its copy would be a recursion.
+    # A type of the result of a stage that has itself in it: its copy would not end.
     class Recursive < StandardError
       attr_reader :type
 
@@ -26,13 +20,10 @@ module Kikyo
       end
     end
 
-    VALUE_DOC = 'Copies the objects that `value` of the result of a stage points to into `arena` ' \
-                '(`ink_compiler_copy`).'
+    VALUE_DOC = 'Copies the objects that `value` of the result of a stage points to into `arena`.'
     private_constant :VALUE_DOC
 
-    # The types whose functions copy the values of `types`, each after those
-    # that its function calls. Raises `Recursive` for a type that has itself
-    # in it.
+    # Each type is after those that its function calls.
     def self.order(types)
       found = []
       visiting = []
@@ -50,9 +41,7 @@ module Kikyo
       found
     end
 
-    # The type whose function copies a value of `type`, or nil if it has no
-    # objects of the arena. A String is copied as its array of bytes, and `T?`
-    # of a pointer or of a union as `T`.
+    # nil for a type without objects of the arena.
     def self.copied(type)
       type = Types.storage(type)
       return nil unless Types.arena?(type)
@@ -104,8 +93,6 @@ module Kikyo
 
     def copy_of(type, from, to) = Call.new(self.class.function(type), [text('compiler'), text('arena'), text(from), text(to)])
 
-    # The copies of `copies`, each with its error returned: the last one is
-    # returned.
     def copies(out, copies)
       return out.line('return NK_SUCCESS;') if copies.empty?
 
@@ -117,8 +104,6 @@ module Kikyo
       out.statement('return ', copy_of(*last), ';')
     end
 
-    # The copy of the object `value` of a pointer type, made before or new:
-    # returns the copy made before.
     def object_copy(out, type, name)
       out.line('void* copy;')
       out.line('bool fresh;')
@@ -133,8 +118,8 @@ module Kikyo
 
     def array_copy(out, type)
       elem = Types.c_value(type.elem)
-      head(out, type, 'Copies the array `value` of the result of a stage into `arena`, once ' \
-                      '(`ink_compiler_copy`): its items, as many as they are, and the objects that they point to.')
+      head(out, type, 'Copies the array `value` of the result of a stage into `arena`, once, with the objects ' \
+                      'that its items point to.')
       out.indented do
         object_copy(out, type, 'array')
         out.line("*array = (#{type.c}){NULL, 0, 0};")
@@ -160,14 +145,12 @@ module Kikyo
       out.line('}')
     end
 
-    # A Hash or a Set: its entries, with the copies of their objects, and its
-    # hash table, whose indices of the entries stay.
+    # The hash table is copied as it is: the indices of the entries stay.
     def table_copy(out, type)
       map = type.is_a?(Types::Map)
       name = map ? 'map' : 'set'
       head(out, type, "Copies the #{map ? 'Hash' : 'Set'} `value` of the result of a stage into `arena`, " \
-                      'once (`ink_compiler_copy`): its entries, as many as they are, the objects that they point to, ' \
-                      'and its hash table.')
+                      'once, with the objects that its entries point to.')
       out.indented do
         object_copy(out, type, name)
         out.line("*#{name} = (#{type.c}){NULL, 0, 0, {NULL, 0}};")
@@ -207,8 +190,8 @@ module Kikyo
     end
 
     def instance_copy(out, type)
-      head(out, type, 'Copies the instance `value` of the result of a stage into `arena`, once ' \
-                      '(`ink_compiler_copy`): its instance variables, and the objects that they point to.')
+      head(out, type, 'Copies the instance `value` of the result of a stage into `arena`, once, with the objects ' \
+                      'that its instance variables point to.')
       out.indented do
         object_copy(out, type, 'instance')
         fields = type.klass.fields.values.select { self.class.copied(it.type) }
@@ -247,7 +230,6 @@ module Kikyo
       out.line('}')
     end
 
-    # `T?` of a tuple or a Struct: its value if it is there.
     def optional_copy(out, type)
       head(out, type, VALUE_DOC)
       out.indented do

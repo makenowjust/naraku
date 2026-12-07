@@ -4,22 +4,14 @@ require_relative 'error'
 require_relative 'ir'
 
 module Kikyo
-  # The calls between the checked methods: the flags of the methods that
-  # depend on the methods they call, and no recursion.
   module CallGraph
     module_function
 
-    # Marks the methods that may fail (`fallible`), those that may raise
-    # `Naraku::C::Error` (`c_errors`), and the instance methods that use `self`
-    # (`uses_self`), and gives each method the exception classes that it may
-    # raise (`exceptions`). A method that clears an Array, a Hash or a Set is
-    # fallible, as it takes the compiler as those that allocate do.
+    # A `clear` makes a method fallible, as it takes the compiler as an allocation does.
     def mark(functions)
       calls = {}
-      # The classes that the clauses of `RescueClasses` rescue, by its call.
       rescued = {}.compare_by_identity
-      # The calls of the C API whose errors `RescueCall` rescues, each walked
-      # after its `RescueCall`.
+      # Filled by each `RescueCall` before the walk reaches its call.
       rescued_c_calls = {}.compare_by_identity
       functions.each do |function|
         method = function.decl
@@ -44,7 +36,6 @@ module Kikyo
             method.c_errors = true
           when IR::NewInstance
             method.fallible = true
-            # A call of `initialize` on the new instance (not on `self`).
             calls[method] << IR::Call.new(ir.init, ir, ir.args, ir.node) if ir.init
           when IR::FieldRef, IR::FieldTarget then method.uses_self = true
           when IR::RescueClasses then rescued[ir.call] = ir.clauses.flat_map(&:exceptions)
@@ -59,8 +50,6 @@ module Kikyo
       propagate_exceptions(calls, rescued)
     end
 
-    # Adds to the exceptions of each method those of the methods it calls but
-    # those that it rescues.
     def propagate_exceptions(calls, rescued)
       loop do
         changed = false
@@ -77,8 +66,7 @@ module Kikyo
       end
     end
 
-    # The C of the compiler has no recursion, whose depth would grow with the
-    # input.
+    # No recursion, whose depth in C would grow with the input.
     def no_recursion(calls)
       state = {}
       visit = lambda do |method, path|
@@ -96,8 +84,6 @@ module Kikyo
       calls.each_key { visit.call(it, []) }
     end
 
-    # Sets the flag `name` of the methods that call one that has it by a call
-    # for which the block is true.
     def propagate(calls, name)
       loop do
         changed = false

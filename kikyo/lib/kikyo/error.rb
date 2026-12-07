@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 module Kikyo
-  # A construction out of the subset, or a type error.
   class Error < StandardError
     attr_reader :path, :line
 

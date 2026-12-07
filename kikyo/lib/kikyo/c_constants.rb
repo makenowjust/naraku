@@ -3,16 +3,12 @@
 require_relative 'types'
 
 module Kikyo
-  # Writes the constants of the header: a macro of each constant of the
-  # translated modules, and the functions of the bytes of the constant
-  # Strings.
+  # Writes the constants of the header.
   class CConstants
     def initialize(program)
       @program = program
     end
 
-    # The macros of the constants: an integer, a set of bits, or the call of
-    # the function of a String.
     def write(out)
       @program.each_namespace do |ns|
         ns.constants.each_value do |const|
@@ -26,8 +22,7 @@ module Kikyo
       end
     end
 
-    # The function of each constant String: its bytes and their array, both
-    # static, which the translated methods only read.
+    # The bytes are static: the translated methods only read them.
     def write_strings(out)
       @program.each_namespace do |ns|
         ns.constants.each_value do |const|

@@ -3,10 +3,7 @@
 module Kikyo
   # The types of the translated Ruby, each with its C type.
   module Types
-    # An integer of C. `stem` begins the C names of the types made of it. An
-    # enum of the C API is an integer of its enumerators: `enumerators` are
-    # their C names and their values, nil for another integer and for an enum
-    # of flags, whose values are their combinations.
+    # `enumerators` is nil but for an enum of the C API that is not of flags.
     Int = Data.define(:name, :c, :min, :max, :stem, :enumerators) do
       def initialize(name:, c:, min:, max:, stem: "ink_#{name}", enumerators: nil) = super
 
@@ -30,43 +27,32 @@ module Kikyo
     I64 = INTS.fetch(:i64)
     USIZE = INTS.fetch(:usize)
 
-    # The narrowest type of `candidates` that has the values of `range`.
     def self.int_for(range, candidates = INTS.values) = candidates.find { it.include?(range) }
 
-    # The type of an integer literal: no C type of its own until the context
-    # gives one.
+    # An integer literal, which has no C type until the context gives one.
     Literal = Data.define(:value) do
       def to_s = "literal #{value}"
     end
 
-    # A simple type: `bool`, `void`, or the error of the C API.
     Simple = Data.define(:name, :c) do
       def to_s = name.to_s
     end
 
     BOOL = Simple.new(:bool, 'bool')
     VOID = Simple.new(:void, 'void')
-    # The error that `rescue Naraku::C::Error => e` rescues: the error code
-    # that the function of the C API returned.
     C_ERROR = Simple.new(:'Naraku::C::Error', 'nk_error_t')
 
-    # An enumeration of symbols: a C enum whose constants are `prefix` and
-    # the names of the symbols in capitals.
     Enum = Data.define(:name, :c, :stem, :prefix, :symbols, :doc) do
       def to_s = name.to_s
       def constant(symbol) = "#{prefix}_#{symbol.to_s.upcase}"
     end
 
-    # A tuple, an Array in Ruby: a C struct whose fields are named by the
-    # annotation `%a{fields: ...}`.
     Tuple = Data.define(:name, :c, :stem, :fields, :types, :doc) do
       def to_s = name.to_s
       def field_type(name) = types[fields.index(name)]
     end
 
-    # A Struct of Ruby: a C struct. `docs` are the comments of the members. A
-    # struct of the C API (`extern`) is a Hash of Ruby, whose fields are not
-    # written, and a Data of the translated Ruby (`data`) is not either.
+    # A struct of the C API (`extern`) is a Hash in Ruby.
     Record = Data.define(:name, :c, :stem, :fields, :types, :docs, :doc, :extern, :data) do
       def to_s = name.to_s
       def field_type(name) = types[fields.index(name)]
@@ -74,9 +60,7 @@ module Kikyo
       def immutable? = extern || data
     end
 
-    # A union of the classes of Data: a C struct of a tag and a C union of the
-    # fields of the classes. The first symbol of `tag`, `:none`, is that of
-    # `nil`, and the others are those of `variants` in their order.
+    # The first symbol of `tag`, `:none`, is that of `nil`.
     Union = Data.define(:name, :c, :stem, :variants, :tag, :doc) do
       def to_s = name.to_s
       def symbol_of(record) = Kikyo.snake(record.short_name).to_sym
@@ -84,28 +68,20 @@ module Kikyo
       def variant_named(symbol) = variants.find { symbol_of(it) == symbol }
     end
 
-    # A set of `width` bits, an Integer of Ruby: a C struct of the words of
-    # 64 bits of its bits, by value.
     Bits = Data.define(:name, :c, :stem, :width, :doc) do
       def to_s = name.to_s
       def words = (width + 63) / 64
       def max = (1 << width) - 1
     end
 
-    # A value or `nil`. In C, an integer of 32 bits or less is held in one of
-    # 64 bits, whose largest value is `nil`; `nil` of `usize?` is `SIZE_MAX`,
-    # which a size or an index never is; `nil` of a union has the tag `:none`;
-    # a tuple or a Struct is in a struct with `present`; and `nil` of a
-    # pointer is `NULL`. An integer of 64 bits but `usize` has no `T?`.
+    # In C, `nil` of an integer of 32 bits or less is the largest value of 64 bits, and `nil` of `usize?` is
+    # `SIZE_MAX`, which a size or an index never is. An integer of 64 bits but `usize` has no `T?`.
     Optional = Data.define(:inner) do
       def to_s = "#{inner}?"
       def boxed? = inner.is_a?(Tuple) || inner.is_a?(Record)
-      # Whether the integer is held in a wider type of 64 bits.
       def widened? = inner.is_a?(Int) && !inner.wide?
-      # Whether `nil` is a value of the C type of `T`, which a value of `T` is
-      # asserted not to be where it becomes one of `T?`.
+      # A value of `T` is asserted not to be `nil` where it becomes one of `T?`.
       def sentinel? = inner == USIZE
-      # Whether `nil` is `NULL`.
       def pointer? = POINTERS.any? { inner.is_a?(it) } || inner.is_a?(Opaque)
 
       def c
@@ -116,34 +92,24 @@ module Kikyo
       end
     end
 
-    # An object of the C API that a translated method only passes to its
-    # functions, and whose struct it reads.
     Opaque = Data.define(:name, :c, :stem) do
       def to_s = name.to_s
     end
 
-    # A field of a struct of the C API that is an array of a fixed length,
-    # read as an Array of all its elements.
     FixedArray = Data.define(:elem, :length) do
       def to_s = "#{elem}[#{length}]"
     end
 
-    # A type of the C API that Kikyo does not translate, as that of a field
-    # that the translated methods do not read.
     Unsupported = Data.define(:c) do
       def to_s = c
     end
 
-    # An Array of Ruby: a pointer to an array of an arena of the compiler in
-    # C.
     Array = Data.define(:elem) do
       def to_s = "Array[#{elem}]"
       def c = "#{Types.c_stem(elem)}_array_t"
       def c_value = "#{c}*"
     end
 
-    # A String of Ruby, of bytes: an array of `u8` in C, but a type of its
-    # own, whose methods are those of a String.
     Str = Data.define do
       def to_s = 'String'
       def stem = 'ink_u8_array'
@@ -153,8 +119,6 @@ module Kikyo
 
     STRING = Str.new
 
-    # The type whose C type the header declares for `type`: `Array[u8]` for a
-    # String, also in an array.
     def self.storage(type)
       case type
       when Str then Array.new(INTS.fetch(:u8))
@@ -163,8 +127,6 @@ module Kikyo
       end
     end
 
-    # A Hash of Ruby: a hash table of the arena in C, whose entries are in
-    # the order they were added.
     Map = Data.define(:key, :value) do
       def to_s = "Hash[#{key}, #{value}]"
       def c = "#{Types.c_stem(key)}_to_#{Types.c_stem(value).delete_prefix('ink_')}_map_t"
@@ -172,8 +134,6 @@ module Kikyo
       def entry_c = c.sub(/_map_t\z/, '_map_entry_t')
     end
 
-    # A Set of Ruby: a hash table of the arena whose entries are
-    # its members, in the order they were added.
     Set = Data.define(:elem) do
       def to_s = "Set[#{elem}]"
       def key = elem
@@ -182,14 +142,11 @@ module Kikyo
       def entry_c = Types.c_value(elem)
     end
 
-    # An instance of a translated class: a C struct of its instance
-    # variables, which `self` points to.
     Instance = Data.define(:klass) do
       def to_s = klass.name
       def c = klass.c_struct
     end
 
-    # The stem of the C names of the arrays of `type`.
     def self.c_stem(type)
       case type
       when Simple then "ink_#{type.name}"
@@ -201,7 +158,6 @@ module Kikyo
       end
     end
 
-    # The C type of a value of `type`.
     def self.c_value(type)
       case type
       when Array, Map, Set, Str then type.c_value
@@ -210,21 +166,16 @@ module Kikyo
       end
     end
 
-    # The types whose `nil` is `NULL`.
     POINTERS = [Array, Str, Map, Set, Instance].freeze
 
-    # Whether `type` has a `T?`.
     def self.optional_of?(type)
       return !type.wide? || type == USIZE if type.is_a?(Int)
 
       [Union, Tuple, Record, Opaque, *POINTERS].any? { type.is_a?(it) }
     end
 
-    # Whether a value of `type` is a C pointer to an object of the arena,
-    # shared as the Ruby object is, not a value that is copied.
     def self.reference?(type) = [Array, Map, Set, Instance, Str].any? { type.is_a?(it) }
 
-    # Whether a value of `type` has objects of the arena in it.
     def self.arena?(type)
       case type
       when *POINTERS then true
@@ -235,8 +186,6 @@ module Kikyo
       end
     end
 
-    # The zero value of `type` in C, for a variable declared before its
-    # first assignment.
     def self.c_zero(type)
       case type
       when Int then '0'
@@ -248,7 +197,6 @@ module Kikyo
       end
     end
 
-    # The C of `nil` of `type`.
     def self.c_nil(type)
       inner = type.inner
       case inner
@@ -259,8 +207,6 @@ module Kikyo
       end
     end
 
-    # Whether the values of `type` are compared and hashed by their
-    # contents, as the keys of a Hash are.
     def self.hashable?(type)
       case type
       when Int, Enum, Str then true

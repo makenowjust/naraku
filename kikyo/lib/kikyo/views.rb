@@ -24,8 +24,7 @@ module Kikyo
         end
       end
 
-      # The classes that the stage `callee` may write by its summary, taken as
-      # they are, not as one class where it reaches one from two ports.
+      # The classes stay apart even where `callee` reaches one from two ports.
       def stage_writes(ir, callee, values)
         summary = @analyses.fetch(callee).summary
         seen = {}

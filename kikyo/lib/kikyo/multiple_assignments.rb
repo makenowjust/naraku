@@ -5,7 +5,6 @@ require_relative 'ir'
 require_relative 'types'
 
 module Kikyo
-  # The multiple assignments for `Checker`: `a, b = b, a` and `a, b = tuple`.
   module MultipleAssignments
     private
 
@@ -29,9 +28,6 @@ module Kikyo
       IR::MultiAssign.new(targets, checked, node)
     end
 
-    # `a, b = tuple`: the tuple in a hidden local, and each of its fields
-    # assigned to a local or an instance variable. A local whose name begins
-    # with `_` takes none.
     def tuple_write(node)
       first_fields = node.rest.is_a?(Prism::ImplicitRestNode)
       raise error(node, 'a multiple assignment of the subset has no splat') if (node.rest && !first_fields) || !node.rights.empty?
@@ -82,8 +78,6 @@ module Kikyo
       [IR::LocalTarget.new(local, left), converted]
     end
 
-    # A local of a value that the Ruby does not name, with a name that no local
-    # of the method has.
     def declare_hidden(type)
       base = type.name.to_s.split('::').last
       name = base

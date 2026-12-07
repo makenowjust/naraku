@@ -5,16 +5,12 @@ require_relative 'ir'
 require_relative 'types'
 
 module Kikyo
-  # The C of the calls of the C API for `CEmitter`. The error code of a
-  # function is returned, as that of an allocation, or rescued, before the
-  # outputs are read.
+  # The error code of a call is returned or rescued before its outputs are read.
   module CApiCalls
     include CCode
 
     private
 
-    # A call as a value: the call, or, if it has outputs, the
-    # variable of its result, made before the statement.
     def c_call_value(ir)
       return hoist(ir) if ir.function.statements?
 
@@ -28,7 +24,6 @@ module Kikyo
       @out.statement('', Call.new(ir.function.name, c_arguments(ir, c_inputs(ir), [])), ';')
     end
 
-    # `a, b = C.f(...)`: each local is declared at its first assignment.
     def c_results_statement(ir)
       targets = ir.targets.map do |target|
         next nil unless target
@@ -41,8 +36,6 @@ module Kikyo
       c_call_into(ir.call, targets)
     end
 
-    # The pointer to the struct of an object or of a call that returns a
-    # `const T*`, or nil.
     def c_struct_pointer(ir)
       case ir
       when IR::CStruct then value(ir.object)
@@ -53,7 +46,6 @@ module Kikyo
       end
     end
 
-    # A field of a tuple or a struct: of its pointer if it is one.
     def member(ir)
       pointer = c_struct_pointer(ir.base)
       return text("#{operand(pointer, PRIMARY)}->#{ir.field}") if pointer
@@ -61,15 +53,13 @@ module Kikyo
       text("#{operand(value(ir.base), PRIMARY)}.#{ir.field}")
     end
 
-    # `targets`: for each result, `[lvalue, type]` (`type` if it is declared
-    # there), or nil for a result that is not kept.
+    # `targets`: for each result, `[lvalue, type to declare or nil]`, or nil for a result that is not kept.
     def c_call_into(ir, targets)
       function = ir.function
       @c_call_arena = arena_for(ir)
       returned = function.returned
       return_target, *output_targets = returned.result? ? targets : [nil, *targets]
       inputs = c_inputs(ir)
-      # The statements after the call and the check of its error.
       after = []
       outputs = function.outputs.each_with_index.map { |output, j| c_output(output, output_targets[j], inputs, after) }
       call = Call.new(function.name, c_arguments(ir, inputs, outputs))
@@ -94,8 +84,6 @@ module Kikyo
       after.each { it.call(returned_value) }
     end
 
-    # The error in `err` is returned, or runs the statements of the rescue of
-    # `@rescued`.
     def c_error_check(ir)
       rescued = @rescued if @rescued&.call.equal?(ir)
       return return_on_error(@out) unless rescued
@@ -155,8 +143,7 @@ module Kikyo
       end
     end
 
-    # `[from, length, to]`: the pointer to the first byte, their number, and
-    # the pointer after the last.
+    # `[from, length, to]`, `to` the pointer after the last byte.
     def c_bytes(arg)
       at = array_fn(Types::STRING, :at)
       if arg.is_a?(IR::ByteView)
@@ -175,7 +162,6 @@ module Kikyo
       [text("#{s}->items"), text("#{s}->len"), Call.new(at, [string, text("#{s}->len")])]
     end
 
-    # The pointer to a struct of an argument of `const T*`.
     def c_pointer(arg, input)
       return value(arg) if input.object && arg.type == input.object
 
@@ -190,8 +176,6 @@ module Kikyo
       text("&#{name}", UNARY)
     end
 
-    # The C of the argument of an output, with its variable declared, and the
-    # statements after the call added to `after`.
     def c_output(output, target, inputs, after)
       lvalue = c_output_target(output, target)
       case output.kind
@@ -243,14 +227,12 @@ module Kikyo
       end
     end
 
-    # The target of an output, or a new variable.
     def c_output_target(output, target)
       lvalue, declare = target || [temp_name(output.param.name.delete_prefix('out_')), output.type]
       @out.line("#{Types.c_value(declare)} #{lvalue} = #{Types.c_zero(declare)};") if declare
       lvalue
     end
 
-    # `*out_result` is of a unary operator.
     def lvalue_text(lvalue) = lvalue.start_with?('*') ? text(lvalue, UNARY) : text(lvalue)
 
     def c_base(name) = name.sub(/\A(?:nk|ink)_/, '')

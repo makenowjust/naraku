@@ -4,12 +4,9 @@ require_relative 'ir'
 require_relative 'types'
 
 module Kikyo
-  # The blocks of `sort_by` and `bsearch_index` for `Checker`: each a C
-  # function of its own, which the runtime calls.
   module LibraryBlocks
     private
 
-    # The block of `sort` of integers: that of `sort_by { it }`.
     def identity_key(elem, node)
       @scopes.push({})
       param = declare_param(:it, elem)
@@ -25,8 +22,7 @@ module Kikyo
       end
     end
 
-    # A value of the key of `sort_by`: an integer, which Ruby compares as C
-    # does.
+    # Only integers, which Ruby compares as C does.
     def sort_key_value(ir, node)
       ir = coerce_int(ir, node)
       raise error(node, "a key of sort_by is an integer or an array literal of integers, not #{ir.type}") unless ir.type.is_a?(Types::Int)
@@ -34,7 +30,6 @@ module Kikyo
       ir
     end
 
-    # `array.bsearch_index { |x| cond } || fallback`.
     def bsearch_index(call_node, fallback_node, node)
       raise error(call_node, 'bsearch_index is of an array') unless call_node.receiver
       raise error(call_node, 'bsearch_index takes no arguments') if call_node.arguments
@@ -47,9 +42,6 @@ module Kikyo
       IR::BsearchIndex.new(array, block, value(fallback_node, Types::USIZE), Types::USIZE.range, node)
     end
 
-    # The block of a method of `BLOCK_FUNCTIONS`, a C function of its own: a
-    # literal block of one expression, or `&:name`. The locals of the method
-    # that it reads are its captures.
     def function_block(node, elem)
       block = node.block
       start = @locals.size
@@ -74,7 +66,6 @@ module Kikyo
       @scopes.pop
     end
 
-    # The locals that `body` reads but those declared in it.
     def captures(body, internal)
       found = []
       IR.walk(body) do |ir|
@@ -86,8 +77,6 @@ module Kikyo
       found
     end
 
-    # The locals of the element `elem` of a block: one, or one per field of a
-    # tuple, nil for `_`.
     def element_locals(node, params, elem)
       params = params.first if params.size == 1 && params.first.is_a?(::Array)
       return [params.first && declare_param(params.first, elem)] unless params.size > 1

@@ -6,14 +6,10 @@ require_relative 'types'
 
 module Kikyo
   class Escapes
-    # The checks of the `clear`s of the translated functions: a `clear` puts
-    # back the items of its object, so nothing else may have the object when
-    # it is cleared. The objects that the items of the object of a local have
-    # are put back with them if nothing else has them; those of an instance
-    # variable are not, as a caller of the method may have them in a local.
+    # A `clear` puts back the items of its object, so nothing else may have the
+    # object. The objects in the items are put back too for a local, but not
+    # for an instance variable, as a caller may have them in a local.
     class Clears
-      # The types of the storage of the objects that the `clear`s of
-      # `functions` may empty, with those that their items may have.
       def self.types(functions)
         found = []
         add = lambda do |type|
@@ -75,9 +71,6 @@ module Kikyo
         fail_clear("it may be a parameter or the result of #{method}") if @analysis.port_nodes.any? { it.equal?(node) }
       end
 
-      # The class-wide checks of `@name`: no method of the class reaches it
-      # from elsewhere than `self`, and no function reads or writes it out of
-      # the methods of the class.
       def check_class(name)
         klass = @analysis.function.decl.namespace
         @functions.each do |function|
@@ -96,15 +89,11 @@ module Kikyo
         end
       end
 
-      # The number of the ports and the parts of `summary` that are the class
-      # `index`.
       def references(summary, index)
         parts = summary.parts.sum { |keys| keys.count { |_, part| part == index } }
         parts + summary.params.count(index) + summary.result.count(index) + (summary.self_port == index ? 1 : 0)
       end
 
-      # The `Content`s of the objects of the classes `nodes` that a `clear`
-      # puts back with their items.
       def contents_of(nodes, type, env)
         nodes = nodes.map(&:find).uniq
         return [] unless nodes.size == 1
@@ -131,22 +120,17 @@ module Kikyo
         end
       end
 
-      # Whether the class `node` is the part `key` of the class `owner` and
-      # of nothing else: not escaping, of no local, and no constant.
       def only_part?(node, owner, key, env)
         return false if !sole_owner?(node, owner, key) || node.escapes || node.constant
 
         env.none? { |_, ns| ns.any? { it.find.equal?(node) } }
       end
 
-      # Whether the class `node` is the part `key` of the class `owner`, and
-      # of no other class.
       def sole_owner?(node, owner, key)
         owners = @analysis.owners[node]
         owners.size == 1 && owners[0][0].equal?(owner) && owners[0][1] == key
       end
 
-      # Whether a value of `type` is an object that `clear` empties.
       def object?(type)
         type = type.inner if type.is_a?(Types::Optional)
         [Types::Array, Types::Str, Types::Map, Types::Set].any? { type.is_a?(it) }

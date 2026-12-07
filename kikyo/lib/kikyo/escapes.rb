@@ -6,24 +6,15 @@ require_relative 'clears'
 require_relative 'views'
 
 module Kikyo
-  # The objects of the arena that each function may give out, and so the
-  # arena of each of its allocations. A function allocates the objects that
-  # may be reachable after it returns from the arena that its caller passes
-  # (`arena`), and the others from `scratch`, which it releases at its exit.
-  #
-  # The objects are classes (`Node`) of the objects of the arena, found from
-  # the types and the assignments of the body. A call is read through the
-  # summary of its callee (`Summary`). The callee allocates in its own
-  # `arena` the objects that it gives out: the caller passes its `arena` if
-  # one of those classes escapes in the caller, and its `scratch` otherwise.
+  # The arena of each allocation of a function: the objects that may be
+  # reachable after it returns go in `arena`, the others in `scratch`, which it
+  # releases at its exit. A call passes `arena` if a class of the objects that
+  # the callee gives out escapes in the caller, and `scratch` otherwise.
   class Escapes
     include Views
 
-    # A class of objects. Its root (`find`) has the classes of their parts by
-    # their keys. `dirty` is whether the function or one that it calls may
-    # allocate one of them or grow one in its `arena`, `constant` whether one
-    # of them may be a static array of C, and `view` the function of the C API
-    # that may give one of them read in place.
+    # A class of objects. Only its root (`find`) has `parts`. `dirty` is
+    # whether one of them may be allocated or grown in `arena`.
     class Node
       attr_accessor :parent, :escapes, :dirty, :constant, :written, :view
       attr_reader :parts
@@ -41,13 +32,10 @@ module Kikyo
       end
     end
 
-    # The classes that a function reaches from its ports, as its callers see
-    # them, by their indices. `params` has nil for a port without objects of
-    # the arena.
+    # The classes that a function reaches from its ports, by their indices.
     Summary = Data.define(:parts, :dirty, :written, :view, :self_port, :params, :result)
 
-    # The analyses of `functions` by their methods, each after those of the
-    # methods that it calls, with the checks of their `clear`s.
+    # Each function is analyzed after the methods that it calls.
     def self.of(functions)
       by_decl = functions.to_h { [it.decl, it] }.compare_by_identity
       analyses = {}.compare_by_identity
@@ -62,8 +50,6 @@ module Kikyo
       analyses
     end
 
-    # The methods that `function` calls, also the `initialize` of a new
-    # instance.
     def self.callees(function)
       callees = []
       IR.walk(function.body) do |ir|
@@ -80,12 +66,8 @@ module Kikyo
     def initialize(function, analyses)
       @function = function
       @analyses = analyses
-      # The classes of each place that allocates, grows an array, a Hash or a
-      # Set, or calls a function that may allocate in its `arena`: the place
-      # is in `arena` if one of them escapes.
       @places = {}.compare_by_identity
-      # The classes of the objects that an expression makes, once each, also
-      # in the loops.
+      # One class for each expression, also in the loops.
       @made = {}.compare_by_identity
       @bound = {}.compare_by_identity
       @loops = []
@@ -95,10 +77,7 @@ module Kikyo
       @ports = function.params.map { Types.arena?(it.type) ? Node.new : nil }
       @results = []
       @env = {}.compare_by_identity
-      # Each `clear` with the locals at it, each time that it is read.
       @clears = []
-      # Each place that may write the objects of its classes, with them and
-      # the function that it calls.
       @writes = []
       function.params.zip(@ports) { |local, node| bind(local, [node]) if node }
       run(function.body)
@@ -108,35 +87,26 @@ module Kikyo
       @scratch = @places.each_key.any? { arena_of(it) == 'scratch' }
     end
 
-    # The C of the arena of the place `ir`: `arena` unless none of the
-    # classes of its objects escapes.
     def arena_of(ir)
       nodes = @places[ir] or return 'arena'
       nodes.any? { it.find.escapes } ? 'arena' : 'scratch'
     end
 
-    # Whether a place is in `scratch`.
     def scratch? = @scratch
 
-    # Whether the function runs a stage, or calls one that does: the stage
-    # replaces the arenas of the compiler, and so its `scratch`.
+    # A stage replaces the arenas of the compiler, and so its `scratch`.
     def stages? = @stages
 
-    # Whether an object of the local `local` may escape.
     def escapes?(local) = @bound.fetch(local, []).any? { it.find.escapes }
 
-    # The `clear`s of the function: each with the classes of its object and
-    # the locals at it.
+    # Each with the classes of its object and the locals at it.
     attr_reader :clears
 
-    # The class of `self`, or nil.
     def self_node = @self&.find
 
-    # The classes of the parameters, `self` and the result.
     def port_nodes = [@self, *@ports, *@results].compact.map(&:find).uniq
 
-    # The classes that have each class, by their roots: the classes (roots)
-    # and the keys of the parts that are it.
+    # The `[owner, key]` of the parts that are each class.
     def owners
       @owners ||= begin
         owners = Hash.new { |h, k| h[k] = [] }.compare_by_identity
@@ -158,23 +128,16 @@ module Kikyo
       end
     end
 
-    # The objects that the `clear` `ir` puts back with the items of its
-    # object.
     def clear_contents(ir) = (@contents || {}).fetch(ir, [])
 
-    # The objects that a `clear` puts back that its object has: those of the
-    # part `key` of its items, or of their field `field`, with those that
-    # they have (`contents`).
+    # The objects that a `clear` puts back with the items of its object.
     Content = Data.define(:key, :field, :type, :contents)
 
-    # Keeps the objects that the `clear` `ir` puts back with its items.
     def put_contents(ir, contents)
       (@contents ||= {}.compare_by_identity)[ir] = contents
     end
 
     private
-
-    # Classes.
 
     def unify(left, right)
       return left || right if left.nil? || right.nil?
@@ -199,7 +162,6 @@ module Kikyo
 
     def unify_all(nodes) = nodes.reduce(nil) { |node, other| unify(node, other) }
 
-    # The classes of the part `key` of the objects of `nodes`.
     def part(nodes, key)
       nodes.map do |node|
         node = node.find
@@ -207,17 +169,14 @@ module Kikyo
       end.uniq
     end
 
-    # Puts the objects of `values` in the part `key` of those of `nodes`.
     def store(nodes, key, values)
       part(nodes, key).each { |slot| values.each { unify(slot, it) } }
     end
 
-    # The class of the objects that `ir` makes (`key` for another of them).
     def made(ir, key = nil, dirty: true)
       (@made[ir] ||= {})[key] ||= Node.new(dirty:)
     end
 
-    # The place `ir` allocates the objects of `nodes`, or grows them.
     def place(ir, nodes)
       nodes.each { it.find.dirty = true }
       (@places[ir] ||= []).concat(nodes)
@@ -234,7 +193,6 @@ module Kikyo
       end
     end
 
-    # The summary of the classes reachable from the ports.
     def summarize(ports)
       index = {}.compare_by_identity
       parts = []
@@ -258,8 +216,6 @@ module Kikyo
       Summary.new(parts:, dirty:, written:, view:, self_port: number.call(@self), params: ports.map { number.call(it) },
                   result: @results.map { number.call(it) }.uniq)
     end
-
-    # The locals along the statements.
 
     def bind(local, nodes)
       return unless Types.arena?(local.type)
@@ -286,8 +242,6 @@ module Kikyo
 
     def roots(nodes) = nodes.map { it.find.object_id }.uniq.sort
 
-    # Statements.
-
     def run(stmts)
       stmts.each do |stmt|
         break if @env.nil?
@@ -296,8 +250,6 @@ module Kikyo
       end
     end
 
-    # Runs the branches from the locals before them, and joins the locals
-    # after them.
     def branches(bodies)
       before = @env
       after = bodies.map do |body|
@@ -308,9 +260,7 @@ module Kikyo
       @env = join(*after)
     end
 
-    # Runs a loop until the locals at its head have all their classes; after
-    # it, those at the head if its condition may be false, and those of its
-    # `break`s.
+    # Runs a loop until the locals at its head reach a fixed point.
     def loop_of(exits: true)
       frame = { breaks: [], nexts: [] }
       @loops << frame
@@ -354,8 +304,8 @@ module Kikyo
       when IR::Stage
         @stages = true
         stage_writes(ir, ir.call.callee, ir.call.args.map { value(it) })
-        # The result is copied into `arena`, and the caller reads nothing that
-        # it had before the stage.
+        # The result is copied into `arena`, and nothing from before the stage
+        # is read after it.
         assign(ir.target, [made(ir)]) if ir.target
       when IR::If
         value(ir.cond)
@@ -412,7 +362,6 @@ module Kikyo
       end
     end
 
-    # `array << value`, `set << item`.
     def add(ir, container, key, item)
       nodes = value(container)
       place(ir, nodes)
@@ -420,7 +369,6 @@ module Kikyo
       nodes
     end
 
-    # `map[key] = value`, `map[key] ||= value`.
     def put(ir, map, key, item)
       nodes = value(map)
       place(ir, nodes)
@@ -444,7 +392,6 @@ module Kikyo
       end
     end
 
-    # The locals of an element of `array` with their classes.
     def elements(array, params)
       nodes = value(array)
       if array.type.is_a?(Types::Map)
@@ -456,9 +403,6 @@ module Kikyo
 
       params.zip(array.type.elem.fields).filter_map { |local, field| [local, part(element, field)] if local }
     end
-
-    # Expressions: the classes of the objects of the value, after those of
-    # its parts.
 
     def value(ir)
       return [] if ir.nil?
@@ -550,19 +494,16 @@ module Kikyo
         []
       when IR::CCall
         ir.args.each { value(it) }
-        # The results are new, of the arena of the call, with all that they
-        # have (one class of the objects of all of them), or read in place.
+        # One class for all the objects of the results.
         nodes = [made(ir)]
         nodes[0].view = ir.function if ir.function.outputs.any? { %i[view ranges].include?(it.kind) }
         ir.results.each { allocate_all(ir, nodes, it) }
         ir.results.any? { Types.arena?(it) } ? nodes : []
-      # A constant String is a static array of C.
       when IR::ConstRef
         node = made(ir, dirty: false)
         node.constant = true
         [node]
       when IR::NilLit then []
-      # The copy has the parts of the struct (taken as the same classes).
       when IR::With
         nodes = value(ir.base)
         fields = ir.values
@@ -576,8 +517,6 @@ module Kikyo
       end
     end
 
-    # The values of the parts of an expression whose value has no objects of
-    # the arena.
     def parts(ir) = ir.to_h.each_value { visit(it) }
 
     def visit(ir)
@@ -588,15 +527,11 @@ module Kikyo
       end
     end
 
-    # A block of the library on the elements of `array`: it reads them and
-    # the locals that it captures.
     def block(block, array)
       elements(array, block.params).each { |local, nodes| bind(local, nodes) }
       visit(block.body)
     end
 
-    # The objects of `nodes` and all the objects that they have, new of the
-    # place `ir`.
     def allocate_all(ir, nodes, type)
       return unless Types.arena?(type)
 
@@ -615,7 +550,6 @@ module Kikyo
       end
     end
 
-    # The new object of the place `ir`, which has the elements of `source`.
     def allocate(ir, source = nil)
       nodes = [made(ir)]
       place(ir, nodes)
@@ -626,10 +560,8 @@ module Kikyo
       nodes
     end
 
-    # A call of `callee`: its summary applied to the classes of the
-    # arguments, and the classes of its result. A class that the callee
-    # reaches from two ports, or twice from one, is one class of the classes
-    # of the caller there.
+    # A class that the callee reaches from two ports, or twice from one, unifies
+    # the classes of the caller there.
     def call(ir, callee, receivers, args)
       values = args.map { value(it) }
       @stages ||= @analyses.fetch(callee).stages?
@@ -647,12 +579,10 @@ module Kikyo
       end
       instantiate.call(summary.self_port, receivers) if callee.instance?
       summary.params.zip(values) { |index, nodes| instantiate.call(index, nodes) }
-      # The classes that the callee reaches from its `self` and its
-      # arguments; the others are of the objects that it makes, which it
-      # writes before the caller has them (not an Array read in place).
+      # The other classes are of objects that the callee makes, which it writes
+      # before the caller has them.
       reached = images.keys
       result = summary.result.flat_map do |index|
-        # A class that the callee makes, of the objects of its result.
         instantiate.call(index, [made(ir, index)]) unless images.key?(index)
         images[index]
       end
