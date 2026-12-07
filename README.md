@@ -18,9 +18,6 @@ It is aimed to be a successor to Oniguruma (鬼車) and Onigmo (鬼雲).
 make build/libnaraku.a    # C99, no dependency on Ruby
 ```
 
-- Headers: `include/naraku.h`, and `include/naraku_prism.h` for prism.
-- Sources for a host's own build: `sources.mk`, and `prism_sources.mk` for prism.
-
 The development uses Rake (`bundle install` first, `rake -T` for the tasks).
 
 The generated files are in the repository:
