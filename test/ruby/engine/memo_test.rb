@@ -267,6 +267,12 @@ module EngineMemoTest
     end
   end
 
+  def test_linear_time_with_conditions_of_levels
+    { '(?<x>a)\g<x>(?:b|b)*(?(<x>)c)' => true, '(?<x>a)\g<x>(?:b|b)*(?(<x+0>)c)' => false }.each do |source, expected|
+      assert_equal expected, new_regexp(source.b, ENC).linear_time?, source
+    end
+  end
+
   def test_exponential_with_calls
     regexp = new_regexp('\A(?:\g<x>)*b(?<x>a|a){0}'.b, ENC)
     assert_equal :no_match, search(regexp, 'a' * 200, :auto)
