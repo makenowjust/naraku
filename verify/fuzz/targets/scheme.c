@@ -38,15 +38,15 @@ static void check_encode(nk_scheme_t s, uint32_t code) {
   nk_encode_t e = nk_scheme_encode(s, code, buf, NK_SCHEME_MAX_CHAR_LEN);
   nk_encode_t size_only = nk_scheme_encode(s, code, NULL, 0);
   CHECK(
-    size_only.status == e.status && size_only.len == e.len,
+    size_only.status == e.status && size_only.written == e.written,
     "%s: %X: encode without a buffer: status %u, length %u",
     name,
     code,
     size_only.status,
-    size_only.len
+    size_only.written
   );
   if (!valid) {
-    CHECK(e.status != NK_ENCODE_OK && e.len == 0, "%s: %X is not valid, but encodes: %u", name, code, e.status);
+    CHECK(e.status != NK_ENCODE_OK && e.written == 0, "%s: %X is not valid, but encodes: %u", name, code, e.status);
     CHECK(buf[0] == 0xA5, "%s: %X: written on a failure", name, code);
     if (info->flags & NK_SCHEME_FLAG_UNICODE_CODES) {
       CHECK(
@@ -62,16 +62,16 @@ static void check_encode(nk_scheme_t s, uint32_t code) {
   if (!CHECK(e.status == NK_ENCODE_OK, "%s: %X does not encode: %u", name, code, e.status)) {
     return;
   }
-  CHECK(e.len >= info->min_len && e.len <= info->max_len, "%s: %X: length %u", name, code, e.len);
-  CHECK(buf[e.len] == 0xA5, "%s: %X: written beyond the length", name, code);
-  uint8_t* exact = fuzz_copy(buf, e.len, 0);
-  nk_char_t r = nk_scheme_next(s, exact, e.len);
+  CHECK(e.written >= info->min_len && e.written <= info->max_len, "%s: %X: length %u", name, code, e.written);
+  CHECK(buf[e.written] == 0xA5, "%s: %X: written beyond the length", name, code);
+  uint8_t* exact = fuzz_copy(buf, e.written, 0);
+  nk_char_t r = nk_scheme_next(s, exact, e.written);
   CHECK(
-    r.status == NK_CHAR_VALID && r.len == e.len && r.code == code,
+    r.status == NK_CHAR_VALID && r.len == e.written && r.code == code,
     "%s: %X: %s reads as %X (status %u, len %u)",
     name,
     code,
-    test_hex(buf, e.len),
+    test_hex(buf, e.written),
     r.code,
     r.status,
     r.len
@@ -79,8 +79,8 @@ static void check_encode(nk_scheme_t s, uint32_t code) {
   fuzz_free_copy(exact, 0);
   uint8_t small[NK_SCHEME_MAX_CHAR_LEN];
   memset(small, 0x5A, sizeof(small));
-  nk_encode_t no_room = nk_scheme_encode(s, code, small, (size_t)e.len - 1);
-  CHECK(no_room.status == NK_ENCODE_NO_ROOM && no_room.len == 0, "%s: %X: no room", name, code);
+  nk_encode_t no_room = nk_scheme_encode(s, code, small, (size_t)e.written - 1);
+  CHECK(no_room.status == NK_ENCODE_NO_ROOM && no_room.written == 0, "%s: %X: no room", name, code);
   for (size_t k = 0; k < sizeof(small); k++) {
     CHECK(small[k] == 0x5A, "%s: %X: written with no room", name, code);
   }

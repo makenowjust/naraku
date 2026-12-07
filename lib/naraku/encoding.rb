@@ -643,7 +643,7 @@ module Naraku
     # bytes that the code would take.
     def encode_with_status(code, cap: C::SCHEME_MAX_CHAR_LEN)
       result, bytes = C.scheme_encode(@c_scheme, code, cap)
-      EncodeResult.new(status: ENCODE_STATUSES[result[:status]], len: result[:len], bytes:)
+      EncodeResult.new(status: ENCODE_STATUSES[result[:status]], len: result[:written], bytes:)
     end
 
     # The bytes of the character of the code `code`, as a String (ASCII-8BIT),

@@ -287,7 +287,7 @@ const size_t test_encoding_count = sizeof(test_encodings) / sizeof(test_encoding
 
 size_t test_encode(nk_scheme_t s, uint32_t code, uint8_t* buf, size_t cap) {
   nk_encode_t r = nk_scheme_encode(s, code, buf, cap);
-  return r.status == NK_ENCODE_OK ? r.len : 0;
+  return r.status == NK_ENCODE_OK ? r.written : 0;
 }
 
 // ============================================================================

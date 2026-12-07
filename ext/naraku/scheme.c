@@ -265,9 +265,9 @@ static VALUE c_scheme_encode(VALUE self, VALUE s, VALUE code, VALUE cap) {
     r = nk_scheme_encode(scheme, c, buf, (size_t)capacity);
   }
   VALUE h = rb_hash_new();
-  SET(h, "len", INT2FIX(r.len));
+  SET(h, "written", INT2FIX(r.written));
   SET(h, "status", INT2FIX(r.status));
-  return rb_ary_new_from_args(2, h, NIL_P(cap) ? Qnil : rb_str_new((const char*)buf, r.len));
+  return rb_ary_new_from_args(2, h, NIL_P(cap) ? Qnil : rb_str_new((const char*)buf, r.written));
 }
 
 // ============================================================================

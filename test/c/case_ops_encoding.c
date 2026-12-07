@@ -351,10 +351,10 @@ static void op_encode(case_call_t* call) {
   uint8_t* buf = test_xmalloc(cap > 0 ? (size_t)cap : 1);
   nk_encode_t r = nk_scheme_encode(s, code, buf, (size_t)cap);
   case_result_word(call, NULL, r.status < 4 ? ENCODE_STATUS_NAMES[r.status] : "unknown");
-  case_result_bytes(call, NULL, buf, r.len);
+  case_result_bytes(call, NULL, buf, r.written);
   if (cap_text == NULL) {
     nk_encode_t size = nk_scheme_encode(s, code, NULL, 0);
-    case_result_bool(call, "size_agrees", size.status == r.status && size.len == r.len);
+    case_result_bool(call, "size_agrees", size.status == r.status && size.written == r.written);
     case_expect_by_default(call, "size_agrees", "true");
   }
   free(buf);

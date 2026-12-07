@@ -120,9 +120,9 @@ class CTest < Minitest::Test
   end
 
   def test_capacity_of_scheme_encode
-    assert_equal [{ len: 3, status: C::ENCODE_OK }, "\xE3\x81\x82".b], C.scheme_encode(C::SCHEME_UTF_8, 0x3042, 6)
-    assert_equal [{ len: 0, status: C::ENCODE_NO_ROOM }, ''.b], C.scheme_encode(C::SCHEME_UTF_8, 0x3042, 2)
-    assert_equal [{ len: 3, status: C::ENCODE_OK }, nil], C.scheme_encode(C::SCHEME_UTF_8, 0x3042, nil)
+    assert_equal [{ written: 3, status: C::ENCODE_OK }, "\xE3\x81\x82".b], C.scheme_encode(C::SCHEME_UTF_8, 0x3042, 6)
+    assert_equal [{ written: 0, status: C::ENCODE_NO_ROOM }, ''.b], C.scheme_encode(C::SCHEME_UTF_8, 0x3042, 2)
+    assert_equal [{ written: 3, status: C::ENCODE_OK }, nil], C.scheme_encode(C::SCHEME_UTF_8, 0x3042, nil)
     [-1, C::SCHEME_MAX_CHAR_LEN + 1, 1 << 40].each do |cap|
       assert_raises(ArgumentError, cap.to_s) { C.scheme_encode(C::SCHEME_UTF_8, 0x3042, cap) }
     end
