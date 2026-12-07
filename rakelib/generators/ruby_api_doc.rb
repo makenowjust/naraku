@@ -1199,6 +1199,12 @@ module Generators
         end
       end
 
+      # Whether the page of a namespace links its items to the C API: the
+      # module of the C API and its classes, but a class that Ruby reopens
+      # (`Naraku::C::Error`, which the API names `Naraku::Error`), which is
+      # described as a class of the API.
+      def c_api_page?(namespace) = @model.c_api?(namespace.path) && namespace.files.none? { it.end_with?('.rb') }
+
       # The page of the module of the C API, or of a class in it: no
       # descriptions, and each item with the link to the item of the C API.
       def write_c_api_page(out, from, namespace)
@@ -1257,7 +1263,7 @@ module Generators
         files = namespace.files.map { "`#{it}`" }
         out.puts "A #{namespace.kind}#{superclass}, defined in #{[files[..-2].join(', '), files.last].reject(&:empty?).join(' and ')}."
         out.puts
-        return write_c_api_page(out, from, namespace) if @model.c_api?(path)
+        return write_c_api_page(out, from, namespace) if c_api_page?(namespace)
 
         write_description(out, from, namespace.doc)
         write_inner(out, from, path)
@@ -1307,8 +1313,9 @@ module Generators
         namespaces.each do |namespace|
           entries = namespace.public_entries_of_all_kinds
           missing = entries.count { (it.family ? it.family.doc : it.doc).nil? } + (namespace.doc ? 0 : 1)
-          # The module of the C API and the classes in it have no descriptions.
-          missing = 0 if @model.c_api?(namespace.path)
+          # The module of the C API and the classes in it have no descriptions
+          # (but a class that Ruby reopens).
+          missing = 0 if c_api_page?(namespace)
           out.puts "| [#{namespace.path}](#{RubyApiDoc.relative(from, @pages.fetch(namespace.path))}) | " \
                    "#{namespace.constants.size} | #{namespace.class_methods.size} | #{namespace.instance_methods.size} | #{missing} |"
         end
@@ -1316,7 +1323,7 @@ module Generators
         out.puts '## Without a description'
         out.puts
         namespaces.each do |namespace|
-          next if @model.c_api?(namespace.path)
+          next if c_api_page?(namespace)
 
           items = Writer.undocumented(namespace, constant_items(namespace))
           next if items.empty?

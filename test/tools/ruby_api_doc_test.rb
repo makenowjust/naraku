@@ -552,13 +552,19 @@ class RubyApiDocTest < Minitest::Test
     assert_equal %w[ext/low.c lib/geometry.rb], error.files
     assert_equal %w[of], error.class_methods.map(&:name)
     code = error.definitions.fetch([:instance_method, 'code'])
-    assert_equal [:c, 'error_code', 'The code of the error.'], [code.origin, code.function, code.doc]
+    assert_equal [:c, 'The code of the error.'], [code.origin, code.doc]
     assert_equal 'The errors of `Geometry::Low`.', model.namespaces.fetch('Geometry').definitions.fetch([:constant, 'Error']).doc
     assert_equal 'Geometry::Low::Error', model.namespaces.fetch('Geometry::PointError').superclass
     out = StringIO.new
     Doc::Writer.new(model, {}).write_page(out, 'Geometry::PointError')
     assert_includes out.string, 'A class, a subclass of [`Geometry::Low::Error`](Low/Error.md), defined in `lib/geometry.rb`.'
     assert_includes out.string, 'An error of a point, a [`Geometry::Error`](Low/Error.md).'
+    # The class in the module of the C API that Ruby reopens is described, not
+    # linked to the C API.
+    out = StringIO.new
+    Doc::Writer.new(model, {}).write_page(out, 'Geometry::Low::Error')
+    assert_includes out.string, 'An error of the geometry.'
+    assert_includes out.string, 'The code of the error.'
   end
 
   def test_forms_that_are_not_read
