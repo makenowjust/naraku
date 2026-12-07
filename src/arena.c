@@ -328,8 +328,10 @@ nk_error_t ink_arena_grow(nk_arena_t* arena, void** ptr, size_t old_size, size_t
   // of a free list is not the object allocated last unless it is all the
   // bytes from it to the end of the bytes in use.
   ink_arena_chunk_t* chunk = arena->head;
-  if (*ptr != NULL && chunk != NULL && (unsigned char*)*ptr == (unsigned char*)chunk->data + chunk->last &&
-      chunk->last + align_up(old_size) == chunk->used) {
+  if (
+    *ptr != NULL && chunk != NULL && (unsigned char*)*ptr == (unsigned char*)chunk->data + chunk->last &&
+    chunk->last + align_up(old_size) == chunk->used
+  ) {
     size_t aligned_size = align_up(new_size);
     if (chunk->cap - chunk->last >= aligned_size) {
       size_t used = chunk->last + aligned_size;

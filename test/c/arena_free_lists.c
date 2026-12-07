@@ -20,8 +20,10 @@
 #ifdef TEST_ASAN
 #include <sanitizer/asan_interface.h>
 #define POISONED(ptr) (__asan_address_is_poisoned(ptr) != 0)
+#define UNPOISONED(ptr) (__asan_address_is_poisoned(ptr) == 0)
 #else
 #define POISONED(ptr) ((void)(ptr), true)
+#define UNPOISONED(ptr) ((void)(ptr), true)
 #endif
 
 static void* alloc(nk_arena_t* arena, size_t size) {
@@ -41,7 +43,7 @@ static void test_reuse(const void* arg) {
   CHECK(ink_arena_put_back(&arena, a, 64), "the object is of the arena");
   CHECK(POISONED(a), "the object put back is poisoned");
   CHECK(alloc(&arena, 64) == a, "the object of the same size");
-  CHECK(!POISONED(a), "the object allocated again is not poisoned");
+  CHECK(UNPOISONED(a), "the object allocated again is not poisoned");
   CHECK(ink_arena_put_back(&arena, b, 64), "the other object is of the arena");
   CHECK(alloc(&arena, 40) == b, "an object of a class below");
   ink_arena_free(&arena);
@@ -136,7 +138,7 @@ static void test_release_borrowed(const void* arg) {
   ink_arena_mark_t outer = ink_arena_mark(&arena);
   void* taken = alloc(&arena, 1024);
   CHECK(taken == large, "the large object is allocated after the mark");
-  CHECK(!POISONED(taken), "the object allocated again is not poisoned");
+  CHECK(UNPOISONED(taken), "the object allocated again is not poisoned");
   CHECK(alloc(&arena, 64) != small, "the small object is not allocated after the mark");
 
   // A mark in the mark: the objects put back after the outer mark are

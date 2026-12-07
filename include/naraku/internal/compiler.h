@@ -10940,7 +10940,8 @@ static inline void ink_automaton_state_array_clear(ink_compiler_t* compiler, ink
 }
 
 /**
- * Empties `table` (`hash.clear`): its entries and its hash table are put back into the arena of `compiler` that has them.
+ * Empties `table` (`hash.clear`): its entries and its hash table are
+ * put back into the arena of `compiler` that has them.
  */
 static inline void
 ink_automaton_block_key_to_usize_map_clear(ink_compiler_t* compiler, ink_automaton_block_key_to_usize_map_t* table) {
@@ -10950,7 +10951,8 @@ ink_automaton_block_key_to_usize_map_clear(ink_compiler_t* compiler, ink_automat
 }
 
 /**
- * Empties `table` (`hash.clear`): its entries and its hash table are put back into the arena of `compiler` that has them.
+ * Empties `table` (`hash.clear`): its entries and its hash table are
+ * put back into the arena of `compiler` that has them.
  */
 static inline void
 ink_automaton_head_key_to_usize_map_clear(ink_compiler_t* compiler, ink_automaton_head_key_to_usize_map_t* table) {
@@ -10985,7 +10987,8 @@ static inline void ink_usize_optional_array_clear(ink_compiler_t* compiler, ink_
 }
 
 /**
- * Empties `table` (`hash.clear`): its entries and its hash table are put back into the arena of `compiler` that has them.
+ * Empties `table` (`hash.clear`): its entries and its hash table are
+ * put back into the arena of `compiler` that has them.
  */
 static inline void
 ink_automaton_copy_key_to_usize_map_clear(ink_compiler_t* compiler, ink_automaton_copy_key_to_usize_map_t* table) {

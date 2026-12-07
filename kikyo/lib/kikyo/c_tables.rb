@@ -230,8 +230,8 @@ module Kikyo
 
     def table_clear(out, type)
       out.line
-      out.doc(["Empties `table` (`#{type.is_a?(Types::Map) ? 'hash' : 'set'}.clear`): its entries and its hash table are put " \
-               'back into the arena of `compiler` that has them.'])
+      out.doc(["Empties `table` (`#{type.is_a?(Types::Map) ? 'hash' : 'set'}.clear`): its entries and its hash table are",
+               'put back into the arena of `compiler` that has them.'])
       params = [text('ink_compiler_t* compiler'), text("#{type.c}* table")]
       out.function_head('static inline void', Call.new(array_fn(type, :clear), params), ' {')
       out.indented do
