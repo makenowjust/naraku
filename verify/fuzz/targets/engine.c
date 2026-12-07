@@ -32,7 +32,11 @@
  *   from the bits of the seed (`fuzz_prefilter`);
  * - byte 4: the number of the instructions (1..64);
  * - then each instruction: the opcode (modulo the number of the opcodes,
- *   one more for an invalid one), and its three operands, a byte each;
+ *   one more for an invalid one), and three operands, a byte each, of which
+ *   it takes as many as it has (an operand `memo` is the memo location of
+ *   bits 0..1, 3 for `INK_NO_MEMO`), in its units (`ink_insn_encode`; the
+ *   invalid one is a unit of its opcode, with the first operand in the slot
+ *   `a` and the second in the slot `b`); a label is the index of a unit;
  * - then two strings (a length 0..7 and its bytes), a third string of 257
  *   bytes, a table of SPLIT_PEEK (its entries 0..3 from a seed of four
  *   bytes, by a linear congruential generator), two strings of codes
@@ -50,7 +54,7 @@
  *   bit 4, whether it makes the matchings linear (so that they keep it, by
  *   the default strategy of the memo table); bits 5..6, its limit (the default,
  *   0, 64 or 4096 bytes); bit 7, whether a location is in a lookbehind;
- * - then each memo location: its instruction, its number of dependencies
+ * - then each memo location: its number of dependencies
  *   (0..3), its end of a lookaround (255 for none) and whether the groups
  *   set are recorded (0..2), a byte each, then each dependency: its kind
  *   (one more for an invalid one), its index (0..3) and its radix (0..255),
@@ -211,13 +215,33 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   uint32_t prefilter_kind = (uint32_t)(registers >> 6);
   size_t num_insns = 1 + fuzz_below(&in, MAX_INSNS);
 
-  ink_insn_t insns[MAX_INSNS];
+  // An instruction of three operands takes two units.
+  ink_insn_t insns[2 * MAX_INSNS];
+  size_t num_units = 0;
   uint32_t ops = (uint32_t)ink_insn_count();
   for (size_t i = 0; i < num_insns; i++) {
-    insns[i].op = fuzz_below(&in, ops + 1);
+    uint32_t op = fuzz_below(&in, ops + 1);
+    uint32_t operands[3];
     for (size_t j = 0; j < 3; j++) {
-      insns[i].args[j] = fuzz_byte(&in);
+      uint8_t b = fuzz_byte(&in);
+      const char* kind = ink_insn_operand_kind(op, j);
+      if (kind != NULL && strcmp(kind, "memo") == 0) {
+        operands[j] = (b & 3) == 3 ? INK_NO_MEMO : (uint32_t)(b & 3);
+      } else {
+        operands[j] = b;
+      }
     }
+    if (op == ops) {
+      // A unit of no instruction: the opcode out of them.
+      insns[num_units].words[0] = op | operands[0] << 8;
+      insns[num_units].words[1] = operands[1];
+      num_units++;
+      continue;
+    }
+    if (!ink_insn_encode(op, operands, &insns[num_units])) {
+      abort();
+    }
+    num_units += ink_insn_units(op);
   }
 
   uint8_t str_bytes[2][8];
@@ -245,8 +269,9 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   ink_prefilter_t prefilter = {.kind = INK_PREFILTER_NONE, .max_to_end = INK_PREFILTER_NO_BOUND};
   if (prefilter_kind == 1) {
     prefilter.kind = INK_PREFILTER_LITERAL;
-    prefilter.offset = strs[0].len == 0 ? 0 : str_bytes[0][strs[0].len - 1] % strs[0].len;
-    prefilter.offset2 = strs[0].len == 0 ? 0 : str_bytes[0][0] % strs[0].len;
+    // Below the length of the string, at most 7.
+    prefilter.offset = strs[0].len == 0 ? 0 : (uint32_t)(str_bytes[0][strs[0].len - 1] % strs[0].len);
+    prefilter.offset2 = strs[0].len == 0 ? 0 : (uint32_t)(str_bytes[0][0] % strs[0].len);
   } else if (prefilter_kind == 2) {
     prefilter.flags = INK_PREFILTER_HEAD;
     prefilter.head = 2;
@@ -320,7 +345,6 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   ink_memo_dep_t memo_deps[9];
   size_t num_memo_deps = 0;
   for (size_t i = 0; i < num_memo_locations; i++) {
-    memo_locations[i].pc = fuzz_byte(&in);
     memo_locations[i].dep_begin = (uint32_t)num_memo_deps;
     memo_locations[i].num_deps = fuzz_below(&in, 4);
     uint8_t look_end = fuzz_byte(&in);
@@ -341,7 +365,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
 
   ink_program_desc_t desc = {
     .insns = insns,
-    .num_insns = num_insns,
+    .num_insns = num_units,
     .strs = strs,
     .num_strs = 3,
     .fold_strs = fold_strs,
