@@ -658,6 +658,7 @@ static nk_error_t ink_builder_run(ink_compiler_t* compiler, nk_arena_t* arena, i
       return err;
     }
   }
+  ink_builder_task_array_clear(compiler, self->tasks);
   return NK_SUCCESS;
 }
 

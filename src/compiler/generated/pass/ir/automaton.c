@@ -1309,7 +1309,20 @@ static nk_error_t ink_automaton_forward(
     }
     self->states->items[at].next = emit_block;
   }
-  return ink_automaton_compact(compiler, arena, self->states, start, out_result);
+  ink_automaton_rooted_t rooted;
+  err = ink_automaton_compact(compiler, arena, self->states, start, &rooted);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  // The tables of the walk are not read after it.
+  ink_automaton_state_array_clear(compiler, self->states);
+  ink_automaton_block_key_to_usize_map_clear(compiler, self->block_states);
+  ink_automaton_head_key_to_usize_map_clear(compiler, self->head_states);
+  ink_automaton_pending_block_array_clear(compiler, self->pending_blocks);
+  ink_automaton_context_array_clear(compiler, self->contexts);
+  ink_usize_optional_array_clear(compiler, self->repeat_regions);
+  *out_result = rooted;
+  return NK_SUCCESS;
 }
 
 static nk_error_t ink_automaton_new_state(
@@ -2523,7 +2536,17 @@ static nk_error_t ink_automaton_unfold_loops(
       }
     }
   }
-  return ink_automaton_compact(compiler, arena, self->copied, root, out_result);
+  ink_automaton_rooted_t rooted;
+  err = ink_automaton_compact(compiler, arena, self->copied, root, &rooted);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  ink_automaton_copy_key_to_usize_map_clear(compiler, self->copies);
+  ink_usize_optional_array_clear(compiler, self->plain_copies);
+  ink_automaton_pending_copy_array_clear(compiler, self->pending_copies);
+  ink_automaton_state_array_clear(compiler, self->copied);
+  *out_result = rooted;
+  return NK_SUCCESS;
 }
 
 /**
@@ -2986,11 +3009,14 @@ static nk_error_t ink_automaton_reverse(
       return ink_compiler_leave(scratch, scratch_mark, err);
     }
   }
-  return ink_compiler_leave(
-    scratch,
-    scratch_mark,
-    ink_automaton_compact(compiler, arena, self->states, root, out_result)
-  );
+  ink_automaton_rooted_t rooted;
+  err = ink_automaton_compact(compiler, arena, self->states, root, &rooted);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  ink_automaton_state_array_clear(compiler, self->states);
+  *out_result = rooted;
+  return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
 /**

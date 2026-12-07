@@ -353,6 +353,7 @@ module Naraku
       #: () -> void
       def run
         step(@tasks.pop) until @tasks.empty?
+        @tasks.clear
       end
 
       #: (task task) -> void

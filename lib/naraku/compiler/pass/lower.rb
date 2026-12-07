@@ -165,6 +165,15 @@ module Naraku
         @layout.each { emit_block(it) }
         emit_stubs
         @fixups.each { |at, operand, target| fix(at, operand, start_of(target)) }
+        # The layout, the labels and the stubs are not read after it.
+        @fixups.clear
+        @block_starts.clear
+        @stub_starts.clear
+        @stubs.clear
+        @char_loops.clear
+        @rotated.clear
+        @layout.clear
+        @position.clear
       end
 
       # The memo locations of the program of `lower_program`, their
@@ -219,6 +228,9 @@ module Naraku
           locations << [pc, start, block_deps.size, look_end(look), captures]
         end
         linear = linear && locations.size == @places && keys <= @max_linear_keys
+        @memo.clear
+        @memo_deps.clear
+        @look_ends.clear
         [locations, deps, linear]
       end
 

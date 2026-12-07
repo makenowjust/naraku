@@ -10884,6 +10884,155 @@ static inline bool ink_u32_array_array_include(const ink_u32_array_array_t* arra
 }
 
 /**
+ * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
+ */
+static inline void ink_builder_task_array_clear(ink_compiler_t* compiler, ink_builder_task_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_builder_task_t));
+  *array = (ink_builder_task_array_t){NULL, 0, 0};
+}
+
+/**
+ * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
+ */
+static inline void ink_automaton_state_array_clear(ink_compiler_t* compiler, ink_automaton_state_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_automaton_state_t));
+  *array = (ink_automaton_state_array_t){NULL, 0, 0};
+}
+
+/**
+ * Empties `table` (`hash.clear`): its entries and its hash table are put back into the arena of `compiler` that has them.
+ */
+static inline void
+ink_automaton_block_key_to_usize_map_clear(ink_compiler_t* compiler, ink_automaton_block_key_to_usize_map_t* table) {
+  ink_compiler_put_back(compiler, table->entries, table->cap * sizeof(ink_automaton_block_key_to_usize_map_entry_t));
+  ink_compiler_put_back(compiler, table->slots.items, table->slots.len * sizeof(size_t));
+  *table = (ink_automaton_block_key_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+}
+
+/**
+ * Empties `table` (`hash.clear`): its entries and its hash table are put back into the arena of `compiler` that has them.
+ */
+static inline void
+ink_automaton_head_key_to_usize_map_clear(ink_compiler_t* compiler, ink_automaton_head_key_to_usize_map_t* table) {
+  ink_compiler_put_back(compiler, table->entries, table->cap * sizeof(ink_automaton_head_key_to_usize_map_entry_t));
+  ink_compiler_put_back(compiler, table->slots.items, table->slots.len * sizeof(size_t));
+  *table = (ink_automaton_head_key_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+}
+
+/**
+ * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
+ */
+static inline void
+ink_automaton_pending_block_array_clear(ink_compiler_t* compiler, ink_automaton_pending_block_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_automaton_pending_block_t));
+  *array = (ink_automaton_pending_block_array_t){NULL, 0, 0};
+}
+
+/**
+ * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
+ */
+static inline void ink_automaton_context_array_clear(ink_compiler_t* compiler, ink_automaton_context_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_automaton_context_t));
+  *array = (ink_automaton_context_array_t){NULL, 0, 0};
+}
+
+/**
+ * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
+ */
+static inline void ink_usize_optional_array_clear(ink_compiler_t* compiler, ink_usize_optional_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(size_t));
+  *array = (ink_usize_optional_array_t){NULL, 0, 0};
+}
+
+/**
+ * Empties `table` (`hash.clear`): its entries and its hash table are put back into the arena of `compiler` that has them.
+ */
+static inline void
+ink_automaton_copy_key_to_usize_map_clear(ink_compiler_t* compiler, ink_automaton_copy_key_to_usize_map_t* table) {
+  ink_compiler_put_back(compiler, table->entries, table->cap * sizeof(ink_automaton_copy_key_to_usize_map_entry_t));
+  ink_compiler_put_back(compiler, table->slots.items, table->slots.len * sizeof(size_t));
+  *table = (ink_automaton_copy_key_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+}
+
+/**
+ * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
+ */
+static inline void
+ink_automaton_pending_copy_array_clear(ink_compiler_t* compiler, ink_automaton_pending_copy_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_automaton_pending_copy_t));
+  *array = (ink_automaton_pending_copy_array_t){NULL, 0, 0};
+}
+
+/**
+ * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
+ */
+static inline void ink_lowering_fixup_array_clear(ink_compiler_t* compiler, ink_lowering_fixup_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lowering_fixup_t));
+  *array = (ink_lowering_fixup_array_t){NULL, 0, 0};
+}
+
+/**
+ * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
+ */
+static inline void ink_usize_array_clear(ink_compiler_t* compiler, ink_usize_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(size_t));
+  *array = (ink_usize_array_t){NULL, 0, 0};
+}
+
+/**
+ * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
+ */
+static inline void ink_lowering_stub_array_clear(ink_compiler_t* compiler, ink_lowering_stub_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lowering_stub_t));
+  *array = (ink_lowering_stub_array_t){NULL, 0, 0};
+}
+
+/**
+ * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
+ */
+static inline void
+ink_first_bytes_byte_set_array_clear(ink_compiler_t* compiler, ink_first_bytes_byte_set_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_first_bytes_byte_set_t));
+  *array = (ink_first_bytes_byte_set_array_t){NULL, 0, 0};
+}
+
+/**
+ * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
+ */
+static inline void
+ink_lowering_char_loop_optional_array_clear(ink_compiler_t* compiler, ink_lowering_char_loop_optional_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lowering_char_loop_optional_t));
+  *array = (ink_lowering_char_loop_optional_array_t){NULL, 0, 0};
+}
+
+/**
+ * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
+ */
+static inline void ink_lowering_memoized_array_clear(ink_compiler_t* compiler, ink_lowering_memoized_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lowering_memoized_t));
+  *array = (ink_lowering_memoized_array_t){NULL, 0, 0};
+}
+
+/**
+ * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
+ */
+static inline void ink_memo_locations_location_optional_array_clear(
+  ink_compiler_t* compiler,
+  ink_memo_locations_location_optional_array_t* array
+) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_memo_locations_location_optional_t));
+  *array = (ink_memo_locations_location_optional_array_t){NULL, 0, 0};
+}
+
+/**
+ * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
+ */
+static inline void ink_memo_locations_dep_array_clear(ink_compiler_t* compiler, ink_memo_locations_dep_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_memo_locations_dep_t));
+  *array = (ink_memo_locations_dep_array_t){NULL, 0, 0};
+}
+
+/**
  * Copies the array `value` of the result of a stage into `arena`, once
  * (`ink_compiler_copy`): its items, as many as they are, and the objects that they
  * point to.

@@ -335,6 +335,15 @@ nk_error_t ink_lowering_lower_program(
     }
     ink_lowering_fix(self, at, operand, start_of);
   }
+  // The layout, the labels and the stubs are not read after it.
+  ink_lowering_fixup_array_clear(compiler, self->fixups);
+  ink_usize_optional_array_clear(compiler, self->block_starts);
+  ink_usize_array_clear(compiler, self->stub_starts);
+  ink_lowering_stub_array_clear(compiler, self->stubs);
+  ink_lowering_char_loop_optional_array_clear(compiler, self->char_loops);
+  ink_usize_optional_array_clear(compiler, self->rotated);
+  ink_usize_array_clear(compiler, self->layout);
+  ink_usize_optional_array_clear(compiler, self->position);
   return NK_SUCCESS;
 }
 
@@ -427,6 +436,9 @@ nk_error_t ink_lowering_memoization(
     }
   }
   linear = linear && locations->len == self->places && keys <= self->max_linear_keys;
+  ink_lowering_memoized_array_clear(compiler, self->memo);
+  ink_memo_locations_location_optional_array_clear(compiler, self->memo_deps);
+  ink_usize_optional_array_clear(compiler, self->look_ends);
   *out_result = (ink_lowering_memoization_t){.locations = locations, .deps = deps, .linear = linear};
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }

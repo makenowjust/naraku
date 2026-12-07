@@ -485,7 +485,15 @@ module Naraku
           done += 1
           @states[at][2] = emit_block(block, ctx)
         end
-        compact(@states, start)
+        rooted = compact(@states, start)
+        # The tables of the walk are not read after it.
+        @states.clear
+        @block_states.clear
+        @head_states.clear
+        @pending_blocks.clear
+        @contexts.clear
+        @repeat_regions.clear
+        rooted
       end
 
       #: (op op, usize arg, usize nxt, usize alt) -> usize
@@ -798,7 +806,12 @@ module Naraku
           else @copied[at] = [op, arg, copy(nxt, fresh), 0]
           end
         end
-        compact(@copied, root)
+        rooted = compact(@copied, root)
+        @copies.clear
+        @plain_copies.clear
+        @pending_copies.clear
+        @copied.clear
+        rooted
       end
 
       # The copy of the state `s` reached with the least depth `fresh` of
@@ -938,7 +951,9 @@ module Naraku
         matches = [] #: Array[usize]
         states.each_with_index { |(op, _, _, _), i| matches << i if op == :match }
         root = matches.empty? ? new_state(:fail, 0, 0, 0) : choices(matches)
-        compact(@states, root)
+        rooted = compact(@states, root)
+        @states.clear
+        rooted
       end
 
       # The states that go to each state, each once and in their order: those
