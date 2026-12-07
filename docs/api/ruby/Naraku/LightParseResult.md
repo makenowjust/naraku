@@ -4,9 +4,8 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/parse.rb`.
 
-What `Naraku.parse_light` reads of a pattern: its warnings, and the
-information of its captures. The light parser makes no tree, and gives no
-execution settings and no limits.
+What `Naraku.parse_light` reads of a pattern. The light parser makes no
+tree, and gives no execution settings and no limits.
 
 ## Instance methods
 
@@ -27,8 +26,7 @@ A member, defined in `lib/naraku/parse.rb`.
 capture_names_map
 ```
 
-The index in `capture_entries` of each name, as a Hash by the names
-(Strings in the encoding of the pattern).
+The index in `capture_entries` of each name, as a Hash.
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -38,8 +36,7 @@ A member, defined in `lib/naraku/parse.rb`.
 has_named_captures?
 ```
 
-Whether the pattern has a named group (`has_named_captures` of
-[`nk_prism_regexp_result_t`](../../c/naraku_prism.md#nk_prism_regexp_result_t)): `true` or `false`.
+Whether the pattern has a named group.
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -49,8 +46,7 @@ A member, defined in `lib/naraku/parse.rb`.
 num_capture_groups
 ```
 
-The number of the capturing groups of the pattern, as
-`Naraku::ParseResult#num_capture_groups`.
+The number of the capturing groups of the pattern.
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -60,8 +56,7 @@ A member, defined in `lib/naraku/parse.rb`.
 warnings
 ```
 
-The warnings of the pattern, in the order they are found, as an Array of
-[`Naraku::Warning`](Warning.md).
+The warnings of the pattern, as an Array of [`Naraku::Warning`](Warning.md).
 
 A member, defined in `lib/naraku/parse.rb`.
 

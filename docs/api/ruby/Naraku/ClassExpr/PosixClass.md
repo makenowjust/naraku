@@ -4,8 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A POSIX bracket ([`NK_CLASS_EXPR_POSIX_CLASS`](../../../c/naraku/syntax.md#nk_class_expr_type_t); e.g., `[:alpha:]`,
-`[:^alpha:]`).
+A POSIX bracket ([`NK_CLASS_EXPR_POSIX_CLASS`](../../../c/naraku/syntax.md#nk_class_expr_type_t)).
 
 ## Instance methods
 
@@ -35,9 +34,7 @@ A member, defined in `lib/naraku/node.rb`.
 posix_class
 ```
 
-The class ([`nk_posix_char_class_t`](../../../c/naraku/syntax.md#nk_posix_char_class_t)): `:alnum`, `:alpha`, `:blank`,
-`:cntrl`, `:digit`, `:graph`, `:lower`, `:print`, `:punct`, `:space`,
-`:upper`, `:xdigit`, `:ascii` or `:word`.
+The class ([`nk_posix_char_class_t`](../../../c/naraku/syntax.md#nk_posix_char_class_t)), as a Symbol.
 
 A member, defined in `lib/naraku/node.rb`.
 

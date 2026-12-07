@@ -310,12 +310,10 @@ nk_error_t ink_automaton_init(
   self->enc = enc;
   self->max_states = ink_min_usize(max_states, INK_AUTOMATON_MAX_STATES);
   self->too_large = false;
-  // The shortest match whose contents X the automaton is of (its end is
-  // the match), and whether X is read backward; `nil` for the pattern.
+  // The shortest match whose contents X the automaton is of; `nil` for
+  // the pattern.
   self->absence = SIZE_MAX;
   self->backward = false;
-  // The last walk of the blocks that reached each block (a number of
-  // `new_visit`).
   err = ink_usize_array_new_filled(compiler, arena, ir->blocks->len, 0, &self->visits);
   if (err != NK_SUCCESS) {
     return err;
@@ -537,8 +535,6 @@ nk_error_t ink_automaton_absences(
       }
       continue;
     }
-    // The search reads in the direction of X, and the reversed one in
-    // the other.
     ink_automaton_absence_automata_t absence_automata = automata.value;
     ink_automaton_rooted_t search = absence_automata.search;
     ink_automaton_rooted_t reversed = absence_automata.reversed;
@@ -587,7 +583,6 @@ nk_error_t ink_automaton_absences(
     }
   }
   if (!alphabet.present) {
-    // None has its automata: the flags without `ABSENCE_DFA`.
     for (size_t i = 0; i < absences->len; i++) {
       uint32_t flags = absences->items[i].flags;
       absences->items[i] = (ink_automaton_absence_t){
@@ -625,11 +620,9 @@ nk_error_t ink_automaton_absences(
 }
 
 /**
- * Whether the nearest end of the shortest match `index` of an absence
- * operator, whose contents X begin at `entry`, depends only on the
- * position: X reads no groups (by a back reference or a condition),
- * neither where the matching began (`\G`), and makes no call.
- * `successors` are those of the blocks.
+ * Whether the nearest end of the shortest match `index` depends only on
+ * the position: X reads no groups, nor where the matching began, and
+ * makes no call.
  */
 static nk_error_t ink_automaton_reusable(
   ink_compiler_t* compiler,
@@ -703,10 +696,6 @@ static size_t ink_automaton_new_visit(ink_automaton_t* self) {
   return self->visit;
 }
 
-/**
- * Whether an operation reads the groups (a back reference) or where the
- * matching began (`\G`).
- */
 static bool ink_automaton_reads_groups_or_start(ink_ir_op_t op) {
   switch (op.tag) {
     case INK_IR_OP_BACK_REF:
@@ -725,11 +714,6 @@ static bool ink_automaton_reads_groups_or_start(ink_ir_op_t op) {
   }
 }
 
-/**
- * The automata of X of the shortest match `index` that begins at
- * `entry` (read backward if `backward`), of at most `room` states, or
- * nil (`contents_automata`).
- */
 static nk_error_t ink_automaton_absence_automata(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -854,11 +838,6 @@ static nk_error_t ink_automaton_contents_automata_body(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * The automata of X from `entry`, for `absence_automata`, or nil if X
- * has a construction that the NFA does not have or `\G`, or if they
- * would have more than `room` states.
- */
 static nk_error_t ink_automaton_contents_automata(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -876,10 +855,6 @@ static nk_error_t ink_automaton_contents_automata(
   return err;
 }
 
-/**
- * Appends the states of an automaton to `all`, renumbered after those
- * there: returns where its root is.
- */
 static nk_error_t ink_automaton_append(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -928,11 +903,8 @@ static nk_error_t ink_automaton_append(
 }
 
 /**
- * Raises `Unsupported` if a block that the pattern reaches from `entry`
- * has an operation or a terminator that the NFA does not have, or is the
- * head of a repetition that checks whether its iterations are empty and
- * sets a group: before the states are made, so that such a pattern is
- * not taken as too large.
+ * Raises `Unsupported` before the states are made, so that such a
+ * pattern is not taken as too large.
  */
 static nk_error_t
 ink_automaton_check_constructions(ink_compiler_t* compiler, nk_arena_t* arena, ink_automaton_t* self, size_t entry) {
@@ -990,7 +962,6 @@ ink_automaton_check_constructions(ink_compiler_t* compiler, nk_arena_t* arena, i
       }
       case INK_IR_TERM_REPEAT:
       {
-        // The check of a repetition that sets a group compares the groups.
         size_t repeat = term.as.repeat.repeat;
         if (self->ir->repeats->items[repeat].checks_empty && self->ir->repeat_sets_groups->items[repeat]) {
           return ink_compiler_leave(scratch, scratch_mark, INK_AUTOMATON_UNSUPPORTED);
@@ -1026,9 +997,8 @@ ink_automaton_check_constructions(ink_compiler_t* compiler, nk_arena_t* arena, i
 }
 
 /**
- * Whether the NFA has an operation: those of the contents of an absence
- * operator read backward (in a lookbehind), whose automaton reads the
- * string backward, are read backward.
+ * The contents of an absence operator read backward have the operations
+ * read backward, as their automaton reads the string backward.
  */
 static bool ink_automaton_supported(ink_automaton_t* self, ink_ir_op_t op) {
   switch (op.tag) {
@@ -1090,10 +1060,6 @@ static nk_error_t ink_automaton_reverse_of_body(
   return ink_automaton_reverse(compiler, arena, self, states, start, out_result);
 }
 
-/**
- * The reverse NFA, or none (no states) if the pattern has `\G` or it
- * would have too many states.
- */
 static nk_error_t ink_automaton_reverse_of(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1117,8 +1083,7 @@ static nk_error_t ink_automaton_reverse_of(
 }
 
 /**
- * The states of the NFA (`ink_nfa_state_t`), which have no GOTO,
- * LOOP_ENTER and LOOP_END: the argument of SPLIT is its other state.
+ * The argument of SPLIT is its other state.
  */
 static nk_error_t ink_automaton_nfa_states(
   ink_compiler_t* compiler,
@@ -1218,10 +1183,6 @@ ink_automaton_nfa_op(ink_compiler_t* compiler, nk_arena_t* arena, ink_automaton_
   }
 }
 
-/**
- * Whether a terminator is the end of the contents of the absence
- * operator that the automaton is of, its match.
- */
 static bool ink_automaton_absence_end(ink_automaton_t* self, ink_ir_term_t term) {
   size_t absence = self->absence;
   return absence != SIZE_MAX && term.tag == INK_IR_TERM_SHORTEST_MATCH_END &&
@@ -1229,10 +1190,8 @@ static bool ink_automaton_absence_end(ink_automaton_t* self, ink_ir_term_t term)
 }
 
 /**
- * The states of the NFA from the block `entry` (with GOTO, LOOP_ENTER
- * and LOOP_END), and the start. The contents of an absence operator read
- * backward are read as their operations read the string: their
- * characters from the last.
+ * The contents of an absence operator read backward are read as their
+ * operations read the string: their characters from the last.
  */
 static nk_error_t ink_automaton_forward(
   ink_compiler_t* compiler,
@@ -1309,7 +1268,6 @@ static nk_error_t ink_automaton_forward(
   if (err != NK_SUCCESS) {
     return err;
   }
-  // The tables of the walk are not read after it.
   ink_automaton_state_array_clear(compiler, self->states);
   ink_automaton_block_key_to_usize_map_clear(compiler, self->block_states);
   ink_automaton_head_key_to_usize_map_clear(compiler, self->head_states);
@@ -1348,10 +1306,6 @@ static nk_error_t ink_automaton_new_state(
   return NK_SUCCESS;
 }
 
-/**
- * The state where the block begins in the context `ctx`: the iterations
- * of the counted repetitions around it (the outermost first).
- */
 static nk_error_t ink_automaton_block_state(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1383,10 +1337,6 @@ static nk_error_t ink_automaton_block_state(
   return NK_SUCCESS;
 }
 
-/**
- * A GOTO to the first state of the block in the context, which is made
- * after the states of the blocks before it.
- */
 static nk_error_t ink_automaton_new_block_state(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1416,9 +1366,7 @@ static nk_error_t ink_automaton_new_block_state(
 
 /**
  * The context restricted to the repetitions whose regions have the
- * block: the region of each iteration of a context is in those of the
- * iterations before it, so those whose regions have the block are the
- * first ones, up to the last that has it.
+ * block, which are the first ones of the context.
  */
 static nk_error_t ink_automaton_within(
   ink_compiler_t* compiler,
@@ -1449,9 +1397,6 @@ static nk_error_t ink_automaton_within(
   return NK_SUCCESS;
 }
 
-/**
- * The region of the contents of a counted repetition.
- */
 static nk_error_t ink_automaton_repeat_region(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1470,8 +1415,7 @@ static nk_error_t ink_automaton_repeat_region(
 }
 
 /**
- * Whether the region `region` is `outer` or in it: a region is made
- * after those around it.
+ * A region is made after those around it.
  */
 static bool ink_automaton_inside(ink_automaton_t* self, size_t region, size_t outer) {
   while (region != SIZE_MAX) {
@@ -1483,10 +1427,6 @@ static bool ink_automaton_inside(ink_automaton_t* self, size_t region, size_t ou
   return false;
 }
 
-/**
- * Emits the operations and the terminator of a block: returns its first
- * state.
- */
 static nk_error_t ink_automaton_emit_block(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1783,9 +1723,6 @@ static ink_automaton_op_t ink_automaton_assertion_op(ink_ir_assertion_t assertio
   }
 }
 
-/**
- * The codes of the characters of a string, which are all valid.
- */
 static nk_error_t ink_automaton_decode(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1821,11 +1758,8 @@ static nk_error_t ink_automaton_decode(
 }
 
 /**
- * The characters whose case foldings, joined, are the codes of a string
- * (as STR_FOLD reads them): from each code, a choice of the characters
- * whose foldings are the codes from it (and of the code, if it is its
- * own), each to the code after those. The code 0 is also an invalid
- * character.
+ * The characters whose case foldings, joined, are the codes of a string,
+ * as STR_FOLD reads them. The code 0 is also an invalid character.
  */
 static nk_error_t ink_automaton_emit_fold(
   ink_compiler_t* compiler,
@@ -1956,8 +1890,7 @@ static nk_error_t ink_automaton_emit_fold(
 }
 
 /**
- * A character of the code `code` as STR_FOLD reads it: an invalid one
- * reads as the code 0.
+ * An invalid character reads as the code 0.
  */
 static nk_error_t ink_automaton_read_folded(
   ink_compiler_t* compiler,
@@ -1998,9 +1931,6 @@ static nk_error_t ink_automaton_read_folded(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * The state of the terminator of a block.
- */
 static nk_error_t ink_automaton_emit_term(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -2092,8 +2022,7 @@ static nk_error_t ink_automaton_emit_term(
 }
 
 /**
- * The state of the block that a terminator goes to: the head of a
- * repetition is entered with no iteration yet.
+ * The head of a repetition is entered with no iteration yet.
  */
 static nk_error_t ink_automaton_goto(
   ink_compiler_t* compiler,
@@ -2116,9 +2045,6 @@ static nk_error_t ink_automaton_goto(
   return ink_automaton_head_state(compiler, arena, self, block, within, 0, out_result);
 }
 
-/**
- * A choice of the states, in their order.
- */
 static nk_error_t ink_automaton_choices(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -2151,11 +2077,8 @@ static nk_error_t ink_automaton_choices(
 }
 
 /**
- * The head of the repetition of the block `head` after `k` iterations:
- * to the exit at the upper bound, to the contents under the lower bound,
- * otherwise a choice of an iteration (entered by LOOP_ENTER if it checks
- * it) and the exit. Without an upper bound, those after the lower bound
- * are one copy.
+ * The head of the repetition of the block `head` after `k` iterations.
+ * Without an upper bound, those after the lower bound are one copy.
  */
 static nk_error_t ink_automaton_head_state(
   ink_compiler_t* compiler,
@@ -2242,8 +2165,7 @@ static nk_error_t ink_automaton_new_head_state(
     *out_result = at;
     return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
   }
-  // The context of an iteration after `k`: made once for each head,
-  // which `head_state` keeps, so that the same iterations are the same
+  // Made once for each head, so that the same iterations are the same
   // context.
   size_t value;
   if (checks_empty) {
@@ -2327,10 +2249,6 @@ static nk_error_t ink_automaton_new_head_state(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * The end of an iteration: to the head after one more (by LOOP_END for
- * an optional iteration of a repetition that checks them).
- */
 static nk_error_t ink_automaton_repeat_end(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -2378,18 +2296,15 @@ static nk_error_t ink_automaton_repeat_end(
   );
 }
 
-/**
- * The depth of the repetitions that check their iterations in `ctx`.
- */
 static size_t ink_automaton_depth(ink_automaton_t* self, size_t ctx) {
   return self->contexts->items[ctx].depth;
 }
 
 /**
- * The NFA without LOOP_ENTER and LOOP_END: each state reached with the
+ * The NFA without LOOP_ENTER and LOOP_END: each state is copied for the
  * least depth `fresh` of the iterations that began since the last
- * character (nil for none) is a copy (`copy`). LOOP_ENTER sets it, and
- * LOOP_END ends the repetition if its iteration began since then.
+ * character (nil for none). LOOP_ENTER sets it, and LOOP_END ends the
+ * repetition if its iteration began since then.
  */
 static nk_error_t ink_automaton_unfold_loops(
   ink_compiler_t* compiler,
@@ -2481,9 +2396,7 @@ static nk_error_t ink_automaton_unfold_loops(
       }
       case INK_AUTOMATON_OP_LOOP_END:
       {
-        // The iteration began since then if `fresh` is its depth or less:
-        // to the exit, with the depth of the repetitions outside it that
-        // began since then (nil if none did).
+        // The iteration began since then if `fresh` is its depth or less.
         size_t target;
         if (fresh == SIZE_MAX || fresh > arg) {
           target = nxt;
@@ -2535,12 +2448,6 @@ static nk_error_t ink_automaton_unfold_loops(
   return NK_SUCCESS;
 }
 
-/**
- * The copy of the state `s` reached with the least depth `fresh` of
- * `unfold_loops`, which is made after the copies before it. Those
- * reached with none are kept by the states (`@plain_copies`), the
- * others by the states and the depths (`@copies`).
- */
 static nk_error_t ink_automaton_copy(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -2620,8 +2527,7 @@ static nk_error_t ink_automaton_new_copy(
 }
 
 /**
- * The states reachable from `root`, renumbered from it, with the states
- * that only go on (GOTO) skipped.
+ * The states reachable from `root`, renumbered, without GOTO.
  */
 static nk_error_t ink_automaton_compact(
   ink_compiler_t* compiler,
@@ -2637,15 +2543,11 @@ static nk_error_t ink_automaton_compact(
   size_t nxt = 0;
   size_t alt = 0;
   size_t count = 0;
-  // The new index of each state kept, given where it is first found, and
-  // the states kept in their order.
   ink_usize_optional_array_t* index;
   err = ink_usize_optional_array_new_filled(compiler, scratch, states->len, SIZE_MAX, &index);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  // The states past the GOTOs that `target` found (or more than the
-  // states), and its room.
   ink_usize_array_t* targets;
   INK_ASSERT(states->len <= SIZE_MAX - 1);
   err = ink_usize_array_new_filled(compiler, scratch, states->len, states->len + 1, &targets);
@@ -2767,10 +2669,6 @@ static nk_error_t ink_automaton_compact(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * Keeps the state `i` (`compact`), after those found before it, unless
- * it is kept.
- */
 static nk_error_t ink_automaton_keep(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -2793,9 +2691,7 @@ static nk_error_t ink_automaton_keep(
 
 /**
  * The state where the matching goes on from the state `i`, past the
- * GOTOs. The states found are kept in `targets` for the GOTOs on the
- * way (in `path` meanwhile), so that each GOTO is passed once; a way
- * back to a GOTO on it (marked by `states.size` meanwhile) is a loop.
+ * GOTOs. Each GOTO is passed once; a way back to a GOTO on it is a loop.
  */
 static nk_error_t ink_automaton_target(
   ink_compiler_t* compiler,
@@ -2831,9 +2727,6 @@ static nk_error_t ink_automaton_target(
   return NK_SUCCESS;
 }
 
-/**
- * The new index of a state that `compact` keeps.
- */
 static nk_error_t ink_automaton_renumbered(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -2851,10 +2744,6 @@ static nk_error_t ink_automaton_renumbered(
   return NK_SUCCESS;
 }
 
-/**
- * The number of the states after a state of the kind (`next`, and then
- * `alt`).
- */
 static size_t ink_automaton_successor_count(ink_automaton_op_t op) {
   switch (op) {
     case INK_AUTOMATON_OP_SPLIT:
@@ -2870,8 +2759,7 @@ static size_t ink_automaton_successor_count(ink_automaton_op_t op) {
 
 /**
  * The reverse NFA: at each state, a choice of the ways the matching came
- * to it (from the state before it, read backward if it reads a
- * character), and the match at the start; from a choice of the matches.
+ * to it, and the match at the start; from a choice of the matches.
  */
 static nk_error_t ink_automaton_reverse(
   ink_compiler_t* compiler,
@@ -3006,9 +2894,8 @@ static nk_error_t ink_automaton_reverse(
 }
 
 /**
- * The states that go to each state, each once and in their order: those
- * of the state `y` are `preds[starts[y]]` up to `preds[starts[y + 1]]`
- * (without an array for each state).
+ * Those of the state `y` are `preds[starts[y]]` up to
+ * `preds[starts[y + 1]]`, without an array for each state.
  */
 static nk_error_t ink_automaton_predecessors(
   ink_compiler_t* compiler,
@@ -3080,10 +2967,6 @@ static nk_error_t ink_automaton_predecessors(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * Whether a state reads a character or checks the position, as its
- * reversed one does.
- */
 static bool ink_automaton_check(ink_automaton_op_t op) {
   switch (op) {
     case INK_AUTOMATON_OP_CODE:

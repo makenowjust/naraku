@@ -4,8 +4,8 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A range ([`NK_CLASS_EXPR_RANGE`](../../../c/naraku/syntax.md#nk_class_expr_type_t); e.g., `a-z`). An end is a code, or a
-name of `\N{...}` as it is written.
+A range ([`NK_CLASS_EXPR_RANGE`](../../../c/naraku/syntax.md#nk_class_expr_type_t)). An end is a code, or a name of
+`\N{...}` as it is written.
 
 ## Instance methods
 
@@ -25,8 +25,7 @@ A member, defined in `lib/naraku/node.rb`.
 begin_name
 ```
 
-The name of the first character of `\N{...}`, a String in the encoding
-of the pattern (`nil` for a code).
+The name of the first character of `\N{...}` (`nil` for a code).
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -68,8 +67,7 @@ A member, defined in `lib/naraku/node.rb`.
 end_name
 ```
 
-The name of the last character of `\N{...}`, a String in the encoding
-of the pattern (`nil` for a code).
+The name of the last character of `\N{...}` (`nil` for a code).
 
 A member, defined in `lib/naraku/node.rb`.
 

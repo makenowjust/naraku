@@ -4,7 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A concatenation ([`nk_concat_node_t`](../../../c/naraku/syntax.md#nk_concat_node_t); e.g., `abc`).
+A concatenation ([`nk_concat_node_t`](../../../c/naraku/syntax.md#nk_concat_node_t)).
 
 ## Instance methods
 

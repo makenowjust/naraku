@@ -4,7 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A character type ([`NK_CLASS_EXPR_CHAR_TYPE`](../../../c/naraku/syntax.md#nk_class_expr_type_t); e.g., `\w`, `\D`).
+A character type ([`NK_CLASS_EXPR_CHAR_TYPE`](../../../c/naraku/syntax.md#nk_class_expr_type_t)).
 
 ## Instance methods
 

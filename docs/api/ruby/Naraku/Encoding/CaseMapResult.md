@@ -4,8 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/encoding.rb`.
 
-The result of one call of `Naraku::Encoding#case_map` ([`nk_case_map_t`](../../../c/naraku/encoding.md#nk_case_map_t),
-with the state after it).
+The result of one call of `Naraku::Encoding#case_map` ([`nk_case_map_t`](../../../c/naraku/encoding.md#nk_case_map_t)).
 
 ## Instance methods
 
@@ -15,7 +14,7 @@ with the state after it).
 bytes
 ```
 
-The written bytes, as a String (ASCII-8BIT).
+The written bytes.
 
 A member, defined in `lib/naraku/encoding.rb`.
 
@@ -35,9 +34,7 @@ A member, defined in `lib/naraku/encoding.rb`.
 no_room?
 ```
 
-Whether the mapping of the first character did not fit in the output
-(nothing is read or written): the caller calls again with a larger
-capacity.
+Whether the mapping of the first character did not fit in the output.
 
 A member, defined in `lib/naraku/encoding.rb`.
 
@@ -47,8 +44,7 @@ A member, defined in `lib/naraku/encoding.rb`.
 read
 ```
 
-The number of the read bytes (whole characters): less than the size of
-the input when the output was full.
+The number of the read bytes, whole characters.
 
 A member, defined in `lib/naraku/encoding.rb`.
 
@@ -58,9 +54,7 @@ A member, defined in `lib/naraku/encoding.rb`.
 state
 ```
 
-The state after the read bytes (the bits of [`nk_case_map_state_t`](../../../c/naraku/encoding.md#nk_case_map_state_t)),
-which the next call takes as `state:` to continue the mapping with the
-rest of the input.
+The state after the read bytes, which the next call takes as `state:`.
 
 A member, defined in `lib/naraku/encoding.rb`.
 

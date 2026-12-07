@@ -27,9 +27,8 @@ enum {
 #define NORMALIZATION_MAX_CANONICAL_LEN 4
 #define NORMALIZATION_MAX_COMPAT_LEN 18
 
-// The largest number of the bytes of the full decomposition of a character per
-// byte of the character, in the schemes of Unicode codes (canonical and
-// compatibility): the bounds of the expansion of the normalization.
+// The bounds of the expansion of the normalization: the most bytes of the full
+// decomposition of a character per byte of the character.
 #define NORMALIZATION_UTF_8_CANONICAL_FACTOR 3
 #define NORMALIZATION_UTF_8_COMPAT_FACTOR 11
 #define NORMALIZATION_CESU_8_CANONICAL_FACTOR 3

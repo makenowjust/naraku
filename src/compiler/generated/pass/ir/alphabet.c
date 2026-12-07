@@ -131,8 +131,6 @@ nk_error_t ink_alphabet_of(
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  // The classes of the codes, and those of the end of the string (and
-  // of the newline that ends it).
   ink_u32_array_t* classes;
   err = ink_alphabet_classes_of(
     compiler,
@@ -159,7 +157,6 @@ nk_error_t ink_alphabet_of(
   } else {
     num = (int64_t)num_codes + 2;
   }
-  // The class of the interval of the newline.
   INK_ASSERT(ink_u32_array_bsearch_index(intervals, ink_alphabet_of_block_2, NULL) >= 1);
   size_t newline = ink_u32_array_bsearch_index(intervals, ink_alphabet_of_block_2, NULL) - 1;
   int64_t final_newline;
@@ -356,9 +353,8 @@ nk_error_t ink_alphabet_classes_of(
   nk_error_t err;
   nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  // The part of each interval, and the number of the intervals of each
-  // part; the parts of the codes are by their indices, and the part of
-  // the other intervals is `codes.size`.
+  // The parts of the codes are by their indices, and the part of the
+  // other intervals is `codes.size`.
   ink_usize_array_t* parts;
   err = ink_usize_array_new(compiler, scratch, &parts);
   if (err != NK_SUCCESS) {
@@ -402,8 +398,6 @@ nk_error_t ink_alphabet_classes_of(
     *out_result = NULL;
     return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
   }
-  // The intervals of each part that the set has, and the part that they
-  // make (for the parts that the set has).
   ink_usize_array_t* had;
   err = ink_usize_array_new_filled(compiler, scratch, sizes->len, 0, &had);
   if (err != NK_SUCCESS) {
@@ -492,7 +486,6 @@ nk_error_t ink_alphabet_classes_of(
       split->items[part] = SIZE_MAX;
     }
   }
-  // The parts numbered in the order of their first intervals.
   ink_u32_optional_array_t* ids;
   err = ink_u32_optional_array_new_filled(compiler, scratch, sizes->len, UINT64_MAX, &ids);
   if (err != NK_SUCCESS) {

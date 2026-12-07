@@ -33,7 +33,7 @@ typedef struct ink_arena_borrowed ink_arena_borrowed_t;
 ```
 
 The number of the free lists of an arena: the list `k` has the objects of
-`2^k` bytes up to `2^(k+1)` (the last one, those larger).
+`2^k` bytes up to `2^(k+1)`.
 
 ## `nk_arena_t`
 
@@ -55,7 +55,7 @@ Structure representing an arena: a region from which objects are allocated
 one by one and released all at once.
 
 The fields are internal. An arena is initialized by `ink_arena_init` and
-released by `ink_arena_free` (`include/naraku/internal/arena.h`).
+released by `ink_arena_free`.
 
 ## Declarations without a description
 

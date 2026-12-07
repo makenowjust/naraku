@@ -4,9 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/case_fold.rb`.
 
-The case folding ([`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t)): its kind, `:full` (the default) or
-`:simple`, and its locale, `:none` (the default), `:turkic`, `:lithuanian`
-or `:ascii`.
+The case folding ([`nk_case_fold_t`](../../c/naraku/encoding.md#nk_case_fold_t)): its kind and its locale.
 
 ## Constants
 
@@ -16,8 +14,7 @@ or `:ascii`.
 DEFAULT = new
 ```
 
-The default case folding: `:full`, without the rules of a locale
-(`:none`), as [`nk_case_fold_default`](../../c/naraku/encoding.md#nk_case_fold_default).
+The default case folding ([`nk_case_fold_default`](../../c/naraku/encoding.md#nk_case_fold_default)).
 
 Defined in `lib/naraku/case_fold.rb`.
 
@@ -39,9 +36,7 @@ Defined in `lib/naraku/case_fold.rb`.
 new(kind: :full, locale: :none)
 ```
 
-A case folding of the kind `kind` (`:full` or `:simple`) and the locale
-`locale` (`:none`, `:turkic`, `:lithuanian` or `:ascii`). Raises
-`ArgumentError` for another value.
+Raises `ArgumentError` for an unknown kind or locale.
 
 Defined in `lib/naraku/case_fold.rb` (`initialize`).
 
@@ -54,9 +49,8 @@ kind
 ```
 
 The kind of the case folding ([`nk_case_fold_kind_t`](../../c/naraku/encoding.md#nk_case_fold_kind_t)): `:full` (the
-default), the full case folding (with the folds to several codes, such
-as U+00DF to `ss`), or `:simple`, the simple case folding (one code to
-one code).
+default), with the folds to several codes, or `:simple`, one code to one
+code.
 
 A member, defined in `lib/naraku/case_fold.rb`.
 
@@ -67,11 +61,9 @@ locale
 ```
 
 The locale of the case folding ([`nk_case_fold_locale_t`](../../c/naraku/encoding.md#nk_case_fold_locale_t)): `:none` (the
-default), no rules of a locale; `:turkic`, the Turkic rules (`I` to
-U+0131, and U+0130 to `i`), only in the Unicode charset; `:lithuanian`,
-the same as `:none` (Unicode has the rules of a language only for the
-Turkic case folding); or `:ascii`, `A`-`Z` to `a`-`z` and no other
-folds, in both kinds.
+default); `:turkic`, the Turkic rules, only in the Unicode charset;
+`:lithuanian`, the same as `:none`, as Unicode has no rules for it; or
+`:ascii`, `A`-`Z` to `a`-`z` and no other folds.
 
 A member, defined in `lib/naraku/case_fold.rb`.
 

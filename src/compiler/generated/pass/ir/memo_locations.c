@@ -186,7 +186,6 @@ ink_memo_locations_keys(ink_memo_locations_dep_array_t* deps, size_t look, ink_i
     if (kind != INK_MEMO_LOCATIONS_REMAINING) {
       continue;
     }
-    // The repetition has an upper bound.
     ink_ir_repetition_t repetition = repeats->items[k];
     uint32_t min = repetition.min;
     uint64_t max = repetition.max;
@@ -216,8 +215,6 @@ ink_memo_locations_keys(ink_memo_locations_dep_array_t* deps, size_t look, ink_i
       case INK_MEMO_LOCATIONS_COUNT:
       case INK_MEMO_LOCATIONS_GROUP_EMPTY:
       case INK_MEMO_LOCATIONS_GROUP_SET:
-        // The numbers of the iterations, and the bits (`radix` 2), make the
-        // keys `radix` times as many.
         INK_ASSERT(radix == 0 || keys <= UINT64_MAX / radix);
         keys *= radix;
         break;
@@ -232,8 +229,6 @@ nk_error_t
 ink_memo_locations_init(ink_compiler_t* compiler, nk_arena_t* arena, ink_memo_locations_t* self, ink_ir_t* ir) {
   nk_error_t err;
   self->ir = ir;
-  // The regions of the atomic groups and of the lookarounds, by their
-  // indices.
   err = ink_usize_array_new_filled(compiler, arena, ir->num_atomics, 0, &self->atomic_regions);
   if (err != NK_SUCCESS) {
     return err;
@@ -242,8 +237,7 @@ ink_memo_locations_init(ink_compiler_t* compiler, nk_arena_t* arena, ink_memo_lo
   if (err != NK_SUCCESS) {
     return err;
   }
-  // The shortest matches of the absence operators of the heads of the
-  // loops of their ranges, by the blocks.
+  // The shortest match of the head of the loop of its ranges, by blocks.
   err = ink_usize_optional_array_new_filled(compiler, arena, ir->blocks->len, SIZE_MAX, &self->range_heads);
   if (err != NK_SUCCESS) {
     return err;
@@ -268,7 +262,6 @@ ink_memo_locations_init(ink_compiler_t* compiler, nk_arena_t* arena, ink_memo_lo
         break;
     }
   }
-  // The blocks that each block goes to.
   err = ink_usize_array_array_new(compiler, arena, &self->successors);
   if (err != NK_SUCCESS) {
     return err;
@@ -389,8 +382,7 @@ nk_error_t ink_memo_locations_locations(
     ink_memo_locations_location_t location_2 = location.value;
     ink_memo_locations_dep_array_t* deps = location_2.deps;
     size_t look = location_2.look;
-    // The groups whose values the keys depend on (`values`): those read,
-    // and those compared that are not set only forward.
+    // The groups read, and those compared that are not set only forward.
     ink_u32_array_t* groups;
     err = ink_u32_array_new(compiler, scratch, &groups);
     if (err != NK_SUCCESS) {
@@ -408,8 +400,6 @@ nk_error_t ink_memo_locations_locations(
       return ink_compiler_leave(scratch, scratch_mark, err);
     }
     size_t nearest = self->range_heads->items[i];
-    // The values that the keys depend on: of the groups, and the nearest
-    // end of a shortest match.
     size_t num_values;
     if (nearest == SIZE_MAX) {
       num_values = groups->len;
@@ -438,7 +428,6 @@ nk_error_t ink_memo_locations_locations(
     if (num_values + entered->len > INK_MEMO_LOCATIONS_MAX_GROUPS_OF_LOCATION) {
       continue;
     }
-    // With more bits of the groups, the location has too many keys.
     size_t bits = INK_MEMO_LOCATIONS_MAX_GROUP_BITS_OF_LOCATION;
     ink_u32_array_t* emptied;
     INK_ASSERT(bits <= SIZE_MAX - 1);
@@ -582,9 +571,6 @@ bool ink_memo_locations_backward(ink_memo_locations_t* self, ink_usize_to_memo_l
   return false;
 }
 
-/**
- * The blocks of `places` (see there).
- */
 static nk_error_t ink_memo_locations_find_places(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -646,13 +632,8 @@ static nk_error_t ink_memo_locations_find_places(
 
 /**
  * Counts the ways to the blocks that the matching goes to from a
- * terminator (whose blocks are `successors`) in `incoming`, each once
- * for each way it may take there that the keys of the block do not tell
- * apart: the block after a call also from the return, the exit of a
- * repetition twice from its head if it has an upper bound above its
- * lower one (the head goes to it with each number between them), and
- * from the end of an iteration only if the repetition checks its
- * iterations for emptiness.
+ * terminator, each once for each way it may take there that the keys of
+ * the block do not tell apart.
  */
 static void ink_memo_locations_add_ways_out(
   ink_memo_locations_t* self,
@@ -701,8 +682,8 @@ static void ink_memo_locations_add_ways_out(
 }
 
 /**
- * Whether a terminator is the head of a repetition whose bounds are the
- * same, which never visits the memo table.
+ * The head of a repetition whose bounds are the same never visits the
+ * memo table.
  */
 static bool ink_memo_locations_fixed_head(ink_memo_locations_t* self, ink_ir_term_t term) {
   if (term.tag != INK_IR_TERM_REPEAT) {
@@ -716,9 +697,8 @@ static bool ink_memo_locations_fixed_head(ink_memo_locations_t* self, ink_ir_ter
 
 /**
  * Whether the matching from the block `i` cannot fail: its operations
- * never fail, and it goes to the match without a choice (`sure` holds
- * the blocks known). The blocks that only go to another on the way
- * there, up to the match or a block known, are known with it.
+ * never fail, and it goes to the match without a choice. The blocks on
+ * the way there are known with it.
  */
 static nk_error_t ink_memo_locations_sure_to_match(
   ink_compiler_t* compiler,
@@ -774,9 +754,6 @@ static nk_error_t ink_memo_locations_sure_to_match(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * Whether an operation never fails.
- */
 static bool ink_memo_locations_sure_op(ink_ir_op_t op) {
   switch (op.tag) {
     case INK_IR_OP_CAPTURE_BEGIN:
@@ -794,11 +771,6 @@ static bool ink_memo_locations_sure_op(ink_ir_op_t op) {
   }
 }
 
-/**
- * Whether the block `i` is in the shortest match of an absence operator
- * (in X, or the loop that reads X from each position in turn), around it
- * or in a lookaround or another structure in it.
- */
 static bool ink_memo_locations_in_shortest_match(ink_memo_locations_t* self, size_t i) {
   size_t region = ink_memo_locations_start_region(self, i);
   while (region != SIZE_MAX) {
@@ -813,8 +785,8 @@ static bool ink_memo_locations_in_shortest_match(ink_memo_locations_t* self, siz
 /**
  * The region where the block `i` begins: that of its terminator, before
  * the operations that leave or enter an atomic group or a positive
- * lookaround (a group adds no dependencies, and its region is not
- * followed).
+ * lookaround. A group adds no dependencies, so its region is not
+ * followed.
  */
 static size_t ink_memo_locations_start_region(ink_memo_locations_t* self, size_t i) {
   ink_ir_op_array_t* ops = self->ir->blocks->items[i].ops;
@@ -845,10 +817,6 @@ static size_t ink_memo_locations_start_region(ink_memo_locations_t* self, size_t
   return region;
 }
 
-/**
- * Whether the matching reads the groups at a depth of the calls: a back
- * reference or a condition with a level.
- */
 static bool ink_memo_locations_reads_levels(ink_memo_locations_t* self) {
   ink_ir_block_array_t* blocks = self->ir->blocks;
   for (size_t i = 0; i < blocks->len; i++) {
@@ -873,11 +841,6 @@ static bool ink_memo_locations_reads_levels(ink_memo_locations_t* self) {
   return false;
 }
 
-/**
- * The groups whose values the matching from each block may read: those
- * of the back references of the blocks it may go to (the least
- * `MAX_VALUE_GROUPS` of them, `reach`).
- */
 static nk_error_t ink_memo_locations_groups_read(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -962,11 +925,6 @@ static nk_error_t ink_memo_locations_groups_read(
   return ink_memo_locations_reach(compiler, arena, self, own, INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS, out_result);
 }
 
-/**
- * The groups that the matching from each block may test whether they are
- * set: those of the conditions (without a level) of the blocks it may go
- * to (the least `MAX_BIT_GROUPS` of them, `reach`).
- */
 static nk_error_t ink_memo_locations_groups_tested(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1002,11 +960,6 @@ static nk_error_t ink_memo_locations_groups_tested(
   return ink_memo_locations_reach(compiler, arena, self, own, INK_MEMO_LOCATIONS_MAX_BIT_GROUPS, out_result);
 }
 
-/**
- * The groups that an iteration of each repetition may set, if it checks
- * its iterations for emptiness and may set a group (none for the
- * others), by the repetitions.
- */
 static nk_error_t ink_memo_locations_sets_compared(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1057,10 +1010,7 @@ static nk_error_t ink_memo_locations_sets_compared(
 
 /**
  * The groups that the checks of the empty iterations after each block may
- * compare: those that an iteration may set (`sets`, by the
- * repetitions), of each repetition whose end the matching from the block
- * may reach; of them, those of `forward` if `in_forward`, the others if
- * not, the least `most` (`reach`).
+ * compare: of them, those of `forward` if `in_forward`, the others if not.
  */
 static nk_error_t ink_memo_locations_groups_compared(
   ink_compiler_t* compiler,
@@ -1115,10 +1065,8 @@ static nk_error_t ink_memo_locations_groups_compared(
 }
 
 /**
- * Whether the check of an empty iteration of the repetition `k` may
- * compare groups: it checks its iterations for emptiness, may set a
- * group, and has an upper bound above the lower one (with the same
- * bounds, each iteration ends under the lower bound, unchecked).
+ * With the same bounds, each iteration ends under the lower bound,
+ * unchecked.
  */
 static bool ink_memo_locations_checks_with_groups(ink_memo_locations_t* self, size_t k) {
   ink_ir_repetition_t repetition = self->ir->repeats->items[k];
@@ -1130,9 +1078,8 @@ static bool ink_memo_locations_checks_with_groups(ink_memo_locations_t* self, si
 
 /**
  * The groups that the matching from the block `body` may set before the
- * end of an iteration of the repetition `k` (in the subroutines that it
- * calls too): not in the negative lookarounds, after which the groups
- * are as before them.
+ * end of an iteration of the repetition `k`: not in the negative
+ * lookarounds, after which the groups are as before them.
  */
 static nk_error_t ink_memo_locations_groups_set_from(
   ink_compiler_t* compiler,
@@ -1234,10 +1181,6 @@ static nk_error_t ink_memo_locations_groups_set_from(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * The groups set only out of the lookarounds and the subroutines: where
- * the matching moves forward, in the frame of the depth 0.
- */
 static nk_error_t ink_memo_locations_groups_set_forward(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1275,9 +1218,6 @@ static nk_error_t ink_memo_locations_groups_set_forward(
   return NK_SUCCESS;
 }
 
-/**
- * The groups that a call may set: those in the subroutines.
- */
 static nk_error_t ink_memo_locations_groups_set_in_subroutines(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1319,9 +1259,7 @@ static bool ink_memo_locations_look_or_subroutine(ink_ir_region_kind_t kind) {
 /**
  * Whether the group `n` is entered and not left at the beginning of the
  * block `i`, at the depth of the calls where the matching is there, and
- * the matching from it may reach its end (in its lookaround, if any):
- * it is around the block, but the block enters it, or it leaves it (by
- * the first operation of the group in the block).
+ * the matching from it may reach its end.
  */
 static bool ink_memo_locations_open(ink_memo_locations_t* self, size_t i, size_t n) {
   ink_ir_op_array_t* ops = self->ir->blocks->items[i].ops;
@@ -1359,15 +1297,10 @@ static bool ink_memo_locations_open(ink_memo_locations_t* self, size_t i, size_t
 }
 
 /**
- * The groups that the matching from each block may read, by those that
- * the blocks read themselves (`own`, the least `most` of them each, an
- * array for each block, which this changes): those of the blocks it may
- * go to (the least fixed point), the least `most` of them.
- *
- * The least of the groups after a block are the least of the least of
- * those of each block it goes to: as many of the groups as `locations`
- * reads take the memory of the blocks, where all of them would take that
- * of the blocks times the groups.
+ * The least `most` groups that the matching from each block may read,
+ * from those that the blocks read themselves (`own`, which this changes):
+ * the least fixed point. Only the least are kept, as all of them would
+ * take the memory of the blocks times the groups.
  */
 static nk_error_t ink_memo_locations_reach(
   ink_compiler_t* compiler,
@@ -1432,9 +1365,7 @@ static nk_error_t ink_memo_locations_reach(
 }
 
 /**
- * The dependencies of a location in `region`, the head of the
- * repetition `head` (or `nil`), its lookaround and whether its record
- * has the groups set, or `nil` if it is not memoized.
+ * `nil` if it is not memoized.
  */
 static nk_error_t ink_memo_locations_location_of(
   ink_compiler_t* compiler,
@@ -1452,7 +1383,7 @@ static nk_error_t ink_memo_locations_location_of(
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  // The atomic groups around the location, from the innermost.
+  // From the innermost.
   ink_usize_array_t* atomics;
   err = ink_usize_array_new(compiler, scratch, &atomics);
   if (err != NK_SUCCESS) {
@@ -1549,10 +1480,6 @@ static nk_error_t ink_memo_locations_location_of(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * Adds the dependencies on the atomic groups `atomics` (from the
- * innermost) to `deps`, from the outermost.
- */
 static nk_error_t ink_memo_locations_add_atomic_deps(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1579,12 +1506,10 @@ static nk_error_t ink_memo_locations_add_atomic_deps(
 }
 
 /**
- * Makes one dependency on the number of the iterations of a repetition
- * with an upper bound a dependency on the iterations left (`REMAINING`),
- * at a location whose records are only failures, the head of the
- * repetition `head` (or `nil`): the one that saves the most keys, if
- * any does. The dependency keeps the numbers under the lower bound
- * (`radix - 1` of them), but at the head, where there are none.
+ * Makes the dependency on the number of the iterations that saves the
+ * most keys a dependency on the iterations left (`REMAINING`). It keeps
+ * the numbers under the lower bound, but at the head, where there are
+ * none.
  */
 static void
 ink_memo_locations_count_left(ink_memo_locations_t* self, ink_memo_locations_dep_array_t* deps, size_t head) {
@@ -1646,11 +1571,9 @@ ink_memo_locations_count_left(ink_memo_locations_t* self, ink_memo_locations_dep
 }
 
 /**
- * Adds the dependency on the number of the iterations of the repetition
- * `k` (at its head if `head`) to `deps`, if the keys depend on it. In an
- * iteration, or at the head before one, the number is below the upper
- * bound. Without an upper bound, the numbers from the lower bound are
- * one: at the head, the number is always one of them.
+ * In an iteration, or at the head before one, the number is below the
+ * upper bound. Without an upper bound, the numbers from the lower bound
+ * are one: at the head, the number is always one of them.
  */
 static nk_error_t ink_memo_locations_add_count_dep(
   ink_compiler_t* compiler,
@@ -1688,9 +1611,6 @@ static nk_error_t ink_memo_locations_add_count_dep(
   return NK_SUCCESS;
 }
 
-/**
- * A set of no groups.
- */
 static nk_error_t ink_memo_locations_no_groups(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1730,17 +1650,11 @@ static void ink_memo_locations_delete_group(ink_memo_locations_group_word_array_
   );
 }
 
-/**
- * The word `k` of a set of the groups (0 past its words).
- */
 static ink_memo_locations_group_word_t
 ink_memo_locations_word_of(ink_memo_locations_group_word_array_t* groups, size_t k) {
   return k < groups->len ? groups->items[k] : (ink_memo_locations_group_word_t){{0}};
 }
 
-/**
- * Whether the group `n` is in the set.
- */
 static bool ink_memo_locations_group(ink_memo_locations_group_word_array_t* groups, size_t n) {
   return ink_memo_locations_group_word_any_bits(
     ink_memo_locations_word_of(groups, n / INK_MEMO_LOCATIONS_WORD_BITS),
@@ -1748,11 +1662,6 @@ static bool ink_memo_locations_group(ink_memo_locations_group_word_array_t* grou
   );
 }
 
-/**
- * Adds the numbers of the groups of `word`, the word `k` of a set, to
- * `groups` (their numbers, from the least), while they are fewer than
- * `most`.
- */
 static nk_error_t ink_memo_locations_add_numbers(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1799,9 +1708,6 @@ static bool ink_memo_locations_insert_least_block(const void* element, void* con
   return item >= n;
 }
 
-/**
- * Adds the group `n` to the least `most` groups `groups`.
- */
 static nk_error_t ink_memo_locations_insert_least(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1835,10 +1741,6 @@ static nk_error_t ink_memo_locations_insert_least(
   return NK_SUCCESS;
 }
 
-/**
- * Adds the least `most` groups of `a` and `b` (the least of each, from
- * the least) to `merged` (empty), from the least.
- */
 static nk_error_t ink_memo_locations_merge_least(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1874,10 +1776,6 @@ static nk_error_t ink_memo_locations_merge_least(
   return NK_SUCCESS;
 }
 
-/**
- * The groups of `groups` (from the least) but those of `skipped`, the
- * first `most` of them.
- */
 static nk_error_t ink_memo_locations_least_but(
   ink_compiler_t* compiler,
   nk_arena_t* arena,

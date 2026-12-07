@@ -4,9 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A property ([`NK_CLASS_EXPR_CHAR_PROP`](../../../c/naraku/syntax.md#nk_class_expr_type_t); e.g., `\p{Lu}`, `\P{Lu}`), with
-its name as it is written. The name may be of a property of strings
-(e.g., `\p{RGI_Emoji}`).
+A property ([`NK_CLASS_EXPR_CHAR_PROP`](../../../c/naraku/syntax.md#nk_class_expr_type_t)), with its name as it is written.
 
 ## Instance methods
 
@@ -16,8 +14,7 @@ its name as it is written. The name may be of a property of strings
 name
 ```
 
-The name in the braces (without `^`), a String in the encoding of the
-pattern.
+The name in the braces, without `^`.
 
 A member, defined in `lib/naraku/node.rb`.
 

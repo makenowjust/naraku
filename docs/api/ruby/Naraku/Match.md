@@ -4,9 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/regexp.rb`.
 
-A match: the range of the whole match, and of each group (`nil` if the
-group is not set), in bytes, and the position the matching was tried
-from (`tried_at`). `names` has the numbers of the groups of each name.
+A match. The ranges are `[begin, end]` in bytes.
 
 ## Instance methods
 
@@ -16,9 +14,8 @@ from (`tried_at`). `names` has the numbers of the groups of each name.
 [](group)
 ```
 
-The range of the group `group` (a number, 0 for the whole match, or a
-name, see `number_of`): `[begin, end]` in bytes, or `nil` if the group
-is not set.
+The range of the group `group` (a number or a name), or `nil` if the
+group is not set.
 
 Defined in `lib/naraku/regexp.rb`.
 
@@ -28,8 +25,7 @@ Defined in `lib/naraku/regexp.rb`.
 begin(group = 0)
 ```
 
-The beginning of the range of the group `group` (as `[]` takes it), or
-`nil` if the group is not set.
+The beginning of the range of the group `group`.
 
 Defined in `lib/naraku/regexp.rb`.
 
@@ -39,8 +35,8 @@ Defined in `lib/naraku/regexp.rb`.
 captures
 ```
 
-The range of each group by its number: `[begin, end]` in bytes, or
-`nil` if the group is not set (`nil` at 0, the whole match).
+The range of each group by its number, or `nil` if the group is not set
+(`nil` at 0).
 
 A member, defined in `lib/naraku/regexp.rb`.
 
@@ -50,8 +46,7 @@ A member, defined in `lib/naraku/regexp.rb`.
 end(group = 0)
 ```
 
-The end of the range of the group `group` (as `[]` takes it), or `nil`
-if the group is not set.
+The end of the range of the group `group`.
 
 Defined in `lib/naraku/regexp.rb`.
 
@@ -61,8 +56,8 @@ Defined in `lib/naraku/regexp.rb`.
 names
 ```
 
-The numbers of the groups of each name (a String of the bytes of the
-name), in order.
+The numbers of the groups of each name (by the bytes of the name), in
+order.
 
 A member, defined in `lib/naraku/regexp.rb`.
 
@@ -72,8 +67,8 @@ A member, defined in `lib/naraku/regexp.rb`.
 number_of(group)
 ```
 
-The number of a group by its number or its name: of the groups of a
-name, the one of the largest number that is set, or the largest one.
+Of the groups of a name, the one of the largest number that is set, or
+the largest one.
 
 Defined in `lib/naraku/regexp.rb`.
 
@@ -83,7 +78,7 @@ Defined in `lib/naraku/regexp.rb`.
 range
 ```
 
-The range of the whole match: `[begin, end]` in bytes.
+The range of the whole match.
 
 A member, defined in `lib/naraku/regexp.rb`.
 
@@ -93,7 +88,7 @@ A member, defined in `lib/naraku/regexp.rb`.
 to_a
 ```
 
-`[[begin, end], [begin, end] or nil, ...]`, the whole match first.
+The ranges, the whole match first.
 
 Defined in `lib/naraku/regexp.rb`.
 

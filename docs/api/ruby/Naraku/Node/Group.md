@@ -4,8 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A group that does not capture ([`nk_group_node_t`](../../../c/naraku/syntax.md#nk_group_node_t); e.g., `(?:abc)`,
-`(?imx:abc)`, `(?imx)abc`).
+A group that does not capture ([`nk_group_node_t`](../../../c/naraku/syntax.md#nk_group_node_t)).
 
 ## Instance methods
 

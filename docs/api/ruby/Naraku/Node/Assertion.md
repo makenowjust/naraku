@@ -4,8 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-An assertion ([`nk_assertion_node_t`](../../../c/naraku/syntax.md#nk_assertion_node_t); e.g., `^`, `$`, `\b`, `(?=...)`,
-`(?<!...)`).
+An assertion ([`nk_assertion_node_t`](../../../c/naraku/syntax.md#nk_assertion_node_t)), with the lookarounds.
 
 ## Instance methods
 
@@ -26,14 +25,7 @@ A member, defined in `lib/naraku/node.rb`.
 assertion_type
 ```
 
-The type ([`nk_assertion_type_t`](../../../c/naraku/syntax.md#nk_assertion_type_t)): `:begin_of_line` (`^`),
-`:end_of_line` (`$`), `:begin_of_string` (`\A`),
-`:end_of_string_strict` (`\z`), `:end_of_string_loose` (`\Z`),
-`:begin_of_matching` (`\G`), `:word_boundary` (`\b`),
-`:non_word_boundary` (`\B`), `:grapheme_boundary` (`\y`),
-`:non_grapheme_boundary` (`\Y`), `:positive_lookahead` (`(?=...)`),
-`:negative_lookahead` (`(?!...)`), `:positive_lookbehind` (`(?<=...)`)
-or `:negative_lookbehind` (`(?<!...)`).
+The type ([`nk_assertion_type_t`](../../../c/naraku/syntax.md#nk_assertion_type_t)), as a Symbol.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -43,9 +35,8 @@ A member, defined in `lib/naraku/node.rb`.
 charset_mode
 ```
 
-For the boundaries (`\b`, `\B`, `\y`, `\Y`), the charset whose
-properties decide them ([`nk_charset_mode_t`](../../../c/naraku/encoding.md#nk_charset_mode_t)): `:compat`, or
-`:consistent` under `(*unicode_consistent)`.
+For the boundaries, the charset whose properties decide them
+([`nk_charset_mode_t`](../../../c/naraku/encoding.md#nk_charset_mode_t)).
 
 A member, defined in `lib/naraku/node.rb`.
 

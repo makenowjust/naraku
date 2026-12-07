@@ -14,15 +14,14 @@
 #include <string.h>  // for memcpy
 
 /**
- * The largest code (of any encoding).
+ * The largest code of any encoding.
  */
 #define INK_CODE_RANGES_MAX_CODE UINT32_C(0xFFFFFFFF)
 
 #define INK_INLINED_CALLS_MAX_ADDED_NODES ((size_t)16384)
 
 /**
- * The length of a table of the bytes (`INK_PEEK_SIZE`): an entry for each
- * byte, and one for the end of the string.
+ * An entry for each byte, and one for the end of the string.
  */
 #define INK_TREE_REWRITES_INK_PEEK_SIZE ((size_t)257)
 
@@ -37,24 +36,17 @@
 
 /**
  * The most nodes of a group in a subroutine that a call not expanded
- * calls, which the subroutine reads in place: a larger one is a call of
- * its own subroutine (see `build_call`). A call takes a frame on the
- * stack, which costs more than the matching of a small group, the more
- * for small groups one in another that begin at the same position; read
- * in place, each node of them is still in a bounded number of
- * subroutines.
+ * calls, which the subroutine reads in place; a larger one is a call of
+ * its own subroutine. A call takes a frame on the stack, which costs more
+ * than the matching of a small group.
  */
 #define INK_BUILDER_MAX_NESTED_GROUP_NODES ((size_t)16)
 
 /**
- * The most classes of an alphabet (`INK_MAX_CLASSES`): the transitions
- * of a state of the DFA are an array by the classes.
+ * The transitions of a state of the DFA are an array by the classes.
  */
 #define INK_ALPHABET_MAX_CLASSES UINT32_C(1024)
 
-/**
- * The newline that the assertions of the lines read.
- */
 #define INK_ALPHABET_NEWLINE UINT32_C(0x0A)
 
 #define INK_FIRST_BYTES_ALL_BYTES ((ink_first_bytes_byte_set_t){{UINT64_MAX, UINT64_MAX, UINT64_MAX, UINT64_MAX, 0}})
@@ -63,53 +55,36 @@
 
 #define INK_FIRST_BYTES_ANYTHING ((ink_first_bytes_byte_set_t){{UINT64_MAX, UINT64_MAX, UINT64_MAX, UINT64_MAX, 0x1}})
 
-/**
- * The newline, which `.` does not read.
- */
 #define INK_FIRST_BYTES_NEWLINE UINT32_C(0x0A)
 
 /**
- * The rank of the strongest end of the string. The ends are ranked from
- * the weakest: 0 for none, 1 for that of `\Z`, and 2 for that of `\z`.
+ * The ends are ranked from the weakest: 0 for none, 1 for that of `\Z`,
+ * and 2 for that of `\z`.
  */
 #define INK_LENGTHS_STRONGEST UINT8_C(2)
 
-/**
- * The flags of the automata of an absence operator (`ink_absence_flag_t`).
- */
 #define INK_AUTOMATON_ABSENCE_BACKWARD UINT32_C(1)
 
 #define INK_AUTOMATON_ABSENCE_DFA UINT32_C(2)
 
 #define INK_AUTOMATON_ABSENCE_REUSABLE UINT32_C(4)
 
-/**
- * The newline, which `.` does not match without the multiline option.
- */
 #define INK_AUTOMATON_NEWLINE UINT32_C(0x0A)
 
 /**
  * The most states of an automaton, whatever its limit: their indices,
- * and those of the two states of the search after them, are of `u32`
- * (`ink_nfa_state_t`).
+ * and those of the two states of the search after them, are of `u32`.
  */
 #define INK_AUTOMATON_MAX_STATES ((size_t)0x7FFFFFFF)
 
 /**
- * The most sets of a row, the bytes of a needle: a longer needle rules
- * out few more positions (its first bytes have bytes rare enough, and
- * where they are without the rest, the matching from there reads the
- * rest, which takes about as long as a search for it would). A row
- * ends there, and so does its scan, so that the rows from the blocks
- * of a chain, each to the end of the pattern, take time and space in
- * the number of the blocks, not in its square.
+ * The most sets of a row: a longer needle rules out few more positions.
+ * A row ends there, and so does its scan, so that the rows from the
+ * blocks of a chain take time and space in the number of the blocks,
+ * not in its square.
  */
 #define INK_PREFILTER_ROWS_MAX_ROW_LEN ((size_t)128)
 
-/**
- * The most literals of a set of literals (`INK_TEDDY_MAX_LITERALS`),
- * and the most bytes of each.
- */
 #define INK_PREFILTER_LITERALS_MAX_LITERALS ((size_t)64)
 
 #define INK_PREFILTER_LITERALS_MAX_LITERAL_LEN ((size_t)16)
@@ -125,9 +100,6 @@
  */
 #define INK_PREFILTER_READER_MAX_SETS ((size_t)32)
 
-/**
- * The bits of the fraction of the values, and a bit.
- */
 #define INK_PREFILTER_READER_FRACTION_BITS ((size_t)30)
 
 #define INK_PREFILTER_READER_ONE UINT64_C(1073741824)
@@ -146,8 +118,7 @@
 
 /**
  * The bytes from the most common in the strings to the less common:
- * the space and the letters of English text by their frequency. The
- * other bytes are ranked by `rank`.
+ * the space and the letters of English text by their frequency.
  */
 #define INK_PREFILTER_READER_COMMON (ink_prefilter_reader_common_string())
 
@@ -157,9 +128,6 @@
  */
 #define INK_PREFILTER_READER_MAX_SEARCHED_BYTES ((size_t)3)
 
-/**
- * The kinds of the dependencies (`ink_memo_dep_kind_t`).
- */
 #define INK_MEMO_LOCATIONS_COUNT UINT32_C(0)
 
 #define INK_MEMO_LOCATIONS_EMPTY UINT32_C(1)
@@ -181,15 +149,15 @@
 #define INK_MEMO_LOCATIONS_NEAREST_END UINT32_C(9)
 
 /**
- * The most keys of a location for each position (`1 << 20`): a location
- * with more is not memoized.
+ * The most keys of a location for each position: a location with more is
+ * not memoized.
  */
 #define INK_MEMO_LOCATIONS_MAX_KEYS_OF_LOCATION UINT64_C(0x100000)
 
 /**
- * The most groups that the keys of a location depend on by their values
- * (`INK_MEMO_MAX_GROUPS`), with one more for each where a group was
- * entered, and for the nearest end of a shortest match.
+ * The most groups that the keys of a location depend on by their values,
+ * with one more for each where a group was entered, and for the nearest
+ * end of a shortest match.
  */
 #define INK_MEMO_LOCATIONS_MAX_GROUPS_OF_LOCATION ((size_t)16)
 
@@ -200,64 +168,48 @@
  */
 #define INK_MEMO_LOCATIONS_MAX_GROUP_BITS_OF_LOCATION ((size_t)20)
 
-/**
- * The bits of a word of a set of the groups.
- */
 #define INK_MEMO_LOCATIONS_WORD_BITS ((size_t)64)
 
 /**
- * The most groups of the sets of the groups after each block that
- * `locations` reads (`reach`): of the values, one more than
- * `MAX_GROUPS_OF_LOCATION` (which tells that there are too many); of
- * the bits, one more than `MAX_GROUP_BITS_OF_LOCATION`, besides those of
- * the values, which are not bits.
+ * The most groups of the sets of the groups after each block: one more
+ * than the most of a location, which tells that there are too many.
  */
 #define INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS ((size_t)17)
 
 #define INK_MEMO_LOCATIONS_MAX_BIT_GROUPS ((size_t)37)
 
 /**
- * The most keys of the memo locations of a program for each position
- * (`INK_MEMO_MAX_KEYS`).
+ * The most keys of the memo locations of a program for each position.
  */
 #define INK_LOWERING_MAX_MEMO_KEYS UINT64_C(4294967295)
 
 /**
- * The default of the most keys of the memo locations for each position
- * of a program memoized so that `linear_time?` is true (a limit of
- * compiling, to be in `nk_pattern_limits_t` with the compiler in C): 64
- * bytes of the memo table for each byte of the string. A key is a bit
- * for each position (see `MemoLocations.keys`).
+ * 64 bytes of the memo table for each byte of the string, as a key is a
+ * bit for each position.
  */
 #define INK_LOWERING_DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR UINT64_C(512)
 
 #define INK_LOWERING_NEWLINE UINT32_C(0x0A)
 
 /**
- * The operand `memo` of an instruction that is not a memo location
- * (`INK_NO_MEMO`).
+ * The operand `memo` of an instruction that is not a memo location.
  */
 #define INK_LOWERING_NO_MEMO UINT32_C(0xFFFFFF)
 
 /**
  * The most units of the instructions of a program, and of each part of
  * it that its instructions refer to by their indices, which are in 24
- * bits (the slot `a` of the operands, tools/lib/engine_insns.rb). A
- * program has fewer memo locations, whose largest index is
+ * bits. A program has fewer memo locations, whose largest index is
  * `Lowering::NO_MEMO`.
  */
 #define INK_PIPELINE_MAX_PARTS ((size_t)16777216)
 
 /**
- * A construction that the NFA does not have.
- *
  * The error code of `raise Automaton::Unsupported`.
  */
 #define INK_AUTOMATON_UNSUPPORTED ((nk_error_t)(INK_COMPILER_EXCEPTIONS + 0))
 
 /**
- * The NFA would be larger than its limit.
- *
  * The error code of `raise Automaton::TooLarge`.
  */
 #define INK_AUTOMATON_TOO_LARGE ((nk_error_t)(INK_COMPILER_EXCEPTIONS + 1))
@@ -265,17 +217,11 @@
 // The codes of the exception classes are those of the internal errors.
 typedef char ink_compiler_exceptions_check_t[INK_COMPILER_EXCEPTIONS + 2 <= 200 ? 1 : -1];
 
-/**
- * A direction of reading.
- */
 typedef enum {
   INK_DIRECTION_FORWARD,
   INK_DIRECTION_BACKWARD,
 } ink_direction_t;
 
-/**
- * A case folding and the charset of a mode: the key of the tables.
- */
 typedef struct {
   nk_case_fold_t case_fold;
   nk_charset_mode_t mode;
@@ -290,10 +236,6 @@ typedef struct {
   size_t cap;
 } ink_u32_array_t;
 
-/**
- * A code whose case folding is two codes or more, and its case
- * folding.
- */
 typedef struct {
   uint32_t code;
   ink_u32_array_t* folded;
@@ -369,18 +311,11 @@ typedef struct {
   ink_compiler_slots_t slots;
 } ink_case_folds_table_key_to_u32_array_array_map_t;
 
-/**
- * The property that a name names: its kind, and the property of
- * characters or of strings.
- */
 typedef struct {
   nk_prop_name_kind_t kind;
   uint32_t number;
 } ink_names_prop_name_t;
 
-/**
- * The characters that a name names: its kind, and their codes.
- */
 typedef struct {
   nk_char_name_kind_t kind;
   ink_u32_array_t* codes;
@@ -395,29 +330,22 @@ typedef struct {
   size_t cap;
 } ink_u8_array_t;
 
-/**
- * A node of the tree.
- */
 typedef struct {
   nk_node_type_t type;
   // The index after the last of its descendants.
   size_t subtree_end;
-  // The string of a literal, as its bytes.
   ink_u8_array_t* buf;
-  // The lower bound of a quantifier (`min`).
   uint32_t lower_bound;
   // The number of a capture, or of the group that a call reads (0 for
   // the whole pattern).
   uint32_t capture_num;
   // The groups that a back reference or a condition reads.
   ink_u32_array_t* capture_nums;
-  // Whether the set of a character class has the empty string (`\q{}`
-  // under `(*string_escapes)`).
+  // Whether the set of a character class has the empty string.
   bool has_empty_string;
   // Whether a back reference or a condition reads the groups at a depth
   // of the calls (with a level).
   bool has_depth;
-  // The upper bound of a quantifier (`max`), `nil` if it has none.
   uint64_t upper_bound;
   // The type of an assertion (`C::ASSERTION_TYPE_BEGIN_OF_LINE` for the
   // other nodes).
@@ -425,26 +353,17 @@ typedef struct {
   // The index of the expression of a character class, a character type,
   // a property or a name of a character (in `exprs`).
   size_t expr;
-  // How a node that reads characters reads them: under `i`, by a case
-  // folding, in the charset of a mode.
   bool ignore_case;
   nk_case_fold_t case_fold;
   nk_charset_mode_t charset_mode;
-  // Whether a class or a property is under `(*string_escapes)`.
   bool string_escapes;
-  // Whether a class or a property is under `(*class_sets)`.
   bool class_sets;
-  // Whether `.` reads a newline (under `m`).
   bool allows_newline;
-  // The kind of a quantifier: greedy, reluctant or possessive.
   nk_quantifier_type_t quantifier_type;
   // Whether `\b` and `\B` (and a character type) read the word
   // characters of ASCII only (under `a`).
   bool is_ascii_only;
-  // The level of a back reference or a condition with one
-  // (`has_depth`), 0 for the other nodes.
   int32_t depth;
-  // The span of the node in the pattern.
   size_t span_offset;
   size_t span_length;
 } ink_tree_node_t;
@@ -457,21 +376,15 @@ typedef struct {
   nk_class_expr_type_t type;
   // The index after the last of its descendants.
   size_t subtree_end;
-  // The code of a character (`C::CLASS_EXPR_CODE`).
   uint32_t code;
-  // Whether a character type, a POSIX bracket or a property is not
-  // negated (`\W`, `[:^alpha:]` and `\P{...}` are).
   bool is_positive;
-  // Whether a character type or a POSIX bracket is of ASCII only.
   bool is_ascii_only;
   nk_char_type_t char_type;
   nk_posix_char_class_t posix_class;
-  // The name of a property or of a character (`\p{...}`, `\N{...}`), as
-  // it is written, and its span in the pattern.
+  // The name of a property or of a character, as it is written.
   ink_u8_array_t* name;
   size_t name_offset;
   size_t name_length;
-  // The span of the expression in the pattern.
   size_t span_offset;
   size_t span_length;
 } ink_tree_class_expr_t;
@@ -503,10 +416,6 @@ typedef struct {
   size_t cap;
 } ink_usize_array_t;
 
-/**
- * A property of characters and the charset of a mode: the key of
- * the table of the ranges of the properties.
- */
 typedef struct {
   uint32_t prop;
   nk_charset_mode_t mode;
@@ -522,8 +431,7 @@ typedef struct {
 } ink_range_array_t;
 
 /**
- * The characters that a set reads, and the sequences of characters
- * (arrays of codes) that it also reads, the shorter first.
+ * The sequences are the shorter first.
  */
 typedef struct {
   ink_range_array_t* singles;
@@ -531,10 +439,8 @@ typedef struct {
 } ink_char_sets_char_set_t;
 
 /**
- * Whether the outermost set of a node is a complement, the index of
- * the expression of the set without it, and whether that expression
- * is read as positive (the item of a property out of a class, whose
- * negation is the complement).
+ * `expr` is the set without the outermost complement, read as
+ * positive if `positive` (a property out of a class).
  */
 typedef struct {
   bool complement;
@@ -563,9 +469,8 @@ typedef struct {
 } ink_char_sets_prop_key_to_range_array_map_t;
 
 /**
- * The kinds of the nodes of an expression: the items made sets
- * (`:ranges`, the codes as written, and `:strings`, the keys of the
- * strings) and the operations on their children.
+ * `:ranges` are the codes as written, and `:strings` the keys of the
+ * strings.
  */
 typedef enum {
   INK_CLASS_SET_KIND_RANGES,
@@ -578,19 +483,13 @@ typedef enum {
 } ink_class_set_kind_t;
 
 /**
- * A node of the expression of a set. The nodes are in pre-order: the
- * children of a node follow it, each after the descendants of the one
- * before, up to `subtree_end`. A complement has a child; the others
- * operations have two or more, and `:difference` takes the others from
- * the first.
+ * A node of the expression of a set, in pre-order as `Tree::Node`. A
+ * complement has a child; the other operations have two or more.
  */
 typedef struct {
   ink_class_set_kind_t kind;
-  // The index after the last of its descendants.
   size_t subtree_end;
-  // The codes of `:ranges`, as code ranges.
   ink_range_array_t* ranges;
-  // The indices of the keys of `:strings`.
   ink_usize_array_t* keys;
   // The span of a complement in the pattern.
   size_t span_offset;
@@ -598,9 +497,7 @@ typedef struct {
 } ink_class_set_node_t;
 
 /**
- * A key (the case folding of a character or a sequence under `i`, or
- * the character or the sequence itself), with the characters whose key
- * it is.
+ * A key, with the characters whose key it is.
  */
 typedef struct {
   ink_u32_array_t* codes;
@@ -635,9 +532,7 @@ typedef struct {
 } ink_usize_array_array_t;
 
 /**
- * An operation whose children are being added: the index after the
- * expression of the class that it is made from, and the index of
- * its node.
+ * An operation whose children are being added.
  */
 typedef struct {
   size_t expr_end;
@@ -674,9 +569,7 @@ typedef struct {
 } ink_bool_array_t;
 
 /**
- * The reading on a way of the matching: whether it may read nothing
- * (`none`), whether it may read forward (`forward`) and backward
- * (`backward`), each by some way.
+ * What the matching may read on a way, each by some way.
  */
 typedef struct {
   bool none;
@@ -696,18 +589,12 @@ typedef struct {
   ink_recursion_at_same_position_reading_t reading;
 } ink_recursion_at_same_position_edge_t;
 
-/**
- * A node to read, in a direction, after a reading.
- */
 typedef struct {
   size_t index;
   ink_direction_t dir;
   ink_recursion_at_same_position_reading_t reading;
 } ink_recursion_at_same_position_visit_t;
 
-/**
- * A key whose edges are searched, and the next of them.
- */
 typedef struct {
   size_t key;
   size_t next;
@@ -737,8 +624,7 @@ typedef struct {
 } ink_ir_char_set_t;
 
 /**
- * Reads up to the next boundary of the grapheme clusters by the charset
- * of `mode` (`\X`).
+ * Reads up to the next boundary of the grapheme clusters (`\X`).
  */
 typedef struct {
   uint32_t mode;
@@ -782,9 +668,6 @@ typedef struct {
   uint32_t mode;
 } ink_ir_grapheme_cluster_back_t;
 
-/**
- * The assertions of the position (`Assert`).
- */
 typedef enum {
   INK_IR_ASSERTION_BEGIN_LINE,
   INK_IR_ASSERTION_END_LINE,
@@ -794,16 +677,12 @@ typedef enum {
   INK_IR_ASSERTION_BEGIN_MATCHING,
 } ink_ir_assertion_t;
 
-/**
- * The assertion `assertion` (of `ASSERTIONS`) at the position.
- */
 typedef struct {
   ink_ir_assertion_t assertion;
 } ink_ir_assert_t;
 
 /**
- * At a byte whose entry of the string `table` (of `INK_PEEK_SIZE` bytes)
- * has the bit 0 (see `PEEK`).
+ * At a byte whose entry of the string `table` has the bit 0.
  */
 typedef struct {
   size_t table;
@@ -824,37 +703,27 @@ typedef struct {
 } ink_ir_not_word_boundary_t;
 
 /**
- * At a boundary of the grapheme clusters by the charset of `mode` (`\y`).
+ * At a boundary of the grapheme clusters (`\y`).
  */
 typedef struct {
   uint32_t mode;
 } ink_ir_grapheme_boundary_t;
 
 /**
- * Not at a boundary of the grapheme clusters by the charset of `mode`
- * (`\Y`).
+ * Not at a boundary of the grapheme clusters (`\Y`).
  */
 typedef struct {
   uint32_t mode;
 } ink_ir_not_grapheme_boundary_t;
 
-/**
- * Enters the group `group`.
- */
 typedef struct {
   uint32_t group;
 } ink_ir_capture_begin_t;
 
-/**
- * Leaves the group `group`.
- */
 typedef struct {
   uint32_t group;
 } ink_ir_capture_end_t;
 
-/**
- * Leaves the group `group` read backward.
- */
 typedef struct {
   uint32_t group;
 } ink_ir_capture_end_back_t;
@@ -925,44 +794,28 @@ typedef struct {
   uint32_t level;
 } ink_ir_back_ref_level_fold_back_t;
 
-/**
- * Begins the repetition `repeat`.
- */
 typedef struct {
   size_t repeat;
 } ink_ir_repeat_init_t;
 
-/**
- * Enters the atomic group `atomic`.
- */
 typedef struct {
   size_t atomic;
 } ink_ir_atomic_begin_t;
 
-/**
- * Leaves the atomic group `atomic`.
- */
 typedef struct {
   size_t atomic;
 } ink_ir_atomic_end_t;
 
-/**
- * Enters the positive lookaround `look`.
- */
 typedef struct {
   size_t look;
 } ink_ir_look_begin_t;
 
-/**
- * Leaves the positive lookaround `look`.
- */
 typedef struct {
   size_t look;
 } ink_ir_look_end_t;
 
 /**
- * X of the shortest match `shortest_match` is read from the position
- * (see `SHORTEST_MATCH_FROM`).
+ * X of the shortest match `shortest_match` is read from the position.
  */
 typedef struct {
   size_t shortest_match;
@@ -970,15 +823,12 @@ typedef struct {
 
 /**
  * Where the position is nearer than the end that the shortest match
- * `shortest_match` found (see `BEFORE_SHORTEST_MATCH`).
+ * `shortest_match` found.
  */
 typedef struct {
   size_t shortest_match;
 } ink_ir_before_shortest_match_t;
 
-/**
- * Goes to `block`.
- */
 typedef struct {
   size_t block;
 } ink_ir_goto_t;
@@ -991,9 +841,8 @@ typedef struct {
 } ink_ir_split_t;
 
 /**
- * The head of the repetition `repeat` (see `REPEAT_GREEDY` and
- * `REPEAT_LAZY` of tools/lib/engine_insns.rb), whose iterations begin at
- * `body`, and after which the matching goes on at `exit`.
+ * The head of the repetition `repeat`, whose iterations begin at `body`,
+ * and after which the matching goes on at `exit`.
  */
 typedef struct {
   size_t repeat;
@@ -1002,10 +851,6 @@ typedef struct {
   size_t exit;
 } ink_ir_repeat_t;
 
-/**
- * The end of an iteration of the repetition `repeat`, whose head is
- * `head`.
- */
 typedef struct {
   size_t repeat;
   size_t head;
@@ -1014,7 +859,7 @@ typedef struct {
 
 /**
  * The negative lookaround `look`, whose contents begin at `body`, and
- * after which the matching goes on at `after` (see `NEG_LOOK_BEGIN`).
+ * after which the matching goes on at `after`.
  */
 typedef struct {
   size_t look;
@@ -1049,10 +894,9 @@ typedef struct {
 } ink_ir_if_set_level_t;
 
 /**
- * The shortest match `shortest_match` of `.*?X` of an absence operator
- * (`.` reads any character), which begins at `body`; the matching goes
- * on at `after` when all its ways have failed (see
- * `SHORTEST_MATCH_BEGIN`).
+ * The shortest match of `.*?X` of an absence operator (`.` reads any
+ * character); the matching goes on at `after` when all its ways have
+ * failed.
  */
 typedef struct {
   size_t shortest_match;
@@ -1077,23 +921,14 @@ typedef struct {
   size_t after;
 } ink_ir_call_t;
 
-/**
- * The contents of the lookaround `look`.
- */
 typedef struct {
   size_t look;
 } ink_ir_lookaround_region_t;
 
-/**
- * The contents of the atomic group `atomic`.
- */
 typedef struct {
   size_t atomic;
 } ink_ir_atomic_region_t;
 
-/**
- * The shortest match `shortest_match` of an absence operator: `.*?X`.
- */
 typedef struct {
   size_t shortest_match;
 } ink_ir_shortest_match_region_t;
@@ -1107,25 +942,15 @@ typedef struct {
   size_t shortest_match;
 } ink_ir_loop_region_t;
 
-/**
- * The contents of the group `group`.
- */
 typedef struct {
   uint32_t group;
 } ink_ir_capture_region_t;
 
-/**
- * A subroutine: the group `group` (0 for the whole pattern), read
- * backward if `backward`.
- */
 typedef struct {
   uint32_t group;
   bool backward;
 } ink_ir_subroutine_region_t;
 
-/**
- * The body of the counted repetition `repeat`.
- */
 typedef struct {
   size_t repeat;
 } ink_ir_repeat_region_t;
@@ -1174,9 +999,6 @@ typedef enum {
   INK_IR_OP_BEFORE_SHORTEST_MATCH,
 } ink_ir_op_tag_t;
 
-/**
- * An operation.
- */
 typedef struct {
   ink_ir_op_tag_t tag;
   union {
@@ -1245,9 +1067,6 @@ typedef enum {
   INK_IR_TERM_FAIL,
 } ink_ir_term_tag_t;
 
-/**
- * A terminator.
- */
 typedef struct {
   ink_ir_term_tag_t tag;
   union {
@@ -1266,8 +1085,7 @@ typedef struct {
 } ink_ir_term_t;
 
 /**
- * A block: its operations, its terminator (`nil` until it is set), and
- * the region where it was set (`nil` until then).
+ * The terminator is in the region where it was set.
  */
 typedef struct {
   ink_ir_op_array_t* ops;
@@ -1290,9 +1108,6 @@ typedef enum {
   INK_IR_REGION_KIND_REPEAT_REGION,
 } ink_ir_region_kind_tag_t;
 
-/**
- * The kind of a region, with its data.
- */
 typedef struct {
   ink_ir_region_kind_tag_t tag;
   union {
@@ -1307,8 +1122,7 @@ typedef struct {
 } ink_ir_region_kind_t;
 
 /**
- * A region: its kind, the region that encloses it (`nil` for the
- * pattern and the subroutines), and the block where it begins.
+ * The parent is `nil` for the pattern and the subroutines.
  */
 typedef struct {
   ink_ir_region_kind_t kind;
@@ -1316,10 +1130,6 @@ typedef struct {
   size_t entry;
 } ink_ir_region_t;
 
-/**
- * A repetition from `min` to `max` (`nil` for no upper bound), whose
- * iterations are checked for emptiness if `checks_empty`.
- */
 typedef struct {
   uint32_t min;
   uint64_t max;
@@ -1327,8 +1137,7 @@ typedef struct {
 } ink_ir_repetition_t;
 
 /**
- * A lookaround: whether it is positive, whether its contents may set a
- * group, and whether it reads backward.
+ * `sets_groups` is whether its contents may set a group.
  */
 typedef struct {
   bool positive;
@@ -1336,26 +1145,19 @@ typedef struct {
   bool backward;
 } ink_ir_look_t;
 
-/**
- * A case folding: the charset mode, the kind and the locale.
- */
 typedef struct {
   nk_charset_mode_t charset_mode;
   nk_case_fold_kind_t kind;
   nk_case_fold_locale_t locale;
 } ink_ir_fold_t;
 
-/**
- * A case folding and its charset mode, as the encoding takes them.
- */
 typedef struct {
   nk_charset_mode_t charset_mode;
   nk_case_fold_t case_fold;
 } ink_ir_case_folding_t;
 
 /**
- * The contents X of a shortest match: the block where X begins, and
- * whether it is read backward (in a lookbehind).
+ * The contents X of a shortest match.
  */
 typedef struct {
   size_t entry;
@@ -1494,23 +1296,14 @@ typedef struct {
   ink_compiler_slots_t slots;
 } ink_range_array_to_usize_map_t;
 
-/**
- * Builds the node at `node`.
- */
 typedef struct {
   size_t node;
 } ink_builder_build_t;
 
-/**
- * Reads a character of a set.
- */
 typedef struct {
   ink_range_array_t* ranges;
 } ink_builder_read_set_t;
 
-/**
- * Reads the bytes `bytes`.
- */
 typedef struct {
   ink_u8_array_t* bytes;
 } ink_builder_read_str_t;
@@ -1527,7 +1320,7 @@ typedef struct {
 
 /**
  * Reads the bytes `bytes` to the node `trie` of a trie, then one of the
- * ways on from it (see `trie_ways`).
+ * ways on from it.
  */
 typedef struct {
   size_t trie;
@@ -1552,54 +1345,34 @@ typedef struct {
   size_t join;
 } ink_builder_end_choice_t;
 
-/**
- * Adds the operation `op`.
- */
 typedef struct {
   ink_ir_op_t op;
 } ink_builder_add_op_t;
 
-/**
- * Ends the block with the terminator `term`.
- */
 typedef struct {
   ink_ir_term_t term;
 } ink_builder_terminate_t;
 
-/**
- * Ends the block `block` with the terminator `term`.
- */
 typedef struct {
   size_t block;
   ink_ir_term_t term;
 } ink_builder_terminate_at_t;
 
-/**
- * Goes on at the block `block`.
- */
 typedef struct {
   size_t block;
 } ink_builder_go_on_t;
 
-/**
- * Leaves the region for its parent, `parent`.
- */
 typedef struct {
   size_t parent;
 } ink_builder_leave_region_t;
 
-/**
- * Reads in the direction `dir` again (after the contents of a
- * lookaround).
- */
 typedef struct {
   ink_direction_t dir;
 } ink_builder_restore_dir_t;
 
 /**
- * The rest of a repetition at `node` from `min` to `max` (`nil` for no
- * upper bound), after the mandatory iterations read before it if
- * `unrolled`.
+ * The rest of a repetition, after the mandatory iterations read before
+ * it if `unrolled`.
  */
 typedef struct {
   size_t node;
@@ -1627,18 +1400,11 @@ typedef struct {
   size_t after;
 } ink_builder_after_absence_t;
 
-/**
- * A subroutine of the calls: the number of the group (0 for the whole
- * pattern), and the direction.
- */
 typedef struct {
   uint32_t group;
   ink_direction_t dir;
 } ink_builder_subroutine_t;
 
-/**
- * An edge of a trie: the node it leaves, and what it reads.
- */
 typedef struct {
   size_t node;
   ink_u8_array_t* unit;
@@ -1668,9 +1434,6 @@ typedef enum {
   INK_BUILDER_TASK_AFTER_ABSENCE,
 } ink_builder_task_tag_t;
 
-/**
- * A task of the build.
- */
 typedef struct {
   ink_builder_task_tag_t tag;
   union {
@@ -1761,8 +1524,7 @@ typedef struct {
 } ink_builder_trie_edge_to_usize_map_t;
 
 /**
- * A state of an NFA (`ink_nfa_state_t`): its kind, its argument (of
- * SPLIT, the state after `next`), and the state after it.
+ * The argument of SPLIT is the state after `next`.
  */
 typedef struct {
   ink_nfa_op_t op;
@@ -1771,12 +1533,8 @@ typedef struct {
 } ink_alphabet_nfa_state_t;
 
 /**
- * An alphabet: the number of its classes, the classes of an invalid
- * character, of the end of the string and of the newline that ends
- * the string, and the ranges of the codes of the classes (the first
- * code and the class of each in a row, from 0: a range ends before
- * the first code of the next one, and the last one at the largest
- * code).
+ * The ranges are the first code and the class of each in a row, from
+ * 0; a range ends before the first code of the next one.
  */
 typedef struct {
   uint32_t num_classes;
@@ -1786,27 +1544,18 @@ typedef struct {
   ink_u32_array_t* ranges;
 } ink_alphabet_classes_t;
 
-/**
- * The codes from `first` (to the first code of the next range) of
- * the class `klass`.
- */
 typedef struct {
   uint32_t first;
   uint32_t klass;
 } ink_alphabet_class_range_t;
 
-/**
- * The intervals of a class: whether each set has them, and the index
- * of their code in the codes of the CODEs (their number if none).
- */
 typedef struct {
   ink_bool_array_t* in_sets;
   size_t code;
 } ink_alphabet_class_key_t;
 
 /**
- * A set of the bytes and of the end of the string: the bit of each
- * byte, and the bit 256 for the end.
+ * The bit 256 is the end of the string.
  *
  * A set of 257 bits: the bit `i` is the bit `i % 64` of `words[i / 64]`.
  */
@@ -1968,10 +1717,6 @@ static inline size_t ink_first_bytes_byte_set_bit_length(ink_first_bytes_byte_se
   return 0;
 }
 
-/**
- * A string after the case folding by a case folding of the IR: the
- * indices of both.
- */
 typedef struct {
   size_t fold_str;
   size_t fold;
@@ -2028,8 +1773,7 @@ typedef struct {
 } ink_first_bytes_byte_set_array_t;
 
 /**
- * The least and the most bytes that a part of a path reads (the most
- * `nil` for no bound).
+ * The most is `nil` for no bound.
  */
 typedef struct {
   size_t min;
@@ -2037,77 +1781,52 @@ typedef struct {
 } ink_lengths_length_t;
 
 /**
- * The least and the most bytes to the beginning of a block: the
- * least `nil` if the matching does not reach it, and the most `nil`
- * for no bound (or if the block does not reach a match).
+ * The least is `nil` if the matching does not reach the block, and
+ * the most `nil` for no bound (or if the block does not reach a
+ * match).
  */
 typedef struct {
   size_t min;
   size_t max;
 } ink_lengths_block_distance_t;
 
-/**
- * An edge between two blocks: the block at its other end, and the
- * bytes read on the way.
- */
 typedef struct {
   size_t block;
   ink_lengths_length_t length;
 } ink_lengths_edge_t;
 
-/**
- * The end of the string that every match ends at: that of `\z`
- * (`:end_string`), that of `\Z` (`:end_string_loose`), or none.
- */
 typedef enum {
   INK_LENGTHS_END_ANCHOR_NONE,
   INK_LENGTHS_END_ANCHOR_END_STRING_LOOSE,
   INK_LENGTHS_END_ANCHOR_END_STRING,
 } ink_lengths_end_anchor_t;
 
-/**
- * A string after the case folding by a case folding of the IR: the
- * indices of both.
- */
 typedef struct {
   size_t fold_str;
   size_t fold;
 } ink_lengths_folded_str_t;
 
 /**
- * A way to read a code of a string after the case folding: a
- * character whose case folding is the `len` codes from it, and its
- * bytes (none where the encoding has no character of the code).
+ * A character whose case folding is the `len` codes from a code of a
+ * string after the case folding, and its bytes (none where the
+ * encoding has no character of the code).
  */
 typedef struct {
   size_t len;
   ink_u8_array_t* bytes;
 } ink_lengths_fold_option_t;
 
-/**
- * A way to read the codes of a string after the case folding from
- * one of them: the number of the codes, and the least and the most
- * bytes that it reads.
- */
 typedef struct {
   size_t len;
   size_t min;
   size_t max;
 } ink_lengths_fold_way_t;
 
-/**
- * An item of the heap of the shortest paths: the bytes to the
- * beginning of a block, and the block.
- */
 typedef struct {
   size_t dist;
   size_t block;
 } ink_lengths_heap_item_t;
 
-/**
- * A node of a depth-first search, and the index of its next
- * successor.
- */
 typedef struct {
   size_t node;
   size_t next;
@@ -2170,9 +1889,8 @@ typedef struct {
 } ink_lengths_length_array_t;
 
 /**
- * The kind of a state while the automaton is made: those of the NFA
- * (`Internal::nfa_op_t`), GOTO, which only goes on to the state
- * `next`, and LOOP_ENTER and LOOP_END (`unfold_loops`).
+ * Those of the NFA, and GOTO, LOOP_ENTER and LOOP_END while the
+ * automaton is made.
  */
 typedef enum {
   INK_AUTOMATON_OP_CODE,
@@ -2195,10 +1913,6 @@ typedef enum {
   INK_AUTOMATON_OP_LOOP_END,
 } ink_automaton_op_t;
 
-/**
- * A state while the automaton is made: its kind, and the argument
- * and the states after it, as the kind takes them.
- */
 typedef struct {
   ink_automaton_op_t op;
   size_t arg;
@@ -2207,9 +1921,8 @@ typedef struct {
 } ink_automaton_state_t;
 
 /**
- * A way to read a part of a string after the case folding: the
- * number of its codes, and the code of a character that folds to
- * them.
+ * A character that folds to the `folded_len` codes of a string after
+ * the case folding.
  */
 typedef struct {
   size_t folded_len;
@@ -2225,9 +1938,6 @@ typedef struct {
   size_t cap;
 } ink_automaton_state_array_t;
 
-/**
- * The states of an automaton, and the state where it begins.
- */
 typedef struct {
   ink_automaton_state_array_t* states;
   size_t root;
@@ -2251,9 +1961,8 @@ typedef struct {
 } ink_alphabet_classes_optional_t;
 
 /**
- * The NFA of a pattern (`to_a`): its states, its start, the start
- * of a search (a lazy loop over the characters before the start),
- * the states of the reverse NFA and its start, and the alphabet.
+ * The start of a search is a lazy loop over the characters before
+ * the start.
  */
 typedef struct {
   ink_alphabet_nfa_state_array_t* states;
@@ -2265,10 +1974,9 @@ typedef struct {
 } ink_automaton_nfa_t;
 
 /**
- * The automata of a shortest match of an absence operator: its flags
- * (`ABSENCE_*`), and the states where the searches begin, the search
- * for the nearest end and the one for where the matches of X that
- * end there begin (`absences`).
+ * The automata of a shortest match of an absence operator: the search
+ * for the nearest end, and the one for where the matches of X that
+ * end there begin.
  */
 typedef struct {
   uint32_t flags;
@@ -2285,11 +1993,6 @@ typedef struct {
   size_t cap;
 } ink_automaton_absence_array_t;
 
-/**
- * The automata of the absence operators (`absences`): those of each
- * shortest match, the states of all of them that read forward and
- * those that read backward, and their alphabet.
- */
 typedef struct {
   ink_automaton_absence_array_t* absences;
   ink_alphabet_nfa_state_array_t* forward_states;
@@ -2298,9 +2001,7 @@ typedef struct {
 } ink_automaton_absences_t;
 
 /**
- * The automata of the contents X of an absence operator: the one
- * that reads in the direction of X, with the lazy loop of the search
- * before it, and the reversed one.
+ * The search reads in the direction of X, with a lazy loop before it.
  */
 typedef struct {
   ink_automaton_rooted_t search;
@@ -2308,13 +2009,10 @@ typedef struct {
 } ink_automaton_absence_automata_t;
 
 /**
- * A context: the iterations of the counted repetitions around a
- * block, the outermost first, each of a repetition after a number
- * of the iterations before it. A context is an index of
- * `@contexts`, 0 for no iteration; the others are the context of
- * the iterations before the last (`parent`), the repetition and
- * the number of the last, and the depth of the repetitions that
- * check their iterations in it (`depth`).
+ * The iterations of the counted repetitions around a block, the
+ * outermost first. A context is an index of `@contexts`, 0 for no
+ * iteration. `depth` is that of the repetitions that check their
+ * iterations in it.
  */
 typedef struct {
   size_t parent;
@@ -2323,17 +2021,11 @@ typedef struct {
   size_t depth;
 } ink_automaton_context_t;
 
-/**
- * A block in a context.
- */
 typedef struct {
   size_t block;
   size_t ctx;
 } ink_automaton_block_key_t;
 
-/**
- * The head of a repetition in a context, after `count` iterations.
- */
 typedef struct {
   size_t repeat;
   size_t ctx;
@@ -2341,8 +2033,7 @@ typedef struct {
 } ink_automaton_head_key_t;
 
 /**
- * The state (a GOTO) of the first state of a block in a context, to
- * be made (`forward`).
+ * A GOTO to the first state of a block in a context, to be made.
  */
 typedef struct {
   size_t at;
@@ -2352,27 +2043,19 @@ typedef struct {
 
 /**
  * A state reached with the least depth of the iterations that began
- * since the last character (nil for none), which has a copy of its
- * own (`unfold_loops`).
+ * since the last character (nil for none).
  */
 typedef struct {
   size_t state;
   size_t fresh;
 } ink_automaton_copy_key_t;
 
-/**
- * A copy of a state to be made: the state, the depth, and the copy.
- */
 typedef struct {
   size_t state;
   size_t fresh;
   size_t at;
 } ink_automaton_pending_copy_t;
 
-/**
- * The states that go to each state (`predecessors`): where those of
- * each state begin, and the states.
- */
 typedef struct {
   ink_usize_array_t* starts;
   ink_usize_array_t* preds;
@@ -2465,9 +2148,6 @@ typedef struct {
   size_t cap;
 } ink_automaton_pending_copy_array_t;
 
-/**
- * The fields of the prefilter (`ink_prefilter_t`), in their order.
- */
 typedef struct {
   uint32_t kind;
   uint32_t str;
@@ -2482,8 +2162,7 @@ typedef struct {
 } ink_prefilter_fields_t;
 
 /**
- * The sets of the bytes that an operation reads (`ByteSets#of`), and
- * whether they are all that it reads.
+ * `all` is whether the sets are all that an operation reads.
  */
 typedef struct {
   ink_first_bytes_byte_set_array_t* sets;
@@ -2491,8 +2170,7 @@ typedef struct {
 } ink_prefilter_known_t;
 
 /**
- * A row of the bytes that every path reads: the sets of the bytes, and
- * the least and the most bytes from the position to it.
+ * `min` and `max` are the bytes from the position to the row.
  */
 typedef struct {
   ink_first_bytes_byte_set_array_t* sets;
@@ -2502,9 +2180,7 @@ typedef struct {
 
 /**
  * A scan that waits for the end of a positive lookahead in its
- * operations (`scan`): the index of the operation after the
- * lookahead, the index where the scan stops, its position, and its
- * row (the sets, and their position).
+ * operations.
  */
 typedef struct {
   size_t resume;
@@ -2542,8 +2218,7 @@ typedef struct {
 } ink_prefilter_rows_frame_array_t;
 
 /**
- * A place where the literals go on: a block, the index of an
- * operation of it, and the bytes read before it.
+ * A place where the literals go on, and the bytes read before it.
  */
 typedef struct {
   size_t block;
@@ -2561,8 +2236,7 @@ typedef struct {
 } ink_prefilter_literals_literal_place_array_t;
 
 /**
- * The kind of a needle: a literal (its sets each of one byte), or
- * sets of bytes.
+ * The sets of a literal are each of one byte.
  */
 typedef enum {
   INK_PREFILTER_READER_NEEDLE_KIND_LITERAL,
@@ -2570,8 +2244,7 @@ typedef enum {
 } ink_prefilter_reader_needle_kind_t;
 
 /**
- * A needle: its kind, the sets of its bytes, and the least and the most
- * bytes (nil for no bound) from the position to it.
+ * `min` and `max` are the bytes from the position to the needle.
  */
 typedef struct {
   ink_prefilter_reader_needle_kind_t kind;
@@ -2580,9 +2253,6 @@ typedef struct {
   size_t max;
 } ink_prefilter_reader_needle_t;
 
-/**
- * The fields of the needle of the prefilter (`needle_fields`).
- */
 typedef struct {
   uint32_t kind;
   uint32_t str;
@@ -2592,19 +2262,12 @@ typedef struct {
   uint32_t max_distance;
 } ink_prefilter_reader_needle_fields_t;
 
-/**
- * What the operations of a block meet first (`meets_first`): the
- * assertion, an operation that reads, or neither of them.
- */
 typedef enum {
   INK_PREFILTER_READER_MEETING_ASSERTION,
   INK_PREFILTER_READER_MEETING_READING,
   INK_PREFILTER_READER_MEETING_NEITHER,
 } ink_prefilter_reader_meeting_t;
 
-/**
- * How every path begins with `.*` (`dot_star`).
- */
 typedef enum {
   INK_PREFILTER_READER_DOT_STAR_NONE,
   INK_PREFILTER_READER_DOT_STAR_ONCE,
@@ -2612,8 +2275,7 @@ typedef enum {
 } ink_prefilter_reader_dot_star_t;
 
 /**
- * A block on a path from the beginning (`dot_star`), and whether `^`
- * is before it.
+ * `line` is whether `^` is before the block.
  */
 typedef struct {
   size_t block;
@@ -2628,10 +2290,6 @@ typedef struct {
   ink_prefilter_reader_needle_t value;
 } ink_prefilter_reader_needle_optional_t;
 
-/**
- * A dependency (`ink_memo_dep_t`): its kind, the index of its
- * repetition, atomic group, group or shortest match, and its radix.
- */
 typedef struct {
   uint32_t kind;
   size_t index;
@@ -2648,8 +2306,7 @@ typedef struct {
 } ink_memo_locations_dep_array_t;
 
 /**
- * A memo location: its dependencies, its lookaround (`nil` out of
- * the lookarounds), and whether its record has the groups set.
+ * `captures` is whether its record has the groups set.
  */
 typedef struct {
   ink_memo_locations_dep_array_t* deps;
@@ -2659,8 +2316,7 @@ typedef struct {
 
 /**
  * The dependency on the number of the iterations that saves the most
- * keys as one on the iterations left: its index in the dependencies,
- * the numbers under the lower bound that it keeps, and its keys.
+ * keys as one on the iterations left.
  */
 typedef struct {
   size_t index;
@@ -2668,10 +2324,6 @@ typedef struct {
   uint64_t keys;
 } ink_memo_locations_count_left_t;
 
-/**
- * Whether the matching from a block cannot fail, as far as
- * `sure_to_match?` knows.
- */
 typedef enum {
   INK_MEMO_LOCATIONS_SURENESS_UNKNOWN,
   INK_MEMO_LOCATIONS_SURENESS_SURE,
@@ -2679,7 +2331,6 @@ typedef enum {
 } ink_memo_locations_sureness_t;
 
 /**
- * A word of a set of the groups (see `add_group`).
  *
  * A set of 64 bits: the bit `i` is the bit `i % 64` of `words[i / 64]`.
  */
@@ -2863,8 +2514,7 @@ typedef struct {
 } ink_usize_to_bool_map_t;
 
 /**
- * The opcodes of the instructions of a program, in the order of
- * tools/lib/engine_insns.rb (those of `ink_opcode_t`).
+ * In the order of `ink_opcode_t`.
  */
 typedef enum {
   INK_LOWERING_OPCODE_MATCH,
@@ -2933,10 +2583,8 @@ typedef enum {
 } ink_lowering_opcode_t;
 
 /**
- * An instruction: its opcode and its three operands (0 for those that
- * it does not have). Its labels are the indices of the units of 8
- * bytes of the instructions, of which one of three operands takes
- * two (see `units`).
+ * The operands that it does not have are 0. Its labels are the
+ * indices of the units of 8 bytes of the instructions.
  */
 typedef struct {
   ink_lowering_opcode_t op;
@@ -2945,18 +2593,11 @@ typedef struct {
   uint32_t c;
 } ink_lowering_insn_t;
 
-/**
- * Where a label is: at the beginning of a block, or of a stub (see
- * `emit_stubs`).
- */
 typedef enum {
   INK_LOWERING_LABEL_KIND_BLOCK,
   INK_LOWERING_LABEL_KIND_STUB,
 } ink_lowering_label_kind_t;
 
-/**
- * A label: the beginning of the block or of the stub `index`.
- */
 typedef struct {
   ink_lowering_label_kind_t kind;
   size_t index;
@@ -2964,7 +2605,7 @@ typedef struct {
 
 /**
  * An operand of an instruction that is a label, fixed when the label
- * is placed: the instruction, the operand (1 to 3), and the label.
+ * is placed.
  */
 typedef struct {
   size_t insn;
@@ -2973,9 +2614,7 @@ typedef struct {
 } ink_lowering_fixup_t;
 
 /**
- * A stub of a choice: the block of the choice, its branches, those of
- * `targets` from `from`, and the first bytes of the branches of
- * `targets` from each one to the last (see `rest_bytes`).
+ * A stub of the choice of the branches of `targets` from `from`.
  */
 typedef struct {
   size_t block;
@@ -2984,10 +2623,6 @@ typedef struct {
   ink_first_bytes_byte_set_array_t* rest;
 } ink_lowering_stub_t;
 
-/**
- * A greedy loop of a character (see `char_loops`): the instruction of
- * its head and its operand, its iteration, and its exit.
- */
 typedef struct {
   ink_lowering_opcode_t op;
   size_t operand;
@@ -2996,8 +2631,7 @@ typedef struct {
 } ink_lowering_char_loop_t;
 
 /**
- * A memo location laid out and memoized: its instruction (the index
- * in `insns`), and its block.
+ * A memo location laid out and memoized.
  */
 typedef struct {
   size_t insn;
@@ -3005,11 +2639,7 @@ typedef struct {
 } ink_lowering_memoized_t;
 
 /**
- * A memo location of the program (`ink_memo_location_t`), which its
- * instruction has as its operand `memo`: its first dependency, the
- * number of its dependencies, the label of the end of its lookaround
- * (`nil` out of the lookarounds), and whether its record has the
- * groups set.
+ * `captures` is whether its record has the groups set.
  */
 typedef struct {
   size_t dep_begin;
@@ -3027,12 +2657,6 @@ typedef struct {
   size_t cap;
 } ink_lowering_memo_location_array_t;
 
-/**
- * The memo locations of the program, their dependencies in a row (a
- * list of them once for the locations that have it), and whether the
- * program is memoized so that `linear_time?` is true (see
- * `memoization`).
- */
 typedef struct {
   ink_lowering_memo_location_array_t* locations;
   ink_memo_locations_dep_array_t* deps;
@@ -3130,25 +2754,17 @@ typedef struct {
  * The settings of a compilation.
  */
 typedef struct {
-  // Whether the program is made with the optimizations (without them,
-  // each choice is pushed, and the heads of the loops are before their
-  // bodies).
+  // Without the optimizations, each choice is pushed, and the heads of
+  // the loops are before their bodies.
   bool optimize;
-  // The limit of the size of the NFA, in bytes (`max_nfa_size` of
-  // `nk_pattern_limits_t`, which the parser keeps).
+  // In bytes.
   size_t max_nfa_size;
   // The most keys of the memo locations for each position of a program
-  // memoized so that `linear_time?` is true
-  // (`Lowering::DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR` by default).
-  uint64_t max_linear_memo_keys_per_char;
-  // Whether the pattern is `(**no_backtrack)`: the program must have an
-  // NFA.
-  bool no_backtrack;
-  // Whether the pattern is `(**must_be_memoizable)`: the program must be
   // memoized so that `linear_time?` is true.
+  uint64_t max_linear_memo_keys_per_char;
+  bool no_backtrack;
   bool must_be_memoizable;
-  // The length of the pattern in bytes, the span of an error of the
-  // execution settings.
+  // The span of an error of the execution settings.
   size_t pattern_length;
 } ink_pipeline_settings_t;
 
@@ -3169,53 +2785,34 @@ typedef struct {
 } ink_automaton_absences_optional_t;
 
 /**
- * The program lowered of the IR (`lower`): the parts of which the
- * program is made, and nothing else of the stage (the IR, the Lowering
- * and the passes are not in it, and are freed with the arena of the
- * stage in C).
+ * The parts of which the program is made, and nothing else of the stage.
  */
 typedef struct {
-  // The instructions of the program (`Lowering#insns`), and their units
-  // of 8 bytes (`Lowering#num_units`).
   ink_lowering_insn_array_t* insns;
+  // The units of 8 bytes of the instructions.
   size_t num_units;
-  // The tables of the IR that the program has, with the strings and the
-  // sets that the lowering, the prefilter and the automata add to them:
-  // the strings (`IR#strs`), the strings of the codes after the case
-  // folding (`IR#fold_strs`), the case foldings (`IR#folds`), the sets
-  // (`IR#sets`), the lists of the numbers of groups (`IR#group_lists`)
-  // and the repetitions (`IR#repeats`).
+  // The tables of the IR, with the strings and the sets that the
+  // lowering, the prefilter and the automata add to them.
   ink_u8_array_array_t* strs;
   ink_u32_array_array_t* fold_strs;
   ink_ir_fold_array_t* folds;
   ink_range_array_array_t* sets;
   ink_u32_array_array_t* group_lists;
   ink_ir_repetition_array_t* repeats;
-  // The label of the exit of each repetition (`Lowering#repeat_exits`).
   ink_usize_array_t* repeat_exits;
-  // The numbers of the atomic groups, of the lookarounds, of the
-  // shortest matches of the absence operators and of the groups of the
-  // IR (`IR#num_atomics`, ...).
   size_t num_atomics;
   size_t num_looks;
   size_t num_shortest_matches;
   uint32_t num_captures;
-  // The memo locations of the program (`Lowering#memoization`).
   ink_lowering_memoization_t memo;
   // Whether a memo location is in a lookbehind, where the matching may
-  // reach it before the position where it began
-  // (`MemoLocations#backward?`).
+  // reach it before the position where it began.
   bool memo_backward;
-  // The prefilter (`Prefilter.of`, or `Prefilter.none` without the
-  // optimizations).
   ink_prefilter_fields_t prefilter;
-  // The NFA of the program (`Automaton#to_a`), or nil.
   ink_automaton_nfa_optional_t nfa;
   // Whether the program has no NFA because it would be larger than its
-  // limit (`Automaton#too_large?`).
+  // limit.
   bool nfa_too_large;
-  // The automata of the absence operators (`Automaton#absences`), nil for
-  // a pattern without them.
   ink_automaton_absences_optional_t absences;
 } ink_pipeline_lowered_t;
 
@@ -3485,9 +3082,8 @@ typedef struct {
 } ink_memo_locations_dep_array_to_usize_map_t;
 
 /**
- * The case folding of the encoding a pattern is compiled for, by a case
- * folding (`C::case_fold_t`) and the charset of a mode, with the tables
- * made from it kept for the next nodes.
+ * The case folding of the encoding a pattern is compiled for, with the
+ * tables made from it kept for the next nodes.
  */
 typedef struct {
   const nk_encoding_t* enc;
@@ -3497,56 +3093,37 @@ typedef struct {
 } ink_case_folds_t;
 
 /**
- * The names written in a pattern: the properties of `\p{...}` and the
- * characters of `\N{...}`. The parser leaves them as they are written;
- * the compiler resolves them by the charset of the place, in the encoding
- * it compiles for (`Naraku::Internal.lookup_prop_name` and
- * `.lookup_char_name`), and gives their errors at the names. It is
- * translated to C (kikyo/README.md).
+ * The names of `\p{...}` and `\N{...}`, which the parser leaves as written
+ * and the compiler resolves in the encoding it compiles for.
  */
 typedef struct {
   const nk_encoding_t* enc;
 } ink_names_t;
 
 /**
- * The tree of the parser (`Naraku::ParseResult#tree`), flattened for the
- * parts of the compiler translated to C (kikyo/README.md): its nodes in
- * pre-order, walked by their indices. The children of a node follow it,
- * each after the descendants of the one before, up to `subtree_end`: the
- * child of a quantifier, a group or a lookaround, the two branches of a
- * conditional (the second one if it is written), and the children of a
- * concatenation and of an alternation.
+ * The tree of the parser, flattened: its nodes in pre-order, walked by
+ * their indices. The children of a node follow it, each after the
+ * descendants of the one before, up to `subtree_end`.
  *
  * The expressions of the character classes are flattened too, in an
- * array of their own (`exprs`), each in pre-order as the nodes are: the
- * children of an operation, a string of its characters (the codes and the
- * names), and a range of its two ends (a code, or the name of `\N{...}`).
- * A node that reads one character of a set has the index of its
- * expression: that of a class, or, for a character type and a property out
- * of a class, the item of its own; and so has a name of a character out of
- * a class (`\N{...}`), whose item has the name.
+ * array of their own (`exprs`), each in pre-order. A character type, a
+ * property and a name of a character out of a class have an item of
+ * their own there.
  *
- * `Tree.of` flattens the tree of the parser as the Ruby has it
- * (`Naraku::Node`), and the C flattens the tree of the parser of C
- * (`nk_node_t`, `ink_tree_of` of src/compiler/tree_of.c) into the same
- * nodes.
+ * `Tree.of` flattens the tree of the parser of Ruby, and `ink_tree_of`
+ * in C that of C, into the same nodes.
  */
 typedef struct {
-  // The nodes, in pre-order: the root is the first.
   ink_tree_node_array_t* nodes;
-  // The expressions of the character classes, each in pre-order.
   ink_tree_class_expr_array_t* exprs;
   // The index of the node of each group by its number: the root for 0,
-  // and the captures (`nodes.size` for a number of no capture).
+  // and `nodes.size` for a number of no capture.
   ink_usize_array_t* groups;
 } ink_tree_t;
 
 /**
- * The sets of characters of the nodes that read one character (character
- * types, properties, character classes), as code ranges
- * (`CodeRanges`) in the encoding the pattern is compiled for. It reads
- * the nodes and the expressions of the classes of the tree (`Tree`), and
- * is translated to C (kikyo/README.md).
+ * The sets of characters of the nodes that read one character, as code
+ * ranges in the encoding the pattern is compiled for.
  */
 typedef struct {
   const nk_encoding_t* enc;
@@ -3558,27 +3135,17 @@ typedef struct {
 
 /**
  * A set of characters and sequences of characters under `(*class_sets)`:
- * a character class, or a property (`\p{...}`, `\P{...}`, also of
- * strings, as `\p{RGI_Emoji}`) out of a class.
+ * a character class, or a property out of a class.
  *
  * Under `i`, each item is closed by the case folding before the set
- * operations: an item has every character and every sequence whose case
- * folding is the case folding of one of its members, the items defined as
- * ASCII as the others. The sets are then sets of the case foldings (the
- * keys), and the operations work on the keys. Without `i`, the key of a
- * character or a sequence is itself.
+ * operations, the items defined as ASCII as the others. The sets are then
+ * sets of the case foldings (the keys), and the operations work on the
+ * keys. Without `i`, the key of a character or a sequence is itself.
  *
- * The set reads a character (`singles`), a sequence of two or more
- * characters, or the empty string (`\q{}` under `(*string_escapes)`),
- * whose key is one of `sequences`. A complement of a set that may have a
- * sequence, or the empty string, is an error of the pattern, at the span
- * of the complement.
- *
- * The set is made from the parts of its expression, which `Reader` reads
- * from the tree; both are translated to C (kikyo/README.md).
+ * A complement of a set that may have a sequence, or the empty string, is
+ * an error of the pattern.
  */
 typedef struct {
-  // The characters the set reads, as code ranges.
   ink_range_array_t* singles;
   // The keys of two codes or more of the sequences the set reads, the
   // longer first, then the key of the empty string (no codes) if the set
@@ -3595,20 +3162,15 @@ typedef struct {
 } ink_class_set_t;
 
 /**
- * The parts of a set as the parser writes it: the expression (in
- * pre-order), the keys and the case folding. It reads a node of the tree
- * and its expression (`Tree`), and takes the names and the case foldings
- * from the encoding.
+ * The parts of a set read from a node of the tree.
  */
 typedef struct {
-  // The nodes of the expression, in pre-order.
   ink_class_set_node_array_t* nodes;
   // The keys of the strings, and of the sequences under the full case
   // folding.
   ink_class_set_key_array_t* keys;
-  // The classes of the case folding under `i` (none otherwise).
+  // None without `i`.
   ink_u32_array_array_t* fold_classes;
-  // Whether the set is under `i`.
   bool ignore_case;
   ink_tree_t* tree;
   ink_names_t* names;
@@ -3622,9 +3184,7 @@ typedef struct {
 
 /**
  * Whether a node may match the empty string, taking every way the
- * matching may go (an assertion, `\K` and `(?~X)` may, and a class whose
- * set has the empty string; a back reference and a call may if the group
- * may). It is translated to C (kikyo/README.md).
+ * matching may go.
  */
 typedef struct {
   ink_tree_t* tree;
@@ -3633,20 +3193,12 @@ typedef struct {
 } ink_nullable_t;
 
 /**
- * The calls that the builder expands in place: those that do not recurse
- * (the group they call never reaches them again by calls). The expansion
- * of a call reads the group where the call is, in its direction, as its
- * subroutine would: its captures stay after it, and its options are those
- * where the group is written. So the memo locations in it have the
- * dependencies on the structures around the call, and the automaton
- * reads it as the rest of the pattern.
+ * The calls that the builder expands in place: those that do not recurse.
+ * The expansion reads the group as its subroutine would: its captures stay
+ * after it, and its options are those where the group is written.
  *
- * The calls are expanded only where the depth of the calls does not
- * matter: in a pattern without the back references and the conditions
- * with a level, which read the groups at a depth. They are not expanded
- * either if the expansion would add more than `MAX_ADDED_NODES` nodes.
- *
- * It is translated to C (kikyo/README.md).
+ * The calls are expanded only in a pattern without the back references and
+ * the conditions with a level, which read the groups at a depth of calls.
  */
 typedef struct {
   ink_tree_t* tree;
@@ -3654,34 +3206,16 @@ typedef struct {
 
 /**
  * Finds a recursion at the same position: the matching may enter a group
- * (or the whole pattern) again, at the same position and in the same
- * direction, by following calls. The matching would never end. Such a
- * pattern is an error, at a call of the recursion.
+ * again, at the same position and in the same direction, by following
+ * calls, and would never end. Such a pattern is an error, at a call of the
+ * recursion. It is judged on the tree, taking every way the matching may
+ * go.
  *
- * It is judged on the tree, not on a string, taking every way the
- * matching may go:
- *
- * - each branch of an alternation and of a conditional may be taken, and
- *   every assertion may hold;
- * - the contents of a quantifier are read unless its upper bound is 0;
- * - an element may read nothing if it can match the empty string: an
- *   assertion, `\K`, `(?~X)`, a quantifier of the lower bound 0, a back
- *   reference to a group that may read nothing, a call of such a group;
- * - the contents of a lookahead are read forward, and those of a
- *   lookbehind backward, from the current position; the contents of
- *   `(?~X)` are read in the direction of the absence, from the current
- *   position or after it;
- * - reading backward, the elements of a sequence are read from the last;
- * - after a lookaround, the position is back where it was.
- *
- * A way of calls back to a group and a direction (the ones the matching
- * may enter) comes back to the same position if it may read nothing. It
- * may also if it may read both forward and backward, as how many
- * characters it reads is not estimated. Reading in one direction only,
- * the recursion goes on only while characters are read, and ends.
- *
- * The groups and the directions are told by their keys (`key_of`). It is
- * translated to C (kikyo/README.md).
+ * A way of calls back to a group and a direction comes back to the same
+ * position if it may read nothing. It may also if it may read both
+ * forward and backward, as how many characters it reads is not estimated.
+ * Reading in one direction only, the recursion goes on only while
+ * characters are read, and ends.
  */
 typedef struct {
   ink_tree_t* tree;
@@ -3690,10 +3224,7 @@ typedef struct {
 } ink_recursion_at_same_position_t;
 
 /**
- * The rewrites of the tree (`Tree`) that the builder (`Builder`) makes
- * with the optimizations: the nodes that read one character as sets, the
- * lookaheads of a byte, and the repetitions of repetitions. It is
- * translated to C (kikyo/README.md).
+ * The rewrites of the tree that the builder makes with the optimizations.
  */
 typedef struct {
   ink_tree_t* tree;
@@ -3706,40 +3237,26 @@ typedef struct {
  * The intermediate representation of a pattern compiled for an encoding:
  * blocks of operations, which keep the concatenations, joined by their
  * terminators. A block runs its operations in order (each may fail),
- * then its terminator moves to other blocks.
+ * then its terminator moves to other blocks. The parts are in arrays, and
+ * refer to each other by their indices.
  *
- * The parts are in arrays, and refer to each other by their indices.
+ * The `kind` of an operation but `Assert` is also the name of its
+ * instruction. `atomic` and `shortest_match` are the indices of their
+ * registers.
  *
- * The operations and the terminators are values of a class for each
- * kind (below), with named fields. `kind` is the kind as a Symbol, which
- * `dump` writes before the fields in their order; that of an operation
- * but `Assert` is also the name of its instruction
- * (tools/lib/engine_insns.rb). A field of an index is that of an array of the
- * IR: `str` and `table` of `strs`, `fold_str` of `fold_strs`, `fold` of
- * `folds`, `set` of `sets`, `groups` of `group_lists`, `repeat` of
- * `repeats`, `look` of `looks`, and the blocks of `blocks`; `atomic` and
- * `shortest_match` are the indices of their registers. `mode` is a charset
- * mode as the value of the C API, and `group` the number of a group.
+ * The regions are the nesting of the structures of the pattern, for the
+ * analyses.
  *
- * Regions: the nesting of the structures of the pattern (`kind`, a value
- * of a class for each kind of structure with its data, the region that
- * encloses it, and the block where it begins), for the analyses. The
- * terminator of a block is in the region of the block (`region`): the
- * region where it was set.
- *
- * It is translated to C (kikyo/README.md), but `dump`.
+ * `dump` is not translated to C.
  */
 typedef struct {
   ink_ir_block_array_t* blocks;
   ink_ir_region_array_t* regions;
-  // The strings, of bytes (the same strings are one).
   ink_u8_array_array_t* strs;
-  // The strings of the codes after the case folding.
   ink_u32_array_array_t* fold_strs;
   ink_ir_fold_array_t* folds;
-  // The sets, of code ranges.
   ink_range_array_array_t* sets;
-  // The lists of the numbers of groups (of the back references).
+  // The lists of the numbers of groups of the back references.
   ink_u32_array_array_t* group_lists;
   ink_ir_repetition_array_t* repeats;
   // Whether the contents of each repetition may set a group.
@@ -3750,7 +3267,6 @@ typedef struct {
   size_t num_looks;
   size_t num_shortest_matches;
   uint32_t num_captures;
-  // The region where the terminators are set (`nil` out of the regions).
   size_t current_region;
   ink_u8_array_to_usize_map_t* str_index;
   ink_u32_array_to_usize_map_t* fold_str_index;
@@ -3760,19 +3276,15 @@ typedef struct {
 } ink_ir_t;
 
 /**
- * Makes the IR of a tree (`Tree`) for an encoding: the settings of each
- * node applied, the names resolved, and the nodes that read one character
- * made sets of characters. It is translated to C (kikyo/README.md).
+ * Makes the IR of a tree for an encoding.
  *
- * The build takes the tasks on a stack (`@tasks`) in turn: a task builds
- * a node, or does a step before or after the nodes in it, so that the
- * depth of the tree takes no depth of calls. A task adds to the block
- * where the matching is (`@block`), and may move it: after the tasks of a
- * node, `@block` is the block where the matching goes on after the node.
+ * The build takes the tasks on a stack (`@tasks`) in turn, so that the
+ * depth of the tree takes no depth of calls. After the tasks of a node,
+ * `@block` is the block where the matching goes on after the node.
  *
- * The nodes are read in the direction `@dir`: `:forward`, or `:backward`
- * in a lookbehind, where a node reads the string that ends at the current
- * position, and a concatenation reads its last part first.
+ * In a lookbehind, `@dir` is `:backward`: a node reads the string that
+ * ends at the current position, and a concatenation reads its last part
+ * first.
  */
 typedef struct {
   ink_tree_t* tree;
@@ -3803,34 +3315,18 @@ typedef struct {
 } ink_builder_t;
 
 /**
- * The bytes from which the matching from each block may succeed: for each
- * block, the bytes at the position where the matching enters it from which
- * it may succeed, and whether it may at the end of the string, as the bits
- * of an integer (bit 256 for the end of the string). It is a backward
- * analysis of the flow of the blocks, to the least fixed point. The sets
- * are larger than the true ones: from a byte out of the set of a block, the
- * matching from it fails.
+ * The bytes from which the matching from each block may succeed, and
+ * whether it may at the end of the string: a backward analysis of the flow
+ * of the blocks, to the least fixed point. The sets may be larger than the
+ * true ones, but from a byte out of the set of a block, the matching from
+ * it fails.
  *
  * The matching from a block in an atomic group or a lookaround succeeds
- * where it reaches its end: the atomic group takes the first way its
- * contents reach the end, whatever the matching after it does, and so
- * does a lookaround.
+ * where it reaches its end, as the atomic group takes the first way its
+ * contents reach the end whatever the matching after it does.
  *
- * An operation that reads a character forward makes the set the first
- * bytes of the characters it may read (for a string under `i`, those of
- * the characters whose case foldings begin its case folding). One that
- * reads backward, a back reference, and the ends of the structures where
- * the matching succeeds (`match`, the end of an atomic group, of a
- * positive lookaround, of a subroutine, of the contents of a negative
- * lookaround and of a shortest match) make it all the bytes and the end;
- * the other operations let the set after them through. Before a positive
- * lookahead, the set is those of its contents and of the matching after
- * it, both (it moves back to the position); before a lookbehind, the set
- * after it. The sets are not those of the position in the contents of a
- * lookbehind, nor in a subroutine read backward, where the matching moves
- * backward.
- *
- * It is translated to C (kikyo/README.md).
+ * The sets are not those of the position in the contents of a lookbehind,
+ * nor in a subroutine read backward, where the matching moves backward.
  */
 typedef struct {
   ink_ir_t* ir;
@@ -3846,25 +3342,13 @@ typedef struct {
 
 /**
  * The lengths of the paths of a pattern, in bytes read forward from where
- * the matching is tried: to the beginning of each block (`distance`), and
- * to a match (`min`, and `max`, nil for no bound); whether every match
- * ends at the end of the string (`end_anchor`: `:end_string` for `\z`,
- * `:end_string_loose` for `\Z`, or `:none`); and the blocks that every
- * path to a match goes through (`required_blocks`).
+ * the matching is tried; whether every match ends at the end of the
+ * string; and the blocks that every path to a match goes through.
  *
- * The paths are those of the blocks from the beginning of the pattern.
- * The contents of the lookarounds read nothing (the matching goes back to
- * the position after them), and a negative lookaround goes on after it,
- * as the shortest match of an absence operator does. A call and a back
- * reference read from none to any bytes. The least of a block is that of
- * the shortest path to it, which may read fewer bytes than any matching
- * (a repetition may be left before its least number of iterations); the
- * most is that of the longest one, and none if a path to it goes through
- * a loop. The end is that of the assertions out of the lookarounds that
- * every path has (the matching after `\z` reads nothing: if it reads, it
- * fails).
- *
- * It is translated to C (kikyo/README.md).
+ * The contents of the lookarounds read nothing. The least of a block may
+ * be fewer bytes than any matching reads, as a repetition may be left
+ * before its least number of iterations; the most is none if a path to it
+ * goes through a loop.
  */
 typedef struct {
   size_t min;
@@ -3885,30 +3369,20 @@ typedef struct {
 } ink_lengths_t;
 
 /**
- * The NFA of a pattern for the matchings that do not backtrack (see
- * `ink_nfa_t` of naraku/internal/engine.h), made from the IR, and its
- * reverse NFA.
+ * The NFA of a pattern for the matchings that do not backtrack, made from
+ * the IR, and its reverse NFA.
  *
  * A counted repetition is expanded: the iterations under the lower bound
  * are copies of the contents, and each iteration after them is a choice of
  * it and the exit, up to the upper bound; without one, the iterations
  * after the lower bound are a loop over one copy. An optional iteration of
  * a repetition that checks whether its iterations are empty is entered by
- * LOOP_ENTER and ended by LOOP_END, at the depth of the repetitions that
- * check theirs around it. Then each state is copied for the least depth of
- * the iterations that began since the last character (those of the depths
- * from it up to the state did; `unfold_loops`): LOOP_END after an
- * iteration that began since then (an empty one) goes to the exit, and
- * after another to the head, as REPEAT_END does.
+ * LOOP_ENTER and ended by LOOP_END, which `unfold_loops` removes so that
+ * an empty iteration goes to the exit, as REPEAT_END does.
  *
- * The IR of a pattern with a construction that the NFA does not have (see
- * `ink_nfa_t`; also a repetition whose contents may set a group and match
- * the empty string, whose check compares the groups) has none, nor the
- * IR of a pattern whose NFA would be larger than its limit (the states
- * that are made, at most `max_states`: `max_nfa_size` of
- * `nk_pattern_limits_t` by the size of a state).
- *
- * It is translated to C (kikyo/README.md).
+ * A pattern has no NFA if it has a construction that the NFA does not have
+ * (also a repetition whose check of the empty iterations compares the
+ * groups), or if the NFA would be larger than its limit.
  */
 typedef struct {
   ink_ir_t* ir;
@@ -3931,10 +3405,6 @@ typedef struct {
   size_t visit;
 } ink_automaton_t;
 
-/**
- * The sets of the bytes that the operations of the IR read, where they
- * are known.
- */
 typedef struct {
   ink_ir_t* ir;
   const nk_encoding_t* enc;
@@ -3942,7 +3412,7 @@ typedef struct {
 } ink_prefilter_byte_sets_t;
 
 /**
- * The rows of the bytes that every path reads (`of`).
+ * The rows of the bytes that every path reads.
  */
 typedef struct {
   ink_ir_t* ir;
@@ -3959,9 +3429,6 @@ typedef struct {
   size_t scans;
 } ink_prefilter_rows_t;
 
-/**
- * The literals that every match begins with (`find`).
- */
 typedef struct {
   ink_ir_t* ir;
   ink_prefilter_byte_sets_t* byte_sets;
@@ -3986,195 +3453,62 @@ typedef struct {
 } ink_prefilter_reader_t;
 
 /**
- * The memo locations of the IR: the places where the ways of the
- * matching meet, with their dependencies (`ink_memo_dep_t`): the
- * information that the keys of a location, besides the location and the
- * position, or their records, depend on. The matching from a location
- * depends on nothing else, so that a matching that reaches a key again
- * fails there, as it did the first time.
+ * The memo locations of the IR, with their dependencies: what the keys of
+ * a location, besides the location and the position, or their records,
+ * depend on. The matching from a location depends on nothing else, so
+ * that a matching that reaches a key again fails there, as it did the
+ * first time.
  *
  * A location is at the beginning of a block that the matching may reach
- * in more than one way (a merge): the join of an alternation or of a
- * condition, the head of a loop (entered, and gone back to after each
- * iteration), the block after a call (where each return goes). Two ways
- * of the matching that reach a block at the same position meet there,
- * with the same key if their dependencies have the same values. Any
- * other block has one way in: the matching from a key goes through it at
- * most once before it reaches the next locations, and every loop passes
- * through its head. So a matching that does not go on from a key it
- * reached before takes a time bounded by the keys of the positions times
- * the blocks.
+ * in more than one way (a merge). Any other block has one way in, and
+ * every loop passes through its head, so a matching that does not go on
+ * from a key it reached before takes a time bounded by the keys of the
+ * positions times the blocks. A merge from which the matching cannot fail
+ * is not a location.
  *
- * The exit of a counted repetition is a merge if the end of an iteration
- * goes to it (an iteration that ends where it began ends a repetition
- * that checks its iterations for emptiness), or if the head goes to it
- * with more than one number of the iterations (up to an upper bound above
- * the lower one), which the keys after it do not depend on. Otherwise the
- * head goes to it from each of its own keys once: without an upper bound,
- * those do not depend on the number. The number taken as `radix - 1` from
- * there grows at the end of an iteration, which goes to the head, a
- * merge. The head is a location between the lower and the upper bound
- * (the instruction of the head visits the memo table then): below the
- * lower bound, the matching reaches it from the end of the iteration
- * before (or from the beginning) alone, with one more iteration each
- * time, and at the upper bound it goes to the exit. So the head of a
- * repetition whose bounds are the same is not a location.
+ * The exit of a counted repetition is a merge only if the end of an
+ * iteration goes to it, or if the head goes to it with more than one
+ * number of the iterations. The head is a location only between the lower
+ * and the upper bound.
  *
- * A merge from which the matching cannot fail (its operations never
- * fail, and it goes to the match without a choice) is not a location:
- * the matching reaches it once. A merge that only goes to another block
- * has its location at the beginning of the block where the matching goes
- * on (`IR#through`), with nothing in between.
+ * A block that the matching may reach with the same key from two keys of
+ * the location before it is not a location either (after a read, no
+ * iteration around it began at the position; the reads of `\X` from two
+ * positions may end at the same one): it is reached at most as many times
+ * as that location has keys.
  *
- * The matching may also reach a block that is not a merge with the same
- * key from two keys of the location before it: after a read, no
- * iteration around it began at the position, whether one did before it or
- * not (`EMPTY`), and the reads of a grapheme cluster (`\X`) from two
- * positions in it end at the same one, as those of a back reference may
- * (with which `linear_time?` is false). Such a block is not a location:
- * the matching reaches each key of the location before it once, and from
- * each, goes through the block at most once, so it reaches the block at
- * most as many times as that location has keys.
+ * The keys depend on the repetitions whose ends the matching from the
+ * location reaches: the number of the iterations, and whether the current
+ * iteration began at the position. At a location whose records are only
+ * failures, the dependency on the number of one repetition with an upper
+ * bound is on the iterations left (`REMAINING`): from the lower bound on,
+ * the matching fails with fewer iterations left if it fails with more, so
+ * these numbers are one key whose record is the most iterations left.
  *
- * The dependencies of a location are those where its block begins (it
- * may begin in an atomic group or a lookaround that its operations
- * leave). The keys depend on the repetitions whose ends the matching from
- * the location reaches: those around it (in its lookaround, if any), and
- * the one it is the head of.
- *
- * - The number of the iterations, if the repetition has a lower or an
- *   upper bound: below the upper bound (the matching is in an iteration,
- *   or at the head before one), or up to the lower one without an upper
- *   bound (more iterations are as many as it; at the head, there are
- *   always as many, and the keys do not depend on the number).
- *
- *   At a location whose records are only failures (out of the atomic
- *   groups and the lookarounds, without groups), the dependency on the
- *   number of one repetition with an upper bound, the one that saves the
- *   most keys, is on the number of the iterations left (`REMAINING`).
- *   Under the lower bound, each number stays a key. From the lower bound
- *   on, the matching from the location fails with fewer iterations left if
- *   it fails with more: the ways it may go with fewer are among those with
- *   more, as the repetition may end after each iteration from there. So
- *   these numbers are one key, whose record is the most iterations left
- *   with which the matching failed (in the bits of the upper bound minus
- *   the lower bound). At the head of the repetition, the number is never
- *   under the lower bound.
- * - If the repetition checks its iterations for emptiness: whether the
- *   current iteration began at the position (the check reads it), around
- *   the location. If the contents may set a group, the check also reads
- *   the groups when the iterations began: the location is not memoized
- *   while the iteration (or, at its head, the previous one) began at the
- *   position.
- * - The values of the groups that the back references after the location
- *   read (where a group is entered, when it is not set: the value it gets
- *   at its end).
- * - Whether each group that the conditions (without a level) after the
- *   location test is set (`GROUP_SET`), if the keys do not depend on its
- *   value: a condition reads only that, and a group is set at a condition
- *   as it was at the location unless the matching from the location
- *   entered it, which then tells whether it is. A bit for each group, not
- *   one for the groups of a name that a condition tests together: in one
- *   of them, entered (not set), the condition tests whether the others
- *   are, which a bit of all of them does not tell.
- *
- * The keys also depend on the groups that the checks of the empty
- * iterations after the location may compare: those that an iteration may
- * set, of each repetition that checks its iterations for emptiness and may
- * set a group, whose end the matching from the location may reach (around
- * the location or after it). An iteration that ends where it began goes on
- * to the next one if it changed a group from its value when the iterations
- * at the position, one after another, began; and the first of them may
- * begin after the location with the values of the groups at the location:
- * the first iteration of a repetition after it, or the next iteration of
- * one around it.
- *
- * - A group set only out of the lookarounds and the subroutines, where the
- *   matching moves forward in the frame of the depth 0, ends at the
- *   position or before it if it is set, and begins there or before it if
- *   it is entered (its value at its end), while an empty iteration after
- *   the location sets it to the empty range where the iteration is, at
- *   the position or after it. So the values are the same only where the
- *   iteration is at the position, and the group is empty there: the keys
- *   depend on whether it is (`GROUP_EMPTY`).
- * - The keys depend on the value of another group (set in a lookaround,
- *   which may have set it ahead of the position, or in a subroutine), as
- *   on that of a group that a back reference reads.
- *
- * The value of a group that the matching has entered at the depth of the
- * calls of the location, and not left, is that of the group not set (where
- * it was entered), unless a call in the group set it at a deeper depth
- * (the group is in a subroutine): then its value is the one that the call
- * gave it, and the matching from the location reads that, and at the end
- * of the group, where it was entered at the depth of the location, which
- * the value does not tell. So the keys of a location in a group in a
- * subroutine (entered at the depth of the location, whose end the
- * matching from the location may reach, in its lookaround, if any) whose
- * value they depend on also depend on where it was entered
- * (`GROUP_ENTERED`). The registers of the deeper depths are set by the
- * calls from the location before they are read: a call enters each group
- * that it leaves, and begins each repetition, atomic group and lookaround
- * that it ends.
+ * The keys also depend on the values of the groups that the back
+ * references after the location read, on whether the groups that the
+ * conditions test are set (`GROUP_SET`), and on the groups that the checks
+ * of the empty iterations may compare. A group set only forward at the
+ * depth 0 compares equal only where it is empty at the position, so the
+ * keys depend only on that (`GROUP_EMPTY`). The keys of a group entered at
+ * the depth of the location, which a call may have set deeper, also
+ * depend on where it was entered (`GROUP_ENTERED`).
  *
  * In an atomic group or a lookaround, the matching from a location may go
- * to the end of the atomic group, or of the lookaround, and the record
- * tells which (`ink_memo_location_t`): the records also depend on the
- * atomic groups around the location, in its lookaround, if any (from the
- * outermost), and the location has the lookaround, and whether the record
- * also has the groups that the matching from the location set (in a
- * positive lookaround whose contents may set a group): their ranges at the
- * end of the lookaround, but for a group set last at its end at the depth
- * of the location, entered there before the location, where it was
- * entered at the location instead of its start (its end, backward), even
- * if a call set the group in between (see `ink_memo_settle`). The other
- * registers that the matching from the location sets, at its depth in the
- * lookaround and deeper, are set again before the matching after the
- * lookaround reads them.
+ * to its end, and the record tells which; the records also depend on the
+ * atomic groups around the location.
  *
- * No location is memoized in the shortest match of an absence operator
- * `(?~X)` (in X, or in the loop that reads X from each position in turn,
- * also in a lookaround or another structure there): the matching there
- * records the nearest end of a match of X in the registers of the shortest
- * match, which are not in the trail, and cuts the choices of the shortest
- * match where X matches the empty string. The matching from a location
- * before the shortest match goes through it all, and fails back to the
- * ranges with the registers as at its beginning, but those of the shortest
- * match: the nearest end, which depends on the position and the groups
- * that X reads (as those of a back reference, the keys of the location
- * depend on their values), and the others, which it sets before they are
- * read. The ranges are a loop of a character whose iterations stay nearer
- * than the nearest end (by the distances from where the shortest match
- * began, on the side of the matching: nearer is before it, or after it
- * backward), the only register of the shortest match that the matching
- * from the head of the loop reads before it begins the shortest match
- * again: the keys of the head also depend on the nearest end
- * (`NEAREST_END`, a value of the key, as those of a group). Where the
- * matching finds the nearest end does not change it, nor these keys.
- *
- * A location is not memoized in a subroutine (of a call that is not
- * expanded, see `InlinedCalls`; a subroutine calls those of the larger
- * groups in it that such calls call, see `Builder#build_call`, and no
- * call reaches a block out of the subroutines) out of the lookarounds in
- * it: the matching from it returns to the caller, whose frame and place
- * the keys do not tell. In a lookaround in a subroutine, the matching
- * from a location ends at the end of the lookaround, before the
- * subroutine returns, and reads the registers of the frame of the call as
- * the matching at the top level reads its own: the location is memoized
- * there, as in a lookaround whose contents make calls. A location is not
- * memoized in a pattern that reads the groups at a depth of the calls (a
- * back reference or a condition with a level), which the keys do not
- * tell; nor if its keys depend on the values of more than
- * `MAX_GROUPS_OF_LOCATION` groups (where a group was entered counts as
- * one more, and so does the nearest end of a shortest match).
- *
- * It is translated to C (kikyo/README.md).
+ * No location is memoized in the shortest match of an absence operator,
+ * whose registers are not in the trail; the keys of the head of the loop
+ * of its ranges depend on the nearest end (`NEAREST_END`). A location is
+ * not memoized in a subroutine out of the lookarounds in it, as the
+ * matching from it returns to a caller that the keys do not tell; nor in a
+ * pattern that reads the groups at a depth of the calls; nor if its keys
+ * depend on the values of more than `MAX_GROUPS_OF_LOCATION` groups.
  */
 typedef struct {
-  // The blocks at whose beginnings the memo locations are, as the keys of
-  // a hash, whether they are memoized or not: the merges, but those from
-  // which the matching cannot fail and the heads of the repetitions whose
-  // bounds are the same, each at the block where the matching from it
-  // goes on first.
+  // The blocks at whose beginnings the memo locations are, memoized or
+  // not, as the keys of a hash.
   ink_usize_to_bool_map_t* places;
   ink_ir_t* ir;
   ink_usize_array_t* atomic_regions;
@@ -4184,18 +3518,14 @@ typedef struct {
 } ink_memo_locations_t;
 
 /**
- * Lowers the IR to a program of the virtual machine: lays out the blocks,
- * and assembles their operations and terminators into instructions, with
- * the memo locations of the program. It is translated to C
- * (kikyo/README.md).
+ * Lowers the IR to a program of the virtual machine, with the memo
+ * locations of the program.
  */
 typedef struct {
-  // The IR, with the strings and the sets that the lowering adds to it.
+  // With the strings and the sets that the lowering adds to it.
   ink_ir_t* ir;
-  // The instructions of the program.
   ink_lowering_insn_array_t* insns;
-  // The label of the exit of each repetition of the IR (0 for one not laid
-  // out), where its instructions end it.
+  // 0 for a repetition not laid out.
   ink_usize_array_t* repeat_exits;
   // The units of 8 bytes of the instructions.
   size_t num_units;
@@ -12158,10 +11488,6 @@ nk_error_t ink_code_ranges_difference(
 
 bool ink_code_ranges_include(ink_range_array_t* a, uint32_t code);
 
-/**
- * The case folding of `enc`, whose classes of case folding are kept in
- * `encoding_cache` (of the compilation).
- */
 nk_error_t ink_case_folds_init(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12170,9 +11496,6 @@ nk_error_t ink_case_folds_init(
   nk_encoding_cache_t* encoding_cache
 );
 
-/**
- * The case folding of `code` (an array of codes).
- */
 nk_error_t ink_case_folds_fold(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12183,11 +11506,6 @@ nk_error_t ink_case_folds_fold(
   ink_u32_array_t** out_result
 );
 
-/**
- * The classes of case folding of the simple case folding (with the
- * locale of `case_fold`), as `fold_classes` gives them: each the folded
- * code and the codes that fold to it.
- */
 nk_error_t ink_case_folds_simple_classes(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12199,7 +11517,7 @@ nk_error_t ink_case_folds_simple_classes(
 
 /**
  * The codes whose case folding is two codes or more, in the order of the
- * codes: `{code => folded}` (none by the simple case folding).
+ * codes.
  */
 nk_error_t ink_case_folds_multi_folds(
   ink_compiler_t* compiler,
@@ -12212,8 +11530,7 @@ nk_error_t ink_case_folds_multi_folds(
 
 /**
  * Whether `code` is in the case folding of a code that does not fold to
- * itself. A code of a string after the case folding that is not is read
- * only as the character of the code.
+ * itself.
  */
 nk_error_t ink_case_folds_folded_from_others(
   ink_compiler_t* compiler,
@@ -12226,9 +11543,8 @@ nk_error_t ink_case_folds_folded_from_others(
 );
 
 /**
- * The classes of the codes by their case foldings: arrays of two codes
- * or more whose case foldings are the same (a code that folds to itself
- * and is not the case folding of another code is in none).
+ * The classes of the codes by their case foldings, each of two codes or
+ * more.
  */
 nk_error_t ink_case_folds_classes(
   ink_compiler_t* compiler,
@@ -12239,9 +11555,6 @@ nk_error_t ink_case_folds_classes(
   ink_u32_array_array_t** out_result
 );
 
-/**
- * The codes whose case folding is `folded`.
- */
 nk_error_t ink_case_folds_folding_to(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12255,10 +11568,8 @@ nk_error_t ink_case_folds_folding_to(
 void ink_names_init(ink_names_t* self, const nk_encoding_t* enc);
 
 /**
- * The property of `\p{...}` whose name is `name`, written at
- * `name_offset` and `name_length` bytes long: `[C::PROP_NAME_CHAR,
- * char_prop]`, or `[C::PROP_NAME_STRING, string_prop]` (only under both
- * `(*string_escapes)` and `(*class_sets)`).
+ * A property of strings is named only under both `(*string_escapes)` and
+ * `(*class_sets)`.
  */
 nk_error_t ink_names_prop(
   ink_compiler_t* compiler,
@@ -12274,10 +11585,7 @@ nk_error_t ink_names_prop(
 );
 
 /**
- * The characters of `\N{...}` whose name is `name`, written at
- * `name_offset` and `name_length` bytes long: `[C::CHAR_NAME_CHAR,
- * [code]]`, or `[C::CHAR_NAME_SEQUENCE, codes]` (a named character
- * sequence, only under `(*string_escapes)`).
+ * A named character sequence is named only under `(*string_escapes)`.
  */
 nk_error_t ink_names_char_name(
   ink_compiler_t* compiler,
@@ -12292,9 +11600,8 @@ nk_error_t ink_names_char_name(
 );
 
 /**
- * An end of a range of a class given by `\N{...}` whose name is `name`,
- * written at `name_offset` and `name_length` bytes long: one character
- * (a named character sequence is not an end of a range).
+ * An end of a range of a class given by `\N{...}`, which cannot be a named
+ * character sequence.
  */
 nk_error_t ink_names_range_end(
   ink_compiler_t* compiler,
@@ -12316,30 +11623,13 @@ nk_error_t ink_tree_init(
   ink_tree_class_expr_array_t* exprs
 );
 
-/**
- * Whether the matching of the node at `index` may set a group: it has a
- * group, or a call.
- */
 bool ink_tree_sets_groups(ink_tree_t* self, size_t index);
 
-/**
- * Whether a back reference or a condition has a level: it reads the
- * groups at a depth of the calls from the current one, which changes
- * with the number of the calls that the matching is in.
- */
 bool ink_tree_reads_levels(ink_tree_t* self);
 
-/**
- * Whether `\K` is in the node at `index`, or in a group that a call in
- * it reaches.
- */
 nk_error_t
 ink_tree_keep_reachable(ink_compiler_t* compiler, nk_arena_t* arena, ink_tree_t* self, size_t index, bool* out_result);
 
-/**
- * The sets of `enc`, whose ranges and strings of the properties are kept
- * in `encoding_cache` (of the compilation).
- */
 nk_error_t ink_char_sets_init(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12350,9 +11640,6 @@ nk_error_t ink_char_sets_init(
   ink_case_folds_t* folds
 );
 
-/**
- * The codes of the property `prop` in the charset of `mode`.
- */
 nk_error_t ink_char_sets_prop(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12362,10 +11649,6 @@ nk_error_t ink_char_sets_prop(
   ink_range_array_t** out_result
 );
 
-/**
- * The strings of the property of strings `prop` in the charset of
- * `mode`, as arrays of codes.
- */
 nk_error_t ink_char_sets_string_prop(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12375,9 +11658,6 @@ nk_error_t ink_char_sets_string_prop(
   ink_u32_array_array_t** out_result
 );
 
-/**
- * The word characters, of ASCII only with `ascii_only` (`\b`, `\B`).
- */
 nk_error_t ink_char_sets_word(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12388,8 +11668,7 @@ nk_error_t ink_char_sets_word(
 );
 
 /**
- * A character type or a POSIX bracket (the expression `e` of `tree`): the
- * codes of its property, of ASCII only if it is so, or the others unless
+ * The codes of a character type or a POSIX bracket, or the others unless
  * `positive`.
  */
 nk_error_t ink_char_sets_named(
@@ -12403,10 +11682,6 @@ nk_error_t ink_char_sets_named(
   ink_range_array_t** out_result
 );
 
-/**
- * The codes of a range of a class (the expression `e` of `tree`, whose
- * children are its ends; `string_escapes` of the class).
- */
 nk_error_t ink_char_sets_range(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12419,10 +11694,8 @@ nk_error_t ink_char_sets_range(
 );
 
 /**
- * The set of a node that reads one character (the node `i` of `tree`),
- * without `i` (or a character type, which does not fold) and
- * `(*class_sets)`: the characters it reads (a class also reads its
- * strings, `strings`).
+ * The characters that a node reads, without `i` and `(*class_sets)`. A
+ * class also reads its `strings`.
  */
 nk_error_t ink_char_sets_of_node(
   ink_compiler_t* compiler,
@@ -12434,11 +11707,9 @@ nk_error_t ink_char_sets_of_node(
 );
 
 /**
- * The strings of a character class without `(*class_sets)` (the node `i`
- * of `tree`), as arrays of codes, the shorter first: those written in it
- * (under `(*string_escapes)`) that the set operations leave, none in a
- * complement. The set operations take a string as an element, as a
- * character (`[\q{ab|c}&&\q{ab}]` has `ab`).
+ * The strings of a character class without `(*class_sets)`, the shorter
+ * first, that the set operations leave. The set operations take a string
+ * as an element, as a character (`[\q{ab|c}&&\q{ab}]` has `ab`).
  */
 nk_error_t ink_char_sets_strings(
   ink_compiler_t* compiler,
@@ -12450,10 +11721,8 @@ nk_error_t ink_char_sets_strings(
 );
 
 /**
- * Looks up the names of the properties and of the characters of a class
- * (the node `i` of `tree`; `class_sets` of the class), and checks its
- * ranges, in the order of the pattern (the ends of a range with the
- * range), so that an error is given at the first.
+ * Looks up the names of a class and checks its ranges in the order of the
+ * pattern, so that an error is given at the first.
  */
 nk_error_t ink_char_sets_check_names(
   ink_compiler_t* compiler,
@@ -12465,12 +11734,9 @@ nk_error_t ink_char_sets_check_names(
 );
 
 /**
- * Checks the complements of a class without `(*class_sets)` (the node
- * `i` of `tree`): a complement of a set that has a string is an error of
- * the pattern, at the span of the complement (the first, from the
- * outermost). It is decided on the characters and the strings as
- * written, after the set operations, before the case folding widens the
- * set (`[^ß]` under `i` has no string).
+ * Checks the complements of a class without `(*class_sets)`: a complement
+ * of a set that has a string is an error. It is decided before the case
+ * folding widens the set (`[^ß]` under `i` has no string).
  */
 nk_error_t ink_char_sets_check_complements(
   ink_compiler_t* compiler,
@@ -12481,28 +11747,19 @@ nk_error_t ink_char_sets_check_complements(
 );
 
 /**
- * The set of a node that reads one character under `i` (a property or a
- * character class, without `(*class_sets)`; the node `i` of `tree`): the
- * characters it reads, and the case foldings of the sequences it also
- * reads (of two characters or more, or the empty string), the shortest
- * first.
+ * The set of a node that reads one character under `i`, without
+ * `(*class_sets)`.
  *
  * - The set operations work on the characters as written, and the case
- *   folding widens the result once, at the outermost class. A complement
- *   nested in the class, and `\P{...}` in the class, are the complements
- *   of the characters as written.
- * - The outermost complement (`[^...]`, and `\P{...}` out of a class) is
- *   taken after the widening. It does not read the sequences.
- * - The items defined as ASCII (`\w` and the POSIX brackets limited to
- *   ASCII, `[:ascii:]`, `\p{ASCII}`) do not widen across ASCII and the
- *   other characters.
- * - A character of the set whose case folding is two characters or more
- *   (`ß` to `ss`) makes the set read the sequences of the same case
- *   folding (`ss`, `SS`, ...), out of a complement. A character whose
- *   case folding is that of a sequence is read as one character.
- * - A string of the set (under `(*string_escapes)`) makes it read the
- *   characters and the sequences of the same case folding (`\q{ss}`
- *   reads `ß`, `ẞ` and `SS`).
+ *   folding widens the result once, at the outermost class.
+ * - The outermost complement is taken after the widening. It does not
+ *   read the sequences.
+ * - The items defined as ASCII do not widen across ASCII and the other
+ *   characters.
+ * - A character whose case folding is two characters or more (`ß` to
+ *   `ss`) makes the set read the sequences of the same case folding.
+ * - A string of the set makes it read the characters and the sequences
+ *   of the same case folding (`\q{ss}` reads `ß`, `ẞ` and `SS`).
  */
 nk_error_t ink_char_sets_ignore_case(
   ink_compiler_t* compiler,
@@ -12513,11 +11770,6 @@ nk_error_t ink_char_sets_ignore_case(
   ink_char_sets_char_set_t* out_result
 );
 
-/**
- * The set of a node (a character class, or a property out of a class:
- * the node `i` of `tree`). An error of the pattern in it is a
- * `PatternError`.
- */
 nk_error_t ink_class_set_of_node(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12529,12 +11781,6 @@ nk_error_t ink_class_set_of_node(
   ink_class_set_t** out_result
 );
 
-/**
- * The set of the expression `nodes` (with the keys of its strings, and of
- * the sequences under the full case folding, `keys`), under `i` if
- * `ignore_case`, where `fold_classes` are the classes of the case
- * folding (`CaseFolds#classes`).
- */
 nk_error_t ink_class_set_init(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12545,10 +11791,6 @@ nk_error_t ink_class_set_init(
   bool ignore_case
 );
 
-/**
- * The parts of the set of the node `i` of `tree` (a character class, or
- * a property out of a class).
- */
 nk_error_t ink_class_set_reader_init(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12562,16 +11804,10 @@ nk_error_t ink_class_set_reader_init(
 
 nk_error_t ink_nullable_init(ink_compiler_t* compiler, nk_arena_t* arena, ink_nullable_t* self, ink_tree_t* tree);
 
-/**
- * Whether the node at `index` may match the empty string.
- */
 bool ink_nullable_nullable(ink_nullable_t* self, size_t index);
 
 void ink_inlined_calls_init(ink_inlined_calls_t* self, ink_tree_t* tree);
 
-/**
- * Whether each node (by its index) is a call to expand.
- */
 nk_error_t ink_inlined_calls_find(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12588,8 +11824,7 @@ nk_error_t ink_recursion_at_same_position_init(
 );
 
 /**
- * The first call (in the pattern, whose order the nodes are in) of a
- * recursion at the same position: the index of its node, or `nil`.
+ * The first call in the pattern of a recursion at the same position.
  */
 nk_error_t ink_recursion_at_same_position_find(
   ink_compiler_t* compiler,
@@ -12608,10 +11843,9 @@ void ink_tree_rewrites_init(
 
 /**
  * A lookahead of one character of a set of ASCII without NUL, in an
- * encoding compatible with ASCII, is a look at the byte at the position
- * (PEEK): a byte out of ASCII begins a character out of the set, or an
- * invalid one, read as NUL. The table of the bytes of the lookaround at
- * `look`, or `nil`.
+ * encoding compatible with ASCII, is a look at the byte at the position:
+ * a byte out of ASCII begins a character out of the set, or an invalid
+ * one, read as NUL.
  */
 nk_error_t ink_tree_rewrites_byte_peek(
   ink_compiler_t* compiler,
@@ -12621,15 +11855,11 @@ nk_error_t ink_tree_rewrites_byte_peek(
   ink_u8_array_t** out_result
 );
 
-/**
- * Whether the encoding is compatible with ASCII.
- */
 bool ink_tree_rewrites_ascii_compatible(ink_tree_rewrites_t* self);
 
 /**
  * The set of the characters that the node at `index` reads, if it reads
- * one character of a set as it is (not a sequence, nor a string of a
- * class), or `nil`.
+ * one character of a set, or `nil`.
  */
 nk_error_t ink_tree_rewrites_one_char_set(
   ink_compiler_t* compiler,
@@ -12640,15 +11870,11 @@ nk_error_t ink_tree_rewrites_one_char_set(
 );
 
 /**
- * The repetitions (`+`, `*` or `?`) of `x+` of the same kind (greedy or
- * reluctant), where `x` cannot match the empty string, sets no group and
- * has no `\K`: `(?:x+)+` is `x+`, and `(?:x+)*` and `(?:x+)?` are `x*`.
- * Both ways to read another `x` (in the inner repetition, or in another
- * iteration of the outer one) reach the same positions in the same
- * order, with the same groups: the matching after the second way fails
- * where it failed after the first one. The repetition that the builder
- * builds for the repetition at `index`: itself and its lower bound, or
- * the inner one and the lower bound of the outer one.
+ * The repetitions (`+`, `*` or `?`) of `x+` of the same kind, where `x`
+ * cannot match the empty string, sets no group and has no `\K`:
+ * `(?:x+)+` is `x+`, and `(?:x+)*` and `(?:x+)?` are `x*`. Both ways to
+ * read another `x` reach the same positions in the same order, with the
+ * same groups, so the second way fails where the first one failed.
  */
 nk_error_t ink_tree_rewrites_reduce_nested(
   ink_compiler_t* compiler,
@@ -12665,7 +11891,7 @@ nk_error_t ink_ir_new_block(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_
 nk_error_t ink_ir_add_op(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_t* self, size_t block, ink_ir_op_t op);
 
 /**
- * The blocks a terminator goes to, in the order they are laid out.
+ * In the order they are laid out.
  */
 nk_error_t
 ink_ir_successors(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_term_t term, ink_usize_array_t** out_result);
@@ -12673,13 +11899,8 @@ ink_ir_successors(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_term_t ter
 /**
  * The block where the matching from `block` goes on first: past the
  * blocks that only go to another. If they go round a loop, it is the
- * first block of the loop on the way from `block`.
- *
- * The way from `block` (by `passed_to`) ends in a loop, of one block
- * where it stops. Two walks on it, one of two blocks at a time, meet in
- * the loop at a distance from `block` that is a multiple of the length
- * of the loop; walks of one block at a time from `block` and from there
- * meet at its first block, with no set of the blocks passed.
+ * first block of the loop on the way from `block` (Floyd's cycle
+ * detection, with no set of the blocks passed).
  */
 size_t ink_ir_through(ink_ir_t* self, size_t block);
 
@@ -12696,15 +11917,9 @@ nk_error_t ink_ir_new_region(
   size_t* out_result
 );
 
-/**
- * The index of the string `bytes` (the same strings are one).
- */
 nk_error_t
 ink_ir_str(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_t* self, ink_u8_array_t* bytes, size_t* out_result);
 
-/**
- * The index of the string of the codes `codes`, after the case folding.
- */
 nk_error_t ink_ir_fold_str(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12713,26 +11928,14 @@ nk_error_t ink_ir_fold_str(
   size_t* out_result
 );
 
-/**
- * The index of the case folding `fold`.
- */
 nk_error_t
 ink_ir_fold(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_t* self, ink_ir_fold_t fold, size_t* out_result);
 
-/**
- * The charset mode and the case folding of the case folding `fold`.
- */
 ink_ir_case_folding_t ink_ir_case_fold_of(ink_ir_t* self, size_t fold);
 
-/**
- * The index of the set of the code ranges `ranges`.
- */
 nk_error_t
 ink_ir_set(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_t* self, ink_range_array_t* ranges, size_t* out_result);
 
-/**
- * The index of the list of the numbers of groups `nums`.
- */
 nk_error_t ink_ir_group_list(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12741,11 +11944,6 @@ nk_error_t ink_ir_group_list(
   size_t* out_result
 );
 
-/**
- * A repetition from `min` to `max` (`nil` for no upper bound), whose
- * iterations are checked for emptiness if `checks_empty`, and whose
- * contents may set a group if `sets_groups`.
- */
 nk_error_t ink_ir_new_repeat(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12759,10 +11957,6 @@ nk_error_t ink_ir_new_repeat(
 
 size_t ink_ir_new_atomic(ink_ir_t* self);
 
-/**
- * A lookaround: whether it is positive, whether its contents may set a
- * group, and whether it reads backward.
- */
 nk_error_t ink_ir_new_look(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12775,13 +11969,6 @@ nk_error_t ink_ir_new_look(
 
 size_t ink_ir_new_shortest_match(ink_ir_t* self);
 
-/**
- * The build reads the passes of the tree before it (see
- * `Pipeline.build`): the nodes that may match the empty string
- * (`nullable`), the rewrites (`rewrites`, made with `char_sets`), and the
- * calls to expand (`inlined`, none without the optimizations). `names`,
- * `folds` and `char_sets` are those of `enc`.
- */
 nk_error_t ink_builder_init(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12797,11 +11984,6 @@ nk_error_t ink_builder_init(
   ink_bool_array_t* inlined
 );
 
-/**
- * The IR of the pattern of `num_captures` groups, whose first call of a
- * recursion at the same position is `recursion` (`nil` for none; see
- * `RecursionAtSamePosition#find`).
- */
 nk_error_t ink_builder_build_pattern(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12811,9 +11993,6 @@ nk_error_t ink_builder_build_pattern(
   ink_ir_t** out_result
 );
 
-/**
- * The alphabet of the states, or nil if it would have too many classes.
- */
 nk_error_t ink_alphabet_of(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12824,9 +12003,8 @@ nk_error_t ink_alphabet_of(
 
 /**
  * The codes below 0x80 whose entries of a table of PEEK are not that of
- * the other bytes and the end of the string (each code below 0x80 is its
- * byte; a character out of ASCII, or an invalid one, begins with a byte
- * from 0x80).
+ * the other bytes and the end of the string. A character out of ASCII, or
+ * an invalid one, begins with a byte from 0x80.
  */
 nk_error_t ink_alphabet_peek_set(
   ink_compiler_t* compiler,
@@ -12835,10 +12013,6 @@ nk_error_t ink_alphabet_peek_set(
   ink_range_array_t** out_result
 );
 
-/**
- * The first codes of the intervals where the sets and the codes do not
- * change, from 0.
- */
 nk_error_t ink_alphabet_intervals_of(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12848,17 +12022,12 @@ nk_error_t ink_alphabet_intervals_of(
 );
 
 /**
- * The class of each interval, numbered in the order of their first
- * intervals: two intervals are of the same class if the same sets have
- * them, and neither is the code of a CODE or both are the same one. Nil
- * if there would be more than `limit` classes.
+ * The class of each interval, or nil if there would be more than `limit`
+ * classes.
  *
- * The intervals are parted by the codes first, then by each set in turn:
- * the intervals that it has of a part that it does not have whole are a
- * part of their own. A set reads only the intervals that it has, and a
- * part only splits, so the parting stops once there are more than
- * `limit` parts; the memory is that of the intervals and of the codes,
- * whatever the number of the sets.
+ * The intervals are parted by the codes first, then by each set in turn.
+ * A part only splits, so the parting stops once there are more than
+ * `limit` parts; the memory does not grow with the number of the sets.
  */
 nk_error_t ink_alphabet_classes_of(
   ink_compiler_t* compiler,
@@ -12870,10 +12039,6 @@ nk_error_t ink_alphabet_classes_of(
   ink_u32_array_t** out_result
 );
 
-/**
- * The ranges of the classes: the intervals, with the next ones of the
- * same class joined.
- */
 nk_error_t ink_alphabet_merge(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12891,14 +12056,8 @@ nk_error_t ink_first_bytes_init(
   nk_encoding_cache_t* encoding_cache
 );
 
-/**
- * The set of the entry of the block `block`.
- */
 ink_first_bytes_byte_set_t ink_first_bytes_at(ink_first_bytes_t* self, size_t block);
 
-/**
- * The sets after each operation of the block `block`.
- */
 nk_error_t ink_first_bytes_after_ops(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12907,10 +12066,6 @@ nk_error_t ink_first_bytes_after_ops(
   ink_first_bytes_byte_set_array_t** out_result
 );
 
-/**
- * The bytes (and the end) whose entries of the table of PEEK `str` have
- * the bit 0.
- */
 nk_error_t ink_first_bytes_peek_bits(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12919,10 +12074,6 @@ nk_error_t ink_first_bytes_peek_bits(
   ink_first_bytes_byte_set_t* out_result
 );
 
-/**
- * Whether the matching at the terminator of `block` moves backward: in a
- * lookbehind, or in a subroutine read backward.
- */
 bool ink_first_bytes_backward(ink_ir_t* ir, size_t block);
 
 nk_error_t ink_lengths_init(
@@ -12933,22 +12084,13 @@ nk_error_t ink_lengths_init(
   const nk_encoding_t* enc
 );
 
-/**
- * The least and the most bytes (nil for no bound) from where the matching
- * is tried to the beginning of a block that reaches a match.
- */
 ink_lengths_block_distance_t ink_lengths_distance(ink_lengths_t* self, size_t block);
 
 /**
- * The number of the positive lookarounds around the beginning of a block
- * (nil if the matching does not reach it).
+ * The number of the positive lookarounds around the beginning of a block.
  */
 size_t ink_lengths_depth(ink_lengths_t* self, size_t block);
 
-/**
- * The bytes that an operation reads forward: `[min, max]` (max nil for
- * no bound).
- */
 nk_error_t ink_lengths_op_length(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12957,12 +12099,6 @@ nk_error_t ink_lengths_op_length(
   ink_lengths_length_t* out_result
 );
 
-/**
- * The ways to read the code `i` of the string after the case folding
- * `fold_str` by the case folding `fold` (of the IR) and on: `[n,
- * bytes]`, a character whose case folding is the `n` codes from it
- * (its bytes empty where the encoding has no character of the code).
- */
 nk_error_t ink_lengths_fold_options(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12973,10 +12109,6 @@ nk_error_t ink_lengths_fold_options(
   ink_lengths_fold_option_array_t** out_result
 );
 
-/**
- * The automata of the IR `ir` in `enc`, of at most `max_states` states
- * each.
- */
 nk_error_t ink_automaton_init(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -12987,11 +12119,9 @@ nk_error_t ink_automaton_init(
 );
 
 /**
- * The NFA of the pattern, or nil if the pattern has a construction that
- * the NFA does not have, or the NFA would be larger than its limit
- * (`too_large?`). The reverse NFA has no states if the pattern has `\G`
- * or it would be larger than the limit; the alphabet is nil if it would
- * have too many classes.
+ * The reverse NFA has no states if the pattern has `\G` or it would be
+ * larger than the limit; the alphabet is nil if it would have too many
+ * classes.
  */
 nk_error_t ink_automaton_to_a(
   ink_compiler_t* compiler,
@@ -13000,26 +12130,14 @@ nk_error_t ink_automaton_to_a(
   ink_automaton_nfa_optional_t* out_result
 );
 
-/**
- * Whether `to_a` made no NFA because it would be larger than its limit:
- * the pattern has none of the operations and the terminators that the
- * NFA does not have.
- */
 bool ink_automaton_too_large(ink_automaton_t* self);
 
 /**
  * The automata of the contents X of the absence operators, by which the
- * DFAs find the nearest end of a shortest match (see `ink_absence_t`):
- * for each shortest match, its flags and the states where the searches
- * begin, the search for the nearest end (in the direction of X, from a
- * position, a lazy loop over the characters before X), and the one for
- * where the matches of X that end there begin (in the other direction,
- * from the end), and the states of all of them that read forward and
- * those that read backward, and their alphabet. A shortest match has no
+ * DFAs find the nearest end of a shortest match. A shortest match has no
  * automata if X has a construction that the NFA does not have or `\G`,
  * or if they would be larger than the limit of the NFA with those before
- * it; the alphabet is nil if none has (or it would have too many
- * classes, and then none has).
+ * it; the alphabet is nil if none has.
  */
 nk_error_t ink_automaton_absences(
   ink_compiler_t* compiler,
@@ -13028,10 +12146,6 @@ nk_error_t ink_automaton_absences(
   ink_automaton_absences_t* out_result
 );
 
-/**
- * The prefilter of the IR of a pattern, of the first bytes of its
- * blocks.
- */
 nk_error_t ink_prefilter_of(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -13042,28 +12156,14 @@ nk_error_t ink_prefilter_of(
 );
 
 /**
- * The prefilter that rules nothing out (that of a program without the
- * optimizations).
+ * The prefilter of a program without the optimizations.
  */
 ink_prefilter_fields_t ink_prefilter_none(void);
 
-/**
- * Whether the operation reads nothing and moves nowhere.
- */
 bool ink_prefilter_zero_width(ink_ir_op_t op);
 
-/**
- * The index of the end of the positive lookaround that the operation
- * `i` of `ops` begins, if it is before the operation `stop`.
- */
 size_t ink_prefilter_look_end_index(ink_ir_op_array_t* ops, size_t i, size_t stop);
 
-/**
- * The block of the IR where a row goes on after a terminator, or nil:
- * after a move, the first iteration of a repetition that has one, or
- * after a negative lookaround (where the matching goes on at the
- * position).
- */
 size_t ink_prefilter_next_block(ink_ir_t* ir, ink_ir_term_t term);
 
 void ink_prefilter_byte_sets_init(
@@ -13073,11 +12173,6 @@ void ink_prefilter_byte_sets_init(
   ink_lengths_t* lengths
 );
 
-/**
- * The sets of the bytes that the operation reads (none if it reads none
- * of known bytes), the first `max` of them at most, and whether they
- * are all that it reads.
- */
 nk_error_t ink_prefilter_byte_sets_of(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -13087,10 +12182,6 @@ nk_error_t ink_prefilter_byte_sets_of(
   ink_prefilter_known_t* out_result
 );
 
-/**
- * Adds the sets of `of` to `sets`, and returns whether they are all
- * that the operation reads.
- */
 nk_error_t ink_prefilter_byte_sets_append(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -13102,10 +12193,9 @@ nk_error_t ink_prefilter_byte_sets_append(
 );
 
 /**
- * The sets of the bytes of a character of the set `set` (none if it is
- * not one of them): the bytes of the character of a set of one, or the
- * bytes of a set of characters of one byte. The code 0 is out of them,
- * as an invalid byte sequence is read as it.
+ * The bytes are known for a set of one character, or a set of
+ * characters of one byte. The code 0 is out of them, as an invalid byte
+ * sequence is read as it.
  */
 nk_error_t ink_prefilter_byte_sets_of_set(
   ink_compiler_t* compiler,
@@ -13115,9 +12205,6 @@ nk_error_t ink_prefilter_byte_sets_of_set(
   ink_first_bytes_byte_set_array_t** out_result
 );
 
-/**
- * Adds the sets of `of_set` to `sets`.
- */
 nk_error_t ink_prefilter_byte_sets_append_set(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -13126,10 +12213,6 @@ nk_error_t ink_prefilter_byte_sets_append_set(
   size_t set
 );
 
-/**
- * The bytes of the code, or none where the encoding has no character of
- * it.
- */
 nk_error_t ink_prefilter_byte_sets_encode(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -13148,11 +12231,8 @@ nk_error_t ink_prefilter_rows_init(
 );
 
 /**
- * The rows of the bytes that every path reads from the beginning of
- * the block (if it is out of the lookarounds), and on, until one has
- * `MAX_ROW_LEN` sets, or until a block whose own rows these would be
- * (`own_rows?`). They are those of the block until the next call:
- * their arrays are those of the rows of the next.
+ * The rows from the beginning of the block. They are valid until the
+ * next call, which reuses their arrays.
  */
 nk_error_t ink_prefilter_rows_of(
   ink_compiler_t* compiler,
@@ -13172,22 +12252,14 @@ nk_error_t ink_prefilter_literals_init(
 
 /**
  * The literals that every match begins with: the known bytes that each
- * path reads first (at most `MAX_LITERAL_LEN` of them), but those that
- * another one begins; nil if a path may read no known byte first. On a
- * path, the operations that read nothing and the lookarounds are
- * skipped; a string adds its bytes, and a character of a set or of a
- * string under `i` (`ByteSets#of`) those of the character, a path for
- * each byte that it may read there; the path goes on after a move,
- * into the first iteration of a repetition that has one, after a
- * negative lookaround, and into each branch of a choice. While the
- * paths would be more than `MAX_LITERALS`, each ends where it would
- * branch.
+ * path reads first, but those that another one begins; nil if a path
+ * may read no known byte first. While the paths would be more than
+ * `MAX_LITERALS`, each ends where it would branch.
  *
  * A place is reached again only at the beginning of a block where the
- * paths join (`joins`): elsewhere the paths to it are one, as a path
- * that branches goes on with other bytes in each branch. So only those
- * places are kept to be skipped when they are reached again, and the
- * others are counted.
+ * paths join, as a path that branches goes on with other bytes in each
+ * branch. So only those places are kept to be skipped when they are
+ * reached again.
  */
 nk_error_t ink_prefilter_literals_find(
   ink_compiler_t* compiler,
@@ -13205,9 +12277,6 @@ nk_error_t ink_prefilter_reader_init(
   ink_first_bytes_t* first_bytes
 );
 
-/**
- * The fields of the prefilter.
- */
 nk_error_t ink_prefilter_reader_fields(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -13216,18 +12285,9 @@ nk_error_t ink_prefilter_reader_fields(
 );
 
 /**
- * The number of the keys of a location of the dependencies `deps` in the
- * lookaround `look` (or `nil`), with the repetitions `repeats` (of the
- * IR), for each position: the bits that the location takes in the memo
- * table for each value of its groups (`ink_memo_location_t`). Those are
- * the keys of the dependencies (each value of a number of the iterations
- * and of a bit, and each number of the repetitions whose iteration began
- * at the position) times the bits of a value (the atomic groups, the
- * location, and the end of the lookaround). A dependency on
- * the iterations left takes a bit for each number under the lower bound
- * that it keeps, and the bits of the most iterations left. The product
- * stops once it is above `MAX_KEYS_OF_LOCATION`, as a location with more
- * keys is not memoized: the number is then above it, but not exact.
+ * The bits that a location takes in the memo table for each position and
+ * each value of its groups. The product stops once it is above
+ * `MAX_KEYS_OF_LOCATION`, so it is then not exact.
  */
 uint64_t ink_memo_locations_keys(ink_memo_locations_dep_array_t* deps, size_t look, ink_ir_repetition_array_t* repeats);
 
@@ -13235,9 +12295,7 @@ nk_error_t
 ink_memo_locations_init(ink_compiler_t* compiler, nk_arena_t* arena, ink_memo_locations_t* self, ink_ir_t* ir);
 
 /**
- * The dependencies of each memo location, its lookaround (or `nil`),
- * and whether its record has the groups set, by its block (of
- * `places`).
+ * The memoized locations by their blocks.
  */
 nk_error_t ink_memo_locations_locations(
   ink_compiler_t* compiler,
@@ -13247,22 +12305,14 @@ nk_error_t ink_memo_locations_locations(
 );
 
 /**
- * Whether a memo location of `locations` is in a lookbehind, where the
- * matching may reach it before the position where it began.
+ * Whether a memo location is in a lookbehind, where the matching may
+ * reach it before the position where it began.
  */
 bool ink_memo_locations_backward(ink_memo_locations_t* self, ink_usize_to_memo_locations_location_map_t* locations);
 
 /**
- * The lowering reads the passes of the IR before it (see
- * `Pipeline.lower`): the blocks of the memo locations (`memo_places`, of
- * `MemoLocations#places`) and the dependencies of those that are
- * memoized by their blocks (`memo_locations`, of
- * `MemoLocations#locations`), and the first bytes of the blocks
- * (`first_bytes`, `nil` without the optimizations). With `optimize` false, each choice is pushed (no
- * SPLIT_PEEK), and the heads of the loops are before their bodies.
- * `max_linear_keys` is the most keys of the memo locations for each
- * position of a program memoized so that `linear_time?` is true (see
- * `memoization`).
+ * With `optimize` false, each choice is pushed, and the heads of the
+ * loops are before their bodies.
  */
 nk_error_t ink_lowering_init(
   ink_compiler_t* compiler,
@@ -13276,42 +12326,30 @@ nk_error_t ink_lowering_init(
   bool optimize
 );
 
-/**
- * Lowers the IR for `enc`: lays out the blocks, emits their instructions
- * and those of the stubs, and fixes the labels.
- */
 nk_error_t
 ink_lowering_lower_program(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowering_t* self, const nk_encoding_t* enc);
 
 /**
- * The memo locations of the program of `lower_program`, their
- * dependencies, and whether it is memoized so that `linear_time?` is
- * true; each is the operand `memo` of its instruction, set here (those
- * not memoized keep `NO_MEMO`). The locations of the same dependencies
- * share them: many
- * locations in the same atomic groups, or in the same repetitions that
- * count, have the same long list, which the program has once. The
- * locations beyond the most keys of a program are not memoized.
+ * The memo locations of the program, set as the operands `memo` of their
+ * instructions. The locations of the same dependencies share them, as
+ * many locations in the same atomic groups or repetitions have the same
+ * long list. The locations beyond the most keys of a program are not
+ * memoized.
  *
- * The compiler memoizes the program so that `linear_time?` is true if each
- * memo location (see `MemoLocations`) is memoized, and its keys depend on
- * the values of no groups (a bit of a group doubles the keys of the
- * location), the keys of all the locations are at most
- * `max_linear_memo_keys_per_char`, and the pattern has no call, absence
- * operator, back reference nor condition with a level (a condition without
- * one reads whether a group is set, a bit). A location skipped while the
- * iteration of a repetition began at the position is reached from a key of
- * the head of the repetition (after an iteration that was not empty) a
- * number of times bounded by the pattern: the empty iterations in a row
- * are.
+ * The program is memoized so that `linear_time?` is true if each memo
+ * location is memoized, its keys depend on the values of no groups (a
+ * bit of a group doubles the keys), the keys of all the locations are at
+ * most `max_linear_memo_keys_per_char`, and the pattern has no call,
+ * absence operator, back reference nor condition with a level. A
+ * location skipped while the iteration of a repetition began at the
+ * position is reached from a key of the head of the repetition a number
+ * of times bounded by the pattern, as the empty iterations in a row are.
  *
- * The limit is of the memory: the keys are the bits of a position in
- * the memo table. A dependency on the iterations left takes the bits of
- * the most iterations left, not a key for each number of the
- * iterations; but the matching may still reach such a key with more
- * left than its record once for each number, and go on from it. So the
- * time for each position is bounded by the numbers of the iterations of
- * the repetitions, as if they were written out, and not by the limit.
+ * The limit is of the memory. A dependency on the iterations left takes
+ * the bits of the most iterations left, but the matching may still reach
+ * such a key once for each number of the iterations left, so the time
+ * for each position is bounded by the numbers of the iterations of the
+ * repetitions, as if they were written out, and not by the limit.
  */
 nk_error_t ink_lowering_memoization(
   ink_compiler_t* compiler,
@@ -13321,12 +12359,8 @@ nk_error_t ink_lowering_memoization(
 );
 
 /**
- * The program of the tree `tree` of a pattern of `num_captures` groups
- * for `enc`, lowered with `settings`, the data of the encoding kept in
- * `encoding_cache` (of the compilation, which its caller makes and
- * frees). An error of the pattern is a `PatternError`. In C, the C calls it with the tree in the arena of the
- * compiler, which `build` frees, and the result is in the arena of the
- * compiler after it.
+ * In C, the tree is in the arena of the compiler, which `build` frees,
+ * and the result is in the arena of the compiler after it.
  */
 nk_error_t ink_pipeline_compile(
   ink_compiler_t* compiler,
@@ -13340,12 +12374,8 @@ nk_error_t ink_pipeline_compile(
 );
 
 /**
- * The IR of the tree `tree` of a pattern of `num_captures` groups for
- * `enc`, with the optimizations if `optimize`: the passes that read the
- * tree (pass/tree), and then the build of the IR (pass/build.rb), which
- * reads their results. The build raises the error of the recursion at
- * the same position that its pass finds, after its check of `\K` in the
- * lookarounds (see `Builder#build_pattern`).
+ * The build raises the error of the recursion at the same position that
+ * its pass finds, after its check of `\K` in the lookarounds.
  */
 nk_error_t ink_pipeline_build(
   ink_compiler_t* compiler,
@@ -13359,14 +12389,8 @@ nk_error_t ink_pipeline_build(
 );
 
 /**
- * The program of the IR `ir` lowered for `enc` (whose data are kept in
- * `encoding_cache`) with `settings`: the passes that read the IR before
- * the lowering (pass/ir: the memo locations, and the first bytes of the
- * blocks with the optimizations), the lowering (pass/lower.rb), which
- * reads their results, and the passes that make the other parts of the
- * program of the IR after it (the prefilter with the optimizations, and
- * the automata). The lowering, the prefilter and the automata add
- * strings and sets to the IR, in this order, which the program has.
+ * The lowering, the prefilter and the automata add strings and sets to
+ * the IR, in this order.
  */
 nk_error_t ink_pipeline_lower(
   ink_compiler_t* compiler,
@@ -13378,14 +12402,6 @@ nk_error_t ink_pipeline_lower(
   ink_pipeline_lowered_t* out_result
 );
 
-/**
- * Raises `PROGRAM_TOO_LARGE` (the span is the whole pattern) if the
- * program lowered `lowered` has more than `MAX_PARTS` of the units of
- * the instructions, the strings, the strings of the codes after the case
- * folding, the case foldings, the sets, the lists of groups, the
- * repetitions, the atomic groups, the lookarounds or the absence
- * operators, or more than `MAX_PARTS - 1` memo locations.
- */
 nk_error_t ink_pipeline_check_parts(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -13393,15 +12409,6 @@ nk_error_t ink_pipeline_check_parts(
   ink_pipeline_settings_t settings
 );
 
-/**
- * Raises an error of the pattern for an execution setting written at
- * its head that the program lowered `lowered` does not meet:
- * `(**no_backtrack)` without an NFA (`NFA_SIZE_LIMIT_EXCEEDED` if the NFA
- * would be larger than its limit, `BACKTRACKING_REQUIRED` for a
- * construction that needs backtracking), and `(**must_be_memoizable)` on
- * a program not memoized so that `linear_time?` is true
- * (`NOT_MEMOIZABLE`). The span is the whole pattern.
- */
 nk_error_t ink_pipeline_check_execution_settings(
   ink_compiler_t* compiler,
   nk_arena_t* arena,

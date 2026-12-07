@@ -4,9 +4,8 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A property ([`nk_char_prop_node_t`](../../../c/naraku/syntax.md#nk_char_prop_node_t); e.g., `\p{Lu}`, `\P{Lu}`, `\p{^Lu}`),
-with its name as it is written: the parser does not look it up. The name
-may be of a property of strings (e.g., `\p{RGI_Emoji}`).
+A property ([`nk_char_prop_node_t`](../../../c/naraku/syntax.md#nk_char_prop_node_t)), with its name as it is written: the
+parser does not look it up.
 
 ## Instance methods
 
@@ -16,8 +15,7 @@ may be of a property of strings (e.g., `\p{RGI_Emoji}`).
 case_fold
 ```
 
-The case folding there, a [`Naraku::CaseFold`](../CaseFold.md) (as `(*case_fold=...)`
-and `(*case_fold_locale=...)` set it).
+The case folding there, a [`Naraku::CaseFold`](../CaseFold.md).
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -58,8 +56,7 @@ A member, defined in `lib/naraku/node.rb`.
 name
 ```
 
-The name in the braces (without `^`), a String in the encoding of the
-pattern.
+The name in the braces, without `^`.
 
 A member, defined in `lib/naraku/node.rb`.
 

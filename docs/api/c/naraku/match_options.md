@@ -14,21 +14,18 @@ typedef enum {
 ```
 
 Enumeration of the strategies of the memo table of a matching (the records
-of the matchings from the points where it backtracks that failed, which it
-reads so as not to try them again).
+of the failed matchings from the points where it backtracks).
 
-With every strategy that uses the memo table, a matching starts to use it
-only after it has backtracked enough times, so that a short matching does
-not pay for it.
+A matching starts to use the memo table only after it has backtracked
+enough times, so that a short matching does not pay for it.
 
 - `NK_MEMO_TABLE_STRATEGY_AUTO` = 0: The default: as `NK_MEMO_TABLE_STRATEGY_KEEP_ALL` when the compiler has
   memoized the pattern so that `Regexp.linear_time?` is true, and as
   `NK_MEMO_TABLE_STRATEGY_EVICT` otherwise.
-- `NK_MEMO_TABLE_STRATEGY_KEEP_ALL` = 1: Never drops a record: a matching whose memo table would exceed its limit
-  (`max_memo_table_size` of `nk_match_limits_t`) stops with an error.
-- `NK_MEMO_TABLE_STRATEGY_EVICT` = 2: When the memo table would exceed its limit (`max_memo_table_size` of
-  `nk_match_limits_t`), drops the records of the oldest positions, and the
-  matching goes on.
+- `NK_MEMO_TABLE_STRATEGY_KEEP_ALL` = 1: Never drops a record: a matching whose memo table would exceed
+  `max_memo_table_size` stops with an error.
+- `NK_MEMO_TABLE_STRATEGY_EVICT` = 2: When the memo table would exceed `max_memo_table_size`, drops the records
+  of the oldest positions, and the matching goes on.
 - `NK_MEMO_TABLE_STRATEGY_NONE` = 3: Never uses the memo table.
 
 ## `NK_DEFAULT_MEMO_TABLE_STRATEGY`
@@ -48,13 +45,11 @@ typedef struct {
 ```
 
 Structure representing the options of the matchings by a compiled pattern
-that are not limits (the limits are `nk_match_limits_t`). They are given
-when the pattern is compiled, and kept with it; a matching may be given
-options of its own, which it then uses instead.
+that are not limits. They are given when the pattern is compiled; a matching
+may be given options of its own instead.
 
-- `memo_table`: The strategy of the memo table of a matching. Setting of the
-  implementation: `(**memo_table=...)`, with `auto`, `keep_all`, `evict`
-  or `none`.
+- `memo_table`: The strategy of the memo table. Setting of the implementation:
+  `(**memo_table=...)`.
 
 ## `nk_match_options_default`
 

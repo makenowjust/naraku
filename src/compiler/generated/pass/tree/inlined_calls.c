@@ -65,7 +65,7 @@ nk_error_t ink_inlined_calls_find(
     return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
   }
   // The nodes that the expansion adds to the pattern, and to each group
-  // that a call not expanded calls (once each).
+  // that a call not expanded calls.
   ink_usize_array_t* sizes;
   err = ink_usize_array_new_filled(compiler, scratch, nodes->len, 0, &sizes);
   if (err != NK_SUCCESS) {
@@ -114,11 +114,6 @@ nk_error_t ink_inlined_calls_find(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * Whether each call (by the index of its node) recurses: the matching
- * of the group that it calls may reach it, by the calls in the group
- * and in the groups that they call.
- */
 static nk_error_t ink_inlined_calls_recursive_calls(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -169,8 +164,7 @@ static nk_error_t ink_inlined_calls_recursive_calls(
 
 /**
  * Marks in `reached` (all false) the nodes that the matching of the
- * group `num` may reach: those of the group, and those of the groups
- * that their calls call.
+ * group `num` may reach through calls.
  */
 static nk_error_t ink_inlined_calls_mark_reached(
   ink_compiler_t* compiler,
@@ -219,11 +213,9 @@ static nk_error_t ink_inlined_calls_mark_reached(
 }
 
 /**
- * The number of the nodes of the subtree of the node at `index`, with
- * the calls of `inlined` replaced by the groups that they call,
- * expanded too; or a number larger than any that adds at most
- * `MAX_ADDED_NODES` nodes, if it is larger. `sizes` has those of the
- * nodes known (0 for the others).
+ * The number of the nodes of the subtree at `index` with the calls of
+ * `inlined` expanded, capped just above what adds `MAX_ADDED_NODES`.
+ * `sizes` has those of the nodes known (0 for the others).
  */
 static nk_error_t ink_inlined_calls_expanded_size(
   ink_compiler_t* compiler,
@@ -271,7 +263,6 @@ static nk_error_t ink_inlined_calls_expanded_size(
       stack->len--;
       continue;
     }
-    // The children, or the size from theirs.
     size_t size = 1;
     bool unknown = false;
     INK_ASSERT(i <= SIZE_MAX - 1);

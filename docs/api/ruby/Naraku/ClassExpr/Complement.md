@@ -4,8 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A complement ([`NK_CLASS_EXPR_COMPLEMENT`](../../../c/naraku/syntax.md#nk_class_expr_type_t); `[^...]`, the outer one and a
-nested one).
+A complement ([`NK_CLASS_EXPR_COMPLEMENT`](../../../c/naraku/syntax.md#nk_class_expr_type_t); `[^...]`).
 
 ## Instance methods
 

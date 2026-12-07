@@ -4,8 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/encoding.rb`.
 
-A property that a name of `\p{...}` names, which
-`Naraku::Encoding.prop_name_lookup` finds ([`nk_prop_name_t`](../../../c/naraku/encoding.md#nk_prop_name_t)).
+A property that a name of `\p{...}` names ([`nk_prop_name_t`](../../../c/naraku/encoding.md#nk_prop_name_t)).
 
 ## Instance methods
 
@@ -15,9 +14,7 @@ A property that a name of `\p{...}` names, which
 char_prop
 ```
 
-The number of the property of characters ([`nk_char_prop_t`](../../../c/naraku/encoding.md#nk_char_prop_t)), as
-`Naraku::Encoding.prop_lookup` gives it; `nil` for a property of
-strings.
+The number of the property of characters ([`nk_char_prop_t`](../../../c/naraku/encoding.md#nk_char_prop_t)), or `nil`.
 
 A member, defined in `lib/naraku/encoding.rb`.
 
@@ -38,9 +35,7 @@ A member, defined in `lib/naraku/encoding.rb`.
 string_prop
 ```
 
-The number of the property of strings ([`nk_string_prop_t`](../../../c/naraku/encoding.md#nk_string_prop_t)), as
-`Naraku::Encoding#string_prop_strings` takes it; `nil` for a property
-of characters.
+The number of the property of strings ([`nk_string_prop_t`](../../../c/naraku/encoding.md#nk_string_prop_t)), or `nil`.
 
 A member, defined in `lib/naraku/encoding.rb`.
 

@@ -4,8 +4,8 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-The items written in a row ([`NK_CLASS_EXPR_UNION`](../../../c/naraku/syntax.md#nk_class_expr_type_t); e.g., `ab`, `a-z\d`),
-and the alternatives of `\q{...}`.
+The items written in a row ([`NK_CLASS_EXPR_UNION`](../../../c/naraku/syntax.md#nk_class_expr_type_t)), and the alternatives
+of `\q{...}`.
 
 ## Instance methods
 

@@ -32,7 +32,6 @@ nk_error_t ink_tree_rewrites_byte_peek(
     *out_result = NULL;
     return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
   }
-  // A lookahead with contents, in an encoding compatible with ASCII.
   INK_ASSERT(look <= SIZE_MAX - 1);
   if (!(node.subtree_end > look + 1 && ink_tree_rewrites_ascii_compatible(self))) {
     *out_result = NULL;
@@ -99,7 +98,6 @@ nk_error_t ink_tree_rewrites_one_char_set(
   ink_tree_node_array_t* nodes = self->tree->nodes;
   size_t i = index;
   while (nodes->items[i].type == NK_NODE_TYPE_GROUP) {
-    // A group without contents.
     INK_ASSERT(i <= SIZE_MAX - 1);
     if (nodes->items[i].subtree_end == i + 1) {
       *out_result = NULL;
@@ -227,7 +225,6 @@ nk_error_t ink_tree_rewrites_reduce_nested(
   size_t outer = index;
   uint32_t min = nodes->items[outer].lower_bound;
   for (;;) {
-    // The outer repetition is `+`, `*` or `?`, and not possessive.
     uint64_t max = nodes->items[outer].upper_bound;
     if (
       nodes->items[outer].quantifier_type == NK_QUANTIFIER_TYPE_POSSESSIVE ||
@@ -235,7 +232,6 @@ nk_error_t ink_tree_rewrites_reduce_nested(
     ) {
       break;
     }
-    // The inner one is `x+`, of the same kind.
     INK_ASSERT(outer <= SIZE_MAX - 1);
     size_t inner = outer + 1;
     for (;;) {

@@ -4,7 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A character type ([`nk_char_type_node_t`](../../../c/naraku/syntax.md#nk_char_type_node_t); e.g., `\w`, `\d`, `\s`, `\h`).
+A character type ([`nk_char_type_node_t`](../../../c/naraku/syntax.md#nk_char_type_node_t)).
 
 ## Instance methods
 
@@ -24,8 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 case_fold
 ```
 
-The case folding there, a [`Naraku::CaseFold`](../CaseFold.md) (as `(*case_fold=...)`
-and `(*case_fold_locale=...)` set it).
+The case folding there, a [`Naraku::CaseFold`](../CaseFold.md).
 
 A member, defined in `lib/naraku/node.rb`.
 

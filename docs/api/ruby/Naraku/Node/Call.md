@@ -4,8 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A call of a group ([`nk_call_node_t`](../../../c/naraku/syntax.md#nk_call_node_t); e.g., `\g<name>`, `\g<1>`,
-`\g<0>`).
+A call of a group ([`nk_call_node_t`](../../../c/naraku/syntax.md#nk_call_node_t)).
 
 ## Instance methods
 
@@ -36,8 +35,7 @@ A member, defined in `lib/naraku/node.rb`.
 name
 ```
 
-The name of the group, a String in the encoding of the pattern (`nil`
-without a name).
+The name of the group, or `nil`.
 
 A member, defined in `lib/naraku/node.rb`.
 

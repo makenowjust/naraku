@@ -4,7 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-An absence operator ([`nk_absence_node_t`](../../../c/naraku/syntax.md#nk_absence_node_t); e.g., `(?~abc)`).
+An absence operator ([`nk_absence_node_t`](../../../c/naraku/syntax.md#nk_absence_node_t)).
 
 ## Instance methods
 

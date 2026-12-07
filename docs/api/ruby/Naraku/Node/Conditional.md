@@ -4,8 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A conditional ([`nk_conditional_node_t`](../../../c/naraku/syntax.md#nk_conditional_node_t); e.g., `(?(1)yes|no)`,
-`(?(<name>)yes|no)`).
+A conditional ([`nk_conditional_node_t`](../../../c/naraku/syntax.md#nk_conditional_node_t)).
 
 ## Instance methods
 
@@ -36,7 +35,7 @@ A member, defined in `lib/naraku/node.rb`.
 has_depth?
 ```
 
-Whether it has a recursion level (e.g., `\k<name+1>`).
+Whether it has a recursion level.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -56,8 +55,7 @@ A member, defined in `lib/naraku/node.rb`.
 name
 ```
 
-The name of the group, a String in the encoding of the pattern (`nil`
-without a name).
+The name of the group, or `nil`.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -67,8 +65,7 @@ A member, defined in `lib/naraku/node.rb`.
 no_child
 ```
 
-What is matched when the group is not set, a [`Naraku::Node`](../Node.md) (`nil`
-without it).
+What is matched when the group is not set, a [`Naraku::Node`](../Node.md), or `nil`.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -79,8 +76,7 @@ resolved_capture_nums
 ```
 
 The numbers of the groups that it is resolved to, as an Array
-([`nk_node_get_resolved_capture_nums`](../../../c/naraku/syntax.md#nk_node_get_resolved_capture_nums)): one for a number, and all the
-groups of the name for a name.
+([`nk_node_get_resolved_capture_nums`](../../../c/naraku/syntax.md#nk_node_get_resolved_capture_nums)).
 
 A member, defined in `lib/naraku/node.rb`.
 

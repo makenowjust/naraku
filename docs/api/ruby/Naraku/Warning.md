@@ -4,10 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/error.rb`.
 
-A warning of parsing a pattern ([`nk_parser_warning_t`](../../c/naraku/syntax.md#nk_parser_warning_t)), which is not an
-exception: its code, and its place in the pattern. `Naraku.parse` and
-`Naraku.parse_light` give the warnings of a pattern
-(`Naraku::ParseResult#warnings`, `Naraku::ParseError#warnings`).
+A warning of parsing a pattern ([`nk_parser_warning_t`](../../c/naraku/syntax.md#nk_parser_warning_t)).
 
 ## Instance methods
 
@@ -17,8 +14,7 @@ exception: its code, and its place in the pattern. `Naraku.parse` and
 code
 ```
 
-The code of the warning ([`nk_warning_t`](../../c/naraku/error.md#nk_warning_t), an Integer: a value of
-[`Naraku::WarningCode`](WarningCode.md)).
+The code of the warning (a value of [`Naraku::WarningCode`](WarningCode.md)).
 
 A member, defined in `lib/naraku/error.rb`.
 
@@ -38,8 +34,7 @@ A member, defined in `lib/naraku/error.rb`.
 message
 ```
 
-The message of the warning, the one of its code ([`nk_warning_message`](../../c/naraku/error.md#nk_warning_message)):
-a String.
+The message of the code of the warning ([`nk_warning_message`](../../c/naraku/error.md#nk_warning_message)).
 
 Defined in `lib/naraku/error.rb`. Calls [`nk_warning_message`](../../c/naraku/error.md#nk_warning_message) (through [`Naraku::C.warning_message`](C.md#warning_message)).
 
@@ -49,8 +44,7 @@ Defined in `lib/naraku/error.rb`. Calls [`nk_warning_message`](../../c/naraku/er
 offset
 ```
 
-The offset of the beginning of the place of the warning in the pattern,
-in bytes.
+The offset of the place of the warning in the pattern, in bytes.
 
 A member, defined in `lib/naraku/error.rb`.
 

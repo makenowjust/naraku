@@ -5,16 +5,12 @@
 A class, a subclass of [`Naraku::C::Error`](C/Error.md), defined in `lib/naraku/error.rb`.
 
 An error of parsing a pattern, which `Naraku.parse` and
-`Naraku.parse_light` raise: its code (`#code`), its place in the
-pattern (`#offset` and `#length`, in bytes), the pattern and its encoding
-(`#pattern`, `#enc`), and what the parser read up to the error
-(`#warnings`, `#execution_settings`, `#limits`).
+`Naraku.parse_light` raise.
 
 Its message is the one of the code with the place, as
-`invalid group name (at span 3...5)`, or `(at offset 13)` for an empty
-place. For a pattern of the printable ASCII characters in an encoding
-whose characters are one byte at least, the message goes on with the
-pattern between `/`, and a line that marks the place under it.
+`invalid group name (at span 3...5)`. For a pattern of the printable ASCII
+characters in an encoding whose characters are one byte at least, the
+message goes on with the pattern and a line that marks the place under it.
 
 ## Class methods
 
@@ -24,14 +20,8 @@ pattern between `/`, and a line that marks the place under it.
 new(code, offset, length, pattern:, enc:, warnings: [], execution_settings: {}, limits: nil, errors: [])
 ```
 
-The error of the code `code` (an Integer, a value of
-[`Naraku::ErrorCode`](ErrorCode.md)) at the place of `length` bytes from the byte
-`offset` of the pattern `pattern` (a String) in the encoding `enc`
-(a [`Naraku::Encoding`](Encoding.md)), with its message (see the class), and with what
-the parser read up to the error (`warnings`, `execution_settings`,
-`limits` and `errors`, as the attributes of their names).
-`Naraku.parse` and `Naraku.parse_light` make it from the error that the
-C API returns and its place.
+The error of the code `code` at the place of `length` bytes from the
+byte `offset` of the pattern `pattern` in the encoding `enc`.
 
 Defined in `lib/naraku/error.rb` (`initialize`).
 
@@ -43,8 +33,7 @@ Defined in `lib/naraku/error.rb` (`initialize`).
 enc
 ```
 
-The encoding of the pattern (a [`Naraku::Encoding`](Encoding.md)), as given to the
-parser.
+The encoding of the pattern (a [`Naraku::Encoding`](Encoding.md)).
 
 An attribute, defined in `lib/naraku/error.rb`.
 
@@ -55,10 +44,7 @@ errors
 ```
 
 All the errors that `Naraku.parse_light` found with `recovers_errors`,
-reading on after the errors that keep the structure of the pattern (an
-Array of `Naraku::ParseError`, in the order of their places; this error
-is the first one found, which is one of them). Empty without
-`recovers_errors`, and for an error of `Naraku.parse`.
+in the order of their places, this error among them. Empty otherwise.
 
 An attribute, defined in `lib/naraku/error.rb`.
 
@@ -68,10 +54,9 @@ An attribute, defined in `lib/naraku/error.rb`.
 execution_settings
 ```
 
-The execution settings written at the head of the pattern that were
-read up to the error, as `Naraku::ParseResult#execution_settings` has
-them (as [`nk_parser_execution_settings`](../../c/naraku/syntax.md#nk_parser_execution_settings) gives them after an error).
-Empty for an error of `Naraku.parse_light`.
+The execution settings read up to the error, as
+`Naraku::ParseResult#execution_settings` has them. Empty for an error of
+`Naraku.parse_light`.
 
 An attribute, defined in `lib/naraku/error.rb`.
 
@@ -81,9 +66,7 @@ An attribute, defined in `lib/naraku/error.rb`.
 length
 ```
 
-The place of the error in the pattern, in bytes: the offset of its
-beginning, and its length (0 for an empty place, e.g., where a value is
-missing).
+The place of the error in the pattern, in bytes.
 
 An attribute, defined in `lib/naraku/error.rb`.
 
@@ -93,11 +76,9 @@ An attribute, defined in `lib/naraku/error.rb`.
 limits
 ```
 
-The limits of reading the pattern (a [`Naraku::PatternLimits`](PatternLimits.md)): the given
-ones, each lowered by the one written at the head of the pattern that
-was read up to the error, as `Naraku::ParseResult#limits` has them.
-`nil` for an error of `Naraku.parse_light`, and for an error made
-without them.
+The limits of reading the pattern (a [`Naraku::PatternLimits`](PatternLimits.md)) up to the
+error, as `Naraku::ParseResult#limits` has them. `nil` for an error of
+`Naraku.parse_light`.
 
 An attribute, defined in `lib/naraku/error.rb`.
 
@@ -107,9 +88,7 @@ An attribute, defined in `lib/naraku/error.rb`.
 offset
 ```
 
-The place of the error in the pattern, in bytes: the offset of its
-beginning, and its length (0 for an empty place, e.g., where a value is
-missing).
+The place of the error in the pattern, in bytes.
 
 An attribute, defined in `lib/naraku/error.rb`.
 
@@ -119,7 +98,7 @@ An attribute, defined in `lib/naraku/error.rb`.
 pattern
 ```
 
-The pattern that has the error (a String), as given to the parser.
+The pattern that has the error, as given to the parser.
 
 An attribute, defined in `lib/naraku/error.rb`.
 
@@ -129,8 +108,7 @@ An attribute, defined in `lib/naraku/error.rb`.
 warnings
 ```
 
-The warnings found up to the error (an Array of [`Naraku::Warning`](Warning.md)), in
-the order they are found.
+The warnings found up to the error (an Array of [`Naraku::Warning`](Warning.md)).
 
 An attribute, defined in `lib/naraku/error.rb`.
 

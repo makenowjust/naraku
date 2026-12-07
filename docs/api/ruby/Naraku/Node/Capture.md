@@ -4,7 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A capturing group ([`nk_capture_node_t`](../../../c/naraku/syntax.md#nk_capture_node_t); e.g., `(abc)`, `(?<name>abc)`).
+A capturing group ([`nk_capture_node_t`](../../../c/naraku/syntax.md#nk_capture_node_t)).
 
 ## Instance methods
 
@@ -44,8 +44,7 @@ A member, defined in `lib/naraku/node.rb`.
 name
 ```
 
-The name of the group, a String in the encoding of the pattern (`nil`
-without a name).
+The name of the group, or `nil`.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -55,8 +54,7 @@ A member, defined in `lib/naraku/node.rb`.
 name_length
 ```
 
-The length of the name as written in this group, in bytes (`nil`
-without a name).
+The length of the name in this group, in bytes, or `nil`.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -66,8 +64,7 @@ A member, defined in `lib/naraku/node.rb`.
 name_offset
 ```
 
-The offset of the name as written in this group, in bytes (`nil`
-without a name).
+The offset of the name in this group, in bytes, or `nil`.
 
 A member, defined in `lib/naraku/node.rb`.
 

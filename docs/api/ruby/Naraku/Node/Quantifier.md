@@ -4,7 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A quantifier ([`nk_quantifier_node_t`](../../../c/naraku/syntax.md#nk_quantifier_node_t); e.g., `a*`, `a+`, `a?`, `a{2,3}`).
+A quantifier ([`nk_quantifier_node_t`](../../../c/naraku/syntax.md#nk_quantifier_node_t)).
 
 ## Instance methods
 

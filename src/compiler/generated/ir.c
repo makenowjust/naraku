@@ -141,8 +141,6 @@ ink_ir_successors(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_term_t ter
       }
       return NK_SUCCESS;
     case INK_IR_TERM_REPEAT_END:
-      // The exit, or the block where the matching goes on when the group is
-      // not set, first.
       err = ink_usize_array_new(compiler, arena, out_result);
       if (err != NK_SUCCESS) {
         return err;
@@ -213,7 +211,6 @@ ink_ir_successors(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_term_t ter
       }
       return NK_SUCCESS;
     case INK_IR_TERM_CALL:
-      // The block after the call, then the subroutine.
       err = ink_usize_array_new(compiler, arena, out_result);
       if (err != NK_SUCCESS) {
         return err;
@@ -497,9 +494,6 @@ size_t ink_ir_new_shortest_match(ink_ir_t* self) {
   return self->num_shortest_matches - 1;
 }
 
-/**
- * The block that `block` only goes to, or `block` if it does more.
- */
 static size_t ink_ir_passed_to(ink_ir_t* self, size_t block) {
   if (self->blocks->items[block].ops->len != 0) {
     return block;

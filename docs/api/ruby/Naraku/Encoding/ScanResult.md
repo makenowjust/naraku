@@ -25,10 +25,8 @@ A member, defined in `lib/naraku/encoding.rb`.
 kind
 ```
 
-The kind of the text ([`nk_range_kind_t`](../../../c/naraku/scheme.md#nk_range_kind_t)): `:seven_bit` (all the bytes
-are ASCII characters, only in an ASCII-compatible scheme), `:valid`
-(all the characters are valid), or `:broken` (a character is invalid
-or incomplete).
+The kind of the text ([`nk_range_kind_t`](../../../c/naraku/scheme.md#nk_range_kind_t)): `:seven_bit`, `:valid`, or
+`:broken`.
 
 A member, defined in `lib/naraku/encoding.rb`.
 

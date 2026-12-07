@@ -4,8 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/encoding.rb`.
 
-A character that `Naraku::Encoding#next_char` reads at the head of a
-text ([`nk_char_t`](../../../c/naraku/scheme.md#nk_char_t)).
+A character that `Naraku::Encoding#next_char` reads ([`nk_char_t`](../../../c/naraku/scheme.md#nk_char_t)).
 
 ## Instance methods
 
@@ -25,9 +24,8 @@ A member, defined in `lib/naraku/encoding.rb`.
 len
 ```
 
-The number of the bytes to advance: at least 1, and at most the number
-of the bytes of the text. For an invalid or incomplete character, the
-minimum unit of the scheme (1 byte in an ASCII-compatible scheme).
+The number of the bytes to advance. For an invalid or incomplete
+character, the minimum unit of the scheme.
 
 A member, defined in `lib/naraku/encoding.rb`.
 
@@ -49,8 +47,7 @@ status
 ```
 
 The status of the character ([`nk_char_status_t`](../../../c/naraku/scheme.md#nk_char_status_t)): `:valid`,
-`:invalid`, or `:incomplete` (the bytes end in the middle of a
-character that is valid so far).
+`:invalid`, or `:incomplete`.
 
 A member, defined in `lib/naraku/encoding.rb`.
 

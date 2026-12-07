@@ -15,7 +15,7 @@ The result of one call of `Naraku::Encoding#normalize`
 bytes
 ```
 
-The written bytes, as a String (ASCII-8BIT).
+The written bytes.
 
 A member, defined in `lib/naraku/encoding.rb`.
 
@@ -35,9 +35,7 @@ A member, defined in `lib/naraku/encoding.rb`.
 no_room?
 ```
 
-Whether the normalization of the first piece did not fit in the output
-(nothing is read or written): the caller calls again with a larger
-capacity.
+Whether the normalization of the first piece did not fit in the output.
 
 A member, defined in `lib/naraku/encoding.rb`.
 
@@ -47,8 +45,7 @@ A member, defined in `lib/naraku/encoding.rb`.
 read
 ```
 
-The number of the read bytes (up to a boundary of the normalization):
-less than the size of the input when the output was full.
+The number of the read bytes, up to a boundary of the normalization.
 
 A member, defined in `lib/naraku/encoding.rb`.
 

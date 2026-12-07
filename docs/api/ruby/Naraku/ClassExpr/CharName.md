@@ -4,9 +4,8 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A name of a character ([`NK_CLASS_EXPR_CHAR_NAME`](../../../c/naraku/syntax.md#nk_class_expr_type_t); e.g., `\N{LATIN SMALL
-LETTER A}`), with the name as it is written. The name may be of a named
-character sequence.
+A name of a character ([`NK_CLASS_EXPR_CHAR_NAME`](../../../c/naraku/syntax.md#nk_class_expr_type_t)), with the name as it
+is written.
 
 ## Instance methods
 
@@ -16,7 +15,7 @@ character sequence.
 name
 ```
 
-The name in the braces, a String in the encoding of the pattern.
+The name in the braces.
 
 A member, defined in `lib/naraku/node.rb`.
 

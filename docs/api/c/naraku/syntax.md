@@ -27,14 +27,9 @@ typedef struct {
 } nk_pbuf_t;
 ```
 
-Structure representing a pattern buffer.
-
-A pattern buffer is a contiguous sequence of bytes that represents a portion
-of the regex pattern. It can either be a view into the original pattern
-string (i.e., `NK_PBUF_VIEW`) or a buffer allocated from the arena of the
-parser (i.e., `NK_PBUF_OWNED`), e.g., for a name with escapes. Both live as
-long as the parser (and the pattern string). The `bytes` and `bytes_end`
-fields indicate the range of bytes in the buffer.
+Structure representing a pattern buffer: a portion of the pattern, either a
+view into the pattern string or a buffer allocated from the arena of the
+parser, e.g., for a name with escapes. Both live as long as the parser.
 
 ## `nk_node_t`
 
@@ -242,9 +237,6 @@ typedef enum {
 
 Enumeration of node types.
 
-The `type` field in `nk_node_t` indicates the actual type of the node,
-which determines the struct of the node (see `nk_node_t`).
-
 - `NK_NODE_TYPE_UNKNOWN` = 0
 - `NK_NODE_TYPE_LITERAL` = 1
 - `NK_NODE_TYPE_CHAR_CLASS` = 2
@@ -277,12 +269,8 @@ struct nk_node {
 };
 ```
 
-Structure of the part common to all regex AST nodes.
-
-Each node is the struct of its type (e.g., `nk_literal_node_t` for
-`NK_NODE_TYPE_LITERAL`), whose first member `base` is this part. A node is
-passed as a pointer to this part (`nk_node_t*`), which is cast to a pointer
-to the struct of its `type` to read the rest.
+Structure of the part common to all regex AST nodes: the first member `base`
+of the struct of each type, to which a `nk_node_t*` is cast by its `type`.
 
 ## `nk_char_settings_t`
 
@@ -294,9 +282,8 @@ typedef struct {
 } nk_char_settings_t;
 ```
 
-Structure representing how a node reads characters, by the settings at its
-position. The nodes that read characters (literals, character classes,
-character types, character properties and back references) have it.
+Structure representing how a node that reads characters reads them, by the
+settings at its position.
 
 ## `struct nk_literal_node`
 
@@ -309,11 +296,8 @@ struct nk_literal_node {
 ```
 
 Structure representing a literal node in the regex AST: the characters
-written in a row, without a quantifier, are one literal. Under
-`(*string_escapes)`, the codes of one `\u{...}` or `\x{...}` (e.g.,
-`\u{61 62}`) are one literal, which a quantifier repeats as a whole
-(`\u{61 62}+` is a quantifier of the literal `ab`); without a quantifier, it
-joins the literals next to it as the other characters.
+written in a row, without a quantifier. Under `(*string_escapes)`, a
+quantifier repeats the codes of one `\u{...}` or `\x{...}` as a whole.
 
 ## `nk_char_type_t`
 
@@ -326,7 +310,7 @@ typedef enum {
 } nk_char_type_t;
 ```
 
-Enumeration of character types (e.g., `\w`, `\d`, `\s`, `\h`).
+Enumeration of character types.
 
 - `NK_CHAR_TYPE_WORD` = 0
 - `NK_CHAR_TYPE_DIGIT` = 1
@@ -354,7 +338,7 @@ typedef enum {
 } nk_posix_char_class_t;
 ```
 
-Enumeration of POSIX character classes (e.g., `[[:digit:]]`).
+Enumeration of POSIX character classes.
 
 - `NK_POSIX_CHAR_CLASS_ALNUM` = 0
 - `NK_POSIX_CHAR_CLASS_ALPHA` = 1
@@ -381,8 +365,8 @@ typedef struct {
 } nk_char_name_ref_t;
 ```
 
-Structure representing a name of `\N{...}` (e.g., `\N{LATIN SMALL LETTER A}`)
-under `(*character_names)`, as it is written: the parser does not look it up.
+Structure representing a name of `\N{...}` under `(*character_names)`, as it
+is written: the parser does not look it up.
 
 ## `nk_class_expr_type_t`
 
@@ -474,44 +458,18 @@ struct nk_class_expr {
 
 Structure representing an expression in a character class.
 
-The items written in a row bind tighter than the operators (`[a-z--aeiou]`
-is `DIFFERENCE(a-z, UNION(a, e, i, o, u))`), and a chain of one operator is
-one node (`[a&&b&&c]` is `INTERSECTION(a, b, c)`). Different operators
-cannot be mixed without brackets (`NK_ERR_MIXED_CHAR_CLASS_OPERATORS`).
+The items written in a row bind tighter than the operators, and a chain of
+one operator is one node. A nested class is the expression of its contents,
+whose span is widened to the brackets; a negated one is a `COMPLEMENT`.
 
-A nested class is the expression of its contents, whose span is widened to
-the brackets (`[a[bc]]` is `UNION(a, UNION(b, c))`, the second union
-spanning `[bc]`); a negated one is a `COMPLEMENT` spanning the brackets.
-`\P{...}`, `\W` and `[:^alpha:]` are leaves with `is_positive` false.
-
-Under `(*string_escapes)`, a class has strings (`STRING`):
-
-- `\u{...}` and `\x{...}` of two or more codes are a string of them, each
-  code a `CODE` spanning its part of the escape (`[a\u{61 62}]` is
-  `UNION(a, STRING(a, b))`, the string spanning `\u{61 62}`, its codes
-  `\u{61` and ` 62}`). An escape of one code is a `CODE`.
-- `\q{...}` is the `UNION` of its alternatives, spanning `\q{...}`. An
-  alternative of one character is the character (a `CODE` or a
-  `CHAR_NAME`), and the others are a `STRING` of the characters, spanning
-  them: an empty one is a `STRING` of no children, spanning nothing where it
-  ends (at `|` or `}`). An escape of codes in it gives all of them, and a
-  name one piece (`\q{\u{61 62}c|\N{...}}` is
-  `UNION(STRING(a, b, c), CHAR_NAME)`). One alternative alone is itself,
-  spanning `\q{...}` as a nested class (`\q{a}` is a `CODE`, `\q{}` an empty
-  `STRING`).
-- A named character sequence is a `CHAR_NAME`, as the other names.
-
-A string is not an end of a range, nor is `\q{...}`, even of one character
-(`NK_ERR_INVALID_CHAR_CLASS_RANGE`).
+Under `(*string_escapes)`, `\u{...}` and `\x{...}` of two or more codes are a
+`STRING` of `CODE`s, and `\q{...}` is the `UNION` of its alternatives, an
+alternative of one character being the character. One alternative alone is
+itself, spanning `\q{...}`.
 
 The names of `\p{...}` and `\N{...}` are left as they are written: what they
-name (a property of characters or of strings, a character or a named
-character sequence), whether the charset has it, and whether a negated set
-may have strings (e.g., `[^\p{RGI_Emoji}]`, `[^\q{ab}]`, or `[^ß]` under
-`i`, whose case folding makes a string) are decided by the meaning of the
-matching, as are the order in which a class with strings tries its
-characters and strings (by `class_sets` of the class) and what a named
-character sequence at an end of a range is.
+name, and whether a negated set may have strings, are decided by the meaning
+of the matching.
 
 ## `struct nk_char_class_node`
 
@@ -539,8 +497,7 @@ struct nk_char_type_node {
 };
 ```
 
-Structure representing a character type node in the regex AST
-(e.g., `\w`, `\d`, `\s`, `\h`).
+Structure representing a character type node in the regex AST.
 
 ## `struct nk_char_prop_node`
 
@@ -557,10 +514,8 @@ struct nk_char_prop_node {
 };
 ```
 
-Structure representing a property node in the regex AST (e.g., `\p{Lu}`,
-`\P{Lu}`, `\p{^Lu}`), with its name as it is written. The name may be of a
-property of strings (e.g., `\p{RGI_Emoji}`), which is only under both
-`(*string_escapes)` and `(*class_sets)`.
+Structure representing a property node in the regex AST, with its name as
+it is written. The name may be of a property of strings.
 
 ## `struct nk_char_name_node`
 
@@ -573,11 +528,9 @@ struct nk_char_name_node {
 };
 ```
 
-Structure representing a name of a character in the regex AST (e.g.,
-`\N{LATIN SMALL LETTER A}` under `(*character_names)`), with the name as it
-is written. The name may be of a named character sequence, which is only
-under `(*string_escapes)`: a string, which a quantifier repeats as a whole
-(e.g., `\N{KEYCAP DIGIT ONE}+`).
+Structure representing a name of a character in the regex AST, with the
+name as it is written. The name may be of a named character sequence, which
+a quantifier repeats as a whole.
 
 ## `struct nk_dot_node`
 
@@ -588,7 +541,7 @@ struct nk_dot_node {
 };
 ```
 
-Structure representing a dot node in the regex AST (i.e., `.`).
+Structure representing a dot node in the regex AST (`.`).
 
 ## `struct nk_newline_node`
 
@@ -598,7 +551,7 @@ struct nk_newline_node {
 };
 ```
 
-Structure representing a newline node in the regex AST (i.e., `\R`).
+Structure representing a newline node in the regex AST (`\R`).
 
 ## `struct nk_grapheme_cluster_node`
 
@@ -609,7 +562,7 @@ struct nk_grapheme_cluster_node {
 };
 ```
 
-Structure representing a grapheme cluster node in the regex AST (i.e., `\X`).
+Structure representing a grapheme cluster node in the regex AST (`\X`).
 
 ## `struct nk_keep_node`
 
@@ -619,7 +572,7 @@ struct nk_keep_node {
 };
 ```
 
-Structure representing a keep node in the regex AST (i.e., `\K`).
+Structure representing a keep node in the regex AST (`\K`).
 
 ## `nk_ref_target_kind_t`
 
@@ -630,8 +583,7 @@ typedef enum {
 } nk_ref_target_kind_t;
 ```
 
-Enumeration of reference target kinds used by back references and
-conditionals.
+Enumeration of reference target kinds used by back references and conditionals.
 
 - `NK_REF_TARGET_KIND_CAPTURE_NUM` = 0
 - `NK_REF_TARGET_KIND_NAME` = 1
@@ -652,8 +604,7 @@ struct nk_back_ref_node {
 };
 ```
 
-Structure representing a back reference node in the regex AST (e.g., `\1`,
-`\k<name>`).
+Structure representing a back reference node in the regex AST.
 
 ## `nk_call_target_kind_t`
 
@@ -665,7 +616,7 @@ typedef enum {
 } nk_call_target_kind_t;
 ```
 
-Structure representing a call node in the regex AST (e.g., `\g<name>`).
+Enumeration of the targets of a call (`\g<...>`).
 
 - `NK_CALL_TARGET_KIND_ROOT` = 0
 - `NK_CALL_TARGET_KIND_CAPTURE_NUM` = 1
@@ -706,7 +657,7 @@ typedef enum {
 } nk_assertion_type_t;
 ```
 
-Enumeration of assertion types (e.g., `^`, `$`, `\b`, `(?=...)`).
+Enumeration of assertion types.
 
 - `NK_ASSERTION_TYPE_BEGIN_OF_LINE` = 0
 - `NK_ASSERTION_TYPE_END_OF_LINE` = 1
@@ -735,8 +686,7 @@ struct nk_assertion_node {
 };
 ```
 
-Structure representing an assertion node in the regex AST
-(e.g., `^`, `$`, `\b`, `(?=...)`, `(?<!...)`).
+Structure representing an assertion node in the regex AST.
 
 ## `nk_quantifier_type_t`
 
@@ -767,8 +717,7 @@ struct nk_quantifier_node {
 };
 ```
 
-Structure representing a quantifier node in the regex AST (e.g., `a*`, `a+`,
-`a?`).
+Structure representing a quantifier node in the regex AST.
 
 ## `struct nk_capture_node`
 
@@ -784,8 +733,7 @@ struct nk_capture_node {
 };
 ```
 
-Structure representing a capturing group node in the regex AST
-(e.g., `(abc)`, `(?<name>abc)`).
+Structure representing a capturing group node in the regex AST.
 
 ## `struct nk_group_node`
 
@@ -796,8 +744,7 @@ struct nk_group_node {
 };
 ```
 
-Structure representing a non-capturing group node in the regex AST
-(e.g., `(?:abc)`, `(?imx:abc)`, `(?imx)abc`).
+Structure representing a non-capturing group node in the regex AST.
 
 ## `struct nk_atomic_node`
 
@@ -808,8 +755,7 @@ struct nk_atomic_node {
 };
 ```
 
-Structure representing an atomic group node in the regex AST (e.g.,
-`(?>abc)`).
+Structure representing an atomic group node in the regex AST (`(?>...)`).
 
 ## `struct nk_absence_node`
 
@@ -820,7 +766,7 @@ struct nk_absence_node {
 };
 ```
 
-Structure representing an absence node in the regex AST (e.g., `(?~abc)`).
+Structure representing an absence node in the regex AST (`(?~...)`).
 
 ## `struct nk_conditional_node`
 
@@ -839,8 +785,7 @@ struct nk_conditional_node {
 };
 ```
 
-Structure representing a conditional node in the regex AST (e.g.,
-`(?(condition)yes|no)`).
+Structure representing a conditional node in the regex AST.
 
 ## `struct nk_concat_node`
 
@@ -852,7 +797,7 @@ struct nk_concat_node {
 };
 ```
 
-Structure representing a concatenation node in the regex AST (e.g., `abc`).
+Structure representing a concatenation node in the regex AST.
 
 ## `struct nk_alt_node`
 
@@ -864,7 +809,7 @@ struct nk_alt_node {
 };
 ```
 
-Structure representing an alternation node in the regex AST (e.g., `a|b|c`).
+Structure representing an alternation node in the regex AST.
 
 ## `nk_parser_t`
 
@@ -884,8 +829,7 @@ typedef struct {
 } nk_parser_warning_t;
 ```
 
-Structure representing a warning of the parser: its kind and its place in
-the pattern (in bytes).
+Structure representing a warning of the parser and its place in the pattern.
 
 ## `nk_parser_error_t`
 
@@ -897,8 +841,7 @@ typedef struct {
 } nk_parser_error_t;
 ```
 
-Structure representing an error of the parser: its code and its place in
-the pattern (in bytes).
+Structure representing an error of the parser and its place in the pattern.
 
 ## `nk_execution_setting_t`
 
@@ -920,38 +863,29 @@ typedef enum {
 ```
 
 Enumeration of the execution settings that the switches at the head of a
-pattern write, one bit for each (the bits of `nk_execution_settings_t`'s
-`written`), with the switch that writes it.
+pattern write, one bit for each.
 
 A switch of the specification, `(*name=value)`, is one that every engine
 follows. A setting of the implementation, `(**name)` or `(**name=value)`,
 is one of Naraku's engine, which another engine may ignore; Naraku ignores
 one of a name it does not know, with `NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING`.
-The name is ASCII letters, digits and `_`, at least one; without such a name
-(e.g., `(**)`, `(***foo)`), it is `NK_ERR_UNDEFINED_SWITCH`, as after `(*`.
-A name written in the other form is `NK_ERR_WRONG_SWITCH_FORM`.
 
 The value of a limit is decimal digits, in the unit of its field, but the
 one of `(*timeout=...)`, which is seconds with up to 9 digits after `.`.
 
 - `NK_EXECUTION_SETTING_MAX_INTERVAL_BOUND` = 1: `(*max_interval_bound=...)`.
 - `NK_EXECUTION_SETTING_MAX_PARSE_DEPTH` = 2: `(*max_parse_depth=...)`.
-- `NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS` = 4: `(*timeout=...)`, in seconds (e.g., `(*timeout=0.5)`), as `match_timeout_ns`.
-- `NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE` = 8: `(**max_parse_arena_size=...)`, a setting of the implementation.
-- `NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE` = 16: `(**max_parse_stack_size=...)`, a setting of the implementation.
-- `NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE` = 32: `(**max_match_stack_size=...)`, a setting of the implementation.
-- `NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE` = 64: `(**max_memo_table_size=...)`, a setting of the implementation.
-- `NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE` = 128: `(**max_dfa_cache_size=...)`, a setting of the implementation.
-- `NK_EXECUTION_SETTING_NO_BACKTRACK` = 256: `(**no_backtrack)`, a setting of the implementation without a value,
-  which the compiler reads.
-- `NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE` = 512: `(**must_be_memoizable)`, a setting of the implementation without a
-  value: the compiler must memoize the pattern so that
+- `NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS` = 4: `(*timeout=...)`.
+- `NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE` = 8: `(**max_parse_arena_size=...)`.
+- `NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE` = 16: `(**max_parse_stack_size=...)`.
+- `NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE` = 32: `(**max_match_stack_size=...)`.
+- `NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE` = 64: `(**max_memo_table_size=...)`.
+- `NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE` = 128: `(**max_dfa_cache_size=...)`.
+- `NK_EXECUTION_SETTING_NO_BACKTRACK` = 256: `(**no_backtrack)`, which the compiler reads.
+- `NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE` = 512: `(**must_be_memoizable)`: the compiler must memoize the pattern so that
   `Regexp.linear_time?` is true, or compiling the pattern is an error.
-  Written with `(**no_backtrack)`, it is an error of parsing,
-  `NK_ERR_CONFLICTING_EXECUTION_SETTINGS`.
-- `NK_EXECUTION_SETTING_MEMO_TABLE` = 1024: `(**memo_table=...)`, a setting of the implementation: `auto`,
-  `keep_all`, `evict` or `none` (`nk_memo_table_strategy_t`).
-- `NK_EXECUTION_SETTING_MAX_NFA_SIZE` = 2048: `(**max_nfa_size=...)`, a setting of the implementation, which the compiler reads.
+- `NK_EXECUTION_SETTING_MEMO_TABLE` = 1024: `(**memo_table=...)`.
+- `NK_EXECUTION_SETTING_MAX_NFA_SIZE` = 2048: `(**max_nfa_size=...)`, which the compiler reads.
 
 ## `nk_execution_settings_t`
 
@@ -965,25 +899,16 @@ typedef struct {
 ```
 
 Structure representing the execution settings written at the head of a
-pattern, by the switches before anything else (e.g.,
-`(*max_parse_depth=10)(*timeout=0.5)(**no_backtrack)`), in any order with
-the other switches there (see `nk_execution_setting_t`). A setting is
-written only if its bit is in `written`; the fields of the others are 0. A
-setting without a value is only its bit.
+pattern, by the switches before anything else. A setting is written only if
+its bit is in `written`; the fields of the others are 0.
 
 A limit written there can only lower the limit of the host. The parser
-parses the rest of the pattern with the smaller of each limit of parsing
-and the one of its options, and keeps the smaller of the limit of compiling
-(`max_nfa_size`) and the one of its options for the compiler, in the
-limits of the parser. The limits of the matchings are only recorded:
-the compiler takes the smaller of each and the host's (`match_timeout_ns` 0
-of the host is no timeout), and a limit that the host gives to a matching
-takes precedence over both.
+uses the smaller of each limit of reading the pattern and the one of its
+options. The limits of the matchings are only recorded: the compiler takes
+the smaller of each and the host's, and a limit that the host gives to a
+matching takes precedence over both.
 
 - `written`: The settings written, as the bits of `nk_execution_setting_t`.
-- `pattern_limits`: The limits of reading the pattern written (e.g., `(*max_parse_depth=100)`).
-- `match_limits`: The limits of the matchings written (e.g., `(**max_memo_table_size=1048576)`, `(*timeout=0.5)`).
-- `match_options`: The options of the matchings written (e.g., `(**memo_table=evict)`).
 
 ## `nk_capture_entry_t`
 
@@ -998,8 +923,8 @@ typedef struct {
 } nk_capture_entry_t;
 ```
 
-An entry of the table of the captures: the numbers of the groups of a name
-(in the order of the groups), or the number of a group without the names.
+An entry of the table of the captures: the numbers of the groups of a name,
+or the number of a group without the names.
 
 ## `NK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED`
 
@@ -1112,8 +1037,7 @@ nk_error_t nk_parser_init(
 ```
 
 Initializes a regex parser with the given pattern, its encoding and options.
-
-The pattern must live as long as the parser: the tree refers to it.
+The pattern must live as long as the parser.
 
 ## `nk_parser_parse`
 
@@ -1121,10 +1045,8 @@ The pattern must live as long as the parser: the tree refers to it.
 nk_error_t nk_parser_parse(nk_parser_t* parser, nk_node_t** out_node_ptr);
 ```
 
-Parses the regex pattern and builds the AST.
-
-The nodes are allocated from the arena of the parser, and live until
-`nk_parser_free` is called. They cannot be freed one by one.
+Parses the regex pattern and builds the AST. The nodes live until
+`nk_parser_free` is called.
 
 ## `nk_parser_postprocess`
 
@@ -1133,8 +1055,7 @@ nk_error_t nk_parser_postprocess(nk_parser_t* parser, nk_node_t* root_node);
 ```
 
 Resolves the references in the parsed AST: numbers the captures, makes the
-table of the captures, and resolves the references to the groups. The names
-of `\p{...}` and `\N{...}` are left as they are written.
+table of the captures, and resolves the references to the groups.
 
 ## `nk_node_get_resolved_capture_nums`
 
@@ -1143,8 +1064,7 @@ nk_error_t
 nk_node_get_resolved_capture_nums(const nk_parser_t* parser, const nk_node_t* node, uint32_t* out_capture_nums);
 ```
 
-Copies resolved capture numbers for a resolved reference node
-(`back_ref`, `conditional`) into `out_capture_nums`.
+Copies resolved capture numbers for a resolved reference node into `out_capture_nums`.
 
 ## `nk_parser_warnings`
 
@@ -1153,8 +1073,8 @@ const nk_parser_warning_t* nk_parser_warnings(const nk_parser_t* parser, size_t*
 ```
 
 Returns the warnings found by `nk_parser_parse` and
-`nk_parser_postprocess`, in the order they are found, and stores their
-number in `*out_len`. They live until the parser is freed.
+`nk_parser_postprocess`, and stores their number in `*out_len`. They live
+until the parser is freed.
 
 ## `nk_parser_execution_settings`
 
@@ -1163,7 +1083,7 @@ const nk_execution_settings_t* nk_parser_execution_settings(const nk_parser_t* p
 ```
 
 Returns the execution settings written at the head of the pattern, read by
-`nk_parser_parse` (none before it). They live until the parser is freed.
+`nk_parser_parse`. They live until the parser is freed.
 
 ## `nk_parser_free`
 

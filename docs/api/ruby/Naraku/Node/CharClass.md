@@ -4,7 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A character class ([`nk_char_class_node_t`](../../../c/naraku/syntax.md#nk_char_class_node_t); e.g., `[a-z]`).
+A character class ([`nk_char_class_node_t`](../../../c/naraku/syntax.md#nk_char_class_node_t)).
 
 ## Instance methods
 
@@ -14,8 +14,7 @@ A character class ([`nk_char_class_node_t`](../../../c/naraku/syntax.md#nk_char_
 case_fold
 ```
 
-The case folding there, a [`Naraku::CaseFold`](../CaseFold.md) (as `(*case_fold=...)`
-and `(*case_fold_locale=...)` set it).
+The case folding there, a [`Naraku::CaseFold`](../CaseFold.md).
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -46,8 +45,7 @@ A member, defined in `lib/naraku/node.rb`.
 expr
 ```
 
-The expression of the class, a [`Naraku::ClassExpr`](../ClassExpr.md): `[^...]` is a
-[`Naraku::ClassExpr::Complement`](../ClassExpr/Complement.md) at the root.
+The expression of the class, a [`Naraku::ClassExpr`](../ClassExpr.md).
 
 A member, defined in `lib/naraku/node.rb`.
 

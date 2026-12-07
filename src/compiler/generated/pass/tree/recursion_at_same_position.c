@@ -136,8 +136,8 @@ nk_error_t ink_recursion_at_same_position_find(
       found->items[edge.call] = true;
     }
   }
-  // The calls of the groups of ways back (a strongly connected
-  // component) that may read both forward and backward.
+  // The calls of the strongly connected components that may read both
+  // forward and backward.
   ink_usize_array_t* all;
   ink_bool_array_t* value;
   err = ink_bool_array_new_filled(compiler, scratch, edges->len, true, &value);
@@ -194,17 +194,10 @@ nk_error_t ink_recursion_at_same_position_find(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * The key of the group `num` entered in the direction `dir`.
- */
 static size_t ink_recursion_at_same_position_key_of(uint32_t num, ink_direction_t dir) {
   return dir == INK_DIRECTION_FORWARD ? (size_t)((int64_t)num * 2) : (size_t)((int64_t)num * 2 + 1);
 }
 
-/**
- * The key of the group that the call of `edge` enters, in the direction
- * it is read in.
- */
 static size_t ink_recursion_at_same_position_target_of(
   ink_recursion_at_same_position_t* self,
   ink_recursion_at_same_position_edge_t edge
@@ -213,9 +206,8 @@ static size_t ink_recursion_at_same_position_target_of(
 }
 
 /**
- * Whether each node may read a character (a call and a back reference
- * are taken to may): from the last node, so that the children of a node
- * come before it.
+ * Whether each node may read a character, from the last node so that the
+ * children of a node come before it.
  */
 static nk_error_t ink_recursion_at_same_position_may_read_nodes(
   ink_compiler_t* compiler,
@@ -264,17 +256,11 @@ static nk_error_t ink_recursion_at_same_position_may_read_nodes(
   return NK_SUCCESS;
 }
 
-/**
- * Whether a quantifier reads its child: its upper bound is not 0.
- */
 static bool ink_recursion_at_same_position_repeats(ink_tree_node_t node) {
   uint64_t upper = node.upper_bound;
   return upper == UINT64_MAX || (uint32_t)upper > 0;
 }
 
-/**
- * Whether a child of the node at `index` is true in `values`.
- */
 static bool ink_recursion_at_same_position_any_child(
   ink_recursion_at_same_position_t* self,
   ink_bool_array_t* values,
@@ -291,10 +277,6 @@ static bool ink_recursion_at_same_position_any_child(
   return false;
 }
 
-/**
- * The reading after an element read in the direction `dir`, which may
- * read a character if `may_read`, and may read nothing if `nullable`.
- */
 static ink_recursion_at_same_position_reading_t ink_recursion_at_same_position_then_read(
   ink_recursion_at_same_position_reading_t reading,
   ink_direction_t dir,
@@ -310,8 +292,7 @@ static ink_recursion_at_same_position_reading_t ink_recursion_at_same_position_t
 
 /**
  * The calls that the matching may reach, from the groups and the
- * directions that it may enter by a call (with the whole pattern read
- * forward), each in the order in which they are entered.
+ * directions that it may enter by a call.
  */
 static nk_error_t ink_recursion_at_same_position_entered_edges(
   ink_compiler_t* compiler,
@@ -376,12 +357,10 @@ static nk_error_t ink_recursion_at_same_position_entered_edges(
 }
 
 /**
- * Adds the calls that the matching of the group and the direction of
- * the key `from` may reach to `edges`: each with the direction it is
- * read in and the reading on the way there, in the order of the
- * matching. `pending` is the stack of the nodes to read, empty before
- * and after (one for all the keys, so that the search from each key
- * allocates nothing but its edges).
+ * Adds the calls that the matching from the key `from` may reach to
+ * `edges`, in the order of the matching. `pending` is empty before and
+ * after, shared by all the keys so that each search allocates nothing but
+ * its edges.
  */
 static nk_error_t ink_recursion_at_same_position_add_calls(
   ink_compiler_t* compiler,
@@ -470,7 +449,6 @@ static nk_error_t ink_recursion_at_same_position_add_calls(
         if (!ink_recursion_at_same_position_repeats(node)) {
           continue;
         }
-        // The earlier iterations, if any.
         uint64_t upper = node.upper_bound;
         bool more = upper == UINT64_MAX || (uint32_t)upper > 1;
         err = ink_recursion_at_same_position_push_children(
@@ -510,8 +488,7 @@ static nk_error_t ink_recursion_at_same_position_add_calls(
       case NK_NODE_TYPE_CONCAT:
       {
         // Each child after the readings of those before it in the
-        // direction: the first read on the top, and the readings from
-        // there.
+        // direction.
         size_t first = pending->len;
         err = ink_recursion_at_same_position_add_children(compiler, arena, self, pending, index, dir, reading);
         if (err != NK_SUCCESS) {
@@ -548,8 +525,7 @@ static nk_error_t ink_recursion_at_same_position_add_calls(
 }
 
 /**
- * Adds the children of the node at `index` to `pending`, each to read
- * in the direction `dir` after `reading`, the first read first.
+ * The first child is read first.
  */
 static nk_error_t ink_recursion_at_same_position_push_children(
   ink_compiler_t* compiler,
@@ -571,8 +547,7 @@ static nk_error_t ink_recursion_at_same_position_push_children(
 }
 
 /**
- * Adds the children of the node at `index` to `pending`, each to read
- * in the direction `dir` after `reading`, the last on the top.
+ * The last child is on the top.
  */
 static nk_error_t ink_recursion_at_same_position_add_children(
   ink_compiler_t* compiler,
@@ -602,9 +577,6 @@ static nk_error_t ink_recursion_at_same_position_add_children(
   return NK_SUCCESS;
 }
 
-/**
- * Reverses the visits of `pending` from the index `first`.
- */
 static void
 ink_recursion_at_same_position_reverse_from(ink_recursion_at_same_position_visit_array_t* pending, size_t first) {
   INK_ASSERT(pending->len >= first);
@@ -626,11 +598,8 @@ ink_recursion_at_same_position_reverse_from(ink_recursion_at_same_position_visit
 }
 
 /**
- * The strongly connected components of the keys, by the edges that are
- * `used`: the component of each key, the same for two keys that reach
- * each other by them. The keys are searched by the edges from them,
- * then each component is found from the key whose search ended last, by
- * the edges to them.
+ * The strongly connected component of each key, by the edges that are
+ * `used` (Kosaraju's algorithm).
  */
 static nk_error_t ink_recursion_at_same_position_components(
   ink_compiler_t* compiler,
@@ -690,7 +659,6 @@ static nk_error_t ink_recursion_at_same_position_components(
       return ink_compiler_leave(scratch, scratch_mark, err);
     }
   }
-  // The keys in the order in which their searches end.
   ink_usize_array_t* order;
   err = ink_usize_array_new(compiler, scratch, &order);
   if (err != NK_SUCCESS) {

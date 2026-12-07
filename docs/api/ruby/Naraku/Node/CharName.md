@@ -4,10 +4,8 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A name of a character ([`nk_char_name_node_t`](../../../c/naraku/syntax.md#nk_char_name_node_t); e.g., `\N{LATIN SMALL
-LETTER A}` under `(*character_names)`), with the name as it is written:
-the parser does not look it up. The name may be of a named character
-sequence.
+A name of a character ([`nk_char_name_node_t`](../../../c/naraku/syntax.md#nk_char_name_node_t)), with the name as it is
+written: the parser does not look it up.
 
 ## Instance methods
 
@@ -17,8 +15,7 @@ sequence.
 case_fold
 ```
 
-The case folding there, a [`Naraku::CaseFold`](../CaseFold.md) (as `(*case_fold=...)`
-and `(*case_fold_locale=...)` set it).
+The case folding there, a [`Naraku::CaseFold`](../CaseFold.md).
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -49,7 +46,7 @@ A member, defined in `lib/naraku/node.rb`.
 name
 ```
 
-The name in the braces, a String in the encoding of the pattern.
+The name in the braces.
 
 A member, defined in `lib/naraku/node.rb`.
 

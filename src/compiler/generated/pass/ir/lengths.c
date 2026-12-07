@@ -194,7 +194,6 @@ nk_error_t ink_lengths_init(
   if (err != NK_SUCCESS) {
     return err;
   }
-  // The graph and the tables of the analyses are not read after them.
   ink_lengths_edge_array_array_clear(compiler, self->edges);
   ink_lengths_length_array_clear(compiler, self->weights);
   ink_lengths_edge_array_array_clear(compiler, self->preds);
@@ -364,10 +363,6 @@ nk_error_t ink_lengths_fold_options(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * The bytes of the code, or none where the encoding has no character of
- * it.
- */
 static nk_error_t ink_lengths_encode(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -395,16 +390,10 @@ static nk_error_t ink_lengths_encode(
   return NK_SUCCESS;
 }
 
-/**
- * The scheme of the encoding.
- */
 static nk_scheme_t ink_lengths_scheme(ink_lengths_t* self) {
   return self->enc->scheme;
 }
 
-/**
- * The least and the most bytes of a character of the encoding.
- */
 static size_t ink_lengths_min_len(ink_lengths_t* self) {
   return nk_scheme_info(ink_lengths_scheme(self))->min_len;
 }
@@ -414,10 +403,7 @@ static size_t ink_lengths_max_len(ink_lengths_t* self) {
 }
 
 /**
- * The least and the most bytes of the characters that the string after
- * the case folding `fold_str` by `fold` reads: by the ways to read each
- * code and on (`fold_options`). The code 0 is also an invalid byte
- * sequence.
+ * The code 0 is also an invalid byte sequence.
  */
 static nk_error_t ink_lengths_fold_length(
   ink_compiler_t* compiler,
@@ -431,7 +417,6 @@ static nk_error_t ink_lengths_fold_length(
   nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   size_t n = self->ir->fold_strs->items[fold_str]->len;
-  // Those of the codes from each on (nil if no way reads them).
   ink_usize_optional_array_t* mins;
   INK_ASSERT(n <= SIZE_MAX - 1);
   err = ink_usize_optional_array_new_filled(compiler, scratch, n + 1, SIZE_MAX, &mins);
@@ -566,8 +551,7 @@ static nk_error_t ink_lengths_fold_ways(
 }
 
 /**
- * The edges of the matching that stays in the pattern: `[block, [min,
- * max]]`, the bytes read on the way (a call reads any). The subroutines,
+ * The edges of the matching that stays in the pattern. The subroutines,
  * the contents of the negative lookarounds and the shortest matches of
  * the absence operators are left out.
  */
@@ -765,11 +749,6 @@ static nk_error_t ink_lengths_successors(
   }
 }
 
-/**
- * The number of the positive lookarounds around the beginning of each
- * block that the matching from the beginning of the pattern reaches by
- * the edges (nil for the others).
- */
 static nk_error_t ink_lengths_depths(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -799,7 +778,6 @@ static nk_error_t ink_lengths_depths(
     size_t block = queue->items[k];
     INK_ASSERT(k <= SIZE_MAX - 1);
     k += 1;
-    // Every block in the queue has its depth.
     size_t entry = depths->items[block];
     if (entry == SIZE_MAX) {
       continue;
@@ -828,10 +806,6 @@ static nk_error_t ink_lengths_depths(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * The number of the positive lookarounds around the position after the
- * operation `op`, from `depth` before it.
- */
 static size_t ink_lengths_depth_after(size_t depth, ink_ir_op_t op) {
   switch (op.tag) {
     case INK_IR_OP_LOOK_BEGIN:
@@ -845,9 +819,6 @@ static size_t ink_lengths_depth_after(size_t depth, ink_ir_op_t op) {
   }
 }
 
-/**
- * The edges into each reached block: `[block, [min, max]]`.
- */
 static nk_error_t ink_lengths_predecessors(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -894,11 +865,6 @@ static nk_error_t ink_lengths_predecessors(
   return NK_SUCCESS;
 }
 
-/**
- * The bytes that the operations of each block read out of the
- * lookarounds (`[0, 0]` for a block that the matching does not reach,
- * which no path goes through).
- */
 static nk_error_t ink_lengths_weights(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -931,10 +897,6 @@ static nk_error_t ink_lengths_weights(
   return NK_SUCCESS;
 }
 
-/**
- * The bytes that the operations of the block read out of the
- * lookarounds: `[min, max]`.
- */
 static nk_error_t ink_lengths_weight(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -977,9 +939,7 @@ static nk_error_t ink_lengths_weight(
 }
 
 /**
- * The lengths of a character of a set: of one byte if they are of ASCII
- * in an encoding compatible with it (not the code 0, which an invalid
- * byte sequence is read as); in UTF-8, at most that of its largest code.
+ * The code 0 is also an invalid byte sequence.
  */
 static ink_lengths_length_t ink_lengths_char_length_of_set(ink_lengths_t* self, ink_range_array_t* ranges) {
   if (ranges->len == 0 || ranges->items[0].first == 0) {
@@ -1001,9 +961,6 @@ static ink_lengths_length_t ink_lengths_char_length_of_set(ink_lengths_t* self, 
   return (ink_lengths_length_t){.min = ink_lengths_min_len(self), .max = value_3};
 }
 
-/**
- * The length of the code in UTF-8.
- */
 static size_t ink_lengths_utf_8_length(uint32_t code) {
   if (code <= 0x7F) {
     return 1;
@@ -1020,9 +977,6 @@ static bool ink_lengths_match(ink_lengths_t* self, size_t block) {
   return self->ir->blocks->items[block].term.tag == INK_IR_TERM_MATCH;
 }
 
-/**
- * The blocks reached from the beginning that reach a match.
- */
 static nk_error_t ink_lengths_reaching_match(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1075,8 +1029,7 @@ static nk_error_t ink_lengths_reaching_match(
 }
 
 /**
- * The least bytes to the beginning of each reached block (Dijkstra's, by
- * a binary heap).
+ * Dijkstra's algorithm, by a binary heap.
  */
 static nk_error_t ink_lengths_shortest(
   ink_compiler_t* compiler,
@@ -1134,10 +1087,6 @@ static nk_error_t ink_lengths_shortest(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * Whether the item `a` comes after the item `b` in the heap: by the
- * bytes, then by the block.
- */
 static bool ink_lengths_later(ink_lengths_heap_item_t a, ink_lengths_heap_item_t b) {
   return a.dist > b.dist || (a.dist == b.dist && a.block > b.block);
 }
@@ -1187,7 +1136,6 @@ static ink_lengths_heap_item_t ink_lengths_heap_pop(ink_lengths_heap_item_array_
   heap->items[0] = last;
   size_t i = 0;
   for (;;) {
-    // The first of the least of the children.
     INK_ASSERT(i <= SIZE_MAX / 2);
     INK_ASSERT(2 * i <= SIZE_MAX - 1);
     size_t child = 2 * i + 1;
@@ -1216,10 +1164,8 @@ static ink_lengths_heap_item_t ink_lengths_heap_pop(ink_lengths_heap_item_array_
 }
 
 /**
- * The most bytes to the beginning of each block that reaches a match
- * (nil for no bound): by the blocks that reach a match, in the order of
- * the edges (Kahn's). A block that a loop reaches is left out of the
- * order, and has none.
+ * A block that a loop reaches is left out of the topological order, and
+ * has no bound.
  */
 static nk_error_t ink_lengths_longest(
   ink_compiler_t* compiler,
@@ -1246,8 +1192,6 @@ static nk_error_t ink_lengths_longest(
       dist->items[0] = 0;
       continue;
     }
-    // The most of the bytes by the edges from the blocks that reach a
-    // match, if each has a bound.
     size_t max = 0;
     bool found = false;
     bool bounded = true;
@@ -1284,8 +1228,7 @@ static nk_error_t ink_lengths_longest(
 }
 
 /**
- * The blocks that reach a match, in an order where each comes before
- * those it goes to, without those that a loop reaches.
+ * Kahn's algorithm, without the blocks that a loop reaches.
  */
 static nk_error_t ink_lengths_topological_order(
   ink_compiler_t* compiler,
@@ -1327,8 +1270,6 @@ static nk_error_t ink_lengths_topological_order(
       }
     }
   }
-  // Each block of the order in turn adds those after it that no other
-  // block goes to.
   size_t k = 0;
   while (k < order->len) {
     size_t block = order->items[k];
@@ -1354,16 +1295,12 @@ static nk_error_t ink_lengths_topological_order(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * The least and the most bytes to a match.
- */
 static ink_lengths_length_t ink_lengths_match_lengths(ink_lengths_t* self) {
   bool found = false;
   size_t min = 0;
   size_t max = 0;
   bool bounded = true;
   for (size_t block = 0, count = self->ir->blocks->len; block < count; block++) {
-    // The blocks that reach a match are reached, with their distances.
     size_t dist = self->min_dists->items[block];
     if (!(dist != SIZE_MAX && self->reaches->items[block] && ink_lengths_match(self, block))) {
       continue;
@@ -1396,9 +1333,6 @@ static ink_lengths_length_t ink_lengths_match_lengths(ink_lengths_t* self) {
   return (ink_lengths_length_t){.min = min, .max = value};
 }
 
-/**
- * The end of the string of the rank `rank`.
- */
 static ink_lengths_end_anchor_t ink_lengths_end_anchor_of(uint8_t rank) {
   switch (rank) {
     case 1:
@@ -1411,9 +1345,7 @@ static ink_lengths_end_anchor_t ink_lengths_end_anchor_of(uint8_t rank) {
 }
 
 /**
- * The rank of the end of the string that every path from the beginning
- * has: the greatest fixed point, by a work list (a block that does not
- * reach a match has the strongest).
+ * The greatest fixed point, by a work list.
  */
 static nk_error_t
 ink_lengths_end_rank(ink_compiler_t* compiler, nk_arena_t* arena, ink_lengths_t* self, uint8_t* out_result) {
@@ -1472,10 +1404,6 @@ ink_lengths_end_rank(ink_compiler_t* compiler, nk_arena_t* arena, ink_lengths_t*
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * The end that every path from the beginning of the block has, by those
- * of the blocks it goes to.
- */
 static uint8_t ink_lengths_block_end_rank(ink_lengths_t* self, size_t block) {
   uint8_t rank = INK_LENGTHS_STRONGEST;
   ink_lengths_edge_array_t* array = self->edges->items[block];
@@ -1486,7 +1414,6 @@ static uint8_t ink_lengths_block_end_rank(ink_lengths_t* self, size_t block) {
   if (ink_lengths_match(self, block)) {
     rank = 0;
   }
-  // The blocks of the work list are reached, with their depths.
   size_t entry = self->depths->items[block];
   if (entry == SIZE_MAX) {
     return rank;
@@ -1503,9 +1430,6 @@ static uint8_t ink_lengths_block_end_rank(ink_lengths_t* self, size_t block) {
   return rank;
 }
 
-/**
- * The rank of the end of the string that an assertion has (0 for none).
- */
 static uint8_t ink_lengths_rank_of(ink_ir_assertion_t assertion) {
   switch (assertion) {
     case INK_IR_ASSERTION_END_STRING_LOOSE:
@@ -1518,10 +1442,8 @@ static uint8_t ink_lengths_rank_of(ink_ir_assertion_t assertion) {
 }
 
 /**
- * The blocks that every path from the beginning to a match goes through,
- * from the beginning: those that dominate a node after the matches, by
- * the iterations of Cooper, Harvey and Kennedy over the blocks that reach
- * a match.
+ * The blocks that dominate a node after the matches, from the beginning,
+ * by the iterations of Cooper, Harvey and Kennedy.
  */
 static nk_error_t ink_lengths_dominators(
   ink_compiler_t* compiler,
@@ -1603,7 +1525,6 @@ static nk_error_t ink_lengths_dominators(
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  // The index of each node in the order (of those in it).
   ink_usize_array_t* index;
   INK_ASSERT(sink <= SIZE_MAX - 1);
   err = ink_usize_array_new_filled(compiler, scratch, sink + 1, 0, &index);
@@ -1653,9 +1574,6 @@ static nk_error_t ink_lengths_dominators(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * The nodes from 0 by `succs` in the postorder of a depth-first search.
- */
 static nk_error_t ink_lengths_postorder(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1715,8 +1633,7 @@ static nk_error_t ink_lengths_postorder(
 }
 
 /**
- * The immediate dominator of each node of the order (0 for those out of
- * it).
+ * 0 for the nodes out of the order.
  */
 static nk_error_t ink_lengths_dominator_tree(
   ink_compiler_t* compiler,
@@ -1734,7 +1651,6 @@ static nk_error_t ink_lengths_dominator_tree(
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  // Whether the immediate dominator of each node is known.
   ink_bool_array_t* known;
   err = ink_bool_array_new_filled(compiler, scratch, preds->len, false, &known);
   if (err != NK_SUCCESS) {
