@@ -1,13 +1,9 @@
-/** Proof of `nk_scheme_char_head`. */
-
 #include "proof_common.h"
 
 static bool is_cont(uint8_t b) {
   return b >= 0x80 && b <= 0xBF;
 }
 
-// The length a UTF-8 first byte declares, valid or not. CESU-8 has no 4-byte
-// sequences.
 static size_t utf_8_declared(uint8_t b) {
   if (b >= 0xC2 && b <= 0xDF) {
     return 2;
@@ -21,8 +17,6 @@ static size_t utf_8_declared(uint8_t b) {
   return 1;
 }
 
-// UTF-8: the first byte at most 3 bytes back, with only continuation bytes
-// after it up to `pos`, whose declared length covers `pos`; otherwise `pos`.
 static size_t utf_8_containing_head(const uint8_t* p, size_t pos) {
   for (size_t k = 1; k <= 3 && k <= pos; k++) {
     size_t q = pos - k;
@@ -36,8 +30,6 @@ static size_t utf_8_containing_head(const uint8_t* p, size_t pos) {
   return pos;
 }
 
-// The head of the step that covers `pos` in the forward walk from the start,
-// where a step is a valid character or the maximal invalid subpart.
 static size_t walk_head(const uint8_t* p, size_t n, size_t pos) {
   size_t i = 0;
   while (i < n) {
@@ -56,8 +48,6 @@ static uint32_t unit16(const uint8_t* p, size_t i) {
   return big ? ((uint32_t)p[i] << 8) | p[i + 1] : ((uint32_t)p[i + 1] << 8) | p[i];
 }
 
-// UTF-16 and WTF-16: the code units from the start, where a high surrogate and
-// a low surrogate after it are one sequence.
 static size_t utf_16_pairing_head(const uint8_t* p, size_t n, size_t pos) {
   size_t i = 0;
   while (i < n) {
@@ -80,8 +70,6 @@ static size_t utf_16_pairing_head(const uint8_t* p, size_t n, size_t pos) {
   return n;
 }
 
-// CESU-8: as UTF-8, and a low surrogate is covered by a high surrogate just
-// before it.
 static size_t cesu_8_head(const uint8_t* p, size_t n, size_t pos) {
   size_t q = utf_8_containing_head(p, pos);
   bool low = q + 3 <= n && p[q] == 0xED && p[q + 1] >= 0xB0 && p[q + 1] <= 0xBF && is_cont(p[q + 2]);
@@ -148,7 +136,6 @@ void harness(void) {
   }
 
   if (PROOF_SCHEME == NK_SCHEME_UTF_8 || PROOF_SCHEME == NK_SCHEME_WTF_8) {
-    // The definition of UTF-8 declaratively.
     if (head < pos) {
       PROOF_ASSERT(!is_cont(p[head]) && head + utf_8_declared(p[head]) > pos, "a head before the position covers it");
       size_t i = nondet_size_t();

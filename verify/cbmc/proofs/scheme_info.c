@@ -1,8 +1,3 @@
-/**
- * Proof of `nk_scheme_info` and `nk_scheme_can_be_non_first_byte`. A backward
- * search skips the bytes that cannot be a non-first byte.
- */
-
 #include "proof_common.h"
 
 void harness(void) {

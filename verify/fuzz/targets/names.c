@@ -1,13 +1,4 @@
-/**
- * The lookups of the names of the properties and of the characters on any bytes.
- *
- * The input:
- *
- * - byte 0: bit 0, the name of a property (0) or of a character (1);
- * - byte 1: the encoding;
- * - byte 2: bit 0, the mode;
- * - the rest: the name.
- */
+/** The input: a property (0) or a character (1) (bit 0); encoding; mode (bit 0); name. */
 
 #include "../fuzz_support.h"
 

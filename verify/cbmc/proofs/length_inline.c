@@ -1,5 +1,3 @@
-/** Proof of `nk_scheme_length_inline`, for every length `n >= 1`. */
-
 #include "proof_common.h"
 
 void harness(void) {

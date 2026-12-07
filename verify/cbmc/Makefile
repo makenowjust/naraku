@@ -1,5 +1,4 @@
-# Proofs of the scheme API with CBMC. Each harness in proofs/ runs once for
-# each scheme.
+# Proofs of the scheme API with CBMC, each harness once for each scheme.
 #
 #   make                      run all the proofs
 #   make SCHEMES="UTF_8"      run the proofs of some schemes
@@ -27,21 +26,18 @@ HARNESSES ?= \
   scan count offset_of char_head char_head_inline char_head_local char_head_cached \
   word_paths
 
-# char_head_local holds only for the schemes whose head is decided near the
-# position.
+# char_head_local holds only for the schemes whose head is decided near the position.
 SCHEMES_char_head_local := UTF_8 WTF_8 CESU_8 EMACS_MULE UTF_16LE UTF_16BE WTF_16LE WTF_16BE UTF_32LE UTF_32BE
 # The word-at-a-time path is the same for all schemes.
 SCHEMES_word_paths := UTF_8
 BOUND_word_paths_UTF_8 := 24
 schemes_of = $(if $(SCHEMES_$(1)),$(filter $(SCHEMES_$(1)),$(SCHEMES)),$(SCHEMES))
 
-# The maximum length of the bytes for the harnesses that run over the whole
-# bytes: more than two characters of the maximum length and more than the 8
-# bytes of the word-at-a-time path, so that every path is reached.
+# More than two characters of the maximum length and the 8 bytes of a word, so
+# that every path is reached.
 BOUND_DEFAULT := 9
 BOUND_CESU_8 := 13
-# With the contract of nk_scheme_next, 9 bytes reach a step of 6 bytes of
-# CESU-8 and the steps after it; 13 bytes take up to 18 minutes.
+# With the contract of nk_scheme_next, 9 bytes suffice; 13 take up to 18 minutes.
 BOUND_scan_CESU_8 := 9
 BOUND_count_CESU_8 := 9
 BOUND_offset_of_CESU_8 := 9
@@ -50,14 +46,11 @@ BOUNDED_HARNESSES := scan count offset_of char_head char_head_inline char_head_c
 
 bound = $(or $(BOUND_$(1)),$(BOUND_DEFAULT))
 harness_bound = $(or $(BOUND_$(1)_$(2)),$(call bound,$(2)))
-# The bound of a harness for a scheme (`any` for a harness that takes any length).
 bound_of = $(if $(filter $(1),$(BOUNDED_HARNESSES)),$(call harness_bound,$(1),$(2)),any)
-# The loops run at most once for each byte (plus the exit).
 unwind = $(shell echo $$(( $(call harness_bound,$(1),$(2)) + 2 )))
 
-# Not used: --conversion-check reports the intended truncations to uint8_t of
-# the encoders, and --enum-range-check the combinations of nk_scheme_flag_t,
-# both defined in C.
+# Not used: --conversion-check reports the intended truncations to uint8_t, and
+# --enum-range-check the combinations of nk_scheme_flag_t.
 CHECKS := \
   --bounds-check --pointer-check --pointer-primitive-check \
   --pointer-overflow-check --signed-overflow-check --unsigned-overflow-check \

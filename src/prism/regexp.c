@@ -1,5 +1,3 @@
-// The parse of the regexp literals for prism by the light parser.
-
 #include <naraku_prism.h>
 #include <naraku/internal/syntax.h>
 

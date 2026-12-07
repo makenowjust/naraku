@@ -1,16 +1,11 @@
-// The program of a pattern by the compiler in C: the tree of the parser
-// compiled by the translated flow, and the parts that it lowers in a
-// description of a program, as the extension makes them.
-
 #include <naraku/internal/compile.h>
 
 #include <stdint.h>
 
 #include "../engine/generated/insns.h"
 
-// The opcodes of the Lowering are those of the engine, in their order. The
-// internal ones, which the Lowering does not have, are checked against
-// themselves.
+// The Lowering has the opcodes of the engine in order, but not the internal
+// ones, which are checked against themselves.
 #define INK_LOWERING_OPCODE_SEARCH_NEXT INK_OP_SEARCH_NEXT
 #define INK_LOWERING_OPCODE_NO_MATCH INK_OP_NO_MATCH
 #define INK_LOWERING_OPCODE_RUN_BACK INK_OP_RUN_BACK
@@ -132,7 +127,6 @@ parts_of(ink_compiler_t* compiler, nk_arena_t* arena, const ink_pipeline_lowered
   desc->folds = folds;
   desc->num_folds = lowered->folds->len;
 
-  // The ranges of the sets, the first and the last code of each in a row.
   size_t num_codes = 0;
   for (size_t i = 0; i < lowered->sets->len; i++) {
     if (lowered->sets->items[i]->len > (SIZE_MAX - num_codes) / 2) {
@@ -174,8 +168,7 @@ parts_of(ink_compiler_t* compiler, nk_arena_t* arena, const ink_pipeline_lowered
   desc->group_lists = group_lists;
   desc->num_group_lists = lowered->group_lists->len;
 
-  // A repetition with no upper bound has the most of `uint64_t`, as
-  // `INK_REPEAT_INFINITE`.
+  // No upper bound is `UINT64_MAX` in both, as `INK_REPEAT_INFINITE`.
   err = alloc_items(compiler, arena, lowered->repeats->len, sizeof(ink_repeat_t), &items);
   if (err != NK_SUCCESS) {
     return err;
@@ -327,8 +320,6 @@ desc_of(ink_compiler_t* compiler, nk_arena_t* arena, ink_pipeline_lowered_t lowe
   return NK_SUCCESS;
 }
 
-// The execution settings written at the head of the pattern are checked only
-// if `checks`.
 static ink_pipeline_settings_t
 settings_of(const nk_parser_t* parser, const ink_compile_options_t* options, bool checks) {
   uint32_t written = parser->execution_settings.written;

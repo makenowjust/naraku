@@ -1,15 +1,5 @@
 /**
- * The charsets on codes of an encoding: the properties, the case folding, the
- * case mapping, and the starts of constant names.
- *
- * The input:
- *
- * - byte 0: the encoding;
- * - byte 1: bit 0, the mode; bit 1, how the data gives the codes: the valid
- *   characters of the data, or (with the bit) the valid codes of the scheme
- *   indexed by each 4 bytes, so that every code is reached;
- * - bytes 2..3: the property (the last is a number out of the properties);
- * - the rest: the data.
+ * The input: encoding; mode (bit 0), codes indexed by each 4 bytes, not characters (bit 1); 2 bytes of property; data.
  */
 
 #include "../fuzz_support.h"
@@ -31,8 +21,7 @@ static const nk_case_fold_t CASE_FOLDS[] = {
   {NK_CASE_FOLD_SIMPLE, NK_CASE_FOLD_LOCALE_LITHUANIAN},
 };
 
-// The derived ranges are kept over the inputs, since deriving them walks every
-// code of a charset, and dropped after this many derived properties.
+// Deriving walks every code of a charset, so the derived ranges are kept for this many derived properties.
 #define CACHE_RESET 512
 static nk_encoding_cache_t* encoding_cache;
 static size_t derived_asked;

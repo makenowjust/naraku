@@ -1,14 +1,7 @@
 /**
- * The case mapping of strings on any bytes. In an encoding of Unicode codes,
- * the output is also checked against the mapping in UTF-32, whose paths differ.
+ * The output is also checked against the mapping in UTF-32, whose paths differ.
  *
- * The input:
- *
- * - byte 0: the encoding;
- * - byte 1: bit 0, the mode; bits 1..3, the operation (modulo 5); bits 4..6,
- *   the locale (modulo 5: 4 is an invalid one);
- * - bytes 2..9: the seed of the sizes of the outputs;
- * - the rest: the text.
+ * The input: encoding; mode (bit 0), operation (bits 1..3, mod 5), locale (bits 4..6, mod 5); 8 bytes of seed; text.
  */
 
 #include "../fuzz_support.h"
@@ -17,7 +10,6 @@
 
 #define MAX_TEXT 1024
 
-// The codes of the characters of `p[0..n)` up to an invalid one.
 static size_t codes_of(nk_scheme_t s, const uint8_t* p, size_t n, uint32_t** out) {
   *out = test_xmalloc((n + 1) * sizeof(uint32_t));
   size_t count = 0;

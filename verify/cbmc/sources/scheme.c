@@ -1,8 +1,5 @@
-// The sources of the schemes for CBMC, as one file.
-//
 // CBMC 6.11 stops with an invariant violation on an index into an array whose
-// type was incomplete where the index was written, so the UTF-8 automaton is
-// declared with its size before naraku/scheme.h.
+// type was incomplete there, so the UTF-8 automaton is declared with its size.
 #include <stdint.h>
 
 #ifndef PROOF_UTF_8_TRANS_ROWS

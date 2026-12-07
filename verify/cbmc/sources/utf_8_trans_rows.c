@@ -1,5 +1,4 @@
-// Prints the number of the rows of the UTF-8 automaton, for the declaration of
-// its size in sources/scheme.c.
+// For the declaration of the size of the UTF-8 automaton in sources/scheme.c.
 #include <stdio.h>
 
 #include "../../../src/encoding/scheme/next.c"

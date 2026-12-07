@@ -1,5 +1,3 @@
-/** Proof of the inline functions of `nk_scheme_next`, for every length `n >= 1`. */
-
 #include "proof_common.h"
 
 void harness(void) {

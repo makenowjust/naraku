@@ -1,5 +1,3 @@
-/** Proof of `nk_scheme_char_head_inline`. */
-
 #include "proof_common.h"
 
 void harness(void) {

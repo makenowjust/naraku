@@ -9,12 +9,6 @@
 
 #include <string.h>
 
-// ============================================================================
-//
-// The state
-//
-// ============================================================================
-
 #define INITIAL_CAP 64
 
 nk_error_t ink_matching_state_new(ink_matching_state_t** out) {
@@ -146,7 +140,6 @@ nk_error_t ink_matching_state_grow(const ink_matching_state_t* state, void** ite
   if (new_cap < *cap || new_cap > SIZE_MAX / size) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  // The other stack, and this one grown.
   size_t others = stack_bytes(state) - *cap * size;
   if (new_cap * size > state->stack_limit || others > state->stack_limit - new_cap * size) {
     return NK_ERR_MATCH_STACK_LIMIT_EXCEEDED;
@@ -160,21 +153,12 @@ nk_error_t ink_matching_state_grow(const ink_matching_state_t* state, void** ite
   return NK_SUCCESS;
 }
 
-// ============================================================================
-//
-// The engines
-//
-// ============================================================================
-
-// The bit of an engine in `engines_used` of the state.
 #define ENGINE_BIT(engine) (UINT32_C(1) << (engine))
 
 static bool by_pike(const ink_program_t* prog, const ink_matching_state_t* state) {
   return state->engine == INK_ENGINE_PIKE && prog->nfa.num_states > 0;
 }
 
-// Whether the virtual machine runs what the DFA does not: otherwise, the Pike
-// VM does, for a program that does not backtrack.
 static bool by_vm(const ink_program_t* prog, const ink_matching_state_t* state) {
   return !prog->no_backtrack || state->engine == INK_ENGINE_BACKTRACK;
 }
@@ -231,8 +215,7 @@ static bool by_dfa(const ink_program_t* prog, const ink_matching_state_t* state,
   }
 }
 
-// The groups are found by the virtual machine or the Pike VM from the
-// beginning of the match. `*done` is false if the search gave up.
+// `*done` is false if the DFA gave up.
 static nk_error_t dfa_search(
   const ink_program_t* prog,
   ink_matching_state_t* state,
@@ -274,7 +257,6 @@ static nk_error_t dfa_search(
     }
     return vm_match_at(prog, state, str, len, begin, begin_of_matching, match, matched);
   }
-  // The groups that the NFA does not record are not set.
   match->captures[0] = begin;
   match->captures[1] = end;
   for (size_t i = 2; i < 2 * (prog->num_captures + 1); i++) {

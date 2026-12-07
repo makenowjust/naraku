@@ -5,15 +5,12 @@
 #include <stdint.h>
 #include <string.h>
 
-// The arenas from which the translated functions allocate, and those set aside
-// while a stage runs.
 #define ALL_ARENAS 6
 
 static nk_arena_t* arena_at(ink_compiler_t* compiler, size_t i) {
   return i < 2 ? &compiler->arenas[i] : i < 4 ? &compiler->caller_arenas[i - 2] : &compiler->stage_arenas[i - 4];
 }
 
-// The limit of the compiler is shared by all of its arenas.
 static void limit_arena(ink_compiler_t* compiler, nk_arena_t* arena) {
   size_t others = 0;
   bool found = false;
@@ -180,8 +177,6 @@ static void insertion_sort(
     if (compare(item - size, item, context) <= 0) {
       continue;
     }
-    // The item goes before the items from `j` to `i - 1`, which all go after
-    // it; the one before them does not.
     size_t j = i - 1;
     while (j > 0 && compare(items + (j - 1) * size, item, context) > 0) {
       j--;
@@ -192,7 +187,7 @@ static void insertion_sort(
   }
 }
 
-// Stable: the item of the first run goes first of two that compare equal.
+// Stable: on a tie, the item of the first run goes first.
 static void merge(
   const unsigned char* src,
   unsigned char* dst,

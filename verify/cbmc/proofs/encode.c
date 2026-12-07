@@ -1,5 +1,3 @@
-/** Proof of `nk_scheme_encode`, for every code and every capacity. */
-
 #include <string.h>
 
 #include "proof_common.h"
@@ -10,7 +8,6 @@ void harness(void) {
   const nk_scheme_info_t* info = proof_info();
   uint32_t code = nondet_uint32_t();
 
-  // The length without a buffer.
   nk_encode_t measured = nk_scheme_encode(PROOF_SCHEME, code, NULL, nondet_size_t());
   PROOF_ASSERT(measured.status != NK_ENCODE_NO_ROOM, "encoding without a buffer never lacks room");
   PROOF_ASSERT(measured.status <= NK_ENCODE_NO_ROOM, "the status is a value of nk_encode_status_t");
@@ -37,7 +34,6 @@ void harness(void) {
     );
   }
 
-  // With a buffer of exactly `cap` bytes.
   size_t cap = nondet_size_t();
   __CPROVER_assume(cap <= PROOF_CAP_MAX);
   uint8_t* buf = proof_bytes(cap);

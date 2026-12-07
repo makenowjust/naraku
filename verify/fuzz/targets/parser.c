@@ -1,12 +1,4 @@
-/**
- * The parser and the light parser on any pattern.
- *
- * The input:
- *
- * - byte 0: the encoding;
- * - bytes 1 and 2: the options (`test_parser_options`);
- * - the rest: the pattern.
- */
+/** The input: encoding; 2 bytes of options (`test_parser_options`); pattern. */
 
 #include "../fuzz_support.h"
 

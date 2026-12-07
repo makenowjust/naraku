@@ -11,7 +11,7 @@ OUT := $(ROOT)/build/fuzz
 
 .DEFAULT_GOAL := all
 
-# The clang with libFuzzer (Apple's clang has none): Homebrew's LLVM by default.
+# Apple's clang has no libFuzzer.
 CLANG ?= $(or $(wildcard /opt/homebrew/opt/llvm/bin/clang),$(wildcard /usr/local/opt/llvm/bin/clang),clang)
 CC ?= cc
 
@@ -35,9 +35,8 @@ WARNINGS := -std=c99 -Wall -Werror -Wextra -Wpedantic -Wundef -Wconversion -Wno-
 FUZZ_FLAGS := -g -O1 -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=undefined
 REPLAY_FLAGS := -g -O2
 
-# The objects of a build in $(OUT)/$(1): $(2) the compiler, $(3) the flags of
-# Naraku and the targets, $(4) the flags of the support (not instrumented for
-# the coverage, so that libFuzzer follows the code of Naraku).
+# $(4) is for the support, not instrumented for the coverage so that libFuzzer
+# follows the code of Naraku.
 define objects
 $(1)_LIB := $$(patsubst $(ROOT)/src/%.c,$(OUT)/$(1)/src/%.o,$$(LIB_SOURCES))
 $(1)_TEST := $$(patsubst $(ROOT)/test/c/%.c,$(OUT)/$(1)/test/%.o,$$(TEST_SOURCES))

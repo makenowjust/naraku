@@ -1,5 +1,3 @@
-/** Proof of `nk_scheme_scan` for every `nk_scheme_next` that satisfies its contract. */
-
 // proof: replace calls nk_scheme_next with proof_next_by_contract
 // proof: replace calls ascii_prefix with proof_ascii_prefix_by_contract
 

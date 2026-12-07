@@ -1,10 +1,6 @@
 // The searches of bytes for the prefilters, by SIMD where it is the baseline of
-// the target: SSE2 on x86-64, and NEON on AArch64 (little endian). Teddy needs
-// SSSE3 on x86-64, which the making of its tables checks. A search reads no
-// byte past the range that the caller gives.
-//
-// The scalar versions are always compiled: the tests compare the searches
-// with them.
+// the target. A search reads no byte past the range that the caller gives.
+// The scalar versions are always compiled for the tests.
 
 #include <naraku/internal/engine_bytes.h>
 
@@ -33,7 +29,7 @@
 // ============================================================================
 
 #if defined(SIMD_SSE2)
-// The index of the lowest bit set of `x` (not 0).
+// `x` is not 0.
 static inline unsigned ctz32(uint32_t x) {
 #if defined(__GNUC__) || defined(__clang__)
   return (unsigned)__builtin_ctz(x);
@@ -53,7 +49,7 @@ static inline unsigned ctz32(uint32_t x) {
 #endif
 
 #if defined(SIMD_NEON)
-// The index of the lowest bit set of `x` (not 0).
+// `x` is not 0.
 static inline unsigned ctz64(uint64_t x) {
 #if defined(__GNUC__) || defined(__clang__)
   return (unsigned)__builtin_ctzll(x);
@@ -71,8 +67,7 @@ static inline unsigned ctz64(uint64_t x) {
 #endif
 }
 
-// The mask of the comparisons of a block (each byte 0 or 0xFF): four bits
-// for each byte, from the first byte in the lowest bits.
+// Four bits for each byte of `eq`, the first byte in the lowest bits.
 static inline uint64_t neon_mask(uint8x16_t eq) {
   return vget_lane_u64(vreinterpret_u64_u8(vshrn_n_u16(vreinterpretq_u16_u8(eq), 4)), 0);
 }
@@ -175,30 +170,25 @@ size_t ink_find_byte3(const uint8_t* str, size_t len, size_t from, uint8_t b1, u
 }
 
 #if defined(SIMD_SSE2)
-// 0xFF for each position whose bytes at the offsets `k1` and `k2` are those of
-// `v1` and `v2`.
 static inline __m128i sse2_pair_block(const uint8_t* p, size_t k1, __m128i v1, size_t k2, __m128i v2) {
   __m128i x1 = _mm_loadu_si128((const __m128i*)(const void*)(p + k1));
   __m128i x2 = _mm_loadu_si128((const __m128i*)(const void*)(p + k2));
   return _mm_and_si128(_mm_cmpeq_epi8(x1, v1), _mm_cmpeq_epi8(x2, v2));
 }
 #elif defined(SIMD_NEON)
-// The same as `sse2_pair_block`.
 static inline uint8x16_t neon_pair_block(const uint8_t* p, size_t k1, uint8x16_t v1, size_t k2, uint8x16_t v2) {
   return vandq_u8(vceqq_u8(vld1q_u8(p + k1), v1), vceqq_u8(vld1q_u8(p + k2), v2));
 }
 #endif
 
-// The search for a pair (`ink_find_pair`), inline in the adaptive search.
 static inline size_t
 find_pair(const uint8_t* str, size_t from, size_t end, size_t k1, uint8_t b1, size_t k2, uint8_t b2) {
   if (from >= end) {
     return end;
   }
   size_t at = from;
-  // A block of the positions from `at` reads the bytes of the position
-  // `at + 15`, below `end`. The first 256 positions go one block at a time,
-  // for a pair near `from`; then four blocks at a time.
+  // A block reads the positions up to `at + 15`, below `end`. The first 256
+  // positions go one block at a time, for a pair near `from`.
   size_t near = end - at > 256 ? at + 256 : end;
 #if defined(SIMD_SSE2)
   const __m128i v1 = _mm_set1_epi8((char)b1);
@@ -275,13 +265,9 @@ size_t ink_find_pair(const uint8_t* str, size_t from, size_t end, size_t k1, uin
   return find_pair(str, from, end, k1, b1, k2, b2);
 }
 
-// The adaptive searches of a pair go by `memchr` of the first byte where it is
-// rare, as `memchr` reads more bytes at a time, and by the pair where it is
-// common. A position that `memchr` finds costs as much as `PAIR_COST` bytes
-// read, which the bytes read before it pay for, up to `PAIR_MAX_CREDIT`. The
-// spans by the pair are twice as long each time, up to `PAIR_MAX_SPAN`, so
-// that the searches find out less and less often whether the first byte is
-// still common.
+// The adaptive search goes by `memchr` of the first byte while it is rare, and
+// by the pair for doubling spans while it is common. A position that `memchr`
+// finds costs `PAIR_COST` bytes read, which the bytes read before it pay for.
 #define PAIR_COST 256
 #define PAIR_MAX_CREDIT (16 * PAIR_COST)
 #define PAIR_FIRST_SPAN 2048
@@ -307,7 +293,6 @@ size_t ink_find_pair_adaptive_rest(
           return at;
         }
       }
-      // The span ends: by the first byte again, with the credit left.
       scan->by_pair = false;
       continue;
     }
@@ -322,7 +307,6 @@ size_t ink_find_pair_adaptive_rest(
     if (credit >= PAIR_COST) {
       scan->credit = credit - PAIR_COST;
     } else {
-      // The first byte is common here: by the pair for a span after `i`.
       size_t span = scan->span != 0 ? scan->span : PAIR_FIRST_SPAN;
       scan->by_pair = true;
       scan->credit = credit;
@@ -354,7 +338,6 @@ bool ink_teddy_valid(const uint8_t* lits, size_t len) {
   return n >= INK_TEDDY_MIN_LITERALS;
 }
 
-// By their bytes, a prefix of another first.
 static int compare_literals(const uint8_t* lits, size_t a, size_t b) {
   size_t na = lits[a];
   size_t nb = lits[b];
@@ -373,7 +356,6 @@ static bool has_ssse3(void) {
 
 void ink_teddy_init(ink_teddy_t* teddy, const uint8_t* lits, size_t len) {
   memset(teddy, 0, sizeof(*teddy));
-  // Sorted by insertion: the literals are few.
   size_t at[INK_TEDDY_MAX_LITERALS];
   size_t n = 0;
   size_t shortest = SIZE_MAX;
@@ -391,7 +373,6 @@ void ink_teddy_init(ink_teddy_t* teddy, const uint8_t* lits, size_t len) {
     teddy->offsets[i] = (uint16_t)(at[i] + 1);
     teddy->lens[i] = lits[at[i]];
   }
-  // Runs of the literals in turn, as even as they can be.
   for (size_t b = 0; b <= INK_TEDDY_BUCKETS; b++) {
     teddy->begins[b] = (uint8_t)(b * n / INK_TEDDY_BUCKETS);
   }
@@ -407,7 +388,6 @@ void ink_teddy_init(ink_teddy_t* teddy, const uint8_t* lits, size_t len) {
   teddy->ssse3 = has_ssse3();
 }
 
-// Whether a literal of the buckets `bits` is at `at`.
 static inline bool
 teddy_verify(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t at, uint32_t bits) {
   for (size_t b = 0; b < INK_TEDDY_BUCKETS; b++) {
@@ -415,7 +395,6 @@ teddy_verify(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, 
       continue;
     }
     for (size_t i = teddy->begins[b]; i < teddy->begins[b + 1]; i++) {
-      // The first byte before the call of `memcmp` for the rest.
       size_t n = teddy->lens[i];
       const uint8_t* lit = lits + teddy->offsets[i];
       if (n <= len - at && str[at] == lit[0] && (n == 1 || memcmp(str + at + 1, lit + 1, n - 1) == 0)) {
@@ -443,10 +422,8 @@ ink_teddy_find_scalar(const ink_teddy_t* teddy, const uint8_t* lits, const uint8
   return SIZE_MAX;
 }
 
-// A block of the positions from `at` reads the bytes up to `at + 15 + m - 1`
-// for the fingerprints of `m` bytes, so the blocks go while `15 + m` bytes
-// are left. Its lanes with buckets in common are compared from the first, so
-// that the first literal found is the first in the string.
+// A block reads the bytes up to `at + 15 + m - 1`. Its lanes are verified from
+// the first, so that the first literal found is the first in the string.
 
 #if defined(SIMD_SSSE3)
 __attribute__((target("ssse3"))) static size_t

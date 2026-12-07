@@ -1,5 +1,4 @@
-// The encodings for prism: the check of the constant names, and the encodings
-// of prism's minimal build.
+// The encodings of prism's minimal build, and the check of constant names.
 
 #include <naraku/internal/charset.h>
 #include <naraku_prism.h>

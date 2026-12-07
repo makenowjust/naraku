@@ -1,16 +1,5 @@
 /**
- * The scheme API on any bytes, longer than the bounds of the proofs with CBMC.
- *
- * The input:
- *
- * - byte 0: the scheme;
- * - byte 1: bits 0..2, the offset of the bytes from the alignment of words;
- *   bits 3..7 (`r`), the number of the copies of the data (`1 + r * r`), for
- *   long runs from a short input;
- * - byte 2: the words of storage of the small cache;
- * - bytes 3..6: a code to encode, also the seed of the order of the questions
- *   to the small cache;
- * - the rest: the data.
+ * The input: scheme; offset (bits 0..2), `r` for `1 + r * r` copies (bits 3..7); cache words; 4 bytes of code; data.
  */
 
 #include "../fuzz_support.h"
@@ -78,8 +67,6 @@ static void check_encode(nk_scheme_t s, uint32_t code) {
   }
 }
 
-// `char_head_cached` with less storage than the bytes need, asked in a random
-// order, gives the heads of `char_head`.
 static void check_small_cache(nk_scheme_t s, const uint8_t* p, size_t n, size_t words, uint64_t seed) {
   uint64_t bits[3];
   memset(bits, 0, sizeof(bits));

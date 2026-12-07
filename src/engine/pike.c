@@ -1,13 +1,7 @@
-// The Pike VM: the matching by the NFA that keeps a thread for each path at
-// each position, in the order of the priority of the paths, and reads each
-// character once for all of them.
-//
-// A list has at most one thread at each state of the NFA, the first that
-// reached it: the paths of the others from it have lower priorities. A thread
-// at a match drops the threads after it.
-//
-// The threads share their slots by reference counts, so that the threads that
-// only read characters copy nothing.
+// The Pike VM: the threads of the NFA in the order of their priorities. A list
+// has at most one thread at each state, the first that reached it, as the paths
+// of the others from it have lower priorities. The threads share their slots by
+// reference counts.
 
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/engine.h>
@@ -40,8 +34,6 @@ void ink_pike_buffers_free(ink_pike_buffers_t* buf) {
   memset(buf, 0, sizeof(*buf));
 }
 
-// Takes `count` items of `size` bytes after `*offset` (aligned to `align`):
-// returns where they begin in `*at`, or false on an overflow.
 static bool take(size_t* offset, size_t count, size_t size, size_t align, size_t* at) {
   size_t begin = (*offset + align - 1) / align * align;
   if (begin < *offset || (size != 0 && count > (SIZE_MAX - begin) / size)) {
@@ -52,8 +44,7 @@ static bool take(size_t* offset, size_t count, size_t size, size_t align, size_t
   return true;
 }
 
-// More than a search refers to at once: two for each state, and those of a
-// try.
+// More than a search refers to at once.
 static size_t pool_arrays(size_t states) {
   return 2 * states + 2;
 }
@@ -277,9 +268,7 @@ static bool holds(const pike_t* p, const ink_nfa_state_t* st, size_t pos) {
   }
 }
 
-// The caller gives its reference to `cap` if `owned`. A path records a
-// position in its slots if it alone refers to them and no other path is left
-// to take, and otherwise in a copy.
+// The caller gives its reference to `cap` if `owned`.
 static nk_error_t add(pike_t* p, int l, uint32_t at, size_t pos, ink_pike_cap_t cap, bool owned) {
   ink_pike_buffers_t* b = p->buf;
   uint32_t* marks = b->marks[l];
@@ -288,7 +277,6 @@ static nk_error_t add(pike_t* p, int l, uint32_t at, size_t pos, ink_pike_cap_t 
   size_t count = p->count[l];
   size_t num_slots = p->num_slots;
   size_t top = 0;
-  // The paths left to take, on the stack.
   size_t alts = 0;
   nk_error_t err = NK_SUCCESS;
   uint32_t s = at;
@@ -344,7 +332,6 @@ static nk_error_t add(pike_t* p, int l, uint32_t at, size_t pos, ink_pike_cap_t 
           break;
       }
     }
-    // The path ended: the next path left, with the slots set back.
     more = false;
     while (top > 0 && !more) {
       ink_pike_frame_t f = b->stack[--top];
@@ -391,7 +378,7 @@ static size_t next_try(pike_t* p, size_t pos) {
 }
 
 // A pattern that begins with `.*` rules out the positions before the next
-// line. Otherwise `pos` itself: the next try is found from the next position.
+// line.
 static size_t try_after(pike_t* p, size_t pos) {
   const ink_program_t* prog = p->prog;
   if (prog->search_next != INK_SEARCH_NEXT_SKIP) {
@@ -468,9 +455,7 @@ nk_error_t ink_pike_search(
     .by_classes = false,
     .range = 0,
   };
-  // The position of the next try (`SIZE_MAX` for none). A position before
-  // the current one was tried last: the next try is then the first position
-  // from the current one that the prefilter lets through.
+  // The next try, `SIZE_MAX` for none; one before `pos` is yet to be found.
   size_t want = start;
   if (!anchored) {
     if (!ink_prefilter_begin(prog, len, check, &p.cursor)) {
@@ -492,14 +477,12 @@ nk_error_t ink_pike_search(
   clear_list(&p, cur);
   size_t pos = want;
   for (;;) {
-    // The scans of the prefilter check as they read.
     if (p.work >= INK_CHECK_PIKE_WORK) {
       if ((err = ink_check(check)) != NK_SUCCESS) {
         return err;
       }
       p.work = 0;
     }
-    // The thread tried from the position, after the others.
     if (!found) {
       if (want < pos) {
         want = next_try(&p, pos);
@@ -510,12 +493,10 @@ nk_error_t ink_pike_search(
         }
         want = anchored ? SIZE_MAX : try_after(&p, pos);
       }
-      // A check point that stopped a scan of the prefilter stops the search.
       if (p.cursor.err != NK_SUCCESS) {
         return p.cursor.err;
       }
     }
-    // Without threads, the search goes on to the next try at once.
     if (p.count[cur] == 0) {
       if (found || pos >= len || want == SIZE_MAX) {
         break;
@@ -550,7 +531,6 @@ nk_error_t ink_pike_search(
         best_cap = t.cap;
         best_end = pos;
         found = true;
-        // The threads after it are dropped.
         for (size_t j = i; j < count; j++) {
           release(&p, threads[j].cap);
         }
@@ -563,7 +543,6 @@ nk_error_t ink_pike_search(
         } else {
           reads = st->op == INK_NFA_CODE ? valid && code == st->arg : ink_set_has(&prog->sets[st->arg], code);
         }
-        // The thread gives its reference to the slots to its paths.
         if (reads) {
           if ((err = add(&p, next, st->next, pos + clen, t.cap, true)) != NK_SUCCESS) {
             return err;

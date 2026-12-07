@@ -1,14 +1,4 @@
-/**
- * The Unicode normalization on any bytes. When the encoding has every
- * character of Unicode, the forms also agree with each other.
- *
- * The input:
- *
- * - byte 0: the encoding;
- * - byte 1: bit 0, the mode; bits 1..3, the form (modulo 5: 4 is an invalid one);
- * - bytes 2..9: the seed of the sizes of the outputs;
- * - the rest: the text.
- */
+/** The input: encoding; mode (bit 0), form (bits 1..3, mod 5: 4 is invalid); 8 bytes of seed of the sizes; text. */
 
 #include "../fuzz_support.h"
 
@@ -19,7 +9,6 @@
 
 static const char* const FORM_NAMES[] = {"NFC", "NFD", "NFKC", "NFKD"};
 
-// Normalizes `p[0..n)`, all valid, into `out`; returns its length.
 static size_t
 normalize(const nk_encoding_t* enc, nk_charset_mode_t m, int form, const uint8_t* p, size_t n, uint8_t** out) {
   size_t bound = nk_encoding_normalize_bound(enc, (nk_normalization_form_t)form, n);
@@ -39,8 +28,7 @@ static void check_forms(const nk_encoding_t* enc, nk_charset_mode_t m, const uin
   }
   for (int inner = 0; inner < 4; inner++) {
     for (int outer = 0; outer < 4; outer++) {
-      // The outer form decides the composition or the decomposition; the
-      // result is a compatibility form when either form is one.
+      // The outer form decides the composition; the result is a compatibility form when either form is one.
       bool compat = outer >= 2 || inner >= 2;
       int expected = compat ? 2 + (outer & 1) : outer;
       uint8_t* twice;

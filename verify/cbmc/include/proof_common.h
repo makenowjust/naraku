@@ -1,8 +1,4 @@
-/**
- * Common definitions of the proof harnesses of the scheme API. A harness is
- * compiled once for each scheme `PROOF_SCHEME`, with the maximum length of the
- * bytes `PROOF_BOUND` for the harnesses that run over the whole bytes.
- */
+/** Common definitions of the proof harnesses of the scheme API. */
 
 #ifndef PROOF_COMMON_H
 #define PROOF_COMMON_H
@@ -12,7 +8,6 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-// The size of the UTF-8 automaton before naraku/scheme.h, as in sources/scheme.c.
 #ifndef PROOF_UTF_8_TRANS_ROWS
 #error "define PROOF_UTF_8_TRANS_ROWS to the number of the rows of nk_scheme_utf_8_trans"
 #endif
@@ -43,10 +38,8 @@ static inline uint8_t* proof_bytes(size_t size) {
 }
 
 /**
- * `n <= PROOF_BOUND` bytes inside an object of a fixed size, which CBMC decides
- * much faster than one of a symbolic size. The bytes are at the start or at the
- * end of the object, so the two cases together report any read outside
- * `p[0..n)`.
+ * `n <= PROOF_BOUND` bytes in an object of a fixed size, which CBMC decides much
+ * faster; at the start or at the end, so that any read outside `p[0..n)` is reported.
  */
 static inline uint8_t* proof_bounded_bytes(size_t n) {
   uint8_t* object = proof_bytes(PROOF_BOUND);
@@ -61,11 +54,7 @@ static inline bool proof_has_flag(nk_scheme_flag_t flag) {
   return (proof_info()->flags & flag) != 0;
 }
 
-/**
- * The number of bytes that `nk_scheme_next` may need to decide the character:
- * the maximum length of a character, and 6 in WTF-8 (a high surrogate is
- * invalid when a low surrogate follows it, so the 3 bytes after it decide it).
- */
+/** 6 in WTF-8, because a high surrogate is invalid when a low surrogate follows it. */
 static inline size_t proof_lookahead(void) {
   return PROOF_SCHEME == NK_SCHEME_WTF_8 ? 6 : proof_info()->max_len;
 }
@@ -78,7 +67,6 @@ static inline bool proof_char_equal(nk_char_t a, nk_char_t b) {
   return a.code == b.code && a.len == b.len && a.status == b.status && a.missing == b.missing;
 }
 
-/** The bytes `p[0..len)` packed into an integer, big endian. */
 static inline uint32_t proof_pack(const uint8_t* p, size_t len) {
   uint32_t code = 0;
   for (size_t i = 0; i < len; i++) {
@@ -87,7 +75,6 @@ static inline uint32_t proof_pack(const uint8_t* p, size_t len) {
   return code;
 }
 
-/** The forward scan of `p[0..n)` with `nk_scheme_next`. */
 typedef struct {
   size_t count;
   size_t first_invalid;

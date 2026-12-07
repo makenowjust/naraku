@@ -1,14 +1,8 @@
 /**
- * The virtual machine of the matching on any program that its verifier
- * accepts, under a timeout and a limit of the stacks. In any program, a match
- * may end before it begins (after reading backward, or with KEEP), and so may
- * a group. The search is checked against `ink_match_at` from each position
- * only if the memo table is not used: the matching from a memo location
- * depends only on its key in the programs of the compiler, not in any program.
+ * In any program, a match or a group may end before it begins. The search is checked against `ink_match_at` only
+ * without the memo table: the matching from a memo location depends only on its key in the programs of the compiler.
  *
- * The input, in the order that the code reads it: the encoding, the numbers
- * of the registers and the prefilter, the instructions, the operand tables,
- * the memo locations, the position to search from, and the string.
+ * The input: encoding; registers and prefilter; instructions; operand tables; memo locations; search position; string.
  */
 
 #include "../fuzz_support.h"
@@ -22,8 +16,7 @@
 #define MAX_STRING 64
 #define STACK_LIMIT ((size_t)1 << 20)
 
-// The fake clock goes on by more than the timeout at each call, so that a
-// matching stops at its second check point, whatever the speed.
+// More than the timeout at each call, so that a matching stops at its second check point, whatever the speed.
 #define CLOCK_STEP 1000
 #define TIMEOUT 1
 
@@ -74,7 +67,6 @@ static bool needle_at(const ink_prefilter_t* pf, const ink_bytes_t* strs, const 
   return true;
 }
 
-// Whether a line begins at the boundary `pos`, as `^`.
 static bool line_head(nk_scheme_t s, const uint8_t* str, size_t len, size_t pos) {
   if (pos == 0) {
     return true;
@@ -86,7 +78,6 @@ static bool line_head(nk_scheme_t s, const uint8_t* str, size_t len, size_t pos)
   return nk_scheme_next(s, str + head, len - head).code == 0x0A;
 }
 
-// Whether the prefilter lets a search try `pos`, by its definition.
 static bool prefilter_allows(
   const ink_prefilter_t* pf,
   const ink_bytes_t* strs,
@@ -131,7 +122,6 @@ static bool prefilter_allows(
 static void check_match(const ink_match_t* match, size_t num_captures, size_t len, size_t start) {
   size_t* caps = match->captures;
   CHECK(match->tried_at >= start && match->tried_at <= len, "tried at %zu (from %zu)", match->tried_at, start);
-  // The beginning is where the match was tried from, or where KEEP moved it.
   CHECK(caps[0] <= len && caps[1] <= len, "the match: %zu, %zu", caps[0], caps[1]);
   for (size_t i = 1; i <= num_captures; i++) {
     size_t b = caps[2 * i];
@@ -173,7 +163,6 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
       }
     }
     if (op == ops) {
-      // A unit of no instruction: the opcode out of them.
       insns[num_units].words[0] = op | operands[0] << 8;
       insns[num_units].words[1] = operands[1];
       num_units++;
@@ -406,8 +395,6 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
         found = true;
         break;
       }
-      // After a try that fails, a search tries once more, or from after the
-      // next newline.
       if (pos >= len || (prefilter.flags & INK_PREFILTER_ONCE) != 0) {
         break;
       }
@@ -429,8 +416,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     }
   }
 
-  // A search again keeps the records of the memo table of the last one (here
-  // from `ink_match_at`), from the same position and from the next.
+  // A search again keeps the records of the memo table of the last one.
   nk_error_t first_err = err;
   bool first_matched = matched;
   size_t first_captures[2 * 8];

@@ -1,15 +1,5 @@
 /**
- * The grapheme clusters on any bytes. The walk backward from the end, with a
- * cache whose first question is the end, stops at the boundaries of the scan
- * forward.
- *
- * The input:
- *
- * - byte 0: the encoding;
- * - byte 1: bit 0, the mode;
- * - bytes 2..9: the seed of the positions of the questions;
- * - the rest: the text (short, since a question without a cache may go back
- *   to the start).
+ * The input: encoding; mode (bit 0); 8 bytes of seed; text (short: a question may go back to the start).
  */
 
 #include "../fuzz_support.h"

@@ -1,10 +1,4 @@
-/**
- * Writes the seed inputs of the fuzz targets, from the texts and the names of
- * the case files, the patterns of the test cases of the specification, and
- * random patterns of the tests in C.
- *
- * Usage: seeds OUTPUT_DIRECTORY   (run at the top of the repository)
- */
+/** Writes the seed inputs of the fuzz targets. Run at the top of the repository. */
 
 #define _POSIX_C_SOURCE 200809L
 
@@ -83,7 +77,6 @@ static int hex_value(char c) {
   return -1;
 }
 
-// A sequence of code points of 4 to 6 digits joined with `+`.
 static bool read_code_sequence(const char* token, size_t len, uint32_t* out, size_t* out_len) {
   size_t count = 0;
   size_t i = 0;
@@ -110,7 +103,6 @@ static bool read_code_sequence(const char* token, size_t len, uint32_t* out, siz
   return count > 0;
 }
 
-// The code points of UTF-8 bytes, skipping an invalid byte.
 static size_t utf_8_codes(const uint8_t* p, size_t n, uint32_t* out) {
   size_t count = 0;
   for (size_t i = 0; i < n && count < MAX_CODES;) {
@@ -127,8 +119,7 @@ static bool is_name_char(char c) {
   return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
 }
 
-// Reads a line of a case file: its sequences of code points, its quoted texts
-// (quoted parts and hexadecimal bytes joined: 'abc'e381'z'), and its words.
+// A quoted text joins quoted parts and hexadecimal bytes: 'abc'e381'z'.
 static void read_line(const char* line, bool names_of_chars_file, bool texts_wanted) {
   size_t len = strlen(line);
   if (len == 0 || line[0] == '#') {
@@ -189,7 +180,6 @@ static void read_line(const char* line, bool names_of_chars_file, bool texts_wan
       add_text(codes, code_count);
       continue;
     }
-    // A word after the operation.
     bool word = token_index >= 2 && token_len >= 1 && token[0] != '@';
     for (size_t k = 0; word && k < token_len; k++) {
       word = is_name_char(token[k]);
@@ -226,7 +216,6 @@ static void read_case_files(const char* dir) {
       exit(1);
     }
     bool char_names = strstr(files[f], "char_names") != NULL;
-    // The long generated files: a sample of their lines.
     bool long_file = strstr(files[f], "_ucd.txt") != NULL || strstr(files[f], "normalization_test") != NULL;
     char line[4096];
     size_t line_number = 0;
@@ -249,7 +238,6 @@ static void read_case_files(const char* dir) {
 //
 // ============================================================================
 
-// The encoding of a pattern is that of the script, or of its flag.
 typedef struct {
   char text[MAX_SPEC_PATTERN];
   size_t len;
@@ -274,9 +262,7 @@ static void copy_name(char* out, size_t cap, const char* p, size_t len) {
   out[len] = '\0';
 }
 
-/**
- * Reads a test case of a line: `` > * `/<pattern>/<flags> =~ "<string>"` (enc=<encoding>, ...) ... ``.
- */
+/** Reads a line `` > * `/<pattern>/<flags> =~ "<string>"` (enc=<encoding>, ...) ... ``. */
 static void read_spec_line(const char* line) {
   const char* p = line;
   if (*p++ != '>') {
@@ -373,7 +359,6 @@ static void read_spec_line(const char* line) {
   spec_patterns[spec_pattern_count++] = pattern;
 }
 
-// Reads the test cases of the files of the specification, if they are there.
 static void read_spec_files(const char* dir) {
   DIR* d = opendir(dir);
   if (d == NULL) {
@@ -416,11 +401,7 @@ static const test_encoding_t* find_test_encoding(const char* name, size_t* out_i
   return NULL;
 }
 
-/**
- * Appends a text of the script (UTF-8) in the encoding of the pattern; in
- * ASCII-8BIT, the bytes of the text in the encoding of the script. False if a
- * character has no code in the encoding.
- */
+/** In ASCII-8BIT, the bytes in the encoding of the script. False if a character has no code in the encoding. */
 static bool append_spec_text(
   const test_encoding_t* enc,
   const test_encoding_t* script,
@@ -447,10 +428,7 @@ static bool append_spec_text(
   return ok;
 }
 
-/**
- * The width of a placeholder `<PARENS*N>` at `text[i]`, with `N` in
- * `out_count`; 0 if there is none.
- */
+/** The width of a placeholder `<PARENS*N>` at `text[i]`, or 0. */
 static size_t parens_placeholder_width(const char* text, size_t len, size_t i, size_t* out_count) {
   static const char prefix[] = "<PARENS*";
   size_t k = i + sizeof(prefix) - 1;
@@ -470,10 +448,7 @@ static size_t parens_placeholder_width(const char* text, size_t len, size_t i, s
   return k + 1 - i;
 }
 
-/**
- * The bytes of a pattern of a test case in its encoding, with the
- * placeholders replaced. False if a character has no code in the encoding.
- */
+/** False if a character has no code in the encoding. */
 static bool encode_spec_pattern(
   const spec_pattern_t* pattern,
   const test_encoding_t* enc,
@@ -567,7 +542,6 @@ static void write_seed(const char* out_dir, const char* target, size_t index, co
   written++;
 }
 
-// The characters of the text that the encoding has.
 static void encode_text(const nk_encoding_t* enc, const text_t* t, test_buf_t* out) {
   test_buf_t one = {NULL, 0, 0};
   out->len = 0;

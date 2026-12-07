@@ -1,8 +1,4 @@
-/**
- * Proof of `nk_scheme_char_head` for any length, for the schemes whose head is
- * decided by the bytes near the position: the properties of char_head.c that
- * do not need the forward scan from the start.
- */
+/** The properties of char_head.c that do not need the forward scan, for any length. */
 
 #include "proof_common.h"
 
@@ -53,7 +49,6 @@ void harness(void) {
   }
 
   if (PROOF_SCHEME == NK_SCHEME_UTF_8 || PROOF_SCHEME == NK_SCHEME_WTF_8) {
-    // The definition of UTF-8 declaratively.
     if (head < pos) {
       PROOF_ASSERT(!is_cont(p[head]) && head + utf_8_declared(p[head]) > pos, "a head before the position covers it");
       size_t i = nondet_size_t();

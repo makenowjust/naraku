@@ -1,9 +1,4 @@
-/**
- * Proof of `nk_scheme_next`, for every length `n >= 1`.
- *
- * Only the first `min(n, lookahead)` bytes exist as an object, so the proof
- * also shows that the function reads nothing else.
- */
+/** Only the first `min(n, lookahead)` bytes exist, so the proof shows that nothing else is read. */
 
 #include <string.h>
 

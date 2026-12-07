@@ -1,5 +1,4 @@
-// The tree of the compiler of a tree of the parser, read as `Tree.of` in Ruby
-// reads it, so that both make the same nodes.
+// Reads the tree of the parser as `Tree.of` in Ruby does, to make the same nodes.
 
 #include <naraku/internal/compile.h>
 
@@ -70,8 +69,7 @@ static nk_error_t capture_nums_of(
   return NK_SUCCESS;
 }
 
-// `pair` keeps the children of a node of one or two children; a missing one is
-// `NULL`.
+// A node of one or two children returns them in `pair`, `NULL` for a missing one.
 static const nk_node_t* const* children_of(const nk_node_t* node, const nk_node_t* pair[2], size_t* out_len) {
   pair[0] = NULL;
   pair[1] = NULL;
@@ -157,7 +155,6 @@ static nk_error_t range_end_of(
   return NK_SUCCESS;
 }
 
-// An expression of a class, without its children.
 static nk_error_t
 class_expr_of(ink_compiler_t* compiler, nk_arena_t* arena, const nk_class_expr_t* expr, ink_tree_class_expr_t* out) {
   const nk_pbuf_t* name = NULL;
@@ -219,8 +216,7 @@ static void close_subtrees(ink_tree_class_expr_array_t* exprs, size_t start, con
   }
 }
 
-// `end` is 0 for the expression itself, or 1 and 2 for the first and the last
-// ends of a range.
+// `end` is 0 for the expression, or 1 or 2 for the first or the last end of a range.
 typedef struct {
   const nk_class_expr_t* expr;
   int end;
@@ -246,8 +242,6 @@ push_expr(ink_compiler_t* compiler, nk_arena_t* arena, expr_stack_t* stack, cons
   return NK_SUCCESS;
 }
 
-// Whether the set of the expression at `start` has the empty string after the
-// set operations.
 static nk_error_t has_empty_string(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -299,7 +293,7 @@ static nk_error_t has_empty_string(
   return NK_SUCCESS;
 }
 
-// Adds the expression `root` of a class to `exprs` in pre-order.
+// Adds `root` to `exprs` in pre-order.
 static nk_error_t add_class_exprs(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -366,8 +360,7 @@ static nk_error_t add_class_exprs(
   return has_empty_string(compiler, arena, exprs, start, out_has_empty_string);
 }
 
-// A character type, a property or a name of a character out of a class is an
-// item of its own.
+// A character type, property or name out of a class is a class item of its own.
 static nk_error_t add_item(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -557,8 +550,6 @@ nk_error_t ink_tree_of(
   const nk_node_t* root,
   ink_tree_t** out_tree
 ) {
-  // The nodes of the parser in pre-order, and the number of the children of
-  // each.
   pointer_stack_t stack = {0};
   pointer_stack_t written = {0};
   ink_usize_array_t* counts;
@@ -601,7 +592,6 @@ nk_error_t ink_tree_of(
   if (err != NK_SUCCESS) {
     return err;
   }
-  // The end of each subtree: that of its last child, or after itself.
   for (size_t i = nodes->len; i-- > 0;) {
     size_t child = i + 1;
     for (size_t k = 0; k < counts->items[i]; k++) {

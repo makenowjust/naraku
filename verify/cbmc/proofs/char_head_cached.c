@@ -1,7 +1,4 @@
 /**
- * Proof of `nk_head_cache_init` and `nk_scheme_char_head_cached`, for every two
- * positions asked one after the other.
- *
  * Each case calls `nk_head_cache_init` with constant arguments: CBMC 6.11
  * models a `memset` of a symbolic length by leaving the memory unchanged on
  * some paths.

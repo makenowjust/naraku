@@ -1,5 +1,3 @@
-/** Proof that `nk_scheme_next` satisfies its contract, for every length `n >= 1`. */
-
 #include "proof_next_contract.h"
 
 void harness(void) {

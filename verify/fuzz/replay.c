@@ -1,9 +1,4 @@
-/**
- * Runs a fuzz target on the inputs given, without libFuzzer, to check the
- * corpus for regressions with any C compiler.
- *
- * Usage: <target> FILE_OR_DIRECTORY...
- */
+/** Runs a fuzz target without libFuzzer, to check the corpus with any C compiler. */
 
 #define _POSIX_C_SOURCE 200809L
 
@@ -22,8 +17,7 @@
 static size_t run_count;
 static const char* current_path;
 
-// The path of the running input, written for the memory watchdog of the tests
-// so that it can name the input when it kills the replay.
+// For the memory watchdog of the tests, to name the input when it kills the replay.
 static int running_fd = -1;
 
 static void open_running_file(void) {
@@ -46,7 +40,6 @@ static void note_running(const char* path) {
   }
 }
 
-// A crash out of the checks names the input too.
 static void on_signal(int sig) {
   static const char prefix[] = "fuzz: a signal in the input ";
   ssize_t ignored = write(2, prefix, sizeof(prefix) - 1);

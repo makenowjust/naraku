@@ -1,12 +1,10 @@
 #!/bin/sh
 # Runs one proof with CBMC and records its result.
 #
-#   run_proof.sh <harness> <scheme> <bound> <unwind> <out-dir> <cbmc flags...>
+#   run_proof.sh <harness> <scheme> <bound|any> <unwind> <out-dir> <cbmc flags...>
 #
-# <bound> is PROOF_BOUND, or `any` for a harness that takes any length.
-#
-# With PROOF_MODE=cover, it checks instead that every assertion of the harness
-# is reached by some execution, so that no proof holds vacuously.
+# With PROOF_MODE=cover, it checks instead that every assertion is reached, so
+# that no proof holds vacuously.
 set -u
 
 harness=$1
@@ -26,7 +24,6 @@ fi
 log="$out/$name.log"
 mkdir -p "$out"
 
-# The number of the rows of the UTF-8 automaton.
 rows_program="$out/utf_8_trans_rows-$name"
 "${CC:-cc}" -std=c99 -I"$root/include" -o "$rows_program" "$here/sources/utf_8_trans_rows.c" &&
   rows=$("$rows_program") || {
@@ -36,8 +33,7 @@ rows_program="$out/utf_8_trans_rows-$name"
 rm -f "$rows_program"
 
 defines="-DPROOF_SCHEME=NK_SCHEME_$scheme -DPROOF_UTF_8_TRANS_ROWS=$rows"
-# CBMC has no model of __builtin_expect_with_probability, and the hint changes
-# only the layout of the code.
+# CBMC has no model of __builtin_expect_with_probability.
 defines="$defines -DNARAKU_PROBABLY(cond)=(cond)"
 if [ "$bound" != any ]; then
   defines="$defines -DPROOF_BOUND=$bound"
@@ -66,8 +62,7 @@ fi
 replacements=$(sed -n -E 's|^// proof: replace calls ([A-Za-z_0-9]+) with ([A-Za-z_0-9]+)$|--replace-calls \1:\2|p' "$here/proofs/$harness.c")
 
 started=$(now)
-# CBMC accepts a call of an undeclared function, so first check the harness
-# with the C compiler.
+# CBMC accepts a call of an undeclared function, so check with the C compiler.
 "${CC:-cc}" -fsyntax-only -std=c99 -Wall -Wextra -Werror \
   -D'__CPROVER_assume(c)=((void)(c))' -D'__CPROVER_assert(c, d)=((void)(c), (void)(d))' \
   -D'__CPROVER_same_object(a, b)=((a) == (b))' \
@@ -97,14 +92,11 @@ fi
 finished=$(now)
 seconds=$(perl -e "printf '%.2f', $finished - $started")
 
-# The failed properties that are not intended wraps.
 unexpected_failures() {
   patterns=$(grep -v -e '^#' -e '^$' "$here/intended_wraps.txt")
   grep ': FAILURE$' "$log" | grep -v -E -e "${patterns:-^$}"
 }
 
-# The assertions that no execution reaches and that are not expected to be
-# unreachable, as `<harness> <scheme> <description>`.
 unexpected_unreachable() {
   patterns=$(grep -v -e '^#' -e '^$' "$here/unreachable_assertions.txt")
   grep -E '^\[harness\.coverage\.[0-9]+\] .*: FAILED$' "$log" |

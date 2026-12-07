@@ -113,7 +113,6 @@ const char* ink_nfa_op_name(size_t op) {
 //
 // ============================================================================
 
-// The instructions after a program: SEARCH_NEXT and NO_MATCH, and RUN_BACK.
 #define NUM_BOTTOM_INSNS 3
 
 static bool bit_get(const uint64_t* bits, size_t i) {
@@ -124,7 +123,6 @@ static void bit_set(uint64_t* bits, size_t i) {
   bits[i >> 6] |= UINT64_C(1) << (i & 63);
 }
 
-// Whether `value` is the first unit of an instruction of `prog`.
 static bool label_valid(const ink_program_t* prog, const uint64_t* starts, uint32_t value) {
   return value < prog->num_insns && bit_get(starts, value);
 }
@@ -252,9 +250,8 @@ static bool nfa_valid(const ink_program_t* prog, const ink_nfa_t* nfa) {
   return true;
 }
 
-// The classes of an invalid character, of the end of the string, and of the
-// newline that ends the string (unless it is the class of the newline) are not
-// those of the ranges.
+// The classes of an invalid character, of the end, and of the final newline
+// (unless it is the class of the newline) are not those of the ranges.
 static bool alphabet_valid(const ink_program_t* prog) {
   const ink_alphabet_t* a = &prog->alphabet;
   uint32_t n = a->num_classes;
@@ -289,7 +286,6 @@ static bool alphabet_valid(const ink_program_t* prog) {
   return true;
 }
 
-// The classes of the codes below 0x80 and a code of each class.
 static void set_classes(ink_program_t* prog) {
   const ink_alphabet_t* a = &prog->alphabet;
   for (uint32_t c = 0; c < a->num_classes; c++) {
@@ -389,8 +385,7 @@ static bool prefilter_valid(const ink_program_t* prog) {
   return len > 0 && len % 32 == 0 && len / 32 <= INK_PREFILTER_MAX_SETS;
 }
 
-// `entries` is NULL if the table of the prefilter is the static array of the
-// scheme. An entry 1 is a byte that begins a character wherever it is.
+// `entries` is NULL if the table is the static array of the scheme.
 static void set_prefilter_tables(ink_program_t* prog, uint8_t* entries) {
   nk_scheme_t s = prog->enc->scheme;
   const ink_prefilter_t* pf = &prog->prefilter;
@@ -441,9 +436,7 @@ static void set_prefilter_tables(ink_program_t* prog, uint8_t* entries) {
   }
 }
 
-// Sets the bits of `starts` at the first unit of each instruction, and those
-// of `memos` at the memo locations that the instructions have (at most one
-// for each location).
+// A memo location is in at most one instruction.
 static bool program_valid(const ink_program_t* prog, uint64_t* starts, uint64_t* memos) {
   // A label and a memo location are in 24 bits.
   if (prog->num_insns == 0 || prog->num_insns > (size_t)INK_SLOT_A_MAX + 1 || prog->num_memo_locations > INK_NO_MEMO) {
@@ -527,9 +520,8 @@ static bool program_valid(const ink_program_t* prog, uint64_t* starts, uint64_t*
   return true;
 }
 
-// Whether the memo locations of `prog` are valid; sets the keys of each
-// location and the strides of its dependencies. The keys of the locations with
-// groups come after those in the bits.
+// Also sets the keys and the strides; the keys of the locations with groups
+// come after those in the bits.
 static bool memo_locations_valid(ink_program_t* prog, const uint64_t* starts) {
   // The keys of the countdown saturate at `SIZE_MAX`.
   size_t keys = 0;
@@ -656,9 +648,7 @@ static bool memo_locations_valid(ink_program_t* prog, const uint64_t* starts) {
     if (stride > INK_MEMO_MAX_KEYS / (empty + 1) || stride * (empty + 1) > INK_MEMO_MAX_KEYS / words) {
       return false;
     }
-    // For the countdown, a dependency on the iterations left is a key for
-    // each number below the upper bound, as a dependency on the number of
-    // the iterations is.
+    // For the countdown, the iterations left count as many as the upper bound.
     size_t counted = remaining != NULL ? (size_t)prog->repeats[remaining->index].max : words;
     size_t location_keys = stride * (empty + 1);
     location_keys = location_keys > SIZE_MAX / counted ? SIZE_MAX : location_keys * counted;
@@ -707,7 +697,6 @@ static bool options_valid(const ink_program_t* prog) {
 //
 // ============================================================================
 
-// Reserves `count` items after `*offset`, or returns false on an overflow.
 static bool reserve(size_t* offset, size_t count, size_t size, size_t align, size_t* at) {
   size_t begin = (*offset + align - 1) / align * align;
   if (begin < *offset || (size != 0 && count > (SIZE_MAX - begin) / size)) {
@@ -723,8 +712,7 @@ static bool reserve(size_t* offset, size_t count, size_t size, size_t align, siz
 #define ALIGN 8
 #define ALIGN_32 4
 
-// The bytes of the schemes shared by the programs. A program of another scheme
-// has them in its block.
+// A program of another scheme has these in its block.
 typedef struct {
   bool heads[256];
   uint8_t entries[INK_PEEK_SIZE];
@@ -764,7 +752,6 @@ static const scheme_bytes_t* scheme_bytes_of(const bool* heads) {
   return NULL;
 }
 
-// The foldings of the codes below 0x80 that the programs share.
 #define LOWER(c) ((c) >= 'A' && (c) <= 'Z' ? (c) + 0x20 : (c))
 #define TURKIC(c) ((c) == 'I' ? 0x131 : LOWER(c))
 
@@ -807,9 +794,8 @@ static void set_ascii_bitmap(ink_code_set_t* set) {
   }
 }
 
-// Makes the program of the automata of the absence operators of `prog`, if
-// one has them: its sets and its strings are those of `prog`, and its
-// instructions FAIL.
+// The program of the automata of the absence operators shares the sets and the
+// strings of `prog`, and its instructions FAIL.
 static nk_error_t new_absences_program(const nk_encoding_t* enc, const ink_program_desc_t* desc, ink_program_t* prog) {
   bool any = false;
   for (size_t i = 0; i < prog->num_shortest_matches; i++) {
@@ -1145,9 +1131,8 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   for (size_t i = 0; i < prog->nfa.num_states; i++) {
     prog->nfa_saves = prog->nfa_saves || prog->nfa.states[i].op == INK_NFA_SAVE;
   }
-  // Not by the DFA: a search that the virtual machine tries once, or once a
-  // line, and a matching that records groups, which the virtual machine would
-  // find again after the DFA.
+  // Not by the DFA: a search tried once or once a line, and a matching that
+  // records groups, which the virtual machine would find again.
   bool dfa = prog->alphabet.num_classes > 0;
   prog->auto_dfa_search = dfa && prog->search_next != INK_SEARCH_NEXT_SKIP;
   prog->auto_dfa_match = dfa && !prog->nfa_saves;

@@ -1,12 +1,8 @@
 /**
  * @file fuzz_support.h
  *
- * The support of the fuzz targets: reading the values of an input, and the checks.
- *
- * A target reads the values that choose what it checks from the first bytes
- * of the input, and takes the rest as the data. The layout of the values is
- * part of the corpus: after a change of it, the corpus is grown and minimized
- * again.
+ * The layout of the values that a target reads from the input is part of the
+ * corpus: after a change of it, the corpus is grown and minimized again.
  */
 
 #ifndef NARAKU_FUZZ_SUPPORT_H
@@ -20,12 +16,6 @@
 
 int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 
-// ============================================================================
-//
-// Reading an input
-//
-// ============================================================================
-
 typedef struct {
   const uint8_t* p;
   size_t n;
@@ -36,7 +26,7 @@ static inline fuzz_input_t fuzz_input(const uint8_t* data, size_t size) {
   return in;
 }
 
-/** The next byte (0 when no byte is left). */
+/** 0 when no byte is left. */
 static inline uint8_t fuzz_byte(fuzz_input_t* in) {
   if (in->n == 0) {
     return 0;
@@ -45,7 +35,7 @@ static inline uint8_t fuzz_byte(fuzz_input_t* in) {
   return *in->p++;
 }
 
-/** A number in `0..bound - 1` (`bound` >= 1) from one byte, or two when `bound` is above 256. */
+/** From one byte, or two when `bound` is above 256. */
 static inline uint32_t fuzz_below(fuzz_input_t* in, uint32_t bound) {
   uint32_t value = fuzz_byte(in);
   if (bound > 256) {
@@ -54,7 +44,6 @@ static inline uint32_t fuzz_below(fuzz_input_t* in, uint32_t bound) {
   return value % bound;
 }
 
-/** A number of 32 bits from four bytes (big endian). */
 static inline uint32_t fuzz_u32(fuzz_input_t* in) {
   uint32_t value = 0;
   for (int i = 0; i < 4; i++) {
@@ -63,7 +52,6 @@ static inline uint32_t fuzz_u32(fuzz_input_t* in) {
   return value;
 }
 
-/** A number of 64 bits from eight bytes (big endian). */
 static inline uint64_t fuzz_u64(fuzz_input_t* in) {
   uint64_t value = fuzz_u32(in);
   return value << 32 | fuzz_u32(in);
@@ -77,7 +65,6 @@ static inline nk_scheme_t fuzz_scheme(fuzz_input_t* in) {
   return (nk_scheme_t)fuzz_below(in, NK_SCHEME_COUNT);
 }
 
-/** The rest of the input, at most `max` bytes. */
 static inline const uint8_t* fuzz_rest(fuzz_input_t* in, size_t max, size_t* out_n) {
   *out_n = in->n < max ? in->n : max;
   const uint8_t* p = in->p;
@@ -86,35 +73,23 @@ static inline const uint8_t* fuzz_rest(fuzz_input_t* in, size_t max, size_t* out
   return p;
 }
 
-/**
- * A copy of `p[0..n)` at the end of an allocation of `offset + n` bytes: a
- * read beyond the end is caught by AddressSanitizer, and `offset` moves the
- * bytes off the alignment of words.
- */
+/** At the end of an allocation for AddressSanitizer; `offset` moves the bytes off the alignment of words. */
 uint8_t* fuzz_copy(const uint8_t* p, size_t n, size_t offset);
 void fuzz_free_copy(uint8_t* copy, size_t offset);
 
 charset_unit_t fuzz_charset_unit(const test_encoding_t* te, nk_charset_mode_t m);
 
-// ============================================================================
-//
-// Checks
-//
-// ============================================================================
-
-/** Names the input in the reports of the failures (NULL for none). */
 void fuzz_set_input_name(const char* name);
 
 void fuzz_begin(void);
 
-/** Reports a disagreement found by the target and aborts. */
 void fuzz_fail(const char* fmt, ...)
 #if defined(__GNUC__) || defined(__clang__)
   __attribute__((format(printf, 1, 2), noreturn))
 #endif
   ;
 
-/** Aborts if a check of the input failed, so that libFuzzer keeps the input. */
+/** Aborts so that libFuzzer keeps the input. */
 void fuzz_end(const char* what);
 
 #endif  // NARAKU_FUZZ_SUPPORT_H
