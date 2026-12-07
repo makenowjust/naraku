@@ -15,8 +15,9 @@ module Kikyo
   # variables: an Array or a String of a capacity is made with it, and then
   # has as many elements as the total, if not more; a fixed output is an
   # array of C of the most elements, copied into an Array of the number
-  # returned; and `nk_ranges_t` and `nk_strings_t` are converted into their
-  # Arrays. The error code of a function that returns one is returned (as
+  # returned; a view is an Array of the elements of C, read in place; and
+  # `nk_ranges_t` and `nk_strings_t` are converted into their Arrays. The
+  # error code of a function that returns one is returned (as
   # that of an allocation), or rescued, before the outputs are read.
   module CApiCalls
     include CCode
@@ -168,7 +169,12 @@ module Kikyo
     # The arguments of a call, in the order of the parameters, of the C of
     # its inputs and of its outputs.
     def c_arguments(ir, inputs, outputs)
-      ir.function.slots.map { |kind, i, part| kind == :input ? inputs[i][part] : outputs[i] }
+      ir.function.slots.map do |kind, i, part|
+        if kind == :input then inputs[i][part]
+        elsif part then outputs[i][part]
+        else outputs[i]
+        end
+      end
     end
 
     # The bytes of a String argument: `[from, length, to]`, the C of the
@@ -230,6 +236,16 @@ module Kikyo
           call_checked(Call.new(array_fn(output.type, :from), [text('compiler'), @c_call_arena, text(items), count, text(address_of(lvalue))]))
         end)
         text(items)
+      when :view
+        base = output.param.name.delete_prefix('out_')
+        items = temp_name(base)
+        len = temp_name("#{base}_len")
+        @out.line("const #{Types.c_value(output.elem)}* #{items} = NULL;")
+        @out.line("size_t #{len} = 0;")
+        after << (lambda do |_|
+          call_checked(Call.new(array_fn(output.type, :view), [text('compiler'), @c_call_arena, text(items), text(len), text(address_of(lvalue))]))
+        end)
+        [text("&#{items}", UNARY), text("&#{len}", UNARY)]
       when :ranges, :strings
         c = output.param.type.target.name
         converted = temp_name(output.param.name.delete_prefix('out_'))

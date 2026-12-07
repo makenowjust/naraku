@@ -642,6 +642,10 @@ that is not kept), each in C directly. An output is a variable of the call:
   have no capacity: they are arrays of C of the most elements, copied into an
   Array of the number that the function returns, which is not a result (the
   table of these functions is in `CApi::Mapping::FIXED_OUTPUTS`);
+- a `const T**` and the `size_t*` after it (`out_classes` and `out_len` of
+  `nk_encoding_fold_classes_cached`) are one output, an Array of the
+  elements of C that they give, read in place: its items are those of C, not
+  copied, which the translated methods do not write;
 - `nk_ranges_t` and `nk_strings_t` are converted into their Arrays; another
   output is a value of C.
 

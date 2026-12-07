@@ -268,7 +268,8 @@ module Kikyo
     #
     # `slots` are the C arguments in the order of the parameters: `[:input,
     # i, part]` (the part `part` of the input `i`; a String or an Array is a
-    # pointer and its length, two parts) or `[:output, j]`.
+    # pointer and its length, two parts) or `[:output, j]` (`[:output, j,
+    # part]` of a view, the pointer to its elements and their number).
     Signature = Data.define(:name, :inputs, :outputs, :returned, :slots) do
       # The types of the results.
       def results = [*(returned.result? ? [returned.type] : []), *outputs.map(&:type)]
@@ -302,11 +303,12 @@ module Kikyo
     # elements of the C type `elem`, as many as the total, that the function
     # returns, or the `written` of the struct that it returns, `total`, if not
     # more than the capacity), `:fixed` (an Array of the number returned, of
-    # the elements `elem`, at most the macro `fixed`), `:value` (a C value,
-    # an integer or a struct), `:ranges` (`nk_ranges_t`) or `:strings`
-    # (`nk_strings_t`).
+    # the elements `elem`, at most the macro `fixed`), `:view` (an Array of
+    # the elements `elem` of C that a `const T**` and the `size_t*` after it
+    # give, read in place, not copied), `:value` (a C value, an integer or a
+    # struct), `:ranges` (`nk_ranges_t`) or `:strings` (`nk_strings_t`).
     Output = Data.define(:kind, :param, :type, :elem, :cap, :fixed, :total) do
-      def allocates? = %i[capped fixed ranges strings].include?(kind)
+      def allocates? = %i[capped fixed view ranges strings].include?(kind)
     end
 
     # The value that a function returns: `:value` (of `type`), `:struct` (a
@@ -336,6 +338,13 @@ module Kikyo
           after = params[i + 1]
           where = "the parameter #{param.name} of #{name} (#{type})"
           if param.name.to_s.start_with?('out_')
+            if view_of?(type, after)
+              elem = mapping.value_type(type.target.target)
+              outputs << Output.new(kind: :view, param:, type: Types::Array.new(elem), elem:, cap: nil, fixed: nil, total: nil)
+              slots << [:output, outputs.size - 1, 0] << [:output, outputs.size - 1, 1]
+              i += 2
+              next
+            end
             raise Unsupported, "#{where} is an output, a pointer" unless type.pointers == 1 && !type.const
 
             target = type.target
@@ -369,6 +378,14 @@ module Kikyo
         returned = returned_of(function, mapping, fixed_param)
         outputs = outputs.map { it.kind == :capped ? it.with(total: total_of(returned, name)) : it }
         new(name:, inputs:, outputs:, returned:, slots:)
+      end
+
+      # Whether the output of the type `type` and the parameter `after` are a
+      # view: the pointer to the elements of C (`const T** out_*`) and their
+      # number (`size_t* out_*`).
+      def self.view_of?(type, after)
+        type.pointers == 2 && type.const && after&.name.to_s.start_with?('out_') && after.type.name == 'size_t' &&
+          after.type.pointers == 1 && !after.type.const
       end
 
       # The total of the elements of an output with a capacity: the returned

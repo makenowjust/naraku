@@ -430,6 +430,9 @@ class KikyoTest < Minitest::Test
         total <= cap ? elements : nil
       end
 
+      #: (C::Encoding enc, C::EncodingCache cache, C::case_fold_t case_fold) -> Array[u32]
+      def cached_classes(enc, cache, case_fold) = C.encoding_fold_classes_cached(enc, C::CHARSET_COMPAT, case_fold, cache)
+
       #: (C::scheme_t scheme, u32 code) -> String
       def encode(scheme, code)
         result, bytes = C.scheme_encode(scheme, code, 4)
@@ -460,6 +463,17 @@ class KikyoTest < Minitest::Test
         size_t total = nk_encoding_fold_classes(enc, NK_CHARSET_COMPAT, case_fold, elements->items, cap);
         elements->len = total < cap ? total : cap;
     C
+    # A view: the elements of C and their number, read in place.
+    assert_includes c, <<~C
+      const uint32_t* classes = NULL;
+        size_t classes_len = 0;
+        err = nk_encoding_fold_classes_cached(enc, NK_CHARSET_COMPAT, case_fold, cache, &classes, &classes_len);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        err = ink_u32_array_view(compiler, arena, classes, classes_len, out_result);
+    C
+    assert_includes header, "  (*out_array)->items = (uint32_t*)items;\n  (*out_array)->len = len;\n  (*out_array)->cap = len;\n"
     # The total of a String is the written of the returned struct.
     assert_includes c, <<~C
       size_t cap = 4;
