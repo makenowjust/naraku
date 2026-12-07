@@ -38,7 +38,7 @@ class CTest < Minitest::Test
   MODE_CALLS = {
     encoding_prop_kind: [0], encoding_has: [0x61, 0], encoding_starts_constant: [0x41, C::UNICODE_VERSION],
     encoding_string_prop_kind: [0], encoding_char_name_lookup: ['DIGIT ZERO'], encoding_fold: [CASE_FOLD, 0x41],
-    encoding_unfold: [CASE_FOLD, [0x61], 1], encoding_unfold_exact: [CASE_FOLD, [0x61], 1],
+    encoding_unfold: [CASE_FOLD, [0x61]], encoding_unfold_exact: [CASE_FOLD, [0x61]],
     encoding_fold_classes: [CASE_FOLD, 0], encoding_case_map: [C::CASE_MAP_UPCASE, C::CASE_MAP_LOCALE_NONE, nil, 'a', 8],
     encoding_case_map_code: [C::CASE_MAP_UPCASE, C::CASE_MAP_LOCALE_NONE, 0x61],
     encoding_normalize: [C::NORMALIZATION_NFC, 'a', 8], encoding_is_normalized: [C::NORMALIZATION_NFC, 'a'],
@@ -49,8 +49,16 @@ class CTest < Minitest::Test
 
   def new_parser(pattern = 'a', encoding: UTF_8, options: OPTIONS)
     parser = C::Parser.allocate
-    assert_equal C::SUCCESS, C.parser_init(pattern, encoding, options, parser)
+    assert_nil C.parser_init(pattern, encoding, options, parser)
     parser
+  end
+
+  # The error that a function raises for the error code `code` that its
+  # function in C returns.
+  def assert_c_error(code, message = nil, &)
+    error = assert_raises(C::Error, message, &)
+    assert_equal code, error.code, message
+    assert_equal C.error_message(code), error.message, message
   end
 
   # ---- Schemes
@@ -120,9 +128,9 @@ class CTest < Minitest::Test
   end
 
   def test_capacity_of_scheme_encode
-    assert_equal [{ len: 3, status: C::ENCODE_OK }, "\xE3\x81\x82".b], C.scheme_encode(C::SCHEME_UTF_8, 0x3042, 6)
-    assert_equal [{ len: 0, status: C::ENCODE_NO_ROOM }, ''.b], C.scheme_encode(C::SCHEME_UTF_8, 0x3042, 2)
-    assert_equal [{ len: 3, status: C::ENCODE_OK }, nil], C.scheme_encode(C::SCHEME_UTF_8, 0x3042, nil)
+    assert_equal [{ written: 3, status: C::ENCODE_OK }, "\xE3\x81\x82".b], C.scheme_encode(C::SCHEME_UTF_8, 0x3042, 6)
+    assert_equal [{ written: 0, status: C::ENCODE_NO_ROOM }, ''.b], C.scheme_encode(C::SCHEME_UTF_8, 0x3042, 2)
+    assert_equal [{ written: 3, status: C::ENCODE_OK }, nil], C.scheme_encode(C::SCHEME_UTF_8, 0x3042, nil)
     [-1, C::SCHEME_MAX_CHAR_LEN + 1, 1 << 40].each do |cap|
       assert_raises(ArgumentError, cap.to_s) { C.scheme_encode(C::SCHEME_UTF_8, 0x3042, cap) }
     end
@@ -162,7 +170,7 @@ class CTest < Minitest::Test
     assert_equal 'a'.b, C.encoding_normalize(UTF_8, C::CHARSET_COMPAT, C::NORMALIZATION_NFC, bytes, changing(bytes, 8)).last
     bytes = long.call
     parser = C::Parser.allocate
-    assert_equal C::SUCCESS, C.parser_init(bytes, UTF_8, OPTIONS.merge(stack_base: changing(bytes, 0)), parser)
+    assert_nil C.parser_init(bytes, UTF_8, OPTIONS.merge(stack_base: changing(bytes, 0)), parser)
     assert_equal 'a', C.parser_t(parser)[:pattern_bytes_begin]
     bytes = long.call
     assert_equal C::SUCCESS, C.prism_parse_regexp(bytes, C::PrismEncoding::UTF_8, OPTIONS.merge(stack_base: changing(bytes, 0)), NO_CALLBACKS)[:error]
@@ -262,9 +270,9 @@ class CTest < Minitest::Test
   end
 
   def test_properties
-    assert_equal [C::SUCCESS, 1], C.prop_lookup('Alpha')
-    assert_equal [C::ERR_INVALID_CHAR_PROP_NAME, nil], C.prop_lookup('Foo')
-    assert_equal [C::ERR_INVALID_CHAR_PROP_NAME, nil], C.prop_name_lookup('Foo')
+    assert_equal 1, C.prop_lookup('Alpha')
+    assert_c_error(C::ERR_INVALID_CHAR_PROP_NAME) { C.prop_lookup('Foo') }
+    assert_c_error(C::ERR_INVALID_CHAR_PROP_NAME) { C.prop_name_lookup('Foo') }
     assert_raises(TypeError) { C.prop_lookup(nil) }
     assert_raises(TypeError) { C.prop_name_lookup(1) }
     # A number that is not a property is a property that no charset has.
@@ -276,12 +284,11 @@ class CTest < Minitest::Test
   def test_prop_cache
     cache = C.prop_cache_new
     assert_instance_of C::PropCache, cache
-    hiragana = C.prop_lookup('Hiragana').last
-    err, ranges = C.encoding_prop_ranges_cached(UTF_8, C::CHARSET_COMPAT, hiragana, cache)
-    assert_equal C::SUCCESS, err
+    hiragana = C.prop_lookup('Hiragana')
+    ranges = C.encoding_prop_ranges_cached(UTF_8, C::CHARSET_COMPAT, hiragana, cache)
     assert_equal 0x3041..0x3096, ranges.first
-    assert_equal [C::ERR_UNSUPPORTED_CHAR_PROPERTY, nil], C.encoding_prop_ranges_cached(UTF_8, C::CHARSET_COMPAT, 0xFFFF_FFFF, cache)
-    assert_equal [C::ERR_UNSUPPORTED_CHAR_PROPERTY, nil], C.encoding_string_prop_strings_cached(UTF_8, C::CHARSET_COMPAT, 0, cache)
+    assert_c_error(C::ERR_UNSUPPORTED_CHAR_PROPERTY) { C.encoding_prop_ranges_cached(UTF_8, C::CHARSET_COMPAT, 0xFFFF_FFFF, cache) }
+    assert_c_error(C::ERR_UNSUPPORTED_CHAR_PROPERTY) { C.encoding_string_prop_strings_cached(UTF_8, C::CHARSET_COMPAT, 0, cache) }
     assert_nil C.prop_cache_free(cache)
     # A freed cache is not taken, and the ranges of it are copies.
     assert_equal 0x3041..0x3096, ranges.first
@@ -298,11 +305,10 @@ class CTest < Minitest::Test
   end
 
   def test_char_name
-    err, char_name = C.encoding_char_name_lookup(UTF_8, C::CHARSET_COMPAT, 'LATIN SMALL LETTER A')
-    assert_equal C::SUCCESS, err
+    char_name = C.encoding_char_name_lookup(UTF_8, C::CHARSET_COMPAT, 'LATIN SMALL LETTER A')
     assert_equal({ kind: C::CHAR_NAME_CHAR, string: [1, 0x61, 0, 0, 0] }, char_name)
     assert_equal [[0x61]], C.char_name_strings(char_name)
-    assert_equal [C::ERR_INVALID_CHAR_NAME, nil], C.encoding_char_name_lookup(UTF_8, C::CHARSET_COMPAT, 'NO SUCH NAME')
+    assert_c_error(C::ERR_INVALID_CHAR_NAME) { C.encoding_char_name_lookup(UTF_8, C::CHARSET_COMPAT, 'NO SUCH NAME') }
     assert_equal [[1, 2, 3, 4]], C.char_name_strings({ kind: C::CHAR_NAME_SEQUENCE, string: [4, 1, 2, 3, 4] })
     # The number of the codes is at most the codes of the struct.
     assert_raises(ArgumentError) { C.char_name_strings({ kind: C::CHAR_NAME_SEQUENCE, string: [5, 1, 2, 3, 4] }) }
@@ -320,10 +326,10 @@ class CTest < Minitest::Test
     [{ kind: 2, locale: 0 }, { kind: 0, locale: 4 }, { kind: -1, locale: -1 }].each do |case_fold|
       refute C.case_fold_valid(case_fold)
       assert_empty C.encoding_fold(UTF_8, C::CHARSET_COMPAT, case_fold, 0x41)
-      assert_equal [0, []], C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, case_fold, [0x61], 18)
-      assert_equal [0, []], C.encoding_unfold_exact(UTF_8, C::CHARSET_COMPAT, case_fold, [0x61], 18)
+      assert_empty C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, case_fold, [0x61])
+      assert_empty C.encoding_unfold_exact(UTF_8, C::CHARSET_COMPAT, case_fold, [0x61])
       assert_equal [0, []], C.encoding_fold_classes(UTF_8, C::CHARSET_COMPAT, case_fold, 100)
-      assert_equal C::ERR_INVALID_CASE_FOLD, C.parser_init('a', UTF_8, OPTIONS.merge(case_fold:), C::Parser.allocate)
+      assert_c_error(C::ERR_INVALID_CASE_FOLD) { C.parser_init('a', UTF_8, OPTIONS.merge(case_fold:), C::Parser.allocate) }
     end
     [nil, [0, 0], {}, { kind: 0 }, { kind: 0, locale: 0, more: 0 }, { kind: 0, local: 0 }].each do |case_fold|
       error = case_fold.is_a?(Hash) ? ArgumentError : TypeError
@@ -335,24 +341,17 @@ class CTest < Minitest::Test
   end
 
   def test_unfold
-    total, items = C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, [0x73, 0x73], C::MAX_UNFOLD_ITEMS)
-    assert_equal 5, total
+    items = C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, [0x73, 0x73])
+    assert_equal 5, items.size
     assert_includes items, { folded_len: 2, code: 0xDF }
-    assert_equal [5, items.first(2)], C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, [0x73, 0x73], 2)
-    assert_equal [5, []], C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, [0x73, 0x73], 0)
-    # A capacity larger than the items of any charset, also one that is not a size.
-    [C::MAX_UNFOLD_ITEMS + 1, 1 << 62, -1].each do |cap|
-      assert_equal [total, items], C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, [0x73, 0x73], cap), cap.to_s
-    end
-    exact = C.encoding_unfold_exact(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, [0x73, 0x73], C::MAX_UNFOLD_ITEMS)
-    assert_equal [items.count { it[:folded_len] == 2 }, items.select { it[:folded_len] == 2 }], exact
+    exact = C.encoding_unfold_exact(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, [0x73, 0x73])
+    assert_equal(items.select { it[:folded_len] == 2 }, exact)
     [[], [0x61] * (C::MAX_FOLD_LEN + 1)].each do |codes|
-      assert_raises(ArgumentError) { C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, codes, 18) }
-      assert_raises(ArgumentError) { C.encoding_unfold_exact(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, codes, 18) }
+      assert_raises(ArgumentError) { C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, codes) }
+      assert_raises(ArgumentError) { C.encoding_unfold_exact(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, codes) }
     end
-    assert_raises(TypeError) { C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, 0x61, 18) }
-    assert_raises(TypeError) { C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, ['a'], 18) }
-    assert_raises(TypeError) { C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, [0x61], nil) }
+    assert_raises(TypeError) { C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, 0x61) }
+    assert_raises(TypeError) { C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, ['a']) }
   end
 
   def test_fold_classes
@@ -418,15 +417,15 @@ class CTest < Minitest::Test
     result, dst = C.encoding_normalize(UTF_8, C::CHARSET_COMPAT, C::NORMALIZATION_NFD, e_acute, bound)
     assert_equal({ read: 2, written: 3, error: C::SUCCESS, no_room: false, modified: true }, result)
     assert_equal "e\u0301".b, dst
-    assert_equal [C::SUCCESS, false], C.encoding_is_normalized(UTF_8, C::CHARSET_COMPAT, C::NORMALIZATION_NFD, e_acute)
-    assert_equal [C::SUCCESS, 1], C.encoding_normalized_span(UTF_8, C::CHARSET_COMPAT, C::NORMALIZATION_NFD, "a#{e_acute}")
-    assert_equal [C::ERR_UNSUPPORTED_ENCODING, nil], C.encoding_is_normalized(SHIFT_JIS, C::CHARSET_COMPAT, C::NORMALIZATION_NFC, 'a')
-    assert_equal [C::ERR_INVALID_BYTE_SEQUENCE, nil], C.encoding_normalized_span(UTF_8, C::CHARSET_COMPAT, C::NORMALIZATION_NFC, "\xFF".b)
+    refute C.encoding_is_normalized(UTF_8, C::CHARSET_COMPAT, C::NORMALIZATION_NFD, e_acute)
+    assert_equal 1, C.encoding_normalized_span(UTF_8, C::CHARSET_COMPAT, C::NORMALIZATION_NFD, "a#{e_acute}")
+    assert_c_error(C::ERR_UNSUPPORTED_ENCODING) { C.encoding_is_normalized(SHIFT_JIS, C::CHARSET_COMPAT, C::NORMALIZATION_NFC, 'a') }
+    assert_c_error(C::ERR_INVALID_BYTE_SEQUENCE) { C.encoding_normalized_span(UTF_8, C::CHARSET_COMPAT, C::NORMALIZATION_NFC, "\xFF".b) }
     # A form out of the forms is an error of the C API, which its functions answer.
     [-1, C::NORMALIZATION_NFKD + 1].each do |form|
       assert_equal C::ERR_INVALID_NORMALIZATION_FORM, C.encoding_normalize(UTF_8, C::CHARSET_COMPAT, form, e_acute, 8).first[:error]
-      assert_equal [C::ERR_INVALID_NORMALIZATION_FORM, nil], C.encoding_is_normalized(UTF_8, C::CHARSET_COMPAT, form, e_acute)
-      assert_equal [C::ERR_INVALID_NORMALIZATION_FORM, nil], C.encoding_normalized_span(UTF_8, C::CHARSET_COMPAT, form, e_acute)
+      assert_c_error(C::ERR_INVALID_NORMALIZATION_FORM) { C.encoding_is_normalized(UTF_8, C::CHARSET_COMPAT, form, e_acute) }
+      assert_c_error(C::ERR_INVALID_NORMALIZATION_FORM) { C.encoding_normalized_span(UTF_8, C::CHARSET_COMPAT, form, e_acute) }
       assert_kind_of Integer, C.encoding_normalize_bound(UTF_8, form, 2)
     end
     [-1, (1 << 63) - 1].each do |cap|
@@ -600,15 +599,25 @@ class CTest < Minitest::Test
     end
   end
 
+  # The error that a function raises for an error code of its function in C:
+  # a `Naraku::C::Error` with the code and its message.
+  def test_error_class
+    assert_equal StandardError, C::Error.superclass
+    error = assert_raises(C::Error) { C.prop_lookup('Foo') }
+    assert_equal C::ERR_INVALID_CHAR_PROP_NAME, error.code
+    assert_equal 'invalid character property name', error.message
+    # An error made without a code (e.g., by Ruby code).
+    assert_nil C::Error.new('an error').code
+  end
+
   # ---- The parser
 
   def test_parser
     parser = new_parser('(*max_parse_depth=10)(?<a>x)\k<a>\q')
     assert_equal '(*max_parse_depth=10)(?<a>x)\k<a>\q', C.parser_t(parser)[:pattern_bytes_begin]
-    err, node = C.parser_parse(parser)
-    assert_equal C::SUCCESS, err
+    node = C.parser_parse(parser)
     assert_instance_of C::Node, node
-    assert_equal C::SUCCESS, C.parser_postprocess(parser, node)
+    assert_nil C.parser_postprocess(parser, node)
     assert_equal [{ warning: C::WARN_UNKNOWN_ESCAPE, offset: 33, length: 2 }], C.parser_warnings(parser)
     settings = C.parser_execution_settings(parser)
     assert_equal C::EXECUTION_SETTING_MAX_PARSE_DEPTH, settings[:written]
@@ -632,18 +641,17 @@ class CTest < Minitest::Test
     %i[parser_parse parser_warnings parser_execution_settings parser_t parser_free].each do |name|
       assert_raises(ArgumentError, name) { C.public_send(name, parser) }
     end
-    assert_equal C::SUCCESS, C.parser_init('(a)', UTF_8, OPTIONS, parser)
+    assert_nil C.parser_init('(a)', UTF_8, OPTIONS, parser)
     assert_raises(ArgumentError) { C.parser_init('(a)', UTF_8, OPTIONS, parser) }
-    err, node = C.parser_parse(parser)
-    assert_equal C::SUCCESS, err
+    node = C.parser_parse(parser)
     # A parser parses once, and the tree before `parser_postprocess` is a tree.
     assert_raises(ArgumentError) { C.parser_parse(parser) }
     assert_equal C::NODE_TYPE_CAPTURE, C.node_t(node)[:type]
     # A node of another parser.
     other = new_parser('(b)')
     assert_raises(ArgumentError) { C.parser_postprocess(other, node) }
-    assert_equal C::SUCCESS, C.parser_postprocess(parser, node)
-    assert_equal C::SUCCESS, C.parser_postprocess(parser, node)
+    assert_nil C.parser_postprocess(parser, node)
+    assert_nil C.parser_postprocess(parser, node)
     # After `parser_free`, the parser and its nodes are not taken.
     C.parser_free(parser)
     %i[parser_parse parser_warnings parser_execution_settings parser_t parser_free].each do |name|
@@ -656,16 +664,15 @@ class CTest < Minitest::Test
 
   def test_parser_error
     parser = new_parser('a(')
-    err, node = C.parser_parse(parser)
-    refute_equal C::SUCCESS, err
-    assert_nil node
+    error = assert_raises(C::Error) { C.parser_parse(parser) }
+    assert_equal C::ERROR_CATEGORY_PATTERN, C.error_category(error.code)
     assert_equal 1, C.parser_t(parser)[:error_bytes]
-    assert_raises(TypeError) { C.parser_postprocess(parser, node) }
+    assert_raises(TypeError) { C.parser_postprocess(parser, nil) }
     # An error of initializing leaves a parser to initialize.
     parser = C::Parser.allocate
-    assert_equal C::ERR_INVALID_CASE_FOLD, C.parser_init('a', UTF_8, OPTIONS.merge(case_fold: { kind: 9, locale: 0 }), parser)
+    assert_c_error(C::ERR_INVALID_CASE_FOLD) { C.parser_init('a', UTF_8, OPTIONS.merge(case_fold: { kind: 9, locale: 0 }), parser) }
     assert_raises(ArgumentError) { C.parser_parse(parser) }
-    assert_equal C::SUCCESS, C.parser_init('a', UTF_8, OPTIONS, parser)
+    assert_nil C.parser_init('a', UTF_8, OPTIONS, parser)
   end
 
   def test_parser_arguments_that_are_not_ones
@@ -694,13 +701,13 @@ class CTest < Minitest::Test
     end
     assert_raises(RangeError) { C.parser_init('a', UTF_8, OPTIONS.merge(limits: OPTIONS[:limits].merge(max_parse_depth: 1 << 40)), C::Parser.allocate) }
     # A flag is by the truth of its value.
-    assert_equal C::SUCCESS, C.parser_init('a', UTF_8, OPTIONS.merge(ignore_case: 1, class_sets: nil), C::Parser.allocate)
+    assert_nil C.parser_init('a', UTF_8, OPTIONS.merge(ignore_case: 1, class_sets: nil), C::Parser.allocate)
   end
 
   # The tree and the fields are made while the objects are collected.
   def test_parser_under_gc_stress
     parser = new_parser('(?<a>[a-z\d])\k<a>|(?(<a>)b|c)')
-    _, node = C.parser_parse(parser)
+    node = C.parser_parse(parser)
     C.parser_postprocess(parser, node)
     GC.stress = true
     tree = C.node_t(node)
@@ -716,7 +723,7 @@ class CTest < Minitest::Test
   def test_node_keeps_its_parser
     nodes = Array.new(20) do
       parser = new_parser('(a)\1')
-      C.parser_parse(parser).last
+      C.parser_parse(parser)
     end
     GC.start
     assert_equal [C::NODE_TYPE_CONCAT], nodes.map { C.node_t(it)[:type] }.uniq
@@ -781,9 +788,11 @@ class CTest < Minitest::Test
   # ---- `Naraku::Internal`, the functions of the internal headers
 
   def test_internal_lookup_prop_name
-    assert_equal [C::SUCCESS, { kind: C::PROP_NAME_CHAR, char_prop: C.prop_lookup('Lu').last, string_prop: 0 }],
-                 Naraku::Internal.lookup_prop_name(SHIFT_JIS, C::CHARSET_CONSISTENT, false, false, 'Lu')
-    assert_equal [C::ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN, nil], Naraku::Internal.lookup_prop_name(SHIFT_JIS, C::CHARSET_COMPAT, false, false, 'Lu')
+    assert_equal({ kind: C::PROP_NAME_CHAR, char_prop: C.prop_lookup('Lu'), string_prop: 0 },
+                 Naraku::Internal.lookup_prop_name(SHIFT_JIS, C::CHARSET_CONSISTENT, false, false, 'Lu'))
+    assert_c_error(C::ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN) do
+      Naraku::Internal.lookup_prop_name(SHIFT_JIS, C::CHARSET_COMPAT, false, false, 'Lu')
+    end
     assert_raises(ArgumentError) { Naraku::Internal.lookup_prop_name(SHIFT_JIS, 2, false, false, 'Lu') }
     assert_raises(TypeError) { Naraku::Internal.lookup_prop_name(SHIFT_JIS, C::CHARSET_COMPAT, false, false, nil) }
     assert_raises(TypeError) { Naraku::Internal.lookup_prop_name(nil, C::CHARSET_COMPAT, false, false, 'Lu') }

@@ -830,20 +830,20 @@ typedef enum {
 } nk_encode_status_t;
 
 typedef struct {
-  /** The number of written bytes. `0` on failure, so `buf += r.len` is always safe. */
-  uint8_t len;
+  /** The number of written bytes. `0` on failure, so `out_bytes += r.written` is always safe. */
+  uint8_t written;
   /** A value of `nk_encode_status_t`. */
   uint8_t status;
 } nk_encode_t;
 
 /**
- * Encodes `code` into `buf` of `cap` bytes.
+ * Encodes `code` into `out_bytes` of `cap` bytes.
  *
- * If `buf` is `NULL`, nothing is written and `len` is the length the code
- * would take (`cap` is ignored).
+ * If `out_bytes` is `NULL`, nothing is written and `written` is the length
+ * the code would take (`cap` is ignored).
  */
 NARAKU_EXPORTED_FUNCTION
-nk_encode_t nk_scheme_encode(nk_scheme_t s, uint32_t code, uint8_t* buf, size_t cap);
+nk_encode_t nk_scheme_encode(nk_scheme_t s, uint32_t code, uint8_t* out_bytes, size_t cap);
 
 #ifdef __cplusplus
 }

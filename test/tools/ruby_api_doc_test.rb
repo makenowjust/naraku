@@ -503,6 +503,64 @@ class RubyApiDocTest < Minitest::Test
     assert_equal 'ext/x.c:8: `M` is defined in C, out of the module of the C API', error.message
   end
 
+  # A constant of a class (`Error = Low::Error`) is another name of it: a
+  # `class` of that name reopens it, a superclass of that name is it, and a
+  # name of it in a description links to its page. A method of C in it is
+  # described by a comment of Ruby (`##` and `:attr_reader: NAME`).
+  def test_class_of_c_reopened_in_ruby
+    c_source = <<~C
+      static VALUE cError;
+
+      static VALUE error_code(VALUE self) {
+        return self;
+      }
+
+      void Init_low(void) {
+        VALUE geometry = rb_define_module("Geometry");
+        VALUE low = rb_define_module_under(geometry, "Low");
+        cError = rb_define_class_under(low, "Error", rb_eStandardError);
+        rb_define_method(cError, "code", error_code, 0);
+      }
+    C
+    ruby_source = <<~RUBY
+      module Geometry
+        # The errors of `Geometry::Low`.
+        Error = Low::Error
+
+        # An error of the geometry.
+        class Error
+          ##
+          # :attr_reader: code
+          #
+          # The code of the error.
+
+          # The error of a code.
+          def self.of(code) = new(code)
+        end
+
+        # An error of a point, a `Geometry::Error`.
+        class PointError < Error
+        end
+      end
+    RUBY
+    model = Doc.read(c_sources: { 'ext/low.c' => c_source }, ruby_sources: { 'lib/geometry.rb' => ruby_source }, headers: {},
+                     c_api: 'Geometry::Low')
+    assert_equal %w[Geometry Geometry::Low Geometry::Low::Error Geometry::PointError], model.public_namespaces.map(&:path)
+    error = model.namespaces.fetch('Geometry::Low::Error')
+    assert_equal 'StandardError', error.superclass
+    assert_equal 'An error of the geometry.', error.doc
+    assert_equal %w[ext/low.c lib/geometry.rb], error.files
+    assert_equal %w[of], error.class_methods.map(&:name)
+    code = error.definitions.fetch([:instance_method, 'code'])
+    assert_equal [:c, 'The code of the error.'], [code.origin, code.doc]
+    assert_equal 'The errors of `Geometry::Low`.', model.namespaces.fetch('Geometry').definitions.fetch([:constant, 'Error']).doc
+    assert_equal 'Geometry::Low::Error', model.namespaces.fetch('Geometry::PointError').superclass
+    out = StringIO.new
+    Doc::Writer.new(model, {}).write_page(out, 'Geometry::PointError')
+    assert_includes out.string, 'A class, a subclass of [`Geometry::Low::Error`](Low/Error.md), defined in `lib/geometry.rb`.'
+    assert_includes out.string, 'An error of a point, a [`Geometry::Error`](Low/Error.md).'
+  end
+
   def test_forms_that_are_not_read
     source = "void Init_x(void) {\n  VALUE m = rb_define_module(\"M\");\n  rb_define_alias(m, \"a\", \"b\");\n}\n"
     error = assert_raises(NotImplementedError) { Doc.read(c_sources: { 'ext/x.c' => source }, ruby_sources: {}, headers: {}, c_api: 'M') }
@@ -735,6 +793,43 @@ class RubyApiDocTest < Minitest::Test
     # A comment that only has a signature is a description too.
     source = C_API_SOURCE.sub('static VALUE low_point_x') { "/*\n * call-seq:\n *   point_x(point) -> integer\n */\nstatic VALUE low_point_x" }
     assert_raises(NotImplementedError) { c_api_model(source) }
+  end
+
+  # `Error` of the module of the C API (`CLASS_OF_RUBY_IN_C_API`), which Ruby
+  # reopens, has the page of a class of the API, with the descriptions of
+  # Ruby, also of a method that C defines. Another class of the C API with a
+  # method of Ruby is an error.
+  def test_class_of_ruby_in_the_c_api
+    source = C_API_SOURCE.sub("void Init_low(void) {\n", "static VALUE low_error_code(VALUE self) {\n  return self;\n}\n\nvoid Init_low(void) {\n")
+                         .sub('  rb_define_module_function(low, "point_t"', <<~C.chomp)
+                           cError = rb_define_class_under(low, "Error", rb_eStandardError);
+                             rb_define_method(cError, "code", low_error_code, 0);
+                             rb_define_module_function(low, "point_t"
+                         C
+    ruby = <<~RUBY
+      module Geometry
+        module Low
+          # An error of the geometry.
+          class Error
+            ##
+            # :attr_reader: code
+            #
+            # The code of the error.
+
+            # The error of a code.
+            def self.from_code(code) = new(code.to_s)
+          end
+        end
+      end
+    RUBY
+    page = c_api_page('Geometry::Low::Error', c_api_model(source, ruby))
+    assert_includes page, "A class, a subclass of `StandardError`, defined in `ext/low.c` and `lib/geometry.rb`.\n\nAn error of the geometry.\n"
+    assert_includes page, "### `.from_code`\n\n```ruby\nfrom_code(code)\n```\n\nThe error of a code.\n"
+    assert_includes page, "### `#code`\n\n```ruby\ncode\n```\n\nThe code of the error.\n"
+    refute_includes page, 'c/naraku/'
+    # The other classes of the C API link to it, also with a method of Ruby.
+    ruby = "module Geometry\n  module Low\n    class Point\n      def x = 0\n    end\n  end\nend\n"
+    assert_raises(NotImplementedError) { c_api_page('Geometry::Low::Point', c_api_model(C_API_SOURCE, ruby)) }
   end
 
   # The module of the C API and the classes in it are not counted as without

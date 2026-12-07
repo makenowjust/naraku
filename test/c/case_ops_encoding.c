@@ -351,10 +351,10 @@ static void op_encode(case_call_t* call) {
   uint8_t* buf = test_xmalloc(cap > 0 ? (size_t)cap : 1);
   nk_encode_t r = nk_scheme_encode(s, code, buf, (size_t)cap);
   case_result_word(call, NULL, r.status < 4 ? ENCODE_STATUS_NAMES[r.status] : "unknown");
-  case_result_bytes(call, NULL, buf, r.len);
+  case_result_bytes(call, NULL, buf, r.written);
   if (cap_text == NULL) {
     nk_encode_t size = nk_scheme_encode(s, code, NULL, 0);
-    case_result_bool(call, "size_agrees", size.status == r.status && size.len == r.len);
+    case_result_bool(call, "size_agrees", size.status == r.status && size.written == r.written);
     case_expect_by_default(call, "size_agrees", "true");
   }
   free(buf);
@@ -872,8 +872,6 @@ static void op_ci(case_call_t* call) {
   }
 }
 
-#define UNFOLD_CAP 64
-
 // The items of unfold, or of unfold_exact with `exact=true`.
 static size_t
 get_unfold(case_call_t* call, const nk_encoding_t* enc, const char* codes_token, nk_unfold_item_t* items) {
@@ -889,8 +887,8 @@ get_unfold(case_call_t* call, const nk_encoding_t* enc, const char* codes_token,
   ) {
     return SIZE_MAX;
   }
-  size_t n = (exact ? nk_encoding_unfold_exact : nk_encoding_unfold)(enc, m, case_fold, codes, len, items, UNFOLD_CAP);
-  return n < UNFOLD_CAP ? n : UNFOLD_CAP;
+  size_t n = (exact ? nk_encoding_unfold_exact : nk_encoding_unfold)(enc, m, case_fold, codes, len, items);
+  return n < NK_MAX_UNFOLD_ITEMS ? n : NK_MAX_UNFOLD_ITEMS;
 }
 
 static void item_text(const nk_unfold_item_t* item, char* buf, size_t cap) {
@@ -900,7 +898,7 @@ static void item_text(const nk_unfold_item_t* item, char* buf, size_t cap) {
 // unfold ENCODING CODES [case_fold=] [case_fold_locale=] [mode=] [exact=] => LEN:CODE ... (`-` for none)
 static void op_unfold(case_call_t* call) {
   ENC(0);
-  nk_unfold_item_t items[UNFOLD_CAP];
+  nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
   size_t n = get_unfold(call, enc, call->args[1], items);
   if (n == SIZE_MAX) {
     return;
@@ -918,7 +916,7 @@ static void op_unfold(case_call_t* call) {
 // unfold_has ENCODING CODES LEN:CODE [case_fold=] [case_fold_locale=] [mode=] [exact=] => BOOL (an item of the unfold)
 static void op_unfold_has(case_call_t* call) {
   ENC(0);
-  nk_unfold_item_t items[UNFOLD_CAP];
+  nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
   size_t n = get_unfold(call, enc, call->args[1], items);
   if (n == SIZE_MAX) {
     return;
@@ -948,11 +946,11 @@ static void op_fold_class(case_call_t* call) {
   if (!case_hex(call, call->args[1], &folded) || !get_mode(call, "mode", &m)) {
     return;
   }
-  nk_unfold_item_t items[UNFOLD_CAP];
-  size_t n = nk_encoding_unfold(enc, m, SIMPLE_CASE_FOLD, &folded, 1, items, UNFOLD_CAP);
-  uint32_t codes[UNFOLD_CAP];
+  nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
+  size_t n = nk_encoding_unfold(enc, m, SIMPLE_CASE_FOLD, &folded, 1, items);
+  uint32_t codes[NK_MAX_UNFOLD_ITEMS];
   size_t count = 0;
-  for (size_t i = 0; i < n && i < UNFOLD_CAP; i++) {
+  for (size_t i = 0; i < n && i < NK_MAX_UNFOLD_ITEMS; i++) {
     if (items[i].folded_len == 1) {
       codes[count++] = items[i].code;
     }

@@ -177,7 +177,7 @@ prop_lookup(name)
 The number of the property of characters ([`nk_char_prop_t`](../../c/naraku/encoding.md#nk_char_prop_t)) that the name
 `name` (as in `\p{...}`) names ([`nk_prop_lookup`](../../c/naraku/encoding.md#nk_prop_lookup)): an Integer. The name is
 matched ignoring ASCII case, `_`, `-` and white space. Raises
-[`Naraku::Error`](Error.md) for an unknown name, also for the name of a property of
+[`Naraku::Error`](C/Error.md) for an unknown name, also for the name of a property of
 strings (`Encoding.prop_name_lookup` finds both).
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_prop_lookup`](../../c/naraku/encoding.md#nk_prop_lookup) (through [`Naraku::C.prop_lookup`](C.md#prop_lookup)).
@@ -191,7 +191,7 @@ prop_name_lookup(name)
 The property that the name `name` (as in `\p{...}`) names, a property of
 characters or a property of strings ([`nk_prop_name_lookup`](../../c/naraku/encoding.md#nk_prop_name_lookup)): a
 [`Naraku::Encoding::PropName`](Encoding/PropName.md). The name is matched as `Encoding.prop_lookup`
-matches it. Raises [`Naraku::Error`](Error.md) for an unknown name.
+matches it. Raises [`Naraku::Error`](C/Error.md) for an unknown name.
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_prop_name_lookup`](../../c/naraku/encoding.md#nk_prop_name_lookup) (through [`Naraku::C.prop_name_lookup`](C.md#prop_name_lookup)).
 
@@ -299,7 +299,7 @@ whole input. When the output is full, the result has read less than the
 input: the next call continues with the rest of the input and `state:`
 of the result (`state` of the start of a text is 0).
 
-Raises [`Naraku::Error`](Error.md) for an error of the function (e.g.,
+Raises [`Naraku::Error`](C/Error.md) for an error of the function (e.g.,
 `Naraku::ErrorCode::INVALID_BYTE_SEQUENCE` for an invalid or incomplete
 character of the input; what was read before it is not returned).
 
@@ -343,7 +343,7 @@ char_name_lookup(name, mode: :compat)
 The characters that the name `name` (as in `\N{...}`) names, as codes of
 this encoding with the charset of `mode`
 ([`nk_encoding_char_name_lookup`](../../c/naraku/encoding.md#nk_encoding_char_name_lookup)): a [`Naraku::Encoding::CharName`](Encoding/CharName.md), of a
-character or of a named character sequence. Raises [`Naraku::Error`](Error.md) for
+character or of a named character sequence. Raises [`Naraku::Error`](C/Error.md) for
 an unknown name, for a character without a code in the charset, and for
 a charset without the names.
 
@@ -381,7 +381,7 @@ encode(code)
 ```
 
 The bytes of the character of the code `code`, as a String (ASCII-8BIT),
-by `encode_with_status` ([`nk_scheme_encode`](../../c/naraku/scheme.md#nk_scheme_encode)). Raises [`Naraku::Error`](Error.md)
+by `encode_with_status` ([`nk_scheme_encode`](../../c/naraku/scheme.md#nk_scheme_encode)). Raises [`Naraku::Error`](C/Error.md)
 when the scheme cannot encode the code (the status is not `:ok`).
 
 Defined in `lib/naraku/encoding.rb`.
@@ -616,7 +616,7 @@ of [`nk_encoding_normalize_bound`](../../c/naraku/encoding.md#nk_encoding_normal
 whole input. When the output is full, the result has read less than the
 input: the next call continues with the rest of the input.
 
-Raises [`Naraku::Error`](Error.md) for an error of the function (e.g.,
+Raises [`Naraku::Error`](C/Error.md) for an error of the function (e.g.,
 `Naraku::ErrorCode::INVALID_BYTE_SEQUENCE` for an invalid or incomplete
 character of the input, or `Naraku::ErrorCode::UNSUPPORTED_ENCODING` for
 an encoding without the normalization in the mode; what was read before
@@ -633,7 +633,7 @@ normalized?(form, bytes, mode: :compat)
 Whether `bytes` is in the normalization form `form` (`:nfc`, `:nfd`,
 `:nfkc` or `:nfkd`) with the charset of `mode`, that is, `normalize`
 leaves it as it is ([`nk_encoding_is_normalized`](../../c/naraku/encoding.md#nk_encoding_is_normalized)): `true` or `false`.
-Raises [`Naraku::Error`](Error.md) for the errors of `normalize` (also for an invalid
+Raises [`Naraku::Error`](C/Error.md) for the errors of `normalize` (also for an invalid
 character after a piece that is not normalized).
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_is_normalized`](../../c/naraku/encoding.md#nk_encoding_is_normalized) (through [`Naraku::C.encoding_is_normalized`](C.md#encoding_is_normalized)).
@@ -648,7 +648,7 @@ The length of the text `bytes` before the first piece that the
 normalization to `form` (`:nfc`, `:nfd`, `:nfkc` or `:nfkd`) with the
 charset of `mode` changes, or `bytes.bytesize` when it changes none
 ([`nk_encoding_normalized_span`](../../c/naraku/encoding.md#nk_encoding_normalized_span)): an Integer. It reads `bytes` only up to
-the end of that piece. Raises [`Naraku::Error`](Error.md) for the errors of
+the end of that piece. Raises [`Naraku::Error`](C/Error.md) for the errors of
 `normalize` there.
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_normalized_span`](../../c/naraku/encoding.md#nk_encoding_normalized_span) (through [`Naraku::C.encoding_normalized_span`](C.md#encoding_normalized_span)).
@@ -679,7 +679,7 @@ charset does not have it; also for a number that is not a property of
 characters), `:static` (the charset has a table of it) or `:derived`
 (derived from the data of Unicode through the mapping of the codes, in
 the consistent charset of a non-Unicode encoding). Raises
-[`Naraku::Error`](Error.md) for an unknown name.
+[`Naraku::Error`](C/Error.md) for an unknown name.
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_prop_kind`](../../c/naraku/encoding.md#nk_encoding_prop_kind) (through [`Naraku::C.encoding_prop_kind`](C.md#encoding_prop_kind)).
 
@@ -694,7 +694,7 @@ number, as `prop_kind` takes it) in the charset of `mode`, as sorted
 inclusive Ranges of Integers that do not overlap
 ([`nk_encoding_prop_ranges_cached`](../../c/naraku/encoding.md#nk_encoding_prop_ranges_cached), with a cache for the call). They may
 have codes that are not valid characters of the scheme. Raises
-[`Naraku::Error`](Error.md) for a property that the charset does not have.
+[`Naraku::Error`](C/Error.md) for a property that the charset does not have.
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_prop_ranges_cached`](../../c/naraku/encoding.md#nk_encoding_prop_ranges_cached) (through [`Naraku::C.encoding_prop_ranges_cached`](C.md#encoding_prop_ranges_cached)).
 
@@ -800,7 +800,7 @@ string_prop_strings(string_prop, mode: :compat)
 The strings of the property of strings `string_prop` (a number, as
 `Encoding.prop_name_lookup` gives it) in the charset of `mode`, as
 arrays of codes ([`nk_encoding_string_prop_strings_cached`](../../c/naraku/encoding.md#nk_encoding_string_prop_strings_cached), with a cache
-for the call). Raises [`Naraku::Error`](Error.md) for a property that the charset
+for the call). Raises [`Naraku::Error`](C/Error.md) for a property that the charset
 does not have.
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_string_prop_strings_cached`](../../c/naraku/encoding.md#nk_encoding_string_prop_strings_cached) (through [`Naraku::C.encoding_string_prop_strings_cached`](C.md#encoding_string_prop_strings_cached)).

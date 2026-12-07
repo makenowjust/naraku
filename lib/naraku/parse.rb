@@ -372,20 +372,24 @@ module Naraku
   def self.parse(pattern, enc, **options)
     options = Parsing.options(enc, options)
     parser = C::Parser.allocate
-    err = C.parser_init(pattern, enc.c_encoding, options, parser)
-    raise Error.from_code(err) unless err == C::SUCCESS
+    C.parser_init(pattern, enc.c_encoding, options, parser)
 
     # The tree lives in the arena of the parser of C, which is freed as soon
     # as the tree and the results are converted.
     begin
-      err, node = C.parser_parse(parser)
-      err = C.parser_postprocess(parser, node) if err == C::SUCCESS && node
+      error = begin
+        node = C.parser_parse(parser)
+        C.parser_postprocess(parser, node) if node
+        nil
+      rescue C::Error => e
+        e
+      end
       # What was read up to an error, as C can read it after the error.
       warnings = Parsing.warnings(C.parser_warnings(parser))
       execution_settings = Parsing.execution_settings(C.parser_execution_settings(parser))
       fields = C.parser_t(parser)
       limits = PatternLimits.from_ext(fields[:limits])
-      raise ParseError.new(err, *Parsing.error_place(fields), pattern:, enc:, warnings:, execution_settings:, limits:) unless err == C::SUCCESS
+      raise ParseError.new(error.code, *Parsing.error_place(fields), pattern:, enc:, warnings:, execution_settings:, limits:) if error
 
       ParseResult.new(
         tree: node && Parsing.tree(C.node_t(node)), warnings:, capture_entries: fields[:capture_entries].map { CaptureEntry.new(**it) },

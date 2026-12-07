@@ -733,8 +733,9 @@ typedef struct {
  * `codes[0..len)`. `len` is 1..`NK_MAX_FOLD_LEN`, and the codes must be folded
  * ones.
  *
- * Writes at most `cap` items to `out_items`, and returns the total number of
- * the items (which may be larger than `cap`), or 0 for an invalid `case_fold`.
+ * Writes the items to `out_items` (`NK_MAX_UNFOLD_ITEMS` items, which no
+ * charset exceeds) and returns the number of the written items, or 0 for an
+ * invalid `case_fold`.
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_unfold(
@@ -743,8 +744,7 @@ size_t nk_encoding_unfold(
   nk_case_fold_t case_fold,
   const uint32_t* codes,
   size_t len,
-  nk_unfold_item_t* out_items,
-  size_t cap
+  nk_unfold_item_t* out_items
 );
 
 /**
@@ -759,13 +759,12 @@ size_t nk_encoding_unfold_exact(
   nk_case_fold_t case_fold,
   const uint32_t* codes,
   size_t len,
-  nk_unfold_item_t* out_items,
-  size_t cap
+  nk_unfold_item_t* out_items
 );
 
 /**
- * Writes the classes of case folding of the charset of mode `m` to `out`: one
- * class for every folded sequence that other codes fold to. With the full case folding,
+ * Writes the classes of case folding of the charset of mode `m` to `out_elements`:
+ * one class for every folded sequence that other codes fold to. With the full case folding,
  * the classes of the folds to several codes are included. Every code whose
  * case folding is not itself is in exactly one class, so the classes give all
  * the case folding of the charset (e.g. the codes that fold to several codes
@@ -777,10 +776,10 @@ size_t nk_encoding_unfold_exact(
  * one code. The classes are one after another, and are walked as:
  *
  *     for (size_t i = 0; i < size;) {
- *       const uint32_t* folded = &out[i + 1];  // out[i] codes
- *       i += 1 + out[i];
- *       const uint32_t* codes = &out[i + 1];  // out[i] codes
- *       i += 1 + out[i];
+ *       const uint32_t* folded = &out_elements[i + 1];  // out_elements[i] codes
+ *       i += 1 + out_elements[i];
+ *       const uint32_t* codes = &out_elements[i + 1];  // out_elements[i] codes
+ *       i += 1 + out_elements[i];
  *     }
  *
  * Writes at most `cap` elements (the first ones), and returns the number of
@@ -792,7 +791,7 @@ size_t nk_encoding_fold_classes(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_case_fold_t case_fold,
-  uint32_t* out,
+  uint32_t* out_elements,
   size_t cap
 );
 

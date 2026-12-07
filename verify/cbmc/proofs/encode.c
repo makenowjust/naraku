@@ -24,11 +24,11 @@ void harness(void) {
   PROOF_ASSERT(measured.status <= NK_ENCODE_NO_ROOM, "the status is a value of nk_encode_status_t");
   if (measured.status == NK_ENCODE_OK) {
     PROOF_ASSERT(
-      measured.len >= info->min_len && measured.len <= info->max_len,
+      measured.written >= info->min_len && measured.written <= info->max_len,
       "an encoded character is between the minimum and the maximum length"
     );
   } else {
-    PROOF_ASSERT(measured.len == 0, "a failed encoding has the length 0");
+    PROOF_ASSERT(measured.written == 0, "a failed encoding has the length 0");
   }
 
   // Unicode: every scalar value is a character, and nothing above U+10FFFF.
@@ -56,25 +56,25 @@ void harness(void) {
   nk_encode_t e = nk_scheme_encode(PROOF_SCHEME, code, buf, cap);
   if (measured.status == NK_ENCODE_OK) {
     PROOF_ASSERT(
-      (e.status == NK_ENCODE_NO_ROOM) == (cap < measured.len),
+      (e.status == NK_ENCODE_NO_ROOM) == (cap < measured.written),
       "encoding lacks room iff the length does not fit in the capacity"
     );
-    if (cap >= measured.len) {
-      PROOF_ASSERT(e.status == NK_ENCODE_OK && e.len == measured.len, "encoding into enough room writes the length");
+    if (cap >= measured.written) {
+      PROOF_ASSERT(e.status == NK_ENCODE_OK && e.written == measured.written, "encoding into enough room writes the length");
     }
   } else {
     PROOF_ASSERT(e.status == measured.status, "a code that cannot be encoded fails with or without a buffer");
   }
 
   if (e.status == NK_ENCODE_OK) {
-    PROOF_ASSERT(memcmp(buf + e.len, before + e.len, cap - e.len) == 0, "nothing is written after the character");
-    nk_char_t r = nk_scheme_next(PROOF_SCHEME, buf, e.len);
+    PROOF_ASSERT(memcmp(buf + e.written, before + e.written, cap - e.written) == 0, "nothing is written after the character");
+    nk_char_t r = nk_scheme_next(PROOF_SCHEME, buf, e.written);
     PROOF_ASSERT(
-      r.status == NK_CHAR_VALID && r.len == e.len && r.code == code,
+      r.status == NK_CHAR_VALID && r.len == e.written && r.code == code,
       "the written bytes are one valid character of the code"
     );
   } else {
-    PROOF_ASSERT(e.len == 0, "a failed encoding has the length 0");
+    PROOF_ASSERT(e.written == 0, "a failed encoding has the length 0");
     PROOF_ASSERT(memcmp(buf, before, cap) == 0, "a failed encoding writes nothing");
   }
 }

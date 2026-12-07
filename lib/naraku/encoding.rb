@@ -453,10 +453,7 @@ module Naraku
     # `Naraku::Error` for an unknown name, also for the name of a property of
     # strings (`Encoding.prop_name_lookup` finds both).
     def self.prop_lookup(name)
-      err, char_prop = C.prop_lookup(name)
-      raise Error.from_code(err) unless err == C::SUCCESS
-
-      char_prop
+      C.prop_lookup(name)
     end
 
     # The property that the name `name` (as in `\p{...}`) names, a property of
@@ -464,9 +461,7 @@ module Naraku
     # `Naraku::Encoding::PropName`. The name is matched as `Encoding.prop_lookup`
     # matches it. Raises `Naraku::Error` for an unknown name.
     def self.prop_name_lookup(name)
-      err, prop = C.prop_name_lookup(name)
-      raise Error.from_code(err) unless err == C::SUCCESS
-
+      prop = C.prop_name_lookup(name)
       if prop[:kind] == C::PROP_NAME_CHAR
         PropName.new(kind: :char, char_prop: prop[:char_prop], string_prop: nil)
       else
@@ -643,7 +638,7 @@ module Naraku
     # bytes that the code would take.
     def encode_with_status(code, cap: C::SCHEME_MAX_CHAR_LEN)
       result, bytes = C.scheme_encode(@c_scheme, code, cap)
-      EncodeResult.new(status: ENCODE_STATUSES[result[:status]], len: result[:len], bytes:)
+      EncodeResult.new(status: ENCODE_STATUSES[result[:status]], len: result[:written], bytes:)
     end
 
     # The bytes of the character of the code `code`, as a String (ASCII-8BIT),
@@ -697,10 +692,7 @@ module Naraku
       char_prop = char_prop(prop)
       mode = charset_mode(mode)
       with_prop_cache do |cache|
-        err, ranges = C.encoding_prop_ranges_cached(@c_encoding, mode, char_prop, cache)
-        raise Error.from_code(err) unless err == C::SUCCESS
-
-        ranges
+        C.encoding_prop_ranges_cached(@c_encoding, mode, char_prop, cache)
       end
     end
 
@@ -711,9 +703,7 @@ module Naraku
     # an unknown name, for a character without a code in the charset, and for
     # a charset without the names.
     def char_name_lookup(name, mode: :compat)
-      err, char_name = C.encoding_char_name_lookup(@c_encoding, charset_mode(mode), name)
-      raise Error.from_code(err) unless err == C::SUCCESS
-
+      char_name = C.encoding_char_name_lookup(@c_encoding, charset_mode(mode), name)
       # The codes are the one string of `nk_char_name_strings`.
       CharName.new(kind: char_name[:kind] == C::CHAR_NAME_CHAR ? :char : :sequence, codes: C.char_name_strings(char_name).first)
     end
@@ -736,10 +726,7 @@ module Naraku
     def string_prop_strings(string_prop, mode: :compat)
       mode = charset_mode(mode)
       with_prop_cache do |cache|
-        err, strings = C.encoding_string_prop_strings_cached(@c_encoding, mode, string_prop, cache)
-        raise Error.from_code(err) unless err == C::SUCCESS
-
-        strings
+        C.encoding_string_prop_strings_cached(@c_encoding, mode, string_prop, cache)
       end
     end
 
@@ -816,12 +803,11 @@ module Naraku
     def unfold(codes, case_fold: CaseFold::DEFAULT, mode: :compat, exact: false)
       case_fold = case_fold.to_ext
       mode = charset_mode(mode)
-      # The items of any charset fit in `MAX_UNFOLD_ITEMS`.
-      _, items = if exact
-                   C.encoding_unfold_exact(@c_encoding, mode, case_fold, codes, C::MAX_UNFOLD_ITEMS)
-                 else
-                   C.encoding_unfold(@c_encoding, mode, case_fold, codes, C::MAX_UNFOLD_ITEMS)
-                 end
+      items = if exact
+                C.encoding_unfold_exact(@c_encoding, mode, case_fold, codes)
+              else
+                C.encoding_unfold(@c_encoding, mode, case_fold, codes)
+              end
       items.map { UnfoldItem.new(folded_len: it[:folded_len], code: it[:code]) }
     end
 
@@ -931,10 +917,7 @@ module Naraku
     # character after a piece that is not normalized).
     def normalized?(form, bytes, mode: :compat)
       form = normalization_form(form)
-      err, normalized = C.encoding_is_normalized(@c_encoding, charset_mode(mode), form, bytes)
-      raise Error.from_code(err) unless err == C::SUCCESS
-
-      normalized
+      C.encoding_is_normalized(@c_encoding, charset_mode(mode), form, bytes)
     end
 
     # The length of the text `bytes` before the first piece that the
@@ -945,10 +928,7 @@ module Naraku
     # `normalize` there.
     def normalized_span(form, bytes, mode: :compat)
       form = normalization_form(form)
-      err, span = C.encoding_normalized_span(@c_encoding, charset_mode(mode), form, bytes)
-      raise Error.from_code(err) unless err == C::SUCCESS
-
-      span
+      C.encoding_normalized_span(@c_encoding, charset_mode(mode), form, bytes)
     end
 
     # Whether the encoding has an encoding for prism of the same name, that is,

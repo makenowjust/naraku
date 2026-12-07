@@ -391,7 +391,7 @@ NARAKU_INLINE size_t encode_unicode(nk_scheme_t scheme, uint32_t u, uint8_t* buf
     default:
     {
       nk_encode_t e = nk_scheme_encode(scheme, u, buf, NK_SCHEME_MAX_CHAR_LEN);
-      return e.status == NK_ENCODE_OK ? e.len : 0;
+      return e.status == NK_ENCODE_OK ? e.written : 0;
     }
   }
 }
@@ -559,14 +559,14 @@ NARAKU_INLINE size_t encode_items(nk_scheme_t scheme, const params_t* params, co
     } else {
       code = mapped_code(params->cs, u, source);
     }
-    nk_encode_t e = {.status = NK_ENCODE_INVALID_CODE, .len = 0};
+    nk_encode_t e = {.status = NK_ENCODE_INVALID_CODE, .written = 0};
     if (code != UNMAPPED) {
       e = nk_scheme_encode(scheme, code, bytes + len, NK_SCHEME_MAX_CHAR_LEN);
     }
     if (e.status != NK_ENCODE_OK) {
       return SIZE_MAX;
     }
-    len += e.len;
+    len += e.written;
     i += step;
   }
   return len;
@@ -787,14 +787,14 @@ static bool encode_stream(const stream_t* s, size_t start, sink_t* sink) {
     } else {
       code = mapped_code(params->cs, e.u, e.source);
     }
-    nk_encode_t r = {.status = NK_ENCODE_INVALID_CODE, .len = 0};
+    nk_encode_t r = {.status = NK_ENCODE_INVALID_CODE, .written = 0};
     if (code != UNMAPPED) {
       r = nk_scheme_encode(s->scheme, code, bytes, sizeof(bytes));
     }
     if (r.status != NK_ENCODE_OK) {
       return false;
     }
-    sink_put(sink, bytes, r.len);
+    sink_put(sink, bytes, r.written);
   }
   return true;
 }

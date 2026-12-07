@@ -2055,8 +2055,10 @@ class ParserTest < Minitest::Test
       node = node.children.last if node.type == :concat
       node = node.child if node.type == :group
       mode = { compat: Naraku::C::CHARSET_COMPAT, consistent: Naraku::C::CHARSET_CONSISTENT }.fetch(node.charset_mode)
-      err, = Naraku::Internal.lookup_prop_name(sjis.c_encoding, mode, false, false, node.name)
-      err == Naraku::C::SUCCESS
+      Naraku::Internal.lookup_prop_name(sjis.c_encoding, mode, false, false, node.name)
+      true
+    rescue Naraku::C::Error
+      false
     end
     assert allowed.call('(*unicode_consistent)\\p{Lu}')
     assert allowed.call('(?:(*unicode_consistent)\\p{Hiragana})')

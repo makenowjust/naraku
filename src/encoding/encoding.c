@@ -452,10 +452,9 @@ size_t nk_encoding_unfold(
   nk_case_fold_t case_fold,
   const uint32_t* codes,
   size_t len,
-  nk_unfold_item_t* out_items,
-  size_t cap
+  nk_unfold_item_t* out_items
 ) {
-  return unfold(enc, m, case_fold, codes, len, out_items, cap, false);
+  return unfold(enc, m, case_fold, codes, len, out_items, NK_MAX_UNFOLD_ITEMS, false);
 }
 
 size_t nk_encoding_unfold_exact(
@@ -464,10 +463,9 @@ size_t nk_encoding_unfold_exact(
   nk_case_fold_t case_fold,
   const uint32_t* codes,
   size_t len,
-  nk_unfold_item_t* out_items,
-  size_t cap
+  nk_unfold_item_t* out_items
 ) {
-  return unfold(enc, m, case_fold, codes, len, out_items, cap, true);
+  return unfold(enc, m, case_fold, codes, len, out_items, NK_MAX_UNFOLD_ITEMS, true);
 }
 
 // Visits every code of the charset of mode `m` whose case folding is not
@@ -1166,12 +1164,12 @@ NARAKU_INLINE nk_case_map_t case_map_run(
           to = sequence_codes[0];
         }
         uint8_t to_bytes[NK_SCHEME_MAX_CHAR_LEN];
-        nk_encode_t e = {.status = NK_ENCODE_INVALID_CODE, .len = 0};
+        nk_encode_t e = {.status = NK_ENCODE_INVALID_CODE, .written = 0};
         if (to != c.code) {
           e = nk_scheme_encode(scheme, to, to_bytes, sizeof(to_bytes));
         }
         bool mapped_by_sequence = e.status == NK_ENCODE_OK;
-        size_t len = mapped_by_sequence ? e.len : c.len;
+        size_t len = mapped_by_sequence ? e.written : c.len;
         if (len > cap - written) {
           break;
         }
@@ -1304,7 +1302,7 @@ NARAKU_INLINE nk_case_map_t case_map_run(
           same = true;
           break;
         }
-        len += e.len;
+        len += e.written;
       }
     }
 
@@ -1512,11 +1510,7 @@ static nk_error_t fold_class_visit(uint32_t code, const uint32_t* folded, size_t
   // The codes of a class are items of `nk_encoding_unfold`, which
   // NK_MAX_UNFOLD_ITEMS bounds for every charset.
   nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
-  size_t total =
-    nk_encoding_unfold_exact(c->enc, c->mode, c->case_fold, folded, folded_len, items, NK_MAX_UNFOLD_ITEMS);
-  if (total > NK_MAX_UNFOLD_ITEMS) {
-    total = NK_MAX_UNFOLD_ITEMS;
-  }
+  size_t total = nk_encoding_unfold_exact(c->enc, c->mode, c->case_fold, folded, folded_len, items);
 
   uint32_t codes[NK_MAX_UNFOLD_ITEMS];
   size_t count = 0;
@@ -1549,13 +1543,13 @@ size_t nk_encoding_fold_classes(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_case_fold_t case_fold,
-  uint32_t* out,
+  uint32_t* out_elements,
   size_t cap
 ) {
   if (!nk_case_fold_valid(case_fold)) {
     return 0;
   }
-  fold_classes_t c = {.enc = enc, .mode = m, .case_fold = case_fold, .out = out, .cap = cap, .size = 0};
+  fold_classes_t c = {.enc = enc, .mode = m, .case_fold = case_fold, .out = out_elements, .cap = cap, .size = 0};
   each_fold(enc, m, case_fold, fold_class_visit, &c);
   return c.size;
 }

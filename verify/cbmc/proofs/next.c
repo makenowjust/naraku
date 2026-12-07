@@ -69,8 +69,8 @@ void harness(void) {
     uint8_t buf[NK_SCHEME_MAX_CHAR_LEN];
     nk_encode_t e = nk_scheme_encode(PROOF_SCHEME, r.code, buf, sizeof(buf));
     PROOF_ASSERT(e.status == NK_ENCODE_OK, "the code of a valid character can be encoded");
-    PROOF_ASSERT(e.len == r.len, "the code of a valid character is encoded to as many bytes");
-    PROOF_ASSERT(e.len != r.len || memcmp(buf, p, r.len) == 0, "the code of a valid character is encoded to its bytes");
+    PROOF_ASSERT(e.written == r.len, "the code of a valid character is encoded to as many bytes");
+    PROOF_ASSERT(e.written != r.len || memcmp(buf, p, r.len) == 0, "the code of a valid character is encoded to its bytes");
   } else {
     PROOF_ASSERT(r.code == 0, "the code of an invalid or incomplete character is 0");
     PROOF_ASSERT(

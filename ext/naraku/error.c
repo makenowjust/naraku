@@ -9,6 +9,27 @@
 //
 // ============================================================================
 
+// `Naraku::C::Error`: the error that a function of `Naraku::C` or
+// `Naraku::Internal` raises when its function in C returns an error code,
+// with the code (`code`) and its message (`nk_error_message`).
+static VALUE c_eError;
+
+static ID id_code;
+
+void naraku_c_check_error(nk_error_t err) {
+  if (err == NK_SUCCESS) {
+    return;
+  }
+  VALUE error = rb_exc_new_cstr(c_eError, (const char*)nk_error_message(err));
+  rb_ivar_set(error, id_code, INT2FIX(err));
+  rb_exc_raise(error);
+}
+
+// The error code, `nil` for an error made without one.
+static VALUE c_error_code(VALUE self) {
+  return rb_attr_get(self, id_code);
+}
+
 static VALUE c_error_category(VALUE self, VALUE err) {
   return INT2FIX(nk_error_category((nk_error_t)NUM2INT(err)));
 }
@@ -34,6 +55,10 @@ void Init_naraku_error(void) {
   rb_define_module_function(mC, "error_category", c_error_category, 1);
   rb_define_module_function(mC, "error_message", c_error_message, 1);
   rb_define_module_function(mC, "warning_message", c_warning_message, 1);
+
+  id_code = rb_intern("@code");
+  c_eError = rb_define_class_under(mC, "Error", rb_eStandardError);
+  rb_define_method(c_eError, "code", c_error_code, 0);
 
   rb_define_const(mC, "SUCCESS", INT2FIX(NK_SUCCESS));
 

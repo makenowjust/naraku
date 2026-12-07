@@ -16,6 +16,11 @@ class ApiInRubyTest < Minitest::Test
   # C defines, and the ones of the API, which Ruby defines.
   IN_C, API = NARAKU.partition { it.name.match?(/\ANaraku::(C|Internal)(::|\z)/) }.map(&:freeze)
 
+  # The classes of C that Ruby reopens for the API, with the methods and the
+  # constants that it adds: `Naraku::C::Error`, the errors that the functions
+  # of `Naraku::C` raise, which the API names `Naraku::Error`.
+  REOPENED = [Naraku::C::Error].freeze
+
   def in_lib?(location) = location&.first.to_s.start_with?("#{LIB}/")
 
   # Whether a constant is defined in C: at no line of the extension.
@@ -47,8 +52,8 @@ class ApiInRubyTest < Minitest::Test
   end
 
   def test_modules_and_classes_of_the_api
-    assert_equal %w[Naraku::C Naraku::C::Encoding Naraku::C::GraphemeCache Naraku::C::HeadCache Naraku::C::Node Naraku::C::Parser
-                    Naraku::C::PrismEncoding Naraku::C::PropCache Naraku::Internal], IN_C.map(&:name)
+    assert_equal %w[Naraku::C Naraku::C::Encoding Naraku::C::Error Naraku::C::GraphemeCache Naraku::C::HeadCache Naraku::C::Node
+                    Naraku::C::Parser Naraku::C::PrismEncoding Naraku::C::PropCache Naraku::Internal], IN_C.map(&:name)
     assert_includes API, Naraku
     assert_operator API.size, :>, 50
     # For example, an encoding, a node of a tree, an error, and a private module.
@@ -78,7 +83,13 @@ class ApiInRubyTest < Minitest::Test
   def test_no_method_of_naraku_c_is_defined_in_ruby
     methods = IN_C.flat_map { methods_of(it) }
     assert_operator methods.size, :>, 50
-    methods.each { |label, method| assert_nil method.source_location, "#{label} is defined in Ruby" }
+    methods.each do |label, method|
+      next if REOPENED.any? { label.start_with?("#{it.name}.", "#{it.name}#") } && in_lib?(method.source_location)
+
+      assert_nil method.source_location, "#{label} is defined in Ruby"
+    end
+    assert_nil Naraku::C::Error.instance_method(:code).source_location
+    assert in_lib?(Naraku::Error.method(:from_code).source_location)
   end
 
   def test_no_method_of_an_underscore_name
@@ -98,6 +109,8 @@ class ApiInRubyTest < Minitest::Test
     IN_C.each do |mod|
       mod.constants(false).each do |name|
         location = mod.const_source_location(name, false)
+        next if REOPENED.include?(mod) && in_lib?(location)
+
         assert in_extension?(location), "#{mod.name}::#{name} is defined at #{location.inspect}"
       end
     end

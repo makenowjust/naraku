@@ -17,9 +17,12 @@ class ErrorCodeTest < Minitest::Test
   end
 
   # An error that a function of the C API returns keeps its code, as the C
-  # caller gets it.
+  # caller gets it: the error that the function of `Naraku::C` raises, whose
+  # class is `Naraku::Error`.
   def test_code_of_error_of_function
+    assert_same Naraku::C::Error, Naraku::Error
     error = assert_raises(Naraku::Error) { Naraku::Encoding.prop_name_lookup('Foo') }
+    assert_instance_of Naraku::C::Error, error
     assert_equal Naraku::ErrorCode::INVALID_CHAR_PROP_NAME, error.code
     assert_equal :input, error.category
     assert_equal Naraku::C.error_message(error.code), error.message
