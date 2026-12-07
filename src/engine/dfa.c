@@ -1,35 +1,15 @@
-// The DFA of the NFA of a program (naraku/internal/engine.h), built as the
-// searches read the strings: each state is made when a transition first
-// reaches it, and each transition when a search first takes it.
+// The DFA of the NFA of a program, built lazily as the searches read the
+// strings.
 //
 // A state of the forward DFA is the threads of the NFA between two
-// characters (the states that a character led to), in the order of the
-// priority of their paths, with the context of the position that the
-// assertions read from the character before it. Its transition by a class
-// of the alphabet (the character after the position) goes through the
-// states that read nothing, in the order of the priority, with the
-// assertions read from the two characters around the position: to the
-// threads that read a character (of the class or not) and to the matches.
-// The threads before the first match read the class, and their states make
-// the next state; the threads after the match are dropped, as the Pike VM
-// drops them, and so is the search from the positions after (the lazy loop
-// of the search, at the lowest priority). The transition records whether it
-// went through a match: a match ends before the class. So the last match
-// that a search goes through before the DFA has no thread is the end of the
-// match from the first position that matches, the one of the highest
-// priority.
+// characters, in the order of the priority, with the context of the
+// character before. A transition drops the threads after the first match, as
+// the Pike VM does, so the last match that a search goes through is the end
+// of the match of the highest priority. The reverse DFA reads backward from
+// that end with sets of threads, and its last match is where the match began.
 //
-// The reverse DFA reads the reverse NFA backward from the end of the match,
-// with the context of the character after a position: its states are the
-// sets of the threads (the matches are not by priority), and the last match
-// that it goes through, down to where the search began, is the first
-// position from which a match ends there, which is where the match was
-// tried from.
-//
-// The states, the transitions and the threads take at most the limit of the
-// cache: a transition that would exceed it drops them all (but the state it
-// is from and the one it goes to), and a search that drops them too often,
-// for the bytes it read, gives up.
+// A transition that would exceed the limit of the cache drops all the states
+// but its own two, and a search that drops them too often gives up.
 
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/engine.h>
@@ -41,26 +21,19 @@
 #include <stdlib.h>
 #include <string.h>
 
-// A transition is the row of the next state (its index shifted by `shift`
-// of the DFA, which leaves the two low bits 0), with the bits: whether it
-// went through a match, and whether the next state stops the loop over the
-// bytes (the state without threads, or the state of the search alone from
-// which the search skips by the prefilter); or a transition not made yet.
+// A transition is the row of the next state shifted by `shift` (the two low
+// bits are 0), with the flags: it went through a match; the next state stops
+// the loop over the bytes (dead, or the search alone, which skips by the
+// prefilter).
 #define T_MATCHED 1U
 #define T_SPECIAL 2U
 #define T_FLAGS 3U
 #define UNKNOWN UINT32_MAX
 
-// The state without threads (row 0).
 #define DEAD 0
 
-// The bits of the context of a position that the assertions read from the
-// character before it and the one after it (or the classes): no character
-// (the end of the string), the newline, the newline that ends the string,
-// the first of the bits of the sets of the word boundaries, then of the
-// tables of PEEK (whether a table lets the character through), and where the
-// matching began (`\G`), before the first character that a forward search
-// reads.
+// The bits of the context that the assertions read from the characters
+// around a position.
 #define CTX_END (UINT32_C(1) << 0)
 #define CTX_NEWLINE (UINT32_C(1) << 1)
 #define CTX_FINAL (UINT32_C(1) << 2)
@@ -73,7 +46,6 @@
 #define BYTES_PER_STATE 10
 #define MAX_EARLY_CLEARS 3
 
-// The fewest states of a DFA.
 #define MIN_STATES 16
 
 // After so many skips of the prefilter, a DFA stops skipping if they skipped
@@ -122,8 +94,7 @@ static const ink_nfa_t* nfa_of(const ink_dfa_t* d) {
   return d->reverse ? &d->prog->reverse_nfa : &d->prog->nfa;
 }
 
-// The index of the set of a word boundary (or of the table of PEEK) among
-// those of the DFA, added if it is not yet; false if there are too many.
+// Adds `item` if it is not yet among `items`; false if there are too many.
 static bool look_index(uint32_t* items, uint32_t* count, uint32_t item) {
   for (uint32_t i = 0; i < *count; i++) {
     if (items[i] == item) {
@@ -145,7 +116,6 @@ static uint32_t find_look(const uint32_t* items, uint32_t count, uint32_t item) 
   return i;
 }
 
-// The bits of the context of a class (a code of it read as a character).
 static uint32_t bits_of_class(const ink_dfa_t* d, uint32_t c) {
   const ink_program_t* prog = d->prog;
   const ink_alphabet_t* a = &prog->alphabet;
@@ -177,11 +147,8 @@ static uint32_t bits_of_class(const ink_dfa_t* d, uint32_t c) {
   return bits;
 }
 
-// Sets the DFA up for the program and the direction: its sets and tables,
-// the bits of its classes, the bits its states keep (of the character before
-// a position for the forward DFA, after it for the reverse one, that the
-// assertions read), and its buffers. Not usable if the program has too many
-// sets and tables.
+// Sets the DFA up for the program and the direction. Not usable if the
+// program has too many sets and tables.
 static nk_error_t prepare(ink_dfa_t* d, const ink_program_t* prog, bool reverse, size_t limit) {
   if (d->prog == prog && d->fingerprint == prog->fingerprint && d->reverse == reverse && d->limit == limit) {
     return NK_SUCCESS;
@@ -282,9 +249,8 @@ static size_t hash_of(uint32_t ctx, const uint32_t* list, size_t n) {
   return h ^ (h >> 16);
 }
 
-// The bytes of the states, the transitions (rows of `row` entries) and the
-// table for `cap` states, and of the threads for `pool` of them, or
-// `SIZE_MAX` on an overflow.
+// The bytes for `cap` states and `pool` threads, or `SIZE_MAX` on an
+// overflow.
 static size_t states_bytes(size_t cap, size_t row, size_t pool) {
   size_t per_state = sizeof(ink_dfa_state_t) + row * sizeof(uint32_t) + 2 * sizeof(uint32_t);
   if (
@@ -657,8 +623,6 @@ static nk_error_t initial(ink_dfa_t* d, size_t read, uint32_t ctx, uint32_t root
 //
 // ============================================================================
 
-// The class of the code `code`: in the range of the last one out of ASCII,
-// or found by a binary search.
 static inline uint32_t class_of_code(const ink_program_t* prog, search_t* x, uint32_t code) {
   return ink_class_of_code(prog, code, &x->range);
 }
@@ -690,12 +654,9 @@ static uint32_t bits_before(const ink_dfa_t* d, search_t* x, size_t pos) {
   return d->class_bits[class_at(d->prog, x, head, &clen)];
 }
 
-// Whether the assertions read the character of the class `c` at `pos` (of
-// `clen` bytes) as the one before the next position, as the forward DFA
-// does: they read the character from the head of its last byte, which is
-// another one in the middle of a character or in an invalid sequence, so
-// that the bits `bits` of the two must agree. An ASCII character and a valid
-// one in UTF-8 are their own heads.
+// Whether the bits `bits` of the character at `pos` agree with those that
+// the assertions read before the next position, from the head of its last
+// byte, which may be another character in an invalid sequence.
 static bool reads_as_before(const ink_dfa_t* d, search_t* x, size_t pos, size_t clen, uint32_t c, uint32_t bits) {
   if ((x->ascii && x->str[pos] < 0x80) || (x->s == NK_SCHEME_UTF_8 && c != d->prog->alphabet.invalid)) {
     return true;
@@ -718,9 +679,8 @@ static void stop_skipping(ink_dfa_t* d) {
   }
 }
 
-// The position at or after `pos` (from which the search alone goes on, with
-// no thread) where the prefilter lets the next try begin, or `SIZE_MAX` for
-// none.
+// The position at or after `pos` where the prefilter lets the next try
+// begin, or `SIZE_MAX` for none.
 static size_t skip(const ink_program_t* prog, search_t* x, size_t pos) {
   return ink_prefilter_next_try(prog, x->s, x->ascii, x->str, x->len, pos, x->begin_of_matching, &x->cursor);
 }

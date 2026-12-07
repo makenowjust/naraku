@@ -1,13 +1,4 @@
-/**
- * Proof of `nk_scheme_invalid_span`, for every length `n >= 1` and every
- * content of the bytes (only the window that decides a character exists as an
- * object, as in the proof of `nk_scheme_next`).
- *
- * The maximal invalid subpart: 0 for a valid character; otherwise the longest
- * prefix that is still the start of a character (an incomplete character), at
- * least the minimal unit, and the rest of the bytes for an incomplete
- * character at the end.
- */
+/** Proof of `nk_scheme_invalid_span`, for every length `n >= 1`. */
 
 #include "proof_common.h"
 

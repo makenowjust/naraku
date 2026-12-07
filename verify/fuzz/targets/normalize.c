@@ -1,23 +1,13 @@
 /**
- * The Unicode normalization (`nk_encoding_normalize`, `nk_encoding_is_normalized`)
- * on any bytes, with the checks of `test_normalization_disagreement`
- * (test/c/normalization_invariants.c): the result is normalized and within
- * the bound, `nk_encoding_is_normalized` and `modified` agree with it, the
- * scan by the quick check and the normalization of every piece agree, the
- * normalization continued over calls with small outputs gives the same
- * result, an invalid character stops it after the text before it, and, with
- * every character of Unicode, the result is the normalization in UTF-32. And
- * the forms agree with each other when the encoding has every character of
- * Unicode (the encodings of Unicode codes, and GB18030): NFC and NFKC of the
- * decompositions are NFC and NFKC, and so on.
+ * The Unicode normalization on any bytes. When the encoding has every
+ * character of Unicode, the forms also agree with each other.
  *
  * The input:
  *
- * - byte 0: the encoding (`test_encodings`, modulo their number);
- * - byte 1: bit 0, the mode (compat or consistent); bits 1..3, the form
- *   (modulo 5: 4 is an invalid one);
- * - bytes 2..9: the seed of the sizes of the outputs (big endian);
- * - the rest: the text, at most 512 bytes.
+ * - byte 0: the encoding;
+ * - byte 1: bit 0, the mode; bits 1..3, the form (modulo 5: 4 is an invalid one);
+ * - bytes 2..9: the seed of the sizes of the outputs;
+ * - the rest: the text.
  */
 
 #include "../fuzz_support.h"
@@ -29,7 +19,7 @@
 
 static const char* const FORM_NAMES[] = {"NFC", "NFD", "NFKC", "NFKD"};
 
-// Normalizes `p[0..n)` (all valid) into `out` (allocated); returns its length.
+// Normalizes `p[0..n)`, all valid, into `out`; returns its length.
 static size_t
 normalize(const nk_encoding_t* enc, nk_charset_mode_t m, int form, const uint8_t* p, size_t n, uint8_t** out) {
   size_t bound = nk_encoding_normalize_bound(enc, (nk_normalization_form_t)form, n);
@@ -41,8 +31,6 @@ normalize(const nk_encoding_t* enc, nk_charset_mode_t m, int form, const uint8_t
   return r.written;
 }
 
-// The forms of the normalization of each other: `outer(inner(x))` is the
-// form `expected` of x.
 static void check_forms(const nk_encoding_t* enc, nk_charset_mode_t m, const uint8_t* p, size_t n) {
   uint8_t* forms[4];
   size_t lens[4];
@@ -51,10 +39,8 @@ static void check_forms(const nk_encoding_t* enc, nk_charset_mode_t m, const uin
   }
   for (int inner = 0; inner < 4; inner++) {
     for (int outer = 0; outer < 4; outer++) {
-      // The outer form decides the composition (NFC, NFKC) or the
-      // decomposition (NFD, NFKD); the result is a compatibility form when
-      // either form is one (e.g. NFC(NFKD(x)) is NFKC(x), NFD(NFKC(x)) is
-      // NFKD(x)), and the outer form otherwise.
+      // The outer form decides the composition or the decomposition; the
+      // result is a compatibility form when either form is one.
       bool compat = outer >= 2 || inner >= 2;
       int expected = compat ? 2 + (outer & 1) : outer;
       uint8_t* twice;

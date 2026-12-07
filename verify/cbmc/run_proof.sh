@@ -3,19 +3,10 @@
 #
 #   run_proof.sh <harness> <scheme> <bound> <unwind> <out-dir> <cbmc flags...>
 #
-# <bound> is the maximum length of the bytes (PROOF_BOUND), or `any` for a
-# harness that takes any length.
-#
-# Writes <out-dir>/<harness>-<scheme>.log (the output of CBMC) and
-# <out-dir>/<harness>-<scheme>.result (one line: harness, scheme, bound,
-# seconds, result), and exits with the status of CBMC (0 when the proof holds).
+# <bound> is PROOF_BOUND, or `any` for a harness that takes any length.
 #
 # With PROOF_MODE=cover, it checks instead that every assertion of the harness
-# is reached by some execution (`--cover assertion`; an assertion that no
-# execution reaches holds vacuously, e.g. under contradicting assumptions).
-# The assertions that are expected to be unreachable for a scheme are listed
-# in unreachable_assertions.txt. The files are <name>.cover.log and
-# <name>.cover.result.
+# is reached by some execution, so that no proof holds vacuously.
 set -u
 
 harness=$1
@@ -35,7 +26,7 @@ fi
 log="$out/$name.log"
 mkdir -p "$out"
 
-# The number of the rows of the UTF-8 automaton (see sources/scheme.c).
+# The number of the rows of the UTF-8 automaton.
 rows_program="$out/utf_8_trans_rows-$name"
 "${CC:-cc}" -std=c99 -I"$root/include" -o "$rows_program" "$here/sources/utf_8_trans_rows.c" &&
   rows=$("$rows_program") || {
@@ -45,9 +36,8 @@ rows_program="$out/utf_8_trans_rows-$name"
 rm -f "$rows_program"
 
 defines="-DPROOF_SCHEME=NK_SCHEME_$scheme -DPROOF_UTF_8_TRANS_ROWS=$rows"
-# CBMC preprocesses with the host compiler, which has
-# __builtin_expect_with_probability, but has no model of it. The hint of
-# NARAKU_PROBABLY (naraku/common.h) changes only the layout of the code.
+# CBMC has no model of __builtin_expect_with_probability, and the hint changes
+# only the layout of the code.
 defines="$defines -DNARAKU_PROBABLY(cond)=(cond)"
 if [ "$bound" != any ]; then
   defines="$defines -DPROOF_BOUND=$bound"
@@ -64,22 +54,20 @@ if grep -q '^#include "../sources/scheme.c"' "$here/proofs/$harness.c"; then
 fi
 
 if [ "$mode" = cover ]; then
-  # Only the assertions of the harness, without the unwinding assertions
-  # (they are goals of the proof, not of the coverage).
+  # The unwinding assertions are goals of the proof, not of the coverage.
   set -- --no-standard-checks --cover assertion "$@"
   unwinding=
 else
   unwinding=--unwinding-assertions
 fi
 
-# A harness may replace the calls of functions with other ones, with lines
-# `// proof: replace calls <function> with <replacement>` (see
-# include/proof_next_contract.h).
+# A harness may replace the calls of functions with lines
+# `// proof: replace calls <function> with <replacement>`.
 replacements=$(sed -n -E 's|^// proof: replace calls ([A-Za-z_0-9]+) with ([A-Za-z_0-9]+)$|--replace-calls \1:\2|p' "$here/proofs/$harness.c")
 
 started=$(now)
-# CBMC accepts a call of an undeclared function (and makes its result
-# arbitrary), so first check the harness with the C compiler.
+# CBMC accepts a call of an undeclared function, so first check the harness
+# with the C compiler.
 "${CC:-cc}" -fsyntax-only -std=c99 -Wall -Wextra -Werror \
   -D'__CPROVER_assume(c)=((void)(c))' -D'__CPROVER_assert(c, d)=((void)(c), (void)(d))' \
   -D'__CPROVER_same_object(a, b)=((a) == (b))' \
@@ -109,14 +97,14 @@ fi
 finished=$(now)
 seconds=$(perl -e "printf '%.2f', $finished - $started")
 
-# The failed properties that are not intended wraps (intended_wraps.txt).
+# The failed properties that are not intended wraps.
 unexpected_failures() {
   patterns=$(grep -v -e '^#' -e '^$' "$here/intended_wraps.txt")
   grep ': FAILURE$' "$log" | grep -v -E -e "${patterns:-^$}"
 }
 
 # The assertions that no execution reaches and that are not expected to be
-# unreachable (unreachable_assertions.txt), as `<harness> <scheme> <description>`.
+# unreachable, as `<harness> <scheme> <description>`.
 unexpected_unreachable() {
   patterns=$(grep -v -e '^#' -e '^$' "$here/unreachable_assertions.txt")
   grep -E '^\[harness\.coverage\.[0-9]+\] .*: FAILED$' "$log" |

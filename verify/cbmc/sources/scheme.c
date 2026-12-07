@@ -1,12 +1,8 @@
-// The sources of the schemes (src/encoding/scheme/*.c) for CBMC, as one file.
+// The sources of the schemes for CBMC, as one file.
 //
-// CBMC 6.11 stops with an invariant violation ("number of literals in the
-// literal map shall equal the bitvector width") on an index into an array
-// whose type was incomplete where the index was written, and naraku/scheme.h
-// declares the UTF-8 automaton as `[][256]` before its inline functions index
-// it. Declaring the array with its size before the header works around it:
-// run_proof.sh counts the rows of the table (sources/utf_8_trans_rows.c) and
-// defines PROOF_UTF_8_TRANS_ROWS.
+// CBMC 6.11 stops with an invariant violation on an index into an array whose
+// type was incomplete where the index was written, so the UTF-8 automaton is
+// declared with its size before naraku/scheme.h.
 #include <stdint.h>
 
 #ifndef PROOF_UTF_8_TRANS_ROWS

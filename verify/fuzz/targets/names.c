@@ -1,22 +1,12 @@
 /**
- * The lookups of names on any bytes: the names of the properties
- * (`nk_prop_lookup`, `nk_prop_name_lookup`) and of the characters
- * (`nk_encoding_char_name_lookup`), against the sorted names of their tables
- * found by the loose matching written in the tests (`test_check_prop_name` of
- * test/c/prop_names.c, `test_check_char_name` of test/c/char_names.c). A
- * property found is answered by the functions of the properties of the
- * encoding (`nk_encoding_prop_ranges` as `nk_encoding_prop_kind` says, the
- * strings of a property of strings where they are available, static or
- * built into a cache as `nk_encoding_string_prop_kind` says); a character
- * found has, in the encoding, the codes of the same characters of Unicode, or
- * `NK_ERR_CHAR_NAME_NOT_IN_ENCODING` exactly when one of them has no code.
+ * The lookups of the names of the properties and of the characters on any bytes.
  *
  * The input:
  *
  * - byte 0: bit 0, the name of a property (0) or of a character (1);
- * - byte 1: the encoding (`test_encodings`, modulo their number);
- * - byte 2: bit 0, the mode (compat or consistent);
- * - the rest: the name, at most 300 bytes.
+ * - byte 1: the encoding;
+ * - byte 2: bit 0, the mode;
+ * - the rest: the name.
  */
 
 #include "../fuzz_support.h"
@@ -137,8 +127,6 @@ static void check_char(const test_encoding_t* te, nk_charset_mode_t m, const uin
     CHECK(err == base_err, "%s: %d, not as in UTF-8 (%d)", te->name, (int)err, (int)base_err);
     return;
   }
-  // The characters have codes exactly when the lookup gives them, and the
-  // codes are of the same characters.
   test_buf_t text = {NULL, 0, 0};
   bool encodable = test_unicode_to_text(enc, base.string + 1, base.string[0], &text);
   test_buf_free(&text);

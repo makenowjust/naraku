@@ -1,12 +1,4 @@
-/**
- * Proof of `nk_scheme_encode`, for every code and every capacity (with a
- * buffer of exactly that capacity, or without a buffer).
- *
- * - Encoding, then decoding gives back the code: the written bytes are one
- *   valid character of that code.
- * - On failure, nothing is written and the length is 0.
- * - `NK_ENCODE_NO_ROOM` exactly when the length without a buffer does not fit.
- */
+/** Proof of `nk_scheme_encode`, for every code and every capacity. */
 
 #include <string.h>
 
@@ -31,7 +23,6 @@ void harness(void) {
     PROOF_ASSERT(measured.written == 0, "a failed encoding has the length 0");
   }
 
-  // Unicode: every scalar value is a character, and nothing above U+10FFFF.
   if (proof_has_flag(NK_SCHEME_FLAG_UNICODE_CODES)) {
     bool wtf =
       PROOF_SCHEME == NK_SCHEME_WTF_8 || PROOF_SCHEME == NK_SCHEME_WTF_16LE || PROOF_SCHEME == NK_SCHEME_WTF_16BE;

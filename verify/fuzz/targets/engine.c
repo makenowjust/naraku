@@ -1,66 +1,14 @@
 /**
- * The virtual machine of the matching (`naraku/internal/engine.h`) on any
- * program: a program of random instructions is made by `ink_program_new`,
- * and, if its verifier accepts it, searched in a string under a timeout (by a
- * fake clock, whose time goes past the deadline at the second check point of
- * a matching) and a limit of the stacks. The virtual machine stays in its
- * memory and in the string (as AddressSanitizer checks), and the match is
- * within the string: the whole match, tried from a position from the start of
- * the search, and each group set (both of its ends). In any program, a match
+ * The virtual machine of the matching on any program that its verifier
+ * accepts, under a timeout and a limit of the stacks. In any program, a match
  * may end before it begins (after reading backward, or with KEEP), and so may
- * a group: the programs of the compiler read backward only in lookbehinds,
- * where KEEP is not. The search is the first match from the boundaries of the
- * characters, as `ink_match_at` finds it from each, if the memo table is not
- * used (with it, the matching from a memo location must depend only on its
- * key, as the compiler makes it, not in any program). A search again on the
- * same string (`ink_search_again`, from the same position and from the next)
- * is the same as the search, if the memo table is not used. A program may
- * have a prefilter: the search then tries only the boundaries that it lets
- * through, by its definition (`ink_prefilter_t`).
+ * a group. The search is checked against `ink_match_at` from each position
+ * only if the memo table is not used: the matching from a memo location
+ * depends only on its key in the programs of the compiler, not in any program.
  *
- * The input:
- *
- * - byte 0: the encoding (`test_encodings`, modulo their number);
- * - byte 1: the number of the groups (0..7);
- * - byte 2: the number of the repetitions (0..3);
- * - byte 3: bits 0..1, the number of the atomic groups (0..3); bits 2..3, the
- *   number of the lookarounds (0..3); bits 4..5, the number of the shortest
- *   matches (0..3); bits 6..7, the prefilter: none, the first string (and
- *   its bytes at its last byte and at its first byte modulo its length), the
- *   table of SPLIT_PEEK (its nonzero entries) alone, or `\A` (`\G` if bit 0
- *   of the seed of the table is 1); the other fields of the prefilter are
- *   from the bits of the seed (`fuzz_prefilter`);
- * - byte 4: the number of the instructions (1..64);
- * - then each instruction: the opcode (modulo the number of the opcodes,
- *   one more for an invalid one), and three operands, a byte each, of which
- *   it takes as many as it has (an operand `memo` is the memo location of
- *   bits 0..1, 3 for `INK_NO_MEMO`), in its units (`ink_insn_encode`; the
- *   invalid one is a unit of its opcode, with the first operand in the slot
- *   `a` and the second in the slot `b`); a label is the index of a unit;
- * - then two strings (a length 0..7 and its bytes), a third string of 257
- *   bytes, a table of SPLIT_PEEK (its entries 0..3 from a seed of four
- *   bytes, by a linear congruential generator), two strings of codes
- *   after the case folding (a length 0..3, and each code in two bytes, big
- *   endian), two case foldings (a byte each: bit 0 the charset mode, bit 1
- *   the mode, bits 2..4 the locale, those above 3 invalid), two sets (a
- *   number of ranges 0..3, and each range: a first code and a length, a byte
- *   each, the codes of the next range after the previous one), two lists of
- *   groups (a length 0..3, and the numbers 0..8, a byte each), and the
- *   repetitions (a lower and an upper bound, a byte each, 255 for no upper
- *   bound, and a byte whose bit 0 tells whether the iterations are checked
- *   for emptiness);
- * - byte: bits 0..1, the number of the memo locations (0..3); bits 2..3,
- *   when the memo table is used (`ink_memo_mode_t`, 3 as `INK_MEMO_NEVER`);
- *   bit 4, whether it makes the matchings linear (so that they keep it, by
- *   the default strategy of the memo table); bits 5..6, its limit (the default,
- *   0, 64 or 4096 bytes); bit 7, whether a location is in a lookbehind;
- * - then each memo location: its number of dependencies
- *   (0..3), its end of a lookaround (255 for none) and whether the groups
- *   set are recorded (0..2), a byte each, then each dependency: its kind
- *   (one more for an invalid one), its index (0..3) and its radix (0..255),
- *   a byte each;
- * - byte: the position to search from;
- * - the rest: the string, at most 64 bytes.
+ * The input, in the order that the code reads it: the encoding, the numbers
+ * of the registers and the prefilter, the instructions, the operand tables,
+ * the memo locations, the position to search from, and the string.
  */
 
 #include "../fuzz_support.h"
@@ -74,8 +22,8 @@
 #define MAX_STRING 64
 #define STACK_LIMIT ((size_t)1 << 20)
 
-// The fake clock: its time goes on by more than the timeout at each call, so
-// that a matching stops at its second check point, whatever the speed.
+// The fake clock goes on by more than the timeout at each call, so that a
+// matching stops at its second check point, whatever the speed.
 #define CLOCK_STEP 1000
 #define TIMEOUT 1
 
@@ -86,11 +34,6 @@ static uint64_t fuzz_clock(void* user_data) {
   return now;
 }
 
-// The fields of a prefilter from the bits of `seed`: bits 1..2, the least
-// distance of the needle (0..3); bits 3..4, the most distance over it (0..3),
-// or none if bit 5; bits 6..9, the flags (`INK_PREFILTER_HEAD` with the table
-// of SPLIT_PEEK, the string 2); bits 10..11, the least length (0..3); bits
-// 13..16, the most bytes to the end (0..15), if bit 12.
 static void fuzz_prefilter(ink_prefilter_t* pf, uint32_t seed) {
   if (pf->kind == INK_PREFILTER_LITERAL || pf->kind == INK_PREFILTER_SETS) {
     pf->min_distance = (seed >> 1) & 3;
@@ -104,7 +47,6 @@ static void fuzz_prefilter(ink_prefilter_t* pf, uint32_t seed) {
   pf->max_to_end = (seed & (1U << 12)) != 0 ? (seed >> 13) & 15 : INK_PREFILTER_NO_BOUND;
 }
 
-// Whether the needle of the prefilter `pf` is at `at`.
 static bool needle_at(const ink_prefilter_t* pf, const ink_bytes_t* strs, const uint8_t* str, size_t len, size_t at) {
   const ink_bytes_t* s = &strs[pf->str];
   if (pf->kind == INK_PREFILTER_LITERAL) {
@@ -132,7 +74,7 @@ static bool needle_at(const ink_prefilter_t* pf, const ink_bytes_t* strs, const 
   return true;
 }
 
-// Whether a line begins at `pos` (a boundary), as `^`.
+// Whether a line begins at the boundary `pos`, as `^`.
 static bool line_head(nk_scheme_t s, const uint8_t* str, size_t len, size_t pos) {
   if (pos == 0) {
     return true;
@@ -144,8 +86,7 @@ static bool line_head(nk_scheme_t s, const uint8_t* str, size_t len, size_t pos)
   return nk_scheme_next(s, str + head, len - head).code == 0x0A;
 }
 
-// Whether the prefilter `pf` lets a search try `pos`, by its definition:
-// `\G` matches at `begin`.
+// Whether the prefilter lets a search try `pos`, by its definition.
 static bool prefilter_allows(
   const ink_prefilter_t* pf,
   const ink_bytes_t* strs,
@@ -269,7 +210,6 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   ink_prefilter_t prefilter = {.kind = INK_PREFILTER_NONE, .max_to_end = INK_PREFILTER_NO_BOUND};
   if (prefilter_kind == 1) {
     prefilter.kind = INK_PREFILTER_LITERAL;
-    // Below the length of the string, at most 7.
     prefilter.offset = strs[0].len == 0 ? 0 : (uint32_t)(str_bytes[0][strs[0].len - 1] % strs[0].len);
     prefilter.offset2 = strs[0].len == 0 ? 0 : (uint32_t)(str_bytes[0][0] % strs[0].len);
   } else if (prefilter_kind == 2) {
@@ -429,7 +369,6 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     check_match(&match, num_captures, len, start);
   }
 
-  // The search is the first match from the positions it tries.
   if (err == NK_SUCCESS) {
     nk_scheme_t s = te->encoding->scheme;
     size_t pos = start;

@@ -1,19 +1,15 @@
-// The program of a pattern by the compiler in C: the tree of the compiler made
-// of the tree of the parser (`ink_tree_of`), compiled by the translated flow
-// (`Pipeline` of lib/naraku/compiler/pipeline.rb), and the parts of the
-// program that it lowers (`Pipeline::Lowered`) in the arrays of a description
-// of a program (`ink_program_desc_t`), as the extension makes them of the
-// arguments of `Naraku::Program.new`, and the program of them.
+// The program of a pattern by the compiler in C: the tree of the parser
+// compiled by the translated flow, and the parts that it lowers in a
+// description of a program, as the extension makes them.
 
 #include <naraku/internal/compile.h>
 
-#include <stdint.h>  // for UINT32_MAX
+#include <stdint.h>
 
 #include "../engine/generated/insns.h"
 
-// The opcodes of the Lowering are those of the engine (tools/lib/engine_insns.rb):
-// the instructions that a program has, in their order. The internal ones,
-// after them, which the Lowering does not have, are checked against
+// The opcodes of the Lowering are those of the engine, in their order. The
+// internal ones, which the Lowering does not have, are checked against
 // themselves.
 #define INK_LOWERING_OPCODE_SEARCH_NEXT INK_OP_SEARCH_NEXT
 #define INK_LOWERING_OPCODE_NO_MATCH INK_OP_NO_MATCH
@@ -24,7 +20,6 @@ INK_INSNS(CHECK_OPCODE)
 #undef CHECK_OPCODE
 typedef char lowering_opcode_count_check_t[(int)INK_LOWERING_OPCODE_RETURN + 1 == (int)INK_OP_COUNT ? 1 : -1];
 
-// `n` items of `size` bytes in `arena` (NULL for none).
 static nk_error_t alloc_items(ink_compiler_t* compiler, nk_arena_t* arena, size_t n, size_t size, void** out_items) {
   *out_items = NULL;
   if (n == 0) {
@@ -36,7 +31,6 @@ static nk_error_t alloc_items(ink_compiler_t* compiler, nk_arena_t* arena, size_
   return ink_compiler_alloc(compiler, arena, n * size, out_items);
 }
 
-// The states of an NFA of the automata (`Automaton`), as those of a program.
 static nk_error_t nfa_of(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -62,7 +56,6 @@ static nk_error_t nfa_of(
   return NK_SUCCESS;
 }
 
-// The alphabet of the DFAs (none with no classes).
 static ink_alphabet_t alphabet_of(ink_alphabet_classes_optional_t classes) {
   if (!classes.present) {
     return (ink_alphabet_t){.num_classes = 0};
@@ -77,9 +70,6 @@ static ink_alphabet_t alphabet_of(ink_alphabet_classes_optional_t classes) {
   };
 }
 
-// The units of the instructions, and the tables of the IR: the strings, the
-// codes of the strings after the case folding, the case foldings, the sets,
-// the lists of groups and the repetitions.
 static nk_error_t
 parts_of(ink_compiler_t* compiler, nk_arena_t* arena, const ink_pipeline_lowered_t* lowered, ink_program_desc_t* desc) {
   size_t num_units = 0;
@@ -212,9 +202,6 @@ parts_of(ink_compiler_t* compiler, nk_arena_t* arena, const ink_pipeline_lowered
   return NK_SUCCESS;
 }
 
-// The memo locations, their dependencies, whether the program is memoized so
-// that `linear_time?` is true (`Lowering#memoization`), and whether a memo
-// location is in a lookbehind (`MemoLocations#backward?`).
 static nk_error_t
 memo_of(ink_compiler_t* compiler, nk_arena_t* arena, const ink_pipeline_lowered_t* lowered, ink_program_desc_t* desc) {
   ink_lowering_memoization_t memo = lowered->memo;
@@ -226,7 +213,6 @@ memo_of(ink_compiler_t* compiler, nk_arena_t* arena, const ink_pipeline_lowered_
   ink_memo_location_t* locations = (ink_memo_location_t*)items;
   for (size_t i = 0; i < memo.locations->len; i++) {
     const ink_lowering_memo_location_t* location = &memo.locations->items[i];
-    // The end of the lookaround of none (`SIZE_MAX`, `nil`) is `INK_NO_MEMO`.
     size_t look_end = location->look_end == SIZE_MAX ? INK_NO_MEMO : location->look_end;
     if (location->dep_begin > UINT32_MAX || location->num_deps > UINT32_MAX || look_end > UINT32_MAX) {
       return NK_ERR_INTERNAL_ERROR;
@@ -259,8 +245,6 @@ memo_of(ink_compiler_t* compiler, nk_arena_t* arena, const ink_pipeline_lowered_
   return NK_SUCCESS;
 }
 
-// The NFA and the reverse NFA of the program and their alphabet (none for
-// none), and the automata of its absence operators.
 static nk_error_t automata_of(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -311,10 +295,6 @@ static nk_error_t automata_of(
   return NK_SUCCESS;
 }
 
-// The description of the program lowered by the flow (`Pipeline.compile`,
-// `Pipeline::Lowered`): the prefilter, the instructions and the tables of the
-// IR (with the strings and the sets that the lowering, the prefilter and the
-// automata add to them), the memo locations and the automata.
 static nk_error_t
 desc_of(ink_compiler_t* compiler, nk_arena_t* arena, ink_pipeline_lowered_t lowered, ink_program_desc_t* out_desc) {
   ink_program_desc_t desc = {
@@ -347,10 +327,8 @@ desc_of(ink_compiler_t* compiler, nk_arena_t* arena, ink_pipeline_lowered_t lowe
   return NK_SUCCESS;
 }
 
-// The settings of the flow (`Pipeline::Settings`) for the pattern of
-// `parser`: the limit of the NFA that the parser keeps, the length of the
-// pattern, and the execution settings written at its head that the flow
-// checks, if `checks`.
+// The execution settings written at the head of the pattern are checked only
+// if `checks`.
 static ink_pipeline_settings_t
 settings_of(const nk_parser_t* parser, const ink_compile_options_t* options, bool checks) {
   uint32_t written = parser->execution_settings.written;
@@ -364,12 +342,8 @@ settings_of(const nk_parser_t* parser, const ink_compile_options_t* options, boo
   };
 }
 
-// The description of the program of the tree `root` of `parser` for `enc`,
-// by the flow with `settings`. The tree is in `arena`, one of the arenas of the
-// compiler, which the first stage of the flow (`build`) frees with the objects
-// before it; the parts lowered, and the description of them, are in `arena`
-// after the last (`lower`). The ranges, the strings and the classes of case
-// folding are read from `encoding_cache`, which keeps those that it builds.
+// The tree is in `arena`, which the first stage of the flow frees; the parts
+// lowered are in `arena` after the last stage.
 static nk_error_t lower(
   ink_compiler_t* compiler,
   nk_arena_t* arena,

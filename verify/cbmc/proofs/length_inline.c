@@ -1,12 +1,4 @@
-/**
- * Proof of `nk_scheme_length_inline`, for every length `n >= 1` of the
- * remaining bytes and every content of the bytes: it agrees with
- * `nk_scheme_next` (the length of a valid character, 0 for an invalid unit,
- * and minus the number of the missing bytes for an incomplete character).
- *
- * As in the proof of `nk_scheme_next`, only the first `min(n, lookahead)`
- * bytes exist as an object, so the function reads nothing else.
- */
+/** Proof of `nk_scheme_length_inline`, for every length `n >= 1`. */
 
 #include "proof_common.h"
 

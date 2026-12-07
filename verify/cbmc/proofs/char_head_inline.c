@@ -1,8 +1,4 @@
-/**
- * Proof of `nk_scheme_char_head_inline`, for every position and every content
- * of the bytes up to `PROOF_BOUND` bytes: it returns the head of
- * `nk_scheme_char_head`.
- */
+/** Proof of `nk_scheme_char_head_inline`. */
 
 #include "proof_common.h"
 

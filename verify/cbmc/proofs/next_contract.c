@@ -1,10 +1,4 @@
-/**
- * Proof that `nk_scheme_next` satisfies its contract (`proof_next_contract` in
- * proof_next_contract.h), which the proofs of the whole bytes assume instead
- * of running it, for every length `n >= 1` and every content of the bytes
- * (only the window that decides the character exists as an object, as in the
- * proof of `nk_scheme_next`).
- */
+/** Proof that `nk_scheme_next` satisfies its contract, for every length `n >= 1`. */
 
 #include "proof_next_contract.h"
 

@@ -1,4 +1,2 @@
-# The unsigned arithmetic that wraps around on purpose (defined in C), as
-# regular expressions (grep -E) of the descriptions of the properties that
-# --unsigned-overflow-check reports. A proof whose only failed properties
-# match these lines holds. There are none now.
+# The unsigned arithmetic that wraps around on purpose, as regular expressions
+# of the descriptions of the properties that --unsigned-overflow-check reports.

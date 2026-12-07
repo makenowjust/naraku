@@ -1,11 +1,8 @@
 /**
- * Proof of `nk_scheme_next`, for every length `n >= 1` of the remaining bytes
- * and every content of the bytes.
+ * Proof of `nk_scheme_next`, for every length `n >= 1`.
  *
- * Only the first `min(n, lookahead)` bytes exist as an object (see
- * `proof_lookahead`): a read beyond them would be reported as an
- * out-of-bounds read. So the proof also shows that the function reads nothing
- * else, and its result for a longer `n` is the result for the window.
+ * Only the first `min(n, lookahead)` bytes exist as an object, so the proof
+ * also shows that the function reads nothing else.
  */
 
 #include <string.h>
@@ -40,9 +37,7 @@ void harness(void) {
       "a valid character is the same without the bytes after it"
     );
 
-    // The proper prefixes of a valid character are incomplete characters. Not
-    // in WTF-16, where a high surrogate alone is a character, so the first
-    // code unit of a surrogate pair is a valid character by itself.
+    // In WTF-16, a high surrogate alone is a character.
     if (PROOF_SCHEME != NK_SCHEME_WTF_16LE && PROOF_SCHEME != NK_SCHEME_WTF_16BE) {
       size_t k = nondet_size_t();
       if (k >= 1 && k < r.len) {
@@ -53,7 +48,6 @@ void harness(void) {
       }
     }
 
-    // The code.
     if (proof_has_flag(NK_SCHEME_FLAG_UNICODE_CODES)) {
       PROOF_ASSERT(r.code <= 0x10FFFF, "a code point is at most U+10FFFF");
       bool wtf =
@@ -65,7 +59,6 @@ void harness(void) {
       PROOF_ASSERT(r.code == proof_pack(p, r.len), "the code is the bytes of the character packed, big endian");
     }
 
-    // Decoding, then encoding gives back the bytes.
     uint8_t buf[NK_SCHEME_MAX_CHAR_LEN];
     nk_encode_t e = nk_scheme_encode(PROOF_SCHEME, r.code, buf, sizeof(buf));
     PROOF_ASSERT(e.status == NK_ENCODE_OK, "the code of a valid character can be encoded");
@@ -92,7 +85,6 @@ void harness(void) {
     }
   }
 
-  // The bytes that are characters by themselves.
   if (proof_has_flag(NK_SCHEME_FLAG_ASCII_COMPATIBLE) && p[0] < 0x80) {
     PROOF_ASSERT(
       r.status == NK_CHAR_VALID && r.len == 1 && r.code == p[0],

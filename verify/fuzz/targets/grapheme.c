@@ -1,25 +1,15 @@
 /**
- * The grapheme clusters (`nk_encoding_grapheme_next` and the questions with a
- * cache) on any bytes, with the checks of test/c/grapheme_invariants.c: the
- * boundaries of the scan forward from the start are the answers of
- * `nk_encoding_grapheme_is_boundary`, `nk_encoding_grapheme_next_boundary` and
- * `nk_encoding_grapheme_prev_boundary` at every position (without a cache,
- * with caches of enough, little and no storage, asked in order and in a
- * random order from a position in the middle); the scan from a boundary with
- * its state, the inline and the simple variants agree with it; the count is
- * the number of the clusters; the boundaries are heads of units and an invalid
- * unit is a cluster; and the boundaries are those of the characters of
- * Unicode of the units (in UTF-32). And the walk backward with
- * `nk_encoding_grapheme_prev_boundary` from the end, with a cache whose first
- * question is the end, stops at the boundaries of the scan forward.
+ * The grapheme clusters on any bytes. The walk backward from the end, with a
+ * cache whose first question is the end, stops at the boundaries of the scan
+ * forward.
  *
  * The input:
  *
- * - byte 0: the encoding (`test_encodings`, modulo their number);
- * - byte 1: bit 0, the mode (compat or consistent);
- * - bytes 2..9: the seed of the positions of the questions (big endian);
- * - the rest: the text, at most 512 bytes (a question without a cache may
- *   go back to the start).
+ * - byte 0: the encoding;
+ * - byte 1: bit 0, the mode;
+ * - bytes 2..9: the seed of the positions of the questions;
+ * - the rest: the text (short, since a question without a cache may go back
+ *   to the start).
  */
 
 #include "../fuzz_support.h"

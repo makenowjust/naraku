@@ -4,7 +4,6 @@
 
 #include <stddef.h>
 
-// The case of a message in a `switch`.
 #define MESSAGE_CASE(code, message) \
   case code:                        \
     return (const uint8_t*)(message);

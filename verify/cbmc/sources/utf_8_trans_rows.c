@@ -1,6 +1,5 @@
-// Prints the number of the rows of the UTF-8 automaton of src/encoding/scheme/next.c, for
-// the declaration of its size in sources/scheme.c (built and run by
-// run_proof.sh).
+// Prints the number of the rows of the UTF-8 automaton, for the declaration of
+// its size in sources/scheme.c.
 #include <stdio.h>
 
 #include "../../../src/encoding/scheme/next.c"

@@ -1,57 +1,34 @@
-// The memo table of the virtual machine (vm.c) records how the matching went
-// from the keys of the memo locations (`ink_memo_location_t`) that it
-// reached: a matching that reaches a key again does the same. It is in chunks
-// of 64 positions, each made when it is first written: the chunk `c` has a
-// word for each key of the program, whose bit `pos % 64` is the record of the
-// key at the position `pos` (from `64 * c`). A value of a location is in as
-// many keys as its bits (0 for none):
+// The memo table of the virtual machine records how the matching went from
+// the keys of the memo locations that it reached: a matching that reaches a
+// key again does the same. It is in chunks of 64 positions, each made when it
+// is first written, with a word for each key whose bit `pos % 64` is the
+// record at `pos`. A value of a location is in as many keys as its bits (0
+// for none):
 //
-// - 1 to `d`, for the `d` atomic groups around the location (in its
-//   lookaround, if any): the matching went to the end of the atomic group
-//   of the value (the outermost of those it went to the end of, from 1),
-//   then failed below its beginning;
+// - 1 to `d`, for the `d` atomic groups around the location: the matching
+//   went to the end of the outermost of them, then failed below its
+//   beginning;
 // - `d + 1`: the matching failed at the location;
 // - `d + 2`: the matching went to the end of the lookaround.
 //
-// A location that depends on the iterations left of a repetition
-// (`INK_MEMO_DEP_REMAINING`; its records are only failures) has a key for
-// each number of the iterations under the lower bound that it keeps, whose
-// value is a bit (failed), then one for the numbers from the lower bound,
-// whose value is the most iterations left with which the matching from the
-// location failed (0 for none): with fewer left, it fails too.
+// A location that depends on the iterations left of a repetition records only
+// failures: a bit for each number of the iterations under the lower bound,
+// then the most iterations left with which the matching failed (with fewer
+// left, it fails too). The keys of the locations with groups are in the slots
+// instead.
 //
-// The keys of the locations with groups are in the slots of the memo table
-// instead, by their values (`ink_memo_slot_t`).
+// Out of the atomic groups and the lookarounds, a matching that reaches a key
+// again has failed from it the first time (it would have ended otherwise), so
+// the key is recorded when it is reached. With the iterations left too: an
+// empty iteration from the lower bound on ends the repetition, and an
+// iteration that begins at the position is another key by its dependencies.
+// The other keys wait on the stack of the memo table: they failed when the
+// matching backtracks below their height, and went to the end of the
+// lookaround when the matching does.
 //
-// Out of the atomic groups and the lookarounds, a matching that reaches a
-// key without groups again has failed from it the first time (it would have
-// ended otherwise), and records it when it reaches it. A key that depends on
-// the iterations left reached with no more left than its record fails the
-// same way; otherwise its record is raised to them. The matching from the
-// location at the position does not reach the key again with as many left
-// or fewer before it fails: from the lower bound on, an iteration of the
-// repetition that ends where it began ends it (if it set groups, the
-// location is not memoized while the iteration began at the position), and
-// an iteration that begins at the position after one that did not is
-// another key, by the dependency on the repetitions whose iteration began at
-// the position (a repetition without it has no empty iteration). So does
-// the repetition begun again in an iteration of one around it. The other
-// keys are recorded when how the matching went from them is known: the key
-// waits on the stack of the memo table (`stack`). The matching from it
-// failed when the matching backtracks below its height, the height of the
-// atomic group when it went to the end of one; and went to the end of the
-// lookaround when the matching does. The keys still waiting when the search
-// ends are not recorded.
-//
-// So the records are of the matchings that went so on the string, whatever
-// search they were in, but the keys recorded when the matching reached them
-// at the end of a match, where the matching from them was not over (before
-// it, on its way, they are not read again in the searches from it on). A
-// search again on the same string (`ink_search_again`) from the end of the
-// last match or after keeps the records but those, unless the program reads
-// where the matching began; and a program without memo locations in
-// lookbehinds frees those before the position of a try, as it does not read
-// them again.
+// The keys recorded when they were reached at the end of a match are not read
+// again by the searches from it on. A search again on the same string keeps
+// the other records, unless the program reads where the matching began.
 
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/engine_memo.h>
@@ -260,14 +237,12 @@ static uint32_t memo_failed_value(const ink_program_t* prog, const ink_memo_entr
   return entry->atomic == INK_NO_MEMO ? level + 1 : found;
 }
 
-// Whether `extra` more bytes of the memo table are within its limit.
 static bool memo_fits(const ink_matching_state_t* state, size_t extra) {
   return extra <= state->memo.limit && state->memo.bytes <= state->memo.limit - extra;
 }
 
 // What the memo table does when it cannot hold more in its slots: the
-// matching goes on without recording it, unless it keeps the records (by the
-// strategy of its memo table).
+// matching goes on without recording it, unless it keeps the records.
 static ink_memo_result_t memo_full(const ink_matching_state_t* state, nk_error_t* err) {
   if (state->memo.keeps) {
     *err = NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED;
@@ -276,7 +251,6 @@ static ink_memo_result_t memo_full(const ink_matching_state_t* state, nk_error_t
   return INK_MEMO_SKIP;
 }
 
-// The hash of the key `key` at `pos` with the `nvals` values `vals`.
 static uint64_t memo_hash(size_t key, size_t pos, const size_t* vals, uint32_t nvals) {
   uint64_t h = (uint64_t)key * UINT64_C(0x9E3779B97F4A7C15) ^ (uint64_t)pos * UINT64_C(0xC2B2AE3D27D4EB4F);
   for (uint32_t i = 0; i < nvals; i++) {
@@ -501,15 +475,11 @@ ink_memo_result_t ink_memo_settle(
 ) {
   // The groups set after the keys, read back in the trail from `scanned`
   // (the keys are reached at heights of the trail that do not go down): in
-  // the list of the last third of the scratch, by how each was set last (see
-  // `memo_record_groups`), stamped in its first third, with those entered at
-  // the depth of the keys after them stamped in its second. The keys waiting
-  // are at the depth of the calls of the end of the lookaround (those reached
-  // deeper, in the lookarounds of the calls, were recorded before the calls
-  // returned), and the trail read is at `deeper` depths below it: a group
-  // that a call from a key entered is not entered at the depth of the key,
-  // whose matching still takes the start of the group from where it was
-  // entered before the key at its end.
+  // the list of the last third of the scratch by how each was set last,
+  // stamped in its first third, and in its second if entered at the depth of
+  // the keys. The keys waiting are at the depth of the calls of the end of the
+  // lookaround, and `deeper` counts the depths below it: a group that a call
+  // from a key entered is not entered at the depth of the key.
   size_t scanned = ttop;
   size_t deeper = 0;
   size_t listed = 0;
@@ -873,7 +843,6 @@ absence_table(ink_matching_state_t* state, const ink_program_t* prog, uint32_t k
   return t;
 }
 
-// The value of the table at `pos`.
 static size_t absence_value(const ink_absence_table_t* t, size_t pos) {
   return pos >= t->set_lo && pos < t->set_hi ? t->ends[pos] : INK_ABSENCE_UNKNOWN;
 }
@@ -893,7 +862,6 @@ static void absence_set(ink_absence_table_t* t, size_t from, size_t to) {
   }
 }
 
-// A string of a matching, read in its scheme.
 typedef struct {
   const uint8_t* str;
   size_t len;

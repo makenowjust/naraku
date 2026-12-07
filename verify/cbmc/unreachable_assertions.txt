@@ -1,7 +1,5 @@
 # The assertions that no execution reaches for some schemes, on purpose, as
-# regular expressions (grep -E) of `<harness> <scheme> <description>`. Every
-# other assertion must be reached by some execution (make cover): otherwise it
-# holds vacuously.
+# regular expressions of `<harness> <scheme> <description>`.
 
 # The assertions of one kind of scheme, written under a condition on the scheme:
 # the Unicode schemes (code points), the fixed-width schemes, UTF-8 and WTF-8

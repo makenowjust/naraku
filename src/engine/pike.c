@@ -1,37 +1,13 @@
-// The Pike VM: the matching by the NFA of a program (naraku/internal/engine.h)
-// that keeps a thread for each path at each position, in the order of the
-// priority of the paths, and reads each character once for all of them.
+// The Pike VM: the matching by the NFA that keeps a thread for each path at
+// each position, in the order of the priority of the paths, and reads each
+// character once for all of them.
 //
-// A list of threads has at most one thread at each state of the NFA, the
-// first that reached it: the paths of the others from it are those of the
-// first, at lower priorities. The threads are at the states that read a
-// character, and at the matches; the paths go through the other states as
-// they are reached (`add`). From each thread of the list at a position, in
-// turn, the paths after its character make the list at the next position. A
-// thread at a match ends the search unless a thread before it goes on: the
-// threads after it are dropped, and so are the paths from the positions
-// after it, which a search tries after those of the earlier positions.
+// A list has at most one thread at each state of the NFA, the first that
+// reached it: the paths of the others from it have lower priorities. A thread
+// at a match drops the threads after it.
 //
-// A search tries the positions that the virtual machine tries: those that
-// the prefilter of the program lets through (`ink_prefilter_next_try`), and
-// after a try from a pattern that begins with `.*`, the next line or none
-// (`INK_SEARCH_NEXT_SKIP`). Where the list has no thread, it goes on to the
-// next of them at once, without reading the characters before it.
-//
-// The threads share their slots (an array of the pool of the buffers, with
-// the number of the threads and the paths that refer to it): a path touches
-// the slots only where it records a position, so that the threads that
-// only read characters copy nothing. It records the position in the slots
-// themselves if nothing else refers to them and no other path is left to
-// take (a thread gives its reference to the paths after its character),
-// and otherwise in a copy. Without groups to record, a thread keeps only
-// the position it was tried from, and no slots.
-//
-// A thread reads a character by the table of the classes of the alphabet of
-// the program, if it has one: the bits of the states that read the
-// characters of each class, made when a search first reads one. The class
-// of an ASCII byte is in a table of the program, and that of another code
-// is found in the ranges of the alphabet (from the range of the last one).
+// The threads share their slots by reference counts, so that the threads that
+// only read characters copy nothing.
 
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/engine.h>
@@ -76,17 +52,12 @@ static bool take(size_t* offset, size_t count, size_t size, size_t align, size_t
   return true;
 }
 
-// The number of the arrays of the slots of the pool for `states` states,
-// more than a search refers to at once: two for each state (a thread of
-// each of the two lists at a state that reads a character or matches, or a
-// copy of the path at a state that records a position), and the slots of a
+// More than a search refers to at once: two for each state, and those of a
 // try.
 static size_t pool_arrays(size_t states) {
   return 2 * states + 2;
 }
 
-// Makes the buffers large enough for `states` states and arrays of `slots`
-// slots (in at most `limit` bytes).
 static nk_error_t reserve(ink_pike_buffers_t* buf, size_t states, size_t slots, size_t limit) {
   if (states <= buf->cap_states && slots <= buf->cap_slots) {
     return NK_SUCCESS;
@@ -131,9 +102,7 @@ static nk_error_t reserve(ink_pike_buffers_t* buf, size_t states, size_t slots, 
   return NK_SUCCESS;
 }
 
-// Makes the table of the classes for the program (see `ink_pike_buffers_t`),
-// if it has an alphabet and the table fits with the buffers in `limit`
-// bytes: whether a search reads the characters by it.
+// The table is made only if it fits with the buffers in `limit` bytes.
 static nk_error_t prepare_classes(ink_pike_buffers_t* buf, const ink_program_t* prog, size_t limit, bool* usable) {
   size_t states = prog->nfa.num_states;
   uint32_t count = prog->alphabet.num_classes;
@@ -175,15 +144,8 @@ static nk_error_t prepare_classes(ink_pike_buffers_t* buf, const ink_program_t* 
   return NK_SUCCESS;
 }
 
-// A matching: its program, string and buffers, whether the threads share
-// slots (`cow`) and the number of the slots of an array of the pool (those
-// of the groups, then where it was tried from), the arrays of the pool not
-// used yet (from `fresh`) and the free ones (`num_free`), its work since its
-// last check point (see `INK_CHECK_PIKE_WORK`), of each list of the threads,
-// its stamp and the number of its threads, where the search is in the
-// prefilter, and whether it reads the characters by the table of the classes
-// (`by_classes`), with the range of the alphabet where the last code out of
-// ASCII was.
+// An array of the pool has the slots of the groups, then the position the
+// thread was tried from.
 typedef struct {
   const ink_program_t* prog;
   const ink_nfa_state_t* states;
@@ -206,9 +168,7 @@ typedef struct {
   size_t range;
 } pike_t;
 
-// Makes the row of the class `c` in the table of the classes: the states of
-// the NFA that read the code of the class (an invalid character as the code
-// 0, by a set only).
+// An invalid character reads as the code 0, by a set only.
 static void make_row(pike_t* p, uint32_t c, uint64_t* row) {
   ink_pike_buffers_t* b = p->buf;
   const ink_program_t* prog = p->prog;
@@ -225,8 +185,6 @@ static void make_row(pike_t* p, uint32_t c, uint64_t* row) {
   b->classes_ready[c] = 1;
 }
 
-// The row of the class `c` in the table of the classes, made if it is not
-// yet.
 static inline const uint64_t* class_row(pike_t* p, uint32_t c) {
   ink_pike_buffers_t* b = p->buf;
   uint64_t* row = b->classes + (size_t)c * b->classes_words;
@@ -236,8 +194,6 @@ static inline const uint64_t* class_row(pike_t* p, uint32_t c) {
   return row;
 }
 
-// The row of the table of the classes of the character at `pos` (before
-// `len`), and its length in `*clen`.
 static inline const uint64_t* row_at(pike_t* p, size_t pos, size_t* clen) {
   const ink_program_t* prog = p->prog;
   uint32_t c;
@@ -253,7 +209,6 @@ static inline const uint64_t* row_at(pike_t* p, size_t pos, size_t* clen) {
   return class_row(p, c);
 }
 
-// Empties the list `l`, with a new stamp.
 static void clear_list(pike_t* p, int l) {
   ink_pike_buffers_t* b = p->buf;
   if (++b->stamp == 0) {
@@ -266,8 +221,7 @@ static void clear_list(pike_t* p, int l) {
   p->count[l] = 0;
 }
 
-// An array of the pool, referred to once, or `SIZE_MAX` if none is left
-// (which the bound of the pool rules out).
+// `SIZE_MAX` if none is left, which the bound of the pool rules out.
 static inline ink_pike_cap_t new_array(pike_t* p) {
   ink_pike_buffers_t* b = p->buf;
   ink_pike_cap_t a;
@@ -282,22 +236,18 @@ static inline ink_pike_cap_t new_array(pike_t* p) {
   return a;
 }
 
-// One more reference to the slots `cap` of a thread.
 static inline void retain(pike_t* p, ink_pike_cap_t cap) {
   if (p->cow) {
     p->buf->refs[cap]++;
   }
 }
 
-// One reference less to the slots `cap` of a thread: the array is free
-// without one.
 static inline void release(pike_t* p, ink_pike_cap_t cap) {
   if (p->cow && --p->buf->refs[cap] == 0) {
     p->buf->free_list[p->num_free++] = (uint32_t)cap;
   }
 }
 
-// Whether the assertion of the state `st` holds at `pos`.
 static bool holds(const pike_t* p, const ink_nfa_state_t* st, size_t pos) {
   const uint8_t* str = p->str;
   size_t len = p->len;
@@ -327,14 +277,9 @@ static bool holds(const pike_t* p, const ink_nfa_state_t* st, size_t pos) {
   }
 }
 
-// Adds the threads of the paths from the state `at` at `pos`, with the slots
-// `cap` (a reference to which the caller gives if `owned`, and keeps
-// otherwise), to the list `l` after its threads: in the order of the
-// priority of the paths, those whose states are not in the list yet.
-//
-// A path records a position (unless the slot has it already) in its slots
-// if it alone refers to them and no other path is left to take, and
-// otherwise in a copy, which it sets back after it if another path is left.
+// The caller gives its reference to `cap` if `owned`. A path records a
+// position in its slots if it alone refers to them and no other path is left
+// to take, and otherwise in a copy.
 static nk_error_t add(pike_t* p, int l, uint32_t at, size_t pos, ink_pike_cap_t cap, bool owned) {
   ink_pike_buffers_t* b = p->buf;
   uint32_t* marks = b->marks[l];
@@ -423,8 +368,6 @@ static nk_error_t add(pike_t* p, int l, uint32_t at, size_t pos, ink_pike_cap_t 
   return err;
 }
 
-// Reads the character at `pos` (before `len`), as `ink_read_char`, and
-// whether it is valid.
 static inline uint32_t read_valid(const pike_t* p, size_t pos, size_t* clen, bool* valid) {
   if (p->ascii && p->str[pos] < 0x80) {
     *clen = 1;
@@ -438,8 +381,7 @@ static inline uint32_t read_valid(const pike_t* p, size_t pos, size_t* clen, boo
   return c.code;
 }
 
-// The first position at or after `pos` from which the search may try, as the
-// virtual machine tries them, or `SIZE_MAX` for none.
+// The positions are those that the virtual machine tries.
 static size_t next_try(pike_t* p, size_t pos) {
   const ink_program_t* prog = p->prog;
   if (prog->search_next == INK_SEARCH_NEXT_SKIP) {
@@ -448,10 +390,8 @@ static size_t next_try(pike_t* p, size_t pos) {
   return ink_prefilter_next_try(prog, p->s, p->ascii, p->str, p->len, pos, p->begin_of_matching, &p->cursor);
 }
 
-// The position of the try after the one from `pos`, or `SIZE_MAX` for none,
-// if a pattern that begins with `.*` rules out the positions before it: the
-// next line, or none (`INK_SEARCH_NEXT_SKIP`). Otherwise `pos` itself: the
-// next try is found from the next position.
+// A pattern that begins with `.*` rules out the positions before the next
+// line. Otherwise `pos` itself: the next try is found from the next position.
 static size_t try_after(pike_t* p, size_t pos) {
   const ink_program_t* prog = p->prog;
   if (prog->search_next != INK_SEARCH_NEXT_SKIP) {
@@ -464,7 +404,6 @@ static size_t try_after(pike_t* p, size_t pos) {
   return line == SIZE_MAX ? SIZE_MAX : next_try(p, line);
 }
 
-// Adds the thread tried from `pos` to the list `l`, after its threads.
 static nk_error_t try_from(pike_t* p, int l, size_t pos) {
   ink_pike_cap_t cap = pos;
   if (p->cow) {
@@ -545,9 +484,7 @@ nk_error_t ink_pike_search(
   if ((err = prepare_classes(buf, prog, stack_limit, &p.by_classes)) != NK_SUCCESS) {
     return err;
   }
-  // Whether a thread reached a match, the thread of the match (its slots in
-  // `best` of the buffers, or where it was tried from), and where the match
-  // ends. The search reports the match only when it ends without an error.
+  // The search reports the match only when it ends without an error.
   bool found = false;
   ink_pike_cap_t best_cap = 0;
   size_t best_end = 0;
@@ -555,8 +492,7 @@ nk_error_t ink_pike_search(
   clear_list(&p, cur);
   size_t pos = want;
   for (;;) {
-    // A check point, after the work of `INK_CHECK_PIKE_WORK` since the last
-    // one (the scans of the prefilter check as they read).
+    // The scans of the prefilter check as they read.
     if (p.work >= INK_CHECK_PIKE_WORK) {
       if ((err = ink_check(check)) != NK_SUCCESS) {
         return err;
@@ -588,8 +524,6 @@ nk_error_t ink_pike_search(
       clear_list(&p, cur);
       continue;
     }
-    // The character at the position, by its row of the table of the classes,
-    // or by its code.
     size_t clen = 0;
     bool valid = false;
     uint32_t code = 0;
@@ -650,7 +584,7 @@ nk_error_t ink_pike_search(
       memcpy(match->captures, buf->best, num_groups * sizeof(size_t));
       match->tried_at = buf->best[num_groups];
     } else {
-      // The groups that the NFA does not record (as in `x{0}`) are not set.
+      // The groups that the NFA does not record are not set.
       match->captures[0] = best_cap;
       for (size_t i = 2; i < num_groups; i++) {
         match->captures[i] = INK_UNSET;

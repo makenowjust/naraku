@@ -1,14 +1,10 @@
 /**
- * Proof of `nk_head_cache_init` and `nk_scheme_char_head_cached`, for every
- * content of the bytes up to `PROOF_BOUND` bytes and every two positions
- * asked one after the other (in any order), with one word of storage (64
- * offsets, more than the bytes), with no storage, and without a buffer: each
- * answer is the head of `nk_scheme_char_head`.
+ * Proof of `nk_head_cache_init` and `nk_scheme_char_head_cached`, for every two
+ * positions asked one after the other.
  *
- * The storage is a fixed array of arbitrary contents, and each case calls
- * `nk_head_cache_init` with constant arguments: CBMC 6.11 models a `memset`
- * of a symbolic length by leaving the memory unchanged on some paths, which
- * would report a cache that `nk_head_cache_init` did clear.
+ * Each case calls `nk_head_cache_init` with constant arguments: CBMC 6.11
+ * models a `memset` of a symbolic length by leaving the memory unchanged on
+ * some paths.
  */
 
 #include "proof_common.h"

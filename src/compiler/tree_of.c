@@ -1,16 +1,11 @@
-// The tree of the compiler of a tree of the parser (`Tree.of` of
-// lib/naraku/compiler/tree.rb, on the tree of the parser of C): the nodes in
-// pre-order, with the expressions of their classes, each read with a stack
-// as the Ruby reads the same tree (`Naraku::Node`), so that both make the
-// same nodes.
+// The tree of the compiler of a tree of the parser, read as `Tree.of` in Ruby
+// reads it, so that both make the same nodes.
 
 #include <naraku/internal/compile.h>
 
-#include <stdint.h>  // for UINT64_MAX
-#include <string.h>  // for memcpy
+#include <stdint.h>
+#include <string.h>
 
-// A stack of the pointers to the nodes or to the expressions of the parser, in
-// an arena of the compiler.
 typedef struct {
   const void** items;
   size_t len;
@@ -31,7 +26,6 @@ push_pointer(ink_compiler_t* compiler, nk_arena_t* arena, pointer_stack_t* stack
   return NK_SUCCESS;
 }
 
-// The bytes of a buffer of the parser, as a String of the compiler.
 static nk_error_t
 bytes_of(ink_compiler_t* compiler, nk_arena_t* arena, const nk_pbuf_t* pbuf, ink_u8_array_t** out_bytes) {
   nk_error_t err = ink_u8_array_new(compiler, arena, out_bytes);
@@ -50,7 +44,6 @@ bytes_of(ink_compiler_t* compiler, nk_arena_t* arena, const nk_pbuf_t* pbuf, ink
   return NK_SUCCESS;
 }
 
-// The groups that a back reference or a condition reads.
 static nk_error_t capture_nums_of(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -77,10 +70,8 @@ static nk_error_t capture_nums_of(
   return NK_SUCCESS;
 }
 
-// The children of a node of the parser (`Tree.children_of`): the child of a
-// quantifier, a group or a lookaround, the branches of a conditional, and the
-// children of a concatenation and of an alternation. `pair` keeps those of a
-// node of one or two children; a missing one is `NULL`.
+// `pair` keeps the children of a node of one or two children; a missing one is
+// `NULL`.
 static const nk_node_t* const* children_of(const nk_node_t* node, const nk_node_t* pair[2], size_t* out_len) {
   pair[0] = NULL;
   pair[1] = NULL;
@@ -122,8 +113,7 @@ static const nk_node_t* const* children_of(const nk_node_t* node, const nk_node_
   return pair;
 }
 
-// An expression of a class with the defaults of the fields that it does not
-// have (those of `Tree.add_exprs`).
+// The defaults are those of `Tree.add_exprs`.
 static ink_tree_class_expr_t
 class_expr(nk_class_expr_type_t type, size_t span_offset, size_t span_length, ink_u8_array_t* name) {
   return (ink_tree_class_expr_t){
@@ -142,8 +132,6 @@ class_expr(nk_class_expr_type_t type, size_t span_offset, size_t span_length, in
   };
 }
 
-// The end of a range (`end` 1 for the first, 2 for the last): its code, or
-// the name of `\N{...}`, without a span.
 static nk_error_t range_end_of(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -220,9 +208,7 @@ class_expr_of(ink_compiler_t* compiler, nk_arena_t* arena, const nk_class_expr_t
   return NK_SUCCESS;
 }
 
-// The ends of the subtrees of the items `start` and after of `exprs`, each
-// with `counts[i - start]` children (`Tree.add_exprs`): after the subtree of
-// its last child, or after itself.
+// Each item from `start` has `counts[i - start]` children.
 static void close_subtrees(ink_tree_class_expr_array_t* exprs, size_t start, const size_t* counts) {
   for (size_t i = exprs->len; i-- > start;) {
     size_t child = i + 1;
@@ -233,8 +219,8 @@ static void close_subtrees(ink_tree_class_expr_array_t* exprs, size_t start, con
   }
 }
 
-// A stack of the expressions of a class to read: the expression, and 0 for
-// itself or 1 and 2 for the first and the last ends of a range.
+// `end` is 0 for the expression itself, or 1 and 2 for the first and the last
+// ends of a range.
 typedef struct {
   const nk_class_expr_t* expr;
   int end;
@@ -260,9 +246,8 @@ push_expr(ink_compiler_t* compiler, nk_arena_t* arena, expr_stack_t* stack, cons
   return NK_SUCCESS;
 }
 
-// Whether the set of the expression at `start` of `exprs` (flattened) has the
-// empty string after the set operations (`Tree.empty_string_in?`), computed
-// from the last expression of the class back to it.
+// Whether the set of the expression at `start` has the empty string after the
+// set operations.
 static nk_error_t has_empty_string(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -314,9 +299,7 @@ static nk_error_t has_empty_string(
   return NK_SUCCESS;
 }
 
-// Adds the expression `root` of a class to `exprs` in pre-order
-// (`Tree.add_exprs`), and gives its index and whether its set has the empty
-// string.
+// Adds the expression `root` of a class to `exprs` in pre-order.
 static nk_error_t add_class_exprs(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -383,9 +366,8 @@ static nk_error_t add_class_exprs(
   return has_empty_string(compiler, arena, exprs, start, out_has_empty_string);
 }
 
-// Adds a character type, a property or a name of a character out of a class
-// to `exprs` as an item of its own, of the span of the node, and gives its
-// index.
+// A character type, a property or a name of a character out of a class is an
+// item of its own.
 static nk_error_t add_item(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -430,8 +412,7 @@ static nk_error_t add_item(
   return ink_tree_class_expr_array_push(compiler, arena, exprs, item);
 }
 
-// A node of the tree without its end (`Tree.node_of`), with the defaults of
-// the fields that it does not have, its expressions added to `exprs`.
+// A node without its end, with the defaults of `Tree.node_of`.
 static nk_error_t node_of(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
