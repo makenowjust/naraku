@@ -343,8 +343,14 @@ module Naraku
           next if location.nil?
 
           deps, look, = location
-          values = union(reads[i], minus(compared[i], forward))
-          groups = numbers_up_to(values, MAX_GROUPS_OF_LOCATION)
+          # The groups whose values the keys depend on (`values`): those read,
+          # and those compared that are not set only forward.
+          groups = [] #: Array[usize]
+          [reads[i].size, compared[i].size].max.times do |k|
+            word = word_of(compared[i], k)
+            add_numbers(groups, k, word_of(reads[i], k) | (word ^ (word & word_of(forward, k))), [],
+                        MAX_GROUPS_OF_LOCATION)
+          end
           nearest = @range_heads[i]
           # The values that the keys depend on: of the groups, and the nearest
           # end of a shortest match.
@@ -352,13 +358,15 @@ module Naraku
           next if num_values > MAX_GROUPS_OF_LOCATION
 
           entered = [] #: Array[usize]
-          numbers_of(intersection(values, called)).each { entered << it if open?(i, it) }
+          groups.each { entered << it if group?(called, it) && open?(i, it) }
           next if num_values + entered.size > MAX_GROUPS_OF_LOCATION
 
           # With more bits of the groups, the location has too many keys.
           bits = MAX_GROUP_BITS_OF_LOCATION
-          emptied = numbers_up_to(minus(intersection(compared[i], forward), values), bits)
-          set = numbers_up_to(minus(tested[i], values), bits)
+          emptied = [] #: Array[usize]
+          compared[i].size.times { add_numbers(emptied, it, compared[i][it] & word_of(forward, it), groups, bits) }
+          set = [] #: Array[usize]
+          tested[i].size.times { add_numbers(set, it, tested[i][it], groups, bits) }
           next if emptied.size + set.size > bits
 
           emptied.each { deps << [GROUP_EMPTY, it, 2] }
@@ -842,59 +850,33 @@ module Naraku
         added
       end
 
-      #: (Array[group_word] a, Array[group_word] b) -> Array[group_word]
-      def union(a, b)
-        groups = a.dup
-        merge_groups(groups, b)
-        groups
-      end
-
-      #: (Array[group_word] a, Array[group_word] b) -> Array[group_word]
-      def intersection(a, b)
-        groups = no_groups
-        [a.size, b.size].min.times { groups << (a[it] & b[it]) }
-        groups
-      end
-
-      # The groups of `a` not in `b`.
+      # The word `k` of a set of the groups (0 past its words).
       #
-      #: (Array[group_word] a, Array[group_word] b) -> Array[group_word]
-      def minus(a, b)
-        groups = a.dup
-        [a.size, b.size].min.times { groups[it] ^= a[it] & b[it] }
-        groups
-      end
+      #: (Array[group_word] groups, usize k) -> group_word
+      def word_of(groups, k) = k < groups.size ? groups[k] : 0
 
-      # The numbers of the groups, from the least.
+      # Whether the group `n` is in the set.
       #
-      #: (Array[group_word] groups) -> Array[usize]
-      def numbers_of(groups)
-        numbers = [] #: Array[usize]
-        groups.each_with_index do |word, k|
-          next if word.zero?
+      #: (Array[group_word] groups, usize n) -> bool
+      def group?(groups, n) = word_of(groups, n / WORD_BITS).anybits?(1 << (n % WORD_BITS))
 
-          WORD_BITS.times { numbers << ((k * WORD_BITS) + it) if word.anybits?(1 << it) }
-        end
-        numbers
-      end
-
-      # The numbers of the groups, from the least, but no more than one
+      # Adds the numbers of the groups of `word`, the word `k` of a set, but
+      # those of `skipped`, from the least, to `numbers`, but no more than one
       # above `limit`: as many tell only that there are more than `limit`.
+      # (Called on the words in their order, without a set of the groups
+      # made for each location.)
       #
-      #: (Array[group_word] groups, usize limit) -> Array[usize]
-      def numbers_up_to(groups, limit)
-        numbers = [] #: Array[usize]
-        groups.each_with_index do |word, k|
-          next if word.zero?
+      #: (Array[usize] numbers, usize k, group_word word, Array[usize] skipped, usize limit) -> void
+      def add_numbers(numbers, k, word, skipped, limit)
+        return if word.zero?
 
-          WORD_BITS.times do |bit|
-            next unless word.anybits?(1 << bit)
+        WORD_BITS.times do |bit|
+          break if numbers.size > limit
+          next unless word.anybits?(1 << bit)
 
-            numbers << ((k * WORD_BITS) + bit)
-            return numbers if numbers.size > limit
-          end
+          n = (k * WORD_BITS) + bit
+          numbers << n unless skipped.include?(n)
         end
-        numbers
       end
     end
   end
