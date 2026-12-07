@@ -679,6 +679,25 @@ module EngineMemoTest
     end
   end
 
+  def test_iterations_left_with_empty_iterations
+    kinds = Naraku::Compiler::MemoLocations
+    ['', '\b', '(?=a)', '(?<=a)', '(?!b)', '\K', 'b?', 'b*', '(?~a)', '(d?)', '(?(1)b)', '\g<1>', 'b'].each do |body|
+      source = "\\A(d?)(?:a|ab|#{body}){2,5}c"
+      checked = VARIANTS.each_value.sum do |optimize|
+        locations, deps = memo_locations_and_deps(source, optimize)
+        lists = locations.each_slice(4).map { |start, count| deps[start, count] }
+        lefts = lists.select { |list| list.any? { |kind, _, radix| kind == kinds::REMAINING && radix > 1 } }
+        lefts.each do |list|
+          _, repeat, = list.find { it[0] == kinds::REMAINING }
+          empty = list.any? { |kind, index, _| [kinds::EMPTY, kinds::EMPTY_SKIP].include?(kind) && index == repeat }
+          assert_equal body != 'b', empty, "#{source} (optimize: #{optimize})"
+        end
+        lefts.size
+      end
+      assert_predicate checked, :positive?, source
+    end
+  end
+
   def test_shared_dependencies
     [100, 200].each do |n|
       source = "#{'(?>a?' * 20}#{'b?' * n}#{')' * 20}"
