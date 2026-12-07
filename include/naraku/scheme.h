@@ -75,7 +75,6 @@ typedef struct {
   /** A first byte below this value is a single-byte character. */
   uint16_t single_byte_below;
   nk_scheme_flag_t flags;
-  /** The bitmap of the bytes that are single-byte characters by themselves. */
   uint64_t single_byte_chars[4];
 } nk_scheme_info_t;
 
@@ -115,13 +114,13 @@ typedef enum {
 
 /** The result of reading one character. */
 typedef struct {
-  /** The code of the character. `0` unless `status` is `NK_CHAR_VALID`. */
+  /** `0` unless `status` is `NK_CHAR_VALID`. */
   uint32_t code;
-  /** The number of bytes to advance; the minimal unit for an invalid or incomplete character. */
+  /** The minimal unit for an invalid or incomplete character. */
   uint8_t len;
   /** A value of `nk_char_status_t`. */
   uint8_t status;
-  /** For `NK_CHAR_INCOMPLETE`, the number of the missing bytes. Otherwise `0`. */
+  /** `0` unless `status` is `NK_CHAR_INCOMPLETE`. */
   uint8_t missing;
 } nk_char_t;
 
@@ -509,7 +508,7 @@ typedef enum {
 
 typedef struct {
   nk_range_kind_t kind;
-  /** The offset of the first invalid or incomplete character, or `n` if none. */
+  /** Also of an incomplete character; `n` if none. */
   size_t first_invalid;
 } nk_scan_t;
 
@@ -644,7 +643,7 @@ typedef enum {
 } nk_encode_status_t;
 
 typedef struct {
-  /** The number of written bytes. `0` on failure. */
+  /** `0` on failure. */
   uint8_t written;
   /** A value of `nk_encode_status_t`. */
   uint8_t status;

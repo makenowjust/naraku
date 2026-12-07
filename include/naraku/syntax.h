@@ -109,7 +109,7 @@ struct nk_node {
  */
 typedef struct {
   bool ignore_case;
-  nk_case_fold_t case_fold;        // `(*case_fold=...)` and `(*case_fold_locale=...)`
+  nk_case_fold_t case_fold;
   nk_charset_mode_t charset_mode;  // `NK_CHARSET_CONSISTENT` under `(*unicode_consistent)`
 } nk_char_settings_t;
 
@@ -352,8 +352,7 @@ typedef enum {
 struct nk_assertion_node {
   nk_node_t base;
   nk_assertion_type_t type;
-  // For the boundaries: the charset whose properties decide them, and, for
-  // `\b` and `\B`, whether the word characters are ASCII only.
+  // Only for the boundaries, and `is_ascii_only` only for `\b` and `\B`.
   nk_charset_mode_t charset_mode;
   bool is_ascii_only;
   nk_node_t* child;  // only for lookarounds
@@ -507,7 +506,7 @@ typedef struct {
  */
 typedef struct {
   nk_pbuf_t name_buf;  // empty without the names
-  // The span of the name in the first group of the name.
+  // In the first group of the name.
   size_t name_offset;
   size_t name_length;
   uint32_t* capture_nums;
@@ -518,7 +517,7 @@ typedef struct {
 #define NK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED SIZE_MAX
 
 struct nk_parser {
-  const nk_encoding_t* enc;  // `NULL` in the light parser, without the charset
+  const nk_encoding_t* enc;  // `NULL` in the light parser
   nk_scheme_t scheme;
   bool ascii_compatible;
   const uint8_t* pattern_bytes_begin;
@@ -555,8 +554,7 @@ struct nk_parser {
   int code_escape_max_digits;
   // An encoding without the codes of Unicode takes code points only up to 0x7F.
   bool code_escape_is_unicode;
-  // Where the line continuations that the lexer passed over last begin, or
-  // NULL: a token whose look-ahead passed over them after it ends before them.
+  // Where the line continuations that the lexer passed over last begin, or NULL.
   const uint8_t* line_continuations_bytes;
   uint32_t num_capture_groups;
   uint32_t parse_depth;
@@ -576,10 +574,9 @@ struct nk_parser {
 
   const uint8_t* error_bytes;
   const uint8_t* error_bytes_end;
-  // Whether parsing goes on after an error that keeps the structure of the pattern.
+  // Only from an error that keeps the structure of the pattern.
   bool recovers_errors;
-  // Whether the escape of a code just read was given up after an error: its
-  // code is not a code of the pattern.
+  // Whether the code just read is of an escape given up after an error.
   bool has_given_up_code;
   nk_parser_error_t* errors;
   size_t errors_len;
@@ -605,11 +602,9 @@ typedef struct {
   bool possessive_intervals;
   nk_case_fold_t case_fold;
 
-  // The switches at the head of the pattern may lower them, but not raise them.
   nk_pattern_limits_t limits;
 
-  // The address in the stack from which `limits.max_parse_stack_size` counts,
-  // or 0 for where parsing begins.
+  // The address from which `limits.max_parse_stack_size` counts, or 0 for where parsing begins.
   uintptr_t stack_base;
 } nk_parser_options_t;
 

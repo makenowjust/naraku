@@ -43,8 +43,8 @@ typedef struct {
   /** Called also before an error. */
   void (*warning)(void* data, nk_warning_t warning, size_t offset, size_t length);
   /**
-   * On success only, in the order of the first groups of the names. The name is
-   * unescaped; the offset is of the name as written in its first group.
+   * On success only, in the order of the first groups of the names, with the
+   * unescaped name and its offset in its first group.
    */
   void (*named_capture)(
     void* data,
@@ -64,7 +64,7 @@ typedef struct {
 
 /** The result of `nk_prism_parse_regexp`. */
 typedef struct {
-  /** The first error found, which is not always the first in the pattern. */
+  /** Not always the first error in the pattern. */
   nk_error_t error;
   size_t error_offset;
   size_t error_length;

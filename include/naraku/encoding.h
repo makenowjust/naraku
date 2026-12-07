@@ -43,10 +43,7 @@ typedef struct {
    * Japanese mobile carriers; for the others, it maps the codes to Unicode.
    */
   const struct ink_charset* consistent_charset;
-  /**
-   * The case mapping of strings for a non-Unicode encoding whose compat charset
-   * follows Onigmo; `NULL` for the others, which map through Unicode.
-   */
+  /** For a non-Unicode encoding whose compat charset follows Onigmo; `NULL` for the others. */
   const struct ink_case_map_table* case_map_table;
 } nk_encoding_t;
 

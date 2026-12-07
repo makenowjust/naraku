@@ -33,7 +33,6 @@ typedef enum {
  * compiled; a matching may be given options of its own instead.
  */
 typedef struct {
-  /** Setting: `(**memo_table=...)`. */
   nk_memo_table_strategy_t memo_table;
 } nk_match_options_t;
 

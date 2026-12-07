@@ -30,24 +30,14 @@ extern "C" {
  * its switch at its head.
  */
 typedef struct {
-  /** Switch: `(*max_interval_bound=...)`. */
   uint32_t max_interval_bound;
-  /**
-   * The deepest nesting of groups and character classes; `(?i)` nests the rest
-   * of its group. Switch: `(*max_parse_depth=...)`.
-   */
+  /** Of groups and character classes; `(?i)` nests the rest of its group. */
   uint32_t max_parse_depth;
-  /** In bytes. Setting: `(**max_parse_arena_size=...)`. */
+  /** In bytes. */
   size_t max_parse_arena_size;
-  /**
-   * The most stack that parsing may use from the stack base of the options, in
-   * bytes. `SIZE_MAX` does not check it. Setting: `(**max_parse_stack_size=...)`.
-   */
+  /** In bytes from the stack base of the options; `SIZE_MAX` does not check it. */
   size_t max_parse_stack_size;
-  /**
-   * In bytes. A pattern whose NFA would be larger backtracks; with
-   * `(**no_backtrack)`, compiling it is an error. Setting: `(**max_nfa_size=...)`.
-   */
+  /** In bytes; a pattern whose NFA would be larger backtracks, or fails to compile with `(**no_backtrack)`. */
   size_t max_nfa_size;
 } nk_pattern_limits_t;
 
@@ -67,20 +57,13 @@ static inline nk_pattern_limits_t nk_pattern_limits_default(void) {
  * instead of an error. A pattern may lower a limit by its switch at its head.
  */
 typedef struct {
-  /** In bytes. `SIZE_MAX` does not check it. Setting: `(**max_match_stack_size=...)`. */
+  /** In bytes; `SIZE_MAX` does not check it. */
   size_t max_match_stack_size;
-  /**
-   * In bytes, with the tables of the absence operators. Exceeding it is an error
-   * or drops the oldest records, by `nk_memo_table_strategy_t`. `SIZE_MAX` does
-   * not check it. Setting: `(**max_memo_table_size=...)`.
-   */
+  /** In bytes, with the tables of the absence operators; `SIZE_MAX` does not check it. */
   size_t max_memo_table_size;
-  /**
-   * In bytes, for each DFA. Exceeding it drops the states, which is not an error.
-   * Setting: `(**max_dfa_cache_size=...)`.
-   */
+  /** In bytes for each DFA; exceeding it drops the states without an error. */
   size_t max_dfa_cache_size;
-  /** 0 for no timeout. Switch: `(*timeout=...)`, in seconds. */
+  /** 0 for no timeout; the switch `(*timeout=...)` is in seconds. */
   uint64_t match_timeout_ns;
 } nk_match_limits_t;
 

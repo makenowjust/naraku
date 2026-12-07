@@ -28,14 +28,12 @@ typedef struct {
   ink_arena_chunk_t* head;
   size_t size;
   size_t size_limit;
-  // `fresh_classes`: the classes whose first objects may have been put back
-  // after the innermost mark.
   ink_arena_free_t* free_lists[INK_ARENA_FREE_CLASSES];
   unsigned long long free_classes;
+  // The classes whose first objects may have been put back after the innermost mark.
   unsigned long long fresh_classes;
   size_t free_count;
-  // The number of the objects put back before the innermost mark; those allocated
-  // again after it (`borrowed`) are put back again when the arena is released to it.
+  // The number of the objects put back before the innermost mark; `borrowed` has those allocated again after it.
   size_t free_floor;
   ink_arena_borrowed_t* borrowed;
 } nk_arena_t;
