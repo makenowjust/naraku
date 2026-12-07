@@ -15,10 +15,14 @@
 # opcode in the low 8 bits of the first word, and its operands in the slots
 # `a` (the high 24 bits of the first word) and `b` (the second word). An
 # instruction of three operands has the third in the slot `c`, the first word
-# of a second unit after it, which does not run (its second word is 0). The
-# first operand whose kind is not one of `WIDE_KINDS` is in `a`, and the
-# others in `b` and `c` in turn (`Insn#slots`). A label is the index of the
-# first unit of an instruction.
+# of a second unit after it, which does not run (its second word is 0). An
+# instruction reads the slot `a` with a shift, and the others without one:
+# the only operand of an instruction is in `b`; of more, its label or its memo
+# location is in `a` (the first of them; without them, its first operand but
+# a level), so that the index that it reads each time it runs is in `b`, and
+# the others are in `b` and `c` in turn (`Insn#slots`). A label is the index
+# of the first unit of an instruction, so that a program has up to 2^24
+# units, and up to 2^24 - 1 memo locations (`INK_NO_MEMO` is 2^24 - 1).
 #
 # The matching keeps the current position, the registers (the captures, the
 # values of the repetitions), the stack of the choices to come back to, and
@@ -46,9 +50,13 @@ module EngineInsns
 
   MAX_OPERANDS = 3
 
-  # The kinds of the operands that may take 32 bits, which are not in the
-  # slot `a` of 24 bits.
-  WIDE_KINDS = %i[label level memo].freeze
+  # The kinds of the operands that are in the slot `a` of an instruction of
+  # more than one operand, before the others.
+  A_KINDS = %i[label memo].freeze
+
+  # The kind of the operands that may take 32 bits, which are not in the slot
+  # `a` of 24 bits.
+  WIDE_KIND = :level
 
   # `internal`: an instruction that the virtual machine puts after each
   # program, not one that a program has.
@@ -56,7 +64,7 @@ module EngineInsns
     # The slot of each operand (`:a`, `:b` or `:c`), in their order.
     def slots
       kinds = operands.values
-      a = kinds.index { !WIDE_KINDS.include?(it) }
+      a = kinds.index { A_KINDS.include?(it) } || kinds.index { it != WIDE_KIND } if kinds.size > 1
       rest = %i[b c].each
       kinds.each_index.map { it == a ? :a : rest.next }
     end

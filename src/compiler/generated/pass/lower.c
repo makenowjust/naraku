@@ -244,7 +244,7 @@ nk_error_t ink_lowering_init(
     return err;
   }
   // The units of the instructions emitted.
-  self->units = 0;
+  self->num_units = 0;
   // The operands of the instructions that are labels, fixed when the
   // blocks are placed, and the exits of the repetitions.
   err = ink_lowering_fixup_array_new(compiler, arena, &self->fixups);
@@ -671,8 +671,8 @@ ink_lowering_layout(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowering_t*
 static nk_error_t
 ink_lowering_emit_block(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowering_t* self, size_t block) {
   nk_error_t err;
-  INK_ASSERT(self->units != SIZE_MAX);
-  self->block_starts->items[block] = self->units;
+  INK_ASSERT(self->num_units != SIZE_MAX);
+  self->block_starts->items[block] = self->num_units;
   ink_ir_op_array_t* ops;
   err = ink_lowering_simplify(compiler, arena, self, block, &ops);
   if (err != NK_SUCCESS) {
@@ -870,7 +870,7 @@ static nk_error_t ink_lowering_emit_stubs(ink_compiler_t* compiler, nk_arena_t* 
     ink_usize_array_t* targets = stub.targets;
     size_t from = stub.from;
     ink_first_bytes_byte_set_array_t* rest = stub.rest;
-    err = ink_usize_array_push(compiler, arena, self->stub_starts, self->units);
+    err = ink_usize_array_push(compiler, arena, self->stub_starts, self->num_units);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -1288,8 +1288,8 @@ ink_lowering_emit_op(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowering_t
       }
       break;
     case INK_IR_OP_LOOK_END:
-      INK_ASSERT(self->units != SIZE_MAX);
-      self->look_ends->items[op.as.look_end.look] = self->units;
+      INK_ASSERT(self->num_units != SIZE_MAX);
+      self->look_ends->items[op.as.look_end.look] = self->num_units;
       INK_ASSERT(op.as.look_end.look <= UINT32_MAX);
       err = ink_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_LOOK_END, (uint32_t)op.as.look_end.look, 0, 0);
       if (err != NK_SUCCESS) {
@@ -1502,8 +1502,8 @@ static nk_error_t ink_lowering_emit_term(
       }
       break;
     case INK_IR_TERM_NEG_LOOK_END:
-      INK_ASSERT(self->units != SIZE_MAX);
-      self->look_ends->items[term.as.neg_look_end.look] = self->units;
+      INK_ASSERT(self->num_units != SIZE_MAX);
+      self->look_ends->items[term.as.neg_look_end.look] = self->num_units;
       INK_ASSERT(term.as.neg_look_end.look <= UINT32_MAX);
       err = ink_lowering_emit(
         compiler,
@@ -2461,8 +2461,8 @@ static nk_error_t ink_lowering_emit(
   if (err != NK_SUCCESS) {
     return err;
   }
-  INK_ASSERT(self->units <= SIZE_MAX - ink_lowering_units(op));
-  self->units += ink_lowering_units(op);
+  INK_ASSERT(self->num_units <= SIZE_MAX - ink_lowering_units(op));
+  self->num_units += ink_lowering_units(op);
   return NK_SUCCESS;
 }
 

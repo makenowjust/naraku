@@ -237,12 +237,14 @@
  * The operand `memo` of an instruction that is not a memo location
  * (`INK_NO_MEMO`).
  */
-#define INK_LOWERING_NO_MEMO UINT32_C(0xFFFFFFFF)
+#define INK_LOWERING_NO_MEMO UINT32_C(0xFFFFFF)
 
 /**
- * The most of each part of a program that its instructions refer to by
- * their indices, which are in 24 bits (the slot `a` of the operands,
- * tools/lib/engine_insns.rb).
+ * The most units of the instructions of a program, and of each part of
+ * it that its instructions refer to by their indices, which are in 24
+ * bits (the slot `a` of the operands, tools/lib/engine_insns.rb). A
+ * program has fewer memo locations, whose largest index is
+ * `Lowering::NO_MEMO`.
  */
 #define INK_PIPELINE_MAX_PARTS ((size_t)16777216)
 
@@ -3190,8 +3192,10 @@ typedef struct {
  * stage in C).
  */
 typedef struct {
-  // The instructions of the program (`Lowering#insns`).
+  // The instructions of the program (`Lowering#insns`), and their units
+  // of 8 bytes (`Lowering#num_units`).
   ink_lowering_insn_array_t* insns;
+  size_t num_units;
   // The tables of the IR that the program has, with the strings and the
   // sets that the lowering, the prefilter and the automata add to them:
   // the strings (`IR#strs`), the strings of the codes after the case
@@ -4226,6 +4230,8 @@ typedef struct {
   // The label of the exit of each repetition of the IR (0 for one not laid
   // out), where its instructions end it.
   ink_usize_array_t* repeat_exits;
+  // The units of 8 bytes of the instructions.
+  size_t num_units;
   bool optimize;
   uint64_t max_linear_keys;
   ink_usize_to_bool_map_t* memo_places;
@@ -4235,7 +4241,6 @@ typedef struct {
   size_t location;
   ink_usize_optional_array_t* look_ends;
   ink_lowering_fixup_array_t* fixups;
-  size_t units;
   ink_lowering_label_optional_array_t* exit_labels;
   ink_usize_optional_array_t* block_starts;
   ink_usize_array_t* stub_starts;
@@ -13476,10 +13481,11 @@ nk_error_t ink_pipeline_lower(
 
 /**
  * Raises `PROGRAM_TOO_LARGE` (the span is the whole pattern) if the
- * program lowered `lowered` has more than `MAX_PARTS` of the strings,
- * the strings of the codes after the case folding, the case foldings,
- * the sets, the lists of groups, the repetitions, the atomic groups, the
- * lookarounds or the absence operators.
+ * program lowered `lowered` has more than `MAX_PARTS` of the units of
+ * the instructions, the strings, the strings of the codes after the case
+ * folding, the case foldings, the sets, the lists of groups, the
+ * repetitions, the atomic groups, the lookarounds or the absence
+ * operators, or more than `MAX_PARTS - 1` memo locations.
  */
 nk_error_t ink_pipeline_check_parts(
   ink_compiler_t* compiler,

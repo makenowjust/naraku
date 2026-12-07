@@ -89,7 +89,7 @@ module Naraku
 
       # The operand `memo` of an instruction that is not a memo location
       # (`INK_NO_MEMO`).
-      NO_MEMO = 0xFFFF_FFFF #: u32
+      NO_MEMO = 0xFF_FFFF #: u32
 
       # The IR, with the strings and the sets that the lowering adds to it.
       attr_reader :ir #: IR
@@ -101,6 +101,9 @@ module Naraku
       # out), where its instructions end it.
       attr_reader :repeat_exits #: Array[usize]
 
+      # The units of 8 bytes of the instructions.
+      attr_reader :num_units #: usize
+
       # @rbs @optimize: bool
       # @rbs @max_linear_keys: u64
       # @rbs @memo_places: Hash[usize, bool]
@@ -110,7 +113,6 @@ module Naraku
       # @rbs @location: usize?
       # @rbs @look_ends: Array[usize?]
       # @rbs @fixups: Array[fixup]
-      # @rbs @units: usize
       # @rbs @exit_labels: Array[label?]
       # @rbs @block_starts: Array[usize?]
       # @rbs @stub_starts: Array[usize]
@@ -155,7 +157,7 @@ module Naraku
         @look_ends = Array.new(ir.num_looks, nil)
         @insns = []
         # The units of the instructions emitted.
-        @units = 0
+        @num_units = 0
         # The operands of the instructions that are labels, fixed when the
         # blocks are placed, and the exits of the repetitions.
         @fixups = []
@@ -356,7 +358,7 @@ module Naraku
       #
       #: (usize block) -> void
       def emit_block(block)
-        @block_starts[block] = @units
+        @block_starts[block] = @num_units
         ops = simplify(block)
         @location = @memo_places.key?(block) ? block : nil
         if @location
@@ -428,7 +430,7 @@ module Naraku
         i = 0 #: usize
         while i < @stubs.size
           block, targets, from, rest = @stubs[i]
-          @stub_starts << @units
+          @stub_starts << @num_units
           choose(targets, from, rest, block)
           emit(:jump, 0, 0, 0)
           label_operand(1, label(targets[from]))
@@ -477,7 +479,7 @@ module Naraku
         when IR::AtomicEnd then emit(:atomic_end, op.atomic, 0, 0)
         when IR::LookBegin then emit(:look_begin, op.look, 0, 0)
         when IR::LookEnd
-          @look_ends[op.look] = @units
+          @look_ends[op.look] = @num_units
           emit(:look_end, op.look, 0, 0)
         when IR::ShortestMatchFrom then emit(:shortest_match_from, op.shortest_match, 0, 0)
         when IR::BeforeShortestMatch then emit(:before_shortest_match, op.shortest_match, 0, 0)
@@ -529,7 +531,7 @@ module Naraku
           label_operand(2, label(term.after))
           jump(term.body, block)
         when IR::NegLookEnd
-          @look_ends[term.look] = @units
+          @look_ends[term.look] = @num_units
           emit(:neg_look_end, term.look, 0, 0)
         when IR::IfSet
           emit(:jump_if_set, term.group, 0, 0)
@@ -846,7 +848,7 @@ module Naraku
       #: (opcode op, u32 a, u32 b, u32 c) -> void
       def emit(op, a, b, c)
         @insns << [op, a, b, c]
-        @units += units(op)
+        @num_units += units(op)
       end
 
       # The units of 8 bytes of the instructions of `op`: two for those of

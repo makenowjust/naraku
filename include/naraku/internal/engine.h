@@ -664,8 +664,12 @@ typedef struct {
   const nk_match_options_t* match_options;
 } ink_program_desc_t;
 
-/** The operand `memo` of an instruction that is not a memo location. */
-#define INK_NO_MEMO UINT32_MAX
+/**
+ * The operand `memo` of an instruction that is not a memo location: the
+ * largest value of the slot `a`, so that a program has up to
+ * `INK_NO_MEMO` memo locations.
+ */
+#define INK_NO_MEMO INK_SLOT_A_MAX
 
 /** The most keys of the memo locations of a program, for each position. */
 #define INK_MEMO_MAX_KEYS UINT32_MAX

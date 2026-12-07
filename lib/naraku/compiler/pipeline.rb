@@ -56,8 +56,10 @@ module Naraku
       # and the passes are not in it, and are freed with the arena of the
       # stage in C).
       Lowered = Struct.new(
-        # The instructions of the program (`Lowering#insns`).
+        # The instructions of the program (`Lowering#insns`), and their units
+        # of 8 bytes (`Lowering#num_units`).
         :insns, #: Array[Lowering::insn]
+        :num_units, #: usize
         # The tables of the IR that the program has, with the strings and the
         # sets that the lowering, the prefilter and the automata add to them:
         # the strings (`IR#strs`), the strings of the codes after the case
@@ -98,9 +100,11 @@ module Naraku
         :absences #: Automaton::absences?
       )
 
-      # The most of each part of a program that its instructions refer to by
-      # their indices, which are in 24 bits (the slot `a` of the operands,
-      # tools/lib/engine_insns.rb).
+      # The most units of the instructions of a program, and of each part of
+      # it that its instructions refer to by their indices, which are in 24
+      # bits (the slot `a` of the operands, tools/lib/engine_insns.rb). A
+      # program has fewer memo locations, whose largest index is
+      # `Lowering::NO_MEMO`.
       MAX_PARTS = 1 << 24 #: usize
 
       module_function
@@ -167,22 +171,24 @@ module Naraku
         nfa = automaton.to_a
         absences = nil #: Automaton::absences?
         absences = automaton.absences if ir.num_shortest_matches.positive?
-        Lowered.new(lowering.insns, ir.strs, ir.fold_strs, ir.folds, ir.sets, ir.group_lists, ir.repeats,
+        Lowered.new(lowering.insns, lowering.num_units, ir.strs, ir.fold_strs, ir.folds, ir.sets, ir.group_lists, ir.repeats,
                     lowering.repeat_exits, ir.num_atomics, ir.num_looks, ir.num_shortest_matches, ir.num_captures, memo,
                     memo_backward, prefilter, nfa, automaton.too_large?, absences)
       end
 
       # Raises `PROGRAM_TOO_LARGE` (the span is the whole pattern) if the
-      # program lowered `lowered` has more than `MAX_PARTS` of the strings,
-      # the strings of the codes after the case folding, the case foldings,
-      # the sets, the lists of groups, the repetitions, the atomic groups, the
-      # lookarounds or the absence operators.
+      # program lowered `lowered` has more than `MAX_PARTS` of the units of
+      # the instructions, the strings, the strings of the codes after the case
+      # folding, the case foldings, the sets, the lists of groups, the
+      # repetitions, the atomic groups, the lookarounds or the absence
+      # operators, or more than `MAX_PARTS - 1` memo locations.
       #
       #: (Lowered lowered, Settings settings) -> void
       def check_parts(lowered, settings)
-        counts = [lowered.strs.size, lowered.fold_strs.size, lowered.folds.size, lowered.sets.size,
-                  lowered.group_lists.size, lowered.repeats.size, lowered.num_atomics, lowered.num_looks,
-                  lowered.num_shortest_matches] #: Array[usize]
+        locations, = lowered.memo
+        counts = [lowered.num_units, locations.size + 1, lowered.strs.size, lowered.fold_strs.size,
+                  lowered.folds.size, lowered.sets.size, lowered.group_lists.size, lowered.repeats.size,
+                  lowered.num_atomics, lowered.num_looks, lowered.num_shortest_matches] #: Array[usize]
         return unless counts.any? { it > MAX_PARTS }
 
         raise PatternError.new(C::ERR_PROGRAM_TOO_LARGE, 0, settings.pattern_length)

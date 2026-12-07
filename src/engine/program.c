@@ -467,8 +467,9 @@ static void set_prefilter_tables(ink_program_t* prog, uint8_t* entries) {
 // that one has as its operand (at most one for each location): `starts` has
 // a bit for each unit, and `memos` for each memo location, all 0 at first.
 static bool program_valid(const ink_program_t* prog, uint64_t* starts, uint64_t* memos) {
-  // The indices of the instructions after the program are 32-bit too.
-  if (prog->num_insns == 0 || prog->num_insns > UINT32_MAX - (NUM_BOTTOM_INSNS - 1)) {
+  // A label (in the slot `a` of some instructions) and a memo location (or
+  // `INK_NO_MEMO`) are in 24 bits.
+  if (prog->num_insns == 0 || prog->num_insns > (size_t)INK_SLOT_A_MAX + 1 || prog->num_memo_locations > INK_NO_MEMO) {
     return false;
   }
   for (size_t pc = 0; pc < prog->num_insns; pc += insn_infos[ink_insn_op(&prog->insns[pc])].units) {

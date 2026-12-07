@@ -290,6 +290,7 @@ nk_error_t ink_pipeline_lower(
   }
   *out_result = (ink_pipeline_lowered_t){
     .insns = lowering->insns,
+    .num_units = lowering->num_units,
     .strs = ir->strs,
     .fold_strs = ir->fold_strs,
     .folds = ir->folds,
@@ -320,8 +321,19 @@ nk_error_t ink_pipeline_check_parts(
   nk_error_t err;
   nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_lowering_memoization_t memoization = lowered.memo;
+  ink_lowering_memo_location_array_t* locations = memoization.locations;
   ink_usize_array_t* counts;
   err = ink_usize_array_new(compiler, scratch, &counts);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  err = ink_usize_array_push(compiler, scratch, counts, lowered.num_units);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  INK_ASSERT(locations->len <= SIZE_MAX - 1);
+  err = ink_usize_array_push(compiler, scratch, counts, locations->len + 1);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
