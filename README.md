@@ -14,8 +14,8 @@ It is aimed to be a successor to Oniguruma (鬼車) and Onigmo (鬼雲).
 
 ## Build
 
-```sh
-make build/libnaraku.a    # C99, no dependency on Ruby
+```console
+$ make build/libnaraku.a    # C99, no dependency on Ruby
 ```
 
 The development uses Rake (`bundle install` first, `rake -T` for the tasks).
@@ -24,22 +24,22 @@ The generated files are in the repository:
 the build needs neither Ruby nor the UCD.
 After a change to a generator (`rakelib/generators/`, `tools/lib/`):
 
-```sh
-bundle exec rake data       # once: the UCD and the mapping tables
-bundle exec rake generate
+```console
+$ bundle exec rake data       # once: the UCD and the mapping tables
+$ bundle exec rake generate
 ```
 
 ## Test
 
-```sh
-bundle exec rake data          # once
-bundle exec rake test          # all the tests below
-bundle exec rake test:c        # tests in C, without Ruby
-bundle exec rake test:ruby     # tests in Ruby, with the CRuby extension
-bundle exec rake test:kagura   # the spec's test cases on Kagura, a plain matcher in Ruby
-bundle exec rake test:kikyo    # Kikyo, and the translated compiler against its Ruby
-bundle exec rake test:tools    # the Rake tasks and the generators
-bundle exec rake test:builds   # the builds that a host may make
+```console
+$ bundle exec rake data          # once
+$ bundle exec rake test          # all the tests below
+$ bundle exec rake test:c        # tests in C, without Ruby
+$ bundle exec rake test:ruby     # tests in Ruby, with the CRuby extension
+$ bundle exec rake test:kagura   # the spec's test cases on Kagura, a plain matcher in Ruby
+$ bundle exec rake test:kikyo    # Kikyo, and the translated compiler against its Ruby
+$ bundle exec rake test:tools    # the Rake tasks and the generators
+$ bundle exec rake test:builds   # the builds that a host may make
 ```
 
 Options:
@@ -50,11 +50,11 @@ Options:
 
 ## Lint and verification
 
-```sh
-bundle exec rake lint          # RuboCop, clang-format 23, generated files
-bundle exec rake format
-bundle exec rake verify:cbmc   # prove the scheme API with CBMC
-bundle exec rake verify:fuzz   # fuzz with libFuzzer
+```console
+$ bundle exec rake lint          # RuboCop, clang-format 23, generated files
+$ bundle exec rake format
+$ bundle exec rake verify:cbmc   # prove the scheme API with CBMC
+$ bundle exec rake verify:fuzz   # fuzz with libFuzzer
 ```
 
 ## License
