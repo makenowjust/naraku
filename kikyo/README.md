@@ -162,7 +162,8 @@ Two types of the same name in C (a Data `Repeat` and a tuple `repeat` of
 ## Functions, errors and memory
 
 A method that may fail (it makes an Array, a Hash or a Set, adds to one,
-raises, or calls a method that may fail) is a function that returns
+raises, or calls a method that may fail), or that clears an Array, a Hash or a
+Set, is a function that returns
 `nk_error_t`, takes the compiler and the arena of the objects that it gives
 out first (see [Arenas](#arenas)), and gives its value through its last
 parameter:
@@ -291,6 +292,32 @@ it has 256 bytes at least). Under AddressSanitizer, the bytes that a release
 gives back, and the objects of the free lists, are poisoned, so that a read or
 a write of an object after its function returned, or after it was put back, is
 an error of ASan.
+
+`a.clear` of an Array, a Hash or a Set that a method no longer needs puts its
+items (its entries and its hash table) back into the arena that has them, and
+empties it (`ink_T_array_clear`); `nil` in place of the object would make its
+type `T?`. In Ruby, it is the `clear` of Ruby. Nothing else may have the
+object when it is cleared, which would still read it: Kikyo checks it from the
+classes of the objects (`kikyo/lib/kikyo/clears.rb`), and a `clear` that it
+cannot tell so is an error (not a `clear` that frees nothing, as the writer
+would take it to free them):
+
+- the object of a local: none of the classes of the local at the `clear`
+  escapes, is a part of another class, or is a class of another local there;
+- the object of an instance variable `@x`: its class is the part `x` of
+  `self` and of no other class, is no class of the parameters or the result,
+  nor of a local at the `clear`; each instance method of the class reaches it
+  only from `self` (by its summary: it gives it out from no other port); and
+  no method reads or writes the attribute `x` of an instance.
+
+The objects that the items of the object of a local have (the Arrays, the
+Strings, the Hashes and the Sets that they are, or that their tuples and
+Structs have) are cleared before it if nothing else may have them either:
+their class is a part of the class of the items alone, escapes not, is of no
+local at the `clear`, and has no constant. Those of an instance variable are
+not, as a caller of the method may have them in a local. An object that two
+items have is cleared once: its clear leaves it empty, and the object itself
+(the struct of its array) is not put back.
 
 The Ruby has nothing of the arenas: its objects are freed by the GC.
 
@@ -762,6 +789,7 @@ takes no block.
 | `h[k] = v`, `h[k] \|\|= v` (a Hash) | `ink_K_to_V_map_put`, and its index before (above) |
 | `s << v`, `s.add(v)`, `s.merge(a)` (a Set) | `ink_T_set_add`, of each element of `a` for `merge` |
 | `a.sort_by! { \|x\| key }`, `a.sort_by!(&:name)` | `ink_T_array_sort` (`ink_compiler_sort`), with the function of the block (below) |
+| `a.clear`, `@a.clear` (an Array, a Hash or a Set of a local or an instance variable) | `ink_T_array_clear` (`ink_T_set_clear`, `ink_K_to_V_map_clear`), after those of the objects that its items have (see [Arenas](#arenas)) |
 | `raise PatternError.new(code, offset, length)` | `return ink_compiler_error(...)` |
 | `raise C::Error.from_code(code)` | `return code;` |
 | `a, b = C.f(...)` (the results of a call of the C API; `_` for one that is not kept) | the call, with the locals as its outputs (see [The C API](#the-c-api)) |

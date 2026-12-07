@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'c_code'
+require_relative 'escapes'
 require_relative 'ir'
 
 module Kikyo
@@ -13,7 +14,9 @@ module Kikyo
   # The entries of a Hash or a Set are in an array, in the order in which
   # they were added, and the slots of a hash table hold their indices
   # (`ink_compiler_table_find` and `ink_compiler_table_add` of
-  # src/compiler/runtime.c, which take the functions of the keys).
+  # src/compiler/runtime.c, which take the functions of the keys). It also
+  # writes the functions of `clear` of the Arrays, the Hashes and the Sets
+  # that the functions clear (`Escapes::Clears.types`).
   class CTables
     include CCode
 
@@ -46,6 +49,7 @@ module Kikyo
       end
       uniqs.each { array_uniq(out, it) }
       included.each { array_include(out, it) }
+      Escapes::Clears.types(@functions).each { it.is_a?(Types::Array) ? array_clear(out, it) : table_clear(out, it) }
     end
 
     private
@@ -208,6 +212,32 @@ module Kikyo
         out.line("*out_table = (#{type.c}*)table;")
         out.line("**out_table = (#{type.c}){NULL, 0, 0, {NULL, 0}};")
         out.line('return NK_SUCCESS;')
+      end
+      out.line('}')
+    end
+
+    def array_clear(out, type)
+      out.line
+      out.doc(['Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.'])
+      params = [text('ink_compiler_t* compiler'), text("#{type.c}* array")]
+      out.function_head('static inline void', Call.new(array_fn(type, :clear), params), ' {')
+      out.indented do
+        call_line(out, '', 'ink_compiler_put_back', ['compiler', 'array->items', "array->cap * sizeof(#{Types.c_value(type.elem)})"])
+        out.line("*array = (#{type.c}){NULL, 0, 0};")
+      end
+      out.line('}')
+    end
+
+    def table_clear(out, type)
+      out.line
+      out.doc(["Empties `table` (`#{type.is_a?(Types::Map) ? 'hash' : 'set'}.clear`): its entries and its hash table are put " \
+               'back into the arena of `compiler` that has them.'])
+      params = [text('ink_compiler_t* compiler'), text("#{type.c}* table")]
+      out.function_head('static inline void', Call.new(array_fn(type, :clear), params), ' {')
+      out.indented do
+        call_line(out, '', 'ink_compiler_put_back', ['compiler', 'table->entries', "table->cap * sizeof(#{type.entry_c})"])
+        call_line(out, '', 'ink_compiler_put_back', ['compiler', 'table->slots.items', 'table->slots.len * sizeof(size_t)'])
+        out.line("*table = (#{type.c}){NULL, 0, 0, {NULL, 0}};")
       end
       out.line('}')
     end

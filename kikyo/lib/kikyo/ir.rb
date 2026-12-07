@@ -328,6 +328,11 @@ module Kikyo
     Push = Data.define(:array, :value, :node)
     # `array.pop` whose value is not used: the last element is taken out.
     Drop = Data.define(:array, :node)
+    # `target.clear` of an Array, a Hash or a Set of a local or an instance
+    # variable (`target`, a `LocalRef` or a `FieldRef`): its items (or entries)
+    # are put back into the arena, with the objects that its items have that
+    # nothing else has (`Escapes#clear_contents`).
+    Clear = Data.define(:target, :node)
     # `map[key] = value`.
     MapPut = Data.define(:map, :key, :value, :node)
     # `set << item`, `set.add(item)`.

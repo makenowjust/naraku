@@ -2,6 +2,7 @@
 
 require_relative 'ir'
 require_relative 'types'
+require_relative 'clears'
 
 module Kikyo
   # The objects of the arena that each function may give out, and so the
@@ -32,18 +33,27 @@ module Kikyo
   # grows there the arrays that it reaches from them: the caller passes its
   # `arena` if one of those classes escapes in the caller, and its `scratch`
   # otherwise.
+  #
+  # `clear` of an Array, a Hash or a Set puts its items back into the arena
+  # (kikyo/README.md, "Arenas"): the object must be one that nothing else may
+  # have when it is cleared (`Clears`), and the objects that its items have
+  # are put back with them if nothing else may have them either
+  # (`clear_contents`).
   class Escapes
     # A class of objects: its root (`find`) has the classes of their parts
     # (`parts`, by their keys), whether they may be reachable after the
-    # function returns (`escapes`), and whether the function, or one that it
-    # calls, may allocate one of them or grow one in its `arena` (`dirty`).
+    # function returns (`escapes`), whether the function, or one that it
+    # calls, may allocate one of them or grow one in its `arena` (`dirty`),
+    # and whether one of them may be a constant (`constant`, a static array of
+    # C).
     class Node
-      attr_accessor :parent, :escapes, :dirty
+      attr_accessor :parent, :escapes, :dirty, :constant
       attr_reader :parts
 
-      def initialize(dirty: false)
+      def initialize(dirty: false, constant: false)
         @parts = {}
         @dirty = dirty
+        @constant = constant
       end
 
       def find
@@ -62,7 +72,8 @@ module Kikyo
     Summary = Data.define(:parts, :dirty, :self_port, :params, :result)
 
     # The analyses of `functions` (`IR::Function`), by their methods (each
-    # after those of the methods that it calls).
+    # after those of the methods that it calls), with the checks of their
+    # `clear`s.
     def self.of(functions)
       by_decl = functions.to_h { [it.decl, it] }.compare_by_identity
       analyses = {}.compare_by_identity
@@ -73,6 +84,7 @@ module Kikyo
         analyses[function.decl] = new(function, analyses)
       end
       functions.each { visit.call(it) }
+      Clears.new(functions, analyses).check
       analyses
     end
 
@@ -89,9 +101,10 @@ module Kikyo
       callees
     end
 
-    attr_reader :summary
+    attr_reader :summary, :function
 
     def initialize(function, analyses)
+      @function = function
       @analyses = analyses
       # The classes of each place that allocates, grows an array, a Hash or a
       # Set, or calls a function that may allocate in its `arena`: the place
@@ -106,13 +119,15 @@ module Kikyo
       @stages = false
       decl = function.decl
       @self = decl.instance? ? Node.new : nil
-      ports = function.params.map { Types.arena?(it.type) ? Node.new : nil }
+      @ports = function.params.map { Types.arena?(it.type) ? Node.new : nil }
       @results = []
       @env = {}.compare_by_identity
-      function.params.zip(ports) { |local, node| bind(local, [node]) if node }
+      # Each `clear` with the locals at it, each time that it is read.
+      @clears = []
+      function.params.zip(@ports) { |local, node| bind(local, [node]) if node }
       run(function.body)
-      [@self, *ports, *@results].compact.each { escape(it) }
-      @summary = summarize(ports)
+      [@self, *@ports, *@results].compact.each { escape(it) }
+      @summary = summarize(@ports)
       @scratch = @places.each_key.any? { arena_of(it) == 'scratch' }
     end
 
@@ -134,6 +149,55 @@ module Kikyo
     # Whether an object of the local `local` may escape.
     def escapes?(local) = @bound.fetch(local, []).any? { it.find.escapes }
 
+    # The `clear`s of the function: each with the classes of its object and
+    # the locals at it (each time that it is read).
+    attr_reader :clears
+
+    # The class of `self`, or nil.
+    def self_node = @self&.find
+
+    # The classes of the parameters, `self` and the result.
+    def port_nodes = [@self, *@ports, *@results].compact.map(&:find).uniq
+
+    # The classes that have each class, by their roots: the classes (roots)
+    # and the keys of the parts that are it.
+    def owners
+      @owners ||= begin
+        owners = Hash.new { |h, k| h[k] = [] }.compare_by_identity
+        seen = {}.compare_by_identity
+        stack = [@self, *@ports, *@results, *@bound.values.flatten, *@made.values.flat_map(&:values),
+                 *@places.values.flatten].compact
+        until stack.empty?
+          node = stack.pop.find
+          next if seen[node]
+
+          seen[node] = true
+          node.parts.each do |key, part|
+            child = part.find
+            owners[child] << [node, key] unless owners[child].any? { |o, k| o.equal?(node) && k == key }
+            stack << child
+          end
+        end
+        owners
+      end
+    end
+
+    # The objects that the `clear` `ir` puts back with the items of its
+    # object, as `Clears` found them: `Content`s.
+    def clear_contents(ir) = (@contents || {}).fetch(ir, [])
+
+    # The objects that a `clear` puts back that its object has: those of the
+    # part `key` (`:items`, `:keys`, `:values`) of its items, or of their field
+    # `field` (of a tuple or a Struct), of `type` (an Array, a String, a Hash
+    # or a Set, or one of them or `nil`), with those that they have
+    # (`contents`).
+    Content = Data.define(:key, :field, :type, :contents)
+
+    # Keeps the objects that the `clear` `ir` puts back with its items.
+    def put_contents(ir, contents)
+      (@contents ||= {}.compare_by_identity)[ir] = contents
+    end
+
     private
 
     # Classes.
@@ -148,6 +212,7 @@ module Kikyo
       right.parent = left
       left.escapes ||= right.escapes
       left.dirty ||= right.dirty
+      left.constant ||= right.constant
       right.parts.each do |key, part|
         left = left.find
         left.parts[key] = left.parts.key?(key) ? unify(left.parts[key], part) : part
@@ -298,6 +363,7 @@ module Kikyo
         place(ir, set)
         store(set, :items, part(value(ir.array), :items))
       when IR::Drop then value(ir.array)
+      when IR::Clear then @clears << [ir, value(ir.target), @env.dup]
       when IR::SortInPlace then block(ir.block, ir.array)
       when IR::Perform then value(ir.call)
       when IR::Stage
@@ -499,7 +565,10 @@ module Kikyo
         ir.results.each { allocate_all(ir, nodes, it) }
         ir.results.any? { Types.arena?(it) } ? nodes : []
       # A constant String is a static array of C.
-      when IR::ConstRef then [made(ir, dirty: false)]
+      when IR::ConstRef
+        node = made(ir, dirty: false)
+        node.constant = true
+        [node]
       when IR::NilLit then []
       # The copy has the parts of the struct (taken as the same classes).
       when IR::With

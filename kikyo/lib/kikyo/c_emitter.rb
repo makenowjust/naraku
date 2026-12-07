@@ -182,6 +182,7 @@ module Kikyo
       when IR::Drop
         array = nonempty(ir.array).flat
         @out.line("#{array}->len--;")
+      when IR::Clear then clear_object(value(ir.target).flat, ir.target.type, @escapes[@function.decl].clear_contents(ir))
       when IR::MapPut
         map = value(ir.map)
         key = value(ir.key)

@@ -443,6 +443,7 @@ module Kikyo
     def call_statement(node)
       return [raise_statement(node)] if node.name == :raise && node.receiver.nil?
       return [sort_in_place(node)] if node.name == :sort_by! && node.receiver
+      return [clear_statement(node)] if node.name == :clear && node.receiver
       return [loop_statement(node)] if node.block
 
       if node.name == :[]= && node.receiver
@@ -511,6 +512,21 @@ module Kikyo
       raise error(node, "sort_by! of #{array.type}") unless array.type.is_a?(Types::Array)
 
       IR::SortInPlace.new(array, sort_block(node, array.type.elem), node)
+    end
+
+    # `target.clear` of an Array, a Hash or a Set of a local or an instance
+    # variable.
+    def clear_statement(node)
+      raise error(node, 'clear takes no arguments') if node.arguments || node.block
+      raise error(node, '&. is out of the subset') if node.safe_navigation?
+
+      target = expression(node.receiver)
+      raise error(node, "clear of #{target.type}") unless [Types::Array, Types::Map, Types::Set].any? { target.type.is_a?(it) }
+      unless target.is_a?(IR::LocalRef) || target.is_a?(IR::FieldRef)
+        raise error(node, 'clear of an expression (the subset clears a local or an instance variable)')
+      end
+
+      IR::Clear.new(target, node)
     end
 
     def raise_statement(node)
