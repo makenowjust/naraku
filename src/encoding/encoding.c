@@ -1698,6 +1698,11 @@ static nk_error_t fold_classes_cache_entry(
   return NK_SUCCESS;
 }
 
+// The classes given for no class. At file scope: a static variable of
+// `nk_encoding_fold_classes_cached` would have a symbol named as the data of
+// an encoding (`nk_encoding_*`).
+static const uint32_t no_fold_classes[1] = {0};
+
 nk_error_t nk_encoding_fold_classes_cached(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
@@ -1706,7 +1711,6 @@ nk_error_t nk_encoding_fold_classes_cached(
   const uint32_t** out_classes,
   size_t* out_len
 ) {
-  static const uint32_t no_classes[1] = {0};
   if (!nk_case_fold_valid(case_fold)) {
     return NK_ERR_INVALID_CASE_FOLD;
   }
@@ -1715,7 +1719,7 @@ nk_error_t nk_encoding_fold_classes_cached(
   if (err != NK_SUCCESS) {
     return err;
   }
-  *out_classes = entry->classes != NULL ? entry->classes : no_classes;
+  *out_classes = entry->classes != NULL ? entry->classes : no_fold_classes;
   *out_len = entry->classes_len;
   return NK_SUCCESS;
 }
