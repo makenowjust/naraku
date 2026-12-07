@@ -6,13 +6,9 @@ require 'open3'
 require_relative '../generated_files'
 
 module Generators
-  # The generator of the documentation of the C API from the headers, as the
-  # compiler reads them: the declarations are found in the syntax tree that
-  # clang dumps and written as the text of the header in their ranges, with the
-  # documentation comments that clang attaches to them; the macros are the ones
-  # that the preprocessor keeps, written as their definitions in the header.
-  # Nothing is written as clang prints it, so the output does not depend on the
-  # version of clang.
+  # The documentation of the C API from the headers, as the compiler reads them.
+  # Nothing is written as clang prints it, so that the output does not depend on
+  # the version of clang.
   module ApiDoc
     NOTICE = GeneratedFiles.notice(__FILE__)
     INCLUDE_DIR = File.join(GeneratedFiles::ROOT, 'include')
@@ -20,7 +16,7 @@ module Generators
 
     module_function
 
-    # `fields` are `[name, value, text]`: the value of an enumerator, and the documentation.
+    # `fields` are `[name, value, text]`.
     Entry = Struct.new(:kind, :name, :code, :doc, :fields, :offset, keyword_init: true)
 
     # The ones of include/ first: naraku/prism_encodings.h is a part of
@@ -41,7 +37,6 @@ module Generators
       out
     end
 
-    # The text of a documentation comment without its marks.
     def comment_text(raw)
       lines = raw.sub(%r{\A/\*\*<?}, '').sub(%r{\*/\z}, '').lines.map(&:rstrip)
       lines = lines.map { it.sub(%r{\A\s*///\s?}, '').sub(/\A\s*\*( |\z)/, '').sub(/\A\s+\z/, '') }
@@ -67,7 +62,6 @@ module Generators
       range && comment_text(source[range])
     end
 
-    # The location of a node in the file it is expanded in.
     def location(node)
       loc = node['loc'] || {}
       loc = loc['expansionLoc'] || loc
@@ -101,8 +95,6 @@ module Generators
       own ? comment_text(source[range]) : nil
     end
 
-    # The offset of a location in the file it is expanded in, and the offset of
-    # the end of its token.
     def offset_of(loc) = (loc['expansionLoc'] || loc)['offset']
 
     def token_end_of(loc)
@@ -110,13 +102,11 @@ module Generators
       loc['offset'] + loc['tokLen']
     end
 
-    # Without comments, trailing spaces and empty lines.
     def code_text(source, from, to)
       text = source[from...to].gsub(%r{/\*.*?\*/}m, '').gsub(%r{//[^\n]*}, '')
       text.lines.map(&:rstrip).reject(&:empty?).join("\n").force_encoding(Encoding::UTF_8)
     end
 
-    # A function without its body.
     def declaration_text(node, source)
       from = offset_of(node.dig('range', 'begin'))
       body = (node['inner'] || []).find { it['kind'] == 'CompoundStmt' }
@@ -129,7 +119,7 @@ module Generators
         token_end_of(inner.dig('range', 'end')) <= token_end_of(outer.dig('range', 'end'))
     end
 
-    # The value of an enumerator written in the source.
+    # `nil` when the enumerator has no value written.
     def constant_value(node)
       return Integer(node['value']) if node['kind'] == 'ConstantExpr'
 

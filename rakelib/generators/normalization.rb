@@ -5,9 +5,8 @@ require_relative '../../tools/lib/unicode/normalization'
 require_relative '../../tools/lib/unicode/trie'
 
 module Generators
-  # The generator of the tables of the Unicode normalization forms. The Hangul
-  # syllables are decomposed and composed by the formulas of the Unicode
-  # Standard (3.12), and are not in the records.
+  # The Hangul syllables are decomposed and composed by the formulas of the
+  # Unicode Standard (3.12), and are not in the records.
   class NormalizationTables
     NOTICE = GeneratedFiles.notice(__FILE__)
 
@@ -94,7 +93,6 @@ module Generators
       raise 'too many records for the table of the offsets' if @data.size > 0xFFFF
     end
 
-    # The bounds of the expansion.
     def build_factors
       # A primary composite is not longer than its two characters in any scheme,
       # so the decomposition bounds the composed forms too.
@@ -159,17 +157,12 @@ module Generators
     end
 
     def write_tables(out)
-      out.puts '// The records: NORMALIZATION_DATA[offset] and NORMALIZATION_DATA[offset + 1]'
-      out.puts '// are the header of a record (`normalization_record` gives the offset of a'
-      out.puts '// code point, 0 for none), and the code points of its decompositions follow'
-      out.puts '// it as 16-bit units (a code point out of the BMP as a pair of surrogates).'
-      out.puts '// The first word of the header has the length of the full canonical'
-      out.puts '// decomposition (bits 0..2), the length of the full compatibility'
-      out.puts '// decomposition when it differs from the canonical one (bits 3..7; 0 when it'
-      out.puts '// is the same), and the number of the primary composites that start with the'
-      out.puts '// code point (bits 8..15); the second word is the index of the first of them'
-      out.puts '// in NORMALIZATION_COMPOSITIONS. The lengths are in code points, and a code'
-      out.puts '// point without a canonical decomposition has the length 0.'
+      out.puts '// The records: a header of two words, then the code points of the'
+      out.puts '// decompositions as 16-bit units. The first word has the lengths in code points'
+      out.puts '// of the full canonical decomposition (bits 0..2) and of the full compatibility'
+      out.puts '// one when it differs (bits 3..7, else 0), and the number of the primary'
+      out.puts '// composites that start with the code point (bits 8..15); the second word is'
+      out.puts '// the index of the first of them in NORMALIZATION_COMPOSITIONS.'
       out.puts "static const uint16_t NORMALIZATION_DATA[#{@data.size}] = {"
       @data.each_slice(12) { |slice| out.puts "  #{slice.map { format('0x%X', it) }.join(', ')}," }
       out.puts '};'

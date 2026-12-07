@@ -3,7 +3,7 @@
 require_relative '../../kikyo/lib/kikyo'
 
 module Generators
-  # The C of the parts of the compiler that Kikyo translates. Kikyo reads `files` together.
+  # Kikyo reads `files` together.
   module CompilerC
     module_function
 
@@ -11,8 +11,7 @@ module Generators
       out.puts Kikyo::CHeader.new(*translate(files), path:)
     end
 
-    # With `line_directives`, the functions have `#line` directives back to the
-    # Ruby, for a debugger.
+    # `line_directives` adds `#line` directives back to the Ruby, for a debugger.
     def source(out, files, header, path, line_directives)
       emitter = Kikyo::CEmitter.new(*translate(files), header: header.delete_prefix('include/'), line_directives:)
       out.puts emitter.source(path)

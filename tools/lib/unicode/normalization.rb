@@ -4,12 +4,9 @@ require 'digest'
 
 module Unicode
   # The data of the Unicode normalization forms (UAX #15). The Hangul
-  # syllables are decomposed and composed by the formulas of the Unicode
-  # Standard (3.12), not by data.
-  #
-  # The values derived from the data are checked against the properties that
-  # the UCD gives, so that a change of the data that breaks an assumption of
-  # the tables stops the generator.
+  # syllables are by the formulas of the Unicode Standard (3.12), not by data.
+  # The values derived from the data are checked against the UCD, so that a
+  # change that breaks an assumption of the tables stops the generator.
   class Normalization
     HANGUL_S_BASE = 0xAC00
     HANGUL_L_BASE = 0x1100
@@ -35,7 +32,7 @@ module Unicode
 
     FILES = %w[UnicodeData.txt CompositionExclusions.txt DerivedNormalizationProps.txt].freeze
 
-    # Shared by its users, none of which changes it.
+    # Its users must not change it.
     def self.shared(version)
       @shared ||= {}
       @shared[version] ||= new(version)

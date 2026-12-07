@@ -2,11 +2,9 @@
 
 require 'json'
 
-# Traditional Chinese: Big5, CP950, Big5-HKSCS, CP951, Big5-UAO and EUC-TW.
-#
-# Big5 uses CP950.TXT: Ruby's Big5 converter is glibc's BIG5, which follows
-# Microsoft's CP950. Big5-HKSCS (HKSCS-2016) and Big5-UAO (2.50) follow the
-# current editions, newer than Ruby's converters.
+# Traditional Chinese. Big5 uses CP950.TXT, as Ruby's Big5 converter is
+# glibc's BIG5, which follows Microsoft's CP950. Big5-HKSCS and Big5-UAO follow
+# the current editions, newer than Ruby's converters.
 module CompatRules
   module_function
 
@@ -16,7 +14,6 @@ module CompatRules
   # them at 0xA1.
   def big5_double_codes(first_lead) = [*first_lead..0xFE].product(BIG5_TRAILS).map { |l, t| (l << 8) | t }
 
-  # Microsoft's mapping of the user-defined areas of CP950 to the private use area.
   def cp950_user_defined_area
     table = {}
     [[0xFA..0xFE, 0xE000], [0x8E..0xA0, 0xE311], [0x81..0x8D, 0xEEB8]].each do |leads, base|
@@ -51,7 +48,7 @@ module CompatRules
     Charset.new(name:, encoding: 'CP950', codes:, unicode:, place: {})
   end
 
-  # The characters of HKSCS with a Big5 code in the HKSCS-2016 open data: code => code point.
+  # The characters with a Big5 code in the HKSCS-2016 open data.
   def hkscs_big5(edition: nil)
     path = File.join(MAPPINGS_DIR, 'hkscs', 'HKSCS2016.json')
     JSON.parse(File.read(path, encoding: 'bom|utf-8')).filter_map do |entry|
@@ -90,7 +87,6 @@ module CompatRules
                 unconverted:)
   end
 
-  # The code points of Unicode 3.0 (ISO/IEC 10646-1:2000).
   def unicode_3_0_code_points
     path = File.join(__dir__, '..', '..', '..', 'data', 'unicode', UNICODE_VERSION, 'ucd', 'DerivedAge.txt')
     File.foreach(path).each_with_object(Set.new) do |line, set|
@@ -132,7 +128,7 @@ module CompatRules
   CNS11643_TABLES = %w[CNS2UNICODE_Unicode_BMP.txt CNS2UNICODE_Unicode_2.txt CNS2UNICODE_Unicode_3.txt
                        CNS2UNICODE_Unicode_15.txt].freeze
 
-  # Returns [plane, code in the plane (0x2121..0x7E7E), code point] of each entry.
+  # [plane, code in the plane (0x2121..0x7E7E), code point]
   def read_cns11643
     CNS11643_TABLES.flat_map do |file|
       File.foreach(File.join(MAPPINGS_DIR, 'cns11643', file)).map do |line|
@@ -143,10 +139,8 @@ module CompatRules
     end
   end
 
-  # The four-byte form.
   def euc_tw_code(plane, code) = 0x8E000000 | ((0xA0 + plane) << 16) | code | 0x8080
 
-  # The ideographs.
   def cns11643_with_radical
     File.foreach(File.join(MAPPINGS_DIR, 'cns11643', 'CNS_radical.txt')).to_set do |line|
       plane, code = line.split("\t").first.split('-')
@@ -154,7 +148,6 @@ module CompatRules
     end
   end
 
-  # The direct properties of a character of CNS 11643 not in Unicode yet.
   def cns11643_direct_props(plane, code, with_radical)
     if plane == 1 && (code >> 8).between?(0x2B, 0x30) then 'han-component'
     elsif with_radical.include?([plane, code]) then 'han-ideograph'

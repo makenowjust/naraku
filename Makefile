@@ -1,13 +1,10 @@
 # The build of Naraku without Ruby.
 include config.mk
 
-# Source and artifact files.
-# The generated sources are not formatted.
 GENERATED_SOURCES := $(wildcard src/*/generated/*.c src/*/*/generated/*.c src/*/generated/*/*.c src/*/generated/*/*/*.c)
 FORMAT_FILES := $(HEADERS) $(filter-out $(GENERATED_SOURCES),$(SOURCES)) $(wildcard ext/*/*.h ext/*/*.c test/c/*.h test/c/*.c test/builds/*/*.h test/builds/*/*.c verify/fuzz/*.h verify/fuzz/*.c verify/fuzz/targets/*.c)
 STATIC_OBJECTS := $(subst src/,build/static/,$(SOURCES:.c=.o))
 
-# The sources that prism compiles: with all the encodings, and with only those of prism's minimal build.
 include prism_sources.mk
 
 PRISM_OBJECTS := $(patsubst src/%.c,build/static/%.o,$(NARAKU_PRISM_BUILD_SOURCES))
@@ -27,14 +24,6 @@ build/static/%.o: src/%.c Makefile config.mk $(HEADERS) $(GENERATED_HEADERS)
 	$(Q) $(MAKEDIRS) $(@D)
 	$(Q) $(CC) $(DEBUG_FLAGS) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
 
-# The tests in C, without Ruby. Each configuration builds in its own directory:
-#
-#   make test-c
-#   make test-c TEST_C_CONFIG=asan
-#   make test-c TEST_C_CONFIG=filc CC=<fil-c>/build/bin/clang
-#
-# TEST_C_ARGS is passed to the runner (test/c/test_main.c).
-#
 # The internal assertions are on, also in $(TEST_C_DIR)/libnaraku.a, which the
 # CRuby extension of the tests in Ruby links.
 TEST_C_CONFIG ?= plain

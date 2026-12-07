@@ -1,14 +1,9 @@
 # frozen_string_literal: true
 
-# The source of truth of the compat charsets, the default charsets of the
-# non-Unicode encodings, which keep the behavior of Onigmo.
-#
-# - Correct data: the UCD and the mapping tables in `data/mappings/`, taken
-#   from their original sources, not from Ruby.
-# - Alignments: where the original tables and Ruby's converters disagree,
-#   Naraku follows Ruby's converter, unless the converter is wrong.
-# - Quirks: the behaviors of Onigmo that differ from the correct data and are
-#   kept for compatibility. Onigmo's bugs are fixed, not kept as quirks.
+# The source of truth of the compat charsets, which keep the behavior of
+# Onigmo. The data come from the UCD and the original mapping tables, not from
+# Ruby. An alignment follows Ruby's converter where it disagrees with a table
+# and is not wrong; a quirk keeps a behavior of Onigmo that is not a bug.
 
 require_relative 'unicode/char_prop_catalog'
 require_relative 'unicode/case_map'
@@ -20,22 +15,14 @@ module CompatRules
   DOWNLOADED_MAPPINGS_DIR = File.join(MAPPINGS_DIR, 'downloaded')
   UNICODE_VERSION = Unicode::VERSION
 
-  # A quirk and its effects:
-  # - `props` changes `members`, the codes of each property, in the order of
-  #   definition, the ones with `last` after the others;
-  # - `folds` and `case_maps` return the ones kept;
-  # - `ascii_only_case_map`: the case mapping of strings changes only ASCII.
+  # `props` changes `members`, the codes of each property, the quirks with
+  # `last` after the others; `folds` and `case_maps` return the ones kept.
   Quirk = Struct.new(:id, :charsets, :rule, :meaning, :source, :props, :folds, :case_maps, :ascii_only_case_map, :last,
                      keyword_init: true)
 
-  # Changes one code of a charset from the code point of the original table to
-  # the one of Ruby's converter.
   Alignment = Struct.new(:id, :charset, :code, :from, :to, :reason, :source, keyword_init: true)
 
-  # The reasons why Ruby's converter does not convert a valid code: the
-  # standard or the vendor's table defines a character there that the
-  # converter lacks, or it is a user-defined code that the converter does not
-  # map to the private use area.
+  # The reasons why Ruby's converter does not convert a valid code.
   NOT_IN_RUBY_CONVERTER = 'character-not-in-ruby-converter'
   USER_DEFINED_CODE = 'user-defined-code'
 
@@ -43,30 +30,20 @@ module CompatRules
   # rubocop:disable Style/MutableConstant
   QUIRKS = []
   CONVERTER_ALIGNMENTS = []
-  # name => [extra properties, block that returns the `Charset`]
   CHARSETS = {}
   # rubocop:enable Style/MutableConstant
 
-  # The properties of the compat charsets: [constant name, name of `\p{...}`].
   POSIX_PROPS = [
     %w[ALPHA Alpha], %w[BLANK Blank], %w[CNTRL Cntrl], %w[DIGIT Digit], %w[GRAPH Graph], %w[LOWER Lower],
     %w[PRINT Print], %w[XPOSIXPUNCT XPosixPunct], %w[SPACE Space], %w[UPPER Upper], %w[XDIGIT XDigit],
     %w[WORD Word], %w[ALNUM Alnum], %w[ASCII ASCII], %w[PUNCT Punct]
   ].freeze
 
-  # The characters of a charset. `codes` are all the valid codes, sorted;
-  # `unicode` maps the mapped ones; `place` is :ascii, :kana, or [row, cell] of
-  # JIS X 0208. `sequences` are the codes mapped to a sequence of characters:
-  # not in `unicode`, and without case.
-  #
-  # The consistent charsets only:
-  # - `linear`: the area mapped by a formula per range; its codes are not in
-  #   `codes` and `unicode`.
-  # - `direct_props`: the codes not in Unicode yet whose properties are given
-  #   directly.
-  # - `slots`: the areas in the order that encoding a character chooses among
-  #   its codes. The case mapping stays in the slot of the original code; the
-  #   codes out of every slot are one more slot.
+  # `codes` are sorted. `place` is :ascii, :kana, or [row, cell] of JIS X 0208.
+  # `sequences` are not in `unicode`, and without case. In a consistent
+  # charset, the codes of `linear` are not in `codes` and `unicode`, and
+  # `slots` are the areas in the order that encoding a character chooses among
+  # its codes; the case mapping stays in the slot of the original code.
   Charset = Struct.new(:name, :encoding, :codes, :unicode, :place, :sequences, :unconverted, :linear, :direct_props, :slots,
                        keyword_init: true) do
     def initialize(**) = super(sequences: {}, unconverted: {}, direct_props: {}, slots: [], **)
@@ -75,12 +52,10 @@ module CompatRules
   # `ranges` is a sorted array of disjoint `[first, last]`.
   Prop = Struct.new(:constant_name, :name, :ranges, keyword_init: true)
 
-  # A case folding of regular expressions.
   Fold = Struct.new(:code, :to, :full_only, keyword_init: true)
 
   Table = Struct.new(:encoding, :props, :folds, keyword_init: true)
 
-  # A case mapping of strings: `op` maps `code` to `to` with `option`.
   CaseMap = Struct.new(:op, :option, :code, :to, keyword_init: true)
 
   # Separate from the case folding of regular expressions, as in Onigmo.
@@ -89,15 +64,13 @@ module CompatRules
   CASE_MAP_OPS = %w[upcase downcase capitalize swapcase fold].freeze
   CASE_MAP_OPTIONS = %w[none ascii turkic].freeze
 
-  # The types of the case mapping of Unicode (`Unicode::CaseMap`) of the ops.
   CASE_MAP_TYPES = {
     'upcase' => :upper, 'downcase' => :lower, 'capitalize' => :title, 'swapcase' => :swap, 'fold' => :fold
   }.freeze
 
   module_function
 
-  # The block takes the name and returns its `Charset`. `props` are the
-  # properties besides the POSIX ones.
+  # `props` are the properties besides the POSIX ones.
   def define_charset(*names, props: [], &block)
     names.each do |name|
       raise ArgumentError, "the charset #{name} is defined twice" if CHARSETS.key?(name)
@@ -108,12 +81,10 @@ module CompatRules
 
   def quirk(**) = QUIRKS << Quirk.new(charsets: [], **)
 
-  # Adds `names` to the charsets of the quirk `id`.
   def quirk_charsets(id, names) = QUIRKS.find { it.id == id }.charsets.concat(names)
 
   def alignment(**) = CONVERTER_ALIGNMENTS << Alignment.new(**)
 
-  # Reads a table of x0213.org: `[code, [code points]]`, without the reserved codes.
   def read_x0213(file)
     File.foreach(File.join(MAPPINGS_DIR, file)).filter_map do |line|
       next if line.start_with?('#')
@@ -157,7 +128,6 @@ module CompatRules
 
   def alignments_for(name) = CONVERTER_ALIGNMENTS.select { it.charset == name }
 
-  # An alignment whose `from` and `to` are arrays is of a code mapped to a sequence.
   def align(name, unicode, sequences = {})
     alignments_for(name).each do |a|
       table = a.from.is_a?(Array) ? sequences : unicode
@@ -168,8 +138,7 @@ module CompatRules
     end
   end
 
-  # Returns `[table, case_map_table]`. The tests give `quirks` to check that
-  # every quirk has an effect. The result is cached; its users do not change it.
+  # The result is cached, so its users must not change it.
   def build(name, unicode_version, quirks: nil)
     @built ||= {}
     @built[[name, unicode_version, quirks]] ||= build_uncached(name, unicode_version, quirks)
@@ -205,8 +174,8 @@ module CompatRules
     [table, case_maps]
   end
 
-  # Returns the ranges of `members` (a subset of `codes`). Codes that are not
-  # valid characters are "don't care", so a range may span them.
+  # Codes that are not valid characters are "don't care", so a range may span
+  # them.
   def ranges_of(codes, members)
     ranges = []
     current = nil
@@ -222,8 +191,6 @@ module CompatRules
     ranges
   end
 
-  # The case folding of Unicode restricted to the charset: a folding is used
-  # only when all its codes are in the charset.
   def build_folds(cs, case_map, code_of)
     folds = []
     cs.codes.each do |code|
@@ -236,9 +203,8 @@ module CompatRules
     folds
   end
 
-  # The case mapping of Unicode without contexts, as Ruby does it, restricted
-  # to the charset. A Turkic mapping out of the charset falls back to the
-  # ordinary one, and a full mapping to the simple one.
+  # Without contexts, as Ruby does. A Turkic mapping out of the charset falls
+  # back to the ordinary one, and a full mapping to the simple one.
   def build_case_maps(cs, case_map, code_of, ascii_only)
     maps = []
     cs.codes.each do |code|
@@ -275,9 +241,8 @@ module CompatRules
     restrict(to, code, u, code_of)
   end
 
-  # Returns the codes of `to` (the mapping of `code`, whose Unicode code point
-  # is `u`) in the charset, or nil if some is not in it. A code that maps to
-  # itself stays itself, also when another code has the same Unicode code point.
+  # Nil if a code is not in the charset. A code that maps to itself stays
+  # itself, also when another code has the same Unicode code point.
   def restrict(to, code, u, code_of)
     return [code] if to == [u]
 

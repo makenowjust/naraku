@@ -2,7 +2,6 @@
 
 # Korean: EUC-KR and CP949.
 module CompatRules
-  # The bytes of a double-byte character of EUC-KR.
   EUC_KR_BYTES = (0xA1..0xFE).to_a.freeze
   EUC_KR_DOUBLE_CODES = EUC_KR_BYTES.product(EUC_KR_BYTES).map { |l, t| (l << 8) | t }.freeze
   # Unified Hangul Code.
@@ -10,17 +9,16 @@ module CompatRules
     [*0x81..0xFE].product([*0x41..0x5A, *0x61..0x7A, *0x81..0xFE]).map { |l, t| (l << 8) | t }.freeze
 
   define_charset('euc_kr') do |name|
-    # The EUC code is the KS X 1001 code with 0x8080.
     unicode = {}
     (0x00..0x7F).each { unicode[it] = it }
     read_mapping('KSX1001.TXT', 2).each { |ksc, u| unicode[ksc | 0x8080] = u }
     align(name, unicode)
-    # KS X 1001:2002 added the postal code mark (U+327E) at 0xA2E8. The older
-    # KSX1001.TXT and Ruby's converter lack it. CP949 does not have it.
+    # KS X 1001:2002 added the postal code mark at 0xA2E8, which the older
+    # KSX1001.TXT, Ruby's converter and CP949 lack.
     raise 'KSX1001.TXT maps 0xA2E8' if unicode.key?(0xA2E8)
 
     unicode[0xA2E8] = 0x327E
-    # Every double-byte code of the EUC-KR structure is a valid character, mapped or not.
+    # Every double-byte code is a valid character, mapped or not.
     codes = (unicode.keys + EUC_KR_DOUBLE_CODES).uniq.sort
     Charset.new(name:, encoding: 'EUC-KR', codes:, unicode:, place: {})
   end
@@ -29,7 +27,7 @@ module CompatRules
     # The single byte 0x80 is a valid character without a Unicode mapping, as in Onigmo.
     unicode = read_mapping('CP949.TXT', 2).to_h
     align(name, unicode)
-    # Every code of the CP949 structure is a valid character, mapped or not.
+    # Every code of the structure is a valid character, mapped or not.
     codes = (unicode.keys + [0x80] + CP949_DOUBLE_CODES).uniq.sort
     Charset.new(name:, encoding: 'CP949', codes:, unicode:, place: {})
   end

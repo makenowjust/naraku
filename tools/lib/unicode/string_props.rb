@@ -2,11 +2,8 @@
 
 module Unicode
   # The properties of strings of emoji (UTS #18, 2.7 Full Properties; UTS #51,
-  # ED-20 to ED-25 and ED-27).
-  #
-  # The type field of the data files is the name of the property; the short
-  # name of each property is its long name, as the header of
-  # emoji-sequences.txt says.
+  # ED-20 to ED-25 and ED-27). The short name of each property is its long
+  # name, as the header of emoji-sequences.txt says.
   module StringProps
     # In the order of their numbers (`NK_STRING_PROP_*`).
     PARTS = {
@@ -54,9 +51,8 @@ module Unicode
     end
     private_class_method :parse
 
-    # The strings of each part in the codes of the consistent charset `cs`: every
-    # string of codes that maps to a string of the part (a character may have
-    # several codes), and each code mapped to a string of the part.
+    # Every string of codes that maps to a string of the part, as a character
+    # may have several codes, and each code mapped to a string of the part.
     def self.charset_strings(cs, strings, linear_code_of: nil)
       codes_of = Hash.new { |h, u| h[u] = [] }
       cs.unicode.each { |code, u| codes_of[u] << code }

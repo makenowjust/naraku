@@ -5,9 +5,7 @@ require_relative 'range_set'
 
 module Unicode
   # The boundaries of the extended grapheme clusters (UAX #29) as a minimal
-  # deterministic automaton over the classes of the characters. A class is a
-  # combination of the values that the rules look at. The state after `sot`
-  # is the state 0.
+  # DFA over the classes of the characters. The state after `sot` is 0.
   class GraphemeRules
     GCB_VALUES = %w[Other CR LF Control Extend ZWJ Regional_Indicator Prepend SpacingMark L V T LV LVT].freeze
     INCB_VALUES = %w[None Consonant Extend Linker].freeze
@@ -30,10 +28,6 @@ module Unicode
     def class_index(code) = @class_of.fetch(code, @default_class)
 
     private
-
-    # ------------------------------------------------------------------------
-    # Classes
-    # ------------------------------------------------------------------------
 
     def load_classes(version)
       gcb = UCD.load_grapheme_cluster_breaks(version)
@@ -65,7 +59,7 @@ module Unicode
         @class_of[code] = index[c] ||= (@classes << c).size - 1
       end
       @default_class = 0
-      # Order the classes by their first appearance, for a stable output.
+      # For a stable output.
       order = [0, *@class_of.sort.map(&:last)].uniq
       remap = order.each_with_index.to_h
       @classes = order.map { @classes[it] }
@@ -73,10 +67,6 @@ module Unicode
     end
 
     def classes_where(&) = @classes.each_index.select { yield @classes[it] }.to_set
-
-    # ------------------------------------------------------------------------
-    # The rules
-    # ------------------------------------------------------------------------
 
     # Regular expressions over the indexes of the classes and SOT.
     def set(symbols) = [:set, symbols.to_set]
@@ -113,10 +103,6 @@ module Unicode
         ['GB999', any, true, all],
       ]
     end
-
-    # ------------------------------------------------------------------------
-    # The automaton
-    # ------------------------------------------------------------------------
 
     # Thompson's construction; a nil symbol set is an empty move.
     def new_state = (@edges << []).size - 1

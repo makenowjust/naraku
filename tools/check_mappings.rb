@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
-# Checks the mappings of the compat charsets against Ruby's converters. The
-# converters stay in Ruby outside Naraku, so this is the only comparison with
-# Ruby; it does not use the features Naraku replaces.
+# Checks the mappings of the compat charsets against Ruby's converters, which
+# stay in Ruby outside Naraku.
 #
 # Usage: ruby tools/check_mappings.rb VERSION
 
@@ -24,33 +23,33 @@ ENCODINGS = {
   'sjis_docomo' => 'SJIS-DoCoMo',
   'sjis_kddi' => 'SJIS-KDDI',
   'sjis_softbank' => 'SJIS-SoftBank',
-  # The emoji of the carriers' UTF-8 (their other codes are the code points themselves).
+  # Only the emoji: the other codes are the code points themselves.
   'utf8_docomo' => 'UTF8-DoCoMo',
   'utf8_kddi' => 'UTF8-KDDI',
   'utf8_softbank' => 'UTF8-SoftBank',
-  # ---- Korean (EUC-KR, CP949)
+  # ---- Korean
   'euc_kr' => 'EUC-KR',
   'cp949' => 'CP949',
 
-  # ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030)
+  # ---- Simplified Chinese
   'gb2312' => 'GB2312',
   'gb12345' => 'GB12345',
   'gbk' => 'GBK',
   'gb18030' => 'GB18030',
   'gb18030_2005' => 'GB18030',
 
-  # ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW)
+  # ---- Traditional Chinese
   'big5' => 'Big5',
   'cp950' => 'CP950',
   'big5_hkscs' => 'Big5-HKSCS',
   'cp951' => 'CP951',
   'big5_uao' => 'Big5-UAO',
 
-  # ---- Special (MacJapanese, Emacs-Mule)
+  # ---- Special
   'stateless_iso_2022_jp' => 'stateless-ISO-2022-JP',
   'stateless_iso_2022_jp_kddi' => 'stateless-ISO-2022-JP-KDDI',
 
-  # ---- Single-byte (the remaining single-byte encodings)
+  # ---- Single-byte
 
   'iso_8859_2' => 'ISO-8859-2',
   'iso_8859_3' => 'ISO-8859-3',
@@ -107,7 +106,7 @@ ENCODINGS = {
 }.freeze
 
 def bytes_of(code, encoding)
-  if encoding.start_with?('UTF8-') then [code].pack('U').b # the carriers' UTF-8
+  if encoding.start_with?('UTF8-') then [code].pack('U').b
   elsif code < 0x100 then [code].pack('C')
   elsif code < 0x10000 then [code].pack('n')
   elsif code < 0x1000000 then [code >> 16, code & 0xFFFF].pack('Cn')
@@ -121,7 +120,6 @@ rescue Encoding::UndefinedConversionError, Encoding::InvalidByteSequenceError
   nil
 end
 
-# The reasons of the differences to fix on Ruby's side.
 CARRIER_EMOJI_FINAL = "Ruby's emoji table predates the final mapping of EmojiSources.txt"
 EUC_KR_POSTAL_CODE_MARK = "Ruby's converter lacks the postal code mark of KS X 1001:2002"
 GB18030_2022_PUA = "GB 18030-2022 maps it out of the private use area (Ruby's converter: GB 18030-2000)"
@@ -131,8 +129,7 @@ BIG5_UAO_250 = "Big5-UAO 2.50 changed the mapping (Ruby's converter: 2.41)"
 KDDI_EMOJI_ROW = "an emoji row of KDDI (Ruby's table puts an NEC-selected IBM extension there)"
 MAC_CURRENT_APPLE_TABLE = "Apple's current table (Ruby's converter: an older version of it)"
 
-# The differences where Ruby's converter is wrong: encoding => {code =>
-# [Naraku's mapping, Ruby's mapping, the reason]}. They do not fail the check.
+# The differences where Ruby's converter is wrong, which do not fail the check.
 RUBY_SIDE_FIXES = {
   'SJIS-DoCoMo' => { 0xF9A7 => [[0x2757], [0x2762], CARRIER_EMOJI_FINAL] },
   'SJIS-KDDI' => { 0xF65A => [[0x2757], [0x2762], CARRIER_EMOJI_FINAL],
@@ -142,16 +139,15 @@ RUBY_SIDE_FIXES = {
                        0xF061 => [[0x2757], [0x2762], CARRIER_EMOJI_FINAL],
                        0xFBB0 => [[0x1F1EC, 0x1F1E7], [0x1F1FA, 0x1F1F0], CARRIER_EMOJI_FINAL],
                        0xF6E9 => [[0x1F1EC, 0x1F1E7], [0x1F1FA, 0x1F1F0], CARRIER_EMOJI_FINAL] },
-  # The same emoji in the carriers' UTF-8.
   'UTF8-DoCoMo' => { 0xE702 => [[0x2757], [0x2762], CARRIER_EMOJI_FINAL] },
   'UTF8-KDDI' => { 0xE482 => [[0x2757], [0x2762], CARRIER_EMOJI_FINAL],
                    0xEB10 => [[0x1F1EC, 0x1F1E7], [0x1F1FA, 0x1F1F0], CARRIER_EMOJI_FINAL] },
   'UTF8-SoftBank' => { 0xE021 => [[0x2757], [0x2762], CARRIER_EMOJI_FINAL],
                        0xE510 => [[0x1F1EC, 0x1F1E7], [0x1F1FA, 0x1F1F0], CARRIER_EMOJI_FINAL] },
-  # ---- Korean (EUC-KR, CP949)
+  # ---- Korean
   'EUC-KR' => { 0xA2E8 => [[0x327E], nil, EUC_KR_POSTAL_CODE_MARK] },
 
-  # ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030)
+  # ---- Simplified Chinese
   'GB18030' => {
     0xA6D9 => [[0xFE10], [0xE78D], GB18030_2022_PUA],
     0xA6DA => [[0xFE12], [0xE78E], GB18030_2022_PUA],
@@ -175,13 +171,13 @@ RUBY_SIDE_FIXES = {
     0x8135F437 => [[0xE7C7], [0x1E3F], GB18030_2005_SWAP],
   },
 
-  # ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW)
+  # ---- Traditional Chinese
   'Big5-HKSCS' => { 0x8FA8 => [[0x270F0], [0x2F9B2], HKSCS_2016],
                     0x91B5 => [[0x2A3ED], [0x3D1D], HKSCS_2016],
                     0x9D73 => [[0x9FD0], [0x4CA4], HKSCS_2016] },
   'Big5-UAO' => (0..9).to_h { [0x9841 + it, [[0x2776 + it], [0x278A + it], BIG5_UAO_250]] },
 
-  # ---- Special (MacJapanese, Emacs-Mule)
+  # ---- Special
   # Ruby's table puts NEC-selected IBM extensions into the cells of the emoji
   # row 91 without an emoji, where KDDI's table has no character.
   'stateless-ISO-2022-JP-KDDI' => {
@@ -192,7 +188,7 @@ RUBY_SIDE_FIXES = {
         0x92FBFE => 0x91DA }.transform_values { [nil, [it], KDDI_EMOJI_ROW] },
   },
 
-  # ---- Single-byte (the remaining single-byte encodings)
+  # ---- Single-byte
 
   'macCroatian' => {
     0xBD => [[0x03A9], [0x2126], MAC_CURRENT_APPLE_TABLE],

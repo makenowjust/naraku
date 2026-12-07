@@ -9,7 +9,7 @@ module CompatRules
     %w[SCRIPT_HIRAGANA Hiragana], %w[SCRIPT_KATAKANA Katakana], %w[SCRIPT_HAN Han]
   ].freeze
 
-  # The rows of JIS X 0208 (or :ascii, :kana, or [row, cell]) of each JIS property.
+  # The rows of JIS X 0208, or the places, of each JIS property.
   JIS_ROWS = {
     'SCRIPT_HIRAGANA' => [4],
     'SCRIPT_KATAKANA' => [5, :kana],
@@ -24,20 +24,18 @@ module CompatRules
     'SCRIPT_HAN' => [*89..92, *115..119],
   }.freeze
 
-  # Han of JIS X 0212 in EUC-JP: rows 16..77 up to 77-83, mapped or not.
+  # Rows 16..77 up to 77-83, mapped or not.
   JIS_X0212_CODES = {
     'SCRIPT_HAN' => 0x8FB0A1..0x8FEDF3,
   }.freeze
 
-  # The multibyte codes of the EUC-JP structure.
   EUC_JP_TRAIL = (0xA1..0xFE).to_a.freeze
   EUC_JP_CODES = (EUC_JP_TRAIL.map { 0x8E00 | it } + EUC_JP_TRAIL.product(EUC_JP_TRAIL).map { |a, b| (a << 8) | b } +
                   EUC_JP_TRAIL.product(EUC_JP_TRAIL).map { |a, b| 0x8F0000 | (a << 8) | b }).freeze
   SHIFT_JIS_DOUBLE_CODES =
     [*0x81..0x9F, *0xE0..0xFC].product([*0x40..0x7E, *0x80..0xFC]).map { |l, t| (l << 8) | t }.freeze
 
-  # The areas of Windows-31J as Ruby's conversion tables divide them. They are
-  # the slots of its charset: the case mapping stays in the slot of the code.
+  # The areas of Windows-31J as Ruby's conversion tables divide them.
   CP932_AREAS = {
     'JIS X 0208' => [0x8140..0x84FC, 0x889F..0xEAFC],
     'NEC special characters' => [0x8740..0x879E],
@@ -46,12 +44,9 @@ module CompatRules
     'IBM extensions' => [0xFA40..0xFCFC],
   }.freeze
 
-  # The slots of CP932 in the order that encoding chooses among the codes of a
-  # character.
   def cp932_slots(*names) = names.map { [it, CP932_AREAS.fetch(it)] }
 
-  # The row and the cell of a double-byte Shift_JIS code. The codes from
-  # 0xF040 get rows beyond 94.
+  # The codes from 0xF040 get rows beyond 94.
   def sjis_row_cell(code)
     lead = code >> 8
     trail = code & 0xFF
@@ -65,8 +60,6 @@ module CompatRules
     place == :ascii || (place.is_a?(Array) && place[0].is_a?(Integer) && place[0] <= 84)
   end
 
-  # Restricts the six JIS properties to the rows of JIS X 0208, and Han of
-  # JIS X 0212 and of the extensions of Windows-31J.
   def jis_script_properties(cs, members)
     JIS_ROWS.each do |const, places|
       places += JIS_CP932_ROWS.fetch(const, []) if cs.name == 'windows_31j'
@@ -101,7 +94,7 @@ module CompatRules
       place[sjis] = [(jis >> 8) - 0x20, (jis & 0xFF) - 0x20]
     end
     align(name, unicode)
-    # Every double-byte code of the Shift_JIS structure is a valid character, mapped or not.
+    # Every double-byte code is a valid character, mapped or not.
     double = [*0x81..0x9F, *0xE0..0xFC].product([*0x40..0x7E, *0x80..0xFC]).map { |lead, trail| (lead << 8) | trail }
     codes = (unicode.keys + double).uniq.sort
     Charset.new(name:, encoding: 'Shift_JIS', codes:, unicode:, place:)
@@ -124,7 +117,6 @@ module CompatRules
       unicode[(lead << 8) | trail] = 0xE000 + index
     end
     align(name, unicode)
-    # Every double-byte code of the Shift_JIS structure is a valid character, mapped or not.
     SHIFT_JIS_DOUBLE_CODES.each { place[it] ||= sjis_row_cell(it) }
     codes = (unicode.keys + SHIFT_JIS_DOUBLE_CODES).uniq.sort
     # The order of Ruby's converter from UTF-8 (enc/trans/japanese_sjis.trans).
@@ -140,7 +132,7 @@ module CompatRules
   define_charset('utf8_docomo', 'utf8_kddi', 'utf8_softbank') { |name| utf8_carrier_charset(name) }
 
   define_charset('eucjp_ms') do |name|
-    # eucJP-ms of TOG/JVC CDE/Motif Technical WG.
+    # By TOG/JVC CDE/Motif Technical WG.
     unicode = {}
     (0x00..0x7F).each { unicode[it] = it }
     %w[eucJP-0201A eucJP-0208M eucJP-0212M eucJP-13th eucJP-udc eucJP-ibmext].each do |table|
@@ -156,8 +148,7 @@ module CompatRules
   end
 
   define_charset('cp51932') do |name|
-    # CP51932: the characters of Windows-31J in the rows 1..94 (CP932.TXT),
-    # in the EUC form, and the katakana after SS2.
+    # The characters of Windows-31J in the rows 1..94, in the EUC form.
     unicode = {}
     (0x00..0x7F).each { unicode[it] = it }
     read_mapping('CP932.TXT', 2).each do |code, u|

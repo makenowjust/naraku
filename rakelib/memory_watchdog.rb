@@ -3,21 +3,11 @@
 require 'fileutils'
 require 'shellwords'
 
-# Runs the processes of the tests under a limit of their memory, so that a
-# runaway test is stopped before it takes the memory of the machine. When a
-# process passes the limit, all the process groups watched are killed.
-#
-# The limit is of each process, not of a group: the workers that run the tests
-# side by side take memory each, while a runaway is one process.
-#
-# The memory counts what the system has compressed or swapped out. On macOS
-# it is the physical footprint: the resident memory does not count the
-# compressed memory, and macOS compresses most of a runaway. A limit of the
-# address space would not do: macOS does not enforce it, and AddressSanitizer
-# reserves terabytes of address space.
-#
-# The default limit is some times what a process of the tests with
-# AddressSanitizer takes, and few enough to leave the machine usable.
+# When a process of the tests passes the limit, all the process groups watched
+# are killed. The limit is of each process, as a runaway is one process. On
+# macOS the memory is the physical footprint, as the resident memory does not
+# count the compressed memory; a limit of the address space would not do, as
+# AddressSanitizer reserves terabytes of it.
 class MemoryWatchdog
   VARIABLE = 'MEMORY_LIMIT'
   DEFAULT_LIMIT = '8G'
@@ -82,7 +72,6 @@ class MemoryWatchdog
       @proc_dir = proc_dir
     end
 
-    # The memory of the processes of the groups: pid => [pgid, bytes].
     def sample(pgids)
       Dir.children(@proc_dir).each_with_object({}) do |name, memory|
         next unless name.match?(/\A\d+\z/)
@@ -133,8 +122,7 @@ class MemoryWatchdog
     pid
   end
 
-  # Waits for the processes spawned since the last wait, while it watches their
-  # memory. The processes left in a group after its process ends are killed too.
+  # The processes left in a group after its process ends are killed too.
   def wait
     pids = @waiting.dup
     @waiting.clear

@@ -164,10 +164,6 @@ module Generators
       end
     end
 
-    # -------------------------------------------------------------------------
-    # The encodings for prism
-    # -------------------------------------------------------------------------
-
     def prism_header(out)
       out.puts "// #{NOTICE}"
       out.puts

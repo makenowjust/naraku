@@ -6,8 +6,6 @@ require_relative '../../tools/lib/unicode/case_map'
 require_relative '../../tools/lib/unicode/trie'
 
 module Generators
-  # The generators of the tables of the case mapping and the case folding of
-  # the Unicode charset.
   module CaseMapTables
     NOTICE = GeneratedFiles.notice(__FILE__)
 
@@ -159,8 +157,6 @@ module Generators
       out.puts '};'
       out.puts '#undef SL'
 
-      # The items are found through the three-stage table of `case_info`.
-
       unfold_index_count_shift = fold_items.size.bit_length
       out.puts "#define UNICODE_UNFOLD_INDEX_COUNT_SHIFT #{unfold_index_count_shift}"
       out.puts '#define UNICODE_UNFOLD_INDEX_COUNT_MASK ((1 << UNICODE_UNFOLD_INDEX_COUNT_SHIFT) - 1)'
@@ -202,7 +198,7 @@ module Generators
       out.puts '// The reverse of the 1-code foldings: the index in UNICODE_UNFOLD_INDICES + 1, or 0.'
       trie.emit(out, 'UNICODE_UNFOLD1', 'unicode_unfold1_index')
 
-      # The reverse of the 2- and 3-code foldings: few, so sorted arrays for binary search.
+      # Few, so sorted arrays for binary search.
       [2, 3].each do |to_codes_len|
         items = unfold_indices.fetch(to_codes_len, []).sort_by(&:first)
         fields = Array.new(to_codes_len) { "code#{it + 1}" }
@@ -217,9 +213,8 @@ module Generators
       end
     end
 
-    # The conditions of SpecialCasing.txt are those of the Unicode Standard, 3.13,
-    # Table 3-17. These bits of the classes are INK_CASE_INFO_UNFOLD2_HEAD,
-    # INK_CASE_INFO_UNFOLD3_HEAD and INK_CASE_INFO_CONDITIONAL.
+    # INK_CASE_INFO_UNFOLD2_HEAD, INK_CASE_INFO_UNFOLD3_HEAD and
+    # INK_CASE_INFO_CONDITIONAL (the Unicode Standard, 3.13, Table 3-17).
     UNFOLD2_HEAD = 32
     UNFOLD3_HEAD = 64
     CONDITIONAL = 128
@@ -233,9 +228,7 @@ module Generators
     LANGUAGES = { nil => 'NONE', 'lt' => 'LITHUANIAN', 'tr' => 'TURKIC', 'az' => 'TURKIC' }.freeze
 
     # A code other than ASCII without conditional mappings, whose case mappings
-    # are itself or one other code, maps by the distance to it. Returns the index
-    # of the distance of each such code (1..127 for a lowercase code, 129..255
-    # for an uppercase one) and the distances by the index.
+    # are itself or one other code, maps by the distance to it.
     def simple_case_deltas(case_map, classes)
       index = { lower: {}, upper: {} }
       simple = {}
@@ -274,12 +267,8 @@ module Generators
       out.puts
 
       info_list = infos.keys
-      out.puts '// The information of the codes: the item (0, a fold item i as i + 1, or a'
-      out.puts '// case map item j as 0x8000 | (j + 1)), the classes (INK_CASE_CONTEXT_*) and'
-      out.puts '// the simple mapping (INK_UNICODE_CASE_SIMPLE_DELTAS), the third stage of a'
-      out.puts '// three-stage table (INK_UNICODE_CASE_INFO_STAGE1 and'
-      out.puts '// INK_UNICODE_CASE_INFO_STAGE2). Shared with src/encoding/encoding.c through'
-      out.puts "// #{File.basename(generated_source('src/encoding', 'case_info_unicode.h'))}."
+      out.puts '// The third stage of a three-stage table: the item (0, a fold item i as i + 1,'
+      out.puts '// or a case map item j as 0x8000 | (j + 1)), the classes and the simple mapping.'
       out.puts 'const struct ink_unicode_case_info INK_UNICODE_CASE_INFOS[] = {'
       trie.stage3.each { |index| out.printf("  {0x%04X, %d, %d},\n", *info_list[index]) }
       out.puts '};'
@@ -291,7 +280,7 @@ module Generators
       out.puts
     end
 
-    # The information of the codes: `[trie, infos, classes, deltas]`.
+    # Returns `[trie, infos, classes, deltas]`.
     def case_info(version, case_map)
       core_props, = Unicode::UCD.load_core_props(version)
       props = Unicode::UCD.load_props(version)
@@ -304,7 +293,6 @@ module Generators
         'CC_CCC_ABOVE' => ccc.fetch('230'),
       }
 
-      # Split the code space at every boundary, and give each piece its classes.
       bounds = [0, 0x110000]
       sets.each_value { |set| set.each_range { |r| bounds << r.begin << (r.end + 1) } }
       bounds = bounds.uniq.sort

@@ -13,22 +13,18 @@ require_relative 'tools/lib/unicode/version'
 UNICODE_VERSION = Unicode::VERSION
 UNICODE_OLDER_VERSIONS = Unicode::OLDER_VERSIONS
 
-# The mappings of the compat charsets are checked against the converters of
-# this Ruby, run by CONVERTER_RUBY.
 CONVERTER_RUBY_VERSION = '4.0.10'
 
 # Another major version of clang-format formats some of the C files differently.
 CLANG_FORMAT_MAJOR_VERSION = 23
 
-# The Ruby code that loads the test files in `dir`.
 def test_loader(dir) = "Dir.glob(#{"#{dir}/**/*_test.rb".inspect}).sort.each { require File.expand_path(it) }"
 
 ASSERTIONS_FLAG = '-DNARAKU_ASSERTIONS'
 TEST_LIBRARY = 'build/test-c/plain/libnaraku.a'
 
-# Runs the CRuby tests in `dir` in JOBS processes, printing the output of each
-# after all have ended. Not through /bin/sh: macOS drops the DYLD_* variables
-# when running a protected binary such as /bin/sh.
+# Not through /bin/sh: macOS drops the DYLD_* variables when running a protected
+# binary such as /bin/sh.
 def run_cruby_tests(ext_dir, env = {}, dir: 'test/ruby', libs: [])
   command = [RbConfig.ruby, "-I#{ext_dir}", '-Ilib', *libs.map { "-I#{it}" }, '-e', test_loader(dir), '--',
              *Shellwords.split(ENV.fetch('TESTOPTS', ''))]
@@ -57,14 +53,12 @@ def run_cruby_tests(ext_dir, env = {}, dir: 'test/ruby', libs: [])
   end
 end
 
-# Runs the tests in `dir` that do not load Naraku, in one process, under the memory watchdog.
+# For the tests that do not load Naraku.
 def run_ruby_tests(dir)
   command = [RbConfig.ruby, '-e', test_loader(dir), '--', *Shellwords.split(ENV.fetch('TESTOPTS', ''))]
   with_memory_watchdog { |watchdog| run_watched(watchdog, {}, *command, label: "the tests of #{dir}") }
 end
 
-# When a process of the tests takes more than MEMORY_LIMIT, the watchdog kills
-# the tests, and the task fails with its report.
 def with_memory_watchdog
   watchdog = MemoryWatchdog.new
   yield watchdog
@@ -72,7 +66,6 @@ def with_memory_watchdog
   puts report if report
 end
 
-# Runs a command as `sh` does, but not through /bin/sh, under the memory watchdog.
 def run_watched(watchdog, env, *command, **)
   rake_output_message Shellwords.join(command)
   watchdog.spawn(env, *command, **)
@@ -82,8 +75,8 @@ def run_watched(watchdog, env, *command, **)
   raise "Command failed with status (#{status&.exitstatus}): [#{Shellwords.join(command)}]" unless status&.success?
 end
 
-# Preloads the ASan runtime into a Ruby built without ASan: that of clang on
-# macOS, and on Linux that of the compiler of Ruby, which builds the extension.
+# For a Ruby built without ASan. On Linux, the runtime of the compiler of Ruby,
+# which builds the extension.
 def asan_preload_env
   if RUBY_PLATFORM.include?('darwin')
     variable = 'DYLD_INSERT_LIBRARIES'
@@ -214,8 +207,6 @@ task :build do
 end
 
 namespace :build do
-  # The library of the tests in C has the internal assertions; build/libnaraku.a
-  # does not.
   desc 'Build the CRuby extension (ext/naraku), the entry point of the tests in Ruby, with the assertions'
   task :ext do
     sh "make #{TEST_LIBRARY}"
@@ -264,7 +255,6 @@ namespace :test do
     end
   end
 
-  # Kagura is not a part of Naraku.
   desc 'Run the tests of Kagura, the reference implementation (kagura/test), with the CRuby extension'
   task kagura: 'build:ext' do
     run_cruby_tests('build/ext', dir: 'kagura/test', libs: ['kagura/lib'])

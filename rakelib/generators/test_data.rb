@@ -5,18 +5,14 @@ require 'digest'
 require_relative '../generated_files'
 
 module Generators
-  # The case files of the tests in C, from the data files of the UCD themselves,
-  # not from the catalogs of the generators of the tables.
+  # From the data files of the UCD themselves, not from the catalogs of the
+  # generators of the tables.
   module TestData
     NOTICE = GeneratedFiles.notice(__FILE__)
 
     module_function
 
     def ucd_path(version, file) = File.join(GeneratedFiles::ROOT, 'data', 'unicode', version, 'ucd', file)
-
-    # -------------------------------------------------------------------------
-    # The normalization forms
-    # -------------------------------------------------------------------------
 
     # `normalization_unchanged` is a file of its own, so that the two run in
     # parallel. It leaves out the UTF-8 of the Japanese mobile carriers, whose
@@ -79,10 +75,6 @@ module Generators
       warn "#{count} lines of the test data, #{ranges.size} ranges out of the part 1"
     end
 
-    # -------------------------------------------------------------------------
-    # The names of the characters
-    # -------------------------------------------------------------------------
-
     def each_ucd_line(version, file)
       File.foreach(ucd_path(version, file)) do |line|
         line = line.sub(/#.*/, '').strip
@@ -139,10 +131,6 @@ module Generators
       end
       warn "#{count} names"
     end
-
-    # -------------------------------------------------------------------------
-    # The boundaries of the grapheme clusters
-    # -------------------------------------------------------------------------
 
     def grapheme_breaks(out, version)
       path = ucd_path(version, 'auxiliary/GraphemeBreakTest.txt')

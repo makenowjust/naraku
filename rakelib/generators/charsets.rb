@@ -5,17 +5,13 @@ require_relative '../../tools/lib/compat_rules'
 require_relative '../../tools/lib/unicode/case_map'
 
 module Generators
-  # The codes that begin a constant name of Ruby in a charset other than the
-  # Unicode charset, as Ruby's `rb_sym_constant_char_p` for a non-Unicode
-  # encoding does: an uppercase code, or a code neither uppercase nor lowercase
-  # that the case folding changes (the full folding when the code has one).
-  #
-  # The sets are made at build time, so that `nk_encoding_starts_constant`
-  # answers with one lookup. The ranges are arrays of `[from, to]`.
+  # The codes that begin a constant name in a non-Unicode charset, as Ruby's
+  # `rb_sym_constant_char_p` does: an uppercase code, or a code neither
+  # uppercase nor lowercase that the case folding changes.
   module ConstantStart
     module_function
 
-    # Sorts and merges `ranges` (adjacent ones too).
+    # Adjacent ranges are merged too.
     def normalize(ranges)
       ranges.sort.each_with_object([]) do |(a, b), merged|
         if merged.last && merged.last[1] + 1 >= a
@@ -26,7 +22,7 @@ module Generators
       end
     end
 
-    # Whether the normalized `ranges` contain `code`.
+    # `ranges` must be normalized.
     def include?(ranges, code)
       i = ranges.bsearch_index { |_, b| b >= code }
       !i.nil? && ranges[i][0] <= code
@@ -39,13 +35,10 @@ module Generators
       end
     end
 
-    # The set: `upper` (ranges), and the codes of `folded` (changed by the
-    # folding) for which `lower` (a predicate) is false.
     def set(upper:, folded:, lower:)
       normalize(upper + folded.reject { lower.call(it) }.map { [it, it] })
     end
 
-    # With the static array of the ranges above 0xFF, when there are some.
     def write(out, prefix, symbol, ranges, static:)
       bytes = [0, 0, 0, 0]
       wide = []
@@ -67,11 +60,8 @@ module Generators
     end
   end
 
-  # The generators of the tables of the compat charsets, and of
-  # NK_MAX_UNFOLD_ITEMS. A compat charset and its case mapping of strings are
-  # sources of their own. The encodings for prism take a copy of the set of the
-  # codes that begin a constant name, so that the charset points only to the
-  # data of its source.
+  # The encodings for prism take a copy of the set of the codes that begin a
+  # constant name, so that the charset points only to the data of its source.
   module Charsets
     NOTICE = GeneratedFiles.notice(__FILE__)
 
@@ -90,7 +80,7 @@ module Generators
     def to_initializer(to) = "{#{(to + ([0] * (3 - to.size))).map { hex(it) }.join(', ')}}"
 
     class CompatTables
-      # The bit of each ctype in the tables of bytes.
+      # The indices are the bits in the tables of bytes.
       CTYPE_CONSTANTS = %w[NEWLINE ALPHA BLANK CNTRL DIGIT GRAPH LOWER PRINT XPOSIXPUNCT SPACE UPPER XDIGIT WORD ALNUM
                            ASCII PUNCT].freeze
 
@@ -113,7 +103,6 @@ module Generators
         end
         raise 'too long case mapping' if @case_maps.any? { it.to.size > 3 }
 
-        # The symbol without the prefix of the library.
         @prefix = symbol.delete_prefix('ink_').upcase
 
         build_byte_tables
@@ -129,11 +118,10 @@ module Generators
         single_byte_props = @table.props.all? { |prop| prop.ranges.all? { |_, b| b < 0x100 } }
         @single_byte = single_byte_props && @case_maps.all? { it.code < 0x100 }
 
-        # When every ctype has either none of the codes above 0xFF or the same one
-        # interval of them (the multibyte characters of the CJK charsets, which
-        # Onigmo classifies by the length of the code only), the codes up to 0xFF
-        # are looked up in a table of bytes, and the others by these bits and the
-        # interval.
+        # When every ctype has none of the codes above 0xFF or the same one
+        # interval of them (Onigmo classifies the multibyte characters of the CJK
+        # charsets by the length of the code only), the codes above 0xFF are
+        # looked up by these bits and the interval.
         @wide_ctypes = nil
         @wide_span = nil
         unless single_byte_props
@@ -152,8 +140,7 @@ module Generators
         @byte_case_maps = (build_byte_case_maps if @single_byte)
       end
 
-      # By the operation and the option, the mapping of each byte (two bytes as
-      # `(second << 8) | first`).
+      # A mapping to two bytes is `(second << 8) | first`.
       def build_byte_case_maps
         by_key = @case_maps.to_h { [[it.op, it.option, it.code], it.to] }
         CompatRules::CASE_MAP_OPS.map do |op|
@@ -317,12 +304,8 @@ module Generators
     # -------------------------------------------------------------------------
     #
     # The items of the codes F[0..len) are the codes that fold to a prefix
-    # F[0..k) of them (k = 1..len), other than F[0] itself. The number is
-    # computed for the Unicode charset from the UCD, and for the other charsets
-    # from their generated tables of the reverse folding.
+    # F[0..k) of them (k = 1..len), other than F[0] itself.
 
-    # The largest number of items of a folded sequence, given the codes that fold
-    # to each sequence.
     def max_items(codes_of)
       codes_of.keys.map do |folded|
         (1..folded.size).sum do |k|
@@ -333,7 +316,6 @@ module Generators
       end.max || 0
     end
 
-    # The name in the documentation of the charset of the tables `PREFIX_UNFOLDS`.
     def charset_label(prefix)
       m = /\ACHARSET_(\w+?)(?:_(COMPAT|CONSISTENT))?\z/.match(prefix) or raise "unknown charset: #{prefix}"
       m[2] ? "the #{m[2].downcase} charset of #{m[1].downcase}" : "the charset #{m[1].downcase}"
@@ -341,9 +323,8 @@ module Generators
 
     UNFOLD_ENTRY = /\A\s*\{\{(0x\h+), (0x\h+), (0x\h+)\}, (\w+), (\d+), (0x\h+)\},\z/
 
-    # Returns the codes that fold to each sequence in Unicode without the
-    # locales, by the mode: a mapped charset of the code points as themselves
-    # has them besides its tables.
+    # Without the locales. A mapped charset of the code points as themselves has
+    # them besides its tables.
     def unicode_unfold_limits(version, limits)
       case_map = Unicode::CaseMap.new(version)
       turkic_codes = [0x49, 0x130]

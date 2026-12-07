@@ -1,14 +1,12 @@
 # frozen_string_literal: true
 
-# The remaining single-byte encodings.
-#
-# Every byte is a valid code, and a byte without a mapping has no property.
+# The remaining single-byte encodings. Every byte is a valid code, and a byte
+# without a mapping has no property.
 module CompatRules
   module_function
 
   SINGLE_BYTE_DIR = 'single_byte'
 
-  # Reads a table of unicode.org: `[unicode, sequences]` by byte.
   def read_single_byte_table(file)
     unicode = {}
     sequences = {}
@@ -24,8 +22,7 @@ module CompatRules
     [unicode, sequences]
   end
 
-  # Reads a single-byte table of ICU: the round-trip mappings (|0) and the ones
-  # only from bytes to Unicode (|3).
+  # The round-trip mappings (|0) and the ones only from bytes to Unicode (|3).
   def read_single_byte_ucm(file)
     File.foreach(File.join(MAPPINGS_DIR, SINGLE_BYTE_DIR, file)).filter_map do |line|
       next unless (m = line.match(/\A<U(\h+)>\s+\\x(\h\h)\s+\|([03])/))
@@ -34,10 +31,8 @@ module CompatRules
     end.to_h
   end
 
-  # The codes 0x00..0x7F are ASCII, as Ruby's encodings are ASCII-compatible;
-  # the table must agree, except for `ascii_overrides` (code => the table's
-  # code point). `unassigned` are codes the table maps but the encoding does
-  # not have. An alignment to nil makes a code unassigned.
+  # 0x00..0x7F are ASCII, and the table must agree but for `ascii_overrides`.
+  # `unassigned` are codes the table maps but the encoding does not have.
   def define_single_byte_charset(name, encoding, file, ascii_overrides: {}, unassigned: [], unconverted: {})
     define_charset(name) do |charset_name|
       unicode, sequences = file.end_with?('.ucm') ? [read_single_byte_ucm(file), {}] : read_single_byte_table(file)
@@ -60,7 +55,6 @@ module CompatRules
     end
   end
 
-  # name => [Ruby's encoding, table, options]
   SINGLE_BYTE_CHARSETS = {
     'iso_8859_2' => ['ISO-8859-2', '8859-2.TXT'],
     'iso_8859_3' => ['ISO-8859-3', '8859-3.TXT'],
@@ -128,8 +122,6 @@ module CompatRules
     'mac_ukraine' => ['macUkraine', 'APPLE-CYRILLIC.TXT'],
   }.freeze
 
-  # The alignments to Ruby's converters: where the original table and Ruby's
-  # converter disagree and the converter is not wrong.
   alignment(
     id: 'windows-1255-0xca-hebrew-point-holam-haser-for-vav', charset: 'windows_1255', code: 0xCA, from: nil, to: 0x05BA,
     reason: 'CP1255.TXT of unicode.org (1998) leaves 0xCA undefined; Microsoft later assigned HEBREW POINT HOLAM HASER ' \
@@ -159,15 +151,9 @@ module CompatRules
   end
 
   # The quirks keep Onigmo's hand-written tables where they answer
-  # consistently; their plain errors (folding pairs that do not exist,
-  # printable characters marked `[[:cntrl:]]` and so on) are fixed.
-  #
-  # Windows-1255, Windows-1256 and Windows-874 are replicas of ISO-8859-8,
-  # ISO-8859-6 and ISO-8859-11 in Ruby, with their tables. Their compat
-  # charsets keep only the quirks of the borrowed table about the same
-  # characters.
-
-  # The encodings defined by Onigmo's own tables.
+  # consistently, and fix their plain errors. Windows-1255, Windows-1256 and
+  # Windows-874 borrow the tables of ISO-8859-8, ISO-8859-6 and ISO-8859-11 in
+  # Ruby, and keep only their quirks about the same characters.
   SINGLE_BYTE_COMPAT_CHARSETS = %w[
     iso_8859_2 iso_8859_3 iso_8859_4 iso_8859_5 iso_8859_6 iso_8859_7 iso_8859_8 iso_8859_9 iso_8859_10
     iso_8859_11 iso_8859_13 iso_8859_14 iso_8859_15 iso_8859_16 koi8_r koi8_u windows_1250 windows_1251
@@ -176,7 +162,6 @@ module CompatRules
 
   ISO_8859_COMPAT_CHARSETS = SINGLE_BYTE_COMPAT_CHARSETS.grep(/\Aiso_8859_/).freeze
 
-  # The codes whose characters are in the code points `points`.
   def single_byte_codes_of(cs, points) = cs.codes.select { points.include?(cs.unicode[it]) }
 
   def single_byte_no_property(members, codes) = members.each_key { members[it] -= codes }

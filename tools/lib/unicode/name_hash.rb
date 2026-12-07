@@ -3,9 +3,6 @@
 module Unicode
   # A CHD perfect hash of normalized names. It must agree with the lookup in
   # `include/naraku/internal/name_hash.h`.
-  #
-  # The high half of the hash chooses a bucket; the displacement of the bucket,
-  # mixed with the low half, chooses the slot.
   module NameHash
     MASK64 = (1 << 64) - 1
     MASK32 = (1 << 32) - 1

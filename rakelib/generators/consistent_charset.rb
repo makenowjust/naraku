@@ -8,16 +8,13 @@ require_relative '../../tools/lib/unicode/normalization'
 require_relative '../../tools/lib/unicode/string_props'
 
 module Generators
-  # The generator of the tables of the consistent charset of a non-Unicode
-  # encoding. The sets of the properties of characters are not in the tables:
-  # they are derived at run time from the table and the Unicode properties, and
-  # cached by the host.
+  # The sets of the properties of characters are not in the tables: they are
+  # derived at run time and cached by the host.
   class ConsistentCharset
     NOTICE = GeneratedFiles.notice(__FILE__)
 
     # The user-defined areas (Co), and the character sets that only Emacs
-    # defines in Emacs-Mule. The user-defined area of Windows-31J is mapped to
-    # the private use area.
+    # defines in Emacs-Mule.
     USER_DEFINED_AREAS = {
       'shift_jis' => [0xF040..0xF9FC],
       'euc_jp' => [0xF5A1..0xFEFE, 0x8FF5A1..0x8FFEFE],
@@ -28,8 +25,7 @@ module Generators
       'gb2312' => [0xAAA1..0xAFFE, 0xF8A1..0xFEFE],
       # GB12345: the same, without its rows 88 and 89 (which have characters).
       'gb12345' => [0xAAA1..0xAFFE, 0xFAA1..0xFEFE],
-      # GBK: the user-defined areas 1 and 2 with the second bytes A1..FE, and 3
-      # with the second bytes 40..A0.
+      # GBK: the user-defined areas 1, 2 and 3.
       'gbk' => [*[*0xAA..0xAF, *0xF8..0xFE].map { ((it << 8) | 0xA1)..((it << 8) | 0xFE) },
                 *(0xA1..0xA7).map { ((it << 8) | 0x40)..((it << 8) | 0xA0) }],
       'big5' => [0xFA40..0xFEFE],
@@ -41,12 +37,12 @@ module Generators
     # table and in the linear ranges.
     UNICODE_LINEAR_FORM = 'INK_CHARSET_LINEAR_UNICODE'
 
-    # The sets of properties given directly to codes not in Unicode yet: those
-    # of a character of Unicode, without the ones of the code point itself.
+    # For codes not in Unicode yet: the properties of a character of Unicode,
+    # without the ones of the code point itself.
     DIRECT_PROPS_SETS = {
-      # An ideograph: Lo, Han, Ideographic (as U+4E00).
+      # Lo, Han, Ideographic.
       'han-ideograph' => 0x4E00,
-      # A radical or a component of ideographs: So, Han (as the Kangxi radical U+2F00).
+      # A radical or a component of ideographs: So, Han.
       'han-component' => 0x2F00,
     }.freeze
     DIRECT_PROPS_EXCLUDED = /\A(BLOCK_|AGE_|UNIFIED_IDEOGRAPH\z|RADICAL\z)/
@@ -65,7 +61,7 @@ module Generators
        ((index % 10) + 0x30))
     end
 
-    # The index of a code of the four-byte area of GB18030 (as `linear_code`, reversed).
+    # The reverse of `linear_code` for GB18030.
     def self.linear_index(code)
       bytes = [code >> 24, (code >> 16) & 0xFF, (code >> 8) & 0xFF, code & 0xFF]
       return nil unless bytes[0].between?(0x81, 0xFE) && bytes[1].between?(0x30, 0x39) &&
@@ -111,8 +107,7 @@ module Generators
       code_of = @code_of = {}
       cs.unicode.sort.each { |code, u| code_of[u] ||= code }
       folds = []
-      # `code_of` also finds the characters of the linear ranges, and the
-      # characters of the ranges that fold have their foldings.
+      # `code_of` also finds the characters of the linear ranges.
       if cs.linear
         linear_code_of = @linear_code_of = lambda do |u|
           first, _, base = cs.linear[:ranges].find { |a, b, v| u >= v && u - v <= b - a }
@@ -136,9 +131,8 @@ module Generators
         end
       end
       folds += CompatRules.build_folds(cs, case_map, code_of)
-      # The codes of one cased character are in one class: a code other than the
-      # smallest one folds to it when its character folds to itself. The
-      # duplicated codes of a kanji do not match each other under `/i`.
+      # The codes of one cased character are in one class; the duplicated codes
+      # of a kanji do not match each other under `/i`.
       cs.unicode.group_by { |_, u| u }.each do |u, entries|
         codes = entries.map(&:first)
         codes << linear_code_of.call(u) if @unicode_form && linear_code_of.call(u)
@@ -153,9 +147,8 @@ module Generators
           folds << CompatRules::Fold.new(code:, to: [code_of[u]], full_only: false)
         end
       end
-      # The case of a code mapped to a sequence is the case of the sequence,
-      # character by character, if the charset has a code of the result. As for a
-      # character, the codes of one cased sequence are one class.
+      # The case of a code mapped to a sequence is the one of the sequence, if
+      # the charset has a code of the result.
       code_of_sequence = @code_of_sequence = cs.sequences.sort.group_by(&:last).transform_values { it.first.first }
       cs.sequences.sort.each do |code, seq|
         targets = %i[simple full].map do |mode|
@@ -268,9 +261,8 @@ module Generators
       write_charset(out)
     end
 
-    # The table from codes to Unicode, by rows of 256 codes. A code mapped to a
-    # sequence has the properties of its base character, the first that is not
-    # one of Apple's transcoding hints.
+    # A code mapped to a sequence has the properties of its first character that
+    # is not one of Apple's transcoding hints.
     def write_mapping(out)
       @forward = @cs.unicode.merge(@cs.sequences.transform_values { |seq| seq.find { !APPLE_TRANSCODING_HINTS.cover?(it) } })
       rows = @forward.keys.group_by { it >> 8 }.sort
@@ -350,7 +342,6 @@ module Generators
       targets
     end
 
-    # The reverse table, and the slots.
     def write_reverse_mapping(out)
       targets = reverse_targets
       # A character of several codes has an entry per slot, in the order that
@@ -369,7 +360,6 @@ module Generators
       out.puts '};'
       out.puts
 
-      # The slots, as `{first, last, index of the slot}` sorted by `first`.
       @slot_ranges = @cs.slots.each_with_index.flat_map { |(_, ranges), i| ranges.map { [it.begin, it.end, i] } }.sort
       out.puts "static const uint32_t #{@prefix}_SLOT_RANGES[] = {"
       @slot_ranges.each_slice(4) { |slice| out.puts "  #{slice.map { |a, b, i| "#{hex(a)}, #{hex(b)}, #{i}," }.join(' ')}" }
@@ -408,7 +398,6 @@ module Generators
       maps
     end
 
-    # The case mapping of the codes mapped to a sequence, and the sequences.
     def write_sequences(out)
       @sequence_case_maps = sequence_case_maps
       unless @sequence_case_maps.empty?
@@ -449,8 +438,7 @@ module Generators
       out.puts
     end
 
-    # The valid codes, with the area of the linear ranges as one range, and the
-    # private use codes.
+    # The area of the linear ranges is one valid range.
     def write_valid(out)
       @ascii_identity = (0x00..0x7F).all? { (@cs.unicode[it] || @linear_unicode_of.call(it)) == it }
 
@@ -479,7 +467,6 @@ module Generators
       end
     end
 
-    # The sets of properties given directly, and their codes.
     def write_direct_props(out)
       @direct_sets = @cs.direct_props.values.uniq.sort
       return if @direct_sets.empty?
@@ -524,9 +511,8 @@ module Generators
       out.puts
     end
 
-    # The codes that begin a constant name, by Upper and Lower of their
-    # characters as the properties of a mapped charset at run time. With the
-    # code points as themselves, only the codes out of the linear ranges.
+    # By Upper and Lower, as the properties of a mapped charset at run time. With
+    # the code points as themselves, only the codes out of the linear ranges.
     def write_constant_start(out)
       cs = @cs
       upper_u = catalog.char_props.find { it.constant_name == 'UPPER' }
@@ -545,7 +531,6 @@ module Generators
       upper = @forward.keys.select { |code| upper_u.range_set.include?(@forward[code]) }.map { [it, it] }
       upper += cs.direct_props.keys.select { direct_has.call(it, upper_u) }.map { [it, it] }
       if cs.linear && !@unicode_form
-        # The uppercase characters of the linear ranges and of their exceptions.
         cs.linear[:ranges].each do |first, last, base|
           upper_u.range_set.each_range do |r|
             from = [r.begin, base].max
@@ -574,9 +559,7 @@ module Generators
       out.puts
     end
 
-    # The properties of strings of emoji in the codes of the charset. With the
-    # code points as themselves, they are built at run time into the host's
-    # cache.
+    # With the code points as themselves, they are built at run time.
     def write_string_props(out)
       @has_string_props = false
       unless @unicode_form

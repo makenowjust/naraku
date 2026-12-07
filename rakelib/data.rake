@@ -48,8 +48,7 @@ module Downloads
       when :ucd
         "https://www.unicode.org/Public/#{version}/ucd/#{file}"
       when :emoji
-        # `emoji` data files were moved to each version's directory starting from
-        # Unicode 17.0.0.
+        # Unicode 17.0.0 moved the `emoji` data files into the directory of each version.
         if version.split('.').first.to_i >= 17
           "https://www.unicode.org/Public/#{version}/emoji/#{file}"
         else
@@ -70,7 +69,6 @@ module Downloads
       end
     end
 
-    # A file already there is downloaded again only when the one of the site is newer.
     def download(version, type, file)
       url = url_for(version, type, file)
       path = path_for(version, type, file)
@@ -105,7 +103,6 @@ module Downloads
   module Mappings
     DIR = 'data/mappings/downloaded'
 
-    # The name in DIR => [URL, SHA-256].
     FILES = {
       'GB12345.TXT' => [
         'https://web.archive.org/web/20020313064201id_/http://www.unicode.org:80/Public/MAPPINGS/OBSOLETE/EASTASIA/GB/GB12345.TXT',
@@ -161,7 +158,6 @@ module Downloads
       missing.each { download(it, out:) }
     end
 
-    # The files of DIR, and the files named as a table anywhere else.
     def tracked_tables
       files = IO.popen(%w[git ls-files -z], &:read)
       raise Error, '`git ls-files` failed: the check needs the repository' unless Process.last_status.success?

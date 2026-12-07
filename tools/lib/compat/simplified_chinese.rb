@@ -1,19 +1,16 @@
 # frozen_string_literal: true
 
-# Simplified Chinese: GB2312, GB12345, GBK and GB18030.
-#
-# GB2312 and GB12345 are replicas of EUC-KR in Ruby. GB18030 follows
-# GB 18030-2022 with the details of the UTC recommendation L2/23-003.
+# Simplified Chinese. GB2312 and GB12345 are replicas of EUC-KR in Ruby.
+# GB18030 follows GB 18030-2022 with the details of the UTC recommendation
+# L2/23-003.
 module CompatRules
   module_function
 
-  # GB2312 and GB12345 have the EUC-KR structure.
   EUC_CN_DOUBLE_CODES = (0xA1..0xFE).to_a.product((0xA1..0xFE).to_a).map { |a, b| (a << 8) | b }.freeze
-  # Also the two-byte codes of GB18030.
   GBK_DOUBLE_CODES = (0x81..0xFE).to_a.product([*0x40..0x7E, *0x80..0xFE]).map { |a, b| (a << 8) | b }.freeze
 
-  # The pointers of the four-byte codes of GB18030 with a mapping, as the
-  # WHATWG Encoding Standard.
+  # The pointers of the four-byte codes with a mapping, as in the WHATWG
+  # Encoding Standard.
   GB18030_BMP_POINTERS = (0..39_419)
   GB18030_SUPPLEMENTARY_POINTERS = (189_000..1_237_575)
   # 0xFE39FE39.
@@ -27,7 +24,6 @@ module CompatRules
     ((b1 + 0x81) << 24) | ((b2 + 0x30) << 16) | ((b3 + 0x81) << 8) | (b4 + 0x30)
   end
 
-  # Reads an index of the WHATWG Encoding Standard: `[pointer, code point]`.
   def read_whatwg_index(file)
     File.foreach(File.join(MAPPINGS_DIR, file)).filter_map do |line|
       next if line.start_with?('#') || line.strip.empty?
@@ -37,9 +33,8 @@ module CompatRules
     end
   end
 
-  # The 18 two-byte codes that GB 18030-2022 moved from the private use area:
-  # `[code, Unicode character, private use code point of 2005]`, from the data
-  # of https://www.unicode.org/L2/L2023/23003r-gb18030-recommendations.pdf.
+  # `[code, Unicode character, private use code point of 2005]`, from
+  # https://www.unicode.org/L2/L2023/23003r-gb18030-recommendations.pdf.
   GB18030_2022_CHANGES = [
     [0xA6D9, 0xFE10, 0xE78D], [0xA6DA, 0xFE12, 0xE78E], [0xA6DB, 0xFE11, 0xE78F], [0xA6DC, 0xFE13, 0xE790],
     [0xA6DD, 0xFE14, 0xE791], [0xA6DE, 0xFE15, 0xE792], [0xA6DF, 0xFE16, 0xE793], [0xA6EC, 0xFE17, 0xE794],
@@ -50,8 +45,7 @@ module CompatRules
 
   def gb18030_2022_changes = GB18030_2022_CHANGES
 
-  # The two-byte codes of GB18030 by the WHATWG index, which follows
-  # GB 18030-2022. For 2005, the 18 changed codes are in the private use area.
+  # The WHATWG index follows GB 18030-2022.
   def gb18030_two_byte(edition)
     unicode = read_whatwg_index('index-gb18030.txt').to_h do |pointer, u|
       lead = (pointer / 190) + 0x81
@@ -68,8 +62,7 @@ module CompatRules
     unicode
   end
 
-  # The four-byte codes of GB18030, the same in 2005 and 2022:
-  # `[ranges, exceptions]`. GB 18030-2005 gave 0x8135F437 (pointer 7457) to
+  # The same in 2005 and 2022. GB 18030-2005 gave 0x8135F437 (pointer 7457) to
   # U+E7C7 against the ranges, so the range is split there.
   def gb18030_four_byte
     entries = read_whatwg_index('index-gb18030-ranges.txt')
@@ -90,7 +83,6 @@ module CompatRules
     [ranges, exceptions]
   end
 
-  # The Unicode character of a four-byte pointer, or nil.
   def gb18030_four_byte_unicode(ranges, exceptions, pointer)
     return exceptions[pointer] if exceptions.key?(pointer)
 
@@ -98,9 +90,9 @@ module CompatRules
     first && (u + pointer - first)
   end
 
-  # GB18030 with all the four-byte codes of the BMP part, so that
-  # check_mappings compares them with Ruby's converter, and only the ends of
-  # the rest; the ranges of the compat charset cover the codes between.
+  # All the four-byte codes of the BMP part, which check_mappings compares
+  # with Ruby's converter, and only the ends of the rest; the ranges of the
+  # compat charset cover the codes between.
   def gb18030_charset(name, edition)
     unicode = (0x00..0x7F).to_h { [it, it] }.merge(gb18030_two_byte(edition))
     ranges, exceptions = gb18030_four_byte
@@ -136,13 +128,12 @@ module CompatRules
     Charset.new(name:, encoding: 'GBK', codes:, unicode:, place: {})
   end
 
-  # The compat charset. The consistent charset is `gb18030_2022`.
+  # The consistent charset is `gb18030_2022`.
   define_charset('gb18030') { |name| gb18030_charset(name, 2022) }
 
   # Not an encoding of Naraku yet; check_mappings compares it with Ruby's converter.
   define_charset('gb18030_2005') { |name| gb18030_charset(name, 2005) }
 
-  # The consistent charset of GB18030.
   define_charset('gb18030_2022') do |name|
     unicode = (0x00..0x7F).to_h { [it, it] }.merge(gb18030_two_byte(2022))
     align(name, unicode)
@@ -152,8 +143,6 @@ module CompatRules
                valid: gb18030_four_byte_code(0)..gb18030_four_byte_code(GB18030_LAST_POINTER) }
     Charset.new(name:, encoding: 'GB18030', codes:, unicode:, place: {}, linear:)
   end
-
-  # ---- The alignments to Ruby's converters
 
   [%w[gb2312 GB2312], %w[gb12345 GB12345]].each do |name, table|
     alignment(

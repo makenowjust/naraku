@@ -4,11 +4,6 @@
 module CompatRules
   module_function
 
-  # ---------------------------------------------------------------------------
-  # MacJapanese
-  # ---------------------------------------------------------------------------
-
-  # Reads Apple's JAPANESE.TXT: `[code, [code points]]`.
   def read_apple_mapping(file)
     File.foreach(File.join(MAPPINGS_DIR, file)).filter_map do |line|
       next if line.start_with?('#')
@@ -20,10 +15,9 @@ module CompatRules
     end
   end
 
-  # MacJapanese is a replica of Shift_JIS in Ruby, without a converter.
-  # 0x00..0x7F are ASCII, not the YEN SIGN of the table at 0x5C. The
-  # user-defined area maps to the private use area in order, as the header of
-  # the table states.
+  # A replica of Shift_JIS in Ruby, without a converter. 0x00..0x7F are ASCII,
+  # not the YEN SIGN of the table at 0x5C. The user-defined area maps to the
+  # private use area in order, as the header of the table states.
   define_charset('mac_japanese') do |name|
     unicode = (0x00..0x7F).to_h { [it, it] }
     sequences = {}
@@ -45,15 +39,9 @@ module CompatRules
     Charset.new(name:, encoding: 'MacJapanese', codes:, unicode:, place: {}, sequences:)
   end
 
-  # ---------------------------------------------------------------------------
-  # Emacs-Mule and its replicas
-  # ---------------------------------------------------------------------------
-
-  # The bytes of a character set in Emacs-Mule.
   EMACS_MULE_BYTES = (0xA0..0xFF).to_a.freeze
 
-  # The ids of the private character sets of one and two dimensions. Emacs
-  # reads them after either leading code of their dimension.
+  # Emacs reads a private id after either leading code of its dimension.
   EMACS_MULE_PRIVATE_IDS = { 1 => 0xA0..0xEF, 2 => 0xF0..0xFE }.freeze
 
   def emacs_mule_codes
@@ -72,8 +60,7 @@ module CompatRules
     end
   end
 
-  # The codes of the character set `id` for its code `code`, in the bytes
-  # 0x21..0x7E as Emacs's maps write them.
+  # `code` is in the bytes 0x21..0x7E, as Emacs's maps write it.
   def emacs_mule_codes_of(id, code)
     if id < 0x90 then [(id << 8) | code | 0x80]
     elsif id < 0xA0 then [(id << 16) | code | 0x8080]
@@ -105,9 +92,8 @@ module CompatRules
     sorted.map { |_, name, ranges| [name, ranges] }
   end
 
-  # JIS C 6226-1978: JIS X 0208 with the changes of 1983 undone, as JIS X
-  # 0208:1997, annex 2 describes them (listed in Ken Lunde, CJKV Information
-  # Processing, appendix Q).
+  # JIS X 0208 with the changes of 1983 undone, by JIS X 0208:1997, annex 2
+  # (Ken Lunde, CJKV Information Processing, appendix Q).
   JIS_C_6226_1978_ADDED_IN_1983 = [
     *[*26..33, *42..48, *60..74, *82..89, 94].map { [2, it] }, *(1..32).map { [8, it] }, *(1..94).map { [84, it] }
   ].freeze
@@ -149,7 +135,7 @@ module CompatRules
     end
   end
 
-  # The letter of a mnemonic of VIQR (RFC 1456, Table 2).
+  # RFC 1456, Table 2.
   VIQR_MARKS = { '(' => 0x306, '^' => 0x302, '+' => 0x31B, "'" => 0x301, '`' => 0x300, '?' => 0x309, '~' => 0x303,
                  '.' => 0x323 }.freeze
   def viqr(mnemonic)
@@ -163,8 +149,7 @@ module CompatRules
     compositions.fetch([base.ord, *marks])
   end
 
-  # VISCII (RFC 1456, Table 1): byte => Unicode. The table has 8 columns of 4
-  # characters at 7 and 40.
+  # RFC 1456, Table 1, which has 8 columns of 4 characters at 7 and 40.
   def viscii
     rows = File.readlines(File.join(MAPPINGS_DIR, 'rfc1456.txt')).grep(/\A\| x[0-9A-F] \|/)
     rows.each_with_object({}) do |row, table|
@@ -180,10 +165,9 @@ module CompatRules
     end
   end
 
-  # The character sets that only Emacs defines or that have no public source
-  # besides Emacs, and Emacs's glyphs without Unicode: their codes are private
-  # use characters (Co), by the code-space of each in mule-conf.el. Emacs
-  # itself reads them as private characters above U+10FFFF.
+  # The character sets without a public source besides Emacs, and Emacs's
+  # glyphs without Unicode, are private use characters (Co), as Emacs reads
+  # them; the ranges are the code-space of each in mule-conf.el.
   EMACS_MULE_EMACS_ONLY = {
     0xA0 => [33..126], 0xA1 => [32..127], 0xA4 => [34..42], 0xA5 => [33..126], 0xA7 => [33..126],
     0xE0 => [33..126], 0xE1 => [33..126], 0xF0 => [32..127, 32..127], 0xF1 => [33..37, 33..126], 0xF5 => [33..126, 33..126],
@@ -211,21 +195,18 @@ module CompatRules
     end
   end
 
-  # Emacs-Mule is a container of other character sets: each id holds the
-  # charset component that Emacs assigns to it (`:emacs-mule-id` in
-  # lisp/international/mule-conf.el). Only the character sets with a public
-  # source besides Emacs are connected, as Emacs's tables are under the GPL.
-  # The codes of the slots not connected yet are valid without a mapping (Cn).
+  # Each id holds the charset that Emacs assigns to it (`:emacs-mule-id` in
+  # mule-conf.el). Only the ones with a public source besides Emacs are
+  # connected, as Emacs's tables are under the GPL; the others are Cn.
   def emacs_mule_slots
     unicode = (0x00..0x7F).to_h { [it, it] }
     sequences = {}
     put = ->(id, code, u) { emacs_mule_codes_of(id, code).each { unicode[it] = u } }
 
-    # latin-iso8859-1: the right-hand part of ISO-8859-1.
+    # latin-iso8859-1
     read_mapping('8859-1.TXT', 2).each { |code, u| put.call(0x81, code & 0x7F, u) if code >= 0xA0 }
 
-    # katakana-jisx0201 and latin-jisx0201. 0x5C and 0x7E of the Roman part
-    # are YEN SIGN and OVERLINE, not ASCII.
+    # katakana-jisx0201 and latin-jisx0201, whose 0x5C and 0x7E are not ASCII.
     read_mapping('JIS0201.TXT', 2).each do |code, u|
       if code.between?(0xA1, 0xFE)
         put.call(0x89, code & 0x7F, u)
@@ -234,8 +215,7 @@ module CompatRules
       end
     end
 
-    # japanese-jisx0208 and japanese-jisx0212 from EUC-JP, and
-    # japanese-jisx0208-1978 from the same JIS X 0208.
+    # japanese-jisx0208, japanese-jisx0212 and japanese-jisx0208-1978
     jisx0208 = {}
     charset('euc_jp').unicode.each do |code, u|
       if code.between?(0xA1A1, 0xFEFE)
@@ -247,8 +227,7 @@ module CompatRules
     jisx0208.each { |code, u| put.call(0x92, code, u) }
     jis_c6226_of1978(jisx0208).each { |code, u| put.call(0x90, code, u) }
 
-    # japanese-jisx0213-1 and -2 from EUC-JIS-2004. Plane 1 is the 2000
-    # edition: the characters added in 2004 have no emacs-mule-id.
+    # japanese-jisx0213-1 and -2. Plane 1 is the 2000 edition.
     x0213 = charset('euc_jis_2004')
     additions = jisx0213_2004_additions.to_set
     { x0213.unicode => unicode, x0213.sequences => sequences }.each do |from, to|
@@ -262,8 +241,8 @@ module CompatRules
       end
     end
 
-    # vietnamese-viscii-lower and -upper: a small letter is at its byte of
-    # VISCII less 0x80, and its capital at the same code of the upper set.
+    # vietnamese-viscii-lower and -upper: a capital is at the code of its
+    # small letter.
     viscii.each do |byte, u|
       next unless byte >= 0xA0 && [u].pack('U').match?(/\p{Ll}/)
 
@@ -271,7 +250,7 @@ module CompatRules
       put.call(0xA3, byte & 0x7F, [u].pack('U').upcase.ord)
     end
 
-    # The mule-unicode character sets: Unicode itself, in rows of 96.
+    # mule-unicode, in rows of 96.
     { 0xF2 => 0x2500..0x33FF, 0xF3 => 0xE000..0xFFFF, 0xF4 => 0x0100..0x24FF }.each do |id, range|
       range.each do |u|
         index = u - range.begin
@@ -289,9 +268,9 @@ module CompatRules
                 slots: emacs_mule_slot_list)
   end
 
-  # stateless-ISO-2022-JP is the form that Ruby's converters use between
-  # ISO-2022-JP and EUC-JP. The converter to EUC-JP drops the leading code, so
-  # the codes after 0x90 are the ones of JIS X 0208 after 0x92.
+  # The form that Ruby's converters use between ISO-2022-JP and EUC-JP, which
+  # encode JIS X 0208 after 0x92. The converter to EUC-JP drops the leading
+  # code, so the codes after 0x90 are the ones after 0x92.
   define_charset('stateless_iso_2022_jp') do |name|
     unicode = (0x00..0x7F).to_h { [it, it] }
     charset('euc_jp').unicode.each do |code, u|
@@ -301,12 +280,11 @@ module CompatRules
       unicode[0x900000 | code] = u
     end
     align(name, unicode)
-    # Ruby's converters encode JIS X 0208 after 0x92.
     slots = [['JIS X 0208 (0x92)', [0x92A0A0..0x92FFFF]], ['JIS X 0208-1978 (0x90)', [0x90A0A0..0x90FFFF]]]
     Charset.new(name:, encoding: 'stateless-ISO-2022-JP', codes: emacs_mule_codes, unicode:, place: {}, slots:)
   end
 
-  # The JIS row of KDDI's emoji for e-mail, by KDDI's typeD.pdf.
+  # KDDI's emoji for e-mail, by KDDI's typeD.pdf.
   def kddi_jis_row(sjis_row)
     if sjis_row.between?(107, 110) then sjis_row - 22
     elsif sjis_row.between?(101, 103) then sjis_row - 12

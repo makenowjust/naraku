@@ -5,18 +5,15 @@ require 'etc'
 require 'fileutils'
 require 'json'
 
-# Runs the generators for `rake generate` and `rake lint:generated`. A file is
-# generated again only when the fingerprint of its inputs changes. The groups
-# of files run in forked processes, so that the data a group shares is built
-# once; the data loaded by `preload` before the fork is shared by all.
+# Each group of jobs runs in a forked process, so that the data it shares is
+# built once; the data loaded by `preload` before the fork is shared by all.
 module GeneratedFiles
   ROOT = File.expand_path('..', __dir__)
   STATE_DIR = 'build/generated'
   FINGERPRINTS = File.join(STATE_DIR, 'fingerprints.json')
   LOG_DIR = File.join(STATE_DIR, 'logs')
 
-  # `inputs` are the files whose contents `target` depends on; `group` names
-  # the files generated in one process.
+  # `group` names the jobs run in one process.
   Job = Struct.new(:target, :generator, :args, :inputs, :group, keyword_init: true) do
     def name = "#{generator.receiver}.#{generator.name}"
 
@@ -45,7 +42,6 @@ module GeneratedFiles
     File.file?(path) ? Digest::SHA256.file(path).hexdigest : nil
   end
 
-  # `digests` caches the digests of the files.
   def fingerprint(job, digests)
     lines = [job.name, *job.args].map { "arg #{it}" }
     lines += job.inputs.uniq.sort.map { |path| "file #{path} #{digests[path] ||= file_digest(path) || 'missing'}" }
@@ -58,7 +54,6 @@ module GeneratedFiles
 
     FileUtils.mkdir_p(LOG_DIR)
     groups = jobs.group_by(&:group).values
-    # The longest groups first, and an unknown one first of all.
     groups.sort_by! { |group| -group.sum { estimates.fetch(it.target, Float::INFINITY) } }
     results =
       if Process.respond_to?(:fork) && workers > 1 && groups.size > 1

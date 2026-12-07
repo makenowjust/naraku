@@ -8,9 +8,8 @@ module Unicode
       Any Assigned
     ].freeze
 
-    # UAX44-LM3 ignores "whitespace", which UAX #44 defines as White_Space. A
-    # name is looked up as ASCII bytes, so only the ASCII characters of
-    # White_Space matter.
+    # The ASCII characters of White_Space, which UAX44-LM3 ignores: a name is
+    # looked up as ASCII bytes.
     IGNORED_WHITE_SPACE = "\t\n\v\f\r ".freeze
 
     def self.normalize_name(name)
@@ -49,7 +48,7 @@ module Unicode
       end
     end
 
-    # Shared by its users, none of which changes it.
+    # Its users must not change it.
     def self.shared(version)
       @shared ||= {}
       @shared[version] ||= new(version)

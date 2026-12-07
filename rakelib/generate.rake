@@ -191,7 +191,6 @@ def require_ucd
   end
 end
 
-# Loads the data that most generators share, before the processes fork.
 def preload_generator_data
   Unicode::CharPropCatalog.shared(UNICODE_VERSION)
   Unicode::CaseMap.shared(UNICODE_VERSION)
@@ -216,8 +215,8 @@ def run_generators(jobs, fingerprints, digests, out_of:)
   results
 end
 
-# Without a fingerprint, as in a fresh clone, a file is taken as it is unless
-# it is older than an input.
+# Without a fingerprint, as in a fresh clone, a file is kept unless it is older
+# than an input.
 def older_than_inputs?(job)
   !File.exist?(job.target) || job.inputs.any? { File.exist?(it) && File.mtime(it) > File.mtime(job.target) }
 end

@@ -1,10 +1,8 @@
 # frozen_string_literal: true
 
 module Unicode
-  # A three-stage table of an integer value per key, for a lookup with a
-  # constant number of reads (as fast as Onigmo's tables). Equal blocks are
-  # shared, and the sizes of the blocks are chosen to make the tables the
-  # smallest.
+  # A three-stage table, for a lookup with a constant number of reads. Equal
+  # blocks are shared, and the sizes of the blocks make the tables the smallest.
   class Trie
     CODE_LIMIT = 0x110000
 
