@@ -381,6 +381,19 @@ module EngineMemoTest
     end
   end
 
+  def test_searches_again_keep_the_memo_table
+    regexp = new_regexp('(?:a|a)*c|a'.b, ENC)
+    visits = [20, 40, 80].map do |n|
+      string = 'a' * n
+      assert_equal (0...n).map { [[it, it + 1], [nil]] }, matches(regexp, string, :always)
+      all = regexp.program(ENC).memo_visits
+      search(regexp, string, :always)
+      assert_operator all, :>, 2 * regexp.program(ENC).memo_visits, "on #{n} characters"
+      all
+    end
+    assert_operator visits[2] - visits[1], :<=, 2 * (visits[1] - visits[0]), visits.inspect
+  end
+
   # At most 512 keys of a position by default.
   def test_linear_time_by_the_keys_of_a_position
     { 512 => true, 513 => false }.each do |n, expected|
