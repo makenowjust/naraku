@@ -503,6 +503,35 @@ module EngineMemoTest
     end
   end
 
+  REGISTERS_SET_AGAIN = {
+    '\A(?:a|ab)*\g<s>\g<s>c(?<s>(?:b|bb){2,9}){0}' => {
+      'abbc' => :no_match, 'abbbbc' => [[0, 6], [nil, [3, 5]]],
+      "a#{'b' * 12}c" => [[0, 14], [nil, [10, 13]]], "a#{'b' * 22}c" => [[0, 24], [nil, [10, 23]]]
+    },
+    '\A(?:(?=(?:a|ab){2,9}c)\w)*' => { 'aaaaaaaac' => [[0, 7], [nil]], 'aababc' => [[0, 2], [nil]] },
+    '\A(?:(?=\g<t>c)\w)*(?<t>(?:a|ab){2,9}){0}' => {
+      'aaaaaaaac' => [[0, 7], [nil, [6, 8]]], 'aababc' => [[0, 2], [nil, [1, 5]]]
+    },
+  }.freeze
+
+  def test_registers_set_again_after_memo_locations
+    REGISTERS_SET_AGAIN.each do |source, results|
+      VARIANTS.each_value do |optimize|
+        regexp = new_regexp(source.b, ENC, optimize:)
+        before = new_regexp("#{BEFORE_CALLING_LOOKAROUNDS}#{source.delete_prefix('\A')}".b, ENC, optimize:)
+        visits = results.map do |string, expected|
+          where = "#{source} on #{string.inspect} (optimize: #{optimize})"
+          assert_equal expected, search(regexp, string, :never), "#{where}, never"
+          assert_equal expected, search(regexp, string, :always), "#{where}, always"
+          always = regexp.program(ENC).memo_visits
+          assert_equal expected, search(before, "#{string}#{'x' * 20}", :auto), "#{where}, auto"
+          [always, before.program(ENC).memo_visits]
+        end
+        assert visits.transpose.all? { |counts| counts.any?(&:positive?) }, "#{source} (optimize: #{optimize}): #{visits}"
+      end
+    end
+  end
+
   # Padded beyond `Builder::MAX_NESTED_GROUP_NODES`, so that the subroutine of
   # `w` calls the subroutines of the named groups.
   NESTED_CALLED_GROUPS = [
