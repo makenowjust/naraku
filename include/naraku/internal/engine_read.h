@@ -1,8 +1,6 @@
 #ifndef NARAKU_INTERNAL_ENGINE_READ_H
 #define NARAKU_INTERNAL_ENGINE_READ_H
 
-// Reading the characters of the string, the same in every engine.
-
 #include <naraku/internal/engine.h>
 #include <naraku/scheme.h>
 
@@ -45,7 +43,7 @@ static inline size_t ink_char_end(nk_scheme_t s, bool ascii, const uint8_t* str,
   return pos + clen;
 }
 
-// The character that ends at `pos`, after 0, and where it begins in `*head`.
+// `pos` must be after 0.
 static inline uint32_t
 ink_char_before_at(nk_scheme_t s, bool ascii, const uint8_t* str, size_t len, size_t pos, size_t* head) {
   *head = nk_scheme_char_head_inline(s, str, len, pos - 1);

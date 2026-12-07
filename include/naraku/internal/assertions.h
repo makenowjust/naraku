@@ -1,12 +1,8 @@
 /**
  * @file naraku/internal/assertions.h
  *
- * Conditions that hold unless Naraku has a bug, checked only with
- * `-DNARAKU_ASSERTIONS`. Without it, an assertion is not evaluated.
- *
- * They do not depend on `NDEBUG`: Ruby builds itself and its extensions
- * without `NDEBUG`, so that `assert` would be checked in the builds that ship,
- * and abort the process of Ruby.
+ * Not `assert`: Ruby builds without `NDEBUG`, so it would be checked in the
+ * builds that ship.
  */
 
 #ifndef NARAKU_INTERNAL_ASSERTIONS_H
@@ -22,8 +18,7 @@
 
 #else
 
-// The condition is compiled as an operand of `sizeof`, not evaluated, so that
-// it stays valid C, and the variables that only it reads are used.
+// Under `sizeof`, the condition stays checked as C and its variables count as used.
 #define INK_ASSERT(cond) ((void)sizeof(!(cond)))
 
 #endif

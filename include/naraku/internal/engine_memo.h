@@ -1,8 +1,6 @@
 #ifndef NARAKU_INTERNAL_ENGINE_MEMO_H
 #define NARAKU_INTERNAL_ENGINE_MEMO_H
 
-// The memo table of the virtual machine.
-
 #include <naraku/error.h>
 #include <naraku/internal/engine.h>
 #include <naraku/internal/engine_state.h>
@@ -11,42 +9,29 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/** 64 positions per chunk. */
 #define INK_MEMO_CHUNK_SHIFT 6
 
-/** What `ink_memo_visit` found, and what the other functions did. */
 typedef enum {
-  /** The key was not recorded: it is now, or waits. */
+  /** The key is recorded now, or waits. */
   INK_MEMO_NEW,
-  /** The key was recorded (its value). */
   INK_MEMO_HIT,
-  /** The location is not memoized for these registers. */
   INK_MEMO_SKIP,
-  /** The table cannot hold a chunk: the matching does not use it any more. */
+  /** The table cannot hold a chunk, and the matching does not use it any more. */
   INK_MEMO_OFF,
 } ink_memo_result_t;
 
-// The functions that each search and each try call are inline: a search is
-// short in a scan of many matches.
+// Inline: a search is short in a scan of many matches.
 
 void ink_memo_free(ink_matching_state_t* state);
 
-/** Frees the chunks, and clears the slots and the stack. */
 void ink_memo_clear(ink_matching_state_t* state);
 
 void ink_memo_free_chunks_below(ink_matching_state_t* state, size_t pos);
 
-/**
- * Sets `*on` if the memo table can be used for the matching (its entries are
- * within the limit), and returns an error if it cannot but must be.
- */
+/** Returns an error if the memo table must be used but is over the limit. */
 nk_error_t ink_memo_start(ink_matching_state_t* state, const ink_program_t* prog, size_t len, bool* on);
 
-/**
- * Frees the chunks before the chunk of `pos`: a program without memo
- * locations in lookbehinds does not read them again in the tries from `pos`
- * on.
- */
+/** Only for a program without memo locations in lookbehinds, which does not read them again. */
 static inline void ink_memo_release_below(ink_matching_state_t* state, size_t pos) {
   if (state->memo.lo < state->memo.hi && state->memo.lo < pos >> INK_MEMO_CHUNK_SHIFT) {
     ink_memo_free_chunks_below(state, pos);
@@ -65,11 +50,6 @@ static inline void ink_memo_clear_column(ink_matching_state_t* state, size_t pos
   }
 }
 
-/**
- * Keeps the records of the last search if `again` and it was on the same
- * string by the same program (with the same beginning, if the program reads
- * it), and frees those it does not read again; otherwise clears the table.
- */
 static inline void ink_memo_begin_search(
   ink_matching_state_t* state,
   const ink_program_t* prog,
@@ -104,11 +84,8 @@ static inline void ink_memo_begin_search(
 }
 
 /**
- * Notes how the search ended for the next search again: a matching that
- * stopped at an error leaves keys recorded as failed that it did not know the
- * matching from, anywhere before where it stopped; a match leaves them at its
- * end at most, as the keys out of the lookarounds and the atomic groups are
- * recorded when the matching reaches them.
+ * A matching that stopped at an error leaves keys wrongly recorded as failed
+ * anywhere before where it stopped; a match leaves them at its end at most.
  */
 static inline void
 ink_memo_end_search(ink_matching_state_t* state, nk_error_t err, bool matched, const ink_match_t* match) {
@@ -119,10 +96,6 @@ ink_memo_end_search(ink_matching_state_t* state, nk_error_t err, bool matched, c
   }
 }
 
-/**
- * The words of the chunk of `pos`, if it is made and the location `m` has a
- * `memo_plain_keys` key; otherwise NULL, for `ink_memo_visit`.
- */
 static inline uint64_t*
 ink_memo_plain_words(const ink_matching_state_t* state, const ink_program_t* prog, uint32_t m, size_t pos) {
   size_t c = pos >> INK_MEMO_CHUNK_SHIFT;
@@ -132,17 +105,9 @@ ink_memo_plain_words(const ink_matching_state_t* state, const ink_program_t* pro
   return state->memo.chunks[c];
 }
 
-/**
- * The number of the atomic groups around the location `m` (`*count`), and the
- * `level`-th of them (from 1, the outermost), or `INK_NO_MEMO`.
- */
+/** `level` counts from 1, the outermost. */
 uint32_t ink_memo_atomics(const ink_program_t* prog, uint32_t m, uint32_t level, uint32_t* count);
 
-/**
- * Records the keys waiting above `height`: those whose matching went to the
- * end of the lookaround if `ended` (with the trail up to `ttop` and the
- * groups `caps` then), or failed.
- */
 ink_memo_result_t ink_memo_settle(
   ink_matching_state_t* state,
   const ink_program_t* prog,
@@ -154,28 +119,13 @@ ink_memo_result_t ink_memo_settle(
   nk_error_t* err
 );
 
-/**
- * Records the waiting keys above `ctop`, the height of the stack of the
- * choices after a backtrack, as failed (the heights of the waiting keys do
- * not go down from the bottom of the stack).
- */
+/** Relies on the heights of the waiting keys not going down from the bottom of the stack. */
 ink_memo_result_t
 ink_memo_settle_failed(ink_matching_state_t* state, const ink_program_t* prog, size_t ctop, nk_error_t* err);
 
-/**
- * The keys waiting above `height` went to the end of the atomic group
- * `atomic`, which cuts the stack of the choices to `cut`.
- */
 void ink_memo_commit(ink_matching_state_t* state, size_t height, uint32_t atomic, size_t cut);
 
-/**
- * Reaches the key of the memo location `m` at `pos`, by the registers of the
- * repetitions and the groups of the current frame and the nearest ends of
- * its shortest matches, `nearest_stride` apart. The choices of the matching
- * from the key are pushed above `height`. Finds its value (and its groups,
- * from `replay` in the values of the memo table), or records it or makes it
- * wait. Sets `*err` if it returns `INK_MEMO_OFF` for an error.
- */
+/** Sets `*err` if it returns `INK_MEMO_OFF` for an error. */
 ink_memo_result_t ink_memo_visit(
   ink_matching_state_t* state,
   const ink_program_t* prog,
@@ -195,10 +145,6 @@ ink_memo_result_t ink_memo_visit(
 
 void ink_absences_free(ink_matching_state_t* state);
 
-/**
- * Keeps the tables of the last search if `again` and it was on the same
- * string by the same program, or makes them again.
- */
 void ink_absences_begin_search(
   ink_matching_state_t* state,
   const ink_program_t* prog,
@@ -208,11 +154,7 @@ void ink_absences_begin_search(
   bool again
 );
 
-/**
- * The nearest end of the shortest match of the absence operator `k` from
- * `pos` (`INK_UNSET` for none), if it is known or found by the DFAs; false
- * otherwise. Sets `*err` on an error.
- */
+/** Returns false if the end is neither known nor found by the DFAs. */
 bool ink_absence_nearest(
   ink_matching_state_t* state,
   const ink_program_t* prog,
@@ -224,7 +166,6 @@ bool ink_absence_nearest(
   nk_error_t* err
 );
 
-/** Keeps `end` if it depends on nothing else (`INK_ABSENCE_REUSABLE`). */
 nk_error_t ink_absence_keep(ink_matching_state_t* state, const ink_program_t* prog, uint32_t k, size_t pos, size_t end);
 
 #endif

@@ -1,11 +1,7 @@
 /**
  * @file naraku/internal/error_messages.h
  *
- * The messages of the errors and of the warnings, one for each code, and so
- * the list of the codes. `nk_error_message` and `nk_warning_message` switch on
- * all of them, so that the compiler checks that every code has one;
- * `nk_prism_error_message` only on the errors of the parsers, so that prism
- * compiles only their messages.
+ * Split so that prism compiles only the messages of the parsers.
  */
 
 #ifndef NARAKU_INTERNAL_ERROR_MESSAGES_H
@@ -15,12 +11,9 @@
 
 // clang-format off
 #define INK_PARSER_ERROR_MESSAGES(X)                                                                          \
-  /* Resources: */                                                                                           \
   X(NK_ERR_MEMORY_ALLOCATION_FAILED, "memory allocation failed")                                             \
-  /* Internal errors: */                                                                                     \
   X(NK_ERR_INTERNAL_ERROR, "BUG: internal error")                                                            \
   X(NK_ERR_PARSER_BUG, "BUG: parser")                                                                        \
-  /* The pattern: */                                                                                         \
   X(NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN, "invalid byte sequence")                                        \
   X(NK_ERR_INCOMPLETE_ESCAPE, "incomplete escape sequence")                                                  \
   X(NK_ERR_UNKNOWN_ESCAPE, "unknown escape sequence")                                                        \
@@ -96,7 +89,6 @@
   X(NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN, "unsupported character name")                                   \
   X(NK_ERR_UNTERMINATED_STRING_DISJUNCTION, "unterminated string disjunction \\q{...}")                      \
   X(NK_ERR_SET_IN_STRING_DISJUNCTION, "escape of a set in string disjunction \\q{...}")                      \
-  /* Limits: */                                                                                              \
   X(NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER, "number in quantifier is too large")                              \
   X(NK_ERR_TOO_MANY_CAPTURE_GROUPS, "too many capture groups")                                               \
   X(NK_ERR_TOO_LARGE_CAPTURE_NUMBER, "capture number is too large")                                          \
@@ -108,17 +100,14 @@
   X(NK_ERR_PROGRAM_TOO_LARGE, "too many strings, sets or other parts of the program")
 
 #define INK_NON_PARSER_ERROR_MESSAGES(X)                                                                     \
-  /* Misuses of the API: */                                                                                  \
   X(NK_ERR_INVALID_CASE_MAP_LOCALE, "invalid locale for this case mapping")                                  \
   X(NK_ERR_INVALID_CASE_FOLD, "invalid mode or locale of case folding")                                      \
   X(NK_ERR_INVALID_NORMALIZATION_FORM, "invalid normalization form")                                         \
   X(NK_ERR_INVALID_PROGRAM, "invalid program of the matching")                                               \
-  /* The matching: */                                                                                        \
   X(NK_ERR_MATCH_STACK_LIMIT_EXCEEDED, "the matching used more stack than its limit")                        \
   X(NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED, "the matching used more memo table than its limit")                    \
   X(NK_ERR_MATCH_TIMEOUT, "the matching ran longer than its timeout")                                        \
   X(NK_ERR_MATCH_INTERRUPTED, "the matching was interrupted")                                                \
-  /* The input: */                                                                                           \
   X(NK_ERR_INVALID_BYTE_SEQUENCE, "invalid byte sequence")                                                   \
   X(NK_ERR_UNSUPPORTED_ENCODING, "the operation is not available for the encoding")                          \
   X(NK_ERR_INVALID_CHAR_PROP_NAME, "invalid character property name")                                        \

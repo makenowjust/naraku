@@ -1,15 +1,9 @@
 /**
  * @file naraku/internal/allocator.h
  *
- * The functions by which Naraku allocates and frees memory: those of the C
- * library, or, with `-DNARAKU_XALLOCATOR`, those that the host defines in
- * `naraku_xallocator.h`. The optional sized ones are also given the size of
- * the block as it was allocated or last reallocated.
- *
- * They behave as `malloc`, `realloc` and `free`. On failure, the allocating
- * ones return NULL, and Naraku returns `NK_ERR_MEMORY_ALLOCATION_FAILED`. They
- * may also not return, as by `longjmp`; then the blocks that the call of
- * Naraku holds only in its local variables are left unfreed.
+ * With `-DNARAKU_XALLOCATOR`, the host defines these in `naraku_xallocator.h`.
+ * They may not return, as by `longjmp`; then the blocks that the call of Naraku
+ * holds only in its local variables are left unfreed.
  */
 
 #ifndef NARAKU_INTERNAL_ALLOCATOR_H
