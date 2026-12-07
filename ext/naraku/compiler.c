@@ -30,10 +30,10 @@ typedef nk_error_t (*binary_t)(
 );
 
 // A call of a translated function: the compiler, whose arenas have the objects
-// of the call, and the cache of the ranges and the strings of the properties
-// of the call (both released by `with_compiler` also when the Ruby raises, in
-// a stage of the flow too), the function of `CodeRanges` with one or two sets,
-// and the arguments.
+// of the call (released by `with_compiler` also when the Ruby raises, in a
+// stage of the flow too), the encoding cache that the caller gives to the
+// functions that read it (a `Naraku::C::EncodingCache`), the function of
+// `CodeRanges` with one or two sets, and the arguments.
 typedef struct {
   ink_compiler_t compiler;
   nk_encoding_cache_t* encoding_cache;
@@ -45,17 +45,10 @@ typedef struct {
 static VALUE free_compiler(VALUE arg) {
   call_t* call = (call_t*)arg;
   ink_compiler_free(&call->compiler);
-  nk_encoding_cache_free(call->encoding_cache);
   return Qnil;
 }
 
 static VALUE with_compiler(VALUE (*body)(VALUE), call_t* call) {
-  call->encoding_cache = nk_encoding_cache_new();
-  if (call->encoding_cache == NULL) {
-    rb_exc_raise(
-      rb_funcall(rb_path2class("Naraku::Error"), rb_intern("from_code"), 1, INT2FIX(NK_ERR_MEMORY_ALLOCATION_FAILED))
-    );
-  }
   ink_compiler_init(&call->compiler, COMPILER_SIZE_LIMIT);
   return rb_ensure(body, (VALUE)call, free_compiler, (VALUE)call);
 }
@@ -470,10 +463,11 @@ static VALUE case_folds_body(VALUE arg) {
 
 /*
  * call-seq:
- *   case_folds_init(enc, keys, queries) -> [tables, cached]
+ *   case_folds_init(enc, encoding_cache, keys, queries) -> [tables, cached]
  *
  * `ink_case_folds_init`: `[[[simple_classes, multi_folds, folded_from_others,
- * classes, folding_to], ...], cached]` of `CaseFolds` of `enc` for each of
+ * classes, folding_to], ...], cached]` of `CaseFolds` of `enc`, with the
+ * classes of case folding of `encoding_cache`, for each of
  * `keys`, `[case_fold, mode]` (an `nk_case_fold_t` and an `nk_charset_mode_t`
  * of `Naraku::C`), where `folded_from_others` are whether each code of each of
  * `queries` is in the case folding of others, `folding_to` are the codes that
@@ -481,8 +475,8 @@ static VALUE case_folds_body(VALUE arg) {
  * `cached` is whether the tables of the keys are the same when they are asked
  * again.
  */
-static VALUE c_internal_case_folds_init(VALUE self, VALUE enc, VALUE keys, VALUE queries) {
-  call_t call = {.args = {enc, keys, queries}};
+static VALUE c_internal_case_folds_init(VALUE self, VALUE enc, VALUE encoding_cache, VALUE keys, VALUE queries) {
+  call_t call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {enc, keys, queries}};
   return with_compiler(case_folds_body, &call);
 }
 
@@ -917,15 +911,16 @@ static VALUE tree_rewrites_body(VALUE arg) {
 
 /*
  * call-seq:
- *   tree_rewrites_init(enc, tree) -> rewrites
+ *   tree_rewrites_init(enc, encoding_cache, tree) -> rewrites
  *
  * `ink_tree_rewrites_init`: `[one_char_set, byte_peek, reduce_nested,
- * sets_groups?, keep_reachable?]` of each node of `tree` (`Tree`) in `enc`, by
+ * sets_groups?, keep_reachable?]` of each node of `tree` (`Tree`) in `enc`,
+ * with `encoding_cache`, by
  * `TreeRewrites` and `Tree`: `byte_peek` of an assertion and `reduce_nested`
  * of a quantifier (nil for the other nodes).
  */
-static VALUE c_internal_tree_rewrites_init(VALUE self, VALUE enc, VALUE tree) {
-  call_t call = {.args = {enc, tree}};
+static VALUE c_internal_tree_rewrites_init(VALUE self, VALUE enc, VALUE encoding_cache, VALUE tree) {
+  call_t call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {enc, tree}};
   return with_compiler(tree_rewrites_body, &call);
 }
 
@@ -1039,26 +1034,27 @@ static VALUE class_set_reader_body(VALUE arg) {
 
 /*
  * call-seq:
- *   class_set_reader_init(enc, tree, i) -> [nodes, keys, fold_classes, ignore_case]
+ *   class_set_reader_init(enc, encoding_cache, tree, i) -> [nodes, keys, fold_classes, ignore_case]
  *
  * `ink_class_set_reader_init`: `[nodes, keys, fold_classes, ignore_case]` of
- * `ClassSet::Reader` of the node `i` of `tree` (`Tree`) in `enc`: the nodes as
+ * `ClassSet::Reader` of the node `i` of `tree` (`Tree`) in `enc`, with
+ * `encoding_cache`: the nodes as
  * `ClassSet::Node#to_a`, and the keys as `ClassSet::Key#to_a`.
  */
-static VALUE c_internal_class_set_reader_init(VALUE self, VALUE enc, VALUE tree, VALUE i) {
-  call_t call = {.args = {enc, tree, i}};
+static VALUE c_internal_class_set_reader_init(VALUE self, VALUE enc, VALUE encoding_cache, VALUE tree, VALUE i) {
+  call_t call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {enc, tree, i}};
   return with_compiler(class_set_reader_body, &call);
 }
 
-// The result of the method `method` of `CharSets` of `enc` for `tree`
-// (`Tree`) with `args`, the charset modes as Symbols: `[i]` for `:of_node`,
-// `:strings`, `:check_complements` and `:ignore_case`, `[i, class_sets]` for
-// `:check_names`, `[e, mode,
+// The result of the method `method` of `CharSets` of `enc`, with
+// `encoding_cache`, for `tree` (`Tree`) with `args`, the charset modes as
+// Symbols: `[i]` for `:of_node`, `:strings`, `:check_complements` and
+// `:ignore_case`, `[i, class_sets]` for `:check_names`, `[e, mode,
 // string_escapes]` for `:range`, `[e, positive, mode]` for `:named`, `[mode,
 // ascii_only]` for `:word`, and `[prop, mode]` for `:prop`.
-static VALUE char_sets(VALUE enc, VALUE tree, VALUE method, VALUE args) {
+static VALUE char_sets(VALUE enc, VALUE encoding_cache, VALUE tree, VALUE method, VALUE args) {
   Check_Type(method, T_SYMBOL);
-  call_t call = {.args = {enc, tree, method, args}};
+  call_t call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {enc, tree, method, args}};
   return with_compiler(char_sets_body, &call);
 }
 
@@ -1503,23 +1499,27 @@ static VALUE build_body(VALUE arg) {
 }
 
 static VALUE build_parsed(const nk_parser_t* parser, const nk_node_t* root, VALUE arg) {
-  const VALUE* args = (const VALUE*)arg;
-  parsed_call_t parsed = {.call = {.args = {args[0], args[1]}}, .parser = parser, .root = root};
+  parsed_call_t parsed = *(const parsed_call_t*)arg;
+  parsed.parser = parser;
+  parsed.root = root;
   return with_compiler(build_body, &parsed.call);
 }
 
 /*
  * call-seq:
- *   pipeline_build(root, enc, optimize) -> [parts, contents]
+ *   pipeline_build(root, enc, encoding_cache, optimize) -> [parts, contents]
  *
  * `ink_pipeline_build`: the IR of the tree of the parser `root` (a
- * `Naraku::C::Node`, see `tree_of`) by the Builder in C for `enc`, with the
+ * `Naraku::C::Node`, see `tree_of`) by the Builder in C for `enc`, with
+ * `encoding_cache` and the
  * optimizations if `optimize`: the parts of the IR as `ir_init` gives them,
  * and its contents of the shortest matches.
  */
-static VALUE c_internal_pipeline_build(VALUE self, VALUE root, VALUE enc, VALUE optimize) {
-  VALUE args[2] = {enc, optimize};
-  return with_c_tree(root, build_parsed, (VALUE)args);
+static VALUE c_internal_pipeline_build(VALUE self, VALUE root, VALUE enc, VALUE encoding_cache, VALUE optimize) {
+  parsed_call_t parsed = {
+    .call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {enc, optimize}}
+  };
+  return with_c_tree(root, build_parsed, (VALUE)&parsed);
 }
 
 // Makes the IR of the calls of the methods of `IR` (each `[name, *args]`,
@@ -1782,16 +1782,16 @@ static VALUE first_bytes_body(VALUE arg) {
 
 /*
  * call-seq:
- *   first_bytes_init(calls, enc) -> [entries, after_ops, peek_bits, backward]
+ *   first_bytes_init(calls, enc, encoding_cache) -> [entries, after_ops, peek_bits, backward]
  *
  * `ink_first_bytes_init`: `[entries, after_ops, peek_bits, backward]` of
  * `FirstBytes` of the IR of the calls `calls` (as `ir_init` takes them) in the
- * encoding `enc`: the set of the entry of each block and those after each of
- * its operations, the bits of each string as a table of PEEK, and whether each
- * block is read backward.
+ * encoding `enc`, with `encoding_cache`: the set of the entry of each block and
+ * those after each of its operations, the bits of each string as a table of
+ * PEEK, and whether each block is read backward.
  */
-static VALUE c_internal_first_bytes_init(VALUE self, VALUE calls, VALUE enc) {
-  call_t call = {.args = {calls, enc}};
+static VALUE c_internal_first_bytes_init(VALUE self, VALUE calls, VALUE enc, VALUE encoding_cache) {
+  call_t call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {calls, enc}};
   return with_compiler(first_bytes_body, &call);
 }
 
@@ -2122,15 +2122,15 @@ static VALUE prefilter_body(VALUE arg) {
 
 /*
  * call-seq:
- *   prefilter_of(calls, enc) -> [fields, strs]
+ *   prefilter_of(calls, enc, encoding_cache) -> [fields, strs]
  *
- * `ink_prefilter_of`: `[fields, strs]` of `Prefilter.of` on the IR of the
- * calls `calls` (as `ir_init` takes them) in the encoding `enc`, with its
- * `FirstBytes`: the fields of the prefilter, and the strings of the IR after
- * it (with those that it adds).
+ * `ink_prefilter_of`: `[fields, strs]` of `Prefilter.of` on the IR of the calls
+ * `calls` (as `ir_init` takes them) in the encoding `enc`, with its
+ * `FirstBytes` (with `encoding_cache`): the fields of the prefilter, and the
+ * strings of the IR after it (with those that it adds).
  */
-static VALUE c_internal_prefilter_of(VALUE self, VALUE calls, VALUE enc) {
-  call_t call = {.args = {calls, enc}};
+static VALUE c_internal_prefilter_of(VALUE self, VALUE calls, VALUE enc, VALUE encoding_cache) {
+  call_t call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {calls, enc}};
   return with_compiler(prefilter_body, &call);
 }
 
@@ -2173,7 +2173,18 @@ static VALUE lower_body(VALUE arg) {
   ink_compiler_t* compiler = &call->parsed.call.compiler;
   const nk_encoding_t* enc = naraku_encoding_get(call->parsed.call.args[0]);
   ink_program_desc_t desc;
-  check(compiler, ink_lower(compiler, call->parsed.parser, call->parsed.root, enc, &call->options, &desc));
+  check(
+    compiler,
+    ink_lower(
+      compiler,
+      call->parsed.parser,
+      call->parsed.root,
+      enc,
+      call->parsed.call.encoding_cache,
+      &call->options,
+      &desc
+    )
+  );
   ink_program_t* prog;
   check(compiler, ink_program_new(enc, &desc, &prog));
   ink_program_free(prog);
@@ -2189,19 +2200,21 @@ static VALUE lower_parsed(const nk_parser_t* parser, const nk_node_t* root, VALU
 
 /*
  * call-seq:
- *   lower(root, enc, options) -> desc
+ *   lower(root, enc, encoding_cache, options) -> desc
  *
  * `ink_lower`: the description of the program (`out_desc`, an
- * `ink_program_desc_t` as `program_new` takes it) that the compiler in C
- * makes of the tree of the parser `root` (a `Naraku::C::Node`, see
- * `tree_of`) for `enc`, with the options of the compilation `options` (an
+ * `ink_program_desc_t` as `program_new` takes it) that the compiler in C makes
+ * of the tree of the parser `root` (a `Naraku::C::Node`, see `tree_of`) for
+ * `enc`, with `encoding_cache` and the options of the compilation `options` (an
  * `ink_compile_options_t`, `{optimize:, max_linear_memo_keys_per_char:,
  * match_limits:, match_options:}`, the last two `nil` for the defaults),
- * without the checks of the execution settings. The program of the
- * description is made (and freed), which checks it.
+ * without the checks of the execution settings. The program of the description
+ * is made (and freed), which checks it.
  */
-static VALUE c_internal_lower(VALUE self, VALUE root, VALUE enc, VALUE options) {
-  compile_call_t call = {.parsed = {.call = {.args = {enc}}}};
+static VALUE c_internal_lower(VALUE self, VALUE root, VALUE enc, VALUE encoding_cache, VALUE options) {
+  compile_call_t call = {
+    .parsed = {.call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {enc}}}
+  };
   compile_options_get(options, &call);
   return with_c_tree(root, lower_parsed, (VALUE)&call);
 }
@@ -2211,7 +2224,18 @@ static VALUE program_of_body(VALUE arg) {
   ink_compiler_t* compiler = &call->parsed.call.compiler;
   const nk_encoding_t* enc = naraku_encoding_get(call->parsed.call.args[0]);
   ink_program_t* prog;
-  check(compiler, ink_program_of(compiler, call->parsed.parser, call->parsed.root, enc, &call->options, &prog));
+  check(
+    compiler,
+    ink_program_of(
+      compiler,
+      call->parsed.parser,
+      call->parsed.root,
+      enc,
+      call->parsed.call.encoding_cache,
+      &call->options,
+      &prog
+    )
+  );
   naraku_internal_program_set(call->program, prog);
   return Qnil;
 }
@@ -2225,16 +2249,21 @@ static VALUE program_of_parsed(const nk_parser_t* parser, const nk_node_t* root,
 
 /*
  * call-seq:
- *   program_of(root, enc, options, program) -> nil
+ *   program_of(root, enc, encoding_cache, options, program) -> nil
  *
- * `ink_program_of`: makes `program` (`out_prog`: a
- * `Naraku::Internal::Program`, as `allocate` makes it) the program that the compiler in C makes of the tree
+ * `ink_program_of`: makes `program` (`out_prog`: a `Naraku::Internal::Program`,
+ * as `allocate` makes it) the program that the compiler in C makes of the tree
  * of the parser `root` (a `Naraku::C::Node`, see `tree_of`) for `enc`, with
- * the options of the compilation `options` (as `lower` takes them), and with
- * the checks of the execution settings written at the head of the pattern.
+ * `encoding_cache` and the options of the compilation `options` (as `lower`
+ * takes them), and with the checks of the execution settings written at the
+ * head of the pattern.
  */
-static VALUE c_internal_program_of(VALUE self, VALUE root, VALUE enc, VALUE options, VALUE program) {
-  compile_call_t call = {.parsed = {.call = {.args = {enc}}}, .program = program};
+static VALUE
+c_internal_program_of(VALUE self, VALUE root, VALUE enc, VALUE encoding_cache, VALUE options, VALUE program) {
+  compile_call_t call = {
+    .parsed = {.call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {enc}}},
+    .program = program
+  };
   compile_options_get(options, &call);
   return with_c_tree(root, program_of_parsed, (VALUE)&call);
 }
@@ -2276,109 +2305,112 @@ static VALUE c_internal_names_range_end(VALUE self, VALUE enc, VALUE query) {
 
 /*
  * call-seq:
- *   char_sets_of_node(enc, tree, args) -> result
+ *   char_sets_of_node(enc, encoding_cache, tree, args) -> result
  *
- * `ink_char_sets_of_node`: `CharSets#of_node` of `enc` for `tree` (`Tree`)
- * with `args`, `[i]` (the charset modes as Symbols): the set of the node `i`.
+ * `ink_char_sets_of_node`: `CharSets#of_node` of `enc`, with `encoding_cache`,
+ * for `tree` (`Tree`) with `args`, `[i]` (the charset modes as Symbols): the
+ * set of the node `i`.
  */
-static VALUE c_internal_char_sets_of_node(VALUE self, VALUE enc, VALUE tree, VALUE args) {
-  return char_sets(enc, tree, ID2SYM(rb_intern("of_node")), args);
+static VALUE c_internal_char_sets_of_node(VALUE self, VALUE enc, VALUE encoding_cache, VALUE tree, VALUE args) {
+  return char_sets(enc, encoding_cache, tree, ID2SYM(rb_intern("of_node")), args);
 }
 
 /*
  * call-seq:
- *   char_sets_strings(enc, tree, args) -> result
+ *   char_sets_strings(enc, encoding_cache, tree, args) -> result
  *
- * `ink_char_sets_strings`: `CharSets#strings` of `enc` for `tree` (`Tree`)
- * with `args`, `[i]` (the charset modes as Symbols): the strings of the node
- * `i`.
+ * `ink_char_sets_strings`: `CharSets#strings` of `enc`, with `encoding_cache`,
+ * for `tree` (`Tree`) with `args`, `[i]` (the charset modes as Symbols): the
+ * strings of the node `i`.
  */
-static VALUE c_internal_char_sets_strings(VALUE self, VALUE enc, VALUE tree, VALUE args) {
-  return char_sets(enc, tree, ID2SYM(rb_intern("strings")), args);
+static VALUE c_internal_char_sets_strings(VALUE self, VALUE enc, VALUE encoding_cache, VALUE tree, VALUE args) {
+  return char_sets(enc, encoding_cache, tree, ID2SYM(rb_intern("strings")), args);
 }
 
 /*
  * call-seq:
- *   char_sets_check_names(enc, tree, args) -> result
+ *   char_sets_check_names(enc, encoding_cache, tree, args) -> result
  *
- * `ink_char_sets_check_names`: `CharSets#check_names` of `enc` for `tree`
- * (`Tree`) with `args`, `[i, class_sets]` (the charset modes as Symbols):
- * checks the names of the node `i`, and returns `nil`.
+ * `ink_char_sets_check_names`: `CharSets#check_names` of `enc`, with
+ * `encoding_cache`, for `tree` (`Tree`) with `args`, `[i, class_sets]` (the
+ * charset modes as Symbols): checks the names of the node `i`, and returns
+ * `nil`.
  */
-static VALUE c_internal_char_sets_check_names(VALUE self, VALUE enc, VALUE tree, VALUE args) {
-  return char_sets(enc, tree, ID2SYM(rb_intern("check_names")), args);
+static VALUE c_internal_char_sets_check_names(VALUE self, VALUE enc, VALUE encoding_cache, VALUE tree, VALUE args) {
+  return char_sets(enc, encoding_cache, tree, ID2SYM(rb_intern("check_names")), args);
 }
 
 /*
  * call-seq:
- *   char_sets_check_complements(enc, tree, args) -> result
+ *   char_sets_check_complements(enc, encoding_cache, tree, args) -> result
  *
- * `ink_char_sets_check_complements`: `CharSets#check_complements` of `enc` for
- * `tree` (`Tree`) with `args`, `[i]` (the charset modes as Symbols): checks
- * the complements of the node `i`, and returns `nil`.
+ * `ink_char_sets_check_complements`: `CharSets#check_complements` of `enc`,
+ * with `encoding_cache`, for `tree` (`Tree`) with `args`, `[i]` (the charset
+ * modes as Symbols): checks the complements of the node `i`, and returns `nil`.
  */
-static VALUE c_internal_char_sets_check_complements(VALUE self, VALUE enc, VALUE tree, VALUE args) {
-  return char_sets(enc, tree, ID2SYM(rb_intern("check_complements")), args);
+static VALUE
+c_internal_char_sets_check_complements(VALUE self, VALUE enc, VALUE encoding_cache, VALUE tree, VALUE args) {
+  return char_sets(enc, encoding_cache, tree, ID2SYM(rb_intern("check_complements")), args);
 }
 
 /*
  * call-seq:
- *   char_sets_ignore_case(enc, tree, args) -> result
+ *   char_sets_ignore_case(enc, encoding_cache, tree, args) -> result
  *
- * `ink_char_sets_ignore_case`: `CharSets#ignore_case` of `enc` for `tree`
- * (`Tree`) with `args`, `[i]` (the charset modes as Symbols): `[singles,
- * sequences]` of the node `i` under `i`.
+ * `ink_char_sets_ignore_case`: `CharSets#ignore_case` of `enc`, with
+ * `encoding_cache`, for `tree` (`Tree`) with `args`, `[i]` (the charset modes
+ * as Symbols): `[singles, sequences]` of the node `i` under `i`.
  */
-static VALUE c_internal_char_sets_ignore_case(VALUE self, VALUE enc, VALUE tree, VALUE args) {
-  return char_sets(enc, tree, ID2SYM(rb_intern("ignore_case")), args);
+static VALUE c_internal_char_sets_ignore_case(VALUE self, VALUE enc, VALUE encoding_cache, VALUE tree, VALUE args) {
+  return char_sets(enc, encoding_cache, tree, ID2SYM(rb_intern("ignore_case")), args);
 }
 
 /*
  * call-seq:
- *   char_sets_range(enc, tree, args) -> result
+ *   char_sets_range(enc, encoding_cache, tree, args) -> result
  *
- * `ink_char_sets_range`: `CharSets#range` of `enc` for `tree` (`Tree`) with
- * `args`, `[e, mode, string_escapes]` (the charset modes as Symbols): the set
- * of the range of the expression `e`.
+ * `ink_char_sets_range`: `CharSets#range` of `enc`, with `encoding_cache`, for
+ * `tree` (`Tree`) with `args`, `[e, mode, string_escapes]` (the charset modes
+ * as Symbols): the set of the range of the expression `e`.
  */
-static VALUE c_internal_char_sets_range(VALUE self, VALUE enc, VALUE tree, VALUE args) {
-  return char_sets(enc, tree, ID2SYM(rb_intern("range")), args);
+static VALUE c_internal_char_sets_range(VALUE self, VALUE enc, VALUE encoding_cache, VALUE tree, VALUE args) {
+  return char_sets(enc, encoding_cache, tree, ID2SYM(rb_intern("range")), args);
 }
 
 /*
  * call-seq:
- *   char_sets_named(enc, tree, args) -> result
+ *   char_sets_named(enc, encoding_cache, tree, args) -> result
  *
- * `ink_char_sets_named`: `CharSets#named` of `enc` for `tree` (`Tree`) with
- * `args`, `[e, positive, mode]` (the charset modes as Symbols): the set of the
- * named property of the expression `e`.
+ * `ink_char_sets_named`: `CharSets#named` of `enc`, with `encoding_cache`, for
+ * `tree` (`Tree`) with `args`, `[e, positive, mode]` (the charset modes as
+ * Symbols): the set of the named property of the expression `e`.
  */
-static VALUE c_internal_char_sets_named(VALUE self, VALUE enc, VALUE tree, VALUE args) {
-  return char_sets(enc, tree, ID2SYM(rb_intern("named")), args);
+static VALUE c_internal_char_sets_named(VALUE self, VALUE enc, VALUE encoding_cache, VALUE tree, VALUE args) {
+  return char_sets(enc, encoding_cache, tree, ID2SYM(rb_intern("named")), args);
 }
 
 /*
  * call-seq:
- *   char_sets_word(enc, tree, args) -> result
+ *   char_sets_word(enc, encoding_cache, tree, args) -> result
  *
- * `ink_char_sets_word`: `CharSets#word` of `enc` for `tree` (`Tree`) with
- * `args`, `[mode, ascii_only]` (the charset modes as Symbols): the set of the
- * word characters.
+ * `ink_char_sets_word`: `CharSets#word` of `enc`, with `encoding_cache`, for
+ * `tree` (`Tree`) with `args`, `[mode, ascii_only]` (the charset modes as
+ * Symbols): the set of the word characters.
  */
-static VALUE c_internal_char_sets_word(VALUE self, VALUE enc, VALUE tree, VALUE args) {
-  return char_sets(enc, tree, ID2SYM(rb_intern("word")), args);
+static VALUE c_internal_char_sets_word(VALUE self, VALUE enc, VALUE encoding_cache, VALUE tree, VALUE args) {
+  return char_sets(enc, encoding_cache, tree, ID2SYM(rb_intern("word")), args);
 }
 
 /*
  * call-seq:
- *   char_sets_prop(enc, tree, args) -> result
+ *   char_sets_prop(enc, encoding_cache, tree, args) -> result
  *
- * `ink_char_sets_prop`: `CharSets#prop` of `enc` for `tree` (`Tree`) with
- * `args`, `[prop, mode]` (the charset modes as Symbols): the set of the
- * property `prop`.
+ * `ink_char_sets_prop`: `CharSets#prop` of `enc`, with `encoding_cache`, for
+ * `tree` (`Tree`) with `args`, `[prop, mode]` (the charset modes as Symbols):
+ * the set of the property `prop`.
  */
-static VALUE c_internal_char_sets_prop(VALUE self, VALUE enc, VALUE tree, VALUE args) {
-  return char_sets(enc, tree, ID2SYM(rb_intern("prop")), args);
+static VALUE c_internal_char_sets_prop(VALUE self, VALUE enc, VALUE encoding_cache, VALUE tree, VALUE args) {
+  return char_sets(enc, encoding_cache, tree, ID2SYM(rb_intern("prop")), args);
 }
 
 void Init_naraku_compiler(void) {
@@ -2392,12 +2424,12 @@ void Init_naraku_compiler(void) {
   rb_define_module_function(mInternal, "code_ranges_difference", c_internal_code_ranges_difference, 2);
   rb_define_module_function(mInternal, "code_ranges_include", c_internal_code_ranges_include, 2);
   rb_define_module_function(mInternal, "class_set_init", c_internal_class_set_init, 4);
-  rb_define_module_function(mInternal, "case_folds_init", c_internal_case_folds_init, 3);
+  rb_define_module_function(mInternal, "case_folds_init", c_internal_case_folds_init, 4);
   rb_define_module_function(mInternal, "names_prop", c_internal_names_prop, 2);
   rb_define_module_function(mInternal, "names_char_name", c_internal_names_char_name, 2);
   rb_define_module_function(mInternal, "names_range_end", c_internal_names_range_end, 2);
   rb_define_module_function(mInternal, "tree_of", c_internal_tree_of, 1);
-  rb_define_module_function(mInternal, "pipeline_build", c_internal_pipeline_build, 3);
+  rb_define_module_function(mInternal, "pipeline_build", c_internal_pipeline_build, 4);
   rb_define_module_function(mInternal, "nullable_nullable", c_internal_nullable_nullable, 1);
   rb_define_module_function(mInternal, "inlined_calls_find", c_internal_inlined_calls_find, 1);
   rb_define_module_function(
@@ -2406,25 +2438,25 @@ void Init_naraku_compiler(void) {
     c_internal_recursion_at_same_position_find,
     1
   );
-  rb_define_module_function(mInternal, "char_sets_of_node", c_internal_char_sets_of_node, 3);
-  rb_define_module_function(mInternal, "char_sets_strings", c_internal_char_sets_strings, 3);
-  rb_define_module_function(mInternal, "char_sets_check_names", c_internal_char_sets_check_names, 3);
-  rb_define_module_function(mInternal, "char_sets_check_complements", c_internal_char_sets_check_complements, 3);
-  rb_define_module_function(mInternal, "char_sets_ignore_case", c_internal_char_sets_ignore_case, 3);
-  rb_define_module_function(mInternal, "char_sets_range", c_internal_char_sets_range, 3);
-  rb_define_module_function(mInternal, "char_sets_named", c_internal_char_sets_named, 3);
-  rb_define_module_function(mInternal, "char_sets_word", c_internal_char_sets_word, 3);
-  rb_define_module_function(mInternal, "char_sets_prop", c_internal_char_sets_prop, 3);
-  rb_define_module_function(mInternal, "tree_rewrites_init", c_internal_tree_rewrites_init, 2);
-  rb_define_module_function(mInternal, "class_set_reader_init", c_internal_class_set_reader_init, 3);
+  rb_define_module_function(mInternal, "char_sets_of_node", c_internal_char_sets_of_node, 4);
+  rb_define_module_function(mInternal, "char_sets_strings", c_internal_char_sets_strings, 4);
+  rb_define_module_function(mInternal, "char_sets_check_names", c_internal_char_sets_check_names, 4);
+  rb_define_module_function(mInternal, "char_sets_check_complements", c_internal_char_sets_check_complements, 4);
+  rb_define_module_function(mInternal, "char_sets_ignore_case", c_internal_char_sets_ignore_case, 4);
+  rb_define_module_function(mInternal, "char_sets_range", c_internal_char_sets_range, 4);
+  rb_define_module_function(mInternal, "char_sets_named", c_internal_char_sets_named, 4);
+  rb_define_module_function(mInternal, "char_sets_word", c_internal_char_sets_word, 4);
+  rb_define_module_function(mInternal, "char_sets_prop", c_internal_char_sets_prop, 4);
+  rb_define_module_function(mInternal, "tree_rewrites_init", c_internal_tree_rewrites_init, 3);
+  rb_define_module_function(mInternal, "class_set_reader_init", c_internal_class_set_reader_init, 4);
   rb_define_module_function(mInternal, "ir_init", c_internal_ir_init, 1);
   rb_define_module_function(mInternal, "alphabet_of", c_internal_alphabet_of, 3);
-  rb_define_module_function(mInternal, "first_bytes_init", c_internal_first_bytes_init, 2);
+  rb_define_module_function(mInternal, "first_bytes_init", c_internal_first_bytes_init, 3);
   rb_define_module_function(mInternal, "lengths_init", c_internal_lengths_init, 2);
   rb_define_module_function(mInternal, "automaton_init", c_internal_automaton_init, 4);
   rb_define_module_function(mInternal, "memo_locations_init", c_internal_memo_locations_init, 1);
   rb_define_module_function(mInternal, "memo_locations_keys", c_internal_memo_locations_keys, 3);
-  rb_define_module_function(mInternal, "prefilter_of", c_internal_prefilter_of, 2);
-  rb_define_module_function(mInternal, "lower", c_internal_lower, 3);
-  rb_define_module_function(mInternal, "program_of", c_internal_program_of, 4);
+  rb_define_module_function(mInternal, "prefilter_of", c_internal_prefilter_of, 3);
+  rb_define_module_function(mInternal, "lower", c_internal_lower, 4);
+  rb_define_module_function(mInternal, "program_of", c_internal_program_of, 5);
 }

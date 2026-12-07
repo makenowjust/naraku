@@ -82,6 +82,9 @@ VALUE naraku_c_case_fold_new(nk_case_fold_t case_fold);
 // The `nk_encoding_t` of a `Naraku::C::Encoding` (encoding.c).
 const nk_encoding_t* naraku_encoding_get(VALUE obj);
 
+// The cache of a `Naraku::C::EncodingCache` that is not freed (encoding.c).
+nk_encoding_cache_t* naraku_c_encoding_cache_get(VALUE obj);
+
 // `nk_prop_name_t`, and `nk_char_name_t` with `string` as an Array of its
 // `1 + NK_MAX_CHAR_NAME_CODES` elements (encoding.c).
 VALUE naraku_c_prop_name_new(const nk_prop_name_t* prop);

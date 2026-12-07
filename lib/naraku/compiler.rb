@@ -28,11 +28,14 @@ module Naraku
     OPCODES = Program::INSNS.each_with_index.to_h { |(name, _), op| [name, op] }.freeze # :nodoc:
 
     # :call-seq:
-    #   compile(pattern, result, enc, implementation: :c, optimize: true, **options) -> Naraku::Program
+    #   compile(pattern, result, enc, encoding_cache, implementation: :c, optimize: true, **options) -> Naraku::Program
     #
     # Compiles the tree of `result`, the `Naraku::ParseResult` of the pattern
     # `pattern` (a String, `Naraku.parse`), for `enc` with the implementation
-    # `implementation:` (`:c` by default, or `:ruby`). An error of the pattern
+    # `implementation:` (`:c` by default, or `:ruby`). The ranges, the strings
+    # and the classes of case folding of the encoding are read from
+    # `encoding_cache` (a `Naraku::C::EncodingCache` that the caller makes and
+    # gives to its compilations), which keeps those that it builds. An error of the pattern
     # is a `Naraku::ParseError`. With `optimize: false`, the program is made
     # without the optimizations (for the tests that compare the matchings
     # with and without them). The limits of compiling are those of `result`
@@ -46,16 +49,17 @@ module Naraku
     # `nk_match_options_t`), each `nil` for the defaults: the execution
     # settings written at the head of the pattern lower the limits and set
     # the options.
-    def self.compile(pattern, result, enc, **) = new(pattern, result, enc, **).compile
+    def self.compile(pattern, result, enc, encoding_cache, **) = new(pattern, result, enc, encoding_cache, **).compile
 
     # :nodoc:
-    def initialize(pattern, result, enc, implementation: :c, optimize: true, match_limits: nil, match_options: nil,
-                   max_linear_memo_keys_per_char: Lowering::DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR)
+    def initialize(pattern, result, enc, encoding_cache, implementation: :c, optimize: true, match_limits: nil,
+                   match_options: nil, max_linear_memo_keys_per_char: Lowering::DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR)
       raise ArgumentError, "unknown implementation: #{implementation.inspect}" unless IMPLEMENTATIONS.include?(implementation)
 
       @pattern = pattern
       @result = result
       @enc = enc
+      @encoding_cache = encoding_cache
       @implementation = implementation
       @optimize = optimize
       @match_limits = match_limits || {}
@@ -70,10 +74,10 @@ module Naraku
       settings = program_settings(@result.execution_settings)
       if @implementation == :c
         options = c_options(Program.settings_of(settings))
-        return Program.new(@enc) { Internal.program_of(@result.c_root, @enc.c_encoding, options, it) }
+        return Program.new(@enc) { Internal.program_of(@result.c_root, @enc.c_encoding, @encoding_cache, options, it) }
       end
 
-      lowered = with_encoding_cache { Pipeline.compile(tree, @enc.c_encoding, it, @result.num_capture_groups, pipeline_settings) }
+      lowered = Pipeline.compile(tree, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, pipeline_settings)
       Program.new(@enc, *program_args(lowered), settings)
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
@@ -83,17 +87,17 @@ module Naraku
     # of the tree of the result (as `compile` compiles it), without the checks
     # of the execution settings (for the tests).
     def lower # :nodoc:
-      return Program.args_of(Internal.lower(@result.c_root, @enc.c_encoding, c_options({}))) if @implementation == :c
+      return Program.args_of(Internal.lower(@result.c_root, @enc.c_encoding, @encoding_cache, c_options({}))) if @implementation == :c
 
       settings = pipeline_settings(checks: false)
-      program_args(with_encoding_cache { Pipeline.compile(tree, @enc.c_encoding, it, @result.num_capture_groups, settings) })
+      program_args(Pipeline.compile(tree, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, settings))
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
     end
 
     # The IR of the tree of the result, by the Ruby (for the tests).
     def build # :nodoc:
-      with_encoding_cache { Pipeline.build(tree, @enc.c_encoding, it, @result.num_capture_groups, @optimize) }
+      Pipeline.build(tree, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, @optimize)
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
     end
@@ -109,18 +113,6 @@ module Naraku
 
     # The tree of the compiler (`Tree`) of the tree of the result.
     def tree = Tree.of(@result.tree).first
-
-    # The value of the block, given an encoding cache
-    # (`Naraku::C::EncodingCache`) for one compilation, which is freed after
-    # it.
-    def with_encoding_cache
-      cache = C.encoding_cache_new || raise(Error.from_code(C::ERR_MEMORY_ALLOCATION_FAILED))
-      begin
-        yield cache
-      ensure
-        C.encoding_cache_free(cache)
-      end
-    end
 
     # The options of a compilation in C (`ink_compile_options_t`), with the
     # limits and the options of the matchings of `settings` (as

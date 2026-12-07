@@ -36,12 +36,15 @@ Defined in `lib/naraku/compiler.rb`.
 ### `.compile`
 
 ```ruby
-compile(pattern, result, enc, implementation: :c, optimize: true, **options) -> Naraku::Program
+compile(pattern, result, enc, encoding_cache, implementation: :c, optimize: true, **options) -> Naraku::Program
 ```
 
 Compiles the tree of `result`, the [`Naraku::ParseResult`](ParseResult.md) of the pattern
 `pattern` (a String, `Naraku.parse`), for `enc` with the implementation
-`implementation:` (`:c` by default, or `:ruby`). An error of the pattern
+`implementation:` (`:c` by default, or `:ruby`). The ranges, the strings
+and the classes of case folding of the encoding are read from
+`encoding_cache` (a [`Naraku::C::EncodingCache`](C/EncodingCache.md) that the caller makes and
+gives to its compilations), which keeps those that it builds. An error of the pattern
 is a [`Naraku::ParseError`](ParseError.md). With `optimize: false`, the program is made
 without the optimizations (for the tests that compare the matchings
 with and without them). The limits of compiling are those of `result`

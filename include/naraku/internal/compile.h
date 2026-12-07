@@ -75,8 +75,10 @@ typedef struct {
 /**
  * The description of the program of the tree `root` of `parser`, parsed and
  * postprocessed, for `enc` (`Pipeline.compile` of
- * lib/naraku/compiler/pipeline.rb on the tree of `ink_tree_of`), in the first
- * of the arenas of `compiler`, without the checks of the execution settings
+ * lib/naraku/compiler/pipeline.rb on the tree of `ink_tree_of`), with the
+ * ranges, the strings and the classes of case folding of `encoding_cache`
+ * (which keeps those that it builds), in the first of the arenas of
+ * `compiler`, without the checks of the execution settings
  * written at the head of the pattern (for the tests): its `match_limits` and
  * `match_options` NULL, and `no_backtrack` false.
  *
@@ -90,6 +92,7 @@ nk_error_t ink_lower(
   const nk_parser_t* parser,
   const nk_node_t* root,
   const nk_encoding_t* enc,
+  nk_encoding_cache_t* encoding_cache,
   const ink_compile_options_t* options,
   ink_program_desc_t* out_desc
 );
@@ -108,6 +111,7 @@ nk_error_t ink_program_of(
   const nk_parser_t* parser,
   const nk_node_t* root,
   const nk_encoding_t* enc,
+  nk_encoding_cache_t* encoding_cache,
   const ink_compile_options_t* options,
   ink_program_t** out_prog
 );

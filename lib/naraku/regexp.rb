@@ -92,7 +92,10 @@ module Naraku
 
     # The pattern `pattern` (a String of its bytes) in the encoding `enc` (a
     # `Naraku::Encoding`), parsed and compiled. Raises `Naraku::ParseError`
-    # for an error of the pattern.
+    # for an error of the pattern. Its compilations, for its encoding and for
+    # those of the strings it is matched to, read the encodings from
+    # `encoding_cache` (a `Naraku::C::EncodingCache`, see
+    # `Naraku::Compiler.compile`), which the pattern keeps.
     #
     # `optimize: false` compiles the programs without the optimizations (for
     # the tests that compare the matchings with and without them).
@@ -102,8 +105,9 @@ module Naraku
     # `Naraku::Compiler.compile`); the other options are those of the parser,
     # with the limits of reading the pattern, of parsing and of compiling
     # (e.g., `max_nfa_size_limit`), which the parser keeps for the compiler.
-    def initialize(pattern, enc, fixed_encoding: false, no_encoding: false, optimize: true, implementation: :c,
-                   match_limits: nil, match_options: nil, **parser_options)
+    def initialize(pattern, enc, encoding_cache, fixed_encoding: false, no_encoding: false, optimize: true,
+                   implementation: :c, match_limits: nil, match_options: nil, **parser_options)
+      @encoding_cache = encoding_cache
       @optimize = optimize
       @compile_options = { implementation:, match_limits:, match_options: }
       @pattern = pattern.b
@@ -229,7 +233,7 @@ module Naraku
     end
 
     def compile(enc)
-      prog = Compiler.compile(@pattern, @result, enc, optimize: @optimize, **@compile_options)
+      prog = Compiler.compile(@pattern, @result, enc, @encoding_cache, optimize: @optimize, **@compile_options)
       prog.memo_mode = @memo_mode if @memo_mode
       prog.engine = @engine if @engine
       prog.dfa_cache_size = @dfa_cache_size if @dfa_cache_size

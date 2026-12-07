@@ -310,8 +310,12 @@ static ink_program_t* compile(const char* source) {
       .optimize = true,
       .max_linear_memo_keys_per_char = INK_LOWERING_DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR,
     };
-    err = ink_program_of(&compiler, &parser, root, &nk_encoding_utf_8, &options, &prog);
-    CHECK_EQ(err, NK_SUCCESS, "the compiling of %s", source);
+    nk_encoding_cache_t* encoding_cache = nk_encoding_cache_new();
+    if (CHECK(encoding_cache != NULL, "the encoding cache")) {
+      err = ink_program_of(&compiler, &parser, root, &nk_encoding_utf_8, encoding_cache, &options, &prog);
+      CHECK_EQ(err, NK_SUCCESS, "the compiling of %s", source);
+      nk_encoding_cache_free(encoding_cache);
+    }
     ink_compiler_free(&compiler);
   }
   nk_parser_free(&parser);

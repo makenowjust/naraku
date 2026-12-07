@@ -24,13 +24,16 @@ ASCII compatible string it is matched to.
 ### `.new`
 
 ```ruby
-new(pattern, enc, fixed_encoding: false, no_encoding: false, optimize: true, implementation: :c,
-                   match_limits: nil, match_options: nil, **parser_options)
+new(pattern, enc, encoding_cache, fixed_encoding: false, no_encoding: false, optimize: true,
+                   implementation: :c, match_limits: nil, match_options: nil, **parser_options)
 ```
 
 The pattern `pattern` (a String of its bytes) in the encoding `enc` (a
 [`Naraku::Encoding`](Encoding.md)), parsed and compiled. Raises [`Naraku::ParseError`](ParseError.md)
-for an error of the pattern.
+for an error of the pattern. Its compilations, for its encoding and for
+those of the strings it is matched to, read the encodings from
+`encoding_cache` (a [`Naraku::C::EncodingCache`](C/EncodingCache.md), see
+`Naraku::Compiler.compile`), which the pattern keeps.
 
 `optimize: false` compiles the programs without the optimizations (for
 the tests that compare the matchings with and without them).

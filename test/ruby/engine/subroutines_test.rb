@@ -86,7 +86,7 @@ class EngineSubroutineBuildTest < Minitest::Test
   private
 
   def build(source, optimize)
-    Naraku::Compiler.new(source.b, Naraku.parse(source.b, ENC), ENC, optimize:).build
+    Naraku::Compiler.new(source.b, Naraku.parse(source.b, ENC), ENC, NARAKU_ENCODING_CACHE, optimize:).build
   end
 
   # The entries of the subroutines (forward) by their groups.

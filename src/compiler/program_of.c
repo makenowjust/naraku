@@ -354,14 +354,15 @@ settings_of(const nk_parser_t* parser, const ink_compile_options_t* options, boo
 // by the flow with `settings`. The tree is in `arena`, one of the arenas of the
 // compiler, which the first stage of the flow (`build`) frees with the objects
 // before it; the parts lowered, and the description of them, are in `arena`
-// after the last (`lower`). The ranges and the strings of the properties are
-// kept in a cache of the compilation.
+// after the last (`lower`). The ranges, the strings and the classes of case
+// folding are read from `encoding_cache`, which keeps those that it builds.
 static nk_error_t lower(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
   const nk_parser_t* parser,
   const nk_node_t* root,
   const nk_encoding_t* enc,
+  nk_encoding_cache_t* encoding_cache,
   ink_pipeline_settings_t settings,
   ink_program_desc_t* out_desc
 ) {
@@ -370,14 +371,9 @@ static nk_error_t lower(
   if (err != NK_SUCCESS) {
     return err;
   }
-  nk_encoding_cache_t* encoding_cache = nk_encoding_cache_new();
-  if (encoding_cache == NULL) {
-    return NK_ERR_MEMORY_ALLOCATION_FAILED;
-  }
   ink_pipeline_lowered_t lowered;
   err =
     ink_pipeline_compile(compiler, arena, tree, enc, encoding_cache, parser->num_capture_groups, settings, &lowered);
-  nk_encoding_cache_free(encoding_cache);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -389,10 +385,20 @@ nk_error_t ink_lower(
   const nk_parser_t* parser,
   const nk_node_t* root,
   const nk_encoding_t* enc,
+  nk_encoding_cache_t* encoding_cache,
   const ink_compile_options_t* options,
   ink_program_desc_t* out_desc
 ) {
-  return lower(compiler, &compiler->arenas[0], parser, root, enc, settings_of(parser, options, false), out_desc);
+  return lower(
+    compiler,
+    &compiler->arenas[0],
+    parser,
+    root,
+    enc,
+    encoding_cache,
+    settings_of(parser, options, false),
+    out_desc
+  );
 }
 
 nk_error_t ink_program_of(
@@ -400,12 +406,13 @@ nk_error_t ink_program_of(
   const nk_parser_t* parser,
   const nk_node_t* root,
   const nk_encoding_t* enc,
+  nk_encoding_cache_t* encoding_cache,
   const ink_compile_options_t* options,
   ink_program_t** out_prog
 ) {
   ink_pipeline_settings_t settings = settings_of(parser, options, true);
   ink_program_desc_t desc;
-  nk_error_t err = lower(compiler, &compiler->arenas[0], parser, root, enc, settings, &desc);
+  nk_error_t err = lower(compiler, &compiler->arenas[0], parser, root, enc, encoding_cache, settings, &desc);
   if (err != NK_SUCCESS) {
     return err;
   }

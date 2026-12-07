@@ -882,7 +882,7 @@ class EngineMemoLocationsTest < Minitest::Test
     n = kinds::MAX_GROUPS_OF_LOCATION + 1
     conditions = (1..n).map { "(?(#{it})d)" }.join
     ["\\A(?:#{'(a?)' * n})*b", "\\A#{'(a)?' * n}(?:b|bc)#{conditions}e"].each do |source|
-      locations = kinds.new(Naraku::Compiler.new(source.b, Naraku.parse(source.b, ENC), ENC).build)
+      locations = kinds.new(Naraku::Compiler.new(source.b, Naraku.parse(source.b, ENC), ENC, NARAKU_ENCODING_CACHE).build)
       assert_equal locations.places.size, locations.locations.size, source
       bit_kinds = [kinds::GROUP_EMPTY, kinds::GROUP_SET]
       bits = locations.locations.each_value.map { |deps, _, _| deps.count { bit_kinds.include?(it[0]) } }
@@ -900,7 +900,7 @@ class EngineMemoLocationsTest < Minitest::Test
     [max_bits, max_bits + 1].each do |n|
       conditions = (1..n).map { "(?(#{it})d)" }.join
       source = "\\A#{'(a)?' * n}(?:b|bc)#{conditions}e"
-      locations = kinds.new(Naraku::Compiler.new(source.b, Naraku.parse(source.b, ENC), ENC).build).locations
+      locations = kinds.new(Naraku::Compiler.new(source.b, Naraku.parse(source.b, ENC), ENC, NARAKU_ENCODING_CACHE).build).locations
       bits = locations.each_value.map { |deps, _, _| deps.count { it[0] == kinds::GROUP_SET } }
       assert_equal max_bits, bits.max, source
     end

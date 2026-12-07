@@ -964,16 +964,14 @@ class TranslatedCompilerTest < Minitest::Test
     refute_empty encodings
     encodings.each do |enc|
       queries = folding_queries(enc)
-      expected = with_encoding_cache do |encoding_cache|
-        folds = CaseFolds.new(enc.c_encoding, encoding_cache)
-        CASE_FOLD_KEYS.map do |case_fold, charset|
-          [folds.simple_classes(case_fold, charset), folds.multi_folds(case_fold, charset).to_a,
-           queries.map { |codes| codes.map { folds.folded_from_others?(it, case_fold, charset) } },
-           folds.classes(case_fold, charset),
-           queries.map { folds.folding_to(it, case_fold, charset) }]
-        end
+      folds = CaseFolds.new(enc.c_encoding, NARAKU_ENCODING_CACHE)
+      expected = CASE_FOLD_KEYS.map do |case_fold, charset|
+        [folds.simple_classes(case_fold, charset), folds.multi_folds(case_fold, charset).to_a,
+         queries.map { |codes| codes.map { folds.folded_from_others?(it, case_fold, charset) } },
+         folds.classes(case_fold, charset),
+         queries.map { folds.folding_to(it, case_fold, charset) }]
       end
-      assert_equal [expected, true], C.case_folds_init(enc.c_encoding, CASE_FOLD_KEYS, queries), enc.name
+      assert_equal [expected, true], C.case_folds_init(enc.c_encoding, NARAKU_ENCODING_CACHE, CASE_FOLD_KEYS, queries), enc.name
     end
   end
 
@@ -1044,12 +1042,12 @@ class TranslatedCompilerTest < Minitest::Test
       tree, *rest = args.first.is_a?(Tree) ? args : [empty, *args]
       message = [enc.name, name, rest, tree.nodes, tree.exprs].inspect[0, 2000]
       if ruby.is_a?(Naraku::Compiler::PatternError)
-        error = assert_raises(Naraku::Compiler::PatternError, message) { C.public_send(:"char_sets_#{name}", enc.c_encoding, tree, rest) }
+        error = assert_raises(Naraku::Compiler::PatternError, message) { C.public_send(:"char_sets_#{name}", enc.c_encoding, NARAKU_ENCODING_CACHE, tree, rest) }
         assert_equal [ruby.code, ruby.offset, ruby.length], [error.code, error.offset, error.length], message
       elsif ruby.nil?
-        assert_nil C.public_send(:"char_sets_#{name}", enc.c_encoding, tree, rest), message
+        assert_nil C.public_send(:"char_sets_#{name}", enc.c_encoding, NARAKU_ENCODING_CACHE, tree, rest), message
       else
-        assert_equal ruby, C.public_send(:"char_sets_#{name}", enc.c_encoding, tree, rest), message
+        assert_equal ruby, C.public_send(:"char_sets_#{name}", enc.c_encoding, NARAKU_ENCODING_CACHE, tree, rest), message
       end
     end
   end
@@ -1060,10 +1058,10 @@ class TranslatedCompilerTest < Minitest::Test
     calls.uniq { |tree, i, enc, _| [enc.name, tree.nodes, tree.exprs, i] }.each do |tree, i, enc, ruby|
       message = [enc.name, i, tree.nodes, tree.exprs].inspect[0, 2000]
       if ruby.is_a?(Naraku::Compiler::PatternError)
-        error = assert_raises(Naraku::Compiler::PatternError, message) { C.class_set_reader_init(enc.c_encoding, tree, i) }
+        error = assert_raises(Naraku::Compiler::PatternError, message) { C.class_set_reader_init(enc.c_encoding, NARAKU_ENCODING_CACHE, tree, i) }
         assert_equal [ruby.code, ruby.offset, ruby.length], [error.code, error.offset, error.length], message
       else
-        assert_equal ruby, C.class_set_reader_init(enc.c_encoding, tree, i), message
+        assert_equal ruby, C.class_set_reader_init(enc.c_encoding, NARAKU_ENCODING_CACHE, tree, i), message
       end
     end
   end
@@ -1072,28 +1070,17 @@ class TranslatedCompilerTest < Minitest::Test
   # properties) in `enc`, their errors kept by `record_class_set_readers`.
   def read_class_sets(tree, enc)
     names = Naraku::Compiler::Names.new(enc.c_encoding)
-    with_encoding_cache do |encoding_cache|
-      folds = Naraku::Compiler::CaseFolds.new(enc.c_encoding, encoding_cache)
-      char_sets = CharSets.new(enc.c_encoding, encoding_cache, names, folds)
-      tree.nodes.each_with_index do |node, i|
-        next unless [Naraku::C::NODE_TYPE_CHAR_CLASS, Naraku::C::NODE_TYPE_CHAR_PROP].include?(node.type)
+    folds = Naraku::Compiler::CaseFolds.new(enc.c_encoding, NARAKU_ENCODING_CACHE)
+    char_sets = CharSets.new(enc.c_encoding, NARAKU_ENCODING_CACHE, names, folds)
+    tree.nodes.each_with_index do |node, i|
+      next unless [Naraku::C::NODE_TYPE_CHAR_CLASS, Naraku::C::NODE_TYPE_CHAR_PROP].include?(node.type)
 
-        begin
-          ClassSet::Reader.new(tree, i, names, char_sets, folds)
-        rescue Naraku::Compiler::PatternError
-          nil
-        end
+      begin
+        ClassSet::Reader.new(tree, i, names, char_sets, folds)
+      rescue Naraku::Compiler::PatternError
+        nil
       end
     end
-  end
-
-  # The value of the block, given an encoding cache
-  # (`Naraku::C::EncodingCache`), which is freed after it.
-  def with_encoding_cache
-    cache = Naraku::C.encoding_cache_new
-    yield cache
-  ensure
-    Naraku::C.encoding_cache_free(cache) if cache
   end
 
   # The parts of the class sets that the compiler reads while the block runs.
@@ -1193,15 +1180,16 @@ class TranslatedCompilerTest < Minitest::Test
     bytes, enc, options = pattern
     message = [bytes, enc.name, options, optimize].inspect
     begin
-      ir = with_encoding_cache { Pipeline.build(tree, enc.c_encoding, it, num_captures, optimize) }
+      ir = Pipeline.build(tree, enc.c_encoding, NARAKU_ENCODING_CACHE, num_captures, optimize)
     rescue Naraku::Compiler::PatternError => e
       error = assert_raises(Naraku::Compiler::PatternError, message) do
-        C.pipeline_build(c_root(bytes, enc, options), enc.c_encoding, optimize)
+        C.pipeline_build(c_root(bytes, enc, options), enc.c_encoding, NARAKU_ENCODING_CACHE, optimize)
       end
       assert_equal [e.code, e.offset, e.length], [error.code, error.offset, error.length], message
       return :error
     end
-    assert_equal [ir_state(ir), ir.shortest_match_contents], C.pipeline_build(c_root(bytes, enc, options), enc.c_encoding, optimize), message
+    c_ir = C.pipeline_build(c_root(bytes, enc, options), enc.c_encoding, NARAKU_ENCODING_CACHE, optimize)
+    assert_equal [ir_state(ir), ir.shortest_match_contents], c_ir, message
     :ir
   end
 
@@ -1214,12 +1202,12 @@ class TranslatedCompilerTest < Minitest::Test
     bytes, enc, options = pattern
     message = [bytes, enc.name, options, optimize].inspect
     begin
-      args = Naraku::Compiler.new(bytes, result, enc, implementation: :ruby, optimize:).lower
+      args = Naraku::Compiler.new(bytes, result, enc, NARAKU_ENCODING_CACHE, implementation: :ruby, optimize:).lower
     rescue Naraku::ParseError
-      assert_raises(Naraku::ParseError, message) { Naraku::Compiler.new(bytes, result, enc, optimize:).lower }
+      assert_raises(Naraku::ParseError, message) { Naraku::Compiler.new(bytes, result, enc, NARAKU_ENCODING_CACHE, optimize:).lower }
       return :error
     end
-    assert_equal args, Naraku::Compiler.new(bytes, result, enc, optimize:).lower, message
+    assert_equal args, Naraku::Compiler.new(bytes, result, enc, NARAKU_ENCODING_CACHE, optimize:).lower, message
     :program
   end
 
@@ -1231,7 +1219,7 @@ class TranslatedCompilerTest < Minitest::Test
     bytes, enc, options = pattern
     message = [bytes, enc.name, options, optimize].inspect
     error, c_error = %i[ruby c].map do |implementation|
-      Naraku::Compiler.compile(bytes, result, enc, implementation:, optimize:)
+      Naraku::Compiler.compile(bytes, result, enc, NARAKU_ENCODING_CACHE, implementation:, optimize:)
       nil
     rescue Naraku::ParseError => e
       [e.code, e.offset, e.length]
@@ -1402,12 +1390,10 @@ class TranslatedCompilerTest < Minitest::Test
     ir = IR.new
     calls.each { |name, *args| ir.public_send(name, *args) }
     blocks = ir.blocks.size
-    expected = with_encoding_cache do |encoding_cache|
-      first_bytes = FirstBytes.new(ir, enc.c_encoding, encoding_cache)
-      [Array.new(blocks) { first_bytes[it] }, Array.new(blocks) { first_bytes.after_ops(it) },
-       Array.new(ir.strs.size) { first_bytes.peek_bits(it) }, Array.new(blocks) { FirstBytes.backward?(ir, it) }]
-    end
-    assert_equal expected, C.first_bytes_init(calls, enc.c_encoding), [enc.name, calls].inspect[0, 2000]
+    first_bytes = FirstBytes.new(ir, enc.c_encoding, NARAKU_ENCODING_CACHE)
+    expected = [Array.new(blocks) { first_bytes[it] }, Array.new(blocks) { first_bytes.after_ops(it) },
+                Array.new(ir.strs.size) { first_bytes.peek_bits(it) }, Array.new(blocks) { FirstBytes.backward?(ir, it) }]
+    assert_equal expected, C.first_bytes_init(calls, enc.c_encoding, NARAKU_ENCODING_CACHE), [enc.name, calls].inspect[0, 2000]
   end
 
   # The calls of the IRs of the `FirstBytes` that the compiler makes while the
@@ -1523,8 +1509,8 @@ class TranslatedCompilerTest < Minitest::Test
   def check_prefilter(calls, enc)
     ir = IR.new
     calls.each { |name, *args| ir.public_send(name, *args) }
-    fields = with_encoding_cache { Prefilter.of(ir, enc.c_encoding, FirstBytes.new(ir, enc.c_encoding, it)) }
-    assert_equal [fields, ir.strs], C.prefilter_of(calls, enc.c_encoding), [enc.name, calls].inspect[0, 2000]
+    fields = Prefilter.of(ir, enc.c_encoding, FirstBytes.new(ir, enc.c_encoding, NARAKU_ENCODING_CACHE))
+    assert_equal [fields, ir.strs], C.prefilter_of(calls, enc.c_encoding, NARAKU_ENCODING_CACHE), [enc.name, calls].inspect[0, 2000]
     fields
   end
 
@@ -1565,7 +1551,7 @@ class TranslatedCompilerTest < Minitest::Test
   # Compiles the pattern in the encoding, if it is one of it.
   # A pattern compiled by the compiler in Ruby, whose calls the recorders
   # record.
-  def ruby_regexp(pattern, enc, **) = Naraku::Regexp.new(pattern, enc, implementation: :ruby, **)
+  def ruby_regexp(pattern, enc, **) = Naraku::Regexp.new(pattern, enc, NARAKU_ENCODING_CACHE, implementation: :ruby, **)
 
   def compile_in(source, enc)
     ruby_regexp(source.encode(enc.name).b, enc)
@@ -1643,20 +1629,18 @@ class TranslatedCompilerTest < Minitest::Test
   # Ruby (or the same error of the pattern), and the results of the Ruby.
   def check_tree_rewrites(tree, enc)
     nullable = Nullable.new(tree)
-    ruby = with_encoding_cache do |encoding_cache|
-      char_sets = CharSets.new(enc.c_encoding, encoding_cache, Names.new(enc.c_encoding), CaseFolds.new(enc.c_encoding, encoding_cache))
-      rewrites = TreeRewrites.new(tree, enc.c_encoding, char_sets, nullable)
-      Array.new(tree.nodes.size) do |i|
-        type = tree.nodes[i].type
-        [rewrites.one_char_set(i), type == Naraku::C::NODE_TYPE_ASSERTION ? rewrites.byte_peek(i) : nil,
-         type == Naraku::C::NODE_TYPE_QUANTIFIER ? rewrites.reduce_nested(i) : nil, tree.sets_groups?(i),
-         tree.keep_reachable?(i)]
-      end
+    char_sets = CharSets.new(enc.c_encoding, NARAKU_ENCODING_CACHE, Names.new(enc.c_encoding), CaseFolds.new(enc.c_encoding, NARAKU_ENCODING_CACHE))
+    rewrites = TreeRewrites.new(tree, enc.c_encoding, char_sets, nullable)
+    ruby = Array.new(tree.nodes.size) do |i|
+      type = tree.nodes[i].type
+      [rewrites.one_char_set(i), type == Naraku::C::NODE_TYPE_ASSERTION ? rewrites.byte_peek(i) : nil,
+       type == Naraku::C::NODE_TYPE_QUANTIFIER ? rewrites.reduce_nested(i) : nil, tree.sets_groups?(i),
+       tree.keep_reachable?(i)]
     end
-    assert_equal ruby, C.tree_rewrites_init(enc.c_encoding, tree), "#{enc.name}: #{tree.nodes.inspect[0, 2000]}"
+    assert_equal ruby, C.tree_rewrites_init(enc.c_encoding, NARAKU_ENCODING_CACHE, tree), "#{enc.name}: #{tree.nodes.inspect[0, 2000]}"
     ruby
   rescue Naraku::Compiler::PatternError => e
-    error = assert_raises(Naraku::Compiler::PatternError) { C.tree_rewrites_init(enc.c_encoding, tree) }
+    error = assert_raises(Naraku::Compiler::PatternError) { C.tree_rewrites_init(enc.c_encoding, NARAKU_ENCODING_CACHE, tree) }
     assert_equal [e.code, e.offset, e.length], [error.code, error.offset, error.length]
     []
   end
