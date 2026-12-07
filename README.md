@@ -32,7 +32,6 @@ $ bundle exec rake generate
 ## Test
 
 ```console
-$ bundle exec rake data          # once
 $ bundle exec rake test          # all the tests below
 $ bundle exec rake test:c        # tests in C, without Ruby
 $ bundle exec rake test:ruby     # tests in Ruby, with the CRuby extension
