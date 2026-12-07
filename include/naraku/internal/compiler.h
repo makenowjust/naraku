@@ -2423,6 +2423,15 @@ typedef struct {
 } ink_automaton_pending_copy_t;
 
 /**
+ * The states that go to each state (`predecessors`): where those of
+ * each state begin, and the states.
+ */
+typedef struct {
+  ink_usize_array_t* starts;
+  ink_usize_array_t* preds;
+} ink_automaton_predecessors_t;
+
+/**
  * An entry of `ink_automaton_block_key_to_usize_map_t`.
  */
 typedef struct {
@@ -3961,6 +3970,7 @@ typedef struct {
   ink_automaton_context_array_t* contexts;
   ink_usize_optional_array_t* repeat_regions;
   ink_automaton_copy_key_to_usize_map_t* copies;
+  ink_usize_optional_array_t* plain_copies;
   ink_automaton_pending_copy_array_t* pending_copies;
   ink_automaton_state_array_t* copied;
 } ink_automaton_t;
@@ -4900,6 +4910,36 @@ ink_usize_array_dup(ink_compiler_t* compiler, const ink_usize_array_t* array, in
 }
 
 /**
+ * Makes a new array of the items of `array` from `start` (at most its length), at most `length` of them
+ * (`array[start, length]`).
+ */
+static inline nk_error_t ink_usize_array_slice(
+  ink_compiler_t* compiler,
+  const ink_usize_array_t* array,
+  size_t start,
+  size_t length,
+  ink_usize_array_t** out_array
+) {
+  INK_ASSERT(start <= array->len);
+  nk_error_t err = ink_usize_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  size_t len = array->len - start < length ? array->len - start : length;
+  if (len > 0) {
+    void* items = NULL;
+    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(size_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (size_t*)items;
+    memcpy(items, array->items + start, len * sizeof(size_t));
+    (*out_array)->len = len;
+  }
+  return NK_SUCCESS;
+}
+
+/**
  * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
  */
 static inline nk_error_t
@@ -4921,6 +4961,18 @@ ink_usize_array_new_filled(ink_compiler_t* compiler, size_t len, size_t item, in
   }
   (*out_array)->len = len;
   return NK_SUCCESS;
+}
+
+/**
+ * Whether `array` has `item` (`array.include?(item)`).
+ */
+static inline bool ink_usize_array_include(const ink_usize_array_t* array, size_t item) {
+  for (size_t i = 0; i < array->len; i++) {
+    if (array->items[i] == item) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -6016,6 +6068,34 @@ static inline nk_error_t ink_automaton_state_array_concat(
 }
 
 /**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline nk_error_t ink_automaton_state_array_new_filled(
+  ink_compiler_t* compiler,
+  size_t len,
+  ink_automaton_state_t item,
+  ink_automaton_state_array_t** out_array
+) {
+  nk_error_t err = ink_automaton_state_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (len > 0) {
+    void* items = NULL;
+    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_automaton_state_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (ink_automaton_state_t*)items;
+  }
+  for (size_t i = 0; i < len; i++) {
+    (*out_array)->items[i] = item;
+  }
+  (*out_array)->len = len;
+  return NK_SUCCESS;
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline nk_error_t
@@ -6047,6 +6127,34 @@ static inline nk_error_t ink_alphabet_nfa_state_array_push(
     array->items = (ink_alphabet_nfa_state_t*)items;
   }
   array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline nk_error_t ink_alphabet_nfa_state_array_new_filled(
+  ink_compiler_t* compiler,
+  size_t len,
+  ink_alphabet_nfa_state_t item,
+  ink_alphabet_nfa_state_array_t** out_array
+) {
+  nk_error_t err = ink_alphabet_nfa_state_array_new(compiler, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (len > 0) {
+    void* items = NULL;
+    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_alphabet_nfa_state_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (ink_alphabet_nfa_state_t*)items;
+  }
+  for (size_t i = 0; i < len; i++) {
+    (*out_array)->items[i] = item;
+  }
+  (*out_array)->len = len;
   return NK_SUCCESS;
 }
 

@@ -107,6 +107,11 @@ module Naraku
       #   # A copy of a state to be made: the state, the depth, and the copy.
       #   %a{fields: state fresh at}
       #   type pending_copy = [usize, usize?, usize]
+      #
+      #   # The states that go to each state (`predecessors`): where those of
+      #   # each state begin, and the states.
+      #   %a{fields: starts preds}
+      #   type predecessors = [Array[usize], Array[usize]]
 
       # The flags of the automata of an absence operator (`ink_absence_flag_t`).
       ABSENCE_BACKWARD = 1 #: u32
@@ -140,6 +145,7 @@ module Naraku
       # @rbs @contexts: Array[context]
       # @rbs @repeat_regions: Array[usize?]
       # @rbs @copies: Hash[copy_key, usize]
+      # @rbs @plain_copies: Array[usize?]
       # @rbs @pending_copies: Array[pending_copy]
       # @rbs @copied: Array[state]
 
@@ -403,8 +409,8 @@ module Naraku
       #
       #: (Array[state] states) -> Array[Alphabet::nfa_state]
       def nfa_states(states)
-        out = [] #: Array[Alphabet::nfa_state]
-        states.each { |op, arg, nxt, alt| out << [nfa_op(op), arg, nxt, alt] } # rubocop:disable Style/MapIntoArray
+        out = Array.new(states.size, [Internal::NFA_FAIL, 0, 0, 0]) #: Array[Alphabet::nfa_state]
+        states.each_with_index { |(op, arg, nxt, alt), i| out[i] = [nfa_op(op), arg, nxt, alt] }
         out
       end
 
@@ -751,6 +757,7 @@ module Naraku
       #: (Array[state] states, usize start) -> rooted
       def unfold_loops(states, start)
         @copies = {}
+        @plain_copies = Array.new(states.size, nil)
         @pending_copies = []
         @copied = []
         root = copy(start, nil)
@@ -779,11 +786,20 @@ module Naraku
       end
 
       # The copy of the state `s` reached with the least depth `fresh` of
-      # `unfold_loops`, which is made after the copies before it.
+      # `unfold_loops`, which is made after the copies before it. Those
+      # reached with none are kept by the states (`@plain_copies`), the
+      # others by the states and the depths (`@copies`).
       #
       #: (usize s, usize? fresh) -> usize
       def copy(s, fresh)
-        @copies[[s, fresh]] ||= new_copy(s, fresh)
+        return @copies[[s, fresh]] ||= new_copy(s, fresh) unless fresh.nil?
+
+        plain = @plain_copies[s]
+        return plain if plain
+
+        at = new_copy(s, nil)
+        @plain_copies[s] = at
+        at
       end
 
       #: (usize s, usize? fresh) -> usize
@@ -800,35 +816,44 @@ module Naraku
       #
       #: (Array[state] states, usize root) -> rooted
       def compact(states, root)
+        # The new index of each state kept, given where it is first found, and
+        # the states kept in their order.
         index = Array.new(states.size, nil) #: Array[usize?]
         # The states past the GOTOs that `target` found (or more than the
         # states), and its room.
         targets = Array.new(states.size, states.size + 1) #: Array[usize]
         path = [] #: Array[usize]
         order = [] #: Array[usize]
-        queue = [target(states, targets, path, root)] #: Array[usize]
+        keep(index, order, target(states, targets, path, root))
         done = 0 #: usize
-        while done < queue.size
-          i = queue[done]
+        while done < order.size
+          i = order[done]
           done += 1
-          next if index[i]
-
-          index[i] = order.size
-          order << i
           op, _arg, nxt, alt = states[i]
           count = successor_count(op)
-          queue << target(states, targets, path, nxt) if count >= 1
-          queue << target(states, targets, path, alt) if count == 2
+          keep(index, order, target(states, targets, path, nxt)) if count >= 1
+          keep(index, order, target(states, targets, path, alt)) if count == 2
         end
-        out = [] #: Array[state]
-        order.each do |i|
+        out = Array.new(order.size, [:fail, 0, 0, 0]) #: Array[state]
+        order.each_with_index do |i, k|
           op, arg, nxt, alt = states[i]
           count = successor_count(op)
           after = count >= 1 ? renumbered(index, target(states, targets, path, nxt)) : 0
           other = count == 2 ? renumbered(index, target(states, targets, path, alt)) : 0
-          out << [op, arg, after, other]
+          out[k] = [op, arg, after, other]
         end
         [out, renumbered(index, target(states, targets, path, root))]
+      end
+
+      # Keeps the state `i` (`compact`), after those found before it, unless
+      # it is kept.
+      #
+      #: (Array[usize?] index, Array[usize] order, usize i) -> void
+      def keep(index, order, i)
+        return if index[i]
+
+        index[i] = order.size
+        order << i
       end
 
       # The state where the matching goes on from the state `i`, past the
@@ -878,20 +903,18 @@ module Naraku
       #
       #: (Array[state] states, usize start) -> rooted
       def reverse(states, start)
-        preds = [] #: Array[Array[usize]]
-        states.size.times { preds << [] }
-        states.each_with_index do |(op, _, nxt, alt), i|
-          count = successor_count(op)
-          preds[nxt] << i if count >= 1
-          preds[alt] << i if count == 2
-        end
+        starts, preds = predecessors(states)
         @states = []
         states.size.times { @states << [:goto, 0, 0, 0] }
+        ways = [] #: Array[usize]
         states.size.times do |y|
-          ways = [] #: Array[usize]
-          preds[y].uniq.each do |x|
+          ways.pop until ways.empty?
+          k = starts[y]
+          while k < starts[y + 1]
+            x = preds[k]
             op, arg, _nxt, _alt = states[x]
             ways << (check?(op) ? new_state(op, arg, x, 0) : x)
+            k += 1
           end
           ways << new_state(:match, 0, 0, 0) if y == start
           @states[y][2] = ways.empty? ? new_state(:fail, 0, 0, 0) : choices(ways)
@@ -900,6 +923,35 @@ module Naraku
         states.each_with_index { |(op, _, _, _), i| matches << i if op == :match }
         root = matches.empty? ? new_state(:fail, 0, 0, 0) : choices(matches)
         compact(@states, root)
+      end
+
+      # The states that go to each state, each once and in their order: those
+      # of the state `y` are `preds[starts[y]]` up to `preds[starts[y + 1]]`
+      # (without an array for each state).
+      #
+      #: (Array[state] states) -> predecessors
+      def predecessors(states)
+        starts = Array.new(states.size + 1, 0) #: Array[usize]
+        states.each do |op, _, nxt, alt|
+          count = successor_count(op)
+          starts[nxt + 1] += 1 if count >= 1
+          starts[alt + 1] += 1 if count == 2 && alt != nxt
+        end
+        states.size.times { starts[it + 1] += starts[it] }
+        preds = Array.new(starts[states.size], 0) #: Array[usize]
+        filled = starts[0, states.size]
+        states.each_with_index do |(op, _, nxt, alt), x|
+          count = successor_count(op)
+          if count >= 1
+            preds[filled[nxt]] = x
+            filled[nxt] += 1
+          end
+          next unless count == 2 && alt != nxt
+
+          preds[filled[alt]] = x
+          filled[alt] += 1
+        end
+        [starts, preds]
       end
 
       # Whether a state reads a character or checks the position, as its
