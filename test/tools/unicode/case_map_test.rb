@@ -92,5 +92,19 @@ module Unicode
       # Uppercasing for Lithuanian removes U+0307.
       assert_equal "I\u0301", @mapper.case_map(:upper, "i\u0307\u0301", language: :lithuanian)
     end
+
+    def test_language_rule_codes
+      ucd = File.expand_path("../../../data/unicode/#{Unicode::VERSION}/ucd", __dir__)
+      codes = []
+      File.foreach(File.join(ucd, 'SpecialCasing.txt')) do |line|
+        fields = line.sub(/#.*/, '').split(';').map(&:strip)
+        codes << fields[0].to_i(16) if fields.size > 4 && fields[4].split.intersect?(%w[lt tr az])
+      end
+      File.foreach(File.join(ucd, 'CaseFolding.txt')) do |line|
+        fields = line.sub(/#.*/, '').split(';').map(&:strip)
+        codes << fields[0].to_i(16) if fields[1] == 'T'
+      end
+      assert_equal codes.uniq.sort, CaseMap::LANGUAGE_RULE_CODES.sort
+    end
   end
 end
