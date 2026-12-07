@@ -14,7 +14,7 @@ A complement ([`NK_CLASS_EXPR_COMPLEMENT`](../../../c/naraku/syntax.md#nk_class_
 child
 ```
 
-What is complemented, a [`Naraku::ClassExpr`](../ClassExpr.md).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -24,7 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_length
 ```
 
-The length of the expression in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -34,7 +34,13 @@ A member, defined in `lib/naraku/node.rb`.
 span_offset
 ```
 
-The offset of the expression in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
+
+## Without a description
+
+- `#child`
+- `#span_length`
+- `#span_offset`
 

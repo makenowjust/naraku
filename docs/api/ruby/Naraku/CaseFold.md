@@ -48,8 +48,7 @@ Defined in `lib/naraku/case_fold.rb` (`initialize`).
 kind
 ```
 
-The kind of the case folding ([`nk_case_fold_kind_t`](../../c/naraku/encoding.md#nk_case_fold_kind_t)): `:full` (the
-default) or `:simple`.
+`:full` or `:simple`.
 
 A member, defined in `lib/naraku/case_fold.rb`.
 
@@ -59,9 +58,8 @@ A member, defined in `lib/naraku/case_fold.rb`.
 locale
 ```
 
-The locale of the case folding ([`nk_case_fold_locale_t`](../../c/naraku/encoding.md#nk_case_fold_locale_t)): `:none` (the
-default), `:turkic` (only in the Unicode charset), `:lithuanian` (the
-same as `:none`), or `:ascii` (only `A`-`Z` to `a`-`z`).
+`:none`, `:turkic` (only in the Unicode charset), `:lithuanian` (the same
+as `:none`), or `:ascii` (only `A`-`Z` to `a`-`z`).
 
 A member, defined in `lib/naraku/case_fold.rb`.
 

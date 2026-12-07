@@ -50,8 +50,8 @@ The callbacks of `nk_prism_parse_regexp`, each of which may be NULL. The bytes
 given to a callback live only during the call.
 
 - `warning`: Called also before an error.
-- `named_capture`: On success only, in the order of the first groups of the names. The name is
-  unescaped; the offset is of the name as written in its first group.
+- `named_capture`: On success only, in the order of the first groups of the names, with the
+  unescaped name and its offset in its first group.
 - `error`: With this callback, parsing goes on after an error that keeps the structure
   of the pattern; without it, parsing stops at the first error.
 
@@ -69,7 +69,7 @@ typedef struct {
 
 The result of `nk_prism_parse_regexp`.
 
-- `error`: The first error found, which is not always the first in the pattern.
+- `error`: Not always the first error in the pattern.
 
 ## `nk_prism_parse_regexp`
 

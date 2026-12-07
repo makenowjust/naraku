@@ -14,7 +14,7 @@ The result of one call of `Naraku::Encoding#case_map` ([`nk_case_map_t`](../../.
 bytes
 ```
 
-The written bytes.
+(No description.)
 
 A member, defined in `lib/naraku/encoding.rb`.
 
@@ -24,7 +24,7 @@ A member, defined in `lib/naraku/encoding.rb`.
 modified?
 ```
 
-Whether some character of the read bytes was changed.
+(No description.)
 
 A member, defined in `lib/naraku/encoding.rb`.
 
@@ -54,7 +54,12 @@ A member, defined in `lib/naraku/encoding.rb`.
 state
 ```
 
-The state after the read bytes, which the next call takes as `state:`.
+The next call takes it as `state:`.
 
 A member, defined in `lib/naraku/encoding.rb`.
+
+## Without a description
+
+- `#bytes`
+- `#modified?`
 

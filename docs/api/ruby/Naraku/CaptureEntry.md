@@ -15,7 +15,7 @@ group ([`nk_capture_entry_t`](../../c/naraku/syntax.md#nk_capture_entry_t)).
 capture_nums
 ```
 
-The numbers of the groups of the name.
+(No description.)
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -25,7 +25,7 @@ A member, defined in `lib/naraku/parse.rb`.
 name
 ```
 
-The name of the groups, or `nil` in a pattern without a named group.
+`nil` in a pattern without a named group.
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -35,7 +35,7 @@ A member, defined in `lib/naraku/parse.rb`.
 name_length
 ```
 
-The length of the name in the first group of the name, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -48,4 +48,9 @@ name_offset
 The offset of the name in the first group of the name, in bytes.
 
 A member, defined in `lib/naraku/parse.rb`.
+
+## Without a description
+
+- `#capture_nums`
+- `#name_length`
 

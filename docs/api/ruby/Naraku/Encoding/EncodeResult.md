@@ -36,8 +36,7 @@ A member, defined in `lib/naraku/encoding.rb`.
 status
 ```
 
-The status ([`nk_encode_status_t`](../../../c/naraku/scheme.md#nk_encode_status_t)): `:ok`, `:invalid_code`,
-`:out_of_range`, or `:no_room`.
+`:ok`, `:invalid_code`, `:out_of_range`, or `:no_room`.
 
 A member, defined in `lib/naraku/encoding.rb`.
 

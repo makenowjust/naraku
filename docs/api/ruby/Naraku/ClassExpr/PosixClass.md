@@ -14,7 +14,7 @@ A POSIX bracket ([`NK_CLASS_EXPR_POSIX_CLASS`](../../../c/naraku/syntax.md#nk_cl
 ascii_only?
 ```
 
-Whether it is of ASCII only (as under `a`).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -24,7 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 positive?
 ```
 
-Whether it is not negated (`[:alpha:]`, not `[:^alpha:]`).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -34,7 +34,7 @@ A member, defined in `lib/naraku/node.rb`.
 posix_class
 ```
 
-The class ([`nk_posix_char_class_t`](../../../c/naraku/syntax.md#nk_posix_char_class_t)), as a Symbol.
+A Symbol of [`nk_posix_char_class_t`](../../../c/naraku/syntax.md#nk_posix_char_class_t).
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -44,7 +44,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_length
 ```
 
-The length of the expression in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -54,7 +54,14 @@ A member, defined in `lib/naraku/node.rb`.
 span_offset
 ```
 
-The offset of the expression in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
+
+## Without a description
+
+- `#ascii_only?`
+- `#positive?`
+- `#span_length`
+- `#span_offset`
 

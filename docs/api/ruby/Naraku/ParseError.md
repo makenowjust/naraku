@@ -28,7 +28,7 @@ Defined in `lib/naraku/error.rb` (`initialize`).
 enc
 ```
 
-The encoding of the pattern (a [`Naraku::Encoding`](Encoding.md)).
+A [`Naraku::Encoding`](Encoding.md).
 
 An attribute, defined in `lib/naraku/error.rb`.
 
@@ -91,7 +91,7 @@ An attribute, defined in `lib/naraku/error.rb`.
 pattern
 ```
 
-The pattern that has the error, as given to the parser.
+(No description.)
 
 An attribute, defined in `lib/naraku/error.rb`.
 
@@ -101,7 +101,11 @@ An attribute, defined in `lib/naraku/error.rb`.
 warnings
 ```
 
-The warnings found up to the error (an Array of [`Naraku::Warning`](Warning.md)).
+The warnings found up to the error.
 
 An attribute, defined in `lib/naraku/error.rb`.
+
+## Without a description
+
+- `#pattern`
 

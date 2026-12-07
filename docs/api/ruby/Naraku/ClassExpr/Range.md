@@ -14,7 +14,7 @@ A range ([`NK_CLASS_EXPR_RANGE`](../../../c/naraku/syntax.md#nk_class_expr_type_
 begin_code
 ```
 
-The code of the first character (`nil` for an end of `\N{...}`).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -24,7 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 begin_name
 ```
 
-The name of the first character of `\N{...}` (`nil` for a code).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -34,7 +34,7 @@ A member, defined in `lib/naraku/node.rb`.
 begin_name_length
 ```
 
-The length of the name of the first character in the pattern, or `nil`.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -44,7 +44,7 @@ A member, defined in `lib/naraku/node.rb`.
 begin_name_offset
 ```
 
-The offset of the name of the first character in the pattern, or `nil`.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -54,7 +54,7 @@ A member, defined in `lib/naraku/node.rb`.
 end_code
 ```
 
-The code of the last character (`nil` for an end of `\N{...}`).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -64,7 +64,7 @@ A member, defined in `lib/naraku/node.rb`.
 end_name
 ```
 
-The name of the last character of `\N{...}` (`nil` for a code).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -74,7 +74,7 @@ A member, defined in `lib/naraku/node.rb`.
 end_name_length
 ```
 
-The length of the name of the last character in the pattern, or `nil`.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -84,7 +84,7 @@ A member, defined in `lib/naraku/node.rb`.
 end_name_offset
 ```
 
-The offset of the name of the last character in the pattern, or `nil`.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -94,7 +94,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_length
 ```
 
-The length of the expression in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -104,7 +104,20 @@ A member, defined in `lib/naraku/node.rb`.
 span_offset
 ```
 
-The offset of the expression in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
+
+## Without a description
+
+- `#begin_code`
+- `#begin_name`
+- `#begin_name_length`
+- `#begin_name_offset`
+- `#end_code`
+- `#end_name`
+- `#end_name_length`
+- `#end_name_offset`
+- `#span_length`
+- `#span_offset`
 

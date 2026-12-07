@@ -6,7 +6,7 @@ A module, defined in `lib/naraku/node.rb`.
 
 An expression of a character class ([`nk_class_expr_t`](../../c/naraku/syntax.md#nk_class_expr_t)), an object of the
 class of its type. A nested class is the expression of its contents, with
-the span of the brackets.
+the span of the brackets. The offsets and the lengths are in bytes.
 
 ## Modules and classes
 

@@ -14,7 +14,7 @@ What `Naraku.parse_light` reads of a pattern.
 capture_entries
 ```
 
-The groups of each name of the pattern (empty without a named group).
+Empty without a named group.
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -34,7 +34,7 @@ A member, defined in `lib/naraku/parse.rb`.
 has_named_captures?
 ```
 
-Whether the pattern has a named group.
+(No description.)
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -44,7 +44,7 @@ A member, defined in `lib/naraku/parse.rb`.
 num_capture_groups
 ```
 
-The number of the capturing groups of the pattern.
+(No description.)
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -54,7 +54,13 @@ A member, defined in `lib/naraku/parse.rb`.
 warnings
 ```
 
-The warnings of the pattern.
+(No description.)
 
 A member, defined in `lib/naraku/parse.rb`.
+
+## Without a description
+
+- `#has_named_captures?`
+- `#num_capture_groups`
+- `#warnings`
 

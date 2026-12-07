@@ -15,7 +15,7 @@ is written.
 name
 ```
 
-The name in the braces.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -25,7 +25,7 @@ A member, defined in `lib/naraku/node.rb`.
 name_length
 ```
 
-The length of the name in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -35,7 +35,7 @@ A member, defined in `lib/naraku/node.rb`.
 name_offset
 ```
 
-The offset of the name in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -45,7 +45,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_length
 ```
 
-The length of the expression in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -55,7 +55,15 @@ A member, defined in `lib/naraku/node.rb`.
 span_offset
 ```
 
-The offset of the expression in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
+
+## Without a description
+
+- `#name`
+- `#name_length`
+- `#name_offset`
+- `#span_length`
+- `#span_offset`
 

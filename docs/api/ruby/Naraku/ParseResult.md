@@ -14,8 +14,7 @@ What `Naraku.parse` reads of a pattern.
 capture_entries
 ```
 
-The groups of each name of the pattern; in a pattern without a named
-group, each group.
+The groups of each name; in a pattern without a named group, each group.
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -35,8 +34,7 @@ A member, defined in `lib/naraku/parse.rb`.
 execution_settings
 ```
 
-The execution settings written at the head of the pattern by their
-names, with `true` for a setting without a value.
+By their names, with `true` for a setting without a value.
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -46,7 +44,7 @@ A member, defined in `lib/naraku/parse.rb`.
 has_named_captures?
 ```
 
-Whether the pattern has a named group.
+(No description.)
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -67,8 +65,8 @@ A member, defined in `lib/naraku/parse.rb`.
 num_capture_groups
 ```
 
-The number of the capturing groups of the pattern: with a named group,
-the groups without a name do not capture, and are not counted.
+With a named group, the groups without a name do not capture, and are not
+counted.
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -78,8 +76,7 @@ A member, defined in `lib/naraku/parse.rb`.
 tree
 ```
 
-The tree of the pattern with the names and the references resolved, or
-`nil`.
+With the names and the references resolved, or `nil`.
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -89,7 +86,12 @@ A member, defined in `lib/naraku/parse.rb`.
 warnings
 ```
 
-The warnings of the pattern.
+(No description.)
 
 A member, defined in `lib/naraku/parse.rb`.
+
+## Without a description
+
+- `#has_named_captures?`
+- `#warnings`
 

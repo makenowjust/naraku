@@ -14,7 +14,7 @@ A character type ([`nk_char_type_node_t`](../../../c/naraku/syntax.md#nk_char_ty
 ascii_only?
 ```
 
-Whether it is of ASCII only (as under `d` and `a`).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -24,7 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 case_fold
 ```
 
-The case folding there, a [`Naraku::CaseFold`](../CaseFold.md).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -34,7 +34,7 @@ A member, defined in `lib/naraku/node.rb`.
 char_type
 ```
 
-The type ([`nk_char_type_t`](../../../c/naraku/syntax.md#nk_char_type_t)), as a Symbol.
+A Symbol of [`nk_char_type_t`](../../../c/naraku/syntax.md#nk_char_type_t).
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -44,7 +44,7 @@ A member, defined in `lib/naraku/node.rb`.
 charset_mode
 ```
 
-The charset there ([`nk_charset_mode_t`](../../../c/naraku/encoding.md#nk_charset_mode_t)), `:compat` or `:consistent`.
+`:compat` or `:consistent`.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -54,7 +54,7 @@ A member, defined in `lib/naraku/node.rb`.
 ignore_case?
 ```
 
-Whether the case is ignored there (as under `i`).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -64,7 +64,7 @@ A member, defined in `lib/naraku/node.rb`.
 positive?
 ```
 
-Whether it is not negated (`\w`, not `\W`).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -74,7 +74,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_length
 ```
 
-The length of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -84,7 +84,16 @@ A member, defined in `lib/naraku/node.rb`.
 span_offset
 ```
 
-The offset of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
+
+## Without a description
+
+- `#ascii_only?`
+- `#case_fold`
+- `#ignore_case?`
+- `#positive?`
+- `#span_length`
+- `#span_offset`
 

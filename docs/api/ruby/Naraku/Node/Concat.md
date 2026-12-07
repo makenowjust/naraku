@@ -14,7 +14,7 @@ A concatenation ([`nk_concat_node_t`](../../../c/naraku/syntax.md#nk_concat_node
 children
 ```
 
-The nodes in their order, as an Array of [`Naraku::Node`](../Node.md).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -24,7 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_length
 ```
 
-The length of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -34,7 +34,13 @@ A member, defined in `lib/naraku/node.rb`.
 span_offset
 ```
 
-The offset of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
+
+## Without a description
+
+- `#children`
+- `#span_length`
+- `#span_offset`
 

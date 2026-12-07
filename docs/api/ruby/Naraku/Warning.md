@@ -14,7 +14,7 @@ A warning of parsing a pattern ([`nk_parser_warning_t`](../../c/naraku/syntax.md
 code
 ```
 
-The code of the warning (a value of [`Naraku::WarningCode`](WarningCode.md)).
+(No description.)
 
 A member, defined in `lib/naraku/error.rb`.
 
@@ -24,7 +24,7 @@ A member, defined in `lib/naraku/error.rb`.
 length
 ```
 
-The length of the place of the warning in the pattern, in bytes.
+In bytes.
 
 A member, defined in `lib/naraku/error.rb`.
 
@@ -44,7 +44,11 @@ Defined in `lib/naraku/error.rb`. Calls [`nk_warning_message`](../../c/naraku/er
 offset
 ```
 
-The offset of the place of the warning in the pattern, in bytes.
+In bytes.
 
 A member, defined in `lib/naraku/error.rb`.
+
+## Without a description
+
+- `#code`
 

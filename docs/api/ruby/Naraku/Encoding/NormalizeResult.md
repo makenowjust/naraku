@@ -15,7 +15,7 @@ The result of one call of `Naraku::Encoding#normalize`
 bytes
 ```
 
-The written bytes.
+(No description.)
 
 A member, defined in `lib/naraku/encoding.rb`.
 
@@ -25,7 +25,7 @@ A member, defined in `lib/naraku/encoding.rb`.
 modified?
 ```
 
-Whether some character of the read bytes was changed.
+(No description.)
 
 A member, defined in `lib/naraku/encoding.rb`.
 
@@ -48,4 +48,9 @@ read
 The number of the read bytes, up to a boundary of the normalization.
 
 A member, defined in `lib/naraku/encoding.rb`.
+
+## Without a description
+
+- `#bytes`
+- `#modified?`
 

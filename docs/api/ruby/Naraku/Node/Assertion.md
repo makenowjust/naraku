@@ -24,7 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 assertion_type
 ```
 
-The type ([`nk_assertion_type_t`](../../../c/naraku/syntax.md#nk_assertion_type_t)), as a Symbol.
+A Symbol of [`nk_assertion_type_t`](../../../c/naraku/syntax.md#nk_assertion_type_t).
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -34,7 +34,7 @@ A member, defined in `lib/naraku/node.rb`.
 charset_mode
 ```
 
-The charset that decides the boundaries ([`nk_charset_mode_t`](../../../c/naraku/encoding.md#nk_charset_mode_t)).
+`:compat` or `:consistent`.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -44,7 +44,7 @@ A member, defined in `lib/naraku/node.rb`.
 child
 ```
 
-The contents of a lookaround, or `nil`.
+The contents of a lookaround.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -54,7 +54,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_length
 ```
 
-The length of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -64,7 +64,12 @@ A member, defined in `lib/naraku/node.rb`.
 span_offset
 ```
 
-The offset of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
+
+## Without a description
+
+- `#span_length`
+- `#span_offset`
 

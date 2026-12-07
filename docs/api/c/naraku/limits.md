@@ -33,14 +33,10 @@ typedef struct {
 The limits of parsing and compiling a pattern. A pattern may lower a limit by
 its switch at its head.
 
-- `max_interval_bound`: Switch: `(*max_interval_bound=...)`.
-- `max_parse_depth`: The deepest nesting of groups and character classes; `(?i)` nests the rest
-  of its group. Switch: `(*max_parse_depth=...)`.
-- `max_parse_arena_size`: In bytes. Setting: `(**max_parse_arena_size=...)`.
-- `max_parse_stack_size`: The most stack that parsing may use from the stack base of the options, in
-  bytes. `SIZE_MAX` does not check it. Setting: `(**max_parse_stack_size=...)`.
-- `max_nfa_size`: In bytes. A pattern whose NFA would be larger backtracks; with
-  `(**no_backtrack)`, compiling it is an error. Setting: `(**max_nfa_size=...)`.
+- `max_parse_depth`: Of groups and character classes; `(?i)` nests the rest of its group.
+- `max_parse_arena_size`: In bytes.
+- `max_parse_stack_size`: In bytes from the stack base of the options; `SIZE_MAX` does not check it.
+- `max_nfa_size`: In bytes; a pattern whose NFA would be larger backtracks, or fails to compile with `(**no_backtrack)`.
 
 ## `nk_pattern_limits_default`
 
@@ -64,13 +60,10 @@ typedef struct {
 The limits of a matching. A matching that can go on within a limit does so
 instead of an error. A pattern may lower a limit by its switch at its head.
 
-- `max_match_stack_size`: In bytes. `SIZE_MAX` does not check it. Setting: `(**max_match_stack_size=...)`.
-- `max_memo_table_size`: In bytes, with the tables of the absence operators. Exceeding it is an error
-  or drops the oldest records, by `nk_memo_table_strategy_t`. `SIZE_MAX` does
-  not check it. Setting: `(**max_memo_table_size=...)`.
-- `max_dfa_cache_size`: In bytes, for each DFA. Exceeding it drops the states, which is not an error.
-  Setting: `(**max_dfa_cache_size=...)`.
-- `match_timeout_ns`: 0 for no timeout. Switch: `(*timeout=...)`, in seconds.
+- `max_match_stack_size`: In bytes; `SIZE_MAX` does not check it.
+- `max_memo_table_size`: In bytes, with the tables of the absence operators; `SIZE_MAX` does not check it.
+- `max_dfa_cache_size`: In bytes for each DFA; exceeding it drops the states without an error.
+- `match_timeout_ns`: 0 for no timeout; the switch `(*timeout=...)` is in seconds.
 
 ## `nk_match_limits_default`
 

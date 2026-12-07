@@ -38,8 +38,7 @@ An encoding: a scheme and its two charsets. No field is `NULL`, except
 
 - `consistent_charset`: The same as `compat_charset` for Unicode encodings but the UTF-8 of the
   Japanese mobile carriers; for the others, it maps the codes to Unicode.
-- `case_map_table`: The case mapping of strings for a non-Unicode encoding whose compat charset
-  follows Onigmo; `NULL` for the others, which map through Unicode.
+- `case_map_table`: For a non-Unicode encoding whose compat charset follows Onigmo; `NULL` for the others.
 
 ## `nk_charset_mode_t`
 

@@ -14,7 +14,7 @@ A conditional ([`nk_conditional_node_t`](../../../c/naraku/syntax.md#nk_conditio
 capture_num
 ```
 
-The number of the group as written (`nil` for a name).
+The number of the group as written.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -24,7 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 depth
 ```
 
-The recursion level relative to the reference, or `nil`.
+The recursion level relative to the reference.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -34,7 +34,7 @@ A member, defined in `lib/naraku/node.rb`.
 has_depth?
 ```
 
-Whether it has a recursion level.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -44,7 +44,7 @@ A member, defined in `lib/naraku/node.rb`.
 has_name?
 ```
 
-Whether it names its group by a name (`target_kind` is `:name`).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -54,7 +54,7 @@ A member, defined in `lib/naraku/node.rb`.
 name
 ```
 
-The name of the group, or `nil`.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -64,7 +64,7 @@ A member, defined in `lib/naraku/node.rb`.
 no_child
 ```
 
-What is matched when the group is not set, a [`Naraku::Node`](../Node.md), or `nil`.
+What is matched when the group is not set, or `nil`.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -74,7 +74,7 @@ A member, defined in `lib/naraku/node.rb`.
 resolved_capture_nums
 ```
 
-The numbers of the groups that it is resolved to, as an Array.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -84,7 +84,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_length
 ```
 
-The length of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -94,7 +94,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_offset
 ```
 
-The offset of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -104,7 +104,7 @@ A member, defined in `lib/naraku/node.rb`.
 target_kind
 ```
 
-How it names its group ([`nk_ref_target_kind_t`](../../../c/naraku/syntax.md#nk_ref_target_kind_t)), as a Symbol.
+A Symbol of [`nk_ref_target_kind_t`](../../../c/naraku/syntax.md#nk_ref_target_kind_t).
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -114,7 +114,17 @@ A member, defined in `lib/naraku/node.rb`.
 yes_child
 ```
 
-What is matched when the group is set, a [`Naraku::Node`](../Node.md).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
+
+## Without a description
+
+- `#has_depth?`
+- `#has_name?`
+- `#name`
+- `#resolved_capture_nums`
+- `#span_length`
+- `#span_offset`
+- `#yes_child`
 

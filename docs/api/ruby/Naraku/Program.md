@@ -26,7 +26,7 @@ Defined in `lib/naraku/program.rb`.
 encoding
 ```
 
-The encoding of the program.
+(No description.)
 
 An attribute, defined in `lib/naraku/program.rb`.
 
@@ -114,4 +114,8 @@ search_again(string, start, begin_of_matching) -> [ranges, tried_at] or nil
 its memo table.
 
 Defined in `lib/naraku/program.rb`.
+
+## Without a description
+
+- `#encoding`
 

@@ -40,8 +40,6 @@ typedef struct {
 The options of the matchings that are not limits, given when the pattern is
 compiled; a matching may be given options of its own instead.
 
-- `memo_table`: Setting: `(**memo_table=...)`.
-
 ## `nk_match_options_default`
 
 ```c

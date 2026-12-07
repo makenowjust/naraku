@@ -15,7 +15,7 @@ of `\q{...}`.
 children
 ```
 
-The items, as an Array of [`Naraku::ClassExpr`](../ClassExpr.md) (two or more).
+Two or more.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -25,7 +25,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_length
 ```
 
-The length of the expression in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -35,7 +35,12 @@ A member, defined in `lib/naraku/node.rb`.
 span_offset
 ```
 
-The offset of the expression in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
+
+## Without a description
+
+- `#span_length`
+- `#span_offset`
 

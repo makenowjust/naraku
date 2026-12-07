@@ -37,8 +37,7 @@ Defined in `lib/naraku/error.rb`. Calls [`nk_error_category`](../../../c/naraku/
 code
 ```
 
-The code of the error (a value of [`Naraku::ErrorCode`](../ErrorCode.md)), or `nil` for an
-error raised without one.
+`nil` for an error raised without a code.
 
 Defined in `ext/naraku/error.c`.
 

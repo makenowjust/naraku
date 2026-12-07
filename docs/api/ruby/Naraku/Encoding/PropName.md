@@ -14,7 +14,7 @@ A property that a name of `\p{...}` names ([`nk_prop_name_t`](../../../c/naraku/
 char_prop
 ```
 
-The number of the property of characters ([`nk_char_prop_t`](../../../c/naraku/encoding.md#nk_char_prop_t)), or `nil`.
+A value of [`nk_char_prop_t`](../../../c/naraku/encoding.md#nk_char_prop_t), or `nil`.
 
 A member, defined in `lib/naraku/encoding.rb`.
 
@@ -24,8 +24,7 @@ A member, defined in `lib/naraku/encoding.rb`.
 kind
 ```
 
-Whether it is a property of characters (`:char`) or a property of
-strings (`:string`).
+`:char` or `:string`.
 
 A member, defined in `lib/naraku/encoding.rb`.
 
@@ -35,7 +34,7 @@ A member, defined in `lib/naraku/encoding.rb`.
 string_prop
 ```
 
-The number of the property of strings ([`nk_string_prop_t`](../../../c/naraku/encoding.md#nk_string_prop_t)), or `nil`.
+A value of [`nk_string_prop_t`](../../../c/naraku/encoding.md#nk_string_prop_t), or `nil`.
 
 A member, defined in `lib/naraku/encoding.rb`.
 

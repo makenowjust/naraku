@@ -236,7 +236,7 @@ Defined in `lib/naraku/encoding.rb`.
 c_encoding
 ```
 
-The encoding of the C API (a [`Naraku::C::Encoding`](C/Encoding.md)).
+A [`Naraku::C::Encoding`](C/Encoding.md).
 
 An attribute, defined in `lib/naraku/encoding.rb`.
 
@@ -506,7 +506,7 @@ Defined in `lib/naraku/encoding.rb`.
 name
 ```
 
-The name of the encoding.
+(No description.)
 
 An attribute, defined in `lib/naraku/encoding.rb`.
 
@@ -715,4 +715,8 @@ Whether the scheme is declared but not implemented yet
 ([`NK_SCHEME_FLAG_UNIMPLEMENTED`](../../c/naraku/scheme.md#nk_scheme_flag_t)).
 
 Defined in `lib/naraku/encoding.rb`.
+
+## Without a description
+
+- `#name`
 

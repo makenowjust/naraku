@@ -14,7 +14,7 @@ An absence operator ([`nk_absence_node_t`](../../../c/naraku/syntax.md#nk_absenc
 child
 ```
 
-The contents of the operator, a [`Naraku::Node`](../Node.md).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -24,7 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_length
 ```
 
-The length of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -34,7 +34,13 @@ A member, defined in `lib/naraku/node.rb`.
 span_offset
 ```
 
-The offset of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
+
+## Without a description
+
+- `#child`
+- `#span_length`
+- `#span_offset`
 

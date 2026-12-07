@@ -14,7 +14,7 @@ A property ([`NK_CLASS_EXPR_CHAR_PROP`](../../../c/naraku/syntax.md#nk_class_exp
 name
 ```
 
-The name in the braces, without `^`.
+Without `^`.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -24,7 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 name_length
 ```
 
-The length of the name in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -34,7 +34,7 @@ A member, defined in `lib/naraku/node.rb`.
 name_offset
 ```
 
-The offset of the name in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -44,7 +44,7 @@ A member, defined in `lib/naraku/node.rb`.
 positive?
 ```
 
-Whether it is not negated (`\p{...}`, not `\P{...}` or `\p{^...}`).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -54,7 +54,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_length
 ```
 
-The length of the expression in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -64,7 +64,15 @@ A member, defined in `lib/naraku/node.rb`.
 span_offset
 ```
 
-The offset of the expression in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
+
+## Without a description
+
+- `#name_length`
+- `#name_offset`
+- `#positive?`
+- `#span_length`
+- `#span_offset`
 

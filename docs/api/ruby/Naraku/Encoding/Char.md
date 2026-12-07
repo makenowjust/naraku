@@ -14,7 +14,7 @@ A character that `Naraku::Encoding#next_char` reads ([`nk_char_t`](../../../c/na
 code
 ```
 
-The code of the character, and 0 unless the status is `:valid`.
+0 unless the status is `:valid`.
 
 A member, defined in `lib/naraku/encoding.rb`.
 
@@ -46,8 +46,7 @@ A member, defined in `lib/naraku/encoding.rb`.
 status
 ```
 
-The status of the character ([`nk_char_status_t`](../../../c/naraku/scheme.md#nk_char_status_t)): `:valid`,
-`:invalid`, or `:incomplete`.
+`:valid`, `:invalid`, or `:incomplete`.
 
 A member, defined in `lib/naraku/encoding.rb`.
 

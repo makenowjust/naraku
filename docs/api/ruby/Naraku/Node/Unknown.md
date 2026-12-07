@@ -14,7 +14,7 @@ A node of no type ([`NK_NODE_TYPE_UNKNOWN`](../../../c/naraku/syntax.md#nk_node_
 span_length
 ```
 
-The length of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -24,7 +24,12 @@ A member, defined in `lib/naraku/node.rb`.
 span_offset
 ```
 
-The offset of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
+
+## Without a description
+
+- `#span_length`
+- `#span_offset`
 

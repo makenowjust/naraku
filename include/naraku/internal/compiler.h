@@ -302,7 +302,7 @@ typedef struct {
   size_t subtree_end;
   ink_u8_array_t* buf;
   uint32_t lower_bound;
-  // The group of a capture or a call (0 for the whole pattern).
+  // 0 for the whole pattern.
   uint32_t capture_num;
   ink_u32_array_t* capture_nums;
   bool has_empty_string;
@@ -536,7 +536,7 @@ typedef struct {
 } ink_recursion_at_same_position_cursor_t;
 
 /**
- * The node whose contents, upper bound and kind it has, and its lower bound.
+ * `node` gives its contents, upper bound and kind.
  */
 typedef struct {
   size_t node;
@@ -1358,8 +1358,7 @@ typedef struct {
 } ink_alphabet_nfa_state_t;
 
 /**
- * The ranges are pairs of a first code and a class; a range ends
- * before the first code of the next one.
+ * `ranges` are pairs of a first code and a class, up to the next first code.
  */
 typedef struct {
   uint32_t num_classes;
@@ -2357,7 +2356,7 @@ typedef enum {
 } ink_lowering_opcode_t;
 
 /**
- * Its labels are the indices of the units of 8 bytes of the instructions.
+ * Its labels are indices of units of 8 bytes.
  */
 typedef struct {
   ink_lowering_opcode_t op;
@@ -2556,8 +2555,7 @@ typedef struct {
   size_t num_shortest_matches;
   uint32_t num_captures;
   ink_lowering_memoization_t memo;
-  // Whether a memo location is in a lookbehind, which reads before the
-  // position where the matching began.
+  // Whether a memo location is in a lookbehind.
   bool memo_backward;
   ink_prefilter_fields_t prefilter;
   ink_automaton_nfa_optional_t nfa;
@@ -2851,8 +2849,7 @@ typedef struct {
 typedef struct {
   ink_tree_node_array_t* nodes;
   ink_tree_class_expr_array_t* exprs;
-  // The node of each group by its number: the root for 0, and `nodes.size`
-  // for a number of no capture.
+  // By the group number; `nodes.size` for a number of no capture.
   ink_usize_array_t* groups;
 } ink_tree_t;
 
@@ -2875,8 +2872,8 @@ typedef struct {
  */
 typedef struct {
   ink_range_array_t* singles;
-  // The keys of the sequences of two codes or more, the longer first, then
-  // the empty key if the set has it.
+  // Of two codes or more, the longer first, then the empty one if the set
+  // has it.
   ink_u32_array_array_t* sequences;
   ink_class_set_node_array_t* nodes;
   ink_class_set_key_array_t* keys;
@@ -2961,7 +2958,6 @@ typedef struct {
   ink_range_array_array_t* sets;
   ink_u32_array_array_t* group_lists;
   ink_ir_repetition_array_t* repeats;
-  // Whether the contents of each repetition may set a group.
   ink_bool_array_t* repeat_sets_groups;
   ink_ir_look_array_t* looks;
   ink_ir_shortest_match_contents_array_t* shortest_match_contents;

@@ -14,8 +14,7 @@ A string ([`NK_CLASS_EXPR_STRING`](../../../c/naraku/syntax.md#nk_class_expr_typ
 children
 ```
 
-The characters of the string, as an Array of [`Naraku::ClassExpr::Code`](Code.md)
-and [`Naraku::ClassExpr::CharName`](CharName.md).
+An Array of [`Naraku::ClassExpr::Code`](Code.md) and [`Naraku::ClassExpr::CharName`](CharName.md).
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -25,7 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_length
 ```
 
-The length of the expression in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -35,7 +34,12 @@ A member, defined in `lib/naraku/node.rb`.
 span_offset
 ```
 
-The offset of the expression in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
+
+## Without a description
+
+- `#span_length`
+- `#span_offset`
 

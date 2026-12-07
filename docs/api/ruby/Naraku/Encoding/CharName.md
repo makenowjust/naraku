@@ -14,7 +14,7 @@ The characters that a name of `\N{...}` names ([`nk_char_name_t`](../../../c/nar
 codes
 ```
 
-The codes of the characters in the encoding.
+In the encoding.
 
 A member, defined in `lib/naraku/encoding.rb`.
 
@@ -24,8 +24,7 @@ A member, defined in `lib/naraku/encoding.rb`.
 kind
 ```
 
-Whether the name is of a character (`:char`) or of a named character
-sequence (`:sequence`).
+`:char`, or `:sequence` for a named character sequence.
 
 A member, defined in `lib/naraku/encoding.rb`.
 

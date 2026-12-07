@@ -5,7 +5,8 @@
 A module, defined in `lib/naraku/node.rb`.
 
 A node of the tree of a pattern ([`nk_node_t`](../../c/naraku/syntax.md#nk_node_t)), an object of the class of
-its type. A field that another field makes void is `nil`.
+its type. A field that another field makes void is `nil`. The offsets and
+the lengths are in bytes.
 
 ## Modules and classes
 

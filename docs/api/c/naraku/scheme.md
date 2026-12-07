@@ -111,7 +111,6 @@ typedef struct {
 Constant information of a scheme.
 
 - `single_byte_below`: A first byte below this value is a single-byte character.
-- `single_byte_chars`: The bitmap of the bytes that are single-byte characters by themselves.
 
 ## `nk_scheme_info_is_single_byte_char`
 
@@ -177,10 +176,10 @@ typedef struct {
 
 The result of reading one character.
 
-- `code`: The code of the character. `0` unless `status` is `NK_CHAR_VALID`.
-- `len`: The number of bytes to advance; the minimal unit for an invalid or incomplete character.
+- `code`: `0` unless `status` is `NK_CHAR_VALID`.
+- `len`: The minimal unit for an invalid or incomplete character.
 - `status`: A value of `nk_char_status_t`.
-- `missing`: For `NK_CHAR_INCOMPLETE`, the number of the missing bytes. Otherwise `0`.
+- `missing`: `0` unless `status` is `NK_CHAR_INCOMPLETE`.
 
 ## `nk_scheme_next`
 
@@ -309,7 +308,7 @@ typedef struct {
 
 (No description.)
 
-- `first_invalid`: The offset of the first invalid or incomplete character, or `n` if none.
+- `first_invalid`: Also of an incomplete character; `n` if none.
 
 ## `nk_scheme_scan`
 
@@ -423,7 +422,7 @@ typedef struct {
 
 (No description.)
 
-- `written`: The number of written bytes. `0` on failure.
+- `written`: `0` on failure.
 - `status`: A value of `nk_encode_status_t`.
 
 ## `nk_scheme_encode`

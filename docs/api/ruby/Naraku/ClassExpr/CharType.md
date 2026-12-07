@@ -14,7 +14,7 @@ A character type ([`NK_CLASS_EXPR_CHAR_TYPE`](../../../c/naraku/syntax.md#nk_cla
 ascii_only?
 ```
 
-Whether it is of ASCII only (as under `d` and `a`).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -24,7 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 char_type
 ```
 
-The type ([`nk_char_type_t`](../../../c/naraku/syntax.md#nk_char_type_t)), as a Symbol.
+A Symbol of [`nk_char_type_t`](../../../c/naraku/syntax.md#nk_char_type_t).
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -34,7 +34,7 @@ A member, defined in `lib/naraku/node.rb`.
 positive?
 ```
 
-Whether it is not negated (`\w`, not `\W`).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -44,7 +44,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_length
 ```
 
-The length of the expression in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -54,7 +54,14 @@ A member, defined in `lib/naraku/node.rb`.
 span_offset
 ```
 
-The offset of the expression in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
+
+## Without a description
+
+- `#ascii_only?`
+- `#positive?`
+- `#span_length`
+- `#span_offset`
 

@@ -25,7 +25,11 @@ A member, defined in `lib/naraku/encoding.rb`.
 folded
 ```
 
-The codes that the codes of the class fold to.
+(No description.)
 
 A member, defined in `lib/naraku/encoding.rb`.
+
+## Without a description
+
+- `#folded`
 

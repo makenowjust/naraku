@@ -51,7 +51,7 @@ Defined in `lib/naraku/limits.rb` (`initialize`).
 max_interval_bound
 ```
 
-The largest number in an interval.
+(No description.)
 
 A member, defined in `lib/naraku/limits.rb`.
 
@@ -61,7 +61,7 @@ A member, defined in `lib/naraku/limits.rb`.
 max_nfa_size
 ```
 
-The most memory of the NFA of the pattern, in bytes.
+In bytes.
 
 A member, defined in `lib/naraku/limits.rb`.
 
@@ -91,8 +91,7 @@ A member, defined in `lib/naraku/limits.rb`.
 max_parse_stack_size
 ```
 
-The most stack that parsing may use, in bytes, or `nil` (the default)
-for no limit.
+In bytes, or `nil` for no limit.
 
 A member, defined in `lib/naraku/limits.rb`.
 
@@ -109,5 +108,6 @@ Defined in `lib/naraku/limits.rb`.
 ## Without a description
 
 - `.from_ext`
+- `#max_interval_bound`
 - `#to_ext`
 

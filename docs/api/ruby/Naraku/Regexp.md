@@ -37,8 +37,7 @@ Defined in `lib/naraku/regexp.rb` (`initialize`).
 enc
 ```
 
-The encoding of the pattern, the number of its capture groups, and the
-numbers of the groups of each name.
+`names` has the numbers of the groups of each name.
 
 An attribute, defined in `lib/naraku/regexp.rb`.
 
@@ -93,8 +92,7 @@ Defined in `lib/naraku/regexp.rb`.
 names
 ```
 
-The encoding of the pattern, the number of its capture groups, and the
-numbers of the groups of each name.
+`names` has the numbers of the groups of each name.
 
 An attribute, defined in `lib/naraku/regexp.rb`.
 
@@ -104,8 +102,7 @@ An attribute, defined in `lib/naraku/regexp.rb`.
 num_capture_groups
 ```
 
-The encoding of the pattern, the number of its capture groups, and the
-numbers of the groups of each name.
+`names` has the numbers of the groups of each name.
 
 An attribute, defined in `lib/naraku/regexp.rb`.
 

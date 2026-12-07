@@ -14,7 +14,7 @@ A dot ([`nk_dot_node_t`](../../../c/naraku/syntax.md#nk_dot_node_t); `.`).
 allows_newline?
 ```
 
-Whether it matches a newline too (as under `m`).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -24,7 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_length
 ```
 
-The length of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -34,7 +34,13 @@ A member, defined in `lib/naraku/node.rb`.
 span_offset
 ```
 
-The offset of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
+
+## Without a description
+
+- `#allows_newline?`
+- `#span_length`
+- `#span_offset`
 
