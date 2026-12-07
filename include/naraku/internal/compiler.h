@@ -234,6 +234,19 @@
 #define INK_LOWERING_NEWLINE UINT32_C(0x0A)
 
 /**
+ * The operand `memo` of an instruction that is not a memo location
+ * (`INK_NO_MEMO`).
+ */
+#define INK_LOWERING_NO_MEMO UINT32_C(0xFFFFFFFF)
+
+/**
+ * The most of each part of a program that its instructions refer to by
+ * their indices, which are in 24 bits (the slot `a` of the operands,
+ * tools/lib/engine_insns.rb).
+ */
+#define INK_PIPELINE_MAX_PARTS ((size_t)16777216)
+
+/**
  * A construction that the NFA does not have.
  *
  * The error code of `raise Automaton::Unsupported`.
@@ -2936,7 +2949,9 @@ typedef enum {
 
 /**
  * An instruction: its opcode and its three operands (0 for those that
- * it does not have).
+ * it does not have). Its labels are the indices of the units of 8
+ * bytes of the instructions, of which one of three operands takes
+ * two (see `units`).
  */
 typedef struct {
   ink_lowering_opcode_t op;
@@ -2996,22 +3011,22 @@ typedef struct {
 } ink_lowering_char_loop_t;
 
 /**
- * A memo location laid out and memoized: its instruction, and its
- * block.
+ * A memo location laid out and memoized: its instruction (the index
+ * in `insns`), and its block.
  */
 typedef struct {
-  size_t pc;
+  size_t insn;
   size_t block;
 } ink_lowering_memoized_t;
 
 /**
- * A memo location of the program (`ink_memo_location_t`): its
- * instruction, its first dependency, the number of its dependencies,
- * the instruction of the end of its lookaround (`nil` out of the
- * lookarounds), and whether its record has the groups set.
+ * A memo location of the program (`ink_memo_location_t`), which its
+ * instruction has as its operand `memo`: its first dependency, the
+ * number of its dependencies, the label of the end of its lookaround
+ * (`nil` out of the lookarounds), and whether its record has the
+ * groups set.
  */
 typedef struct {
-  size_t pc;
   size_t dep_begin;
   size_t num_deps;
   size_t look_end;
@@ -3082,6 +3097,23 @@ typedef struct {
   size_t len;
   size_t cap;
 } ink_lowering_fixup_array_t;
+
+/**
+ * `ink_lowering_label_t` or none (`nil` of Ruby): its value if `present`.
+ */
+typedef struct {
+  bool present;
+  ink_lowering_label_t value;
+} ink_lowering_label_optional_t;
+
+/**
+ * An array of `ink_lowering_label_optional_t` (an Array of Ruby), in an arena of the compiler.
+ */
+typedef struct {
+  ink_lowering_label_optional_t* items;
+  size_t len;
+  size_t cap;
+} ink_lowering_label_optional_array_t;
 
 /**
  * An array of `ink_lowering_stub_t` (an Array of Ruby), in an arena of the compiler.
@@ -3172,6 +3204,8 @@ typedef struct {
   ink_code_range_array_array_t* sets;
   ink_u32_array_array_t* group_lists;
   ink_ir_repetition_array_t* repeats;
+  // The label of the exit of each repetition (`Lowering#repeat_exits`).
+  ink_usize_array_t* repeat_exits;
   // The numbers of the atomic groups, of the lookarounds, of the
   // shortest matches of the absence operators and of the groups of the
   // IR (`IR#num_atomics`, ...).
@@ -4189,6 +4223,9 @@ typedef struct {
   ink_ir_t* ir;
   // The instructions of the program.
   ink_lowering_insn_array_t* insns;
+  // The label of the exit of each repetition of the IR (0 for one not laid
+  // out), where its instructions end it.
+  ink_usize_array_t* repeat_exits;
   bool optimize;
   uint64_t max_linear_keys;
   ink_usize_to_bool_map_t* memo_places;
@@ -4198,6 +4235,8 @@ typedef struct {
   size_t location;
   ink_usize_optional_array_t* look_ends;
   ink_lowering_fixup_array_t* fixups;
+  size_t units;
+  ink_lowering_label_optional_array_t* exit_labels;
   ink_usize_optional_array_t* block_starts;
   ink_usize_array_t* stub_starts;
   ink_lowering_stub_array_t* stubs;
@@ -6857,6 +6896,76 @@ static inline nk_error_t ink_lowering_fixup_array_push(
     array->items = (ink_lowering_fixup_t*)items;
   }
   array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t ink_lowering_label_optional_array_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_lowering_label_optional_array_t** out_array
+) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_lowering_label_optional_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_lowering_label_optional_array_t*)array;
+  **out_array = (ink_lowering_label_optional_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_lowering_label_optional_array_push(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_lowering_label_optional_array_t* array,
+  ink_lowering_label_optional_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_lowering_label_optional_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_lowering_label_optional_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline nk_error_t ink_lowering_label_optional_array_new_filled(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  size_t len,
+  ink_lowering_label_optional_t item,
+  ink_lowering_label_optional_array_t** out_array
+) {
+  nk_error_t err = ink_lowering_label_optional_array_new(compiler, arena, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (len > 0) {
+    void* items = NULL;
+    err =
+      ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_lowering_label_optional_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (ink_lowering_label_optional_t*)items;
+  }
+  for (size_t i = 0; i < len; i++) {
+    (*out_array)->items[i] = item;
+  }
+  (*out_array)->len = len;
   return NK_SUCCESS;
 }
 
@@ -10737,6 +10846,15 @@ static inline void ink_lowering_fixup_array_clear(ink_compiler_t* compiler, ink_
 /**
  * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
  */
+static inline void
+ink_lowering_label_optional_array_clear(ink_compiler_t* compiler, ink_lowering_label_optional_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lowering_label_optional_t));
+  *array = (ink_lowering_label_optional_array_t){NULL, 0, 0};
+}
+
+/**
+ * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
+ */
 static inline void ink_usize_array_clear(ink_compiler_t* compiler, ink_usize_array_t* array) {
   ink_compiler_put_back(compiler, array->items, array->cap * sizeof(size_t));
   *array = (ink_usize_array_t){NULL, 0, 0};
@@ -12079,6 +12197,10 @@ static inline nk_error_t ink_pipeline_lowered_copy(
   if (err != NK_SUCCESS) {
     return err;
   }
+  err = ink_usize_array_copy(compiler, arena, value.repeat_exits, &out_value->repeat_exits);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
   err = ink_lowering_memoization_copy(compiler, arena, value.memo, &out_value->memo);
   if (err != NK_SUCCESS) {
     return err;
@@ -13260,7 +13382,9 @@ ink_lowering_lower_program(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowe
 /**
  * The memo locations of the program of `lower_program`, their
  * dependencies, and whether it is memoized so that `linear_time?` is
- * true. The locations of the same dependencies share them: many
+ * true; each is the operand `memo` of its instruction, set here (those
+ * not memoized keep `NO_MEMO`). The locations of the same dependencies
+ * share them: many
  * locations in the same atomic groups, or in the same repetitions that
  * count, have the same long list, which the program has once. The
  * locations beyond the most keys of a program are not memoized.
@@ -13348,6 +13472,20 @@ nk_error_t ink_pipeline_lower(
   nk_encoding_cache_t* encoding_cache,
   ink_pipeline_settings_t settings,
   ink_pipeline_lowered_t* out_result
+);
+
+/**
+ * Raises `PROGRAM_TOO_LARGE` (the span is the whole pattern) if the
+ * program lowered `lowered` has more than `MAX_PARTS` of the strings,
+ * the strings of the codes after the case folding, the case foldings,
+ * the sets, the lists of groups, the repetitions, the atomic groups, the
+ * lookarounds or the absence operators.
+ */
+nk_error_t ink_pipeline_check_parts(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_pipeline_lowered_t lowered,
+  ink_pipeline_settings_t settings
 );
 
 /**

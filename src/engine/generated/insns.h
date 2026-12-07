@@ -7,7 +7,7 @@
 // The kinds of the operands.
 typedef enum {
   INK_OPERAND_NONE = 0,
-  // The index of an instruction.
+  // The index of the first unit of an instruction.
   INK_OPERAND_LABEL,
   // The index of a string of the program.
   INK_OPERAND_STR,
@@ -40,6 +40,8 @@ typedef enum {
   // The index of a string of the program of 257 bytes, each 0 to 3: a table
   // of the bytes, and of the end of the string at 256.
   INK_OPERAND_PEEK,
+  // The index of a memo location of the program, or `INK_NO_MEMO` for none.
+  INK_OPERAND_MEMO,
 } ink_operand_kind_t;
 
 // The kinds of the operands: X(NAME, name).
@@ -57,7 +59,8 @@ typedef enum {
   X(MODE, mode) \
   X(SHORTEST_MATCH, shortest_match) \
   X(LEVEL, level) \
-  X(PEEK, peek)
+  X(PEEK, peek) \
+  X(MEMO, memo)
 
 // The opcodes.
 typedef enum {
@@ -70,8 +73,8 @@ typedef enum {
   // PUSH target (label): Pushes a choice to come back to: `target`, at the
   // current position.
   INK_OP_PUSH = 3,
-  // LOOP_SET set (set), peek (peek): The head of a greedy loop whose
-  // iteration reads a character of `set`, and whose exit is the next
+  // LOOP_SET set (set), peek (peek), memo (memo): The head of a greedy loop
+  // whose iteration reads a character of `set`, and whose exit is the next
   // instruction: looks up the byte at each position in `peek` as SPLIT_PEEK
   // does (bit 0 for the iteration, bit 1 for the exit). Reads the characters
   // of `set` while the iteration may, then moves to the next instruction if
@@ -85,15 +88,15 @@ typedef enum {
   // may; if both may, pushes a choice of `target` first. Fails if neither
   // may.
   INK_OP_SPLIT_PEEK = 5,
-  // LOOP_PEEK peek (peek), target (label): The head of a loop placed after
-  // its body: as SPLIT_PEEK, but the first branch (bit 0) is at `target`,
-  // and the rest (bit 1) at the next instruction. If both may, pushes a
-  // choice of the next instruction first.
+  // LOOP_PEEK peek (peek), target (label), memo (memo): The head of a loop
+  // placed after its body: as SPLIT_PEEK, but the first branch (bit 0) is at
+  // `target`, and the rest (bit 1) at the next instruction. If both may,
+  // pushes a choice of the next instruction first.
   INK_OP_LOOP_PEEK = 6,
-  // MEMO: Visits the memo table at the memo location of the instruction, if
-  // the matching uses it: a matching that reached its key (the position, and
-  // the values of the dependencies of the location) before does as it did
-  // from there; otherwise it goes on at the next instruction.
+  // MEMO memo (memo): Visits the memo table at `memo`, if the matching uses
+  // it: a matching that reached its key (the position, and the values of the
+  // dependencies of the location) before does as it did from there;
+  // otherwise it goes on at the next instruction.
   INK_OP_MEMO = 7,
   // STR str (str): Reads the bytes of `str` (not empty).
   INK_OP_STR = 8,
@@ -202,24 +205,24 @@ typedef enum {
   INK_OP_JUMP_IF_SET_LEVEL = 44,
   // REPEAT_INIT repeat (repeat): Begins a repetition: no iteration yet.
   INK_OP_REPEAT_INIT = 45,
-  // REPEAT_GREEDY repeat (repeat), exit (label): At the upper bound, moves
-  // to `exit`. Otherwise, pushes a choice of `exit` if the lower bound is
-  // reached, enters an iteration as LOOP_ENTER does, and moves to the body
-  // (the second instruction after).
+  // REPEAT_GREEDY repeat (repeat), memo (memo): At the upper bound, moves to
+  // the exit of `repeat`. Otherwise, pushes a choice of the exit if the
+  // lower bound is reached, enters an iteration as LOOP_ENTER does, and
+  // moves to the body (the second instruction after).
   INK_OP_REPEAT_GREEDY = 46,
-  // REPEAT_LAZY repeat (repeat), exit (label): Under the lower bound, moves
-  // to the next instruction (LOOP_ENTER). At the upper bound, moves to
-  // `exit`. Otherwise, pushes a choice of the next instruction, and moves to
-  // `exit`.
+  // REPEAT_LAZY repeat (repeat), memo (memo): Under the lower bound, moves
+  // to the next instruction (LOOP_ENTER). At the upper bound, moves to the
+  // exit of `repeat`. Otherwise, pushes a choice of the next instruction,
+  // and moves to the exit.
   INK_OP_REPEAT_LAZY = 47,
   // LOOP_ENTER repeat (repeat): Enters an iteration: records where it
   // begins, for the check of an empty iteration (if the repetition checks
   // its iterations).
   INK_OP_LOOP_ENTER = 48,
-  // REPEAT_END repeat (repeat), head (label), exit (label): Ends an
-  // iteration. An optional one that ends where it began is taken and ends
-  // the repetition at `exit` if the captures are those of when an iteration
-  // began at the position, one after another up to this one. Otherwise, the
+  // REPEAT_END repeat (repeat), head (label): Ends an iteration. An optional
+  // one that ends where it began is taken and ends the repetition at the
+  // exit of `repeat` if the captures are those of when an iteration began at
+  // the position, one after another up to this one. Otherwise, the
   // repetition goes on at `head`.
   INK_OP_REPEAT_END = 49,
   // ATOMIC_BEGIN atomic (atomic): Enters an atomic group: records the height
@@ -266,11 +269,11 @@ typedef enum {
   // began, keeps the nearest end for the position (while the memo table is
   // used).
   INK_OP_BEFORE_SHORTEST_MATCH = 59,
-  // LOOP_BEFORE_SHORTEST_MATCH shortest_match (shortest_match), peek (peek):
-  // The head of the greedy loop of the ranges, whose iteration reads a
-  // character to a position nearer than the nearest end that the shortest
-  // match found, and whose exit is the next instruction: as LOOP_SET, with
-  // any character for those of the set.
+  // LOOP_BEFORE_SHORTEST_MATCH shortest_match (shortest_match), peek (peek),
+  // memo (memo): The head of the greedy loop of the ranges, whose iteration
+  // reads a character to a position nearer than the nearest end that the
+  // shortest match found, and whose exit is the next instruction: as
+  // LOOP_SET, with any character for those of the set.
   INK_OP_LOOP_BEFORE_SHORTEST_MATCH = 60,
   // CALL target (label): Calls the subexpression at `target`: enters the
   // depth one deeper, to return to the next instruction.
@@ -299,146 +302,150 @@ typedef enum {
   INK_OP_ALL_COUNT = 66,
 } ink_opcode_t;
 
-// The index of each operand of an instruction, by its name.
-#define INK_ARG_JUMP_TARGET 0
-#define INK_ARG_PUSH_TARGET 0
-#define INK_ARG_LOOP_SET_SET 0
-#define INK_ARG_LOOP_SET_PEEK 1
-#define INK_ARG_SPLIT_PEEK_PEEK 0
-#define INK_ARG_SPLIT_PEEK_TARGET 1
-#define INK_ARG_LOOP_PEEK_PEEK 0
-#define INK_ARG_LOOP_PEEK_TARGET 1
-#define INK_ARG_STR_STR 0
-#define INK_ARG_SET_SET 0
-#define INK_ARG_GRAPHEME_CLUSTER_MODE 0
-#define INK_ARG_STR_FOLD_STR 0
-#define INK_ARG_STR_FOLD_FOLD 1
-#define INK_ARG_STR_BACK_STR 0
-#define INK_ARG_SET_BACK_SET 0
-#define INK_ARG_GRAPHEME_CLUSTER_BACK_MODE 0
-#define INK_ARG_STR_FOLD_BACK_STR 0
-#define INK_ARG_STR_FOLD_BACK_FOLD 1
-#define INK_ARG_PEEK_PEEK 0
-#define INK_ARG_WORD_BOUNDARY_WORD 0
-#define INK_ARG_NOT_WORD_BOUNDARY_WORD 0
-#define INK_ARG_GRAPHEME_BOUNDARY_MODE 0
-#define INK_ARG_NOT_GRAPHEME_BOUNDARY_MODE 0
-#define INK_ARG_CAPTURE_BEGIN_GROUP 0
-#define INK_ARG_CAPTURE_END_GROUP 0
-#define INK_ARG_CAPTURE_END_BACK_GROUP 0
-#define INK_ARG_BACK_REF_GROUPS 0
-#define INK_ARG_BACK_REF_BACK_GROUPS 0
-#define INK_ARG_BACK_REF_FOLD_GROUPS 0
-#define INK_ARG_BACK_REF_FOLD_FOLD 1
-#define INK_ARG_BACK_REF_FOLD_BACK_GROUPS 0
-#define INK_ARG_BACK_REF_FOLD_BACK_FOLD 1
-#define INK_ARG_JUMP_IF_SET_GROUP 0
-#define INK_ARG_JUMP_IF_SET_TARGET 1
-#define INK_ARG_BACK_REF_LEVEL_GROUPS 0
-#define INK_ARG_BACK_REF_LEVEL_LEVEL 1
-#define INK_ARG_BACK_REF_LEVEL_BACK_GROUPS 0
-#define INK_ARG_BACK_REF_LEVEL_BACK_LEVEL 1
-#define INK_ARG_BACK_REF_LEVEL_FOLD_GROUPS 0
-#define INK_ARG_BACK_REF_LEVEL_FOLD_FOLD 1
-#define INK_ARG_BACK_REF_LEVEL_FOLD_LEVEL 2
-#define INK_ARG_BACK_REF_LEVEL_FOLD_BACK_GROUPS 0
-#define INK_ARG_BACK_REF_LEVEL_FOLD_BACK_FOLD 1
-#define INK_ARG_BACK_REF_LEVEL_FOLD_BACK_LEVEL 2
-#define INK_ARG_JUMP_IF_SET_LEVEL_GROUP 0
-#define INK_ARG_JUMP_IF_SET_LEVEL_LEVEL 1
-#define INK_ARG_JUMP_IF_SET_LEVEL_TARGET 2
-#define INK_ARG_REPEAT_INIT_REPEAT 0
-#define INK_ARG_REPEAT_GREEDY_REPEAT 0
-#define INK_ARG_REPEAT_GREEDY_EXIT 1
-#define INK_ARG_REPEAT_LAZY_REPEAT 0
-#define INK_ARG_REPEAT_LAZY_EXIT 1
-#define INK_ARG_LOOP_ENTER_REPEAT 0
-#define INK_ARG_REPEAT_END_REPEAT 0
-#define INK_ARG_REPEAT_END_HEAD 1
-#define INK_ARG_REPEAT_END_EXIT 2
-#define INK_ARG_ATOMIC_BEGIN_ATOMIC 0
-#define INK_ARG_ATOMIC_END_ATOMIC 0
-#define INK_ARG_LOOK_BEGIN_LOOK 0
-#define INK_ARG_LOOK_END_LOOK 0
-#define INK_ARG_NEG_LOOK_BEGIN_LOOK 0
-#define INK_ARG_NEG_LOOK_BEGIN_AFTER 1
-#define INK_ARG_NEG_LOOK_END_LOOK 0
-#define INK_ARG_SHORTEST_MATCH_BEGIN_SHORTEST_MATCH 0
-#define INK_ARG_SHORTEST_MATCH_BEGIN_AFTER 1
-#define INK_ARG_SHORTEST_MATCH_FROM_SHORTEST_MATCH 0
-#define INK_ARG_SHORTEST_MATCH_END_SHORTEST_MATCH 0
-#define INK_ARG_BEFORE_SHORTEST_MATCH_SHORTEST_MATCH 0
-#define INK_ARG_LOOP_BEFORE_SHORTEST_MATCH_SHORTEST_MATCH 0
-#define INK_ARG_LOOP_BEFORE_SHORTEST_MATCH_PEEK 1
-#define INK_ARG_CALL_TARGET 0
+// The slot of each operand of an instruction (`ink_insn_slot_t`), by its name.
+#define INK_ARG_JUMP_TARGET INK_SLOT_B
+#define INK_ARG_PUSH_TARGET INK_SLOT_B
+#define INK_ARG_LOOP_SET_SET INK_SLOT_A
+#define INK_ARG_LOOP_SET_PEEK INK_SLOT_B
+#define INK_ARG_LOOP_SET_MEMO INK_SLOT_C
+#define INK_ARG_SPLIT_PEEK_PEEK INK_SLOT_A
+#define INK_ARG_SPLIT_PEEK_TARGET INK_SLOT_B
+#define INK_ARG_LOOP_PEEK_PEEK INK_SLOT_A
+#define INK_ARG_LOOP_PEEK_TARGET INK_SLOT_B
+#define INK_ARG_LOOP_PEEK_MEMO INK_SLOT_C
+#define INK_ARG_MEMO_MEMO INK_SLOT_B
+#define INK_ARG_STR_STR INK_SLOT_A
+#define INK_ARG_SET_SET INK_SLOT_A
+#define INK_ARG_GRAPHEME_CLUSTER_MODE INK_SLOT_A
+#define INK_ARG_STR_FOLD_STR INK_SLOT_A
+#define INK_ARG_STR_FOLD_FOLD INK_SLOT_B
+#define INK_ARG_STR_BACK_STR INK_SLOT_A
+#define INK_ARG_SET_BACK_SET INK_SLOT_A
+#define INK_ARG_GRAPHEME_CLUSTER_BACK_MODE INK_SLOT_A
+#define INK_ARG_STR_FOLD_BACK_STR INK_SLOT_A
+#define INK_ARG_STR_FOLD_BACK_FOLD INK_SLOT_B
+#define INK_ARG_PEEK_PEEK INK_SLOT_A
+#define INK_ARG_WORD_BOUNDARY_WORD INK_SLOT_A
+#define INK_ARG_NOT_WORD_BOUNDARY_WORD INK_SLOT_A
+#define INK_ARG_GRAPHEME_BOUNDARY_MODE INK_SLOT_A
+#define INK_ARG_NOT_GRAPHEME_BOUNDARY_MODE INK_SLOT_A
+#define INK_ARG_CAPTURE_BEGIN_GROUP INK_SLOT_A
+#define INK_ARG_CAPTURE_END_GROUP INK_SLOT_A
+#define INK_ARG_CAPTURE_END_BACK_GROUP INK_SLOT_A
+#define INK_ARG_BACK_REF_GROUPS INK_SLOT_A
+#define INK_ARG_BACK_REF_BACK_GROUPS INK_SLOT_A
+#define INK_ARG_BACK_REF_FOLD_GROUPS INK_SLOT_A
+#define INK_ARG_BACK_REF_FOLD_FOLD INK_SLOT_B
+#define INK_ARG_BACK_REF_FOLD_BACK_GROUPS INK_SLOT_A
+#define INK_ARG_BACK_REF_FOLD_BACK_FOLD INK_SLOT_B
+#define INK_ARG_JUMP_IF_SET_GROUP INK_SLOT_A
+#define INK_ARG_JUMP_IF_SET_TARGET INK_SLOT_B
+#define INK_ARG_BACK_REF_LEVEL_GROUPS INK_SLOT_A
+#define INK_ARG_BACK_REF_LEVEL_LEVEL INK_SLOT_B
+#define INK_ARG_BACK_REF_LEVEL_BACK_GROUPS INK_SLOT_A
+#define INK_ARG_BACK_REF_LEVEL_BACK_LEVEL INK_SLOT_B
+#define INK_ARG_BACK_REF_LEVEL_FOLD_GROUPS INK_SLOT_A
+#define INK_ARG_BACK_REF_LEVEL_FOLD_FOLD INK_SLOT_B
+#define INK_ARG_BACK_REF_LEVEL_FOLD_LEVEL INK_SLOT_C
+#define INK_ARG_BACK_REF_LEVEL_FOLD_BACK_GROUPS INK_SLOT_A
+#define INK_ARG_BACK_REF_LEVEL_FOLD_BACK_FOLD INK_SLOT_B
+#define INK_ARG_BACK_REF_LEVEL_FOLD_BACK_LEVEL INK_SLOT_C
+#define INK_ARG_JUMP_IF_SET_LEVEL_GROUP INK_SLOT_A
+#define INK_ARG_JUMP_IF_SET_LEVEL_LEVEL INK_SLOT_B
+#define INK_ARG_JUMP_IF_SET_LEVEL_TARGET INK_SLOT_C
+#define INK_ARG_REPEAT_INIT_REPEAT INK_SLOT_A
+#define INK_ARG_REPEAT_GREEDY_REPEAT INK_SLOT_A
+#define INK_ARG_REPEAT_GREEDY_MEMO INK_SLOT_B
+#define INK_ARG_REPEAT_LAZY_REPEAT INK_SLOT_A
+#define INK_ARG_REPEAT_LAZY_MEMO INK_SLOT_B
+#define INK_ARG_LOOP_ENTER_REPEAT INK_SLOT_A
+#define INK_ARG_REPEAT_END_REPEAT INK_SLOT_A
+#define INK_ARG_REPEAT_END_HEAD INK_SLOT_B
+#define INK_ARG_ATOMIC_BEGIN_ATOMIC INK_SLOT_A
+#define INK_ARG_ATOMIC_END_ATOMIC INK_SLOT_A
+#define INK_ARG_LOOK_BEGIN_LOOK INK_SLOT_A
+#define INK_ARG_LOOK_END_LOOK INK_SLOT_A
+#define INK_ARG_NEG_LOOK_BEGIN_LOOK INK_SLOT_A
+#define INK_ARG_NEG_LOOK_BEGIN_AFTER INK_SLOT_B
+#define INK_ARG_NEG_LOOK_END_LOOK INK_SLOT_A
+#define INK_ARG_SHORTEST_MATCH_BEGIN_SHORTEST_MATCH INK_SLOT_A
+#define INK_ARG_SHORTEST_MATCH_BEGIN_AFTER INK_SLOT_B
+#define INK_ARG_SHORTEST_MATCH_FROM_SHORTEST_MATCH INK_SLOT_A
+#define INK_ARG_SHORTEST_MATCH_END_SHORTEST_MATCH INK_SLOT_A
+#define INK_ARG_BEFORE_SHORTEST_MATCH_SHORTEST_MATCH INK_SLOT_A
+#define INK_ARG_LOOP_BEFORE_SHORTEST_MATCH_SHORTEST_MATCH INK_SLOT_A
+#define INK_ARG_LOOP_BEFORE_SHORTEST_MATCH_PEEK INK_SLOT_B
+#define INK_ARG_LOOP_BEFORE_SHORTEST_MATCH_MEMO INK_SLOT_C
+#define INK_ARG_CALL_TARGET INK_SLOT_B
 
-// The instructions: X(NAME, name, number of the operands, kinds of the three operands).
+// The instructions: X(NAME, name, number of the operands, units, kinds of the three operands,
+// slots of the three operands).
 #define INK_INSNS(X) \
-  X(MATCH, match, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(FAIL, fail, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(JUMP, jump, 1, INK_OPERAND_LABEL, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(PUSH, push, 1, INK_OPERAND_LABEL, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(LOOP_SET, loop_set, 2, INK_OPERAND_SET, INK_OPERAND_PEEK, INK_OPERAND_NONE) \
-  X(SPLIT_PEEK, split_peek, 2, INK_OPERAND_PEEK, INK_OPERAND_LABEL, INK_OPERAND_NONE) \
-  X(LOOP_PEEK, loop_peek, 2, INK_OPERAND_PEEK, INK_OPERAND_LABEL, INK_OPERAND_NONE) \
-  X(MEMO, memo, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(STR, str, 1, INK_OPERAND_STR, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(SET, set, 1, INK_OPERAND_SET, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(ANY, any, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(ANY_BUT_NEWLINE, any_but_newline, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(GRAPHEME_CLUSTER, grapheme_cluster, 1, INK_OPERAND_MODE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(STR_FOLD, str_fold, 2, INK_OPERAND_FOLD_STR, INK_OPERAND_FOLD, INK_OPERAND_NONE) \
-  X(STR_BACK, str_back, 1, INK_OPERAND_STR, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(SET_BACK, set_back, 1, INK_OPERAND_SET, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(ANY_BACK, any_back, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(ANY_BUT_NEWLINE_BACK, any_but_newline_back, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(GRAPHEME_CLUSTER_BACK, grapheme_cluster_back, 1, INK_OPERAND_MODE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(STR_FOLD_BACK, str_fold_back, 2, INK_OPERAND_FOLD_STR, INK_OPERAND_FOLD, INK_OPERAND_NONE) \
-  X(BEGIN_LINE, begin_line, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(END_LINE, end_line, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(BEGIN_STRING, begin_string, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(END_STRING, end_string, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(END_STRING_LOOSE, end_string_loose, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(BEGIN_MATCHING, begin_matching, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(PEEK, peek, 1, INK_OPERAND_PEEK, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(WORD_BOUNDARY, word_boundary, 1, INK_OPERAND_SET, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(NOT_WORD_BOUNDARY, not_word_boundary, 1, INK_OPERAND_SET, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(GRAPHEME_BOUNDARY, grapheme_boundary, 1, INK_OPERAND_MODE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(NOT_GRAPHEME_BOUNDARY, not_grapheme_boundary, 1, INK_OPERAND_MODE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(CAPTURE_BEGIN, capture_begin, 1, INK_OPERAND_CAPTURE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(CAPTURE_END, capture_end, 1, INK_OPERAND_CAPTURE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(CAPTURE_END_BACK, capture_end_back, 1, INK_OPERAND_CAPTURE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(KEEP, keep, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(BACK_REF, back_ref, 1, INK_OPERAND_GROUPS, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(BACK_REF_BACK, back_ref_back, 1, INK_OPERAND_GROUPS, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(BACK_REF_FOLD, back_ref_fold, 2, INK_OPERAND_GROUPS, INK_OPERAND_FOLD, INK_OPERAND_NONE) \
-  X(BACK_REF_FOLD_BACK, back_ref_fold_back, 2, INK_OPERAND_GROUPS, INK_OPERAND_FOLD, INK_OPERAND_NONE) \
-  X(JUMP_IF_SET, jump_if_set, 2, INK_OPERAND_CAPTURE, INK_OPERAND_LABEL, INK_OPERAND_NONE) \
-  X(BACK_REF_LEVEL, back_ref_level, 2, INK_OPERAND_GROUPS, INK_OPERAND_LEVEL, INK_OPERAND_NONE) \
-  X(BACK_REF_LEVEL_BACK, back_ref_level_back, 2, INK_OPERAND_GROUPS, INK_OPERAND_LEVEL, INK_OPERAND_NONE) \
-  X(BACK_REF_LEVEL_FOLD, back_ref_level_fold, 3, INK_OPERAND_GROUPS, INK_OPERAND_FOLD, INK_OPERAND_LEVEL) \
-  X(BACK_REF_LEVEL_FOLD_BACK, back_ref_level_fold_back, 3, INK_OPERAND_GROUPS, INK_OPERAND_FOLD, INK_OPERAND_LEVEL) \
-  X(JUMP_IF_SET_LEVEL, jump_if_set_level, 3, INK_OPERAND_CAPTURE, INK_OPERAND_LEVEL, INK_OPERAND_LABEL) \
-  X(REPEAT_INIT, repeat_init, 1, INK_OPERAND_REPEAT, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(REPEAT_GREEDY, repeat_greedy, 2, INK_OPERAND_REPEAT, INK_OPERAND_LABEL, INK_OPERAND_NONE) \
-  X(REPEAT_LAZY, repeat_lazy, 2, INK_OPERAND_REPEAT, INK_OPERAND_LABEL, INK_OPERAND_NONE) \
-  X(LOOP_ENTER, loop_enter, 1, INK_OPERAND_REPEAT, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(REPEAT_END, repeat_end, 3, INK_OPERAND_REPEAT, INK_OPERAND_LABEL, INK_OPERAND_LABEL) \
-  X(ATOMIC_BEGIN, atomic_begin, 1, INK_OPERAND_ATOMIC, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(ATOMIC_END, atomic_end, 1, INK_OPERAND_ATOMIC, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(LOOK_BEGIN, look_begin, 1, INK_OPERAND_LOOK, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(LOOK_END, look_end, 1, INK_OPERAND_LOOK, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(NEG_LOOK_BEGIN, neg_look_begin, 2, INK_OPERAND_LOOK, INK_OPERAND_LABEL, INK_OPERAND_NONE) \
-  X(NEG_LOOK_END, neg_look_end, 1, INK_OPERAND_LOOK, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(SHORTEST_MATCH_BEGIN, shortest_match_begin, 2, INK_OPERAND_SHORTEST_MATCH, INK_OPERAND_LABEL, INK_OPERAND_NONE) \
-  X(SHORTEST_MATCH_FROM, shortest_match_from, 1, INK_OPERAND_SHORTEST_MATCH, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(SHORTEST_MATCH_END, shortest_match_end, 1, INK_OPERAND_SHORTEST_MATCH, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(BEFORE_SHORTEST_MATCH, before_shortest_match, 1, INK_OPERAND_SHORTEST_MATCH, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(LOOP_BEFORE_SHORTEST_MATCH, loop_before_shortest_match, 2, INK_OPERAND_SHORTEST_MATCH, INK_OPERAND_PEEK, INK_OPERAND_NONE) \
-  X(CALL, call, 1, INK_OPERAND_LABEL, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(RETURN, return, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(SEARCH_NEXT, search_next, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(NO_MATCH, no_match, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE) \
-  X(RUN_BACK, run_back, 0, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE)
+  X(MATCH, match, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(FAIL, fail, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(JUMP, jump, 1, 1, INK_OPERAND_LABEL, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_B, INK_SLOT_A, INK_SLOT_A) \
+  X(PUSH, push, 1, 1, INK_OPERAND_LABEL, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_B, INK_SLOT_A, INK_SLOT_A) \
+  X(LOOP_SET, loop_set, 3, 2, INK_OPERAND_SET, INK_OPERAND_PEEK, INK_OPERAND_MEMO, INK_SLOT_A, INK_SLOT_B, INK_SLOT_C) \
+  X(SPLIT_PEEK, split_peek, 2, 1, INK_OPERAND_PEEK, INK_OPERAND_LABEL, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_B, INK_SLOT_A) \
+  X(LOOP_PEEK, loop_peek, 3, 2, INK_OPERAND_PEEK, INK_OPERAND_LABEL, INK_OPERAND_MEMO, INK_SLOT_A, INK_SLOT_B, INK_SLOT_C) \
+  X(MEMO, memo, 1, 1, INK_OPERAND_MEMO, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_B, INK_SLOT_A, INK_SLOT_A) \
+  X(STR, str, 1, 1, INK_OPERAND_STR, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(SET, set, 1, 1, INK_OPERAND_SET, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(ANY, any, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(ANY_BUT_NEWLINE, any_but_newline, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(GRAPHEME_CLUSTER, grapheme_cluster, 1, 1, INK_OPERAND_MODE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(STR_FOLD, str_fold, 2, 1, INK_OPERAND_FOLD_STR, INK_OPERAND_FOLD, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_B, INK_SLOT_A) \
+  X(STR_BACK, str_back, 1, 1, INK_OPERAND_STR, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(SET_BACK, set_back, 1, 1, INK_OPERAND_SET, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(ANY_BACK, any_back, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(ANY_BUT_NEWLINE_BACK, any_but_newline_back, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(GRAPHEME_CLUSTER_BACK, grapheme_cluster_back, 1, 1, INK_OPERAND_MODE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(STR_FOLD_BACK, str_fold_back, 2, 1, INK_OPERAND_FOLD_STR, INK_OPERAND_FOLD, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_B, INK_SLOT_A) \
+  X(BEGIN_LINE, begin_line, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(END_LINE, end_line, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(BEGIN_STRING, begin_string, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(END_STRING, end_string, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(END_STRING_LOOSE, end_string_loose, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(BEGIN_MATCHING, begin_matching, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(PEEK, peek, 1, 1, INK_OPERAND_PEEK, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(WORD_BOUNDARY, word_boundary, 1, 1, INK_OPERAND_SET, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(NOT_WORD_BOUNDARY, not_word_boundary, 1, 1, INK_OPERAND_SET, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(GRAPHEME_BOUNDARY, grapheme_boundary, 1, 1, INK_OPERAND_MODE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(NOT_GRAPHEME_BOUNDARY, not_grapheme_boundary, 1, 1, INK_OPERAND_MODE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(CAPTURE_BEGIN, capture_begin, 1, 1, INK_OPERAND_CAPTURE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(CAPTURE_END, capture_end, 1, 1, INK_OPERAND_CAPTURE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(CAPTURE_END_BACK, capture_end_back, 1, 1, INK_OPERAND_CAPTURE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(KEEP, keep, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(BACK_REF, back_ref, 1, 1, INK_OPERAND_GROUPS, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(BACK_REF_BACK, back_ref_back, 1, 1, INK_OPERAND_GROUPS, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(BACK_REF_FOLD, back_ref_fold, 2, 1, INK_OPERAND_GROUPS, INK_OPERAND_FOLD, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_B, INK_SLOT_A) \
+  X(BACK_REF_FOLD_BACK, back_ref_fold_back, 2, 1, INK_OPERAND_GROUPS, INK_OPERAND_FOLD, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_B, INK_SLOT_A) \
+  X(JUMP_IF_SET, jump_if_set, 2, 1, INK_OPERAND_CAPTURE, INK_OPERAND_LABEL, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_B, INK_SLOT_A) \
+  X(BACK_REF_LEVEL, back_ref_level, 2, 1, INK_OPERAND_GROUPS, INK_OPERAND_LEVEL, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_B, INK_SLOT_A) \
+  X(BACK_REF_LEVEL_BACK, back_ref_level_back, 2, 1, INK_OPERAND_GROUPS, INK_OPERAND_LEVEL, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_B, INK_SLOT_A) \
+  X(BACK_REF_LEVEL_FOLD, back_ref_level_fold, 3, 2, INK_OPERAND_GROUPS, INK_OPERAND_FOLD, INK_OPERAND_LEVEL, INK_SLOT_A, INK_SLOT_B, INK_SLOT_C) \
+  X(BACK_REF_LEVEL_FOLD_BACK, back_ref_level_fold_back, 3, 2, INK_OPERAND_GROUPS, INK_OPERAND_FOLD, INK_OPERAND_LEVEL, INK_SLOT_A, INK_SLOT_B, INK_SLOT_C) \
+  X(JUMP_IF_SET_LEVEL, jump_if_set_level, 3, 2, INK_OPERAND_CAPTURE, INK_OPERAND_LEVEL, INK_OPERAND_LABEL, INK_SLOT_A, INK_SLOT_B, INK_SLOT_C) \
+  X(REPEAT_INIT, repeat_init, 1, 1, INK_OPERAND_REPEAT, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(REPEAT_GREEDY, repeat_greedy, 2, 1, INK_OPERAND_REPEAT, INK_OPERAND_MEMO, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_B, INK_SLOT_A) \
+  X(REPEAT_LAZY, repeat_lazy, 2, 1, INK_OPERAND_REPEAT, INK_OPERAND_MEMO, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_B, INK_SLOT_A) \
+  X(LOOP_ENTER, loop_enter, 1, 1, INK_OPERAND_REPEAT, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(REPEAT_END, repeat_end, 2, 1, INK_OPERAND_REPEAT, INK_OPERAND_LABEL, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_B, INK_SLOT_A) \
+  X(ATOMIC_BEGIN, atomic_begin, 1, 1, INK_OPERAND_ATOMIC, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(ATOMIC_END, atomic_end, 1, 1, INK_OPERAND_ATOMIC, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(LOOK_BEGIN, look_begin, 1, 1, INK_OPERAND_LOOK, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(LOOK_END, look_end, 1, 1, INK_OPERAND_LOOK, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(NEG_LOOK_BEGIN, neg_look_begin, 2, 1, INK_OPERAND_LOOK, INK_OPERAND_LABEL, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_B, INK_SLOT_A) \
+  X(NEG_LOOK_END, neg_look_end, 1, 1, INK_OPERAND_LOOK, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(SHORTEST_MATCH_BEGIN, shortest_match_begin, 2, 1, INK_OPERAND_SHORTEST_MATCH, INK_OPERAND_LABEL, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_B, INK_SLOT_A) \
+  X(SHORTEST_MATCH_FROM, shortest_match_from, 1, 1, INK_OPERAND_SHORTEST_MATCH, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(SHORTEST_MATCH_END, shortest_match_end, 1, 1, INK_OPERAND_SHORTEST_MATCH, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(BEFORE_SHORTEST_MATCH, before_shortest_match, 1, 1, INK_OPERAND_SHORTEST_MATCH, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(LOOP_BEFORE_SHORTEST_MATCH, loop_before_shortest_match, 3, 2, INK_OPERAND_SHORTEST_MATCH, INK_OPERAND_PEEK, INK_OPERAND_MEMO, INK_SLOT_A, INK_SLOT_B, INK_SLOT_C) \
+  X(CALL, call, 1, 1, INK_OPERAND_LABEL, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_B, INK_SLOT_A, INK_SLOT_A) \
+  X(RETURN, return, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(SEARCH_NEXT, search_next, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(NO_MATCH, no_match, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A) \
+  X(RUN_BACK, run_back, 0, 1, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_OPERAND_NONE, INK_SLOT_A, INK_SLOT_A, INK_SLOT_A)
 
 #endif  // NARAKU_ENGINE_GENERATED_INSNS_H

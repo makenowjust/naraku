@@ -18,7 +18,7 @@
 #define INK_LOWERING_OPCODE_SEARCH_NEXT INK_OP_SEARCH_NEXT
 #define INK_LOWERING_OPCODE_NO_MATCH INK_OP_NO_MATCH
 #define INK_LOWERING_OPCODE_RUN_BACK INK_OP_RUN_BACK
-#define CHECK_OPCODE(NAME, name, n, k0, k1, k2) \
+#define CHECK_OPCODE(NAME, name, n, units, k0, k1, k2, s0, s1, s2) \
   typedef char lowering_opcode_##name##_check_t[(int)INK_LOWERING_OPCODE_##NAME == (int)INK_OP_##NAME ? 1 : -1];
 INK_INSNS(CHECK_OPCODE)
 #undef CHECK_OPCODE
@@ -77,23 +77,33 @@ static ink_alphabet_t alphabet_of(ink_alphabet_classes_optional_t classes) {
   };
 }
 
-// The instructions, and the tables of the IR: the strings, the codes of the
-// strings after the case folding, the case foldings, the sets, the lists of
-// groups and the repetitions.
+// The units of the instructions, and the tables of the IR: the strings, the
+// codes of the strings after the case folding, the case foldings, the sets,
+// the lists of groups and the repetitions.
 static nk_error_t
 parts_of(ink_compiler_t* compiler, nk_arena_t* arena, const ink_pipeline_lowered_t* lowered, ink_program_desc_t* desc) {
+  size_t num_units = 0;
+  for (size_t i = 0; i < lowered->insns->len; i++) {
+    num_units += ink_insn_units((size_t)lowered->insns->items[i].op);
+  }
   void* items;
-  nk_error_t err = alloc_items(compiler, arena, lowered->insns->len, sizeof(ink_insn_t), &items);
+  nk_error_t err = alloc_items(compiler, arena, num_units, sizeof(ink_insn_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_insn_t* insns = (ink_insn_t*)items;
+  size_t unit = 0;
   for (size_t i = 0; i < lowered->insns->len; i++) {
     const ink_lowering_insn_t* insn = &lowered->insns->items[i];
-    insns[i] = (ink_insn_t){.op = (uint32_t)insn->op, .args = {insn->a, insn->b, insn->c}};
+    const uint32_t operands[3] = {insn->a, insn->b, insn->c};
+    // The parts of the program are at most `Pipeline::MAX_PARTS`.
+    if (!ink_insn_encode((size_t)insn->op, operands, &insns[unit])) {
+      return NK_ERR_INTERNAL_ERROR;
+    }
+    unit += ink_insn_units((size_t)insn->op);
   }
   desc->insns = insns;
-  desc->num_insns = lowered->insns->len;
+  desc->num_insns = num_units;
 
   err = alloc_items(compiler, arena, lowered->strs->len, sizeof(ink_bytes_t), &items);
   if (err != NK_SUCCESS) {
@@ -183,7 +193,15 @@ parts_of(ink_compiler_t* compiler, nk_arena_t* arena, const ink_pipeline_lowered
   ink_repeat_t* repeats = (ink_repeat_t*)items;
   for (size_t i = 0; i < lowered->repeats->len; i++) {
     const ink_ir_repetition_t* repeat = &lowered->repeats->items[i];
-    repeats[i] = (ink_repeat_t){.max = repeat->max, .min = repeat->min, .checks_empty = repeat->checks_empty};
+    if (lowered->repeat_exits->items[i] > UINT32_MAX) {
+      return NK_ERR_INTERNAL_ERROR;
+    }
+    repeats[i] = (ink_repeat_t){
+      .max = repeat->max,
+      .min = repeat->min,
+      .exit = (uint32_t)lowered->repeat_exits->items[i],
+      .checks_empty = repeat->checks_empty,
+    };
   }
   desc->repeats = repeats;
   desc->num_repeats = lowered->repeats->len;
@@ -210,14 +228,10 @@ memo_of(ink_compiler_t* compiler, nk_arena_t* arena, const ink_pipeline_lowered_
     const ink_lowering_memo_location_t* location = &memo.locations->items[i];
     // The end of the lookaround of none (`SIZE_MAX`, `nil`) is `INK_NO_MEMO`.
     size_t look_end = location->look_end == SIZE_MAX ? INK_NO_MEMO : location->look_end;
-    if (
-      location->pc > UINT32_MAX || location->dep_begin > UINT32_MAX || location->num_deps > UINT32_MAX ||
-      look_end > UINT32_MAX
-    ) {
+    if (location->dep_begin > UINT32_MAX || location->num_deps > UINT32_MAX || look_end > UINT32_MAX) {
       return NK_ERR_INTERNAL_ERROR;
     }
     locations[i] = (ink_memo_location_t){
-      .pc = (uint32_t)location->pc,
       .dep_begin = (uint32_t)location->dep_begin,
       .num_deps = (uint32_t)location->num_deps,
       .look_end = (uint32_t)look_end,

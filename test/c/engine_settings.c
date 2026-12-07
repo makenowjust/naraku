@@ -47,7 +47,7 @@ static nk_error_t
 new_program(bool nfa, bool memo_linear, bool no_backtrack, const nk_match_options_t* options, ink_program_t** out) {
   ink_insn_t insns[1];
   memset(insns, 0, sizeof(insns));
-  insns[0].op = opcode("match");
+  insns[0].words[0] = opcode("match");
   ink_program_desc_t desc = {
     .insns = insns,
     .num_insns = 1,

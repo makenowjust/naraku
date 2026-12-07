@@ -116,7 +116,8 @@
   X(NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED, "parse depth limit exceeded")                                         \
   X(NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED, "memory limit exceeded")                                               \
   X(NK_ERR_STACK_LIMIT_EXCEEDED, "stack limit exceeded")                                                     \
-  X(NK_ERR_NFA_SIZE_LIMIT_EXCEEDED, "NFA size limit exceeded under (**no_backtrack)")
+  X(NK_ERR_NFA_SIZE_LIMIT_EXCEEDED, "NFA size limit exceeded under (**no_backtrack)")                         \
+  X(NK_ERR_PROGRAM_TOO_LARGE, "too many strings, sets or other parts of the program")
 
 #define INK_NON_PARSER_ERROR_MESSAGES(X)                                                                     \
   /* Misuses of the API: */                                                                                  \

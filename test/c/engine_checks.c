@@ -74,15 +74,15 @@ static ink_program_t* new_program(program_kind_t kind, const nk_match_limits_t* 
   size_t num_insns = 1;
   switch (kind) {
     case PROGRAM_JUMP_LOOP:
-      insns[0].op = opcode("jump");
+      insns[0].words[0] = opcode("jump");
       break;
     case PROGRAM_BACKTRACK_LOOP:
-      insns[0].op = opcode("push");
-      insns[1].op = opcode("fail");
+      insns[0].words[0] = opcode("push");
+      insns[1].words[0] = opcode("fail");
       num_insns = 2;
       break;
     case PROGRAM_MATCH:
-      insns[0].op = opcode("match");
+      insns[0].words[0] = opcode("match");
       break;
   }
   ink_program_desc_t desc = {.insns = insns, .num_insns = num_insns, .match_limits = limits};

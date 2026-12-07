@@ -40,6 +40,10 @@ nk_error_t ink_pipeline_compile(
   if (err != NK_SUCCESS) {
     return err;
   }
+  err = ink_pipeline_check_parts(compiler, arena, lowered, settings);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
   err = ink_pipeline_check_execution_settings(compiler, arena, lowered, settings);
   if (err != NK_SUCCESS) {
     return err;
@@ -292,6 +296,7 @@ nk_error_t ink_pipeline_lower(
     .sets = ir->sets,
     .group_lists = ir->group_lists,
     .repeats = ir->repeats,
+    .repeat_exits = lowering->repeat_exits,
     .num_atomics = ir->num_atomics,
     .num_looks = ir->num_looks,
     .num_shortest_matches = ir->num_shortest_matches,
@@ -304,6 +309,74 @@ nk_error_t ink_pipeline_lower(
     .absences = absences
   };
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+}
+
+nk_error_t ink_pipeline_check_parts(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_pipeline_lowered_t lowered,
+  ink_pipeline_settings_t settings
+) {
+  nk_error_t err;
+  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_usize_array_t* counts;
+  err = ink_usize_array_new(compiler, scratch, &counts);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  err = ink_usize_array_push(compiler, scratch, counts, lowered.strs->len);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  err = ink_usize_array_push(compiler, scratch, counts, lowered.fold_strs->len);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  err = ink_usize_array_push(compiler, scratch, counts, lowered.folds->len);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  err = ink_usize_array_push(compiler, scratch, counts, lowered.sets->len);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  err = ink_usize_array_push(compiler, scratch, counts, lowered.group_lists->len);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  err = ink_usize_array_push(compiler, scratch, counts, lowered.repeats->len);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  err = ink_usize_array_push(compiler, scratch, counts, lowered.num_atomics);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  err = ink_usize_array_push(compiler, scratch, counts, lowered.num_looks);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  err = ink_usize_array_push(compiler, scratch, counts, lowered.num_shortest_matches);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  bool found = false;
+  for (size_t i = 0; i < counts->len; i++) {
+    size_t item = counts->items[i];
+    if (item > INK_PIPELINE_MAX_PARTS) {
+      found = true;
+      break;
+    }
+  }
+  if (!found) {
+    return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+  }
+  return ink_compiler_leave(
+    scratch,
+    scratch_mark,
+    ink_compiler_error(compiler, NK_ERR_PROGRAM_TOO_LARGE, 0, settings.pattern_length)
+  );
 }
 
 nk_error_t ink_pipeline_check_execution_settings(

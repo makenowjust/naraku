@@ -379,6 +379,14 @@ typedef enum nk_error {
    * An error of compiling; the span is the whole pattern.
    */
   NK_ERR_NFA_SIZE_LIMIT_EXCEEDED = 710,
+  /**
+   * The program of a pattern would have more than 16777216 (2^24) of its
+   * strings, of its sets, or of another of its parts that its instructions
+   * refer to by their indices (the lists of groups, the case foldings, the
+   * repetitions, the atomic groups, the lookarounds and the absence
+   * operators). An error of compiling; the span is the whole pattern.
+   */
+  NK_ERR_PROGRAM_TOO_LARGE = 711,
 
   // ============================================================================
   //

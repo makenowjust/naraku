@@ -158,7 +158,7 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/error.c`, `ext/naraku/
 - `ERROR_CATEGORY_RESOURCE`: [`NK_ERROR_CATEGORY_RESOURCE`](../../c/naraku/error.md#nk_error_category_t)
 - `ERROR_CATEGORY_SUCCESS`: [`NK_ERROR_CATEGORY_SUCCESS`](../../c/naraku/error.md#nk_error_category_t)
 
-### `ERR_*` (95 constants)
+### `ERR_*` (96 constants)
 
 - `ERR_AMBIGUOUS_SUBEXP_CALL`: [`NK_ERR_AMBIGUOUS_SUBEXP_CALL`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_ARENA_SIZE_LIMIT_EXCEEDED`: [`NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED`](../../c/naraku/error.md#enum-nk_error)
@@ -224,6 +224,7 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/error.c`, `ext/naraku/
 - `ERR_NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER`: [`NK_ERR_NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_PARSER_BUG`: [`NK_ERR_PARSER_BUG`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_PARSE_DEPTH_LIMIT_EXCEEDED`: [`NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_PROGRAM_TOO_LARGE`: [`NK_ERR_PROGRAM_TOO_LARGE`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_QUANTIFIED_ASSERTION`: [`NK_ERR_QUANTIFIED_ASSERTION`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_RECURSION_AT_SAME_POSITION`: [`NK_ERR_RECURSION_AT_SAME_POSITION`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_SET_IN_STRING_DISJUNCTION`: [`NK_ERR_SET_IN_STRING_DISJUNCTION`](../../c/naraku/error.md#enum-nk_error)

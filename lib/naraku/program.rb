@@ -31,10 +31,11 @@ module Naraku
     }.freeze
 
     # The instructions of the virtual machine by their opcodes: the name of
-    # each, and the kinds of its operands (`[[name, [kind, ...]], ...]`).
+    # each, the kinds of its operands, and its units (`[[name, [kind, ...],
+    # units], ...]`).
     INSNS = Array.new(Internal.insn_count) do |op| # :nodoc:
       kinds = Array.new(Internal.insn_num_operands(op)) { Internal.insn_operand_kind(op, it).to_sym }
-      [Internal.insn_name(op).to_sym, kinds.freeze].freeze
+      [Internal.insn_name(op).to_sym, kinds.freeze, Internal.insn_units(op)].freeze
     end.freeze
 
     # The fields of a prefilter (`ink_prefilter_t`), in the order of the
@@ -92,15 +93,16 @@ module Naraku
     # The fields of the description of a program (`ink_program_desc_t`, as
     # `Naraku::Internal.program_new` takes it) of the arguments of `new`
     # after the encoding, without the settings: `insns` is the opcodes and the
-    # three operands of each instruction in a row, `strs` the strings
+    # three operands of each instruction in a row (the labels are the indices
+    # of the units of the instructions, see `ink_insn_t`), `strs` the strings
     # (Strings), `fold_strs` the codes of the strings after the case folding
     # (Arrays), `folds` the case foldings (`[charset mode, kind, locale]`, as
     # the values of the C API), `sets` the ranges of each set (`[first, last,
     # first, last, ...]`), `group_lists` the numbers of the groups of each
     # list (Arrays), `repeats` the lower and the upper bounds of each
-    # repetition and whether its iterations are checked for emptiness, in a
-    # row (`nil` for no upper bound), `memo` the memo locations: `[locations,
-    # deps, linear, backward, absences]`, the instruction, the first
+    # repetition, whether its iterations are checked for emptiness and its
+    # exit, in a row (`nil` for no upper bound), `memo` the memo locations:
+    # `[locations, deps, linear, backward, absences]`, the first
     # dependency, the number of the dependencies, the end of the lookaround
     # (`nil` for none) and whether the groups set are recorded of each
     # location in a row, the kind, the index and the radix of each dependency

@@ -9,7 +9,7 @@ The codes of the errors ([`nk_error_t`](../../c/naraku/error.md#nk_error_t)) by 
 
 ## Constants
 
-### The constants `ERR_*` of `Naraku::C` (95 constants)
+### The constants `ERR_*` of `Naraku::C` (96 constants)
 
 ```ruby
 C.constants.grep(/\AERR_/).each { const_set(it.to_s.delete_prefix('ERR_'), C.const_get(it)) }
@@ -82,6 +82,7 @@ Defines the error code `code` in `module`, by its name without `NK_ERR_`
 `NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER`,
 `PARSER_BUG`,
 `PARSE_DEPTH_LIMIT_EXCEEDED`,
+`PROGRAM_TOO_LARGE`,
 `QUANTIFIED_ASSERTION`,
 `RECURSION_AT_SAME_POSITION`,
 `SET_IN_STRING_DISJUNCTION`,

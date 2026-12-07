@@ -15,10 +15,12 @@
 typedef struct {
   const char* name;
   uint8_t num_operands;
+  uint8_t units;
   uint8_t kinds[3];
+  uint8_t slots[3];
 } insn_info_t;
 
-#define INSN_INFO(NAME, name, n, k0, k1, k2) {#name, n, {k0, k1, k2}},
+#define INSN_INFO(NAME, name, n, units, k0, k1, k2, s0, s1, s2) {#name, n, units, {k0, k1, k2}, {s0, s1, s2}},
 static const insn_info_t insn_infos[INK_OP_ALL_COUNT] = {INK_INSNS(INSN_INFO)};
 #undef INSN_INFO
 
@@ -43,6 +45,44 @@ const char* ink_insn_operand_kind(size_t op, size_t i) {
     return NULL;
   }
   return operand_kind_names[insn_infos[op].kinds[i]];
+}
+
+size_t ink_insn_units(size_t op) {
+  return op < INK_OP_COUNT ? insn_infos[op].units : 0;
+}
+
+bool ink_insn_encode(size_t op, const uint32_t* operands, ink_insn_t* out) {
+  if (op >= INK_OP_COUNT) {
+    return false;
+  }
+  const insn_info_t* info = &insn_infos[op];
+  memset(out, 0, info->units * sizeof(ink_insn_t));
+  out[0].words[0] = (uint32_t)op;
+  for (size_t i = 0; i < info->num_operands; i++) {
+    switch ((ink_insn_slot_t)info->slots[i]) {
+      case INK_SLOT_A:
+        if (operands[i] > INK_SLOT_A_MAX) {
+          return false;
+        }
+        out[0].words[0] |= operands[i] << 8;
+        break;
+      case INK_SLOT_B:
+        out[0].words[1] = operands[i];
+        break;
+      case INK_SLOT_C:
+        out[1].words[0] = operands[i];
+        break;
+    }
+  }
+  return true;
+}
+
+uint32_t ink_insn_operand(const ink_insn_t* insn, size_t i) {
+  uint32_t op = ink_insn_op(insn);
+  if (op >= INK_OP_COUNT || i >= insn_infos[op].num_operands) {
+    return 0;
+  }
+  return ink_insn_slot(insn, (ink_insn_slot_t)insn_infos[op].slots[i]);
 }
 
 static const char* const nfa_op_names[INK_NFA_OP_COUNT] = {
@@ -76,6 +116,20 @@ const char* ink_nfa_op_name(size_t op) {
 // The instructions after a program: SEARCH_NEXT and NO_MATCH, and RUN_BACK.
 #define NUM_BOTTOM_INSNS 3
 
+static bool bit_get(const uint64_t* bits, size_t i) {
+  return ((bits[i >> 6] >> (i & 63)) & 1) != 0;
+}
+
+static void bit_set(uint64_t* bits, size_t i) {
+  bits[i >> 6] |= UINT64_C(1) << (i & 63);
+}
+
+// Whether `value` is a label of `prog`: the first unit of an instruction (a
+// bit of `starts`), not the second one of an instruction of three operands.
+static bool label_valid(const ink_program_t* prog, const uint64_t* starts, uint32_t value) {
+  return value < prog->num_insns && bit_get(starts, value);
+}
+
 // The instructions after which the next one runs: all but those that always
 // move elsewhere or end.
 static bool falls_through(uint32_t op) {
@@ -98,12 +152,12 @@ static bool peek_valid(const ink_program_t* prog, size_t i) {
   return true;
 }
 
-static bool operand_valid(const ink_program_t* prog, uint8_t kind, uint32_t value) {
+static bool operand_valid(const ink_program_t* prog, const uint64_t* starts, uint8_t kind, uint32_t value) {
   switch ((ink_operand_kind_t)kind) {
     case INK_OPERAND_NONE:
       return value == 0;
     case INK_OPERAND_LABEL:
-      return value < prog->num_insns;
+      return label_valid(prog, starts, value);
     case INK_OPERAND_STR:
       return value < prog->num_strs;
     case INK_OPERAND_FOLD_STR:
@@ -130,6 +184,8 @@ static bool operand_valid(const ink_program_t* prog, uint8_t kind, uint32_t valu
       return true;
     case INK_OPERAND_PEEK:
       return value < prog->num_strs && peek_valid(prog, value);
+    case INK_OPERAND_MEMO:
+      return value == INK_NO_MEMO || value < prog->num_memo_locations;
   }
   return false;
 }
@@ -406,39 +462,62 @@ static void set_prefilter_tables(ink_program_t* prog, uint8_t* entries) {
   }
 }
 
-static bool program_valid(const ink_program_t* prog) {
+// Whether the instructions of `prog` are valid, with the bits of `starts`
+// set at the first unit of each, and those of `memos` at the memo locations
+// that one has as its operand (at most one for each location): `starts` has
+// a bit for each unit, and `memos` for each memo location, all 0 at first.
+static bool program_valid(const ink_program_t* prog, uint64_t* starts, uint64_t* memos) {
   // The indices of the instructions after the program are 32-bit too.
   if (prog->num_insns == 0 || prog->num_insns > UINT32_MAX - (NUM_BOTTOM_INSNS - 1)) {
     return false;
   }
-  for (size_t pc = 0; pc < prog->num_insns; pc++) {
-    const ink_insn_t* insn = &prog->insns[pc];
-    if (insn->op >= INK_OP_COUNT) {
+  for (size_t pc = 0; pc < prog->num_insns; pc += insn_infos[ink_insn_op(&prog->insns[pc])].units) {
+    uint32_t op = ink_insn_op(&prog->insns[pc]);
+    if (op >= INK_OP_COUNT || insn_infos[op].units > prog->num_insns - pc) {
       return false;
     }
-    const insn_info_t* info = &insn_infos[insn->op];
-    for (size_t i = 0; i < 3; i++) {
-      if (!operand_valid(prog, info->kinds[i], insn->args[i])) {
+    bit_set(starts, pc);
+  }
+  for (size_t pc = 0; pc < prog->num_insns; pc += insn_infos[ink_insn_op(&prog->insns[pc])].units) {
+    const ink_insn_t* insn = &prog->insns[pc];
+    uint32_t op = ink_insn_op(insn);
+    const insn_info_t* info = &insn_infos[op];
+    uint32_t operands[3];
+    for (size_t i = 0; i < info->num_operands; i++) {
+      operands[i] = ink_insn_operand(insn, i);
+      if (!operand_valid(prog, starts, info->kinds[i], operands[i])) {
         return false;
       }
+      if (info->kinds[i] == INK_OPERAND_MEMO && operands[i] != INK_NO_MEMO) {
+        if (bit_get(memos, operands[i])) {
+          return false;
+        }
+        bit_set(memos, operands[i]);
+      }
     }
-    if (insn->op == INK_OP_STR && prog->strs[insn->args[INK_ARG_STR_STR]].len == 0) {
+    // The bits of the units that are not of the operands are 0.
+    ink_insn_t units[2];
+    ink_insn_encode(op, operands, units);
+    if (memcmp(units, insn, info->units * sizeof(ink_insn_t)) != 0) {
       return false;
     }
-    if (insn->op == INK_OP_STR_BACK && prog->strs[insn->args[INK_ARG_STR_BACK_STR]].len == 0) {
+    if (op == INK_OP_STR && prog->strs[operands[0]].len == 0) {
       return false;
     }
-    if (insn->op == INK_OP_STR_FOLD && prog->fold_strs[insn->args[INK_ARG_STR_FOLD_STR]].len == 0) {
+    if (op == INK_OP_STR_BACK && prog->strs[operands[0]].len == 0) {
       return false;
     }
-    if (insn->op == INK_OP_STR_FOLD_BACK && prog->fold_strs[insn->args[INK_ARG_STR_FOLD_BACK_STR]].len == 0) {
+    if (op == INK_OP_STR_FOLD && prog->fold_strs[operands[0]].len == 0) {
       return false;
     }
-    if (falls_through(insn->op) && pc + 1 >= prog->num_insns) {
+    if (op == INK_OP_STR_FOLD_BACK && prog->fold_strs[operands[0]].len == 0) {
       return false;
     }
-    // A repetition moves to its body, the second instruction after it.
-    if ((insn->op == INK_OP_REPEAT_GREEDY || insn->op == INK_OP_REPEAT_LAZY) && pc + 2 >= prog->num_insns) {
+    if (falls_through(op) && pc + info->units >= prog->num_insns) {
+      return false;
+    }
+    // A repetition moves to its body, the second unit after it.
+    if ((op == INK_OP_REPEAT_GREEDY || op == INK_OP_REPEAT_LAZY) && !label_valid(prog, starts, (uint32_t)pc + 2)) {
       return false;
     }
   }
@@ -460,17 +539,18 @@ static bool program_valid(const ink_program_t* prog) {
   }
   for (size_t i = 0; i < prog->num_repeats; i++) {
     const ink_repeat_t* rep = &prog->repeats[i];
-    if (rep->min > rep->max || (rep->max != INK_REPEAT_INFINITE && rep->max > UINT32_MAX)) {
+    if (
+      rep->min > rep->max || (rep->max != INK_REPEAT_INFINITE && rep->max > UINT32_MAX) ||
+      !label_valid(prog, starts, rep->exit)
+    ) {
       return false;
     }
   }
   return true;
 }
 
-// Whether the memo locations of `prog` are valid: each is MEMO or the head of
-// a loop that visits the memo table (LOOP_SET, LOOP_BEFORE_SHORTEST_MATCH,
-// LOOP_PEEK, REPEAT_GREEDY or REPEAT_LAZY), at most one location for each,
-// its dependencies are in the
+// Whether the memo locations of `prog` (whose instructions begin at the bits
+// of `starts`) are valid: its dependencies are in the
 // dependencies of the program, on the repetitions of the program (those that
 // check their iterations for the dependencies on emptiness; at most one
 // dependency on the iterations left, of a repetition whose upper bound is
@@ -481,15 +561,11 @@ static bool program_valid(const ink_program_t* prog) {
 // matches, and any number by a bit each), its
 // end of a lookaround is LOOK_END or NEG_LOOK_END (LOOK_END if the groups set
 // are recorded), and the number of the keys of all the locations is at most
-// `INK_MEMO_MAX_KEYS`. Sets
-// `memo_of_pc`, the first key, the bits of the values and the number of the
-// groups of each location, the strides of the dependencies, the number of
+// `INK_MEMO_MAX_KEYS`. Sets the first key, the bits of the values and the
+// number of the groups of each location, the strides of the dependencies, the number of
 // the keys in the bits (the keys of the locations with groups come after
 // them), and that of the countdown.
-static bool memo_locations_valid(ink_program_t* prog) {
-  for (size_t pc = 0; pc < prog->num_insns; pc++) {
-    prog->memo_of_pc[pc] = INK_NO_MEMO;
-  }
+static bool memo_locations_valid(ink_program_t* prog, const uint64_t* starts) {
   // The keys of all the locations, and of those in the bits, and those of the
   // countdown (up to `SIZE_MAX`).
   size_t keys = 0;
@@ -497,35 +573,24 @@ static bool memo_locations_valid(ink_program_t* prog) {
   size_t countdown_keys = 0;
   for (size_t m = 0; m < prog->num_memo_locations; m++) {
     const ink_memo_location_t* loc = &prog->memo_locations[m];
-    if (loc->pc >= prog->num_insns || prog->memo_of_pc[loc->pc] != INK_NO_MEMO) {
-      return false;
-    }
-    uint32_t op = prog->insns[loc->pc].op;
-    if (
-      op != INK_OP_MEMO && op != INK_OP_LOOP_PEEK && op != INK_OP_LOOP_SET && op != INK_OP_LOOP_BEFORE_SHORTEST_MATCH &&
-      op != INK_OP_REPEAT_GREEDY && op != INK_OP_REPEAT_LAZY
-    ) {
-      return false;
-    }
     if (loc->look_end != INK_NO_MEMO) {
-      if (loc->look_end >= prog->num_insns) {
+      if (!label_valid(prog, starts, loc->look_end)) {
         return false;
       }
-      uint32_t end_op = prog->insns[loc->look_end].op;
+      uint32_t end_op = ink_insn_op(&prog->insns[loc->look_end]);
       if (end_op != INK_OP_LOOK_END && end_op != INK_OP_NEG_LOOK_END) {
         return false;
       }
     }
     if (
-      loc->look_captures > 1 ||
-      (loc->look_captures && (loc->look_end == INK_NO_MEMO || prog->insns[loc->look_end].op != INK_OP_LOOK_END))
+      loc->look_captures > 1 || (loc->look_captures && (loc->look_end == INK_NO_MEMO ||
+                                                        ink_insn_op(&prog->insns[loc->look_end]) != INK_OP_LOOK_END))
     ) {
       return false;
     }
     if (loc->dep_begin > prog->num_memo_deps || loc->num_deps > prog->num_memo_deps - loc->dep_begin) {
       return false;
     }
-    prog->memo_of_pc[loc->pc] = (uint32_t)m;
     // The dependencies on the number of the iterations and the bits first,
     // then the one on the repetitions whose iteration began at the position,
     // then the keys of a value (with a dependency on the iterations left, the
@@ -818,7 +883,7 @@ static nk_error_t new_absences_program(const nk_encoding_t* enc, const ink_progr
   if (!any) {
     return desc->absences_alphabet.num_classes == 0 ? NK_SUCCESS : NK_ERR_INVALID_PROGRAM;
   }
-  const ink_insn_t fail = {.op = INK_OP_FAIL};
+  const ink_insn_t fail = {.words = {INK_OP_FAIL, 0}};
   ink_program_desc_t automata = {
     .insns = &fail,
     .num_insns = 1,
@@ -860,9 +925,9 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   *out = NULL;
   size_t size = sizeof(ink_program_t);
   size_t insns_at, strs_at, fold_strs_at, folds_at, sets_at, group_lists_at, repeats_at, bytes_at, codes_at, nums_at,
-    ranges_at, memo_locations_at, memo_deps_at, memo_of_pc_at, memo_bases_at, memo_value_bits_at,
-    memo_location_groups_at, memo_plain_keys_at, memo_strides_at, nfa_at, reverse_nfa_at, alphabet_at, class_codes_at,
-    absences_at, prefilter_shift_at, prefilter_teddy_at, heads_at, prefilter_table_at, ascii_folds_at;
+    ranges_at, memo_locations_at, memo_deps_at, memo_bases_at, memo_value_bits_at, memo_location_groups_at,
+    memo_plain_keys_at, memo_strides_at, nfa_at, reverse_nfa_at, alphabet_at, class_codes_at, absences_at,
+    prefilter_shift_at, prefilter_teddy_at, heads_at, prefilter_table_at, ascii_folds_at;
   size_t total_bytes = 0;
   size_t total_codes = 0;
   size_t total_nums = 0;
@@ -930,7 +995,6 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     !reserve(&size, 0x80 * own_folds, sizeof(uint32_t), ALIGN_32, &ascii_folds_at) ||
     !reserve(&size, desc->num_memo_locations, sizeof(ink_memo_location_t), ALIGN_32, &memo_locations_at) ||
     !reserve(&size, desc->num_memo_deps, sizeof(ink_memo_dep_t), ALIGN_32, &memo_deps_at) ||
-    !reserve(&size, desc->num_insns, sizeof(uint32_t), ALIGN_32, &memo_of_pc_at) ||
     !reserve(&size, desc->num_memo_locations, sizeof(uint32_t), ALIGN_32, &memo_value_bits_at) ||
     !reserve(&size, desc->num_memo_locations, sizeof(uint32_t), ALIGN_32, &memo_location_groups_at) ||
     !reserve(&size, desc->num_shortest_matches, sizeof(ink_absence_t), ALIGN_32, &absences_at) ||
@@ -1008,7 +1072,6 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->prefilter_table = own_entries ? block + prefilter_table_at : scheme->entries;
   prog->match_limits = desc->match_limits != NULL ? *desc->match_limits : nk_match_limits_default();
   prog->match_options = desc->match_options != NULL ? *desc->match_options : nk_match_options_default();
-  prog->memo_of_pc = (uint32_t*)(void*)(block + memo_of_pc_at);
   prog->memo_bases = (size_t*)(void*)(block + memo_bases_at);
   prog->memo_value_bits = (uint32_t*)(void*)(block + memo_value_bits_at);
   prog->memo_location_groups = (uint32_t*)(void*)(block + memo_location_groups_at);
@@ -1028,9 +1091,9 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   // character, after the program (`ink_program_t`).
   ink_insn_t* bottom = prog->insns + desc->num_insns;
   memset(bottom, 0, NUM_BOTTOM_INSNS * sizeof(ink_insn_t));
-  bottom[0].op = INK_OP_SEARCH_NEXT;
-  bottom[1].op = INK_OP_NO_MATCH;
-  bottom[2].op = INK_OP_RUN_BACK;
+  bottom[0].words[0] = INK_OP_SEARCH_NEXT;
+  bottom[1].words[0] = INK_OP_NO_MATCH;
+  bottom[2].words[0] = INK_OP_RUN_BACK;
   uint8_t* bytes = block + bytes_at;
   size_t offset = 0;
   for (size_t i = 0; i < desc->num_strs; i++) {
@@ -1118,9 +1181,21 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->alphabet.ranges = alphabet_ranges;
   prog->class_codes = (uint32_t*)(void*)(block + class_codes_at);
 
+  // The bits of the verifier: the first units of the instructions, and the
+  // memo locations that they have.
+  size_t starts_words = desc->num_insns / 64 + 1;
+  size_t bits_size = (starts_words + desc->num_memo_locations / 64 + 1) * sizeof(uint64_t);
+  uint64_t* bits = NARAKU_XMALLOC(bits_size);
+  if (bits == NULL) {
+    NARAKU_XFREE_SIZED(prog, size);
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  memset(bits, 0, bits_size);
+  bool valid = program_valid(prog, bits, bits + starts_words) && memo_locations_valid(prog, bits);
+  NARAKU_XFREE_SIZED(bits, bits_size);
   if (
-    !program_valid(prog) || !memo_locations_valid(prog) || !prefilter_valid(prog) || !nfa_valid(prog, &prog->nfa) ||
-    !nfa_valid(prog, &prog->reverse_nfa) || !alphabet_valid(prog) || !options_valid(prog)
+    !valid || !prefilter_valid(prog) || !nfa_valid(prog, &prog->nfa) || !nfa_valid(prog, &prog->reverse_nfa) ||
+    !alphabet_valid(prog) || !options_valid(prog)
   ) {
     NARAKU_XFREE_SIZED(prog, size);
     return NK_ERR_INVALID_PROGRAM;
@@ -1149,8 +1224,8 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->auto_dfa_match = dfa && !prog->nfa_saves;
   prog->has_levels = false;
   prog->reads_begin = false;
-  for (size_t pc = 0; pc < prog->num_insns; pc++) {
-    switch (prog->insns[pc].op) {
+  for (size_t pc = 0; pc < prog->num_insns; pc += insn_infos[ink_insn_op(&prog->insns[pc])].units) {
+    switch (ink_insn_op(&prog->insns[pc])) {
       case INK_OP_BACK_REF_LEVEL:
       case INK_OP_BACK_REF_LEVEL_BACK:
       case INK_OP_BACK_REF_LEVEL_FOLD:

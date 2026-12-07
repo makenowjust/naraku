@@ -15,7 +15,7 @@ Ruby by the functions of `Naraku::C`.
 | Module or class | Constants | Class methods | Instance methods | Without a description |
 |---|--:|--:|--:|--:|
 | [Naraku](Naraku.md) | 1 | 2 | 0 | 0 |
-| [Naraku::C](Naraku/C.md) | 303 | 60 | 0 | 0 |
+| [Naraku::C](Naraku/C.md) | 304 | 60 | 0 | 0 |
 | [Naraku::C::Encoding](Naraku/C/Encoding.md) | 98 | 0 | 0 | 0 |
 | [Naraku::C::EncodingCache](Naraku/C/EncodingCache.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::Error](Naraku/C/Error.md) | 0 | 1 | 2 | 0 |
@@ -50,7 +50,7 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::Encoding::PropName](Naraku/Encoding/PropName.md) | 0 | 0 | 3 | 0 |
 | [Naraku::Encoding::ScanResult](Naraku/Encoding/ScanResult.md) | 0 | 0 | 2 | 0 |
 | [Naraku::Encoding::UnfoldItem](Naraku/Encoding/UnfoldItem.md) | 0 | 0 | 2 | 0 |
-| [Naraku::ErrorCode](Naraku/ErrorCode.md) | 95 | 0 | 0 | 0 |
+| [Naraku::ErrorCode](Naraku/ErrorCode.md) | 96 | 0 | 0 | 0 |
 | [Naraku::IncompatibleEncoding](Naraku/IncompatibleEncoding.md) | 0 | 0 | 0 | 0 |
 | [Naraku::LightParseResult](Naraku/LightParseResult.md) | 0 | 0 | 5 | 0 |
 | [Naraku::Match](Naraku/Match.md) | 0 | 0 | 9 | 0 |

@@ -297,14 +297,28 @@ program_desc_get(VALUE value, VALUE keep, nk_match_limits_t* limits, nk_match_op
   VALUE hash = naraku_c_struct(value, 26);
   ink_program_desc_t desc = {0};
 
+  // The opcode and the three operands of each instruction, in its units.
   VALUE insns = NARAKU_C_FIELD(hash, "insns");
-  desc.num_insns = (size_t)rows_of(insns, 4, "the instructions");
-  ink_insn_t* insn_buf = room_of(desc.num_insns, sizeof(ink_insn_t), keep);
-  for (size_t i = 0; i < desc.num_insns; i++) {
-    insn_buf[i].op = u32_of(RARRAY_AREF(insns, (long)(4 * i)));
-    for (size_t j = 0; j < 3; j++) {
-      insn_buf[i].args[j] = u32_of(RARRAY_AREF(insns, (long)(4 * i + 1 + j)));
+  long num_insns = rows_of(insns, 4, "the instructions");
+  for (long i = 0; i < num_insns; i++) {
+    size_t units = ink_insn_units(u32_of(RARRAY_AREF(insns, 4 * i)));
+    if (units == 0) {
+      rb_raise(rb_eArgError, "invalid opcode");
     }
+    desc.num_insns += units;
+  }
+  ink_insn_t* insn_buf = room_of(desc.num_insns, sizeof(ink_insn_t), keep);
+  ink_insn_t* unit = insn_buf;
+  for (long i = 0; i < num_insns; i++) {
+    uint32_t op = u32_of(RARRAY_AREF(insns, 4 * i));
+    uint32_t operands[3];
+    for (long j = 0; j < 3; j++) {
+      operands[j] = u32_of(RARRAY_AREF(insns, 4 * i + 1 + j));
+    }
+    if (!ink_insn_encode(op, operands, unit)) {
+      rb_raise(rb_eArgError, "an operand of an instruction does not fit its slot");
+    }
+    unit += ink_insn_units(op);
   }
   desc.insns = insn_buf;
 
@@ -363,13 +377,14 @@ program_desc_get(VALUE value, VALUE keep, nk_match_limits_t* limits, nk_match_op
   desc.group_lists = group_list_buf;
 
   VALUE repeats = NARAKU_C_FIELD(hash, "repeats");
-  desc.num_repeats = (size_t)rows_of(repeats, 3, "the repetitions");
+  desc.num_repeats = (size_t)rows_of(repeats, 4, "the repetitions");
   ink_repeat_t* repeat_buf = room_of(desc.num_repeats, sizeof(ink_repeat_t), keep);
   for (size_t i = 0; i < desc.num_repeats; i++) {
-    repeat_buf[i].min = u32_of(RARRAY_AREF(repeats, (long)(3 * i)));
-    VALUE max = RARRAY_AREF(repeats, (long)(3 * i + 1));
+    repeat_buf[i].min = u32_of(RARRAY_AREF(repeats, (long)(4 * i)));
+    VALUE max = RARRAY_AREF(repeats, (long)(4 * i + 1));
     repeat_buf[i].max = NIL_P(max) ? INK_REPEAT_INFINITE : u32_of(max);
-    repeat_buf[i].checks_empty = RTEST(RARRAY_AREF(repeats, (long)(3 * i + 2)));
+    repeat_buf[i].checks_empty = RTEST(RARRAY_AREF(repeats, (long)(4 * i + 2)));
+    repeat_buf[i].exit = u32_of(RARRAY_AREF(repeats, (long)(4 * i + 3)));
   }
   desc.repeats = repeat_buf;
 
@@ -379,15 +394,14 @@ program_desc_get(VALUE value, VALUE keep, nk_match_limits_t* limits, nk_match_op
   desc.num_captures = NUM2SIZET(NARAKU_C_FIELD(hash, "num_captures"));
 
   VALUE memo_locations = NARAKU_C_FIELD(hash, "memo_locations");
-  desc.num_memo_locations = (size_t)rows_of(memo_locations, 5, "the memo locations");
+  desc.num_memo_locations = (size_t)rows_of(memo_locations, 4, "the memo locations");
   ink_memo_location_t* memo_location_buf = room_of(desc.num_memo_locations, sizeof(ink_memo_location_t), keep);
   for (size_t i = 0; i < desc.num_memo_locations; i++) {
-    memo_location_buf[i].pc = u32_of(RARRAY_AREF(memo_locations, (long)(5 * i)));
-    memo_location_buf[i].dep_begin = u32_of(RARRAY_AREF(memo_locations, (long)(5 * i + 1)));
-    memo_location_buf[i].num_deps = u32_of(RARRAY_AREF(memo_locations, (long)(5 * i + 2)));
-    VALUE look_end = RARRAY_AREF(memo_locations, (long)(5 * i + 3));
+    memo_location_buf[i].dep_begin = u32_of(RARRAY_AREF(memo_locations, (long)(4 * i)));
+    memo_location_buf[i].num_deps = u32_of(RARRAY_AREF(memo_locations, (long)(4 * i + 1)));
+    VALUE look_end = RARRAY_AREF(memo_locations, (long)(4 * i + 2));
     memo_location_buf[i].look_end = NIL_P(look_end) ? INK_NO_MEMO : u32_of(look_end);
-    memo_location_buf[i].look_captures = RTEST(RARRAY_AREF(memo_locations, (long)(5 * i + 4)));
+    memo_location_buf[i].look_captures = RTEST(RARRAY_AREF(memo_locations, (long)(4 * i + 3)));
   }
   desc.memo_locations = memo_location_buf;
 
@@ -441,11 +455,14 @@ program_desc_get(VALUE value, VALUE keep, nk_match_limits_t* limits, nk_match_op
 }
 
 VALUE naraku_internal_program_desc_new(const ink_program_desc_t* desc) {
-  VALUE insns = rb_ary_new_capa((long)(4 * desc->num_insns));
-  for (size_t i = 0; i < desc->num_insns; i++) {
-    rb_ary_push(insns, UINT2NUM(desc->insns[i].op));
+  // The opcode and the three operands of each instruction (0 for those it
+  // does not have).
+  VALUE insns = rb_ary_new();
+  for (size_t pc = 0; pc < desc->num_insns; pc += ink_insn_units(ink_insn_op(&desc->insns[pc]))) {
+    uint32_t op = ink_insn_op(&desc->insns[pc]);
+    rb_ary_push(insns, UINT2NUM(op));
     for (size_t j = 0; j < 3; j++) {
-      rb_ary_push(insns, UINT2NUM(desc->insns[i].args[j]));
+      rb_ary_push(insns, UINT2NUM(ink_insn_operand(&desc->insns[pc], j)));
     }
   }
   VALUE strs = rb_ary_new_capa((long)desc->num_strs);
@@ -470,17 +487,17 @@ VALUE naraku_internal_program_desc_new(const ink_program_desc_t* desc) {
   for (size_t i = 0; i < desc->num_group_lists; i++) {
     rb_ary_push(group_lists, naraku_c_codes_new(desc->group_lists[i].nums, desc->group_lists[i].len));
   }
-  VALUE repeats = rb_ary_new_capa((long)(3 * desc->num_repeats));
+  VALUE repeats = rb_ary_new_capa((long)(4 * desc->num_repeats));
   for (size_t i = 0; i < desc->num_repeats; i++) {
     const ink_repeat_t* repeat = &desc->repeats[i];
     rb_ary_push(repeats, UINT2NUM(repeat->min));
     rb_ary_push(repeats, repeat->max == INK_REPEAT_INFINITE ? Qnil : ULL2NUM(repeat->max));
     rb_ary_push(repeats, NK_RBOOL(repeat->checks_empty));
+    rb_ary_push(repeats, UINT2NUM(repeat->exit));
   }
-  VALUE memo_locations = rb_ary_new_capa((long)(5 * desc->num_memo_locations));
+  VALUE memo_locations = rb_ary_new_capa((long)(4 * desc->num_memo_locations));
   for (size_t i = 0; i < desc->num_memo_locations; i++) {
     const ink_memo_location_t* location = &desc->memo_locations[i];
-    rb_ary_push(memo_locations, UINT2NUM(location->pc));
     rb_ary_push(memo_locations, UINT2NUM(location->dep_begin));
     rb_ary_push(memo_locations, UINT2NUM(location->num_deps));
     rb_ary_push(memo_locations, location->look_end == INK_NO_MEMO ? Qnil : UINT2NUM(location->look_end));
@@ -711,6 +728,17 @@ static VALUE c_internal_insn_name(VALUE self, VALUE op) {
  */
 static VALUE c_internal_insn_num_operands(VALUE self, VALUE op) {
   return SIZET2NUM(ink_insn_num_operands(opcode_of(op)));
+}
+
+/*
+ * call-seq:
+ *   insn_units(op) -> integer
+ *
+ * `ink_insn_units`: the number of the units of the instructions of the
+ * opcode `op`.
+ */
+static VALUE c_internal_insn_units(VALUE self, VALUE op) {
+  return SIZET2NUM(ink_insn_units(opcode_of(op)));
 }
 
 /*
@@ -1039,6 +1067,7 @@ void Init_naraku_engine(void) {
   rb_define_module_function(mInternal, "insn_count", c_internal_insn_count, 0);
   rb_define_module_function(mInternal, "insn_name", c_internal_insn_name, 1);
   rb_define_module_function(mInternal, "insn_num_operands", c_internal_insn_num_operands, 1);
+  rb_define_module_function(mInternal, "insn_units", c_internal_insn_units, 1);
   rb_define_module_function(mInternal, "insn_operand_kind", c_internal_insn_operand_kind, 2);
   rb_define_module_function(mInternal, "nfa_op_name", c_internal_nfa_op_name, 1);
   rb_define_module_function(mInternal, "matching_state_new", c_internal_matching_state_new, 0);

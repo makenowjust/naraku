@@ -96,6 +96,7 @@ enum nk_error {
   NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED = 708,
   NK_ERR_MATCH_TIMEOUT = 709,
   NK_ERR_NFA_SIZE_LIMIT_EXCEEDED = 710,
+  NK_ERR_PROGRAM_TOO_LARGE = 711,
   NK_ERR_INVALID_BYTE_SEQUENCE = 800,
   NK_ERR_UNSUPPORTED_ENCODING = 801,
   NK_ERR_INVALID_CHAR_PROP_NAME = 810,
@@ -269,6 +270,11 @@ the pattern.
 - `NK_ERR_NFA_SIZE_LIMIT_EXCEEDED` = 710: The NFA of a pattern with `(**no_backtrack)` would be larger than
   `max_nfa_size` of the limits (e.g., `(**no_backtrack)(?:a{1000}){100}`).
   An error of compiling; the span is the whole pattern.
+- `NK_ERR_PROGRAM_TOO_LARGE` = 711: The program of a pattern would have more than 16777216 (2^24) of its
+  strings, of its sets, or of another of its parts that its instructions
+  refer to by their indices (the lists of groups, the case foldings, the
+  repetitions, the atomic groups, the lookarounds and the absence
+  operators). An error of compiling; the span is the whole pattern.
 - `NK_ERR_INVALID_BYTE_SEQUENCE` = 800: An invalid byte sequence in a string given to an encoding function.
 - `NK_ERR_UNSUPPORTED_ENCODING` = 801: The encoding does not have the operation in the mode (e.g. the Unicode normalization).
 - `NK_ERR_INVALID_CHAR_PROP_NAME` = 810: No property of the kind looked up has the name (e.g., `nk_prop_lookup` for
@@ -373,6 +379,7 @@ typedef enum nk_error {
   NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED = 708,
   NK_ERR_MATCH_TIMEOUT = 709,
   NK_ERR_NFA_SIZE_LIMIT_EXCEEDED = 710,
+  NK_ERR_PROGRAM_TOO_LARGE = 711,
   NK_ERR_INVALID_BYTE_SEQUENCE = 800,
   NK_ERR_UNSUPPORTED_ENCODING = 801,
   NK_ERR_INVALID_CHAR_PROP_NAME = 810,

@@ -24,7 +24,9 @@ module Naraku
       #               | :loop_before_shortest_match | :call | :return
       #
       #   # An instruction: its opcode and its three operands (0 for those that
-      #   # it does not have).
+      #   # it does not have). Its labels are the indices of the units of 8
+      #   # bytes of the instructions, of which one of three operands takes
+      #   # two (see `units`).
       #   %a{fields: op a b c}
       #   type insn = [opcode, u32, u32, u32]
       #
@@ -52,17 +54,18 @@ module Naraku
       #   %a{fields: op operand body exit}
       #   type char_loop = [opcode, usize, usize, usize]
       #
-      #   # A memo location laid out and memoized: its instruction, and its
-      #   # block.
-      #   %a{fields: pc block}
+      #   # A memo location laid out and memoized: its instruction (the index
+      #   # in `insns`), and its block.
+      #   %a{fields: insn block}
       #   type memoized = [usize, usize]
       #
-      #   # A memo location of the program (`ink_memo_location_t`): its
-      #   # instruction, its first dependency, the number of its dependencies,
-      #   # the instruction of the end of its lookaround (`nil` out of the
-      #   # lookarounds), and whether its record has the groups set.
-      #   %a{fields: pc dep_begin num_deps look_end captures}
-      #   type memo_location = [usize, usize, usize, usize?, bool]
+      #   # A memo location of the program (`ink_memo_location_t`), which its
+      #   # instruction has as its operand `memo`: its first dependency, the
+      #   # number of its dependencies, the label of the end of its lookaround
+      #   # (`nil` out of the lookarounds), and whether its record has the
+      #   # groups set.
+      #   %a{fields: dep_begin num_deps look_end captures}
+      #   type memo_location = [usize, usize, usize?, bool]
       #
       #   # The memo locations of the program, their dependencies in a row (a
       #   # list of them once for the locations that have it), and whether the
@@ -84,11 +87,19 @@ module Naraku
 
       NEWLINE = 0x0A #: u32
 
+      # The operand `memo` of an instruction that is not a memo location
+      # (`INK_NO_MEMO`).
+      NO_MEMO = 0xFFFF_FFFF #: u32
+
       # The IR, with the strings and the sets that the lowering adds to it.
       attr_reader :ir #: IR
 
       # The instructions of the program.
       attr_reader :insns #: Array[insn]
+
+      # The label of the exit of each repetition of the IR (0 for one not laid
+      # out), where its instructions end it.
+      attr_reader :repeat_exits #: Array[usize]
 
       # @rbs @optimize: bool
       # @rbs @max_linear_keys: u64
@@ -99,6 +110,8 @@ module Naraku
       # @rbs @location: usize?
       # @rbs @look_ends: Array[usize?]
       # @rbs @fixups: Array[fixup]
+      # @rbs @units: usize
+      # @rbs @exit_labels: Array[label?]
       # @rbs @block_starts: Array[usize?]
       # @rbs @stub_starts: Array[usize]
       # @rbs @stubs: Array[stub]
@@ -141,9 +154,13 @@ module Naraku
         # The instruction at the end of each lookaround.
         @look_ends = Array.new(ir.num_looks, nil)
         @insns = []
+        # The units of the instructions emitted.
+        @units = 0
         # The operands of the instructions that are labels, fixed when the
-        # blocks are placed.
+        # blocks are placed, and the exits of the repetitions.
         @fixups = []
+        @exit_labels = Array.new(ir.repeats.size, nil)
+        @repeat_exits = Array.new(ir.repeats.size, 0)
         # The instructions where the blocks and the stubs begin.
         @block_starts = Array.new(ir.blocks.size, nil)
         @stub_starts = []
@@ -165,8 +182,12 @@ module Naraku
         @layout.each { emit_block(it) }
         emit_stubs
         @fixups.each { |at, operand, target| fix(at, operand, start_of(target)) }
+        @exit_labels.each_with_index do |target, repeat|
+          @repeat_exits[repeat] = start_of(target) unless target.nil?
+        end
         # The layout, the labels and the stubs are not read after it.
         @fixups.clear
+        @exit_labels.clear
         @block_starts.clear
         @stub_starts.clear
         @stubs.clear
@@ -178,7 +199,9 @@ module Naraku
 
       # The memo locations of the program of `lower_program`, their
       # dependencies, and whether it is memoized so that `linear_time?` is
-      # true. The locations of the same dependencies share them: many
+      # true; each is the operand `memo` of its instruction, set here (those
+      # not memoized keep `NO_MEMO`). The locations of the same dependencies
+      # share them: many
       # locations in the same atomic groups, or in the same repetitions that
       # count, have the same long list, which the program has once. The
       # locations beyond the most keys of a program are not memoized.
@@ -211,7 +234,7 @@ module Naraku
         starts = {} #: Hash[Array[MemoLocations::dep], usize]
         keys = 0 #: u64
         linear = linear_constructs?
-        @memo.each do |pc, block|
+        @memo.each do |insn, block|
           location = @memo_deps[block]
           raise 'a memo location without its dependencies' if location.nil?
 
@@ -225,7 +248,8 @@ module Naraku
           keys += n
           linear = false if block_deps.any? { it[0] == MemoLocations::GROUP }
           start = starts[block_deps] ||= add_deps(deps, block_deps)
-          locations << [pc, start, block_deps.size, look_end(look), captures]
+          fix(insn, memo_operand(@insns[insn][0]), locations.size)
+          locations << [start, block_deps.size, look_end(look), captures]
         end
         linear = linear && locations.size == @places && keys <= @max_linear_keys
         @memo.clear
@@ -332,13 +356,13 @@ module Naraku
       #
       #: (usize block) -> void
       def emit_block(block)
-        @block_starts[block] = @insns.size
+        @block_starts[block] = @units
         ops = simplify(block)
         @location = @memo_places.key?(block) ? block : nil
         if @location
           @places += 1
           in_head = ops.empty? && loop_head?(block)
-          emit(:memo, 0, 0, 0) if !in_head && memo_location
+          emit(:memo, NO_MEMO, 0, 0) if !in_head && memo_location
         end
         ops.each { emit_op(it) }
         emit_term(@ir.blocks[block].term, block)
@@ -404,7 +428,7 @@ module Naraku
         i = 0 #: usize
         while i < @stubs.size
           block, targets, from, rest = @stubs[i]
-          @stub_starts << @insns.size
+          @stub_starts << @units
           choose(targets, from, rest, block)
           emit(:jump, 0, 0, 0)
           label_operand(1, label(targets[from]))
@@ -453,7 +477,7 @@ module Naraku
         when IR::AtomicEnd then emit(:atomic_end, op.atomic, 0, 0)
         when IR::LookBegin then emit(:look_begin, op.look, 0, 0)
         when IR::LookEnd
-          @look_ends[op.look] = @insns.size
+          @look_ends[op.look] = @units
           emit(:look_end, op.look, 0, 0)
         when IR::ShortestMatchFrom then emit(:shortest_match_from, op.shortest_match, 0, 0)
         when IR::BeforeShortestMatch then emit(:before_shortest_match, op.shortest_match, 0, 0)
@@ -483,7 +507,7 @@ module Naraku
           raise 'a loop of a character without the first bytes' if first_bytes.nil?
 
           memo_location
-          emit(op, operand, peek_str(peek_table(first_bytes[body], first_bytes[out])), 0)
+          emit(op, operand, peek_str(peek_table(first_bytes[body], first_bytes[out])), NO_MEMO)
           jump(out, block)
           return
         end
@@ -493,20 +517,19 @@ module Naraku
         when IR::Split then split(term.blocks, block)
         when IR::Repeat
           memo_location
-          emit(term.greedy ? :repeat_greedy : :repeat_lazy, term.repeat, 0, 0)
-          label_operand(2, label(term.exit))
+          emit(term.greedy ? :repeat_greedy : :repeat_lazy, term.repeat, NO_MEMO, 0)
+          @exit_labels[term.repeat] = label(term.exit)
           emit(:loop_enter, term.repeat, 0, 0)
           raise 'the body of a repetition is not after its head' unless placed_next?(block, term.body)
         when IR::RepeatEnd
           emit(:repeat_end, term.repeat, 0, 0)
           label_operand(2, label(term.head))
-          label_operand(3, label(term.exit))
         when IR::NegLook
           emit(:neg_look_begin, term.look, 0, 0)
           label_operand(2, label(term.after))
           jump(term.body, block)
         when IR::NegLookEnd
-          @look_ends[term.look] = @insns.size
+          @look_ends[term.look] = @units
           emit(:neg_look_end, term.look, 0, 0)
         when IR::IfSet
           emit(:jump_if_set, term.group, 0, 0)
@@ -561,7 +584,7 @@ module Naraku
           location = @location
           if !location.nil? && location == block && loop_peek?(block, targets)
             memo_location
-            emit(:loop_peek, peek_str(table(targets, 0, rest)), 0, 0)
+            emit(:loop_peek, peek_str(table(targets, 0, rest)), 0, NO_MEMO)
             label_operand(2, label(@ir.through(targets[0])))
           else
             choose(targets, 0, rest, block)
@@ -823,6 +846,32 @@ module Naraku
       #: (opcode op, u32 a, u32 b, u32 c) -> void
       def emit(op, a, b, c)
         @insns << [op, a, b, c]
+        @units += units(op)
+      end
+
+      # The units of 8 bytes of the instructions of `op`: two for those of
+      # three operands (tools/lib/engine_insns.rb, `ink_insn_units`).
+      #
+      #: (opcode op) -> usize
+      def units(op)
+        case op
+        when :loop_set, :loop_peek, :loop_before_shortest_match, :back_ref_level_fold, :back_ref_level_fold_back,
+             :jump_if_set_level
+          2
+        else 1
+        end
+      end
+
+      # The operand `memo` (1 to 3) of the instructions of `op`, a memo
+      # location.
+      #
+      #: (opcode op) -> usize
+      def memo_operand(op)
+        case op
+        when :memo then 1
+        when :repeat_greedy, :repeat_lazy then 2
+        else 3
+        end
       end
 
       # The operand `operand` (1 to 3) of the last instruction is the label

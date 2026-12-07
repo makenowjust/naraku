@@ -6,10 +6,19 @@
 # from which the virtual machine, the verifier of the programs, the dump and
 # the assembler of the compiler in Ruby (`Naraku::Program::INSNS`) are made.
 #
-# An instruction has an opcode and up to three operands, each a 32-bit
-# unsigned integer of a kind (`OPERAND_KINDS`), which tells the verifier the
-# range of its values. The instructions run in order; one that moves to
-# another instruction says so.
+# An instruction has an opcode and up to three operands, each an unsigned
+# integer of a kind (`OPERAND_KINDS`), which tells the verifier the range of
+# its values. The instructions run in order; one that moves to another
+# instruction says so.
+#
+# An instruction is a unit of 8 bytes, two 32-bit words (`ink_insn_t`): the
+# opcode in the low 8 bits of the first word, and its operands in the slots
+# `a` (the high 24 bits of the first word) and `b` (the second word). An
+# instruction of three operands has the third in the slot `c`, the first word
+# of a second unit after it, which does not run (its second word is 0). The
+# first operand whose kind is not one of `WIDE_KINDS` is in `a`, and the
+# others in `b` and `c` in turn (`Insn#slots`). A label is the index of the
+# first unit of an instruction.
 #
 # The matching keeps the current position, the registers (the captures, the
 # values of the repetitions), the stack of the choices to come back to, and
@@ -17,7 +26,7 @@
 # choice undoes them.
 module EngineInsns
   OPERAND_KINDS = {
-    label: 'the index of an instruction',
+    label: 'the index of the first unit of an instruction',
     str: 'the index of a string of the program',
     fold_str: 'the index of a string of the program of the codes after the case folding',
     fold: 'the index of a case folding of the program (the case folding and the charset)',
@@ -32,13 +41,30 @@ module EngineInsns
     level: 'a level of the depth of the calls of subexpressions (a signed integer, in two\'s complement)',
     peek: 'the index of a string of the program of 257 bytes, each 0 to 3: a table of the bytes, and of the end of ' \
           'the string at 256',
+    memo: 'the index of a memo location of the program, or `INK_NO_MEMO` for none',
   }.freeze
 
   MAX_OPERANDS = 3
 
+  # The kinds of the operands that may take 32 bits, which are not in the
+  # slot `a` of 24 bits.
+  WIDE_KINDS = %i[label level memo].freeze
+
   # `internal`: an instruction that the virtual machine puts after each
   # program, not one that a program has.
-  Insn = Data.define(:name, :operands, :doc, :internal)
+  Insn = Data.define(:name, :operands, :doc, :internal) do
+    # The slot of each operand (`:a`, `:b` or `:c`), in their order.
+    def slots
+      kinds = operands.values
+      a = kinds.index { !WIDE_KINDS.include?(it) }
+      rest = %i[b c].each
+      kinds.each_index.map { it == a ? :a : rest.next }
+    end
+
+    # The units of 8 bytes of the instruction: 2 with an operand in the slot
+    # `c`.
+    def units = slots.include?(:c) ? 2 : 1
+  end
 
   def self.insn(name, operands, doc, internal: false) = Insn.new(name:, operands:, doc:, internal:)
 
@@ -72,7 +98,7 @@ module EngineInsns
     # are only failures. Those of the other memo locations wait for their
     # choices: while the memo table is used, such a loop reads a character
     # at a time.
-    insn(:loop_set, { set: :set, peek: :peek },
+    insn(:loop_set, { set: :set, peek: :peek, memo: :memo },
          'The head of a greedy loop whose iteration reads a character of `set`, and whose exit is the next ' \
          'instruction: looks up the byte at each position in `peek` as SPLIT_PEEK does (bit 0 for the ' \
          'iteration, bit 1 for the exit). Reads the characters of `set` while the iteration may, then moves to ' \
@@ -83,7 +109,7 @@ module EngineInsns
          'whether the matching from the next instruction may succeed from there, its bit 1 whether the one from ' \
          '`target` may. Goes on at the one that may; if both may, pushes a choice of `target` first. Fails if ' \
          'neither may.'),
-    insn(:loop_peek, { peek: :peek, target: :label },
+    insn(:loop_peek, { peek: :peek, target: :label, memo: :memo },
          'The head of a loop placed after its body: as SPLIT_PEEK, but the first branch (bit 0) is at ' \
          '`target`, and the rest (bit 1) at the next instruction. If both may, pushes a choice of the next ' \
          'instruction first.'),
@@ -93,11 +119,12 @@ module EngineInsns
     # LOOP_BEFORE_SHORTEST_MATCH, LOOP_PEEK, REPEAT_GREEDY and REPEAT_LAZY)
     # visit the memo table themselves, as MEMO does, where they begin such a
     # block (REPEAT_GREEDY and REPEAT_LAZY from the lower bound, below the
-    # upper one).
-    insn(:memo, {},
-         'Visits the memo table at the memo location of the instruction, if the matching uses it: a matching that ' \
-         'reached its key (the position, and the values of the dependencies of the location) before does as it ' \
-         'did from there; otherwise it goes on at the next instruction.'),
+    # upper one). Each has its memo location as the operand `memo`
+    # (`INK_NO_MEMO` where the block is not memoized).
+    insn(:memo, { memo: :memo },
+         'Visits the memo table at `memo`, if the matching uses it: a matching that reached its key (the ' \
+         'position, and the values of the dependencies of the location) before does as it did from there; ' \
+         'otherwise it goes on at the next instruction.'),
 
     # Characters
     insn(:str, { str: :str }, 'Reads the bytes of `str` (not empty).'),
@@ -176,31 +203,33 @@ module EngineInsns
 
     # Repetitions. A repetition is laid out as
     #
-    #   head:  REPEAT_GREEDY or REPEAT_LAZY  repeat, exit
+    #   head:  REPEAT_GREEDY or REPEAT_LAZY  repeat, memo
     #          LOOP_ENTER repeat
     #   body:  ... (the contents)
-    #          REPEAT_END repeat, head, exit
+    #          REPEAT_END repeat, head
     #   exit:
     #
-    # and is begun by REPEAT_INIT. Each iteration begins as LOOP_ENTER does;
+    # (`exit` is a field of the repetition, `ink_repeat_t`), and is begun by
+    # REPEAT_INIT. Each iteration begins as LOOP_ENTER does;
     # those after the lower bound are optional, and are checked at
     # REPEAT_END for emptiness, if the repetition checks its iterations
     # (`checks_empty`: an iteration may end where it began). A repetition
     # that does not, from 0 without an upper bound, needs no REPEAT_INIT.
     insn(:repeat_init, { repeat: :repeat }, 'Begins a repetition: no iteration yet.'),
-    insn(:repeat_greedy, { repeat: :repeat, exit: :label },
-         'At the upper bound, moves to `exit`. Otherwise, pushes a choice of `exit` if the lower bound is reached, ' \
-         'enters an iteration as LOOP_ENTER does, and moves to the body (the second instruction after).'),
-    insn(:repeat_lazy, { repeat: :repeat, exit: :label },
-         'Under the lower bound, moves to the next instruction (LOOP_ENTER). At the upper bound, moves to `exit`. ' \
-         'Otherwise, pushes a choice of the next instruction, and moves to `exit`.'),
+    insn(:repeat_greedy, { repeat: :repeat, memo: :memo },
+         'At the upper bound, moves to the exit of `repeat`. Otherwise, pushes a choice of the exit if the lower ' \
+         'bound is reached, enters an iteration as LOOP_ENTER does, and moves to the body (the second instruction ' \
+         'after).'),
+    insn(:repeat_lazy, { repeat: :repeat, memo: :memo },
+         'Under the lower bound, moves to the next instruction (LOOP_ENTER). At the upper bound, moves to the exit ' \
+         'of `repeat`. Otherwise, pushes a choice of the next instruction, and moves to the exit.'),
     insn(:loop_enter, { repeat: :repeat },
          'Enters an iteration: records where it begins, for the check of an empty iteration (if the repetition ' \
          'checks its iterations).'),
-    insn(:repeat_end, { repeat: :repeat, head: :label, exit: :label },
-         'Ends an iteration. An optional one that ends where it began is taken and ends the repetition at `exit` ' \
-         'if the captures are those of when an iteration began at the position, one after another up to this ' \
-         'one. Otherwise, the repetition goes on at `head`.'),
+    insn(:repeat_end, { repeat: :repeat, head: :label },
+         'Ends an iteration. An optional one that ends where it began is taken and ends the repetition at the ' \
+         'exit of `repeat` if the captures are those of when an iteration began at the position, one after ' \
+         'another up to this one. Otherwise, the repetition goes on at `head`.'),
 
     # Atomic groups
     insn(:atomic_begin, { atomic: :atomic }, 'Enters an atomic group: records the height of the stack of the choices.'),
@@ -252,7 +281,7 @@ module EngineInsns
     #   next:  ANY
     #          JUMP head
     #   after: BEFORE_SHORTEST_MATCH shortest_match
-    #          LOOP_BEFORE_SHORTEST_MATCH shortest_match, peek (the ranges)
+    #          LOOP_BEFORE_SHORTEST_MATCH shortest_match, peek, memo (the ranges)
     #
     # (in a lookbehind, ANY_BACK, and the ranges a greedy loop of ANY_BACK,
     # then BEFORE_SHORTEST_MATCH shortest_match, as they are of ANY without
@@ -282,7 +311,7 @@ module EngineInsns
          'Fails unless the current position is nearer than the nearest end that the shortest match found (any ' \
          'position is if it found none). Where the shortest match began, keeps the nearest end for the position ' \
          '(while the memo table is used).'),
-    insn(:loop_before_shortest_match, { shortest_match: :shortest_match, peek: :peek },
+    insn(:loop_before_shortest_match, { shortest_match: :shortest_match, peek: :peek, memo: :memo },
          'The head of the greedy loop of the ranges, whose iteration reads a character to a position nearer than ' \
          'the nearest end that the shortest match found, and whose exit is the next instruction: as LOOP_SET, ' \
          'with any character for those of the set.'),

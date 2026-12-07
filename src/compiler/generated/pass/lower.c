@@ -180,6 +180,8 @@ static nk_error_t ink_lowering_emit(
   uint32_t b,
   uint32_t c
 );
+static size_t ink_lowering_units(ink_lowering_opcode_t op);
+static size_t ink_lowering_memo_operand(ink_lowering_opcode_t op);
 static nk_error_t ink_lowering_label_operand(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -241,9 +243,25 @@ nk_error_t ink_lowering_init(
   if (err != NK_SUCCESS) {
     return err;
   }
+  // The units of the instructions emitted.
+  self->units = 0;
   // The operands of the instructions that are labels, fixed when the
-  // blocks are placed.
+  // blocks are placed, and the exits of the repetitions.
   err = ink_lowering_fixup_array_new(compiler, arena, &self->fixups);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_lowering_label_optional_array_new_filled(
+    compiler,
+    arena,
+    ir->repeats->len,
+    (ink_lowering_label_optional_t){.present = false},
+    &self->exit_labels
+  );
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_usize_array_new_filled(compiler, arena, ir->repeats->len, 0, &self->repeat_exits);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -335,8 +353,20 @@ nk_error_t ink_lowering_lower_program(
     }
     ink_lowering_fix(self, at, operand, start_of);
   }
+  for (size_t repeat = 0; repeat < self->exit_labels->len; repeat++) {
+    ink_lowering_label_optional_t target = self->exit_labels->items[repeat];
+    if (target.present) {
+      size_t start_of_2;
+      err = ink_lowering_start_of(compiler, arena, self, target.value, &start_of_2);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+      self->repeat_exits->items[repeat] = start_of_2;
+    }
+  }
   // The layout, the labels and the stubs are not read after it.
   ink_lowering_fixup_array_clear(compiler, self->fixups);
+  ink_lowering_label_optional_array_clear(compiler, self->exit_labels);
   ink_usize_optional_array_clear(compiler, self->block_starts);
   ink_usize_array_clear(compiler, self->stub_starts);
   ink_lowering_stub_array_clear(compiler, self->stubs);
@@ -375,7 +405,7 @@ nk_error_t ink_lowering_memoization(
   uint64_t keys = 0;
   bool linear = ink_lowering_linear_constructs(self);
   for (size_t i = 0; i < self->memo->len; i++) {
-    size_t pc = self->memo->items[i].pc;
+    size_t insn = self->memo->items[i].insn;
     size_t block = self->memo->items[i].block;
     ink_memo_locations_location_optional_t location = self->memo_deps->items[block];
     if (!location.present) {
@@ -418,6 +448,7 @@ nk_error_t ink_lowering_memoization(
         return ink_compiler_leave(scratch, scratch_mark, err);
       }
     }
+    ink_lowering_fix(self, insn, ink_lowering_memo_operand(self->insns->items[insn].op), locations->len);
     size_t look_end;
     err = ink_lowering_look_end(compiler, arena, self, look, &look_end);
     if (err != NK_SUCCESS) {
@@ -429,7 +460,7 @@ nk_error_t ink_lowering_memoization(
       locations,
       (
         ink_lowering_memo_location_t
-      ){.pc = pc, .dep_begin = start, .num_deps = block_deps->len, .look_end = look_end, .captures = captures}
+      ){.dep_begin = start, .num_deps = block_deps->len, .look_end = look_end, .captures = captures}
     );
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);
@@ -640,8 +671,8 @@ ink_lowering_layout(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowering_t*
 static nk_error_t
 ink_lowering_emit_block(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowering_t* self, size_t block) {
   nk_error_t err;
-  INK_ASSERT(self->insns->len != SIZE_MAX);
-  self->block_starts->items[block] = self->insns->len;
+  INK_ASSERT(self->units != SIZE_MAX);
+  self->block_starts->items[block] = self->units;
   ink_ir_op_array_t* ops;
   err = ink_lowering_simplify(compiler, arena, self, block, &ops);
   if (err != NK_SUCCESS) {
@@ -678,7 +709,7 @@ ink_lowering_emit_block(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowerin
       both_2 = memo_location;
     }
     if (both_2) {
-      err = ink_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_MEMO, 0, 0, 0);
+      err = ink_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_MEMO, INK_LOWERING_NO_MEMO, 0, 0);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -839,7 +870,7 @@ static nk_error_t ink_lowering_emit_stubs(ink_compiler_t* compiler, nk_arena_t* 
     ink_usize_array_t* targets = stub.targets;
     size_t from = stub.from;
     ink_first_bytes_byte_set_array_t* rest = stub.rest;
-    err = ink_usize_array_push(compiler, arena, self->stub_starts, self->insns->len);
+    err = ink_usize_array_push(compiler, arena, self->stub_starts, self->units);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -1257,8 +1288,8 @@ ink_lowering_emit_op(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowering_t
       }
       break;
     case INK_IR_OP_LOOK_END:
-      INK_ASSERT(self->insns->len != SIZE_MAX);
-      self->look_ends->items[op.as.look_end.look] = self->insns->len;
+      INK_ASSERT(self->units != SIZE_MAX);
+      self->look_ends->items[op.as.look_end.look] = self->units;
       INK_ASSERT(op.as.look_end.look <= UINT32_MAX);
       err = ink_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_LOOK_END, (uint32_t)op.as.look_end.look, 0, 0);
       if (err != NK_SUCCESS) {
@@ -1367,7 +1398,7 @@ static nk_error_t ink_lowering_emit_term(
     }
     size_t value = peek_str;
     INK_ASSERT(value <= UINT32_MAX);
-    err = ink_lowering_emit(compiler, arena, self, op, (uint32_t)operand, (uint32_t)value, 0);
+    err = ink_lowering_emit(compiler, arena, self, op, (uint32_t)operand, (uint32_t)value, INK_LOWERING_NO_MEMO);
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);
     }
@@ -1404,16 +1435,14 @@ static nk_error_t ink_lowering_emit_term(
         self,
         term.as.repeat.greedy ? INK_LOWERING_OPCODE_REPEAT_GREEDY : INK_LOWERING_OPCODE_REPEAT_LAZY,
         (uint32_t)term.as.repeat.repeat,
-        0,
+        INK_LOWERING_NO_MEMO,
         0
       );
       if (err != NK_SUCCESS) {
         return ink_compiler_leave(scratch, scratch_mark, err);
       }
-      err = ink_lowering_label_operand(compiler, arena, self, 2, ink_lowering_label(term.as.repeat.exit));
-      if (err != NK_SUCCESS) {
-        return ink_compiler_leave(scratch, scratch_mark, err);
-      }
+      self->exit_labels->items[term.as.repeat.repeat] =
+        (ink_lowering_label_optional_t){.present = true, .value = ink_lowering_label(term.as.repeat.exit)};
       INK_ASSERT(term.as.repeat.repeat <= UINT32_MAX);
       err =
         ink_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_LOOP_ENTER, (uint32_t)term.as.repeat.repeat, 0, 0);
@@ -1448,10 +1477,6 @@ static nk_error_t ink_lowering_emit_term(
       if (err != NK_SUCCESS) {
         return ink_compiler_leave(scratch, scratch_mark, err);
       }
-      err = ink_lowering_label_operand(compiler, arena, self, 3, ink_lowering_label(term.as.repeat_end.exit));
-      if (err != NK_SUCCESS) {
-        return ink_compiler_leave(scratch, scratch_mark, err);
-      }
       break;
     case INK_IR_TERM_NEG_LOOK:
       INK_ASSERT(term.as.neg_look.look <= UINT32_MAX);
@@ -1477,8 +1502,8 @@ static nk_error_t ink_lowering_emit_term(
       }
       break;
     case INK_IR_TERM_NEG_LOOK_END:
-      INK_ASSERT(self->insns->len != SIZE_MAX);
-      self->look_ends->items[term.as.neg_look_end.look] = self->insns->len;
+      INK_ASSERT(self->units != SIZE_MAX);
+      self->look_ends->items[term.as.neg_look_end.look] = self->units;
       INK_ASSERT(term.as.neg_look_end.look <= UINT32_MAX);
       err = ink_lowering_emit(
         compiler,
@@ -1703,7 +1728,15 @@ static nk_error_t ink_lowering_split(
         }
         size_t value = peek_str;
         INK_ASSERT(value <= UINT32_MAX);
-        err = ink_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_LOOP_PEEK, (uint32_t)value, 0, 0);
+        err = ink_lowering_emit(
+          compiler,
+          arena,
+          self,
+          INK_LOWERING_OPCODE_LOOP_PEEK,
+          (uint32_t)value,
+          0,
+          INK_LOWERING_NO_MEMO
+        );
         if (err != NK_SUCCESS) {
           return ink_compiler_leave(scratch, scratch_mark, err);
         }
@@ -2348,7 +2381,7 @@ ink_lowering_memo_location(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowe
     compiler,
     arena,
     self->memo,
-    (ink_lowering_memoized_t){.pc = self->insns->len, .block = location}
+    (ink_lowering_memoized_t){.insn = self->insns->len, .block = location}
   );
   if (err != NK_SUCCESS) {
     return err;
@@ -2428,7 +2461,43 @@ static nk_error_t ink_lowering_emit(
   if (err != NK_SUCCESS) {
     return err;
   }
+  INK_ASSERT(self->units <= SIZE_MAX - ink_lowering_units(op));
+  self->units += ink_lowering_units(op);
   return NK_SUCCESS;
+}
+
+/**
+ * The units of 8 bytes of the instructions of `op`: two for those of
+ * three operands (tools/lib/engine_insns.rb, `ink_insn_units`).
+ */
+static size_t ink_lowering_units(ink_lowering_opcode_t op) {
+  switch (op) {
+    case INK_LOWERING_OPCODE_LOOP_SET:
+    case INK_LOWERING_OPCODE_LOOP_PEEK:
+    case INK_LOWERING_OPCODE_LOOP_BEFORE_SHORTEST_MATCH:
+    case INK_LOWERING_OPCODE_BACK_REF_LEVEL_FOLD:
+    case INK_LOWERING_OPCODE_BACK_REF_LEVEL_FOLD_BACK:
+    case INK_LOWERING_OPCODE_JUMP_IF_SET_LEVEL:
+      return 2;
+    default:
+      return 1;
+  }
+}
+
+/**
+ * The operand `memo` (1 to 3) of the instructions of `op`, a memo
+ * location.
+ */
+static size_t ink_lowering_memo_operand(ink_lowering_opcode_t op) {
+  switch (op) {
+    case INK_LOWERING_OPCODE_MEMO:
+      return 1;
+    case INK_LOWERING_OPCODE_REPEAT_GREEDY:
+    case INK_LOWERING_OPCODE_REPEAT_LAZY:
+      return 2;
+    default:
+      return 3;
+  }
 }
 
 /**

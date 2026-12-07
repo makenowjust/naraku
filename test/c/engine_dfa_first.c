@@ -64,7 +64,7 @@ static uint32_t opcode(const char* name) {
 static ink_program_t* new_program(void) {
   ink_insn_t insns[1];
   memset(insns, 0, sizeof(insns));
-  insns[0].op = opcode("fail");
+  insns[0].words[0] = opcode("fail");
   ink_program_desc_t desc = {
     .insns = insns,
     .num_insns = 1,

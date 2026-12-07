@@ -6,7 +6,7 @@ require_relative '../../tools/lib/engine_insns'
 module Generators
   # The generator of the instructions of the virtual machine of the matching
   # (src/engine/generated/insns.h) from tools/lib/engine_insns.rb: the
-  # opcodes, the kinds of the operands, the indices of the operands by their
+  # opcodes, the kinds of the operands, the slots of the operands by their
   # names, and the list of the instructions as an X macro.
   module EngineInsnsHeader
     NOTICE = GeneratedFiles.notice(__FILE__)
@@ -48,19 +48,23 @@ module Generators
       out.puts "  INK_OP_ALL_COUNT = #{EngineInsns::INSNS.size},"
       out.puts '} ink_opcode_t;'
       out.puts
-      out.puts '// The index of each operand of an instruction, by its name.'
+      out.puts '// The slot of each operand of an instruction (`ink_insn_slot_t`), by its name.'
       EngineInsns::INSNS.each do |insn|
-        insn.operands.each_key.with_index do |name, i|
-          out.puts "#define INK_ARG_#{macro_name(insn)}_#{name.upcase} #{i}"
+        insn.operands.each_key.zip(insn.slots) do |name, slot|
+          out.puts "#define INK_ARG_#{macro_name(insn)}_#{name.upcase} INK_SLOT_#{slot.upcase}"
         end
       end
       out.puts
-      out.puts '// The instructions: X(NAME, name, number of the operands, kinds of the three operands).'
+      out.puts '// The instructions: X(NAME, name, number of the operands, units, kinds of the three operands,'
+      out.puts '// slots of the three operands).'
       out.puts '#define INK_INSNS(X) \\'
       EngineInsns::INSNS.each_with_index do |insn, i|
         kinds = insn.operands.values.map { "INK_OPERAND_#{it.upcase}" }
         kinds += ['INK_OPERAND_NONE'] * (EngineInsns::MAX_OPERANDS - kinds.size)
-        line = "  X(#{macro_name(insn)}, #{insn.name}, #{insn.operands.size}, #{kinds.join(', ')})"
+        slots = insn.slots.map { "INK_SLOT_#{it.upcase}" }
+        slots += ['INK_SLOT_A'] * (EngineInsns::MAX_OPERANDS - slots.size)
+        line = "  X(#{macro_name(insn)}, #{insn.name}, #{insn.operands.size}, #{insn.units}, #{kinds.join(', ')}, " \
+               "#{slots.join(', ')})"
         out.puts "#{line}#{' \\' if i < EngineInsns::INSNS.size - 1}"
       end
       out.puts

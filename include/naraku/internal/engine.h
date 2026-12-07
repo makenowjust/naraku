@@ -31,11 +31,44 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/** An instruction: an opcode and its operands (tools/lib/engine_insns.rb). */
+/**
+ * A unit of the instructions (tools/lib/engine_insns.rb), of 8 bytes: an
+ * instruction is one, or two for one of three operands. The first word has
+ * the opcode in its low 8 bits and the slot `a` of the operands in its high
+ * 24 bits, and the second word is the slot `b`; the second unit of an
+ * instruction has the slot `c` in its first word (its second word is 0).
+ */
 typedef struct {
-  uint32_t op;
-  uint32_t args[3];
+  uint32_t words[2];
 } ink_insn_t;
+
+/** The slots of the operands of an instruction (`ink_insn_t`). */
+typedef enum {
+  INK_SLOT_A,
+  INK_SLOT_B,
+  INK_SLOT_C,
+} ink_insn_slot_t;
+
+/** The largest value of the slot `a`. */
+#define INK_SLOT_A_MAX ((UINT32_C(1) << 24) - 1)
+
+/** The opcode of the instruction at `insn`. */
+static inline uint32_t ink_insn_op(const ink_insn_t* insn) {
+  return insn->words[0] & 0xFF;
+}
+
+/** The value of the slot `slot` of the instruction at `insn`. */
+static inline uint32_t ink_insn_slot(const ink_insn_t* insn, ink_insn_slot_t slot) {
+  switch (slot) {
+    case INK_SLOT_A:
+      return insn->words[0] >> 8;
+    case INK_SLOT_B:
+      return insn->words[1];
+    case INK_SLOT_C:
+      return insn[1].words[0];
+  }
+  return 0;
+}
 
 /**
  * The upper bound of a repetition without one: above every bound of an
@@ -58,6 +91,11 @@ typedef struct {
    */
   uint64_t max;
   uint32_t min;
+  /**
+   * The label of the instruction after the repetition, where REPEAT_GREEDY,
+   * REPEAT_LAZY and REPEAT_END end it.
+   */
+  uint32_t exit;
   /**
    * Whether the iterations are checked for emptiness (an iteration may end
    * where it began).
@@ -231,11 +269,11 @@ typedef struct {
 /**
  * A memo location: an instruction where the ways of the matching meet (MEMO,
  * or the head of a loop that visits the memo table itself: LOOP_SET,
- * LOOP_BEFORE_SHORTEST_MATCH, LOOP_PEEK, REPEAT_GREEDY or REPEAT_LAZY), from
- * which the matching goes as it did the first time from the same key (the
- * location, the position, and the values of the dependencies `num_deps` from
- * `dep_begin` in the dependencies of the program): the matching from the
- * location depends on nothing else.
+ * LOOP_BEFORE_SHORTEST_MATCH, LOOP_PEEK, REPEAT_GREEDY or REPEAT_LAZY), which
+ * has the location as its operand `memo`, from which the matching goes as it
+ * did the first time from the same key (the location, the position, and the
+ * values of the dependencies `num_deps` from `dep_begin` in the dependencies
+ * of the program): the matching from the location depends on nothing else.
  *
  * The memo table records how the matching from a key went, when it is
  * known: it failed there, it failed below the beginning of the `i`-th
@@ -246,7 +284,6 @@ typedef struct {
  * it reaches the key: it would have ended otherwise.
  */
 typedef struct {
-  uint32_t pc;
   uint32_t dep_begin;
   uint32_t num_deps;
   /**
@@ -551,6 +588,7 @@ typedef struct {
  * read).
  */
 typedef struct {
+  /** The units of the instructions (`num_insns` of them). */
   const ink_insn_t* insns;
   size_t num_insns;
   const ink_bytes_t* strs;
@@ -626,7 +664,7 @@ typedef struct {
   const nk_match_options_t* match_options;
 } ink_program_desc_t;
 
-/** The value of `memo_of_pc` of a program for an instruction that is not a memo location. */
+/** The operand `memo` of an instruction that is not a memo location. */
 #define INK_NO_MEMO UINT32_MAX
 
 /** The most keys of the memo locations of a program, for each position. */
@@ -636,9 +674,9 @@ typedef struct {
 typedef struct ink_program {
   const nk_encoding_t* enc;
   /**
-   * The instructions: those of the program (`num_insns`), then the bottom
-   * choices of the tries, SEARCH_NEXT and NO_MATCH, and the choice of a run
-   * of a loop of a character, RUN_BACK.
+   * The units of the instructions: those of the program (`num_insns`), then
+   * the bottom choices of the tries, SEARCH_NEXT and NO_MATCH, and the choice
+   * of a run of a loop of a character, RUN_BACK.
    */
   ink_insn_t* insns;
   size_t num_insns;
@@ -667,8 +705,6 @@ typedef struct ink_program {
   /** See `ink_program_desc_t`. */
   bool memo_linear;
   bool no_backtrack;
-  /** The memo location of each instruction of the program, or `INK_NO_MEMO`. */
-  uint32_t* memo_of_pc;
   /** The first key of each memo location. */
   size_t* memo_bases;
   /**
@@ -846,6 +882,20 @@ size_t ink_insn_num_operands(size_t op);
 
 /** The kind of the operand `i` of the opcode `op` (`"label"`, ...), or NULL. */
 const char* ink_insn_operand_kind(size_t op, size_t i);
+
+/** The number of the units of the instructions of the opcode `op` (1 or 2), or 0 for none. */
+size_t ink_insn_units(size_t op);
+
+/**
+ * Writes the instruction of the opcode `op` with the operands `operands` (as
+ * many as it has, in their order) to its units at `out`. Returns false if
+ * `op` is not the opcode of an instruction that a program has, or an operand
+ * in the slot `a` is above `INK_SLOT_A_MAX`.
+ */
+bool ink_insn_encode(size_t op, const uint32_t* operands, ink_insn_t* out);
+
+/** The operand `i` of the instruction whose units are at `insn`. */
+uint32_t ink_insn_operand(const ink_insn_t* insn, size_t i);
 
 /**
  * The state of the matchings by a program: the stacks and the registers. It

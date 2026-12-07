@@ -490,7 +490,7 @@ module EngineMemoTest
       '\A\g<x>(?<x>a(?:b|bc)\g<x>?){0}' => 1, '\A\g<x>(?<x>a(?!b|bc)\g<x>?){0}' => 2,
       '\A\g<x>(?<x>a(?=b|bc)\g<x>?){0}' => 2
     }.each do |source, expected|
-      assert_equal expected, memo_locations(source, true).size / 5, source
+      assert_equal expected, memo_locations(source, true).size / 4, source
       regexp = new_regexp(source.b, ENC)
       %w[a ab abc aab aac abcab abaab].each do |string|
         expected_match = search(regexp, string, :never)
@@ -565,7 +565,7 @@ module EngineMemoTest
       '(?!(?:a|ab)\g<x>)c(?<x>d|e\g<x>){0}' => [0, 0]
     }.each do |source, expected|
       VARIANTS.each_value.zip(expected) do |optimize, count|
-        recorded = memo_locations(source, optimize).each_slice(5).count { it[4] }
+        recorded = memo_locations(source, optimize).each_slice(4).count { it[3] }
         assert_equal count, recorded, "#{source} (optimize: #{optimize})"
       end
     end
@@ -699,7 +699,7 @@ module EngineMemoTest
     ABSENCE_LOCATIONS.each do |source, without|
       VARIANTS.each_value do |optimize|
         assert_equal [[nearest, 0, 0]], memo_deps(source, optimize).select { it[0] == nearest }, source
-        assert_equal memo_locations(without, optimize).size + 5, memo_locations(source, optimize).size, source
+        assert_equal memo_locations(without, optimize).size + 4, memo_locations(source, optimize).size, source
         refute_predicate new_regexp(source.b, ENC, optimize:), :linear_time?, source
       end
     end
@@ -807,7 +807,7 @@ module EngineMemoTest
       source = "#{'(?>a?' * 20}#{'b?' * n}#{')' * 20}"
       VARIANTS.each_value do |optimize|
         locations, deps = memo_locations_and_deps(source, optimize)
-        lists = locations.each_slice(5).map { |_, start, count| deps[start, count] }
+        lists = locations.each_slice(4).map { |start, count| deps[start, count] }
         assert_operator lists.size - lists.uniq.size, :>=, n - 1, "#{source} (optimize: #{optimize})"
         assert_equal lists.uniq.sum(&:size), deps.size, "#{source} (optimize: #{optimize})"
       end
@@ -824,10 +824,10 @@ module EngineMemoTest
   # `[kind, index, radix]`, of each location in turn.
   def memo_deps(source, optimize)
     locations, deps = memo_locations_and_deps(source, optimize)
-    locations.each_slice(5).flat_map { |_, start, count| deps[start, count] }
+    locations.each_slice(4).flat_map { |start, count| deps[start, count] }
   end
 
-  # The memo locations of the program of `source`, each `[pc, start, count,
+  # The memo locations of the program of `source`, each `[start, count,
   # look_end, captures]` (in a row), and the dependencies that they share
   # (`start` and `count` of each), each `[kind, index, radix]`.
   def memo_locations_and_deps(source, optimize)
@@ -836,11 +836,15 @@ module EngineMemoTest
   end
 
   # The names of the instructions of the memo locations of the program of
-  # `source`, in their order.
+  # `source` (those whose operand `memo` is one), in the order of the
+  # locations.
   def location_insns(source, optimize)
-    args = lower(source, optimize)
-    insns = args[0].each_slice(4).to_a
-    args[-3][0].each_slice(5).map { Naraku::Program::INSNS[insns[it[0]][0]][0].to_sym }
+    located = lower(source, optimize)[0].each_slice(4).filter_map do |op, *operands|
+      name, kinds = Naraku::Program::INSNS[op]
+      memo = kinds.index(:memo)
+      [operands[memo], name] if memo && operands[memo] != Naraku::Compiler::Lowering::NO_MEMO
+    end
+    located.sort.map { it[1] }
   end
 
   # The arguments of `Naraku::Program.new` (but the encoding) for `source`.

@@ -53,13 +53,12 @@ static ink_program_t* new_program(size_t num_captures) {
   };
   enum { NUM_INSNS = sizeof(program) / sizeof(program[0]) };
   ink_insn_t insns[NUM_INSNS];
-  memset(insns, 0, sizeof(insns));
   for (size_t i = 0; i < NUM_INSNS; i++) {
-    insns[i].op = opcode(program[i].name);
-    insns[i].args[0] = program[i].arg;
+    CHECK(ink_insn_encode(opcode(program[i].name), &program[i].arg, &insns[i]), "the instruction %zu", i);
   }
+  // The memo location of MEMO, its operand.
   static const ink_memo_location_t LOCATIONS[] = {
-    {.pc = 6, .dep_begin = 0, .num_deps = 0, .look_end = 9, .look_captures = 1},
+    {.dep_begin = 0, .num_deps = 0, .look_end = 9, .look_captures = 1},
   };
   ink_program_desc_t desc = {
     .insns = insns,

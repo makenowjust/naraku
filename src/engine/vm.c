@@ -418,7 +418,18 @@ static bool memo_failure_only(const ink_program_t* prog, uint32_t m) {
   return atomics == 0 && prog->memo_locations[m].look_end == INK_NO_MEMO && prog->memo_location_groups[m] == 0;
 }
 
-#define ARG(NAME, OPERAND) (pc->args[INK_ARG_##NAME##_##OPERAND])
+#define ARG(NAME, OPERAND) ink_insn_slot(pc, INK_ARG_##NAME##_##OPERAND)
+
+// The units of each instruction, by its name (`UNITS_MATCH`, ...).
+#define INSN_UNITS(NAME, name, n, units, k0, k1, k2, s0, s1, s2) UNITS_##NAME = units,
+enum { INK_INSNS(INSN_UNITS) };
+#undef INSN_UNITS
+// RUN_BACK goes on after the loop of a run, LOOP_SET or
+// LOOP_BEFORE_SHORTEST_MATCH, by the units of either.
+typedef char run_back_units_check_t[UNITS_LOOP_SET == UNITS_LOOP_BEFORE_SHORTEST_MATCH ? 1 : -1];
+
+// The label of the instruction after the current one, NAME.
+#define AFTER(NAME) ((uint32_t)(pc - insns) + UNITS_##NAME)
 
 // Runs the program from `start`, and, with `cursor` (a search, where it is
 // in the prefilter), from each boundary of the characters after it that the
@@ -525,6 +536,8 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   bool memo_on = false;
   bool memo_counting = false;
   size_t memo_countdown = SIZE_MAX;
+  // The memo location of the visit at `memo_visit` (`MEMO_VISIT`).
+  uint32_t visit_memo = INK_NO_MEMO;
   if (prog->memo_all_keys > 0 && !st->memo.off) {
     // A search again goes on with the memo table of the last one, if it was
     // used.
@@ -593,13 +606,13 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     ttop++;                                                                                                        \
   } while (0)
 
-// The choices of the exit of the loop of the current instruction (the next
-// instruction) at the positions of a run where it may: `exits` of them, the
-// first at `first`, and the last at `last`, whose character ends at
+// The choices of the exit of the loop of the current instruction NAME (the
+// next instruction) at the positions of a run where it may: `exits` of them,
+// the first at `first`, and the last at `last`, whose character ends at
 // `last_end`. One or two are a choice each, as the loop pushes one for a
 // character; more are one choice of the run, RUN_BACK, from the first, at
 // the end of the last.
-#define PUSH_EXITS(exits, first, last, last_end)                   \
+#define PUSH_EXITS(NAME, exits, first, last, last_end)             \
   do {                                                             \
     if ((exits) > 2) {                                             \
       PUSH_TRAIL(INK_TRAIL_RUN, 0, REGS(run)[0], REGS(run)[1], 0); \
@@ -608,18 +621,18 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       PUSH_CHOICE(run_back, (last_end));                           \
     } else if ((exits) > 0) {                                      \
       if ((exits) == 2) {                                          \
-        PUSH_CHOICE((uint32_t)(pc - insns) + 1, (first));          \
+        PUSH_CHOICE(AFTER(NAME), (first));                         \
       }                                                            \
-      PUSH_CHOICE((uint32_t)(pc - insns) + 1, (last));             \
+      PUSH_CHOICE(AFTER(NAME), (last));                            \
     }                                                              \
   } while (0)
 
 #if VM_THREADED
-#define INSN_LABEL(NAME, name, n, k0, k1, k2) &&L_##NAME,
+#define INSN_LABEL(NAME, name, n, units, k0, k1, k2, s0, s1, s2) &&L_##NAME,
   static const void* const labels[INK_OP_ALL_COUNT] = {INK_INSNS(INSN_LABEL)};
 #undef INSN_LABEL
 #define INSN(NAME) L_##NAME:
-#define DISPATCH() goto* labels[pc->op]
+#define DISPATCH() goto* labels[ink_insn_op(pc)]
 #define VM_BEGIN {
 #define VM_END }
 #else
@@ -627,7 +640,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
 #define DISPATCH() goto dispatch
 #define VM_BEGIN \
   dispatch:      \
-  switch (pc->op) {
+  switch (ink_insn_op(pc)) {
 #define VM_END \
   default:     \
     goto fail; \
@@ -675,12 +688,20 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     pc++;       \
     DISPATCH(); \
   } while (0)
+// The same after the instruction NAME, of its units.
+#define NEXT_OF(NAME)   \
+  do {                  \
+    pc += UNITS_##NAME; \
+    DISPATCH();         \
+  } while (0)
 // At an instruction that may be a memo location (MEMO, or the head of a loop
-// before its choice): when the countdown is over or the memo table is used
-// (`memo_countdown` is 0), the visit is done at `memo_visit`.
-#define MEMO_VISIT()                       \
+// before its choice), whose operand `memo` is `m`: when the countdown is over
+// or the memo table is used (`memo_countdown` is 0), the visit is done at
+// `memo_visit`, of the memo location `visit_memo`.
+#define MEMO_VISIT(m)                      \
   do {                                     \
     if (UNLIKELY(memo_countdown-- == 0)) { \
+      visit_memo = (m);                    \
       goto memo_visit;                     \
     }                                      \
   } while (0)
@@ -739,7 +760,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   // position, and the matching fails there), and ends at one where the
   // countdown is over, which the instruction visits from.
   INSN(LOOP_SET) {
-    MEMO_VISIT();
+    MEMO_VISIT(ARG(LOOP_SET, MEMO));
     const uint8_t* table = ink_str_bytes(prog, ARG(LOOP_SET, PEEK));
     uint8_t ways = table[pos < len ? str[pos] : INK_PEEK_SIZE - 1];
     if ((ways & 1) != 0 && pos < len) {
@@ -747,7 +768,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       size_t clen;
       bool valid;
       if (ink_set_has(set, ink_read_char_valid(s, ascii, str, len, pos, &clen, &valid))) {
-        uint32_t m = UNLIKELY(memo_on) ? prog->memo_of_pc[pc - insns] : INK_NO_MEMO;
+        uint32_t m = UNLIKELY(memo_on) ? ARG(LOOP_SET, MEMO) : INK_NO_MEMO;
         if (valid && (m == INK_NO_MEMO || memo_failure_only(prog, m))) {
           // A tick for the move back to the instruction, and one for each
           // character of the run after the first.
@@ -829,7 +850,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
             }
             end += next_len;
           }
-          PUSH_EXITS(exits, first_exit, last_exit, last_exit_end);
+          PUSH_EXITS(LOOP_SET, exits, first_exit, last_exit, last_exit_end);
           pos = end;
           if (failed) {
             goto fail;
@@ -837,7 +858,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
           DISPATCH();
         }
         if (ways == 3) {
-          PUSH_CHOICE((uint32_t)(pc - insns) + 1, pos);
+          PUSH_CHOICE(AFTER(LOOP_SET), pos);
         }
         TICK();
         pos += clen;
@@ -845,7 +866,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       }
     }
     if ((ways & 2) != 0) {
-      NEXT();
+      NEXT_OF(LOOP_SET);
     }
     goto fail;
   }
@@ -872,13 +893,13 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   // whichever way it goes on: a loop whose head goes on one way is still
   // reached at each position once.
   INSN(LOOP_PEEK) {
-    MEMO_VISIT();
+    MEMO_VISIT(ARG(LOOP_PEEK, MEMO));
     const uint8_t* table = ink_str_bytes(prog, ARG(LOOP_PEEK, PEEK));
     uint8_t ways = table[pos < len ? str[pos] : INK_PEEK_SIZE - 1];
     if (ways == 3) {
-      PUSH_CHOICE((uint32_t)(pc - insns) + 1, pos);
+      PUSH_CHOICE(AFTER(LOOP_PEEK), pos);
     } else if (ways == 2) {
-      NEXT();
+      NEXT_OF(LOOP_PEEK);
     } else if (ways == 0) {
       goto fail;
     }
@@ -888,7 +909,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   }
 
   INSN(MEMO) {
-    MEMO_VISIT();
+    MEMO_VISIT(ARG(MEMO, MEMO));
     NEXT();
   }
 
@@ -1247,7 +1268,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       TICKS(read_);                                                     \
       if (found_) {                                                     \
         pos = next_;                                                    \
-        NEXT();                                                         \
+        NEXT_OF(NAME);                                                  \
       }                                                                 \
     }                                                                   \
     goto fail;                                                          \
@@ -1282,7 +1303,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   INSN(JUMP_IF_SET_LEVEL) {
     size_t* at_level = LEVELS_AT(ARG(JUMP_IF_SET_LEVEL, LEVEL));
     if (at_level == NULL || at_level[2 * ARG(JUMP_IF_SET_LEVEL, GROUP)] == INK_UNSET) {
-      NEXT();
+      NEXT_OF(JUMP_IF_SET_LEVEL);
     }
     TICK();
     pc = insns + ARG(JUMP_IF_SET_LEVEL, TARGET);
@@ -1376,7 +1397,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   // memo location while the memo table is used (its keys depend on the
   // nearest end, and wait for their choices).
   INSN(LOOP_BEFORE_SHORTEST_MATCH) {
-    MEMO_VISIT();
+    MEMO_VISIT(ARG(LOOP_BEFORE_SHORTEST_MATCH, MEMO));
     size_t* a = SHORTEST_REGS_OF(LOOP_BEFORE_SHORTEST_MATCH);
     const uint8_t* table = ink_str_bytes(prog, ARG(LOOP_BEFORE_SHORTEST_MATCH, PEEK));
     uint8_t ways = table[pos < len ? str[pos] : INK_PEEK_SIZE - 1];
@@ -1385,7 +1406,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       bool valid;
       ink_read_char_valid(s, ascii, str, len, pos, &clen, &valid);
       if (SHORTEST_NEARER(a, pos + clen)) {
-        if (valid && (!UNLIKELY(memo_on) || prog->memo_of_pc[pc - insns] == INK_NO_MEMO)) {
+        if (valid && (!UNLIKELY(memo_on) || ARG(LOOP_BEFORE_SHORTEST_MATCH, MEMO) == INK_NO_MEMO)) {
           TICK();
           size_t end = pos + clen;
           size_t exits = (ways & 2) != 0;
@@ -1418,12 +1439,12 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
             }
             end += next_len;
           }
-          PUSH_EXITS(exits, first_exit, last_exit, last_exit_end);
+          PUSH_EXITS(LOOP_BEFORE_SHORTEST_MATCH, exits, first_exit, last_exit, last_exit_end);
           pos = end;
           DISPATCH();
         }
         if (ways == 3) {
-          PUSH_CHOICE((uint32_t)(pc - insns) + 1, pos);
+          PUSH_CHOICE(AFTER(LOOP_BEFORE_SHORTEST_MATCH), pos);
         }
         TICK();
         pos += clen;
@@ -1431,7 +1452,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       }
     }
     if ((ways & 2) != 0) {
-      NEXT();
+      NEXT_OF(LOOP_BEFORE_SHORTEST_MATCH);
     }
     goto fail;
   }
@@ -1507,11 +1528,11 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     if (FRAME(counts)[k] >= rep->min) {
       if (FRAME(counts)[k] >= rep->max) {
         TICK();
-        pc = insns + ARG(REPEAT_GREEDY, EXIT);
+        pc = insns + rep->exit;
         DISPATCH();
       }
-      MEMO_VISIT();
-      PUSH_CHOICE(ARG(REPEAT_GREEDY, EXIT), pos);
+      MEMO_VISIT(ARG(REPEAT_GREEDY, MEMO));
+      PUSH_CHOICE(rep->exit, pos);
     }
     // LOOP_ENTER, without moving to it.
     if (rep->checks_empty) {
@@ -1530,11 +1551,11 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       NEXT();
     }
     if (FRAME(counts)[k] < rep->max) {
-      MEMO_VISIT();
-      PUSH_CHOICE((uint32_t)(pc - insns) + 1, pos);
+      MEMO_VISIT(ARG(REPEAT_LAZY, MEMO));
+      PUSH_CHOICE(AFTER(REPEAT_LAZY), pos);
     }
     TICK();
-    pc = insns + ARG(REPEAT_LAZY, EXIT);
+    pc = insns + rep->exit;
     DISPATCH();
   }
 
@@ -1590,7 +1611,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
           diffs = diffs - was + is;
         }
         if (diffs == 0) {
-          pc = insns + ARG(REPEAT_END, EXIT);
+          pc = insns + rep->exit;
           DISPATCH();
         }
         const ink_trail_t* e = began > 0 ? &trail[began - 1] : NULL;
@@ -1726,8 +1747,10 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   INSN(RUN_BACK) {
     size_t from = REGS(run)[0];
     const ink_insn_t* loop = insns + REGS(run)[1];
-    size_t peek = loop->op == INK_OP_LOOP_SET ? INK_ARG_LOOP_SET_PEEK : INK_ARG_LOOP_BEFORE_SHORTEST_MATCH_PEEK;
-    const uint8_t* table = ink_str_bytes(prog, loop->args[peek]);
+    // LOOP_SET or LOOP_BEFORE_SHORTEST_MATCH, of the same units.
+    ink_insn_slot_t peek =
+      ink_insn_op(loop) == INK_OP_LOOP_SET ? INK_ARG_LOOP_SET_PEEK : INK_ARG_LOOP_BEFORE_SHORTEST_MATCH_PEEK;
+    const uint8_t* table = ink_str_bytes(prog, ink_insn_slot(loop, peek));
     while (pos > from) {
       TICK();
       if (back_linear) {
@@ -1756,7 +1779,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
         if (pos > from) {
           PUSH_CHOICE(run_back, pos);
         }
-        pc = loop + 1;
+        pc = loop + UNITS_LOOP_SET;
         DISPATCH();
       }
     }
@@ -1795,7 +1818,7 @@ memo_visit:
     }
   }
   {
-    uint32_t m = prog->memo_of_pc[pc - insns];
+    uint32_t m = visit_memo;
     memo_countdown = 1;
     if (m == INK_NO_MEMO) {
       DISPATCH();

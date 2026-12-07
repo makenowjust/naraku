@@ -146,9 +146,14 @@ module Naraku
     def program_args(lowered)
       insns = lowered.insns.flat_map { |op, a, b, c| [OPCODES.fetch(op), a, b, c] }
       [insns, lowered.strs, lowered.fold_strs, lowered.folds, lowered.sets.map(&:flatten), lowered.group_lists,
-       lowered.repeats.flatten, lowered.num_atomics, lowered.num_looks, lowered.num_shortest_matches,
+       repeats_args(lowered), lowered.num_atomics, lowered.num_looks, lowered.num_shortest_matches,
        lowered.num_captures, memo_args(lowered), lowered.prefilter, lowered.nfa && nfa_args(lowered.nfa)]
     end
+
+    # The repetitions of the program lowered `lowered` as
+    # `Naraku::Program.new` takes them: the bounds, whether the iterations
+    # are checked for emptiness, and the exit of each in a row.
+    def repeats_args(lowered) = lowered.repeats.zip(lowered.repeat_exits).flat_map { |repeat, exit| [*repeat, exit] }
 
     # The memo locations of the program lowered `lowered` as
     # `Naraku::Program.new` takes them: `[locations, deps, linear, backward,
