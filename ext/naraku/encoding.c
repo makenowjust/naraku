@@ -304,10 +304,10 @@ static VALUE c_encoding_fold(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VA
 }
 
 typedef size_t
-unfold_t(const nk_encoding_t*, nk_charset_mode_t, nk_case_fold_t, const uint32_t*, size_t, nk_unfold_item_t*, size_t);
+unfold_t(const nk_encoding_t*, nk_charset_mode_t, nk_case_fold_t, const uint32_t*, size_t, nk_unfold_item_t*);
 
-// `nk_encoding_unfold` or `nk_encoding_unfold_exact`: `[total, items]`.
-static VALUE unfold(unfold_t* function, VALUE enc, VALUE m, VALUE case_fold, VALUE codes, VALUE cap) {
+// `nk_encoding_unfold` or `nk_encoding_unfold_exact`: the items.
+static VALUE unfold(unfold_t* function, VALUE enc, VALUE m, VALUE case_fold, VALUE codes) {
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
   nk_charset_mode_t mode = naraku_c_charset_mode(m);
   nk_case_fold_t fold = naraku_c_case_fold_get(case_fold);
@@ -320,16 +320,8 @@ static VALUE unfold(unfold_t* function, VALUE enc, VALUE m, VALUE case_fold, VAL
   for (long i = 0; i < len; i++) {
     folded[i] = NUM2UINT(rb_ary_entry(codes, i));
   }
-  size_t capacity = NUM2SIZET(cap);
-
-  // The items of any charset fit in NK_MAX_UNFOLD_ITEMS, so a larger capacity
-  // writes the same items.
   nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
-  if (capacity > NK_MAX_UNFOLD_ITEMS) {
-    capacity = NK_MAX_UNFOLD_ITEMS;
-  }
-  size_t total = function(encoding, mode, fold, folded, (size_t)len, items, capacity);
-  size_t written = total < capacity ? total : capacity;
+  size_t written = function(encoding, mode, fold, folded, (size_t)len, items);
   VALUE ary = rb_ary_new_capa((long)written);
   for (size_t i = 0; i < written; i++) {
     VALUE h = rb_hash_new();
@@ -337,15 +329,15 @@ static VALUE unfold(unfold_t* function, VALUE enc, VALUE m, VALUE case_fold, VAL
     SET(h, "code", UINT2NUM(items[i].code));
     rb_ary_push(ary, h);
   }
-  return rb_ary_new_from_args(2, SIZET2NUM(total), ary);
+  return ary;
 }
 
-static VALUE c_encoding_unfold(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VALUE codes, VALUE cap) {
-  return unfold(nk_encoding_unfold, enc, m, case_fold, codes, cap);
+static VALUE c_encoding_unfold(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VALUE codes) {
+  return unfold(nk_encoding_unfold, enc, m, case_fold, codes);
 }
 
-static VALUE c_encoding_unfold_exact(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VALUE codes, VALUE cap) {
-  return unfold(nk_encoding_unfold_exact, enc, m, case_fold, codes, cap);
+static VALUE c_encoding_unfold_exact(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VALUE codes) {
+  return unfold(nk_encoding_unfold_exact, enc, m, case_fold, codes);
 }
 
 static VALUE c_encoding_fold_classes(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VALUE cap) {
@@ -794,8 +786,8 @@ void Init_naraku_encoding(void) {
   rb_define_module_function(mC, "encoding_char_name_lookup", c_encoding_char_name_lookup, 3);
   rb_define_module_function(mC, "case_fold_valid", c_case_fold_valid, 1);
   rb_define_module_function(mC, "encoding_fold", c_encoding_fold, 4);
-  rb_define_module_function(mC, "encoding_unfold", c_encoding_unfold, 5);
-  rb_define_module_function(mC, "encoding_unfold_exact", c_encoding_unfold_exact, 5);
+  rb_define_module_function(mC, "encoding_unfold", c_encoding_unfold, 4);
+  rb_define_module_function(mC, "encoding_unfold_exact", c_encoding_unfold_exact, 4);
   rb_define_module_function(mC, "encoding_fold_classes", c_encoding_fold_classes, 4);
   rb_define_module_function(mC, "encoding_case_map", c_encoding_case_map, 7);
   rb_define_module_function(mC, "encoding_case_map_bound", c_encoding_case_map_bound, 3);

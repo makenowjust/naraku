@@ -733,8 +733,9 @@ typedef struct {
  * `codes[0..len)`. `len` is 1..`NK_MAX_FOLD_LEN`, and the codes must be folded
  * ones.
  *
- * Writes at most `cap` items to `out_items`, and returns the total number of
- * the items (which may be larger than `cap`), or 0 for an invalid `case_fold`.
+ * Writes the items to `out_items` (`NK_MAX_UNFOLD_ITEMS` items, which no
+ * charset exceeds) and returns the number of the written items, or 0 for an
+ * invalid `case_fold`.
  */
 NARAKU_EXPORTED_FUNCTION
 size_t nk_encoding_unfold(
@@ -743,8 +744,7 @@ size_t nk_encoding_unfold(
   nk_case_fold_t case_fold,
   const uint32_t* codes,
   size_t len,
-  nk_unfold_item_t* out_items,
-  size_t cap
+  nk_unfold_item_t* out_items
 );
 
 /**
@@ -759,8 +759,7 @@ size_t nk_encoding_unfold_exact(
   nk_case_fold_t case_fold,
   const uint32_t* codes,
   size_t len,
-  nk_unfold_item_t* out_items,
-  size_t cap
+  nk_unfold_item_t* out_items
 );
 
 /**

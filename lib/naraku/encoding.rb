@@ -816,12 +816,11 @@ module Naraku
     def unfold(codes, case_fold: CaseFold::DEFAULT, mode: :compat, exact: false)
       case_fold = case_fold.to_ext
       mode = charset_mode(mode)
-      # The items of any charset fit in `MAX_UNFOLD_ITEMS`.
-      _, items = if exact
-                   C.encoding_unfold_exact(@c_encoding, mode, case_fold, codes, C::MAX_UNFOLD_ITEMS)
-                 else
-                   C.encoding_unfold(@c_encoding, mode, case_fold, codes, C::MAX_UNFOLD_ITEMS)
-                 end
+      items = if exact
+                C.encoding_unfold_exact(@c_encoding, mode, case_fold, codes)
+              else
+                C.encoding_unfold(@c_encoding, mode, case_fold, codes)
+              end
       items.map { UnfoldItem.new(folded_len: it[:folded_len], code: it[:code]) }
     end
 

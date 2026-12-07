@@ -646,12 +646,8 @@ static const fold_class_t* find_class(const fold_collect_t* c, const uint32_t* f
   return NULL;
 }
 
-// The items of `nk_encoding_unfold` (or `_exact`) into `items` (UNFOLD_CAP
-// items), and their total number. The call is also made with the capacity of
-// `NK_MAX_UNFOLD_ITEMS` and of one item, each into an allocation of its exact
-// size, which must give the same items as far as they fit.
-#define UNFOLD_CAP 64
-
+// The items of `nk_encoding_unfold` (or `_exact`) into `items`
+// (`NK_MAX_UNFOLD_ITEMS` items), and their number, which is at most that.
 static size_t unfold_items(
   const charset_unit_t* unit,
   nk_case_fold_t case_fold,
@@ -661,29 +657,10 @@ static size_t unfold_items(
   nk_unfold_item_t* items
 ) {
   const nk_encoding_t* enc = unit->encoding;
-  size_t (*fn)(
-    const nk_encoding_t*,
-    nk_charset_mode_t,
-    nk_case_fold_t,
-    const uint32_t*,
-    size_t,
-    nk_unfold_item_t*,
-    size_t
-  ) = exact ? nk_encoding_unfold_exact : nk_encoding_unfold;
-  size_t count = fn(enc, unit->mode, case_fold, codes, len, items, UNFOLD_CAP);
-  CHECK(count <= UNFOLD_CAP, "%s: unfold of %X: %zu items", unit->name, codes[0], count);
-  const size_t caps[] = {NK_MAX_UNFOLD_ITEMS, 1};
-  for (size_t c = 0; c < sizeof(caps) / sizeof(caps[0]); c++) {
-    nk_unfold_item_t* few = test_xmalloc(caps[c] * sizeof(nk_unfold_item_t));
-    size_t few_count = fn(enc, unit->mode, case_fold, codes, len, few, caps[c]);
-    bool same = few_count == count;
-    for (size_t i = 0; same && i < count && i < caps[c]; i++) {
-      same = few[i].code == items[i].code && few[i].folded_len == items[i].folded_len;
-    }
-    CHECK(same, "%s: unfold of %X with the capacity %zu", unit->name, codes[0], caps[c]);
-    free(few);
-  }
-  return count < UNFOLD_CAP ? count : UNFOLD_CAP;
+  size_t count = exact ? nk_encoding_unfold_exact(enc, unit->mode, case_fold, codes, len, items)
+                       : nk_encoding_unfold(enc, unit->mode, case_fold, codes, len, items);
+  CHECK(count <= NK_MAX_UNFOLD_ITEMS, "%s: unfold of %X: %zu items", unit->name, codes[0], count);
+  return count < NK_MAX_UNFOLD_ITEMS ? count : NK_MAX_UNFOLD_ITEMS;
 }
 
 bool test_check_fold_code(const charset_unit_t* unit, nk_case_fold_t case_fold, uint32_t code) {
@@ -726,11 +703,11 @@ bool test_check_fold_code(const charset_unit_t* unit, nk_case_fold_t case_fold, 
   // `unfold` of the folded codes has the code (when it changes), and each of
   // its items is a valid code other than the first folded code, which folds
   // to the prefix of the folded codes of its length.
-  nk_unfold_item_t items[UNFOLD_CAP];
+  nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
   size_t item_n = changed ? unfold_items(unit, case_fold, out, n, false, items)
-                          : nk_encoding_unfold(enc, m, case_fold, out, n, items, UNFOLD_CAP);
-  if (item_n > UNFOLD_CAP) {
-    item_n = UNFOLD_CAP;
+                          : nk_encoding_unfold(enc, m, case_fold, out, n, items);
+  if (item_n > NK_MAX_UNFOLD_ITEMS) {
+    item_n = NK_MAX_UNFOLD_ITEMS;
   }
   bool found = !changed;
   for (size_t k = 0; k < item_n; k++) {
@@ -852,7 +829,7 @@ static void check_case_fold(const charset_unit_t* unit, nk_case_fold_t case_fold
   // prefix, and `unfold_exact` is the items of the whole sequence.
   for (size_t i = 0; i < c.class_count; i++) {
     const fold_class_t* k = &c.classes[i];
-    nk_unfold_item_t items[UNFOLD_CAP];
+    nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
     size_t item_n = unfold_items(unit, case_fold, k->folded, k->folded_len, false, items);
     // The number of the items is within the bound of every charset.
     CHECK(
@@ -865,7 +842,7 @@ static void check_case_fold(const charset_unit_t* unit, nk_case_fold_t case_fold
       item_n
     );
     for (size_t len = 1; len <= k->folded_len; len++) {
-      uint32_t got[UNFOLD_CAP];
+      uint32_t got[NK_MAX_UNFOLD_ITEMS];
       size_t got_n = 0;
       for (size_t j = 0; j < item_n; j++) {
         if (items[j].folded_len == len) {
@@ -886,7 +863,7 @@ static void check_case_fold(const charset_unit_t* unit, nk_case_fold_t case_fold
         len
       );
     }
-    nk_unfold_item_t exact[UNFOLD_CAP];
+    nk_unfold_item_t exact[NK_MAX_UNFOLD_ITEMS];
     size_t exact_n = unfold_items(unit, case_fold, k->folded, k->folded_len, true, exact);
     size_t expected_exact = 0;
     bool exact_ok = true;
@@ -941,14 +918,14 @@ static void test_fold(const void* arg) {
       case_fold_id(case_fold)
     );
     CHECK_EQ(
-      nk_encoding_unfold(enc, unit->mode, case_fold, &a, 1, items, NK_MAX_UNFOLD_ITEMS),
+      nk_encoding_unfold(enc, unit->mode, case_fold, &a, 1, items),
       0,
       "%s: unfold with case_fold %u",
       unit->name,
       case_fold_id(case_fold)
     );
     CHECK_EQ(
-      nk_encoding_unfold_exact(enc, unit->mode, case_fold, &a, 1, items, NK_MAX_UNFOLD_ITEMS),
+      nk_encoding_unfold_exact(enc, unit->mode, case_fold, &a, 1, items),
       0,
       "%s: unfold_exact with case_fold %u",
       unit->name,
@@ -1401,9 +1378,8 @@ static bool check_expanded_unfold(
     }
   }
   nk_unfold_item_t actual[NK_MAX_UNFOLD_ITEMS];
-  size_t n =
-    exact ? nk_encoding_unfold_exact(unit->encoding, unit->mode, case_fold, codes, len, actual, NK_MAX_UNFOLD_ITEMS)
-          : nk_encoding_unfold(unit->encoding, unit->mode, case_fold, codes, len, actual, NK_MAX_UNFOLD_ITEMS);
+  size_t n = exact ? nk_encoding_unfold_exact(unit->encoding, unit->mode, case_fold, codes, len, actual)
+                   : nk_encoding_unfold(unit->encoding, unit->mode, case_fold, codes, len, actual);
   bool same = n == count;
   for (size_t i = 0; same && i < n; i++) {
     same = actual[i].code == expected[i].code && actual[i].folded_len == expected[i].folded_len;

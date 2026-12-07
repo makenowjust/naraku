@@ -38,7 +38,7 @@ class CTest < Minitest::Test
   MODE_CALLS = {
     encoding_prop_kind: [0], encoding_has: [0x61, 0], encoding_starts_constant: [0x41, C::UNICODE_VERSION],
     encoding_string_prop_kind: [0], encoding_char_name_lookup: ['DIGIT ZERO'], encoding_fold: [CASE_FOLD, 0x41],
-    encoding_unfold: [CASE_FOLD, [0x61], 1], encoding_unfold_exact: [CASE_FOLD, [0x61], 1],
+    encoding_unfold: [CASE_FOLD, [0x61]], encoding_unfold_exact: [CASE_FOLD, [0x61]],
     encoding_fold_classes: [CASE_FOLD, 0], encoding_case_map: [C::CASE_MAP_UPCASE, C::CASE_MAP_LOCALE_NONE, nil, 'a', 8],
     encoding_case_map_code: [C::CASE_MAP_UPCASE, C::CASE_MAP_LOCALE_NONE, 0x61],
     encoding_normalize: [C::NORMALIZATION_NFC, 'a', 8], encoding_is_normalized: [C::NORMALIZATION_NFC, 'a'],
@@ -320,8 +320,8 @@ class CTest < Minitest::Test
     [{ kind: 2, locale: 0 }, { kind: 0, locale: 4 }, { kind: -1, locale: -1 }].each do |case_fold|
       refute C.case_fold_valid(case_fold)
       assert_empty C.encoding_fold(UTF_8, C::CHARSET_COMPAT, case_fold, 0x41)
-      assert_equal [0, []], C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, case_fold, [0x61], 18)
-      assert_equal [0, []], C.encoding_unfold_exact(UTF_8, C::CHARSET_COMPAT, case_fold, [0x61], 18)
+      assert_empty C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, case_fold, [0x61])
+      assert_empty C.encoding_unfold_exact(UTF_8, C::CHARSET_COMPAT, case_fold, [0x61])
       assert_equal [0, []], C.encoding_fold_classes(UTF_8, C::CHARSET_COMPAT, case_fold, 100)
       assert_equal C::ERR_INVALID_CASE_FOLD, C.parser_init('a', UTF_8, OPTIONS.merge(case_fold:), C::Parser.allocate)
     end
@@ -335,24 +335,17 @@ class CTest < Minitest::Test
   end
 
   def test_unfold
-    total, items = C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, [0x73, 0x73], C::MAX_UNFOLD_ITEMS)
-    assert_equal 5, total
+    items = C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, [0x73, 0x73])
+    assert_equal 5, items.size
     assert_includes items, { folded_len: 2, code: 0xDF }
-    assert_equal [5, items.first(2)], C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, [0x73, 0x73], 2)
-    assert_equal [5, []], C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, [0x73, 0x73], 0)
-    # A capacity larger than the items of any charset, also one that is not a size.
-    [C::MAX_UNFOLD_ITEMS + 1, 1 << 62, -1].each do |cap|
-      assert_equal [total, items], C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, [0x73, 0x73], cap), cap.to_s
-    end
-    exact = C.encoding_unfold_exact(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, [0x73, 0x73], C::MAX_UNFOLD_ITEMS)
-    assert_equal [items.count { it[:folded_len] == 2 }, items.select { it[:folded_len] == 2 }], exact
+    exact = C.encoding_unfold_exact(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, [0x73, 0x73])
+    assert_equal(items.select { it[:folded_len] == 2 }, exact)
     [[], [0x61] * (C::MAX_FOLD_LEN + 1)].each do |codes|
-      assert_raises(ArgumentError) { C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, codes, 18) }
-      assert_raises(ArgumentError) { C.encoding_unfold_exact(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, codes, 18) }
+      assert_raises(ArgumentError) { C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, codes) }
+      assert_raises(ArgumentError) { C.encoding_unfold_exact(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, codes) }
     end
-    assert_raises(TypeError) { C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, 0x61, 18) }
-    assert_raises(TypeError) { C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, ['a'], 18) }
-    assert_raises(TypeError) { C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, [0x61], nil) }
+    assert_raises(TypeError) { C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, 0x61) }
+    assert_raises(TypeError) { C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, ['a']) }
   end
 
   def test_fold_classes
