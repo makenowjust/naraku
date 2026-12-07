@@ -1,8 +1,3 @@
-/**
- * The program of the sources of one encoding, linked with the common sources
- * and those of the encoding alone.
- */
-
 #include <naraku.h>
 
 #include <stdio.h>

@@ -13,17 +13,12 @@ module Unicode
       @mapper = CASE_MAP_INSTANCE
     end
 
-    # ===============================================================
-    # 1. Tests for `#fold`
-    # ===============================================================
-
     def test_fold_basic
       assert_equal 'abc', @mapper.fold('ABC')
       assert_equal 'abc', @mapper.fold('abc')
     end
 
     def test_fold_full_vs_simple
-      # ß (U+00DF)
       assert_equal 'ss', @mapper.fold("\u00DF", mode: :full)
       assert_equal "\u00DF", @mapper.fold("\u00DF", mode: :simple)
     end
@@ -31,8 +26,8 @@ module Unicode
     def test_fold_turkic
       assert_equal 'i', @mapper.fold('I')
 
-      assert_equal "\u0131", @mapper.fold('I', language: :turkic) # ı (without dot)
-      assert_equal 'i', @mapper.fold("\u0130", language: :turkic) # i (with dot)
+      assert_equal "\u0131", @mapper.fold('I', language: :turkic)
+      assert_equal 'i', @mapper.fold("\u0130", language: :turkic)
     end
 
     def test_fold_invalid_args
@@ -44,10 +39,6 @@ module Unicode
       assert_equal [0x0061, 0x0062], @mapper.fold([0x0041, 0x0042])
     end
 
-    # ===============================================================
-    # 2. Tests for `#case_map` (basic usage)
-    # ===============================================================
-
     def test_case_map_basic
       assert_equal 'abc', @mapper.case_map(:lower, 'ABC')
       assert_equal 'ABC', @mapper.case_map(:upper, 'abc')
@@ -57,9 +48,7 @@ module Unicode
     def test_case_map_swap
       assert_equal 'aBc', @mapper.case_map(:swap, 'AbC')
 
-      # ǲ (U+01F2) -> dZ
       assert_equal 'dZ', @mapper.case_map(:swap, "\u01F2")
-      # ǅ (U+01C5) -> dŽ
       assert_equal "d\u017D", @mapper.case_map(:swap, "\u01C5")
     end
 
@@ -68,12 +57,7 @@ module Unicode
       assert_raises(ArgumentError) { @mapper.case_map(:lower, 'A', language: :invalid) }
     end
 
-    # ===============================================================
-    # 3. Context dependent mappings (final sigma)
-    # ===============================================================
-
     def test_case_map_final_sigma
-      # "ΟΣΟΣ" (U+039F U+03A3 U+039F U+03A3) -> "οσος" (U+03BF U+03C3 U+03BF U+03C2)
       input = "\u039F\u03A3\u039F\u03A3"
       expected = "\u03BF\u03C3\u03BF\u03C2"
       assert_equal expected, @mapper.case_map(:lower, input, context: true)
@@ -84,43 +68,27 @@ module Unicode
       assert_equal expected_with_quote, @mapper.case_map(:lower, input_with_quote, context: true)
     end
 
-    # ===============================================================
-    # 4. Locale dependent mappings (Turkic languages)
-    # ===============================================================
-
     def test_case_map_turkic_lower
-      # I (U+0049) -> ı (U+0131)
       assert_equal "\u0131", @mapper.case_map(:lower, 'I', language: :turkic)
 
-      # İ (U+0130) -> i (U+0069)
       assert_equal 'i', @mapper.case_map(:lower, "\u0130", language: :turkic)
 
-      # I + dot (U+0049 U+0307) -> i (U+0069)
       assert_equal 'i', @mapper.case_map(:lower, "I\u0307", language: :turkic)
     end
 
     def test_case_map_turkic_upper
-      # i (U+0069) -> İ (U+0130)
       assert_equal "\u0130", @mapper.case_map(:upper, 'i', language: :turkic)
 
-      # ı (U+0131) -> I (U+0049)
       assert_equal 'I', @mapper.case_map(:upper, "\u0131", language: :turkic)
     end
 
-    # ===============================================================
-    # 5. Locale dependent mappings (Lithuanian)
-    # ===============================================================
-
     def test_case_map_lithuanian_lower
-      # I + acute (U+0049 U+0301) -> i + dot + acute (U+0069 U+0307 U+0301)
       assert_equal "i\u0307\u0301", @mapper.case_map(:lower, "I\u0301", language: :lithuanian)
 
-      # Ì (U+00CC) -> i + dot + grave (U+0069 U+0307 U+0300)
       assert_equal "i\u0307\u0300", @mapper.case_map(:lower, "\u00CC", language: :lithuanian)
     end
 
     def test_case_map_lithuanian_upper
-      # i + dot + acute (U+0069 U+0307 U+0301) -> I + acute (U+0049 U+0301)
       # Uppercasing for Lithuanian removes U+0307.
       assert_equal "I\u0301", @mapper.case_map(:upper, "i\u0307\u0301", language: :lithuanian)
     end

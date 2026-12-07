@@ -21,9 +21,6 @@
  *   `=>`, a named result (`read=1`).
  *
  * The positional results are compared as a whole; `*` skips them.
- *
- * With `--emit`, the runner prints every claim, one combination per line, with
- * the results that Naraku gives, to compare with another implementation.
  */
 
 #ifndef NARAKU_TEST_CASE_FILE_H
@@ -35,7 +32,6 @@
 
 #include <naraku/encoding.h>
 
-/** The type of a result, for comparing it with the expected token. */
 typedef enum {
   CASE_RESULT_CODE,
   CASE_RESULT_BYTES,
@@ -50,12 +46,12 @@ typedef enum {
 typedef struct {
   const char* key;  // NULL for a result without a name
   case_result_type_t type;
-  char* value;  // canonical form
+  char* value;
 } case_result_t;
 
-/** A claim with single values (one combination of the lists), for an operation. */
+/** One combination of the lists of a claim. */
 typedef struct {
-  const char* where;  // "file:line"
+  const char* where;
   const char* op;
   size_t arg_count;
   const char* args[CASE_MAX_ARGS];
@@ -72,7 +68,6 @@ typedef struct {
   const char* default_keys[CASE_MAX_OPTIONS];
   char default_values[CASE_MAX_OPTIONS][32];
 
-  // Freed after the claim.
   void* allocations[16];
   size_t allocation_count;
 } case_call_t;
@@ -84,11 +79,10 @@ typedef struct {
   size_t min_args;
   size_t max_args;
   case_op_fn_t fn;
-  /** The option keys accepted, separated by spaces. */
+  /** Separated by spaces. */
   const char* options;
 } case_op_t;
 
-/** The operations of the encodings (case_ops_encoding.c). */
 extern const case_op_t case_encoding_ops[];
 extern const size_t case_encoding_op_count;
 
@@ -96,7 +90,7 @@ extern const size_t case_encoding_op_count;
 // For the operations
 // ---------------------------------------------------------------------------
 
-/** Reports a mistake in the file (not a failure of Naraku) and marks the claim failed. */
+/** A mistake in the file, not a failure of Naraku. */
 void case_bad_input(case_call_t* call, const char* fmt, ...)
 #if defined(__GNUC__) || defined(__clang__)
   __attribute__((format(printf, 2, 3)))
@@ -105,10 +99,9 @@ void case_bad_input(case_call_t* call, const char* fmt, ...)
 
 const char* case_option(const case_call_t* call, const char* key, const char* fallback);
 
-/** The encoding named by `name` (a name of `test_encodings`, or `linear-test`). */
 const nk_encoding_t* case_encoding(case_call_t* call, const char* name);
 
-/** The scheme of the encoding named by `name`, or the scheme `scheme:NAME`. */
+/** `name` is an encoding or `scheme:NAME`. */
 bool case_scheme_of(case_call_t* call, const char* name, nk_scheme_t* out);
 
 bool case_scheme(case_call_t* call, const char* name, nk_scheme_t* out);
@@ -119,10 +112,9 @@ bool case_int(case_call_t* call, const char* token, uint64_t* out);
 
 bool case_bool(case_call_t* call, const char* token, bool* out);
 
-/** Codes joined with `+` (`-` for none), at most `cap`. */
 bool case_codes(case_call_t* call, const char* token, uint32_t* out, size_t cap, size_t* out_len);
 
-/** Bytes in an allocation of their exact size, freed after the claim. */
+/** Freed after the claim. */
 uint8_t* case_bytes(case_call_t* call, const char* token, size_t* out_len);
 
 void case_result_code(case_call_t* call, const char* key, uint32_t code);
@@ -130,10 +122,8 @@ void case_result_bytes(case_call_t* call, const char* key, const uint8_t* p, siz
 void case_result_int(case_call_t* call, const char* key, uint64_t n);
 void case_result_word(case_call_t* call, const char* key, const char* word);
 void case_result_bool(case_call_t* call, const char* key, bool b);
-/** No value (`-`) as the positional result. */
 void case_result_none(case_call_t* call);
 
-/** The value expected of the named result `key` when the file does not name it. */
 void case_expect_by_default(case_call_t* call, const char* key, const char* value);
 
 // ---------------------------------------------------------------------------
@@ -142,7 +132,6 @@ void case_expect_by_default(case_call_t* call, const char* key, const char* valu
 
 void case_set_directory(const char* dir);
 
-/** Prints the claims with the results of Naraku instead of checking them. */
 void case_set_emit(bool emit);
 
 void case_counts(size_t* claims, size_t* checks);

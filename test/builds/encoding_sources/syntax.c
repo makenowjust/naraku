@@ -1,8 +1,3 @@
-/**
- * The program of the sources of the parser, linked with the common sources and
- * those of UTF-8 alone.
- */
-
 #include <naraku.h>
 
 #include <stdio.h>

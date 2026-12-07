@@ -1,9 +1,5 @@
 /**
- * The lookup of the names of the characters against the table it uses: a name
- * is found exactly when its key by UAX44-LM2 is the key of a name, checked by a
- * binary search in the sorted keys rather than the hash of the lookup. A
- * character of a mapped charset gets the first of its codes in the order of
- * the encoder.
+ * The lookup of the names, checked by a binary search in the sorted keys rather than the hash of the lookup.
  */
 
 #include "test_support.h"
@@ -24,7 +20,6 @@
 //
 // ============================================================================
 
-// Writes the name of `record` into `out` and returns its length.
 static size_t record_name(uint32_t record, char* out) {
   const uint8_t* phrase = CHAR_NAME_PHRASES + CHAR_NAME_RECORD_BLOCKS[record / CHAR_NAME_RECORD_BLOCK];
   for (uint32_t i = record % CHAR_NAME_RECORD_BLOCK; i > 0; i--) {
@@ -59,9 +54,7 @@ static bool is_white_space(char c) {
   return c == ' ' || (c >= '\t' && c <= '\r');
 }
 
-// The key of a name by UAX44-LM2: remove the medial hyphens (as written),
-// except the hyphen of U+1180, then white space and `_`, then lowercase.
-// Returns false for a name with another character.
+// The key of a name by UAX44-LM2, or false for a name with another character.
 static bool reference_key(const char* name, size_t n, bool keep_medial_hyphens, char* out, size_t* out_len) {
   char without_hyphens[NAME_MAX * 4];
   size_t hyphen_at[NAME_MAX * 4];
@@ -161,7 +154,7 @@ static bool exact_target(const char* name, nk_char_name_t* out) {
          NK_SUCCESS;
 }
 
-// Whether two results are the same codes (the codes after the number are not set).
+// The codes after the count are not set.
 static bool same_codes(const nk_char_name_t* a, const nk_char_name_t* b) {
   return a->kind == b->kind && a->string[0] == b->string[0] && a->string[0] <= NK_MAX_CHAR_NAME_CODES &&
          memcmp(a->string + 1, b->string + 1, a->string[0] * sizeof(uint32_t)) == 0;
@@ -232,8 +225,6 @@ static void free_keys(key_table_t* table) {
 //
 // ============================================================================
 
-// Looks up `name[0..n)` (in its own allocation of its exact size) and checks
-// the answer against the sorted keys.
 static void check_against_keys(const key_table_t* table, const char* name, size_t n) {
   char* exact = test_xmalloc(n + 1);
   memcpy(exact, name, n);
@@ -288,7 +279,6 @@ void test_check_char_name(const char* name, size_t n) {
   check_against_keys(&table, name, n);
 }
 
-// The name with each space replaced by `space` (a byte or "" for none).
 static size_t replace_spaces(const char* name, const char* space, char* out) {
   size_t len = 0;
   for (const char* p = name; *p != '\0'; p++) {
@@ -313,7 +303,6 @@ static void test_loose_names(const void* arg) {
   for (uint32_t r = 0; r < CHAR_NAME_RECORD_COUNT; r++) {
     size_t n = record_name(r, name);
     check_against_keys(&table, name, n);
-    // In lowercase, with other spaces, and with white space around it.
     for (size_t i = 0; i < n; i++) {
       buf[i] = (char)(name[i] >= 'A' && name[i] <= 'Z' ? name[i] + ('a' - 'A') : name[i]);
     }
@@ -321,7 +310,6 @@ static void test_loose_names(const void* arg) {
     check_against_keys(&table, buf, replace_spaces(name, SPACES[r % 6], buf));
     int len = snprintf(buf, sizeof(buf), " \t%s\r\n", name);
     check_against_keys(&table, buf, (size_t)len);
-    // A space for each medial hyphen, and without each hyphen that is not.
     memcpy(buf, name, n + 1);
     bool changed = false;
     for (size_t i = 1; i + 1 < n; i++) {
@@ -339,7 +327,6 @@ static void test_loose_names(const void* arg) {
         memcpy(buf, name, i);
         memcpy(buf + i, name + i + 1, n - i);
         check_against_keys(&table, buf, n - 1);
-        // The name without the hyphen is another name or none.
         nk_char_name_t got;
         nk_char_name_t target;
         if (exact_target(buf, &got) && exact_target(name, &target)) {
@@ -374,14 +361,12 @@ static void test_changed_names(const void* arg) {
       memcpy(buf + k + 1, name + k, n - k);
       check_against_keys(&table, buf, n + 1);
     }
-    // A byte out of ASCII and a byte of punctuation in the name.
     memcpy(buf, name, n);
     buf[n / 2] = (char)0xC3;
     check_against_keys(&table, buf, n);
     buf[n / 2] = '.';
     check_against_keys(&table, buf, n);
   }
-  // The names derived by rule, with a character changed.
   for (size_t i = 0; i < table.count; i += step * 7) {
     const char* key = table.entries[i].key;
     size_t n = strlen(key);
@@ -395,7 +380,6 @@ static void test_changed_names(const void* arg) {
     check_against_keys(&table, buf, n + 1);
     check_against_keys(&table, key, n - 1);
   }
-  // Long names, and white space alone.
   char longest[NAME_MAX * 2];
   memset(longest, 'a', sizeof(longest));
   check_against_keys(&table, longest, sizeof(longest));
@@ -446,7 +430,7 @@ static uint32_t slot_of(const ink_charset_t* cs, uint32_t code) {
   return UINT32_MAX;
 }
 
-// Whether `a` comes before `b` (or is `b`) in the order of the encoder.
+// `a` is `b` or comes before it in the order of the encoder.
 static bool not_after(const ink_charset_t* cs, uint32_t a, uint32_t b) {
   uint32_t ra = slot_of(cs, a) + 1;
   uint32_t rb = slot_of(cs, b) + 1;
@@ -476,8 +460,6 @@ static void check_code(const charset_unit_t* unit, const ink_charset_t* cs, uint
 static void test_mapped_codes(const void* arg) {
   const charset_unit_t* unit = arg;
   const ink_charset_t* cs = unit->encoding->consistent_charset;
-  // A sample of the codes (each code with --full): a code out of the reverse
-  // table is searched in the whole table.
   size_t step = test_by_depth(13, 1, 1);
   size_t n = 0;
   for (size_t i = 0; i < cs->mapping_row_count; i++) {
@@ -491,7 +473,6 @@ static void test_mapped_codes(const void* arg) {
   for (size_t i = 0; i < cs->mapping_exception_count; i++) {
     check_code(unit, cs, cs->mapping_exceptions[i].code);
   }
-  // The reverse table gives the same codes.
   for (size_t i = 0; i < cs->reverse_mapping_count; i++) {
     uint32_t u = cs->reverse_mappings[i].unicode;
     if (i == 0 || cs->reverse_mappings[i - 1].unicode != u) {

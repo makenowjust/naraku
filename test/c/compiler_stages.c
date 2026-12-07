@@ -1,9 +1,3 @@
-/**
- * The arenas of the stages of the compiler translated to C: a stage runs in
- * arenas of its own, its result is copied into new arenas, the same object
- * once, and the arenas of a compilation have the limit of the compiler in all.
- */
-
 #include "test_support.h"
 
 #include <naraku/error.h>
@@ -11,9 +5,6 @@
 
 #include <string.h>
 
-// The copies of the objects of a stage: each copied once, whatever times it is
-// copied, with its bytes, through the growth of the table of the copies; and
-// the objects of the caller freed after the stage, but the copies.
 static void test_copies(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
@@ -63,7 +54,6 @@ static void test_copies(const void* arg) {
   ink_compiler_free(&compiler);
 }
 
-// A stage that fails gives back the arena of its caller, whose objects stay.
 static void test_failed_stage(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
@@ -85,9 +75,6 @@ static void test_failed_stage(const void* arg) {
   ink_compiler_free(&compiler);
 }
 
-// The arenas of the caller, of the stage and of the copies have the limit of
-// the compiler in all, and the arena of the result has all of it after the
-// stage.
 static void test_limit_of_the_arenas(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
@@ -113,9 +100,6 @@ static void test_limit_of_the_arenas(const void* arg) {
   ink_compiler_free(&compiler);
 }
 
-// Both arenas of the caller, of the stage and of the copies have the limit of
-// the compiler in all, as they grow in turn; the arena of the temporary
-// objects of one is the other.
 static void test_limit_of_the_pairs(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;

@@ -1,8 +1,3 @@
-/**
- * The program of the sources for prism's minimal build, linked with their
- * objects alone.
- */
-
 #include <naraku_prism.h>
 
 #include <stdio.h>
@@ -19,7 +14,6 @@ static void check(int ok, const char* what) {
 #define REFER(name) &nk_prism_encoding_##name,
 
 int main(void) {
-  // Every encoding of the minimal build is in the sources.
   static const nk_prism_encoding_t* const encodings[] = {NK_PRISM_MINIMAL_ENCODING_NAMES(REFER)};
   for (size_t i = 0; i < sizeof(encodings) / sizeof(encodings[0]); i++) {
     check(nk_prism_encoding_starts_constant(encodings[i], 'A', NK_UNICODE_VERSION), "`A` begins a constant name");
@@ -29,7 +23,6 @@ int main(void) {
   static const uint8_t sjis[] = {0x82, 0xA0};
   check(nk_scheme_length_inline(nk_prism_encoding_windows_31j.scheme, sjis, 2) == 2, "the width in Windows-31J");
 
-  // Constant names: Unicode by the version, the compat charsets by their sets.
   check(
     nk_prism_encoding_starts_constant(&nk_prism_encoding_utf_8, 0x1C89, NK_UNICODE_VERSION),
     "U+1C89 in the latest Unicode"
@@ -44,7 +37,6 @@ int main(void) {
     "0xC0 in ASCII-8BIT"
   );
 
-  // The parse of a regexp literal is in the minimal build too.
   static const uint8_t named[] = "(?<a>x)";
   nk_prism_regexp_result_t r =
     nk_prism_parse_regexp(named, named + 7, &nk_prism_encoding_utf_8, nk_parser_options_default(), NULL);

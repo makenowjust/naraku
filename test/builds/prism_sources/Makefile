@@ -1,9 +1,4 @@
-# The sources for prism link alone: a program that uses them is linked with the
-# objects of each list of the sources alone, so the link fails when a source of
-# the list refers to a symbol out of it.
-#
-#   make            link the programs
-#   make clean
+# The sources for prism link with the objects of each list of the sources alone.
 
 include ../../../config.mk
 include $(TOP)prism_sources.mk
@@ -11,8 +6,6 @@ include $(TOP)sources.mk
 
 OUT := $(TOP)build/builds/prism_sources
 
-# The objects are those of the library (build/static), which the Makefile of
-# the root makes when they are missing or old.
 library_objects = $(patsubst src/%.c,$(TOP)build/static/%.o,$(1))
 FULL_OBJECTS := $(call library_objects,$(NARAKU_PRISM_BUILD_SOURCES))
 MINIMAL_OBJECTS := $(call library_objects,$(NARAKU_PRISM_MINIMAL_BUILD_SOURCES))

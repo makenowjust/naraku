@@ -32,7 +32,6 @@ static bool get_mode(case_call_t* call, const char* key, nk_charset_mode_t* out)
   return false;
 }
 
-// One of the names, or a hexadecimal number for an invalid value.
 static bool
 get_case_fold_value(case_call_t* call, const char* option, const char* const* names, size_t name_count, uint32_t* out) {
   const char* text = case_option(call, option, names[0]);
@@ -96,7 +95,6 @@ static bool get_op(case_call_t* call, const char* text, nk_case_map_op_t* out) {
   return false;
 }
 
-// A word, or bytes with a quoted text for a name with spaces or `=`.
 static bool get_prop(case_call_t* call, const char* name, nk_char_prop_t* out) {
   size_t len = strlen(name);
   const uint8_t* p = (const uint8_t*)name;
@@ -167,7 +165,6 @@ static const char* error_name(nk_error_t err) {
     return;                                                        \
   }
 
-// The scheme of an encoding, or `scheme:NAME`.
 #define SCHEME(i)                                   \
   nk_scheme_t s;                                    \
   if (!case_scheme_of(call, call->args[(i)], &s)) { \
@@ -180,7 +177,6 @@ static const char* error_name(nk_error_t err) {
 //
 // ============================================================================
 
-// scheme_info SCHEME => MIN_LEN MAX_LEN SINGLE_BYTE_BELOW
 static void op_scheme_info(case_call_t* call) {
   nk_scheme_t s;
   if (!case_scheme(call, call->args[0], &s)) {
@@ -192,7 +188,6 @@ static void op_scheme_info(case_call_t* call) {
   case_result_code(call, NULL, info->single_byte_below);
 }
 
-// flag ENCODING NAME => BOOL
 static void op_flag(case_call_t* call) {
   SCHEME(0);
   static const struct {
@@ -219,7 +214,6 @@ static void op_flag(case_call_t* call) {
 
 static const char* const STATUS_NAMES[] = {"valid", "invalid", "incomplete"};
 
-// next_char ENCODING BYTES => STATUS LEN CODE MISSING
 static void op_next_char(case_call_t* call) {
   SCHEME(0);
   size_t n;
@@ -237,7 +231,6 @@ static void op_next_char(case_call_t* call) {
   case_result_int(call, NULL, r.missing);
 }
 
-// invalid_span ENCODING BYTES => N
 static void op_invalid_span(case_call_t* call) {
   SCHEME(0);
   size_t n;
@@ -249,8 +242,6 @@ static void op_invalid_span(case_call_t* call) {
   }
 }
 
-// segments ENCODING BYTES => HEAD ...: the heads of the characters by `count`
-// and `offset_of`.
 static void op_segments(case_call_t* call) {
   SCHEME(0);
   size_t n;
@@ -284,8 +275,6 @@ static void op_segments(case_call_t* call) {
   free(heads);
 }
 
-// char_head ENCODING BYTES [at=POS] => HEAD ... (of every position up to the
-// end, or of one)
 static void op_char_head(case_call_t* call) {
   SCHEME(0);
   size_t n;
@@ -306,7 +295,6 @@ static void op_char_head(case_call_t* call) {
   }
 }
 
-// scan ENCODING BYTES => KIND FIRST_INVALID
 static void op_scan(case_call_t* call) {
   SCHEME(0);
   size_t n;
@@ -322,7 +310,6 @@ static void op_scan(case_call_t* call) {
 
 static const char* const ENCODE_STATUS_NAMES[] = {"ok", "invalid_code", "out_of_range", "no_room"};
 
-// encode ENCODING CODE [cap=N] => STATUS BYTES
 static void op_encode(case_call_t* call) {
   SCHEME(0);
   uint32_t code;
@@ -346,7 +333,6 @@ static void op_encode(case_call_t* call) {
   free(buf);
 }
 
-// count ENCODING BYTES => N
 static void op_count(case_call_t* call) {
   SCHEME(0);
   size_t n;
@@ -356,7 +342,6 @@ static void op_count(case_call_t* call) {
   }
 }
 
-// offset_of ENCODING BYTES INDEX => OFFSET
 static void op_offset_of(case_call_t* call) {
   SCHEME(0);
   size_t n;
@@ -367,7 +352,6 @@ static void op_offset_of(case_call_t* call) {
   }
 }
 
-// single_byte_char / can_be_non_first_byte ENCODING BYTE => BOOL
 static void op_byte_predicate(case_call_t* call) {
   SCHEME(0);
   uint32_t b;
@@ -385,7 +369,6 @@ static void op_byte_predicate(case_call_t* call) {
 //
 // ============================================================================
 
-// has ENCODING CODE PROPERTY [mode=] => BOOL
 static void op_has(case_call_t* call) {
   ENC(0);
   uint32_t code;
@@ -396,7 +379,6 @@ static void op_has(case_call_t* call) {
   }
 }
 
-// has_same_as ENCODING OTHER CODE PROPERTY [mode=] => BOOL
 static void op_has_same_as(case_call_t* call) {
   ENC(0);
   const nk_encoding_t* other = case_encoding(call, call->args[1]);
@@ -415,8 +397,6 @@ static void op_has_same_as(case_call_t* call) {
   }
 }
 
-// prop_name_in_pattern ENCODING NAME [mode=] => ok | ERROR: the lookup of
-// `\p{NAME}` in a pattern, each byte of NAME a character.
 static void op_prop_name_in_pattern(case_call_t* call) {
   ENC(0);
   nk_charset_mode_t m;
@@ -431,7 +411,6 @@ static void op_prop_name_in_pattern(case_call_t* call) {
       return;
     }
   }
-  // The name in the scheme of the encoding.
   uint8_t bytes[128 * 4];
   size_t len = 0;
   for (size_t i = 0; i < name_len; i++) {
@@ -447,7 +426,6 @@ static void op_prop_name_in_pattern(case_call_t* call) {
   case_result_word(call, NULL, err == NK_SUCCESS ? "ok" : error_name(err));
 }
 
-// prop_kind ENCODING PROPERTY [mode=] => unsupported | static | derived
 static void op_prop_kind(case_call_t* call) {
   ENC(0);
   nk_char_prop_t char_prop;
@@ -459,7 +437,6 @@ static void op_prop_kind(case_call_t* call) {
   }
 }
 
-// prop_id NAME => N | invalid_char_prop_name
 static void op_prop_id(case_call_t* call) {
   size_t len = strlen(call->args[0]);
   const uint8_t* p = (const uint8_t*)call->args[0];
@@ -478,7 +455,6 @@ static void op_prop_id(case_call_t* call) {
   }
 }
 
-// same_prop NAME OTHER => BOOL
 static void op_same_prop(case_call_t* call) {
   nk_char_prop_t a;
   nk_char_prop_t b;
@@ -487,7 +463,6 @@ static void op_same_prop(case_call_t* call) {
   }
 }
 
-// The ranges of a property: static, or derived into a cache freed with them.
 typedef struct {
   nk_ranges_t ranges;
   nk_encoding_cache_t* cache;
@@ -518,7 +493,6 @@ static bool covers(const nk_ranges_t* r, uint32_t code) {
   return false;
 }
 
-// prop_covers ENCODING PROPERTY CODE [mode=] => BOOL
 static void op_prop_covers(case_call_t* call) {
   ENC(0);
   uint32_t code;
@@ -529,7 +503,6 @@ static void op_prop_covers(case_call_t* call) {
   }
 }
 
-// prop_range ENCODING PROPERTY FIRST LAST [mode=] => BOOL
 static void op_prop_range(case_call_t* call) {
   ENC(0);
   uint32_t lo;
@@ -545,7 +518,6 @@ static void op_prop_range(case_call_t* call) {
   }
 }
 
-// prop_first_range / prop_last_range ENCODING PROPERTY [mode=] => first=CODE last=CODE
 static void op_prop_end_range(case_call_t* call) {
   ENC(0);
   prop_ranges_t r;
@@ -561,7 +533,6 @@ static void op_prop_end_range(case_call_t* call) {
   }
 }
 
-// prop_ends_have ENCODING PROPERTY [mode=] => BOOL
 static void op_prop_ends_have(case_call_t* call) {
   ENC(0);
   nk_char_prop_t char_prop;
@@ -578,8 +549,6 @@ static void op_prop_ends_have(case_call_t* call) {
   }
 }
 
-// prop_size ENCODING PROPERTY [mode=] [minus=MODE] => N (without the codes of
-// the property in the mode `minus`)
 static void op_prop_size(case_call_t* call) {
   ENC(0);
   prop_ranges_t r;
@@ -611,7 +580,6 @@ static void op_prop_size(case_call_t* call) {
 //
 // ============================================================================
 
-// prop_name NAME => char | string | invalid_char_prop_name
 static void op_prop_name(case_call_t* call) {
   nk_prop_name_t prop;
   nk_error_t err = nk_prop_name_lookup((const uint8_t*)call->args[0], strlen(call->args[0]), &prop);
@@ -633,7 +601,6 @@ static bool get_string_prop(case_call_t* call, const char* name, nk_string_prop_
   return true;
 }
 
-// string_prop_id NAME => N
 static void op_string_prop_id(case_call_t* call) {
   nk_string_prop_t p;
   if (get_string_prop(call, call->args[0], &p)) {
@@ -646,7 +613,6 @@ typedef struct {
   nk_encoding_cache_t* cache;
 } prop_strings_t;
 
-// Returns false after giving the error as the result.
 static bool get_strings(case_call_t* call, prop_strings_t* out) {
   const nk_encoding_t* enc = case_encoding(call, call->args[0]);
   nk_string_prop_t p;
@@ -664,7 +630,6 @@ static bool get_strings(case_call_t* call, prop_strings_t* out) {
   return true;
 }
 
-// string_prop_kind ENCODING NAME [mode=] => unsupported | static | derived
 static void op_string_prop_kind(case_call_t* call) {
   ENC(0);
   nk_string_prop_t p;
@@ -676,7 +641,6 @@ static void op_string_prop_kind(case_call_t* call) {
   }
 }
 
-// string_prop_count ENCODING NAME [mode=] => N | ERROR
 static void op_string_prop_count(case_call_t* call) {
   prop_strings_t s;
   if (get_strings(call, &s)) {
@@ -685,7 +649,6 @@ static void op_string_prop_count(case_call_t* call) {
   }
 }
 
-// string_prop_max_len ENCODING NAME [mode=] => N (in codes) | ERROR
 static void op_string_prop_max_len(case_call_t* call) {
   prop_strings_t s;
   if (get_strings(call, &s)) {
@@ -698,7 +661,6 @@ static void op_string_prop_max_len(case_call_t* call) {
   }
 }
 
-// string_prop_has ENCODING NAME CODES [mode=] => BOOL | ERROR
 static void op_string_prop_has(case_call_t* call) {
   uint32_t codes[16];
   size_t len;
@@ -720,8 +682,7 @@ static void op_string_prop_has(case_call_t* call) {
 //
 // ============================================================================
 
-// Also checks that the result is a list of one string of its codes. Returns
-// NK_ERR_INTERNAL_ERROR for a token that is not bytes.
+// Returns NK_ERR_INTERNAL_ERROR for a token that is not bytes.
 static nk_error_t lookup_char_name(
   case_call_t* call,
   const char* token,
@@ -774,7 +735,6 @@ static void char_name_result(case_call_t* call, nk_error_t err, const nk_char_na
   }
 }
 
-// char_name ENCODING NAME [mode=] => char CODE | sequence CODES | ERROR
 static void op_char_name(case_call_t* call) {
   ENC(0);
   nk_charset_mode_t m;
@@ -785,7 +745,6 @@ static void op_char_name(case_call_t* call) {
   }
 }
 
-// ucd_name NAME => CODES | ERROR (in UTF-8)
 static void op_ucd_name(case_call_t* call) {
   nk_char_name_t char_name;
   nk_error_t err = lookup_char_name(call, call->args[0], &nk_encoding_utf_8, NK_CHARSET_COMPAT, &char_name);
@@ -798,7 +757,6 @@ static void op_ucd_name(case_call_t* call) {
 //
 // ============================================================================
 
-// fold ENCODING CODE [case_fold=] [case_fold_locale=] [mode=] => CODE ... (`-` for an invalid case folding)
 static void op_fold(case_call_t* call) {
   ENC(0);
   uint32_t code;
@@ -816,7 +774,6 @@ static void op_fold(case_call_t* call) {
   }
 }
 
-// fold_to_itself ENCODING CODE [case_fold=] [case_fold_locale=] [mode=] => BOOL
 static void op_fold_to_itself(case_call_t* call) {
   ENC(0);
   uint32_t code;
@@ -829,7 +786,6 @@ static void op_fold_to_itself(case_call_t* call) {
   }
 }
 
-// ci ENCODING CODE OTHER [mode=] => BOOL (the two fold to the same)
 static void op_ci(case_call_t* call) {
   ENC(0);
   uint32_t a;
@@ -844,7 +800,6 @@ static void op_ci(case_call_t* call) {
   }
 }
 
-// The items of unfold, or of unfold_exact with `exact=true`.
 static size_t
 get_unfold(case_call_t* call, const nk_encoding_t* enc, const char* codes_token, nk_unfold_item_t* items) {
   uint32_t codes[NK_MAX_FOLD_LEN];
@@ -867,7 +822,6 @@ static void item_text(const nk_unfold_item_t* item, char* buf, size_t cap) {
   snprintf(buf, cap, "%zu:%X", item->folded_len, (unsigned)item->code);
 }
 
-// unfold ENCODING CODES [case_fold=] [case_fold_locale=] [mode=] [exact=] => LEN:CODE ...
 static void op_unfold(case_call_t* call) {
   ENC(0);
   nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
@@ -885,7 +839,6 @@ static void op_unfold(case_call_t* call) {
   }
 }
 
-// unfold_has ENCODING CODES LEN:CODE [case_fold=] [case_fold_locale=] [mode=] [exact=] => BOOL
 static void op_unfold_has(case_call_t* call) {
   ENC(0);
   nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
@@ -908,8 +861,6 @@ static int compare_u32(const void* a, const void* b) {
   return x < y ? -1 : x > y;
 }
 
-// fold_class ENCODING FOLDED [mode=] => CODE ...: the other codes that fold to
-// FOLDED alone, sorted.
 static void op_fold_class(case_call_t* call) {
   ENC(0);
   uint32_t folded;
@@ -944,7 +895,6 @@ static void op_fold_class(case_call_t* call) {
   case_expect_by_default(call, "fold_to_it", "true");
 }
 
-// NULL when `nk_encoding_fold_classes` returns 0.
 static uint32_t*
 fold_classes(const nk_encoding_t* enc, nk_charset_mode_t m, nk_case_fold_t case_fold, size_t* out_size) {
   size_t size = nk_encoding_fold_classes(enc, m, case_fold, NULL, 0);
@@ -957,7 +907,6 @@ fold_classes(const nk_encoding_t* enc, nk_charset_mode_t m, nk_case_fold_t case_
   return data;
 }
 
-// fold_class_codes ENCODING FOLDED_CODES [case_fold=] [case_fold_locale=] [mode=] => CODE ... | none
 static void op_fold_class_codes(case_call_t* call) {
   ENC(0);
   uint32_t folded[NK_MAX_FOLD_LEN];
@@ -993,8 +942,6 @@ static void op_fold_class_codes(case_call_t* call) {
   free(data);
 }
 
-// fold_classes ENCODING [case_fold=] [case_fold_locale=] [mode=] => N (the
-// number of the classes)
 static void op_fold_classes(case_call_t* call) {
   ENC(0);
   nk_case_fold_t case_fold;
@@ -1023,9 +970,6 @@ static void op_fold_classes(case_call_t* call) {
 //
 // ============================================================================
 
-// case_map ENCODING OP BYTES [locale=] [mode=] [cap=] => BYTES read=N
-// error=NAME no_room=BOOL modified=BOOL within_bound=BOOL (`cap` defaults to
-// the bound)
 static void op_case_map(case_call_t* call) {
   ENC(0);
   nk_case_map_op_t op;
@@ -1061,8 +1005,6 @@ static void op_case_map(case_call_t* call) {
   free(dst);
 }
 
-// case_map_pieces ENCODING OP BYTES cap=N [locale=] [mode=] => BYTES (over
-// calls with the state, `cap` bytes each)
 static void op_case_map_pieces(case_call_t* call) {
   ENC(0);
   nk_case_map_op_t op;
@@ -1098,7 +1040,6 @@ static void op_case_map_pieces(case_call_t* call) {
   test_buf_free(&out);
 }
 
-// case_map_code ENCODING OP CODE [locale=] [mode=] => CODE ...
 static void op_case_map_code(case_call_t* call) {
   ENC(0);
   nk_case_map_op_t op;
@@ -1121,7 +1062,6 @@ static void op_case_map_code(case_call_t* call) {
   }
 }
 
-// case_map_bound ENCODING OP N => BOUND
 static void op_case_map_bound(case_call_t* call) {
   ENC(0);
   nk_case_map_op_t op;
@@ -1131,7 +1071,6 @@ static void op_case_map_bound(case_call_t* call) {
   }
 }
 
-// A version of Unicode: `MAJOR.MINOR.UPDATE`, or `latest` for NK_UNICODE_VERSION.
 static bool get_unicode_version(case_call_t* call, const char* text, uint32_t* out) {
   if (strcmp(text, "latest") == 0) {
     *out = NK_UNICODE_VERSION;
@@ -1147,7 +1086,6 @@ static bool get_unicode_version(case_call_t* call, const char* text, uint32_t* o
   return true;
 }
 
-// upper_or_title CODE VERSION => BOOL
 static void op_upper_or_title(case_call_t* call) {
   uint32_t code;
   uint32_t version;
@@ -1156,7 +1094,6 @@ static void op_upper_or_title(case_call_t* call) {
   }
 }
 
-// starts_constant ENCODING CODE [mode=] [version=] => BOOL
 static void op_starts_constant(case_call_t* call) {
   ENC(0);
   uint32_t code;
@@ -1170,8 +1107,6 @@ static void op_starts_constant(case_call_t* call) {
   }
 }
 
-// prism_starts_constant NAME CODE [version=] => BOOL (NAME of
-// `nk_prism_encoding_NAME`)
 static void op_prism_starts_constant(case_call_t* call) {
   const nk_prism_encoding_t* enc = NULL;
   for (size_t i = 0; i < test_prism_pair_count; i++) {
@@ -1198,8 +1133,6 @@ static void op_prism_starts_constant(case_call_t* call) {
 //
 // ============================================================================
 
-// The boundaries into `boundary[0..n]`, and the named result `agree`: whether
-// the other functions agree.
 static void grapheme_boundaries(
   case_call_t* call,
   const nk_encoding_t* enc,
@@ -1222,8 +1155,6 @@ static void grapheme_boundaries(
   case_expect_by_default(call, "agree", "true");
 }
 
-// grapheme_boundaries ENCODING BYTES [mode=] => OFFSET ... (with 0 and the
-// length)
 static void op_grapheme_boundaries(case_call_t* call) {
   ENC(0);
   nk_charset_mode_t m;
@@ -1242,8 +1173,6 @@ static void op_grapheme_boundaries(case_call_t* call) {
   free(boundary);
 }
 
-// grapheme_breaks ENCODING CODES [mode=] => INDEX ... (the indexes of the
-// codes, with 0 and the number of the codes)
 static void op_grapheme_breaks(case_call_t* call) {
   ENC(0);
   nk_charset_mode_t m;
@@ -1287,7 +1216,6 @@ static void op_grapheme_breaks(case_call_t* call) {
 
 static const char* const FORM_NAMES[] = {"nfc", "nfd", "nfkc", "nfkd"};
 
-// A name, or a decimal number for an invalid form.
 static bool get_form(case_call_t* call, const char* text, nk_normalization_form_t* out) {
   for (int i = 0; i < 4; i++) {
     if (strcmp(text, FORM_NAMES[i]) == 0) {
@@ -1303,9 +1231,6 @@ static bool get_form(case_call_t* call, const char* text, nk_normalization_form_
   return false;
 }
 
-// normalize ENCODING FORM BYTES [mode=] [cap=] => BYTES read=N error=NAME
-// no_room=BOOL modified=BOOL within_bound=BOOL agree=BOOL (`cap` defaults to
-// the bound)
 static void op_normalize(case_call_t* call) {
   ENC(0);
   nk_normalization_form_t form;
@@ -1346,7 +1271,6 @@ static void op_normalize(case_call_t* call) {
   free(dst);
 }
 
-// is_normalized ENCODING FORM BYTES [mode=] => BOOL | ERROR
 static void op_is_normalized(case_call_t* call) {
   ENC(0);
   nk_normalization_form_t form;
@@ -1368,7 +1292,6 @@ static void op_is_normalized(case_call_t* call) {
   }
 }
 
-// normalized_span ENCODING FORM BYTES [mode=] => SPAN | ERROR
 static void op_normalized_span(case_call_t* call) {
   ENC(0);
   nk_normalization_form_t form;
@@ -1390,7 +1313,6 @@ static void op_normalized_span(case_call_t* call) {
   }
 }
 
-// normalize_bound ENCODING FORM N => BOUND
 static void op_normalize_bound(case_call_t* call) {
   ENC(0);
   nk_normalization_form_t form;
@@ -1400,8 +1322,6 @@ static void op_normalize_bound(case_call_t* call) {
   }
 }
 
-// Normalizes Unicode characters through their codes in the encoding. Returns
-// false with `*what` set on a failure.
 static bool normalize_chars(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
@@ -1435,8 +1355,6 @@ static bool normalize_chars(
   return ok;
 }
 
-// normalize_codes ENCODING FORM CODES [mode=] => CODES | ERROR | no_code (the
-// codes are of Unicode)
 static void op_normalize_codes(case_call_t* call) {
   ENC(0);
   nk_normalization_form_t form;
@@ -1474,8 +1392,6 @@ static const char* codes_text(const uint32_t* codes, size_t len, char* buf, size
   return buf;
 }
 
-// Checks that the normalization of `codes` is `expected`, and that the check
-// tells whether `codes` is `expected`.
 static bool check_normalization(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
@@ -1509,8 +1425,6 @@ static bool check_normalization(
   return true;
 }
 
-// normalization_test ENCODING C1 C2 C3 C4 C5 [mode=] => conformant | FAILURE
-// (a line of NormalizationTest.txt; in both modes without `mode`)
 static void op_normalization_test(case_call_t* call) {
   ENC(0);
   nk_charset_mode_t modes[2] = {NK_CHARSET_COMPAT, NK_CHARSET_CONSISTENT};
@@ -1529,9 +1443,7 @@ static void op_normalization_test(case_call_t* call) {
     }
   }
   static const char* const names[] = {"c1", "c2", "c3", "c4", "c5"};
-  // The expected column of each form for each column: NFC of c1..c3 is c2, of
-  // c4 and c5 is c4; NFD of c1..c3 is c3, of c4 and c5 is c5; NFKC of all is
-  // c4; NFKD of all is c5.
+  // The conformance conditions in the header of NormalizationTest.txt.
   static const int expected[4][5] = {{1, 1, 1, 3, 3}, {2, 2, 2, 4, 4}, {3, 3, 3, 3, 3}, {4, 4, 4, 4, 4}};
   char failure[512];
   for (size_t mi = 0; mi < mode_count; mi++) {
@@ -1559,8 +1471,7 @@ static void op_normalization_test(case_call_t* call) {
   case_result_word(call, NULL, "conformant");
 }
 
-// Whether every character of `codes[0..len)` is its own normalization, in one
-// text separated by U+0000, a starter that composes with nothing.
+// U+0000 separates the characters: a starter that composes with nothing.
 static bool all_unchanged(const nk_encoding_t* enc, nk_charset_mode_t m, const uint32_t* codes, size_t len) {
   uint32_t* separated = test_xmalloc(2 * len * sizeof(uint32_t) + 1);
   for (size_t i = 0; i < len; i++) {
@@ -1586,9 +1497,6 @@ static bool all_unchanged(const nk_encoding_t* enc, nk_charset_mode_t m, const u
   return ok;
 }
 
-// normalization_unchanged ENCODING FIRST LAST [mode=] => conformant | FAILURE
-// (every character of FIRST..LAST is its own normalization; in both modes
-// without `mode`)
 static void op_normalization_unchanged(case_call_t* call) {
   ENC(0);
   nk_charset_mode_t modes[2] = {NK_CHARSET_COMPAT, NK_CHARSET_CONSISTENT};
@@ -1621,7 +1529,6 @@ static void op_normalization_unchanged(case_call_t* call) {
       if (len == 0 || all_unchanged(enc, modes[mi], chunk, len)) {
         continue;
       }
-      // The first character that changes.
       for (size_t i = 0; i < len; i++) {
         snprintf(column, sizeof(column), "%04X", chunk[i]);
         for (int f = 0; f < 4; f++) {

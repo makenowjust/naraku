@@ -3,12 +3,8 @@
  *
  * Usage: naraku_test [--full | --exhaustive] [-j N] [--all-failures] [--list] [--cases DIR] [--emit] [PATTERN...]
  *
- * Runs the test cases whose names contain one of the patterns, and exits with
- * 1 if a check failed. The tests run in `-j N` worker processes, and the
- * output of each is printed with its result, in the order of the tests.
- *
- * `--emit` runs only the case files, and prints every claim with the results
- * that Naraku gives, in the form of the case files.
+ * Runs the test cases whose names contain one of the patterns. `--emit` prints
+ * every claim of the case files with the results that Naraku gives.
  */
 
 // For clock_gettime, fork, pipe, poll, pread, pwrite and ftruncate.
@@ -97,8 +93,7 @@ static bool selected(const char* name, char** patterns, int pattern_count) {
 //
 // ============================================================================
 
-// The result of a test, as a worker sends it. The workers are copies of this
-// program, so the record goes through a pipe as it is.
+// The workers are copies of this program, so the record goes through a pipe as it is.
 typedef struct {
   size_t index;  // in `selected_cases`
   size_t failures;
@@ -148,8 +143,7 @@ static void print_results_in_order(void) {
   }
 }
 
-// Writes the name of the running test to the file of the process in
-// NARAKU_TEST_RUNNING_DIR, for the watchdog of the memory to name when it kills the tests.
+// For the watchdog of the memory to name the tests when it kills them.
 static void note_running(const char* name) {
   static pid_t owner = 0;
   static int fd = -1;
@@ -203,8 +197,8 @@ static result_record_t run_one(size_t index) {
 //
 // ============================================================================
 
-// A worker process. The runner reads the output from the file before it gives
-// the next test, and the worker empties the file before it runs the next test.
+// The runner reads the output file before it gives the next test, and the
+// worker empties it before it runs the next test.
 typedef struct {
   pid_t pid;
   int command_fd;
@@ -230,7 +224,6 @@ static bool write_full(int fd, const void* p, size_t n) {
   return true;
 }
 
-// Reads exactly `n` bytes; false at the end of the input or on an error.
 static bool read_full(int fd, void* p, size_t n) {
   char* bytes = p;
   while (n > 0) {
@@ -320,7 +313,6 @@ static void start_worker(worker_t* w, const worker_t* all, size_t worker_count) 
   w->running = SIZE_MAX;
 }
 
-// Takes what the worker has printed since it began its last test.
 static void take_output(const worker_t* w, char** out, size_t* out_len) {
   struct stat st;
   if (fstat(w->output_fd, &st) != 0 || st.st_size <= 0) {
@@ -362,8 +354,8 @@ static void close_worker_output(worker_t* w) {
   w->output_file = NULL;
 }
 
-// Ends a worker that has no test. A worker that does not exit cleanly, as when
-// a leak checker reports at its end, fails the run.
+// A worker that does not exit cleanly, as when a leak checker reports at its
+// end, fails the run.
 static void stop_worker(worker_t* w) {
   int status = wait_worker(w);
   if (!(WIFEXITED(status) && WEXITSTATUS(status) == 0)) {

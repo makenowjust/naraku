@@ -1,21 +1,13 @@
 # The sources by the encodings (sources.mk) link alone, for a host that builds
-# the encodings apart: programs are linked with the objects of some of the
-# lists alone, so the link fails when a source of them refers to a symbol out
-# of them.
-#
-#   make            link the programs
-#   make clean
+# the encodings apart.
 
 include ../../../config.mk
 include $(TOP)sources.mk
 
 OUT := $(TOP)build/builds/encoding_sources
 
-# The sources of all the encodings: a source may be of several encodings.
 ENCODING_SOURCES := $(sort $(foreach e,$(NARAKU_ENCODINGS),$(NARAKU_ENCODING_$(e)_SOURCES)))
 
-# The objects are those of the library (build/static), which the Makefile of
-# the root makes when they are missing or old.
 library_objects = $(patsubst src/%.c,$(TOP)build/static/%.o,$(1))
 COMMON_OBJECTS := $(call library_objects,$(NARAKU_COMMON_SOURCES))
 SYNTAX_OBJECTS := $(call library_objects,$(NARAKU_SYNTAX_SOURCES))

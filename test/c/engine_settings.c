@@ -1,8 +1,3 @@
-/**
- * The settings of a program of the matching, and the errors of the settings
- * written at the head of a pattern.
- */
-
 #include "test_support.h"
 
 #include <naraku/error.h>
@@ -20,8 +15,6 @@ static uint32_t opcode(const char* name) {
   return 0;
 }
 
-// The NFA of a program that matches the empty string: a match, and where a
-// search begins, a lazy loop over the characters (of the set 0) before it.
 static const ink_nfa_state_t MATCH_NFA[] = {
   {.op = INK_NFA_MATCH, .arg = 0, .next = 0},
   {.op = INK_NFA_SPLIT, .arg = 2, .next = 0},
@@ -31,7 +24,6 @@ static const ink_nfa_state_t MATCH_NFA[] = {
 static const uint32_t ALL_CODES[] = {0, UINT32_MAX};
 static const ink_code_set_t ALL_SETS[] = {{.num_ranges = 1, .ranges = ALL_CODES}};
 
-// The program that matches the empty string, with its NFA if `nfa`.
 static nk_error_t
 new_program(bool nfa, bool memo_linear, bool no_backtrack, const nk_match_options_t* options, ink_program_t** out) {
   ink_insn_t insns[1];
@@ -62,7 +54,6 @@ static ink_matching_state_t* new_state(void) {
 
 static const uint8_t STRING[] = "abc";
 
-// The engines that ran a matching of `STRING`, which matches.
 static uint32_t engines_of(const ink_program_t* prog, ink_matching_state_t* state, bool match_at) {
   size_t captures[2];
   ink_match_t match = {.captures = captures, .tried_at = 0};
@@ -105,8 +96,6 @@ static void test_verifier(const void* arg) {
   CHECK(prog == NULL, "no program");
 }
 
-// `Regexp.linear_time?` is true of a program that the compiler has memoized
-// whole, or that does not backtrack.
 static void test_linear_time(const void* arg) {
   (void)arg;
   const struct {
@@ -125,9 +114,6 @@ static void test_linear_time(const void* arg) {
   }
 }
 
-// A program that does not backtrack runs by the Pike VM where it would run by
-// the virtual machine (it has no DFA here); `INK_ENGINE_BACKTRACK` is for the
-// tests.
 static void test_no_backtrack(const void* arg) {
   (void)arg;
   const struct {

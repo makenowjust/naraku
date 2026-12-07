@@ -1,10 +1,3 @@
-/**
- * Invariants of the properties of strings for every encoding in both modes:
- * they are unavailable only in the compat mode of an encoding not of Unicode
- * codes, built into a cache exactly in the mapped charsets of Unicode codes,
- * and in a mapped charset the strings of codes of the strings of Unicode.
- */
-
 #include "test_support.h"
 
 #include <naraku/internal/charset.h>
@@ -26,7 +19,6 @@ static const char* const PART_NAMES[STRING_PROP_COUNT] = {
   "RGI_Emoji",
 };
 
-// The offsets of the strings of a list, for a binary search.
 typedef struct {
   const uint32_t* data;
   size_t count;
@@ -43,7 +35,6 @@ static indexed_strings_t index_strings(const nk_strings_t* list) {
   return ix;
 }
 
-// Compares two strings of codes (a prefix first).
 static int compare_codes(const uint32_t* a, size_t a_len, const uint32_t* b, size_t b_len) {
   size_t len = a_len < b_len ? a_len : b_len;
   for (size_t k = 0; k < len; k++) {
@@ -152,7 +143,6 @@ static void check_mapped(
   const test_codes_t* valid,
   const nk_strings_t lists[STRING_PROP_COUNT]
 ) {
-  // The number of the codes of each character (a code mapped to a string has none).
   uint16_t* codes_of = test_xcalloc(0x110000, sizeof(uint16_t));
   for (size_t i = 0; i < valid->count; i++) {
     uint32_t u = ink_charset_mapped_case_unicode(cs, valid->codes[i]);
@@ -164,7 +154,6 @@ static void check_mapped(
   for (nk_string_prop_t p = NK_MIN_STRING_PROP; p < NK_STRING_PROP_RGI_EMOJI; p++) {
     nk_strings_t uni = unicode_strings(p);
     indexed_strings_t ix = index_strings(&uni);
-    // The strings of codes of Unicode strings, expected.
     uint64_t expected = 0;
     for (size_t k = 0; k < ix.count; k++) {
       const uint32_t* s = uni.data + ix.offsets[k];
@@ -182,7 +171,6 @@ static void check_mapped(
       size_t len = list->data[i];
       const uint32_t* codes = &list->data[i + 1];
       if (len == 1 && ink_charset_mapped_case_unicode(cs, codes[0]) == INK_CHARSET_UNMAPPED) {
-        // A code mapped to a string: its base character begins a longer string of the part.
         uint32_t base = ink_charset_mapped_to_unicode(cs, codes[0]);
         bool found = false;
         for (size_t k = 0; k < ix.count && !found; k++) {
@@ -222,7 +210,6 @@ static void check_mapped(
   free(codes_of);
 }
 
-// A code of a character other than its code point, found over the valid codes.
 typedef struct {
   uint32_t unicode;
   uint32_t code;
@@ -234,8 +221,6 @@ static int compare_list_strings(const void* a, const void* b) {
   return compare_codes(x + 1, x[0], y + 1, y[0]);
 }
 
-// The built strings of a mapped charset of Unicode codes against a brute-force
-// expansion of the strings of Unicode.
 static void check_built(
   const char* name,
   const ink_charset_t* cs,
@@ -336,7 +321,6 @@ static void check_built(
     }
     qsort(strings, count, sizeof(const uint32_t*), compare_list_strings);
 
-    // The list has them in this order, each once.
     const nk_strings_t* list = &lists[INDEX(p)];
     size_t at = 0;
     size_t listed = 0;
@@ -365,8 +349,6 @@ static void check_built(
   free(sequence_codes);
 }
 
-// The numbers of the properties of characters and of strings are apart, and
-// each function refuses a number of the other kind.
 static void check_out_of_range(const nk_encoding_t* enc, nk_charset_mode_t m, const char* name) {
   CHECK(NK_MAX_CHAR_PROP < NK_MIN_STRING_PROP, "the ranges of the numbers overlap");
   static const uint32_t codes[] = {0x00, 0x30, 0x41, 0x61, 0x7F, 0xA9, 0x1F600};
@@ -543,7 +525,6 @@ static void test_strings(const void* arg) {
     check_union(name, lists);
 
     if (cs->kind == INK_CHARSET_KIND_MAPPED) {
-      // With Unicode codes too (the carriers' UTF-8): their emoji are more codes of the characters.
       check_mapped(name, cs, valid, lists);
       if (built) {
         check_built(name, cs, valid, lists);
@@ -560,7 +541,6 @@ static void test_strings(const void* arg) {
         );
       }
     } else {
-      // The Unicode charset limited to ASCII: no string of emoji fits.
       CHECK(lists[INDEX(NK_STRING_PROP_RGI_EMOJI)].count == 0, "%s: strings in a charset of ASCII", name);
     }
     nk_encoding_cache_free(cache);

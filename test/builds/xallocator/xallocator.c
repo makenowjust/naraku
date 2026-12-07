@@ -1,9 +1,3 @@
-/**
- * The program of the build with the allocator of the host: Naraku allocates
- * through it, gives the sizes of the blocks it frees, and frees every block,
- * also when an allocation fails at any point.
- */
-
 #include <naraku/encoding.h>
 #include <naraku/syntax.h>
 
@@ -23,12 +17,6 @@ static void check(int ok, const char* what) {
   }
 }
 
-// ============================================================================
-//
-// The allocator: the blocks alive and their sizes
-//
-// ============================================================================
-
 typedef struct {
   void* ptr;
   size_t size;
@@ -38,8 +26,8 @@ static block_t* blocks;
 static size_t blocks_len;
 static size_t blocks_cap;
 
-static size_t allocations;  // the calls that allocate (with NULL for realloc)
-static size_t fail_at;      // the call of `allocations` that fails (SIZE_MAX: none)
+static size_t allocations;
+static size_t fail_at;  // SIZE_MAX: none
 static size_t size_mismatches;
 static size_t unsized_calls;
 static size_t unknown_pointers;
@@ -88,17 +76,16 @@ void* counting_realloc(void* ptr, size_t new_size, size_t old_size, bool sized) 
     unsized_calls++;
   }
   if (fails()) {
-    return NULL;  // the block of `ptr` stays
+    return NULL;
   }
-  // The block of `ptr` is taken off before `realloc`, after which `ptr` is not
-  // to be used unless it fails.
+  // Taken off before `realloc`: `ptr` is not to be used after it unless it fails.
   if (ptr != NULL) {
     remove_block(ptr, old_size, sized);
   }
   void* grown = realloc(ptr, new_size);
   if (grown == NULL) {
     if (ptr != NULL) {
-      add_block(ptr, old_size);  // the block of `ptr` stays
+      add_block(ptr, old_size);
     }
     return NULL;
   }
@@ -117,16 +104,9 @@ void counting_free(void* ptr, size_t size, bool sized) {
   free(ptr);
 }
 
-// ============================================================================
-//
-// The uses of the allocator
-//
-// ============================================================================
-
 static uint8_t* pattern;
 static size_t pattern_len;
 
-// Makes a pattern large enough for several chunks of the arena.
 static void make_pattern(void) {
   static const char piece[] = "(a|[b-z\\p{Greek}]+?)";
   const size_t count = 3000;
@@ -157,8 +137,6 @@ static nk_error_t parse(void) {
   return err;
 }
 
-// Derives the ranges of a few properties into a cache: of mapped charsets (with
-// the linear ranges of GB18030) and of a limited Unicode charset.
 static nk_error_t derive_ranges(void) {
   static const struct {
     const nk_encoding_t* enc;
@@ -195,9 +173,8 @@ static nk_error_t derive_ranges(void) {
   return err;
 }
 
-// Builds the classes of case folding into a cache, more than its first room.
-// After a failing allocation, the next calls go on with the cache, which must
-// still give the classes of `nk_encoding_fold_classes`.
+// More than the first room of the cache, which must still give the classes
+// after a failing allocation.
 static nk_error_t build_fold_classes(void) {
   static const struct {
     const nk_encoding_t* enc;
@@ -247,8 +224,6 @@ static nk_error_t build_fold_classes(void) {
   return first;
 }
 
-// Runs `use` without failures, then with the failure of each allocation in
-// turn: it succeeds or fails by the allocation, and leaves no block.
 static void check_use(nk_error_t (*use)(void), const char* name) {
   char what[256];
   fail_at = SIZE_MAX;

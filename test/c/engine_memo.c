@@ -1,9 +1,3 @@
-/**
- * The memo table of the matchings by a matching state that programs with
- * different numbers of groups use in turn: the records of the groups set in a
- * positive lookaround are those of each program.
- */
-
 #include "test_support.h"
 
 #include <naraku/error.h>
@@ -26,10 +20,7 @@ static const uint8_t B[] = "b";
 static const uint8_t BC[] = "bc";
 static const ink_bytes_t STRS[] = {{.bytes = A, .len = 1}, {.bytes = B, .len = 1}, {.bytes = BC, .len = 2}};
 
-// The program of `\A(?:|a)(?=(a?b))bc` with `num_captures` groups (those
-// after the group 1 are not in it), whose memo location is after `a?` in the
-// lookahead (its record has the group 1, which ends there from where it was
-// entered before the location).
+// `\A(?:|a)(?=(a?b))bc`, whose memo location is after `a?` in the lookahead.
 static ink_program_t* new_program(size_t num_captures) {
   static const struct {
     const char* name;
@@ -75,8 +66,6 @@ static ink_program_t* new_program(size_t num_captures) {
   return prog;
 }
 
-// Searches `str` by `prog` with `state`, which matches from 0 to `end` with
-// the group 1 from `begin1` to `end1`.
 static void check_search(
   const ink_program_t* prog,
   ink_matching_state_t* state,
@@ -102,10 +91,6 @@ static void check_search(
   CHECK_EQ(captures[3], end1, "%s after %zu: the end of the group 1", str, shift);
 }
 
-// A program with one group, then one with two by the same state, whose
-// scratch is laid out by the number of the groups. The searches of "bc" shift
-// the stamp of the lookarounds; in "abc", the replayed record still gives the
-// group 1 where it was entered in the lookahead from 1.
 static void test_programs_with_other_groups(const void* arg) {
   (void)arg;
   ink_program_t* one = new_program(1);

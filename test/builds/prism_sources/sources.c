@@ -1,8 +1,3 @@
-/**
- * The program of the sources for prism, linked with the objects of each list
- * of the sources alone.
- */
-
 #include <naraku_prism.h>
 
 #include <stdio.h>
@@ -23,7 +18,6 @@ int main(void) {
   nk_char_t c = nk_scheme_next(nk_prism_encoding_shift_jis.scheme, sjis, 2);
   check(c.status == NK_CHAR_VALID && c.code == 0x82A0, "the code in Shift_JIS");
 
-  // Constant names: Unicode by the version, the compat charsets by their sets.
   check(
     nk_prism_encoding_starts_constant(&nk_prism_encoding_utf_8, 0x1C89, NK_UNICODE_VERSION),
     "U+1C89 in the latest Unicode"
@@ -42,7 +36,6 @@ int main(void) {
     "LATIN CAPITAL LETTER A WITH GRAVE in Windows-1252"
   );
 
-  // A regexp literal: its named captures, and an error with its place.
   static const uint8_t named[] = "(?<a>x)(?<b>y)";
   nk_prism_regexp_result_t r =
     nk_prism_parse_regexp(named, named + 14, &nk_prism_encoding_utf_8, nk_parser_options_default(), NULL);

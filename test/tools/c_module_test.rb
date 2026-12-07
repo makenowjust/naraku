@@ -6,14 +6,10 @@ require_relative '../../rakelib/generators/ruby_api_doc'
 require_relative '../../rakelib/translated_files'
 require_relative '../../kikyo/lib/kikyo'
 
-# The functions and the constants of `Naraku::C`, as the documentation
-# generator reads them, against the declarations of the public headers.
 class CModuleTest < Minitest::Test
   ApiDoc = Generators::ApiDoc
   MODEL = Generators::RubyApiDoc.read
 
-  # The functions of the C API without a function of `Naraku::C`, by the
-  # reason.
   UNBOUND_FUNCTIONS = {
     'an inline version for callers in C, which means nothing in Ruby (its answers are those of the function that it ' \
     'inlines, checked by the tests in C)' => %w[
@@ -40,16 +36,12 @@ class CModuleTest < Minitest::Test
     ],
   }.freeze
 
-  # The variables of the C API that are not a constant of the extension, by
-  # the reason.
   UNBOUND_VARIABLES = {
     'a table for the inline versions of the functions' => %w[
       nk_scheme_utf_8_trans nk_scheme_utf_8_width nk_scheme_shift_jis_first_bytes nk_scheme_shift_jis_second_bytes
     ],
   }.freeze
 
-  # The classes that have the variables of the C API of a prefix as
-  # constants, and the functions that define these constants.
   VARIABLES = {
     'nk_encoding_' => %w[Naraku::C::Encoding define_encoding],
     'nk_prism_encoding_' => %w[Naraku::C::PrismEncoding define_prism_encoding],
@@ -57,7 +49,6 @@ class CModuleTest < Minitest::Test
 
   def self.clang? = system(ApiDoc::CLANG, '--version', out: File::NULL, err: File::NULL)
 
-  # The declarations of the headers, by their kinds.
   def self.declarations(headers)
     @declarations ||= {}
     @declarations[headers] ||= begin
@@ -104,8 +95,6 @@ class CModuleTest < Minitest::Test
     assert_empty(names.reject { declarations[:macro].include?("NK_#{it}") || enumerators.include?("NK_#{it}") })
   end
 
-  # An enumeration of the C API is in `Naraku::C` with all its enumerators, or
-  # with none.
   def test_enumerations_are_whole
     names = c.constants.map(&:name)
     declarations[:enumerations].each do |type, enumerators|
@@ -152,7 +141,6 @@ class CModuleTest < Minitest::Test
     assert_empty(internal_functions.select { declarations[:function].include?("ink_#{it}") })
   end
 
-  # The signatures of the functions that the translated compiler calls.
   def self.compiler_calls
     @compiler_calls ||= begin
       _, functions = Dir.chdir(File.expand_path('../..', __dir__)) { Kikyo.translate(CompilerTranslation::FILES) }
@@ -167,8 +155,6 @@ class CModuleTest < Minitest::Test
     match && match[1].to_s.split(',').map(&:strip)
   end
 
-  # A function that the translated compiler calls takes the inputs of its
-  # function in C by their names, as Kikyo expects.
   def test_functions_of_the_compiler_have_the_shape_of_the_rule
     calls = CModuleTest.compiler_calls
     refute_empty calls

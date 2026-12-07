@@ -1,8 +1,3 @@
-/**
- * The options of the matchings: `nk_match_options_default` gives the default of
- * each option.
- */
-
 #include "test_support.h"
 
 #include <naraku/match_options.h>

@@ -1,9 +1,4 @@
-# The public headers compile without the internal ones: a translation unit that
-# includes all of them is compiled, and the headers that it reads are listed
-# (`-H`).
-#
-#   make            compile the translation unit
-#   make clean
+# The public headers compile without the internal ones.
 
 include ../../../config.mk
 
@@ -12,9 +7,7 @@ PUBLIC_HEADERS := $(sort $(wildcard $(TOP)include/*.h)) $(sort $(wildcard $(TOP)
 
 .PHONY: all clean
 
-# Made every time: the headers are not listed as they were when one is added
-# or removed. When the translation unit does not compile, the errors are the
-# lines of the list that are not of a header read (`. PATH`, `.. PATH`).
+# Made every time: the list changes when a header is added or removed.
 all:
 	$(ECHO) "compiling $(OUT:$(TOP)%=%)/public_headers.c"
 	$(Q) $(MAKEDIRS) $(OUT)

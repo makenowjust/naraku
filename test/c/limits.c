@@ -1,8 +1,3 @@
-/**
- * The limits: their defaults, and the switches at the head of a pattern, which
- * lower the limits of reading the pattern but not below those of the options.
- */
-
 #include "test_support.h"
 
 #include <naraku/encoding.h>
@@ -68,18 +63,15 @@ static void test_execution_settings(const void* arg) {
   CHECK_EQ(settings->match_limits.match_timeout_ns, 250000000u, "match_timeout_ns");
   CHECK_EQ(settings->match_limits.max_memo_table_size, 0u, "max_memo_table_size");
   CHECK_EQ(settings->match_options.memo_table, NK_MEMO_TABLE_STRATEGY_EVICT, "memo_table");
-  // The fields not written are 0.
   CHECK_EQ(settings->pattern_limits.max_parse_arena_size, 0u, "max_parse_arena_size");
   CHECK_EQ(settings->pattern_limits.max_nfa_size, 0u, "max_nfa_size");
   CHECK_EQ(settings->match_limits.max_dfa_cache_size, 0u, "max_dfa_cache_size");
 
-  // The limits of parsing are the smaller of the pattern's and the options'.
   CHECK_EQ(parser.limits.max_parse_depth, 5u, "the limit of max_parse_depth");
   CHECK_EQ(parser.limits.max_interval_bound, 1u, "the limit of max_interval_bound");
   CHECK_EQ(parser.limits.max_parse_arena_size, NK_DEFAULT_MAX_PARSE_ARENA_SIZE, "the limit of max_parse_arena_size");
   CHECK_EQ(parser.limits.max_nfa_size, NK_DEFAULT_MAX_NFA_SIZE, "the limit of max_nfa_size");
 
-  // The unknown setting of the implementation is ignored with a warning.
   size_t warnings_len = 0;
   const nk_parser_warning_t* warnings = nk_parser_warnings(&parser, &warnings_len);
   if (CHECK_EQ(warnings_len, 1u, "warnings")) {
@@ -89,8 +81,6 @@ static void test_execution_settings(const void* arg) {
   nk_parser_free(&parser);
 }
 
-// `(**max_nfa_size=...)` of `pattern` is recorded, and the parser keeps the
-// smaller of it and `host_limit` for the compiler.
 static void check_max_nfa_size_setting(const char* pattern, size_t host_limit, size_t written, size_t limit) {
   nk_parser_options_t options = nk_parser_options_default();
   options.limits.max_nfa_size = host_limit;
@@ -117,10 +107,8 @@ static void check_max_nfa_size_setting(const char* pattern, size_t host_limit, s
 
 static void test_max_nfa_size_setting(const void* arg) {
   (void)arg;
-  // Lowers the limit of the host.
   check_max_nfa_size_setting("(**max_nfa_size=4096)a", NK_DEFAULT_MAX_NFA_SIZE, 4096, 4096);
   check_max_nfa_size_setting("(**max_nfa_size=0)a", NK_DEFAULT_MAX_NFA_SIZE, 0, 0);
-  // Does not raise it.
   check_max_nfa_size_setting("(**max_nfa_size=4096)a", 100, 4096, 100);
   check_max_nfa_size_setting("(**max_nfa_size=2097152)a", NK_DEFAULT_MAX_NFA_SIZE, 2097152, NK_DEFAULT_MAX_NFA_SIZE);
 }

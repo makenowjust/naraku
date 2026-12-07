@@ -1,9 +1,5 @@
-# The build with the allocator of the host (`-DNARAKU_XALLOCATOR`): the sources
-# compiled with naraku_xallocator.h, whose functions keep the blocks alive. No
-# object may call the allocator of the C library.
-#
-#   make            compile the objects and link the program
-#   make clean
+# The build with the allocator of the host (`-DNARAKU_XALLOCATOR`): no object
+# may call the allocator of the C library.
 
 include ../../../config.mk
 

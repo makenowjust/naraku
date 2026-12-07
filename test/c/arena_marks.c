@@ -1,15 +1,8 @@
-/**
- * The marks of an arena: a release frees the objects allocated after a mark,
- * across chunks, gives back the size of the arena at the mark, and the object
- * allocated last before it can again grow in place.
- */
-
 #include "test_support.h"
 
 #include <naraku/error.h>
 #include <naraku/internal/arena.h>
 
-// Objects after the mark in the chunk of the mark and in new chunks.
 static void test_release_across_chunks(const void* arg) {
   (void)arg;
   nk_arena_t arena;
@@ -42,7 +35,6 @@ static void test_release_across_chunks(const void* arg) {
   ink_arena_free(&arena);
 }
 
-// The objects released in the chunk of the mark are allocated again.
 static void test_release_in_the_chunk(const void* arg) {
   (void)arg;
   nk_arena_t arena;
@@ -59,7 +51,6 @@ static void test_release_in_the_chunk(const void* arg) {
   ink_arena_free(&arena);
 }
 
-// A mark of an empty arena releases all its objects.
 static void test_release_to_an_empty_arena(const void* arg) {
   (void)arg;
   nk_arena_t arena;

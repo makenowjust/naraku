@@ -1,8 +1,8 @@
 /**
  * @file test_support.h
  *
- * The support of the tests in C. The tests call the core of Naraku directly,
- * without Ruby, so that they run on any C99 compiler and any checker of memory safety.
+ * The tests in C call the core of Naraku directly, without Ruby, so that they
+ * run on any C99 compiler and any checker of memory safety.
  */
 
 #ifndef NARAKU_TEST_SUPPORT_H
@@ -28,17 +28,16 @@
 #define TEST_PRINTF_LIKE(fmt_index, args_index)
 #endif
 
-/** Records a failed check and prints it. */
 void test_fail(const char* file, int line, const char* expr, const char* fmt, ...) TEST_PRINTF_LIKE(4, 5);
 
 size_t test_failure_count(void);
 
-/** Keeps a check whose value is not used from being an expression without an effect. */
+/** Keeps an unused check from being an expression without an effect. */
 static inline bool test_check_value(bool passed) {
   return passed;
 }
 
-/** Checks `cond`; on failure, prints the expression and the message and continues. Evaluates to `cond`. */
+/** Continues on failure; evaluates to `cond`. */
 #define CHECK(cond, ...) test_check_value((cond) ? true : (test_fail(__FILE__, __LINE__, #cond, __VA_ARGS__), false))
 
 #define CHECK_EQ(actual, expected, ...) \
@@ -54,12 +53,11 @@ bool check_eq_impl(
   ...
 ) TEST_PRINTF_LIKE(6, 7);
 
-/** Formats bytes as hexadecimal. The result is valid until the eighth next call. */
+/** The result is valid until the eighth next call. */
 const char* test_hex(const uint8_t* p, size_t n);
 
-/** How much a run checks. */
 typedef enum {
-  /** The default: a sample of the codes of each charset. */
+  /** A sample of the codes of each charset. */
   TEST_DEPTH_SAMPLE,
   /** `--full`: every code of each charset. */
   TEST_DEPTH_FULL,
@@ -69,7 +67,6 @@ typedef enum {
 
 test_depth_t test_depth(void);
 
-/** The value for the depth of the run. */
 size_t test_by_depth(size_t sample, size_t full, size_t exhaustive);
 
 // ============================================================================
@@ -78,7 +75,6 @@ size_t test_by_depth(size_t sample, size_t full, size_t exhaustive);
 //
 // ============================================================================
 
-/** A test case. A group of tests registers its cases with a function that calls `add` for each case. */
 typedef void (*test_case_fn_t)(const void* arg);
 typedef void (*test_add_fn_t)(const char* name, test_case_fn_t fn, const void* arg);
 
@@ -107,14 +103,10 @@ void compiler_stages_register(test_add_fn_t add);
 void arena_marks_register(test_add_fn_t add);
 void arena_free_lists_register(test_add_fn_t add);
 
-/**
- * Checks that the functions of the grapheme clusters agree on `p[0..n)`.
- * Returns NULL, or a description of the first disagreement valid until the next call.
- */
+/** NULL, or a description of the first disagreement valid until the next call. */
 const char*
 test_grapheme_disagreement(const nk_encoding_t* enc, nk_charset_mode_t m, const uint8_t* p, size_t n, uint64_t seed);
 
-/** Checks that the grapheme clusters of `p[0..n)` are the clusters of its characters of Unicode. */
 void test_check_grapheme_characters(
   const char* name,
   const nk_encoding_t* enc,
@@ -123,23 +115,19 @@ void test_check_grapheme_characters(
   size_t n
 );
 
-/** Checks the functions of the scheme on the bytes `b[0..n)`. */
 void test_check_scheme_sequence(nk_scheme_t s, const uint8_t* b, size_t n);
 
-/** Checks the name of a property `name[0..len)` against the sorted names. */
 void test_check_prop_name(const uint8_t* name, size_t len);
 
-/** Checks the lookup of the name of a character `name[0..n)` in UTF-8. `n` is less than 320. */
+/** `n` is less than 320. */
 void test_check_char_name(const char* name, size_t n);
 
-/** The test charset of the linear ranges (`linear-test` in the case files). */
 const nk_encoding_t* test_linear_encoding(void);
 
-/** For the runner: registers a test for every case file. */
 void case_files_register(test_add_fn_t add);
 void case_files_free(void);
 
-/** For the runner: prints every failure, not only the first 20 of a test. */
+/** Not only the first 20 of a test. */
 void test_print_all_failures(void);
 
 void test_reset_failures(void);
@@ -148,7 +136,7 @@ void test_free_valid_codes(void);
 
 // ============================================================================
 //
-// Random numbers (deterministic, the same on every platform)
+// Random numbers, the same on every platform
 //
 // ============================================================================
 
@@ -169,12 +157,12 @@ static inline uint64_t test_rng_next(test_rng_t* rng) {
   return z ^ (z >> 31);
 }
 
-/** A number in `0..bound - 1`; `bound` >= 1. */
+/** `bound` >= 1. */
 static inline uint32_t test_rng_below(test_rng_t* rng, uint32_t bound) {
   return (uint32_t)(test_rng_next(rng) % bound);
 }
 
-/** A number in `lo..hi`, inclusive. */
+/** Inclusive. */
 static inline uint32_t test_rng_range(test_rng_t* rng, uint32_t lo, uint32_t hi) {
   return lo + test_rng_below(rng, hi - lo + 1);
 }
@@ -190,13 +178,11 @@ typedef struct {
   const nk_encoding_t* encoding;
 } test_encoding_t;
 
-/** All the encodings defined by Naraku. */
 extern const test_encoding_t test_encodings[];
 extern const size_t test_encoding_count;
 
 const char* test_scheme_name(nk_scheme_t s);
 
-/** An encoding of Naraku and the encoding for prism of the same name. */
 typedef struct {
   const char* name;
   const nk_encoding_t* encoding;
@@ -206,7 +192,7 @@ typedef struct {
 extern const test_prism_pair_t test_prism_pairs[];
 extern const size_t test_prism_pair_count;
 
-/** The valid codes of a scheme, sorted. Computed once per scheme and kept until the end of the program. */
+/** Sorted, kept until the end of the program. */
 typedef struct {
   size_t count;
   const uint32_t* codes;
@@ -214,10 +200,7 @@ typedef struct {
 
 const test_codes_t* test_valid_codes(nk_scheme_t s);
 
-/**
- * A charset with a scheme. A charset used by encodings of several schemes is a
- * unit per scheme, and `first_of_charset` is true only for the first.
- */
+/** A charset of several schemes is a unit per scheme; `first_of_charset` marks the first. */
 typedef struct {
   char name[96];
   const nk_encoding_t* encoding;
@@ -228,7 +211,6 @@ typedef struct {
 size_t test_charset_units(const charset_unit_t** out_units);
 
 /**
- * The checks of the charset of `unit` on the valid codes of the scheme.
  * `test_check_fold_code` returns whether the code folds to others, and
  * `test_check_constant_start_code` returns false on a failure.
  */
@@ -251,12 +233,11 @@ void test_check_case_map_text(
   uint64_t seed
 );
 
-/** The number of the codes in `codes` below `code`. */
 size_t test_codes_lower_bound(const test_codes_t* codes, uint32_t code);
 
 bool test_codes_contain(const test_codes_t* codes, uint32_t code);
 
-/** Encodes a valid code; returns its length, or 0 if the code is not valid. */
+/** 0 if the code is not valid. */
 size_t test_encode(nk_scheme_t s, uint32_t code, uint8_t* buf, size_t cap);
 
 // ============================================================================
@@ -287,8 +268,7 @@ void* test_xrealloc(void* p, size_t size);
 // ============================================================================
 
 /**
- * Checks the invariants of the Unicode normalization on `p[0..n)` in the form `form`.
- * Returns NULL, or a description of the first disagreement valid until the next call.
+ * NULL, or a description of the first disagreement valid until the next call.
  * `seed` chooses the sizes of the outputs of the normalization continued over calls.
  */
 const char* test_normalization_disagreement(
@@ -300,13 +280,12 @@ const char* test_normalization_disagreement(
   uint64_t seed
 );
 
-/** The text of the Unicode characters `codes[0..len)` in the encoding. Returns false if a character has no code. */
+/** False if a character has no code. */
 bool test_unicode_to_text(const nk_encoding_t* enc, const uint32_t* codes, size_t len, test_buf_t* out);
 
 /**
- * Writes the Unicode characters of the text `p[0..n)` to `out[0..cap)`, and returns
- * their number, which may be larger than `cap`. An invalid unit or a code without a
- * character is `INK_CHARSET_UNMAPPED`.
+ * Returns the number of the characters, which may be larger than `cap`. An invalid
+ * unit or a code without a character is `INK_CHARSET_UNMAPPED`.
  */
 size_t test_text_to_unicode(
   const nk_encoding_t* enc,
@@ -327,19 +306,15 @@ void test_free_normalization_tables(void);
 
 #define TEST_PARSER_OPTION_BITS 15
 
-/** The options of the parser from the low `TEST_PARSER_OPTION_BITS` bits of `bits`, with small limits. */
+/** From the low `TEST_PARSER_OPTION_BITS` bits, with small limits. */
 nk_parser_options_t test_parser_options(uint32_t bits);
 
 void test_random_parser_pattern(const nk_encoding_t* enc, test_rng_t* rng, test_buf_t* buf);
 
-/** Checks the parser on the pattern `pattern[0..n)`. Returns whether the pattern is parsed. */
+/** Returns whether the pattern is parsed. */
 bool test_check_parser(const nk_encoding_t* enc, const uint8_t* pattern, size_t n, nk_parser_options_t options);
 
-/**
- * Checks the light parser against the parser on the pattern `pattern[0..n)`. Returns
- * whether they are compared: not when the encoding has no encoding for prism, or the
- * tree is too large for the arena.
- */
+/** False when the encoding has no encoding for prism or the tree is too large for the arena. */
 bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, size_t n, nk_parser_options_t options);
 
 #endif  // NARAKU_TEST_SUPPORT_H

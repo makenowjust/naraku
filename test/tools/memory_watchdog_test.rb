@@ -4,7 +4,6 @@ require 'minitest/autorun'
 require 'rbconfig'
 require_relative '../../rakelib/memory_watchdog'
 
-# The watchdog of the memory of the tests, on a small limit.
 class MemoryWatchdogTest < Minitest::Test
   LIMIT = 100 * (1024**2)
 
@@ -26,8 +25,7 @@ class MemoryWatchdogTest < Minitest::Test
     skip "The memory is not watched on #{RUBY_PLATFORM}." unless RUBY_PLATFORM.match?(/darwin|linux/)
   end
 
-  # Without Bundler and RubyGems, the process stays far under the limit; with
-  # them and ASan, it nears the limit.
+  # Without Bundler and RubyGems: with them and ASan, the process nears the limit.
   def spawn_light_ruby(watchdog, script, **)
     watchdog.spawn({ 'RUBYOPT' => nil }, RbConfig.ruby, '--disable-gems', '-e', script, **)
   end
@@ -62,7 +60,6 @@ class MemoryWatchdogTest < Minitest::Test
                  watchdog.report)
   end
 
-  # The sampler of Linux on a fake /proc.
   def test_linux_sampler
     root = File.expand_path("../../build/test-memory-watchdog-#{Process.pid}", __dir__)
     {

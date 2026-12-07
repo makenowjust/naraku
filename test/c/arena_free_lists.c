@@ -1,9 +1,3 @@
-/**
- * The free lists of an arena: the objects put back are allocated again, by the
- * classes of their sizes, and a release to a mark leaves the free lists as they
- * were at the mark.
- */
-
 #include "test_support.h"
 
 #include <naraku/error.h>
@@ -32,8 +26,6 @@ static void* alloc(nk_arena_t* arena, size_t size) {
   return ptr;
 }
 
-// An object put back is allocated again for an object of its class, or of a
-// class below it.
 static void test_reuse(const void* arg) {
   (void)arg;
   nk_arena_t arena;
@@ -49,7 +41,6 @@ static void test_reuse(const void* arg) {
   ink_arena_free(&arena);
 }
 
-// A larger object is split: the bytes after the object allocated are put back.
 static void test_split(const void* arg) {
   (void)arg;
   nk_arena_t arena;
@@ -64,7 +55,6 @@ static void test_split(const void* arg) {
   ink_arena_free(&arena);
 }
 
-// A growth that copies the object puts the old one back.
 static void test_growth(const void* arg) {
   (void)arg;
   nk_arena_t arena;
@@ -76,8 +66,6 @@ static void test_growth(const void* arg) {
   CHECK(grown != a, "the object is copied");
   CHECK(alloc(&arena, 64) == a, "the old object is allocated again");
 
-  // An object of a free list at the end of the bytes in use of the chunk,
-  // split, does not grow in place over the bytes after it.
   unsigned char* last = alloc(&arena, 512);
   ink_arena_put_back(&arena, last, 512);
   void* front = alloc(&arena, 64);
@@ -88,7 +76,6 @@ static void test_growth(const void* arg) {
   ink_arena_free(&arena);
 }
 
-// An object of another arena is not put back.
 static void test_other_arena(const void* arg) {
   (void)arg;
   nk_arena_t arena;
@@ -103,7 +90,6 @@ static void test_other_arena(const void* arg) {
   ink_arena_free(&other);
 }
 
-// A release drops the objects put back after the mark.
 static void test_release_drops(const void* arg) {
   (void)arg;
   nk_arena_t arena;
@@ -123,8 +109,6 @@ static void test_release_drops(const void* arg) {
   ink_arena_free(&arena);
 }
 
-// An object put back before the mark and allocated after it is put back
-// again by the release; a small one is not allocated after the mark.
 static void test_release_borrowed(const void* arg) {
   (void)arg;
   nk_arena_t arena;
@@ -141,8 +125,6 @@ static void test_release_borrowed(const void* arg) {
   CHECK(UNPOISONED(taken), "the object allocated again is not poisoned");
   CHECK(alloc(&arena, 64) != small, "the small object is not allocated after the mark");
 
-  // A mark in the mark: the objects put back after the outer mark are
-  // allocated after the inner one, and put back again at its release.
   void* inner_object = alloc(&arena, 300);
   ink_arena_put_back(&arena, inner_object, 300);
   ink_arena_mark_t inner = ink_arena_mark(&arena);

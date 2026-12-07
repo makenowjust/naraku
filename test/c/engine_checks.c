@@ -1,10 +1,3 @@
-/**
- * The check points of the matchings: a loop that never ends stops at its
- * timeout or when its interrupt check says so. The clock of the tests is a
- * fake one whose time goes on by a step at each call, so that a timeout comes
- * after a number of the check points.
- */
-
 #include "test_support.h"
 
 #include <naraku/error.h>
@@ -15,7 +8,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-// A fake clock: the time goes on by `step` at each of the `calls`.
 typedef struct {
   uint64_t now;
   uint64_t step;
@@ -30,8 +22,6 @@ static uint64_t fake_clock(void* user_data) {
   return now;
 }
 
-// An interrupt check that stops the matching at each of its calls after the
-// first `after`.
 typedef struct {
   size_t after;
   size_t calls;
@@ -52,8 +42,6 @@ static uint32_t opcode(const char* name) {
   return 0;
 }
 
-// The programs: a loop by a move to a label (`JUMP 0`), a loop by a
-// backtrack (`PUSH 0; FAIL`: the choice comes back to the push), and a match.
 typedef enum {
   PROGRAM_JUMP_LOOP,
   PROGRAM_BACKTRACK_LOOP,
@@ -92,7 +80,6 @@ static nk_match_limits_t limits_with_timeout(uint64_t timeout_ns) {
 
 static const uint8_t STRING[] = "abc";
 
-// A search of `STRING`, or a matching from a position if `match_at`.
 static nk_error_t run(const ink_program_t* prog, ink_matching_state_t* state, bool match_at, bool* matched) {
   size_t captures[2];
   ink_match_t match = {.captures = captures, .tried_at = 0};
@@ -109,8 +96,6 @@ static ink_matching_state_t* new_state(void) {
   return state;
 }
 
-// The first check point sets the deadline to the time plus the timeout, and
-// the check point after it is past it.
 static void test_timeout(const void* arg) {
   (void)arg;
   nk_match_limits_t limits = limits_with_timeout(5);
@@ -160,7 +145,6 @@ static void test_interrupt(const void* arg) {
   }
 }
 
-// No timeout without a clock, or with a timeout of 0.
 static void test_no_timeout(const void* arg) {
   (void)arg;
   for (int with_clock = 0; with_clock < 2; with_clock++) {
@@ -182,8 +166,6 @@ static void test_no_timeout(const void* arg) {
   }
 }
 
-// A matching that ends before its first check point reads no clock and
-// calls no interrupt check, even one that would stop it.
 static void test_quick_matching(const void* arg) {
   (void)arg;
   nk_match_limits_t limits = limits_with_timeout(1);
@@ -204,8 +186,6 @@ static void test_quick_matching(const void* arg) {
   ink_program_free(prog);
 }
 
-// The limits of the state replace those of the program, until they are
-// taken away; the program keeps its own (the defaults without any).
 static void test_limits_of_the_state(const void* arg) {
   (void)arg;
   nk_match_limits_t limits = limits_with_timeout(5);
@@ -234,7 +214,6 @@ static void test_limits_of_the_state(const void* arg) {
   ink_program_free(prog);
 }
 
-// The state can be used again after a matching that stopped.
 static void test_state_after_a_stop(const void* arg) {
   (void)arg;
   nk_match_limits_t limits = limits_with_timeout(5);
@@ -255,7 +234,6 @@ static void test_state_after_a_stop(const void* arg) {
   ink_program_free(loop);
 }
 
-// A deadline past the largest time is the largest time: no timeout.
 static void test_deadline_at_the_end_of_time(const void* arg) {
   (void)arg;
   nk_match_limits_t limits = limits_with_timeout(UINT64_MAX);
@@ -272,7 +250,6 @@ static void test_deadline_at_the_end_of_time(const void* arg) {
   ink_program_free(prog);
 }
 
-// The program of the pattern `source` in UTF-8, or NULL.
 static ink_program_t* compile(const char* source) {
   const uint8_t* pattern = (const uint8_t*)source;
   nk_parser_t parser;
@@ -306,7 +283,6 @@ static ink_program_t* compile(const char* source) {
   return prog;
 }
 
-// A value of the output that no matching writes.
 #define UNWRITTEN ((size_t)0x5a5a5a5a)
 
 typedef enum {
@@ -315,9 +291,8 @@ typedef enum {
   NO_STOP,
 } stop_t;
 
-// A matching that stops writes no match, even where its engine found one
-// before it stopped: after the match of `a`, the Pike VM and the DFA go on
-// for one of `[a-z]*\d`, which comes first, through the long string.
+// After the match of `a`, the Pike VM and the DFA go on for one of `[a-z]*\d`,
+// which comes first, through the long string.
 static void test_no_match_at_a_stop(const void* arg) {
   (void)arg;
   ink_program_t* prog = compile("\\A(?:[a-z]*\\d|a)");

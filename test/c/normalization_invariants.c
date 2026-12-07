@@ -1,8 +1,3 @@
-/**
- * Invariants of the Unicode normalization on random texts, for every encoding
- * in both modes and in every form.
- */
-
 #include "test_support.h"
 
 #include <naraku/internal/charset.h>
@@ -17,8 +12,7 @@
 //
 // ============================================================================
 
-// The codes of the Unicode characters of a mapped charset, `{unicode, code}`
-// sorted so that the smallest code of each character comes first.
+// Sorted so that the smallest code of each character comes first.
 typedef struct reverse_table {
   const ink_charset_t* cs;
   size_t count;
@@ -80,7 +74,6 @@ static bool reads_unicode(const nk_encoding_t* enc, nk_charset_mode_t m) {
          m == NK_CHARSET_CONSISTENT;
 }
 
-// The code of the Unicode character `u` in the encoding, or INK_CHARSET_UNMAPPED.
 static uint32_t code_of_unicode(const nk_encoding_t* enc, uint32_t u) {
   if ((nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0) {
     return u;
@@ -127,8 +120,7 @@ size_t test_text_to_unicode(
 ) {
   bool unicode_codes = (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0;
   const ink_charset_t* cs = enc->consistent_charset;
-  // The consistent charset of the UTF-8 of the Japanese mobile carriers reads
-  // their emoji as other characters.
+  // The consistent charset of the UTF-8 of the Japanese mobile carriers reads their emoji as other characters.
   bool by_charset = !unicode_codes || (m == NK_CHARSET_CONSISTENT && cs->kind == INK_CHARSET_KIND_MAPPED);
   size_t count = 0;
   for (size_t i = 0; i < n;) {
@@ -179,7 +171,6 @@ static const char* form_name(nk_normalization_form_t form) {
     goto done;                                                                           \
   } while (0)
 
-// Normalizes `p[0..n)` into `out` with a capacity of the bound.
 static nk_normalize_t normalize_all(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
@@ -239,7 +230,6 @@ const char* test_normalization_disagreement(
     if (nk_scheme_next(enc->scheme, p + r.read, n - r.read).status == NK_CHAR_VALID) {
       DISAGREE("stopped at a valid character at %zu", r.read);
     }
-    // The text before the invalid character normalizes to the same result.
     nk_normalize_t prefix = normalize_all(enc, m, form, p, r.read, &other, 0);
     if (prefix.error != NK_SUCCESS || other.len != out.len || memcmp(other.bytes, out.bytes, out.len) != 0) {
       DISAGREE(
@@ -261,7 +251,6 @@ const char* test_normalization_disagreement(
   if (normalized != same) {
     DISAGREE("the check says %d for %s -> %s", normalized, test_hex(p, n), test_hex(out.bytes, out.len));
   }
-  // The span: the text before the first piece that changes starts the result.
   size_t span = 0;
   if (
     nk_encoding_normalized_span(enc, m, form, p, n, &span) != NK_SUCCESS || (span == n) != same || out.len < span ||
@@ -270,7 +259,6 @@ const char* test_normalization_disagreement(
     DISAGREE("the span %zu for %s -> %s", span, test_hex(p, n), test_hex(out.bytes, out.len));
   }
 
-  // The result is normalized.
   bool result_normalized = false;
   if (
     nk_encoding_is_normalized(enc, m, form, out.bytes, out.len, &result_normalized) != NK_SUCCESS || !result_normalized
@@ -284,7 +272,6 @@ const char* test_normalization_disagreement(
     DISAGREE("the result %s normalizes to %s", test_hex(out.bytes, out.len), test_hex(other.bytes, other.len));
   }
 
-  // Without the quick check, and with every piece as a stream, in both functions.
   static const unsigned option_sets[] = {
     INK_NORMALIZE_WITHOUT_QUICK_CHECK,
     INK_NORMALIZE_STREAM_PIECES,
@@ -311,7 +298,6 @@ const char* test_normalization_disagreement(
     }
   }
 
-  // Continued over calls with small outputs.
   {
     test_rng_t rng = test_rng_new(seed);
     size_t read = 0;
@@ -339,7 +325,6 @@ const char* test_normalization_disagreement(
     }
   }
 
-  // The normalization of the characters in UTF-32.
   size_t count = 0;
   bool all_characters =
     (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0 || enc->scheme == NK_SCHEME_GB18030;
@@ -398,7 +383,6 @@ done:
 //
 // ============================================================================
 
-// Characters that the normalization changes or looks at.
 static const uint32_t INTERESTING_CHARS[] = {
   // Starters that compose, and composites.
   0x0041,
@@ -508,7 +492,6 @@ static const uint32_t INTERESTING_CHARS[] = {
   0x30CF,
   0x30D1,
   0x31F7,
-  // Others.
   0x0020,
   0x000A,
   0x4E00,
@@ -548,7 +531,6 @@ static void append_code(test_buf_t* buf, nk_scheme_t s, uint32_t code) {
   test_buf_append(buf, bytes, len);
 }
 
-// A random text of `units` units, mostly codes of the pool.
 static void random_text(
   test_buf_t* buf,
   test_rng_t* rng,
@@ -643,7 +625,6 @@ static void test_long_run(const void* arg) {
       classes[i] = marks[k].ccc;
     }
     CHECK(test_unicode_to_text(&nk_encoding_utf_8, codes, len + 1, &text), "the text in UTF-8");
-    // The expected NFD: a stable sort of the run by the classes.
     for (size_t i = 2; i <= len; i++) {
       uint32_t code = codes[i];
       uint8_t ccc = classes[i];
@@ -694,8 +675,6 @@ static void test_long_run(const void* arg) {
   test_buf_free(&out);
 }
 
-// Normalizes `p[0..n)` from a small output, doubled when a piece does not fit.
-// Returns false on an error.
 static bool normalize_growing(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
@@ -726,7 +705,7 @@ static bool normalize_growing(
   return true;
 }
 
-// Pieces longer than the buffer on the stack, normalized from a small output that grows.
+// Pieces longer than the buffer on the stack.
 static void test_long_pieces(const void* arg) {
   (void)arg;
   static const uint32_t marks[] = {0x0301, 0x0300, 0x0302, 0x0323, 0x0316, 0x0327, 0x0334, 0x05B0, 0x0308, 0x0345};
@@ -753,7 +732,7 @@ static void test_long_pieces(const void* arg) {
     for (size_t len = 100; len <= 700; len += 300) {
       uint32_t codes[1024];
       size_t count = 0;
-      // Two long pieces, with a starter between them that composes (a Hangul V after L).
+      // A Hangul V after L composes with it.
       for (int half = 0; half < 2; half++) {
         codes[count++] = starters[test_rng_below(&rng, sizeof(starters) / sizeof(starters[0]))];
         if (codes[count - 1] == 0x1100) {
@@ -786,7 +765,6 @@ static void test_long_pieces(const void* arg) {
         );
         const char* d = test_normalization_disagreement(enc, m, form, text.bytes, text.len, len);
         CHECK(d == NULL, "%zu: %zu marks: %s", ti, len, d);
-        // The composed form of the decomposed form, and the reverse.
         nk_normalization_form_t other_form = (nk_normalization_form_t)(fi ^ 1);
         size_t other_bound = nk_encoding_normalize_bound(enc, other_form, whole.len);
         test_buf_reserve(&other, other_bound);
@@ -815,8 +793,7 @@ static void test_long_pieces(const void* arg) {
       }
     }
   }
-  // か゚ of Shift_JIS-2004, a code mapped to a sequence, followed by many
-  // combining characters stays.
+  // か゚ of Shift_JIS-2004, mapped to a sequence.
   {
     test_buf_t sjis = {NULL, 0, 0};
     uint8_t ka[] = {0x82, 0xF5};

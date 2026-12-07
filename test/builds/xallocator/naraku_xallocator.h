@@ -1,10 +1,3 @@
-/**
- * @file naraku_xallocator.h
- *
- * The allocator of the host for the build with `-DNARAKU_XALLOCATOR`, which
- * keeps the blocks alive and their sizes.
- */
-
 #ifndef NARAKU_XALLOCATOR_H
 #define NARAKU_XALLOCATOR_H
 

@@ -1,8 +1,7 @@
 /**
- * The first matches of the DFA, by which the matching finds the nearest ends of
- * the shortest matches of the absence operators: read forward, the first end of
- * a match, not the end of the first match by the priorities of the NFA; read
- * backward down to a bound, the first beginning.
+ * The first matches of the DFA: read forward, the first end of a match, not the
+ * end of the first match by the priorities of the NFA; read backward down to a
+ * bound, the first beginning.
  */
 
 #include "test_support.h"
@@ -13,8 +12,7 @@
 
 #include <string.h>
 
-// The NFA of `abc|b` (the state 0), and where a search begins, a lazy loop
-// over the characters (of the set 0) before it (the state 6).
+// The NFA of `abc|b`, and from the state 6, a lazy loop over the characters before it.
 static const ink_nfa_state_t FORWARD[] = {
   {.op = INK_NFA_SPLIT, .arg = 4, .next = 1},
   {.op = INK_NFA_CODE, .arg = 'a', .next = 2},
@@ -26,7 +24,6 @@ static const ink_nfa_state_t FORWARD[] = {
   {.op = INK_NFA_SET, .arg = 0, .next = 6},
 };
 
-// The same, read backward.
 static const ink_nfa_state_t REVERSE[] = {
   {.op = INK_NFA_SPLIT, .arg = 4, .next = 1},
   {.op = INK_NFA_CODE, .arg = 'c', .next = 2},
@@ -38,8 +35,6 @@ static const ink_nfa_state_t REVERSE[] = {
   {.op = INK_NFA_SET, .arg = 0, .next = 6},
 };
 
-// The classes: the codes before `a` (with the newline), `a`, `b`, `c`, the
-// codes after it, an invalid character and the end of the string.
 static const uint32_t RANGES[] = {0, 0, 'a', 1, 'b', 2, 'c', 3, 'c' + 1, 4};
 
 static const uint32_t ALL_CODES[] = {0, UINT32_MAX};
@@ -77,8 +72,6 @@ static ink_program_t* new_program(void) {
   return prog;
 }
 
-// The first match from `pos`: its position, or `SIZE_MAX` for none, and
-// `SIZE_MAX - 1` if the DFA gave up.
 static size_t
 first(const ink_program_t* prog, ink_dfa_t* dfa, size_t limit, bool reverse, uint32_t root, size_t pos, size_t bound) {
   ink_check_t check;
@@ -118,22 +111,15 @@ static void test_first_matches(const void* arg) {
     size_t bound;
     size_t expected;
   } cases[] = {
-    // The first end of a match from a position after it: `b` from 2 ends
-    // before `abc` from 1 does.
     {false, 6, 0, 0, 3},
     {false, 6, 3, 3, 6},
     {false, 6, 6, 6, SIZE_MAX},
-    // From the position only.
     {false, 0, 2, 2, 3},
     {false, 0, 1, 1, 4},
     {false, 0, 0, 0, SIZE_MAX},
-    // Backward: the beginning of a match that ends at the position nearest
-    // to it, down to the bound.
     {true, 0, 3, 0, 2},
     {true, 0, 4, 0, 1},
     {true, 0, 4, 2, SIZE_MAX},
-    // Backward from the positions before it: `b` read back from 3 ends at
-    // 2, before `abc` read back from 4 does.
     {true, 6, 6, 0, 5},
     {true, 6, 5, 0, 2},
     {true, 6, 1, 0, SIZE_MAX},
