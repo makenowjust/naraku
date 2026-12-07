@@ -1,7 +1,3 @@
-// The operations on a whole byte sequence of a scheme: scanning, counting
-// the characters and finding the offset of one, and the span of an invalid
-// part.
-
 #include "common.h"
 
 #include <string.h>  // for memcpy
@@ -13,7 +9,7 @@
 // ============================================================================
 
 // Returns the length of the ASCII prefix of `p[0..n)`, reading a word at a
-// time (like Ruby's `search_nonascii`).
+// time.
 static inline size_t ascii_prefix(const uint8_t* p, size_t n) {
   size_t i = 0;
   while (n - i >= 8) {
@@ -101,9 +97,8 @@ size_t nk_scheme_invalid_span(nk_scheme_t s, const uint8_t* p, size_t n) {
   }
 
   if (s != NK_SCHEME_UTF_8) {
-    // An incomplete character at the end is one maximal invalid part. For an
-    // invalid one, the longest prefix that is still a valid prefix of a
-    // character, at least the minimal unit.
+    // For an invalid character, the longest prefix that is still a valid
+    // prefix of a character.
     if (c.status == NK_CHAR_INCOMPLETE) {
       return n;
     }

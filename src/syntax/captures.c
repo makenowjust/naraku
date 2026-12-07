@@ -5,8 +5,7 @@
 #include <stdint.h>
 #include <string.h>
 
-// The table of the captures of a parser: the entries (the numbers of the
-// groups of a name, or of a number), and the map from the names to them.
+// The table of the captures of a parser and the map from the names to them.
 
 #define CAPTURE_NAMES_MAP_MIN_BUCKETS 16
 
@@ -36,7 +35,7 @@ static inline bool should_rehash_after_put(const nk_capture_names_map_t* map, bo
     return false;
   }
 
-  // Rehash threshold is 70%: ceil(map->buckets_len * 7 / 10), computed without overflow.
+  // ceil(map->buckets_len * 7 / 10), without overflow.
   size_t q = map->buckets_len / 10;
   size_t r = map->buckets_len % 10;
 

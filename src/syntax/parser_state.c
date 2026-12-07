@@ -1,7 +1,5 @@
-// The state of a parser (`nk_parser_t`), shared by the parser
-// (`nk_parser_parse`) and the light parser (`nk_prism_parse_regexp`): its
-// initialization, its warnings, the execution settings written at the head of
-// the pattern, and its release.
+// The state of a parser (`nk_parser_t`), shared by the parser and the light
+// parser.
 
 #include <naraku/syntax.h>
 #include <naraku/internal/arena.h>
@@ -186,7 +184,6 @@ void ink_parser_write_setting(nk_parser_t* parser, nk_execution_setting_t settin
     case NK_EXECUTION_SETTING_MEMO_TABLE:
       settings->match_options.memo_table = (nk_memo_table_strategy_t)value;
       break;
-    // The settings without a value are only their bits.
     case NK_EXECUTION_SETTING_NO_BACKTRACK:
     case NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE:
       break;

@@ -7,18 +7,13 @@
 
 // ============================================================================
 //
-// Properties of strings: static lists of strings, in Unicode code points for
-// the encodings of Unicode codes, and in the codes of each consistent charset
-// of the other encodings (the table of the charset, if it has some string).
-// The consistent charsets of the carriers' UTF-8 build theirs into the host's
-// cache.
+// Properties of strings
 //
 // ============================================================================
 
-// The list of no strings (`data` is never NULL).
+// `data` is never NULL.
 static const uint32_t NO_STRINGS[1] = {0};
 
-// The charset of mode `m` of `enc` and how it has `string_prop`.
 static nk_prop_kind_t string_prop_kind_of(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
@@ -37,7 +32,6 @@ static nk_prop_kind_t string_prop_kind_of(
   return ink_charset_builds_string_props(cs) ? NK_PROP_DERIVED : NK_PROP_STATIC;
 }
 
-// The strings of `string_prop` in `props` (a part, or the union of all).
 static nk_strings_t strings_of(const ink_string_props_t* props, nk_string_prop_t string_prop) {
   if (string_prop == NK_MAX_STRING_PROP) {
     size_t count = 0;
@@ -69,13 +63,10 @@ nk_error_t nk_encoding_string_prop_strings(
 ) {
   const ink_charset_t* cs = NULL;
   if (string_prop_kind_of(enc, m, string_prop, &cs) != NK_PROP_STATIC) {
-    // NK_PROP_DERIVED: use nk_encoding_string_prop_strings_cached.
     return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
   }
 
-  // An encoding of Unicode codes has the Unicode charset in both modes. The
-  // other charsets (a mapped charset, or the Unicode charset limited to ASCII,
-  // where no string of emoji fits) have their own tables or none.
+  // No string of emoji fits in the Unicode charset limited to ASCII.
   const ink_string_props_t* props = NULL;
   if (cs->kind == INK_CHARSET_KIND_UNICODE && !INK_CHARSET_UNICODE_IS_LIMITED(cs)) {
     props = &STRING_PROPS_UNICODE;
@@ -113,22 +104,16 @@ nk_error_t nk_encoding_string_prop_strings_cached(
 
 // ============================================================================
 //
-// The strings built at run time (the consistent charsets of the carriers'
-// UTF-8), as a static table of a mapped charset lists them: the strings of
-// Unicode with every code of each of their characters (the code point itself,
-// and the codes of the emoji mapped to it), and the codes mapped to a whole
-// string as strings of one code.
+// The strings built at run time, as a static table of a mapped charset lists
+// them: the strings of Unicode with every code of each of their characters,
+// and the codes mapped to a whole string as strings of one code.
 //
-// They are made in their order, without sorting them: the strings of a part
-// of Unicode are sorted, so that the strings with the same first characters
-// are together. After the same first codes, the string that ends there comes
-// first, and then the codes of the next characters of the others, in
-// increasing order (a code is of one character only).
+// They are made in their order without sorting them, as the strings of a part
+// of Unicode are sorted.
 //
 // ============================================================================
 
-// Sorts `keys[0..n)` (merge sort, with `tmp` of `n` elements; nothing to do
-// for the keys in order, as most are).
+// Most keys are already in order.
 static void sort_keys(uint64_t* keys, uint64_t* tmp, size_t n) {
   size_t in_order = 1;
   while (in_order < n && keys[in_order - 1] < keys[in_order]) {
@@ -158,7 +143,6 @@ static void sort_keys(uint64_t* keys, uint64_t* tmp, size_t n) {
   }
 }
 
-// Growing arrays.
 typedef struct {
   uint32_t* data;
   size_t len;
@@ -202,37 +186,28 @@ static bool keys_reserve(keys_t* k, size_t more) {
   return ok;
 }
 
-// The key of a code of the walk with the index of its group (the strings of
-// its character), or a code mapped to a whole string.
 #define KEY(code, group) (((uint64_t)(code) << 32) | (group))
 #define SEQUENCE_GROUP UINT32_MAX
 
 typedef struct {
   const ink_charset_t* cs;
-  // The strings of Unicode, and the offsets of those of the part in them.
   const uint32_t* unicode;
   uint32_t* offsets;
   size_t offsets_cap;
   uint32_t part_count;
-  // The codes of the charset mapped to another character than themselves
-  // (not to a string), as `KEY(character, code)`, sorted.
+  // The codes mapped to another character than themselves, sorted.
   uint64_t* others;
   size_t other_count;
   size_t others_cap;
-  // The most codes of a character (itself and its other codes).
   uint32_t max_codes;
-  // The codes of the walk so far (as many as the longest string of Unicode),
-  // and the room for the codes of the characters of the rest of one string
-  // (`max_codes` each, their numbers and the choices of the walk over them).
+  // `choices` has the codes of the characters of the rest of one string, their
+  // numbers and the choices of the walk over them.
   uint32_t* prefix;
   size_t prefix_cap;
   uint32_t* choices;
   size_t choices_cap;
-  // The keys of the codes of each position of the walk (and the room to sort
-  // them), and the groups (`lo`, `hi`) of the strings of their characters.
   keys_t keys;
   words_t groups;
-  // The strings built, and the number of those of the part.
   words_t out;
   uint32_t count;
 } build_t;
@@ -247,9 +222,6 @@ static void build_free(build_t* b) {
   NARAKU_XFREE_SIZED(b->out.data, b->out.cap * sizeof(uint32_t));
 }
 
-// Lists the codes mapped to another character than themselves (the emoji),
-// sorted by the character, from the rows of the table (the codes out of the
-// linear ranges).
 static nk_error_t list_others(build_t* b) {
   const ink_charset_t* cs = b->cs;
   size_t cap = 0;
@@ -285,7 +257,6 @@ static nk_error_t list_others(build_t* b) {
   return NK_SUCCESS;
 }
 
-// The index of the first of the other codes of the character `u` in `b->others`.
 static size_t first_other(const build_t* b, uint32_t u) {
   size_t lo = 0;
   size_t hi = b->other_count;
@@ -300,9 +271,7 @@ static size_t first_other(const build_t* b, uint32_t u) {
   return lo;
 }
 
-// Writes the codes of the character `u` in increasing order to `out` (at
-// most `b->max_codes`) and returns their number: itself if it is its own
-// code, and its other codes.
+// The codes of the character `u` in increasing order.
 static uint32_t codes_of(const build_t* b, uint32_t u, uint32_t* out) {
   bool itself = ink_charset_mapped_case_unicode(b->cs, u) == u;
   uint32_t n = 0;
@@ -320,8 +289,6 @@ static uint32_t codes_of(const build_t* b, uint32_t u, uint32_t* out) {
   return n;
 }
 
-// Compares the string of Unicode `a` (its length and its characters) with the
-// characters `chars[0..len)`, a prefix first.
 static int compare_string(const uint32_t* a, const uint32_t* chars, uint32_t len) {
   uint32_t n = a[0] < len ? a[0] : len;
   for (uint32_t k = 0; k < n; k++) {
@@ -332,7 +299,6 @@ static int compare_string(const uint32_t* a, const uint32_t* chars, uint32_t len
   return (a[0] > len) - (a[0] < len);
 }
 
-// Whether the part has the string of the characters `chars[0..len)`.
 static bool part_has(const build_t* b, const uint32_t* chars, uint32_t len) {
   size_t lo = 0;
   size_t hi = b->part_count;
@@ -361,13 +327,10 @@ static nk_error_t emit(build_t* b, const uint32_t* codes, uint32_t len) {
   return NK_SUCCESS;
 }
 
-// Builds, in their order, the strings of codes of the strings of the part
-// `lo..hi`, which have the same first `depth` characters (whose codes are
-// `b->prefix[0..depth)`).
+// The strings of the part `lo..hi` have the same first `depth` characters.
 static nk_error_t walk(build_t* b, uint32_t lo, uint32_t hi, uint32_t depth) {
   const ink_charset_t* cs = b->cs;
   nk_error_t err;
-  // The string of these characters only comes first.
   if (b->unicode[b->offsets[lo]] == depth) {
     err = emit(b, b->prefix, depth);
     if (err != NK_SUCCESS) {
@@ -378,8 +341,7 @@ static nk_error_t walk(build_t* b, uint32_t lo, uint32_t hi, uint32_t depth) {
   if (lo == hi) {
     return NK_SUCCESS;
   }
-  // The rest of one string: every combination of the codes of its characters
-  // (each in increasing order), in their order.
+  // The rest of one string: every combination of the codes of its characters.
   if (depth > 0 && hi - lo == 1) {
     const uint32_t* string = b->unicode + b->offsets[lo];
     uint32_t len = string[0];
@@ -412,8 +374,6 @@ static nk_error_t walk(build_t* b, uint32_t lo, uint32_t hi, uint32_t depth) {
     }
   }
 
-  // The groups of the strings by the next character, and the keys of the
-  // codes of the character.
   size_t key_base = b->keys.len;
   size_t group_base = b->groups.len;
   for (uint32_t i = lo; i < hi;) {
@@ -456,8 +416,6 @@ static nk_error_t walk(build_t* b, uint32_t lo, uint32_t hi, uint32_t depth) {
     }
   }
 
-  // The codes in increasing order (the room above the keys to sort them is
-  // free again for the walks after them).
   size_t n = b->keys.len - key_base;
   if (!keys_reserve(&b->keys, n)) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
@@ -526,7 +484,6 @@ ink_string_props_build(const ink_charset_t* cs, ink_string_props_t* out_props, u
   }
   out_props->starts[INK_STRING_PROP_PART_COUNT] = (uint32_t)b.out.len;
 
-  // The strings in an array of their size (at least 1).
   size_t cap = b.out.len > 0 ? b.out.len : 1;
   uint32_t* data = NARAKU_XREALLOC_SIZED(b.out.data, cap * sizeof(uint32_t), b.out.cap * sizeof(uint32_t));
   if (data == NULL) {

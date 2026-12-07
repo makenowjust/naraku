@@ -10,27 +10,16 @@
 // Unicode normalization
 //
 // The text is read as pieces cut at the boundaries where the normalization of
-// the text after does not depend on the text before: before a character whose
-// decomposition starts with a starter that does not combine with a character
-// before it (for the composed forms). The normalization of a text is the
-// normalization of its pieces, one after another.
+// the text after does not depend on the text before. A run of characters that
+// are Yes by the quick check, with the non-starters in the canonical order, is
+// copied as it is.
 //
-// A scan reads the characters by the quick check properties of the UCD: a run
-// of characters that are Yes, with the non-starters in the canonical order, is
-// already normalized, and is copied as it is. At a character that may change
-// (No or Maybe, or a non-starter out of the order), the piece from the last
-// starter before it is decomposed, put in the canonical order, composed (NFC
-// and NFKC) and encoded, and the scan continues after it.
+// A piece is normalized in a buffer on the stack. A longer piece is normalized
+// as a stream read again from the text, so that nothing is allocated.
 //
-// A piece is normalized in a buffer on the stack. A longer piece (a character
-// followed by more combining characters than the buffer has room for) is
-// normalized as a stream read again from the text, so that nothing is
-// allocated.
-//
-// A non-Unicode encoding (the consistent mode, and GB18030) maps its codes to
-// Unicode for the normalization, and the result back to its codes: a piece
-// whose result has a character without a code stays as it is, and a code
-// without a character of Unicode is a piece by itself.
+// A non-Unicode encoding maps its codes to Unicode for the normalization, and
+// the result back to its codes: a piece whose result has a character without
+// a code stays as it is.
 //
 // ============================================================================
 
@@ -46,7 +35,6 @@
 
 #define UNMAPPED INK_CHARSET_UNMAPPED
 
-// The information of a code point (`NORMALIZATION_*` of the generated header).
 static inline uint16_t info_of(uint32_t u) {
   return u < 0x110000 ? normalization_info(u) : 0;
 }
@@ -56,9 +44,8 @@ static inline uint16_t info_of(uint32_t u) {
 // ----------------------------------------------------------------------------
 
 typedef struct {
-  /** The bits of the information of the quick check values other than Yes. */
   uint16_t not_yes;
-  /** The bit of Maybe (the characters that combine with a character before them; 0 for NFD and NFKD). */
+  /** 0 for NFD and NFKD. */
   uint16_t maybe;
   /** The code points below it are starters with the quick check Yes. */
   uint32_t stable_below;
@@ -98,7 +85,6 @@ static bool form_valid(nk_normalization_form_t form) {
 // Decomposition
 // ----------------------------------------------------------------------------
 
-// Reads a code point of the units of a record.
 static inline uint32_t record_code(const uint16_t** p) {
   uint32_t unit = *(*p)++;
   if (unit >= 0xD800 && unit < 0xDC00) {
@@ -107,7 +93,6 @@ static inline uint32_t record_code(const uint16_t** p) {
   return unit;
 }
 
-// The full decomposition of `u` in the form: its first code point, or `u`.
 static uint32_t first_decomposed(uint32_t u, bool compat) {
   if (u - HANGUL_S_BASE < HANGUL_S_COUNT) {
     return HANGUL_L_BASE + (u - HANGUL_S_BASE) / HANGUL_N_COUNT;
@@ -129,9 +114,7 @@ static uint32_t first_decomposed(uint32_t u, bool compat) {
   return record_code(&p);
 }
 
-// The full decomposition of `u` in the form, into `out`
-// (NORMALIZATION_MAX_COMPAT_LEN code points). Returns the number of the code
-// points (`u` itself when it does not decompose).
+// `out` has NORMALIZATION_MAX_COMPAT_LEN code points.
 static unsigned decompose(uint32_t u, bool compat, uint32_t* out) {
   if (u - HANGUL_S_BASE < HANGUL_S_COUNT) {
     uint32_t index = u - HANGUL_S_BASE;
@@ -164,7 +147,6 @@ static unsigned decompose(uint32_t u, bool compat, uint32_t* out) {
   return 1;
 }
 
-// The primary composite of `first` and `second`, or 0.
 static uint32_t compose_pair(uint32_t first, uint32_t second) {
   if (first - HANGUL_L_BASE < HANGUL_L_COUNT && second - HANGUL_V_BASE < HANGUL_V_COUNT) {
     return HANGUL_S_BASE + ((first - HANGUL_L_BASE) * HANGUL_V_COUNT + (second - HANGUL_V_BASE)) * HANGUL_T_COUNT;
@@ -195,17 +177,14 @@ static uint32_t compose_pair(uint32_t first, uint32_t second) {
   return 0;
 }
 
-// Whether `ccc` (of a character that follows a starter, now `*starter`)
-// composes with the starter: not blocked from it (nothing between them, or the
-// last character between them is a non-starter of a lower class), and a
-// primary composite of them. Updates the starter, or the state of the
-// characters between (`*between`, `*last_ccc`) when it does not compose.
+// Whether `u` composes with the starter: not blocked from it, and a primary
+// composite of them.
 static inline bool
 compose_step(uint32_t* starter, bool* between, unsigned* last_ccc, uint32_t u, unsigned ccc, uint16_t maybe) {
   if ((!*between || (*last_ccc != 0 && *last_ccc < ccc)) && (info_of(u) & maybe) != 0) {
     uint32_t composite = compose_pair(*starter, u);
     if (composite != 0) {
-      // A primary composite is a starter (rakelib/generators/normalization.rb checks it).
+      // A primary composite is a starter.
       *starter = composite;
       return true;
     }
@@ -215,15 +194,12 @@ compose_step(uint32_t* starter, bool* between, unsigned* last_ccc, uint32_t u, u
   return false;
 }
 
-// Whether the normalization in the form has a boundary before `u` (the first
-// character of a code).
 static bool boundary_before(const form_t* form, uint32_t u) {
   uint16_t info = info_of(u);
   if ((info & NORMALIZATION_CCC_MASK) != 0 || (info & form->maybe) != 0) {
     return false;
   }
   if ((info & form->not_yes) == 0) {
-    // A starter with the quick check Yes (rakelib/generators/normalization.rb checks it).
     return true;
   }
   uint16_t first = info_of(first_decomposed(u, form->compat));
@@ -235,9 +211,7 @@ static bool boundary_before(const form_t* form, uint32_t u) {
 // ----------------------------------------------------------------------------
 
 typedef enum {
-  /** The codes are the Unicode characters. */
   READ_UNICODE = 0,
-  /** A mapped charset: the codes map to the Unicode characters. */
   READ_MAPPED = 1,
 } read_kind_t;
 
@@ -245,12 +219,8 @@ typedef struct {
   read_kind_t kind;
   const ink_charset_t* cs;
   const form_t* form;
-  /** Whether a byte below 0x80 is the ASCII character (an ASCII-compatible scheme). */
   bool ascii_fast;
-  /**
-   * Whether only to tell whether the text is normalized (no output): the
-   * scan stops at the first piece that changes, with `read` at its start.
-   */
+  /** The scan stops at the first piece that changes, with `read` at its start. */
   bool check_only;
   /** For the tests: normalize every piece, without the quick check. */
   bool without_quick_check;
@@ -258,8 +228,6 @@ typedef struct {
   bool stream_pieces;
 } params_t;
 
-// A code read as Unicode characters: one (`u`), the characters of a code
-// mapped to a sequence (`sequence`), or none (`u` is UNMAPPED).
 typedef struct {
   uint32_t u;
   const uint32_t* sequence;
@@ -289,11 +257,8 @@ static inline unsigned sequence_count(const uint32_t* sequence) {
   return count;
 }
 
-// The most code points of the decomposition of a code (of a code mapped to a sequence).
 #define MAX_CODE_DECOMPOSITION (INK_CHARSET_SEQUENCE_MAX_CHARS * NORMALIZATION_MAX_COMPAT_LEN)
 
-// The full decompositions of the characters of a code, into `out`
-// (MAX_CODE_DECOMPOSITION code points). Returns the number of the code points.
 static unsigned code_decomposition(const form_t* form, chars_t chars, uint32_t* out) {
   if (chars.sequence == NULL) {
     return decompose(chars.u, form->compat, out);
@@ -306,9 +271,6 @@ static unsigned code_decomposition(const form_t* form, chars_t chars, uint32_t* 
   return len;
 }
 
-// The class of a code for the scan: whether it is a starter with the quick
-// check Yes (a boundary before it), a non-starter with the quick check Yes
-// (its combining class), or may change.
 #define SCAN_MAY_CHANGE 0x100
 
 static inline unsigned scan_class(const params_t* params, uint32_t code) {
@@ -338,10 +300,7 @@ static inline unsigned scan_class(const params_t* params, uint32_t code) {
 // Encoding the result
 // ----------------------------------------------------------------------------
 
-// Encodes the code point `u` (a character of a piece of the text, not a
-// surrogate in UTF-8, UTF-16 and UTF-32) into `buf` (NK_SCHEME_MAX_CHAR_LEN
-// bytes): inline for the common schemes. Returns the length (0 if the scheme
-// cannot encode it).
+// `u` is not a surrogate. Returns 0 if the scheme cannot encode it.
 NARAKU_INLINE size_t encode_unicode(nk_scheme_t scheme, uint32_t u, uint8_t* buf) {
   switch (scheme) {
     case NK_SCHEME_UTF_8:
@@ -396,10 +355,8 @@ NARAKU_INLINE size_t encode_unicode(nk_scheme_t scheme, uint32_t u, uint8_t* buf
   }
 }
 
-// The code of the code point `u` of the result in a mapped charset, which
-// comes from the code `source`: `source` itself when it is the character of
-// `source`, else the code of the character in the area of `source`, or the
-// code that the encoding gives (UNMAPPED for none).
+// `source` itself when it is the character, else the code of the character in
+// the area of `source`.
 static uint32_t mapped_code(const ink_charset_t* cs, uint32_t u, uint32_t source) {
   if (ink_charset_mapped_to_unicode(cs, source) == u) {
     return source;
@@ -407,8 +364,6 @@ static uint32_t mapped_code(const ink_charset_t* cs, uint32_t u, uint32_t source
   return ink_charset_mapped_from_unicode_near(cs, u, source);
 }
 
-// The output of a piece: its encoded result is compared with the piece (`same`),
-// and written to `out` (when not NULL) while it fits in `room`.
 typedef struct {
   const uint8_t* piece;
   size_t piece_len;
@@ -430,19 +385,16 @@ static inline void sink_put(sink_t* sink, const uint8_t* bytes, size_t k) {
 // A piece in a buffer on the stack
 // ----------------------------------------------------------------------------
 
-/** A code point of a piece: `code` is the code point and its combining class in bits 24..31. */
 typedef struct {
+  /** The combining class is in bits 24..31. */
   uint32_t code;
-  /** The code of the charset that the code point comes from (a mapped charset). */
+  /** The code of the mapped charset that the code point comes from. */
   uint32_t source;
 } item_t;
 
 #define ITEM_CODE(item) ((item).code & 0x1FFFFF)
 #define ITEM_CCC(item) ((item).code >> 24)
 
-// The code points of a piece on the stack: a longer piece (a character
-// followed by many combining characters) is normalized as a stream, without a
-// buffer.
 #define STACK_ITEMS 64
 
 typedef struct {
@@ -451,7 +403,6 @@ typedef struct {
   size_t len;
 } work_t;
 
-// Sorts a run of non-starters by their combining classes (stably).
 static void sort_run(item_t* run, size_t len, item_t* scratch) {
   if (len <= 16) {
     for (size_t i = 1; i < len; i++) {
@@ -465,7 +416,6 @@ static void sort_run(item_t* run, size_t len, item_t* scratch) {
     }
     return;
   }
-  // A counting sort for a longer run.
   size_t starts[256] = {0};
   for (size_t i = 0; i < len; i++) {
     starts[ITEM_CCC(run[i])]++;
@@ -482,7 +432,6 @@ static void sort_run(item_t* run, size_t len, item_t* scratch) {
   memcpy(run, scratch, len * sizeof(item_t));
 }
 
-// Puts the non-starters of `w` in the canonical order.
 static void reorder(work_t* w) {
   size_t i = 0;
   while (i < w->len) {
@@ -501,7 +450,6 @@ static void reorder(work_t* w) {
   }
 }
 
-// The canonical composition of `w` (in the canonical order).
 static void compose(work_t* w, uint16_t maybe) {
   size_t out = 0;
   size_t starter = SIZE_MAX;
@@ -525,9 +473,7 @@ static void compose(work_t* w, uint16_t maybe) {
   w->len = out;
 }
 
-// Encodes the items of `w` into `bytes` (NK_SCHEME_MAX_CHAR_LEN bytes per
-// item). Returns the length, or SIZE_MAX if a character has no code (a mapped
-// charset).
+// Returns SIZE_MAX if a character has no code.
 NARAKU_INLINE size_t encode_items(nk_scheme_t scheme, const params_t* params, const work_t* w, uint8_t* bytes) {
   size_t len = 0;
   if (params->kind != READ_MAPPED) {
@@ -576,31 +522,23 @@ NARAKU_INLINE size_t encode_items(nk_scheme_t scheme, const params_t* params, co
 // A long piece as a stream
 //
 // The result of a piece is read again from the text as often as needed, with
-// a state of a few positions: the decompositions of the codes (`dpos_t`), the
-// canonical order (a run of non-starters is given by its classes in increasing
-// order, each by a scan of the run: `order_t`), and the composition (the final
-// value of a starter by a first scan of the characters up to the next
-// starter, then the characters that it does not take by a second one:
-// `output_t`). The time is the length of the piece times the number of the
-// classes of a run.
+// a state of a few positions. The time is the length of the piece times the
+// number of the classes of a run.
 // ----------------------------------------------------------------------------
 
 typedef struct {
   nk_scheme_t scheme;
   const params_t* params;
   const uint8_t* src;
-  /** The end of the piece. */
   size_t end;
 } stream_t;
 
-/** A code point of the result: its combining class and the code it comes from. */
 typedef struct {
   uint32_t u;
   unsigned ccc;
   uint32_t source;
 } element_t;
 
-/** A position in the decompositions of the codes of a piece. */
 typedef struct {
   size_t pos;
   unsigned index;
@@ -610,7 +548,6 @@ static bool dpos_equal(dpos_t a, dpos_t b) {
   return a.pos == b.pos && a.index == b.index;
 }
 
-// Reads the code point of the decompositions at `*d`.
 static bool decomposed_next(const stream_t* s, dpos_t* d, element_t* e) {
   if (d->pos >= s->end) {
     return false;
@@ -628,12 +565,10 @@ static bool decomposed_next(const stream_t* s, dpos_t* d, element_t* e) {
   return true;
 }
 
-/** A position in the decompositions in the canonical order. */
 typedef struct {
-  /** The next position out of a run. */
   dpos_t next;
   bool in_run;
-  /** The run of non-starters: its start, its end, the position of the scan, and the class given. */
+  /** The run of non-starters is given by its classes in increasing order. */
   dpos_t run_start;
   dpos_t run_end;
   dpos_t scan;
@@ -650,7 +585,6 @@ static bool ordered_next(const stream_t* s, order_t* o, element_t* e) {
       if (e->ccc == 0) {
         return true;
       }
-      // A run of non-starters from `at`: its end and its lowest class.
       unsigned lowest = e->ccc;
       dpos_t p = o->next;
       for (;;) {
@@ -673,7 +607,6 @@ static bool ordered_next(const stream_t* s, order_t* o, element_t* e) {
         return true;
       }
     }
-    // The next class of the run.
     unsigned next = 256;
     element_t x;
     for (dpos_t p = o->run_start; !dpos_equal(p, o->run_end) && decomposed_next(s, &p, &x);) {
@@ -691,12 +624,10 @@ static bool ordered_next(const stream_t* s, order_t* o, element_t* e) {
   }
 }
 
-/** A position in the result (in the canonical order, and composed for NFC and NFKC). */
 typedef struct {
   order_t order;
   /** The characters after the last starter given that are not given yet. */
   size_t remaining;
-  /** The composition of the starter over them (in the second scan). */
   uint32_t starter;
   bool between;
   unsigned last_ccc;
@@ -718,10 +649,10 @@ static bool output_next(const stream_t* s, output_t* it, element_t* e) {
     return false;
   }
   if (e->ccc != 0) {
-    // A non-starter before the first starter of the piece.
     return true;
   }
-  // A starter: its final value, and the number of the characters up to the next starter.
+  // The final value of a starter by a first scan of the characters up to the
+  // next starter, then the characters that it does not take by a second one.
   order_t scan = it->order;
   uint32_t value = e->u;
   bool between = false;
@@ -751,8 +682,7 @@ static bool output_next(const stream_t* s, output_t* it, element_t* e) {
   return true;
 }
 
-// Encodes the result of the piece `src[start..s->end)` to `sink`. Returns
-// false if a character has no code (a mapped charset).
+// Returns false if a character has no code.
 static bool encode_stream(const stream_t* s, size_t start, sink_t* sink) {
   const params_t* params = s->params;
   output_t it = {.order = {.next = {start, 0}}};
@@ -770,7 +700,6 @@ static bool encode_stream(const stream_t* s, size_t start, sink_t* sink) {
     uint32_t code = UNMAPPED;
     const uint32_t* sequence = ink_charset_mapped_sequence_chars(params->cs, e.source);
     if (sequence != NULL) {
-      // A code mapped to a sequence whose characters are the next code points is that code.
       output_t peek = it;
       unsigned count = sequence_count(sequence);
       bool same = e.u == sequence[0];
@@ -804,19 +733,13 @@ static bool encode_stream(const stream_t* s, size_t start, sink_t* sink) {
 // ----------------------------------------------------------------------------
 
 typedef struct {
-  /** The end of the piece in the input. */
   size_t end;
-  /** The length of its result. */
   size_t len;
-  /** Whether the result differs from the piece. */
   bool modified;
-  /** Whether the result is written (it fits in the room). */
   bool written;
 } piece_t;
 
-// The end of the piece that starts at `start` (a boundary): the first boundary
-// after its first character, an invalid character, or a code without a
-// character of Unicode (which is a piece by itself).
+// A code without a character of Unicode is a piece by itself.
 static size_t piece_end(nk_scheme_t scheme, const params_t* params, const uint8_t* src, size_t n, size_t start) {
   size_t pos = start;
   while (pos < n) {
@@ -836,9 +759,7 @@ static size_t piece_end(nk_scheme_t scheme, const params_t* params, const uint8_
   return pos;
 }
 
-// Normalizes the long piece `src[start..end)` as a stream: a first pass for
-// the length of the result (and whether it has codes and differs from the
-// piece), and a second one to write it.
+// A first pass for the length of the result, and a second one to write it.
 static piece_t normalize_long_piece(
   nk_scheme_t scheme,
   const params_t* params,
@@ -867,8 +788,6 @@ static piece_t normalize_long_piece(
   return piece;
 }
 
-// Normalizes the piece that starts at `start` (a boundary), and writes its
-// result to `dst` (NULL to check only) when it fits in `room`.
 NARAKU_INLINE piece_t normalize_piece(
   nk_scheme_t scheme,
   const params_t* params,
@@ -891,7 +810,6 @@ NARAKU_INLINE piece_t normalize_piece(
     chars_t chars = chars_of(params, c.code);
     if (chars.u == UNMAPPED) {
       if (pos == start) {
-        // A code without a character of Unicode: a piece by itself, as it is.
         pos += c.len;
       }
       break;
@@ -941,9 +859,7 @@ NARAKU_INLINE piece_t normalize_piece(
 // The scan
 // ----------------------------------------------------------------------------
 
-// The last boundary in `src[from..limit]`, a run that the scan found
-// unchanged from the boundary `from`: the last position at or before `limit`
-// before a starter (or `from`).
+// `src[from..limit]` is a run that the scan found unchanged.
 static size_t
 last_boundary(nk_scheme_t scheme, const params_t* params, const uint8_t* src, size_t n, size_t from, size_t limit) {
   size_t found = from;
@@ -957,9 +873,7 @@ last_boundary(nk_scheme_t scheme, const params_t* params, const uint8_t* src, si
   return found;
 }
 
-// Copies the run `src[span..end)` (unchanged by the normalization) to
-// `dst[*written..cap)`, or as much of it as fits up to a boundary. Returns the
-// end of what is copied.
+// Copies as much of the run as fits up to a boundary.
 NARAKU_INLINE size_t copy_run(
   nk_scheme_t scheme,
   const params_t* params,
@@ -974,15 +888,15 @@ NARAKU_INLINE size_t copy_run(
   if (end - span > cap - *written) {
     end = last_boundary(scheme, params, src, n, span, span + (cap - *written));
   }
-  if (end > span) {  // `dst` and `src` may be NULL with nothing to copy
+  if (end > span) {  // `dst` and `src` may be NULL
     memcpy(dst + *written, src + span, end - span);
   }
   *written += end - span;
   return end;
 }
 
-// The normalization of `src[0..n)`, with the scheme as a constant at each
-// call in `normalize_any`, so that the reading of a character is inline.
+// The scheme is a constant at each call in `normalize_any`, so that the
+// reading of a character is inline.
 NARAKU_INLINE nk_normalize_t normalize_run(
   nk_scheme_t scheme,
   const params_t* params,
@@ -996,9 +910,8 @@ NARAKU_INLINE nk_normalize_t normalize_run(
   const form_t* form = params->form;
   bool ascii_fast = params->ascii_fast;
   bool check_only = params->check_only;
-  // The scan: `span` is the start of the run not written yet (a boundary),
-  // `starter` the last boundary of the run before `pos`, and `last_ccc` the
-  // combining class of the character before `pos` in the run.
+  // `span` is the start of the run not written yet, and `starter` the last
+  // boundary of the run before `pos`.
   size_t span = 0;
   size_t starter = 0;
   unsigned last_ccc = 0;
@@ -1029,8 +942,6 @@ NARAKU_INLINE nk_normalize_t normalize_run(
       continue;
     }
 
-    // The piece from the last starter, or from this character when the
-    // normalization has a boundary before it.
     if (cls == SCAN_MAY_CHANGE && boundary_before(form, chars_of(params, c.code).u)) {
       starter = pos;
     }
@@ -1047,15 +958,13 @@ NARAKU_INLINE nk_normalize_t normalize_run(
       normalize_piece(scheme, params, w, src, n, starter, check_only ? NULL : dst + written, cap - written);
     if (check_only) {
       if (piece.modified) {
-        // The start of the first piece that changes (nk_encoding_normalized_span).
         result.modified = true;
         result.read = starter;
         return result;
       }
     } else {
       if (!piece.written) {
-        // The piece is neither read nor written: `modified` is about the
-        // pieces before it.
+        // `modified` is about the pieces before it.
         result.read = span;
         result.written = written;
         return result;
@@ -1071,8 +980,8 @@ NARAKU_INLINE nk_normalize_t normalize_run(
   if (!check_only) {
     size_t end = copy_run(scheme, params, src, n, span, pos, dst, cap, &written);
     if (end != pos) {
-      // The output is full before the invalid character: it is reported when
-      // the normalization continues up to it.
+      // The invalid character is reported when the normalization continues up
+      // to it.
       result.error = NK_SUCCESS;
     }
     pos = end;
@@ -1087,11 +996,9 @@ NARAKU_INLINE nk_normalize_t normalize_run(
 // ----------------------------------------------------------------------------
 
 typedef enum {
-  /** Normalize through the reading of `params`. */
   ROUTE_NORMALIZE,
-  /** The text as it is (US-ASCII in the compat mode, as Ruby). */
+  /** US-ASCII in the compat mode, as Ruby. */
   ROUTE_AS_IS,
-  /** Valid ASCII characters, or other codes without a character, as they are (a limited Unicode charset). */
   ROUTE_LIMITED,
   ROUTE_UNSUPPORTED,
 } route_t;
@@ -1102,9 +1009,6 @@ static route_t route_of(const nk_encoding_t* enc, nk_charset_mode_t m, params_t*
   params->kind = READ_UNICODE;
   params->cs = NULL;
   params->ascii_fast = (info->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 && !params->without_quick_check;
-  // An encoding of Unicode codes normalizes its codes, unless its consistent
-  // charset maps some codes to other characters (the emoji of the carriers'
-  // UTF-8).
   bool unicode_codes = (info->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0;
   if (unicode_codes && (m == NK_CHARSET_COMPAT || enc->consistent_charset->kind != INK_CHARSET_KIND_MAPPED)) {
     return ROUTE_NORMALIZE;
@@ -1112,12 +1016,9 @@ static route_t route_of(const nk_encoding_t* enc, nk_charset_mode_t m, params_t*
   if (m == NK_CHARSET_COMPAT && s != NK_SCHEME_GB18030) {
     return s == NK_SCHEME_US_ASCII ? ROUTE_AS_IS : ROUTE_UNSUPPORTED;
   }
-  // GB18030 (in both modes) and the consistent mode of the others: through
-  // the mapping to Unicode of the consistent charset.
   const ink_charset_t* cs = enc->consistent_charset;
   if (cs->kind != INK_CHARSET_KIND_MAPPED) {
-    // A limited Unicode charset (US-ASCII and ASCII-8BIT): its characters
-    // are ASCII, which no normalization changes.
+    // No normalization changes ASCII.
     return ROUTE_LIMITED;
   }
   params->kind = READ_MAPPED;
@@ -1205,9 +1106,8 @@ nk_normalize_t nk_encoding_normalize(
   size_t cap
 ) {
   nk_normalize_t result = normalize_any(enc, m, form, false, 0, src, n, dst, cap);
-  // The normalization stops without an error only when the next piece does
-  // not fit in `dst`; when not even the first one fits, the caller must know
-  // that a larger buffer is needed.
+  // When not even the first piece fits, the caller must know that a larger
+  // buffer is needed.
   if (result.error == NK_SUCCESS && result.read == 0 && n > 0) {
     result.no_room = true;
   }
@@ -1261,20 +1161,18 @@ nk_error_t nk_encoding_is_normalized(
     return error;
   }
   if (span < n && nk_scheme_scan(enc->scheme, src + span, n - span).kind == NK_RANGE_BROKEN) {
-    // An invalid character after the start of the piece that is not normalized.
     return NK_ERR_INVALID_BYTE_SEQUENCE;
   }
   *out_normalized = span == n;
   return NK_SUCCESS;
 }
 
-// `n * factor`, or SIZE_MAX when it does not fit.
 static size_t saturating_multiply(size_t n, size_t factor) {
   return n > SIZE_MAX / factor ? SIZE_MAX : n * factor;
 }
 
 size_t nk_encoding_normalize_bound(const nk_encoding_t* enc, nk_normalization_form_t form, size_t n) {
-  // An invalid form gives the bound of the compatibility forms (the largest).
+  // An invalid form gives the largest bound.
   bool compat = form != NK_NORMALIZATION_NFC && form != NK_NORMALIZATION_NFD;
   switch (enc->scheme) {
     case NK_SCHEME_UTF_8:
@@ -1306,9 +1204,9 @@ size_t nk_encoding_normalize_bound(const nk_encoding_t* enc, nk_normalization_fo
   if (cs->kind != INK_CHARSET_KIND_MAPPED) {
     return n;
   }
-  // A code of at least one byte maps to its characters (several for a code
-  // mapped to a sequence), each of which decomposes to code points of codes
-  // of at most the longest character of the scheme.
+  // A code of at least one byte maps to its characters, each of which
+  // decomposes to code points of codes of at most the longest character of
+  // the scheme.
   size_t factor = (size_t)(compat ? NORMALIZATION_MAX_COMPAT_LEN : NORMALIZATION_MAX_CANONICAL_LEN) *
                   nk_scheme_info(enc->scheme)->max_len * (cs->sequence_count > 0 ? INK_CHARSET_SEQUENCE_MAX_CHARS : 1);
   return saturating_multiply(n, factor);

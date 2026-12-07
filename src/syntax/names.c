@@ -1,13 +1,9 @@
-// The lookup of the names in a pattern: the properties of `\p{...}` and the
-// characters of `\N{...}`. The parser leaves the names in the tree as they are
-// written; these are for the stage after parsing, which resolves them by the
-// charset of the encoding (with the data of the names of Unicode).
+// The lookup of the names of `\p{...}` and `\N{...}` after parsing.
 
 #include <naraku/syntax.h>
 #include <naraku/internal/syntax.h>
 
-// Converts a name (in the scheme of the pattern) into ASCII bytes for a
-// lookup. False if it has a character out of ASCII or is too long.
+// False if the name has a character out of ASCII or is too long.
 static bool name_to_ascii(nk_scheme_t scheme, const nk_pbuf_t* name_buf, uint8_t* out, size_t cap, size_t* out_len) {
   size_t len = 0;
   const uint8_t* bytes = name_buf->bytes;
@@ -24,16 +20,8 @@ static bool name_to_ascii(nk_scheme_t scheme, const nk_pbuf_t* name_buf, uint8_t
 }
 
 /**
- * Whether the name of the property `char_prop` may be used in `\p{...}` with the
- * charset of `mode` and the scheme `scheme` (as Ruby does):
- *
- * - The consistent mode, and the compat mode with a scheme of Unicode: all
- *   the names of Unicode (but Newline, which is internal).
- * - The compat mode with the schemes of the Japanese encodings
- *   (`NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES`): the POSIX names (but
- *   XPosixPunct, which is the internal property of `[[:punct:]]`), and Latin,
- *   Greek, Cyrillic, Hiragana, Katakana and Han.
- * - The compat mode with the other schemes: the POSIX names.
+ * Whether the property may be used in `\p{...}`, as Ruby does. Newline and
+ * XPosixPunct are internal.
  */
 static bool char_prop_name_allowed(nk_charset_mode_t mode, nk_scheme_t scheme, nk_char_prop_t char_prop) {
   if (char_prop > NK_MAX_CHAR_PROP) {
@@ -83,9 +71,6 @@ nk_error_t ink_lookup_prop_name(
     return NK_SUCCESS;
   }
 
-  // A property of strings, only under both `(*string_escapes)` and
-  // `(*class_sets)`, where the charset has its strings (static or built into a
-  // cache: they are not needed here).
   if (!string_escapes) {
     return NK_ERR_STRING_ESCAPES_REQUIRED;
   }
@@ -120,13 +105,11 @@ nk_error_t ink_lookup_char_name(
     case NK_ERR_CHAR_NAME_NOT_IN_ENCODING:
       return NK_ERR_CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN;
     case NK_ERR_UNSUPPORTED_ENCODING:
-      // The compat charset of a non-Unicode encoding has no mapping to Unicode.
       return NK_ERR_UNSUPPORTED_CHAR_NAME_IN_PATTERN;
     default:
       return err;
   }
 
-  // A named character sequence (two or more characters), only under `(*string_escapes)`.
   if (out_char_name->kind == NK_CHAR_NAME_SEQUENCE && !string_escapes) {
     return NK_ERR_STRING_ESCAPES_REQUIRED;
   }

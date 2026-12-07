@@ -1,5 +1,3 @@
-// Encoding a code in a scheme (nk_scheme_encode).
-
 #include "common.h"
 
 // ============================================================================

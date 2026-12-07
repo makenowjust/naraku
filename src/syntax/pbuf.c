@@ -1,6 +1,4 @@
-// The buffers of the bytes of the names and the literals (`nk_pbuf_t`), and
-// the encoding of a code by the scheme, shared by the lexer, the parser and
-// the light parser.
+// The buffers of the bytes of the names and the literals (`nk_pbuf_t`).
 
 #include <naraku/syntax.h>
 #include <naraku/internal/arena.h>
@@ -9,8 +7,6 @@
 #include <string.h>  // for memcpy
 
 nk_error_t ink_pbuf_append(nk_arena_t* arena, nk_pbuf_t* buf1, const nk_pbuf_t* buf2) {
-  // Special case: if both buffers are views and they are contiguous, we can
-  // create a new view that spans both buffers without copying.
   if (buf1->type == NK_PBUF_VIEW && buf2->type == NK_PBUF_VIEW && buf1->bytes_end == buf2->bytes) {
     buf1->bytes_end = buf2->bytes_end;
     return NK_SUCCESS;
@@ -21,14 +17,11 @@ nk_error_t ink_pbuf_append(nk_arena_t* arena, nk_pbuf_t* buf1, const nk_pbuf_t* 
   size_t new_len = len1 + len2;
 
   if (buf1->type == NK_PBUF_OWNED && buf1->cap >= new_len) {
-    // If `buf1` is already an owned buffer with enough capacity, we can append
-    // `buf2` to it without reallocating.
     memcpy((uint8_t*)buf1->bytes + len1, buf2->bytes, len2);
     buf1->bytes_end = buf1->bytes + new_len;
     return NK_SUCCESS;
   }
 
-  // Otherwise, we need a larger owned buffer in the arena.
   size_t new_cap = 8;
   while (new_cap < new_len) {
     new_cap *= 2;

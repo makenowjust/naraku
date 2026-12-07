@@ -5,22 +5,18 @@
 
 #include <stdint.h>  // for SIZE_MAX
 
-// The light parser (`ink_parse_light`, for `nk_prism_parse_regexp`): it
-// decides as the parser (`nk_parser_parse`) and the resolution of the
-// references (`nk_parser_postprocess`) do, without building the tree. It shares the lexer with the parser, and follows
-// the same steps of parsing (the same tokens in the same order, the same depths), so that the errors, their places, and
-// the warnings are the same.
+// The light parser decides as the parser and the resolution of the references
+// do, without building the tree. It follows the same steps of parsing (the
+// same tokens in the same order, the same depths), so that the errors, their
+// places, and the warnings are the same.
 //
 // In place of a tree, a step tells only whether what it parsed is an
 // assertion and which quantifier it is, which is all that the parser looks at
-// in the tree when parsing (an assertion cannot be repeated under
-// `(*strict_assertion_quantifiers)`, and a quantifier on a quantifier may be
-// warned of). The references are recorded in the order the resolution visits
-// them, and resolved after parsing.
+// in the tree when parsing.
 
 // ==========================================================================
 //
-// The references:
+// The references
 //
 // ==========================================================================
 
@@ -41,7 +37,6 @@ typedef struct {
   const uint8_t* span_bytes_end;
 } ref_t;
 
-// A name of a named group, and its span as written in the pattern.
 typedef struct {
   nk_pbuf_t name_buf;
   const uint8_t* name_bytes;
@@ -51,13 +46,11 @@ typedef struct {
 typedef struct {
   nk_parser_t* parser;
 
-  // The references, in the order of the resolution (the order of their
-  // beginnings in the pattern).
+  // In the order of the resolution.
   ref_t* refs;
   size_t refs_len;
   size_t refs_cap;
 
-  // The names of the named groups, in the order of the groups.
   group_name_t* group_names;
   size_t group_names_len;
   size_t group_names_cap;
@@ -80,15 +73,14 @@ static nk_error_t arena_array_reserve(nk_parser_t* parser, void** elems, size_t 
   return NK_SUCCESS;
 }
 
-// Records a reference; `*out_index` is its index (to set the end of the span
-// of a condition later), or SIZE_MAX if it is not recorded.
+// `*out_index` is SIZE_MAX if the reference is not recorded.
 static nk_error_t add_ref(light_parser_t* light, ref_t ref, size_t* out_index) {
   if (out_index != NULL) {
     *out_index = SIZE_MAX;
   }
   int name_kind = ref.kind == REF_CALL ? (int)NK_CALL_TARGET_KIND_NAME : (int)NK_REF_TARGET_KIND_NAME;
   if (ref.target_kind == name_kind && ref.name_buf.bytes >= ref.name_buf.bytes_end) {
-    return NK_SUCCESS;  // a reference whose target was an error, after recovering
+    return NK_SUCCESS;  // the target was an error, after recovering
   }
   nk_error_t err =
     arena_array_reserve(light->parser, (void**)&light->refs, light->refs_len, &light->refs_cap, sizeof(ref_t));
@@ -104,7 +96,7 @@ static nk_error_t add_ref(light_parser_t* light, ref_t ref, size_t* out_index) {
 
 static nk_error_t add_group_name(light_parser_t* light, const token_t* tok) {
   if (tok->data.named_group.name_buf.bytes >= tok->data.named_group.name_buf.bytes_end) {
-    return NK_SUCCESS;  // a group whose name was an error, after recovering
+    return NK_SUCCESS;  // the name was an error, after recovering
   }
   nk_error_t err = arena_array_reserve(
     light->parser,
@@ -126,11 +118,10 @@ static nk_error_t add_group_name(light_parser_t* light, const token_t* tok) {
 
 // ==========================================================================
 //
-// Parsing (the same steps as src/syntax/parse.c, without the tree):
+// Parsing
 //
 // ==========================================================================
 
-// Enters a group or a character class, as src/syntax/parse.c.
 static inline nk_error_t enter_parse_depth(nk_parser_t* parser) {
   if (parser->parse_depth >= parser->limits.max_parse_depth) {
     return NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED;
@@ -160,8 +151,7 @@ static inline bool is_char_class_range_end_token(token_type_t type) {
          type == TK_CHAR_NAME;
 }
 
-// Checks the code of `tok` (`TK_CODE`) as the parser encodes it
-// (`*out_is_valid`): a code given up after an error is not checked.
+// A code given up after an error is not checked.
 static nk_error_t light_check_code(nk_parser_t* parser, const token_t* tok, bool* out_is_valid) {
   *out_is_valid = false;
   if (tok->data.code.is_given_up) {
@@ -177,10 +167,8 @@ static nk_error_t light_check_code(nk_parser_t* parser, const token_t* tok, bool
   return NK_SUCCESS;
 }
 
-// Checks the code of `tok` (`TK_CODE`), and under `(*string_escapes)` the
-// codes after it in the braces of the same `\u{...}` or `\x{...}`, which are
-// one string with it (`*out_is_string`): `tok` is left at the token of the
-// last one. `*out_is_valid` is of the first code.
+// Under `(*string_escapes)`, the codes in the braces of the same `\u{...}` or
+// `\x{...}` are one string. `*out_is_valid` is of the first code.
 static nk_error_t light_parse_codes(nk_parser_t* parser, token_t* tok, bool* out_is_valid, bool* out_is_string) {
   *out_is_string = false;
   nk_error_t err = light_check_code(parser, tok, out_is_valid);
@@ -195,9 +183,7 @@ static nk_error_t light_parse_codes(nk_parser_t* parser, token_t* tok, bool* out
   return err;
 }
 
-// An item of a class, as far as a range looks at it: its span, its code (of a
-// character other than a name), and whether it is a string (which is not an
-// end of a range).
+// An item of a class, as far as a range looks at it.
 typedef struct {
   const uint8_t* span_bytes;
   const uint8_t* span_bytes_end;
@@ -206,14 +192,11 @@ typedef struct {
   bool is_string;
 } class_item_t;
 
-// Whether the item `item`, whose first token is of `first_tok_type`, can be an
-// end of a range, as src/syntax/parse.c.
 static inline bool is_char_class_range_end(token_type_t first_tok_type, const class_item_t* item) {
   return is_char_class_range_end_token(first_tok_type) && !item->is_string;
 }
 
-// Parses a string disjunction after `\q{` (`open_tok`) through `}`, as
-// src/syntax/parse.c. An escape of a set in it is given up.
+// An escape of a set in a string disjunction is given up.
 static nk_error_t light_parse_string_disjunction(nk_parser_t* parser, const token_t* open_tok) {
   token_t tok;
   while (true) {
@@ -224,7 +207,7 @@ static nk_error_t light_parse_string_disjunction(nk_parser_t* parser, const toke
 
     switch (tok.type) {
       case TK_END:
-        set_error_span(parser, open_tok->span_bytes, open_tok->span_bytes_end);  // `\q{`
+        set_error_span(parser, open_tok->span_bytes, open_tok->span_bytes_end);
         return NK_ERR_UNTERMINATED_STRING_DISJUNCTION;
       case TK_CHAR_TYPE:
       case TK_CHAR_PROP:
@@ -285,7 +268,6 @@ static nk_error_t light_parse_char_class_item(light_parser_t* light, token_t* to
         return err;
       }
       out_item->span_bytes_end = tok->span_bytes_end;
-      // A code given up, or of an error, is not an end of a range to check.
       out_item->has_code = is_valid && !out_item->is_string;
       out_item->code = code;
       return NK_SUCCESS;
@@ -370,7 +352,7 @@ static nk_error_t light_parse_char_class_operand(light_parser_t* light, token_t*
       }
 
       // One error for a range: an end is not checked after the beginning is
-      // wrong (e.g., `[\w-\d]`).
+      // wrong.
       if (is_char_class_range_end(begin_tok.type, &item) && !is_char_class_range_end(end_tok_type, &end_item)) {
         set_error_span(parser, end_item.span_bytes, end_item.span_bytes_end);
         err = recover_from_error(parser, NK_ERR_INVALID_CHAR_CLASS_RANGE);
@@ -418,7 +400,7 @@ static nk_error_t light_parse_char_class_body_impl(light_parser_t* light, const 
 
   if (tok.type == TK_CHAR_CLASS_CLOSE) {
     set_error_span(parser, char_class_open_span_bytes, tok.span_bytes_end);
-    return recover_from_error(parser, NK_ERR_EMPTY_CHAR_CLASS);  // the class ends
+    return recover_from_error(parser, NK_ERR_EMPTY_CHAR_CLASS);
   }
 
   bool is_empty = true;
@@ -464,12 +446,12 @@ static nk_error_t light_parse_char_class_body_impl(light_parser_t* light, const 
       if (err != NK_SUCCESS) {
         return err;
       }
-      is_empty = false;  // as if the operand were not empty
+      is_empty = false;
     }
   }
 
   if (tok.type != TK_CHAR_CLASS_CLOSE) {
-    set_error_span_to_char_at(parser, char_class_open_span_bytes);  // `[`
+    set_error_span_to_char_at(parser, char_class_open_span_bytes);
     return NK_ERR_UNTERMINATED_CHAR_CLASS;
   }
   if (is_empty) {
@@ -481,7 +463,7 @@ static nk_error_t light_parse_char_class_body_impl(light_parser_t* light, const 
 static nk_error_t light_parse_char_class_body(light_parser_t* light, const uint8_t* char_class_open_span_bytes) {
   nk_error_t err = enter_parse_depth(light->parser);
   if (err != NK_SUCCESS) {
-    set_error_span_to_char_at(light->parser, char_class_open_span_bytes);  // `[`
+    set_error_span_to_char_at(light->parser, char_class_open_span_bytes);
     return err;
   }
   err = light_parse_char_class_body_impl(light, char_class_open_span_bytes);
@@ -489,21 +471,15 @@ static nk_error_t light_parse_char_class_body(light_parser_t* light, const uint8
   return err;
 }
 
-// The outside of the classes. Each step tells the shape of what it parsed,
-// as far as the parser looks at its node when parsing: whether it is an
-// assertion (an anchor or a lookaround), and which quantifier it is, maybe
-// in groups of options.
+// The shape of what a step parsed, as far as the parser looks at its node when
+// parsing.
 typedef struct {
   bool is_assertion;
-  // The simple quantifier that it is (`SIMPLE_QUANTIFIER_NONE` if it is none
-  // or not a quantifier).
   simple_quantifier_t quantifier;
 } light_shape_t;
 
-// The shape of anything else (e.g., a literal, a sequence of two or more).
 #define LIGHT_SHAPE_OTHER ((light_shape_t){.is_assertion = false, .quantifier = SIMPLE_QUANTIFIER_NONE})
 
-// The shape of the quantifier `tok` on anything.
 static inline light_shape_t light_shape_of_quantifier(const token_t* tok) {
   return (light_shape_t){
     .is_assertion = false,
@@ -580,8 +556,6 @@ static inline void parser_state_restore(nk_parser_t* parser, const parser_state_
   parser->case_fold = state->case_fold;
 }
 
-// The switches at the head of the pattern (`at_pattern_head`) or a group, as
-// src/syntax/parse.c.
 static nk_error_t light_parse_switches(nk_parser_t* parser, token_t* tok, bool at_pattern_head) {
   while (tok->type == TK_SWITCH) {
     bool is_on = tok->data.switch_.is_on;
@@ -657,14 +631,13 @@ static nk_error_t light_parse_group_alt_body_impl(light_parser_t* light, token_t
   }
 
   if (tok->type != TK_GROUP_CLOSE) {
-    set_error_span(parser, open_bytes, open_bytes_end);  // the head of the group
+    set_error_span(parser, open_bytes, open_bytes_end);
     return NK_ERR_UNTERMINATED_GROUP;
   }
   return NK_SUCCESS;
 }
 
-// Parses an atom: inlined into its only caller, `light_parse_quantifier`, so
-// that an element of a sequence is one call.
+// Inlined so that an element of a sequence is one call.
 NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, light_shape_t* out_shape) {
   nk_parser_t* parser = light->parser;
   const uint8_t* atom_span_bytes = tok->span_bytes;
@@ -681,8 +654,6 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, l
       break;
     case TK_CODE:
     {
-      // Under `(*string_escapes)`, the codes of one `\u{...}` or `\x{...}`
-      // are one string (one atom).
       bool is_valid;
       bool is_string;
       nk_error_t err = light_parse_codes(parser, tok, &is_valid, &is_string);
@@ -704,7 +675,6 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, l
       break;
     case TK_QUANTIFIER:
     {
-      // The quantifier repeats nothing (as if it were not).
       set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
       nk_error_t err = recover_from_error(parser, NK_ERR_NOTHING_TO_REPEAT);
       if (err != NK_SUCCESS) {
@@ -838,7 +808,6 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, l
       }
       parser_state_restore(parser, &saved_state);
       leave_parse_depth(parser);
-      // The next token is already lexed by `light_parse_alt`.
       return err;
     }
     case TK_CONDITIONAL_OPEN:
@@ -883,9 +852,8 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, l
           err = light_parse_concat(light, tok, &shape);
         }
       }
-      // A branch more than two (read on, when recovering).
       while (err == NK_SUCCESS && tok->type == TK_ALT) {
-        set_error_span(parser, tok->span_bytes, tok->span_bytes_end);  // the second `|`
+        set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
         err = recover_from_error(parser, NK_ERR_TOO_MANY_CONDITIONAL_BRANCHES);
         if (err == NK_SUCCESS) {
           err = ink_lex(parser, tok);
@@ -900,7 +868,7 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, l
         return err;
       }
       if (tok->type != TK_GROUP_CLOSE) {
-        set_error_span(parser, open_bytes, open_bytes_end);  // the head of the group
+        set_error_span(parser, open_bytes, open_bytes_end);
         return NK_ERR_UNTERMINATED_GROUP;
       }
       if (ref_index != SIZE_MAX) {
@@ -911,7 +879,7 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, l
     case TK_GROUP_CLOSE:
       return NK_ERR_UNMATCHED_CLOSE_PARENTHESIS;
     case TK_END:
-      return NK_ERR_PARSER_BUG;  // a sequence ends before the end of the pattern
+      return NK_ERR_PARSER_BUG;
     case TK_SWITCH:
     {
       set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
@@ -935,8 +903,6 @@ static nk_error_t light_parse_quantifier(light_parser_t* light, token_t* tok, li
   }
 
   while (tok->type == TK_QUANTIFIER) {
-    // Under `(*strict_assertion_quantifiers)`, an anchor or a lookaround
-    // cannot be repeated.
     if (light->parser->strict_assertion_quantifiers && out_shape->is_assertion) {
       set_error_span(light->parser, tok->span_bytes, tok->span_bytes_end);
       err = recover_from_error(light->parser, NK_ERR_QUANTIFIED_ASSERTION);
@@ -945,8 +911,7 @@ static nk_error_t light_parse_quantifier(light_parser_t* light, token_t* tok, li
       }
     }
     warn_nested_quantifier(light->parser, out_shape->quantifier, tok);
-    // A repeated assertion is not an assertion (e.g., the second `*` of
-    // `^**`): it is the quantifier.
+    // A repeated assertion is not an assertion.
     *out_shape = light_shape_of_quantifier(tok);
 
     err = ink_lex(light->parser, tok);
@@ -962,9 +927,8 @@ static inline bool ends_concat(const token_t* tok) {
   return tok->type == TK_ALT || tok->type == TK_GROUP_CLOSE || tok->type == TK_END;
 }
 
-// Parses an element of a sequence. A literal (most of a pattern) is read
-// here, without the steps of a quantifier and an atom. Inlined into its only
-// caller, `light_parse_concat`.
+// A literal, most of a pattern, is read here without the steps of a
+// quantifier and an atom.
 NARAKU_INLINE nk_error_t light_parse_element(light_parser_t* light, token_t* tok, light_shape_t* out_shape) {
   nk_parser_t* parser = light->parser;
   if (tok->type != TK_LITERAL) {
@@ -987,9 +951,7 @@ static nk_error_t light_parse_concat(light_parser_t* light, token_t* tok, light_
     return NK_SUCCESS;
   }
 
-  // A sequence of one element is the element itself; one of more elements is
-  // neither an assertion nor a quantifier (the literals in a row are one
-  // element, but neither either).
+  // A sequence of more elements is neither an assertion nor a quantifier.
   bool is_first = true;
   while (true) {
     light_shape_t shape = LIGHT_SHAPE_OTHER;
@@ -1042,14 +1004,13 @@ static nk_error_t light_parse_group_alt_body(light_parser_t* light, token_t* tok
 
 // ==========================================================================
 //
-// The resolution of the references (as src/syntax/postprocess.c):
+// The resolution of the references
 //
 // ==========================================================================
 
 static nk_error_t build_capture_entries(light_parser_t* light) {
   nk_parser_t* parser = light->parser;
   if (parser->has_named_captures) {
-    // Only the named groups are captures, numbered in their order.
     for (size_t i = 0; i < light->group_names_len; i++) {
       size_t entry_index = SIZE_MAX;
       const group_name_t* group_name = &light->group_names[i];
@@ -1058,7 +1019,7 @@ static nk_error_t build_capture_entries(light_parser_t* light) {
         return err;
       }
       nk_capture_entry_t* entry = &parser->capture_entries[entry_index];
-      if (entry->capture_nums_len == 0) {  // the first group of the name
+      if (entry->capture_nums_len == 0) {
         entry->name_offset = (size_t)(group_name->name_bytes - parser->pattern_bytes_begin);
         entry->name_length = (size_t)(group_name->name_bytes_end - group_name->name_bytes);
       }
@@ -1069,8 +1030,6 @@ static nk_error_t build_capture_entries(light_parser_t* light) {
     }
     parser->num_capture_groups = (uint32_t)light->group_names_len;
   }
-  // Without the names, the table is not made: the group of the number `n` is
-  // the `n`-th, which `num_capture_groups` tells.
   return NK_SUCCESS;
 }
 
@@ -1079,8 +1038,6 @@ static nk_error_t ref_error(nk_parser_t* parser, const ref_t* ref, nk_error_t er
   return recover_from_error(parser, err);
 }
 
-// The same rules and errors as the resolution of the parser
-// (`nk_parser_postprocess`).
 static nk_error_t resolve_ref(nk_parser_t* parser, const ref_t* ref) {
   bool by_name = false;
   bool by_capture_num = false;
@@ -1107,14 +1064,12 @@ static nk_error_t resolve_ref(nk_parser_t* parser, const ref_t* ref) {
     if (ink_find_capture_entry(parser, &ref->name_buf, &entry_index) != NK_SUCCESS) {
       return ref_error(parser, ref, NK_ERR_UNDEFINED_GROUP);
     }
-    // A call needs one group of the name.
     if (ref->kind == REF_CALL && parser->capture_entries[entry_index].capture_nums_len != 1) {
       return ref_error(parser, ref, NK_ERR_AMBIGUOUS_SUBEXP_CALL);
     }
     return NK_SUCCESS;
   }
 
-  // Without named groups, a name refers to no group.
   if (!by_capture_num || ref->capture_num == 0 || ref->capture_num > parser->num_capture_groups) {
     return ref_error(parser, ref, NK_ERR_UNDEFINED_GROUP);
   }
@@ -1142,7 +1097,7 @@ static nk_error_t resolve_refs(light_parser_t* light) {
 
 // ==========================================================================
 //
-// The entry:
+// The entry
 //
 // ==========================================================================
 
@@ -1161,7 +1116,6 @@ static nk_error_t parse_light(light_parser_t* light) {
     err = light_parse_alt(light, &tok, &shape);
   }
   while (err == NK_SUCCESS && tok.type == TK_GROUP_CLOSE && parser->code_escape_brace_bytes == NULL) {
-    // A `)` without its group: when recovering, read on after it.
     set_error_span(parser, tok.span_bytes, tok.span_bytes_end);
     err = recover_from_error(parser, NK_ERR_UNMATCHED_CLOSE_PARENTHESIS);
     if (err == NK_SUCCESS) {
@@ -1197,11 +1151,9 @@ static nk_error_t parse_light(light_parser_t* light) {
   return parser->warnings_error;
 }
 
-// Sorts the errors recovered from by their places (`offset`), keeping the
-// order in which they were found at the same place: they are found out of
-// that order when an error is reported at the end of what it is about (e.g.,
-// a group not closed), and the errors of the references are found after
-// parsing. A merge sort, with a buffer in the arena.
+// A stable sort: the errors are found out of order when an error is reported
+// at the end of what it is about, and the errors of the references are found
+// after parsing.
 static nk_error_t sort_errors_by_offset(nk_parser_t* parser) {
   size_t n = parser->errors_len;
   bool is_sorted = true;

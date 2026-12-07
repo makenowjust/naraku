@@ -6,16 +6,10 @@
 
 #include "generated/name2prop.h"
 
-// The name is looked up in the table of rakelib/generators/unicode_tables.rb
-// (the names of the properties of characters and of strings): it is
-// normalized (a name longer than the longest one stops there), and the slot of
-// its hash (`ink_name_hash_slot`) has the only name of the table that it may
-// be.
-
-// Looks up the name in the table, and writes the property of its slot (a
-// property of strings from NK_MIN_STRING_PROP).
+// Looks up the normalized name by its hash slot, which has the only name of
+// the table that it may be.
 static nk_error_t lookup_name(const uint8_t* name, size_t n, uint16_t* out_value) {
-  // The normalized name, and 8 bytes of zeros after it (for its last word).
+  // 8 bytes of zeros after the name for its last word.
   uint8_t normalized[PROP_NAME_MAX_BYTES + 8];
   size_t len = 0;
   for (size_t i = 0; i < n; i++) {
@@ -23,13 +17,9 @@ static nk_error_t lookup_name(const uint8_t* name, size_t n, uint16_t* out_value
     if (c >= 0x80) {
       return NK_ERR_INVALID_CHAR_PROP_NAME;
     }
-    // ASCII case, `_`, `-` and white space are ignored, and an initial prefix
-    // "is" is not (as Ruby's names of the properties, with the white space of
-    // the loose matching of UAX #44 for the names and the values of the
-    // properties, UAX44-LM3). UAX #44 defines white space as the property
-    // White_Space; its characters in ASCII are U+0009..U+000D and U+0020 (the
-    // others are out of ASCII, where no name is).
-    // rakelib/generators/unicode_tables.rb checks them.
+    // ASCII case, `_`, `-` and white space are ignored, as Ruby's names of
+    // the properties and UAX44-LM3. White_Space in ASCII is U+0009..U+000D and
+    // U+0020.
     if (c == '_' || c == '-' || c == ' ' || (c >= '\t' && c <= '\r')) {
       continue;
     }

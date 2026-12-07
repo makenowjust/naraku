@@ -105,7 +105,6 @@ struct unicode_conditional_case_map {
 #undef SU
 #undef SUT
 
-// The information of a code: one lookup of a three-stage table.
 static inline const struct ink_unicode_case_info* unicode_case_info(uint32_t code) {
   return ink_unicode_case_info(code);
 }
@@ -285,7 +284,7 @@ static size_t unicode_unfold_all(
     return unfold_items_len;
   }
 
-  // Most codes are not the first code of a multi-code folding (one lookup).
+  // Most codes are not the first code of a multi-code folding.
   uint8_t head_classes = unicode_case_info(folded_codes[0])->classes;
   unfold_index = min_len <= 2 && (head_classes & INK_CASE_INFO_UNFOLD2_HEAD) != 0
                    ? unicode_unfold2_lookup(folded_codes[0], folded_codes[1])
@@ -420,12 +419,10 @@ size_t ink_charset_unicode_unfold(
 }
 
 bool ink_charset_unicode_starts_constant_by_rule(uint32_t code) {
-  // ASCII: the uppercase letters (the others neither are uppercase nor fold).
   if (code < 0x80) {
     return code - 'A' < 26;
   }
-  // Most codes are not cased (neither uppercase nor lowercase) and do not
-  // fold (one lookup).
+  // Most codes are not cased and do not fold.
   const struct ink_unicode_case_info* info = unicode_case_info(code);
   const struct unicode_fold_item* fold = unicode_fold_item_of(info);
   if ((info->classes & INK_CASE_CONTEXT_CASED) == 0 && fold == NULL) {
@@ -446,7 +443,7 @@ nk_prop_kind_t ink_charset_unicode_prop_kind(nk_char_prop_t char_prop) {
   return char_prop <= NK_MAX_CHAR_PROP ? NK_PROP_STATIC : NK_PROP_UNSUPPORTED;
 }
 
-// The simple mapping (UnicodeData.txt) of a code for `op`, one code.
+// The simple mapping of UnicodeData.txt.
 static uint32_t simple_case_map_code(int kind, uint32_t code) {
   size_t lo = 0;
   size_t hi = sizeof(UNICODE_SIMPLE_CASE_MAPS) / sizeof(UNICODE_SIMPLE_CASE_MAPS[0]);
@@ -529,7 +526,6 @@ nk_error_t ink_charset_unicode_prop_ranges(nk_char_prop_t char_prop, nk_ranges_t
 //
 // ============================================================================
 
-// The special mappings an operation uses, and the ordinary mappings it uses.
 static void case_map_types(nk_case_map_op_t op, uint32_t* out_specials, uint32_t* out_ordinary) {
   switch (op) {
     case NK_CASE_MAP_UPCASE:
@@ -557,8 +553,7 @@ static void case_map_types(nk_case_map_op_t op, uint32_t* out_specials, uint32_t
   *out_ordinary = 0;
 }
 
-// Finds the special mapping of a type in `wanted` among the specials of
-// `type_flags`. The specials are stored in the order of their flags.
+// The specials are stored in the order of their flags.
 static size_t case_map_special(uint32_t type_flags, uint32_t wanted, uint32_t* out_codes) {
   static const uint32_t SPECIAL_ORDER[] = {
     SPECIAL_FOLD_FULL,
@@ -623,9 +618,8 @@ uint32_t ink_charset_unicode_case_conditions(nk_case_map_op_t op, nk_case_map_lo
   return conditions;
 }
 
-// Applies the first conditional mapping of `code` whose language is in
-// `options` and whose condition is in `satisfied`. Returns the number of the
-// codes (may be 0: the mapping removes the code), or -1 if none applies.
+// Returns the number of the codes, which may be 0, or -1 if no mapping
+// applies.
 static int conditional_case_map(
   nk_case_map_op_t op,
   nk_case_map_locale_t locale,
@@ -658,7 +652,7 @@ static int conditional_case_map(
         len = e->upper_len;
         break;
       case NK_CASE_MAP_SWAPCASE:
-        // An uppercase code (whose lowercase is not itself) goes down; the others go up.
+        // An uppercase code goes down; the others go up.
         if (e->lower_len != 1 || e->lower[0] != code) {
           to = e->lower;
           len = e->lower_len;
@@ -709,8 +703,8 @@ size_t ink_charset_unicode_case_map_info(
 
   out_codes[0] = code;
 
-  // The mappings of SpecialCasing.txt with a condition or a language (the
-  // Unicode Standard, 3.13), first.
+  // The conditional mappings of SpecialCasing.txt first (the Unicode
+  // Standard, 3.13).
   if (conditions != 0) {
     int len = conditional_case_map(op, locale, code, satisfied, out_codes);
     if (len >= 0) {
@@ -718,7 +712,7 @@ size_t ink_charset_unicode_case_map_info(
     }
   }
 
-  // ASCII comes first (also with `NK_CASE_MAP_LOCALE_ASCII`).
+  // ASCII comes first, also with `NK_CASE_MAP_LOCALE_ASCII`.
   if (code <= 'z') {
     if (code >= 'a' && up) {
       out_codes[0] = code - ('a' - 'A');
@@ -742,7 +736,7 @@ size_t ink_charset_unicode_case_map_info(
     if (turkic) {
       return 1;
     }
-    out_codes[1] = COMBINING_DOT_ABOVE;  // make the dot above explicit
+    out_codes[1] = COMBINING_DOT_ABOVE;
     return 2;
   }
 
