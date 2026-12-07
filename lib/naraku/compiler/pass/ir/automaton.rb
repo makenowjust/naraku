@@ -221,7 +221,7 @@ module Naraku
         backward_states = [] #: Array[state]
         absences = [] #: Array[absence]
         successors = [] #: Array[Array[usize]]
-        @ir.blocks.each { successors << @ir.successors(it.term) }
+        @ir.blocks.each { successors << @ir.successors(it.term) } # rubocop:disable Style/MapIntoArray
         @ir.shortest_match_contents.each_with_index do |(entry, backward), index|
           flags = (backward ? ABSENCE_BACKWARD : 0) | (reusable?(entry, index, successors) ? ABSENCE_REUSABLE : 0) #: u32
           automata = absence_automata(entry, index, backward, @max_states - forward_states.size - backward_states.size)
