@@ -691,7 +691,7 @@ prop_ranges(prop, mode: :compat)
 
 The codes that have the property of characters `prop` (a name or a
 number, as `prop_kind` takes it) in the charset of `mode`, as sorted
-code ranges (`[first, last]`, inclusive) that do not overlap
+code ranges (`[first, last]`, inclusive) that neither overlap nor touch
 ([`nk_encoding_prop_ranges_cached`](../../c/naraku/encoding.md#nk_encoding_prop_ranges_cached), with a cache for the call). They may
 have codes that are not valid characters of the scheme. Raises
 [`Naraku::Error`](C/Error.md) for a property that the charset does not have.
