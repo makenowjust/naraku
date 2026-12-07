@@ -374,13 +374,19 @@ bool nk_encoding_starts_constant(
   uint32_t unicode_version
 );
 
+/** An inclusive range of codes, `first..last`. */
+typedef struct {
+  uint32_t first;
+  uint32_t last;
+} nk_range_t;
+
 /**
- * Sorted, non-overlapping, inclusive ranges of codes:
- * `[intervals[0], intervals[1]], [intervals[2], intervals[3]], ...`.
+ * Ranges of codes, sorted, neither overlapping nor adjacent: each range begins
+ * after the `last + 1` of the one before it.
  */
 typedef struct {
   size_t len;
-  const uint32_t* intervals;
+  const nk_range_t* ranges;
 } nk_ranges_t;
 
 /**

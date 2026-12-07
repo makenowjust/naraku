@@ -136,10 +136,10 @@ static code_coverage_t coverage_of(const charset_unit_t* unit, bool all_codes_of
   return unit->first_of_charset ? CODES_DENSE_SAMPLE : CODES_SPARSE_SAMPLE;
 }
 
-// The valid codes taken by `coverage`, and the codes next to the boundaries
-// given.
+// The valid codes taken by `coverage`, and the codes next to the ends of the
+// ranges given.
 static code_sample_t
-sample_codes(const test_codes_t* valid, code_coverage_t coverage, const uint32_t* extra, size_t extra_count) {
+sample_codes(const test_codes_t* valid, code_coverage_t coverage, const nk_range_t* extra, size_t extra_count) {
   code_sample_t sample;
   if (coverage == CODES_ALL) {
     sample.codes = test_xmalloc(valid->count * sizeof(uint32_t));
@@ -149,7 +149,7 @@ sample_codes(const test_codes_t* valid, code_coverage_t coverage, const uint32_t
   }
   size_t first = coverage == CODES_DENSE_SAMPLE ? 0x3100 : 0x800;
   size_t every = coverage == CODES_DENSE_SAMPLE ? 97 : 997;
-  sample.codes = test_xmalloc((valid->count / every + first + extra_count * 3 + 1) * sizeof(uint32_t));
+  sample.codes = test_xmalloc((valid->count / every + first + extra_count * 6 + 1) * sizeof(uint32_t));
   sample.count = 0;
   for (size_t i = 0; i < valid->count; i++) {
     if (i < first || i % every == 0) {
@@ -157,8 +157,15 @@ sample_codes(const test_codes_t* valid, code_coverage_t coverage, const uint32_t
     }
   }
   for (size_t i = 0; i < extra_count; i++) {
-    uint32_t around[3] = {extra[i] - 1, extra[i], extra[i] + 1};
-    for (int k = 0; k < 3; k++) {
+    uint32_t around[6] = {
+      extra[i].first - 1,
+      extra[i].first,
+      extra[i].first + 1,
+      extra[i].last - 1,
+      extra[i].last,
+      extra[i].last + 1,
+    };
+    for (int k = 0; k < 6; k++) {
       if (test_codes_contain(valid, around[k])) {
         sample.codes[sample.count++] = around[k];
       }
@@ -181,13 +188,13 @@ static bool ranges_contain(const nk_ranges_t* ranges, uint32_t code) {
   size_t hi = ranges->len;
   while (lo < hi) {
     size_t mid = lo + (hi - lo) / 2;
-    if (ranges->intervals[mid * 2 + 1] < code) {
+    if (ranges->ranges[mid].last < code) {
       lo = mid + 1;
     } else {
       hi = mid;
     }
   }
-  return lo < ranges->len && ranges->intervals[lo * 2] <= code;
+  return lo < ranges->len && ranges->ranges[lo].first <= code;
 }
 
 // ============================================================================
@@ -316,7 +323,7 @@ static void check_prop(
     nk_ranges_t again = {0, NULL};
     CHECK(
       nk_encoding_prop_ranges_cached(enc, m, char_prop, cache, &again) == NK_SUCCESS && again.len == ranges.len &&
-        again.intervals == ranges.intervals,
+        again.ranges == ranges.ranges,
       "%s: char_prop %u: cached twice",
       unit->name,
       char_prop
@@ -330,11 +337,11 @@ static void check_prop(
   // only).
   const ink_charset_t* cs = m == NK_CHARSET_COMPAT ? enc->compat_charset : enc->consistent_charset;
   for (size_t i = 0; i < ranges.len; i++) {
-    uint32_t lo = ranges.intervals[i * 2];
-    uint32_t hi = ranges.intervals[i * 2 + 1];
+    uint32_t lo = ranges.ranges[i].first;
+    uint32_t hi = ranges.ranges[i].last;
     CHECK(lo <= hi, "%s: char_prop %u: range %zu [%X, %X]", unit->name, char_prop, i, lo, hi);
     if (i > 0) {
-      uint32_t prev_hi = ranges.intervals[i * 2 - 1];
+      uint32_t prev_hi = ranges.ranges[i - 1].last;
       CHECK(prev_hi < lo && prev_hi + 1 < lo, "%s: char_prop %u: ranges %zu and %zu", unit->name, char_prop, i - 1, i);
     }
     bool linear_area = cs->linear_form != INK_CHARSET_LINEAR_NONE &&
@@ -367,7 +374,7 @@ static void check_prop(
   // `has` agrees with the ranges.
   code_sample_t sample = {NULL, 0};
   if (codes == NULL) {
-    sample = sample_codes(valid, coverage, ranges.intervals, ranges.len * 2);
+    sample = sample_codes(valid, coverage, ranges.ranges, ranges.len);
     codes = sample.codes;
     count = sample.count;
   }
@@ -421,7 +428,7 @@ static void test_props_shared_cache(const void* arg) {
         continue;
       }
       CHECK(
-        got.len == expected.len && memcmp(got.intervals, expected.intervals, got.len * 2 * sizeof(uint32_t)) == 0,
+        got.len == expected.len && memcmp(got.ranges, expected.ranges, got.len * sizeof(nk_range_t)) == 0,
         "%s: char_prop %u: %zu ranges from the shared cache, %zu from its own",
         unit->name,
         char_props[i],
@@ -432,6 +439,61 @@ static void test_props_shared_cache(const void* arg) {
     nk_encoding_cache_free(own);
   }
   nk_encoding_cache_free(shared);
+}
+
+static void check_sorted_and_apart(const charset_unit_t* unit, nk_char_prop_t char_prop, const nk_ranges_t* ranges) {
+  for (size_t i = 0; i < ranges->len; i++) {
+    nk_range_t r = ranges->ranges[i];
+    CHECK(r.first <= r.last, "%s: char_prop %u: range %zu [%X, %X]", unit->name, char_prop, i, r.first, r.last);
+    if (i > 0) {
+      uint32_t prev_last = ranges->ranges[i - 1].last;
+      CHECK(
+        prev_last < r.first && prev_last + 1 < r.first,
+        "%s: char_prop %u: ranges %zu [.., %X] and %zu [%X, ..]",
+        unit->name,
+        char_prop,
+        i - 1,
+        prev_last,
+        i,
+        r.first
+      );
+    }
+  }
+}
+
+// The ranges of every property of characters are sorted and apart, from
+// `nk_encoding_prop_ranges` for a static property and from
+// `nk_encoding_prop_ranges_cached` for every property, in every depth (the
+// ranges of an encoding are those of its charset with its scheme: a unit).
+static void test_prop_ranges_sorted_and_apart(const void* arg) {
+  const charset_unit_t* unit = arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "%s: encoding_cache_new", unit->name)) {
+    return;
+  }
+  for (nk_char_prop_t char_prop = 0; char_prop <= NK_MAX_CHAR_PROP; char_prop++) {
+    nk_prop_kind_t kind = nk_encoding_prop_kind(unit->encoding, unit->mode, char_prop);
+    nk_ranges_t ranges = {0, NULL};
+    if (kind == NK_PROP_STATIC) {
+      nk_error_t err = nk_encoding_prop_ranges(unit->encoding, unit->mode, char_prop, &ranges);
+      if (CHECK(err == NK_SUCCESS, "%s: char_prop %u: prop_ranges %d", unit->name, char_prop, (int)err)) {
+        check_sorted_and_apart(unit, char_prop, &ranges);
+      }
+    }
+    nk_error_t err = nk_encoding_prop_ranges_cached(unit->encoding, unit->mode, char_prop, cache, &ranges);
+    if (kind == NK_PROP_UNSUPPORTED) {
+      CHECK(
+        err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY,
+        "%s: char_prop %u: prop_ranges_cached %d",
+        unit->name,
+        char_prop,
+        (int)err
+      );
+    } else if (CHECK(err == NK_SUCCESS, "%s: char_prop %u: prop_ranges_cached %d", unit->name, char_prop, (int)err)) {
+      check_sorted_and_apart(unit, char_prop, &ranges);
+    }
+  }
+  nk_encoding_cache_free(cache);
 }
 
 void test_check_prop_codes(
@@ -1669,6 +1731,10 @@ void charset_invariants_register(test_add_fn_t add) {
   for (size_t i = 0; i < unit_count; i++) {
     snprintf(name, sizeof(name), "charset/props/%.96s", units[i].name);
     add(name, test_props, &units[i]);
+  }
+  for (size_t i = 0; i < unit_count; i++) {
+    snprintf(name, sizeof(name), "charset/prop_ranges_sorted_and_apart/%.96s", units[i].name);
+    add(name, test_prop_ranges_sorted_and_apart, &units[i]);
   }
   add("charset/props_shared_cache", test_props_shared_cache, NULL);
   for (size_t i = 0; i < unit_count; i++) {

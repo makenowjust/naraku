@@ -293,6 +293,8 @@ class CTest < Minitest::Test
     hiragana = C.prop_lookup('Hiragana')
     ranges = C.encoding_prop_ranges_cached(UTF_8, C::CHARSET_COMPAT, hiragana, cache)
     assert_equal 0x3041..0x3096, ranges.first
+    assert_predicate ranges, :frozen?
+    assert(ranges.all? { it.frozen? && !it.exclude_end? })
     assert_c_error(C::ERR_UNSUPPORTED_CHAR_PROPERTY) { C.encoding_prop_ranges_cached(UTF_8, C::CHARSET_COMPAT, 0xFFFF_FFFF, cache) }
     assert_c_error(C::ERR_UNSUPPORTED_CHAR_PROPERTY) { C.encoding_string_prop_strings_cached(UTF_8, C::CHARSET_COMPAT, 0, cache) }
     assert_nil C.encoding_cache_free(cache)

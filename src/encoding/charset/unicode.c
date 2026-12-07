@@ -519,8 +519,7 @@ nk_error_t ink_charset_unicode_prop_ranges(nk_char_prop_t char_prop, nk_ranges_t
     return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
   }
 
-  out_ranges->len = (size_t)UNICODE_CHAR_PROP_RANGES[char_prop][0];
-  out_ranges->intervals = &UNICODE_CHAR_PROP_RANGES[char_prop][1];
+  *out_ranges = UNICODE_CHAR_PROP_RANGES[char_prop];
   return NK_SUCCESS;
 }
 

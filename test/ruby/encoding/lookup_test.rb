@@ -94,6 +94,19 @@ class EncodingLookupTest < Minitest::Test
     assert SHIFT_JIS.starts_constant?(0x8260, mode: :consistent)
   end
 
+  # The ranges of a static property and of a derived one, as a frozen Array of
+  # frozen inclusive Ranges.
+  def test_prop_ranges
+    assert_equal [0x41..0x5A, 0x61..0x7A], Naraku::Encoding::US_ASCII.prop_ranges('Alpha')
+    assert_equal 0x3041..0x3096, UTF_8.prop_ranges('Hiragana').first
+    ranges = SHIFT_JIS.prop_ranges('Hiragana', mode: :consistent)
+    assert_equal 0x8154..0x8155, ranges.first
+    [UTF_8.prop_ranges('Hiragana'), ranges].each do |result|
+      assert_predicate result, :frozen?
+      assert(result.all? { it.frozen? && !it.exclude_end? })
+    end
+  end
+
   def test_unicode_upper_or_titlecase
     assert Naraku::Encoding.unicode_upper_or_titlecase?(0x41)
     assert Naraku::Encoding.unicode_upper_or_titlecase?(0x1C5)

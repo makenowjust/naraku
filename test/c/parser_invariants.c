@@ -635,7 +635,7 @@ static void test_strict_char_prop_ascii(const void* arg) {
     // The set of the node: the char_prop of the node in the consistent charset.
     err = nk_encoding_prop_ranges_cached(enc, NK_CHARSET_CONSISTENT, parsed, cache, &ranges);
     CHECK(
-      err == NK_SUCCESS && ranges.len == 1 && ranges.intervals[0] == 0x41 && ranges.intervals[1] == 0x5A,
+      err == NK_SUCCESS && ranges.len == 1 && ranges.ranges[0].first == 0x41 && ranges.ranges[0].last == 0x5A,
       "encoding %zu: the ranges of Lu",
       e
     );

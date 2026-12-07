@@ -5,82 +5,82 @@
 
 #include <naraku/internal/charset.h>
 
-static const uint32_t CHARSET_ASCII_ALPHA[] = {
-  0x41, 0x5A, 0x61, 0x7A,
+static const nk_range_t CHARSET_ASCII_ALPHA[] = {
+  {0x41, 0x5A}, {0x61, 0x7A},
 };
 
-static const uint32_t CHARSET_ASCII_BLANK[] = {
-  0x9, 0x9, 0x20, 0x20,
+static const nk_range_t CHARSET_ASCII_BLANK[] = {
+  {0x9, 0x9}, {0x20, 0x20},
 };
 
-static const uint32_t CHARSET_ASCII_CNTRL[] = {
-  0x0, 0x1F, 0x7F, 0x7F,
+static const nk_range_t CHARSET_ASCII_CNTRL[] = {
+  {0x0, 0x1F}, {0x7F, 0x7F},
 };
 
-static const uint32_t CHARSET_ASCII_DIGIT[] = {
-  0x30, 0x39,
+static const nk_range_t CHARSET_ASCII_DIGIT[] = {
+  {0x30, 0x39},
 };
 
-static const uint32_t CHARSET_ASCII_GRAPH[] = {
-  0x21, 0x7E,
+static const nk_range_t CHARSET_ASCII_GRAPH[] = {
+  {0x21, 0x7E},
 };
 
-static const uint32_t CHARSET_ASCII_LOWER[] = {
-  0x61, 0x7A,
+static const nk_range_t CHARSET_ASCII_LOWER[] = {
+  {0x61, 0x7A},
 };
 
-static const uint32_t CHARSET_ASCII_PRINT[] = {
-  0x20, 0x7E,
+static const nk_range_t CHARSET_ASCII_PRINT[] = {
+  {0x20, 0x7E},
 };
 
-static const uint32_t CHARSET_ASCII_XPOSIXPUNCT[] = {
-  0x21, 0x2F, 0x3A, 0x40, 0x5B, 0x60, 0x7B, 0x7E,
+static const nk_range_t CHARSET_ASCII_XPOSIXPUNCT[] = {
+  {0x21, 0x2F}, {0x3A, 0x40}, {0x5B, 0x60}, {0x7B, 0x7E},
 };
 
-static const uint32_t CHARSET_ASCII_SPACE[] = {
-  0x9, 0xD, 0x20, 0x20,
+static const nk_range_t CHARSET_ASCII_SPACE[] = {
+  {0x9, 0xD}, {0x20, 0x20},
 };
 
-static const uint32_t CHARSET_ASCII_UPPER[] = {
-  0x41, 0x5A,
+static const nk_range_t CHARSET_ASCII_UPPER[] = {
+  {0x41, 0x5A},
 };
 
-static const uint32_t CHARSET_ASCII_XDIGIT[] = {
-  0x30, 0x39, 0x41, 0x46, 0x61, 0x66,
+static const nk_range_t CHARSET_ASCII_XDIGIT[] = {
+  {0x30, 0x39}, {0x41, 0x46}, {0x61, 0x66},
 };
 
-static const uint32_t CHARSET_ASCII_WORD[] = {
-  0x30, 0x39, 0x41, 0x5A, 0x5F, 0x5F, 0x61, 0x7A,
+static const nk_range_t CHARSET_ASCII_WORD[] = {
+  {0x30, 0x39}, {0x41, 0x5A}, {0x5F, 0x5F}, {0x61, 0x7A},
 };
 
-static const uint32_t CHARSET_ASCII_ALNUM[] = {
-  0x30, 0x39, 0x41, 0x5A, 0x61, 0x7A,
+static const nk_range_t CHARSET_ASCII_ALNUM[] = {
+  {0x30, 0x39}, {0x41, 0x5A}, {0x61, 0x7A},
 };
 
-static const uint32_t CHARSET_ASCII_ASCII[] = {
-  0x0, 0x7F,
+static const nk_range_t CHARSET_ASCII_ASCII[] = {
+  {0x0, 0x7F},
 };
 
-static const uint32_t CHARSET_ASCII_PUNCT[] = {
-  0x21, 0x2F, 0x3A, 0x40, 0x5B, 0x60, 0x7B, 0x7E,
+static const nk_range_t CHARSET_ASCII_PUNCT[] = {
+  {0x21, 0x2F}, {0x3A, 0x40}, {0x5B, 0x60}, {0x7B, 0x7E},
 };
 
 static const ink_charset_prop_t CHARSET_ASCII_PROPS[] = {
-  {NK_CHAR_PROP_ALPHA, 2, CHARSET_ASCII_ALPHA},
-  {NK_CHAR_PROP_BLANK, 2, CHARSET_ASCII_BLANK},
-  {NK_CHAR_PROP_CNTRL, 2, CHARSET_ASCII_CNTRL},
-  {NK_CHAR_PROP_DIGIT, 1, CHARSET_ASCII_DIGIT},
-  {NK_CHAR_PROP_GRAPH, 1, CHARSET_ASCII_GRAPH},
-  {NK_CHAR_PROP_LOWER, 1, CHARSET_ASCII_LOWER},
-  {NK_CHAR_PROP_PRINT, 1, CHARSET_ASCII_PRINT},
-  {NK_CHAR_PROP_XPOSIXPUNCT, 4, CHARSET_ASCII_XPOSIXPUNCT},
-  {NK_CHAR_PROP_SPACE, 2, CHARSET_ASCII_SPACE},
-  {NK_CHAR_PROP_UPPER, 1, CHARSET_ASCII_UPPER},
-  {NK_CHAR_PROP_XDIGIT, 3, CHARSET_ASCII_XDIGIT},
-  {NK_CHAR_PROP_WORD, 4, CHARSET_ASCII_WORD},
-  {NK_CHAR_PROP_ALNUM, 3, CHARSET_ASCII_ALNUM},
-  {NK_CHAR_PROP_ASCII, 1, CHARSET_ASCII_ASCII},
-  {NK_CHAR_PROP_PUNCT, 4, CHARSET_ASCII_PUNCT},
+  {NK_CHAR_PROP_ALPHA, {2, CHARSET_ASCII_ALPHA}},
+  {NK_CHAR_PROP_BLANK, {2, CHARSET_ASCII_BLANK}},
+  {NK_CHAR_PROP_CNTRL, {2, CHARSET_ASCII_CNTRL}},
+  {NK_CHAR_PROP_DIGIT, {1, CHARSET_ASCII_DIGIT}},
+  {NK_CHAR_PROP_GRAPH, {1, CHARSET_ASCII_GRAPH}},
+  {NK_CHAR_PROP_LOWER, {1, CHARSET_ASCII_LOWER}},
+  {NK_CHAR_PROP_PRINT, {1, CHARSET_ASCII_PRINT}},
+  {NK_CHAR_PROP_XPOSIXPUNCT, {4, CHARSET_ASCII_XPOSIXPUNCT}},
+  {NK_CHAR_PROP_SPACE, {2, CHARSET_ASCII_SPACE}},
+  {NK_CHAR_PROP_UPPER, {1, CHARSET_ASCII_UPPER}},
+  {NK_CHAR_PROP_XDIGIT, {3, CHARSET_ASCII_XDIGIT}},
+  {NK_CHAR_PROP_WORD, {4, CHARSET_ASCII_WORD}},
+  {NK_CHAR_PROP_ALNUM, {3, CHARSET_ASCII_ALNUM}},
+  {NK_CHAR_PROP_ASCII, {1, CHARSET_ASCII_ASCII}},
+  {NK_CHAR_PROP_PUNCT, {4, CHARSET_ASCII_PUNCT}},
 };
 
 static const ink_charset_fold_t CHARSET_ASCII_FOLDS[] = {

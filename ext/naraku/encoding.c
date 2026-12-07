@@ -196,10 +196,10 @@ static VALUE c_encoding_prop_ranges_cached(VALUE self, VALUE enc, VALUE m, VALUE
   naraku_c_check_error(nk_encoding_prop_ranges_cached(encoding, mode, prop, encoding_cache_get(cache), &ranges));
   VALUE ary = rb_ary_new_capa((long)ranges.len);
   for (size_t i = 0; i < ranges.len; i++) {
-    rb_ary_push(ary, rb_range_new(UINT2NUM(ranges.intervals[i * 2]), UINT2NUM(ranges.intervals[i * 2 + 1]), 0));
+    rb_ary_push(ary, rb_obj_freeze(rb_range_new(UINT2NUM(ranges.ranges[i].first), UINT2NUM(ranges.ranges[i].last), 0)));
   }
   RB_GC_GUARD(cache);
-  return ary;
+  return rb_obj_freeze(ary);
 }
 
 // ----------------------------------------------------------------------------

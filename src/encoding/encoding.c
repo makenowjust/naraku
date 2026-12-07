@@ -55,6 +55,9 @@ nk_prop_kind_t nk_encoding_prop_kind(const nk_encoding_t* enc, nk_charset_mode_t
   return NK_PROP_UNSUPPORTED;
 }
 
+// `nk_range_t` is two codes, without padding.
+typedef char nk_range_is_two_codes[sizeof(nk_range_t) == 2 * sizeof(uint32_t) ? 1 : -1];
+
 nk_error_t nk_encoding_prop_ranges(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
@@ -75,8 +78,7 @@ nk_error_t nk_encoding_prop_ranges(
       if (prop == NULL) {
         return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
       }
-      out_ranges->len = prop->len;
-      out_ranges->intervals = prop->intervals;
+      *out_ranges = prop->ranges;
       return NK_SUCCESS;
     }
     case INK_CHARSET_KIND_MAPPED:
@@ -98,9 +100,9 @@ typedef struct {
   const ink_charset_t* charset;
   nk_scheme_t scheme;
   nk_char_prop_t char_prop;
-  uint32_t* intervals;
+  nk_range_t* ranges;
   size_t len;
-  size_t cap;  // the ranges that `intervals` has room for
+  size_t cap;  // the ranges that `ranges` has room for
 } prop_ranges_cache_entry_t;
 
 // The strings of the properties of strings built for a charset and a scheme
@@ -160,7 +162,7 @@ void nk_encoding_cache_free(nk_encoding_cache_t* cache) {
     return;
   }
   for (size_t i = 0; i < cache->len; i++) {
-    NARAKU_XFREE_SIZED(cache->entries[i].intervals, cache->entries[i].cap * 2 * sizeof(uint32_t));
+    NARAKU_XFREE_SIZED(cache->entries[i].ranges, cache->entries[i].cap * sizeof(nk_range_t));
   }
   NARAKU_XFREE_SIZED(cache->entries, cache->cap * sizeof(prop_ranges_cache_entry_t));
   for (size_t i = 0; i < cache->strings_len; i++) {
@@ -236,7 +238,7 @@ nk_error_t nk_encoding_prop_ranges_cached(
     prop_ranges_cache_entry_t* entry = &cache->entries[i];
     if (entry->charset == cs && entry->scheme == enc->scheme && entry->char_prop == char_prop) {
       out_ranges->len = entry->len;
-      out_ranges->intervals = entry->intervals;
+      out_ranges->ranges = entry->ranges;
       return NK_SUCCESS;
     }
   }
@@ -255,11 +257,11 @@ nk_error_t nk_encoding_prop_ranges_cached(
     cache->cap = cap;
   }
 
-  uint32_t* intervals;
+  nk_range_t* ranges;
   size_t len;
   size_t cap;
-  nk_error_t err = limited ? ink_charset_unicode_limited_prop_ranges(cs, enc->scheme, char_prop, &intervals, &len, &cap)
-                           : ink_charset_mapped_prop_ranges(cs, char_prop, &intervals, &len, &cap);
+  nk_error_t err = limited ? ink_charset_unicode_limited_prop_ranges(cs, enc->scheme, char_prop, &ranges, &len, &cap)
+                           : ink_charset_mapped_prop_ranges(cs, char_prop, &ranges, &len, &cap);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -267,12 +269,12 @@ nk_error_t nk_encoding_prop_ranges_cached(
     .charset = cs,
     .scheme = enc->scheme,
     .char_prop = char_prop,
-    .intervals = intervals,
+    .ranges = ranges,
     .len = len,
     .cap = cap,
   };
   out_ranges->len = len;
-  out_ranges->intervals = intervals;
+  out_ranges->ranges = ranges;
   return NK_SUCCESS;
 }
 
@@ -304,7 +306,7 @@ bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t cod
   if (nk_encoding_prop_ranges(enc, m, char_prop, &ranges) != NK_SUCCESS) {
     return false;
   }
-  return ink_ranges_contain(ranges.intervals, ranges.len, code);
+  return ink_ranges_contain(&ranges, code);
 }
 
 // The case folding of a limited Unicode charset: the folding of the Unicode

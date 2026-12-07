@@ -15,7 +15,7 @@
 /**
  * The version of the layout below. Increase it on any change of the layout.
  */
-#define INK_CHARSET_FORMAT_VERSION 15
+#define INK_CHARSET_FORMAT_VERSION 16
 
 /** The largest number of the characters of a code mapped to a sequence (`sequence_chars`). */
 #define INK_CHARSET_SEQUENCE_MAX_CHARS 4
@@ -120,9 +120,7 @@ typedef struct {
 
 typedef struct {
   nk_char_prop_t char_prop;
-  /** The number of the ranges (`intervals` has `len * 2` codes). */
-  size_t len;
-  const uint32_t* intervals;
+  nk_ranges_t ranges;
 } ink_charset_prop_t;
 
 /**
@@ -469,7 +467,7 @@ NARAKU_SHARED_DATA const ink_charset_t ink_charset_unicode_ascii;
 /**
  * Returns whether `code` is in the ranges.
  */
-bool ink_ranges_contain(const uint32_t* intervals, size_t len, uint32_t code);
+bool ink_ranges_contain(const nk_ranges_t* ranges, uint32_t code);
 
 nk_prop_kind_t ink_charset_unicode_prop_kind(nk_char_prop_t char_prop);
 nk_error_t ink_charset_unicode_prop_ranges(nk_char_prop_t char_prop, nk_ranges_t* out_ranges);
@@ -744,15 +742,15 @@ nk_prop_kind_t ink_charset_mapped_prop_kind(nk_char_prop_t char_prop);
 bool ink_charset_mapped_has(const ink_charset_t* cs, uint32_t code, nk_char_prop_t char_prop);
 /**
  * Derives the ranges of `char_prop` in the code space of a mapped charset, into a
- * newly allocated array (`*out_intervals`, 2 entries per range, with room for
- * `*out_cap` ranges; free it with `NARAKU_XFREE_SIZED` and its size,
- * `*out_cap * 2 * sizeof(uint32_t)`). Returns
+ * newly allocated array (`*out_ranges`, with room for `*out_cap` ranges; free
+ * it with `NARAKU_XFREE_SIZED` and its size, `*out_cap * sizeof(nk_range_t)`),
+ * sorted and apart as `nk_ranges_t`. Returns
  * `NK_ERR_MEMORY_ALLOCATION_FAILED` on failure.
  */
 nk_error_t ink_charset_mapped_prop_ranges(
   const ink_charset_t* cs,
   nk_char_prop_t char_prop,
-  uint32_t** out_intervals,
+  nk_range_t** out_ranges,
   size_t* out_len,
   size_t* out_cap
 );
@@ -776,7 +774,7 @@ nk_error_t ink_charset_unicode_limited_prop_ranges(
   const ink_charset_t* cs,
   nk_scheme_t scheme,
   nk_char_prop_t char_prop,
-  uint32_t** out_intervals,
+  nk_range_t** out_ranges,
   size_t* out_len,
   size_t* out_cap
 );
