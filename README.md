@@ -7,33 +7,6 @@ It is aimed to be a successor to Oniguruma (鬼車) and Onigmo (鬼雲).
 > A. *Let's read **[Inuyasha](https://en.wikipedia.org/wiki/Inuyasha)***.
 > <!-- spoiler: Naraku was Onigumo. -->
 
-## Current status
-
-**NOTE**: This project is under development, and its API is not stable.
-
-Implemented:
-
-- Encodings
-  - Schemes
-  - Charsets
-- Parser
-  - Full parser
-  - Light parser for prism
-- Compiler
-  - Written in Ruby (`lib/naraku/compiler`)
-  - Translated to C by Kikyo (`kikyo/`)
-- Matching engine
-  - Backtracking VM with memoization
-  - Pike VM
-  - Lazy DFA
-  - Prefilters
-- CRuby extension (`ext/naraku`)
-
-Not yet:
-
-- Public C API of the compiler and the matching
-- Integration into Ruby in place of Onigmo
-
 ## Documents
 
 - [Specification](docs/ja/spec/README.md) (in Japanese)
