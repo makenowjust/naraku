@@ -208,7 +208,7 @@ class TranslatedCompilerTest < Minitest::Test
   # of the `FirstBytes` that the compiler makes, while `record_first_bytes`
   # runs.
   module FirstBytesRecorder
-    def new(ir, enc)
+    def new(ir, enc, encoding_cache)
       Thread.current[:naraku_first_bytes]&.<<([Marshal.load(Marshal.dump(ir.recorded_calls || [])), ENCODINGS.fetch(enc)])
       super
     end
