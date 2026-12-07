@@ -228,6 +228,8 @@ typedef enum nk_error {
   NK_ERR_INVALID_BYTE_SEQUENCE = 800,
   /** The encoding does not have the operation in the mode. */
   NK_ERR_UNSUPPORTED_ENCODING = 801,
+  /** A pattern cannot match a string in its encoding, as Ruby's `Encoding::CompatibilityError`. */
+  NK_ERR_INCOMPATIBLE_ENCODING = 802,
 
   NK_ERR_INVALID_CHAR_PROP_NAME = 810,
   /** Also a number that is not a property. */
