@@ -134,8 +134,10 @@ RUBY_FUNC_EXPORTED void Init_naraku(void) {
   //   of all its fields.
   // - Bytes (a `const uint8_t*` and a length, or two pointers) and `nk_pbuf_t`:
   //   a String. Another pointer and a length: an Array.
-  // - `nk_ranges_t`: a frozen Array of frozen inclusive Ranges. `nk_strings_t`:
-  //   an Array of Arrays.
+  // - `nk_ranges_t`: an Array of inclusive Ranges. `nk_strings_t`: an Array of
+  //   Arrays.
+  // - What a `_cached` function gives from the cache is frozen, the Arrays and
+  //   the Ranges in it too; the results of the other functions are not.
   // - A pointer to `nk_NAME_t` that lives over the calls: an object of the
   //   class `NAME` in CamelCase (`Naraku::C::Encoding`), `nil` for NULL.
   //   `NAME_t(object)` reads its fields as a Hash.

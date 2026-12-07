@@ -295,6 +295,11 @@ class CTest < Minitest::Test
     assert_equal 0x3041..0x3096, ranges.first
     assert_predicate ranges, :frozen?
     assert(ranges.all? { it.frozen? && !it.exclude_end? })
+    emoji = C.prop_name_lookup('RGI_Emoji')[:string_prop]
+    strings = C.encoding_string_prop_strings_cached(UTF_8, C::CHARSET_COMPAT, emoji, cache)
+    refute_empty strings
+    assert_predicate strings, :frozen?
+    assert(strings.all?(&:frozen?))
     assert_c_error(C::ERR_UNSUPPORTED_CHAR_PROPERTY) { C.encoding_prop_ranges_cached(UTF_8, C::CHARSET_COMPAT, 0xFFFF_FFFF, cache) }
     assert_c_error(C::ERR_UNSUPPORTED_CHAR_PROPERTY) { C.encoding_string_prop_strings_cached(UTF_8, C::CHARSET_COMPAT, 0, cache) }
     assert_nil C.encoding_cache_free(cache)
