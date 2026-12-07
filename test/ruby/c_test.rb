@@ -253,6 +253,8 @@ class CTest < Minitest::Test
     cache = C.encoding_cache_new
     assert_raises(ArgumentError) { C.encoding_prop_ranges_cached(UTF_8, 2, 0, cache) }
     assert_raises(ArgumentError) { C.encoding_string_prop_strings_cached(UTF_8, 2, 0, cache) }
+    assert_raises(ArgumentError) { C.encoding_fold_classes_cached(UTF_8, 2, CASE_FOLD, cache) }
+    assert_raises(ArgumentError) { C.encoding_folded_from_others_cached(UTF_8, 2, CASE_FOLD, cache, 0x61) }
   end
 
   def test_encoding_that_is_not_one
@@ -262,6 +264,10 @@ class CTest < Minitest::Test
         assert_raises(TypeError, name) { C.public_send(name, object, C::CHARSET_COMPAT, *arguments) }
       end
       assert_raises(TypeError) { C.encoding_t(object) }
+      assert_raises(TypeError) { C.encoding_fold_classes_cached(object, C::CHARSET_COMPAT, CASE_FOLD, C.encoding_cache_new) }
+      assert_raises(TypeError) do
+        C.encoding_folded_from_others_cached(object, C::CHARSET_COMPAT, CASE_FOLD, C.encoding_cache_new, 0x61)
+      end
       assert_raises(TypeError) { C.encoding_case_map_bound(object, C::CASE_MAP_UPCASE, 1) }
       assert_raises(TypeError) { C.encoding_normalize_bound(object, C::NORMALIZATION_NFC, 1) }
       assert_raises(TypeError) { C.parser_init('a', object, OPTIONS, C::Parser.allocate) }
@@ -295,10 +301,14 @@ class CTest < Minitest::Test
     assert_raises(ArgumentError) { C.encoding_cache_free(cache) }
     assert_raises(ArgumentError) { C.encoding_prop_ranges_cached(UTF_8, C::CHARSET_COMPAT, hiragana, cache) }
     assert_raises(ArgumentError) { C.encoding_string_prop_strings_cached(UTF_8, C::CHARSET_COMPAT, 0, cache) }
+    assert_raises(ArgumentError) { C.encoding_fold_classes_cached(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, cache) }
+    assert_raises(ArgumentError) { C.encoding_folded_from_others_cached(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, cache, 0x61) }
     [nil, 'cache', UTF_8, C::HeadCache.allocate].each do |object|
       assert_raises(TypeError) { C.encoding_cache_free(object) }
       assert_raises(TypeError) { C.encoding_prop_ranges_cached(UTF_8, C::CHARSET_COMPAT, hiragana, object) }
       assert_raises(TypeError) { C.encoding_string_prop_strings_cached(UTF_8, C::CHARSET_COMPAT, 0, object) }
+      assert_raises(TypeError) { C.encoding_fold_classes_cached(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, object) }
+      assert_raises(TypeError) { C.encoding_folded_from_others_cached(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, object, 0x61) }
     end
     assert_raises(TypeError) { C::EncodingCache.allocate }
     assert_raises(TypeError) { C::EncodingCache.new }
@@ -321,6 +331,7 @@ class CTest < Minitest::Test
 
   def test_case_fold_that_is_not_one
     assert C.case_fold_valid(CASE_FOLD)
+    cache = C.encoding_cache_new
     # A value out of the enumerations is an invalid case folding of the C
     # API, which its functions answer.
     [{ kind: 2, locale: 0 }, { kind: 0, locale: 4 }, { kind: -1, locale: -1 }].each do |case_fold|
@@ -330,12 +341,20 @@ class CTest < Minitest::Test
       assert_empty C.encoding_unfold_exact(UTF_8, C::CHARSET_COMPAT, case_fold, [0x61])
       assert_equal [0, []], C.encoding_fold_classes(UTF_8, C::CHARSET_COMPAT, case_fold, 100)
       assert_c_error(C::ERR_INVALID_CASE_FOLD) { C.parser_init('a', UTF_8, OPTIONS.merge(case_fold:), C::Parser.allocate) }
+      assert_c_error(C::ERR_INVALID_CASE_FOLD) { C.encoding_fold_classes_cached(UTF_8, C::CHARSET_COMPAT, case_fold, cache) }
+      assert_c_error(C::ERR_INVALID_CASE_FOLD) do
+        C.encoding_folded_from_others_cached(UTF_8, C::CHARSET_COMPAT, case_fold, cache, 0x61)
+      end
     end
     [nil, [0, 0], {}, { kind: 0 }, { kind: 0, locale: 0, more: 0 }, { kind: 0, local: 0 }].each do |case_fold|
       error = case_fold.is_a?(Hash) ? ArgumentError : TypeError
       assert_raises(error, case_fold.inspect) { C.case_fold_valid(case_fold) }
       assert_raises(error, case_fold.inspect) { C.encoding_fold(UTF_8, C::CHARSET_COMPAT, case_fold, 0x41) }
       assert_raises(error, case_fold.inspect) { C.encoding_fold_classes(UTF_8, C::CHARSET_COMPAT, case_fold, 0) }
+      assert_raises(error, case_fold.inspect) { C.encoding_fold_classes_cached(UTF_8, C::CHARSET_COMPAT, case_fold, cache) }
+      assert_raises(error, case_fold.inspect) do
+        C.encoding_folded_from_others_cached(UTF_8, C::CHARSET_COMPAT, case_fold, cache, 0x61)
+      end
     end
     assert_raises(TypeError) { C.case_fold_valid({ kind: :full, locale: :none }) }
   end
@@ -367,6 +386,50 @@ class CTest < Minitest::Test
       assert_equal all, C.encoding_fold_classes(ascii, C::CHARSET_COMPAT, CASE_FOLD, cap), cap.to_s
     end
     assert_raises(TypeError) { C.encoding_fold_classes(ascii, C::CHARSET_COMPAT, CASE_FOLD, nil) }
+  end
+
+  # The codes of the folded sequences of the classes of case folding.
+  def folded_codes(classes)
+    codes = []
+    until classes.empty?
+      folded = classes.shift(classes.shift)
+      classes.shift(classes.shift)
+      codes.concat(folded)
+    end
+    codes.uniq
+  end
+
+  def test_fold_classes_cached
+    # One cache for several encodings, modes and case foldings.
+    cache = C.encoding_cache_new
+    case_folds = [CASE_FOLD, { kind: C::CASE_FOLD_SIMPLE, locale: C::CASE_FOLD_LOCALE_TURKIC },
+                  { kind: C::CASE_FOLD_FULL, locale: C::CASE_FOLD_LOCALE_ASCII }]
+    [UTF_8, C::Encoding::UTF_16LE, C::Encoding::US_ASCII, C::Encoding::SHIFT_JIS].each do |encoding|
+      [C::CHARSET_COMPAT, C::CHARSET_CONSISTENT].each do |mode|
+        case_folds.each do |case_fold|
+          total, = C.encoding_fold_classes(encoding, mode, case_fold, 0)
+          _, classes = C.encoding_fold_classes(encoding, mode, case_fold, total)
+          assert_equal classes, C.encoding_fold_classes_cached(encoding, mode, case_fold, cache)
+          folded = folded_codes(classes)
+          [0x41, 0x61, 0x69, 0x73, 0xDF, 0x130, 0x131, 0x3B9, 0x3C3, 0x3C2].each do |code|
+            assert_equal folded.include?(code), C.encoding_folded_from_others_cached(encoding, mode, case_fold, cache, code),
+                         "#{encoding.inspect} #{mode} #{case_fold} #{code.to_s(16)}"
+          end
+        end
+      end
+    end
+    classes = C.encoding_fold_classes_cached(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, cache)
+    assert_equal [1, 0x61, 1, 0x41], classes.first(4)
+    assert C.encoding_folded_from_others_cached(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, cache, 0x61)
+    refute C.encoding_folded_from_others_cached(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, cache, 0x41)
+    refute C.encoding_folded_from_others_cached(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, cache, 0xFFFF_FFFF)
+    assert_raises(RangeError) { C.encoding_folded_from_others_cached(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, cache, 1 << 40) }
+    [nil, 'a', :a].each do |code|
+      assert_raises(TypeError, code.inspect) { C.encoding_folded_from_others_cached(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, cache, code) }
+    end
+    assert_nil C.encoding_cache_free(cache)
+    # The classes are a copy: they stay after the cache is freed.
+    assert_equal [1, 0x61, 1, 0x41], classes.first(4)
   end
 
   def test_case_map

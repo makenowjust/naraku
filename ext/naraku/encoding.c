@@ -359,6 +359,34 @@ static VALUE c_encoding_fold_classes(VALUE self, VALUE enc, VALUE m, VALUE case_
   return rb_ary_new_from_args(2, SIZET2NUM(total), ary);
 }
 
+static VALUE c_encoding_fold_classes_cached(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VALUE cache) {
+  const nk_encoding_t* encoding = naraku_encoding_get(enc);
+  nk_charset_mode_t mode = naraku_c_charset_mode(m);
+  nk_case_fold_t fold = naraku_c_case_fold_get(case_fold);
+  const uint32_t* classes = NULL;
+  size_t len = 0;
+  naraku_c_check_error(
+    nk_encoding_fold_classes_cached(encoding, mode, fold, encoding_cache_get(cache), &classes, &len)
+  );
+  VALUE ary = naraku_c_codes_new(classes, len);
+  RB_GC_GUARD(cache);
+  return ary;
+}
+
+static VALUE
+c_encoding_folded_from_others_cached(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VALUE cache, VALUE code) {
+  const nk_encoding_t* encoding = naraku_encoding_get(enc);
+  nk_charset_mode_t mode = naraku_c_charset_mode(m);
+  nk_case_fold_t fold = naraku_c_case_fold_get(case_fold);
+  uint32_t c = NUM2UINT(code);
+  bool folded = false;
+  naraku_c_check_error(
+    nk_encoding_folded_from_others_cached(encoding, mode, fold, encoding_cache_get(cache), c, &folded)
+  );
+  RB_GC_GUARD(cache);
+  return NK_RBOOL(folded);
+}
+
 // ----------------------------------------------------------------------------
 // Case mapping
 // ----------------------------------------------------------------------------
@@ -789,6 +817,8 @@ void Init_naraku_encoding(void) {
   rb_define_module_function(mC, "encoding_unfold", c_encoding_unfold, 4);
   rb_define_module_function(mC, "encoding_unfold_exact", c_encoding_unfold_exact, 4);
   rb_define_module_function(mC, "encoding_fold_classes", c_encoding_fold_classes, 4);
+  rb_define_module_function(mC, "encoding_fold_classes_cached", c_encoding_fold_classes_cached, 4);
+  rb_define_module_function(mC, "encoding_folded_from_others_cached", c_encoding_folded_from_others_cached, 5);
   rb_define_module_function(mC, "encoding_case_map", c_encoding_case_map, 7);
   rb_define_module_function(mC, "encoding_case_map_bound", c_encoding_case_map_bound, 3);
   rb_define_module_function(mC, "encoding_case_map_code", c_encoding_case_map_code, 5);
