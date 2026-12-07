@@ -14,8 +14,7 @@ A concatenation ([`nk_concat_node_t`](../../../c/naraku/syntax.md#nk_concat_node
 children
 ```
 
-The nodes of the concatenation, in their order, as an Array of
-[`Naraku::Node`](../Node.md).
+The nodes in their order, as an Array of [`Naraku::Node`](../Node.md).
 
 A member, defined in `lib/naraku/node.rb`.
 

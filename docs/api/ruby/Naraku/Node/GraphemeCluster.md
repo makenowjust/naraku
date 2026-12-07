@@ -14,9 +14,7 @@ A grapheme cluster ([`nk_grapheme_cluster_node_t`](../../../c/naraku/syntax.md#n
 charset_mode
 ```
 
-The charset whose properties decide the clusters
-([`nk_charset_mode_t`](../../../c/naraku/encoding.md#nk_charset_mode_t)): `:compat`, or `:consistent` under
-`(*unicode_consistent)`.
+The charset whose properties decide the clusters ([`nk_charset_mode_t`](../../../c/naraku/encoding.md#nk_charset_mode_t)).
 
 A member, defined in `lib/naraku/node.rb`.
 

@@ -7,10 +7,6 @@ A class, defined in `lib/naraku/compiler.rb`.
 The compiler of a pattern, from the tree of the parser to a
 [`Naraku::Program`](Program.md) for an encoding.
 
-It has two implementations that make the same programs and raise the same
-errors: `:c`, the C translated from the Ruby by Kikyo, and `:ruby`, the
-Ruby of lib/naraku/compiler.
-
 ## Constants
 
 ### `IMPLEMENTATIONS`
@@ -19,7 +15,8 @@ Ruby of lib/naraku/compiler.
 IMPLEMENTATIONS = %i[c ruby].freeze
 ```
 
-The implementations of the compiler.
+The implementations of the compiler, which make the same programs: `:c`,
+the C translated by Kikyo, and `:ruby`.
 
 Defined in `lib/naraku/compiler.rb`.
 
@@ -32,15 +29,9 @@ compile(pattern, result, enc, encoding_cache, implementation: :c, optimize: true
 ```
 
 Compiles the tree of `result`, the [`Naraku::ParseResult`](ParseResult.md) of `pattern`,
-for `enc`. `encoding_cache` is a [`Naraku::C::EncodingCache`](C/EncodingCache.md) that the
-caller makes and reuses across compilations. An error of the pattern is a
-[`Naraku::ParseError`](ParseError.md). With `optimize: false`, the program is made without
-the optimizations. `max_linear_memo_keys_per_char:` is the most keys of
-the memo locations for each position of a program memoized so that its
-`linear_time?` is true. `match_limits` and `match_options` are Hashes by
-the names of the fields of [`nk_match_limits_t`](../../c/naraku/limits.md#nk_match_limits_t) and [`nk_match_options_t`](../../c/naraku/match_options.md#nk_match_options_t);
-the execution settings at the head of the pattern lower the limits and set
-the options.
+for `enc`, raising a [`Naraku::ParseError`](ParseError.md) for an error of the pattern.
+`encoding_cache` is a [`Naraku::C::EncodingCache`](C/EncodingCache.md) that the caller reuses
+across compilations.
 
 Defined in `lib/naraku/compiler.rb`.
 

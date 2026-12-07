@@ -6,16 +6,12 @@ A class, defined in `lib/naraku/regexp.rb`.
 
 A pattern, parsed and compiled for its encoding.
 
-The encoding of a pattern is fixed by who made it (`fixed_encoding`, as
-the flags `u`, `e` and `s` of Ruby fix it), or by the pattern itself when
-its encoding is not ASCII compatible, or it cannot be compiled for
-US-ASCII. A pattern of an encoding without the codes of Unicode that
-writes characters out of ASCII by Unicode escapes is one of UTF-8, its
-encoding fixed.
-
-A pattern whose encoding is not fixed is of no encoding of its own: its
-encoding (`enc`) is US-ASCII, and it is compiled for the encoding of each
-ASCII compatible string it is matched to.
+The encoding is fixed by `fixed_encoding`, or when it is not ASCII
+compatible or the pattern cannot be compiled for US-ASCII. A pattern whose
+encoding is not fixed is of US-ASCII, and is compiled for the encoding of
+each ASCII compatible string it is matched to. A pattern in an encoding
+without Unicode that writes characters out of ASCII by Unicode escapes is
+one of UTF-8, its encoding fixed.
 
 ## Class methods
 
@@ -26,13 +22,10 @@ new(pattern, enc, encoding_cache, fixed_encoding: false, no_encoding: false, opt
                    implementation: :c, match_limits: nil, match_options: nil, **parser_options)
 ```
 
-The pattern `pattern` in the encoding `enc`, parsed and compiled. Raises
-[`Naraku::ParseError`](ParseError.md) for an error of the pattern. The pattern keeps
-`encoding_cache` for its compilations.
-
-`optimize: false` compiles the programs without the optimizations.
-`implementation` is that of the compiler (`:c` or `:ruby`). The other
-options are those of the parser.
+The pattern `pattern` in the encoding `enc`, parsed and compiled; raises
+[`Naraku::ParseError`](ParseError.md) for an error of the pattern. `implementation` is
+that of the compiler (`:c` or `:ruby`), and the other options are those
+of the parser.
 
 Defined in `lib/naraku/regexp.rb` (`initialize`).
 
@@ -65,10 +58,9 @@ Defined in `lib/naraku/regexp.rb`.
 linear_time?
 ```
 
-`Regexp.linear_time?`: whether the compiler has memoized the whole
-pattern, or the pattern is `(**no_backtrack)`. It does not promise a time
-linear in the length of the string: the time of a counted repetition at a
-position may grow with its bounds.
+Whether the compiler has memoized the whole pattern, or the pattern is
+`(**no_backtrack)`. The time of a counted repetition may still grow with
+its bounds.
 
 Defined in `lib/naraku/regexp.rb`.
 
@@ -90,10 +82,8 @@ matches(string, enc, start = 0)
 ```
 
 The successive matches of `string` in the encoding `enc` from `start`,
-as `gsub`, `scan` and `split` take them. After a match that read
-nothing, the next search begins one character after it, and a match of
-the same range as the previous one is not taken. `\G` matches where the
-previous match ended.
+as `gsub`, `scan` and `split` take them. `\G` matches where the previous
+match ended.
 
 Defined in `lib/naraku/regexp.rb`.
 

@@ -14,8 +14,7 @@ A difference under `(*class_sets)` ([`NK_CLASS_EXPR_DIFFERENCE`](../../../c/nara
 children
 ```
 
-The operands, as an Array of [`Naraku::ClassExpr`](../ClassExpr.md) (two or more, folded
-from the left).
+The operands, folded from the left, as an Array of [`Naraku::ClassExpr`](../ClassExpr.md).
 
 A member, defined in `lib/naraku/node.rb`.
 

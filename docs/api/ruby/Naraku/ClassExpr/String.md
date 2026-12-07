@@ -4,8 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A string under `(*string_escapes)` ([`NK_CLASS_EXPR_STRING`](../../../c/naraku/syntax.md#nk_class_expr_type_t)): none or two
-or more characters.
+A string ([`NK_CLASS_EXPR_STRING`](../../../c/naraku/syntax.md#nk_class_expr_type_t)), of no characters or of two or more.
 
 ## Instance methods
 

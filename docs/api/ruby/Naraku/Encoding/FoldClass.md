@@ -25,7 +25,7 @@ A member, defined in `lib/naraku/encoding.rb`.
 folded
 ```
 
-The codes that the codes of the class fold to, as an Array.
+The codes that the codes of the class fold to.
 
 A member, defined in `lib/naraku/encoding.rb`.
 

@@ -24,8 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 char_type
 ```
 
-The type ([`nk_char_type_t`](../../../c/naraku/syntax.md#nk_char_type_t)): `:word`, `:digit`, `:space` or
-`:hex_digit`.
+The type ([`nk_char_type_t`](../../../c/naraku/syntax.md#nk_char_type_t)), as a Symbol.
 
 A member, defined in `lib/naraku/node.rb`.
 

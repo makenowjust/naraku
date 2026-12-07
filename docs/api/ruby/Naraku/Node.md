@@ -4,14 +4,8 @@
 
 A module, defined in `lib/naraku/node.rb`.
 
-A node of the tree of a pattern ([`nk_node_t`](../../c/naraku/syntax.md#nk_node_t)): an object of the class of
-its type. The classes include this module.
-
-The fields are the ones of the struct of the node in C, but the fields of
-an [`nk_char_settings_t`](../../c/naraku/syntax.md#nk_char_settings_t) are fields of the node itself, the values of the
-enumerations are Symbols, a field that another field makes void is `nil`,
-and a field of true or false is named as a question (`positive?` for
-`is_positive`).
+A node of the tree of a pattern ([`nk_node_t`](../../c/naraku/syntax.md#nk_node_t)), an object of the class of
+its type. A field that another field makes void is `nil`.
 
 ## Modules and classes
 

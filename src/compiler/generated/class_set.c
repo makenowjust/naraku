@@ -219,9 +219,8 @@ static int ink_class_set_evaluate_block(const void* left, const void* right, voi
 }
 
 /**
- * A key of one code is of a character; the others are of the sequences
- * and the empty string. Under `i`, a sequence whose case folding is that
- * of a character of the set, as `ss` of `ß`, is in the set too.
+ * Under `i`, a sequence whose case folding is that of a character of the
+ * set, as `ss` of `ß`, is in the set too.
  */
 static nk_error_t ink_class_set_evaluate(ink_compiler_t* compiler, nk_arena_t* arena, ink_class_set_t* self) {
   nk_error_t err;
@@ -381,9 +380,8 @@ static int ink_class_set_mark_members_block(const void* left, const void* right,
 }
 
 /**
- * Marks the nodes that have the sequence of the key `k`, and gives the
- * nodes marked: the items that have it, and the nodes above them, the
- * only ones that may. `visited` is false for each node before and after.
+ * Gives the nodes marked as having the sequence of the key `k`: the items
+ * and their ancestors. `visited` is all false before and after.
  */
 static nk_error_t ink_class_set_mark_members(
   ink_compiler_t* compiler,
@@ -648,9 +646,8 @@ static nk_error_t ink_class_set_combine(
 }
 
 /**
- * The union of all the children at once, as one by one each would copy
- * those before it. The ranges of a child may be those of the encoding,
- * read in place, so they are not added to.
+ * All the children at once, as one by one would copy those before each.
+ * The ranges of a child may be the encoding's, so they are not added to.
  */
 static nk_error_t ink_class_set_union_of_children(
   ink_compiler_t* compiler,
@@ -805,9 +802,6 @@ nk_error_t ink_class_set_reader_init(
   return NK_SUCCESS;
 }
 
-/**
- * The negated items are made complements of the positive ones.
- */
 static nk_error_t ink_class_set_reader_expression(
   ink_compiler_t* compiler,
   nk_arena_t* arena,

@@ -4,8 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/parse.rb`.
 
-What `Naraku.parse_light` reads of a pattern. The light parser makes no
-tree, and gives no execution settings and no limits.
+What `Naraku.parse_light` reads of a pattern.
 
 ## Instance methods
 
@@ -15,8 +14,7 @@ tree, and gives no execution settings and no limits.
 capture_entries
 ```
 
-The groups of each name of the pattern, as an Array of
-[`Naraku::CaptureEntry`](CaptureEntry.md) (empty without a named group).
+The groups of each name of the pattern (empty without a named group).
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -26,7 +24,7 @@ A member, defined in `lib/naraku/parse.rb`.
 capture_names_map
 ```
 
-The index in `capture_entries` of each name, as a Hash.
+The index in `capture_entries` of each name.
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -56,7 +54,7 @@ A member, defined in `lib/naraku/parse.rb`.
 warnings
 ```
 
-The warnings of the pattern, as an Array of [`Naraku::Warning`](Warning.md).
+The warnings of the pattern.
 
 A member, defined in `lib/naraku/parse.rb`.
 

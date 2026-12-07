@@ -5,11 +5,8 @@
 A class, defined in `lib/naraku/program.rb`.
 
 A program of the matching, which the compiler makes of a pattern for an
-encoding. Its matchings run on the bytes of a string.
-
-For the tests, the matchings read a fake clock by default, so that a
-matching that does not end stops after a fixed number of check points,
-whatever the speed.
+encoding. For the tests, the matchings read a fake clock by default, so
+that the timeout does not depend on the speed.
 
 ## Instance methods
 
@@ -60,8 +57,7 @@ Defined in `lib/naraku/program.rb`.
 match_limits -> hash
 ```
 
-The limits of the matchings that the program keeps
-([`nk_match_limits_t`](../../c/naraku/limits.md#nk_match_limits_t)).
+The limits of the matchings that the program keeps.
 
 Defined in `lib/naraku/program.rb`.
 
@@ -71,8 +67,8 @@ Defined in `lib/naraku/program.rb`.
 match_options -> hash
 ```
 
-The options of the matchings that the program keeps
-([`nk_match_options_t`](../../c/naraku/match_options.md#nk_match_options_t)), with the strategy of the memo table by its name.
+The options of the matchings that the program keeps, with the strategy
+of the memo table by its name.
 
 Defined in `lib/naraku/program.rb`.
 
@@ -82,7 +78,7 @@ Defined in `lib/naraku/program.rb`.
 nfa?
 ```
 
-Whether the program has an NFA, which the Pike VM and the DFA run.
+Whether the program has an NFA.
 
 Defined in `lib/naraku/program.rb`.
 
@@ -92,7 +88,7 @@ Defined in `lib/naraku/program.rb`.
 num_captures
 ```
 
-The number of the capture groups of the program.
+The number of the capture groups.
 
 Defined in `lib/naraku/program.rb`.
 
@@ -102,10 +98,9 @@ Defined in `lib/naraku/program.rb`.
 search(string, start, begin_of_matching) -> [ranges, tried_at] or nil
 ```
 
-Searches the bytes of `string` from the byte `start`. `ranges` is the
-range of the whole match and then of each group (`nil` and `nil` for a
-group not set) in a row, and `tried_at` the position the matching was
-tried from. `\G` matches at `begin_of_matching`.
+Searches the bytes of `string` from the byte `start`, with `\G` at
+`begin_of_matching`. `ranges` is the begin and end of the whole match and
+then of each group, `nil` for a group not set.
 
 Defined in `lib/naraku/program.rb`.
 

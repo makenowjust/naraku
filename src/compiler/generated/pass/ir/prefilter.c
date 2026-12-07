@@ -589,10 +589,6 @@ static nk_error_t ink_prefilter_byte_sets_append_bytes(
   return NK_SUCCESS;
 }
 
-/**
- * The bytes are known while the characters that fold to each code are
- * of the same length, and none folds to more than one code.
- */
 static nk_error_t ink_prefilter_byte_sets_append_fold(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -734,8 +730,7 @@ nk_error_t ink_prefilter_rows_init(
   }
   self->row_pos = (ink_lengths_length_t){.min = 0, .max = 0};
   self->full = false;
-  // The arrays of the rows that `of` gave before, emptied, so that the
-  // scans of all the blocks take the space of the rows of one.
+  // Reused so that the scans of all the blocks take the space of one.
   err = ink_first_bytes_byte_set_array_array_new(compiler, arena, &self->spare);
   if (err != NK_SUCCESS) {
     return err;
@@ -834,10 +829,8 @@ static nk_error_t ink_prefilter_rows_new_row(
 }
 
 /**
- * Whether the rows from the block at `pos` are its own. Its own rows are
- * read too, so a scan from a block before it ends there, as the scans
- * of the blocks of a chain would take time in the square of their
- * number.
+ * Its own rows are read too, so a scan from a block before it ends
+ * there.
  */
 static bool ink_prefilter_rows_own_rows(ink_prefilter_rows_t* self, size_t block, ink_lengths_length_t pos) {
   size_t depth = ink_lengths_depth(self->lengths, block);
@@ -859,12 +852,6 @@ static bool ink_prefilter_rows_own_rows(ink_prefilter_rows_t* self, size_t block
   return max != SIZE_MAX && max == pos_max;
 }
 
-/**
- * Returns the position after the operations, or nil if they leave it
- * unknown. The contents of a positive lookahead are a row of their own
- * from its position: the scan around it waits for it on a stack. A
- * lookbehind is skipped.
- */
 static nk_error_t ink_prefilter_rows_scan(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1180,7 +1167,6 @@ nk_error_t ink_prefilter_literals_find(
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);
     }
-    // A path that may read no known byte first has an empty literal.
     if (self->literals->len != 0 && self->literals->items[self->literals->len - 1]->len == 0) {
       *out_result = NULL;
       return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
@@ -1471,9 +1457,7 @@ static nk_error_t ink_prefilter_literals_paths_after(
 }
 
 /**
- * The bytes `prefix` with each byte of each set of `sets` in turn, while
- * they are at most `budget` and `MAX_LITERAL_LEN` bytes, into
- * `@spelled`, and whether they are with all the sets.
+ * False if not all the sets are spelled within the limits.
  */
 static nk_error_t ink_prefilter_literals_spell(
   ink_compiler_t* compiler,
@@ -1624,7 +1608,6 @@ nk_error_t ink_prefilter_reader_init(
     return err;
   }
   self->rows = rows;
-  // Made when they are first read.
   err = ink_usize_array_array_new(compiler, arena, &self->predecessors);
   if (err != NK_SUCCESS) {
     return err;
@@ -2068,14 +2051,9 @@ static nk_error_t ink_prefilter_reader_next_blocks(
 
 /**
  * How every path begins with `.*`: `:once` if each `.` reads newlines
- * and has nothing before it, `:next_line` if not.
- *
- * If the matching fails from a position, `.*` there reads up to the
- * next newline in every way that it does from a position after it, so
- * the matching fails from those too. The captures around it begin at
- * the position, and must not be referred to. Before `.*` that reads
- * newlines, `^` lets the matching succeed from a later beginning of a
- * line.
+ * and has nothing before it, `:next_line` if not. If the matching fails
+ * from a position, it fails from those up to the next newline, unless a
+ * capture around `.*` is referred to.
  */
 static nk_error_t ink_prefilter_reader_dot_star(
   ink_compiler_t* compiler,
@@ -2569,9 +2547,8 @@ static nk_error_t ink_prefilter_reader_consider_row(
 }
 
 /**
- * A needle of a set of one byte at the position is not one, as the
- * table of the first bytes is the same. The sets are copied, as the
- * arrays of the rows are made again.
+ * A set of one byte at the position is the table of the first bytes.
+ * The sets are copied, as the rows reuse their arrays.
  */
 static nk_error_t ink_prefilter_reader_consider(
   ink_compiler_t* compiler,
@@ -2623,10 +2600,6 @@ static bool ink_prefilter_reader_zero_distance(size_t min, size_t max) {
   return min == 0 && max != SIZE_MAX && max == 0;
 }
 
-/**
- * Its value divided by the number of the distances from the position to
- * it, compared exactly; then nearer to the position, then of more sets.
- */
 static bool ink_prefilter_reader_better(
   uint64_t value,
   size_t size,
@@ -2650,9 +2623,6 @@ static bool ink_prefilter_reader_better(
   return size > best.sets->len;
 }
 
-/**
- * 20 if they are not bounded, a guess.
- */
 static uint64_t ink_prefilter_reader_spread(size_t min, size_t max) {
   uint64_t value;
   if (max == SIZE_MAX) {
@@ -2665,9 +2635,7 @@ static uint64_t ink_prefilter_reader_spread(size_t min, size_t max) {
 }
 
 /**
- * Compares `a / b` with `c / d` exactly, by the integer parts first,
- * then the inverses of the fractions left in the other order, whose
- * denominators are less.
+ * Compares `a / b` with `c / d` exactly, by continued fractions.
  */
 static int32_t ink_prefilter_reader_compare_ratios(uint64_t a, uint64_t b, uint64_t c, uint64_t d) {
   INK_ASSERT(b != 0);
@@ -2702,8 +2670,7 @@ static bool ink_prefilter_reader_single(ink_first_bytes_byte_set_t set) {
 }
 
 /**
- * How rare the bytes of a needle are, in bits: twice for a literal,
- * which a search finds faster.
+ * Twice for a literal, which a search finds faster.
  */
 static uint64_t ink_prefilter_reader_value_of(
   ink_prefilter_reader_t* self,
@@ -2748,9 +2715,7 @@ static uint64_t ink_prefilter_reader_value_of_set(ink_prefilter_reader_t* self, 
 }
 
 /**
- * The binary logarithm of `n`, truncated: the bits of its fraction one
- * by one, a bit 1 where the square of `x` (from 1 to below 2) is 2 or
- * more.
+ * The binary logarithm of `n`, truncated.
  */
 static uint64_t ink_prefilter_reader_log2(size_t n) {
   INK_ASSERT(ink_bit_length_usize(n) >= 1);
@@ -2800,10 +2765,6 @@ static int ink_prefilter_reader_needle_fields_block(const void* left, const void
   return (key_left_2 > key_right_2) - (key_left_2 < key_right_2);
 }
 
-/**
- * A search for a literal looks for its rarest byte and the next rarest
- * together.
- */
 static nk_error_t ink_prefilter_reader_needle_fields(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -2913,9 +2874,6 @@ static nk_error_t ink_prefilter_reader_needle_fields(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * 32 bytes each, the bit `b % 8` of the byte `b / 8` for the byte `b`.
- */
 static nk_error_t ink_prefilter_reader_pack_sets(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -2955,14 +2913,9 @@ static nk_error_t ink_prefilter_reader_pack_sets(
 }
 
 /**
- * The literals that every match begins with, if they rule out more
- * positions than the needle `best`; nil if `best` is where the matching
- * begins, or at no bounded distance, as a search finds it first. Nil
- * too for literals of one byte each when the table of the first bytes
- * has few bytes, as a search finds them by the bytes faster than Teddy.
- *
- * The value of a set of literals is a guess: that of its weakest
- * literal, less 2 bits for each bit of the number of the literals.
+ * Nil if `best` is at the position or at no bounded distance, as a
+ * search finds it first, and for literals of one byte each when the
+ * first bytes are few, which a search finds faster than Teddy.
  */
 static nk_error_t ink_prefilter_reader_literals_of(
   ink_compiler_t* compiler,
@@ -3102,9 +3055,6 @@ static int ink_prefilter_reader_pack_literals_block(const void* left, const void
   return order;
 }
 
-/**
- * Each a byte of its length and its bytes.
- */
 static nk_error_t ink_prefilter_reader_pack_literals(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -3146,11 +3096,6 @@ static nk_error_t ink_prefilter_reader_pack_literals(
   return ink_compiler_leave(scratch, scratch_mark, ink_u8_array_dup(compiler, arena, bytes, out_result));
 }
 
-/**
- * Whether every path begins with a loop of characters of one byte, each
- * in the set of the first bytes of the pattern, right before the needle
- * at no bounded distance.
- */
 static nk_error_t ink_prefilter_reader_loop_before_needle(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -3185,11 +3130,6 @@ static nk_error_t ink_prefilter_reader_loop_before_needle(
   return NK_SUCCESS;
 }
 
-/**
- * The block after the loop that every path begins with, if the
- * operations before it, those of its head, and those of its body read
- * characters of one byte of `bytes`.
- */
 static nk_error_t ink_prefilter_reader_loop_exit(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -3422,9 +3362,6 @@ static nk_error_t ink_prefilter_reader_reads_first(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * Nil if it has all the bytes.
- */
 static nk_error_t ink_prefilter_reader_head_table(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -3516,9 +3453,8 @@ static nk_error_t ink_prefilter_reader_single_byte(
 }
 
 /**
- * How common a byte is in the strings (a guess). In UTF-8, a byte that
- * begins a character is in all the characters of a script, as common as
- * a lowercase letter, and the bytes after it are spread over 64.
+ * In UTF-8, a byte that begins a character is as common as a lowercase
+ * letter, and the bytes after it are spread over 64.
  */
 static uint8_t ink_prefilter_reader_rank(ink_prefilter_reader_t* self, uint8_t byte) {
   for (size_t i = 0, count = INK_PREFILTER_READER_COMMON->len; i < count; i++) {

@@ -4,8 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A literal ([`nk_literal_node_t`](../../../c/naraku/syntax.md#nk_literal_node_t)): the characters written in a row,
-without a quantifier.
+A literal ([`nk_literal_node_t`](../../../c/naraku/syntax.md#nk_literal_node_t)), characters in a row without a quantifier.
 
 ## Instance methods
 
@@ -15,8 +14,7 @@ without a quantifier.
 buf
 ```
 
-The bytes of the characters, the escapes as the characters that they
-write.
+The bytes of the characters, with the escapes as what they write.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -36,8 +34,7 @@ A member, defined in `lib/naraku/node.rb`.
 charset_mode
 ```
 
-The charset there ([`nk_charset_mode_t`](../../../c/naraku/encoding.md#nk_charset_mode_t)): `:compat`, or `:consistent`
-under `(*unicode_consistent)`.
+The charset there ([`nk_charset_mode_t`](../../../c/naraku/encoding.md#nk_charset_mode_t)), `:compat` or `:consistent`.
 
 A member, defined in `lib/naraku/node.rb`.
 

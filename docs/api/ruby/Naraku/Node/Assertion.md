@@ -14,8 +14,7 @@ An assertion ([`nk_assertion_node_t`](../../../c/naraku/syntax.md#nk_assertion_n
 ascii_only?
 ```
 
-For `\b` and `\B`, whether the word characters are of ASCII only (as
-under `a`).
+Whether the word characters of `\b` and `\B` are of ASCII only.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -35,8 +34,7 @@ A member, defined in `lib/naraku/node.rb`.
 charset_mode
 ```
 
-For the boundaries, the charset whose properties decide them
-([`nk_charset_mode_t`](../../../c/naraku/encoding.md#nk_charset_mode_t)).
+The charset that decides the boundaries ([`nk_charset_mode_t`](../../../c/naraku/encoding.md#nk_charset_mode_t)).
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -46,8 +44,7 @@ A member, defined in `lib/naraku/node.rb`.
 child
 ```
 
-The contents of a lookaround, a [`Naraku::Node`](../Node.md) (`nil` for the other
-assertions).
+The contents of a lookaround, or `nil`.
 
 A member, defined in `lib/naraku/node.rb`.
 

@@ -4,8 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A range ([`NK_CLASS_EXPR_RANGE`](../../../c/naraku/syntax.md#nk_class_expr_type_t)). An end is a code, or a name of
-`\N{...}` as it is written.
+A range ([`NK_CLASS_EXPR_RANGE`](../../../c/naraku/syntax.md#nk_class_expr_type_t)), with codes or names of `\N{...}` as ends.
 
 ## Instance methods
 
@@ -35,8 +34,7 @@ A member, defined in `lib/naraku/node.rb`.
 begin_name_length
 ```
 
-The length of the name of the first character in the pattern, in bytes
-(`nil` for a code).
+The length of the name of the first character in the pattern, or `nil`.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -46,8 +44,7 @@ A member, defined in `lib/naraku/node.rb`.
 begin_name_offset
 ```
 
-The offset of the name of the first character in the pattern, in bytes
-(`nil` for a code).
+The offset of the name of the first character in the pattern, or `nil`.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -77,8 +74,7 @@ A member, defined in `lib/naraku/node.rb`.
 end_name_length
 ```
 
-The length of the name of the last character in the pattern, in bytes
-(`nil` for a code).
+The length of the name of the last character in the pattern, or `nil`.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -88,8 +84,7 @@ A member, defined in `lib/naraku/node.rb`.
 end_name_offset
 ```
 
-The offset of the name of the last character in the pattern, in bytes
-(`nil` for a code).
+The offset of the name of the last character in the pattern, or `nil`.
 
 A member, defined in `lib/naraku/node.rb`.
 

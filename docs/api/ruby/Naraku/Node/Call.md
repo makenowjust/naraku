@@ -14,8 +14,7 @@ A call of a group ([`nk_call_node_t`](../../../c/naraku/syntax.md#nk_call_node_t
 capture_num
 ```
 
-The number of the group as written (`nil` unless `target_kind` is
-`:capture_num`).
+The number of the group as written, or `nil`.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -45,8 +44,7 @@ A member, defined in `lib/naraku/node.rb`.
 resolved_capture_num
 ```
 
-The number of the group that it is resolved to, and 0 for the whole
-pattern.
+The number of the group that it is resolved to, 0 for the whole pattern.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -76,8 +74,7 @@ A member, defined in `lib/naraku/node.rb`.
 target_kind
 ```
 
-How it names its group ([`nk_call_target_kind_t`](../../../c/naraku/syntax.md#nk_call_target_kind_t)): `:root` (`\g<0>`),
-`:capture_num` or `:name`.
+How it names its group ([`nk_call_target_kind_t`](../../../c/naraku/syntax.md#nk_call_target_kind_t)), as a Symbol.
 
 A member, defined in `lib/naraku/node.rb`.
 

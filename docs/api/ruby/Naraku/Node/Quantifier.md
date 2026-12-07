@@ -54,8 +54,7 @@ A member, defined in `lib/naraku/node.rb`.
 quantifier_type
 ```
 
-The type ([`nk_quantifier_type_t`](../../../c/naraku/syntax.md#nk_quantifier_type_t)): `:greedy` (`a*`), `:reluctant`
-(`a*?`) or `:possessive` (`a*+`).
+The type ([`nk_quantifier_type_t`](../../../c/naraku/syntax.md#nk_quantifier_type_t)), as a Symbol.
 
 A member, defined in `lib/naraku/node.rb`.
 

@@ -34,8 +34,7 @@ A member, defined in `lib/naraku/node.rb`.
 char_type
 ```
 
-The type ([`nk_char_type_t`](../../../c/naraku/syntax.md#nk_char_type_t)): `:word`, `:digit`, `:space` or
-`:hex_digit`.
+The type ([`nk_char_type_t`](../../../c/naraku/syntax.md#nk_char_type_t)), as a Symbol.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -45,8 +44,7 @@ A member, defined in `lib/naraku/node.rb`.
 charset_mode
 ```
 
-The charset there ([`nk_charset_mode_t`](../../../c/naraku/encoding.md#nk_charset_mode_t)): `:compat`, or `:consistent`
-under `(*unicode_consistent)`.
+The charset there ([`nk_charset_mode_t`](../../../c/naraku/encoding.md#nk_charset_mode_t)), `:compat` or `:consistent`.
 
 A member, defined in `lib/naraku/node.rb`.
 

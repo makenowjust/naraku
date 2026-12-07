@@ -4,13 +4,9 @@
 
 A class, a subclass of [`Naraku::C::Error`](C/Error.md), defined in `lib/naraku/error.rb`.
 
-An error of parsing a pattern, which `Naraku.parse` and
-`Naraku.parse_light` raise.
-
-Its message is the one of the code with the place, as
-`invalid group name (at span 3...5)`. For a pattern of the printable ASCII
+An error of parsing a pattern. For a pattern of the printable ASCII
 characters in an encoding whose characters are one byte at least, the
-message goes on with the pattern and a line that marks the place under it.
+message also shows the pattern with a mark under the place.
 
 ## Class methods
 
@@ -20,8 +16,7 @@ message goes on with the pattern and a line that marks the place under it.
 new(code, offset, length, pattern:, enc:, warnings: [], execution_settings: {}, limits: nil, errors: [])
 ```
 
-The error of the code `code` at the place of `length` bytes from the
-byte `offset` of the pattern `pattern` in the encoding `enc`.
+The error of `code` at `length` bytes from the byte `offset` of `pattern`.
 
 Defined in `lib/naraku/error.rb` (`initialize`).
 
@@ -44,7 +39,7 @@ errors
 ```
 
 All the errors that `Naraku.parse_light` found with `recovers_errors`,
-in the order of their places, this error among them. Empty otherwise.
+this one among them; empty otherwise.
 
 An attribute, defined in `lib/naraku/error.rb`.
 
@@ -54,8 +49,7 @@ An attribute, defined in `lib/naraku/error.rb`.
 execution_settings
 ```
 
-The execution settings read up to the error, as
-`Naraku::ParseResult#execution_settings` has them. Empty for an error of
+The execution settings read up to the error; empty for an error of
 `Naraku.parse_light`.
 
 An attribute, defined in `lib/naraku/error.rb`.
@@ -76,8 +70,7 @@ An attribute, defined in `lib/naraku/error.rb`.
 limits
 ```
 
-The limits of reading the pattern (a [`Naraku::PatternLimits`](PatternLimits.md)) up to the
-error, as `Naraku::ParseResult#limits` has them. `nil` for an error of
+The limits of reading the pattern up to the error; `nil` for an error of
 `Naraku.parse_light`.
 
 An attribute, defined in `lib/naraku/error.rb`.

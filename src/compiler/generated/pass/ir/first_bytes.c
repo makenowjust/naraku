@@ -169,9 +169,6 @@ bool ink_first_bytes_backward(ink_ir_t* ir, size_t block) {
   return false;
 }
 
-/**
- * The blocks in turn from the last, as most go to the blocks after them.
- */
 static nk_error_t ink_first_bytes_solve(ink_compiler_t* compiler, nk_arena_t* arena, ink_first_bytes_t* self) {
   nk_error_t err;
   for (;;) {
@@ -403,10 +400,6 @@ ink_first_bytes_end_look(ink_first_bytes_t* self, size_t look, ink_first_bytes_b
   return INK_FIRST_BYTES_ANYTHING;
 }
 
-/**
- * The bytes (and the end) whose entries of a table of PEEK have the bit
- * 0.
- */
 static ink_first_bytes_byte_set_t ink_first_bytes_table_bits(ink_u8_array_t* table) {
   ink_first_bytes_byte_set_t bits = (ink_first_bytes_byte_set_t){{0}};
   for (size_t i = 0, count = table->len; i < count; i++) {
@@ -417,10 +410,6 @@ static ink_first_bytes_byte_set_t ink_first_bytes_table_bits(ink_u8_array_t* tab
   return bits;
 }
 
-/**
- * The first bytes of the characters whose case foldings are a prefix of
- * the string after the case folding `fold_str`.
- */
 static nk_error_t ink_first_bytes_fold_first_bytes(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -488,8 +477,7 @@ static nk_error_t ink_first_bytes_fold_first_bytes(
 }
 
 /**
- * An invalid byte sequence is read as the code 0. Nothing is known of the
- * bytes of the encodings incompatible with ASCII.
+ * An invalid byte sequence is read as the code 0.
  */
 static ink_first_bytes_byte_set_t ink_first_bytes_first_bytes(ink_first_bytes_t* self, ink_range_array_t* ranges) {
   bool utf_8 = self->enc->scheme == NK_SCHEME_UTF_8;
@@ -533,10 +521,6 @@ static ink_first_bytes_byte_set_t ink_first_bytes_utf_8_first_bytes(ink_range_ar
   return bits;
 }
 
-/**
- * The first bytes in UTF-8 of the codes from `first` to `last` whose
- * sequences are of the length of those from `lo` to `hi`.
- */
 static ink_first_bytes_byte_set_t
 ink_first_bytes_lead_bytes(uint32_t first, uint32_t last, uint32_t lo, uint32_t hi, uint32_t lead, uint32_t shift) {
   uint32_t a = ink_max_u32(first, lo);
@@ -553,8 +537,7 @@ ink_first_bytes_lead_bytes(uint32_t first, uint32_t last, uint32_t lo, uint32_t 
 }
 
 /**
- * In an encoding compatible with ASCII, a byte of ASCII is its
- * character; any other character begins with a byte out of it.
+ * Any character out of ASCII begins with a byte out of it.
  */
 static ink_first_bytes_byte_set_t ink_first_bytes_ascii_first_bytes(ink_range_array_t* ranges) {
   ink_first_bytes_byte_set_t bits = (ink_first_bytes_byte_set_t){{0}};

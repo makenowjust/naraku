@@ -64,8 +64,6 @@ nk_error_t ink_inlined_calls_find(
     *out_result = inlined;
     return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
   }
-  // The nodes that the expansion adds to the pattern, and to each group
-  // that a call not expanded calls.
   ink_usize_array_t* sizes;
   err = ink_usize_array_new_filled(compiler, scratch, nodes->len, 0, &sizes);
   if (err != NK_SUCCESS) {
@@ -134,7 +132,6 @@ static nk_error_t ink_inlined_calls_recursive_calls(
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  // The nodes reached from a group, cleared after each.
   ink_bool_array_t* reached;
   err = ink_bool_array_new_filled(compiler, scratch, nodes->len, false, &reached);
   if (err != NK_SUCCESS) {
@@ -163,8 +160,7 @@ static nk_error_t ink_inlined_calls_recursive_calls(
 }
 
 /**
- * Marks in `reached` (all false) the nodes that the matching of the
- * group `num` may reach through calls.
+ * `reached` is all false before.
  */
 static nk_error_t ink_inlined_calls_mark_reached(
   ink_compiler_t* compiler,
@@ -213,9 +209,8 @@ static nk_error_t ink_inlined_calls_mark_reached(
 }
 
 /**
- * The number of the nodes of the subtree at `index` with the calls of
- * `inlined` expanded, capped just above what adds `MAX_ADDED_NODES`.
- * `sizes` has those of the nodes known (0 for the others).
+ * Capped just above what adds `MAX_ADDED_NODES`; `sizes` is 0 for the
+ * nodes not known yet.
  */
 static nk_error_t ink_inlined_calls_expanded_size(
   ink_compiler_t* compiler,

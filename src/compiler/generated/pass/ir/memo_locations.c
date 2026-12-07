@@ -237,7 +237,6 @@ ink_memo_locations_init(ink_compiler_t* compiler, nk_arena_t* arena, ink_memo_lo
   if (err != NK_SUCCESS) {
     return err;
   }
-  // The shortest match of the head of the loop of its ranges, by blocks.
   err = ink_usize_optional_array_new_filled(compiler, arena, ir->blocks->len, SIZE_MAX, &self->range_heads);
   if (err != NK_SUCCESS) {
     return err;
@@ -382,7 +381,6 @@ nk_error_t ink_memo_locations_locations(
     ink_memo_locations_location_t location_2 = location.value;
     ink_memo_locations_dep_array_t* deps = location_2.deps;
     size_t look = location_2.look;
-    // The groups read, and those compared that are not set only forward.
     ink_u32_array_t* groups;
     err = ink_u32_array_new(compiler, scratch, &groups);
     if (err != NK_SUCCESS) {
@@ -631,9 +629,8 @@ static nk_error_t ink_memo_locations_find_places(
 }
 
 /**
- * Counts the ways to the blocks that the matching goes to from a
- * terminator, each once for each way it may take there that the keys of
- * the block do not tell apart.
+ * Counts a way to a block once for each way it may take there that the
+ * keys of the block do not tell apart.
  */
 static void ink_memo_locations_add_ways_out(
   ink_memo_locations_t* self,
@@ -696,9 +693,8 @@ static bool ink_memo_locations_fixed_head(ink_memo_locations_t* self, ink_ir_ter
 }
 
 /**
- * Whether the matching from the block `i` cannot fail: its operations
- * never fail, and it goes to the match without a choice. The blocks on
- * the way there are known with it.
+ * Whether the matching from the block `i` goes to the match without a
+ * failing operation or a choice.
  */
 static nk_error_t ink_memo_locations_sure_to_match(
   ink_compiler_t* compiler,
@@ -783,10 +779,9 @@ static bool ink_memo_locations_in_shortest_match(ink_memo_locations_t* self, siz
 }
 
 /**
- * The region where the block `i` begins: that of its terminator, before
- * the operations that leave or enter an atomic group or a positive
- * lookaround. A group adds no dependencies, so its region is not
- * followed.
+ * The region of the terminator of the block `i` before its operations
+ * leave or enter an atomic group or a lookaround; a group adds no
+ * dependencies.
  */
 static size_t ink_memo_locations_start_region(ink_memo_locations_t* self, size_t i) {
   ink_ir_op_array_t* ops = self->ir->blocks->items[i].ops;
@@ -1010,7 +1005,7 @@ static nk_error_t ink_memo_locations_sets_compared(
 
 /**
  * The groups that the checks of the empty iterations after each block may
- * compare: of them, those of `forward` if `in_forward`, the others if not.
+ * compare, of `forward` or not by `in_forward`.
  */
 static nk_error_t ink_memo_locations_groups_compared(
   ink_compiler_t* compiler,
@@ -1077,9 +1072,7 @@ static bool ink_memo_locations_checks_with_groups(ink_memo_locations_t* self, si
 }
 
 /**
- * The groups that the matching from the block `body` may set before the
- * end of an iteration of the repetition `k`: not in the negative
- * lookarounds, after which the groups are as before them.
+ * Not in the negative lookarounds, which restore the groups.
  */
 static nk_error_t ink_memo_locations_groups_set_from(
   ink_compiler_t* compiler,
@@ -1258,8 +1251,7 @@ static bool ink_memo_locations_look_or_subroutine(ink_ir_region_kind_t kind) {
 
 /**
  * Whether the group `n` is entered and not left at the beginning of the
- * block `i`, at the depth of the calls where the matching is there, and
- * the matching from it may reach its end.
+ * block `i`, at the depth of the calls there.
  */
 static bool ink_memo_locations_open(ink_memo_locations_t* self, size_t i, size_t n) {
   ink_ir_op_array_t* ops = self->ir->blocks->items[i].ops;
@@ -1298,9 +1290,7 @@ static bool ink_memo_locations_open(ink_memo_locations_t* self, size_t i, size_t
 
 /**
  * The least `most` groups that the matching from each block may read,
- * from those that the blocks read themselves (`own`, which this changes):
- * the least fixed point. Only the least are kept, as all of them would
- * take the memory of the blocks times the groups.
+ * changing `own`; all of them would take the blocks times the groups.
  */
 static nk_error_t ink_memo_locations_reach(
   ink_compiler_t* compiler,
@@ -1364,9 +1354,6 @@ static nk_error_t ink_memo_locations_reach(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * `nil` if it is not memoized.
- */
 static nk_error_t ink_memo_locations_location_of(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1383,7 +1370,6 @@ static nk_error_t ink_memo_locations_location_of(
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  // From the innermost.
   ink_usize_array_t* atomics;
   err = ink_usize_array_new(compiler, scratch, &atomics);
   if (err != NK_SUCCESS) {
@@ -1507,9 +1493,8 @@ static nk_error_t ink_memo_locations_add_atomic_deps(
 
 /**
  * Makes the dependency on the number of the iterations that saves the
- * most keys a dependency on the iterations left (`REMAINING`). It keeps
- * the numbers under the lower bound, but at the head, where there are
- * none.
+ * most keys one on the iterations left, keeping the numbers under the
+ * lower bound but at the head, where there are none.
  */
 static void
 ink_memo_locations_count_left(ink_memo_locations_t* self, ink_memo_locations_dep_array_t* deps, size_t head) {
@@ -1572,8 +1557,8 @@ ink_memo_locations_count_left(ink_memo_locations_t* self, ink_memo_locations_dep
 
 /**
  * In an iteration, or at the head before one, the number is below the
- * upper bound. Without an upper bound, the numbers from the lower bound
- * are one: at the head, the number is always one of them.
+ * upper bound; without one, the numbers from the lower bound are one key,
+ * which the head always has.
  */
 static nk_error_t ink_memo_locations_add_count_dep(
   ink_compiler_t* compiler,

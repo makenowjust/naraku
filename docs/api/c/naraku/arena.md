@@ -32,8 +32,7 @@ typedef struct ink_arena_borrowed ink_arena_borrowed_t;
 #define INK_ARENA_FREE_CLASSES 48
 ```
 
-The number of the free lists of an arena: the list `k` has the objects of
-`2^k` bytes up to `2^(k+1)`.
+The number of the free lists of an arena: the list `k` has the objects of `2^k` bytes up to `2^(k+1)`.
 
 ## `nk_arena_t`
 
@@ -51,11 +50,8 @@ typedef struct {
 } nk_arena_t;
 ```
 
-Structure representing an arena: a region from which objects are allocated
-one by one and released all at once.
-
-The fields are internal. An arena is initialized by `ink_arena_init` and
-released by `ink_arena_free`.
+An arena: a region from which objects are allocated one by one and released
+all at once. The fields are internal.
 
 ## Declarations without a description
 

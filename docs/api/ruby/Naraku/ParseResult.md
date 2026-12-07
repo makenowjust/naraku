@@ -14,8 +14,8 @@ What `Naraku.parse` reads of a pattern.
 capture_entries
 ```
 
-The groups of each name of the pattern, as an Array of
-[`Naraku::CaptureEntry`](CaptureEntry.md); in a pattern without a named group, each group.
+The groups of each name of the pattern; in a pattern without a named
+group, each group.
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -25,7 +25,7 @@ A member, defined in `lib/naraku/parse.rb`.
 capture_names_map
 ```
 
-The index in `capture_entries` of each name, as a Hash.
+The index in `capture_entries` of each name.
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -35,9 +35,8 @@ A member, defined in `lib/naraku/parse.rb`.
 execution_settings
 ```
 
-The execution settings written at the head of the pattern
-([`nk_parser_execution_settings`](../../c/naraku/syntax.md#nk_parser_execution_settings)), as a Hash by their names, with `true`
-for a setting without a value.
+The execution settings written at the head of the pattern by their
+names, with `true` for a setting without a value.
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -57,8 +56,8 @@ A member, defined in `lib/naraku/parse.rb`.
 limits
 ```
 
-The limits that the parser keeps, a [`Naraku::PatternLimits`](PatternLimits.md): the given
-ones, each lowered by the one written at the head of the pattern.
+The given limits, each lowered by the one written at the head of the
+pattern.
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -79,8 +78,8 @@ A member, defined in `lib/naraku/parse.rb`.
 tree
 ```
 
-The tree of the pattern, a [`Naraku::Node`](Node.md) with the names and the
-references resolved, or `nil`.
+The tree of the pattern with the names and the references resolved, or
+`nil`.
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -90,8 +89,7 @@ A member, defined in `lib/naraku/parse.rb`.
 warnings
 ```
 
-The warnings of the pattern, as an Array of [`Naraku::Warning`](Warning.md)
-([`nk_parser_warnings`](../../c/naraku/syntax.md#nk_parser_warnings)).
+The warnings of the pattern.
 
 A member, defined in `lib/naraku/parse.rb`.
 

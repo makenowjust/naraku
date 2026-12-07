@@ -13,20 +13,13 @@ typedef enum {
 } nk_memo_table_strategy_t;
 ```
 
-Enumeration of the strategies of the memo table of a matching (the records
-of the failed matchings from the points where it backtracks).
+The strategies of the memo table of a matching. A matching uses it only after
+it has backtracked enough times.
 
-A matching starts to use the memo table only after it has backtracked
-enough times, so that a short matching does not pay for it.
-
-- `NK_MEMO_TABLE_STRATEGY_AUTO` = 0: The default: as `NK_MEMO_TABLE_STRATEGY_KEEP_ALL` when the compiler has
-  memoized the pattern so that `Regexp.linear_time?` is true, and as
-  `NK_MEMO_TABLE_STRATEGY_EVICT` otherwise.
-- `NK_MEMO_TABLE_STRATEGY_KEEP_ALL` = 1: Never drops a record: a matching whose memo table would exceed
-  `max_memo_table_size` stops with an error.
-- `NK_MEMO_TABLE_STRATEGY_EVICT` = 2: When the memo table would exceed `max_memo_table_size`, drops the records
-  of the oldest positions, and the matching goes on.
-- `NK_MEMO_TABLE_STRATEGY_NONE` = 3: Never uses the memo table.
+- `NK_MEMO_TABLE_STRATEGY_AUTO` = 0: `KEEP_ALL` when `Regexp.linear_time?` is true for the pattern, and `EVICT` otherwise.
+- `NK_MEMO_TABLE_STRATEGY_KEEP_ALL` = 1: Exceeding `max_memo_table_size` is an error.
+- `NK_MEMO_TABLE_STRATEGY_EVICT` = 2: Exceeding `max_memo_table_size` drops the records of the oldest positions.
+- `NK_MEMO_TABLE_STRATEGY_NONE` = 3
 
 ## `NK_DEFAULT_MEMO_TABLE_STRATEGY`
 
@@ -44,12 +37,10 @@ typedef struct {
 } nk_match_options_t;
 ```
 
-Structure representing the options of the matchings by a compiled pattern
-that are not limits. They are given when the pattern is compiled; a matching
-may be given options of its own instead.
+The options of the matchings that are not limits, given when the pattern is
+compiled; a matching may be given options of its own instead.
 
-- `memo_table`: The strategy of the memo table. Setting of the implementation:
-  `(**memo_table=...)`.
+- `memo_table`: Setting: `(**memo_table=...)`.
 
 ## `nk_match_options_default`
 

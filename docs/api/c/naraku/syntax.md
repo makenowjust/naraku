@@ -27,9 +27,8 @@ typedef struct {
 } nk_pbuf_t;
 ```
 
-Structure representing a pattern buffer: a portion of the pattern, either a
-view into the pattern string or a buffer allocated from the arena of the
-parser, e.g., for a name with escapes. Both live as long as the parser.
+Structure representing a pattern buffer: a view into the pattern or a buffer
+in the arena of the parser. Both live as long as the parser.
 
 ## `nk_node_t`
 
@@ -456,20 +455,8 @@ struct nk_class_expr {
 };
 ```
 
-Structure representing an expression in a character class.
-
-The items written in a row bind tighter than the operators, and a chain of
-one operator is one node. A nested class is the expression of its contents,
-whose span is widened to the brackets; a negated one is a `COMPLEMENT`.
-
-Under `(*string_escapes)`, `\u{...}` and `\x{...}` of two or more codes are a
-`STRING` of `CODE`s, and `\q{...}` is the `UNION` of its alternatives, an
-alternative of one character being the character. One alternative alone is
-itself, spanning `\q{...}`.
-
-The names of `\p{...}` and `\N{...}` are left as they are written: what they
-name, and whether a negated set may have strings, are decided by the meaning
-of the matching.
+Structure representing an expression in a character class. A nested class is
+the expression of its contents, whose span is widened to the brackets.
 
 ## `struct nk_char_class_node`
 
@@ -863,15 +850,8 @@ typedef enum {
 ```
 
 Enumeration of the execution settings that the switches at the head of a
-pattern write, one bit for each.
-
-A switch of the specification, `(*name=value)`, is one that every engine
-follows. A setting of the implementation, `(**name)` or `(**name=value)`,
-is one of Naraku's engine, which another engine may ignore; Naraku ignores
-one of a name it does not know, with `NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING`.
-
-The value of a limit is decimal digits, in the unit of its field, but the
-one of `(*timeout=...)`, which is seconds with up to 9 digits after `.`.
+pattern write, one bit for each. A setting of the implementation, `(**...)`,
+is one of Naraku's engine, which another engine may ignore.
 
 - `NK_EXECUTION_SETTING_MAX_INTERVAL_BOUND` = 1: `(*max_interval_bound=...)`.
 - `NK_EXECUTION_SETTING_MAX_PARSE_DEPTH` = 2: `(*max_parse_depth=...)`.
@@ -881,11 +861,10 @@ one of `(*timeout=...)`, which is seconds with up to 9 digits after `.`.
 - `NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE` = 32: `(**max_match_stack_size=...)`.
 - `NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE` = 64: `(**max_memo_table_size=...)`.
 - `NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE` = 128: `(**max_dfa_cache_size=...)`.
-- `NK_EXECUTION_SETTING_NO_BACKTRACK` = 256: `(**no_backtrack)`, which the compiler reads.
-- `NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE` = 512: `(**must_be_memoizable)`: the compiler must memoize the pattern so that
-  `Regexp.linear_time?` is true, or compiling the pattern is an error.
+- `NK_EXECUTION_SETTING_NO_BACKTRACK` = 256: `(**no_backtrack)`.
+- `NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE` = 512: `(**must_be_memoizable)`: compiling fails unless `Regexp.linear_time?` would be true.
 - `NK_EXECUTION_SETTING_MEMO_TABLE` = 1024: `(**memo_table=...)`.
-- `NK_EXECUTION_SETTING_MAX_NFA_SIZE` = 2048: `(**max_nfa_size=...)`, which the compiler reads.
+- `NK_EXECUTION_SETTING_MAX_NFA_SIZE` = 2048: `(**max_nfa_size=...)`.
 
 ## `nk_execution_settings_t`
 
@@ -899,16 +878,10 @@ typedef struct {
 ```
 
 Structure representing the execution settings written at the head of a
-pattern, by the switches before anything else. A setting is written only if
-its bit is in `written`; the fields of the others are 0.
+pattern; the fields of the settings not in `written` are 0. A limit written
+there can only lower the limit of the host.
 
-A limit written there can only lower the limit of the host. The parser
-uses the smaller of each limit of reading the pattern and the one of its
-options. The limits of the matchings are only recorded: the compiler takes
-the smaller of each and the host's, and a limit that the host gives to a
-matching takes precedence over both.
-
-- `written`: The settings written, as the bits of `nk_execution_setting_t`.
+- `written`: The bits of `nk_execution_setting_t`.
 
 ## `nk_capture_entry_t`
 
@@ -1054,8 +1027,7 @@ Parses the regex pattern and builds the AST. The nodes live until
 nk_error_t nk_parser_postprocess(nk_parser_t* parser, nk_node_t* root_node);
 ```
 
-Resolves the references in the parsed AST: numbers the captures, makes the
-table of the captures, and resolves the references to the groups.
+Numbers the captures and resolves the references in the parsed AST.
 
 ## `nk_node_get_resolved_capture_nums`
 
@@ -1072,9 +1044,7 @@ Copies resolved capture numbers for a resolved reference node into `out_capture_
 const nk_parser_warning_t* nk_parser_warnings(const nk_parser_t* parser, size_t* out_len);
 ```
 
-Returns the warnings found by `nk_parser_parse` and
-`nk_parser_postprocess`, and stores their number in `*out_len`. They live
-until the parser is freed.
+Returns the warnings found so far and their number in `*out_len`. They live until the parser is freed.
 
 ## `nk_parser_execution_settings`
 
@@ -1082,8 +1052,7 @@ until the parser is freed.
 const nk_execution_settings_t* nk_parser_execution_settings(const nk_parser_t* parser);
 ```
 
-Returns the execution settings written at the head of the pattern, read by
-`nk_parser_parse`. They live until the parser is freed.
+Returns the execution settings read by `nk_parser_parse`. They live until the parser is freed.
 
 ## `nk_parser_free`
 

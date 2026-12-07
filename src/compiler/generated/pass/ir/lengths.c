@@ -551,9 +551,8 @@ static nk_error_t ink_lengths_fold_ways(
 }
 
 /**
- * The edges of the matching that stays in the pattern. The subroutines,
- * the contents of the negative lookarounds and the shortest matches of
- * the absence operators are left out.
+ * Without the subroutines, the contents of the negative lookarounds and
+ * the shortest matches of the absence operators.
  */
 static nk_error_t ink_lengths_successors(
   ink_compiler_t* compiler,
@@ -1028,9 +1027,6 @@ static nk_error_t ink_lengths_reaching_match(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * Dijkstra's algorithm, by a binary heap.
- */
 static nk_error_t ink_lengths_shortest(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1227,9 +1223,6 @@ static nk_error_t ink_lengths_longest(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * Kahn's algorithm, without the blocks that a loop reaches.
- */
 static nk_error_t ink_lengths_topological_order(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1345,7 +1338,7 @@ static ink_lengths_end_anchor_t ink_lengths_end_anchor_of(uint8_t rank) {
 }
 
 /**
- * The greatest fixed point, by a work list.
+ * The greatest fixed point.
  */
 static nk_error_t
 ink_lengths_end_rank(ink_compiler_t* compiler, nk_arena_t* arena, ink_lengths_t* self, uint8_t* out_result) {
@@ -1442,8 +1435,8 @@ static uint8_t ink_lengths_rank_of(ink_ir_assertion_t assertion) {
 }
 
 /**
- * The blocks that dominate a node after the matches, from the beginning,
- * by the iterations of Cooper, Harvey and Kennedy.
+ * The blocks that dominate a sink after the matches, by Cooper, Harvey
+ * and Kennedy.
  */
 static nk_error_t ink_lengths_dominators(
   ink_compiler_t* compiler,

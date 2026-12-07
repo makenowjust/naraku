@@ -4,12 +4,9 @@
 
 A module, defined in `lib/naraku/node.rb`.
 
-An expression of a character class ([`nk_class_expr_t`](../../c/naraku/syntax.md#nk_class_expr_t)): an object of the
-class of its type. The classes include this module.
-
-The items written in a row bind tighter than the operators, and a chain of
-one operator is one expression. A nested class is the expression of its
-contents, whose span is widened to the brackets.
+An expression of a character class ([`nk_class_expr_t`](../../c/naraku/syntax.md#nk_class_expr_t)), an object of the
+class of its type. A nested class is the expression of its contents, with
+the span of the brackets.
 
 ## Modules and classes
 
@@ -34,8 +31,7 @@ contents, whose span is widened to the brackets.
 child_exprs
 ```
 
-The expressions in the expression, in their order, as an Array of
-`Naraku::ClassExpr`.
+The expressions in the expression, as an Array of `Naraku::ClassExpr`.
 
 Defined in `lib/naraku/node.rb`.
 

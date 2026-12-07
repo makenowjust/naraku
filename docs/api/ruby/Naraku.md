@@ -6,9 +6,6 @@ A module, defined in `ext/naraku/compiler.c`, `lib/naraku/error.rb` and `lib/nar
 
 Naraku, the regular expression engine, as a CRuby extension.
 
-Everything in `Naraku` is written in Ruby, by the functions of [`Naraku::C`](Naraku/C.md),
-which is the C API as it is.
-
 ## Modules and classes
 
 - [`Naraku::C`](Naraku/C.md)
@@ -57,42 +54,13 @@ parse(pattern, enc,
       limits: Naraku::PatternLimits::DEFAULT) -> parse_result
 ```
 
-Parses the pattern `pattern` in the encoding `enc` (a [`Naraku::Encoding`](Naraku/Encoding.md)),
-and resolves the names and the references in it ([`nk_parser_init`](../c/naraku/syntax.md#nk_parser_init),
-[`nk_parser_parse`](../c/naraku/syntax.md#nk_parser_parse) and [`nk_parser_postprocess`](../c/naraku/syntax.md#nk_parser_postprocess)). The parser reads the bytes
-of `pattern` by `enc`; the strings that it makes have the encoding of
-`pattern`.
+Parses the pattern `pattern` in the encoding `enc`, and resolves the names
+and the references in it. The options set the fields of
+[`nk_parser_options_t`](../c/naraku/syntax.md#nk_parser_options_t) of the same names; the switches among them act as if
+the pattern began with them.
 
-Raises [`Naraku::ParseError`](Naraku/ParseError.md) on an error of parsing or of resolving,
-[`Naraku::Error`](Naraku/C/Error.md) on an error of [`nk_parser_init`](../c/naraku/syntax.md#nk_parser_init), and `ArgumentError` for
-an unknown option.
-
-The options set the fields of [`nk_parser_options_t`](../c/naraku/syntax.md#nk_parser_options_t) of the same names.
-The flags of the pattern, which the options of a group change in the
-group:
-
-- `extended_mode` (`false`): the extended mode, as `x`.
-- `ignore_case` (`false`): ignoring the case, as `i`.
-- `dot_allows_newline` (`false`): `.` matches a newline too, as `m`.
-- `char_type_is_ascii_only` (`true`): `\w`, `\d`, `\s` and `\h` are of
-  ASCII only, as under `d` and `a`.
-- `posix_char_class_is_ascii_only` (`false`): the POSIX brackets and the
-  word characters of `\b` and `\B` are of ASCII only, as under `a`.
-
-The switches, as if the pattern began with them (a switch in the
-pattern overrides them):
-
-- `case_fold` (`Naraku::CaseFold::DEFAULT`): the case folding, as
-  `(*case_fold=...)` and `(*case_fold_locale=...)`.
-- `class_sets`, `string_escapes`, `unicode_consistent`,
-  `strict_escapes`, `grapheme_cluster_boundaries`,
-  `strict_assertion_quantifiers`, `character_names`,
-  `possessive_intervals` (each `false`): the switch of the same name.
-
-The limits:
-
-- `limits` (`Naraku::PatternLimits::DEFAULT`): the limits of reading and
-  compiling the pattern. The stack is counted from where parsing begins.
+Raises [`Naraku::ParseError`](Naraku/ParseError.md) on an error of the pattern, [`Naraku::Error`](Naraku/C/Error.md) on
+an error of [`nk_parser_init`](../c/naraku/syntax.md#nk_parser_init), and `ArgumentError` for an unknown option.
 
 Defined in `lib/naraku/parse.rb`. Calls [`nk_parser_init`](../c/naraku/syntax.md#nk_parser_init), [`nk_parser_parse`](../c/naraku/syntax.md#nk_parser_parse), [`nk_parser_postprocess`](../c/naraku/syntax.md#nk_parser_postprocess), [`nk_parser_warnings`](../c/naraku/syntax.md#nk_parser_warnings), [`nk_parser_execution_settings`](../c/naraku/syntax.md#nk_parser_execution_settings), [`nk_parser_free`](../c/naraku/syntax.md#nk_parser_free) (through [`Naraku::C.parser_init`](Naraku/C.md#parser_init), [`Naraku::C.parser_parse`](Naraku/C.md#parser_parse), [`Naraku::C.parser_postprocess`](Naraku/C.md#parser_postprocess), [`Naraku::C.parser_warnings`](Naraku/C.md#parser_warnings), [`Naraku::C.parser_execution_settings`](Naraku/C.md#parser_execution_settings), [`Naraku::C.parser_t`](Naraku/C.md#parser_t), [`Naraku::C.node_t`](Naraku/C.md#node_t), [`Naraku::C.parser_free`](Naraku/C.md#parser_free)).
 
@@ -103,12 +71,9 @@ parse_light(pattern, enc, recovers_errors: false, **options) -> light_parse_resu
 ```
 
 Parses the pattern `pattern` in the encoding `enc` by the light parser
-([`nk_prism_parse_regexp`](../c/naraku_prism.md#nk_prism_parse_regexp)), with the options of `Naraku.parse`.
-
-Raises [`Naraku::ParseError`](Naraku/ParseError.md) on the first error found, and `ArgumentError`
-if the encoding has no encoding for prism, and for an unknown option. With
-`recovers_errors` true, it reads on after the errors that keep the
-structure of the pattern, and the error has all the errors.
+([`nk_prism_parse_regexp`](../c/naraku_prism.md#nk_prism_parse_regexp)), with the options of `Naraku.parse`. With
+`recovers_errors`, it reads on after the errors that keep the structure of
+the pattern, and the [`Naraku::ParseError`](Naraku/ParseError.md) raised has all the errors.
 
 Defined in `lib/naraku/parse.rb`. Calls [`nk_prism_parse_regexp`](../c/naraku_prism.md#nk_prism_parse_regexp) (through [`Naraku::C.prism_parse_regexp`](Naraku/C.md#prism_parse_regexp)).
 

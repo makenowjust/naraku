@@ -4,8 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/limits.rb`.
 
-The limits of reading and compiling a pattern ([`nk_pattern_limits_t`](../../c/naraku/limits.md#nk_pattern_limits_t)),
-which `Naraku.parse` and `Naraku.parse_light` take as `limits:`. The
+The limits of reading and compiling a pattern ([`nk_pattern_limits_t`](../../c/naraku/limits.md#nk_pattern_limits_t)). The
 switches at the head of a pattern may lower them, but not raise them.
 
 ## Constants
@@ -52,8 +51,7 @@ Defined in `lib/naraku/limits.rb` (`initialize`).
 max_interval_bound
 ```
 
-The largest number in an interval ([`NK_DEFAULT_MAX_INTERVAL_BOUND`](../../c/naraku/limits.md#nk_default_) by
-default).
+The largest number in an interval.
 
 A member, defined in `lib/naraku/limits.rb`.
 
@@ -63,8 +61,7 @@ A member, defined in `lib/naraku/limits.rb`.
 max_nfa_size
 ```
 
-The most memory of the NFA of the pattern, in bytes
-([`NK_DEFAULT_MAX_NFA_SIZE`](../../c/naraku/limits.md#nk_default_) by default).
+The most memory of the NFA of the pattern, in bytes.
 
 A member, defined in `lib/naraku/limits.rb`.
 
@@ -74,8 +71,7 @@ A member, defined in `lib/naraku/limits.rb`.
 max_parse_arena_size
 ```
 
-The most memory for the tree, in bytes
-([`NK_DEFAULT_MAX_PARSE_ARENA_SIZE`](../../c/naraku/limits.md#nk_default_) by default).
+The most memory for the tree, in bytes.
 
 A member, defined in `lib/naraku/limits.rb`.
 
@@ -85,8 +81,7 @@ A member, defined in `lib/naraku/limits.rb`.
 max_parse_depth
 ```
 
-The deepest nesting of groups and character classes
-([`NK_DEFAULT_MAX_PARSE_DEPTH`](../../c/naraku/limits.md#nk_default_) by default).
+The deepest nesting of groups and character classes.
 
 A member, defined in `lib/naraku/limits.rb`.
 

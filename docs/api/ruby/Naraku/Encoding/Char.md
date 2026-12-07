@@ -24,8 +24,8 @@ A member, defined in `lib/naraku/encoding.rb`.
 len
 ```
 
-The number of the bytes to advance. For an invalid or incomplete
-character, the minimum unit of the scheme.
+The number of the bytes to advance; the minimum unit of the scheme for
+an invalid or incomplete character.
 
 A member, defined in `lib/naraku/encoding.rb`.
 

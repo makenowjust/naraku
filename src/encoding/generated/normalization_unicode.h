@@ -38,17 +38,12 @@ enum {
 #define NORMALIZATION_UTF_32_CANONICAL_FACTOR 4
 #define NORMALIZATION_UTF_32_COMPAT_FACTOR 18
 
-// The records: NORMALIZATION_DATA[offset] and NORMALIZATION_DATA[offset + 1]
-// are the header of a record (`normalization_record` gives the offset of a
-// code point, 0 for none), and the code points of its decompositions follow
-// it as 16-bit units (a code point out of the BMP as a pair of surrogates).
-// The first word of the header has the length of the full canonical
-// decomposition (bits 0..2), the length of the full compatibility
-// decomposition when it differs from the canonical one (bits 3..7; 0 when it
-// is the same), and the number of the primary composites that start with the
-// code point (bits 8..15); the second word is the index of the first of them
-// in NORMALIZATION_COMPOSITIONS. The lengths are in code points, and a code
-// point without a canonical decomposition has the length 0.
+// The records: a header of two words, then the code points of the
+// decompositions as 16-bit units. The first word has the lengths in code points
+// of the full canonical decomposition (bits 0..2) and of the full compatibility
+// one when it differs (bits 3..7, else 0), and the number of the primary
+// composites that start with the code point (bits 8..15); the second word is
+// the index of the first of them in NORMALIZATION_COMPOSITIONS.
 static const uint16_t NORMALIZATION_DATA[21990] = {
   0x0, 0x100, 0x0, 0x100, 0x1, 0x100, 0x2, 0x1000, 0x3, 0x300, 0x13, 0x500,
   0x16, 0x600, 0x1B, 0x1100, 0x21, 0x100, 0x32, 0x700, 0x33, 0x700, 0x3A, 0xF00,

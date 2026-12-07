@@ -111,7 +111,6 @@ nk_error_t ink_recursion_at_same_position_find(
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  // The calls of the ways back to a group that may read nothing.
   ink_bool_array_t* empty;
   err = ink_bool_array_new(compiler, scratch, &empty);
   if (err != NK_SUCCESS) {
@@ -136,8 +135,6 @@ nk_error_t ink_recursion_at_same_position_find(
       found->items[edge.call] = true;
     }
   }
-  // The calls of the strongly connected components that may read both
-  // forward and backward.
   ink_usize_array_t* all;
   ink_bool_array_t* value;
   err = ink_bool_array_new_filled(compiler, scratch, edges->len, true, &value);
@@ -206,8 +203,7 @@ static size_t ink_recursion_at_same_position_target_of(
 }
 
 /**
- * Whether each node may read a character, from the last node so that the
- * children of a node come before it.
+ * From the last node, so that the children of a node come before it.
  */
 static nk_error_t ink_recursion_at_same_position_may_read_nodes(
   ink_compiler_t* compiler,
@@ -290,10 +286,6 @@ static ink_recursion_at_same_position_reading_t ink_recursion_at_same_position_t
   };
 }
 
-/**
- * The calls that the matching may reach, from the groups and the
- * directions that it may enter by a call.
- */
 static nk_error_t ink_recursion_at_same_position_entered_edges(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -357,10 +349,8 @@ static nk_error_t ink_recursion_at_same_position_entered_edges(
 }
 
 /**
- * Adds the calls that the matching from the key `from` may reach to
- * `edges`, in the order of the matching. `pending` is empty before and
- * after, shared by all the keys so that each search allocates nothing but
- * its edges.
+ * In the order of the matching. `pending` is empty before and after,
+ * shared so that a search allocates nothing but its edges.
  */
 static nk_error_t ink_recursion_at_same_position_add_calls(
   ink_compiler_t* compiler,
@@ -487,8 +477,7 @@ static nk_error_t ink_recursion_at_same_position_add_calls(
         break;
       case NK_NODE_TYPE_CONCAT:
       {
-        // Each child after the readings of those before it in the
-        // direction.
+        // Each child after the readings of those before it in the direction.
         size_t first = pending->len;
         err = ink_recursion_at_same_position_add_children(compiler, arena, self, pending, index, dir, reading);
         if (err != NK_SUCCESS) {
@@ -598,8 +587,7 @@ ink_recursion_at_same_position_reverse_from(ink_recursion_at_same_position_visit
 }
 
 /**
- * The strongly connected component of each key, by the edges that are
- * `used` (Kosaraju's algorithm).
+ * By the edges that are `used` (Kosaraju's algorithm).
  */
 static nk_error_t ink_recursion_at_same_position_components(
   ink_compiler_t* compiler,

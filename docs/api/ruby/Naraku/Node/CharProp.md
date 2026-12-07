@@ -4,8 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A property ([`nk_char_prop_node_t`](../../../c/naraku/syntax.md#nk_char_prop_node_t)), with its name as it is written: the
-parser does not look it up.
+A property ([`nk_char_prop_node_t`](../../../c/naraku/syntax.md#nk_char_prop_node_t)), with its name not looked up.
 
 ## Instance methods
 
@@ -25,8 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 charset_mode
 ```
 
-The charset there ([`nk_charset_mode_t`](../../../c/naraku/encoding.md#nk_charset_mode_t)): `:compat`, or `:consistent`
-under `(*unicode_consistent)`.
+The charset there ([`nk_charset_mode_t`](../../../c/naraku/encoding.md#nk_charset_mode_t)), `:compat` or `:consistent`.
 
 A member, defined in `lib/naraku/node.rb`.
 

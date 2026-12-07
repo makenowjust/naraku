@@ -15,7 +15,7 @@ group ([`nk_capture_entry_t`](../../c/naraku/syntax.md#nk_capture_entry_t)).
 capture_nums
 ```
 
-The numbers of the groups of the name, as an Array.
+The numbers of the groups of the name.
 
 A member, defined in `lib/naraku/parse.rb`.
 

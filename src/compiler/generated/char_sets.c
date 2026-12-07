@@ -742,9 +742,7 @@ static nk_error_t ink_char_sets_outermost(
 }
 
 /**
- * The characters of `written`, and those whose simple case folding is
- * that of one of them: across ASCII and the other characters, only by
- * one of `not_ascii_items`.
+ * Across ASCII and the other characters, only by one of `not_ascii_items`.
  */
 static nk_error_t ink_char_sets_widen(
   ink_compiler_t* compiler,
@@ -984,8 +982,7 @@ static nk_error_t ink_char_sets_written_strings(
 }
 
 /**
- * A complement has characters only. The items are read in their order,
- * and then the operations from the last, after their children.
+ * A complement has characters only.
  */
 static nk_error_t ink_char_sets_strings_of(
   ink_compiler_t* compiler,
@@ -1404,8 +1401,8 @@ static nk_error_t ink_char_sets_of_expr(
 }
 
 /**
- * The union is of the ranges of all the children at once, as one by one
- * each would copy those before it.
+ * The union is of all the children at once, as one by one would copy
+ * those before each.
  */
 static nk_error_t ink_char_sets_combine(
   ink_compiler_t* compiler,

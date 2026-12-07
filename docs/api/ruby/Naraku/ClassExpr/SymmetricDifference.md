@@ -4,8 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A symmetric difference under `(*class_sets)`
-([`NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE`](../../../c/naraku/syntax.md#nk_class_expr_type_t); `~~`).
+A symmetric difference ([`NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE`](../../../c/naraku/syntax.md#nk_class_expr_type_t); `~~`).
 
 ## Instance methods
 

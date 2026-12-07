@@ -4,8 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A node of no type ([`NK_NODE_TYPE_UNKNOWN`](../../../c/naraku/syntax.md#nk_node_type_t)), which the parser does not
-make.
+A node of no type ([`NK_NODE_TYPE_UNKNOWN`](../../../c/naraku/syntax.md#nk_node_type_t)), which the parser never makes.
 
 ## Instance methods
 

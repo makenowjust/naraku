@@ -217,10 +217,9 @@ nk_error_t ink_case_folds_folding_to(
 }
 
 /**
- * The classes of case folding one after another, each the folded
- * sequence and the codes that fold to it (without `folded[0]` when
- * `folded` is one code), each its length and then its codes. They are
- * those of the cache, not copied.
+ * Each class is the folded sequence and the codes that fold to it (without
+ * `folded[0]` when it is one code), each its length and then its codes.
+ * They are the cache's, not copied.
  */
 static nk_error_t ink_case_folds_fold_classes(
   ink_compiler_t* compiler,

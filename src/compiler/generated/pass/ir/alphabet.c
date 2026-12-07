@@ -353,8 +353,6 @@ nk_error_t ink_alphabet_classes_of(
   nk_error_t err;
   nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  // The parts of the codes are by their indices, and the part of the
-  // other intervals is `codes.size`.
   ink_usize_array_t* parts;
   err = ink_usize_array_new(compiler, scratch, &parts);
   if (err != NK_SUCCESS) {

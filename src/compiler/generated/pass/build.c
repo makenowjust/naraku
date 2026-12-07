@@ -332,7 +332,6 @@ nk_error_t ink_builder_init(
   if (err != NK_SUCCESS) {
     return err;
   }
-  // The nodes of the tries of the sequences of the sets.
   err = ink_u8_array_array_new(compiler, arena, &self->trie_units);
   if (err != NK_SUCCESS) {
     return err;
@@ -427,9 +426,8 @@ static size_t ink_builder_call_target(ink_builder_t* self, uint32_t num) {
 }
 
 /**
- * `\K` in a lookaround, or in a group that a call in a lookaround
- * reaches, is an error of the pattern, so that the beginning of a match
- * does not move after its end, or before where the search began.
+ * `\K` in a lookaround, or in a group that a call in it reaches, is an
+ * error, so that a match does not begin after its end or before the search.
  */
 static nk_error_t ink_builder_check_keeps(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self) {
   nk_error_t err;
@@ -507,8 +505,7 @@ ink_builder_check_recursion(ink_compiler_t* compiler, nk_arena_t* arena, ink_bui
 }
 
 /**
- * None in a pattern that reads the groups at a level, where a group
- * nested in a subroutine is read in place, as a call of its subroutine
+ * None when the groups are read at a level, as a call of a nested group
  * would read it one depth deeper.
  */
 static void ink_builder_find_called_groups(ink_builder_t* self) {
@@ -525,9 +522,8 @@ static void ink_builder_find_called_groups(ink_builder_t* self) {
 }
 
 /**
- * The names and the ranges are checked before the build, in the order of
- * the pattern (a lookbehind is built from its end), so that an error is
- * given at the first.
+ * Checked before the build, in the order of the pattern, so that the first
+ * error is given.
  */
 static nk_error_t ink_builder_check_names(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self) {
   nk_error_t err;
@@ -1035,8 +1031,8 @@ static nk_error_t ink_builder_children_of(
 
 /**
  * Under `i`, a literal reads the characters whose case foldings, joined,
- * are its case folding. The codes that only their characters fold to are
- * read as their bytes.
+ * are its case folding; the codes that only their own characters fold to
+ * are read as their bytes.
  */
 static nk_error_t ink_builder_build_literal(
   ink_compiler_t* compiler,
@@ -1408,11 +1404,8 @@ static nk_error_t ink_builder_char_name_bytes(
 }
 
 /**
- * A set without `(*class_sets)` reads one character, then the sequences
- * of characters it also reads, the shorter first (the empty string
- * first). A set under `(*class_sets)` reads a sequence of characters of
- * the set, the longer first, then a character, then the empty string.
- * Neither is atomic.
+ * Without `(*class_sets)`, a set reads a character before its sequences,
+ * the shorter first; under it, the longer first. Neither is atomic.
  */
 static nk_error_t
 ink_builder_build_char_set(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i) {
@@ -1466,10 +1459,6 @@ ink_builder_build_char_set(ink_compiler_t* compiler, nk_arena_t* arena, ink_buil
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * Without `i`, the sequences are read as they are, by a trie; under `i`,
- * by their case foldings.
- */
 static nk_error_t ink_builder_read_sequences(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1587,11 +1576,6 @@ static nk_error_t ink_builder_read_sequences(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * The ways to read two characters or more whose case foldings, joined,
- * are `folded`: by the first character read, whose case folding is a
- * part of it, and the rest.
- */
 static nk_error_t ink_builder_add_folded_ways(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1677,10 +1661,6 @@ static nk_error_t ink_builder_add_folded_ways(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * The sequences as a trie of what is read: their bytes forward; their
- * characters backward, from the last.
- */
 static nk_error_t ink_builder_new_trie(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1834,9 +1814,7 @@ static nk_error_t ink_builder_add_trie_node(
 }
 
 /**
- * Each way reads the units to the next node where the trie branches or a
- * sequence ends. The ways from a node read different units, so at most
- * one of them can match.
+ * The ways from a node read different units, so at most one can match.
  */
 static nk_error_t ink_builder_add_trie_ways(
   ink_compiler_t* compiler,
@@ -2421,10 +2399,8 @@ static nk_error_t ink_builder_build_concat(ink_compiler_t* compiler, nk_arena_t*
 }
 
 /**
- * With the optimizations, the branches next to each other that read one
- * character each are one branch that reads a character of their sets:
- * they end at the same position, and set no group, so the later ones fail
- * where the first one failed.
+ * Adjacent branches that read one character each are one set: they set no
+ * group, so the later ones fail where the first one failed.
  */
 static nk_error_t ink_builder_build_alt(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i) {
   nk_error_t err;
@@ -2629,11 +2605,9 @@ static nk_error_t ink_builder_begin_atomic(ink_compiler_t* compiler, nk_arena_t*
 }
 
 /**
- * `(?~X)` reads the ranges from the position that contain no match of X,
- * from the longest: those that end before the nearest end of a match of
- * X, the end of the shortest match of `.*?X` (`.` reads any character).
- * The shortest match fails at each end after it records it, so the
- * captures made in X do not stay.
+ * `(?~X)` reads the ranges, from the longest, that end before the end of
+ * the shortest match of `.*?X`, which fails after it records each end so
+ * that the captures made in X do not stay.
  */
 static nk_error_t
 ink_builder_build_absence(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i) {
@@ -2776,10 +2750,6 @@ ink_builder_build_absence(ink_compiler_t* compiler, nk_arena_t* arena, ink_build
   return ink_builder_build_child(compiler, arena, self, i);
 }
 
-/**
- * The greedy loop of a character of the ranges of an absence operator,
- * each of whose iterations ends before the end of the shortest match.
- */
 static nk_error_t ink_builder_absence_ranges(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -2939,9 +2909,8 @@ ink_builder_build_capture(ink_compiler_t* compiler, nk_arena_t* arena, ink_build
 }
 
 /**
- * A back reference reads, of the groups of the name, the first that is
- * set and whose string it can read, from the largest number. It does not
- * come back to try the others when what follows fails.
+ * Reads the first group of the name, from the largest number, that is set
+ * and matches, and does not come back to try the others.
  */
 static nk_error_t
 ink_builder_build_back_ref(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i) {
@@ -3232,13 +3201,7 @@ ink_builder_build_conditional(ink_compiler_t* compiler, nk_arena_t* arena, ink_b
 }
 
 /**
- * A call reads the group one depth deeper: in place if it is expanded,
- * otherwise by the subroutine of the group in the direction, built once.
- *
- * A subroutine reads a group in it that a call not expanded calls by a
- * call of the subroutine of that group, unless the group has at most
- * `MAX_NESTED_GROUP_NODES` nodes, so that the subroutines grow with the
- * pattern, and not with the sizes of the groups one in another.
+ * A call reads the group one depth deeper.
  */
 static nk_error_t ink_builder_build_call(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i) {
   nk_error_t err;
@@ -3324,9 +3287,6 @@ static nk_error_t ink_builder_add_subroutine(
   return NK_SUCCESS;
 }
 
-/**
- * The subroutines of the calls, with those that they call.
- */
 static nk_error_t ink_builder_build_subroutines(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self) {
   nk_error_t err;
   self->in_subroutine = true;
@@ -3395,9 +3355,9 @@ static nk_error_t ink_builder_build_subroutines(ink_compiler_t* compiler, nk_are
 }
 
 /**
- * With the optimizations, the mandatory iterations of small contents
- * that cannot match the empty string are read before the loop, so that a
- * position where the first one fails takes nothing more.
+ * The mandatory iterations of small contents that cannot match the empty
+ * string are unrolled, so that a position where the first fails takes
+ * nothing more.
  */
 static nk_error_t
 ink_builder_build_quantifier(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i) {
@@ -3488,15 +3448,11 @@ static nk_error_t ink_builder_repeat_rest(
   if (unrolled && max != UINT64_MAX && (uint32_t)max == 0) {
     return NK_SUCCESS;
   }
-  // An iteration that cannot match the empty string cannot end where it
-  // began: the repetition does not check its iterations for emptiness.
   INK_ASSERT(node <= SIZE_MAX - 1);
   size_t child = node + 1;
   bool checks_empty = ink_nullable_nullable(self->nullable, child);
-  // The optional iterations of small contents up to an upper bound are
-  // choices one in another: `x{0,2}` is `(?:x(?:x)?)?`. One optional
-  // iteration is so whether its contents may match the empty string or
-  // not, as it ends the repetition either way.
+  // One optional iteration ends the repetition either way, so its contents
+  // may match the empty string.
   if (self->optimize && !checks_empty && min == 0 && max == UINT64_MAX) {
     err = ink_builder_uncounted_loop(compiler, arena, self, child, greedy);
     if (err != NK_SUCCESS) {
@@ -3562,8 +3518,6 @@ static nk_error_t ink_builder_counted_repeat(
   if (err != NK_SUCCESS) {
     return err;
   }
-  // A repetition from 0 without an upper bound that does not check its
-  // iterations has nothing to begin.
   if (checks_empty || !(min == 0) || max != UINT64_MAX) {
     err = ink_ir_add_op(
       compiler,
@@ -3676,10 +3630,6 @@ static nk_error_t ink_builder_counted_repeat(
   return NK_SUCCESS;
 }
 
-/**
- * A repetition from 0 without an upper bound whose contents cannot match
- * the empty string.
- */
 static nk_error_t ink_builder_uncounted_loop(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -3874,9 +3824,6 @@ static nk_error_t ink_builder_optionals(
   return NK_SUCCESS;
 }
 
-/**
- * Returns the region it was in.
- */
 static nk_error_t ink_builder_enter_region(
   ink_compiler_t* compiler,
   nk_arena_t* arena,

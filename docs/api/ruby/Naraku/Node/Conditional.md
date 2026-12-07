@@ -24,8 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 depth
 ```
 
-The recursion level, relative to the level of the reference (`nil`
-without one).
+The recursion level relative to the reference, or `nil`.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -75,8 +74,7 @@ A member, defined in `lib/naraku/node.rb`.
 resolved_capture_nums
 ```
 
-The numbers of the groups that it is resolved to, as an Array
-([`nk_node_get_resolved_capture_nums`](../../../c/naraku/syntax.md#nk_node_get_resolved_capture_nums)).
+The numbers of the groups that it is resolved to, as an Array.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -106,8 +104,7 @@ A member, defined in `lib/naraku/node.rb`.
 target_kind
 ```
 
-How it names its group ([`nk_ref_target_kind_t`](../../../c/naraku/syntax.md#nk_ref_target_kind_t)): `:capture_num` or
-`:name`.
+How it names its group ([`nk_ref_target_kind_t`](../../../c/naraku/syntax.md#nk_ref_target_kind_t)), as a Symbol.
 
 A member, defined in `lib/naraku/node.rb`.
 

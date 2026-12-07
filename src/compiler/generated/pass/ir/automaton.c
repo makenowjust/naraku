@@ -310,8 +310,7 @@ nk_error_t ink_automaton_init(
   self->enc = enc;
   self->max_states = ink_min_usize(max_states, INK_AUTOMATON_MAX_STATES);
   self->too_large = false;
-  // The shortest match whose contents X the automaton is of; `nil` for
-  // the pattern.
+  // The shortest match whose contents are made, `nil` for the pattern.
   self->absence = SIZE_MAX;
   self->backward = false;
   err = ink_usize_array_new_filled(compiler, arena, ir->blocks->len, 0, &self->visits);
@@ -621,8 +620,7 @@ nk_error_t ink_automaton_absences(
 
 /**
  * Whether the nearest end of the shortest match `index` depends only on
- * the position: X reads no groups, nor where the matching began, and
- * makes no call.
+ * the position.
  */
 static nk_error_t ink_automaton_reusable(
   ink_compiler_t* compiler,
@@ -997,8 +995,7 @@ ink_automaton_check_constructions(ink_compiler_t* compiler, nk_arena_t* arena, i
 }
 
 /**
- * The contents of an absence operator read backward have the operations
- * read backward, as their automaton reads the string backward.
+ * The automaton of the contents read backward reads the string backward.
  */
 static bool ink_automaton_supported(ink_automaton_t* self, ink_ir_op_t op) {
   switch (op.tag) {
@@ -1190,8 +1187,7 @@ static bool ink_automaton_absence_end(ink_automaton_t* self, ink_ir_term_t term)
 }
 
 /**
- * The contents of an absence operator read backward are read as their
- * operations read the string: their characters from the last.
+ * The contents read backward are made from their last characters.
  */
 static nk_error_t ink_automaton_forward(
   ink_compiler_t* compiler,
@@ -1701,9 +1697,7 @@ static nk_error_t ink_automaton_emit_op(
 }
 
 /**
- * The kind of the state of an assertion of the same name. (A table of
- * a Hash would need its entries, which a Hash of the subset does not
- * have.)
+ * A Hash of the subset would not have the entries of all the assertions.
  */
 static ink_automaton_op_t ink_automaton_assertion_op(ink_ir_assertion_t assertion) {
   switch (assertion) {
@@ -1758,8 +1752,7 @@ static nk_error_t ink_automaton_decode(
 }
 
 /**
- * The characters whose case foldings, joined, are the codes of a string,
- * as STR_FOLD reads them. The code 0 is also an invalid character.
+ * The characters whose case foldings, joined, are the codes of a string.
  */
 static nk_error_t ink_automaton_emit_fold(
   ink_compiler_t* compiler,
@@ -2021,9 +2014,6 @@ static nk_error_t ink_automaton_emit_term(
   }
 }
 
-/**
- * The head of a repetition is entered with no iteration yet.
- */
 static nk_error_t ink_automaton_goto(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -2077,8 +2067,8 @@ static nk_error_t ink_automaton_choices(
 }
 
 /**
- * The head of the repetition of the block `head` after `k` iterations.
- * Without an upper bound, those after the lower bound are one copy.
+ * Without an upper bound, the iterations after the lower bound are one
+ * copy.
  */
 static nk_error_t ink_automaton_head_state(
   ink_compiler_t* compiler,
@@ -2301,10 +2291,9 @@ static size_t ink_automaton_depth(ink_automaton_t* self, size_t ctx) {
 }
 
 /**
- * The NFA without LOOP_ENTER and LOOP_END: each state is copied for the
- * least depth `fresh` of the iterations that began since the last
- * character (nil for none). LOOP_ENTER sets it, and LOOP_END ends the
- * repetition if its iteration began since then.
+ * Each state is copied for the least depth `fresh` of the iterations that
+ * began since the last character, and LOOP_END ends the repetition if
+ * its iteration began since then.
  */
 static nk_error_t ink_automaton_unfold_loops(
   ink_compiler_t* compiler,
@@ -2396,7 +2385,6 @@ static nk_error_t ink_automaton_unfold_loops(
       }
       case INK_AUTOMATON_OP_LOOP_END:
       {
-        // The iteration began since then if `fresh` is its depth or less.
         size_t target;
         if (fresh == SIZE_MAX || fresh > arg) {
           target = nxt;
@@ -2690,8 +2678,8 @@ static nk_error_t ink_automaton_keep(
 }
 
 /**
- * The state where the matching goes on from the state `i`, past the
- * GOTOs. Each GOTO is passed once; a way back to a GOTO on it is a loop.
+ * The state after the GOTOs from `i`; a way back to a GOTO on the path is
+ * a loop.
  */
 static nk_error_t ink_automaton_target(
   ink_compiler_t* compiler,

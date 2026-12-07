@@ -5,15 +5,10 @@
 A class, defined in `lib/naraku/encoding.rb`.
 
 An encoding: a scheme (how to read bytes) and its charsets (properties of
-codes). The encodings are the constants of this class, each of an encoding
-of the C API: there are no other encodings.
-
-The methods take a text as a String of its bytes (its encoding is
-ignored), and a character as its code: a code point of Unicode in a
-Unicode scheme, and the bytes of the character as a big-endian integer in
-the others. The methods of the charsets take the charset
-([`nk_charset_mode_t`](../../c/naraku/encoding.md#nk_charset_mode_t)) as `mode:`, `:compat` (the default) or
-`:consistent`.
+codes). The methods take a text as a String of its bytes, and a character
+as its code: a code point in a Unicode scheme, and the bytes as a
+big-endian integer in the others. The methods of the charsets take the
+charset as `mode:`, `:compat` (the default) or `:consistent`.
 
 ## Modules and classes
 
@@ -263,17 +258,9 @@ case_map(op, bytes, locale: :none, cap: nil, mode: :compat, state: 0)
 ```
 
 Maps the case of the text `bytes` by the operation `op` in the charset
-of `mode`, by one call of [`nk_encoding_case_map`](../../c/naraku/encoding.md#nk_encoding_case_map).
-
-`op` ([`nk_case_map_op_t`](../../c/naraku/encoding.md#nk_case_map_op_t)) is `:upcase`, `:downcase`, `:capitalize`,
-`:swapcase` or `:fold`. `locale` ([`nk_case_map_locale_t`](../../c/naraku/encoding.md#nk_case_map_locale_t)) is `:none`,
-`:turkic`, `:lithuanian` or `:ascii`.
-
-`cap` is the capacity of the output; `nil` takes one enough for the
-whole input. When the output is full, the next call continues with the rest of
-the input and `state:` of the result.
-
-Raises [`Naraku::Error`](C/Error.md) for an error of the function.
+of `mode`, by one call of [`nk_encoding_case_map`](../../c/naraku/encoding.md#nk_encoding_case_map). When the output of
+`cap` bytes (`nil` for enough for the whole input) is full, the next call
+continues with the rest of the input and `state:` of the result.
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_case_map_bound`](../../c/naraku/encoding.md#nk_encoding_case_map_bound), [`nk_encoding_case_map`](../../c/naraku/encoding.md#nk_encoding_case_map) (through [`Naraku::C.encoding_case_map_bound`](C.md#encoding_case_map_bound), [`Naraku::C.encoding_case_map`](C.md#encoding_case_map)).
 
@@ -308,8 +295,7 @@ char_name_lookup(name, mode: :compat)
 
 The characters that the name `name` of `\N{...}` names, with the charset
 of `mode` ([`nk_encoding_char_name_lookup`](../../c/naraku/encoding.md#nk_encoding_char_name_lookup)). Raises [`Naraku::Error`](C/Error.md) for
-an unknown name, for a character without a code in the charset, and for
-a charset without the names.
+a name that the charset cannot give.
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_char_name_lookup`](../../c/naraku/encoding.md#nk_encoding_char_name_lookup), [`nk_char_name_strings`](../../c/naraku/encoding.md#nk_char_name_strings) (through [`Naraku::C.encoding_char_name_lookup`](C.md#encoding_char_name_lookup), [`Naraku::C.char_name_strings`](C.md#char_name_strings)).
 
@@ -540,15 +526,10 @@ Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_next`](../../c/naraku/sch
 normalize(form, bytes, cap: nil, mode: :compat)
 ```
 
-Normalizes the text `bytes` to the normalization form `form` (`:nfc`,
-`:nfd`, `:nfkc` or `:nfkd`) with the charset of `mode`, by one call of
-[`nk_encoding_normalize`](../../c/naraku/encoding.md#nk_encoding_normalize).
-
-`cap` is the capacity of the output; `nil` takes one enough for the
-whole input. When the output is full, the next call continues with the rest of
-the input.
-
-Raises [`Naraku::Error`](C/Error.md) for an error of the function.
+Normalizes the text `bytes` to the normalization form `form` with the
+charset of `mode`, by one call of [`nk_encoding_normalize`](../../c/naraku/encoding.md#nk_encoding_normalize). When the
+output of `cap` bytes (`nil` for enough for the whole input) is full, the
+next call continues with the rest of the input.
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_normalize_bound`](../../c/naraku/encoding.md#nk_encoding_normalize_bound), [`nk_encoding_normalize`](../../c/naraku/encoding.md#nk_encoding_normalize) (through [`Naraku::C.encoding_normalize_bound`](C.md#encoding_normalize_bound), [`Naraku::C.encoding_normalize`](C.md#encoding_normalize)).
 
@@ -650,7 +631,6 @@ single_byte_below
 ```
 
 A first byte below it is a single-byte character of the scheme.
-`single_byte_char?` tells all of them.
 
 Defined in `lib/naraku/encoding.rb`.
 
@@ -661,9 +641,8 @@ single_byte_char?(byte)
 ```
 
 Whether the byte `byte` is a single-byte character by itself in the
-scheme ([`nk_scheme_info_is_single_byte_char`](../../c/naraku/scheme.md#nk_scheme_info_is_single_byte_char)). They are not always the
-bytes below `single_byte_below`, as the single-byte katakana of
-Shift_JIS.
+scheme ([`nk_scheme_info_is_single_byte_char`](../../c/naraku/scheme.md#nk_scheme_info_is_single_byte_char)), not always one below
+`single_byte_below`.
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_info_is_single_byte_char`](../../c/naraku/scheme.md#nk_scheme_info_is_single_byte_char) (through [`Naraku::C.scheme_info_is_single_byte_char`](C.md#scheme_info_is_single_byte_char)).
 

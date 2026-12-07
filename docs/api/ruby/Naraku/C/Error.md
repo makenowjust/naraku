@@ -4,9 +4,7 @@
 
 A class, a subclass of `StandardError`, defined in `ext/naraku/error.c` and `lib/naraku/error.rb`.
 
-An error that a function of the C API returns ([`nk_error_t`](../../../c/naraku/error.md#nk_error_t)), which a
-function of [`Naraku::C`](../C.md) raises. Its message is the one of the code
-([`nk_error_message`](../../../c/naraku/error.md#nk_error_message)).
+An error that a function of the C API returns ([`nk_error_t`](../../../c/naraku/error.md#nk_error_t)).
 
 ## Class methods
 
@@ -28,9 +26,8 @@ Defined in `lib/naraku/error.rb`. Calls [`nk_error_message`](../../../c/naraku/e
 category
 ```
 
-The category of the error ([`nk_error_category`](../../../c/naraku/error.md#nk_error_category)), as a Symbol:
-`:resource`, `:internal`, `:api_misuse`, `:pattern`, `:limit` or
-`:input`. `nil` for an error without a code.
+The category of the error ([`nk_error_category`](../../../c/naraku/error.md#nk_error_category)) as a Symbol, or `nil` for
+an error without a code.
 
 Defined in `lib/naraku/error.rb`. Calls [`nk_error_category`](../../../c/naraku/error.md#nk_error_category) (through [`Naraku::C.error_category`](../C.md#error_category)).
 
