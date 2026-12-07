@@ -3,11 +3,9 @@
 
 // ============================================================================
 //
-// Mapped charsets: the consistent charsets of non-Unicode encodings, with only
-// a table from codes to Unicode and a table of case folding. The properties of a code are
-// those of its Unicode character; a code without a mapping has the properties
-// given to it directly (a character not in Unicode yet), or is Co in the
-// user-defined area, and Cn otherwise.
+// Mapped charsets: the properties of a code are those of its Unicode
+// character. A code without a mapping has the properties given to it
+// directly, or is Co in the user-defined area, and Cn otherwise.
 //
 // ============================================================================
 
@@ -30,13 +28,11 @@ static uint32_t exception_unicode(const ink_charset_t* cs, uint32_t code) {
 }
 
 // ----------------------------------------------------------------------------
-// The linear ranges (the four-byte codes of GB18030, and the code points of
-// the charsets of the carriers' UTF-8)
+// The linear ranges
 // ----------------------------------------------------------------------------
 
 uint32_t ink_charset_linear_index(ink_charset_linear_form_t form, uint32_t code) {
   if (form == INK_CHARSET_LINEAR_UNICODE) {
-    // The code points but the surrogates (not valid in the schemes).
     return code <= 0x10FFFF && (code < 0xD800 || code > 0xDFFF) ? code : UNMAPPED;
   }
   if (form != INK_CHARSET_LINEAR_GB18030_FOUR_BYTE) {
@@ -52,17 +48,14 @@ uint32_t ink_charset_linear_index(ink_charset_linear_form_t form, uint32_t code)
   return (((b1 - 0x81) * 10 + (b2 - 0x30)) * 126 + (b3 - 0x81)) * 10 + (b4 - 0x30);
 }
 
-// The number of the indexes of the area of `form`.
 static uint32_t linear_index_count(ink_charset_linear_form_t form) {
   return form == INK_CHARSET_LINEAR_UNICODE ? 0x110000U : 126U * 10U * 126U * 10U;
 }
 
-// The code of the index `index` of the area of `form`.
 static uint32_t linear_code(ink_charset_linear_form_t form, uint32_t index) {
   if (form == INK_CHARSET_LINEAR_UNICODE) {
     return index;
   }
-  // INK_CHARSET_LINEAR_GB18030_FOUR_BYTE
   uint32_t b4 = index % 10;
   index /= 10;
   uint32_t b3 = index % 126;
@@ -72,7 +65,6 @@ static uint32_t linear_code(ink_charset_linear_form_t form, uint32_t index) {
   return ((b1 + 0x81) << 24) | ((b2 + 0x30) << 16) | ((b3 + 0x81) << 8) | (b4 + 0x30);
 }
 
-// The Unicode character of the index `index` by the linear ranges, or UNMAPPED.
 static uint32_t linear_unicode(const ink_charset_t* cs, uint32_t index) {
   size_t lo = 0;
   size_t hi = cs->linear_range_count;
@@ -95,7 +87,6 @@ static uint32_t linear_unicode(const ink_charset_t* cs, uint32_t index) {
   return UNMAPPED;
 }
 
-// The code of the Unicode character `u` by the linear ranges, or UNMAPPED.
 static uint32_t linear_code_of(const ink_charset_t* cs, uint32_t u) {
   size_t lo = 0;
   size_t hi = cs->linear_range_count;
@@ -120,8 +111,7 @@ static uint32_t linear_code_of(const ink_charset_t* cs, uint32_t u) {
 
 static uint32_t mapped_unicode(const ink_charset_t* cs, uint32_t code) {
   if (cs->linear_form == INK_CHARSET_LINEAR_UNICODE) {
-    // Most code points are in the first range (below the surrogates) or in
-    // the last one (above the private use characters of the emoji).
+    // Most code points are in the first range or in the last one.
     const ink_charset_linear_range_t* first = &cs->linear_ranges[0];
     const ink_charset_linear_range_t* last = &cs->linear_ranges[cs->linear_range_count - 1];
     if (code >= first->first && code <= first->last) {
@@ -205,7 +195,6 @@ const uint32_t* ink_charset_mapped_sequence_chars(const ink_charset_t* cs, uint3
   return NULL;
 }
 
-// The slot of `code` (UINT32_MAX out of every slot).
 static uint32_t slot_of(const ink_charset_t* cs, uint32_t code) {
   size_t lo = 0;
   size_t hi = cs->slot_range_count;
@@ -248,9 +237,8 @@ uint32_t ink_charset_mapped_from_unicode_near(const ink_charset_t* cs, uint32_t 
   return cs->reverse_mappings[lo].code;
 }
 
-// Whether `code` comes before `best` in the order of the codes of a
-// character (`best` may be UNMAPPED): a code out of every slot first, then
-// the slots in their order, and the smaller code in a slot.
+// A code out of every slot comes first, then the slots in their order, and
+// the smaller code in a slot.
 static bool precedes(const ink_charset_t* cs, uint32_t code, uint32_t best) {
   if (best == UNMAPPED) {
     return true;
@@ -261,7 +249,6 @@ static bool precedes(const ink_charset_t* cs, uint32_t code, uint32_t best) {
   return rank != best_rank ? rank < best_rank : code < best;
 }
 
-// Whether `code` is mapped to a sequence (the table has its base character).
 static bool is_sequence_code(const ink_charset_t* cs, uint32_t code) {
   return ink_charset_mapped_sequence_chars(cs, code) != NULL;
 }
@@ -286,8 +273,8 @@ uint32_t ink_charset_mapped_from_unicode(const ink_charset_t* cs, uint32_t u) {
   if (lo < cs->reverse_mapping_count && cs->reverse_mappings[lo].unicode == u) {
     return cs->reverse_mappings[lo].code;
   }
-  // The others: the codes are searched in increasing order, so the first one
-  // out of every slot is the first of all.
+  // The codes are searched in increasing order, so the first one out of every
+  // slot is the first of all.
   uint32_t best = UNMAPPED;
   if (u >= 0xFFFF) {
     for (size_t i = 0; i < cs->mapping_exception_count; i++) {
@@ -351,9 +338,6 @@ static bool unicode_has(uint32_t u, nk_char_prop_t char_prop) {
   return ink_ranges_contain(&ranges, u);
 }
 
-// The properties of a code without a mapping: those of a code of the private
-// use area (Co) or of an unassigned code (Cn) for the POSIX classes and the
-// like, and the general category, Any, Assigned and the script Unknown.
 static bool unmapped_has(bool private_use, nk_char_prop_t char_prop) {
   if (char_prop < INK_CTYPE_CHAR_PROP_COUNT) {
     return ink_charset_unicode_has_ctype(private_use ? 0xE000 : 0x0378, char_prop);
@@ -374,7 +358,6 @@ static bool unmapped_has(bool private_use, nk_char_prop_t char_prop) {
   }
 }
 
-// The set of properties given directly to `code` (a code without a mapping), or NULL.
 static const ink_charset_direct_props_t* direct_props_of(const ink_charset_t* cs, uint32_t code) {
   size_t lo = 0;
   size_t hi = cs->direct_props_code_count;
@@ -429,8 +412,8 @@ bool ink_charset_mapped_has(const ink_charset_t* cs, uint32_t code, nk_char_prop
   return unmapped_has(in_ranges(cs->private_use, cs->private_use_count, code), char_prop);
 }
 
-// Appends the range of codes `from..to` to `*ranges` (merged with the last one
-// when adjacent or overlapping; the codes between are not valid).
+// Merges the range with the last one when adjacent or overlapping, as the
+// codes between are not valid.
 static nk_error_t push_range(nk_range_t** ranges, size_t* len, size_t* cap, uint32_t from, uint32_t to) {
   if (*len > 0 && (*ranges)[*len - 1].last + 1 >= from) {
     if ((*ranges)[*len - 1].last < to) {
@@ -452,10 +435,8 @@ static nk_error_t push_range(nk_range_t** ranges, size_t* len, size_t* cap, uint
   return NK_SUCCESS;
 }
 
-// Appends the ranges of the codes of the indexes `[from, to)` out of the
-// linear ranges: the exceptions with `char_prop`, and the others (no mapping) if
-// `cn`. With INK_CHARSET_LINEAR_UNICODE, the codes out of the ranges are in
-// the rows (a few), and are walked one by one.
+// With INK_CHARSET_LINEAR_UNICODE, the codes out of the ranges are a few, and
+// are walked one by one.
 static nk_error_t linear_gap_prop_ranges(
   const ink_charset_t* cs,
   nk_char_prop_t char_prop,
@@ -469,7 +450,7 @@ static nk_error_t linear_gap_prop_ranges(
   if (cs->linear_form == INK_CHARSET_LINEAR_UNICODE) {
     for (uint32_t code = from; code < to; code++) {
       if (ink_charset_linear_index(cs->linear_form, code) == UNMAPPED) {
-        continue;  // a surrogate
+        continue;
       }
       uint32_t u = mapped_unicode(cs, code);
       if (u != UNMAPPED ? unicode_has(u, char_prop) : cn) {
@@ -505,10 +486,8 @@ static nk_error_t linear_gap_prop_ranges(
   return NK_SUCCESS;
 }
 
-// Appends the ranges of the codes of the linear area with `char_prop`: a range
-// of indexes maps to one range of codes (the codes between two codes of
-// the area are not valid), and the indexes out of the ranges have no mapping
-// (Cn, `cn`), except the exceptions.
+// A range of indexes maps to one range of codes, as the codes between two
+// codes of the area are not valid.
 static nk_error_t linear_prop_ranges(
   const ink_charset_t* cs,
   nk_char_prop_t char_prop,
@@ -519,7 +498,7 @@ static nk_error_t linear_prop_ranges(
 ) {
   nk_ranges_t unicode_ranges = {0};
   bool by_ranges = ink_charset_unicode_prop_ranges(char_prop, &unicode_ranges) == NK_SUCCESS;
-  uint32_t next = 0;  // the first index not walked yet
+  uint32_t next = 0;
   for (size_t i = 0; i <= cs->linear_range_count; i++) {
     uint32_t gap_end = i < cs->linear_range_count ? cs->linear_ranges[i].first : linear_index_count(cs->linear_form);
     nk_error_t gap_err = linear_gap_prop_ranges(cs, char_prop, cn, next, gap_end, ranges, len, cap);
@@ -589,15 +568,12 @@ nk_error_t ink_charset_mapped_prop_ranges(
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
 
-  // Walk the valid codes in order, with the user-defined area (the area of the
-  // linear ranges is walked by ranges below).
+  // The area of the linear ranges is walked by ranges below.
   size_t p = 0;
-  size_t d = 0;  // the next code with properties given directly
+  size_t d = 0;
   for (size_t v = 0; v < cs->valid_count; v++) {
     for (uint32_t code = cs->valid[2 * v];; code++) {
       if (cs->linear_form != INK_CHARSET_LINEAR_NONE && ink_charset_linear_index(cs->linear_form, code) != UNMAPPED) {
-        // The rest of this valid range is in the linear area (GB18030: the
-        // codes from 0x81308130; INK_CHARSET_LINEAR_UNICODE: every code).
         break;
       }
       while (p < cs->private_use_count && cs->private_use[2 * p + 1] < code) {
@@ -657,13 +633,9 @@ nk_error_t ink_charset_mapped_prop_ranges(
 
 // ============================================================================
 //
-// The case folding and the constant names of a mapped charset of the code
-// points as themselves (INK_CHARSET_LINEAR_UNICODE): those of Unicode for the
-// codes of the linear ranges, and the tables of the charset for the codes out
-// of them (`folds`, `unfolds` and `constant_start` have only these). The codes
-// out of the ranges have no case in Unicode as code points (the private use
-// characters of the emoji), and fold to codes of the ranges, which are their
-// characters; the generator checks it.
+// The case folding and the constant names of INK_CHARSET_LINEAR_UNICODE: those
+// of Unicode for the codes of the linear ranges, and the tables of the charset
+// for the codes out of them, which have no case in Unicode as code points.
 //
 // ============================================================================
 
@@ -679,9 +651,8 @@ ink_charset_unicode_form_fold(const ink_charset_t* cs, nk_case_fold_t case_fold,
   return ink_charset_unicode_fold(ink_charset_unicode_form_case_fold(case_fold), code, out_codes);
 }
 
-// Whether the item `item` of the codes `codes` is a folding of its code (the
-// Unicode charset lists also, with the full case folding, a code whose simple folding is
-// the key but whose full folding is another one, e.g. U+1E9E for U+00DF).
+// The Unicode charset lists also, with the full case folding, a code whose
+// simple folding is the key but whose full folding is another one.
 static bool unicode_form_item_folds(nk_case_fold_t case_fold, const nk_unfold_item_t* item, const uint32_t* codes) {
   uint32_t folded[NK_MAX_FOLD_LEN];
   size_t n = ink_charset_unicode_fold(case_fold, item->code, folded);
@@ -696,7 +667,6 @@ static bool unicode_form_item_folds(nk_case_fold_t case_fold, const nk_unfold_it
   return true;
 }
 
-// Whether the item `a` comes after `b` (by the length of the folding, then by the code).
 static inline bool unfold_item_after(const nk_unfold_item_t* a, const nk_unfold_item_t* b) {
   return a->folded_len != b->folded_len ? a->folded_len > b->folded_len : a->code > b->code;
 }
@@ -711,7 +681,6 @@ size_t ink_charset_unicode_form_unfold(
   bool exact
 ) {
   nk_case_fold_t unicode_fold = ink_charset_unicode_form_case_fold(case_fold);
-  // The items of Unicode, then those of the table.
   nk_unfold_item_t items[2 * NK_MAX_UNFOLD_ITEMS];
   size_t total = ink_charset_unicode_unfold(unicode_fold, codes, len, items, NK_MAX_UNFOLD_ITEMS, exact);
   size_t count = 0;
@@ -723,8 +692,7 @@ size_t ink_charset_unicode_form_unfold(
   if (cs->unfold_count > 0) {
     size_t extra = ink_charset_table_unfold(cs, case_fold, codes, len, items + count, NK_MAX_UNFOLD_ITEMS, exact);
     count += extra < NK_MAX_UNFOLD_ITEMS ? extra : NK_MAX_UNFOLD_ITEMS;
-    // In the order of the tables of the mapped charsets: by the length of the
-    // folding, then by the code (insertion sort: a few items).
+    // In the order of the tables of the mapped charsets.
     for (size_t i = 1; i < count; i++) {
       nk_unfold_item_t item = items[i];
       size_t j = i;
@@ -744,13 +712,11 @@ size_t ink_charset_unicode_form_unfold(
 typedef struct {
   const ink_charset_t* cs;
   nk_case_fold_t case_fold;
-  /** The next entry of `folds` to visit. */
   size_t next;
   ink_fold_visit_t callback;
   void* user_data;
 } unicode_form_each_fold_t;
 
-// Visits the codes of the table below `limit` not visited yet.
 static nk_error_t unicode_form_each_table_fold(unicode_form_each_fold_t* each, uint64_t limit) {
   const ink_charset_t* cs = each->cs;
   while (each->next < cs->fold_count && cs->folds[each->next].code < limit) {
@@ -782,8 +748,7 @@ nk_error_t ink_charset_unicode_form_each_fold(
   ink_fold_visit_t callback,
   void* user_data
 ) {
-  // The codes of Unicode and of the table in the order of the codes (Unicode
-  // visits its codes in order).
+  // Unicode visits its codes in order.
   unicode_form_each_fold_t each =
     {.cs = cs, .case_fold = case_fold, .next = 0, .callback = callback, .user_data = user_data};
   nk_error_t err =
@@ -792,7 +757,7 @@ nk_error_t ink_charset_unicode_form_each_fold(
 }
 
 bool ink_charset_unicode_form_starts_constant(const ink_charset_t* cs, uint32_t code) {
-  // The set has only codes above 0xFF (the generator checks it).
+  // The set has only codes above 0xFF.
   const ink_constant_start_set_t* set = cs->constant_start;
   if (
     set->range_count > 0 && code >= set->ranges[0] && code <= set->ranges[2 * set->range_count - 1] &&
@@ -800,22 +765,16 @@ bool ink_charset_unicode_form_starts_constant(const ink_charset_t* cs, uint32_t 
   ) {
     return true;
   }
-  // The rule of the sets of the other charsets, on the properties and the
-  // case folding of Unicode; a code out of the ranges has none of them in
-  // Unicode.
+  // A code out of the ranges has no case in Unicode.
   return ink_charset_unicode_starts_constant_by_rule(code);
 }
 
 // ============================================================================
 //
-// The limited Unicode charsets: as a mapped charset whose codes up to
-// `max_code` map to themselves, and whose other codes (the single-byte codes
-// of the scheme above `max_code`) have no mapping (Cn).
+// The limited Unicode charsets: the codes above `max_code` are Cn.
 //
 // ============================================================================
 
-// Whether `code` is a code of the scheme above the limit of `cs` (a
-// single-byte code).
 static bool beyond_limit_valid(const ink_charset_t* cs, nk_scheme_t scheme, uint32_t code) {
   return code > cs->max_code && code < 0x100 &&
          nk_scheme_info_is_single_byte_char(nk_scheme_info(scheme), (uint8_t)code);
@@ -859,13 +818,11 @@ nk_error_t ink_charset_unicode_limited_prop_ranges(
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
   nk_error_t err = NK_SUCCESS;
-  // The ranges of the Unicode charset up to the limit.
   for (size_t i = 0; i < unicode_ranges.len && unicode_ranges.ranges[i].first <= cs->max_code && err == NK_SUCCESS;
        i++) {
     uint32_t to = unicode_ranges.ranges[i].last;
     err = push_range(&ranges, &len, &cap, unicode_ranges.ranges[i].first, to < cs->max_code ? to : cs->max_code);
   }
-  // The codes of the scheme above the limit (Cn).
   if (unmapped_has(false, char_prop)) {
     for (uint32_t code = cs->max_code + 1; code < 0x100 && err == NK_SUCCESS; code++) {
       if (beyond_limit_valid(cs, scheme, code)) {

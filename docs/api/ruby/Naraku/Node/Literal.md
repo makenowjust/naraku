@@ -4,8 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A literal ([`nk_literal_node_t`](../../../c/naraku/syntax.md#nk_literal_node_t)): the characters written in a row,
-without a quantifier, are one literal.
+A literal ([`nk_literal_node_t`](../../../c/naraku/syntax.md#nk_literal_node_t)), characters in a row without a quantifier.
 
 ## Instance methods
 
@@ -15,8 +14,7 @@ without a quantifier, are one literal.
 buf
 ```
 
-The bytes of the characters, as a String in the encoding of the
-pattern (the escapes are the characters that they write).
+The bytes of the characters, with the escapes as what they write.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -26,8 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 case_fold
 ```
 
-The case folding there, a [`Naraku::CaseFold`](../CaseFold.md) (as `(*case_fold=...)`
-and `(*case_fold_locale=...)` set it).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -37,8 +34,7 @@ A member, defined in `lib/naraku/node.rb`.
 charset_mode
 ```
 
-The charset there ([`nk_charset_mode_t`](../../../c/naraku/encoding.md#nk_charset_mode_t)): `:compat`, or `:consistent`
-under `(*unicode_consistent)`.
+`:compat` or `:consistent`.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -48,7 +44,7 @@ A member, defined in `lib/naraku/node.rb`.
 ignore_case?
 ```
 
-Whether the case is ignored there (as under `i`).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -58,7 +54,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_length
 ```
 
-The length of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -68,7 +64,14 @@ A member, defined in `lib/naraku/node.rb`.
 span_offset
 ```
 
-The offset of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
+
+## Without a description
+
+- `#case_fold`
+- `#ignore_case?`
+- `#span_length`
+- `#span_offset`
 

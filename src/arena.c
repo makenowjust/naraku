@@ -1,15 +1,10 @@
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/arena.h>
 
-#include <stddef.h>  // for offsetof
-#include <stdint.h>  // for SIZE_MAX
-#include <string.h>  // for memcpy, memset
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
 
-// Under AddressSanitizer, the bytes that `ink_arena_release` releases in the
-// chunk that stays, and the objects in the free lists, are poisoned until they
-// are allocated again, so that a read or a write of a released object is
-// reported (the arena opens the entries of the free lists to read and write
-// them). Fresh chunks are not poisoned.
 #if defined(__SANITIZE_ADDRESS__)
 #define ARENA_ASAN 1
 #elif defined(__has_feature)
@@ -27,15 +22,13 @@
 #define ARENA_UNPOISON(ptr, size) ((void)(ptr), (void)(size))
 #endif
 
-// A function of the paths that the allocations at the end of the chunk do not
-// take: not inlined into their function, and laid out apart from it.
 #if defined(__GNUC__) || defined(__clang__)
 #define ARENA_SLOW_PATH __attribute__((noinline, cold))
 #else
 #define ARENA_SLOW_PATH
 #endif
 
-// A type aligned for any object (C99 has no `max_align_t`).
+// C99 has no `max_align_t`.
 typedef union {
   long double ld;
   long long ll;
@@ -45,27 +38,22 @@ typedef union {
 } arena_max_align_t;
 
 struct ink_arena_chunk {
-  ink_arena_chunk_t* next;  // the chunk allocated before this one
-  size_t cap;               // the size of `data` in bytes
-  size_t used;              // the bytes of `data` in use
-  size_t last;              // the offset of the object allocated last in `data`
+  ink_arena_chunk_t* next;
+  size_t cap;
+  size_t used;
+  size_t last;  // the offset of the object allocated last
   arena_max_align_t data[];
 };
 
-// An object put back (`ink_arena_put_back`), in its bytes: the next one of
-// its free list (put back before it), its size, and its number (the
-// `free_count` of the arena when it was put back), so that the numbers go
-// down along a list.
+// In the bytes of the object put back. The numbers go down along a list.
 struct ink_arena_free {
   ink_arena_free_t* next;
   size_t size;
   size_t number;
 };
 
-// An object of a free list taken out of it after the innermost mark, though
-// it was put back before the mark (`free_floor`): the arena puts it back
-// again, as it was, when it is released to the mark. The entry is an object
-// of the arena allocated after the mark, of the next entry allocated before.
+// An object put back before the innermost mark and taken after it, which the
+// release to the mark puts back. The entry is allocated after the mark.
 struct ink_arena_borrowed {
   ink_arena_borrowed_t* next;
   void* ptr;
@@ -86,21 +74,15 @@ static inline size_t align_up(size_t size) {
   return (size + ARENA_ALIGN - 1) & ~(ARENA_ALIGN - 1);
 }
 
-// The size of the smallest object that a free list takes: one with room for
-// its entry.
 #define FREE_MIN_SIZE align_up(sizeof(ink_arena_free_t))
 
-// The size of the smallest object put back before the innermost mark that is
-// taken out of its free list after it (`ink_arena_borrowed_t`): a smaller one
-// is not worth the entry that puts it back again.
+// A smaller object is not worth the entry of a borrowed one.
 #define BORROW_MIN_SIZE ((size_t)256)
 
-// The classes of the objects of `BORROW_MIN_SIZE` bytes and more (2^8 is
-// 256).
+// The classes of the objects of `BORROW_MIN_SIZE` bytes and more.
 #define BORROW_CLASSES (~((1ULL << 8) - 1))
 
-// The class of the free lists of an object of `size` bytes (1 or more): the
-// index of its highest bit set, at most the last class.
+// `size` is not 0.
 static inline unsigned free_class(size_t size) {
   unsigned k;
 #if defined(__GNUC__) || defined(__clang__)
@@ -115,7 +97,7 @@ static inline unsigned free_class(size_t size) {
   return k < INK_ARENA_FREE_CLASSES ? k : INK_ARENA_FREE_CLASSES - 1;
 }
 
-// The index of the lowest bit set of `bits` (not 0).
+// `bits` is not 0.
 static inline unsigned lowest_bit(unsigned long long bits) {
 #if defined(__GNUC__) || defined(__clang__)
   return (unsigned)__builtin_ctzll(bits);
@@ -144,9 +126,8 @@ void ink_arena_init(nk_arena_t* arena, size_t size_limit) {
   reset_free_lists(arena);
 }
 
-// Puts the object `ptr` of `size` bytes (aligned, `FREE_MIN_SIZE` or more)
-// first in its free list, numbered `number`, which is at least the number of
-// the first one there.
+// `size` is aligned and `FREE_MIN_SIZE` or more; `number` is at least the
+// number of the first one of the list.
 static void push_free(nk_arena_t* arena, void* ptr, size_t size, size_t number) {
   unsigned k = free_class(size);
   unsigned long long bit = 1ULL << k;
@@ -163,7 +144,6 @@ static void push_free(nk_arena_t* arena, void* ptr, size_t size, size_t number) 
   }
 }
 
-// Takes the first object out of the free list `k`.
 static void pop_free(nk_arena_t* arena, unsigned k) {
   ink_arena_free_t* entry = arena->free_lists[k];
   ARENA_UNPOISON(entry, sizeof(ink_arena_free_t));
@@ -176,9 +156,8 @@ static void pop_free(nk_arena_t* arena, unsigned k) {
   }
 }
 
-// The entry of the first object of the free list `k` (its size and its
-// number), as a value: a local that the caller takes the address of would make
-// the caller one that the stack protector checks.
+// Returns a value: a local whose address the caller takes would make the
+// stack protector check the caller.
 static inline ink_arena_free_t peek_free(const nk_arena_t* arena, unsigned k) {
   ink_arena_free_t* entry = arena->free_lists[k];
   ARENA_UNPOISON(entry, sizeof(ink_arena_free_t));
@@ -188,8 +167,6 @@ static inline ink_arena_free_t peek_free(const nk_arena_t* arena, unsigned k) {
 }
 
 static nk_error_t arena_new_chunk(nk_arena_t* arena, size_t min_cap) {
-  // Chunks grow twice as large up to `ARENA_MAX_CHUNK_SIZE`, so a small
-  // pattern uses one chunk and a large one does not waste much.
   size_t cap = arena->head == NULL ? ARENA_MIN_CHUNK_SIZE : arena->head->cap * 2;
   if (cap > ARENA_MAX_CHUNK_SIZE) {
     cap = ARENA_MAX_CHUNK_SIZE;
@@ -199,7 +176,6 @@ static nk_error_t arena_new_chunk(nk_arena_t* arena, size_t min_cap) {
   }
 
   if (cap > arena->size_limit || arena->size > arena->size_limit - cap) {
-    // Try the smallest chunk that fits, before giving up.
     cap = min_cap;
     if (cap > arena->size_limit || arena->size > arena->size_limit - cap) {
       return NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED;
@@ -223,8 +199,6 @@ static nk_error_t arena_new_chunk(nk_arena_t* arena, size_t min_cap) {
   return NK_SUCCESS;
 }
 
-// Allocates `aligned_size` bytes at the end of the bytes in use of the chunk
-// allocated last (or of a new one).
 static nk_error_t bump_alloc(nk_arena_t* arena, size_t aligned_size, void** out_ptr) {
   ink_arena_chunk_t* chunk = arena->head;
   if (chunk == NULL || chunk->cap - chunk->used < aligned_size) {
@@ -242,11 +216,8 @@ static nk_error_t bump_alloc(nk_arena_t* arena, size_t aligned_size, void** out_
   return NK_SUCCESS;
 }
 
-// Takes the first object out of the free list `k`, of `size` bytes and the
-// number `number`, after the innermost mark, if it can: one put back after the
-// mark, or one put back before it that is put back again when the arena is
-// released to the mark (with an entry of `borrowed`), if it is large enough
-// for it. Returns the object, or `NULL`.
+// `NULL` if the object was put back before the innermost mark and is too small
+// to be borrowed.
 static void* take_first(nk_arena_t* arena, unsigned k, size_t size, size_t number) {
   void* ptr = arena->free_lists[k];
   if (number < arena->free_floor) {
@@ -265,13 +236,6 @@ static void* take_first(nk_arena_t* arena, unsigned k, size_t size, size_t numbe
   return ptr;
 }
 
-// An object of `aligned_size` bytes taken out of the free lists, or `NULL`:
-// the first of the class of the size if it is large enough, or else the first
-// of the next class that has one. The bytes after the object, if they are
-// enough for an entry, are put back. Only the classes whose first objects may
-// be taken after the innermost mark are looked at: those whose first objects
-// may have been put back after it, and those of the objects large enough to be
-// borrowed.
 static void* take_free(nk_arena_t* arena, size_t aligned_size) {
   unsigned k = free_class(aligned_size);
   unsigned long long classes = (arena->free_classes & (arena->fresh_classes | BORROW_CLASSES)) >> k;
@@ -301,9 +265,7 @@ static void* take_free(nk_arena_t* arena, size_t aligned_size) {
   return NULL;
 }
 
-// `ink_arena_alloc` with the free lists, or in a new chunk: out of the
-// function of the allocations at the end of the chunk, which are kept with no
-// frame for this one.
+// Kept out of `ink_arena_alloc` so that its fast path has no frame.
 static ARENA_SLOW_PATH nk_error_t alloc_slow(nk_arena_t* arena, size_t size, void** out_ptr) {
   *out_ptr = NULL;
   if (size > SIZE_MAX - ARENA_ALIGN) {
@@ -321,10 +283,8 @@ static ARENA_SLOW_PATH nk_error_t alloc_slow(nk_arena_t* arena, size_t size, voi
 }
 
 nk_error_t ink_arena_alloc(nk_arena_t* arena, size_t size, void** out_ptr) {
-  // With no free list, an object that the chunk allocated last has room for
-  // is allocated at its end. The room is a multiple of `ARENA_ALIGN` (as are
-  // the sizes of the chunks and the bytes in use), so an object of fewer
-  // bytes than it fits it aligned.
+  // The room is a multiple of `ARENA_ALIGN`, so an object of fewer bytes than
+  // it fits it aligned.
   ink_arena_chunk_t* chunk = arena->head;
   if (arena->free_classes == 0 && chunk != NULL && size < chunk->cap - chunk->used) {
     size_t aligned_size = align_up(size == 0 ? 1 : size);
@@ -358,9 +318,7 @@ nk_error_t ink_arena_grow_either(nk_arena_t* arena, nk_arena_t* other, void** pt
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
 
-  // The object allocated last grows in place if the chunk has room. An object
-  // of a free list is not the object allocated last unless it is all the
-  // bytes from it to the end of the bytes in use.
+  // An object of a free list may be at `last` without ending at `used`.
   ink_arena_chunk_t* chunk = arena->head;
   if (
     *ptr != NULL && chunk != NULL && (unsigned char*)*ptr == (unsigned char*)chunk->data + chunk->last &&
@@ -456,9 +414,8 @@ ink_arena_mark_t ink_arena_mark(nk_arena_t* arena) {
 }
 
 void ink_arena_release(nk_arena_t* arena, ink_arena_mark_t mark) {
-  // The objects put back after the mark leave the free lists, first in them
-  // (their entries are in the bytes released, or else in objects allocated
-  // before the mark and put back after it, which are not allocated again).
+  // The objects put back after the mark leave the free lists: their entries
+  // may be in the bytes released.
   if (arena->free_count != mark.free_count) {
     unsigned long long classes = arena->free_classes & arena->fresh_classes;
     while (classes != 0) {
@@ -469,8 +426,8 @@ void ink_arena_release(nk_arena_t* arena, ink_arena_mark_t mark) {
       }
     }
   }
-  // Those put back before it and taken out after it go back, the last taken
-  // out first, so that each list is as it was at the mark.
+  // The borrowed objects go back, the last first, so that each list is as it
+  // was at the mark.
   for (ink_arena_borrowed_t* borrowed = arena->borrowed; borrowed != mark.borrowed; borrowed = borrowed->next) {
     push_free(arena, borrowed->ptr, borrowed->size, borrowed->number);
   }

@@ -1,9 +1,6 @@
 # frozen_string_literal: true
 
-# The compat and consistent charsets of the Japanese encodings: Shift_JIS,
-# EUC-JP, Windows-31J and their replicas (eucJP-ms, CP51932, EUC-JIS-2004),
-# Shift_JIS-2004, and the Shift_JIS of the mobile carriers
-# (`tools/lib/compat/japanese_carriers.rb`).
+# The compat and consistent charsets of the Japanese encodings.
 module CompatRules
   module_function
 
@@ -12,7 +9,7 @@ module CompatRules
     %w[SCRIPT_HIRAGANA Hiragana], %w[SCRIPT_KATAKANA Katakana], %w[SCRIPT_HAN Han]
   ].freeze
 
-  # jis-script-properties-by-jisx0208-rows: the rows of JIS X 0208 (or :ascii, :kana, or [row, cell]) of each JIS property.
+  # The rows of JIS X 0208, or the places, of each JIS property.
   JIS_ROWS = {
     'SCRIPT_HIRAGANA' => [4],
     'SCRIPT_KATAKANA' => [5, :kana],
@@ -22,37 +19,23 @@ module CompatRules
     'SCRIPT_CYRILLIC' => [7],
   }.freeze
 
-  # The rows of the extensions of Windows-31J in its JIS properties
-  # (jis-script-properties-by-jisx0208-rows): Han also in the NEC-selected IBM
-  # extensions (rows 89..92) and the IBM extensions (rows 115..119).
+  # Han also in the extensions of Windows-31J.
   JIS_CP932_ROWS = {
     'SCRIPT_HAN' => [*89..92, *115..119],
   }.freeze
 
-  # The codes of JIS X 0212 in the JIS properties of EUC-JP
-  # (jis-script-properties-by-jisx0208-rows): only Han, the codes of rows 16..77
-  # up to 77-83 (0x8FEDF3), mapped or not.
+  # Rows 16..77 up to 77-83, mapped or not.
   JIS_X0212_CODES = {
     'SCRIPT_HAN' => 0x8FB0A1..0x8FEDF3,
   }.freeze
 
-  # The codes of the multibyte characters of the EUC-JP structure (SS2, the
-  # double-byte ones and SS3).
   EUC_JP_TRAIL = (0xA1..0xFE).to_a.freeze
   EUC_JP_CODES = (EUC_JP_TRAIL.map { 0x8E00 | it } + EUC_JP_TRAIL.product(EUC_JP_TRAIL).map { |a, b| (a << 8) | b } +
                   EUC_JP_TRAIL.product(EUC_JP_TRAIL).map { |a, b| 0x8F0000 | (a << 8) | b }).freeze
-  # The double-byte codes of the Shift_JIS structure.
   SHIFT_JIS_DOUBLE_CODES =
     [*0x81..0x9F, *0xE0..0xFC].product([*0x40..0x7E, *0x80..0xFC]).map { |l, t| (l << 8) | t }.freeze
 
-  # The areas of Microsoft's code page 932 (Windows-31J), the slots of its
-  # charset (the case mapping maps to a code in the slot of the original
-  # code): JIS X 0208 (rows 1..8 and 16..84), the NEC
-  # special characters (row 13), the NEC-selected IBM extensions (rows
-  # 89..92), the user-defined area (rows 95..114) and the IBM extensions (rows
-  # 115..119), as Ruby's conversion tables divide CP932 (enc/trans/JIS/
-  # JISX0208@MS, JISX0208VDC@NEC, CP/CP932VDC@NEC_IBM, CP/CP932UDA and
-  # CP/CP932VDC@IBM).
+  # The areas of Windows-31J as Ruby's conversion tables divide them.
   CP932_AREAS = {
     'JIS X 0208' => [0x8140..0x84FC, 0x889F..0xEAFC],
     'NEC special characters' => [0x8740..0x879E],
@@ -61,12 +44,9 @@ module CompatRules
     'IBM extensions' => [0xFA40..0xFCFC],
   }.freeze
 
-  # The slots of CP932 in the order that encoding chooses among the codes of a
-  # character: `names` in order.
   def cp932_slots(*names) = names.map { [it, CP932_AREAS.fetch(it)] }
 
-  # The row and the cell of a double-byte Shift_JIS code (rows beyond 94 for
-  # the codes from 0xF040, as the user-defined area and the IBM extensions).
+  # The codes from 0xF040 get rows beyond 94.
   def sjis_row_cell(code)
     lead = code >> 8
     trail = code & 0xFF
@@ -75,15 +55,11 @@ module CompatRules
     cell > 94 ? [row + 1, cell - 94] : [row, cell]
   end
 
-  # Whether `code` is ASCII or in the rows 1..84 of JIS X 0208 (Shift_JIS structure).
   def jisx0208_or_ascii?(cs, code)
     place = cs.place[code]
     place == :ascii || (place.is_a?(Array) && place[0].is_a?(Integer) && place[0] <= 84)
   end
 
-  # jis-script-properties-by-jisx0208-rows: restricts the six JIS properties
-  # to the rows of JIS X 0208 (and Han of JIS X 0212 and of the extensions of
-  # Windows-31J).
   def jis_script_properties(cs, members)
     JIS_ROWS.each do |const, places|
       places += JIS_CP932_ROWS.fetch(const, []) if cs.name == 'windows_31j'
@@ -118,7 +94,7 @@ module CompatRules
       place[sjis] = [(jis >> 8) - 0x20, (jis & 0xFF) - 0x20]
     end
     align(name, unicode)
-    # Every double-byte code of the Shift_JIS structure is a valid character, mapped or not.
+    # Every double-byte code is a valid character, mapped or not.
     double = [*0x81..0x9F, *0xE0..0xFC].product([*0x40..0x7E, *0x80..0xFC]).map { |lead, trail| (lead << 8) | trail }
     codes = (unicode.keys + double).uniq.sort
     Charset.new(name:, encoding: 'Shift_JIS', codes:, unicode:, place:)
@@ -135,18 +111,15 @@ module CompatRules
         else sjis_row_cell(code)
         end
     end
-    # windows-31j-user-defined-area-to-private-use: Ruby's converter (as
-    # Microsoft's) maps the user-defined area 0xF040..0xF9FC to the private
-    # use area U+E000..U+E757 in order; CP932.TXT does not list it.
+    # Ruby's converter, as Microsoft's, maps the user-defined area to the
+    # private use area in order; CP932.TXT does not list it.
     [*0xF0..0xF9].product([*0x40..0x7E, *0x80..0xFC]).each_with_index do |(lead, trail), index|
       unicode[(lead << 8) | trail] = 0xE000 + index
     end
     align(name, unicode)
-    # Every double-byte code of the Shift_JIS structure is a valid character, mapped or not.
     SHIFT_JIS_DOUBLE_CODES.each { place[it] ||= sjis_row_cell(it) }
     codes = (unicode.keys + SHIFT_JIS_DOUBLE_CODES).uniq.sort
-    # The order of Ruby's converter from UTF-8 (enc/trans/japanese_sjis.trans:
-    # JISX0208:MS, JISX0208VDC:NEC, CP932VDC:IBM, CP932VDC:NEC_IBM, CP932UDA).
+    # The order of Ruby's converter from UTF-8 (enc/trans/japanese_sjis.trans).
     slots = cp932_slots('JIS X 0208', 'NEC special characters', 'IBM extensions', 'NEC-selected IBM extensions',
                         'user-defined area')
     Charset.new(name:, encoding: 'Windows-31J', codes:, unicode:, place:, slots:)
@@ -159,8 +132,7 @@ module CompatRules
   define_charset('utf8_docomo', 'utf8_kddi', 'utf8_softbank') { |name| utf8_carrier_charset(name) }
 
   define_charset('eucjp_ms') do |name|
-    # eucJP-ms of TOG/JVC CDE/Motif Technical WG ("Microsoft Windows 3.51
-    # style"): the tables eucJP-0201A, -0208M, -0212M, -13th, -udc and -ibmext.
+    # By TOG/JVC CDE/Motif Technical WG.
     unicode = {}
     (0x00..0x7F).each { unicode[it] = it }
     %w[eucJP-0201A eucJP-0208M eucJP-0212M eucJP-13th eucJP-udc eucJP-ibmext].each do |table|
@@ -168,12 +140,7 @@ module CompatRules
     end
     align(name, unicode)
     codes = (unicode.keys + EUC_JP_CODES).uniq.sort
-    # The areas of the tables of eucJP-ms (JIS X 0208 with the NEC special
-    # characters of row 13 and the user-defined area of rows 85..94; JIS X 0212
-    # with the IBM extensions of rows 83..84 and the user-defined area of rows
-    # 85..94 after SS3), in the order of Ruby's converter from UTF-8
-    # (enc/trans/japanese_euc.trans: JISX0208:MS, JISX0208VDC:NEC, JISX0208UDC,
-    # then JISX0212VDC:IBM, JISX0212UDC, JISX0212:MS).
+    # The order of Ruby's converter from UTF-8 (enc/trans/japanese_euc.trans).
     slots = [['JIS X 0208', [0xA1A1..0xACFE, 0xAEA1..0xF4FE]], ['NEC special characters', [0xADA1..0xADFE]],
              ['user-defined area', [0xF5A1..0xFEFE]], ['IBM extensions', [0x8FF3A1..0x8FF4FE]],
              ['user-defined area (SS3)', [0x8FF5A1..0x8FFEFE]], ['JIS X 0212', [0x8FA1A1..0x8FF2FE]]]
@@ -181,8 +148,7 @@ module CompatRules
   end
 
   define_charset('cp51932') do |name|
-    # CP51932: the characters of Windows-31J in the rows 1..94 (CP932.TXT),
-    # in the EUC form, and the katakana after SS2.
+    # The characters of Windows-31J in the rows 1..94, in the EUC form.
     unicode = {}
     (0x00..0x7F).each { unicode[it] = it }
     read_mapping('CP932.TXT', 2).each do |code, u|
@@ -199,9 +165,7 @@ module CompatRules
   end
 
   define_charset('shift_jis_2004', 'euc_jis_2004') do |name|
-    # JIS X 0213:2004 (x0213.org). 0x00..0x7F are ASCII (not the JIS X 0201
-    # Roman of the table), and the single bytes that are not characters of
-    # the scheme (SS2, SS3 and C1 of EUC) are not entries.
+    # 0x00..0x7F are ASCII, not the JIS X 0201 Roman of the table.
     euc = name == 'euc_jis_2004'
     unicode = {}
     sequences = {}

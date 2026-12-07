@@ -1,14 +1,4 @@
-// Reading one character of a scheme (nk_scheme_next, nk_scheme_length),
-// with the tables of the bytes that the inline functions of naraku/scheme.h
-// read.
-
 #include "common.h"
-
-// ============================================================================
-//
-// Byte tables
-//
-// ============================================================================
 
 // clang-format off
 const int8_t nk_scheme_utf_8_width[256] = {
@@ -194,12 +184,6 @@ const int8_t nk_scheme_shift_jis_second_bytes[256] = {
 };
 // clang-format on
 
-// ============================================================================
-//
-// Reading one character
-//
-// ============================================================================
-
 static inline nk_char_t char_valid(uint32_t code, size_t len) {
   return (nk_char_t){.code = code, .len = (uint8_t)len, .status = NK_CHAR_VALID, .missing = 0};
 }
@@ -234,9 +218,7 @@ static nk_char_t shift_jis_next(const uint8_t* p, size_t n) {
   }
 }
 
-// EUC-JP: ASCII; A1..FE A1..FE (JIS X 0208); 8E A1..FE (SS2, JIS X 0201
-// katakana); 8F A1..FE A1..FE (SS3, JIS X 0212), as Onigmo's EUC-JP. The code
-// is the bytes packed.
+// As Onigmo's EUC-JP.
 static nk_char_t euc_jp_next(const uint8_t* p, size_t n) {
   uint8_t b0 = p[0];
   if (b0 < 0x80) {
@@ -263,7 +245,6 @@ static nk_char_t euc_jp_next(const uint8_t* p, size_t n) {
   return char_valid(code, len);
 }
 
-// The double-byte schemes (is_dbcs_scheme). The code is the bytes packed.
 static nk_char_t dbcs_next(nk_scheme_t s, const uint8_t* p, size_t n) {
   uint8_t b0 = p[0];
   if (dbcs_single(s, b0)) {
@@ -281,8 +262,7 @@ static nk_char_t dbcs_next(nk_scheme_t s, const uint8_t* p, size_t n) {
   return char_valid(((uint32_t)b0 << 8) | p[1], 2);
 }
 
-// GB18030: ASCII; 81..FE 40..7E/80..FE; 81..FE 30..39 81..FE 30..39 (as
-// Onigmo's). The code is the bytes packed.
+// As Onigmo's GB18030.
 static nk_char_t gb18030_next(const uint8_t* p, size_t n) {
   uint8_t b0 = p[0];
   if (b0 < 0x80) {
@@ -315,9 +295,7 @@ static nk_char_t gb18030_next(const uint8_t* p, size_t n) {
   return char_valid(((uint32_t)b0 << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3], 4);
 }
 
-// EUC-TW: ASCII; A1..FE A1..FE (CNS 11643 plane 1); 8E A1..B0 A1..FE A1..FE
-// (SS2, the planes 1..16), as Onigmo's. The code is the bytes packed.
-
+// As Onigmo's EUC-TW.
 static nk_char_t euc_tw_next(const uint8_t* p, size_t n) {
   uint8_t b0 = p[0];
   if (b0 < 0x80) {
@@ -344,7 +322,6 @@ static nk_char_t euc_tw_next(const uint8_t* p, size_t n) {
   return char_valid(code, len);
 }
 
-// Emacs-Mule. The code is the bytes packed.
 static nk_char_t emacs_mule_next(const uint8_t* p, size_t n) {
   uint8_t b0 = p[0];
   if (b0 < 0x80) {
@@ -369,14 +346,11 @@ static nk_char_t emacs_mule_next(const uint8_t* p, size_t n) {
   return char_valid(code, len);
 }
 
-// UTF-16 and UTF-32: the code units in little or big endian.
-
 static inline uint32_t unit32(const uint8_t* p, bool big) {
   return big ? ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3]
              : ((uint32_t)p[3] << 24) | ((uint32_t)p[2] << 16) | ((uint32_t)p[1] << 8) | p[0];
 }
 
-// The minimal unit of an invalid UTF-16 or UTF-32 character is a code unit.
 static inline nk_char_t char_invalid_unit(size_t unit, size_t n) {
   return (nk_char_t){.code = 0, .len = (uint8_t)(unit < n ? unit : n), .status = NK_CHAR_INVALID, .missing = 0};
 }
@@ -399,7 +373,7 @@ static nk_char_t utf_16_next(const uint8_t* p, size_t n, bool big) {
     return char_valid(u, 2);
   }
   if (n < 4) {
-    // A high surrogate needs a low one; incomplete only while the next unit may be one.
+    // Incomplete only while the next unit may be a low surrogate.
     if (n == 3 && (big ? (p[2] & 0xFC) != 0xDC : false)) {
       return char_invalid_unit(2, n);
     }
@@ -412,7 +386,6 @@ static nk_char_t utf_16_next(const uint8_t* p, size_t n, bool big) {
   return char_valid(0x10000 + ((u - 0xD800) << 10) + (low - 0xDC00), 4);
 }
 
-// WTF-16: UTF-16 where a lone surrogate is a valid code point.
 static nk_char_t wtf_16_next(const uint8_t* p, size_t n, bool big) {
   if (n < 2) {
     return char_incomplete_unit(2 - n, 2, n);
@@ -427,13 +400,13 @@ static nk_char_t wtf_16_next(const uint8_t* p, size_t n, bool big) {
   return char_valid(u, 2);
 }
 
-// The code of the 3-byte sequence ED xx xx of a surrogate (the bytes checked by the caller).
+// The caller checks the bytes.
 static inline uint32_t surrogate_of(const uint8_t* p) {
   return 0xD000 | ((uint32_t)(p[1] & 0x3F) << 6) | (uint32_t)(p[2] & 0x3F);
 }
 
-// WTF-8: UTF-8 where a surrogate code point (ED A0..BF xx) is valid, except a
-// high surrogate followed by a low one (they must be one 4-byte sequence).
+// WTF-8: a surrogate code point is valid, except a high surrogate followed by
+// a low one, which must be one 4-byte sequence.
 static nk_char_t wtf_8_next(const uint8_t* p, size_t n) {
   if (p[0] != 0xED || n < 2 || p[1] < 0xA0 || p[1] > 0xBF) {
     return nk_scheme_utf_8_next_inline(p, n);
@@ -451,8 +424,7 @@ static nk_char_t wtf_8_next(const uint8_t* p, size_t n) {
   return char_valid(u, 3);
 }
 
-// CESU-8: UTF-8 without 4-byte sequences, where a supplementary character is
-// a high and a low surrogate of 3 bytes each (6 bytes). A lone surrogate is invalid.
+// CESU-8: a supplementary character is a surrogate pair of 3 bytes each.
 static nk_char_t cesu_8_next(const uint8_t* p, size_t n) {
   uint8_t b0 = p[0];
   if (b0 >= 0xF0) {
@@ -462,9 +434,8 @@ static nk_char_t cesu_8_next(const uint8_t* p, size_t n) {
     return nk_scheme_utf_8_next_inline(p, n);
   }
   if (p[1] >= 0xB0) {
-    return char_invalid();  // a lone low surrogate
+    return char_invalid();
   }
-  // A high surrogate, then a low one.
   if (n < 3) {
     return char_incomplete(4);
   }

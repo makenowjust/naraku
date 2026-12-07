@@ -14,8 +14,8 @@ The result of `Naraku::Encoding#encode_with_status` ([`nk_encode_t`](../../../c/
 bytes
 ```
 
-The written bytes, as a String (ASCII-8BIT), empty unless the status
-is `:ok`; `nil` without a capacity.
+The written bytes, empty unless the status is `:ok`; `nil` without a
+capacity.
 
 A member, defined in `lib/naraku/encoding.rb`.
 
@@ -36,11 +36,7 @@ A member, defined in `lib/naraku/encoding.rb`.
 status
 ```
 
-The status ([`nk_encode_status_t`](../../../c/naraku/scheme.md#nk_encode_status_t)): `:ok`, `:invalid_code` (the code is
-not a character of the scheme, e.g. a surrogate in UTF-8),
-`:out_of_range` (the code is out of the range of the scheme, e.g.
-above U+10FFFF in UTF-8), or `:no_room` (the capacity is smaller than
-the length; nothing is written).
+`:ok`, `:invalid_code`, `:out_of_range`, or `:no_room`.
 
 A member, defined in `lib/naraku/encoding.rb`.
 

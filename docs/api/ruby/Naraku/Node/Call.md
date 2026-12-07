@@ -4,8 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A call of a group ([`nk_call_node_t`](../../../c/naraku/syntax.md#nk_call_node_t); e.g., `\g<name>`, `\g<1>`,
-`\g<0>`).
+A call of a group ([`nk_call_node_t`](../../../c/naraku/syntax.md#nk_call_node_t)).
 
 ## Instance methods
 
@@ -15,8 +14,7 @@ A call of a group ([`nk_call_node_t`](../../../c/naraku/syntax.md#nk_call_node_t
 capture_num
 ```
 
-The number of the group as written (`nil` unless `target_kind` is
-`:capture_num`).
+The number of the group as written.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -26,7 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 has_name?
 ```
 
-Whether it names its group by a name (`target_kind` is `:name`).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -36,8 +34,7 @@ A member, defined in `lib/naraku/node.rb`.
 name
 ```
 
-The name of the group, a String in the encoding of the pattern (`nil`
-without a name).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -47,8 +44,7 @@ A member, defined in `lib/naraku/node.rb`.
 resolved_capture_num
 ```
 
-The number of the group that it is resolved to, and 0 for the whole
-pattern.
+0 for the whole pattern.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -58,7 +54,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_length
 ```
 
-The length of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -68,7 +64,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_offset
 ```
 
-The offset of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -78,8 +74,14 @@ A member, defined in `lib/naraku/node.rb`.
 target_kind
 ```
 
-How it names its group ([`nk_call_target_kind_t`](../../../c/naraku/syntax.md#nk_call_target_kind_t)): `:root` (`\g<0>`),
-`:capture_num` or `:name`.
+A Symbol of [`nk_call_target_kind_t`](../../../c/naraku/syntax.md#nk_call_target_kind_t).
 
 A member, defined in `lib/naraku/node.rb`.
+
+## Without a description
+
+- `#has_name?`
+- `#name`
+- `#span_length`
+- `#span_offset`
 

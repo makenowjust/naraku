@@ -5,17 +5,6 @@ require_relative '../../tools/lib/unicode/normalization'
 require_relative '../../tools/lib/unicode/trie'
 
 module Generators
-  # The generator of the tables of the Unicode normalization forms
-  # (src/encoding/normalize.c):
-  #
-  # - The information of each code point (a three-stage table): its canonical
-  #   combining class and its quick check values (NFD_QC, NFKD_QC, NFC_QC,
-  #   NFKC_QC).
-  # - The record of each code point with a decomposition or that is the first
-  #   character of a primary composite (a three-stage table of the offsets of
-  #   the records): its full canonical and compatibility decompositions, and
-  #   the primary composites that start with it.
-  #
   # The Hangul syllables are decomposed and composed by the formulas of the
   # Unicode Standard (3.12), and are not in the records.
   class NormalizationTables
@@ -28,8 +17,8 @@ module Generators
       nfkc: { no: 1 << 12, maybe: 1 << 13 },
     }.freeze
 
-    # The bytes of a code point in the schemes of Unicode codes, by the kind of the
-    # scheme (the UTF-8 kind is also WTF-8, and the UTF-16 kind also WTF-16).
+    # The bytes of a code point by the kind of the scheme; WTF-8 is of the UTF-8
+    # kind, and WTF-16 of the UTF-16 kind.
     SCHEME_KINDS = {
       'UTF_8' => ->(u) { [0x80, 0x800, 0x10000, 0x110000].index { u < it } + 1 },
       'CESU_8' => ->(u) { [0x80, 0x800, 0x10000].index { u < it }&.+(1) || 6 },
@@ -47,7 +36,6 @@ module Generators
       build_factors
     end
 
-    # The information of each code point.
     def build_info
       @info = Hash.new(0)
       @norm.ccc.each { |code, ccc| @info[code] |= ccc }
@@ -63,8 +51,6 @@ module Generators
       end
     end
 
-    # A code point as 16-bit units: itself, or a pair of surrogates for a code
-    # point out of the BMP (no decomposition has a surrogate code point).
     def to_units(code)
       return [code] if code < 0x10000
 
@@ -73,9 +59,7 @@ module Generators
       [0xD800 + ((code - 0x10000) >> 10), 0xDC00 + ((code - 0x10000) & 0x3FF)]
     end
 
-    # The records. The canonical decompositions have at most 7 code points, the
-    # compatibility ones at most 31, and a first character starts at most 255
-    # composites (the bits of the header of a record).
+    # The limits below are the bits of the header of a record.
     def build_records
       compositions = @norm.compositions.sort.map { |first, seconds| [first, seconds.sort] }
       composition_offsets = {}
@@ -109,11 +93,9 @@ module Generators
       raise 'too many records for the table of the offsets' if @data.size > 0xFFFF
     end
 
-    # The bounds of the expansion.
     def build_factors
-      # The composition does not lengthen a text: a primary composite is not longer
-      # than its two characters in any scheme, so that the decomposition gives the
-      # bound of the composed forms too.
+      # A primary composite is not longer than its two characters in any scheme,
+      # so the decomposition bounds the composed forms too.
       SCHEME_KINDS.each do |kind, bytes|
         @norm.compositions.each do |first, seconds|
           seconds.each do |second, composite|
@@ -166,9 +148,8 @@ module Generators
       out.puts "#define NORMALIZATION_MAX_CANONICAL_LEN #{@max_canonical}"
       out.puts "#define NORMALIZATION_MAX_COMPAT_LEN #{@max_compat}"
       out.puts
-      out.puts '// The largest number of the bytes of the full decomposition of a character per'
-      out.puts '// byte of the character, in the schemes of Unicode codes (canonical and'
-      out.puts '// compatibility): the bounds of the expansion of the normalization.'
+      out.puts '// The bounds of the expansion of the normalization: the most bytes of the full'
+      out.puts '// decomposition of a character per byte of the character.'
       @factors.each do |kind, values|
         values.each { |k, factor| out.puts "#define NORMALIZATION_#{kind}_#{k.upcase}_FACTOR #{factor}" }
       end
@@ -176,17 +157,12 @@ module Generators
     end
 
     def write_tables(out)
-      out.puts '// The records: NORMALIZATION_DATA[offset] and NORMALIZATION_DATA[offset + 1]'
-      out.puts '// are the header of a record (`normalization_record` gives the offset of a'
-      out.puts '// code point, 0 for none), and the code points of its decompositions follow'
-      out.puts '// it as 16-bit units (a code point out of the BMP as a pair of surrogates).'
-      out.puts '// The first word of the header has the length of the full canonical'
-      out.puts '// decomposition (bits 0..2), the length of the full compatibility'
-      out.puts '// decomposition when it differs from the canonical one (bits 3..7; 0 when it'
-      out.puts '// is the same), and the number of the primary composites that start with the'
-      out.puts '// code point (bits 8..15); the second word is the index of the first of them'
-      out.puts '// in NORMALIZATION_COMPOSITIONS. The lengths are in code points, and a code'
-      out.puts '// point without a canonical decomposition has the length 0.'
+      out.puts '// The records: a header of two words, then the code points of the'
+      out.puts '// decompositions as 16-bit units. The first word has the lengths in code points'
+      out.puts '// of the full canonical decomposition (bits 0..2) and of the full compatibility'
+      out.puts '// one when it differs (bits 3..7, else 0), and the number of the primary'
+      out.puts '// composites that start with the code point (bits 8..15); the second word is'
+      out.puts '// the index of the first of them in NORMALIZATION_COMPOSITIONS.'
       out.puts "static const uint16_t NORMALIZATION_DATA[#{@data.size}] = {"
       @data.each_slice(12) { |slice| out.puts "  #{slice.map { format('0x%X', it) }.join(', ')}," }
       out.puts '};'

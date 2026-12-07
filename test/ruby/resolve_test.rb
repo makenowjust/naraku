@@ -2,12 +2,9 @@
 
 require_relative 'test_helper'
 
-# The resolution of the names and the references, which `Naraku.parse` does
-# after parsing.
 class ResolveTest < Minitest::Test
   include NarakuLightParserCheck
 
-  # What the parser reads of `pattern` (a `Naraku::ParseResult`).
   def parse(pattern, **) = Naraku.parse(pattern, Naraku::Encoding::UTF_8, **)
 
   def assert_resolve_error(pattern, message, offset:, length:)
@@ -30,7 +27,6 @@ class ResolveTest < Minitest::Test
     assert false, "Expected Naraku::ParseError to be raised for #{pattern.inspect}"
   end
 
-  # The message, the offset and the length of each warning.
   def places_of(warnings) = warnings.map { [it.message, it.offset, it.length] }
 
   def test_named_capture_are_renumbered_and_numbered_capture_becomes_group
@@ -61,8 +57,6 @@ class ResolveTest < Minitest::Test
     assert_equal 2, third.capture_num
   end
 
-  # A result is of a call: the tree of each is its own (the tree in C is
-  # freed with its parser).
   def test_results_are_of_their_calls
     first = parse('a')
     second = parse('a')
@@ -77,7 +71,6 @@ class ResolveTest < Minitest::Test
     assert_equal 0, parsed.num_capture_groups
   end
 
-  # The warnings found until an error are in the error.
   def test_warnings_until_an_error
     error = assert_raises(Naraku::ParseError) { parse('\o\k<a>') }
     assert_equal [['unknown escape sequence', 0, 2]], places_of(error.warnings)
@@ -91,7 +84,6 @@ class ResolveTest < Minitest::Test
     names = parsed.capture_names_map
     assert_equal [1, 3], entries[names['a']].capture_nums
     assert_equal [2], entries[names['b']].capture_nums
-    # The span of the name as written in the first group of the name.
     assert_pattern { entries[names['a']] => Naraku::CaptureEntry[name: 'a', name_offset: 3, name_length: 1] }
     assert_pattern { entries[names['b']] => Naraku::CaptureEntry[name: 'b', name_offset: 10, name_length: 1] }
   end
@@ -108,7 +100,6 @@ class ResolveTest < Minitest::Test
 
     assert_equal false, parsed.has_named_captures?
     assert_equal 2, parsed.num_capture_groups
-    # Without the names, an entry is of a group by its number.
     assert_equal([[nil, [1]], [nil, [2]]], parsed.capture_entries.map { [it.name, it.capture_nums] })
     assert_empty parsed.capture_names_map
 
@@ -141,8 +132,7 @@ class ResolveTest < Minitest::Test
     assert_equal 0, result.children[2].resolved_capture_num
   end
 
-  # All the groups of a name are the candidates of a reference, also the ones
-  # defined after it, as MatchData resolves the name.
+  # As MatchData resolves the name.
   def test_named_reference_candidates_include_groups_after_it
     assert_equal [], parse('(?:(?<foo>1)(?<foo>2)\k<foo>(?<foo>3)(?<foo>4))*').warnings
 
@@ -159,8 +149,6 @@ class ResolveTest < Minitest::Test
     assert_equal [1], result.children[0].resolved_capture_nums
   end
 
-  # In a pattern with named groups, a reference is by a name; without them, a
-  # name refers to no group.
   def test_reference_kind_mismatch_errors
     assert_resolve_error('(?<a>x)\1', 'group number in a pattern with named groups', offset: 7, length: 2)
     assert_resolve_error('(?<a>x)(?(1)a|b)', 'group number in a pattern with named groups', offset: 7, length: 9)

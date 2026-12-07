@@ -1,31 +1,17 @@
-// Going back to the head of a character of a scheme (nk_scheme_char_head),
-// and its cache for the schemes that go back linearly.
-
 #include "common.h"
 
-#include <string.h>  // for memset
+#include <string.h>
 
-// ============================================================================
-//
-// Backward scanning
-//
-// ============================================================================
+// Backward scanning finds the start of the sequence that covers `pos`, where a
+// sequence is what its first byte declares, valid or not, as Onigmo's
+// left_adjust_char_head does.
 
-// Backward scanning finds the head of the containing sequence: the start of the
-// sequence of code units that covers `pos`, where a sequence is what its first
-// byte declares, valid or not. It is not the boundary of the minimal-unit
-// advance: in UTF-8, from the 0x9F of "F0 9F" it returns the F0 (the first byte
-// of a 4-byte sequence that covers the 0x9F), as Onigmo's left_adjust_char_head
-// does.
-
-// The length a UTF-8 first byte declares (1 for a byte that is not a first byte).
 static inline size_t utf_8_declared_len(uint8_t b) {
   int8_t width = nk_scheme_utf_8_width[b];
   return width > 0 ? (size_t)width : 1;
 }
 
 static size_t utf_8_char_head(const uint8_t* p, size_t pos) {
-  // Go back over at most 3 continuation bytes to a byte that is not one.
   size_t k = 0;
   while (k < 3 && k < pos && (p[pos - k] & 0xC0) == 0x80) {
     k++;
@@ -37,10 +23,7 @@ static size_t utf_8_char_head(const uint8_t* p, size_t pos) {
   return q + utf_8_declared_len(p[q]) > pos ? q : pos;
 }
 
-// The length of the Shift_JIS sequence at `p[i]`: 2 for a byte that can be the
-// first byte of a double-byte character, unless the next byte cannot be a
-// second byte (a byte that cannot be a second byte is never covered, as a
-// byte that is not a continuation byte in UTF-8); 1 otherwise.
+// A byte that cannot be a second byte is never covered.
 static inline size_t shift_jis_declared_len(const uint8_t* p, size_t n, size_t i) {
   if (nk_scheme_shift_jis_first_bytes[p[i]] != 2) {
     return 1;
@@ -49,27 +32,21 @@ static inline size_t shift_jis_declared_len(const uint8_t* p, size_t n, size_t i
 }
 
 static size_t shift_jis_char_head(const uint8_t* p, size_t pos) {
-  // A byte that cannot be a second byte is the head of its own sequence.
   if (nk_scheme_shift_jis_second_bytes[p[pos]] != 2) {
     return pos;
   }
 
-  // If the byte before `k` cannot be the first byte of a double-byte
-  // sequence, no sequence crosses `k`, so `k` is the head of a sequence.
+  // No sequence crosses `k` after a byte that cannot be a first byte.
   size_t k = pos;
   while (k > 0 && nk_scheme_shift_jis_first_bytes[p[k - 1]] == 2) {
     k--;
   }
 
-  // Every byte from `k` to `pos` can be a second byte (as every first byte
-  // can), so every sequence from `k` has 2 bytes: the head is at an even
-  // distance from `k`.
+  // Every sequence from `k` has 2 bytes.
   return k + ((pos - k) & ~(size_t)1);
 }
 
-// The length of the EUC-JP sequence at `p[i]`: what its first byte declares,
-// up to the bytes that can be trail bytes (a byte that cannot be one is never
-// covered).
+// A byte that cannot be a trail byte is never covered.
 static inline size_t euc_jp_declared_len(const uint8_t* p, size_t n, size_t i) {
   uint8_t b = p[i];
   size_t declared = b == 0x8F ? 3 : (b == 0x8E || is_euc_trail(b)) ? 2 : 1;
@@ -84,7 +61,6 @@ static size_t euc_jp_char_head(const uint8_t* p, size_t n, size_t pos) {
   if (!is_euc_trail(p[pos])) {
     return pos;
   }
-  // The run of trail bytes, and the SS2 or SS3 before it.
   size_t k = pos;
   while (k > 0 && is_euc_trail(p[k - 1])) {
     k--;
@@ -97,13 +73,10 @@ static size_t euc_jp_char_head(const uint8_t* p, size_t n, size_t pos) {
     }
     k += len;
   }
-  // Every sequence in the run of trail bytes up to `pos` has 2 bytes: the
-  // head is at an even distance from `k`.
+  // Every sequence in the run of trail bytes up to `pos` has 2 bytes.
   return k + ((pos - k) & ~(size_t)1);
 }
 
-// The length of the sequence at `p[i]` in a double-byte scheme (as
-// shift_jis_declared_len).
 static inline size_t dbcs_declared_len(nk_scheme_t s, const uint8_t* p, size_t n, size_t i) {
   if (dbcs_single(s, p[i]) || !dbcs_first(s, p[i])) {
     return 1;
@@ -116,10 +89,8 @@ static size_t dbcs_char_head(nk_scheme_t s, const uint8_t* p, size_t pos) {
     return pos;
   }
 
-  // The run of the bytes before `pos` that can be both first bytes and second
-  // bytes: A1..FE, and 81..FE in GBK and CP949. (Every first byte of EUC-KR,
-  // Big5, GBK and CP949 can be a second byte; the first bytes of Big5-HKSCS
-  // and Big5-UAO below A1 cannot.)
+  // The first bytes of Big5-HKSCS and Big5-UAO below A1 cannot be second
+  // bytes.
   uint8_t lo = s == NK_SCHEME_GBK || s == NK_SCHEME_CP949 ? 0x81 : 0xA1;
   uint8_t width = (uint8_t)(0xFE - lo);
   size_t k = pos;
@@ -127,28 +98,21 @@ static size_t dbcs_char_head(nk_scheme_t s, const uint8_t* p, size_t pos) {
     k--;
   }
 
-  // If the byte before `k` cannot be a first byte, no sequence crosses `k`. If
-  // it is a first byte that cannot be a second byte, no sequence before it
-  // covers it, so a sequence starts at it.
+  // A first byte that cannot be a second byte starts a sequence.
   if (k > 0 && dbcs_first(s, p[k - 1])) {
     k--;
   }
 
-  // Every byte from `k` to `pos - 1` is a first byte, and every byte after `k`
-  // up to `pos` can be a second byte, so every sequence from `k` has 2 bytes:
-  // the head is at an even distance from `k`.
+  // Every sequence from `k` has 2 bytes.
   return k + ((pos - k) & ~(size_t)1);
 }
 
-// A byte of GB18030 that can be the first byte of a double-byte or a
-// four-byte sequence (and its third byte).
+// Also the third byte of a four-byte sequence.
 static inline bool is_gb18030_lead(uint8_t b) {
   return b >= 0x81 && b <= 0xFE;
 }
 
-// The length of the GB18030 sequence at `p[i]`: up to the bytes that can
-// continue it (a byte that cannot is never covered), or what it declares at
-// the end of the bytes.
+// A byte that cannot continue the sequence is never covered.
 static inline size_t gb18030_declared_len(const uint8_t* p, size_t n, size_t i) {
   if (p[i] < 0x81 || p[i] > 0xFE) {
     return 1;
@@ -186,16 +150,12 @@ static size_t gb18030_char_head(const uint8_t* p, size_t n, size_t pos) {
     k--;
   }
   if (k < 2 || !is_gb18030_digit(p[k - 1]) || !is_gb18030_lead(p[k - 2])) {
-    // No sequence crosses `k`. Every byte from `k` to `pos - 1` is 81..FE,
-    // which can also be a second byte, so every sequence from `k` has 2 bytes
-    // (but one from `pos - 1`, which covers `pos` anyway, as `pos` is a second
-    // byte or 30..39): the head is at an even distance from `k`.
+    // No sequence crosses `k`, and every sequence from `k` has 2 bytes.
     return k + ((pos - k) & ~(size_t)1);
   }
 
-  // The run goes on over a second byte of a four-byte sequence (30..39): walk
-  // from the start of the run while the head is not after the last 30..39,
-  // then by the parity from the head, as above.
+  // The run goes on over a second byte of a four-byte sequence: walk from the
+  // start of the run up to the last 30..39, then by the parity.
   size_t last_digit = k - 1;
   while (k > 0 && (is_gb18030_lead(p[k - 1]) || (is_gb18030_digit(p[k - 1]) && k >= 2 && is_gb18030_lead(p[k - 2])))) {
     k--;
@@ -211,7 +171,6 @@ static size_t gb18030_char_head(const uint8_t* p, size_t n, size_t pos) {
   return i + ((pos - i) & ~(size_t)1);
 }
 
-// The length of the EUC-TW sequence at `p[i]` (as euc_jp_declared_len).
 static inline size_t euc_tw_declared_len(const uint8_t* p, size_t n, size_t i) {
   uint8_t b = p[i];
   size_t declared = b == 0x8E ? 4 : is_euc_trail(b) ? 2 : 1;
@@ -245,8 +204,6 @@ static size_t euc_tw_char_head(const uint8_t* p, size_t n, size_t pos) {
   return pos;
 }
 
-// The length of the Emacs-Mule sequence at `p[i]`: up to the bytes that can
-// continue it, or what its leading code declares at the end of the bytes.
 static inline size_t emacs_mule_declared_len(const uint8_t* p, size_t n, size_t i) {
   uint8_t lo;
   uint8_t hi;
@@ -259,8 +216,7 @@ static inline size_t emacs_mule_declared_len(const uint8_t* p, size_t n, size_t 
   return i + len >= n ? declared : len;
 }
 
-// Emacs-Mule is self-synchronizing (the leading codes 80..9F, the other bytes
-// A0..FF): go back over at most 3 bytes A0..FF to a leading code.
+// Emacs-Mule is self-synchronizing.
 static size_t emacs_mule_char_head(const uint8_t* p, size_t n, size_t pos) {
   size_t k = 0;
   while (k < 3 && k < pos && is_emacs_mule_trail(p[pos - k])) {
@@ -273,8 +229,6 @@ static size_t emacs_mule_char_head(const uint8_t* p, size_t n, size_t pos) {
   return q + emacs_mule_declared_len(p, n, q) > pos ? q : pos;
 }
 
-// The length of the sequence at `p[i]` (for the cache of the schemes with
-// NK_SCHEME_FLAG_BACK_LINEAR).
 static inline size_t declared_len(nk_scheme_t s, const uint8_t* p, size_t n, size_t i) {
   switch (s) {
     case NK_SCHEME_SHIFT_JIS:
@@ -325,8 +279,6 @@ size_t nk_scheme_char_head(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos
     case NK_SCHEME_UTF_16LE:
     case NK_SCHEME_UTF_16BE:
     {
-      // The unit of `pos` (from the start), and the high surrogate before a
-      // low one (a unit that is not a low surrogate is never covered).
       bool big = s == NK_SCHEME_UTF_16BE;
       size_t unit = pos & ~(size_t)1;
       if (
@@ -357,9 +309,8 @@ size_t nk_scheme_char_head(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos
       return utf_8_char_head(p, pos);
     case NK_SCHEME_CESU_8:
     {
-      // As UTF-8 (without 4-byte sequences), and the 3 bytes of a low
-      // surrogate (ED B0..BF and a continuation byte) go back to the 3 bytes of
-      // a high surrogate before them (the 6 bytes of a supplementary character).
+      // As UTF-8 without 4-byte sequences, and a low surrogate goes back to
+      // the high surrogate before it.
       size_t q = p[utf_8_char_head(p, pos)] >= 0xF0 ? pos : utf_8_char_head(p, pos);
       if (
         q >= 3 && q + 2 < n && p[q] == 0xED && p[q + 1] >= 0xB0 && p[q + 1] <= 0xBF && is_cont(p[q + 2]) &&
@@ -370,8 +321,6 @@ size_t nk_scheme_char_head(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos
       return q;
     }
     default:
-      // Single-byte schemes, and unimplemented ones (every byte is a sequence
-      // of length 1).
       return pos;
   }
 }

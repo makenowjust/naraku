@@ -5,8 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-// The oracles of the tests in C take their amount of work from the depth of
-// the run of the tests; a target checks one input at a time.
+// A target checks one input at a time.
 test_depth_t test_depth(void) {
   return TEST_DEPTH_SAMPLE;
 }

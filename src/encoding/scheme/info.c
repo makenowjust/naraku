@@ -1,12 +1,4 @@
-// The information of the schemes (nk_scheme_info, nk_scheme_can_be_non_first_byte).
-
 #include "common.h"
-
-// ============================================================================
-//
-// Scheme information
-//
-// ============================================================================
 
 #define ASCII NK_SCHEME_FLAG_ASCII_COMPATIBLE
 #define UNICODE NK_SCHEME_FLAG_UNICODE_CODES
@@ -17,13 +9,12 @@
 #define JIS_NAMES NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES
 #define UNIMPL NK_SCHEME_FLAG_UNIMPLEMENTED
 
-// The sets of the single-byte characters (`single_byte_chars`).
 #define ALL_BYTES {UINT64_MAX, UINT64_MAX, UINT64_MAX, UINT64_MAX}
 #define NO_BYTES {0, 0, 0, 0}
 #define ASCII_BYTES {UINT64_MAX, UINT64_MAX, 0, 0}
-// 0x00..0x80 (GBK and CP949, as Onigmo's: 0x80 is a single-byte character).
+// 0x80 is a single-byte character in GBK and CP949, as Onigmo's.
 #define ASCII_AND_0X80_BYTES {UINT64_MAX, UINT64_MAX, 1, 0}
-// 0x00..0x7F, and 0xA1..0xDF (bits 33..63 of the third word and bits 0..31 of the fourth).
+// 0x00..0x7F, and 0xA1..0xDF.
 #define SHIFT_JIS_SINGLE_BYTES {UINT64_MAX, UINT64_MAX, UINT64_C(0xFFFFFFFE00000000), UINT64_C(0x00000000FFFFFFFF)}
 
 const nk_scheme_info_t ink_scheme_info_table[NK_SCHEME_COUNT] = {
@@ -73,8 +64,7 @@ bool nk_scheme_can_be_non_first_byte(nk_scheme_t s, uint8_t b) {
     case NK_SCHEME_WTF_8:
       return (b & 0xC0) == 0x80;
     case NK_SCHEME_CESU_8:
-      // Also 0xED, the first byte of the low surrogate in the second half of a
-      // supplementary character (6 bytes).
+      // 0xED begins the low surrogate of a supplementary character.
       return (b & 0xC0) == 0x80 || b == 0xED;
     case NK_SCHEME_EUC_JP:
     case NK_SCHEME_EUC_TW:
@@ -96,7 +86,7 @@ bool nk_scheme_can_be_non_first_byte(nk_scheme_t s, uint8_t b) {
     case NK_SCHEME_UTF_32BE:
     case NK_SCHEME_WTF_16LE:
     case NK_SCHEME_WTF_16BE:
-      return true;  // any byte can be in the middle of a code unit
+      return true;
     default:
       return false;
   }

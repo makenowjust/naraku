@@ -1,11 +1,3 @@
-/**
- * Proof of `nk_scheme_scan`, for every content of the bytes up to
- * `PROOF_BOUND` bytes and every `nk_scheme_next` that satisfies its contract
- * (proof_next_contract.h): the result agrees with the forward scan with
- * `nk_scheme_next` (the first invalid or incomplete character, and 7-bit when
- * all bytes are ASCII in an ASCII-compatible scheme).
- */
-
 // proof: replace calls nk_scheme_next with proof_next_by_contract
 // proof: replace calls ascii_prefix with proof_ascii_prefix_by_contract
 

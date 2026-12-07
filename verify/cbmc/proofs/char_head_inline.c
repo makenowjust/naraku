@@ -1,9 +1,3 @@
-/**
- * Proof of `nk_scheme_char_head_inline`, for every position and every content
- * of the bytes up to `PROOF_BOUND` bytes: it returns the head of
- * `nk_scheme_char_head`.
- */
-
 #include "proof_common.h"
 
 void harness(void) {

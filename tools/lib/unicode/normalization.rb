@@ -3,18 +3,10 @@
 require 'digest'
 
 module Unicode
-  # The data of the Unicode normalization forms (UAX #15) of a version of the
-  # UCD: the canonical combining classes and the decomposition mappings of
-  # `UnicodeData.txt`, the composition exclusions (`CompositionExclusions.txt`
-  # and Full_Composition_Exclusion of `DerivedNormalizationProps.txt`), and the
-  # quick check properties (NFD_QC, NFC_QC, NFKD_QC, NFKC_QC of
-  # `DerivedNormalizationProps.txt`). The Hangul syllables are decomposed and
-  # composed by the formulas of the Unicode Standard (3.12), not by data.
-  #
-  # The values derived from the data are checked against the properties that
-  # the UCD gives (the quick check values and Full_Composition_Exclusion), so
-  # that a change of the data that breaks an assumption of the tables stops
-  # the generator.
+  # The data of the Unicode normalization forms (UAX #15). The Hangul
+  # syllables are by the formulas of the Unicode Standard (3.12), not by data.
+  # The values derived from the data are checked against the UCD, so that a
+  # change that breaks an assumption of the tables stops the generator.
   class Normalization
     HANGUL_S_BASE = 0xAC00
     HANGUL_L_BASE = 0x1100
@@ -28,10 +20,9 @@ module Unicode
     HANGUL_SYLLABLES = HANGUL_S_BASE...(HANGUL_S_BASE + HANGUL_S_COUNT)
     HANGUL_L = HANGUL_L_BASE...(HANGUL_L_BASE + HANGUL_L_COUNT)
     HANGUL_V = HANGUL_V_BASE...(HANGUL_V_BASE + HANGUL_V_COUNT)
-    # The trailing consonants (without HANGUL_T_BASE itself, which is no consonant).
+    # HANGUL_T_BASE itself is no consonant.
     HANGUL_T = (HANGUL_T_BASE + 1)...(HANGUL_T_BASE + HANGUL_T_COUNT)
 
-    # The forms: whether each composes, and whether each uses the compatibility decompositions.
     FORMS = {
       nfc: { compose: true, compat: false },
       nfd: { compose: false, compat: false },
@@ -39,11 +30,9 @@ module Unicode
       nfkd: { compose: false, compat: true },
     }.freeze
 
-    # The files of the UCD read (relative to `data/unicode/VERSION/ucd`).
     FILES = %w[UnicodeData.txt CompositionExclusions.txt DerivedNormalizationProps.txt].freeze
 
-    # The data of `version`, made once per process and shared by its users
-    # (none of them changes it).
+    # Its users must not change it.
     def self.shared(version)
       @shared ||= {}
       @shared[version] ||= new(version)
@@ -68,15 +57,12 @@ module Unicode
 
     def path(file) = File.join(__dir__, '..', '..', '..', 'data', 'unicode', @version, 'ucd', file)
 
-    # The SHA-256 of each file read, for the record of the generated files.
     def digests = FILES.to_h { [it, Digest::SHA256.file(path(it)).hexdigest] }
 
     def hangul_syllable?(code) = HANGUL_SYLLABLES.cover?(code)
 
-    # Whether `code` is a Hangul syllable without a trailing consonant (LV).
     def hangul_lv?(code) = hangul_syllable?(code) && ((code - HANGUL_S_BASE) % HANGUL_T_COUNT).zero?
 
-    # The full canonical decomposition of `code` (itself when it has none).
     def canonical(code)
       @canonical_full[code] ||=
         if hangul_syllable?(code)
@@ -88,7 +74,6 @@ module Unicode
         end
     end
 
-    # The full compatibility decomposition of `code` (itself when it has none).
     def compat(code)
       @compat_full[code] ||=
         if hangul_syllable?(code)
@@ -102,10 +87,9 @@ module Unicode
 
     def decomposition(code, compat:) = compat ? compat(code) : canonical(code)
 
-    # The codes that have a decomposition mapping in UnicodeData.txt (not the Hangul syllables).
+    # Not the Hangul syllables.
     def decomposable_codes = (@canonical_mappings.keys + @compat_mappings.keys).sort
 
-    # The primary composite of the pair `first`, `second`, or nil.
     def compose(first, second)
       if HANGUL_L.cover?(first) && HANGUL_V.cover?(second)
         return HANGUL_S_BASE + ((((first - HANGUL_L_BASE) * HANGUL_V_COUNT) + second - HANGUL_V_BASE) * HANGUL_T_COUNT)
@@ -115,22 +99,17 @@ module Unicode
       @compositions.dig(first, second)
     end
 
-    # The quick check value (`:yes`, `:no` or `:maybe`) of `code` for `form`.
     def quick_check(form, code) = @quick_checks.fetch(form).fetch(code, :yes)
 
-    # Normalizes the codes `codes` to `form` (the reference algorithm of the
-    # Unicode Standard, 3.11: the full decomposition, the canonical ordering
-    # and, for NFC and NFKC, the canonical composition).
+    # The reference algorithm of the Unicode Standard, 3.11.
     def normalize(codes, form)
       compat, compose = FORMS.fetch(form).values_at(:compat, :compose)
       decomposed = reorder(codes.flat_map { decomposition(it, compat:) })
       compose ? canonical_compose(decomposed) : decomposed
     end
 
-    # The characters that the normalization of a text of the characters
-    # `chars` may give besides those characters themselves: their
-    # decompositions (canonical and compatibility), and the primary composites
-    # of characters that the text or the decompositions can have.
+    # The characters that the normalization of a text of `chars` may give
+    # besides `chars` themselves.
     def reachable_characters(chars)
       chars = chars.to_set
       products = Set.new
@@ -143,7 +122,6 @@ module Unicode
         seconds.values.select { |composite| canonical(composite).all? { available.include?(it) } }
       end
       products.merge(composites)
-      # The Hangul syllables composed of conjoining jamo of the text.
       if chars.any? { HANGUL_V.cover?(it) } && chars.any? { HANGUL_L.cover?(it) }
         HANGUL_SYLLABLES.each { |s| products << s if canonical(s).all? { available.include?(it) } }
       end
@@ -210,8 +188,6 @@ module Unicode
       [quick_checks, fce]
     end
 
-    # The primary composites: the canonical decompositions of two characters
-    # without Full_Composition_Exclusion, as first => {second => composite}.
     def build_compositions
       compositions = Hash.new { |h, k| h[k] = {} }
       @canonical_mappings.each do |code, mapping|
@@ -223,7 +199,6 @@ module Unicode
       compositions
     end
 
-    # The canonical ordering: a stable sort of each run of non-starters by their combining classes.
     def reorder(codes)
       result = []
       run = []
@@ -260,10 +235,7 @@ module Unicode
       result
     end
 
-    # The checks of the assumptions of the tables against the properties of the UCD.
     def verify
-      # Full_Composition_Exclusion: the exclusions of CompositionExclusions.txt,
-      # the singletons, and the decompositions of a non-starter or to a non-starter.
       derived = @exclusions.dup
       @canonical_mappings.each do |code, mapping|
         derived << code if mapping.size == 1 || @ccc[code] != 0 || @ccc[mapping[0]] != 0
@@ -289,9 +261,7 @@ module Unicode
         end
       end
 
-      # A starter whose quick check is Yes has a boundary before it: its
-      # decomposition starts with a starter that does not combine with a
-      # character before it.
+      # A starter whose quick check is Yes has a boundary before it.
       FORMS.each do |form, options|
         (decomposable_codes + HANGUL_SYLLABLES.to_a).each do |code|
           next unless @ccc[code].zero? && quick_check(form, code) == :yes
@@ -307,14 +277,12 @@ module Unicode
     def nfc_quick_check(code, seconds)
       return :no if @full_composition_exclusion.include?(code)
 
-      # A character whose decomposition starts with one that combines with a character before it.
       seconds.include?(canonical(code).first) ? :maybe : :yes
     end
 
     def nfkc_quick_check(code, compat_decomposes, seconds)
       return :no if @full_composition_exclusion.include?(code)
       return :no if @compat_mappings.key?(code)
-      # A character whose canonical decomposition has a character with a compatibility decomposition.
       return :no if compat_decomposes && compat(code) != canonical(code)
 
       seconds.include?(compat(code).first) ? :maybe : :yes

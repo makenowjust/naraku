@@ -5,17 +5,8 @@
 A class, defined in `lib/naraku/program.rb`.
 
 A program of the matching, which the compiler makes of a pattern for an
-encoding (`Naraku::Compiler.compile`). Its matchings run on the bytes of a
-string by the virtual machine, which backtracks, or, when the program has
-an NFA, by the Pike VM and the DFA of the NFA. It holds the program of C
-(`Naraku::Internal::Program`, an `ink_program_t`).
-
-A program has a matching state of its own, which runs its matchings. For
-the tests, the state reads a fake clock by default, whose time goes on by
-1 millisecond at each call, and the program has the timeout of 10 seconds
-(`DEFAULT_MATCH_LIMITS`): a matching that does not end (a bug, or a
-pattern whose loop never ends) stops after as many check points, whatever
-the speed.
+encoding. For the tests, the matchings read a fake clock by default, so
+that the timeout does not depend on the speed.
 
 ## Instance methods
 
@@ -25,7 +16,7 @@ the speed.
 dfa?
 ```
 
-Whether the program has a DFA of its NFA (an alphabet for it).
+Whether the program has a DFA of its NFA.
 
 Defined in `lib/naraku/program.rb`.
 
@@ -35,7 +26,7 @@ Defined in `lib/naraku/program.rb`.
 encoding
 ```
 
-The encoding of the program (a [`Naraku::Encoding`](Encoding.md)).
+(No description.)
 
 An attribute, defined in `lib/naraku/program.rb`.
 
@@ -46,8 +37,7 @@ linear_time?
 ```
 
 Whether the compiler has memoized the whole program, or the program does
-not backtrack (`(**no_backtrack)`), as `Naraku::Regexp#linear_time?`
-tells.
+not backtrack.
 
 Defined in `lib/naraku/program.rb`.
 
@@ -57,8 +47,7 @@ Defined in `lib/naraku/program.rb`.
 match_at(string, pos, begin_of_matching) -> [ranges, tried_at] or nil
 ```
 
-The match of the bytes of `string` from the byte `pos` exactly, as
-`search` gives it, or `nil`.
+`search` only from the byte `pos`.
 
 Defined in `lib/naraku/program.rb`.
 
@@ -68,8 +57,7 @@ Defined in `lib/naraku/program.rb`.
 match_limits -> hash
 ```
 
-The limits of the matchings that the program keeps, as a Hash by the
-names of the fields of [`nk_match_limits_t`](../../c/naraku/limits.md#nk_match_limits_t).
+The limits of the matchings that the program keeps.
 
 Defined in `lib/naraku/program.rb`.
 
@@ -79,9 +67,8 @@ Defined in `lib/naraku/program.rb`.
 match_options -> hash
 ```
 
-The options of the matchings that the program keeps, as a Hash by the
-names of the fields of [`nk_match_options_t`](../../c/naraku/match_options.md#nk_match_options_t) (the strategy of the memo
-table by its name, `:auto`, `:keep_all`, `:evict` or `:none`).
+The options of the matchings that the program keeps, with the strategy
+of the memo table by its name.
 
 Defined in `lib/naraku/program.rb`.
 
@@ -91,7 +78,7 @@ Defined in `lib/naraku/program.rb`.
 nfa?
 ```
 
-Whether the program has an NFA, which the Pike VM and the DFA run.
+Whether the program has an NFA.
 
 Defined in `lib/naraku/program.rb`.
 
@@ -101,7 +88,7 @@ Defined in `lib/naraku/program.rb`.
 num_captures
 ```
 
-The number of the capture groups of the program.
+The number of the capture groups.
 
 Defined in `lib/naraku/program.rb`.
 
@@ -111,13 +98,9 @@ Defined in `lib/naraku/program.rb`.
 search(string, start, begin_of_matching) -> [ranges, tried_at] or nil
 ```
 
-Searches the bytes of `string` from the byte `start` to their end: the
-match from the first position that matches, as `[ranges, tried_at]`, or
-`nil`. `ranges` is `[begin, end, begin, end, ...]`, the range of the
-whole match and then of each group (`nil` and `nil` for a group not
-set), in bytes, and `tried_at` the position the matching was tried
-from. `\G` matches at `begin_of_matching`. Raises [`Naraku::Error`](C/Error.md) for an
-error of the matching (e.g., of its limits).
+Searches the bytes of `string` from the byte `start`, with `\G` at
+`begin_of_matching`. `ranges` is the begin and end of the whole match and
+then of each group, `nil` for a group not set.
 
 Defined in `lib/naraku/program.rb`.
 
@@ -127,8 +110,12 @@ Defined in `lib/naraku/program.rb`.
 search_again(string, start, begin_of_matching) -> [ranges, tried_at] or nil
 ```
 
-The same as `search`, on the same string (unchanged) as the last search
-by the program, keeping the records of its memo table.
+`search` on the same string as the last search, keeping the records of
+its memo table.
 
 Defined in `lib/naraku/program.rb`.
+
+## Without a description
+
+- `#encoding`
 

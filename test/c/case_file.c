@@ -153,8 +153,6 @@ bool case_codes(case_call_t* call, const char* token, uint32_t* out, size_t cap,
   return ok;
 }
 
-// The bytes of a token: quoted texts and hexadecimal digits, concatenated
-// (e.g. `'abc'e381'z'`), or `-` for none.
 static bool parse_bytes(const char* token, uint8_t* out, size_t* out_len) {
   size_t n = 0;
   if (strcmp(token, "-") == 0) {
@@ -301,8 +299,7 @@ void case_expect_by_default(case_call_t* call, const char* key, const char* valu
   }
 }
 
-// The canonical form of an expected token for a result of `type`, or NULL if
-// the token cannot be read as one.
+// NULL if the token cannot be read as a result of `type`.
 static char* canonical(const char* token, case_result_type_t type) {
   char buf[32];
   switch (type) {
@@ -358,7 +355,6 @@ static bool same_value(const char* expected, const case_result_t* actual) {
   char* c = canonical(expected, actual->type);
   bool same = c != NULL && strcmp(c, actual->value) == 0;
   if (!same && c != NULL && actual->type == CASE_RESULT_WORD) {
-    // A word compared without case.
     char* a = canonical(actual->value, CASE_RESULT_WORD);
     same = strcmp(c, a) == 0;
     free(a);
@@ -387,7 +383,6 @@ static void free_tokens(token_list_t* list) {
   list->count = 0;
 }
 
-// Splits a line into tokens; returns false for an unterminated quote.
 static bool tokenize(const char* line, token_list_t* out) {
   out->count = 0;
   const char* p = line;
@@ -431,8 +426,6 @@ typedef struct {
   size_t group_count;
 } file_state_t;
 
-// The items of an argument: the items of a list, the numbers of a range, and
-// the items of a group.
 typedef struct {
   char** items;
   size_t count;
@@ -486,7 +479,7 @@ static bool expand_item(const char* item, const file_state_t* state, item_list_t
   }
   const char* dots = strstr(item, "..");
   if (dots != NULL && is_hex(item, (size_t)(dots - item)) && is_hex(dots + 2, strlen(dots + 2))) {
-    // A range of hexadecimal numbers, written with the width of its first end.
+    // Written with the width of its first end.
     int width = (int)(dots - item);
     unsigned long lo = strtoul(item, NULL, 16);
     unsigned long hi = strtoul(dots + 2, NULL, 16);
@@ -505,8 +498,7 @@ static bool expand_item(const char* item, const file_state_t* state, item_list_t
   return true;
 }
 
-// The items of a token: the items separated by the commas out of the quoted
-// texts, each expanded (a quoted text is not expanded).
+// A quoted item is not expanded.
 static bool
 expand_token(const char* token, const file_state_t* state, item_list_t* out, char* error, size_t error_cap) {
   char* copy = xstrdup(token);
@@ -535,7 +527,6 @@ expand_token(const char* token, const file_state_t* state, item_list_t* out, cha
   return ok;
 }
 
-// Whether a token is an option or a named result (`key=value`, the key a word).
 static const char* option_value(const char* token) {
   if (token[0] == '\'') {
     return NULL;
@@ -582,7 +573,6 @@ typedef struct {
   size_t option_count;
   char* option_keys[CASE_MAX_OPTIONS];
   item_list_t option_values[CASE_MAX_OPTIONS];
-  // The expected results: the positional ones and the named ones.
   size_t expected_count;
   const char* expected[CASE_MAX_RESULTS];
   size_t named_count;
@@ -624,7 +614,6 @@ static const case_result_t* find_result(const case_call_t* call, const char* key
 }
 
 static void compare_results(const claim_t* claim, case_call_t* call) {
-  // The positional results.
   size_t positional = 0;
   for (size_t i = 0; i < call->result_count; i++) {
     positional += call->results[i].key == NULL;
@@ -651,7 +640,6 @@ static void compare_results(const claim_t* claim, case_call_t* call) {
     }
     named_same = named_same && same_value(claim->named_values[j], found);
   }
-  // The named results expected by default, unless the file names them.
   char defaults_failed[512] = "";
   for (size_t j = 0; j < call->default_count; j++) {
     bool named = false;
@@ -726,7 +714,6 @@ static void run_call(const claim_t* claim, case_call_t* call) {
   }
 }
 
-// Makes a call for every combination of the items of the arguments and the options.
 static void run_claim(const claim_t* claim) {
   size_t dims = claim->arg_count + claim->option_count;
   for (size_t d = 0; d < dims; d++) {

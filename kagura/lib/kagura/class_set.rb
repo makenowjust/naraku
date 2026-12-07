@@ -1,24 +1,8 @@
 # frozen_string_literal: true
 
 module Kagura
-  # A set of characters and sequences of characters under `(*class_sets)`: a
-  # character class, a property (`\p{...}`, `\P{...}`) or a property of
-  # strings (`\p{RGI_Emoji}`).
-  #
-  # Under `i`, each item is closed by the case folding before the set
-  # operations: an item has every character and every sequence whose case
-  # folding is the case folding of one of its members. The items defined as
-  # ASCII (`\w` under `a`, `[:ascii:]`, ...) are closed as the others. The
-  # sets are then sets of the case foldings (the keys), and the operations
-  # work on the keys. Without `i`, the key of a character or a sequence is
-  # itself.
-  #
-  # The set reads a character, a sequence of two or more characters, or the
-  # empty string (`\q{}`), whose key is in the set. The longer sequences are
-  # tried first (in characters), then a character, then the empty string.
-  #
-  # A complement of a set that may have a sequence of characters, or the
-  # empty string, is an error of the pattern, at the span of the complement.
+  # Under `(*class_sets)`. Under `i`, the operations work on the case foldings
+  # of the items, the items defined as ASCII as the others.
   class ClassSet
     def initialize(node, sets)
       @sets = sets
@@ -31,18 +15,14 @@ module Kagura
       @sequence_keys = sequence_candidates.select { member?(@expr, it, single: false) }.uniq
     end
 
-    # The key of a character or a sequence of characters (`codes`).
     def key(codes)
       @ignore_case ? codes.flat_map { @sets.fold(it, @case_fold, @mode) } : codes
     end
 
-    # Whether the set has the character `code`.
     def single?(code)
       !code.nil? && member?(@expr, key([code]), single: true)
     end
 
-    # The keys of the sequences of two or more characters, and of the empty
-    # string, the set reads.
     attr_reader :sequence_keys
 
     private
@@ -51,17 +31,11 @@ module Kagura
       case node.type
       when :char_class then node.expr
       when :string_prop, :char_prop
-        # The node is read as the item of a class of its type.
         item = node.with(positive?: true)
         node.positive? ? item : complement_of(item, node)
       end
     end
 
-    # The keys of two or more codes that a sequence of characters may have
-    # and the set may have, and the key of the empty string (no codes):
-    # those of the strings written in the class, and, under the full case
-    # folding, those of the characters whose case folding is two or more
-    # codes. A key of one code is of a character.
     def sequence_candidates
       candidates = strings_in(@expr).map { key(it) }
       candidates.concat(@sets.multi_folds(@case_fold, @mode).values) if @ignore_case && !@case_fold.simple?
@@ -82,21 +56,14 @@ module Kagura
       @sets.string_prop_strings(string_prop, @mode)
     end
 
-    # A negated item: `\W`, `[:^alpha:]`, `\P{...}` (also of a property of
-    # strings).
     def negated_item?(expr)
       %i[char_type posix_class char_prop string_prop].include?(expr.type) && !expr.positive?
     end
 
-    # The complement of `child`, written at the span of `written`.
     def complement_of(child, written)
       Naraku::ClassExpr::Complement.new(span_offset: written.span_offset, span_length: written.span_length, child:)
     end
 
-    # A complement of a set that has a sequence of characters (a string
-    # written in it, or, under `i`, a sequence whose case folding is the
-    # case folding of a character of it, as `ss` of `ß`), or the empty
-    # string, is an error of the pattern.
     def check_complements(expr)
       return check_complements(complement_of(expr.with(positive?: true), expr)) if negated_item?(expr)
 
@@ -112,7 +79,6 @@ module Kagura
       end
     end
 
-    # The characters whose key is `k` (none for the empty string).
     def chars_of(k)
       return [] if k.empty?
       return k.size == 1 ? [k[0]] : [] unless @ignore_case
@@ -122,13 +88,8 @@ module Kagura
       chars
     end
 
-    # Whether the key `k` is in the expression. `single` tells whether the
-    # key is of one character of the string, or of a sequence of two or more.
-    # A complement has the characters whose keys are not in its operand; a
-    # complement does not read a sequence.
+    # A complement does not read a sequence.
     def member?(expr, k, single:)
-      # A negated item (`\W`, `[:^alpha:]`, `\P{...}`) is the complement of
-      # the positive one.
       return member?(complement_of(expr.with(positive?: true), expr), k, single:) if negated_item?(expr)
 
       case expr.type

@@ -4,8 +4,7 @@
 
 A module, defined in `lib/naraku/error.rb`.
 
-The codes of the warnings ([`nk_warning_t`](../../c/naraku/error.md#nk_warning_t)) by their names, in
-`Naraku::WarningCode`: the values of `Naraku::Warning#code`.
+The codes of the warnings ([`nk_warning_t`](../../c/naraku/error.md#nk_warning_t)) by their names.
 
 ## Constants
 
@@ -15,8 +14,7 @@ The codes of the warnings ([`nk_warning_t`](../../c/naraku/error.md#nk_warning_t
 C.constants.grep(/\AWARN_/).each { const_set(it.to_s.delete_prefix('WARN_'), C.const_get(it)) }
 ```
 
-Defines the warning code `code` in `module`, by its name without `NK_WARN_`
-(e.g., `Naraku::WarningCode::UNKNOWN_ESCAPE`).
+The warning codes by their names without `NK_WARN_`.
 
 `LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS`,
 `LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS`,

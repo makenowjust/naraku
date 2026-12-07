@@ -1,14 +1,3 @@
-/**
- * Proof of `nk_scheme_info` and `nk_scheme_can_be_non_first_byte`, for every
- * byte and every valid character up to the maximum length:
- *
- * - the lengths are consistent, and the scheme is implemented;
- * - a byte is in the set of the single-byte characters iff it is a valid
- *   character of 1 byte by itself;
- * - every byte after the first byte of a valid character can be a non-first
- *   byte (so a backward search may skip the bytes that cannot be one).
- */
-
 #include "proof_common.h"
 
 void harness(void) {

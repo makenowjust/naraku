@@ -5,29 +5,19 @@ require_relative 'ir'
 
 module Kikyo
   # The C functions of the blocks of `sort_by`, `sort_by!` and
-  # `bsearch_index` for `CEmitter`, and their contexts.
-  #
-  # A block is a static function before the function of its method: of
-  # `sort_by`, it compares two items by their keys (`ink_compiler_compare_t`);
-  # of `bsearch_index`, it tells whether an item satisfies the condition
-  # (`ink_compiler_predicate_t`). The values that it reads of the method (its
-  # locals, and `self`) are the fields of a struct of its own, a variable of
-  # which the call of the runtime passes as the context.
+  # `bsearch_index`. The values that a block reads of its method are passed
+  # in a struct as the context.
   module CBlocks
     include CCode
 
     private
 
-    # The blocks of the function that are C functions of their own.
     def blocks_of(function)
       blocks = []
       IR.walk(function.body) { blocks << it if it.is_a?(IR::Block) }
       blocks
     end
 
-    # The function of a block of `sort_by` (that compares two elements by
-    # their keys) or of `bsearch_index` (the condition on an element), with
-    # the type of its context before it if it has one.
     def block_function(out, function, block)
       start_function(out, function)
       name = @block_names[block]
@@ -61,8 +51,6 @@ module Kikyo
       out.line('}')
     end
 
-    # The fields of the context of the function of `block`: `self` if it
-    # uses it, and the locals that it reads, as `[C type, name]`.
     def context_fields(block)
       fields = block.captures.map { [Types.c_value(it.type), it.c_name] }
       fields.unshift(["#{@method.namespace.c_struct}*", 'self']) if block_uses_self?(block)
@@ -80,8 +68,6 @@ module Kikyo
       found
     end
 
-    # The context of the function of `block` at its call: `NULL`, or the
-    # address of a new variable of the values that it reads.
     def block_context(block)
       fields = context_fields(block)
       return 'NULL' if fields.empty?
@@ -92,7 +78,6 @@ module Kikyo
       "&#{name}"
     end
 
-    # Declares the values of the context of a block function.
     def context_locals(fields, context, name)
       return @out.line("(void)#{context};") if fields.empty?
 
@@ -101,7 +86,6 @@ module Kikyo
       fields.each { |type, field| @out.line("#{type} #{field} = #{captured}->#{field};") }
     end
 
-    # The locals of the block that its body reads.
     def used_params(block)
       used = block.params.map { false }
       IR.walk(block.body) do |ir|
@@ -112,7 +96,6 @@ module Kikyo
       used
     end
 
-    # Declares the parameters of the block from the item at `pointer`.
     def element_params(block, pointer)
       used = used_params(block)
       return @out.line("(void)#{pointer};") if used.none?
@@ -132,8 +115,6 @@ module Kikyo
       end
     end
 
-    # Writes the block with its parameters named `names` (those of the left
-    # or the right item of a comparison).
     def on_side(block, names)
       saved = block.params.map { it&.c_name }
       block.params.each_with_index { |local, i| local.c_name = names[i] if local }
@@ -142,7 +123,6 @@ module Kikyo
       block.params.each_with_index { |local, i| local.c_name = saved[i] if local }
     end
 
-    # Compares the keys of the two items, value by value, until two differ.
     def compare_body(block, left, right)
       sides = %w[left right].to_h { |side| [side, block.params.map { it && temp_name("#{it.c_name}_#{side}") }] }
       on_side(block, sides['left']) { element_params(block, left) }
@@ -158,7 +138,6 @@ module Kikyo
           end
         end
         if Types.reference?(key.type)
-          # Arrays (or Strings) of integers, in their order.
           order = temp_name('order')
           @out.line("int #{order} = #{array_fn(Types.storage(key.type), :compare)}(#{keys[0]}, #{keys[1]});")
           @out.line(i == values.size - 1 ? "return #{order};" : "if (#{order} != 0) {")

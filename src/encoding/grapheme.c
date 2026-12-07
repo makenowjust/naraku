@@ -1,7 +1,7 @@
 #include <naraku/internal/charset.h>
 
-#include <stdint.h>  // for SIZE_MAX
-#include <string.h>  // for memchr
+#include <stdint.h>
+#include <string.h>
 
 #include "generated/grapheme_unicode.h"
 
@@ -9,37 +9,18 @@
 //
 // Grapheme clusters
 //
-// The boundaries are found by an automaton made from the rules of UAX #29 at
-// build time (tools/lib/unicode/grapheme_rules.rb): it reads the class of each
-// character, and a transition tells whether the position before the
-// character is a boundary and gives the state after it. The state is what
-// the rules need of the text before a position (the parity of a run of
-// regional indicators, an emoji before Extend* ZWJ, an Indic linker before
-// InCB Extend characters), so a scan forward needs no other memory.
-//
-// A unit of the text is a step of the scheme (a character, or an invalid unit
-// of `nk_scheme_next`), read as one or more characters of the automaton:
-//
-// - Unicode codes: the character, or for an invalid unit the class
-//   GRAPHEME_CLASS_ISOLATED (a control: a boundary before and after it).
-// - The compat mode of the other encodings: CR, LF, or the isolated class (a
-//   cluster is CR LF or one character).
-// - The consistent mode of the other encodings: the characters of Unicode of
-//   the code (several for a code mapped to a sequence), or the isolated class
-//   for a code without one. The boundaries between the characters of a code
-//   are dropped: the position before a unit takes the decision for its first
-//   character, and the state after it is the state after its last character.
+// An automaton made from the rules of UAX #29: a transition from the class of
+// a character tells whether the position before it is a boundary and gives
+// the state after it. The boundaries inside a code mapped to a sequence are
+// dropped.
 //
 // ============================================================================
 
 typedef enum {
-  /** The extended grapheme clusters of the Unicode codes. */
   READ_UNICODE = 0,
-  /** CR LF, or one character (the compat mode of the other encodings). */
+  /** CR LF or one character, for the compat mode of the other encodings. */
   READ_CR_LF = 1,
-  /** The Unicode charset limited to `max_code` (the codes above it have no character). */
   READ_LIMITED = 2,
-  /** The characters of Unicode of a mapped charset. */
   READ_MAPPED = 3,
 } read_kind_t;
 
@@ -52,7 +33,7 @@ typedef struct {
 static reader_t reader_of(const nk_encoding_t* enc, nk_charset_mode_t m) {
   reader_t r = {enc->scheme, READ_CR_LF, NULL};
   // The consistent charset of an encoding of Unicode codes may map some codes
-  // to other characters (the emoji of the carriers' UTF-8).
+  // to other characters.
   if (m == NK_CHARSET_CONSISTENT && enc->consistent_charset->kind == INK_CHARSET_KIND_MAPPED) {
     r.cs = enc->consistent_charset;
     r.kind = READ_MAPPED;
@@ -65,11 +46,9 @@ static reader_t reader_of(const nk_encoding_t* enc, nk_charset_mode_t m) {
   return r;
 }
 
-// The class of a character of Unicode.
 static inline unsigned unicode_class(uint32_t u) {
   if (u < 0x80) {
-    // The table has the same classes (rakelib/generators/unicode_tables.rb checks
-    // them).
+    // The table has the same classes.
     if (u >= 0x20 && u != 0x7F) {
       return GRAPHEME_CLASS_OTHER;
     }
@@ -78,8 +57,7 @@ static inline unsigned unicode_class(uint32_t u) {
   return u <= 0x10FFFF ? grapheme_class(u) : GRAPHEME_CLASS_ISOLATED;
 }
 
-// A unit of the text read as characters: its class (`count` 1), or the
-// characters of a code mapped to a sequence (`count` more than 1, `chars`).
+// `chars` is the characters of a code mapped to a sequence.
 typedef struct {
   size_t len;
   unsigned cls;
@@ -128,8 +106,8 @@ NARAKU_INLINE unit_t read_unit(read_kind_t kind, nk_scheme_t s, const ink_charse
   return u;
 }
 
-// The transition of a unit from `state`: the decision for the position before
-// it (bit 7) and the state after it (the bits below).
+// Bit 7 is the decision for the position before the unit, and the bits below
+// are the state after it.
 static inline unsigned unit_transition(const unit_t* u, unsigned state) {
   unsigned t = GRAPHEME_TRANSITIONS[state][u->cls];
   for (unsigned i = 1; i < u->count; i++) {
@@ -138,13 +116,10 @@ static inline unsigned unit_transition(const unit_t* u, unsigned state) {
   return t;
 }
 
-// The class of the last character of a unit.
 static inline unsigned unit_last_class(const unit_t* u) {
   return u->count > 1 ? unicode_class(u->chars[u->count - 1]) : u->cls;
 }
 
-// Returns the boundary after the cluster at `pos` (less than `n`), a
-// boundary whose state is `*state`, and sets `*state` to the state there.
 NARAKU_INLINE size_t cluster_end_of(
   read_kind_t kind,
   nk_scheme_t s,
@@ -154,7 +129,6 @@ NARAKU_INLINE size_t cluster_end_of(
   size_t n,
   size_t pos
 ) {
-  // The position before the first unit is a boundary.
   unit_t u = read_unit(kind, s, cs, p + pos, n - pos);
   unsigned st = unit_transition(&u, *state) & 0x7F;
   pos += u.len;
@@ -174,7 +148,7 @@ NARAKU_INLINE size_t cluster_end_of(
 static size_t cluster_end(const reader_t* r, unsigned* state, const uint8_t* p, size_t n, size_t pos) {
   switch (r->kind) {
     case READ_UNICODE:
-      // The common schemes with the scheme as a constant, for the inline decoder.
+      // The scheme as a constant, for the inline decoder.
       switch (r->scheme) {
         case NK_SCHEME_UTF_8:
           return cluster_end_of(READ_UNICODE, NK_SCHEME_UTF_8, NULL, state, p, n, pos);
@@ -195,18 +169,9 @@ static size_t cluster_end(const reader_t* r, unsigned* state, const uint8_t* p, 
   return n;
 }
 
-// ----------------------------------------------------------------------------
-// Going back to a boundary that does not depend on the text before it
-// ----------------------------------------------------------------------------
-
 // Returns a position at or before `from` where a unit of the scan forward from
-// the start of the text begins. `nk_scheme_char_head` finds one in the schemes
-// whose units are at most two bytes or self-synchronizing (a first byte and
-// what follows it are read as the scan forward reads them). In the schemes of
-// longer units, it follows what a first byte declares, which may differ from
-// the units of the scan forward in broken bytes (in GB18030, "81 38 BC 94" is
-// an invalid unit of one byte, then "38", then "BC 94"): a byte that cannot be
-// a byte other than the first byte of a unit begins a unit there.
+// the start of the text begins: in broken bytes, `nk_scheme_char_head` may
+// differ from it.
 static size_t unit_head_at_or_before(nk_scheme_t s, const uint8_t* p, size_t n, size_t from) {
   switch (s) {
     case NK_SCHEME_CESU_8:
@@ -223,26 +188,11 @@ static size_t unit_head_at_or_before(nk_scheme_t s, const uint8_t* p, size_t n, 
   }
 }
 
-// Returns a boundary at or before `pos` (less than `n`) that does not depend
-// on the text before it, and sets `*out_state` to the state there.
-//
-// The start of the text is one. Another position is one when the character
-// before it has a class with a state of its own (GRAPHEME_SYNC_STATES: the
-// state after it is the same after any text), and the transition from that
-// state to the character after the position is a boundary. The generator
-// finds these classes from the rules of UAX #29: the rules that look further
-// back than one character (GB9c, GB11, GB12 and GB13) look back only over the
-// classes of their runs (InCB Extend after a linker; Extend and ZWJ; Regional
-// Indicator), so a character of any other class cuts them, and the state
-// after it is decided by its class alone. E.g. after an Other the state is
-// the state at the start of the text, and the position after it is a boundary
-// unless the next character extends it (GB9, GB9a). The scan forward from
-// such a position, with its state, finds the same boundaries as a scan from
-// the start of the text.
-//
-// The search goes back by windows of doubling sizes (the boundary may be far
-// back: a run of regional indicators has none), each read forward from the
-// head of a unit (`unit_head_at_or_before`).
+// Returns a boundary at or before `pos` after a character whose class alone
+// decides the state after it. The rules that look further back (GB9c, GB11,
+// GB12 and GB13) look only over the classes of their runs, which such a
+// character cuts. The window doubles, as a run of regional indicators has no
+// such boundary.
 static size_t
 back_to_independent_boundary(const reader_t* r, const uint8_t* p, size_t n, size_t pos, unsigned* out_state) {
   size_t window = 64;
@@ -254,8 +204,7 @@ back_to_independent_boundary(const reader_t* r, const uint8_t* p, size_t n, size
     if (q == 0) {
       found = 0;
     }
-    // The state after the unit before `q` when it has a class with a state
-    // of its own (0xFF otherwise, and before the first unit read).
+    // 0xFF when the unit before `q` has no state of its own.
     unsigned before = 0xFF;
     while (q <= pos && q < n) {
       unit_t u = read_unit(r->kind, r->scheme, r->cs, p + q, n - q);
@@ -274,10 +223,6 @@ back_to_independent_boundary(const reader_t* r, const uint8_t* p, size_t n, size
   }
 }
 
-// ----------------------------------------------------------------------------
-// The public functions
-// ----------------------------------------------------------------------------
-
 size_t nk_encoding_grapheme_next(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
@@ -288,8 +233,8 @@ size_t nk_encoding_grapheme_next(
   if (n == 0) {
     return 0;
   }
-  // The clusters that the scheme decides (the same function as
-  // nk_encoding_grapheme_next_inline, so that the two agree).
+  // The same function as nk_encoding_grapheme_next_inline, so that the two
+  // agree.
   size_t simple = nk_encoding_grapheme_next_simple(enc, m, state, p, n);
   if (simple != 0) {
     return simple;
@@ -306,8 +251,7 @@ size_t nk_encoding_grapheme_next(
 size_t nk_encoding_grapheme_count(const nk_encoding_t* enc, nk_charset_mode_t m, const uint8_t* p, size_t n) {
   reader_t r = reader_of(enc, m);
   if (r.kind == READ_CR_LF) {
-    // CR LF or one unit: the units less the pairs CR LF (the bytes 0x0D and
-    // 0x0A are CR and LF in these schemes, all ASCII-compatible).
+    // The units less the pairs CR LF. These schemes are all ASCII-compatible.
     size_t count = nk_scheme_count(r.scheme, p, n);
     const uint8_t* end = p + n;
     for (const uint8_t* q = p; q < end && (q = memchr(q, 0x0D, (size_t)(end - q))) != NULL;) {
@@ -334,13 +278,11 @@ void nk_grapheme_cache_init(nk_grapheme_cache_t* cache, uint64_t* bits, size_t b
   cache->state.value = 0;
 }
 
-// The number of the positions the storage of `cache` records.
 static inline size_t cache_limit(const nk_grapheme_cache_t* cache) {
   return cache->bits_cap * 64;
 }
 
-// Records the boundary `b` (after `scanned_to`) in `cache`, clearing the words
-// of the storage up to it (the storage is cleared as the scan reaches it).
+// The storage is cleared as the scan reaches it.
 static void cache_record(nk_grapheme_cache_t* cache, size_t b) {
   size_t i = b - cache->origin;
   if (i >= cache_limit(cache)) {
@@ -353,8 +295,7 @@ static void cache_record(nk_grapheme_cache_t* cache, size_t b) {
   cache->bits[i / 64] |= (uint64_t)1 << (i % 64);
 }
 
-// Starts `cache` at the first question, about `pos` (less than `n`): it goes
-// back once to a boundary that does not depend on the text before it.
+// The cache goes back only once, at the first question.
 static void cache_start(nk_grapheme_cache_t* cache, const reader_t* r, const uint8_t* p, size_t n, size_t pos) {
   if (cache->origin != SIZE_MAX) {
     return;
@@ -368,9 +309,8 @@ static void cache_start(nk_grapheme_cache_t* cache, const reader_t* r, const uin
   }
 }
 
-// Scans `cache` forward until `scanned_to` is at least `target` (or the end
-// of the text). Returns the boundary before `scanned_to` found by this call,
-// or SIZE_MAX if the scan did not move.
+// Returns the boundary before `scanned_to` found by this call, or SIZE_MAX if
+// the scan did not move.
 static size_t cache_scan(nk_grapheme_cache_t* cache, const reader_t* r, const uint8_t* p, size_t n, size_t target) {
   size_t previous = SIZE_MAX;
   unsigned st = cache->state.value;
@@ -384,8 +324,6 @@ static size_t cache_scan(nk_grapheme_cache_t* cache, const reader_t* r, const ui
   return previous;
 }
 
-// Whether the storage of `cache` has the position `pos` (recorded: from
-// `origin` to `scanned_to`).
 static inline bool cache_covers(const nk_grapheme_cache_t* cache, size_t pos) {
   return cache->origin != SIZE_MAX && pos >= cache->origin && pos <= cache->scanned_to &&
          pos - cache->origin < cache_limit(cache);
@@ -444,10 +382,8 @@ size_t nk_encoding_grapheme_next_boundary(
     cache_start(cache, &r, p, n, pos);
     if (pos >= cache->origin) {
       if (cache_scan(cache, &r, p, n, pos + 1) != SIZE_MAX) {
-        // The scan passed `pos` in this call: the boundary after it is the last one.
         return cache->scanned_to;
       }
-      // The first boundary after `pos` is at most `scanned_to`.
       for (size_t q = pos + 1; cache_covers(cache, q); q++) {
         if (q == cache->scanned_to || cache_bit(cache, q)) {
           return q;
@@ -483,7 +419,6 @@ size_t nk_encoding_grapheme_prev_boundary(
     if (pos > cache->origin) {
       size_t previous = cache_scan(cache, &r, p, n, pos);
       if (previous != SIZE_MAX) {
-        // The scan reached `pos` in this call: the boundary before it was the one before the last.
         return previous;
       }
       for (size_t q = pos - 1; cache_covers(cache, q); q--) {

@@ -3,9 +3,6 @@
 require 'minitest/autorun'
 require_relative '../lib/kikyo'
 
-# The tests of the objects that the translated functions may give out
-# (kikyo/lib/kikyo/escapes.rb): which locals escape, and the arena of each
-# place that allocates.
 class EscapesTest < Minitest::Test
   PATH = 'lib/naraku/compiler/sample.rb'
   IR = Kikyo::IR
@@ -53,8 +50,6 @@ class EscapesTest < Minitest::Test
     assert_equal %w[arena scratch arena], arenas(escapes, IR::ArrayLiteral, IR::Push)
   end
 
-  # The summary of `put` tells that it puts its second argument in its
-  # first.
   def test_an_array_that_a_callee_puts_in_a_parameter_is_in_arena
     analyses = analyze(<<~RUBY)
       #: (Array[Array[u32]] a, Array[u32] x) -> void
@@ -73,8 +68,6 @@ class EscapesTest < Minitest::Test
     assert_equal %w[arena arena], arenas(escapes, IR::ArrayLiteral, IR::Call)
   end
 
-  # The result of `make` is new, and `f` only reads it: `make` allocates it
-  # in the scratch of `f`.
   def test_a_new_result_that_the_caller_only_reads_is_in_scratch
     analyses = analyze(<<~RUBY)
       #: (u32 n) -> Array[u32]
@@ -87,8 +80,6 @@ class EscapesTest < Minitest::Test
     assert_equal %w[scratch], arenas(analyses[:f], IR::Call)
   end
 
-  # `pick` gives its parameter or a new array: the caller passes its scratch
-  # for the new one, as it does not keep it.
   def test_a_result_of_a_parameter_or_a_new_array
     analyses = analyze(<<~RUBY)
       #: (Array[u32] a, bool c) -> Array[u32]
@@ -104,8 +95,6 @@ class EscapesTest < Minitest::Test
     assert_equal %w[arena], arenas(analyses[:g], IR::Call)
   end
 
-  # A local has the classes of its value from its assignment to the next
-  # one: the first array is not the parameter that the local has after it.
   def test_a_local_assigned_again
     escapes = analyze(<<~RUBY)[:f]
       #: (Array[Array[u32]] a, Array[u32] b) -> usize
@@ -120,8 +109,6 @@ class EscapesTest < Minitest::Test
     assert_equal %w[scratch], arenas(escapes, IR::ArrayLiteral)
   end
 
-  # An array kept in a local in one turn of a loop and put in the result in
-  # the next.
   def test_a_local_carried_around_a_loop
     escapes = analyze(<<~RUBY)[:f]
       #: (usize n) -> Array[Array[u32]]
@@ -166,13 +153,9 @@ class EscapesTest < Minitest::Test
       end
     DECL
     assert_equal %w[arena arena], arenas(analyses[:add], IR::ArrayLiteral, IR::Push)
-    # The instance and what it has are of `f` (`size` does not allocate).
     assert_equal %w[scratch scratch arena], arenas(analyses[:f], IR::NewInstance, IR::Call)
   end
 
-  # The arrays in the result of a function of the C API are new, as the
-  # result is: those that the caller keeps are in its `arena`, though the
-  # result is not.
   def test_the_arrays_in_a_result_of_the_c_api
     analyses = analyze(<<~RUBY)
       #: (C::Encoding enc, C::EncodingCache cache, C::string_prop_t prop) -> Array[Array[u32]]
@@ -190,9 +173,6 @@ class EscapesTest < Minitest::Test
     assert_equal %w[scratch], arenas(analyses[:count], IR::Call)
   end
 
-  # The C: a function marks its scratch at its entry and releases it at each
-  # return, of its value or of an error; one without objects in its scratch
-  # has neither.
   def test_the_c_of_the_scratch
     c = emit(<<~RUBY)
       #: (Array[u32] a) -> Array[u32]
@@ -238,7 +218,6 @@ class EscapesTest < Minitest::Test
     Kikyo::CEmitter.new(program, functions, header: 'naraku/internal/compiler.h').source(PATH)
   end
 
-  # The analyses of the methods of `body`, by their names.
   def analyze(body, declarations: '')
     program, functions = Kikyo.translate([PATH], sources: { PATH => source(body, declarations) })
     analyses = Kikyo::Escapes.of(functions)
@@ -249,8 +228,6 @@ class EscapesTest < Minitest::Test
 
   def local(escapes, name) = @functions[escapes].locals.find { it.name == name }
 
-  # The arenas of the places of the classes `classes` in the function of
-  # `escapes`, in the order of the body.
   def arenas(escapes, *classes)
     places = []
     IR.walk(@functions[escapes].body) { |ir| places << ir if classes.any? { ir.is_a?(it) } }

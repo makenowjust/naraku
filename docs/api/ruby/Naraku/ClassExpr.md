@@ -4,17 +4,9 @@
 
 A module, defined in `lib/naraku/node.rb`.
 
-An expression of a character class ([`nk_class_expr_t`](../../c/naraku/syntax.md#nk_class_expr_t)), as the `expr` of a
-[`Naraku::Node::CharClass`](Node/CharClass.md): an object of the class of its type (e.g., a
-[`Naraku::ClassExpr::Range`](ClassExpr/Range.md) for `a-z`), which has the fields of the
-expression of the type. The leaves are the items, and the inner ones the
-operations. The classes include this module.
-
-The items written in a row bind tighter than the operators (`[a-z--aeiou]`
-is the difference of `a-z` and the union of `a`, `e`, `i`, `o` and `u`),
-and a chain of one operator is one expression. A nested class is the
-expression of its contents, whose span is widened to the brackets; a
-negated one is a [`Naraku::ClassExpr::Complement`](ClassExpr/Complement.md).
+An expression of a character class ([`nk_class_expr_t`](../../c/naraku/syntax.md#nk_class_expr_t)), an object of the
+class of its type. A nested class is the expression of its contents, with
+the span of the brackets. The offsets and the lengths are in bytes.
 
 ## Modules and classes
 
@@ -39,8 +31,7 @@ negated one is a [`Naraku::ClassExpr::Complement`](ClassExpr/Complement.md).
 child_exprs
 ```
 
-The expressions in the expression, in their order, as an Array of
-`Naraku::ClassExpr`: `children`, or `child`; none for a leaf.
+The expressions in the expression, as an Array of `Naraku::ClassExpr`.
 
 Defined in `lib/naraku/node.rb`.
 
@@ -50,10 +41,7 @@ Defined in `lib/naraku/node.rb`.
 type
 ```
 
-The type of the expression ([`nk_class_expr_type_t`](../../c/naraku/syntax.md#nk_class_expr_type_t)), as a Symbol:
-`:code`, `:range`, `:char_type`, `:posix_class`, `:char_prop`,
-`:char_name`, `:string`, `:union`, `:intersection`, `:difference`,
-`:symmetric_difference` or `:complement`.
+The type of the expression ([`nk_class_expr_type_t`](../../c/naraku/syntax.md#nk_class_expr_type_t)), as a Symbol.
 
 Defined in `lib/naraku/node.rb`.
 

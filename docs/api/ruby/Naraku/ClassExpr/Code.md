@@ -4,8 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A character by its code ([`NK_CLASS_EXPR_CODE`](../../../c/naraku/syntax.md#nk_class_expr_type_t); e.g., `a`, `\x61`,
-`\u{E9}`).
+A character by its code ([`NK_CLASS_EXPR_CODE`](../../../c/naraku/syntax.md#nk_class_expr_type_t)).
 
 ## Instance methods
 
@@ -15,7 +14,7 @@ A character by its code ([`NK_CLASS_EXPR_CODE`](../../../c/naraku/syntax.md#nk_c
 code
 ```
 
-The code of the character.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -25,7 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_length
 ```
 
-The length of the expression in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -35,7 +34,13 @@ A member, defined in `lib/naraku/node.rb`.
 span_offset
 ```
 
-The offset of the expression in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
+
+## Without a description
+
+- `#code`
+- `#span_length`
+- `#span_offset`
 

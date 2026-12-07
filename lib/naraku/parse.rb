@@ -2,39 +2,22 @@
 
 module Naraku
   # The groups of a name of a pattern, or a group of a pattern without a named
-  # group (`nk_capture_entry_t`), an item of
-  # `Naraku::ParseResult#capture_entries`.
+  # group (`nk_capture_entry_t`).
   CaptureEntry = Data.define(:name, :name_offset, :name_length, :capture_nums)
 
   class CaptureEntry
     ##
     # :attr_reader: name
     #
-    # The name of the groups, a String in the encoding of the pattern (`nil`
-    # in a pattern without a named group).
+    # `nil` in a pattern without a named group.
 
     ##
     # :attr_reader: name_offset
     #
-    # The offset of the name in the pattern, as written in the first group of
-    # the name, in bytes (`nil` in a pattern without a named group).
-
-    ##
-    # :attr_reader: name_length
-    #
-    # The length of the name in the pattern, as written in the first group of
-    # the name, in bytes (`nil` in a pattern without a named group).
-
-    ##
-    # :attr_reader: capture_nums
-    #
-    # The numbers of the groups of the name, as an Array (the number of the
-    # group, in a pattern without a named group).
+    # The offset of the name in the first group of the name, in bytes.
   end
 
-  # What `Naraku.parse` reads of a pattern: its tree, its warnings, the
-  # information of its captures, and the execution settings and the limits
-  # that it writes at its head.
+  # What `Naraku.parse` reads of a pattern.
   ParseResult = Data.define(:tree, :warnings, :num_capture_groups, :has_named_captures?, :capture_entries, :capture_names_map,
                             :execution_settings, :limits)
 
@@ -42,113 +25,60 @@ module Naraku
     ##
     # :attr_reader: tree
     #
-    # The tree of the pattern, a `Naraku::Node`, with the names and the
-    # references in it resolved (`nil` without a tree).
-
-    ##
-    # :attr_reader: warnings
-    #
-    # The warnings of the pattern, in the order they are found, as an Array of
-    # `Naraku::Warning` (`nk_parser_warnings`).
+    # With the names and the references resolved, or `nil`.
 
     ##
     # :attr_reader: num_capture_groups
     #
-    # The number of the capturing groups of the pattern: with a named group,
-    # the groups without a name do not capture, and are not counted.
-
-    ##
-    # :attr_reader: has_named_captures?
-    #
-    # Whether the pattern has a named group (`has_named_captures` of
-    # `nk_parser_t`): `true` or `false`.
+    # With a named group, the groups without a name do not capture, and are not
+    # counted.
 
     ##
     # :attr_reader: capture_entries
     #
-    # The groups of each name of the pattern, as an Array of
-    # `Naraku::CaptureEntry`; in a pattern without a named group, each group,
-    # without a name.
+    # The groups of each name; in a pattern without a named group, each group.
 
     ##
     # :attr_reader: capture_names_map
     #
-    # The index in `capture_entries` of each name, as a Hash by the names
-    # (Strings in the encoding of the pattern).
+    # The index in `capture_entries` of each name.
 
     ##
     # :attr_reader: execution_settings
     #
-    # The execution settings written at the head of the pattern
-    # (`nk_parser_execution_settings`): a Hash of the written ones only, by
-    # the names of their fields, with `true` for a setting without a value,
-    # and the name of the value of `memo_table` (e.g., `{max_parse_depth: 10,
-    # match_timeout_ns: 500_000_000, no_backtrack: true, memo_table: :evict}`).
+    # By their names, with `true` for a setting without a value.
 
     ##
     # :attr_reader: limits
     #
-    # The limits of reading the pattern that the parser keeps, a
-    # `Naraku::PatternLimits`: the given ones (`limits:`), each lowered by the
-    # one written at the head of the pattern. The limit of compiling,
-    # `max_nfa_size`, is kept for the compiler.
+    # The given limits, each lowered by the one written at the head of the
+    # pattern.
 
-    # The root of the tree of the pattern as the parser of C has it (a
-    # `Naraku::C::Node`, `nil` without a tree), which `Naraku.parse` keeps
-    # for the compiler in C (`Naraku::Compiler`): the parser of C lives as
-    # long as it.
+    # The root of the tree of the parser of C, which lives as long as it.
     attr_reader :c_root # :nodoc:
 
-    # The result of the members, and the root of the tree of C `c_root`
-    # (for `Naraku.parse`).
     def initialize(c_root: nil, **) # :nodoc:
       @c_root = c_root
       super(**)
     end
   end
 
-  # What `Naraku.parse_light` reads of a pattern: its warnings, and the
-  # information of its captures. The light parser makes no tree, and gives no
-  # execution settings and no limits.
+  # What `Naraku.parse_light` reads of a pattern.
   LightParseResult = Data.define(:warnings, :num_capture_groups, :has_named_captures?, :capture_entries, :capture_names_map)
 
   class LightParseResult
     ##
-    # :attr_reader: warnings
-    #
-    # The warnings of the pattern, in the order they are found, as an Array of
-    # `Naraku::Warning`.
-
-    ##
-    # :attr_reader: num_capture_groups
-    #
-    # The number of the capturing groups of the pattern, as
-    # `Naraku::ParseResult#num_capture_groups`.
-
-    ##
-    # :attr_reader: has_named_captures?
-    #
-    # Whether the pattern has a named group (`has_named_captures` of
-    # `nk_prism_regexp_result_t`): `true` or `false`.
-
-    ##
     # :attr_reader: capture_entries
     #
-    # The groups of each name of the pattern, as an Array of
-    # `Naraku::CaptureEntry` (empty without a named group).
+    # Empty without a named group.
 
     ##
     # :attr_reader: capture_names_map
     #
-    # The index in `capture_entries` of each name, as a Hash by the names
-    # (Strings in the encoding of the pattern).
+    # The index in `capture_entries` of each name.
   end
 
-  # What `Naraku.parse` and `Naraku.parse_light` share: the options as the C
-  # API takes them, and the results of the C API as the objects of the API.
   module Parsing # :nodoc:
-    # The options of parsing with their defaults: the fields of an
-    # `nk_parser_options_t`, but `stack_base`.
     OPTIONS = {
       extended_mode: false, ignore_case: false, dot_allows_newline: false, char_type_is_ascii_only: true,
       posix_char_class_is_ascii_only: false, class_sets: false, string_escapes: false, unicode_consistent: false,
@@ -156,19 +86,10 @@ module Naraku
       possessive_intervals: false, case_fold: CaseFold::DEFAULT, limits: PatternLimits::DEFAULT
     }.freeze
 
-    # The names of the values of an enumeration of the C API by the values:
-    # of each constant of `Naraku::C` whose name begins with `prefix`, the
-    # rest of its name in lower case (e.g., `:greedy` for
-    # `QUANTIFIER_TYPE_GREEDY`).
     def self.names_of(prefix)
       C.constants.grep(/\A#{prefix}/).to_h { [C.const_get(it), it.to_s.delete_prefix(prefix).downcase.to_sym] }.freeze
     end
 
-    # The classes of `namespace` of the values of an enumeration of the C API
-    # by the values: of each constant of `Naraku::C` whose name begins with
-    # `prefix`, the class of the rest of its name (e.g.,
-    # `Naraku::Node::CharClass` for `NODE_TYPE_CHAR_CLASS`). A value without
-    # its class is a `NameError`.
     def self.classes_of(prefix, namespace)
       C.constants.grep(/\A#{prefix}/).to_h do |name|
         [C.const_get(name), namespace.const_get(name.to_s.delete_prefix(prefix).split('_').map(&:capitalize).join, false)]
@@ -181,26 +102,19 @@ module Naraku
     CALL_TARGET_KINDS = names_of('CALL_TARGET_KIND_')
     MEMO_TABLE_STRATEGIES = names_of('MEMO_TABLE_STRATEGY_')
 
-    # The fields of a node and of an expression of a class whose values are
-    # of an enumeration, with the names of the values (`target_kind` is of an
-    # enumeration by the node).
+    # `target_kind` is of an enumeration by the node.
     ENUMERATIONS = {
       char_type: names_of('CHAR_TYPE_'), posix_class: names_of('POSIX_CHAR_CLASS_'),
       assertion_type: names_of('ASSERTION_TYPE_'), quantifier_type: names_of('QUANTIFIER_TYPE_'),
       charset_mode: { C::CHARSET_COMPAT => :compat, C::CHARSET_CONSISTENT => :consistent }.freeze
     }.freeze
 
-    # The fields of the ends of a range of a class, each a code or a name:
-    # the C API gives the ones of either.
+    # The C API gives the fields of either a code or a name of each end.
     RANGE_ENDS = {
       begin_code: nil, begin_name: nil, begin_name_offset: nil, begin_name_length: nil,
       end_code: nil, end_name: nil, end_name_offset: nil, end_name_length: nil
     }.freeze
 
-    # The execution settings (`nk_execution_setting_t`), in the order of
-    # `Naraku::ParseResult#execution_settings`: the bit of each in `written`,
-    # its name, and the field of an `nk_execution_settings_t` that has its
-    # value (`nil` for a setting without a value).
     EXECUTION_SETTINGS = [
       [C::EXECUTION_SETTING_MAX_INTERVAL_BOUND, :max_interval_bound, :pattern_limits],
       [C::EXECUTION_SETTING_MAX_PARSE_DEPTH, :max_parse_depth, :pattern_limits],
@@ -216,9 +130,6 @@ module Naraku
       [C::EXECUTION_SETTING_MEMO_TABLE, :memo_table, :match_options],
     ].freeze
 
-    # The options of parsing as an `nk_parser_options_t` of `Naraku::C`: the
-    # given ones over the defaults. Raises `TypeError` for an encoding that is
-    # not one, and `ArgumentError` for an option that is not one.
     def self.options(enc, options)
       raise TypeError, "not a Naraku::Encoding: #{enc.inspect}" unless enc.is_a?(Encoding)
 
@@ -229,12 +140,8 @@ module Naraku
       options.merge(case_fold: options[:case_fold].to_ext, limits: options[:limits].to_ext, stack_base: 0)
     end
 
-    # The warnings of `nk_parser_warning_t`s.
     def self.warnings(warnings) = warnings.map { Warning.new(code: it[:warning], **it.except(:warning)) }
 
-    # The execution settings of an `nk_execution_settings_t`, as
-    # `Naraku::ParseResult#execution_settings` has them: the written ones
-    # only, by their names.
     def self.execution_settings(settings)
       written = settings[:written]
       EXECUTION_SETTINGS.each_with_object({}) do |(bit, name, field), result|
@@ -248,8 +155,6 @@ module Naraku
       end
     end
 
-    # The place of the error of a parser, as its offset and its length
-    # (`error_bytes` and `error_bytes_end` of its fields).
     def self.error_place(fields)
       error_bytes = fields[:error_bytes]
       return [0, 0] unless error_bytes && error_bytes >= 0
@@ -258,12 +163,8 @@ module Naraku
       [error_bytes, error_bytes_end && error_bytes_end >= error_bytes ? error_bytes_end - error_bytes : 0]
     end
 
-    # The objects of the Hashes of the tree of `root`, by the Hashes:
-    # `children` gives the Hashes in a Hash, and the block makes the object
-    # of a Hash from the objects of the Hashes in it. The Hashes are walked
-    # without recursion, as a tree may be deep.
+    # The Hashes are walked without recursion, as a tree may be deep.
     def self.objects_of(root, children)
-      # A Hash is before the Hashes in it.
       hashes = [root]
       index = 0
       while index < hashes.size
@@ -275,10 +176,6 @@ module Naraku
       objects
     end
 
-    # The tree of `Naraku::C.node_t` as a `Naraku::Node`: the values of the
-    # enumerations by their names, and the case foldings as
-    # `Naraku::CaseFold`s. A field that the class of a node does not have,
-    # and one that it has alone, is an `ArgumentError`.
     def self.tree(root)
       children = ->(node) { [node[:child], node[:yes_child], node[:no_child], *node[:children]].compact }
       nodes = objects_of(root, children) do |node, objects|
@@ -289,8 +186,6 @@ module Naraku
         end
         fields[:case_fold] = CaseFold.from_ext(fields[:case_fold]) if fields.key?(:case_fold)
         fields[:expr] = class_expr(fields[:expr]) if fields.key?(:expr)
-        # The numbers of the groups that a reference is resolved to, which
-        # the C API gave without an error.
         raise Error.from_code(C::ERR_INTERNAL_ERROR) if fields.key?(:resolved_capture_nums) && fields[:resolved_capture_nums].nil?
 
         klass.new(**fields)
@@ -298,8 +193,6 @@ module Naraku
       nodes.fetch(root)
     end
 
-    # The expression of a class of `Naraku::C.node_t` as a
-    # `Naraku::ClassExpr`.
     def self.class_expr(root)
       children = ->(expr) { [expr[:child], *expr[:children]].compact }
       exprs = objects_of(root, children) do |expr, objects|
@@ -310,9 +203,6 @@ module Naraku
       exprs.fetch(root)
     end
 
-    # The fields of a node or of an expression of a class, with the objects
-    # of the Hashes in it (`objects`), and the values of the enumerations by
-    # their names: by the names of the members of the classes (`Members`).
     def self.fields_of(fields, objects)
       %i[child yes_child no_child].each { fields[it] &&= objects.fetch(fields[it]) }
       fields[:children] = fields[:children].map { objects.fetch(it) }.freeze if fields.key?(:children)
@@ -332,63 +222,20 @@ module Naraku
   #         character_names: false, possessive_intervals: false,
   #         limits: Naraku::PatternLimits::DEFAULT) -> parse_result
   #
-  # Parses the pattern `pattern` (a String) in the encoding `enc` (a
-  # `Naraku::Encoding`) with the options of parsing, and resolves the names
-  # and the references in it (`nk_parser_init` with an `nk_parser_options_t`,
-  # `nk_parser_parse` and `nk_parser_postprocess`): a `Naraku::ParseResult`,
-  # with the tree, the warnings, the information of the captures, and the
-  # execution settings and the limits written at the head of the pattern.
-  # The parser reads the bytes of `pattern`, by `enc`; the strings that
-  # it makes (e.g., the names in the tree) have the encoding of `pattern`.
+  # Parses the pattern `pattern` in the encoding `enc`, and resolves the names
+  # and the references in it. The options set the fields of
+  # `nk_parser_options_t` of the same names; the switches among them act as if
+  # the pattern began with them.
   #
-  # Raises `Naraku::ParseError` on an error of parsing or of resolving, with
-  # the warnings, the execution settings and the limits read up to it;
-  # `Naraku::Error` on an error of `nk_parser_init`; and `ArgumentError` for
-  # an option that is not one of these.
-  #
-  # The options set the fields of `nk_parser_options_t` of the same names.
-  # The flags of the pattern, which the options of a group change in the
-  # group:
-  #
-  # - `extended_mode` (`false`): the extended mode, as `x`.
-  # - `ignore_case` (`false`): ignoring the case, as `i`.
-  # - `dot_allows_newline` (`false`): `.` matches a newline too, as `m`.
-  # - `char_type_is_ascii_only` (`true`): `\w`, `\d`, `\s` and `\h` (and
-  #   `\W`, `\D`, `\S` and `\H`) are of ASCII only, as under `d` and `a`
-  #   (`false` as under `u`).
-  # - `posix_char_class_is_ascii_only` (`false`): the POSIX brackets (e.g.,
-  #   `[[:alpha:]]`) and the word characters of `\b` and `\B` are of ASCII
-  #   only, as under `a`.
-  #
-  # The switches, as if the pattern began with them (a switch in the
-  # pattern overrides them):
-  #
-  # - `case_fold` (`Naraku::CaseFold::DEFAULT`): the case folding, a
-  #   `Naraku::CaseFold`, as `(*case_fold=...)` (its kind) and
-  #   `(*case_fold_locale=...)` (its locale).
-  # - `class_sets`, `string_escapes`, `unicode_consistent`,
-  #   `strict_escapes`, `grapheme_cluster_boundaries`,
-  #   `strict_assertion_quantifiers`, `character_names`,
-  #   `possessive_intervals` (each `false`): the switch of the same name
-  #   (e.g., `(*class_sets)`).
-  #
-  # The limits:
-  #
-  # - `limits` (`Naraku::PatternLimits::DEFAULT`): the limits of reading and
-  #   compiling the pattern, a `Naraku::PatternLimits` (the `limits` of
-  #   `nk_parser_options_t`; the stack is counted from where parsing begins,
-  #   as the `stack_base` of the options is 0). The switches at the head of
-  #   the pattern may lower them, but not raise them
-  #   (`Naraku::ParseResult#limits` has the ones that the parser keeps);
-  #   parsing that exceeds a limit raises a `Naraku::ParseError` of a limit
-  #   (e.g., `Naraku::ErrorCode::PARSE_DEPTH_LIMIT_EXCEEDED`).
+  # Raises `Naraku::ParseError` on an error of the pattern, `Naraku::Error` on
+  # an error of `nk_parser_init`, and `ArgumentError` for an unknown option.
   def self.parse(pattern, enc, **options)
     options = Parsing.options(enc, options)
     parser = C::Parser.allocate
     C.parser_init(pattern, enc.c_encoding, options, parser)
 
     # The tree lives in the arena of the parser of C, which is kept for the
-    # compiler in C (`Naraku::ParseResult#c_root`) and freed on an error.
+    # compiler in C and freed on an error.
     begin
       error = begin
         node = C.parser_parse(parser)
@@ -418,20 +265,10 @@ module Naraku
   # :call-seq:
   #   parse_light(pattern, enc, recovers_errors: false, **options) -> light_parse_result
   #
-  # Parses the pattern `pattern` (a String) in the encoding `enc` (a
-  # `Naraku::Encoding`) by the light parser (`nk_prism_parse_regexp`), with
-  # the encoding for prism of the same name and the options of parsing (the
-  # ones of `Naraku.parse`), in place of `Naraku.parse`: a
-  # `Naraku::LightParseResult`, with the warnings and the information of the
-  # captures as `Naraku.parse` gives them (without the names, no entries of
-  # the captures), and without the tree.
-  #
-  # Raises `Naraku::ParseError` on an error (the first one found), with the
-  # warnings found up to it, and `ArgumentError` if the encoding has no
-  # encoding for prism (`Naraku::Encoding#has_prism_encoding?`), and for an
-  # option that is not one. With `recovers_errors` true, it reads on after
-  # the errors that keep the structure of the pattern, and the error has all
-  # the errors (`Naraku::ParseError#errors`).
+  # Parses the pattern `pattern` in the encoding `enc` by the light parser
+  # (`nk_prism_parse_regexp`), with the options of `Naraku.parse`. With
+  # `recovers_errors`, it reads on after the errors that keep the structure of
+  # the pattern, and the `Naraku::ParseError` raised has all the errors.
   def self.parse_light(pattern, enc, recovers_errors: false, **options)
     options = Parsing.options(enc, options)
     prism_enc = enc.prism_encoding || raise(ArgumentError, 'the encoding has no encoding for prism')

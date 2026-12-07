@@ -9,22 +9,15 @@ require_relative '../../tools/lib/unicode/trie'
 require_relative '../../tools/lib/unicode/ucd'
 
 module Generators
-  # The generators of the tables of the Unicode charset, from the UCD of a
-  # version: the names of the properties, the properties of strings of emoji,
-  # the boundaries of the grapheme clusters, the ranges of the properties, and
-  # the data of the older versions of Unicode. (The names of the characters,
-  # the normalization forms and the case mapping are in files of their own.)
   module UnicodeTables
     NOTICE = GeneratedFiles.notice(__FILE__)
 
-    # The numbers of the properties of strings begin here, apart from the
-    # numbers of the properties of characters (0 to NK_MAX_CHAR_PROP), so that a
-    # number of one kind is out of the range of the other.
+    # Apart from the numbers of the properties of characters, so that a number
+    # of one kind is out of the range of the other.
     MIN_STRING_PROP = 0x8000
 
-    # The properties of the POSIX bracket classes and the like (char_prop 0..15),
-    # whose membership is a bit of a three-stage table (one lookup per code, as
-    # fast as Onigmo's ctype tables).
+    # The membership of these is a bit of a three-stage table: one lookup per
+    # code, as fast as Onigmo's ctype tables.
     CTYPE_CONSTANTS = %w[NEWLINE ALPHA BLANK CNTRL DIGIT GRAPH LOWER PRINT XPOSIXPUNCT SPACE UPPER XDIGIT WORD ALNUM
                          ASCII PUNCT].freeze
 
@@ -36,8 +29,6 @@ module Generators
     # The names of the properties
     # -------------------------------------------------------------------------
 
-    # The numbers of the properties of characters and of strings
-    # (include/naraku/prop_names.h).
     def prop_names_header(out, version)
       cat = Unicode::CharPropCatalog.new(version)
       out.puts "// #{NOTICE}"
@@ -78,8 +69,7 @@ module Generators
       out.puts "#define NK_MAX_STRING_PROP #{format('0x%X', MIN_STRING_PROP + Unicode::StringProps::NAMES.size - 1)}"
     end
 
-    # The white space that the lookup ignores (src/encoding/prop.c) is the
-    # characters of ASCII with White_Space.
+    # The white space that the lookup ignores is the characters of ASCII with White_Space.
     def check_white_space(version)
       white_space = Unicode::UCD.load_props(version).fetch('White_Space')
       ascii = white_space.each_range.flat_map(&:to_a).select { it < 0x80 }
@@ -88,9 +78,7 @@ module Generators
       raise "the white space of ASCII is not #{Unicode::CharPropCatalog::IGNORED_WHITE_SPACE.inspect}: #{ascii.inspect}"
     end
 
-    # The table of the names of the properties (name2prop): a minimal perfect
-    # hash of the normalized names (Unicode::NameHash: one slot per name), with
-    # the names to compare the one looked up with (src/encoding/prop.c).
+    # A minimal perfect hash of the normalized names.
     def prop_names(out, version)
       check_white_space(version)
       cat = Unicode::CharPropCatalog.new(version)
@@ -115,7 +103,6 @@ module Generators
       hashes = prop_of.keys.to_h { [it, Unicode::NameHash.name_hash(it)] }
       raise 'two names of the same hash' if hashes.values.uniq.size != hashes.size
 
-      # The fewest buckets (from a sixth of the names) with a displacement for each.
       bucket_count = hashes.size / 6
       bucket_count += hashes.size / 64 until (table = Unicode::NameHash.displace(hashes, bucket_count))
       displacements, slots = table
@@ -167,12 +154,7 @@ module Generators
     # The properties of strings
     # -------------------------------------------------------------------------
 
-    # The table of the properties of strings of emoji (`RGI_Emoji` and its
-    # parts) in Unicode code points, from emoji-sequences.txt and
-    # emoji-zwj-sequences.txt of the version (see
-    # tools/lib/unicode/string_props.rb). The consistent charsets of the
-    # non-Unicode encodings have their own tables, in their codes
-    # (rakelib/generators/consistent_charset.rb).
+    # In code points; the consistent charsets have their own tables, in their codes.
     def string_props(out, version)
       strings = Unicode::StringProps.load(version)
 
@@ -187,10 +169,6 @@ module Generators
     # The boundaries of the grapheme clusters
     # -------------------------------------------------------------------------
 
-    # The tables of the boundaries of the extended grapheme clusters of Unicode
-    # (src/encoding/grapheme.c): the class of each code point, and the
-    # automaton made from the rules of UAX #29 (see
-    # tools/lib/unicode/grapheme_rules.rb).
     def grapheme(out, version)
       rules = Unicode::GraphemeRules.new(version)
       classes = rules.classes
@@ -270,7 +248,6 @@ module Generators
     # The ranges of the properties
     # -------------------------------------------------------------------------
 
-    # The ranges of all the properties of the Unicode charset.
     def char_prop_ranges(out, version)
       cat = Unicode::CharPropCatalog.new(version)
       out.puts "// #{NOTICE}"
@@ -301,8 +278,7 @@ module Generators
       out.puts '};'
     end
 
-    # The table of the bits of the char_props 0..15, apart from the ranges, for
-    # the file of the Unicode charset that does not have them.
+    # Apart from the ranges, for the file of the Unicode charset that does not have them.
     def ctype(out, version)
       cat = Unicode::CharPropCatalog.new(version)
       out.puts "// #{NOTICE}"
@@ -325,23 +301,10 @@ module Generators
     # The older versions of Unicode
     # -------------------------------------------------------------------------
     #
-    # The data of the older versions of Unicode that the Unicode charset
-    # answers for, besides its own version (the latest).
-    #
-    # Only one question is answered per version: whether a code is uppercase or
-    # titlecase (the Uppercase property or the general category Lt), which tells
-    # whether a character begins a constant name of Ruby. A parser of an older
-    # version of Ruby asks it for the version of Unicode of that version of Ruby.
-    # The other properties are of the latest version only.
-    #
-    # The answers of the latest version are a table of a bit per code, apart from
-    # the tables of the properties (a host that asks only this question, as the
-    # parser of Ruby, takes this table alone). The data of a version is the
-    # difference from the latest version, computed
-    # from the UCD of both versions (DerivedCoreProperties.txt and
-    # extracted/DerivedGeneralCategory.txt): the ranges of the codes whose answer
-    # differs in some of the older versions, with the set of the versions that
-    # answer true.
+    # Only one question is answered for an older version: whether a code is
+    # uppercase or titlecase, which tells whether a character begins a constant
+    # name in a parser of an older version of Ruby. The latest version has a table
+    # of its own, so that a host that asks only this takes this table alone.
 
     # The versions as numbers: (major << 16) | (minor << 8) | update.
     def version_number(version)
@@ -356,7 +319,6 @@ module Generators
       props.fetch('Uppercase') | Unicode::UCD.load_gc(version).fetch('Lt')
     end
 
-    # The older versions from the oldest, checked to be older than `latest`.
     def older_versions(latest, olders)
       raise 'no older version' if olders.empty?
 
@@ -366,7 +328,6 @@ module Generators
       olders
     end
 
-    # The versions of Unicode (include/naraku/unicode_versions.h).
     def unicode_versions_header(out, latest, *olders)
       olders = older_versions(latest, olders)
       out.puts "// #{NOTICE}"
@@ -390,15 +351,12 @@ module Generators
       out.puts '#endif  // NARAKU_UNICODE_VERSIONS_H'
     end
 
-    # Whether a code is uppercase or titlecase in the latest version and in the
-    # older ones.
     def upper_or_title(out, latest, *olders)
       olders = older_versions(latest, olders)
       latest_set = upper_or_title_set(latest)
       older_sets = olders.map { upper_or_title_set(it) }
 
-      # The codes whose answer differs in some older version, by ranges of the
-      # same answers in all the versions.
+      # By ranges of the same answers in all the versions.
       differing = older_sets.reduce(Unicode::RangeSet.new) { |acc, set| acc | (set - latest_set) | (latest_set - set) }
       entries = []
       differing.each_range do |range|
@@ -417,7 +375,6 @@ module Generators
       # An entry out of the codes keeps the table nonempty (C has no empty array).
       entries << [0xFFFFFFFF, 0xFFFFFFFF, 0] if entries.empty?
 
-      # The answers of the latest version, a bit per code in words of 32 bits.
       words = Hash.new(0)
       latest_set.each_range { |r| r.each { |code| words[code >> 5] |= 1 << (code & 31) } }
       trie = Unicode::Trie.new(words, limit: 0x110000 >> 5)
@@ -440,10 +397,8 @@ module Generators
       olders.each { |v| out.puts "  0x#{format('%06X', version_number(v))},  // #{v}" }
       out.puts '};'
       out.puts
-      out.puts "// The codes uppercase or titlecase in Unicode #{latest} or in an older"
-      out.puts '// version but not in all of them, sorted: bit i of `older_members` is'
-      out.puts '// whether they are in UNICODE_OLDER_VERSIONS[i] (in the latest version,'
-      out.puts '// they are as the tables of the latest version say).'
+      out.puts '// The codes uppercase or titlecase in some of the versions only, sorted: bit i'
+      out.puts '// of `older_members` is whether they are in UNICODE_OLDER_VERSIONS[i].'
       out.puts 'struct unicode_upper_or_title_diff {'
       out.puts '  uint32_t from;'
       out.puts '  uint32_t to;'

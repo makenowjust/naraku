@@ -1,18 +1,6 @@
 /**
- * The lookup of the names of the properties (`nk_prop_lookup` and
- * `nk_prop_name_lookup`), against the table they use
- * (src/encoding/generated/name2prop.h):
- *
- * - Every name of the table is found, with its property, also written with
- *   other cases and with `_`, `-` and white space (U+0009..U+000D, U+0020)
- *   between its characters:
- *   `nk_prop_name_lookup` finds the properties of characters and of strings,
- *   and `nk_prop_lookup` only the properties of characters.
- * - A name that is not in the table is not found: the names changed by a
- *   character (replaced, removed, added, doubled), their prefixes, names
- *   longer than the longest one, the empty name, and names with a byte out of
- *   ASCII. Whether a changed name is in the table is decided by a binary
- *   search in the sorted names (another way than the hash of the lookup).
+ * The lookup of the names of the properties, against a binary search of the
+ * table it uses: another way than the hash of the lookup.
  */
 
 #include "test_support.h"
@@ -39,7 +27,6 @@ static int compare_names(const void* a, const void* b) {
   return c != 0 ? c : (x->len > y->len) - (x->len < y->len);
 }
 
-// The names of the table, sorted.
 static name_entry_t* sorted_names(void) {
   name_entry_t* names = test_xmalloc(PROP_NAME_SLOT_COUNT * sizeof(name_entry_t));
   for (size_t i = 0; i < PROP_NAME_SLOT_COUNT; i++) {
@@ -51,8 +38,6 @@ static name_entry_t* sorted_names(void) {
   return names;
 }
 
-// The property of the normalized name `name`, by a binary search; false when
-// it is not a name.
 static bool find_sorted(const name_entry_t* names, const uint8_t* name, size_t len, uint16_t* out) {
   name_entry_t key = {(const char*)name, len, 0};
   const name_entry_t* found = bsearch(&key, names, PROP_NAME_SLOT_COUNT, sizeof(name_entry_t), compare_names);
@@ -63,8 +48,6 @@ static bool find_sorted(const name_entry_t* names, const uint8_t* name, size_t l
   return true;
 }
 
-// Looks up `name` (in its own allocation of its exact size) and checks the
-// answer against the binary search of its normalized form `normalized`.
 static void check_lookup(
   const name_entry_t* names,
   const uint8_t* name,
@@ -137,8 +120,7 @@ void test_check_prop_name(const uint8_t* name, size_t len) {
   if (names == NULL) {
     names = sorted_names();
   }
-  // The normalized name: ASCII letters in lowercase, without `_`, `-` and white
-  // space. A name with a byte out of ASCII is no name.
+  // A name with a byte out of ASCII is no name.
   uint8_t* normalized = test_xmalloc(len + 1);
   size_t normalized_len = 0;
   bool ascii = true;
@@ -167,7 +149,6 @@ static void test_found(const void* arg) {
     const uint8_t* name = (const uint8_t*)names[i].name;
     size_t len = names[i].len;
     check_lookup(names, name, len, name, len);
-    // In upper case, and with a separator after each character (by turns).
     static const char SEPARATORS[] = {'_', '-', ' ', '\t', '\n', '\v', '\f', '\r'};
     size_t separator_count = sizeof(SEPARATORS);
     uint8_t buf[BUF_MAX];
@@ -190,7 +171,6 @@ static void test_not_found(const void* arg) {
   for (size_t i = 0; i < PROP_NAME_SLOT_COUNT; i++) {
     const uint8_t* name = (const uint8_t*)names[i].name;
     size_t len = names[i].len;
-    // Replaced, removed, doubled and added characters at each position.
     for (size_t k = 0; k < len; k++) {
       for (const char* r = REPLACEMENTS; *r != '\0'; r++) {
         if ((uint8_t)*r == name[k]) {
@@ -210,7 +190,6 @@ static void test_not_found(const void* arg) {
     memcpy(buf, name, len);
     buf[len] = 'x';
     check_lookup(names, buf, len + 1, buf, len + 1);
-    // A byte out of ASCII in place of a character, and after the name.
     memcpy(buf, name, len);
     buf[len / 2] = 0xC3;
     check_lookup(names, buf, len, (const uint8_t*)"\x80", 1);
@@ -218,8 +197,6 @@ static void test_not_found(const void* arg) {
     buf[len] = 0x80;
     check_lookup(names, buf, len + 1, (const uint8_t*)"\x80", 1);
   }
-  // The longest names with one more character, and a long run of separators
-  // around a name (not counted in its length).
   for (size_t i = 0; i < PROP_NAME_SLOT_COUNT; i++) {
     size_t len = names[i].len;
     if (len == PROP_NAME_MAX_BYTES) {
@@ -233,11 +210,9 @@ static void test_not_found(const void* arg) {
   memset(buf, '_', BUF_MAX);
   memcpy(buf + BUF_MAX - 5, "alpha", 5);
   check_lookup(names, buf, BUF_MAX, (const uint8_t*)"alpha", 5);
-  // The empty name, and separators alone.
   check_lookup(names, buf, 0, buf, 0);
   check_lookup(names, (const uint8_t*)"_- \t\n\v\f\r", 8, buf, 0);
-  // The other control characters are not white space, and an initial "is"
-  // is not ignored.
+  // The other control characters are not white space, and an initial "is" is not ignored.
   for (uint8_t c = 0; c < 0x20; c++) {
     if (c < '\t' || c > '\r') {
       uint8_t alpha[] = {'a', 'l', c, 'p', 'h', 'a'};

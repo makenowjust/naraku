@@ -1,47 +1,6 @@
-// The virtual machine of the matching: a backtracking machine that runs a
-// program (naraku/internal/engine.h) from a position of a string.
-//
-// It keeps the current position, the registers, the stack of the choices to
-// come back to, and the trail. A choice is an instruction and a position to
-// come back to, with the height of the trail when it was pushed. The trail
-// logs the changes of the registers: each change pushes the value before it,
-// and coming back to a choice undoes the changes logged after it, so that the
-// registers are again as they were when the choice was pushed.
-//
-// The registers of the program:
-//
-// - the ranges of the groups (`INK_UNSET` for a group that is not set), the
-//   whole match first, whose beginning is set by `\K` (unset for where the
-//   matching was tried from);
-// - of each group, a mark and a value, for the check of an empty iteration
-//   (not undone by the trail);
-// - the run of a loop of a character whose characters the choices of
-//   RUN_BACK give back: where it began, and its loop.
-//
-// The registers of each depth of the calls of subexpressions, in a frame (one
-// after another from the depth 0, as deep as the calls have gone):
-//
-// - the instruction the call returns to;
-// - the position where each group was entered (for the range it gets when
-//   it is left);
-// - of each repetition, the number of its iterations, and where its current
-//   iteration began (the position, and the height of the trail);
-// - of each atomic group, the height of the stack of the choices when it was
-//   entered;
-// - of each lookaround, the height of the stack of the choices and the
-//   position when it was entered;
-// - of each shortest match (of an absence operator), the position where it
-//   began, the position X is read from, the nearest end of a match of X, and
-//   the height of the stack of the choices when it began;
-// - the ranges of the groups set at the depth, for the back references with
-//   a level (kept after the calls of the depth return).
-//
-// The changes of the registers of a frame are undone in the frame: a call
-// and a return are in the trail too.
-//
-// The instructions are dispatched by the addresses of their labels (token
-// threading) with GCC and Clang, and by a `switch` otherwise (or with
-// NARAKU_VM_SWITCH).
+// The virtual machine of the matching: a backtracking machine. The trail logs
+// the value before each change of the registers, so that coming back to a
+// choice restores them. Each depth of the calls has a frame of registers.
 
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/engine.h>
@@ -72,16 +31,11 @@
 //
 // ============================================================================
 
-// The layout of the registers of a program: the indices of the registers
-// of the program, and in a frame.
 typedef struct {
   size_t caps;
   size_t marks;
-  // Two for each group: a value of the group.
   size_t virt;
-  // Two: where the run began, and its loop.
   size_t run;
-  // The frame of the depth 0.
   size_t frames;
   // In a frame:
   size_t ret;
@@ -90,27 +44,19 @@ typedef struct {
   size_t loop_pos;
   size_t loop_trail;
   size_t atomics;
-  // Two for each lookaround: the height of the stack of the choices, and the
-  // position.
   size_t looks;
-  // `SHORTEST_REGS` for each shortest match (`SHORTEST_*`).
   size_t shortest_matches;
-  // Two for each group: its range.
+  // The ranges of the groups set at the depth, kept after its calls return.
   size_t levels;
   size_t frame_size;
-  // With the frame of the depth 0.
   size_t total;
 } reg_layout_t;
 
-// The registers of a shortest match.
 enum {
-  // The position where it began.
   SHORTEST_BEGAN,
-  // The position X is read from.
   SHORTEST_FROM,
   // The nearest end of a match of X (`INK_UNSET` for none).
   SHORTEST_NEAREST,
-  // The height of the stack of the choices when it began.
   SHORTEST_HEIGHT,
   SHORTEST_REGS
 };
@@ -143,11 +89,9 @@ static bool reg_layout(const ink_program_t* prog, reg_layout_t* layout) {
   return layout->total <= SIZE_MAX / sizeof(size_t);
 }
 
-// The registers of a frame before its depth is entered: the groups unset at
-// the depth, not entered (their beginnings unset, which the keys of the memo
-// table tell from those entered at a position), and the heights above the
-// bottom choice (an atomic group or a lookaround of any program never takes
-// it away).
+// The beginnings are unset so that the keys of the memo table tell them from
+// those entered at a position; the heights are above the bottom choice so that
+// no atomic group or lookaround takes it away.
 static void init_frame(const ink_program_t* prog, const reg_layout_t* layout, size_t* frame) {
   memset(frame, 0, layout->frame_size * sizeof(size_t));
   for (size_t i = 0; i <= prog->num_captures; i++) {
@@ -177,8 +121,6 @@ static void init_frame(const ink_program_t* prog, const reg_layout_t* layout, si
 //
 // ============================================================================
 
-// Writes the case folding of `c` by `fold` to `out` (`NK_MAX_FOLD_LEN`
-// codes), and returns the number of its codes.
 static inline size_t fold_code(const nk_encoding_t* enc, const ink_fold_t* fold, uint32_t c, uint32_t* out) {
   if (c < 0x80 && fold->ascii[c] != INK_FOLD_MULTI) {
     out[0] = fold->ascii[c];
@@ -186,7 +128,7 @@ static inline size_t fold_code(const nk_encoding_t* enc, const ink_fold_t* fold,
   }
   size_t n = nk_encoding_fold(enc, fold->mode, fold->case_fold, c, out);
   if (n == 0) {
-    // Not for the case foldings of a program (the verifier checks them).
+    // Not for the case foldings of a program, which the verifier checks.
     out[0] = c;
     n = 1;
   }
@@ -202,7 +144,6 @@ static inline bool codes_equal(const uint32_t* a, const uint32_t* b, size_t n) {
   return true;
 }
 
-// Whether the codes `a` are those of `b` in the reverse order.
 static inline bool codes_reversed(const uint32_t* a, const uint32_t* b, size_t n) {
   for (size_t i = 0; i < n; i++) {
     if (a[i] != b[n - 1 - i]) {
@@ -212,9 +153,6 @@ static inline bool codes_reversed(const uint32_t* a, const uint32_t* b, size_t n
   return true;
 }
 
-// The cache of the boundaries of the grapheme clusters of the string of `len`
-// bytes by the charset of `m`, made at its first question in a matching
-// (`ready`): with the storage for all the positions of the string.
 static nk_error_t
 grapheme_cache(ink_matching_state_t* st, nk_charset_mode_t m, size_t len, bool* ready, nk_grapheme_cache_t** out) {
   if (!ready[m]) {
@@ -247,9 +185,8 @@ grapheme_cache(ink_matching_state_t* st, nk_charset_mode_t m, size_t len, bool* 
 //
 // ============================================================================
 
-// The bytes that a comparison of the `m` bytes of `a` and `b` that failed
-// read: up to the end of the block of 64 bytes where they differ (found by
-// comparing them again).
+// The bytes that a failed comparison of `a` and `b` read: up to the end of the
+// block of 64 bytes where they differ.
 static size_t ref_compared(const uint8_t* a, const uint8_t* b, size_t m) {
   size_t done = 0;
   while (m - done > 64 && memcmp(a + done, b + done, 64) == 0) {
@@ -258,10 +195,8 @@ static size_t ref_compared(const uint8_t* a, const uint8_t* b, size_t m) {
   return m - done > 64 ? done + 64 : m;
 }
 
-// Reads at `*pos` the string from `begin` to `end` (a group), and moves
-// `*pos` after it; returns whether it is there, and the bytes it compared in
-// `*read`. In any program, a group may end before it begins: then it is read
-// as a long string, which is not there.
+// `*read` is the bytes compared. A group that ends before it begins is read as
+// a long string, which is not there.
 static inline bool read_ref(const uint8_t* str, size_t len, size_t begin, size_t end, size_t* pos, size_t* read) {
   size_t m = end - begin;
   if (len - *pos < m) {
@@ -277,8 +212,7 @@ static inline bool read_ref(const uint8_t* str, size_t len, size_t begin, size_t
   return true;
 }
 
-// The same, backward: the string that ends at `*pos`, from a boundary of the
-// characters.
+// The string read backward begins at a boundary of the characters.
 static inline bool read_ref_back(
   nk_scheme_t s,
   bool back_bytes_aligned,
@@ -306,12 +240,8 @@ static inline bool read_ref_back(
   return true;
 }
 
-// Reads at `*pos` the characters whose case foldings are those of the
-// characters from `begin` to `end`: as many codes of the group as the case
-// folding of each character read must be those of the character. `want`
-// keeps the codes of the group not yet compared: fewer than those of a
-// character read, with those of one more of the group. The bytes of the
-// string read before the character that differs are in `*read`.
+// `want` keeps the codes of the group not yet compared: fewer than those of a
+// character read, with those of one more of the group.
 static inline bool read_ref_fold(
   const nk_encoding_t* enc,
   const ink_fold_t* fold,
@@ -352,7 +282,7 @@ static inline bool read_ref_fold(
   return true;
 }
 
-// The same, backward: from the ends, with `want` in the reverse order.
+// `want` is in the reverse order.
 static inline bool read_ref_fold_back(
   const nk_encoding_t* enc,
   const ink_fold_t* fold,
@@ -409,9 +339,7 @@ typedef enum {
   RUN_NO_MATCH,
 } run_result_t;
 
-// Whether the records of the memo location `m` are only failures: out of the
-// atomic groups and the lookarounds, without groups. Its keys are recorded
-// when the matching reaches them, and wait for no choice.
+// If so, the keys of the location wait for no choice.
 static bool memo_failure_only(const ink_program_t* prog, uint32_t m) {
   uint32_t atomics;
   ink_memo_atomics(prog, m, 0, &atomics);
@@ -420,7 +348,6 @@ static bool memo_failure_only(const ink_program_t* prog, uint32_t m) {
 
 #define ARG(NAME, OPERAND) ink_insn_slot(pc, INK_ARG_##NAME##_##OPERAND)
 
-// The units of each instruction, by its name (`UNITS_MATCH`, ...).
 #define INSN_UNITS(NAME, name, n, units, k0, k1, k2, s0, s1, s2) UNITS_##NAME = units,
 enum { INK_INSNS(INSN_UNITS) };
 #undef INSN_UNITS
@@ -428,29 +355,14 @@ enum { INK_INSNS(INSN_UNITS) };
 // LOOP_BEFORE_SHORTEST_MATCH, by the units of either.
 typedef char run_back_units_check_t[UNITS_LOOP_SET == UNITS_LOOP_BEFORE_SHORTEST_MATCH ? 1 : -1];
 
-// The label of the instruction after the current one, NAME.
 #define AFTER(NAME) ((uint32_t)(pc - insns) + UNITS_##NAME)
 
-// Runs the program from `start`, and, with `cursor` (a search, where it is
-// in the prefilter), from each boundary of the characters after it that the
-// prefilter of the program does not rule out (`ink_prefilter_next`), until a
-// match. On a match, the registers of the
-// groups hold the match, and `*matched_at` is the position it was tried
-// from.
+// With `cursor`, also runs from each later position that the prefilter does not
+// rule out. Coming back to the bottom choice of a try undoes its changes of the
+// registers, so the next try needs no setting up.
 //
-// Each try begins with a bottom choice (SEARCH_NEXT or NO_MATCH, after the
-// instructions of the program) on the stack of the choices: coming back to
-// it undoes all the changes of the registers of the try, so the next try
-// begins with the registers as the first one, without setting them again.
-// The registers are only read after they are set in the programs of the
-// compiler; in any other program, a register read before it is set holds its
-// first value, whatever the position of the try.
-// GCC hoists the computations that begin the instructions into the dispatch
-// that they share (code hoisting, and the partial redundancy elimination of
-// GCSE), which is then too large to be copied back into each instruction:
-// all of them go through one indirect jump, whose targets are predicted
-// badly. Both are turned off for the loop of the virtual machine (code
-// hoisting is from GCC 7).
+// GCC hoists the beginnings of the instructions into their shared dispatch,
+// whose one indirect jump is then predicted badly.
 #if defined(__GNUC__) && !defined(__clang__) && __GNUC__ >= 7
 #define VM_LOOP_ATTRIBUTES __attribute__((optimize("no-code-hoisting", "no-gcse")))
 #else
@@ -472,14 +384,11 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   nk_scheme_t s = enc->scheme;
   uint32_t scheme_flags = nk_scheme_info(s)->flags;
   bool ascii = (scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
-  // Whether bytes that end at a boundary of the characters and are those of
-  // whole characters begin at a boundary too (not so where a byte of a
-  // character can be the last byte of another, as in Shift_JIS).
+  // Whether bytes of whole characters that end at a boundary of the characters
+  // begin at a boundary too (not so in Shift_JIS).
   bool back_bytes_aligned = (scheme_flags & (NK_SCHEME_FLAG_SELF_SYNC | NK_SCHEME_FLAG_FIXED_WIDTH)) != 0;
-  // Whether finding the head of a character may go back to the start of the
-  // string: the heads of the characters of a run that RUN_BACK gives back
-  // are then cached, in `heads`, from where the run began (`heads_from`;
-  // `SIZE_MAX` for none yet).
+  // Finding a head may then go back to the start of the string, so the heads of
+  // a run that RUN_BACK gives back are cached from where the run began.
   bool back_linear = (scheme_flags & NK_SCHEME_FLAG_BACK_LINEAR) != 0;
   nk_head_cache_t heads = {.bits = NULL, .bits_cap = 0, .filled_to = 0};
   size_t heads_from = SIZE_MAX;
@@ -488,15 +397,12 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   const uint32_t bottom = (uint32_t)prog->num_insns + (cursor != NULL ? 0 : 1);
   const uint32_t run_back = (uint32_t)prog->num_insns + 2;
   size_t pos = start;
-  // The registers, and those of the current frame: the frame of the depth
-  // `depth` at `frame`. The frames up to the depth `frames_ready` (not
-  // included) have been initialized.
+  // The frames below the depth `frames_ready` have been initialized.
   size_t frame = layout->frames;
   size_t depth = 0;
   size_t frames_ready = 1;
-  // The registers but the captures, and those of the frame (`fp`), are
-  // found from where they begin where they are used, so that fewer locals
-  // live through the loop.
+  // The registers are found from where they begin where they are used, so
+  // that fewer locals live through the loop.
   size_t* regs;
   size_t* caps;
   size_t* fp;
@@ -513,34 +419,25 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     fp = regs + frame; \
   } while (0)
   LOAD_REGS();
-  // The groups seen in the check of an empty iteration: those marked with
-  // `mark`, a new value for each check.
+  // A new value for each check of an empty iteration.
   size_t mark = 0;
-  // The stacks, in locals: a store to a register or a stack cannot change
-  // them.
+  // In locals, so that a store to a register or a stack cannot change them.
   ink_choice_t* choices = st->choices;
   size_t choices_cap = st->choices_cap;
   ink_trail_t* trail = st->trail;
   size_t trail_cap = st->trail_cap;
   size_t ctop = 0;
   size_t ttop = 0;
-  // The ticks left before the next check point (`TICK`).
   size_t ticks_left = INK_CHECK_TICKS;
   nk_error_t err = NK_SUCCESS;
-  // Whether the memo locations are memoized. The visits of the instructions
-  // that may be memo locations count `memo_countdown` down: with
-  // `INK_MEMO_AUTO`, the memo locations are memoized after the visits of the
-  // countdown of the state (`ink_matching_state_t`); and while they are, it
-  // is 0, so that each visit looks up the memo table. A matching whose
-  // strategy of the memo table is `NK_MEMO_TABLE_STRATEGY_NONE` does not.
+  // With `INK_MEMO_AUTO`, the memo table is used when the visits have counted
+  // `memo_countdown` down; it is then 0, so that each visit looks it up.
   bool memo_on = false;
   bool memo_counting = false;
   size_t memo_countdown = SIZE_MAX;
-  // The memo location of the visit at `memo_visit` (`MEMO_VISIT`).
   uint32_t visit_memo = INK_NO_MEMO;
   if (prog->memo_all_keys > 0 && !st->memo.off) {
-    // A search again goes on with the memo table of the last one, if it was
-    // used.
+    // A search again goes on with the memo table of the last one.
     if (st->memo.mode == INK_MEMO_ALWAYS || (st->memo.mode == INK_MEMO_AUTO && st->memo.active)) {
       bool on;
       if ((err = ink_memo_start(st, prog, len, &on)) != NK_SUCCESS) {
@@ -553,8 +450,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       memo_countdown = st->memo.countdown;
     }
   }
-  // Whether the cache of the boundaries of the grapheme clusters by each
-  // mode is made for the string.
   bool grapheme_ready[2] = {false, false};
   nk_grapheme_cache_t* graphemes;
 
@@ -606,12 +501,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     ttop++;                                                                                                        \
   } while (0)
 
-// The choices of the exit of the loop of the current instruction NAME (the
-// next instruction) at the positions of a run where it may: `exits` of them,
-// the first at `first`, and the last at `last`, whose character ends at
-// `last_end`. One or two are a choice each, as the loop pushes one for a
-// character; more are one choice of the run, RUN_BACK, from the first, at
-// the end of the last.
 #define PUSH_EXITS(NAME, exits, first, last, last_end)             \
   do {                                                             \
     if ((exits) > 2) {                                             \
@@ -646,14 +535,9 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     goto fail; \
     }
 #endif
-// A tick: a check point (`ink_check`) after `INK_CHECK_TICKS` of them. A tick
-// is a backtrack, a move to a label (but to the next instructions), a
-// character that a run reads or gives back, an entry of the trail that the
-// check of an empty iteration reads, or a byte of a group that a back
-// reference reads (`TICKS`): every loop of a program goes through a
-// backtrack or a move to a label, and the other instructions take a time
-// bounded by the program, or by the bytes they read, so that a matching by
-// any program reaches its check points.
+// Every loop of a program goes through a backtrack or a move to a label, which
+// tick, and the other instructions take a time bounded by the program or by
+// what they read, which ticks too; so every matching reaches its check points.
 #define TICK()                                           \
   do {                                                   \
     if (UNLIKELY(--ticks_left == 0)) {                   \
@@ -663,7 +547,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       ticks_left = INK_CHECK_TICKS;                      \
     }                                                    \
   } while (0)
-// `n` ticks at once.
 #define TICKS(n)                                         \
   do {                                                   \
     size_t n_ = (n);                                     \
@@ -676,7 +559,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       ticks_left -= n_;                                  \
     }                                                    \
   } while (0)
-// The countdown of `INK_MEMO_AUTO` left, for a search again.
 #define SAVE_COUNTDOWN()                   \
   do {                                     \
     if (memo_counting && !memo_on) {       \
@@ -688,16 +570,11 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     pc++;       \
     DISPATCH(); \
   } while (0)
-// The same after the instruction NAME, of its units.
 #define NEXT_OF(NAME)   \
   do {                  \
     pc += UNITS_##NAME; \
     DISPATCH();         \
   } while (0)
-// At an instruction that may be a memo location (MEMO, or the head of a loop
-// before its choice), whose operand `memo` is `m`: when the countdown is over
-// or the memo table is used (`memo_countdown` is 0), the visit is done at
-// `memo_visit`, of the memo location `visit_memo`.
 #define MEMO_VISIT(m)                      \
   do {                                     \
     if (UNLIKELY(memo_countdown-- == 0)) { \
@@ -705,9 +582,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       goto memo_visit;                     \
     }                                      \
   } while (0)
-// The keys waiting above `height` on the stack of the memo table are
-// recorded: their matching failed, or went to the end of the lookaround
-// (`ended`).
 #define MEMO_SETTLE(height, ended)                                                                                    \
   do {                                                                                                                \
     if (UNLIKELY(memo_on) && ink_memo_settle(st, prog, (height), (ended), trail, ttop, caps, &err) == INK_MEMO_OFF) { \
@@ -750,15 +624,9 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     NEXT();
   }
 
-  // Reads the valid characters of the set in a row as a run, and pushes the
-  // choices of the exit where it may in the run at its end (PUSH_EXITS).
-  // Reads an invalid character alone, with a choice of the exit before it if
-  // it may, and so each character while the memo table is used and the
-  // instruction is a memo location whose records are not only failures. Visits
-  // the memo table at each position, as the head of the loop: a run visits
-  // the positions it reads over (a key recorded as failed ends it before the
-  // position, and the matching fails there), and ends at one where the
-  // countdown is over, which the instruction visits from.
+  // Reads the valid characters of the set in a row as a run, but an invalid
+  // character alone, and so each character while the memo table is used and its
+  // records are not only failures.
   INSN(LOOP_SET) {
     MEMO_VISIT(ARG(LOOP_SET, MEMO));
     const uint8_t* table = ink_str_bytes(prog, ARG(LOOP_SET, PEEK));
@@ -770,12 +638,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       if (ink_set_has(set, ink_read_char_valid(s, ascii, str, len, pos, &clen, &valid))) {
         uint32_t m = UNLIKELY(memo_on) ? ARG(LOOP_SET, MEMO) : INK_NO_MEMO;
         if (valid && (m == INK_NO_MEMO || memo_failure_only(prog, m))) {
-          // A tick for the move back to the instruction, and one for each
-          // character of the run after the first.
           TICK();
-          // The end of the run, the positions where the exit may (see
-          // PUSH_EXITS), and whether the matching failed from the key at the
-          // end.
           size_t end = pos + clen;
           size_t exits = (ways & 2) != 0;
           size_t first_exit = pos;
@@ -889,9 +752,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     DISPATCH();
   }
 
-  // As SPLIT_PEEK: the head of a loop, after its body. Visits the memo table
-  // whichever way it goes on: a loop whose head goes on one way is still
-  // reached at each position once.
   INSN(LOOP_PEEK) {
     MEMO_VISIT(ARG(LOOP_PEEK, MEMO));
     const uint8_t* table = ink_str_bytes(prog, ARG(LOOP_PEEK, PEEK));
@@ -914,7 +774,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   }
 
   INSN(STR) {
-    // Not empty (the verifier says so): the first byte before the call.
+    // Not empty, as the verifier checks.
     const uint8_t* bytes = ink_str_bytes(prog, ARG(STR, STR));
     size_t n = prog->strs[ARG(STR, STR)].len;
     if (len - pos < n || str[pos] != bytes[0] || (n > 1 && memcmp(str + pos + 1, bytes + 1, n - 1) != 0)) {
@@ -959,8 +819,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     NEXT();
   }
 
-  // The characters are read one by one, and the case folding of each must be
-  // the next codes of the string.
   INSN(STR_FOLD) {
     const ink_codes_t* target = &prog->fold_strs[ARG(STR_FOLD, STR)];
     const ink_fold_t* fold = &prog->folds[ARG(STR_FOLD, FOLD)];
@@ -1009,7 +867,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   INSN(STR_FOLD_BACK) {
     const ink_codes_t* target = &prog->fold_strs[ARG(STR_FOLD_BACK, STR)];
     const ink_fold_t* fold = &prog->folds[ARG(STR_FOLD_BACK, FOLD)];
-    // The codes of the string left to read, from its end.
     size_t k = target->len;
     do {
       if (pos == 0) {
@@ -1172,8 +1029,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     NEXT();
   }
 
-  // A group set is also set at the depth, if a program reads the values
-  // of the depths.
 #define SET_LEVEL(n)                                                                         \
   do {                                                                                       \
     if (prog->has_levels) {                                                                  \
@@ -1208,8 +1063,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   }
 #undef SET_LEVEL
 
-  // The back references: each group of the list in turn, until one is set
-  // and its string is read. Each byte of the string read is a tick.
 #define BACK_REF_INSN(NAME, READ)                                       \
   INSN(NAME) {                                                          \
     const ink_groups_t* groups = &prog->group_lists[ARG(NAME, GROUPS)]; \
@@ -1250,8 +1103,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   )
 #undef BACK_REF_INSN
 
-  // The back references with a level: the groups set at the depth `depth +
-  // level`, if the calls have gone as deep.
+  // NULL if the calls have not gone as deep as `depth + level`.
 #define LEVELS_AT(LEVEL)                                                                                         \
   (((int64_t)depth + (int32_t)(LEVEL) >= 0 && (int64_t)depth + (int32_t)(LEVEL) < (int64_t)frames_ready)         \
      ? regs + layout->frames + (size_t)((int64_t)depth + (int32_t)(LEVEL)) * layout->frame_size + layout->levels \
@@ -1311,28 +1163,16 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   }
 #undef LEVELS_AT
 
-  // The shortest matches of `.*?X` of the absence operators. X is read from
-  // each position in turn (forward from where the shortest match began, or
-  // backward), every way; each match of X records its end if it is the
-  // nearest so far, and fails. The ends are compared by their distances from
-  // where the shortest match began. A match from a position ends there or
-  // farther, so X is read only from the positions nearer than the nearest
-  // end, and a match that ends where X began takes the other ways away. The
-  // registers are not in the trail: they are read in the shortest match, and
-  // after it in the ranges only until the matching first leaves them (the
-  // choices that the ranges push are their exits, which read none), and an
-  // absence operator is not in its X (a call enters another frame).
+  // The shortest matches of `.*?X` of the absence operators. Each match of X
+  // records its end if it is the nearest so far, and fails; X is read only from
+  // the positions nearer than the nearest end. The registers are not in the
+  // trail: they are read only until the matching first leaves the shortest
+  // match, and an absence operator is not in its X.
 #define SHORTEST_REGS_OF(NAME) (&FRAME(shortest_matches)[SHORTEST_REGS * ARG(NAME, SHORTEST_MATCH)])
 #define SHORTEST_DISTANCE(a, p) ((p) >= (a)[SHORTEST_BEGAN] ? (p) - (a)[SHORTEST_BEGAN] : (a)[SHORTEST_BEGAN] - (p))
-  // Whether the position `p` is nearer than the nearest end (any is, if
-  // none was found).
 #define SHORTEST_NEARER(a, p) \
   ((a)[SHORTEST_NEAREST] == INK_UNSET || SHORTEST_DISTANCE(a, p) < SHORTEST_DISTANCE(a, (a)[SHORTEST_NEAREST]))
 
-  // While the memo table is used, the nearest end from the position may be
-  // known (`ink_absence_nearest`): the shortest match would find it, and fail
-  // to `after` with the registers as they are but those of the shortest
-  // match.
   INSN(SHORTEST_MATCH_BEGIN) {
     size_t* a = SHORTEST_REGS_OF(SHORTEST_MATCH_BEGIN);
     a[SHORTEST_BEGAN] = pos;
@@ -1375,9 +1215,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     goto fail;
   }
 
-  // Where the shortest match began (after it, the first instruction), the
-  // nearest end that it found is kept for the position while the memo table
-  // is used.
   INSN(BEFORE_SHORTEST_MATCH) {
     size_t* a = SHORTEST_REGS_OF(BEFORE_SHORTEST_MATCH);
     if (UNLIKELY(memo_on) && pos == a[SHORTEST_BEGAN]) {
@@ -1392,10 +1229,8 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     NEXT();
   }
 
-  // As LOOP_SET: a run of the valid characters that end nearer than the
-  // nearest end, or an invalid character, and a character at a time at a
-  // memo location while the memo table is used (its keys depend on the
-  // nearest end, and wait for their choices).
+  // While the memo table is used, a memo location reads a character at a time:
+  // its keys depend on the nearest end.
   INSN(LOOP_BEFORE_SHORTEST_MATCH) {
     MEMO_VISIT(ARG(LOOP_BEFORE_SHORTEST_MATCH, MEMO));
     size_t* a = SHORTEST_REGS_OF(LOOP_BEFORE_SHORTEST_MATCH);
@@ -1460,8 +1295,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
 #undef SHORTEST_DISTANCE
 #undef SHORTEST_REGS_OF
 
-  // A call enters a frame one deeper: initialized the first time it is
-  // entered, and grown with the stacks.
   INSN(CALL) {
     TICK();
     size_t callee = frame + layout->frame_size;
@@ -1507,15 +1340,13 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     DISPATCH();
   }
 
-  // The repetitions that check their iterations for emptiness record where
-  // each iteration began; the others do not.
   INSN(REPEAT_INIT) {
     uint32_t k = ARG(REPEAT_INIT, REPEAT);
     PUSH_TRAIL(INK_TRAIL_COUNT, k, FRAME(counts)[k], 0, 0);
     FRAME(counts)[k] = 0;
     if (prog->repeats[k].checks_empty) {
-      // No iteration before: the check of an empty iteration does not read
-      // those of an earlier run of the repetition.
+      // So that the check of an empty iteration does not read those of an
+      // earlier run of the repetition.
       PUSH_TRAIL(INK_TRAIL_LOOP, k, FRAME(loop_pos)[k], FRAME(loop_trail)[k], 0);
       FRAME(loop_pos)[k] = INK_UNSET;
     }
@@ -1575,16 +1406,11 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     uint32_t k = ARG(REPEAT_END, REPEAT);
     const ink_repeat_t* rep = &prog->repeats[k];
     if (rep->checks_empty && FRAME(counts)[k] >= rep->min && pos == FRAME(loop_pos)[k]) {
-      // An optional iteration that ends where it began: it is taken and
-      // ends the repetition if the captures (the groups but the group 0) are
-      // those of when an iteration of the repetition began at the position,
-      // one after another up to this one.
-      //
-      // The trail is read back from its top. `virt` holds the value of each
-      // group before the changes read (for the groups marked with `mark`),
-      // and `diffs` the number of the groups whose value then is not the
-      // value now. Each iteration began after its INK_TRAIL_LOOP entry, which
-      // holds where the one before it began.
+      // An optional iteration that ends where it began ends the repetition if
+      // the captures are those of when an iteration began at the position, one
+      // after another up to this one. Reading the trail back, `virt` holds the
+      // value of each group before the changes read, and `diffs` counts the
+      // groups whose value then is not the value now.
       if (++mark == 0) {
         for (size_t i = 0; i <= prog->num_captures; i++) {
           REGS(marks)[i] = 0;
@@ -1629,9 +1455,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     DISPATCH();
   }
 
-  // An atomic group and a lookaround hold the heights of the stack of the
-  // choices and of the stack of the memo table where they began (and a
-  // lookaround, the position).
   INSN(ATOMIC_BEGIN) {
     uint32_t k = ARG(ATOMIC_BEGIN, ATOMIC);
     FRAME(atomics)[2 * k] = ctop;
@@ -1707,9 +1530,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       pos += clen;
     }
     // The next position, unless the table of the prefilter lets it through
-    // (it is a boundary), and the needle found last is still after it. A
-    // position after the last one that a match fits (`cursor->last`) fails,
-    // and the prefilter stops at it.
+    // and the needle found last is still after it.
     if (
       next == INK_SEARCH_NEXT_PREFILTER || prog->prefilter_table[pos < len ? str[pos] : INK_PEEK_SIZE - 1] == 0 ||
       pos > cursor->needle_limit
@@ -1736,18 +1557,12 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     return NK_SUCCESS;
   }
 
-  // The characters of a run were read forward from where it began (the first
-  // position where the exit may), and are valid: the head of each, found in
-  // the bytes from there (as a string that begins there, for a run that began
-  // in the middle of a character of the string, as a search may), agrees with
-  // the reading. In a scheme where the head of a character may be found from
-  // the start of the string, the heads are cached from where the run began;
-  // in a self-synchronizing scheme compatible with ASCII, a byte of ASCII is
-  // a head.
+  // The characters of a run were read forward from where it began and are
+  // valid, so the heads found from there agree with the reading, even for a run
+  // that began in the middle of a character.
   INSN(RUN_BACK) {
     size_t from = REGS(run)[0];
     const ink_insn_t* loop = insns + REGS(run)[1];
-    // LOOP_SET or LOOP_BEFORE_SHORTEST_MATCH, of the same units.
     ink_insn_slot_t peek =
       ink_insn_op(loop) == INK_OP_LOOP_SET ? INK_ARG_LOOP_SET_PEEK : INK_ARG_LOOP_BEFORE_SHORTEST_MATCH_PEEK;
     const uint8_t* table = ink_str_bytes(prog, ink_insn_slot(loop, peek));
@@ -1788,8 +1603,6 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
 
   VM_END
 
-  // The end of a search, after the last position that it may try, or where
-  // a check point stopped a scan of its prefilter.
 search_end:
   if (cursor != NULL && cursor->err != NK_SUCCESS) {
     err = cursor->err;
@@ -1799,12 +1612,7 @@ search_end:
   SAVE_COUNTDOWN();
   return NK_SUCCESS;
 
-  // The visit of an instruction that may be a memo location (`MEMO_VISIT`):
-  // the matching uses the memo table from the first one after the countdown
-  // of `INK_MEMO_AUTO`. If the matching reached the key before, it does as it
-  // did from there (fails, fails below an atomic group, or goes to the end of
-  // the lookaround, setting the groups it set). Otherwise the instruction
-  // runs again, without a visit (`memo_countdown` is 1, then 0 after it).
+  // Unless the key was reached before, the instruction runs again without a visit.
 memo_visit:
   if (!memo_on) {
     bool on;
@@ -1826,7 +1634,6 @@ memo_visit:
     st->memo.visits++;
     uint64_t* w = ink_memo_plain_words(st, prog, m, pos);
     if (w != NULL) {
-      // A key of a bit, in a chunk made: failed if it is recorded.
       size_t k = prog->memo_plain_keys[m];
       uint64_t b = UINT64_C(1) << (pos & 63);
       if ((w[k] & b) != 0) {
@@ -1869,11 +1676,8 @@ memo_visit:
         } else if (v == count + 2 && loc->look_end != INK_NO_MEMO) {
           if (loc->look_captures) {
             for (size_t i = 0; i < st->memo.replay_count; i++) {
-              // A group set last at its end at the depth of the key, entered
-              // there before the key, begins (or ends, backward) where it was
-              // entered, as at its end; the others get their ranges. The trail
-              // tells the keys around how each was set: a range replayed is
-              // not entered at the depth (where it was entered stays).
+              // A group entered at the depth before the key begins where it was
+              // entered; the others get their ranges without being entered.
               const size_t* g = st->memo.values + st->memo.replay + 3 * i;
               uint32_t n = (uint32_t)(g[0] >> 2);
               if ((g[0] & 1) != 0) {
@@ -1909,13 +1713,10 @@ memo_visit:
   }
 
 fail:
-  // The bottom choice is never taken away: the heights of the atomic groups
-  // and of the lookarounds are above it. A backtrack is a tick.
   TICK();
   {
     const ink_choice_t* c = &choices[--ctop];
     if (UNLIKELY(memo_on) && st->memo.top > 0 && st->memo.stack[st->memo.top - 1].height > ctop) {
-      // The keys reached after the choice: their matching failed.
       if (ink_memo_settle_failed(st, prog, ctop, &err) == INK_MEMO_OFF) {
         if (err != NK_SUCCESS) {
           goto error;

@@ -4,20 +4,8 @@
 
 A class, defined in `lib/naraku/compiler.rb`.
 
-The compiler of a pattern, from the tree of the parser
-(`Naraku::ParseResult#tree`) to a program of the matching ([`Naraku::Program`](Program.md))
-for an encoding: the tree of the compiler (`Tree`) is made of the tree of
-the parser, and then compiled by the stages of `Pipeline` (the IR built
-of it, and lowered to the instructions of the virtual machine).
-
-The compiler has two implementations of the same stages, which make the
-same programs and raise the same errors: `:c`, the C translated from the
-Ruby by Kikyo (kikyo/README.md), on the tree of the parser of C, through
-the extension (`Naraku::Internal.program_of`); and `:ruby`, the Ruby of
-lib/naraku/compiler, on the tree of the parser as Ruby has it
-([`Naraku::Node`](Node.md)). The merging of
-the limits and the options of the matchings (`program_settings`) is in
-Ruby for both.
+The compiler of a pattern, from the tree of the parser to a
+[`Naraku::Program`](Program.md) for an encoding.
 
 ## Constants
 
@@ -27,7 +15,8 @@ Ruby for both.
 IMPLEMENTATIONS = %i[c ruby].freeze
 ```
 
-The implementations of the compiler.
+The implementations of the compiler, which make the same programs: `:c`,
+the C translated by Kikyo, and `:ruby`.
 
 Defined in `lib/naraku/compiler.rb`.
 
@@ -39,25 +28,10 @@ Defined in `lib/naraku/compiler.rb`.
 compile(pattern, result, enc, encoding_cache, implementation: :c, optimize: true, **options) -> Naraku::Program
 ```
 
-Compiles the tree of `result`, the [`Naraku::ParseResult`](ParseResult.md) of the pattern
-`pattern` (a String, `Naraku.parse`), for `enc` with the implementation
-`implementation:` (`:c` by default, or `:ruby`). The ranges, the strings
-and the classes of case folding of the encoding are read from
-`encoding_cache` (a [`Naraku::C::EncodingCache`](C/EncodingCache.md) that the caller makes and
-gives to its compilations), which keeps those that it builds. An error of the pattern
-is a [`Naraku::ParseError`](ParseError.md). With `optimize: false`, the program is made
-without the optimizations (for the tests that compare the matchings
-with and without them). The limits of compiling are those of `result`
-(`Naraku::ParseResult#limits`: the host gives them to the parser, as
-`limits:`, and the head of the pattern lowers them), and
-`max_linear_memo_keys_per_char:`, the most keys of the memo
-locations for each position of a program memoized so that its
-`linear_time?` is true. The host gives the limits and the options of the
-matchings that the program keeps (`match_limits` and `match_options`,
-Hashes by the names of the fields of [`nk_match_limits_t`](../../c/naraku/limits.md#nk_match_limits_t) and of
-[`nk_match_options_t`](../../c/naraku/match_options.md#nk_match_options_t)), each `nil` for the defaults: the execution
-settings written at the head of the pattern lower the limits and set
-the options.
+Compiles the tree of `result`, the [`Naraku::ParseResult`](ParseResult.md) of `pattern`,
+for `enc`, raising a [`Naraku::ParseError`](ParseError.md) for an error of the pattern.
+`encoding_cache` is a [`Naraku::C::EncodingCache`](C/EncodingCache.md) that the caller reuses
+across compilations.
 
 Defined in `lib/naraku/compiler.rb`.
 

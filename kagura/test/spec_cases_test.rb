@@ -4,7 +4,6 @@ require_relative '../../test/ruby/test_helper'
 require_relative '../../test/ruby/spec_cases'
 require 'kagura'
 
-# Runs the test cases of the specification on the reference implementation.
 class SpecCasesTest < Minitest::Test
   Inputs = SpecCases::Inputs
 
@@ -35,8 +34,6 @@ class SpecCasesTest < Minitest::Test
     skip "#{assert.line}: #{e.message}"
   end
 
-  # The match of a search, or, for `MATCHES`, the successive matches (as
-  # `[[b, e], ...]` each).
   def search_by(assert)
     pattern = Inputs.pattern_of(assert) { |flag| skip "#{assert.line}: the flag #{flag}" }
     string, enc = Inputs.string_of(assert)

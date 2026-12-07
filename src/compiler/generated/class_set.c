@@ -219,17 +219,8 @@ static int ink_class_set_evaluate_block(const void* left, const void* right, voi
 }
 
 /**
- * Checks the complements, and makes the characters and the sequences of
- * the set. The keys of two codes or more, and the key of the empty
- * string, are the keys that a sequence may have and the set may have:
- * those of the strings written in the set, and, under the full case
- * folding, those of the characters whose case folding is two codes or
- * more. A key of one code is of a character.
- *
- * A complement of a set that has a sequence of characters (a string
- * written in it, or, under `i`, a sequence whose case folding is the
- * case folding of a character of it, as `ss` of `ß`), or the empty
- * string, is an error of the pattern, at the first such complement.
+ * Under `i`, a sequence whose case folding is that of a character of the
+ * set, as `ss` of `ß`, is in the set too.
  */
 static nk_error_t ink_class_set_evaluate(ink_compiler_t* compiler, nk_arena_t* arena, ink_class_set_t* self) {
   nk_error_t err;
@@ -276,8 +267,6 @@ static nk_error_t ink_class_set_evaluate(ink_compiler_t* compiler, nk_arena_t* a
         return ink_compiler_leave(scratch, scratch_mark, err);
       }
     }
-    // The nodes marked are in their order: each is cleared after its
-    // parent reads it.
     for (size_t j = 0; j < marked->len; j++) {
       size_t i = marked->items[j];
       bool both = i < error_at && self->nodes->items[i].kind == INK_CLASS_SET_KIND_COMPLEMENT;
@@ -304,8 +293,6 @@ static nk_error_t ink_class_set_evaluate(ink_compiler_t* compiler, nk_arena_t* a
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  // The longer first, and in their order for the same length (the empty
-  // string last).
   ink_class_set_evaluate_block_context_t context = {.self = self};
   err = ink_usize_array_sort(compiler, arena, found, ink_class_set_evaluate_block, &context);
   if (err != NK_SUCCESS) {
@@ -321,10 +308,6 @@ static nk_error_t ink_class_set_evaluate(ink_compiler_t* compiler, nk_arena_t* a
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * The parent and the number of the children of each node, the nodes of
- * the strings that have each key, and the nodes of the ranges.
- */
 static nk_error_t ink_class_set_index_nodes(ink_compiler_t* compiler, nk_arena_t* arena, ink_class_set_t* self) {
   nk_error_t err;
   err = ink_usize_array_new_filled(compiler, arena, self->nodes->len, 0, &self->parents);
@@ -397,12 +380,8 @@ static int ink_class_set_mark_members_block(const void* left, const void* right,
 }
 
 /**
- * Marks the nodes that have the sequence of the key `k` (`members`, with
- * the number of the children of each that do, `counts`), and gives the
- * nodes marked: the items that have it, and the nodes above them, the
- * only ones that may (an operation has a child or more). A complement
- * does not read a sequence. `visited` is false for each node before and
- * after.
+ * Gives the nodes marked as having the sequence of the key `k`: the items
+ * and their ancestors. `visited` is all false before and after.
  */
 static nk_error_t ink_class_set_mark_members(
   ink_compiler_t* compiler,
@@ -442,8 +421,7 @@ static nk_error_t ink_class_set_mark_members(
       }
     }
   }
-  // In the order of the nodes; the children (after their parents) are
-  // marked first.
+  // The children, after their parents, are marked first.
   ink_usize_array_t* order;
   err = ink_usize_array_dup(compiler, arena, marked, &order);
   if (err != NK_SUCCESS) {
@@ -492,9 +470,6 @@ static nk_error_t ink_class_set_mark_members(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * Adds the node `i` and those above it to `marked`, up to one visited.
- */
 static nk_error_t ink_class_set_mark_up(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -519,9 +494,6 @@ static nk_error_t ink_class_set_mark_up(
   return NK_SUCCESS;
 }
 
-/**
- * Whether one of the characters `chars` is in `ranges`.
- */
 static bool ink_class_set_chars_in(ink_u32_array_t* chars, ink_range_array_t* ranges) {
   bool found = false;
   for (size_t i = 0; i < chars->len; i++) {
@@ -534,12 +506,6 @@ static bool ink_class_set_chars_in(ink_u32_array_t* chars, ink_range_array_t* ra
   return found;
 }
 
-/**
- * The characters of the expression: the characters whose key is in it.
- * Under `i`, each item has the characters whose keys are those of its
- * members (it is closed), and so has each set made from them. The nodes
- * are made from the last, after their children.
- */
 static nk_error_t ink_class_set_singles_of_nodes(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -616,10 +582,6 @@ static nk_error_t ink_class_set_singles_of_nodes(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * The characters of the operation of the node `i` on the characters of
- * its children.
- */
 static nk_error_t ink_class_set_combine(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -684,10 +646,8 @@ static nk_error_t ink_class_set_combine(
 }
 
 /**
- * The characters of the union `i`, of the ranges of all its children at
- * once: one by one, each would copy those before it. The ranges are
- * added to a new array, not to those of a child (which may be those of
- * the encoding, read in place).
+ * All the children at once, as one by one would copy those before each.
+ * The ranges of a child may be the encoding's, so they are not added to.
  */
 static nk_error_t ink_class_set_union_of_children(
   ink_compiler_t* compiler,
@@ -721,9 +681,6 @@ static nk_error_t ink_class_set_union_of_children(
   return ink_compiler_leave(scratch, scratch_mark, ink_code_ranges_normalize(compiler, arena, union_, out_result));
 }
 
-/**
- * The characters whose keys are `keys`.
- */
 static nk_error_t ink_class_set_chars_of_keys(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -753,9 +710,6 @@ static nk_error_t ink_class_set_chars_of_keys(
   return ink_compiler_leave(scratch, scratch_mark, ink_code_ranges_normalize(compiler, arena, ranges, out_result));
 }
 
-/**
- * The characters whose key is that of a character of `ranges`.
- */
 static nk_error_t ink_class_set_close(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -848,12 +802,6 @@ nk_error_t ink_class_set_reader_init(
   return NK_SUCCESS;
 }
 
-/**
- * Adds the nodes of the expression `root`, in its order: the items
- * made sets, `:ranges` (the codes as written) or `:strings` (the keys
- * of arrays of codes), the negated items made complements of the
- * positive ones, and the operations, whose children follow them.
- */
 static nk_error_t ink_class_set_reader_expression(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -903,7 +851,6 @@ static nk_error_t ink_class_set_reader_expression(
       case NK_CLASS_EXPR_POSIX_CLASS:
       case NK_CLASS_EXPR_CHAR_PROP:
       {
-        // A negated item is the complement of the positive one.
         if (expr.is_positive) {
           err = ink_class_set_reader_item(compiler, arena, self, e);
           if (err != NK_SUCCESS) {
@@ -957,10 +904,6 @@ static nk_error_t ink_class_set_reader_expression(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * Ends the operations whose expressions end at `e`: their nodes are
- * followed by those of their children.
- */
 static void ink_class_set_reader_close_operations(
   ink_class_set_reader_t* self,
   ink_class_set_reader_operation_array_t* operations,
@@ -973,10 +916,6 @@ static void ink_class_set_reader_close_operations(
   }
 }
 
-/**
- * Adds the node of the operation of `expr`, and returns its index. A
- * complement has its span.
- */
 static nk_error_t ink_class_set_reader_operation(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1109,9 +1048,6 @@ static nk_error_t ink_class_set_reader_operation(
   }
 }
 
-/**
- * Adds the node of an item (the expression `e`), as positive.
- */
 static nk_error_t
 ink_class_set_reader_item(ink_compiler_t* compiler, nk_arena_t* arena, ink_class_set_reader_t* self, size_t e) {
   nk_error_t err;
@@ -1373,10 +1309,6 @@ ink_class_set_reader_item(ink_compiler_t* compiler, nk_arena_t* arena, ink_class
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * The codes of a string item (the expression `e`), a name in it giving
- * all the characters it names.
- */
 static nk_error_t ink_class_set_reader_string_codes(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1432,9 +1364,6 @@ static nk_error_t ink_class_set_reader_string_codes(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * Adds the node of the strings `list` (arrays of codes), by their keys.
- */
 static nk_error_t ink_class_set_reader_strings(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1518,10 +1447,6 @@ static nk_error_t ink_class_set_reader_add_node(
   return NK_SUCCESS;
 }
 
-/**
- * Under the full case folding, the keys of the characters whose case
- * folding is two codes or more.
- */
 static nk_error_t
 ink_class_set_reader_add_multi_folds(ink_compiler_t* compiler, nk_arena_t* arena, ink_class_set_reader_t* self) {
   nk_error_t err;
@@ -1544,9 +1469,6 @@ ink_class_set_reader_add_multi_folds(ink_compiler_t* compiler, nk_arena_t* arena
   return NK_SUCCESS;
 }
 
-/**
- * The index of the key `codes`, added with its characters.
- */
 static nk_error_t ink_class_set_reader_key_index(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1586,9 +1508,6 @@ static nk_error_t ink_class_set_reader_key_index(
   return NK_SUCCESS;
 }
 
-/**
- * The key of a character or a sequence of characters (`codes`).
- */
 static nk_error_t ink_class_set_reader_key(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1627,9 +1546,6 @@ static nk_error_t ink_class_set_reader_key(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * The characters whose key is `k` (none for the empty string).
- */
 static nk_error_t ink_class_set_reader_chars_of(
   ink_compiler_t* compiler,
   nk_arena_t* arena,

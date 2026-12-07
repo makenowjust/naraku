@@ -1,10 +1,7 @@
 # frozen_string_literal: true
 
-# The quirks shared by the Chinese and Korean encodings (Onigmo's euc_kr.c,
-# cp949.c, gbk.c, gb18030.c, big5.c and euc_tw.c). The families define the
-# charsets of these names in their own files.
+# The quirks shared by the Chinese and Korean encodings.
 module CompatRules
-  # The charsets of the Chinese and Korean encodings (the compat charsets).
   CJK_CHARSETS = %w[euc_kr cp949 gb2312 gb12345 gbk gb18030 big5 big5_hkscs big5_uao euc_tw].freeze
 
   quirk(

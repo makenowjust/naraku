@@ -1,13 +1,3 @@
-/**
- * Proof of `nk_scheme_next_inline` (and, for UTF-8, of
- * `nk_scheme_utf_8_next_inline` and `nk_scheme_utf_8_length_inline`): the
- * inline functions return the same result as `nk_scheme_next`, for every
- * length `n >= 1` and every content of the bytes.
- *
- * As in the proof of `nk_scheme_next`, only the first `min(n, lookahead)`
- * bytes exist as an object, so the inline functions read nothing else.
- */
-
 #include "proof_common.h"
 
 void harness(void) {

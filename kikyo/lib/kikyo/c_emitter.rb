@@ -12,14 +12,7 @@ require_relative 'ir'
 require_relative 'placement'
 
 module Kikyo
-  # Writes the C source of the functions of a translated file, from the
-  # checked methods (`IR`).
-  #
-  # A method that may fail (`MethodDecl#fallible`: it allocates, raises, or
-  # calls one that may fail) returns `nk_error_t`, takes the compiler and the
-  # arena of its objects first (`ink_compiler_t* compiler, nk_arena_t* arena`)
-  # and gives its value through `out_result`; each call of one is followed by
-  # the return of its error. Another returns its value.
+  # Writes the C source of the functions of a translated file.
   class CEmitter
     include CCode
     include CExpressions
@@ -29,10 +22,8 @@ module Kikyo
     include CApiCalls
     include CArenas
 
-    # The names of the indices of the loops, the first one that is free.
     INDEX_NAMES = %w[i j k m n].freeze
 
-    # `header` is the header of the translated files, as the sources include it.
     def initialize(program, functions, header:, line_directives: false)
       @program = program
       @functions = functions
@@ -41,7 +32,6 @@ module Kikyo
       @escapes = Escapes.of(functions)
     end
 
-    # The source of the translated file `path`.
     def source(path)
       functions = @functions.select { it.decl.file.path == path }
       out = Lines.new
@@ -86,8 +76,7 @@ module Kikyo
       @declared = function.params.to_h { [it, true] }.compare_by_identity
       @placement = Placement.new(function)
       @method_block = @file.leading_block(method.node)
-      # The first lines of the comments written, once each (a statement of
-      # Ruby may be several of C, as `a, b = t`).
+      # A statement of Ruby may be several of C: each comment is written once.
       @commented = Set.new
       @tail = method.fallible && method.return_type == Types::VOID ? function.body.last : nil
       out.doc(method.doc) if method.private
@@ -99,11 +88,8 @@ module Kikyo
           block(function.body, @placement.root)
           finish(function)
         end
-        # `err` is declared if a call that may fail keeps its error in it (not
-        # if it is returned at once).
         out.line('nk_error_t err;') if body.any? { it.match?(/\berr (?:=|!=) /) }
-        # A function that may fail only by raising has the compiler and the
-        # arena, but may not use them.
+        # A function that may fail only by raising may not use them.
         out.line('(void)compiler;') if method.fallible && body.none? { it.match?(/\bcompiler\b/) }
         scratch = body.any? { it.match?(/\bscratch\b/) }
         out.line('(void)arena;') if method.fallible && !scratch && body.none? { it.match?(/\barena\b/) }
@@ -114,8 +100,6 @@ module Kikyo
       out.line('}')
     end
 
-    # Whether the node calls a function that may fail (its error is kept in
-    # `err`).
     def fallible_ir?(ir)
       case ir
       when IR::Call then ir.callee.fallible
@@ -143,10 +127,6 @@ module Kikyo
       out.line("#line #{node.location.start_line} \"#{@file.path}\"") if @line_directives
     end
 
-    # Statements.
-
-    # The statements of a block (`id` of `Placement`), with the declarations
-    # of the locals that it holds before they are first used.
     def block(stmts, id)
       @placement.top_of(id).each { declare(it, Types.c_zero(it.type)) }
       stmts.each { statement(it) }
@@ -233,7 +213,6 @@ module Kikyo
       elsif (arith = compound(target, ir.value))
         right = value(arith.right)
         if ir.value.is_a?(IR::Convert) && ir.value.check
-          # The operation in the wider type is in the type of the target.
           assert_in(arith.range, arith_text(arith, value(arith.left), right), target.type)
         elsif arith.overflow
           overflow_asserts(arith, value(arith.left), right)
@@ -244,11 +223,8 @@ module Kikyo
       end
     end
 
-    # The operation of `target = value` if it is `target op= operand` (`x +=
-    # 1`): an operation on the value of the target in its type, or one in a
-    # wider type whose result is converted to the type of the target, where C
-    # computes it in that type (of 32 bits or more, with the operand in it),
-    # as the result is in the type (checked in Ruby).
+    # `target op= operand`, also for an operation in a wider type converted to
+    # the type of the target, as C computes it in that type.
     def compound(target, value)
       type = target.type
       if value.is_a?(IR::Convert) && type.is_a?(Types::Int) && type.max >= 0xFFFF_FFFF && value.value.is_a?(IR::Arith)
@@ -291,10 +267,8 @@ module Kikyo
       targets.zip(temps).each { |t, v| @out.line("#{t} = #{v};") }
     end
 
-    # Writes the value of `ir` into `lvalue` (declared as a variable of
-    # `declare` if given). `direct` is whether the address of `lvalue` can
-    # be given to a function for its result (not an element of an array,
-    # which may move).
+    # `direct`: whether a function can write its result at the address of
+    # `lvalue` (an element of an array may move).
     def into(lvalue, ir, declare: nil, direct: true)
       case ir
       when IR::MapCache, IR::ArrayLiteral
@@ -319,8 +293,6 @@ module Kikyo
           return
         end
       when IR::NewInstance
-        # A new local of the instance is the pointer that the allocation
-        # gives.
         return new_instance_into(lvalue, ir) if declare
       when IR::CaseValue, IR::Choice
         if declare || hoists?(ir)
@@ -350,7 +322,6 @@ module Kikyo
       end
     end
 
-    # Whether writing the expression needs statements before it.
     def hoists?(ir)
       found = false
       IR.walk(ir) do |node|
@@ -393,9 +364,8 @@ module Kikyo
                                          bodies: [*ir.arms.map(&:last), ir.else_body])
     end
 
-    # A switch on the subject: `arms` are `[values, writer]`. With a `break`
-    # of a loop in an arm (which would end the switch in C), the arms are an
-    # if-else chain.
+    # With a `break` of a loop in an arm, which would end the switch in C, the
+    # arms are an if-else chain.
     def switch(subject, arms, else_arm, exhaustive:, bodies: [])
       subject_c = value(subject)
       if breaks_loop?(bodies)
@@ -411,9 +381,8 @@ module Kikyo
         @out.line('}')
         return
       end
-      # A switch whose arms all return, over all the values of an enum, takes
-      # its last arm also as the default, as C does not know that the enum
-      # has no other value.
+      # C does not know that an enum has no other value: the last arm of an
+      # exhaustive switch whose arms all return is also the default.
       returns = !else_arm && exhaustive && bodies.size == arms.size + 1 &&
                 bodies[...-1].all? { returns?(it) }
       # The tag of a union has also that of `nil`, which no arm has.
@@ -464,7 +433,6 @@ module Kikyo
       found
     end
 
-    # Visits the statements of `stmts` but those in loops.
     def walk_out_of_loops(stmts, &)
       stmts.each do |stmt|
         case stmt
@@ -481,10 +449,7 @@ module Kikyo
       end
     end
 
-    # The line of `if`, `} else if` or `while` (`keyword`) of the condition
-    # `cond`, or, if it does not fit, the condition on the lines between
-    # `keyword (` and `) {`, as clang-format puts it (`BlockIndent`): a chain
-    # of `&&` or `||` broken after its operators.
+    # A condition that does not fit is split as clang-format splits it.
     def condition_line(keyword, cond)
       flat = "#{keyword} (#{cond.flat}) {"
       return @out.line(flat) if @out.fits?(flat)
@@ -494,8 +459,6 @@ module Kikyo
       @out.line(') {')
     end
 
-    # A loop whose condition needs statements before it makes them in the
-    # loop, before it breaks out if the condition is false.
     def while_statement(ir)
       if attempt { @cond = value(ir.cond) }.nil?
         condition_line('while', @cond)
@@ -518,7 +481,6 @@ module Kikyo
       @loop_indices.push(index)
       @out.line("for (size_t #{index} = 0; #{index} < #{array}->len; #{index}++) {")
       @out.indented do
-        # The entries of a Hash, of their keys and their values.
         map = ir.array.type.is_a?(Types::Map)
         element_lines(map ? nil : ir.array.type.elem, ir.params, "#{array}->#{map ? 'entries' : 'items'}[#{index}]")
         block(ir.body, @placement.id_of(ir.body))
@@ -527,9 +489,7 @@ module Kikyo
       @loop_indices.pop
     end
 
-    # The locals `params` of the element `elem` of a loop (the C of the item
-    # of the array, or of the entry of a Hash, whose `elem` is `nil`): the
-    # element, or the fields of a tuple (or the key and the value).
+    # `elem` is `nil` for the entries of a Hash.
     def element_lines(elem, params, item)
       if params.size == 1
         local = params[0]
@@ -542,7 +502,6 @@ module Kikyo
       end
     end
 
-    # The C of the array of a loop: a variable, or a variable that keeps it.
     def loop_array(ir)
       c = value(ir).flat
       return c if c.match?(/\A[a-z_][a-z0-9_]*\z/) || c.match?(/\Aself->[a-z_][a-z0-9_]*\z/)
@@ -552,7 +511,6 @@ module Kikyo
       name
     end
 
-    # `set.merge(array)`: each element added in turn.
     def merge_into_set(ir)
       set = value(ir.set)
       array = loop_array(ir.array)
@@ -582,8 +540,6 @@ module Kikyo
         (2..).lazy.map { "i#{it}" }.find { !@names.include?(it) && !@loop_indices.include?(it) }
     end
 
-    # A name of a temporary of C from `base` (a keyword of C, or a name of the
-    # translated C, takes `_` after it), not that of another.
     def temp_name(base)
       base = base.nil? || base.empty? ? 'value' : CCode.local_name(base)
       name = base
@@ -605,7 +561,6 @@ module Kikyo
       end
       if ir.value && fallible_ir?(ir.value) && !ir.value.is_a?(IR::SortedCopy) && !ir.value.is_a?(IR::MapCache) &&
          !ir.value.is_a?(IR::ArrayLiteral) && !ir.value.is_a?(IR::NewInstance) && !ir.value.is_a?(IR::CCall)
-        # The value of a call that may fail is the result of the function.
         return @out.statement('return ', leave(fallible_call(ir.value, text('out_result'))), ';')
       end
 
@@ -613,7 +568,6 @@ module Kikyo
       @out.statement('return ', leave('NK_SUCCESS'), ';')
     end
 
-    # The C lvalue of a target.
     def lvalue(target)
       case target
       when IR::LocalTarget then target.local.c_name

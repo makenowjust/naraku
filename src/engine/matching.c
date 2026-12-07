@@ -1,7 +1,5 @@
-// The matching state (naraku/internal/engine_state.h), and how its matchings
-// run: by the virtual machine (vm.c), by the Pike VM on the NFA of the
-// program (pike.c), or by its DFA (dfa.c), as the engine of the state says
-// (`ink_engine_t`).
+// The matching state, and how its matchings run: by the virtual machine, by
+// the Pike VM, or by the DFA.
 
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/engine.h>
@@ -10,12 +8,6 @@
 #include <naraku/internal/engine_state.h>
 
 #include <string.h>
-
-// ============================================================================
-//
-// The state
-//
-// ============================================================================
 
 #define INITIAL_CAP 64
 
@@ -54,8 +46,6 @@ void ink_matching_state_set_interrupt_check(ink_matching_state_t* state, nk_inte
   state->check.interrupt_data = user_data;
 }
 
-// Begins a matching by `prog`: with the limits and the options of the state,
-// or those of the program, and no deadline yet.
 static void begin_matching(const ink_program_t* prog, ink_matching_state_t* state) {
   const nk_match_limits_t* limits = state->has_limits ? &state->limits : &prog->match_limits;
   state->stack_limit = limits->max_match_stack_size;
@@ -140,7 +130,6 @@ void ink_matching_state_free(ink_matching_state_t* state) {
   NARAKU_XFREE_SIZED(state, sizeof(*state));
 }
 
-// The bytes of the stacks of a state (the registers with the frames).
 static size_t stack_bytes(const ink_matching_state_t* state) {
   return state->choices_cap * sizeof(ink_choice_t) + state->trail_cap * sizeof(ink_trail_t) +
          state->regs_cap * sizeof(size_t) + state->memo.stack_cap * sizeof(ink_memo_entry_t);
@@ -151,7 +140,6 @@ nk_error_t ink_matching_state_grow(const ink_matching_state_t* state, void** ite
   if (new_cap < *cap || new_cap > SIZE_MAX / size) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  // The other stack, and this one grown.
   size_t others = stack_bytes(state) - *cap * size;
   if (new_cap * size > state->stack_limit || others > state->stack_limit - new_cap * size) {
     return NK_ERR_MATCH_STACK_LIMIT_EXCEEDED;
@@ -165,27 +153,16 @@ nk_error_t ink_matching_state_grow(const ink_matching_state_t* state, void** ite
   return NK_SUCCESS;
 }
 
-// ============================================================================
-//
-// The engines
-//
-// ============================================================================
-
-// The bit of an engine in `engines_used` of the state.
 #define ENGINE_BIT(engine) (UINT32_C(1) << (engine))
 
-// Whether the matchings by the state run by the Pike VM.
 static bool by_pike(const ink_program_t* prog, const ink_matching_state_t* state) {
   return state->engine == INK_ENGINE_PIKE && prog->nfa.num_states > 0;
 }
 
-// Whether the virtual machine runs what the DFA does not: otherwise, the Pike
-// VM does, for a program that does not backtrack.
 static bool by_vm(const ink_program_t* prog, const ink_matching_state_t* state) {
   return !prog->no_backtrack || state->engine == INK_ENGINE_BACKTRACK;
 }
 
-// Runs the program by the Pike VM (from `start` only, if `anchored`).
 static nk_error_t pike_search(
   const ink_program_t* prog,
   ink_matching_state_t* state,
@@ -213,7 +190,6 @@ static nk_error_t pike_search(
   );
 }
 
-// Runs the program by the virtual machine from `pos` only.
 static nk_error_t vm_match_at(
   const ink_program_t* prog,
   ink_matching_state_t* state,
@@ -228,8 +204,6 @@ static nk_error_t vm_match_at(
   return ink_vm_match_at(prog, state, str, len, pos, begin_of_matching, match, matched);
 }
 
-// Whether the matchings by the state run by the DFA: the searches (from a
-// position on), or the matchings at a position if `anchored`.
 static bool by_dfa(const ink_program_t* prog, const ink_matching_state_t* state, bool anchored) {
   switch (state->engine) {
     case INK_ENGINE_AUTO:
@@ -241,10 +215,7 @@ static bool by_dfa(const ink_program_t* prog, const ink_matching_state_t* state,
   }
 }
 
-// Searches by the DFA (from `start` only, if `anchored`): the range of the
-// match, then its groups by the virtual machine (or the Pike VM) from its
-// beginning if the program records them. `*done` is false if the search gave
-// up.
+// `*done` is false if the DFA gave up.
 static nk_error_t dfa_search(
   const ink_program_t* prog,
   ink_matching_state_t* state,
@@ -286,7 +257,6 @@ static nk_error_t dfa_search(
     }
     return vm_match_at(prog, state, str, len, begin, begin_of_matching, match, matched);
   }
-  // The groups that the NFA does not record (as in `x{0}`) are not set.
   match->captures[0] = begin;
   match->captures[1] = end;
   for (size_t i = 2; i < 2 * (prog->num_captures + 1); i++) {
@@ -328,8 +298,7 @@ nk_error_t ink_match_at(
   return vm_match_at(prog, state, str, len, pos, begin_of_matching, match, matched);
 }
 
-// Searches `str` from `start` (see `ink_search`), keeping the records of the
-// memo table if `again` (see `ink_search_again`).
+// Keeps the records of the memo table if `again`.
 static nk_error_t search(
   const ink_program_t* prog,
   ink_matching_state_t* state,

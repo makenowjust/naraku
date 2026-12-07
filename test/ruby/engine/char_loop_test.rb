@@ -2,24 +2,11 @@
 
 require_relative '../test_helper'
 
-# The greedy loops of a character (LOOP_SET, and the ranges of an absence
-# operator) read a run of characters at once, and give them back one at a
-# time: their matchings are those of the programs without the optimizations
-# (whose loops push a choice for each character), with the memo table and
-# without it, from each byte of the strings (in the middle of a character
-# too), on invalid characters, and in the encodings whose heads of the
-# characters are found otherwise than in UTF-8.
 module EngineCharLoopTest
   include NarakuImplementations
 
   UTF_8 = Naraku::Encoding::UTF_8
 
-  # The loops of a character: empty runs, runs to the end of the string, two
-  # runs one after another, runs in a capture, in a repetition, in an atomic
-  # group, in a lookaround and in a call, and those after the first
-  # iterations of a counted repetition. Then loops that keep a choice for
-  # each character: lazy, with a capture, counted, case-folded, and read
-  # backward.
   LOOPS = [
     '.*', '.*foo', '(?m).*b', '"[^"]*"', '\w+ing\b', '\w+\d', 'a*', 'a*a', 'x*', '[a-z]*[a-z]{3}', '[^,]*,[^,]*,x',
     '.*$', '[a-z]*\z', '(.*)b', '(?:.*,){2}x', '(?>.*)a', '(?>a*)a', 'a*+a', '(?=.*b)a', '(?:a|b)*b', 'a.*b.*c',
@@ -37,13 +24,8 @@ module EngineCharLoopTest
     STRINGS.each { |string| LOOPS.each { compare(UTF_8, it, string) } }
   end
 
-  # The keys of the memo table at the positions of a run: reached from each
-  # number of the iterations before it, so that a run reaches some recorded
-  # before (and fails there), in a loop, and in atomic groups, lookarounds
-  # and before back references, whose loops read a character at a time.
-  # Then the loops whose heads are also the memo locations of the joins of
-  # the alternations before them, and the loops in counted repetitions,
-  # whose exits are memo locations too.
+  # So that a run reaches the keys of the memo table recorded before and fails
+  # there.
   MEMO_PATTERNS = [
     '\A(?:a|a)*[ab]*c', '\A(?:aa|a)*[ab]*c', '\A(?:a|ba)*[ab]*c', '\A(?:[ab]*c|a)*d', '\A(?:(?:a|a)[ab]*)*c',
     '\A(?:a|ab){0,3}[ab]*c', '\A(?:a|ab){0,30}[ab]*c', '(?>[ab]*c|a)*d', '\A(?:(?=[ab]*c)a)*b', '(a|b)[cd]*\1',
@@ -59,7 +41,6 @@ module EngineCharLoopTest
     MEMO_STRINGS.each { |string| MEMO_PATTERNS.each { compare(UTF_8, it, string) } }
   end
 
-  # The ranges of an absence operator, as far as the shortest match found.
   ABSENCE = ['(?~abc)', '/\*(?~\*/)\*/', '"(?~")"', '(?~\n\n)', '(?~the)', 'a(?~b)c', '(?~a|bc)d', '(?~é)'].freeze
 
   ABSENCE_STRINGS = [
@@ -72,11 +53,7 @@ module EngineCharLoopTest
   end
 
   # In Shift_JIS, the second byte of `ソ` is `\`, and in EUC-JP, the bytes of
-  # `■` are in `アＢ` across its two characters: a run gives back the
-  # characters that it read. In UTF-16, the characters may be surrogate
-  # pairs, and a search that begins at an odd byte reads them from there.
-  # The exit of `.*.` may be at each position: a run gives back each
-  # character (as one choice for three positions or more).
+  # `■` are in `アＢ` across its two characters.
   ENCODINGS = [
     [Naraku::Encoding::SHIFT_JIS, ['.*\\\\', '[^x]*\\\\', '.*ソ', '(?~ソ)\\\\', '.*.\\\\', '.*[ソ\\\\]x'],
      ['ソソ\\ソソ', 'ソ\\', 'ソソa', 'aソ\\b', 'ソソソ\\x']],
@@ -101,9 +78,6 @@ module EngineCharLoopTest
     assert_equal [[0, 8]], search(utf16, '.*b', 'a😀b😀c')
   end
 
-  # A run of many characters gives them back from its end: in EUC-JP, where
-  # the bytes of the characters of the run are all second bytes, the heads
-  # found back to its beginning are kept.
   def test_long_runs
     {
       UTF_8 => ['.*あ', '(?~いあ)い'], Naraku::Encoding::EUC_JP => ['.*あ', '(?~いあ)い'],
@@ -132,8 +106,6 @@ module EngineCharLoopTest
 
   private
 
-  # The matches of `pattern` on `string` with the optimizations (with the
-  # memo table, without it, and from its countdown), and without them.
   def compare(enc, pattern, string, starts: nil)
     bytes = string.b
     regexps = [[false, :never], [true, :never], [true, :always], [true, :auto]].map do |optimize, mode|

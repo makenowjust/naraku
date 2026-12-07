@@ -4,8 +4,8 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/encoding.rb`.
 
-A code that folds to the head of a sequence of codes, an item of
-`Naraku::Encoding#unfold` ([`nk_unfold_item_t`](../../../c/naraku/encoding.md#nk_unfold_item_t)).
+A code that folds to the head of a sequence of codes
+([`nk_unfold_item_t`](../../../c/naraku/encoding.md#nk_unfold_item_t)).
 
 ## Instance methods
 
@@ -15,7 +15,7 @@ A code that folds to the head of a sequence of codes, an item of
 code
 ```
 
-The code that folds to them.
+(No description.)
 
 A member, defined in `lib/naraku/encoding.rb`.
 
@@ -29,4 +29,8 @@ The number of the codes at the head of the given sequence that the
 code folds to.
 
 A member, defined in `lib/naraku/encoding.rb`.
+
+## Without a description
+
+- `#code`
 

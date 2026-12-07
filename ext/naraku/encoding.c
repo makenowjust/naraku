@@ -66,15 +66,13 @@ nk_encoding_cache_t* naraku_c_encoding_cache_get(VALUE obj) {
 // `Naraku::C::GraphemeCache`: an `nk_grapheme_cache_t` and its storage
 // ----------------------------------------------------------------------------
 
-// The mode of a `grapheme_cache_t` that is not used yet.
 #define GRAPHEME_CACHE_NO_MODE (-1)
 
 typedef struct {
   nk_grapheme_cache_t cache;
   bool initialized;
-  // A cache is valid only for one encoding, one mode and one text: the ones
-  // that it was first used with (`NULL`, `GRAPHEME_CACHE_NO_MODE` and `Qnil`
-  // before it), the text as a frozen String. The encodings are static.
+  // Valid only for the encoding, the mode and the text that it was first used
+  // with. The encodings are static.
   const nk_encoding_t* encoding;
   int mode;
   VALUE text;
@@ -207,7 +205,6 @@ static VALUE c_encoding_prop_ranges_cached(VALUE self, VALUE enc, VALUE m, VALUE
 // Properties of strings
 // ----------------------------------------------------------------------------
 
-// The strings of an `nk_strings_t`, each as an Array of its codes.
 static VALUE strings_new(const nk_strings_t* strings) {
   VALUE ary = rb_ary_new_capa((long)strings->count);
   for (size_t i = 0; i < strings->size; i += 1 + strings->data[i]) {
@@ -305,7 +302,6 @@ static VALUE c_encoding_fold(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VA
 typedef size_t
 unfold_t(const nk_encoding_t*, nk_charset_mode_t, nk_case_fold_t, const uint32_t*, size_t, nk_unfold_item_t*);
 
-// `nk_encoding_unfold` or `nk_encoding_unfold_exact`: the items.
 static VALUE unfold(unfold_t* function, VALUE enc, VALUE m, VALUE case_fold, VALUE codes) {
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
   nk_charset_mode_t mode = naraku_c_charset_mode(m);
@@ -344,8 +340,6 @@ static VALUE c_encoding_fold_classes(VALUE self, VALUE enc, VALUE m, VALUE case_
   nk_charset_mode_t mode = naraku_c_charset_mode(m);
   nk_case_fold_t fold = naraku_c_case_fold_get(case_fold);
   size_t capacity = NUM2SIZET(cap);
-  // The buffer is of the elements that are written: the capacity, or all the
-  // elements when the capacity is larger.
   size_t total = nk_encoding_fold_classes(encoding, mode, fold, NULL, 0);
   if (capacity > total) {
     capacity = total;
@@ -404,7 +398,6 @@ static VALUE case_map_state_init(void) {
   return rb_obj_freeze(case_map_state_new(state));
 }
 
-// An operation of case mapping (`nk_case_map_op_t`).
 static nk_case_map_op_t get_case_map_op(VALUE op) {
   int value = NUM2INT(op);
   if (value < NK_CASE_MAP_UPCASE || value > NK_CASE_MAP_FOLD) {
@@ -591,15 +584,8 @@ static VALUE c_grapheme_cache_init(VALUE self, VALUE cache, VALUE bits_cap) {
   return Qnil;
 }
 
-// The cache of the argument `cache` of a question about `bytes` with
-// `encoding` and `mode`: `NULL` for `nil`, or the cache of a
-// `Naraku::C::GraphemeCache` that is initialized and that is not of another
-// encoding, another mode or other bytes. Called after the conversions of the
-// other arguments (which may run methods that change the cache or the bytes),
-// just before the question. A cache that is not used yet takes the encoding,
-// the mode and the bytes. `*text` is the bytes that the question reads:
-// `bytes` without a cache, and the bytes of the cache with one (the same as
-// `bytes`, and they do not change).
+// Called after the conversions of the other arguments, which may change the
+// cache or the bytes. `*text` is the bytes to read: the cache's own, if any.
 static nk_grapheme_cache_t*
 grapheme_cache_of(VALUE cache, const nk_encoding_t* encoding, nk_charset_mode_t mode, VALUE bytes, VALUE* text) {
   *text = bytes;
@@ -712,17 +698,14 @@ void Init_naraku_encoding(void) {
   define_encoding("UTF8_KDDI", &nk_encoding_utf8_kddi);
   define_encoding("UTF8_SOFTBANK", &nk_encoding_utf8_softbank);
 
-  // ---- Korean (EUC-KR, CP949)
   define_encoding("EUC_KR", &nk_encoding_euc_kr);
   define_encoding("CP949", &nk_encoding_cp949);
 
-  // ---- Simplified Chinese (GB2312, GB12345, GBK, GB18030)
   define_encoding("GB2312", &nk_encoding_gb2312);
   define_encoding("GB12345", &nk_encoding_gb12345);
   define_encoding("GBK", &nk_encoding_gbk);
   define_encoding("GB18030", &nk_encoding_gb18030);
 
-  // ---- Traditional Chinese (Big5, CP950, Big5-HKSCS, CP951, Big5-UAO, EUC-TW)
   define_encoding("BIG5", &nk_encoding_big5);
   define_encoding("CP950", &nk_encoding_cp950);
   define_encoding("BIG5_HKSCS", &nk_encoding_big5_hkscs);
@@ -730,13 +713,11 @@ void Init_naraku_encoding(void) {
   define_encoding("BIG5_UAO", &nk_encoding_big5_uao);
   define_encoding("EUC_TW", &nk_encoding_euc_tw);
 
-  // ---- Special (MacJapanese, Emacs-Mule)
   define_encoding("MAC_JAPANESE", &nk_encoding_mac_japanese);
   define_encoding("EMACS_MULE", &nk_encoding_emacs_mule);
   define_encoding("STATELESS_ISO_2022_JP", &nk_encoding_stateless_iso_2022_jp);
   define_encoding("STATELESS_ISO_2022_JP_KDDI", &nk_encoding_stateless_iso_2022_jp_kddi);
 
-  // ---- Single-byte (the remaining single-byte encodings)
   define_encoding("ISO_8859_2", &nk_encoding_iso_8859_2);
   define_encoding("ISO_8859_3", &nk_encoding_iso_8859_3);
   define_encoding("ISO_8859_4", &nk_encoding_iso_8859_4);

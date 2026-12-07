@@ -1,11 +1,3 @@
-/**
- * Proof of `nk_scheme_offset_of`, for every index, every content of the bytes
- * up to `PROOF_BOUND` bytes and every `nk_scheme_next` that satisfies its
- * contract (proof_next_contract.h): the offset is the one of the character of
- * the index in the forward scan with `nk_scheme_next`, or the number of bytes
- * beyond the last character.
- */
-
 // proof: replace calls nk_scheme_next with proof_next_by_contract
 // proof: replace calls ascii_prefix with proof_ascii_prefix_by_contract
 

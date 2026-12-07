@@ -7,23 +7,9 @@ require_relative 'generated_files'
 require_relative 'translated_files'
 
 # The generated files are in the repository, so that building Naraku needs
-# neither Ruby nor the UCD: `rake build` does not generate them. After a change
-# to a generator (rakelib/generators/) or to its inputs, run `rake generate`;
-# `rake lint:generated` checks that the files in the repository are the output
-# of the generators.
-#
-# The generators read the UCD of UNICODE_VERSION and UNICODE_OLDER_VERSIONS
-# (`rake data:unicode` puts it in data/unicode/VERSION) and the mapping tables
-# (`rake data:mappings` downloads the ones that the repository does not
-# contain). Without them, they stop with an error and write nothing.
+# neither Ruby nor the UCD.
 
-# The rules of the generated files (`generated_rules`): target => the
-# generator (a method of rakelib/generators/ that writes the target, called as
-# `generator.call(out, *args)`), its inputs besides the file of the generator
-# (`inputs`: the libraries it requires and the data it reads), and the group
-# of the files generated in one process (`group`; by default the file alone).
-# See rakelib/generated_files.rb. The generators and the libraries are loaded
-# only for the tasks that need the rules.
+# The generators and the libraries are loaded only for the tasks that need the rules.
 module GeneratedRules
   module_function
 
@@ -31,24 +17,17 @@ module GeneratedRules
 
   def ruby_files(*patterns) = patterns.flat_map { FileList[it].to_a }
 
-  # The UCD of the versions.
   def ucd_files(*versions) = versions.flat_map { Dir["data/unicode/#{it}/**/*"] }.select { File.file?(it) }.sort
 
   def load_generators
     Dir[File.join(__dir__, 'generators', '*.rb')].each { require it }
   end
 
-  # The public headers (include/naraku.h, include/naraku_prism.h and the headers
-  # of include/naraku; the internal ones are in include/naraku/internal), the
-  # inputs of their documentation (the generator reads the public headers as
-  # one translation unit).
+  # The public headers, which the generator reads as one translation unit.
   def api_doc_inputs = [*FileList['include/*.h'].sort, *FileList['include/naraku/*.h'].sort]
 
   def api_doc_headers = api_doc_inputs.map { it.delete_prefix('include/') }
 
-  # Whether the generated sources of the compiler have `#line` directives back
-  # to the Ruby, for a debugger (`LINE_DIRECTIVES=1 rake generate`; the files of
-  # the repository have none).
   def line_directives? = ENV['LINE_DIRECTIVES'] == '1'
 
   def build
@@ -56,16 +35,12 @@ module GeneratedRules
     unicode_sources = ruby_files('tools/lib/unicode/*.rb')
     unicode = [*unicode_sources, *ucd_files(UNICODE_VERSION)]
     unicode_versions = [*unicode_sources, *ucd_files(UNICODE_VERSION, *UNICODE_OLDER_VERSIONS)]
-    # The mapping tables in the repository are the files of data/mappings, out of
-    # the downloaded ones (Downloads::Mappings::DIR).
     compat = [
       'tools/lib/compat_rules.rb', *ruby_files('tools/lib/compat/*.rb'),
       *FileList['data/mappings/**/*'].select { File.file?(it) && !it.start_with?("#{Downloads::Mappings::DIR}/") },
       *Downloads::Mappings::FILES.keys.map { Downloads::Mappings.path(it) }, *unicode
     ]
     encodings = ['tools/lib/encodings.rb']
-    # Kikyo, the headers of the C API that it reads (but the header that it
-    # writes), and the files that it translates (rakelib/translated_files.rb).
     kikyo = [*ruby_files('kikyo/lib/kikyo.rb', 'kikyo/lib/kikyo/*.rb'),
              *(FileList['include/naraku/**/*.h'].sort - ['include/naraku/internal/compiler.h'])]
     translated = CompilerTranslation::FILES
@@ -91,18 +66,15 @@ module GeneratedRules
       generated_source('src/encoding', 'normalization_unicode.h') => {
         generator: g::NormalizationTables.method(:generate), args: [UNICODE_VERSION], inputs: unicode
       },
-      # The conformance test of NormalizationTest.txt, as case files of the tests in C.
       'test/cases/normalization_test.txt' => {
         generator: g::TestData.method(:normalization_test), args: [UNICODE_VERSION], inputs: unicode
       },
       'test/cases/normalization_test_unchanged.txt' => {
         generator: g::TestData.method(:normalization_unchanged), args: [UNICODE_VERSION], inputs: unicode
       },
-      # The names of the characters of the UCD, as a case file of the tests in C.
       'test/cases/char_names_ucd.txt' => {
         generator: g::TestData.method(:char_names), args: [UNICODE_VERSION], inputs: unicode
       },
-      # The expected boundaries of GraphemeBreakTest.txt, as a case file of the tests in C.
       'test/cases/grapheme_break_test.txt' => {
         generator: g::TestData.method(:grapheme_breaks), args: [UNICODE_VERSION], inputs: unicode
       },
@@ -126,13 +98,9 @@ module GeneratedRules
         generator: g::UnicodeTables.method(:upper_or_title), args: [UNICODE_VERSION, *UNICODE_OLDER_VERSIONS],
         inputs: unicode_versions
       },
-      # The instructions of the virtual machine of the matching.
       generated_source('src/engine', 'insns.h') => {
         generator: g::EngineInsnsHeader.method(:generate), args: [], inputs: ['tools/lib/engine_insns.rb']
       },
-      # The parts of the compiler translated from Ruby to C by Kikyo (kikyo/lib/kikyo.rb):
-      # the header, and a source for each translated file (at its path in
-      # lib/naraku/compiler).
       CompilerTranslation::HEADER => {
         generator: g::CompilerC.method(:header), args: [translated, CompilerTranslation::HEADER], inputs: [*kikyo, *translated], group: 'compiler'
       },
@@ -150,9 +118,6 @@ module GeneratedRules
           { generator: g::Encodings.method(:prism_encodings), args: [group], inputs: encodings },
         ]
       end,
-      # A compat charset (with its set of the codes that begin a constant name), its
-      # case mapping of strings, in sources of their own, and the copy of the set
-      # for the encodings for prism.
       **COMPAT_CHARSETS.each_with_object({}) do |(name, (symbol, scheme)), compat_rules|
         {
           charset_source(symbol.delete_prefix('ink_charset_')) => :compat_charset,
@@ -166,21 +131,17 @@ module GeneratedRules
       **CONSISTENT_CHARSETS.to_h do |name, (symbol, scheme)|
         [
           charset_source(symbol.delete_prefix('ink_charset_')),
-          # It checks the case of the codes of the compat charsets of its encodings (tools/lib/encodings.rb).
+          # It checks the case of the codes of the compat charsets of its encodings.
           { generator: g::ConsistentCharset.method(:generate), args: [UNICODE_VERSION, name, symbol, scheme],
             inputs: [*compat, charsets, *encodings] },
         ]
       end,
-      # The definition of each encoding in a source of its own, and the declarations
-      # of the charsets.
       **ENCODINGS.keys.to_h do |name|
         [encoding_source(name), { generator: g::Encodings.method(:encoding), args: [name], inputs: encodings, group: 'encodings' }]
       end,
       'include/naraku/internal/charsets.h' => {
         generator: g::Encodings.method(:declarations), args: [], inputs: encodings, group: 'encodings'
       },
-      # The documentation of the C API (docs/api/c): a page per public header and the
-      # index, from the declarations as clang reads them.
       **api_doc_headers.to_h do |name|
         ["docs/api/c/#{name.delete_suffix('.h')}.md",
          { generator: g::ApiDoc.method(:page), args: [name], inputs: api_doc_inputs, group: 'api doc' }]
@@ -188,9 +149,6 @@ module GeneratedRules
       'docs/api/c/README.md' => {
         generator: g::ApiDoc.method(:index), args: [], inputs: api_doc_inputs, group: 'api doc'
       },
-      # The documentation of the API of the Ruby extension (docs/api/ruby): a page
-      # per module or class and the index, from the sources of the extension in
-      # C and in Ruby (with the headers, for the links to the C API).
       **g::RubyApiDoc.namespace_paths.to_h do |path|
         ["docs/api/#{g::RubyApiDoc.page_path(path)}",
          { generator: g::RubyApiDoc.method(:page), args: [path], inputs: g::RubyApiDoc.inputs, group: 'api doc' }]
@@ -199,18 +157,13 @@ module GeneratedRules
         generator: g::RubyApiDoc.method(:index), args: [], inputs: g::RubyApiDoc.inputs, group: 'api doc'
       },
     }
-    # NK_MAX_UNFOLD_ITEMS, from the Unicode charset and the tables of all the charsets above.
     charset_files = rules.keys.grep(%r{/generated/charset_}).sort
-    # The sources by the encodings (sources.mk), from the sources of src/ (also
-    # the generated ones).
     sources = [*FileList['src/**/*.c'], *rules.keys.grep(%r{\Asrc/.*\.c\z})].uniq.sort
     rules.merge(
       'include/naraku/unfold_limit.h' => {
         generator: g::Charsets.method(:unfold_limit), args: [UNICODE_VERSION, *charset_files],
         inputs: [*unicode, *charset_files]
       },
-      # The sources that prism compiles (prism_sources.mk), for the builds of
-      # prism without Ruby.
       'prism_sources.mk' => {
         generator: g::Encodings.method(:prism_build_sources), args: [], inputs: encodings
       },
@@ -220,8 +173,6 @@ module GeneratedRules
     )
   end
 
-  # The jobs of the rules (rakelib/generated_files.rb): the inputs of a job
-  # are the file of its generator and the inputs of its rule.
   def jobs
     all.map do |target, rule|
       generator = rule[:generator]
@@ -240,17 +191,13 @@ def require_ucd
   end
 end
 
-# Loads the data that most generators share, before the processes of the
-# generators fork.
 def preload_generator_data
   Unicode::CharPropCatalog.shared(UNICODE_VERSION)
   Unicode::CaseMap.shared(UNICODE_VERSION)
   Unicode::Normalization.shared(UNICODE_VERSION)
 end
 
-# Runs `jobs` into `out_of.call(job)` in parallel and records their
-# fingerprints (`fingerprints`, with the digests of their outputs). Returns the
-# results of `GeneratedFiles.run`.
+# Records the fingerprints of the jobs into `fingerprints`.
 def run_generators(jobs, fingerprints, digests, out_of:)
   require_ucd unless jobs.empty?
   inputs = jobs.to_h { [it.target, GeneratedFiles.fingerprint(it, digests)] }
@@ -268,16 +215,13 @@ def run_generators(jobs, fingerprints, digests, out_of:)
   results
 end
 
-# Whether the generated file is older than an input (when its generation has
-# no fingerprint, as in a fresh clone: the files of the repository are taken as
-# they are when they are not older than the inputs).
+# Without a fingerprint, as in a fresh clone, a file is kept unless it is older
+# than an input.
 def older_than_inputs?(job)
   !File.exist?(job.target) || job.inputs.any? { File.exist?(it) && File.mtime(it) > File.mtime(job.target) }
 end
 
-# Generates the files whose inputs have changed since their last generation
-# (all with `FORCE=1`). A file that the generator of another one reads (the
-# charsets for NK_MAX_UNFOLD_ITEMS) is generated before it.
+# A file that the generator of another one reads is generated before it.
 def codegen(only: nil)
   fingerprints = GeneratedFiles.load_fingerprints
   force = ENV['FORCE'] == '1'
@@ -302,10 +246,6 @@ def codegen(only: nil)
   end
 end
 
-# Generates the documentation of the API (the files of docs/api whose inputs
-# have changed: the C API and the API of the Ruby extension), or with
-# INTERNAL=1, the documentation of all the headers
-# (with the internal ones) into build/doc-internal, apart from the repository.
 def generate_api_doc
   if ENV['INTERNAL'] == '1'
     GeneratedRules.load_generators
@@ -325,10 +265,8 @@ def generate_api_doc
   end
 end
 
-# Checks that the generated files are the output of their generators: the
-# ones whose inputs have not changed since they were last checked or generated
-# are compared by the digest of that output (all are generated again with
-# FORCE=1).
+# The files whose inputs have not changed since they were last checked are
+# compared by the digest of their last output.
 def check_generated
   out_dir = 'build/check_generated'
   fingerprints = GeneratedFiles.load_fingerprints

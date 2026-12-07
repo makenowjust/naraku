@@ -6,36 +6,13 @@ require_relative 'ir'
 require_relative 'types'
 
 module Kikyo
-  # The stages of the compilation, the methods of `#: %a{stage} (PARAMS) ->
-  # TYPE`, for `Checker`. In C, a stage runs in arenas of its own, and its
-  # result is copied into new arenas (by the functions of `CCopies`), which
-  # are then the arenas of its caller: the arenas of the stage, and those of
-  # the caller before it, with the inputs of the stage, are freed after it
-  # (naraku/internal/compiler_runtime.h). In Ruby, whose objects the GC frees,
-  # a stage is a call as another, and its copy the same object.
-  #
-  # So the caller of a stage
-  #
-  # - calls it as a statement of its body (not in a branch, a loop or an
-  #   expression): `x = stage(...)` (`x` a local), or `stage(...)` of a stage
-  #   of no value;
-  # - reads after it no variable that it had before it of a type that has
-  #   objects of the arena (`Types.arena?`), but the local of the result: the
-  #   variables that it gives to the stage, and its other parameters and
-  #   locals, are of the arena that the stage frees;
-  # - is a method of a module or a singleton method, not an instance method
-  #   (whose instance is in that arena);
-  # - is not called by the translated methods (a method that calls a stage
-  #   frees the arena of its caller as the stage does): the C calls it, as
-  #   `ink_program_of` calls `Pipeline.compile`.
-  #
-  # And the result of a stage has no type that has itself in it (through the
-  # instance variables of a class), whose copy would be a recursion.
+  # In C, a stage (`%a{stage}`) runs in arenas of its own, and its result is
+  # copied into new arenas for its caller; the old arenas are freed after it.
+  # So its caller calls it as a statement, reads after it no variable of the
+  # old arenas, is not an instance method, and is not called from C.
   module Stages
     private
 
-    # The statements `body` of a function whose parameters are `params`, with
-    # the calls of the stages made `IR::Stage`, checked.
     def stage_statements(body, params)
       staged = {}.compare_by_identity
       body = body.map do |stmt|
@@ -59,8 +36,6 @@ module Kikyo
       body
     end
 
-    # The statement `stmt` as an `IR::Stage` if it is a call of a stage: `x =
-    # stage(...)` or `stage(...)`; or nil.
     def stage_of(stmt)
       case stmt
       when IR::Assign
@@ -77,9 +52,6 @@ module Kikyo
       end
     end
 
-    # Checks that the statements after the stage `body[index]` read no
-    # variable of the arena that it frees: one of a type that has objects of
-    # the arena (but its result), that the function had before it.
     def read_after_stage(body, params, index)
       stage = body[index]
       before = [*params, *locals_in(body[0...index]), *locals_in(stage.call)]
@@ -95,16 +67,12 @@ module Kikyo
       end
     end
 
-    # The locals that the statements or the expressions `node` read or write.
     def locals_in(node)
       found = []
       IR.walk(node) { found << it.local if it.is_a?(IR::LocalRef) || it.is_a?(IR::LocalTarget) }
       found
     end
 
-    # Checks, after the methods are marked (`CallGraph.mark`), that the
-    # translated methods call no method that calls a stage, and that the
-    # results of the stages are copied without a recursion.
     def stages_called_from_c(functions)
       callers = functions.select { |function| function.body.any?(IR::Stage) }.map(&:decl)
       functions.each do |function|

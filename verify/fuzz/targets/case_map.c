@@ -1,23 +1,7 @@
 /**
- * The case mapping of strings (`nk_encoding_case_map`) on any bytes, with the
- * checks of `test_check_case_map_text` (test/c/case_map_invariants.c): the
- * text is read up to its first invalid character within the bound, and the
- * output is that of the text before it; `modified` tells whether the output
- * differs from the input; the mapping continued over calls into outputs of
- * random sizes (down to none: `no_room`, then the bound of a character) gives
- * the same output; and without a locale, the output is the mappings of the
- * codes (`nk_encoding_case_map_code`) when no code depends on the codes
- * around it (but Σ, by Final_Sigma). And in an encoding of Unicode codes,
- * the output is the mapping of the same characters in UTF-32 (whose ASCII
- * and other paths differ).
+ * The output is also checked against the mapping in UTF-32, whose paths differ.
  *
- * The input:
- *
- * - byte 0: the encoding (`test_encodings`, modulo their number);
- * - byte 1: bit 0, the mode (compat or consistent); bits 1..3, the operation
- *   (modulo 5); bits 4..6, the locale (modulo 5: 4 is an invalid one);
- * - bytes 2..9: the seed of the sizes of the outputs (big endian);
- * - the rest: the text, at most 1024 bytes.
+ * The input: encoding; mode (bit 0), operation (bits 1..3, mod 5), locale (bits 4..6, mod 5); 8 bytes of seed; text.
  */
 
 #include "../fuzz_support.h"
@@ -26,8 +10,6 @@
 
 #define MAX_TEXT 1024
 
-// The codes of the valid characters of `p[0..n)` (up to an invalid one) into
-// `out` (allocated); returns their number.
 static size_t codes_of(nk_scheme_t s, const uint8_t* p, size_t n, uint32_t** out) {
   *out = test_xmalloc((n + 1) * sizeof(uint32_t));
   size_t count = 0;
@@ -42,8 +24,6 @@ static size_t codes_of(nk_scheme_t s, const uint8_t* p, size_t n, uint32_t** out
   return count;
 }
 
-// The case mapping of the characters of `src` is that of the same characters
-// in UTF-32LE (the Unicode charset in both).
 static void check_as_utf_32(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
@@ -61,7 +41,7 @@ static void check_as_utf_32(
     uint8_t b[4] = {(uint8_t)codes[i], (uint8_t)(codes[i] >> 8), (uint8_t)(codes[i] >> 16), (uint8_t)(codes[i] >> 24)};
     test_buf_append(&utf_32, b, 4);
   }
-  // (A surrogate of WTF-8 and WTF-16 is not a character of UTF-32.)
+  // A surrogate of WTF-8 and WTF-16 is not a character of UTF-32.
   if (!surrogate) {
     size_t bound = nk_encoding_case_map_bound(enc, op, n);
     size_t utf_32_bound = nk_encoding_case_map_bound(&nk_encoding_utf_32le, op, utf_32.len);

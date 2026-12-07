@@ -1,19 +1,3 @@
-/**
- * Invariants of the schemes (`include/naraku/scheme.h`), for every scheme.
- *
- * - The constant information agrees with reading single bytes.
- * - Every valid code (found by walking the byte sequences that the scheme reads
- *   as valid characters) encodes to its bytes and back, and no other code
- *   encodes.
- * - On all the sequences of 1 and 2 bytes and on random sequences: `next`,
- *   `count`, `offset_of` and `scan` agree, `length` and the inline ones
- *   (`next_inline`, `length_inline`) agree with them,
- *   `invalid_span` at each step is 0 exactly at a valid character (and the
- *   rest of the bytes at an incomplete one), and `char_head` is the
- *   head of the containing sequence (by the definition of each scheme) and
- *   agrees with `char_head_cached` and `char_head_inline`.
- */
-
 #include "test_support.h"
 
 #include <stdio.h>
@@ -27,10 +11,6 @@
 //
 // ============================================================================
 
-// The bytes of every role in the schemes whose roles are written by hand
-// (first, second, both, ASCII that can be a second byte, digits of GB18030,
-// SS2, leading codes, invalid bytes). The other schemes take random valid
-// characters, prefixes of them and random bytes only.
 static const uint8_t* alphabet_of(nk_scheme_t s, size_t* out_len) {
   static const uint8_t utf_8[] =
     {0x41, 0x7F, 0x80, 0x9F, 0xA0, 0xBF, 0xC2, 0xDF, 0xE0, 0xE3, 0xED, 0xEF, 0xF0, 0xF4, 0xF5, 0xFF};
@@ -91,8 +71,6 @@ static const uint8_t* alphabet_of(nk_scheme_t s, size_t* out_len) {
   return generic;
 }
 
-// A random sequence: bytes of the alphabet, valid characters, prefixes of
-// valid characters, random bytes, and (in long ones) runs of ASCII.
 static size_t random_sequence(nk_scheme_t s, test_rng_t* rng, uint8_t* out, size_t cap) {
   size_t alphabet_len;
   const uint8_t* alphabet = alphabet_of(s, &alphabet_len);
@@ -138,9 +116,6 @@ static bool sjis_second(uint8_t x) {
   return (x >= 0x40 && x <= 0x7E) || (x >= 0x80 && x <= 0xFC);
 }
 
-// UTF-8 (and the schemes of its form): go back over at most 3 continuation
-// bytes; a first byte there whose declared length covers `pos` is the head,
-// otherwise `pos` itself.
 static size_t utf_8_containing_head(const uint8_t* b, size_t n, size_t pos) {
   if (pos == n) {
     return n;
@@ -164,9 +139,6 @@ static size_t utf_8_containing_head(const uint8_t* b, size_t n, size_t pos) {
   return q + declared > pos ? q : pos;
 }
 
-// Shift_JIS: the start of the sequence covering `pos`, where a first byte
-// followed by a byte that can be a second byte declares 2 bytes, from the
-// start of the run of bytes that can be first bytes.
 static size_t sjis_containing_head(const uint8_t* b, size_t n, size_t pos) {
   if (pos == n || !sjis_second(b[pos])) {
     return pos;
@@ -186,9 +158,6 @@ static size_t sjis_containing_head(const uint8_t* b, size_t n, size_t pos) {
   return pos;
 }
 
-// The schemes of East Asia but Shift_JIS, and the single-byte schemes: the step
-// covering `pos` of the walk from the start, where a step is a valid character
-// or the maximal invalid subpart.
 static void walk_heads(nk_scheme_t s, const uint8_t* b, size_t n, size_t* heads) {
   size_t offset = 0;
   while (offset < n) {
@@ -205,10 +174,6 @@ static void walk_heads(nk_scheme_t s, const uint8_t* b, size_t n, size_t* heads)
   heads[n] = n;
 }
 
-// CESU-8: as UTF-8 without the four-byte sequences, and the second half (the
-// 3 bytes of a low surrogate: ED B0..BF and a continuation byte) of a
-// supplementary character goes back to the first half (a high surrogate)
-// before it.
 static size_t cesu_8_containing_head(const uint8_t* b, size_t n, size_t pos) {
   size_t q = utf_8_containing_head(b, n, pos);
   if (q == n || b[q] >= 0xF0) {
@@ -223,9 +188,6 @@ static size_t cesu_8_containing_head(const uint8_t* b, size_t n, size_t pos) {
   return q;
 }
 
-// UTF-16 and WTF-16: by code units from the start (the bytes of a trailing
-// partial unit are a unit), and a whole low surrogate goes back to a high
-// surrogate before it.
 static size_t utf_16_containing_head(nk_scheme_t s, const uint8_t* b, size_t n, size_t pos) {
   if (pos == n) {
     return n;
@@ -298,7 +260,6 @@ static void check_sequence(nk_scheme_t s, const uint8_t* b, size_t n, sequence_s
   const char* name = test_scheme_name(s);
   const char* hex = test_hex(b, n);
 
-  // The minimal-unit advance with `next`.
   size_t count = 0;
   size_t first_invalid = n;
   bool all_ascii = true;
@@ -310,7 +271,6 @@ static void check_sequence(nk_scheme_t s, const uint8_t* b, size_t n, sequence_s
     scratch->chars[count++] = (forward_char_t){offset, r};
     if (r.status == NK_CHAR_VALID) {
       CHECK(r.missing == 0, "%s: %s at %zu", name, hex, offset);
-      // `encode` and `next` are inverse.
       uint8_t buf[NK_SCHEME_MAX_CHAR_LEN];
       size_t len = test_encode(s, r.code, buf, sizeof(buf));
       CHECK(
@@ -340,8 +300,6 @@ static void check_sequence(nk_scheme_t s, const uint8_t* b, size_t n, sequence_s
         CHECK(r.status == NK_CHAR_INVALID && r.missing == 0, "%s: %s at %zu: status", name, hex, offset);
       }
     }
-    // `invalid_span` is 0 exactly at a valid character, the rest of the bytes
-    // at an incomplete one, and at most the longest character at an invalid one.
     size_t span_here = nk_scheme_invalid_span(s, b + offset, n - offset);
     if (r.status == NK_CHAR_VALID) {
       CHECK_EQ(span_here, 0, "%s: %s at %zu: invalid_span", name, hex, offset);
@@ -357,9 +315,6 @@ static void check_sequence(nk_scheme_t s, const uint8_t* b, size_t n, sequence_s
         span_here
       );
     }
-    // The length and the inline length agree: the length of a valid
-    // character, 0 for an invalid unit, and minus the missing bytes for an
-    // incomplete one.
     int expected_length = r.status == NK_CHAR_VALID ? (int)r.len : r.status == NK_CHAR_INVALID ? 0 : -(int)r.missing;
     CHECK(
       nk_scheme_length(s, b + offset, n - offset) == expected_length,
@@ -379,7 +334,6 @@ static void check_sequence(nk_scheme_t s, const uint8_t* b, size_t n, sequence_s
       nk_scheme_length_inline(s, b + offset, n - offset),
       expected_length
     );
-    // The inline variant agrees.
     nk_char_t inline_r = nk_scheme_next_inline(s, b + offset, n - offset);
     CHECK(
       inline_r.status == r.status && inline_r.len == r.len && inline_r.code == r.code && inline_r.missing == r.missing,
@@ -395,7 +349,6 @@ static void check_sequence(nk_scheme_t s, const uint8_t* b, size_t n, sequence_s
   }
   bool valid = first_invalid == n;
 
-  // `count`, `offset_of` and `scan`.
   CHECK_EQ(nk_scheme_count(s, b, n), count, "%s: %s: count", name, hex);
   for (size_t i = 0; i < count; i++) {
     CHECK_EQ(nk_scheme_offset_of(s, b, n, i), scratch->chars[i].offset, "%s: %s: offset_of %zu", name, hex, i);
@@ -409,8 +362,6 @@ static void check_sequence(nk_scheme_t s, const uint8_t* b, size_t n, sequence_s
                                                                                                  : NK_RANGE_VALID;
   CHECK_EQ(scan.kind, expected_kind, "%s: %s: scan kind", name, hex);
 
-  // `char_head`: on valid bytes, the boundaries of the forward scan; on all
-  // bytes, the head of the containing sequence by the definition of the scheme.
   size_t* expected = scratch->expected_heads;
   if (valid) {
     for (size_t i = 0; i < count; i++) {
@@ -458,8 +409,6 @@ static void check_sequence(nk_scheme_t s, const uint8_t* b, size_t n, sequence_s
     CHECK_EQ(nk_scheme_char_head_inline(s, b, n, pos), heads[pos], "%s: %s: char_head_inline at %zu", name, hex, pos);
   }
 
-  // `char_head_cached` agrees with `char_head`: with enough storage and with
-  // none, from the end to the start and in a random order.
   size_t words = (n + 1) / 64 + 1;
   for (int variant = 0; variant < 3; variant++) {
     nk_head_cache_t cache;
@@ -539,8 +488,6 @@ static void test_scheme_info(const void* arg) {
       uint8_t byte = (uint8_t)b;
       nk_char_t r = nk_scheme_next(s, &byte, 1);
       bool single = r.status == NK_CHAR_VALID && r.len == 1;
-      // The set of the single-byte characters is exactly the bytes that are a
-      // valid character by themselves.
       CHECK(
         nk_scheme_info_is_single_byte_char(info, byte) == single,
         "%s: single_byte_chars of %02X",
@@ -587,7 +534,6 @@ static void test_scheme_valid_codes(const void* arg) {
       r.status,
       r.len
     );
-    // Without the buffer: the length only.
     nk_encode_t size_only = nk_scheme_encode(s, code, NULL, 0);
     CHECK(
       size_only.status == NK_ENCODE_OK && size_only.written == e.written,
@@ -595,7 +541,6 @@ static void test_scheme_valid_codes(const void* arg) {
       name,
       code
     );
-    // Nothing is written when the capacity is too small.
     uint8_t small[NK_SCHEME_MAX_CHAR_LEN];
     memset(small, 0x5A, sizeof(small));
     nk_encode_t no_room = nk_scheme_encode(s, code, small, (size_t)e.written - 1);
@@ -608,13 +553,10 @@ static void test_scheme_valid_codes(const void* arg) {
     }
   }
 
-  // A byte can be a non-first byte iff it is one in some valid character.
   for (unsigned b = 0; b < 256; b++) {
     CHECK(nk_scheme_can_be_non_first_byte(s, (uint8_t)b) == non_first[b], "%s: can_be_non_first_byte(%02X)", name, b);
   }
 
-  // No other code encodes: every code below 2^24 (with a sample run, every
-  // code below 2^16 and every 17th above), and random larger ones.
   bool unicode = (info->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0;
   uint32_t limit = unicode ? 0x120000 : 0x1000000;
   uint32_t step_above_bmp = test_depth() == TEST_DEPTH_SAMPLE ? 17 : 1;
@@ -633,7 +575,6 @@ static void test_scheme_valid_codes(const void* arg) {
   for (size_t i = 0; i < samples; i++) {
     uint32_t code = (uint32_t)test_rng_next(&rng);
     if (i % 2 == 1 && valid->count > 0) {
-      // Near a valid code: the same bytes but one.
       uint32_t base = valid->codes[test_rng_below(&rng, (uint32_t)valid->count)];
       unsigned shift = 8 * test_rng_below(&rng, 4);
       code = (base & ~(0xFFu << shift)) | (test_rng_below(&rng, 256) << shift);
@@ -652,8 +593,7 @@ static void test_sequences(const void* arg) {
     test_xcalloc(MAX_SEQUENCE / 64 + 2, sizeof(uint64_t)),
   };
 
-  // All the sequences of 1 and 2 bytes. Each is in its own allocation of its
-  // exact size, so that a read beyond the end is caught by the checkers.
+  // Each in an allocation of its exact size, so that the checkers catch a read beyond the end.
   for (unsigned b0 = 0; b0 < 256; b0++) {
     uint8_t* one = test_xmalloc(1);
     one[0] = (uint8_t)b0;
@@ -668,7 +608,6 @@ static void test_sequences(const void* arg) {
     }
   }
 
-  // Random sequences.
   test_rng_t rng = test_rng_new(0x6e61 * 0x100 + (uint64_t)s);
   size_t samples = test_by_depth(5000, 20000, 200000);
   uint8_t bytes[MAX_SEQUENCE];
@@ -686,11 +625,7 @@ static void test_sequences(const void* arg) {
   free(scratch.cache_bits);
 }
 
-// The cache makes going back over a long run linear: "＝" (0x81 0x81) many
-// times in Shift_JIS, where every byte can be a first byte. Without the cache,
-// it would take quadratic time (some minutes); with it, well under the limit,
-// which a slow build (a checker of memory safety) multiplies by
-// NARAKU_TEST_TIME_FACTOR.
+// Without the cache, going back over a long run of "＝" (0x81 0x81) in Shift_JIS takes minutes.
 #ifndef NARAKU_TEST_TIME_FACTOR
 #define NARAKU_TEST_TIME_FACTOR 1
 #endif

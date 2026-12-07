@@ -4,14 +4,10 @@ require 'minitest/autorun'
 require 'rbconfig'
 require_relative '../../rakelib/memory_watchdog'
 
-# The watchdog of the memory of the tests (rakelib/memory_watchdog.rb), on a
-# small limit.
 class MemoryWatchdogTest < Minitest::Test
   LIMIT = 100 * (1024**2)
 
-  # A process that forks a process whose memory grows by 1 MB at a time, up to
-  # 250 MB (so that it takes no more if the watchdog does not kill it), and
-  # writes the name of its test as the tests do.
+  # The forked process stops at 250 MB even if the watchdog does not kill it.
   RUNAWAY = <<~RUBY
     pid = fork do
       File.write(File.join(ENV.fetch('NARAKU_TEST_RUNNING_DIR'), Process.pid.to_s), "RunawayTest#test_memory\\n")
@@ -29,9 +25,7 @@ class MemoryWatchdogTest < Minitest::Test
     skip "The memory is not watched on #{RUBY_PLATFORM}." unless RUBY_PLATFORM.match?(/darwin|linux/)
   end
 
-  # Spawns Ruby without Bundler and RubyGems, so that the process spawned stays
-  # far under the limit: with them, and with ASan, it takes about as much as
-  # the limit, and the watchdog may kill it for itself.
+  # Without Bundler and RubyGems: with them and ASan, the process nears the limit.
   def spawn_light_ruby(watchdog, script, **)
     watchdog.spawn({ 'RUBYOPT' => nil }, RbConfig.ruby, '--disable-gems', '-e', script, **)
   end
@@ -47,7 +41,6 @@ class MemoryWatchdogTest < Minitest::Test
     report = watchdog.report
     assert_match(/passed the limit of memory of 100 MB \(MEMORY_LIMIT\)/, report)
     assert_match(/its process group: \d+ MB, the runaway$/, report)
-    # The process over the limit is the forked one, killed with its group.
     in_the_test = /the process: \d+ MB, PID (\d+), in the test RunawayTest#test_memory$/
     assert_match(in_the_test, report)
     forked = Integer(report[in_the_test, 1])
@@ -67,9 +60,6 @@ class MemoryWatchdogTest < Minitest::Test
                  watchdog.report)
   end
 
-  # The sampler of Linux on a /proc of files: the names of the commands may
-  # have spaces and parentheses, a kernel thread has no VmRSS, and a process
-  # may end between the listing and the reading.
   def test_linux_sampler
     root = File.expand_path("../../build/test-memory-watchdog-#{Process.pid}", __dir__)
     {

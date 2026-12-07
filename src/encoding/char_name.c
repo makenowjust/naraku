@@ -1,20 +1,11 @@
 #include <naraku/internal/charset.h>
 #include <naraku/internal/name_hash.h>
 
-#include <string.h>  // for memcmp, memcpy, memset, strlen
+#include <string.h>
 
 #include "generated/char_names_unicode.h"
 
-// ============================================================================
-//
-// The names of the characters: a name is normalized to its key by the loose
-// matching of UAX #44 for the names of characters (UAX44-LM2), and the key is
-// a name derived by rule (a Hangul syllable, or a prefix and a code) or the
-// key of a name of the table of rakelib/generators/char_names.rb (the names
-// of UnicodeData.txt, the aliases and the named sequences), which is found by
-// the perfect hash and compared with the name of its slot.
-//
-// ============================================================================
+// The names of the characters, by the loose matching of UAX44-LM2.
 
 #if CHAR_NAME_SEQUENCE_MAX_CODES > NK_MAX_CHAR_NAME_CODES
 #error "a named sequence longer than NK_MAX_CHAR_NAME_CODES"
@@ -28,19 +19,9 @@ static inline uint8_t to_lower(uint8_t c) {
   return (uint8_t)(c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c);
 }
 
-// Normalizes the name `name[0..n)` to its key in `key` (CHAR_NAME_MAX_BYTES
-// bytes and 8 bytes of zeros after the key, for its hash). The key is the name
-// without white space and `_`, without the medial hyphens, in lowercase
-// (UAX44-LM2: "ignore case, whitespace, underscore ('_'), and all medial
-// hyphens except the hyphen in U+1180 HANGUL JUNGSEONG O-E"). A medial hyphen
-// is a hyphen between two letters or digits of the name as it is written,
-// not after white space is removed. The white space is the characters of ASCII
-// with White_Space (UAX #44 defines white space as the property White_Space,
-// and the name is ASCII bytes): U+0009..U+000D and U+0020.
-//
-// The hyphen of U+1180 is kept when the name is written as the name of
-// U+1180 with a medial hyphen at its place. Returns false for a name that no
-// key may be (a byte other than these, or a key longer than the longest).
+// UAX44-LM2: "ignore case, whitespace, underscore ('_'), and all medial
+// hyphens except the hyphen in U+1180 HANGUL JUNGSEONG O-E". `key` has
+// CHAR_NAME_MAX_BYTES + 8 bytes, for the zeros after the key.
 static bool normalize(const uint8_t* name, size_t n, uint8_t* key, size_t* out_len) {
   size_t len = 0;
   bool hyphen_at_kept = false;
@@ -72,11 +53,6 @@ static bool normalize(const uint8_t* name, size_t n, uint8_t* key, size_t* out_l
   return true;
 }
 
-// ----------------------------------------------------------------------------
-// The names derived by rule
-// ----------------------------------------------------------------------------
-
-// Whether `key[0..len)` begins with the string `prefix`; sets `*rest` after it.
 static bool starts_with(const uint8_t* key, size_t len, const char* prefix, size_t* rest) {
   // Most of the prefixes differ from the key at the first byte.
   if (prefix[0] != '\0' && (len == 0 || key[0] != (uint8_t)prefix[0])) {
@@ -90,8 +66,6 @@ static bool starts_with(const uint8_t* key, size_t len, const char* prefix, size
   return true;
 }
 
-// The code of a Hangul syllable whose key after the prefix is `key[0..len)`
-// (the short names of its jamos L, V and T), or false.
 static bool hangul_code(const uint8_t* key, size_t len, uint32_t* out_code) {
   for (uint32_t l = 0; l < sizeof(CHAR_NAME_JAMO_L) / sizeof(CHAR_NAME_JAMO_L[0]); l++) {
     size_t at_v;
@@ -117,8 +91,6 @@ static bool hangul_code(const uint8_t* key, size_t len, uint32_t* out_code) {
   return false;
 }
 
-// The code of `key[0..len)` as the 4 to 6 digits of lowercase hexadecimal of
-// a name derived from the code (without more zeros), or false.
 static bool hex_code(const uint8_t* key, size_t len, uint32_t* out_code) {
   if (len < 4 || len > 6 || (len > 4 && key[0] == '0')) {
     return false;
@@ -140,7 +112,6 @@ static bool hex_code(const uint8_t* key, size_t len, uint32_t* out_code) {
   return true;
 }
 
-// The code of a name derived by rule, or false.
 static bool derived_code(const uint8_t* key, size_t len, uint32_t* out_code) {
   size_t rest;
   if (starts_with(key, len, CHAR_NAME_HANGUL_KEY, &rest) && hangul_code(key + rest, len - rest, out_code)) {
@@ -161,11 +132,7 @@ static bool derived_code(const uint8_t* key, size_t len, uint32_t* out_code) {
   return false;
 }
 
-// ----------------------------------------------------------------------------
-// The table
-// ----------------------------------------------------------------------------
-
-// The phrase of `record`: the number of its bytes, then the numbers of its words.
+// The number of the bytes of the phrase, then the numbers of its words.
 static const uint8_t* record_phrase(uint32_t record) {
   const uint8_t* phrase = CHAR_NAME_PHRASES + CHAR_NAME_RECORD_BLOCKS[record / CHAR_NAME_RECORD_BLOCK];
   for (uint32_t i = record % CHAR_NAME_RECORD_BLOCK; i > 0; i--) {
@@ -174,7 +141,7 @@ static const uint8_t* record_phrase(uint32_t record) {
   return phrase;
 }
 
-// The word `id` of the lexicon (its last byte has the high bit).
+// The last byte of a word has the high bit.
 static const uint8_t* lexicon_word(uint32_t id) {
   const uint8_t* word = CHAR_NAME_LEXICON + CHAR_NAME_WORD_BLOCKS[id / CHAR_NAME_WORD_BLOCK];
   for (uint32_t i = id % CHAR_NAME_WORD_BLOCK; i > 0; i--) {
@@ -183,10 +150,8 @@ static const uint8_t* lexicon_word(uint32_t id) {
   return word;
 }
 
-// Whether the key of the name of `record` is `key[0..len)`: the words of the
-// phrase, without the medial hyphens (but the hyphen of U+1180), in
-// lowercase. The words are separated by one space in the name, so a hyphen at
-// an end of a word is not medial.
+// The words are separated by one space in the name, so a hyphen at an end of
+// a word is not medial.
 static bool record_has_key(uint32_t record, const uint8_t* key, size_t len) {
   const uint8_t* phrase = record_phrase(record);
   const uint8_t* end = phrase + 1 + phrase[0];
@@ -216,8 +181,6 @@ static bool record_has_key(uint32_t record, const uint8_t* key, size_t len) {
   return k == len;
 }
 
-// The code of the name of `record` (of UnicodeData.txt): by the run of
-// consecutive codes that has the record.
 static uint32_t name_code(uint32_t record) {
   size_t lo = 0;
   size_t hi = CHAR_NAME_RUN_COUNT;
@@ -232,9 +195,6 @@ static uint32_t name_code(uint32_t record) {
   return CHAR_NAME_RUN_CODES[lo] + (record - CHAR_NAME_RUN_RECORDS[lo]);
 }
 
-// Looks up `name` in Unicode: writes its code points to `out_codes`
-// (CHAR_NAME_SEQUENCE_MAX_CODES) and their number to `out_count`, and
-// whether it is a named sequence to `out_sequence`.
 static bool lookup_unicode(const uint8_t* name, size_t n, uint32_t* out_codes, size_t* out_count, bool* out_sequence) {
   uint8_t key[CHAR_NAME_MAX_BYTES + 8];
   size_t len;
@@ -285,8 +245,6 @@ nk_error_t nk_encoding_char_name_lookup(
     return NK_ERR_INVALID_CHAR_NAME;
   }
   if (!unicode_codes) {
-    // The consistent charset: the Unicode charset limited to ASCII (US-ASCII
-    // and ASCII-8BIT), or a mapped charset.
     const ink_charset_t* cs = enc->consistent_charset;
     for (size_t i = 0; i < count; i++) {
       uint32_t code = INK_CHARSET_UNMAPPED;

@@ -13,8 +13,7 @@ module CompatRules
     Charset.new(name:, encoding: 'ISO-8859-1', codes: unicode.keys.sort, unicode:, place: {})
   end
 
-  # Every non-Unicode encoding: add the charset to its `charsets` (in its
-  # family's file, with `quirk_charsets`).
+  # Every non-Unicode encoding adds its charsets with `quirk_charsets`.
   quirk(
     id: 'punct-property-is-posix-punct',
     charsets: %w[ascii iso_8859_1],

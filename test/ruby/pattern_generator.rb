@@ -1,19 +1,6 @@
 # frozen_string_literal: true
 
-# Random patterns of the constructions that the compiler has, for the
-# comparison with Kagura (test/ruby/engine/kagura_diff_test.rb) and the tests of
-# the translated compiler (kikyo/test/translated_test.rb).
-#
-# A random pattern (as its source) of `depth` levels of nesting at most.
-# The groups of a pattern are all named (`a`) or all numbered, and its
-# references, calls and conditions refer to the groups before them (and
-# calls also to the whole pattern). Some patterns make `\y` and `\Y` the
-# boundaries of the grapheme clusters, and some read the classes as sets of
-# sequences (`(*class_sets)`, with `(*string_escapes)` for the properties of
-# strings).
-#
-# With `strings`, the patterns are under `(*string_escapes)`, half of them
-# also under `(*class_sets)`, and have the classes with strings.
+# The references, calls and conditions refer to the groups before them.
 class PatternGenerator
   ATOMS = [
     'a', 'b', 'あ', 'ab', '.', '[ab]', '[^a]', '[a-cé]', '\w', '\W', '\s', '\n', '\R',
@@ -22,10 +9,6 @@ class PatternGenerator
     '[a-c--b]', '[\w~~[a-cß]]', '[\p{L}&&[^a]]', '[^[^s]]', '\p{RGI_Emoji}', '[\p{RGI_Emoji}a]', '[\u{1F44D}ss]'
   ].freeze
 
-  # The classes with strings (`(*string_escapes)`): longer and shorter
-  # strings of the same beginning, the empty string, strings that fold to
-  # others under `i`, an emoji with its modifier, and the set operations on
-  # strings (`--` and `~~` under `(*class_sets)`).
   STRING_ATOMS = [
     '[a\q{ab}]', '[\q{ab|b}]', '[\q{|a}]', '[a\q{}]', '[\q{}]', '[\q{ss}]', '[\u{61 62}s]', '\u{61 62}',
     '[\q{ab|abb|b}]', '[\q{ab|a}&&\q{ab}]', '[^\q{a|b}]', '[\q{ßa|é}]', '[\q{\u{1F44D 1F3FB}}a]',
@@ -35,7 +18,6 @@ class PatternGenerator
   QUANTIFIERS = ['*', '+', '?', '{0,2}', '{1,3}', '{2}', '{2,}'].freeze
   QUANTIFIER_KINDS = ['', '?', '+'].freeze
 
-  # The levels of the back references and the conditions with a level.
   LEVELS = ['+0', '-1', '+1'].freeze
 
   def initialize(random, strings: false)

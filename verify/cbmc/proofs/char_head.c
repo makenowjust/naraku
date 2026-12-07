@@ -1,30 +1,9 @@
-/**
- * Proof of `nk_scheme_char_head`, for every position and every content of the
- * bytes up to `PROOF_BOUND` bytes.
- *
- * For all schemes:
- *
- * - the end of the bytes is always a head, and a head is at most the position
- *   and less than the maximum length of a character before it;
- * - the containing sequence covers every position from its head to the
- *   position (so the head of the head is itself);
- * - a byte that cannot be a non-first byte is its own head;
- * - on valid bytes, the head is the start of the character of the forward scan
- *   with `nk_scheme_next` that covers the position.
- *
- * On broken bytes, the head of the containing sequence by the definition of
- * the scheme (see `expected_head`).
- */
-
 #include "proof_common.h"
 
 static bool is_cont(uint8_t b) {
   return b >= 0x80 && b <= 0xBF;
 }
 
-// The length a UTF-8 first byte declares, valid or not (1 for a byte that is
-// not a first byte; 0xC0, 0xC1 and 0xF5..0xFF are never first bytes). CESU-8
-// has no 4-byte sequences.
 static size_t utf_8_declared(uint8_t b) {
   if (b >= 0xC2 && b <= 0xDF) {
     return 2;
@@ -38,10 +17,6 @@ static size_t utf_8_declared(uint8_t b) {
   return 1;
 }
 
-// UTF-8: the first byte at most 3 bytes back, with only continuation bytes
-// after it up to `pos`, whose declared length covers `pos`; otherwise `pos`.
-// (Written as the search for that byte; the harness also checks the result
-// declaratively.)
 static size_t utf_8_containing_head(const uint8_t* p, size_t pos) {
   for (size_t k = 1; k <= 3 && k <= pos; k++) {
     size_t q = pos - k;
@@ -55,9 +30,6 @@ static size_t utf_8_containing_head(const uint8_t* p, size_t pos) {
   return pos;
 }
 
-// The head of the step that covers `pos` in the forward walk from the start,
-// where a step is a valid character or the maximal invalid subpart (the rest
-// of the bytes for an incomplete character at the end).
 static size_t walk_head(const uint8_t* p, size_t n, size_t pos) {
   size_t i = 0;
   while (i < n) {
@@ -76,9 +48,6 @@ static uint32_t unit16(const uint8_t* p, size_t i) {
   return big ? ((uint32_t)p[i] << 8) | p[i + 1] : ((uint32_t)p[i + 1] << 8) | p[i];
 }
 
-// UTF-16 and WTF-16: the code units from the start, where a high surrogate and
-// a low surrogate after it are one sequence (a byte left at the end is its own
-// sequence).
 static size_t utf_16_pairing_head(const uint8_t* p, size_t n, size_t pos) {
   size_t i = 0;
   while (i < n) {
@@ -101,9 +70,6 @@ static size_t utf_16_pairing_head(const uint8_t* p, size_t n, size_t pos) {
   return n;
 }
 
-// CESU-8: as UTF-8 (without 4-byte sequences), and the 3 bytes of a low
-// surrogate (ED B0..BF and a continuation byte) are covered by the 3 bytes of
-// a high surrogate just before them (ED A0..AF and a continuation byte).
 static size_t cesu_8_head(const uint8_t* p, size_t n, size_t pos) {
   size_t q = utf_8_containing_head(p, pos);
   bool low = q + 3 <= n && p[q] == 0xED && p[q + 1] >= 0xB0 && p[q + 1] <= 0xBF && is_cont(p[q + 2]);
@@ -170,10 +136,6 @@ void harness(void) {
   }
 
   if (PROOF_SCHEME == NK_SCHEME_UTF_8 || PROOF_SCHEME == NK_SCHEME_WTF_8) {
-    // The definition of UTF-8 declaratively: a head before the position is a
-    // first byte that declares a length covering the position, with only
-    // continuation bytes after it; the position is its own head when no such
-    // first byte is within 3 bytes before it.
     if (head < pos) {
       PROOF_ASSERT(!is_cont(p[head]) && head + utf_8_declared(p[head]) > pos, "a head before the position covers it");
       size_t i = nondet_size_t();

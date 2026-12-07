@@ -4,7 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A back reference ([`nk_back_ref_node_t`](../../../c/naraku/syntax.md#nk_back_ref_node_t); e.g., `\1`, `\k<name>`).
+A back reference ([`nk_back_ref_node_t`](../../../c/naraku/syntax.md#nk_back_ref_node_t)).
 
 ## Instance methods
 
@@ -14,7 +14,7 @@ A back reference ([`nk_back_ref_node_t`](../../../c/naraku/syntax.md#nk_back_ref
 capture_num
 ```
 
-The number of the group as written (`nil` for a name).
+The number of the group as written.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -24,8 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 case_fold
 ```
 
-The case folding there, a [`Naraku::CaseFold`](../CaseFold.md) (as `(*case_fold=...)`
-and `(*case_fold_locale=...)` set it).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -35,8 +34,7 @@ A member, defined in `lib/naraku/node.rb`.
 charset_mode
 ```
 
-The charset there ([`nk_charset_mode_t`](../../../c/naraku/encoding.md#nk_charset_mode_t)): `:compat`, or `:consistent`
-under `(*unicode_consistent)`.
+`:compat` or `:consistent`.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -46,8 +44,7 @@ A member, defined in `lib/naraku/node.rb`.
 depth
 ```
 
-The recursion level, relative to the level of the reference (`nil`
-without one).
+The recursion level relative to the reference.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -57,7 +54,7 @@ A member, defined in `lib/naraku/node.rb`.
 has_depth?
 ```
 
-Whether it has a recursion level (e.g., `\k<name+1>`).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -67,7 +64,7 @@ A member, defined in `lib/naraku/node.rb`.
 has_name?
 ```
 
-Whether it names its group by a name (`target_kind` is `:name`).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -77,7 +74,7 @@ A member, defined in `lib/naraku/node.rb`.
 ignore_case?
 ```
 
-Whether the case is ignored there (as under `i`).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -87,8 +84,7 @@ A member, defined in `lib/naraku/node.rb`.
 name
 ```
 
-The name of the group, a String in the encoding of the pattern (`nil`
-without a name).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -98,9 +94,7 @@ A member, defined in `lib/naraku/node.rb`.
 resolved_capture_nums
 ```
 
-The numbers of the groups that it is resolved to, as an Array
-([`nk_node_get_resolved_capture_nums`](../../../c/naraku/syntax.md#nk_node_get_resolved_capture_nums)): one for a number, and all the
-groups of the name for a name.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -110,7 +104,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_length
 ```
 
-The length of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -120,7 +114,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_offset
 ```
 
-The offset of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -130,8 +124,18 @@ A member, defined in `lib/naraku/node.rb`.
 target_kind
 ```
 
-How it names its group ([`nk_ref_target_kind_t`](../../../c/naraku/syntax.md#nk_ref_target_kind_t)): `:capture_num` or
-`:name`.
+A Symbol of [`nk_ref_target_kind_t`](../../../c/naraku/syntax.md#nk_ref_target_kind_t).
 
 A member, defined in `lib/naraku/node.rb`.
+
+## Without a description
+
+- `#case_fold`
+- `#has_depth?`
+- `#has_name?`
+- `#ignore_case?`
+- `#name`
+- `#resolved_capture_nums`
+- `#span_length`
+- `#span_offset`
 

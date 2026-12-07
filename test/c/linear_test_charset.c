@@ -1,11 +1,7 @@
 /**
- * A mapped charset with linear ranges (as the four-byte codes of GB18030), for
- * the tests of the format (`linear-test` in the case files): ASCII by rows, one
- * double-byte code (0x8140 = U+4E02), the first ranges of
- * index-gb18030-ranges.txt of the WHATWG Encoding Standard (the indexes 0..35 =
- * U+0080.., 36..37 = U+00A5.., 38..44 = U+00A9..) and its range of the
- * supplementary planes (189000..1237575 = U+10000..U+10FFFF), and an exception
- * out of the ranges (the index 50 = U+0130).
+ * The charset of `linear-test` in the case files: its linear ranges are the
+ * first ones and that of the supplementary planes in index-gb18030-ranges.txt
+ * of the WHATWG Encoding Standard.
  */
 
 #include "test_support.h"
@@ -33,7 +29,7 @@ const nk_encoding_t* test_linear_encoding(void) {
   for (uint16_t i = 0; i < 0x80; i++) {
     values[i] = i;
   }
-  values[0x80] = 0x4E02;  // 0x8140 (丂)
+  values[0x80] = 0x4E02;
   charset = (ink_charset_t){
     .format_version = INK_CHARSET_FORMAT_VERSION,
     .kind = INK_CHARSET_KIND_MAPPED,

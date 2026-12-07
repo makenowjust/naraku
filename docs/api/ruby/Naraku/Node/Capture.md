@@ -4,7 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A capturing group ([`nk_capture_node_t`](../../../c/naraku/syntax.md#nk_capture_node_t); e.g., `(abc)`, `(?<name>abc)`).
+A capturing group ([`nk_capture_node_t`](../../../c/naraku/syntax.md#nk_capture_node_t)).
 
 ## Instance methods
 
@@ -14,7 +14,7 @@ A capturing group ([`nk_capture_node_t`](../../../c/naraku/syntax.md#nk_capture_
 capture_num
 ```
 
-The number of the group.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -24,7 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 child
 ```
 
-The contents of the group, a [`Naraku::Node`](../Node.md).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -34,7 +34,7 @@ A member, defined in `lib/naraku/node.rb`.
 has_name?
 ```
 
-Whether the group has a name.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -44,8 +44,7 @@ A member, defined in `lib/naraku/node.rb`.
 name
 ```
 
-The name of the group, a String in the encoding of the pattern (`nil`
-without a name).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -55,8 +54,7 @@ A member, defined in `lib/naraku/node.rb`.
 name_length
 ```
 
-The length of the name as written in this group, in bytes (`nil`
-without a name).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -66,8 +64,7 @@ A member, defined in `lib/naraku/node.rb`.
 name_offset
 ```
 
-The offset of the name as written in this group, in bytes (`nil`
-without a name).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -77,7 +74,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_length
 ```
 
-The length of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -87,7 +84,18 @@ A member, defined in `lib/naraku/node.rb`.
 span_offset
 ```
 
-The offset of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
+
+## Without a description
+
+- `#capture_num`
+- `#child`
+- `#has_name?`
+- `#name`
+- `#name_length`
+- `#name_offset`
+- `#span_length`
+- `#span_offset`
 

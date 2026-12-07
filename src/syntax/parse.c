@@ -3,8 +3,8 @@
 #include <naraku/internal/lex.h>
 #include <naraku/internal/syntax.h>
 
-#include <string.h>  // for memcpy, memcmp, strlen
-#include <stdint.h>  // for SIZE_MAX
+#include <string.h>
+#include <stdint.h>
 
 nk_error_t nk_parser_init(
   const uint8_t* pattern_bytes,
@@ -16,12 +16,6 @@ nk_error_t nk_parser_init(
   return ink_parser_init(pattern_bytes, pattern_bytes_end, enc, enc->scheme, options, out_parser);
 }
 
-// ==========================================================================
-//
-// Parser implementation:
-//
-// ==========================================================================
-
 static inline size_t span_offset_from_bytes(nk_parser_t* parser, const uint8_t* span_bytes) {
   return (size_t)(span_bytes - parser->pattern_bytes_begin);
 }
@@ -30,10 +24,6 @@ static inline size_t span_length_from_bytes(const uint8_t* span_bytes, const uin
   return (size_t)(span_bytes_end - span_bytes);
 }
 
-/**
- * Makes room for one more element in the array `*elems` of `len` elements of
- * `elem_size` bytes and capacity `*cap`, allocated from the arena.
- */
 static nk_error_t arena_array_reserve(nk_parser_t* parser, void** elems, size_t len, size_t* cap, size_t elem_size) {
   if (len < *cap) {
     return NK_SUCCESS;
@@ -52,9 +42,8 @@ static nk_error_t arena_array_reserve(nk_parser_t* parser, void** elems, size_t 
 }
 
 /**
- * Enters a group or a character class (the caller sets the span of the error
- * to its opening): the depth of parsing is their nesting, as the recursion of
- * the parser in one of them is bounded.
+ * The depth of parsing is the nesting of groups and classes, as the recursion
+ * of the parser in one of them is bounded.
  */
 static inline nk_error_t enter_parse_depth(nk_parser_t* parser) {
   if (parser->parse_depth >= parser->limits.max_parse_depth) {
@@ -108,21 +97,16 @@ static inline bool is_char_class_operator(token_type_t type) {
          type == TK_CHAR_CLASS_SYMMETRIC_DIFFERENCE;
 }
 
-// Whether `tok` ends an operand (the items written in a row).
 static inline bool ends_char_class_operand(const token_t* tok) {
   return tok->type == TK_CHAR_CLASS_CLOSE || tok->type == TK_END || is_char_class_operator(tok->type);
 }
 
-// Whether the token can be an end of a range (a character, not a nested class
-// or a set such as `\w`).
 static inline bool is_char_class_range_end_token(token_type_t type) {
   return type == TK_CODE || type == TK_CHAR_CLASS_LITERAL_CODE || type == TK_CHAR_CLASS_LITERAL_HYPHEN ||
          type == TK_CHAR_NAME;
 }
 
-// Whether the item `item`, whose first token is of `first_tok_type`, can be an
-// end of a range: a character, not a string (e.g., `\u{61 62}` under
-// `(*string_escapes)`). A named character sequence is decided after parsing.
+// A named character sequence is decided after parsing.
 static inline bool is_char_class_range_end(token_type_t first_tok_type, const nk_class_expr_t* item) {
   return is_char_class_range_end_token(first_tok_type) && item->type != NK_CLASS_EXPR_STRING;
 }
@@ -135,14 +119,13 @@ static inline nk_char_name_ref_t char_name_ref_from_token(nk_parser_t* parser, c
   };
 }
 
-// Whether more codes of the braces of the code of `tok` (`\u{...}` or
-// `\x{...}`) follow, which are one string with it under `(*string_escapes)`.
+// Under `(*string_escapes)`, the codes in the braces of the same `\u{...}` or
+// `\x{...}` are one string.
 static inline bool has_more_codes_of_string(const nk_parser_t* parser, const token_t* tok) {
   return tok->type == TK_CODE && parser->string_escapes && parser->code_escape_brace_bytes != NULL;
 }
 
-// The name of an end of a range (`NULL` for a code), copied out of the item,
-// whose data becomes the range.
+// Copied out of the item, whose data becomes the range.
 static nk_error_t
 range_end_name(nk_parser_t* parser, const nk_class_expr_t* item, const nk_char_name_ref_t** out_name) {
   *out_name = NULL;
@@ -158,8 +141,6 @@ range_end_name(nk_parser_t* parser, const nk_class_expr_t* item, const nk_char_n
   return NK_SUCCESS;
 }
 
-// Makes an expression of `children` (`children_len >= 1`) joined by `type`:
-// the child itself if it is alone.
 static nk_error_t make_class_nary_expr(
   nk_parser_t* parser,
   nk_class_expr_type_t type,
@@ -189,8 +170,6 @@ static nk_error_t make_class_nary_expr(
   return NK_SUCCESS;
 }
 
-// The pieces of a string in a class (`NK_CLASS_EXPR_CODE` and
-// `NK_CLASS_EXPR_CHAR_NAME` leaves), in an array of the arena.
 typedef struct {
   nk_class_expr_t** pieces;
   size_t len;
@@ -207,8 +186,6 @@ static nk_error_t append_class_piece(nk_parser_t* parser, class_pieces_t* pieces
   return NK_SUCCESS;
 }
 
-// A leaf of the character of `tok` (`TK_CODE`, `TK_CHAR_CLASS_LITERAL_CODE`,
-// `TK_CHAR_CLASS_LITERAL_HYPHEN` or `TK_CHAR_NAME`), spanning it.
 static nk_error_t parse_char_class_char(nk_parser_t* parser, const token_t* tok, nk_class_expr_t** out_expr_ptr) {
   if (tok->type == TK_CODE) {
     nk_error_t err = ink_encode_code_check(parser->scheme, tok->data.code.value);
@@ -242,9 +219,7 @@ static nk_error_t parse_char_class_char(nk_parser_t* parser, const token_t* tok,
   return NK_SUCCESS;
 }
 
-// Appends to `pieces` a leaf of the character of `tok`, and the codes after
-// it of one string (`has_more_codes_of_string`), each a leaf spanning its
-// token: `tok` is left at the token of the last one.
+// `tok` is left at the token of the last code of the string.
 static nk_error_t append_class_pieces(nk_parser_t* parser, token_t* tok, class_pieces_t* pieces) {
   while (true) {
     nk_class_expr_t* piece = NULL;
@@ -262,9 +237,6 @@ static nk_error_t append_class_pieces(nk_parser_t* parser, token_t* tok, class_p
   }
 }
 
-// Makes a string of `pieces` spanning `span_bytes` to `span_bytes_end`: the
-// piece itself if it is alone (a character), a `NK_CLASS_EXPR_STRING` of them
-// otherwise (of none, the empty string).
 static nk_error_t make_class_string(
   nk_parser_t* parser,
   const class_pieces_t* pieces,
@@ -285,10 +257,7 @@ static nk_error_t make_class_string(
   return NK_SUCCESS;
 }
 
-// Parses a string disjunction after `\q{` (`open_tok`) through `}`: the union
-// of its alternatives, each a string of its characters (a character if it has
-// one), spanning `\q{...}`; an alternative alone is itself, with the span
-// widened to `\q{...}`.
+// An alternative alone is itself, with the span widened to `\q{...}`.
 static nk_error_t
 parse_string_disjunction(nk_parser_t* parser, const token_t* open_tok, nk_class_expr_t** out_expr_ptr) {
   class_pieces_t alternatives = {NULL, 0, 0};
@@ -303,7 +272,7 @@ parse_string_disjunction(nk_parser_t* parser, const token_t* open_tok, nk_class_
 
     switch (tok.type) {
       case TK_END:
-        set_error_span(parser, open_tok->span_bytes, open_tok->span_bytes_end);  // `\q{`
+        set_error_span(parser, open_tok->span_bytes, open_tok->span_bytes_end);
         return NK_ERR_UNTERMINATED_STRING_DISJUNCTION;
       case TK_CHAR_TYPE:
       case TK_CHAR_PROP:
@@ -318,7 +287,6 @@ parse_string_disjunction(nk_parser_t* parser, const token_t* open_tok, nk_class_
       case TK_STRING_DISJUNCTION_ALT:
       case TK_STRING_DISJUNCTION_CLOSE:
       {
-        // The end of an alternative: an empty one spans nothing at its end.
         const uint8_t* span_bytes = pieces.len == 0 ? tok.span_bytes : class_expr_span_bytes(parser, pieces.pieces[0]);
         const uint8_t* span_bytes_end =
           pieces.len == 0 ? tok.span_bytes : class_expr_span_end_bytes(parser, pieces.pieces[pieces.len - 1]);
@@ -353,7 +321,6 @@ static nk_error_t parse_char_class_item(nk_parser_t* parser, token_t* tok, nk_cl
   *out_expr_ptr = NULL;
 
   if (tok->type == TK_CHAR_CLASS_OPEN) {
-    // A nested class: the expression of its contents, spanning the brackets.
     nk_class_expr_t* expr = NULL;
     nk_error_t err = parse_char_class_body(parser, tok->span_bytes, &expr);
     if (err != NK_SUCCESS) {
@@ -370,8 +337,6 @@ static nk_error_t parse_char_class_item(nk_parser_t* parser, token_t* tok, nk_cl
   }
 
   if (is_char_class_range_end_token(tok->type)) {
-    // A character; under `(*string_escapes)`, the codes of one `\u{...}` or
-    // `\x{...}` are one string (e.g., `\u{61 62}`).
     nk_class_expr_t* expr = NULL;
     nk_error_t err = parse_char_class_char(parser, tok, &expr);
     if (err != NK_SUCCESS || !has_more_codes_of_string(parser, tok)) {
@@ -428,8 +393,7 @@ static nk_error_t parse_char_class_item(nk_parser_t* parser, token_t* tok, nk_cl
   return NK_SUCCESS;
 }
 
-// Parses the items written in a row (e.g., `a-z\d[xy]`) up to an operator,
-// `]` or the end. `*out_expr_ptr` is `NULL` if there is no item.
+// `*out_expr_ptr` is `NULL` if there is no item.
 static nk_error_t parse_char_class_operand(nk_parser_t* parser, token_t* tok, nk_class_expr_t** out_expr_ptr) {
   *out_expr_ptr = NULL;
   const uint8_t* span_bytes = tok->span_bytes;
@@ -555,8 +519,6 @@ static nk_class_expr_type_t class_expr_type_of_operator(token_type_t type) {
   }
 }
 
-// Parses the contents of a class after `[` (at `char_class_open_span_bytes`)
-// through `]`: the operands joined by one operator, negated by `^`.
 static nk_error_t parse_char_class_body_impl(
   nk_parser_t* parser,
   const uint8_t* char_class_open_span_bytes,
@@ -597,12 +559,10 @@ static nk_error_t parse_char_class_body_impl(
   token_type_t operator_type = TK_CHAR_CLASS_INTERSECTION;
 
   while (is_char_class_operator(tok.type)) {
-    // Both operands of an operator must not be empty (e.g., `[a&&]`, `[&&a]`).
     if (operand == NULL) {
       set_error_span(parser, tok.span_bytes, tok.span_bytes_end);
       return NK_ERR_EMPTY_CHAR_CLASS_OPERAND;
     }
-    // Different operators need brackets (e.g., `[a--b&&c]`).
     if (operands_len > 0 && tok.type != operator_type) {
       set_error_span(parser, tok.span_bytes, tok.span_bytes_end);
       return NK_ERR_MIXED_CHAR_CLASS_OPERATORS;
@@ -632,7 +592,7 @@ static nk_error_t parse_char_class_body_impl(
   }
 
   if (tok.type != TK_CHAR_CLASS_CLOSE) {
-    set_error_span_to_char_at(parser, char_class_open_span_bytes);  // `[`
+    set_error_span_to_char_at(parser, char_class_open_span_bytes);
     return NK_ERR_UNTERMINATED_CHAR_CLASS;
   }
   if (operand == NULL) {
@@ -675,7 +635,7 @@ static nk_error_t
 parse_char_class_body(nk_parser_t* parser, const uint8_t* char_class_open_span_bytes, nk_class_expr_t** out_expr_ptr) {
   nk_error_t err = enter_parse_depth(parser);
   if (err != NK_SUCCESS) {
-    set_error_span_to_char_at(parser, char_class_open_span_bytes);  // `[`
+    set_error_span_to_char_at(parser, char_class_open_span_bytes);
     return err;
   }
 
@@ -706,8 +666,8 @@ static inline const uint8_t* node_span_begin_bytes(nk_parser_t* parser, const nk
   return parser->pattern_bytes_begin + node->span_offset;
 }
 
-// The size of the struct of a node of `type`. The switch has no `default`, so
-// that the compiler warns of a type missing here.
+// The switch has no `default`, so that the compiler warns of a type missing
+// here.
 static size_t node_size(nk_node_type_t type) {
   switch (type) {
     case NK_NODE_TYPE_UNKNOWN:
@@ -859,11 +819,8 @@ static inline void parser_state_restore(nk_parser_t* parser, const parser_state_
   parser->case_fold = state->case_fold;
 }
 
-// Applies the switches at the head of the pattern (`at_pattern_head`) or a
-// group (e.g., `(*class_sets)(*strict_escapes=off)`) to the parser, until the
-// end of it (the caller restores the state); the switches of the execution
-// settings, only at the head of the pattern, for the rest of the pattern. A
-// switch elsewhere is an error of the atom.
+// The caller restores the state at the end of the group. The switches of the
+// execution settings are only at the head of the pattern.
 static nk_error_t parse_switches(nk_parser_t* parser, token_t* tok, bool at_pattern_head) {
   while (tok->type == TK_SWITCH) {
     bool is_on = tok->data.switch_.is_on;
@@ -942,7 +899,7 @@ static nk_error_t parse_group_alt_body_impl(nk_parser_t* parser, token_t* tok, n
   }
 
   if (tok->type != TK_GROUP_CLOSE) {
-    set_error_span(parser, open_bytes, open_bytes_end);  // the head of the group
+    set_error_span(parser, open_bytes, open_bytes_end);
     return NK_ERR_UNTERMINATED_GROUP;
   }
 
@@ -950,8 +907,6 @@ static nk_error_t parse_group_alt_body_impl(nk_parser_t* parser, token_t* tok, n
   return NK_SUCCESS;
 }
 
-// Appends the code of `tok` (`TK_CODE`) to the bytes of a literal, `buf`
-// (owned by the arena when it is not empty).
 static nk_error_t append_code_to_literal(nk_parser_t* parser, const token_t* tok, nk_pbuf_t* buf) {
   uint8_t bytes[NK_SCHEME_MAX_CHAR_LEN];
   size_t width;
@@ -984,9 +939,8 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
     }
     case TK_CODE:
     {
-      // A literal of the code; under `(*string_escapes)`, of all the codes of
-      // one `\u{...}` or `\x{...}`, a string that a quantifier repeats as a
-      // whole (e.g., `\u{61 62}+` is `(?:ab)+`).
+      // Under `(*string_escapes)`, a quantifier repeats the string of the
+      // codes as a whole.
       nk_pbuf_t buf = {.type = NK_PBUF_VIEW, .bytes = NULL, .bytes_end = NULL};
       nk_error_t err = append_code_to_literal(parser, tok, &buf);
       while (err == NK_SUCCESS && has_more_codes_of_string(parser, tok)) {
@@ -1146,8 +1100,7 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
     }
     case TK_KEEP:
     {
-      // `\K` written in a look-around (one reached through a call is not the
-      // parser's to find).
+      // `\K` reached through a call is not the parser's to find.
       if (parser->lookaround_depth > 0) {
         set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
         return NK_ERR_KEEP_IN_LOOKAROUND;
@@ -1376,8 +1329,7 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
     }
     case TK_OPTION:
     {
-      // The rest of the enclosing group is nested in the option (e.g.,
-      // `a(?i)b(?m)c`).
+      // The rest of the enclosing group is nested in the option.
       nk_error_t err = enter_parse_depth(parser);
       if (err != NK_SUCCESS) {
         set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
@@ -1423,8 +1375,7 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
 
       *out_node_ptr = group_node;
 
-      // The next token is already lexed in `parse_alt`, so we return here
-      // without lexing the next token again.
+      // The next token is already lexed in `parse_alt`.
       return NK_SUCCESS;
     }
     case TK_CONDITIONAL_OPEN:
@@ -1443,8 +1394,6 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
         return err;
       }
 
-      // The switches at the head of the group last until its end (both
-      // branches).
       parser_state_t saved_state;
       parser_state_save(parser, &saved_state);
 
@@ -1472,11 +1421,11 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
       }
 
       if (tok->type == TK_ALT) {
-        set_error_span(parser, tok->span_bytes, tok->span_bytes_end);  // the second `|`
+        set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
         return NK_ERR_TOO_MANY_CONDITIONAL_BRANCHES;
       }
       if (tok->type != TK_GROUP_CLOSE) {
-        set_error_span(parser, open_bytes, open_bytes_end);  // the head of the group
+        set_error_span(parser, open_bytes, open_bytes_end);
         return NK_ERR_UNTERMINATED_GROUP;
       }
 
@@ -1511,9 +1460,8 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
     case TK_GROUP_CLOSE:
       return NK_ERR_UNMATCHED_CLOSE_PARENTHESIS;
     case TK_END:
-      return NK_ERR_PARSER_BUG;  // a sequence ends before the end of the pattern
+      return NK_ERR_PARSER_BUG;
     case TK_SWITCH:
-      // Switches are read at the head of the pattern or a group (`parse_switches`).
       set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
       return NK_ERR_MISPLACED_SWITCH;
     default:
@@ -1536,10 +1484,6 @@ static nk_error_t parse_quantifier(nk_parser_t* parser, token_t* tok, nk_node_t*
   }
 
   while (tok->type == TK_QUANTIFIER) {
-    // What the quantifier repeats, in non-capturing groups or not. Under
-    // `(*strict_assertion_quantifiers)` (where the quantifier is), an anchor
-    // or a lookaround cannot be repeated (e.g., `^*`, `(?=a)*`, `(?:^)*`). A
-    // quantifier on a quantifier may be redundant (e.g., `a?*`, `(?:a?)*`).
     const nk_node_t* target = *out_node_ptr;
     while (target->type == NK_NODE_TYPE_GROUP) {
       target = ((const nk_group_node_t*)target)->child;

@@ -4,8 +4,7 @@ require_relative 'ucd'
 
 module Unicode
   class CaseMap
-    # The case mapping of `version`, made once per process and shared by its
-    # users (none of them changes it).
+    # Its users must not change it.
     def self.shared(version)
       @shared ||= {}
       @shared[version] ||= new(version)
@@ -17,8 +16,8 @@ module Unicode
       @fold_items = {}
       @case_map_items = {}
 
-      @core_props = nil # for `Cased` and `Case_Ignorable`
-      @props = nil # for `Soft_Dotted`
+      @core_props = nil
+      @props = nil
       @ccc = nil
 
       case_map = UCD.load_case_map(version)
@@ -47,12 +46,12 @@ module Unicode
         if is_title
           swap_codes =
             case from_code
-            when 0x01C5 then [0x0064, 0x017D] # LATIN CAPITAL LETTER D WITH SMALL LETTER Z WITH CARON (ǅ)
-            when 0x01C8 then [0x006C, 0x004A] # LATIN CAPITAL LETTER L WITH SMALL LETTER J (ǈ)
-            when 0x01CB then [0x006E, 0x004A] # LATIN CAPITAL LETTER N WITH SMALL LETTER J (ǋ)
-            when 0x01F2 then [0x0064, 0x005A] # LATIN CAPITAL LETTER D WITH SMALL LETTER Z (ǲ)
+            when 0x01C5 then [0x0064, 0x017D]
+            when 0x01C8 then [0x006C, 0x004A]
+            when 0x01CB then [0x006E, 0x004A]
+            when 0x01F2 then [0x0064, 0x005A]
             else
-              # Other cases are Greek ligatures (U+1F88..U+1F8F, U+1F98..U+1F9F, U+1FA8..U+1FAF, U+1FBC, U+1FCC, and U+1FFC).
+              # The Greek ligatures.
               [map[:fold_full].first, 0x0399]
             end
           specials << { to_type: :swap, to_codes: swap_codes }
@@ -101,13 +100,10 @@ module Unicode
 
     attr_reader :fold_items, :case_map_items, :unfold_items
 
-    # The codes of the language-specific rules of `fold` and `case_map`
-    # (besides the codes of `fold_items` and `case_map_items`).
     LANGUAGE_RULE_CODES = [0x0049, 0x0069, 0x00CC, 0x00CD, 0x0128, 0x012E, 0x004A, 0x0130, 0x0307].freeze
 
-    # The codes that `fold` or `case_map` may map (as a one-code string) to
-    # something other than themselves, with any mode and language, sorted:
-    # every other code maps to itself.
+    # The codes that `fold` or `case_map` may map to something other than
+    # themselves, with any mode and language.
     def mappable_codes
       @mappable_codes ||= (@fold_items.keys | @case_map_items.keys | LANGUAGE_RULE_CODES).sort.freeze
     end
@@ -128,10 +124,10 @@ module Unicode
       result = codes.flat_map do |code|
         if is_turkic
           case code
-          when 0x0049 # LATIN CAPITAL LETTER I
-            next [0x0131] # LATIN SMALL LETTER DOTLESS I
-          when 0x0130 # LATIN CAPITAL LETTER I WITH DOT ABOVE
-            next [0x0069] # LATIN SMALL LETTER I
+          when 0x0049
+            next [0x0131]
+          when 0x0130
+            next [0x0069]
           end
         end
 
@@ -174,28 +170,20 @@ module Unicode
       result = codes.each_with_index.flat_map do |code, index|
         types = [:lower] if index.positive? && types.include?(:title)
 
-        # From:
-        #   03A3; 03C2; 03A3; 03A3; Final_Sigma; # GREEK CAPITAL LETTER SIGMA
+        # SpecialCasing.txt: 03A3 Final_Sigma
         next [0x03C2] if context && code == 0x03A3 && types.include?(:lower) && final_sigma?(codes, index)
 
         if is_lithuanian
-          # From:
-          #   0307; 0307; ; ; lt After_Soft_Dotted; # COMBINING DOT ABOVE
+          # SpecialCasing.txt: 0307 lt After_Soft_Dotted
           next [] if code == 0x0307 && types.include?(:upper_title) && after_soft_dotted?(codes, index)
 
-          # From:
-          #   0049; 0069 0307; 0049; 0049; lt More_Above; # LATIN CAPITAL LETTER I
-          #   004A; 006A 0307; 004A; 004A; lt More_Above; # LATIN CAPITAL LETTER J
-          #   012E; 012F 0307; 012E; 012E; lt More_Above; # LATIN CAPITAL LETTER I WITH OGONEK
+          # SpecialCasing.txt: 0049, 004A, 012E lt More_Above
           if [0x0049, 0x004A, 0x012E].include?(code) && types.include?(:lower) && more_above?(codes, index)
             lower = code == 0x012E ? 0x012F : code + 0x20
             next [lower, 0x0307]
           end
 
-          # From:
-          #   00CC; 0069 0307 0300; 00CC; 00CC; lt; # LATIN CAPITAL LETTER I WITH GRAVE
-          #   00CD; 0069 0307 0301; 00CD; 00CD; lt; # LATIN CAPITAL LETTER I WITH ACUTE
-          #   0128; 0069 0307 0303; 0128; 0128; lt; # LATIN CAPITAL LETTER I WITH TILDE
+          # SpecialCasing.txt: 00CC, 00CD, 0128 lt
           if [0x00CC, 0x00CD, 0x0128].include?(code) && types.include?(:lower)
             above = if code == 0x00CC
                       0x0300
@@ -207,24 +195,16 @@ module Unicode
         end
 
         if is_turkic
-          # From:
-          #   0130; 0069; 0130; 0130; tr; # LATIN CAPITAL LETTER I WITH DOT ABOVE
-          #   0130; 0069; 0130; 0130; az; # LATIN CAPITAL LETTER I WITH DOT ABOVE
+          # SpecialCasing.txt: 0130 tr, az
           next [0x0069] if code == 0x0130 && types.include?(:lower)
 
-          # From:
-          #   0307; ; 0307; 0307; tr After_I; # COMBINING DOT ABOVE
-          #   0307; ; 0307; 0307; az After_I; # COMBINING DOT ABOVE
+          # SpecialCasing.txt: 0307 tr, az After_I
           next [] if code == 0x0307 && types.include?(:lower) && after_i?(codes, index)
 
-          # From:
-          #   0049; 0131; 0049; 0049; tr Not_Before_Dot; # LATIN CAPITAL LETTER I
-          #   0049; 0131; 0049; 0049; az Not_Before_Dot; # LATIN CAPITAL LETTER I
+          # SpecialCasing.txt: 0049 tr, az Not_Before_Dot
           next [0x0131] if code == 0x0049 && types.include?(:lower) && !before_dot?(codes, index)
 
-          # From:
-          #   0069; 0069; 0130; 0130; tr; # LATIN SMALL LETTER I
-          #   0069; 0069; 0130; 0130; az; # LATIN SMALL LETTER I
+          # SpecialCasing.txt: 0069 tr, az
           next [0x0130] if code == 0x0069 && types.include?(:upper_title)
         end
 
@@ -243,9 +223,7 @@ module Unicode
       result
     end
 
-    # The simple case mapping (of UnicodeData.txt, without the full mappings of
-    # SpecialCasing.txt and without contexts), to fall back to when the full one
-    # is out of a charset.
+    # To fall back to when the full one is out of a charset.
     def simple_case_map(map_type, codes)
       raise ArgumentError, "Invalid map_type: #{map_type}" unless %i[lower upper title swap].include?(map_type)
 

@@ -1,34 +1,3 @@
-/**
- * Invariants of the properties of strings (`nk_encoding_string_prop_kind`,
- * `nk_encoding_string_prop_strings` and `nk_encoding_string_prop_strings_cached`),
- * for every encoding in both modes:
- *
- * - Availability: an error exactly in the compat mode of an encoding that is
- *   not of Unicode codes, and for a number that is not a property of strings.
- * - Kinds: the strings are built into a cache (`NK_PROP_DERIVED`) exactly in
- *   the mapped charsets of Unicode codes (the consistent charsets of the
- *   carriers' UTF-8), where `nk_encoding_string_prop_strings` refuses them;
- *   the others are static, and the cached function gives the same static
- *   data. A cached call gives the same strings again, and a cache with the
- *   strings of other encodings too gives the same strings.
- * - Ranges: the numbers of the properties of characters and of strings are
- *   apart; the functions of the properties of characters answer a property of
- *   strings as a property that no charset has, and
- *   `nk_encoding_string_prop_strings` refuses a property of characters.
- * - Form: the strings fill `size` elements exactly, as `count` strings of at
- *   least one code each; every code is a valid code of the scheme; each part
- *   is sorted (by the codes, a prefix first) without duplicates; the union
- *   (`NK_STRING_PROP_RGI_EMOJI`) is the parts one after another.
- * - Unicode: an encoding of Unicode codes has the strings of UTF-8.
- * - Mapped charsets: a string of several codes, or of one code with a Unicode
- *   character, maps to a string of the same part in Unicode; a code mapped to
- *   a string (whose table has its first character) is the first character of
- *   a string of the part of at least two characters. Every string of Unicode
- *   is there as many times as the strings of codes that map to it (the
- *   product of the numbers of the codes of its characters, counted over the
- *   valid codes of the scheme).
- */
-
 #include "test_support.h"
 
 #include <naraku/internal/charset.h>
@@ -37,7 +6,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-// The number of the properties of strings, and the index of each in the arrays.
 #define STRING_PROP_COUNT (NK_MAX_STRING_PROP - NK_MIN_STRING_PROP + 1)
 #define INDEX(p) ((p) - NK_MIN_STRING_PROP)
 
@@ -51,7 +19,6 @@ static const char* const PART_NAMES[STRING_PROP_COUNT] = {
   "RGI_Emoji",
 };
 
-// The offsets of the strings of a list (each at its length), for a binary search.
 typedef struct {
   const uint32_t* data;
   size_t count;
@@ -68,7 +35,6 @@ static indexed_strings_t index_strings(const nk_strings_t* list) {
   return ix;
 }
 
-// Compares two strings of codes (a prefix first).
 static int compare_codes(const uint32_t* a, size_t a_len, const uint32_t* b, size_t b_len) {
   size_t len = a_len < b_len ? a_len : b_len;
   for (size_t k = 0; k < len; k++) {
@@ -104,8 +70,6 @@ static nk_strings_t unicode_strings(nk_string_prop_t p) {
   return list;
 }
 
-// The form of a list: the strings fill `size` exactly, every code is valid,
-// and (for a part) the strings are sorted without duplicates.
 static void check_form(const char* name, nk_string_prop_t p, const nk_strings_t* list, const test_codes_t* valid) {
   if (!CHECK(list->data != NULL, "%s %s: no data", name, PART_NAMES[INDEX(p)])) {
     return;
@@ -145,7 +109,6 @@ static void check_form(const char* name, nk_string_prop_t p, const nk_strings_t*
   CHECK(count == list->count, "%s %s: %zu strings, count %zu", name, PART_NAMES[INDEX(p)], count, list->count);
 }
 
-// The union is the parts one after another.
 static void check_union(const char* name, const nk_strings_t lists[STRING_PROP_COUNT]) {
   const nk_strings_t* all = &lists[INDEX(NK_STRING_PROP_RGI_EMOJI)];
   size_t count = 0;
@@ -174,14 +137,12 @@ static void check_union(const char* name, const nk_strings_t lists[STRING_PROP_C
   );
 }
 
-// The checks of a mapped charset against the strings of Unicode.
 static void check_mapped(
   const char* name,
   const ink_charset_t* cs,
   const test_codes_t* valid,
   const nk_strings_t lists[STRING_PROP_COUNT]
 ) {
-  // The number of the codes of each character (a code mapped to a string has none).
   uint16_t* codes_of = test_xcalloc(0x110000, sizeof(uint16_t));
   for (size_t i = 0; i < valid->count; i++) {
     uint32_t u = ink_charset_mapped_case_unicode(cs, valid->codes[i]);
@@ -193,7 +154,6 @@ static void check_mapped(
   for (nk_string_prop_t p = NK_MIN_STRING_PROP; p < NK_STRING_PROP_RGI_EMOJI; p++) {
     nk_strings_t uni = unicode_strings(p);
     indexed_strings_t ix = index_strings(&uni);
-    // The strings of codes of Unicode strings, expected.
     uint64_t expected = 0;
     for (size_t k = 0; k < ix.count; k++) {
       const uint32_t* s = uni.data + ix.offsets[k];
@@ -211,7 +171,6 @@ static void check_mapped(
       size_t len = list->data[i];
       const uint32_t* codes = &list->data[i + 1];
       if (len == 1 && ink_charset_mapped_case_unicode(cs, codes[0]) == INK_CHARSET_UNMAPPED) {
-        // A code mapped to a string: its base character begins a longer string of the part.
         uint32_t base = ink_charset_mapped_to_unicode(cs, codes[0]);
         bool found = false;
         for (size_t k = 0; k < ix.count && !found; k++) {
@@ -251,7 +210,6 @@ static void check_mapped(
   free(codes_of);
 }
 
-// A code of a character other than its code point, found over the valid codes.
 typedef struct {
   uint32_t unicode;
   uint32_t code;
@@ -263,9 +221,6 @@ static int compare_list_strings(const void* a, const void* b) {
   return compare_codes(x + 1, x[0], y + 1, y[0]);
 }
 
-// The built strings of a mapped charset of Unicode codes against a brute-force
-// expansion of the strings of Unicode: every combination of the codes of
-// their characters, and the codes mapped to a whole string, sorted.
 static void check_built(
   const char* name,
   const ink_charset_t* cs,
@@ -290,7 +245,6 @@ static void check_built(
 
   for (nk_string_prop_t p = NK_MIN_STRING_PROP; p < NK_STRING_PROP_RGI_EMOJI; p++) {
     nk_strings_t uni = unicode_strings(p);
-    // The expanded strings, one after another, and pointers to them.
     size_t cap = 1024;
     size_t size = 0;
     uint32_t* data = test_xmalloc(cap * sizeof(uint32_t));
@@ -298,7 +252,6 @@ static void check_built(
     for (size_t i = 0; i < uni.size; i += 1 + uni.data[i]) {
       uint32_t len = uni.data[i];
       const uint32_t* chars = &uni.data[i + 1];
-      // The codes of each character.
       uint32_t codes[16][8];
       uint32_t counts[16];
       size_t combinations = 1;
@@ -368,7 +321,6 @@ static void check_built(
     }
     qsort(strings, count, sizeof(const uint32_t*), compare_list_strings);
 
-    // The list has them in this order, each once.
     const nk_strings_t* list = &lists[INDEX(p)];
     size_t at = 0;
     size_t listed = 0;
@@ -397,10 +349,6 @@ static void check_built(
   free(sequence_codes);
 }
 
-// The numbers of the properties of characters and of strings are apart, and
-// each function refuses a number of the other kind: a property of strings is
-// a property of characters that no charset has, and a property of characters
-// (or a number between the ranges or above them) is not a property of strings.
 static void check_out_of_range(const nk_encoding_t* enc, nk_charset_mode_t m, const char* name) {
   CHECK(NK_MAX_CHAR_PROP < NK_MIN_STRING_PROP, "the ranges of the numbers overlap");
   static const uint32_t codes[] = {0x00, 0x30, 0x41, 0x61, 0x7F, 0xA9, 0x1F600};
@@ -463,7 +411,6 @@ static void test_strings(const void* arg) {
   const nk_encoding_t* enc = te->encoding;
   bool unicode_codes = (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0;
   const test_codes_t* valid = test_valid_codes(enc->scheme);
-  // A cache with the strings of the other encodings too.
   nk_encoding_cache_t* shared_cache = nk_encoding_cache_new();
   if (!CHECK(shared_cache != NULL, "encoding_cache_new")) {
     return;
@@ -540,7 +487,6 @@ static void test_strings(const void* arg) {
         continue;
       }
       const nk_strings_t* got = &lists[INDEX(p)];
-      // The static strings are the same with the cache.
       if (plain_err == NK_SUCCESS) {
         CHECK(
           plain.data == got->data && plain.count == got->count && plain.size == got->size,
@@ -549,7 +495,6 @@ static void test_strings(const void* arg) {
           PART_NAMES[INDEX(p)]
         );
       }
-      // A cached call gives the same strings again.
       nk_strings_t again = {0, 0, NULL};
       CHECK(
         nk_encoding_string_prop_strings_cached(enc, m, p, cache, &again) == NK_SUCCESS && again.data == got->data &&
@@ -558,7 +503,6 @@ static void test_strings(const void* arg) {
         name,
         PART_NAMES[INDEX(p)]
       );
-      // A cache with the strings of other encodings has the same strings.
       nk_strings_t shared = {0, 0, NULL};
       CHECK(
         nk_encoding_string_prop_strings_cached(enc, m, p, shared_cache, &shared) == NK_SUCCESS &&
@@ -581,7 +525,6 @@ static void test_strings(const void* arg) {
     check_union(name, lists);
 
     if (cs->kind == INK_CHARSET_KIND_MAPPED) {
-      // With Unicode codes too (the carriers' UTF-8): their emoji are more codes of the characters.
       check_mapped(name, cs, valid, lists);
       if (built) {
         check_built(name, cs, valid, lists);
@@ -598,7 +541,6 @@ static void test_strings(const void* arg) {
         );
       }
     } else {
-      // The Unicode charset limited to ASCII: no string of emoji fits.
       CHECK(lists[INDEX(NK_STRING_PROP_RGI_EMOJI)].count == 0, "%s: strings in a charset of ASCII", name);
     }
     nk_encoding_cache_free(cache);

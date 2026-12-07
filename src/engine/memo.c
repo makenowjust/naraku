@@ -1,57 +1,16 @@
-// The memo table of the virtual machine (vm.c) records how the matching went
-// from the keys of the memo locations (`ink_memo_location_t`) that it
-// reached: a matching that reaches a key again does the same. It is in chunks
-// of 64 positions, each made when it is first written: the chunk `c` has a
-// word for each key of the program, whose bit `pos % 64` is the record of the
-// key at the position `pos` (from `64 * c`). A value of a location is in as
-// many keys as its bits (0 for none):
+// The memo table records how the matching went from the keys of the memo
+// locations that it reached, in chunks of 64 positions. A value of a location
+// with `d` atomic groups around it is 1 to `d` if the matching went to the end
+// of the outermost of them, then failed below its beginning; `d + 1` if it
+// failed; `d + 2` if it went to the end of the lookaround.
 //
-// - 1 to `d`, for the `d` atomic groups around the location (in its
-//   lookaround, if any): the matching went to the end of the atomic group
-//   of the value (the outermost of those it went to the end of, from 1),
-//   then failed below its beginning;
-// - `d + 1`: the matching failed at the location;
-// - `d + 2`: the matching went to the end of the lookaround.
+// Out of the atomic groups and the lookarounds, a matching that reaches a key
+// again has failed from it the first time, so the key is recorded when it is
+// reached. The other keys wait on the stack until the matching backtracks
+// below them or goes to the end of the lookaround.
 //
-// A location that depends on the iterations left of a repetition
-// (`INK_MEMO_DEP_REMAINING`; its records are only failures) has a key for
-// each number of the iterations under the lower bound that it keeps, whose
-// value is a bit (failed), then one for the numbers from the lower bound,
-// whose value is the most iterations left with which the matching from the
-// location failed (0 for none): with fewer left, it fails too.
-//
-// The keys of the locations with groups are in the slots of the memo table
-// instead, by their values (`ink_memo_slot_t`).
-//
-// Out of the atomic groups and the lookarounds, a matching that reaches a
-// key without groups again has failed from it the first time (it would have
-// ended otherwise), and records it when it reaches it. A key that depends on
-// the iterations left reached with no more left than its record fails the
-// same way; otherwise its record is raised to them. The matching from the
-// location at the position does not reach the key again with as many left
-// or fewer before it fails: from the lower bound on, an iteration of the
-// repetition that ends where it began ends it (if it set groups, the
-// location is not memoized while the iteration began at the position), and
-// an iteration that begins at the position after one that did not is
-// another key, by the dependency on the repetitions whose iteration began at
-// the position (a repetition without it has no empty iteration). So does
-// the repetition begun again in an iteration of one around it. The other
-// keys are recorded when how the matching went from them is known: the key
-// waits on the stack of the memo table (`stack`). The matching from it
-// failed when the matching backtracks below its height, the height of the
-// atomic group when it went to the end of one; and went to the end of the
-// lookaround when the matching does. The keys still waiting when the search
-// ends are not recorded.
-//
-// So the records are of the matchings that went so on the string, whatever
-// search they were in, but the keys recorded when the matching reached them
-// at the end of a match, where the matching from them was not over (before
-// it, on its way, they are not read again in the searches from it on). A
-// search again on the same string (`ink_search_again`) from the end of the
-// last match or after keeps the records but those, unless the program reads
-// where the matching began; and a program without memo locations in
-// lookbehinds frees those before the position of a try, as it does not read
-// them again.
+// A search again on the same string keeps the records, unless the program
+// reads where the matching began.
 
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/engine_memo.h>
@@ -78,8 +37,7 @@ void ink_memo_clear(ink_matching_state_t* state) {
   }
   state->memo.values_len = 0;
   state->memo.active = false;
-  // With the tables of the nearest ends of the absence operators, which share
-  // its limit.
+  // The tables of the absence operators share its limit.
   state->memo.bytes = state->memo.chunks_cap * sizeof(uint64_t*) + state->memo.slots_cap * sizeof(ink_memo_slot_t) +
                       state->memo.values_cap * sizeof(size_t) + state->memo.scratch_cap * sizeof(size_t) +
                       state->absences.bytes;
@@ -136,8 +94,8 @@ void ink_memo_free_chunks_below(ink_matching_state_t* state, size_t pos) {
   }
 }
 
-// Makes the chunk `c` of the memo table, within its limit: drops the chunks
-// of the first positions unless the matching keeps the records.
+// Drops the chunks of the first positions to fit, unless the matching keeps
+// the records.
 static ink_memo_result_t memo_make_chunk(ink_matching_state_t* state, size_t c, nk_error_t* err) {
   size_t bytes = state->memo.chunk_words * sizeof(uint64_t);
   while (bytes > state->memo.limit || state->memo.bytes > state->memo.limit - bytes) {
@@ -174,7 +132,6 @@ static ink_memo_result_t memo_make_chunk(ink_matching_state_t* state, size_t c, 
   return INK_MEMO_NEW;
 }
 
-// The words of the chunk of `pos`, made if it is not.
 static ink_memo_result_t memo_chunk(ink_matching_state_t* state, size_t pos, uint64_t** words, nk_error_t* err) {
   size_t c = pos >> INK_MEMO_CHUNK_SHIFT;
   if (state->memo.chunks[c] == NULL) {
@@ -187,7 +144,6 @@ static ink_memo_result_t memo_chunk(ink_matching_state_t* state, size_t pos, uin
   return INK_MEMO_NEW;
 }
 
-// The value of `bits` bits of the keys from `key` at `pos` in `words`.
 static uint32_t memo_read(const uint64_t* words, size_t key, uint32_t bits, size_t pos) {
   uint32_t value = 0;
   for (uint32_t j = 0; j < bits; j++) {
@@ -196,7 +152,6 @@ static uint32_t memo_read(const uint64_t* words, size_t key, uint32_t bits, size
   return value;
 }
 
-// Sets the value of `bits` bits of the keys from `key` at `pos` in `words`.
 static void memo_store(uint64_t* words, size_t key, uint32_t bits, size_t pos, uint32_t value) {
   uint64_t b = UINT64_C(1) << (pos & 63);
   for (uint32_t j = 0; j < bits; j++) {
@@ -204,8 +159,7 @@ static void memo_store(uint64_t* words, size_t key, uint32_t bits, size_t pos, u
   }
 }
 
-// Records the value of a key of the location `m` (the first of its bits) at
-// `pos`, if it has none.
+// Records the value unless the key has one.
 static ink_memo_result_t memo_write(
   ink_matching_state_t* state,
   const ink_program_t* prog,
@@ -242,9 +196,7 @@ uint32_t ink_memo_atomics(const ink_program_t* prog, uint32_t m, uint32_t level,
   return found;
 }
 
-// The value of the key waiting in `entry` whose matching failed: at the
-// location, or below the outermost atomic group it went to the end of. 0 if
-// the atomic group is not around the location.
+// 0 if the atomic group of `entry` is not around the location.
 static uint32_t memo_failed_value(const ink_program_t* prog, const ink_memo_entry_t* entry) {
   const ink_memo_location_t* loc = &prog->memo_locations[entry->location];
   uint32_t level = 0;
@@ -260,14 +212,10 @@ static uint32_t memo_failed_value(const ink_program_t* prog, const ink_memo_entr
   return entry->atomic == INK_NO_MEMO ? level + 1 : found;
 }
 
-// Whether `extra` more bytes of the memo table are within its limit.
 static bool memo_fits(const ink_matching_state_t* state, size_t extra) {
   return extra <= state->memo.limit && state->memo.bytes <= state->memo.limit - extra;
 }
 
-// What the memo table does when it cannot hold more in its slots: the
-// matching goes on without recording it, unless it keeps the records (by the
-// strategy of its memo table).
 static ink_memo_result_t memo_full(const ink_matching_state_t* state, nk_error_t* err) {
   if (state->memo.keeps) {
     *err = NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED;
@@ -276,7 +224,6 @@ static ink_memo_result_t memo_full(const ink_matching_state_t* state, nk_error_t
   return INK_MEMO_SKIP;
 }
 
-// The hash of the key `key` at `pos` with the `nvals` values `vals`.
 static uint64_t memo_hash(size_t key, size_t pos, const size_t* vals, uint32_t nvals) {
   uint64_t h = (uint64_t)key * UINT64_C(0x9E3779B97F4A7C15) ^ (uint64_t)pos * UINT64_C(0xC2B2AE3D27D4EB4F);
   for (uint32_t i = 0; i < nvals; i++) {
@@ -286,8 +233,6 @@ static uint64_t memo_hash(size_t key, size_t pos, const size_t* vals, uint32_t n
   return h ^ (h >> 29);
 }
 
-// The slot of the key `key` at `pos` with the `nvals` values `vals`, or the
-// one it goes to.
 static size_t memo_slot(const ink_matching_state_t* state, size_t key, size_t pos, const size_t* vals, uint32_t nvals) {
   size_t mask = state->memo.slots_cap - 1;
   size_t i = (size_t)memo_hash(key, pos, vals, nvals) & mask;
@@ -304,8 +249,6 @@ static size_t memo_slot(const ink_matching_state_t* state, size_t key, size_t po
   }
 }
 
-// The slot of the key `key` at `pos` with the `nvals` values `vals`, or
-// `SIZE_MAX` if it has none.
 static size_t memo_find(const ink_matching_state_t* state, size_t key, size_t pos, const size_t* vals, uint32_t nvals) {
   if (state->memo.slots_cap == 0) {
     return SIZE_MAX;
@@ -314,8 +257,6 @@ static size_t memo_find(const ink_matching_state_t* state, size_t key, size_t po
   return state->memo.slots[i].key == SIZE_MAX ? SIZE_MAX : i;
 }
 
-// Makes the slots of the memo table hold one more (at most half of them
-// used).
 static ink_memo_result_t memo_reserve_slot(ink_matching_state_t* state, nk_error_t* err) {
   if (state->memo.slots_used < state->memo.slots_cap / 2) {
     return INK_MEMO_NEW;
@@ -346,8 +287,6 @@ static ink_memo_result_t memo_reserve_slot(ink_matching_state_t* state, nk_error
   return INK_MEMO_NEW;
 }
 
-// Grows the array `*items` of `*cap` values of the memo table to hold at
-// least `need`.
 static ink_memo_result_t
 memo_reserve_values(ink_matching_state_t* state, size_t** items, size_t* cap, size_t need, nk_error_t* err) {
   if (need <= *cap) {
@@ -371,7 +310,6 @@ memo_reserve_values(ink_matching_state_t* state, size_t** items, size_t* cap, si
   return INK_MEMO_NEW;
 }
 
-// Adds `n` values to the values of the memo table: their index in `*at`.
 static ink_memo_result_t memo_add_values(ink_matching_state_t* state, size_t n, size_t* at, nk_error_t* err) {
   if (n > SIZE_MAX - state->memo.values_len) {
     return memo_full(state, err);
@@ -386,9 +324,7 @@ static ink_memo_result_t memo_add_values(ink_matching_state_t* state, size_t n, 
   return INK_MEMO_NEW;
 }
 
-// Adds a slot for the key `key` at `pos` with the `nvals` values `vals`
-// (not in the values of the memo table), which has none: its index in
-// `*index`.
+// The key has no slot, and `vals` are not in the values of the memo table.
 static ink_memo_result_t memo_insert(
   ink_matching_state_t* state,
   size_t key,
@@ -424,13 +360,10 @@ static ink_memo_result_t memo_insert(
   return INK_MEMO_NEW;
 }
 
-// Records in the slot `i` the values in `caps` of the `count` groups in
-// `list` (4 times each, plus 1 if it was set last at its end at the depth of
-// the key, plus 2 if reading backward), with those entered at that depth
-// after the key stamped `stamp` in `entered`. A group set last at its end
-// there, and not entered there after the key, begins (or ends, backward)
-// where it was entered at the key: a matching that reaches the key again
-// takes that from its own registers.
+// `list` has 4 times each group, plus 1 if it was set last at its end at the
+// depth of the key, plus 2 if backward. Such a group not entered there after
+// the key begins where it was entered at the key: a matching that reaches the
+// key again takes that from its own registers.
 static ink_memo_result_t memo_record_groups(
   ink_matching_state_t* state,
   size_t i,
@@ -442,8 +375,7 @@ static ink_memo_result_t memo_record_groups(
   nk_error_t* err
 ) {
   if (state->memo.slots[i].at != SIZE_MAX) {
-    // Recorded before its chunk was dropped: the matching from the key set
-    // the same groups.
+    // Recorded before: the matching from the key set the same groups.
     return INK_MEMO_NEW;
   }
   size_t at;
@@ -466,8 +398,7 @@ static ink_memo_result_t memo_record_groups(
   return INK_MEMO_NEW;
 }
 
-// The slot of the key waiting in `entry`, made if it has none (for a key
-// in the bits): `SIZE_MAX` if the memo table cannot hold it.
+// Makes a slot only for a key with no values.
 static ink_memo_result_t memo_entry_slot(
   ink_matching_state_t* state,
   const ink_program_t* prog,
@@ -476,8 +407,7 @@ static ink_memo_result_t memo_entry_slot(
   nk_error_t* err
 ) {
   uint32_t nvals = 2 * prog->memo_location_groups[entry->location];
-  // The values of the key are in the values of the memo table: they do not
-  // move while the slot is found.
+  // The values of the memo table do not move while the slot is found.
   const size_t* vals = nvals == 0 ? NULL : state->memo.values + entry->vals;
   *index = memo_find(state, entry->key, entry->pos, vals, nvals);
   if (*index != SIZE_MAX) {
@@ -499,17 +429,10 @@ ink_memo_result_t ink_memo_settle(
   const size_t* caps,
   nk_error_t* err
 ) {
-  // The groups set after the keys, read back in the trail from `scanned`
-  // (the keys are reached at heights of the trail that do not go down): in
-  // the list of the last third of the scratch, by how each was set last (see
-  // `memo_record_groups`), stamped in its first third, with those entered at
-  // the depth of the keys after them stamped in its second. The keys waiting
-  // are at the depth of the calls of the end of the lookaround (those reached
-  // deeper, in the lookarounds of the calls, were recorded before the calls
-  // returned), and the trail read is at `deeper` depths below it: a group
-  // that a call from a key entered is not entered at the depth of the key,
-  // whose matching still takes the start of the group from where it was
-  // entered before the key at its end.
+  // The groups set after the keys are read back in the trail: listed in the
+  // last third of the scratch, stamped in its first, and in its second if
+  // entered at the depth of the keys. `deeper` counts the depths of the calls
+  // below the keys.
   size_t scanned = ttop;
   size_t deeper = 0;
   size_t listed = 0;
@@ -528,10 +451,8 @@ ink_memo_result_t ink_memo_settle(
       value = loc->look_end == INK_NO_MEMO ? 0 : count + 2;
       if (value != 0 && loc->look_captures) {
         if (state->memo.scratch_groups != groups) {
-          // Laid out for another number of the groups (by another program
-          // of the state), the scratch may have the values of its list where
-          // the stamps are now, one of which may be the stamp: the stamps
-          // are cleared (none is 0).
+          // Laid out for another number of the groups, the scratch may have
+          // a value equal to the stamp where the stamps are now.
           ink_memo_result_t reserved =
             memo_reserve_values(state, &state->memo.scratch, &state->memo.scratch_cap, 3 * groups, err);
           if (reserved != INK_MEMO_NEW) {
@@ -552,9 +473,8 @@ ink_memo_result_t ink_memo_settle(
           } else if (e->kind == INK_TRAIL_CAPTURE || e->kind == INK_TRAIL_CAPTURE_ENTER) {
             size_t n = e->index;
             if (stamps[n] != state->memo.stamp) {
-              // Its last change: at its end at the depth of the keys (from
-              // where it was entered there, as in a record replayed there),
-              // or to a range of its own (deeper, or replayed).
+              // Its last change: at its end at the depth of the keys, or to a
+              // range of its own (deeper, or replayed).
               stamps[n] = state->memo.stamp;
               bool at_end = e->kind == INK_TRAIL_CAPTURE && deeper == 0 && e->c != INK_TRAIL_SET_REPLAYED;
               list[listed++] = 4 * n + (at_end ? (e->c == INK_TRAIL_SET_BACKWARD ? 3 : 1) : 0);
@@ -621,9 +541,6 @@ void ink_memo_commit(ink_matching_state_t* state, size_t height, uint32_t atomic
   }
 }
 
-// The groups that the matching from the key of the slot `i` set, for a
-// matching that reaches it again (`replay` of the memo table): `INK_MEMO_SKIP`
-// if they are not recorded.
 static ink_memo_result_t memo_replay_of(ink_matching_state_t* state, size_t i) {
   if (i == SIZE_MAX || state->memo.slots[i].at == SIZE_MAX) {
     return INK_MEMO_SKIP;
@@ -651,9 +568,7 @@ ink_memo_result_t ink_memo_visit(
 ) {
   const ink_memo_location_t* loc = &prog->memo_locations[m];
   size_t x = 0;
-  // With a dependency on the iterations left: the key of the number among
-  // those for a value of the other dependencies, and the iterations left
-  // from the lower bound on (0 under it).
+  // `left` is 0 under the lower bound.
   const ink_memo_dep_t* remaining = NULL;
   size_t offset = 0;
   size_t left = 0;
@@ -692,7 +607,6 @@ ink_memo_result_t ink_memo_visit(
   uint32_t bits = prog->memo_value_bits[m];
   size_t key = remaining == NULL ? prog->memo_bases[m] + x * bits
                                  : prog->memo_bases[m] + x * ((size_t)remaining->radix - 1 + bits) + offset;
-  // The slot of a key with groups, and its values.
   size_t slot = SIZE_MAX;
   size_t vals_at = 0;
   if (prog->memo_location_groups[m] == 0) {
@@ -702,10 +616,8 @@ ink_memo_result_t ink_memo_visit(
       return got;
     }
     if (remaining != NULL) {
-      // The matching failed (at the location) from the key with as many
-      // iterations left or more (a number under the lower bound is a bit,
-      // as with 1 left); otherwise it is recorded with these, as it fails
-      // with them when the key is reached again.
+      // The matching fails from the key with as many iterations left as it
+      // failed with, or fewer; a number under the lower bound is a bit.
       uint32_t width = left == 0 ? 1 : bits;
       uint32_t need = left == 0 ? 1 : (uint32_t)left;
       if (memo_read(words, key, width, pos) >= need) {
@@ -721,8 +633,7 @@ ink_memo_result_t ink_memo_visit(
       return INK_MEMO_NEW;
     }
   } else {
-    // A group not set has the value it gets at its end: where it was
-    // entered.
+    // A group not set has the value it gets at its end.
     size_t vals[2 * INK_MEMO_MAX_GROUPS];
     uint32_t nvals = 0;
     for (size_t i = loc->dep_begin; i < loc->dep_begin + loc->num_deps; i++) {
@@ -732,11 +643,10 @@ ink_memo_result_t ink_memo_visit(
         vals[nvals++] = caps[2 * n];
         vals[nvals++] = caps[2 * n] == INK_UNSET ? starts[n] : caps[2 * n + 1];
       } else if (dep->kind == INK_MEMO_DEP_GROUP_ENTERED) {
-        // A pair as for a group: where it was entered at the depth.
+        // A pair as for a group.
         vals[nvals++] = starts[dep->index];
         vals[nvals++] = INK_UNSET;
       } else if (dep->kind == INK_MEMO_DEP_NEAREST_END) {
-        // The same: the nearest end.
         vals[nvals++] = nearest[nearest_stride * dep->index];
         vals[nvals++] = INK_UNSET;
       }
@@ -762,8 +672,6 @@ ink_memo_result_t ink_memo_visit(
     return INK_MEMO_HIT;
   }
   if (state->memo.top == state->memo.stack_cap) {
-    // Out of the limit of the stacks, the matching goes on without the memo
-    // table, unless it keeps the records.
     nk_error_t grown =
       ink_matching_state_grow(state, (void**)&state->memo.stack, &state->memo.stack_cap, sizeof(ink_memo_entry_t));
     if (grown != NK_SUCCESS && (grown != NK_ERR_MATCH_STACK_LIMIT_EXCEEDED || state->memo.keeps)) {
@@ -790,7 +698,7 @@ ink_memo_result_t ink_memo_visit(
 //
 // ============================================================================
 
-// Frees the tables of the absence operators (not their DFAs).
+// Frees the tables, not the DFAs.
 static void absences_clear(ink_matching_state_t* state) {
   ink_absences_t* a = &state->absences;
   for (size_t k = 0; k < a->cap; k++) {
@@ -832,9 +740,7 @@ void ink_absences_begin_search(
   a->start = start < len ? start : len;
 }
 
-// The table of the absence operator `k` of `prog` (made with no value known),
-// or NULL if it cannot be made within what the memo table and the other
-// tables leave of their limit (or on an error, in `*err`).
+// NULL if it does not fit in the limit of the memo table, or on an error.
 static ink_absence_table_t*
 absence_table(ink_matching_state_t* state, const ink_program_t* prog, uint32_t k, nk_error_t* err) {
   ink_absences_t* a = &state->absences;
@@ -873,13 +779,10 @@ absence_table(ink_matching_state_t* state, const ink_program_t* prog, uint32_t k
   return t;
 }
 
-// The value of the table at `pos`.
 static size_t absence_value(const ink_absence_table_t* t, size_t pos) {
   return pos >= t->set_lo && pos < t->set_hi ? t->ends[pos] : INK_ABSENCE_UNKNOWN;
 }
 
-// Sets the values of the table from `from` to `to` (included): those not set
-// before are not known.
 static void absence_set(ink_absence_table_t* t, size_t from, size_t to) {
   if (t->set_lo == t->set_hi) {
     t->set_lo = from;
@@ -893,7 +796,6 @@ static void absence_set(ink_absence_table_t* t, size_t from, size_t to) {
   }
 }
 
-// A string of a matching, read in its scheme.
 typedef struct {
   const uint8_t* str;
   size_t len;
@@ -901,8 +803,6 @@ typedef struct {
   bool ascii;
 } absence_string_t;
 
-// Sets the nearest end `end` at the boundaries of the characters (read from
-// `from`) from `from` to `to` (at most the length of the string).
 static void absence_fill(ink_absence_table_t* t, const absence_string_t* x, size_t from, size_t to, size_t end) {
   absence_set(t, from, to);
   for (size_t q = from; q <= to; q = ink_char_end(x->s, x->ascii, x->str, x->len, q)) {
@@ -913,11 +813,8 @@ static void absence_fill(ink_absence_table_t* t, const absence_string_t* x, size
   }
 }
 
-// The DFAs of the absence operator `k` of `prog` find the nearest end N from
-// `pos` (X read forward), and the last beginning A of a match of X that ends
-// at N: the positions from `pos` to A have it (to the end of the string if
-// there is none). `*next` is the position after A (after the end of the
-// string at the end); `*gave_up` if the DFAs gave up.
+// Finds the nearest end N from `pos` and the last beginning A of a match of X
+// that ends at N: the positions from `pos` to A have N.
 static nk_error_t absence_ahead(
   ink_matching_state_t* state,
   const ink_program_t* prog,
@@ -984,11 +881,7 @@ static nk_error_t absence_ahead(
   return NK_SUCCESS;
 }
 
-// The DFAs of the absence operator `k` of `prog` (X read backward) fill its
-// table, from the end of the string: the nearest end N from a position (the
-// first beginning of a match of X read backward from it), and the first end
-// A of a match of X from N: the positions from A to the position have it
-// (from the beginning of the string if there is none).
+// The same backward, over the whole string from its end.
 static nk_error_t absence_behind(
   ink_matching_state_t* state,
   const ink_program_t* prog,
@@ -1093,8 +986,6 @@ bool ink_absence_nearest(
       *err = absence_behind(state, prog, k, t, &x);
     }
   } else if (pos < t->lo || pos >= t->hi) {
-    // From where the DFAs stopped, or from the beginning of the string up to
-    // where they began.
     bool before = pos < t->lo;
     size_t from = before ? 0 : t->hi;
     size_t until = before ? t->lo : pos + 1;

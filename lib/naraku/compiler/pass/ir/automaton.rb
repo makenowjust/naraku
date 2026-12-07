@@ -2,134 +2,76 @@
 
 module Naraku
   class Compiler
-    # The NFA of a pattern for the matchings that do not backtrack (see
-    # `ink_nfa_t` of naraku/internal/engine.h), made from the IR, and its
-    # reverse NFA.
-    #
-    # A counted repetition is expanded: the iterations under the lower bound
-    # are copies of the contents, and each iteration after them is a choice of
-    # it and the exit, up to the upper bound; without one, the iterations
-    # after the lower bound are a loop over one copy. An optional iteration of
-    # a repetition that checks whether its iterations are empty is entered by
-    # LOOP_ENTER and ended by LOOP_END, at the depth of the repetitions that
-    # check theirs around it. Then each state is copied for the least depth of
-    # the iterations that began since the last character (those of the depths
-    # from it up to the state did; `unfold_loops`): LOOP_END after an
-    # iteration that began since then (an empty one) goes to the exit, and
-    # after another to the head, as REPEAT_END does.
-    #
-    # The IR of a pattern with a construction that the NFA does not have (see
-    # `ink_nfa_t`; also a repetition whose contents may set a group and match
-    # the empty string, whose check compares the groups) has none, nor the
-    # IR of a pattern whose NFA would be larger than its limit (the states
-    # that are made, at most `max_states`: `max_nfa_size` of
-    # `nk_pattern_limits_t` by the size of a state).
-    #
-    # It is translated to C (kikyo/README.md).
+    # The NFA of a pattern for the matchings that do not backtrack, and its
+    # reverse NFA. A counted repetition is expanded into copies of its
+    # contents, and an optional iteration that is checked for being empty is
+    # marked by LOOP_ENTER and LOOP_END, which `unfold_loops` removes.
     class Automaton # :nodoc: # rubocop:disable Metrics/ClassLength
       # @rbs!
-      #   # The kind of a state while the automaton is made: those of the NFA
-      #   # (`Internal::nfa_op_t`), GOTO, which only goes on to the state
-      #   # `next`, and LOOP_ENTER and LOOP_END (`unfold_loops`).
+      #   # GOTO, LOOP_ENTER and LOOP_END are only while the automaton is made.
       #   type op = :code | :set | :split | :begin_line | :end_line | :begin_string | :end_string | :end_string_loose
       #           | :begin_matching | :word_boundary | :not_word_boundary | :peek | :save | :match | :fail | :goto
       #           | :loop_enter | :loop_end
       #
-      #   # A state while the automaton is made: its kind, and the argument
-      #   # and the states after it, as the kind takes them.
       #   %a{fields: op arg next alt}
       #   type state = [op, usize, usize, usize]
       #
-      #   # A way to read a part of a string after the case folding: the
-      #   # number of its codes, and the code of a character that folds to
-      #   # them.
       #   %a{fields: folded_len code}
       #   type fold_way = [usize, u32]
       #
-      #   # The states of an automaton, and the state where it begins.
       #   %a{fields: states root}
       #   type rooted = [Array[state], usize]
       #
-      #   # The NFA of a pattern (`to_a`): its states, its start, the start
-      #   # of a search (a lazy loop over the characters before the start),
-      #   # the states of the reverse NFA and its start, and the alphabet.
       #   %a{fields: states start search_start reverse_states reverse_start alphabet}
       #   type nfa = [Array[Alphabet::nfa_state], u32, u32, Array[Alphabet::nfa_state], u32, Alphabet::classes?]
       #
-      #   # The automata of a shortest match of an absence operator: its flags
-      #   # (`ABSENCE_*`), and the states where the searches begin, the search
-      #   # for the nearest end and the one for where the matches of X that
-      #   # end there begin (`absences`).
+      #   # `reverse` finds where the matches of X that end at the nearest end
+      #   # begin.
       #   %a{fields: flags search reverse}
       #   type absence = [u32, u32, u32]
       #
-      #   # The automata of the absence operators (`absences`): those of each
-      #   # shortest match, the states of all of them that read forward and
-      #   # those that read backward, and their alphabet.
       #   %a{fields: absences forward_states backward_states alphabet}
       #   type absences = [Array[absence], Array[Alphabet::nfa_state], Array[Alphabet::nfa_state], Alphabet::classes?]
       #
-      #   # The automata of the contents X of an absence operator: the one
-      #   # that reads in the direction of X, with the lazy loop of the search
-      #   # before it, and the reversed one.
       #   %a{fields: search reversed}
       #   type absence_automata = [rooted, rooted]
       #
-      #   # A context: the iterations of the counted repetitions around a
-      #   # block, the outermost first, each of a repetition after a number
-      #   # of the iterations before it. A context is an index of
-      #   # `@contexts`, 0 for no iteration; the others are the context of
-      #   # the iterations before the last (`parent`), the repetition and
-      #   # the number of the last, and the depth of the repetitions that
-      #   # check their iterations in it (`depth`).
+      #   # The iterations of the counted repetitions around a block, 0 for
+      #   # none; `depth` is that of the repetitions that check their
+      #   # iterations in it.
       #   %a{fields: parent repeat count depth}
       #   type context = [usize, usize, usize, usize]
       #
-      #   # A block in a context.
       #   %a{fields: block ctx}
       #   type block_key = [usize, usize]
       #
-      #   # The head of a repetition in a context, after `count` iterations.
       #   %a{fields: repeat ctx count}
       #   type head_key = [usize, usize, usize]
       #
-      #   # The state (a GOTO) of the first state of a block in a context, to
-      #   # be made (`forward`).
       #   %a{fields: at block ctx}
       #   type pending_block = [usize, usize, usize]
       #
-      #   # A state reached with the least depth of the iterations that began
-      #   # since the last character (nil for none), which has a copy of its
-      #   # own (`unfold_loops`).
       #   %a{fields: state fresh}
       #   type copy_key = [usize, usize?]
       #
-      #   # A copy of a state to be made: the state, the depth, and the copy.
       #   %a{fields: state fresh at}
       #   type pending_copy = [usize, usize?, usize]
       #
-      #   # The states that go to each state (`predecessors`): where those of
-      #   # each state begin, and the states.
       #   %a{fields: starts preds}
       #   type predecessors = [Array[usize], Array[usize]]
 
-      # The flags of the automata of an absence operator (`ink_absence_flag_t`).
       ABSENCE_BACKWARD = 1 #: u32
       ABSENCE_DFA = 2 #: u32
       ABSENCE_REUSABLE = 4 #: u32
 
-      # The newline, which `.` does not match without the multiline option.
       NEWLINE = 0x0A #: u32
 
-      # The most states of an automaton, whatever its limit: their indices,
-      # and those of the two states of the search after them, are of `u32`
-      # (`ink_nfa_state_t`).
+      # Whatever the limit, the indices of the states and of the two states of
+      # the search after them are of `u32`.
       MAX_STATES = 0x7FFF_FFFF #: usize
 
-      # A construction that the NFA does not have.
       class Unsupported < StandardError; end
 
-      # The NFA would be larger than its limit.
       class TooLarge < Unsupported; end
 
       # @rbs @ir: IR
@@ -151,30 +93,21 @@ module Naraku
       # @rbs @visits: Array[usize]
       # @rbs @visit: usize
 
-      # The automata of the IR `ir` in `enc`, of at most `max_states` states
-      # each.
-      #
       #: (IR ir, C::Encoding enc, usize max_states) -> void
       def initialize(ir, enc, max_states)
         @ir = ir
         @enc = enc
         @max_states = [max_states, MAX_STATES].min
         @too_large = false
-        # The shortest match whose contents X the automaton is of (its end is
-        # the match), and whether X is read backward; `nil` for the pattern.
+        # The shortest match whose contents are made, `nil` for the pattern.
         @absence = nil
         @backward = false
-        # The last walk of the blocks that reached each block (a number of
-        # `new_visit`).
         @visits = Array.new(ir.blocks.size, 0)
         @visit = 0
       end
 
-      # The NFA of the pattern, or nil if the pattern has a construction that
-      # the NFA does not have, or the NFA would be larger than its limit
-      # (`too_large?`). The reverse NFA has no states if the pattern has `\G`
-      # or it would be larger than the limit; the alphabet is nil if it would
-      # have too many classes.
+      # The reverse NFA has no states if the pattern has `\G` or it would be too
+      # large; the alphabet is nil if it would have too many classes.
       #
       #: () -> nfa?
       def to_a
@@ -195,25 +128,12 @@ module Naraku
         nil
       end
 
-      # Whether `to_a` made no NFA because it would be larger than its limit:
-      # the pattern has none of the operations and the terminators that the
-      # NFA does not have.
-      #
       #: () -> bool
       def too_large? = @too_large
 
       # The automata of the contents X of the absence operators, by which the
-      # DFAs find the nearest end of a shortest match (see `ink_absence_t`):
-      # for each shortest match, its flags and the states where the searches
-      # begin, the search for the nearest end (in the direction of X, from a
-      # position, a lazy loop over the characters before X), and the one for
-      # where the matches of X that end there begin (in the other direction,
-      # from the end), and the states of all of them that read forward and
-      # those that read backward, and their alphabet. A shortest match has no
-      # automata if X has a construction that the NFA does not have or `\G`,
-      # or if they would be larger than the limit of the NFA with those before
-      # it; the alphabet is nil if none has (or it would have too many
-      # classes, and then none has).
+      # DFAs find the nearest end of a shortest match; the alphabet is nil if
+      # none has them.
       #
       #: () -> absences
       def absences
@@ -230,8 +150,6 @@ module Naraku
             next
           end
 
-          # The search reads in the direction of X, and the reversed one in
-          # the other.
           search, reversed = automata
           search_start = append(backward ? backward_states : forward_states, search)
           reverse_start = append(backward ? forward_states : backward_states, reversed)
@@ -240,7 +158,6 @@ module Naraku
         alphabet = nil #: Alphabet::classes?
         alphabet = Alphabet.of(@ir, nfa_states(forward_states + backward_states)) unless forward_states.empty?
         unless alphabet
-          # None has its automata: the flags without `ABSENCE_DFA`.
           absences.each_with_index do |(flags, _, _), i|
             absences[i] = [flags & (ABSENCE_BACKWARD | ABSENCE_REUSABLE), 0, 0]
           end
@@ -252,11 +169,8 @@ module Naraku
 
       private
 
-      # Whether the nearest end of the shortest match `index` of an absence
-      # operator, whose contents X begin at `entry`, depends only on the
-      # position: X reads no groups (by a back reference or a condition),
-      # neither where the matching began (`\G`), and makes no call.
-      # `successors` are those of the blocks.
+      # Whether the nearest end of the shortest match `index` depends only on
+      # the position.
       #
       #: (usize entry, usize index, Array[Array[usize]] successors) -> bool
       def reusable?(entry, index, successors)
@@ -286,9 +200,6 @@ module Naraku
         @visit
       end
 
-      # Whether an operation reads the groups (a back reference) or where the
-      # matching began (`\G`).
-      #
       #: (IR::op op) -> bool
       def reads_groups_or_start?(op)
         case op
@@ -300,10 +211,6 @@ module Naraku
         end
       end
 
-      # The automata of X of the shortest match `index` that begins at
-      # `entry` (read backward if `backward`), of at most `room` states, or
-      # nil (`contents_automata`).
-      #
       #: (usize entry, usize index, bool backward, usize room) -> absence_automata?
       def absence_automata(entry, index, backward, room)
         max_states = @max_states
@@ -317,10 +224,6 @@ module Naraku
         automata
       end
 
-      # The automata of X from `entry`, for `absence_automata`, or nil if X
-      # has a construction that the NFA does not have or `\G`, or if they
-      # would have more than `room` states.
-      #
       #: (usize entry, usize room) -> absence_automata?
       def contents_automata(entry, room)
         check_constructions(entry)
@@ -340,9 +243,6 @@ module Naraku
         nil
       end
 
-      # Appends the states of an automaton to `all`, renumbered after those
-      # there: returns where its root is.
-      #
       #: (Array[state] all, rooted automaton) -> usize
       def append(all, automaton)
         states, root = automaton
@@ -354,11 +254,8 @@ module Naraku
         root + offset
       end
 
-      # Raises `Unsupported` if a block that the pattern reaches from `entry`
-      # has an operation or a terminator that the NFA does not have, or is the
-      # head of a repetition that checks whether its iterations are empty and
-      # sets a group: before the states are made, so that such a pattern is
-      # not taken as too large.
+      # Raises `Unsupported` before the states are made, so that such a
+      # pattern is not taken as too large.
       #
       #: (usize entry) -> void
       def check_constructions(entry)
@@ -379,7 +276,6 @@ module Naraku
           when IR::Goto then queue << term.block
           when IR::Split then term.blocks.each { queue << it }
           when IR::Repeat
-            # The check of a repetition that sets a group compares the groups.
             repeat = term.repeat
             raise Unsupported, 'a repetition that sets a group' if @ir.repeats[repeat][2] && @ir.repeat_sets_groups[repeat]
 
@@ -394,9 +290,7 @@ module Naraku
         end
       end
 
-      # Whether the NFA has an operation: those of the contents of an absence
-      # operator read backward (in a lookbehind), whose automaton reads the
-      # string backward, are read backward.
+      # The automaton of the contents read backward reads the string backward.
       #
       #: (IR::op op) -> bool
       def supported?(op)
@@ -408,9 +302,6 @@ module Naraku
         end
       end
 
-      # The reverse NFA, or none (no states) if the pattern has `\G` or it
-      # would have too many states.
-      #
       #: (Array[state] states, usize start) -> rooted
       def reverse_of(states, start)
         return [[], 0] if states.any? { it[0] == :begin_matching }
@@ -420,8 +311,7 @@ module Naraku
         [[], 0]
       end
 
-      # The states of the NFA (`ink_nfa_state_t`), which have no GOTO,
-      # LOOP_ENTER and LOOP_END: the argument of SPLIT is its other state.
+      # The argument of SPLIT is its other state.
       #
       #: (Array[state] states) -> Array[Alphabet::nfa_state]
       def nfa_states(states)
@@ -452,19 +342,13 @@ module Naraku
         end
       end
 
-      # Whether a terminator is the end of the contents of the absence
-      # operator that the automaton is of, its match.
-      #
       #: (IR::term? term) -> bool
       def absence_end?(term)
         absence = @absence
         !absence.nil? && term.is_a?(IR::ShortestMatchEnd) && term.shortest_match == absence
       end
 
-      # The states of the NFA from the block `entry` (with GOTO, LOOP_ENTER
-      # and LOOP_END), and the start. The contents of an absence operator read
-      # backward are read as their operations read the string: their
-      # characters from the last.
+      # The contents read backward are made from their last characters.
       #
       #: (usize entry) -> rooted
       def forward(entry)
@@ -486,7 +370,6 @@ module Naraku
           @states[at][2] = emit_block(block, ctx)
         end
         rooted = compact(@states, start)
-        # The tables of the walk are not read after it.
         @states.clear
         @block_states.clear
         @head_states.clear
@@ -504,18 +387,12 @@ module Naraku
         @states.size - 1
       end
 
-      # The state where the block begins in the context `ctx`: the iterations
-      # of the counted repetitions around it (the outermost first).
-      #
       #: (usize block, usize ctx) -> usize
       def block_state(block, ctx)
         inner = within(ctx, block)
         @block_states[[block, inner]] ||= new_block_state(block, inner)
       end
 
-      # A GOTO to the first state of the block in the context, which is made
-      # after the states of the blocks before it.
-      #
       #: (usize block, usize ctx) -> usize
       def new_block_state(block, ctx)
         at = new_state(:goto, 0, 0, 0)
@@ -524,9 +401,7 @@ module Naraku
       end
 
       # The context restricted to the repetitions whose regions have the
-      # block: the region of each iteration of a context is in those of the
-      # iterations before it, so those whose regions have the block are the
-      # first ones, up to the last that has it.
+      # block, which are the first ones of the context.
       #
       #: (usize ctx, usize block) -> usize
       def within(ctx, block)
@@ -535,8 +410,6 @@ module Naraku
         ctx
       end
 
-      # The region of the contents of a counted repetition.
-      #
       #: (usize repeat) -> usize
       def repeat_region(repeat)
         region = @repeat_regions[repeat]
@@ -545,8 +418,7 @@ module Naraku
         region
       end
 
-      # Whether the region `region` is `outer` or in it: a region is made
-      # after those around it.
+      # A region is made after those around it.
       #
       #: (usize? region, usize outer) -> bool
       def inside?(region, outer)
@@ -558,9 +430,6 @@ module Naraku
         false
       end
 
-      # Emits the operations and the terminator of a block: returns its first
-      # state.
-      #
       #: (usize block, usize ctx) -> usize
       def emit_block(block, ctx)
         ops = @ir.blocks[block].ops
@@ -597,9 +466,7 @@ module Naraku
         end
       end
 
-      # The kind of the state of an assertion of the same name. (A table of
-      # a Hash would need its entries, which a Hash of the subset does not
-      # have.)
+      # A Hash of the subset would not have the entries of all the assertions.
       #
       #: (IR::assertion assertion) -> op
       def assertion_op(assertion)
@@ -613,8 +480,6 @@ module Naraku
         end
       end
 
-      # The codes of the characters of a string, which are all valid.
-      #
       #: (String bytes) -> Array[u32]
       def decode(bytes)
         codes = [] #: Array[u32]
@@ -629,11 +494,7 @@ module Naraku
         codes
       end
 
-      # The characters whose case foldings, joined, are the codes of a string
-      # (as STR_FOLD reads them): from each code, a choice of the characters
-      # whose foldings are the codes from it (and of the code, if it is its
-      # own), each to the code after those. The code 0 is also an invalid
-      # character.
+      # The characters whose case foldings, joined, are the codes of a string.
       #
       #: (usize fold_str, usize fold, usize nxt) -> usize
       def emit_fold(fold_str, fold, nxt)
@@ -663,16 +524,13 @@ module Naraku
         new_state(:fail, 0, 0, 0)
       end
 
-      # A character of the code `code` as STR_FOLD reads it: an invalid one
-      # reads as the code 0.
+      # An invalid character reads as the code 0.
       #
       #: (u32 code, usize nxt) -> usize
       def read_folded(code, nxt)
         code.zero? ? new_state(:set, @ir.set([0..0]), nxt, 0) : new_state(:code, code, nxt, 0)
       end
 
-      # The state of the terminator of a block.
-      #
       #: (usize block, usize ctx) -> usize
       def emit_term(block, ctx)
         term = @ir.blocks[block].term
@@ -692,9 +550,6 @@ module Naraku
         end
       end
 
-      # The state of the block that a terminator goes to: the head of a
-      # repetition is entered with no iteration yet.
-      #
       #: (usize block, usize ctx) -> usize
       def goto(block, ctx)
         term = @ir.blocks[block].term
@@ -703,8 +558,6 @@ module Naraku
         head_state(block, within(ctx, block), 0)
       end
 
-      # A choice of the states, in their order.
-      #
       #: (Array[usize] states) -> usize
       def choices(states)
         rest = states.last
@@ -712,11 +565,8 @@ module Naraku
         rest
       end
 
-      # The head of the repetition of the block `head` after `k` iterations:
-      # to the exit at the upper bound, to the contents under the lower bound,
-      # otherwise a choice of an iteration (entered by LOOP_ENTER if it checks
-      # it) and the exit. Without an upper bound, those after the lower bound
-      # are one copy.
+      # Without an upper bound, the iterations after the lower bound are one
+      # copy.
       #
       #: (usize head, usize ctx, usize k) -> usize
       def head_state(head, ctx, k)
@@ -740,8 +590,7 @@ module Naraku
           return at
         end
 
-        # The context of an iteration after `k`: made once for each head,
-        # which `head_state` keeps, so that the same iterations are the same
+        # Made once for each head, so that the same iterations are the same
         # context.
         @contexts << [ctx, repeat, k, checks_empty ? depth(ctx) + 1 : depth(ctx)]
         entry = block_state(body, @contexts.size - 1)
@@ -753,9 +602,6 @@ module Naraku
         at
       end
 
-      # The end of an iteration: to the head after one more (by LOOP_END for
-      # an optional iteration of a repetition that checks them).
-      #
       #: (usize repeat, usize head, usize exit_block, usize ctx) -> usize
       def repeat_end(repeat, head, exit_block, ctx)
         raise Unsupported, 'the end of an iteration out of it' if ctx.zero? || @contexts[ctx][1] != repeat
@@ -768,15 +614,12 @@ module Naraku
         new_state(:loop_end, depth(outer), nxt, block_state(exit_block, outer))
       end
 
-      # The depth of the repetitions that check their iterations in `ctx`.
-      #
       #: (usize ctx) -> usize
       def depth(ctx) = @contexts[ctx][3]
 
-      # The NFA without LOOP_ENTER and LOOP_END: each state reached with the
-      # least depth `fresh` of the iterations that began since the last
-      # character (nil for none) is a copy (`copy`). LOOP_ENTER sets it, and
-      # LOOP_END ends the repetition if its iteration began since then.
+      # Each state is copied for the least depth `fresh` of the iterations that
+      # began since the last character, and LOOP_END ends the repetition if
+      # its iteration began since then.
       #
       #: (Array[state] states, usize start) -> rooted
       def unfold_loops(states, start)
@@ -797,9 +640,6 @@ module Naraku
             least = fresh && fresh <= arg ? fresh : arg
             @copied[at] = [:goto, 0, copy(nxt, least), 0]
           when :loop_end
-            # The iteration began since then if `fresh` is its depth or less:
-            # to the exit, with the depth of the repetitions outside it that
-            # began since then (nil if none did).
             target = fresh.nil? || fresh > arg ? nxt : alt
             @copied[at] = [:goto, 0, copy(target, fresh && fresh < arg ? fresh : nil), 0]
           when :match, :fail then @copied[at] = [op, 0, 0, 0]
@@ -814,11 +654,6 @@ module Naraku
         rooted
       end
 
-      # The copy of the state `s` reached with the least depth `fresh` of
-      # `unfold_loops`, which is made after the copies before it. Those
-      # reached with none are kept by the states (`@plain_copies`), the
-      # others by the states and the depths (`@copies`).
-      #
       #: (usize s, usize? fresh) -> usize
       def copy(s, fresh)
         return @copies[[s, fresh]] ||= new_copy(s, fresh) unless fresh.nil?
@@ -840,16 +675,11 @@ module Naraku
         @copied.size - 1
       end
 
-      # The states reachable from `root`, renumbered from it, with the states
-      # that only go on (GOTO) skipped.
+      # The states reachable from `root`, renumbered, without GOTO.
       #
       #: (Array[state] states, usize root) -> rooted
       def compact(states, root)
-        # The new index of each state kept, given where it is first found, and
-        # the states kept in their order.
         index = Array.new(states.size, nil) #: Array[usize?]
-        # The states past the GOTOs that `target` found (or more than the
-        # states), and its room.
         targets = Array.new(states.size, states.size + 1) #: Array[usize]
         path = [] #: Array[usize]
         order = [] #: Array[usize]
@@ -874,9 +704,6 @@ module Naraku
         [out, renumbered(index, target(states, targets, path, root))]
       end
 
-      # Keeps the state `i` (`compact`), after those found before it, unless
-      # it is kept.
-      #
       #: (Array[usize?] index, Array[usize] order, usize i) -> void
       def keep(index, order, i)
         return if index[i]
@@ -885,10 +712,8 @@ module Naraku
         order << i
       end
 
-      # The state where the matching goes on from the state `i`, past the
-      # GOTOs. The states found are kept in `targets` for the GOTOs on the
-      # way (in `path` meanwhile), so that each GOTO is passed once; a way
-      # back to a GOTO on it (marked by `states.size` meanwhile) is a loop.
+      # The state after the GOTOs from `i`; a way back to a GOTO on the path is
+      # a loop.
       #
       #: (Array[state] states, Array[usize] targets, Array[usize] path, usize i) -> usize
       def target(states, targets, path, i)
@@ -904,8 +729,6 @@ module Naraku
         i
       end
 
-      # The new index of a state that `compact` keeps.
-      #
       #: (Array[usize?] index, usize i) -> usize
       def renumbered(index, i)
         at = index[i]
@@ -914,9 +737,6 @@ module Naraku
         at
       end
 
-      # The number of the states after a state of the kind (`next`, and then
-      # `alt`).
-      #
       #: (op op) -> usize
       def successor_count(op)
         case op
@@ -927,8 +747,7 @@ module Naraku
       end
 
       # The reverse NFA: at each state, a choice of the ways the matching came
-      # to it (from the state before it, read backward if it reads a
-      # character), and the match at the start; from a choice of the matches.
+      # to it, and the match at the start; from a choice of the matches.
       #
       #: (Array[state] states, usize start) -> rooted
       def reverse(states, start)
@@ -956,9 +775,8 @@ module Naraku
         rooted
       end
 
-      # The states that go to each state, each once and in their order: those
-      # of the state `y` are `preds[starts[y]]` up to `preds[starts[y + 1]]`
-      # (without an array for each state).
+      # Those of the state `y` are `preds[starts[y]]` up to
+      # `preds[starts[y + 1]]`, without an array for each state.
       #
       #: (Array[state] states) -> predecessors
       def predecessors(states)
@@ -985,9 +803,6 @@ module Naraku
         [starts, preds]
       end
 
-      # Whether a state reads a character or checks the position, as its
-      # reversed one does.
-      #
       #: (op op) -> bool
       def check?(op)
         case op

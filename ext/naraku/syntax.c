@@ -2,7 +2,7 @@
 
 #include <ruby/encoding.h>
 
-#include <naraku/internal/syntax.h>  // for the capture names map
+#include <naraku/internal/syntax.h>
 
 #include <string.h>
 
@@ -20,31 +20,22 @@
 // ----------------------------------------------------------------------------
 
 typedef enum {
-  // As `allocate` makes it: `parser_init` initializes it.
   PARSER_NEW,
   PARSER_INITIALIZED,
-  // After `parser_free`: no function takes it.
   PARSER_FREED,
 } parser_state_t;
 
-// The parser keeps the tree of its pattern once it is resolved, for the
-// compiler in C (`Naraku.parse` frees the parser only on an error),
-// until it is freed: the GC is told of the memory of its arena
-// (`kept_size`).
+// The parser keeps the resolved tree for the compiler in C until it is freed:
+// the GC is told of the memory of its arena (`kept_size`).
 typedef struct {
   nk_parser_t parser;
-  // The pattern, which lives as long as the parser.
   uint8_t* pattern;
   parser_state_t state;
-  // Whether `parser_parse` was called (it parses once).
   bool parsed;
   size_t kept_size;
-  // The Ruby encoding of the pattern: the strings of its bytes (the pattern,
-  // the names) are in it.
   int encindex;
 } parser_data_t;
 
-// Tells the GC that the memory of the arena of the tree is no longer kept.
 static void forget_tree(parser_data_t* data) {
   if (data->kept_size > 0) {
     rb_gc_adjust_memory_usage(-(ssize_t)data->kept_size);
@@ -79,7 +70,6 @@ static VALUE parser_alloc(VALUE klass) {
   return obj;
 }
 
-// The parser of a `Naraku::C::Parser` that is initialized and not freed.
 static parser_data_t* parser_get(VALUE obj) {
   parser_data_t* data = (parser_data_t*)rb_check_typeddata(obj, &parser_type);
   if (data->state == PARSER_NEW) {
@@ -91,8 +81,6 @@ static parser_data_t* parser_get(VALUE obj) {
   return data;
 }
 
-// Keeps the tree of the pattern, resolved, and tells the GC of the memory of
-// the arena of the parser, which it keeps until it is freed.
 static void keep_tree(parser_data_t* data) {
   data->kept_size = data->parser.arena.size;
   rb_gc_adjust_memory_usage((ssize_t)data->kept_size);
@@ -103,8 +91,7 @@ static void keep_tree(parser_data_t* data) {
 // ----------------------------------------------------------------------------
 
 typedef struct {
-  // The `Naraku::C::Parser` whose arena has the node: the node lives until the
-  // parser is freed.
+  // The node lives until the parser is freed.
   VALUE parser;
   nk_node_t* node;
 } node_data_t;
@@ -129,7 +116,6 @@ static VALUE node_new(VALUE parser, nk_node_t* node) {
   return obj;
 }
 
-// The node of a `Naraku::C::Node` whose parser is not freed (`*out_parser`).
 static nk_node_t* node_get(VALUE obj, parser_data_t** out_parser) {
   node_data_t* data = (node_data_t*)rb_check_typeddata(obj, &node_type);
   *out_parser = parser_get(data->parser);
@@ -216,7 +202,6 @@ static VALUE c_parser_postprocess(VALUE self, VALUE parser, VALUE root_node) {
     rb_raise(rb_eArgError, "the node is of another parser");
   }
   naraku_c_check_error(nk_parser_postprocess(&data->parser, node));
-  // The tree resolved is kept for the compiler in C.
   if (data->kept_size == 0) {
     keep_tree(data);
   }
@@ -271,8 +256,6 @@ static VALUE pbuf_to_str(const nk_pbuf_t* pbuf, int encindex) {
   return str;
 }
 
-// Returns `[{name:, name_offset:, name_length:, capture_nums: [...]}, ...]`
-// (`name` and its span are `nil` without the names).
 static VALUE capture_entries_to_a(const parser_data_t* data) {
   const nk_parser_t* parser = &data->parser;
   VALUE ary = rb_ary_new_capa((long)parser->capture_entries_len);
@@ -296,7 +279,6 @@ static VALUE capture_entries_to_a(const parser_data_t* data) {
   return ary;
 }
 
-// Returns `{name => capture entry index}`.
 static VALUE capture_names_map_to_h(const parser_data_t* data) {
   const nk_parser_t* parser = &data->parser;
   VALUE h = rb_hash_new();
@@ -313,7 +295,6 @@ static VALUE capture_names_map_to_h(const parser_data_t* data) {
   return h;
 }
 
-// A pointer into the pattern as its offset (`nil` for `NULL`).
 static VALUE pattern_offset(const nk_parser_t* parser, const uint8_t* bytes) {
   return bytes != NULL ? LL2NUM((long long)(bytes - parser->pattern_bytes_begin)) : Qnil;
 }
@@ -359,7 +340,6 @@ static VALUE c_parser_t(VALUE self, VALUE parser) {
 // The tree as Hashes
 // ----------------------------------------------------------------------------
 
-// The settings of reading characters, as the keys of the node itself.
 static void set_char_settings(VALUE h, const nk_char_settings_t* settings) {
   SET(h, "ignore_case", NK_RBOOL(settings->ignore_case));
   SET(h, "case_fold", naraku_c_case_fold_new(settings->case_fold));
@@ -433,8 +413,7 @@ static VALUE class_expr_to_h(const parser_data_t* data, const nk_class_expr_t* e
   return h;
 }
 
-// The numbers of the groups that a reference is resolved to
-// (`nk_node_get_resolved_capture_nums`), or `nil` on an error of it.
+// `nil` on an error.
 static VALUE resolved_capture_nums(const parser_data_t* data, const nk_node_t* node, size_t count) {
   if (count == 0) {
     return rb_ary_new();
@@ -564,7 +543,6 @@ static VALUE node_to_h(const parser_data_t* data, const nk_node_t* node) {
       const nk_capture_node_t* capture = (const nk_capture_node_t*)node;
       SET(h, "has_name", NK_RBOOL(capture->has_name));
       SET(h, "name", capture->has_name ? pbuf_to_str(&capture->name_buf, data->encindex) : Qnil);
-      // The span of the name as written in this group (`nil` without a name).
       SET(h, "name_offset", capture->has_name ? SIZET2NUM(capture->name_offset) : Qnil);
       SET(h, "name_length", capture->has_name ? SIZET2NUM(capture->name_length) : Qnil);
       SET(h, "capture_num", UINT2NUM(capture->capture_num));

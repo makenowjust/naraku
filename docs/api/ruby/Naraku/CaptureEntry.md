@@ -5,8 +5,7 @@
 A class, a subclass of `Data`, defined in `lib/naraku/parse.rb`.
 
 The groups of a name of a pattern, or a group of a pattern without a named
-group ([`nk_capture_entry_t`](../../c/naraku/syntax.md#nk_capture_entry_t)), an item of
-`Naraku::ParseResult#capture_entries`.
+group ([`nk_capture_entry_t`](../../c/naraku/syntax.md#nk_capture_entry_t)).
 
 ## Instance methods
 
@@ -16,8 +15,7 @@ group ([`nk_capture_entry_t`](../../c/naraku/syntax.md#nk_capture_entry_t)), an 
 capture_nums
 ```
 
-The numbers of the groups of the name, as an Array (the number of the
-group, in a pattern without a named group).
+(No description.)
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -27,8 +25,7 @@ A member, defined in `lib/naraku/parse.rb`.
 name
 ```
 
-The name of the groups, a String in the encoding of the pattern (`nil`
-in a pattern without a named group).
+`nil` in a pattern without a named group.
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -38,8 +35,7 @@ A member, defined in `lib/naraku/parse.rb`.
 name_length
 ```
 
-The length of the name in the pattern, as written in the first group of
-the name, in bytes (`nil` in a pattern without a named group).
+(No description.)
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -49,8 +45,12 @@ A member, defined in `lib/naraku/parse.rb`.
 name_offset
 ```
 
-The offset of the name in the pattern, as written in the first group of
-the name, in bytes (`nil` in a pattern without a named group).
+The offset of the name in the first group of the name, in bytes.
 
 A member, defined in `lib/naraku/parse.rb`.
+
+## Without a description
+
+- `#capture_nums`
+- `#name_length`
 

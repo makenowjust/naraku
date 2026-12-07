@@ -13,7 +13,6 @@
 //
 // ============================================================================
 
-// The failures printed per test; the rest are only counted.
 static size_t printed_failures = 20;
 
 static size_t failures;
@@ -310,8 +309,6 @@ static void code_list_push(code_list_t* list, uint32_t code) {
   list->codes[list->count++] = code;
 }
 
-// Walks the byte sequences that are valid characters: a prefix that the scheme
-// reads as an incomplete character is extended by every byte.
 static void walk_valid_sequences(nk_scheme_t s, uint8_t* prefix, size_t len, code_list_t* out) {
   for (unsigned b = 0; b < 256; b++) {
     prefix[len] = (uint8_t)b;

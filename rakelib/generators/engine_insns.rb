@@ -4,10 +4,6 @@ require_relative '../generated_files'
 require_relative '../../tools/lib/engine_insns'
 
 module Generators
-  # The generator of the instructions of the virtual machine of the matching
-  # (src/engine/generated/insns.h) from tools/lib/engine_insns.rb: the
-  # opcodes, the kinds of the operands, the slots of the operands by their
-  # names, and the list of the instructions as an X macro.
   module EngineInsnsHeader
     NOTICE = GeneratedFiles.notice(__FILE__)
 
@@ -71,7 +67,7 @@ module Generators
       out.puts '#endif  // NARAKU_ENGINE_GENERATED_INSNS_H'
     end
 
-    # `text` as the lines of a comment of C, within 72 columns after `indent`.
+    # Within 72 columns after `indent`.
     def c_comment(text, indent = '')
       words = text.split
       lines = [+'']

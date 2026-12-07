@@ -1,25 +1,5 @@
 /**
- * Invariants of the charsets (`include/naraku/encoding.h`), for the charsets of
- * every encoding, on a sample of the valid codes of the scheme (`--full`
- * checks every code of each charset where the codes are not too many, and
- * `--exhaustive` every code of every charset with every scheme).
- *
- * - Properties: the ranges are sorted and apart, and agree with `has`; a
- *   derived property has only valid codes; `\p{...}` names only a property
- *   that the charset has.
- * - Case folding: the folded codes are valid and fold to themselves; `unfold`,
- *   `unfold_exact` and `fold_classes` agree with `fold`; the ASCII-only
- *   folding changes only ASCII letters; invalid case_fold are refused.
- * - Case mapping of one code: the codes are valid, the ASCII locale
- *   changes only ASCII letters, and mapping the text of the code alone gives
- *   the same codes within the bound.
- * - Constant names: the sets made at build time agree with the properties
- *   and the case folding, and the encodings for prism with the encodings.
- * - The mapped charsets of the code points as themselves: over every code
- *   point, the case folding, the unfolding, the internal `each_fold` (under
- *   `nk_encoding_fold_classes`) and the constant names
- *   agree with the case folding of Unicode and the table of the charset,
- *   expanded independently of the tables of the case folding.
+ * Invariants of the charsets of every encoding, on a sample of the valid codes.
  */
 
 #include "test_support.h"
@@ -36,10 +16,6 @@
 //
 // ============================================================================
 
-// A charset with the scheme of an encoding using it. A charset used by several
-// encodings of the same scheme is checked once; one used by encodings of
-// several schemes (the Unicode charset) is checked fully with the first, and
-// on a sample with the others.
 #define MAX_UNITS 256
 static charset_unit_t units[MAX_UNITS];
 static size_t unit_count;
@@ -103,27 +79,17 @@ static int compare_u32(const void* a, const void* b) {
   return x < y ? -1 : x > y;
 }
 
-// With `--full`, the codes of a charset at or above this count are sampled in
-// the properties.
 #define SAMPLE_ABOVE 200000
 
-// By default, a charset with a derived property and at least this many codes
-// is checked on a few properties (deriving one walks every code).
+// Deriving a property walks every code.
 #define DERIVED_SAMPLE_ABOVE 100000
 
-// The codes of a charset that a test takes.
 typedef enum {
   CODES_ALL,
-  // The first 0x3100 valid codes and every 97th code.
   CODES_DENSE_SAMPLE,
-  // The first 0x800 valid codes and every 997th code.
   CODES_SPARSE_SAMPLE,
 } code_coverage_t;
 
-// The codes that a test of a unit takes by the depth of the run: with
-// `--full`, every code of the first unit of each charset when
-// `all_codes_of_first`; by default, a sample of the first unit and a sparser
-// one of the others.
 static code_coverage_t coverage_of(const charset_unit_t* unit, bool all_codes_of_first) {
   switch (test_depth()) {
     case TEST_DEPTH_EXHAUSTIVE:
@@ -136,8 +102,6 @@ static code_coverage_t coverage_of(const charset_unit_t* unit, bool all_codes_of
   return unit->first_of_charset ? CODES_DENSE_SAMPLE : CODES_SPARSE_SAMPLE;
 }
 
-// The valid codes taken by `coverage`, and the codes next to the ends of the
-// ranges given.
 static code_sample_t
 sample_codes(const test_codes_t* valid, code_coverage_t coverage, const nk_range_t* extra, size_t extra_count) {
   code_sample_t sample;
@@ -171,7 +135,6 @@ sample_codes(const test_codes_t* valid, code_coverage_t coverage, const nk_range
       }
     }
   }
-  // Sorted and without duplicates.
   qsort(sample.codes, sample.count, sizeof(uint32_t), compare_u32);
   size_t unique = 0;
   for (size_t i = 0; i < sample.count; i++) {
@@ -203,8 +166,6 @@ static bool ranges_contain(const nk_ranges_t* ranges, uint32_t code) {
 //
 // ============================================================================
 
-// The properties checked on a large charset with a derived property, and on
-// the charsets but the first unit of each by default (all with `--exhaustive`).
 static const nk_char_prop_t COMMON_CHAR_PROPS[] = {
   NK_CHAR_PROP_NEWLINE,
   NK_CHAR_PROP_ALPHA,
@@ -240,8 +201,6 @@ static const nk_char_prop_t COMMON_CHAR_PROPS[] = {
   NK_CHAR_PROP_GENERAL_CATEGORY_UNASSIGNED,
 };
 
-// The properties checked on a large charset with a derived property by
-// default (deriving one takes a walk over all the codes).
 static const nk_char_prop_t DERIVED_SAMPLE_CHAR_PROPS[] = {
   NK_CHAR_PROP_ALPHA,
   NK_CHAR_PROP_UPPER,
@@ -253,8 +212,6 @@ static const nk_char_prop_t DERIVED_SAMPLE_CHAR_PROPS[] = {
   NK_CHAR_PROP_GENERAL_CATEGORY_PRIVATE_USE,
 };
 
-// Checks `char_prop` in the charset of `unit`: on the codes of `coverage`, or
-// on `codes[0..count)` when `codes` is not NULL.
 static void check_prop(
   const charset_unit_t* unit,
   nk_char_prop_t char_prop,
@@ -267,11 +224,6 @@ static void check_prop(
   const nk_encoding_t* enc = unit->encoding;
   nk_charset_mode_t m = unit->mode;
   nk_prop_kind_t kind = nk_encoding_prop_kind(enc, m, char_prop);
-  // The names that `\p{...}` may use (by the rules of the parser: all the
-  // names of Unicode but Newline in the consistent mode and with a scheme of
-  // Unicode; the POSIX names but XPosixPunct, and the names of the Japanese
-  // scripts with their schemes, in the compat mode) have their properties in
-  // the charset. A number out of the properties has no name and no property.
   nk_scheme_flag_t flags = nk_scheme_info(enc->scheme)->flags;
   bool named;
   if (char_prop > NK_MAX_CHAR_PROP) {
@@ -293,7 +245,6 @@ static void check_prop(
   nk_error_t err = nk_encoding_prop_ranges(enc, m, char_prop, &ranges);
   if (kind == NK_PROP_UNSUPPORTED) {
     CHECK(err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY, "%s: char_prop %u: prop_ranges %d", unit->name, char_prop, (int)err);
-    // A few codes: an unsupported property has no code.
     for (size_t i = 0; i < valid->count; i += valid->count / 61 + 1) {
       CHECK(!nk_encoding_has(enc, m, valid->codes[i], char_prop), "%s: char_prop %u: has", unit->name, char_prop);
     }
@@ -319,7 +270,6 @@ static void check_prop(
     if (!CHECK(err == NK_SUCCESS, "%s: char_prop %u: prop_ranges_cached %d", unit->name, char_prop, (int)err)) {
       return;
     }
-    // The cache gives the same ranges again.
     nk_ranges_t again = {0, NULL};
     CHECK(
       nk_encoding_prop_ranges_cached(enc, m, char_prop, cache, &again) == NK_SUCCESS && again.len == ranges.len &&
@@ -330,11 +280,8 @@ static void check_prop(
     );
   }
 
-  // Sorted, and apart (not even adjacent). A derived property has only valid
-  // codes: every code of each range is valid, except in the area mapped by
-  // linear ranges (the four-byte codes of GB18030), where a range of indexes is
-  // one interval of codes over the invalid codes between them (so its ends
-  // only).
+  // In the area mapped by linear ranges (the four-byte codes of GB18030), a derived range
+  // spans the invalid codes between, so only its ends are checked.
   const ink_charset_t* cs = m == NK_CHARSET_COMPAT ? enc->compat_charset : enc->consistent_charset;
   for (size_t i = 0; i < ranges.len; i++) {
     uint32_t lo = ranges.ranges[i].first;
@@ -371,7 +318,6 @@ static void check_prop(
     }
   }
 
-  // `has` agrees with the ranges.
   code_sample_t sample = {NULL, 0};
   if (codes == NULL) {
     sample = sample_codes(valid, coverage, ranges.ranges, ranges.len);
@@ -393,10 +339,7 @@ static void check_prop(
   free(sample.codes);
 }
 
-// One cache of the derived ranges shared by all the encodings and modes gives
-// each the ranges of a cache of its own (the encodings that share a charset,
-// such as US-ASCII and ASCII-8BIT in the consistent mode, may differ in the
-// codes of their schemes).
+// The encodings that share a charset may differ in the codes of their schemes.
 static void test_props_shared_cache(const void* arg) {
   (void)arg;
   static const nk_char_prop_t char_props[] = {
@@ -419,8 +362,8 @@ static void test_props_shared_cache(const void* arg) {
       nk_ranges_t got;
       nk_error_t err = nk_encoding_prop_ranges_cached(unit->encoding, unit->mode, char_props[i], own, &expected);
       nk_error_t shared_err = nk_encoding_prop_ranges_cached(unit->encoding, unit->mode, char_props[i], shared, &got);
-      // (A compat charset of a table has no derived properties but those of
-      // the table.)
+      // A compat charset of a table has no derived properties but those of the
+      // table.
       if (
         !CHECK(err == shared_err, "%s: char_prop %u: %d, %d", unit->name, char_props[i], (int)err, (int)shared_err) ||
         err != NK_SUCCESS
@@ -461,10 +404,6 @@ static void check_sorted_and_apart(const charset_unit_t* unit, nk_char_prop_t ch
   }
 }
 
-// The ranges of every property of characters are sorted and apart, from
-// `nk_encoding_prop_ranges` for a static property and from
-// `nk_encoding_prop_ranges_cached` for every property, in every depth (the
-// ranges of an encoding are those of its charset with its scheme: a unit).
 static void test_prop_ranges_sorted_and_apart(const void* arg) {
   const charset_unit_t* unit = arg;
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
@@ -537,7 +476,6 @@ static void test_props(const void* arg) {
   }
   nk_encoding_cache_free(cache);
 
-  // Out of the properties.
   nk_ranges_t ranges;
   CHECK(
     nk_encoding_prop_ranges(unit->encoding, unit->mode, NK_MAX_CHAR_PROP + 1, &ranges) != NK_SUCCESS,
@@ -568,7 +506,6 @@ static const nk_case_fold_t CASE_FOLDS[] = {
   {NK_CASE_FOLD_FULL, NK_CASE_FOLD_LOCALE_LITHUANIAN},
 };
 
-// A number for a case folding in the messages: the mode, plus twice the locale.
 static unsigned case_fold_id(nk_case_fold_t case_fold) {
   return (unsigned)case_fold.kind + 2 * (unsigned)case_fold.locale;
 }
@@ -619,11 +556,6 @@ static void add_fold_entry(fold_collect_t* c, uint32_t code, const fold_class_t*
   memcpy(e->folded, k->folded, sizeof(e->folded));
 }
 
-// Collects the classes of `nk_encoding_fold_classes` into `c`, and an entry
-// for every code of every class (the codes whose case folding is not
-// themselves). The call with the capacity of the whole size, and with half of
-// it, must write the same elements as far as they fit. Returns false if the
-// classes are malformed.
 static bool collect_classes(fold_collect_t* c) {
   const charset_unit_t* unit = c->unit;
   const nk_encoding_t* enc = unit->encoding;
@@ -708,8 +640,6 @@ static const fold_class_t* find_class(const fold_collect_t* c, const uint32_t* f
   return NULL;
 }
 
-// The items of `nk_encoding_unfold` (or `_exact`) into `items`
-// (`NK_MAX_UNFOLD_ITEMS` items), and their number, which is at most that.
 static size_t unfold_items(
   const charset_unit_t* unit,
   nk_case_fold_t case_fold,
@@ -749,7 +679,6 @@ bool test_check_fold_code(const charset_unit_t* unit, nk_case_fold_t case_fold, 
     CHECK(n == 1 && out[0] == ascii_lower(code), "%s: ASCII-only fold(%X) is %X", name, code, out[0]);
   }
   bool changed = !(n == 1 && out[0] == code);
-  // The folded codes fold to themselves.
   for (size_t k = 0; changed && k < n; k++) {
     uint32_t again[NK_MAX_FOLD_LEN];
     size_t again_n = nk_encoding_fold(enc, m, case_fold, out[k], again);
@@ -762,9 +691,6 @@ bool test_check_fold_code(const charset_unit_t* unit, nk_case_fold_t case_fold, 
       out[k]
     );
   }
-  // `unfold` of the folded codes has the code (when it changes), and each of
-  // its items is a valid code other than the first folded code, which folds
-  // to the prefix of the folded codes of its length.
   nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
   size_t item_n = changed ? unfold_items(unit, case_fold, out, n, false, items)
                           : nk_encoding_unfold(enc, m, case_fold, out, n, items);
@@ -801,14 +727,11 @@ static void check_case_fold(const charset_unit_t* unit, nk_case_fold_t case_fold
   const char* name = unit->name;
   bool exhaustive = codes->count == valid->count;
 
-  // `fold` of every code.
   size_t changed = 0;
   for (size_t i = 0; i < codes->count; i++) {
     changed += test_check_fold_code(unit, case_fold, codes->codes[i]);
   }
 
-  // `fold_classes`: each class once, its codes sorted, valid and folding to
-  // it; every code whose case folding is not itself in exactly one class.
   fold_collect_t c;
   memset(&c, 0, sizeof(c));
   c.unit = unit;
@@ -860,8 +783,6 @@ static void check_case_fold(const charset_unit_t* unit, nk_case_fold_t case_fold
       c.entries[i].code
     );
   }
-  // The codes of the sample whose case folding is not themselves are those in
-  // the classes (all of them when the sample is every code).
   for (size_t i = 0; i < codes->count; i++) {
     uint32_t code = codes->codes[i];
     uint32_t out[NK_MAX_FOLD_LEN];
@@ -887,13 +808,10 @@ static void check_case_fold(const charset_unit_t* unit, nk_case_fold_t case_fold
     );
   }
 
-  // `unfold` of each class: the items of each prefix are the class of the
-  // prefix, and `unfold_exact` is the items of the whole sequence.
   for (size_t i = 0; i < c.class_count; i++) {
     const fold_class_t* k = &c.classes[i];
     nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
     size_t item_n = unfold_items(unit, case_fold, k->folded, k->folded_len, false, items);
-    // The number of the items is within the bound of every charset.
     CHECK(
       item_n <= NK_MAX_UNFOLD_ITEMS,
       "%s: unfold(%u) of the class of %X (length %zu): %zu items, more than NK_MAX_UNFOLD_ITEMS",
@@ -959,7 +877,6 @@ static void test_fold(const void* arg) {
   }
   free(codes.codes);
 
-  // Invalid case foldings: a mode or a locale out of its enumeration.
   const nk_case_fold_t invalid[] = {
     {(nk_case_fold_kind_t)2, NK_CASE_FOLD_LOCALE_NONE},
     {NK_CASE_FOLD_SIMPLE, (nk_case_fold_locale_t)4},
@@ -1023,11 +940,6 @@ static void push_code(uint32_t** codes, size_t* len, size_t* cap, uint32_t code)
   (*codes)[(*len)++] = code;
 }
 
-// `nk_encoding_fold_classes_cached` gives the elements of
-// `nk_encoding_fold_classes`, and the same pointer on the next call; and
-// `nk_encoding_folded_from_others_cached` answers as the folded sequences of
-// the classes, for the codes of the classes, their neighbours and the codes
-// up to 0x2FF.
 static void check_fold_classes_cached(
   nk_encoding_cache_t* cache,
   const char* name,
@@ -1078,7 +990,6 @@ static void check_fold_classes_cached(
     push_code(&asked, &asked_len, &asked_cap, code);
   }
   for (size_t i = 0; i < len;) {
-    // A class: its folded sequence, and the codes that fold to it.
     for (int part = 0; part < 2; part++) {
       size_t n = classes[i];
       for (size_t j = 0; j < n; j++) {
@@ -1119,10 +1030,6 @@ static void check_fold_classes_cached(
   free(asked);
 }
 
-// The classes of case folding of every encoding, mode and case folding from
-// one encoding cache, which keeps them by the charset and the case folding:
-// also the encodings that share a charset with other schemes get their own
-// classes.
 static void test_fold_classes_cached(const void* arg) {
   (void)arg;
   static const nk_case_fold_t invalid[] = {
@@ -1200,7 +1107,7 @@ void test_check_case_map_code(const charset_unit_t* unit, uint32_t code) {
   uint8_t* dst = test_xmalloc(nk_encoding_case_map_bound(enc, NK_CASE_MAP_UPCASE, max_len) + 16);
   uint8_t src_buf[NK_SCHEME_MAX_CHAR_LEN];
   size_t src_len = test_encode(s, code, src_buf, sizeof(src_buf));
-  // The text of the code alone, in its own allocation of its exact size.
+  // In an allocation of its exact size.
   uint8_t* src = test_xmalloc(src_len);
   memcpy(src, src_buf, src_len);
   for (int op = 0; op <= NK_CASE_MAP_FOLD; op++) {
@@ -1222,8 +1129,6 @@ void test_check_case_map_code(const charset_unit_t* unit, uint32_t code) {
       const ink_charset_t* cs = m == NK_CHARSET_COMPAT ? enc->compat_charset : enc->consistent_charset;
       bool mapped = cs->kind == INK_CHARSET_KIND_MAPPED;
       if (locale == NK_CASE_MAP_LOCALE_ASCII) {
-        // Only the ASCII letters change: by their codes, or in a mapped
-        // charset, by their Unicode characters.
         uint32_t u = mapped ? ink_charset_mapped_case_unicode(cs, code) : code;
         uint32_t expected_u = u < 0x80 ? ascii_case_map((nk_case_map_op_t)op, u) : u;
         bool as_expected =
@@ -1231,8 +1136,6 @@ void test_check_case_map_code(const charset_unit_t* unit, uint32_t code) {
                                      : (mapped ? ink_charset_mapped_to_unicode(cs, out[0]) : out[0]) == expected_u);
         CHECK(as_expected, "%s: %s/ascii of %X is %X", name, OP_NAMES[op], code, out[0]);
       }
-      // A mapped charset keeps the code when the character does not change
-      // (not another code of the same character).
       if (mapped && n == 1 && out[0] != code) {
         uint32_t u = ink_charset_mapped_to_unicode(cs, code);
         CHECK(
@@ -1246,7 +1149,6 @@ void test_check_case_map_code(const charset_unit_t* unit, uint32_t code) {
           u
         );
       }
-      // The codes are valid, and the text of the code alone maps to them.
       uint8_t expected[NK_MAX_CASE_MAP_LEN * NK_SCHEME_MAX_CHAR_LEN];
       size_t expected_len = 0;
       bool codes_valid = true;
@@ -1285,7 +1187,6 @@ void test_check_case_map_code(const charset_unit_t* unit, uint32_t code) {
         test_hex(expected, expected_len)
       );
     }
-    // A locale out of the values.
     uint32_t out[NK_MAX_CASE_MAP_LEN];
     CHECK_EQ(
       nk_encoding_case_map_code(enc, m, (nk_case_map_op_t)op, (nk_case_map_locale_t)4, code, out),
@@ -1314,8 +1215,7 @@ static void test_case_map_code(const void* arg) {
 //
 // ============================================================================
 
-// The rule of a constant name of Ruby with a charset other than the Unicode
-// charset, from the properties and the case folding of the charset.
+// Ruby's rule of a constant name, for a charset other than the Unicode charset.
 static bool constant_start_by_rule(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t code) {
   if (nk_encoding_has(enc, m, code, NK_CHAR_PROP_UPPER)) {
     return true;
@@ -1328,8 +1228,6 @@ static bool constant_start_by_rule(const nk_encoding_t* enc, nk_charset_mode_t m
   return len != 1 || folded[0] != code;
 }
 
-// The set made at build time agrees with the rule (and the Unicode charset
-// with nk_unicode_is_upper_or_titlecase, in every version).
 bool test_check_constant_start_code(const charset_unit_t* unit, uint32_t code) {
   const nk_encoding_t* enc = unit->encoding;
   nk_charset_mode_t m = unit->mode;
@@ -1365,8 +1263,6 @@ static void test_constant_start(const void* arg) {
     }
   }
   free(codes.codes);
-  // The Unicode charsets answer by the versions of Unicode, the others by
-  // their sets, whose ranges above 0xFF are sorted and apart.
   CHECK(
     (cs->constant_start == NULL) == (cs->kind == INK_CHARSET_KIND_UNICODE),
     "%s: the set of the constant names",
@@ -1378,8 +1274,6 @@ static void test_constant_start(const void* arg) {
   }
 }
 
-// Whether the sets of the codes that begin a constant name `a` and `b` (or
-// NULL) have the same contents.
 static bool test_same_constant_start(const ink_constant_start_set_t* a, const ink_constant_start_set_t* b) {
   if (a == NULL || b == NULL) {
     return a == b;
@@ -1390,10 +1284,6 @@ static bool test_same_constant_start(const ink_constant_start_set_t* a, const in
   return a->range_count == 0 || memcmp(a->ranges, b->ranges, 2 * a->range_count * sizeof(a->ranges[0])) == 0;
 }
 
-// The encodings for prism: the scheme and a copy of the set of the codes that
-// begin a constant name of the compat charset of the encoding of Naraku of the
-// same name, and the same answers about constant names (on a sample of the
-// codes, in two versions of Unicode).
 static void test_prism_encodings(const void* arg) {
   (void)arg;
   for (size_t i = 0; i < test_prism_pair_count; i++) {
@@ -1425,20 +1315,9 @@ static void test_prism_encodings(const void* arg) {
 // ============================================================================
 
 // A mapped charset of the code points as themselves (the UTF-8 of the Japanese
-// mobile carriers) keeps in its tables only the case folding and the constant
-// names of the codes out of its linear ranges, and reads Unicode for the
-// others. Over every code point, its case folding is the one expanded here
-// from the case folding of Unicode (UTF-8, without the locales) and its table
-// from codes to Unicode, as the tables of the other mapped charsets restrict
-// the case folding of Unicode to their characters: a code of the ranges folds
-// as in Unicode; a code out of them, to the codes of the folding of its
-// character (each its own code point), or, when its character folds to itself
-// but has a case, to its character (the code of the ranges of a cased
-// character is the first of its codes); a code mapped to a sequence folds to
-// itself (the sequences of the carriers have no case). The unfolding,
-// `each_fold` and the constant names agree with it.
+// mobile carriers) keeps in its tables only the codes out of its linear ranges,
+// and its case folding is checked against one expanded from Unicode.
 
-// A folding expanded for the check: `code` folds to `to[0..len)`.
 typedef struct {
   uint32_t to[NK_MAX_FOLD_LEN];
   size_t len;
@@ -1463,7 +1342,6 @@ static void expanded_folds_add(expanded_folds_t* folds, uint32_t code, const uin
   e->code = code;
 }
 
-// Compares the folding of `e` with `codes[0..len)` (by the length, then the codes).
 static int expanded_key_compare(const expanded_fold_t* e, const uint32_t* codes, size_t len) {
   if (e->len != len) {
     return e->len < len ? -1 : 1;
@@ -1476,7 +1354,6 @@ static int expanded_key_compare(const expanded_fold_t* e, const uint32_t* codes,
   return 0;
 }
 
-// By the folding (by its length first), then by the code.
 static int compare_expanded_folds(const void* a, const void* b) {
   const expanded_fold_t* x = a;
   const expanded_fold_t* y = b;
@@ -1484,13 +1361,11 @@ static int compare_expanded_folds(const void* a, const void* b) {
   return c != 0 ? c : (x->code > y->code) - (x->code < y->code);
 }
 
-// The case folding of Unicode without the locales (`case_fold` with no locale).
 static size_t unicode_fold_without_locale(nk_case_fold_t case_fold, uint32_t code, uint32_t* out) {
   case_fold.locale = NK_CASE_FOLD_LOCALE_NONE;
   return nk_encoding_fold(&nk_encoding_utf_8, NK_CHARSET_CONSISTENT, case_fold, code, out);
 }
 
-// Whether every character of `to[0..len)` is its own code in `cs`.
 static bool own_codes(const ink_charset_t* cs, const uint32_t* to, size_t len) {
   for (size_t i = 0; i < len; i++) {
     if (ink_charset_mapped_to_unicode(cs, to[i]) != to[i] || ink_charset_mapped_sequence_chars(cs, to[i]) != NULL) {
@@ -1500,8 +1375,6 @@ static bool own_codes(const ink_charset_t* cs, const uint32_t* to, size_t len) {
   return true;
 }
 
-// Whether the Unicode character `u` has a case (a case mapping or a full case
-// folding that changes it).
 static bool unicode_cased(uint32_t u) {
   static const nk_case_map_op_t ops[] = {NK_CASE_MAP_UPCASE, NK_CASE_MAP_DOWNCASE, NK_CASE_MAP_CAPITALIZE};
   for (size_t i = 0; i < sizeof(ops) / sizeof(ops[0]); i++) {
@@ -1517,7 +1390,6 @@ static bool unicode_cased(uint32_t u) {
   return n != 1 || folded[0] != u;
 }
 
-// The expanded folding of `code` (see above) into `out`.
 static size_t expanded_fold(const ink_charset_t* cs, nk_case_fold_t case_fold, uint32_t code, uint32_t* out) {
   out[0] = code;
   uint32_t u = ink_charset_mapped_to_unicode(cs, code);
@@ -1572,10 +1444,6 @@ static nk_error_t check_each_fold_visit(uint32_t code, const uint32_t* folded, s
   return NK_SUCCESS;
 }
 
-// Checks the unfolding of `codes[0..len)` against the expanded foldings
-// (sorted by `compare_expanded_folds`): the codes that fold to a prefix (all of
-// it when `exact`), other than `codes[0]`, by the length of the folding and
-// then by the code.
 static bool check_expanded_unfold(
   const charset_unit_t* unit,
   nk_case_fold_t case_fold,
@@ -1657,16 +1525,12 @@ static void test_unicode_form(const void* arg) {
       }
     }
 
-    // each_fold visits the codes that fold to others, in order.
     each_fold_check_t check = {.expected = &folds, .next = 0, .ok = ok, .name = unit->name};
     ink_charset_unicode_form_each_fold(cs, case_fold, check_each_fold_visit, &check);
     if (check.ok) {
       CHECK_EQ(check.next, folds.count, "%s: the codes of each_fold", unit->name);
     }
 
-    // The unfolding of every code (also of a code that is not folded, e.g. ß
-    // with the full case folding: the codes that fold to it, not to "ss") and of every
-    // folding of several codes.
     qsort(folds.entries, folds.count, sizeof(expanded_fold_t), compare_expanded_folds);
     for (uint32_t code = 0; code <= 0x10FFFF && ok; code++) {
       ok = check_expanded_unfold(unit, case_fold, &folds, &code, 1, false) &&
@@ -1680,7 +1544,6 @@ static void test_unicode_form(const void* arg) {
     free(folds.entries);
   }
 
-  // The constant names, by the rule on the properties and the case folding.
   for (uint32_t code = 0; code <= 0x10FFFF; code++) {
     if (!test_check_constant_start_code(unit, code)) {
       break;
@@ -1694,11 +1557,8 @@ static void test_unicode_form(const void* arg) {
 //
 // ============================================================================
 
-// In the latest version, the answer is the union of the properties Upper and
-// Lt of the Unicode charset. The older versions of the data differ from it
-// only by the uppercase letters added since them, so an older answer is never
-// true where the latest one is false (a change of the property of an assigned
-// code in a new version of Unicode would break this, and needs a look).
+// The older versions differ only by the uppercase letters added since; a change of
+// the property of an assigned code in a new version of Unicode breaks this.
 static void test_upper_or_titlecase(const void* arg) {
   (void)arg;
   static const uint32_t versions[] = {0, 0x0F0000, 0x0F0100, 0x100000, 0x110000, NK_UNICODE_VERSION, 0xFFFFFF};

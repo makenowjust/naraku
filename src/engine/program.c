@@ -113,7 +113,6 @@ const char* ink_nfa_op_name(size_t op) {
 //
 // ============================================================================
 
-// The instructions after a program: SEARCH_NEXT and NO_MATCH, and RUN_BACK.
 #define NUM_BOTTOM_INSNS 3
 
 static bool bit_get(const uint64_t* bits, size_t i) {
@@ -124,21 +123,15 @@ static void bit_set(uint64_t* bits, size_t i) {
   bits[i >> 6] |= UINT64_C(1) << (i & 63);
 }
 
-// Whether `value` is a label of `prog`: the first unit of an instruction (a
-// bit of `starts`), not the second one of an instruction of three operands.
 static bool label_valid(const ink_program_t* prog, const uint64_t* starts, uint32_t value) {
   return value < prog->num_insns && bit_get(starts, value);
 }
 
-// The instructions after which the next one runs: all but those that always
-// move elsewhere or end.
 static bool falls_through(uint32_t op) {
   return op != INK_OP_MATCH && op != INK_OP_FAIL && op != INK_OP_JUMP && op != INK_OP_REPEAT_END &&
          op != INK_OP_NEG_LOOK_END && op != INK_OP_RETURN && op != INK_OP_SHORTEST_MATCH_END;
 }
 
-// The entries of the bytes of SPLIT_PEEK (the string `i` of the program):
-// 257 bytes, each 0 to 3.
 static bool peek_valid(const ink_program_t* prog, size_t i) {
   if (prog->strs[i].len != INK_PEEK_SIZE) {
     return false;
@@ -197,7 +190,6 @@ static bool set_valid(const ink_code_set_t* set) {
     if (first > last) {
       return false;
     }
-    // The ranges are sorted, and neither overlap nor touch.
     if (i > 0 && (set->ranges[2 * i - 1] == UINT32_MAX || first <= set->ranges[2 * i - 1] + 1)) {
       return false;
     }
@@ -205,8 +197,6 @@ static bool set_valid(const ink_code_set_t* set) {
   return true;
 }
 
-// The states of an NFA go to its states, and refer to the sets, the tables of
-// the bytes and the slots of the groups of the program.
 static bool nfa_valid(const ink_program_t* prog, const ink_nfa_t* nfa) {
   size_t n = nfa->num_states;
   if (n == 0) {
@@ -260,10 +250,8 @@ static bool nfa_valid(const ink_program_t* prog, const ink_nfa_t* nfa) {
   return true;
 }
 
-// The ranges of an alphabet cover the codes from 0 in turn, each of a class
-// of codes; the classes of an invalid character and of the end of the string
-// are others, and so is that of the newline that ends the string, if it is
-// not the class of the newline.
+// The classes of an invalid character, of the end, and of the final newline
+// (unless it is the class of the newline) are not those of the ranges.
 static bool alphabet_valid(const ink_program_t* prog) {
   const ink_alphabet_t* a = &prog->alphabet;
   uint32_t n = a->num_classes;
@@ -298,9 +286,6 @@ static bool alphabet_valid(const ink_program_t* prog) {
   return true;
 }
 
-// The classes of the codes below 0x80 and a code of each class (that of the
-// newline for the newline that ends the string, 0 for the others without
-// codes).
 static void set_classes(ink_program_t* prog) {
   const ink_alphabet_t* a = &prog->alphabet;
   for (uint32_t c = 0; c < a->num_classes; c++) {
@@ -321,7 +306,7 @@ static void set_classes(ink_program_t* prog) {
   }
 }
 
-// A hash (FNV-1a) of the bytes, after `h`.
+// FNV-1a.
 static uint64_t hash_bytes(uint64_t h, const void* bytes, size_t n) {
   const uint8_t* p = bytes;
   for (size_t i = 0; i < n; i++) {
@@ -330,8 +315,7 @@ static uint64_t hash_bytes(uint64_t h, const void* bytes, size_t n) {
   return h;
 }
 
-// The hash of the parts of the program that the automata read: the NFAs, the
-// alphabet, the sets and the strings.
+// The hash of the parts of the program that the automata read.
 static uint64_t fingerprint(const ink_program_t* prog) {
   uint64_t h = UINT64_C(0xCBF29CE484222325);
   h = hash_bytes(h, prog->nfa.states, prog->nfa.num_states * sizeof(ink_nfa_state_t));
@@ -355,10 +339,6 @@ static uint64_t fingerprint(const ink_program_t* prog) {
   return h;
 }
 
-// The prefilter refers to the strings of the program: a literal (not empty)
-// and two bytes in it, sets of the bytes, or a set of literals, at a
-// distance; and a table of the bytes for `INK_PREFILTER_HEAD` (which
-// `INK_PREFILTER_LOOP_BEFORE_NEEDLE` needs, with a needle).
 static bool prefilter_valid(const ink_program_t* prog) {
   const ink_prefilter_t* pf = &prog->prefilter;
   const uint32_t flags = INK_PREFILTER_HEAD | INK_PREFILTER_LINE_HEAD | INK_PREFILTER_NEXT_LINE | INK_PREFILTER_ONCE |
@@ -405,13 +385,7 @@ static bool prefilter_valid(const ink_program_t* prog) {
   return len > 0 && len % 32 == 0 && len / 32 <= INK_PREFILTER_MAX_SETS;
 }
 
-// The parts of the prefilter: the entries of the bytes by the string `head`
-// in `entries` (`prefilter_table`, NULL if it is the static array of the
-// scheme), with whether a byte that it lets through begins a character
-// wherever it is (the reading of an invalid sequence stops before it), and
-// the bytes it lets through if they are few (`prefilter_bytes`); the shifts
-// of the quick search of the sets (`prefilter_shift`); and the masks of
-// Teddy for the literals (`prefilter_teddy`).
+// `entries` is NULL if the table is the static array of the scheme.
 static void set_prefilter_tables(ink_program_t* prog, uint8_t* entries) {
   nk_scheme_t s = prog->enc->scheme;
   const ink_prefilter_t* pf = &prog->prefilter;
@@ -462,13 +436,9 @@ static void set_prefilter_tables(ink_program_t* prog, uint8_t* entries) {
   }
 }
 
-// Whether the instructions of `prog` are valid, with the bits of `starts`
-// set at the first unit of each, and those of `memos` at the memo locations
-// that one has as its operand (at most one for each location): `starts` has
-// a bit for each unit, and `memos` for each memo location, all 0 at first.
+// A memo location is in at most one instruction.
 static bool program_valid(const ink_program_t* prog, uint64_t* starts, uint64_t* memos) {
-  // A label (in the slot `a` of some instructions) and a memo location (or
-  // `INK_NO_MEMO`) are in 24 bits.
+  // A label and a memo location are in 24 bits.
   if (prog->num_insns == 0 || prog->num_insns > (size_t)INK_SLOT_A_MAX + 1 || prog->num_memo_locations > INK_NO_MEMO) {
     return false;
   }
@@ -550,25 +520,10 @@ static bool program_valid(const ink_program_t* prog, uint64_t* starts, uint64_t*
   return true;
 }
 
-// Whether the memo locations of `prog` (whose instructions begin at the bits
-// of `starts`) are valid: its dependencies are in the
-// dependencies of the program, on the repetitions of the program (those that
-// check their iterations for the dependencies on emptiness; at most one
-// dependency on the iterations left, of a repetition whose upper bound is
-// above its lower bound, with the keys of the numbers under the lower bound
-// or none, at a location out of the atomic groups and the lookarounds,
-// without groups), on its atomic groups and on its groups (at most
-// `INK_MEMO_MAX_GROUPS` by their values with the nearest ends of the shortest
-// matches, and any number by a bit each), its
-// end of a lookaround is LOOK_END or NEG_LOOK_END (LOOK_END if the groups set
-// are recorded), and the number of the keys of all the locations is at most
-// `INK_MEMO_MAX_KEYS`. Sets the first key, the bits of the values and the
-// number of the groups of each location, the strides of the dependencies, the number of
-// the keys in the bits (the keys of the locations with groups come after
-// them), and that of the countdown.
+// Also sets the keys and the strides; the keys of the locations with groups
+// come after those in the bits.
 static bool memo_locations_valid(ink_program_t* prog, const uint64_t* starts) {
-  // The keys of all the locations, and of those in the bits, and those of the
-  // countdown (up to `SIZE_MAX`).
+  // The keys of the countdown saturate at `SIZE_MAX`.
   size_t keys = 0;
   size_t bits_keys = 0;
   size_t countdown_keys = 0;
@@ -592,11 +547,8 @@ static bool memo_locations_valid(ink_program_t* prog, const uint64_t* starts) {
     if (loc->dep_begin > prog->num_memo_deps || loc->num_deps > prog->num_memo_deps - loc->dep_begin) {
       return false;
     }
-    // The dependencies on the number of the iterations and the bits first,
-    // then the one on the repetitions whose iteration began at the position,
-    // then the keys of a value (with a dependency on the iterations left, the
-    // keys of the numbers under the lower bound, then those of the record of
-    // the numbers from it).
+    // The order of the strides: the dependencies on the number of the
+    // iterations and the bits, then the one on emptiness, then the value.
     size_t stride = 1;
     size_t empty = 0;
     // The largest value: below the atomic groups, at the location, at the end
@@ -683,8 +635,6 @@ static bool memo_locations_valid(ink_program_t* prog, const uint64_t* starts) {
     }
     prog->memo_value_bits[m] = bits;
     prog->memo_location_groups[m] = groups;
-    // The keys for each value of the other dependencies: with a dependency
-    // on the iterations left, those of the numbers under the lower bound too.
     if (remaining != NULL && remaining->radix - 1 > INK_MEMO_MAX_KEYS - bits) {
       return false;
     }
@@ -698,9 +648,7 @@ static bool memo_locations_valid(ink_program_t* prog, const uint64_t* starts) {
     if (stride > INK_MEMO_MAX_KEYS / (empty + 1) || stride * (empty + 1) > INK_MEMO_MAX_KEYS / words) {
       return false;
     }
-    // For the countdown, a dependency on the iterations left is a key for
-    // each number below the upper bound, as a dependency on the number of
-    // the iterations is.
+    // For the countdown, the iterations left count as many as the upper bound.
     size_t counted = remaining != NULL ? (size_t)prog->repeats[remaining->index].max : words;
     size_t location_keys = stride * (empty + 1);
     location_keys = location_keys > SIZE_MAX / counted ? SIZE_MAX : location_keys * counted;
@@ -709,8 +657,7 @@ static bool memo_locations_valid(ink_program_t* prog, const uint64_t* starts) {
     if (stride > INK_MEMO_MAX_KEYS - keys) {
       return false;
     }
-    // The keys of a location with groups from those of the locations with
-    // groups, until the keys in the bits are counted.
+    // Shifted by the keys in the bits after the loop.
     prog->memo_bases[m] = groups == 0 ? bits_keys : keys - bits_keys;
     keys += stride;
     if (groups == 0) {
@@ -730,9 +677,6 @@ static bool memo_locations_valid(ink_program_t* prog, const uint64_t* starts) {
   return true;
 }
 
-// Whether the options of the matchings are valid: a program that does not
-// backtrack has an NFA to run by, and the strategy of the memo table is one
-// of the enumeration.
 static bool options_valid(const ink_program_t* prog) {
   if (prog->no_backtrack && prog->nfa.num_states == 0) {
     return false;
@@ -753,9 +697,6 @@ static bool options_valid(const ink_program_t* prog) {
 //
 // ============================================================================
 
-// The size of a block with `count` items of `size` bytes after `*offset`
-// (aligned to `align`): adds it to `*offset` and returns where the items
-// begin, or false on an overflow.
 static bool reserve(size_t* offset, size_t count, size_t size, size_t align, size_t* at) {
   size_t begin = (*offset + align - 1) / align * align;
   if (begin < *offset || (size != 0 && count > (SIZE_MAX - begin) / size)) {
@@ -766,20 +707,12 @@ static bool reserve(size_t* offset, size_t count, size_t size, size_t align, siz
   return true;
 }
 
-// The alignments of the arrays of a program: of those whose items have sizes,
-// pointers or 64-bit integers, and of those of narrower integers (in a whole
-// number of 32-bit words). The block has the arrays of the first after
-// `ink_program_t`, then those of the second, then the bytes of the strings
-// and the arrays of the bytes of the scheme and of the prefilter, so that
-// none is padded.
+// The arrays of a program are in its block from the widest alignment to the
+// narrowest, so that none is padded.
 #define ALIGN 8
 #define ALIGN_32 4
 
-// The bytes that begin characters wherever they are (`heads` of a program),
-// and the entries of the prefilter without a string `head` by them
-// (`prefilter_table`), of the schemes whose bytes are these: all (those of a
-// byte), all but the continuation bytes of UTF-8, and none (UTF-16 and
-// UTF-32). A program of another scheme has them in its block.
+// A program of another scheme has these in its block.
 typedef struct {
   bool heads[256];
   uint8_t entries[INK_PEEK_SIZE];
@@ -810,7 +743,6 @@ static const scheme_bytes_t scheme_bytes[] = {
 #undef UTF_8_ENTRY
 #undef NO_ENTRY
 
-// The static arrays whose bytes that begin characters are `heads`, or NULL.
 static const scheme_bytes_t* scheme_bytes_of(const bool* heads) {
   for (size_t i = 0; i < sizeof(scheme_bytes) / sizeof(scheme_bytes[0]); i++) {
     if (memcmp(scheme_bytes[i].heads, heads, 256) == 0) {
@@ -820,9 +752,6 @@ static const scheme_bytes_t* scheme_bytes_of(const bool* heads) {
   return NULL;
 }
 
-// The foldings of the codes below 0x80 that the programs share (`ascii` of
-// `ink_fold_t`): those of every case folding of the encodings, `A`-`Z` to
-// `a`-`z`, and the same with `I` to `ı` (Turkic).
 #define LOWER(c) ((c) >= 'A' && (c) <= 'Z' ? (c) + 0x20 : (c))
 #define TURKIC(c) ((c) == 'I' ? 0x131 : LOWER(c))
 
@@ -837,8 +766,6 @@ static const uint32_t shared_ascii_folds[][0x80] = {
 #undef LOWER
 #undef TURKIC
 
-// The foldings of the codes below 0x80 by `fold` (its mode and its case
-// folding), for the instructions that fold the characters they read.
 static void ascii_folds_of(const nk_encoding_t* enc, const ink_fold_t* fold, uint32_t* out) {
   for (uint32_t c = 0; c < 0x80; c++) {
     uint32_t folded[NK_MAX_FOLD_LEN];
@@ -847,7 +774,6 @@ static void ascii_folds_of(const nk_encoding_t* enc, const ink_fold_t* fold, uin
   }
 }
 
-// The shared foldings of the codes below 0x80 that are `folds`, or NULL.
 static const uint32_t* shared_ascii_folds_of(const uint32_t* folds) {
   for (size_t i = 0; i < sizeof(shared_ascii_folds) / sizeof(shared_ascii_folds[0]); i++) {
     if (memcmp(shared_ascii_folds[i], folds, sizeof(shared_ascii_folds[i])) == 0) {
@@ -868,11 +794,8 @@ static void set_ascii_bitmap(ink_code_set_t* set) {
   }
 }
 
-// Makes the program of the automata of the absence operators of `prog` (see
-// `ink_absence_t`) from `desc`, if one has them: its sets and its strings are
-// those of `prog`, and its instructions FAIL. The flags of the absence
-// operators are known, and the states where their searches begin are in its
-// automata.
+// The program of the automata of the absence operators shares the sets and the
+// strings of `prog`, and its instructions FAIL.
 static nk_error_t new_absences_program(const nk_encoding_t* enc, const ink_program_desc_t* desc, ink_program_t* prog) {
   bool any = false;
   for (size_t i = 0; i < prog->num_shortest_matches; i++) {
@@ -961,15 +884,11 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     }
     total_ranges += desc->sets[i].num_ranges;
   }
-  // The arrays of the bytes of the scheme, and of the prefilter, in the
-  // block if they are not static.
   bool heads[256];
   for (size_t b = 0; b < 256; b++) {
     heads[b] = !nk_scheme_can_be_non_first_byte(enc->scheme, (uint8_t)b);
   }
   const scheme_bytes_t* scheme = scheme_bytes_of(heads);
-  // The foldings of the codes below 0x80 of the case foldings that are not
-  // shared, in the block.
   size_t own_folds = 0;
   for (size_t i = 0; i < desc->num_folds; i++) {
     const ink_fold_t* fold = &desc->folds[i];
@@ -1088,8 +1007,6 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   if (desc->num_insns > 0) {
     memcpy(prog->insns, desc->insns, desc->num_insns * sizeof(ink_insn_t));
   }
-  // The bottom choices of the tries, and the choice of a run of a loop of a
-  // character, after the program (`ink_program_t`).
   ink_insn_t* bottom = prog->insns + desc->num_insns;
   memset(bottom, 0, NUM_BOTTOM_INSNS * sizeof(ink_insn_t));
   bottom[0].words[0] = INK_OP_SEARCH_NEXT;
@@ -1182,8 +1099,6 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->alphabet.ranges = alphabet_ranges;
   prog->class_codes = (uint32_t*)(void*)(block + class_codes_at);
 
-  // The bits of the verifier: the first units of the instructions, and the
-  // memo locations that they have.
   size_t starts_words = desc->num_insns / 64 + 1;
   size_t bits_size = (starts_words + desc->num_memo_locations / 64 + 1) * sizeof(uint64_t);
   uint64_t* bits = NARAKU_XMALLOC(bits_size);
@@ -1216,10 +1131,8 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   for (size_t i = 0; i < prog->nfa.num_states; i++) {
     prog->nfa_saves = prog->nfa_saves || prog->nfa.states[i].op == INK_NFA_SAVE;
   }
-  // By the DFA: the searches, but where the pattern begins with `.*` (the
-  // virtual machine tries once, or once a line, where the DFA reads the
-  // match forward and back), and the matchings at a position that record no
-  // groups (the virtual machine would find them after the DFA).
+  // Not by the DFA: a search tried once or once a line, and a matching that
+  // records groups, which the virtual machine would find again.
   bool dfa = prog->alphabet.num_classes > 0;
   prog->auto_dfa_search = dfa && prog->search_next != INK_SEARCH_NEXT_SKIP;
   prog->auto_dfa_match = dfa && !prog->nfa_saves;

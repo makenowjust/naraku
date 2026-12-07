@@ -1,11 +1,3 @@
-/**
- * The sets of the compiler translated to C from the Ruby of lib/naraku/compiler
- * (naraku/internal/compiler.h): the operations of the code ranges, also at
- * the largest code, where a range that ends there has no code after it, and
- * the class sets, with the error of a complement of strings and the errors of
- * the arena passed up the calls.
- */
-
 #include "test_support.h"
 
 #include <naraku/error.h>
@@ -13,7 +5,6 @@
 
 #define MAX_CODE INK_CODE_RANGES_MAX_CODE
 
-// A set of code ranges of `count` ranges `[first, last]` (2 * `count` codes).
 static ink_range_array_t*
 make_ranges(ink_compiler_t* compiler, nk_arena_t* arena, const uint32_t* codes, size_t count) {
   ink_range_array_t* ranges = NULL;
@@ -27,7 +18,6 @@ make_ranges(ink_compiler_t* compiler, nk_arena_t* arena, const uint32_t* codes, 
   return ranges;
 }
 
-// Checks that `ranges` are the `count` ranges of `codes`.
 static void check_ranges(const ink_range_array_t* ranges, const uint32_t* codes, size_t count, const char* what) {
   if (!CHECK(ranges != NULL, "%s: no ranges", what)) {
     return;
@@ -86,7 +76,6 @@ static void test_operations(const void* arg) {
   nk_arena_t* arena = &compiler.arenas[0];
   ink_range_array_t* result = NULL;
 
-  // Unsorted ranges that overlap and touch, and one that ends at the largest code.
   static const uint32_t written[] = {20, 30, 1, 2, MAX_CODE - 1, MAX_CODE, 3, 3, 25, 40, 0, 0};
   static const uint32_t normalized[] = {0, 3, 20, 40, MAX_CODE - 1, MAX_CODE};
   CHECK(
@@ -120,7 +109,6 @@ static void test_operations(const void* arg) {
   ink_compiler_free(&compiler);
 }
 
-// The parts of a class set: nodes, keys and no case folding.
 typedef struct {
   ink_class_set_node_array_t* nodes;
   ink_class_set_key_array_t* keys;
@@ -163,7 +151,6 @@ static nk_error_t add_node(
   return ink_class_set_node_array_push(compiler, arena, parts->nodes, node);
 }
 
-// The key of the string `ab` (its codes, and no character).
 static nk_error_t add_key_ab(ink_compiler_t* compiler, nk_arena_t* arena, class_set_parts_t* parts) {
   ink_class_set_key_t key;
   nk_error_t err = ink_u32_array_new(compiler, arena, &key.codes);
@@ -179,8 +166,6 @@ static nk_error_t add_key_ab(ink_compiler_t* compiler, nk_arena_t* arena, class_
   return err == NK_SUCCESS ? ink_class_set_key_array_push(compiler, arena, parts->keys, key) : err;
 }
 
-// `[a-z&&[^\q{ab}]]`: an intersection of the codes `a`..`z` and of the
-// complement (at 7) of the strings `ab`.
 static nk_error_t make_complement_of_strings(ink_compiler_t* compiler, nk_arena_t* arena, class_set_parts_t* parts) {
   static const uint32_t letters[] = {'a', 'z'};
   nk_error_t err = new_parts(compiler, arena, parts);
@@ -209,8 +194,6 @@ static void test_class_sets(const void* arg) {
   ink_compiler_init(&compiler, 1 << 20);
   nk_arena_t* arena = &compiler.arenas[0];
 
-  // `[a-z--[b-y]]` and the string `ab`, a union: the characters `a` and `z`,
-  // and the sequence `ab`.
   static const uint32_t letters[] = {'a', 'z'};
   static const uint32_t middle[] = {'b', 'y'};
   static const uint32_t ends[] = {'a', 'a', 'z', 'z'};
@@ -233,7 +216,6 @@ static void test_class_sets(const void* arg) {
     }
   }
 
-  // A complement of a set that has a sequence is an error of the pattern at the complement.
   CHECK(make_complement_of_strings(&compiler, arena, &parts) == NK_SUCCESS, "the parts");
   err = ink_class_set_init(&compiler, arena, &set, parts.nodes, parts.keys, parts.fold_classes, false);
   CHECK_EQ(err, NK_ERR_COMPLEMENT_OF_STRINGS, "the error of a complement of strings");
@@ -242,8 +224,6 @@ static void test_class_sets(const void* arg) {
   ink_compiler_free(&compiler);
 }
 
-// An arena too small for the objects of a function: its error comes up the
-// calls, and the compiler is released as it is.
 static void test_arena_limit(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
@@ -276,13 +256,11 @@ static void test_arena_limit(const void* arg) {
   ink_compiler_free(&compiler);
 }
 
-// An item to sort: its key, and its index before the sort.
 typedef struct {
   uint32_t key;
   uint32_t index;
 } keyed_t;
 
-// Compares the keys of two items, counting the calls in `context`.
 static int compare_keys(const void* left, const void* right, void* context) {
   ++*(size_t*)context;
   uint32_t a = ((const keyed_t*)left)->key;
@@ -290,9 +268,6 @@ static int compare_keys(const void* left, const void* right, void* context) {
   return (a > b) - (a < b);
 }
 
-// The sort of the runtime is stable: on arrays of many lengths (by runs of
-// insertion and their merges) with many equal keys, the items are in the
-// order of their keys, and of their indices for the same key.
 static void test_sort(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
@@ -324,10 +299,8 @@ static void test_sort(const void* arg) {
       }
     }
   }
-  // The room of the sorts is released after each.
   CHECK_EQ(arena->size, 0, "the room of the sorts");
 
-  // The error of the arena when it has no room for the sort.
   ink_compiler_t small;
   ink_compiler_init(&small, 4096);
   size_t calls = 0;
@@ -337,7 +310,6 @@ static void test_sort(const void* arg) {
   ink_compiler_free(&compiler);
 }
 
-// Whether the code at `item` is at least the code at `context`.
 static bool at_least(const void* item, void* context) {
   return *(const uint32_t*)item >= *(const uint32_t*)context;
 }

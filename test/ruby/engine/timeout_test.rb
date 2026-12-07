@@ -2,15 +2,8 @@
 
 require_relative '../test_helper'
 
-# The timeouts and the interrupts of the matchings: each engine (the virtual
-# machine, by its backtracks, by the runs of its loops of a character and by
-# its back references, the Pike VM and the DFA) and the scans of the
-# prefilters stop at a check point after the timeout by the clock, or when
-# the interrupt check says so, and the state can be used again after it. The
-# clock is a fake one whose time goes on by a step at each call: with a
-# timeout of 1 nanosecond, the first check point sets the deadline, and the
-# second one is past it. A matching that ends before its first check point
-# reads no clock, and there is no timeout without a clock.
+# The fake clock goes on by a step at each call: with a timeout of 1
+# nanosecond, the second check point is past the deadline.
 module EngineTimeoutTest
   include NarakuImplementations
 
@@ -19,18 +12,11 @@ module EngineTimeoutTest
   TIMEOUT = 'the matching ran longer than its timeout'
   INTERRUPTED = 'the matching was interrupted'
 
-  # The step of the fake clock: a millisecond.
   CLOCK_STEP = 1_000_000
 
   # The bytes that the scans of a prefilter read between two check points.
   SCAN_BYTES = 4 << 20
 
-  # Matchings from the start of a long string (by `match_at`, without a
-  # prefilter) that the engines take some check points for, and their
-  # engine: the virtual machine through its backtracks (an iteration of
-  # `ab` fails at each `a`), through the run of a loop of a character, and
-  # through the bytes that its back references read (in few iterations),
-  # the Pike VM and the DFA.
   LONG_MATCHINGS = [
     [:backtrack, '\A(?:ab|a)*c', 'a' * 100_000],
     [:backtrack, '\A[a-z]*\d', 'a' * 100_000],
@@ -40,18 +26,12 @@ module EngineTimeoutTest
     [:dfa, '\A[a-z]*\d', 'a' * (1 << 20)],
   ].freeze
 
-  # Patterns whose searches scan for a needle or the bytes of a table first,
-  # a match of each, and the byte of the strings around it: a literal, by
-  # the pair of its rarest bytes, where the first of them is rare (`l` of
-  # `needle` in `x`, by that byte) and where it is common (in `l`, by the
-  # pair), literals, sets, a table (with the case folding), and the table of
-  # the first bytes of literals of one byte each.
+  # A pattern, its match, and the byte of the strings around it.
   SCANNED = [
     ['needle', 'needle', 'x'], ['needle', 'needle', 'l'], ['apple|banana|cherry', 'banana', 'x'],
     ['a[bc]d', 'acd', 'x'], ['(?i)straße', 'STRASSE', 'x'], ['[ab]...', 'b---', 'x']
   ].freeze
 
-  # The engines that search with the prefilters.
   SCANNING_ENGINES = %i[backtrack pike dfa].freeze
 
   def test_timeout_of_each_engine
@@ -77,9 +57,6 @@ module EngineTimeoutTest
     end
   end
 
-  # The scans read the string in pieces between the check points: a match
-  # across the end of the first piece is found, and the scans that read past
-  # it reach a check point.
   def test_scans_in_pieces
     SCANNED.each do |source, match, filler|
       SCANNING_ENGINES.each do |engine|
@@ -117,9 +94,6 @@ module EngineTimeoutTest
     end
   end
 
-  # A search of a long string whose tries end at once (`\B` does not hold
-  # before a digit after a space): the engines reach their check points
-  # between the tries too, where the Pike VM has no thread.
   def test_stops_between_the_tries
     string = '1 ' * 300_000
     %i[backtrack pike dfa].each do |engine|
@@ -135,8 +109,6 @@ module EngineTimeoutTest
     end
   end
 
-  # A matching that ends before its first check point reads no clock and
-  # calls no interrupt check.
   def test_quick_matching
     %i[backtrack pike dfa].each do |engine|
       prog = program('a[bc]d|needle', engine)
@@ -150,8 +122,6 @@ module EngineTimeoutTest
     end
   end
 
-  # No timeout without a clock, or with a timeout of 0, when the clock is
-  # not read.
   def test_no_timeout
     LONG_MATCHINGS.each do |engine, source, string|
       prog = program(source, engine)
@@ -165,9 +135,6 @@ module EngineTimeoutTest
     end
   end
 
-  # The limits of the matchings given to the compiler are kept by the
-  # program (by default, with the timeout of the tests, 10 seconds by the
-  # fake clock); those of the state replace them, until they are taken away.
   def test_limits_of_the_program_and_of_the_state
     defaults = compile('\A[a-z]*\d').match_limits
     assert_equal 10_000_000_000, defaults[:match_timeout_ns]
@@ -184,8 +151,6 @@ module EngineTimeoutTest
     assert_raises(ArgumentError) { prog.match_limits = { timeout: 1 } }
   end
 
-  # After a matching that stopped, the state matches again, with the memo
-  # table, and a search again is a search.
   def test_state_after_a_stop
     string = "#{'a' * 100_000}c"
     %i[always never].each do |memo_mode|
@@ -207,7 +172,6 @@ module EngineTimeoutTest
 
   private
 
-  # The range of the match of a result of a program, or nil.
   def range(result) = result&.first&.first(2)
 
   def compile(source, **)

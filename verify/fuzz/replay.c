@@ -1,15 +1,5 @@
-/**
- * Runs a fuzz target on the inputs given, without libFuzzer: the corpus as a
- * check of regressions, with any C compiler (and any checker of memory
- * safety).
- *
- * Usage: <target> FILE_OR_DIRECTORY...
- *
- * Each file (and each file of a directory) is one input. A failed check
- * aborts with the name of the input.
- */
+/** Runs a fuzz target without libFuzzer, to check the corpus with any C compiler. */
 
-// For opendir, readdir, stat and pwrite.
 #define _POSIX_C_SOURCE 200809L
 
 #include "fuzz_support.h"
@@ -27,10 +17,7 @@
 static size_t run_count;
 static const char* current_path;
 
-// The input that the target runs, for the watchdog of the memory of the tests
-// (`rake verify:fuzz:replay`, rakelib/memory_watchdog.rb): with
-// NARAKU_TEST_RUNNING_DIR, its path is the first line of the file of the
-// process there, which the watchdog names when it kills the replay.
+// For the memory watchdog of the tests, to name the input when it kills the replay.
 static int running_fd = -1;
 
 static void open_running_file(void) {
@@ -53,7 +40,6 @@ static void note_running(const char* path) {
   }
 }
 
-// A crash out of the checks (e.g. a segmentation fault) names the input too.
 static void on_signal(int sig) {
   static const char prefix[] = "fuzz: a signal in the input ";
   ssize_t ignored = write(2, prefix, sizeof(prefix) - 1);

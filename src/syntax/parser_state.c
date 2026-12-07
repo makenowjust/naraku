@@ -1,13 +1,11 @@
-// The state of a parser (`nk_parser_t`), shared by the parser
-// (`nk_parser_parse`) and the light parser (`nk_prism_parse_regexp`): its
-// initialization, its warnings, the execution settings written at the head of
-// the pattern, and its release.
+// The state of a parser (`nk_parser_t`), shared by the parser and the light
+// parser.
 
 #include <naraku/syntax.h>
 #include <naraku/internal/arena.h>
 #include <naraku/internal/syntax.h>
 
-#include <stdint.h>  // for SIZE_MAX
+#include <stdint.h>
 
 nk_error_t ink_parser_init(
   const uint8_t* pattern_bytes,
@@ -165,12 +163,10 @@ void ink_parser_write_setting(nk_parser_t* parser, nk_execution_setting_t settin
       written->max_parse_stack_size = (size_t)value;
       lower_size(&limits->max_parse_stack_size, (size_t)value);
       break;
-    // The limit of compiling is kept for the compiler.
     case NK_EXECUTION_SETTING_MAX_NFA_SIZE:
       written->max_nfa_size = (size_t)value;
       lower_size(&limits->max_nfa_size, (size_t)value);
       break;
-    // The limits of the matchings are only recorded.
     case NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE:
       settings->match_limits.max_match_stack_size = (size_t)value;
       break;
@@ -186,7 +182,6 @@ void ink_parser_write_setting(nk_parser_t* parser, nk_execution_setting_t settin
     case NK_EXECUTION_SETTING_MEMO_TABLE:
       settings->match_options.memo_table = (nk_memo_table_strategy_t)value;
       break;
-    // The settings without a value are only their bits.
     case NK_EXECUTION_SETTING_NO_BACKTRACK:
     case NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE:
       break;

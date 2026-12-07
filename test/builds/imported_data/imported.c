@@ -1,16 +1,3 @@
-/**
- * The program of the build with the imported data (the Makefile of this
- * directory, `rake test:builds`): it is linked with the objects of the common
- * sources and of the sources of a few encodings (sources.mk), built with
- * `NARAKU_SHARED_DATA_IMPORTED` (naraku/internal/charset.h) and without it,
- * and prints the answers of some operations through both charsets of the
- * encodings; the two outputs must be the same. With
- * `NARAKU_SHARED_DATA_IMPORTED` it first checks that the pointers of the
- * encodings of `NARAKU_INIT_ENCODINGS` to the data of the common sources are
- * NULL and that the other encodings have no NULL pointer, calls the functions
- * of those encodings twice, and checks that no pointer is left NULL.
- */
-
 #include <naraku.h>
 #include <naraku/internal/charset.h>
 
@@ -19,14 +6,10 @@
 static const struct {
   const char* name;
   const nk_encoding_t* encoding;
-  /**
-   * The codes to ask: `0..last`, and `first_wide..last_wide` (none when
-   * `first_wide` is larger than `last_wide`).
-   */
+  /** The codes to ask: `0..last`, and `first_wide..last_wide` if not empty. */
   uint32_t last;
   uint32_t first_wide;
   uint32_t last_wide;
-  /** Whether it is of `NARAKU_INIT_ENCODINGS`. */
   int imported;
 } ENCODINGS[] = {
   {"UTF-16LE", &nk_encoding_utf_16le, 0x5FF, 0x1E00, 0x1FFF, 1},
@@ -43,10 +26,6 @@ static const nk_case_map_op_t OPS[] = {NK_CASE_MAP_UPCASE, NK_CASE_MAP_DOWNCASE,
 static int failures = 0;
 
 static void check_pointers(const char* name, const nk_encoding_t* enc, int imported, int initialized) {
-  // Before the functions run, the pointers of an encoding of
-  // NARAKU_INIT_ENCODINGS to the data of the common sources are NULL (the
-  // others are not: those to the data of the sources of its base). A table
-  // charset has its case mapping of strings and its set.
   const ink_charset_t* compat = enc->compat_charset;
   int nulls = (compat == NULL) + (enc->consistent_charset == NULL);
   if (compat == NULL || compat->kind == INK_CHARSET_KIND_TABLE) {

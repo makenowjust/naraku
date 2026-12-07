@@ -4,20 +4,10 @@ require_relative 'headers'
 require_relative 'types'
 
 module Kikyo
-  # The namespaces of the C API, `Naraku::C` (of the names of `nk_`) and
-  # `Naraku::Internal` (of the names of `ink_`), which the translated methods
-  # call as the extension defines them in Ruby (the rule of `Init_naraku` in
-  # ext/naraku/naraku.c): their constants, functions, types and classes are
-  # those of the headers (`Headers`), answered when they are asked for, with
-  # no declarations of their own. `Program` puts them in `Naraku`, where the
-  # constants of the translated files find them (`C::SCHEME_UTF_8`).
+  # `Naraku::C` and `Naraku::Internal`, looked up lazily in the headers.
   class CApi
-    # An error of a declaration of the headers that Kikyo does not translate,
-    # which the caller raises at its line.
     class Unsupported < StandardError; end
 
-    # A table of a namespace whose values are answered by a block when they
-    # are asked for (and kept).
     class Table
       def initialize(&lookup)
         @lookup = lookup
@@ -28,29 +18,22 @@ module Kikyo
       def key?(key) = !self[key].nil?
     end
 
-    # A constant: an enumerator (of the type of its enum) or a macro of an
-    # integer (of the narrowest type of its value), and its C name.
+    # An enumerator, of the type of its enum, or an integer macro, of the narrowest type of its value.
     Constant = Data.define(:name, :type, :value, :c)
 
     attr_reader :names, :parent, :prefix, :mapping, :constants, :aliases, :records
 
-    # `prefix` is that of the C names (`nk` or `ink`); `mapping` the types of
-    # the C API (`CApi::Mapping`), shared by the namespaces.
     def initialize(names, parent, prefix, mapping)
       @names = names
       @parent = parent
       @prefix = prefix
       @mapping = mapping
-      # `C::NAME`: the enumerator or the macro `NK_NAME`.
       @constants = Table.new { mapping.constant("#{prefix.upcase}_#{it}") }
-      # `C::NAME_t` in a type: the type `nk_NAME_t`; `C::range`: a range of
-      # codes (`nk_range_t`).
       @aliases = Table.new do |name|
         if name == :range then Mapping::RANGE
         elsif name.end_with?('_t') then mapping.named_type("#{prefix}_#{name}")
         end
       end
-      # `C::Name`: an object of `nk_name_t`.
       @records = Table.new { mapping.object("#{prefix}_#{Kikyo.snake(it)}_t") }
     end
 
@@ -72,52 +55,37 @@ module Kikyo
       list
     end
 
-    # The signature of the function `NAME` of the namespace (`nk_NAME`), or
-    # nil.
     def function(name) = @mapping.function("#{prefix}_#{name}")
 
-    # The struct `nk_NAME_t` that an object of `C.NAME_t(object)` points to,
-    # or nil.
     def object_struct(name)
       c = "#{prefix}_#{name}"
       record = @mapping.named_type(c) if @mapping.headers.struct(c)&.complete?
       record.is_a?(Types::Record) ? record : nil
     end
 
-    # The types of the C API in Kikyo, of the declarations of the headers.
     class Mapping
-      # The integers of the headers.
       INTS = {
         'uint8_t' => :u8, 'uint16_t' => :u16, 'uint32_t' => :u32, 'uint64_t' => :u64, 'int32_t' => :i32,
         'int64_t' => :i64, 'size_t' => :usize
       }.freeze
 
-      # A range of codes, from `first` to `last` (`nk_range_t`, of which
-      # `nk_ranges_t` is made): a Range of Ruby (`first..last`), read by
-      # `first` and `last`, and a tuple in C of the struct of the headers.
       RANGE = Types::Tuple.new(name: 'Naraku::C::range', c: 'nk_range_t', stem: 'ink_range', fields: %i[first last],
                                types: [Types::INTS.fetch(:u32)] * 2, doc: [])
 
-      # `nk_strings_t`: an Array of Arrays of codes.
       STRINGS = Types::Array.new(Types::Array.new(Types::INTS.fetch(:u32)))
 
-      # The outputs that are a fixed array of the most elements, without a
-      # capacity: the function, its parameter, and the macro of the most
-      # elements. The returned `size_t` is the number written, which is not
-      # a result.
+      # Fixed outputs without a capacity; the returned `size_t` is the number written, not a result.
       FIXED_OUTPUTS = {
         'nk_encoding_fold' => %w[out_codes NK_MAX_FOLD_LEN],
         'nk_encoding_unfold' => %w[out_items NK_MAX_UNFOLD_ITEMS],
         'nk_encoding_unfold_exact' => %w[out_items NK_MAX_UNFOLD_ITEMS],
       }.freeze
 
-      # The names of the classes of the namespaces of the prefixes.
       NAMESPACES = { 'nk' => 'Naraku::C', 'ink' => 'Naraku::Internal' }.freeze
 
       attr_reader :headers
 
-      # `referenced`: the C names of the constants that the translated files
-      # write (`NK_NAME` of `C::NAME`), whose macros are evaluated at once.
+      # `referenced`: the macros that the translated files use, evaluated at once.
       def initialize(headers, referenced: [])
         @headers = headers
         @referenced = referenced
@@ -126,8 +94,6 @@ module Kikyo
         @objects = {}
       end
 
-      # The constant of the C name `c`: an enumerator or a macro of an integer,
-      # or nil.
       def constant(c)
         if (found = @headers.enumerator(c))
           enum, value = found
@@ -143,7 +109,6 @@ module Kikyo
         Constant.new(name: c, type:, value:, c:)
       end
 
-      # The type of a typedef of the headers (`nk_case_fold_t`), or nil.
       def named_type(c)
         @types.fetch(c) do
           @types[c] = nil
@@ -151,12 +116,8 @@ module Kikyo
         end
       end
 
-      # The error codes, `nk_error_t`.
       def error_type = named_type('nk_error_t')
 
-      # The type of an object of the C API (`C::Encoding`) of the struct `c`
-      # (`nk_encoding_t`): a pointer to it, const if every parameter of the
-      # headers that points to it is; or nil.
       def object(c)
         return nil unless @headers.struct(c)
 
@@ -169,7 +130,6 @@ module Kikyo
         end
       end
 
-      # The signature of the function `c` (`nk_encoding_fold`), or nil.
       def function(c)
         return @functions[c] if @functions.key?(c)
 
@@ -177,9 +137,6 @@ module Kikyo
         @functions[c] = found && Signature.of(found, self)
       end
 
-      # The type of a value of the C type `type` (a `Headers::Type`) that is
-      # not a pointer: an integer, a `bool`, an enum, a struct, or a fixed
-      # array of them (of a field). Raises `Unsupported` for another.
       def value_type(type)
         unsupported = -> { raise Unsupported, "#{type} is out of the types of C that Kikyo translates" }
         unsupported.call if type.name.nil? || type.pointer?
@@ -196,20 +153,15 @@ module Kikyo
         found
       end
 
-      # The type of the field of a struct: the value type, or `Unsupported`
-      # where Kikyo does not translate it (a field that the translated
-      # methods do not read).
+      # The translated methods do not read the fields that Kikyo does not translate.
       def field_type(type)
         value_type(type)
       rescue Unsupported
         Types::Unsupported.new(type.text)
       end
 
-      # The stem of the C names of the types made of the C type `c`
-      # (`ink_case_fold` of `nk_case_fold_t`).
       def stem(c) = "ink_#{c.sub(/\A(?:nk|ink)_/, '').delete_suffix('_t')}"
 
-      # The name of the type `c` in Kikyo (`Naraku::C::case_fold_t`).
       def kikyo_name(c)
         prefix = c[/\A[a-z]+/]
         "#{NAMESPACES.fetch(prefix)}::#{c.delete_prefix("#{prefix}_")}"
@@ -247,9 +199,6 @@ module Kikyo
         type
       end
 
-      # An enum: an integer of the C type of the enum, whose values are those
-      # of its enumerators, or, if each is a bit of its own (flags), their
-      # combinations.
       def enum_type(enum)
         values = enum.enumerators.values
         flags = !values.empty? && values.uniq.size == values.size && values.all? { it.positive? && it.nobits?(it - 1) }
@@ -259,73 +208,34 @@ module Kikyo
       end
     end
 
-    # How a function of the C API is called from the Ruby (the rule of
-    # `Naraku::C`): its arguments are the inputs, those of the parameters but
-    # the outputs (`out_*`), and its results are the returned value (unless
-    # `void`, an error code, or the number of a fixed output) and then the
-    # outputs. A function that returns an error code raises
-    # `Naraku::C::Error` in Ruby for one but `NK_SUCCESS`, which its call
-    # returns in C, as the error of an allocation.
-    #
-    # `slots` are the C arguments in the order of the parameters: `[:input,
-    # i, part]` (the part `part` of the input `i`; a String or an Array is a
-    # pointer and its length, two parts) or `[:output, j]` (`[:output, j,
-    # part]` of a view, the pointer to its elements and their number).
+    # An error code but `NK_SUCCESS` raises `Naraku::C::Error` in Ruby; in C the call returns it.
+    # `slots` are the C arguments in order: `[:input, i, part]` or `[:output, j]` (`[:output, j, part]` of a view).
     Signature = Data.define(:name, :inputs, :outputs, :returned, :slots) do
-      # The types of the results.
       def results = [*(returned.result? ? [returned.type] : []), *outputs.map(&:type)]
 
-      # Whether the call may fail: it returns an error code, or allocates in
-      # the arena (an output that is an Array or a String, or a conversion of
-      # one).
       def fallible? = error? || outputs.any?(&:allocates?)
 
-      # Whether the call needs statements before and after it (the check of
-      # its error, and the variables of its outputs).
       def statements? = error? || !outputs.empty?
 
-      # Whether it returns an error code (`nk_error_t`).
       def error? = returned.kind == :error
 
       def to_s = name
     end
 
-    # An input of a function, of the Ruby type `type`: `:value` (an integer, a
-    # `bool`, an enum, a struct, an object), `:pointer` (a `const T*` of a
-    # struct without a length: a Hash, or an object that points to one,
-    # `object`), `:bytes` (a `const uint8_t*` and a length, or `:bytes_end`,
-    # two pointers: a String), `:array` (a `const T*` and a length: an Array),
-    # `:pbuf` (a `const nk_pbuf_t*`: a String), or `:cap` (the capacity of an
-    # output: a `usize`). `params` are its C parameters.
+    # `kind`: `:value`, `:pointer`, `:bytes`, `:bytes_end`, `:array`, `:pbuf` or `:cap` (the capacity of an output).
     Input = Data.define(:kind, :type, :object, :params)
 
-    # An output of a function (`out_*`), of the Ruby type `type`: `:capped`
-    # (an Array or a String of the capacity of the input `cap`, of the
-    # elements of the C type `elem`, as many as the total, that the function
-    # returns, or the `written` of the struct that it returns, `total`, if not
-    # more than the capacity), `:fixed` (an Array of the number returned, of
-    # the elements `elem`, at most the macro `fixed`), `:view` (an Array of
-    # the elements `elem` of C that a `const T**` and the `size_t*` after it
-    # give, read in place, not copied), `:value` (a C value, an integer or a
-    # struct), `:ranges` (`nk_ranges_t`, an Array of its ranges read in place
-    # as a view is) or `:strings` (`nk_strings_t`).
+    # `kind`: `:capped`, `:fixed`, `:view` (not copied), `:value`, `:ranges` (read in place as a view is) or `:strings`.
     Output = Data.define(:kind, :param, :type, :elem, :cap, :fixed, :total) do
       def allocates? = %i[capped fixed view ranges strings].include?(kind)
     end
 
-    # The value that a function returns: `:value` (of `type`), `:struct` (a
-    # `const T*` of a struct, which is the struct `type`), `:object` (a pointer
-    # to an object, `type` a `T?` as it may be `NULL`), `:count` (the number
-    # of the elements of a fixed output, not a result), `:error` (an error
-    # code, not a result) or `:void`.
+    # `kind`: `:value`, `:struct`, `:object` (`T?`, as it may be `NULL`), `:count`, `:error` or `:void`.
     Returned = Data.define(:kind, :type, :c) do
       def result? = %i[value struct object].include?(kind)
     end
 
     class Signature
-      # The signature of `function` (a `Headers::Function`). Raises
-      # `Unsupported` for a parameter or a return out of the forms of
-      # `Naraku::C`.
       def self.of(function, mapping)
         name = function.name
         params = function.params
@@ -382,17 +292,11 @@ module Kikyo
         new(name:, inputs:, outputs:, returned:, slots:)
       end
 
-      # Whether the output of the type `type` and the parameter `after` are a
-      # view: the pointer to the elements of C (`const T** out_*`) and their
-      # number (`size_t* out_*`).
       def self.view_of?(type, after)
         type.pointers == 2 && type.const && after&.name.to_s.start_with?('out_') && after.type.name == 'size_t' &&
           after.type.pointers == 1 && !after.type.const
       end
 
-      # The total of the elements of an output with a capacity: the returned
-      # `size_t` (`:returned`), or the field `written` of the returned struct
-      # (`:written`).
       def self.total_of(returned, name)
         if returned.kind == :value
           return :returned if returned.type == Types::USIZE
@@ -401,8 +305,6 @@ module Kikyo
         raise Unsupported, "#{name} has an output with a capacity, but returns no total (a size_t or a written)"
       end
 
-      # An output that is a C value: an integer, a struct, `nk_ranges_t` or
-      # `nk_strings_t`.
       def self.output_value(target, param, mapping, where)
         case target.name
         when 'nk_ranges_t', 'nk_strings_t'
@@ -415,7 +317,6 @@ module Kikyo
         Output.new(kind: :value, param:, type:, elem: nil, cap: nil, fixed: nil, total: nil)
       end
 
-      # The input of the parameters from `params[i]`, and their number.
       def self.input_of(params, i, mapping, where)
         type = params[i].type
         after = params[i + 1]

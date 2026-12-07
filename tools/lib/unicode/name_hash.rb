@@ -1,20 +1,8 @@
 # frozen_string_literal: true
 
 module Unicode
-  # A perfect hash of normalized names (CHD, "compress, hash and displace"),
-  # for the tables of the names of the properties
-  # (rakelib/generators/unicode_tables.rb) and of the characters
-  # (rakelib/generators/char_names.rb). The lookup in C is
+  # A CHD perfect hash of normalized names. It must agree with the lookup in
   # `include/naraku/internal/name_hash.h`.
-  #
-  # A name is hashed by words of 8 bytes (the first byte the lowest): each
-  # full word and the last one (the rest of the bytes, with the length in its
-  # top byte) are mixed into the hash (`mix`), which is finished by the
-  # finalizer of MurmurHash3 (`fmix64`). The high half of the hash chooses a
-  # bucket; the displacement of the bucket (16 bits), mixed with the low half
-  # (`fmix32`), chooses the slot. The generator chooses the displacements so
-  # that every name has a slot of its own; a name looked up is then compared
-  # with the name of its slot.
   module NameHash
     MASK64 = (1 << 64) - 1
     MASK32 = (1 << 32) - 1
@@ -55,17 +43,14 @@ module Unicode
       fmix64(mix(hash, word ^ (name.bytesize << 56)))
     end
 
-    # `(x * n) >> 32`: a number in 0...n from a number of 32 bits.
     def reduce(value, count) = (value * count) >> 32
 
     def slot_of(hash, displacement, slot_count)
       reduce(fmix32((hash & MASK32) ^ ((displacement * 0x9E3779B9) & MASK32)), slot_count)
     end
 
-    # Chooses the displacements of `bucket_count` buckets for the names of
-    # `hashes` (name => hash) in `slot_count` slots (at least as many as the
-    # names; the others are empty): returns [displacements, slots] (the name
-    # of each slot, or nil), or nil when some bucket has no displacement.
+    # Returns [displacements, slots], or nil when some bucket has no
+    # displacement.
     def displace(hashes, bucket_count, slot_count = hashes.size)
       buckets = Array.new(bucket_count) { [] }
       hashes.each { |name, hash| buckets[reduce(hash >> 32, bucket_count)] << [name, hash] }

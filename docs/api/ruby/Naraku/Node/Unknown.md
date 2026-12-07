@@ -4,8 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A node of no type ([`NK_NODE_TYPE_UNKNOWN`](../../../c/naraku/syntax.md#nk_node_type_t)), which the parser does not
-make.
+A node of no type ([`NK_NODE_TYPE_UNKNOWN`](../../../c/naraku/syntax.md#nk_node_type_t)), which the parser never makes.
 
 ## Instance methods
 
@@ -15,7 +14,7 @@ make.
 span_length
 ```
 
-The length of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -25,7 +24,12 @@ A member, defined in `lib/naraku/node.rb`.
 span_offset
 ```
 
-The offset of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
+
+## Without a description
+
+- `#span_length`
+- `#span_offset`
 

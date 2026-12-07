@@ -17,8 +17,7 @@ static size_t ink_nullable_num_children(ink_nullable_t* self, size_t index);
 nk_error_t ink_nullable_init(ink_compiler_t* compiler, nk_arena_t* arena, ink_nullable_t* self, ink_tree_t* tree) {
   nk_error_t err;
   self->tree = tree;
-  // The groups (by their numbers, 0 for the whole pattern) that may
-  // match the empty string: the least fixed point, from none.
+  // The least fixed point, from no groups.
   err = ink_bool_array_new_filled(compiler, arena, tree->groups->len, false, &self->groups);
   if (err != NK_SUCCESS) {
     return err;
@@ -40,10 +39,6 @@ bool ink_nullable_nullable(ink_nullable_t* self, size_t index) {
   return self->nodes->items[index];
 }
 
-/**
- * Adds the groups whose nodes may match the empty string to `@groups`;
- * whether it added one.
- */
 static bool ink_nullable_add_groups(ink_nullable_t* self) {
   bool added = false;
   ink_usize_array_t* groups = self->tree->groups;
@@ -59,9 +54,7 @@ static bool ink_nullable_add_groups(ink_nullable_t* self) {
 }
 
 /**
- * Whether each node may match the empty string, the groups of `@groups`
- * being the ones that may: from the last node, so that the children of
- * a node come before it.
+ * From the last node, so that the children of a node come before it.
  */
 static nk_error_t ink_nullable_nodes_nullable(
   ink_compiler_t* compiler,
@@ -133,10 +126,6 @@ static nk_error_t ink_nullable_nodes_nullable(
   return NK_SUCCESS;
 }
 
-/**
- * Whether all the children of the node at `index` may match the empty
- * string, by `nullable` (as a child that is not written does).
- */
 static bool ink_nullable_all_children(ink_nullable_t* self, ink_bool_array_t* nullable, size_t index) {
   INK_ASSERT(index <= SIZE_MAX - 1);
   size_t child = index + 1;
@@ -149,10 +138,6 @@ static bool ink_nullable_all_children(ink_nullable_t* self, ink_bool_array_t* nu
   return true;
 }
 
-/**
- * Whether a child of the node at `index` may match the empty string, by
- * `nullable`.
- */
 static bool ink_nullable_any_child(ink_nullable_t* self, ink_bool_array_t* nullable, size_t index) {
   INK_ASSERT(index <= SIZE_MAX - 1);
   size_t child = index + 1;

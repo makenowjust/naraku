@@ -4,32 +4,20 @@ require 'etc'
 require 'minitest/autorun'
 require 'open3'
 
-# The builds of Naraku that a host may make in its own way: with a part of the
-# sources (those for prism, those of some encodings), with the data of the
-# other libraries imported, with its allocator, and with the public headers
-# alone. Each directory here has a Makefile, which only builds (`make -C
-# test/builds/NAME`, into build/builds/NAME), and its programs; the tests make
-# each build once, with JOBS processes, and check what it made: that the
-# programs run, the symbols of the objects and of the programs, and the
-# headers read.
+# Each directory here has a Makefile that only builds; the tests check what it made.
 class BuildsTest < Minitest::Test
   ROOT = File.expand_path('../..', __dir__)
   MAKE = ENV.fetch('MAKE', 'make')
   NM = ENV.fetch('NM', 'nm')
   JOBS = Integer(ENV.fetch('JOBS', Etc.nprocessors))
 
-  # The lines of the errors of a make that failed that a failure shows: the
-  # first lines, where the first error is, and the last ones.
   FIRST_LINES = 60
   LAST_LINES = 20
 
-  # The statuses of the makes, by the names of the builds.
   @builds = {}
   class << self
     attr_reader :builds
   end
-
-  # The sources for prism (prism_sources/).
 
   def test_prism_sources_link_alone
     build('prism_sources')
@@ -45,8 +33,6 @@ class BuildsTest < Minitest::Test
     build('prism_sources')
     run_program(output('prism_sources', 'api'))
   end
-
-  # The sources by the encodings (encoding_sources/).
 
   def test_each_encoding_links_on_the_common_sources_with_its_sources_alone
     build('encoding_sources')
@@ -85,8 +71,6 @@ class BuildsTest < Minitest::Test
     assert_none listed.tally.select { |_, count| count > 1 }.keys, 'sources.mk lists some sources in two of the lists'
   end
 
-  # The build with NARAKU_SHARED_DATA_IMPORTED (imported_data/).
-
   def test_imported_data_of_a_base_refer_only_to_the_symbols_of_the_base
     build('imported_data')
     dir = directory('imported_data')
@@ -111,8 +95,6 @@ class BuildsTest < Minitest::Test
     assert_equal default, imported, 'the answers with NARAKU_SHARED_DATA_IMPORTED differ'
   end
 
-  # The build with the allocator of the host (xallocator/).
-
   def test_xallocator_objects_do_not_call_the_allocator_of_the_c_library
     build('xallocator')
     dir = directory('xallocator')
@@ -129,8 +111,6 @@ class BuildsTest < Minitest::Test
     run_program(output('xallocator', 'xallocator'))
   end
 
-  # The public headers (public_headers/).
-
   def test_public_headers_do_not_read_the_internal_headers
     build('public_headers')
     read = File.readlines(output('public_headers', 'included.txt'), chomp: true)
@@ -138,8 +118,6 @@ class BuildsTest < Minitest::Test
     assert_none read.grep(%r{include/naraku/internal/}), 'a public header reads an internal header'
   end
 
-  # naraku.h includes every public header but the ones for prism
-  # (naraku_prism.h, and naraku/prism_encodings.h, which is a part of it).
   def test_naraku_h_includes_the_public_headers
     included = File.readlines(File.join(ROOT, 'include/naraku.h'), chomp: true)
     headers = Dir.glob('naraku/*.h', base: File.join(ROOT, 'include')).sort - ['naraku/prism_encodings.h']
@@ -153,13 +131,9 @@ class BuildsTest < Minitest::Test
 
   def output(name, *path) = File.join(ROOT, 'build/builds', name, *path)
 
-  # A path from the root of the repository, of a path from `dir`.
   def from_root(dir, path) = File.expand_path(path, dir).delete_prefix("#{ROOT}/")
 
-  # Makes the build of the directory (once for all the tests), and fails when
-  # the make fails: with its errors (the standard error, without the lines of
-  # the progress) in the first test of the build, and without them in the
-  # others. The make goes on after an error, so that it prints every error.
+  # Once for all the tests; make goes on after an error, to print every error.
   def build(name)
     builds = self.class.builds
     if builds.key?(name)
@@ -177,8 +151,6 @@ class BuildsTest < Minitest::Test
     flunk "make -C test/builds/#{name} failed (#{status}):\n#{lines.join}"
   end
 
-  # The values of variables of the Makefile of the directory, as make reads
-  # them (`make print-NAME`): the name => the words.
   def variables(name, *names)
     stdout, stderr, status = Open3.capture3(MAKE, '--no-print-directory', '-C', directory(name), *names.map { "print-#{it}" })
     assert_predicate status, :success?, "make -C test/builds/#{name} failed (#{status}):\n#{stderr}"
@@ -191,9 +163,6 @@ class BuildsTest < Minitest::Test
     variables('encoding_sources', 'NARAKU_ENCODINGS').fetch('NARAKU_ENCODINGS').tap { refute_empty it }
   end
 
-  # The sources of src/ that the Makefiles build, and the sources that the
-  # lists of sources.mk name (a source of several encodings once), from the
-  # root of the repository.
   def listed_sources
     lists = variables('encoding_sources', 'SOURCES', 'NARAKU_COMMON_SOURCES', 'ENCODING_SOURCES', 'NARAKU_SYNTAX_SOURCES',
                       'NARAKU_PRISM_SOURCES', 'NARAKU_ENGINE_SOURCES', 'NARAKU_COMPILER_SOURCES')
@@ -202,16 +171,13 @@ class BuildsTest < Minitest::Test
     [sources, lists.values.flatten]
   end
 
-  # Runs a program, which must succeed; returns its output.
   def run_program(*command, **)
     stdout, stderr, status = Open3.capture3(*command, **)
     assert_predicate status, :success?, "#{command.first.delete_prefix("#{ROOT}/")} failed (#{status}):\n#{stdout}#{stderr}"
     stdout
   end
 
-  # The symbols of the files that nm lists, with the options, run in `dir`:
-  # the file, the type (nil in a list of the undefined symbols without it)
-  # and the name of each. The lines are `FILE: [VALUE] [TYPE] NAME`.
+  # The type is nil where nm omits it.
   def symbols(dir, files, *options)
     run_program(NM, '-A', *options, *files, chdir: dir).each_line(chomp: true).filter_map do |line|
       file, entry = line.split(':', 2)

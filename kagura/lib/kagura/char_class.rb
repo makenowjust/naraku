@@ -1,35 +1,11 @@
 # frozen_string_literal: true
 
 module Kagura
-  # A set of characters read by one node: a character type (`\w`), a
-  # property (`\p{Lu}`) or a character class (`[a-z]`), with its rules of the
-  # case folding under `i` (without `(*class_sets)`):
-  #
-  # - The set operations work on the characters as written, and the case
-  #   folding widens the result once, at the outermost class. A complement
-  #   nested in the class, and `\P{...}` in the class, are the complements of
-  #   the characters as written.
-  # - The outermost complement (`[^...]`, and `\P{...}` out of a class) is
-  #   taken after the widening. It does not read the sequences.
-  # - The items defined as ASCII (`\w` and the POSIX brackets limited to
-  #   ASCII, `[:ascii:]`, `\p{ASCII}`) do not widen across ASCII and the
-  #   other characters by a folding to one character.
-  # - A character of the set whose full case folding is two or more
-  #   characters (`ß` to `ss`) makes the set read the sequences of the same
-  #   folding (`ss`, `SS`, ...), out of a complement.
-  # - A string of the set makes it read the characters and the sequences of
-  #   the same folding (`\q{ss}` reads `ß`, `ẞ` and `SS`).
-  #
-  # A character type (`\w`, `\d`, `\s`, `\h`) does not fold.
-  #
-  # Under `(*string_escapes)`, a class also has strings (`\u{61 62}`,
-  # `\q{ab|}`): sequences of two or more characters, or the empty string. The
-  # set operations take a string as an element, as a character
-  # (`[\q{ab|c}&&\q{ab}]` has `ab`); a complement has characters only. A
-  # complement of a set that has a string is an error of the pattern, at the
-  # span of the complement: it is decided on the characters and the strings
-  # as written, after the set operations (`[^\q{ab|c}&&c]` has none), before
-  # the case folding widens the set (`[^ß]` under `i` has none).
+  # Without `(*class_sets)`. Under `i`, the case folding widens the result of
+  # the set operations once, before the outermost complement, and the items
+  # defined as ASCII do not widen across ASCII by a folding to one character.
+  # A complement of a set that has a string is an error, decided before the
+  # widening.
   class CharClass
     def initialize(node, sets)
       raise NotImplementedError, 'character classes under (*class_sets)' if CompiledPattern.class_set?(node)
@@ -42,7 +18,6 @@ module Kagura
       check_complements(node.expr) if node.type == :char_class
     end
 
-    # Whether the set reads the one character `code`.
     def single?(code)
       return false if code.nil?
 
@@ -50,8 +25,7 @@ module Kagura
       member != @complement
     end
 
-    # The sequences the set reads besides its characters (the empty string
-    # included): under `i`, as their case foldings; otherwise, as they are.
+    # Under `i`, as their case foldings.
     def strings
       @strings ||= @ignore_case ? (folded_strings + folded_sequences).uniq : written_strings
     end
@@ -61,7 +35,6 @@ module Kagura
     def outermost(node)
       case node.type
       when :char_type
-        # The node is read as the item of a class of its type.
         [false, node]
       when :char_prop
         [!node.positive?, node.with(positive?: true)]
@@ -71,24 +44,18 @@ module Kagura
       end
     end
 
-    # The case folding of the codes, joined.
     def folded(codes) = codes.flat_map { @sets.fold(it, @case_fold, @mode) }
 
-    # The strings of the set, as arrays of codes: those written in the class
-    # that the set operations leave (none in a complement).
     def written_strings
       return [] if @complement
 
       @written_strings ||= strings_in(@expr).select { string_member?(@expr, it) }.uniq
     end
 
-    # The case foldings of the strings of the set.
     def folded_strings
       @folded_strings ||= written_strings.map { folded(it) }
     end
 
-    # The case foldings of two or more codes of the characters of the set,
-    # under the full case folding (none in a complement).
     def folded_sequences
       return [] if @complement || @case_fold.simple?
 
@@ -97,9 +64,6 @@ module Kagura
       end
     end
 
-    # The character is in the set, or one of the characters of its simple
-    # case folding is (across ASCII and the others, only by the items not
-    # defined as ASCII), or its case folding is that of a string of the set.
     def widened?(code)
       return true if member?(@expr, code, ascii_items: true)
       return true if folded_strings.include?(folded([code]))
@@ -111,8 +75,7 @@ module Kagura
       end
     end
 
-    # Whether `code` is in the expression. Without `ascii_items`, the items
-    # defined as ASCII are empty.
+    # Without `ascii_items`, the items defined as ASCII are empty.
     def member?(expr, code, ascii_items:)
       case expr.type
       when :code then code == expr.code
@@ -137,7 +100,6 @@ module Kagura
       end
     end
 
-    # The strings written in the expression, as arrays of codes.
     def strings_in(expr)
       case expr.type
       when :string then [expr.codes]
@@ -147,7 +109,6 @@ module Kagura
       end
     end
 
-    # Whether the string `codes` is in the expression.
     def string_member?(expr, codes)
       case expr.type
       when :string then codes == expr.codes
@@ -157,7 +118,6 @@ module Kagura
       end
     end
 
-    # A complement of a set that has a string is an error of the pattern.
     def check_complements(expr)
       case expr.type
       when :complement

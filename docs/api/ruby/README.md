@@ -24,70 +24,115 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::C::Node](Naraku/C/Node.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::Parser](Naraku/C/Parser.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::PrismEncoding](Naraku/C/PrismEncoding.md) | 90 | 0 | 0 | 0 |
-| [Naraku::CaptureEntry](Naraku/CaptureEntry.md) | 0 | 0 | 4 | 0 |
+| [Naraku::CaptureEntry](Naraku/CaptureEntry.md) | 0 | 0 | 4 | 2 |
 | [Naraku::CaseFold](Naraku/CaseFold.md) | 1 | 2 | 4 | 2 |
 | [Naraku::ClassExpr](Naraku/ClassExpr.md) | 0 | 0 | 2 | 0 |
-| [Naraku::ClassExpr::CharName](Naraku/ClassExpr/CharName.md) | 0 | 0 | 5 | 0 |
-| [Naraku::ClassExpr::CharProp](Naraku/ClassExpr/CharProp.md) | 0 | 0 | 6 | 0 |
-| [Naraku::ClassExpr::CharType](Naraku/ClassExpr/CharType.md) | 0 | 0 | 5 | 0 |
-| [Naraku::ClassExpr::Code](Naraku/ClassExpr/Code.md) | 0 | 0 | 3 | 0 |
-| [Naraku::ClassExpr::Complement](Naraku/ClassExpr/Complement.md) | 0 | 0 | 3 | 0 |
-| [Naraku::ClassExpr::Difference](Naraku/ClassExpr/Difference.md) | 0 | 0 | 3 | 0 |
-| [Naraku::ClassExpr::Intersection](Naraku/ClassExpr/Intersection.md) | 0 | 0 | 3 | 0 |
-| [Naraku::ClassExpr::PosixClass](Naraku/ClassExpr/PosixClass.md) | 0 | 0 | 5 | 0 |
-| [Naraku::ClassExpr::Range](Naraku/ClassExpr/Range.md) | 0 | 0 | 10 | 0 |
-| [Naraku::ClassExpr::String](Naraku/ClassExpr/String.md) | 0 | 0 | 3 | 0 |
-| [Naraku::ClassExpr::SymmetricDifference](Naraku/ClassExpr/SymmetricDifference.md) | 0 | 0 | 3 | 0 |
-| [Naraku::ClassExpr::Union](Naraku/ClassExpr/Union.md) | 0 | 0 | 3 | 0 |
+| [Naraku::ClassExpr::CharName](Naraku/ClassExpr/CharName.md) | 0 | 0 | 5 | 5 |
+| [Naraku::ClassExpr::CharProp](Naraku/ClassExpr/CharProp.md) | 0 | 0 | 6 | 5 |
+| [Naraku::ClassExpr::CharType](Naraku/ClassExpr/CharType.md) | 0 | 0 | 5 | 4 |
+| [Naraku::ClassExpr::Code](Naraku/ClassExpr/Code.md) | 0 | 0 | 3 | 3 |
+| [Naraku::ClassExpr::Complement](Naraku/ClassExpr/Complement.md) | 0 | 0 | 3 | 3 |
+| [Naraku::ClassExpr::Difference](Naraku/ClassExpr/Difference.md) | 0 | 0 | 3 | 2 |
+| [Naraku::ClassExpr::Intersection](Naraku/ClassExpr/Intersection.md) | 0 | 0 | 3 | 2 |
+| [Naraku::ClassExpr::PosixClass](Naraku/ClassExpr/PosixClass.md) | 0 | 0 | 5 | 4 |
+| [Naraku::ClassExpr::Range](Naraku/ClassExpr/Range.md) | 0 | 0 | 10 | 10 |
+| [Naraku::ClassExpr::String](Naraku/ClassExpr/String.md) | 0 | 0 | 3 | 2 |
+| [Naraku::ClassExpr::SymmetricDifference](Naraku/ClassExpr/SymmetricDifference.md) | 0 | 0 | 3 | 2 |
+| [Naraku::ClassExpr::Union](Naraku/ClassExpr/Union.md) | 0 | 0 | 3 | 2 |
 | [Naraku::Compiler](Naraku/Compiler.md) | 1 | 1 | 0 | 0 |
-| [Naraku::Encoding](Naraku/Encoding.md) | 100 | 3 | 46 | 0 |
-| [Naraku::Encoding::CaseMapResult](Naraku/Encoding/CaseMapResult.md) | 0 | 0 | 5 | 0 |
+| [Naraku::Encoding](Naraku/Encoding.md) | 100 | 3 | 46 | 1 |
+| [Naraku::Encoding::CaseMapResult](Naraku/Encoding/CaseMapResult.md) | 0 | 0 | 5 | 2 |
 | [Naraku::Encoding::Char](Naraku/Encoding/Char.md) | 0 | 0 | 4 | 0 |
 | [Naraku::Encoding::CharName](Naraku/Encoding/CharName.md) | 0 | 0 | 2 | 0 |
 | [Naraku::Encoding::EncodeResult](Naraku/Encoding/EncodeResult.md) | 0 | 0 | 3 | 0 |
-| [Naraku::Encoding::FoldClass](Naraku/Encoding/FoldClass.md) | 0 | 0 | 2 | 0 |
-| [Naraku::Encoding::NormalizeResult](Naraku/Encoding/NormalizeResult.md) | 0 | 0 | 4 | 0 |
+| [Naraku::Encoding::FoldClass](Naraku/Encoding/FoldClass.md) | 0 | 0 | 2 | 1 |
+| [Naraku::Encoding::NormalizeResult](Naraku/Encoding/NormalizeResult.md) | 0 | 0 | 4 | 2 |
 | [Naraku::Encoding::PropName](Naraku/Encoding/PropName.md) | 0 | 0 | 3 | 0 |
 | [Naraku::Encoding::ScanResult](Naraku/Encoding/ScanResult.md) | 0 | 0 | 2 | 0 |
-| [Naraku::Encoding::UnfoldItem](Naraku/Encoding/UnfoldItem.md) | 0 | 0 | 2 | 0 |
+| [Naraku::Encoding::UnfoldItem](Naraku/Encoding/UnfoldItem.md) | 0 | 0 | 2 | 1 |
 | [Naraku::ErrorCode](Naraku/ErrorCode.md) | 96 | 0 | 0 | 0 |
 | [Naraku::IncompatibleEncoding](Naraku/IncompatibleEncoding.md) | 0 | 0 | 0 | 0 |
-| [Naraku::LightParseResult](Naraku/LightParseResult.md) | 0 | 0 | 5 | 0 |
-| [Naraku::Match](Naraku/Match.md) | 0 | 0 | 9 | 0 |
+| [Naraku::LightParseResult](Naraku/LightParseResult.md) | 0 | 0 | 5 | 3 |
+| [Naraku::Match](Naraku/Match.md) | 0 | 0 | 9 | 1 |
 | [Naraku::Node](Naraku/Node.md) | 0 | 0 | 2 | 0 |
-| [Naraku::Node::Absence](Naraku/Node/Absence.md) | 0 | 0 | 3 | 0 |
-| [Naraku::Node::Alt](Naraku/Node/Alt.md) | 0 | 0 | 3 | 0 |
-| [Naraku::Node::Assertion](Naraku/Node/Assertion.md) | 0 | 0 | 6 | 0 |
-| [Naraku::Node::Atomic](Naraku/Node/Atomic.md) | 0 | 0 | 3 | 0 |
-| [Naraku::Node::BackRef](Naraku/Node/BackRef.md) | 0 | 0 | 12 | 0 |
-| [Naraku::Node::Call](Naraku/Node/Call.md) | 0 | 0 | 7 | 0 |
-| [Naraku::Node::Capture](Naraku/Node/Capture.md) | 0 | 0 | 8 | 0 |
-| [Naraku::Node::CharClass](Naraku/Node/CharClass.md) | 0 | 0 | 8 | 0 |
-| [Naraku::Node::CharName](Naraku/Node/CharName.md) | 0 | 0 | 9 | 0 |
-| [Naraku::Node::CharProp](Naraku/Node/CharProp.md) | 0 | 0 | 11 | 0 |
-| [Naraku::Node::CharType](Naraku/Node/CharType.md) | 0 | 0 | 8 | 0 |
-| [Naraku::Node::Concat](Naraku/Node/Concat.md) | 0 | 0 | 3 | 0 |
-| [Naraku::Node::Conditional](Naraku/Node/Conditional.md) | 0 | 0 | 11 | 0 |
-| [Naraku::Node::Dot](Naraku/Node/Dot.md) | 0 | 0 | 3 | 0 |
-| [Naraku::Node::GraphemeCluster](Naraku/Node/GraphemeCluster.md) | 0 | 0 | 3 | 0 |
-| [Naraku::Node::Group](Naraku/Node/Group.md) | 0 | 0 | 3 | 0 |
-| [Naraku::Node::Keep](Naraku/Node/Keep.md) | 0 | 0 | 2 | 0 |
-| [Naraku::Node::Literal](Naraku/Node/Literal.md) | 0 | 0 | 6 | 0 |
-| [Naraku::Node::Newline](Naraku/Node/Newline.md) | 0 | 0 | 2 | 0 |
-| [Naraku::Node::Quantifier](Naraku/Node/Quantifier.md) | 0 | 0 | 7 | 0 |
-| [Naraku::Node::Unknown](Naraku/Node/Unknown.md) | 0 | 0 | 2 | 0 |
-| [Naraku::ParseError](Naraku/ParseError.md) | 0 | 1 | 8 | 0 |
-| [Naraku::ParseResult](Naraku/ParseResult.md) | 0 | 0 | 8 | 0 |
-| [Naraku::PatternLimits](Naraku/PatternLimits.md) | 1 | 2 | 6 | 2 |
-| [Naraku::Program](Naraku/Program.md) | 0 | 0 | 10 | 0 |
+| [Naraku::Node::Absence](Naraku/Node/Absence.md) | 0 | 0 | 3 | 3 |
+| [Naraku::Node::Alt](Naraku/Node/Alt.md) | 0 | 0 | 3 | 3 |
+| [Naraku::Node::Assertion](Naraku/Node/Assertion.md) | 0 | 0 | 6 | 2 |
+| [Naraku::Node::Atomic](Naraku/Node/Atomic.md) | 0 | 0 | 3 | 3 |
+| [Naraku::Node::BackRef](Naraku/Node/BackRef.md) | 0 | 0 | 12 | 8 |
+| [Naraku::Node::Call](Naraku/Node/Call.md) | 0 | 0 | 7 | 4 |
+| [Naraku::Node::Capture](Naraku/Node/Capture.md) | 0 | 0 | 8 | 8 |
+| [Naraku::Node::CharClass](Naraku/Node/CharClass.md) | 0 | 0 | 8 | 7 |
+| [Naraku::Node::CharName](Naraku/Node/CharName.md) | 0 | 0 | 9 | 8 |
+| [Naraku::Node::CharProp](Naraku/Node/CharProp.md) | 0 | 0 | 11 | 9 |
+| [Naraku::Node::CharType](Naraku/Node/CharType.md) | 0 | 0 | 8 | 6 |
+| [Naraku::Node::Concat](Naraku/Node/Concat.md) | 0 | 0 | 3 | 3 |
+| [Naraku::Node::Conditional](Naraku/Node/Conditional.md) | 0 | 0 | 11 | 7 |
+| [Naraku::Node::Dot](Naraku/Node/Dot.md) | 0 | 0 | 3 | 3 |
+| [Naraku::Node::GraphemeCluster](Naraku/Node/GraphemeCluster.md) | 0 | 0 | 3 | 2 |
+| [Naraku::Node::Group](Naraku/Node/Group.md) | 0 | 0 | 3 | 3 |
+| [Naraku::Node::Keep](Naraku/Node/Keep.md) | 0 | 0 | 2 | 2 |
+| [Naraku::Node::Literal](Naraku/Node/Literal.md) | 0 | 0 | 6 | 4 |
+| [Naraku::Node::Newline](Naraku/Node/Newline.md) | 0 | 0 | 2 | 2 |
+| [Naraku::Node::Quantifier](Naraku/Node/Quantifier.md) | 0 | 0 | 7 | 6 |
+| [Naraku::Node::Unknown](Naraku/Node/Unknown.md) | 0 | 0 | 2 | 2 |
+| [Naraku::ParseError](Naraku/ParseError.md) | 0 | 1 | 8 | 1 |
+| [Naraku::ParseResult](Naraku/ParseResult.md) | 0 | 0 | 8 | 2 |
+| [Naraku::PatternLimits](Naraku/PatternLimits.md) | 1 | 2 | 6 | 3 |
+| [Naraku::Program](Naraku/Program.md) | 0 | 0 | 10 | 1 |
 | [Naraku::Regexp](Naraku/Regexp.md) | 0 | 1 | 8 | 0 |
-| [Naraku::Warning](Naraku/Warning.md) | 0 | 0 | 4 | 0 |
+| [Naraku::Warning](Naraku/Warning.md) | 0 | 0 | 4 | 1 |
 | [Naraku::WarningCode](Naraku/WarningCode.md) | 9 | 0 | 0 | 0 |
 
 ## Without a description
 
+- [Naraku::CaptureEntry](Naraku/CaptureEntry.md): `#capture_nums`, `#name_length`
 - [Naraku::CaseFold](Naraku/CaseFold.md): `.from_ext`, `#to_ext`
-- [Naraku::PatternLimits](Naraku/PatternLimits.md): `.from_ext`, `#to_ext`
+- [Naraku::ClassExpr::CharName](Naraku/ClassExpr/CharName.md): `#name`, `#name_length`, `#name_offset`, `#span_length`, `#span_offset`
+- [Naraku::ClassExpr::CharProp](Naraku/ClassExpr/CharProp.md): `#name_length`, `#name_offset`, `#positive?`, `#span_length`, `#span_offset`
+- [Naraku::ClassExpr::CharType](Naraku/ClassExpr/CharType.md): `#ascii_only?`, `#positive?`, `#span_length`, `#span_offset`
+- [Naraku::ClassExpr::Code](Naraku/ClassExpr/Code.md): `#code`, `#span_length`, `#span_offset`
+- [Naraku::ClassExpr::Complement](Naraku/ClassExpr/Complement.md): `#child`, `#span_length`, `#span_offset`
+- [Naraku::ClassExpr::Difference](Naraku/ClassExpr/Difference.md): `#span_length`, `#span_offset`
+- [Naraku::ClassExpr::Intersection](Naraku/ClassExpr/Intersection.md): `#span_length`, `#span_offset`
+- [Naraku::ClassExpr::PosixClass](Naraku/ClassExpr/PosixClass.md): `#ascii_only?`, `#positive?`, `#span_length`, `#span_offset`
+- [Naraku::ClassExpr::Range](Naraku/ClassExpr/Range.md): `#begin_code`, `#begin_name`, `#begin_name_length`, `#begin_name_offset`, `#end_code`, `#end_name`, `#end_name_length`, `#end_name_offset`, `#span_length`, `#span_offset`
+- [Naraku::ClassExpr::String](Naraku/ClassExpr/String.md): `#span_length`, `#span_offset`
+- [Naraku::ClassExpr::SymmetricDifference](Naraku/ClassExpr/SymmetricDifference.md): `#span_length`, `#span_offset`
+- [Naraku::ClassExpr::Union](Naraku/ClassExpr/Union.md): `#span_length`, `#span_offset`
+- [Naraku::Encoding](Naraku/Encoding.md): `#name`
+- [Naraku::Encoding::CaseMapResult](Naraku/Encoding/CaseMapResult.md): `#bytes`, `#modified?`
+- [Naraku::Encoding::FoldClass](Naraku/Encoding/FoldClass.md): `#folded`
+- [Naraku::Encoding::NormalizeResult](Naraku/Encoding/NormalizeResult.md): `#bytes`, `#modified?`
+- [Naraku::Encoding::UnfoldItem](Naraku/Encoding/UnfoldItem.md): `#code`
+- [Naraku::LightParseResult](Naraku/LightParseResult.md): `#has_named_captures?`, `#num_capture_groups`, `#warnings`
+- [Naraku::Match](Naraku/Match.md): `#range`
+- [Naraku::Node::Absence](Naraku/Node/Absence.md): `#child`, `#span_length`, `#span_offset`
+- [Naraku::Node::Alt](Naraku/Node/Alt.md): `#children`, `#span_length`, `#span_offset`
+- [Naraku::Node::Assertion](Naraku/Node/Assertion.md): `#span_length`, `#span_offset`
+- [Naraku::Node::Atomic](Naraku/Node/Atomic.md): `#child`, `#span_length`, `#span_offset`
+- [Naraku::Node::BackRef](Naraku/Node/BackRef.md): `#case_fold`, `#has_depth?`, `#has_name?`, `#ignore_case?`, `#name`, `#resolved_capture_nums`, `#span_length`, `#span_offset`
+- [Naraku::Node::Call](Naraku/Node/Call.md): `#has_name?`, `#name`, `#span_length`, `#span_offset`
+- [Naraku::Node::Capture](Naraku/Node/Capture.md): `#capture_num`, `#child`, `#has_name?`, `#name`, `#name_length`, `#name_offset`, `#span_length`, `#span_offset`
+- [Naraku::Node::CharClass](Naraku/Node/CharClass.md): `#case_fold`, `#class_sets?`, `#expr`, `#ignore_case?`, `#span_length`, `#span_offset`, `#string_escapes?`
+- [Naraku::Node::CharName](Naraku/Node/CharName.md): `#case_fold`, `#ignore_case?`, `#name`, `#name_length`, `#name_offset`, `#span_length`, `#span_offset`, `#string_escapes?`
+- [Naraku::Node::CharProp](Naraku/Node/CharProp.md): `#case_fold`, `#class_sets?`, `#ignore_case?`, `#name_length`, `#name_offset`, `#positive?`, `#span_length`, `#span_offset`, `#string_escapes?`
+- [Naraku::Node::CharType](Naraku/Node/CharType.md): `#ascii_only?`, `#case_fold`, `#ignore_case?`, `#positive?`, `#span_length`, `#span_offset`
+- [Naraku::Node::Concat](Naraku/Node/Concat.md): `#children`, `#span_length`, `#span_offset`
+- [Naraku::Node::Conditional](Naraku/Node/Conditional.md): `#has_depth?`, `#has_name?`, `#name`, `#resolved_capture_nums`, `#span_length`, `#span_offset`, `#yes_child`
+- [Naraku::Node::Dot](Naraku/Node/Dot.md): `#allows_newline?`, `#span_length`, `#span_offset`
+- [Naraku::Node::GraphemeCluster](Naraku/Node/GraphemeCluster.md): `#span_length`, `#span_offset`
+- [Naraku::Node::Group](Naraku/Node/Group.md): `#child`, `#span_length`, `#span_offset`
+- [Naraku::Node::Keep](Naraku/Node/Keep.md): `#span_length`, `#span_offset`
+- [Naraku::Node::Literal](Naraku/Node/Literal.md): `#case_fold`, `#ignore_case?`, `#span_length`, `#span_offset`
+- [Naraku::Node::Newline](Naraku/Node/Newline.md): `#span_length`, `#span_offset`
+- [Naraku::Node::Quantifier](Naraku/Node/Quantifier.md): `#child`, `#has_max?`, `#max`, `#min`, `#span_length`, `#span_offset`
+- [Naraku::Node::Unknown](Naraku/Node/Unknown.md): `#span_length`, `#span_offset`
+- [Naraku::ParseError](Naraku/ParseError.md): `#pattern`
+- [Naraku::ParseResult](Naraku/ParseResult.md): `#has_named_captures?`, `#warnings`
+- [Naraku::PatternLimits](Naraku/PatternLimits.md): `.from_ext`, `#max_interval_bound`, `#to_ext`
+- [Naraku::Program](Naraku/Program.md): `#encoding`
+- [Naraku::Warning](Naraku/Warning.md): `#code`
 
 ## Writing the descriptions
 

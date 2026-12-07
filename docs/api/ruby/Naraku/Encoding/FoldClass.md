@@ -4,8 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/encoding.rb`.
 
-A class of case folding, an item of `Naraku::Encoding#fold_classes`: the
-codes that fold to the same codes.
+A class of case folding: the codes that fold to the same codes.
 
 ## Instance methods
 
@@ -26,8 +25,11 @@ A member, defined in `lib/naraku/encoding.rb`.
 folded
 ```
 
-The codes that the codes of the class fold to, as an Array of 1 to 3
-codes.
+(No description.)
 
 A member, defined in `lib/naraku/encoding.rb`.
+
+## Without a description
+
+- `#folded`
 

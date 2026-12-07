@@ -4,10 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A name of a character ([`nk_char_name_node_t`](../../../c/naraku/syntax.md#nk_char_name_node_t); e.g., `\N{LATIN SMALL
-LETTER A}` under `(*character_names)`), with the name as it is written:
-the parser does not look it up. The name may be of a named character
-sequence.
+A name of a character ([`nk_char_name_node_t`](../../../c/naraku/syntax.md#nk_char_name_node_t)), not looked up.
 
 ## Instance methods
 
@@ -17,8 +14,7 @@ sequence.
 case_fold
 ```
 
-The case folding there, a [`Naraku::CaseFold`](../CaseFold.md) (as `(*case_fold=...)`
-and `(*case_fold_locale=...)` set it).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -28,8 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 charset_mode
 ```
 
-The charset there ([`nk_charset_mode_t`](../../../c/naraku/encoding.md#nk_charset_mode_t)): `:compat`, or `:consistent`
-under `(*unicode_consistent)`.
+`:compat` or `:consistent`.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -39,7 +34,7 @@ A member, defined in `lib/naraku/node.rb`.
 ignore_case?
 ```
 
-Whether the case is ignored there (as under `i`).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -49,7 +44,7 @@ A member, defined in `lib/naraku/node.rb`.
 name
 ```
 
-The name in the braces, a String in the encoding of the pattern.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -59,7 +54,7 @@ A member, defined in `lib/naraku/node.rb`.
 name_length
 ```
 
-The length of the name in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -69,7 +64,7 @@ A member, defined in `lib/naraku/node.rb`.
 name_offset
 ```
 
-The offset of the name in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -79,7 +74,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_length
 ```
 
-The length of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -89,7 +84,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_offset
 ```
 
-The offset of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -99,7 +94,18 @@ A member, defined in `lib/naraku/node.rb`.
 string_escapes?
 ```
 
-Whether `(*string_escapes)` is on there.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
+
+## Without a description
+
+- `#case_fold`
+- `#ignore_case?`
+- `#name`
+- `#name_length`
+- `#name_offset`
+- `#span_length`
+- `#span_offset`
+- `#string_escapes?`
 

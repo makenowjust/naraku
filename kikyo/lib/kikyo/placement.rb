@@ -3,12 +3,10 @@
 require_relative 'ir'
 
 module Kikyo
-  # Where the locals of a function are declared: in the innermost block
-  # that has all their uses, at their first assignment if it is in that
-  # block (not in a branch or a loop of it), and otherwise at its top
-  # (also when the block is in a loop and the first use is not an
-  # assignment, where the top of the function keeps the value from a turn
-  # of the loop to the next).
+  # Where the locals of a function are declared: at their first assignment
+  # if it is directly in the innermost block that has all their uses, and
+  # otherwise at the top of that block, or of the function if that block is
+  # in a loop, to keep the value from a turn to the next.
   class Placement
     attr_reader :root
 
@@ -26,7 +24,6 @@ module Kikyo
 
     def id_of(stmts) = @ids[stmts] ||= @ids.size
 
-    # The locals to declare at the top of the block `id`.
     def top_of(id) = @tops[id]
 
     private
@@ -72,7 +69,6 @@ module Kikyo
         case ir
         when IR::LocalRef, IR::LocalTarget then use(ir.local, path, stmt)
         when IR::Quantified then ir.params.compact.each { @own[it] = true }
-        # The locals of a block that is a function of its own are of it.
         when IR::Block then IR.walk(ir.body) { |inner| @own[inner.local] = true if inner.is_a?(IR::LocalRef) && ir.captures.none? { it.equal?(inner.local) } }
         end
       end
@@ -89,8 +85,6 @@ module Kikyo
 
         common = paths.reduce { |a, b| a.take_while.with_index { |id, i| b[i] == id } }
         stmt, path = @first[local]
-        # The value of the first assignment of the local (by the call of a
-        # stage, or a result of a call of the C API, too).
         value, targets =
           case stmt
           when IR::Assign, IR::Stage then [stmt.is_a?(IR::Assign) ? stmt.value : stmt.call, [stmt.target]]

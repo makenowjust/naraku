@@ -217,11 +217,9 @@ nk_error_t ink_case_folds_folding_to(
 }
 
 /**
- * The classes of case folding of the encoding
- * (`C.encoding_fold_classes_cached`): one after another, each the folded
- * sequence and the codes that fold to it (without `folded[0]` when
- * `folded` is one code), each its length and then its codes. They are
- * those of the cache, not copied.
+ * Each class is the folded sequence and the codes that fold to it (without
+ * `folded[0]` when it is one code), each its length and then its codes.
+ * They are the cache's, not copied.
  */
 static nk_error_t ink_case_folds_fold_classes(
   ink_compiler_t* compiler,
@@ -349,8 +347,6 @@ static nk_error_t ink_case_folds_classes_of(
   size_t i = 0;
   while (i < elements->len) {
     size_t codes = ink_case_folds_codes_at(elements, i);
-    // A folded sequence of one code is in the class of the codes that
-    // fold to it.
     bool own = elements->items[i] == 1;
     size_t count = elements->items[codes];
     if (own) {
@@ -389,20 +385,12 @@ static nk_error_t ink_case_folds_classes_of(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * The index of the length of the codes of the class at `i` of the
- * classes `elements` (`fold_classes`), after its folded sequence.
- */
 static size_t ink_case_folds_codes_at(ink_u32_array_t* elements, size_t i) {
   INK_ASSERT(i <= SIZE_MAX - 1);
   INK_ASSERT(i + 1 <= SIZE_MAX - elements->items[i]);
   return i + 1 + elements->items[i];
 }
 
-/**
- * The index of the class after the class at `i` of the classes
- * `elements` (`fold_classes`).
- */
 static size_t ink_case_folds_next_class(ink_u32_array_t* elements, size_t i) {
   size_t value = ink_case_folds_codes_at(elements, i);
   INK_ASSERT(value <= SIZE_MAX - 1);

@@ -1,24 +1,5 @@
 /**
- * The scheme API (`naraku/scheme.h`) on any bytes, longer than the bounds of
- * the proofs with CBMC (`verify/cbmc`), with the checks of
- * `test_check_scheme_sequence` (test/c/scheme_invariants.c): the steps of
- * `nk_scheme_next` against `count`, `offset_of`, `scan` (the paths of 8 bytes
- * at a time), the inline variants, `invalid_span` at each step, the encoding
- * of the codes of the valid characters back to their bytes, and `char_head`
- * (cached and inline) against the head by the definition of the scheme; and
- * `char_head_cached` with a cache of little storage asked in a random order,
- * and the encoding of a code.
- *
- * The input:
- *
- * - byte 0: the scheme (`nk_scheme_t`, modulo the number of the schemes);
- * - byte 1: bits 0..2, the offset of the bytes from the alignment of words;
- *   bits 3..7 (`r`), the number of the copies of the data (`1 + r * r`), for
- *   long runs from a short input;
- * - byte 2: the words of storage of the small cache (0..3);
- * - bytes 3..6: a code to encode (big endian), also the seed of the order of
- *   the questions to the small cache;
- * - the rest: the data. The bytes (the copies of the data) are cut at 1024.
+ * The input: scheme; offset (bits 0..2), `r` for `1 + r * r` copies (bits 3..7); cache words; 4 bytes of code; data.
  */
 
 #include "../fuzz_support.h"
@@ -86,8 +67,6 @@ static void check_encode(nk_scheme_t s, uint32_t code) {
   }
 }
 
-// `char_head_cached` with `words` words of storage (less than the bytes need),
-// asked in a random order, gives the heads of `char_head`.
 static void check_small_cache(nk_scheme_t s, const uint8_t* p, size_t n, size_t words, uint64_t seed) {
   uint64_t bits[3];
   memset(bits, 0, sizeof(bits));

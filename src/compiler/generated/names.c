@@ -58,7 +58,6 @@ nk_error_t ink_names_char_name(
     nk_error_t e = err;
     return ink_compiler_leave(scratch, scratch_mark, ink_compiler_error(compiler, e, name_offset, name_length));
   }
-  // The number of the codes, and then the codes.
   ink_u32_array_t* string;
   err = ink_u32_array_from(compiler, scratch, found.string, 5, &string);
   if (err != NK_SUCCESS) {

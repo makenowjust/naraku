@@ -1,22 +1,5 @@
 /**
- * The charsets (`naraku/encoding.h`) on codes of an encoding, with the checks
- * of test/c/charset_invariants.c on each code: a property against its ranges
- * (`nk_encoding_prop_ranges`, or the derived ones), the case folding in
- * every mode and locale (the folded codes fold to themselves, `unfold` of
- * them has the code, and each of its items folds to them), the case mapping
- * of the code by every operation and locale (and of the text of the code
- * alone), and whether the code begins a constant name.
- *
- * The input:
- *
- * - byte 0: the encoding (`test_encodings`, modulo their number);
- * - byte 1: bit 0, the mode (compat or consistent); bit 1, how the data gives
- *   the codes: the valid characters of the data in the scheme, or (with the
- *   bit) the valid codes of the scheme indexed by each 4 bytes (big endian),
- *   so that every code is reached;
- * - bytes 2..3: the property (big endian, modulo the number of the properties
- *   of characters plus one: the last is a number out of them);
- * - the rest: the data, at most 64 codes.
+ * The input: encoding; mode (bit 0), codes indexed by each 4 bytes, not characters (bit 1); 2 bytes of property; data.
  */
 
 #include "../fuzz_support.h"
@@ -38,8 +21,7 @@ static const nk_case_fold_t CASE_FOLDS[] = {
   {NK_CASE_FOLD_SIMPLE, NK_CASE_FOLD_LOCALE_LITHUANIAN},
 };
 
-// The derived ranges are kept over the inputs (deriving them walks every code
-// of a charset), and dropped after this many derived properties.
+// Deriving walks every code of a charset, so the derived ranges are kept for this many derived properties.
 #define CACHE_RESET 512
 static nk_encoding_cache_t* encoding_cache;
 static size_t derived_asked;
@@ -55,7 +37,6 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   nk_scheme_t s = enc->scheme;
   const test_codes_t* valid = test_valid_codes(s);
 
-  // The codes.
   uint32_t codes[MAX_CODES];
   size_t count = 0;
   if (indexed) {

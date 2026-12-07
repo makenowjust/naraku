@@ -3,9 +3,6 @@
 require 'minitest/autorun'
 require_relative '../lib/kikyo'
 
-# The tests of `clear` (kikyo/lib/kikyo/clears.rb): the objects that nothing
-# else may have are cleared, with the objects that their items have, and the
-# others are errors.
 class ClearsTest < Minitest::Test
   PATH = 'lib/naraku/compiler/sample.rb'
 
@@ -42,8 +39,6 @@ class ClearsTest < Minitest::Test
     C
   end
 
-  # The arrays of the tuples are cleared with the array; those that a local
-  # has at the `clear` are not.
   def test_the_arrays_of_tuples
     c = emit(<<~RUBY)
       # @rbs!
@@ -133,7 +128,6 @@ class ClearsTest < Minitest::Test
     assert_includes error.message, 'the object of t is cleared, but the local u may have it too'
   end
 
-  # A constant String in the array is not cleared with it.
   def test_a_constant_in_an_array
     c = emit(<<~RUBY)
       #: (u32 n) -> usize
@@ -192,8 +186,6 @@ class ClearsTest < Minitest::Test
 
   private
 
-  # A class whose `drain` clears its instance variable `@items`, with the
-  # method `other` (its type `type`).
   def counter(type, other, reader: false)
     <<~RUBY
       class Counter

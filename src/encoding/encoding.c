@@ -1,12 +1,11 @@
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/charset.h>
 
-#include <string.h>  // for memcpy
+#include <string.h>
 #include "generated/case_info_unicode.h"
 
-// The encodings are defined each in a source of its own
-// (src/encoding/generated/encoding_*.c, from tools/lib/encodings.rb), so
-// that a static link takes only the encodings it refers to.
+// The encodings are defined each in a source of its own, so that a static
+// link takes only the encodings it refers to.
 
 // ============================================================================
 //
@@ -18,8 +17,6 @@ static inline const ink_charset_t* charset_of(const nk_encoding_t* enc, nk_chars
   return m == NK_CHARSET_COMPAT ? enc->compat_charset : enc->consistent_charset;
 }
 
-// The case mapping of strings of a table charset of `enc` (NULL for the other
-// charsets, which map through Unicode).
 static inline const ink_case_map_table_t* case_map_table_of(const nk_encoding_t* enc, const ink_charset_t* cs) {
   return cs->kind == INK_CHARSET_KIND_TABLE && cs == enc->compat_charset ? enc->case_map_table : NULL;
 }
@@ -44,7 +41,6 @@ nk_prop_kind_t nk_encoding_prop_kind(const nk_encoding_t* enc, nk_charset_mode_t
   const ink_charset_t* cs = charset_of(enc, m);
   switch (cs->kind) {
     case INK_CHARSET_KIND_UNICODE:
-      // A limited one derives its ranges (as a mapped charset).
       return INK_CHARSET_UNICODE_IS_LIMITED(cs) ? ink_charset_mapped_prop_kind(char_prop)
                                                 : ink_charset_unicode_prop_kind(char_prop);
     case INK_CHARSET_KIND_TABLE:
@@ -55,7 +51,6 @@ nk_prop_kind_t nk_encoding_prop_kind(const nk_encoding_t* enc, nk_charset_mode_t
   return NK_PROP_UNSUPPORTED;
 }
 
-// `nk_range_t` is two codes, without padding.
 typedef char nk_range_is_two_codes[sizeof(nk_range_t) == 2 * sizeof(uint32_t) ? 1 : -1];
 
 nk_error_t nk_encoding_prop_ranges(
@@ -68,7 +63,6 @@ nk_error_t nk_encoding_prop_ranges(
   switch (cs->kind) {
     case INK_CHARSET_KIND_UNICODE:
       if (INK_CHARSET_UNICODE_IS_LIMITED(cs)) {
-        // NK_PROP_DERIVED: use nk_encoding_prop_ranges_cached.
         return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
       }
       return ink_charset_unicode_prop_ranges(char_prop, out_ranges);
@@ -82,7 +76,6 @@ nk_error_t nk_encoding_prop_ranges(
       return NK_SUCCESS;
     }
     case INK_CHARSET_KIND_MAPPED:
-      // NK_PROP_DERIVED: use nk_encoding_prop_ranges_cached.
       return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
   }
   return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
@@ -94,31 +87,28 @@ nk_error_t nk_encoding_prop_ranges(
 //
 // ============================================================================
 
-// The ranges of a limited Unicode charset depend on the scheme too (US-ASCII
-// and ASCII-8BIT share one, and only ASCII-8BIT has the codes above 0x7F).
+// The ranges of a limited Unicode charset depend on the scheme too: only
+// ASCII-8BIT has the codes above 0x7F.
 typedef struct {
   const ink_charset_t* charset;
   nk_scheme_t scheme;
   nk_char_prop_t char_prop;
   nk_range_t* ranges;
   size_t len;
-  size_t cap;  // the ranges that `ranges` has room for
+  size_t cap;
 } prop_ranges_cache_entry_t;
 
-// The strings of the properties of strings built for a charset and a scheme
-// (`ink_string_props_build`; `props.data` is `data`).
+// `props.data` is `data`.
 typedef struct {
   const ink_charset_t* charset;
   nk_scheme_t scheme;
   ink_string_props_t props;
   uint32_t* data;
-  size_t data_cap;  // the elements that `data` has room for
+  size_t data_cap;
 } string_props_cache_entry_t;
 
-// The classes of case folding of a charset (`nk_encoding_fold_classes`) and
-// the distinct codes of their folded sequences, sorted, built for a charset
-// and a case folding (`fold_classes_cache_entry`). `classes` and `folded` are
-// NULL when there is no class.
+// `folded` is the distinct codes of the folded sequences, sorted. `classes`
+// and `folded` are NULL when there is no class.
 typedef struct {
   const ink_charset_t* charset;
   nk_case_fold_t case_fold;
@@ -126,7 +116,7 @@ typedef struct {
   size_t classes_len;
   uint32_t* folded;
   size_t folded_len;
-  size_t folded_cap;  // the codes that `folded` has room for
+  size_t folded_cap;
 } fold_classes_cache_entry_t;
 
 struct nk_encoding_cache {
@@ -280,18 +270,14 @@ nk_error_t nk_encoding_prop_ranges_cached(
 
 bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t code, nk_char_prop_t char_prop) {
   const ink_charset_t* cs = charset_of(enc, m);
-  // The char_props of the POSIX bracket classes and the like have the tables of
-  // bits (one lookup, as Onigmo's ctype tables). In the CJK compat charsets,
-  // the codes above 0xFF have the char_props of `wide_ctypes` in one interval
-  // (word, graph and print, as Onigmo decides them by the length of the code).
+  // In the CJK compat charsets, the codes above 0xFF have the char_props of
+  // `wide_ctypes`, as Onigmo decides them by the length of the code.
   if (char_prop < INK_CTYPE_CHAR_PROP_COUNT && cs->byte_ctypes != NULL) {
     if (code < 0x100) {
       return ((cs->byte_ctypes[code] >> char_prop) & 1) != 0;
     }
     return ((cs->wide_ctypes >> char_prop) & 1) != 0 && code >= cs->wide_first && code <= cs->wide_last;
   }
-  // A mapped charset is also the compat charset of an encoding without Onigmo
-  // behavior to keep (Shift_JIS-2004).
   if (cs->kind == INK_CHARSET_KIND_MAPPED) {
     return ink_charset_mapped_has(cs, code, char_prop);
   }
@@ -309,12 +295,8 @@ bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t cod
   return ink_ranges_contain(&ranges, code);
 }
 
-// The case folding of a limited Unicode charset: the folding of the Unicode
-// charset when all its codes are in the charset; otherwise, as in a mapped
-// charset (its folding restricted to its characters), the folding without the
-// Turkic locale, then the simple one, and else the code itself.
-
-// The case foldings that a limited Unicode charset tries (`limited_unicode_fold`).
+// A limited Unicode charset falls back until all the codes of the folding are
+// in the charset.
 #define LIMITED_UNICODE_FOLD_TRIES 3
 
 static void limited_unicode_fold_tries(nk_case_fold_t case_fold, nk_case_fold_t* out_tries) {
@@ -351,11 +333,6 @@ limited_unicode_fold(const ink_charset_t* cs, nk_case_fold_t case_fold, uint32_t
   return 1;
 }
 
-// The codes of a limited Unicode charset other than `codes[0]` whose folding
-// (`limited_unicode_fold`) is a prefix of `codes[0..len)` (the whole of it
-// when `exact`): those of the Unicode charset whose foldings are the ones of
-// the charset, out of the codes that fold to a prefix with the case foldings
-// that `limited_unicode_fold` tries.
 static size_t limited_unicode_unfold(
   const ink_charset_t* cs,
   nk_case_fold_t case_fold,
@@ -499,8 +476,6 @@ size_t nk_encoding_unfold_exact(
   return unfold(enc, m, case_fold, codes, len, out_items, NK_MAX_UNFOLD_ITEMS, true);
 }
 
-// Visits every code of the charset of mode `m` whose case folding is not
-// itself, with its folding (`case_fold` is valid).
 static nk_error_t each_fold(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
@@ -516,7 +491,6 @@ static nk_error_t each_fold(
   switch (cs->kind) {
     case INK_CHARSET_KIND_UNICODE:
       if (INK_CHARSET_UNICODE_IS_LIMITED(cs)) {
-        // The codes of the charset in order (a few).
         for (uint32_t code = 0; code <= cs->max_code; code++) {
           uint32_t folded[NK_MAX_FOLD_LEN];
           size_t n = limited_unicode_fold(cs, case_fold, code, folded);
@@ -562,27 +536,18 @@ static size_t case_map_code(
     case INK_CHARSET_KIND_TABLE:
       return ink_charset_table_case_map(table, op, locale, code, out_codes);
     case INK_CHARSET_KIND_MAPPED:
-      break;  // no case mapping (the callers do not come here)
+      break;  // the callers do not come here
   }
   out_codes[0] = code;
   return 1;
 }
 
-// Rule `capitalize-georgian-mtavruli-to-mkhedruli`: capitalize gives a first
-// character of Georgian Mtavruli (U+1C90..U+1CBF) its downcase (Mkhedruli)
-// instead of its titlecase. Georgian has no custom of capitalizing the start of
-// a word, and the UCD makes the titlecase of Mkhedruli itself (e.g. U+10D0);
-// with the titlecase, a word of Mtavruli such as `ᲐᲑᲒ` would become the
-// mixed `Აბგ`. Ruby has it since 3628eae2e7 (Ruby's issue #14839). The UCD
-// data does not give it, so it is a rule here. It is the same in both modes.
+// Capitalize downcases Georgian Mtavruli instead of titlecasing it, as Ruby
+// since 3628eae2e7.
 #define GEORGIAN_MTAVRULI_FIRST 0x1C90
 #define GEORGIAN_MTAVRULI_LAST 0x1CBF
 
-// Maps the case of one code, where `satisfied` is the set of the conditions of
-// SpecialCasing.txt that hold at the code. `NK_CASE_MAP_CAPITALIZE` is for the
-// first character of the text: its titlecase (as Ruby's String#capitalize;
-// the rest of the text is downcased by the caller), except for Georgian
-// Mtavruli.
+// `NK_CASE_MAP_CAPITALIZE` is for the first character of the text.
 static size_t map_code(
   const ink_charset_t* cs,
   const ink_case_map_table_t* table,
@@ -598,9 +563,7 @@ static size_t map_code(
   return case_map_code(cs, table, op, locale, code, satisfied, out_codes);
 }
 
-// Writes the codes of a mapped charset (or of a limited Unicode charset) for
-// the Unicode characters `codes` (in the slot of `original` when they have
-// codes in several slots), and returns whether all of them are in the charset.
+// Returns whether all of the characters are in the charset.
 static bool to_charset_codes(
   const ink_charset_t* mapped,
   const uint32_t* codes,
@@ -624,13 +587,9 @@ static bool to_charset_codes(
   return true;
 }
 
-// The case mapping of the Unicode character `u` in a mapped charset (or in a
-// limited Unicode charset), as codes of the charset. When some character of a mapping is not in the charset, it
-// falls back in order: (a) the mapping
-// with the conditions and the locale, (b) the full mapping without them,
-// (c) the simple mapping. Returns SIZE_MAX when none of them is in the charset,
-// or when the mapping taken is the character itself (the character stays as
-// it is: not another code of the same character). `original` is the code of `u`.
+// Falls back to the mapping without the conditions and the locale, then to the
+// simple one, until it is in the charset. Returns SIZE_MAX when none is, or
+// when the mapping taken is the character itself.
 static size_t mapped_case_map(
   const ink_charset_t* mapped,
   nk_case_map_op_t op,
@@ -674,9 +633,8 @@ static size_t mapped_case_map(
   return SIZE_MAX;
 }
 
-// Whether `locale` is valid. Every operation accepts every locale: the case
-// folding with the Lithuanian one is the default case folding (Unicode has the
-// rules of a language only for the Turkic case folding, CaseFolding.txt status T).
+// Every operation accepts every locale: the case folding with the Lithuanian
+// one is the default case folding.
 static bool case_map_locale_valid(nk_case_map_op_t op, nk_case_map_locale_t locale) {
   (void)op;
   switch (locale) {
@@ -702,10 +660,8 @@ size_t nk_encoding_case_map_code(
   }
   const ink_charset_t* cs = charset_of(enc, m);
   if (cs->kind == INK_CHARSET_KIND_MAPPED) {
-    // Through Unicode, with the fallbacks; a code stays when none is in the charset.
     uint32_t u = ink_charset_mapped_case_unicode(cs, code);
     if (u == INK_CHARSET_UNMAPPED) {
-      // A code mapped to a sequence maps by sequence (the others stay).
       if (cs->sequence_case_maps != NULL) {
         return ink_charset_table_case_map(cs->sequence_case_maps, op, locale, code, out_codes);
       }
@@ -720,7 +676,6 @@ size_t nk_encoding_case_map_code(
     return count;
   }
   if (cs->kind == INK_CHARSET_KIND_UNICODE && INK_CHARSET_UNICODE_IS_LIMITED(cs)) {
-    // As a mapped charset, with the codes up to the limit.
     size_t count = code <= cs->max_code
                      ? mapped_case_map(cs, op, locale, code, code, INK_CASE_CONDITIONS_ISOLATED, out_codes)
                      : SIZE_MAX;
@@ -735,13 +690,9 @@ size_t nk_encoding_case_map_code(
 
 // The bits of `nk_case_map_state_t`: what precedes the next character.
 enum {
-  // The first character has been mapped (for `NK_CASE_MAP_CAPITALIZE`).
   STATE_STARTED = 1U << 0,
-  // A cased character, then zero or more case-ignorable ones (Final_Sigma).
   STATE_CASED_BEFORE = 1U << 1,
-  // A Soft_Dotted character, then no character of the combining class 0 or 230 (After_Soft_Dotted).
   STATE_SOFT_DOTTED_BEFORE = 1U << 2,
-  // `I`, then no character of the combining class 0 or 230 (After_I).
   STATE_I_BEFORE = 1U << 3,
 };
 
@@ -763,9 +714,8 @@ static uint32_t next_state(uint32_t state, uint32_t code, uint8_t classes) {
   return next;
 }
 
-// The state after a character, keeping the bits in `tracked` (and
-// STATE_STARTED): the operations without a locale other than upcase track
-// only STATE_CASED_BEFORE, whose update is short.
+// The operations without a locale other than upcase track only
+// STATE_CASED_BEFORE, whose update is short.
 NARAKU_INLINE uint32_t advance_state(uint32_t state, uint32_t tracked, uint32_t code, uint8_t classes) {
   if (tracked == 0) {
     return state | STATE_STARTED;
@@ -778,8 +728,6 @@ NARAKU_INLINE uint32_t advance_state(uint32_t state, uint32_t tracked, uint32_t 
   return next_state(state, code, classes) & (tracked | STATE_STARTED);
 }
 
-// Evaluates the conditions in `conditions` at a character, from the state
-// (what precedes it) and the characters after it in `src[0..n)`.
 static uint32_t satisfied_conditions(
   nk_scheme_t scheme,
   const ink_charset_t* mapped,
@@ -797,7 +745,6 @@ static uint32_t satisfied_conditions(
     satisfied |= INK_CASE_CONDITION_BIT(INK_CASE_CONDITION_AFTER_I);
   }
 
-  // Look ahead.
   bool cased_after = false;
   bool more_above = false;
   bool before_dot = false;
@@ -856,11 +803,8 @@ static uint32_t satisfied_conditions(
   return satisfied;
 }
 
-// Copies a few bytes (a character or a short mapping) without a call of memcpy.
-// A loop of bytes is not enough: GCC turns it into a call of memcpy, which
-// costs more than the copy of a character. A character of up to 4 bytes (of
-// every scheme but CESU-8) is copied byte by byte, and only a longer mapping
-// calls memcpy.
+// Not a loop of bytes: GCC turns it into a call of memcpy, which costs more
+// than the copy of a character.
 static inline void copy_char(uint8_t* dst, const uint8_t* src, size_t len) {
   switch (len) {
     case 4:
@@ -883,7 +827,6 @@ static inline void copy_char(uint8_t* dst, const uint8_t* src, size_t len) {
   }
 }
 
-// The length of `code` in UTF-8, or 0 for a code that UTF-8 cannot encode.
 static inline size_t utf_8_code_length(uint32_t code) {
   if (code < 0x80) {
     return 1;
@@ -897,7 +840,6 @@ static inline size_t utf_8_code_length(uint32_t code) {
   return code <= 0x10FFFF ? 4 : 0;
 }
 
-// Writes `code` of the length `len` (`utf_8_code_length`) in UTF-8.
 static inline void utf_8_put_code(uint8_t* dst, uint32_t code, size_t len) {
   switch (len) {
     case 1:
@@ -921,8 +863,7 @@ static inline void utf_8_put_code(uint8_t* dst, uint32_t code, size_t len) {
   }
 }
 
-// The case mapping of an ASCII character (the same in every charset, except
-// the Turkic and Lithuanian rules of the Unicode charset for I, J and i).
+// Not for the Turkic and Lithuanian rules of the Unicode charset.
 static inline uint8_t ascii_case_map(nk_case_map_op_t op, uint8_t b) {
   switch (op) {
     case NK_CASE_MAP_UPCASE:
@@ -951,8 +892,6 @@ static uint8_t case_map_option(nk_case_map_locale_t locale) {
   }
 }
 
-// The case mapping of a charset of single-byte codes in a single-byte scheme,
-// with the tables of the bytes.
 static nk_case_map_t case_map_bytes(
   const nk_encoding_t* enc,
   const ink_case_map_table_t* case_maps,
@@ -1022,13 +961,10 @@ static nk_case_map_t case_map_bytes(
   return result;
 }
 
-// The loop of the case mapping, specialized by `scheme` (a constant at each
-// call in nk_encoding_case_map, so that the reading of a character is inline).
 typedef struct {
   const ink_charset_t* cs;
   const ink_case_map_table_t* table;
   const ink_charset_t* mapped;
-  // A limited Unicode charset (or NULL), and its limit (or UINT32_MAX).
   const ink_charset_t* limited;
   uint32_t limit;
   nk_case_map_op_t op;
@@ -1042,15 +978,10 @@ typedef struct {
   uint32_t last_code;
 } case_map_params_t;
 
-// A cache of the mappings of the cased characters in a call of the case
-// mapping of the Unicode charset: a text of a cased script repeats a few
-// letters, whose mappings are found again by one lookup. An entry is the code
-// (CASE_MAP_CACHE_EMPTY for none), the classes for the state, and the bytes of
-// the mapping in the scheme (`len` 0: the character stays as it is). Only the
-// mappings without conditions are kept, which depend on the code alone.
+// A text of a cased script repeats a few letters. Only the mappings without
+// conditions are kept. `len` 0 means the character stays as it is.
 #define CASE_MAP_CACHE_SIZE 128
-// The shortest text for which the cache is made ready: a shorter one has few
-// repeated characters to pay for making the cache ready.
+// Below this, making the cache ready does not pay.
 #define CASE_MAP_CACHE_MIN_BYTES 64
 #define CASE_MAP_CACHE_EMPTY UINT32_MAX
 typedef struct {
@@ -1103,8 +1034,8 @@ NARAKU_INLINE nk_case_map_t case_map_run(
   uint32_t limit = params->limit;
   nk_case_map_op_t op = params->op;
   nk_case_map_locale_t locale = params->locale;
-  // `untracked` (a constant at each call) tells that no bit of the state is
-  // tracked, so that the loop of upcase has no update of the state.
+  // `untracked` is a constant at each call, so that the loop of upcase has no
+  // update of the state.
   uint32_t tracked = untracked ? 0 : params->tracked;
   bool unicode = params->unicode;
   bool contexts = params->contexts;
@@ -1118,9 +1049,6 @@ NARAKU_INLINE nk_case_map_t case_map_run(
   size_t written = 0;
   bool modified = false;
 
-  // The cache is for the Unicode charset itself, and for the operation of every
-  // character but the first one of NK_CASE_MAP_CAPITALIZE. It is made ready at
-  // the first character it keeps.
   bool cacheable = unicode && mapped == NULL && limited == NULL && n >= CASE_MAP_CACHE_MIN_BYTES;
   nk_case_map_op_t cache_op = op == NK_CASE_MAP_CAPITALIZE ? NK_CASE_MAP_DOWNCASE : op;
   bool cache_ready = false;
@@ -1148,8 +1076,6 @@ NARAKU_INLINE nk_case_map_t case_map_run(
       break;
     }
 
-    // An ASCII character of UTF-16 and UTF-32 maps without the charset, as
-    // in the ASCII-compatible schemes (one code unit, in its byte order).
     if (c.code < 0x80 && unit_ascii_fast) {
       if (c.len > cap - written) {
         break;
@@ -1180,14 +1106,10 @@ NARAKU_INLINE nk_case_map_t case_map_run(
       }
     }
 
-    // The code in the Unicode charset (through the table of a mapped charset).
     uint32_t code = c.code;
     if (mapped != NULL) {
       code = ink_charset_mapped_case_unicode(mapped, c.code);
       if (code == INK_CHARSET_UNMAPPED) {
-        // A code mapped to a sequence maps by sequence (the case maps of the
-        // charset); a code without a Unicode character
-        // (Co or Cn) has no mapping.
         uint32_t to = c.code;
         if (mapped->sequence_case_maps != NULL) {
           uint32_t sequence_codes[NK_MAX_CASE_MAP_LEN];
@@ -1213,7 +1135,6 @@ NARAKU_INLINE nk_case_map_t case_map_run(
       }
     }
 
-    // A code above the limit of a limited Unicode charset has no mapping (Cn).
     if (code > limit) {
       if (c.len > cap - written) {
         break;
@@ -1236,7 +1157,6 @@ NARAKU_INLINE nk_case_map_t case_map_run(
       continue;
     }
 
-    // A code of the Unicode charset without mappings is copied (one lookup).
     uint8_t classes = 0;
     const struct ink_unicode_case_info* info = NULL;
     uint32_t conditions = 0;
@@ -1268,18 +1188,15 @@ NARAKU_INLINE nk_case_map_t case_map_run(
     size_t count;
     bool same;
     if (mapped != NULL || limited != NULL) {
-      // The codes of the charset (with the fallbacks), or SIZE_MAX to keep it.
       count = mapped_case_map(mapped != NULL ? mapped : limited, char_op, locale, code, c.code, satisfied, codes);
       same = count == SIZE_MAX || (count == 1 && codes[0] == c.code);
     } else if (
       unicode && info->simple != 0 && char_op != NK_CASE_MAP_CAPITALIZE && locale != NK_CASE_MAP_LOCALE_ASCII
     ) {
-      // A simple mapping: the code itself or the other code of its pair.
       codes[0] = ink_unicode_case_simple_map(info, char_op, code);
       count = 1;
       same = codes[0] == code;
     } else if (unicode) {
-      // The information and the conditions of the code are at hand.
       nk_case_map_op_t code_op =
         char_op == NK_CASE_MAP_CAPITALIZE && code >= GEORGIAN_MTAVRULI_FIRST && code <= GEORGIAN_MTAVRULI_LAST
           ? NK_CASE_MAP_DOWNCASE
@@ -1291,7 +1208,6 @@ NARAKU_INLINE nk_case_map_t case_map_run(
       same = count == 1 && codes[0] == code;
     }
 
-    // UTF-8 writes the mapping directly, after its length is known.
     if (scheme == NK_SCHEME_UTF_8 && !same) {
       size_t lens[NK_MAX_CASE_MAP_LEN];
       size_t len = 0;
@@ -1322,14 +1238,13 @@ NARAKU_INLINE nk_case_map_t case_map_run(
       }
     }
 
-    // Encode the whole mapping first, so that a character is written entirely or not at all.
+    // A character is written entirely or not at all.
     uint8_t buf[NK_MAX_CASE_MAP_LEN * NK_SCHEME_MAX_CHAR_LEN];
     size_t len = 0;
     if (!same) {
       for (size_t i = 0; i < count; i++) {
         nk_encode_t e = nk_scheme_encode(scheme, codes[i], buf + len, sizeof(buf) - len);
         if (e.status != NK_ENCODE_OK) {
-          // The charset maps only to the characters of the scheme; keep the character as it is.
           same = true;
           break;
         }
@@ -1383,22 +1298,13 @@ static nk_case_map_t case_map_any(
   }
   const ink_charset_t* cs = charset_of(enc, m);
   const ink_case_map_table_t* table = case_map_table_of(enc, cs);
-  // A mapped charset (the consistent charset of a non-Unicode encoding) maps
-  // the case through Unicode: the codes to Unicode, the case mapping of the
-  // Unicode charset, and back. A character whose mapping has a character
-  // without a code in the charset stays as it is. A code without a Unicode
-  // character stays as it is too, which is right because no such code has
-  // case, in either mode (the user-defined and the unassigned codes, and the
-  // properties given directly are of no case): a code with case in the compat
-  // charset has a Unicode character here. The generator of the consistent
-  // charsets and the tests in C check it.
+  // A code without a Unicode character has no case in either mode, so it stays
+  // as it is.
   const ink_charset_t* mapped = NULL;
   if (cs->kind == INK_CHARSET_KIND_MAPPED) {
     mapped = cs;
     cs = &ink_charset_unicode;
   }
-  // A limited Unicode charset maps the case as a mapped charset whose codes up
-  // to the limit are the Unicode characters.
   const ink_charset_t* limited = cs->kind == INK_CHARSET_KIND_UNICODE && INK_CHARSET_UNICODE_IS_LIMITED(cs) ? cs : NULL;
   uint32_t limit = limited != NULL ? limited->max_code : UINT32_MAX;
 
@@ -1414,8 +1320,6 @@ static nk_case_map_t case_map_any(
   }
 
   bool unicode = cs->kind == INK_CHARSET_KIND_UNICODE;
-  // The contexts matter only for the Unicode charset, and not for the case
-  // folding. Keep only the bits of the state that the mapping uses.
   uint32_t tracked = 0;
   if (unicode && op != NK_CASE_MAP_FOLD && locale != NK_CASE_MAP_LOCALE_ASCII) {
     if (op != NK_CASE_MAP_UPCASE) {
@@ -1429,8 +1333,6 @@ static nk_case_map_t case_map_any(
     }
   }
   bool contexts = unicode && op != NK_CASE_MAP_FOLD && locale != NK_CASE_MAP_LOCALE_ASCII;
-  // ASCII characters map without the charset, unless the Unicode charset has
-  // the rules of a language for them.
   bool ascii_fast = (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 &&
                     (mapped == NULL || mapped->ascii_identity) && limit >= 0x7F &&
                     (!unicode || locale == NK_CASE_MAP_LOCALE_NONE || locale == NK_CASE_MAP_LOCALE_ASCII);
@@ -1439,7 +1341,6 @@ static nk_case_map_t case_map_any(
                           enc->scheme == NK_SCHEME_UTF_32LE || enc->scheme == NK_SCHEME_UTF_32BE) &&
                          (locale == NK_CASE_MAP_LOCALE_NONE || locale == NK_CASE_MAP_LOCALE_ASCII);
   bool big_endian = enc->scheme == NK_SCHEME_UTF_16BE || enc->scheme == NK_SCHEME_UTF_32BE;
-  // A table charset maps no code above its last entry.
   uint32_t last_code = !unicode && table != NULL && table->count > 0 ? table->entries[table->count - 1].code : 0;
 
   case_map_params_t params = {
@@ -1487,9 +1388,8 @@ nk_case_map_t nk_encoding_case_map(
   size_t cap
 ) {
   nk_case_map_t result = case_map_any(enc, m, op, locale, state, src, n, dst, cap);
-  // The mapping stops without an error only when the next character does not
-  // fit in `dst`; when not even the first one fits, the caller must know that
-  // a larger buffer is needed.
+  // When not even the first character fits, the caller must know that a
+  // larger buffer is needed.
   if (result.error == NK_SUCCESS && result.read == 0 && n > 0) {
     result.no_room = true;
   }
@@ -1499,11 +1399,8 @@ nk_case_map_t nk_encoding_case_map(
 size_t nk_encoding_case_map_bound(const nk_encoding_t* enc, nk_case_map_op_t op, size_t n) {
   (void)op;
   // A character of k bytes maps to at most NK_MAX_CASE_MAP_LEN characters of at
-  // most k bytes each in the implemented schemes, except that an ASCII
-  // character may map to a 2-byte one in UTF-8 (`i` to `İ` with :turkic).
-  // A mapped charset maps through Unicode, to at most NK_MAX_CASE_MAP_LEN
-  // characters of the charset, each of up to the longest character of the
-  // scheme (in GB18030, the 1-byte `i` maps to the 4-byte `İ` with :turkic).
+  // most k bytes each, except that an ASCII character may map to a 2-byte one
+  // in UTF-8. A mapped charset maps to characters of any length of the scheme.
   if (enc->consistent_charset->kind == INK_CHARSET_KIND_MAPPED) {
     return n * NK_MAX_CASE_MAP_LEN * nk_scheme_info(enc->scheme)->max_len;
   }
@@ -1525,7 +1422,7 @@ typedef struct {
   nk_case_fold_t case_fold;
   uint32_t* out;
   size_t cap;
-  /** The number of the elements of the classes so far (also those beyond `cap`). */
+  /** Also the elements beyond `cap`. */
   size_t size;
 } fold_classes_t;
 
@@ -1538,15 +1435,12 @@ static void fold_classes_put(fold_classes_t* c, uint32_t value) {
 
 static nk_error_t fold_class_visit(uint32_t code, const uint32_t* folded, size_t folded_len, void* user_data) {
   fold_classes_t* c = (fold_classes_t*)user_data;
-  // The codes of a class are items of `nk_encoding_unfold`, which
-  // NK_MAX_UNFOLD_ITEMS bounds for every charset.
   nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
   size_t total = nk_encoding_unfold_exact(c->enc, c->mode, c->case_fold, folded, folded_len, items);
 
   uint32_t codes[NK_MAX_UNFOLD_ITEMS];
   size_t count = 0;
   for (size_t i = 0; i < total; i++) {
-    // Insertion sort (the classes are small).
     size_t j = count++;
     while (j > 0 && codes[j - 1] > items[i].code) {
       codes[j] = codes[j - 1];
@@ -1555,7 +1449,7 @@ static nk_error_t fold_class_visit(uint32_t code, const uint32_t* folded, size_t
     codes[j] = items[i].code;
   }
 
-  // Write each class once: at its smallest code.
+  // Write each class once, at its smallest code.
   if (count == 0 || codes[0] != code) {
     return NK_SUCCESS;
   }
@@ -1585,7 +1479,6 @@ size_t nk_encoding_fold_classes(
   return c.size;
 }
 
-// Moves `codes[root]` down the max-heap `codes[0..n)` to its place.
 static void sift_down(uint32_t* codes, size_t root, size_t n) {
   uint32_t value = codes[root];
   for (;;) {
@@ -1605,7 +1498,7 @@ static void sift_down(uint32_t* codes, size_t root, size_t n) {
   codes[root] = value;
 }
 
-// Sorts `codes[0..n)` (heapsort: without recursion and allocation).
+// Heapsort, without recursion and allocation.
 static void sort_codes(uint32_t* codes, size_t n) {
   for (size_t root = n / 2; root-- > 0;) {
     sift_down(codes, root, n);
@@ -1618,11 +1511,7 @@ static void sort_codes(uint32_t* codes, size_t n) {
   }
 }
 
-// Finds the classes of case folding in `cache`, building them on the first
-// call (`case_fold` is valid). They depend only on the charset and the case
-// folding: the case folding of a charset does not depend on the scheme, and
-// the ASCII locale uses the charset of ASCII whatever the encoding. On a
-// failure, the cache is left as it was.
+// On a failure, the cache is left as it was.
 static nk_error_t fold_classes_cache_entry(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
@@ -1700,9 +1589,8 @@ static nk_error_t fold_classes_cache_entry(
   return NK_SUCCESS;
 }
 
-// The classes given for no class. At file scope: a static variable of
-// `nk_encoding_fold_classes_cached` would have a symbol named as the data of
-// an encoding (`nk_encoding_*`).
+// At file scope: a static variable of `nk_encoding_fold_classes_cached` would
+// have a symbol named as the data of an encoding.
 static const uint32_t no_fold_classes[1] = {0};
 
 nk_error_t nk_encoding_fold_classes_cached(

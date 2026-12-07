@@ -5,18 +5,12 @@ require_relative 'ir'
 require_relative 'types'
 
 module Kikyo
-  # The functions of the arrays of the calls of the C API for `CHeader`: the
-  # pointers to the bytes of a String from an index, the arrays of a capacity
-  # into which a function writes, the copies of the arrays of C, the arrays
-  # that read the elements of C in place (of `nk_ranges_t` too), and the
-  # arrays of `nk_strings_t`.
+  # The functions of the arrays of the calls of the C API.
   module CApiArrays
     include CCode
 
     private
 
-    # The types of the values of the C API in the function that are not of
-    # its locals (the arrays of a call, made into a temporary variable).
     def c_api_types(function)
       found = []
       IR.walk(function.body) do |ir|
@@ -28,8 +22,6 @@ module Kikyo
       found
     end
 
-    # The functions of the array `type` that the calls of the C API use
-    # (`used`, their names).
     def c_api_array_functions(out, type, used)
       array_at(out, type) if used.include?(:at)
       array_new_capacity(out, type) if used.include?(:new_capacity)
@@ -38,9 +30,6 @@ module Kikyo
       array_of_strings(out, type) if used.include?(:of_strings)
     end
 
-    # The functions of the arrays that a call of the C API uses (of the
-    # pointers to the bytes of a String from an index, and of its outputs),
-    # or a fixed array of a struct.
     def c_api_functions(ir, used)
       return used[ir.type] << :from if ir.is_a?(IR::CArrayField)
 
@@ -61,13 +50,10 @@ module Kikyo
       end
     end
 
-    # The pointer to the item `index` of an array, at most its length (where
-    # the bytes given to a function of the C API begin or end).
     def array_at(out, type)
       elem = Types.c_value(type.elem)
       out.line
-      out.doc(['The pointer to the item `index` of `array` (at most its length): its items, which are `NULL` in an empty',
-               'array, plus `index`.'])
+      out.doc(['The pointer to the item `index` of `array`, where `index` is at most its length; `NULL` in an empty array.'])
       out.line("static inline const #{elem}* #{array_fn(type, :at)}(const #{type.c}* array, size_t index) {")
       out.indented do
         out.line('INK_ASSERT(index <= array->len);')
@@ -76,12 +62,10 @@ module Kikyo
       out.line('}')
     end
 
-    # An empty array with room for `cap` items, for an output of a function
-    # of the C API with a capacity.
     def array_new_capacity(out, type)
       elem = Types.c_value(type.elem)
       out.line
-      out.doc(['Makes an empty array with room for `cap` items (none for 0), into which a function of the C API writes.'])
+      out.doc(['Makes an empty array with room for `cap` items, into which a function of the C API writes.'])
       params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text('size_t cap'), text("#{type.c}** out_array")]
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :new_capacity), params), ' {')
       out.indented do
@@ -100,7 +84,6 @@ module Kikyo
       out.line('}')
     end
 
-    # A new array of copies of the items of an array of C.
     def array_from(out, type)
       elem = Types.c_value(type.elem)
       out.line
@@ -125,13 +108,10 @@ module Kikyo
       out.line('}')
     end
 
-    # An array of the items of an array of C, read in place: the items stay
-    # those of C, which the translated methods do not write.
     def array_view(out, type)
       elem = Types.c_value(type.elem)
       out.line
-      out.doc(['Makes a new array of the `len` items at `items`, not copied: its items are those of C, which are not',
-               'written.'])
+      out.doc(['Makes an array that shares the `len` items at `items`, which are not written.'])
       params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text("const #{elem}* items"), text('size_t len'), text("#{type.c}** out_array")]
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :view), params), ' {')
       out.indented do
@@ -145,7 +125,6 @@ module Kikyo
       out.line('}')
     end
 
-    # The strings of `nk_strings_t` as an array of arrays of codes.
     def array_of_strings(out, type)
       codes = type.elem
       out.line

@@ -4,7 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A quantifier ([`nk_quantifier_node_t`](../../../c/naraku/syntax.md#nk_quantifier_node_t); e.g., `a*`, `a+`, `a?`, `a{2,3}`).
+A quantifier ([`nk_quantifier_node_t`](../../../c/naraku/syntax.md#nk_quantifier_node_t)).
 
 ## Instance methods
 
@@ -14,7 +14,7 @@ A quantifier ([`nk_quantifier_node_t`](../../../c/naraku/syntax.md#nk_quantifier
 child
 ```
 
-What is repeated, a [`Naraku::Node`](../Node.md).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -24,7 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 has_max?
 ```
 
-Whether the number of the repetitions has an upper bound.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -34,7 +34,7 @@ A member, defined in `lib/naraku/node.rb`.
 max
 ```
 
-The most number of the repetitions (`nil` without an upper bound).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -44,7 +44,7 @@ A member, defined in `lib/naraku/node.rb`.
 min
 ```
 
-The least number of the repetitions.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -54,8 +54,7 @@ A member, defined in `lib/naraku/node.rb`.
 quantifier_type
 ```
 
-The type ([`nk_quantifier_type_t`](../../../c/naraku/syntax.md#nk_quantifier_type_t)): `:greedy` (`a*`), `:reluctant`
-(`a*?`) or `:possessive` (`a*+`).
+A Symbol of [`nk_quantifier_type_t`](../../../c/naraku/syntax.md#nk_quantifier_type_t).
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -65,7 +64,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_length
 ```
 
-The length of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -75,7 +74,16 @@ A member, defined in `lib/naraku/node.rb`.
 span_offset
 ```
 
-The offset of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
+
+## Without a description
+
+- `#child`
+- `#has_max?`
+- `#max`
+- `#min`
+- `#span_length`
+- `#span_offset`
 

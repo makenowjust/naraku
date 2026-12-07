@@ -71,10 +71,8 @@ static const uint32_t UNICODE_OLDER_VERSIONS[] = {
   0x110000,  // 17.0.0
 };
 
-// The codes uppercase or titlecase in Unicode 18.0.0 or in an older
-// version but not in all of them, sorted: bit i of `older_members` is
-// whether they are in UNICODE_OLDER_VERSIONS[i] (in the latest version,
-// they are as the tables of the latest version say).
+// The codes uppercase or titlecase in some of the versions only, sorted: bit i
+// of `older_members` is whether they are in UNICODE_OLDER_VERSIONS[i].
 struct unicode_upper_or_title_diff {
   uint32_t from;
   uint32_t to;

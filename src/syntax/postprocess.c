@@ -44,8 +44,8 @@ static nk_error_t set_capture_num_impl(nk_node_t* node, uint32_t* next_capture_n
         return set_capture_num_impl(capture->child, next_capture_num);
       }
 
-      // An unnamed group does not capture in a pattern with named groups: the
-      // node becomes a group in place, whose struct fits in a capture's.
+      // An unnamed group does not capture in a pattern with named groups. A
+      // group's struct fits in a capture's.
       nk_node_t* child = capture->child;
       nk_group_node_t* group = (nk_group_node_t*)node;
       group->base.type = NK_NODE_TYPE_GROUP;
@@ -139,7 +139,7 @@ static nk_error_t collect_named_capture_entries_impl(nk_parser_t* parser, nk_nod
         return err;
       }
       nk_capture_entry_t* entry = &parser->capture_entries[entry_index];
-      if (entry->capture_nums_len == 0) {  // the first group of the name
+      if (entry->capture_nums_len == 0) {
         entry->name_offset = capture->name_offset;
         entry->name_length = capture->name_length;
       }
@@ -283,9 +283,8 @@ static void clear_resolved_refs_impl(nk_node_t* node) {
   }
 }
 
-// The references (back-references, conditions, and calls) are resolved by
-// the same rules, with the same errors: in a pattern with named groups, only
-// by names; without them, only by numbers (a name refers to no group).
+// In a pattern with named groups, the references are resolved only by names;
+// without them, only by numbers.
 
 static nk_error_t resolve_back_ref(nk_parser_t* parser, nk_node_t* node) {
   nk_back_ref_node_t* back_ref = (nk_back_ref_node_t*)node;
@@ -330,8 +329,6 @@ static nk_error_t resolve_conditional(nk_parser_t* parser, nk_node_t* node) {
       set_error_span_from_node(parser, node);
       return NK_ERR_UNDEFINED_GROUP;
     }
-    // All the groups of the name are the candidates, also the ones defined
-    // after the reference, as `MatchData` resolves the name.
     conditional->resolved_capture_name_map_entry_index = entry_index;
     conditional->resolved_capture_num_count = parser->capture_entries[entry_index].capture_nums_len;
     return NK_SUCCESS;

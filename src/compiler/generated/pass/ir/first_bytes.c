@@ -85,7 +85,6 @@ nk_error_t ink_first_bytes_init(
   if (err != NK_SUCCESS) {
     return err;
   }
-  // The set after the end of each positive lookaround.
   err = ink_first_bytes_byte_set_array_new_filled(
     compiler,
     arena,
@@ -170,10 +169,6 @@ bool ink_first_bytes_backward(ink_ir_t* ir, size_t block) {
   return false;
 }
 
-/**
- * The blocks in turn from the last (most go to the blocks after them),
- * until no set grows.
- */
 static nk_error_t ink_first_bytes_solve(ink_compiler_t* compiler, nk_arena_t* arena, ink_first_bytes_t* self) {
   nk_error_t err;
   for (;;) {
@@ -262,9 +257,6 @@ static ink_first_bytes_byte_set_t ink_first_bytes_after_term(ink_first_bytes_t* 
   }
 }
 
-/**
- * The union of the sets of the entries of the blocks.
- */
 static ink_first_bytes_byte_set_t ink_first_bytes_entries_of(ink_first_bytes_t* self, ink_usize_array_t* blocks) {
   ink_first_bytes_byte_set_t value = (ink_first_bytes_byte_set_t){{0}};
   for (size_t i = 0; i < blocks->len; i++) {
@@ -408,10 +400,6 @@ ink_first_bytes_end_look(ink_first_bytes_t* self, size_t look, ink_first_bytes_b
   return INK_FIRST_BYTES_ANYTHING;
 }
 
-/**
- * The bytes (and the end) whose entries of a table of PEEK have the bit
- * 0.
- */
 static ink_first_bytes_byte_set_t ink_first_bytes_table_bits(ink_u8_array_t* table) {
   ink_first_bytes_byte_set_t bits = (ink_first_bytes_byte_set_t){{0}};
   for (size_t i = 0, count = table->len; i < count; i++) {
@@ -422,11 +410,6 @@ static ink_first_bytes_byte_set_t ink_first_bytes_table_bits(ink_u8_array_t* tab
   return bits;
 }
 
-/**
- * The first bytes of the characters that the string after the case
- * folding `fold_str` by the case folding `fold` (of the IR) may begin
- * with: those whose case foldings are a part of it from its beginning.
- */
 static nk_error_t ink_first_bytes_fold_first_bytes(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -494,9 +477,7 @@ static nk_error_t ink_first_bytes_fold_first_bytes(
 }
 
 /**
- * The first bytes of the characters of the set of the code ranges
- * `ranges`. An invalid byte sequence is read as the code 0. Nothing is
- * known of the bytes of the encodings incompatible with ASCII.
+ * An invalid byte sequence is read as the code 0.
  */
 static ink_first_bytes_byte_set_t ink_first_bytes_first_bytes(ink_first_bytes_t* self, ink_range_array_t* ranges) {
   bool utf_8 = self->enc->scheme == NK_SCHEME_UTF_8;
@@ -520,9 +501,6 @@ static ink_first_bytes_byte_set_t ink_first_bytes_first_bytes(ink_first_bytes_t*
   return invalid ? ink_first_bytes_byte_set_or(bytes, ink_first_bytes_byte_range(0x80, 0xFF)) : bytes;
 }
 
-/**
- * Whether the encoding is compatible with ASCII.
- */
 static bool ink_first_bytes_ascii_compatible(ink_first_bytes_t* self) {
   return (nk_scheme_info(self->enc->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
 }
@@ -543,11 +521,6 @@ static ink_first_bytes_byte_set_t ink_first_bytes_utf_8_first_bytes(ink_range_ar
   return bits;
 }
 
-/**
- * The first bytes in UTF-8 of the codes from `first` to `last` whose
- * sequences are of the length of those from `lo` to `hi`: `lead` with
- * the bits of the code from `shift` up.
- */
 static ink_first_bytes_byte_set_t
 ink_first_bytes_lead_bytes(uint32_t first, uint32_t last, uint32_t lo, uint32_t hi, uint32_t lead, uint32_t shift) {
   uint32_t a = ink_max_u32(first, lo);
@@ -564,8 +537,7 @@ ink_first_bytes_lead_bytes(uint32_t first, uint32_t last, uint32_t lo, uint32_t 
 }
 
 /**
- * In an encoding compatible with ASCII, a byte of ASCII is its
- * character; any other character begins with a byte out of it.
+ * Any character out of ASCII begins with a byte out of it.
  */
 static ink_first_bytes_byte_set_t ink_first_bytes_ascii_first_bytes(ink_range_array_t* ranges) {
   ink_first_bytes_byte_set_t bits = (ink_first_bytes_byte_set_t){{0}};
@@ -592,10 +564,6 @@ static ink_first_bytes_byte_set_t ink_first_bytes_ascii_first_bytes(ink_range_ar
   return value;
 }
 
-/**
- * The bytes from `first` to `last`: those up to `last` but those below
- * `first`.
- */
 static ink_first_bytes_byte_set_t ink_first_bytes_byte_range(uint32_t first, uint32_t last) {
   INK_ASSERT(255 - (int64_t)last >= 0);
   INK_ASSERT(256 - (int64_t)first >= 0);

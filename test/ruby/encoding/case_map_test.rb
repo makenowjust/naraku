@@ -3,44 +3,32 @@
 require_relative '../test_helper'
 require_relative '../../../tools/lib/compat_rules'
 
-# Tests of the case mapping of the compat charsets against the fixed tables
-# made by their specification (`tools/lib/compat_rules.rb`; not compared with
-# Ruby's behavior). The expected values written by hand are in
-# test/cases/case_map.txt, and the invariants in test/c/case_map_invariants.c
-# and test/c/charset_invariants.c (`rake test:c`).
 class CaseMapTest < Minitest::Test
   ISO_8859_1 = Naraku::Encoding::ISO_8859_1
   SHIFT_JIS = Naraku::Encoding::SHIFT_JIS
   US_ASCII = Naraku::Encoding::US_ASCII
 
-  # The compat charsets and an encoding of each (add yours in the section of your family).
   COMPAT = {
     'ascii' => US_ASCII,
     'iso_8859_1' => ISO_8859_1,
-    # ---- Japanese
     'shift_jis' => SHIFT_JIS,
     'euc_jp' => Naraku::Encoding::EUC_JP,
     'windows_31j' => Naraku::Encoding::WINDOWS_31J,
-    # ---- Korean
     'euc_kr' => Naraku::Encoding::EUC_KR,
     'cp949' => Naraku::Encoding::CP949,
 
-    # ---- Simplified Chinese
     'gb2312' => Naraku::Encoding::GB2312,
     'gb12345' => Naraku::Encoding::GB12345,
     'gbk' => Naraku::Encoding::GBK,
     'gb18030' => Naraku::Encoding::GB18030,
 
-    # ---- Traditional Chinese
     'big5' => Naraku::Encoding::BIG5,
     'big5_hkscs' => Naraku::Encoding::BIG5_HKSCS,
     'big5_uao' => Naraku::Encoding::BIG5_UAO,
     'euc_tw' => Naraku::Encoding::EUC_TW,
 
-    # ---- Special
     'emacs_mule' => Naraku::Encoding::EMACS_MULE,
 
-    # ---- Single-byte
     'iso_8859_2' => Naraku::Encoding::ISO_8859_2,
     'iso_8859_3' => Naraku::Encoding::ISO_8859_3,
     'iso_8859_4' => Naraku::Encoding::ISO_8859_4,
@@ -69,16 +57,12 @@ class CaseMapTest < Minitest::Test
 
   }.freeze
 
-  # A capacity that a String cannot have (also a negative one) is refused.
   def test_case_map_capacity
     result = US_ASCII.case_map(:upcase, 'abc', cap: 3)
     assert_equal Naraku::Encoding::CaseMapResult.new(read: 3, bytes: 'ABC'.b, modified?: true, no_room?: false, state: result.state), result
     assert_raises(ArgumentError) { US_ASCII.case_map(:upcase, 'abc', cap: -1) }
   end
 
-  # When the output is full, the rest is mapped by the next call, with the
-  # state of the result; without room for the first character, nothing is
-  # read (`no_room?`).
   def test_case_map_continues
     utf8 = Naraku::Encoding::UTF_8
     first = utf8.case_map(:capitalize, 'abc', cap: 2)
@@ -89,7 +73,6 @@ class CaseMapTest < Minitest::Test
     assert_pattern { utf8.case_map(:upcase, "\u00DF", cap: 1) => Naraku::Encoding::CaseMapResult[read: 0, bytes: '', no_room?: true] }
   end
 
-  # An error of the function is raised, with its code.
   def test_case_map_errors
     error = assert_raises(Naraku::Error) { Naraku::Encoding::UTF_8.case_map(:upcase, "a\xFFb".b) }
     assert_equal Naraku::ErrorCode::INVALID_BYTE_SEQUENCE, error.code
@@ -99,12 +82,10 @@ class CaseMapTest < Minitest::Test
     assert_raises(ArgumentError) { US_ASCII.case_map(:upcase, 'a', mode: :unicode) }
     assert_raises(ArgumentError) { US_ASCII.case_map(:upcase, 'a', locale: :french) }
     assert_raises(ArgumentError) { US_ASCII.case_map_code(:upcase, 0x61, locale: :french) }
-    # A locale is not a positional argument.
     assert_raises(ArgumentError) { US_ASCII.case_map(:upcase, 'a', :ascii) }
     assert_raises(ArgumentError) { US_ASCII.case_map_code(:upcase, 0x61, :ascii) }
   end
 
-  # The locale is `locale:`, `:none` by default.
   def test_case_map_locale
     utf8 = Naraku::Encoding::UTF_8
     assert_equal 'I'.b, utf8.case_map(:upcase, 'i').bytes

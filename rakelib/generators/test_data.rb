@@ -5,9 +5,8 @@ require 'digest'
 require_relative '../generated_files'
 
 module Generators
-  # The generators of the case files of the tests in C (test/cases) from the
-  # test data and the data files of the UCD themselves (not from the catalogs
-  # of the generators of the tables).
+  # From the data files of the UCD themselves, not from the catalogs of the
+  # generators of the tables.
   module TestData
     NOTICE = GeneratedFiles.notice(__FILE__)
 
@@ -15,28 +14,11 @@ module Generators
 
     def ucd_path(version, file) = File.join(GeneratedFiles::ROOT, 'data', 'unicode', version, 'ucd', file)
 
-    # -------------------------------------------------------------------------
-    # The normalization forms
-    # -------------------------------------------------------------------------
-    #
-    # NormalizationTest.txt of the UCD (the conformance test of the Unicode
-    # normalization forms) as case files of the tests in C:
-    #
-    # - Each line of the test data is a claim that the invariants of the
-    #   conformance hold on its columns (the NFC, NFD, NFKC and NFKD of each column,
-    #   and the check of whether it is normalized), in every encoding of Unicode
-    #   codes and in GB18030 (in both modes; the UTF-8 of the Japanese mobile
-    #   carriers too, whose consistent charsets read their emoji as the characters).
-    # - `normalization_unchanged`: the code points not in the part 1 of the test
-    #   data are their own normalizations in every form (the second invariant of the
-    #   conformance, for the assigned characters; checked for every code point), as
-    #   ranges. Not in the UTF-8 of the Japanese mobile carriers, whose emoji are
-    #   other characters in the consistent mode. (A file of its own, so that the two run in parallel.)
-
-    # test/cases/normalization_test.txt
+    # `normalization_unchanged` is a file of its own, so that the two run in
+    # parallel. It leaves out the UTF-8 of the Japanese mobile carriers, whose
+    # emoji are other characters in the consistent mode.
     def normalization_test(out, version) = normalization(out, version, unchanged: false)
 
-    # test/cases/normalization_test_unchanged.txt
     def normalization_unchanged(out, version) = normalization(out, version, unchanged: true)
 
     def normalization(out, version, unchanged:)
@@ -93,10 +75,6 @@ module Generators
       warn "#{count} lines of the test data, #{ranges.size} ranges out of the part 1"
     end
 
-    # -------------------------------------------------------------------------
-    # The names of the characters
-    # -------------------------------------------------------------------------
-
     def each_ucd_line(version, file)
       File.foreach(ucd_path(version, file)) do |line|
         line = line.sub(/#.*/, '').strip
@@ -106,16 +84,6 @@ module Generators
 
     def hex(code) = format('%04X', code)
 
-    # The names of the characters of the UCD as a case file of the tests in C
-    # (test/cases/char_names_ucd.txt; the lookup of
-    # `nk_encoding_char_name_lookup`):
-    #
-    # - Every name of extracted/DerivedName.txt that is listed (the names of
-    #   UnicodeData.txt and the names of the Hangul syllables), and the first,
-    #   the middle and the last code of each range of its patterns (the names
-    #   of a prefix and the code).
-    # - Every alias of NameAliases.txt.
-    # - Every named sequence of NamedSequences.txt.
     def char_names(out, version)
       files = %w[extracted/DerivedName.txt NameAliases.txt NamedSequences.txt]
       out.puts "# #{NOTICE}"
@@ -164,15 +132,6 @@ module Generators
       warn "#{count} names"
     end
 
-    # -------------------------------------------------------------------------
-    # The boundaries of the grapheme clusters
-    # -------------------------------------------------------------------------
-
-    # GraphemeBreakTest.txt of the UCD (the test data of the boundaries of the
-    # extended grapheme clusters) as a case file of the tests in C
-    # (test/cases/grapheme_break_test.txt): each line of the test data is a
-    # claim of the boundaries of its code points, in every encoding of Unicode
-    # codes and in both modes.
     def grapheme_breaks(out, version)
       path = ucd_path(version, 'auxiliary/GraphemeBreakTest.txt')
       header = File.foreach(path).first.strip.delete_prefix('# ')

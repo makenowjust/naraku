@@ -1,34 +1,3 @@
-/**
- * Invariants of the grapheme clusters (`nk_encoding_grapheme_next` and the
- * questions with a cache), for every encoding in both modes:
- *
- * - Agreement: the boundaries of the scan forward from the start with the
- *   state (the reference) are the answers of `nk_encoding_grapheme_is_boundary`,
- *   `nk_encoding_grapheme_next_boundary` and
- *   `nk_encoding_grapheme_prev_boundary` at every position: without a cache
- *   (each question goes back on its own), with a cache asked in order, with a
- *   cache whose first question is at a position in the middle and then asked
- *   in a random order, and with caches of small storage (one word, none).
- *   The scan from a boundary in the middle with the state there continues
- *   with the same boundaries, and `nk_encoding_grapheme_next_inline` and
- *   `nk_encoding_grapheme_next_simple` (when it decides) give the same
- *   cluster and state there. `nk_encoding_grapheme_count` is the number of
- *   the clusters.
- * - Form: the start and the end are boundaries, every boundary is the head of
- *   a unit of the scheme (`nk_scheme_next` from the start), and an invalid
- *   unit has a boundary before and after it.
- * - The characters: the boundaries of a text are the boundaries of the
- *   characters of Unicode of its units (read in UTF-32, where a unit without
- *   a character is U+0000, a control) at the heads of the units: CR LF or one
- *   unit in the compat mode of an encoding that is not of Unicode codes, the
- *   mapping to Unicode in the consistent mode.
- *
- * The texts are random: units of the scheme from the classes that the rules
- * look at (regional indicators, ZWJ, emoji, Extend, InCB consonants and
- * linkers, Hangul, CR and LF), with long runs of regional indicators and of
- * emoji joined by ZWJ, other valid codes, and invalid bytes.
- */
-
 #include "test_support.h"
 
 #include <naraku/internal/charset.h>
@@ -53,12 +22,7 @@ static char disagreement[256];
     return disagreement;                                       \
   } while (0)
 
-/**
- * Checks that the functions of the grapheme clusters agree on `p[0..n)` (see
- * the comment of the file). Returns NULL, or a description of the first
- * disagreement (valid until the next call). `seed` chooses the positions of
- * the caches started in the middle and the order of their questions.
- */
+// `seed` chooses the order of the questions to the caches.
 const char*
 test_grapheme_disagreement(const nk_encoding_t* enc, nk_charset_mode_t m, const uint8_t* p, size_t n, uint64_t seed) {
   bool* boundary = test_xcalloc(n + 1, sizeof(bool));
@@ -66,7 +30,6 @@ test_grapheme_disagreement(const nk_encoding_t* enc, nk_charset_mode_t m, const 
   uint64_t* storage = test_xmalloc(words * sizeof(uint64_t));
   nk_grapheme_state_t* states = NULL;
 
-  // The reference: the scan from the start.
   nk_grapheme_state_t state = NK_GRAPHEME_STATE_INIT;
   boundary[0] = true;
   for (size_t i = 0; i < n;) {
@@ -77,7 +40,7 @@ test_grapheme_disagreement(const nk_encoding_t* enc, nk_charset_mode_t m, const 
     i += len;
     boundary[i] = true;
   }
-  // (`p` may be NULL for the empty text, to which no offset is added.)
+  // `p` may be NULL for the empty text.
   if (nk_encoding_grapheme_next(enc, m, &state, n == 0 ? p : p + n, 0) != 0) {
     DISAGREE("next at the end is not 0");
   }
@@ -89,7 +52,6 @@ test_grapheme_disagreement(const nk_encoding_t* enc, nk_charset_mode_t m, const 
     DISAGREE("count gives %zu, not %zu", nk_encoding_grapheme_count(enc, m, p, n), clusters);
   }
 
-  // Form: the boundaries are heads of units; an invalid unit is alone.
   for (size_t i = 0, prev = 0; i < n;) {
     nk_char_t c = nk_scheme_next(enc->scheme, p + i, n - i);
     for (size_t k = i + 1; k < i + c.len; k++) {
@@ -105,7 +67,6 @@ test_grapheme_disagreement(const nk_encoding_t* enc, nk_charset_mode_t m, const 
     i += c.len;
   }
 
-  // The scan from each boundary with its state continues as from the start.
   states = test_xmalloc((n + 1) * sizeof(nk_grapheme_state_t));
   state = (nk_grapheme_state_t)NK_GRAPHEME_STATE_INIT;
   for (size_t i = 0; i < n;) {
@@ -126,7 +87,6 @@ test_grapheme_disagreement(const nk_encoding_t* enc, nk_charset_mode_t m, const 
       free(states);
       DISAGREE("next from the boundary %zu with its state gives %zu, not %zu", i, len, next - i);
     }
-    // The inline functions agree with it, also on the state after the cluster.
     nk_grapheme_state_t t = states[i];
     size_t inline_len = nk_encoding_grapheme_next_inline(enc, m, &t, p + i, n - i);
     nk_grapheme_state_t u = states[i];
@@ -144,7 +104,6 @@ test_grapheme_disagreement(const nk_encoding_t* enc, nk_charset_mode_t m, const 
   }
   free(states);
 
-  // The expected answers of next_boundary and prev_boundary.
   size_t* next_of = test_xmalloc((n + 1) * sizeof(size_t));
   size_t* prev_of = test_xmalloc((n + 1) * sizeof(size_t));
   next_of[n] = n;
@@ -181,12 +140,10 @@ test_grapheme_disagreement(const nk_encoding_t* enc, nk_charset_mode_t m, const 
     }                                                                              \
   } while (0)
 
-  // Without a cache.
   for (size_t i = 0; i <= n; i++) {
     EXPECT_ALL(NULL, i, "no cache");
   }
 
-  // With a cache asked in order, with enough storage, one word, and none.
   size_t caps[3] = {words, 1, 0};
   for (int k = 0; k < 3; k++) {
     nk_grapheme_cache_t cache;
@@ -202,7 +159,6 @@ test_grapheme_disagreement(const nk_encoding_t* enc, nk_charset_mode_t m, const 
     }
   }
 
-  // With a cache whose first question is in the middle, then asked in a random order.
   test_rng_t rng = test_rng_new(seed);
   for (int round = 0; round < 3; round++) {
     size_t cap = round == 2 ? 1 : words;
@@ -229,14 +185,13 @@ test_grapheme_disagreement(const nk_encoding_t* enc, nk_charset_mode_t m, const 
 //
 // ============================================================================
 
-// Code points of the classes that the rules look at.
 static const uint32_t INTERESTING_CHARS[] = {
   0x000D,   // CR
   0x000A,   // LF
   0x0001,   // Control
   0x0041,   // Other
   0x0020,   // Other
-  0x0308,   // Extend (InCB Extend)
+  0x0308,   // Extend
   0x200C,   // Extend
   0x200D,   // ZWJ
   0x1F1EF,  // Regional_Indicator
@@ -245,7 +200,7 @@ static const uint32_t INTERESTING_CHARS[] = {
   0x1F600,  // Extended_Pictographic
   0x2764,   // Extended_Pictographic
   0x00A9,   // Extended_Pictographic
-  0x1F3FB,  // Extend (an emoji modifier)
+  0x1F3FB,  // Extend
   0xFE0F,   // Extend
   0x0600,   // Prepend
   0x0903,   // SpacingMark
@@ -264,9 +219,6 @@ static const uint32_t INTERESTING_CHARS[] = {
 
 #define INTERESTING_COUNT (sizeof(INTERESTING_CHARS) / sizeof(INTERESTING_CHARS[0]))
 
-// The codes of an encoding for a pool of the random texts: the codes of the
-// interesting characters, the codes mapped to a sequence (consistent mode of a
-// mapped charset), and CR and LF.
 typedef struct {
   uint32_t codes[INTERESTING_COUNT + 64];
   size_t count;
@@ -297,8 +249,6 @@ static code_pool_t code_pool(const nk_encoding_t* enc, nk_charset_mode_t m) {
   if (cs->kind != INK_CHARSET_KIND_MAPPED) {
     return pool;
   }
-  // The codes of the interesting characters (found by the reverse mapping),
-  // and the codes mapped to a sequence.
   (void)m;
   for (size_t i = 0; i < INTERESTING_COUNT; i++) {
     uint32_t code = ink_charset_mapped_from_unicode_near(cs, INTERESTING_CHARS[i], INK_CHARSET_UNMAPPED);
@@ -318,7 +268,6 @@ static void append_code(test_buf_t* buf, nk_scheme_t s, uint32_t code) {
   test_buf_append(buf, bytes, len);
 }
 
-// A random text of about `units` units.
 static void
 random_text(test_buf_t* buf, test_rng_t* rng, const nk_encoding_t* enc, const code_pool_t* pool, size_t units) {
   nk_scheme_t s = enc->scheme;
@@ -329,7 +278,6 @@ random_text(test_buf_t* buf, test_rng_t* rng, const nk_encoding_t* enc, const co
     if (r < 55 && pool->count > 0) {
       append_code(buf, s, pool->codes[test_rng_below(rng, (uint32_t)pool->count)]);
     } else if (r < 62 && pool->count > 0) {
-      // A run of one code of the pool (e.g. regional indicators).
       uint32_t code = pool->codes[test_rng_below(rng, (uint32_t)pool->count)];
       for (uint32_t i = test_rng_range(rng, 2, 9); i > 0; i--) {
         append_code(buf, s, code);
@@ -343,7 +291,6 @@ random_text(test_buf_t* buf, test_rng_t* rng, const nk_encoding_t* enc, const co
   }
 }
 
-// A text of `count` codes joined: `a` and `b` alternately after `first`.
 static void pattern_text(test_buf_t* buf, nk_scheme_t s, uint32_t first, uint32_t a, uint32_t b, size_t count) {
   buf->len = 0;
   if (first != UINT32_MAX) {
@@ -366,8 +313,6 @@ check_text(const char* name, const nk_encoding_t* enc, nk_charset_mode_t m, cons
 //
 // ============================================================================
 
-// Writes the characters of Unicode of the unit at `p` (UTF-32LE) to `out`, as
-// the mode reads them, and returns their number.
 static size_t
 unit_chars(const nk_encoding_t* enc, nk_charset_mode_t m, const uint8_t* p, size_t n, size_t* len, uint32_t* out) {
   nk_char_t c = nk_scheme_next(enc->scheme, p, n);
@@ -378,8 +323,7 @@ unit_chars(const nk_encoding_t* enc, nk_charset_mode_t m, const uint8_t* p, size
   }
   bool unicode_codes = (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0;
   if (unicode_codes) {
-    // A surrogate (a valid code of WTF-8 and WTF-16) is of the class Other,
-    // as U+E000, which UTF-32 has.
+    // A surrogate is of the class Other, as U+E000.
     out[0] = c.code >= 0xD800 && c.code <= 0xDFFF ? 0xE000 : c.code;
     return 1;
   }
@@ -415,7 +359,7 @@ void test_check_grapheme_characters(
   size_t n
 ) {
   test_buf_t utf32 = {NULL, 0, 0};
-  size_t* unit_at = test_xmalloc((n + 1) * sizeof(size_t));  // the index of the first character of each unit head
+  size_t* unit_at = test_xmalloc((n + 1) * sizeof(size_t));  // the first character of each unit
   bool* head = test_xcalloc(n + 1, sizeof(bool));
   size_t chars = 0;
   for (size_t i = 0; i < n;) {
@@ -483,8 +427,6 @@ static void test_grapheme(const void* arg) {
       check_text(name, enc, m, &buf, test_rng_next(&rng));
       test_check_grapheme_characters(name, enc, m, buf.bytes, buf.len);
     }
-    // Long runs: regional indicators (odd and even, after another character),
-    // emoji joined by ZWJ, consonants joined by linkers, CR LF.
     struct {
       uint32_t first, a, b;
     } patterns[] = {
@@ -506,7 +448,6 @@ static void test_grapheme(const void* arg) {
         }
       }
     }
-    // The codes mapped to a sequence, in runs.
     const ink_charset_t* cs = enc->consistent_charset;
     if (cs->kind == INK_CHARSET_KIND_MAPPED) {
       for (size_t i = 0; i < cs->sequence_count; i++) {
@@ -521,8 +462,7 @@ static void test_grapheme(const void* arg) {
   test_buf_free(&buf);
 }
 
-// A long run of regional indicators with a cache: the questions in order go
-// back once, at the first question.
+// The questions in order with a cache go back once, at the first question.
 static void test_long_run(const void* arg) {
   (void)arg;
   size_t count = 100000;

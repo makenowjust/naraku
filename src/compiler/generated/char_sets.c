@@ -574,10 +574,6 @@ nk_error_t ink_char_sets_ignore_case(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * The codes of the property `prop`, of ASCII only with `ascii_only`, or
- * the others unless `positive`.
- */
 static nk_error_t ink_char_sets_of_prop(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -616,10 +612,6 @@ static nk_error_t ink_char_sets_of_prop(
   return NK_SUCCESS;
 }
 
-/**
- * The ranges of the property `prop` in the charset of `mode`: those of
- * the encoding, which are sorted and neither overlap nor touch.
- */
 static nk_error_t ink_char_sets_prop_ranges(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -641,9 +633,6 @@ static nk_error_t ink_char_sets_prop_ranges(
   return NK_SUCCESS;
 }
 
-/**
- * The property of a character type.
- */
 static uint32_t ink_char_sets_char_type_prop(nk_char_type_t char_type) {
   switch (char_type) {
     case NK_CHAR_TYPE_WORD:
@@ -658,9 +647,6 @@ static uint32_t ink_char_sets_char_type_prop(nk_char_type_t char_type) {
   }
 }
 
-/**
- * The property of a POSIX bracket.
- */
 static uint32_t ink_char_sets_posix_class_prop(nk_posix_char_class_t posix_class) {
   switch (posix_class) {
     case NK_POSIX_CHAR_CLASS_ALNUM:
@@ -695,10 +681,6 @@ static uint32_t ink_char_sets_posix_class_prop(nk_posix_char_class_t posix_class
   }
 }
 
-/**
- * The character of an end of a range (the expression `e` of `tree`): a
- * code, or a name of `\N{...}`.
- */
 static nk_error_t ink_char_sets_range_end(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -727,10 +709,6 @@ static nk_error_t ink_char_sets_range_end(
   );
 }
 
-/**
- * Whether the outermost set of the node `i` of `tree` is a complement,
- * and the expression of the set without it.
- */
 static nk_error_t ink_char_sets_outermost(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -764,9 +742,7 @@ static nk_error_t ink_char_sets_outermost(
 }
 
 /**
- * The characters of `written`, and those whose simple case folding is
- * that of one of them: across ASCII and the other characters, only by
- * one of `not_ascii_items` (the set without the items defined as ASCII).
+ * Across ASCII and the other characters, only by one of `not_ascii_items`.
  */
 static nk_error_t ink_char_sets_widen(
   ink_compiler_t* compiler,
@@ -799,9 +775,6 @@ static nk_error_t ink_char_sets_widen(
   }
   size_t i = 0;
   while (i < classes->len) {
-    // A class of the simple case folding: its members are its folded
-    // code (at `folded`, one code) and the codes that fold to it (after
-    // their number at `codes`).
     INK_ASSERT(i <= SIZE_MAX - 1);
     size_t folded = i + 1;
     INK_ASSERT(folded <= SIZE_MAX - 1);
@@ -809,8 +782,6 @@ static nk_error_t ink_char_sets_widen(
     size_t size = (size_t)(1 + (int64_t)classes->items[codes]);
     INK_ASSERT(codes <= SIZE_MAX - size);
     i = codes + size;
-    // The members of the class in the set: how many, whether one of
-    // them is of `not_ascii_items`, and whether one of them is ASCII.
     size_t members = 0;
     bool by_items = false;
     bool ascii_member = false;
@@ -841,7 +812,6 @@ static nk_error_t ink_char_sets_widen(
     if (members == 0 || members == size) {
       continue;
     }
-    // The codes of the class out of the set.
     k = 0;
     while (k < size) {
       size_t value_2;
@@ -868,9 +838,6 @@ static nk_error_t ink_char_sets_widen(
   return ink_compiler_leave(scratch, scratch_mark, ink_code_ranges_union(compiler, arena, written, added, out_result));
 }
 
-/**
- * The case foldings of two codes or more of the characters of `written`.
- */
 static nk_error_t ink_char_sets_sequences(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -934,10 +901,6 @@ static int ink_char_sets_by_length_block(const void* left, const void* right, vo
   return (key_left_2 > key_right_2) - (key_left_2 < key_right_2);
 }
 
-/**
- * The sequences (arrays of codes) without the repeated ones, the shorter
- * first, and in their order for the same length.
- */
 static nk_error_t ink_char_sets_by_length(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -984,11 +947,6 @@ static nk_error_t ink_char_sets_by_length(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * The strings of a class without `(*class_sets)` (the node `i` of `tree`)
- * that the set operations leave, as arrays of codes, in the order they
- * are written.
- */
 static nk_error_t ink_char_sets_written_strings(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1024,11 +982,7 @@ static nk_error_t ink_char_sets_written_strings(
 }
 
 /**
- * The strings of the expression `e` of `tree` (of a class under
- * `(*string_escapes)`), after the set operations: a string item, or a
- * named character sequence. A complement has characters only. The items
- * are read in their order (their names looked up), and then the
- * operations from the last, after their children.
+ * A complement has characters only.
  */
 static nk_error_t ink_char_sets_strings_of(
   ink_compiler_t* compiler,
@@ -1113,10 +1067,6 @@ static nk_error_t ink_char_sets_strings_of(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * The strings of the children of the union `i` (the expressions from `e`
- * have theirs in `results`), without the repeated ones.
- */
 static nk_error_t ink_char_sets_union_of_strings(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1151,10 +1101,6 @@ static nk_error_t ink_char_sets_union_of_strings(
   return ink_compiler_leave(scratch, scratch_mark, ink_u32_array_array_uniq(compiler, arena, list, out_result));
 }
 
-/**
- * The strings of the first child of the intersection `i` that the others
- * have (the expressions from `e` have theirs in `results`).
- */
 static nk_error_t ink_char_sets_intersection_of_strings(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1196,11 +1142,6 @@ static nk_error_t ink_char_sets_intersection_of_strings(
   return NK_SUCCESS;
 }
 
-/**
- * The codes of a string item, or of `\N{...}` that names a named
- * character sequence (none for a character, or another item), as the
- * strings of the item (the expression `e` of `tree`).
- */
 static nk_error_t ink_char_sets_string_codes(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1357,11 +1298,7 @@ static nk_error_t ink_char_sets_check_complements_in(
 }
 
 /**
- * The characters of the expression `e` of `tree` (`string_escapes` of
- * the class; the item at `e` read as positive if `positive`). Without
- * `ascii_items`, the items defined as ASCII are empty. The items are read
- * in their order (their names looked up), and then the operations from
- * the last, after their children.
+ * Without `ascii_items`, the items defined as ASCII are empty.
  */
 static nk_error_t ink_char_sets_of_expr(
   ink_compiler_t* compiler,
@@ -1464,10 +1401,8 @@ static nk_error_t ink_char_sets_of_expr(
 }
 
 /**
- * The characters of the union or the intersection `i` of the characters
- * of its children (the expressions from `e` have theirs in `results`).
- * The union is of the ranges of all the children at once: one by one,
- * each would copy those before it.
+ * The union is of all the children at once, as one by one would copy
+ * those before each.
  */
 static nk_error_t ink_char_sets_combine(
   ink_compiler_t* compiler,
@@ -1528,10 +1463,6 @@ static nk_error_t ink_char_sets_combine(
   return NK_SUCCESS;
 }
 
-/**
- * The characters of an item of a class (the expression `e` of `tree`;
- * read as positive if `positive`).
- */
 static nk_error_t ink_char_sets_of_item(
   ink_compiler_t* compiler,
   nk_arena_t* arena,

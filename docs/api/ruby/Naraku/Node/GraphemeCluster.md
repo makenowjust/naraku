@@ -14,9 +14,7 @@ A grapheme cluster ([`nk_grapheme_cluster_node_t`](../../../c/naraku/syntax.md#n
 charset_mode
 ```
 
-The charset whose properties decide the clusters
-([`nk_charset_mode_t`](../../../c/naraku/encoding.md#nk_charset_mode_t)): `:compat`, or `:consistent` under
-`(*unicode_consistent)`.
+`:compat` or `:consistent`.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -26,7 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_length
 ```
 
-The length of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -36,7 +34,12 @@ A member, defined in `lib/naraku/node.rb`.
 span_offset
 ```
 
-The offset of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
+
+## Without a description
+
+- `#span_length`
+- `#span_offset`
 

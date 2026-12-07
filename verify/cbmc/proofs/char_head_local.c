@@ -1,14 +1,4 @@
-/**
- * Proof of `nk_scheme_char_head` for the schemes whose head is decided by the
- * bytes near the position (UTF-8, WTF-8, CESU-8, Emacs-Mule, UTF-16, UTF-32,
- * WTF-16), for every length of the bytes up to 2^40 and every position: the
- * properties of the proof of all schemes (see char_head.c) that do not need
- * the forward scan from the start, and, for UTF-8 and WTF-8, the definition of
- * the head of the containing sequence.
- *
- * The harness runs only for these schemes (for the others, the head may need
- * the bytes back to the start, and only the bounded proof applies).
- */
+/** The properties of char_head.c that do not need the forward scan, for any length. */
 
 #include "proof_common.h"
 
@@ -59,10 +49,6 @@ void harness(void) {
   }
 
   if (PROOF_SCHEME == NK_SCHEME_UTF_8 || PROOF_SCHEME == NK_SCHEME_WTF_8) {
-    // A head before the position is a first byte that declares a length
-    // covering the position, with only continuation bytes after it; the
-    // position is its own head when no such first byte is within 3 bytes
-    // before it.
     if (head < pos) {
       PROOF_ASSERT(!is_cont(p[head]) && head + utf_8_declared(p[head]) > pos, "a head before the position covers it");
       size_t i = nondet_size_t();

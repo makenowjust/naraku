@@ -4,7 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/node.rb`.
 
-A character class ([`nk_char_class_node_t`](../../../c/naraku/syntax.md#nk_char_class_node_t); e.g., `[a-z]`).
+A character class ([`nk_char_class_node_t`](../../../c/naraku/syntax.md#nk_char_class_node_t)).
 
 ## Instance methods
 
@@ -14,8 +14,7 @@ A character class ([`nk_char_class_node_t`](../../../c/naraku/syntax.md#nk_char_
 case_fold
 ```
 
-The case folding there, a [`Naraku::CaseFold`](../CaseFold.md) (as `(*case_fold=...)`
-and `(*case_fold_locale=...)` set it).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -25,8 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 charset_mode
 ```
 
-The charset there ([`nk_charset_mode_t`](../../../c/naraku/encoding.md#nk_charset_mode_t)): `:compat`, or `:consistent`
-under `(*unicode_consistent)`.
+`:compat` or `:consistent`.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -36,7 +34,7 @@ A member, defined in `lib/naraku/node.rb`.
 class_sets?
 ```
 
-Whether `(*class_sets)` is on there.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -46,8 +44,7 @@ A member, defined in `lib/naraku/node.rb`.
 expr
 ```
 
-The expression of the class, a [`Naraku::ClassExpr`](../ClassExpr.md): `[^...]` is a
-[`Naraku::ClassExpr::Complement`](../ClassExpr/Complement.md) at the root.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -57,7 +54,7 @@ A member, defined in `lib/naraku/node.rb`.
 ignore_case?
 ```
 
-Whether the case is ignored there (as under `i`).
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -67,7 +64,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_length
 ```
 
-The length of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -77,7 +74,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_offset
 ```
 
-The offset of the node in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -87,7 +84,17 @@ A member, defined in `lib/naraku/node.rb`.
 string_escapes?
 ```
 
-Whether `(*string_escapes)` is on there.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
+
+## Without a description
+
+- `#case_fold`
+- `#class_sets?`
+- `#expr`
+- `#ignore_case?`
+- `#span_length`
+- `#span_offset`
+- `#string_escapes?`
 

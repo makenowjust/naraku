@@ -1,10 +1,6 @@
 #ifndef NARAKU_INTERNAL_ENGINE_PREFILTER_H
 #define NARAKU_INTERNAL_ENGINE_PREFILTER_H
 
-// The prefilters of the programs (`ink_prefilter_t`), for the searches of the
-// engine (the virtual machine and the DFA): the positions from which a
-// matching may succeed.
-
 #include <naraku/internal/engine.h>
 #include <naraku/internal/engine_bytes.h>
 #include <naraku/internal/engine_check.h>
@@ -16,19 +12,8 @@
 #include <stdint.h>
 #include <string.h>
 
-// Where a search is in the prefilter of its program: the positions that it
-// may try (from `low` to `last`, by the lengths of the matches), and the
-// first position at or after `needle_from` where the needle of the prefilter
-// (`INK_PREFILTER_LITERAL`, `INK_PREFILTER_SETS` or
-// `INK_PREFILTER_LITERALS`) is, `needle_at`
-// (`SIZE_MAX` for none; `needle_from` is `SIZE_MAX` before the first), with
-// the last position from which it is at the least distance or more,
-// `needle_limit` (`SIZE_MAX` before the first).
-//
-// The scans of the prefilter read the string in pieces between the check
-// points of the search (`check`), `scan_left` bytes before the next one. A
-// check point that stops the search leaves its error in `err`, and the scan
-// finds nothing (`SIZE_MAX`), which ends the search.
+// A check point that stops the search leaves its error in `err`, and the scan
+// finds nothing (`SIZE_MAX`).
 typedef struct {
   size_t low;
   size_t last;
@@ -40,14 +25,10 @@ typedef struct {
   nk_error_t err;
 } ink_prefilter_cursor_t;
 
-// The end of the piece of a scan from `at` to `end` (after it) before the
-// next check point.
 static inline size_t ink_scan_end(const ink_prefilter_cursor_t* cur, size_t at, size_t end) {
   return end - at > cur->scan_left ? at + cur->scan_left : end;
 }
 
-// Counts the bytes from `from` to `to` that a scan read, and checks at the
-// check point: false if the check stopped the search.
 static inline bool ink_scan_count(ink_prefilter_cursor_t* cur, size_t from, size_t to) {
   if (to - from < cur->scan_left) {
     cur->scan_left -= to - from;
@@ -58,9 +39,7 @@ static inline bool ink_scan_count(ink_prefilter_cursor_t* cur, size_t from, size
   return cur->err == NK_SUCCESS;
 }
 
-// The first position at or after `from` of the string of `len` bytes where
-// the needle of the prefilter of `prog` is, or `SIZE_MAX` for none (by the
-// bytes alone: it may not be a boundary of the characters).
+// By the bytes alone: the position may not be a boundary of the characters.
 static inline size_t
 ink_needle_find(const ink_program_t* prog, ink_prefilter_cursor_t* cur, const uint8_t* str, size_t len, size_t from) {
   const ink_prefilter_t* pf = &prog->prefilter;
@@ -72,19 +51,13 @@ ink_needle_find(const ink_program_t* prog, ink_prefilter_cursor_t* cur, const ui
     if (at > len || len - at < n) {
       return SIZE_MAX;
     }
-    // The positions from which the literal fits in the string.
     size_t end = len - n + 1;
     size_t k1 = pf->offset;
     size_t k2 = pf->offset2;
     uint8_t b1 = s_bytes[k1];
     uint8_t b2 = s_bytes[k2];
-    // The searches for the pair, by the first byte where it is rare, go on
-    // with one state past the positions of the pair that the literal is not
-    // at, and from a piece to the next.
     ink_pair_scan_t scan = ink_pair_scan_begin(at);
     while (at < end) {
-      // A candidate in a piece of the positions, or none (`piece`); a
-      // candidate is counted as read.
       size_t piece = ink_scan_end(cur, at, end);
       size_t next;
       if (k1 == k2) {
@@ -105,9 +78,8 @@ ink_needle_find(const ink_program_t* prog, ink_prefilter_cursor_t* cur, const ui
     return SIZE_MAX;
   }
   if (pf->kind == INK_PREFILTER_LITERALS) {
-    // A piece of the positions is searched with the bytes after it of the
-    // longest literal (of a byte of length), so that a literal that begins
-    // in it is found whole.
+    // A piece is searched with the bytes of the longest literal after it, so
+    // that a literal that begins in it is found whole.
     while (at < len) {
       size_t piece = ink_scan_end(cur, at, len);
       size_t window = len - piece > UINT8_MAX ? piece + UINT8_MAX : len;
@@ -149,8 +121,6 @@ ink_needle_find(const ink_program_t* prog, ink_prefilter_cursor_t* cur, const ui
   return SIZE_MAX;
 }
 
-// The first position at or after `from` where the needle is, by the one
-// found last if it is still the first (see `ink_prefilter_cursor_t`).
 static inline size_t
 ink_needle_after(const ink_program_t* prog, ink_prefilter_cursor_t* cur, const uint8_t* str, size_t len, size_t from) {
   if (cur->needle_from == SIZE_MAX || from < cur->needle_from || from > cur->needle_at) {
@@ -161,13 +131,8 @@ ink_needle_after(const ink_program_t* prog, ink_prefilter_cursor_t* cur, const u
   return cur->needle_at;
 }
 
-// How far back from a position a search looks for a byte that begins a
-// character wherever it is, to find the boundaries from there.
 #define INK_BOUNDARY_LOOKBACK 64
 
-// The first position at or after `at` (at most `len`) whose byte the table
-// of the prefilter of `prog` lets through, or `len`: by a search of the
-// bytes if the table lets through at most 3.
 static inline size_t
 ink_table_skip(const ink_program_t* prog, ink_prefilter_cursor_t* cur, const uint8_t* str, size_t len, size_t at) {
   if (at >= len) {
@@ -211,9 +176,7 @@ ink_table_skip(const ink_program_t* prog, ink_prefilter_cursor_t* cur, const uin
   }
 }
 
-// The first boundary of the characters at or after `at`, from `known`, a
-// boundary at or before it: from a byte that begins a character wherever it
-// is, if one is near before `at`.
+// `known` must be a boundary at or before `at`.
 static inline size_t ink_boundary_from(
   const ink_program_t* prog,
   ink_prefilter_cursor_t* cur,
@@ -244,8 +207,7 @@ static inline size_t ink_boundary_from(
   return ink_scan_count(cur, from, known) ? known : SIZE_MAX;
 }
 
-// Whether a line begins at `at` (a boundary), as `^`: a newline that ends
-// the string begins none.
+// As `^`, a newline that ends the string begins no line.
 static inline bool
 ink_line_head_at(const ink_program_t* prog, nk_scheme_t s, bool ascii, const uint8_t* str, size_t len, size_t at) {
   if (at == 0) {
@@ -257,8 +219,6 @@ ink_line_head_at(const ink_program_t* prog, nk_scheme_t s, bool ascii, const uin
   return prog->newline_byte ? str[at - 1] == '\n' : ink_char_before(s, ascii, str, len, at) == INK_NEWLINE;
 }
 
-// The position after the first newline at or after `at` (a boundary), or
-// `SIZE_MAX` for none.
 static inline size_t ink_next_line(
   const ink_program_t* prog,
   ink_prefilter_cursor_t* cur,
@@ -302,11 +262,6 @@ static inline size_t ink_next_line(
   return SIZE_MAX;
 }
 
-// With `INK_PREFILTER_LOOP_BEFORE_NEEDLE`, the first position at or after
-// `at` from which the matching may succeed by the needle at `found` (the
-// first at or after `at` at the least distance) or after it: the beginning
-// of the run of the bytes that the table lets through up to the needle.
-// Without the flag, `at`.
 static inline size_t ink_loop_run_start(
   const ink_program_t* prog,
   ink_prefilter_cursor_t* cur,
@@ -324,9 +279,6 @@ static inline size_t ink_loop_run_start(
   return ink_scan_count(cur, run, found) ? run : SIZE_MAX;
 }
 
-// `ink_prefilter_next` for `INK_SEARCH_NEXT_TABLE` and `INK_SEARCH_NEXT_NEEDLE`:
-// the first byte that the table lets through, then the boundary at or after
-// it, and the needle somewhere after it at its least distance.
 static inline size_t ink_prefilter_next_table(
   const ink_program_t* prog,
   nk_scheme_t s,
@@ -349,8 +301,6 @@ static inline size_t ink_prefilter_next_table(
         return SIZE_MAX;
       }
     } else if (!prog->heads[str[at]]) {
-      // The table lets through the byte, so it is 1 for a byte that begins
-      // a character wherever it is (`heads`).
       known = ink_boundary_from(prog, cur, s, ascii, str, len, known, at);
       if (known != at) {
         at = known;
@@ -373,9 +323,6 @@ static inline size_t ink_prefilter_next_table(
   }
 }
 
-// The first boundary of the characters at or after `pos` (a boundary) of the
-// string of `len` bytes from which the matching by `prog` may succeed by its
-// prefilter, or `SIZE_MAX` for none. `\G` matches at `begin`.
 static inline size_t ink_prefilter_next(
   const ink_program_t* prog,
   nk_scheme_t s,
@@ -410,7 +357,6 @@ static inline size_t ink_prefilter_next(
   }
   size_t known = pos;
   size_t at = pos < cur->low ? cur->low : pos;
-  // Each check either lets `at` through or moves it on.
   for (;;) {
     if (at > cur->last || at > limit) {
       return SIZE_MAX;
@@ -458,14 +404,8 @@ static inline size_t ink_prefilter_next(
   }
 }
 
-// The first boundary at or after `pos` (a boundary) from which the next try
-// of a search may begin, as the virtual machine goes on after a try that
-// fails (`search_next` of `prog`, but `INK_SEARCH_NEXT_SKIP`), or `SIZE_MAX`
-// for none (or where a check point stopped the scan): `pos` itself if the
-// table of the prefilter lets it through and the needle found last is still
-// after it, otherwise by the prefilter. The automata, which go on from any
-// position, take a position that may fail, but never pass one from which the
-// matching may succeed.
+// Not for `INK_SEARCH_NEXT_SKIP`. It may return a position that fails, but never
+// passes one from which the matching may succeed.
 static inline size_t ink_prefilter_next_try(
   const ink_program_t* prog,
   nk_scheme_t s,
@@ -487,9 +427,7 @@ static inline size_t ink_prefilter_next_try(
   return pos > cur->last ? SIZE_MAX : pos;
 }
 
-// Begins the prefilter of a search of the string of `len` bytes with the
-// check points `check` (see `ink_prefilter_cursor_t`): false if no match is
-// long enough for it.
+// False if no match fits in the string.
 static inline bool
 ink_prefilter_begin(const ink_program_t* prog, size_t len, ink_check_t* check, ink_prefilter_cursor_t* cur) {
   const ink_prefilter_t* pf = &prog->prefilter;

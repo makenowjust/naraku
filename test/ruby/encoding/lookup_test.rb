@@ -2,16 +2,6 @@
 
 require_relative '../test_helper'
 
-# The lookups of the names of the properties and of the characters, the kinds
-# and the strings of the properties of strings, the characters that begin a
-# constant name, the grapheme clusters, and whether an encoding has an encoding
-# for prism, as `Naraku::Encoding` gives them.
-# For the methods that only bind a function of C (the start of a constant name,
-# the kinds of the properties of strings, the questions about the grapheme
-# clusters), the tests check that the arguments and the results pass through;
-# the functions are tested in C (test/cases/constant_start.txt,
-# test/cases/unicode_versions.txt, test/c/string_props_invariants.c,
-# test/c/grapheme_invariants.c; `rake test:c`).
 class EncodingLookupTest < Minitest::Test
   UTF_8 = Naraku::Encoding::UTF_8
   SHIFT_JIS = Naraku::Encoding::SHIFT_JIS
@@ -54,8 +44,6 @@ class EncodingLookupTest < Minitest::Test
     refute_predicate UTF_8, :compat_jis_script_names?
   end
 
-  # The case folding is `case_fold:`, the default one by default: the full
-  # folds of `fold`, the codes of `unfold` and the classes of `fold_classes`.
   def test_case_fold_of_folds
     simple = Naraku::CaseFold.new(kind: :simple)
     turkic = Naraku::CaseFold.new(locale: :turkic)
@@ -77,7 +65,6 @@ class EncodingLookupTest < Minitest::Test
     assert_includes UTF_8.fold_classes.map(&:folded), [0x73, 0x73]
     refute_includes UTF_8.fold_classes(case_fold: simple).map(&:folded), [0x73, 0x73]
 
-    # The case folding is not a positional argument.
     assert_raises(ArgumentError) { UTF_8.fold(0xDF, simple) }
     assert_raises(ArgumentError) { UTF_8.unfold([0x73], simple) }
     assert_raises(ArgumentError) { UTF_8.fold_classes(simple) }
@@ -89,13 +76,10 @@ class EncodingLookupTest < Minitest::Test
     # CYRILLIC CAPITAL LETTER TJE was added in Unicode 16.0.
     assert UTF_8.starts_constant?(0x1C89)
     refute UTF_8.starts_constant?(0x1C89, unicode_version: 0x0F0000)
-    # Shift_JIS: FULLWIDTH LATIN CAPITAL LETTER A in both modes.
     assert SHIFT_JIS.starts_constant?(0x8260)
     assert SHIFT_JIS.starts_constant?(0x8260, mode: :consistent)
   end
 
-  # The ranges of a static property and of a derived one, as a frozen Array of
-  # frozen inclusive Ranges.
   def test_prop_ranges
     assert_equal [0x41..0x5A, 0x61..0x7A], Naraku::Encoding::US_ASCII.prop_ranges('Alpha')
     assert_equal 0x3041..0x3096, UTF_8.prop_ranges('Hiragana').first
@@ -132,9 +116,6 @@ class EncodingLookupTest < Minitest::Test
     assert_equal strings.uniq.size, strings.size
   end
 
-  # The consistent mode of the carriers' UTF-8 builds its strings (with the
-  # codes of the emoji in every combination); the compat mode has those of
-  # UTF-8.
   def test_string_prop_strings_built
     string_prop = Naraku::Encoding.prop_name_lookup('RGI_Emoji_ZWJ_Sequence').string_prop
     kddi = Naraku::Encoding::UTF8_KDDI
@@ -152,8 +133,6 @@ class EncodingLookupTest < Minitest::Test
     assert_equal [0, 2, 3], UTF_8.grapheme_boundaries("\r\na".b)
   end
 
-  # Shift_JIS ｶﾞ is two clusters in the compat mode (one character each), and
-  # one in the consistent mode (the voiced sound mark is Extend in Unicode).
   def test_grapheme_count
     assert_equal 0, UTF_8.grapheme_count(''.b)
     assert_equal 2, UTF_8.grapheme_count("か\u{309A}a".b)
@@ -161,7 +140,6 @@ class EncodingLookupTest < Minitest::Test
     assert_equal 1, SHIFT_JIS.grapheme_count("\xB6\xDE".b, mode: :consistent)
   end
 
-  # The boundaries of "か\u{309A}a" are 0, 6 and 7.
   def test_grapheme_boundary_questions
     text = "か\u{309A}a".b
     assert_equal([true, false, false, true, true], [0, 3, 5, 6, 7].map { UTF_8.grapheme_boundary?(text, it) })
@@ -178,7 +156,6 @@ class EncodingLookupTest < Minitest::Test
     assert_raises(ArgumentError) { UTF_8.grapheme_prev_boundary(text, 8) }
   end
 
-  # The other arguments of a call of each method that takes `mode:`.
   MODE_CALLS = {
     prop_kind: ['Alpha'], has?: [0x61, 'Alpha'], starts_constant?: [0x41], prop_ranges: ['Alpha'],
     char_name_lookup: ['DIGIT ZERO'], string_prop_kind: [0], string_prop_strings: [0], grapheme_boundaries: ['a'],
@@ -187,8 +164,6 @@ class EncodingLookupTest < Minitest::Test
     normalize: [:nfc, 'a'], normalized?: [:nfc, 'a'], normalized_span: [:nfc, 'a']
   }.freeze
 
-  # A charset is `:compat` or `:consistent`: another value of `mode:` is an
-  # `ArgumentError`, in every method that takes it.
   def test_unknown_mode
     takes_mode = Naraku::Encoding.public_instance_methods(false).select do |name|
       Naraku::Encoding.instance_method(name).parameters.include?(%i[key mode])
@@ -201,7 +176,6 @@ class EncodingLookupTest < Minitest::Test
     end
   end
 
-  # UTF-16 and UTF-32 have no encoding for prism.
   def test_has_prism_encoding
     assert UTF_8.has_prism_encoding?
     assert SHIFT_JIS.has_prism_encoding?
@@ -209,9 +183,6 @@ class EncodingLookupTest < Minitest::Test
     refute Naraku::Encoding::UTF_32BE.has_prism_encoding?
   end
 
-  # The encodings that have an encoding for prism are those whose
-  # `nk_prism_encoding_NAME` include/naraku/prism_encodings.h declares (NAME
-  # is the name of the constant in lowercase).
   def test_prism_encodings_are_the_declared_ones
     header = File.read(File.expand_path('../../../include/naraku/prism_encodings.h', __dir__))
     declared = header.scan(/\bnk_prism_encoding_(\w+);/).flatten

@@ -5,28 +5,12 @@ require_relative 'ir'
 require_relative 'types'
 
 module Kikyo
-  # The C of the calls of the C API for `CEmitter` (see `CApi::Signature`).
-  #
-  # The arguments are the inputs in the order of the parameters: a String is
-  # its bytes and their length (a view `s.byteslice(start, length)` the
-  # bytes from `start`, both asserted to be in it), or a view `nk_pbuf_t`
-  # of them; an Array its items and their length; a struct that a `const T*`
-  # points to the address of a variable of it. The outputs are given as
-  # variables: an Array or a String of a capacity is made with it, and then
-  # has as many elements as the total, if not more; a fixed output is an
-  # array of C of the most elements, copied into an Array of the number
-  # returned; a view, and the ranges of `nk_ranges_t`, are an Array of the
-  # elements of C, read in place; and `nk_strings_t` is converted into an
-  # Array of Arrays. The error code of a function that returns one is
-  # returned (as that of an allocation), or rescued, before the outputs are
-  # read.
+  # The error code of a call is returned or rescued before its outputs are read.
   module CApiCalls
     include CCode
 
     private
 
-    # A call as a value (of one result): the call, or, if it has outputs, the
-    # variable of its result, made before the statement.
     def c_call_value(ir)
       return hoist(ir) if ir.function.statements?
 
@@ -34,15 +18,12 @@ module Kikyo
       ir.function.returned.kind == :struct ? text("*#{call.flat}", UNARY) : call
     end
 
-    # A call whose results are not used.
     def c_call_statement(ir)
       return c_call_into(ir, ir.results.map { nil }) if ir.function.statements?
 
       @out.statement('', Call.new(ir.function.name, c_arguments(ir, c_inputs(ir), [])), ';')
     end
 
-    # `a, b = C.f(...)`: the results into the locals, each declared at its
-    # first assignment.
     def c_results_statement(ir)
       targets = ir.targets.map do |target|
         next nil unless target
@@ -55,8 +36,6 @@ module Kikyo
       c_call_into(ir.call, targets)
     end
 
-    # The pointer to the struct that `ir` is, a struct of an object
-    # (`C.NAME_t(object)`) or of a call that returns a `const T*`, or nil.
     def c_struct_pointer(ir)
       case ir
       when IR::CStruct then value(ir.object)
@@ -67,7 +46,6 @@ module Kikyo
       end
     end
 
-    # A field of a tuple or a struct: of its pointer if it is one.
     def member(ir)
       pointer = c_struct_pointer(ir.base)
       return text("#{operand(pointer, PRIMARY)}->#{ir.field}") if pointer
@@ -75,17 +53,13 @@ module Kikyo
       text("#{operand(value(ir.base), PRIMARY)}.#{ir.field}")
     end
 
-    # The C of the results of the call `ir` into `targets`: for each result,
-    # `[lvalue, type]` (the C of a variable or a place, and its type if it is
-    # declared there), or nil for a result that is not kept.
+    # `targets`: for each result, `[lvalue, type to declare or nil]`, or nil for a result that is not kept.
     def c_call_into(ir, targets)
       function = ir.function
       @c_call_arena = arena_for(ir)
       returned = function.returned
       return_target, *output_targets = returned.result? ? targets : [nil, *targets]
       inputs = c_inputs(ir)
-      # The statements after the call (and after the check of its error), of
-      # the returned value.
       after = []
       outputs = function.outputs.each_with_index.map { |output, j| c_output(output, output_targets[j], inputs, after) }
       call = Call.new(function.name, c_arguments(ir, inputs, outputs))
@@ -110,10 +84,6 @@ module Kikyo
       after.each { it.call(returned_value) }
     end
 
-    # The check of the error that a call of the C API returned (in `err`):
-    # returned, or, of the call that `rescue Naraku::C::Error` rescues
-    # (`@rescued`, a `RescueCall`), the statements of the rescue, with the
-    # local of the error if they read it.
     def c_error_check(ir)
       rescued = @rescued if @rescued&.call.equal?(ir)
       return return_on_error(@out) unless rescued
@@ -130,8 +100,6 @@ module Kikyo
       @out.line('}')
     end
 
-    # `rescue Naraku::C::Error`: the statement of its call, whose error runs
-    # the statements of the rescue.
     def rescue_call_statement(ir)
       @rescued = ir
       statement(ir.stmt)
@@ -145,7 +113,6 @@ module Kikyo
       found
     end
 
-    # The C of the inputs of a call: of each, its arguments.
     def c_inputs(ir)
       ir.function.inputs.zip(ir.args).map do |input, arg|
         case input.kind
@@ -167,8 +134,6 @@ module Kikyo
       end
     end
 
-    # The arguments of a call, in the order of the parameters, of the C of
-    # its inputs and of its outputs.
     def c_arguments(ir, inputs, outputs)
       ir.function.slots.map do |kind, i, part|
         if kind == :input then inputs[i][part]
@@ -178,8 +143,7 @@ module Kikyo
       end
     end
 
-    # The bytes of a String argument: `[from, length, to]`, the C of the
-    # pointer to the first, their number, and the pointer after the last.
+    # `[from, length, to]`, `to` the pointer after the last byte.
     def c_bytes(arg)
       at = array_fn(Types::STRING, :at)
       if arg.is_a?(IR::ByteView)
@@ -198,8 +162,6 @@ module Kikyo
       [text("#{s}->items"), text("#{s}->len"), Call.new(at, [string, text("#{s}->len")])]
     end
 
-    # The pointer to a struct of an argument of `const T*`: the object, the
-    # pointer that it is, or the address of a variable of it.
     def c_pointer(arg, input)
       return value(arg) if input.object && arg.type == input.object
 
@@ -214,8 +176,6 @@ module Kikyo
       text("&#{name}", UNARY)
     end
 
-    # The C of the argument of an output, with its variable declared, and the
-    # statements after the call added to `after`.
     def c_output(output, target, inputs, after)
       lvalue = c_output_target(output, target)
       case output.kind
@@ -267,19 +227,14 @@ module Kikyo
       end
     end
 
-    # The variable or the place of an output: the target (declared if it is
-    # declared there), or a new variable.
     def c_output_target(output, target)
       lvalue, declare = target || [temp_name(output.param.name.delete_prefix('out_')), output.type]
       @out.line("#{Types.c_value(declare)} #{lvalue} = #{Types.c_zero(declare)};") if declare
       lvalue
     end
 
-    # The C of an lvalue as an expression (`*out_result` is of a unary
-    # operator).
     def lvalue_text(lvalue) = lvalue.start_with?('*') ? text(lvalue, UNARY) : text(lvalue)
 
-    # The base of the names of the variables of the C function `name`.
     def c_base(name) = name.sub(/\A(?:nk|ink)_/, '')
   end
 end

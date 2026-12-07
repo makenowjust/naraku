@@ -5,32 +5,10 @@ require_relative '../../tools/lib/unicode/char_names'
 require_relative '../../tools/lib/unicode/name_hash'
 
 module Generators
-  # The generator of the table of the names of the characters
-  # (src/encoding/generated/char_names_unicode.h) for the lookup of a
-  # character or a named character sequence by its name
-  # (src/encoding/char_name.c).
-  #
-  # The names are those of Unicode::CharNames. The names derived by rule (the
-  # Hangul syllables and the names of a prefix and a code) are not in the
-  # table: the lookup derives them from their rules (the short names of the
-  # jamos, and the prefixes with their ranges). The other names are records:
-  #
-  # - The records are the names of UnicodeData.txt sorted by code, then the
-  #   aliases (in the order of NameAliases.txt, which is by code), then the
-  #   named sequences (in the order of NamedSequences.txt). The code of a name
-  #   is found from its record by the runs of consecutive codes, the code of an
-  #   alias by its own array, and the codes of a named sequence by its index.
-  # - The name of a record is a phrase: the number of its bytes, then its
-  #   words (the parts between the spaces) as their numbers, the most frequent
-  #   words in one byte and the others in two. The words are in a lexicon, each
-  #   word with the high bit set on its last byte. The phrases and the words are
-  #   found by the offsets of every 32 records and of every 16 words (the others
-  #   are skipped from there). The names are as they are written in the UCD,
-  #   so that the data also tells the name of a code.
-  # - The keys of the names (UAX44-LM2; Unicode::CharNames.key) are in a
-  #   perfect hash (Unicode::NameHash) whose slots are the records (or empty).
-  #   The key looked up is compared with the key of the name of its slot,
-  #   made from the phrase: the names are not kept twice.
+  # The names derived by rule (the Hangul syllables and the names of a prefix
+  # and a code) are not in the table. The keys of the names (UAX44-LM2) are in a
+  # perfect hash whose slots are the records; the key looked up is compared with
+  # the key made from the phrase of its slot, so that the names are not kept twice.
   class CharNameTable
     NOTICE = GeneratedFiles.notice(__FILE__)
 
@@ -50,8 +28,7 @@ module Generators
       build_hash
     end
 
-    # The records: [name, target] (a code, or the index of a named sequence as
-    # [:sequence, index]), and their keys.
+    # A record is [name, target], the target a code or [:sequence, index].
     def build_records
       @name_codes = @names.names.keys.sort
       @records = @name_codes.map { [@names.names[it], it] }
@@ -68,7 +45,6 @@ module Generators
       raise 'two records of one key' if @keys.uniq.size != @keys.size
     end
 
-    # The words, numbered by frequency, the lexicon, and the phrases.
     def build_words
       word_counts = @records.flat_map { |name, _| name.split }.tally
       @words = word_counts.keys.sort_by { [-word_counts[it], it] }
@@ -109,14 +85,13 @@ module Generators
     end
 
     def build_runs_and_sequences
-      # The runs of consecutive codes of the names: [first record, first code].
+      # [first record, first code] of each run of consecutive codes.
       @runs = []
       @name_codes.each_with_index do |code, r|
         @runs << [r, code] if r.zero? || code != @name_codes[r - 1] + 1
       end
 
-      # The named sequences, as strings of `nk_strings_t` (the number of the codes,
-      # then the codes), and the start of each.
+      # As strings of `nk_strings_t`.
       @sequence_codes = []
       @sequence_starts = @names.sequences.map do |sequence|
         start = @sequence_codes.size
@@ -128,8 +103,7 @@ module Generators
     end
 
     def build_rules
-      # The names derived by rule: the prefix of each pattern as a key (the key of
-      # a name of it without the code), and its ranges.
+      # The key of a prefix is the key of a name of it without the code.
       @patterns = @names.patterns.map do |prefix, ranges|
         code = ranges.first.begin
         key = Unicode::CharNames.key(Unicode::CharNames.derived_name(prefix, code))
@@ -141,13 +115,10 @@ module Generators
       @hangul_key = Unicode::CharNames.key(Unicode::CharNames::HANGUL_PREFIX)
       @jamo = @names.jamo.map { |part| part.map { Unicode::CharNames.key(it) } }
 
-      # The key of U+1180 as it is written without its hyphen, and the place of
-      # the hyphen.
       @hyphen_kept_key = @keys[@hyphen_kept_record]
       @hyphen_kept_at = @hyphen_kept_key.index('-')
       raise 'not one hyphen in the key of U+1180' unless @hyphen_kept_key.count('-') == 1
 
-      # The longest key: of the table, of the names derived by rule.
       @max_bytes = [
         *@keys.map(&:bytesize),
         *@patterns.map { |prefix, _| prefix.bytesize + 6 },
@@ -155,8 +126,6 @@ module Generators
       ].max
     end
 
-    # The perfect hash: a slot per record and one in a hundred empty, and the
-    # buckets from a fifth of the records.
     def build_hash
       hashes = @keys.each_with_index.to_h { |key, r| [r, Unicode::NameHash.name_hash(key)] }
       raise 'two keys of the same hash' if hashes.values.uniq.size != hashes.size
@@ -167,7 +136,6 @@ module Generators
       @displacements, @slots = table
     end
 
-    # The sizes of the arrays.
     def sizes
       {
         'displacements' => @displacements.size * 2,

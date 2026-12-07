@@ -1,18 +1,11 @@
 # frozen_string_literal: true
 
 module Unicode
-  # The properties of strings of emoji (UTS #18, 2.7 Full Properties; their
-  # sets are defined by UTS #51, 1.4.6 Emoji Sets: ED-20 to ED-25 and ED-27),
-  # from `emoji/emoji-sequences.txt` and `emoji/emoji-zwj-sequences.txt` of
-  # each version.
-  #
-  # The data files list each set under its type field, which is also the name
-  # of its property; the short name of each property is its long name (as the
-  # header of emoji-sequences.txt says). `RGI_Emoji` is the union of the other
-  # six (ED-27).
+  # The properties of strings of emoji (UTS #18, 2.7 Full Properties; UTS #51,
+  # ED-20 to ED-25 and ED-27). The short name of each property is its long
+  # name, as the header of emoji-sequences.txt says.
   module StringProps
-    # The properties whose strings are listed by the data files, in the order
-    # of their numbers (`NK_STRING_PROP_*`), and the file of each.
+    # In the order of their numbers (`NK_STRING_PROP_*`).
     PARTS = {
       'Basic_Emoji' => 'emoji-sequences.txt',
       'Emoji_Keycap_Sequence' => 'emoji-sequences.txt',
@@ -22,20 +15,13 @@ module Unicode
       'RGI_Emoji_ZWJ_Sequence' => 'emoji-zwj-sequences.txt',
     }.freeze
 
-    # The union of the parts: the last number.
     UNION = 'RGI_Emoji'
 
-    # All the properties, in the order of their numbers.
     NAMES = [*PARTS.keys, UNION].freeze
 
-    # The constant name of a property (`NK_STRING_PROP_<constant name>`).
     def self.constant_name(name) = name.upcase
 
-    # The strings of each part (`PARTS`) in the data of `version`: `{name =>
-    # [[code point, ...], ...]}`, each sorted (by the code points, a prefix
-    # first). A range `A..B` of the data is the strings of one code point.
-    # Raises on a type field that is not a part, a part in the wrong file, and
-    # a string listed twice.
+    # A range `A..B` of the data is the strings of one code point.
     def self.load(version)
       strings = PARTS.keys.to_h { [it, []] }
       PARTS.values.uniq.each do |file|
@@ -65,22 +51,8 @@ module Unicode
     end
     private_class_method :parse
 
-    # The tables of the properties of strings (`ink_string_props_t` of
-    # `include/naraku/internal/charset.h`), of the Unicode charset and of the
-    # consistent charsets: the strings of each part (`PARTS`) one after
-    # another, each as its length and its codes; the union of the parts
-    # (`RGI_Emoji`) is all of them.
-
-    # The strings of each part in the codes of the consistent charset `cs` (a
-    # `CompatRules::Charset`), from the strings of Unicode `strings` (`load`):
-    #
-    # - a string all of whose characters have a code: every string of codes that
-    #   maps to it (a character may have several codes);
-    # - a code mapped to a string of the part (`cs.sequences`), as a string of
-    #   one code.
-    #
-    # `linear_code_of` gives the code of a character in the linear area, or nil.
-    # Each part is sorted (by the codes, a prefix first), without duplicates.
+    # Every string of codes that maps to a string of the part, as a character
+    # may have several codes, and each code mapped to a string of the part.
     def self.charset_strings(cs, strings, linear_code_of: nil)
       codes_of = Hash.new { |h, u| h[u] = [] }
       cs.unicode.each { |code, u| codes_of[u] << code }
@@ -101,8 +73,6 @@ module Unicode
       end
     end
 
-    # Writes to `out` the table `name` of the strings of each part (`{part
-    # name => [[code, ...], ...]}`, in the order of the parts).
     def self.write_table(out, name, strings)
       raise 'the parts are not in order' unless strings.keys == PARTS.keys
 

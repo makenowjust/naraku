@@ -4,12 +4,8 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/limits.rb`.
 
-The limits of reading and compiling a pattern ([`nk_pattern_limits_t`](../../c/naraku/limits.md#nk_pattern_limits_t)),
-which `Naraku.parse` and `Naraku.parse_light` take as `limits:`: a limit
-that is not given is the default one of the C API
-([`nk_pattern_limits_default`](../../c/naraku/limits.md#nk_pattern_limits_default)). The switches at the head of a pattern may
-lower them, but not raise them: `Naraku::ParseResult#limits` has the ones
-that the parser keeps.
+The limits of reading and compiling a pattern ([`nk_pattern_limits_t`](../../c/naraku/limits.md#nk_pattern_limits_t)). The
+switches at the head of a pattern may lower them, but not raise them.
 
 ## Constants
 
@@ -55,8 +51,7 @@ Defined in `lib/naraku/limits.rb` (`initialize`).
 max_interval_bound
 ```
 
-The largest number in an interval (e.g., `a{n,m}`)
-([`NK_DEFAULT_MAX_INTERVAL_BOUND`](../../c/naraku/limits.md#nk_default_) by default).
+(No description.)
 
 A member, defined in `lib/naraku/limits.rb`.
 
@@ -66,8 +61,7 @@ A member, defined in `lib/naraku/limits.rb`.
 max_nfa_size
 ```
 
-The most memory of the NFA of the pattern, in bytes, which the parser
-only keeps for the compiler ([`NK_DEFAULT_MAX_NFA_SIZE`](../../c/naraku/limits.md#nk_default_) by default).
+In bytes.
 
 A member, defined in `lib/naraku/limits.rb`.
 
@@ -77,8 +71,7 @@ A member, defined in `lib/naraku/limits.rb`.
 max_parse_arena_size
 ```
 
-The most memory for the tree, in bytes
-([`NK_DEFAULT_MAX_PARSE_ARENA_SIZE`](../../c/naraku/limits.md#nk_default_) by default).
+The most memory for the tree, in bytes.
 
 A member, defined in `lib/naraku/limits.rb`.
 
@@ -88,8 +81,7 @@ A member, defined in `lib/naraku/limits.rb`.
 max_parse_depth
 ```
 
-The deepest nesting of groups and character classes
-([`NK_DEFAULT_MAX_PARSE_DEPTH`](../../c/naraku/limits.md#nk_default_) by default).
+The deepest nesting of groups and character classes.
 
 A member, defined in `lib/naraku/limits.rb`.
 
@@ -99,9 +91,7 @@ A member, defined in `lib/naraku/limits.rb`.
 max_parse_stack_size
 ```
 
-The most stack that parsing may use, in bytes, from where parsing
-begins, or `nil` (the default) for no limit
-([`NK_DEFAULT_MAX_PARSE_STACK_SIZE`](../../c/naraku/limits.md#nk_default_), which is `SIZE_MAX`).
+In bytes, or `nil` for no limit.
 
 A member, defined in `lib/naraku/limits.rb`.
 
@@ -118,5 +108,6 @@ Defined in `lib/naraku/limits.rb`.
 ## Without a description
 
 - `.from_ext`
+- `#max_interval_bound`
 - `#to_ext`
 

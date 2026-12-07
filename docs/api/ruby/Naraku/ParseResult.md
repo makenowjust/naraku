@@ -4,9 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/parse.rb`.
 
-What `Naraku.parse` reads of a pattern: its tree, its warnings, the
-information of its captures, and the execution settings and the limits
-that it writes at its head.
+What `Naraku.parse` reads of a pattern.
 
 ## Instance methods
 
@@ -16,9 +14,7 @@ that it writes at its head.
 capture_entries
 ```
 
-The groups of each name of the pattern, as an Array of
-[`Naraku::CaptureEntry`](CaptureEntry.md); in a pattern without a named group, each group,
-without a name.
+The groups of each name; in a pattern without a named group, each group.
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -28,8 +24,7 @@ A member, defined in `lib/naraku/parse.rb`.
 capture_names_map
 ```
 
-The index in `capture_entries` of each name, as a Hash by the names
-(Strings in the encoding of the pattern).
+The index in `capture_entries` of each name.
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -39,11 +34,7 @@ A member, defined in `lib/naraku/parse.rb`.
 execution_settings
 ```
 
-The execution settings written at the head of the pattern
-([`nk_parser_execution_settings`](../../c/naraku/syntax.md#nk_parser_execution_settings)): a Hash of the written ones only, by
-the names of their fields, with `true` for a setting without a value,
-and the name of the value of `memo_table` (e.g., `{max_parse_depth: 10,
-match_timeout_ns: 500_000_000, no_backtrack: true, memo_table: :evict}`).
+By their names, with `true` for a setting without a value.
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -53,8 +44,7 @@ A member, defined in `lib/naraku/parse.rb`.
 has_named_captures?
 ```
 
-Whether the pattern has a named group (`has_named_captures` of
-[`nk_parser_t`](../../c/naraku/syntax.md#nk_parser_t)): `true` or `false`.
+(No description.)
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -64,10 +54,8 @@ A member, defined in `lib/naraku/parse.rb`.
 limits
 ```
 
-The limits of reading the pattern that the parser keeps, a
-[`Naraku::PatternLimits`](PatternLimits.md): the given ones (`limits:`), each lowered by the
-one written at the head of the pattern. The limit of compiling,
-`max_nfa_size`, is kept for the compiler.
+The given limits, each lowered by the one written at the head of the
+pattern.
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -77,8 +65,8 @@ A member, defined in `lib/naraku/parse.rb`.
 num_capture_groups
 ```
 
-The number of the capturing groups of the pattern: with a named group,
-the groups without a name do not capture, and are not counted.
+With a named group, the groups without a name do not capture, and are not
+counted.
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -88,8 +76,7 @@ A member, defined in `lib/naraku/parse.rb`.
 tree
 ```
 
-The tree of the pattern, a [`Naraku::Node`](Node.md), with the names and the
-references in it resolved (`nil` without a tree).
+With the names and the references resolved, or `nil`.
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -99,8 +86,12 @@ A member, defined in `lib/naraku/parse.rb`.
 warnings
 ```
 
-The warnings of the pattern, in the order they are found, as an Array of
-[`Naraku::Warning`](Warning.md) ([`nk_parser_warnings`](../../c/naraku/syntax.md#nk_parser_warnings)).
+(No description.)
 
 A member, defined in `lib/naraku/parse.rb`.
+
+## Without a description
+
+- `#has_named_captures?`
+- `#warnings`
 

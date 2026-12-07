@@ -207,7 +207,6 @@ nk_error_t ink_lowering_init(
   self->optimize = optimize;
   self->max_linear_keys = max_linear_keys;
   self->memo_places = memo_places;
-  // The memo locations by their blocks.
   err = ink_memo_locations_location_optional_array_new_filled(
     compiler,
     arena,
@@ -224,17 +223,13 @@ nk_error_t ink_lowering_init(
     self->memo_deps->items[block] = (ink_memo_locations_location_optional_t){.present = true, .value = location};
   }
   self->first_bytes = first_bytes;
-  // The memo locations memoized; the number of the memo locations laid
-  // out, memoized or not; and the block laid out while its memo location
-  // is not placed (at the instruction of the head of a loop that begins
-  // it).
+  // `@places` counts the memo locations laid out, memoized or not.
   err = ink_lowering_memoized_array_new(compiler, arena, &self->memo);
   if (err != NK_SUCCESS) {
     return err;
   }
   self->places = 0;
   self->location = SIZE_MAX;
-  // The instruction at the end of each lookaround.
   err = ink_usize_optional_array_new_filled(compiler, arena, ir->num_looks, SIZE_MAX, &self->look_ends);
   if (err != NK_SUCCESS) {
     return err;
@@ -243,10 +238,7 @@ nk_error_t ink_lowering_init(
   if (err != NK_SUCCESS) {
     return err;
   }
-  // The units of the instructions emitted.
   self->num_units = 0;
-  // The operands of the instructions that are labels, fixed when the
-  // blocks are placed, and the exits of the repetitions.
   err = ink_lowering_fixup_array_new(compiler, arena, &self->fixups);
   if (err != NK_SUCCESS) {
     return err;
@@ -265,7 +257,6 @@ nk_error_t ink_lowering_init(
   if (err != NK_SUCCESS) {
     return err;
   }
-  // The instructions where the blocks and the stubs begin.
   err = ink_usize_optional_array_new_filled(compiler, arena, ir->blocks->len, SIZE_MAX, &self->block_starts);
   if (err != NK_SUCCESS) {
     return err;
@@ -364,7 +355,6 @@ nk_error_t ink_lowering_lower_program(
       self->repeat_exits->items[repeat] = start_of_2;
     }
   }
-  // The layout, the labels and the stubs are not read after it.
   ink_lowering_fixup_array_clear(compiler, self->fixups);
   ink_lowering_label_optional_array_clear(compiler, self->exit_labels);
   ink_usize_optional_array_clear(compiler, self->block_starts);
@@ -396,7 +386,6 @@ nk_error_t ink_lowering_memoization(
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  // Where each list of the dependencies begins in `deps`.
   ink_memo_locations_dep_array_to_usize_map_t* starts;
   err = ink_memo_locations_dep_array_to_usize_map_new(compiler, scratch, &starts);
   if (err != NK_SUCCESS) {
@@ -474,9 +463,6 @@ nk_error_t ink_lowering_memoization(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * Adds the dependencies `list` to `deps`, and returns where they begin.
- */
 static nk_error_t ink_lowering_add_deps(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -497,9 +483,6 @@ static nk_error_t ink_lowering_add_deps(
   return NK_SUCCESS;
 }
 
-/**
- * The instruction at the end of the lookaround `look` (`nil` for none).
- */
 static nk_error_t ink_lowering_look_end(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -521,10 +504,6 @@ static nk_error_t ink_lowering_look_end(
   return NK_SUCCESS;
 }
 
-/**
- * Whether the pattern has no call, absence operator, back reference nor
- * condition with a level.
- */
 static bool ink_lowering_linear_constructs(ink_lowering_t* self) {
   ink_ir_block_array_t* blocks = self->ir->blocks;
   for (size_t i = 0; i < blocks->len; i++) {
@@ -565,11 +544,8 @@ static bool ink_lowering_back_ref(ink_ir_op_t op) {
 }
 
 /**
- * The order of the blocks: each one is followed, if it can be, by the
- * block it goes to first (the first branch, the body of a repetition,
- * which must follow its head). The head of a loop of `@rotated` waits
- * for the block that goes back to it, so that each iteration goes on to
- * the head with no jump; the matching enters the loop with a jump to it.
+ * The head of a loop of `@rotated` waits for the block that goes back to
+ * it, so that each iteration goes on to the head with no jump.
  */
 static nk_error_t
 ink_lowering_layout(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowering_t* self, ink_usize_array_t** out_result) {
@@ -624,7 +600,7 @@ ink_lowering_layout(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowering_t*
       if (err != NK_SUCCESS) {
         return ink_compiler_leave(scratch, scratch_mark, err);
       }
-      // A loop of a character is its head: its iteration is not placed.
+      // The iteration of a loop of a character is not placed.
       ink_lowering_char_loop_optional_t char_loop = self->char_loops->items[block];
       ink_usize_array_t* successors;
       if (!char_loop.present) {
@@ -642,7 +618,6 @@ ink_lowering_layout(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowering_t*
           return ink_compiler_leave(scratch, scratch_mark, err);
         }
       }
-      // The successors but the first, the last on top.
       size_t i = successors->len;
       while (i > 1) {
         INK_ASSERT(i >= 1);
@@ -663,10 +638,8 @@ ink_lowering_layout(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowering_t*
 }
 
 /**
- * A block with a memo location begins with it: the instruction of the
- * head of a loop that visits the memo table (LOOP_SET, LOOP_PEEK,
- * REPEAT_GREEDY or REPEAT_LAZY) if the block begins with one, MEMO
- * otherwise (if the location is memoized).
+ * A memo location is the instruction of the head of a loop, which visits
+ * the memo table, if the block begins with one, MEMO otherwise.
  */
 static nk_error_t
 ink_lowering_emit_block(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowering_t* self, size_t block) {
@@ -726,10 +699,8 @@ ink_lowering_emit_block(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowerin
 }
 
 /**
- * The operations of `block`, with the optimizations without the PEEKs
- * that tell nothing (the matching after them fails from each byte they
- * fail at; not where the matching moves backward), and with the strings
- * next to each other made one.
+ * A PEEK tells nothing if the matching after it fails from each byte it
+ * fails at.
  */
 static nk_error_t ink_lowering_simplify(
   ink_compiler_t* compiler,
@@ -817,10 +788,6 @@ static nk_error_t ink_lowering_simplify(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * The bytes of the strings of the operations of `ops` from `first`
- * before `last`, those of `Str`, one after another.
- */
 static nk_error_t ink_lowering_joined_strs(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -856,11 +823,6 @@ static nk_error_t ink_lowering_joined_strs(
   return ink_compiler_leave(scratch, scratch_mark, ink_u8_array_dup(compiler, arena, bytes, out_result));
 }
 
-/**
- * The stubs of the choices of more than one branch, after the blocks:
- * each pushes a choice of the branches after its first, and goes to its
- * first.
- */
 static nk_error_t ink_lowering_emit_stubs(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowering_t* self) {
   nk_error_t err;
   size_t i = 0;
@@ -892,10 +854,6 @@ static nk_error_t ink_lowering_emit_stubs(ink_compiler_t* compiler, nk_arena_t* 
   return NK_SUCCESS;
 }
 
-/**
- * An operation is the instruction of its kind with its fields, but an
- * assertion, which is the instruction of the assertion.
- */
 static nk_error_t
 ink_lowering_emit_op(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowering_t* self, ink_ir_op_t op) {
   nk_error_t err;
@@ -1332,9 +1290,6 @@ ink_lowering_emit_op(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowering_t
   return NK_SUCCESS;
 }
 
-/**
- * The instruction of an assertion.
- */
 static ink_lowering_opcode_t ink_lowering_assertion_opcode(ink_ir_assertion_t assertion) {
   switch (assertion) {
     case INK_IR_ASSERTION_BEGIN_LINE:
@@ -1555,7 +1510,6 @@ static nk_error_t ink_lowering_emit_term(
       }
       break;
     case INK_IR_TERM_CALL:
-      // The call returns to the next instruction.
       err = ink_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_CALL, 0, 0, 0);
       if (err != NK_SUCCESS) {
         return ink_compiler_leave(scratch, scratch_mark, err);
@@ -1631,10 +1585,6 @@ static nk_error_t ink_lowering_emit_term(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * Moves to `target`, by nothing if it is the next block (or the block
- * where the matching from it goes on, `IR#through`).
- */
 static nk_error_t
 ink_lowering_jump(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowering_t* self, size_t target, size_t block) {
   nk_error_t err;
@@ -1663,13 +1613,6 @@ ink_lowering_jump(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowering_t* s
   return ink_lowering_label_operand(compiler, arena, self, 1, ink_lowering_label(to));
 }
 
-/**
- * The branches in the order of the priority: pushes a choice of the next
- * branches and goes to the first one. A choice of more than one branch
- * is a stub at the end, which pushes the rest in turn. Two branches
- * whose second one is the next block (the head of a loop after its
- * body) are LOOP_PEEK, at the memo location of `block`.
- */
 static nk_error_t ink_lowering_split(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1767,13 +1710,8 @@ static nk_error_t ink_lowering_split(
 }
 
 /**
- * The choice of the branches of `targets` after the one at `from` (the
- * next instruction goes to the one at `from`): pushed, or by the byte at
- * the position (SPLIT_PEEK) if the first bytes of the branches tell more
- * than that both may succeed. `rest` are the first bytes of the branches
- * from each one to the last (`rest_bytes`), which the stub of the
- * branches after the next one shares, as it shares `targets`: a choice
- * takes the memory and the time of its branches.
+ * The stub of the branches after the next one shares `rest` and
+ * `targets`, so that a choice takes the memory and the time of its branches.
  */
 static nk_error_t ink_lowering_choose(
   ink_compiler_t* compiler,
@@ -1834,10 +1772,7 @@ static nk_error_t ink_lowering_choose(
 }
 
 /**
- * The first bytes of the branches `targets` of the terminator of `block`
- * from each one to the last, and none after the last; none at all
- * (an empty array) where the choice is not by the byte at the position
- * (without the first bytes, or where the matching moves backward).
+ * Empty where the choice is not by the byte at the position.
  */
 static nk_error_t ink_lowering_rest_bytes(
   ink_compiler_t* compiler,
@@ -1876,11 +1811,6 @@ static nk_error_t ink_lowering_rest_bytes(
   return NK_SUCCESS;
 }
 
-/**
- * The table of the choice of the branch of `targets` at `from` and those
- * after it (with their first bytes from each one to the last, `rest`),
- * if it tells more than that both may succeed; none for no `rest`.
- */
 static nk_error_t ink_lowering_table(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1906,9 +1836,7 @@ static nk_error_t ink_lowering_table(
 }
 
 /**
- * The table of SPLIT_PEEK (`INK_PEEK_SIZE` bytes) of a branch whose first
- * bytes are `a` (bit 0) and of the others, whose first bytes are `b`
- * (bit 1), or `nil` if both may succeed from each.
+ * Bit 0 for `a` and bit 1 for `b`, or `nil` if both may succeed from each.
  */
 static nk_error_t ink_lowering_peek_table(
   ink_compiler_t* compiler,
@@ -1957,10 +1885,6 @@ static nk_error_t ink_lowering_peek_table(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * The string of the table of a choice `table`, or of the table where
- * each branch may succeed from each byte for none.
- */
 static nk_error_t ink_lowering_peek_str(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -1987,11 +1911,6 @@ static nk_error_t ink_lowering_peek_str(
   return ink_compiler_leave(scratch, scratch_mark, ink_ir_str(compiler, arena, self->ir, copy, out_result));
 }
 
-/**
- * The heads of the loops (but the loops of a character) that are laid
- * out after their bodies, by the blocks: the first block of the body.
- * The body is the branch of the head whose blocks are in the loop.
- */
 static nk_error_t ink_lowering_rotated_loops(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -2042,20 +1961,6 @@ static bool ink_lowering_in_region(ink_lowering_t* self, size_t region, size_t o
   return current != SIZE_MAX && current == outer;
 }
 
-/**
- * The heads of the greedy loops of a character, not where the matching
- * moves backward, by the blocks (see `char_loop`). A loop whose
- * iteration reads one character of a set is LOOP_SET of the set; the
- * loop of the ranges of an absence operator, whose iteration reads a
- * character before the end of the shortest match, is
- * LOOP_BEFORE_SHORTEST_MATCH of the shortest match. Each runs again from
- * itself, so the head has no operations.
- *
- * The other loops of a character are not: the lazy ones, those whose
- * iteration has another operation (a capture, an assertion), the
- * counted repetitions, and the optional iterations of a small upper
- * bound, which are choices one in another.
- */
 static nk_error_t ink_lowering_char_loops(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -2098,10 +2003,6 @@ static nk_error_t ink_lowering_char_loops(
   return NK_SUCCESS;
 }
 
-/**
- * The loop whose iteration `body` has the operations `ops`, and whose
- * exit is `out`, if it is a loop of a character.
- */
 static nk_error_t ink_lowering_char_loop(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -2149,10 +2050,6 @@ static nk_error_t ink_lowering_char_loop(
   return NK_SUCCESS;
 }
 
-/**
- * The set of the characters that an operation reads, if it reads one
- * character, or `nil`.
- */
 static nk_error_t ink_lowering_char_set_of(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -2255,10 +2152,6 @@ static nk_error_t ink_lowering_char_set_of(
   }
 }
 
-/**
- * A stub of the choice of the branches of `targets` from `from`, of the
- * terminator of `block` (with the first bytes `rest` of `choose`).
- */
 static nk_error_t ink_lowering_stub(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -2284,11 +2177,6 @@ static nk_error_t ink_lowering_stub(
   return NK_SUCCESS;
 }
 
-/**
- * Whether the first instruction of the terminator of `block` is that of
- * the head of a loop, which visits the memo table: LOOP_SET,
- * REPEAT_GREEDY, REPEAT_LAZY or LOOP_PEEK.
- */
 static nk_error_t ink_lowering_loop_head(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -2315,10 +2203,6 @@ static nk_error_t ink_lowering_loop_head(
   return NK_SUCCESS;
 }
 
-/**
- * Whether the choice of `targets` of the terminator of `block` may be
- * LOOP_PEEK: two branches, whose second one is the next block.
- */
 static nk_error_t ink_lowering_loop_peek(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -2351,8 +2235,8 @@ static nk_error_t ink_lowering_loop_peek(
 }
 
 /**
- * The next instruction is the memo location of the block laid out, if
- * it has one not placed yet, and it is memoized (whether it is).
+ * The next instruction is the memo location of the block laid out, if it
+ * has one not placed yet and it is memoized.
  */
 static nk_error_t
 ink_lowering_memo_location(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowering_t* self, bool* out_result) {
@@ -2376,9 +2260,6 @@ ink_lowering_memo_location(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowe
   return NK_SUCCESS;
 }
 
-/**
- * Whether `target` comes right after `block` in the layout.
- */
 static nk_error_t ink_lowering_placed_next(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -2401,9 +2282,6 @@ static ink_lowering_label_t ink_lowering_label(size_t block) {
   return (ink_lowering_label_t){.kind = INK_LOWERING_LABEL_KIND_BLOCK, .index = block};
 }
 
-/**
- * The instruction where the label `target` is.
- */
 static nk_error_t ink_lowering_start_of(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -2428,10 +2306,6 @@ static nk_error_t ink_lowering_start_of(
   return NK_SUCCESS;
 }
 
-/**
- * Emits the instruction `op` with the operands `a`, `b` and `c` (0 for
- * those that it does not have).
- */
 static nk_error_t ink_lowering_emit(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -2452,10 +2326,6 @@ static nk_error_t ink_lowering_emit(
   return NK_SUCCESS;
 }
 
-/**
- * The units of 8 bytes of the instructions of `op`: two for those of
- * three operands (tools/lib/engine_insns.rb, `ink_insn_units`).
- */
 static size_t ink_lowering_units(ink_lowering_opcode_t op) {
   switch (op) {
     case INK_LOWERING_OPCODE_LOOP_SET:
@@ -2470,10 +2340,6 @@ static size_t ink_lowering_units(ink_lowering_opcode_t op) {
   }
 }
 
-/**
- * The operand `memo` (1 to 3) of the instructions of `op`, a memo
- * location.
- */
 static size_t ink_lowering_memo_operand(ink_lowering_opcode_t op) {
   switch (op) {
     case INK_LOWERING_OPCODE_MEMO:
@@ -2486,10 +2352,6 @@ static size_t ink_lowering_memo_operand(ink_lowering_opcode_t op) {
   }
 }
 
-/**
- * The operand `operand` (1 to 3) of the last instruction is the label
- * `target`, fixed when it is placed (`fix`).
- */
 static nk_error_t ink_lowering_label_operand(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -2511,9 +2373,6 @@ static nk_error_t ink_lowering_label_operand(
   return NK_SUCCESS;
 }
 
-/**
- * Sets the operand `operand` (1 to 3) of the instruction `at` to `pc`.
- */
 static void ink_lowering_fix(ink_lowering_t* self, size_t at, size_t operand, size_t pc) {
   switch (operand) {
     case 1:

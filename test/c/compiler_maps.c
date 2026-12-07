@@ -1,24 +1,13 @@
-/**
- * The Hashes and the Sets of the compiler translated to C from the Ruby of
- * lib/naraku/compiler (naraku/internal/compiler.h): their entries in the order
- * in which they were added, through the growth of their hash tables, and the
- * error of the arena; and the case folding of an encoding (`CaseFolds`), whose
- * tables they keep.
- */
-
 #include "test_support.h"
 
 #include <naraku/error.h>
 #include <naraku/internal/compiler.h>
 
-// The `i`-th of `count` codes in a scrambled order (3 is coprime with the
-// counts of the tests, a power of two).
+// 3 is coprime with the counts of the tests, powers of two.
 static uint32_t scrambled(size_t i, size_t count) {
   return (uint32_t)((i * 3 + 1) % count);
 }
 
-// A Set keeps each code once, in the order of their first adds, and finds
-// them through the growth of its hash table, which stays at most half full.
 static void test_set(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
@@ -47,7 +36,6 @@ static void test_set(const void* arg) {
   ink_compiler_free(&compiler);
 }
 
-// A Hash keeps the key of a value set again where it was, with the new value.
 static void test_map(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
@@ -65,7 +53,6 @@ static void test_map(const void* arg) {
   }
   for (size_t round = 0; round < 2; round++) {
     for (size_t i = 0; i < COUNT; i++) {
-      // The keys of the second round in another order, the even ones only.
       size_t key = round == 0 ? scrambled(i, COUNT) : COUNT - 1 - i;
       if (round == 1 && key % 2 != 0) {
         continue;
@@ -83,7 +70,6 @@ static void test_map(const void* arg) {
   ink_compiler_free(&compiler);
 }
 
-// A table that grows past the limit of the arena gives its error.
 static void test_arena_limit(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
@@ -98,7 +84,6 @@ static void test_arena_limit(const void* arg) {
   ink_compiler_free(&compiler);
 }
 
-// Whether `codes` are the `len` codes of `expected`.
 static bool same_codes(const ink_u32_array_t* codes, const uint32_t* expected, size_t len) {
   if (codes == NULL || codes->len != len) {
     return false;
@@ -111,8 +96,6 @@ static bool same_codes(const ink_u32_array_t* codes, const uint32_t* expected, s
   return true;
 }
 
-// The tables of the case folding of UTF-8, kept for the next calls, and the
-// codes whose case folding is a sequence.
 static void test_case_folds(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
@@ -131,7 +114,6 @@ static void test_case_folds(const void* arg) {
   nk_case_fold_t full = nk_case_fold_default();
   nk_case_fold_t simple = {.kind = NK_CASE_FOLD_SIMPLE, .locale = NK_CASE_FOLD_LOCALE_NONE};
 
-  // `ß` folds to `ss` by the full case folding, and to itself by the simple.
   ink_u32_to_u32_array_map_t* multi_folds = NULL;
   CHECK(
     ink_case_folds_multi_folds(&compiler, arena, &folds, full, NK_CHARSET_COMPAT, &multi_folds) == NK_SUCCESS,
@@ -154,8 +136,6 @@ static void test_case_folds(const void* arg) {
   CHECK(ink_case_folds_multi_folds(&compiler, arena, &folds, full, NK_CHARSET_COMPAT, &again) == NK_SUCCESS, "again");
   CHECK(again == multi_folds, "the table of the full case folding is kept");
 
-  // `ß` and `ẞ` (and others) fold to `ss`; `a` is itself the case folding of
-  // `A`.
   ink_u32_array_t* sequence = NULL;
   ink_u32_array_t* codes = NULL;
   CHECK(ink_u32_array_new(&compiler, arena, &sequence) == NK_SUCCESS, "a new array");
@@ -178,9 +158,6 @@ static void test_case_folds(const void* arg) {
   static const uint32_t to_a[] = {0x41, 0x61};
   CHECK(same_codes(codes, to_a, 2), "the codes that fold to a");
 
-  // The codes in the case folding of others: `s` (of `S`, `ſ` and `ß`), and
-  // U+0307 only in that of `İ` (`i` and U+0307); `A` is not, also when it is
-  // asked again.
   static const struct {
     uint32_t code;
     bool other;
@@ -195,7 +172,6 @@ static void test_case_folds(const void* arg) {
     CHECK_EQ(other, others[i].other, "in the case folding of others");
   }
 
-  // An invalid case folding is an error of the encoding.
   ink_u32_array_array_t* classes = NULL;
   nk_case_fold_t invalid = {.kind = NK_CASE_FOLD_FULL, .locale = (nk_case_fold_locale_t)99};
   nk_error_t err = ink_case_folds_classes(&compiler, arena, &folds, invalid, NK_CHARSET_COMPAT, &classes);

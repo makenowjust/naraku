@@ -1,10 +1,7 @@
 /**
  * @file naraku/internal/name_hash.h
  *
- * The perfect hash of normalized names, for the tables of the names of the
- * properties (`src/encoding/prop.c`) and of the characters
- * (`src/encoding/char_name.c`), made by the generators with
- * `tools/lib/unicode/name_hash.rb` (which describes the hash).
+ * Must agree with `tools/lib/unicode/name_hash.rb`, which builds the tables.
  */
 
 #ifndef NARAKU_INTERNAL_NAME_HASH_H
@@ -34,21 +31,16 @@ static inline uint32_t ink_name_hash_fmix32(uint32_t hash) {
   return hash ^ (hash >> 16);
 }
 
-/** A number in 0..count - 1 from a number of 32 bits. */
 static inline uint32_t ink_name_hash_reduce(uint32_t value, uint32_t count) {
   return (uint32_t)(((uint64_t)value * count) >> 32);
 }
 
-/** The word of the 8 bytes at `p`, the first byte the lowest. */
 static inline uint64_t ink_name_hash_word(const uint8_t* p) {
   return (uint64_t)p[0] | ((uint64_t)p[1] << 8) | ((uint64_t)p[2] << 16) | ((uint64_t)p[3] << 24) |
          ((uint64_t)p[4] << 32) | ((uint64_t)p[5] << 40) | ((uint64_t)p[6] << 48) | ((uint64_t)p[7] << 56);
 }
 
-/**
- * The hash of the normalized name `name[0..len)`, which is followed by 8 bytes
- * of zeros (read for its last word).
- */
+/** `name` must be followed by 8 bytes of zeros, read for its last word. */
 static inline uint64_t ink_name_hash(const uint8_t* name, size_t len) {
   uint64_t hash = 0;
   size_t k = 0;
@@ -58,10 +50,6 @@ static inline uint64_t ink_name_hash(const uint8_t* name, size_t len) {
   return ink_name_hash_fmix64(ink_name_hash_mix(hash, ink_name_hash_word(name + k) ^ ((uint64_t)len << 56)));
 }
 
-/**
- * The slot of the hash `hash` in a table of `slot_count` slots, by the
- * displacements of its `bucket_count` buckets.
- */
 static inline uint32_t
 ink_name_hash_slot(uint64_t hash, const uint16_t* displacements, uint32_t bucket_count, uint32_t slot_count) {
   uint16_t displacement = displacements[ink_name_hash_reduce((uint32_t)(hash >> 32), bucket_count)];

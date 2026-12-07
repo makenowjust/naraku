@@ -1,26 +1,12 @@
 # frozen_string_literal: true
 
-# The remaining single-byte encodings (ISO-8859-*, Windows-125*, KOI8-*, IBM*, mac*, TIS-620 and so on).
-# The charsets, quirks and alignments of this family (see
-# tools/lib/compat_rules.rb for define_charset, quirk, quirk_charsets and
-# alignment).
-#
-# - Each charset comes from its original table in
-#   `data/mappings/single_byte/` (unicode.org, and ICU's IBM table for
-#   IBM720; the README there has the sources). The codes 0x00..0x7F are ASCII
-#   in every charset (Ruby's encodings are ASCII-compatible); a table that
-#   says otherwise lists the codes in `ascii_overrides`.
-# - Every byte is a valid code of the single-byte scheme, so `codes` are the
-#   256 bytes, and a byte without a mapping has no property (Cn in the
-#   consistent charset).
+# The remaining single-byte encodings. Every byte is a valid code, and a byte
+# without a mapping has no property.
 module CompatRules
   module_function
 
   SINGLE_BYTE_DIR = 'single_byte'
 
-  # Reads a table of unicode.org (`0xXX<TAB>0xXXXX`, or a sequence
-  # `0xXXXX+0xXXXX` as in Apple's THAI.TXT): `[unicode, sequences]` by byte.
-  # A line without a mapping (e.g. `0x81 #UNDEFINED`) has no entry.
   def read_single_byte_table(file)
     unicode = {}
     sequences = {}
@@ -36,8 +22,7 @@ module CompatRules
     [unicode, sequences]
   end
 
-  # Reads a single-byte table of ICU (`<UXXXX> \xXX |n`): the round-trip
-  # mappings (|0) and the ones only from bytes to Unicode (|3).
+  # The round-trip mappings (|0) and the ones only from bytes to Unicode (|3).
   def read_single_byte_ucm(file)
     File.foreach(File.join(MAPPINGS_DIR, SINGLE_BYTE_DIR, file)).filter_map do |line|
       next unless (m = line.match(/\A<U(\h+)>\s+\\x(\h\h)\s+\|([03])/))
@@ -46,14 +31,8 @@ module CompatRules
     end.to_h
   end
 
-  # Defines the charset `name` of `encoding` from `file` (a unicode.org table,
-  # or an ICU one for `.ucm`). The codes 0x00..0x7F are ASCII (as Ruby's
-  # encodings are ASCII-compatible); the table must agree, except
-  # for `ascii_overrides` (code => the table's code point), which are
-  # replaced by ASCII. `unassigned` are codes the table maps but the encoding
-  # does not have (e.g. 0xA0 of TIS-620). `unconverted` are the codes that
-  # Ruby's converter does not convert (code => `NOT_IN_RUBY_CONVERTER` or
-  # `USER_DEFINED_CODE`). An alignment to nil makes a code unassigned.
+  # 0x00..0x7F are ASCII, and the table must agree but for `ascii_overrides`.
+  # `unassigned` are codes the table maps but the encoding does not have.
   def define_single_byte_charset(name, encoding, file, ascii_overrides: {}, unassigned: [], unconverted: {})
     define_charset(name) do |charset_name|
       unicode, sequences = file.end_with?('.ucm') ? [read_single_byte_ucm(file), {}] : read_single_byte_table(file)
@@ -76,7 +55,6 @@ module CompatRules
     end
   end
 
-  # name => [Ruby's encoding, table, options]
   SINGLE_BYTE_CHARSETS = {
     'iso_8859_2' => ['ISO-8859-2', '8859-2.TXT'],
     'iso_8859_3' => ['ISO-8859-3', '8859-3.TXT'],
@@ -108,8 +86,8 @@ module CompatRules
     # adds the C1 controls and NO-BREAK SPACE (0xA0).
     'tis_620' => ['TIS-620', '8859-11.TXT', { unassigned: [*0x80..0xA0] }],
     'ibm437' => ['IBM437', 'CP437.TXT'],
-    # IBM's table (CDRA) of code page 720, as distributed by ICU (unicode.org
-    # has none). IBM's tables exchange the controls 0x1A, 0x1C and 0x7F.
+    # IBM's table from ICU; unicode.org has none. IBM's tables exchange the
+    # controls 0x1A, 0x1C and 0x7F.
     'ibm720' => ['IBM720', 'ibm-720_P100-1997.ucm', { ascii_overrides: { 0x1A => 0x1C, 0x1C => 0x7F, 0x7F => 0x1A } }],
     'ibm737' => ['IBM737', 'CP737.TXT'],
     'ibm775' => ['IBM775', 'CP775.TXT'],
@@ -140,13 +118,10 @@ module CompatRules
     'mac_thai' => ['macThai', 'APPLE-THAI.TXT'],
     'mac_turkish' => ['macTurkish', 'APPLE-TURKISH.TXT',
                       { unconverted: { 0xF0 => NOT_IN_RUBY_CONVERTER, 0xF5 => NOT_IN_RUBY_CONVERTER } }],
-    # Apple merged Mac OS Ukrainian into Mac OS Cyrillic in Mac OS 9.0
-    # (UKRAINE.TXT has no mappings and points to CYRILLIC.TXT).
+    # Apple merged Mac OS Ukrainian into Mac OS Cyrillic in Mac OS 9.0.
     'mac_ukraine' => ['macUkraine', 'APPLE-CYRILLIC.TXT'],
   }.freeze
 
-  # The alignments to Ruby's converters: where the original table and Ruby's
-  # converter disagree and the converter is not wrong.
   alignment(
     id: 'windows-1255-0xca-hebrew-point-holam-haser-for-vav', charset: 'windows_1255', code: 0xCA, from: nil, to: 0x05BA,
     reason: 'CP1255.TXT of unicode.org (1998) leaves 0xCA undefined; Microsoft later assigned HEBREW POINT HOLAM HASER ' \
@@ -164,52 +139,21 @@ module CompatRules
     source: 'Ruby enc/trans/ibm864-tbl.rb: ["A7",0x20AC], # Euro sign from CCSID 864.'
   )
   # The mac encodings follow Apple's current tables. Ruby's converters follow
-  # the versions before the changes recorded in the headers of the tables
-  # (e.g. the EURO SIGN at 0xDB of macRoman since Mac OS 8.5); they are to be
-  # fixed in Ruby (RUBY_SIDE_FIXES of tools/check_mappings.rb), so they are not
-  # alignments.
+  # older versions; they are to be fixed in Ruby, so they are not alignments.
 
   SINGLE_BYTE_CHARSETS.each do |name, (encoding, file, options)|
     define_single_byte_charset(name, encoding, file, **(options || {}))
   end
 
-  # GB1988 (the Chinese ISO 646) defines only 7 bits, and its 0x24 (¥) and
-  # 0x7E (‾) are ASCII in Ruby (an ASCII-compatible encoding): the
-  # charset is ASCII, and the bytes 0x80..0xFF are unassigned.
+  # GB1988 defines only 7 bits, and its 0x24 (¥) and 0x7E (‾) are ASCII in Ruby.
   define_charset('gb1988') do |name|
     Charset.new(name:, encoding: 'GB1988', codes: (0x00..0xFF).to_a, unicode: (0x00..0x7F).to_h { [it, it] }, place: {})
   end
 
-  # The quirks of the compat charsets of the single-byte encodings: Onigmo's
-  # hand-written tables (enc/iso_8859_*.c, enc/windows_125*.c, enc/koi8_*.c)
-  # where they differ from the correct data and answer consistently. The
-  # errors of these tables are fixed, not kept as quirks:
-  # - the case folding pairs that do not exist: × and ÷ of Windows-1252 and
-  #   Windows-1250 (0xD7, 0xF7), ¯ and ¿ of Windows-1252 (0xAF, 0xBF), € and „
-  #   of ISO-8859-16 (0xA4, 0xA5), and ¶ with Ά and ά of Windows-1253 (0xB6,
-  #   0xA2, 0xDC; the place of Ά in ISO-8859-7);
-  # - the missing folding of the final ς to σ and Σ (0xF2, 0xF3, 0xD3) of
-  #   ISO-8859-7 and Windows-1253;
-  # - the printable characters of 0x80..0x9F (€ ‚ „ … † and so on) marked as
-  #   `[[:cntrl:]]` in Windows-1250, 1252, 1253, 1254 and 1257;
-  # - the borrowed tables of Windows-1255, Windows-1256 and Windows-874 (see
-  #   below), and the character types left from other code pages in the
-  #   bytes of Windows-1250, 1253 and 1257 (those of Windows-1252, ISO-8859-7
-  #   and ISO-8859-13);
-  # - € ™ № (0x88, 0x99, 0xB9) of Windows-1251 without a property, and TAB of
-  #   Windows-1251 in `\p{Print}` (but not in `[[:print:]]`);
-  # - the `:turkic` case mapping of Windows-1257 to the bytes of İ and ı of
-  #   ISO-8859-3 (0xA9, 0xB9; Windows-1257 has neither).
-  #
-  # Windows-1255, Windows-1256 and Windows-874 are replicas of ISO-8859-8,
-  # ISO-8859-6 and ISO-8859-11 in Ruby (`ENC_REPLICATE`), with the tables of
-  # those, which disagree with their own characters (e.g. 0x81 of
-  # Windows-1256, پ, is `[[:cntrl:]]`). Their own compat charsets are the
-  # correct data with the quirks of the borrowed table that are about the same
-  # characters (e.g. SOFT HYPHEN is punct in both); the characters that the
-  # borrowed table does not have get their correct properties.
-
-  # The compat charsets of this family (the encodings defined by Onigmo's own tables).
+  # The quirks keep Onigmo's hand-written tables where they answer
+  # consistently, and fix their plain errors. Windows-1255, Windows-1256 and
+  # Windows-874 borrow the tables of ISO-8859-8, ISO-8859-6 and ISO-8859-11 in
+  # Ruby, and keep only their quirks about the same characters.
   SINGLE_BYTE_COMPAT_CHARSETS = %w[
     iso_8859_2 iso_8859_3 iso_8859_4 iso_8859_5 iso_8859_6 iso_8859_7 iso_8859_8 iso_8859_9 iso_8859_10
     iso_8859_11 iso_8859_13 iso_8859_14 iso_8859_15 iso_8859_16 koi8_r koi8_u windows_1250 windows_1251
@@ -218,10 +162,8 @@ module CompatRules
 
   ISO_8859_COMPAT_CHARSETS = SINGLE_BYTE_COMPAT_CHARSETS.grep(/\Aiso_8859_/).freeze
 
-  # The codes of the charset whose characters are in `points` (Unicode code points).
   def single_byte_codes_of(cs, points) = cs.codes.select { points.include?(cs.unicode[it]) }
 
-  # Removes `codes` from every property.
   def single_byte_no_property(members, codes) = members.each_key { members[it] -= codes }
 
   quirk_charsets('punct-property-is-posix-punct', SINGLE_BYTE_COMPAT_CHARSETS)

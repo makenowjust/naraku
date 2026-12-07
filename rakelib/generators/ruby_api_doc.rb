@@ -6,64 +6,20 @@ require_relative '../generated_files'
 require_relative 'api_doc'
 
 module Generators
-  # The generator of the documentation of the API of the Ruby extension in
-  # Markdown (docs/api/ruby): a page per module or class and the index, from
-  # the sources of the extension in C (ext/naraku/*.c) and in Ruby
-  # (lib/**/*.rb), which define the API together.
-  #
-  # - The sources in Ruby are read with Prism: `module`, `class`, `class <<
-  #   self`, `def`, `attr_reader` (`attr_writer`, `attr_accessor`), the
-  #   constants (a `Data.define` or a `Struct.new` is a class with its
-  #   members; a constant of a module or a class, as `Error = C::Error`, is
-  #   another name of it, which a `class` of that name reopens), the comments
-  #   of the attributes that the code does not define by an `attr_reader`
-  #   (`##` and `:attr_reader: NAME`, e.g., of the members, or of a method of
-  #   C), the constants taken from another module
-  #   (`MODULE.constants.grep(/\APREFIX/).each { const_set(...) }`, or
-  #   without `grep`), and
-  #   `private` and the like. Other ways to define a method are not read.
-  # - The sources in C are read as text: the calls of `rb_define_module`,
-  #   `rb_define_class`, `rb_define_method`, `rb_define_module_function`,
-  #   `rb_define_const` and the like with the names as string literals, and
-  #   the functions of the methods. A function or a macro that defines the
-  #   constant of its argument (a "definer") defines the constants of its
-  #   calls, also through a macro of a header that calls its argument for
-  #   each item of a list. A form that is not read is an error, and so is a
-  #   definition out of the module of the C API (`C_API`) and out of a module
-  #   or a class with `:nodoc:`.
-  # - Everything written is the text of the sources (the parameters of a
-  #   `def`, the names of the parameters of a function in C, the definition
-  #   of a constant, the comments), not what Prism prints, so the output does
-  #   not depend on the version of Prism.
-  # - The definitions of a module or a class of both sides are put together by
-  #   its name (the sources in C are read first).
-  #
-  # The public ones only are written: not a method whose name begins with `_`,
-  # not a private or protected one (`initialize` is written as `new`), not a
-  # private constant, and not one with `:nodoc:`.
-  #
-  # The descriptions are the comments in the form that RDoc reads (see
-  # `CONVENTIONS`, written in the index). In them, a name of the C API in
-  # backticks is linked to its documentation (docs/api/c, by
-  # rakelib/generators/api_doc.rb). The functions of the C API that a method
-  # in Ruby calls are listed with it (the ones of the functions of a module
-  # that it calls, as `Naraku::C.encoding_fold`).
+  # The documentation of the API of the Ruby extension, from its sources in C
+  # and in Ruby. A form in C that is not read is an error. The output is the
+  # text of the sources, not what Prism prints, so that it does not depend on
+  # the version of Prism.
   module RubyApiDoc
     NOTICE = GeneratedFiles.notice(__FILE__)
     ROOT = GeneratedFiles::ROOT
     C_SOURCES = 'ext/naraku/*.c'
     RUBY_SOURCES = 'lib/**/*.rb'
     HEADERS = 'include/**/*.h'
-    # The module of the C API: it and the classes in it have no descriptions,
-    # and their pages link each item to the item of the C API of its name.
     C_API = 'Naraku::C'
-    # The class in the module of the C API, by its path in the module, whose
-    # page is of a class of the API, with the descriptions of Ruby:
-    # `Naraku::C::Error` (`Naraku::Error`), which Ruby reopens. It is of
-    # `nk_error_t`, an enumeration of the codes, not a type of data of C.
+    # It is of `nk_error_t`, an enumeration of the codes, not a type of data of C.
     CLASS_OF_RUBY_IN_C_API = 'Error'
 
-    # How to write the descriptions, written in the index.
     CONVENTIONS = <<~MARKDOWN
       The descriptions are the comments of the sources, in the form that RDoc
       reads, so that the tools of RDoc read the same comments:
@@ -98,32 +54,17 @@ module Generators
         a link to its documentation.
     MARKDOWN
 
-    # A constant or a method: `kind` (:constant, :class_method,
-    # :instance_method), its name, its signature (the lines of a `call-seq`,
-    # or the name with the parameters as written), the parameters as
-    # `Method#parameters` gives them (of a method in Ruby) or the number of
-    # the arguments (`arity`, of a method in C), the definition of a constant
-    # in Ruby as written (`code`), its description, its file, how it is
-    # defined (`origin`: :def, :initialize, :attr_reader, :attr_writer,
-    # :member, :c), the identifiers in the function in C of a method
-    # (`c_names`), the methods that a method in Ruby calls on a constant
-    # (`calls`: `CONSTANT.name`), and the family of a constant of a definer.
+    # `c_names` are the identifiers in the function in C of a method; `calls`
+    # are the methods that a method in Ruby calls on a constant.
     Entry = Struct.new(:kind, :name, :signature, :parameters, :arity, :code, :doc, :file, :origin, :visibility, :nodoc, :c_names,
                        :calls, :family, keyword_init: true) do
       def public? = visibility == :public && !nodoc && !name.start_with?('_')
     end
 
-    # The constants of a definer in C: its name and its file. The constants
-    # taken from another module (`source`, a path) are the ones of the names
-    # beginning with `prefix` there (all of them, with an empty `prefix`),
-    # without a definer, with the statement that takes them as written
-    # (`uses`) and the description before it.
+    # The constants of a definer in C, or the ones taken from the module `source`.
     Family = Struct.new(:definer, :doc, :file, :uses, :source, :prefix, keyword_init: true)
 
-    # A module or a class: its path (`Naraku::Encoding`), `kind` (:module or
-    # :class), its superclass as a path (nil for Object), its description, its
-    # files (the one that defines it first and the ones of its entries), and
-    # its definitions (the entries by `[kind, name]`).
+    # The first of `files` is the one that defines it first.
     Namespace = Struct.new(:path, :kind, :superclass, :doc, :files, :definitions, :nodoc, :hidden, keyword_init: true) do
       def name = path.split('::').last
 
@@ -138,8 +79,6 @@ module Generators
       def public_entries_of_all_kinds = [*constants, *class_methods, *instance_methods]
     end
 
-    # A comment: its text (nil when empty), the lines of its `call-seq` (nil
-    # without one), and whether it has `:nodoc:`.
     Comment = Struct.new(:text, :call_seq, :nodoc)
 
     # The methods that are private whatever `private` says.
@@ -149,9 +88,7 @@ module Generators
 
     # ---- Comments
 
-    # Reads the lines of a comment (without the marks of the comment) as RDoc
-    # does: without the lines between `--` and `++` and the lines of the
-    # directives (`:nodoc:`, `call-seq:` with its indented lines).
+    # As RDoc does.
     def parse_comment(lines)
       lines = lines.map(&:rstrip)
       text = []
@@ -174,9 +111,8 @@ module Generators
       Comment.new(dedent(text), call_seq, nodoc)
     end
 
-    # The lines of a `call-seq`: the rest of its line and the lines indented
-    # after it (taken out of `lines`), without the indentation of the first of
-    # them, so that the lines continuing a signature stay indented under it.
+    # Dedented by the first line, so that the lines continuing a signature stay
+    # indented under it.
     def take_call_seq(param, lines, base_indent)
       first_indent = lines.first.to_s[/\A */].size
       values = []
@@ -188,8 +124,6 @@ module Generators
       values.empty? ? nil : values
     end
 
-    # The lines without the empty ones around them and without their common
-    # indentation (nil when nothing is left).
     def dedent(lines)
       lines = lines.dup
       lines.shift while lines.first&.strip&.empty?
@@ -200,9 +134,7 @@ module Generators
       lines.map { it[indent..] || '' }.join("\n")
     end
 
-    # The comment just before the line `line` (from 1) of the lines of a
-    # source in Ruby, with `:nodoc:` after the code of the line; the directives
-    # of RuboCop and the magic comments are not a part of it.
+    # `line` is from 1. A `:nodoc:` after the code of the line counts.
     def ruby_comment(lines, line)
       first = line - 1
       first -= 1 while first.positive? && lines[first - 1].match?(/\A\s*#/)
@@ -212,15 +144,12 @@ module Generators
       comment
     end
 
-    # The offset of the `/* ... */` comment just before `offset` of a source
-    # in C (with only spaces between them), or nil.
     def c_comment_offset(source, offset)
       before = source[0...offset].rstrip
       before.end_with?('*/') ? before.rindex('/*') : nil
     end
 
-    # Whether the `/* ... */` comment just before `offset` of a source in C
-    # has `:nodoc:` (a comment in C is not a description).
+    # A comment in C is not a description.
     def c_nodoc?(source, offset)
       start = c_comment_offset(source, offset)
       !start.nil? && source[start...offset].match?(%r{^[\s*/]*:nodoc:[\s*/]*$})
@@ -228,7 +157,6 @@ module Generators
 
     # ---- The model
 
-    # The modules and the classes read from the sources, by their paths.
     class Model
       attr_reader :namespaces, :c_api
 
@@ -240,14 +168,10 @@ module Generators
         @aliases = {}
       end
 
-      # The constant `path` names the module or the class `target` (e.g.,
-      # `Naraku::Error = Naraku::C::Error`).
       def add_alias(path, target)
         @aliases[path] = target
       end
 
-      # The path of the module or the class that `path` names: the one of a
-      # constant that names another, or `path` itself.
       def aliased(path) = @aliases.fetch(path, path)
 
       def namespace(path, kind, file, superclass: nil)
@@ -256,7 +180,6 @@ module Generators
         namespace
       end
 
-      # Adds an entry, in the place of an earlier one of the same name.
       def add(namespace, entry)
         entry.visibility = :private if entry.kind != :constant && PRIVATE_NAMES.include?(entry.name)
         namespace.definitions[[entry.kind, entry.name]] = entry
@@ -281,9 +204,7 @@ module Generators
         @private_constants["#{namespace.path}::#{name}"] = visibility == :private if kind == :constant
       end
 
-      # The constants that `namespace` takes from the module or the class
-      # that `source` names in it: the ones of the names beginning with
-      # `prefix`, by their names without it (when all the sources are read).
+      # Added when all the sources are read.
       def take_constants(namespace, source, prefix, doc:, file:, code:)
         @taken << [namespace, source, Family.new(doc:, file:, uses: [code], prefix:)]
       end
@@ -299,11 +220,8 @@ module Generators
         end
       end
 
-      # A constant that is a module or a class is not a constant of the
-      # documentation (its comment is the description of the class), the
-      # superclasses become paths, the files of the entries are added to the
-      # file that defines the module or the class first, and the modules and
-      # the classes in a hidden one are hidden.
+      # A constant that is a module or a class is not documented as a constant:
+      # its comment describes the class.
       def finish
         add_taken_constants
         @namespaces.each_value do |namespace|
@@ -323,7 +241,6 @@ module Generators
         self
       end
 
-      # Whether a module or a class, or one around it, is not public.
       def hidden?(path)
         parts = path.split('::')
         (1..parts.size).any? do |size|
@@ -332,7 +249,6 @@ module Generators
         end
       end
 
-      # The path of the module or the class that `name` names in `scope`.
       def resolve(name, scope)
         name = name.delete_prefix('::')
         parts = scope.split('::')
@@ -345,13 +261,11 @@ module Generators
 
       def public_namespaces = @namespaces.values.reject(&:hidden).sort_by(&:path)
 
-      # Whether `path` is the module of the C API, or a class in it.
       def c_api?(path) = !@c_api.nil? && (path == @c_api || path.start_with?("#{@c_api}::"))
     end
 
     # ---- The sources in Ruby
 
-    # Reads a source in Ruby into the model.
     class RubyReader
       Scope = Struct.new(:namespace, :singleton, :visibility)
 
@@ -380,7 +294,7 @@ module Generators
         statements.body.each { visit(it, scope) }
       end
 
-      # Reads a statement. Returns the `[kind, name]` of the entries that it defines.
+      # Returns the `[kind, name]` of the entries that it defines.
       def visit(node, scope)
         case node
         when Prism::ModuleNode, Prism::ClassNode then visit_namespace(node, scope)
@@ -408,12 +322,8 @@ module Generators
         []
       end
 
-      # The comments of the attributes that the code of a module or a class
-      # does not define by an `attr_reader` (e.g., the members of a
-      # `Data.define`), as RDoc reads them: a comment of its own (not the one
-      # of a statement, and not in a statement) that begins with the lines
-      # `##` and `:attr_reader: NAME` (or `:attr_writer:`, `:attr_accessor:`,
-      # `:attr:`), and the description after them.
+      # As RDoc reads them: a comment of its own that begins with the lines `##`
+      # and `:attr_reader: NAME`.
       def visit_attribute_comments(node, namespace)
         statements = node.body.is_a?(Prism::StatementsNode) ? node.body.body : []
         inside = statements.map { it.location.start_line..it.location.end_line }
@@ -485,8 +395,6 @@ module Generators
         list
       end
 
-      # The methods that the code calls on a constant (`CONSTANT.name`): the
-      # ones that may be functions of the module of the C API.
       def calls_in(node)
         return [] unless node
 
@@ -509,8 +417,6 @@ module Generators
         scope.namespace ? [[:constant, node.name.to_s]] : []
       end
 
-      # A constant of a module or a class (`Error = C::Error`) is another name
-      # of it.
       def visit_alias(node, scope)
         return unless scope.namespace && constant?(node.value)
 
@@ -518,8 +424,7 @@ module Generators
         @model.add_alias(path_in(scope, node.name.to_s), target) if @model.namespaces.key?(target)
       end
 
-      # A constant of `Data.define(...)` or `Struct.new(...)` is a class with
-      # the members as its attributes.
+      # A constant of `Data.define(...)` or `Struct.new(...)` is a class.
       def visit_class_value(node, scope)
         value = node.value
         return unless value.is_a?(Prism::CallNode) && value.receiver.is_a?(Prism::ConstantReadNode)
@@ -530,7 +435,7 @@ module Generators
         namespace = @model.namespace(path_in(scope, node.name.to_s), :class, @file, superclass: base.to_s)
         origins = base == :Data ? %i[member] : %i[member attr_writer]
         symbols_of(value).each do |name|
-          # The description of a member is the one of its comment (`:attr_reader: NAME`).
+          # Its description is the one of its `:attr_reader: NAME`.
           doc = namespace.definitions[[:instance_method, name]]&.doc
           add_attribute(namespace, name, origins, doc, :public, false)
         end
@@ -574,12 +479,8 @@ module Generators
         end
       end
 
-      # The constants taken from another module:
-      # `MODULE.constants.grep(/\APREFIX/).each { const_set(...) }`, which
-      # defines the constants of `MODULE` whose names begin with the prefix, by
-      # their names without it, or `MODULE.constants.each { const_set(...) }`,
-      # which defines all of them, by their names. Reads the statement if it
-      # is one, and returns whether it is.
+      # Reads `MODULE.constants.grep(/\APREFIX/).each { const_set(...) }` or
+      # `MODULE.constants.each { const_set(...) }`.
       def takes_constants?(node, scope)
         return false unless scope.namespace && node.name == :each && node.block.is_a?(Prism::BlockNode)
         return false unless node.block.slice.match?(/\bconst_set\b/)
@@ -598,8 +499,6 @@ module Generators
         true
       end
 
-      # `private` and the like: without arguments, for the definitions after
-      # it; with names or definitions, for them.
       def visit_visibility(node, scope)
         visibility, target = VISIBILITIES[node.name]
         arguments = node.arguments&.arguments || []
@@ -622,30 +521,23 @@ module Generators
 
     # ---- The sources in C
 
-    # Reads the sources in C into the model: `sources` and `headers` are the
-    # texts by their paths (the headers are read for the macros of the lists).
     class CReader
-      # A function and a macro with parameters: `head` is the range of its
-      # name and parameters (of a macro, of all its definition), `body` the
-      # one of the body of a function.
+      # The `head` of a macro is all its definition.
       Function = Struct.new(:name, :parameters, :file, :offset, :head, :body, keyword_init: true)
       Macro = Struct.new(:name, :parameters, :file, :offset, :head, keyword_init: true)
-      # A call: `variable` is the variable that it is assigned to, and
-      # `declared` whether the variable is declared there (`VALUE x = ...`).
+      # `declared` is whether `variable` is declared there (`VALUE x = ...`).
       Call = Struct.new(:name, :arguments, :file, :offset, :line_offset, :variable, :declared, keyword_init: true)
 
       NAMESPACES = {
         'rb_define_module' => [:module, nil, 0, nil], 'rb_define_module_under' => [:module, 0, 1, nil],
         'rb_define_class' => [:class, nil, 0, 1], 'rb_define_class_under' => [:class, 0, 1, 2]
       }.freeze
-      # A function of a module (`rb_define_module_function`) is its public
-      # singleton method (and a private method, for the ones that include it).
+      # A module function is documented as its public singleton method.
       METHODS = {
         'rb_define_method' => %i[instance_method public], 'rb_define_private_method' => %i[instance_method private],
         'rb_define_protected_method' => %i[instance_method protected], 'rb_define_singleton_method' => %i[class_method public],
         'rb_define_module_function' => %i[class_method public]
       }.freeze
-      # The definitions that add nothing to the documentation.
       IGNORED = %w[rb_define_alloc_func].freeze
 
       def initialize(model, sources, headers = {})
@@ -653,19 +545,15 @@ module Generators
         @sources = sources
         @code = sources.transform_values { CReader.without_comments(it) }
         @headers = headers
-        # The paths of the modules and the classes by the variables: the ones
-        # of the files, and the ones declared in a function (by the function).
         @variables = {}
         @locals = Hash.new { |hash, function| hash[function] = {} }
-        # The functions by their names (for the functions of the methods), and
-        # all of them (a name may be of a static function of each file). The
-        # macros are of their files.
+        # And all of them, as static functions of different files may share a name.
         @functions = {}
         @all_functions = []
         @macros = []
       end
 
-      # The source with spaces in the place of its comments (the offsets are kept).
+      # Spaces in the place of the comments, so that the offsets are kept.
       def self.without_comments(source)
         source.gsub(%r{"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|//[^\n]*|/\*.*?\*/}m) do |token|
           token.start_with?('/') ? token.gsub(/[^\n]/, ' ') : token
@@ -685,9 +573,6 @@ module Generators
         raise NotImplementedError, "#{call.file}:#{line}: #{message}"
       end
 
-      # Nothing of the module of the C API has a description: a `/* ... */`
-      # comment just before `offset` of `file`, for what is in `path`, is an
-      # error.
       def refuse_description(path, file, offset)
         return unless @model.c_api?(path)
 
@@ -699,15 +584,11 @@ module Generators
         raise NotImplementedError, "#{file}:#{line}: a description in `#{@model.c_api}` (remove the comment: the page links to the C API)"
       end
 
-      # Whether C keeps `path` out of the documentation: it, or a module or a
-      # class around it, has `:nodoc:`.
       def hidden_in_c?(path)
         parts = path.split('::')
         (1..parts.size).any? { @model.namespaces[parts.take(it).join('::')]&.nodoc }
       end
 
-      # What C defines is of the module of the C API, or out of the
-      # documentation: another definition (`what`, in `path`) is an error.
       def refuse_definition(call, path, what)
         return if @model.c_api?(path) || hidden_in_c?(path)
 
@@ -732,10 +613,6 @@ module Generators
         end
       end
 
-      # The calls in the code that match `pattern` (a pattern of a name and
-      # `(`), each with its arguments, the offset of its line, and the
-      # variable that it is assigned to (declared there when a type is before
-      # it).
       def calls_of(file, code, pattern)
         calls = []
         code.scan(pattern) do
@@ -781,25 +658,18 @@ module Generators
 
       def string_of(argument) = argument[/\A"((?:\\.|[^"\\])*)"\z/, 1]
 
-      # The function around a call.
       def function_around(call) = @all_functions.find { it.file == call.file && it.body.cover?(call.offset) }
 
-      # The path of the module or the class of a variable at a call: the one
-      # of the variable declared in the function around the call, or the one of
-      # the variable of the files.
       def path_of(variable, call)
         function = function_around(call)
         (function && @locals[function][variable]) || @variables[variable]
       end
 
-      # The path of the class that the variable or the constant of Ruby in C
-      # (`rb_cObject`, `rb_eStandardError`) names at a call.
       def class_of(variable, call)
         path_of(variable, call) || variable[/\Arb_[cem]([A-Z]\w*)\z/, 1]
       end
 
-      # The modules and the classes: one in another is defined after it,
-      # wherever its definition is.
+      # One in another is defined after it, wherever its definition is.
       def define_namespaces(calls)
         until calls.empty?
           ready, calls = calls.partition { NAMESPACES.fetch(it.name)[1].nil? || path_of(it.arguments[0], it) }
@@ -820,7 +690,6 @@ module Generators
         end
       end
 
-      # The module or the class of the variable `variable` at a call.
       def namespace_at(variable, call)
         path = path_of(variable, call) || fail_at(call, "the module or the class of `#{variable}` is not found")
         @model.namespaces.fetch(path)
@@ -854,9 +723,6 @@ module Generators
         @model.add(namespace, entry)
       end
 
-      # The signature of a method from its function: the names of its
-      # parameters after the receiver, or the ones that `rb_scan_args` sets
-      # (an optional one is `nil` when not given).
       def signature_of(call, name, function, arity, body)
         if arity >= 0
           parameters = function.parameters.drop(1)
@@ -895,10 +761,9 @@ module Generators
         @model.add(namespace, Entry.new(kind: :constant, name:, file: call.file, origin: :c, visibility: :public, nodoc: false))
       end
 
-      # The constants of a definer: the function or the macro around the
-      # `rb_define_const` whose name is a parameter of it (in a macro, `#name`
-      # or `&(#name)[sizeof("PREFIX") - 1]`, the name without the prefix). The
-      # variable of the module of a macro is the one where the macro is called.
+      # A definer is the function or the macro around the `rb_define_const`
+      # whose name is a parameter of it. The module of a macro is the one where
+      # the macro is called.
       def define_family(call)
         function = function_around(call)
         macro = @macros.find { it.file == call.file && it.head.cover?(call.offset) }
@@ -927,11 +792,8 @@ module Generators
         end
       end
 
-      # The names that the calls of a definer give as its argument `index`,
-      # each with the call: the string literals of the calls of a
-      # function (`literal`), or the identifiers of the calls of a macro (in
-      # its file), also of the ones that a macro of a list makes
-      # (`LIST(DEFINER)`, where `LIST(X)` calls `X` for each item).
+      # The names that the calls of a definer give as its argument `index`, also
+      # through a macro of a list (`LIST(DEFINER)`).
       def uses_of(definer, index, literal)
         @code.flat_map do |file, code|
           next [] unless literal || file == definer.file
@@ -948,8 +810,6 @@ module Generators
         end
       end
 
-      # The arguments `index` of the calls that the macro `name(X)` of a
-      # header (or of a source) makes of `X`.
       def list_items(name, index)
         @lists ||= {}
         @lists[name] ||= @headers.merge(@sources).each_value.filter_map do |text|
@@ -966,9 +826,6 @@ module Generators
 
     def files(pattern) = Dir[File.join(ROOT, pattern)].to_h { [GeneratedFiles.source_path(it), File.read(it)] }.sort.to_h
 
-    # The model of the sources: `c_sources`, `ruby_sources` and `headers` are
-    # the texts by their paths (by default, the ones of the repository), and
-    # `c_api` the path of the module of the C API (nil for none).
     def read(c_sources: files(C_SOURCES), ruby_sources: files(RUBY_SOURCES), headers: files(HEADERS), c_api: C_API)
       model = Model.new(c_api)
       CReader.new(model, c_sources, headers).read
@@ -978,25 +835,19 @@ module Generators
 
     def model = @model ||= read
 
-    # The inputs of the documentation, for the rules of the generated files.
     def inputs
       [C_SOURCES, RUBY_SOURCES, HEADERS].flat_map { Dir[File.join(ROOT, it)] }.map { GeneratedFiles.source_path(it) }.sort +
         [GeneratedFiles.source_path(File.join(__dir__, 'api_doc.rb'))]
     end
 
-    # The paths of the documented modules and classes.
     def namespace_paths = model.public_namespaces.map(&:path)
 
     # ---- The C API
 
-    # Where a name of the C API is documented: its page (from docs/api), its
-    # anchor, and whether it is called as a function.
     Target = Struct.new(:page, :anchor, :callable, keyword_init: true) do
       def to_s = anchor ? "#{page}##{anchor}" : page
     end
 
-    # The names of the public C API (the declarations, the enumerators and
-    # the headers as `include/NAME`), each with its place in its documentation.
     def c_index
       @c_index ||= begin
         names = ApiDoc.header_names('public')
@@ -1023,13 +874,10 @@ module Generators
 
     # ---- Writing
 
-    # The page of a module or a class, from docs/api.
     def page_path(path) = "ruby/#{path.gsub('::', '/')}.md"
 
     def relative(from, to) = Pathname(to.to_s).relative_path_from(Pathname(from).dirname).to_s
 
-    # Writes the pages of a model with the places of the names of the C API
-    # (`c_index`).
     class Writer
       def initialize(model, c_index)
         @model = model
@@ -1044,17 +892,12 @@ module Generators
         target && target != from ? "[`#{name}`](#{RubyApiDoc.relative(from, target)})" : "`#{name}`"
       end
 
-      # The text with links at the names in backticks of the C API and of the
-      # documented modules and classes (out of the blocks of code).
       def linked(from, text)
         text.split(/(^```.*?^```$)/m).each_slice(2).map do |prose, code|
           "#{prose.gsub(/(?<!\[)`([^`\n]+)`/) { link(from, Regexp.last_match(1)) }}#{code}"
         end.join
       end
 
-      # The method in C that a method in Ruby of `namespace` calls as `name`
-      # (`CONSTANT.name`, a function of a module), with its name as written in
-      # the page `from`.
       def callee(from, namespace, name)
         constant, function = name.split('.', 2)
         target = @model.namespaces[@model.resolve(constant, namespace.path)]
@@ -1066,14 +909,11 @@ module Generators
         [found, page ? "[#{label}](#{RubyApiDoc.relative(from, page)}##{ApiDoc.anchor(function)})" : label]
       end
 
-      # The functions of the C API that a method in Ruby calls: the ones of
-      # the methods in C that it calls (and these methods as written).
       def c_calls(from, namespace, entry)
         through = (entry.calls || []).filter_map { callee(from, namespace, it) }
         [through.flat_map { |found, _| found.c_names.select { @c_index[it]&.callable } }.uniq, through.map(&:last)]
       end
 
-      # Where an entry is defined, and the C API that it is made of.
       def source_line(from, namespace, entry)
         how = { attr_reader: 'An attribute, defined', attr_writer: 'An attribute, defined', member: 'A member, defined' }
         line = "#{how.fetch(entry.origin, 'Defined')} in `#{entry.file}`"
@@ -1099,9 +939,6 @@ module Generators
         out.puts
       end
 
-      # The constants: the ones taken from a module together, and the runs
-      # without a description that share a prefix together (as the
-      # declarations of the C API).
       def constant_items(namespace)
         families, singles = namespace.constants.partition(&:family)
         ApiDoc.groups(singles) + families.group_by(&:family).values
@@ -1116,8 +953,6 @@ module Generators
         "The constants #{Writer.taken(family)}`#{family.source}` (#{item.size} constants)"
       end
 
-      # The constants of a family that are taken from its source, up to the
-      # name of the source: the ones of a prefix, or all of them.
       def self.taken(family) = family.prefix.empty? ? 'of ' : "`#{family.prefix}*` of "
 
       def write_constant(out, from, namespace, item)
@@ -1151,19 +986,12 @@ module Generators
         out.puts
       end
 
-      # ---- The module of the C API: its items by the items of the C API
+      # ---- The module of the C API
 
       def snake_case(name) = name.gsub(/([a-z0-9])([A-Z])/, '\1_\2').downcase
 
-      # The type of the C API that a class in the module of the C API holds:
-      # `nk_NAME_t` (e.g., `nk_head_cache_t` for `HeadCache`).
       def c_type_of(namespace) = "nk_#{snake_case(namespace.name)}_t"
 
-      # The name of the C API that an entry of the module of the C API, or of
-      # a class in it, is of: `nk_NAME` for the function `NAME` (a function, or
-      # a type for the function that reads its fields) and `NK_NAME` for the
-      # constant `NAME` of the module; the variable `nk_CLASS_NAME` for the
-      # constant `NAME` of a class (e.g., `nk_encoding_utf_8`).
       def c_name_of(namespace, entry)
         if namespace.path == @model.c_api
           entry.kind == :constant ? "NK_#{entry.name}" : "nk_#{entry.name}"
@@ -1174,8 +1002,6 @@ module Generators
         end
       end
 
-      # The link to the name `name` of the C API, which is an error when the
-      # C API has no such name.
       def c_link(from, name, of)
         target = @c_index[name] || raise(NotImplementedError, "the C API has no `#{name}`, for `#{of}`")
         "[`#{name}`](#{RubyApiDoc.relative(from, target)})"
@@ -1188,9 +1014,6 @@ module Generators
         out.puts
         name = ->(entry) { c_name_of(namespace, entry) }
         line = ->(entry) { "- `#{entry.name}`: #{c_link(from, name.call(entry), "#{namespace.path}::#{entry.name}")}" }
-        # The constants of one place of the C API (e.g., the values of an
-        # enumeration) are together, in the runs of their names that share a
-        # prefix (as the declarations of the C API without a description).
         entries = namespace.constants.map { it.dup.tap { |entry| entry.doc = nil } }
         places = entries.group_by { @c_index[name.call(it)].to_s }.values
         singles, groups = places.flat_map { ApiDoc.groups(it) }.partition { !it.is_a?(Array) }
@@ -1204,14 +1027,10 @@ module Generators
         end
       end
 
-      # Whether the page of a namespace links its items to the C API: the
-      # module of the C API and the classes in it, but `CLASS_OF_RUBY_IN_C_API`.
       def c_api_page?(namespace)
         @model.c_api?(namespace.path) && namespace.path != "#{@model.c_api}::#{CLASS_OF_RUBY_IN_C_API}"
       end
 
-      # The page of the module of the C API, or of a class in it: no
-      # descriptions, and each item with the link to the item of the C API.
       def write_c_api_page(out, from, namespace)
         if namespace.path != @model.c_api
           out.puts c_link(from, c_type_of(namespace), namespace.path)
@@ -1341,11 +1160,8 @@ module Generators
       end
     end
 
-    # The page of the module or the class `path` (docs/api/ruby/PATH.md, with
-    # `/` for `::`).
     def page(out, path) = Writer.new(model, c_index).write_page(out, path)
 
-    # The index of the modules and the classes (docs/api/ruby/README.md).
     def index(out) = Writer.new(model, {}).write_index(out)
   end
 end

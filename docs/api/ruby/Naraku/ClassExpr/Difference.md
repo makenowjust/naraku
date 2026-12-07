@@ -14,8 +14,7 @@ A difference under `(*class_sets)` ([`NK_CLASS_EXPR_DIFFERENCE`](../../../c/nara
 children
 ```
 
-The operands, as an Array of [`Naraku::ClassExpr`](../ClassExpr.md) (two or more, folded
-from the left).
+The operands, folded from the left.
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -25,7 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 span_length
 ```
 
-The length of the expression in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -35,7 +34,12 @@ A member, defined in `lib/naraku/node.rb`.
 span_offset
 ```
 
-The offset of the expression in the pattern, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
+
+## Without a description
+
+- `#span_length`
+- `#span_offset`
 

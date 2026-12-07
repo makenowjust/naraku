@@ -2,19 +2,15 @@
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/compiler_runtime.h>
 
-#include <stdint.h>  // for SIZE_MAX, UINT64_C, uintptr_t
-#include <string.h>  // for memcpy, memmove, memset
+#include <stdint.h>
+#include <string.h>
 
-// The number of the arenas of a compiler (`arena_at`): those from which the
-// translated functions allocate, and those set aside while a stage runs.
 #define ALL_ARENAS 6
 
 static nk_arena_t* arena_at(ink_compiler_t* compiler, size_t i) {
   return i < 2 ? &compiler->arenas[i] : i < 4 ? &compiler->caller_arenas[i - 2] : &compiler->stage_arenas[i - 4];
 }
 
-// Gives `arena`, one of the arenas of `compiler`, the limit of the compiler
-// but for the sizes of the others, before it grows (the arenas grow in turn).
 static void limit_arena(ink_compiler_t* compiler, nk_arena_t* arena) {
   size_t others = 0;
   bool found = false;
@@ -166,12 +162,8 @@ nk_error_t ink_compiler_alloc_items(
   return NK_SUCCESS;
 }
 
-// The runs of this many items that `ink_compiler_sort` sorts by insertion
-// before it merges them.
 #define SORT_RUN 16
 
-// Sorts the `len` items of `size` bytes at `items` by insertion, stably, with
-// `tmp` for an item.
 static void insertion_sort(
   unsigned char* items,
   size_t len,
@@ -185,8 +177,6 @@ static void insertion_sort(
     if (compare(item - size, item, context) <= 0) {
       continue;
     }
-    // The item goes before the items from `j` to `i - 1`, which all go after
-    // it; the one before them does not.
     size_t j = i - 1;
     while (j > 0 && compare(items + (j - 1) * size, item, context) > 0) {
       j--;
@@ -197,9 +187,7 @@ static void insertion_sort(
   }
 }
 
-// Merges the sorted runs `src[lo..mid)` and `src[mid..hi)` of items of `size`
-// bytes into `dst[lo..hi)`, the item of the first run first of two that
-// compare equal.
+// Stable: on a tie, the item of the first run goes first.
 static void merge(
   const unsigned char* src,
   unsigned char* dst,
@@ -256,8 +244,6 @@ nk_error_t ink_compiler_sort(
   for (size_t lo = 0; lo < len; lo += SORT_RUN) {
     insertion_sort(data + lo * item_size, len - lo < SORT_RUN ? len - lo : SORT_RUN, item_size, compare, context, room);
   }
-  // The runs of `width` items are merged in pairs from `src` into `dst`, and
-  // then from `dst` back, until one run has all the items.
   unsigned char* src = data;
   unsigned char* dst = room;
   size_t width = SORT_RUN;
@@ -271,7 +257,7 @@ nk_error_t ink_compiler_sort(
     unsigned char* merged = dst;
     dst = src;
     src = merged;
-    // Twice as wide, without an overflow (the last runs have all the items).
+    // The last runs have all the items, so `width` does not overflow.
     width = width > len / 2 ? len : width * 2;
   }
   if (src != data) {
@@ -302,9 +288,8 @@ size_t ink_compiler_bsearch_index(
   return low;
 }
 
-// The slot of the hash table of `mask + 1` slots where the search for a key of
-// `hash` starts: the hash is mixed (by the finalizer of SplitMix64) so that
-// its low bits depend on all of its bits.
+// The hash is mixed by the finalizer of SplitMix64 so that its low bits depend
+// on all of its bits.
 static size_t first_slot(uint64_t hash, size_t mask) {
   hash ^= hash >> 30;
   hash *= UINT64_C(0xbf58476d1ce4e5b9);
@@ -327,8 +312,7 @@ size_t ink_compiler_table_find(
     return len;
   }
 
-  // The slots of the keys of the same first slot are after it (the next of the
-  // last is the first); one is free, as the table is at most half full.
+  // One slot is free, as the table is at most half full.
   const unsigned char* data = entries;
   size_t mask = slots->len - 1;
   for (size_t i = first_slot(hash(key), mask);; i = (i + 1) & mask) {
@@ -342,8 +326,6 @@ size_t ink_compiler_table_find(
   }
 }
 
-// Puts the index `index` of an entry of `hash` in the first free slot from its
-// first one.
 static void put_slot(size_t* items, size_t mask, uint64_t hash, size_t index) {
   size_t i = first_slot(hash, mask);
   while (items[i] != 0) {
@@ -389,8 +371,7 @@ nk_error_t ink_compiler_table_add(
   return NK_SUCCESS;
 }
 
-// The entry of the table of the copies for `object`: the one that has it, or
-// else the free one where it goes (the table has one, at most half full).
+// The table has a free entry, as it is at most half full.
 static ink_compiler_copied_t* copied_entry(const ink_compiler_t* compiler, const void* object) {
   size_t mask = compiler->copies_len - 1;
   for (size_t i = first_slot((uint64_t)(uintptr_t)object, mask);; i = (i + 1) & mask) {
@@ -401,8 +382,6 @@ static ink_compiler_copied_t* copied_entry(const ink_compiler_t* compiler, const
   }
 }
 
-// Makes the table of the copies twice as large (or of 64 entries at first),
-// in an arena of the stage, with the copies of the table before it.
 static nk_error_t grow_copies(ink_compiler_t* compiler) {
   size_t new_len = 64;
   if (compiler->copies_len > 0) {

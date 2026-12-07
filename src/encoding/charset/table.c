@@ -1,7 +1,5 @@
 #include <naraku/internal/charset.h>
 
-// Operations of table charsets (`INK_CHARSET_KIND_TABLE`).
-
 const ink_charset_prop_t* ink_charset_table_find_prop(const ink_charset_t* cs, nk_char_prop_t char_prop) {
   for (size_t i = 0; i < cs->prop_count; i++) {
     if (cs->props[i].char_prop == char_prop) {
@@ -15,17 +13,13 @@ static bool fold_applies(uint8_t entry_flags, nk_case_fold_t case_fold) {
   return (entry_flags & INK_CHARSET_FOLD_FULL_ONLY) == 0 || case_fold.kind != NK_CASE_FOLD_SIMPLE;
 }
 
-// The index of the first entry of `code` in the table of folding (or
-// `fold_count`). A code may have two entries, its simple folding and then its
-// full folding (`INK_CHARSET_FOLD_FULL_ONLY`, as U+1F88 to U+1F80 and to U+1F00
-// U+03B9).
+// A code may have two entries, its simple folding and then its full folding.
 static size_t first_fold_of(const ink_charset_t* cs, uint32_t code) {
   if (cs->fold_count == 0) {
     return 0;
   }
-  // A binary search without branches on the codes (they are not predictable
-  // for the codes without a folding): the range [base, base + len) holds the
-  // first entry not less than `code`, or its end is it.
+  // Without branches on the codes, which are not predictable for the codes
+  // without a folding.
   const ink_charset_fold_t* base = cs->folds;
   size_t len = cs->fold_count;
   while (len > 1) {
@@ -36,11 +30,8 @@ static size_t first_fold_of(const ink_charset_t* cs, uint32_t code) {
   return (size_t)(base - cs->folds) + (base->code < code ? 1 : 0);
 }
 
-// The entry of the folding of `code` with `case_fold`, or NULL: the full folding
-// with the full case folding if the code has one, otherwise the simple folding.
 static const ink_charset_fold_t* fold_entry(const ink_charset_t* cs, nk_case_fold_t case_fold, uint32_t code) {
-  // Most codes of a multibyte charset are above the last code with a folding
-  // (the ideographs of the CJK charsets): no search for them.
+  // Most codes of a multibyte charset are above the last code with a folding.
   if (cs->fold_count == 0 || code > cs->folds[cs->fold_count - 1].code) {
     return NULL;
   }
@@ -58,7 +49,6 @@ static const ink_charset_fold_t* fold_entry(const ink_charset_t* cs, nk_case_fol
   return found;
 }
 
-// Whether `code` has a full folding apart from its simple one.
 static bool has_full_only_fold(const ink_charset_t* cs, uint32_t code) {
   for (size_t i = first_fold_of(cs, code); i < cs->fold_count && cs->folds[i].code == code; i++) {
     if ((cs->folds[i].flags & INK_CHARSET_FOLD_FULL_ONLY) != 0) {
@@ -68,9 +58,8 @@ static bool has_full_only_fold(const ink_charset_t* cs, uint32_t code) {
   return false;
 }
 
-// Whether an entry (of the folding or of the reverse table) of `code` is the
-// folding of `code` with `case_fold`: a full one only with the full case folding, and
-// a simple one unless the full folding takes its place.
+// A full entry applies only with the full case folding, and a simple one
+// unless the full folding takes its place.
 static bool entry_applies(const ink_charset_t* cs, uint8_t entry_flags, nk_case_fold_t case_fold, uint32_t code) {
   if (!fold_applies(entry_flags, case_fold)) {
     return false;
@@ -92,7 +81,6 @@ size_t ink_charset_table_fold(const ink_charset_t* cs, nk_case_fold_t case_fold,
   return 1;
 }
 
-// Compares the key (the length and the folding) of `unfold` with `codes[0..len)`.
 static int unfold_key_compare(const ink_charset_unfold_t* unfold, const uint32_t* codes, size_t len) {
   if (unfold->len != len) {
     return unfold->len < len ? -1 : 1;
@@ -116,7 +104,7 @@ size_t ink_charset_table_unfold(
 ) {
   size_t count = 0;
   // The reverse table is sorted by the length of the folding, the folding, and
-  // the code: find the entries of each prefix of `codes` by binary search.
+  // the code.
   for (size_t k = exact ? len : 1; k <= len && k <= NK_MAX_FOLD_LEN; k++) {
     size_t lo = 0;
     size_t hi = cs->unfold_count;
@@ -182,7 +170,6 @@ size_t ink_charset_table_case_map(
     option = INK_CHARSET_CASE_MAP_OPTION_TURKIC;
   }
 
-  // Binary search for the first entry of `code`.
   size_t lo = 0;
   size_t hi = table->count;
   while (lo < hi) {

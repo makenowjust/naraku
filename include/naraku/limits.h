@@ -26,62 +26,22 @@ extern "C" {
 #define NK_DEFAULT_MATCH_TIMEOUT_NS 0u
 
 /**
- * Structure representing the limits of reading a pattern into a program:
- * parsing, and compiling when the compiler is in C. The limits of the
- * matchings are separate from these (`nk_match_limits_t`).
- *
- * A pattern may lower a limit by its switch, as written below, at the head
- * of the pattern (see `nk_execution_settings_t`).
- *
- * Exceeding a limit is an error of its own kind, apart from the errors of the
- * pattern, because the limits can be changed.
+ * The limits of parsing and compiling a pattern. A pattern may lower a limit by
+ * its switch at its head.
  */
 typedef struct {
-  // Parsing:
-  /**
-   * The largest number in an interval (e.g., `a{n,m}`). Switch:
-   * `(*max_interval_bound=...)`.
-   */
   uint32_t max_interval_bound;
-  /**
-   * The deepest nesting of groups and character classes (e.g., 3 for
-   * `((a))[[b]]` with `[[b]]` as 2, `(a(?i)b)` as 2: an option without a
-   * group, `(?i)`, nests the rest of its group). The stack of the parser is
-   * at most about 600 bytes per nesting. Switch: `(*max_parse_depth=...)`.
-   */
+  /** Of groups and character classes; `(?i)` nests the rest of its group. */
   uint32_t max_parse_depth;
-  /**
-   * The largest memory for the tree (the arena of the parser), in bytes.
-   * Setting of the implementation: `(**max_parse_arena_size=...)`.
-   */
+  /** In bytes. */
   size_t max_parse_arena_size;
-  /**
-   * The most stack, in bytes, that parsing may use from the stack base of
-   * the options (`nk_parser_options_t`), checked at each nesting (see
-   * `max_parse_depth`). `SIZE_MAX` (the default) does not check it. Setting
-   * of the implementation: `(**max_parse_stack_size=...)`.
-   */
+  /** In bytes from the stack base of the options; `SIZE_MAX` does not check it. */
   size_t max_parse_stack_size;
-
-  // Compiling:
-  /**
-   * The most memory of the NFA of the pattern, by which the matchings run
-   * without backtracking (by the Pike VM, or by the DFA), in bytes: those of
-   * the states that the compiler makes for it, each of the size of a state of
-   * the NFA of the engine, with the counted repetitions expanded (e.g.,
-   * `a{1000}` takes 1000 states at least). The default is 2^20 bytes
-   * (`NK_DEFAULT_MAX_NFA_SIZE`). A pattern whose NFA would be larger has
-   * none, and its matchings backtrack; with `(**no_backtrack)`, compiling it
-   * is an error. The NFA read backward, for the DFA that finds where a match
-   * begins, has the same limit, without an error. Setting of the
-   * implementation: `(**max_nfa_size=...)`.
-   */
+  /** In bytes; a pattern whose NFA would be larger backtracks, or fails to compile with `(**no_backtrack)`. */
   size_t max_nfa_size;
 } nk_pattern_limits_t;
 
-/**
- * Returns the default limits of reading a pattern.
- */
+/** Returns the default limits of reading a pattern. */
 static inline nk_pattern_limits_t nk_pattern_limits_default(void) {
   return (nk_pattern_limits_t){
     .max_interval_bound = NK_DEFAULT_MAX_INTERVAL_BOUND,
@@ -93,56 +53,21 @@ static inline nk_pattern_limits_t nk_pattern_limits_default(void) {
 }
 
 /**
- * Structure representing the limits of a matching (a search, or a matching
- * from one position).
- *
- * Exceeding a limit is an error of its own kind (`NK_ERROR_CATEGORY_LIMIT`),
- * apart from the errors of the pattern and of the input, because the limits
- * can be changed; but a matching that can go on within a limit (see
- * `max_memo_table_size` and `max_dfa_cache_size`) does so instead.
- *
- * A pattern may lower a limit by its switch, as written below, at the head
- * of the pattern (see `nk_execution_settings_t`).
+ * The limits of a matching. A matching that can go on within a limit does so
+ * instead of an error. A pattern may lower a limit by its switch at its head.
  */
 typedef struct {
-  /**
-   * The most memory of the stacks of a matching (of the choices to come back
-   * to, of the changes to undo, and of the registers), in bytes. A matching
-   * that would exceed it stops with an error. `SIZE_MAX` does not check it.
-   * Setting of the implementation: `(**max_match_stack_size=...)`.
-   */
+  /** In bytes; `SIZE_MAX` does not check it. */
   size_t max_match_stack_size;
-  /**
-   * The most memory of the memo table of a matching (the records of the
-   * matchings from the points where it backtracks that failed), in bytes,
-   * with the tables of the nearest ends of the shortest matches of the
-   * absence operators that the matching keeps beside it. A matching whose
-   * memo table would exceed it stops with an error or drops its oldest
-   * records, by the strategy of its memo table (`nk_memo_table_strategy_t`);
-   * one that cannot make such a table within what is left of it searches
-   * for the nearest ends without the table. `SIZE_MAX` does not check it.
-   * Setting of the implementation: `(**max_memo_table_size=...)`.
-   */
+  /** In bytes, with the tables of the absence operators; `SIZE_MAX` does not check it. */
   size_t max_memo_table_size;
-  /**
-   * The most memory of the states of each DFA that a matching builds as it
-   * reads the string, in bytes. A matching whose states would exceed it
-   * drops them and builds them again, which is not an error. Setting of the
-   * implementation: `(**max_dfa_cache_size=...)`.
-   */
+  /** In bytes for each DFA; exceeding it drops the states without an error. */
   size_t max_dfa_cache_size;
-  /**
-   * The longest time of a matching, in nanoseconds of a monotonic clock that
-   * the host gives (Naraku reads no clock of its own): a matching that runs
-   * longer stops with an error. 0 (the default) for no timeout. Switch:
-   * `(*timeout=...)`, in seconds (e.g., `(*timeout=0.5)`).
-   */
+  /** 0 for no timeout; the switch `(*timeout=...)` is in seconds. */
   uint64_t match_timeout_ns;
 } nk_match_limits_t;
 
-/**
- * Returns the default limits of a matching.
- */
+/** Returns the default limits of a matching. */
 static inline nk_match_limits_t nk_match_limits_default(void) {
   return (nk_match_limits_t){
     .max_match_stack_size = NK_DEFAULT_MAX_MATCH_STACK_SIZE,
@@ -152,19 +77,12 @@ static inline nk_match_limits_t nk_match_limits_default(void) {
   };
 }
 
-/**
- * Type of a clock of the host, for the timeout of the matchings
- * (`match_timeout_ns` of `nk_match_limits_t`): returns the time of a
- * monotonic clock in nanoseconds. `user_data` is the data given with it.
- * Naraku reads no clock of its own.
- */
+/** A monotonic clock of the host in nanoseconds, for the timeout. Naraku reads no clock of its own. */
 typedef uint64_t (*nk_clock_t)(void* user_data);
 
 /**
- * Type of an interrupt check of the host, which a matching calls at its
- * check points (where it reads the clock for its timeout): returns true to
- * stop the matching, which then returns `NK_ERR_MATCH_INTERRUPTED`.
- * `user_data` is the data given with it.
+ * An interrupt check of the host, called where the matching reads the clock:
+ * true stops it with `NK_ERR_MATCH_INTERRUPTED`.
  */
 typedef bool (*nk_interrupt_check_t)(void* user_data);
 

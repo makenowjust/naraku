@@ -4,8 +4,7 @@
 
 A module, defined in `lib/naraku/error.rb`.
 
-The codes of the errors ([`nk_error_t`](../../c/naraku/error.md#nk_error_t)) by their names, in
-`Naraku::ErrorCode`: the values of `Naraku::Error#code`.
+The codes of the errors ([`nk_error_t`](../../c/naraku/error.md#nk_error_t)) by their names.
 
 ## Constants
 
@@ -15,8 +14,7 @@ The codes of the errors ([`nk_error_t`](../../c/naraku/error.md#nk_error_t)) by 
 C.constants.grep(/\AERR_/).each { const_set(it.to_s.delete_prefix('ERR_'), C.const_get(it)) }
 ```
 
-Defines the error code `code` in `module`, by its name without `NK_ERR_`
-(e.g., `Naraku::ErrorCode::KEEP_IN_LOOKAROUND`).
+The error codes by their names without `NK_ERR_`.
 
 `AMBIGUOUS_SUBEXP_CALL`,
 `ARENA_SIZE_LIMIT_EXCEEDED`,

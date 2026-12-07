@@ -4,20 +4,9 @@
 
 A module, defined in `lib/naraku/node.rb`.
 
-A node of the tree of a pattern ([`nk_node_t`](../../c/naraku/syntax.md#nk_node_t)), as `Naraku.parse` gives it
-(`Naraku::ParseResult#tree`): an object of the class of its type (e.g., a
-[`Naraku::Node::Capture`](Node/Capture.md) for a capturing group), which has the fields of
-the node of the type. The classes include this module.
-
-The fields are the ones of the struct of the node in C, by their names,
-with these differences: the fields of an [`nk_char_settings_t`](../../c/naraku/syntax.md#nk_char_settings_t) are fields
-of the node itself; a pattern buffer is a String (`buf`, and `name` for a
-`name_buf`); the `type` of an assertion is `assertion_type`, and the one
-of a quantifier `quantifier_type`; the values of the enumerations are
-Symbols; a field that another field makes void is `nil` (e.g., `max`
-without `has_max?`); and a field of true or false is named as a question
-(`positive?` for `is_positive`, and `has_max?` and `ignore_case?` for
-`has_max` and `ignore_case`).
+A node of the tree of a pattern ([`nk_node_t`](../../c/naraku/syntax.md#nk_node_t)), an object of the class of
+its type. A field that another field makes void is `nil`. The offsets and
+the lengths are in bytes.
 
 ## Modules and classes
 
@@ -51,9 +40,7 @@ without `has_max?`); and a field of true or false is named as a question
 child_nodes
 ```
 
-The nodes in the node, in their order, as an Array of `Naraku::Node`:
-`child` (none for `nil`), `yes_child` and `no_child` (not `nil`), or
-`children`; none for a node without them.
+The nodes in the node, in their order, as an Array of `Naraku::Node`.
 
 Defined in `lib/naraku/node.rb`.
 
@@ -63,11 +50,7 @@ Defined in `lib/naraku/node.rb`.
 type
 ```
 
-The type of the node ([`nk_node_type_t`](../../c/naraku/syntax.md#nk_node_type_t)), as a Symbol: `:unknown`,
-`:literal`, `:char_class`, `:char_type`, `:char_prop`, `:char_name`,
-`:dot`, `:newline`, `:grapheme_cluster`, `:keep`, `:back_ref`, `:call`,
-`:assertion`, `:quantifier`, `:capture`, `:group`, `:atomic`,
-`:absence`, `:conditional`, `:concat` or `:alt`.
+The type of the node ([`nk_node_type_t`](../../c/naraku/syntax.md#nk_node_type_t)), as a Symbol.
 
 Defined in `lib/naraku/node.rb`.
 

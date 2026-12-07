@@ -3,9 +3,6 @@
 require 'minitest/autorun'
 require_relative '../lib/kikyo'
 
-# The tests of the Arrays that a function of the C API gives read in place
-# (`nk_encoding_fold_classes_cached`; kikyo/lib/kikyo/views.rb): they are
-# read, and a write of one is an error.
 class ViewsTest < Minitest::Test
   PATH = 'lib/naraku/compiler/sample.rb'
   MESSAGE = 'an Array that nk_encoding_fold_classes_cached gives read in place (its items are those of C)'
@@ -29,7 +26,6 @@ class ViewsTest < Minitest::Test
     assert_includes c, 'ink_u32_array_view(compiler, arena, classes, classes_len, out_result)'
   end
 
-  # A copy of a view is an Array of its own.
   def test_a_copy_of_a_view_written
     c = emit(<<~RUBY)
       #: (C::Encoding enc, C::EncodingCache cache, C::case_fold_t cf) -> Array[u32]
@@ -102,7 +98,6 @@ class ViewsTest < Minitest::Test
     assert_includes error.message, "Naraku::Compiler::Sample.add may write #{MESSAGE}"
   end
 
-  # The view of the result of a method, written by its caller.
   def test_a_view_returned_and_written_is_an_error
     error = assert_raises(Kikyo::Error) { emit(<<~RUBY) }
       #: (C::Encoding enc, C::EncodingCache cache, C::case_fold_t cf) -> void
@@ -128,8 +123,6 @@ class ViewsTest < Minitest::Test
     assert_includes error.message, "this may write #{MESSAGE}"
   end
 
-  # The view in an instance variable, written by another method of the
-  # instance.
   def test_a_view_of_an_instance_variable_written_is_an_error
     error = assert_raises(Kikyo::Error) { emit(<<~RUBY, declarations: <<~DECL) }
       #: (C::Encoding enc, C::EncodingCache cache, C::case_fold_t cf) -> void
@@ -155,7 +148,6 @@ class ViewsTest < Minitest::Test
     assert_includes error.message, "Naraku::Compiler::Holder#add may write #{MESSAGE}"
   end
 
-  # The ranges of `nk_ranges_t` are read in place as well.
   def test_ranges_read_in_place_and_written
     c = emit(<<~RUBY)
       #: (C::Encoding enc, C::EncodingCache cache, C::char_prop_t prop) -> u32
@@ -173,8 +165,6 @@ class ViewsTest < Minitest::Test
                     'this may write an Array that nk_encoding_prop_ranges_cached gives read in place (its items are those of C)'
   end
 
-  # A method writes the Arrays that it makes before its caller has them, so
-  # one of them and a view may be one class of the caller.
   def test_an_array_made_and_written_by_a_callee_with_a_view
     c = emit(<<~RUBY)
       #: (C::Encoding enc, C::EncodingCache cache, C::case_fold_t cf, bool fresh) -> usize
@@ -191,7 +181,6 @@ class ViewsTest < Minitest::Test
       end
     RUBY
     assert_includes c, 'ink_u32_array_view('
-    # But not where the callee writes one that it is given.
     error = assert_raises(Kikyo::Error) { emit(<<~RUBY) }
       #: (C::Encoding enc, C::EncodingCache cache, C::case_fold_t cf, bool fresh) -> usize
       def f(enc, cache, cf, fresh)

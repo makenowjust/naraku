@@ -5,18 +5,8 @@ require_relative 'escapes'
 require_relative 'ir'
 
 module Kikyo
-  # Writes the functions of the Hashes and the Sets of the header, and those
-  # that compare and hash their keys by their contents, as Ruby does: an
-  # integer, an enum or a bool by its value, a tuple or a Struct by its
-  # fields, and an array by its length and its elements (`==` of two arrays
-  # compares them so too).
-  #
-  # The entries of a Hash or a Set are in an array, in the order in which
-  # they were added, and the slots of a hash table hold their indices
-  # (`ink_compiler_table_find` and `ink_compiler_table_add` of
-  # src/compiler/runtime.c, which take the functions of the keys). It also
-  # writes the functions of `clear` of the Arrays, the Hashes and the Sets
-  # that the functions clear (`Escapes::Clears.types`).
+  # Writes the functions of the Hashes and the Sets, and those that compare and
+  # hash their keys by their contents, as Ruby does.
   class CTables
     include CCode
 
@@ -29,7 +19,6 @@ module Kikyo
       tables = @types.select { it.is_a?(Types::Map) || it.is_a?(Types::Set) }
       uniqs = uniq_arrays
       included = included_arrays
-      # A String is hashed as the array of its bytes.
       keys = [*tables.map(&:key), *uniqs.map(&:elem)].map { Types.storage(it) }.uniq
       hashed = closure(keys)
       compared = closure([*compared_arrays, *included.map(&:elem)])
@@ -54,10 +43,6 @@ module Kikyo
 
     private
 
-    # The types of the arrays whose `include?` the functions call, of the
-    # elements compared by a function of their contents (those of the
-    # integers, the enums and the bools are with the other functions of the
-    # arrays).
     def included_arrays
       found = []
       @functions.each do |function|
@@ -68,7 +53,6 @@ module Kikyo
       found.uniq
     end
 
-    # The types of the arrays that the functions compare by `==` or `!=`.
     def compared_arrays
       found = []
       @functions.each do |function|
@@ -79,7 +63,6 @@ module Kikyo
       found.uniq
     end
 
-    # The types of the arrays whose `uniq` the functions call.
     def uniq_arrays
       found = []
       @functions.each do |function|
@@ -88,7 +71,6 @@ module Kikyo
       found.uniq
     end
 
-    # The types of `types` and of their parts.
     def closure(types)
       found = []
       visit = lambda do |type|
@@ -104,7 +86,6 @@ module Kikyo
       found
     end
 
-    # The tables whose `key?` or `include?` the functions call.
     def used_functions
       found = []
       @functions.each do |function|
@@ -115,14 +96,12 @@ module Kikyo
 
     def stem(type) = Types.c_stem(type)
 
-    # The C of the hash `hash` with the value `value` of `type` mixed in.
     def hash_of(type, hash, value)
       return Call.new('ink_compiler_hash_mix', [text(hash), text("(uint64_t)#{value}")]) if Types.scalar?(type)
 
       Call.new("#{stem(type)}_hash", [text(hash), text(value)])
     end
 
-    # The C of whether the values `left` and `right` of `type` are equal.
     def equal_of(type, left, right)
       return text("#{left} == #{right}", EQUALITY) if Types.scalar?(type)
 
@@ -184,8 +163,6 @@ module Kikyo
       out.line('}')
     end
 
-    # The functions of the keys at pointers that the hash table takes
-    # (`ink_compiler_hash_t` and `ink_compiler_equal_t`).
     def key_functions(out, type)
       c = Types.c_value(type)
       out.line
@@ -218,7 +195,7 @@ module Kikyo
 
     def array_clear(out, type)
       out.line
-      out.doc(['Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.'])
+      out.doc(['Empties `array` (`array.clear`) and gives its items back to their arena.'])
       params = [text('ink_compiler_t* compiler'), text("#{type.c}* array")]
       out.function_head('static inline void', Call.new(array_fn(type, :clear), params), ' {')
       out.indented do
@@ -230,8 +207,8 @@ module Kikyo
 
     def table_clear(out, type)
       out.line
-      out.doc(["Empties `table` (`#{type.is_a?(Types::Map) ? 'hash' : 'set'}.clear`): its entries and its hash table are",
-               'put back into the arena of `compiler` that has them.'])
+      out.doc(["Empties `table` (`#{type.is_a?(Types::Map) ? 'hash' : 'set'}.clear`) and gives its entries and its hash",
+               'table back to their arena.'])
       params = [text('ink_compiler_t* compiler'), text("#{type.c}* table")]
       out.function_head('static inline void', Call.new(array_fn(type, :clear), params), ' {')
       out.indented do
@@ -288,8 +265,6 @@ module Kikyo
       out.line('}')
     end
 
-    # Adds the entry `entry` at the end of the entries of `table`, and to its
-    # hash table.
     def append(out, type, table, entry)
       out.line("if (#{table}->len == #{table}->cap) {")
       out.indented do
@@ -305,9 +280,7 @@ module Kikyo
       out.statement('return ', Call.new('ink_compiler_table_add', args.map { text(it) }), ';')
     end
 
-    # `array.uniq`: the items are added to a new array, with a hash table of
-    # them, but those that it has. The hash table is in the arena of the
-    # temporary objects (`ink_compiler_scratch`), released before it returns.
+    # The hash table is in the arena of the temporary objects, released before it returns.
     def array_uniq(out, type)
       elem = Types.c_value(type.elem)
       key = stem(type.elem)
@@ -348,7 +321,6 @@ module Kikyo
       out.line('}')
     end
 
-    # `array.include?(item)` of the elements compared by their contents.
     def array_include(out, type)
       out.line
       out.doc(['Whether `array` has `item`, by its contents (`array.include?(item)`).'])

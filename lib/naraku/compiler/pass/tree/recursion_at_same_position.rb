@@ -3,51 +3,21 @@
 module Naraku
   class Compiler
     # @rbs!
-    #   # A direction of reading.
     #   type direction = :forward | :backward
 
-    # Finds a recursion at the same position: the matching may enter a group
-    # (or the whole pattern) again, at the same position and in the same
-    # direction, by following calls. The matching would never end. Such a
-    # pattern is an error, at a call of the recursion.
-    #
-    # It is judged on the tree, not on a string, taking every way the
-    # matching may go:
-    #
-    # - each branch of an alternation and of a conditional may be taken, and
-    #   every assertion may hold;
-    # - the contents of a quantifier are read unless its upper bound is 0;
-    # - an element may read nothing if it can match the empty string: an
-    #   assertion, `\K`, `(?~X)`, a quantifier of the lower bound 0, a back
-    #   reference to a group that may read nothing, a call of such a group;
-    # - the contents of a lookahead are read forward, and those of a
-    #   lookbehind backward, from the current position; the contents of
-    #   `(?~X)` are read in the direction of the absence, from the current
-    #   position or after it;
-    # - reading backward, the elements of a sequence are read from the last;
-    # - after a lookaround, the position is back where it was.
-    #
-    # A way of calls back to a group and a direction (the ones the matching
-    # may enter) comes back to the same position if it may read nothing. It
-    # may also if it may read both forward and backward, as how many
-    # characters it reads is not estimated. Reading in one direction only,
-    # the recursion goes on only while characters are read, and ends.
-    #
-    # The groups and the directions are told by their keys (`key_of`). It is
-    # translated to C (kikyo/README.md).
+    # Finds a recursion at the same position: by following calls, the matching
+    # may enter a group again at the same position and in the same direction,
+    # and would never end. A way of calls back to a group does so if it may
+    # read nothing, or both forward and backward, as how many characters it
+    # reads is not estimated; reading in one direction only, it ends.
     class RecursionAtSamePosition # :nodoc:
-      # The reading on a way of the matching: whether it may read nothing
-      # (`none`), whether it may read forward (`forward`) and backward
-      # (`backward`), each by some way.
       Reading = Data.define(
         :none, #: bool
         :forward, #: bool
         :backward #: bool
       )
 
-      # A call (the index of its node) that the matching may reach in a group
-      # and a direction (`from`, a key), reading in the direction `dir`
-      # there, and the reading on the way.
+      # A call that the matching may reach from the key `from`, reading in `dir`.
       Edge = Data.define(
         :from, #: usize
         :call, #: usize
@@ -56,11 +26,9 @@ module Naraku
       )
 
       # @rbs!
-      #   # A node to read, in a direction, after a reading.
       #   %a{fields: index dir reading}
       #   type visit = [usize, direction, Reading]
       #
-      #   # A key whose edges are searched, and the next of them.
       #   %a{fields: key next}
       #   type cursor = [usize, usize]
 
@@ -75,8 +43,7 @@ module Naraku
         @may_read = may_read_nodes
       end
 
-      # The first call (in the pattern, whose order the nodes are in) of a
-      # recursion at the same position: the index of its node, or `nil`.
+      # The first call in the pattern of a recursion.
       #
       #: () -> usize?
       def find
@@ -85,7 +52,6 @@ module Naraku
 
         num_keys = @tree.groups.size * 2
         found = Array.new(@tree.nodes.size, false)
-        # The calls of the ways back to a group that may read nothing.
         empty = [] #: Array[bool]
         edges.each { empty << it.reading.none } # rubocop:disable Style/MapIntoArray
         empty_components = components(edges, empty)
@@ -93,8 +59,6 @@ module Naraku
           target = target_of(edge)
           found[edge.call] = true if edge.reading.none && empty_components[edge.from] == empty_components[target]
         end
-        # The calls of the groups of ways back (a strongly connected
-        # component) that may read both forward and backward.
         all = components(edges, Array.new(edges.size, true))
         forward = Array.new(num_keys, false)
         backward = Array.new(num_keys, false)
@@ -118,20 +82,13 @@ module Naraku
 
       private
 
-      # The key of the group `num` entered in the direction `dir`.
-      #
       #: (u32 num, direction dir) -> usize
       def key_of(num, dir) = dir == :forward ? num * 2 : (num * 2) + 1
 
-      # The key of the group that the call of `edge` enters, in the direction
-      # it is read in.
-      #
       #: (Edge edge) -> usize
       def target_of(edge) = key_of(@tree.nodes[edge.call].capture_num, edge.dir)
 
-      # Whether each node may read a character (a call and a back reference
-      # are taken to may): from the last node, so that the children of a node
-      # come before it.
+      # From the last node, so that the children of a node come before it.
       #
       #: () -> Array[bool]
       def may_read_nodes
@@ -153,16 +110,12 @@ module Naraku
         may_read
       end
 
-      # Whether a quantifier reads its child: its upper bound is not 0.
-      #
       #: (Tree::Node node) -> bool
       def repeats?(node)
         upper = node.upper_bound
         upper.nil? || upper.positive?
       end
 
-      # Whether a child of the node at `index` is true in `values`.
-      #
       #: (Array[bool] values, usize index) -> bool
       def any_child?(values, index)
         child = index + 1
@@ -174,19 +127,12 @@ module Naraku
         false
       end
 
-      # The reading after an element read in the direction `dir`, which may
-      # read a character if `may_read`, and may read nothing if `nullable`.
-      #
       #: (Reading reading, direction dir, bool may_read, bool nullable) -> Reading
       def then_read(reading, dir, may_read, nullable)
         Reading.new(reading.none && nullable, reading.forward || (may_read && dir == :forward),
                     reading.backward || (may_read && dir == :backward))
       end
 
-      # The calls that the matching may reach, from the groups and the
-      # directions that it may enter by a call (with the whole pattern read
-      # forward), each in the order in which they are entered.
-      #
       #: () -> Array[Edge]
       def entered_edges
         entered = Array.new(@tree.groups.size * 2, false)
@@ -212,12 +158,8 @@ module Naraku
         edges
       end
 
-      # Adds the calls that the matching of the group and the direction of
-      # the key `from` may reach to `edges`: each with the direction it is
-      # read in and the reading on the way there, in the order of the
-      # matching. `pending` is the stack of the nodes to read, empty before
-      # and after (one for all the keys, so that the search from each key
-      # allocates nothing but its edges).
+      # In the order of the matching. `pending` is empty before and after,
+      # shared so that a search allocates nothing but its edges.
       #
       #: (Array[Edge] edges, Array[visit] pending, usize from) -> void
       def add_calls(edges, pending, from)
@@ -237,7 +179,6 @@ module Naraku
           when C::NODE_TYPE_QUANTIFIER
             next unless repeats?(node)
 
-            # The earlier iterations, if any.
             upper = node.upper_bound
             more = upper.nil? || upper > 1
             push_children(pending, index, dir, then_read(reading, dir, more && any_child?(@may_read, index), true))
@@ -245,9 +186,7 @@ module Naraku
             # X is read from the current position, or after it.
             push_children(pending, index, dir, then_read(reading, dir, true, true))
           when C::NODE_TYPE_CONCAT
-            # Each child after the readings of those before it in the
-            # direction: the first read on the top, and the readings from
-            # there.
+            # Each child after the readings of those before it in the direction.
             first = pending.size
             add_children(pending, index, dir, reading)
             reverse_from(pending, first) if dir == :forward
@@ -263,8 +202,7 @@ module Naraku
         end
       end
 
-      # Adds the children of the node at `index` to `pending`, each to read
-      # in the direction `dir` after `reading`, the first read first.
+      # The first child is read first.
       #
       #: (Array[visit] pending, usize index, direction dir, Reading reading) -> void
       def push_children(pending, index, dir, reading)
@@ -273,8 +211,7 @@ module Naraku
         reverse_from(pending, first)
       end
 
-      # Adds the children of the node at `index` to `pending`, each to read
-      # in the direction `dir` after `reading`, the last on the top.
+      # The last child is on the top.
       #
       #: (Array[visit] pending, usize index, direction dir, Reading reading) -> void
       def add_children(pending, index, dir, reading)
@@ -286,8 +223,6 @@ module Naraku
         end
       end
 
-      # Reverses the visits of `pending` from the index `first`.
-      #
       #: (Array[visit] pending, usize first) -> void
       def reverse_from(pending, first)
         return if pending.size - first < 2
@@ -303,11 +238,7 @@ module Naraku
         end
       end
 
-      # The strongly connected components of the keys, by the edges that are
-      # `used`: the component of each key, the same for two keys that reach
-      # each other by them. The keys are searched by the edges from them,
-      # then each component is found from the key whose search ended last, by
-      # the edges to them.
+      # By the edges that are `used` (Kosaraju's algorithm).
       #
       #: (Array[Edge] edges, Array[bool] used) -> Array[usize]
       def components(edges, used)
@@ -324,7 +255,6 @@ module Naraku
           outgoing[edge.from] << i
           incoming[target_of(edge)] << i
         end
-        # The keys in the order in which their searches end.
         order = [] #: Array[usize]
         visited = Array.new(num_keys, false)
         num_keys.times do |root|

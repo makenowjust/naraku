@@ -2,7 +2,5 @@
 
 # naraku.h
 
-The API of Naraku: this header includes all the public headers of
-`naraku/`, but the ones for prism (`naraku_prism.h`, which prism includes
-instead of this header, and `naraku/prism_encodings.h`).
+The API of Naraku: the public headers but the ones for prism.
 

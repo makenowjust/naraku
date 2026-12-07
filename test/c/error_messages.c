@@ -1,13 +1,3 @@
-/**
- * The messages of the errors: `nk_prism_error_message` gives the same message
- * as `nk_error_message` for every error that the parsers return (the errors of
- * the resources, the internal errors, the errors of the pattern and the
- * exceeded limits, but the errors of a matching), and the message of a bug
- * for the others (the errors of a matching, of the caller and of the input).
- * Every error has a message of its own, not that of an unknown error. The
- * errors of a matching are in the categories of their ranges.
- */
-
 #include "test_support.h"
 
 #include <naraku/error.h>
@@ -16,7 +6,7 @@
 #include <stdbool.h>
 #include <string.h>
 
-// Codes up to this one are tried; the errors are below 900.
+// The errors are below 900.
 #define MAX_TRIED_CODE 1000
 
 static bool same_message(const uint8_t* a, const uint8_t* b) {
@@ -56,7 +46,7 @@ static void test_prism_messages(const void* arg) {
     nk_error_t err = (nk_error_t)code;
     const uint8_t* message = nk_error_message(err);
     if (same_message(message, unknown)) {
-      continue;  // not an error
+      continue;
     }
     errors++;
     const uint8_t* prism_message = nk_prism_error_message(err);
@@ -75,7 +65,6 @@ static void test_matching_categories(const void* arg) {
     nk_error_t err;
     nk_error_category_t category;
   } cases[] = {
-    // The host stopped the matching: a resource, like no memory.
     {NK_ERR_MATCH_INTERRUPTED, NK_ERROR_CATEGORY_RESOURCE},
     {NK_ERR_MATCH_STACK_LIMIT_EXCEEDED, NK_ERROR_CATEGORY_LIMIT},
     {NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED, NK_ERROR_CATEGORY_LIMIT},

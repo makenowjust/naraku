@@ -5226,12 +5226,8 @@ const int32_t INK_UNICODE_CASE_SIMPLE_DELTAS[256] = {
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 };
 
-// The information of the codes: the item (0, a fold item i as i + 1, or a
-// case map item j as 0x8000 | (j + 1)), the classes (INK_CASE_CONTEXT_*) and
-// the simple mapping (INK_UNICODE_CASE_SIMPLE_DELTAS), the third stage of a
-// three-stage table (INK_UNICODE_CASE_INFO_STAGE1 and
-// INK_UNICODE_CASE_INFO_STAGE2). Shared with src/encoding/encoding.c through
-// case_info_unicode.h.
+// The third stage of a three-stage table: the item (0, a fold item i as i + 1,
+// or a case map item j as 0x8000 | (j + 1)), the classes and the simple mapping.
 const struct ink_unicode_case_info INK_UNICODE_CASE_INFOS[] = {
   {0x0000, 8, 0},
   {0x0000, 8, 0},
