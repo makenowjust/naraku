@@ -175,7 +175,7 @@ module Kikyo
     # `array << value` as a value: the array, after the value is pushed.
     def push_value(ir)
       array = stable(value(ir.array), ir.array.type, 'array')
-      call_checked(Call.new(array_fn(ir.array.type, :push), [text('compiler'), text('arena'), array, value(ir.value)]))
+      call_checked(Call.new(array_fn(ir.array.type, :push), [text('compiler'), arena_for(ir), array, value(ir.value)]))
       array
     end
 
@@ -229,7 +229,7 @@ module Kikyo
         else
           result = value(ir.value)
         end
-        call_checked(Call.new(array_fn(ir.map.type, :put), [text('compiler'), text('arena'), map, key, result]))
+        call_checked(Call.new(array_fn(ir.map.type, :put), [text('compiler'), arena_for(ir), map, key, result]))
       end
       @out.line('}')
     end
@@ -237,10 +237,10 @@ module Kikyo
     # An array literal of values into `lvalue`: a new array, with each value
     # pushed to it.
     def array_literal_into(lvalue, ir)
-      call_checked(Call.new(array_fn(ir.type, :new), [text('compiler'), text('arena'), text(address_of(lvalue))]))
+      call_checked(Call.new(array_fn(ir.type, :new), [text('compiler'), arena_for(ir), text(address_of(lvalue))]))
       ir.elements.each do |item|
         item_c = value(item)
-        call_checked(Call.new(array_fn(ir.type, :push), [text('compiler'), text('arena'), text(lvalue), item_c]))
+        call_checked(Call.new(array_fn(ir.type, :push), [text('compiler'), arena_for(ir), text(lvalue), item_c]))
       end
     end
 
@@ -588,12 +588,12 @@ module Kikyo
       type = ir.type
       allocated = temp_name('allocated')
       @out.line("void* #{allocated} = NULL;")
-      call_checked(Call.new('ink_compiler_alloc', [text('compiler'), text('arena'), text("sizeof(#{type.c})"), text("&#{allocated}")]))
+      call_checked(Call.new('ink_compiler_alloc', [text('compiler'), arena_for(ir), text("sizeof(#{type.c})"), text("&#{allocated}")]))
       @out.line("#{Types.c_value(type)} #{lvalue} = (#{Types.c_value(type)})#{allocated};")
       @out.line("*#{lvalue} = (#{type.c}){0};")
       return unless ir.init
 
-      args = [*(ir.init.fallible ? [text('compiler'), text('arena')] : []), text(lvalue), *ir.args.map { value(it) }]
+      args = [*(ir.init.fallible ? [text('compiler'), arena_for(ir)] : []), text(lvalue), *ir.args.map { value(it) }]
       call = Call.new(ir.init.c_name, args)
       ir.init.fallible ? call_checked(call) : @out.statement('', call, ';')
     end
@@ -601,9 +601,9 @@ module Kikyo
     # A sorted copy of an array into `lvalue`: the copy, sorted in place.
     def sorted_copy_into(lvalue, ir)
       type = ir.type
-      call_checked(Call.new(array_fn(type, :dup), [text('compiler'), text('arena'), value(ir.array), text(address_of(lvalue))]))
+      call_checked(Call.new(array_fn(type, :dup), [text('compiler'), arena_for(ir), value(ir.array), text(address_of(lvalue))]))
       context = block_context(ir.block)
-      call_checked(Call.new(array_fn(type, :sort), [text('compiler'), text('arena'), text(lvalue), text(@block_names[ir.block]), text(context)]))
+      call_checked(Call.new(array_fn(type, :sort), [text('compiler'), arena_for(ir), text(lvalue), text(@block_names[ir.block]), text(context)]))
     end
 
     def quantified_into(lvalue, ir, declare: false)

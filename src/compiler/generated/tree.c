@@ -62,19 +62,21 @@ bool ink_tree_reads_levels(ink_tree_t* self) {
 nk_error_t
 ink_tree_keep_reachable(ink_compiler_t* compiler, nk_arena_t* arena, ink_tree_t* self, size_t index, bool* out_result) {
   nk_error_t err;
+  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_bool_array_t* called;
-  err = ink_bool_array_new_filled(compiler, arena, self->groups->len, false, &called);
+  err = ink_bool_array_new_filled(compiler, scratch, self->groups->len, false, &called);
   if (err != NK_SUCCESS) {
-    return err;
+    return ink_compiler_leave(scratch, scratch_mark, err);
   }
   ink_usize_array_t* pending;
-  err = ink_usize_array_new(compiler, arena, &pending);
+  err = ink_usize_array_new(compiler, scratch, &pending);
   if (err != NK_SUCCESS) {
-    return err;
+    return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  err = ink_usize_array_push(compiler, arena, pending, index);
+  err = ink_usize_array_push(compiler, scratch, pending, index);
   if (err != NK_SUCCESS) {
-    return err;
+    return ink_compiler_leave(scratch, scratch_mark, err);
   }
   while (pending->len != 0) {
     INK_ASSERT(pending->len > 0);
@@ -86,13 +88,13 @@ ink_tree_keep_reachable(ink_compiler_t* compiler, nk_arena_t* arena, ink_tree_t*
       ink_tree_node_t node = self->nodes->items[i];
       if (node.type == NK_NODE_TYPE_KEEP) {
         *out_result = true;
-        return NK_SUCCESS;
+        return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
       }
       if (node.type == NK_NODE_TYPE_CALL && !called->items[node.capture_num]) {
         called->items[node.capture_num] = true;
-        err = ink_usize_array_push(compiler, arena, pending, self->groups->items[node.capture_num]);
+        err = ink_usize_array_push(compiler, scratch, pending, self->groups->items[node.capture_num]);
         if (err != NK_SUCCESS) {
-          return err;
+          return ink_compiler_leave(scratch, scratch_mark, err);
         }
       }
       INK_ASSERT(i <= SIZE_MAX - 1);
@@ -100,5 +102,5 @@ ink_tree_keep_reachable(ink_compiler_t* compiler, nk_arena_t* arena, ink_tree_t*
     }
   }
   *out_result = false;
-  return NK_SUCCESS;
+  return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }

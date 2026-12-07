@@ -58,12 +58,14 @@ The files of Kikyo are in `kikyo/lib/kikyo`:
 | `headers.rb`, `c_api.rb` | Read the declarations of the headers with clang (`Headers`), and make the namespaces `Naraku::C` and `Naraku::Internal` of them, with the types and the calls of their functions (`CApi`; see [The C API](#the-c-api)). |
 | `checker.rb`, `expressions.rb`, `operators.rb`, `narrowings.rb`, `library_blocks.rb`, `multiple_assignments.rb`, `exception_classes.rb`, `stages.rb`, `c_api_checks.rb` | Checks the bodies of the methods, and makes their typed representation (`Checker`). |
 | `call_graph.rb` | Marks the methods that may fail and those that use `self`, and rejects a recursion. |
+| `escapes.rb` | Finds the objects that each function may give out, and so the arena of each of its allocations (see [Arenas](#arenas)). |
 | `ir.rb`, `types.rb` | The typed representation, and the types with their C. |
-| `c_header.rb`, `c_constants.rb`, `c_tables.rb`, `c_copies.rb`, `c_bits.rb`, `c_emitter.rb`, `c_expressions.rb`, `c_optionals.rb`, `c_blocks.rb`, `c_calls.rb`, `c_api_calls.rb`, `c_api_arrays.rb`, `placement.rb`, `c_code.rb` | Write the header and the sources, laid out as clang-format does (`.clang-format`): a call that does not fit its line with its arguments one per line, a chain of `&&` or `\|\|` with its operands broken after the operators, aligned with the first, and a condition of `if` or `while` that does not fit on the lines between `if (` and `) {`. |
+| `c_header.rb`, `c_constants.rb`, `c_tables.rb`, `c_copies.rb`, `c_bits.rb`, `c_emitter.rb`, `c_arenas.rb`, `c_expressions.rb`, `c_optionals.rb`, `c_blocks.rb`, `c_calls.rb`, `c_api_calls.rb`, `c_api_arrays.rb`, `placement.rb`, `c_code.rb` | Write the header and the sources, laid out as clang-format does (`.clang-format`): a call that does not fit its line with its arguments one per line, a chain of `&&` or `\|\|` with its operands broken after the operators, aligned with the first, and a condition of `if` or `while` that does not fit on the lines between `if (` and `) {`. |
 | `ruby_checks.rb` | The checks in Ruby of the values that the C asserts, and of what it takes for granted, for the tests. |
 
 The tests are `kikyo/test/kikyo_test.rb` (the C of the constructions, and the
-errors) and `kikyo/test/translated_test.rb` (the C against the Ruby, through
+errors), `kikyo/test/escapes_test.rb` (the arenas of the allocations, and
+their C) and `kikyo/test/translated_test.rb` (the C against the Ruby, through
 the functions of `Naraku::Internal` of `ext/naraku/compiler.c` and the two
 implementations of `Naraku::Compiler`), which `rake test:kikyo` runs, and
 `test/c/compiler_sets.c`, `test/c/compiler_maps.c` and
@@ -161,11 +163,12 @@ Two types of the same name in C (a Data `Repeat` and a tuple `repeat` of
 
 A method that may fail (it makes an Array, a Hash or a Set, adds to one,
 raises, or calls a method that may fail) is a function that returns
-`nk_error_t`, takes the
-compiler first and gives its value through its last parameter:
+`nk_error_t`, takes the compiler and the arena of the objects that it gives
+out first (see [Arenas](#arenas)), and gives its value through its last
+parameter:
 
 ```c
-nk_error_t ink_code_ranges_complement(ink_compiler_t* compiler, ink_code_range_array_t* a, ink_code_range_array_t** out_result);
+nk_error_t ink_code_ranges_complement(ink_compiler_t* compiler, nk_arena_t* arena, ink_code_range_array_t* a, ink_code_range_array_t** out_result);
 ```
 
 Each call of one returns its error:
@@ -191,24 +194,101 @@ Unsupported` of an exception class of the translated files returns its code
 (see [Exception classes](#exception-classes)); any other `raise` is a bug of
 Naraku, and returns `NK_ERR_INTERNAL_ERROR`.
 
-The arrays are allocated from the arena of the compiler
-(`ink_compiler_init(compiler, size_limit)`): its limit is checked
+The arrays are allocated from the arenas of the compiler
+(`ink_compiler_init(compiler, size_limit)`): their limit, in all, is checked
 (`NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED`), as the sizes against an overflow, and
 `ink_compiler_free` releases them all at once. An array grows twice as large
-when it is full. A stage runs in an arena of its own, which is freed after it
-(see [Stages](#stages)): the arenas of a compilation have the limit in all,
-and `ink_compiler_free` releases all of them.
+when it is full.
 
 A method that calls itself, directly or through others, is out of the subset:
 the C has no recursion whose depth grows with the input.
 
+### Arenas
+
+The compiler has two arenas (`arenas`), from which the translated functions
+allocate in turn. A function allocates the objects that may be reachable
+after it returns (from its result, its parameters, `self`, or the objects that
+they have) from the arena that its caller passes (`arena`), and its other
+objects from the other one (`scratch`, `ink_compiler_scratch(compiler,
+arena)`), which it releases at its exit: it marks it at its entry, and each of
+its returns, of a value or of an error, releases it back to the mark.
+
+```c
+nk_error_t ink_sample_count(ink_compiler_t* compiler, nk_arena_t* arena, ink_u32_array_t* a, size_t* out_result) {
+  nk_error_t err;
+  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_u32_array_t* t;
+  err = ink_u32_array_new(compiler, scratch, &t);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  ...
+  *out_result = t->len;
+  return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+}
+```
+
+A call passes the callee the arena of the objects that the callee may give
+out there: the caller's `arena` if one of them may be reachable after the
+caller returns, and its `scratch` otherwise. The callee's `scratch` is then
+the other arena, which it releases to the mark that it took, above the
+objects of its caller. So the objects are freed at the exit of the function
+whose callers do not reach them, as if their stack of calls were the stack
+of the arenas. A function that allocates nothing in its `scratch`, and passes
+it to no call, neither marks nor releases it.
+
+Kikyo finds the arena of each allocation from the types and the
+assignments of the bodies (`kikyo/lib/kikyo/escapes.rb`), without
+annotations:
+
+- the objects are classes of the objects of the arena (the new objects of
+  each expression of a function, and those of its parameters and `self`),
+  and the objects that an object has are in the classes of its parts: the
+  elements of an Array or a Set, the keys and the values of a Hash, each
+  instance variable of an instance and each field of a tuple, a Struct or a
+  union;
+- a local has the classes of the values assigned to it, from an assignment
+  to the next one along the statements (those of the branches joined after
+  them, and those of a loop until its head has all of them), so that an
+  object that a local had before is not one that it has after;
+- an object put in another (`a << x`, `h[k] = v`, `@x = v`, `a[i] = v`,
+  `s.x = v`) is in the class of that part of it, which is then one class
+  with the class of the object;
+- the classes of the parameters, of `self` and of the result may be
+  reachable after the function returns, and so may their parts;
+- the result of a function of the C API is new, with the arrays that it
+  has, all in the arena of the call;
+- a call is read through the summary of its callee: the classes that the
+  callee reaches from its parameters, `self` and its result, as it puts them
+  in one another, which the classes of the arguments of the call take, and
+  those of which the callee allocates or grows an object (as it does in its
+  own `arena`, which the caller passes accordingly). The summaries are made
+  from the callees to their callers (there is no recursion).
+
+An allocation, or an array, a Hash or a Set that grows (with its hash table),
+is in `arena` if one of its classes may be reachable after the function
+returns, and in `scratch` otherwise. What Kikyo cannot tell apart is in
+`arena`: an object that may be in the same class as one that the function
+gives out (the classes do not see the order of the statements but of the
+assignments of the locals) is given out with it.
+
+The functions of the runtime take the arena of their objects: a sort
+(`ink_compiler_sort`) takes its room from the arena that it is given, and
+releases it after the sort; `a.uniq` keeps its hash table in the other arena,
+which it releases before it returns. Under AddressSanitizer, the bytes that a
+release gives back are poisoned (`ink_arena_release`), so that a read or a
+write of an object after its function returned is an error of ASan.
+
+The Ruby has nothing of the arenas: its objects are freed by the GC.
+
 ### Stages
 
 A method of `#: %a{stage} (PARAMS) -> TYPE` is a stage of the compilation
-(`Pipeline.build` and `Pipeline.lower`). In C, a stage runs in an arena of its
-own, and its result is copied into a new arena, which is then the arena of
-its caller; the arena of the stage, with the objects that the result does not
-have, and the arena of the caller before it, with the inputs of the stage,
+(`Pipeline.build` and `Pipeline.lower`). In C, a stage runs in two arenas of
+its own, and its result is copied into a new arena, which is then the arena
+of its caller; the arenas of the stage, with the objects that the result does
+not have, and those of the caller before it, with the inputs of the stage,
 are freed. So the peak memory usage of a compilation is that of a stage with
 its input and its result, not that of all its objects. In Ruby, a stage is a
 call as another (the GC frees the objects, and the copy is the same object).
@@ -219,25 +299,28 @@ The call of a stage is a statement of the body of its caller, `x = stage(...)`
 ```c
 ink_ir_t* ir;
 ink_compiler_begin_stage(compiler);
-err = ink_pipeline_build(compiler, tree, enc, num_captures, settings.optimize, &ir);
+err = ink_pipeline_build(compiler, arena, tree, enc, num_captures, settings.optimize, &ir);
 if (err != NK_SUCCESS) {
   ink_compiler_fail_stage(compiler);
   return err;
 }
 ink_compiler_copy_stage(compiler);
-err = ink_ir_copy(compiler, ir, &ir);
+err = ink_ir_copy(compiler, arena, ir, &ir);
 ink_compiler_end_stage(compiler);
 if (err != NK_SUCCESS) {
   return err;
 }
 ```
 
-The arguments are evaluated before the stage, in the arena of the caller.
-`ink_compiler_begin_stage` sets that arena aside and allocates from a new one,
-which `ink_compiler_fail_stage` frees if the stage fails;
-`ink_compiler_copy_stage` sets the arena of the stage aside and allocates from
-another, into which the result is copied; and `ink_compiler_end_stage` frees
-the arena of the stage and that of the caller.
+The arguments are evaluated before the stage, in the arenas of the caller.
+`ink_compiler_begin_stage` sets those arenas aside and gives two new ones, in
+which the stage runs (with the `arena` of its caller), and which
+`ink_compiler_fail_stage` frees if the stage fails; `ink_compiler_copy_stage`
+sets the arenas of the stage aside and gives two new ones, into whose `arena`
+the result is copied; and `ink_compiler_end_stage` frees the arenas of the
+stage and those of the caller. A function that runs a stage, or calls one
+that does, does not release its `scratch` (see [Arenas](#arenas)): the stage
+replaces it.
 
 The header has a function of the copy of each type of the results of the
 stages, and of their parts that have objects of the arena (`ink_ir_copy`,
@@ -744,8 +827,8 @@ The sort of the runtime is stable, and `sort_by` of Ruby is not: the Ruby
 does not depend on the order of the items of the same key (it adds the index
 as the last key, as `[-size, k]`, where the order matters). `sort_by` copies
 the array and sorts the copy; `sort_by!` sorts the array, and is a statement.
-The sort takes a room as large as the array from the arena, which it keeps
-for the next sorts.
+The sort takes a room as large as the array from the arena of the array,
+which it releases after the sort.
 
 ### Out of the subset
 

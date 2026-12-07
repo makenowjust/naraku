@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
 require_relative 'c_api_calls'
+require_relative 'c_arenas'
 require_relative 'c_blocks'
 require_relative 'c_calls'
 require_relative 'c_code'
 require_relative 'c_expressions'
 require_relative 'c_optionals'
+require_relative 'escapes'
 require_relative 'ir'
 require_relative 'placement'
 
@@ -25,6 +27,7 @@ module Kikyo
     include CBlocks
     include CCalls
     include CApiCalls
+    include CArenas
 
     # The names of the indices of the loops, the first one that is free.
     INDEX_NAMES = %w[i j k m n].freeze
@@ -35,6 +38,7 @@ module Kikyo
       @functions = functions
       @header = header
       @line_directives = line_directives
+      @escapes = Escapes.of(functions)
     end
 
     # The source of the translated file `path`.
@@ -69,7 +73,9 @@ module Kikyo
       @function = function
       @method = function.decl
       @file = function.decl.file
-      @names = function.locals.map(&:c_name) + %w[compiler arena self err out_result]
+      @names = function.locals.map(&:c_name) + %w[compiler arena scratch scratch_mark self err out_result]
+      @escapes_of = @escapes.fetch(@method)
+      @releases = @method.fallible && @escapes_of.scratch? && !@escapes_of.stages?
       @temps = []
       @loop_indices = []
     end
@@ -99,7 +105,10 @@ module Kikyo
         # A function that may fail only by raising has the compiler and the
         # arena, but may not use them.
         out.line('(void)compiler;') if method.fallible && body.none? { it.match?(/\bcompiler\b/) }
-        out.line('(void)arena;') if method.fallible && body.none? { it.match?(/\barena\b/) }
+        scratch = body.any? { it.match?(/\bscratch\b/) }
+        out.line('(void)arena;') if method.fallible && !scratch && body.none? { it.match?(/\barena\b/) }
+        out.line('nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);') if scratch
+        out.line('ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);') if @releases
         out.add(body)
       end
       out.line('}')
@@ -127,7 +136,7 @@ module Kikyo
       return if last.is_a?(IR::Perform) && last.call.is_a?(IR::Call) && last.call.callee.fallible
       return if last.is_a?(IR::SortInPlace)
 
-      @out.line('return NK_SUCCESS;')
+      @out.statement('return ', leave('NK_SUCCESS'), ';')
     end
 
     def line_directive(out, node)
@@ -169,17 +178,17 @@ module Kikyo
       when IR::Push
         array = value(ir.array)
         item = value(ir.value)
-        call_checked(Call.new(array_fn(ir.array.type, :push), [text('compiler'), text('arena'), array, item]))
+        call_checked(Call.new(array_fn(ir.array.type, :push), [text('compiler'), arena_for(ir), array, item]))
       when IR::Drop
         array = nonempty(ir.array).flat
         @out.line("#{array}->len--;")
       when IR::MapPut
         map = value(ir.map)
         key = value(ir.key)
-        call_checked(Call.new(array_fn(ir.map.type, :put), [text('compiler'), text('arena'), map, key, value(ir.value)]))
+        call_checked(Call.new(array_fn(ir.map.type, :put), [text('compiler'), arena_for(ir), map, key, value(ir.value)]))
       when IR::SetAdd
         set = value(ir.set)
-        call_checked(Call.new(array_fn(ir.set.type, :add), [text('compiler'), text('arena'), set, value(ir.item)]))
+        call_checked(Call.new(array_fn(ir.set.type, :add), [text('compiler'), arena_for(ir), set, value(ir.item)]))
       when IR::SetMerge then merge_into_set(ir)
       when IR::MapCache then cache_into(nil, ir)
       when IR::Perform then perform(ir.call, tail: ir.equal?(@tail))
@@ -187,7 +196,7 @@ module Kikyo
         array = value(ir.array)
         context = block_context(ir.block)
         call = Call.new(array_fn(ir.array.type, :sort), [text('compiler'), text('arena'), array, text(@block_names[ir.block]), text(context)])
-        ir.equal?(@tail) ? @out.statement('return ', call, ';') : call_checked(call)
+        ir.equal?(@tail) ? @out.statement('return ', leave(call), ';') : call_checked(call)
       when IR::If then if_statement(ir)
       when IR::Case then case_statement(ir)
       when IR::While then while_statement(ir)
@@ -202,10 +211,10 @@ module Kikyo
       when IR::Return then return_statement(ir)
       when IR::RaisePattern
         args = [text('compiler'), value(ir.code), value(ir.offset), value(ir.length)]
-        @out.statement('return ', Call.new('ink_compiler_error', args), ';')
-      when IR::RaiseCError then @out.statement('return ', value(ir.code), ';')
-      when IR::RaiseInternal then @out.line('return NK_ERR_INTERNAL_ERROR;')
-      when IR::RaiseException then @out.line("return #{ir.exception.c_code};")
+        @out.statement('return ', leave(Call.new('ink_compiler_error', args)), ';')
+      when IR::RaiseCError then @out.statement('return ', leave(value(ir.code)), ';')
+      when IR::RaiseInternal then @out.statement('return ', leave('NK_ERR_INTERNAL_ERROR'), ';')
+      when IR::RaiseException then @out.statement('return ', leave(ir.exception.c_code), ';')
       when IR::RescueCall then rescue_call_statement(ir)
       when IR::CResults then c_results_statement(ir)
       when IR::Stage then stage_statement(ir)
@@ -548,7 +557,7 @@ module Kikyo
       array = loop_array(ir.array)
       index = fresh_index
       @out.line("for (size_t #{index} = 0; #{index} < #{array}->len; #{index}++) {")
-      @out.indented { call_checked(Call.new(array_fn(ir.set.type, :add), [text('compiler'), text('arena'), set, text("#{array}->items[#{index}]")])) }
+      @out.indented { call_checked(Call.new(array_fn(ir.set.type, :add), [text('compiler'), arena_for(ir), set, text("#{array}->items[#{index}]")])) }
       @out.line('}')
     end
 
@@ -596,11 +605,11 @@ module Kikyo
       if ir.value && fallible_ir?(ir.value) && !ir.value.is_a?(IR::SortedCopy) && !ir.value.is_a?(IR::MapCache) &&
          !ir.value.is_a?(IR::ArrayLiteral) && !ir.value.is_a?(IR::NewInstance) && !ir.value.is_a?(IR::CCall)
         # The value of a call that may fail is the result of the function.
-        return @out.statement('return ', fallible_call(ir.value, text('out_result')), ';')
+        return @out.statement('return ', leave(fallible_call(ir.value, text('out_result'))), ';')
       end
 
       into('*out_result', ir.value, direct: true) if ir.value
-      @out.line('return NK_SUCCESS;')
+      @out.statement('return ', leave('NK_SUCCESS'), ';')
     end
 
     # The C lvalue of a target.

@@ -26,7 +26,7 @@ module Kikyo
           @out.line("#{Types.c_value(call.type)} #{name};")
           result = text("&#{name}")
         end
-        return @out.statement('return ', fallible_call(call, result), ';') if tail
+        return @out.statement('return ', leave(fallible_call(call, result)), ';') if tail
 
         call_checked(fallible_call(call, result))
       else
@@ -38,23 +38,23 @@ module Kikyo
     def fallible_call(ir, result)
       case ir
       when IR::Call
-        args = [text('compiler'), text('arena')]
+        args = [text('compiler'), arena_for(ir)]
         args << (ir.receiver ? value(ir.receiver) : text('self')) if ir.callee.instance? && ir.callee.uses_self
         args.concat(ir.args.map { value(it) })
         args << result if result
         Call.new(ir.callee.c_name, args)
-      when IR::NewArray, IR::NewMap then Call.new(array_fn(ir.type, :new), [text('compiler'), text('arena'), result])
-      when IR::FilledArray then Call.new(array_fn(ir.type, :new_filled), [text('compiler'), text('arena'), value(ir.size), value(ir.value), result])
-      when IR::DupArray then Call.new(array_fn(ir.type, :dup), [text('compiler'), text('arena'), value(ir.array), result])
-      when IR::Concat then Call.new(array_fn(ir.type, :concat), [text('compiler'), text('arena'), value(ir.left), value(ir.right), result])
-      when IR::Uniq then Call.new(array_fn(ir.type, :uniq), [text('compiler'), text('arena'), value(ir.array), result])
-      when IR::Flatten then Call.new(array_fn(ir.array.type, :flatten), [text('compiler'), text('arena'), value(ir.array), result])
+      when IR::NewArray, IR::NewMap then Call.new(array_fn(ir.type, :new), [text('compiler'), arena_for(ir), result])
+      when IR::FilledArray then Call.new(array_fn(ir.type, :new_filled), [text('compiler'), arena_for(ir), value(ir.size), value(ir.value), result])
+      when IR::DupArray then Call.new(array_fn(ir.type, :dup), [text('compiler'), arena_for(ir), value(ir.array), result])
+      when IR::Concat then Call.new(array_fn(ir.type, :concat), [text('compiler'), arena_for(ir), value(ir.left), value(ir.right), result])
+      when IR::Uniq then Call.new(array_fn(ir.type, :uniq), [text('compiler'), arena_for(ir), value(ir.array), result])
+      when IR::Flatten then Call.new(array_fn(ir.array.type, :flatten), [text('compiler'), arena_for(ir), value(ir.array), result])
       when IR::Slice
-        Call.new(array_fn(ir.type, :slice), [text('compiler'), text('arena'), value(ir.array), value(ir.start), value(ir.length), result])
+        Call.new(array_fn(ir.type, :slice), [text('compiler'), arena_for(ir), value(ir.array), value(ir.start), value(ir.length), result])
       when IR::CArrayField
         base = c_struct_pointer(ir.base)
         items = base ? "#{operand(base, PRIMARY)}->#{ir.field}" : "#{operand(value(ir.base), PRIMARY)}.#{ir.field}"
-        Call.new(array_fn(ir.type, :from), [text('compiler'), text('arena'), text(items), text(ir.length.to_s), result])
+        Call.new(array_fn(ir.type, :from), [text('compiler'), arena_for(ir), text(items), text(ir.length.to_s), result])
       end
     end
 
@@ -85,7 +85,7 @@ module Kikyo
         @out.line('if (err != NK_SUCCESS) {')
         @out.indented do
           @out.line('ink_compiler_fail_stage(compiler);')
-          @out.line('return err;')
+          @out.statement('return ', leave('err'), ';')
         end
         @out.line('}')
       else
@@ -116,7 +116,7 @@ module Kikyo
         @out.indented { block(clause.handler, @placement.id_of(clause.handler)) }
         @out.line('}')
       end
-      @out.line('return err;')
+      @out.statement('return ', leave('err'), ';')
     end
   end
 end

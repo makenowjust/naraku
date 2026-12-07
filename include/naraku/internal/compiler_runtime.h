@@ -104,6 +104,16 @@ static inline nk_arena_t* ink_compiler_scratch(ink_compiler_t* compiler, const n
 }
 
 /**
+ * `err`, after `scratch` is released to `mark`: the value of a return of a
+ * translated function that marked its `scratch` (`ink_compiler_scratch`) at
+ * its entry, of its result or of its error.
+ */
+static inline nk_error_t ink_compiler_leave(nk_arena_t* scratch, ink_arena_mark_t mark, nk_error_t err) {
+  ink_arena_release(scratch, mark);
+  return err;
+}
+
+/**
  * Compares the items at `left` and `right`: negative if `left` goes before
  * `right`, positive if after, and zero if neither. `context` is the one given
  * to the function that calls it.

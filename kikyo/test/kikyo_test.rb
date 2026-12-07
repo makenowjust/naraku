@@ -148,11 +148,11 @@ class KikyoTest < Minitest::Test
       }
     C
     assert_includes c, <<~C
-      err = ink_code_range_array_dup(compiler, arena, ranges, &sorted);
+      err = ink_code_range_array_dup(compiler, scratch, ranges, &sorted);
         if (err != NK_SUCCESS) {
-          return err;
+          return ink_compiler_leave(scratch, scratch_mark, err);
         }
-        err = ink_code_range_array_sort(compiler, arena, sorted, ink_sample_first_after_block, NULL);
+        err = ink_code_range_array_sort(compiler, scratch, sorted, ink_sample_first_after_block, NULL);
     C
     assert_includes c, <<~C
       ink_sample_first_after_block_2_context_t context = {.code = code};
@@ -200,9 +200,9 @@ class KikyoTest < Minitest::Test
     C
     assert_includes c, <<~C
       ink_u32_array_t* single;
-        err = ink_sample_single(compiler, arena, code, &single);
+        err = ink_sample_single(compiler, scratch, code, &single);
         if (err != NK_SUCCESS) {
-          return err;
+          return ink_compiler_leave(scratch, scratch_mark, err);
         }
         *out_result = single->len;
     C
@@ -249,11 +249,11 @@ class KikyoTest < Minitest::Test
           } else {
             err = ink_u32_array_new(compiler, arena, &lasts);
             if (err != NK_SUCCESS) {
-              return err;
+              return ink_compiler_leave(scratch, scratch_mark, err);
             }
             err = ink_u32_to_u32_array_map_put(compiler, arena, result, first, lasts);
     C
-    assert_includes c, "for (size_t i = 0; i < value->len; i++) {\n    err = ink_u32_set_add(compiler, arena, seen, value->items[i]);"
+    assert_includes c, "for (size_t i = 0; i < value->len; i++) {\n    err = ink_u32_set_add(compiler, scratch, seen, value->items[i]);"
     # A key of a tuple, compared by its fields; `||=` as a statement.
     assert_includes header, <<~C
       static inline bool ink_code_range_equal(ink_code_range_t left, ink_code_range_t right) {
@@ -327,12 +327,12 @@ class KikyoTest < Minitest::Test
     RUBY
     assert_includes c, <<~C
       ink_u32_array_t* single;
-        err = ink_sample_single(compiler, arena, code, &single);
+        err = ink_sample_single(compiler, scratch, code, &single);
         if (err != NK_SUCCESS) {
-          return err;
+          return ink_compiler_leave(scratch, scratch_mark, err);
         }
         ink_u32_array_t* single_2;
-        return ink_sample_single(compiler, arena, code, &single_2);
+        return ink_compiler_leave(scratch, scratch_mark, ink_sample_single(compiler, scratch, code, &single_2));
     C
   end
 
@@ -550,7 +550,8 @@ class KikyoTest < Minitest::Test
     C
     assert_includes c, 'err = ink_u32_array_array_of_strings(compiler, arena, strings, out_result);'
     assert_includes header, 'err = ink_u32_array_from(compiler, arena, &strings.data[i + 1], strings.data[i], &string);'
-    assert_includes c, "err = ink_sample_ranges(compiler, arena, enc, cache, prop, &ranges);\n  if (err != NK_SUCCESS) {\n    return err;\n"
+    assert_includes c, "err = ink_sample_ranges(compiler, scratch, enc, cache, prop, &ranges);\n  if (err != NK_SUCCESS) {\n    " \
+                       "return ink_compiler_leave(scratch, scratch_mark, err);\n"
     # A pointer that may be NULL is an object or nil.
     assert_includes c, "nk_prop_cache_t* cache = nk_prop_cache_new();\n  if (cache == NULL) {\n    return false;\n"
   end
@@ -879,7 +880,7 @@ class KikyoTest < Minitest::Test
         int order = ink_u8_array_compare(key_left, key_right);
         return order;
     C
-    assert_includes c, 'err = ink_u8_array_array_sort(compiler, arena, sorted, ink_sample_sorted_block, NULL);'
+    assert_includes c, 'err = ink_u8_array_array_sort(compiler, scratch, sorted, ink_sample_sorted_block, NULL);'
     assert_includes c, 'both = ink_u8_array_equal(literals->items[0], array);'
   end
 
@@ -912,12 +913,12 @@ class KikyoTest < Minitest::Test
         (x | 0x80) ^ ((counter.count & 0xFF) >> shift)
       end
     RUBY
-    assert_includes c, 'err = ink_u32_array_slice(compiler, arena, a, 1, 2, &part);'
+    assert_includes c, 'err = ink_u32_array_slice(compiler, scratch, a, 1, 2, &part);'
     assert_includes c, <<~C
       void* allocated = NULL;
-        err = ink_compiler_alloc(compiler, arena, sizeof(ink_sample_counter_t), &allocated);
+        err = ink_compiler_alloc(compiler, scratch, sizeof(ink_sample_counter_t), &allocated);
         if (err != NK_SUCCESS) {
-          return err;
+          return ink_compiler_leave(scratch, scratch_mark, err);
         }
         ink_sample_counter_t* counter = (ink_sample_counter_t*)allocated;
         *counter = (ink_sample_counter_t){0};
@@ -1013,7 +1014,7 @@ class KikyoTest < Minitest::Test
     RUBY
     # The condition is in an else, which ends after the if in it.
     assert_includes c, "  } else {\n    ink_u32_array_t* copy;\n"
-    assert_includes c, "      }\n    }\n  }\n  return NK_SUCCESS;\n"
+    assert_includes c, "      }\n    }\n  }\n  return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);\n"
   end
 
   def test_a_field_of_a_struct_of_the_c_api_and_negative_integers
