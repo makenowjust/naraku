@@ -91,13 +91,18 @@ typedef struct {
 
 /**
  * A case folding of the program: the case folding, in the charset of `mode`,
- * and the folding of each code below 0x80 (made by `ink_program_new`).
+ * and the folding of each code below 0x80 (set by `ink_program_new`).
  */
 typedef struct {
   nk_charset_mode_t mode;
   nk_case_fold_t case_fold;
-  /** The code each code below 0x80 folds to, or `INK_FOLD_MULTI`. */
-  uint32_t ascii[0x80];
+  /**
+   * The code each code below 0x80 folds to, or `INK_FOLD_MULTI`: a static
+   * array shared by the programs if one has these codes (`A`-`Z` to `a`-`z`,
+   * and the same with `I` to U+0131), otherwise in the block of the
+   * program.
+   */
+  const uint32_t* ascii;
 } ink_fold_t;
 
 /** A list of groups of the program: their numbers, at least one. */

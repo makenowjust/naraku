@@ -460,11 +460,6 @@ static bool program_valid(const ink_program_t* prog) {
       }
     }
   }
-  for (size_t i = 0; i < prog->num_folds; i++) {
-    if ((uint32_t)prog->folds[i].mode > NK_CHARSET_CONSISTENT || !nk_case_fold_valid(prog->folds[i].case_fold)) {
-      return false;
-    }
-  }
   for (size_t i = 0; i < prog->num_repeats; i++) {
     const ink_repeat_t* rep = &prog->repeats[i];
     if (rep->min > rep->max || (rep->max != INK_REPEAT_INFINITE && rep->max > UINT32_MAX)) {
@@ -743,9 +738,6 @@ static const scheme_bytes_t scheme_bytes[] = {
   {{R256(NO_HEAD)}, {R256(NO_ENTRY), 1}},
 };
 
-#undef R4
-#undef R16
-#undef R64
 #undef R256
 #undef ALL_HEAD
 #undef UTF_8_HEAD
@@ -764,14 +756,41 @@ static const scheme_bytes_t* scheme_bytes_of(const bool* heads) {
   return NULL;
 }
 
-// The foldings of the codes below 0x80, for the instructions that fold the
-// characters they read.
-static void set_ascii_folds(const nk_encoding_t* enc, ink_fold_t* fold) {
+// The foldings of the codes below 0x80 that the programs share (`ascii` of
+// `ink_fold_t`): those of every case folding of the encodings, `A`-`Z` to
+// `a`-`z`, and the same with `I` to `ı` (Turkic).
+#define LOWER(c) ((c) >= 'A' && (c) <= 'Z' ? (c) + 0x20 : (c))
+#define TURKIC(c) ((c) == 'I' ? 0x131 : LOWER(c))
+
+static const uint32_t shared_ascii_folds[][0x80] = {
+  {R64(LOWER, 0), R64(LOWER, 64)},
+  {R64(TURKIC, 0), R64(TURKIC, 64)},
+};
+
+#undef R4
+#undef R16
+#undef R64
+#undef LOWER
+#undef TURKIC
+
+// The foldings of the codes below 0x80 by `fold` (its mode and its case
+// folding), for the instructions that fold the characters they read.
+static void ascii_folds_of(const nk_encoding_t* enc, const ink_fold_t* fold, uint32_t* out) {
   for (uint32_t c = 0; c < 0x80; c++) {
     uint32_t folded[NK_MAX_FOLD_LEN];
     size_t n = nk_encoding_fold(enc, fold->mode, fold->case_fold, c, folded);
-    fold->ascii[c] = n == 1 ? folded[0] : INK_FOLD_MULTI;
+    out[c] = n == 1 ? folded[0] : INK_FOLD_MULTI;
   }
+}
+
+// The shared foldings of the codes below 0x80 that are `folds`, or NULL.
+static const uint32_t* shared_ascii_folds_of(const uint32_t* folds) {
+  for (size_t i = 0; i < sizeof(shared_ascii_folds) / sizeof(shared_ascii_folds[0]); i++) {
+    if (memcmp(shared_ascii_folds[i], folds, sizeof(shared_ascii_folds[i])) == 0) {
+      return shared_ascii_folds[i];
+    }
+  }
+  return NULL;
 }
 
 static void set_ascii_bitmap(ink_code_set_t* set) {
@@ -845,7 +864,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   size_t insns_at, strs_at, fold_strs_at, folds_at, sets_at, group_lists_at, repeats_at, bytes_at, codes_at, nums_at,
     ranges_at, memo_locations_at, memo_deps_at, memo_of_pc_at, memo_bases_at, memo_value_bits_at,
     memo_location_groups_at, memo_plain_keys_at, memo_strides_at, nfa_at, reverse_nfa_at, alphabet_at, class_codes_at,
-    absences_at, prefilter_shift_at, prefilter_teddy_at, heads_at, prefilter_table_at;
+    absences_at, prefilter_shift_at, prefilter_teddy_at, heads_at, prefilter_table_at, ascii_folds_at;
   size_t total_bytes = 0;
   size_t total_codes = 0;
   size_t total_nums = 0;
@@ -885,9 +904,22 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     heads[b] = !nk_scheme_can_be_non_first_byte(enc->scheme, (uint8_t)b);
   }
   const scheme_bytes_t* scheme = scheme_bytes_of(heads);
+  // The foldings of the codes below 0x80 of the case foldings that are not
+  // shared, in the block.
+  size_t own_folds = 0;
+  for (size_t i = 0; i < desc->num_folds; i++) {
+    const ink_fold_t* fold = &desc->folds[i];
+    if ((uint32_t)fold->mode > NK_CHARSET_CONSISTENT || !nk_case_fold_valid(fold->case_fold)) {
+      return NK_ERR_INVALID_PROGRAM;
+    }
+    uint32_t folds[0x80];
+    ascii_folds_of(enc, fold, folds);
+    own_folds += shared_ascii_folds_of(folds) == NULL;
+  }
   bool own_entries = scheme == NULL || (desc->prefilter.flags & INK_PREFILTER_HEAD) != 0;
   if (
     !reserve(&size, desc->num_fold_strs, sizeof(ink_codes_t), ALIGN, &fold_strs_at) ||
+    !reserve(&size, desc->num_folds, sizeof(ink_fold_t), ALIGN, &folds_at) ||
     !reserve(&size, desc->num_sets, sizeof(ink_code_set_t), ALIGN, &sets_at) ||
     !reserve(&size, desc->num_group_lists, sizeof(ink_groups_t), ALIGN, &group_lists_at) ||
     !reserve(&size, desc->num_repeats, sizeof(ink_repeat_t), ALIGN, &repeats_at) ||
@@ -897,7 +929,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     desc->num_insns > SIZE_MAX - NUM_BOTTOM_INSNS ||
     !reserve(&size, desc->num_insns + NUM_BOTTOM_INSNS, sizeof(ink_insn_t), ALIGN_32, &insns_at) ||
     !reserve(&size, desc->num_strs, sizeof(ink_str_t), ALIGN_32, &strs_at) ||
-    !reserve(&size, desc->num_folds, sizeof(ink_fold_t), ALIGN_32, &folds_at) ||
+    !reserve(&size, 0x80 * own_folds, sizeof(uint32_t), ALIGN_32, &ascii_folds_at) ||
     !reserve(&size, desc->num_memo_locations, sizeof(ink_memo_location_t), ALIGN_32, &memo_locations_at) ||
     !reserve(&size, desc->num_memo_deps, sizeof(ink_memo_dep_t), ALIGN_32, &memo_deps_at) ||
     !reserve(&size, desc->num_insns, sizeof(uint32_t), ALIGN_32, &memo_of_pc_at) ||
@@ -1020,9 +1052,19 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     prog->group_lists[i].len = len;
     nums += len;
   }
+  uint32_t* own_ascii_folds = (uint32_t*)(void*)(block + ascii_folds_at);
   for (size_t i = 0; i < desc->num_folds; i++) {
-    prog->folds[i].mode = desc->folds[i].mode;
-    prog->folds[i].case_fold = desc->folds[i].case_fold;
+    ink_fold_t* fold = &prog->folds[i];
+    fold->mode = desc->folds[i].mode;
+    fold->case_fold = desc->folds[i].case_fold;
+    uint32_t folds[0x80];
+    ascii_folds_of(enc, fold, folds);
+    fold->ascii = shared_ascii_folds_of(folds);
+    if (fold->ascii == NULL) {
+      memcpy(own_ascii_folds, folds, sizeof(folds));
+      fold->ascii = own_ascii_folds;
+      own_ascii_folds += 0x80;
+    }
   }
   uint32_t* ranges = (uint32_t*)(void*)(block + ranges_at);
   for (size_t i = 0; i < desc->num_sets; i++) {
@@ -1082,9 +1124,6 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   set_classes(prog);
   for (size_t i = 0; i < prog->num_sets; i++) {
     set_ascii_bitmap(&prog->sets[i]);
-  }
-  for (size_t i = 0; i < prog->num_folds; i++) {
-    set_ascii_folds(enc, &prog->folds[i]);
   }
   prog->fingerprint = fingerprint(prog);
   prog->nfa_saves = false;
