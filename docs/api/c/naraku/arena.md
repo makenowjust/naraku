@@ -44,6 +44,7 @@ typedef struct {
   size_t size_limit;
   ink_arena_free_t* free_lists[INK_ARENA_FREE_CLASSES];
   unsigned long long free_classes;
+  unsigned long long fresh_classes;
   size_t free_count;
   size_t free_floor;
   ink_arena_borrowed_t* borrowed;

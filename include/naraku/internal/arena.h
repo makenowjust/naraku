@@ -84,11 +84,12 @@ typedef struct {
   // it, at the mark.
   size_t used;
   size_t last;
-  // The number of the objects put back at the mark, and the `free_floor` and
-  // the `borrowed` of the arena before it.
+  // The number of the objects put back at the mark, and the `free_floor`, the
+  // `borrowed` and the `fresh_classes` of the arena before it.
   size_t free_count;
   size_t free_floor;
   ink_arena_borrowed_t* borrowed;
+  unsigned long long fresh_classes;
 } ink_arena_mark_t;
 
 /**

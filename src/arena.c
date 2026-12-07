@@ -87,6 +87,10 @@ static inline size_t align_up(size_t size) {
 // is not worth the entry that puts it back again.
 #define BORROW_MIN_SIZE ((size_t)256)
 
+// The classes of the objects of `BORROW_MIN_SIZE` bytes and more (2^8 is
+// 256).
+#define BORROW_CLASSES (~((1ULL << 8) - 1))
+
 // The class of the free lists of an object of `size` bytes (1 or more): the
 // index of its highest bit set, at most the last class.
 static inline unsigned free_class(size_t size) {
@@ -118,10 +122,8 @@ static inline unsigned lowest_bit(unsigned long long bits) {
 }
 
 static void reset_free_lists(nk_arena_t* arena) {
-  for (size_t k = 0; k < INK_ARENA_FREE_CLASSES; k++) {
-    arena->free_lists[k] = NULL;
-  }
   arena->free_classes = 0;
+  arena->fresh_classes = 0;
   arena->free_count = 0;
   arena->free_floor = 0;
   arena->borrowed = NULL;
@@ -139,14 +141,18 @@ void ink_arena_init(nk_arena_t* arena, size_t size_limit) {
 // the first one there.
 static void push_free(nk_arena_t* arena, void* ptr, size_t size, size_t number) {
   unsigned k = free_class(size);
+  unsigned long long bit = 1ULL << k;
   ink_arena_free_t* entry = (ink_arena_free_t*)ptr;
   ARENA_UNPOISON(entry, sizeof(ink_arena_free_t));
-  entry->next = arena->free_lists[k];
+  entry->next = (arena->free_classes & bit) != 0 ? arena->free_lists[k] : NULL;
   entry->size = size;
   entry->number = number;
   ARENA_POISON(ptr, size);
   arena->free_lists[k] = entry;
-  arena->free_classes |= 1ULL << k;
+  arena->free_classes |= bit;
+  if (number >= arena->free_floor) {
+    arena->fresh_classes |= bit;
+  }
 }
 
 // Takes the first object out of the free list `k`.
@@ -158,6 +164,7 @@ static void pop_free(nk_arena_t* arena, unsigned k) {
   arena->free_lists[k] = next;
   if (next == NULL) {
     arena->free_classes &= ~(1ULL << k);
+    arena->fresh_classes &= ~(1ULL << k);
   }
 }
 
@@ -251,10 +258,13 @@ static void* take_first(nk_arena_t* arena, unsigned k, size_t size, size_t numbe
 // An object of `aligned_size` bytes taken out of the free lists, or `NULL`:
 // the first of the class of the size if it is large enough, or else the first
 // of the next class that has one. The bytes after the object, if they are
-// enough for an entry, are put back.
+// enough for an entry, are put back. Only the classes whose first objects may
+// be taken after the innermost mark are looked at: those whose first objects
+// may have been put back after it, and those of the objects large enough to be
+// borrowed.
 static void* take_free(nk_arena_t* arena, size_t aligned_size) {
   unsigned k = free_class(aligned_size);
-  unsigned long long classes = arena->free_classes >> k;
+  unsigned long long classes = (arena->free_classes & (arena->fresh_classes | BORROW_CLASSES)) >> k;
   while (classes != 0) {
     unsigned shift = lowest_bit(classes);
     k += shift;
@@ -265,6 +275,9 @@ static void* take_free(nk_arena_t* arena, size_t aligned_size) {
     // The numbers go down along a list: if its first object cannot be taken
     // after the mark, none can.
     void* ptr = size >= aligned_size ? take_first(arena, k, size, number) : NULL;
+    if (number < arena->free_floor) {
+      arena->fresh_classes &= ~(1ULL << k);
+    }
     if (ptr != NULL) {
       if (size - aligned_size >= FREE_MIN_SIZE) {
         push_free(arena, (unsigned char*)ptr + aligned_size, size - aligned_size, arena->free_count++);
@@ -397,8 +410,10 @@ ink_arena_mark_t ink_arena_mark(nk_arena_t* arena) {
     .free_count = arena->free_count,
     .free_floor = arena->free_floor,
     .borrowed = arena->borrowed,
+    .fresh_classes = arena->fresh_classes,
   };
   arena->free_floor = arena->free_count;
+  arena->fresh_classes = 0;
   return mark;
 }
 
@@ -407,13 +422,14 @@ void ink_arena_release(nk_arena_t* arena, ink_arena_mark_t mark) {
   // (their entries are in the bytes released, or else in objects allocated
   // before the mark and put back after it, which are not allocated again).
   if (arena->free_count != mark.free_count) {
-    unsigned long long classes = arena->free_classes;
+    unsigned long long classes = arena->free_classes & arena->fresh_classes;
     while (classes != 0) {
       unsigned k = lowest_bit(classes);
       classes &= classes - 1;
       size_t size;
       size_t number;
-      while (arena->free_lists[k] != NULL && (peek_free(arena, k, &size, &number), number >= mark.free_count)) {
+      while ((arena->free_classes & (1ULL << k)) != 0 &&
+             (peek_free(arena, k, &size, &number), number >= mark.free_count)) {
         pop_free(arena, k);
       }
     }
@@ -425,6 +441,7 @@ void ink_arena_release(nk_arena_t* arena, ink_arena_mark_t mark) {
   }
   arena->borrowed = mark.borrowed;
   arena->free_floor = mark.free_floor;
+  arena->fresh_classes = mark.fresh_classes;
 
   ink_arena_chunk_t* chunk = arena->head;
   while (chunk != mark.head) {
