@@ -57,6 +57,11 @@ module Generators
     # The module of the C API: it and the classes in it have no descriptions,
     # and their pages link each item to the item of the C API of its name.
     C_API = 'Naraku::C'
+    # The class in the module of the C API, by its path in the module, whose
+    # page is of a class of the API, with the descriptions of Ruby:
+    # `Naraku::C::Error` (`Naraku::Error`), which Ruby reopens. It is of
+    # `nk_error_t`, an enumeration of the codes, not a type of data of C.
+    CLASS_OF_RUBY_IN_C_API = 'Error'
 
     # How to write the descriptions, written in the index.
     CONVENTIONS = <<~MARKDOWN
@@ -1200,10 +1205,10 @@ module Generators
       end
 
       # Whether the page of a namespace links its items to the C API: the
-      # module of the C API and its classes, but a class that Ruby reopens
-      # (`Naraku::C::Error`, which the API names `Naraku::Error`), which is
-      # described as a class of the API.
-      def c_api_page?(namespace) = @model.c_api?(namespace.path) && namespace.files.none? { it.end_with?('.rb') }
+      # module of the C API and the classes in it, but `CLASS_OF_RUBY_IN_C_API`.
+      def c_api_page?(namespace)
+        @model.c_api?(namespace.path) && namespace.path != "#{@model.c_api}::#{CLASS_OF_RUBY_IN_C_API}"
+      end
 
       # The page of the module of the C API, or of a class in it: no
       # descriptions, and each item with the link to the item of the C API.
@@ -1313,8 +1318,7 @@ module Generators
         namespaces.each do |namespace|
           entries = namespace.public_entries_of_all_kinds
           missing = entries.count { (it.family ? it.family.doc : it.doc).nil? } + (namespace.doc ? 0 : 1)
-          # The module of the C API and the classes in it have no descriptions
-          # (but a class that Ruby reopens).
+          # The module of the C API and the classes in it have no descriptions.
           missing = 0 if c_api_page?(namespace)
           out.puts "| [#{namespace.path}](#{RubyApiDoc.relative(from, @pages.fetch(namespace.path))}) | " \
                    "#{namespace.constants.size} | #{namespace.class_methods.size} | #{namespace.instance_methods.size} | #{missing} |"
