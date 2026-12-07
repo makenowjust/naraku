@@ -230,8 +230,11 @@ static VALUE c_encoding_string_prop_strings_cached(VALUE self, VALUE enc, VALUE 
     nk_encoding_string_prop_strings_cached(encoding, mode, prop, encoding_cache_get(cache), &strings)
   );
   VALUE ary = strings_new(&strings);
+  for (long i = 0; i < RARRAY_LEN(ary); i++) {
+    rb_obj_freeze(RARRAY_AREF(ary, i));
+  }
   RB_GC_GUARD(cache);
-  return ary;
+  return rb_obj_freeze(ary);
 }
 
 // ----------------------------------------------------------------------------
