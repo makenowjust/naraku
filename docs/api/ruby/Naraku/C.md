@@ -7,6 +7,7 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/error.c`, `ext/naraku/
 ## Modules and classes
 
 - [`Naraku::C::Encoding`](C/Encoding.md)
+- [`Naraku::C::Error`](C/Error.md)
 - [`Naraku::C::GraphemeCache`](C/GraphemeCache.md)
 - [`Naraku::C::HeadCache`](C/HeadCache.md)
 - [`Naraku::C::Node`](C/Node.md)
@@ -535,7 +536,7 @@ encoding_t(enc)
 ### `.encoding_unfold`
 
 ```ruby
-encoding_unfold(enc, m, case_fold, codes, cap)
+encoding_unfold(enc, m, case_fold, codes)
 ```
 
 [`nk_encoding_unfold`](../../c/naraku/encoding.md#nk_encoding_unfold)
@@ -543,7 +544,7 @@ encoding_unfold(enc, m, case_fold, codes, cap)
 ### `.encoding_unfold_exact`
 
 ```ruby
-encoding_unfold_exact(enc, m, case_fold, codes, cap)
+encoding_unfold_exact(enc, m, case_fold, codes)
 ```
 
 [`nk_encoding_unfold_exact`](../../c/naraku/encoding.md#nk_encoding_unfold_exact)

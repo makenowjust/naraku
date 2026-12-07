@@ -509,26 +509,26 @@ typedef enum {
 
 ```c
 typedef struct {
-  uint8_t len;
+  uint8_t written;
   uint8_t status;
 } nk_encode_t;
 ```
 
 (No description.)
 
-- `len`: The number of written bytes. `0` on failure, so `buf += r.len` is always safe.
+- `written`: The number of written bytes. `0` on failure, so `out_bytes += r.written` is always safe.
 - `status`: A value of `nk_encode_status_t`.
 
 ## `nk_scheme_encode`
 
 ```c
-nk_encode_t nk_scheme_encode(nk_scheme_t s, uint32_t code, uint8_t* buf, size_t cap);
+nk_encode_t nk_scheme_encode(nk_scheme_t s, uint32_t code, uint8_t* out_bytes, size_t cap);
 ```
 
-Encodes `code` into `buf` of `cap` bytes.
+Encodes `code` into `out_bytes` of `cap` bytes.
 
-If `buf` is `NULL`, nothing is written and `len` is the length the code
-would take (`cap` is ignored).
+If `out_bytes` is `NULL`, nothing is written and `written` is the length
+the code would take (`cap` is ignored).
 
 ## Declarations without a description
 

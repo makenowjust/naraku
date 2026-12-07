@@ -2,12 +2,12 @@
 
 # Naraku
 
-A module, defined in `ext/naraku/encoding.c` and `lib/naraku/parse.rb`.
+A module, defined in `ext/naraku/encoding.c`, `lib/naraku/error.rb` and `lib/naraku/parse.rb`.
 
 Naraku, the regular expression engine, as a CRuby extension (the entry
 point of the tests in Ruby): the parser of the patterns (`Naraku.parse`,
 `Naraku.parse_light`), the encodings ([`Naraku::Encoding`](Naraku/Encoding.md)), and the errors
-and the warnings of the C API ([`Naraku::Error`](Naraku/Error.md), [`Naraku::Warning`](Naraku/Warning.md)).
+and the warnings of the C API ([`Naraku::Error`](Naraku/C/Error.md), [`Naraku::Warning`](Naraku/Warning.md)).
 
 Everything in `Naraku` is written in Ruby, by the functions of [`Naraku::C`](Naraku/C.md),
 which is the C API as it is: what C defines (the functions, the constants,
@@ -20,7 +20,6 @@ and the classes that hold the data of C) is in [`Naraku::C`](Naraku/C.md) only.
 - [`Naraku::CaseFold`](Naraku/CaseFold.md)
 - [`Naraku::ClassExpr`](Naraku/ClassExpr.md)
 - [`Naraku::Encoding`](Naraku/Encoding.md)
-- [`Naraku::Error`](Naraku/Error.md)
 - [`Naraku::ErrorCode`](Naraku/ErrorCode.md)
 - [`Naraku::LightParseResult`](Naraku/LightParseResult.md)
 - [`Naraku::Node`](Naraku/Node.md)
@@ -29,6 +28,20 @@ and the classes that hold the data of C) is in [`Naraku::C`](Naraku/C.md) only.
 - [`Naraku::PatternLimits`](Naraku/PatternLimits.md)
 - [`Naraku::Warning`](Naraku/Warning.md)
 - [`Naraku::WarningCode`](Naraku/WarningCode.md)
+
+## Constants
+
+### `Error`
+
+```ruby
+Error = C::Error
+```
+
+The errors of the C API: [`Naraku::C::Error`](Naraku/C/Error.md), which a function of
+[`Naraku::C`](Naraku/C.md) raises for the error code that its function in C returns,
+with the methods of the API added to it here.
+
+Defined in `lib/naraku/error.rb`.
 
 ## Class methods
 
@@ -56,7 +69,7 @@ it makes (e.g., the names in the tree) have the encoding of `pattern`.
 
 Raises [`Naraku::ParseError`](Naraku/ParseError.md) on an error of parsing or of resolving, with
 the warnings, the execution settings and the limits read up to it;
-[`Naraku::Error`](Naraku/Error.md) on an error of [`nk_parser_init`](../c/naraku/syntax.md#nk_parser_init); and `ArgumentError` for
+[`Naraku::Error`](Naraku/C/Error.md) on an error of [`nk_parser_init`](../c/naraku/syntax.md#nk_parser_init); and `ArgumentError` for
 an option that is not one of these.
 
 The options set the fields of [`nk_parser_options_t`](../c/naraku/syntax.md#nk_parser_options_t) of the same names.

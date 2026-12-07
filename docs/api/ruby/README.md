@@ -14,9 +14,10 @@ Ruby by the functions of `Naraku::C`.
 
 | Module or class | Constants | Class methods | Instance methods | Without a description |
 |---|--:|--:|--:|--:|
-| [Naraku](Naraku.md) | 0 | 2 | 0 | 0 |
+| [Naraku](Naraku.md) | 1 | 2 | 0 | 0 |
 | [Naraku::C](Naraku/C.md) | 285 | 58 | 0 | 0 |
 | [Naraku::C::Encoding](Naraku/C/Encoding.md) | 98 | 0 | 0 | 0 |
+| [Naraku::C::Error](Naraku/C/Error.md) | 0 | 1 | 2 | 0 |
 | [Naraku::C::GraphemeCache](Naraku/C/GraphemeCache.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::HeadCache](Naraku/C/HeadCache.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::Node](Naraku/C/Node.md) | 0 | 0 | 0 | 0 |
@@ -48,7 +49,6 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::Encoding::PropName](Naraku/Encoding/PropName.md) | 0 | 0 | 3 | 0 |
 | [Naraku::Encoding::ScanResult](Naraku/Encoding/ScanResult.md) | 0 | 0 | 2 | 0 |
 | [Naraku::Encoding::UnfoldItem](Naraku/Encoding/UnfoldItem.md) | 0 | 0 | 2 | 0 |
-| [Naraku::Error](Naraku/Error.md) | 0 | 1 | 2 | 0 |
 | [Naraku::ErrorCode](Naraku/ErrorCode.md) | 91 | 0 | 0 | 0 |
 | [Naraku::LightParseResult](Naraku/LightParseResult.md) | 0 | 0 | 5 | 0 |
 | [Naraku::Node](Naraku/Node.md) | 0 | 0 | 2 | 0 |
@@ -93,10 +93,15 @@ reads, so that the tools of RDoc read the same comments:
   (for all its names), a constant, a `class` or a `module`, with no
   empty line between them.
 - A member of a `Data.define` or of a `Struct.new` (an attribute that
-  no `attr_reader` defines) is described in the `class` of it, by a
-  comment of its own that begins with the lines `##` and
-  `:attr_reader: NAME` (`:attr_accessor: NAME` for a member of a
-  `Struct`), with an empty line after the comment.
+  no `attr_reader` defines), and a method that C defines in a class
+  that Ruby reopens, is described in the `class` of it, by a comment of
+  its own that begins with the lines `##` and `:attr_reader: NAME`
+  (`:attr_accessor: NAME` for a member of a `Struct`), with an empty
+  line after the comment.
+- A constant of a module or a class (as `Error = C::Error`) is another
+  name of it, described by its comment as a constant; a `class` or a
+  `module` of that name reopens the one that it names, whose page has
+  the definitions of both.
 - To write the signature of a method (the result, the optional
   arguments), begin the comment with `:call-seq:` and the indented
   lines of the signature, up to an empty line.
