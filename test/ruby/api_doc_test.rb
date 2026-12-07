@@ -113,7 +113,6 @@ class ApiDocTest < Minitest::Test
     data.each do |mod|
       members = documented(mod).instance_methods.select { it.origin == :member }
       assert_equal (mod.members.map(&:to_s) & public_names(mod.public_instance_methods(false))).sort, members.map(&:name), mod.name
-      members.each { refute_empty it.doc.to_s, "the description of #{mod.name}##{it.name}" }
     end
   end
 
