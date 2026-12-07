@@ -25,9 +25,11 @@ nk_error_t ink_tree_of(
 typedef struct {
   bool optimize;
   uint64_t max_linear_memo_keys_per_char;
-  /** With those written at the head of the pattern merged; NULL for the defaults. */
+  /** Those of the host, which the settings at the head of the pattern tighten; NULL for the defaults. */
   const nk_match_limits_t* match_limits;
   const nk_match_options_t* match_options;
+  bool no_backtrack;
+  bool must_be_memoizable;
 } ink_compile_options_t;
 
 /**
@@ -45,7 +47,7 @@ nk_error_t ink_lower(
   ink_program_desc_t* out_desc
 );
 
-/** The caller frees the program with `ink_program_free`. */
+/** The caller frees the program with `nk_program_free`. */
 nk_error_t ink_program_of(
   ink_compiler_t* compiler,
   const nk_parser_t* parser,
@@ -53,7 +55,7 @@ nk_error_t ink_program_of(
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   const ink_compile_options_t* options,
-  ink_program_t** out_prog
+  nk_program_t** out_prog
 );
 
 #endif  // NARAKU_INTERNAL_COMPILE_H

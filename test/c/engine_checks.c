@@ -1,9 +1,8 @@
 #include "test_support.h"
 
+#include <naraku/engine.h>
 #include <naraku/error.h>
-#include <naraku/internal/compile.h>
 #include <naraku/internal/engine.h>
-#include <naraku/syntax.h>
 
 #include <stdlib.h>
 #include <string.h>
@@ -48,7 +47,7 @@ typedef enum {
   PROGRAM_MATCH,
 } program_kind_t;
 
-static ink_program_t* new_program(program_kind_t kind, const nk_match_limits_t* limits) {
+static nk_program_t* new_program(program_kind_t kind, const nk_match_limits_t* limits) {
   ink_insn_t insns[2];
   memset(insns, 0, sizeof(insns));
   size_t num_insns = 1;
@@ -66,7 +65,7 @@ static ink_program_t* new_program(program_kind_t kind, const nk_match_limits_t* 
       break;
   }
   ink_program_desc_t desc = {.insns = insns, .num_insns = num_insns, .match_limits = limits};
-  ink_program_t* prog = NULL;
+  nk_program_t* prog = NULL;
   nk_error_t err = ink_program_new(&nk_encoding_utf_8, &desc, &prog);
   CHECK_EQ(err, NK_SUCCESS, "ink_program_new of the program %d", (int)kind);
   return prog;
@@ -80,19 +79,19 @@ static nk_match_limits_t limits_with_timeout(uint64_t timeout_ns) {
 
 static const uint8_t STRING[] = "abc";
 
-static nk_error_t run(const ink_program_t* prog, ink_matching_state_t* state, bool match_at, bool* matched) {
+static nk_error_t run(const nk_program_t* prog, nk_matching_state_t* state, bool match_at, bool* matched) {
   size_t captures[2];
-  ink_match_t match = {.captures = captures, .tried_at = 0};
+  nk_match_t match = {.captures = captures, .tried_at = 0};
   *matched = false;
   if (match_at) {
-    return ink_match_at(prog, state, STRING, 3, 0, 0, &match, matched);
+    return nk_match_at(prog, state, STRING, 3, 0, &match, matched);
   }
-  return ink_search(prog, state, STRING, 3, 0, 0, &match, matched);
+  return nk_search(prog, state, STRING, 3, 0, &match, matched);
 }
 
-static ink_matching_state_t* new_state(void) {
-  ink_matching_state_t* state = NULL;
-  CHECK_EQ(ink_matching_state_new(&state), NK_SUCCESS, "ink_matching_state_new");
+static nk_matching_state_t* new_state(void) {
+  nk_matching_state_t* state = NULL;
+  CHECK_EQ(nk_matching_state_new(&state), NK_SUCCESS, "nk_matching_state_new");
   return state;
 }
 
@@ -100,10 +99,10 @@ static void test_timeout(const void* arg) {
   (void)arg;
   nk_match_limits_t limits = limits_with_timeout(5);
   for (int kind = PROGRAM_JUMP_LOOP; kind <= PROGRAM_BACKTRACK_LOOP; kind++) {
-    ink_program_t* prog = new_program((program_kind_t)kind, &limits);
-    ink_matching_state_t* state = new_state();
+    nk_program_t* prog = new_program((program_kind_t)kind, &limits);
+    nk_matching_state_t* state = new_state();
     fake_clock_t clock = {.now = 1000, .step = 1, .calls = 0};
-    ink_matching_state_set_clock(state, fake_clock, &clock);
+    nk_matching_state_set_clock(state, fake_clock, &clock);
     for (int match_at = 0; match_at < 2; match_at++) {
       for (int again = 0; again < 2; again++) {
         clock.calls = 0;
@@ -114,8 +113,8 @@ static void test_timeout(const void* arg) {
         CHECK_EQ(clock.calls, 7, "program %d, match_at %d, again %d: the calls of the clock", kind, match_at, again);
       }
     }
-    ink_matching_state_free(state);
-    ink_program_free(prog);
+    nk_matching_state_free(state);
+    nk_program_free(prog);
   }
 }
 
@@ -123,14 +122,14 @@ static void test_interrupt(const void* arg) {
   (void)arg;
   nk_match_limits_t limits = limits_with_timeout(1000);
   for (int kind = PROGRAM_JUMP_LOOP; kind <= PROGRAM_BACKTRACK_LOOP; kind++) {
-    ink_program_t* prog = new_program((program_kind_t)kind, &limits);
-    ink_matching_state_t* state = new_state();
+    nk_program_t* prog = new_program((program_kind_t)kind, &limits);
+    nk_matching_state_t* state = new_state();
     fake_clock_t clock = {.now = 0, .step = 1, .calls = 0};
     for (int with_clock = 0; with_clock < 2; with_clock++) {
-      ink_matching_state_set_clock(state, with_clock != 0 ? fake_clock : NULL, &clock);
+      nk_matching_state_set_clock(state, with_clock != 0 ? fake_clock : NULL, &clock);
       for (int match_at = 0; match_at < 2; match_at++) {
         interrupt_t interrupt = {.after = 3, .calls = 0};
-        ink_matching_state_set_interrupt_check(state, interrupt_after, &interrupt);
+        nk_matching_state_set_interrupt_check(state, interrupt_after, &interrupt);
         clock.calls = 0;
         bool matched;
         nk_error_t err = run(prog, state, match_at != 0, &matched);
@@ -140,8 +139,8 @@ static void test_interrupt(const void* arg) {
         CHECK_EQ(clock.calls, with_clock != 0 ? 3 : 0, "program %d: the calls of the clock", kind);
       }
     }
-    ink_matching_state_free(state);
-    ink_program_free(prog);
+    nk_matching_state_free(state);
+    nk_program_free(prog);
   }
 }
 
@@ -149,32 +148,32 @@ static void test_no_timeout(const void* arg) {
   (void)arg;
   for (int with_clock = 0; with_clock < 2; with_clock++) {
     nk_match_limits_t limits = limits_with_timeout(with_clock != 0 ? 0 : 5);
-    ink_program_t* prog = new_program(PROGRAM_JUMP_LOOP, &limits);
-    ink_matching_state_t* state = new_state();
+    nk_program_t* prog = new_program(PROGRAM_JUMP_LOOP, &limits);
+    nk_matching_state_t* state = new_state();
     fake_clock_t clock = {.now = 0, .step = 1, .calls = 0};
     if (with_clock != 0) {
-      ink_matching_state_set_clock(state, fake_clock, &clock);
+      nk_matching_state_set_clock(state, fake_clock, &clock);
     }
     interrupt_t interrupt = {.after = 100, .calls = 0};
-    ink_matching_state_set_interrupt_check(state, interrupt_after, &interrupt);
+    nk_matching_state_set_interrupt_check(state, interrupt_after, &interrupt);
     bool matched;
     CHECK_EQ(run(prog, state, false, &matched), NK_ERR_MATCH_INTERRUPTED, "clock %d", with_clock);
     CHECK_EQ(interrupt.calls, 101, "clock %d: the calls of the interrupt check", with_clock);
     CHECK_EQ(clock.calls, 0, "clock %d: the calls of the clock", with_clock);
-    ink_matching_state_free(state);
-    ink_program_free(prog);
+    nk_matching_state_free(state);
+    nk_program_free(prog);
   }
 }
 
 static void test_quick_matching(const void* arg) {
   (void)arg;
   nk_match_limits_t limits = limits_with_timeout(1);
-  ink_program_t* prog = new_program(PROGRAM_MATCH, &limits);
-  ink_matching_state_t* state = new_state();
+  nk_program_t* prog = new_program(PROGRAM_MATCH, &limits);
+  nk_matching_state_t* state = new_state();
   fake_clock_t clock = {.now = 0, .step = 1000, .calls = 0};
-  ink_matching_state_set_clock(state, fake_clock, &clock);
+  nk_matching_state_set_clock(state, fake_clock, &clock);
   interrupt_t interrupt = {.after = 0, .calls = 0};
-  ink_matching_state_set_interrupt_check(state, interrupt_after, &interrupt);
+  nk_matching_state_set_interrupt_check(state, interrupt_after, &interrupt);
   for (int match_at = 0; match_at < 2; match_at++) {
     bool matched;
     CHECK_EQ(run(prog, state, match_at != 0, &matched), NK_SUCCESS, "match_at %d", match_at);
@@ -182,46 +181,46 @@ static void test_quick_matching(const void* arg) {
   }
   CHECK_EQ(clock.calls, 0, "the calls of the clock");
   CHECK_EQ(interrupt.calls, 0, "the calls of the interrupt check");
-  ink_matching_state_free(state);
-  ink_program_free(prog);
+  nk_matching_state_free(state);
+  nk_program_free(prog);
 }
 
 static void test_limits_of_the_state(const void* arg) {
   (void)arg;
   nk_match_limits_t limits = limits_with_timeout(5);
-  ink_program_t* prog = new_program(PROGRAM_JUMP_LOOP, &limits);
+  nk_program_t* prog = new_program(PROGRAM_JUMP_LOOP, &limits);
   CHECK_EQ(ink_program_match_limits(prog)->match_timeout_ns, 5, "the timeout of the program");
-  ink_program_t* plain = new_program(PROGRAM_MATCH, NULL);
+  nk_program_t* plain = new_program(PROGRAM_MATCH, NULL);
   CHECK_EQ(ink_program_match_limits(plain)->match_timeout_ns, NK_DEFAULT_MATCH_TIMEOUT_NS, "the default timeout");
   CHECK_EQ(ink_program_match_limits(plain)->max_match_stack_size, NK_DEFAULT_MAX_MATCH_STACK_SIZE, "the default");
-  ink_program_free(plain);
-  ink_matching_state_t* state = new_state();
+  nk_program_free(plain);
+  nk_matching_state_t* state = new_state();
   fake_clock_t clock = {.now = 0, .step = 1, .calls = 0};
-  ink_matching_state_set_clock(state, fake_clock, &clock);
+  nk_matching_state_set_clock(state, fake_clock, &clock);
   nk_match_limits_t own = limits_with_timeout(50);
   const struct {
     const nk_match_limits_t* limits;
     size_t calls;
   } cases[] = {{NULL, 7}, {&own, 52}, {NULL, 7}};
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    ink_matching_state_set_match_limits(state, cases[i].limits);
+    nk_matching_state_set_match_limits(state, cases[i].limits);
     clock.calls = 0;
     bool matched;
     CHECK_EQ(run(prog, state, false, &matched), NK_ERR_MATCH_TIMEOUT, "case %zu", i);
     CHECK_EQ(clock.calls, cases[i].calls, "case %zu: the calls of the clock", i);
   }
-  ink_matching_state_free(state);
-  ink_program_free(prog);
+  nk_matching_state_free(state);
+  nk_program_free(prog);
 }
 
 static void test_state_after_a_stop(const void* arg) {
   (void)arg;
   nk_match_limits_t limits = limits_with_timeout(5);
-  ink_program_t* loop = new_program(PROGRAM_BACKTRACK_LOOP, &limits);
-  ink_program_t* match = new_program(PROGRAM_MATCH, &limits);
-  ink_matching_state_t* state = new_state();
+  nk_program_t* loop = new_program(PROGRAM_BACKTRACK_LOOP, &limits);
+  nk_program_t* match = new_program(PROGRAM_MATCH, &limits);
+  nk_matching_state_t* state = new_state();
   fake_clock_t clock = {.now = 0, .step = 1, .calls = 0};
-  ink_matching_state_set_clock(state, fake_clock, &clock);
+  nk_matching_state_set_clock(state, fake_clock, &clock);
   for (int memo_mode = INK_MEMO_AUTO; memo_mode <= INK_MEMO_NEVER; memo_mode++) {
     ink_matching_state_set_memo_mode(state, (ink_memo_mode_t)memo_mode);
     bool matched;
@@ -229,57 +228,43 @@ static void test_state_after_a_stop(const void* arg) {
     CHECK_EQ(run(match, state, false, &matched), NK_SUCCESS, "memo mode %d: after the stop", memo_mode);
     CHECK(matched, "memo mode %d: a match after the stop", memo_mode);
   }
-  ink_matching_state_free(state);
-  ink_program_free(match);
-  ink_program_free(loop);
+  nk_matching_state_free(state);
+  nk_program_free(match);
+  nk_program_free(loop);
 }
 
 static void test_deadline_at_the_end_of_time(const void* arg) {
   (void)arg;
   nk_match_limits_t limits = limits_with_timeout(UINT64_MAX);
-  ink_program_t* prog = new_program(PROGRAM_JUMP_LOOP, &limits);
-  ink_matching_state_t* state = new_state();
+  nk_program_t* prog = new_program(PROGRAM_JUMP_LOOP, &limits);
+  nk_matching_state_t* state = new_state();
   fake_clock_t clock = {.now = UINT64_MAX - 1000, .step = 1, .calls = 0};
-  ink_matching_state_set_clock(state, fake_clock, &clock);
+  nk_matching_state_set_clock(state, fake_clock, &clock);
   interrupt_t interrupt = {.after = 100, .calls = 0};
-  ink_matching_state_set_interrupt_check(state, interrupt_after, &interrupt);
+  nk_matching_state_set_interrupt_check(state, interrupt_after, &interrupt);
   bool matched;
   CHECK_EQ(run(prog, state, false, &matched), NK_ERR_MATCH_INTERRUPTED, "the interrupt check stops it");
   CHECK_EQ(clock.calls, 100, "the calls of the clock");
-  ink_matching_state_free(state);
-  ink_program_free(prog);
+  nk_matching_state_free(state);
+  nk_program_free(prog);
 }
 
-static ink_program_t* compile(const char* source) {
-  const uint8_t* pattern = (const uint8_t*)source;
-  nk_parser_t parser;
+static nk_program_t* compile(const char* source) {
+  const uint8_t* bytes = (const uint8_t*)source;
+  nk_pattern_t* pattern = NULL;
   nk_error_t err =
-    nk_parser_init(pattern, pattern + strlen(source), &nk_encoding_utf_8, nk_parser_options_default(), &parser);
-  if (!CHECK_EQ(err, NK_SUCCESS, "nk_parser_init of %s", source)) {
+    nk_pattern_new(bytes, bytes + strlen(source), &nk_encoding_utf_8, nk_pattern_options_default(), NULL, &pattern);
+  if (!CHECK_EQ(err, NK_SUCCESS, "nk_pattern_new of %s", source)) {
     return NULL;
   }
-  nk_node_t* root = NULL;
-  err = nk_parser_parse(&parser, &root);
-  if (err == NK_SUCCESS) {
-    err = nk_parser_postprocess(&parser, root);
+  nk_program_t* prog = NULL;
+  nk_encoding_cache_t* encoding_cache = nk_encoding_cache_new();
+  if (CHECK(encoding_cache != NULL, "the encoding cache")) {
+    err = nk_program_new(pattern, &nk_encoding_utf_8, encoding_cache, NULL, &prog);
+    CHECK_EQ(err, NK_SUCCESS, "the compiling of %s", source);
+    nk_encoding_cache_free(encoding_cache);
   }
-  ink_program_t* prog = NULL;
-  if (CHECK_EQ(err, NK_SUCCESS, "the parsing of %s", source)) {
-    ink_compiler_t compiler;
-    ink_compiler_init(&compiler, (size_t)1 << 30);
-    ink_compile_options_t options = {
-      .optimize = true,
-      .max_linear_memo_keys_per_char = INK_LOWERING_DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR,
-    };
-    nk_encoding_cache_t* encoding_cache = nk_encoding_cache_new();
-    if (CHECK(encoding_cache != NULL, "the encoding cache")) {
-      err = ink_program_of(&compiler, &parser, root, &nk_encoding_utf_8, encoding_cache, &options, &prog);
-      CHECK_EQ(err, NK_SUCCESS, "the compiling of %s", source);
-      nk_encoding_cache_free(encoding_cache);
-    }
-    ink_compiler_free(&compiler);
-  }
-  nk_parser_free(&parser);
+  nk_pattern_free(pattern);
   return prog;
 }
 
@@ -295,38 +280,38 @@ typedef enum {
 // which comes first, through the long string.
 static void test_no_match_at_a_stop(const void* arg) {
   (void)arg;
-  ink_program_t* prog = compile("\\A(?:[a-z]*\\d|a)");
+  nk_program_t* prog = compile("\\A(?:[a-z]*\\d|a)");
   if (prog == NULL) {
     return;
   }
-  CHECK_EQ(ink_program_num_captures(prog), 0, "no groups");
+  CHECK_EQ(nk_program_num_captures(prog), 0, "no groups");
   CHECK(ink_program_has_nfa(prog), "an NFA, for the Pike VM");
   CHECK(ink_program_has_dfa(prog), "a DFA");
   size_t len = 1 + ((size_t)1 << 20);
   uint8_t* str = (uint8_t*)malloc(len);
   if (!CHECK(str != NULL, "the string")) {
-    ink_program_free(prog);
+    nk_program_free(prog);
     return;
   }
   str[0] = 'a';
   memset(str + 1, 'b', len - 1);
   static const ink_engine_t engines[] = {INK_ENGINE_BACKTRACK, INK_ENGINE_PIKE, INK_ENGINE_DFA};
   nk_match_limits_t limits = limits_with_timeout(1);
-  ink_matching_state_t* state = new_state();
+  nk_matching_state_t* state = new_state();
   for (size_t e = 0; e < sizeof(engines) / sizeof(engines[0]); e++) {
     ink_matching_state_set_engine(state, engines[e]);
     for (int match_at = 0; match_at < 2; match_at++) {
       for (int stop = STOP_BY_TIMEOUT; stop <= NO_STOP; stop++) {
         fake_clock_t clock = {.now = 0, .step = 1000000, .calls = 0};
         interrupt_t interrupt = {.after = 1, .calls = 0};
-        ink_matching_state_set_clock(state, stop == STOP_BY_TIMEOUT ? fake_clock : NULL, &clock);
-        ink_matching_state_set_interrupt_check(state, stop == STOP_BY_INTERRUPT ? interrupt_after : NULL, &interrupt);
-        ink_matching_state_set_match_limits(state, stop == NO_STOP ? NULL : &limits);
+        nk_matching_state_set_clock(state, stop == STOP_BY_TIMEOUT ? fake_clock : NULL, &clock);
+        nk_matching_state_set_interrupt_check(state, stop == STOP_BY_INTERRUPT ? interrupt_after : NULL, &interrupt);
+        nk_matching_state_set_match_limits(state, stop == NO_STOP ? NULL : &limits);
         size_t captures[2] = {UNWRITTEN, UNWRITTEN};
-        ink_match_t match = {.captures = captures, .tried_at = UNWRITTEN};
+        nk_match_t match = {.captures = captures, .tried_at = UNWRITTEN};
         bool matched = true;
-        nk_error_t err = match_at != 0 ? ink_match_at(prog, state, str, len, 0, 0, &match, &matched)
-                                       : ink_search(prog, state, str, len, 0, 0, &match, &matched);
+        nk_error_t err = match_at != 0 ? nk_match_at(prog, state, str, len, 0, &match, &matched)
+                                       : nk_search(prog, state, str, len, 0, &match, &matched);
         const char* name = stop == STOP_BY_TIMEOUT ? "timeout" : stop == STOP_BY_INTERRUPT ? "interrupt" : "no stop";
         CHECK_EQ(
           ink_matching_state_engines_used(state),
@@ -385,9 +370,9 @@ static void test_no_match_at_a_stop(const void* arg) {
       }
     }
   }
-  ink_matching_state_free(state);
+  nk_matching_state_free(state);
   free(str);
-  ink_program_free(prog);
+  nk_program_free(prog);
 }
 
 static void test_errors(const void* arg) {

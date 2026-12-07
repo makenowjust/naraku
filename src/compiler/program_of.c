@@ -327,10 +327,48 @@ settings_of(const nk_parser_t* parser, const ink_compile_options_t* options, boo
     .optimize = options->optimize,
     .max_nfa_size = parser->limits.max_nfa_size,
     .max_linear_memo_keys_per_char = options->max_linear_memo_keys_per_char,
-    .no_backtrack = checks && (written & NK_EXECUTION_SETTING_NO_BACKTRACK) != 0,
-    .must_be_memoizable = checks && (written & NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE) != 0,
+    .no_backtrack = checks && (options->no_backtrack || (written & NK_EXECUTION_SETTING_NO_BACKTRACK) != 0),
+    .must_be_memoizable =
+      checks && (options->must_be_memoizable || (written & NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE) != 0),
     .pattern_length = (size_t)(parser->pattern_bytes_end - parser->pattern_bytes_begin),
   };
+}
+
+static void lower_size(size_t* limit, size_t value) {
+  if (value < *limit) {
+    *limit = value;
+  }
+}
+
+static nk_match_limits_t match_limits_of(const nk_parser_t* parser, const ink_compile_options_t* options) {
+  const nk_execution_settings_t* settings = &parser->execution_settings;
+  nk_match_limits_t limits = options->match_limits != NULL ? *options->match_limits : nk_match_limits_default();
+  if ((settings->written & NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE) != 0) {
+    lower_size(&limits.max_match_stack_size, settings->match_limits.max_match_stack_size);
+  }
+  if ((settings->written & NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE) != 0) {
+    lower_size(&limits.max_memo_table_size, settings->match_limits.max_memo_table_size);
+  }
+  if ((settings->written & NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE) != 0) {
+    lower_size(&limits.max_dfa_cache_size, settings->match_limits.max_dfa_cache_size);
+  }
+  // A timeout of 0 is none, the longest.
+  uint64_t timeout_ns = settings->match_limits.match_timeout_ns;
+  if (
+    (settings->written & NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS) != 0 &&
+    (limits.match_timeout_ns == 0 || timeout_ns < limits.match_timeout_ns)
+  ) {
+    limits.match_timeout_ns = timeout_ns;
+  }
+  return limits;
+}
+
+static nk_match_options_t match_options_of(const nk_parser_t* parser, const ink_compile_options_t* options) {
+  const nk_execution_settings_t* settings = &parser->execution_settings;
+  if ((settings->written & NK_EXECUTION_SETTING_MEMO_TABLE) != 0) {
+    return settings->match_options;
+  }
+  return options->match_options != NULL ? *options->match_options : nk_match_options_default();
 }
 
 // The tree is in `arena`, which the first stage of the flow frees; the parts
@@ -387,7 +425,7 @@ nk_error_t ink_program_of(
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   const ink_compile_options_t* options,
-  ink_program_t** out_prog
+  nk_program_t** out_prog
 ) {
   ink_pipeline_settings_t settings = settings_of(parser, options, true);
   ink_program_desc_t desc;
@@ -395,8 +433,10 @@ nk_error_t ink_program_of(
   if (err != NK_SUCCESS) {
     return err;
   }
+  nk_match_limits_t match_limits = match_limits_of(parser, options);
+  nk_match_options_t match_options = match_options_of(parser, options);
   desc.no_backtrack = settings.no_backtrack;
-  desc.match_limits = options->match_limits;
-  desc.match_options = options->match_options;
+  desc.match_limits = &match_limits;
+  desc.match_options = &match_options;
   return ink_program_new(enc, &desc, out_prog);
 }

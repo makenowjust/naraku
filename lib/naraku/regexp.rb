@@ -70,15 +70,19 @@ module Naraku
 
     # The pattern `pattern` in the encoding `enc`, parsed and compiled; raises
     # `Naraku::ParseError` for an error of the pattern. `implementation` is
-    # that of the compiler (`:c` or `:ruby`), and the other options are those
-    # of the parser.
-    def initialize(pattern, enc, encoding_cache, fixed_encoding: false, no_encoding: false, optimize: true,
-                   implementation: :c, match_limits: nil, match_options: nil, **parser_options)
+    # that of the compiler (`:c` or `:ruby`); `no_backtrack` and
+    # `must_be_memoizable` act as the settings at the head of the pattern, and
+    # the other options are those of the parser. The programs of the compiler
+    # of C with `optimize` are those of the C API (`nk_program_new`).
+    def initialize(pattern, enc, encoding_cache, fixed_encoding: false, no_encoding: false, optimize: true, # rubocop:disable Metrics/ParameterLists
+                   implementation: :c, match_limits: nil, match_options: nil, no_backtrack: false,
+                   must_be_memoizable: false, **parser_options)
       @encoding_cache = encoding_cache
       @optimize = optimize
-      @compile_options = { implementation:, match_limits:, match_options: }
+      @compile_options = { implementation:, match_limits:, match_options:, no_backtrack:, must_be_memoizable: }
       @pattern = pattern.b
       enc, fixed_encoding = parse(@pattern, enc, fixed_encoding, no_encoding, parser_options)
+      @c_pattern = c_pattern(enc, parser_options) if implementation == :c && optimize
       @num_capture_groups = @result.num_capture_groups
       entries = @result.capture_entries
       @names = @result.capture_names_map.to_h { |name, index| [name.b.freeze, entries[index].capture_nums.sort.freeze] }
@@ -114,9 +118,9 @@ module Naraku
     def linear_time? = program.linear_time?
 
     # The match of `string` in the encoding `enc` from `pos` exactly, or
-    # `nil`. `\G` matches at `begin_of_matching`.
-    def match_at(string, enc, pos, begin_of_matching: pos)
-      to_match(program_for(string, enc).match_at(string.b, pos, begin_of_matching))
+    # `nil`. `\G` matches at `pos`.
+    def match_at(string, enc, pos)
+      to_match(program_for(string, enc).match_at(string.b, pos))
     end
 
     # Searches `string` in the encoding `enc` from `start`. `\G` matches at
@@ -124,7 +128,7 @@ module Naraku
     def search(string, enc, start = 0, direction: :forward)
       raise NotImplementedError, 'the backward search' unless direction == :forward
 
-      to_match(program_for(string, enc).search(string.b, start, start))
+      to_match(program_for(string, enc).search(string.b, start))
     end
 
     # The successive matches of `string` in the encoding `enc` from `start`,
@@ -135,21 +139,10 @@ module Naraku
 
       prog = program_for(string, enc)
       bytes = string.b
-      begin_of_matching = start
-      previous = nil
-      search = :search
-      while (match = to_match(prog.public_send(search, bytes, start, begin_of_matching)))
-        search = :search_again
-        yield match unless match.range == previous
-        previous = match.range
-        begin_of_matching = match.end
-        if match.end == match.tried_at
-          break if match.end == bytes.bytesize
-
-          start = match.end + char_length(enc, bytes, match.end)
-        else
-          start = match.end
-        end
+      result = prog.search(bytes, start)
+      while result
+        yield to_match(result)
+        result = prog.search_next(bytes, result)
       end
     end
 
@@ -175,12 +168,36 @@ module Naraku
       e.errors.none? { ERRS_OF_NON_ASCII_ESCAPES.include?(it.code) }
     end
 
+    def c_pattern(enc, parser_options)
+      options = {
+        parser_options: Parsing.options(enc, parser_options),
+        match_limits: Program.limits_of(Program::DEFAULT_MATCH_LIMITS, @compile_options[:match_limits]),
+        match_options: Program.options_of({ memo_table: C::DEFAULT_MEMO_TABLE_STRATEGY }, @compile_options[:match_options]),
+        **@compile_options.slice(:no_backtrack, :must_be_memoizable),
+      }
+      error, pattern = C.pattern_new(@pattern, enc.c_encoding, options)
+      pattern || raise(pattern_error(error, enc))
+    end
+
     def compile(enc)
-      prog = Compiler.compile(@pattern, @result, enc, @encoding_cache, optimize: @optimize, **@compile_options)
+      prog = @c_pattern ? compile_c(enc) : Compiler.compile(@pattern, @result, enc, @encoding_cache, optimize: @optimize, **@compile_options)
       prog.memo_mode = @memo_mode if @memo_mode
       prog.engine = @engine if @engine
       prog.dfa_cache_size = @dfa_cache_size if @dfa_cache_size
       prog
+    end
+
+    def compile_c(enc)
+      error, program = C.program_new(@c_pattern, enc.c_encoding, @encoding_cache)
+      raise pattern_error(error, enc) unless program
+
+      Program.new(enc) { program }
+    end
+
+    def pattern_error(error, enc)
+      ParseError.new(error[:error], error[:offset], error[:length], pattern: @pattern, enc:, warnings: @result.warnings,
+                                                                    execution_settings: @result.execution_settings,
+                                                                    limits: @result.limits)
     end
 
     # A class out of ASCII does not encode in US-ASCII.
@@ -250,10 +267,6 @@ module Naraku
       ranges, tried_at = result
       pairs = ranges.each_slice(2).map { |b, e| b && [b, e].freeze }
       Match.new(range: pairs[0], captures: [nil, *pairs[1..]].freeze, tried_at:, names: @names)
-    end
-
-    def char_length(enc, bytes, pos)
-      enc.next_char(bytes.byteslice(pos, bytes.bytesize - pos)).len
     end
   end
 end

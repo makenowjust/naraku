@@ -139,6 +139,7 @@ NARAKU_COMPILER_SOURCES = \
 	src/compiler/generated/pass/tree/tree_rewrites.c \
 	src/compiler/generated/pipeline.c \
 	src/compiler/generated/tree.c \
+	src/compiler/pattern.c \
 	src/compiler/program_of.c \
 	src/compiler/runtime.c \
 	src/compiler/tree_of.c

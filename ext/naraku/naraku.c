@@ -98,7 +98,9 @@ RUBY_FUNC_EXPORTED void Init_naraku(void) {
   //
   // - The arguments are the parameters in their order but the outputs (`out_*`); a `size_t cap` after an output is
   //   its capacity.
-  // - A returned `nk_error_t` other than `NK_SUCCESS` raises `Naraku::C::Error`.
+  // - A returned `nk_error_t` other than `NK_SUCCESS` raises `Naraku::C::Error`, but an error of the pattern that an
+  //   `nk_parser_error_t` output places is in the result instead.
+  // - The `nk_match_t` that a matching writes is an output, with all the positions of the program in `captures`.
   // - The result is the returned value (unless `void` or `nk_error_t`) and then the outputs: one as it is, more in an
   //   Array, `nil` for none.
   // - An output with a capacity has min(total, cap) elements, total being the returned `size_t` or `written`; one
