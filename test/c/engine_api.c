@@ -3,6 +3,7 @@
 #include <naraku/engine.h>
 #include <naraku/internal/engine.h>
 
+#include <stdlib.h>
 #include <string.h>
 
 static nk_pattern_t* new_pattern(const char* source, nk_pattern_options_t options, nk_encoding_cache_t* cache) {
@@ -469,6 +470,116 @@ static void test_group_names(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
+typedef struct {
+  const char* source;
+  const nk_encoding_t* enc;
+  const char* str;
+  size_t len;
+  size_t start;
+  size_t begin;
+  size_t end;
+} backward_case_t;
+
+#define NO_MATCH SIZE_MAX
+
+static void check_backward(
+  const backward_case_t* c,
+  const char* str,
+  size_t len,
+  nk_matching_state_t* state,
+  nk_encoding_cache_t* cache
+) {
+  const uint8_t* bytes = (const uint8_t*)c->source;
+  nk_pattern_options_t options = nk_pattern_options_default();
+  options.fixed_encoding = true;
+  nk_pattern_t* pattern = NULL;
+  nk_program_t* program = NULL;
+  nk_error_t err = nk_pattern_new(bytes, bytes + strlen(c->source), c->enc, options, cache, NULL, &pattern, &program);
+  nk_pattern_free(pattern);
+  if (!CHECK_EQ(err, NK_SUCCESS, "the pattern /%s/", c->source)) {
+    return;
+  }
+  size_t captures[4];
+  nk_match_t match = {.captures = captures, .tried_at = 0};
+  bool matched = true;
+  err = nk_search_backward(program, state, (const uint8_t*)str, len, c->start, &match, &matched);
+  CHECK_EQ(err, NK_SUCCESS, "/%s/ from %zu", c->source, c->start);
+  if (c->begin == NO_MATCH) {
+    CHECK(!matched, "/%s/ from %zu: no match", c->source, c->start);
+  } else {
+    CHECK(
+      matched && captures[0] == c->begin && captures[1] == c->end,
+      "/%s/ from %zu: (%zu, %zu)",
+      c->source,
+      c->start,
+      c->begin,
+      c->end
+    );
+  }
+  nk_program_free(program);
+}
+
+static void test_search_backward(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  nk_matching_state_t* state = NULL;
+  CHECK_EQ(nk_matching_state_new(&state), NK_SUCCESS, "nk_matching_state_new");
+  if (!CHECK(cache != NULL && state != NULL, "the encoding cache and the state")) {
+    nk_encoding_cache_free(cache);
+    nk_matching_state_free(state);
+    return;
+  }
+  const backward_case_t cases[] = {
+    {"a", &nk_encoding_utf_8, "abca", 4, 4, 3, 4},
+    {"a", &nk_encoding_utf_8, "abca", 4, 3, 3, 4},
+    {"a", &nk_encoding_utf_8, "abca", 4, 2, 0, 1},
+    {"a", &nk_encoding_utf_8, "abca", 4, 9, 3, 4},
+    {"b|ab", &nk_encoding_utf_8, "ab", 2, 2, 1, 2},
+    {"a\\Kb", &nk_encoding_utf_8, "ab", 2, 2, 1, 2},
+    {"\\Ga", &nk_encoding_utf_8, "aab", 3, 1, 1, 2},
+    {"\\Ga", &nk_encoding_utf_8, "aab", 3, 2, NO_MATCH, NO_MATCH},
+    {"a\\G", &nk_encoding_utf_8, "aab", 3, 2, 1, 2},
+    {"\\Aa", &nk_encoding_utf_8, "ab", 2, 2, 0, 1},
+    {"\\Ab", &nk_encoding_utf_8, "ab", 2, 2, NO_MATCH, NO_MATCH},
+    {"x*", &nk_encoding_utf_8, "abc", 3, 3, 3, 3},
+    {"^b", &nk_encoding_utf_8, "a\nb\nb", 5, 5, 4, 5},
+    {"^b", &nk_encoding_utf_8, "a\nb\nb", 5, 3, 2, 3},
+    {"b$", &nk_encoding_utf_8, "bb\nb", 4, 2, 1, 2},
+    {"b\\z", &nk_encoding_utf_8, "bb\nb", 4, 2, NO_MATCH, NO_MATCH},
+    {"abc", &nk_encoding_utf_8, "abcab", 5, 5, 0, 3},
+    {"\xE3\x81\x82", &nk_encoding_utf_8, "\xE3\x81\x82\xE3\x81\x84\xE3\x81\x82", 9, 9, 6, 9},
+    {"\xE3\x81\x82", &nk_encoding_utf_8, "\xE3\x81\x82\xE3\x81\x84\xE3\x81\x82", 9, 7, 6, 9},
+    {"\xE3\x81\x82", &nk_encoding_utf_8, "\xE3\x81\x82\xE3\x81\x84\xE3\x81\x82", 9, 5, 0, 3},
+    {"\\\\", &nk_encoding_shift_jis, "\x83\x5Cx", 3, 3, NO_MATCH, NO_MATCH},
+    {"x", &nk_encoding_shift_jis, "\x83\x5Cx", 3, 3, 2, 3},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    check_backward(&cases[i], cases[i].str, cases[i].len, state, cache);
+  }
+
+  // Over pieces of the boundaries: `ソ` is 0x83 0x5C in Shift_JIS.
+  size_t len = 3 * 4096;
+  char* sjis = malloc(len);
+  if (CHECK(sjis != NULL, "the string")) {
+    for (size_t i = 0; i < len; i += 2) {
+      sjis[i] = '\x83';
+      sjis[i + 1] = '\x5C';
+    }
+    const backward_case_t long_cases[] = {
+      {"\\\\", &nk_encoding_shift_jis, NULL, len, len, NO_MATCH, NO_MATCH},
+      {"\x83\x5C", &nk_encoding_shift_jis, NULL, len, len, len - 2, len},
+      {"\x83\x5C", &nk_encoding_shift_jis, NULL, len, 4097, 4096, 4098},
+      {"(?<!\x83\x5C)\x83\x5C", &nk_encoding_shift_jis, NULL, len, len - 1, 0, 2},
+    };
+    for (size_t i = 0; i < sizeof(long_cases) / sizeof(long_cases[0]); i++) {
+      check_backward(&long_cases[i], sjis, len, state, cache);
+    }
+    free(sjis);
+  }
+  nk_matching_state_free(state);
+  nk_encoding_cache_free(cache);
+}
+
 void engine_api_register(test_add_fn_t add) {
   add("engine_api/pattern", test_pattern, NULL);
   add("engine_api/errors", test_errors, NULL);
@@ -479,4 +590,5 @@ void engine_api_register(test_add_fn_t add) {
   add("engine_api/pattern_encodings", test_pattern_encodings, NULL);
   add("engine_api/matching_encodings", test_matching_encodings, NULL);
   add("engine_api/group_names", test_group_names, NULL);
+  add("engine_api/search_backward", test_search_backward, NULL);
 }

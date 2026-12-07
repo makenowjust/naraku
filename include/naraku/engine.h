@@ -262,6 +262,23 @@ nk_error_t nk_search_next(
   bool* out_matched
 );
 
+/**
+ * Searches the string backward from `start` for the first match, as
+ * `String#rindex` does: it tries the boundaries of the characters from the last
+ * one not after `start` to the head of the string, with `\G` at `start`, and
+ * reads forward from each.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_search_backward(
+  const nk_program_t* program,
+  nk_matching_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  nk_match_t* match,
+  bool* out_matched
+);
+
 /** Matches only from `pos`, a boundary of the characters, with `\G` at `pos`. */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_match_at(
