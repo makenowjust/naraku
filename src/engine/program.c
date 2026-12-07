@@ -319,11 +319,14 @@ static uint64_t hash_bytes(uint64_t h, const void* bytes, size_t n) {
 static uint64_t fingerprint(const ink_program_t* prog) {
   uint64_t h = UINT64_C(0xCBF29CE484222325);
   h = hash_bytes(h, prog->nfa.states, prog->nfa.num_states * sizeof(ink_nfa_state_t));
+  h = hash_bytes(h, &prog->nfa.num_states, sizeof(prog->nfa.num_states));
   h = hash_bytes(h, &prog->nfa.start, sizeof(prog->nfa.start));
   h = hash_bytes(h, &prog->nfa.search_start, sizeof(prog->nfa.search_start));
   h = hash_bytes(h, prog->reverse_nfa.states, prog->reverse_nfa.num_states * sizeof(ink_nfa_state_t));
+  h = hash_bytes(h, &prog->reverse_nfa.num_states, sizeof(prog->reverse_nfa.num_states));
   h = hash_bytes(h, &prog->reverse_nfa.start, sizeof(prog->reverse_nfa.start));
   h = hash_bytes(h, prog->alphabet.ranges, prog->alphabet.num_ranges * 2 * sizeof(uint32_t));
+  h = hash_bytes(h, &prog->alphabet.num_ranges, sizeof(prog->alphabet.num_ranges));
   const ink_alphabet_t* a = &prog->alphabet;
   uint32_t specials[] = {a->num_classes, a->invalid, a->end, a->final_newline};
   h = hash_bytes(h, specials, sizeof(specials));
@@ -336,6 +339,9 @@ static uint64_t fingerprint(const ink_program_t* prog) {
     h = hash_bytes(h, &prog->strs[i].len, sizeof(prog->strs[i].len));
   }
   h = hash_bytes(h, &prog->enc, sizeof(prog->enc));
+  h = hash_bytes(h, &prog->search_next, sizeof(prog->search_next));
+  h = hash_bytes(h, &prog->prefilter.kind, sizeof(prog->prefilter.kind));
+  h = hash_bytes(h, &prog->prefilter.flags, sizeof(prog->prefilter.flags));
   return h;
 }
 
