@@ -441,6 +441,61 @@ static void test_props_shared_cache(const void* arg) {
   nk_encoding_cache_free(shared);
 }
 
+static void check_sorted_and_apart(const charset_unit_t* unit, nk_char_prop_t char_prop, const nk_ranges_t* ranges) {
+  for (size_t i = 0; i < ranges->len; i++) {
+    nk_range_t r = ranges->ranges[i];
+    CHECK(r.first <= r.last, "%s: char_prop %u: range %zu [%X, %X]", unit->name, char_prop, i, r.first, r.last);
+    if (i > 0) {
+      uint32_t prev_last = ranges->ranges[i - 1].last;
+      CHECK(
+        prev_last < r.first && prev_last + 1 < r.first,
+        "%s: char_prop %u: ranges %zu [.., %X] and %zu [%X, ..]",
+        unit->name,
+        char_prop,
+        i - 1,
+        prev_last,
+        i,
+        r.first
+      );
+    }
+  }
+}
+
+// The ranges of every property of characters are sorted and apart, from
+// `nk_encoding_prop_ranges` for a static property and from
+// `nk_encoding_prop_ranges_cached` for every property, in every depth (the
+// ranges of an encoding are those of its charset with its scheme: a unit).
+static void test_prop_ranges_sorted_and_apart(const void* arg) {
+  const charset_unit_t* unit = arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "%s: encoding_cache_new", unit->name)) {
+    return;
+  }
+  for (nk_char_prop_t char_prop = 0; char_prop <= NK_MAX_CHAR_PROP; char_prop++) {
+    nk_prop_kind_t kind = nk_encoding_prop_kind(unit->encoding, unit->mode, char_prop);
+    nk_ranges_t ranges = {0, NULL};
+    if (kind == NK_PROP_STATIC) {
+      nk_error_t err = nk_encoding_prop_ranges(unit->encoding, unit->mode, char_prop, &ranges);
+      if (CHECK(err == NK_SUCCESS, "%s: char_prop %u: prop_ranges %d", unit->name, char_prop, (int)err)) {
+        check_sorted_and_apart(unit, char_prop, &ranges);
+      }
+    }
+    nk_error_t err = nk_encoding_prop_ranges_cached(unit->encoding, unit->mode, char_prop, cache, &ranges);
+    if (kind == NK_PROP_UNSUPPORTED) {
+      CHECK(
+        err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY,
+        "%s: char_prop %u: prop_ranges_cached %d",
+        unit->name,
+        char_prop,
+        (int)err
+      );
+    } else if (CHECK(err == NK_SUCCESS, "%s: char_prop %u: prop_ranges_cached %d", unit->name, char_prop, (int)err)) {
+      check_sorted_and_apart(unit, char_prop, &ranges);
+    }
+  }
+  nk_encoding_cache_free(cache);
+}
+
 void test_check_prop_codes(
   const charset_unit_t* unit,
   nk_char_prop_t char_prop,
@@ -1676,6 +1731,10 @@ void charset_invariants_register(test_add_fn_t add) {
   for (size_t i = 0; i < unit_count; i++) {
     snprintf(name, sizeof(name), "charset/props/%.96s", units[i].name);
     add(name, test_props, &units[i]);
+  }
+  for (size_t i = 0; i < unit_count; i++) {
+    snprintf(name, sizeof(name), "charset/prop_ranges_sorted_and_apart/%.96s", units[i].name);
+    add(name, test_prop_ranges_sorted_and_apart, &units[i]);
   }
   add("charset/props_shared_cache", test_props_shared_cache, NULL);
   for (size_t i = 0; i < unit_count; i++) {
