@@ -1,11 +1,17 @@
 # frozen_string_literal: true
 
 module Naraku
-  # An error that a function of the C API returns (`nk_error_t`): its message
-  # is the one of the code (`nk_error_message`), `#code` is the code, and
-  # `#category` its category. An error raised without a code (e.g., by Ruby
-  # code) has `nil` as its `#code`. The superclass of `Naraku::ParseError`.
-  class Error < StandardError
+  # The errors of the C API: `Naraku::C::Error`, which a function of
+  # `Naraku::C` raises for the error code that its function in C returns,
+  # with the methods of the API added to it here.
+  Error = C::Error
+
+  # An error that a function of the C API returns (`nk_error_t`), which a
+  # function of `Naraku::C` raises (`Naraku::Error`): its message is the one
+  # of the code (`nk_error_message`), `#code` is the code, and `#category`
+  # its category. An error raised without a code (e.g., by Ruby code) has
+  # `nil` as its `#code`. The superclass of `Naraku::ParseError`.
+  class Error
     # The names of the categories of the errors (`nk_error_category_t`), by
     # their values.
     CATEGORIES = {
@@ -15,10 +21,12 @@ module Naraku
     }.freeze
     private_constant :CATEGORIES
 
+    ##
+    # :attr_reader: code
+    #
     # The code of the error that the C API returned (`nk_error_t`, an
     # Integer: a value of `Naraku::ErrorCode`), as a C caller gets it, or
     # `nil` for an error raised without one (e.g., by Ruby code).
-    attr_reader :code
 
     # The error of the code `code` (an Integer, a value of
     # `Naraku::ErrorCode`), as a function of the C API returns it: its message

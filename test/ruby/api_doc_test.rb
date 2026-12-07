@@ -23,7 +23,9 @@ class ApiDocTest < Minitest::Test
     [mod, *inner.flat_map { modules_in(it) }]
   end
 
-  MODULES = modules_in(Naraku).reject { MODEL.namespaces[it.name]&.nodoc }.sort_by(&:name).freeze
+  # A class is in it once, also with another name (`Naraku::Error` of
+  # `Naraku::C::Error`).
+  MODULES = modules_in(Naraku).uniq.reject { MODEL.namespaces[it.name]&.nodoc }.sort_by(&:name).freeze
 
   def documented(mod) = MODEL.namespaces.fetch(mod.name)
 
@@ -45,9 +47,13 @@ class ApiDocTest < Minitest::Test
 
   def instance_methods(mod) = (public_names(mod.public_instance_methods(false)) - nodoc(mod, :instance_method)).sort
 
-  # The public constants that are not the modules and the classes in it.
+  # The public constants that are not the modules and the classes in it (a
+  # constant that is another name of one is a constant).
   def constants(mod)
-    names = mod.constants(false).reject { MODULES.include?(mod.const_get(it)) || MODEL.namespaces.key?("#{mod.name}::#{it}") }
+    names = mod.constants(false).reject do |name|
+      value = mod.const_get(name)
+      (MODULES.include?(value) && value.name == "#{mod.name}::#{name}") || MODEL.namespaces.key?("#{mod.name}::#{name}")
+    end
     (public_names(names) - nodoc(mod, :constant)).sort
   end
 
@@ -110,6 +116,21 @@ class ApiDocTest < Minitest::Test
     refute_includes MODULES, Naraku::Internal
     refute_includes Naraku.constants, :Parsing
     assert MODEL.namespaces.fetch('Naraku::Parsing').hidden
+  end
+
+  # `Naraku::Error` is another name of `Naraku::C::Error`, which Ruby
+  # reopens: the page of the class has the methods of both, and the constant
+  # is described.
+  def test_class_of_c_reopened_in_ruby
+    assert_same Naraku::C::Error, Naraku::Error
+    error = documented(Naraku::C::Error)
+    assert_equal %w[from_code], error.class_methods.map(&:name)
+    assert_equal %w[category code], error.instance_methods.map(&:name)
+    assert_equal :c, error.definitions.fetch([:instance_method, 'code']).origin
+    assert error.definitions.fetch([:instance_method, 'code']).doc
+    assert error.doc
+    assert documented(Naraku).definitions.fetch([:constant, 'Error']).doc
+    assert_equal 'Naraku::C::Error', documented(Naraku::ParseError).superclass
   end
 
   # A class of `Data` is documented with its members, each with its

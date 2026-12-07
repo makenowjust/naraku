@@ -141,15 +141,15 @@ VALUE naraku_c_prop_name_new(const nk_prop_name_t* prop) {
 static VALUE c_prop_lookup(VALUE self, VALUE name) {
   StringValue(name);
   nk_char_prop_t char_prop = 0;
-  nk_error_t err = nk_prop_lookup(NARAKU_BYTES_PTR(name), NARAKU_BYTES_LEN(name), &char_prop);
-  return rb_ary_new_from_args(2, INT2FIX(err), err == NK_SUCCESS ? UINT2NUM(char_prop) : Qnil);
+  naraku_c_check_error(nk_prop_lookup(NARAKU_BYTES_PTR(name), NARAKU_BYTES_LEN(name), &char_prop));
+  return UINT2NUM(char_prop);
 }
 
 static VALUE c_prop_name_lookup(VALUE self, VALUE name) {
   StringValue(name);
   nk_prop_name_t prop = {NK_PROP_NAME_CHAR, 0, 0};
-  nk_error_t err = nk_prop_name_lookup(NARAKU_BYTES_PTR(name), NARAKU_BYTES_LEN(name), &prop);
-  return rb_ary_new_from_args(2, INT2FIX(err), err == NK_SUCCESS ? naraku_c_prop_name_new(&prop) : Qnil);
+  naraku_c_check_error(nk_prop_name_lookup(NARAKU_BYTES_PTR(name), NARAKU_BYTES_LEN(name), &prop));
+  return naraku_c_prop_name_new(&prop);
 }
 
 static VALUE c_encoding_prop_kind(VALUE self, VALUE enc, VALUE m, VALUE char_prop) {
@@ -193,16 +193,13 @@ static VALUE c_encoding_prop_ranges_cached(VALUE self, VALUE enc, VALUE m, VALUE
   nk_charset_mode_t mode = naraku_c_charset_mode(m);
   nk_char_prop_t prop = NUM2UINT(char_prop);
   nk_ranges_t ranges = {0, NULL};
-  nk_error_t err = nk_encoding_prop_ranges_cached(encoding, mode, prop, prop_cache_get(cache), &ranges);
-  if (err != NK_SUCCESS) {
-    return rb_ary_new_from_args(2, INT2FIX(err), Qnil);
-  }
+  naraku_c_check_error(nk_encoding_prop_ranges_cached(encoding, mode, prop, prop_cache_get(cache), &ranges));
   VALUE ary = rb_ary_new_capa((long)ranges.len);
   for (size_t i = 0; i < ranges.len; i++) {
     rb_ary_push(ary, rb_range_new(UINT2NUM(ranges.intervals[i * 2]), UINT2NUM(ranges.intervals[i * 2 + 1]), 0));
   }
   RB_GC_GUARD(cache);
-  return rb_ary_new_from_args(2, INT2FIX(err), ary);
+  return ary;
 }
 
 // ----------------------------------------------------------------------------
@@ -229,13 +226,10 @@ static VALUE c_encoding_string_prop_strings_cached(VALUE self, VALUE enc, VALUE 
   nk_charset_mode_t mode = naraku_c_charset_mode(m);
   nk_string_prop_t prop = NUM2UINT(string_prop);
   nk_strings_t strings = {0, 0, NULL};
-  nk_error_t err = nk_encoding_string_prop_strings_cached(encoding, mode, prop, prop_cache_get(cache), &strings);
-  if (err != NK_SUCCESS) {
-    return rb_ary_new_from_args(2, INT2FIX(err), Qnil);
-  }
+  naraku_c_check_error(nk_encoding_string_prop_strings_cached(encoding, mode, prop, prop_cache_get(cache), &strings));
   VALUE ary = strings_new(&strings);
   RB_GC_GUARD(cache);
-  return rb_ary_new_from_args(2, INT2FIX(err), ary);
+  return ary;
 }
 
 // ----------------------------------------------------------------------------
@@ -281,9 +275,10 @@ static VALUE c_encoding_char_name_lookup(VALUE self, VALUE enc, VALUE m, VALUE n
   nk_charset_mode_t mode = naraku_c_charset_mode(m);
   StringValue(name);
   nk_char_name_t char_name = {NK_CHAR_NAME_CHAR, {0}};
-  nk_error_t err =
-    nk_encoding_char_name_lookup(encoding, mode, NARAKU_BYTES_PTR(name), NARAKU_BYTES_LEN(name), &char_name);
-  return rb_ary_new_from_args(2, INT2FIX(err), err == NK_SUCCESS ? char_name_new(&char_name) : Qnil);
+  naraku_c_check_error(
+    nk_encoding_char_name_lookup(encoding, mode, NARAKU_BYTES_PTR(name), NARAKU_BYTES_LEN(name), &char_name)
+  );
+  return char_name_new(&char_name);
 }
 
 // ----------------------------------------------------------------------------
@@ -480,9 +475,10 @@ static VALUE c_encoding_is_normalized(VALUE self, VALUE enc, VALUE m, VALUE form
   nk_normalization_form_t f = (nk_normalization_form_t)NUM2INT(form);
   StringValue(src);
   bool normalized = false;
-  nk_error_t err =
-    nk_encoding_is_normalized(encoding, mode, f, NARAKU_BYTES_PTR(src), NARAKU_BYTES_LEN(src), &normalized);
-  return rb_ary_new_from_args(2, INT2FIX(err), err == NK_SUCCESS ? NK_RBOOL(normalized) : Qnil);
+  naraku_c_check_error(
+    nk_encoding_is_normalized(encoding, mode, f, NARAKU_BYTES_PTR(src), NARAKU_BYTES_LEN(src), &normalized)
+  );
+  return NK_RBOOL(normalized);
 }
 
 static VALUE c_encoding_normalized_span(VALUE self, VALUE enc, VALUE m, VALUE form, VALUE src) {
@@ -491,8 +487,10 @@ static VALUE c_encoding_normalized_span(VALUE self, VALUE enc, VALUE m, VALUE fo
   nk_normalization_form_t f = (nk_normalization_form_t)NUM2INT(form);
   StringValue(src);
   size_t span = 0;
-  nk_error_t err = nk_encoding_normalized_span(encoding, mode, f, NARAKU_BYTES_PTR(src), NARAKU_BYTES_LEN(src), &span);
-  return rb_ary_new_from_args(2, INT2FIX(err), err == NK_SUCCESS ? SIZET2NUM(span) : Qnil);
+  naraku_c_check_error(
+    nk_encoding_normalized_span(encoding, mode, f, NARAKU_BYTES_PTR(src), NARAKU_BYTES_LEN(src), &span)
+  );
+  return SIZET2NUM(span);
 }
 
 // ----------------------------------------------------------------------------

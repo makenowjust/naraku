@@ -36,6 +36,10 @@ void Init_naraku_internal(void);
 #define NARAKU_BYTES_PTR(str) ((const uint8_t*)RSTRING_PTR(str))
 #define NARAKU_BYTES_LEN(str) ((size_t)RSTRING_LEN(str))
 
+// Raises `Naraku::C::Error` of the error code `err` unless it is
+// `NK_SUCCESS` (error.c).
+void naraku_c_check_error(nk_error_t err);
+
 // ---- The arguments (naraku.c): `ArgumentError` for a value that the
 // functions of the C API do not take.
 

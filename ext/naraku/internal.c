@@ -11,12 +11,11 @@
 
 /*
  * call-seq:
- *   lookup_prop_name(enc, mode, class_sets, string_escapes, name_buf) -> [err, {kind:, char_prop:, string_prop:}]
+ *   lookup_prop_name(enc, mode, class_sets, string_escapes, name_buf) -> {kind:, char_prop:, string_prop:}
  *
- * `ink_lookup_prop_name`: the error code, and the property that the name
- * `name_buf` of `\p{...}` (a String, in the scheme of `enc`) names in a
- * pattern at a place whose charset is of `mode`, as an `nk_prop_name_t`
- * (`out_prop`; `nil` on an error).
+ * `ink_lookup_prop_name`: the property that the name `name_buf` of `\p{...}`
+ * (a String, in the scheme of `enc`) names in a pattern at a place whose
+ * charset is of `mode`, as an `nk_prop_name_t` (`out_prop`).
  */
 static VALUE
 c_internal_lookup_prop_name(VALUE self, VALUE enc, VALUE mode, VALUE class_sets, VALUE string_escapes, VALUE name_buf) {
@@ -32,7 +31,8 @@ c_internal_lookup_prop_name(VALUE self, VALUE enc, VALUE mode, VALUE class_sets,
   nk_prop_name_t prop = {NK_PROP_NAME_CHAR, 0, 0};
   nk_error_t err = ink_lookup_prop_name(encoding, m, RTEST(class_sets), RTEST(string_escapes), &name, &prop);
   RB_GC_GUARD(name_buf);
-  return rb_ary_new_from_args(2, INT2FIX(err), err == NK_SUCCESS ? naraku_c_prop_name_new(&prop) : Qnil);
+  naraku_c_check_error(err);
+  return naraku_c_prop_name_new(&prop);
 }
 
 void Init_naraku_internal(void) {

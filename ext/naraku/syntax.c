@@ -160,12 +160,12 @@ static VALUE c_parser_init(VALUE self, VALUE pattern_bytes, VALUE enc, VALUE opt
   nk_error_t err = nk_parser_init(pattern, pattern + len, encoding, opts, &data->parser);
   if (err != NK_SUCCESS) {
     xfree(pattern);
-    return INT2FIX(err);
+    naraku_c_check_error(err);
   }
   data->pattern = pattern;
   data->encindex = rb_enc_get_index(pattern_bytes);
   data->state = PARSER_INITIALIZED;
-  return INT2FIX(err);
+  return Qnil;
 }
 
 static VALUE c_parser_parse(VALUE self, VALUE parser) {
@@ -175,8 +175,8 @@ static VALUE c_parser_parse(VALUE self, VALUE parser) {
   }
   data->parsed = true;
   nk_node_t* node = NULL;
-  nk_error_t err = nk_parser_parse(&data->parser, &node);
-  return rb_ary_new_from_args(2, INT2FIX(err), err == NK_SUCCESS && node != NULL ? node_new(parser, node) : Qnil);
+  naraku_c_check_error(nk_parser_parse(&data->parser, &node));
+  return node != NULL ? node_new(parser, node) : Qnil;
 }
 
 static VALUE c_parser_postprocess(VALUE self, VALUE parser, VALUE root_node) {
@@ -186,7 +186,8 @@ static VALUE c_parser_postprocess(VALUE self, VALUE parser, VALUE root_node) {
   if (owner != data) {
     rb_raise(rb_eArgError, "the node is of another parser");
   }
-  return INT2FIX(nk_parser_postprocess(&data->parser, node));
+  naraku_c_check_error(nk_parser_postprocess(&data->parser, node));
+  return Qnil;
 }
 
 static VALUE c_parser_warnings(VALUE self, VALUE parser) {
