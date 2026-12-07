@@ -130,12 +130,24 @@ nk_error_t ink_compiler_grow(
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
   limit_arena(compiler, arena);
+  void* old_items = *items;
   nk_error_t err = ink_arena_grow(arena, items, *cap * item_size, new_cap * item_size);
   if (err != NK_SUCCESS) {
     return err;
   }
+  // `ink_arena_grow` puts the old items back into `arena` if they are in it;
+  // the items of an array that the scratch arena has may grow in the other.
+  if (*items != old_items && old_items != NULL && !ink_arena_owns(arena, old_items)) {
+    ink_arena_put_back(ink_compiler_scratch(compiler, arena), old_items, *cap * item_size);
+  }
   *cap = new_cap;
   return NK_SUCCESS;
+}
+
+void ink_compiler_put_back(ink_compiler_t* compiler, void* ptr, size_t size) {
+  if (!ink_arena_put_back(&compiler->arenas[0], ptr, size)) {
+    ink_arena_put_back(&compiler->arenas[1], ptr, size);
+  }
 }
 
 nk_error_t ink_compiler_alloc_items(
@@ -239,6 +251,7 @@ nk_error_t ink_compiler_sort(
   void* scratch;
   nk_error_t err = ink_compiler_alloc(compiler, arena, bytes, &scratch);
   if (err != NK_SUCCESS) {
+    ink_arena_release(arena, mark);
     return err;
   }
 
@@ -370,6 +383,9 @@ nk_error_t ink_compiler_table_add(
     for (size_t i = 0; i + 1 < len; i++) {
       put_slot(items, new_len - 1, hash(data + i * entry_size), i);
     }
+    if (slots->len > 0) {
+      ink_compiler_put_back(compiler, slots->items, slots->len * sizeof(size_t));
+    }
     slots->items = items;
     slots->len = new_len;
   }
@@ -414,6 +430,9 @@ static nk_error_t grow_copies(ink_compiler_t* compiler) {
     if (old[i].object != NULL) {
       *copied_entry(compiler, old[i].object) = old[i];
     }
+  }
+  if (old != NULL) {
+    ink_arena_put_back(arena, old, old_len * sizeof(ink_compiler_copied_t));
   }
   return NK_SUCCESS;
 }

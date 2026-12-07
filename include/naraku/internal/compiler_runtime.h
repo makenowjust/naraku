@@ -216,7 +216,8 @@ nk_error_t ink_compiler_alloc(ink_compiler_t* compiler, nk_arena_t* arena, size_
  * Grows the items `*items` in `arena` of an array of capacity `*cap` items of
  * `item_size` bytes to at least `min_cap` items (twice as many at least, as
  * an Array of Ruby grows, and 2 at least, as most arrays of the compiler are
- * short), and updates `*cap`.
+ * short), and updates `*cap`. The old items, if they move, are put back into
+ * the arena that has them (`ink_compiler_put_back`).
  */
 nk_error_t ink_compiler_grow(
   ink_compiler_t* compiler,
@@ -226,6 +227,15 @@ nk_error_t ink_compiler_grow(
   size_t min_cap,
   size_t item_size
 );
+
+/**
+ * Puts the object `ptr` of `size` bytes back into the arena of `compiler`
+ * that has it, one of its `arenas`, to be allocated again
+ * (`ink_arena_put_back`): the old items of an array that grew, the old hash
+ * table of a Hash or a Set, and the objects of `clear` of the Ruby. An object
+ * of none of them (of the caller of a stage) is left as it is.
+ */
+void ink_compiler_put_back(ink_compiler_t* compiler, void* ptr, size_t size);
 
 /**
  * Allocates the items of an empty array (of capacity `*cap` 0) in `arena`:
@@ -320,7 +330,8 @@ size_t ink_compiler_table_find(
 /**
  * Adds the last of the `len` entries (1 or more) of `entry_size` bytes at
  * `entries` to their hash table `slots`, which has the others. The table grows
- * to keep it at most half full (with the entries added again), in `arena`.
+ * to keep it at most half full (with the entries added again), in `arena`, and
+ * the old table is put back (`ink_compiler_put_back`).
  */
 nk_error_t ink_compiler_table_add(
   ink_compiler_t* compiler,

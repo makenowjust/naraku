@@ -276,9 +276,21 @@ assignments of the locals) is given out with it.
 The functions of the runtime take the arena of their objects: a sort
 (`ink_compiler_sort`) takes its room from the arena that it is given, and
 releases it after the sort; `a.uniq` keeps its hash table in the other arena,
-which it releases before it returns. Under AddressSanitizer, the bytes that a
-release gives back are poisoned (`ink_arena_release`), so that a read or a
-write of an object after its function returned is an error of ASan.
+which it releases before it returns.
+
+An arena has free lists of the objects put back into it, by the classes of
+their sizes (a power of two each, as the arrays grow twice as large), from
+which it allocates first (`ink_arena_put_back`, `ink_arena_alloc`). The old
+items of an array that grows elsewhere than in place, and the old hash table
+of a Hash or a Set, are put back into the arena that has them
+(`ink_compiler_put_back`), so that the later objects take their room. A
+release to a mark leaves the free lists as they were at the mark: the objects
+put back after it leave them, and those put back before it and allocated after
+it are put back again (an object put back before the mark is taken after it if
+it has 256 bytes at least). Under AddressSanitizer, the bytes that a release
+gives back, and the objects of the free lists, are poisoned, so that a read or
+a write of an object after its function returned, or after it was put back, is
+an error of ASan.
 
 The Ruby has nothing of the arenas: its objects are freed by the GC.
 
