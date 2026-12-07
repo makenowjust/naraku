@@ -1551,6 +1551,22 @@ static void test_unicode_form(const void* arg) {
   }
 }
 
+static void test_sequences_without_case(const void* arg) {
+  const charset_unit_t* unit = arg;
+  const ink_charset_t* cs = charset_of(unit->encoding, unit->mode);
+  CHECK(cs->sequence_count > 0, "%s: no sequences", unit->name);
+  for (size_t s = 0; s < cs->sequence_count; s++) {
+    uint32_t code = cs->sequence_codes[s];
+    const uint32_t* chars = cs->sequence_chars[s];
+    for (size_t i = 0; i < INK_CHARSET_SEQUENCE_MAX_CHARS && chars[i] != 0; i++) {
+      CHECK(!unicode_cased(chars[i]), "%s: 0x%X maps to U+%04X, which has case", unit->name, code, chars[i]);
+    }
+    uint32_t folded[NK_MAX_FOLD_LEN];
+    size_t n = nk_encoding_fold(unit->encoding, unit->mode, nk_case_fold_default(), code, folded);
+    CHECK(n == 1 && folded[0] == code, "%s: fold of 0x%X", unit->name, code);
+  }
+}
+
 // ============================================================================
 //
 // Uppercase or titlecase in the versions of Unicode
@@ -1617,6 +1633,8 @@ void charset_invariants_register(test_add_fn_t add) {
     if (cs->kind == INK_CHARSET_KIND_MAPPED && cs->linear_form == INK_CHARSET_LINEAR_UNICODE) {
       snprintf(name, sizeof(name), "charset/unicode_form/%.96s", units[i].name);
       add(name, test_unicode_form, &units[i]);
+      snprintf(name, sizeof(name), "charset/sequences_without_case/%.96s", units[i].name);
+      add(name, test_sequences_without_case, &units[i]);
     }
   }
 }
