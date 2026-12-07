@@ -275,7 +275,7 @@ module Naraku
     # The codes of a name of `\N{...}` in US-ASCII (an error if it has none).
     def char_name_codes(written, node = written)
       ascii_names.char_name(written.name, written.name_offset, written.name_length, charset_mode_of(node),
-                            node.string_escapes)[1]
+                            node.string_escapes?)[1]
     end
 
     # The code of the end of a range of a class in US-ASCII.
@@ -283,7 +283,7 @@ module Naraku
       return range.end_code unless range.end_name
 
       ascii_names.range_end(range.end_name, range.end_name_offset, range.end_name_length, charset_mode_of(node),
-                            node.string_escapes)
+                            node.string_escapes?)
     end
 
     # The charset mode of `node` as the compiler takes it (`nk_charset_mode_t`).
