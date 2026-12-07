@@ -113,8 +113,8 @@ module Naraku
     # offset, offset2, min_distance, max_distance, flags, head, min_len,
     # max_to_end]`; and `nfa` the NFA, the reverse NFA and their alphabet, or
     # `nil` for none: `[states, start, search_start, reverse_states,
-    # reverse_start, alphabet]`, each state the kind, the argument, the next
-    # state and the other one in a row, and the alphabet `[num_classes,
+    # reverse_start, alphabet]`, each state the kind, the argument (of SPLIT,
+    # the other state) and the next state in a row, and the alphabet `[num_classes,
     # invalid, end, final_newline, ranges]` (the first code and the class of
     # each range in a row, a range up to the first code of the next one), or
     # `nil` for none.

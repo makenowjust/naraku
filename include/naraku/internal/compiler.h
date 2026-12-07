@@ -1814,14 +1814,13 @@ typedef struct {
 } ink_builder_trie_edge_to_usize_map_t;
 
 /**
- * A state of an NFA (`ink_nfa_state_t`): its kind, and the argument
- * and the states after it, as the kind takes them.
+ * A state of an NFA (`ink_nfa_state_t`): its kind, its argument (of
+ * SPLIT, the state after `next`), and the state after it.
  */
 typedef struct {
   ink_nfa_op_t op;
   uint32_t arg;
   uint32_t next;
-  uint32_t alt;
 } ink_alphabet_nfa_state_t;
 
 /**

@@ -940,7 +940,7 @@ class TranslatedCompilerTest < Minitest::Test
     # Sets that part the codes into more classes, each a range in the ranges
     # before it.
     nested = ->(count) { Array.new(count) { [[0x100 + it, 0x100 + (2 * count) - it]] } }
-    states = ->(count) { Array.new(count) { [C::NFA_SET, it, 0, 0] } }
+    states = ->(count) { Array.new(count) { [C::NFA_SET, it, 0] } }
     too_many = (1..Alphabet::MAX_CLASSES).bsearch do |count|
       ir = IR.new
       ir.sets.concat(nested.call(count))
@@ -950,10 +950,10 @@ class TranslatedCompilerTest < Minitest::Test
     check_alphabet(nested.call(too_many - 1), [], states.call(too_many - 1))
     check_alphabet(nested.call(too_many), [], states.call(too_many))
     table = (0..256).map { [0x41, 0x42, 0x61, 0x7F, 256].include?(it) ? 1 : 0 }.pack('C*')
-    check_alphabet([], [table], [[C::NFA_PEEK, 0, 0, 0], [C::NFA_END_STRING_LOOSE, 0, 0, 0]])
+    check_alphabet([], [table], [[C::NFA_PEEK, 0, 0], [C::NFA_END_STRING_LOOSE, 0, 0]])
     check_alphabet([[[0, MAX_CODE]], [[MAX_CODE, MAX_CODE]]], [],
-                   [[C::NFA_SET, 0, 0, 0], [C::NFA_SET, 1, 0, 0], [C::NFA_CODE, MAX_CODE, 0, 0]])
-    check_alphabet([[[0x0A, 0x0A], [0x20, 0x7E]]], [], [[C::NFA_WORD_BOUNDARY, 0, 0, 0], [C::NFA_BEGIN_LINE, 0, 0, 0]])
+                   [[C::NFA_SET, 0, 0], [C::NFA_SET, 1, 0], [C::NFA_CODE, MAX_CODE, 0]])
+    check_alphabet([[[0x0A, 0x0A], [0x20, 0x7E]]], [], [[C::NFA_WORD_BOUNDARY, 0, 0], [C::NFA_BEGIN_LINE, 0, 0]])
   end
 
   # The tables of the case folding of each encoding, by each case folding and

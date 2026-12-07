@@ -66,14 +66,15 @@ typedef struct {
   // Compiling:
   /**
    * The most memory of the NFA of the pattern, by which the matchings run
-   * without backtracking (by the Pike VM, or by the DFA), in bytes: 16 for
-   * each state that the compiler makes for it, with the counted repetitions
-   * expanded (e.g., `a{1000}` takes 1000 states at least). The default is
-   * 65536 states. A pattern whose NFA would be larger has none, and its
-   * matchings backtrack; with `(**no_backtrack)`, compiling it is an error.
-   * The NFA read backward, for the DFA that finds where a match begins, has
-   * the same limit, without an error. Setting of the implementation:
-   * `(**max_nfa_size=...)`.
+   * without backtracking (by the Pike VM, or by the DFA), in bytes: those of
+   * the states that the compiler makes for it, each of the size of a state of
+   * the NFA of the engine, with the counted repetitions expanded (e.g.,
+   * `a{1000}` takes 1000 states at least). The default is 2^20 bytes
+   * (`NK_DEFAULT_MAX_NFA_SIZE`). A pattern whose NFA would be larger has
+   * none, and its matchings backtrack; with `(**no_backtrack)`, compiling it
+   * is an error. The NFA read backward, for the DFA that finds where a match
+   * begins, has the same limit, without an error. Setting of the
+   * implementation: `(**max_nfa_size=...)`.
    */
   size_t max_nfa_size;
 } nk_pattern_limits_t;

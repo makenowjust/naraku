@@ -421,12 +421,12 @@ module Naraku
       end
 
       # The states of the NFA (`ink_nfa_state_t`), which have no GOTO,
-      # LOOP_ENTER and LOOP_END.
+      # LOOP_ENTER and LOOP_END: the argument of SPLIT is its other state.
       #
       #: (Array[state] states) -> Array[Alphabet::nfa_state]
       def nfa_states(states)
-        out = Array.new(states.size, [Internal::NFA_FAIL, 0, 0, 0]) #: Array[Alphabet::nfa_state]
-        states.each_with_index { |(op, arg, nxt, alt), i| out[i] = [nfa_op(op), arg, nxt, alt] }
+        out = Array.new(states.size, [Internal::NFA_FAIL, 0, 0]) #: Array[Alphabet::nfa_state]
+        states.each_with_index { |(op, arg, nxt, alt), i| out[i] = [nfa_op(op), op == :split ? alt : arg, nxt] }
         out
       end
 

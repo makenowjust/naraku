@@ -392,14 +392,15 @@ typedef struct {
 /**
  * The kinds of the states of an NFA (`ink_nfa_state_t`). A state reads a
  * character and goes on to `next` after it, checks the position and goes on
- * to `next`, or goes on to `next` and then (at a lower priority) to `alt`.
+ * to `next`, or goes on to `next` and then (at a lower priority) to the state
+ * `arg`.
  */
 typedef enum {
   /** Reads a valid character of the code `arg`. */
   INK_NFA_CODE,
   /** Reads a character of the set `arg` (an invalid one as the code 0). */
   INK_NFA_SET,
-  /** Goes on to `next`, then to `alt`. */
+  /** Goes on to `next`, then to the state `arg`. */
   INK_NFA_SPLIT,
   /** The assertions of the instructions of the same names. */
   INK_NFA_BEGIN_LINE,
@@ -430,13 +431,13 @@ typedef enum {
 typedef struct {
   /** `ink_nfa_op_t`. */
   uint32_t op;
+  /** The argument of the kind: of SPLIT, the state after `next`. */
   uint32_t arg;
   uint32_t next;
-  uint32_t alt;
 } ink_nfa_state_t;
 
 /** The bytes of a state of an NFA: `sizeof(ink_nfa_state_t)`, as a constant. */
-#define INK_NFA_STATE_SIZE 16
+#define INK_NFA_STATE_SIZE 12
 typedef char ink_nfa_state_size_check_t[sizeof(ink_nfa_state_t) == INK_NFA_STATE_SIZE ? 1 : -1];
 
 /**

@@ -1639,7 +1639,7 @@ static ink_nfa_op_t nfa_op_from_ruby(VALUE value) {
   return (ink_nfa_op_t)op;
 }
 
-// The states of an NFA, each `[op, arg, next, alt]`.
+// The states of an NFA, each `[op, arg, next]`.
 static VALUE nfa_states_to_ruby(const ink_alphabet_nfa_state_array_t* states) {
   VALUE ary = rb_ary_new_capa((long)states->len);
   for (size_t i = 0; i < states->len; i++) {
@@ -1648,7 +1648,6 @@ static VALUE nfa_states_to_ruby(const ink_alphabet_nfa_state_array_t* states) {
       INT2FIX(state->op),
       UINT2NUM(state->arg),
       UINT2NUM(state->next),
-      UINT2NUM(state->alt),
     };
     rb_ary_push(ary, rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values));
   }
@@ -1709,7 +1708,6 @@ static VALUE alphabet_body(VALUE arg) {
       .op = nfa_op_from_ruby(rb_ary_entry(state, 0)),
       .arg = code_from_ruby(rb_ary_entry(state, 1)),
       .next = code_from_ruby(rb_ary_entry(state, 2)),
-      .alt = code_from_ruby(rb_ary_entry(state, 3)),
     };
     check(compiler, ink_alphabet_nfa_state_array_push(compiler, arena, states, item));
   }
@@ -1723,7 +1721,7 @@ static VALUE alphabet_body(VALUE arg) {
  *   alphabet_of(sets, strs, states) -> classes
  *
  * `ink_alphabet_of`: `Alphabet.of` of the states `states` (each `[op, arg,
- * next, alt]`) of an IR whose sets and strings are `sets` and `strs`.
+ * next]`) of an IR whose sets and strings are `sets` and `strs`.
  */
 static VALUE c_internal_alphabet_of(VALUE self, VALUE sets, VALUE strs, VALUE states) {
   call_t call = {.args = {sets, strs, states}};

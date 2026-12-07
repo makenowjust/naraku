@@ -1128,7 +1128,7 @@ static nk_error_t ink_automaton_reverse_of(
 
 /**
  * The states of the NFA (`ink_nfa_state_t`), which have no GOTO,
- * LOOP_ENTER and LOOP_END.
+ * LOOP_ENTER and LOOP_END: the argument of SPLIT is its other state.
  */
 static nk_error_t ink_automaton_nfa_states(
   ink_compiler_t* compiler,
@@ -1142,7 +1142,7 @@ static nk_error_t ink_automaton_nfa_states(
     compiler,
     arena,
     states->len,
-    (ink_alphabet_nfa_state_t){.op = INK_NFA_FAIL, .arg = 0, .next = 0, .alt = 0},
+    (ink_alphabet_nfa_state_t){.op = INK_NFA_FAIL, .arg = 0, .next = 0},
     &out
   );
   if (err != NK_SUCCESS) {
@@ -1158,11 +1158,16 @@ static nk_error_t ink_automaton_nfa_states(
     if (err != NK_SUCCESS) {
       return err;
     }
-    INK_ASSERT(arg <= UINT32_MAX);
+    uint32_t value;
+    if (op == INK_AUTOMATON_OP_SPLIT) {
+      INK_ASSERT(alt <= UINT32_MAX);
+      value = (uint32_t)alt;
+    } else {
+      INK_ASSERT(arg <= UINT32_MAX);
+      value = (uint32_t)arg;
+    }
     INK_ASSERT(nxt <= UINT32_MAX);
-    INK_ASSERT(alt <= UINT32_MAX);
-    out->items[i] =
-      (ink_alphabet_nfa_state_t){.op = nfa_op, .arg = (uint32_t)arg, .next = (uint32_t)nxt, .alt = (uint32_t)alt};
+    out->items[i] = (ink_alphabet_nfa_state_t){.op = nfa_op, .arg = value, .next = (uint32_t)nxt};
   }
   *out_result = out;
   return NK_SUCCESS;

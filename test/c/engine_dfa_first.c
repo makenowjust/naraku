@@ -19,26 +19,26 @@
 // The NFA of `abc|b` (the state 0), and where a search begins, a lazy loop
 // over the characters (of the set 0) before it (the state 6).
 static const ink_nfa_state_t FORWARD[] = {
-  {.op = INK_NFA_SPLIT, .arg = 0, .next = 1, .alt = 4},
-  {.op = INK_NFA_CODE, .arg = 'a', .next = 2, .alt = 0},
-  {.op = INK_NFA_CODE, .arg = 'b', .next = 3, .alt = 0},
-  {.op = INK_NFA_CODE, .arg = 'c', .next = 5, .alt = 0},
-  {.op = INK_NFA_CODE, .arg = 'b', .next = 5, .alt = 0},
-  {.op = INK_NFA_MATCH, .arg = 0, .next = 0, .alt = 0},
-  {.op = INK_NFA_SPLIT, .arg = 0, .next = 0, .alt = 7},
-  {.op = INK_NFA_SET, .arg = 0, .next = 6, .alt = 0},
+  {.op = INK_NFA_SPLIT, .arg = 4, .next = 1},
+  {.op = INK_NFA_CODE, .arg = 'a', .next = 2},
+  {.op = INK_NFA_CODE, .arg = 'b', .next = 3},
+  {.op = INK_NFA_CODE, .arg = 'c', .next = 5},
+  {.op = INK_NFA_CODE, .arg = 'b', .next = 5},
+  {.op = INK_NFA_MATCH, .arg = 0, .next = 0},
+  {.op = INK_NFA_SPLIT, .arg = 7, .next = 0},
+  {.op = INK_NFA_SET, .arg = 0, .next = 6},
 };
 
 // The same, read backward.
 static const ink_nfa_state_t REVERSE[] = {
-  {.op = INK_NFA_SPLIT, .arg = 0, .next = 1, .alt = 4},
-  {.op = INK_NFA_CODE, .arg = 'c', .next = 2, .alt = 0},
-  {.op = INK_NFA_CODE, .arg = 'b', .next = 3, .alt = 0},
-  {.op = INK_NFA_CODE, .arg = 'a', .next = 5, .alt = 0},
-  {.op = INK_NFA_CODE, .arg = 'b', .next = 5, .alt = 0},
-  {.op = INK_NFA_MATCH, .arg = 0, .next = 0, .alt = 0},
-  {.op = INK_NFA_SPLIT, .arg = 0, .next = 0, .alt = 7},
-  {.op = INK_NFA_SET, .arg = 0, .next = 6, .alt = 0},
+  {.op = INK_NFA_SPLIT, .arg = 4, .next = 1},
+  {.op = INK_NFA_CODE, .arg = 'c', .next = 2},
+  {.op = INK_NFA_CODE, .arg = 'b', .next = 3},
+  {.op = INK_NFA_CODE, .arg = 'a', .next = 5},
+  {.op = INK_NFA_CODE, .arg = 'b', .next = 5},
+  {.op = INK_NFA_MATCH, .arg = 0, .next = 0},
+  {.op = INK_NFA_SPLIT, .arg = 7, .next = 0},
+  {.op = INK_NFA_SET, .arg = 0, .next = 6},
 };
 
 // The classes: the codes before `a` (with the newline), `a`, `b`, `c`, the

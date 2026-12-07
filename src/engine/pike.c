@@ -366,7 +366,7 @@ static nk_error_t add(pike_t* p, int l, uint32_t at, size_t pos, ink_pike_cap_t 
           goes_on = false;
           break;
         case INK_NFA_SPLIT:
-          b->stack[top++] = (ink_pike_frame_t){.state = st->alt, .owned = false, .cap = 0};
+          b->stack[top++] = (ink_pike_frame_t){.state = st->arg, .owned = false, .cap = 0};
           alts++;
           s = st->next;
           break;

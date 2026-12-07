@@ -15,10 +15,10 @@ module Naraku
     # It is translated to C (kikyo/README.md).
     module Alphabet # :nodoc:
       # @rbs!
-      #   # A state of an NFA (`ink_nfa_state_t`): its kind, and the argument
-      #   # and the states after it, as the kind takes them.
-      #   %a{fields: op arg next alt}
-      #   type nfa_state = [Internal::nfa_op_t, u32, u32, u32]
+      #   # A state of an NFA (`ink_nfa_state_t`): its kind, its argument (of
+      #   # SPLIT, the state after `next`), and the state after it.
+      #   %a{fields: op arg next}
+      #   type nfa_state = [Internal::nfa_op_t, u32, u32]
       #
       #   # An alphabet: the number of its classes, the classes of an invalid
       #   # character, of the end of the string and of the newline that ends
@@ -56,7 +56,7 @@ module Naraku
         codes = [] #: Array[u32]
         lines = false
         loose = false
-        states.each do |op, arg, _, _|
+        states.each do |op, arg, _|
           case op
           when Internal::NFA_CODE then codes << arg
           when Internal::NFA_SET, Internal::NFA_WORD_BOUNDARY, Internal::NFA_NOT_WORD_BOUNDARY then sets << ir.sets[arg]

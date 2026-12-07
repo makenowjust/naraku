@@ -200,13 +200,12 @@ static void* room_of(size_t n, size_t size, VALUE keep) {
 static ink_nfa_t nfa_get(VALUE value, VALUE keep) {
   VALUE hash = naraku_c_struct(value, 3);
   VALUE states = NARAKU_C_FIELD(hash, "states");
-  long n = rows_of(states, 4, "the states of an NFA");
+  long n = rows_of(states, 3, "the states of an NFA");
   ink_nfa_state_t* buf = room_of((size_t)n, sizeof(ink_nfa_state_t), keep);
   for (long i = 0; i < n; i++) {
-    buf[i].op = u32_of(RARRAY_AREF(states, 4 * i));
-    buf[i].arg = u32_of(RARRAY_AREF(states, 4 * i + 1));
-    buf[i].next = u32_of(RARRAY_AREF(states, 4 * i + 2));
-    buf[i].alt = u32_of(RARRAY_AREF(states, 4 * i + 3));
+    buf[i].op = u32_of(RARRAY_AREF(states, 3 * i));
+    buf[i].arg = u32_of(RARRAY_AREF(states, 3 * i + 1));
+    buf[i].next = u32_of(RARRAY_AREF(states, 3 * i + 2));
   }
   ink_nfa_t nfa = {
     .states = buf,
@@ -218,12 +217,11 @@ static ink_nfa_t nfa_get(VALUE value, VALUE keep) {
 }
 
 static VALUE nfa_new(const ink_nfa_t* nfa) {
-  VALUE states = rb_ary_new_capa((long)(4 * nfa->num_states));
+  VALUE states = rb_ary_new_capa((long)(3 * nfa->num_states));
   for (size_t i = 0; i < nfa->num_states; i++) {
     rb_ary_push(states, UINT2NUM(nfa->states[i].op));
     rb_ary_push(states, UINT2NUM(nfa->states[i].arg));
     rb_ary_push(states, UINT2NUM(nfa->states[i].next));
-    rb_ary_push(states, UINT2NUM(nfa->states[i].alt));
   }
   VALUE h = rb_hash_new();
   SET(h, "states", states);

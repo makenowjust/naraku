@@ -163,7 +163,6 @@ static bool nfa_valid(const ink_program_t* prog, const ink_nfa_t* nfa) {
     const ink_nfa_state_t* st = &nfa->states[i];
     bool arg_valid;
     bool has_next = true;
-    bool has_alt = false;
     switch (st->op) {
       case INK_NFA_CODE:
         arg_valid = true;
@@ -180,8 +179,7 @@ static bool nfa_valid(const ink_program_t* prog, const ink_nfa_t* nfa) {
         arg_valid = st->arg < 2 * (prog->num_captures + 1);
         break;
       case INK_NFA_SPLIT:
-        has_alt = true;
-        arg_valid = st->arg == 0;
+        arg_valid = st->arg < n;
         break;
       case INK_NFA_MATCH:
       case INK_NFA_FAIL:
@@ -199,7 +197,7 @@ static bool nfa_valid(const ink_program_t* prog, const ink_nfa_t* nfa) {
       default:
         return false;
     }
-    if (!arg_valid || (has_next ? st->next >= n : st->next != 0) || (has_alt ? st->alt >= n : st->alt != 0)) {
+    if (!arg_valid || (has_next ? st->next >= n : st->next != 0)) {
       return false;
     }
   }

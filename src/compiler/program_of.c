@@ -56,7 +56,6 @@ static nk_error_t nfa_of(
       .op = (uint32_t)state->op,
       .arg = state->arg,
       .next = state->next,
-      .alt = state->alt,
     };
   }
   *out = (ink_nfa_t){.states = nfa_states, .num_states = states->len, .start = start, .search_start = start};

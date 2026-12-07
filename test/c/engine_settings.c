@@ -32,9 +32,9 @@ static uint32_t opcode(const char* name) {
 // The NFA of a program that matches the empty string: a match, and where a
 // search begins, a lazy loop over the characters (of the set 0) before it.
 static const ink_nfa_state_t MATCH_NFA[] = {
-  {.op = INK_NFA_MATCH, .arg = 0, .next = 0, .alt = 0},
-  {.op = INK_NFA_SPLIT, .arg = 0, .next = 0, .alt = 2},
-  {.op = INK_NFA_SET, .arg = 0, .next = 1, .alt = 0},
+  {.op = INK_NFA_MATCH, .arg = 0, .next = 0},
+  {.op = INK_NFA_SPLIT, .arg = 2, .next = 0},
+  {.op = INK_NFA_SET, .arg = 0, .next = 1},
 };
 
 // The set of all the codes.

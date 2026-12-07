@@ -585,7 +585,7 @@ transition(ink_dfa_t* d, search_t* x, size_t read, uint32_t* cur, uint32_t c, ui
           goes_on = false;
           break;
         case INK_NFA_SPLIT:
-          d->stack[top++] = ns->alt;
+          d->stack[top++] = ns->arg;
           s = ns->next;
           break;
         case INK_NFA_SAVE:

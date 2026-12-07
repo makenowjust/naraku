@@ -170,7 +170,7 @@ module Naraku
     end
 
     # The NFA of `Automaton#to_a` as `Naraku::Program.new` takes it: the
-    # states each `[op, arg, next, alt]` in a row, `op` a kind of
+    # states each `[op, arg, next]` in a row, `op` a kind of
     # `ink_nfa_op_t` (`Naraku::Internal::NFA_CODE`, ...).
     def nfa_args(nfa)
       states, start, search_start, reverse_states, reverse_start, alphabet = nfa
