@@ -16,13 +16,9 @@
 //
 // `Naraku::C`: what its files share.
 //
-// A file is of a header of the C API (scheme.c of `naraku/scheme.h`), and
-// defines the functions and the constants of `Naraku::C` of the header, and
-// the classes of the data of C that the header declares, which are also in
-// `Naraku::C` (`Naraku::C::Encoding`, `Naraku::C::Parser` and the others).
-// The extension defines nothing out of `Naraku::C` and `Naraku::Internal`:
-// the API of `Naraku` is defined in Ruby (`lib/`), by the functions of
-// `Naraku::C`.
+// A file is of a header of the C API, and defines the functions, the
+// constants and the classes of the data of `Naraku::C` of the header. The API
+// of `Naraku` is defined in Ruby, by the functions of `Naraku::C`.
 //
 // ============================================================================
 
@@ -37,88 +33,67 @@ void Init_naraku_internal(void);
 void Init_naraku_engine(void);
 void Init_naraku_compiler(void);
 
-// The bytes of a String.
 #define NARAKU_BYTES_PTR(str) ((const uint8_t*)RSTRING_PTR(str))
 #define NARAKU_BYTES_LEN(str) ((size_t)RSTRING_LEN(str))
 
-// Raises `Naraku::C::Error` of the error code `err` unless it is
-// `NK_SUCCESS` (error.c).
+// Raises `Naraku::C::Error` unless `err` is `NK_SUCCESS`.
 void naraku_c_check_error(nk_error_t err);
 
-// ---- The arguments (naraku.c): `ArgumentError` for a value that the
-// functions of the C API do not take.
+// ---- The arguments: `ArgumentError` for a value that the functions of the C
+// API do not take.
 
-// A scheme (`nk_scheme_t`).
 nk_scheme_t naraku_c_scheme(VALUE s);
-
-// A charset mode (`nk_charset_mode_t`).
 nk_charset_mode_t naraku_c_charset_mode(VALUE m);
-
-// A byte, an Integer of 0 to 255.
 uint8_t naraku_c_byte(VALUE b);
-
-// Bytes that are not empty.
 void naraku_c_check_nonempty(VALUE bytes);
-
-// A position in `bytes`, at most its length.
 size_t naraku_c_position(VALUE bytes, VALUE pos);
 
-// A new String of the capacity `cap` for an output of bytes (empty).
+// An empty String of the capacity `cap` for an output of bytes.
 VALUE naraku_c_buffer_new(VALUE cap, size_t* out_cap);
 
-// ---- The structs (naraku.c): a struct is a Hash by the names of its fields.
+// ---- The structs: a struct is a Hash by the names of its fields.
 
-// The Hash of a struct of `fields` fields.
 VALUE naraku_c_struct(VALUE value, long fields);
 
-// The field `name` (a string literal) of the Hash of a struct.
+// `name` is a string literal.
 #define NARAKU_C_FIELD(hash, name) naraku_c_field((hash), ID2SYM(rb_intern(name)), (name))
 VALUE naraku_c_field(VALUE hash, VALUE key, const char* name);
 
-// `nk_case_fold_t`.
 nk_case_fold_t naraku_c_case_fold_get(VALUE value);
 VALUE naraku_c_case_fold_new(nk_case_fold_t case_fold);
 
-// The `nk_encoding_t` of a `Naraku::C::Encoding` (encoding.c).
 const nk_encoding_t* naraku_encoding_get(VALUE obj);
 
-// The cache of a `Naraku::C::EncodingCache` that is not freed (encoding.c).
+// The cache is not freed.
 nk_encoding_cache_t* naraku_c_encoding_cache_get(VALUE obj);
 
-// `nk_prop_name_t`, and `nk_char_name_t` with `string` as an Array of its
-// `1 + NK_MAX_CHAR_NAME_CODES` elements (encoding.c).
+// `string` of `nk_char_name_t` is an Array of its `1 + NK_MAX_CHAR_NAME_CODES`
+// elements.
 VALUE naraku_c_prop_name_new(const nk_prop_name_t* prop);
 VALUE naraku_c_char_name_new(const nk_char_name_t* char_name);
 
-// `nk_pattern_limits_t` and `nk_match_limits_t` (limits.c).
 nk_pattern_limits_t naraku_c_pattern_limits_get(VALUE value);
 VALUE naraku_c_pattern_limits_new(const nk_pattern_limits_t* limits);
 nk_match_limits_t naraku_c_match_limits_get(VALUE value);
 VALUE naraku_c_match_limits_new(const nk_match_limits_t* limits);
 
-// `nk_match_options_t` (match_options.c).
 nk_match_options_t naraku_c_match_options_get(VALUE value);
 VALUE naraku_c_match_options_new(const nk_match_options_t* options);
 
-// `nk_parser_options_t` (syntax.c).
 nk_parser_options_t naraku_c_parser_options_get(VALUE value);
 
-// The codes as an Array.
 VALUE naraku_c_codes_new(const uint32_t* codes, size_t len);
 
-// The node of a `Naraku::C::Node`, whose parser (`*out_parser`) is not freed
-// (syntax.c).
+// The parser (`*out_parser`) is not freed.
 const nk_node_t* naraku_c_node_get(VALUE node, const nk_parser_t** out_parser);
 
 // ---- `Naraku::Internal`: what its files share.
 
-// Makes `program`, a `Naraku::Program` that is not made yet (as `allocate`
-// makes it), the program `prog`, which it then owns (it frees `prog` if it
-// raises) (engine.c).
+// Makes `program`, an allocated `Naraku::Program`, the program `prog`, which
+// it then owns (it frees `prog` if it raises).
 void naraku_internal_program_set(VALUE program, ink_program_t* prog);
 
-// `ink_program_desc_t`, as `Naraku::Internal.program_new` takes it
-// (engine.c).
+// As `Naraku::Internal.program_new` takes it.
 VALUE naraku_internal_program_desc_new(const ink_program_desc_t* desc);
 
 #endif  // NARAKU_EXT_H

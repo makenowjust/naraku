@@ -8,8 +8,7 @@
 //
 // ============================================================================
 
-// A value out of the enumeration is a value that the functions take (an
-// invalid strategy).
+// Not checked: the C API takes an invalid strategy.
 nk_match_options_t naraku_c_match_options_get(VALUE value) {
   VALUE hash = naraku_c_struct(value, 1);
   nk_match_options_t options = {

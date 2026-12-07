@@ -28,21 +28,19 @@ static VALUE c_cPrismEncoding;
 // The callbacks
 // ----------------------------------------------------------------------------
 
-// The callbacks of a call of `prism_parse_regexp`, and the exception that one
-// of them raised (the state of `rb_protect`, 0 without one): the exception is
-// raised again after the function in C returns, so that it leaves nothing to
-// free, and no callback is called after it.
+// The exception that a callback raised (`state`) is raised again after the
+// function in C returns, so that it leaves nothing to free, and no callback is
+// called after it.
 typedef struct {
   VALUE data;
   VALUE warning;
   VALUE named_capture;
   VALUE error;
-  // The Ruby encoding of the pattern: the names are in it.
+  // The Ruby encoding of the names.
   int encindex;
   int state;
 } callbacks_t;
 
-// A callback of the Hash of the callbacks: `nil`, or what answers `call`.
 static VALUE get_callback(VALUE hash, VALUE key, const char* name) {
   VALUE callback = naraku_c_field(hash, key, name);
   if (!NIL_P(callback) && !rb_respond_to(callback, rb_intern("call"))) {
@@ -59,7 +57,6 @@ typedef struct {
   size_t length;
 } report_t;
 
-// `callback.call(data, code, offset, length)`, of a warning or of an error.
 static VALUE call_report(VALUE arg) {
   report_t* report = (report_t*)arg;
   VALUE args[4] = {
@@ -99,7 +96,6 @@ typedef struct {
   size_t capture_nums_len;
 } named_capture_t;
 
-// `named_capture.call(data, name_bytes, name_offset, name_length, capture_nums)`.
 static VALUE call_named_capture(VALUE arg) {
   named_capture_t* capture = (named_capture_t*)arg;
   VALUE name = rb_str_new((const char*)capture->name_bytes, (long)(capture->name_bytes_end - capture->name_bytes));

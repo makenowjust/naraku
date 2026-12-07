@@ -2,19 +2,16 @@
 
 module Naraku
   # The limits of reading and compiling a pattern (`nk_pattern_limits_t`),
-  # which `Naraku.parse` and `Naraku.parse_light` take as `limits:`: a limit
-  # that is not given is the default one of the C API
-  # (`nk_pattern_limits_default`). The switches at the head of a pattern may
-  # lower them, but not raise them: `Naraku::ParseResult#limits` has the ones
-  # that the parser keeps.
+  # which `Naraku.parse` and `Naraku.parse_light` take as `limits:`. The
+  # switches at the head of a pattern may lower them, but not raise them.
   PatternLimits = Data.define(:max_interval_bound, :max_parse_depth, :max_parse_arena_size, :max_parse_stack_size, :max_nfa_size)
 
   class PatternLimits
     ##
     # :attr_reader: max_interval_bound
     #
-    # The largest number in an interval (e.g., `a{n,m}`)
-    # (`NK_DEFAULT_MAX_INTERVAL_BOUND` by default).
+    # The largest number in an interval (`NK_DEFAULT_MAX_INTERVAL_BOUND` by
+    # default).
 
     ##
     # :attr_reader: max_parse_depth
@@ -31,15 +28,14 @@ module Naraku
     ##
     # :attr_reader: max_parse_stack_size
     #
-    # The most stack that parsing may use, in bytes, from where parsing
-    # begins, or `nil` (the default) for no limit
-    # (`NK_DEFAULT_MAX_PARSE_STACK_SIZE`, which is `SIZE_MAX`).
+    # The most stack that parsing may use, in bytes, or `nil` (the default)
+    # for no limit.
 
     ##
     # :attr_reader: max_nfa_size
     #
-    # The most memory of the NFA of the pattern, in bytes, which the parser
-    # only keeps for the compiler (`NK_DEFAULT_MAX_NFA_SIZE` by default).
+    # The most memory of the NFA of the pattern, in bytes
+    # (`NK_DEFAULT_MAX_NFA_SIZE` by default).
 
     # The limits, each the default one of the C API unless it is given.
     def initialize(max_interval_bound: C::DEFAULT_MAX_INTERVAL_BOUND, max_parse_depth: C::DEFAULT_MAX_PARSE_DEPTH,

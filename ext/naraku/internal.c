@@ -4,19 +4,10 @@
 
 // ============================================================================
 //
-// `Naraku::Internal`: the functions of the internal headers
-// (`naraku/internal/`), apart from `Naraku::C`.
+// `Naraku::Internal`: the functions of the internal headers.
 //
 // ============================================================================
 
-/*
- * call-seq:
- *   lookup_prop_name(enc, mode, class_sets, string_escapes, name_buf) -> {kind:, char_prop:, string_prop:}
- *
- * `ink_lookup_prop_name`: the property that the name `name_buf` of `\p{...}`
- * (a String, in the scheme of `enc`) names in a pattern at a place whose
- * charset is of `mode`, as an `nk_prop_name_t` (`out_prop`).
- */
 static VALUE
 c_internal_lookup_prop_name(VALUE self, VALUE enc, VALUE mode, VALUE class_sets, VALUE string_escapes, VALUE name_buf) {
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
@@ -35,15 +26,6 @@ c_internal_lookup_prop_name(VALUE self, VALUE enc, VALUE mode, VALUE class_sets,
   return naraku_c_prop_name_new(&prop);
 }
 
-/*
- * call-seq:
- *   lookup_char_name(enc, mode, string_escapes, name_buf) -> {kind:, string:}
- *
- * `ink_lookup_char_name`: the characters that the name `name_buf` of
- * `\N{...}` (a String, in the scheme of `enc`) names in a pattern at a place
- * whose charset is of `mode`, as an `nk_char_name_t` (`out_char_name`, as
- * `Naraku::C.encoding_char_name_lookup` gives it).
- */
 static VALUE c_internal_lookup_char_name(VALUE self, VALUE enc, VALUE mode, VALUE string_escapes, VALUE name_buf) {
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
   nk_charset_mode_t m = naraku_c_charset_mode(mode);
@@ -64,12 +46,8 @@ static VALUE c_internal_lookup_char_name(VALUE self, VALUE enc, VALUE mode, VALU
 void Init_naraku_internal(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   /*
-   * The functions of the internal headers of Naraku (`naraku/internal/`): the
-   * function `ink_NAME` is `Naraku::Internal.NAME`, with the arguments and the
-   * results as the functions of `Naraku::C` have them. They are not a part of
-   * the API of the extension, and not of `Naraku::C`, which is the public C
-   * API: they may change, and a function moves to `Naraku::C` when the C API
-   * has it.
+   * The functions of the internal headers: `ink_NAME` is
+   * `Naraku::Internal.NAME`. They are not a part of the API and may change.
    *
    * :nodoc:
    */

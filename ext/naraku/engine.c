@@ -15,7 +15,7 @@
 // ----------------------------------------------------------------------------
 
 typedef struct {
-  // `NULL` until the program is made (`program_new`, or the compiler).
+  // `NULL` until the program is made.
   ink_program_t* prog;
 } program_data_t;
 
@@ -38,7 +38,6 @@ static VALUE program_alloc(VALUE klass) {
   return obj;
 }
 
-// The program of a `Naraku::Internal::Program` that is made.
 static const ink_program_t* program_get(VALUE obj) {
   program_data_t* data = (program_data_t*)rb_check_typeddata(obj, &program_type);
   if (data->prog == NULL) {
@@ -60,10 +59,8 @@ void naraku_internal_program_set(VALUE program, ink_program_t* prog) {
 // `Naraku::Internal::MatchingState`: an `ink_matching_state_t`
 // ----------------------------------------------------------------------------
 
-// A matching state, with the limits and the options of its matchings that it
-// points to, the clock and the interrupt check (callables, or `nil`), and the
-// exception that one of them raised in a matching (`Qnil` for none), which
-// stops it.
+// The state points to `limits` and `options`. `raised` is the exception that
+// the clock or the interrupt check raised in a matching, which stops it.
 typedef struct {
   ink_matching_state_t* state;
   nk_match_limits_t limits;
@@ -71,7 +68,6 @@ typedef struct {
   VALUE clock;
   VALUE interrupt_check;
   VALUE raised;
-  // What the clock and the interrupt check returned at their last calls.
   uint64_t now;
   bool interrupted;
 } matching_state_data_t;
@@ -97,8 +93,6 @@ static const rb_data_type_t matching_state_type = {
 
 static VALUE c_cMatchingState;
 
-// The state of a `Naraku::Internal::MatchingState` that `matching_state_new`
-// made.
 static matching_state_data_t* matching_state_get(VALUE obj) {
   matching_state_data_t* data = (matching_state_data_t*)rb_check_typeddata(obj, &matching_state_type);
   if (data->state == NULL) {
@@ -107,8 +101,6 @@ static matching_state_data_t* matching_state_get(VALUE obj) {
   return data;
 }
 
-// The calls of the clock and of the interrupt check, which keep what they
-// return.
 static VALUE call_clock(VALUE arg) {
   matching_state_data_t* data = (matching_state_data_t*)arg;
   data->now = NUM2ULL(rb_funcall(data->clock, rb_intern("call"), 0));
@@ -121,7 +113,6 @@ static VALUE call_interrupt_check(VALUE arg) {
   return Qnil;
 }
 
-// Calls `call` of the state, and keeps the exception that it raises.
 static bool call_protected(matching_state_data_t* data, VALUE (*call)(VALUE)) {
   int tag = 0;
   rb_protect(call, (VALUE)data, &tag);
@@ -133,9 +124,8 @@ static bool call_protected(matching_state_data_t* data, VALUE (*call)(VALUE)) {
   return true;
 }
 
-// The clock of the matchings, which calls the clock of the state. After an
-// exception, the time is 0 and then the largest one, so that the matching
-// stops at its timeout soon.
+// After an exception, the time is 0 and then the largest one, so that the
+// matching stops at its timeout soon.
 static uint64_t clock_of_state(void* user_data) {
   matching_state_data_t* data = (matching_state_data_t*)user_data;
   if (!NIL_P(data->raised)) {
@@ -144,8 +134,6 @@ static uint64_t clock_of_state(void* user_data) {
   return call_protected(data, call_clock) ? data->now : 0;
 }
 
-// The interrupt check of the matchings, which calls the interrupt check of
-// the state; an exception stops the matching.
 static bool interrupt_check_of_state(void* user_data) {
   matching_state_data_t* data = (matching_state_data_t*)user_data;
   if (!NIL_P(data->raised)) {
@@ -166,7 +154,6 @@ static uint32_t u32_of(VALUE v) {
   return (uint32_t)n;
 }
 
-// An Array of `count` values in a row each.
 static long rows_of(VALUE ary, long count, const char* name) {
   Check_Type(ary, T_ARRAY);
   if (RARRAY_LEN(ary) % count != 0) {
@@ -175,8 +162,7 @@ static long rows_of(VALUE ary, long count, const char* name) {
   return RARRAY_LEN(ary) / count;
 }
 
-// The 32-bit integers of an Array, in a String of the bytes that `keep`
-// keeps alive.
+// `keep` keeps the String of the integers alive.
 static const uint32_t* u32s_of(VALUE ary, VALUE keep) {
   Check_Type(ary, T_ARRAY);
   VALUE buf = rb_str_new(NULL, (long)((size_t)RARRAY_LEN(ary) * sizeof(uint32_t)));
@@ -188,7 +174,7 @@ static const uint32_t* u32s_of(VALUE ary, VALUE keep) {
   return values;
 }
 
-// Room for `n` structs of `size` bytes in a String that `keep` keeps alive.
+// `keep` keeps the String of the structs alive.
 static void* room_of(size_t n, size_t size, VALUE keep) {
   VALUE buf = rb_str_new(NULL, (long)(n > 0 ? n * size : 1));
   rb_ary_push(keep, buf);
@@ -196,7 +182,6 @@ static void* room_of(size_t n, size_t size, VALUE keep) {
   return RSTRING_PTR(buf);
 }
 
-// An `ink_nfa_t`, `{states:, start:, search_start:}`, its states in a row.
 static ink_nfa_t nfa_get(VALUE value, VALUE keep) {
   VALUE hash = naraku_c_struct(value, 3);
   VALUE states = NARAKU_C_FIELD(hash, "states");
@@ -230,8 +215,6 @@ static VALUE nfa_new(const ink_nfa_t* nfa) {
   return h;
 }
 
-// An `ink_alphabet_t`, `{num_classes:, invalid:, end:, final_newline:,
-// ranges:}`, its ranges in a row.
 static ink_alphabet_t alphabet_get(VALUE value, VALUE keep) {
   VALUE hash = naraku_c_struct(value, 5);
   VALUE ranges = NARAKU_C_FIELD(hash, "ranges");
@@ -261,7 +244,6 @@ static VALUE alphabet_new(const ink_alphabet_t* alphabet) {
   return h;
 }
 
-// The fields of an `ink_prefilter_t`, by their names.
 #define PREFILTER_FIELDS(X) \
   X(str)                    \
   X(offset)                 \
@@ -291,13 +273,12 @@ static VALUE prefilter_new(const ink_prefilter_t* prefilter) {
   return h;
 }
 
-// A struct of the description, whose Strings `keep` keeps alive.
+// `keep` keeps the Strings of the description alive.
 static ink_program_desc_t
 program_desc_get(VALUE value, VALUE keep, nk_match_limits_t* limits, nk_match_options_t* options) {
   VALUE hash = naraku_c_struct(value, 26);
   ink_program_desc_t desc = {0};
 
-  // The opcode and the three operands of each instruction, in its units.
   VALUE insns = NARAKU_C_FIELD(hash, "insns");
   long num_insns = rows_of(insns, 4, "the instructions");
   for (long i = 0; i < num_insns; i++) {
@@ -328,7 +309,6 @@ program_desc_get(VALUE value, VALUE keep, nk_match_limits_t* limits, nk_match_op
   for (size_t i = 0; i < desc.num_strs; i++) {
     VALUE str = RARRAY_AREF(strs, (long)i);
     StringValue(str);
-    // A copy, which `keep` keeps alive.
     str = rb_str_new(RSTRING_PTR(str), RSTRING_LEN(str));
     rb_ary_push(keep, str);
     str_buf[i].bytes = NARAKU_BYTES_PTR(str);
@@ -455,8 +435,6 @@ program_desc_get(VALUE value, VALUE keep, nk_match_limits_t* limits, nk_match_op
 }
 
 VALUE naraku_internal_program_desc_new(const ink_program_desc_t* desc) {
-  // The opcode and the three operands of each instruction (0 for those it
-  // does not have).
   VALUE insns = rb_ary_new();
   for (size_t pc = 0; pc < desc->num_insns; pc += ink_insn_units(ink_insn_op(&desc->insns[pc]))) {
     uint32_t op = ink_insn_op(&desc->insns[pc]);
@@ -553,29 +531,9 @@ VALUE naraku_internal_program_desc_new(const ink_program_desc_t* desc) {
 // ----------------------------------------------------------------------------
 
 /*
- * call-seq:
- *   program_new(enc, desc, program) -> nil
- *
- * `ink_program_new`: makes `program` (`out`: a `Naraku::Internal::Program`, as
- * `allocate` makes it) the program of `desc` for the encoding `enc`. `desc` is
- * an `ink_program_desc_t`, a Hash by the names of all its fields, whose arrays
- * of structs are the values of their fields in a row: `insns`, the opcode and
- * the three operands of each instruction; `folds`, the charset mode, the mode
- * and the locale of each case folding; `repeats`, the lower and the upper
- * bounds of each repetition (`nil` for `INK_REPEAT_INFINITE`) and
- * `checks_empty`; `memo_locations`, the fields of each memo location
- * (`look_end` `nil` for `INK_NO_MEMO`); `memo_deps`, the kind, the index and
- * the radix of each dependency; and `absences`, the fields of each absence
- * operator (`nil` for `NULL`). A set (of `sets`) is its ranges in a row, and
- * the strings (`strs`), the folded strings (`fold_strs`) and the lists of
- * groups (`group_lists`) are Strings and Arrays. `prefilter` is an
- * `ink_prefilter_t`, an NFA (`nfa`, `reverse_nfa`, `absences_nfa`,
- * `absences_reverse_nfa`) an `ink_nfa_t` `{states:, start:, search_start:}`
- * with its states in a row (the kind, the argument, the next state and the
- * other one of each), an alphabet (`alphabet`, `absences_alphabet`) an
- * `ink_alphabet_t` with its ranges in a row, and `match_limits` and
- * `match_options` an `nk_match_limits_t` and an `nk_match_options_t`, or `nil`
- * for the defaults.
+ * `desc` is an `ink_program_desc_t`, a Hash by the names of all its fields,
+ * whose arrays of structs are the values of their fields in a row (`nil` for
+ * `INK_REPEAT_INFINITE`, `INK_NO_MEMO` or `NULL`).
  */
 static VALUE c_internal_program_new(VALUE self, VALUE enc, VALUE desc, VALUE program) {
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
@@ -595,80 +553,30 @@ static VALUE c_internal_program_new(VALUE self, VALUE enc, VALUE desc, VALUE pro
   return Qnil;
 }
 
-/*
- * call-seq:
- *   program_num_captures(program) -> integer
- *
- * `ink_program_num_captures`: the number of the capture groups of `program`.
- */
 static VALUE c_internal_program_num_captures(VALUE self, VALUE program) {
   return SIZET2NUM(ink_program_num_captures(program_get(program)));
 }
 
-/*
- * call-seq:
- *   program_linear_time(program) -> true or false
- *
- * `ink_program_linear_time`: whether the compiler memoized the whole
- * `program`, or it does not backtrack.
- */
 static VALUE c_internal_program_linear_time(VALUE self, VALUE program) {
   return NK_RBOOL(ink_program_linear_time(program_get(program)));
 }
 
-/*
- * call-seq:
- *   program_match_limits(program) -> limits
- *
- * `ink_program_match_limits`: the limits of the matchings that `program`
- * keeps, an `nk_match_limits_t`.
- */
 static VALUE c_internal_program_match_limits(VALUE self, VALUE program) {
   return naraku_c_match_limits_new(ink_program_match_limits(program_get(program)));
 }
 
-/*
- * call-seq:
- *   program_match_options(program) -> options
- *
- * `ink_program_match_options`: the options of the matchings that `program`
- * keeps, an `nk_match_options_t`.
- */
 static VALUE c_internal_program_match_options(VALUE self, VALUE program) {
   return naraku_c_match_options_new(ink_program_match_options(program_get(program)));
 }
 
-/*
- * call-seq:
- *   program_has_nfa(program) -> true or false
- *
- * `ink_program_has_nfa`: whether `program` has an NFA, which the Pike VM and
- * the DFA run.
- */
 static VALUE c_internal_program_has_nfa(VALUE self, VALUE program) {
   return NK_RBOOL(ink_program_has_nfa(program_get(program)));
 }
 
-/*
- * call-seq:
- *   program_has_dfa(program) -> true or false
- *
- * `ink_program_has_dfa`: whether `program` has a DFA of its NFA (an alphabet
- * for it).
- */
 static VALUE c_internal_program_has_dfa(VALUE self, VALUE program) {
   return NK_RBOOL(ink_program_has_dfa(program_get(program)));
 }
 
-/*
- * call-seq:
- *   program_t(program) -> {repeats:, memo_keys:, memo_all_keys:, memo_countdown_keys:}
- *
- * A part of the fields of the `ink_program_t` of `program`, by their names:
- * `repeats`, the bounds of the repetitions, `[min, max]` each (`max` `nil`
- * for `INK_REPEAT_INFINITE`); `memo_keys`, `memo_all_keys` and
- * `memo_countdown_keys`.
- */
 static VALUE c_internal_program_t(VALUE self, VALUE program) {
   const ink_program_t* prog = program_get(program);
   VALUE repeats = rb_ary_new_capa((long)prog->num_repeats);
@@ -690,17 +598,10 @@ static VALUE c_internal_program_t(VALUE self, VALUE program) {
 // The instructions and the states of an NFA
 // ----------------------------------------------------------------------------
 
-/*
- * call-seq:
- *   insn_count -> integer
- *
- * `ink_insn_count`: the number of the instructions of the virtual machine.
- */
 static VALUE c_internal_insn_count(VALUE self) {
   return SIZET2NUM(ink_insn_count());
 }
 
-// An opcode, below `ink_insn_count()`.
 static size_t opcode_of(VALUE op) {
   size_t n = NUM2SIZET(op);
   if (n >= ink_insn_count()) {
@@ -709,45 +610,18 @@ static size_t opcode_of(VALUE op) {
   return n;
 }
 
-/*
- * call-seq:
- *   insn_name(op) -> string
- *
- * `ink_insn_name`: the name of the instruction of the opcode `op`.
- */
 static VALUE c_internal_insn_name(VALUE self, VALUE op) {
   return rb_str_new_cstr(ink_insn_name(opcode_of(op)));
 }
 
-/*
- * call-seq:
- *   insn_num_operands(op) -> integer
- *
- * `ink_insn_num_operands`: the number of the operands of the instruction of
- * the opcode `op`.
- */
 static VALUE c_internal_insn_num_operands(VALUE self, VALUE op) {
   return SIZET2NUM(ink_insn_num_operands(opcode_of(op)));
 }
 
-/*
- * call-seq:
- *   insn_units(op) -> integer
- *
- * `ink_insn_units`: the number of the units of the instructions of the
- * opcode `op`.
- */
 static VALUE c_internal_insn_units(VALUE self, VALUE op) {
   return SIZET2NUM(ink_insn_units(opcode_of(op)));
 }
 
-/*
- * call-seq:
- *   insn_operand_kind(op, i) -> string
- *
- * `ink_insn_operand_kind`: the kind of the operand `i` of the instruction of
- * the opcode `op`.
- */
 static VALUE c_internal_insn_operand_kind(VALUE self, VALUE op, VALUE i) {
   size_t opcode = opcode_of(op);
   size_t index = NUM2SIZET(i);
@@ -757,13 +631,6 @@ static VALUE c_internal_insn_operand_kind(VALUE self, VALUE op, VALUE i) {
   return rb_str_new_cstr(ink_insn_operand_kind(opcode, index));
 }
 
-/*
- * call-seq:
- *   nfa_op_name(op) -> string or nil
- *
- * `ink_nfa_op_name`: the name of the kind `op` of the states of an NFA, or
- * `nil`.
- */
 static VALUE c_internal_nfa_op_name(VALUE self, VALUE op) {
   const char* name = ink_nfa_op_name(NUM2SIZET(op));
   return name != NULL ? rb_str_new_cstr(name) : Qnil;
@@ -773,13 +640,6 @@ static VALUE c_internal_nfa_op_name(VALUE self, VALUE op) {
 // The matching states
 // ----------------------------------------------------------------------------
 
-/*
- * call-seq:
- *   matching_state_new -> state
- *
- * `ink_matching_state_new`: a new matching state (`out`: a
- * `Naraku::Internal::MatchingState`), freed with its object.
- */
 static VALUE c_internal_matching_state_new(VALUE self) {
   matching_state_data_t* data;
   VALUE obj = TypedData_Make_Struct(c_cMatchingState, matching_state_data_t, &matching_state_type, data);
@@ -790,14 +650,6 @@ static VALUE c_internal_matching_state_new(VALUE self) {
   return obj;
 }
 
-/*
- * call-seq:
- *   matching_state_set_match_limits(state, limits) -> nil
- *
- * `ink_matching_state_set_match_limits`: the limits of the matchings by
- * `state`, an `nk_match_limits_t` (which the state keeps), or `nil` for those
- * of the programs.
- */
 static VALUE c_internal_matching_state_set_match_limits(VALUE self, VALUE state, VALUE limits) {
   matching_state_data_t* data = matching_state_get(state);
   if (NIL_P(limits)) {
@@ -809,14 +661,6 @@ static VALUE c_internal_matching_state_set_match_limits(VALUE self, VALUE state,
   return Qnil;
 }
 
-/*
- * call-seq:
- *   matching_state_set_match_options(state, options) -> nil
- *
- * `ink_matching_state_set_match_options`: the options of the matchings by
- * `state`, an `nk_match_options_t` (which the state keeps), or `nil` for
- * those of the programs.
- */
 static VALUE c_internal_matching_state_set_match_options(VALUE self, VALUE state, VALUE options) {
   matching_state_data_t* data = matching_state_get(state);
   if (NIL_P(options)) {
@@ -828,14 +672,6 @@ static VALUE c_internal_matching_state_set_match_options(VALUE self, VALUE state
   return Qnil;
 }
 
-/*
- * call-seq:
- *   matching_state_set_clock(state, clock) -> nil
- *
- * `ink_matching_state_set_clock`: the clock of the matchings by `state`, an
- * object whose `call` returns the time in nanoseconds (an Integer), or `nil`
- * for none. An exception that it raises stops the matching, which raises it.
- */
 static VALUE c_internal_matching_state_set_clock(VALUE self, VALUE state, VALUE clock) {
   matching_state_data_t* data = matching_state_get(state);
   RB_OBJ_WRITE(state, &data->clock, clock);
@@ -847,15 +683,6 @@ static VALUE c_internal_matching_state_set_clock(VALUE self, VALUE state, VALUE 
   return Qnil;
 }
 
-/*
- * call-seq:
- *   matching_state_set_interrupt_check(state, check) -> nil
- *
- * `ink_matching_state_set_interrupt_check`: the interrupt check of the
- * matchings by `state`, an object whose `call` returns whether to stop the
- * matching, or `nil` for none. An exception that it raises stops the
- * matching, which raises it.
- */
 static VALUE c_internal_matching_state_set_interrupt_check(VALUE self, VALUE state, VALUE check) {
   matching_state_data_t* data = matching_state_get(state);
   RB_OBJ_WRITE(state, &data->interrupt_check, check);
@@ -867,13 +694,6 @@ static VALUE c_internal_matching_state_set_interrupt_check(VALUE self, VALUE sta
   return Qnil;
 }
 
-/*
- * call-seq:
- *   matching_state_set_memo_mode(state, mode) -> nil
- *
- * `ink_matching_state_set_memo_mode`: when the matchings by `state` use the
- * memo table, a `MEMO_*`.
- */
 static VALUE c_internal_matching_state_set_memo_mode(VALUE self, VALUE state, VALUE mode) {
   matching_state_data_t* data = matching_state_get(state);
   int m = NUM2INT(mode);
@@ -884,37 +704,14 @@ static VALUE c_internal_matching_state_set_memo_mode(VALUE self, VALUE state, VA
   return Qnil;
 }
 
-/*
- * call-seq:
- *   matching_state_memo_visits(state) -> integer
- *
- * `ink_matching_state_memo_visits`: the visits of the memo locations by the
- * last search by `state` while it used the memo table, with those of the
- * searches again after it.
- */
 static VALUE c_internal_matching_state_memo_visits(VALUE self, VALUE state) {
   return SIZET2NUM(ink_matching_state_memo_visits(matching_state_get(state)->state));
 }
 
-/*
- * call-seq:
- *   matching_state_absence_reads(state) -> integer
- *
- * `ink_matching_state_absence_reads`: the bytes that the DFAs of the absence
- * operators read to find the nearest ends of their shortest matches, by the
- * last search by `state` and the searches again after it.
- */
 static VALUE c_internal_matching_state_absence_reads(VALUE self, VALUE state) {
   return SIZET2NUM(ink_matching_state_absence_reads(matching_state_get(state)->state));
 }
 
-/*
- * call-seq:
- *   matching_state_set_engine(state, engine) -> nil
- *
- * `ink_matching_state_set_engine`: how the matchings by `state` run, an
- * `ENGINE_*`.
- */
 static VALUE c_internal_matching_state_set_engine(VALUE self, VALUE state, VALUE engine) {
   matching_state_data_t* data = matching_state_get(state);
   int e = NUM2INT(engine);
@@ -925,13 +722,6 @@ static VALUE c_internal_matching_state_set_engine(VALUE self, VALUE state, VALUE
   return Qnil;
 }
 
-/*
- * call-seq:
- *   matching_state_engines_used(state) -> integer
- *
- * `ink_matching_state_engines_used`: the engines that ran the last matching
- * by `state`, as the bits `1 << ENGINE_*`.
- */
 static VALUE c_internal_matching_state_engines_used(VALUE self, VALUE state) {
   return UINT2NUM(ink_matching_state_engines_used(matching_state_get(state)->state));
 }
@@ -951,14 +741,13 @@ typedef nk_error_t (*matching_fn)(
   bool*
 );
 
-// A value of the match that no matching writes, to tell what it wrote.
+// A value of the match that no matching writes.
 #define NOT_WRITTEN (SIZE_MAX - 1)
 
 static VALUE written_value(size_t value) {
   return value == NOT_WRITTEN ? Qnil : SIZET2NUM(value);
 }
 
-// `[{captures:, tried_at:}, matched]` of a matching.
 static VALUE run_matching(matching_fn fn, VALUE program, VALUE state, VALUE str, VALUE pos, VALUE begin_of_matching) {
   const ink_program_t* prog = program_get(program);
   matching_state_data_t* data = matching_state_get(state);
@@ -995,40 +784,15 @@ static VALUE run_matching(matching_fn fn, VALUE program, VALUE state, VALUE str,
   return rb_ary_new_from_args(2, h, NK_RBOOL(matched));
 }
 
-/*
- * call-seq:
- *   search(prog, state, str, start, begin_of_matching) -> [match, matched]
- *
- * `ink_search`: searches the bytes of `str` from the byte `start` to their
- * end by the program `prog` with the matching state `state`, and returns the
- * match (`match`: an `ink_match_t`, `{captures:, tried_at:}`, whose
- * `captures` has `2 * (program_num_captures(prog) + 1)` values; each
- * value that the search did not write is `nil`, and `UNSET` is
- * `INK_UNSET`), and whether it matched (`matched`). An exception of the clock
- * or of the interrupt check of the state is raised.
- */
 static VALUE c_internal_search(VALUE self, VALUE prog, VALUE state, VALUE str, VALUE start, VALUE begin_of_matching) {
   return run_matching(ink_search, prog, state, str, start, begin_of_matching);
 }
 
-/*
- * call-seq:
- *   search_again(prog, state, str, start, begin_of_matching) -> [match, matched]
- *
- * `ink_search_again`: `search` on the same string (unchanged) as the last
- * search by `state` with `prog`, keeping the records of its memo table.
- */
 static VALUE
 c_internal_search_again(VALUE self, VALUE prog, VALUE state, VALUE str, VALUE start, VALUE begin_of_matching) {
   return run_matching(ink_search_again, prog, state, str, start, begin_of_matching);
 }
 
-/*
- * call-seq:
- *   match_at(prog, state, str, pos, begin_of_matching) -> [match, matched]
- *
- * `ink_match_at`: `search` only from the byte `pos`.
- */
 static VALUE c_internal_match_at(VALUE self, VALUE prog, VALUE state, VALUE str, VALUE pos, VALUE begin_of_matching) {
   return run_matching(ink_match_at, prog, state, str, pos, begin_of_matching);
 }
@@ -1039,10 +803,6 @@ static VALUE c_internal_match_at(VALUE self, VALUE prog, VALUE state, VALUE str,
 //
 // ============================================================================
 
-/*
- * Defines the constant of `Naraku::Internal` of a value of
- * `naraku/internal/engine.h`, by its name without `INK_`.
- */
 #define DEFINE_CONSTANT(name) rb_define_const(mInternal, &(#name)[sizeof("INK_") - 1], UINT2NUM(name))
 
 void Init_naraku_engine(void) {
@@ -1099,9 +859,7 @@ void Init_naraku_engine(void) {
   rb_define_module_function(mInternal, "search_again", c_internal_search_again, 5);
   rb_define_module_function(mInternal, "match_at", c_internal_match_at, 5);
 
-  /* The value of an end of a group that is not set (`INK_UNSET`). */
   rb_define_const(mInternal, "UNSET", SIZET2NUM(INK_UNSET));
-  // The kinds of the states of an NFA (`ink_nfa_op_t`).
   DEFINE_CONSTANT(INK_NFA_CODE);
   DEFINE_CONSTANT(INK_NFA_SET);
   DEFINE_CONSTANT(INK_NFA_SPLIT);
@@ -1120,18 +878,15 @@ void Init_naraku_engine(void) {
   DEFINE_CONSTANT(INK_NFA_OP_COUNT);
   DEFINE_CONSTANT(INK_NFA_STATE_SIZE);
 
-  /* When the matchings use the memo table (`ink_memo_mode_t`). */
   DEFINE_CONSTANT(INK_MEMO_AUTO);
   DEFINE_CONSTANT(INK_MEMO_ALWAYS);
   DEFINE_CONSTANT(INK_MEMO_NEVER);
 
-  /* How the matchings run (`ink_engine_t`). */
   DEFINE_CONSTANT(INK_ENGINE_AUTO);
   DEFINE_CONSTANT(INK_ENGINE_BACKTRACK);
   DEFINE_CONSTANT(INK_ENGINE_PIKE);
   DEFINE_CONSTANT(INK_ENGINE_DFA);
 
-  /* The kinds of the prefilters (`ink_prefilter_kind_t`). */
   DEFINE_CONSTANT(INK_PREFILTER_NONE);
   DEFINE_CONSTANT(INK_PREFILTER_BEGIN_STRING);
   DEFINE_CONSTANT(INK_PREFILTER_BEGIN_MATCHING);
@@ -1139,7 +894,6 @@ void Init_naraku_engine(void) {
   DEFINE_CONSTANT(INK_PREFILTER_SETS);
   DEFINE_CONSTANT(INK_PREFILTER_LITERALS);
 
-  /* The flags of the prefilters (`ink_prefilter_flag_t`), and no bound (`INK_PREFILTER_NO_BOUND`). */
   DEFINE_CONSTANT(INK_PREFILTER_HEAD);
   DEFINE_CONSTANT(INK_PREFILTER_LINE_HEAD);
   DEFINE_CONSTANT(INK_PREFILTER_NEXT_LINE);

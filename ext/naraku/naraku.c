@@ -79,8 +79,7 @@ VALUE naraku_c_field(VALUE hash, VALUE key, const char* name) {
   return value;
 }
 
-// A value out of the enumerations is a value that the functions of the C API
-// take (an invalid case folding).
+// Not checked: the C API takes an invalid case folding.
 nk_case_fold_t naraku_c_case_fold_get(VALUE value) {
   VALUE hash = naraku_c_struct(value, 2);
   nk_case_fold_t case_fold = {
@@ -144,8 +143,6 @@ RUBY_FUNC_EXPORTED void Init_naraku(void) {
   // - There are no Symbols, keywords or default values.
   rb_define_module_under(mNaraku, "C");
 
-  // A file is of a header of the C API, and defines the functions and the
-  // constants of `Naraku::C` of the header, with the classes of its data.
   Init_naraku_encoding();
   Init_naraku_error();
   Init_naraku_limits();

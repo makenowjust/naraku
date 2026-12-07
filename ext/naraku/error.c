@@ -1,7 +1,7 @@
 #include "naraku_ext.h"
 
 #include <naraku/error.h>
-#include <naraku/internal/error_messages.h>  // for the list of the error and warning codes
+#include <naraku/internal/error_messages.h>
 
 // ============================================================================
 //
@@ -9,9 +9,6 @@
 //
 // ============================================================================
 
-// `Naraku::C::Error`: the error that a function of `Naraku::C` or
-// `Naraku::Internal` raises when its function in C returns an error code,
-// with the code (`code`) and its message (`nk_error_message`).
 static VALUE c_eError;
 
 static ID id_code;
@@ -25,7 +22,6 @@ void naraku_c_check_error(nk_error_t err) {
   rb_exc_raise(error);
 }
 
-// The error code, `nil` for an error made without one.
 static VALUE c_error_code(VALUE self) {
   return rb_attr_get(self, id_code);
 }

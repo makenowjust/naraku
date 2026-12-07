@@ -16,15 +16,13 @@
 // `Naraku::C::HeadCache`: an `nk_head_cache_t` and its storage
 // ----------------------------------------------------------------------------
 
-// The scheme of a `head_cache_t` that is not used yet.
 #define HEAD_CACHE_NO_SCHEME (-1)
 
 typedef struct {
   nk_head_cache_t cache;
   bool initialized;
-  // A cache is valid only for one scheme and one text: the ones that it was
-  // first used with (`HEAD_CACHE_NO_SCHEME` and `Qnil` before it), the text
-  // as a frozen String.
+  // A cache is valid only for the scheme and the text that it was first used
+  // with.
   int scheme;
   VALUE text;
 } head_cache_t;
@@ -65,7 +63,6 @@ static head_cache_t* head_cache_get(VALUE obj) {
 // The information of a scheme
 // ----------------------------------------------------------------------------
 
-// An Integer of 0 to `max`, the field `name` of a struct.
 static unsigned int get_field_uint(VALUE value, unsigned int max, const char* name) {
   unsigned long n = NUM2ULONG(value);
   if (n > max) {
@@ -203,8 +200,6 @@ static VALUE c_head_cache_init(VALUE self, VALUE cache, VALUE bits_cap) {
   return Qnil;
 }
 
-// A cache that is initialized, and that is not of another scheme or of other
-// bytes than `scheme` and `bytes`.
 static void check_head_cache(const head_cache_t* data, nk_scheme_t scheme, VALUE bytes) {
   if (!data->initialized) {
     rb_raise(rb_eArgError, "the cache is not initialized");
@@ -229,8 +224,7 @@ static VALUE c_scheme_char_head_cached(VALUE self, VALUE s, VALUE bytes, VALUE p
   StringValue(bytes);
   check_head_cache(data, scheme, bytes);
   size_t p = NUM2SIZET(pos);
-  // Again: the conversion of `pos` may have run a method, which may have
-  // changed the cache or the bytes.
+  // Again: the conversion of `pos` may have changed the cache or the bytes.
   check_head_cache(data, scheme, bytes);
   if (p > NARAKU_BYTES_LEN(bytes)) {
     rb_raise(rb_eArgError, "position out of range");
@@ -239,7 +233,7 @@ static VALUE c_scheme_char_head_cached(VALUE self, VALUE s, VALUE bytes, VALUE p
     data->text = rb_str_new_frozen(bytes);
     data->scheme = (int)scheme;
   }
-  // The bytes of the cache, which do not change (as long as `bytes` are).
+  // The bytes of the cache, which do not change.
   VALUE text = data->text;
   size_t head = nk_scheme_char_head_cached(scheme, NARAKU_BYTES_PTR(text), NARAKU_BYTES_LEN(text), p, &data->cache);
   RB_GC_GUARD(text);
