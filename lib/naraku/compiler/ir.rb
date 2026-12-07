@@ -3,19 +3,9 @@
 module Naraku
   class Compiler
     # The intermediate representation of a pattern compiled for an encoding:
-    # blocks of operations, which keep the concatenations, joined by their
-    # terminators. A block runs its operations in order (each may fail),
-    # then its terminator moves to other blocks. The parts are in arrays, and
-    # refer to each other by their indices.
-    #
-    # The `kind` of an operation but `Assert` is also the name of its
-    # instruction. `atomic` and `shortest_match` are the indices of their
-    # registers.
-    #
-    # The regions are the nesting of the structures of the pattern, for the
-    # analyses.
-    #
-    # `dump` is not translated to C.
+    # blocks of operations joined by their terminators, in arrays that refer to
+    # each other by their indices. The `kind` of an operation but `Assert` is
+    # also the name of its instruction.
     class IR # :nodoc:
       # @rbs!
       #   type assertion = :begin_line | :end_line | :begin_string | :end_string | :end_string_loose | :begin_matching
@@ -23,7 +13,6 @@ module Naraku
       #   %a{fields: min max checks_empty}
       #   type repetition = [u32, u32?, bool]
       #
-      #   # `sets_groups` is whether its contents may set a group.
       #   %a{fields: positive sets_groups backward}
       #   type look = [bool, bool, bool]
       #
@@ -33,7 +22,6 @@ module Naraku
       #   %a{fields: charset_mode case_fold}
       #   type case_folding = [C::charset_mode_t, C::case_fold_t]
       #
-      #   # The contents X of a shortest match.
       #   %a{fields: entry backward}
       #   type shortest_match_contents = [usize, bool]
 
@@ -44,31 +32,26 @@ module Naraku
       # Operations
       # ----------------------------------------------------------------------
 
-      # Reads the bytes of the string `str`.
       Str = Data.define(
         :str #: usize
       ) do
         def kind = :str
       end
 
-      # Reads a character of the set `set`.
       CharSet = Data.define(
         :set #: usize
       ) do
         def kind = :set
       end
 
-      # Reads a character.
       Any = Data.define do
         def kind = :any
       end
 
-      # Reads a character other than the newline.
       AnyButNewline = Data.define do
         def kind = :any_but_newline
       end
 
-      # Reads up to the next boundary of the grapheme clusters (`\X`).
       GraphemeCluster = Data.define(
         :mode #: u32
       ) do
@@ -84,31 +67,26 @@ module Naraku
         def kind = :str_fold
       end
 
-      # `Str` read backward (in a lookbehind).
       StrBack = Data.define(
         :str #: usize
       ) do
         def kind = :str_back
       end
 
-      # `CharSet` read backward.
       CharSetBack = Data.define(
         :set #: usize
       ) do
         def kind = :set_back
       end
 
-      # `Any` read backward.
       AnyBack = Data.define do
         def kind = :any_back
       end
 
-      # `AnyButNewline` read backward.
       AnyButNewlineBack = Data.define do
         def kind = :any_but_newline_back
       end
 
-      # `StrFold` read backward.
       StrFoldBack = Data.define(
         :fold_str, #: usize
         :fold #: usize
@@ -116,7 +94,6 @@ module Naraku
         def kind = :str_fold_back
       end
 
-      # `GraphemeCluster` read backward.
       GraphemeClusterBack = Data.define(
         :mode #: u32
       ) do
@@ -136,28 +113,24 @@ module Naraku
         def kind = :peek
       end
 
-      # Between a character of the set `set` and one that is not (`\b`).
       WordBoundary = Data.define(
         :set #: usize
       ) do
         def kind = :word_boundary
       end
 
-      # Not between a character of the set `set` and one that is not (`\B`).
       NotWordBoundary = Data.define(
         :set #: usize
       ) do
         def kind = :not_word_boundary
       end
 
-      # At a boundary of the grapheme clusters (`\y`).
       GraphemeBoundary = Data.define(
         :mode #: u32
       ) do
         def kind = :grapheme_boundary
       end
 
-      # Not at a boundary of the grapheme clusters (`\Y`).
       NotGraphemeBoundary = Data.define(
         :mode #: u32
       ) do
@@ -190,14 +163,12 @@ module Naraku
         def kind = :back_ref
       end
 
-      # `BackRef` read backward.
       BackRefBack = Data.define(
         :groups #: usize
       ) do
         def kind = :back_ref_back
       end
 
-      # `BackRef` by the case foldings by `fold`.
       BackRefFold = Data.define(
         :groups, #: usize
         :fold #: usize
@@ -205,7 +176,6 @@ module Naraku
         def kind = :back_ref_fold
       end
 
-      # `BackRefFold` read backward.
       BackRefFoldBack = Data.define(
         :groups, #: usize
         :fold #: usize
@@ -222,7 +192,6 @@ module Naraku
         def kind = :back_ref_level
       end
 
-      # `BackRefLevel` read backward.
       BackRefLevelBack = Data.define(
         :groups, #: usize
         :level #: u32
@@ -230,7 +199,6 @@ module Naraku
         def kind = :back_ref_level_back
       end
 
-      # `BackRefLevel` by the case foldings by `fold`.
       BackRefLevelFold = Data.define(
         :groups, #: usize
         :fold, #: usize
@@ -239,7 +207,6 @@ module Naraku
         def kind = :back_ref_level_fold
       end
 
-      # `BackRefLevelFold` read backward.
       BackRefLevelFoldBack = Data.define(
         :groups, #: usize
         :fold, #: usize
@@ -329,8 +296,6 @@ module Naraku
         def kind = :split
       end
 
-      # The head of the repetition `repeat`, whose iterations begin at `body`,
-      # and after which the matching goes on at `exit`.
       Repeat = Data.define(
         :repeat, #: usize
         :greedy, #: bool
@@ -348,8 +313,6 @@ module Naraku
         def kind = :repeat_end
       end
 
-      # The negative lookaround `look`, whose contents begin at `body`, and
-      # after which the matching goes on at `after`.
       NegLook = Data.define(
         :look, #: usize
         :body, #: usize
@@ -365,7 +328,6 @@ module Naraku
         def kind = :neg_look_end
       end
 
-      # To `yes` if the group `group` is set, otherwise to `no`.
       IfSet = Data.define(
         :group, #: u32
         :yes, #: usize
@@ -374,7 +336,6 @@ module Naraku
         def kind = :if_set
       end
 
-      # `IfSet` with the group set at the depth `level` from the current one.
       IfSetLevel = Data.define(
         :group, #: u32
         :level, #: u32
@@ -384,9 +345,8 @@ module Naraku
         def kind = :if_set_level
       end
 
-      # The shortest match of `.*?X` of an absence operator (`.` reads any
-      # character); the matching goes on at `after` when all its ways have
-      # failed.
+      # The shortest match of `.*?X` of an absence operator; the matching goes on
+      # at `after` when all its ways have failed.
       ShortestMatch = Data.define(
         :shortest_match, #: usize
         :body, #: usize
@@ -403,8 +363,6 @@ module Naraku
         def kind = :shortest_match_end
       end
 
-      # Calls the subroutine that begins at `target`, and goes on at `after`
-      # when it returns.
       Call = Data.define(
         :target, #: usize
         :after #: usize
@@ -447,8 +405,7 @@ module Naraku
       )
 
       # The body of a loop that counts nothing: of a repetition, or of the
-      # ranges of the absence operator whose shortest match is
-      # `shortest_match` (`nil` for a repetition).
+      # ranges of the absence operator whose shortest match is `shortest_match`.
       LoopRegion = Data.define(
         :shortest_match #: usize?
       )
@@ -490,7 +447,6 @@ module Naraku
       attr_reader :fold_strs #: Array[Array[u32]]
       attr_reader :folds #: Array[fold]
       attr_reader :sets #: Array[Array[C::range]]
-      # The lists of the numbers of groups of the back references.
       attr_reader :group_lists #: Array[Array[u32]]
       attr_reader :repeats #: Array[repetition]
       # Whether the contents of each repetition may set a group.
@@ -559,10 +515,9 @@ module Naraku
         end
       end
 
-      # The block where the matching from `block` goes on first: past the
-      # blocks that only go to another. If they go round a loop, it is the
-      # first block of the loop on the way from `block` (Floyd's cycle
-      # detection, with no set of the blocks passed).
+      # The block where the matching from `block` goes on first, past the blocks
+      # that only go to another; for a loop of them, the first block of the loop
+      # (Floyd's cycle detection).
       #
       #: (usize block) -> usize
       def through(block)
@@ -656,8 +611,6 @@ module Naraku
         @num_shortest_matches - 1
       end
 
-      # For the tests and the debugging.
-      #
       # @rbs skip
       def dump
         @blocks.each_with_index.map do |block, i|

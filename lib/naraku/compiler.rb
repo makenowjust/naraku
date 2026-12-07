@@ -3,17 +3,13 @@
 module Naraku
   # The compiler of a pattern, from the tree of the parser to a
   # `Naraku::Program` for an encoding.
-  #
-  # It has two implementations that make the same programs and raise the same
-  # errors: `:c`, the C translated from the Ruby by Kikyo, and `:ruby`, the
-  # Ruby of lib/naraku/compiler.
   class Compiler
-    # The largest code of the sets of all the characters.
     MAX_CODE = 0xFFFF_FFFF # :nodoc:
 
     NEWLINE = 0x0A # :nodoc:
 
-    # The implementations of the compiler.
+    # The implementations of the compiler, which make the same programs: `:c`,
+    # the C translated by Kikyo, and `:ruby`.
     IMPLEMENTATIONS = %i[c ruby].freeze
 
     OPCODES = Program::INSNS.each_with_index.to_h { |(name, _), op| [name, op] }.freeze # :nodoc:
@@ -22,15 +18,9 @@ module Naraku
     #   compile(pattern, result, enc, encoding_cache, implementation: :c, optimize: true, **options) -> Naraku::Program
     #
     # Compiles the tree of `result`, the `Naraku::ParseResult` of `pattern`,
-    # for `enc`. `encoding_cache` is a `Naraku::C::EncodingCache` that the
-    # caller makes and reuses across compilations. An error of the pattern is a
-    # `Naraku::ParseError`. With `optimize: false`, the program is made without
-    # the optimizations. `max_linear_memo_keys_per_char:` is the most keys of
-    # the memo locations for each position of a program memoized so that its
-    # `linear_time?` is true. `match_limits` and `match_options` are Hashes by
-    # the names of the fields of `nk_match_limits_t` and `nk_match_options_t`;
-    # the execution settings at the head of the pattern lower the limits and set
-    # the options.
+    # for `enc`, raising a `Naraku::ParseError` for an error of the pattern.
+    # `encoding_cache` is a `Naraku::C::EncodingCache` that the caller reuses
+    # across compilations.
     def self.compile(pattern, result, enc, encoding_cache, **) = new(pattern, result, enc, encoding_cache, **).compile
 
     # :nodoc:
@@ -62,8 +52,7 @@ module Naraku
       raise_at(e.code, e.offset, e.length)
     end
 
-    # The arguments of `Naraku::Program.new` after the encoding, without the
-    # checks of the execution settings (for the tests).
+    # Without the checks of the execution settings.
     def lower # :nodoc:
       return Program.args_of(Internal.lower(@result.c_root, @enc.c_encoding, @encoding_cache, c_options({}))) if @implementation == :c
 
@@ -73,7 +62,6 @@ module Naraku
       raise_at(e.code, e.offset, e.length)
     end
 
-    # The IR of the tree of the result, by the Ruby (for the tests).
     def build # :nodoc:
       Pipeline.build(tree, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, @optimize)
     rescue PatternError => e
@@ -89,7 +77,6 @@ module Naraku
 
     def tree = Tree.of(@result.tree).first
 
-    # The options of a compilation in C (`ink_compile_options_t`).
     def c_options(settings)
       {
         optimize: @optimize, max_linear_memo_keys_per_char: @max_linear_memo_keys_per_char,
@@ -109,8 +96,6 @@ module Naraku
       )
     end
 
-    # The arguments of `Naraku::Program.new` after the encoding, as
-    # `ink_program_of` makes them in C.
     def program_args(lowered)
       insns = lowered.insns.flat_map { |op, a, b, c| [OPCODES.fetch(op), a, b, c] }
       [insns, lowered.strs, lowered.fold_strs, lowered.folds, lowered.sets.map { |ranges| ranges.flat_map { [it.first, it.last] } }, lowered.group_lists,
@@ -126,8 +111,6 @@ module Naraku
       [locations.flatten, deps.flatten, linear, lowered.memo_backward, absences && absences_args(absences)]
     end
 
-    # The states are flattened, each `[op, arg, next]` with `op` an
-    # `ink_nfa_op_t`.
     def nfa_args(nfa)
       states, start, search_start, reverse_states, reverse_start, alphabet = nfa
       [states_args(states), start, search_start, states_args(reverse_states), reverse_start, alphabet]
@@ -140,8 +123,8 @@ module Naraku
 
     def states_args(states) = states.flat_map(&:itself)
 
-    # A limit written at the head of the pattern replaces the host's only if
-    # it is smaller (`match_timeout_ns` 0 is no timeout, larger than any).
+    # A limit written in the pattern replaces the host's only if it is smaller;
+    # `match_timeout_ns` 0 is no timeout.
     def program_settings(settings)
       limits = Program::DEFAULT_MATCH_LIMITS.merge(@match_limits)
       limits.each do |field, host|
@@ -155,8 +138,6 @@ module Naraku
       { match_limits: limits, match_options: options, no_backtrack: settings.fetch(:no_backtrack, false) }
     end
 
-    # An error of the pattern that a part of the compiler raises (in C, the
-    # error code returned with the span in the context of the compiler).
     class PatternError < StandardError # :nodoc:
       attr_reader :code, :offset, :length
 

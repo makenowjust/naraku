@@ -13,8 +13,7 @@ module Naraku
       #   %a{fields: singles sequences}
       #   type char_set = [Array[C::range], Array[Array[u32]]]
       #
-      #   # `expr` is the set without the outermost complement, read as
-      #   # positive if `positive` (a property out of a class).
+      #   # `expr` is the set without the outermost complement.
       #   %a{fields: complement expr positive}
       #   type outermost = [bool, usize, bool]
 
@@ -44,9 +43,6 @@ module Naraku
       #: (C::charset_mode_t mode, bool ascii_only) -> Array[C::range]
       def word(mode, ascii_only) = of_prop(C::CHAR_PROP_WORD, ascii_only, true, mode)
 
-      # The codes of a character type or a POSIX bracket, or the others unless
-      # `positive`.
-      #
       #: (Tree tree, usize e, bool positive, C::charset_mode_t mode) -> Array[C::range]
       def named(tree, e, positive, mode)
         expr = tree.exprs[e]
@@ -64,8 +60,7 @@ module Naraku
         [first..last]
       end
 
-      # The characters that a node reads, without `i` and `(*class_sets)`. A
-      # class also reads its `strings`.
+      # Without `i` and `(*class_sets)`; a class also reads its `strings`.
       #
       #: (Tree tree, usize i) -> Array[C::range]
       def of_node(tree, i)
@@ -77,15 +72,13 @@ module Naraku
         end
       end
 
-      # The strings of a character class without `(*class_sets)`, the shorter
-      # first, that the set operations leave. The set operations take a string
-      # as an element, as a character (`[\q{ab|c}&&\q{ab}]` has `ab`).
+      # The strings that the set operations leave, the shorter first; they take
+      # a string as an element (`[\q{ab|c}&&\q{ab}]` has `ab`).
       #
       #: (Tree tree, usize i) -> Array[Array[u32]]
       def strings(tree, i) = by_length(written_strings(tree, i))
 
-      # Looks up the names of a class and checks its ranges in the order of the
-      # pattern, so that an error is given at the first.
+      # In the order of the pattern, so that an error is given at the first.
       #
       #: (Tree tree, usize i, bool class_sets) -> void
       def check_names(tree, i, class_sets)
@@ -104,9 +97,8 @@ module Naraku
         end
       end
 
-      # Checks the complements of a class without `(*class_sets)`: a complement
-      # of a set that has a string is an error. It is decided before the case
-      # folding widens the set (`[^ß]` under `i` has no string).
+      # A complement of a set that has a string is an error, decided before the
+      # case folding widens the set (`[^ß]` under `i` has no string).
       #
       #: (Tree tree, usize i) -> void
       def check_complements(tree, i)
@@ -116,19 +108,10 @@ module Naraku
         check_complements_in(tree, node.expr, node.charset_mode)
       end
 
-      # The set of a node that reads one character under `i`, without
-      # `(*class_sets)`.
-      #
-      # - The set operations work on the characters as written, and the case
-      #   folding widens the result once, at the outermost class.
-      # - The outermost complement is taken after the widening. It does not
-      #   read the sequences.
-      # - The items defined as ASCII do not widen across ASCII and the other
-      #   characters.
-      # - A character whose case folding is two characters or more (`ß` to
-      #   `ss`) makes the set read the sequences of the same case folding.
-      # - A string of the set makes it read the characters and the sequences
-      #   of the same case folding (`\q{ss}` reads `ß`, `ẞ` and `SS`).
+      # Without `(*class_sets)`, the set operations work on the characters as
+      # written, and the case folding widens the result once, before the
+      # outermost complement, which reads no sequences. A character or a string
+      # reads the sequences and the characters of the same case folding.
       #
       #: (Tree tree, usize i) -> char_set
       def ignore_case(tree, i)
@@ -217,9 +200,7 @@ module Naraku
         end
       end
 
-      # The characters of `written`, and those whose simple case folding is
-      # that of one of them: across ASCII and the other characters, only by
-      # one of `not_ascii_items`.
+      # Across ASCII and the other characters, only by one of `not_ascii_items`.
       #
       #: (Array[C::range] written, Array[C::range] not_ascii_items, C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[C::range]
       def widen(written, not_ascii_items, case_fold, mode)
@@ -290,8 +271,7 @@ module Naraku
         complement ? [] : strings_of(tree, e, node.charset_mode)
       end
 
-      # A complement has characters only. The items are read in their order,
-      # and then the operations from the last, after their children.
+      # A complement has characters only.
       #
       #: (Tree tree, usize e, C::charset_mode_t mode) -> Array[Array[u32]]
       def strings_of(tree, e, mode)
@@ -421,8 +401,8 @@ module Naraku
         results[0]
       end
 
-      # The union is of the ranges of all the children at once, as one by one
-      # each would copy those before it.
+      # The union is of all the children at once, as one by one would copy
+      # those before each.
       #
       #: (Tree tree, usize i, usize e, Array[Array[C::range]] results) -> Array[C::range]
       def combine(tree, i, e, results)

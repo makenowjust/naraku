@@ -2,15 +2,8 @@
 
 module Naraku
   class Compiler
-    # Makes the IR of a tree for an encoding.
-    #
-    # The build takes the tasks on a stack (`@tasks`) in turn, so that the
-    # depth of the tree takes no depth of calls. After the tasks of a node,
-    # `@block` is the block where the matching goes on after the node.
-    #
-    # In a lookbehind, `@dir` is `:backward`: a node reads the string that
-    # ends at the current position, and a concatenation reads its last part
-    # first.
+    # Makes the IR of a tree for an encoding, by the tasks on a stack so that
+    # the depth of the tree takes no depth of calls.
     class Builder # :nodoc: # rubocop:disable Metrics/ClassLength
       # @rbs!
       #   %a{fields: group dir}
@@ -31,32 +24,24 @@ module Naraku
         :bytes #: String
       )
 
-      # Reads the empty string (one of the sequences of a set).
       ReadNothing = Data.define
 
-      # Under `i`, reads a character of the set `ranges`, then the case
-      # folding `rest`, by the case folding of the node at `node`.
       ReadFolded = Data.define(
         :ranges, #: Array[C::range]
         :rest, #: Array[u32]
         :node #: usize
       )
 
-      # Reads the bytes `bytes` to the node `trie` of a trie, then one of the
-      # ways on from it.
       ReadTrie = Data.define(
         :trie, #: usize
         :bytes, #: String
         :shorter_first #: bool
       )
 
-      # Begins a branch of a choice: a new block, one of `entries`.
       BeginBranch = Data.define(
         :entries #: Array[usize]
       )
 
-      # Ends the choice of the block `block` between the branches that begin
-      # at `entries`, and goes on at `join`, where they end.
       EndChoice = Data.define(
         :block, #: usize
         :entries, #: Array[usize]
@@ -88,8 +73,6 @@ module Naraku
         :dir #: direction
       )
 
-      # The rest of a repetition, after the mandatory iterations read before
-      # it if `unrolled`.
       RepeatRest = Data.define(
         :node, #: usize
         :min, #: u32
@@ -98,15 +81,11 @@ module Naraku
         :unrolled #: bool
       )
 
-      # An optional iteration of a repetition: a choice between it (with the
-      # next ones) and `exit`.
       OptionalIteration = Data.define(
         :exit, #: usize
         :greedy #: bool
       )
 
-      # The ranges of an absence operator, after the contents of its shortest
-      # match `shortest_match`, from the block `after`.
       AfterAbsence = Data.define(
         :shortest_match, #: usize
         :after #: usize
@@ -117,15 +96,12 @@ module Naraku
       #             | Terminate | TerminateAt | GoOn | LeaveRegion | RestoreDir | RepeatRest | OptionalIteration
       #             | AfterAbsence
 
-      # The most nodes of the contents of a repetition, times its lower bound,
-      # whose mandatory iterations are read before its loop; times its upper
-      # bound, whose optional iterations are choices one in another.
+      # The most nodes of the contents of a repetition, times its bound, that
+      # is unrolled.
       UNROLL_LIMIT = 16 #: usize
 
-      # The most nodes of a group in a subroutine that a call not expanded
-      # calls, which the subroutine reads in place; a larger one is a call of
-      # its own subroutine. A call takes a frame on the stack, which costs more
-      # than the matching of a small group.
+      # A group this small in a subroutine is read in place, not called, as a
+      # call takes a frame on the stack.
       MAX_NESTED_GROUP_NODES = 16 #: usize
 
       # @rbs @tree: Tree
@@ -178,7 +154,6 @@ module Naraku
         @subroutines = []
         @subroutine_entries = []
         @subroutine_indices = {}
-        # The nodes of the tries of the sequences of the sets.
         @trie_units = []
         @trie_children = []
         @trie_terminals = []
@@ -208,9 +183,8 @@ module Naraku
       #: (u32 num) -> usize
       def call_target(num) = num.zero? ? 0 : @tree.groups[num]
 
-      # `\K` in a lookaround, or in a group that a call in a lookaround
-      # reaches, is an error of the pattern, so that the beginning of a match
-      # does not move after its end, or before where the search began.
+      # `\K` in a lookaround, or in a group that a call in it reaches, is an
+      # error, so that a match does not begin after its end or before the search.
       #
       #: () -> void
       def check_keeps
@@ -249,8 +223,7 @@ module Naraku
         raise PatternError.new(C::ERR_RECURSION_AT_SAME_POSITION, node.span_offset, node.span_length)
       end
 
-      # None in a pattern that reads the groups at a level, where a group
-      # nested in a subroutine is read in place, as a call of its subroutine
+      # None when the groups are read at a level, as a call of a nested group
       # would read it one depth deeper.
       #
       #: () -> void
@@ -260,9 +233,8 @@ module Naraku
         @tree.nodes.each_with_index { |node, i| @called[node.capture_num] = true if node.type == C::NODE_TYPE_CALL && !@inlined[i] }
       end
 
-      # The names and the ranges are checked before the build, in the order of
-      # the pattern (a lookbehind is built from its end), so that an error is
-      # given at the first.
+      # Checked before the build, in the order of the pattern, so that the first
+      # error is given.
       #
       #: () -> void
       def check_names
@@ -396,8 +368,8 @@ module Naraku
       # ----------------------------------------------------------------------
 
       # Under `i`, a literal reads the characters whose case foldings, joined,
-      # are its case folding. The codes that only their characters fold to are
-      # read as their bytes.
+      # are its case folding; the codes that only their own characters fold to
+      # are read as their bytes.
       #
       #: (usize i, String buf) -> void
       def build_literal(i, buf)
@@ -509,11 +481,8 @@ module Naraku
         encode_all(codes)
       end
 
-      # A set without `(*class_sets)` reads one character, then the sequences
-      # of characters it also reads, the shorter first (the empty string
-      # first). A set under `(*class_sets)` reads a sequence of characters of
-      # the set, the longer first, then a character, then the empty string.
-      # Neither is atomic.
+      # Without `(*class_sets)`, a set reads a character before its sequences,
+      # the shorter first; under it, the longer first. Neither is atomic.
       #
       #: (usize i) -> void
       def build_char_set(i)
@@ -529,9 +498,6 @@ module Naraku
         end
       end
 
-      # Without `i`, the sequences are read as they are, by a trie; under `i`,
-      # by their case foldings.
-      #
       #: (usize i, Array[C::range] ranges, Array[Array[u32]] sequences, bool shorter_first) -> void
       def read_sequences(i, ranges, sequences, shorter_first)
         if sequences.empty?
@@ -559,10 +525,6 @@ module Naraku
         end
       end
 
-      # The ways to read two characters or more whose case foldings, joined,
-      # are `folded`: by the first character read, whose case folding is a
-      # part of it, and the rest.
-      #
       #: (Array[task] ways, usize i, Array[u32] folded) -> void
       def add_folded_ways(ways, i, folded)
         node = @tree.nodes[i]
@@ -580,9 +542,6 @@ module Naraku
         end
       end
 
-      # The sequences as a trie of what is read: their bytes forward; their
-      # characters backward, from the last.
-      #
       #: (Array[Array[u32]] sequences) -> usize
       def new_trie(sequences)
         root = add_trie_node('')
@@ -627,9 +586,7 @@ module Naraku
         @trie_units.size - 1
       end
 
-      # Each way reads the units to the next node where the trie branches or a
-      # sequence ends. The ways from a node read different units, so at most
-      # one of them can match.
+      # The ways from a node read different units, so at most one can match.
       #
       #: (Array[task] ways, usize node, bool shorter_first) -> void
       def add_trie_ways(ways, node, shorter_first)
@@ -750,10 +707,8 @@ module Naraku
         end
       end
 
-      # With the optimizations, the branches next to each other that read one
-      # character each are one branch that reads a character of their sets:
-      # they end at the same position, and set no group, so the later ones fail
-      # where the first one failed.
+      # Adjacent branches that read one character each are one set: they set no
+      # group, so the later ones fail where the first one failed.
       #
       #: (usize i) -> void
       def build_alt(i)
@@ -806,11 +761,9 @@ module Naraku
         @tasks << LeaveRegion.new(parent)
       end
 
-      # `(?~X)` reads the ranges from the position that contain no match of X,
-      # from the longest: those that end before the nearest end of a match of
-      # X, the end of the shortest match of `.*?X` (`.` reads any character).
-      # The shortest match fails at each end after it records it, so the
-      # captures made in X do not stay.
+      # `(?~X)` reads the ranges, from the longest, that end before the end of
+      # the shortest match of `.*?X`, which fails after it records each end so
+      # that the captures made in X do not stay.
       #
       #: (usize i) -> void
       def build_absence(i)
@@ -833,9 +786,6 @@ module Naraku
         build_child(i)
       end
 
-      # The greedy loop of a character of the ranges of an absence operator,
-      # each of whose iterations ends before the end of the shortest match.
-      #
       #: (usize shortest_match, usize block) -> void
       def absence_ranges(shortest_match, block)
         @ir.add_op(block, IR::BeforeShortestMatch.new(shortest_match))
@@ -868,9 +818,8 @@ module Naraku
       # References
       # ----------------------------------------------------------------------
 
-      # A back reference reads, of the groups of the name, the first that is
-      # set and whose string it can read, from the largest number. It does not
-      # come back to try the others when what follows fails.
+      # Reads the first group of the name, from the largest number, that is set
+      # and matches, and does not come back to try the others.
       #
       #: (usize i) -> void
       def build_back_ref(i)
@@ -930,13 +879,7 @@ module Naraku
         @tasks << Build.new(branches.first) unless branches.empty?
       end
 
-      # A call reads the group one depth deeper: in place if it is expanded,
-      # otherwise by the subroutine of the group in the direction, built once.
-      #
-      # A subroutine reads a group in it that a call not expanded calls by a
-      # call of the subroutine of that group, unless the group has at most
-      # `MAX_NESTED_GROUP_NODES` nodes, so that the subroutines grow with the
-      # pattern, and not with the sizes of the groups one in another.
+      # A call reads the group one depth deeper.
       #
       #: (usize i) -> void
       def build_call(i)
@@ -971,8 +914,6 @@ module Naraku
         @subroutines.size - 1
       end
 
-      # The subroutines of the calls, with those that they call.
-      #
       #: () -> void
       def build_subroutines
         @in_subroutine = true
@@ -1003,9 +944,9 @@ module Naraku
       # Repetitions
       # ----------------------------------------------------------------------
 
-      # With the optimizations, the mandatory iterations of small contents
-      # that cannot match the empty string are read before the loop, so that a
-      # position where the first one fails takes nothing more.
+      # The mandatory iterations of small contents that cannot match the empty
+      # string are unrolled, so that a position where the first fails takes
+      # nothing more.
       #
       #: (usize i) -> void
       def build_quantifier(i)
@@ -1029,14 +970,10 @@ module Naraku
       def repeat_rest(node, min, max, greedy, unrolled)
         return if unrolled && !max.nil? && max.zero?
 
-        # An iteration that cannot match the empty string cannot end where it
-        # began: the repetition does not check its iterations for emptiness.
         child = node + 1
         checks_empty = @nullable.nullable?(child)
-        # The optional iterations of small contents up to an upper bound are
-        # choices one in another: `x{0,2}` is `(?:x(?:x)?)?`. One optional
-        # iteration is so whether its contents may match the empty string or
-        # not, as it ends the repetition either way.
+        # One optional iteration ends the repetition either way, so its contents
+        # may match the empty string.
         if @optimize && !checks_empty && min.zero? && max.nil?
           uncounted_loop(child, greedy)
         elsif @optimize && min.zero? && !max.nil? && (max == 1 || (!checks_empty && max * subtree_size(child) <= UNROLL_LIMIT))
@@ -1052,8 +989,6 @@ module Naraku
       #: (usize child, u32 min, u32? max, bool greedy, bool checks_empty) -> void
       def counted_repeat(child, min, max, greedy, checks_empty)
         index = @ir.new_repeat(min, max, checks_empty, @tree.sets_groups?(child))
-        # A repetition from 0 without an upper bound that does not check its
-        # iterations has nothing to begin.
         @ir.add_op(@block, IR::RepeatInit.new(index)) if checks_empty || !min.zero? || !max.nil?
         head = @ir.new_block
         @ir.terminate(@block, IR::Goto.new(head))
@@ -1068,9 +1003,6 @@ module Naraku
         @tasks << Build.new(child)
       end
 
-      # A repetition from 0 without an upper bound whose contents cannot match
-      # the empty string.
-      #
       #: (usize child, bool greedy) -> void
       def uncounted_loop(child, greedy)
         head = @ir.new_block
@@ -1097,8 +1029,6 @@ module Naraku
         end
       end
 
-      # Returns the region it was in.
-      #
       #: (IR::region_kind kind, usize entry) -> usize?
       def enter_region(kind, entry)
         parent = @region

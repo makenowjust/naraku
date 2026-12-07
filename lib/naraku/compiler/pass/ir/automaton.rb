@@ -2,24 +2,13 @@
 
 module Naraku
   class Compiler
-    # The NFA of a pattern for the matchings that do not backtrack, made from
-    # the IR, and its reverse NFA.
-    #
-    # A counted repetition is expanded: the iterations under the lower bound
-    # are copies of the contents, and each iteration after them is a choice of
-    # it and the exit, up to the upper bound; without one, the iterations
-    # after the lower bound are a loop over one copy. An optional iteration of
-    # a repetition that checks whether its iterations are empty is entered by
-    # LOOP_ENTER and ended by LOOP_END, which `unfold_loops` removes so that
-    # an empty iteration goes to the exit, as REPEAT_END does.
-    #
-    # A pattern has no NFA if it has a construction that the NFA does not have
-    # (also a repetition whose check of the empty iterations compares the
-    # groups), or if the NFA would be larger than its limit.
+    # The NFA of a pattern for the matchings that do not backtrack, and its
+    # reverse NFA. A counted repetition is expanded into copies of its
+    # contents, and an optional iteration that is checked for being empty is
+    # marked by LOOP_ENTER and LOOP_END, which `unfold_loops` removes.
     class Automaton # :nodoc: # rubocop:disable Metrics/ClassLength
       # @rbs!
-      #   # Those of the NFA, and GOTO, LOOP_ENTER and LOOP_END while the
-      #   # automaton is made.
+      #   # GOTO, LOOP_ENTER and LOOP_END are only while the automaton is made.
       #   type op = :code | :set | :split | :begin_line | :end_line | :begin_string | :end_string | :end_string_loose
       #           | :begin_matching | :word_boundary | :not_word_boundary | :peek | :save | :match | :fail | :goto
       #           | :loop_enter | :loop_end
@@ -27,35 +16,28 @@ module Naraku
       #   %a{fields: op arg next alt}
       #   type state = [op, usize, usize, usize]
       #
-      #   # A character that folds to the `folded_len` codes of a string after
-      #   # the case folding.
       #   %a{fields: folded_len code}
       #   type fold_way = [usize, u32]
       #
       #   %a{fields: states root}
       #   type rooted = [Array[state], usize]
       #
-      #   # The start of a search is a lazy loop over the characters before
-      #   # the start.
       #   %a{fields: states start search_start reverse_states reverse_start alphabet}
       #   type nfa = [Array[Alphabet::nfa_state], u32, u32, Array[Alphabet::nfa_state], u32, Alphabet::classes?]
       #
-      #   # The automata of a shortest match of an absence operator: the search
-      #   # for the nearest end, and the one for where the matches of X that
-      #   # end there begin.
+      #   # `reverse` finds where the matches of X that end at the nearest end
+      #   # begin.
       #   %a{fields: flags search reverse}
       #   type absence = [u32, u32, u32]
       #
       #   %a{fields: absences forward_states backward_states alphabet}
       #   type absences = [Array[absence], Array[Alphabet::nfa_state], Array[Alphabet::nfa_state], Alphabet::classes?]
       #
-      #   # The search reads in the direction of X, with a lazy loop before it.
       #   %a{fields: search reversed}
       #   type absence_automata = [rooted, rooted]
       #
-      #   # The iterations of the counted repetitions around a block, the
-      #   # outermost first. A context is an index of `@contexts`, 0 for no
-      #   # iteration. `depth` is that of the repetitions that check their
+      #   # The iterations of the counted repetitions around a block, 0 for
+      #   # none; `depth` is that of the repetitions that check their
       #   # iterations in it.
       #   %a{fields: parent repeat count depth}
       #   type context = [usize, usize, usize, usize]
@@ -66,12 +48,9 @@ module Naraku
       #   %a{fields: repeat ctx count}
       #   type head_key = [usize, usize, usize]
       #
-      #   # A GOTO to the first state of a block in a context, to be made.
       #   %a{fields: at block ctx}
       #   type pending_block = [usize, usize, usize]
       #
-      #   # A state reached with the least depth of the iterations that began
-      #   # since the last character (nil for none).
       #   %a{fields: state fresh}
       #   type copy_key = [usize, usize?]
       #
@@ -87,8 +66,8 @@ module Naraku
 
       NEWLINE = 0x0A #: u32
 
-      # The most states of an automaton, whatever its limit: their indices,
-      # and those of the two states of the search after them, are of `u32`.
+      # Whatever the limit, the indices of the states and of the two states of
+      # the search after them are of `u32`.
       MAX_STATES = 0x7FFF_FFFF #: usize
 
       class Unsupported < StandardError; end
@@ -120,17 +99,15 @@ module Naraku
         @enc = enc
         @max_states = [max_states, MAX_STATES].min
         @too_large = false
-        # The shortest match whose contents X the automaton is of; `nil` for
-        # the pattern.
+        # The shortest match whose contents are made, `nil` for the pattern.
         @absence = nil
         @backward = false
         @visits = Array.new(ir.blocks.size, 0)
         @visit = 0
       end
 
-      # The reverse NFA has no states if the pattern has `\G` or it would be
-      # larger than the limit; the alphabet is nil if it would have too many
-      # classes.
+      # The reverse NFA has no states if the pattern has `\G` or it would be too
+      # large; the alphabet is nil if it would have too many classes.
       #
       #: () -> nfa?
       def to_a
@@ -155,10 +132,8 @@ module Naraku
       def too_large? = @too_large
 
       # The automata of the contents X of the absence operators, by which the
-      # DFAs find the nearest end of a shortest match. A shortest match has no
-      # automata if X has a construction that the NFA does not have or `\G`,
-      # or if they would be larger than the limit of the NFA with those before
-      # it; the alphabet is nil if none has.
+      # DFAs find the nearest end of a shortest match; the alphabet is nil if
+      # none has them.
       #
       #: () -> absences
       def absences
@@ -195,8 +170,7 @@ module Naraku
       private
 
       # Whether the nearest end of the shortest match `index` depends only on
-      # the position: X reads no groups, nor where the matching began, and
-      # makes no call.
+      # the position.
       #
       #: (usize entry, usize index, Array[Array[usize]] successors) -> bool
       def reusable?(entry, index, successors)
@@ -316,8 +290,7 @@ module Naraku
         end
       end
 
-      # The contents of an absence operator read backward have the operations
-      # read backward, as their automaton reads the string backward.
+      # The automaton of the contents read backward reads the string backward.
       #
       #: (IR::op op) -> bool
       def supported?(op)
@@ -375,8 +348,7 @@ module Naraku
         !absence.nil? && term.is_a?(IR::ShortestMatchEnd) && term.shortest_match == absence
       end
 
-      # The contents of an absence operator read backward are read as their
-      # operations read the string: their characters from the last.
+      # The contents read backward are made from their last characters.
       #
       #: (usize entry) -> rooted
       def forward(entry)
@@ -494,9 +466,7 @@ module Naraku
         end
       end
 
-      # The kind of the state of an assertion of the same name. (A table of
-      # a Hash would need its entries, which a Hash of the subset does not
-      # have.)
+      # A Hash of the subset would not have the entries of all the assertions.
       #
       #: (IR::assertion assertion) -> op
       def assertion_op(assertion)
@@ -524,8 +494,7 @@ module Naraku
         codes
       end
 
-      # The characters whose case foldings, joined, are the codes of a string,
-      # as STR_FOLD reads them. The code 0 is also an invalid character.
+      # The characters whose case foldings, joined, are the codes of a string.
       #
       #: (usize fold_str, usize fold, usize nxt) -> usize
       def emit_fold(fold_str, fold, nxt)
@@ -581,8 +550,6 @@ module Naraku
         end
       end
 
-      # The head of a repetition is entered with no iteration yet.
-      #
       #: (usize block, usize ctx) -> usize
       def goto(block, ctx)
         term = @ir.blocks[block].term
@@ -598,8 +565,8 @@ module Naraku
         rest
       end
 
-      # The head of the repetition of the block `head` after `k` iterations.
-      # Without an upper bound, those after the lower bound are one copy.
+      # Without an upper bound, the iterations after the lower bound are one
+      # copy.
       #
       #: (usize head, usize ctx, usize k) -> usize
       def head_state(head, ctx, k)
@@ -650,10 +617,9 @@ module Naraku
       #: (usize ctx) -> usize
       def depth(ctx) = @contexts[ctx][3]
 
-      # The NFA without LOOP_ENTER and LOOP_END: each state is copied for the
-      # least depth `fresh` of the iterations that began since the last
-      # character (nil for none). LOOP_ENTER sets it, and LOOP_END ends the
-      # repetition if its iteration began since then.
+      # Each state is copied for the least depth `fresh` of the iterations that
+      # began since the last character, and LOOP_END ends the repetition if
+      # its iteration began since then.
       #
       #: (Array[state] states, usize start) -> rooted
       def unfold_loops(states, start)
@@ -674,7 +640,6 @@ module Naraku
             least = fresh && fresh <= arg ? fresh : arg
             @copied[at] = [:goto, 0, copy(nxt, least), 0]
           when :loop_end
-            # The iteration began since then if `fresh` is its depth or less.
             target = fresh.nil? || fresh > arg ? nxt : alt
             @copied[at] = [:goto, 0, copy(target, fresh && fresh < arg ? fresh : nil), 0]
           when :match, :fail then @copied[at] = [op, 0, 0, 0]
@@ -747,8 +712,8 @@ module Naraku
         order << i
       end
 
-      # The state where the matching goes on from the state `i`, past the
-      # GOTOs. Each GOTO is passed once; a way back to a GOTO on it is a loop.
+      # The state after the GOTOs from `i`; a way back to a GOTO on the path is
+      # a loop.
       #
       #: (Array[state] states, Array[usize] targets, Array[usize] path, usize i) -> usize
       def target(states, targets, path, i)

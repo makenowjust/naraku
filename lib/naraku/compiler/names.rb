@@ -35,16 +35,12 @@ module Naraku
       #: (String name, usize name_offset, usize name_length, C::charset_mode_t mode, bool string_escapes) -> char_name
       def char_name(name, name_offset, name_length, mode, string_escapes)
         found = Internal.lookup_char_name(@enc, mode, string_escapes, name)
-        # The number of the codes, and then the codes.
         string = found[:string]
         [found[:kind], string[1, string[0]]]
       rescue C::Error => e
         raise PatternError.new(e.code, name_offset, name_length)
       end
 
-      # An end of a range of a class given by `\N{...}`, which cannot be a named
-      # character sequence.
-      #
       #: (String name, usize name_offset, usize name_length, C::charset_mode_t mode, bool string_escapes) -> u32
       def range_end(name, name_offset, name_length, mode, string_escapes)
         kind, codes = char_name(name, name_offset, name_length, mode, string_escapes)

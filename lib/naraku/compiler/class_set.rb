@@ -2,35 +2,24 @@
 
 module Naraku
   class Compiler
-    # A set of characters and sequences of characters under `(*class_sets)`:
-    # a character class, or a property out of a class.
-    #
+    # A set of characters and sequences of characters under `(*class_sets)`.
     # Under `i`, each item is closed by the case folding before the set
-    # operations, the items defined as ASCII as the others. The sets are then
-    # sets of the case foldings (the keys), and the operations work on the
-    # keys. Without `i`, the key of a character or a sequence is itself.
-    #
-    # A complement of a set that may have a sequence, or the empty string, is
-    # an error of the pattern.
+    # operations, which work on the case foldings (the keys).
     class ClassSet # :nodoc:
       # @rbs!
-      #   # `:ranges` are the codes as written, and `:strings` the keys of the
-      #   # strings.
+      #   # `:ranges` are the codes as written, and `:strings` the keys.
       #   type kind = :ranges | :strings | :union | :intersection | :difference | :symmetric_difference | :complement
 
-      # A node of the expression of a set, in pre-order as `Tree::Node`. A
-      # complement has a child; the other operations have two or more.
+      # In pre-order as `Tree::Node`.
       Node = Struct.new(
         :kind, #: kind
         :subtree_end, #: usize
         :ranges, #: Array[C::range]
         :keys, #: Array[usize]
-        # The span of a complement in the pattern.
         :span_offset, #: usize
         :span_length #: usize
       )
 
-      # A key, with the characters whose key it is.
       Key = Struct.new(
         :codes, #: Array[u32]
         :chars #: Array[u32]
@@ -47,9 +36,8 @@ module Naraku
 
       attr_reader :singles #: Array[C::range]
 
-      # The keys of two codes or more of the sequences the set reads, the
-      # longer first, then the key of the empty string (no codes) if the set
-      # has it.
+      # The keys of the sequences of two codes or more, the longer first, then
+      # the empty key if the set has it.
       attr_reader :sequences #: Array[Array[u32]]
 
       #: (Tree tree, usize i, Names names, CharSets char_sets, CaseFolds folds) -> ClassSet
@@ -70,9 +58,8 @@ module Naraku
 
       private
 
-      # A key of one code is of a character; the others are of the sequences
-      # and the empty string. Under `i`, a sequence whose case folding is that
-      # of a character of the set, as `ss` of `ß`, is in the set too.
+      # Under `i`, a sequence whose case folding is that of a character of the
+      # set, as `ss` of `ß`, is in the set too.
       #
       #: () -> void
       def evaluate
@@ -123,9 +110,8 @@ module Naraku
         end
       end
 
-      # Marks the nodes that have the sequence of the key `k`, and gives the
-      # nodes marked: the items that have it, and the nodes above them, the
-      # only ones that may. `visited` is false for each node before and after.
+      # Gives the nodes marked as having the sequence of the key `k`: the items
+      # and their ancestors. `visited` is all false before and after.
       #
       #: (usize k, Array[bool] members, Array[usize] counts, Array[bool] visited) -> Array[usize]
       def mark_members(k, members, counts, visited)
@@ -211,9 +197,8 @@ module Naraku
         result
       end
 
-      # The union of all the children at once, as one by one each would copy
-      # those before it. The ranges of a child may be those of the encoding,
-      # read in place, so they are not added to.
+      # All the children at once, as one by one would copy those before each.
+      # The ranges of a child may be the encoding's, so they are not added to.
       #
       #: (usize i, Array[Array[C::range]] results) -> Array[C::range]
       def union_of_children(i, results)
@@ -246,10 +231,8 @@ module Naraku
         CodeRanges.union(ranges, added)
       end
 
-      # The parts of a set read from a node of the tree.
       class Reader
         # @rbs!
-        #   # An operation whose children are being added.
         #   %a{fields: expr_end node}
         #   type operation = [usize, usize]
 
@@ -264,8 +247,6 @@ module Naraku
 
         attr_reader :nodes #: Array[Node]
 
-        # The keys of the strings, and of the sequences under the full case
-        # folding.
         attr_reader :keys #: Array[Key]
 
         # None without `i`.
@@ -297,8 +278,6 @@ module Naraku
 
         private
 
-        # The negated items are made complements of the positive ones.
-        #
         #: (usize root) -> void
         def expression(root)
           exprs = @tree.exprs

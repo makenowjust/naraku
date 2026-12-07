@@ -3,23 +3,9 @@
 module Naraku
   class Compiler
     # The prefilter of a program: conditions at the positions from which the
-    # matching may succeed, which a search checks before it tries a position,
-    # made from the paths of the pattern to a match. The conditions are an
-    # anchor, a needle (the bytes in a row at a distance that every path
-    # reads), a set of literals that every match begins with, the first bytes
-    # of the pattern, and the least and the most bytes of a match.
-    #
-    # The operations that read nothing are skipped in the rows: they do not
-    # move the position. The contents of a lookahead are rows from its
-    # position.
-    #
-    # How many positions a needle rules out is a guess, from how rare its
-    # bytes are, as a number of a fixed point, exact but for the logarithms,
-    # which are truncated. The values and their ratios are compared exactly,
-    # so that the Ruby and the C choose the same prefilter.
-    #
-    # The class that reads the paths is `Reader`: a class `Prefilter` would
-    # have the names of C of the prefilter of the engine.
+    # matching may succeed, which a search checks before it tries a position.
+    # The guesses of how rare the bytes are are numbers of a fixed point,
+    # compared exactly, so that the Ruby and the C choose the same prefilter.
     module Prefilter # :nodoc:
       # @rbs!
       #   %a{fields: kind str offset offset2 min_distance max_distance flags head min_len max_to_end}
@@ -35,8 +21,6 @@ module Naraku
       #: (IR ir, C::Encoding enc, FirstBytes first_bytes) -> fields
       def self.of(ir, enc, first_bytes) = Reader.new(ir, enc, first_bytes).fields
 
-      # The prefilter of a program without the optimizations.
-      #
       #: () -> fields
       def self.none = [Internal::PREFILTER_NONE, 0, 0, 0, 0, 0, 0, 0, 0, Internal::PREFILTER_NO_BOUND]
 
@@ -112,9 +96,8 @@ module Naraku
           end
         end
 
-        # The bytes are known for a set of one character, or a set of
-        # characters of one byte. The code 0 is out of them, as an invalid byte
-        # sequence is read as it.
+        # A set with the code 0 gives nothing, as an invalid byte sequence is
+        # read as it.
         #
         #: (usize set) -> Array[byte_set]
         def of_set(set)
@@ -162,9 +145,6 @@ module Naraku
           [bytes.bytesize, max].min.times { sets << (1 << bytes.getbyte(it)) }
         end
 
-        # The bytes are known while the characters that fold to each code are
-        # of the same length, and none folds to more than one code.
-        #
         #: (Array[byte_set] sets, usize fold_str, usize fold, usize max) -> bool
         def append_fold(sets, fold_str, fold, max) # rubocop:disable Naming/PredicateMethod
           first = sets.size
@@ -196,7 +176,6 @@ module Naraku
         end
       end
 
-      # The rows of the bytes that every path reads.
       class Rows
         # `min` and `max` are the bytes from the position to the row.
         Row = Data.define(
@@ -205,8 +184,6 @@ module Naraku
           :max #: usize?
         )
 
-        # A scan that waits for the end of a positive lookahead in its
-        # operations.
         Frame = Data.define(
           :resume, #: usize
           :stop, #: usize
@@ -215,10 +192,8 @@ module Naraku
           :row_pos #: Lengths::length
         )
 
-        # The most sets of a row: a longer needle rules out few more positions.
         # A row ends there, and so does its scan, so that the rows from the
-        # blocks of a chain take time and space in the number of the blocks,
-        # not in its square.
+        # blocks of a chain do not take time in the square of their number.
         MAX_ROW_LEN = 128 #: usize
 
         # @rbs @ir: IR
@@ -245,16 +220,14 @@ module Naraku
           @row = []
           @row_pos = [0, 0]
           @full = false
-          # The arrays of the rows that `of` gave before, emptied, so that the
-          # scans of all the blocks take the space of the rows of one.
+          # Reused so that the scans of all the blocks take the space of one.
           @spare = []
           @frames = []
           @scanned = Array.new(ir.blocks.size, 0)
           @scans = 0
         end
 
-        # The rows from the beginning of the block. They are valid until the
-        # next call, which reuses their arrays.
+        # The rows are valid until the next call, which reuses their arrays.
         #
         #: (usize block) -> Array[Row]
         def of(block)
@@ -297,10 +270,8 @@ module Naraku
           @spare.pop
         end
 
-        # Whether the rows from the block at `pos` are its own. Its own rows are
-        # read too, so a scan from a block before it ends there, as the scans
-        # of the blocks of a chain would take time in the square of their
-        # number.
+        # Its own rows are read too, so a scan from a block before it ends
+        # there.
         #
         #: (usize block, Lengths::length pos) -> bool
         def own_rows?(block, pos)
@@ -315,11 +286,6 @@ module Naraku
           !max.nil? && max == pos_max
         end
 
-        # Returns the position after the operations, or nil if they leave it
-        # unknown. The contents of a positive lookahead are a row of their own
-        # from its position: the scan around it waits for it on a stack. A
-        # lookbehind is skipped.
-        #
         #: (Array[IR::op] ops, Lengths::length pos) -> Lengths::length?
         def scan(ops, pos)
           frames = @frames
@@ -410,14 +376,12 @@ module Naraku
 
       class Literals
         # @rbs!
-        #   # A place where the literals go on, and the bytes read before it.
         #   %a{fields: block index prefix}
         #   type literal_place = [usize, usize, Array[u8]]
 
         MAX_LITERALS = 64 #: usize
         MAX_LITERAL_LEN = 16 #: usize
 
-        # The most places on the paths where the literals are looked for.
         MAX_LITERAL_STATES = 4096 #: usize
 
         # @rbs @ir: IR
@@ -435,15 +399,9 @@ module Naraku
           @spelled = []
         end
 
-        # The literals that every match begins with: the known bytes that each
-        # path reads first, but those that another one begins; nil if a path
-        # may read no known byte first. While the paths would be more than
-        # `MAX_LITERALS`, each ends where it would branch.
-        #
-        # A place is reached again only at the beginning of a block where the
-        # paths join, as a path that branches goes on with other bytes in each
-        # branch. So only those places are kept to be skipped when they are
-        # reached again.
+        # The literals that every match begins with; nil if a path may read no
+        # known byte first. Only the beginnings of the blocks where the paths
+        # join are reached again, so only those places are remembered.
         #
         #: () -> Array[Array[u8]]?
         def find
@@ -460,7 +418,6 @@ module Naraku
             count += 1
             seen << place if at_join
             paths(block, i, prefix, MAX_LITERALS - @literals.size - @stack.size)
-            # A path that may read no known byte first has an empty literal.
             return nil if !@literals.empty? && @literals.last.empty?
           end
           kept = [] #: Array[Array[u8]]
@@ -558,9 +515,7 @@ module Naraku
           end
         end
 
-        # The bytes `prefix` with each byte of each set of `sets` in turn, while
-        # they are at most `budget` and `MAX_LITERAL_LEN` bytes, into
-        # `@spelled`, and whether they are with all the sets.
+        # False if not all the sets are spelled within the limits.
         #
         #: (Array[u8] prefix, Array[byte_set] sets, usize budget) -> bool
         def spell(prefix, sets, budget)
@@ -604,10 +559,9 @@ module Naraku
         end
       end
 
-      # The paths of the IR, read for the conditions of the prefilter.
+      # Not `Prefilter`, whose names in C would be those of the engine.
       class Reader
         # @rbs!
-        #   # The sets of a literal are each of one byte.
         #   type needle_kind = :literal | :sets
         #
         #   %a{fields: kind str offset offset2 min_distance max_distance}
@@ -621,7 +575,6 @@ module Naraku
         #   %a{fields: block line}
         #   type entered = [usize, bool]
 
-        # `min` and `max` are the bytes from the position to the needle.
         Needle = Data.define(
           :kind, #: needle_kind
           :sets, #: Array[byte_set]
@@ -629,27 +582,24 @@ module Naraku
           :max #: usize?
         )
 
-        # The most sets of the bytes of a needle of sets (those at its
-        # beginning are a condition too).
         MAX_SETS = 32 #: usize
 
         FRACTION_BITS = 30 #: usize
         ONE = 1 << FRACTION_BITS #: u64
 
-        # The least value of a needle at no bounded distance: a search finds
-        # it only to know that it is still there after a position.
+        # A search finds a needle at no bounded distance only to know that it
+        # is still after a position.
         MIN_UNBOUNDED_VALUE = 8 * ONE #: u64
 
-        # The least value of a needle of sets: a search for sets of many bytes
-        # each is slower than one for the first bytes alone.
+        # A search for sets of many bytes each is slower than one for the
+        # first bytes alone.
         MIN_SETS_VALUE = 4 * ONE #: u64
 
-        # The bytes from the most common in the strings to the less common:
-        # the space and the letters of English text by their frequency.
+        # The space and the letters of English text by their frequency.
         COMMON = ' etaoinshrdlcumwfgypbvkjxqz' #: String
 
-        # The most bytes of the table of the first bytes that a search finds by
-        # `memchr` or by SIMD instead of the table.
+        # A search finds up to these first bytes by `memchr` or SIMD instead of
+        # the table.
         MAX_SEARCHED_BYTES = 3 #: usize
 
         # @rbs @ir: IR
@@ -670,7 +620,6 @@ module Naraku
           @lengths = Lengths.new(ir, enc)
           @byte_sets = ByteSets.new(ir, enc, @lengths)
           @rows = Rows.new(ir, @lengths, @byte_sets)
-          # Made when they are first read.
           @predecessors = []
           @best = nil
           @best_value = 0
@@ -785,14 +734,9 @@ module Naraku
         end
 
         # How every path begins with `.*`: `:once` if each `.` reads newlines
-        # and has nothing before it, `:next_line` if not.
-        #
-        # If the matching fails from a position, `.*` there reads up to the
-        # next newline in every way that it does from a position after it, so
-        # the matching fails from those too. The captures around it begin at
-        # the position, and must not be referred to. Before `.*` that reads
-        # newlines, `^` lets the matching succeed from a later beginning of a
-        # line.
+        # and has nothing before it, `:next_line` if not. If the matching fails
+        # from a position, it fails from those up to the next newline, unless a
+        # capture around `.*` is referred to.
         #
         #: () -> dot_star
         def dot_star
@@ -918,9 +862,8 @@ module Naraku
           end
         end
 
-        # A needle of a set of one byte at the position is not one, as the
-        # table of the first bytes is the same. The sets are copied, as the
-        # arrays of the rows are made again.
+        # A set of one byte at the position is the table of the first bytes.
+        # The sets are copied, as the rows reuse their arrays.
         #
         #: (needle_kind kind, Array[byte_set] sets, usize first, usize size, usize min, usize? max) -> void
         def consider(kind, sets, first, size, min, max)
@@ -946,9 +889,6 @@ module Naraku
         #: (usize min, usize? max) -> bool
         def zero_distance?(min, max) = min.zero? && !max.nil? && max.zero?
 
-        # Its value divided by the number of the distances from the position to
-        # it, compared exactly; then nearer to the position, then of more sets.
-        #
         #: (u64 value, usize size, usize min, usize? max, Needle best, u64 best_value) -> bool
         def better?(value, size, min, max, best, best_value)
           order = compare_ratios(value, spread(min, max), best_value, spread(best.min, best.max))
@@ -958,14 +898,10 @@ module Naraku
           size > best.sets.size
         end
 
-        # 20 if they are not bounded, a guess.
-        #
         #: (usize min, usize? max) -> u64
         def spread(min, max) = max.nil? ? 20 : max - min + 1
 
-        # Compares `a / b` with `c / d` exactly, by the integer parts first,
-        # then the inverses of the fractions left in the other order, whose
-        # denominators are less.
+        # Compares `a / b` with `c / d` exactly, by continued fractions.
         #
         #: (u64 a, u64 b, u64 c, u64 d) -> i32
         def compare_ratios(a, b, c, d)
@@ -990,8 +926,7 @@ module Naraku
         #: (byte_set set) -> bool
         def single?(set) = set.to_s(2).count('1') == 1
 
-        # How rare the bytes of a needle are, in bits: twice for a literal,
-        # which a search finds faster.
+        # Twice for a literal, which a search finds faster.
         #
         #: (needle_kind kind, Array[byte_set] sets, usize first, usize size) -> u64
         def value_of(kind, sets, first, size)
@@ -1011,9 +946,7 @@ module Naraku
           count < 64 ? (6 * ONE) - log2(count) : 0
         end
 
-        # The binary logarithm of `n`, truncated: the bits of its fraction one
-        # by one, a bit 1 where the square of `x` (from 1 to below 2) is 2 or
-        # more.
+        # The binary logarithm of `n`, truncated.
         #
         #: (usize n) -> u64
         def log2(n)
@@ -1031,9 +964,6 @@ module Naraku
           result
         end
 
-        # A search for a literal looks for its rarest byte and the next rarest
-        # together.
-        #
         #: (Needle? needle) -> needle_fields
         def needle_fields(needle)
           return [Internal::PREFILTER_NONE, 0, 0, 0, 0, 0] if needle.nil?
@@ -1051,8 +981,6 @@ module Naraku
           [Internal::PREFILTER_LITERAL, @ir.str(bytes.pack('C*')), offsets[0], offset2, min_distance, max_distance]
         end
 
-        # 32 bytes each, the bit `b % 8` of the byte `b / 8` for the byte `b`.
-        #
         #: (Array[byte_set] sets) -> String
         def pack_sets(sets)
           bytes = [] #: Array[u8]
@@ -1073,14 +1001,9 @@ module Naraku
         # The literals at the beginning
         # --------------------------------------------------------------------
 
-        # The literals that every match begins with, if they rule out more
-        # positions than the needle `best`; nil if `best` is where the matching
-        # begins, or at no bounded distance, as a search finds it first. Nil
-        # too for literals of one byte each when the table of the first bytes
-        # has few bytes, as a search finds them by the bytes faster than Teddy.
-        #
-        # The value of a set of literals is a guess: that of its weakest
-        # literal, less 2 bits for each bit of the number of the literals.
+        # Nil if `best` is at the position or at no bounded distance, as a
+        # search finds it first, and for literals of one byte each when the
+        # first bytes are few, which a search finds faster than Teddy.
         #
         #: (Needle? best) -> Array[Array[u8]]?
         def literals_of(best)
@@ -1124,8 +1047,6 @@ module Naraku
           count <= MAX_SEARCHED_BYTES
         end
 
-        # Each a byte of its length and its bytes.
-        #
         #: (Array[Array[u8]] literals) -> String
         def pack_literals(literals)
           bytes = [] #: Array[u8]
@@ -1140,10 +1061,6 @@ module Naraku
         # The loop before the needle
         # --------------------------------------------------------------------
 
-        # Whether every path begins with a loop of characters of one byte, each
-        # in the set of the first bytes of the pattern, right before the needle
-        # at no bounded distance.
-        #
         #: (Needle? needle) -> bool
         def loop_before_needle?(needle)
           return false if needle.nil? || !needle.max.nil?
@@ -1152,10 +1069,6 @@ module Naraku
           after.nil? ? false : reads_first?(after, needle.sets)
         end
 
-        # The block after the loop that every path begins with, if the
-        # operations before it, those of its head, and those of its body read
-        # characters of one byte of `bytes`.
-        #
         #: (byte_set bytes) -> usize?
         def loop_exit(bytes)
           block = 0 #: usize
@@ -1240,8 +1153,6 @@ module Naraku
         # The first bytes
         # --------------------------------------------------------------------
 
-        # Nil if it has all the bytes.
-        #
         #: () -> String?
         def head_table
           first = @first_bytes[0]
@@ -1261,9 +1172,8 @@ module Naraku
           only.size == 1 ? Needle.new(:literal, [1 << only[0]], 0, 0) : nil
         end
 
-        # How common a byte is in the strings (a guess). In UTF-8, a byte that
-        # begins a character is in all the characters of a script, as common as
-        # a lowercase letter, and the bytes after it are spread over 64.
+        # In UTF-8, a byte that begins a character is as common as a lowercase
+        # letter, and the bytes after it are spread over 64.
         #
         #: (u8 byte) -> u8
         def rank(byte)

@@ -2,23 +2,15 @@
 
 module Naraku
   class Compiler
-    # The stages of the compiler, from the tree of a pattern to its program
-    # lowered for an encoding. It is translated to C so that the order of the
-    # stages and of the passes is written once.
-    #
-    # `build` and `lower` are stages of Kikyo (`%a{stage}`): in C, each runs
-    # in an arena of its own, freed after its result is copied out, so the
-    # tree, the IR and the tables of the passes do not outlive their stage.
+    # The stages of the compiler, translated to C so that the order of the
+    # stages and of the passes is written once. In C, each stage of Kikyo
+    # (`%a{stage}`) runs in an arena of its own, freed after its result is
+    # copied out.
     module Pipeline # :nodoc:
-      # The settings of a compilation.
       Settings = Struct.new(
-        # Without the optimizations, each choice is pushed, and the heads of
-        # the loops are before their bodies.
         :optimize, #: bool
         # In bytes.
         :max_nfa_size, #: usize
-        # The most keys of the memo locations for each position of a program
-        # memoized so that `linear_time?` is true.
         :max_linear_memo_keys_per_char, #: u64
         :no_backtrack, #: bool
         :must_be_memoizable, #: bool
@@ -26,13 +18,11 @@ module Naraku
         :pattern_length #: usize
       )
 
-      # The parts of which the program is made, and nothing else of the stage.
+      # Nothing else of the stage.
       Lowered = Struct.new(
         :insns, #: Array[Lowering::insn]
-        # The units of 8 bytes of the instructions.
+        # In units of 8 bytes.
         :num_units, #: usize
-        # The tables of the IR, with the strings and the sets that the
-        # lowering, the prefilter and the automata add to them.
         :strs, #: Array[String]
         :fold_strs, #: Array[Array[u32]]
         :folds, #: Array[IR::fold]
@@ -45,27 +35,23 @@ module Naraku
         :num_shortest_matches, #: usize
         :num_captures, #: u32
         :memo, #: Lowering::memoization
-        # Whether a memo location is in a lookbehind, where the matching may
-        # reach it before the position where it began.
+        # Whether a memo location is in a lookbehind, which reads before the
+        # position where the matching began.
         :memo_backward, #: bool
         :prefilter, #: Prefilter::fields
         :nfa, #: Automaton::nfa?
-        # Whether the program has no NFA because it would be larger than its
-        # limit.
         :nfa_too_large, #: bool
         :absences #: Automaton::absences?
       )
 
-      # The most units of the instructions of a program, and of each part of
-      # it that its instructions refer to by their indices, which are in 24
-      # bits. A program has fewer memo locations, whose largest index is
+      # The most units of the instructions, and of each part they refer to by
+      # indices of 24 bits. The memo locations are fewer, up to
       # `Lowering::NO_MEMO`.
       MAX_PARTS = 1 << 24 #: usize
 
       module_function
 
-      # In C, the tree is in the arena of the compiler, which `build` frees,
-      # and the result is in the arena of the compiler after it.
+      # In C, `build` frees the tree, and the result is in the arena after it.
       #
       #: (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures, Settings settings) -> Lowered
       def compile(tree, enc, encoding_cache, num_captures, settings)
@@ -76,8 +62,8 @@ module Naraku
         lowered
       end
 
-      # The build raises the error of the recursion at the same position that
-      # its pass finds, after its check of `\K` in the lookarounds.
+      # The error of the recursion at the same position is raised after the
+      # check of `\K` in the lookarounds.
       #
       #: %a{stage} (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures, bool optimize) -> IR
       def build(tree, enc, encoding_cache, num_captures, optimize)

@@ -4,7 +4,6 @@ module Naraku
   class Compiler
     # Sets of codes as sorted arrays of ranges that neither overlap nor touch.
     module CodeRanges # :nodoc:
-      # The largest code of any encoding.
       MAX_CODE = 0xFFFF_FFFF #: u32
 
       # @rbs skip
@@ -14,7 +13,6 @@ module Naraku
 
       module_function
 
-      # Sorts and merges any ranges.
       #: (Array[C::range] ranges) -> Array[C::range]
       def normalize(ranges)
         merged = [] #: Array[C::range]

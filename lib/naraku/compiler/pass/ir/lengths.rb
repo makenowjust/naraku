@@ -2,23 +2,17 @@
 
 module Naraku
   class Compiler
-    # The lengths of the paths of a pattern, in bytes read forward from where
-    # the matching is tried; whether every match ends at the end of the
-    # string; and the blocks that every path to a match goes through.
-    #
-    # The contents of the lookarounds read nothing. The least of a block may
-    # be fewer bytes than any matching reads, as a repetition may be left
-    # before its least number of iterations; the most is none if a path to it
-    # goes through a loop.
+    # The lengths of the paths of a pattern in bytes, whether every match ends
+    # at the end of the string, and the blocks that every path to a match goes
+    # through. The contents of the lookarounds read nothing, and the least of a
+    # block may be fewer bytes than any matching reads.
     class Lengths # :nodoc:
       # @rbs!
-      #   # The most is `nil` for no bound.
       #   %a{fields: min max}
       #   type length = [usize, usize?]
       #
-      #   # The least is `nil` if the matching does not reach the block, and
-      #   # the most `nil` for no bound (or if the block does not reach a
-      #   # match).
+      #   # The least is `nil` if the block is not reached, and the most if it
+      #   # is unbounded or does not reach a match.
       #   %a{fields: min max}
       #   type block_distance = [usize?, usize?]
       #
@@ -30,9 +24,7 @@ module Naraku
       #   %a{fields: fold_str fold}
       #   type folded_str = [usize, usize]
       #
-      #   # A character whose case folding is the `len` codes from a code of a
-      #   # string after the case folding, and its bytes (none where the
-      #   # encoding has no character of the code).
+      #   # `bytes` is empty where the encoding has no character of the code.
       #   %a{fields: len bytes}
       #   type fold_option = [usize, String]
       #
@@ -45,8 +37,7 @@ module Naraku
       #   %a{fields: node next}
       #   type frame = [usize, usize]
 
-      # The ends are ranked from the weakest: 0 for none, 1 for that of `\Z`,
-      # and 2 for that of `\z`.
+      # The ends from the weakest: 0 for none, 1 for `\Z`, and 2 for `\z`.
       STRONGEST = 2 #: u8
 
       attr_reader :min #: usize
@@ -190,9 +181,8 @@ module Naraku
         ways
       end
 
-      # The edges of the matching that stays in the pattern. The subroutines,
-      # the contents of the negative lookarounds and the shortest matches of
-      # the absence operators are left out.
+      # Without the subroutines, the contents of the negative lookarounds and
+      # the shortest matches of the absence operators.
       #
       #: (IR::term? term) -> Array[edge]
       def successors(term)
@@ -327,8 +317,6 @@ module Naraku
         reaches
       end
 
-      # Dijkstra's algorithm, by a binary heap.
-      #
       #: () -> Array[usize?]
       def shortest
         dist = Array.new(@ir.blocks.size, nil) #: Array[usize?]
@@ -410,8 +398,6 @@ module Naraku
         dist
       end
 
-      # Kahn's algorithm, without the blocks that a loop reaches.
-      #
       #: () -> Array[usize]
       def topological_order
         ins = Array.new(@ir.blocks.size, 0) #: Array[usize]
@@ -471,7 +457,7 @@ module Naraku
         end
       end
 
-      # The greatest fixed point, by a work list.
+      # The greatest fixed point.
       #
       #: () -> u8
       def end_rank
@@ -528,8 +514,8 @@ module Naraku
         end
       end
 
-      # The blocks that dominate a node after the matches, from the beginning,
-      # by the iterations of Cooper, Harvey and Kennedy.
+      # The blocks that dominate a sink after the matches, by Cooper, Harvey
+      # and Kennedy.
       #
       #: () -> Array[usize]
       def dominators

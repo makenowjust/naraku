@@ -2,21 +2,12 @@
 
 module Naraku
   class Compiler
-    # The bytes from which the matching from each block may succeed, and
-    # whether it may at the end of the string: a backward analysis of the flow
-    # of the blocks, to the least fixed point. The sets may be larger than the
-    # true ones, but from a byte out of the set of a block, the matching from
-    # it fails.
-    #
-    # The matching from a block in an atomic group or a lookaround succeeds
-    # where it reaches its end, as the atomic group takes the first way its
-    # contents reach the end whatever the matching after it does.
-    #
-    # The sets are not those of the position in the contents of a lookbehind,
-    # nor in a subroutine read backward, where the matching moves backward.
+    # The bytes, and the end of the string, from which the matching from each
+    # block may succeed: from a byte out of the set, it fails. In an atomic
+    # group or a lookaround, reaching its end is a success. The sets of the
+    # blocks read backward are not those of their positions.
     class FirstBytes # :nodoc:
       # @rbs!
-      #   # The bit 256 is the end of the string.
       #   %a{bits: 257}
       #   type byte_set = Integer
       #
@@ -89,8 +80,6 @@ module Naraku
 
       private
 
-      # The blocks in turn from the last, as most go to the blocks after them.
-      #
       #: () -> void
       def solve
         loop do
@@ -167,9 +156,6 @@ module Naraku
         ANYTHING
       end
 
-      # The bytes (and the end) whose entries of a table of PEEK have the bit
-      # 0.
-      #
       #: (String table) -> byte_set
       def table_bits(table)
         bits = 0 #: byte_set
@@ -177,9 +163,6 @@ module Naraku
         bits
       end
 
-      # The first bytes of the characters whose case foldings are a prefix of
-      # the string after the case folding `fold_str`.
-      #
       #: (usize fold_str, usize fold) -> byte_set
       def fold_first_bytes(fold_str, fold)
         codes = @ir.fold_strs[fold_str]
@@ -193,8 +176,7 @@ module Naraku
         first_bytes(CodeRanges.normalize(ranges))
       end
 
-      # An invalid byte sequence is read as the code 0. Nothing is known of the
-      # bytes of the encodings incompatible with ASCII.
+      # An invalid byte sequence is read as the code 0.
       #
       #: (Array[C::range] ranges) -> byte_set
       def first_bytes(ranges)
@@ -221,9 +203,6 @@ module Naraku
         bits
       end
 
-      # The first bytes in UTF-8 of the codes from `first` to `last` whose
-      # sequences are of the length of those from `lo` to `hi`.
-      #
       #: (u32 first, u32 last, u32 lo, u32 hi, u32 lead, u32 shift) -> byte_set
       def lead_bytes(first, last, lo, hi, lead, shift)
         a = [first, lo].max
@@ -231,8 +210,7 @@ module Naraku
         a > b ? 0 : byte_range(lead | (a >> shift), lead | (b >> shift))
       end
 
-      # In an encoding compatible with ASCII, a byte of ASCII is its
-      # character; any other character begins with a byte out of it.
+      # Any character out of ASCII begins with a byte out of it.
       #
       #: (Array[C::range] ranges) -> byte_set
       def ascii_first_bytes(ranges)

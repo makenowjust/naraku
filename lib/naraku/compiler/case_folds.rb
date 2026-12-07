@@ -31,24 +31,19 @@ module Naraku
       #: (C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[u32]
       def simple_classes(case_fold, mode) = fold_classes(case_fold.merge(kind: C::CASE_FOLD_SIMPLE), mode)
 
-      # The codes whose case folding is two codes or more, in the order of the
-      # codes.
+      # The codes whose case folding is two codes or more, in their order.
       #
       #: (C::case_fold_t case_fold, C::charset_mode_t mode) -> Hash[u32, Array[u32]]
       def multi_folds(case_fold, mode)
         @multi_folds[[case_fold, mode]] ||= multi_folds_of(case_fold, mode).freeze
       end
 
-      # Whether `code` is in the case folding of a code that does not fold to
-      # itself.
-      #
       #: (u32 code, C::case_fold_t case_fold, C::charset_mode_t mode) -> bool
       def folded_from_others?(code, case_fold, mode)
         C.encoding_folded_from_others_cached(@enc, mode, case_fold, @encoding_cache, code)
       end
 
-      # The classes of the codes by their case foldings, each of two codes or
-      # more.
+      # Each of two codes or more.
       #
       #: (C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[Array[u32]]
       def classes(case_fold, mode)
@@ -67,10 +62,9 @@ module Naraku
 
       private
 
-      # The classes of case folding one after another, each the folded
-      # sequence and the codes that fold to it (without `folded[0]` when
-      # `folded` is one code), each its length and then its codes. They are
-      # those of the cache, not copied.
+      # Each class is the folded sequence and the codes that fold to it (without
+      # `folded[0]` when it is one code), each its length and then its codes.
+      # They are the cache's, not copied.
       #
       #: (C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[u32]
       def fold_classes(case_fold, mode) = C.encoding_fold_classes_cached(@enc, mode, case_fold, @encoding_cache)

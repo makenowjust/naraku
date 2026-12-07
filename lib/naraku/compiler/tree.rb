@@ -2,40 +2,24 @@
 
 module Naraku
   class Compiler
-    # The tree of the parser, flattened: its nodes in pre-order, walked by
-    # their indices. The children of a node follow it, each after the
-    # descendants of the one before, up to `subtree_end`.
-    #
-    # The expressions of the character classes are flattened too, in an
-    # array of their own (`exprs`), each in pre-order. A character type, a
-    # property and a name of a character out of a class have an item of
-    # their own there.
-    #
-    # `Tree.of` flattens the tree of the parser of Ruby, and `ink_tree_of`
-    # in C that of C, into the same nodes.
+    # The tree of the parser, flattened: its nodes in pre-order, each followed
+    # by its descendants up to `subtree_end`. The expressions of the character
+    # classes, and the items of the sets out of a class, are in `exprs`.
     class Tree # :nodoc:
       Node = Struct.new(
         :type, #: C::node_type_t
-        # The index after the last of its descendants.
         :subtree_end, #: usize
         :buf, #: String
         :lower_bound, #: u32
-        # The number of a capture, or of the group that a call reads (0 for
-        # the whole pattern).
+        # The group of a capture or a call (0 for the whole pattern).
         :capture_num, #: u32
-        # The groups that a back reference or a condition reads.
         :capture_nums, #: Array[u32]
-        # Whether the set of a character class has the empty string.
         :has_empty_string, #: bool
-        # Whether a back reference or a condition reads the groups at a depth
-        # of the calls (with a level).
+        # Whether a back reference or a condition has a level.
         :has_depth, #: bool
         :upper_bound, #: u32?
-        # The type of an assertion (`C::ASSERTION_TYPE_BEGIN_OF_LINE` for the
-        # other nodes).
         :assertion_type, #: C::assertion_type_t
-        # The index of the expression of a character class, a character type,
-        # a property or a name of a character (in `exprs`).
+        # The index in `exprs`.
         :expr, #: usize
         :ignore_case, #: bool
         :case_fold, #: C::case_fold_t
@@ -44,26 +28,20 @@ module Naraku
         :class_sets, #: bool
         :allows_newline, #: bool
         :quantifier_type, #: C::quantifier_type_t
-        # Whether `\b` and `\B` (and a character type) read the word
-        # characters of ASCII only (under `a`).
         :is_ascii_only, #: bool
         :depth, #: i32
         :span_offset, #: usize
         :span_length #: usize
       )
 
-      # An expression of a character class (`nk_class_expr_t`), or the item of
-      # a character type or a property out of a class.
       ClassExpr = Struct.new(
         :type, #: C::class_expr_type_t
-        # The index after the last of its descendants.
         :subtree_end, #: usize
         :code, #: u32
         :is_positive, #: bool
         :is_ascii_only, #: bool
         :char_type, #: C::char_type_t
         :posix_class, #: C::posix_char_class_t
-        # The name of a property or of a character, as it is written.
         :name, #: String
         :name_offset, #: usize
         :name_length, #: usize
@@ -75,8 +53,8 @@ module Naraku
 
       attr_reader :exprs #: Array[ClassExpr]
 
-      # The index of the node of each group by its number: the root for 0,
-      # and `nodes.size` for a number of no capture.
+      # The node of each group by its number: the root for 0, and `nodes.size`
+      # for a number of no capture.
       attr_reader :groups #: Array[usize]
 
       #: (Array[Node] nodes, Array[ClassExpr] exprs) -> void
@@ -179,9 +157,6 @@ module Naraku
                  member(node, :ascii_only?) || false, member(node, :depth) || 0, node.span_offset, node.span_length)
       end
 
-      # Adds the expression `root` to `exprs` in pre-order, and returns its
-      # index.
-      #
       # @rbs skip
       def self.add_exprs(root, exprs)
         start = exprs.size

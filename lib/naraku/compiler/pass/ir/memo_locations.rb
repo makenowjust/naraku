@@ -2,58 +2,18 @@
 
 module Naraku
   class Compiler
-    # The memo locations of the IR, with their dependencies: what the keys of
-    # a location, besides the location and the position, or their records,
-    # depend on. The matching from a location depends on nothing else, so
-    # that a matching that reaches a key again fails there, as it did the
-    # first time.
+    # The memo locations of the IR and what their keys depend on besides the
+    # location and the position, so that the matching from a key depends on
+    # nothing else and fails again where it failed before.
     #
-    # A location is at the beginning of a block that the matching may reach
-    # in more than one way (a merge). Any other block has one way in, and
-    # every loop passes through its head, so a matching that does not go on
-    # from a key it reached before takes a time bounded by the keys of the
-    # positions times the blocks. A merge from which the matching cannot fail
-    # is not a location.
-    #
-    # The exit of a counted repetition is a merge only if the end of an
-    # iteration goes to it, or if the head goes to it with more than one
-    # number of the iterations. The head is a location only between the lower
-    # and the upper bound.
-    #
-    # A block that the matching may reach with the same key from two keys of
-    # the location before it is not a location either (after a read, no
-    # iteration around it began at the position; the reads of `\X` from two
-    # positions may end at the same one): it is reached at most as many times
-    # as that location has keys.
-    #
-    # The keys depend on the repetitions whose ends the matching from the
-    # location reaches: the number of the iterations, and whether the current
-    # iteration began at the position. At a location whose records are only
-    # failures, the dependency on the number of one repetition with an upper
-    # bound is on the iterations left (`REMAINING`): from the lower bound on,
-    # the matching fails with fewer iterations left if it fails with more, so
-    # these numbers are one key whose record is the most iterations left.
-    #
-    # The keys also depend on the values of the groups that the back
-    # references after the location read, on whether the groups that the
-    # conditions test are set (`GROUP_SET`), and on the groups that the checks
-    # of the empty iterations may compare. A group set only forward at the
-    # depth 0 compares equal only where it is empty at the position, so the
-    # keys depend only on that (`GROUP_EMPTY`). The keys of a group entered at
-    # the depth of the location, which a call may have set deeper, also
-    # depend on where it was entered (`GROUP_ENTERED`).
-    #
-    # In an atomic group or a lookaround, the matching from a location may go
-    # to its end, and the record tells which; the records also depend on the
-    # atomic groups around the location.
-    #
-    # No location is memoized in the shortest match of an absence operator,
-    # whose registers are not in the trail; the keys of the head of the loop
-    # of its ranges depend on the nearest end (`NEAREST_END`). A location is
-    # not memoized in a subroutine out of the lookarounds in it, as the
-    # matching from it returns to a caller that the keys do not tell; nor in a
-    # pattern that reads the groups at a depth of the calls; nor if its keys
-    # depend on the values of more than `MAX_GROUPS_OF_LOCATION` groups.
+    # A location is at a block that the matching may reach in more than one
+    # way and from which it may fail; every loop passes through one, so the
+    # time is bounded by the keys times the blocks. The keys depend on the
+    # repetitions around it (the iterations, or the iterations left where the
+    # records are only failures), on the groups that the back references, the
+    # conditions and the checks of the empty iterations after it read, and on
+    # the atomic groups and the lookaround around it. A location from which the
+    # matching may return to a caller, or with too many keys, is not memoized.
     class MemoLocations # :nodoc:
       # @rbs!
       #   %a{fields: kind index radix}
@@ -63,8 +23,6 @@ module Naraku
       #   %a{fields: deps look captures}
       #   type location = [Array[dep], usize?, bool]
       #
-      #   # The dependency on the number of the iterations that saves the most
-      #   # keys as one on the iterations left.
       #   %a{fields: index kept keys}
       #   type count_left = [usize, u64, u64]
       #
@@ -84,24 +42,19 @@ module Naraku
       GROUP_ENTERED = 8 #: u32
       NEAREST_END = 9 #: u32
 
-      # The most keys of a location for each position: a location with more is
-      # not memoized.
+      # A location with more keys for each position is not memoized.
       MAX_KEYS_OF_LOCATION = 0x10_0000 #: u64
 
-      # The most groups that the keys of a location depend on by their values,
-      # with one more for each where a group was entered, and for the nearest
-      # end of a shortest match.
+      # Counting one more for each group entered and for the nearest end.
       MAX_GROUPS_OF_LOCATION = 16 #: usize
 
-      # The most dependencies on the bits of the groups (`GROUP_EMPTY` and
-      # `GROUP_SET`) of a location with no more than `MAX_KEYS_OF_LOCATION`
-      # keys: each makes the keys twice as many.
+      # Each dependency on a bit of a group doubles the keys.
       MAX_GROUP_BITS_OF_LOCATION = 20 #: usize
 
       WORD_BITS = 64 #: usize
 
-      # The most groups of the sets of the groups after each block: one more
-      # than the most of a location, which tells that there are too many.
+      # One more than the most of a location, which tells that there are too
+      # many.
       MAX_VALUE_GROUPS = MAX_GROUPS_OF_LOCATION + 1 #: usize
       MAX_BIT_GROUPS = MAX_GROUP_BITS_OF_LOCATION + 1 + MAX_GROUPS_OF_LOCATION #: usize
 
@@ -111,13 +64,11 @@ module Naraku
       # @rbs @range_heads: Array[usize?]
       # @rbs @successors: Array[Array[usize]]
 
-      # The blocks at whose beginnings the memo locations are, memoized or
-      # not, as the keys of a hash.
+      # The blocks of the memo locations, memoized or not.
       attr_reader :places #: Hash[usize, bool]
 
-      # The bits that a location takes in the memo table for each position and
-      # each value of its groups. The product stops once it is above
-      # `MAX_KEYS_OF_LOCATION`, so it is then not exact.
+      # The bits of a location in the memo table for each position, not exact
+      # once above `MAX_KEYS_OF_LOCATION`.
       #
       #: (Array[dep] deps, usize? look, Array[IR::repetition] repeats) -> u64
       def self.keys(deps, look, repeats)
@@ -151,7 +102,6 @@ module Naraku
         @ir = ir
         @atomic_regions = Array.new(ir.num_atomics, 0)
         @look_regions = Array.new(ir.looks.size, 0)
-        # The shortest match of the head of the loop of its ranges, by blocks.
         @range_heads = Array.new(ir.blocks.size, nil)
         ir.regions.each_with_index do |region, i|
           kind = region.kind
@@ -167,8 +117,6 @@ module Naraku
         @places = find_places
       end
 
-      # The memoized locations by their blocks.
-      #
       #: () -> Hash[usize, location]
       def locations
         result = {} #: Hash[usize, location]
@@ -190,7 +138,6 @@ module Naraku
           next if location.nil?
 
           deps, look, = location
-          # The groups read, and those compared that are not set only forward.
           groups = [] #: Array[u32]
           merge_least(groups, reads[i], compared_values[i], MAX_VALUE_GROUPS)
           nearest = @range_heads[i]
@@ -226,8 +173,7 @@ module Naraku
         result
       end
 
-      # Whether a memo location is in a lookbehind, where the matching may
-      # reach it before the position where it began.
+      # Whether a memo location is in a lookbehind.
       #
       #: (Hash[usize, location] locations) -> bool
       def backward?(locations)
@@ -259,9 +205,8 @@ module Naraku
         places
       end
 
-      # Counts the ways to the blocks that the matching goes to from a
-      # terminator, each once for each way it may take there that the keys of
-      # the block do not tell apart.
+      # Counts a way to a block once for each way it may take there that the
+      # keys of the block do not tell apart.
       #
       #: (IR::term? term, Array[usize] successors, Array[usize] incoming) -> void
       def add_ways_out(term, successors, incoming)
@@ -291,9 +236,8 @@ module Naraku
         !max.nil? && max == min
       end
 
-      # Whether the matching from the block `i` cannot fail: its operations
-      # never fail, and it goes to the match without a choice. The blocks on
-      # the way there are known with it.
+      # Whether the matching from the block `i` goes to the match without a
+      # failing operation or a choice.
       #
       #: (usize i, Array[sureness] sure) -> bool
       def sure_to_match?(i, sure)
@@ -337,10 +281,9 @@ module Naraku
         false
       end
 
-      # The region where the block `i` begins: that of its terminator, before
-      # the operations that leave or enter an atomic group or a positive
-      # lookaround. A group adds no dependencies, so its region is not
-      # followed.
+      # The region of the terminator of the block `i` before its operations
+      # leave or enter an atomic group or a lookaround; a group adds no
+      # dependencies.
       #
       #: (usize i) -> usize?
       def start_region(i)
@@ -414,7 +357,7 @@ module Naraku
       end
 
       # The groups that the checks of the empty iterations after each block may
-      # compare: of them, those of `forward` if `in_forward`, the others if not.
+      # compare, of `forward` or not by `in_forward`.
       #
       #: (Array[Array[group_word]] sets, Array[group_word] forward, bool in_forward, usize most) -> Array[Array[u32]]
       def groups_compared(sets, forward, in_forward, most)
@@ -442,9 +385,7 @@ module Naraku
         checks_empty && @ir.repeat_sets_groups[k] && (max.nil? || max != min)
       end
 
-      # The groups that the matching from the block `body` may set before the
-      # end of an iteration of the repetition `k`: not in the negative
-      # lookarounds, after which the groups are as before them.
+      # Not in the negative lookarounds, which restore the groups.
       #
       #: (usize body, usize k) -> Array[group_word]
       def groups_set_from(body, k)
@@ -504,8 +445,7 @@ module Naraku
       def look_or_subroutine?(kind) = kind.is_a?(IR::LookaroundRegion) || kind.is_a?(IR::SubroutineRegion)
 
       # Whether the group `n` is entered and not left at the beginning of the
-      # block `i`, at the depth of the calls where the matching is there, and
-      # the matching from it may reach its end.
+      # block `i`, at the depth of the calls there.
       #
       #: (usize i, usize n) -> bool
       def open?(i, n)
@@ -526,9 +466,7 @@ module Naraku
       end
 
       # The least `most` groups that the matching from each block may read,
-      # from those that the blocks read themselves (`own`, which this changes):
-      # the least fixed point. Only the least are kept, as all of them would
-      # take the memory of the blocks times the groups.
+      # changing `own`; all of them would take the blocks times the groups.
       #
       #: (Array[Array[u32]] own, usize most) -> Array[Array[u32]]
       def reach(own, most)
@@ -554,12 +492,9 @@ module Naraku
         own
       end
 
-      # `nil` if it is not memoized.
-      #
       #: (usize? region, usize? head) -> location?
       def location_of(region, head)
         deps = [] #: Array[dep]
-        # From the innermost.
         atomics = [] #: Array[usize]
         if head
           add_count_dep(deps, head, true)
@@ -591,9 +526,8 @@ module Naraku
       end
 
       # Makes the dependency on the number of the iterations that saves the
-      # most keys a dependency on the iterations left (`REMAINING`). It keeps
-      # the numbers under the lower bound, but at the head, where there are
-      # none.
+      # most keys one on the iterations left, keeping the numbers under the
+      # lower bound but at the head, where there are none.
       #
       #: (Array[dep] deps, usize? head) -> void
       def count_left(deps, head)
@@ -618,8 +552,8 @@ module Naraku
       end
 
       # In an iteration, or at the head before one, the number is below the
-      # upper bound. Without an upper bound, the numbers from the lower bound
-      # are one: at the head, the number is always one of them.
+      # upper bound; without one, the numbers from the lower bound are one key,
+      # which the head always has.
       #
       #: (Array[dep] deps, usize k, bool head) -> void
       def add_count_dep(deps, k, head)

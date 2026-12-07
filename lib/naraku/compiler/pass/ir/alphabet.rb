@@ -3,17 +3,15 @@
 module Naraku
   class Compiler
     # The alphabet of the DFA of an NFA: the classes of the characters that the
-    # states of the NFA do not tell apart. An invalid character, the end of the
-    # string and, for `\Z`, the newline that ends the string are classes of
-    # their own.
+    # states of the NFA do not tell apart.
     module Alphabet # :nodoc:
       # @rbs!
       #   # The argument of SPLIT is the state after `next`.
       #   %a{fields: op arg next}
       #   type nfa_state = [Internal::nfa_op_t, u32, u32]
       #
-      #   # The ranges are the first code and the class of each in a row, from
-      #   # 0; a range ends before the first code of the next one.
+      #   # The ranges are pairs of a first code and a class; a range ends
+      #   # before the first code of the next one.
       #   %a{fields: num_classes invalid end final_newline ranges}
       #   type classes = [u32, u32, u32, u32, Array[u32]]
       #
@@ -60,9 +58,8 @@ module Naraku
         [num, num_codes, num_codes + 1, final_newline, merge(intervals, classes).flatten]
       end
 
-      # The codes below 0x80 whose entries of a table of PEEK are not that of
-      # the other bytes and the end of the string. A character out of ASCII, or
-      # an invalid one, begins with a byte from 0x80.
+      # A character out of ASCII, or an invalid one, begins with a byte from
+      # 0x80, so only the codes below 0x80 are told apart.
       #
       #: (String table) -> Array[C::range]
       def peek_set(table)
@@ -96,17 +93,11 @@ module Naraku
         cuts.uniq.sort
       end
 
-      # The class of each interval, or nil if there would be more than `limit`
-      # classes.
-      #
-      # The intervals are parted by the codes first, then by each set in turn.
       # A part only splits, so the parting stops once there are more than
-      # `limit` parts; the memory does not grow with the number of the sets.
+      # `limit` parts.
       #
       #: (Array[u32] intervals, Array[Array[C::range]] sets, Array[u32] codes, usize limit) -> Array[u32]?
       def classes_of(intervals, sets, codes, limit)
-        # The parts of the codes are by their indices, and the part of the
-        # other intervals is `codes.size`.
         parts = [] #: Array[usize]
         sizes = Array.new(codes.size + 1, 0) #: Array[usize]
         k = 0 #: usize

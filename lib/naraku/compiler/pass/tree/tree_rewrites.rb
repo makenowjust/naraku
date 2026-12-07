@@ -5,8 +5,7 @@ module Naraku
     # The rewrites of the tree that the builder makes with the optimizations.
     class TreeRewrites # :nodoc:
       # @rbs!
-      #   # A repetition that the builder builds for another: its node, whose
-      #   # contents, upper bound and kind it has, and its lower bound.
+      #   # The node whose contents, upper bound and kind it has, and its lower bound.
       #   %a{fields: node min}
       #   type repetition = [usize, u32]
 
@@ -28,10 +27,9 @@ module Naraku
         @nullable = nullable
       end
 
-      # A lookahead of one character of a set of ASCII without NUL, in an
-      # encoding compatible with ASCII, is a look at the byte at the position:
-      # a byte out of ASCII begins a character out of the set, or an invalid
-      # one, read as NUL.
+      # A lookahead of one ASCII character other than NUL, in an encoding
+      # compatible with ASCII, is a look at the byte: a byte out of ASCII begins
+      # a character out of the set, or an invalid one, read as NUL.
       #
       #: (usize look) -> String?
       def byte_peek(look)
@@ -51,9 +49,6 @@ module Naraku
       #: () -> bool
       def ascii_compatible? = C.scheme_info(C.encoding_t(@enc)[:scheme])[:flags].anybits?(C::SCHEME_FLAG_ASCII_COMPATIBLE)
 
-      # The set of the characters that the node at `index` reads, if it reads
-      # one character of a set, or `nil`.
-      #
       #: (usize index) -> Array[C::range]?
       def one_char_set(index)
         nodes = @tree.nodes
