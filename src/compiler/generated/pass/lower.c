@@ -745,6 +745,7 @@ static nk_error_t ink_lowering_simplify(
         }
       }
     }
+    ink_first_bytes_byte_set_array_clear(compiler, after);
     ops = kept;
   }
   ink_ir_op_array_t* joined;

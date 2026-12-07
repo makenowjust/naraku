@@ -361,6 +361,7 @@ module Naraku
           ops.each_with_index do |op, i|
             kept << op unless op.is_a?(IR::Peek) && first_bytes.peek_bits(op.table).allbits?(after[i])
           end
+          after.clear
           ops = kept
         end
         joined = [] #: Array[IR::op]

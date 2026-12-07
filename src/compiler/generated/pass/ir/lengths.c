@@ -194,6 +194,12 @@ nk_error_t ink_lengths_init(
   if (err != NK_SUCCESS) {
     return err;
   }
+  // The graph and the tables of the analyses are not read after them.
+  ink_lengths_edge_array_array_clear(compiler, self->edges);
+  ink_lengths_length_array_clear(compiler, self->weights);
+  ink_lengths_edge_array_array_clear(compiler, self->preds);
+  ink_bool_array_clear(compiler, self->reaches);
+  ink_u8_array_clear(compiler, self->ranks);
   return NK_SUCCESS;
 }
 

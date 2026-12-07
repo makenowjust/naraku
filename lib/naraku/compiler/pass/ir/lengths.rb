@@ -108,6 +108,12 @@ module Naraku
         @min, @max = match_lengths
         @end_anchor = end_anchor_of(end_rank)
         @required_blocks = dominators
+        # The graph and the tables of the analyses are not read after them.
+        @edges.clear
+        @weights.clear
+        @preds.clear
+        @reaches.clear
+        @ranks.clear
       end
 
       # The least and the most bytes (nil for no bound) from where the matching

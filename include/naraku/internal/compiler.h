@@ -10894,6 +10894,46 @@ static inline void ink_builder_task_array_clear(ink_compiler_t* compiler, ink_bu
 /**
  * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
  */
+static inline void ink_lengths_edge_array_array_clear(ink_compiler_t* compiler, ink_lengths_edge_array_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lengths_edge_array_t*));
+  *array = (ink_lengths_edge_array_array_t){NULL, 0, 0};
+}
+
+/**
+ * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
+ */
+static inline void ink_lengths_edge_array_clear(ink_compiler_t* compiler, ink_lengths_edge_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lengths_edge_t));
+  *array = (ink_lengths_edge_array_t){NULL, 0, 0};
+}
+
+/**
+ * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
+ */
+static inline void ink_lengths_length_array_clear(ink_compiler_t* compiler, ink_lengths_length_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lengths_length_t));
+  *array = (ink_lengths_length_array_t){NULL, 0, 0};
+}
+
+/**
+ * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
+ */
+static inline void ink_bool_array_clear(ink_compiler_t* compiler, ink_bool_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(bool));
+  *array = (ink_bool_array_t){NULL, 0, 0};
+}
+
+/**
+ * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
+ */
+static inline void ink_u8_array_clear(ink_compiler_t* compiler, ink_u8_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(uint8_t));
+  *array = (ink_u8_array_t){NULL, 0, 0};
+}
+
+/**
+ * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
+ */
 static inline void ink_automaton_state_array_clear(ink_compiler_t* compiler, ink_automaton_state_array_t* array) {
   ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_automaton_state_t));
   *array = (ink_automaton_state_array_t){NULL, 0, 0};
@@ -10961,6 +11001,42 @@ static inline void
 ink_automaton_pending_copy_array_clear(ink_compiler_t* compiler, ink_automaton_pending_copy_array_t* array) {
   ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_automaton_pending_copy_t));
   *array = (ink_automaton_pending_copy_array_t){NULL, 0, 0};
+}
+
+/**
+ * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
+ */
+static inline void ink_u32_array_array_clear(ink_compiler_t* compiler, ink_u32_array_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_u32_array_t*));
+  *array = (ink_u32_array_array_t){NULL, 0, 0};
+}
+
+/**
+ * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
+ */
+static inline void ink_u32_array_clear(ink_compiler_t* compiler, ink_u32_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(uint32_t));
+  *array = (ink_u32_array_t){NULL, 0, 0};
+}
+
+/**
+ * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
+ */
+static inline void
+ink_memo_locations_group_word_array_clear(ink_compiler_t* compiler, ink_memo_locations_group_word_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_memo_locations_group_word_t));
+  *array = (ink_memo_locations_group_word_array_t){NULL, 0, 0};
+}
+
+/**
+ * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
+ */
+static inline void ink_memo_locations_group_word_array_array_clear(
+  ink_compiler_t* compiler,
+  ink_memo_locations_group_word_array_array_t* array
+) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_memo_locations_group_word_array_t*));
+  *array = (ink_memo_locations_group_word_array_array_t){NULL, 0, 0};
 }
 
 /**

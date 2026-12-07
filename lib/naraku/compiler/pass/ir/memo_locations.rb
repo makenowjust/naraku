@@ -383,6 +383,13 @@ module Naraku
           deps << [NEAREST_END, nearest, 0] unless nearest.nil?
           result[i] = location
         end
+        reads.clear
+        tested.clear
+        forward.clear
+        compared.clear
+        compared_values.clear
+        compared_bits.clear
+        called.clear
         result
       end
 

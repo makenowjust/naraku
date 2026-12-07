@@ -538,6 +538,28 @@ nk_error_t ink_memo_locations_locations(
       return ink_compiler_leave(scratch, scratch_mark, err);
     }
   }
+  for (size_t j = 0; j < reads->len; j++) {
+    ink_u32_array_clear(compiler, reads->items[j]);
+  }
+  ink_u32_array_array_clear(compiler, reads);
+  for (size_t j = 0; j < tested->len; j++) {
+    ink_u32_array_clear(compiler, tested->items[j]);
+  }
+  ink_u32_array_array_clear(compiler, tested);
+  ink_memo_locations_group_word_array_clear(compiler, forward);
+  for (size_t j = 0; j < compared->len; j++) {
+    ink_memo_locations_group_word_array_clear(compiler, compared->items[j]);
+  }
+  ink_memo_locations_group_word_array_array_clear(compiler, compared);
+  for (size_t j = 0; j < compared_values->len; j++) {
+    ink_u32_array_clear(compiler, compared_values->items[j]);
+  }
+  ink_u32_array_array_clear(compiler, compared_values);
+  for (size_t j = 0; j < compared_bits->len; j++) {
+    ink_u32_array_clear(compiler, compared_bits->items[j]);
+  }
+  ink_u32_array_array_clear(compiler, compared_bits);
+  ink_memo_locations_group_word_array_clear(compiler, called);
   *out_result = result;
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
