@@ -1019,6 +1019,7 @@ static VALUE c_internal_match_at(VALUE self, VALUE prog, VALUE state, VALUE str,
 
 void Init_naraku_engine(void) {
   VALUE mNaraku = rb_define_module("Naraku");
+  /* :nodoc: */
   VALUE mInternal = rb_define_module_under(mNaraku, "Internal");
 
   VALUE cProgram = rb_define_class_under(mInternal, "Program", rb_cObject);

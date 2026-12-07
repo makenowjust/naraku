@@ -2375,6 +2375,7 @@ static VALUE c_internal_char_sets_prop(VALUE self, VALUE enc, VALUE tree, VALUE 
 
 void Init_naraku_compiler(void) {
   VALUE mNaraku = rb_define_module("Naraku");
+  /* :nodoc: */
   VALUE mInternal = rb_define_module_under(mNaraku, "Internal");
   rb_define_module_function(mInternal, "code_ranges_normalize", c_internal_code_ranges_normalize, 1);
   rb_define_module_function(mInternal, "code_ranges_union", c_internal_code_ranges_union, 2);
