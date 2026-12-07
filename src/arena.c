@@ -48,7 +48,7 @@ typedef struct {
 } arena_align_probe_t;
 
 #define ARENA_ALIGN ((size_t)offsetof(arena_align_probe_t, u))
-#define ARENA_MIN_CHUNK_SIZE ((size_t)4096)
+#define ARENA_MIN_CHUNK_SIZE ((size_t)1024)
 #define ARENA_MAX_CHUNK_SIZE ((size_t)1 << 20)
 
 static inline size_t align_up(size_t size) {
