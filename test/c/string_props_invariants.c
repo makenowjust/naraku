@@ -404,7 +404,7 @@ static void check_built(
 static void check_out_of_range(const nk_encoding_t* enc, nk_charset_mode_t m, const char* name) {
   CHECK(NK_MAX_CHAR_PROP < NK_MIN_STRING_PROP, "the ranges of the numbers overlap");
   static const uint32_t codes[] = {0x00, 0x30, 0x41, 0x61, 0x7F, 0xA9, 0x1F600};
-  nk_prop_cache_t* cache = nk_prop_cache_new();
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
   for (nk_string_prop_t p = NK_MIN_STRING_PROP; p <= NK_MAX_STRING_PROP; p++) {
     CHECK(
       nk_encoding_prop_kind(enc, m, p) == NK_PROP_UNSUPPORTED,
@@ -429,10 +429,10 @@ static void check_out_of_range(const nk_encoding_t* enc, nk_charset_mode_t m, co
       CHECK(!nk_encoding_has(enc, m, codes[i], p), "%s: %X has the property of characters %u", name, codes[i], p);
     }
   }
-  nk_prop_cache_free(cache);
+  nk_encoding_cache_free(cache);
 
   nk_strings_t list;
-  cache = nk_prop_cache_new();
+  cache = nk_encoding_cache_new();
   for (nk_char_prop_t c = NK_MIN_CHAR_PROP; c <= NK_MAX_CHAR_PROP; c++) {
     CHECK(
       nk_encoding_string_prop_kind(enc, m, c) == NK_PROP_UNSUPPORTED &&
@@ -455,7 +455,7 @@ static void check_out_of_range(const nk_encoding_t* enc, nk_charset_mode_t m, co
       others[i]
     );
   }
-  nk_prop_cache_free(cache);
+  nk_encoding_cache_free(cache);
 }
 
 static void test_strings(const void* arg) {
@@ -464,8 +464,8 @@ static void test_strings(const void* arg) {
   bool unicode_codes = (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0;
   const test_codes_t* valid = test_valid_codes(enc->scheme);
   // A cache with the strings of the other encodings too.
-  nk_prop_cache_t* shared_cache = nk_prop_cache_new();
-  if (!CHECK(shared_cache != NULL, "prop_cache_new")) {
+  nk_encoding_cache_t* shared_cache = nk_encoding_cache_new();
+  if (!CHECK(shared_cache != NULL, "encoding_cache_new")) {
     return;
   }
   static const nk_encoding_t* const others[] = {
@@ -500,8 +500,8 @@ static void test_strings(const void* arg) {
     bool built = available && cs->kind == INK_CHARSET_KIND_MAPPED && cs->unicode_codes;
     nk_prop_kind_t expected_kind = !available ? NK_PROP_UNSUPPORTED : built ? NK_PROP_DERIVED : NK_PROP_STATIC;
     bool ok = true;
-    nk_prop_cache_t* cache = nk_prop_cache_new();
-    if (!CHECK(cache != NULL, "prop_cache_new")) {
+    nk_encoding_cache_t* cache = nk_encoding_cache_new();
+    if (!CHECK(cache != NULL, "encoding_cache_new")) {
       break;
     }
     for (nk_string_prop_t p = NK_MIN_STRING_PROP; p <= NK_MAX_STRING_PROP; p++) {
@@ -571,7 +571,7 @@ static void test_strings(const void* arg) {
     }
     check_out_of_range(enc, m, name);
     if (!ok) {
-      nk_prop_cache_free(cache);
+      nk_encoding_cache_free(cache);
       continue;
     }
 
@@ -601,9 +601,9 @@ static void test_strings(const void* arg) {
       // The Unicode charset limited to ASCII: no string of emoji fits.
       CHECK(lists[INDEX(NK_STRING_PROP_RGI_EMOJI)].count == 0, "%s: strings in a charset of ASCII", name);
     }
-    nk_prop_cache_free(cache);
+    nk_encoding_cache_free(cache);
   }
-  nk_prop_cache_free(shared_cache);
+  nk_encoding_cache_free(shared_cache);
 }
 
 void string_props_invariants_register(test_add_fn_t add) {

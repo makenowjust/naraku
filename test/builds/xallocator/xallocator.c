@@ -181,7 +181,7 @@ static nk_error_t derive_ranges(void) {
     {&nk_encoding_us_ascii, "Ll"},
     {&nk_encoding_shift_jis, "L"},  // from the cache
   };
-  nk_prop_cache_t* cache = nk_prop_cache_new();
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
   if (cache == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
@@ -199,7 +199,7 @@ static nk_error_t derive_ranges(void) {
       abort();
     }
   }
-  nk_prop_cache_free(cache);
+  nk_encoding_cache_free(cache);
   return err;
 }
 

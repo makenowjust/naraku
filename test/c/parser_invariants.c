@@ -607,7 +607,7 @@ static void test_strict_char_prop_ascii(const void* arg) {
   nk_char_prop_t cn;
   CHECK(nk_prop_lookup((const uint8_t*)"Lu", 2, &lu) == NK_SUCCESS, "Lu");
   CHECK(nk_prop_lookup((const uint8_t*)"Cn", 2, &cn) == NK_SUCCESS, "Cn");
-  nk_prop_cache_t* cache = nk_prop_cache_new();
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
   for (size_t e = 0; e < sizeof(encodings) / sizeof(encodings[0]); e++) {
     const nk_encoding_t* enc = encodings[e];
     nk_char_prop_t parsed;
@@ -655,7 +655,7 @@ static void test_strict_char_prop_ascii(const void* arg) {
       );
     }
   }
-  nk_prop_cache_free(cache);
+  nk_encoding_cache_free(cache);
 }
 
 // Parses `pattern` (of UTF-8), whose last item is `\p{...}` or `\N{...}`, and

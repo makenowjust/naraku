@@ -507,7 +507,7 @@ static void op_same_prop(case_call_t* call) {
 // The ranges of a property: static, or derived into a cache freed with them.
 typedef struct {
   nk_ranges_t ranges;
-  nk_prop_cache_t* cache;
+  nk_encoding_cache_t* cache;
 } prop_ranges_t;
 
 static bool get_ranges(case_call_t* call, const nk_encoding_t* enc, const char* key, prop_ranges_t* out) {
@@ -516,11 +516,11 @@ static bool get_ranges(case_call_t* call, const nk_encoding_t* enc, const char* 
   if (!get_prop(call, call->args[1], &char_prop) || !get_mode(call, key, &m)) {
     return false;
   }
-  out->cache = nk_prop_cache_new();
+  out->cache = nk_encoding_cache_new();
   nk_error_t err = nk_encoding_prop_ranges_cached(enc, m, char_prop, out->cache, &out->ranges);
   if (err != NK_SUCCESS) {
     case_result_word(call, NULL, error_name(err));
-    nk_prop_cache_free(out->cache);
+    nk_encoding_cache_free(out->cache);
     return false;
   }
   return true;
@@ -542,7 +542,7 @@ static void op_prop_covers(case_call_t* call) {
   prop_ranges_t r;
   if (case_hex(call, call->args[2], &code) && get_ranges(call, enc, "mode", &r)) {
     case_result_bool(call, NULL, covers(&r.ranges, code));
-    nk_prop_cache_free(r.cache);
+    nk_encoding_cache_free(r.cache);
   }
 }
 
@@ -558,7 +558,7 @@ static void op_prop_range(case_call_t* call) {
       found = found || (r.ranges.intervals[2 * i] == lo && r.ranges.intervals[2 * i + 1] == hi);
     }
     case_result_bool(call, NULL, found);
-    nk_prop_cache_free(r.cache);
+    nk_encoding_cache_free(r.cache);
   }
 }
 
@@ -574,7 +574,7 @@ static void op_prop_end_range(case_call_t* call) {
       case_result_code(call, "first", r.ranges.intervals[2 * i]);
       case_result_code(call, "last", r.ranges.intervals[2 * i + 1]);
     }
-    nk_prop_cache_free(r.cache);
+    nk_encoding_cache_free(r.cache);
   }
 }
 
@@ -591,7 +591,7 @@ static void op_prop_ends_have(case_call_t* call) {
             nk_encoding_has(enc, m, r.ranges.intervals[2 * i + 1], char_prop);
     }
     case_result_bool(call, NULL, all);
-    nk_prop_cache_free(r.cache);
+    nk_encoding_cache_free(r.cache);
   }
 }
 
@@ -606,7 +606,7 @@ static void op_prop_size(case_call_t* call) {
   prop_ranges_t other = {{0, NULL}, NULL};
   bool minus = case_option(call, "minus", NULL) != NULL;
   if (minus && !get_ranges(call, enc, "minus", &other)) {
-    nk_prop_cache_free(r.cache);
+    nk_encoding_cache_free(r.cache);
     return;
   }
   uint64_t size = 0;
@@ -616,9 +616,9 @@ static void op_prop_size(case_call_t* call) {
     }
   }
   case_result_int(call, NULL, size);
-  nk_prop_cache_free(r.cache);
+  nk_encoding_cache_free(r.cache);
   if (minus) {
-    nk_prop_cache_free(other.cache);
+    nk_encoding_cache_free(other.cache);
   }
 }
 
@@ -664,7 +664,7 @@ static void op_string_prop_id(case_call_t* call) {
 // with them.
 typedef struct {
   nk_strings_t list;
-  nk_prop_cache_t* cache;
+  nk_encoding_cache_t* cache;
 } prop_strings_t;
 
 // The strings of a property of strings (args[0] the encoding, args[1] the
@@ -676,11 +676,11 @@ static bool get_strings(case_call_t* call, prop_strings_t* out) {
   if (enc == NULL || !get_string_prop(call, call->args[1], &p) || !get_mode(call, "mode", &m)) {
     return false;
   }
-  out->cache = nk_prop_cache_new();
+  out->cache = nk_encoding_cache_new();
   nk_error_t err = nk_encoding_string_prop_strings_cached(enc, m, p, out->cache, &out->list);
   if (err != NK_SUCCESS) {
     case_result_word(call, NULL, error_name(err));
-    nk_prop_cache_free(out->cache);
+    nk_encoding_cache_free(out->cache);
     return false;
   }
   return true;
@@ -703,7 +703,7 @@ static void op_string_prop_count(case_call_t* call) {
   prop_strings_t s;
   if (get_strings(call, &s)) {
     case_result_int(call, NULL, s.list.count);
-    nk_prop_cache_free(s.cache);
+    nk_encoding_cache_free(s.cache);
   }
 }
 
@@ -716,7 +716,7 @@ static void op_string_prop_max_len(case_call_t* call) {
       max = s.list.data[i] > max ? s.list.data[i] : max;
     }
     case_result_int(call, NULL, max);
-    nk_prop_cache_free(s.cache);
+    nk_encoding_cache_free(s.cache);
   }
 }
 
@@ -734,7 +734,7 @@ static void op_string_prop_has(case_call_t* call) {
     found = s.list.data[i] == len && memcmp(&s.list.data[i + 1], codes, len * sizeof(uint32_t)) == 0;
   }
   case_result_bool(call, NULL, found);
-  nk_prop_cache_free(s.cache);
+  nk_encoding_cache_free(s.cache);
 }
 
 // ============================================================================

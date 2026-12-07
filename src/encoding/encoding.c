@@ -88,7 +88,7 @@ nk_error_t nk_encoding_prop_ranges(
 
 // ============================================================================
 //
-// The cache of the derived ranges
+// The encoding cache
 //
 // ============================================================================
 
@@ -101,7 +101,7 @@ typedef struct {
   uint32_t* intervals;
   size_t len;
   size_t cap;  // the ranges that `intervals` has room for
-} prop_cache_entry_t;
+} prop_ranges_cache_entry_t;
 
 // The strings of the properties of strings built for a charset and a scheme
 // (`ink_string_props_build`; `props.data` is `data`).
@@ -113,17 +113,17 @@ typedef struct {
   size_t data_cap;  // the elements that `data` has room for
 } string_props_cache_entry_t;
 
-struct nk_prop_cache {
+struct nk_encoding_cache {
   size_t len;
   size_t cap;
-  prop_cache_entry_t* entries;
+  prop_ranges_cache_entry_t* entries;
   size_t strings_len;
   size_t strings_cap;
   string_props_cache_entry_t* strings;
 };
 
-nk_prop_cache_t* nk_prop_cache_new(void) {
-  nk_prop_cache_t* cache = NARAKU_XMALLOC(sizeof(nk_prop_cache_t));
+nk_encoding_cache_t* nk_encoding_cache_new(void) {
+  nk_encoding_cache_t* cache = NARAKU_XMALLOC(sizeof(nk_encoding_cache_t));
   if (cache != NULL) {
     cache->len = 0;
     cache->cap = 0;
@@ -135,23 +135,23 @@ nk_prop_cache_t* nk_prop_cache_new(void) {
   return cache;
 }
 
-void nk_prop_cache_free(nk_prop_cache_t* cache) {
+void nk_encoding_cache_free(nk_encoding_cache_t* cache) {
   if (cache == NULL) {
     return;
   }
   for (size_t i = 0; i < cache->len; i++) {
     NARAKU_XFREE_SIZED(cache->entries[i].intervals, cache->entries[i].cap * 2 * sizeof(uint32_t));
   }
-  NARAKU_XFREE_SIZED(cache->entries, cache->cap * sizeof(prop_cache_entry_t));
+  NARAKU_XFREE_SIZED(cache->entries, cache->cap * sizeof(prop_ranges_cache_entry_t));
   for (size_t i = 0; i < cache->strings_len; i++) {
     NARAKU_XFREE_SIZED(cache->strings[i].data, cache->strings[i].data_cap * sizeof(uint32_t));
   }
   NARAKU_XFREE_SIZED(cache->strings, cache->strings_cap * sizeof(string_props_cache_entry_t));
-  NARAKU_XFREE_SIZED(cache, sizeof(nk_prop_cache_t));
+  NARAKU_XFREE_SIZED(cache, sizeof(nk_encoding_cache_t));
 }
 
-nk_error_t ink_prop_cache_string_props(
-  nk_prop_cache_t* cache,
+nk_error_t ink_encoding_cache_string_props(
+  nk_encoding_cache_t* cache,
   const ink_charset_t* cs,
   nk_scheme_t scheme,
   ink_string_props_t* out_props
@@ -194,7 +194,7 @@ nk_error_t nk_encoding_prop_ranges_cached(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_char_prop_t char_prop,
-  nk_prop_cache_t* cache,
+  nk_encoding_cache_t* cache,
   nk_ranges_t* out_ranges
 ) {
   if (char_prop > NK_MAX_CHAR_PROP) {
@@ -207,7 +207,7 @@ nk_error_t nk_encoding_prop_ranges_cached(
   }
 
   for (size_t i = 0; i < cache->len; i++) {
-    prop_cache_entry_t* entry = &cache->entries[i];
+    prop_ranges_cache_entry_t* entry = &cache->entries[i];
     if (entry->charset == cs && entry->scheme == enc->scheme && entry->char_prop == char_prop) {
       out_ranges->len = entry->len;
       out_ranges->intervals = entry->intervals;
@@ -217,8 +217,11 @@ nk_error_t nk_encoding_prop_ranges_cached(
 
   if (cache->len == cache->cap) {
     size_t cap = cache->cap == 0 ? 8 : cache->cap * 2;
-    prop_cache_entry_t* entries =
-      NARAKU_XREALLOC_SIZED(cache->entries, cap * sizeof(prop_cache_entry_t), cache->cap * sizeof(prop_cache_entry_t));
+    prop_ranges_cache_entry_t* entries = NARAKU_XREALLOC_SIZED(
+      cache->entries,
+      cap * sizeof(prop_ranges_cache_entry_t),
+      cache->cap * sizeof(prop_ranges_cache_entry_t)
+    );
     if (entries == NULL) {
       return NK_ERR_MEMORY_ALLOCATION_FAILED;
     }
@@ -234,7 +237,7 @@ nk_error_t nk_encoding_prop_ranges_cached(
   if (err != NK_SUCCESS) {
     return err;
   }
-  cache->entries[cache->len++] = (prop_cache_entry_t){
+  cache->entries[cache->len++] = (prop_ranges_cache_entry_t){
     .charset = cs,
     .scheme = enc->scheme,
     .char_prop = char_prop,

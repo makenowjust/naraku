@@ -733,8 +733,8 @@ ink_string_props_build(const ink_charset_t* cs, ink_string_props_t* out_props, u
  * `cache` to `out_props` (whose `data` is valid until the cache is freed),
  * built (`ink_string_props_build`) on the first call for them.
  */
-nk_error_t ink_prop_cache_string_props(
-  nk_prop_cache_t* cache,
+nk_error_t ink_encoding_cache_string_props(
+  nk_encoding_cache_t* cache,
   const ink_charset_t* cs,
   nk_scheme_t scheme,
   ink_string_props_t* out_props

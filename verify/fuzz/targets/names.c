@@ -57,8 +57,8 @@ static void check_prop(const test_encoding_t* te, nk_charset_mode_t m, const uin
   nk_prop_kind_t kind = nk_encoding_string_prop_kind(enc, m, prop.string_prop);
   nk_strings_t plain;
   nk_error_t plain_err = nk_encoding_string_prop_strings(enc, m, prop.string_prop, &plain);
-  nk_prop_cache_t* cache = nk_prop_cache_new();
-  if (!CHECK(cache != NULL, "prop_cache_new")) {
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "encoding_cache_new")) {
     return;
   }
   nk_strings_t strings;
@@ -77,7 +77,7 @@ static void check_prop(const test_encoding_t* te, nk_charset_mode_t m, const uin
     ) ||
     !available
   ) {
-    nk_prop_cache_free(cache);
+    nk_encoding_cache_free(cache);
     return;
   }
   CHECK(
@@ -91,7 +91,7 @@ static void check_prop(const test_encoding_t* te, nk_charset_mode_t m, const uin
   while (i < strings.size) {
     uint32_t len = strings.data[i];
     if (!CHECK(len >= 1 && i + 1 + len <= strings.size, "%s: a string of %u codes at %zu", te->name, len, i)) {
-      nk_prop_cache_free(cache);
+      nk_encoding_cache_free(cache);
       return;
     }
     for (size_t k = 0; k < len; k++) {
@@ -106,7 +106,7 @@ static void check_prop(const test_encoding_t* te, nk_charset_mode_t m, const uin
     i += 1 + len;
   }
   CHECK(count == strings.count, "%s: %zu strings, count %zu", te->name, count, strings.count);
-  nk_prop_cache_free(cache);
+  nk_encoding_cache_free(cache);
 }
 
 static void check_char(const test_encoding_t* te, nk_charset_mode_t m, const uint8_t* name, size_t n) {

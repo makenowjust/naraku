@@ -253,7 +253,7 @@ static void check_prop(
   nk_char_prop_t char_prop,
   const test_codes_t* valid,
   code_coverage_t coverage,
-  nk_prop_cache_t* cache,
+  nk_encoding_cache_t* cache,
   const uint32_t* codes,
   size_t count
 ) {
@@ -397,14 +397,14 @@ static void test_props_shared_cache(const void* arg) {
     NK_CHAR_PROP_ASSIGNED,
     NK_CHAR_PROP_ALPHA,
   };
-  nk_prop_cache_t* shared = nk_prop_cache_new();
-  if (!CHECK(shared != NULL, "prop_cache_new")) {
+  nk_encoding_cache_t* shared = nk_encoding_cache_new();
+  if (!CHECK(shared != NULL, "encoding_cache_new")) {
     return;
   }
   for (size_t u = 0; u < unit_count; u++) {
     const charset_unit_t* unit = &units[u];
-    nk_prop_cache_t* own = nk_prop_cache_new();
-    if (!CHECK(own != NULL, "prop_cache_new")) {
+    nk_encoding_cache_t* own = nk_encoding_cache_new();
+    if (!CHECK(own != NULL, "encoding_cache_new")) {
       break;
     }
     for (size_t i = 0; i < sizeof(char_props) / sizeof(char_props[0]); i++) {
@@ -429,9 +429,9 @@ static void test_props_shared_cache(const void* arg) {
         expected.len
       );
     }
-    nk_prop_cache_free(own);
+    nk_encoding_cache_free(own);
   }
-  nk_prop_cache_free(shared);
+  nk_encoding_cache_free(shared);
 }
 
 void test_check_prop_codes(
@@ -439,7 +439,7 @@ void test_check_prop_codes(
   nk_char_prop_t char_prop,
   const uint32_t* codes,
   size_t count,
-  nk_prop_cache_t* cache
+  nk_encoding_cache_t* cache
 ) {
   check_prop(unit, char_prop, test_valid_codes(unit->encoding->scheme), CODES_ALL, cache, codes, count);
 }
@@ -449,8 +449,8 @@ static void test_props(const void* arg) {
   const test_codes_t* valid = test_valid_codes(unit->encoding->scheme);
   bool large = valid->count >= SAMPLE_ABOVE;
   code_coverage_t coverage = coverage_of(unit, !large);
-  nk_prop_cache_t* cache = nk_prop_cache_new();
-  if (!CHECK(cache != NULL, "%s: prop_cache_new", unit->name)) {
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "%s: encoding_cache_new", unit->name)) {
     return;
   }
   bool derived = nk_encoding_prop_kind(unit->encoding, unit->mode, NK_CHAR_PROP_ALPHA) == NK_PROP_DERIVED;
@@ -473,7 +473,7 @@ static void test_props(const void* arg) {
       check_prop(unit, char_prop, valid, coverage, cache, NULL, 0);
     }
   }
-  nk_prop_cache_free(cache);
+  nk_encoding_cache_free(cache);
 
   // Out of the properties.
   nk_ranges_t ranges;

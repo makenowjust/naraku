@@ -279,7 +279,7 @@ void test_check_prop_codes(
   nk_char_prop_t char_prop,
   const uint32_t* codes,
   size_t count,
-  nk_prop_cache_t* cache
+  nk_encoding_cache_t* cache
 );
 bool test_check_fold_code(const charset_unit_t* unit, nk_case_fold_t case_fold, uint32_t code);
 void test_check_case_map_code(const charset_unit_t* unit, uint32_t code);

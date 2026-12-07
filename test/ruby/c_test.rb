@@ -250,7 +250,7 @@ class CTest < Minitest::Test
       end
       assert_raises(TypeError, name) { C.public_send(name, UTF_8, :compat, *arguments) }
     end
-    cache = C.prop_cache_new
+    cache = C.encoding_cache_new
     assert_raises(ArgumentError) { C.encoding_prop_ranges_cached(UTF_8, 2, 0, cache) }
     assert_raises(ArgumentError) { C.encoding_string_prop_strings_cached(UTF_8, 2, 0, cache) }
   end
@@ -281,27 +281,27 @@ class CTest < Minitest::Test
     assert_raises(RangeError) { C.encoding_has(UTF_8, C::CHARSET_COMPAT, 1 << 40, 0) }
   end
 
-  def test_prop_cache
-    cache = C.prop_cache_new
-    assert_instance_of C::PropCache, cache
+  def test_encoding_cache
+    cache = C.encoding_cache_new
+    assert_instance_of C::EncodingCache, cache
     hiragana = C.prop_lookup('Hiragana')
     ranges = C.encoding_prop_ranges_cached(UTF_8, C::CHARSET_COMPAT, hiragana, cache)
     assert_equal 0x3041..0x3096, ranges.first
     assert_c_error(C::ERR_UNSUPPORTED_CHAR_PROPERTY) { C.encoding_prop_ranges_cached(UTF_8, C::CHARSET_COMPAT, 0xFFFF_FFFF, cache) }
     assert_c_error(C::ERR_UNSUPPORTED_CHAR_PROPERTY) { C.encoding_string_prop_strings_cached(UTF_8, C::CHARSET_COMPAT, 0, cache) }
-    assert_nil C.prop_cache_free(cache)
+    assert_nil C.encoding_cache_free(cache)
     # A freed cache is not taken, and the ranges of it are copies.
     assert_equal 0x3041..0x3096, ranges.first
-    assert_raises(ArgumentError) { C.prop_cache_free(cache) }
+    assert_raises(ArgumentError) { C.encoding_cache_free(cache) }
     assert_raises(ArgumentError) { C.encoding_prop_ranges_cached(UTF_8, C::CHARSET_COMPAT, hiragana, cache) }
     assert_raises(ArgumentError) { C.encoding_string_prop_strings_cached(UTF_8, C::CHARSET_COMPAT, 0, cache) }
     [nil, 'cache', UTF_8, C::HeadCache.allocate].each do |object|
-      assert_raises(TypeError) { C.prop_cache_free(object) }
+      assert_raises(TypeError) { C.encoding_cache_free(object) }
       assert_raises(TypeError) { C.encoding_prop_ranges_cached(UTF_8, C::CHARSET_COMPAT, hiragana, object) }
       assert_raises(TypeError) { C.encoding_string_prop_strings_cached(UTF_8, C::CHARSET_COMPAT, 0, object) }
     end
-    assert_raises(TypeError) { C::PropCache.allocate }
-    assert_raises(TypeError) { C::PropCache.new }
+    assert_raises(TypeError) { C::EncodingCache.allocate }
+    assert_raises(TypeError) { C::EncodingCache.new }
   end
 
   def test_char_name
