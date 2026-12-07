@@ -119,7 +119,7 @@ nk_error_t ink_compiler_grow(
     return NK_SUCCESS;
   }
 
-  size_t new_cap = *cap < 2 ? 4 : *cap;
+  size_t new_cap = *cap < 2 ? 2 : *cap;
   while (new_cap < min_cap) {
     if (new_cap > SIZE_MAX / 2) {
       return NK_ERR_MEMORY_ALLOCATION_FAILED;

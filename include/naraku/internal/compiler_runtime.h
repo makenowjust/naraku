@@ -215,7 +215,8 @@ nk_error_t ink_compiler_alloc(ink_compiler_t* compiler, nk_arena_t* arena, size_
 /**
  * Grows the items `*items` in `arena` of an array of capacity `*cap` items of
  * `item_size` bytes to at least `min_cap` items (twice as many at least, as
- * an Array of Ruby grows), and updates `*cap`.
+ * an Array of Ruby grows, and 2 at least, as most arrays of the compiler are
+ * short), and updates `*cap`.
  */
 nk_error_t ink_compiler_grow(
   ink_compiler_t* compiler,
