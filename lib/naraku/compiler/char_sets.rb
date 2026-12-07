@@ -48,7 +48,7 @@ module Naraku
       #
       #: (C::char_prop_t prop, C::charset_mode_t mode) -> Array[code_range]
       def prop(prop, mode)
-        @props[[prop, mode]] ||= CodeRanges.normalize(prop_ranges(prop, mode)).freeze
+        @props[[prop, mode]] ||= prop_ranges(prop, mode).freeze
       end
 
       # The strings of the property of strings `prop` in the charset of
@@ -208,13 +208,20 @@ module Naraku
         positive ? ranges : CodeRanges.complement(ranges)
       end
 
-      # The ranges of the property `prop` in the charset of `mode`.
+      # The ranges of the property `prop` in the charset of `mode`: those of
+      # the encoding, which are sorted and do not overlap, with those that
+      # touch merged.
       #
       #: (C::char_prop_t prop, C::charset_mode_t mode) -> Array[code_range]
       def prop_ranges(prop, mode)
         ranges = [] #: Array[code_range]
-        # The C has no `map` (kikyo/README.md).
-        C.encoding_prop_ranges_cached(@enc, mode, prop, @prop_cache).each { ranges << [it.first, it.last] } # rubocop:disable Style/MapIntoArray
+        C.encoding_prop_ranges_cached(@enc, mode, prop, @prop_cache).each do |range|
+          if !ranges.empty? && range.first == ranges.last[1] + 1
+            ranges.last[1] = range.last
+          else
+            ranges << [range.first, range.last]
+          end
+        end
         ranges
       end
 

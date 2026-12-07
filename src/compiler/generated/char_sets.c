@@ -161,12 +161,7 @@ nk_error_t ink_char_sets_prop(
   if (index < self->props->len) {
     *out_result = self->props->entries[index].value;
   } else {
-    ink_code_range_array_t* prop_ranges;
-    err = ink_char_sets_prop_ranges(compiler, self, prop, mode, &prop_ranges);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    err = ink_code_ranges_normalize(compiler, prop_ranges, out_result);
+    err = ink_char_sets_prop_ranges(compiler, self, prop, mode, out_result);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -568,7 +563,9 @@ static nk_error_t ink_char_sets_of_prop(
 }
 
 /**
- * The ranges of the property `prop` in the charset of `mode`.
+ * The ranges of the property `prop` in the charset of `mode`: those of
+ * the encoding, which are sorted and do not overlap, with those that
+ * touch merged.
  */
 static nk_error_t ink_char_sets_prop_ranges(
   ink_compiler_t* compiler,
@@ -583,7 +580,6 @@ static nk_error_t ink_char_sets_prop_ranges(
   if (err != NK_SUCCESS) {
     return err;
   }
-  // The C has no `map` (kikyo/README.md).
   ink_range_array_t* encoding_prop_ranges_cached = NULL;
   nk_ranges_t ranges_2 = {0};
   err = nk_encoding_prop_ranges_cached(self->enc, mode, prop, self->prop_cache, &ranges_2);
@@ -595,10 +591,14 @@ static nk_error_t ink_char_sets_prop_ranges(
     return err;
   }
   for (size_t i = 0; i < encoding_prop_ranges_cached->len; i++) {
-    ink_range_t item = encoding_prop_ranges_cached->items[i];
-    err = ink_code_range_array_push(compiler, ranges, (ink_code_range_t){.first = item.first, .last = item.last});
-    if (err != NK_SUCCESS) {
-      return err;
+    ink_range_t range = encoding_prop_ranges_cached->items[i];
+    if (ranges->len != 0 && range.first == (int64_t)ranges->items[ranges->len - 1].last + 1) {
+      ranges->items[ranges->len - 1].last = range.last;
+    } else {
+      err = ink_code_range_array_push(compiler, ranges, (ink_code_range_t){.first = range.first, .last = range.last});
+      if (err != NK_SUCCESS) {
+        return err;
+      }
     }
   }
   *out_result = ranges;
