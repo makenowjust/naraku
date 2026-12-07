@@ -1,15 +1,9 @@
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/charset.h>
 
-#include <string.h>  // for memcpy
+#include <string.h>
 
 #include "generated/string_props_unicode.h"
-
-// ============================================================================
-//
-// Properties of strings
-//
-// ============================================================================
 
 // `data` is never NULL.
 static const uint32_t NO_STRINGS[1] = {0};
@@ -102,16 +96,10 @@ nk_error_t nk_encoding_string_prop_strings_cached(
   return NK_SUCCESS;
 }
 
-// ============================================================================
-//
-// The strings built at run time, as a static table of a mapped charset lists
-// them: the strings of Unicode with every code of each of their characters,
-// and the codes mapped to a whole string as strings of one code.
-//
-// They are made in their order without sorting them, as the strings of a part
-// of Unicode are sorted.
-//
-// ============================================================================
+// The strings built at run time are those of Unicode with every code of each
+// of their characters, and the codes mapped to a whole string. They are made
+// in their order without sorting, as the strings of a part of Unicode are
+// sorted.
 
 // Most keys are already in order.
 static void sort_keys(uint64_t* keys, uint64_t* tmp, size_t n) {

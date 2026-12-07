@@ -1,11 +1,5 @@
 #include "common.h"
 
-// ============================================================================
-//
-// Scheme information
-//
-// ============================================================================
-
 #define ASCII NK_SCHEME_FLAG_ASCII_COMPATIBLE
 #define UNICODE NK_SCHEME_FLAG_UNICODE_CODES
 #define FIXED NK_SCHEME_FLAG_FIXED_WIDTH

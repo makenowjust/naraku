@@ -1,15 +1,11 @@
 #include <naraku/internal/charset.h>
 #include <naraku/internal/name_hash.h>
 
-#include <string.h>  // for memcmp, memcpy, memset, strlen
+#include <string.h>
 
 #include "generated/char_names_unicode.h"
 
-// ============================================================================
-//
-// The names of the characters, by the loose matching of UAX44-LM2
-//
-// ============================================================================
+// The names of the characters, by the loose matching of UAX44-LM2.
 
 #if CHAR_NAME_SEQUENCE_MAX_CODES > NK_MAX_CHAR_NAME_CODES
 #error "a named sequence longer than NK_MAX_CHAR_NAME_CODES"
@@ -24,10 +20,8 @@ static inline uint8_t to_lower(uint8_t c) {
 }
 
 // UAX44-LM2: "ignore case, whitespace, underscore ('_'), and all medial
-// hyphens except the hyphen in U+1180 HANGUL JUNGSEONG O-E". A medial hyphen
-// is between two letters or digits of the name as it is written. White_Space
-// in ASCII is U+0009..U+000D and U+0020. `key` has CHAR_NAME_MAX_BYTES + 8
-// bytes, for the zeros after the key.
+// hyphens except the hyphen in U+1180 HANGUL JUNGSEONG O-E". `key` has
+// CHAR_NAME_MAX_BYTES + 8 bytes, for the zeros after the key.
 static bool normalize(const uint8_t* name, size_t n, uint8_t* key, size_t* out_len) {
   size_t len = 0;
   bool hyphen_at_kept = false;
@@ -58,10 +52,6 @@ static bool normalize(const uint8_t* name, size_t n, uint8_t* key, size_t* out_l
   *out_len = len;
   return true;
 }
-
-// ----------------------------------------------------------------------------
-// The names derived by rule
-// ----------------------------------------------------------------------------
 
 static bool starts_with(const uint8_t* key, size_t len, const char* prefix, size_t* rest) {
   // Most of the prefixes differ from the key at the first byte.
@@ -141,10 +131,6 @@ static bool derived_code(const uint8_t* key, size_t len, uint32_t* out_code) {
   }
   return false;
 }
-
-// ----------------------------------------------------------------------------
-// The table
-// ----------------------------------------------------------------------------
 
 // The number of the bytes of the phrase, then the numbers of its words.
 static const uint8_t* record_phrase(uint32_t record) {

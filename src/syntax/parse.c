@@ -3,8 +3,8 @@
 #include <naraku/internal/lex.h>
 #include <naraku/internal/syntax.h>
 
-#include <string.h>  // for memcpy, memcmp, strlen
-#include <stdint.h>  // for SIZE_MAX
+#include <string.h>
+#include <stdint.h>
 
 nk_error_t nk_parser_init(
   const uint8_t* pattern_bytes,
@@ -15,12 +15,6 @@ nk_error_t nk_parser_init(
 ) {
   return ink_parser_init(pattern_bytes, pattern_bytes_end, enc, enc->scheme, options, out_parser);
 }
-
-// ==========================================================================
-//
-// Parser implementation
-//
-// ==========================================================================
 
 static inline size_t span_offset_from_bytes(nk_parser_t* parser, const uint8_t* span_bytes) {
   return (size_t)(span_bytes - parser->pattern_bytes_begin);
@@ -293,7 +287,6 @@ parse_string_disjunction(nk_parser_t* parser, const token_t* open_tok, nk_class_
       case TK_STRING_DISJUNCTION_ALT:
       case TK_STRING_DISJUNCTION_CLOSE:
       {
-        // An empty alternative spans nothing at its end.
         const uint8_t* span_bytes = pieces.len == 0 ? tok.span_bytes : class_expr_span_bytes(parser, pieces.pieces[0]);
         const uint8_t* span_bytes_end =
           pieces.len == 0 ? tok.span_bytes : class_expr_span_end_bytes(parser, pieces.pieces[pieces.len - 1]);
@@ -1491,7 +1484,6 @@ static nk_error_t parse_quantifier(nk_parser_t* parser, token_t* tok, nk_node_t*
   }
 
   while (tok->type == TK_QUANTIFIER) {
-    // What the quantifier repeats, in non-capturing groups or not.
     const nk_node_t* target = *out_node_ptr;
     while (target->type == NK_NODE_TYPE_GROUP) {
       target = ((const nk_group_node_t*)target)->child;

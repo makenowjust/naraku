@@ -3,16 +3,11 @@
 #include <naraku/internal/lex.h>
 #include <naraku/internal/syntax.h>
 
-#include <stdint.h>  // for SIZE_MAX
+#include <stdint.h>
 
 // The light parser decides as the parser and the resolution of the references
-// do, without building the tree. It follows the same steps of parsing (the
-// same tokens in the same order, the same depths), so that the errors, their
-// places, and the warnings are the same.
-//
-// In place of a tree, a step tells only whether what it parsed is an
-// assertion and which quantifier it is, which is all that the parser looks at
-// in the tree when parsing.
+// do, without building the tree. It follows the same steps of parsing, so that
+// the errors and the warnings are the same.
 
 // ==========================================================================
 //
@@ -151,7 +146,6 @@ static inline bool is_char_class_range_end_token(token_type_t type) {
          type == TK_CHAR_NAME;
 }
 
-// A code given up after an error is not checked.
 static nk_error_t light_check_code(nk_parser_t* parser, const token_t* tok, bool* out_is_valid) {
   *out_is_valid = false;
   if (tok->data.code.is_given_up) {
@@ -183,7 +177,6 @@ static nk_error_t light_parse_codes(nk_parser_t* parser, token_t* tok, bool* out
   return err;
 }
 
-// An item of a class, as far as a range looks at it.
 typedef struct {
   const uint8_t* span_bytes;
   const uint8_t* span_bytes_end;
@@ -778,7 +771,6 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, l
     }
     case TK_OPTION_GROUP_OPEN:
     {
-      // A group of options is a group around its contents.
       parser_state_t saved_state;
       parser_state_save(parser, &saved_state);
       parser_state_apply_option(parser, tok);

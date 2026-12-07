@@ -30,8 +30,6 @@ static size_t first_fold_of(const ink_charset_t* cs, uint32_t code) {
   return (size_t)(base - cs->folds) + (base->code < code ? 1 : 0);
 }
 
-// The full folding with the full case folding if the code has one, otherwise
-// the simple folding.
 static const ink_charset_fold_t* fold_entry(const ink_charset_t* cs, nk_case_fold_t case_fold, uint32_t code) {
   // Most codes of a multibyte charset are above the last code with a folding.
   if (cs->fold_count == 0 || code > cs->folds[cs->fold_count - 1].code) {

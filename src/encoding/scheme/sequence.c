@@ -1,12 +1,6 @@
 #include "common.h"
 
-#include <string.h>  // for memcpy
-
-// ============================================================================
-//
-// Operations on a whole byte sequence
-//
-// ============================================================================
+#include <string.h>
 
 // Returns the length of the ASCII prefix of `p[0..n)`, reading a word at a
 // time.

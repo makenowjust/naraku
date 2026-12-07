@@ -1,7 +1,7 @@
 #include <naraku/internal/charset.h>
 
-#include <stdint.h>  // for SIZE_MAX
-#include <string.h>  // for memchr
+#include <stdint.h>
+#include <string.h>
 
 #include "generated/grapheme_unicode.h"
 
@@ -9,19 +9,16 @@
 //
 // Grapheme clusters
 //
-// The boundaries are found by an automaton made from the rules of UAX #29: a
-// transition from the class of a character tells whether the position before
-// it is a boundary and gives the state after it. The state is all that the
-// rules need of the text before a position.
-//
-// The boundaries between the characters of a code mapped to a sequence are
+// An automaton made from the rules of UAX #29: a transition from the class of
+// a character tells whether the position before it is a boundary and gives
+// the state after it. The boundaries inside a code mapped to a sequence are
 // dropped.
 //
 // ============================================================================
 
 typedef enum {
   READ_UNICODE = 0,
-  /** CR LF, or one character (the compat mode of the other encodings). */
+  /** CR LF or one character, for the compat mode of the other encodings. */
   READ_CR_LF = 1,
   READ_LIMITED = 2,
   READ_MAPPED = 3,
@@ -172,14 +169,9 @@ static size_t cluster_end(const reader_t* r, unsigned* state, const uint8_t* p, 
   return n;
 }
 
-// ----------------------------------------------------------------------------
-// Going back to a boundary that does not depend on the text before it
-// ----------------------------------------------------------------------------
-
 // Returns a position at or before `from` where a unit of the scan forward from
-// the start of the text begins. In the schemes of longer units,
-// `nk_scheme_char_head` follows what a first byte declares, which may differ
-// from the units of the scan forward in broken bytes.
+// the start of the text begins: in broken bytes, `nk_scheme_char_head` may
+// differ from it.
 static size_t unit_head_at_or_before(nk_scheme_t s, const uint8_t* p, size_t n, size_t from) {
   switch (s) {
     case NK_SCHEME_CESU_8:
@@ -196,14 +188,11 @@ static size_t unit_head_at_or_before(nk_scheme_t s, const uint8_t* p, size_t n, 
   }
 }
 
-// Returns a boundary at or before `pos` that does not depend on the text
-// before it: a boundary after a character whose class decides the state after
-// it alone (GRAPHEME_SYNC_STATES). The rules that look further back than one
-// character (GB9c, GB11, GB12 and GB13) look back only over the classes of
-// their runs, so a character of any other class cuts them.
-//
-// The windows double, as the boundary may be far back: a run of regional
-// indicators has none.
+// Returns a boundary at or before `pos` after a character whose class alone
+// decides the state after it. The rules that look further back (GB9c, GB11,
+// GB12 and GB13) look only over the classes of their runs, which such a
+// character cuts. The window doubles, as a run of regional indicators has no
+// such boundary.
 static size_t
 back_to_independent_boundary(const reader_t* r, const uint8_t* p, size_t n, size_t pos, unsigned* out_state) {
   size_t window = 64;
@@ -233,10 +222,6 @@ back_to_independent_boundary(const reader_t* r, const uint8_t* p, size_t n, size
     window *= 2;
   }
 }
-
-// ----------------------------------------------------------------------------
-// The public functions
-// ----------------------------------------------------------------------------
 
 size_t nk_encoding_grapheme_next(
   const nk_encoding_t* enc,

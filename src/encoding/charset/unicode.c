@@ -1,6 +1,6 @@
 #include <naraku/internal/charset.h>
 
-#include <string.h>  // for memcpy
+#include <string.h>
 
 #define FOLD (1 << 0)
 #define FOLD_FULL (1 << 1)
@@ -185,13 +185,13 @@ size_t ink_charset_unicode_fold(nk_case_fold_t case_fold, uint32_t code, uint32_
   }
 
   if (case_fold.locale == NK_CASE_FOLD_LOCALE_TURKIC) {
-    if (code == 0x0049) {            // LATIN CAPITAL LETTER I
-      out_folded_codes[0] = 0x0131;  // LATIN SMALL LETTER DOTLESS I
+    if (code == 0x0049) {
+      out_folded_codes[0] = 0x0131;
       return 1;
     }
 
-    if (code == 0x0130) {            // LATIN CAPITAL LETTER I WITH DOT ABOVE
-      out_folded_codes[0] = 0x0069;  // LATIN SMALL LETTER I
+    if (code == 0x0130) {
+      out_folded_codes[0] = 0x0069;
       return 1;
     }
   }
@@ -247,13 +247,12 @@ static size_t unicode_unfold_all(
   size_t unfold_items_len = 0;
 
   if (min_len <= 1 && case_fold.locale == NK_CASE_FOLD_LOCALE_TURKIC) {
-    if (folded_codes[0] == 0x0131) {  // LATIN SMALL LETTER DOTLESS I
-      unfold_items_len = unfold_item_add(out_unfold_items, cap, unfold_items_len, 1, 0x0049);  // LATIN CAPITAL LETTER I
+    if (folded_codes[0] == 0x0131) {
+      unfold_items_len = unfold_item_add(out_unfold_items, cap, unfold_items_len, 1, 0x0049);
     }
 
-    if (folded_codes[0] == 0x0069) {  // LATIN SMALL LETTER I
-      unfold_items_len =
-        unfold_item_add(out_unfold_items, cap, unfold_items_len, 1, 0x0130);  // LATIN CAPITAL LETTER I WITH DOT ABOVE
+    if (folded_codes[0] == 0x0069) {
+      unfold_items_len = unfold_item_add(out_unfold_items, cap, unfold_items_len, 1, 0x0130);
     }
   }
 
@@ -354,9 +353,8 @@ nk_error_t ink_charset_unicode_each_fold(nk_case_fold_t case_fold, ink_fold_visi
   for (size_t i = 0; i < sizeof(UNICODE_FOLD_ITEMS) / sizeof(struct unicode_fold_item); i++) {
     const struct unicode_fold_item* item = &UNICODE_FOLD_ITEMS[i];
 
-    if (item->from_code == 0x0049 && case_fold.locale == NK_CASE_FOLD_LOCALE_TURKIC) {  // LATIN CAPITAL
-                                                                                        // LETTER I
-      uint32_t folded_code = 0x0131;                                                    // LATIN SMALL LETTER DOTLESS I
+    if (item->from_code == 0x0049 && case_fold.locale == NK_CASE_FOLD_LOCALE_TURKIC) {
+      uint32_t folded_code = 0x0131;
       nk_error_t err = callback(item->from_code, &folded_code, 1, user_data);
       if (err != 0) {
         return err;
@@ -364,10 +362,8 @@ nk_error_t ink_charset_unicode_each_fold(nk_case_fold_t case_fold, ink_fold_visi
       continue;
     }
 
-    if (item->from_code == 0x0130 && case_fold.locale == NK_CASE_FOLD_LOCALE_TURKIC) {  // LATIN CAPITAL
-                                                                                        // LETTER I WITH DOT
-                                                                                        // ABOVE
-      uint32_t folded_code = 0x0069;                                                    // LATIN SMALL LETTER I
+    if (item->from_code == 0x0130 && case_fold.locale == NK_CASE_FOLD_LOCALE_TURKIC) {
+      uint32_t folded_code = 0x0069;
       nk_error_t err = callback(item->from_code, &folded_code, 1, user_data);
       if (err != 0) {
         return err;
@@ -494,7 +490,6 @@ size_t ink_charset_unicode_case_map_simple(nk_case_map_op_t op, uint32_t code, u
       return simple_case_map_kind(2, code, out_codes);
     case NK_CASE_MAP_SWAPCASE:
     {
-      // Down when the code has a lowercase other than itself, up otherwise.
       simple_case_map_kind(0, code, out_codes);
       if (out_codes[0] != code) {
         return 1;
@@ -652,7 +647,6 @@ static int conditional_case_map(
         len = e->upper_len;
         break;
       case NK_CASE_MAP_SWAPCASE:
-        // An uppercase code goes down; the others go up.
         if (e->lower_len != 1 || e->lower[0] != code) {
           to = e->lower;
           len = e->lower_len;

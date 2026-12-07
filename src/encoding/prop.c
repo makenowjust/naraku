@@ -2,7 +2,7 @@
 
 #include <naraku/internal/name_hash.h>
 
-#include <string.h>  // for memcmp
+#include <string.h>
 
 #include "generated/name2prop.h"
 
@@ -18,8 +18,7 @@ static nk_error_t lookup_name(const uint8_t* name, size_t n, uint16_t* out_value
       return NK_ERR_INVALID_CHAR_PROP_NAME;
     }
     // ASCII case, `_`, `-` and white space are ignored, as Ruby's names of
-    // the properties and UAX44-LM3. White_Space in ASCII is U+0009..U+000D and
-    // U+0020.
+    // the properties and UAX44-LM3.
     if (c == '_' || c == '-' || c == ' ' || (c >= '\t' && c <= '\r')) {
       continue;
     }

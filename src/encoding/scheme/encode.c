@@ -1,11 +1,5 @@
 #include "common.h"
 
-// ============================================================================
-//
-// Encoding
-//
-// ============================================================================
-
 static inline nk_encode_t encode_fail(nk_encode_status_t status) {
   return (nk_encode_t){.written = 0, .status = (uint8_t)status};
 }

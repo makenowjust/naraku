@@ -5,7 +5,7 @@
 #include <naraku/internal/arena.h>
 #include <naraku/internal/syntax.h>
 
-#include <stdint.h>  // for SIZE_MAX
+#include <stdint.h>
 
 nk_error_t ink_parser_init(
   const uint8_t* pattern_bytes,
@@ -163,12 +163,10 @@ void ink_parser_write_setting(nk_parser_t* parser, nk_execution_setting_t settin
       written->max_parse_stack_size = (size_t)value;
       lower_size(&limits->max_parse_stack_size, (size_t)value);
       break;
-    // The limit of compiling is kept for the compiler.
     case NK_EXECUTION_SETTING_MAX_NFA_SIZE:
       written->max_nfa_size = (size_t)value;
       lower_size(&limits->max_nfa_size, (size_t)value);
       break;
-    // The limits of the matchings are only recorded.
     case NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE:
       settings->match_limits.max_match_stack_size = (size_t)value;
       break;

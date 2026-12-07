@@ -4,7 +4,7 @@
 #include <naraku/internal/arena.h>
 #include <naraku/internal/syntax.h>
 
-#include <string.h>  // for memcpy
+#include <string.h>
 
 nk_error_t ink_pbuf_append(nk_arena_t* arena, nk_pbuf_t* buf1, const nk_pbuf_t* buf2) {
   if (buf1->type == NK_PBUF_VIEW && buf2->type == NK_PBUF_VIEW && buf1->bytes_end == buf2->bytes) {

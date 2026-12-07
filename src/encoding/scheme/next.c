@@ -1,11 +1,5 @@
 #include "common.h"
 
-// ============================================================================
-//
-// Byte tables
-//
-// ============================================================================
-
 // clang-format off
 const int8_t nk_scheme_utf_8_width[256] = {
   1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
@@ -190,12 +184,6 @@ const int8_t nk_scheme_shift_jis_second_bytes[256] = {
 };
 // clang-format on
 
-// ============================================================================
-//
-// Reading one character
-//
-// ============================================================================
-
 static inline nk_char_t char_valid(uint32_t code, size_t len) {
   return (nk_char_t){.code = code, .len = (uint8_t)len, .status = NK_CHAR_VALID, .missing = 0};
 }
@@ -230,8 +218,7 @@ static nk_char_t shift_jis_next(const uint8_t* p, size_t n) {
   }
 }
 
-// EUC-JP: JIS X 0208; SS2 and JIS X 0201 katakana; SS3 and JIS X 0212, as
-// Onigmo's EUC-JP. The code of a multibyte scheme is the bytes packed.
+// As Onigmo's EUC-JP.
 static nk_char_t euc_jp_next(const uint8_t* p, size_t n) {
   uint8_t b0 = p[0];
   if (b0 < 0x80) {
@@ -275,7 +262,7 @@ static nk_char_t dbcs_next(nk_scheme_t s, const uint8_t* p, size_t n) {
   return char_valid(((uint32_t)b0 << 8) | p[1], 2);
 }
 
-// GB18030, as Onigmo's.
+// As Onigmo's GB18030.
 static nk_char_t gb18030_next(const uint8_t* p, size_t n) {
   uint8_t b0 = p[0];
   if (b0 < 0x80) {
@@ -308,7 +295,7 @@ static nk_char_t gb18030_next(const uint8_t* p, size_t n) {
   return char_valid(((uint32_t)b0 << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3], 4);
 }
 
-// EUC-TW: CNS 11643 plane 1; SS2 and the planes 1..16, as Onigmo's.
+// As Onigmo's EUC-TW.
 static nk_char_t euc_tw_next(const uint8_t* p, size_t n) {
   uint8_t b0 = p[0];
   if (b0 < 0x80) {
@@ -364,7 +351,6 @@ static inline uint32_t unit32(const uint8_t* p, bool big) {
              : ((uint32_t)p[3] << 24) | ((uint32_t)p[2] << 16) | ((uint32_t)p[1] << 8) | p[0];
 }
 
-// The minimal unit of an invalid UTF-16 or UTF-32 character is a code unit.
 static inline nk_char_t char_invalid_unit(size_t unit, size_t n) {
   return (nk_char_t){.code = 0, .len = (uint8_t)(unit < n ? unit : n), .status = NK_CHAR_INVALID, .missing = 0};
 }
@@ -438,8 +424,7 @@ static nk_char_t wtf_8_next(const uint8_t* p, size_t n) {
   return char_valid(u, 3);
 }
 
-// CESU-8: a supplementary character is a high and a low surrogate of 3 bytes
-// each. A lone surrogate is invalid.
+// CESU-8: a supplementary character is a surrogate pair of 3 bytes each.
 static nk_char_t cesu_8_next(const uint8_t* p, size_t n) {
   uint8_t b0 = p[0];
   if (b0 >= 0xF0) {

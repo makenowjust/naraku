@@ -46,9 +46,8 @@ static inline bool dbcs_second(nk_scheme_t s, uint8_t b) {
   }
 }
 
-// Emacs-Mule, as Emacs reads it (emacs_mule_char in src/coding.c of Emacs
-// 30.2). Emacs reads any private character set of the dimension after either
-// of its leading codes 9A..9B or 9C..9D, where Onigmo took fewer.
+// Emacs-Mule, as emacs_mule_char in src/coding.c of Emacs 30.2, which takes
+// more private character sets than Onigmo.
 static inline bool is_emacs_mule_trail(uint8_t b) {
   return b >= 0xA0;
 }

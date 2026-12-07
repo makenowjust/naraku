@@ -3,14 +3,8 @@
 #include <naraku/internal/lex.h>
 #include <naraku/internal/syntax.h>
 
-#include <string.h>  // for memcpy, memcmp, strlen
-#include <stdint.h>  // for SIZE_MAX
-
-// ==========================================================================
-//
-// Lexer implementation
-//
-// ==========================================================================
+#include <string.h>
+#include <stdint.h>
 
 static inline bool is_decimal_digit(uint32_t code) {
   return '0' <= code && code <= '9';
@@ -30,8 +24,7 @@ static inline bool is_ascii_printable(uint32_t code) {
 
 // A line continuation, `\` followed by a newline, is dropped wherever it is
 // written. Only the character right after the `\` of an escape is read as it
-// is written (`peek_raw`, `consume_raw`). A span over a line continuation takes
-// it in.
+// is written. A span over a line continuation takes it in.
 
 static const uint8_t* skip_line_continuations(const nk_parser_t* parser, const uint8_t* bytes) {
   const uint8_t* end = parser->pattern_bytes_end;
@@ -96,8 +89,8 @@ static inline bool is_at_end(nk_parser_t* parser) {
 }
 
 /**
- * Only for the character right after the `\` of an escape. Callers should still
- * check bounds and return context-specific errors.
+ * Only for the character right after the `\` of an escape. The caller checks
+ * the bounds.
  */
 static inline nk_error_t peek_raw(nk_parser_t* parser, int8_t* out_width, uint32_t* out_code) {
   if (parser->pattern_bytes >= parser->pattern_bytes_end) {
@@ -125,8 +118,7 @@ static inline nk_error_t peek_raw(nk_parser_t* parser, int8_t* out_width, uint32
 }
 
 /**
- * Callers should still check bounds (`is_at_end`) and return context-specific
- * errors.
+ * The caller checks the bounds.
  */
 static inline nk_error_t peek(nk_parser_t* parser, int8_t* out_width, uint32_t* out_code) {
   if (parser->pattern_bytes < parser->pattern_bytes_end) {
@@ -302,7 +294,7 @@ static nk_error_t lex_bounded_quantifier(
     return NK_SUCCESS;
   }
 
-  if (code == ',') {  // `{n,}` or `{n,m}`
+  if (code == ',') {
     parser->pattern_bytes += width;
 
     if (is_at_end(parser)) {
@@ -337,7 +329,7 @@ static nk_error_t lex_bounded_quantifier(
       }
       *out_has_max = false;
     }
-  } else {  // `{n}`
+  } else {
     if (!has_explicit_min) {
       return NK_SUCCESS;
     }
@@ -517,9 +509,6 @@ static nk_error_t recover_from_escape_error(nk_parser_t* parser, nk_error_t err,
   return NK_SUCCESS;
 }
 
-/**
- * Skips up to `}`, unless `)` or the end of the pattern comes first.
- */
 static nk_error_t skip_code_escape_brace(nk_parser_t* parser, bool* out_is_skipped) {
   *out_is_skipped = false;
   const uint8_t* bytes = parser->pattern_bytes;
@@ -1073,7 +1062,6 @@ static nk_error_t lex_escape_single_byte(nk_parser_t* parser, const uint8_t* esc
       }
 
       default:
-        // E.g., `\M-\あ`.
         if (!is_ascii_printable(code)) {
           set_error_span(parser, escape_bytes, parser->pattern_bytes + width);
           return invalid_code_error;
@@ -1113,8 +1101,8 @@ static nk_error_t lex_continued_escape_bytes(
 /**
  * An escape of a byte begins a run of them, of which the first character is
  * read; another escape is its ASCII character, of the same code in every
- * encoding (`\n` is U+000A also in UTF-16LE). `reads_back_refs` tells whether
- * the digits after `\` may be a back reference there, which ends a run.
+ * encoding. `reads_back_refs` tells whether the digits after `\` may be a back
+ * reference there, which ends a run.
  */
 static nk_error_t
 lex_char_escape(nk_parser_t* parser, const uint8_t* escape_bytes, bool reads_back_refs, uint32_t* out_code) {
@@ -1795,7 +1783,6 @@ static nk_error_t lex_capture_num_or_name(
   }
 
   if ((is_forward_relative || sign < 0) && num == 0) {
-    // A relative number must not be zero.
     set_error_span_to_current(parser, num_begin);
     return NK_ERR_INVALID_GROUP_NUMBER;
   }
@@ -1894,7 +1881,7 @@ static nk_error_t lex_capture_num_or_name_with_depth(
 ) {
   *out_has_depth = false;
 
-  // Any other `+` or `-` is a part of the name (e.g., `\k<dec-octet>`).
+  // Any other `+` or `-` is a part of the name.
   const uint8_t* depth_begin = find_depth_suffix(parser, terminator);
 
   nk_error_t err = lex_capture_num_or_name(
@@ -2181,7 +2168,6 @@ static nk_error_t lex_common_escape(
       return NK_SUCCESS;
     }
 
-    // The escapes of bytes, a run of which is read into characters
     case '0':
     case '1':
     case '2':
@@ -2194,7 +2180,6 @@ static nk_error_t lex_common_escape(
     case 'c':
     case 'C':
     case 'M':
-    // The escapes of the control characters, which are characters, not bytes
     case 'n':
     case 't':
     case 'r':
@@ -3255,7 +3240,6 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
         }
 
         switch (code) {
-          // Grapheme cluster/keep operator/newline:
           case 'X':
             out_token->type = TK_GRAPHEME_CLUSTER;
             return NK_SUCCESS;
@@ -3266,7 +3250,6 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
             out_token->type = TK_NEWLINE;
             return NK_SUCCESS;
 
-          // Assertions:
           case 'b':
             out_token->type = TK_ASSERTION;
             out_token->data.assertion.type = NK_ASSERTION_TYPE_WORD_BOUNDARY;
@@ -3301,7 +3284,6 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
             out_token->data.assertion.type = NK_ASSERTION_TYPE_BEGIN_OF_MATCHING;
             return NK_SUCCESS;
 
-          // Named back-reference:
           case 'k':
           {
             const uint8_t* back_ref_begin = out_token->span_bytes;
@@ -3380,7 +3362,6 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
             return NK_SUCCESS;
           }
 
-          // Sub-expression call:
           case 'g':
           {
             const uint8_t* subexp_call_begin = out_token->span_bytes;

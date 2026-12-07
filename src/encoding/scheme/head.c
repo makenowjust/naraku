@@ -1,12 +1,6 @@
 #include "common.h"
 
-#include <string.h>  // for memset
-
-// ============================================================================
-//
-// Backward scanning
-//
-// ============================================================================
+#include <string.h>
 
 // Backward scanning finds the start of the sequence that covers `pos`, where a
 // sequence is what its first byte declares, valid or not, as Onigmo's
@@ -42,15 +36,13 @@ static size_t shift_jis_char_head(const uint8_t* p, size_t pos) {
     return pos;
   }
 
-  // If the byte before `k` cannot be the first byte of a double-byte
-  // sequence, no sequence crosses `k`, so `k` is the head of a sequence.
+  // No sequence crosses `k` after a byte that cannot be a first byte.
   size_t k = pos;
   while (k > 0 && nk_scheme_shift_jis_first_bytes[p[k - 1]] == 2) {
     k--;
   }
 
-  // Every byte from `k` to `pos` can be a second byte, so every sequence from
-  // `k` has 2 bytes.
+  // Every sequence from `k` has 2 bytes.
   return k + ((pos - k) & ~(size_t)1);
 }
 
@@ -97,9 +89,8 @@ static size_t dbcs_char_head(nk_scheme_t s, const uint8_t* p, size_t pos) {
     return pos;
   }
 
-  // The run of the bytes before `pos` that can be both first bytes and second
-  // bytes. The first bytes of Big5-HKSCS and Big5-UAO below A1 cannot be
-  // second bytes.
+  // The first bytes of Big5-HKSCS and Big5-UAO below A1 cannot be second
+  // bytes.
   uint8_t lo = s == NK_SCHEME_GBK || s == NK_SCHEME_CP949 ? 0x81 : 0xA1;
   uint8_t width = (uint8_t)(0xFE - lo);
   size_t k = pos;
@@ -107,15 +98,12 @@ static size_t dbcs_char_head(nk_scheme_t s, const uint8_t* p, size_t pos) {
     k--;
   }
 
-  // If the byte before `k` cannot be a first byte, no sequence crosses `k`. If
-  // it is a first byte that cannot be a second byte, no sequence before it
-  // covers it, so a sequence starts at it.
+  // A first byte that cannot be a second byte starts a sequence.
   if (k > 0 && dbcs_first(s, p[k - 1])) {
     k--;
   }
 
-  // Every byte from `k` to `pos - 1` is a first byte, and every byte after `k`
-  // up to `pos` can be a second byte, so every sequence from `k` has 2 bytes.
+  // Every sequence from `k` has 2 bytes.
   return k + ((pos - k) & ~(size_t)1);
 }
 
@@ -162,9 +150,7 @@ static size_t gb18030_char_head(const uint8_t* p, size_t n, size_t pos) {
     k--;
   }
   if (k < 2 || !is_gb18030_digit(p[k - 1]) || !is_gb18030_lead(p[k - 2])) {
-    // No sequence crosses `k`. Every byte from `k` to `pos - 1` is 81..FE,
-    // which can also be a second byte, so every sequence from `k` before
-    // `pos - 1` has 2 bytes.
+    // No sequence crosses `k`, and every sequence from `k` has 2 bytes.
     return k + ((pos - k) & ~(size_t)1);
   }
 

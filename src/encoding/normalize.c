@@ -1,7 +1,7 @@
 #include <naraku/internal/charset.h>
 
-#include <stdint.h>  // for SIZE_MAX
-#include <string.h>  // for memcpy, memcmp
+#include <stdint.h>
+#include <string.h>
 
 #include "generated/normalization_unicode.h"
 
@@ -9,17 +9,11 @@
 //
 // Unicode normalization
 //
-// The text is read as pieces cut at the boundaries where the normalization of
-// the text after does not depend on the text before. A run of characters that
-// are Yes by the quick check, with the non-starters in the canonical order, is
-// copied as it is.
-//
-// A piece is normalized in a buffer on the stack. A longer piece is normalized
-// as a stream read again from the text, so that nothing is allocated.
-//
-// A non-Unicode encoding maps its codes to Unicode for the normalization, and
-// the result back to its codes: a piece whose result has a character without
-// a code stays as it is.
+// The text is cut into pieces at the boundaries of the normalization; a run
+// that the quick check passes is copied as it is. A piece too long for the
+// buffer on the stack is normalized as a stream, so that nothing is allocated.
+// A piece of a non-Unicode encoding whose result has a character without a
+// code stays as it is.
 //
 // ============================================================================
 
@@ -45,7 +39,6 @@ static inline uint16_t info_of(uint32_t u) {
 
 typedef struct {
   uint16_t not_yes;
-  /** 0 for NFD and NFKD. */
   uint16_t maybe;
   /** The code points below it are starters with the quick check Yes. */
   uint32_t stable_below;
@@ -222,9 +215,9 @@ typedef struct {
   bool ascii_fast;
   /** The scan stops at the first piece that changes, with `read` at its start. */
   bool check_only;
-  /** For the tests: normalize every piece, without the quick check. */
+  /** For the tests. */
   bool without_quick_check;
-  /** For the tests: normalize every piece as a long one. */
+  /** For the tests. */
   bool stream_pieces;
 } params_t;
 
@@ -284,7 +277,6 @@ static inline unsigned scan_class(const params_t* params, uint32_t code) {
       return SCAN_MAY_CHANGE;
     }
     if (chars.u == UNMAPPED) {
-      // A piece by itself, as it is.
       return 0;
     }
     u = chars.u;
@@ -488,8 +480,6 @@ NARAKU_INLINE size_t encode_items(nk_scheme_t scheme, const params_t* params, co
   }
   for (size_t i = 0; i < w->len;) {
     uint32_t u = ITEM_CODE(w->items[i]);
-    // A code mapped to a sequence whose characters are the next code points
-    // is that code.
     uint32_t source = w->items[i].source;
     size_t step = 1;
     uint32_t code;
@@ -651,8 +641,6 @@ static bool output_next(const stream_t* s, output_t* it, element_t* e) {
   if (e->ccc != 0) {
     return true;
   }
-  // The final value of a starter by a first scan of the characters up to the
-  // next starter, then the characters that it does not take by a second one.
   order_t scan = it->order;
   uint32_t value = e->u;
   bool between = false;
@@ -759,7 +747,6 @@ static size_t piece_end(nk_scheme_t scheme, const params_t* params, const uint8_
   return pos;
 }
 
-// A first pass for the length of the result, and a second one to write it.
 static piece_t normalize_long_piece(
   nk_scheme_t scheme,
   const params_t* params,
@@ -976,7 +963,6 @@ NARAKU_INLINE nk_normalize_t normalize_run(
     last_ccc = 0;
   }
 
-  // The run up to the end, or up to an invalid character, is unchanged.
   if (!check_only) {
     size_t end = copy_run(scheme, params, src, n, span, pos, dst, cap, &written);
     if (end != pos) {

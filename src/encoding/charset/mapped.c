@@ -574,7 +574,6 @@ nk_error_t ink_charset_mapped_prop_ranges(
   for (size_t v = 0; v < cs->valid_count; v++) {
     for (uint32_t code = cs->valid[2 * v];; code++) {
       if (cs->linear_form != INK_CHARSET_LINEAR_NONE && ink_charset_linear_index(cs->linear_form, code) != UNMAPPED) {
-        // The rest of this valid range is in the linear area.
         break;
       }
       while (p < cs->private_use_count && cs->private_use[2 * p + 1] < code) {

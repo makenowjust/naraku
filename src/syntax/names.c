@@ -3,7 +3,6 @@
 #include <naraku/syntax.h>
 #include <naraku/internal/syntax.h>
 
-// False if the name has a character out of ASCII or is too long.
 static bool name_to_ascii(nk_scheme_t scheme, const nk_pbuf_t* name_buf, uint8_t* out, size_t cap, size_t* out_len) {
   size_t len = 0;
   const uint8_t* bytes = name_buf->bytes;
@@ -19,10 +18,7 @@ static bool name_to_ascii(nk_scheme_t scheme, const nk_pbuf_t* name_buf, uint8_t
   return true;
 }
 
-/**
- * Whether the property may be used in `\p{...}`, as Ruby does. Newline and
- * XPosixPunct are internal.
- */
+/** Newline and XPosixPunct are internal and not allowed in `\p{...}`. */
 static bool char_prop_name_allowed(nk_charset_mode_t mode, nk_scheme_t scheme, nk_char_prop_t char_prop) {
   if (char_prop > NK_MAX_CHAR_PROP) {
     return false;
