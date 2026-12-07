@@ -2,43 +2,24 @@
 
 module Naraku
   class Compiler
-    # The bytes from which the matching from each block may succeed: for each
-    # block, the bytes at the position where the matching enters it from which
-    # it may succeed, and whether it may at the end of the string, as the bits
-    # of an integer (bit 256 for the end of the string). It is a backward
-    # analysis of the flow of the blocks, to the least fixed point. The sets
-    # are larger than the true ones: from a byte out of the set of a block, the
-    # matching from it fails.
+    # The bytes from which the matching from each block may succeed, and
+    # whether it may at the end of the string: a backward analysis of the flow
+    # of the blocks, to the least fixed point. The sets may be larger than the
+    # true ones, but from a byte out of the set of a block, the matching from
+    # it fails.
     #
     # The matching from a block in an atomic group or a lookaround succeeds
-    # where it reaches its end: the atomic group takes the first way its
-    # contents reach the end, whatever the matching after it does, and so
-    # does a lookaround.
+    # where it reaches its end, as the atomic group takes the first way its
+    # contents reach the end whatever the matching after it does.
     #
-    # An operation that reads a character forward makes the set the first
-    # bytes of the characters it may read (for a string under `i`, those of
-    # the characters whose case foldings begin its case folding). One that
-    # reads backward, a back reference, and the ends of the structures where
-    # the matching succeeds (`match`, the end of an atomic group, of a
-    # positive lookaround, of a subroutine, of the contents of a negative
-    # lookaround and of a shortest match) make it all the bytes and the end;
-    # the other operations let the set after them through. Before a positive
-    # lookahead, the set is those of its contents and of the matching after
-    # it, both (it moves back to the position); before a lookbehind, the set
-    # after it. The sets are not those of the position in the contents of a
-    # lookbehind, nor in a subroutine read backward, where the matching moves
-    # backward.
-    #
-    # It is translated to C (kikyo/README.md).
+    # The sets are not those of the position in the contents of a lookbehind,
+    # nor in a subroutine read backward, where the matching moves backward.
     class FirstBytes # :nodoc:
       # @rbs!
-      #   # A set of the bytes and of the end of the string: the bit of each
-      #   # byte, and the bit 256 for the end.
+      #   # The bit 256 is the end of the string.
       #   %a{bits: 257}
       #   type byte_set = Integer
       #
-      #   # A string after the case folding by a case folding of the IR: the
-      #   # indices of both.
       #   %a{fields: fold_str fold}
       #   type folded_str = [usize, usize]
 
@@ -46,7 +27,6 @@ module Naraku
       END_OF_STRING = 1 << 256 #: byte_set
       ANYTHING = ALL_BYTES | END_OF_STRING #: byte_set
 
-      # The newline, which `.` does not read.
       NEWLINE = 0x0A #: u32
 
       # @rbs @ir: IR
@@ -68,19 +48,14 @@ module Naraku
         @peeks = {}
         @case_folds = CaseFolds.new(enc, encoding_cache)
         @entries = Array.new(ir.blocks.size, 0)
-        # The set after the end of each positive lookaround.
         @after_looks = Array.new(ir.num_looks, 0)
         @changed = false
         solve
       end
 
-      # The set of the entry of the block `block`.
-      #
       #: (usize block) -> byte_set
       def [](block) = @entries[block]
 
-      # The sets after each operation of the block `block`.
-      #
       #: (usize block) -> Array[byte_set]
       def after_ops(block)
         ops = @ir.blocks[block].ops
@@ -94,17 +69,11 @@ module Naraku
         values
       end
 
-      # The bytes (and the end) whose entries of the table of PEEK `str` have
-      # the bit 0.
-      #
       #: (usize str) -> byte_set
       def peek_bits(str)
         @peeks[str] ||= table_bits(@ir.strs[str])
       end
 
-      # Whether the matching at the terminator of `block` moves backward: in a
-      # lookbehind, or in a subroutine read backward.
-      #
       #: (IR ir, usize block) -> bool
       def self.backward?(ir, block)
         region = ir.blocks[block].region
@@ -120,8 +89,7 @@ module Naraku
 
       private
 
-      # The blocks in turn from the last (most go to the blocks after them),
-      # until no set grows.
+      # The blocks in turn from the last, as most go to the blocks after them.
       #
       #: () -> void
       def solve
@@ -163,8 +131,6 @@ module Naraku
         end
       end
 
-      # The union of the sets of the entries of the blocks.
-      #
       #: (Array[usize] blocks) -> byte_set
       def entries_of(blocks)
         value = 0 #: byte_set
@@ -211,9 +177,8 @@ module Naraku
         bits
       end
 
-      # The first bytes of the characters that the string after the case
-      # folding `fold_str` by the case folding `fold` (of the IR) may begin
-      # with: those whose case foldings are a part of it from its beginning.
+      # The first bytes of the characters whose case foldings are a prefix of
+      # the string after the case folding `fold_str`.
       #
       #: (usize fold_str, usize fold) -> byte_set
       def fold_first_bytes(fold_str, fold)
@@ -228,9 +193,8 @@ module Naraku
         first_bytes(CodeRanges.normalize(ranges))
       end
 
-      # The first bytes of the characters of the set of the code ranges
-      # `ranges`. An invalid byte sequence is read as the code 0. Nothing is
-      # known of the bytes of the encodings incompatible with ASCII.
+      # An invalid byte sequence is read as the code 0. Nothing is known of the
+      # bytes of the encodings incompatible with ASCII.
       #
       #: (Array[C::range] ranges) -> byte_set
       def first_bytes(ranges)
@@ -242,8 +206,6 @@ module Naraku
         invalid ? bytes | byte_range(0x80, 0xFF) : bytes
       end
 
-      # Whether the encoding is compatible with ASCII.
-      #
       #: () -> bool
       def ascii_compatible? = C.scheme_info(C.encoding_t(@enc)[:scheme])[:flags].anybits?(C::SCHEME_FLAG_ASCII_COMPATIBLE)
 
@@ -260,8 +222,7 @@ module Naraku
       end
 
       # The first bytes in UTF-8 of the codes from `first` to `last` whose
-      # sequences are of the length of those from `lo` to `hi`: `lead` with
-      # the bits of the code from `shift` up.
+      # sequences are of the length of those from `lo` to `hi`.
       #
       #: (u32 first, u32 last, u32 lo, u32 hi, u32 lead, u32 shift) -> byte_set
       def lead_bytes(first, last, lo, hi, lead, shift)
@@ -280,9 +241,6 @@ module Naraku
         ranges.any? { it.last > 0x7F } ? bits | byte_range(0x80, 0xFF) : bits
       end
 
-      # The bytes from `first` to `last`: those up to `last` but those below
-      # `first`.
-      #
       #: (u32 first, u32 last) -> byte_set
       def byte_range(first, last) = (ALL_BYTES >> (255 - last)) ^ (ALL_BYTES >> (256 - first))
     end

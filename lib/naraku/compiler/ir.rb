@@ -5,53 +5,35 @@ module Naraku
     # The intermediate representation of a pattern compiled for an encoding:
     # blocks of operations, which keep the concatenations, joined by their
     # terminators. A block runs its operations in order (each may fail),
-    # then its terminator moves to other blocks.
+    # then its terminator moves to other blocks. The parts are in arrays, and
+    # refer to each other by their indices.
     #
-    # The parts are in arrays, and refer to each other by their indices.
+    # The `kind` of an operation but `Assert` is also the name of its
+    # instruction. `atomic` and `shortest_match` are the indices of their
+    # registers.
     #
-    # The operations and the terminators are values of a class for each
-    # kind (below), with named fields. `kind` is the kind as a Symbol, which
-    # `dump` writes before the fields in their order; that of an operation
-    # but `Assert` is also the name of its instruction
-    # (tools/lib/engine_insns.rb). A field of an index is that of an array of the
-    # IR: `str` and `table` of `strs`, `fold_str` of `fold_strs`, `fold` of
-    # `folds`, `set` of `sets`, `groups` of `group_lists`, `repeat` of
-    # `repeats`, `look` of `looks`, and the blocks of `blocks`; `atomic` and
-    # `shortest_match` are the indices of their registers. `mode` is a charset
-    # mode as the value of the C API, and `group` the number of a group.
+    # The regions are the nesting of the structures of the pattern, for the
+    # analyses.
     #
-    # Regions: the nesting of the structures of the pattern (`kind`, a value
-    # of a class for each kind of structure with its data, the region that
-    # encloses it, and the block where it begins), for the analyses. The
-    # terminator of a block is in the region of the block (`region`): the
-    # region where it was set.
-    #
-    # It is translated to C (kikyo/README.md), but `dump`.
+    # `dump` is not translated to C.
     class IR # :nodoc:
       # @rbs!
-      #   # The assertions of the position (`Assert`).
       #   type assertion = :begin_line | :end_line | :begin_string | :end_string | :end_string_loose | :begin_matching
       #
-      #   # A repetition from `min` to `max` (`nil` for no upper bound), whose
-      #   # iterations are checked for emptiness if `checks_empty`.
       #   %a{fields: min max checks_empty}
       #   type repetition = [u32, u32?, bool]
       #
-      #   # A lookaround: whether it is positive, whether its contents may set a
-      #   # group, and whether it reads backward.
+      #   # `sets_groups` is whether its contents may set a group.
       #   %a{fields: positive sets_groups backward}
       #   type look = [bool, bool, bool]
       #
-      #   # A case folding: the charset mode, the kind and the locale.
       #   %a{fields: charset_mode kind locale}
       #   type fold = [C::charset_mode_t, C::case_fold_kind_t, C::case_fold_locale_t]
       #
-      #   # A case folding and its charset mode, as the encoding takes them.
       #   %a{fields: charset_mode case_fold}
       #   type case_folding = [C::charset_mode_t, C::case_fold_t]
       #
-      #   # The contents X of a shortest match: the block where X begins, and
-      #   # whether it is read backward (in a lookbehind).
+      #   # The contents X of a shortest match.
       #   %a{fields: entry backward}
       #   type shortest_match_contents = [usize, bool]
 
@@ -86,8 +68,7 @@ module Naraku
         def kind = :any_but_newline
       end
 
-      # Reads up to the next boundary of the grapheme clusters by the charset
-      # of `mode` (`\X`).
+      # Reads up to the next boundary of the grapheme clusters (`\X`).
       GraphemeCluster = Data.define(
         :mode #: u32
       ) do
@@ -142,15 +123,13 @@ module Naraku
         def kind = :grapheme_cluster_back
       end
 
-      # The assertion `assertion` (of `ASSERTIONS`) at the position.
       Assert = Data.define(
         :assertion #: assertion
       ) do
         def kind = :assert
       end
 
-      # At a byte whose entry of the string `table` (of `INK_PEEK_SIZE` bytes)
-      # has the bit 0 (see `PEEK`).
+      # At a byte whose entry of the string `table` has the bit 0.
       Peek = Data.define(
         :table #: usize
       ) do
@@ -171,36 +150,32 @@ module Naraku
         def kind = :not_word_boundary
       end
 
-      # At a boundary of the grapheme clusters by the charset of `mode` (`\y`).
+      # At a boundary of the grapheme clusters (`\y`).
       GraphemeBoundary = Data.define(
         :mode #: u32
       ) do
         def kind = :grapheme_boundary
       end
 
-      # Not at a boundary of the grapheme clusters by the charset of `mode`
-      # (`\Y`).
+      # Not at a boundary of the grapheme clusters (`\Y`).
       NotGraphemeBoundary = Data.define(
         :mode #: u32
       ) do
         def kind = :not_grapheme_boundary
       end
 
-      # Enters the group `group`.
       CaptureBegin = Data.define(
         :group #: u32
       ) do
         def kind = :capture_begin
       end
 
-      # Leaves the group `group`.
       CaptureEnd = Data.define(
         :group #: u32
       ) do
         def kind = :capture_end
       end
 
-      # Leaves the group `group` read backward.
       CaptureEndBack = Data.define(
         :group #: u32
       ) do
@@ -278,43 +253,37 @@ module Naraku
         def kind = :keep
       end
 
-      # Begins the repetition `repeat`.
       RepeatInit = Data.define(
         :repeat #: usize
       ) do
         def kind = :repeat_init
       end
 
-      # Enters the atomic group `atomic`.
       AtomicBegin = Data.define(
         :atomic #: usize
       ) do
         def kind = :atomic_begin
       end
 
-      # Leaves the atomic group `atomic`.
       AtomicEnd = Data.define(
         :atomic #: usize
       ) do
         def kind = :atomic_end
       end
 
-      # Enters the positive lookaround `look`.
       LookBegin = Data.define(
         :look #: usize
       ) do
         def kind = :look_begin
       end
 
-      # Leaves the positive lookaround `look`.
       LookEnd = Data.define(
         :look #: usize
       ) do
         def kind = :look_end
       end
 
-      # X of the shortest match `shortest_match` is read from the position
-      # (see `SHORTEST_MATCH_FROM`).
+      # X of the shortest match `shortest_match` is read from the position.
       ShortestMatchFrom = Data.define(
         :shortest_match #: usize
       ) do
@@ -322,7 +291,7 @@ module Naraku
       end
 
       # Where the position is nearer than the end that the shortest match
-      # `shortest_match` found (see `BEFORE_SHORTEST_MATCH`).
+      # `shortest_match` found.
       BeforeShortestMatch = Data.define(
         :shortest_match #: usize
       ) do
@@ -330,7 +299,6 @@ module Naraku
       end
 
       # @rbs!
-      #   # An operation.
       #   type op = Str | CharSet | Any | AnyButNewline | GraphemeCluster | StrFold | StrBack | CharSetBack | AnyBack
       #           | AnyButNewlineBack | StrFoldBack | GraphemeClusterBack | Assert | Peek | WordBoundary
       #           | NotWordBoundary | GraphemeBoundary | NotGraphemeBoundary | CaptureBegin | CaptureEnd
@@ -338,8 +306,6 @@ module Naraku
       #           | BackRefLevelBack | BackRefLevelFold | BackRefLevelFoldBack | Keep | RepeatInit | AtomicBegin
       #           | AtomicEnd | LookBegin | LookEnd | ShortestMatchFrom | BeforeShortestMatch
 
-      # The back references, of all the kinds.
-      #
       # @rbs skip
       BACK_REFS = [
         BackRef, BackRefBack, BackRefFold, BackRefFoldBack,
@@ -350,7 +316,6 @@ module Naraku
       # Terminators
       # ----------------------------------------------------------------------
 
-      # Goes to `block`.
       Goto = Data.define(
         :block #: usize
       ) do
@@ -364,9 +329,8 @@ module Naraku
         def kind = :split
       end
 
-      # The head of the repetition `repeat` (see `REPEAT_GREEDY` and
-      # `REPEAT_LAZY` of tools/lib/engine_insns.rb), whose iterations begin at
-      # `body`, and after which the matching goes on at `exit`.
+      # The head of the repetition `repeat`, whose iterations begin at `body`,
+      # and after which the matching goes on at `exit`.
       Repeat = Data.define(
         :repeat, #: usize
         :greedy, #: bool
@@ -376,8 +340,6 @@ module Naraku
         def kind = :repeat
       end
 
-      # The end of an iteration of the repetition `repeat`, whose head is
-      # `head`.
       RepeatEnd = Data.define(
         :repeat, #: usize
         :head, #: usize
@@ -387,7 +349,7 @@ module Naraku
       end
 
       # The negative lookaround `look`, whose contents begin at `body`, and
-      # after which the matching goes on at `after` (see `NEG_LOOK_BEGIN`).
+      # after which the matching goes on at `after`.
       NegLook = Data.define(
         :look, #: usize
         :body, #: usize
@@ -422,10 +384,9 @@ module Naraku
         def kind = :if_set_level
       end
 
-      # The shortest match `shortest_match` of `.*?X` of an absence operator
-      # (`.` reads any character), which begins at `body`; the matching goes
-      # on at `after` when all its ways have failed (see
-      # `SHORTEST_MATCH_BEGIN`).
+      # The shortest match of `.*?X` of an absence operator (`.` reads any
+      # character); the matching goes on at `after` when all its ways have
+      # failed.
       ShortestMatch = Data.define(
         :shortest_match, #: usize
         :body, #: usize
@@ -451,23 +412,19 @@ module Naraku
         def kind = :call
       end
 
-      # The end of a subroutine.
       Return = Data.define do
         def kind = :return
       end
 
-      # The match.
       Match = Data.define do
         def kind = :match
       end
 
-      # Fails.
       Fail = Data.define do
         def kind = :fail
       end
 
       # @rbs!
-      #   # A terminator.
       #   type term = Goto | Split | Repeat | RepeatEnd | NegLook | NegLookEnd | IfSet | IfSetLevel | ShortestMatch
       #             | ShortestMatchEnd | Call | Return | Match | Fail
 
@@ -475,20 +432,16 @@ module Naraku
       # Regions
       # ----------------------------------------------------------------------
 
-      # The whole pattern.
       PatternRegion = Data.define
 
-      # The contents of the lookaround `look`.
       LookaroundRegion = Data.define(
         :look #: usize
       )
 
-      # The contents of the atomic group `atomic`.
       AtomicRegion = Data.define(
         :atomic #: usize
       )
 
-      # The shortest match `shortest_match` of an absence operator: `.*?X`.
       ShortestMatchRegion = Data.define(
         :shortest_match #: usize
       )
@@ -500,38 +453,31 @@ module Naraku
         :shortest_match #: usize?
       )
 
-      # The contents of the group `group`.
       CaptureRegion = Data.define(
         :group #: u32
       )
 
-      # A subroutine: the group `group` (0 for the whole pattern), read
-      # backward if `backward`.
       SubroutineRegion = Data.define(
         :group, #: u32
         :backward #: bool
       )
 
-      # The body of the counted repetition `repeat`.
       RepeatRegion = Data.define(
         :repeat #: usize
       )
 
       # @rbs!
-      #   # The kind of a region, with its data.
       #   type region_kind = PatternRegion | LookaroundRegion | AtomicRegion | ShortestMatchRegion | LoopRegion
       #                    | CaptureRegion | SubroutineRegion | RepeatRegion
 
-      # A block: its operations, its terminator (`nil` until it is set), and
-      # the region where it was set (`nil` until then).
+      # The terminator is in the region where it was set.
       Block = Struct.new(
         :ops, #: Array[op]
         :term, #: term?
         :region #: usize?
       )
 
-      # A region: its kind, the region that encloses it (`nil` for the
-      # pattern and the subroutines), and the block where it begins.
+      # The parent is `nil` for the pattern and the subroutines.
       Region = Struct.new(
         :kind, #: region_kind
         :parent, #: usize?
@@ -540,14 +486,11 @@ module Naraku
 
       attr_reader :blocks #: Array[Block]
       attr_reader :regions #: Array[Region]
-      # The strings, of bytes (the same strings are one).
       attr_reader :strs #: Array[String]
-      # The strings of the codes after the case folding.
       attr_reader :fold_strs #: Array[Array[u32]]
       attr_reader :folds #: Array[fold]
-      # The sets, of code ranges.
       attr_reader :sets #: Array[Array[C::range]]
-      # The lists of the numbers of groups (of the back references).
+      # The lists of the numbers of groups of the back references.
       attr_reader :group_lists #: Array[Array[u32]]
       attr_reader :repeats #: Array[repetition]
       # Whether the contents of each repetition may set a group.
@@ -558,7 +501,6 @@ module Naraku
       attr_accessor :num_looks #: usize
       attr_accessor :num_shortest_matches #: usize
       attr_accessor :num_captures #: u32
-      # The region where the terminators are set (`nil` out of the regions).
       attr_accessor :current_region #: usize?
 
       # @rbs @str_index: Hash[String, usize]
@@ -601,7 +543,7 @@ module Naraku
       #: (usize block, op op) -> void
       def add_op(block, op) = @blocks[block].ops << op
 
-      # The blocks a terminator goes to, in the order they are laid out.
+      # In the order they are laid out.
       #
       #: (term? term) -> Array[usize]
       def successors(term)
@@ -609,12 +551,9 @@ module Naraku
         when Goto then [term.block]
         when Split then term.blocks
         when Repeat then [term.body, term.exit]
-        # The exit, or the block where the matching goes on when the group is
-        # not set, first.
         when RepeatEnd then [term.exit, term.head]
         when IfSet, IfSetLevel then [term.no, term.yes]
         when NegLook, ShortestMatch then [term.body, term.after]
-        # The block after the call, then the subroutine.
         when Call then [term.after, term.target]
         else []
         end
@@ -622,13 +561,8 @@ module Naraku
 
       # The block where the matching from `block` goes on first: past the
       # blocks that only go to another. If they go round a loop, it is the
-      # first block of the loop on the way from `block`.
-      #
-      # The way from `block` (by `passed_to`) ends in a loop, of one block
-      # where it stops. Two walks on it, one of two blocks at a time, meet in
-      # the loop at a distance from `block` that is a multiple of the length
-      # of the loop; walks of one block at a time from `block` and from there
-      # meet at its first block, with no set of the blocks passed.
+      # first block of the loop on the way from `block` (Floyd's cycle
+      # detection, with no set of the blocks passed).
       #
       #: (usize block) -> usize
       def through(block)
@@ -660,58 +594,42 @@ module Naraku
         @regions.size - 1
       end
 
-      # The index of the string `bytes` (the same strings are one).
-      #
       #: (String bytes) -> usize
       def str(bytes)
         bytes = bytes.b.freeze
         @str_index[bytes] ||= (@strs << bytes).size - 1
       end
 
-      # The index of the string of the codes `codes`, after the case folding.
-      #
       #: (Array[u32] codes) -> usize
       def fold_str(codes)
         key = codes.dup.freeze
         @fold_str_index[key] ||= (@fold_strs << key).size - 1
       end
 
-      # The index of the case folding `fold`.
-      #
       #: (fold fold) -> usize
       def fold(fold)
         key = fold.dup.freeze
         @fold_index[key] ||= (@folds << key).size - 1
       end
 
-      # The charset mode and the case folding of the case folding `fold`.
-      #
       #: (usize fold) -> case_folding
       def case_fold_of(fold)
         charset_mode, kind, locale = @folds[fold]
         [charset_mode, { kind:, locale: }]
       end
 
-      # The index of the set of the code ranges `ranges`.
-      #
       #: (Array[C::range] ranges) -> usize
       def set(ranges)
         key = ranges.dup.freeze
         @set_index[key] ||= (@sets << key).size - 1
       end
 
-      # The index of the list of the numbers of groups `nums`.
-      #
       #: (Array[u32] nums) -> usize
       def group_list(nums)
         key = nums.dup.freeze
         @group_list_index[key] ||= (@group_lists << key).size - 1
       end
 
-      # A repetition from `min` to `max` (`nil` for no upper bound), whose
-      # iterations are checked for emptiness if `checks_empty`, and whose
-      # contents may set a group if `sets_groups`.
-      #
       #: (u32 min, u32? max, bool checks_empty, bool sets_groups) -> usize
       def new_repeat(min, max, checks_empty, sets_groups)
         @repeats << [min, max, checks_empty]
@@ -725,9 +643,6 @@ module Naraku
         @num_atomics - 1
       end
 
-      # A lookaround: whether it is positive, whether its contents may set a
-      # group, and whether it reads backward.
-      #
       #: (bool positive, bool sets_groups, bool backward) -> usize
       def new_look(positive, sets_groups, backward)
         @looks << [positive, sets_groups, backward]
@@ -741,7 +656,7 @@ module Naraku
         @num_shortest_matches - 1
       end
 
-      # A text of the blocks, for the tests and the debugging.
+      # For the tests and the debugging.
       #
       # @rbs skip
       def dump
@@ -753,8 +668,6 @@ module Naraku
 
       private
 
-      # The block that `block` only goes to, or `block` if it does more.
-      #
       #: (usize block) -> usize
       def passed_to(block)
         return block unless @blocks[block].ops.empty?
@@ -778,8 +691,6 @@ module Naraku
         end
       end
 
-      # The kind of an operation or a terminator, and its fields in their order.
-      #
       # @rbs skip
       def dump_values(part) = [part.kind, *part.to_h.values].join(' ')
     end

@@ -2,14 +2,11 @@
 
 module Naraku
   class Compiler
-    # Lowers the IR to a program of the virtual machine: lays out the blocks,
-    # and assembles their operations and terminators into instructions, with
-    # the memo locations of the program. It is translated to C
-    # (kikyo/README.md).
+    # Lowers the IR to a program of the virtual machine, with the memo
+    # locations of the program.
     class Lowering # :nodoc:
       # @rbs!
-      #   # The opcodes of the instructions of a program, in the order of
-      #   # tools/lib/engine_insns.rb (those of `ink_opcode_t`).
+      #   # In the order of `ink_opcode_t`.
       #   type opcode = :match | :fail | :jump | :push | :loop_set | :split_peek | :loop_peek | :memo | :str | :set
       #               | :any | :any_but_newline | :grapheme_cluster | :str_fold | :str_back | :set_back | :any_back
       #               | :any_but_newline_back | :grapheme_cluster_back | :str_fold_back | :begin_line | :end_line
@@ -23,82 +20,57 @@ module Naraku
       #               | :shortest_match_from | :shortest_match_end | :before_shortest_match
       #               | :loop_before_shortest_match | :call | :return
       #
-      #   # An instruction: its opcode and its three operands (0 for those that
-      #   # it does not have). Its labels are the indices of the units of 8
-      #   # bytes of the instructions, of which one of three operands takes
-      #   # two (see `units`).
+      #   # The operands that it does not have are 0. Its labels are the
+      #   # indices of the units of 8 bytes of the instructions.
       #   %a{fields: op a b c}
       #   type insn = [opcode, u32, u32, u32]
       #
-      #   # Where a label is: at the beginning of a block, or of a stub (see
-      #   # `emit_stubs`).
       #   type label_kind = :block | :stub
       #
-      #   # A label: the beginning of the block or of the stub `index`.
       #   %a{fields: kind index}
       #   type label = [label_kind, usize]
       #
       #   # An operand of an instruction that is a label, fixed when the label
-      #   # is placed: the instruction, the operand (1 to 3), and the label.
+      #   # is placed.
       #   %a{fields: insn operand label}
       #   type fixup = [usize, usize, label]
       #
-      #   # A stub of a choice: the block of the choice, its branches, those of
-      #   # `targets` from `from`, and the first bytes of the branches of
-      #   # `targets` from each one to the last (see `rest_bytes`).
+      #   # A stub of the choice of the branches of `targets` from `from`.
       #   %a{fields: block targets from rest}
       #   type stub = [usize, Array[usize], usize, Array[FirstBytes::byte_set]]
       #
-      #   # A greedy loop of a character (see `char_loops`): the instruction of
-      #   # its head and its operand, its iteration, and its exit.
       #   %a{fields: op operand body exit}
       #   type char_loop = [opcode, usize, usize, usize]
       #
-      #   # A memo location laid out and memoized: its instruction (the index
-      #   # in `insns`), and its block.
+      #   # A memo location laid out and memoized.
       #   %a{fields: insn block}
       #   type memoized = [usize, usize]
       #
-      #   # A memo location of the program (`ink_memo_location_t`), which its
-      #   # instruction has as its operand `memo`: its first dependency, the
-      #   # number of its dependencies, the label of the end of its lookaround
-      #   # (`nil` out of the lookarounds), and whether its record has the
-      #   # groups set.
+      #   # `captures` is whether its record has the groups set.
       #   %a{fields: dep_begin num_deps look_end captures}
       #   type memo_location = [usize, usize, usize?, bool]
       #
-      #   # The memo locations of the program, their dependencies in a row (a
-      #   # list of them once for the locations that have it), and whether the
-      #   # program is memoized so that `linear_time?` is true (see
-      #   # `memoization`).
       #   %a{fields: locations deps linear}
       #   type memoization = [Array[memo_location], Array[MemoLocations::dep], bool]
 
-      # The most keys of the memo locations of a program for each position
-      # (`INK_MEMO_MAX_KEYS`).
+      # The most keys of the memo locations of a program for each position.
       MAX_MEMO_KEYS = (1 << 32) - 1 #: u64
 
-      # The default of the most keys of the memo locations for each position
-      # of a program memoized so that `linear_time?` is true (a limit of
-      # compiling, to be in `nk_pattern_limits_t` with the compiler in C): 64
-      # bytes of the memo table for each byte of the string. A key is a bit
-      # for each position (see `MemoLocations.keys`).
+      # 64 bytes of the memo table for each byte of the string, as a key is a
+      # bit for each position.
       DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR = 512 #: u64
 
       NEWLINE = 0x0A #: u32
 
-      # The operand `memo` of an instruction that is not a memo location
-      # (`INK_NO_MEMO`).
+      # The operand `memo` of an instruction that is not a memo location.
       NO_MEMO = 0xFF_FFFF #: u32
 
-      # The IR, with the strings and the sets that the lowering adds to it.
+      # With the strings and the sets that the lowering adds to it.
       attr_reader :ir #: IR
 
-      # The instructions of the program.
       attr_reader :insns #: Array[insn]
 
-      # The label of the exit of each repetition of the IR (0 for one not laid
-      # out), where its instructions end it.
+      # 0 for a repetition not laid out.
       attr_reader :repeat_exits #: Array[usize]
 
       # The units of 8 bytes of the instructions.
@@ -124,16 +96,8 @@ module Naraku
       # @rbs @layout: Array[usize]
       # @rbs @position: Array[usize?]
 
-      # The lowering reads the passes of the IR before it (see
-      # `Pipeline.lower`): the blocks of the memo locations (`memo_places`, of
-      # `MemoLocations#places`) and the dependencies of those that are
-      # memoized by their blocks (`memo_locations`, of
-      # `MemoLocations#locations`), and the first bytes of the blocks
-      # (`first_bytes`, `nil` without the optimizations). With `optimize` false, each choice is pushed (no
-      # SPLIT_PEEK), and the heads of the loops are before their bodies.
-      # `max_linear_keys` is the most keys of the memo locations for each
-      # position of a program memoized so that `linear_time?` is true (see
-      # `memoization`).
+      # With `optimize` false, each choice is pushed, and the heads of the
+      # loops are before their bodies.
       #
       #: (IR ir, Hash[usize, bool] memo_places, Hash[usize, MemoLocations::location] memo_locations,
       #   FirstBytes? first_bytes, u64 max_linear_keys, bool optimize) -> void
@@ -142,36 +106,26 @@ module Naraku
         @optimize = optimize
         @max_linear_keys = max_linear_keys
         @memo_places = memo_places
-        # The memo locations by their blocks.
         @memo_deps = Array.new(ir.blocks.size, nil)
         memo_locations.each { |block, location| @memo_deps[block] = location }
         @first_bytes = first_bytes
-        # The memo locations memoized; the number of the memo locations laid
-        # out, memoized or not; and the block laid out while its memo location
-        # is not placed (at the instruction of the head of a loop that begins
-        # it).
+        # `@places` counts the memo locations laid out, memoized or not;
+        # `@location` is the block laid out while its memo location is not
+        # placed.
         @memo = []
         @places = 0
         @location = nil
-        # The instruction at the end of each lookaround.
         @look_ends = Array.new(ir.num_looks, nil)
         @insns = []
-        # The units of the instructions emitted.
         @num_units = 0
-        # The operands of the instructions that are labels, fixed when the
-        # blocks are placed, and the exits of the repetitions.
         @fixups = []
         @exit_labels = Array.new(ir.repeats.size, nil)
         @repeat_exits = Array.new(ir.repeats.size, 0)
-        # The instructions where the blocks and the stubs begin.
         @block_starts = Array.new(ir.blocks.size, nil)
         @stub_starts = []
         @stubs = []
       end
 
-      # Lowers the IR for `enc`: lays out the blocks, emits their instructions
-      # and those of the stubs, and fixes the labels.
-      #
       #: (C::Encoding enc) -> void
       def lower_program(enc)
         @enc = enc
@@ -187,7 +141,6 @@ module Naraku
         @exit_labels.each_with_index do |target, repeat|
           @repeat_exits[repeat] = start_of(target) unless target.nil?
         end
-        # The layout, the labels and the stubs are not read after it.
         @fixups.clear
         @exit_labels.clear
         @block_starts.clear
@@ -199,40 +152,31 @@ module Naraku
         @position.clear
       end
 
-      # The memo locations of the program of `lower_program`, their
-      # dependencies, and whether it is memoized so that `linear_time?` is
-      # true; each is the operand `memo` of its instruction, set here (those
-      # not memoized keep `NO_MEMO`). The locations of the same dependencies
-      # share them: many
-      # locations in the same atomic groups, or in the same repetitions that
-      # count, have the same long list, which the program has once. The
-      # locations beyond the most keys of a program are not memoized.
+      # The memo locations of the program, set as the operands `memo` of their
+      # instructions. The locations of the same dependencies share them, as
+      # many locations in the same atomic groups or repetitions have the same
+      # long list. The locations beyond the most keys of a program are not
+      # memoized.
       #
-      # The compiler memoizes the program so that `linear_time?` is true if each
-      # memo location (see `MemoLocations`) is memoized, and its keys depend on
-      # the values of no groups (a bit of a group doubles the keys of the
-      # location), the keys of all the locations are at most
-      # `max_linear_memo_keys_per_char`, and the pattern has no call, absence
-      # operator, back reference nor condition with a level (a condition without
-      # one reads whether a group is set, a bit). A location skipped while the
-      # iteration of a repetition began at the position is reached from a key of
-      # the head of the repetition (after an iteration that was not empty) a
-      # number of times bounded by the pattern: the empty iterations in a row
-      # are.
+      # The program is memoized so that `linear_time?` is true if each memo
+      # location is memoized, its keys depend on the values of no groups (a
+      # bit of a group doubles the keys), the keys of all the locations are at
+      # most `max_linear_memo_keys_per_char`, and the pattern has no call,
+      # absence operator, back reference nor condition with a level. A
+      # location skipped while the iteration of a repetition began at the
+      # position is reached from a key of the head of the repetition a number
+      # of times bounded by the pattern, as the empty iterations in a row are.
       #
-      # The limit is of the memory: the keys are the bits of a position in
-      # the memo table. A dependency on the iterations left takes the bits of
-      # the most iterations left, not a key for each number of the
-      # iterations; but the matching may still reach such a key with more
-      # left than its record once for each number, and go on from it. So the
-      # time for each position is bounded by the numbers of the iterations of
-      # the repetitions, as if they were written out, and not by the limit.
+      # The limit is of the memory. A dependency on the iterations left takes
+      # the bits of the most iterations left, but the matching may still reach
+      # such a key once for each number of the iterations left, so the time
+      # for each position is bounded by the numbers of the iterations of the
+      # repetitions, as if they were written out, and not by the limit.
       #
       #: () -> memoization
       def memoization
         locations = [] #: Array[memo_location]
         deps = [] #: Array[MemoLocations::dep]
-        # Where each list of the dependencies begins in `deps`.
         starts = {} #: Hash[Array[MemoLocations::dep], usize]
         keys = 0 #: u64
         linear = linear_constructs?
@@ -262,8 +206,6 @@ module Naraku
 
       private
 
-      # Adds the dependencies `list` to `deps`, and returns where they begin.
-      #
       #: (Array[MemoLocations::dep] deps, Array[MemoLocations::dep] list) -> usize
       def add_deps(deps, list)
         start = deps.size
@@ -271,8 +213,6 @@ module Naraku
         start
       end
 
-      # The instruction at the end of the lookaround `look` (`nil` for none).
-      #
       #: (usize? look) -> usize?
       def look_end(look)
         return nil if look.nil?
@@ -283,9 +223,6 @@ module Naraku
         look_end
       end
 
-      # Whether the pattern has no call, absence operator, back reference nor
-      # condition with a level.
-      #
       #: () -> bool
       def linear_constructs?
         @ir.blocks.each do |block|
@@ -308,10 +245,9 @@ module Naraku
       end
 
       # The order of the blocks: each one is followed, if it can be, by the
-      # block it goes to first (the first branch, the body of a repetition,
-      # which must follow its head). The head of a loop of `@rotated` waits
-      # for the block that goes back to it, so that each iteration goes on to
-      # the head with no jump; the matching enters the loop with a jump to it.
+      # block it goes to first. The head of a loop of `@rotated` waits for the
+      # block that goes back to it, so that each iteration goes on to the head
+      # with no jump.
       #
       #: () -> Array[usize]
       def layout
@@ -334,10 +270,9 @@ module Naraku
 
             placed[block] = true
             order << block
-            # A loop of a character is its head: its iteration is not placed.
+            # The iteration of a loop of a character is not placed.
             char_loop = @char_loops[block]
             successors = char_loop.nil? ? @ir.successors(@ir.blocks[block].term) : [char_loop.last]
-            # The successors but the first, the last on top.
             i = successors.size
             while i > 1
               i -= 1
@@ -352,9 +287,8 @@ module Naraku
       end
 
       # A block with a memo location begins with it: the instruction of the
-      # head of a loop that visits the memo table (LOOP_SET, LOOP_PEEK,
-      # REPEAT_GREEDY or REPEAT_LAZY) if the block begins with one, MEMO
-      # otherwise (if the location is memoized).
+      # head of a loop that visits the memo table if the block begins with
+      # one, MEMO otherwise.
       #
       #: (usize block) -> void
       def emit_block(block)
@@ -370,10 +304,9 @@ module Naraku
         emit_term(@ir.blocks[block].term, block)
       end
 
-      # The operations of `block`, with the optimizations without the PEEKs
-      # that tell nothing (the matching after them fails from each byte they
-      # fail at; not where the matching moves backward), and with the strings
-      # next to each other made one.
+      # With the optimizations, without the PEEKs that tell nothing (the
+      # matching after them fails from each byte they fail at), and with the
+      # strings next to each other made one.
       #
       #: (usize block) -> Array[IR::op]
       def simplify(block)
@@ -403,9 +336,6 @@ module Naraku
         joined
       end
 
-      # The bytes of the strings of the operations of `ops` from `first`
-      # before `last`, those of `Str`, one after another.
-      #
       #: (Array[IR::op] ops, usize first, usize last) -> String
       def joined_strs(ops, first, last)
         bytes = [] #: Array[u8]
@@ -421,9 +351,7 @@ module Naraku
         bytes.pack('C*')
       end
 
-      # The stubs of the choices of more than one branch, after the blocks:
-      # each pushes a choice of the branches after its first, and goes to its
-      # first.
+      # The stubs of the choices of more than one branch, after the blocks.
       #
       #: () -> void
       def emit_stubs
@@ -438,9 +366,6 @@ module Naraku
         end
       end
 
-      # An operation is the instruction of its kind with its fields, but an
-      # assertion, which is the instruction of the assertion.
-      #
       #: (IR::op op) -> void
       def emit_op(op)
         case op
@@ -486,8 +411,6 @@ module Naraku
         end
       end
 
-      # The instruction of an assertion.
-      #
       #: (IR::assertion assertion) -> opcode
       def assertion_opcode(assertion)
         case assertion # rubocop:disable Style/HashLikeCase
@@ -542,7 +465,6 @@ module Naraku
           label_operand(3, label(term.yes))
           jump(term.no, block)
         when IR::Call
-          # The call returns to the next instruction.
           emit(:call, 0, 0, 0)
           label_operand(1, label(term.target))
           jump(term.after, block)
@@ -558,9 +480,6 @@ module Naraku
         end
       end
 
-      # Moves to `target`, by nothing if it is the next block (or the block
-      # where the matching from it goes on, `IR#through`).
-      #
       #: (usize target, usize block) -> void
       def jump(target, block)
         to = @ir.through(target)
@@ -570,11 +489,9 @@ module Naraku
         label_operand(1, label(to))
       end
 
-      # The branches in the order of the priority: pushes a choice of the next
-      # branches and goes to the first one. A choice of more than one branch
-      # is a stub at the end, which pushes the rest in turn. Two branches
-      # whose second one is the next block (the head of a loop after its
-      # body) are LOOP_PEEK, at the memo location of `block`.
+      # A choice of more than one branch is a stub at the end, which pushes
+      # the rest in turn. Two branches whose second one is the next block (the
+      # head of a loop after its body) are LOOP_PEEK.
       #
       #: (Array[usize] targets, usize block) -> void
       def split(targets, block)
@@ -595,13 +512,11 @@ module Naraku
         end
       end
 
-      # The choice of the branches of `targets` after the one at `from` (the
-      # next instruction goes to the one at `from`): pushed, or by the byte at
-      # the position (SPLIT_PEEK) if the first bytes of the branches tell more
-      # than that both may succeed. `rest` are the first bytes of the branches
-      # from each one to the last (`rest_bytes`), which the stub of the
-      # branches after the next one shares, as it shares `targets`: a choice
-      # takes the memory and the time of its branches.
+      # The choice of the branches of `targets` after the one at `from`:
+      # pushed, or by the byte at the position if the first bytes of the
+      # branches tell more than that both may succeed. The stub of the branches
+      # after the next one shares `rest` and `targets`, so that a choice takes
+      # the memory and the time of its branches.
       #
       #: (Array[usize] targets, usize from, Array[FirstBytes::byte_set] rest, usize block) -> void
       def choose(targets, from, rest, block)
@@ -617,10 +532,8 @@ module Naraku
         end
       end
 
-      # The first bytes of the branches `targets` of the terminator of `block`
-      # from each one to the last, and none after the last; none at all
-      # (an empty array) where the choice is not by the byte at the position
-      # (without the first bytes, or where the matching moves backward).
+      # The first bytes of the branches from each one to the last; an empty
+      # array where the choice is not by the byte at the position.
       #
       #: (Array[usize] targets, usize block) -> Array[FirstBytes::byte_set]
       def rest_bytes(targets, block)
@@ -636,10 +549,6 @@ module Naraku
         rest
       end
 
-      # The table of the choice of the branch of `targets` at `from` and those
-      # after it (with their first bytes from each one to the last, `rest`),
-      # if it tells more than that both may succeed; none for no `rest`.
-      #
       #: (Array[usize] targets, usize from, Array[FirstBytes::byte_set] rest) -> String?
       def table(targets, from, rest)
         first_bytes = @first_bytes
@@ -648,9 +557,8 @@ module Naraku
         peek_table(first_bytes[targets[from]], rest[from + 1])
       end
 
-      # The table of SPLIT_PEEK (`INK_PEEK_SIZE` bytes) of a branch whose first
-      # bytes are `a` (bit 0) and of the others, whose first bytes are `b`
-      # (bit 1), or `nil` if both may succeed from each.
+      # The table of SPLIT_PEEK of a branch whose first bytes are `a` (bit 0)
+      # and of the others, `b` (bit 1), or `nil` if both may succeed from each.
       #
       #: (FirstBytes::byte_set a, FirstBytes::byte_set b) -> String?
       def peek_table(a, b)
@@ -666,9 +574,6 @@ module Naraku
         table.pack('C*')
       end
 
-      # The string of the table of a choice `table`, or of the table where
-      # each branch may succeed from each byte for none.
-      #
       #: (String? table) -> usize
       def peek_str(table)
         return @ir.str(table) unless table.nil?
@@ -678,8 +583,7 @@ module Naraku
       end
 
       # The heads of the loops (but the loops of a character) that are laid
-      # out after their bodies, by the blocks: the first block of the body.
-      # The body is the branch of the head whose blocks are in the loop.
+      # out after their bodies, with the first block of the body.
       #
       #: () -> Array[usize?]
       def rotated_loops
@@ -712,17 +616,8 @@ module Naraku
       end
 
       # The heads of the greedy loops of a character, not where the matching
-      # moves backward, by the blocks (see `char_loop`). A loop whose
-      # iteration reads one character of a set is LOOP_SET of the set; the
-      # loop of the ranges of an absence operator, whose iteration reads a
-      # character before the end of the shortest match, is
-      # LOOP_BEFORE_SHORTEST_MATCH of the shortest match. Each runs again from
-      # itself, so the head has no operations.
-      #
-      # The other loops of a character are not: the lazy ones, those whose
-      # iteration has another operation (a capture, an assertion), the
-      # counted repetitions, and the optional iterations of a small upper
-      # bound, which are choices one in another.
+      # moves backward. Each runs again from itself, so the head has no
+      # operations.
       #
       #: () -> Array[char_loop?]
       def char_loops
@@ -741,9 +636,6 @@ module Naraku
         loops
       end
 
-      # The loop whose iteration `body` has the operations `ops`, and whose
-      # exit is `out`, if it is a loop of a character.
-      #
       #: (Array[IR::op] ops, usize body, usize out) -> char_loop?
       def char_loop(ops, body, out)
         if ops.size == 1
@@ -760,9 +652,6 @@ module Naraku
         [:loop_before_shortest_match, second.shortest_match, body, out]
       end
 
-      # The set of the characters that an operation reads, if it reads one
-      # character, or `nil`.
-      #
       #: (IR::op op) -> usize?
       def char_set_of(op)
         case op
@@ -776,9 +665,6 @@ module Naraku
         end
       end
 
-      # A stub of the choice of the branches of `targets` from `from`, of the
-      # terminator of `block` (with the first bytes `rest` of `choose`).
-      #
       #: (Array[usize] targets, usize from, Array[FirstBytes::byte_set] rest, usize block) -> label
       def stub(targets, from, rest, block)
         @stubs << [block, targets, from, rest]
@@ -786,8 +672,7 @@ module Naraku
       end
 
       # Whether the first instruction of the terminator of `block` is that of
-      # the head of a loop, which visits the memo table: LOOP_SET,
-      # REPEAT_GREEDY, REPEAT_LAZY or LOOP_PEEK.
+      # the head of a loop, which visits the memo table.
       #
       #: (usize block) -> bool
       def loop_head?(block)
@@ -795,16 +680,13 @@ module Naraku
         !@char_loops[block].nil? || term.is_a?(IR::Repeat) || (term.is_a?(IR::Split) && loop_peek?(block, term.blocks))
       end
 
-      # Whether the choice of `targets` of the terminator of `block` may be
-      # LOOP_PEEK: two branches, whose second one is the next block.
-      #
       #: (usize block, Array[usize] targets) -> bool
       def loop_peek?(block, targets)
         @optimize && targets.size == 2 && !placed_next?(block, targets[0]) && placed_next?(block, targets[1])
       end
 
       # The next instruction is the memo location of the block laid out, if
-      # it has one not placed yet, and it is memoized (whether it is).
+      # it has one not placed yet and it is memoized.
       #
       #: () -> bool
       def memo_location # rubocop:disable Naming/PredicateMethod
@@ -816,8 +698,6 @@ module Naraku
         true
       end
 
-      # Whether `target` comes right after `block` in the layout.
-      #
       #: (usize block, usize target) -> bool
       def placed_next?(block, target)
         position = @position[block]
@@ -829,8 +709,6 @@ module Naraku
       #: (usize block) -> label
       def label(block) = [:block, block]
 
-      # The instruction where the label `target` is.
-      #
       #: (label target) -> usize
       def start_of(target)
         kind, index = target
@@ -842,17 +720,13 @@ module Naraku
         start
       end
 
-      # Emits the instruction `op` with the operands `a`, `b` and `c` (0 for
-      # those that it does not have).
-      #
       #: (opcode op, u32 a, u32 b, u32 c) -> void
       def emit(op, a, b, c)
         @insns << [op, a, b, c]
         @num_units += units(op)
       end
 
-      # The units of 8 bytes of the instructions of `op`: two for those of
-      # three operands (tools/lib/engine_insns.rb, `ink_insn_units`).
+      # Two units for the instructions of three operands.
       #
       #: (opcode op) -> usize
       def units(op)
@@ -864,9 +738,6 @@ module Naraku
         end
       end
 
-      # The operand `memo` (1 to 3) of the instructions of `op`, a memo
-      # location.
-      #
       #: (opcode op) -> usize
       def memo_operand(op)
         case op
@@ -876,16 +747,13 @@ module Naraku
         end
       end
 
-      # The operand `operand` (1 to 3) of the last instruction is the label
-      # `target`, fixed when it is placed (`fix`).
+      # The operand `operand` of the last instruction is the label `target`.
       #
       #: (usize operand, label target) -> void
       def label_operand(operand, target)
         @fixups << [@insns.size - 1, operand, target]
       end
 
-      # Sets the operand `operand` (1 to 3) of the instruction `at` to `pc`.
-      #
       #: (usize at, usize operand, usize pc) -> void
       def fix(at, operand, pc)
         case operand

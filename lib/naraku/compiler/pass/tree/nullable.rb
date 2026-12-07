@@ -3,9 +3,7 @@
 module Naraku
   class Compiler
     # Whether a node may match the empty string, taking every way the
-    # matching may go (an assertion, `\K` and `(?~X)` may, and a class whose
-    # set has the empty string; a back reference and a call may if the group
-    # may). It is translated to C (kikyo/README.md).
+    # matching may go.
     class Nullable # :nodoc:
       # @rbs @tree: Tree
       # @rbs @groups: Array[bool]
@@ -14,23 +12,17 @@ module Naraku
       #: (Tree tree) -> void
       def initialize(tree)
         @tree = tree
-        # The groups (by their numbers, 0 for the whole pattern) that may
-        # match the empty string: the least fixed point, from none.
+        # The least fixed point, from no groups.
         @groups = Array.new(tree.groups.size, false)
         @nodes = nodes_nullable
         @nodes = nodes_nullable while add_groups
       end
 
-      # Whether the node at `index` may match the empty string.
-      #
       #: (usize index) -> bool
       def nullable?(index) = @nodes[index]
 
       private
 
-      # Adds the groups whose nodes may match the empty string to `@groups`;
-      # whether it added one.
-      #
       #: () -> bool
       def add_groups
         added = false
@@ -43,9 +35,7 @@ module Naraku
         added
       end
 
-      # Whether each node may match the empty string, the groups of `@groups`
-      # being the ones that may: from the last node, so that the children of
-      # a node come before it.
+      # From the last node, so that the children of a node come before it.
       #
       #: () -> Array[bool]
       def nodes_nullable
@@ -72,9 +62,6 @@ module Naraku
         nullable
       end
 
-      # Whether all the children of the node at `index` may match the empty
-      # string, by `nullable` (as a child that is not written does).
-      #
       #: (Array[bool] nullable, usize index) -> bool
       def all_children?(nullable, index)
         child = index + 1
@@ -86,9 +73,6 @@ module Naraku
         true
       end
 
-      # Whether a child of the node at `index` may match the empty string, by
-      # `nullable`.
-      #
       #: (Array[bool] nullable, usize index) -> bool
       def any_child?(nullable, index)
         child = index + 1

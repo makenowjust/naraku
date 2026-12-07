@@ -3,52 +3,34 @@
 module Naraku
   class Compiler
     # A set of characters and sequences of characters under `(*class_sets)`:
-    # a character class, or a property (`\p{...}`, `\P{...}`, also of
-    # strings, as `\p{RGI_Emoji}`) out of a class.
+    # a character class, or a property out of a class.
     #
     # Under `i`, each item is closed by the case folding before the set
-    # operations: an item has every character and every sequence whose case
-    # folding is the case folding of one of its members, the items defined as
-    # ASCII as the others. The sets are then sets of the case foldings (the
-    # keys), and the operations work on the keys. Without `i`, the key of a
-    # character or a sequence is itself.
+    # operations, the items defined as ASCII as the others. The sets are then
+    # sets of the case foldings (the keys), and the operations work on the
+    # keys. Without `i`, the key of a character or a sequence is itself.
     #
-    # The set reads a character (`singles`), a sequence of two or more
-    # characters, or the empty string (`\q{}` under `(*string_escapes)`),
-    # whose key is one of `sequences`. A complement of a set that may have a
-    # sequence, or the empty string, is an error of the pattern, at the span
-    # of the complement.
-    #
-    # The set is made from the parts of its expression, which `Reader` reads
-    # from the tree; both are translated to C (kikyo/README.md).
+    # A complement of a set that may have a sequence, or the empty string, is
+    # an error of the pattern.
     class ClassSet # :nodoc:
       # @rbs!
-      #   # The kinds of the nodes of an expression: the items made sets
-      #   # (`:ranges`, the codes as written, and `:strings`, the keys of the
-      #   # strings) and the operations on their children.
+      #   # `:ranges` are the codes as written, and `:strings` the keys of the
+      #   # strings.
       #   type kind = :ranges | :strings | :union | :intersection | :difference | :symmetric_difference | :complement
 
-      # A node of the expression of a set. The nodes are in pre-order: the
-      # children of a node follow it, each after the descendants of the one
-      # before, up to `subtree_end`. A complement has a child; the others
-      # operations have two or more, and `:difference` takes the others from
-      # the first.
+      # A node of the expression of a set, in pre-order as `Tree::Node`. A
+      # complement has a child; the other operations have two or more.
       Node = Struct.new(
         :kind, #: kind
-        # The index after the last of its descendants.
         :subtree_end, #: usize
-        # The codes of `:ranges`, as code ranges.
         :ranges, #: Array[C::range]
-        # The indices of the keys of `:strings`.
         :keys, #: Array[usize]
         # The span of a complement in the pattern.
         :span_offset, #: usize
         :span_length #: usize
       )
 
-      # A key (the case folding of a character or a sequence under `i`, or
-      # the character or the sequence itself), with the characters whose key
-      # it is.
+      # A key, with the characters whose key it is.
       Key = Struct.new(
         :codes, #: Array[u32]
         :chars #: Array[u32]
@@ -63,7 +45,6 @@ module Naraku
       # @rbs @strings_of_keys: Array[Array[usize]]
       # @rbs @ranges_nodes: Array[usize]
 
-      # The characters the set reads, as code ranges.
       attr_reader :singles #: Array[C::range]
 
       # The keys of two codes or more of the sequences the set reads, the
@@ -71,21 +52,12 @@ module Naraku
       # has it.
       attr_reader :sequences #: Array[Array[u32]]
 
-      # The set of a node (a character class, or a property out of a class:
-      # the node `i` of `tree`). An error of the pattern in it is a
-      # `PatternError`.
-      #
       #: (Tree tree, usize i, Names names, CharSets char_sets, CaseFolds folds) -> ClassSet
       def self.of_node(tree, i, names, char_sets, folds)
         reader = Reader.new(tree, i, names, char_sets, folds)
         ClassSet.new(reader.nodes, reader.keys, reader.fold_classes, reader.ignore_case)
       end
 
-      # The set of the expression `nodes` (with the keys of its strings, and of
-      # the sequences under the full case folding, `keys`), under `i` if
-      # `ignore_case`, where `fold_classes` are the classes of the case
-      # folding (`CaseFolds#classes`).
-      #
       #: (Array[Node] nodes, Array[Key] keys, Array[Array[u32]] fold_classes, bool ignore_case) -> void
       def initialize(nodes, keys, fold_classes, ignore_case)
         @nodes = nodes
@@ -98,17 +70,9 @@ module Naraku
 
       private
 
-      # Checks the complements, and makes the characters and the sequences of
-      # the set. The keys of two codes or more, and the key of the empty
-      # string, are the keys that a sequence may have and the set may have:
-      # those of the strings written in the set, and, under the full case
-      # folding, those of the characters whose case folding is two codes or
-      # more. A key of one code is of a character.
-      #
-      # A complement of a set that has a sequence of characters (a string
-      # written in it, or, under `i`, a sequence whose case folding is the
-      # case folding of a character of it, as `ss` of `ß`), or the empty
-      # string, is an error of the pattern, at the first such complement.
+      # A key of one code is of a character; the others are of the sequences
+      # and the empty string. Under `i`, a sequence whose case folding is that
+      # of a character of the set, as `ss` of `ß`, is in the set too.
       #
       #: () -> void
       def evaluate
@@ -123,8 +87,6 @@ module Naraku
 
           marked = mark_members(k, members, counts, visited)
           found << k if members[0]
-          # The nodes marked are in their order: each is cleared after its
-          # parent reads it.
           marked.each do |i|
             error_at = i if i < error_at && @nodes[i].kind == :complement && members[i + 1]
             members[i] = false
@@ -137,15 +99,10 @@ module Naraku
         end
 
         @singles = singles_of_nodes
-        # The longer first, and in their order for the same length (the empty
-        # string last).
         found.sort_by! { |k| [-@keys[k].codes.size, k] }
         found.each { @sequences << @keys[it].codes }
       end
 
-      # The parent and the number of the children of each node, the nodes of
-      # the strings that have each key, and the nodes of the ranges.
-      #
       #: () -> void
       def index_nodes
         @parents = Array.new(@nodes.size, 0)
@@ -166,12 +123,9 @@ module Naraku
         end
       end
 
-      # Marks the nodes that have the sequence of the key `k` (`members`, with
-      # the number of the children of each that do, `counts`), and gives the
+      # Marks the nodes that have the sequence of the key `k`, and gives the
       # nodes marked: the items that have it, and the nodes above them, the
-      # only ones that may (an operation has a child or more). A complement
-      # does not read a sequence. `visited` is false for each node before and
-      # after.
+      # only ones that may. `visited` is false for each node before and after.
       #
       #: (usize k, Array[bool] members, Array[usize] counts, Array[bool] visited) -> Array[usize]
       def mark_members(k, members, counts, visited)
@@ -181,8 +135,7 @@ module Naraku
         unless chars.empty?
           @ranges_nodes.each { mark_up(it, marked, visited) if chars_in?(chars, @nodes[it].ranges) }
         end
-        # In the order of the nodes; the children (after their parents) are
-        # marked first.
+        # The children, after their parents, are marked first.
         order = marked.sort
         j = order.size
         while j.positive?
@@ -205,8 +158,6 @@ module Naraku
         order
       end
 
-      # Adds the node `i` and those above it to `marked`, up to one visited.
-      #
       #: (usize i, Array[usize] marked, Array[bool] visited) -> void
       def mark_up(i, marked, visited)
         node = i
@@ -219,16 +170,9 @@ module Naraku
         end
       end
 
-      # Whether one of the characters `chars` is in `ranges`.
-      #
       #: (Array[u32] chars, Array[C::range] ranges) -> bool
       def chars_in?(chars, ranges) = chars.any? { CodeRanges.include?(ranges, it) }
 
-      # The characters of the expression: the characters whose key is in it.
-      # Under `i`, each item has the characters whose keys are those of its
-      # members (it is closed), and so has each set made from them. The nodes
-      # are made from the last, after their children.
-      #
       #: () -> Array[C::range]
       def singles_of_nodes
         results = Array.new(@nodes.size, []) #: Array[Array[C::range]]
@@ -247,9 +191,6 @@ module Naraku
         results[0]
       end
 
-      # The characters of the operation of the node `i` on the characters of
-      # its children.
-      #
       #: (usize i, Array[Array[C::range]] results) -> Array[C::range]
       def combine(i, results)
         kind = @nodes[i].kind
@@ -270,10 +211,9 @@ module Naraku
         result
       end
 
-      # The characters of the union `i`, of the ranges of all its children at
-      # once: one by one, each would copy those before it. The ranges are
-      # added to a new array, not to those of a child (which may be those of
-      # the encoding, read in place).
+      # The union of all the children at once, as one by one each would copy
+      # those before it. The ranges of a child may be those of the encoding,
+      # read in place, so they are not added to.
       #
       #: (usize i, Array[Array[C::range]] results) -> Array[C::range]
       def union_of_children(i, results)
@@ -286,8 +226,6 @@ module Naraku
         CodeRanges.normalize(union)
       end
 
-      # The characters whose keys are `keys`.
-      #
       #: (Array[usize] keys) -> Array[C::range]
       def chars_of_keys(keys)
         ranges = [] #: Array[C::range]
@@ -297,8 +235,6 @@ module Naraku
         CodeRanges.normalize(ranges)
       end
 
-      # The characters whose key is that of a character of `ranges`.
-      #
       #: (Array[C::range] ranges) -> Array[C::range]
       def close(ranges)
         added = [] #: Array[C::range]
@@ -310,15 +246,10 @@ module Naraku
         CodeRanges.union(ranges, added)
       end
 
-      # The parts of a set as the parser writes it: the expression (in
-      # pre-order), the keys and the case folding. It reads a node of the tree
-      # and its expression (`Tree`), and takes the names and the case foldings
-      # from the encoding.
+      # The parts of a set read from a node of the tree.
       class Reader
         # @rbs!
-        #   # An operation whose children are being added: the index after the
-        #   # expression of the class that it is made from, and the index of
-        #   # its node.
+        #   # An operation whose children are being added.
         #   %a{fields: expr_end node}
         #   type operation = [usize, usize]
 
@@ -331,22 +262,17 @@ module Naraku
         # @rbs @string_escapes: bool
         # @rbs @key_indices: Hash[Array[u32], usize]
 
-        # The nodes of the expression, in pre-order.
         attr_reader :nodes #: Array[Node]
 
         # The keys of the strings, and of the sequences under the full case
         # folding.
         attr_reader :keys #: Array[Key]
 
-        # The classes of the case folding under `i` (none otherwise).
+        # None without `i`.
         attr_reader :fold_classes #: Array[Array[u32]]
 
-        # Whether the set is under `i`.
         attr_reader :ignore_case #: bool
 
-        # The parts of the set of the node `i` of `tree` (a character class, or
-        # a property out of a class).
-        #
         #: (Tree tree, usize i, Names names, CharSets char_sets, CaseFolds folds) -> void
         def initialize(tree, i, names, char_sets, folds)
           node = tree.nodes[i]
@@ -371,10 +297,7 @@ module Naraku
 
         private
 
-        # Adds the nodes of the expression `root`, in its order: the items
-        # made sets, `:ranges` (the codes as written) or `:strings` (the keys
-        # of arrays of codes), the negated items made complements of the
-        # positive ones, and the operations, whose children follow them.
+        # The negated items are made complements of the positive ones.
         #
         #: (usize root) -> void
         def expression(root)
@@ -391,7 +314,6 @@ module Naraku
               operations << [expr.subtree_end, operation(expr)]
               e += 1
             when C::CLASS_EXPR_CHAR_TYPE, C::CLASS_EXPR_POSIX_CLASS, C::CLASS_EXPR_CHAR_PROP
-              # A negated item is the complement of the positive one.
               if expr.is_positive
                 item(e)
               else
@@ -408,9 +330,6 @@ module Naraku
           close_operations(operations, stop)
         end
 
-        # Ends the operations whose expressions end at `e`: their nodes are
-        # followed by those of their children.
-        #
         #: (Array[operation] operations, usize e) -> void
         def close_operations(operations, e)
           until operations.empty? || operations.last[0] > e
@@ -419,9 +338,6 @@ module Naraku
           end
         end
 
-        # Adds the node of the operation of `expr`, and returns its index. A
-        # complement has its span.
-        #
         #: (Tree::ClassExpr expr) -> usize
         def operation(expr)
           case expr.type
@@ -433,8 +349,6 @@ module Naraku
           end
         end
 
-        # Adds the node of an item (the expression `e`), as positive.
-        #
         #: (usize e) -> void
         def item(e)
           expr = @tree.exprs[e]
@@ -458,9 +372,6 @@ module Naraku
           end
         end
 
-        # The codes of a string item (the expression `e`), a name in it giving
-        # all the characters it names.
-        #
         #: (usize e) -> Array[u32]
         def string_codes(e)
           codes = [] #: Array[u32]
@@ -477,8 +388,6 @@ module Naraku
           codes
         end
 
-        # Adds the node of the strings `list` (arrays of codes), by their keys.
-        #
         #: (Array[Array[u32]] list) -> usize
         def strings(list)
           keys = [] #: Array[usize]
@@ -492,9 +401,6 @@ module Naraku
           @nodes.size - 1
         end
 
-        # Under the full case folding, the keys of the characters whose case
-        # folding is two codes or more.
-        #
         #: () -> void
         def add_multi_folds
           return unless @ignore_case && @case_fold[:kind] != C::CASE_FOLD_SIMPLE
@@ -502,8 +408,6 @@ module Naraku
           @folds.multi_folds(@case_fold, @mode).each_value { key_index(it) }
         end
 
-        # The index of the key `codes`, added with its characters.
-        #
         #: (Array[u32] codes) -> usize
         def key_index(codes)
           k = (@key_indices[codes] ||= @keys.size)
@@ -511,8 +415,6 @@ module Naraku
           k
         end
 
-        # The key of a character or a sequence of characters (`codes`).
-        #
         #: (Array[u32] codes) -> Array[u32]
         def key(codes)
           return codes unless @ignore_case
@@ -522,8 +424,6 @@ module Naraku
           folded
         end
 
-        # The characters whose key is `k` (none for the empty string).
-        #
         #: (Array[u32] k) -> Array[u32]
         def chars_of(k)
           return [] if k.empty?

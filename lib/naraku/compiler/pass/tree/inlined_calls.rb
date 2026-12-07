@@ -2,20 +2,12 @@
 
 module Naraku
   class Compiler
-    # The calls that the builder expands in place: those that do not recurse
-    # (the group they call never reaches them again by calls). The expansion
-    # of a call reads the group where the call is, in its direction, as its
-    # subroutine would: its captures stay after it, and its options are those
-    # where the group is written. So the memo locations in it have the
-    # dependencies on the structures around the call, and the automaton
-    # reads it as the rest of the pattern.
+    # The calls that the builder expands in place: those that do not recurse.
+    # The expansion reads the group as its subroutine would: its captures stay
+    # after it, and its options are those where the group is written.
     #
-    # The calls are expanded only where the depth of the calls does not
-    # matter: in a pattern without the back references and the conditions
-    # with a level, which read the groups at a depth. They are not expanded
-    # either if the expansion would add more than `MAX_ADDED_NODES` nodes.
-    #
-    # It is translated to C (kikyo/README.md).
+    # The calls are expanded only in a pattern without the back references and
+    # the conditions with a level, which read the groups at a depth of calls.
     class InlinedCalls # :nodoc:
       MAX_ADDED_NODES = 16_384 #: usize
 
@@ -26,8 +18,6 @@ module Naraku
         @tree = tree
       end
 
-      # Whether each node (by its index) is a call to expand.
-      #
       #: () -> Array[bool]
       def find
         nodes = @tree.nodes
@@ -39,7 +29,7 @@ module Naraku
         return inlined unless inlined.include?(true)
 
         # The nodes that the expansion adds to the pattern, and to each group
-        # that a call not expanded calls (once each).
+        # that a call not expanded calls.
         sizes = Array.new(nodes.size, 0) #: Array[usize]
         added = expanded_size(0, inlined, sizes) - nodes[0].subtree_end
         counted = Array.new(@tree.groups.size, false)
@@ -55,10 +45,6 @@ module Naraku
 
       private
 
-      # Whether each call (by the index of its node) recurses: the matching
-      # of the group that it calls may reach it, by the calls in the group
-      # and in the groups that they call.
-      #
       #: () -> Array[bool]
       def recursive_calls
         nodes = @tree.nodes
@@ -80,8 +66,7 @@ module Naraku
       end
 
       # Marks in `reached` (all false) the nodes that the matching of the
-      # group `num` may reach: those of the group, and those of the groups
-      # that their calls call.
+      # group `num` may reach through calls.
       #
       #: (u32 num, Array[bool] reached) -> void
       def mark_reached(num, reached)
@@ -103,11 +88,9 @@ module Naraku
         end
       end
 
-      # The number of the nodes of the subtree of the node at `index`, with
-      # the calls of `inlined` replaced by the groups that they call,
-      # expanded too; or a number larger than any that adds at most
-      # `MAX_ADDED_NODES` nodes, if it is larger. `sizes` has those of the
-      # nodes known (0 for the others).
+      # The number of the nodes of the subtree at `index` with the calls of
+      # `inlined` expanded, capped just above what adds `MAX_ADDED_NODES`.
+      # `sizes` has those of the nodes known (0 for the others).
       #
       #: (usize index, Array[bool] inlined, Array[usize] sizes) -> usize
       def expanded_size(index, inlined, sizes)
@@ -130,7 +113,6 @@ module Naraku
             stack.pop
             next
           end
-          # The children, or the size from theirs.
           size = 1 #: usize
           unknown = false
           child = i + 1

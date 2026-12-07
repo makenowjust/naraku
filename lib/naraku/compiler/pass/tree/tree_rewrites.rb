@@ -2,10 +2,7 @@
 
 module Naraku
   class Compiler
-    # The rewrites of the tree (`Tree`) that the builder (`Builder`) makes
-    # with the optimizations: the nodes that read one character as sets, the
-    # lookaheads of a byte, and the repetitions of repetitions. It is
-    # translated to C (kikyo/README.md).
+    # The rewrites of the tree that the builder makes with the optimizations.
     class TreeRewrites # :nodoc:
       # @rbs!
       #   # A repetition that the builder builds for another: its node, whose
@@ -13,8 +10,7 @@ module Naraku
       #   %a{fields: node min}
       #   type repetition = [usize, u32]
 
-      # The length of a table of the bytes (`INK_PEEK_SIZE`): an entry for each
-      # byte, and one for the end of the string.
+      # An entry for each byte, and one for the end of the string.
       INK_PEEK_SIZE = 257 #: usize
 
       NEWLINE = 0x0A #: u32
@@ -33,17 +29,15 @@ module Naraku
       end
 
       # A lookahead of one character of a set of ASCII without NUL, in an
-      # encoding compatible with ASCII, is a look at the byte at the position
-      # (PEEK): a byte out of ASCII begins a character out of the set, or an
-      # invalid one, read as NUL. The table of the bytes of the lookaround at
-      # `look`, or `nil`.
+      # encoding compatible with ASCII, is a look at the byte at the position:
+      # a byte out of ASCII begins a character out of the set, or an invalid
+      # one, read as NUL.
       #
       #: (usize look) -> String?
       def byte_peek(look)
         node = @tree.nodes[look]
         positive = node.assertion_type == C::ASSERTION_TYPE_POSITIVE_LOOKAHEAD
         return nil unless positive || node.assertion_type == C::ASSERTION_TYPE_NEGATIVE_LOOKAHEAD
-        # A lookahead with contents, in an encoding compatible with ASCII.
         return nil unless node.subtree_end > look + 1 && ascii_compatible?
 
         ranges = one_char_set(look + 1)
@@ -54,21 +48,17 @@ module Naraku
         table.pack('C*')
       end
 
-      # Whether the encoding is compatible with ASCII.
-      #
       #: () -> bool
       def ascii_compatible? = C.scheme_info(C.encoding_t(@enc)[:scheme])[:flags].anybits?(C::SCHEME_FLAG_ASCII_COMPATIBLE)
 
       # The set of the characters that the node at `index` reads, if it reads
-      # one character of a set as it is (not a sequence, nor a string of a
-      # class), or `nil`.
+      # one character of a set, or `nil`.
       #
       #: (usize index) -> Array[C::range]?
       def one_char_set(index)
         nodes = @tree.nodes
         i = index
         while nodes[i].type == C::NODE_TYPE_GROUP
-          # A group without contents.
           return nil if nodes[i].subtree_end == i + 1
 
           i += 1
@@ -90,15 +80,11 @@ module Naraku
         end
       end
 
-      # The repetitions (`+`, `*` or `?`) of `x+` of the same kind (greedy or
-      # reluctant), where `x` cannot match the empty string, sets no group and
-      # has no `\K`: `(?:x+)+` is `x+`, and `(?:x+)*` and `(?:x+)?` are `x*`.
-      # Both ways to read another `x` (in the inner repetition, or in another
-      # iteration of the outer one) reach the same positions in the same
-      # order, with the same groups: the matching after the second way fails
-      # where it failed after the first one. The repetition that the builder
-      # builds for the repetition at `index`: itself and its lower bound, or
-      # the inner one and the lower bound of the outer one.
+      # The repetitions (`+`, `*` or `?`) of `x+` of the same kind, where `x`
+      # cannot match the empty string, sets no group and has no `\K`:
+      # `(?:x+)+` is `x+`, and `(?:x+)*` and `(?:x+)?` are `x*`. Both ways to
+      # read another `x` reach the same positions in the same order, with the
+      # same groups, so the second way fails where the first one failed.
       #
       #: (usize index) -> repetition
       def reduce_nested(index)
@@ -106,11 +92,9 @@ module Naraku
         outer = index
         min = nodes[outer].lower_bound
         loop do
-          # The outer repetition is `+`, `*` or `?`, and not possessive.
           max = nodes[outer].upper_bound
           break if nodes[outer].quantifier_type == C::QUANTIFIER_TYPE_POSSESSIVE || !(max.nil? ? min <= 1 : min.zero? && max == 1)
 
-          # The inner one is `x+`, of the same kind.
           inner = outer + 1
           inner += 1 while nodes[inner].type == C::NODE_TYPE_GROUP && nodes[inner].subtree_end > inner + 1
           node = nodes[inner]

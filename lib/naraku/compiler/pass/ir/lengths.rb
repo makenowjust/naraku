@@ -3,76 +3,50 @@
 module Naraku
   class Compiler
     # The lengths of the paths of a pattern, in bytes read forward from where
-    # the matching is tried: to the beginning of each block (`distance`), and
-    # to a match (`min`, and `max`, nil for no bound); whether every match
-    # ends at the end of the string (`end_anchor`: `:end_string` for `\z`,
-    # `:end_string_loose` for `\Z`, or `:none`); and the blocks that every
-    # path to a match goes through (`required_blocks`).
+    # the matching is tried; whether every match ends at the end of the
+    # string; and the blocks that every path to a match goes through.
     #
-    # The paths are those of the blocks from the beginning of the pattern.
-    # The contents of the lookarounds read nothing (the matching goes back to
-    # the position after them), and a negative lookaround goes on after it,
-    # as the shortest match of an absence operator does. A call and a back
-    # reference read from none to any bytes. The least of a block is that of
-    # the shortest path to it, which may read fewer bytes than any matching
-    # (a repetition may be left before its least number of iterations); the
-    # most is that of the longest one, and none if a path to it goes through
-    # a loop. The end is that of the assertions out of the lookarounds that
-    # every path has (the matching after `\z` reads nothing: if it reads, it
-    # fails).
-    #
-    # It is translated to C (kikyo/README.md).
+    # The contents of the lookarounds read nothing. The least of a block may
+    # be fewer bytes than any matching reads, as a repetition may be left
+    # before its least number of iterations; the most is none if a path to it
+    # goes through a loop.
     class Lengths # :nodoc:
       # @rbs!
-      #   # The least and the most bytes that a part of a path reads (the most
-      #   # `nil` for no bound).
+      #   # The most is `nil` for no bound.
       #   %a{fields: min max}
       #   type length = [usize, usize?]
       #
-      #   # The least and the most bytes to the beginning of a block: the
-      #   # least `nil` if the matching does not reach it, and the most `nil`
-      #   # for no bound (or if the block does not reach a match).
+      #   # The least is `nil` if the matching does not reach the block, and
+      #   # the most `nil` for no bound (or if the block does not reach a
+      #   # match).
       #   %a{fields: min max}
       #   type block_distance = [usize?, usize?]
       #
-      #   # An edge between two blocks: the block at its other end, and the
-      #   # bytes read on the way.
       #   %a{fields: block length}
       #   type edge = [usize, length]
       #
-      #   # The end of the string that every match ends at: that of `\z`
-      #   # (`:end_string`), that of `\Z` (`:end_string_loose`), or none.
       #   type end_anchor = :none | :end_string_loose | :end_string
       #
-      #   # A string after the case folding by a case folding of the IR: the
-      #   # indices of both.
       #   %a{fields: fold_str fold}
       #   type folded_str = [usize, usize]
       #
-      #   # A way to read a code of a string after the case folding: a
-      #   # character whose case folding is the `len` codes from it, and its
-      #   # bytes (none where the encoding has no character of the code).
+      #   # A character whose case folding is the `len` codes from a code of a
+      #   # string after the case folding, and its bytes (none where the
+      #   # encoding has no character of the code).
       #   %a{fields: len bytes}
       #   type fold_option = [usize, String]
       #
-      #   # A way to read the codes of a string after the case folding from
-      #   # one of them: the number of the codes, and the least and the most
-      #   # bytes that it reads.
       #   %a{fields: len min max}
       #   type fold_way = [usize, usize, usize]
       #
-      #   # An item of the heap of the shortest paths: the bytes to the
-      #   # beginning of a block, and the block.
       #   %a{fields: dist block}
       #   type heap_item = [usize, usize]
       #
-      #   # A node of a depth-first search, and the index of its next
-      #   # successor.
       #   %a{fields: node next}
       #   type frame = [usize, usize]
 
-      # The rank of the strongest end of the string. The ends are ranked from
-      # the weakest: 0 for none, 1 for that of `\Z`, and 2 for that of `\z`.
+      # The ends are ranked from the weakest: 0 for none, 1 for that of `\Z`,
+      # and 2 for that of `\z`.
       STRONGEST = 2 #: u8
 
       attr_reader :min #: usize
@@ -108,7 +82,6 @@ module Naraku
         @min, @max = match_lengths
         @end_anchor = end_anchor_of(end_rank)
         @required_blocks = dominators
-        # The graph and the tables of the analyses are not read after them.
         @edges.clear
         @weights.clear
         @preds.clear
@@ -116,21 +89,14 @@ module Naraku
         @ranks.clear
       end
 
-      # The least and the most bytes (nil for no bound) from where the matching
-      # is tried to the beginning of a block that reaches a match.
-      #
       #: (usize block) -> block_distance
       def distance(block) = [@min_dists[block], @max_dists[block]]
 
-      # The number of the positive lookarounds around the beginning of a block
-      # (nil if the matching does not reach it).
+      # The number of the positive lookarounds around the beginning of a block.
       #
       #: (usize block) -> usize?
       def depth(block) = @depths[block]
 
-      # The bytes that an operation reads forward: `[min, max]` (max nil for
-      # no bound).
-      #
       #: (IR::op op) -> length
       def op_length(op)
         case op
@@ -141,7 +107,6 @@ module Naraku
         when IR::Any, IR::AnyButNewline then [min_len, max_len]
         when IR::GraphemeCluster then [min_len, nil]
         when IR::StrFold then @fold_lengths[[op.fold_str, op.fold]] ||= fold_length(op.fold_str, op.fold)
-        # The operations that read nothing.
         when IR::Assert, IR::Peek, IR::WordBoundary, IR::NotWordBoundary, IR::GraphemeBoundary, IR::NotGraphemeBoundary,
              IR::CaptureBegin, IR::CaptureEnd, IR::CaptureEndBack, IR::Keep, IR::RepeatInit, IR::AtomicBegin, IR::AtomicEnd,
              IR::LookBegin, IR::LookEnd, IR::ShortestMatchFrom, IR::BeforeShortestMatch
@@ -150,11 +115,6 @@ module Naraku
         end
       end
 
-      # The ways to read the code `i` of the string after the case folding
-      # `fold_str` by the case folding `fold` (of the IR) and on: `[n,
-      # bytes]`, a character whose case folding is the `n` codes from it
-      # (its bytes empty where the encoding has no character of the code).
-      #
       #: (usize fold_str, usize fold, usize i) -> Array[fold_option]
       def fold_options(fold_str, fold, i)
         codes = @ir.fold_strs[fold_str]
@@ -170,37 +130,26 @@ module Naraku
 
       private
 
-      # The bytes of the code, or none where the encoding has no character of
-      # it.
-      #
       #: (u32 code) -> String
       def encode(code)
         result, bytes = C.scheme_encode(scheme, code, C::SCHEME_MAX_CHAR_LEN)
         result[:status] == C::ENCODE_OK ? bytes : ''
       end
 
-      # The scheme of the encoding.
-      #
       #: () -> C::scheme_t
       def scheme = C.encoding_t(@enc)[:scheme]
 
-      # The least and the most bytes of a character of the encoding.
-      #
       #: () -> usize
       def min_len = C.scheme_info(scheme)[:min_len]
 
       #: () -> usize
       def max_len = C.scheme_info(scheme)[:max_len]
 
-      # The least and the most bytes of the characters that the string after
-      # the case folding `fold_str` by `fold` reads: by the ways to read each
-      # code and on (`fold_options`). The code 0 is also an invalid byte
-      # sequence.
+      # The code 0 is also an invalid byte sequence.
       #
       #: (usize fold_str, usize fold) -> length
       def fold_length(fold_str, fold)
         n = @ir.fold_strs[fold_str].size
-        # Those of the codes from each on (nil if no way reads them).
         mins = Array.new(n + 1, nil) #: Array[usize?]
         maxs = Array.new(n + 1, 0) #: Array[usize]
         mins[n] = 0
@@ -241,8 +190,7 @@ module Naraku
         ways
       end
 
-      # The edges of the matching that stays in the pattern: `[block, [min,
-      # max]]`, the bytes read on the way (a call reads any). The subroutines,
+      # The edges of the matching that stays in the pattern. The subroutines,
       # the contents of the negative lookarounds and the shortest matches of
       # the absence operators are left out.
       #
@@ -263,10 +211,6 @@ module Naraku
         end
       end
 
-      # The number of the positive lookarounds around the beginning of each
-      # block that the matching from the beginning of the pattern reaches by
-      # the edges (nil for the others).
-      #
       #: () -> Array[usize?]
       def depths
         depths = Array.new(@ir.blocks.size, nil) #: Array[usize?]
@@ -276,7 +220,6 @@ module Naraku
         while k < queue.size
           block = queue[k]
           k += 1
-          # Every block in the queue has its depth.
           entry = depths[block]
           next unless entry
 
@@ -292,9 +235,6 @@ module Naraku
         depths
       end
 
-      # The number of the positive lookarounds around the position after the
-      # operation `op`, from `depth` before it.
-      #
       #: (usize depth, IR::op op) -> usize
       def depth_after(depth, op)
         case op
@@ -304,8 +244,6 @@ module Naraku
         end
       end
 
-      # The edges into each reached block: `[block, [min, max]]`.
-      #
       #: () -> Array[Array[edge]]
       def predecessors
         preds = [] #: Array[Array[edge]]
@@ -318,10 +256,6 @@ module Naraku
         preds
       end
 
-      # The bytes that the operations of each block read out of the
-      # lookarounds (`[0, 0]` for a block that the matching does not reach,
-      # which no path goes through).
-      #
       #: () -> Array[length]
       def weights
         weights = [] #: Array[length]
@@ -329,9 +263,6 @@ module Naraku
         weights
       end
 
-      # The bytes that the operations of the block read out of the
-      # lookarounds: `[min, max]`.
-      #
       #: (usize block, usize depth) -> length
       def weight(block, depth)
         min = 0 #: usize
@@ -347,9 +278,7 @@ module Naraku
         [min, max]
       end
 
-      # The lengths of a character of a set: of one byte if they are of ASCII
-      # in an encoding compatible with it (not the code 0, which an invalid
-      # byte sequence is read as); in UTF-8, at most that of its largest code.
+      # The code 0 is also an invalid byte sequence.
       #
       #: (Array[C::range] ranges) -> length
       def char_length_of_set(ranges)
@@ -362,8 +291,6 @@ module Naraku
         [min_len, max_len]
       end
 
-      # The length of the code in UTF-8.
-      #
       #: (u32 code) -> usize
       def utf_8_length(code)
         if code <= 0x7F then 1
@@ -376,8 +303,6 @@ module Naraku
       #: (usize block) -> bool
       def match?(block) = @ir.blocks[block].term.is_a?(IR::Match)
 
-      # The blocks reached from the beginning that reach a match.
-      #
       #: () -> Array[bool]
       def reaching_match
         reaches = Array.new(@ir.blocks.size, false)
@@ -402,8 +327,7 @@ module Naraku
         reaches
       end
 
-      # The least bytes to the beginning of each reached block (Dijkstra's, by
-      # a binary heap).
+      # Dijkstra's algorithm, by a binary heap.
       #
       #: () -> Array[usize?]
       def shortest
@@ -420,9 +344,6 @@ module Naraku
         dist
       end
 
-      # Whether the item `a` comes after the item `b` in the heap: by the
-      # bytes, then by the block.
-      #
       #: (heap_item a, heap_item b) -> bool
       def later?(a, b) = a[0] > b[0] || (a[0] == b[0] && a[1] > b[1])
 
@@ -445,7 +366,6 @@ module Naraku
         heap[0] = last
         i = 0 #: usize
         loop do
-          # The first of the least of the children.
           child = (2 * i) + 1
           break if child >= heap.size
 
@@ -458,10 +378,8 @@ module Naraku
         top
       end
 
-      # The most bytes to the beginning of each block that reaches a match
-      # (nil for no bound): by the blocks that reach a match, in the order of
-      # the edges (Kahn's). A block that a loop reaches is left out of the
-      # order, and has none.
+      # A block that a loop reaches is left out of the topological order, and
+      # has no bound.
       #
       #: () -> Array[usize?]
       def longest
@@ -471,8 +389,6 @@ module Naraku
             dist[0] = 0
             next
           end
-          # The most of the bytes by the edges from the blocks that reach a
-          # match, if each has a bound.
           max = 0 #: usize
           found = false
           bounded = true
@@ -494,8 +410,7 @@ module Naraku
         dist
       end
 
-      # The blocks that reach a match, in an order where each comes before
-      # those it goes to, without those that a loop reaches.
+      # Kahn's algorithm, without the blocks that a loop reaches.
       #
       #: () -> Array[usize]
       def topological_order
@@ -507,8 +422,6 @@ module Naraku
         end
         order = [] #: Array[usize]
         @ir.blocks.size.times { |block| order << block if @reaches[block] && ins[block].zero? }
-        # Each block of the order in turn adds those after it that no other
-        # block goes to.
         k = 0 #: usize
         while k < order.size
           block = order[k]
@@ -523,8 +436,6 @@ module Naraku
         order
       end
 
-      # The least and the most bytes to a match.
-      #
       #: () -> length
       def match_lengths
         found = false
@@ -532,7 +443,6 @@ module Naraku
         max = 0 #: usize
         bounded = true
         @ir.blocks.size.times do |block|
-          # The blocks that reach a match are reached, with their distances.
           dist = @min_dists[block]
           next unless dist && @reaches[block] && match?(block)
 
@@ -552,8 +462,6 @@ module Naraku
         [min, bounded ? max : nil]
       end
 
-      # The end of the string of the rank `rank`.
-      #
       #: (u8 rank) -> end_anchor
       def end_anchor_of(rank)
         case rank
@@ -563,9 +471,7 @@ module Naraku
         end
       end
 
-      # The rank of the end of the string that every path from the beginning
-      # has: the greatest fixed point, by a work list (a block that does not
-      # reach a match has the strongest).
+      # The greatest fixed point, by a work list.
       #
       #: () -> u8
       def end_rank
@@ -597,15 +503,11 @@ module Naraku
         @ranks[0]
       end
 
-      # The end that every path from the beginning of the block has, by those
-      # of the blocks it goes to.
-      #
       #: (usize block) -> u8
       def block_end_rank(block)
         rank = STRONGEST
         @edges[block].each { |(succ, _)| rank = [rank, @ranks[succ]].min }
         rank = 0 if match?(block)
-        # The blocks of the work list are reached, with their depths.
         entry = @depths[block]
         return rank unless entry
 
@@ -617,8 +519,6 @@ module Naraku
         rank
       end
 
-      # The rank of the end of the string that an assertion has (0 for none).
-      #
       #: (IR::assertion assertion) -> u8
       def rank_of(assertion)
         case assertion
@@ -628,10 +528,8 @@ module Naraku
         end
       end
 
-      # The blocks that every path from the beginning to a match goes through,
-      # from the beginning: those that dominate a node after the matches, by
-      # the iterations of Cooper, Harvey and Kennedy over the blocks that reach
-      # a match.
+      # The blocks that dominate a node after the matches, from the beginning,
+      # by the iterations of Cooper, Harvey and Kennedy.
       #
       #: () -> Array[usize]
       def dominators
@@ -659,7 +557,6 @@ module Naraku
           preds[sink] << b
         end
         order = postorder(succs)
-        # The index of each node in the order (of those in it).
         index = Array.new(sink + 1, 0) #: Array[usize]
         order.each_with_index { |b, i| index[b] = i }
         idom = dominator_tree(order, preds, index)
@@ -675,8 +572,6 @@ module Naraku
         required
       end
 
-      # The nodes from 0 by `succs` in the postorder of a depth-first search.
-      #
       #: (Array[Array[usize]] succs) -> Array[usize]
       def postorder(succs)
         order = [] #: Array[usize]
@@ -700,13 +595,11 @@ module Naraku
         order
       end
 
-      # The immediate dominator of each node of the order (0 for those out of
-      # it).
+      # 0 for the nodes out of the order.
       #
       #: (Array[usize] order, Array[Array[usize]] preds, Array[usize] index) -> Array[usize]
       def dominator_tree(order, preds, index)
         idom = Array.new(preds.size, 0) #: Array[usize]
-        # Whether the immediate dominator of each node is known.
         known = Array.new(preds.size, false)
         known[0] = true
         changed = true
