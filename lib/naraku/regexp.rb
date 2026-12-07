@@ -58,16 +58,12 @@ module Naraku
 
   # A pattern, parsed and compiled for its encoding.
   #
-  # The encoding of a pattern is fixed by who made it (`fixed_encoding`, as
-  # the flags `u`, `e` and `s` of Ruby fix it), or by the pattern itself when
-  # its encoding is not ASCII compatible, or it cannot be compiled for
-  # US-ASCII. A pattern of an encoding without the codes of Unicode that
-  # writes characters out of ASCII by Unicode escapes is one of UTF-8, its
-  # encoding fixed.
-  #
-  # A pattern whose encoding is not fixed is of no encoding of its own: its
-  # encoding (`enc`) is US-ASCII, and it is compiled for the encoding of each
-  # ASCII compatible string it is matched to.
+  # The encoding is fixed by `fixed_encoding`, or when it is not ASCII
+  # compatible or the pattern cannot be compiled for US-ASCII. A pattern whose
+  # encoding is not fixed is of US-ASCII, and is compiled for the encoding of
+  # each ASCII compatible string it is matched to. A pattern in an encoding
+  # without Unicode that writes characters out of ASCII by Unicode escapes is
+  # one of UTF-8, its encoding fixed.
   class Regexp
     ERRS_OF_NON_ASCII_ESCAPES = [ # :nodoc:
       ErrorCode::INVALID_ESCAPED_BYTE_SEQUENCE,
@@ -80,13 +76,10 @@ module Naraku
     # numbers of the groups of each name.
     attr_reader :enc, :num_capture_groups, :names
 
-    # The pattern `pattern` in the encoding `enc`, parsed and compiled. Raises
-    # `Naraku::ParseError` for an error of the pattern. The pattern keeps
-    # `encoding_cache` for its compilations.
-    #
-    # `optimize: false` compiles the programs without the optimizations.
-    # `implementation` is that of the compiler (`:c` or `:ruby`). The other
-    # options are those of the parser.
+    # The pattern `pattern` in the encoding `enc`, parsed and compiled; raises
+    # `Naraku::ParseError` for an error of the pattern. `implementation` is
+    # that of the compiler (`:c` or `:ruby`), and the other options are those
+    # of the parser.
     def initialize(pattern, enc, encoding_cache, fixed_encoding: false, no_encoding: false, optimize: true,
                    implementation: :c, match_limits: nil, match_options: nil, **parser_options)
       @encoding_cache = encoding_cache
@@ -123,10 +116,9 @@ module Naraku
 
     def program(enc = @enc) = @programs[enc] ||= compile(enc) # :nodoc:
 
-    # `Regexp.linear_time?`: whether the compiler has memoized the whole
-    # pattern, or the pattern is `(**no_backtrack)`. It does not promise a time
-    # linear in the length of the string: the time of a counted repetition at a
-    # position may grow with its bounds.
+    # Whether the compiler has memoized the whole pattern, or the pattern is
+    # `(**no_backtrack)`. The time of a counted repetition may still grow with
+    # its bounds.
     def linear_time? = program.linear_time?
 
     # The match of `string` in the encoding `enc` from `pos` exactly, or
@@ -144,10 +136,8 @@ module Naraku
     end
 
     # The successive matches of `string` in the encoding `enc` from `start`,
-    # as `gsub`, `scan` and `split` take them. After a match that read
-    # nothing, the next search begins one character after it, and a match of
-    # the same range as the previous one is not taken. `\G` matches where the
-    # previous match ended.
+    # as `gsub`, `scan` and `split` take them. `\G` matches where the previous
+    # match ended.
     def matches(string, enc, start = 0)
       return enum_for(__method__, string, enc, start) unless block_given?
 
@@ -173,7 +163,6 @@ module Naraku
 
     private
 
-    # Returns the encoding and whether it is fixed.
     def parse(pattern, enc, fixed_encoding, no_encoding, parser_options)
       @result = Naraku.parse(pattern, enc, **parser_options)
       [enc, fixed_encoding]
@@ -202,8 +191,7 @@ module Naraku
       prog
     end
 
-    # It is compiled only if it reads ASCII only, as a string of a class out
-    # of ASCII does not encode in US-ASCII.
+    # A class out of ASCII does not encode in US-ASCII.
     def compiles_for_ascii?
       return false unless ascii_only?(@result.tree)
 

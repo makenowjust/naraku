@@ -1,8 +1,5 @@
 # frozen_string_literal: true
 
-# Builds the CRuby extension, which links the library `NARAKU_LIB`.
-# `rake build:ext` runs it.
-
 require 'mkmf'
 
 # mkmf is configured through global variables.

@@ -2,12 +2,6 @@
 
 #include <naraku/match_options.h>
 
-// ============================================================================
-//
-// `Naraku::C`: the options of the matchings (`naraku/match_options.h`).
-//
-// ============================================================================
-
 // Not checked: the C API takes an invalid strategy.
 nk_match_options_t naraku_c_match_options_get(VALUE value) {
   VALUE hash = naraku_c_struct(value, 1);

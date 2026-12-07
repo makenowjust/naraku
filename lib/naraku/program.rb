@@ -2,17 +2,13 @@
 
 module Naraku
   # A program of the matching, which the compiler makes of a pattern for an
-  # encoding. Its matchings run on the bytes of a string.
-  #
-  # For the tests, the matchings read a fake clock by default, so that a
-  # matching that does not end stops after a fixed number of check points,
-  # whatever the speed.
+  # encoding. For the tests, the matchings read a fake clock by default, so
+  # that the timeout does not depend on the speed.
   class Program
     TEST_CLOCK_STEP_NS = 1_000_000
     TEST_TIMEOUT_NS = 10_000_000_000
     private_constant :TEST_CLOCK_STEP_NS, :TEST_TIMEOUT_NS
 
-    # The defaults of the C API, with the timeout of the tests.
     DEFAULT_MATCH_LIMITS = { # :nodoc:
       max_match_stack_size: C::DEFAULT_MAX_MATCH_STACK_SIZE,
       max_memo_table_size: C::DEFAULT_MAX_MEMO_TABLE_SIZE,
@@ -20,7 +16,6 @@ module Naraku
       match_timeout_ns: TEST_TIMEOUT_NS,
     }.freeze
 
-    # The instructions of the virtual machine by their opcodes.
     INSNS = Array.new(Internal.insn_count) do |op| # :nodoc:
       kinds = Array.new(Internal.insn_num_operands(op)) { Internal.insn_operand_kind(op, it).to_sym }
       [Internal.insn_name(op).to_sym, kinds.freeze, Internal.insn_units(op)].freeze
@@ -66,9 +61,8 @@ module Naraku
 
     # :nodoc:
     #
-    # The fields of the description of a program (`ink_program_desc_t`) of
-    # the arguments of `new` after the encoding, without the settings. The
-    # structs are their fields in a row.
+    # The fields of `ink_program_desc_t` of the arguments of `new` after the
+    # encoding, without the settings.
     def self.desc_of(insns, strs, fold_strs, folds, sets, group_lists, repeats, num_atomics, num_looks, # rubocop:disable Metrics/ParameterLists
                      num_shortest_matches, num_captures, memo, prefilter, nfa)
       locations, deps, linear, backward, absences = memo
@@ -105,8 +99,7 @@ module Naraku
 
     # :nodoc:
     #
-    # The fields of the description of a program of the settings that are not
-    # the defaults (`nil` for none).
+    # `nil` for the defaults.
     def self.settings_of(settings)
       settings ||= {}
       {
@@ -153,10 +146,9 @@ module Naraku
     # :call-seq:
     #   search(string, start, begin_of_matching) -> [ranges, tried_at] or nil
     #
-    # Searches the bytes of `string` from the byte `start`. `ranges` is the
-    # range of the whole match and then of each group (`nil` and `nil` for a
-    # group not set) in a row, and `tried_at` the position the matching was
-    # tried from. `\G` matches at `begin_of_matching`.
+    # Searches the bytes of `string` from the byte `start`, with `\G` at
+    # `begin_of_matching`. `ranges` is the begin and end of the whole match and
+    # then of each group, `nil` for a group not set.
     def search(string, start, begin_of_matching)
       run(Internal.search(@program, @state, string, start, begin_of_matching))
     end
@@ -178,14 +170,13 @@ module Naraku
       run(Internal.match_at(@program, @state, string, pos, begin_of_matching))
     end
 
-    # `:auto`, `:always` or `:never`.
     def memo_mode=(mode) # :nodoc:
       value = MEMO_MODES.fetch(mode) { raise ArgumentError, "unknown memo mode: #{mode.inspect}" }
       Internal.matching_state_set_memo_mode(@state, value)
     end
 
-    # `:auto`, `:backtrack`, `:pike` or `:dfa` (by the virtual machine if the
-    # program has no NFA or no DFA).
+    # An engine that the program has no NFA or DFA for falls back to the
+    # virtual machine.
     def engine=(engine) # :nodoc:
       value = ENGINES.fetch(engine) { raise ArgumentError, "unknown engine: #{engine.inspect}" }
       Internal.matching_state_set_engine(@state, value)
@@ -205,8 +196,7 @@ module Naraku
     # :call-seq:
     #   match_limits -> hash
     #
-    # The limits of the matchings that the program keeps
-    # (`nk_match_limits_t`).
+    # The limits of the matchings that the program keeps.
     def match_limits = Internal.program_match_limits(@program)
 
     # `nil` for those of the program.
@@ -218,13 +208,12 @@ module Naraku
     # :call-seq:
     #   match_options -> hash
     #
-    # The options of the matchings that the program keeps
-    # (`nk_match_options_t`), with the strategy of the memo table by its name.
+    # The options of the matchings that the program keeps, with the strategy
+    # of the memo table by its name.
     def match_options
       Internal.program_match_options(@program).transform_values { MEMO_TABLE_STRATEGIES.key(it) }
     end
 
-    # The engines that ran the last matching.
     def engines_used # :nodoc:
       used = Internal.matching_state_engines_used(@state)
       %i[backtrack pike dfa].select { used.anybits?(1 << ENGINES.fetch(it)) }
@@ -252,13 +241,13 @@ module Naraku
     # The calls of the interrupt check since it was set.
     attr_reader :interrupt_calls # :nodoc:
 
-    # Whether the program has an NFA, which the Pike VM and the DFA run.
+    # Whether the program has an NFA.
     def nfa? = Internal.program_has_nfa(@program)
 
     # Whether the program has a DFA of its NFA.
     def dfa? = Internal.program_has_dfa(@program)
 
-    # The number of the capture groups of the program.
+    # The number of the capture groups.
     def num_captures = Internal.program_num_captures(@program)
 
     # Whether the compiler has memoized the whole program, or the program does
@@ -267,8 +256,7 @@ module Naraku
 
     def repeats = Internal.program_t(@program)[:repeats] # :nodoc:
 
-    # The keys of each position that the countdown of `:auto` counts before
-    # the matchings use the memo table.
+    # The keys that the countdown of `:auto` counts before using the memo table.
     def memo_countdown_keys = Internal.program_t(@program)[:memo_countdown_keys] # :nodoc:
 
     # The keys of each position of the memo locations without groups.
@@ -276,8 +264,8 @@ module Naraku
 
     def memo_all_keys = Internal.program_t(@program)[:memo_all_keys] # :nodoc:
 
-    # The visits of the memo locations by the last search while it used the
-    # memo table, with those of the searches again after it.
+    # The visits of the memo locations by the last search and the searches
+    # again after it, while they used the memo table.
     def memo_visits = Internal.matching_state_memo_visits(@state) # :nodoc:
 
     # The bytes that the DFAs of the absence operators read by the last search

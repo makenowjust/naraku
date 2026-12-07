@@ -1,15 +1,5 @@
 #include "naraku_ext.h"
 
-// ============================================================================
-//
-// `Naraku::C`: what its files share.
-//
-// ============================================================================
-
-// ----------------------------------------------------------------------------
-// The arguments
-// ----------------------------------------------------------------------------
-
 nk_scheme_t naraku_c_scheme(VALUE s) {
   int scheme = NUM2INT(s);
   if (scheme < 0 || scheme >= NK_SCHEME_COUNT) {
@@ -59,10 +49,6 @@ VALUE naraku_c_buffer_new(VALUE cap, size_t* out_cap) {
   return rb_str_buf_new((long)(capacity > 0 ? capacity : 1));
 }
 
-// ----------------------------------------------------------------------------
-// The structs
-// ----------------------------------------------------------------------------
-
 VALUE naraku_c_struct(VALUE value, long fields) {
   Check_Type(value, T_HASH);
   if ((long)RHASH_SIZE(value) != fields) {
@@ -104,42 +90,26 @@ VALUE naraku_c_codes_new(const uint32_t* codes, size_t len) {
   return ary;
 }
 
-// ============================================================================
-//
-// Init
-//
-// ============================================================================
-
 RUBY_FUNC_EXPORTED void Init_naraku(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   // `Naraku::C.NAME` calls `nk_NAME` of the public headers, and
   // `Naraku::C::NAME` is the macro or the enumerator `NK_NAME`;
   // `Naraku::Internal` is the same for `ink_NAME` and `INK_NAME`.
   //
-  // - The arguments are the parameters in their order, but the outputs
-  //   (`out_*`). A `size_t cap` after an output is its capacity.
-  // - A returned `nk_error_t` other than `NK_SUCCESS` raises
-  //   `Naraku::C::Error`.
-  // - The result is the returned value (unless `void` or `nk_error_t`) and
-  //   then the outputs: one as it is, more in an Array, `nil` for none.
-  // - An output with a capacity has min(total, cap) elements, where total is
-  //   the returned `size_t`, or the `written` of the returned struct. An output
-  //   without one (`nk_encoding_fold`, `nk_encoding_unfold`) has the returned
-  //   `size_t` elements. A `const T**` and the `size_t*` after it, the
-  //   elements that the C has (`nk_encoding_fold_classes_cached`): a frozen
-  //   Array.
-  // - An integer, an enumerator, a set of bits: Integer. `bool`: true or false.
-  // - A struct, also one that a `const T*` without a length points to: a Hash
-  //   of all its fields.
-  // - Bytes (a `const uint8_t*` and a length, or two pointers) and `nk_pbuf_t`:
-  //   a String. Another pointer and a length: an Array.
-  // - `nk_ranges_t`: an Array of inclusive Ranges. `nk_strings_t`: an Array of
-  //   Arrays.
-  // - What a `_cached` function gives from the cache is frozen, the Arrays and
-  //   the Ranges in it too; the results of the other functions are not.
-  // - A pointer to `nk_NAME_t` that lives over the calls: an object of the
-  //   class `NAME` in CamelCase (`Naraku::C::Encoding`), `nil` for NULL.
-  //   `NAME_t(object)` reads its fields as a Hash.
+  // - The arguments are the parameters in their order but the outputs (`out_*`); a `size_t cap` after an output is
+  //   its capacity.
+  // - A returned `nk_error_t` other than `NK_SUCCESS` raises `Naraku::C::Error`.
+  // - The result is the returned value (unless `void` or `nk_error_t`) and then the outputs: one as it is, more in an
+  //   Array, `nil` for none.
+  // - An output with a capacity has min(total, cap) elements, total being the returned `size_t` or `written`; one
+  //   without has the returned `size_t` elements. A `const T**` and the `size_t*` after it are a frozen Array.
+  // - Integers, enumerators and bits are Integers; `bool` is true or false. A struct, also one that a `const T*`
+  //   without a length points to, is a Hash of all its fields.
+  // - Bytes and `nk_pbuf_t` are a String; another pointer and a length, an Array. `nk_ranges_t` is an Array of
+  //   inclusive Ranges, and `nk_strings_t` an Array of Arrays.
+  // - What a `_cached` function gives from the cache is deeply frozen.
+  // - A pointer to `nk_NAME_t` that lives over the calls is an object of the class `NAME` in CamelCase, `nil` for
+  //   NULL; `NAME_t(object)` reads its fields.
   // - There are no Symbols, keywords or default values.
   rb_define_module_under(mNaraku, "C");
 

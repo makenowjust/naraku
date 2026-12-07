@@ -12,10 +12,6 @@
 
 #define SET(h, key, value) rb_hash_aset((h), ID2SYM(rb_intern(key)), (value))
 
-// ----------------------------------------------------------------------------
-// `Naraku::C::PrismEncoding`: an `nk_prism_encoding_t`
-// ----------------------------------------------------------------------------
-
 static const rb_data_type_t prism_encoding_type = {
   .wrap_struct_name = "Naraku::C::PrismEncoding",
   .function = {.dmark = NULL, .dfree = NULL, .dsize = NULL},
@@ -24,19 +20,13 @@ static const rb_data_type_t prism_encoding_type = {
 
 static VALUE c_cPrismEncoding;
 
-// ----------------------------------------------------------------------------
-// The callbacks
-// ----------------------------------------------------------------------------
-
-// The exception that a callback raised (`state`) is raised again after the
-// function in C returns, so that it leaves nothing to free, and no callback is
-// called after it.
+// The exception of a callback (`state`) is raised again after the function in C
+// returns, so that it leaves nothing to free; no callback is called after it.
 typedef struct {
   VALUE data;
   VALUE warning;
   VALUE named_capture;
   VALUE error;
-  // The Ruby encoding of the names.
   int encindex;
   int state;
 } callbacks_t;
@@ -135,10 +125,6 @@ static void on_named_capture(
   rb_protect(call_named_capture, (VALUE)&arg, &callbacks->state);
 }
 
-// ----------------------------------------------------------------------------
-// The light parser
-// ----------------------------------------------------------------------------
-
 static VALUE c_prism_parse_regexp(VALUE self, VALUE pattern_bytes, VALUE enc, VALUE options, VALUE callbacks) {
   StringValue(pattern_bytes);
   const nk_prism_encoding_t* encoding = (const nk_prism_encoding_t*)rb_check_typeddata(enc, &prism_encoding_type);
@@ -159,7 +145,7 @@ static VALUE c_prism_parse_regexp(VALUE self, VALUE pattern_bytes, VALUE enc, VA
     .error = NIL_P(data.error) ? NULL : on_error,
   };
 
-  // The bytes that the parser reads, which a callback cannot change.
+  // A callback cannot change these bytes.
   VALUE pattern = rb_str_new_frozen(pattern_bytes);
   const uint8_t* bytes = NARAKU_BYTES_PTR(pattern);
   nk_prism_regexp_result_t result =
@@ -177,12 +163,6 @@ static VALUE c_prism_parse_regexp(VALUE self, VALUE pattern_bytes, VALUE enc, VA
   SET(h, "has_named_captures", NK_RBOOL(result.has_named_captures));
   return h;
 }
-
-// ============================================================================
-//
-// Init
-//
-// ============================================================================
 
 static void define_prism_encoding(const char* const_name, const nk_prism_encoding_t* enc) {
   rb_define_const(

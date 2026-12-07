@@ -2,15 +2,10 @@
 
 module Naraku
   # An encoding: a scheme (how to read bytes) and its charsets (properties of
-  # codes). The encodings are the constants of this class, each of an encoding
-  # of the C API: there are no other encodings.
-  #
-  # The methods take a text as a String of its bytes (its encoding is
-  # ignored), and a character as its code: a code point of Unicode in a
-  # Unicode scheme, and the bytes of the character as a big-endian integer in
-  # the others. The methods of the charsets take the charset
-  # (`nk_charset_mode_t`) as `mode:`, `:compat` (the default) or
-  # `:consistent`.
+  # codes). The methods take a text as a String of its bytes, and a character
+  # as its code: a code point in a Unicode scheme, and the bytes as a
+  # big-endian integer in the others. The methods of the charsets take the
+  # charset as `mode:`, `:compat` (the default) or `:consistent`.
   class Encoding
     # rubocop:disable Naming/VariableNumber
     SCHEMES = {
@@ -84,8 +79,8 @@ module Naraku
       ##
       # :attr_reader: len
       #
-      # The number of the bytes to advance. For an invalid or incomplete
-      # character, the minimum unit of the scheme.
+      # The number of the bytes to advance; the minimum unit of the scheme for
+      # an invalid or incomplete character.
 
       ##
       # :attr_reader: code
@@ -173,7 +168,7 @@ module Naraku
       ##
       # :attr_reader: codes
       #
-      # The codes of the characters in the encoding, as an Array.
+      # The codes of the characters in the encoding.
     end
 
     # A code that folds to the head of a sequence of codes
@@ -200,7 +195,7 @@ module Naraku
       ##
       # :attr_reader: folded
       #
-      # The codes that the codes of the class fold to, as an Array.
+      # The codes that the codes of the class fold to.
 
       ##
       # :attr_reader: codes
@@ -293,27 +288,22 @@ module Naraku
       UTF8_DOCOMO: 'UTF8-DoCoMo',
       UTF8_KDDI: 'UTF8-KDDI',
       UTF8_SOFTBANK: 'UTF8-SoftBank',
-      # ---- Korean
       EUC_KR: 'EUC-KR',
       CP949: 'CP949',
-      # ---- Simplified Chinese
       GB2312: 'GB2312',
       GB12345: 'GB12345',
       GBK: 'GBK',
       GB18030: 'GB18030',
-      # ---- Traditional Chinese
       BIG5: 'Big5',
       CP950: 'CP950',
       BIG5_HKSCS: 'Big5-HKSCS',
       CP951: 'CP951',
       BIG5_UAO: 'Big5-UAO',
       EUC_TW: 'EUC-TW',
-      # ---- Special
       MAC_JAPANESE: 'MacJapanese',
       EMACS_MULE: 'Emacs-Mule',
       STATELESS_ISO_2022_JP: 'stateless-ISO-2022-JP',
       STATELESS_ISO_2022_JP_KDDI: 'stateless-ISO-2022-JP-KDDI',
-      # ---- Single-byte
       ISO_8859_2: 'ISO-8859-2',
       ISO_8859_3: 'ISO-8859-3',
       ISO_8859_4: 'ISO-8859-4',
@@ -439,7 +429,6 @@ module Naraku
     end
 
     # A first byte below it is a single-byte character of the scheme.
-    # `single_byte_char?` tells all of them.
     def single_byte_below
       @scheme_info[:single_byte_below]
     end
@@ -494,9 +483,8 @@ module Naraku
     end
 
     # Whether the byte `byte` is a single-byte character by itself in the
-    # scheme (`nk_scheme_info_is_single_byte_char`). They are not always the
-    # bytes below `single_byte_below`, as the single-byte katakana of
-    # Shift_JIS.
+    # scheme (`nk_scheme_info_is_single_byte_char`), not always one below
+    # `single_byte_below`.
     def single_byte_char?(byte)
       C.scheme_info_is_single_byte_char(@scheme_info, byte)
     end
@@ -598,8 +586,7 @@ module Naraku
 
     # The characters that the name `name` of `\N{...}` names, with the charset
     # of `mode` (`nk_encoding_char_name_lookup`). Raises `Naraku::Error` for
-    # an unknown name, for a character without a code in the charset, and for
-    # a charset without the names.
+    # a name that the charset cannot give.
     def char_name_lookup(name, mode: :compat)
       char_name = C.encoding_char_name_lookup(@c_encoding, charset_mode(mode), name)
       CharName.new(kind: char_name[:kind] == C::CHAR_NAME_CHAR ? :char : :sequence, codes: C.char_name_strings(char_name).first)
@@ -640,9 +627,6 @@ module Naraku
     def grapheme_count(bytes, mode: :compat)
       C.encoding_grapheme_count(@c_encoding, charset_mode(mode), bytes)
     end
-
-    # The methods below ask about a position of the whole text, without a
-    # cache.
 
     # Whether the position `pos` of the text `bytes` is a boundary of the
     # grapheme clusters with the charset of `mode`
@@ -695,8 +679,6 @@ module Naraku
       mode = charset_mode(mode)
       raise Error.from_code(C::ERR_INVALID_CASE_FOLD) unless C.case_fold_valid(case_fold)
 
-      # Each class is the number of its folded codes, these codes, the number
-      # of the codes that fold to them, and these codes.
       size, = C.encoding_fold_classes(@c_encoding, mode, case_fold, 0)
       _, elements = C.encoding_fold_classes(@c_encoding, mode, case_fold, size)
       classes = []
@@ -712,17 +694,9 @@ module Naraku
     end
 
     # Maps the case of the text `bytes` by the operation `op` in the charset
-    # of `mode`, by one call of `nk_encoding_case_map`.
-    #
-    # `op` (`nk_case_map_op_t`) is `:upcase`, `:downcase`, `:capitalize`,
-    # `:swapcase` or `:fold`. `locale` (`nk_case_map_locale_t`) is `:none`,
-    # `:turkic`, `:lithuanian` or `:ascii`.
-    #
-    # `cap` is the capacity of the output; `nil` takes one enough for the
-    # whole input. When the output is full, the next call continues with the rest of
-    # the input and `state:` of the result.
-    #
-    # Raises `Naraku::Error` for an error of the function.
+    # of `mode`, by one call of `nk_encoding_case_map`. When the output of
+    # `cap` bytes (`nil` for enough for the whole input) is full, the next call
+    # continues with the rest of the input and `state:` of the result.
     def case_map(op, bytes, locale: :none, cap: nil, mode: :compat, state: 0)
       op = case_map_op(op)
       locale = case_map_locale(locale)
@@ -743,15 +717,10 @@ module Naraku
       C.encoding_case_map_code(@c_encoding, charset_mode(mode), op, locale, code)
     end
 
-    # Normalizes the text `bytes` to the normalization form `form` (`:nfc`,
-    # `:nfd`, `:nfkc` or `:nfkd`) with the charset of `mode`, by one call of
-    # `nk_encoding_normalize`.
-    #
-    # `cap` is the capacity of the output; `nil` takes one enough for the
-    # whole input. When the output is full, the next call continues with the rest of
-    # the input.
-    #
-    # Raises `Naraku::Error` for an error of the function.
+    # Normalizes the text `bytes` to the normalization form `form` with the
+    # charset of `mode`, by one call of `nk_encoding_normalize`. When the
+    # output of `cap` bytes (`nil` for enough for the whole input) is full, the
+    # next call continues with the rest of the input.
     def normalize(form, bytes, cap: nil, mode: :compat)
       form = normalization_form(form)
       mode = charset_mode(mode)

@@ -3,12 +3,6 @@
 #include <naraku/error.h>
 #include <naraku/internal/error_messages.h>
 
-// ============================================================================
-//
-// `Naraku::C`: the errors and the warnings (`naraku/error.h`).
-//
-// ============================================================================
-
 static VALUE c_eError;
 
 static ID id_code;

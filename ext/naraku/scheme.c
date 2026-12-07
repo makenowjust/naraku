@@ -12,17 +12,12 @@
 
 #define SET(h, key, value) rb_hash_aset((h), ID2SYM(rb_intern(key)), (value))
 
-// ----------------------------------------------------------------------------
-// `Naraku::C::HeadCache`: an `nk_head_cache_t` and its storage
-// ----------------------------------------------------------------------------
-
 #define HEAD_CACHE_NO_SCHEME (-1)
 
 typedef struct {
   nk_head_cache_t cache;
   bool initialized;
-  // A cache is valid only for the scheme and the text that it was first used
-  // with.
+  // Valid only for the scheme and the text that it was first used with.
   int scheme;
   VALUE text;
 } head_cache_t;
@@ -58,10 +53,6 @@ static VALUE head_cache_alloc(VALUE klass) {
 static head_cache_t* head_cache_get(VALUE obj) {
   return (head_cache_t*)rb_check_typeddata(obj, &head_cache_type);
 }
-
-// ----------------------------------------------------------------------------
-// The information of a scheme
-// ----------------------------------------------------------------------------
 
 static unsigned int get_field_uint(VALUE value, unsigned int max, const char* name) {
   unsigned long n = NUM2ULONG(value);
@@ -115,10 +106,6 @@ static VALUE c_scheme_can_be_non_first_byte(VALUE self, VALUE s, VALUE b) {
   return NK_RBOOL(nk_scheme_can_be_non_first_byte(scheme, naraku_c_byte(b)));
 }
 
-// ----------------------------------------------------------------------------
-// Reading one character
-// ----------------------------------------------------------------------------
-
 static VALUE c_scheme_next(VALUE self, VALUE s, VALUE bytes) {
   nk_scheme_t scheme = naraku_c_scheme(s);
   StringValue(bytes);
@@ -131,10 +118,6 @@ static VALUE c_scheme_next(VALUE self, VALUE s, VALUE bytes) {
   SET(h, "missing", INT2FIX(r.missing));
   return h;
 }
-
-// ----------------------------------------------------------------------------
-// Operations on a whole byte sequence
-// ----------------------------------------------------------------------------
 
 static VALUE c_scheme_scan(VALUE self, VALUE s, VALUE bytes) {
   nk_scheme_t scheme = naraku_c_scheme(s);
@@ -165,10 +148,6 @@ static VALUE c_scheme_invalid_span(VALUE self, VALUE s, VALUE bytes) {
   naraku_c_check_nonempty(bytes);
   return SIZET2NUM(nk_scheme_invalid_span(scheme, NARAKU_BYTES_PTR(bytes), NARAKU_BYTES_LEN(bytes)));
 }
-
-// ----------------------------------------------------------------------------
-// Backward scanning
-// ----------------------------------------------------------------------------
 
 static VALUE c_scheme_char_head(VALUE self, VALUE s, VALUE bytes, VALUE pos) {
   nk_scheme_t scheme = naraku_c_scheme(s);
@@ -240,10 +219,6 @@ static VALUE c_scheme_char_head_cached(VALUE self, VALUE s, VALUE bytes, VALUE p
   return SIZET2NUM(head);
 }
 
-// ----------------------------------------------------------------------------
-// Encoding
-// ----------------------------------------------------------------------------
-
 static VALUE c_scheme_encode(VALUE self, VALUE s, VALUE code, VALUE cap) {
   nk_scheme_t scheme = naraku_c_scheme(s);
   uint32_t c = NUM2UINT(code);
@@ -263,12 +238,6 @@ static VALUE c_scheme_encode(VALUE self, VALUE s, VALUE code, VALUE cap) {
   SET(h, "status", INT2FIX(r.status));
   return rb_ary_new_from_args(2, h, NIL_P(cap) ? Qnil : rb_str_new((const char*)buf, r.written));
 }
-
-// ============================================================================
-//
-// Init
-//
-// ============================================================================
 
 #define DEFINE_CONSTANT(name) rb_define_const(mC, &(#name)[sizeof("NK_") - 1], INT2FIX(name))
 

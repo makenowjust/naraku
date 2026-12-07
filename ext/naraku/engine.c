@@ -531,9 +531,8 @@ VALUE naraku_internal_program_desc_new(const ink_program_desc_t* desc) {
 // ----------------------------------------------------------------------------
 
 /*
- * `desc` is an `ink_program_desc_t`, a Hash by the names of all its fields,
- * whose arrays of structs are the values of their fields in a row (`nil` for
- * `INK_REPEAT_INFINITE`, `INK_NO_MEMO` or `NULL`).
+ * `desc` is a Hash of the fields of an `ink_program_desc_t`, its arrays of structs in rows
+ * (`nil` for `INK_REPEAT_INFINITE`, `INK_NO_MEMO` or `NULL`).
  */
 static VALUE c_internal_program_new(VALUE self, VALUE enc, VALUE desc, VALUE program) {
   const nk_encoding_t* encoding = naraku_encoding_get(enc);

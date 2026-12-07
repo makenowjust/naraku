@@ -12,16 +12,6 @@
 
 #define NK_RBOOL(x) ((x) ? Qtrue : Qfalse)
 
-// ============================================================================
-//
-// `Naraku::C`: what its files share.
-//
-// A file is of a header of the C API, and defines the functions, the
-// constants and the classes of the data of `Naraku::C` of the header. The API
-// of `Naraku` is defined in Ruby, by the functions of `Naraku::C`.
-//
-// ============================================================================
-
 void Init_naraku_encoding(void);
 void Init_naraku_error(void);
 void Init_naraku_limits(void);
@@ -36,11 +26,9 @@ void Init_naraku_compiler(void);
 #define NARAKU_BYTES_PTR(str) ((const uint8_t*)RSTRING_PTR(str))
 #define NARAKU_BYTES_LEN(str) ((size_t)RSTRING_LEN(str))
 
-// Raises `Naraku::C::Error` unless `err` is `NK_SUCCESS`.
 void naraku_c_check_error(nk_error_t err);
 
-// ---- The arguments: `ArgumentError` for a value that the functions of the C
-// API do not take.
+// ---- The arguments: `ArgumentError` for a value that the C API does not take.
 
 nk_scheme_t naraku_c_scheme(VALUE s);
 nk_charset_mode_t naraku_c_charset_mode(VALUE m);
@@ -48,7 +36,6 @@ uint8_t naraku_c_byte(VALUE b);
 void naraku_c_check_nonempty(VALUE bytes);
 size_t naraku_c_position(VALUE bytes, VALUE pos);
 
-// An empty String of the capacity `cap` for an output of bytes.
 VALUE naraku_c_buffer_new(VALUE cap, size_t* out_cap);
 
 // ---- The structs: a struct is a Hash by the names of its fields.
@@ -89,8 +76,8 @@ const nk_node_t* naraku_c_node_get(VALUE node, const nk_parser_t** out_parser);
 
 // ---- `Naraku::Internal`: what its files share.
 
-// Makes `program`, an allocated `Naraku::Program`, the program `prog`, which
-// it then owns (it frees `prog` if it raises).
+// `program`, an allocated `Naraku::Program`, takes `prog`, and frees it if this
+// raises.
 void naraku_internal_program_set(VALUE program, ink_program_t* prog);
 
 // As `Naraku::Internal.program_new` takes it.

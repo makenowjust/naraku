@@ -1,14 +1,8 @@
 # frozen_string_literal: true
 
 module Naraku
-  # A node of the tree of a pattern (`nk_node_t`): an object of the class of
-  # its type. The classes include this module.
-  #
-  # The fields are the ones of the struct of the node in C, but the fields of
-  # an `nk_char_settings_t` are fields of the node itself, the values of the
-  # enumerations are Symbols, a field that another field makes void is `nil`,
-  # and a field of true or false is named as a question (`positive?` for
-  # `is_positive`).
+  # A node of the tree of a pattern (`nk_node_t`), an object of the class of
+  # its type. A field that another field makes void is `nil`.
   module Node
     # The type of the node (`nk_node_type_t`), as a Symbol.
     def type
@@ -25,8 +19,7 @@ module Naraku
       end
     end
 
-    # A node of no type (`NK_NODE_TYPE_UNKNOWN`), which the parser does not
-    # make.
+    # A node of no type (`NK_NODE_TYPE_UNKNOWN`), which the parser never makes.
     Unknown = Data.define(:span_offset, :span_length)
 
     class Unknown
@@ -43,8 +36,7 @@ module Naraku
       # The length of the node in the pattern, in bytes.
     end
 
-    # A literal (`nk_literal_node_t`): the characters written in a row,
-    # without a quantifier.
+    # A literal (`nk_literal_node_t`), characters in a row without a quantifier.
     Literal = Data.define(:span_offset, :span_length, :buf, :ignore_case?, :case_fold, :charset_mode)
 
     class Literal
@@ -63,8 +55,7 @@ module Naraku
       ##
       # :attr_reader: buf
       #
-      # The bytes of the characters, the escapes as the characters that they
-      # write.
+      # The bytes of the characters, with the escapes as what they write.
 
       ##
       # :attr_reader: ignore_case?
@@ -79,8 +70,7 @@ module Naraku
       ##
       # :attr_reader: charset_mode
       #
-      # The charset there (`nk_charset_mode_t`): `:compat`, or `:consistent`
-      # under `(*unicode_consistent)`.
+      # The charset there (`nk_charset_mode_t`), `:compat` or `:consistent`.
     end
 
     # A character class (`nk_char_class_node_t`).
@@ -123,8 +113,7 @@ module Naraku
       ##
       # :attr_reader: charset_mode
       #
-      # The charset there (`nk_charset_mode_t`): `:compat`, or `:consistent`
-      # under `(*unicode_consistent)`.
+      # The charset there (`nk_charset_mode_t`), `:compat` or `:consistent`.
 
       ##
       # :attr_reader: expr
@@ -162,8 +151,7 @@ module Naraku
       ##
       # :attr_reader: charset_mode
       #
-      # The charset there (`nk_charset_mode_t`): `:compat`, or `:consistent`
-      # under `(*unicode_consistent)`.
+      # The charset there (`nk_charset_mode_t`), `:compat` or `:consistent`.
 
       ##
       # :attr_reader: positive?
@@ -178,12 +166,10 @@ module Naraku
       ##
       # :attr_reader: char_type
       #
-      # The type (`nk_char_type_t`): `:word`, `:digit`, `:space` or
-      # `:hex_digit`.
+      # The type (`nk_char_type_t`), as a Symbol.
     end
 
-    # A property (`nk_char_prop_node_t`), with its name as it is written: the
-    # parser does not look it up.
+    # A property (`nk_char_prop_node_t`), with its name not looked up.
     CharProp = Data.define(:span_offset, :span_length, :ignore_case?, :case_fold, :charset_mode, :class_sets?, :string_escapes?,
                            :positive?, :name, :name_offset, :name_length)
 
@@ -213,8 +199,7 @@ module Naraku
       ##
       # :attr_reader: charset_mode
       #
-      # The charset there (`nk_charset_mode_t`): `:compat`, or `:consistent`
-      # under `(*unicode_consistent)`.
+      # The charset there (`nk_charset_mode_t`), `:compat` or `:consistent`.
 
       ##
       # :attr_reader: class_sets?
@@ -247,8 +232,7 @@ module Naraku
       # The length of the name in the pattern, in bytes.
     end
 
-    # A name of a character (`nk_char_name_node_t`), with the name as it is
-    # written: the parser does not look it up.
+    # A name of a character (`nk_char_name_node_t`), not looked up.
     CharName = Data.define(:span_offset, :span_length, :ignore_case?, :case_fold, :charset_mode, :string_escapes?, :name,
                            :name_offset, :name_length)
 
@@ -278,8 +262,7 @@ module Naraku
       ##
       # :attr_reader: charset_mode
       #
-      # The charset there (`nk_charset_mode_t`): `:compat`, or `:consistent`
-      # under `(*unicode_consistent)`.
+      # The charset there (`nk_charset_mode_t`), `:compat` or `:consistent`.
 
       ##
       # :attr_reader: string_escapes?
@@ -360,9 +343,7 @@ module Naraku
       ##
       # :attr_reader: charset_mode
       #
-      # The charset whose properties decide the clusters
-      # (`nk_charset_mode_t`): `:compat`, or `:consistent` under
-      # `(*unicode_consistent)`.
+      # The charset whose properties decide the clusters (`nk_charset_mode_t`).
     end
 
     # A keep (`nk_keep_node_t`; `\K`).
@@ -402,8 +383,7 @@ module Naraku
       ##
       # :attr_reader: target_kind
       #
-      # How it names its group (`nk_ref_target_kind_t`): `:capture_num` or
-      # `:name`.
+      # How it names its group (`nk_ref_target_kind_t`), as a Symbol.
 
       ##
       # :attr_reader: ignore_case?
@@ -418,8 +398,7 @@ module Naraku
       ##
       # :attr_reader: charset_mode
       #
-      # The charset there (`nk_charset_mode_t`): `:compat`, or `:consistent`
-      # under `(*unicode_consistent)`.
+      # The charset there (`nk_charset_mode_t`), `:compat` or `:consistent`.
 
       ##
       # :attr_reader: has_name?
@@ -439,8 +418,7 @@ module Naraku
       ##
       # :attr_reader: resolved_capture_nums
       #
-      # The numbers of the groups that it is resolved to, as an Array
-      # (`nk_node_get_resolved_capture_nums`).
+      # The numbers of the groups that it is resolved to, as an Array.
 
       ##
       # :attr_reader: has_depth?
@@ -450,8 +428,7 @@ module Naraku
       ##
       # :attr_reader: depth
       #
-      # The recursion level, relative to the level of the reference (`nil`
-      # without one).
+      # The recursion level relative to the reference, or `nil`.
     end
 
     # A call of a group (`nk_call_node_t`).
@@ -473,8 +450,7 @@ module Naraku
       ##
       # :attr_reader: target_kind
       #
-      # How it names its group (`nk_call_target_kind_t`): `:root` (`\g<0>`),
-      # `:capture_num` or `:name`.
+      # How it names its group (`nk_call_target_kind_t`), as a Symbol.
 
       ##
       # :attr_reader: has_name?
@@ -489,14 +465,12 @@ module Naraku
       ##
       # :attr_reader: capture_num
       #
-      # The number of the group as written (`nil` unless `target_kind` is
-      # `:capture_num`).
+      # The number of the group as written, or `nil`.
 
       ##
       # :attr_reader: resolved_capture_num
       #
-      # The number of the group that it is resolved to, and 0 for the whole
-      # pattern.
+      # The number of the group that it is resolved to, 0 for the whole pattern.
     end
 
     # An assertion (`nk_assertion_node_t`), with the lookarounds.
@@ -523,20 +497,17 @@ module Naraku
       ##
       # :attr_reader: charset_mode
       #
-      # For the boundaries, the charset whose properties decide them
-      # (`nk_charset_mode_t`).
+      # The charset that decides the boundaries (`nk_charset_mode_t`).
 
       ##
       # :attr_reader: ascii_only?
       #
-      # For `\b` and `\B`, whether the word characters are of ASCII only (as
-      # under `a`).
+      # Whether the word characters of `\b` and `\B` are of ASCII only.
 
       ##
       # :attr_reader: child
       #
-      # The contents of a lookaround, a `Naraku::Node` (`nil` for the other
-      # assertions).
+      # The contents of a lookaround, or `nil`.
     end
 
     # A quantifier (`nk_quantifier_node_t`).
@@ -573,8 +544,7 @@ module Naraku
       ##
       # :attr_reader: quantifier_type
       #
-      # The type (`nk_quantifier_type_t`): `:greedy` (`a*`), `:reluctant`
-      # (`a*?`) or `:possessive` (`a*+`).
+      # The type (`nk_quantifier_type_t`), as a Symbol.
 
       ##
       # :attr_reader: child
@@ -715,8 +685,7 @@ module Naraku
       ##
       # :attr_reader: target_kind
       #
-      # How it names its group (`nk_ref_target_kind_t`): `:capture_num` or
-      # `:name`.
+      # How it names its group (`nk_ref_target_kind_t`), as a Symbol.
 
       ##
       # :attr_reader: has_name?
@@ -736,8 +705,7 @@ module Naraku
       ##
       # :attr_reader: resolved_capture_nums
       #
-      # The numbers of the groups that it is resolved to, as an Array
-      # (`nk_node_get_resolved_capture_nums`).
+      # The numbers of the groups that it is resolved to, as an Array.
 
       ##
       # :attr_reader: has_depth?
@@ -747,8 +715,7 @@ module Naraku
       ##
       # :attr_reader: depth
       #
-      # The recursion level, relative to the level of the reference (`nil`
-      # without one).
+      # The recursion level relative to the reference, or `nil`.
 
       ##
       # :attr_reader: yes_child
@@ -780,8 +747,7 @@ module Naraku
       ##
       # :attr_reader: children
       #
-      # The nodes of the concatenation, in their order, as an Array of
-      # `Naraku::Node`.
+      # The nodes in their order, as an Array of `Naraku::Node`.
     end
 
     # An alternation (`nk_alt_node_t`).
@@ -817,20 +783,16 @@ module Naraku
     private_constant :TYPES
   end
 
-  # An expression of a character class (`nk_class_expr_t`): an object of the
-  # class of its type. The classes include this module.
-  #
-  # The items written in a row bind tighter than the operators, and a chain of
-  # one operator is one expression. A nested class is the expression of its
-  # contents, whose span is widened to the brackets.
+  # An expression of a character class (`nk_class_expr_t`), an object of the
+  # class of its type. A nested class is the expression of its contents, with
+  # the span of the brackets.
   module ClassExpr
     # The type of the expression (`nk_class_expr_type_t`), as a Symbol.
     def type
       TYPES.fetch(self.class)
     end
 
-    # The expressions in the expression, in their order, as an Array of
-    # `Naraku::ClassExpr`.
+    # The expressions in the expression, as an Array of `Naraku::ClassExpr`.
     def child_exprs
       case self
       when String, Union, Intersection, Difference, SymmetricDifference then children
@@ -861,8 +823,7 @@ module Naraku
       # The code of the character.
     end
 
-    # A range (`NK_CLASS_EXPR_RANGE`). An end is a code, or a name of
-    # `\N{...}` as it is written.
+    # A range (`NK_CLASS_EXPR_RANGE`), with codes or names of `\N{...}` as ends.
     Range = Data.define(:span_offset, :span_length, :begin_code, :begin_name, :begin_name_offset, :begin_name_length, :end_code,
                         :end_name, :end_name_offset, :end_name_length)
 
@@ -892,14 +853,12 @@ module Naraku
       ##
       # :attr_reader: begin_name_offset
       #
-      # The offset of the name of the first character in the pattern, in bytes
-      # (`nil` for a code).
+      # The offset of the name of the first character in the pattern, or `nil`.
 
       ##
       # :attr_reader: begin_name_length
       #
-      # The length of the name of the first character in the pattern, in bytes
-      # (`nil` for a code).
+      # The length of the name of the first character in the pattern, or `nil`.
 
       ##
       # :attr_reader: end_code
@@ -914,14 +873,12 @@ module Naraku
       ##
       # :attr_reader: end_name_offset
       #
-      # The offset of the name of the last character in the pattern, in bytes
-      # (`nil` for a code).
+      # The offset of the name of the last character in the pattern, or `nil`.
 
       ##
       # :attr_reader: end_name_length
       #
-      # The length of the name of the last character in the pattern, in bytes
-      # (`nil` for a code).
+      # The length of the name of the last character in the pattern, or `nil`.
     end
 
     # A character type (`NK_CLASS_EXPR_CHAR_TYPE`).
@@ -953,8 +910,7 @@ module Naraku
       ##
       # :attr_reader: char_type
       #
-      # The type (`nk_char_type_t`): `:word`, `:digit`, `:space` or
-      # `:hex_digit`.
+      # The type (`nk_char_type_t`), as a Symbol.
     end
 
     # A POSIX bracket (`NK_CLASS_EXPR_POSIX_CLASS`).
@@ -1059,8 +1015,7 @@ module Naraku
       # The length of the name in the pattern, in bytes.
     end
 
-    # A string under `(*string_escapes)` (`NK_CLASS_EXPR_STRING`): none or two
-    # or more characters.
+    # A string (`NK_CLASS_EXPR_STRING`), of no characters or of two or more.
     String = Data.define(:span_offset, :span_length, :children)
 
     class String
@@ -1147,12 +1102,10 @@ module Naraku
       ##
       # :attr_reader: children
       #
-      # The operands, as an Array of `Naraku::ClassExpr` (two or more, folded
-      # from the left).
+      # The operands, folded from the left, as an Array of `Naraku::ClassExpr`.
     end
 
-    # A symmetric difference under `(*class_sets)`
-    # (`NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE`; `~~`).
+    # A symmetric difference (`NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE`; `~~`).
     SymmetricDifference = Data.define(:span_offset, :span_length, :children)
 
     class SymmetricDifference

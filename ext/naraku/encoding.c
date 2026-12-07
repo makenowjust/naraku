@@ -71,8 +71,8 @@ nk_encoding_cache_t* naraku_c_encoding_cache_get(VALUE obj) {
 typedef struct {
   nk_grapheme_cache_t cache;
   bool initialized;
-  // A cache is valid only for the encoding, the mode and the text that it was
-  // first used with. The encodings are static.
+  // Valid only for the encoding, the mode and the text that it was first used
+  // with. The encodings are static.
   const nk_encoding_t* encoding;
   int mode;
   VALUE text;
@@ -584,9 +584,8 @@ static VALUE c_grapheme_cache_init(VALUE self, VALUE cache, VALUE bits_cap) {
   return Qnil;
 }
 
-// Called after the conversions of the other arguments, which may run methods
-// that change the cache or the bytes. `*text` is the bytes to read: the bytes
-// of the cache with one, which do not change.
+// Called after the conversions of the other arguments, which may change the
+// cache or the bytes. `*text` is the bytes to read: the cache's own, if any.
 static nk_grapheme_cache_t*
 grapheme_cache_of(VALUE cache, const nk_encoding_t* encoding, nk_charset_mode_t mode, VALUE bytes, VALUE* text) {
   *text = bytes;
@@ -699,17 +698,14 @@ void Init_naraku_encoding(void) {
   define_encoding("UTF8_KDDI", &nk_encoding_utf8_kddi);
   define_encoding("UTF8_SOFTBANK", &nk_encoding_utf8_softbank);
 
-  // ---- Korean
   define_encoding("EUC_KR", &nk_encoding_euc_kr);
   define_encoding("CP949", &nk_encoding_cp949);
 
-  // ---- Simplified Chinese
   define_encoding("GB2312", &nk_encoding_gb2312);
   define_encoding("GB12345", &nk_encoding_gb12345);
   define_encoding("GBK", &nk_encoding_gbk);
   define_encoding("GB18030", &nk_encoding_gb18030);
 
-  // ---- Traditional Chinese
   define_encoding("BIG5", &nk_encoding_big5);
   define_encoding("CP950", &nk_encoding_cp950);
   define_encoding("BIG5_HKSCS", &nk_encoding_big5_hkscs);
@@ -717,13 +713,11 @@ void Init_naraku_encoding(void) {
   define_encoding("BIG5_UAO", &nk_encoding_big5_uao);
   define_encoding("EUC_TW", &nk_encoding_euc_tw);
 
-  // ---- Special
   define_encoding("MAC_JAPANESE", &nk_encoding_mac_japanese);
   define_encoding("EMACS_MULE", &nk_encoding_emacs_mule);
   define_encoding("STATELESS_ISO_2022_JP", &nk_encoding_stateless_iso_2022_jp);
   define_encoding("STATELESS_ISO_2022_JP_KDDI", &nk_encoding_stateless_iso_2022_jp_kddi);
 
-  // ---- Single-byte
   define_encoding("ISO_8859_2", &nk_encoding_iso_8859_2);
   define_encoding("ISO_8859_3", &nk_encoding_iso_8859_3);
   define_encoding("ISO_8859_4", &nk_encoding_iso_8859_4);

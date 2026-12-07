@@ -4,9 +4,7 @@ module Naraku
   # The errors of the C API.
   Error = C::Error
 
-  # An error that a function of the C API returns (`nk_error_t`), which a
-  # function of `Naraku::C` raises. Its message is the one of the code
-  # (`nk_error_message`).
+  # An error that a function of the C API returns (`nk_error_t`).
   class Error
     CATEGORIES = {
       C::ERROR_CATEGORY_SUCCESS => :success, C::ERROR_CATEGORY_RESOURCE => :resource,
@@ -28,21 +26,16 @@ module Naraku
       error
     end
 
-    # The category of the error (`nk_error_category`), as a Symbol:
-    # `:resource`, `:internal`, `:api_misuse`, `:pattern`, `:limit` or
-    # `:input`. `nil` for an error without a code.
+    # The category of the error (`nk_error_category`) as a Symbol, or `nil` for
+    # an error without a code.
     def category
       code && CATEGORIES[C.error_category(code)]
     end
   end
 
-  # An error of parsing a pattern, which `Naraku.parse` and
-  # `Naraku.parse_light` raise.
-  #
-  # Its message is the one of the code with the place, as
-  # `invalid group name (at span 3...5)`. For a pattern of the printable ASCII
+  # An error of parsing a pattern. For a pattern of the printable ASCII
   # characters in an encoding whose characters are one byte at least, the
-  # message goes on with the pattern and a line that marks the place under it.
+  # message also shows the pattern with a mark under the place.
   class ParseError < Error
     # The pattern that has the error, as given to the parser.
     attr_reader :pattern
@@ -56,22 +49,19 @@ module Naraku
     # The warnings found up to the error (an Array of `Naraku::Warning`).
     attr_reader :warnings
 
-    # The execution settings read up to the error, as
-    # `Naraku::ParseResult#execution_settings` has them. Empty for an error of
+    # The execution settings read up to the error; empty for an error of
     # `Naraku.parse_light`.
     attr_reader :execution_settings
 
-    # The limits of reading the pattern (a `Naraku::PatternLimits`) up to the
-    # error, as `Naraku::ParseResult#limits` has them. `nil` for an error of
+    # The limits of reading the pattern up to the error; `nil` for an error of
     # `Naraku.parse_light`.
     attr_reader :limits
 
     # All the errors that `Naraku.parse_light` found with `recovers_errors`,
-    # in the order of their places, this error among them. Empty otherwise.
+    # this one among them; empty otherwise.
     attr_reader :errors
 
-    # The error of the code `code` at the place of `length` bytes from the
-    # byte `offset` of the pattern `pattern` in the encoding `enc`.
+    # The error of `code` at `length` bytes from the byte `offset` of `pattern`.
     def initialize(code, offset, length, pattern:, enc:, warnings: [], execution_settings: {}, limits: nil, errors: [])
       @code = code
       @offset = offset

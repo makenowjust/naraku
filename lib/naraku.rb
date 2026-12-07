@@ -14,8 +14,5 @@ require_relative 'naraku/compiler'
 require_relative 'naraku/regexp'
 
 # Naraku, the regular expression engine, as a CRuby extension.
-#
-# Everything in `Naraku` is written in Ruby, by the functions of `Naraku::C`,
-# which is the C API as it is.
 module Naraku
 end

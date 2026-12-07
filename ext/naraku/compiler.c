@@ -7,12 +7,10 @@
 
 // ============================================================================
 //
-// `Naraku::Internal`: the compiler, and its parts translated to C on the
-// values of the Ruby, for the tests that compare them with the Ruby.
+// `Naraku::Internal`: the compiler on the values of the Ruby, for the tests.
 //
 // ============================================================================
 
-// The limit of the arenas of a call, in all.
 #define COMPILER_SIZE_LIMIT ((size_t)1 << 30)
 
 typedef nk_error_t (*unary_t)(ink_compiler_t*, nk_arena_t*, ink_range_array_t*, ink_range_array_t**);
@@ -24,8 +22,6 @@ typedef nk_error_t (*binary_t)(
   ink_range_array_t**
 );
 
-// The arenas of `compiler` have the objects of the call, which `with_compiler`
-// releases also when the Ruby raises.
 typedef struct {
   ink_compiler_t compiler;
   nk_encoding_cache_t* encoding_cache;
@@ -922,8 +918,7 @@ typedef enum {
   IR_BLOCKS,
 } ir_field_kind_t;
 
-// A field of a class of a union of the IR (`name` is NULL for a class
-// without fields).
+// `name` is NULL for a class without fields.
 typedef struct {
   const char* klass;
   int tag;
@@ -1349,8 +1344,7 @@ static VALUE c_internal_pipeline_build(VALUE self, VALUE root, VALUE enc, VALUE 
   return with_c_tree(root, build_parsed, (VALUE)&parsed);
 }
 
-// Makes the IR of the calls of the methods of `IR` (each `[name, *args]`),
-// and returns the result of each.
+// `calls` are `[name, *args]` of the methods of `IR`.
 static VALUE replay_ir(ink_compiler_t* compiler, nk_arena_t* arena, VALUE calls, ink_ir_t* out_ir) {
   Check_Type(calls, T_ARRAY);
   ink_ir_t ir;

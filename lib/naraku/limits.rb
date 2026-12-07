@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
 module Naraku
-  # The limits of reading and compiling a pattern (`nk_pattern_limits_t`),
-  # which `Naraku.parse` and `Naraku.parse_light` take as `limits:`. The
+  # The limits of reading and compiling a pattern (`nk_pattern_limits_t`). The
   # switches at the head of a pattern may lower them, but not raise them.
   PatternLimits = Data.define(:max_interval_bound, :max_parse_depth, :max_parse_arena_size, :max_parse_stack_size, :max_nfa_size)
 
@@ -10,20 +9,17 @@ module Naraku
     ##
     # :attr_reader: max_interval_bound
     #
-    # The largest number in an interval (`NK_DEFAULT_MAX_INTERVAL_BOUND` by
-    # default).
+    # The largest number in an interval.
 
     ##
     # :attr_reader: max_parse_depth
     #
-    # The deepest nesting of groups and character classes
-    # (`NK_DEFAULT_MAX_PARSE_DEPTH` by default).
+    # The deepest nesting of groups and character classes.
 
     ##
     # :attr_reader: max_parse_arena_size
     #
-    # The most memory for the tree, in bytes
-    # (`NK_DEFAULT_MAX_PARSE_ARENA_SIZE` by default).
+    # The most memory for the tree, in bytes.
 
     ##
     # :attr_reader: max_parse_stack_size
@@ -34,8 +30,7 @@ module Naraku
     ##
     # :attr_reader: max_nfa_size
     #
-    # The most memory of the NFA of the pattern, in bytes
-    # (`NK_DEFAULT_MAX_NFA_SIZE` by default).
+    # The most memory of the NFA of the pattern, in bytes.
 
     # The limits, each the default one of the C API unless it is given.
     def initialize(max_interval_bound: C::DEFAULT_MAX_INTERVAL_BOUND, max_parse_depth: C::DEFAULT_MAX_PARSE_DEPTH,

@@ -2,12 +2,6 @@
 
 #include <naraku/limits.h>
 
-// ============================================================================
-//
-// `Naraku::C`: the limits (`naraku/limits.h`).
-//
-// ============================================================================
-
 #define SET(h, key, value) rb_hash_aset((h), ID2SYM(rb_intern(key)), (value))
 
 nk_pattern_limits_t naraku_c_pattern_limits_get(VALUE value) {

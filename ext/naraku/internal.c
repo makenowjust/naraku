@@ -2,12 +2,6 @@
 
 #include <naraku/internal/syntax.h>
 
-// ============================================================================
-//
-// `Naraku::Internal`: the functions of the internal headers.
-//
-// ============================================================================
-
 static VALUE
 c_internal_lookup_prop_name(VALUE self, VALUE enc, VALUE mode, VALUE class_sets, VALUE string_escapes, VALUE name_buf) {
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
@@ -46,8 +40,7 @@ static VALUE c_internal_lookup_char_name(VALUE self, VALUE enc, VALUE mode, VALU
 void Init_naraku_internal(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   /*
-   * The functions of the internal headers: `ink_NAME` is
-   * `Naraku::Internal.NAME`. They are not a part of the API and may change.
+   * Not a part of the API: it may change.
    *
    * :nodoc:
    */

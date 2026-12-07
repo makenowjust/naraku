@@ -33,7 +33,6 @@ typedef struct {
   parser_state_t state;
   bool parsed;
   size_t kept_size;
-  // The Ruby encoding of the strings of the bytes of the pattern.
   int encindex;
 } parser_data_t;
 
