@@ -18,7 +18,6 @@ class KaguraEncodingsTest < Minitest::Test
     regexp.search(string.encode(enc.name).b, enc)&.to_a
   end
 
-  # The comments and the names of the groups are not read.
   def test_fixed_by_what_is_read
     refute_predicate compile('a(?#é)', UTF_8), :fixed_encoding?
     refute_predicate compile('(?<名前>a)', UTF_8), :fixed_encoding?
@@ -37,7 +36,6 @@ class KaguraEncodingsTest < Minitest::Test
     assert_equal [[2, 3]], search(compile('[[:alpha:]]', UTF_8), 'あa', EUC_JP)
   end
 
-  # The compat charset of US-ASCII has no names of characters.
   def test_char_names_by_charset
     assert_predicate compile('\N{LATIN SMALL LETTER A}', UTF_8, character_names: true), :fixed_encoding?
     refute_predicate compile('(*unicode_consistent)\N{LATIN SMALL LETTER A}', UTF_8, character_names: true), :fixed_encoding?
@@ -62,7 +60,6 @@ class KaguraEncodingsTest < Minitest::Test
     assert_equal [[0, 1]], search(compile('\p{Lu}', UTF_8), 'A', EUC_JP)
   end
 
-  # Under `i`, `[:alpha:]` of UTF-8 has `ss` (of `ß`).
   def test_unfixed_pattern_errors_in_the_encoding_of_the_string
     regexp = compile('(*class_sets)[^[:alpha:]]', UTF_8, ignore_case: true)
     refute_predicate regexp, :fixed_encoding?

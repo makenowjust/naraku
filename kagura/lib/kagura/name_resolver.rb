@@ -1,12 +1,8 @@
 # frozen_string_literal: true
 
 module Kagura
-  # Resolves the names that the parser leaves in the tree, when a pattern is
-  # compiled. `\N{...}` out of a class is joined to the literals next to it of
-  # the same settings: an escape does not cut a run of literals.
-  #
-  # The switches that decide what a name may be are those of the node that
-  # has it (the place).
+  # `\N{...}` out of a class is joined to the literals next to it of the same
+  # settings: an escape does not cut a run of literals.
   class NameResolver
     def initialize(enc)
       @enc = enc
@@ -29,7 +25,6 @@ module Kagura
 
     private
 
-    # `[:char, char_prop]` or `[:string, string_prop]`.
     def prop(written, place)
       names(written) do
         Names.prop(@enc, place.charset_mode, written.name, string_escapes: place.string_escapes?, class_sets: place.class_sets?)
@@ -63,7 +58,6 @@ module Kagura
       )
     end
 
-    # `[:char, [code]]` or `[:sequence, codes]`.
     def char_name(written, place)
       names(written) { Names.char_name(@enc, place.charset_mode, written.name, string_escapes: place.string_escapes?) }
     end
@@ -94,7 +88,6 @@ module Kagura
       expr.with(begin_code:, end_code:)
     end
 
-    # A named character sequence is not an end of a range.
     def range_end(name, span, place)
       kind, codes = names_at(span) { Names.char_name(@enc, place.charset_mode, name, string_escapes: place.string_escapes?) }
       raise PatternError.new(Naraku::ErrorCode::INVALID_CHAR_CLASS_RANGE, *span) unless kind == :char

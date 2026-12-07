@@ -34,7 +34,6 @@ class SchemeTest < Minitest::Test
     assert_predicate Naraku::Encoding::SHIFT_JIS, :back_linear?
   end
 
-  # Another value raises rather than take its low bits.
   def test_byte_range
     utf_16le = Naraku::Encoding::UTF_16LE
     ascii_8bit = Naraku::Encoding::ASCII_8BIT

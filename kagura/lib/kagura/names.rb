@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 module Kagura
-  # The names of `\p{...}` and `\N{...}`, resolved when the pattern is
-  # compiled, by the charset of the place.
   module Names
     class Unresolved < StandardError
       attr_reader :code
@@ -13,13 +11,12 @@ module Kagura
       end
     end
 
-    # The properties that the compat charsets of the encodings that are not of
-    # Unicode may name. XPosixPunct is internal.
+    # Of the compat charsets of the encodings not of Unicode; XPosixPunct is
+    # internal.
     POSIX_PROPS = (Naraku::Encoding.prop_lookup('Alpha')..Naraku::Encoding.prop_lookup('Punct')).to_a -
                   [Naraku::Encoding.prop_lookup('XPosixPunct')]
 
-    # The scripts that the compat charsets of the Japanese encodings may name
-    # besides the POSIX ones.
+    # Of the compat charsets of the Japanese encodings, besides the POSIX ones.
     JIS_SCRIPT_PROPS = %w[Latin Greek Cyrillic Hiragana Katakana Han].map { Naraku::Encoding.prop_lookup(it) }
 
     NEWLINE_PROP = Naraku::Encoding.prop_lookup('Newline')

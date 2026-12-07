@@ -3,41 +3,32 @@
 require_relative '../test_helper'
 require_relative '../../../tools/lib/compat_rules'
 
-# The case mapping of the compat charsets against the tables made by their
-# specification, not compared with Ruby.
 class CaseMapTest < Minitest::Test
   ISO_8859_1 = Naraku::Encoding::ISO_8859_1
   SHIFT_JIS = Naraku::Encoding::SHIFT_JIS
   US_ASCII = Naraku::Encoding::US_ASCII
 
-  # The compat charsets and an encoding of each.
   COMPAT = {
     'ascii' => US_ASCII,
     'iso_8859_1' => ISO_8859_1,
-    # ---- Japanese
     'shift_jis' => SHIFT_JIS,
     'euc_jp' => Naraku::Encoding::EUC_JP,
     'windows_31j' => Naraku::Encoding::WINDOWS_31J,
-    # ---- Korean
     'euc_kr' => Naraku::Encoding::EUC_KR,
     'cp949' => Naraku::Encoding::CP949,
 
-    # ---- Simplified Chinese
     'gb2312' => Naraku::Encoding::GB2312,
     'gb12345' => Naraku::Encoding::GB12345,
     'gbk' => Naraku::Encoding::GBK,
     'gb18030' => Naraku::Encoding::GB18030,
 
-    # ---- Traditional Chinese
     'big5' => Naraku::Encoding::BIG5,
     'big5_hkscs' => Naraku::Encoding::BIG5_HKSCS,
     'big5_uao' => Naraku::Encoding::BIG5_UAO,
     'euc_tw' => Naraku::Encoding::EUC_TW,
 
-    # ---- Special
     'emacs_mule' => Naraku::Encoding::EMACS_MULE,
 
-    # ---- Single-byte
     'iso_8859_2' => Naraku::Encoding::ISO_8859_2,
     'iso_8859_3' => Naraku::Encoding::ISO_8859_3,
     'iso_8859_4' => Naraku::Encoding::ISO_8859_4,

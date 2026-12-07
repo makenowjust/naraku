@@ -1,13 +1,9 @@
 # frozen_string_literal: true
 
 module Kagura
-  # The state of a matching. It is a value, so that backtracking takes the
-  # state of that time with it, captures included.
-  #
-  # `chars_after` and `chars_before` have the characters by the positions
-  # where they begin and end (`[code, the other end]`), read from the
-  # beginning of the string. An invalid sequence is one character whose code
-  # is `nil`, as long as the minimal unit the encoding reads.
+  # A value, so that backtracking takes the state of that time with it. An
+  # invalid sequence is one character of the code `nil`, as long as the
+  # minimal unit the encoding reads.
   State = Data.define(
     :string, :enc, :chars_after, :chars_before, :begin_of_matching,
     :pos, :keep, :captures, :depth, :level_captures

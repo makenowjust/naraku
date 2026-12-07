@@ -2,8 +2,6 @@
 
 require_relative '../test_helper'
 
-# A search with the prefilters finds the matches that it finds without them,
-# also where the bytes that they look for are in the middle of a character.
 module EnginePrefilterTest
   include NarakuImplementations
 
@@ -21,16 +19,12 @@ module EnginePrefilterTest
     '(?:ab)+c' => 'literal 0 min=3',
     '[ぁ-ん]+' => 'literal 0 min=1',
     'apple|banana|cherry' => 'literals 0 min=5',
-    # Literals of one byte each are searched by the table of the first bytes
-    # if it has at most 3 bytes.
     '[ab]...' => 'none head min=4',
     'a|b|c' => 'none head min=1',
     '[abcd]...' => 'literals 0 min=4',
     '(?i)cat|dog' => 'literals 0 min=3',
     'あい|うえ' => 'literals 0 min=6',
     '^(?:foo|bar)' => 'literals 0 line_head min=3',
-    # A needle at no bounded distance is kept: a search tries no position
-    # where it is not after.
     '(?:foo|bar)+baz' => 'literal 3.. head min=6',
     '(?:a|.)b' => 'literal 1..4 head min=2',
     '\Aab' => 'begin_string min=2',
@@ -74,14 +68,12 @@ module EnginePrefilterTest
     [UTF_8, '(?:a|.)b', ["\xE3\x81b", 'あb', "\x80b", "\nb"]],
     [UTF_8, '\Aab', %w[ab aab]],
     [UTF_8, '(?=a)\Gab', %w[ab aab]],
-    # Under `i`, the characters whose case foldings begin the case folding
-    # of the string: `ſ` (to `s`), `ﬆ` (to `st`), `ß` and `ẞ` (to `ss`).
+    # `ſ`, `ﬆ`, `ß` and `ẞ` fold to the beginnings of the case foldings.
     [UTF_8, '(?i)needle', ['a NeEdLe', 'needl NEEDLE']],
     [UTF_8, '(?i)straße', ['STRASSE', 'ﬆrasse', 'ſtraße', 'a STRAẞE']],
     [UTF_8, '(?i)ss', %w[ß ẞ ſs aSſ]],
     # `K` (U+212A) folds to `k`, in three bytes.
     [UTF_8, '(?i)fork', ['FORK', "for\u212A", 'a forK']],
-    # The characters that fold to the same code share their first byte.
     [UTF_8, "(?i)\u00E9", ["\u00C9 \u00E9", "\xC3"]],
     [UTF_8, "(?i)\u043B\u043E\u043A", ["\u041B\u041E\u041A \u043B\u043E\u043A", "\u041B\u043E\u043A"]],
     [UTF_8, '[Nn]eedle', ['a Needle', 'nNeedle']],
@@ -127,7 +119,6 @@ module EnginePrefilterTest
     [UTF_8, '[ab]\w*foo', ["#{'-' * 33}a#{'x' * 20}foo", "#{'-' * 40}b-foo afoo", '.' * 50]],
     [UTF_8, '[abc]\w*foo', ["#{'-' * 33}c#{'x' * 20}foo", "#{'-' * 40}b-foo afoo"]],
     [Naraku::Encoding::SHIFT_JIS, '[ab]\w*foo', ["#{"\x82a" * 20}afoo", "#{"\x82b" * 10}foo"]],
-    # Sets of literals.
     [UTF_8, 'foo|bar|baz', ["#{'-' * 20}baz", "#{'ba' * 12}r foo", "\x80foo\xE3bar", 'fo ba']],
     [UTF_8, 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve',
      ["#{'-' * 30}twelve", "#{'tw' * 10}o eleven", 'seve eigh nin', "#{'e' * 40}leven"]],
@@ -138,13 +129,10 @@ module EnginePrefilterTest
     [UTF_8, 'ab|abc|de', ['abc', 'xabde', 'd', "#{'a' * 20}bc"]],
     [UTF_8, '(?:fo|ba)?zz', ['fozz bazz zz', "#{'f' * 20}ozz"]],
     [Naraku::Encoding::SHIFT_JIS, 'ab|cd', ["\x82ab", "\x82\x63d cd", "#{"\x82a" * 10}b ab"]],
-    # Literals of one byte each, by the table of the first bytes or by
-    # Teddy.
     [UTF_8, '[ab]...', ["#{'-' * 20}b-c-a", "xxab\x80a..", 'ab', "\xE3\x81a..."]],
     [UTF_8, 'a|b|c', ["#{'-' * 20}c", "\x80b", '']],
     [UTF_8, '[abcd]...', ["#{'-' * 20}d-c-a", "xxab\x80a..", 'abc']],
-    # A loop of characters of one byte right before the needle: a search
-    # moves on to the run of the bytes of the loop before the needle.
+    # A loop of characters of one byte right before the needle.
     [UTF_8, '\w+@example\.com',
      ['ab cd@example.com ef@example.com', 'x@example.co y@example.com', "#{'a' * 30} #{'b' * 20}@example.com",
       'a-b@example.com@example.com', '@example.com']],
@@ -158,9 +146,7 @@ module EnginePrefilterTest
     [Naraku::Encoding::SHIFT_JIS, '\w+@example\.com', ["\x82a@example.com", "\x82ab@example.com x@example.com"]],
   ].freeze
 
-  # The searches of a literal by its two rarest bytes (`l` and `d` of
-  # `needle`) go by the first byte where it is rare and by the pair where it
-  # is common.
+  # `l` and `d` are the rarest bytes of `needle`.
   LONG_CASES = [
     [UTF_8, 'needle', [
       "#{"#{'x' * 999}l" * 20}needle",
@@ -211,7 +197,6 @@ module EnginePrefilterTest
     end
   end
 
-  # The rows of the prefilter end at `Rows::MAX_ROW_LEN` sets.
   def test_needle_of_a_long_literal
     max = Naraku::Compiler::Prefilter::Rows::MAX_ROW_LEN
     literal = Array.new(4 * max) { |i| (97 + ((i * 7) % 26)).chr }.join
@@ -225,9 +210,6 @@ module EnginePrefilterTest
     end
   end
 
-  # The blocks after the negative lookaheads are a chain, whose rows the
-  # prefilter reads from each block: with `a`, they end at
-  # `Rows::MAX_ROW_LEN` sets, and with `.`, it reads them once.
   def test_rows_of_chains_of_negative_lookaheads
     max = Naraku::Compiler::Prefilter::Rows::MAX_ROW_LEN
     n = 2 * max
@@ -243,7 +225,6 @@ module EnginePrefilterTest
 
   private
 
-  # The kind of the prefilter and the string of its literal.
   def needle(pattern)
     args = lower_tree(pattern.b, Naraku.parse(pattern.b, UTF_8), UTF_8)
     [args[-2][0], args[1][args[-2][1]]]

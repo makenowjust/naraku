@@ -1,18 +1,11 @@
 # frozen_string_literal: true
 
 module Kagura
-  # A set of characters read by one node, without `(*class_sets)`. Under `i`:
-  #
-  # - The set operations work on the characters as written, and the case
-  #   folding widens the result once, at the outermost class. The outermost
-  #   complement is taken after the widening, and does not read the sequences.
-  # - The items defined as ASCII do not widen across ASCII and the other
-  #   characters by a folding to one character.
-  # - A character whose full case folding is two or more characters makes the
-  #   set read the sequences of the same folding, out of a complement.
-  #
-  # A complement of a set that has a string is an error, decided after the
-  # set operations, before the case folding widens the set.
+  # Without `(*class_sets)`. Under `i`, the case folding widens the result of
+  # the set operations once, before the outermost complement, and the items
+  # defined as ASCII do not widen across ASCII by a folding to one character.
+  # A complement of a set that has a string is an error, decided before the
+  # widening.
   class CharClass
     def initialize(node, sets)
       raise NotImplementedError, 'character classes under (*class_sets)' if CompiledPattern.class_set?(node)
@@ -32,8 +25,7 @@ module Kagura
       member != @complement
     end
 
-    # The sequences the set reads besides its characters; under `i`, as their
-    # case foldings.
+    # Under `i`, as their case foldings.
     def strings
       @strings ||= @ignore_case ? (folded_strings + folded_sequences).uniq : written_strings
     end

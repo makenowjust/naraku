@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 module Kagura
-  # A pattern compiled for an encoding: the tree with its names resolved, and
-  # the set of each node that reads one.
   CompiledPattern = Data.define(:enc, :tree, :sets, :node_sets) do
     def self.compile(parsed, enc)
       tree = NameResolver.new(enc).resolve(parsed)
@@ -12,7 +10,7 @@ module Kagura
       new(enc:, tree:, sets:, node_sets: node_sets.freeze)
     end
 
-    # Made before a matching, for the errors of the sets.
+    # Before a matching, for the errors of the sets.
     def self.build_node_sets(node, sets, node_sets)
       return if node.nil?
 
@@ -33,8 +31,7 @@ module Kagura
       end
     end
 
-    # Whether the characters the pattern reads as they are written are all of
-    # ASCII. The sets given by names do not count.
+    # The sets given by names do not count.
     def ascii_only? = ascii_only_node?(tree)
 
     private

@@ -20,8 +20,6 @@ class KaguraClassStringsTest < Minitest::Test
     assert_equal message, error.message.lines.first.chomp
   end
 
-  # The empty string is tried right after one character by default, and last
-  # under `(*class_sets)`.
   def test_char_of_folded_string
     assert_search [[0, 2]], '(*string_escapes)[\q{ss|}]', 'ß', ignore_case: true
     assert_search [[0, 2]], '(*string_escapes)(*class_sets)[\q{ss|}]', 'ß', ignore_case: true
@@ -34,7 +32,6 @@ class KaguraClassStringsTest < Minitest::Test
     assert_search [[2, 3]], '(*string_escapes)(*class_sets)(?<=\A[a\q{ab}])c', 'abc'
   end
 
-  # The outer complement is the error.
   def test_complement_of_strings_span
     assert_compile_error 'negated character class may contain strings (at span 19...31)', '(*string_escapes)[a[^\u{61 62}]]'
     assert_compile_error 'negated character class may contain strings (at span 17...35)', '(*string_escapes)[^\q{ab}[^\q{cd}]]'

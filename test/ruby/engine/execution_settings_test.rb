@@ -27,13 +27,11 @@ module EngineExecutionSettingsTest
         prog = compile("#{switch.call(written)}a", match_limits: { field => host })
         assert_equal DEFAULTS.merge(field => expected), prog.match_limits, "#{field}: #{written} written"
       end
-      # Without the host's, the default.
       prog = compile("#{switch.call(1_000)}a")
       assert_equal DEFAULTS.merge(field => [DEFAULTS[field], 1_000].min), prog.match_limits, field
     end
   end
 
-  # A timeout of 0 of the host is none.
   def test_timeout_of_the_host_of_zero
     prog = compile('(*timeout=2.5)a', match_limits: { match_timeout_ns: 0 })
     assert_equal 2_500_000_000, prog.match_limits[:match_timeout_ns]
@@ -41,7 +39,6 @@ module EngineExecutionSettingsTest
     assert_equal 2_500_000_000, new_regexp('(*timeout=2.5)a'.b, ENC).program.match_limits[:match_timeout_ns]
   end
 
-  # The limits of a matching replace those of the program, even larger ones.
   def test_limits_of_a_matching
     string = 'a' * 100_000
     prog = compile('(*timeout=0.000000001)\A[a-z]*\d')
@@ -73,8 +70,7 @@ module EngineExecutionSettingsTest
     assert_equal :auto, compile('a').match_options[:memo_table]
   end
 
-  # Exponential without the memo table. Its memo table of a string of 300
-  # characters takes more than 64 bytes and at most 80.
+  # On 300 characters, its memo table takes more than 64 bytes and at most 80.
   EXPONENTIAL = '\A(?:a|aa)*b'
 
   def test_memo_table_strategies
@@ -94,15 +90,12 @@ module EngineExecutionSettingsTest
         assert_equal result, visits_or_error(prog, 'a' * 300), name
       end
     end
-    # `:evict` goes on where `:keep_all` stops.
     { auto: MEMO_LIMIT, keep_all: MEMO_LIMIT, evict: 0, none: 0 }.each do |strategy, result|
       prog = compile("(**memo_table=#{strategy})#{EXPONENTIAL}", match_limits: { max_memo_table_size: 0 })
       assert_equal result, visits_or_error(prog, 'a' * 16), strategy
     end
   end
 
-  # `:auto` drops the records of a program that is not `linear_time?`, as
-  # `:evict` does.
   def test_memo_table_auto
     source = '\A(?:a|aa)*(a)\1b'
     refute_predicate new_regexp(source.b, ENC), :linear_time?
@@ -129,7 +122,6 @@ module EngineExecutionSettingsTest
     assert_raises(ArgumentError) { prog.match_options = { strategy: :auto } }
   end
 
-  # A back reference with a level leaves no memo locations.
   def test_memo_table_without_memo_locations
     %i[auto keep_all evict none].each do |strategy|
       source = "(**memo_table=#{strategy})(?<x>(?:a|b)*c)\\k<x+0>"
@@ -141,9 +133,7 @@ module EngineExecutionSettingsTest
     end
   end
 
-  # The tables of the nearest ends of the absence operators share the limit
-  # of the memo table: on 101 characters, the table of `(?~a.*b)` takes 816
-  # bytes.
+  # On 101 characters, the table of `(?~a.*b)` takes 816 bytes.
   def test_absence_tables_within_the_limit_of_the_memo_table
     strings = ["#{'a' * 100}c", "#{'a' * 50}b#{'a' * 49}c", 'a' * 101]
     { 816 => false, 4096 => true, nil => true }.each do |limit, dfa|
@@ -164,8 +154,6 @@ module EngineExecutionSettingsTest
     end
   end
 
-  # Without `(**no_backtrack)`, a search of each string takes the virtual
-  # machine.
   NFA_PATTERNS = [
     ['(a|b)*c', 'xxababcxx'], ['.*(a)', 'xxaxx'], ['(?:x|y)+?(\d+)', 'xy123'], ['^(\w+)@(\w+)$', "a\nb@c\n"],
     ['(?i)(stra(ss|ß)e)', 'STRASSE'], ['\b(foo|bar)\b', 'a bar b']
@@ -184,7 +172,6 @@ module EngineExecutionSettingsTest
       refute_includes engines_of(regexp, string), :backtrack, "#{source} with a small DFA cache"
       assert_equal expected, regexp.matches(string, ENC).map(&:to_a), "#{source} with a small DFA cache"
     end
-    # Without groups, the DFA gives the match, unless it gives up.
     regexp = new_regexp('[ab]*c'.b, ENC)
     regexp.dfa_cache_size = 1
     assert_equal [0, 2001], regexp.search("#{'ab' * 1000}c", ENC)&.range
@@ -216,8 +203,6 @@ module EngineExecutionSettingsTest
     assert_predicate new_regexp('(**no_backtrack)a'.b, ENC), :linear_time?
   end
 
-  # The bytes of a state of the NFA, by which the limit of its size counts
-  # the states.
   STATE_SIZE = Naraku::Internal::NFA_STATE_SIZE
 
   # `a{100}` takes more than 100 states and fewer than 1000;
@@ -298,13 +283,10 @@ module EngineExecutionSettingsTest
 
   private
 
-  # `max_nfa_size` is the limit of the parser; the others are the options of
-  # the compiler.
   def compile(source, max_nfa_size: Naraku::PatternLimits::DEFAULT.max_nfa_size, **)
     compile_tree(source.b, Naraku.parse(source.b, ENC, limits: Naraku::PatternLimits.new(max_nfa_size:)), ENC, **)
   end
 
-  # The visits of the memo locations, or the message of the error.
   def visits_or_error(prog, string)
     prog.engine = :backtrack
     prog.memo_mode = :always

@@ -3,8 +3,6 @@
 require 'naraku'
 require_relative '../../rakelib/generators/ruby_api_doc'
 
-# The modules and the classes of `Naraku` that the documentation of the API
-# has.
 module NarakuDocumentedApi
   MODEL = Generators::RubyApiDoc.read
 
@@ -13,7 +11,6 @@ module NarakuDocumentedApi
     [mod, *inner.flat_map { modules_in(it) }]
   end
 
-  # A class is in it once, also with another name (`Naraku::Error` of
-  # `Naraku::C::Error`).
+  # A class is in it once, also with another name.
   MODULES = modules_in(Naraku).uniq.reject { MODEL.namespaces[it.name]&.hidden }.sort_by(&:name).freeze
 end

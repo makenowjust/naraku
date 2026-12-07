@@ -14,7 +14,7 @@ class TraditionalChineseTest < Minitest::Test
     assert_equal 0xF848, big5.unicode[0xC8FE]
     assert_nil big5.unicode[0xFA40]
     assert_equal 0xE000, cp950.unicode[0xFA40]
-    # 5,009 characters of HKSCS-2008 with a Big5 code: 5,005 in the open data, and 4 sequences.
+    # HKSCS-2008: 5,005 characters in the open data, and 4 sequences.
     assert_equal 4, hkscs.sequences.size
     assert_equal 0x43F0, hkscs.unicode[0x8740]
     assert_equal 0x2460, hkscs.unicode[0xC6A1]

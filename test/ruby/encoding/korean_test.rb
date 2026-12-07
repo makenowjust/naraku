@@ -7,19 +7,19 @@ class KoreanTest < Minitest::Test
   def test_charset_data
     euc_kr = CompatRules.charset('euc_kr')
     # KS X 1001 in the EUC form: 0x3021 of KSX1001.TXT is 0xB0A1.
-    assert_equal 0xAC00, euc_kr.unicode[0xB0A1] # 가
-    assert_equal 0x4F3D, euc_kr.unicode[0xCAA1] # 伽
-    # euc-kr-0xa2e6-euro-sign and euc-kr-0xa2e7-registered-sign (KS X 1001:1998).
+    assert_equal 0xAC00, euc_kr.unicode[0xB0A1]
+    assert_equal 0x4F3D, euc_kr.unicode[0xCAA1]
+    # Added in KS X 1001:1998.
     assert_equal 0x20AC, euc_kr.unicode[0xA2E6]
     assert_equal 0x00AE, euc_kr.unicode[0xA2E7]
-    # euc-kr-0xa2e8-postal-code-mark: Ruby's converter lacks it.
+    # Ruby's converter lacks it.
     assert_equal 0x327E, euc_kr.unicode[0xA2E8]
     # Every double-byte code of the structure is valid, mapped or not.
     assert_equal 128 + (94 * 94), euc_kr.codes.size
 
     cp949 = CompatRules.charset('cp949')
-    assert_equal 0xAC02, cp949.unicode[0x8141] # 갂 (the extension of UHC)
-    assert_equal 0xD7A3, cp949.unicode[0xC652] # 힣
+    assert_equal 0xAC02, cp949.unicode[0x8141] # the extension of UHC
+    assert_equal 0xD7A3, cp949.unicode[0xC652]
     assert_equal 0x20AC, cp949.unicode[0xA2E6]
     assert_nil cp949.unicode[0xA2E8]
     assert_includes cp949.codes, 0x80

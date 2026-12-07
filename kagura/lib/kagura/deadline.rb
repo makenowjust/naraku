@@ -2,7 +2,7 @@
 
 module Kagura
   # The clock is read once every `STEPS_PER_CLOCK_READING` steps, so that the
-  # checks cost little and a search stops soon after the time.
+  # checks cost little.
   class Deadline
     STEPS_PER_CLOCK_READING = 1000
 

@@ -17,7 +17,6 @@ class KaguraMatchesTest < Minitest::Test
     assert_equal [[0, 1], [1, 1], [2, 2]], ranges('a|', 'ab')
   end
 
-  # Not a grapheme cluster.
   def test_advance_by_a_character
     assert_equal [[0, 0], [1, 1], [2, 2]], ranges('', "\r\n")
     assert_equal [[0, 0], [3, 3], [6, 6]], ranges('', "か\u{309A}")
@@ -35,8 +34,6 @@ class KaguraMatchesTest < Minitest::Test
     assert_equal [[1, 1], [2, 2]], ranges('a\K|', 'aa')
   end
 
-  # `cat` would be matched from the comma before it, where the empty match
-  # was.
   def test_no_other_match_where_an_empty_match_was
     assert_equal [[0, 0], [5, 10], [11, 14]], ranges('(?:\A|,)\K[^,]*+', ',cat,tiger,dog')
     assert_equal [[0, 0], [1, 4], [5, 10], [11, 14]], ranges('(?<=\A|,)[^,]*+', ',cat,tiger,dog')

@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 module Kagura
-  # An error of a pattern found when it is compiled. It becomes a
-  # `Naraku::ParseError`.
   class PatternError < StandardError
     attr_reader :code, :offset, :length
 

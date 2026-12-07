@@ -448,7 +448,6 @@ class ParserTest < Minitest::Test
     assert_equal "\u{10FFFF}", result.buf
 
     assert_parse_error('\u{110000}', 'code point is out of range', offset: 3, length: 6)
-    # Not split into several codes.
     assert_parse_error('\u{10FFFFF}', 'code point is out of range', offset: 3, length: 7)
     assert_parse_error('\u{11FFFF}', 'code point is out of range', offset: 3, length: 6)
   end
@@ -519,7 +518,6 @@ class ParserTest < Minitest::Test
     assert_equal [:string, 'a', 'b'], class_sexp(parse('[\u{61 62}]', string_escapes: true))
     assert_equal 'a', class_sexp(parse('(*string_escapes)[\u{ 61 }]'))
     assert_equal [:union, 'a', [:range, 'b', 'z']], class_sexp(parse('[\u{61 62}-z]'))
-    # The negation and the operations are left to the meaning of the matching.
     assert_equal [:complement, [:string, 'a', 'b']], class_sexp(parse('(*string_escapes)[^\u{61 62}]'))
     assert_equal [:intersection, [:string, 'a', 'b'], 'c'], class_sexp(parse('(*string_escapes)[\u{61 62}&&c]'))
     assert_equal [:union, 'a', [:char_name, 'KEYCAP NUMBER SIGN']],
@@ -559,7 +557,6 @@ class ParserTest < Minitest::Test
     assert_parse_error('(*strict_escapes)(*string_escapes)[\q]', 'unknown escape sequence', offset: 35, length: 2)
   end
 
-  # What a name is, is decided after parsing.
   def test_strings_are_not_range_ends
     message = 'invalid character class range'
     assert_parse_error('(*string_escapes)[\u{61 62}-z]', message, offset: 18, length: 9)
@@ -654,7 +651,6 @@ class ParserTest < Minitest::Test
   def test_escape_of_non_ascii_character_after_meta_and_control
     assert_parse_error('\M-\あ', 'invalid code in \M- escape sequence', offset: 0, length: 7)
     assert_parse_error('\c\あ', 'invalid code in \c/\C- escape sequence', offset: 0, length: 6)
-    # An escaped byte that begins a character is followed by escaped bytes.
     assert_parse_error('\xE3\あ', 'incomplete escaped byte sequence', offset: 0, length: 4)
   end
 
@@ -771,7 +767,6 @@ class ParserTest < Minitest::Test
 
   WIDE_ENCODINGS = { Naraku::Encoding::UTF_16LE => 'UTF-16LE', Naraku::Encoding::UTF_32LE => 'UTF-32LE' }.freeze
 
-  # In UTF-16LE, `\n` is U+000A (0A 00), not a byte 0x0A.
   def test_control_escapes_are_characters_in_wide_encodings
     escapes = {
       '\a' => "\a", '\t' => "\t", '\n' => "\n", '\v' => "\v", '\f' => "\f", '\r' => "\r", '\e' => "\e",
@@ -829,7 +824,6 @@ class ParserTest < Minitest::Test
     assert_parse_error('\x95\\\\'.b, 'incomplete escaped byte sequence', offset: 0, length: 4, encoding: w31j)
   end
 
-  # Outside a class, the digits that are a back reference alone stay one; the others are octal.
   def test_back_reference_ends_run_of_byte_escapes
     utf16 = Naraku::Encoding::UTF_16LE
     to_utf16 = ->(s) { s.encode('UTF-16LE').b }
@@ -839,12 +833,10 @@ class ParserTest < Minitest::Test
     assert_parse_error(to_utf16["#{'(a)' * 12}\\x41\\12"], 'incomplete escaped byte sequence',
                        offset: 72, length: 8, encoding: utf16)
     assert_parse_error('(a)\xE3\1', 'incomplete escaped byte sequence', offset: 3, length: 4)
-    # Octal escapes (41 0A, 41 41).
     assert_equal 0x0A41.chr(Encoding::UTF_16LE).b,
                  parse(to_utf16["#{'(a)' * 11}\\x41\\12"], encoding: utf16).children.last.buf.b
     assert_equal 0x4141.chr(Encoding::UTF_16LE).b, parse(to_utf16['\x41\101'], encoding: utf16).buf.b
 
-    # In a class and in a name, the digits are an octal escape (41 01).
     assert_equal 0x0141.chr(Encoding::UTF_8), class_sexp(parse(to_utf16['(a)[\x41\1]'], encoding: utf16).children[1])
     assert_equal to_utf16['a'] + 0x0141.chr(Encoding::UTF_16LE).b,
                  parse(to_utf16['(?<a\x41\1>x)'], encoding: utf16).name.b
@@ -1042,7 +1034,6 @@ class ParserTest < Minitest::Test
   #
   # ========================================================================
 
-  # The parser does not look the names up.
   def test_char_prop
     [['\p{Lu}', 'Lu', true], ['\p{L}', 'L', true], ['\P{Lu}', 'Lu', false], ['\P{Digit}', 'Digit', false],
      ['\p{^Lu}', 'Lu', false], ['\P{^Digit}', 'Digit', true]].each do |pattern, name, is_positive|
@@ -1120,7 +1111,6 @@ class ParserTest < Minitest::Test
 
   def test_char_name_in_char_class
     assert_equal [:char_name, 'LATIN SMALL LETTER A'], class_sexp(parse('[\N{LATIN SMALL LETTER A}]', character_names: true))
-    # The parser does not check the order of the ends.
     assert_equal [:range, 'LATIN SMALL LETTER A', 'LATIN SMALL LETTER Z'],
                  class_sexp(parse('[\N{LATIN SMALL LETTER A}-\N{LATIN SMALL LETTER Z}]', character_names: true))
     assert_equal [:range, 'a', 'LATIN SMALL LETTER Z'], class_sexp(parse('[a-\N{LATIN SMALL LETTER Z}]', character_names: true))
@@ -1228,7 +1218,6 @@ class ParserTest < Minitest::Test
     assert_parse_error('(?<=(?<n>a\\K))', KEEP_IN_LOOKAROUND_MESSAGE, offset: 10, length: 2)
     assert_parse_error('(?!(?>(?i:\\K)))', KEEP_IN_LOOKAROUND_MESSAGE, offset: 10, length: 2)
     assert_parse_error('(?=(?i)a\\K)', KEEP_IN_LOOKAROUND_MESSAGE, offset: 8, length: 2)
-    # After the inner look-around is closed, `\K` is still in the outer one.
     assert_parse_error('(?=(?=a)\\K)', KEEP_IN_LOOKAROUND_MESSAGE, offset: 8, length: 2)
   end
 
@@ -1423,7 +1412,6 @@ class ParserTest < Minitest::Test
   end
 
   def test_quantifier_interval_exact_not_reluctant
-    # `{n}` does not allow reluctant modifier, so `?` becomes a separate quantifier.
     result = parse('a{3}?')
     assert_equal :quantifier, result.type
     assert_equal 0, result.min
@@ -1457,7 +1445,6 @@ class ParserTest < Minitest::Test
   end
 
   def test_incomplete_interval_with_numbers_out_of_order
-    # Not a quantifier, so the order does not matter.
     result = parse('a{2,1x')
     assert_equal :literal, result.type
     assert_equal 'a{2,1x', result.buf
@@ -1895,7 +1882,6 @@ class ParserTest < Minitest::Test
     assert_equal utf8.unfold([0x69]), utf8.unfold([0x69], case_fold: lithuanian)
   end
 
-  # In Shift_JIS, `\p{Lu}` names a property only with the consistent charset.
   def test_consistent_charset_switch_allows_more_properties
     sjis = Naraku::Encoding::SHIFT_JIS
     allowed = lambda do |pattern, **options|
@@ -2136,7 +2122,6 @@ class ParserTest < Minitest::Test
     prefix = "(*max_interval_bound=#{UINT32_MAX})"
     assert_parse_error("#{prefix}a{100001}", 'number in quantifier is too large', offset: prefix.size + 2, length: 6)
 
-    # The parser only keeps the limit of compiling, as written.
     [100, 1 << 30].each do |limit|
       settings = execution_settings_of('(**max_nfa_size=4096)a', limits: limits(max_nfa_size: limit))
       assert_equal({ max_nfa_size: 4096 }, settings, limit)
@@ -2876,7 +2861,6 @@ class ParserTest < Minitest::Test
   end
 
   def test_back_ref_named_with_sign_in_name
-    # A sign is a depth only when it is followed only by digits up to the end.
     result = parse('(?<dec-octet>x)\k<dec-octet>').children[1]
     assert_equal 'dec-octet', result.name
     assert_equal false, result.has_depth?
@@ -2939,7 +2923,6 @@ class ParserTest < Minitest::Test
     assert_equal 'ka', result.buf
   end
 
-  # A larger number is an escape even when its group exists.
   def test_bare_back_ref_largest_number
     result = parse("#{'(a)' * 1000}\\1000").children.last
     assert_equal :back_ref, result.type
@@ -3034,7 +3017,6 @@ class ParserTest < Minitest::Test
     assert_parse_error('(?:(?<n>a))', 'parse depth limit exceeded', offset: 3, length: 5, limits: limits(max_parse_depth: 1))
     assert_parse_error('[a[b[c]]]', 'parse depth limit exceeded', offset: 4, length: 1, limits: limits(max_parse_depth: 2))
     assert_parse_error('((?(1)(a)|b))', 'parse depth limit exceeded', offset: 6, length: 1, limits: limits(max_parse_depth: 2))
-    # An option without a group nests the rest of its group.
     assert_parse_error('a(?i)b(?m)c', 'parse depth limit exceeded', offset: 6, length: 4, limits: limits(max_parse_depth: 1))
 
     assert_equal :concat, parse(('a' * 100) + ('*' * 3), limits: limits(max_parse_depth: 0)).type
@@ -3115,7 +3097,6 @@ class ParserTest < Minitest::Test
   def test_light_parser_reads_on_after_errors
     assert_equal [['unmatched close parenthesis', ')']] * 3, light_errors(')))')
     assert_equal [['empty operand in character class', '&&'], ['empty character class', '[]']], light_errors('[a&&]b[]')
-    # Ends at an error that breaks the structure.
     assert_equal [['nothing to repeat', '*'], ['unterminated group', '(']], light_errors('*(a')
   end
 
@@ -3129,14 +3110,12 @@ class ParserTest < Minitest::Test
     assert_equal [['empty group name', '(?<>'], ['character class range out of order', 'b-a']],
                  light_errors('(?<>a)[b-a]')
     assert_equal [['invalid group name', '1'], ['empty group name', '\\k<>']], light_errors('(?<1>a)\\k<>')
-    # Still a named group, so a number refers to none.
     assert_equal [['empty group name', '(?<>'], ['group number in a pattern with named groups', '\\1']],
                  light_errors('(?<>a)\\1')
     assert_equal [['invalid group number', '0'], ['undefined group', '-1'], ['invalid group number', '+0']],
                  light_errors('\\k<0>\\k<-1>\\g<+0>')
     assert_equal [['capture depth is too large', '99999999999'], ['unmatched close parenthesis', ')']],
                  light_errors('(?<a>.)\\k<a+99999999999>)')
-    # Ends at a name not terminated.
     assert_equal [['unterminated group name', '(?<']], light_errors('(?<a)b>)')
   end
 
@@ -3154,17 +3133,14 @@ class ParserTest < Minitest::Test
                  light_errors('\\xE3\\x81|*')
     assert_equal [['incomplete escaped byte sequence', '\\xE3'], ['code point is out of range', 'FFFFFFFF']],
                  light_errors('\\xE3\\x{FFFFFFFF}')
-    # Not an end of a range to check.
     assert_equal [['code point is out of range', '110000'], ['nothing to repeat', '*']], light_errors('[\\x{110000}-a]|*')
     assert_equal [['code point is out of range', 'FFFFFFFF'], ['invalid hexadecimal digit in escape sequence', 'g']],
                  light_errors('\\x{FFFFFFFF g}')
-    # A code too large is given up; the other errors give up the rest.
     assert_equal [['code point is out of range', '110000'], ['nothing to repeat', '*']],
                  light_errors('\\u{41 110000 42}|*')
     assert_equal [['empty braces of escape sequence', '\\u{}'], ['nothing to repeat', '*']], light_errors('\\u{}|*')
     assert_equal [['invalid hexadecimal digit in escape sequence', 'G'], ['nothing to repeat', '*']],
                  light_errors('\\u{4G 41}|*')
-    # Ends at the braces not closed before `)`.
     assert_equal [['invalid hexadecimal digit in escape sequence', 'G']], light_errors('(\\u{G)|*')
     assert_equal [['empty braces of escape sequence', '\\u{}']], light_errors('(?<a\\u{}b>.)\\k<ab>')
     assert_equal [['code point is out of range', '110000']], light_errors('(?<a\\u{110000}b>.)\\k<ab>')
@@ -3174,7 +3150,6 @@ class ParserTest < Minitest::Test
 
   def test_light_parser_reads_on_after_errors_in_options
     assert_equal [['undefined switch', 'foo'], ['invalid switch value', 'on']], light_errors('(*foo)(*class_sets=on)')
-    # An option is skipped; an undefined one only if it is a letter.
     assert_equal [['undefined group option', 'z'], ['group option is not boolean', 'a'],
                   ['undefined group option', 'q'], ['group option is not boolean', 'u']],
                  light_errors('(?iz-a:b)(?q)(?-u)')
@@ -3195,7 +3170,6 @@ class ParserTest < Minitest::Test
     assert_equal [['empty group name', '(?(<>'], ['nothing to repeat', '*']], light_errors('(a)(?(<>)b|c)|*')
     assert_equal [['invalid group number', '0'], ['nothing to repeat', '*']], light_errors('(a)(?(0)b|c)|*')
     assert_equal [['undefined group', '-5'], ['nothing to repeat', '*']], light_errors('(a)(?(-5)b)|*')
-    # Ends at a condition not closed.
     assert_equal [['invalid condition of conditional group', '(x']], light_errors('(a)(?(x')
   end
 
@@ -3207,7 +3181,6 @@ class ParserTest < Minitest::Test
     assert_equal [['number in quantifier is too large', '99999999999']], light_errors('a{99999999999')
   end
 
-  # The end is not checked after the beginning is wrong.
   def test_light_parser_reports_one_error_for_a_range
     assert_equal [['invalid character class range', '\w']], light_errors('[\w-\d]')
     assert_equal [['invalid character class range', '\d']], light_errors('[a-\d]')
@@ -3215,7 +3188,6 @@ class ParserTest < Minitest::Test
                  light_errors('[\w-\d][a-\s]')
   end
 
-  # The error of the parser is the first one found, not the first in place.
   def test_light_parser_reports_errors_in_order_of_places
     assert_equal [['undefined group', '\1'], ['unmatched close parenthesis', ')']], light_errors('\1)')
     assert_equal [['unmatched close parenthesis', ')'], ['undefined group', '\k<q>'],

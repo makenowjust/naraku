@@ -2,14 +2,11 @@
 
 require_relative '../test_helper'
 
-# The greedy loops of a character read a run of characters at once, and give
-# them back one at a time.
 module EngineCharLoopTest
   include NarakuImplementations
 
   UTF_8 = Naraku::Encoding::UTF_8
 
-  # The last ones keep a choice for each character.
   LOOPS = [
     '.*', '.*foo', '(?m).*b', '"[^"]*"', '\w+ing\b', '\w+\d', 'a*', 'a*a', 'x*', '[a-z]*[a-z]{3}', '[^,]*,[^,]*,x',
     '.*$', '[a-z]*\z', '(.*)b', '(?:.*,){2}x', '(?>.*)a', '(?>a*)a', 'a*+a', '(?=.*b)a', '(?:a|b)*b', 'a.*b.*c',
@@ -27,8 +24,8 @@ module EngineCharLoopTest
     STRINGS.each { |string| LOOPS.each { compare(UTF_8, it, string) } }
   end
 
-  # The keys of the memo table at the positions of a run, so that a run
-  # reaches some recorded before and fails there.
+  # So that a run reaches the keys of the memo table recorded before and fails
+  # there.
   MEMO_PATTERNS = [
     '\A(?:a|a)*[ab]*c', '\A(?:aa|a)*[ab]*c', '\A(?:a|ba)*[ab]*c', '\A(?:[ab]*c|a)*d', '\A(?:(?:a|a)[ab]*)*c',
     '\A(?:a|ab){0,3}[ab]*c', '\A(?:a|ab){0,30}[ab]*c', '(?>[ab]*c|a)*d', '\A(?:(?=[ab]*c)a)*b', '(a|b)[cd]*\1',
@@ -56,8 +53,7 @@ module EngineCharLoopTest
   end
 
   # In Shift_JIS, the second byte of `ソ` is `\`, and in EUC-JP, the bytes of
-  # `■` are in `アＢ` across its two characters. In UTF-16, a search that
-  # begins at an odd byte reads the surrogate pairs from there.
+  # `■` are in `アＢ` across its two characters.
   ENCODINGS = [
     [Naraku::Encoding::SHIFT_JIS, ['.*\\\\', '[^x]*\\\\', '.*ソ', '(?~ソ)\\\\', '.*.\\\\', '.*[ソ\\\\]x'],
      ['ソソ\\ソソ', 'ソ\\', 'ソソa', 'aソ\\b', 'ソソソ\\x']],
@@ -82,8 +78,6 @@ module EngineCharLoopTest
     assert_equal [[0, 8]], search(utf16, '.*b', 'a😀b😀c')
   end
 
-  # In EUC-JP, where the bytes of the run are all second bytes, the heads
-  # found back to its beginning are kept.
   def test_long_runs
     {
       UTF_8 => ['.*あ', '(?~いあ)い'], Naraku::Encoding::EUC_JP => ['.*あ', '(?~いあ)い'],

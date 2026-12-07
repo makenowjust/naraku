@@ -2,9 +2,6 @@
 
 require_relative 'test_helper'
 
-# The API of the extension is defined in Ruby on the functions of `Naraku::C`:
-# C defines nothing out of `Naraku::C` and `Naraku::Internal`, and Ruby
-# defines nothing in them.
 class ApiInRubyTest < Minitest::Test
   LIB = File.expand_path('../../lib', __dir__)
 
@@ -12,7 +9,6 @@ class ApiInRubyTest < Minitest::Test
 
   IN_C, API = NARAKU.partition { it.name.match?(/\ANaraku::(C|Internal)(::|\z)/) }.map(&:freeze)
 
-  # The classes of C that Ruby reopens for the API.
   REOPENED = [Naraku::C::Error].freeze
 
   def in_lib?(location) = location&.first.to_s.start_with?("#{LIB}/")
@@ -54,7 +50,7 @@ class ApiInRubyTest < Minitest::Test
 
   def test_no_module_or_class_of_the_api_is_defined_in_c
     (API - [Naraku]).each { assert in_lib?(location_of(it)), "#{it.name} is defined at #{location_of(it).inspect}" }
-    # `Naraku` is of both: the extension defines it first, for `Naraku::C`.
+    # The extension defines `Naraku` first, for `Naraku::C`.
     IN_C.each { assert in_extension?(location_of(it)), "#{it.name} is defined at #{location_of(it).inspect}" }
   end
 

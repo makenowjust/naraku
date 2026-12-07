@@ -27,10 +27,6 @@ class KaguraNamesTest < Minitest::Test
     end
   end
 
-  # ----------------------------------------------------------------------
-  # Properties
-  # ----------------------------------------------------------------------
-
   def test_props
     assert_search [[1, 3]], '\p{Lu}+', 'aBCd'
     assert_search [[2, 4]], '\P{Lu}+', 'ABcdE'
@@ -59,7 +55,6 @@ class KaguraNamesTest < Minitest::Test
     assert_compile_error 'negated character class may contain strings (at span 31...45)', '(*string_escapes)(*class_sets)[\p{^RGI_Emoji}]'
   end
 
-  # The compat charsets of the Japanese encodings also name six scripts.
   def test_props_by_charset
     assert_search [[0, 2]], '\p{Hiragana}', "\x82\xA0", SHIFT_JIS
     assert_search [[0, 1]], '\p{Alpha}', 'a', SHIFT_JIS
@@ -73,10 +68,6 @@ class KaguraNamesTest < Minitest::Test
   def test_string_prop_by_charset
     assert_compile_error 'unsupported character property (at span 33...42)', '(*string_escapes)(*class_sets)\p{RGI_Emoji}', SHIFT_JIS
   end
-
-  # ----------------------------------------------------------------------
-  # Names of characters
-  # ----------------------------------------------------------------------
 
   def test_char_name_without_character_names
     assert_search [[0, 23]], '\N{LATIN SMALL LETTER A}', 'N{LATIN SMALL LETTER A}', character_names: false
@@ -99,7 +90,6 @@ class KaguraNamesTest < Minitest::Test
     assert_compile_error 'strings without (*string_escapes) (at span 16...32)', '(*class_sets)\N{KEYCAP DIGIT ONE}'
   end
 
-  # A quantifier repeats all of the sequence.
   def test_named_sequence_out_of_class
     assert_search [[0, 14]], '(*string_escapes)\A\N{KEYCAP DIGIT ONE}+\z', "1\u{FE0F}\u{20E3}" * 2
     assert_search nil, '(*string_escapes)\A\N{KEYCAP DIGIT ONE}+\z', "1\u{FE0F}\u{20E3}\u{20E3}"

@@ -34,8 +34,7 @@ module NarakuTestShard
 end
 Minitest::Test.singleton_class.prepend(NarakuTestShard) if ENV.key?('NARAKU_TEST_SHARD')
 
-# The test that the process runs, for the watchdog of the memory to name when
-# it kills the tests.
+# For the watchdog of the memory to name the test it kills.
 module NarakuTestRunning
   def self.file = @file ||= File.open(File.join(ENV.fetch('NARAKU_TEST_RUNNING_DIR'), Process.pid.to_s), 'w')
 
@@ -48,8 +47,8 @@ module NarakuTestRunning
 end
 Minitest::Test.prepend(NarakuTestRunning) if ENV.key?('NARAKU_TEST_RUNNING_DIR')
 
-# The tests that compile patterns run under each implementation of the
-# compiler: `test_classes` makes a test class of the module for each.
+# `test_classes` makes a test class of the module for each implementation of
+# the compiler.
 module NarakuImplementations
   IMPLEMENTATIONS = { C: :c, Ruby: :ruby }.freeze
 

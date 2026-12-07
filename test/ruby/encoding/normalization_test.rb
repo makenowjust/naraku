@@ -2,8 +2,6 @@
 
 require_relative '../test_helper'
 
-# The Ruby binding of the Unicode normalization. The normalization itself is
-# tested in C.
 class NormalizationTest < Minitest::Test
   UTF_8 = Naraku::Encoding::UTF_8
   SHIFT_JIS = Naraku::Encoding::SHIFT_JIS
@@ -46,7 +44,6 @@ class NormalizationTest < Minitest::Test
     assert_equal Naraku::ErrorCode::UNSUPPORTED_ENCODING, error.code
   end
 
-  # Shift_JIS has the normalization only in the consistent mode.
   def test_normalize_mode
     assert_equal normalized(6, "\x83\x4BA1".b, true), SHIFT_JIS.normalize(:nfkc, "\xB6\xDE\x82\x60\x82\x50".b, mode: :consistent)
   end

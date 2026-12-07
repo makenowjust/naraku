@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
 module Kagura
-  # A string that is not valid is an error when the matching reads the broken
-  # part.
+  # Raised only when the matching reads the broken part.
   class InvalidByteSequence < Naraku::Error
     ERROR_CODE = Naraku::ErrorCode::INVALID_BYTE_SEQUENCE
 
@@ -11,17 +10,8 @@ module Kagura
     end
   end
 
-  # The matching on the tree of a pattern.
-  #
-  # `each_match(node, state, dir)` yields the states after the node, one for
-  # each way the node can match, in the order of the priority. The result is
-  # the first state that reaches the end of the pattern.
-  #
-  # `dir` is `:backward` in a lookbehind: a node reads the string that ends
-  # at the current position, and a concatenation reads its last part first.
-  # The other rules are the same in both directions.
-  #
-  # Each node the matching tries is a step of the deadline.
+  # `each_match` yields the states after a node in the order of the priority;
+  # `dir` is `:backward` in a lookbehind.
   class Matcher
     NEWLINE = 0x0A
 
@@ -83,7 +73,7 @@ module Kagura
     # Characters
     # ----------------------------------------------------------------------
 
-    # `[code, the position after it]`, or `nil` at the end.
+    # `[code, the other end]`, or `nil` at the end.
     def char_at(state, pos, dir)
       char = dir == :forward ? state.char_after(pos) : state.char_before(pos)
       raise InvalidByteSequence, (dir == :forward ? pos : char[1]) if char && char[0].nil?
@@ -95,8 +85,6 @@ module Kagura
 
     def mode(node) = node.charset_mode
 
-    # Under `i`, a literal reads the characters whose case foldings, joined,
-    # are the case folding of the literal.
     def each_literal(node, state, dir)
       codes = pattern_codes(node.buf)
       if node.ignore_case?
@@ -174,8 +162,8 @@ module Kagura
       yield state.with(pos: first[1]) if newlines.include?(first[0])
     end
 
-    # The boundaries of the grapheme clusters are those of the whole string,
-    # so that they do not depend on where a matching begins.
+    # The boundaries of the whole string, so that they do not depend on where a
+    # matching begins.
     def each_grapheme_cluster(node, state, dir)
       boundaries = state.grapheme_boundaries(mode(node))
       pos = dir == :forward ? boundaries.find { it > state.pos } : boundaries.rfind { it < state.pos }
@@ -194,10 +182,8 @@ module Kagura
     # Sets of characters
     # ----------------------------------------------------------------------
 
-    # A set may also read a sequence of characters or the empty string.
-    # Without `(*class_sets)`, one character is tried first, then the shorter
-    # sequences first; under `(*class_sets)`, the longer sequences first, then
-    # one character, then the empty string. A position is tried once.
+    # Without `(*class_sets)`, one character first, then the shorter sequences;
+    # under it, the longer sequences, one character, then the empty string.
     def each_char_set(node, state, dir)
       ends =
         if CompiledPattern.class_set?(node)
@@ -241,8 +227,8 @@ module Kagura
     # Captures and references
     # ----------------------------------------------------------------------
 
-    # A group is unset when it is entered, and set when it is left: a back
-    # reference to a group from inside it fails.
+    # A group is unset while it is entered: a back reference to it from inside
+    # fails.
     def each_capture(node, state, dir)
       num = node.capture_num
       return each_match(node.child, state, dir) { yield it } unless num.positive?
@@ -253,8 +239,6 @@ module Kagura
       end
     end
 
-    # The values of the groups that are set (at the depth of the level, if
-    # any), from the largest number.
     def referred_values(node, state)
       values = node.resolved_capture_nums.sort.reverse.map do |num|
         node.has_depth? ? state.level_capture(state.depth + node.depth, num) : state.capture(num)
@@ -295,8 +279,7 @@ module Kagura
       each_match(child, state, dir, &)
     end
 
-    # `\K` is not in a lookaround (an error of the pattern), so it is read
-    # forward only.
+    # `\K` in a lookaround is an error, so it is read forward only.
     def each_keep(state, _dir)
       yield state.with(keep: state.pos)
     end
@@ -317,10 +300,8 @@ module Kagura
       yield s if s
     end
 
-    # `(?~X)` reads the longest part next to the current position that
-    # includes no match of X, and gives back one character at a time. A match
-    # of X is included when it begins and ends in the part read. The captures
-    # made in X do not stay.
+    # `(?~X)` reads the longest part that includes no match of X, beginning and
+    # ending in it, and gives back one character at a time.
     def each_absence(node, state, dir)
       ends = state.boundaries.select { dir == :forward ? it >= state.pos : it <= state.pos }
       ends = ends.sort_by { -(it - state.pos).abs }
@@ -371,7 +352,7 @@ module Kagura
       end
     end
 
-    # It reads the characters next to `pos` for their errors.
+    # Reads the characters next to `pos` for their errors.
     def grapheme_boundary?(node, state, pos)
       code_at(state, pos, :backward)
       code_at(state, pos, :forward)
@@ -413,9 +394,8 @@ module Kagura
       end
     end
 
-    # `began` holds the captures when the iterations of this loop that began
-    # at the current position began: as the position moves only one way in a
-    # loop, they are the empty iterations up to the current position.
+    # `began` has the captures at the beginnings of the empty iterations up to
+    # the current position.
     def each_iteration(node, state, dir, count, began = [], &)
       if count < node.min
         # The iterations up to the lower bound are not checked for emptiness.
@@ -436,10 +416,8 @@ module Kagura
       end
     end
 
-    # An empty iteration after the lower bound is a progress if its captures
-    # are not those of when an iteration of the loop began at this position;
-    # otherwise the loop ends there. The captures are finite, so the empty
-    # iterations in a row are finite.
+    # An empty iteration is a progress if its captures are new at this
+    # position; the captures are finite, so the empty iterations are finite.
     def each_optional_iteration(node, state, dir, count, began, &)
       began_here = began + [state.captures]
       each_match(node.child, state, dir) do |s|

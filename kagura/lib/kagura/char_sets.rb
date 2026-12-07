@@ -41,7 +41,6 @@ module Kagura
       @enc.fold(code, case_fold:, mode:)
     end
 
-    # The codes that one character of the pattern matches under `i`.
     def simple_fold_class(code, case_fold, mode)
       simple = case_fold.with(kind: :simple)
       folded = fold(code, simple, mode)
@@ -58,7 +57,6 @@ module Kagura
       (@string_props ||= {})[[string_prop, mode]] ||= @enc.string_prop_strings(string_prop, mode:)
     end
 
-    # The codes whose full case folding is two or more codes.
     def multi_folds(case_fold, mode)
       @multi_folds[[case_fold, mode]] ||= @enc.fold_classes(case_fold:, mode:)
                                               .select { it.folded.size >= 2 }

@@ -2,9 +2,8 @@
 
 require_relative '../test_helper'
 
-# The clock is a fake one whose time goes on by a step at each call: with a
-# timeout of 1 nanosecond, the first check point sets the deadline, and the
-# second one is past it.
+# The fake clock goes on by a step at each call: with a timeout of 1
+# nanosecond, the second check point is past the deadline.
 module EngineTimeoutTest
   include NarakuImplementations
 
@@ -27,8 +26,7 @@ module EngineTimeoutTest
     [:dfa, '\A[a-z]*\d', 'a' * (1 << 20)],
   ].freeze
 
-  # Patterns whose searches scan for a needle first, a match of each, and the
-  # byte of the strings around it.
+  # A pattern, its match, and the byte of the strings around it.
   SCANNED = [
     ['needle', 'needle', 'x'], ['needle', 'needle', 'l'], ['apple|banana|cherry', 'banana', 'x'],
     ['a[bc]d', 'acd', 'x'], ['(?i)straße', 'STRASSE', 'x'], ['[ab]...', 'b---', 'x']
@@ -59,7 +57,6 @@ module EngineTimeoutTest
     end
   end
 
-  # The scans read the string in pieces between the check points.
   def test_scans_in_pieces
     SCANNED.each do |source, match, filler|
       SCANNING_ENGINES.each do |engine|
@@ -97,8 +94,6 @@ module EngineTimeoutTest
     end
   end
 
-  # The tries end at once: the engines reach their check points between the
-  # tries too, where the Pike VM has no thread.
   def test_stops_between_the_tries
     string = '1 ' * 300_000
     %i[backtrack pike dfa].each do |engine|

@@ -4,12 +4,8 @@ require_relative '../test_helper'
 require_relative '../pattern_generator'
 require_relative '../../../kagura/lib/kagura'
 
-# Compares the matching of Naraku with Kagura, the reference implementation,
-# on random patterns and strings.
-#
-# Kagura backtracks without a memo table, and may take an exponential time on
-# a random pattern: a pattern on which it takes more than
-# `NARAKU_DIFF_KAGURA_SECONDS` is not compared.
+# Kagura may take an exponential time on a random pattern: a pattern on which
+# it takes more than `NARAKU_DIFF_KAGURA_SECONDS` is not compared.
 module EngineKaguraDiffTest
   include NarakuImplementations
 
@@ -23,7 +19,6 @@ module EngineKaguraDiffTest
 
   STRING_CHARS = %W[a a b b s S ß ẞ é É \u{1F44D} \u{1F3FB}].freeze
 
-  # Some of these the compiler makes one repetition.
   NESTED_REPETITIONS = [
     '\\A(?:a+)+b', '(?:a+)+', '(?:a+)*b', '(?:a+)?a', '(?:a+?)+?b', '(?:a+?)*?b', '(?:a+?)??b', '(?:(?:ab|a)+)+b',
     '(?:(?:a|ab)+)+$', '(?:(?:a+)+)+b', '(?:(a)+)+', '(?:a+)+?b', '(?:a+?)+b', '(?:a*)+b', '(?:\\Ka+)+', '(?:a+)++a',
@@ -37,7 +32,6 @@ module EngineKaguraDiffTest
     '(?<=(?:a|ab){0,3})c', '(?<!(?:a|b){2,3})c', '(?:(a)|ab){0,3}c', '(?:(a)|b){0,3}\\1'
   ].freeze
 
-  # The errors are at the names as written.
   ESCAPED_NAMES = [
     '\p{\x4c\x75}', '\p{\x58\x58}', '[a\p{^\x58\x58}]', '\P{\x4c\x75}a\p{\u{58 58}}',
     '(*string_escapes)[\p{R\x47I_Emoji}]', '(*character_names)\N{\x58\x58}', '(*character_names)[a-\N{\x58}]'
@@ -120,7 +114,7 @@ module EngineKaguraDiffTest
     strings.zip(expected).each { |string, results| compare_on(source, runs, string, results, memo_mode) }
   end
 
-  # Nil if the searches of Kagura take more than `KAGURA_SECONDS` in all.
+  # Nil if Kagura takes more than `KAGURA_SECONDS` in all.
   def expected_of(kagura, strings)
     deadline = now + KAGURA_SECONDS
     strings.map do |string|

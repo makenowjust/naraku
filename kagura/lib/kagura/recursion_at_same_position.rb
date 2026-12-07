@@ -1,15 +1,9 @@
 # frozen_string_literal: true
 
 module Kagura
-  # Finds a recursion at the same position: the matching may enter a group
-  # again, at the same position and in the same direction, by following calls,
-  # and would never end. It is judged on the tree, taking every way the
-  # matching may go.
-  #
-  # A way of calls back to a group comes back to the same position if it may
-  # read nothing. It may also if it may read both forward and backward, as how
-  # many characters it reads is not estimated. Reading in one direction only,
-  # the recursion goes on only while characters are read, and ends.
+  # A way of calls back to a group may come back to the same position if it
+  # may read nothing, or both forward and backward, as how many characters it
+  # reads is not estimated.
   class RecursionAtSamePosition
     # Whether a way of the matching may read nothing, forward and backward.
     Reading = Data.define(:none, :forward, :backward) do
@@ -57,7 +51,6 @@ module Kagura
 
     def target(edge) = [edge.call.resolved_capture_num, edge.dir]
 
-    # The least fixed point, from none.
     def nullable_groups
       nullable = {}
       loop do
@@ -180,8 +173,6 @@ module Kagura
       empty.select { reaches?(target(it), it.from, empty) }.map(&:call)
     end
 
-    # The calls of the strongly connected components that may read both
-    # forward and backward.
     def two_way_cycle_calls(edges)
       inner = edges.select { reaches?(target(it), it.from, edges) }
       inner.group_by { |edge| inner.map(&:from).select { same_component?(edge.from, it, edges) }.uniq.sort }

@@ -3,7 +3,6 @@
 require_relative '../test_helper'
 require_relative 'prefilter_test'
 
-# The automata of the programs find the matches of the virtual machine.
 module EngineAutomataTest
   include NarakuImplementations
 
@@ -12,8 +11,6 @@ module EngineAutomataTest
   EUC_JP = Naraku::Encoding::EUC_JP
   UTF_16LE = Naraku::Encoding::UTF_16LE
 
-  # Where no thread is left, the automata go on to the next position that
-  # the prefilter lets through.
   JUMPS = [
     [UTF_8, 'needle', ["#{'x' * 30}needle", 'needl' * 6, "#{'-' * 20}needle#{'-' * 20}needle"]],
     [UTF_8, '(\w+)@(\w+)\.com', ["#{'a b ' * 8}x@y.com", 'a@b.co ' * 4, '@@ a@b.com', "#{'ab' * 12}@cd.com"]],
@@ -33,8 +30,6 @@ module EngineAutomataTest
     [UTF_16LE, "b\x00c\x00", ["#{"a\x00" * 10}b\x00c\x00", "\x00b\x00c" * 5, "#{"b\x00" * 10}c\x00"]],
   ].freeze
 
-  # The threads of the Pike VM share their groups until one records a
-  # position.
   CAPTURES = [
     [UTF_8, '((a)(b(c)?)+)+d', %w[abcbd ababcd abcabcd abd]],
     [UTF_8, '(?:(a)|(b))+c', %w[abac bac abc ab]],
@@ -54,7 +49,6 @@ module EngineAutomataTest
     [UTF_8, '(a|b)(?:(c)|c(d))(e)?', %w[acde ace bcd bc]],
   ].freeze
 
-  # The Pike VM reads the characters by the classes of the alphabet.
   CLASSES = [
     [UTF_8, '[a-f]+[^a-f\s]+\d', ['abcxyz1 fedq9', 'ab1', "a\xFFb1", 'éa1']],
     [UTF_8, '[α-ω]+[а-я]*[ぁ-ん]', ['αβγабвあ', 'ωя', "α\xCEあ", 'ααааかあ']],
@@ -124,7 +118,6 @@ module EngineAutomataTest
     end
   end
 
-  # A search drops the states often, and may give up.
   def test_by_a_small_dfa
     CASES.each do |enc, pattern, strings|
       vm = new_regexp(pattern.b, enc)

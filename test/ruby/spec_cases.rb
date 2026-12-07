@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-# The test cases written in the specification.
 module SpecCases
   SPEC_DIR = File.expand_path('../../docs/ja/spec', __dir__)
 
@@ -150,9 +149,7 @@ module SpecCases
       end.join.b
     end
 
-    # The string is a Ruby string literal (with its escapes) in the script
-    # encoding: an escape of a byte (`\xHH`) is the byte itself, and the other
-    # characters are encoded.
+    # A Ruby string literal in the script encoding: `\xHH` is the byte itself.
     def encode_string(string, script, encoding)
       string.scan(/\\x\h{1,2}|\\[0-7]{1,3}|\\u\{[^}]*\}|\\u\h{4}|\\.|./m).map do |token|
         if token.start_with?('\x')

@@ -1,14 +1,8 @@
 # frozen_string_literal: true
 
 module Kagura
-  # A set of characters and sequences of characters under `(*class_sets)`.
-  #
-  # Under `i`, each item is closed by the case folding before the set
-  # operations, the items defined as ASCII as the others: the sets are sets of
-  # the case foldings (the keys), and the operations work on the keys.
-  #
-  # A complement of a set that may have a sequence of characters, or the
-  # empty string, is an error.
+  # Under `(*class_sets)`. Under `i`, the operations work on the case foldings
+  # of the items, the items defined as ASCII as the others.
   class ClassSet
     def initialize(node, sets)
       @sets = sets
@@ -42,8 +36,6 @@ module Kagura
       end
     end
 
-    # Under the full case folding, a character whose case folding is two or
-    # more codes is a candidate too.
     def sequence_candidates
       candidates = strings_in(@expr).map { key(it) }
       candidates.concat(@sets.multi_folds(@case_fold, @mode).values) if @ignore_case && !@case_fold.simple?

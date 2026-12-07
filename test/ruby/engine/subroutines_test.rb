@@ -9,8 +9,6 @@ module EngineSubroutinesTest
 
   def self.recursion_nested(n) = "#{(0...n).map { "(?<r#{it}>a\\g<r#{it}>?" }.join}#{')' * n}"
 
-  # Each subroutine would otherwise read all the groups in it, and the program
-  # would grow as the square of their number.
   def test_program_of_recursive_groups_one_in_another
     [true, false].each do |optimize|
       source = EngineSubroutinesTest.recursion_nested(200).b
@@ -19,8 +17,6 @@ module EngineSubroutinesTest
     end
   end
 
-  # A call of the subroutine of `b` would set it one depth deeper, and the
-  # match would end at 4.
   def test_reference_with_a_level_in_a_subroutine
     padding = '(?:)' * Naraku::Compiler::Builder::MAX_NESTED_GROUP_NODES
     ['\A(?<a>(?<b>x\g<b>?y)\k<b+0>\g<a>?)', "\\A(?<a>(?<b>#{padding}x\\g<b>?y)\\k<b+0>\\g<a>?)"].each do |source|

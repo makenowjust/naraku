@@ -2,8 +2,6 @@
 
 require_relative 'test_helper'
 
-# `Naraku::C`, the functions of the C API as they are: no argument breaks the
-# memory (an exception, not a crash).
 class CTest < Minitest::Test
   C = Naraku::C
   UTF_8 = C::Encoding::UTF_8
@@ -114,7 +112,6 @@ class CTest < Minitest::Test
       assert_raises(ArgumentError, pos.to_s) { C.encoding_grapheme_is_boundary(UTF_8, C::CHARSET_COMPAT, 'abc', pos, nil) }
       assert_raises(ArgumentError, pos.to_s) { C.encoding_grapheme_prev_boundary(UTF_8, C::CHARSET_COMPAT, 'abc', pos, nil) }
     end
-    # A position beyond the bytes is one of `nk_encoding_grapheme_next_boundary`.
     assert_equal 3, C.encoding_grapheme_next_boundary(UTF_8, C::CHARSET_COMPAT, 'abc', 1 << 62, nil)
     assert_equal 3, C.scheme_offset_of(C::SCHEME_UTF_8, 'abc', 1 << 62)
   end
@@ -129,8 +126,6 @@ class CTest < Minitest::Test
     assert_raises(TypeError) { C.scheme_encode(C::SCHEME_UTF_8, 0x3042, '6') }
   end
 
-  # A number whose conversion changes the bytes of the call, freeing their
-  # memory.
   def changing(bytes, value)
     Object.new.tap do |number|
       number.define_singleton_method(:to_int) do
@@ -167,7 +162,6 @@ class CTest < Minitest::Test
     assert_equal C::SUCCESS, C.prism_parse_regexp(bytes, C::PrismEncoding::UTF_8, OPTIONS.merge(stack_base: changing(bytes, 0)), NO_CALLBACKS)[:error]
   end
 
-  # The cache is of its bytes also when a conversion changes them or the cache.
   def test_number_that_changes_the_cache
     text = "\x82\xA0".b * 2000
     cache = C::HeadCache.allocate
@@ -195,7 +189,6 @@ class CTest < Minitest::Test
     assert_nil C.head_cache_init(cache, 1)
     assert_equal 2, C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, text, 3, cache)
     assert_equal({ bits_cap: 1, filled_to: 4 }, C.head_cache_t(cache))
-    # The cache is of its scheme and its bytes.
     assert_raises(ArgumentError) { C.scheme_char_head_cached(C::SCHEME_EUC_JP, text, 3, cache) }
     assert_raises(ArgumentError) { C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, 'a', 1, cache) }
     assert_raises(ArgumentError) { C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, "\x82\xA0\x82\xA0".b, 3, cache) }
@@ -245,7 +238,6 @@ class CTest < Minitest::Test
   end
 
   def test_encoding_that_is_not_one
-    # Also an encoding of the API, which is not the one of C that it has.
     [nil, 'UTF-8', Encoding::UTF_8, Naraku::Encoding::UTF_8, C::PrismEncoding::UTF_8, C::Parser.allocate].each do |object|
       MODE_CALLS.each do |name, arguments|
         assert_raises(TypeError, name) { C.public_send(name, object, C::CHARSET_COMPAT, *arguments) }
@@ -268,7 +260,6 @@ class CTest < Minitest::Test
     assert_c_error(C::ERR_INVALID_CHAR_PROP_NAME) { C.prop_name_lookup('Foo') }
     assert_raises(TypeError) { C.prop_lookup(nil) }
     assert_raises(TypeError) { C.prop_name_lookup(1) }
-    # A number that is not a property is a property that no charset has.
     assert_equal C::PROP_UNSUPPORTED, C.encoding_prop_kind(UTF_8, C::CHARSET_COMPAT, 0xFFFF_FFFF)
     refute C.encoding_has(UTF_8, C::CHARSET_COMPAT, 0x61, 0xFFFF_FFFF)
     assert_raises(RangeError) { C.encoding_has(UTF_8, C::CHARSET_COMPAT, 1 << 40, 0) }
@@ -290,7 +281,6 @@ class CTest < Minitest::Test
     assert_c_error(C::ERR_UNSUPPORTED_CHAR_PROPERTY) { C.encoding_prop_ranges_cached(UTF_8, C::CHARSET_COMPAT, 0xFFFF_FFFF, cache) }
     assert_c_error(C::ERR_UNSUPPORTED_CHAR_PROPERTY) { C.encoding_string_prop_strings_cached(UTF_8, C::CHARSET_COMPAT, 0, cache) }
     assert_nil C.encoding_cache_free(cache)
-    # A freed cache is not taken, and the ranges of it are copies.
     assert_equal 0x3041..0x3096, ranges.first
     assert_raises(ArgumentError) { C.encoding_cache_free(cache) }
     assert_raises(ArgumentError) { C.encoding_prop_ranges_cached(UTF_8, C::CHARSET_COMPAT, hiragana, cache) }
@@ -314,7 +304,6 @@ class CTest < Minitest::Test
     assert_equal [[0x61]], C.char_name_strings(char_name)
     assert_c_error(C::ERR_INVALID_CHAR_NAME) { C.encoding_char_name_lookup(UTF_8, C::CHARSET_COMPAT, 'NO SUCH NAME') }
     assert_equal [[1, 2, 3, 4]], C.char_name_strings({ kind: C::CHAR_NAME_SEQUENCE, string: [4, 1, 2, 3, 4] })
-    # The number of the codes is at most the codes of the struct.
     assert_raises(ArgumentError) { C.char_name_strings({ kind: C::CHAR_NAME_SEQUENCE, string: [5, 1, 2, 3, 4] }) }
     assert_raises(ArgumentError) { C.char_name_strings({ kind: C::CHAR_NAME_CHAR, string: [1, 0x61] }) }
     assert_raises(ArgumentError) { C.char_name_strings({ kind: C::CHAR_NAME_CHAR, string: [1, 0x61, 0, 0, 0, 0] }) }
@@ -326,8 +315,6 @@ class CTest < Minitest::Test
   def test_case_fold_that_is_not_one
     assert C.case_fold_valid(CASE_FOLD)
     cache = C.encoding_cache_new
-    # A value out of the enumerations is an invalid case folding of the C
-    # API, which its functions answer.
     [{ kind: 2, locale: 0 }, { kind: 0, locale: 4 }, { kind: -1, locale: -1 }].each do |case_fold|
       refute C.case_fold_valid(case_fold)
       assert_empty C.encoding_fold(UTF_8, C::CHARSET_COMPAT, case_fold, 0x41)
@@ -375,7 +362,6 @@ class CTest < Minitest::Test
     assert_equal [total, [1, 0x61, 1, 0x41, 1, 0x62]], C.encoding_fold_classes(ascii, C::CHARSET_COMPAT, CASE_FOLD, 6)
     all = C.encoding_fold_classes(ascii, C::CHARSET_COMPAT, CASE_FOLD, total)
     assert_equal total, all.last.size
-    # A capacity larger than the elements, also one that is not a size.
     [total + 1, 1 << 62, -1].each do |cap|
       assert_equal all, C.encoding_fold_classes(ascii, C::CHARSET_COMPAT, CASE_FOLD, cap), cap.to_s
     end
@@ -412,7 +398,6 @@ class CTest < Minitest::Test
     end
     classes = C.encoding_fold_classes_cached(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, cache)
     assert_equal [1, 0x61, 1, 0x41], classes.first(4)
-    # Frozen, as the elements of the C cannot be written.
     assert_predicate classes, :frozen?
     assert_raises(FrozenError) { classes << 0 }
     assert C.encoding_folded_from_others_cached(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, cache, 0x61)
@@ -423,7 +408,6 @@ class CTest < Minitest::Test
       assert_raises(TypeError, code.inspect) { C.encoding_folded_from_others_cached(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, cache, code) }
     end
     assert_nil C.encoding_cache_free(cache)
-    # The classes are a copy: they stay after the cache is freed.
     assert_equal [1, 0x61, 1, 0x41], classes.first(4)
   end
 
@@ -435,7 +419,6 @@ class CTest < Minitest::Test
     assert_equal %i[bits], state.keys
     assert_equal 'STRASSE'.b, dst
     assert_equal Encoding::ASCII_8BIT, dst.encoding
-    # Without a state (`NULL`), and without room.
     assert_equal [result, nil, dst], C.encoding_case_map(UTF_8, C::CHARSET_COMPAT, C::CASE_MAP_UPCASE, C::CASE_MAP_LOCALE_NONE, nil, "stra\u00DFe", bound)
     result, = C.encoding_case_map(UTF_8, C::CHARSET_COMPAT, C::CASE_MAP_UPCASE, C::CASE_MAP_LOCALE_NONE, nil, "\u00DF", 1)
     assert_equal({ read: 0, written: 0, error: C::SUCCESS, no_room: true, modified: false }, result)
@@ -451,7 +434,6 @@ class CTest < Minitest::Test
       assert_raises(ArgumentError, op.to_s) { C.encoding_case_map_bound(UTF_8, op, 1) }
       assert_raises(ArgumentError, op.to_s) { C.encoding_case_map_code(UTF_8, C::CHARSET_COMPAT, op, C::CASE_MAP_LOCALE_NONE, 0x61) }
     end
-    # A locale out of the locales is an error of the C API, which its functions answer.
     [-1, C::CASE_MAP_LOCALE_ASCII + 1].each do |locale|
       assert_equal C::ERR_INVALID_CASE_MAP_LOCALE, call.call(locale:).first[:error]
       assert_empty C.encoding_case_map_code(UTF_8, C::CHARSET_COMPAT, C::CASE_MAP_UPCASE, locale, 0x61)
@@ -463,7 +445,6 @@ class CTest < Minitest::Test
     assert_raises(ArgumentError) { call.call(state: {}) }
     assert_raises(ArgumentError) { call.call(state: { bits: 0, more: 0 }) }
     assert_raises(TypeError) { call.call(state: { bits: nil }) }
-    # Any bits are a state.
     assert_equal 'A'.b, call.call(state: { bits: 0xFFFF_FFFF }).last
     assert_equal 0, C.encoding_case_map_bound(UTF_8, C::CASE_MAP_UPCASE, 0)
     assert_kind_of Integer, C.encoding_case_map_bound(UTF_8, C::CASE_MAP_UPCASE, (1 << 64) - 1)
@@ -479,7 +460,6 @@ class CTest < Minitest::Test
     assert_equal 1, C.encoding_normalized_span(UTF_8, C::CHARSET_COMPAT, C::NORMALIZATION_NFD, "a#{e_acute}")
     assert_c_error(C::ERR_UNSUPPORTED_ENCODING) { C.encoding_is_normalized(SHIFT_JIS, C::CHARSET_COMPAT, C::NORMALIZATION_NFC, 'a') }
     assert_c_error(C::ERR_INVALID_BYTE_SEQUENCE) { C.encoding_normalized_span(UTF_8, C::CHARSET_COMPAT, C::NORMALIZATION_NFC, "\xFF".b) }
-    # A form out of the forms is an error of the C API, which its functions answer.
     [-1, C::NORMALIZATION_NFKD + 1].each do |form|
       assert_equal C::ERR_INVALID_NORMALIZATION_FORM, C.encoding_normalize(UTF_8, C::CHARSET_COMPAT, form, e_acute, 8).first[:error]
       assert_c_error(C::ERR_INVALID_NORMALIZATION_FORM) { C.encoding_is_normalized(UTF_8, C::CHARSET_COMPAT, form, e_acute) }
@@ -515,7 +495,6 @@ class CTest < Minitest::Test
     assert_equal [3, { value: 0 }], C.encoding_grapheme_next(UTF_8, C::CHARSET_COMPAT, C::GRAPHEME_STATE_INIT, text)
     assert_equal [3, nil], C.encoding_grapheme_next(UTF_8, C::CHARSET_COMPAT, nil, text)
     assert_equal [0, { value: 0 }], C.encoding_grapheme_next(UTF_8, C::CHARSET_COMPAT, C::GRAPHEME_STATE_INIT, '')
-    # Any value is a state (one out of the states is the one at the start).
     assert_equal 3, C.encoding_grapheme_next(UTF_8, C::CHARSET_COMPAT, { value: 0xFFFF_FFFF }, text).first
     assert_raises(ArgumentError) { C.encoding_grapheme_next(UTF_8, C::CHARSET_COMPAT, {}, text) }
     assert_raises(TypeError) { C.encoding_grapheme_next(UTF_8, C::CHARSET_COMPAT, 0, text) }
@@ -547,7 +526,6 @@ class CTest < Minitest::Test
     cache
   end
 
-  # A cache gives the answers without it, with any storage and in any order.
   def test_grapheme_cache_answers
     %i[forward backward].each do |order|
       expected = grapheme_answers(nil, order:)
@@ -556,7 +534,6 @@ class CTest < Minitest::Test
       end
     end
     assert_equal grapheme_answers(nil, mode: C::CHARSET_CONSISTENT), grapheme_answers(grapheme_cache(1), mode: C::CHARSET_CONSISTENT)
-    # A position beyond the text is one of `nk_encoding_grapheme_next_boundary`.
     cache = grapheme_cache(1)
     assert_equal GRAPHEME_TEXT.bytesize, C.encoding_grapheme_next_boundary(UTF_8, C::CHARSET_COMPAT, GRAPHEME_TEXT, 1 << 62, cache)
   end
@@ -570,7 +547,6 @@ class CTest < Minitest::Test
     assert_equal({ bits_cap: 1, origin: SIZE_MAX, scanned_to: 0, state: { value: 0 } }, C.grapheme_cache_t(cache))
     refute C.encoding_grapheme_is_boundary(UTF_8, C::CHARSET_COMPAT, text, 1, cache)
     assert_equal 0, C.grapheme_cache_t(cache)[:origin]
-    # The cache is of its encoding, its mode and its bytes.
     assert_raises(ArgumentError) { C.encoding_grapheme_is_boundary(C::Encoding::WTF_8, C::CHARSET_COMPAT, text, 1, cache) }
     assert_raises(ArgumentError) { C.encoding_grapheme_next_boundary(UTF_8, C::CHARSET_CONSISTENT, text, 1, cache) }
     assert_raises(ArgumentError) { C.encoding_grapheme_prev_boundary(UTF_8, C::CHARSET_COMPAT, 'e', 1, cache) }
@@ -587,8 +563,6 @@ class CTest < Minitest::Test
     assert C.encoding_grapheme_is_boundary(C::Encoding::US_ASCII, C::CHARSET_CONSISTENT, 'ab', 1, cache)
   end
 
-  # A call that raises for its position does not take the encoding, the mode
-  # and the bytes.
   def test_grapheme_cache_after_an_error
     cache = grapheme_cache(1)
     assert_raises(ArgumentError) { C.encoding_grapheme_is_boundary(C::Encoding::WTF_8, C::CHARSET_CONSISTENT, 'a', 2, cache) }
@@ -634,7 +608,6 @@ class CTest < Minitest::Test
     assert_nil C.error_message(C::SUCCESS)
     assert_equal 'invalid group name', C.error_message(C::ERR_INVALID_GROUP_NAME)
     assert_equal 'unknown escape sequence', C.warning_message(C::WARN_UNKNOWN_ESCAPE)
-    # A code that is not one.
     [-1, 99_999].each do |code|
       assert_kind_of Integer, C.error_category(code)
       assert_equal 'BUG: unknown error', C.error_message(code)
@@ -652,7 +625,6 @@ class CTest < Minitest::Test
     error = assert_raises(C::Error) { C.prop_lookup('Foo') }
     assert_equal C::ERR_INVALID_CHAR_PROP_NAME, error.code
     assert_equal 'invalid character property name', error.message
-    # An error made without a code.
     assert_nil C::Error.new('an error').code
   end
 
@@ -683,22 +655,18 @@ class CTest < Minitest::Test
 
   def test_parser_out_of_its_order
     parser = C::Parser.allocate
-    # Before `parser_init`.
     %i[parser_parse parser_warnings parser_execution_settings parser_t parser_free].each do |name|
       assert_raises(ArgumentError, name) { C.public_send(name, parser) }
     end
     assert_nil C.parser_init('(a)', UTF_8, OPTIONS, parser)
     assert_raises(ArgumentError) { C.parser_init('(a)', UTF_8, OPTIONS, parser) }
     node = C.parser_parse(parser)
-    # A parser parses once, and the tree before `parser_postprocess` is a tree.
     assert_raises(ArgumentError) { C.parser_parse(parser) }
     assert_equal C::NODE_TYPE_CAPTURE, C.node_t(node)[:type]
-    # A node of another parser.
     other = new_parser('(b)')
     assert_raises(ArgumentError) { C.parser_postprocess(other, node) }
     assert_nil C.parser_postprocess(parser, node)
     assert_nil C.parser_postprocess(parser, node)
-    # After `parser_free`, the parser and its nodes are not taken.
     C.parser_free(parser)
     %i[parser_parse parser_warnings parser_execution_settings parser_t parser_free].each do |name|
       assert_raises(ArgumentError, name) { C.public_send(name, parser) }
@@ -714,7 +682,6 @@ class CTest < Minitest::Test
     assert_equal C::ERROR_CATEGORY_PATTERN, C.error_category(error.code)
     assert_equal 1, C.parser_t(parser)[:error_bytes]
     assert_raises(TypeError) { C.parser_postprocess(parser, nil) }
-    # An error of initializing leaves a parser to initialize.
     parser = C::Parser.allocate
     assert_c_error(C::ERR_INVALID_CASE_FOLD) { C.parser_init('a', UTF_8, OPTIONS.merge(case_fold: { kind: 9, locale: 0 }), parser) }
     assert_raises(ArgumentError) { C.parser_parse(parser) }
@@ -746,7 +713,6 @@ class CTest < Minitest::Test
       assert_raises(TypeError, options.inspect) { C.parser_init('a', UTF_8, options, C::Parser.allocate) }
     end
     assert_raises(RangeError) { C.parser_init('a', UTF_8, OPTIONS.merge(limits: OPTIONS[:limits].merge(max_parse_depth: 1 << 40)), C::Parser.allocate) }
-    # A flag is by the truth of its value.
     assert_nil C.parser_init('a', UTF_8, OPTIONS.merge(ignore_case: 1, class_sets: nil), C::Parser.allocate)
   end
 
@@ -792,20 +758,17 @@ class CTest < Minitest::Test
     result = C.prism_parse_regexp('(?<>x))', C::PrismEncoding::UTF_8, OPTIONS, callbacks)
     refute_equal C::SUCCESS, result[:error]
     assert_equal %i[error error], events.map(&:first)
-    # Without the callback of the errors, it stops at the first error.
     assert_equal result.except(:error_offset, :error_length), C.prism_parse_regexp('(?<>x))', C::PrismEncoding::UTF_8, OPTIONS, NO_CALLBACKS)
                                                                .except(:error_offset, :error_length)
   end
 
   def test_prism_callbacks
-    # An exception of a callback is raised after parsing, and the callbacks after it are not called.
     calls = 0
     callbacks = NO_CALLBACKS.merge(warning: ->(*) { raise IndexError, "warning #{calls += 1}" }, named_capture: ->(*) { calls += 1 })
     error = assert_raises(IndexError) { C.prism_parse_regexp('\q\q(?<a>x)', C::PrismEncoding::UTF_8, OPTIONS, callbacks) }
     assert_equal 'warning 1', error.message
     assert_equal 1, calls
     assert_equal :thrown, catch(:done) { C.prism_parse_regexp('\q', C::PrismEncoding::UTF_8, OPTIONS, NO_CALLBACKS.merge(warning: ->(*) { throw :done, :thrown })) }
-    # A callback that changes the pattern does not change what the parser reads.
     pattern = +'\q(?<name>x)\q'
     names = []
     callbacks = NO_CALLBACKS.merge(warning: ->(*) { pattern.replace('x' * 4096) }, named_capture: ->(_, name, *) { names << name })

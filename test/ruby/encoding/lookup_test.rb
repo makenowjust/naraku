@@ -2,8 +2,6 @@
 
 require_relative '../test_helper'
 
-# For the methods that only bind a function of C, the tests check that the
-# arguments and the results pass through; the functions are tested in C.
 class EncodingLookupTest < Minitest::Test
   UTF_8 = Naraku::Encoding::UTF_8
   SHIFT_JIS = Naraku::Encoding::SHIFT_JIS
@@ -78,7 +76,6 @@ class EncodingLookupTest < Minitest::Test
     # CYRILLIC CAPITAL LETTER TJE was added in Unicode 16.0.
     assert UTF_8.starts_constant?(0x1C89)
     refute UTF_8.starts_constant?(0x1C89, unicode_version: 0x0F0000)
-    # FULLWIDTH LATIN CAPITAL LETTER A.
     assert SHIFT_JIS.starts_constant?(0x8260)
     assert SHIFT_JIS.starts_constant?(0x8260, mode: :consistent)
   end
@@ -119,8 +116,6 @@ class EncodingLookupTest < Minitest::Test
     assert_equal strings.uniq.size, strings.size
   end
 
-  # The consistent mode of the carriers' UTF-8 builds its strings; the compat
-  # mode has those of UTF-8.
   def test_string_prop_strings_built
     string_prop = Naraku::Encoding.prop_name_lookup('RGI_Emoji_ZWJ_Sequence').string_prop
     kddi = Naraku::Encoding::UTF8_KDDI
@@ -138,7 +133,6 @@ class EncodingLookupTest < Minitest::Test
     assert_equal [0, 2, 3], UTF_8.grapheme_boundaries("\r\na".b)
   end
 
-  # The voiced sound mark of Shift_JIS is Extend in Unicode.
   def test_grapheme_count
     assert_equal 0, UTF_8.grapheme_count(''.b)
     assert_equal 2, UTF_8.grapheme_count("か\u{309A}a".b)

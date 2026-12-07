@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
-# Random patterns of the constructions that the compiler has. The references,
-# calls and conditions refer to the groups before them.
+# The references, calls and conditions refer to the groups before them.
 class PatternGenerator
   ATOMS = [
     'a', 'b', 'あ', 'ab', '.', '[ab]', '[^a]', '[a-cé]', '\w', '\W', '\s', '\n', '\R',

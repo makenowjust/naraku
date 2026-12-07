@@ -7,9 +7,8 @@ require 'timeout'
 class KaguraMatchTimeoutTest < Minitest::Test
   UTF_8 = Naraku::Encoding::UTF_8
 
-  # Exponential in the number of `a`: with 16, a search takes about two
-  # seconds without a limit, much longer than the limits of the tests, yet
-  # short enough that a limit that does not work fails instead of hanging.
+  # About two seconds without a limit: far beyond the limits of the tests, yet
+  # short enough that a broken limit fails instead of hanging.
   SLOW = '(a|a)*b'
   SLOW_STRING = ('a' * 16).b
 
@@ -47,8 +46,7 @@ class KaguraMatchTimeoutTest < Minitest::Test
     assert_times_out { compile("(*timeout=0.05)#{SLOW}", timeout: 10).search(SLOW_STRING, UTF_8) }
   end
 
-  # The search of 13 `a` takes about a tenth of a second: longer than the
-  # limit of the pattern, and shorter than the one of the search.
+  # About a tenth of a second: between the limits of the pattern and the search.
   def test_timeout_of_a_search
     regexp = compile('(*timeout=0.01)(a|a)*c|a*b')
     string = "#{'a' * 13}b".b
@@ -63,8 +61,7 @@ class KaguraMatchTimeoutTest < Minitest::Test
     assert_times_out { regexp.matches(SLOW_STRING, UTF_8, timeout: 0.05).to_a }
   end
 
-  # Each search of a run of 6 `a` takes about a millisecond, and all 200 of
-  # them take longer than the limit.
+  # About a millisecond a search: all 200 take longer than the limit.
   def test_matches_by_search
     string = ("#{'a' * 6}b" * 200).b
     regexp = compile('(*timeout=0.05)(a|a)*c|a*b')

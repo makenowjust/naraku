@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
 # Kagura, the reference implementation of the matching: a plain interpreter on
-# the tree of a pattern, written for clarity, not for speed. It reads the
-# characters only through `Naraku::Encoding`, not `Regexp` or `String`.
+# the tree of a pattern. It reads the characters only through `Naraku::Encoding`.
 
 require 'naraku'
 
@@ -21,8 +20,7 @@ require_relative 'kagura/recursion_at_same_position'
 require_relative 'kagura/matcher'
 
 module Kagura
-  # A match, in bytes. It begins at `tried_at`, or after it when `\K` moved
-  # its beginning.
+  # A match, in bytes; `\K` may move its beginning after `tried_at`.
   Match = Data.define(:range, :captures, :tried_at, :names) do
     def [](group)
       num = number_of(group)
@@ -34,8 +32,7 @@ module Kagura
 
     def to_a = [range] + captures[1..]
 
-    # Of the groups of a name, the largest one that is set (as the back
-    # references take it), or the largest one when none is.
+    # As the back references take it.
     def number_of(group)
       return group if group.is_a?(Integer)
 
@@ -46,19 +43,9 @@ module Kagura
 
   class IncompatibleEncoding < Naraku::Error; end
 
-  # A pattern, parsed by the parser of Naraku and compiled for its encoding.
-  #
-  # The encoding of a pattern is fixed by who made it (as the flags `u`, `e`
-  # and `s` of Ruby fix it), or by the pattern itself when its encoding is not
-  # ASCII compatible or it cannot be compiled for US-ASCII. A pattern whose
-  # encoding is not fixed is marked US-ASCII, as Ruby marks it, and is
-  # compiled for the encoding of each string it is matched to, errors of the
-  # pattern included.
-  #
-  # The time limit of a search is the smaller of the host's limit and the one
-  # the pattern writes (`(*timeout=...)`): the pattern does not loosen the
-  # host's limit. The `timeout:` given to a search replaces it, even when it
-  # is larger.
+  # A pattern whose encoding is not fixed is marked US-ASCII, as Ruby marks it,
+  # and is compiled for the encoding of each string, errors of the pattern
+  # included.
   class Regexp
     ERRS_OF_NON_ASCII_ESCAPES = [
       Naraku::ErrorCode::INVALID_ESCAPED_BYTE_SEQUENCE,
@@ -71,10 +58,10 @@ module Kagura
 
     attr_reader :enc, :num_capture_groups
 
-    # By the bytes of the names, in the order of the numbers.
+    # By the bytes of the names.
     attr_reader :names
 
-    # In nanoseconds (`nil` for none).
+    # `nil` for none.
     attr_reader :match_timeout_ns
 
     def initialize(pattern, enc, fixed_encoding: false, no_encoding: false, timeout: nil, **parser_options)
@@ -95,7 +82,6 @@ module Kagura
 
     def fixed_encoding? = @fixed_encoding
 
-    # The match from `pos` exactly, or `nil`.
     def match_at(string, enc, pos, begin_of_matching: pos, timeout: nil)
       timeout_ns = search_timeout_ns(timeout)
       pattern = compiled_for(string, enc)
@@ -103,21 +89,16 @@ module Kagura
       match_from(Matcher.new(pattern, Deadline.after(timeout_ns)), state, pos)
     end
 
-    # Tries the boundaries of the characters from `start` to the end of the
-    # string (`:forward`) or to its beginning (`:backward`); each one is a
-    # match read forward.
+    # `:backward` tries the positions backward; each match is still read forward.
     def search(string, enc, start = 0, direction: :forward, timeout: nil)
       timeout_ns = search_timeout_ns(timeout)
       pattern = compiled_for(string, enc)
       search_in(pattern, State.start(string, pattern.enc, @num_capture_groups, start), start, direction, Deadline.after(timeout_ns))
     end
 
-    # The successive matches, as `gsub`, `scan` and `split` take them. After a
-    # match that read nothing (one that `\K` made empty has read characters),
-    # the next search begins one character after it. A match of the same range
-    # as the previous one is not taken: it can be only an empty range after a
-    # match that `\K` made empty there. Each search has the time limit of its
-    # own.
+    # As `gsub`, `scan` and `split` take them. Only a match that read nothing
+    # from `tried_at` moves the next search one character on, so a match of the
+    # previous range, after one that `\K` made empty, is skipped.
     def matches(string, enc, start = 0, timeout: nil)
       return enum_for(__method__, string, enc, start, timeout:) unless block_given?
 
@@ -141,10 +122,9 @@ module Kagura
 
     private
 
-    # In an encoding without the codes of Unicode, a Unicode escape out of
-    # ASCII makes the pattern one of UTF-8, its encoding fixed, as Ruby makes
-    # such a literal one of UTF-8: unless its encoding is fixed or of no
-    # encoding, or it writes other characters out of ASCII.
+    # A Unicode escape out of ASCII in an encoding without Unicode makes the
+    # pattern one of UTF-8, as Ruby makes such a literal, unless the pattern
+    # writes other characters out of ASCII.
     def parse(pattern, enc, fixed_encoding, no_encoding, parser_options)
       parse_in(enc, pattern, parser_options)
       [enc, fixed_encoding]
@@ -163,8 +143,6 @@ module Kagura
       @parsed = @result.tree
     end
 
-    # Whether the Unicode escapes are the only characters out of ASCII that
-    # the pattern writes.
     def non_ascii_only_by_unicode_escapes?(pattern, parser_options)
       return false unless pattern.bytes.all? { it < 0x80 }
 
@@ -174,7 +152,6 @@ module Kagura
       e.errors.none? { ERRS_OF_NON_ASCII_ESCAPES.include?(it.code) }
     end
 
-    # Each position tried is a step of the deadline.
     def search_in(pattern, state, start, direction, deadline)
       matcher = Matcher.new(pattern, deadline)
       positions = state.boundaries
@@ -205,7 +182,7 @@ module Kagura
       (seconds * 1_000_000_000).round
     end
 
-    # The encoding the string is matched in, as `re.c` decides it.
+    # As `re.c` decides it.
     def compiled_for(string, enc)
       raise TypeError, "not a String: #{string.class}" unless string.is_a?(String)
       raise TypeError, "not a Naraku::Encoding: #{enc.class}" unless enc.is_a?(Naraku::Encoding)
@@ -231,9 +208,8 @@ module Kagura
       raise Naraku::ParseError.new(e.code, e.offset, e.length, pattern: @pattern, enc: @pattern_enc)
     end
 
-    # `\K` in a lookaround is an error, also when a call in the lookaround
-    # reaches it (the error is at the call). The parser finds the ones written
-    # in a lookaround; this check also finds them, to state the whole rule.
+    # `\K` in a lookaround is an error, also through a call. The parser finds
+    # the written ones too; this states the whole rule.
     def check_keeps(node, in_lookaround: false)
       return if node.nil?
 

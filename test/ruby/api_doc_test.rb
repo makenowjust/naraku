@@ -3,8 +3,6 @@
 require_relative 'test_helper'
 require_relative 'documented_api'
 
-# The generator of the documentation reads the sources, and these tests ask
-# Ruby.
 class ApiDocTest < Minitest::Test
   ROOT = File.expand_path('../..', __dir__)
   MODEL = NarakuDocumentedApi::MODEL

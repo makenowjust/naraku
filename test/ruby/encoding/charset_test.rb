@@ -3,8 +3,6 @@
 require_relative '../test_helper'
 require_relative '../../../tools/lib/compat_rules'
 
-# The compat charsets against their specification: the correct data with the
-# quirk rules. Nothing is compared with Ruby.
 class CharsetTest < Minitest::Test
   ASCII_8BIT = Naraku::Encoding::ASCII_8BIT
   US_ASCII = Naraku::Encoding::US_ASCII
@@ -13,34 +11,27 @@ class CharsetTest < Minitest::Test
   EUC_JP = Naraku::Encoding::EUC_JP
   WINDOWS_31J = Naraku::Encoding::WINDOWS_31J
 
-  # The compat charsets and the encodings using them.
   COMPAT = {
     'ascii' => [ASCII_8BIT, US_ASCII],
     'iso_8859_1' => [ISO_8859_1],
-    # ---- Japanese
     'shift_jis' => [SHIFT_JIS],
     'euc_jp' => [EUC_JP],
     'windows_31j' => [WINDOWS_31J],
-    # ---- Korean
     'euc_kr' => [Naraku::Encoding::EUC_KR],
     'cp949' => [Naraku::Encoding::CP949],
 
-    # ---- Simplified Chinese
     'gb2312' => [Naraku::Encoding::GB2312],
     'gb12345' => [Naraku::Encoding::GB12345],
     'gbk' => [Naraku::Encoding::GBK],
     'gb18030' => [Naraku::Encoding::GB18030],
 
-    # ---- Traditional Chinese
     'big5' => [Naraku::Encoding::BIG5, Naraku::Encoding::CP950],
     'big5_hkscs' => [Naraku::Encoding::BIG5_HKSCS, Naraku::Encoding::CP951],
     'big5_uao' => [Naraku::Encoding::BIG5_UAO],
     'euc_tw' => [Naraku::Encoding::EUC_TW],
 
-    # ---- Special
     'emacs_mule' => [Naraku::Encoding::EMACS_MULE],
 
-    # ---- Single-byte
     'iso_8859_2' => [Naraku::Encoding::ISO_8859_2],
     'iso_8859_3' => [Naraku::Encoding::ISO_8859_3],
     'iso_8859_4' => [Naraku::Encoding::ISO_8859_4],
@@ -71,10 +62,6 @@ class CharsetTest < Minitest::Test
 
   def char_prop(name) = Naraku::Encoding.prop_lookup(name)
 
-  # ==========================================================================
-  # The compat charsets and their specification
-  # ==========================================================================
-
   UNICODE_VERSION = Unicode::VERSION
 
   def member?(ranges, code)
@@ -82,9 +69,6 @@ class CharsetTest < Minitest::Test
     !range.nil? && range[0] <= code
   end
 
-  # The CJK compat charsets answer the ctypes of the codes above 0xFF from one
-  # interval, also for the codes that are not listed characters.
-  #
   # A test per charset, so that a parallel run spreads them.
   COMPAT.each do |name, encodings|
     define_method(:"test_compat_multibyte_ctypes_by_interval_#{name}") do
@@ -148,15 +132,15 @@ class CharsetTest < Minitest::Test
   def test_correct_data_without_quirks
     table, case_maps = CompatRules.build('shift_jis', UNICODE_VERSION, quirks: [])
     props = table.props.to_h { [it.constant_name, it.ranges] }
-    assert member?(props['ALPHA'], 0x82A0) # あ
-    assert member?(props['UPPER'], 0x8260) # Ａ
-    assert member?(props['SPACE'], 0x8140) # the ideographic space
-    assert member?(props['SCRIPT_HIRAGANA'], 0x8154) # ゝ (row 1)
-    refute member?(props['WORD'], 0x8141) # 、
+    assert member?(props['ALPHA'], 0x82A0)
+    assert member?(props['UPPER'], 0x8260)
+    assert member?(props['SPACE'], 0x8140)
+    assert member?(props['SCRIPT_HIRAGANA'], 0x8154)
+    refute member?(props['WORD'], 0x8141)
     assert_includes case_maps.maps.map(&:to_h), { op: 'upcase', option: 'none', code: 0x8281, to: [0x8260] }
   end
 
-  # The alignments to Ruby's converters on the original tables.
+  # The original tables, aligned to Ruby's converters.
   def test_converter_alignments
     sjis = CompatRules.charset('shift_jis')
     assert_equal 0x2014, sjis.unicode[0x815C]
@@ -164,7 +148,7 @@ class CharsetTest < Minitest::Test
     assert_equal 0x301C, sjis.unicode[0x8160] # the JIS flavor
     assert_equal 0xFF61, sjis.unicode[0xA1]
     assert_equal 0x5C, sjis.unicode[0x5C] # ASCII (as Ruby's encodings), not YEN SIGN
-    assert_nil sjis.unicode[0xF040] # a user-defined code: valid, without a mapping
+    assert_nil sjis.unicode[0xF040]
     assert_includes sjis.codes, 0xF040
   end
 end

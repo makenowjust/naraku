@@ -57,7 +57,6 @@ class ResolveTest < Minitest::Test
     assert_equal 2, third.capture_num
   end
 
-  # The tree in C is freed with its parser.
   def test_results_are_of_their_calls
     first = parse('a')
     second = parse('a')

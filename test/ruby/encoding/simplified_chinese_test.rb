@@ -4,8 +4,7 @@ require_relative '../test_helper'
 require_relative '../../../tools/lib/compat_rules'
 
 class SimplifiedChineseTest < Minitest::Test
-  # GB18030 maps 2,149 more two-byte codes: the user-defined areas and the
-  # characters it added.
+  # The user-defined areas and the characters GB18030 added.
   def test_gbk_is_a_subset_of_gb18030
     gbk = CompatRules.charset('gbk')
     gb18030 = CompatRules.charset('gb18030')

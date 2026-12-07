@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 module Kagura
-  # The nodes and the items of a class that `NameResolver` makes of the names.
   module Resolved
     CharProp = Data.define(:span_offset, :span_length, :ignore_case?, :case_fold, :charset_mode, :class_sets?, :positive?, :char_prop) do
       def type = :char_prop

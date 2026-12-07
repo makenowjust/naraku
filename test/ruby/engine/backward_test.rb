@@ -2,8 +2,6 @@
 
 require_relative '../test_helper'
 
-# The bytes of a literal that end at the position are read backward only when
-# they begin a character.
 module EngineBackwardTest
   include NarakuImplementations
 
