@@ -936,8 +936,20 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     !reserve(&size, desc->num_memo_locations, sizeof(uint32_t), ALIGN_32, &memo_value_bits_at) ||
     !reserve(&size, desc->num_memo_locations, sizeof(uint32_t), ALIGN_32, &memo_location_groups_at) ||
     !reserve(&size, desc->num_shortest_matches, sizeof(ink_absence_t), ALIGN_32, &absences_at) ||
-    !reserve(&size, desc->prefilter.kind == INK_PREFILTER_SETS ? 256 : 0, sizeof(uint16_t), ALIGN_32, &prefilter_shift_at) ||
-    !reserve(&size, desc->prefilter.kind == INK_PREFILTER_LITERALS, sizeof(ink_teddy_t), ALIGN_32, &prefilter_teddy_at) ||
+    !reserve(
+      &size,
+      desc->prefilter.kind == INK_PREFILTER_SETS ? 256 : 0,
+      sizeof(uint16_t),
+      ALIGN_32,
+      &prefilter_shift_at
+    ) ||
+    !reserve(
+      &size,
+      desc->prefilter.kind == INK_PREFILTER_LITERALS,
+      sizeof(ink_teddy_t),
+      ALIGN_32,
+      &prefilter_teddy_at
+    ) ||
     !reserve(&size, desc->nfa.num_states, sizeof(ink_nfa_state_t), ALIGN_32, &nfa_at) ||
     !reserve(&size, desc->reverse_nfa.num_states, sizeof(ink_nfa_state_t), ALIGN_32, &reverse_nfa_at) ||
     desc->alphabet.num_ranges > SIZE_MAX / 2 ||
