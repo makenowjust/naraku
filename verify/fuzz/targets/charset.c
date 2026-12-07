@@ -41,7 +41,7 @@ static const nk_case_fold_t CASE_FOLDS[] = {
 // The derived ranges are kept over the inputs (deriving them walks every code
 // of a charset), and dropped after this many derived properties.
 #define CACHE_RESET 512
-static nk_prop_cache_t* prop_cache;
+static nk_encoding_cache_t* encoding_cache;
 static size_t derived_asked;
 
 int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
@@ -76,16 +76,16 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
 
   fuzz_begin();
   charset_unit_t unit = fuzz_charset_unit(te, m);
-  if (prop_cache == NULL || derived_asked >= CACHE_RESET) {
-    nk_prop_cache_free(prop_cache);
-    prop_cache = nk_prop_cache_new();
+  if (encoding_cache == NULL || derived_asked >= CACHE_RESET) {
+    nk_encoding_cache_free(encoding_cache);
+    encoding_cache = nk_encoding_cache_new();
     derived_asked = 0;
-    if (prop_cache == NULL) {
-      fuzz_fail("nk_prop_cache_new failed");
+    if (encoding_cache == NULL) {
+      fuzz_fail("nk_encoding_cache_new failed");
     }
   }
   derived_asked += nk_encoding_prop_kind(enc, m, char_prop) == NK_PROP_DERIVED;
-  test_check_prop_codes(&unit, char_prop, codes, count, prop_cache);
+  test_check_prop_codes(&unit, char_prop, codes, count, encoding_cache);
   for (size_t i = 0; i < count; i++) {
     for (size_t k = 0; k < sizeof(CASE_FOLDS) / sizeof(CASE_FOLDS[0]); k++) {
       test_check_fold_code(&unit, CASE_FOLDS[k], codes[i]);

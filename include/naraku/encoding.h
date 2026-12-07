@@ -400,27 +400,29 @@ nk_error_t nk_encoding_prop_ranges(
 );
 
 /**
- * The cache of the derived ranges of properties, owned by the host (the
- * consistent charsets have only the table from codes to Unicode, and the
- * ranges of a property are derived from it once), and of the built strings
- * of the properties of strings (`nk_encoding_string_prop_strings_cached`).
- * Naraku has no global state: the
- * host decides its lifetime and synchronizes it between threads. A cache keeps
- * each (charset, scheme, property) once, and the strings of each (charset,
- * scheme) once, and may be shared by all the encodings and modes.
+ * The cache of an encoding's data built on demand, owned by the host: the
+ * derived ranges of properties (the consistent charsets have only the table
+ * from codes to Unicode, and the ranges of a property are derived from it
+ * once), the built strings of the properties of strings
+ * (`nk_encoding_string_prop_strings_cached`), and the classes of case folding
+ * (`nk_encoding_fold_classes_cached`). Naraku has no global state: the host
+ * decides its lifetime and synchronizes it between threads. A cache keeps
+ * each (charset, scheme, property) once, the strings of each (charset,
+ * scheme) once, and the classes of each (charset, case folding) once, and may
+ * be shared by all the encodings and modes.
  */
-typedef struct nk_prop_cache nk_prop_cache_t;
+typedef struct nk_encoding_cache nk_encoding_cache_t;
 
 /** Creates an empty cache, or returns NULL if the allocation fails. */
 NARAKU_EXPORTED_FUNCTION
-nk_prop_cache_t* nk_prop_cache_new(void);
+nk_encoding_cache_t* nk_encoding_cache_new(void);
 
 /**
- * Frees a cache and the ranges and the strings in it (the ranges and the
- * strings given from it become invalid).
+ * Frees a cache and the ranges, the strings and the classes in it (the
+ * ones given from it become invalid).
  */
 NARAKU_EXPORTED_FUNCTION
-void nk_prop_cache_free(nk_prop_cache_t* cache);
+void nk_encoding_cache_free(nk_encoding_cache_t* cache);
 
 /**
  * `nk_encoding_prop_ranges` that also derives the ranges of a `NK_PROP_DERIVED`
@@ -440,7 +442,7 @@ nk_error_t nk_encoding_prop_ranges_cached(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_char_prop_t char_prop,
-  nk_prop_cache_t* cache,
+  nk_encoding_cache_t* cache,
   nk_ranges_t* out_ranges
 );
 
@@ -539,7 +541,7 @@ nk_error_t nk_encoding_string_prop_strings_cached(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_string_prop_t string_prop,
-  nk_prop_cache_t* cache,
+  nk_encoding_cache_t* cache,
   nk_strings_t* out_strings
 );
 
@@ -676,7 +678,8 @@ typedef enum {
  *   `nk_encoding_fold_classes` return 0 (a valid call of `nk_encoding_fold`
  *   returns at least 1; for the others, check the value with
  *   `nk_case_fold_valid` to tell no items from an invalid value).
- * - `nk_parser_init` returns `NK_ERR_INVALID_CASE_FOLD`.
+ * - `nk_parser_init`, `nk_encoding_fold_classes_cached` and
+ *   `nk_encoding_folded_from_others_cached` return `NK_ERR_INVALID_CASE_FOLD`.
  */
 typedef struct {
   nk_case_fold_kind_t kind;
@@ -793,6 +796,45 @@ size_t nk_encoding_fold_classes(
   nk_case_fold_t case_fold,
   uint32_t* out_elements,
   size_t cap
+);
+
+/**
+ * `nk_encoding_fold_classes` built into `cache` (once per charset and case
+ * folding): writes the classes to `out_classes` (not NULL, also for no class)
+ * and the number of their elements to `out_len`, without copying them. The
+ * classes are valid until the cache is freed.
+ *
+ * Returns `NK_ERR_INVALID_CASE_FOLD` for an invalid `case_fold`, and
+ * `NK_ERR_MEMORY_ALLOCATION_FAILED` if the allocation fails.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_encoding_fold_classes_cached(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_case_fold_t case_fold,
+  nk_encoding_cache_t* cache,
+  const uint32_t** out_classes,
+  size_t* out_len
+);
+
+/**
+ * Writes to `out_folded` whether `code` is in the folded sequence of a class
+ * of `nk_encoding_fold_classes_cached`: whether some code whose case folding
+ * is not itself folds to a sequence containing `code`. Builds the classes
+ * into `cache` as `nk_encoding_fold_classes_cached` does, and answers by a
+ * binary search.
+ *
+ * Returns `NK_ERR_INVALID_CASE_FOLD` for an invalid `case_fold`, and
+ * `NK_ERR_MEMORY_ALLOCATION_FAILED` if the allocation fails.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_encoding_folded_from_others_cached(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_case_fold_t case_fold,
+  nk_encoding_cache_t* cache,
+  uint32_t code,
+  bool* out_folded
 );
 
 // ============================================================================

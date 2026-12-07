@@ -691,7 +691,7 @@ module Naraku
     def prop_ranges(prop, mode: :compat)
       char_prop = char_prop(prop)
       mode = charset_mode(mode)
-      with_prop_cache do |cache|
+      with_encoding_cache do |cache|
         C.encoding_prop_ranges_cached(@c_encoding, mode, char_prop, cache)
       end
     end
@@ -725,7 +725,7 @@ module Naraku
     # does not have.
     def string_prop_strings(string_prop, mode: :compat)
       mode = charset_mode(mode)
-      with_prop_cache do |cache|
+      with_encoding_cache do |cache|
         C.encoding_string_prop_strings_cached(@c_encoding, mode, string_prop, cache)
       end
     end
@@ -992,14 +992,14 @@ module Naraku
       NORMALIZATION_FORMS.fetch(form) { raise ArgumentError, "invalid normalization form: #{form.inspect}" }
     end
 
-    # Calls the block with a cache of the properties for the call
-    # (`nk_prop_cache_new`), and frees it (`nk_prop_cache_free`).
-    def with_prop_cache
-      cache = C.prop_cache_new || raise(Error.from_code(C::ERR_MEMORY_ALLOCATION_FAILED))
+    # Calls the block with an encoding cache for the call
+    # (`nk_encoding_cache_new`), and frees it (`nk_encoding_cache_free`).
+    def with_encoding_cache
+      cache = C.encoding_cache_new || raise(Error.from_code(C::ERR_MEMORY_ALLOCATION_FAILED))
       begin
         yield cache
       ensure
-        C.prop_cache_free(cache)
+        C.encoding_cache_free(cache)
       end
     end
   end

@@ -94,7 +94,7 @@ nk_error_t nk_encoding_string_prop_strings_cached(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_string_prop_t string_prop,
-  nk_prop_cache_t* cache,
+  nk_encoding_cache_t* cache,
   nk_strings_t* out_strings
 ) {
   const ink_charset_t* cs = NULL;
@@ -103,7 +103,7 @@ nk_error_t nk_encoding_string_prop_strings_cached(
     return nk_encoding_string_prop_strings(enc, m, string_prop, out_strings);
   }
   ink_string_props_t props;
-  nk_error_t err = ink_prop_cache_string_props(cache, cs, enc->scheme, &props);
+  nk_error_t err = ink_encoding_cache_string_props(cache, cs, enc->scheme, &props);
   if (err != NK_SUCCESS) {
     return err;
   }
