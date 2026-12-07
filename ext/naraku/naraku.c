@@ -113,6 +113,31 @@ VALUE naraku_c_codes_new(const uint32_t* codes, size_t len) {
 
 RUBY_FUNC_EXPORTED void Init_naraku(void) {
   VALUE mNaraku = rb_define_module("Naraku");
+  // `Naraku::C.NAME` calls `nk_NAME` of the public headers, and
+  // `Naraku::C::NAME` is the macro or the enumerator `NK_NAME`;
+  // `Naraku::Internal` is the same for `ink_NAME` and `INK_NAME`.
+  //
+  // - The arguments are the parameters in their order, but the outputs
+  //   (`out_*`). A `size_t cap` after an output is its capacity.
+  // - A returned `nk_error_t` other than `NK_SUCCESS` raises
+  //   `Naraku::C::Error`.
+  // - The result is the returned value (unless `void` or `nk_error_t`) and
+  //   then the outputs: one as it is, more in an Array, `nil` for none.
+  // - An output with a capacity has min(total, cap) elements, where total is
+  //   the returned `size_t`, or the `written` of the returned struct. An output
+  //   without one (`nk_encoding_fold`, `nk_encoding_unfold`) has the returned
+  //   `size_t` elements.
+  // - An integer, an enumerator, a set of bits: Integer. `bool`: true or false.
+  // - A struct, also one that a `const T*` without a length points to: a Hash
+  //   of all its fields.
+  // - Bytes (a `const uint8_t*` and a length, or two pointers) and `nk_pbuf_t`:
+  //   a String. Another pointer and a length: an Array.
+  // - `nk_ranges_t`: an Array of inclusive Ranges. `nk_strings_t`: an Array of
+  //   Arrays.
+  // - A pointer to `nk_NAME_t` that lives over the calls: an object of the
+  //   class `NAME` in CamelCase (`Naraku::C::Encoding`), `nil` for NULL.
+  //   `NAME_t(object)` reads its fields as a Hash.
+  // - There are no Symbols, keywords or default values.
   rb_define_module_under(mNaraku, "C");
 
   // A file is of a header of the C API, and defines the functions and the
