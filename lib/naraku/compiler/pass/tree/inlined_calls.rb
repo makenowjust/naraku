@@ -64,25 +64,28 @@ module Naraku
         nodes = @tree.nodes
         recursive = Array.new(nodes.size, false)
         searched = Array.new(@tree.groups.size, false)
+        # The nodes reached from a group, cleared after each.
+        reached = Array.new(nodes.size, false)
         nodes.each do |node|
           next if node.type != C::NODE_TYPE_CALL || searched[node.capture_num]
 
           searched[node.capture_num] = true
-          reached = reached_from(node.capture_num)
+          mark_reached(node.capture_num, reached)
           nodes.each_with_index do |other, i|
             recursive[i] = true if other.type == C::NODE_TYPE_CALL && other.capture_num == node.capture_num && reached[i]
+            reached[i] = false
           end
         end
         recursive
       end
 
-      # Whether the matching of the group `num` may reach each node: those of
-      # the group, and those of the groups that their calls call.
+      # Marks in `reached` (all false) the nodes that the matching of the
+      # group `num` may reach: those of the group, and those of the groups
+      # that their calls call.
       #
-      #: (u32 num) -> Array[bool]
-      def reached_from(num)
+      #: (u32 num, Array[bool] reached) -> void
+      def mark_reached(num, reached)
         nodes = @tree.nodes
-        reached = Array.new(nodes.size, false)
         pending = [num] #: Array[u32]
         until pending.empty?
           group = @tree.groups[pending.pop]
@@ -98,7 +101,6 @@ module Naraku
             i += 1
           end
         end
-        reached
       end
 
       # The number of the nodes of the subtree of the node at `index`, with

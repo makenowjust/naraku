@@ -5,11 +5,11 @@
 
 static nk_error_t
 ink_inlined_calls_recursive_calls(ink_compiler_t* compiler, ink_inlined_calls_t* self, ink_bool_array_t** out_result);
-static nk_error_t ink_inlined_calls_reached_from(
+static nk_error_t ink_inlined_calls_mark_reached(
   ink_compiler_t* compiler,
   ink_inlined_calls_t* self,
   uint32_t num,
-  ink_bool_array_t** out_result
+  ink_bool_array_t* reached
 );
 static nk_error_t ink_inlined_calls_expanded_size(
   ink_compiler_t* compiler,
@@ -120,14 +120,19 @@ ink_inlined_calls_recursive_calls(ink_compiler_t* compiler, ink_inlined_calls_t*
   if (err != NK_SUCCESS) {
     return err;
   }
+  // The nodes reached from a group, cleared after each.
+  ink_bool_array_t* reached;
+  err = ink_bool_array_new_filled(compiler, nodes->len, false, &reached);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
   for (size_t j = 0; j < nodes->len; j++) {
     ink_tree_node_t node = nodes->items[j];
     if (node.type != NK_NODE_TYPE_CALL || searched->items[node.capture_num]) {
       continue;
     }
     searched->items[node.capture_num] = true;
-    ink_bool_array_t* reached;
-    err = ink_inlined_calls_reached_from(compiler, self, node.capture_num, &reached);
+    err = ink_inlined_calls_mark_reached(compiler, self, node.capture_num, reached);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -136,6 +141,7 @@ ink_inlined_calls_recursive_calls(ink_compiler_t* compiler, ink_inlined_calls_t*
       if (other.type == NK_NODE_TYPE_CALL && other.capture_num == node.capture_num && reached->items[i]) {
         recursive->items[i] = true;
       }
+      reached->items[i] = false;
     }
   }
   *out_result = recursive;
@@ -143,22 +149,18 @@ ink_inlined_calls_recursive_calls(ink_compiler_t* compiler, ink_inlined_calls_t*
 }
 
 /**
- * Whether the matching of the group `num` may reach each node: those of
- * the group, and those of the groups that their calls call.
+ * Marks in `reached` (all false) the nodes that the matching of the
+ * group `num` may reach: those of the group, and those of the groups
+ * that their calls call.
  */
-static nk_error_t ink_inlined_calls_reached_from(
+static nk_error_t ink_inlined_calls_mark_reached(
   ink_compiler_t* compiler,
   ink_inlined_calls_t* self,
   uint32_t num,
-  ink_bool_array_t** out_result
+  ink_bool_array_t* reached
 ) {
   nk_error_t err;
   ink_tree_node_array_t* nodes = self->tree->nodes;
-  ink_bool_array_t* reached;
-  err = ink_bool_array_new_filled(compiler, nodes->len, false, &reached);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
   ink_u32_array_t* pending;
   err = ink_u32_array_new(compiler, &pending);
   if (err != NK_SUCCESS) {
@@ -191,7 +193,6 @@ static nk_error_t ink_inlined_calls_reached_from(
       i += 1;
     }
   }
-  *out_result = reached;
   return NK_SUCCESS;
 }
 
