@@ -1,17 +1,9 @@
 # frozen_string_literal: true
 
 module Kagura
-  # A pattern compiled for an encoding: the tree of the parser with its names
-  # resolved in the encoding (see `NameResolver`), and the sets of characters
-  # of the encoding (`CharSets`, and the set of each node that reads one, in
-  # `node_sets`: a `ClassSet` under `(*class_sets)` and for a property of
-  # strings, a `CharClass` otherwise).
-  #
-  # A pattern whose encoding is not fixed is compiled again for the encoding of
-  # each string it is matched to.
+  # A pattern compiled for an encoding: the tree with its names resolved, and
+  # the set of each node that reads one.
   CompiledPattern = Data.define(:enc, :tree, :sets, :node_sets) do
-    # Compiles the tree of the parser `parsed` for `enc`. An error of the
-    # pattern in the encoding is a `PatternError`.
     def self.compile(parsed, enc)
       tree = NameResolver.new(enc).resolve(parsed)
       sets = CharSets.new(enc)
@@ -20,8 +12,7 @@ module Kagura
       new(enc:, tree:, sets:, node_sets: node_sets.freeze)
     end
 
-    # The sets of the nodes, made before a matching: a complement of a set
-    # that may have strings is an error of the pattern.
+    # Made before a matching, for the errors of the sets.
     def self.build_node_sets(node, sets, node_sets)
       return if node.nil?
 
@@ -34,8 +25,6 @@ module Kagura
     end
     private_class_method :build_node_sets
 
-    # Whether the set of `node` (a node that reads a character of a set) is a
-    # `ClassSet`: under `(*class_sets)`, and for a property of strings.
     def self.class_set?(node)
       case node.type
       when :string_prop then true
@@ -45,9 +34,7 @@ module Kagura
     end
 
     # Whether the characters the pattern reads as they are written are all of
-    # ASCII: the literals, and the characters, the ranges and the strings of
-    # the classes. The sets given by names (the types of characters, the
-    # properties) are those of the charset of the encoding.
+    # ASCII. The sets given by names do not count.
     def ascii_only? = ascii_only_node?(tree)
 
     private

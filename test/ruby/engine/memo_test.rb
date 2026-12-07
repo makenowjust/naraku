@@ -2,22 +2,11 @@
 
 require_relative '../test_helper'
 
-# Checks the memo table of the matching: the matching with it from the
-# beginning of each search is the same as without it, the backtracks that
-# grow exponentially without it do not, where its locations are, and which
-# programs keep it (those memoized so that `linear_time?` is true).
 module EngineMemoTest
   include NarakuImplementations
 
   ENC = Naraku::Encoding::UTF_8
 
-  # Counted repetitions, whose locations out of the atomic groups and the
-  # lookarounds record the most iterations left with which the matching
-  # failed: from 0 and from a lower bound, without an upper bound, reluctant,
-  # whose iterations may be empty, with alternations, one in another, in
-  # atomic groups and lookarounds (whose locations keep a key for each
-  # number), and before a back reference (whose locations depend on
-  # groups).
   COUNTED = [
     '\A(?:a|ab){0,3}c',
     '\A(?:a|ab|b){2,4}c',
@@ -43,8 +32,6 @@ module EngineMemoTest
     '\A(?:(a)|b){0,3}\1',
   ].freeze
 
-  # Patterns whose memo locations are in atomic groups and lookarounds, read
-  # back references and conditions, and whose repetitions may be empty.
   PATTERNS = [
     '(?>(a|ab)(c|bcd))(d*)',
     '\A(?:(?>a|ab)b)*c',
@@ -95,9 +82,7 @@ module EngineMemoTest
     '\A(?:\g<x>|a)*c(?<x>a|ab){0}',
     '\A(?=(?:\g<x>)*b)(?<x>a|a){0}',
     '(?<x>a|b)(?:c|d)*\g<x>\k<x>',
-    # Merges whose blocks begin in atomic groups and lookarounds that they
-    # leave (the joins of alternations, the exits of counted repetitions),
-    # and merges before back references.
+    # Merges whose blocks begin in atomic groups and lookarounds, and before back references.
     '(?>a|ab)(?:c|bc)d', '\A(?:(?>a|ab)c|a)*d', '(?>(?:a|ab){0,3})(?:b|c)', '(?=a|ab)(?:a|ab)c',
     '(?=(?:a|ab){1,3})\w', '\A(?:(?=(a|ab))\w)*c', '(?<=a|ab)(?:b|c)', '\A(?:(?!a|ab)\w)*c', '(a|ab)(?:c|bc)\1',
     '\A(?:(a)|b)(?:c|d)*\1', '\A(?:a|ab){1,3}(?=b|c)', '\A(?:(?:a|ab)(?=c|bc))*\w*d',
@@ -108,8 +93,7 @@ module EngineMemoTest
              'aaaaaaaaaaaab', 'abcbcd', 'abcbcbcd', 'aaabaaac', 'ababababd', 'abba', 'aabaabc', 'acdce', 'bdbde',
              'aAbB', 'adcd', 'abac', 'bbaac', 'ababc', 'abababc', 'aabbc', 'cccd', 'abcabcabcd'].freeze
 
-  # The programs with the optimizations, and those without them, whose
-  # memo locations the optimizations may take away (`(?:a|a)` is `[a]`).
+  # The optimizations may take away memo locations.
   VARIANTS = { '' => true, '_unoptimized' => false }.freeze
 
   PATTERNS.each_with_index do |source, i|
@@ -125,9 +109,6 @@ module EngineMemoTest
     end
   end
 
-  # Patterns for the successive matches: those above, those whose matching
-  # depends on where it began (`\G`) or reads before the try, and those
-  # whose next search reaches the keys of the end of the match again.
   SUCCESSIVE = [
     *PATTERNS, 'a*c|a', '\Ga|b', '\G(?:a|a)*b|a', '(?<=a|ab)b', '(?<=(?:a|a)*)b|a', '(?<!(?:a|ab)*c)a',
     '(?:a|a)*b|\Ga', '(?:a|a)*', 'a*', '(?:a|b)*?b'
@@ -162,16 +143,9 @@ module EngineMemoTest
     '\A(?:(?:a|a){1,3}){0,100}b',
   ].freeze
 
-  # The checks of the empty iterations compare the groups that the iterations
-  # set with their values when the iterations at the position began, which
-  # may be those at a memo location: the first iteration of a repetition
-  # after it, or the next one of a repetition around it. In a lookaround, a
-  # group may have been set ahead of the position (behind it, in a
-  # lookbehind) by the matching before; an iteration of `(?:()|b){0,2}` from
-  # where the group is that empty range ends the repetition, and then the
-  # record of the lookaround had the groups of another value. Out of the
-  # lookarounds, the same shapes and those whose groups are empty at a
-  # location, or entered there.
+  # The checks of the empty iterations compare the groups with their values
+  # when the iterations began, which may be those at a memo location. In a
+  # lookaround, a group may have been set ahead of the position before.
   COMPARED_GROUPS = {
     '\A(?:(?=(?:()|b){0,2}(?<=b))c?){0,2}' => %w[b bb bc],
     '\A(?:(?:(?=(?:()|b){0,2}(?<=b))c?){0,2}d?){0,2}' => %w[b bd],
@@ -204,10 +178,8 @@ module EngineMemoTest
     assert_equal [[0, 0], [nil, [1, 1]]], search(regexp, 'b', :always)
   end
 
-  # The keys of a location depend on whether each group that the checks of
-  # the empty iterations after it may compare is empty at the position, if
-  # the group is set only out of the lookarounds, or on its value; not on the
-  # groups set in a negative lookaround, after which they are as before.
+  # Not on the groups set in a negative lookaround, after which they are as
+  # before.
   def test_dependencies_on_the_groups_compared
     group_empty = Naraku::Compiler::MemoLocations::GROUP_EMPTY
     group = Naraku::Compiler::MemoLocations::GROUP
@@ -222,14 +194,8 @@ module EngineMemoTest
     end
   end
 
-  # A condition without a level reads whether a group is set: the keys
-  # depend on a bit for each group it tests (if not on its value), as it was
-  # at the location, unless the matching from the location entered the group
-  # before the condition. A bit for each group of a name: in
-  # `(?<n>c(?(<n>)x|y))`, entered, the condition tests whether one of the
-  # other groups of the name is set, and in the second iteration on "cycx",
-  # the first one set the group 2 (not the group 1, which the matching tried
-  # first).
+  # The keys depend on a bit for each group a condition tests, unless the
+  # matching from the location entered the group before the condition.
   CONDITIONS = {
     '(a)?(?(1)b|c)' => %w[ab ac b c],
     '\A(?:(a)|a)*(?(1)b|c)' => %w[aab aac ab c],
@@ -258,10 +224,6 @@ module EngineMemoTest
     assert_equal [[0, 4], [nil, [2, 4], [0, 2], nil]], search(regexp, 'cycx', :always)
   end
 
-  # The keys depend on whether each group a condition tests is set, on its
-  # value if a back reference reads it, and on both a bit of whether it is
-  # set and one of whether it is empty if the checks of the empty iterations
-  # compare it.
   def test_dependencies_on_the_groups_tested
     kinds = Naraku::Compiler::MemoLocations
     group_kinds = [kinds::GROUP, kinds::GROUP_EMPTY, kinds::GROUP_SET]
@@ -277,9 +239,7 @@ module EngineMemoTest
     end
   end
 
-  # A bit of a group compared doubles the keys of each location that depends
-  # on it: those of a position count against the limit within which the
-  # compiler memoizes a program so that `linear_time?` is true.
+  # A bit of a group compared doubles the keys of each location that depends on it.
   def test_linear_time_by_the_bits_of_the_groups_compared
     { 6 => [449, true], 7 => [1025, false] }.each do |n, (keys, expected)|
       program = new_regexp("\\A(?:#{'(a?)' * n})*b".b, ENC).program
@@ -305,8 +265,6 @@ module EngineMemoTest
       '(?<n>a)|(?<n>b)(?(<n>)c|d)' => true, '(a)?(?(1)\1|c)' => false,
       '(?~abc)' => false, '(?:a{0,30}){0,30}' => true, '(?:a{0,45}){0,45}' => false, '(?:a|a){0,1000}' => true,
       '(?:a|ab){2,1000}c' => true,
-      # The groups that the checks of the empty iterations compare: by a bit
-      # out of the lookarounds, by their values in them.
       '(a*)*b' => true, '(?:(a)|b?)*c' => true, '(?:(?!(a))b?)*c' => true, '(?=(a))*' => false,
       '\A(?:(?=(?:()|b){0,2}(?<=b))c?){0,2}' => false
     }.each do |source, expected|
@@ -327,12 +285,9 @@ module EngineMemoTest
     assert_equal :no_match, search(regexp, 'a' * 200, :auto)
   end
 
-  # The number of the iterations of a repetition with a large upper bound is
-  # the iterations left, recorded as the most of them with which the
-  # matching failed: the keys of a position are few, and the program keeps
-  # the memo table. (With `:auto`, the matching without it may run until the
-  # timeout of the tests first: the countdown counts a key for each number
-  # of the iterations.)
+  # The iterations left are recorded as the most with which the matching
+  # failed, so the keys of a position are few. `:auto` may run until the
+  # timeout first.
   def test_iterations_left
     VARIANTS.each_value do |optimize|
       regexp = new_regexp('\A(?:a|a){0,100000}b'.b, ENC, optimize:)
@@ -341,9 +296,7 @@ module EngineMemoTest
     end
   end
 
-  # The largest upper bound that the host may allow (`max_interval_bound` of
-  # `UINT32_MAX`) is an upper bound in the program, not none, and the
-  # iterations left below it are recorded as the others.
+  # `UINT32_MAX` is an upper bound in the program, not none.
   def test_largest_upper_bound
     largest = 0xFFFF_FFFF
     repeats = { "a{#{largest}}" => [[largest, largest]], "a{0,#{largest}}" => [[0, largest]],
@@ -359,11 +312,8 @@ module EngineMemoTest
     end
   end
 
-  # The keys of a position of a dependency on the iterations left: one for each
-  # number under the lower bound, and the bits of the most iterations left.
   # `{2,1000}` takes 2 + 10 keys at the join of its iteration, 10 at its
-  # head and one at its exit (with the optimizations, the joins of the first
-  # two iterations take a key each, and the rest is `{0,998}`).
+  # head and one at its exit.
   def test_keys_of_the_iterations_left
     VARIANTS.each_value do |optimize|
       { 23 => true, 22 => false }.each do |max, expected|
@@ -374,8 +324,6 @@ module EngineMemoTest
     end
   end
 
-  # Counted repetitions one after another, whose locations took a key for each
-  # number of the iterations: 492 keys of a position, now 78.
   def test_linear_time_with_counted_repetitions
     source = "#{'(?:a|ab){0,40}(?:b|ba){0,40}' * 3}c"
     VARIANTS.each_value do |optimize|
@@ -385,16 +333,8 @@ module EngineMemoTest
     end
   end
 
-  # The countdown before the matching of `:auto` uses the memo table counts a
-  # dependency on the iterations left as a key for each number of the
-  # iterations below the upper bound, as a dependency on the number of the
-  # iterations is: the table takes fewer bits for them, but the matching
-  # without it may reach a key with each. `{0,1000}` has a location at its
-  # head and one at its exit, and one at the join of its iteration without
-  # the optimizations (which make `a|a` a set); with them, the joins of the
-  # first two iterations of `{2,1000}` are locations without dependencies,
-  # and the rest is `{0,998}`. Each `{0,40}` takes 40 keys at its head and
-  # at its join, and one at its exit.
+  # The countdown of `:auto` counts a key for each number of the iterations
+  # below the upper bound: the matching without the memo table may reach each.
   def test_keys_of_the_countdown
     {
       '\A(?:a|a){0,1000}b' => [1001, 2001], '\A(?:a|ab){2,1000}c' => [1999, 2001],
@@ -406,13 +346,9 @@ module EngineMemoTest
     end
   end
 
-  # The memo locations are where the ways of the matching meet, by the
-  # instructions there (with the optimizations, and without them): the joins
-  # of the alternations, but those from which the matching cannot fail; the
-  # heads of the loops, at their instructions, with the joins that only go to
-  # them; and the exits of the counted repetitions with an upper bound above
-  # the lower one, or whose iterations may be empty. Not the choices of the
-  # alternations, nor the heads of the repetitions with the same bounds.
+  # The memo locations are where the ways of the matching meet: the joins of
+  # the alternations from which the matching may fail, the heads of the loops,
+  # and the exits of the counted repetitions with a range of iterations.
   MERGES = {
     '\A(?:ab|cd)e' => [%i[memo], %i[memo]],
     '\A(?:ab|cd)' => [[], []],
@@ -439,10 +375,7 @@ module EngineMemoTest
     end
   end
 
-  # With the memo table, the matchings of the patterns whose backtracks grow
-  # exponentially without it visit the memo locations as many times as the
-  # length of the string, up to a factor: on twice the length, at most twice
-  # the visits beyond those of the half.
+  # On twice the length, at most twice the visits beyond those of the half.
   LINEAR_VISITS = [
     '\A(?:a|a)*b', '\A(?:a|aa)*b', '\A(?:a*)*b', '\A(?:(?:a|a)*)*b', '\A(?:a|a){0,1000}b', '\A(?:a|a){2,1000}b',
     '\A(?:(?>a|a)(?:a|a))*b', '\A(?=(?:a|a)*b)', '\A(?:a|a)*[ab]*c', '\A(?:aa|a)*[ab]*c', '\A(a*)*b',
@@ -464,10 +397,8 @@ module EngineMemoTest
     end
   end
 
-  # A program is memoized so that `linear_time?` is true with at most 512
-  # keys of a position (64 bytes of the memo table for each byte of the
-  # string) by default, and with more under a higher limit: each join of
-  # `(?:ab|cd)` takes a key, and `(?:a{0,45}){0,45}` takes 558.
+  # At most 512 keys of a position by default: 64 bytes of the memo table for
+  # each byte of the string.
   def test_linear_time_by_the_keys_of_a_position
     { 512 => true, 513 => false }.each do |n, expected|
       source = "\\A#{'(?:ab|cd)' * n}e"
@@ -481,10 +412,8 @@ module EngineMemoTest
     assert compile_tree(source, Naraku.parse(source, ENC), ENC, max_linear_memo_keys_per_char: 1 << 20).linear_time?
   end
 
-  # The locations in a subroutine (of a call that recurses) are not memoized,
-  # but those in its lookarounds: the matching from them ends at the end of
-  # the lookaround, before the subroutine returns. The block after the call
-  # is a location at the top level.
+  # The locations in a recursive subroutine are not memoized, but those in its
+  # lookarounds are: the matching from them ends before the subroutine returns.
   def test_memo_locations_in_subroutines
     {
       '\A\g<x>(?<x>a(?:b|bc)\g<x>?){0}' => 1, '\A\g<x>(?<x>a(?!b|bc)\g<x>?){0}' => 2,
@@ -499,16 +428,9 @@ module EngineMemoTest
     end
   end
 
-  # A call in a group may set the group, at a deeper depth, while the
-  # matching is in it at the depth of a location: the value of the group at
-  # the location is the one that the call gave it, and at the end of the
-  # group, the matching reads where the group was entered at that depth. In
-  # `\A(?:a|ab?)(b+\g<1>?c|d)\1` on "abbdcbdc", the matching reaches the
-  # "c" after the call at 4 with the group 1 that the call set, (3, 4), once
-  # with the group entered at 1, and fails ("bbdc" is not repeated), and once
-  # entered at 2, and matches. On the longer string, `:auto` uses the memo
-  # table after the backtracks of the first way. The same in a lookaround at
-  # the top level, and in one in a subroutine.
+  # A call in a group may set the group deeper while the matching is in it at
+  # the depth of a location; at the end of the group, the matching reads where
+  # the group was entered at that depth.
   RECURSIVE_GROUPS = [
     '\A(?:a|ab?)(b+\g<1>?c|d)\1',
     '\A(?:a|ab?)(b+(\g<1>)?c|d)\1',
@@ -534,11 +456,8 @@ module EngineMemoTest
     assert_equal [[0, 32], [nil, [2, 17]]], search(regexp, "abb#{long}cb#{long}c", :auto)
   end
 
-  # The keys of the locations in a group that a call in it may set depend on
-  # where the group was entered, if they depend on its value: in a lookahead
-  # too, but not in a group that no call sets, nor without a back reference
-  # (a record of a lookahead has where the group ends, and the matching that
-  # reaches the key again takes where it was entered from its registers).
+  # A record of a lookahead has where the group ends; the matching that reaches
+  # the key again takes where it was entered from its registers.
   def test_dependencies_on_where_the_groups_were_entered
     entered = Naraku::Compiler::MemoLocations::GROUP_ENTERED
     {
@@ -554,10 +473,7 @@ module EngineMemoTest
     end
   end
 
-  # The locations in a positive lookaround whose contents make a call that
-  # recurses are memoized, and their records have the groups set, as in one
-  # whose call is expanded: read forward or backward, at the top level or in
-  # a subroutine. Not in a negative one, whose records have no groups.
+  # Not in a negative lookaround, whose records have no groups.
   def test_memo_locations_in_lookarounds_with_calls
     {
       '(?=(?:a|ab)\g<x>)c(?<x>d|e\g<x>){0}' => [2, 2], '(?<=\g<x>(?:a|ab))c(?<x>d|\g<x>e){0}' => [2, 2],
@@ -571,22 +487,9 @@ module EngineMemoTest
     end
   end
 
-  # In a positive lookaround whose contents make calls, a group entered at
-  # the depth of a location before it, which a call sets deeper, and which
-  # then ends at that depth, begins where it was entered at the location: the
-  # record of the location has its end, as for a group that no call sets. In
-  # `\A(?:|a)(?=(?<n>a?(?:b\g<n>)?c))[ab]c` on "abcc", the lookahead from 0
-  # reaches the join after `a?` at 1 with the group entered at 0, which the
-  # call sets to (2, 3) and the lookahead to (0, 4); then the lookahead from
-  # 1 reaches the join at 1 with the group entered at 1, and sets it to
-  # (1, 4). The same backward. In a lookahead in the lookahead, whose record
-  # has the range that its call gave the group: the range replayed is not
-  # entered at the depth of the location, and the lookahead from 2 on
-  # "aabc" sets the group to (2, 3), not (1, 3) as from 1, where the record
-  # of the join after the first `a?` at 2 was made. With the back references
-  # of the groups that the calls set in them (the shapes of
-  # `RECURSIVE_GROUPS`), in a repetition, and one in another. On the longer
-  # strings, a lookahead before them makes `:auto` use the memo table first.
+  # In a positive lookaround that makes calls, a group entered at the depth of
+  # a location and set deeper by a call begins where it was entered at the
+  # location: the record of the location has only its end.
   CALLING_LOOKAROUNDS = {
     '\A(?:|a)(?=(?<n>a?(?:b\g<n>)?c))[ab]c' => %w[abcc abacc abcbcc],
     '\A\w{3}(?:a|)(?<=(?<n>c(?:\g<n>b)?a?))a' => %w[ccba ccbaa cbcba],
@@ -629,15 +532,9 @@ module EngineMemoTest
     end
   end
 
-  # The shapes of `RECURSIVE_GROUPS` and `CALLING_LOOKAROUNDS`, and others
-  # (in repetitions whose iterations may be empty, atomic groups, absence
-  # operators, lookbehinds, before conditions), in a recursive group `w`,
-  # with their named groups made larger than
-  # `Builder::MAX_NESTED_GROUP_NODES` nodes (by empty groups at their
-  # beginnings), so that the subroutine of `w` calls their subroutines (see
-  # `Builder#build_call`); each with its letters and the longest of the
-  # strings of them that it is matched on. The matching with the memo table
-  # is the same as without it, with the optimizations and without.
+  # The named groups are padded beyond `Builder::MAX_NESTED_GROUP_NODES`, so
+  # that the subroutine of `w` calls their subroutines. Each with its letters
+  # and the longest length of the strings of them.
   NESTED_CALLED_GROUPS = [
     ['\A(?<w>z\g<w>|(?:a|ab?)(?<n>b+\g<n>?c|d)\k<n>)', 'abcdz', 4],
     ['\A(?<w>z\g<w>|(?:a|ab?)(?=(?<n>b+\g<n>?c|d)\k<n>))', 'abcdz', 4],
@@ -683,12 +580,8 @@ module EngineMemoTest
     end
   end
 
-  # The shortest match of an absence operator has no memo locations (in X,
-  # also at the alternations or in another absence operator there, and in the
-  # loop that reads X from each position in turn): the head of the loop of its
-  # ranges is one, whose keys depend on the nearest end (as on the value of a
-  # group), and the other locations are those of the pattern with something
-  # else in the place of the operator. `linear_time?` is false.
+  # An absence operator has one memo location, at the head of the loop of its
+  # ranges, whose keys depend on the nearest end; none in X.
   ABSENCE_LOCATIONS = {
     '(?:a|b)*(?~ab)c' => '(?:a|b)*c', '(?:a|b)*(?<=(?~ab))c' => '(?:a|b)*(?<=b)c',
     '(?:a|b)*(?~(?:a|ab)(?:c|bc))d' => '(?:a|b)*d', '(?~a(?~b|bc)c)d' => 'd', '(?=(?~(?:a|ab)c))' => 'a'
@@ -705,13 +598,6 @@ module EngineMemoTest
     end
   end
 
-  # Patterns with absence operators: with captures and back references after
-  # them, in one another, in lookarounds and atomic groups, in repetitions,
-  # whose X matches the empty string, and whose X a DFA reads (with
-  # assertions of the positions around it, and on the invalid characters) or
-  # does not (X has a back reference, a lookaround, a condition, a call or
-  # `\G`, or another absence operator; it may still depend on nothing but
-  # the position), and in lookarounds that make calls.
   ABSENCES = [
     '(?~ab)', '(?~abc)x', '\A(?~ab)\z', 'a(?~b)c', '(?~)', '(?~)x', '(?~a*)b', '(?~a?)', '(?~a|)c', '(?~a.*b)',
     '\A.*(?~a.*b)c', '\A(?:(?~ab)c)*d', '(?:(?~ab)|x)*c', '(?~ab|ba)*c', '(?~ab)+c', '\A(?~a)*b', '(?~[ab]{2})',
@@ -746,15 +632,8 @@ module EngineMemoTest
     end
   end
 
-  # With the memo table, the DFAs of X find the nearest ends of the shortest
-  # matches, from the beginning of the search to the end of the string (read
-  # forward), or from the end of the string back (read backward, in a
-  # lookbehind), and the keys of the heads of the loops of the ranges depend
-  # on them: the matchings visit the memo locations, and the DFAs read the
-  # string, as many times as the length of the string, up to a factor (as
-  # `LINEAR_VISITS`), with a match of X at the end of the string (at its
-  # beginning, read backward) and without one. Where X is not read by a DFA,
-  # the visits are as many.
+  # The DFAs of X find the nearest ends of the shortest matches: the visits
+  # and the reads grow linearly. Each with whether a DFA reads X.
   LINEAR_ABSENCES = {
     '\A.*(?~a.*b)c' => [true, ->(n) { 'a' * n }, ->(n) { "#{'a' * n}b" }],
     '(?<=c(?~b.*a).*\z)' => [true, ->(n) { 'a' * n }, ->(n) { "b#{'a' * n}" }],
@@ -781,13 +660,8 @@ module EngineMemoTest
     end
   end
 
-  # Without the memo table, the shortest match of an absence operator reads
-  # X every way from each position: a runaway X runs until its timeout (a
-  # short one, at the second check point by the fake clock of the tests),
-  # read forward (in a lookahead) or backward. With it, the DFAs of X find
-  # the nearest ends, and the matching ends. The patterns are in a
-  # lookbehind, where Onigmo does not allow them: out of one, it does not
-  # stop on them.
+  # The patterns are in a lookbehind, where Onigmo does not allow them: out of
+  # one, it does not stop on them.
   def test_timeout_in_absence
     { '(?<=(?=\A(?~(?:a|aa)*b)))' => [0, 0], '(?<=\A(?~b(?:a|aa)*))\z' => [60, 60] }.each do |source, range|
       regexp = new_regexp(source.b, ENC)
@@ -798,10 +672,7 @@ module EngineMemoTest
     end
   end
 
-  # The memo locations of the same dependencies share them: the dependency
-  # array has each list once. The locations of the `b?` in the atomic groups
-  # one in another depend on the groups alone (without the optimizations,
-  # those in each `?` also on its count): most have the list of one before.
+  # The dependency array has each list once.
   def test_shared_dependencies
     [100, 200].each do |n|
       source = "#{'(?>a?' * 20}#{'b?' * n}#{')' * 20}"
@@ -816,28 +687,21 @@ module EngineMemoTest
 
   private
 
-  # The memo locations of the program of `source` (see
-  # `Naraku::Compiler#memo_args`).
   def memo_locations(source, optimize) = lower(source, optimize)[-3][0]
 
-  # The dependencies of the memo locations of the program of `source`, each
-  # `[kind, index, radix]`, of each location in turn.
+  # Each `[kind, index, radix]`.
   def memo_deps(source, optimize)
     locations, deps = memo_locations_and_deps(source, optimize)
     locations.each_slice(4).flat_map { |start, count| deps[start, count] }
   end
 
-  # The memo locations of the program of `source`, each `[start, count,
-  # look_end, captures]` (in a row), and the dependencies that they share
-  # (`start` and `count` of each), each `[kind, index, radix]`.
+  # Each location `[start, count, look_end, captures]` in a row, and each
+  # dependency `[kind, index, radix]`.
   def memo_locations_and_deps(source, optimize)
     locations, deps = lower(source, optimize)[-3]
     [locations, deps.each_slice(3).to_a]
   end
 
-  # The names of the instructions of the memo locations of the program of
-  # `source` (those whose operand `memo` is one), in the order of the
-  # locations.
   def location_insns(source, optimize)
     located = lower(source, optimize)[0].each_slice(4).filter_map do |op, *operands|
       name, kinds = Naraku::Program::INSNS[op]
@@ -847,21 +711,18 @@ module EngineMemoTest
     located.sort.map { it[1] }
   end
 
-  # The arguments of `Naraku::Program.new` (but the encoding) for `source`.
+  # The arguments of `Naraku::Program.new` for `source`.
   def lower(source, optimize)
     lower_tree(source.b, Naraku.parse(source.b, ENC), ENC, optimize:)
   end
 
-  # The ranges and the captures of the successive matches of `string`, by
-  # the virtual machine (the NFA and the DFA have no memo table).
+  # By the virtual machine: the NFA and the DFA have no memo table.
   def matches(regexp, string, memo_mode)
     regexp.engine = :backtrack
     regexp.memo_mode = memo_mode
     regexp.matches(string, ENC).map { [it.range, it.captures] }
   end
 
-  # The match of `string` (its range and its captures), or `:no_match`, by
-  # the virtual machine.
   def search(regexp, string, memo_mode)
     regexp.engine = :backtrack
     regexp.memo_mode = memo_mode
@@ -872,15 +733,11 @@ end
 
 NarakuImplementations.test_classes(EngineMemoTest)
 
-# The memo locations of the IR in Ruby (`MemoLocations`), which the tests of
-# Kikyo compare with the C.
+# The memo locations of the IR in Ruby, which the tests of Kikyo compare with the C.
 class EngineMemoLocationsTest < Minitest::Test
   ENC = Naraku::Encoding::UTF_8
 
-  # The bits of the groups (compared, or tested by the conditions) are not
-  # among the groups whose values the keys of a location depend on, at most
-  # `MAX_GROUPS_OF_LOCATION`: a location with more bits than that is memoized,
-  # within the most keys of a location.
+  # The bits of the groups do not count against `MAX_GROUPS_OF_LOCATION`.
   def test_bits_of_more_groups_than_by_their_values
     kinds = Naraku::Compiler::MemoLocations
     n = kinds::MAX_GROUPS_OF_LOCATION + 1
@@ -894,9 +751,6 @@ class EngineMemoLocationsTest < Minitest::Test
     end
   end
 
-  # Each bit of a group (tested by a condition) makes the keys of a location
-  # twice as many: a location may have `MAX_GROUP_BITS_OF_LOCATION` of them
-  # within the most keys, but not one more.
   def test_most_bits_of_the_groups_of_a_location
     kinds = Naraku::Compiler::MemoLocations
     max_bits = kinds::MAX_GROUP_BITS_OF_LOCATION

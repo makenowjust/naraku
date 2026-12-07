@@ -2,11 +2,8 @@
 
 require_relative 'test_helper'
 
-# `Naraku::C`, the functions of the C API as they are: what they return (the
-# API in Ruby, `Naraku::Encoding` and the others, is tested through them), and
-# the arguments that they do not take. They check what the functions in C
-# require of their arguments, so that no argument breaks the memory: an
-# exception, not a crash.
+# `Naraku::C`, the functions of the C API as they are: no argument breaks the
+# memory (an exception, not a crash).
 class CTest < Minitest::Test
   C = Naraku::C
   UTF_8 = C::Encoding::UTF_8
@@ -26,15 +23,12 @@ class CTest < Minitest::Test
   }.freeze
   NO_CALLBACKS = { data: nil, warning: nil, named_capture: nil, error: nil }.freeze
 
-  # The functions that take a scheme first, each with the other arguments of a call.
   SCHEME_CALLS = {
     scheme_info: [], scheme_can_be_non_first_byte: [0x80], scheme_next: ['a'], scheme_scan: ['a'],
     scheme_count: ['a'], scheme_offset_of: ['a', 0], scheme_invalid_span: ['a'], scheme_char_head: ['a', 0],
     scheme_encode: [0x61, 6]
   }.freeze
 
-  # The functions that take an encoding and a charset mode first, each with
-  # the other arguments of a call.
   MODE_CALLS = {
     encoding_prop_kind: [0], encoding_has: [0x61, 0], encoding_starts_constant: [0x41, C::UNICODE_VERSION],
     encoding_string_prop_kind: [0], encoding_char_name_lookup: ['DIGIT ZERO'], encoding_fold: [CASE_FOLD, 0x41],
@@ -53,8 +47,6 @@ class CTest < Minitest::Test
     parser
   end
 
-  # The error that a function raises for the error code `code` that its
-  # function in C returns.
   def assert_c_error(code, message = nil, &)
     error = assert_raises(C::Error, message, &)
     assert_equal code, error.code, message
@@ -137,9 +129,8 @@ class CTest < Minitest::Test
     assert_raises(TypeError) { C.scheme_encode(C::SCHEME_UTF_8, 0x3042, '6') }
   end
 
-  # A number whose conversion runs a method, which changes the bytes of the
-  # call (so that their memory is freed): the function reads the bytes as
-  # they are after the conversions.
+  # A number whose conversion changes the bytes of the call, freeing their
+  # memory.
   def changing(bytes, value)
     Object.new.tap do |number|
       number.define_singleton_method(:to_int) do
@@ -182,11 +173,8 @@ class CTest < Minitest::Test
     cache = C::HeadCache.allocate
     C.head_cache_init(cache, 100)
     assert_equal 3998, C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, text, 3999, cache)
-    # The bytes are other bytes after the conversion.
     bytes = text.dup
     assert_raises(ArgumentError) { C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, bytes, changing(bytes, 3999), cache) }
-    # The cache is a new one after the conversion (without a storage), and
-    # is of the bytes of the call.
     reset = Object.new
     reset.define_singleton_method(:to_int) do
       C.head_cache_init(cache, 0)
@@ -207,7 +195,7 @@ class CTest < Minitest::Test
     assert_nil C.head_cache_init(cache, 1)
     assert_equal 2, C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, text, 3, cache)
     assert_equal({ bits_cap: 1, filled_to: 4 }, C.head_cache_t(cache))
-    # The cache is of its scheme and its bytes (also when they are changed).
+    # The cache is of its scheme and its bytes.
     assert_raises(ArgumentError) { C.scheme_char_head_cached(C::SCHEME_EUC_JP, text, 3, cache) }
     assert_raises(ArgumentError) { C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, 'a', 1, cache) }
     assert_raises(ArgumentError) { C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, "\x82\xA0\x82\xA0".b, 3, cache) }
@@ -220,7 +208,6 @@ class CTest < Minitest::Test
     assert_raises(ArgumentError) { C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, changed, 0, other) }
     assert_equal 2, C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, text, 3, other)
     assert_raises(ArgumentError) { C.scheme_char_head_cached(C::SCHEME_SHIFT_JIS, text, 5, cache) }
-    # A cache that is initialized again is a new one.
     C.head_cache_init(cache, 0)
     assert_equal({ bits_cap: 0, filled_to: 0 }, C.head_cache_t(cache))
     assert_equal 0, C.scheme_char_head_cached(C::SCHEME_EUC_JP, 'a', 0, cache)
@@ -395,7 +382,6 @@ class CTest < Minitest::Test
     assert_raises(TypeError) { C.encoding_fold_classes(ascii, C::CHARSET_COMPAT, CASE_FOLD, nil) }
   end
 
-  # The codes of the folded sequences of the classes of case folding.
   def folded_codes(classes)
     codes = []
     until classes.empty?
@@ -407,7 +393,6 @@ class CTest < Minitest::Test
   end
 
   def test_fold_classes_cached
-    # One cache for several encodings, modes and case foldings.
     cache = C.encoding_cache_new
     case_folds = [CASE_FOLD, { kind: C::CASE_FOLD_SIMPLE, locale: C::CASE_FOLD_LOCALE_TURKIC },
                   { kind: C::CASE_FOLD_FULL, locale: C::CASE_FOLD_LOCALE_ASCII }]
@@ -427,7 +412,7 @@ class CTest < Minitest::Test
     end
     classes = C.encoding_fold_classes_cached(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, cache)
     assert_equal [1, 0x61, 1, 0x41], classes.first(4)
-    # The elements that the C has: a frozen Array, as they cannot be written.
+    # Frozen, as the elements of the C cannot be written.
     assert_predicate classes, :frozen?
     assert_raises(FrozenError) { classes << 0 }
     assert C.encoding_folded_from_others_cached(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, cache, 0x61)
@@ -508,7 +493,6 @@ class CTest < Minitest::Test
     assert_raises(TypeError) { C.encoding_normalize(UTF_8, C::CHARSET_COMPAT, :nfd, e_acute, 8) }
   end
 
-  # The errors are in the result, with what was read before them.
   def test_normalize_errors
     result, dst = C.encoding_normalize(UTF_8, C::CHARSET_COMPAT, C::NORMALIZATION_NFC, "a\xFFb".b, 8)
     assert_equal({ read: 1, written: 1, error: C::ERR_INVALID_BYTE_SEQUENCE, no_room: false, modified: false }, result)
@@ -518,7 +502,6 @@ class CTest < Minitest::Test
     assert_equal ''.b, dst
   end
 
-  # An invalid character is an error of the result, with what was read before it.
   def test_case_map_errors
     result, state, dst = C.encoding_case_map(UTF_8, C::CHARSET_COMPAT, C::CASE_MAP_UPCASE, C::CASE_MAP_LOCALE_NONE,
                                              C::CASE_MAP_STATE_INIT, "a\xFFb".b, 8)
@@ -536,7 +519,6 @@ class CTest < Minitest::Test
     assert_equal 3, C.encoding_grapheme_next(UTF_8, C::CHARSET_COMPAT, { value: 0xFFFF_FFFF }, text).first
     assert_raises(ArgumentError) { C.encoding_grapheme_next(UTF_8, C::CHARSET_COMPAT, {}, text) }
     assert_raises(TypeError) { C.encoding_grapheme_next(UTF_8, C::CHARSET_COMPAT, 0, text) }
-    # A cache is `nil` or a `Naraku::C::GraphemeCache`.
     [0, {}, C::HeadCache.allocate].each do |cache|
       assert_raises(TypeError) { C.encoding_grapheme_is_boundary(UTF_8, C::CHARSET_COMPAT, text, 0, cache) }
       assert_raises(TypeError) { C.encoding_grapheme_next_boundary(UTF_8, C::CHARSET_COMPAT, text, 0, cache) }
@@ -549,8 +531,6 @@ class CTest < Minitest::Test
   GRAPHEME_TEXT = "e\u0301\u{1F1EF}\u{1F1F5}a\r\n".b * 20
   SIZE_MAX = [-1].pack('j').unpack1('J')
 
-  # The answers of the functions of the boundaries about every position of
-  # `GRAPHEME_TEXT` in UTF-8 with `cache`, in the order of `order`.
   def grapheme_answers(cache, order: :forward, mode: C::CHARSET_COMPAT)
     positions = (0..GRAPHEME_TEXT.bytesize).to_a
     positions.reverse! if order == :backward
@@ -590,7 +570,7 @@ class CTest < Minitest::Test
     assert_equal({ bits_cap: 1, origin: SIZE_MAX, scanned_to: 0, state: { value: 0 } }, C.grapheme_cache_t(cache))
     refute C.encoding_grapheme_is_boundary(UTF_8, C::CHARSET_COMPAT, text, 1, cache)
     assert_equal 0, C.grapheme_cache_t(cache)[:origin]
-    # The cache is of its encoding, its mode and its bytes (also when they are changed).
+    # The cache is of its encoding, its mode and its bytes.
     assert_raises(ArgumentError) { C.encoding_grapheme_is_boundary(C::Encoding::WTF_8, C::CHARSET_COMPAT, text, 1, cache) }
     assert_raises(ArgumentError) { C.encoding_grapheme_next_boundary(UTF_8, C::CHARSET_CONSISTENT, text, 1, cache) }
     assert_raises(ArgumentError) { C.encoding_grapheme_prev_boundary(UTF_8, C::CHARSET_COMPAT, 'e', 1, cache) }
@@ -602,7 +582,6 @@ class CTest < Minitest::Test
     changed.replace("e\u0301\u0301a".b)
     assert_raises(ArgumentError) { C.encoding_grapheme_next_boundary(UTF_8, C::CHARSET_COMPAT, changed, 0, other) }
     assert_equal 3, C.encoding_grapheme_prev_boundary(UTF_8, C::CHARSET_COMPAT, text, 4, other)
-    # A cache that is initialized again is a new one.
     C.grapheme_cache_init(cache, 0)
     assert_equal({ bits_cap: 0, origin: SIZE_MAX, scanned_to: 0, state: { value: 0 } }, C.grapheme_cache_t(cache))
     assert C.encoding_grapheme_is_boundary(C::Encoding::US_ASCII, C::CHARSET_CONSISTENT, 'ab', 1, cache)
@@ -617,15 +596,11 @@ class CTest < Minitest::Test
     assert_equal grapheme_answers(nil), grapheme_answers(cache)
   end
 
-  # The cache is of its bytes also when a conversion changes them or the cache.
   def test_number_that_changes_the_grapheme_cache
     cache = grapheme_cache(1)
     assert_equal 3, C.encoding_grapheme_next_boundary(UTF_8, C::CHARSET_COMPAT, GRAPHEME_TEXT, 0, cache)
-    # The bytes are other bytes after the conversion.
     bytes = GRAPHEME_TEXT.dup
     assert_raises(ArgumentError) { C.encoding_grapheme_next_boundary(UTF_8, C::CHARSET_COMPAT, bytes, changing(bytes, 0), cache) }
-    # The cache is a new one after the conversion (without a storage), and is
-    # of the bytes of the call.
     reset = Object.new
     reset.define_singleton_method(:to_int) do
       C.grapheme_cache_init(cache, 0)
@@ -672,14 +647,12 @@ class CTest < Minitest::Test
     end
   end
 
-  # The error that a function raises for an error code of its function in C:
-  # a `Naraku::C::Error` with the code and its message.
   def test_error_class
     assert_equal StandardError, C::Error.superclass
     error = assert_raises(C::Error) { C.prop_lookup('Foo') }
     assert_equal C::ERR_INVALID_CHAR_PROP_NAME, error.code
     assert_equal 'invalid character property name', error.message
-    # An error made without a code (e.g., by Ruby code).
+    # An error made without a code.
     assert_nil C::Error.new('an error').code
   end
 
@@ -777,7 +750,6 @@ class CTest < Minitest::Test
     assert_nil C.parser_init('a', UTF_8, OPTIONS.merge(ignore_case: 1, class_sets: nil), C::Parser.allocate)
   end
 
-  # The tree and the fields are made while the objects are collected.
   def test_parser_under_gc_stress
     parser = new_parser('(?<a>[a-z\d])\k<a>|(?(<a>)b|c)')
     node = C.parser_parse(parser)
@@ -792,7 +764,6 @@ class CTest < Minitest::Test
     GC.stress = false
   end
 
-  # The node keeps its parser.
   def test_node_keeps_its_parser
     nodes = Array.new(20) do
       parser = new_parser('(a)\1')

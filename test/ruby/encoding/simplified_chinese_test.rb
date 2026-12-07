@@ -3,15 +3,9 @@
 require_relative '../test_helper'
 require_relative '../../../tools/lib/compat_rules'
 
-# Tests of the data of the Simplified Chinese encodings (GB2312, GB12345, GBK,
-# GB18030) made by their specification
-# (`tools/lib/compat/simplified_chinese.rb`). The expected values of the
-# charsets are in test/cases/simplified_chinese.txt (`rake test:c`).
 class SimplifiedChineseTest < Minitest::Test
-  # GBK (CP936.TXT, as Ruby's GBK converter) is a separate charset from
-  # GB18030: every code mapped by GBK has the same character in GB18030, which
-  # maps 2,149 more two-byte codes (the user-defined areas and the characters
-  # GB18030 added).
+  # GB18030 maps 2,149 more two-byte codes: the user-defined areas and the
+  # characters it added.
   def test_gbk_is_a_subset_of_gb18030
     gbk = CompatRules.charset('gbk')
     gb18030 = CompatRules.charset('gb18030')
@@ -24,8 +18,7 @@ class SimplifiedChineseTest < Minitest::Test
     assert_equal 2149, two_byte - gbk.unicode.keys.count { it > 0xFF }
   end
 
-  # The charset component of GB 18030-2005: the 18 codes are in
-  # the private use area, the rest is the same as 2022.
+  # In GB 18030-2005, the 18 codes are in the private use area.
   def test_gb18030_2005_component
     c2005 = CompatRules.charset('gb18030_2005')
     c2022 = CompatRules.charset('gb18030')

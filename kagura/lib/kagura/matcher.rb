@@ -1,9 +1,8 @@
 # frozen_string_literal: true
 
 module Kagura
-  # The matching read an invalid byte sequence of the string. The matching
-  # assumes a valid string; a string that is not (given through an API that does
-  # not check it) is an error when the matching reads the broken part.
+  # A string that is not valid is an error when the matching reads the broken
+  # part.
   class InvalidByteSequence < Naraku::Error
     ERROR_CODE = Naraku::ErrorCode::INVALID_BYTE_SEQUENCE
 
@@ -12,29 +11,20 @@ module Kagura
     end
   end
 
-  # The matching on the tree of a pattern (`Naraku.parse`).
+  # The matching on the tree of a pattern.
   #
   # `each_match(node, state, dir)` yields the states after the node, one for
-  # each way the node can match from `state`, in the order of the priority:
-  # the first way is tried first, and the next one only when the rest of the
-  # pattern fails after it (backtracking). The result of the matching is the
-  # first state that reaches the end of the pattern.
+  # each way the node can match, in the order of the priority. The result is
+  # the first state that reaches the end of the pattern.
   #
-  # `dir` is the direction of reading: `:forward`, or `:backward` in a
-  # lookbehind. Reading backward, a node reads the string that ends at the
-  # current position, and a concatenation reads its last part first. The
-  # other rules are the same in both directions: an atomic group takes the
-  # first way read backward, a call reads the group backward, and a back
-  # reference compares the string that ends at the current position.
+  # `dir` is `:backward` in a lookbehind: a node reads the string that ends
+  # at the current position, and a concatenation reads its last part first.
+  # The other rules are the same in both directions.
   #
-  # Each node the matching tries is a step of the deadline (`Deadline`), if
-  # any: past it, the matching stops with `MatchTimeout`.
+  # Each node the matching tries is a step of the deadline.
   class Matcher
     NEWLINE = 0x0A
 
-    # `pattern` is the pattern compiled for the encoding of the string
-    # (`CompiledPattern`). `deadline` is the `Deadline` of the search, or
-    # `nil` for none.
     def initialize(pattern, deadline = nil)
       @root = pattern.tree
       @sets = pattern.sets
@@ -45,7 +35,6 @@ module Kagura
       collect_captures(@root)
     end
 
-    # The state after a match from `state`, or `nil`.
     def match(state)
       first_match(@root, state, :forward)
     end
@@ -59,7 +48,6 @@ module Kagura
       node.child_nodes.each { collect_captures(it) }
     end
 
-    # The first state after `node`, or `nil` if it does not match.
     def first_match(node, state, dir)
       each_match(node, state, dir) { |s| return s } # rubocop:disable Lint/UnreachableLoop
       nil
@@ -95,9 +83,7 @@ module Kagura
     # Characters
     # ----------------------------------------------------------------------
 
-    # The character next to `pos` in the direction: `[code, the position
-    # after it]`, or `nil` at the end. Reading an invalid byte sequence is an
-    # error (`InvalidByteSequence`).
+    # `[code, the position after it]`, or `nil` at the end.
     def char_at(state, pos, dir)
       char = dir == :forward ? state.char_after(pos) : state.char_before(pos)
       raise InvalidByteSequence, (dir == :forward ? pos : char[1]) if char && char[0].nil?
@@ -105,15 +91,12 @@ module Kagura
       char
     end
 
-    # The code of the character next to `pos` in the direction, or `nil` at the
-    # end.
     def code_at(state, pos, dir) = char_at(state, pos, dir)&.first
 
     def mode(node) = node.charset_mode
 
-    # A literal reads its characters as they are, or, under `i`, the
-    # characters whose case foldings, joined, are the case folding of the
-    # literal. A match ends at a boundary of characters.
+    # Under `i`, a literal reads the characters whose case foldings, joined,
+    # are the case folding of the literal.
     def each_literal(node, state, dir)
       codes = pattern_codes(node.buf)
       if node.ignore_case?
@@ -139,8 +122,6 @@ module Kagura
       codes
     end
 
-    # Reads the characters `codes` from `pos`; the position after them, or
-    # `nil`.
     def read_codes(state, codes, pos, dir)
       codes = codes.reverse if dir == :backward
       codes.each do |code|
@@ -152,8 +133,7 @@ module Kagura
       pos
     end
 
-    # Reads the characters from `pos` whose case foldings, joined, are
-    # `target`; the position after them, or `nil`.
+    # Reads the characters whose case foldings, joined, are `target`.
     def read_folded(state, target, pos, dir, case_fold, mode)
       target = target.reverse if dir == :backward
       read = 0
@@ -179,7 +159,7 @@ module Kagura
       yield state.with(pos: char[1])
     end
 
-    # `\R`: CR LF, or one of the newlines; atomic (CR LF is not given back).
+    # `\R` is atomic: CR LF is not given back.
     def each_newline(state, dir)
       first = char_at(state, state.pos, dir)
       return if first.nil?
@@ -194,9 +174,8 @@ module Kagura
       yield state.with(pos: first[1]) if newlines.include?(first[0])
     end
 
-    # `\X` reads the string up to the next boundary of the grapheme clusters
-    # (reading backward, the previous one). The boundaries are those of the
-    # whole string, so that they do not depend on where a matching begins.
+    # The boundaries of the grapheme clusters are those of the whole string,
+    # so that they do not depend on where a matching begins.
     def each_grapheme_cluster(node, state, dir)
       boundaries = state.grapheme_boundaries(mode(node))
       pos = dir == :forward ? boundaries.find { it > state.pos } : boundaries.rfind { it < state.pos }
@@ -206,8 +185,6 @@ module Kagura
       yield state.with(pos:)
     end
 
-    # Reads the characters between `from` and `to` (an error if one is
-    # invalid).
     def read_valid(state, from, to, dir)
       pos = from
       pos = char_at(state, pos, dir)[1] while pos != to
@@ -217,14 +194,10 @@ module Kagura
     # Sets of characters
     # ----------------------------------------------------------------------
 
-    # A node that reads a character of a set: a character type, a property, a
-    # property of strings or a character class. It may also read a sequence of
-    # characters (under `i`, or a string of a class under `(*string_escapes)`)
-    # or the empty string (`\q{}`). Without `(*class_sets)` (see `CharClass`),
-    # the candidates are tried one character first, then the shorter
-    # sequences first, the empty string first of them; under `(*class_sets)`
-    # (see `ClassSet`), the longer sequences first (in characters), then one
-    # character, then the empty string. A position is tried once.
+    # A set may also read a sequence of characters or the empty string.
+    # Without `(*class_sets)`, one character is tried first, then the shorter
+    # sequences first; under `(*class_sets)`, the longer sequences first, then
+    # one character, then the empty string. A position is tried once.
     def each_char_set(node, state, dir)
       ends =
         if CompiledPattern.class_set?(node)
@@ -258,9 +231,6 @@ module Kagura
       longer + ends.select { it[1].zero? }.map(&:first)
     end
 
-    # Reads from `pos` a sequence of the set of `node`: under `i`, the
-    # characters whose case foldings, joined, are `target`; otherwise the
-    # characters `target`. The position after it, or `nil`.
     def read_sequence(node, state, target, pos, dir)
       return read_codes(state, target, pos, dir) unless node.ignore_case?
 
@@ -283,8 +253,7 @@ module Kagura
       end
     end
 
-    # The values of the groups a reference refers to (several for a name of
-    # several groups): the groups that are set (at the depth of the level, if
+    # The values of the groups that are set (at the depth of the level, if
     # any), from the largest number.
     def referred_values(node, state)
       values = node.resolved_capture_nums.sort.reverse.map do |num|
@@ -293,15 +262,13 @@ module Kagura
       values.compact
     end
 
-    # A back reference reads the value of the first group that it can read,
-    # trying the groups from the largest number. It does not come back to try
-    # the others when what follows fails.
+    # A back reference does not come back to try the other groups when what
+    # follows fails.
     def each_back_ref(node, state, dir)
       pos = referred_values(node, state).lazy.filter_map { read_value(node, state, it, dir) }.first
       yield state.with(pos:) if pos
     end
 
-    # The position after reading the string of `value`, or nil if it cannot.
     def read_value(node, state, value, dir)
       codes = state.char_codes(value[0], value[1])
       return if codes.any?(&:nil?)
@@ -314,8 +281,7 @@ module Kagura
       end
     end
 
-    # A call reads the group (or the whole pattern for `\g<0>`) one depth
-    # deeper. The captures made in it stay after it.
+    # The captures made in a call stay after it.
     def each_call(node, state, dir)
       num = node.resolved_capture_num
       target = num.zero? ? @root : @capture_nodes.fetch(num)
@@ -324,15 +290,13 @@ module Kagura
       end
     end
 
-    # `(?(cond)yes|no)`: the condition holds if a group of the reference is
-    # set.
     def each_conditional(node, state, dir, &)
       child = referred_values(node, state).empty? ? node.no_child : node.yes_child
       each_match(child, state, dir, &)
     end
 
-    # `\K` moves the beginning of the match. It is not in a lookaround (an
-    # error of the pattern), so it is read forward only.
+    # `\K` is not in a lookaround (an error of the pattern), so it is read
+    # forward only.
     def each_keep(state, _dir)
       yield state.with(keep: state.pos)
     end
@@ -348,19 +312,15 @@ module Kagura
       each_match(child, state, dir) { |s| each_concat(children, index + 1, s, dir, &) }
     end
 
-    # An atomic group takes the first way its contents match, and does not
-    # come back to try the others.
     def each_atomic(node, state, dir)
       s = first_match(node.child, state, dir)
       yield s if s
     end
 
-    # `(?~X)` reads the longest part of the string next to the current position (after it, or
-    # before it reading backward) that includes no match of X, and gives back
-    # one character at a time. A match of X is included when it begins and ends
-    # in the part read; X is read in the same direction (X reads the whole string
-    # around it, as everywhere). X is only checked: the captures made in it do
-    # not stay.
+    # `(?~X)` reads the longest part next to the current position that
+    # includes no match of X, and gives back one character at a time. A match
+    # of X is included when it begins and ends in the part read. The captures
+    # made in X do not stay.
     def each_absence(node, state, dir)
       ends = state.boundaries.select { dir == :forward ? it >= state.pos : it <= state.pos }
       ends = ends.sort_by { -(it - state.pos).abs }
@@ -372,7 +332,6 @@ module Kagura
       end
     end
 
-    # Whether X matches from `from` and stops at `to` or before it.
     def includes_match?(child, state, from, to, dir)
       each_match(child, state.with(pos: from), dir) do |s|
         return true if dir == :forward ? s.pos <= to : s.pos >= to
@@ -412,8 +371,7 @@ module Kagura
       end
     end
 
-    # Whether `pos` is a boundary of the grapheme clusters; it reads the
-    # characters next to it.
+    # It reads the characters next to `pos` for their errors.
     def grapheme_boundary?(node, state, pos)
       code_at(state, pos, :backward)
       code_at(state, pos, :forward)
@@ -430,10 +388,7 @@ module Kagura
       @sets.char_type?(code, :word, node.ascii_only?, true, mode(node))
     end
 
-    # A lookaround is atomic: it takes the first way its contents match. A
-    # lookbehind reads its contents backward from the current position. After
-    # a positive lookaround, the position is back where it was, and the
-    # captures made in it stay; after a negative one, nothing is changed.
+    # A lookaround is atomic. The captures made in a positive one stay.
     def each_lookaround(node, state)
       type = node.assertion_type
       dir = %i[positive_lookahead negative_lookahead].include?(type) ? :forward : :backward
@@ -449,9 +404,6 @@ module Kagura
     # Quantifiers
     # ----------------------------------------------------------------------
 
-    # A greedy quantifier tries one more iteration first, a reluctant one
-    # tries to stop first, and a possessive one takes the first way as an
-    # atomic group does.
     def each_quantifier(node, state, dir, &)
       if node.quantifier_type == :possessive
         s = first_match(node.with(quantifier_type: :greedy), state, dir)
@@ -463,8 +415,7 @@ module Kagura
 
     # `began` holds the captures when the iterations of this loop that began
     # at the current position began: as the position moves only one way in a
-    # loop, they are the iterations that ended where they began, one after
-    # another, up to the current position.
+    # loop, they are the empty iterations up to the current position.
     def each_iteration(node, state, dir, count, began = [], &)
       if count < node.min
         # The iterations up to the lower bound are not checked for emptiness.
@@ -485,12 +436,10 @@ module Kagura
       end
     end
 
-    # An iteration after the lower bound. One that ends at another position
-    # than where it began is a progress, and the loop may go on. One that ends
-    # where it began is a progress if its captures are not those of when an
-    # iteration of the loop began at this position (this one included);
-    # otherwise it is taken, and the loop ends there. The captures are finite,
-    # so the empty iterations that are a progress in a row are finite.
+    # An empty iteration after the lower bound is a progress if its captures
+    # are not those of when an iteration of the loop began at this position;
+    # otherwise the loop ends there. The captures are finite, so the empty
+    # iterations in a row are finite.
     def each_optional_iteration(node, state, dir, count, began, &)
       began_here = began + [state.captures]
       each_match(node.child, state, dir) do |s|

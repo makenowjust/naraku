@@ -3,11 +3,7 @@
 require_relative '../test_helper'
 require_relative 'prefilter_test'
 
-# The matchings by the automata of the programs (the Pike VM on the NFA, and
-# the DFA) find the matches of the virtual machine: the searches from each
-# byte of the string, the matchings from each byte, and the successive
-# matches, also where a search begins in the middle of a character, on
-# invalid characters, and with a DFA whose states are dropped often.
+# The automata of the programs find the matches of the virtual machine.
 module EngineAutomataTest
   include NarakuImplementations
 
@@ -17,10 +13,7 @@ module EngineAutomataTest
   UTF_16LE = Naraku::Encoding::UTF_16LE
 
   # Where no thread is left, the automata go on to the next position that
-  # the prefilter lets through: needles far apart, the match at the end of
-  # the string, no match, threads that die before the next needle, the
-  # patterns that begin with `.*` (tried once a line, or once), and the
-  # characters of several bytes.
+  # the prefilter lets through.
   JUMPS = [
     [UTF_8, 'needle', ["#{'x' * 30}needle", 'needl' * 6, "#{'-' * 20}needle#{'-' * 20}needle"]],
     [UTF_8, '(\w+)@(\w+)\.com', ["#{'a b ' * 8}x@y.com", 'a@b.co ' * 4, '@@ a@b.com', "#{'ab' * 12}@cd.com"]],
@@ -41,11 +34,7 @@ module EngineAutomataTest
   ].freeze
 
   # The threads of the Pike VM share their groups until one records a
-  # position: nested groups, the groups of a loop that its iterations set
-  # again (or leave as an earlier iteration set them), many threads at once
-  # (each a way to split the string among the groups), `\K`, groups that the
-  # NFA does not record, and the paths that record a group before or after
-  # they split.
+  # position.
   CAPTURES = [
     [UTF_8, '((a)(b(c)?)+)+d', %w[abcbd ababcd abcabcd abd]],
     [UTF_8, '(?:(a)|(b))+c', %w[abac bac abc ab]],
@@ -65,10 +54,7 @@ module EngineAutomataTest
     [UTF_8, '(a|b)(?:(c)|c(d))(e)?', %w[acde ace bcd bc]],
   ].freeze
 
-  # The Pike VM reads the characters by the classes of the alphabet: ASCII
-  # bytes, other characters (in a row in a range of the alphabet, and from
-  # one range to another), sets under `i`, invalid characters, and the
-  # encodings of several bytes.
+  # The Pike VM reads the characters by the classes of the alphabet.
   CLASSES = [
     [UTF_8, '[a-f]+[^a-f\s]+\d', ['abcxyz1 fedq9', 'ab1', "a\xFFb1", 'éa1']],
     [UTF_8, '[α-ω]+[а-я]*[ぁ-ん]', ['αβγабвあ', 'ωя', "α\xCEあ", 'ααааかあ']],
@@ -138,8 +124,7 @@ module EngineAutomataTest
     end
   end
 
-  # A DFA of so little memory that a search drops its states often, and may
-  # give up (and run by the virtual machine).
+  # A search drops the states often, and may give up.
   def test_by_a_small_dfa
     CASES.each do |enc, pattern, strings|
       vm = new_regexp(pattern.b, enc)

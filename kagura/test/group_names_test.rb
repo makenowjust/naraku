@@ -3,8 +3,6 @@
 require_relative '../../test/ruby/test_helper'
 require 'kagura'
 
-# A match looked up by the names of the groups (as `MatchData#[]` with a
-# name): of the groups of a name, the one of the largest number that is set.
 class KaguraGroupNamesTest < Minitest::Test
   UTF_8 = Naraku::Encoding::UTF_8
   UTF_16LE = Naraku::Encoding::UTF_16LE
@@ -40,7 +38,6 @@ class KaguraGroupNamesTest < Minitest::Test
     assert_raises(IndexError) { match[:b] }
   end
 
-  # The names are the bytes of the names in the encoding of the pattern.
   def test_names_in_utf16
     match = search('(?<a>x)'.encode('UTF-16LE'), 'yx'.encode('UTF-16LE'), UTF_16LE)
     assert_equal [2, 4], match['a'.encode('UTF-16LE')]

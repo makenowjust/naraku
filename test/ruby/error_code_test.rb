@@ -16,9 +16,6 @@ class ErrorCodeTest < Minitest::Test
     assert_equal 'invalid normalization form', Naraku::Error.from_code(Naraku::ErrorCode::INVALID_NORMALIZATION_FORM).message
   end
 
-  # An error that a function of the C API returns keeps its code, as the C
-  # caller gets it: the error that the function of `Naraku::C` raises, whose
-  # class is `Naraku::Error`.
   def test_code_of_error_of_function
     assert_same Naraku::C::Error, Naraku::Error
     error = assert_raises(Naraku::Error) { Naraku::Encoding.prop_name_lookup('Foo') }
@@ -35,7 +32,6 @@ class ErrorCodeTest < Minitest::Test
     assert_equal 'an error', error.message
   end
 
-  # The names are of all the errors, each with its own code and message.
   def test_codes_are_of_errors
     assert_equal codes.values.uniq, codes.values
     codes.each do |name, code|
@@ -56,7 +52,6 @@ class ErrorCodeTest < Minitest::Test
     assert_equal([[0, 2], [2, 1]], warnings.map { [it.offset, it.length] })
   end
 
-  # A warning is a value, not an exception.
   def test_warning_is_a_value
     warning = Naraku::Warning.new(code: Naraku::WarningCode::UNKNOWN_ESCAPE, offset: 0, length: 2)
     assert_equal warning, Naraku.parse('\\i', Naraku::Encoding::UTF_8).warnings.first
@@ -64,8 +59,6 @@ class ErrorCodeTest < Minitest::Test
     assert_raises(ArgumentError) { Naraku::Warning.new(code: 0, offset: 0) }
   end
 
-  # The names are of all the warnings (numbered from 0), each with its own
-  # code and message.
   def test_codes_are_of_warnings
     assert_equal (0...warning_codes.size).to_a, warning_codes.values.sort
     message = ->(code) { Naraku::Warning.new(code:, offset: 0, length: 0).message }
@@ -86,7 +79,6 @@ class ErrorCodeTest < Minitest::Test
     assert_equal :input, category.call(Naraku::ErrorCode::INVALID_BYTE_SEQUENCE)
   end
 
-  # The category is told by the range of the code, at both ends of each.
   def test_category_by_range_of_code
     {
       1 => :resource, 99 => :resource, 100 => :internal, 199 => :internal, 200 => :api_misuse, 299 => :api_misuse,

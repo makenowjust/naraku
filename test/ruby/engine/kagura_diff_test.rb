@@ -5,20 +5,11 @@ require_relative '../pattern_generator'
 require_relative '../../../kagura/lib/kagura'
 
 # Compares the matching of Naraku with Kagura, the reference implementation,
-# on random patterns of the constructions the compiler has, and random
-# strings: the search from each position, and the successive matches, by the
-# virtual machine with the program compiled with the optimizations and
-# without them, by the engine that Naraku chooses, and by the NFA (the Pike
-# VM) and by the DFA of the program if it has them.
-#
-# `NARAKU_DIFF_COUNT` is the number of the patterns (by default 300), and
-# `NARAKU_DIFF_SEED` the seed of the random numbers.
+# on random patterns and strings.
 #
 # Kagura backtracks without a memo table, and may take an exponential time on
-# a random pattern. The matchings of Kagura for a pattern are stopped after
-# `NARAKU_DIFF_KAGURA_SECONDS` seconds (by default 5), by the timeouts of its
-# searches; the pattern is then not compared, and the test tells the number of
-# such patterns.
+# a random pattern: a pattern on which it takes more than
+# `NARAKU_DIFF_KAGURA_SECONDS` is not compared.
 module EngineKaguraDiffTest
   include NarakuImplementations
 
@@ -28,30 +19,17 @@ module EngineKaguraDiffTest
   SEED = Integer(ENV.fetch('NARAKU_DIFF_SEED', '20261205'))
   KAGURA_SECONDS = Float(ENV.fetch('NARAKU_DIFF_KAGURA_SECONDS', '5'))
 
-  # The characters of the strings: ASCII, a newline, characters of two and
-  # three bytes in UTF-8, those that fold to others (`ß` to `ss`, `ſ` and `S`
-  # to `s`, `É` to `é`), a combining character (in a grapheme cluster with
-  # the one before it), and an emoji with a modifier of the skin tone (a
-  # sequence of `\p{RGI_Emoji}` with it).
   CHARS = %W[a b \n é あ s S ß ſ É \u0301 \u{1F44D} \u{1F3FB}].freeze
 
-  # The characters of the strings of the patterns with strings: more of the
-  # characters of the strings, and `ẞ`, whose case folding is `ss`.
   STRING_CHARS = %W[a a b b s S ß ẞ é É \u{1F44D} \u{1F3FB}].freeze
 
-  # Repetitions of repetitions, some of which the compiler makes one
-  # repetition.
+  # Some of these the compiler makes one repetition.
   NESTED_REPETITIONS = [
     '\\A(?:a+)+b', '(?:a+)+', '(?:a+)*b', '(?:a+)?a', '(?:a+?)+?b', '(?:a+?)*?b', '(?:a+?)??b', '(?:(?:ab|a)+)+b',
     '(?:(?:a|ab)+)+$', '(?:(?:a+)+)+b', '(?:(a)+)+', '(?:a+)+?b', '(?:a+?)+b', '(?:a*)+b', '(?:\\Ka+)+', '(?:a+)++a',
     '(?>(?:a+)+)b', '(?:a+){2,}b', '(?:(?:a|b)+)*\\z', '(?:a+|b)+$'
   ].freeze
 
-  # Counted repetitions, whose memo locations out of the atomic groups and the
-  # lookarounds record the most iterations left with which they failed: from
-  # 0 and from a lower bound, without an upper bound, reluctant, whose
-  # iterations may be empty, one in another, in atomic groups and
-  # lookarounds, and before a back reference.
   COUNTED_REPETITIONS = [
     '\\A(?:a|ab){0,3}c', '\\A(?:a|ab|b){2,4}c', '\\A(?:a|ab){2,}c', '\\A(?:a?|b){2,5}c', '(?:a|ab){0,3}?c',
     '\\A(?:a|ab|b){2,4}?b', '\\A(?:a|b|bb){0,3}c', '\\A(?:(?:a|ab){0,2}b){1,3}c', '\\A(?:(?:a|ab){1,3}b?){2,4}?c',
@@ -59,9 +37,7 @@ module EngineKaguraDiffTest
     '(?<=(?:a|ab){0,3})c', '(?<!(?:a|b){2,3})c', '(?:(a)|ab){0,3}c', '(?:(a)|b){0,3}\\1'
   ].freeze
 
-  # The names of `\p{...}` and `\N{...}` written with escapes, whose errors
-  # are at the names as written (in the classes, as the ends of the ranges,
-  # and under `^`).
+  # The errors are at the names as written.
   ESCAPED_NAMES = [
     '\p{\x4c\x75}', '\p{\x58\x58}', '[a\p{^\x58\x58}]', '\P{\x4c\x75}a\p{\u{58 58}}',
     '(*string_escapes)[\p{R\x47I_Emoji}]', '(*character_names)\N{\x58\x58}', '(*character_names)[a-\N{\x58}]'
@@ -87,8 +63,7 @@ module EngineKaguraDiffTest
     ESCAPED_NAMES.each { compare(it, ['', 'aA'], :auto) }
   end
 
-  # Half of the patterns record and read the memo table from the beginning
-  # of each search (by another random, so that the patterns of a seed stay).
+  # Another random for the memo modes, so that the patterns of a seed stay.
   def test_random_patterns
     random = Random.new(SEED)
     memo_random = Random.new(SEED + 1)
@@ -101,8 +76,7 @@ module EngineKaguraDiffTest
     tell_slow_patterns
   end
 
-  # The patterns with the strings of classes, by other randoms, so that the
-  # patterns of the test above stay.
+  # Other randoms, so that the patterns of the test above stay.
   def test_random_patterns_with_strings
     random = Random.new(SEED + 2)
     memo_random = Random.new(SEED + 3)
@@ -146,9 +120,7 @@ module EngineKaguraDiffTest
     strings.zip(expected).each { |string, results| compare_on(source, runs, string, results, memo_mode) }
   end
 
-  # The results of Kagura on each string (the searches from each boundary,
-  # then the matches), or nil if they take more than `KAGURA_SECONDS` in all:
-  # each search of Kagura has the time left as its timeout.
+  # Nil if the searches of Kagura take more than `KAGURA_SECONDS` in all.
   def expected_of(kagura, strings)
     deadline = now + KAGURA_SECONDS
     strings.map do |string|
@@ -160,8 +132,6 @@ module EngineKaguraDiffTest
     nil
   end
 
-  # The seconds left until `deadline`, or `Kagura::MatchTimeout` if none are
-  # left.
   def time_left(deadline)
     left = deadline - now
     raise Kagura::MatchTimeout unless left.positive?
@@ -171,8 +141,6 @@ module EngineKaguraDiffTest
 
   def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
-  # Compares the searches and the matches of each of `runs` (`[regexp,
-  # kind]`) with the results of Kagura.
   def compare_on(source, runs, string, results, memo_mode)
     bytes = string.b
     searches, matches = results

@@ -1,42 +1,20 @@
 # frozen_string_literal: true
 
 module Kagura
-  # Finds a recursion at the same position: the matching may enter a group (or
-  # the whole pattern) again, at the same position and in the same direction,
-  # by following calls. The matching would never end. Such a pattern is an error, at a call
-  # of the recursion.
+  # Finds a recursion at the same position: the matching may enter a group
+  # again, at the same position and in the same direction, by following calls,
+  # and would never end. It is judged on the tree, taking every way the
+  # matching may go.
   #
-  # It is judged on the tree, not on a string, taking every way the matching
-  # may go:
-  #
-  # - each branch of an alternation and of a conditional may be taken, and
-  #   every assertion may hold;
-  # - the contents of a quantifier are read unless its upper bound is 0;
-  # - an element may read nothing if it can match the empty string: an
-  #   assertion, `\K`, `(?~X)`, a quantifier of the lower bound 0, a back
-  #   reference to a group that may read nothing, a call of such a group, a
-  #   class whose set has the empty string (`[a\q{}]`);
-  # - the contents of a lookahead are read forward, and those of a lookbehind
-  #   backward, from the current position; the contents of `(?~X)` are read
-  #   in the direction of the absence, from the current position or after it;
-  # - reading backward, the elements of a sequence are read from the last;
-  # - after a lookaround, the position is back where it was.
-  #
-  # A way of calls back to a group and a direction (the ones the matching may
-  # enter) comes back to the same position if it may read nothing. It may
-  # also if it may read both forward and backward, as how many characters it
-  # reads is not estimated. Reading in one direction only, the recursion goes
-  # on only while characters are read, and ends.
+  # A way of calls back to a group comes back to the same position if it may
+  # read nothing. It may also if it may read both forward and backward, as how
+  # many characters it reads is not estimated. Reading in one direction only,
+  # the recursion goes on only while characters are read, and ends.
   class RecursionAtSamePosition
-    # The reading on a way of the matching: whether it may read nothing
-    # (`none`), whether it may read forward (`forward`) and backward
-    # (`backward`), each by some way.
+    # Whether a way of the matching may read nothing, forward and backward.
     Reading = Data.define(:none, :forward, :backward) do
       def self.start = new(none: true, forward: false, backward: false)
 
-      # The way followed by an element read in the direction `dir`, which
-      # may read a character if `may_read`, and may read nothing if
-      # `nullable`.
       def then_read(dir, may_read:, nullable:)
         with(none: none && nullable,
              forward: forward || (may_read && dir == :forward),
@@ -44,8 +22,6 @@ module Kagura
       end
     end
 
-    # A call that the matching may reach in a group and a direction (`from`),
-    # reading in the direction `dir` there, and the reading on the way.
     Edge = Data.define(:from, :call, :dir, :reading)
 
     def initialize(root)
@@ -55,8 +31,6 @@ module Kagura
       @nullable = nullable_groups
     end
 
-    # The first call (in the pattern) of a recursion at the same position, or
-    # `nil`.
     def find
       edges = entered_groups.flat_map do |key|
         calls = []
@@ -83,8 +57,7 @@ module Kagura
 
     def target(edge) = [edge.call.resolved_capture_num, edge.dir]
 
-    # The numbers of the groups that may match the empty string: the least
-    # fixed point, from none.
+    # The least fixed point, from none.
     def nullable_groups
       nullable = {}
       loop do
@@ -99,8 +72,6 @@ module Kagura
       end
     end
 
-    # Whether `node` may match the empty string, the groups of `nullable`
-    # being the ones that may.
     def nullable?(node, nullable = @nullable)
       return true if node.nil?
 
@@ -120,9 +91,7 @@ module Kagura
       end
     end
 
-    # Whether the set of a class has the empty string (`\q{}` under
-    # `(*string_escapes)`), after the set operations. A complement has
-    # characters only.
+    # A complement has characters only.
     def empty_string_in?(expr)
       case expr.type
       when :string then expr.children.empty?
@@ -136,8 +105,7 @@ module Kagura
       end
     end
 
-    # Whether `node` may read a character (a call and a back reference are
-    # taken to may).
+    # A call and a back reference are taken to may.
     def may_read?(node)
       return false if node.nil?
 
@@ -152,15 +120,10 @@ module Kagura
       end
     end
 
-    # The way through the whole of `node` in the direction `dir`, after
-    # `reading`.
     def read_through(reading, node, dir)
       reading.then_read(dir, may_read: may_read?(node), nullable: nullable?(node))
     end
 
-    # Yields each call that the matching of `node` in the direction `dir` may
-    # reach, with the direction it is read in and the reading on the way
-    # there, after `reading`.
     def each_call(node, dir, reading, &)
       return if node.nil?
 
@@ -196,8 +159,6 @@ module Kagura
     }.freeze
     private_constant :LOOKAROUND_DIRS
 
-    # The groups (by their numbers) and the directions that the matching may
-    # enter by a call, with the whole pattern read forward.
     def entered_groups
       entered = { [0, :forward] => true }
       queue = [[0, :forward]]
@@ -214,14 +175,13 @@ module Kagura
       entered.keys
     end
 
-    # The calls of the ways back to a group that may read nothing.
     def empty_cycle_calls(edges)
       empty = edges.select { it.reading.none }
       empty.select { reaches?(target(it), it.from, empty) }.map(&:call)
     end
 
-    # The calls of the groups of ways back (a strongly connected component of
-    # the calls) that may read both forward and backward.
+    # The calls of the strongly connected components that may read both
+    # forward and backward.
     def two_way_cycle_calls(edges)
       inner = edges.select { reaches?(target(it), it.from, edges) }
       inner.group_by { |edge| inner.map(&:from).select { same_component?(edge.from, it, edges) }.uniq.sort }
@@ -233,7 +193,6 @@ module Kagura
 
     def same_component?(a, b, edges) = reaches?(a, b, edges) && reaches?(b, a, edges)
 
-    # Whether `to` is reached from `from` by the `edges`.
     def reaches?(from, to, edges)
       visited = {}
       stack = [from]

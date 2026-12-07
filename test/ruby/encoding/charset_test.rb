@@ -3,13 +3,8 @@
 require_relative '../test_helper'
 require_relative '../../../tools/lib/compat_rules'
 
-# Tests of the compat charsets (`include/naraku/encoding.h`) against their
-# specification: the correct data (the UCD and the original mapping tables)
-# with the quirk rules (`tools/lib/compat_rules.rb`). Every quirk must have an
-# effect, and the charsets in C must be what the rules make. Nothing is
-# compared with Ruby. The expected values written by hand are in
-# test/cases/charset.txt, and the invariants in test/c/charset_invariants.c
-# (`rake test:c`).
+# The compat charsets against their specification: the correct data with the
+# quirk rules. Nothing is compared with Ruby.
 class CharsetTest < Minitest::Test
   ASCII_8BIT = Naraku::Encoding::ASCII_8BIT
   US_ASCII = Naraku::Encoding::US_ASCII
@@ -18,7 +13,7 @@ class CharsetTest < Minitest::Test
   EUC_JP = Naraku::Encoding::EUC_JP
   WINDOWS_31J = Naraku::Encoding::WINDOWS_31J
 
-  # The compat charsets and the encodings using them (add yours in the section of your family).
+  # The compat charsets and the encodings using them.
   COMPAT = {
     'ascii' => [ASCII_8BIT, US_ASCII],
     'iso_8859_1' => [ISO_8859_1],
@@ -82,18 +77,15 @@ class CharsetTest < Minitest::Test
 
   UNICODE_VERSION = Unicode::VERSION
 
-  # Whether the sorted and disjoint `ranges` contain `code`.
   def member?(ranges, code)
     range = ranges.bsearch { |_, b| b >= code }
     !range.nil? && range[0] <= code
   end
 
   # The CJK compat charsets answer the ctypes of the codes above 0xFF from one
-  # interval (and a table of bytes for the others): the same as the ranges of
-  # the properties, also for the codes that are not listed characters.
+  # interval, also for the codes that are not listed characters.
   #
-  # The tests of the charsets are a test per charset, so that a parallel run
-  # spreads them over its processes.
+  # A test per charset, so that a parallel run spreads them.
   COMPAT.each do |name, encodings|
     define_method(:"test_compat_multibyte_ctypes_by_interval_#{name}") do
       table, = CompatRules.build(name, UNICODE_VERSION)
@@ -109,8 +101,6 @@ class CharsetTest < Minitest::Test
     end
   end
 
-  # Whether `\p{NAME}` may name a property in a pattern in the encoding (an
-  # ASCII-compatible one).
   def char_prop_name_allowed?(enc, name)
     Naraku::Internal.lookup_prop_name(enc.c_encoding, Naraku::C::CHARSET_COMPAT, false, false, name)
     true
@@ -128,7 +118,6 @@ class CharsetTest < Minitest::Test
         table.props.each do |prop|
           message = "#{enc.name}: #{prop.constant_name}"
           assert_equal :static, enc.prop_kind(char_prop(prop.name)), message
-          # A pattern may name every property of a compat charset but XPosixPunct.
           assert_equal prop.constant_name != 'XPOSIXPUNCT', char_prop_name_allowed?(enc, prop.name), message
           codes.each do |code|
             assert_equal member?(prop.ranges, code), enc.has?(code, prop.name), "#{message} #{code.to_s(16)}"
@@ -144,8 +133,7 @@ class CharsetTest < Minitest::Test
     end
   end
 
-  # Every quirk changes the charset from the correct data, so that a quirk
-  # without an effect (e.g. after a change of the correct data) is found.
+  # So that a quirk without an effect is found.
   COMPAT.each_key do |name|
     all = CompatRules.quirks_for(name).map(&:id)
     all.each do |id|
@@ -157,8 +145,6 @@ class CharsetTest < Minitest::Test
     end
   end
 
-  # With no quirk, a compat charset is the correct data: e.g. Shift_JIS has
-  # the Unicode properties of the mapped characters.
   def test_correct_data_without_quirks
     table, case_maps = CompatRules.build('shift_jis', UNICODE_VERSION, quirks: [])
     props = table.props.to_h { [it.constant_name, it.ranges] }
@@ -170,7 +156,7 @@ class CharsetTest < Minitest::Test
     assert_includes case_maps.maps.map(&:to_h), { op: 'upcase', option: 'none', code: 0x8281, to: [0x8260] }
   end
 
-  # The alignments to Ruby's converters (shift-jis-0x815c-em-dash, shift-jis-0x815f-fullwidth-reverse-solidus) on the original tables.
+  # The alignments to Ruby's converters on the original tables.
   def test_converter_alignments
     sjis = CompatRules.charset('shift_jis')
     assert_equal 0x2014, sjis.unicode[0x815C]

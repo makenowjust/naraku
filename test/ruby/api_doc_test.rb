@@ -3,34 +3,25 @@
 require_relative 'test_helper'
 require_relative 'documented_api'
 
-# The documentation of the API of the extension (docs/api/ruby, by
-# rakelib/generators/ruby_api_doc.rb) is of the public API that the extension
-# has when it is loaded: the generator reads the sources, and these tests ask
+# The generator of the documentation reads the sources, and these tests ask
 # Ruby.
 class ApiDocTest < Minitest::Test
   ROOT = File.expand_path('../..', __dir__)
   MODEL = NarakuDocumentedApi::MODEL
 
-  # The singleton methods that `Data.define` and `Struct.new` give to a class.
   GIVEN_SINGLETON_METHODS = {
     Data => Data.define.singleton_class.public_instance_methods(false),
     Struct => Struct.new(:member).singleton_class.public_instance_methods(false),
   }.freeze
 
-  # The documented modules and classes of `Naraku` (test/ruby/documented_api.rb).
   MODULES = NarakuDocumentedApi::MODULES
 
   def documented(mod) = MODEL.namespaces.fetch(mod.name)
 
-  # The names of the entries of a kind that the sources keep out of the
-  # documentation with `:nodoc:`.
   def nodoc(mod, kind) = documented(mod).definitions.values.select { it.kind == kind && it.nodoc }.map(&:name)
 
   def public_names(names) = names.map(&:to_s).reject { it.start_with?('_') }
 
-  # The public class methods of a module or a class: its own singleton
-  # methods, and `new` of a class with its own `initialize` (unless `new` is
-  # private).
   def class_methods(mod)
     given = GIVEN_SINGLETON_METHODS.find { |base, _| mod.is_a?(Class) && mod < base }&.last || []
     names = public_names(mod.singleton_class.public_instance_methods(false) - given)
@@ -40,8 +31,7 @@ class ApiDocTest < Minitest::Test
 
   def instance_methods(mod) = (public_names(mod.public_instance_methods(false)) - nodoc(mod, :instance_method)).sort
 
-  # The public constants that are not the modules and the classes in it (a
-  # constant that is another name of one is a constant).
+  # A constant that is another name of a module is a constant.
   def constants(mod)
     names = mod.constants(false).reject do |name|
       value = mod.const_get(name)
@@ -82,7 +72,6 @@ class ApiDocTest < Minitest::Test
     end
   end
 
-  # No method of the extension itself (`_name`) and no private method is documented.
   def test_no_hidden_methods
     MODULES.each do |mod|
       entries = [*documented(mod).class_methods, *documented(mod).instance_methods]
@@ -93,9 +82,6 @@ class ApiDocTest < Minitest::Test
     end
   end
 
-  # For example, a private method, a method out of the documentation
-  # (`:nodoc:`), a private class method, and a module out of the
-  # documentation.
   def test_examples_of_hidden_methods
     assert_includes Naraku::Encoding.private_instance_methods(false), :char_prop
     refute_includes documented(Naraku::Encoding).instance_methods.map(&:name), 'char_prop'
@@ -111,9 +97,6 @@ class ApiDocTest < Minitest::Test
     assert MODEL.namespaces.fetch('Naraku::Parsing').hidden
   end
 
-  # `Naraku::Error` is another name of `Naraku::C::Error`, which Ruby
-  # reopens: the page of the class has the methods of both, and the constant
-  # is described.
   def test_class_of_c_reopened_in_ruby
     assert_same Naraku::C::Error, Naraku::Error
     error = documented(Naraku::C::Error)
@@ -126,8 +109,6 @@ class ApiDocTest < Minitest::Test
     assert_equal 'Naraku::C::Error', documented(Naraku::ParseError).superclass
   end
 
-  # A class of `Data` is documented with its members, each with its
-  # description.
   def test_members_of_data
     data = MODULES.select { it.is_a?(Class) && it < Data }
     assert_operator data.size, :>, 40
@@ -138,9 +119,6 @@ class ApiDocTest < Minitest::Test
     end
   end
 
-  # The signature of a method written from its definition is the one of the
-  # method: the parameters of a method in Ruby, and the number of the
-  # arguments of a method in C.
   def test_signatures
     MODULES.each do |mod|
       [*documented(mod).class_methods, *documented(mod).instance_methods].each do |entry|
@@ -159,8 +137,6 @@ class ApiDocTest < Minitest::Test
     end
   end
 
-  # The pages in the repository have a section for each public method, and
-  # there is a page for each module and class.
   def test_pages
     pages = MODULES.to_h { [it, File.join(ROOT, 'docs/api', Generators::RubyApiDoc.page_path(it.name))] }
     index = File.join(ROOT, 'docs/api/ruby/README.md')

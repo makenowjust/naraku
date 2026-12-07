@@ -3,18 +3,11 @@
 require_relative '../test_helper'
 require_relative '../spec_cases'
 
-# Runs the test cases of the specification on the matching of Naraku (the
-# compiler and the engine it chooses), again by the virtual machine, by it
-# with the memo table from the beginning of each search, by it with the
-# programs compiled without the optimizations, and again by the NFA (the
-# Pike VM) and by the DFA of the program if it has them. A construction that
-# the compiler does not have yet skips the case.
 module EngineSpecCasesTest
   include NarakuImplementations
 
   Inputs = SpecCases::Inputs
 
-  # What `search_by` returns for a program without the automaton to run by.
   NO_AUTOMATON = Object.new.freeze
 
   SpecCases.all.each do |spec_case|
@@ -42,8 +35,7 @@ module EngineSpecCasesTest
 
   private
 
-  # Checks the result of a test case: returns false if it is to be run by an
-  # automaton of the program, which has none.
+  # False if the program has no automaton to run by.
   def check(assert, memo_mode, optimize: true, engine: :auto)
     kind, expected = assert.result
     match = search_by(assert, memo_mode, optimize, engine)
@@ -67,8 +59,6 @@ module EngineSpecCasesTest
     skip "#{assert.line}: #{e.message}"
   end
 
-  # The match of a search, or, for `MATCHES`, the successive matches (as
-  # `[[b, e], ...]` each).
   def search_by(assert, memo_mode, optimize, engine)
     pattern = Inputs.pattern_of(assert) { |flag| skip "#{assert.line}: the flag #{flag}" }
     string, enc = Inputs.string_of(assert)
