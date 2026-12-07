@@ -59,14 +59,14 @@ module Naraku
       # @rbs @after_looks: Array[byte_set]
       # @rbs @changed: bool
 
-      #: (IR ir, C::Encoding enc) -> void
-      def initialize(ir, enc)
+      #: (IR ir, C::Encoding enc, C::EncodingCache encoding_cache) -> void
+      def initialize(ir, enc, encoding_cache)
         @ir = ir
         @enc = enc
         @sets = {}
         @fold_strs = {}
         @peeks = {}
-        @case_folds = CaseFolds.new(enc)
+        @case_folds = CaseFolds.new(enc, encoding_cache)
         @entries = Array.new(ir.blocks.size, 0)
         # The set after the end of each positive lookaround.
         @after_looks = Array.new(ir.num_looks, 0)

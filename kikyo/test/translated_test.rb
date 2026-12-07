@@ -963,13 +963,15 @@ class TranslatedCompilerTest < Minitest::Test
     encodings = Naraku::Encoding.constants.map { Naraku::Encoding.const_get(it) }.grep(Naraku::Encoding)
     refute_empty encodings
     encodings.each do |enc|
-      folds = CaseFolds.new(enc.c_encoding)
       queries = folding_queries(enc)
-      expected = CASE_FOLD_KEYS.map do |case_fold, charset|
-        [folds.simple_classes(case_fold, charset), folds.multi_folds(case_fold, charset).to_a,
-         queries.map { |codes| codes.map { folds.folded_from_others?(it, case_fold, charset) } },
-         folds.classes(case_fold, charset),
-         queries.map { folds.folding_to(it, case_fold, charset) }]
+      expected = with_encoding_cache do |encoding_cache|
+        folds = CaseFolds.new(enc.c_encoding, encoding_cache)
+        CASE_FOLD_KEYS.map do |case_fold, charset|
+          [folds.simple_classes(case_fold, charset), folds.multi_folds(case_fold, charset).to_a,
+           queries.map { |codes| codes.map { folds.folded_from_others?(it, case_fold, charset) } },
+           folds.classes(case_fold, charset),
+           queries.map { folds.folding_to(it, case_fold, charset) }]
+        end
       end
       assert_equal [expected, true], C.case_folds_init(enc.c_encoding, CASE_FOLD_KEYS, queries), enc.name
     end
@@ -1070,8 +1072,8 @@ class TranslatedCompilerTest < Minitest::Test
   # properties) in `enc`, their errors kept by `record_class_set_readers`.
   def read_class_sets(tree, enc)
     names = Naraku::Compiler::Names.new(enc.c_encoding)
-    folds = Naraku::Compiler::CaseFolds.new(enc.c_encoding)
     with_encoding_cache do |encoding_cache|
+      folds = Naraku::Compiler::CaseFolds.new(enc.c_encoding, encoding_cache)
       char_sets = CharSets.new(enc.c_encoding, encoding_cache, names, folds)
       tree.nodes.each_with_index do |node, i|
         next unless [Naraku::C::NODE_TYPE_CHAR_CLASS, Naraku::C::NODE_TYPE_CHAR_PROP].include?(node.type)
@@ -1399,10 +1401,12 @@ class TranslatedCompilerTest < Minitest::Test
   def check_first_bytes(calls, enc)
     ir = IR.new
     calls.each { |name, *args| ir.public_send(name, *args) }
-    first_bytes = FirstBytes.new(ir, enc.c_encoding)
     blocks = ir.blocks.size
-    expected = [Array.new(blocks) { first_bytes[it] }, Array.new(blocks) { first_bytes.after_ops(it) },
-                Array.new(ir.strs.size) { first_bytes.peek_bits(it) }, Array.new(blocks) { FirstBytes.backward?(ir, it) }]
+    expected = with_encoding_cache do |encoding_cache|
+      first_bytes = FirstBytes.new(ir, enc.c_encoding, encoding_cache)
+      [Array.new(blocks) { first_bytes[it] }, Array.new(blocks) { first_bytes.after_ops(it) },
+       Array.new(ir.strs.size) { first_bytes.peek_bits(it) }, Array.new(blocks) { FirstBytes.backward?(ir, it) }]
+    end
     assert_equal expected, C.first_bytes_init(calls, enc.c_encoding), [enc.name, calls].inspect[0, 2000]
   end
 
@@ -1519,7 +1523,7 @@ class TranslatedCompilerTest < Minitest::Test
   def check_prefilter(calls, enc)
     ir = IR.new
     calls.each { |name, *args| ir.public_send(name, *args) }
-    fields = Prefilter.of(ir, enc.c_encoding, FirstBytes.new(ir, enc.c_encoding))
+    fields = with_encoding_cache { Prefilter.of(ir, enc.c_encoding, FirstBytes.new(ir, enc.c_encoding, it)) }
     assert_equal [fields, ir.strs], C.prefilter_of(calls, enc.c_encoding), [enc.name, calls].inspect[0, 2000]
     fields
   end
@@ -1640,7 +1644,7 @@ class TranslatedCompilerTest < Minitest::Test
   def check_tree_rewrites(tree, enc)
     nullable = Nullable.new(tree)
     ruby = with_encoding_cache do |encoding_cache|
-      char_sets = CharSets.new(enc.c_encoding, encoding_cache, Names.new(enc.c_encoding), CaseFolds.new(enc.c_encoding))
+      char_sets = CharSets.new(enc.c_encoding, encoding_cache, Names.new(enc.c_encoding), CaseFolds.new(enc.c_encoding, encoding_cache))
       rewrites = TreeRewrites.new(tree, enc.c_encoding, char_sets, nullable)
       Array.new(tree.nodes.size) do |i|
         type = tree.nodes[i].type

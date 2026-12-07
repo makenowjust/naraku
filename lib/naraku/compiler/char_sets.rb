@@ -302,29 +302,34 @@ module Naraku
         classes = @folds.simple_classes(case_fold, mode)
         i = 0 #: usize
         while i < classes.size
-          first = i + 1
-          stop = first + classes[i]
-          i = stop
+          # A class of the simple case folding: its members are its folded
+          # code (at `folded`, one code) and the codes that fold to it (after
+          # their number at `codes`).
+          folded = i + 1
+          codes = folded + 1
+          size = 1 + classes[codes] #: usize
+          i = codes + size
           # The members of the class in the set: how many, whether one of
           # them is of `not_ascii_items`, and whether one of them is ASCII.
           members = 0 #: usize
           by_items = false
           ascii_member = false
-          k = first
-          while k < stop
-            if CodeRanges.include?(written, classes[k])
-              members += 1
-              by_items = true if CodeRanges.include?(not_ascii_items, classes[k])
-              ascii_member = true if CodeRanges.include?(ascii, classes[k])
-            end
+          k = 0 #: usize
+          while k < size
+            code = classes[k.zero? ? folded : codes + k]
             k += 1
+            next unless CodeRanges.include?(written, code)
+
+            members += 1
+            by_items = true if CodeRanges.include?(not_ascii_items, code)
+            ascii_member = true if CodeRanges.include?(ascii, code)
           end
-          next if members.zero? || members == stop - first
+          next if members.zero? || members == size
 
           # The codes of the class out of the set.
-          k = first
-          while k < stop
-            code = classes[k]
+          k = 0
+          while k < size
+            code = classes[k.zero? ? folded : codes + k]
             k += 1
             next if CodeRanges.include?(written, code)
 

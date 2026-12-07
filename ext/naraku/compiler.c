@@ -384,7 +384,9 @@ static VALUE case_folds_tables(
   check(compiler, ink_case_folds_simple_classes(compiler, arena, folds, case_fold, mode, &simple_classes));
   check(compiler, ink_case_folds_multi_folds(compiler, arena, folds, case_fold, mode, &multi_folds));
   check(compiler, ink_case_folds_classes(compiler, arena, folds, case_fold, mode, &classes));
-  tables[0] = simple_classes;
+  // The classes of the simple case folding are those of the cache, read in
+  // place.
+  tables[0] = simple_classes->items;
   tables[1] = multi_folds;
   tables[2] = classes;
   if (NIL_P(queries)) {
@@ -434,7 +436,10 @@ static VALUE case_folds_body(VALUE arg) {
   Check_Type(queries, T_ARRAY);
 
   ink_case_folds_t folds;
-  check(compiler, ink_case_folds_init(compiler, arena, &folds, naraku_encoding_get(call->args[0])));
+  check(
+    compiler,
+    ink_case_folds_init(compiler, arena, &folds, naraku_encoding_get(call->args[0]), call->encoding_cache)
+  );
   // The tables of each key (three), made at the first time and kept.
   long count = RARRAY_LEN(keys);
   void* room;
@@ -877,7 +882,7 @@ static VALUE tree_rewrites_body(VALUE arg) {
   ink_names_t names;
   ink_names_init(&names, enc);
   ink_case_folds_t folds;
-  check(compiler, ink_case_folds_init(compiler, arena, &folds, enc));
+  check(compiler, ink_case_folds_init(compiler, arena, &folds, enc, call->encoding_cache));
   ink_char_sets_t char_sets;
   check(compiler, ink_char_sets_init(compiler, arena, &char_sets, enc, call->encoding_cache, &names, &folds));
   ink_nullable_t nullable;
@@ -939,7 +944,7 @@ static VALUE char_sets_body(VALUE arg) {
   ink_names_t names;
   ink_names_init(&names, enc);
   ink_case_folds_t folds;
-  check(compiler, ink_case_folds_init(compiler, arena, &folds, enc));
+  check(compiler, ink_case_folds_init(compiler, arena, &folds, enc, call->encoding_cache));
   ink_char_sets_t char_sets;
   check(compiler, ink_char_sets_init(compiler, arena, &char_sets, enc, call->encoding_cache, &names, &folds));
   ink_code_range_array_t* ranges;
@@ -1005,7 +1010,7 @@ static VALUE class_set_reader_body(VALUE arg) {
   ink_names_t names;
   ink_names_init(&names, enc);
   ink_case_folds_t folds;
-  check(compiler, ink_case_folds_init(compiler, arena, &folds, enc));
+  check(compiler, ink_case_folds_init(compiler, arena, &folds, enc, call->encoding_cache));
   ink_char_sets_t char_sets;
   check(compiler, ink_char_sets_init(compiler, arena, &char_sets, enc, call->encoding_cache, &names, &folds));
   ink_class_set_reader_t reader;
@@ -1747,7 +1752,10 @@ static VALUE first_bytes_body(VALUE arg) {
   ink_ir_t ir;
   replay_ir(compiler, arena, call->args[0], &ir);
   ink_first_bytes_t first_bytes;
-  check(compiler, ink_first_bytes_init(compiler, arena, &first_bytes, &ir, naraku_encoding_get(call->args[1])));
+  check(
+    compiler,
+    ink_first_bytes_init(compiler, arena, &first_bytes, &ir, naraku_encoding_get(call->args[1]), call->encoding_cache)
+  );
   VALUE entries = rb_ary_new_capa((long)ir.blocks->len);
   VALUE after_ops = rb_ary_new_capa((long)ir.blocks->len);
   VALUE backward = rb_ary_new_capa((long)ir.blocks->len);
@@ -2089,7 +2097,7 @@ static VALUE prefilter_body(VALUE arg) {
   replay_ir(compiler, arena, call->args[0], &ir);
   const nk_encoding_t* enc = naraku_encoding_get(call->args[1]);
   ink_first_bytes_t first_bytes;
-  check(compiler, ink_first_bytes_init(compiler, arena, &first_bytes, &ir, enc));
+  check(compiler, ink_first_bytes_init(compiler, arena, &first_bytes, &ir, enc, call->encoding_cache));
   ink_prefilter_fields_t fields;
   check(compiler, ink_prefilter_of(compiler, arena, &ir, enc, &first_bytes, &fields));
   VALUE values[] = {

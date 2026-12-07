@@ -118,8 +118,13 @@ static void test_case_folds(const void* arg) {
   ink_compiler_t compiler;
   ink_compiler_init(&compiler, 1 << 24);
   nk_arena_t* arena = &compiler.arenas[0];
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
   ink_case_folds_t folds;
-  if (!CHECK(ink_case_folds_init(&compiler, arena, &folds, &nk_encoding_utf_8) == NK_SUCCESS, "init")) {
+  if (
+    !CHECK(cache != NULL, "a cache") ||
+    !CHECK(ink_case_folds_init(&compiler, arena, &folds, &nk_encoding_utf_8, cache) == NK_SUCCESS, "init")
+  ) {
+    nk_encoding_cache_free(cache);
     ink_compiler_free(&compiler);
     return;
   }
@@ -195,6 +200,7 @@ static void test_case_folds(const void* arg) {
   nk_case_fold_t invalid = {.kind = NK_CASE_FOLD_FULL, .locale = (nk_case_fold_locale_t)99};
   nk_error_t err = ink_case_folds_classes(&compiler, arena, &folds, invalid, NK_CHARSET_COMPAT, &classes);
   CHECK_EQ(err, NK_ERR_INVALID_CASE_FOLD, "the classes of an invalid case folding");
+  nk_encoding_cache_free(cache);
   ink_compiler_free(&compiler);
 }
 

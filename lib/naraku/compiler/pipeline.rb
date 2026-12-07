@@ -108,7 +108,7 @@ module Naraku
       #: (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures, Settings settings) -> Lowered
       def compile(tree, enc, encoding_cache, num_captures, settings)
         ir = build(tree, enc, encoding_cache, num_captures, settings.optimize)
-        lowered = lower(ir, enc, settings)
+        lowered = lower(ir, enc, encoding_cache, settings)
         check_execution_settings(lowered, settings)
         lowered
       end
@@ -123,7 +123,7 @@ module Naraku
       #: %a{stage} (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures, bool optimize) -> IR
       def build(tree, enc, encoding_cache, num_captures, optimize)
         names = Names.new(enc)
-        folds = CaseFolds.new(enc)
+        folds = CaseFolds.new(enc, encoding_cache)
         char_sets = CharSets.new(enc, encoding_cache, names, folds)
         nullable = Nullable.new(tree)
         recursion = RecursionAtSamePosition.new(tree, nullable).find
@@ -134,22 +134,22 @@ module Naraku
         builder.build_pattern(num_captures, recursion)
       end
 
-      # The program of the IR `ir` lowered for `enc` with `settings`: the
-      # passes that read the IR before the lowering (pass/ir: the memo
-      # locations, and the first bytes of the blocks with the optimizations),
-      # the lowering (pass/lower.rb), which reads their results, and the passes
-      # that make the other parts of the program of the IR after it (the
-      # prefilter with the optimizations, and the automata). The lowering, the
-      # prefilter and the automata add strings and sets to the IR, in this
-      # order, which the program has.
+      # The program of the IR `ir` lowered for `enc` (whose data are kept in
+      # `encoding_cache`) with `settings`: the passes that read the IR before
+      # the lowering (pass/ir: the memo locations, and the first bytes of the
+      # blocks with the optimizations), the lowering (pass/lower.rb), which
+      # reads their results, and the passes that make the other parts of the
+      # program of the IR after it (the prefilter with the optimizations, and
+      # the automata). The lowering, the prefilter and the automata add
+      # strings and sets to the IR, in this order, which the program has.
       #
-      #: %a{stage} (IR ir, C::Encoding enc, Settings settings) -> Lowered
-      def lower(ir, enc, settings)
+      #: %a{stage} (IR ir, C::Encoding enc, C::EncodingCache encoding_cache, Settings settings) -> Lowered
+      def lower(ir, enc, encoding_cache, settings)
         memo_locations = MemoLocations.new(ir)
         locations = memo_locations.locations
         memo_backward = memo_locations.backward?(locations)
         first_bytes = nil #: FirstBytes?
-        first_bytes = FirstBytes.new(ir, enc) if settings.optimize
+        first_bytes = FirstBytes.new(ir, enc, encoding_cache) if settings.optimize
         lowering = Lowering.new(ir, memo_locations.places, locations, first_bytes, settings.max_linear_memo_keys_per_char,
                                 settings.optimize)
         lowering.lower_program(enc)
