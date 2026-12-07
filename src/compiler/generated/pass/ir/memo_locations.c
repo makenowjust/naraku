@@ -29,9 +29,14 @@ static bool ink_memo_locations_reads_levels(ink_memo_locations_t* self);
 static nk_error_t ink_memo_locations_groups_read(
   ink_compiler_t* compiler,
   ink_memo_locations_t* self,
-  ink_memo_locations_group_word_array_array_t** out_result
+  ink_u32_array_array_t** out_result
 );
 static nk_error_t ink_memo_locations_groups_tested(
+  ink_compiler_t* compiler,
+  ink_memo_locations_t* self,
+  ink_u32_array_array_t** out_result
+);
+static nk_error_t ink_memo_locations_sets_compared(
   ink_compiler_t* compiler,
   ink_memo_locations_t* self,
   ink_memo_locations_group_word_array_array_t** out_result
@@ -39,7 +44,11 @@ static nk_error_t ink_memo_locations_groups_tested(
 static nk_error_t ink_memo_locations_groups_compared(
   ink_compiler_t* compiler,
   ink_memo_locations_t* self,
-  ink_memo_locations_group_word_array_array_t** out_result
+  ink_memo_locations_group_word_array_array_t* sets,
+  ink_memo_locations_group_word_array_t* forward,
+  bool in_forward,
+  size_t most,
+  ink_u32_array_array_t** out_result
 );
 static bool ink_memo_locations_checks_with_groups(ink_memo_locations_t* self, size_t k);
 static nk_error_t ink_memo_locations_groups_set_from(
@@ -64,8 +73,9 @@ static bool ink_memo_locations_open(ink_memo_locations_t* self, size_t i, size_t
 static nk_error_t ink_memo_locations_reach(
   ink_compiler_t* compiler,
   ink_memo_locations_t* self,
-  ink_memo_locations_group_word_array_array_t* own,
-  ink_memo_locations_group_word_array_array_t** out_result
+  ink_u32_array_array_t* own,
+  size_t most,
+  ink_u32_array_array_t** out_result
 );
 static nk_error_t ink_memo_locations_location_of(
   ink_compiler_t* compiler,
@@ -93,22 +103,31 @@ ink_memo_locations_no_groups(ink_compiler_t* compiler, ink_memo_locations_group_
 static nk_error_t
 ink_memo_locations_add_group(ink_compiler_t* compiler, ink_memo_locations_group_word_array_t* groups, size_t n);
 static void ink_memo_locations_delete_group(ink_memo_locations_group_word_array_t* groups, size_t n);
-static nk_error_t ink_memo_locations_merge_groups(
-  ink_compiler_t* compiler,
-  ink_memo_locations_group_word_array_t* groups,
-  ink_memo_locations_group_word_array_t* other,
-  bool* out_result
-);
 static ink_memo_locations_group_word_t
 ink_memo_locations_word_of(ink_memo_locations_group_word_array_t* groups, size_t k);
 static bool ink_memo_locations_group(ink_memo_locations_group_word_array_t* groups, size_t n);
 static nk_error_t ink_memo_locations_add_numbers(
   ink_compiler_t* compiler,
-  ink_usize_array_t* numbers,
+  ink_u32_array_t* groups,
   size_t k,
   ink_memo_locations_group_word_t word,
-  ink_usize_array_t* skipped,
-  size_t limit
+  size_t most
+);
+static nk_error_t
+ink_memo_locations_insert_least(ink_compiler_t* compiler, ink_u32_array_t* groups, uint32_t n, size_t most);
+static nk_error_t ink_memo_locations_merge_least(
+  ink_compiler_t* compiler,
+  ink_u32_array_t* merged,
+  ink_u32_array_t* a,
+  ink_u32_array_t* b,
+  size_t most
+);
+static nk_error_t ink_memo_locations_least_but(
+  ink_compiler_t* compiler,
+  ink_u32_array_t* groups,
+  ink_u32_array_t* skipped,
+  size_t most,
+  ink_u32_array_t** out_result
 );
 
 uint64_t
@@ -260,23 +279,49 @@ nk_error_t ink_memo_locations_locations(
     *out_result = result;
     return NK_SUCCESS;
   }
-  ink_memo_locations_group_word_array_array_t* reads;
+  ink_u32_array_array_t* reads;
   err = ink_memo_locations_groups_read(compiler, self, &reads);
   if (err != NK_SUCCESS) {
     return err;
   }
-  ink_memo_locations_group_word_array_array_t* tested;
+  ink_u32_array_array_t* tested;
   err = ink_memo_locations_groups_tested(compiler, self, &tested);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  ink_memo_locations_group_word_array_array_t* compared;
-  err = ink_memo_locations_groups_compared(compiler, self, &compared);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_memo_locations_group_word_array_t* forward;
   err = ink_memo_locations_groups_set_forward(compiler, self, &forward);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  ink_memo_locations_group_word_array_array_t* compared;
+  err = ink_memo_locations_sets_compared(compiler, self, &compared);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  ink_u32_array_array_t* compared_values;
+  err = ink_memo_locations_groups_compared(
+    compiler,
+    self,
+    compared,
+    forward,
+    false,
+    INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS,
+    &compared_values
+  );
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  ink_u32_array_array_t* compared_bits;
+  err = ink_memo_locations_groups_compared(
+    compiler,
+    self,
+    compared,
+    forward,
+    true,
+    INK_MEMO_LOCATIONS_MAX_BIT_GROUPS,
+    &compared_bits
+  );
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -311,35 +356,20 @@ nk_error_t ink_memo_locations_locations(
     size_t look = location_2.look;
     // The groups whose values the keys depend on (`values`): those read,
     // and those compared that are not set only forward.
-    ink_usize_array_t* groups;
-    err = ink_usize_array_new(compiler, &groups);
+    ink_u32_array_t* groups;
+    err = ink_u32_array_new(compiler, &groups);
     if (err != NK_SUCCESS) {
       return err;
     }
-    for (size_t k = 0, count = ink_max_usize(reads->items[i]->len, compared->items[i]->len); k < count; k++) {
-      ink_memo_locations_group_word_t word = ink_memo_locations_word_of(compared->items[i], k);
-      ink_usize_array_t* array;
-      err = ink_usize_array_new(compiler, &array);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
-      err = ink_memo_locations_add_numbers(
-        compiler,
-        groups,
-        k,
-        ink_memo_locations_group_word_or(
-          ink_memo_locations_word_of(reads->items[i], k),
-          ink_memo_locations_group_word_xor(
-            word,
-            ink_memo_locations_group_word_and(word, ink_memo_locations_word_of(forward, k))
-          )
-        ),
-        array,
-        INK_MEMO_LOCATIONS_MAX_GROUPS_OF_LOCATION
-      );
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+    err = ink_memo_locations_merge_least(
+      compiler,
+      groups,
+      reads->items[i],
+      compared_values->items[i],
+      INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS
+    );
+    if (err != NK_SUCCESS) {
+      return err;
     }
     size_t nearest = self->range_heads->items[i];
     // The values that the keys depend on: of the groups, and the nearest
@@ -359,8 +389,8 @@ nk_error_t ink_memo_locations_locations(
     if (err != NK_SUCCESS) {
       return err;
     }
-    for (size_t m = 0; m < groups->len; m++) {
-      size_t item = groups->items[m];
+    for (size_t k = 0; k < groups->len; k++) {
+      uint32_t item = groups->items[k];
       if (ink_memo_locations_group(called, item) && ink_memo_locations_open(self, i, item)) {
         err = ink_usize_array_push(compiler, entered, item);
         if (err != NK_SUCCESS) {
@@ -374,41 +404,24 @@ nk_error_t ink_memo_locations_locations(
     }
     // With more bits of the groups, the location has too many keys.
     size_t bits = INK_MEMO_LOCATIONS_MAX_GROUP_BITS_OF_LOCATION;
-    ink_usize_array_t* emptied;
-    err = ink_usize_array_new(compiler, &emptied);
+    ink_u32_array_t* emptied;
+    INK_ASSERT(bits <= SIZE_MAX - 1);
+    err = ink_memo_locations_least_but(compiler, compared_bits->items[i], groups, bits + 1, &emptied);
     if (err != NK_SUCCESS) {
       return err;
     }
-    for (size_t item = 0, count_2 = compared->items[i]->len; item < count_2; item++) {
-      err = ink_memo_locations_add_numbers(
-        compiler,
-        emptied,
-        item,
-        ink_memo_locations_group_word_and(compared->items[i]->items[item], ink_memo_locations_word_of(forward, item)),
-        groups,
-        bits
-      );
-      if (err != NK_SUCCESS) {
-        return err;
-      }
-    }
-    ink_usize_array_t* set;
-    err = ink_usize_array_new(compiler, &set);
+    ink_u32_array_t* set;
+    INK_ASSERT(bits <= SIZE_MAX - 1);
+    err = ink_memo_locations_least_but(compiler, tested->items[i], groups, bits + 1, &set);
     if (err != NK_SUCCESS) {
       return err;
-    }
-    for (size_t item = 0, count_3 = tested->items[i]->len; item < count_3; item++) {
-      err = ink_memo_locations_add_numbers(compiler, set, item, tested->items[i]->items[item], groups, bits);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
     }
     INK_ASSERT(emptied->len <= SIZE_MAX - set->len);
     if (emptied->len + set->len > bits) {
       continue;
     }
-    for (size_t m = 0; m < emptied->len; m++) {
-      size_t item = emptied->items[m];
+    for (size_t k = 0; k < emptied->len; k++) {
+      uint32_t item = emptied->items[k];
       err = ink_memo_locations_dep_array_push(
         compiler,
         deps,
@@ -418,8 +431,8 @@ nk_error_t ink_memo_locations_locations(
         return err;
       }
     }
-    for (size_t m = 0; m < set->len; m++) {
-      size_t item = set->items[m];
+    for (size_t k = 0; k < set->len; k++) {
+      uint32_t item = set->items[k];
       err = ink_memo_locations_dep_array_push(
         compiler,
         deps,
@@ -432,8 +445,8 @@ nk_error_t ink_memo_locations_locations(
     bool both = look == SIZE_MAX && num_values == 0;
     if (both) {
       bool none = true;
-      for (size_t m = 0; m < deps->len; m++) {
-        uint32_t kind = deps->items[m].kind;
+      for (size_t k = 0; k < deps->len; k++) {
+        uint32_t kind = deps->items[k].kind;
         if (kind == INK_MEMO_LOCATIONS_ATOMIC) {
           none = false;
           break;
@@ -447,8 +460,8 @@ nk_error_t ink_memo_locations_locations(
     if (ink_memo_locations_keys(deps, look, self->ir->repeats) > INK_MEMO_LOCATIONS_MAX_KEYS_OF_LOCATION) {
       continue;
     }
-    for (size_t m = 0; m < groups->len; m++) {
-      size_t item = groups->items[m];
+    for (size_t k = 0; k < groups->len; k++) {
+      uint32_t item = groups->items[k];
       err = ink_memo_locations_dep_array_push(
         compiler,
         deps,
@@ -458,8 +471,8 @@ nk_error_t ink_memo_locations_locations(
         return err;
       }
     }
-    for (size_t m = 0; m < entered->len; m++) {
-      size_t item = entered->items[m];
+    for (size_t k = 0; k < entered->len; k++) {
+      size_t item = entered->items[k];
       err = ink_memo_locations_dep_array_push(
         compiler,
         deps,
@@ -797,24 +810,25 @@ static bool ink_memo_locations_reads_levels(ink_memo_locations_t* self) {
 
 /**
  * The groups whose values the matching from each block may read: those
- * of the back references of the blocks it may go to.
+ * of the back references of the blocks it may go to (the least
+ * `MAX_VALUE_GROUPS` of them, `reach`).
  */
 static nk_error_t ink_memo_locations_groups_read(
   ink_compiler_t* compiler,
   ink_memo_locations_t* self,
-  ink_memo_locations_group_word_array_array_t** out_result
+  ink_u32_array_array_t** out_result
 ) {
   nk_error_t err;
-  ink_memo_locations_group_word_array_array_t* own;
-  err = ink_memo_locations_group_word_array_array_new(compiler, &own);
+  ink_u32_array_array_t* own;
+  err = ink_u32_array_array_new(compiler, &own);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_ir_block_array_t* blocks = self->ir->blocks;
   for (size_t i = 0; i < blocks->len; i++) {
     ink_ir_block_t block = blocks->items[i];
-    ink_memo_locations_group_word_array_t* groups;
-    err = ink_memo_locations_no_groups(compiler, &groups);
+    ink_u32_array_t* groups;
+    err = ink_u32_array_new(compiler, &groups);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -827,7 +841,7 @@ static nk_error_t ink_memo_locations_groups_read(
           ink_u32_array_t* array = self->ir->group_lists->items[op.as.back_ref.groups];
           for (size_t k = 0; k < array->len; k++) {
             uint32_t item = array->items[k];
-            err = ink_memo_locations_add_group(compiler, groups, item);
+            err = ink_memo_locations_insert_least(compiler, groups, item, INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS);
             if (err != NK_SUCCESS) {
               return err;
             }
@@ -839,7 +853,7 @@ static nk_error_t ink_memo_locations_groups_read(
           ink_u32_array_t* array_2 = self->ir->group_lists->items[op.as.back_ref_back.groups];
           for (size_t k = 0; k < array_2->len; k++) {
             uint32_t item = array_2->items[k];
-            err = ink_memo_locations_add_group(compiler, groups, item);
+            err = ink_memo_locations_insert_least(compiler, groups, item, INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS);
             if (err != NK_SUCCESS) {
               return err;
             }
@@ -851,7 +865,7 @@ static nk_error_t ink_memo_locations_groups_read(
           ink_u32_array_t* array_3 = self->ir->group_lists->items[op.as.back_ref_fold.groups];
           for (size_t k = 0; k < array_3->len; k++) {
             uint32_t item = array_3->items[k];
-            err = ink_memo_locations_add_group(compiler, groups, item);
+            err = ink_memo_locations_insert_least(compiler, groups, item, INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS);
             if (err != NK_SUCCESS) {
               return err;
             }
@@ -863,7 +877,7 @@ static nk_error_t ink_memo_locations_groups_read(
           ink_u32_array_t* array_4 = self->ir->group_lists->items[op.as.back_ref_fold_back.groups];
           for (size_t k = 0; k < array_4->len; k++) {
             uint32_t item = array_4->items[k];
-            err = ink_memo_locations_add_group(compiler, groups, item);
+            err = ink_memo_locations_insert_least(compiler, groups, item, INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS);
             if (err != NK_SUCCESS) {
               return err;
             }
@@ -874,60 +888,59 @@ static nk_error_t ink_memo_locations_groups_read(
           break;
       }
     }
-    err = ink_memo_locations_group_word_array_array_push(compiler, own, groups);
+    err = ink_u32_array_array_push(compiler, own, groups);
     if (err != NK_SUCCESS) {
       return err;
     }
   }
-  return ink_memo_locations_reach(compiler, self, own, out_result);
+  return ink_memo_locations_reach(compiler, self, own, INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS, out_result);
 }
 
 /**
  * The groups that the matching from each block may test whether they are
  * set: those of the conditions (without a level) of the blocks it may go
- * to.
+ * to (the least `MAX_BIT_GROUPS` of them, `reach`).
  */
 static nk_error_t ink_memo_locations_groups_tested(
   ink_compiler_t* compiler,
   ink_memo_locations_t* self,
-  ink_memo_locations_group_word_array_array_t** out_result
+  ink_u32_array_array_t** out_result
 ) {
   nk_error_t err;
-  ink_memo_locations_group_word_array_array_t* own;
-  err = ink_memo_locations_group_word_array_array_new(compiler, &own);
+  ink_u32_array_array_t* own;
+  err = ink_u32_array_array_new(compiler, &own);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_ir_block_array_t* blocks = self->ir->blocks;
   for (size_t i = 0; i < blocks->len; i++) {
     ink_ir_block_t block = blocks->items[i];
-    ink_memo_locations_group_word_array_t* groups;
-    err = ink_memo_locations_no_groups(compiler, &groups);
+    ink_u32_array_t* groups;
+    err = ink_u32_array_new(compiler, &groups);
     if (err != NK_SUCCESS) {
       return err;
     }
     ink_ir_term_t term = block.term;
     if (term.tag == INK_IR_TERM_IF_SET) {
-      err = ink_memo_locations_add_group(compiler, groups, term.as.if_set.group);
+      err = ink_u32_array_push(compiler, groups, term.as.if_set.group);
       if (err != NK_SUCCESS) {
         return err;
       }
     }
-    err = ink_memo_locations_group_word_array_array_push(compiler, own, groups);
+    err = ink_u32_array_array_push(compiler, own, groups);
     if (err != NK_SUCCESS) {
       return err;
     }
   }
-  return ink_memo_locations_reach(compiler, self, own, out_result);
+  return ink_memo_locations_reach(compiler, self, own, INK_MEMO_LOCATIONS_MAX_BIT_GROUPS, out_result);
 }
 
 /**
- * The groups that the checks of the empty iterations after each block may
- * compare: those that an iteration may set, of each repetition that
- * checks its iterations for emptiness and may set a group, whose end the
- * matching from the block may reach.
+ * The groups that an iteration of each repetition may set, if it checks
+ * its iterations for emptiness and may set a group (none for the
+ * others), by the repetitions.
  */
-static nk_error_t ink_memo_locations_groups_compared(
+static nk_error_t ink_memo_locations_sets_compared(
   ink_compiler_t* compiler,
   ink_memo_locations_t* self,
   ink_memo_locations_group_word_array_array_t** out_result
@@ -964,30 +977,65 @@ static nk_error_t ink_memo_locations_groups_compared(
     }
     sets->items[term.as.repeat.repeat] = groups_set_from;
   }
-  ink_memo_locations_group_word_array_array_t* own;
-  err = ink_memo_locations_group_word_array_array_new(compiler, &own);
+  *out_result = sets;
+  return NK_SUCCESS;
+}
+
+/**
+ * The groups that the checks of the empty iterations after each block may
+ * compare: those that an iteration may set (`sets`, by the
+ * repetitions), of each repetition whose end the matching from the block
+ * may reach; of them, those of `forward` if `in_forward`, the others if
+ * not, the least `most` (`reach`).
+ */
+static nk_error_t ink_memo_locations_groups_compared(
+  ink_compiler_t* compiler,
+  ink_memo_locations_t* self,
+  ink_memo_locations_group_word_array_array_t* sets,
+  ink_memo_locations_group_word_array_t* forward,
+  bool in_forward,
+  size_t most,
+  ink_u32_array_array_t** out_result
+) {
+  nk_error_t err;
+  ink_u32_array_array_t* own;
+  err = ink_u32_array_array_new(compiler, &own);
   if (err != NK_SUCCESS) {
     return err;
   }
-  ink_ir_block_array_t* blocks_2 = self->ir->blocks;
-  for (size_t i = 0; i < blocks_2->len; i++) {
-    ink_ir_block_t block = blocks_2->items[i];
+  ink_ir_block_array_t* blocks = self->ir->blocks;
+  for (size_t i = 0; i < blocks->len; i++) {
+    ink_ir_block_t block = blocks->items[i];
+    ink_u32_array_t* groups;
+    err = ink_u32_array_new(compiler, &groups);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
     ink_ir_term_t term = block.term;
-    ink_memo_locations_group_word_array_t* value;
     if (term.tag == INK_IR_TERM_REPEAT_END) {
-      value = sets->items[term.as.repeat_end.repeat];
-    } else {
-      err = ink_memo_locations_no_groups(compiler, &value);
-      if (err != NK_SUCCESS) {
-        return err;
+      ink_memo_locations_group_word_array_t* array = sets->items[term.as.repeat_end.repeat];
+      for (size_t k = 0; k < array->len; k++) {
+        ink_memo_locations_group_word_t word = array->items[k];
+        ink_memo_locations_group_word_t both =
+          ink_memo_locations_group_word_and(word, ink_memo_locations_word_of(forward, k));
+        err = ink_memo_locations_add_numbers(
+          compiler,
+          groups,
+          k,
+          in_forward ? both : ink_memo_locations_group_word_xor(word, both),
+          most
+        );
+        if (err != NK_SUCCESS) {
+          return err;
+        }
       }
     }
-    err = ink_memo_locations_group_word_array_array_push(compiler, own, value);
+    err = ink_u32_array_array_push(compiler, own, groups);
     if (err != NK_SUCCESS) {
       return err;
     }
   }
-  return ink_memo_locations_reach(compiler, self, own, out_result);
+  return ink_memo_locations_reach(compiler, self, own, most, out_result);
 }
 
 /**
@@ -1231,32 +1279,27 @@ static bool ink_memo_locations_open(ink_memo_locations_t* self, size_t i, size_t
 
 /**
  * The groups that the matching from each block may read, by those that
- * the blocks read themselves (`own`): those of the blocks it may go to
- * (the least fixed point).
+ * the blocks read themselves (`own`, the least `most` of them each, an
+ * array for each block, which this changes): those of the blocks it may
+ * go to (the least fixed point), the least `most` of them.
+ *
+ * The least of the groups after a block are the least of the least of
+ * those of each block it goes to: as many of the groups as `locations`
+ * reads take the memory of the blocks, where all of them would take that
+ * of the blocks times the groups.
  */
 static nk_error_t ink_memo_locations_reach(
   ink_compiler_t* compiler,
   ink_memo_locations_t* self,
-  ink_memo_locations_group_word_array_array_t* own,
-  ink_memo_locations_group_word_array_array_t** out_result
+  ink_u32_array_array_t* own,
+  size_t most,
+  ink_u32_array_array_t** out_result
 ) {
   nk_error_t err;
-  ink_memo_locations_group_word_array_array_t* reads;
-  err = ink_memo_locations_group_word_array_array_new(compiler, &reads);
+  ink_u32_array_t* merged;
+  err = ink_u32_array_new(compiler, &merged);
   if (err != NK_SUCCESS) {
     return err;
-  }
-  for (size_t j = 0; j < own->len; j++) {
-    ink_memo_locations_group_word_array_t* item = own->items[j];
-    ink_memo_locations_group_word_array_t* copy;
-    err = ink_memo_locations_group_word_array_dup(compiler, item, &copy);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    err = ink_memo_locations_group_word_array_array_push(compiler, reads, copy);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
   }
   for (;;) {
     bool changed = false;
@@ -1266,22 +1309,41 @@ static nk_error_t ink_memo_locations_reach(
       size_t i = self->ir->blocks->len - 1 - k;
       ink_usize_array_t* array = self->successors->items[i];
       for (size_t j = 0; j < array->len; j++) {
-        size_t item = array->items[j];
-        bool merge_groups;
-        err = ink_memo_locations_merge_groups(compiler, reads->items[i], reads->items[item], &merge_groups);
+        size_t s = array->items[j];
+        if (own->items[s]->len == 0) {
+          continue;
+        }
+        while (merged->len != 0) {
+          INK_ASSERT(merged->len > 0);
+          merged->len--;
+        }
+        err = ink_memo_locations_merge_least(compiler, merged, own->items[i], own->items[s], most);
         if (err != NK_SUCCESS) {
           return err;
         }
-        if (merge_groups) {
-          changed = true;
+        if (ink_u32_array_equal(merged, own->items[i])) {
+          continue;
         }
+        while (own->items[i]->len != 0) {
+          ink_u32_array_t* array_2 = own->items[i];
+          INK_ASSERT(array_2->len > 0);
+          array_2->len--;
+        }
+        for (size_t m = 0; m < merged->len; m++) {
+          uint32_t item = merged->items[m];
+          err = ink_u32_array_push(compiler, own->items[i], item);
+          if (err != NK_SUCCESS) {
+            return err;
+          }
+        }
+        changed = true;
       }
     }
     if (!changed) {
       break;
     }
   }
-  *out_result = reads;
+  *out_result = own;
   return NK_SUCCESS;
 }
 
@@ -1568,35 +1630,6 @@ static void ink_memo_locations_delete_group(ink_memo_locations_group_word_array_
 }
 
 /**
- * Adds the groups of `other` to `groups`; whether it added one.
- */
-static nk_error_t ink_memo_locations_merge_groups(
-  ink_compiler_t* compiler,
-  ink_memo_locations_group_word_array_t* groups,
-  ink_memo_locations_group_word_array_t* other,
-  bool* out_result
-) {
-  nk_error_t err;
-  bool added = false;
-  for (size_t k = 0; k < other->len; k++) {
-    ink_memo_locations_group_word_t word = other->items[k];
-    if (k == groups->len) {
-      err = ink_memo_locations_group_word_array_push(compiler, groups, (ink_memo_locations_group_word_t){{0}});
-      if (err != NK_SUCCESS) {
-        return err;
-      }
-    }
-    if (ink_memo_locations_group_word_all_bits(groups->items[k], word)) {
-      continue;
-    }
-    groups->items[k] = ink_memo_locations_group_word_or(groups->items[k], word);
-    added = true;
-  }
-  *out_result = added;
-  return NK_SUCCESS;
-}
-
-/**
  * The word `k` of a set of the groups (0 past its words).
  */
 static ink_memo_locations_group_word_t
@@ -1615,40 +1648,153 @@ static bool ink_memo_locations_group(ink_memo_locations_group_word_array_t* grou
 }
 
 /**
- * Adds the numbers of the groups of `word`, the word `k` of a set, but
- * those of `skipped`, from the least, to `numbers`, but no more than one
- * above `limit`: as many tell only that there are more than `limit`.
- * (Called on the words in their order, without a set of the groups
- * made for each location.)
+ * Adds the numbers of the groups of `word`, the word `k` of a set, to
+ * `groups` (their numbers, from the least), while they are fewer than
+ * `most`.
  */
 static nk_error_t ink_memo_locations_add_numbers(
   ink_compiler_t* compiler,
-  ink_usize_array_t* numbers,
+  ink_u32_array_t* groups,
   size_t k,
   ink_memo_locations_group_word_t word,
-  ink_usize_array_t* skipped,
-  size_t limit
+  size_t most
 ) {
   nk_error_t err;
   if (ink_memo_locations_group_word_zero_bits(word)) {
     return NK_SUCCESS;
   }
   for (size_t bit = 0, count = INK_MEMO_LOCATIONS_WORD_BITS; bit < count; bit++) {
-    if (numbers->len > limit) {
+    if (groups->len >= most) {
       break;
     }
-    if (!ink_memo_locations_group_word_any_bits(word, ink_memo_locations_group_word_bit(bit))) {
-      continue;
-    }
-    INK_ASSERT(INK_MEMO_LOCATIONS_WORD_BITS == 0 || k <= SIZE_MAX / INK_MEMO_LOCATIONS_WORD_BITS);
-    INK_ASSERT(k * INK_MEMO_LOCATIONS_WORD_BITS <= SIZE_MAX - bit);
-    size_t n = k * INK_MEMO_LOCATIONS_WORD_BITS + bit;
-    if (!ink_usize_array_include(skipped, n)) {
-      err = ink_usize_array_push(compiler, numbers, n);
+    if (ink_memo_locations_group_word_any_bits(word, ink_memo_locations_group_word_bit(bit))) {
+      INK_ASSERT(INK_MEMO_LOCATIONS_WORD_BITS == 0 || k <= SIZE_MAX / INK_MEMO_LOCATIONS_WORD_BITS);
+      INK_ASSERT(k * INK_MEMO_LOCATIONS_WORD_BITS <= SIZE_MAX - bit);
+      INK_ASSERT(k * INK_MEMO_LOCATIONS_WORD_BITS + bit <= UINT32_MAX);
+      err = ink_u32_array_push(compiler, groups, (uint32_t)(k * INK_MEMO_LOCATIONS_WORD_BITS + bit));
       if (err != NK_SUCCESS) {
         return err;
       }
     }
   }
+  return NK_SUCCESS;
+}
+
+/**
+ * The values that the block of `bsearch_index` in `insert_least` reads.
+ */
+typedef struct {
+  uint32_t n;
+} ink_memo_locations_insert_least_block_context_t;
+
+/**
+ * Whether an item satisfies the condition of the block of `bsearch_index` in `insert_least`.
+ */
+static bool ink_memo_locations_insert_least_block(const void* element, void* context) {
+  const ink_memo_locations_insert_least_block_context_t* captured = context;
+  uint32_t n = captured->n;
+  uint32_t item = *(const uint32_t*)element;
+  return item >= n;
+}
+
+/**
+ * Adds the group `n` to the least `most` groups `groups`.
+ */
+static nk_error_t
+ink_memo_locations_insert_least(ink_compiler_t* compiler, ink_u32_array_t* groups, uint32_t n, size_t most) {
+  nk_error_t err;
+  ink_memo_locations_insert_least_block_context_t context = {.n = n};
+  size_t i = ink_u32_array_bsearch_index(groups, ink_memo_locations_insert_least_block, &context);
+  if (i == most || (i < groups->len && groups->items[i] == n)) {
+    return NK_SUCCESS;
+  }
+  err = ink_u32_array_push(compiler, groups, n);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  INK_ASSERT(groups->len >= 1);
+  size_t k = groups->len - 1;
+  while (k > i) {
+    INK_ASSERT(k >= 1);
+    groups->items[k] = groups->items[k - 1];
+    INK_ASSERT(k >= 1);
+    k -= 1;
+  }
+  groups->items[i] = n;
+  if (groups->len > most) {
+    INK_ASSERT(groups->len > 0);
+    groups->len--;
+  }
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds the least `most` groups of `a` and `b` (the least of each, from
+ * the least) to `merged` (empty), from the least.
+ */
+static nk_error_t ink_memo_locations_merge_least(
+  ink_compiler_t* compiler,
+  ink_u32_array_t* merged,
+  ink_u32_array_t* a,
+  ink_u32_array_t* b,
+  size_t most
+) {
+  nk_error_t err;
+  size_t i = 0;
+  size_t j = 0;
+  while (merged->len < most && (i < a->len || j < b->len)) {
+    if (j == b->len || (i < a->len && a->items[i] <= b->items[j])) {
+      if (j < b->len && a->items[i] == b->items[j]) {
+        INK_ASSERT(j <= SIZE_MAX - 1);
+        j += 1;
+      }
+      err = ink_u32_array_push(compiler, merged, a->items[i]);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+      INK_ASSERT(i <= SIZE_MAX - 1);
+      i += 1;
+    } else {
+      err = ink_u32_array_push(compiler, merged, b->items[j]);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+      INK_ASSERT(j <= SIZE_MAX - 1);
+      j += 1;
+    }
+  }
+  return NK_SUCCESS;
+}
+
+/**
+ * The groups of `groups` (from the least) but those of `skipped`, the
+ * first `most` of them.
+ */
+static nk_error_t ink_memo_locations_least_but(
+  ink_compiler_t* compiler,
+  ink_u32_array_t* groups,
+  ink_u32_array_t* skipped,
+  size_t most,
+  ink_u32_array_t** out_result
+) {
+  nk_error_t err;
+  ink_u32_array_t* numbers;
+  err = ink_u32_array_new(compiler, &numbers);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  for (size_t i = 0; i < groups->len; i++) {
+    uint32_t n = groups->items[i];
+    if (numbers->len == most) {
+      break;
+    }
+    if (!ink_u32_array_include(skipped, n)) {
+      err = ink_u32_array_push(compiler, numbers, n);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+    }
+  }
+  *out_result = numbers;
   return NK_SUCCESS;
 }

@@ -239,6 +239,14 @@ module Naraku
       # The bits of a word of a set of the groups.
       WORD_BITS = 64 #: usize
 
+      # The most groups of the sets of the groups after each block that
+      # `locations` reads (`reach`): of the values, one more than
+      # `MAX_GROUPS_OF_LOCATION` (which tells that there are too many); of
+      # the bits, one more than `MAX_GROUP_BITS_OF_LOCATION`, besides those of
+      # the values, which are not bits.
+      MAX_VALUE_GROUPS = MAX_GROUPS_OF_LOCATION + 1 #: usize
+      MAX_BIT_GROUPS = MAX_GROUP_BITS_OF_LOCATION + 1 + MAX_GROUPS_OF_LOCATION #: usize
+
       # @rbs @ir: IR
       # @rbs @atomic_regions: Array[usize]
       # @rbs @look_regions: Array[usize]
@@ -331,8 +339,10 @@ module Naraku
 
         reads = groups_read
         tested = groups_tested
-        compared = groups_compared
         forward = groups_set_forward
+        compared = sets_compared
+        compared_values = groups_compared(compared, forward, false, MAX_VALUE_GROUPS)
+        compared_bits = groups_compared(compared, forward, true, MAX_BIT_GROUPS)
         called = groups_set_in_subroutines
         @places.each_key do |i|
           next if in_shortest_match?(i)
@@ -345,12 +355,8 @@ module Naraku
           deps, look, = location
           # The groups whose values the keys depend on (`values`): those read,
           # and those compared that are not set only forward.
-          groups = [] #: Array[usize]
-          [reads[i].size, compared[i].size].max.times do |k|
-            word = word_of(compared[i], k)
-            add_numbers(groups, k, word_of(reads[i], k) | (word ^ (word & word_of(forward, k))), [],
-                        MAX_GROUPS_OF_LOCATION)
-          end
+          groups = [] #: Array[u32]
+          merge_least(groups, reads[i], compared_values[i], MAX_VALUE_GROUPS)
           nearest = @range_heads[i]
           # The values that the keys depend on: of the groups, and the nearest
           # end of a shortest match.
@@ -363,10 +369,8 @@ module Naraku
 
           # With more bits of the groups, the location has too many keys.
           bits = MAX_GROUP_BITS_OF_LOCATION
-          emptied = [] #: Array[usize]
-          compared[i].size.times { add_numbers(emptied, it, compared[i][it] & word_of(forward, it), groups, bits) }
-          set = [] #: Array[usize]
-          tested[i].size.times { add_numbers(set, it, tested[i][it], groups, bits) }
+          emptied = least_but(compared_bits[i], groups, bits + 1)
+          set = least_but(tested[i], groups, bits + 1)
           next if emptied.size + set.size > bits
 
           emptied.each { deps << [GROUP_EMPTY, it, 2] }
@@ -546,47 +550,47 @@ module Naraku
       end
 
       # The groups whose values the matching from each block may read: those
-      # of the back references of the blocks it may go to.
+      # of the back references of the blocks it may go to (the least
+      # `MAX_VALUE_GROUPS` of them, `reach`).
       #
-      #: () -> Array[Array[group_word]]
+      #: () -> Array[Array[u32]]
       def groups_read
-        own = [] #: Array[Array[group_word]]
+        own = [] #: Array[Array[u32]]
         @ir.blocks.each do |block|
-          groups = no_groups
+          groups = [] #: Array[u32]
           block.ops.each do |op|
             case op
             when IR::BackRef, IR::BackRefBack, IR::BackRefFold, IR::BackRefFoldBack
-              @ir.group_lists[op.groups].each { add_group(groups, it) }
+              @ir.group_lists[op.groups].each { insert_least(groups, it, MAX_VALUE_GROUPS) }
             end
           end
           own << groups
         end
-        reach(own)
+        reach(own, MAX_VALUE_GROUPS)
       end
 
       # The groups that the matching from each block may test whether they are
       # set: those of the conditions (without a level) of the blocks it may go
-      # to.
+      # to (the least `MAX_BIT_GROUPS` of them, `reach`).
       #
-      #: () -> Array[Array[group_word]]
+      #: () -> Array[Array[u32]]
       def groups_tested
-        own = [] #: Array[Array[group_word]]
+        own = [] #: Array[Array[u32]]
         @ir.blocks.each do |block|
-          groups = no_groups
+          groups = [] #: Array[u32]
           term = block.term
-          add_group(groups, term.group) if term.is_a?(IR::IfSet)
+          groups << term.group if term.is_a?(IR::IfSet)
           own << groups
         end
-        reach(own)
+        reach(own, MAX_BIT_GROUPS)
       end
 
-      # The groups that the checks of the empty iterations after each block may
-      # compare: those that an iteration may set, of each repetition that
-      # checks its iterations for emptiness and may set a group, whose end the
-      # matching from the block may reach.
+      # The groups that an iteration of each repetition may set, if it checks
+      # its iterations for emptiness and may set a group (none for the
+      # others), by the repetitions.
       #
       #: () -> Array[Array[group_word]]
-      def groups_compared
+      def sets_compared
         sets = [] #: Array[Array[group_word]]
         @ir.repeats.size.times { sets << no_groups }
         @ir.blocks.each do |block|
@@ -595,12 +599,30 @@ module Naraku
 
           sets[term.repeat] = groups_set_from(term.body, term.repeat)
         end
-        own = [] #: Array[Array[group_word]]
+        sets
+      end
+
+      # The groups that the checks of the empty iterations after each block may
+      # compare: those that an iteration may set (`sets`, by the
+      # repetitions), of each repetition whose end the matching from the block
+      # may reach; of them, those of `forward` if `in_forward`, the others if
+      # not, the least `most` (`reach`).
+      #
+      #: (Array[Array[group_word]] sets, Array[group_word] forward, bool in_forward, usize most) -> Array[Array[u32]]
+      def groups_compared(sets, forward, in_forward, most)
+        own = [] #: Array[Array[u32]]
         @ir.blocks.each do |block|
+          groups = [] #: Array[u32]
           term = block.term
-          own << (term.is_a?(IR::RepeatEnd) ? sets[term.repeat] : no_groups)
+          if term.is_a?(IR::RepeatEnd)
+            sets[term.repeat].each_with_index do |word, k|
+              both = word & word_of(forward, k)
+              add_numbers(groups, k, in_forward ? both : word ^ both, most)
+            end
+          end
+          own << groups
         end
-        reach(own)
+        reach(own, most)
       end
 
       # Whether the check of an empty iteration of the repetition `k` may
@@ -706,22 +728,37 @@ module Naraku
       end
 
       # The groups that the matching from each block may read, by those that
-      # the blocks read themselves (`own`): those of the blocks it may go to
-      # (the least fixed point).
+      # the blocks read themselves (`own`, the least `most` of them each, an
+      # array for each block, which this changes): those of the blocks it may
+      # go to (the least fixed point), the least `most` of them.
       #
-      #: (Array[Array[group_word]] own) -> Array[Array[group_word]]
-      def reach(own)
-        reads = [] #: Array[Array[group_word]]
-        own.each { reads << it.dup } # rubocop:disable Style/MapIntoArray
+      # The least of the groups after a block are the least of the least of
+      # those of each block it goes to: as many of the groups as `locations`
+      # reads take the memory of the blocks, where all of them would take that
+      # of the blocks times the groups.
+      #
+      #: (Array[Array[u32]] own, usize most) -> Array[Array[u32]]
+      def reach(own, most)
+        merged = [] #: Array[u32]
         loop do
           changed = false
           @ir.blocks.size.times do |k|
             i = @ir.blocks.size - 1 - k
-            @successors[i].each { changed = true if merge_groups(reads[i], reads[it]) }
+            @successors[i].each do |s|
+              next if own[s].empty?
+
+              merged.pop until merged.empty?
+              merge_least(merged, own[i], own[s], most)
+              next if merged == own[i]
+
+              own[i].pop until own[i].empty?
+              merged.each { own[i] << it }
+              changed = true
+            end
           end
           break unless changed
         end
-        reads
+        own
       end
 
       # The dependencies of a location in `region`, the head of the
@@ -835,21 +872,6 @@ module Naraku
         groups[n / WORD_BITS] = word ^ (word & (1 << (n % WORD_BITS)))
       end
 
-      # Adds the groups of `other` to `groups`; whether it added one.
-      #
-      #: (Array[group_word] groups, Array[group_word] other) -> bool
-      def merge_groups(groups, other)
-        added = false
-        other.each_with_index do |word, k|
-          groups << 0 if k == groups.size
-          next if groups[k].allbits?(word)
-
-          groups[k] |= word
-          added = true
-        end
-        added
-      end
-
       # The word `k` of a set of the groups (0 past its words).
       #
       #: (Array[group_word] groups, usize k) -> group_word
@@ -860,23 +882,73 @@ module Naraku
       #: (Array[group_word] groups, usize n) -> bool
       def group?(groups, n) = word_of(groups, n / WORD_BITS).anybits?(1 << (n % WORD_BITS))
 
-      # Adds the numbers of the groups of `word`, the word `k` of a set, but
-      # those of `skipped`, from the least, to `numbers`, but no more than one
-      # above `limit`: as many tell only that there are more than `limit`.
-      # (Called on the words in their order, without a set of the groups
-      # made for each location.)
+      # Adds the numbers of the groups of `word`, the word `k` of a set, to
+      # `groups` (their numbers, from the least), while they are fewer than
+      # `most`.
       #
-      #: (Array[usize] numbers, usize k, group_word word, Array[usize] skipped, usize limit) -> void
-      def add_numbers(numbers, k, word, skipped, limit)
+      #: (Array[u32] groups, usize k, group_word word, usize most) -> void
+      def add_numbers(groups, k, word, most)
         return if word.zero?
 
         WORD_BITS.times do |bit|
-          break if numbers.size > limit
-          next unless word.anybits?(1 << bit)
+          break if groups.size >= most
 
-          n = (k * WORD_BITS) + bit
+          groups << ((k * WORD_BITS) + bit) if word.anybits?(1 << bit)
+        end
+      end
+
+      # ----------------------------------------------------------------------
+      # The least groups of a set: their numbers, from the least.
+      # ----------------------------------------------------------------------
+
+      # Adds the group `n` to the least `most` groups `groups`.
+      #
+      #: (Array[u32] groups, u32 n, usize most) -> void
+      def insert_least(groups, n, most)
+        i = groups.bsearch_index { it >= n } || groups.size
+        return if i == most || (i < groups.size && groups[i] == n)
+
+        groups << n
+        k = groups.size - 1
+        while k > i
+          groups[k] = groups[k - 1]
+          k -= 1
+        end
+        groups[i] = n
+        groups.pop if groups.size > most
+      end
+
+      # Adds the least `most` groups of `a` and `b` (the least of each, from
+      # the least) to `merged` (empty), from the least.
+      #
+      #: (Array[u32] merged, Array[u32] a, Array[u32] b, usize most) -> void
+      def merge_least(merged, a, b, most)
+        i = 0 #: usize
+        j = 0 #: usize
+        while merged.size < most && (i < a.size || j < b.size)
+          if j == b.size || (i < a.size && a[i] <= b[j])
+            j += 1 if j < b.size && a[i] == b[j]
+            merged << a[i]
+            i += 1
+          else
+            merged << b[j]
+            j += 1
+          end
+        end
+      end
+
+      # The groups of `groups` (from the least) but those of `skipped`, the
+      # first `most` of them.
+      #
+      #: (Array[u32] groups, Array[u32] skipped, usize most) -> Array[u32]
+      def least_but(groups, skipped, most)
+        numbers = [] #: Array[u32]
+        groups.each do |n|
+          break if numbers.size == most
+
           numbers << n unless skipped.include?(n)
         end
+        numbers
       end
     end
   end

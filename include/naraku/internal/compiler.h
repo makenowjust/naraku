@@ -206,6 +206,17 @@
 #define INK_MEMO_LOCATIONS_WORD_BITS ((size_t)64)
 
 /**
+ * The most groups of the sets of the groups after each block that
+ * `locations` reads (`reach`): of the values, one more than
+ * `MAX_GROUPS_OF_LOCATION` (which tells that there are too many); of
+ * the bits, one more than `MAX_GROUP_BITS_OF_LOCATION`, besides those of
+ * the values, which are not bits.
+ */
+#define INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS ((size_t)17)
+
+#define INK_MEMO_LOCATIONS_MAX_BIT_GROUPS ((size_t)37)
+
+/**
  * The most keys of the memo locations of a program for each position
  * (`INK_MEMO_MAX_KEYS`).
  */
@@ -4448,6 +4459,18 @@ static inline nk_error_t ink_u32_array_slice(
 }
 
 /**
+ * Whether `array` has `item` (`array.include?(item)`).
+ */
+static inline bool ink_u32_array_include(const ink_u32_array_t* array, uint32_t item) {
+  for (size_t i = 0; i < array->len; i++) {
+    if (array->items[i] == item) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Sorts `array` in place by `compare` (`ink_compiler_sort`): `array.sort_by! { ... }` with the block made
  * a function that compares the items by their keys.
  */
@@ -4961,18 +4984,6 @@ ink_usize_array_new_filled(ink_compiler_t* compiler, size_t len, size_t item, in
   }
   (*out_array)->len = len;
   return NK_SUCCESS;
-}
-
-/**
- * Whether `array` has `item` (`array.include?(item)`).
- */
-static inline bool ink_usize_array_include(const ink_usize_array_t* array, size_t item) {
-  for (size_t i = 0; i < array->len; i++) {
-    if (array->items[i] == item) {
-      return true;
-    }
-  }
-  return false;
 }
 
 /**
@@ -7128,31 +7139,6 @@ static inline nk_error_t ink_memo_locations_group_word_array_push(
     array->items = (ink_memo_locations_group_word_t*)items;
   }
   array->items[array->len++] = item;
-  return NK_SUCCESS;
-}
-
-/**
- * Makes a copy of `array` (`array.dup`): a new array of the same items.
- */
-static inline nk_error_t ink_memo_locations_group_word_array_dup(
-  ink_compiler_t* compiler,
-  const ink_memo_locations_group_word_array_t* array,
-  ink_memo_locations_group_word_array_t** out_array
-) {
-  nk_error_t err = ink_memo_locations_group_word_array_new(compiler, out_array);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  if (array->len > 0) {
-    void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, array->len, sizeof(ink_memo_locations_group_word_t));
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    (*out_array)->items = (ink_memo_locations_group_word_t*)items;
-    memcpy(items, array->items, array->len * sizeof(ink_memo_locations_group_word_t));
-    (*out_array)->len = array->len;
-  }
   return NK_SUCCESS;
 }
 
