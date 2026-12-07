@@ -10,7 +10,7 @@ as the compiler reads them and their documentation comments
 |---|--:|--:|
 | [naraku.h](naraku.md) | 0 | 0 |
 | [naraku_prism.h](naraku_prism.md) | 6 | 0 |
-| [naraku/arena.h](naraku/arena.md) | 2 | 1 |
+| [naraku/arena.h](naraku/arena.md) | 5 | 3 |
 | [naraku/common.h](naraku/common.md) | 8 | 8 |
 | [naraku/encoding.h](naraku/encoding.md) | 168 | 99 |
 | [naraku/error.h](naraku/error.md) | 8 | 0 |
@@ -25,7 +25,7 @@ as the compiler reads them and their documentation comments
 
 ## Declarations without a description
 
-- [naraku/arena.h](naraku/arena.md): `ink_arena_chunk_t`
+- [naraku/arena.h](naraku/arena.md): `ink_arena_chunk_t`, `ink_arena_free_t`, `ink_arena_borrowed_t`
 - [naraku/common.h](naraku/common.md): `NARAKU_*` (8 macros)
 - [naraku/encoding.h](naraku/encoding.md): `nk_encoding_*` (98 variables), `NK_CASE_MAP_STATE_INIT`
 - [naraku/limits.h](naraku/limits.md): `NK_DEFAULT_*` (9 macros)
