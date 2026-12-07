@@ -94,7 +94,7 @@ static nk_error_t reserve(ink_pike_buffers_t* buf, size_t states, size_t slots, 
 }
 
 // The table is made only if it fits with the buffers in `limit` bytes.
-static nk_error_t prepare_classes(ink_pike_buffers_t* buf, const ink_program_t* prog, size_t limit, bool* usable) {
+static nk_error_t prepare_classes(ink_pike_buffers_t* buf, const nk_program_t* prog, size_t limit, bool* usable) {
   size_t states = prog->nfa.num_states;
   uint32_t count = prog->alphabet.num_classes;
   *usable = false;
@@ -138,7 +138,7 @@ static nk_error_t prepare_classes(ink_pike_buffers_t* buf, const ink_program_t* 
 // An array of the pool has the slots of the groups, then the position the
 // thread was tried from.
 typedef struct {
-  const ink_program_t* prog;
+  const nk_program_t* prog;
   const ink_nfa_state_t* states;
   ink_pike_buffers_t* buf;
   const uint8_t* str;
@@ -162,7 +162,7 @@ typedef struct {
 // An invalid character reads as the code 0, by a set only.
 static void make_row(pike_t* p, uint32_t c, uint64_t* row) {
   ink_pike_buffers_t* b = p->buf;
-  const ink_program_t* prog = p->prog;
+  const nk_program_t* prog = p->prog;
   bool valid = c != prog->alphabet.invalid;
   uint32_t code = prog->class_codes[c];
   memset(row, 0, b->classes_words * sizeof(uint64_t));
@@ -186,7 +186,7 @@ static inline const uint64_t* class_row(pike_t* p, uint32_t c) {
 }
 
 static inline const uint64_t* row_at(pike_t* p, size_t pos, size_t* clen) {
-  const ink_program_t* prog = p->prog;
+  const nk_program_t* prog = p->prog;
   uint32_t c;
   if (p->ascii && p->str[pos] < 0x80) {
     *clen = 1;
@@ -370,7 +370,7 @@ static inline uint32_t read_valid(const pike_t* p, size_t pos, size_t* clen, boo
 
 // The positions are those that the virtual machine tries.
 static size_t next_try(pike_t* p, size_t pos) {
-  const ink_program_t* prog = p->prog;
+  const nk_program_t* prog = p->prog;
   if (prog->search_next == INK_SEARCH_NEXT_SKIP) {
     return ink_prefilter_next(prog, p->s, p->ascii, p->str, p->len, pos, p->begin_of_matching, &p->cursor);
   }
@@ -380,7 +380,7 @@ static size_t next_try(pike_t* p, size_t pos) {
 // A pattern that begins with `.*` rules out the positions before the next
 // line.
 static size_t try_after(pike_t* p, size_t pos) {
-  const ink_program_t* prog = p->prog;
+  const nk_program_t* prog = p->prog;
   if (prog->search_next != INK_SEARCH_NEXT_SKIP) {
     return pos;
   }
@@ -400,7 +400,7 @@ static nk_error_t try_from(pike_t* p, int l, size_t pos) {
     }
     size_t* slots = p->buf->pool + cap * p->num_slots;
     for (size_t i = 0; i < p->num_slots; i++) {
-      slots[i] = INK_UNSET;
+      slots[i] = NK_UNSET;
     }
     slots[0] = pos;
     slots[p->num_slots - 1] = pos;
@@ -410,7 +410,7 @@ static nk_error_t try_from(pike_t* p, int l, size_t pos) {
 }
 
 nk_error_t ink_pike_search(
-  const ink_program_t* prog,
+  const nk_program_t* prog,
   ink_pike_buffers_t* buf,
   ink_check_t* check,
   size_t stack_limit,
@@ -419,7 +419,7 @@ nk_error_t ink_pike_search(
   size_t start,
   size_t begin_of_matching,
   bool anchored,
-  ink_match_t* match,
+  nk_match_t* match,
   bool* matched
 ) {
   *matched = false;
@@ -566,7 +566,7 @@ nk_error_t ink_pike_search(
       // The groups that the NFA does not record are not set.
       match->captures[0] = best_cap;
       for (size_t i = 2; i < num_groups; i++) {
-        match->captures[i] = INK_UNSET;
+        match->captures[i] = NK_UNSET;
       }
       match->tried_at = best_cap;
     }

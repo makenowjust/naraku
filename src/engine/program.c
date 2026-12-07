@@ -123,7 +123,7 @@ static void bit_set(uint64_t* bits, size_t i) {
   bits[i >> 6] |= UINT64_C(1) << (i & 63);
 }
 
-static bool label_valid(const ink_program_t* prog, const uint64_t* starts, uint32_t value) {
+static bool label_valid(const nk_program_t* prog, const uint64_t* starts, uint32_t value) {
   return value < prog->num_insns && bit_get(starts, value);
 }
 
@@ -132,7 +132,7 @@ static bool falls_through(uint32_t op) {
          op != INK_OP_NEG_LOOK_END && op != INK_OP_RETURN && op != INK_OP_SHORTEST_MATCH_END;
 }
 
-static bool peek_valid(const ink_program_t* prog, size_t i) {
+static bool peek_valid(const nk_program_t* prog, size_t i) {
   if (prog->strs[i].len != INK_PEEK_SIZE) {
     return false;
   }
@@ -145,7 +145,7 @@ static bool peek_valid(const ink_program_t* prog, size_t i) {
   return true;
 }
 
-static bool operand_valid(const ink_program_t* prog, const uint64_t* starts, uint8_t kind, uint32_t value) {
+static bool operand_valid(const nk_program_t* prog, const uint64_t* starts, uint8_t kind, uint32_t value) {
   switch ((ink_operand_kind_t)kind) {
     case INK_OPERAND_NONE:
       return value == 0;
@@ -197,7 +197,7 @@ static bool set_valid(const ink_code_set_t* set) {
   return true;
 }
 
-static bool nfa_valid(const ink_program_t* prog, const ink_nfa_t* nfa) {
+static bool nfa_valid(const nk_program_t* prog, const ink_nfa_t* nfa) {
   size_t n = nfa->num_states;
   if (n == 0) {
     return true;
@@ -252,7 +252,7 @@ static bool nfa_valid(const ink_program_t* prog, const ink_nfa_t* nfa) {
 
 // The classes of an invalid character, of the end, and of the final newline
 // (unless it is the class of the newline) are not those of the ranges.
-static bool alphabet_valid(const ink_program_t* prog) {
+static bool alphabet_valid(const nk_program_t* prog) {
   const ink_alphabet_t* a = &prog->alphabet;
   uint32_t n = a->num_classes;
   if (n == 0) {
@@ -286,7 +286,7 @@ static bool alphabet_valid(const ink_program_t* prog) {
   return true;
 }
 
-static void set_classes(ink_program_t* prog) {
+static void set_classes(nk_program_t* prog) {
   const ink_alphabet_t* a = &prog->alphabet;
   for (uint32_t c = 0; c < a->num_classes; c++) {
     prog->class_codes[c] = 0;
@@ -316,7 +316,7 @@ static uint64_t hash_bytes(uint64_t h, const void* bytes, size_t n) {
 }
 
 // The hash of the parts of the program that the automata read.
-static uint64_t fingerprint(const ink_program_t* prog) {
+static uint64_t fingerprint(const nk_program_t* prog) {
   uint64_t h = UINT64_C(0xCBF29CE484222325);
   h = hash_bytes(h, prog->nfa.states, prog->nfa.num_states * sizeof(ink_nfa_state_t));
   h = hash_bytes(h, &prog->nfa.start, sizeof(prog->nfa.start));
@@ -339,7 +339,7 @@ static uint64_t fingerprint(const ink_program_t* prog) {
   return h;
 }
 
-static bool prefilter_valid(const ink_program_t* prog) {
+static bool prefilter_valid(const nk_program_t* prog) {
   const ink_prefilter_t* pf = &prog->prefilter;
   const uint32_t flags = INK_PREFILTER_HEAD | INK_PREFILTER_LINE_HEAD | INK_PREFILTER_NEXT_LINE | INK_PREFILTER_ONCE |
                          INK_PREFILTER_LOOP_BEFORE_NEEDLE;
@@ -386,7 +386,7 @@ static bool prefilter_valid(const ink_program_t* prog) {
 }
 
 // `entries` is NULL if the table is the static array of the scheme.
-static void set_prefilter_tables(ink_program_t* prog, uint8_t* entries) {
+static void set_prefilter_tables(nk_program_t* prog, uint8_t* entries) {
   nk_scheme_t s = prog->enc->scheme;
   const ink_prefilter_t* pf = &prog->prefilter;
   if (entries != NULL) {
@@ -437,7 +437,7 @@ static void set_prefilter_tables(ink_program_t* prog, uint8_t* entries) {
 }
 
 // A memo location is in at most one instruction.
-static bool program_valid(const ink_program_t* prog, uint64_t* starts, uint64_t* memos) {
+static bool program_valid(const nk_program_t* prog, uint64_t* starts, uint64_t* memos) {
   // A label and a memo location are in 24 bits.
   if (prog->num_insns == 0 || prog->num_insns > (size_t)INK_SLOT_A_MAX + 1 || prog->num_memo_locations > INK_NO_MEMO) {
     return false;
@@ -522,7 +522,7 @@ static bool program_valid(const ink_program_t* prog, uint64_t* starts, uint64_t*
 
 // Also sets the keys and the strides; the keys of the locations with groups
 // come after those in the bits.
-static bool memo_locations_valid(ink_program_t* prog, const uint64_t* starts) {
+static bool memo_locations_valid(nk_program_t* prog, const uint64_t* starts) {
   // The keys of the countdown saturate at `SIZE_MAX`.
   size_t keys = 0;
   size_t bits_keys = 0;
@@ -677,7 +677,7 @@ static bool memo_locations_valid(ink_program_t* prog, const uint64_t* starts) {
   return true;
 }
 
-static bool options_valid(const ink_program_t* prog) {
+static bool options_valid(const nk_program_t* prog) {
   if (prog->no_backtrack && prog->nfa.num_states == 0) {
     return false;
   }
@@ -796,7 +796,7 @@ static void set_ascii_bitmap(ink_code_set_t* set) {
 
 // The program of the automata of the absence operators shares the sets and the
 // strings of `prog`, and its instructions FAIL.
-static nk_error_t new_absences_program(const nk_encoding_t* enc, const ink_program_desc_t* desc, ink_program_t* prog) {
+static nk_error_t new_absences_program(const nk_encoding_t* enc, const ink_program_desc_t* desc, nk_program_t* prog) {
   bool any = false;
   for (size_t i = 0; i < prog->num_shortest_matches; i++) {
     any = any || (prog->absences[i].flags & INK_ABSENCE_DFA) != 0;
@@ -824,7 +824,7 @@ static nk_error_t new_absences_program(const nk_encoding_t* enc, const ink_progr
   automata.nfa.search_start = 0;
   automata.reverse_nfa.start = 0;
   automata.reverse_nfa.search_start = 0;
-  ink_program_t* sub;
+  nk_program_t* sub;
   nk_error_t err = ink_program_new(enc, &automata, &sub);
   if (err != NK_SUCCESS) {
     return err;
@@ -837,7 +837,7 @@ static nk_error_t new_absences_program(const nk_encoding_t* enc, const ink_progr
       (sub->alphabet.num_classes == 0 || a->search >= (backward ? sub->reverse_nfa : sub->nfa).num_states ||
        a->start >= (backward ? sub->nfa : sub->reverse_nfa).num_states)
     ) {
-      ink_program_free(sub);
+      nk_program_free(sub);
       return NK_ERR_INVALID_PROGRAM;
     }
   }
@@ -845,9 +845,9 @@ static nk_error_t new_absences_program(const nk_encoding_t* enc, const ink_progr
   return NK_SUCCESS;
 }
 
-nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, ink_program_t** out) {
+nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, nk_program_t** out) {
   *out = NULL;
-  size_t size = sizeof(ink_program_t);
+  size_t size = sizeof(nk_program_t);
   size_t insns_at, strs_at, fold_strs_at, folds_at, sets_at, group_lists_at, repeats_at, bytes_at, codes_at, nums_at,
     ranges_at, memo_locations_at, memo_deps_at, memo_bases_at, memo_value_bits_at, memo_location_groups_at,
     memo_plain_keys_at, memo_strides_at, nfa_at, reverse_nfa_at, alphabet_at, class_codes_at, absences_at,
@@ -950,7 +950,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   if (block == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  ink_program_t* prog = (ink_program_t*)(void*)block;
+  nk_program_t* prog = (nk_program_t*)(void*)block;
   prog->enc = enc;
   prog->insns = (ink_insn_t*)(void*)(block + insns_at);
   prog->num_insns = desc->num_insns;
@@ -1158,33 +1158,37 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   return NK_SUCCESS;
 }
 
-void ink_program_free(ink_program_t* prog) {
-  if (prog != NULL) {
-    ink_program_free(prog->absences_program);
-    NARAKU_XFREE_SIZED(prog, prog->size);
+void nk_program_free(nk_program_t* program) {
+  if (program != NULL) {
+    nk_program_free(program->absences_program);
+    NARAKU_XFREE_SIZED(program, program->size);
   }
 }
 
-size_t ink_program_num_captures(const ink_program_t* prog) {
-  return prog->num_captures;
+size_t nk_program_num_captures(const nk_program_t* program) {
+  return program->num_captures;
 }
 
-bool ink_program_linear_time(const ink_program_t* prog) {
-  return prog->memo_linear || prog->no_backtrack;
+bool nk_program_linear_time(const nk_program_t* program) {
+  return program->memo_linear || program->no_backtrack;
 }
 
-const nk_match_limits_t* ink_program_match_limits(const ink_program_t* prog) {
+size_t nk_program_size(const nk_program_t* program) {
+  return program->size + (program->absences_program != NULL ? nk_program_size(program->absences_program) : 0);
+}
+
+const nk_match_limits_t* ink_program_match_limits(const nk_program_t* prog) {
   return &prog->match_limits;
 }
 
-const nk_match_options_t* ink_program_match_options(const ink_program_t* prog) {
+const nk_match_options_t* ink_program_match_options(const nk_program_t* prog) {
   return &prog->match_options;
 }
 
-bool ink_program_has_nfa(const ink_program_t* prog) {
+bool ink_program_has_nfa(const nk_program_t* prog) {
   return prog->nfa.num_states > 0;
 }
 
-bool ink_program_has_dfa(const ink_program_t* prog) {
+bool ink_program_has_dfa(const nk_program_t* prog) {
   return prog->alphabet.num_classes > 0;
 }

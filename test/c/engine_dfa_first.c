@@ -53,7 +53,7 @@ static uint32_t opcode(const char* name) {
   return 0;
 }
 
-static ink_program_t* new_program(void) {
+static nk_program_t* new_program(void) {
   ink_insn_t insns[1];
   memset(insns, 0, sizeof(insns));
   insns[0].words[0] = opcode("fail");
@@ -67,13 +67,13 @@ static ink_program_t* new_program(void) {
     .alphabet = {.num_classes = 7, .invalid = 5, .end = 6, .final_newline = 0, .ranges = RANGES, .num_ranges = 5},
     .prefilter = {.kind = INK_PREFILTER_NONE, .max_to_end = INK_PREFILTER_NO_BOUND},
   };
-  ink_program_t* prog = NULL;
+  nk_program_t* prog = NULL;
   CHECK_EQ(ink_program_new(&nk_encoding_utf_8, &desc, &prog), NK_SUCCESS, "the program");
   return prog;
 }
 
 static size_t
-first(const ink_program_t* prog, ink_dfa_t* dfa, size_t limit, bool reverse, uint32_t root, size_t pos, size_t bound) {
+first(const nk_program_t* prog, ink_dfa_t* dfa, size_t limit, bool reverse, uint32_t root, size_t pos, size_t bound) {
   ink_check_t check;
   memset(&check, 0, sizeof(check));
   ink_check_begin(&check, 0);
@@ -96,7 +96,7 @@ first(const ink_program_t* prog, ink_dfa_t* dfa, size_t limit, bool reverse, uin
 
 static void test_first_matches(const void* arg) {
   (void)arg;
-  ink_program_t* prog = new_program();
+  nk_program_t* prog = new_program();
   if (prog == NULL) {
     return;
   }
@@ -135,7 +135,7 @@ static void test_first_matches(const void* arg) {
   memset(&none, 0, sizeof(none));
   CHECK_EQ(first(prog, &none, 0, false, 6, 0, 0), SIZE_MAX - 1, "without a cache");
   ink_dfa_free(&none);
-  ink_program_free(prog);
+  nk_program_free(prog);
 }
 
 void engine_dfa_first_register(test_add_fn_t add) {
