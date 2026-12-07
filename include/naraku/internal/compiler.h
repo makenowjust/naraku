@@ -275,7 +275,7 @@ typedef struct {
 } ink_case_folds_table_key_t;
 
 /**
- * An array of `uint32_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `uint32_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   uint32_t* items;
@@ -301,7 +301,7 @@ typedef struct {
 } ink_case_folds_table_key_to_u32_array_map_entry_t;
 
 /**
- * A Hash of Ruby from `ink_case_folds_table_key_t` to `ink_u32_array_t*`, in the
+ * A Hash of Ruby from `ink_case_folds_table_key_t` to `ink_u32_array_t*`, in an
  * arena of the compiler: its entries in the order in which they were added (as
  * Ruby iterates them), and their hash table (`ink_compiler_table_find`).
  */
@@ -321,7 +321,7 @@ typedef struct {
 } ink_u32_to_u32_array_map_entry_t;
 
 /**
- * A Hash of Ruby from `uint32_t` to `ink_u32_array_t*`, in the arena of the
+ * A Hash of Ruby from `uint32_t` to `ink_u32_array_t*`, in an arena of the
  * compiler: its entries in the order in which they were added (as Ruby iterates
  * them), and their hash table (`ink_compiler_table_find`).
  */
@@ -342,7 +342,7 @@ typedef struct {
 
 /**
  * A Hash of Ruby from `ink_case_folds_table_key_t` to
- * `ink_u32_to_u32_array_map_t*`, in the arena of the compiler: its entries in the
+ * `ink_u32_to_u32_array_map_t*`, in an arena of the compiler: its entries in the
  * order in which they were added (as Ruby iterates them), and their hash table
  * (`ink_compiler_table_find`).
  */
@@ -354,7 +354,7 @@ typedef struct {
 } ink_case_folds_table_key_to_u32_to_u32_array_map_map_t;
 
 /**
- * An array of `ink_u32_array_t*` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_u32_array_t*` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_u32_array_t** items;
@@ -372,7 +372,7 @@ typedef struct {
 
 /**
  * A Hash of Ruby from `ink_case_folds_table_key_t` to `ink_u32_array_array_t*`, in
- * the arena of the compiler: its entries in the order in which they were added (as
+ * an arena of the compiler: its entries in the order in which they were added (as
  * Ruby iterates them), and their hash table (`ink_compiler_table_find`).
  */
 typedef struct {
@@ -400,7 +400,7 @@ typedef struct {
 } ink_names_char_name_t;
 
 /**
- * An array of `uint8_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `uint8_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   uint8_t* items;
@@ -490,7 +490,7 @@ typedef struct {
 } ink_tree_class_expr_t;
 
 /**
- * An array of `ink_tree_node_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_tree_node_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_tree_node_t* items;
@@ -499,7 +499,7 @@ typedef struct {
 } ink_tree_node_array_t;
 
 /**
- * An array of `ink_tree_class_expr_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_tree_class_expr_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_tree_class_expr_t* items;
@@ -508,7 +508,7 @@ typedef struct {
 } ink_tree_class_expr_array_t;
 
 /**
- * An array of `size_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `size_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   size_t* items;
@@ -526,7 +526,7 @@ typedef struct {
 } ink_char_sets_prop_key_t;
 
 /**
- * An array of `ink_code_range_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_code_range_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_code_range_t* items;
@@ -565,7 +565,7 @@ typedef struct {
 
 /**
  * A Hash of Ruby from `ink_char_sets_prop_key_t` to `ink_code_range_array_t*`, in
- * the arena of the compiler: its entries in the order in which they were added (as
+ * an arena of the compiler: its entries in the order in which they were added (as
  * Ruby iterates them), and their hash table (`ink_compiler_table_find`).
  */
 typedef struct {
@@ -621,7 +621,7 @@ typedef struct {
 } ink_class_set_key_t;
 
 /**
- * An array of `ink_class_set_node_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_class_set_node_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_class_set_node_t* items;
@@ -630,7 +630,7 @@ typedef struct {
 } ink_class_set_node_array_t;
 
 /**
- * An array of `ink_class_set_key_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_class_set_key_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_class_set_key_t* items;
@@ -639,7 +639,7 @@ typedef struct {
 } ink_class_set_key_array_t;
 
 /**
- * An array of `ink_usize_array_t*` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_usize_array_t*` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_usize_array_t** items;
@@ -666,9 +666,9 @@ typedef struct {
 } ink_u32_array_to_usize_map_entry_t;
 
 /**
- * A Hash of Ruby from `ink_u32_array_t*` to `size_t`, in the arena of the
- * compiler: its entries in the order in which they were added (as Ruby iterates
- * them), and their hash table (`ink_compiler_table_find`).
+ * A Hash of Ruby from `ink_u32_array_t*` to `size_t`, in an arena of the compiler:
+ * its entries in the order in which they were added (as Ruby iterates them), and
+ * their hash table (`ink_compiler_table_find`).
  */
 typedef struct {
   ink_u32_array_to_usize_map_entry_t* entries;
@@ -678,7 +678,7 @@ typedef struct {
 } ink_u32_array_to_usize_map_t;
 
 /**
- * An array of `bool` (an Array of Ruby), in the arena of the compiler.
+ * An array of `bool` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   bool* items;
@@ -1229,7 +1229,7 @@ typedef struct {
 } ink_ir_op_t;
 
 /**
- * An array of `ink_ir_op_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_ir_op_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_ir_op_t* items;
@@ -1376,7 +1376,7 @@ typedef struct {
 } ink_ir_shortest_match_contents_t;
 
 /**
- * An array of `ink_ir_block_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_ir_block_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_ir_block_t* items;
@@ -1385,7 +1385,7 @@ typedef struct {
 } ink_ir_block_array_t;
 
 /**
- * An array of `ink_ir_region_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_ir_region_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_ir_region_t* items;
@@ -1394,7 +1394,7 @@ typedef struct {
 } ink_ir_region_array_t;
 
 /**
- * An array of `ink_u8_array_t*` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_u8_array_t*` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_u8_array_t** items;
@@ -1403,7 +1403,7 @@ typedef struct {
 } ink_u8_array_array_t;
 
 /**
- * An array of `ink_ir_fold_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_ir_fold_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_ir_fold_t* items;
@@ -1412,7 +1412,7 @@ typedef struct {
 } ink_ir_fold_array_t;
 
 /**
- * An array of `ink_code_range_array_t*` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_code_range_array_t*` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_code_range_array_t** items;
@@ -1421,7 +1421,7 @@ typedef struct {
 } ink_code_range_array_array_t;
 
 /**
- * An array of `ink_ir_repetition_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_ir_repetition_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_ir_repetition_t* items;
@@ -1430,7 +1430,7 @@ typedef struct {
 } ink_ir_repetition_array_t;
 
 /**
- * An array of `ink_ir_look_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_ir_look_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_ir_look_t* items;
@@ -1439,7 +1439,7 @@ typedef struct {
 } ink_ir_look_array_t;
 
 /**
- * An array of `ink_ir_shortest_match_contents_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_ir_shortest_match_contents_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_ir_shortest_match_contents_t* items;
@@ -1456,7 +1456,7 @@ typedef struct {
 } ink_u8_array_to_usize_map_entry_t;
 
 /**
- * A Hash of Ruby from `ink_u8_array_t*` to `size_t`, in the arena of the compiler:
+ * A Hash of Ruby from `ink_u8_array_t*` to `size_t`, in an arena of the compiler:
  * its entries in the order in which they were added (as Ruby iterates them), and
  * their hash table (`ink_compiler_table_find`).
  */
@@ -1476,7 +1476,7 @@ typedef struct {
 } ink_ir_fold_to_usize_map_entry_t;
 
 /**
- * A Hash of Ruby from `ink_ir_fold_t` to `size_t`, in the arena of the compiler:
+ * A Hash of Ruby from `ink_ir_fold_t` to `size_t`, in an arena of the compiler:
  * its entries in the order in which they were added (as Ruby iterates them), and
  * their hash table (`ink_compiler_table_find`).
  */
@@ -1496,7 +1496,7 @@ typedef struct {
 } ink_code_range_array_to_usize_map_entry_t;
 
 /**
- * A Hash of Ruby from `ink_code_range_array_t*` to `size_t`, in the arena of the
+ * A Hash of Ruby from `ink_code_range_array_t*` to `size_t`, in an arena of the
  * compiler: its entries in the order in which they were added (as Ruby iterates
  * them), and their hash table (`ink_compiler_table_find`).
  */
@@ -1707,7 +1707,7 @@ typedef struct {
 } ink_builder_task_t;
 
 /**
- * An array of `ink_u32_array_array_t*` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_u32_array_array_t*` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_u32_array_array_t** items;
@@ -1716,7 +1716,7 @@ typedef struct {
 } ink_u32_array_array_array_t;
 
 /**
- * An array of `ink_builder_task_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_builder_task_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_builder_task_t* items;
@@ -1725,7 +1725,7 @@ typedef struct {
 } ink_builder_task_array_t;
 
 /**
- * An array of `ink_builder_subroutine_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_builder_subroutine_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_builder_subroutine_t* items;
@@ -1742,7 +1742,7 @@ typedef struct {
 } ink_builder_subroutine_to_usize_map_entry_t;
 
 /**
- * A Hash of Ruby from `ink_builder_subroutine_t` to `size_t`, in the arena of the
+ * A Hash of Ruby from `ink_builder_subroutine_t` to `size_t`, in an arena of the
  * compiler: its entries in the order in which they were added (as Ruby iterates
  * them), and their hash table (`ink_compiler_table_find`).
  */
@@ -1762,7 +1762,7 @@ typedef struct {
 } ink_builder_trie_edge_to_usize_map_entry_t;
 
 /**
- * A Hash of Ruby from `ink_builder_trie_edge_t` to `size_t`, in the arena of the
+ * A Hash of Ruby from `ink_builder_trie_edge_t` to `size_t`, in an arena of the
  * compiler: its entries in the order in which they were added (as Ruby iterates
  * them), and their hash table (`ink_compiler_table_find`).
  */
@@ -1999,9 +1999,9 @@ typedef struct {
 } ink_usize_to_first_bytes_byte_set_map_entry_t;
 
 /**
- * A Hash of Ruby from `size_t` to `ink_first_bytes_byte_set_t`, in the arena of
- * the compiler: its entries in the order in which they were added (as Ruby
- * iterates them), and their hash table (`ink_compiler_table_find`).
+ * A Hash of Ruby from `size_t` to `ink_first_bytes_byte_set_t`, in an arena of the
+ * compiler: its entries in the order in which they were added (as Ruby iterates
+ * them), and their hash table (`ink_compiler_table_find`).
  */
 typedef struct {
   ink_usize_to_first_bytes_byte_set_map_entry_t* entries;
@@ -2020,7 +2020,7 @@ typedef struct {
 
 /**
  * A Hash of Ruby from `ink_first_bytes_folded_str_t` to
- * `ink_first_bytes_byte_set_t`, in the arena of the compiler: its entries in the
+ * `ink_first_bytes_byte_set_t`, in an arena of the compiler: its entries in the
  * order in which they were added (as Ruby iterates them), and their hash table
  * (`ink_compiler_table_find`).
  */
@@ -2032,7 +2032,7 @@ typedef struct {
 } ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t;
 
 /**
- * An array of `ink_first_bytes_byte_set_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_first_bytes_byte_set_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_first_bytes_byte_set_t* items;
@@ -2135,7 +2135,7 @@ typedef struct {
 } ink_lengths_folded_str_to_lengths_length_map_entry_t;
 
 /**
- * A Hash of Ruby from `ink_lengths_folded_str_t` to `ink_lengths_length_t`, in the
+ * A Hash of Ruby from `ink_lengths_folded_str_t` to `ink_lengths_length_t`, in an
  * arena of the compiler: its entries in the order in which they were added (as
  * Ruby iterates them), and their hash table (`ink_compiler_table_find`).
  */
@@ -2147,7 +2147,7 @@ typedef struct {
 } ink_lengths_folded_str_to_lengths_length_map_t;
 
 /**
- * An array of `ink_lengths_edge_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_lengths_edge_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_lengths_edge_t* items;
@@ -2156,7 +2156,7 @@ typedef struct {
 } ink_lengths_edge_array_t;
 
 /**
- * An array of `ink_lengths_edge_array_t*` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_lengths_edge_array_t*` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_lengths_edge_array_t** items;
@@ -2165,7 +2165,7 @@ typedef struct {
 } ink_lengths_edge_array_array_t;
 
 /**
- * An array of `size_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `size_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   size_t* items;
@@ -2174,7 +2174,7 @@ typedef struct {
 } ink_usize_optional_array_t;
 
 /**
- * An array of `ink_lengths_length_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_lengths_length_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_lengths_length_t* items;
@@ -2230,7 +2230,7 @@ typedef struct {
 } ink_automaton_fold_way_t;
 
 /**
- * An array of `ink_automaton_state_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_automaton_state_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_automaton_state_t* items;
@@ -2247,7 +2247,7 @@ typedef struct {
 } ink_automaton_rooted_t;
 
 /**
- * An array of `ink_alphabet_nfa_state_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_alphabet_nfa_state_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_alphabet_nfa_state_t* items;
@@ -2290,7 +2290,7 @@ typedef struct {
 } ink_automaton_absence_t;
 
 /**
- * An array of `ink_automaton_absence_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_automaton_absence_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_automaton_absence_t* items;
@@ -2400,7 +2400,7 @@ typedef struct {
 } ink_automaton_block_key_to_usize_map_entry_t;
 
 /**
- * A Hash of Ruby from `ink_automaton_block_key_t` to `size_t`, in the arena of the
+ * A Hash of Ruby from `ink_automaton_block_key_t` to `size_t`, in an arena of the
  * compiler: its entries in the order in which they were added (as Ruby iterates
  * them), and their hash table (`ink_compiler_table_find`).
  */
@@ -2420,7 +2420,7 @@ typedef struct {
 } ink_automaton_head_key_to_usize_map_entry_t;
 
 /**
- * A Hash of Ruby from `ink_automaton_head_key_t` to `size_t`, in the arena of the
+ * A Hash of Ruby from `ink_automaton_head_key_t` to `size_t`, in an arena of the
  * compiler: its entries in the order in which they were added (as Ruby iterates
  * them), and their hash table (`ink_compiler_table_find`).
  */
@@ -2432,7 +2432,7 @@ typedef struct {
 } ink_automaton_head_key_to_usize_map_t;
 
 /**
- * An array of `ink_automaton_pending_block_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_automaton_pending_block_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_automaton_pending_block_t* items;
@@ -2441,7 +2441,7 @@ typedef struct {
 } ink_automaton_pending_block_array_t;
 
 /**
- * An array of `ink_automaton_context_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_automaton_context_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_automaton_context_t* items;
@@ -2458,7 +2458,7 @@ typedef struct {
 } ink_automaton_copy_key_to_usize_map_entry_t;
 
 /**
- * A Hash of Ruby from `ink_automaton_copy_key_t` to `size_t`, in the arena of the
+ * A Hash of Ruby from `ink_automaton_copy_key_t` to `size_t`, in an arena of the
  * compiler: its entries in the order in which they were added (as Ruby iterates
  * them), and their hash table (`ink_compiler_table_find`).
  */
@@ -2470,7 +2470,7 @@ typedef struct {
 } ink_automaton_copy_key_to_usize_map_t;
 
 /**
- * An array of `ink_automaton_pending_copy_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_automaton_pending_copy_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_automaton_pending_copy_t* items;
@@ -2528,7 +2528,7 @@ typedef struct {
 } ink_prefilter_rows_frame_t;
 
 /**
- * An array of `ink_prefilter_rows_row_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_prefilter_rows_row_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_prefilter_rows_row_t* items;
@@ -2537,7 +2537,7 @@ typedef struct {
 } ink_prefilter_rows_row_array_t;
 
 /**
- * An array of `ink_first_bytes_byte_set_array_t*` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_first_bytes_byte_set_array_t*` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_first_bytes_byte_set_array_t** items;
@@ -2546,7 +2546,7 @@ typedef struct {
 } ink_first_bytes_byte_set_array_array_t;
 
 /**
- * An array of `ink_prefilter_rows_frame_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_prefilter_rows_frame_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_prefilter_rows_frame_t* items;
@@ -2574,7 +2574,7 @@ typedef struct {
 } ink_prefilter_literals_spelling_t;
 
 /**
- * An array of `ink_prefilter_literals_literal_place_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_prefilter_literals_literal_place_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_prefilter_literals_literal_place_t* items;
@@ -2661,7 +2661,7 @@ typedef struct {
 } ink_memo_locations_dep_t;
 
 /**
- * An array of `ink_memo_locations_dep_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_memo_locations_dep_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_memo_locations_dep_t* items;
@@ -2873,9 +2873,9 @@ typedef struct {
 } ink_usize_to_bool_map_entry_t;
 
 /**
- * A Hash of Ruby from `size_t` to `bool`, in the arena of the compiler: its
- * entries in the order in which they were added (as Ruby iterates them), and their
- * hash table (`ink_compiler_table_find`).
+ * A Hash of Ruby from `size_t` to `bool`, in an arena of the compiler: its entries
+ * in the order in which they were added (as Ruby iterates them), and their hash
+ * table (`ink_compiler_table_find`).
  */
 typedef struct {
   ink_usize_to_bool_map_entry_t* entries;
@@ -3039,7 +3039,7 @@ typedef struct {
 } ink_lowering_memo_location_t;
 
 /**
- * An array of `ink_lowering_memo_location_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_lowering_memo_location_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_lowering_memo_location_t* items;
@@ -3060,7 +3060,7 @@ typedef struct {
 } ink_lowering_memoization_t;
 
 /**
- * An array of `ink_lowering_insn_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_lowering_insn_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_lowering_insn_t* items;
@@ -3077,7 +3077,7 @@ typedef struct {
 } ink_memo_locations_location_optional_t;
 
 /**
- * An array of `ink_memo_locations_location_optional_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_memo_locations_location_optional_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_memo_locations_location_optional_t* items;
@@ -3086,7 +3086,7 @@ typedef struct {
 } ink_memo_locations_location_optional_array_t;
 
 /**
- * An array of `ink_lowering_memoized_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_lowering_memoized_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_lowering_memoized_t* items;
@@ -3095,7 +3095,7 @@ typedef struct {
 } ink_lowering_memoized_array_t;
 
 /**
- * An array of `ink_lowering_fixup_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_lowering_fixup_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_lowering_fixup_t* items;
@@ -3104,7 +3104,7 @@ typedef struct {
 } ink_lowering_fixup_array_t;
 
 /**
- * An array of `ink_lowering_stub_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_lowering_stub_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_lowering_stub_t* items;
@@ -3121,7 +3121,7 @@ typedef struct {
 } ink_lowering_char_loop_optional_t;
 
 /**
- * An array of `ink_lowering_char_loop_optional_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_lowering_char_loop_optional_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_lowering_char_loop_optional_t* items;
@@ -3219,7 +3219,7 @@ typedef struct {
 } ink_pipeline_lowered_t;
 
 /**
- * An array of `ink_class_set_reader_operation_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_class_set_reader_operation_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_class_set_reader_operation_t* items;
@@ -3228,7 +3228,7 @@ typedef struct {
 } ink_class_set_reader_operation_array_t;
 
 /**
- * An array of `ink_recursion_at_same_position_edge_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_recursion_at_same_position_edge_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_recursion_at_same_position_edge_t* items;
@@ -3237,7 +3237,7 @@ typedef struct {
 } ink_recursion_at_same_position_edge_array_t;
 
 /**
- * An array of `ink_recursion_at_same_position_visit_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_recursion_at_same_position_visit_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_recursion_at_same_position_visit_t* items;
@@ -3246,7 +3246,7 @@ typedef struct {
 } ink_recursion_at_same_position_visit_array_t;
 
 /**
- * An array of `ink_alphabet_class_range_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_alphabet_class_range_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_alphabet_class_range_t* items;
@@ -3255,7 +3255,7 @@ typedef struct {
 } ink_alphabet_class_range_array_t;
 
 /**
- * An array of `ink_lengths_fold_option_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_lengths_fold_option_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_lengths_fold_option_t* items;
@@ -3264,7 +3264,7 @@ typedef struct {
 } ink_lengths_fold_option_array_t;
 
 /**
- * An array of `ink_lengths_fold_way_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_lengths_fold_way_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_lengths_fold_way_t* items;
@@ -3273,7 +3273,7 @@ typedef struct {
 } ink_lengths_fold_way_array_t;
 
 /**
- * An array of `ink_lengths_heap_item_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_lengths_heap_item_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_lengths_heap_item_t* items;
@@ -3298,7 +3298,7 @@ typedef struct {
 } ink_lengths_length_optional_t;
 
 /**
- * A Set of Ruby of `uint32_t`, in the arena of the compiler: its entries in the
+ * A Set of Ruby of `uint32_t`, in an arena of the compiler: its entries in the
  * order in which they were added (as Ruby iterates them), and their hash table
  * (`ink_compiler_table_find`).
  */
@@ -3318,7 +3318,7 @@ typedef struct {
 } ink_usize_to_memo_locations_location_map_entry_t;
 
 /**
- * A Hash of Ruby from `size_t` to `ink_memo_locations_location_t`, in the arena of
+ * A Hash of Ruby from `size_t` to `ink_memo_locations_location_t`, in an arena of
  * the compiler: its entries in the order in which they were added (as Ruby
  * iterates them), and their hash table (`ink_compiler_table_find`).
  */
@@ -3330,7 +3330,7 @@ typedef struct {
 } ink_usize_to_memo_locations_location_map_t;
 
 /**
- * An array of `ink_memo_locations_sureness_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_memo_locations_sureness_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_memo_locations_sureness_t* items;
@@ -3339,7 +3339,7 @@ typedef struct {
 } ink_memo_locations_sureness_array_t;
 
 /**
- * An array of `ink_memo_locations_group_word_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_memo_locations_group_word_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_memo_locations_group_word_t* items;
@@ -3348,7 +3348,7 @@ typedef struct {
 } ink_memo_locations_group_word_array_t;
 
 /**
- * An array of `ink_memo_locations_group_word_array_t*` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_memo_locations_group_word_array_t*` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_memo_locations_group_word_array_t** items;
@@ -3357,7 +3357,7 @@ typedef struct {
 } ink_memo_locations_group_word_array_array_t;
 
 /**
- * An array of `nk_unfold_item_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `nk_unfold_item_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   nk_unfold_item_t* items;
@@ -3366,7 +3366,7 @@ typedef struct {
 } ink_unfold_item_array_t;
 
 /**
- * An array of `ink_case_folds_multi_fold_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_case_folds_multi_fold_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_case_folds_multi_fold_t* items;
@@ -3383,7 +3383,7 @@ typedef struct {
 } ink_range_t;
 
 /**
- * An array of `ink_range_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_range_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_range_t* items;
@@ -3392,7 +3392,7 @@ typedef struct {
 } ink_range_array_t;
 
 /**
- * An array of `ink_recursion_at_same_position_cursor_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_recursion_at_same_position_cursor_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_recursion_at_same_position_cursor_t* items;
@@ -3401,7 +3401,7 @@ typedef struct {
 } ink_recursion_at_same_position_cursor_array_t;
 
 /**
- * An array of `uint64_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `uint64_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   uint64_t* items;
@@ -3410,7 +3410,7 @@ typedef struct {
 } ink_u32_optional_array_t;
 
 /**
- * An array of `ink_lengths_frame_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_lengths_frame_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_lengths_frame_t* items;
@@ -3419,7 +3419,7 @@ typedef struct {
 } ink_lengths_frame_array_t;
 
 /**
- * An array of `ink_automaton_fold_way_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_automaton_fold_way_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_automaton_fold_way_t* items;
@@ -3428,7 +3428,7 @@ typedef struct {
 } ink_automaton_fold_way_array_t;
 
 /**
- * A Set of Ruby of `ink_prefilter_literals_literal_place_t`, in the arena of the
+ * A Set of Ruby of `ink_prefilter_literals_literal_place_t`, in an arena of the
  * compiler: its entries in the order in which they were added (as Ruby iterates
  * them), and their hash table (`ink_compiler_table_find`).
  */
@@ -3440,8 +3440,8 @@ typedef struct {
 } ink_prefilter_literals_literal_place_set_t;
 
 /**
- * A Set of Ruby of `size_t`, in the arena of the compiler: its entries in the
- * order in which they were added (as Ruby iterates them), and their hash table
+ * A Set of Ruby of `size_t`, in an arena of the compiler: its entries in the order
+ * in which they were added (as Ruby iterates them), and their hash table
  * (`ink_compiler_table_find`).
  */
 typedef struct {
@@ -3452,7 +3452,7 @@ typedef struct {
 } ink_usize_set_t;
 
 /**
- * A Set of Ruby of `ink_prefilter_reader_entered_t`, in the arena of the compiler:
+ * A Set of Ruby of `ink_prefilter_reader_entered_t`, in an arena of the compiler:
  * its entries in the order in which they were added (as Ruby iterates them), and
  * their hash table (`ink_compiler_table_find`).
  */
@@ -3464,7 +3464,7 @@ typedef struct {
 } ink_prefilter_reader_entered_set_t;
 
 /**
- * An array of `ink_prefilter_reader_entered_t` (an Array of Ruby), in the arena of the compiler.
+ * An array of `ink_prefilter_reader_entered_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
   ink_prefilter_reader_entered_t* items;
@@ -3489,7 +3489,7 @@ typedef struct {
 } ink_memo_locations_dep_array_to_usize_map_entry_t;
 
 /**
- * A Hash of Ruby from `ink_memo_locations_dep_array_t*` to `size_t`, in the arena
+ * A Hash of Ruby from `ink_memo_locations_dep_array_t*` to `size_t`, in an arena
  * of the compiler: its entries in the order in which they were added (as Ruby
  * iterates them), and their hash table (`ink_compiler_table_find`).
  */
@@ -4307,9 +4307,9 @@ static inline size_t ink_bit_length_usize(size_t x) {
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_u32_array_new(ink_compiler_t* compiler, ink_u32_array_t** out_array) {
+static inline nk_error_t ink_u32_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_u32_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_u32_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_u32_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -4321,10 +4321,11 @@ static inline nk_error_t ink_u32_array_new(ink_compiler_t* compiler, ink_u32_arr
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t ink_u32_array_push(ink_compiler_t* compiler, ink_u32_array_t* array, uint32_t item) {
+static inline nk_error_t
+ink_u32_array_push(ink_compiler_t* compiler, nk_arena_t* arena, ink_u32_array_t* array, uint32_t item) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(uint32_t));
+    nk_error_t err = ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(uint32_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4337,15 +4338,19 @@ static inline nk_error_t ink_u32_array_push(ink_compiler_t* compiler, ink_u32_ar
 /**
  * Makes a copy of `array` (`array.dup`): a new array of the same items.
  */
-static inline nk_error_t
-ink_u32_array_dup(ink_compiler_t* compiler, const ink_u32_array_t* array, ink_u32_array_t** out_array) {
-  nk_error_t err = ink_u32_array_new(compiler, out_array);
+static inline nk_error_t ink_u32_array_dup(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  const ink_u32_array_t* array,
+  ink_u32_array_t** out_array
+) {
+  nk_error_t err = ink_u32_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   if (array->len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, array->len, sizeof(uint32_t));
+    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, array->len, sizeof(uint32_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4362,20 +4367,21 @@ ink_u32_array_dup(ink_compiler_t* compiler, const ink_u32_array_t* array, ink_u3
  */
 static inline nk_error_t ink_u32_array_slice(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_u32_array_t* array,
   size_t start,
   size_t length,
   ink_u32_array_t** out_array
 ) {
   INK_ASSERT(start <= array->len);
-  nk_error_t err = ink_u32_array_new(compiler, out_array);
+  nk_error_t err = ink_u32_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   size_t len = array->len - start < length ? array->len - start : length;
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(uint32_t));
+    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(uint32_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4389,15 +4395,20 @@ static inline nk_error_t ink_u32_array_slice(
 /**
  * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
  */
-static inline nk_error_t
-ink_u32_array_new_filled(ink_compiler_t* compiler, size_t len, uint32_t item, ink_u32_array_t** out_array) {
-  nk_error_t err = ink_u32_array_new(compiler, out_array);
+static inline nk_error_t ink_u32_array_new_filled(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  size_t len,
+  uint32_t item,
+  ink_u32_array_t** out_array
+) {
+  nk_error_t err = ink_u32_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(uint32_t));
+    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(uint32_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4426,9 +4437,14 @@ static inline bool ink_u32_array_include(const ink_u32_array_t* array, uint32_t 
  * Sorts `array` in place by `compare` (`ink_compiler_sort`): `array.sort_by! { ... }` with the block made
  * a function that compares the items by their keys.
  */
-static inline nk_error_t
-ink_u32_array_sort(ink_compiler_t* compiler, ink_u32_array_t* array, ink_compiler_compare_t compare, void* context) {
-  return ink_compiler_sort(compiler, array->items, array->len, sizeof(uint32_t), compare, context);
+static inline nk_error_t ink_u32_array_sort(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_u32_array_t* array,
+  ink_compiler_compare_t compare,
+  void* context
+) {
+  return ink_compiler_sort(compiler, arena, array->items, array->len, sizeof(uint32_t), compare, context);
 }
 
 /**
@@ -4457,14 +4473,15 @@ static inline uint32_t ink_u32_array_max(const ink_u32_array_t* array) {
 /**
  * Makes an empty array with room for `cap` items (none for 0), into which a function of the C API writes.
  */
-static inline nk_error_t ink_u32_array_new_capacity(ink_compiler_t* compiler, size_t cap, ink_u32_array_t** out_array) {
-  nk_error_t err = ink_u32_array_new(compiler, out_array);
+static inline nk_error_t
+ink_u32_array_new_capacity(ink_compiler_t* compiler, nk_arena_t* arena, size_t cap, ink_u32_array_t** out_array) {
+  nk_error_t err = ink_u32_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   if (cap > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, cap, sizeof(uint32_t));
+    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, cap, sizeof(uint32_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4476,15 +4493,20 @@ static inline nk_error_t ink_u32_array_new_capacity(ink_compiler_t* compiler, si
 /**
  * Makes a new array of the `len` items at `items` (copies of them).
  */
-static inline nk_error_t
-ink_u32_array_from(ink_compiler_t* compiler, const uint32_t* items, size_t len, ink_u32_array_t** out_array) {
-  nk_error_t err = ink_u32_array_new(compiler, out_array);
+static inline nk_error_t ink_u32_array_from(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  const uint32_t* items,
+  size_t len,
+  ink_u32_array_t** out_array
+) {
+  nk_error_t err = ink_u32_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   if (len > 0) {
     void* copied = NULL;
-    err = ink_compiler_grow(compiler, &copied, &(*out_array)->cap, len, sizeof(uint32_t));
+    err = ink_compiler_grow(compiler, arena, &copied, &(*out_array)->cap, len, sizeof(uint32_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4498,9 +4520,10 @@ ink_u32_array_from(ink_compiler_t* compiler, const uint32_t* items, size_t len, 
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_u32_array_array_new(ink_compiler_t* compiler, ink_u32_array_array_t** out_array) {
+static inline nk_error_t
+ink_u32_array_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_u32_array_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_u32_array_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_u32_array_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -4512,11 +4535,15 @@ static inline nk_error_t ink_u32_array_array_new(ink_compiler_t* compiler, ink_u
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t
-ink_u32_array_array_push(ink_compiler_t* compiler, ink_u32_array_array_t* array, ink_u32_array_t* item) {
+static inline nk_error_t ink_u32_array_array_push(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_u32_array_array_t* array,
+  ink_u32_array_t* item
+) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_u32_array_t*));
+    nk_error_t err = ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_u32_array_t*));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4531,11 +4558,12 @@ ink_u32_array_array_push(ink_compiler_t* compiler, ink_u32_array_array_t* array,
  */
 static inline nk_error_t ink_u32_array_array_concat(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_u32_array_array_t* left,
   const ink_u32_array_array_t* right,
   ink_u32_array_array_t** out_array
 ) {
-  nk_error_t err = ink_u32_array_array_new(compiler, out_array);
+  nk_error_t err = ink_u32_array_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -4545,7 +4573,7 @@ static inline nk_error_t ink_u32_array_array_concat(
   size_t len = left->len + right->len;
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_u32_array_t*));
+    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_u32_array_t*));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4564,14 +4592,18 @@ static inline nk_error_t ink_u32_array_array_concat(
 /**
  * Makes a new array of the strings of `strings`, each an array of its codes.
  */
-static inline nk_error_t
-ink_u32_array_array_of_strings(ink_compiler_t* compiler, nk_strings_t strings, ink_u32_array_array_t** out_array) {
-  nk_error_t err = ink_u32_array_array_new(compiler, out_array);
+static inline nk_error_t ink_u32_array_array_of_strings(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  nk_strings_t strings,
+  ink_u32_array_array_t** out_array
+) {
+  nk_error_t err = ink_u32_array_array_new(compiler, arena, out_array);
   for (size_t i = 0; err == NK_SUCCESS && i < strings.size; i += 1 + strings.data[i]) {
     ink_u32_array_t* string = NULL;
-    err = ink_u32_array_from(compiler, &strings.data[i + 1], strings.data[i], &string);
+    err = ink_u32_array_from(compiler, arena, &strings.data[i + 1], strings.data[i], &string);
     if (err == NK_SUCCESS) {
-      err = ink_u32_array_array_push(compiler, *out_array, string);
+      err = ink_u32_array_array_push(compiler, arena, *out_array, string);
     }
   }
   return err;
@@ -4580,9 +4612,9 @@ ink_u32_array_array_of_strings(ink_compiler_t* compiler, nk_strings_t strings, i
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_u8_array_new(ink_compiler_t* compiler, ink_u8_array_t** out_array) {
+static inline nk_error_t ink_u8_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_u8_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_u8_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_u8_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -4594,10 +4626,11 @@ static inline nk_error_t ink_u8_array_new(ink_compiler_t* compiler, ink_u8_array
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t ink_u8_array_push(ink_compiler_t* compiler, ink_u8_array_t* array, uint8_t item) {
+static inline nk_error_t
+ink_u8_array_push(ink_compiler_t* compiler, nk_arena_t* arena, ink_u8_array_t* array, uint8_t item) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(uint8_t));
+    nk_error_t err = ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(uint8_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4611,14 +4644,14 @@ static inline nk_error_t ink_u8_array_push(ink_compiler_t* compiler, ink_u8_arra
  * Makes a copy of `array` (`array.dup`): a new array of the same items.
  */
 static inline nk_error_t
-ink_u8_array_dup(ink_compiler_t* compiler, const ink_u8_array_t* array, ink_u8_array_t** out_array) {
-  nk_error_t err = ink_u8_array_new(compiler, out_array);
+ink_u8_array_dup(ink_compiler_t* compiler, nk_arena_t* arena, const ink_u8_array_t* array, ink_u8_array_t** out_array) {
+  nk_error_t err = ink_u8_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   if (array->len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, array->len, sizeof(uint8_t));
+    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, array->len, sizeof(uint8_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4634,11 +4667,12 @@ ink_u8_array_dup(ink_compiler_t* compiler, const ink_u8_array_t* array, ink_u8_a
  */
 static inline nk_error_t ink_u8_array_concat(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_u8_array_t* left,
   const ink_u8_array_t* right,
   ink_u8_array_t** out_array
 ) {
-  nk_error_t err = ink_u8_array_new(compiler, out_array);
+  nk_error_t err = ink_u8_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -4648,7 +4682,7 @@ static inline nk_error_t ink_u8_array_concat(
   size_t len = left->len + right->len;
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(uint8_t));
+    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(uint8_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4667,15 +4701,20 @@ static inline nk_error_t ink_u8_array_concat(
 /**
  * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
  */
-static inline nk_error_t
-ink_u8_array_new_filled(ink_compiler_t* compiler, size_t len, uint8_t item, ink_u8_array_t** out_array) {
-  nk_error_t err = ink_u8_array_new(compiler, out_array);
+static inline nk_error_t ink_u8_array_new_filled(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  size_t len,
+  uint8_t item,
+  ink_u8_array_t** out_array
+) {
+  nk_error_t err = ink_u8_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(uint8_t));
+    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(uint8_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4714,14 +4753,15 @@ static inline const uint8_t* ink_u8_array_at(const ink_u8_array_t* array, size_t
 /**
  * Makes an empty array with room for `cap` items (none for 0), into which a function of the C API writes.
  */
-static inline nk_error_t ink_u8_array_new_capacity(ink_compiler_t* compiler, size_t cap, ink_u8_array_t** out_array) {
-  nk_error_t err = ink_u8_array_new(compiler, out_array);
+static inline nk_error_t
+ink_u8_array_new_capacity(ink_compiler_t* compiler, nk_arena_t* arena, size_t cap, ink_u8_array_t** out_array) {
+  nk_error_t err = ink_u8_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   if (cap > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, cap, sizeof(uint8_t));
+    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, cap, sizeof(uint8_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4733,9 +4773,10 @@ static inline nk_error_t ink_u8_array_new_capacity(ink_compiler_t* compiler, siz
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_tree_node_array_new(ink_compiler_t* compiler, ink_tree_node_array_t** out_array) {
+static inline nk_error_t
+ink_tree_node_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_tree_node_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_tree_node_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_tree_node_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -4747,11 +4788,15 @@ static inline nk_error_t ink_tree_node_array_new(ink_compiler_t* compiler, ink_t
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t
-ink_tree_node_array_push(ink_compiler_t* compiler, ink_tree_node_array_t* array, ink_tree_node_t item) {
+static inline nk_error_t ink_tree_node_array_push(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_tree_node_array_t* array,
+  ink_tree_node_t item
+) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_tree_node_t));
+    nk_error_t err = ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_tree_node_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4765,9 +4810,9 @@ ink_tree_node_array_push(ink_compiler_t* compiler, ink_tree_node_array_t* array,
  * Makes an empty array (`[]`).
  */
 static inline nk_error_t
-ink_tree_class_expr_array_new(ink_compiler_t* compiler, ink_tree_class_expr_array_t** out_array) {
+ink_tree_class_expr_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_tree_class_expr_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_tree_class_expr_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_tree_class_expr_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -4781,12 +4826,14 @@ ink_tree_class_expr_array_new(ink_compiler_t* compiler, ink_tree_class_expr_arra
  */
 static inline nk_error_t ink_tree_class_expr_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_tree_class_expr_array_t* array,
   ink_tree_class_expr_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_tree_class_expr_t));
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_tree_class_expr_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4799,9 +4846,10 @@ static inline nk_error_t ink_tree_class_expr_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_usize_array_new(ink_compiler_t* compiler, ink_usize_array_t** out_array) {
+static inline nk_error_t
+ink_usize_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_usize_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_usize_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_usize_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -4813,10 +4861,11 @@ static inline nk_error_t ink_usize_array_new(ink_compiler_t* compiler, ink_usize
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t ink_usize_array_push(ink_compiler_t* compiler, ink_usize_array_t* array, size_t item) {
+static inline nk_error_t
+ink_usize_array_push(ink_compiler_t* compiler, nk_arena_t* arena, ink_usize_array_t* array, size_t item) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(size_t));
+    nk_error_t err = ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(size_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4829,15 +4878,19 @@ static inline nk_error_t ink_usize_array_push(ink_compiler_t* compiler, ink_usiz
 /**
  * Makes a copy of `array` (`array.dup`): a new array of the same items.
  */
-static inline nk_error_t
-ink_usize_array_dup(ink_compiler_t* compiler, const ink_usize_array_t* array, ink_usize_array_t** out_array) {
-  nk_error_t err = ink_usize_array_new(compiler, out_array);
+static inline nk_error_t ink_usize_array_dup(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  const ink_usize_array_t* array,
+  ink_usize_array_t** out_array
+) {
+  nk_error_t err = ink_usize_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   if (array->len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, array->len, sizeof(size_t));
+    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, array->len, sizeof(size_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4854,20 +4907,21 @@ ink_usize_array_dup(ink_compiler_t* compiler, const ink_usize_array_t* array, in
  */
 static inline nk_error_t ink_usize_array_slice(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_usize_array_t* array,
   size_t start,
   size_t length,
   ink_usize_array_t** out_array
 ) {
   INK_ASSERT(start <= array->len);
-  nk_error_t err = ink_usize_array_new(compiler, out_array);
+  nk_error_t err = ink_usize_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   size_t len = array->len - start < length ? array->len - start : length;
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(size_t));
+    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(size_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4881,15 +4935,20 @@ static inline nk_error_t ink_usize_array_slice(
 /**
  * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
  */
-static inline nk_error_t
-ink_usize_array_new_filled(ink_compiler_t* compiler, size_t len, size_t item, ink_usize_array_t** out_array) {
-  nk_error_t err = ink_usize_array_new(compiler, out_array);
+static inline nk_error_t ink_usize_array_new_filled(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  size_t len,
+  size_t item,
+  ink_usize_array_t** out_array
+) {
+  nk_error_t err = ink_usize_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(size_t));
+    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(size_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4920,19 +4979,21 @@ static inline bool ink_usize_array_include(const ink_usize_array_t* array, size_
  */
 static inline nk_error_t ink_usize_array_sort(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_usize_array_t* array,
   ink_compiler_compare_t compare,
   void* context
 ) {
-  return ink_compiler_sort(compiler, array->items, array->len, sizeof(size_t), compare, context);
+  return ink_compiler_sort(compiler, arena, array->items, array->len, sizeof(size_t), compare, context);
 }
 
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_code_range_array_new(ink_compiler_t* compiler, ink_code_range_array_t** out_array) {
+static inline nk_error_t
+ink_code_range_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_code_range_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_code_range_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_code_range_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -4944,11 +5005,15 @@ static inline nk_error_t ink_code_range_array_new(ink_compiler_t* compiler, ink_
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t
-ink_code_range_array_push(ink_compiler_t* compiler, ink_code_range_array_t* array, ink_code_range_t item) {
+static inline nk_error_t ink_code_range_array_push(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_code_range_array_t* array,
+  ink_code_range_t item
+) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_code_range_t));
+    nk_error_t err = ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_code_range_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4963,16 +5028,17 @@ ink_code_range_array_push(ink_compiler_t* compiler, ink_code_range_array_t* arra
  */
 static inline nk_error_t ink_code_range_array_dup(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_code_range_array_t* array,
   ink_code_range_array_t** out_array
 ) {
-  nk_error_t err = ink_code_range_array_new(compiler, out_array);
+  nk_error_t err = ink_code_range_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   if (array->len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, array->len, sizeof(ink_code_range_t));
+    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, array->len, sizeof(ink_code_range_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -4988,11 +5054,12 @@ static inline nk_error_t ink_code_range_array_dup(
  */
 static inline nk_error_t ink_code_range_array_concat(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_code_range_array_t* left,
   const ink_code_range_array_t* right,
   ink_code_range_array_t** out_array
 ) {
-  nk_error_t err = ink_code_range_array_new(compiler, out_array);
+  nk_error_t err = ink_code_range_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -5002,7 +5069,7 @@ static inline nk_error_t ink_code_range_array_concat(
   size_t len = left->len + right->len;
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_code_range_t));
+    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_code_range_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5024,11 +5091,12 @@ static inline nk_error_t ink_code_range_array_concat(
  */
 static inline nk_error_t ink_code_range_array_sort(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_code_range_array_t* array,
   ink_compiler_compare_t compare,
   void* context
 ) {
-  return ink_compiler_sort(compiler, array->items, array->len, sizeof(ink_code_range_t), compare, context);
+  return ink_compiler_sort(compiler, arena, array->items, array->len, sizeof(ink_code_range_t), compare, context);
 }
 
 /**
@@ -5048,9 +5116,9 @@ static inline size_t ink_code_range_array_bsearch_index(
  * Makes an empty array (`[]`).
  */
 static inline nk_error_t
-ink_class_set_node_array_new(ink_compiler_t* compiler, ink_class_set_node_array_t** out_array) {
+ink_class_set_node_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_class_set_node_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_class_set_node_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_class_set_node_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -5062,11 +5130,16 @@ ink_class_set_node_array_new(ink_compiler_t* compiler, ink_class_set_node_array_
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t
-ink_class_set_node_array_push(ink_compiler_t* compiler, ink_class_set_node_array_t* array, ink_class_set_node_t item) {
+static inline nk_error_t ink_class_set_node_array_push(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_class_set_node_array_t* array,
+  ink_class_set_node_t item
+) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_class_set_node_t));
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_class_set_node_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5079,9 +5152,10 @@ ink_class_set_node_array_push(ink_compiler_t* compiler, ink_class_set_node_array
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_class_set_key_array_new(ink_compiler_t* compiler, ink_class_set_key_array_t** out_array) {
+static inline nk_error_t
+ink_class_set_key_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_class_set_key_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_class_set_key_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_class_set_key_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -5093,11 +5167,16 @@ static inline nk_error_t ink_class_set_key_array_new(ink_compiler_t* compiler, i
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t
-ink_class_set_key_array_push(ink_compiler_t* compiler, ink_class_set_key_array_t* array, ink_class_set_key_t item) {
+static inline nk_error_t ink_class_set_key_array_push(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_class_set_key_array_t* array,
+  ink_class_set_key_t item
+) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_class_set_key_t));
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_class_set_key_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5110,9 +5189,10 @@ ink_class_set_key_array_push(ink_compiler_t* compiler, ink_class_set_key_array_t
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_usize_array_array_new(ink_compiler_t* compiler, ink_usize_array_array_t** out_array) {
+static inline nk_error_t
+ink_usize_array_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_usize_array_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_usize_array_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_usize_array_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -5124,11 +5204,16 @@ static inline nk_error_t ink_usize_array_array_new(ink_compiler_t* compiler, ink
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t
-ink_usize_array_array_push(ink_compiler_t* compiler, ink_usize_array_array_t* array, ink_usize_array_t* item) {
+static inline nk_error_t ink_usize_array_array_push(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_usize_array_array_t* array,
+  ink_usize_array_t* item
+) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_usize_array_t*));
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_usize_array_t*));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5141,9 +5226,9 @@ ink_usize_array_array_push(ink_compiler_t* compiler, ink_usize_array_array_t* ar
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_bool_array_new(ink_compiler_t* compiler, ink_bool_array_t** out_array) {
+static inline nk_error_t ink_bool_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_bool_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_bool_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_bool_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -5155,10 +5240,11 @@ static inline nk_error_t ink_bool_array_new(ink_compiler_t* compiler, ink_bool_a
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t ink_bool_array_push(ink_compiler_t* compiler, ink_bool_array_t* array, bool item) {
+static inline nk_error_t
+ink_bool_array_push(ink_compiler_t* compiler, nk_arena_t* arena, ink_bool_array_t* array, bool item) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(bool));
+    nk_error_t err = ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(bool));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5171,15 +5257,20 @@ static inline nk_error_t ink_bool_array_push(ink_compiler_t* compiler, ink_bool_
 /**
  * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
  */
-static inline nk_error_t
-ink_bool_array_new_filled(ink_compiler_t* compiler, size_t len, bool item, ink_bool_array_t** out_array) {
-  nk_error_t err = ink_bool_array_new(compiler, out_array);
+static inline nk_error_t ink_bool_array_new_filled(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  size_t len,
+  bool item,
+  ink_bool_array_t** out_array
+) {
+  nk_error_t err = ink_bool_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(bool));
+    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(bool));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5207,9 +5298,10 @@ static inline bool ink_bool_array_include(const ink_bool_array_t* array, bool it
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_ir_op_array_new(ink_compiler_t* compiler, ink_ir_op_array_t** out_array) {
+static inline nk_error_t
+ink_ir_op_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_op_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_ir_op_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_ir_op_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -5221,10 +5313,11 @@ static inline nk_error_t ink_ir_op_array_new(ink_compiler_t* compiler, ink_ir_op
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t ink_ir_op_array_push(ink_compiler_t* compiler, ink_ir_op_array_t* array, ink_ir_op_t item) {
+static inline nk_error_t
+ink_ir_op_array_push(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_op_array_t* array, ink_ir_op_t item) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_ir_op_t));
+    nk_error_t err = ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_ir_op_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5237,9 +5330,10 @@ static inline nk_error_t ink_ir_op_array_push(ink_compiler_t* compiler, ink_ir_o
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_ir_block_array_new(ink_compiler_t* compiler, ink_ir_block_array_t** out_array) {
+static inline nk_error_t
+ink_ir_block_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_block_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_ir_block_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_ir_block_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -5252,10 +5346,10 @@ static inline nk_error_t ink_ir_block_array_new(ink_compiler_t* compiler, ink_ir
  * Adds `item` at the end of `array` (`array << item`).
  */
 static inline nk_error_t
-ink_ir_block_array_push(ink_compiler_t* compiler, ink_ir_block_array_t* array, ink_ir_block_t item) {
+ink_ir_block_array_push(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_block_array_t* array, ink_ir_block_t item) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_ir_block_t));
+    nk_error_t err = ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_ir_block_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5268,9 +5362,10 @@ ink_ir_block_array_push(ink_compiler_t* compiler, ink_ir_block_array_t* array, i
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_ir_region_array_new(ink_compiler_t* compiler, ink_ir_region_array_t** out_array) {
+static inline nk_error_t
+ink_ir_region_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_region_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_ir_region_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_ir_region_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -5282,11 +5377,15 @@ static inline nk_error_t ink_ir_region_array_new(ink_compiler_t* compiler, ink_i
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t
-ink_ir_region_array_push(ink_compiler_t* compiler, ink_ir_region_array_t* array, ink_ir_region_t item) {
+static inline nk_error_t ink_ir_region_array_push(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_ir_region_array_t* array,
+  ink_ir_region_t item
+) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_ir_region_t));
+    nk_error_t err = ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_ir_region_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5299,9 +5398,10 @@ ink_ir_region_array_push(ink_compiler_t* compiler, ink_ir_region_array_t* array,
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_u8_array_array_new(ink_compiler_t* compiler, ink_u8_array_array_t** out_array) {
+static inline nk_error_t
+ink_u8_array_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_u8_array_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_u8_array_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_u8_array_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -5313,11 +5413,15 @@ static inline nk_error_t ink_u8_array_array_new(ink_compiler_t* compiler, ink_u8
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t
-ink_u8_array_array_push(ink_compiler_t* compiler, ink_u8_array_array_t* array, ink_u8_array_t* item) {
+static inline nk_error_t ink_u8_array_array_push(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_u8_array_array_t* array,
+  ink_u8_array_t* item
+) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_u8_array_t*));
+    nk_error_t err = ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_u8_array_t*));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5330,15 +5434,19 @@ ink_u8_array_array_push(ink_compiler_t* compiler, ink_u8_array_array_t* array, i
 /**
  * Makes a copy of `array` (`array.dup`): a new array of the same items.
  */
-static inline nk_error_t
-ink_u8_array_array_dup(ink_compiler_t* compiler, const ink_u8_array_array_t* array, ink_u8_array_array_t** out_array) {
-  nk_error_t err = ink_u8_array_array_new(compiler, out_array);
+static inline nk_error_t ink_u8_array_array_dup(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  const ink_u8_array_array_t* array,
+  ink_u8_array_array_t** out_array
+) {
+  nk_error_t err = ink_u8_array_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   if (array->len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, array->len, sizeof(ink_u8_array_t*));
+    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, array->len, sizeof(ink_u8_array_t*));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5355,19 +5463,21 @@ ink_u8_array_array_dup(ink_compiler_t* compiler, const ink_u8_array_array_t* arr
  */
 static inline nk_error_t ink_u8_array_array_sort(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_u8_array_array_t* array,
   ink_compiler_compare_t compare,
   void* context
 ) {
-  return ink_compiler_sort(compiler, array->items, array->len, sizeof(ink_u8_array_t*), compare, context);
+  return ink_compiler_sort(compiler, arena, array->items, array->len, sizeof(ink_u8_array_t*), compare, context);
 }
 
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_ir_fold_array_new(ink_compiler_t* compiler, ink_ir_fold_array_t** out_array) {
+static inline nk_error_t
+ink_ir_fold_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_fold_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_ir_fold_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_ir_fold_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -5380,10 +5490,10 @@ static inline nk_error_t ink_ir_fold_array_new(ink_compiler_t* compiler, ink_ir_
  * Adds `item` at the end of `array` (`array << item`).
  */
 static inline nk_error_t
-ink_ir_fold_array_push(ink_compiler_t* compiler, ink_ir_fold_array_t* array, ink_ir_fold_t item) {
+ink_ir_fold_array_push(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_fold_array_t* array, ink_ir_fold_t item) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_ir_fold_t));
+    nk_error_t err = ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_ir_fold_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5397,9 +5507,9 @@ ink_ir_fold_array_push(ink_compiler_t* compiler, ink_ir_fold_array_t* array, ink
  * Makes an empty array (`[]`).
  */
 static inline nk_error_t
-ink_code_range_array_array_new(ink_compiler_t* compiler, ink_code_range_array_array_t** out_array) {
+ink_code_range_array_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_code_range_array_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_code_range_array_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_code_range_array_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -5413,12 +5523,14 @@ ink_code_range_array_array_new(ink_compiler_t* compiler, ink_code_range_array_ar
  */
 static inline nk_error_t ink_code_range_array_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_code_range_array_array_t* array,
   ink_code_range_array_t* item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_code_range_array_t*));
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_code_range_array_t*));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5433,17 +5545,18 @@ static inline nk_error_t ink_code_range_array_array_push(
  */
 static inline nk_error_t ink_code_range_array_array_new_filled(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   size_t len,
   ink_code_range_array_t* item,
   ink_code_range_array_array_t** out_array
 ) {
-  nk_error_t err = ink_code_range_array_array_new(compiler, out_array);
+  nk_error_t err = ink_code_range_array_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_code_range_array_t*));
+    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_code_range_array_t*));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5459,9 +5572,10 @@ static inline nk_error_t ink_code_range_array_array_new_filled(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_ir_repetition_array_new(ink_compiler_t* compiler, ink_ir_repetition_array_t** out_array) {
+static inline nk_error_t
+ink_ir_repetition_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_repetition_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_ir_repetition_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_ir_repetition_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -5473,11 +5587,16 @@ static inline nk_error_t ink_ir_repetition_array_new(ink_compiler_t* compiler, i
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t
-ink_ir_repetition_array_push(ink_compiler_t* compiler, ink_ir_repetition_array_t* array, ink_ir_repetition_t item) {
+static inline nk_error_t ink_ir_repetition_array_push(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_ir_repetition_array_t* array,
+  ink_ir_repetition_t item
+) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_ir_repetition_t));
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_ir_repetition_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5490,9 +5609,10 @@ ink_ir_repetition_array_push(ink_compiler_t* compiler, ink_ir_repetition_array_t
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_ir_look_array_new(ink_compiler_t* compiler, ink_ir_look_array_t** out_array) {
+static inline nk_error_t
+ink_ir_look_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_look_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_ir_look_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_ir_look_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -5505,10 +5625,10 @@ static inline nk_error_t ink_ir_look_array_new(ink_compiler_t* compiler, ink_ir_
  * Adds `item` at the end of `array` (`array << item`).
  */
 static inline nk_error_t
-ink_ir_look_array_push(ink_compiler_t* compiler, ink_ir_look_array_t* array, ink_ir_look_t item) {
+ink_ir_look_array_push(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_look_array_t* array, ink_ir_look_t item) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_ir_look_t));
+    nk_error_t err = ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_ir_look_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5521,10 +5641,13 @@ ink_ir_look_array_push(ink_compiler_t* compiler, ink_ir_look_array_t* array, ink
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t
-ink_ir_shortest_match_contents_array_new(ink_compiler_t* compiler, ink_ir_shortest_match_contents_array_t** out_array) {
+static inline nk_error_t ink_ir_shortest_match_contents_array_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_ir_shortest_match_contents_array_t** out_array
+) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_ir_shortest_match_contents_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_ir_shortest_match_contents_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -5538,13 +5661,14 @@ ink_ir_shortest_match_contents_array_new(ink_compiler_t* compiler, ink_ir_shorte
  */
 static inline nk_error_t ink_ir_shortest_match_contents_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_ir_shortest_match_contents_array_t* array,
   ink_ir_shortest_match_contents_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
     nk_error_t err =
-      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_ir_shortest_match_contents_t));
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_ir_shortest_match_contents_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5558,9 +5682,9 @@ static inline nk_error_t ink_ir_shortest_match_contents_array_push(
  * Makes an empty array (`[]`).
  */
 static inline nk_error_t
-ink_u32_array_array_array_new(ink_compiler_t* compiler, ink_u32_array_array_array_t** out_array) {
+ink_u32_array_array_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_u32_array_array_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_u32_array_array_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_u32_array_array_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -5574,12 +5698,14 @@ ink_u32_array_array_array_new(ink_compiler_t* compiler, ink_u32_array_array_arra
  */
 static inline nk_error_t ink_u32_array_array_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_u32_array_array_array_t* array,
   ink_u32_array_array_t* item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_u32_array_array_t*));
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_u32_array_array_t*));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5594,17 +5720,18 @@ static inline nk_error_t ink_u32_array_array_array_push(
  */
 static inline nk_error_t ink_u32_array_array_array_new_filled(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   size_t len,
   ink_u32_array_array_t* item,
   ink_u32_array_array_array_t** out_array
 ) {
-  nk_error_t err = ink_u32_array_array_array_new(compiler, out_array);
+  nk_error_t err = ink_u32_array_array_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_u32_array_array_t*));
+    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_u32_array_array_t*));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5620,9 +5747,10 @@ static inline nk_error_t ink_u32_array_array_array_new_filled(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_builder_task_array_new(ink_compiler_t* compiler, ink_builder_task_array_t** out_array) {
+static inline nk_error_t
+ink_builder_task_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_task_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_builder_task_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_builder_task_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -5634,11 +5762,16 @@ static inline nk_error_t ink_builder_task_array_new(ink_compiler_t* compiler, in
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t
-ink_builder_task_array_push(ink_compiler_t* compiler, ink_builder_task_array_t* array, ink_builder_task_t item) {
+static inline nk_error_t ink_builder_task_array_push(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_builder_task_array_t* array,
+  ink_builder_task_t item
+) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_builder_task_t));
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_builder_task_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5651,10 +5784,13 @@ ink_builder_task_array_push(ink_compiler_t* compiler, ink_builder_task_array_t* 
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t
-ink_builder_subroutine_array_new(ink_compiler_t* compiler, ink_builder_subroutine_array_t** out_array) {
+static inline nk_error_t ink_builder_subroutine_array_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_builder_subroutine_array_t** out_array
+) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_builder_subroutine_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_builder_subroutine_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -5668,12 +5804,14 @@ ink_builder_subroutine_array_new(ink_compiler_t* compiler, ink_builder_subroutin
  */
 static inline nk_error_t ink_builder_subroutine_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_builder_subroutine_array_t* array,
   ink_builder_subroutine_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_builder_subroutine_t));
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_builder_subroutine_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5686,10 +5824,13 @@ static inline nk_error_t ink_builder_subroutine_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t
-ink_first_bytes_byte_set_array_new(ink_compiler_t* compiler, ink_first_bytes_byte_set_array_t** out_array) {
+static inline nk_error_t ink_first_bytes_byte_set_array_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_first_bytes_byte_set_array_t** out_array
+) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_first_bytes_byte_set_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_first_bytes_byte_set_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -5703,13 +5844,14 @@ ink_first_bytes_byte_set_array_new(ink_compiler_t* compiler, ink_first_bytes_byt
  */
 static inline nk_error_t ink_first_bytes_byte_set_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_first_bytes_byte_set_array_t* array,
   ink_first_bytes_byte_set_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
     nk_error_t err =
-      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_first_bytes_byte_set_t));
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_first_bytes_byte_set_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5725,20 +5867,21 @@ static inline nk_error_t ink_first_bytes_byte_set_array_push(
  */
 static inline nk_error_t ink_first_bytes_byte_set_array_slice(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_first_bytes_byte_set_array_t* array,
   size_t start,
   size_t length,
   ink_first_bytes_byte_set_array_t** out_array
 ) {
   INK_ASSERT(start <= array->len);
-  nk_error_t err = ink_first_bytes_byte_set_array_new(compiler, out_array);
+  nk_error_t err = ink_first_bytes_byte_set_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   size_t len = array->len - start < length ? array->len - start : length;
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_first_bytes_byte_set_t));
+    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_first_bytes_byte_set_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5754,17 +5897,18 @@ static inline nk_error_t ink_first_bytes_byte_set_array_slice(
  */
 static inline nk_error_t ink_first_bytes_byte_set_array_new_filled(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   size_t len,
   ink_first_bytes_byte_set_t item,
   ink_first_bytes_byte_set_array_t** out_array
 ) {
-  nk_error_t err = ink_first_bytes_byte_set_array_new(compiler, out_array);
+  nk_error_t err = ink_first_bytes_byte_set_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_first_bytes_byte_set_t));
+    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_first_bytes_byte_set_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5780,9 +5924,10 @@ static inline nk_error_t ink_first_bytes_byte_set_array_new_filled(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_lengths_edge_array_new(ink_compiler_t* compiler, ink_lengths_edge_array_t** out_array) {
+static inline nk_error_t
+ink_lengths_edge_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_lengths_edge_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_lengths_edge_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_lengths_edge_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -5794,11 +5939,16 @@ static inline nk_error_t ink_lengths_edge_array_new(ink_compiler_t* compiler, in
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t
-ink_lengths_edge_array_push(ink_compiler_t* compiler, ink_lengths_edge_array_t* array, ink_lengths_edge_t item) {
+static inline nk_error_t ink_lengths_edge_array_push(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_lengths_edge_array_t* array,
+  ink_lengths_edge_t item
+) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_lengths_edge_t));
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_lengths_edge_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5811,10 +5961,13 @@ ink_lengths_edge_array_push(ink_compiler_t* compiler, ink_lengths_edge_array_t* 
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t
-ink_lengths_edge_array_array_new(ink_compiler_t* compiler, ink_lengths_edge_array_array_t** out_array) {
+static inline nk_error_t ink_lengths_edge_array_array_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_lengths_edge_array_array_t** out_array
+) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_lengths_edge_array_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_lengths_edge_array_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -5828,13 +5981,14 @@ ink_lengths_edge_array_array_new(ink_compiler_t* compiler, ink_lengths_edge_arra
  */
 static inline nk_error_t ink_lengths_edge_array_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_lengths_edge_array_array_t* array,
   ink_lengths_edge_array_t* item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
     nk_error_t err =
-      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_lengths_edge_array_t*));
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_lengths_edge_array_t*));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5848,9 +6002,9 @@ static inline nk_error_t ink_lengths_edge_array_array_push(
  * Makes an empty array (`[]`).
  */
 static inline nk_error_t
-ink_usize_optional_array_new(ink_compiler_t* compiler, ink_usize_optional_array_t** out_array) {
+ink_usize_optional_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_usize_optional_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_usize_optional_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_usize_optional_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -5862,11 +6016,15 @@ ink_usize_optional_array_new(ink_compiler_t* compiler, ink_usize_optional_array_
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t
-ink_usize_optional_array_push(ink_compiler_t* compiler, ink_usize_optional_array_t* array, size_t item) {
+static inline nk_error_t ink_usize_optional_array_push(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_usize_optional_array_t* array,
+  size_t item
+) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(size_t));
+    nk_error_t err = ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(size_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5881,17 +6039,18 @@ ink_usize_optional_array_push(ink_compiler_t* compiler, ink_usize_optional_array
  */
 static inline nk_error_t ink_usize_optional_array_new_filled(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   size_t len,
   size_t item,
   ink_usize_optional_array_t** out_array
 ) {
-  nk_error_t err = ink_usize_optional_array_new(compiler, out_array);
+  nk_error_t err = ink_usize_optional_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(size_t));
+    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(size_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5908,9 +6067,9 @@ static inline nk_error_t ink_usize_optional_array_new_filled(
  * Makes an empty array (`[]`).
  */
 static inline nk_error_t
-ink_lengths_length_array_new(ink_compiler_t* compiler, ink_lengths_length_array_t** out_array) {
+ink_lengths_length_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_lengths_length_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_lengths_length_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_lengths_length_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -5922,11 +6081,16 @@ ink_lengths_length_array_new(ink_compiler_t* compiler, ink_lengths_length_array_
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t
-ink_lengths_length_array_push(ink_compiler_t* compiler, ink_lengths_length_array_t* array, ink_lengths_length_t item) {
+static inline nk_error_t ink_lengths_length_array_push(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_lengths_length_array_t* array,
+  ink_lengths_length_t item
+) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_lengths_length_t));
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_lengths_length_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5940,9 +6104,9 @@ ink_lengths_length_array_push(ink_compiler_t* compiler, ink_lengths_length_array
  * Makes an empty array (`[]`).
  */
 static inline nk_error_t
-ink_automaton_state_array_new(ink_compiler_t* compiler, ink_automaton_state_array_t** out_array) {
+ink_automaton_state_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_automaton_state_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_automaton_state_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_automaton_state_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -5956,12 +6120,14 @@ ink_automaton_state_array_new(ink_compiler_t* compiler, ink_automaton_state_arra
  */
 static inline nk_error_t ink_automaton_state_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_automaton_state_array_t* array,
   ink_automaton_state_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_automaton_state_t));
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_automaton_state_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -5976,11 +6142,12 @@ static inline nk_error_t ink_automaton_state_array_push(
  */
 static inline nk_error_t ink_automaton_state_array_concat(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_automaton_state_array_t* left,
   const ink_automaton_state_array_t* right,
   ink_automaton_state_array_t** out_array
 ) {
-  nk_error_t err = ink_automaton_state_array_new(compiler, out_array);
+  nk_error_t err = ink_automaton_state_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -5990,7 +6157,7 @@ static inline nk_error_t ink_automaton_state_array_concat(
   size_t len = left->len + right->len;
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_automaton_state_t));
+    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_automaton_state_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6011,17 +6178,18 @@ static inline nk_error_t ink_automaton_state_array_concat(
  */
 static inline nk_error_t ink_automaton_state_array_new_filled(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   size_t len,
   ink_automaton_state_t item,
   ink_automaton_state_array_t** out_array
 ) {
-  nk_error_t err = ink_automaton_state_array_new(compiler, out_array);
+  nk_error_t err = ink_automaton_state_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_automaton_state_t));
+    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_automaton_state_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6037,10 +6205,13 @@ static inline nk_error_t ink_automaton_state_array_new_filled(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t
-ink_alphabet_nfa_state_array_new(ink_compiler_t* compiler, ink_alphabet_nfa_state_array_t** out_array) {
+static inline nk_error_t ink_alphabet_nfa_state_array_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_alphabet_nfa_state_array_t** out_array
+) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_alphabet_nfa_state_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_alphabet_nfa_state_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -6054,12 +6225,14 @@ ink_alphabet_nfa_state_array_new(ink_compiler_t* compiler, ink_alphabet_nfa_stat
  */
 static inline nk_error_t ink_alphabet_nfa_state_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_alphabet_nfa_state_array_t* array,
   ink_alphabet_nfa_state_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_alphabet_nfa_state_t));
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_alphabet_nfa_state_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6074,17 +6247,18 @@ static inline nk_error_t ink_alphabet_nfa_state_array_push(
  */
 static inline nk_error_t ink_alphabet_nfa_state_array_new_filled(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   size_t len,
   ink_alphabet_nfa_state_t item,
   ink_alphabet_nfa_state_array_t** out_array
 ) {
-  nk_error_t err = ink_alphabet_nfa_state_array_new(compiler, out_array);
+  nk_error_t err = ink_alphabet_nfa_state_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_alphabet_nfa_state_t));
+    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_alphabet_nfa_state_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6100,10 +6274,13 @@ static inline nk_error_t ink_alphabet_nfa_state_array_new_filled(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t
-ink_automaton_absence_array_new(ink_compiler_t* compiler, ink_automaton_absence_array_t** out_array) {
+static inline nk_error_t ink_automaton_absence_array_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_automaton_absence_array_t** out_array
+) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_automaton_absence_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_automaton_absence_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -6117,12 +6294,14 @@ ink_automaton_absence_array_new(ink_compiler_t* compiler, ink_automaton_absence_
  */
 static inline nk_error_t ink_automaton_absence_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_automaton_absence_array_t* array,
   ink_automaton_absence_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_automaton_absence_t));
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_automaton_absence_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6135,10 +6314,13 @@ static inline nk_error_t ink_automaton_absence_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t
-ink_automaton_pending_block_array_new(ink_compiler_t* compiler, ink_automaton_pending_block_array_t** out_array) {
+static inline nk_error_t ink_automaton_pending_block_array_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_automaton_pending_block_array_t** out_array
+) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_automaton_pending_block_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_automaton_pending_block_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -6152,13 +6334,14 @@ ink_automaton_pending_block_array_new(ink_compiler_t* compiler, ink_automaton_pe
  */
 static inline nk_error_t ink_automaton_pending_block_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_automaton_pending_block_array_t* array,
   ink_automaton_pending_block_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
     nk_error_t err =
-      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_automaton_pending_block_t));
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_automaton_pending_block_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6171,10 +6354,13 @@ static inline nk_error_t ink_automaton_pending_block_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t
-ink_automaton_context_array_new(ink_compiler_t* compiler, ink_automaton_context_array_t** out_array) {
+static inline nk_error_t ink_automaton_context_array_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_automaton_context_array_t** out_array
+) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_automaton_context_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_automaton_context_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -6188,12 +6374,14 @@ ink_automaton_context_array_new(ink_compiler_t* compiler, ink_automaton_context_
  */
 static inline nk_error_t ink_automaton_context_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_automaton_context_array_t* array,
   ink_automaton_context_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_automaton_context_t));
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_automaton_context_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6206,10 +6394,13 @@ static inline nk_error_t ink_automaton_context_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t
-ink_automaton_pending_copy_array_new(ink_compiler_t* compiler, ink_automaton_pending_copy_array_t** out_array) {
+static inline nk_error_t ink_automaton_pending_copy_array_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_automaton_pending_copy_array_t** out_array
+) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_automaton_pending_copy_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_automaton_pending_copy_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -6223,13 +6414,14 @@ ink_automaton_pending_copy_array_new(ink_compiler_t* compiler, ink_automaton_pen
  */
 static inline nk_error_t ink_automaton_pending_copy_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_automaton_pending_copy_array_t* array,
   ink_automaton_pending_copy_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
     nk_error_t err =
-      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_automaton_pending_copy_t));
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_automaton_pending_copy_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6242,10 +6434,13 @@ static inline nk_error_t ink_automaton_pending_copy_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t
-ink_prefilter_rows_row_array_new(ink_compiler_t* compiler, ink_prefilter_rows_row_array_t** out_array) {
+static inline nk_error_t ink_prefilter_rows_row_array_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_prefilter_rows_row_array_t** out_array
+) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_prefilter_rows_row_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_prefilter_rows_row_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -6259,12 +6454,14 @@ ink_prefilter_rows_row_array_new(ink_compiler_t* compiler, ink_prefilter_rows_ro
  */
 static inline nk_error_t ink_prefilter_rows_row_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_prefilter_rows_row_array_t* array,
   ink_prefilter_rows_row_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_prefilter_rows_row_t));
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_prefilter_rows_row_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6277,10 +6474,13 @@ static inline nk_error_t ink_prefilter_rows_row_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t
-ink_first_bytes_byte_set_array_array_new(ink_compiler_t* compiler, ink_first_bytes_byte_set_array_array_t** out_array) {
+static inline nk_error_t ink_first_bytes_byte_set_array_array_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_first_bytes_byte_set_array_array_t** out_array
+) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_first_bytes_byte_set_array_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_first_bytes_byte_set_array_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -6294,13 +6494,20 @@ ink_first_bytes_byte_set_array_array_new(ink_compiler_t* compiler, ink_first_byt
  */
 static inline nk_error_t ink_first_bytes_byte_set_array_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_first_bytes_byte_set_array_array_t* array,
   ink_first_bytes_byte_set_array_t* item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err =
-      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_first_bytes_byte_set_array_t*));
+    nk_error_t err = ink_compiler_grow(
+      compiler,
+      arena,
+      &items,
+      &array->cap,
+      array->len + 1,
+      sizeof(ink_first_bytes_byte_set_array_t*)
+    );
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6313,10 +6520,13 @@ static inline nk_error_t ink_first_bytes_byte_set_array_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t
-ink_prefilter_rows_frame_array_new(ink_compiler_t* compiler, ink_prefilter_rows_frame_array_t** out_array) {
+static inline nk_error_t ink_prefilter_rows_frame_array_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_prefilter_rows_frame_array_t** out_array
+) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_prefilter_rows_frame_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_prefilter_rows_frame_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -6330,13 +6540,14 @@ ink_prefilter_rows_frame_array_new(ink_compiler_t* compiler, ink_prefilter_rows_
  */
 static inline nk_error_t ink_prefilter_rows_frame_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_prefilter_rows_frame_array_t* array,
   ink_prefilter_rows_frame_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
     nk_error_t err =
-      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_prefilter_rows_frame_t));
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_prefilter_rows_frame_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6351,10 +6562,11 @@ static inline nk_error_t ink_prefilter_rows_frame_array_push(
  */
 static inline nk_error_t ink_prefilter_literals_literal_place_array_new(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_prefilter_literals_literal_place_array_t** out_array
 ) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_prefilter_literals_literal_place_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_prefilter_literals_literal_place_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -6368,13 +6580,20 @@ static inline nk_error_t ink_prefilter_literals_literal_place_array_new(
  */
 static inline nk_error_t ink_prefilter_literals_literal_place_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_prefilter_literals_literal_place_array_t* array,
   ink_prefilter_literals_literal_place_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err =
-      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_prefilter_literals_literal_place_t));
+    nk_error_t err = ink_compiler_grow(
+      compiler,
+      arena,
+      &items,
+      &array->cap,
+      array->len + 1,
+      sizeof(ink_prefilter_literals_literal_place_t)
+    );
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6387,10 +6606,13 @@ static inline nk_error_t ink_prefilter_literals_literal_place_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t
-ink_memo_locations_dep_array_new(ink_compiler_t* compiler, ink_memo_locations_dep_array_t** out_array) {
+static inline nk_error_t ink_memo_locations_dep_array_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_memo_locations_dep_array_t** out_array
+) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_memo_locations_dep_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_memo_locations_dep_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -6404,12 +6626,14 @@ ink_memo_locations_dep_array_new(ink_compiler_t* compiler, ink_memo_locations_de
  */
 static inline nk_error_t ink_memo_locations_dep_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_memo_locations_dep_array_t* array,
   ink_memo_locations_dep_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_memo_locations_dep_t));
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_memo_locations_dep_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6422,10 +6646,13 @@ static inline nk_error_t ink_memo_locations_dep_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t
-ink_lowering_memo_location_array_new(ink_compiler_t* compiler, ink_lowering_memo_location_array_t** out_array) {
+static inline nk_error_t ink_lowering_memo_location_array_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_lowering_memo_location_array_t** out_array
+) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_lowering_memo_location_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_lowering_memo_location_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -6439,13 +6666,14 @@ ink_lowering_memo_location_array_new(ink_compiler_t* compiler, ink_lowering_memo
  */
 static inline nk_error_t ink_lowering_memo_location_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_lowering_memo_location_array_t* array,
   ink_lowering_memo_location_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
     nk_error_t err =
-      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_lowering_memo_location_t));
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_lowering_memo_location_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6458,9 +6686,10 @@ static inline nk_error_t ink_lowering_memo_location_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_lowering_insn_array_new(ink_compiler_t* compiler, ink_lowering_insn_array_t** out_array) {
+static inline nk_error_t
+ink_lowering_insn_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowering_insn_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_lowering_insn_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_lowering_insn_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -6472,11 +6701,16 @@ static inline nk_error_t ink_lowering_insn_array_new(ink_compiler_t* compiler, i
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t
-ink_lowering_insn_array_push(ink_compiler_t* compiler, ink_lowering_insn_array_t* array, ink_lowering_insn_t item) {
+static inline nk_error_t ink_lowering_insn_array_push(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_lowering_insn_array_t* array,
+  ink_lowering_insn_t item
+) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_lowering_insn_t));
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_lowering_insn_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6491,10 +6725,11 @@ ink_lowering_insn_array_push(ink_compiler_t* compiler, ink_lowering_insn_array_t
  */
 static inline nk_error_t ink_memo_locations_location_optional_array_new(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_memo_locations_location_optional_array_t** out_array
 ) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_memo_locations_location_optional_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_memo_locations_location_optional_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -6508,13 +6743,20 @@ static inline nk_error_t ink_memo_locations_location_optional_array_new(
  */
 static inline nk_error_t ink_memo_locations_location_optional_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_memo_locations_location_optional_array_t* array,
   ink_memo_locations_location_optional_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err =
-      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_memo_locations_location_optional_t));
+    nk_error_t err = ink_compiler_grow(
+      compiler,
+      arena,
+      &items,
+      &array->cap,
+      array->len + 1,
+      sizeof(ink_memo_locations_location_optional_t)
+    );
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6529,17 +6771,25 @@ static inline nk_error_t ink_memo_locations_location_optional_array_push(
  */
 static inline nk_error_t ink_memo_locations_location_optional_array_new_filled(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   size_t len,
   ink_memo_locations_location_optional_t item,
   ink_memo_locations_location_optional_array_t** out_array
 ) {
-  nk_error_t err = ink_memo_locations_location_optional_array_new(compiler, out_array);
+  nk_error_t err = ink_memo_locations_location_optional_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_memo_locations_location_optional_t));
+    err = ink_compiler_grow(
+      compiler,
+      arena,
+      &items,
+      &(*out_array)->cap,
+      len,
+      sizeof(ink_memo_locations_location_optional_t)
+    );
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6555,10 +6805,13 @@ static inline nk_error_t ink_memo_locations_location_optional_array_new_filled(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t
-ink_lowering_memoized_array_new(ink_compiler_t* compiler, ink_lowering_memoized_array_t** out_array) {
+static inline nk_error_t ink_lowering_memoized_array_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_lowering_memoized_array_t** out_array
+) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_lowering_memoized_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_lowering_memoized_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -6572,12 +6825,14 @@ ink_lowering_memoized_array_new(ink_compiler_t* compiler, ink_lowering_memoized_
  */
 static inline nk_error_t ink_lowering_memoized_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_lowering_memoized_array_t* array,
   ink_lowering_memoized_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_lowering_memoized_t));
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_lowering_memoized_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6591,9 +6846,9 @@ static inline nk_error_t ink_lowering_memoized_array_push(
  * Makes an empty array (`[]`).
  */
 static inline nk_error_t
-ink_lowering_fixup_array_new(ink_compiler_t* compiler, ink_lowering_fixup_array_t** out_array) {
+ink_lowering_fixup_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowering_fixup_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_lowering_fixup_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_lowering_fixup_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -6605,11 +6860,16 @@ ink_lowering_fixup_array_new(ink_compiler_t* compiler, ink_lowering_fixup_array_
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t
-ink_lowering_fixup_array_push(ink_compiler_t* compiler, ink_lowering_fixup_array_t* array, ink_lowering_fixup_t item) {
+static inline nk_error_t ink_lowering_fixup_array_push(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_lowering_fixup_array_t* array,
+  ink_lowering_fixup_t item
+) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_lowering_fixup_t));
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_lowering_fixup_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6622,9 +6882,10 @@ ink_lowering_fixup_array_push(ink_compiler_t* compiler, ink_lowering_fixup_array
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_lowering_stub_array_new(ink_compiler_t* compiler, ink_lowering_stub_array_t** out_array) {
+static inline nk_error_t
+ink_lowering_stub_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowering_stub_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_lowering_stub_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_lowering_stub_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -6636,11 +6897,16 @@ static inline nk_error_t ink_lowering_stub_array_new(ink_compiler_t* compiler, i
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t
-ink_lowering_stub_array_push(ink_compiler_t* compiler, ink_lowering_stub_array_t* array, ink_lowering_stub_t item) {
+static inline nk_error_t ink_lowering_stub_array_push(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_lowering_stub_array_t* array,
+  ink_lowering_stub_t item
+) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_lowering_stub_t));
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_lowering_stub_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6655,10 +6921,11 @@ ink_lowering_stub_array_push(ink_compiler_t* compiler, ink_lowering_stub_array_t
  */
 static inline nk_error_t ink_lowering_char_loop_optional_array_new(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_lowering_char_loop_optional_array_t** out_array
 ) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_lowering_char_loop_optional_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_lowering_char_loop_optional_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -6672,13 +6939,20 @@ static inline nk_error_t ink_lowering_char_loop_optional_array_new(
  */
 static inline nk_error_t ink_lowering_char_loop_optional_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_lowering_char_loop_optional_array_t* array,
   ink_lowering_char_loop_optional_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err =
-      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_lowering_char_loop_optional_t));
+    nk_error_t err = ink_compiler_grow(
+      compiler,
+      arena,
+      &items,
+      &array->cap,
+      array->len + 1,
+      sizeof(ink_lowering_char_loop_optional_t)
+    );
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6693,17 +6967,19 @@ static inline nk_error_t ink_lowering_char_loop_optional_array_push(
  */
 static inline nk_error_t ink_lowering_char_loop_optional_array_new_filled(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   size_t len,
   ink_lowering_char_loop_optional_t item,
   ink_lowering_char_loop_optional_array_t** out_array
 ) {
-  nk_error_t err = ink_lowering_char_loop_optional_array_new(compiler, out_array);
+  nk_error_t err = ink_lowering_char_loop_optional_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_lowering_char_loop_optional_t));
+    err =
+      ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_lowering_char_loop_optional_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6719,10 +6995,13 @@ static inline nk_error_t ink_lowering_char_loop_optional_array_new_filled(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t
-ink_class_set_reader_operation_array_new(ink_compiler_t* compiler, ink_class_set_reader_operation_array_t** out_array) {
+static inline nk_error_t ink_class_set_reader_operation_array_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_class_set_reader_operation_array_t** out_array
+) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_class_set_reader_operation_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_class_set_reader_operation_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -6736,13 +7015,14 @@ ink_class_set_reader_operation_array_new(ink_compiler_t* compiler, ink_class_set
  */
 static inline nk_error_t ink_class_set_reader_operation_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_class_set_reader_operation_array_t* array,
   ink_class_set_reader_operation_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
     nk_error_t err =
-      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_class_set_reader_operation_t));
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_class_set_reader_operation_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6757,10 +7037,11 @@ static inline nk_error_t ink_class_set_reader_operation_array_push(
  */
 static inline nk_error_t ink_recursion_at_same_position_edge_array_new(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_recursion_at_same_position_edge_array_t** out_array
 ) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_recursion_at_same_position_edge_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_recursion_at_same_position_edge_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -6774,13 +7055,20 @@ static inline nk_error_t ink_recursion_at_same_position_edge_array_new(
  */
 static inline nk_error_t ink_recursion_at_same_position_edge_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_recursion_at_same_position_edge_array_t* array,
   ink_recursion_at_same_position_edge_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err =
-      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_recursion_at_same_position_edge_t));
+    nk_error_t err = ink_compiler_grow(
+      compiler,
+      arena,
+      &items,
+      &array->cap,
+      array->len + 1,
+      sizeof(ink_recursion_at_same_position_edge_t)
+    );
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6795,10 +7083,11 @@ static inline nk_error_t ink_recursion_at_same_position_edge_array_push(
  */
 static inline nk_error_t ink_recursion_at_same_position_visit_array_new(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_recursion_at_same_position_visit_array_t** out_array
 ) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_recursion_at_same_position_visit_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_recursion_at_same_position_visit_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -6812,13 +7101,20 @@ static inline nk_error_t ink_recursion_at_same_position_visit_array_new(
  */
 static inline nk_error_t ink_recursion_at_same_position_visit_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_recursion_at_same_position_visit_array_t* array,
   ink_recursion_at_same_position_visit_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err =
-      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_recursion_at_same_position_visit_t));
+    nk_error_t err = ink_compiler_grow(
+      compiler,
+      arena,
+      &items,
+      &array->cap,
+      array->len + 1,
+      sizeof(ink_recursion_at_same_position_visit_t)
+    );
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6831,10 +7127,13 @@ static inline nk_error_t ink_recursion_at_same_position_visit_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t
-ink_alphabet_class_range_array_new(ink_compiler_t* compiler, ink_alphabet_class_range_array_t** out_array) {
+static inline nk_error_t ink_alphabet_class_range_array_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_alphabet_class_range_array_t** out_array
+) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_alphabet_class_range_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_alphabet_class_range_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -6848,13 +7147,14 @@ ink_alphabet_class_range_array_new(ink_compiler_t* compiler, ink_alphabet_class_
  */
 static inline nk_error_t ink_alphabet_class_range_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_alphabet_class_range_array_t* array,
   ink_alphabet_class_range_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
     nk_error_t err =
-      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_alphabet_class_range_t));
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_alphabet_class_range_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6867,10 +7167,13 @@ static inline nk_error_t ink_alphabet_class_range_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t
-ink_lengths_fold_option_array_new(ink_compiler_t* compiler, ink_lengths_fold_option_array_t** out_array) {
+static inline nk_error_t ink_lengths_fold_option_array_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_lengths_fold_option_array_t** out_array
+) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_lengths_fold_option_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_lengths_fold_option_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -6884,13 +7187,14 @@ ink_lengths_fold_option_array_new(ink_compiler_t* compiler, ink_lengths_fold_opt
  */
 static inline nk_error_t ink_lengths_fold_option_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_lengths_fold_option_array_t* array,
   ink_lengths_fold_option_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
     nk_error_t err =
-      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_lengths_fold_option_t));
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_lengths_fold_option_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6904,9 +7208,9 @@ static inline nk_error_t ink_lengths_fold_option_array_push(
  * Makes an empty array (`[]`).
  */
 static inline nk_error_t
-ink_lengths_fold_way_array_new(ink_compiler_t* compiler, ink_lengths_fold_way_array_t** out_array) {
+ink_lengths_fold_way_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_lengths_fold_way_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_lengths_fold_way_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_lengths_fold_way_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -6920,12 +7224,14 @@ ink_lengths_fold_way_array_new(ink_compiler_t* compiler, ink_lengths_fold_way_ar
  */
 static inline nk_error_t ink_lengths_fold_way_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_lengths_fold_way_array_t* array,
   ink_lengths_fold_way_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_lengths_fold_way_t));
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_lengths_fold_way_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6938,10 +7244,13 @@ static inline nk_error_t ink_lengths_fold_way_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t
-ink_lengths_heap_item_array_new(ink_compiler_t* compiler, ink_lengths_heap_item_array_t** out_array) {
+static inline nk_error_t ink_lengths_heap_item_array_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_lengths_heap_item_array_t** out_array
+) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_lengths_heap_item_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_lengths_heap_item_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -6955,12 +7264,14 @@ ink_lengths_heap_item_array_new(ink_compiler_t* compiler, ink_lengths_heap_item_
  */
 static inline nk_error_t ink_lengths_heap_item_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_lengths_heap_item_array_t* array,
   ink_lengths_heap_item_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_lengths_heap_item_t));
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_lengths_heap_item_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -6973,10 +7284,13 @@ static inline nk_error_t ink_lengths_heap_item_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t
-ink_memo_locations_sureness_array_new(ink_compiler_t* compiler, ink_memo_locations_sureness_array_t** out_array) {
+static inline nk_error_t ink_memo_locations_sureness_array_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_memo_locations_sureness_array_t** out_array
+) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_memo_locations_sureness_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_memo_locations_sureness_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -6990,13 +7304,14 @@ ink_memo_locations_sureness_array_new(ink_compiler_t* compiler, ink_memo_locatio
  */
 static inline nk_error_t ink_memo_locations_sureness_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_memo_locations_sureness_array_t* array,
   ink_memo_locations_sureness_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
     nk_error_t err =
-      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_memo_locations_sureness_t));
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_memo_locations_sureness_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -7011,17 +7326,18 @@ static inline nk_error_t ink_memo_locations_sureness_array_push(
  */
 static inline nk_error_t ink_memo_locations_sureness_array_new_filled(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   size_t len,
   ink_memo_locations_sureness_t item,
   ink_memo_locations_sureness_array_t** out_array
 ) {
-  nk_error_t err = ink_memo_locations_sureness_array_new(compiler, out_array);
+  nk_error_t err = ink_memo_locations_sureness_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(ink_memo_locations_sureness_t));
+    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_memo_locations_sureness_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -7037,10 +7353,13 @@ static inline nk_error_t ink_memo_locations_sureness_array_new_filled(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t
-ink_memo_locations_group_word_array_new(ink_compiler_t* compiler, ink_memo_locations_group_word_array_t** out_array) {
+static inline nk_error_t ink_memo_locations_group_word_array_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_memo_locations_group_word_array_t** out_array
+) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_memo_locations_group_word_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_memo_locations_group_word_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -7054,13 +7373,14 @@ ink_memo_locations_group_word_array_new(ink_compiler_t* compiler, ink_memo_locat
  */
 static inline nk_error_t ink_memo_locations_group_word_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_memo_locations_group_word_array_t* array,
   ink_memo_locations_group_word_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
     nk_error_t err =
-      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_memo_locations_group_word_t));
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_memo_locations_group_word_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -7075,10 +7395,11 @@ static inline nk_error_t ink_memo_locations_group_word_array_push(
  */
 static inline nk_error_t ink_memo_locations_group_word_array_array_new(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_memo_locations_group_word_array_array_t** out_array
 ) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_memo_locations_group_word_array_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_memo_locations_group_word_array_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -7092,13 +7413,20 @@ static inline nk_error_t ink_memo_locations_group_word_array_array_new(
  */
 static inline nk_error_t ink_memo_locations_group_word_array_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_memo_locations_group_word_array_array_t* array,
   ink_memo_locations_group_word_array_t* item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err =
-      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_memo_locations_group_word_array_t*));
+    nk_error_t err = ink_compiler_grow(
+      compiler,
+      arena,
+      &items,
+      &array->cap,
+      array->len + 1,
+      sizeof(ink_memo_locations_group_word_array_t*)
+    );
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -7111,9 +7439,10 @@ static inline nk_error_t ink_memo_locations_group_word_array_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_unfold_item_array_new(ink_compiler_t* compiler, ink_unfold_item_array_t** out_array) {
+static inline nk_error_t
+ink_unfold_item_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_unfold_item_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_unfold_item_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_unfold_item_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -7125,11 +7454,15 @@ static inline nk_error_t ink_unfold_item_array_new(ink_compiler_t* compiler, ink
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t
-ink_unfold_item_array_push(ink_compiler_t* compiler, ink_unfold_item_array_t* array, nk_unfold_item_t item) {
+static inline nk_error_t ink_unfold_item_array_push(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_unfold_item_array_t* array,
+  nk_unfold_item_t item
+) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(nk_unfold_item_t));
+    nk_error_t err = ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(nk_unfold_item_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -7144,17 +7477,18 @@ ink_unfold_item_array_push(ink_compiler_t* compiler, ink_unfold_item_array_t* ar
  */
 static inline nk_error_t ink_unfold_item_array_from(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const nk_unfold_item_t* items,
   size_t len,
   ink_unfold_item_array_t** out_array
 ) {
-  nk_error_t err = ink_unfold_item_array_new(compiler, out_array);
+  nk_error_t err = ink_unfold_item_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   if (len > 0) {
     void* copied = NULL;
-    err = ink_compiler_grow(compiler, &copied, &(*out_array)->cap, len, sizeof(nk_unfold_item_t));
+    err = ink_compiler_grow(compiler, arena, &copied, &(*out_array)->cap, len, sizeof(nk_unfold_item_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -7168,10 +7502,13 @@ static inline nk_error_t ink_unfold_item_array_from(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t
-ink_case_folds_multi_fold_array_new(ink_compiler_t* compiler, ink_case_folds_multi_fold_array_t** out_array) {
+static inline nk_error_t ink_case_folds_multi_fold_array_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_case_folds_multi_fold_array_t** out_array
+) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_case_folds_multi_fold_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_case_folds_multi_fold_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -7185,13 +7522,14 @@ ink_case_folds_multi_fold_array_new(ink_compiler_t* compiler, ink_case_folds_mul
  */
 static inline nk_error_t ink_case_folds_multi_fold_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_case_folds_multi_fold_array_t* array,
   ink_case_folds_multi_fold_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
     nk_error_t err =
-      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_case_folds_multi_fold_t));
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_case_folds_multi_fold_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -7207,19 +7545,29 @@ static inline nk_error_t ink_case_folds_multi_fold_array_push(
  */
 static inline nk_error_t ink_case_folds_multi_fold_array_sort(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_case_folds_multi_fold_array_t* array,
   ink_compiler_compare_t compare,
   void* context
 ) {
-  return ink_compiler_sort(compiler, array->items, array->len, sizeof(ink_case_folds_multi_fold_t), compare, context);
+  return ink_compiler_sort(
+    compiler,
+    arena,
+    array->items,
+    array->len,
+    sizeof(ink_case_folds_multi_fold_t),
+    compare,
+    context
+  );
 }
 
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_range_array_new(ink_compiler_t* compiler, ink_range_array_t** out_array) {
+static inline nk_error_t
+ink_range_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_range_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_range_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_range_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -7231,10 +7579,11 @@ static inline nk_error_t ink_range_array_new(ink_compiler_t* compiler, ink_range
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t ink_range_array_push(ink_compiler_t* compiler, ink_range_array_t* array, ink_range_t item) {
+static inline nk_error_t
+ink_range_array_push(ink_compiler_t* compiler, nk_arena_t* arena, ink_range_array_t* array, ink_range_t item) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_range_t));
+    nk_error_t err = ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_range_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -7247,12 +7596,16 @@ static inline nk_error_t ink_range_array_push(ink_compiler_t* compiler, ink_rang
 /**
  * Makes a new array of the ranges of `ranges`, from `intervals[2 * i]` to `intervals[2 * i + 1]`.
  */
-static inline nk_error_t
-ink_range_array_of_ranges(ink_compiler_t* compiler, nk_ranges_t ranges, ink_range_array_t** out_array) {
-  nk_error_t err = ink_range_array_new(compiler, out_array);
+static inline nk_error_t ink_range_array_of_ranges(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  nk_ranges_t ranges,
+  ink_range_array_t** out_array
+) {
+  nk_error_t err = ink_range_array_new(compiler, arena, out_array);
   for (size_t i = 0; err == NK_SUCCESS && i < ranges.len; i++) {
     ink_range_t range = {.first = ranges.intervals[i * 2], .last = ranges.intervals[(i * 2) + 1]};
-    err = ink_range_array_push(compiler, *out_array, range);
+    err = ink_range_array_push(compiler, arena, *out_array, range);
   }
   return err;
 }
@@ -7262,10 +7615,11 @@ ink_range_array_of_ranges(ink_compiler_t* compiler, nk_ranges_t ranges, ink_rang
  */
 static inline nk_error_t ink_recursion_at_same_position_cursor_array_new(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_recursion_at_same_position_cursor_array_t** out_array
 ) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_recursion_at_same_position_cursor_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_recursion_at_same_position_cursor_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -7279,13 +7633,20 @@ static inline nk_error_t ink_recursion_at_same_position_cursor_array_new(
  */
 static inline nk_error_t ink_recursion_at_same_position_cursor_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_recursion_at_same_position_cursor_array_t* array,
   ink_recursion_at_same_position_cursor_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err =
-      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_recursion_at_same_position_cursor_t));
+    nk_error_t err = ink_compiler_grow(
+      compiler,
+      arena,
+      &items,
+      &array->cap,
+      array->len + 1,
+      sizeof(ink_recursion_at_same_position_cursor_t)
+    );
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -7298,9 +7659,10 @@ static inline nk_error_t ink_recursion_at_same_position_cursor_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_u32_optional_array_new(ink_compiler_t* compiler, ink_u32_optional_array_t** out_array) {
+static inline nk_error_t
+ink_u32_optional_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_u32_optional_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_u32_optional_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_u32_optional_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -7312,11 +7674,15 @@ static inline nk_error_t ink_u32_optional_array_new(ink_compiler_t* compiler, in
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t
-ink_u32_optional_array_push(ink_compiler_t* compiler, ink_u32_optional_array_t* array, uint64_t item) {
+static inline nk_error_t ink_u32_optional_array_push(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_u32_optional_array_t* array,
+  uint64_t item
+) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(uint64_t));
+    nk_error_t err = ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(uint64_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -7331,17 +7697,18 @@ ink_u32_optional_array_push(ink_compiler_t* compiler, ink_u32_optional_array_t* 
  */
 static inline nk_error_t ink_u32_optional_array_new_filled(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   size_t len,
   uint64_t item,
   ink_u32_optional_array_t** out_array
 ) {
-  nk_error_t err = ink_u32_optional_array_new(compiler, out_array);
+  nk_error_t err = ink_u32_optional_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   if (len > 0) {
     void* items = NULL;
-    err = ink_compiler_grow(compiler, &items, &(*out_array)->cap, len, sizeof(uint64_t));
+    err = ink_compiler_grow(compiler, arena, &items, &(*out_array)->cap, len, sizeof(uint64_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -7357,9 +7724,10 @@ static inline nk_error_t ink_u32_optional_array_new_filled(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_lengths_frame_array_new(ink_compiler_t* compiler, ink_lengths_frame_array_t** out_array) {
+static inline nk_error_t
+ink_lengths_frame_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_lengths_frame_array_t** out_array) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_lengths_frame_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_lengths_frame_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -7371,11 +7739,16 @@ static inline nk_error_t ink_lengths_frame_array_new(ink_compiler_t* compiler, i
 /**
  * Adds `item` at the end of `array` (`array << item`).
  */
-static inline nk_error_t
-ink_lengths_frame_array_push(ink_compiler_t* compiler, ink_lengths_frame_array_t* array, ink_lengths_frame_t item) {
+static inline nk_error_t ink_lengths_frame_array_push(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_lengths_frame_array_t* array,
+  ink_lengths_frame_t item
+) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_lengths_frame_t));
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_lengths_frame_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -7388,10 +7761,13 @@ ink_lengths_frame_array_push(ink_compiler_t* compiler, ink_lengths_frame_array_t
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t
-ink_automaton_fold_way_array_new(ink_compiler_t* compiler, ink_automaton_fold_way_array_t** out_array) {
+static inline nk_error_t ink_automaton_fold_way_array_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_automaton_fold_way_array_t** out_array
+) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_automaton_fold_way_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_automaton_fold_way_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -7405,12 +7781,14 @@ ink_automaton_fold_way_array_new(ink_compiler_t* compiler, ink_automaton_fold_wa
  */
 static inline nk_error_t ink_automaton_fold_way_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_automaton_fold_way_array_t* array,
   ink_automaton_fold_way_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_automaton_fold_way_t));
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_automaton_fold_way_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -7423,10 +7801,13 @@ static inline nk_error_t ink_automaton_fold_way_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t
-ink_prefilter_reader_entered_array_new(ink_compiler_t* compiler, ink_prefilter_reader_entered_array_t** out_array) {
+static inline nk_error_t ink_prefilter_reader_entered_array_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_prefilter_reader_entered_array_t** out_array
+) {
   void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_prefilter_reader_entered_array_t), &array);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_prefilter_reader_entered_array_t), &array);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -7440,13 +7821,14 @@ ink_prefilter_reader_entered_array_new(ink_compiler_t* compiler, ink_prefilter_r
  */
 static inline nk_error_t ink_prefilter_reader_entered_array_push(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_prefilter_reader_entered_array_t* array,
   ink_prefilter_reader_entered_t item
 ) {
   if (array->len == array->cap) {
     void* items = array->items;
     nk_error_t err =
-      ink_compiler_grow(compiler, &items, &array->cap, array->len + 1, sizeof(ink_prefilter_reader_entered_t));
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_prefilter_reader_entered_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -7461,23 +7843,24 @@ static inline nk_error_t ink_prefilter_reader_entered_array_push(
  */
 static inline nk_error_t ink_alphabet_class_range_array_flatten(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_alphabet_class_range_array_t* array,
   ink_u32_array_t** out_array
 ) {
-  nk_error_t err = ink_u32_array_new(compiler, out_array);
+  nk_error_t err = ink_u32_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
   for (size_t i = 0; i < array->len; i++) {
-    err = ink_u32_array_push(compiler, *out_array, array->items[i].first);
+    err = ink_u32_array_push(compiler, arena, *out_array, array->items[i].first);
     if (err != NK_SUCCESS) {
       return err;
     }
-    err = ink_u32_array_push(compiler, *out_array, array->items[i].last);
+    err = ink_u32_array_push(compiler, arena, *out_array, array->items[i].last);
     if (err != NK_SUCCESS) {
       return err;
     }
-    err = ink_u32_array_push(compiler, *out_array, array->items[i].klass);
+    err = ink_u32_array_push(compiler, arena, *out_array, array->items[i].klass);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -8171,10 +8554,11 @@ static inline bool ink_automaton_fold_way_key_equal(const void* left, const void
  */
 static inline nk_error_t ink_case_folds_table_key_to_u32_array_map_new(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_case_folds_table_key_to_u32_array_map_t** out_table
 ) {
   void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_case_folds_table_key_to_u32_array_map_t), &table);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_case_folds_table_key_to_u32_array_map_t), &table);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -8206,6 +8590,7 @@ static inline size_t ink_case_folds_table_key_to_u32_array_map_index(
  */
 static inline nk_error_t ink_case_folds_table_key_to_u32_array_map_put(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_case_folds_table_key_to_u32_array_map_t* map,
   ink_case_folds_table_key_t key,
   ink_u32_array_t* value
@@ -8219,6 +8604,7 @@ static inline nk_error_t ink_case_folds_table_key_to_u32_array_map_put(
     void* entries = map->entries;
     nk_error_t err = ink_compiler_grow(
       compiler,
+      arena,
       &entries,
       &map->cap,
       map->len + 1,
@@ -8232,6 +8618,7 @@ static inline nk_error_t ink_case_folds_table_key_to_u32_array_map_put(
   map->entries[map->len++] = (ink_case_folds_table_key_to_u32_array_map_entry_t){key, value};
   return ink_compiler_table_add(
     compiler,
+    arena,
     &map->slots,
     map->entries,
     map->len,
@@ -8244,9 +8631,9 @@ static inline nk_error_t ink_case_folds_table_key_to_u32_array_map_put(
  * Makes an empty Hash (`{}`).
  */
 static inline nk_error_t
-ink_u32_to_u32_array_map_new(ink_compiler_t* compiler, ink_u32_to_u32_array_map_t** out_table) {
+ink_u32_to_u32_array_map_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_u32_to_u32_array_map_t** out_table) {
   void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_u32_to_u32_array_map_t), &table);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_u32_to_u32_array_map_t), &table);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -8275,6 +8662,7 @@ static inline size_t ink_u32_to_u32_array_map_index(const ink_u32_to_u32_array_m
  */
 static inline nk_error_t ink_u32_to_u32_array_map_put(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_u32_to_u32_array_map_t* map,
   uint32_t key,
   ink_u32_array_t* value
@@ -8287,7 +8675,7 @@ static inline nk_error_t ink_u32_to_u32_array_map_put(
   if (map->len == map->cap) {
     void* entries = map->entries;
     nk_error_t err =
-      ink_compiler_grow(compiler, &entries, &map->cap, map->len + 1, sizeof(ink_u32_to_u32_array_map_entry_t));
+      ink_compiler_grow(compiler, arena, &entries, &map->cap, map->len + 1, sizeof(ink_u32_to_u32_array_map_entry_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -8296,6 +8684,7 @@ static inline nk_error_t ink_u32_to_u32_array_map_put(
   map->entries[map->len++] = (ink_u32_to_u32_array_map_entry_t){key, value};
   return ink_compiler_table_add(
     compiler,
+    arena,
     &map->slots,
     map->entries,
     map->len,
@@ -8309,10 +8698,12 @@ static inline nk_error_t ink_u32_to_u32_array_map_put(
  */
 static inline nk_error_t ink_case_folds_table_key_to_u32_to_u32_array_map_map_new(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_case_folds_table_key_to_u32_to_u32_array_map_map_t** out_table
 ) {
   void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_case_folds_table_key_to_u32_to_u32_array_map_map_t), &table);
+  nk_error_t err =
+    ink_compiler_alloc(compiler, arena, sizeof(ink_case_folds_table_key_to_u32_to_u32_array_map_map_t), &table);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -8344,6 +8735,7 @@ static inline size_t ink_case_folds_table_key_to_u32_to_u32_array_map_map_index(
  */
 static inline nk_error_t ink_case_folds_table_key_to_u32_to_u32_array_map_map_put(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_case_folds_table_key_to_u32_to_u32_array_map_map_t* map,
   ink_case_folds_table_key_t key,
   ink_u32_to_u32_array_map_t* value
@@ -8357,6 +8749,7 @@ static inline nk_error_t ink_case_folds_table_key_to_u32_to_u32_array_map_map_pu
     void* entries = map->entries;
     nk_error_t err = ink_compiler_grow(
       compiler,
+      arena,
       &entries,
       &map->cap,
       map->len + 1,
@@ -8370,6 +8763,7 @@ static inline nk_error_t ink_case_folds_table_key_to_u32_to_u32_array_map_map_pu
   map->entries[map->len++] = (ink_case_folds_table_key_to_u32_to_u32_array_map_map_entry_t){key, value};
   return ink_compiler_table_add(
     compiler,
+    arena,
     &map->slots,
     map->entries,
     map->len,
@@ -8383,10 +8777,12 @@ static inline nk_error_t ink_case_folds_table_key_to_u32_to_u32_array_map_map_pu
  */
 static inline nk_error_t ink_case_folds_table_key_to_u32_array_array_map_new(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_case_folds_table_key_to_u32_array_array_map_t** out_table
 ) {
   void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_case_folds_table_key_to_u32_array_array_map_t), &table);
+  nk_error_t err =
+    ink_compiler_alloc(compiler, arena, sizeof(ink_case_folds_table_key_to_u32_array_array_map_t), &table);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -8418,6 +8814,7 @@ static inline size_t ink_case_folds_table_key_to_u32_array_array_map_index(
  */
 static inline nk_error_t ink_case_folds_table_key_to_u32_array_array_map_put(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_case_folds_table_key_to_u32_array_array_map_t* map,
   ink_case_folds_table_key_t key,
   ink_u32_array_array_t* value
@@ -8431,6 +8828,7 @@ static inline nk_error_t ink_case_folds_table_key_to_u32_array_array_map_put(
     void* entries = map->entries;
     nk_error_t err = ink_compiler_grow(
       compiler,
+      arena,
       &entries,
       &map->cap,
       map->len + 1,
@@ -8444,6 +8842,7 @@ static inline nk_error_t ink_case_folds_table_key_to_u32_array_array_map_put(
   map->entries[map->len++] = (ink_case_folds_table_key_to_u32_array_array_map_entry_t){key, value};
   return ink_compiler_table_add(
     compiler,
+    arena,
     &map->slots,
     map->entries,
     map->len,
@@ -8457,10 +8856,12 @@ static inline nk_error_t ink_case_folds_table_key_to_u32_array_array_map_put(
  */
 static inline nk_error_t ink_char_sets_prop_key_to_code_range_array_map_new(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_prop_key_to_code_range_array_map_t** out_table
 ) {
   void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_char_sets_prop_key_to_code_range_array_map_t), &table);
+  nk_error_t err =
+    ink_compiler_alloc(compiler, arena, sizeof(ink_char_sets_prop_key_to_code_range_array_map_t), &table);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -8492,6 +8893,7 @@ static inline size_t ink_char_sets_prop_key_to_code_range_array_map_index(
  */
 static inline nk_error_t ink_char_sets_prop_key_to_code_range_array_map_put(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_prop_key_to_code_range_array_map_t* map,
   ink_char_sets_prop_key_t key,
   ink_code_range_array_t* value
@@ -8505,6 +8907,7 @@ static inline nk_error_t ink_char_sets_prop_key_to_code_range_array_map_put(
     void* entries = map->entries;
     nk_error_t err = ink_compiler_grow(
       compiler,
+      arena,
       &entries,
       &map->cap,
       map->len + 1,
@@ -8518,6 +8921,7 @@ static inline nk_error_t ink_char_sets_prop_key_to_code_range_array_map_put(
   map->entries[map->len++] = (ink_char_sets_prop_key_to_code_range_array_map_entry_t){key, value};
   return ink_compiler_table_add(
     compiler,
+    arena,
     &map->slots,
     map->entries,
     map->len,
@@ -8530,9 +8934,9 @@ static inline nk_error_t ink_char_sets_prop_key_to_code_range_array_map_put(
  * Makes an empty Hash (`{}`).
  */
 static inline nk_error_t
-ink_u32_array_to_usize_map_new(ink_compiler_t* compiler, ink_u32_array_to_usize_map_t** out_table) {
+ink_u32_array_to_usize_map_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_u32_array_to_usize_map_t** out_table) {
   void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_u32_array_to_usize_map_t), &table);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_u32_array_to_usize_map_t), &table);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -8561,6 +8965,7 @@ static inline size_t ink_u32_array_to_usize_map_index(const ink_u32_array_to_usi
  */
 static inline nk_error_t ink_u32_array_to_usize_map_put(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_u32_array_to_usize_map_t* map,
   ink_u32_array_t* key,
   size_t value
@@ -8573,7 +8978,7 @@ static inline nk_error_t ink_u32_array_to_usize_map_put(
   if (map->len == map->cap) {
     void* entries = map->entries;
     nk_error_t err =
-      ink_compiler_grow(compiler, &entries, &map->cap, map->len + 1, sizeof(ink_u32_array_to_usize_map_entry_t));
+      ink_compiler_grow(compiler, arena, &entries, &map->cap, map->len + 1, sizeof(ink_u32_array_to_usize_map_entry_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -8582,6 +8987,7 @@ static inline nk_error_t ink_u32_array_to_usize_map_put(
   map->entries[map->len++] = (ink_u32_array_to_usize_map_entry_t){key, value};
   return ink_compiler_table_add(
     compiler,
+    arena,
     &map->slots,
     map->entries,
     map->len,
@@ -8594,9 +9000,9 @@ static inline nk_error_t ink_u32_array_to_usize_map_put(
  * Makes an empty Hash (`{}`).
  */
 static inline nk_error_t
-ink_u8_array_to_usize_map_new(ink_compiler_t* compiler, ink_u8_array_to_usize_map_t** out_table) {
+ink_u8_array_to_usize_map_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_u8_array_to_usize_map_t** out_table) {
   void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_u8_array_to_usize_map_t), &table);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_u8_array_to_usize_map_t), &table);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -8625,6 +9031,7 @@ static inline size_t ink_u8_array_to_usize_map_index(const ink_u8_array_to_usize
  */
 static inline nk_error_t ink_u8_array_to_usize_map_put(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_u8_array_to_usize_map_t* map,
   ink_u8_array_t* key,
   size_t value
@@ -8637,7 +9044,7 @@ static inline nk_error_t ink_u8_array_to_usize_map_put(
   if (map->len == map->cap) {
     void* entries = map->entries;
     nk_error_t err =
-      ink_compiler_grow(compiler, &entries, &map->cap, map->len + 1, sizeof(ink_u8_array_to_usize_map_entry_t));
+      ink_compiler_grow(compiler, arena, &entries, &map->cap, map->len + 1, sizeof(ink_u8_array_to_usize_map_entry_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -8646,6 +9053,7 @@ static inline nk_error_t ink_u8_array_to_usize_map_put(
   map->entries[map->len++] = (ink_u8_array_to_usize_map_entry_t){key, value};
   return ink_compiler_table_add(
     compiler,
+    arena,
     &map->slots,
     map->entries,
     map->len,
@@ -8658,9 +9066,9 @@ static inline nk_error_t ink_u8_array_to_usize_map_put(
  * Makes an empty Hash (`{}`).
  */
 static inline nk_error_t
-ink_ir_fold_to_usize_map_new(ink_compiler_t* compiler, ink_ir_fold_to_usize_map_t** out_table) {
+ink_ir_fold_to_usize_map_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_fold_to_usize_map_t** out_table) {
   void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_ir_fold_to_usize_map_t), &table);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_ir_fold_to_usize_map_t), &table);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -8689,6 +9097,7 @@ static inline size_t ink_ir_fold_to_usize_map_index(const ink_ir_fold_to_usize_m
  */
 static inline nk_error_t ink_ir_fold_to_usize_map_put(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_ir_fold_to_usize_map_t* map,
   ink_ir_fold_t key,
   size_t value
@@ -8701,7 +9110,7 @@ static inline nk_error_t ink_ir_fold_to_usize_map_put(
   if (map->len == map->cap) {
     void* entries = map->entries;
     nk_error_t err =
-      ink_compiler_grow(compiler, &entries, &map->cap, map->len + 1, sizeof(ink_ir_fold_to_usize_map_entry_t));
+      ink_compiler_grow(compiler, arena, &entries, &map->cap, map->len + 1, sizeof(ink_ir_fold_to_usize_map_entry_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -8710,6 +9119,7 @@ static inline nk_error_t ink_ir_fold_to_usize_map_put(
   map->entries[map->len++] = (ink_ir_fold_to_usize_map_entry_t){key, value};
   return ink_compiler_table_add(
     compiler,
+    arena,
     &map->slots,
     map->entries,
     map->len,
@@ -8721,10 +9131,13 @@ static inline nk_error_t ink_ir_fold_to_usize_map_put(
 /**
  * Makes an empty Hash (`{}`).
  */
-static inline nk_error_t
-ink_code_range_array_to_usize_map_new(ink_compiler_t* compiler, ink_code_range_array_to_usize_map_t** out_table) {
+static inline nk_error_t ink_code_range_array_to_usize_map_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_code_range_array_to_usize_map_t** out_table
+) {
   void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_code_range_array_to_usize_map_t), &table);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_code_range_array_to_usize_map_t), &table);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -8754,6 +9167,7 @@ ink_code_range_array_to_usize_map_index(const ink_code_range_array_to_usize_map_
  */
 static inline nk_error_t ink_code_range_array_to_usize_map_put(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_code_range_array_to_usize_map_t* map,
   ink_code_range_array_t* key,
   size_t value
@@ -8765,8 +9179,14 @@ static inline nk_error_t ink_code_range_array_to_usize_map_put(
   }
   if (map->len == map->cap) {
     void* entries = map->entries;
-    nk_error_t err =
-      ink_compiler_grow(compiler, &entries, &map->cap, map->len + 1, sizeof(ink_code_range_array_to_usize_map_entry_t));
+    nk_error_t err = ink_compiler_grow(
+      compiler,
+      arena,
+      &entries,
+      &map->cap,
+      map->len + 1,
+      sizeof(ink_code_range_array_to_usize_map_entry_t)
+    );
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -8775,6 +9195,7 @@ static inline nk_error_t ink_code_range_array_to_usize_map_put(
   map->entries[map->len++] = (ink_code_range_array_to_usize_map_entry_t){key, value};
   return ink_compiler_table_add(
     compiler,
+    arena,
     &map->slots,
     map->entries,
     map->len,
@@ -8786,10 +9207,13 @@ static inline nk_error_t ink_code_range_array_to_usize_map_put(
 /**
  * Makes an empty Hash (`{}`).
  */
-static inline nk_error_t
-ink_builder_subroutine_to_usize_map_new(ink_compiler_t* compiler, ink_builder_subroutine_to_usize_map_t** out_table) {
+static inline nk_error_t ink_builder_subroutine_to_usize_map_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_builder_subroutine_to_usize_map_t** out_table
+) {
   void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_builder_subroutine_to_usize_map_t), &table);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_builder_subroutine_to_usize_map_t), &table);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -8821,6 +9245,7 @@ static inline size_t ink_builder_subroutine_to_usize_map_index(
  */
 static inline nk_error_t ink_builder_subroutine_to_usize_map_put(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_builder_subroutine_to_usize_map_t* map,
   ink_builder_subroutine_t key,
   size_t value
@@ -8834,6 +9259,7 @@ static inline nk_error_t ink_builder_subroutine_to_usize_map_put(
     void* entries = map->entries;
     nk_error_t err = ink_compiler_grow(
       compiler,
+      arena,
       &entries,
       &map->cap,
       map->len + 1,
@@ -8847,6 +9273,7 @@ static inline nk_error_t ink_builder_subroutine_to_usize_map_put(
   map->entries[map->len++] = (ink_builder_subroutine_to_usize_map_entry_t){key, value};
   return ink_compiler_table_add(
     compiler,
+    arena,
     &map->slots,
     map->entries,
     map->len,
@@ -8858,10 +9285,13 @@ static inline nk_error_t ink_builder_subroutine_to_usize_map_put(
 /**
  * Makes an empty Hash (`{}`).
  */
-static inline nk_error_t
-ink_builder_trie_edge_to_usize_map_new(ink_compiler_t* compiler, ink_builder_trie_edge_to_usize_map_t** out_table) {
+static inline nk_error_t ink_builder_trie_edge_to_usize_map_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_builder_trie_edge_to_usize_map_t** out_table
+) {
   void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_builder_trie_edge_to_usize_map_t), &table);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_builder_trie_edge_to_usize_map_t), &table);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -8893,6 +9323,7 @@ static inline size_t ink_builder_trie_edge_to_usize_map_index(
  */
 static inline nk_error_t ink_builder_trie_edge_to_usize_map_put(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_builder_trie_edge_to_usize_map_t* map,
   ink_builder_trie_edge_t key,
   size_t value
@@ -8906,6 +9337,7 @@ static inline nk_error_t ink_builder_trie_edge_to_usize_map_put(
     void* entries = map->entries;
     nk_error_t err = ink_compiler_grow(
       compiler,
+      arena,
       &entries,
       &map->cap,
       map->len + 1,
@@ -8919,6 +9351,7 @@ static inline nk_error_t ink_builder_trie_edge_to_usize_map_put(
   map->entries[map->len++] = (ink_builder_trie_edge_to_usize_map_entry_t){key, value};
   return ink_compiler_table_add(
     compiler,
+    arena,
     &map->slots,
     map->entries,
     map->len,
@@ -8932,10 +9365,11 @@ static inline nk_error_t ink_builder_trie_edge_to_usize_map_put(
  */
 static inline nk_error_t ink_usize_to_first_bytes_byte_set_map_new(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_usize_to_first_bytes_byte_set_map_t** out_table
 ) {
   void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_usize_to_first_bytes_byte_set_map_t), &table);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_usize_to_first_bytes_byte_set_map_t), &table);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -8965,6 +9399,7 @@ ink_usize_to_first_bytes_byte_set_map_index(const ink_usize_to_first_bytes_byte_
  */
 static inline nk_error_t ink_usize_to_first_bytes_byte_set_map_put(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_usize_to_first_bytes_byte_set_map_t* map,
   size_t key,
   ink_first_bytes_byte_set_t value
@@ -8978,6 +9413,7 @@ static inline nk_error_t ink_usize_to_first_bytes_byte_set_map_put(
     void* entries = map->entries;
     nk_error_t err = ink_compiler_grow(
       compiler,
+      arena,
       &entries,
       &map->cap,
       map->len + 1,
@@ -8991,6 +9427,7 @@ static inline nk_error_t ink_usize_to_first_bytes_byte_set_map_put(
   map->entries[map->len++] = (ink_usize_to_first_bytes_byte_set_map_entry_t){key, value};
   return ink_compiler_table_add(
     compiler,
+    arena,
     &map->slots,
     map->entries,
     map->len,
@@ -9004,11 +9441,12 @@ static inline nk_error_t ink_usize_to_first_bytes_byte_set_map_put(
  */
 static inline nk_error_t ink_first_bytes_folded_str_to_first_bytes_byte_set_map_new(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t** out_table
 ) {
   void* table;
   nk_error_t err =
-    ink_compiler_alloc(compiler, sizeof(ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t), &table);
+    ink_compiler_alloc(compiler, arena, sizeof(ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t), &table);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -9040,6 +9478,7 @@ static inline size_t ink_first_bytes_folded_str_to_first_bytes_byte_set_map_inde
  */
 static inline nk_error_t ink_first_bytes_folded_str_to_first_bytes_byte_set_map_put(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t* map,
   ink_first_bytes_folded_str_t key,
   ink_first_bytes_byte_set_t value
@@ -9053,6 +9492,7 @@ static inline nk_error_t ink_first_bytes_folded_str_to_first_bytes_byte_set_map_
     void* entries = map->entries;
     nk_error_t err = ink_compiler_grow(
       compiler,
+      arena,
       &entries,
       &map->cap,
       map->len + 1,
@@ -9066,6 +9506,7 @@ static inline nk_error_t ink_first_bytes_folded_str_to_first_bytes_byte_set_map_
   map->entries[map->len++] = (ink_first_bytes_folded_str_to_first_bytes_byte_set_map_entry_t){key, value};
   return ink_compiler_table_add(
     compiler,
+    arena,
     &map->slots,
     map->entries,
     map->len,
@@ -9079,10 +9520,11 @@ static inline nk_error_t ink_first_bytes_folded_str_to_first_bytes_byte_set_map_
  */
 static inline nk_error_t ink_lengths_folded_str_to_lengths_length_map_new(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_lengths_folded_str_to_lengths_length_map_t** out_table
 ) {
   void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_lengths_folded_str_to_lengths_length_map_t), &table);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_lengths_folded_str_to_lengths_length_map_t), &table);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -9114,6 +9556,7 @@ static inline size_t ink_lengths_folded_str_to_lengths_length_map_index(
  */
 static inline nk_error_t ink_lengths_folded_str_to_lengths_length_map_put(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_lengths_folded_str_to_lengths_length_map_t* map,
   ink_lengths_folded_str_t key,
   ink_lengths_length_t value
@@ -9127,6 +9570,7 @@ static inline nk_error_t ink_lengths_folded_str_to_lengths_length_map_put(
     void* entries = map->entries;
     nk_error_t err = ink_compiler_grow(
       compiler,
+      arena,
       &entries,
       &map->cap,
       map->len + 1,
@@ -9140,6 +9584,7 @@ static inline nk_error_t ink_lengths_folded_str_to_lengths_length_map_put(
   map->entries[map->len++] = (ink_lengths_folded_str_to_lengths_length_map_entry_t){key, value};
   return ink_compiler_table_add(
     compiler,
+    arena,
     &map->slots,
     map->entries,
     map->len,
@@ -9151,10 +9596,13 @@ static inline nk_error_t ink_lengths_folded_str_to_lengths_length_map_put(
 /**
  * Makes an empty Hash (`{}`).
  */
-static inline nk_error_t
-ink_automaton_block_key_to_usize_map_new(ink_compiler_t* compiler, ink_automaton_block_key_to_usize_map_t** out_table) {
+static inline nk_error_t ink_automaton_block_key_to_usize_map_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_automaton_block_key_to_usize_map_t** out_table
+) {
   void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_automaton_block_key_to_usize_map_t), &table);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_automaton_block_key_to_usize_map_t), &table);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -9186,6 +9634,7 @@ static inline size_t ink_automaton_block_key_to_usize_map_index(
  */
 static inline nk_error_t ink_automaton_block_key_to_usize_map_put(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_automaton_block_key_to_usize_map_t* map,
   ink_automaton_block_key_t key,
   size_t value
@@ -9199,6 +9648,7 @@ static inline nk_error_t ink_automaton_block_key_to_usize_map_put(
     void* entries = map->entries;
     nk_error_t err = ink_compiler_grow(
       compiler,
+      arena,
       &entries,
       &map->cap,
       map->len + 1,
@@ -9212,6 +9662,7 @@ static inline nk_error_t ink_automaton_block_key_to_usize_map_put(
   map->entries[map->len++] = (ink_automaton_block_key_to_usize_map_entry_t){key, value};
   return ink_compiler_table_add(
     compiler,
+    arena,
     &map->slots,
     map->entries,
     map->len,
@@ -9223,10 +9674,13 @@ static inline nk_error_t ink_automaton_block_key_to_usize_map_put(
 /**
  * Makes an empty Hash (`{}`).
  */
-static inline nk_error_t
-ink_automaton_head_key_to_usize_map_new(ink_compiler_t* compiler, ink_automaton_head_key_to_usize_map_t** out_table) {
+static inline nk_error_t ink_automaton_head_key_to_usize_map_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_automaton_head_key_to_usize_map_t** out_table
+) {
   void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_automaton_head_key_to_usize_map_t), &table);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_automaton_head_key_to_usize_map_t), &table);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -9258,6 +9712,7 @@ static inline size_t ink_automaton_head_key_to_usize_map_index(
  */
 static inline nk_error_t ink_automaton_head_key_to_usize_map_put(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_automaton_head_key_to_usize_map_t* map,
   ink_automaton_head_key_t key,
   size_t value
@@ -9271,6 +9726,7 @@ static inline nk_error_t ink_automaton_head_key_to_usize_map_put(
     void* entries = map->entries;
     nk_error_t err = ink_compiler_grow(
       compiler,
+      arena,
       &entries,
       &map->cap,
       map->len + 1,
@@ -9284,6 +9740,7 @@ static inline nk_error_t ink_automaton_head_key_to_usize_map_put(
   map->entries[map->len++] = (ink_automaton_head_key_to_usize_map_entry_t){key, value};
   return ink_compiler_table_add(
     compiler,
+    arena,
     &map->slots,
     map->entries,
     map->len,
@@ -9295,10 +9752,13 @@ static inline nk_error_t ink_automaton_head_key_to_usize_map_put(
 /**
  * Makes an empty Hash (`{}`).
  */
-static inline nk_error_t
-ink_automaton_copy_key_to_usize_map_new(ink_compiler_t* compiler, ink_automaton_copy_key_to_usize_map_t** out_table) {
+static inline nk_error_t ink_automaton_copy_key_to_usize_map_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_automaton_copy_key_to_usize_map_t** out_table
+) {
   void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_automaton_copy_key_to_usize_map_t), &table);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_automaton_copy_key_to_usize_map_t), &table);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -9330,6 +9790,7 @@ static inline size_t ink_automaton_copy_key_to_usize_map_index(
  */
 static inline nk_error_t ink_automaton_copy_key_to_usize_map_put(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_automaton_copy_key_to_usize_map_t* map,
   ink_automaton_copy_key_t key,
   size_t value
@@ -9343,6 +9804,7 @@ static inline nk_error_t ink_automaton_copy_key_to_usize_map_put(
     void* entries = map->entries;
     nk_error_t err = ink_compiler_grow(
       compiler,
+      arena,
       &entries,
       &map->cap,
       map->len + 1,
@@ -9356,6 +9818,7 @@ static inline nk_error_t ink_automaton_copy_key_to_usize_map_put(
   map->entries[map->len++] = (ink_automaton_copy_key_to_usize_map_entry_t){key, value};
   return ink_compiler_table_add(
     compiler,
+    arena,
     &map->slots,
     map->entries,
     map->len,
@@ -9367,9 +9830,10 @@ static inline nk_error_t ink_automaton_copy_key_to_usize_map_put(
 /**
  * Makes an empty Hash (`{}`).
  */
-static inline nk_error_t ink_usize_to_bool_map_new(ink_compiler_t* compiler, ink_usize_to_bool_map_t** out_table) {
+static inline nk_error_t
+ink_usize_to_bool_map_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_usize_to_bool_map_t** out_table) {
   void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_usize_to_bool_map_t), &table);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_usize_to_bool_map_t), &table);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -9396,8 +9860,13 @@ static inline size_t ink_usize_to_bool_map_index(const ink_usize_to_bool_map_t* 
 /**
  * Sets `value` for `key` in `map` (`map[key] = value`).
  */
-static inline nk_error_t
-ink_usize_to_bool_map_put(ink_compiler_t* compiler, ink_usize_to_bool_map_t* map, size_t key, bool value) {
+static inline nk_error_t ink_usize_to_bool_map_put(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_usize_to_bool_map_t* map,
+  size_t key,
+  bool value
+) {
   size_t index = ink_usize_to_bool_map_index(map, key);
   if (index < map->len) {
     map->entries[index].value = value;
@@ -9406,7 +9875,7 @@ ink_usize_to_bool_map_put(ink_compiler_t* compiler, ink_usize_to_bool_map_t* map
   if (map->len == map->cap) {
     void* entries = map->entries;
     nk_error_t err =
-      ink_compiler_grow(compiler, &entries, &map->cap, map->len + 1, sizeof(ink_usize_to_bool_map_entry_t));
+      ink_compiler_grow(compiler, arena, &entries, &map->cap, map->len + 1, sizeof(ink_usize_to_bool_map_entry_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -9415,6 +9884,7 @@ ink_usize_to_bool_map_put(ink_compiler_t* compiler, ink_usize_to_bool_map_t* map
   map->entries[map->len++] = (ink_usize_to_bool_map_entry_t){key, value};
   return ink_compiler_table_add(
     compiler,
+    arena,
     &map->slots,
     map->entries,
     map->len,
@@ -9433,9 +9903,9 @@ static inline bool ink_usize_to_bool_map_include(const ink_usize_to_bool_map_t* 
 /**
  * Makes an empty Set (`Set.new`).
  */
-static inline nk_error_t ink_u32_set_new(ink_compiler_t* compiler, ink_u32_set_t** out_table) {
+static inline nk_error_t ink_u32_set_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_u32_set_t** out_table) {
   void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_u32_set_t), &table);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_u32_set_t), &table);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -9462,20 +9932,29 @@ static inline size_t ink_u32_set_index(const ink_u32_set_t* table, uint32_t key)
 /**
  * Adds `item` to `set` if it does not have it (`set << item`).
  */
-static inline nk_error_t ink_u32_set_add(ink_compiler_t* compiler, ink_u32_set_t* set, uint32_t item) {
+static inline nk_error_t
+ink_u32_set_add(ink_compiler_t* compiler, nk_arena_t* arena, ink_u32_set_t* set, uint32_t item) {
   if (ink_u32_set_index(set, item) < set->len) {
     return NK_SUCCESS;
   }
   if (set->len == set->cap) {
     void* entries = set->entries;
-    nk_error_t err = ink_compiler_grow(compiler, &entries, &set->cap, set->len + 1, sizeof(uint32_t));
+    nk_error_t err = ink_compiler_grow(compiler, arena, &entries, &set->cap, set->len + 1, sizeof(uint32_t));
     if (err != NK_SUCCESS) {
       return err;
     }
     set->entries = (uint32_t*)entries;
   }
   set->entries[set->len++] = item;
-  return ink_compiler_table_add(compiler, &set->slots, set->entries, set->len, sizeof(uint32_t), ink_u32_key_hash);
+  return ink_compiler_table_add(
+    compiler,
+    arena,
+    &set->slots,
+    set->entries,
+    set->len,
+    sizeof(uint32_t),
+    ink_u32_key_hash
+  );
 }
 
 /**
@@ -9490,10 +9969,11 @@ static inline bool ink_u32_set_include(const ink_u32_set_t* table, uint32_t key)
  */
 static inline nk_error_t ink_usize_to_memo_locations_location_map_new(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_usize_to_memo_locations_location_map_t** out_table
 ) {
   void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_usize_to_memo_locations_location_map_t), &table);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_usize_to_memo_locations_location_map_t), &table);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -9523,6 +10003,7 @@ ink_usize_to_memo_locations_location_map_index(const ink_usize_to_memo_locations
  */
 static inline nk_error_t ink_usize_to_memo_locations_location_map_put(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_usize_to_memo_locations_location_map_t* map,
   size_t key,
   ink_memo_locations_location_t value
@@ -9536,6 +10017,7 @@ static inline nk_error_t ink_usize_to_memo_locations_location_map_put(
     void* entries = map->entries;
     nk_error_t err = ink_compiler_grow(
       compiler,
+      arena,
       &entries,
       &map->cap,
       map->len + 1,
@@ -9549,6 +10031,7 @@ static inline nk_error_t ink_usize_to_memo_locations_location_map_put(
   map->entries[map->len++] = (ink_usize_to_memo_locations_location_map_entry_t){key, value};
   return ink_compiler_table_add(
     compiler,
+    arena,
     &map->slots,
     map->entries,
     map->len,
@@ -9562,10 +10045,11 @@ static inline nk_error_t ink_usize_to_memo_locations_location_map_put(
  */
 static inline nk_error_t ink_prefilter_literals_literal_place_set_new(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_prefilter_literals_literal_place_set_t** out_table
 ) {
   void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_prefilter_literals_literal_place_set_t), &table);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_prefilter_literals_literal_place_set_t), &table);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -9597,6 +10081,7 @@ static inline size_t ink_prefilter_literals_literal_place_set_index(
  */
 static inline nk_error_t ink_prefilter_literals_literal_place_set_add(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_prefilter_literals_literal_place_set_t* set,
   ink_prefilter_literals_literal_place_t item
 ) {
@@ -9605,8 +10090,14 @@ static inline nk_error_t ink_prefilter_literals_literal_place_set_add(
   }
   if (set->len == set->cap) {
     void* entries = set->entries;
-    nk_error_t err =
-      ink_compiler_grow(compiler, &entries, &set->cap, set->len + 1, sizeof(ink_prefilter_literals_literal_place_t));
+    nk_error_t err = ink_compiler_grow(
+      compiler,
+      arena,
+      &entries,
+      &set->cap,
+      set->len + 1,
+      sizeof(ink_prefilter_literals_literal_place_t)
+    );
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -9615,6 +10106,7 @@ static inline nk_error_t ink_prefilter_literals_literal_place_set_add(
   set->entries[set->len++] = item;
   return ink_compiler_table_add(
     compiler,
+    arena,
     &set->slots,
     set->entries,
     set->len,
@@ -9636,9 +10128,9 @@ static inline bool ink_prefilter_literals_literal_place_set_include(
 /**
  * Makes an empty Set (`Set.new`).
  */
-static inline nk_error_t ink_usize_set_new(ink_compiler_t* compiler, ink_usize_set_t** out_table) {
+static inline nk_error_t ink_usize_set_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_usize_set_t** out_table) {
   void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_usize_set_t), &table);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_usize_set_t), &table);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -9665,20 +10157,29 @@ static inline size_t ink_usize_set_index(const ink_usize_set_t* table, size_t ke
 /**
  * Adds `item` to `set` if it does not have it (`set << item`).
  */
-static inline nk_error_t ink_usize_set_add(ink_compiler_t* compiler, ink_usize_set_t* set, size_t item) {
+static inline nk_error_t
+ink_usize_set_add(ink_compiler_t* compiler, nk_arena_t* arena, ink_usize_set_t* set, size_t item) {
   if (ink_usize_set_index(set, item) < set->len) {
     return NK_SUCCESS;
   }
   if (set->len == set->cap) {
     void* entries = set->entries;
-    nk_error_t err = ink_compiler_grow(compiler, &entries, &set->cap, set->len + 1, sizeof(size_t));
+    nk_error_t err = ink_compiler_grow(compiler, arena, &entries, &set->cap, set->len + 1, sizeof(size_t));
     if (err != NK_SUCCESS) {
       return err;
     }
     set->entries = (size_t*)entries;
   }
   set->entries[set->len++] = item;
-  return ink_compiler_table_add(compiler, &set->slots, set->entries, set->len, sizeof(size_t), ink_usize_key_hash);
+  return ink_compiler_table_add(
+    compiler,
+    arena,
+    &set->slots,
+    set->entries,
+    set->len,
+    sizeof(size_t),
+    ink_usize_key_hash
+  );
 }
 
 /**
@@ -9691,10 +10192,13 @@ static inline bool ink_usize_set_include(const ink_usize_set_t* table, size_t ke
 /**
  * Makes an empty Set (`Set.new`).
  */
-static inline nk_error_t
-ink_prefilter_reader_entered_set_new(ink_compiler_t* compiler, ink_prefilter_reader_entered_set_t** out_table) {
+static inline nk_error_t ink_prefilter_reader_entered_set_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_prefilter_reader_entered_set_t** out_table
+) {
   void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_prefilter_reader_entered_set_t), &table);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_prefilter_reader_entered_set_t), &table);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -9726,6 +10230,7 @@ static inline size_t ink_prefilter_reader_entered_set_index(
  */
 static inline nk_error_t ink_prefilter_reader_entered_set_add(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_prefilter_reader_entered_set_t* set,
   ink_prefilter_reader_entered_t item
 ) {
@@ -9735,7 +10240,7 @@ static inline nk_error_t ink_prefilter_reader_entered_set_add(
   if (set->len == set->cap) {
     void* entries = set->entries;
     nk_error_t err =
-      ink_compiler_grow(compiler, &entries, &set->cap, set->len + 1, sizeof(ink_prefilter_reader_entered_t));
+      ink_compiler_grow(compiler, arena, &entries, &set->cap, set->len + 1, sizeof(ink_prefilter_reader_entered_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -9744,6 +10249,7 @@ static inline nk_error_t ink_prefilter_reader_entered_set_add(
   set->entries[set->len++] = item;
   return ink_compiler_table_add(
     compiler,
+    arena,
     &set->slots,
     set->entries,
     set->len,
@@ -9767,10 +10273,11 @@ static inline bool ink_prefilter_reader_entered_set_include(
  */
 static inline nk_error_t ink_memo_locations_dep_array_to_usize_map_new(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_memo_locations_dep_array_to_usize_map_t** out_table
 ) {
   void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_memo_locations_dep_array_to_usize_map_t), &table);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_memo_locations_dep_array_to_usize_map_t), &table);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -9802,6 +10309,7 @@ static inline size_t ink_memo_locations_dep_array_to_usize_map_index(
  */
 static inline nk_error_t ink_memo_locations_dep_array_to_usize_map_put(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_memo_locations_dep_array_to_usize_map_t* map,
   ink_memo_locations_dep_array_t* key,
   size_t value
@@ -9815,6 +10323,7 @@ static inline nk_error_t ink_memo_locations_dep_array_to_usize_map_put(
     void* entries = map->entries;
     nk_error_t err = ink_compiler_grow(
       compiler,
+      arena,
       &entries,
       &map->cap,
       map->len + 1,
@@ -9828,6 +10337,7 @@ static inline nk_error_t ink_memo_locations_dep_array_to_usize_map_put(
   map->entries[map->len++] = (ink_memo_locations_dep_array_to_usize_map_entry_t){key, value};
   return ink_compiler_table_add(
     compiler,
+    arena,
     &map->slots,
     map->entries,
     map->len,
@@ -9841,13 +10351,16 @@ static inline nk_error_t ink_memo_locations_dep_array_to_usize_map_put(
  */
 static inline nk_error_t ink_u32_array_array_uniq(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_u32_array_array_t* array,
   ink_u32_array_array_t** out_array
 ) {
-  nk_error_t err = ink_u32_array_array_new(compiler, out_array);
+  nk_error_t err = ink_u32_array_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
+  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t mark = ink_arena_mark(scratch);
   ink_compiler_slots_t slots = {NULL, 0};
   for (size_t i = 0; i < array->len; i++) {
     ink_u32_array_array_t* result = *out_array;
@@ -9863,12 +10376,13 @@ static inline nk_error_t ink_u32_array_array_uniq(
     if (found < result->len) {
       continue;
     }
-    err = ink_u32_array_array_push(compiler, result, array->items[i]);
+    err = ink_u32_array_array_push(compiler, arena, result, array->items[i]);
     if (err != NK_SUCCESS) {
-      return err;
+      break;
     }
     err = ink_compiler_table_add(
       compiler,
+      scratch,
       &slots,
       result->items,
       result->len,
@@ -9876,21 +10390,28 @@ static inline nk_error_t ink_u32_array_array_uniq(
       ink_u32_array_key_hash
     );
     if (err != NK_SUCCESS) {
-      return err;
+      break;
     }
   }
-  return NK_SUCCESS;
+  ink_arena_release(scratch, mark);
+  return err;
 }
 
 /**
  * Makes an array of the items of `array` but those equal to one before them (`array.uniq`).
  */
-static inline nk_error_t
-ink_usize_array_uniq(ink_compiler_t* compiler, const ink_usize_array_t* array, ink_usize_array_t** out_array) {
-  nk_error_t err = ink_usize_array_new(compiler, out_array);
+static inline nk_error_t ink_usize_array_uniq(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  const ink_usize_array_t* array,
+  ink_usize_array_t** out_array
+) {
+  nk_error_t err = ink_usize_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
+  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t mark = ink_arena_mark(scratch);
   ink_compiler_slots_t slots = {NULL, 0};
   for (size_t i = 0; i < array->len; i++) {
     ink_usize_array_t* result = *out_array;
@@ -9906,16 +10427,18 @@ ink_usize_array_uniq(ink_compiler_t* compiler, const ink_usize_array_t* array, i
     if (found < result->len) {
       continue;
     }
-    err = ink_usize_array_push(compiler, result, array->items[i]);
+    err = ink_usize_array_push(compiler, arena, result, array->items[i]);
     if (err != NK_SUCCESS) {
-      return err;
+      break;
     }
-    err = ink_compiler_table_add(compiler, &slots, result->items, result->len, sizeof(size_t), ink_usize_key_hash);
+    err =
+      ink_compiler_table_add(compiler, scratch, &slots, result->items, result->len, sizeof(size_t), ink_usize_key_hash);
     if (err != NK_SUCCESS) {
-      return err;
+      break;
     }
   }
-  return NK_SUCCESS;
+  ink_arena_release(scratch, mark);
+  return err;
 }
 
 /**
@@ -9923,13 +10446,16 @@ ink_usize_array_uniq(ink_compiler_t* compiler, const ink_usize_array_t* array, i
  */
 static inline nk_error_t ink_code_range_array_array_uniq(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_code_range_array_array_t* array,
   ink_code_range_array_array_t** out_array
 ) {
-  nk_error_t err = ink_code_range_array_array_new(compiler, out_array);
+  nk_error_t err = ink_code_range_array_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
+  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t mark = ink_arena_mark(scratch);
   ink_compiler_slots_t slots = {NULL, 0};
   for (size_t i = 0; i < array->len; i++) {
     ink_code_range_array_array_t* result = *out_array;
@@ -9945,12 +10471,13 @@ static inline nk_error_t ink_code_range_array_array_uniq(
     if (found < result->len) {
       continue;
     }
-    err = ink_code_range_array_array_push(compiler, result, array->items[i]);
+    err = ink_code_range_array_array_push(compiler, arena, result, array->items[i]);
     if (err != NK_SUCCESS) {
-      return err;
+      break;
     }
     err = ink_compiler_table_add(
       compiler,
+      scratch,
       &slots,
       result->items,
       result->len,
@@ -9958,21 +10485,28 @@ static inline nk_error_t ink_code_range_array_array_uniq(
       ink_code_range_array_key_hash
     );
     if (err != NK_SUCCESS) {
-      return err;
+      break;
     }
   }
-  return NK_SUCCESS;
+  ink_arena_release(scratch, mark);
+  return err;
 }
 
 /**
  * Makes an array of the items of `array` but those equal to one before them (`array.uniq`).
  */
-static inline nk_error_t
-ink_u32_array_uniq(ink_compiler_t* compiler, const ink_u32_array_t* array, ink_u32_array_t** out_array) {
-  nk_error_t err = ink_u32_array_new(compiler, out_array);
+static inline nk_error_t ink_u32_array_uniq(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  const ink_u32_array_t* array,
+  ink_u32_array_t** out_array
+) {
+  nk_error_t err = ink_u32_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
+  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t mark = ink_arena_mark(scratch);
   ink_compiler_slots_t slots = {NULL, 0};
   for (size_t i = 0; i < array->len; i++) {
     ink_u32_array_t* result = *out_array;
@@ -9988,16 +10522,18 @@ ink_u32_array_uniq(ink_compiler_t* compiler, const ink_u32_array_t* array, ink_u
     if (found < result->len) {
       continue;
     }
-    err = ink_u32_array_push(compiler, result, array->items[i]);
+    err = ink_u32_array_push(compiler, arena, result, array->items[i]);
     if (err != NK_SUCCESS) {
-      return err;
+      break;
     }
-    err = ink_compiler_table_add(compiler, &slots, result->items, result->len, sizeof(uint32_t), ink_u32_key_hash);
+    err =
+      ink_compiler_table_add(compiler, scratch, &slots, result->items, result->len, sizeof(uint32_t), ink_u32_key_hash);
     if (err != NK_SUCCESS) {
-      return err;
+      break;
     }
   }
-  return NK_SUCCESS;
+  ink_arena_release(scratch, mark);
+  return err;
 }
 
 /**
@@ -10005,13 +10541,16 @@ ink_u32_array_uniq(ink_compiler_t* compiler, const ink_u32_array_t* array, ink_u
  */
 static inline nk_error_t ink_automaton_fold_way_array_uniq(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_automaton_fold_way_array_t* array,
   ink_automaton_fold_way_array_t** out_array
 ) {
-  nk_error_t err = ink_automaton_fold_way_array_new(compiler, out_array);
+  nk_error_t err = ink_automaton_fold_way_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
+  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t mark = ink_arena_mark(scratch);
   ink_compiler_slots_t slots = {NULL, 0};
   for (size_t i = 0; i < array->len; i++) {
     ink_automaton_fold_way_array_t* result = *out_array;
@@ -10027,12 +10566,13 @@ static inline nk_error_t ink_automaton_fold_way_array_uniq(
     if (found < result->len) {
       continue;
     }
-    err = ink_automaton_fold_way_array_push(compiler, result, array->items[i]);
+    err = ink_automaton_fold_way_array_push(compiler, arena, result, array->items[i]);
     if (err != NK_SUCCESS) {
-      return err;
+      break;
     }
     err = ink_compiler_table_add(
       compiler,
+      scratch,
       &slots,
       result->items,
       result->len,
@@ -10040,21 +10580,28 @@ static inline nk_error_t ink_automaton_fold_way_array_uniq(
       ink_automaton_fold_way_key_hash
     );
     if (err != NK_SUCCESS) {
-      return err;
+      break;
     }
   }
-  return NK_SUCCESS;
+  ink_arena_release(scratch, mark);
+  return err;
 }
 
 /**
  * Makes an array of the items of `array` but those equal to one before them (`array.uniq`).
  */
-static inline nk_error_t
-ink_u8_array_array_uniq(ink_compiler_t* compiler, const ink_u8_array_array_t* array, ink_u8_array_array_t** out_array) {
-  nk_error_t err = ink_u8_array_array_new(compiler, out_array);
+static inline nk_error_t ink_u8_array_array_uniq(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  const ink_u8_array_array_t* array,
+  ink_u8_array_array_t** out_array
+) {
+  nk_error_t err = ink_u8_array_array_new(compiler, arena, out_array);
   if (err != NK_SUCCESS) {
     return err;
   }
+  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t mark = ink_arena_mark(scratch);
   ink_compiler_slots_t slots = {NULL, 0};
   for (size_t i = 0; i < array->len; i++) {
     ink_u8_array_array_t* result = *out_array;
@@ -10070,12 +10617,13 @@ ink_u8_array_array_uniq(ink_compiler_t* compiler, const ink_u8_array_array_t* ar
     if (found < result->len) {
       continue;
     }
-    err = ink_u8_array_array_push(compiler, result, array->items[i]);
+    err = ink_u8_array_array_push(compiler, arena, result, array->items[i]);
     if (err != NK_SUCCESS) {
-      return err;
+      break;
     }
     err = ink_compiler_table_add(
       compiler,
+      scratch,
       &slots,
       result->items,
       result->len,
@@ -10083,10 +10631,11 @@ ink_u8_array_array_uniq(ink_compiler_t* compiler, const ink_u8_array_array_t* ar
       ink_u8_array_key_hash
     );
     if (err != NK_SUCCESS) {
-      return err;
+      break;
     }
   }
-  return NK_SUCCESS;
+  ink_arena_release(scratch, mark);
+  return err;
 }
 
 /**
@@ -10102,15 +10651,19 @@ static inline bool ink_u32_array_array_include(const ink_u32_array_array_t* arra
 }
 
 /**
- * Copies the array `value` of the result of a stage into the arena of the
- * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
- * objects that they point to.
+ * Copies the array `value` of the result of a stage into `arena`, once
+ * (`ink_compiler_copy`): its items, as many as they are, and the objects that they
+ * point to.
  */
-static inline nk_error_t
-ink_ir_op_array_copy(ink_compiler_t* compiler, const ink_ir_op_array_t* value, ink_ir_op_array_t** out_value) {
+static inline nk_error_t ink_ir_op_array_copy(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  const ink_ir_op_array_t* value,
+  ink_ir_op_array_t** out_value
+) {
   void* copy;
   bool fresh;
-  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_ir_op_array_t), &copy, &fresh);
+  nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_ir_op_array_t), &copy, &fresh);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10124,7 +10677,7 @@ ink_ir_op_array_copy(ink_compiler_t* compiler, const ink_ir_op_array_t* value, i
     return NK_SUCCESS;
   }
   void* items;
-  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_ir_op_t), &items);
+  err = ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_ir_op_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10135,15 +10688,19 @@ ink_ir_op_array_copy(ink_compiler_t* compiler, const ink_ir_op_array_t* value, i
 }
 
 /**
- * Copies the array `value` of the result of a stage into the arena of the
- * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
- * objects that they point to.
+ * Copies the array `value` of the result of a stage into `arena`, once
+ * (`ink_compiler_copy`): its items, as many as they are, and the objects that they
+ * point to.
  */
-static inline nk_error_t
-ink_usize_array_copy(ink_compiler_t* compiler, const ink_usize_array_t* value, ink_usize_array_t** out_value) {
+static inline nk_error_t ink_usize_array_copy(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  const ink_usize_array_t* value,
+  ink_usize_array_t** out_value
+) {
   void* copy;
   bool fresh;
-  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_usize_array_t), &copy, &fresh);
+  nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_usize_array_t), &copy, &fresh);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10157,7 +10714,7 @@ ink_usize_array_copy(ink_compiler_t* compiler, const ink_usize_array_t* value, i
     return NK_SUCCESS;
   }
   void* items;
-  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(size_t), &items);
+  err = ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(size_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10168,52 +10725,59 @@ ink_usize_array_copy(ink_compiler_t* compiler, const ink_usize_array_t* value, i
 }
 
 /**
- * Copies the objects that `value` of the result of a stage points to into the
- * arena of the compiler (`ink_compiler_copy`).
+ * Copies the objects that `value` of the result of a stage points to into `arena`
+ * (`ink_compiler_copy`).
  */
-static inline nk_error_t ink_ir_split_copy(ink_compiler_t* compiler, ink_ir_split_t value, ink_ir_split_t* out_value) {
+static inline nk_error_t
+ink_ir_split_copy(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_split_t value, ink_ir_split_t* out_value) {
   *out_value = value;
-  return ink_usize_array_copy(compiler, value.blocks, &out_value->blocks);
+  return ink_usize_array_copy(compiler, arena, value.blocks, &out_value->blocks);
 }
 
 /**
- * Copies the objects that `value` of the result of a stage points to into the
- * arena of the compiler (`ink_compiler_copy`).
+ * Copies the objects that `value` of the result of a stage points to into `arena`
+ * (`ink_compiler_copy`).
  */
-static inline nk_error_t ink_ir_term_copy(ink_compiler_t* compiler, ink_ir_term_t value, ink_ir_term_t* out_value) {
+static inline nk_error_t
+ink_ir_term_copy(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_term_t value, ink_ir_term_t* out_value) {
   *out_value = value;
   switch (value.tag) {
     case INK_IR_TERM_SPLIT:
-      return ink_ir_split_copy(compiler, value.as.split, &out_value->as.split);
+      return ink_ir_split_copy(compiler, arena, value.as.split, &out_value->as.split);
     default:
       return NK_SUCCESS;
   }
 }
 
 /**
- * Copies the objects that `value` of the result of a stage points to into the
- * arena of the compiler (`ink_compiler_copy`).
+ * Copies the objects that `value` of the result of a stage points to into `arena`
+ * (`ink_compiler_copy`).
  */
-static inline nk_error_t ink_ir_block_copy(ink_compiler_t* compiler, ink_ir_block_t value, ink_ir_block_t* out_value) {
+static inline nk_error_t
+ink_ir_block_copy(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_block_t value, ink_ir_block_t* out_value) {
   nk_error_t err;
   *out_value = value;
-  err = ink_ir_op_array_copy(compiler, value.ops, &out_value->ops);
+  err = ink_ir_op_array_copy(compiler, arena, value.ops, &out_value->ops);
   if (err != NK_SUCCESS) {
     return err;
   }
-  return ink_ir_term_copy(compiler, value.term, &out_value->term);
+  return ink_ir_term_copy(compiler, arena, value.term, &out_value->term);
 }
 
 /**
- * Copies the array `value` of the result of a stage into the arena of the
- * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
- * objects that they point to.
+ * Copies the array `value` of the result of a stage into `arena`, once
+ * (`ink_compiler_copy`): its items, as many as they are, and the objects that they
+ * point to.
  */
-static inline nk_error_t
-ink_ir_block_array_copy(ink_compiler_t* compiler, const ink_ir_block_array_t* value, ink_ir_block_array_t** out_value) {
+static inline nk_error_t ink_ir_block_array_copy(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  const ink_ir_block_array_t* value,
+  ink_ir_block_array_t** out_value
+) {
   void* copy;
   bool fresh;
-  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_ir_block_array_t), &copy, &fresh);
+  nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_ir_block_array_t), &copy, &fresh);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10227,7 +10791,7 @@ ink_ir_block_array_copy(ink_compiler_t* compiler, const ink_ir_block_array_t* va
     return NK_SUCCESS;
   }
   void* items;
-  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_ir_block_t), &items);
+  err = ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_ir_block_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10235,7 +10799,7 @@ ink_ir_block_array_copy(ink_compiler_t* compiler, const ink_ir_block_array_t* va
   array->len = value->len;
   array->cap = value->len;
   for (size_t i = 0; i < value->len; i++) {
-    err = ink_ir_block_copy(compiler, value->items[i], &array->items[i]);
+    err = ink_ir_block_copy(compiler, arena, value->items[i], &array->items[i]);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -10244,18 +10808,19 @@ ink_ir_block_array_copy(ink_compiler_t* compiler, const ink_ir_block_array_t* va
 }
 
 /**
- * Copies the array `value` of the result of a stage into the arena of the
- * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
- * objects that they point to.
+ * Copies the array `value` of the result of a stage into `arena`, once
+ * (`ink_compiler_copy`): its items, as many as they are, and the objects that they
+ * point to.
  */
 static inline nk_error_t ink_ir_region_array_copy(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_ir_region_array_t* value,
   ink_ir_region_array_t** out_value
 ) {
   void* copy;
   bool fresh;
-  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_ir_region_array_t), &copy, &fresh);
+  nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_ir_region_array_t), &copy, &fresh);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10269,7 +10834,7 @@ static inline nk_error_t ink_ir_region_array_copy(
     return NK_SUCCESS;
   }
   void* items;
-  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_ir_region_t), &items);
+  err = ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_ir_region_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10280,15 +10845,19 @@ static inline nk_error_t ink_ir_region_array_copy(
 }
 
 /**
- * Copies the array `value` of the result of a stage into the arena of the
- * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
- * objects that they point to.
+ * Copies the array `value` of the result of a stage into `arena`, once
+ * (`ink_compiler_copy`): its items, as many as they are, and the objects that they
+ * point to.
  */
-static inline nk_error_t
-ink_u8_array_copy(ink_compiler_t* compiler, const ink_u8_array_t* value, ink_u8_array_t** out_value) {
+static inline nk_error_t ink_u8_array_copy(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  const ink_u8_array_t* value,
+  ink_u8_array_t** out_value
+) {
   void* copy;
   bool fresh;
-  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_u8_array_t), &copy, &fresh);
+  nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_u8_array_t), &copy, &fresh);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10302,7 +10871,7 @@ ink_u8_array_copy(ink_compiler_t* compiler, const ink_u8_array_t* value, ink_u8_
     return NK_SUCCESS;
   }
   void* items;
-  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(uint8_t), &items);
+  err = ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(uint8_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10313,15 +10882,19 @@ ink_u8_array_copy(ink_compiler_t* compiler, const ink_u8_array_t* value, ink_u8_
 }
 
 /**
- * Copies the array `value` of the result of a stage into the arena of the
- * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
- * objects that they point to.
+ * Copies the array `value` of the result of a stage into `arena`, once
+ * (`ink_compiler_copy`): its items, as many as they are, and the objects that they
+ * point to.
  */
-static inline nk_error_t
-ink_u8_array_array_copy(ink_compiler_t* compiler, const ink_u8_array_array_t* value, ink_u8_array_array_t** out_value) {
+static inline nk_error_t ink_u8_array_array_copy(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  const ink_u8_array_array_t* value,
+  ink_u8_array_array_t** out_value
+) {
   void* copy;
   bool fresh;
-  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_u8_array_array_t), &copy, &fresh);
+  nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_u8_array_array_t), &copy, &fresh);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10335,7 +10908,7 @@ ink_u8_array_array_copy(ink_compiler_t* compiler, const ink_u8_array_array_t* va
     return NK_SUCCESS;
   }
   void* items;
-  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_u8_array_t*), &items);
+  err = ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_u8_array_t*), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10343,7 +10916,7 @@ ink_u8_array_array_copy(ink_compiler_t* compiler, const ink_u8_array_array_t* va
   array->len = value->len;
   array->cap = value->len;
   for (size_t i = 0; i < value->len; i++) {
-    err = ink_u8_array_copy(compiler, value->items[i], &array->items[i]);
+    err = ink_u8_array_copy(compiler, arena, value->items[i], &array->items[i]);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -10352,15 +10925,19 @@ ink_u8_array_array_copy(ink_compiler_t* compiler, const ink_u8_array_array_t* va
 }
 
 /**
- * Copies the array `value` of the result of a stage into the arena of the
- * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
- * objects that they point to.
+ * Copies the array `value` of the result of a stage into `arena`, once
+ * (`ink_compiler_copy`): its items, as many as they are, and the objects that they
+ * point to.
  */
-static inline nk_error_t
-ink_u32_array_copy(ink_compiler_t* compiler, const ink_u32_array_t* value, ink_u32_array_t** out_value) {
+static inline nk_error_t ink_u32_array_copy(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  const ink_u32_array_t* value,
+  ink_u32_array_t** out_value
+) {
   void* copy;
   bool fresh;
-  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_u32_array_t), &copy, &fresh);
+  nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_u32_array_t), &copy, &fresh);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10374,7 +10951,7 @@ ink_u32_array_copy(ink_compiler_t* compiler, const ink_u32_array_t* value, ink_u
     return NK_SUCCESS;
   }
   void* items;
-  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(uint32_t), &items);
+  err = ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(uint32_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10385,18 +10962,19 @@ ink_u32_array_copy(ink_compiler_t* compiler, const ink_u32_array_t* value, ink_u
 }
 
 /**
- * Copies the array `value` of the result of a stage into the arena of the
- * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
- * objects that they point to.
+ * Copies the array `value` of the result of a stage into `arena`, once
+ * (`ink_compiler_copy`): its items, as many as they are, and the objects that they
+ * point to.
  */
 static inline nk_error_t ink_u32_array_array_copy(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_u32_array_array_t* value,
   ink_u32_array_array_t** out_value
 ) {
   void* copy;
   bool fresh;
-  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_u32_array_array_t), &copy, &fresh);
+  nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_u32_array_array_t), &copy, &fresh);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10410,7 +10988,7 @@ static inline nk_error_t ink_u32_array_array_copy(
     return NK_SUCCESS;
   }
   void* items;
-  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_u32_array_t*), &items);
+  err = ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_u32_array_t*), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10418,7 +10996,7 @@ static inline nk_error_t ink_u32_array_array_copy(
   array->len = value->len;
   array->cap = value->len;
   for (size_t i = 0; i < value->len; i++) {
-    err = ink_u32_array_copy(compiler, value->items[i], &array->items[i]);
+    err = ink_u32_array_copy(compiler, arena, value->items[i], &array->items[i]);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -10427,15 +11005,19 @@ static inline nk_error_t ink_u32_array_array_copy(
 }
 
 /**
- * Copies the array `value` of the result of a stage into the arena of the
- * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
- * objects that they point to.
+ * Copies the array `value` of the result of a stage into `arena`, once
+ * (`ink_compiler_copy`): its items, as many as they are, and the objects that they
+ * point to.
  */
-static inline nk_error_t
-ink_ir_fold_array_copy(ink_compiler_t* compiler, const ink_ir_fold_array_t* value, ink_ir_fold_array_t** out_value) {
+static inline nk_error_t ink_ir_fold_array_copy(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  const ink_ir_fold_array_t* value,
+  ink_ir_fold_array_t** out_value
+) {
   void* copy;
   bool fresh;
-  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_ir_fold_array_t), &copy, &fresh);
+  nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_ir_fold_array_t), &copy, &fresh);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10449,7 +11031,7 @@ ink_ir_fold_array_copy(ink_compiler_t* compiler, const ink_ir_fold_array_t* valu
     return NK_SUCCESS;
   }
   void* items;
-  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_ir_fold_t), &items);
+  err = ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_ir_fold_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10460,18 +11042,19 @@ ink_ir_fold_array_copy(ink_compiler_t* compiler, const ink_ir_fold_array_t* valu
 }
 
 /**
- * Copies the array `value` of the result of a stage into the arena of the
- * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
- * objects that they point to.
+ * Copies the array `value` of the result of a stage into `arena`, once
+ * (`ink_compiler_copy`): its items, as many as they are, and the objects that they
+ * point to.
  */
 static inline nk_error_t ink_code_range_array_copy(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_code_range_array_t* value,
   ink_code_range_array_t** out_value
 ) {
   void* copy;
   bool fresh;
-  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_code_range_array_t), &copy, &fresh);
+  nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_code_range_array_t), &copy, &fresh);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10485,7 +11068,7 @@ static inline nk_error_t ink_code_range_array_copy(
     return NK_SUCCESS;
   }
   void* items;
-  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_code_range_t), &items);
+  err = ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_code_range_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10496,18 +11079,19 @@ static inline nk_error_t ink_code_range_array_copy(
 }
 
 /**
- * Copies the array `value` of the result of a stage into the arena of the
- * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
- * objects that they point to.
+ * Copies the array `value` of the result of a stage into `arena`, once
+ * (`ink_compiler_copy`): its items, as many as they are, and the objects that they
+ * point to.
  */
 static inline nk_error_t ink_code_range_array_array_copy(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_code_range_array_array_t* value,
   ink_code_range_array_array_t** out_value
 ) {
   void* copy;
   bool fresh;
-  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_code_range_array_array_t), &copy, &fresh);
+  nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_code_range_array_array_t), &copy, &fresh);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10521,7 +11105,7 @@ static inline nk_error_t ink_code_range_array_array_copy(
     return NK_SUCCESS;
   }
   void* items;
-  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_code_range_array_t*), &items);
+  err = ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_code_range_array_t*), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10529,7 +11113,7 @@ static inline nk_error_t ink_code_range_array_array_copy(
   array->len = value->len;
   array->cap = value->len;
   for (size_t i = 0; i < value->len; i++) {
-    err = ink_code_range_array_copy(compiler, value->items[i], &array->items[i]);
+    err = ink_code_range_array_copy(compiler, arena, value->items[i], &array->items[i]);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -10538,18 +11122,19 @@ static inline nk_error_t ink_code_range_array_array_copy(
 }
 
 /**
- * Copies the array `value` of the result of a stage into the arena of the
- * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
- * objects that they point to.
+ * Copies the array `value` of the result of a stage into `arena`, once
+ * (`ink_compiler_copy`): its items, as many as they are, and the objects that they
+ * point to.
  */
 static inline nk_error_t ink_ir_repetition_array_copy(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_ir_repetition_array_t* value,
   ink_ir_repetition_array_t** out_value
 ) {
   void* copy;
   bool fresh;
-  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_ir_repetition_array_t), &copy, &fresh);
+  nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_ir_repetition_array_t), &copy, &fresh);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10563,7 +11148,7 @@ static inline nk_error_t ink_ir_repetition_array_copy(
     return NK_SUCCESS;
   }
   void* items;
-  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_ir_repetition_t), &items);
+  err = ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_ir_repetition_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10574,15 +11159,19 @@ static inline nk_error_t ink_ir_repetition_array_copy(
 }
 
 /**
- * Copies the array `value` of the result of a stage into the arena of the
- * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
- * objects that they point to.
+ * Copies the array `value` of the result of a stage into `arena`, once
+ * (`ink_compiler_copy`): its items, as many as they are, and the objects that they
+ * point to.
  */
-static inline nk_error_t
-ink_bool_array_copy(ink_compiler_t* compiler, const ink_bool_array_t* value, ink_bool_array_t** out_value) {
+static inline nk_error_t ink_bool_array_copy(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  const ink_bool_array_t* value,
+  ink_bool_array_t** out_value
+) {
   void* copy;
   bool fresh;
-  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_bool_array_t), &copy, &fresh);
+  nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_bool_array_t), &copy, &fresh);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10596,7 +11185,7 @@ ink_bool_array_copy(ink_compiler_t* compiler, const ink_bool_array_t* value, ink
     return NK_SUCCESS;
   }
   void* items;
-  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(bool), &items);
+  err = ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(bool), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10607,15 +11196,19 @@ ink_bool_array_copy(ink_compiler_t* compiler, const ink_bool_array_t* value, ink
 }
 
 /**
- * Copies the array `value` of the result of a stage into the arena of the
- * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
- * objects that they point to.
+ * Copies the array `value` of the result of a stage into `arena`, once
+ * (`ink_compiler_copy`): its items, as many as they are, and the objects that they
+ * point to.
  */
-static inline nk_error_t
-ink_ir_look_array_copy(ink_compiler_t* compiler, const ink_ir_look_array_t* value, ink_ir_look_array_t** out_value) {
+static inline nk_error_t ink_ir_look_array_copy(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  const ink_ir_look_array_t* value,
+  ink_ir_look_array_t** out_value
+) {
   void* copy;
   bool fresh;
-  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_ir_look_array_t), &copy, &fresh);
+  nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_ir_look_array_t), &copy, &fresh);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10629,7 +11222,7 @@ ink_ir_look_array_copy(ink_compiler_t* compiler, const ink_ir_look_array_t* valu
     return NK_SUCCESS;
   }
   void* items;
-  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_ir_look_t), &items);
+  err = ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_ir_look_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10640,18 +11233,20 @@ ink_ir_look_array_copy(ink_compiler_t* compiler, const ink_ir_look_array_t* valu
 }
 
 /**
- * Copies the array `value` of the result of a stage into the arena of the
- * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
- * objects that they point to.
+ * Copies the array `value` of the result of a stage into `arena`, once
+ * (`ink_compiler_copy`): its items, as many as they are, and the objects that they
+ * point to.
  */
 static inline nk_error_t ink_ir_shortest_match_contents_array_copy(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_ir_shortest_match_contents_array_t* value,
   ink_ir_shortest_match_contents_array_t** out_value
 ) {
   void* copy;
   bool fresh;
-  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_ir_shortest_match_contents_array_t), &copy, &fresh);
+  nk_error_t err =
+    ink_compiler_copy(compiler, arena, value, sizeof(ink_ir_shortest_match_contents_array_t), &copy, &fresh);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10665,7 +11260,7 @@ static inline nk_error_t ink_ir_shortest_match_contents_array_copy(
     return NK_SUCCESS;
   }
   void* items;
-  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_ir_shortest_match_contents_t), &items);
+  err = ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_ir_shortest_match_contents_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10676,18 +11271,19 @@ static inline nk_error_t ink_ir_shortest_match_contents_array_copy(
 }
 
 /**
- * Copies the Hash `value` of the result of a stage into the arena of the compiler,
- * once (`ink_compiler_copy`): its entries, as many as they are, the objects that
- * they point to, and its hash table.
+ * Copies the Hash `value` of the result of a stage into `arena`, once
+ * (`ink_compiler_copy`): its entries, as many as they are, the objects that they
+ * point to, and its hash table.
  */
 static inline nk_error_t ink_u8_array_to_usize_map_copy(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_u8_array_to_usize_map_t* value,
   ink_u8_array_to_usize_map_t** out_value
 ) {
   void* copy;
   bool fresh;
-  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_u8_array_to_usize_map_t), &copy, &fresh);
+  nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_u8_array_to_usize_map_t), &copy, &fresh);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10699,7 +11295,13 @@ static inline nk_error_t ink_u8_array_to_usize_map_copy(
   *map = (ink_u8_array_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
   if (value->len > 0) {
     void* entries;
-    err = ink_compiler_dup(compiler, value->entries, value->len * sizeof(ink_u8_array_to_usize_map_entry_t), &entries);
+    err = ink_compiler_dup(
+      compiler,
+      arena,
+      value->entries,
+      value->len * sizeof(ink_u8_array_to_usize_map_entry_t),
+      &entries
+    );
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -10708,14 +11310,14 @@ static inline nk_error_t ink_u8_array_to_usize_map_copy(
     map->cap = value->len;
   }
   for (size_t i = 0; i < map->len; i++) {
-    err = ink_u8_array_copy(compiler, value->entries[i].key, &map->entries[i].key);
+    err = ink_u8_array_copy(compiler, arena, value->entries[i].key, &map->entries[i].key);
     if (err != NK_SUCCESS) {
       return err;
     }
   }
   if (value->slots.len > 0) {
     void* slots;
-    err = ink_compiler_dup(compiler, value->slots.items, value->slots.len * sizeof(size_t), &slots);
+    err = ink_compiler_dup(compiler, arena, value->slots.items, value->slots.len * sizeof(size_t), &slots);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -10725,18 +11327,19 @@ static inline nk_error_t ink_u8_array_to_usize_map_copy(
 }
 
 /**
- * Copies the Hash `value` of the result of a stage into the arena of the compiler,
- * once (`ink_compiler_copy`): its entries, as many as they are, the objects that
- * they point to, and its hash table.
+ * Copies the Hash `value` of the result of a stage into `arena`, once
+ * (`ink_compiler_copy`): its entries, as many as they are, the objects that they
+ * point to, and its hash table.
  */
 static inline nk_error_t ink_u32_array_to_usize_map_copy(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_u32_array_to_usize_map_t* value,
   ink_u32_array_to_usize_map_t** out_value
 ) {
   void* copy;
   bool fresh;
-  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_u32_array_to_usize_map_t), &copy, &fresh);
+  nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_u32_array_to_usize_map_t), &copy, &fresh);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10748,7 +11351,13 @@ static inline nk_error_t ink_u32_array_to_usize_map_copy(
   *map = (ink_u32_array_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
   if (value->len > 0) {
     void* entries;
-    err = ink_compiler_dup(compiler, value->entries, value->len * sizeof(ink_u32_array_to_usize_map_entry_t), &entries);
+    err = ink_compiler_dup(
+      compiler,
+      arena,
+      value->entries,
+      value->len * sizeof(ink_u32_array_to_usize_map_entry_t),
+      &entries
+    );
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -10757,14 +11366,14 @@ static inline nk_error_t ink_u32_array_to_usize_map_copy(
     map->cap = value->len;
   }
   for (size_t i = 0; i < map->len; i++) {
-    err = ink_u32_array_copy(compiler, value->entries[i].key, &map->entries[i].key);
+    err = ink_u32_array_copy(compiler, arena, value->entries[i].key, &map->entries[i].key);
     if (err != NK_SUCCESS) {
       return err;
     }
   }
   if (value->slots.len > 0) {
     void* slots;
-    err = ink_compiler_dup(compiler, value->slots.items, value->slots.len * sizeof(size_t), &slots);
+    err = ink_compiler_dup(compiler, arena, value->slots.items, value->slots.len * sizeof(size_t), &slots);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -10774,18 +11383,19 @@ static inline nk_error_t ink_u32_array_to_usize_map_copy(
 }
 
 /**
- * Copies the Hash `value` of the result of a stage into the arena of the compiler,
- * once (`ink_compiler_copy`): its entries, as many as they are, the objects that
- * they point to, and its hash table.
+ * Copies the Hash `value` of the result of a stage into `arena`, once
+ * (`ink_compiler_copy`): its entries, as many as they are, the objects that they
+ * point to, and its hash table.
  */
 static inline nk_error_t ink_ir_fold_to_usize_map_copy(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_ir_fold_to_usize_map_t* value,
   ink_ir_fold_to_usize_map_t** out_value
 ) {
   void* copy;
   bool fresh;
-  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_ir_fold_to_usize_map_t), &copy, &fresh);
+  nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_ir_fold_to_usize_map_t), &copy, &fresh);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10797,7 +11407,13 @@ static inline nk_error_t ink_ir_fold_to_usize_map_copy(
   *map = (ink_ir_fold_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
   if (value->len > 0) {
     void* entries;
-    err = ink_compiler_dup(compiler, value->entries, value->len * sizeof(ink_ir_fold_to_usize_map_entry_t), &entries);
+    err = ink_compiler_dup(
+      compiler,
+      arena,
+      value->entries,
+      value->len * sizeof(ink_ir_fold_to_usize_map_entry_t),
+      &entries
+    );
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -10807,7 +11423,7 @@ static inline nk_error_t ink_ir_fold_to_usize_map_copy(
   }
   if (value->slots.len > 0) {
     void* slots;
-    err = ink_compiler_dup(compiler, value->slots.items, value->slots.len * sizeof(size_t), &slots);
+    err = ink_compiler_dup(compiler, arena, value->slots.items, value->slots.len * sizeof(size_t), &slots);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -10817,18 +11433,20 @@ static inline nk_error_t ink_ir_fold_to_usize_map_copy(
 }
 
 /**
- * Copies the Hash `value` of the result of a stage into the arena of the compiler,
- * once (`ink_compiler_copy`): its entries, as many as they are, the objects that
- * they point to, and its hash table.
+ * Copies the Hash `value` of the result of a stage into `arena`, once
+ * (`ink_compiler_copy`): its entries, as many as they are, the objects that they
+ * point to, and its hash table.
  */
 static inline nk_error_t ink_code_range_array_to_usize_map_copy(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_code_range_array_to_usize_map_t* value,
   ink_code_range_array_to_usize_map_t** out_value
 ) {
   void* copy;
   bool fresh;
-  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_code_range_array_to_usize_map_t), &copy, &fresh);
+  nk_error_t err =
+    ink_compiler_copy(compiler, arena, value, sizeof(ink_code_range_array_to_usize_map_t), &copy, &fresh);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10842,6 +11460,7 @@ static inline nk_error_t ink_code_range_array_to_usize_map_copy(
     void* entries;
     err = ink_compiler_dup(
       compiler,
+      arena,
       value->entries,
       value->len * sizeof(ink_code_range_array_to_usize_map_entry_t),
       &entries
@@ -10854,14 +11473,14 @@ static inline nk_error_t ink_code_range_array_to_usize_map_copy(
     map->cap = value->len;
   }
   for (size_t i = 0; i < map->len; i++) {
-    err = ink_code_range_array_copy(compiler, value->entries[i].key, &map->entries[i].key);
+    err = ink_code_range_array_copy(compiler, arena, value->entries[i].key, &map->entries[i].key);
     if (err != NK_SUCCESS) {
       return err;
     }
   }
   if (value->slots.len > 0) {
     void* slots;
-    err = ink_compiler_dup(compiler, value->slots.items, value->slots.len * sizeof(size_t), &slots);
+    err = ink_compiler_dup(compiler, arena, value->slots.items, value->slots.len * sizeof(size_t), &slots);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -10871,14 +11490,15 @@ static inline nk_error_t ink_code_range_array_to_usize_map_copy(
 }
 
 /**
- * Copies the instance `value` of the result of a stage into the arena of the
- * compiler, once (`ink_compiler_copy`): its instance variables, and the objects
- * that they point to.
+ * Copies the instance `value` of the result of a stage into `arena`, once
+ * (`ink_compiler_copy`): its instance variables, and the objects that they point
+ * to.
  */
-static inline nk_error_t ink_ir_copy(ink_compiler_t* compiler, const ink_ir_t* value, ink_ir_t** out_value) {
+static inline nk_error_t
+ink_ir_copy(ink_compiler_t* compiler, nk_arena_t* arena, const ink_ir_t* value, ink_ir_t** out_value) {
   void* copy;
   bool fresh;
-  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_ir_t), &copy, &fresh);
+  nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_ir_t), &copy, &fresh);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10887,86 +11507,88 @@ static inline nk_error_t ink_ir_copy(ink_compiler_t* compiler, const ink_ir_t* v
     return NK_SUCCESS;
   }
   ink_ir_t* instance = *out_value;
-  err = ink_ir_block_array_copy(compiler, value->blocks, &instance->blocks);
+  err = ink_ir_block_array_copy(compiler, arena, value->blocks, &instance->blocks);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_ir_region_array_copy(compiler, value->regions, &instance->regions);
+  err = ink_ir_region_array_copy(compiler, arena, value->regions, &instance->regions);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_u8_array_array_copy(compiler, value->strs, &instance->strs);
+  err = ink_u8_array_array_copy(compiler, arena, value->strs, &instance->strs);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_u32_array_array_copy(compiler, value->fold_strs, &instance->fold_strs);
+  err = ink_u32_array_array_copy(compiler, arena, value->fold_strs, &instance->fold_strs);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_ir_fold_array_copy(compiler, value->folds, &instance->folds);
+  err = ink_ir_fold_array_copy(compiler, arena, value->folds, &instance->folds);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_code_range_array_array_copy(compiler, value->sets, &instance->sets);
+  err = ink_code_range_array_array_copy(compiler, arena, value->sets, &instance->sets);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_u32_array_array_copy(compiler, value->group_lists, &instance->group_lists);
+  err = ink_u32_array_array_copy(compiler, arena, value->group_lists, &instance->group_lists);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_ir_repetition_array_copy(compiler, value->repeats, &instance->repeats);
+  err = ink_ir_repetition_array_copy(compiler, arena, value->repeats, &instance->repeats);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_bool_array_copy(compiler, value->repeat_sets_groups, &instance->repeat_sets_groups);
+  err = ink_bool_array_copy(compiler, arena, value->repeat_sets_groups, &instance->repeat_sets_groups);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_ir_look_array_copy(compiler, value->looks, &instance->looks);
+  err = ink_ir_look_array_copy(compiler, arena, value->looks, &instance->looks);
   if (err != NK_SUCCESS) {
     return err;
   }
   err = ink_ir_shortest_match_contents_array_copy(
     compiler,
+    arena,
     value->shortest_match_contents,
     &instance->shortest_match_contents
   );
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_u8_array_to_usize_map_copy(compiler, value->str_index, &instance->str_index);
+  err = ink_u8_array_to_usize_map_copy(compiler, arena, value->str_index, &instance->str_index);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_u32_array_to_usize_map_copy(compiler, value->fold_str_index, &instance->fold_str_index);
+  err = ink_u32_array_to_usize_map_copy(compiler, arena, value->fold_str_index, &instance->fold_str_index);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_ir_fold_to_usize_map_copy(compiler, value->fold_index, &instance->fold_index);
+  err = ink_ir_fold_to_usize_map_copy(compiler, arena, value->fold_index, &instance->fold_index);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_code_range_array_to_usize_map_copy(compiler, value->set_index, &instance->set_index);
+  err = ink_code_range_array_to_usize_map_copy(compiler, arena, value->set_index, &instance->set_index);
   if (err != NK_SUCCESS) {
     return err;
   }
-  return ink_u32_array_to_usize_map_copy(compiler, value->group_list_index, &instance->group_list_index);
+  return ink_u32_array_to_usize_map_copy(compiler, arena, value->group_list_index, &instance->group_list_index);
 }
 
 /**
- * Copies the array `value` of the result of a stage into the arena of the
- * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
- * objects that they point to.
+ * Copies the array `value` of the result of a stage into `arena`, once
+ * (`ink_compiler_copy`): its items, as many as they are, and the objects that they
+ * point to.
  */
 static inline nk_error_t ink_lowering_insn_array_copy(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_lowering_insn_array_t* value,
   ink_lowering_insn_array_t** out_value
 ) {
   void* copy;
   bool fresh;
-  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_lowering_insn_array_t), &copy, &fresh);
+  nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_lowering_insn_array_t), &copy, &fresh);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10980,7 +11602,7 @@ static inline nk_error_t ink_lowering_insn_array_copy(
     return NK_SUCCESS;
   }
   void* items;
-  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_lowering_insn_t), &items);
+  err = ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_lowering_insn_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -10991,18 +11613,19 @@ static inline nk_error_t ink_lowering_insn_array_copy(
 }
 
 /**
- * Copies the array `value` of the result of a stage into the arena of the
- * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
- * objects that they point to.
+ * Copies the array `value` of the result of a stage into `arena`, once
+ * (`ink_compiler_copy`): its items, as many as they are, and the objects that they
+ * point to.
  */
 static inline nk_error_t ink_lowering_memo_location_array_copy(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_lowering_memo_location_array_t* value,
   ink_lowering_memo_location_array_t** out_value
 ) {
   void* copy;
   bool fresh;
-  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_lowering_memo_location_array_t), &copy, &fresh);
+  nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_lowering_memo_location_array_t), &copy, &fresh);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -11016,7 +11639,7 @@ static inline nk_error_t ink_lowering_memo_location_array_copy(
     return NK_SUCCESS;
   }
   void* items;
-  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_lowering_memo_location_t), &items);
+  err = ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_lowering_memo_location_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -11027,18 +11650,19 @@ static inline nk_error_t ink_lowering_memo_location_array_copy(
 }
 
 /**
- * Copies the array `value` of the result of a stage into the arena of the
- * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
- * objects that they point to.
+ * Copies the array `value` of the result of a stage into `arena`, once
+ * (`ink_compiler_copy`): its items, as many as they are, and the objects that they
+ * point to.
  */
 static inline nk_error_t ink_memo_locations_dep_array_copy(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_memo_locations_dep_array_t* value,
   ink_memo_locations_dep_array_t** out_value
 ) {
   void* copy;
   bool fresh;
-  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_memo_locations_dep_array_t), &copy, &fresh);
+  nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_memo_locations_dep_array_t), &copy, &fresh);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -11052,7 +11676,7 @@ static inline nk_error_t ink_memo_locations_dep_array_copy(
     return NK_SUCCESS;
   }
   void* items;
-  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_memo_locations_dep_t), &items);
+  err = ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_memo_locations_dep_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -11063,36 +11687,38 @@ static inline nk_error_t ink_memo_locations_dep_array_copy(
 }
 
 /**
- * Copies the objects that `value` of the result of a stage points to into the
- * arena of the compiler (`ink_compiler_copy`).
+ * Copies the objects that `value` of the result of a stage points to into `arena`
+ * (`ink_compiler_copy`).
  */
 static inline nk_error_t ink_lowering_memoization_copy(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_lowering_memoization_t value,
   ink_lowering_memoization_t* out_value
 ) {
   nk_error_t err;
   *out_value = value;
-  err = ink_lowering_memo_location_array_copy(compiler, value.locations, &out_value->locations);
+  err = ink_lowering_memo_location_array_copy(compiler, arena, value.locations, &out_value->locations);
   if (err != NK_SUCCESS) {
     return err;
   }
-  return ink_memo_locations_dep_array_copy(compiler, value.deps, &out_value->deps);
+  return ink_memo_locations_dep_array_copy(compiler, arena, value.deps, &out_value->deps);
 }
 
 /**
- * Copies the array `value` of the result of a stage into the arena of the
- * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
- * objects that they point to.
+ * Copies the array `value` of the result of a stage into `arena`, once
+ * (`ink_compiler_copy`): its items, as many as they are, and the objects that they
+ * point to.
  */
 static inline nk_error_t ink_alphabet_nfa_state_array_copy(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_alphabet_nfa_state_array_t* value,
   ink_alphabet_nfa_state_array_t** out_value
 ) {
   void* copy;
   bool fresh;
-  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_alphabet_nfa_state_array_t), &copy, &fresh);
+  nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_alphabet_nfa_state_array_t), &copy, &fresh);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -11106,7 +11732,7 @@ static inline nk_error_t ink_alphabet_nfa_state_array_copy(
     return NK_SUCCESS;
   }
   void* items;
-  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_alphabet_nfa_state_t), &items);
+  err = ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_alphabet_nfa_state_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -11117,21 +11743,26 @@ static inline nk_error_t ink_alphabet_nfa_state_array_copy(
 }
 
 /**
- * Copies the objects that `value` of the result of a stage points to into the
- * arena of the compiler (`ink_compiler_copy`).
+ * Copies the objects that `value` of the result of a stage points to into `arena`
+ * (`ink_compiler_copy`).
  */
-static inline nk_error_t
-ink_alphabet_classes_copy(ink_compiler_t* compiler, ink_alphabet_classes_t value, ink_alphabet_classes_t* out_value) {
+static inline nk_error_t ink_alphabet_classes_copy(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_alphabet_classes_t value,
+  ink_alphabet_classes_t* out_value
+) {
   *out_value = value;
-  return ink_u32_array_copy(compiler, value.ranges, &out_value->ranges);
+  return ink_u32_array_copy(compiler, arena, value.ranges, &out_value->ranges);
 }
 
 /**
- * Copies the objects that `value` of the result of a stage points to into the
- * arena of the compiler (`ink_compiler_copy`).
+ * Copies the objects that `value` of the result of a stage points to into `arena`
+ * (`ink_compiler_copy`).
  */
 static inline nk_error_t ink_alphabet_classes_optional_copy(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_alphabet_classes_optional_t value,
   ink_alphabet_classes_optional_t* out_value
 ) {
@@ -11139,34 +11770,39 @@ static inline nk_error_t ink_alphabet_classes_optional_copy(
   if (!value.present) {
     return NK_SUCCESS;
   }
-  return ink_alphabet_classes_copy(compiler, value.value, &out_value->value);
+  return ink_alphabet_classes_copy(compiler, arena, value.value, &out_value->value);
 }
 
 /**
- * Copies the objects that `value` of the result of a stage points to into the
- * arena of the compiler (`ink_compiler_copy`).
+ * Copies the objects that `value` of the result of a stage points to into `arena`
+ * (`ink_compiler_copy`).
  */
-static inline nk_error_t
-ink_automaton_nfa_copy(ink_compiler_t* compiler, ink_automaton_nfa_t value, ink_automaton_nfa_t* out_value) {
+static inline nk_error_t ink_automaton_nfa_copy(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_automaton_nfa_t value,
+  ink_automaton_nfa_t* out_value
+) {
   nk_error_t err;
   *out_value = value;
-  err = ink_alphabet_nfa_state_array_copy(compiler, value.states, &out_value->states);
+  err = ink_alphabet_nfa_state_array_copy(compiler, arena, value.states, &out_value->states);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_alphabet_nfa_state_array_copy(compiler, value.reverse_states, &out_value->reverse_states);
+  err = ink_alphabet_nfa_state_array_copy(compiler, arena, value.reverse_states, &out_value->reverse_states);
   if (err != NK_SUCCESS) {
     return err;
   }
-  return ink_alphabet_classes_optional_copy(compiler, value.alphabet, &out_value->alphabet);
+  return ink_alphabet_classes_optional_copy(compiler, arena, value.alphabet, &out_value->alphabet);
 }
 
 /**
- * Copies the objects that `value` of the result of a stage points to into the
- * arena of the compiler (`ink_compiler_copy`).
+ * Copies the objects that `value` of the result of a stage points to into `arena`
+ * (`ink_compiler_copy`).
  */
 static inline nk_error_t ink_automaton_nfa_optional_copy(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_automaton_nfa_optional_t value,
   ink_automaton_nfa_optional_t* out_value
 ) {
@@ -11174,22 +11810,23 @@ static inline nk_error_t ink_automaton_nfa_optional_copy(
   if (!value.present) {
     return NK_SUCCESS;
   }
-  return ink_automaton_nfa_copy(compiler, value.value, &out_value->value);
+  return ink_automaton_nfa_copy(compiler, arena, value.value, &out_value->value);
 }
 
 /**
- * Copies the array `value` of the result of a stage into the arena of the
- * compiler, once (`ink_compiler_copy`): its items, as many as they are, and the
- * objects that they point to.
+ * Copies the array `value` of the result of a stage into `arena`, once
+ * (`ink_compiler_copy`): its items, as many as they are, and the objects that they
+ * point to.
  */
 static inline nk_error_t ink_automaton_absence_array_copy(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const ink_automaton_absence_array_t* value,
   ink_automaton_absence_array_t** out_value
 ) {
   void* copy;
   bool fresh;
-  nk_error_t err = ink_compiler_copy(compiler, value, sizeof(ink_automaton_absence_array_t), &copy, &fresh);
+  nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_automaton_absence_array_t), &copy, &fresh);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -11203,7 +11840,7 @@ static inline nk_error_t ink_automaton_absence_array_copy(
     return NK_SUCCESS;
   }
   void* items;
-  err = ink_compiler_dup(compiler, value->items, value->len * sizeof(ink_automaton_absence_t), &items);
+  err = ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_automaton_absence_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -11214,37 +11851,39 @@ static inline nk_error_t ink_automaton_absence_array_copy(
 }
 
 /**
- * Copies the objects that `value` of the result of a stage points to into the
- * arena of the compiler (`ink_compiler_copy`).
+ * Copies the objects that `value` of the result of a stage points to into `arena`
+ * (`ink_compiler_copy`).
  */
 static inline nk_error_t ink_automaton_absences_copy(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_automaton_absences_t value,
   ink_automaton_absences_t* out_value
 ) {
   nk_error_t err;
   *out_value = value;
-  err = ink_automaton_absence_array_copy(compiler, value.absences, &out_value->absences);
+  err = ink_automaton_absence_array_copy(compiler, arena, value.absences, &out_value->absences);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_alphabet_nfa_state_array_copy(compiler, value.forward_states, &out_value->forward_states);
+  err = ink_alphabet_nfa_state_array_copy(compiler, arena, value.forward_states, &out_value->forward_states);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_alphabet_nfa_state_array_copy(compiler, value.backward_states, &out_value->backward_states);
+  err = ink_alphabet_nfa_state_array_copy(compiler, arena, value.backward_states, &out_value->backward_states);
   if (err != NK_SUCCESS) {
     return err;
   }
-  return ink_alphabet_classes_optional_copy(compiler, value.alphabet, &out_value->alphabet);
+  return ink_alphabet_classes_optional_copy(compiler, arena, value.alphabet, &out_value->alphabet);
 }
 
 /**
- * Copies the objects that `value` of the result of a stage points to into the
- * arena of the compiler (`ink_compiler_copy`).
+ * Copies the objects that `value` of the result of a stage points to into `arena`
+ * (`ink_compiler_copy`).
  */
 static inline nk_error_t ink_automaton_absences_optional_copy(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_automaton_absences_optional_t value,
   ink_automaton_absences_optional_t* out_value
 ) {
@@ -11252,54 +11891,58 @@ static inline nk_error_t ink_automaton_absences_optional_copy(
   if (!value.present) {
     return NK_SUCCESS;
   }
-  return ink_automaton_absences_copy(compiler, value.value, &out_value->value);
+  return ink_automaton_absences_copy(compiler, arena, value.value, &out_value->value);
 }
 
 /**
- * Copies the objects that `value` of the result of a stage points to into the
- * arena of the compiler (`ink_compiler_copy`).
+ * Copies the objects that `value` of the result of a stage points to into `arena`
+ * (`ink_compiler_copy`).
  */
-static inline nk_error_t
-ink_pipeline_lowered_copy(ink_compiler_t* compiler, ink_pipeline_lowered_t value, ink_pipeline_lowered_t* out_value) {
+static inline nk_error_t ink_pipeline_lowered_copy(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_pipeline_lowered_t value,
+  ink_pipeline_lowered_t* out_value
+) {
   nk_error_t err;
   *out_value = value;
-  err = ink_lowering_insn_array_copy(compiler, value.insns, &out_value->insns);
+  err = ink_lowering_insn_array_copy(compiler, arena, value.insns, &out_value->insns);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_u8_array_array_copy(compiler, value.strs, &out_value->strs);
+  err = ink_u8_array_array_copy(compiler, arena, value.strs, &out_value->strs);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_u32_array_array_copy(compiler, value.fold_strs, &out_value->fold_strs);
+  err = ink_u32_array_array_copy(compiler, arena, value.fold_strs, &out_value->fold_strs);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_ir_fold_array_copy(compiler, value.folds, &out_value->folds);
+  err = ink_ir_fold_array_copy(compiler, arena, value.folds, &out_value->folds);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_code_range_array_array_copy(compiler, value.sets, &out_value->sets);
+  err = ink_code_range_array_array_copy(compiler, arena, value.sets, &out_value->sets);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_u32_array_array_copy(compiler, value.group_lists, &out_value->group_lists);
+  err = ink_u32_array_array_copy(compiler, arena, value.group_lists, &out_value->group_lists);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_ir_repetition_array_copy(compiler, value.repeats, &out_value->repeats);
+  err = ink_ir_repetition_array_copy(compiler, arena, value.repeats, &out_value->repeats);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_lowering_memoization_copy(compiler, value.memo, &out_value->memo);
+  err = ink_lowering_memoization_copy(compiler, arena, value.memo, &out_value->memo);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_automaton_nfa_optional_copy(compiler, value.nfa, &out_value->nfa);
+  err = ink_automaton_nfa_optional_copy(compiler, arena, value.nfa, &out_value->nfa);
   if (err != NK_SUCCESS) {
     return err;
   }
-  return ink_automaton_absences_optional_copy(compiler, value.absences, &out_value->absences);
+  return ink_automaton_absences_optional_copy(compiler, arena, value.absences, &out_value->absences);
 }
 
 /**
@@ -11307,22 +11950,29 @@ ink_pipeline_lowered_copy(ink_compiler_t* compiler, ink_pipeline_lowered_t value
  */
 nk_error_t ink_code_ranges_normalize(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_code_range_array_t* ranges,
   ink_code_range_array_t** out_result
 );
 
 nk_error_t ink_code_ranges_union(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_code_range_array_t* a,
   ink_code_range_array_t* b,
   ink_code_range_array_t** out_result
 );
 
-nk_error_t
-ink_code_ranges_complement(ink_compiler_t* compiler, ink_code_range_array_t* a, ink_code_range_array_t** out_result);
+nk_error_t ink_code_ranges_complement(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_code_range_array_t* a,
+  ink_code_range_array_t** out_result
+);
 
 nk_error_t ink_code_ranges_intersection(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_code_range_array_t* a,
   ink_code_range_array_t* b,
   ink_code_range_array_t** out_result
@@ -11330,6 +11980,7 @@ nk_error_t ink_code_ranges_intersection(
 
 nk_error_t ink_code_ranges_difference(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_code_range_array_t* a,
   ink_code_range_array_t* b,
   ink_code_range_array_t** out_result
@@ -11337,13 +11988,15 @@ nk_error_t ink_code_ranges_difference(
 
 bool ink_code_ranges_include(ink_code_range_array_t* a, uint32_t code);
 
-nk_error_t ink_case_folds_init(ink_compiler_t* compiler, ink_case_folds_t* self, const nk_encoding_t* enc);
+nk_error_t
+ink_case_folds_init(ink_compiler_t* compiler, nk_arena_t* arena, ink_case_folds_t* self, const nk_encoding_t* enc);
 
 /**
  * The case folding of `code` (an array of codes).
  */
 nk_error_t ink_case_folds_fold(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_case_folds_t* self,
   uint32_t code,
   nk_case_fold_t case_fold,
@@ -11358,6 +12011,7 @@ nk_error_t ink_case_folds_fold(
  */
 nk_error_t ink_case_folds_simple_classes(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_case_folds_t* self,
   nk_case_fold_t case_fold,
   nk_charset_mode_t mode,
@@ -11370,6 +12024,7 @@ nk_error_t ink_case_folds_simple_classes(
  */
 nk_error_t ink_case_folds_multi_folds(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_case_folds_t* self,
   nk_case_fold_t case_fold,
   nk_charset_mode_t mode,
@@ -11383,6 +12038,7 @@ nk_error_t ink_case_folds_multi_folds(
  */
 nk_error_t ink_case_folds_folded_from_others(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_case_folds_t* self,
   nk_case_fold_t case_fold,
   nk_charset_mode_t mode,
@@ -11396,6 +12052,7 @@ nk_error_t ink_case_folds_folded_from_others(
  */
 nk_error_t ink_case_folds_classes(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_case_folds_t* self,
   nk_case_fold_t case_fold,
   nk_charset_mode_t mode,
@@ -11407,6 +12064,7 @@ nk_error_t ink_case_folds_classes(
  */
 nk_error_t ink_case_folds_folding_to(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_case_folds_t* self,
   ink_u32_array_t* folded,
   nk_case_fold_t case_fold,
@@ -11424,6 +12082,7 @@ void ink_names_init(ink_names_t* self, const nk_encoding_t* enc);
  */
 nk_error_t ink_names_prop(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_names_t* self,
   ink_u8_array_t* name,
   size_t name_offset,
@@ -11442,6 +12101,7 @@ nk_error_t ink_names_prop(
  */
 nk_error_t ink_names_char_name(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_names_t* self,
   ink_u8_array_t* name,
   size_t name_offset,
@@ -11458,6 +12118,7 @@ nk_error_t ink_names_char_name(
  */
 nk_error_t ink_names_range_end(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_names_t* self,
   ink_u8_array_t* name,
   size_t name_offset,
@@ -11469,6 +12130,7 @@ nk_error_t ink_names_range_end(
 
 nk_error_t ink_tree_init(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_tree_t* self,
   ink_tree_node_array_t* nodes,
   ink_tree_class_expr_array_t* exprs
@@ -11491,7 +12153,8 @@ bool ink_tree_reads_levels(ink_tree_t* self);
  * Whether `\K` is in the node at `index`, or in a group that a call in
  * it reaches.
  */
-nk_error_t ink_tree_keep_reachable(ink_compiler_t* compiler, ink_tree_t* self, size_t index, bool* out_result);
+nk_error_t
+ink_tree_keep_reachable(ink_compiler_t* compiler, nk_arena_t* arena, ink_tree_t* self, size_t index, bool* out_result);
 
 /**
  * The sets of `enc`, whose ranges and strings of the properties are kept
@@ -11499,6 +12162,7 @@ nk_error_t ink_tree_keep_reachable(ink_compiler_t* compiler, ink_tree_t* self, s
  */
 nk_error_t ink_char_sets_init(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   const nk_encoding_t* enc,
   nk_prop_cache_t* prop_cache,
@@ -11511,6 +12175,7 @@ nk_error_t ink_char_sets_init(
  */
 nk_error_t ink_char_sets_prop(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   uint32_t prop,
   nk_charset_mode_t mode,
@@ -11523,6 +12188,7 @@ nk_error_t ink_char_sets_prop(
  */
 nk_error_t ink_char_sets_string_prop(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   uint32_t prop,
   nk_charset_mode_t mode,
@@ -11534,6 +12200,7 @@ nk_error_t ink_char_sets_string_prop(
  */
 nk_error_t ink_char_sets_word(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   nk_charset_mode_t mode,
   bool ascii_only,
@@ -11547,6 +12214,7 @@ nk_error_t ink_char_sets_word(
  */
 nk_error_t ink_char_sets_named(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -11561,6 +12229,7 @@ nk_error_t ink_char_sets_named(
  */
 nk_error_t ink_char_sets_range(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -11577,6 +12246,7 @@ nk_error_t ink_char_sets_range(
  */
 nk_error_t ink_char_sets_of_node(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t i,
@@ -11592,6 +12262,7 @@ nk_error_t ink_char_sets_of_node(
  */
 nk_error_t ink_char_sets_strings(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t i,
@@ -11604,8 +12275,14 @@ nk_error_t ink_char_sets_strings(
  * ranges, in the order of the pattern (the ends of a range with the
  * range), so that an error is given at the first.
  */
-nk_error_t
-ink_char_sets_check_names(ink_compiler_t* compiler, ink_char_sets_t* self, ink_tree_t* tree, size_t i, bool class_sets);
+nk_error_t ink_char_sets_check_names(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_char_sets_t* self,
+  ink_tree_t* tree,
+  size_t i,
+  bool class_sets
+);
 
 /**
  * Checks the complements of a class without `(*class_sets)` (the node
@@ -11615,7 +12292,13 @@ ink_char_sets_check_names(ink_compiler_t* compiler, ink_char_sets_t* self, ink_t
  * written, after the set operations, before the case folding widens the
  * set (`[^ß]` under `i` has no string).
  */
-nk_error_t ink_char_sets_check_complements(ink_compiler_t* compiler, ink_char_sets_t* self, ink_tree_t* tree, size_t i);
+nk_error_t ink_char_sets_check_complements(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_char_sets_t* self,
+  ink_tree_t* tree,
+  size_t i
+);
 
 /**
  * The set of a node that reads one character under `i` (a property or a
@@ -11643,6 +12326,7 @@ nk_error_t ink_char_sets_check_complements(ink_compiler_t* compiler, ink_char_se
  */
 nk_error_t ink_char_sets_ignore_case(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t i,
@@ -11656,6 +12340,7 @@ nk_error_t ink_char_sets_ignore_case(
  */
 nk_error_t ink_class_set_of_node(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_tree_t* tree,
   size_t i,
   ink_names_t* names,
@@ -11672,6 +12357,7 @@ nk_error_t ink_class_set_of_node(
  */
 nk_error_t ink_class_set_init(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_class_set_t* self,
   ink_class_set_node_array_t* nodes,
   ink_class_set_key_array_t* keys,
@@ -11685,6 +12371,7 @@ nk_error_t ink_class_set_init(
  */
 nk_error_t ink_class_set_reader_init(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_class_set_reader_t* self,
   ink_tree_t* tree,
   size_t i,
@@ -11693,7 +12380,7 @@ nk_error_t ink_class_set_reader_init(
   ink_case_folds_t* folds
 );
 
-nk_error_t ink_nullable_init(ink_compiler_t* compiler, ink_nullable_t* self, ink_tree_t* tree);
+nk_error_t ink_nullable_init(ink_compiler_t* compiler, nk_arena_t* arena, ink_nullable_t* self, ink_tree_t* tree);
 
 /**
  * Whether the node at `index` may match the empty string.
@@ -11705,10 +12392,16 @@ void ink_inlined_calls_init(ink_inlined_calls_t* self, ink_tree_t* tree);
 /**
  * Whether each node (by its index) is a call to expand.
  */
-nk_error_t ink_inlined_calls_find(ink_compiler_t* compiler, ink_inlined_calls_t* self, ink_bool_array_t** out_result);
+nk_error_t ink_inlined_calls_find(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_inlined_calls_t* self,
+  ink_bool_array_t** out_result
+);
 
 nk_error_t ink_recursion_at_same_position_init(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_recursion_at_same_position_t* self,
   ink_tree_t* tree,
   ink_nullable_t* nullable
@@ -11720,6 +12413,7 @@ nk_error_t ink_recursion_at_same_position_init(
  */
 nk_error_t ink_recursion_at_same_position_find(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_recursion_at_same_position_t* self,
   size_t* out_result
 );
@@ -11741,6 +12435,7 @@ void ink_tree_rewrites_init(
  */
 nk_error_t ink_tree_rewrites_byte_peek(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_tree_rewrites_t* self,
   size_t look,
   ink_u8_array_t** out_result
@@ -11758,6 +12453,7 @@ bool ink_tree_rewrites_ascii_compatible(ink_tree_rewrites_t* self);
  */
 nk_error_t ink_tree_rewrites_one_char_set(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_tree_rewrites_t* self,
   size_t index,
   ink_code_range_array_t** out_result
@@ -11776,21 +12472,23 @@ nk_error_t ink_tree_rewrites_one_char_set(
  */
 nk_error_t ink_tree_rewrites_reduce_nested(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_tree_rewrites_t* self,
   size_t index,
   ink_tree_rewrites_repetition_t* out_result
 );
 
-nk_error_t ink_ir_init(ink_compiler_t* compiler, ink_ir_t* self);
+nk_error_t ink_ir_init(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_t* self);
 
-nk_error_t ink_ir_new_block(ink_compiler_t* compiler, ink_ir_t* self, size_t* out_result);
+nk_error_t ink_ir_new_block(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_t* self, size_t* out_result);
 
-nk_error_t ink_ir_add_op(ink_compiler_t* compiler, ink_ir_t* self, size_t block, ink_ir_op_t op);
+nk_error_t ink_ir_add_op(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_t* self, size_t block, ink_ir_op_t op);
 
 /**
  * The blocks a terminator goes to, in the order they are laid out.
  */
-nk_error_t ink_ir_successors(ink_compiler_t* compiler, ink_ir_term_t term, ink_usize_array_t** out_result);
+nk_error_t
+ink_ir_successors(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_term_t term, ink_usize_array_t** out_result);
 
 /**
  * The block where the matching from `block` goes on first: past the
@@ -11805,10 +12503,12 @@ nk_error_t ink_ir_successors(ink_compiler_t* compiler, ink_ir_term_t term, ink_u
  */
 size_t ink_ir_through(ink_ir_t* self, size_t block);
 
-nk_error_t ink_ir_terminate(ink_compiler_t* compiler, ink_ir_t* self, size_t block, ink_ir_term_t term);
+nk_error_t
+ink_ir_terminate(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_t* self, size_t block, ink_ir_term_t term);
 
 nk_error_t ink_ir_new_region(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_ir_t* self,
   ink_ir_region_kind_t kind,
   size_t parent,
@@ -11819,17 +12519,25 @@ nk_error_t ink_ir_new_region(
 /**
  * The index of the string `bytes` (the same strings are one).
  */
-nk_error_t ink_ir_str(ink_compiler_t* compiler, ink_ir_t* self, ink_u8_array_t* bytes, size_t* out_result);
+nk_error_t
+ink_ir_str(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_t* self, ink_u8_array_t* bytes, size_t* out_result);
 
 /**
  * The index of the string of the codes `codes`, after the case folding.
  */
-nk_error_t ink_ir_fold_str(ink_compiler_t* compiler, ink_ir_t* self, ink_u32_array_t* codes, size_t* out_result);
+nk_error_t ink_ir_fold_str(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_ir_t* self,
+  ink_u32_array_t* codes,
+  size_t* out_result
+);
 
 /**
  * The index of the case folding `fold`.
  */
-nk_error_t ink_ir_fold(ink_compiler_t* compiler, ink_ir_t* self, ink_ir_fold_t fold, size_t* out_result);
+nk_error_t
+ink_ir_fold(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_t* self, ink_ir_fold_t fold, size_t* out_result);
 
 /**
  * The charset mode and the case folding of the case folding `fold`.
@@ -11839,12 +12547,24 @@ ink_ir_case_folding_t ink_ir_case_fold_of(ink_ir_t* self, size_t fold);
 /**
  * The index of the set of the code ranges `ranges`.
  */
-nk_error_t ink_ir_set(ink_compiler_t* compiler, ink_ir_t* self, ink_code_range_array_t* ranges, size_t* out_result);
+nk_error_t ink_ir_set(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_ir_t* self,
+  ink_code_range_array_t* ranges,
+  size_t* out_result
+);
 
 /**
  * The index of the list of the numbers of groups `nums`.
  */
-nk_error_t ink_ir_group_list(ink_compiler_t* compiler, ink_ir_t* self, ink_u32_array_t* nums, size_t* out_result);
+nk_error_t ink_ir_group_list(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_ir_t* self,
+  ink_u32_array_t* nums,
+  size_t* out_result
+);
 
 /**
  * A repetition from `min` to `max` (`nil` for no upper bound), whose
@@ -11853,6 +12573,7 @@ nk_error_t ink_ir_group_list(ink_compiler_t* compiler, ink_ir_t* self, ink_u32_a
  */
 nk_error_t ink_ir_new_repeat(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_ir_t* self,
   uint32_t min,
   uint64_t max,
@@ -11869,6 +12590,7 @@ size_t ink_ir_new_atomic(ink_ir_t* self);
  */
 nk_error_t ink_ir_new_look(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_ir_t* self,
   bool positive,
   bool sets_groups,
@@ -11887,6 +12609,7 @@ size_t ink_ir_new_shortest_match(ink_ir_t* self);
  */
 nk_error_t ink_builder_init(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_builder_t* self,
   ink_tree_t* tree,
   const nk_encoding_t* enc,
@@ -11906,6 +12629,7 @@ nk_error_t ink_builder_init(
  */
 nk_error_t ink_builder_build_pattern(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_builder_t* self,
   uint32_t num_captures,
   size_t recursion,
@@ -11917,6 +12641,7 @@ nk_error_t ink_builder_build_pattern(
  */
 nk_error_t ink_alphabet_of(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_ir_t* ir,
   ink_alphabet_nfa_state_array_t* states,
   ink_alphabet_classes_optional_t* out_result
@@ -11928,7 +12653,12 @@ nk_error_t ink_alphabet_of(
  * byte; a character out of ASCII, or an invalid one, begins with a byte
  * from 0x80).
  */
-nk_error_t ink_alphabet_peek_set(ink_compiler_t* compiler, ink_u8_array_t* table, ink_code_range_array_t** out_result);
+nk_error_t ink_alphabet_peek_set(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_u8_array_t* table,
+  ink_code_range_array_t** out_result
+);
 
 /**
  * The first codes of the intervals where the sets and the codes do not
@@ -11936,6 +12666,7 @@ nk_error_t ink_alphabet_peek_set(ink_compiler_t* compiler, ink_u8_array_t* table
  */
 nk_error_t ink_alphabet_intervals_of(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_code_range_array_array_t* sets,
   ink_u32_array_t* codes,
   ink_u32_array_t** out_result
@@ -11956,6 +12687,7 @@ nk_error_t ink_alphabet_intervals_of(
  */
 nk_error_t ink_alphabet_classes_of(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_u32_array_t* intervals,
   ink_code_range_array_array_t* sets,
   ink_u32_array_t* codes,
@@ -11969,13 +12701,19 @@ nk_error_t ink_alphabet_classes_of(
  */
 nk_error_t ink_alphabet_merge(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_u32_array_t* intervals,
   ink_u32_array_t* classes,
   ink_alphabet_class_range_array_t** out_result
 );
 
-nk_error_t
-ink_first_bytes_init(ink_compiler_t* compiler, ink_first_bytes_t* self, ink_ir_t* ir, const nk_encoding_t* enc);
+nk_error_t ink_first_bytes_init(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_first_bytes_t* self,
+  ink_ir_t* ir,
+  const nk_encoding_t* enc
+);
 
 /**
  * The set of the entry of the block `block`.
@@ -11987,6 +12725,7 @@ ink_first_bytes_byte_set_t ink_first_bytes_at(ink_first_bytes_t* self, size_t bl
  */
 nk_error_t ink_first_bytes_after_ops(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_first_bytes_t* self,
   size_t block,
   ink_first_bytes_byte_set_array_t** out_result
@@ -11998,6 +12737,7 @@ nk_error_t ink_first_bytes_after_ops(
  */
 nk_error_t ink_first_bytes_peek_bits(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_first_bytes_t* self,
   size_t str,
   ink_first_bytes_byte_set_t* out_result
@@ -12009,7 +12749,13 @@ nk_error_t ink_first_bytes_peek_bits(
  */
 bool ink_first_bytes_backward(ink_ir_t* ir, size_t block);
 
-nk_error_t ink_lengths_init(ink_compiler_t* compiler, ink_lengths_t* self, ink_ir_t* ir, const nk_encoding_t* enc);
+nk_error_t ink_lengths_init(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_lengths_t* self,
+  ink_ir_t* ir,
+  const nk_encoding_t* enc
+);
 
 /**
  * The least and the most bytes (nil for no bound) from where the matching
@@ -12027,8 +12773,13 @@ size_t ink_lengths_depth(ink_lengths_t* self, size_t block);
  * The bytes that an operation reads forward: `[min, max]` (max nil for
  * no bound).
  */
-nk_error_t
-ink_lengths_op_length(ink_compiler_t* compiler, ink_lengths_t* self, ink_ir_op_t op, ink_lengths_length_t* out_result);
+nk_error_t ink_lengths_op_length(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_lengths_t* self,
+  ink_ir_op_t op,
+  ink_lengths_length_t* out_result
+);
 
 /**
  * The ways to read the code `i` of the string after the case folding
@@ -12038,6 +12789,7 @@ ink_lengths_op_length(ink_compiler_t* compiler, ink_lengths_t* self, ink_ir_op_t
  */
 nk_error_t ink_lengths_fold_options(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_lengths_t* self,
   size_t fold_str,
   size_t fold,
@@ -12051,6 +12803,7 @@ nk_error_t ink_lengths_fold_options(
  */
 nk_error_t ink_automaton_init(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_automaton_t* self,
   ink_ir_t* ir,
   const nk_encoding_t* enc,
@@ -12064,8 +12817,12 @@ nk_error_t ink_automaton_init(
  * or it would be larger than the limit; the alphabet is nil if it would
  * have too many classes.
  */
-nk_error_t
-ink_automaton_to_a(ink_compiler_t* compiler, ink_automaton_t* self, ink_automaton_nfa_optional_t* out_result);
+nk_error_t ink_automaton_to_a(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_automaton_t* self,
+  ink_automaton_nfa_optional_t* out_result
+);
 
 /**
  * Whether `to_a` made no NFA because it would be larger than its limit:
@@ -12088,8 +12845,12 @@ bool ink_automaton_too_large(ink_automaton_t* self);
  * it; the alphabet is nil if none has (or it would have too many
  * classes, and then none has).
  */
-nk_error_t
-ink_automaton_absences(ink_compiler_t* compiler, ink_automaton_t* self, ink_automaton_absences_t* out_result);
+nk_error_t ink_automaton_absences(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_automaton_t* self,
+  ink_automaton_absences_t* out_result
+);
 
 /**
  * The prefilter of the IR of a pattern, of the first bytes of its
@@ -12097,6 +12858,7 @@ ink_automaton_absences(ink_compiler_t* compiler, ink_automaton_t* self, ink_auto
  */
 nk_error_t ink_prefilter_of(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_ir_t* ir,
   const nk_encoding_t* enc,
   ink_first_bytes_t* first_bytes,
@@ -12142,6 +12904,7 @@ void ink_prefilter_byte_sets_init(
  */
 nk_error_t ink_prefilter_byte_sets_of(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_prefilter_byte_sets_t* self,
   ink_ir_op_t op,
   size_t max,
@@ -12154,6 +12917,7 @@ nk_error_t ink_prefilter_byte_sets_of(
  */
 nk_error_t ink_prefilter_byte_sets_append(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_prefilter_byte_sets_t* self,
   ink_first_bytes_byte_set_array_t* sets,
   ink_ir_op_t op,
@@ -12169,6 +12933,7 @@ nk_error_t ink_prefilter_byte_sets_append(
  */
 nk_error_t ink_prefilter_byte_sets_of_set(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_prefilter_byte_sets_t* self,
   size_t set,
   ink_first_bytes_byte_set_array_t** out_result
@@ -12179,6 +12944,7 @@ nk_error_t ink_prefilter_byte_sets_of_set(
  */
 nk_error_t ink_prefilter_byte_sets_append_set(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_prefilter_byte_sets_t* self,
   ink_first_bytes_byte_set_array_t* sets,
   size_t set
@@ -12190,6 +12956,7 @@ nk_error_t ink_prefilter_byte_sets_append_set(
  */
 nk_error_t ink_prefilter_byte_sets_encode(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_prefilter_byte_sets_t* self,
   uint32_t code,
   ink_u8_array_t** out_result
@@ -12197,6 +12964,7 @@ nk_error_t ink_prefilter_byte_sets_encode(
 
 nk_error_t ink_prefilter_rows_init(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_prefilter_rows_t* self,
   ink_ir_t* ir,
   ink_lengths_t* lengths,
@@ -12212,6 +12980,7 @@ nk_error_t ink_prefilter_rows_init(
  */
 nk_error_t ink_prefilter_rows_of(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_prefilter_rows_t* self,
   size_t block,
   ink_prefilter_rows_row_array_t** out_result
@@ -12219,6 +12988,7 @@ nk_error_t ink_prefilter_rows_of(
 
 nk_error_t ink_prefilter_literals_init(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_prefilter_literals_t* self,
   ink_ir_t* ir,
   ink_prefilter_byte_sets_t* byte_sets
@@ -12239,12 +13009,14 @@ nk_error_t ink_prefilter_literals_init(
  */
 nk_error_t ink_prefilter_literals_find(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_prefilter_literals_t* self,
   ink_u8_array_array_t** out_result
 );
 
 nk_error_t ink_prefilter_reader_init(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_prefilter_reader_t* self,
   ink_ir_t* ir,
   const nk_encoding_t* enc,
@@ -12254,8 +13026,12 @@ nk_error_t ink_prefilter_reader_init(
 /**
  * The fields of the prefilter.
  */
-nk_error_t
-ink_prefilter_reader_fields(ink_compiler_t* compiler, ink_prefilter_reader_t* self, ink_prefilter_fields_t* out_result);
+nk_error_t ink_prefilter_reader_fields(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_prefilter_reader_t* self,
+  ink_prefilter_fields_t* out_result
+);
 
 /**
  * The number of the keys of a location of the dependencies `deps` in the
@@ -12273,7 +13049,8 @@ ink_prefilter_reader_fields(ink_compiler_t* compiler, ink_prefilter_reader_t* se
  */
 uint64_t ink_memo_locations_keys(ink_memo_locations_dep_array_t* deps, size_t look, ink_ir_repetition_array_t* repeats);
 
-nk_error_t ink_memo_locations_init(ink_compiler_t* compiler, ink_memo_locations_t* self, ink_ir_t* ir);
+nk_error_t
+ink_memo_locations_init(ink_compiler_t* compiler, nk_arena_t* arena, ink_memo_locations_t* self, ink_ir_t* ir);
 
 /**
  * The dependencies of each memo location, its lookaround (or `nil`),
@@ -12282,6 +13059,7 @@ nk_error_t ink_memo_locations_init(ink_compiler_t* compiler, ink_memo_locations_
  */
 nk_error_t ink_memo_locations_locations(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_memo_locations_t* self,
   ink_usize_to_memo_locations_location_map_t** out_result
 );
@@ -12306,6 +13084,7 @@ bool ink_memo_locations_backward(ink_memo_locations_t* self, ink_usize_to_memo_l
  */
 nk_error_t ink_lowering_init(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_lowering_t* self,
   ink_ir_t* ir,
   ink_usize_to_bool_map_t* memo_places,
@@ -12319,7 +13098,8 @@ nk_error_t ink_lowering_init(
  * Lowers the IR for `enc`: lays out the blocks, emits their instructions
  * and those of the stubs, and fixes the labels.
  */
-nk_error_t ink_lowering_lower_program(ink_compiler_t* compiler, ink_lowering_t* self, const nk_encoding_t* enc);
+nk_error_t
+ink_lowering_lower_program(ink_compiler_t* compiler, nk_arena_t* arena, ink_lowering_t* self, const nk_encoding_t* enc);
 
 /**
  * The memo locations of the program of `lower_program`, their
@@ -12349,8 +13129,12 @@ nk_error_t ink_lowering_lower_program(ink_compiler_t* compiler, ink_lowering_t* 
  * time for each position is bounded by the numbers of the iterations of
  * the repetitions, as if they were written out, and not by the limit.
  */
-nk_error_t
-ink_lowering_memoization(ink_compiler_t* compiler, ink_lowering_t* self, ink_lowering_memoization_t* out_result);
+nk_error_t ink_lowering_memoization(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_lowering_t* self,
+  ink_lowering_memoization_t* out_result
+);
 
 /**
  * The program of the tree `tree` of a pattern of `num_captures` groups
@@ -12362,6 +13146,7 @@ ink_lowering_memoization(ink_compiler_t* compiler, ink_lowering_t* self, ink_low
  */
 nk_error_t ink_pipeline_compile(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_tree_t* tree,
   const nk_encoding_t* enc,
   nk_prop_cache_t* prop_cache,
@@ -12380,6 +13165,7 @@ nk_error_t ink_pipeline_compile(
  */
 nk_error_t ink_pipeline_build(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_tree_t* tree,
   const nk_encoding_t* enc,
   nk_prop_cache_t* prop_cache,
@@ -12400,6 +13186,7 @@ nk_error_t ink_pipeline_build(
  */
 nk_error_t ink_pipeline_lower(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_ir_t* ir,
   const nk_encoding_t* enc,
   ink_pipeline_settings_t settings,
@@ -12417,6 +13204,7 @@ nk_error_t ink_pipeline_lower(
  */
 nk_error_t ink_pipeline_check_execution_settings(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_pipeline_lowered_t lowered,
   ink_pipeline_settings_t settings
 );

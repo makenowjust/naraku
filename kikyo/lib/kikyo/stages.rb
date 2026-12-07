@@ -7,9 +7,9 @@ require_relative 'types'
 
 module Kikyo
   # The stages of the compilation, the methods of `#: %a{stage} (PARAMS) ->
-  # TYPE`, for `Checker`. In C, a stage runs in an arena of its own, and its
-  # result is copied into a new arena (by the functions of `CCopies`), which
-  # is then the arena of its caller: the arena of the stage, and the arena of
+  # TYPE`, for `Checker`. In C, a stage runs in arenas of its own, and its
+  # result is copied into new arenas (by the functions of `CCopies`), which
+  # are then the arenas of its caller: the arenas of the stage, and those of
   # the caller before it, with the inputs of the stage, are freed after it
   # (naraku/internal/compiler_runtime.h). In Ruby, whose objects the GC frees,
   # a stage is a call as another, and its copy the same object.

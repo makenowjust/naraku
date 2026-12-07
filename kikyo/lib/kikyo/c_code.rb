@@ -61,7 +61,7 @@ module Kikyo
     RESERVED = %w[
       auto break case char const continue default do double else enum extern float for goto if inline int long
       register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while
-      bool true false compiler self err out_result
+      bool true false compiler arena self err out_result
     ].freeze
 
     def self.local_name(name)
@@ -101,7 +101,7 @@ module Kikyo
     # breaks a long one).
     def signature(method)
       params = []
-      params << 'ink_compiler_t* compiler' if method.fallible
+      params.push('ink_compiler_t* compiler', 'nk_arena_t* arena') if method.fallible
       params << "#{method.namespace.c_struct}* self" if method.instance? && method.uses_self
       method.params.each { |name, type| params << "#{Types.c_value(type)} #{CCode.local_name(name)}" }
       result = method.return_type

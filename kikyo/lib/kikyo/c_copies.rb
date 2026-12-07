@@ -36,7 +36,7 @@ module Kikyo
       end
     end
 
-    VALUE_DOC = 'Copies the objects that `value` of the result of a stage points to into the arena of the compiler ' \
+    VALUE_DOC = 'Copies the objects that `value` of the result of a stage points to into `arena` ' \
                 '(`ink_compiler_copy`).'
     private_constant :VALUE_DOC
 
@@ -113,12 +113,12 @@ module Kikyo
       out.doc(wrap(doc))
       c = Types.c_value(type)
       value = Types.reference?(type) ? "const #{c} value" : "#{c} value"
-      params = [text('ink_compiler_t* compiler'), text(value), text("#{c}* out_value")]
+      params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text(value), text("#{c}* out_value")]
       out.function_head('static inline nk_error_t', Call.new(self.class.function(type), params), ' {')
     end
 
     # The C of the copy of the value `from` of `type` into `to` (a pointer).
-    def copy_of(type, from, to) = Call.new(self.class.function(type), [text('compiler'), text(from), text(to)])
+    def copy_of(type, from, to) = Call.new(self.class.function(type), [text('compiler'), text('arena'), text(from), text(to)])
 
     # The copies of `copies` (`[type, from, to]`), each with its error
     # returned, and the success: the last one is returned.
@@ -138,7 +138,7 @@ module Kikyo
     def object_copy(out, type, name)
       out.line('void* copy;')
       out.line('bool fresh;')
-      call_line(out, 'nk_error_t err = ', 'ink_compiler_copy', ['compiler', 'value', "sizeof(#{type.c})", '&copy', '&fresh'])
+      call_line(out, 'nk_error_t err = ', 'ink_compiler_copy', ['compiler', 'arena', 'value', "sizeof(#{type.c})", '&copy', '&fresh'])
       return_on_error(out)
       out.line("*out_value = (#{type.c}*)copy;")
       out.line('if (!fresh) {')
@@ -149,7 +149,7 @@ module Kikyo
 
     def array_copy(out, type)
       elem = Types.c_value(type.elem)
-      head(out, type, 'Copies the array `value` of the result of a stage into the arena of the compiler, once ' \
+      head(out, type, 'Copies the array `value` of the result of a stage into `arena`, once ' \
                       '(`ink_compiler_copy`): its items, as many as they are, and the objects that they point to.')
       out.indented do
         object_copy(out, type, 'array')
@@ -158,7 +158,7 @@ module Kikyo
         out.indented { out.line('return NK_SUCCESS;') }
         out.line('}')
         out.line('void* items;')
-        call_line(out, 'err = ', 'ink_compiler_dup', ['compiler', 'value->items', "value->len * sizeof(#{elem})", '&items'])
+        call_line(out, 'err = ', 'ink_compiler_dup', ['compiler', 'arena', 'value->items', "value->len * sizeof(#{elem})", '&items'])
         return_on_error(out)
         out.line("array->items = (#{elem}*)items;")
         out.line('array->len = value->len;')
@@ -182,7 +182,7 @@ module Kikyo
     def table_copy(out, type)
       map = type.is_a?(Types::Map)
       name = map ? 'map' : 'set'
-      head(out, type, "Copies the #{map ? 'Hash' : 'Set'} `value` of the result of a stage into the arena of the compiler, " \
+      head(out, type, "Copies the #{map ? 'Hash' : 'Set'} `value` of the result of a stage into `arena`, " \
                       'once (`ink_compiler_copy`): its entries, as many as they are, the objects that they point to, ' \
                       'and its hash table.')
       out.indented do
@@ -191,7 +191,7 @@ module Kikyo
         out.line('if (value->len > 0) {')
         out.indented do
           out.line('void* entries;')
-          call_line(out, 'err = ', 'ink_compiler_dup', ['compiler', 'value->entries', "value->len * sizeof(#{type.entry_c})", '&entries'])
+          call_line(out, 'err = ', 'ink_compiler_dup', ['compiler', 'arena', 'value->entries', "value->len * sizeof(#{type.entry_c})", '&entries'])
           return_on_error(out)
           out.line("#{name}->entries = (#{type.entry_c}*)entries;")
           out.line("#{name}->len = value->len;")
@@ -213,7 +213,7 @@ module Kikyo
         out.line('if (value->slots.len > 0) {')
         out.indented do
           out.line('void* slots;')
-          call_line(out, 'err = ', 'ink_compiler_dup', ['compiler', 'value->slots.items', 'value->slots.len * sizeof(size_t)', '&slots'])
+          call_line(out, 'err = ', 'ink_compiler_dup', ['compiler', 'arena', 'value->slots.items', 'value->slots.len * sizeof(size_t)', '&slots'])
           return_on_error(out)
           out.line("#{name}->slots = (ink_compiler_slots_t){(size_t*)slots, value->slots.len};")
         end
@@ -225,7 +225,7 @@ module Kikyo
 
     # An instance: its instance variables, with the copies of their objects.
     def instance_copy(out, type)
-      head(out, type, 'Copies the instance `value` of the result of a stage into the arena of the compiler, once ' \
+      head(out, type, 'Copies the instance `value` of the result of a stage into `arena`, once ' \
                       '(`ink_compiler_copy`): its instance variables, and the objects that they point to.')
       out.indented do
         object_copy(out, type, 'instance')

@@ -24,8 +24,8 @@ INK_INSNS(CHECK_OPCODE)
 #undef CHECK_OPCODE
 typedef char lowering_opcode_count_check_t[(int)INK_LOWERING_OPCODE_RETURN + 1 == (int)INK_OP_COUNT ? 1 : -1];
 
-// `n` items of `size` bytes in the arena of the compiler (NULL for none).
-static nk_error_t alloc_items(ink_compiler_t* compiler, size_t n, size_t size, void** out_items) {
+// `n` items of `size` bytes in `arena` (NULL for none).
+static nk_error_t alloc_items(ink_compiler_t* compiler, nk_arena_t* arena, size_t n, size_t size, void** out_items) {
   *out_items = NULL;
   if (n == 0) {
     return NK_SUCCESS;
@@ -33,14 +33,19 @@ static nk_error_t alloc_items(ink_compiler_t* compiler, size_t n, size_t size, v
   if (n > SIZE_MAX / size) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  return ink_compiler_alloc(compiler, n * size, out_items);
+  return ink_compiler_alloc(compiler, arena, n * size, out_items);
 }
 
 // The states of an NFA of the automata (`Automaton`), as those of a program.
-static nk_error_t
-nfa_of(ink_compiler_t* compiler, const ink_alphabet_nfa_state_array_t* states, uint32_t start, ink_nfa_t* out) {
+static nk_error_t nfa_of(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  const ink_alphabet_nfa_state_array_t* states,
+  uint32_t start,
+  ink_nfa_t* out
+) {
   void* items;
-  nk_error_t err = alloc_items(compiler, states->len, sizeof(ink_nfa_state_t), &items);
+  nk_error_t err = alloc_items(compiler, arena, states->len, sizeof(ink_nfa_state_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -76,9 +81,10 @@ static ink_alphabet_t alphabet_of(ink_alphabet_classes_optional_t classes) {
 // The instructions, and the tables of the IR: the strings, the codes of the
 // strings after the case folding, the case foldings, the sets, the lists of
 // groups and the repetitions.
-static nk_error_t parts_of(ink_compiler_t* compiler, const ink_pipeline_lowered_t* lowered, ink_program_desc_t* desc) {
+static nk_error_t
+parts_of(ink_compiler_t* compiler, nk_arena_t* arena, const ink_pipeline_lowered_t* lowered, ink_program_desc_t* desc) {
   void* items;
-  nk_error_t err = alloc_items(compiler, lowered->insns->len, sizeof(ink_insn_t), &items);
+  nk_error_t err = alloc_items(compiler, arena, lowered->insns->len, sizeof(ink_insn_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -90,7 +96,7 @@ static nk_error_t parts_of(ink_compiler_t* compiler, const ink_pipeline_lowered_
   desc->insns = insns;
   desc->num_insns = lowered->insns->len;
 
-  err = alloc_items(compiler, lowered->strs->len, sizeof(ink_bytes_t), &items);
+  err = alloc_items(compiler, arena, lowered->strs->len, sizeof(ink_bytes_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -101,7 +107,7 @@ static nk_error_t parts_of(ink_compiler_t* compiler, const ink_pipeline_lowered_
   desc->strs = strs;
   desc->num_strs = lowered->strs->len;
 
-  err = alloc_items(compiler, lowered->fold_strs->len, sizeof(ink_codes_t), &items);
+  err = alloc_items(compiler, arena, lowered->fold_strs->len, sizeof(ink_codes_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -113,7 +119,7 @@ static nk_error_t parts_of(ink_compiler_t* compiler, const ink_pipeline_lowered_
   desc->fold_strs = fold_strs;
   desc->num_fold_strs = lowered->fold_strs->len;
 
-  err = alloc_items(compiler, lowered->folds->len, sizeof(ink_fold_t), &items);
+  err = alloc_items(compiler, arena, lowered->folds->len, sizeof(ink_fold_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -135,12 +141,12 @@ static nk_error_t parts_of(ink_compiler_t* compiler, const ink_pipeline_lowered_
     }
     num_codes += 2 * lowered->sets->items[i]->len;
   }
-  err = alloc_items(compiler, num_codes, sizeof(uint32_t), &items);
+  err = alloc_items(compiler, arena, num_codes, sizeof(uint32_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
   uint32_t* codes = (uint32_t*)items;
-  err = alloc_items(compiler, lowered->sets->len, sizeof(ink_code_set_t), &items);
+  err = alloc_items(compiler, arena, lowered->sets->len, sizeof(ink_code_set_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -157,7 +163,7 @@ static nk_error_t parts_of(ink_compiler_t* compiler, const ink_pipeline_lowered_
   desc->sets = sets;
   desc->num_sets = lowered->sets->len;
 
-  err = alloc_items(compiler, lowered->group_lists->len, sizeof(ink_groups_t), &items);
+  err = alloc_items(compiler, arena, lowered->group_lists->len, sizeof(ink_groups_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -171,7 +177,7 @@ static nk_error_t parts_of(ink_compiler_t* compiler, const ink_pipeline_lowered_
 
   // A repetition with no upper bound has the most of `uint64_t`, as
   // `INK_REPEAT_INFINITE`.
-  err = alloc_items(compiler, lowered->repeats->len, sizeof(ink_repeat_t), &items);
+  err = alloc_items(compiler, arena, lowered->repeats->len, sizeof(ink_repeat_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -192,10 +198,11 @@ static nk_error_t parts_of(ink_compiler_t* compiler, const ink_pipeline_lowered_
 // The memo locations, their dependencies, whether the program is memoized so
 // that `linear_time?` is true (`Lowering#memoization`), and whether a memo
 // location is in a lookbehind (`MemoLocations#backward?`).
-static nk_error_t memo_of(ink_compiler_t* compiler, const ink_pipeline_lowered_t* lowered, ink_program_desc_t* desc) {
+static nk_error_t
+memo_of(ink_compiler_t* compiler, nk_arena_t* arena, const ink_pipeline_lowered_t* lowered, ink_program_desc_t* desc) {
   ink_lowering_memoization_t memo = lowered->memo;
   void* items;
-  nk_error_t err = alloc_items(compiler, memo.locations->len, sizeof(ink_memo_location_t), &items);
+  nk_error_t err = alloc_items(compiler, arena, memo.locations->len, sizeof(ink_memo_location_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -218,7 +225,7 @@ static nk_error_t memo_of(ink_compiler_t* compiler, const ink_pipeline_lowered_t
       .look_captures = location->captures,
     };
   }
-  err = alloc_items(compiler, memo.deps->len, sizeof(ink_memo_dep_t), &items);
+  err = alloc_items(compiler, arena, memo.deps->len, sizeof(ink_memo_dep_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -241,17 +248,21 @@ static nk_error_t memo_of(ink_compiler_t* compiler, const ink_pipeline_lowered_t
 
 // The NFA and the reverse NFA of the program and their alphabet (none for
 // none), and the automata of its absence operators.
-static nk_error_t
-automata_of(ink_compiler_t* compiler, const ink_pipeline_lowered_t* lowered, ink_program_desc_t* desc) {
+static nk_error_t automata_of(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  const ink_pipeline_lowered_t* lowered,
+  ink_program_desc_t* desc
+) {
   nk_error_t err;
   if (lowered->nfa.present) {
     const ink_automaton_nfa_t* nfa = &lowered->nfa.value;
-    err = nfa_of(compiler, nfa->states, nfa->start, &desc->nfa);
+    err = nfa_of(compiler, arena, nfa->states, nfa->start, &desc->nfa);
     if (err != NK_SUCCESS) {
       return err;
     }
     desc->nfa.search_start = nfa->search_start;
-    err = nfa_of(compiler, nfa->reverse_states, nfa->reverse_start, &desc->reverse_nfa);
+    err = nfa_of(compiler, arena, nfa->reverse_states, nfa->reverse_start, &desc->reverse_nfa);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -265,7 +276,7 @@ automata_of(ink_compiler_t* compiler, const ink_pipeline_lowered_t* lowered, ink
     return NK_ERR_INTERNAL_ERROR;
   }
   void* items;
-  err = alloc_items(compiler, absences->absences->len, sizeof(ink_absence_t), &items);
+  err = alloc_items(compiler, arena, absences->absences->len, sizeof(ink_absence_t), &items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -275,11 +286,11 @@ automata_of(ink_compiler_t* compiler, const ink_pipeline_lowered_t* lowered, ink
     out[i] = (ink_absence_t){.flags = absence->flags, .search = absence->search, .start = absence->reverse};
   }
   desc->absences = out;
-  err = nfa_of(compiler, absences->forward_states, 0, &desc->absences_nfa);
+  err = nfa_of(compiler, arena, absences->forward_states, 0, &desc->absences_nfa);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = nfa_of(compiler, absences->backward_states, 0, &desc->absences_reverse_nfa);
+  err = nfa_of(compiler, arena, absences->backward_states, 0, &desc->absences_reverse_nfa);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -291,7 +302,8 @@ automata_of(ink_compiler_t* compiler, const ink_pipeline_lowered_t* lowered, ink
 // `Pipeline::Lowered`): the prefilter, the instructions and the tables of the
 // IR (with the strings and the sets that the lowering, the prefilter and the
 // automata add to them), the memo locations and the automata.
-static nk_error_t desc_of(ink_compiler_t* compiler, ink_pipeline_lowered_t lowered, ink_program_desc_t* out_desc) {
+static nk_error_t
+desc_of(ink_compiler_t* compiler, nk_arena_t* arena, ink_pipeline_lowered_t lowered, ink_program_desc_t* out_desc) {
   ink_program_desc_t desc = {
     .prefilter = {
       .kind = (ink_prefilter_kind_t)lowered.prefilter.kind,
@@ -306,15 +318,15 @@ static nk_error_t desc_of(ink_compiler_t* compiler, ink_pipeline_lowered_t lower
       .max_to_end = lowered.prefilter.max_to_end,
     },
   };
-  nk_error_t err = parts_of(compiler, &lowered, &desc);
+  nk_error_t err = parts_of(compiler, arena, &lowered, &desc);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = memo_of(compiler, &lowered, &desc);
+  err = memo_of(compiler, arena, &lowered, &desc);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = automata_of(compiler, &lowered, &desc);
+  err = automata_of(compiler, arena, &lowered, &desc);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -340,13 +352,14 @@ settings_of(const nk_parser_t* parser, const ink_compile_options_t* options, boo
 }
 
 // The description of the program of the tree `root` of `parser` for `enc`,
-// by the flow with `settings`. The tree is in the arena of the compiler, which
-// the first stage of the flow (`build`) frees with the objects before it; the
-// parts lowered, and the description of them, are in the arena of the compiler
+// by the flow with `settings`. The tree is in `arena`, one of the arenas of the
+// compiler, which the first stage of the flow (`build`) frees with the objects
+// before it; the parts lowered, and the description of them, are in `arena`
 // after the last (`lower`). The ranges and the strings of the properties are
 // kept in a cache of the compilation.
 static nk_error_t lower(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const nk_parser_t* parser,
   const nk_node_t* root,
   const nk_encoding_t* enc,
@@ -354,7 +367,7 @@ static nk_error_t lower(
   ink_program_desc_t* out_desc
 ) {
   ink_tree_t* tree;
-  nk_error_t err = ink_tree_of(compiler, parser, root, &tree);
+  nk_error_t err = ink_tree_of(compiler, arena, parser, root, &tree);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -363,12 +376,12 @@ static nk_error_t lower(
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
   ink_pipeline_lowered_t lowered;
-  err = ink_pipeline_compile(compiler, tree, enc, prop_cache, parser->num_capture_groups, settings, &lowered);
+  err = ink_pipeline_compile(compiler, arena, tree, enc, prop_cache, parser->num_capture_groups, settings, &lowered);
   nk_prop_cache_free(prop_cache);
   if (err != NK_SUCCESS) {
     return err;
   }
-  return desc_of(compiler, lowered, out_desc);
+  return desc_of(compiler, arena, lowered, out_desc);
 }
 
 nk_error_t ink_lower(
@@ -379,7 +392,7 @@ nk_error_t ink_lower(
   const ink_compile_options_t* options,
   ink_program_desc_t* out_desc
 ) {
-  return lower(compiler, parser, root, enc, settings_of(parser, options, false), out_desc);
+  return lower(compiler, &compiler->arenas[0], parser, root, enc, settings_of(parser, options, false), out_desc);
 }
 
 nk_error_t ink_program_of(
@@ -392,7 +405,7 @@ nk_error_t ink_program_of(
 ) {
   ink_pipeline_settings_t settings = settings_of(parser, options, true);
   ink_program_desc_t desc;
-  nk_error_t err = lower(compiler, parser, root, enc, settings, &desc);
+  nk_error_t err = lower(compiler, &compiler->arenas[0], parser, root, enc, settings, &desc);
   if (err != NK_SUCCESS) {
     return err;
   }

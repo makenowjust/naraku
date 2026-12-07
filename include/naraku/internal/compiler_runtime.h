@@ -3,7 +3,7 @@
  *
  * The context of the parts of the compiler translated to C from the Ruby of
  * lib/naraku/compiler (naraku/internal/compiler.h): the arenas of their
- * objects, one for each stage of the compilation, and the span of an error of
+ * objects, two for each stage of the compilation, and the span of an error of
  * the pattern; the copies of the results of the stages; the methods of the
  * arrays of Ruby that take a block (`sort_by`, `bsearch_index`), which the
  * translated functions call with the block made a function of its own; and
@@ -16,6 +16,7 @@
 #include <naraku/arena.h>
 #include <naraku/encoding.h>
 #include <naraku/error.h>
+#include <naraku/internal/arena.h>   // for the marks of the arenas of the temporary objects
 #include <naraku/internal/engine.h>  // for the kinds of the states of an NFA (ink_nfa_op_t)
 #include <naraku/internal/syntax.h>  // for the lookups of the names of properties and of characters
 #include <naraku/syntax.h>           // for the types of the parser that the translated parts read
@@ -46,43 +47,44 @@ typedef struct {
 typedef enum {
   // No stage runs in an arena of its own.
   INK_COMPILER_NO_STAGE,
-  // A stage runs, in `arena`; that of its caller is `caller_arena`.
+  // A stage runs, in `arenas`; those of its caller are `caller_arenas`.
   INK_COMPILER_RUNNING_STAGE,
-  // The result of a stage, in `stage_arena`, is copied into `arena`.
+  // The result of a stage, in `stage_arenas`, is copied into `arenas`.
   INK_COMPILER_COPYING_STAGE,
 } ink_compiler_stage_t;
 
 /**
  * The context of a compilation. The translated functions that may fail take
- * it first: they allocate their objects (the arrays of Ruby) from its arena,
- * and an error of the pattern keeps its span in it.
+ * it first, and then the arena of their objects (the arrays of Ruby), one of
+ * its two `arenas`; an error of the pattern keeps its span in it.
  *
  * A stage of the compilation (a method of `%a{stage}`, see kikyo/README.md)
- * runs in an arena of its own: its caller sets its own arena aside while it
- * runs (`ink_compiler_begin_stage`), copies its result into a new arena
- * (`ink_compiler_copy_stage`), and frees the arena of the stage and its own,
+ * runs in arenas of its own: its caller sets its own arenas aside while it
+ * runs (`ink_compiler_begin_stage`), copies its result into new arenas
+ * (`ink_compiler_copy_stage`), and frees the arenas of the stage and its own,
  * whose objects it does not use after the stage (`ink_compiler_end_stage`).
- * The new arena, with the result, is then that of the caller. So a function
- * that calls a stage (also through the functions it calls) takes the arena of
- * the compiler, with its inputs, and gives back the arena of its result.
+ * The new arenas, with the result, are then those of the caller. So a
+ * function that calls a stage (also through the functions it calls) takes the
+ * arenas of the compiler, with its inputs, and gives back the arenas of its
+ * result.
  *
  * `ink_compiler_free` releases the objects of all the arenas.
  */
 typedef struct {
-  // The arena from which the translated functions allocate.
-  nk_arena_t arena;
-  // The arenas set aside while a stage runs: that of its caller, with the
-  // inputs of the stage, and, while its result is copied, that of the stage
+  // The arenas from which the translated functions allocate.
+  nk_arena_t arenas[2];
+  // The arenas set aside while a stage runs: those of its caller, with the
+  // inputs of the stage, and, while its result is copied, those of the stage
   // (empty otherwise).
-  nk_arena_t caller_arena;
-  nk_arena_t stage_arena;
+  nk_arena_t caller_arenas[2];
+  nk_arena_t stage_arenas[2];
   ink_compiler_stage_t stage;
-  // The limit of the total size of the arenas, which the arena from which the
-  // translated functions allocate has but for the sizes of the others.
+  // The limit of the total size of the arenas: an arena grows within it but
+  // for the sizes of the others.
   size_t size_limit;
   // The table of the copies of the objects of the result of a stage, while
-  // it is copied, in the arena of the stage: `copies_len` entries (0, or a
-  // power of two), `num_copies` of them used, at most half of them.
+  // it is copied, in the first arena of the stage: `copies_len` entries (0,
+  // or a power of two), `num_copies` of them used, at most half of them.
   ink_compiler_copied_t* copies;
   size_t copies_len;
   size_t num_copies;
@@ -91,12 +93,15 @@ typedef struct {
   nk_error_t error_code;
   size_t error_offset;
   size_t error_length;
-  // The room of `ink_compiler_sort` in the arena (`NULL` before the first
-  // sort that needs it), of `scratch_size` bytes, kept for the next sorts of
-  // the arena.
-  void* scratch;
-  size_t scratch_size;
 } ink_compiler_t;
+
+/**
+ * The arena of the temporary objects of a function whose results go to
+ * `arena` (one of the `arenas` of `compiler`): the other of them.
+ */
+static inline nk_arena_t* ink_compiler_scratch(ink_compiler_t* compiler, const nk_arena_t* arena) {
+  return arena == &compiler->arenas[0] ? &compiler->arenas[1] : &compiler->arenas[0];
+}
 
 /**
  * Compares the items at `left` and `right`: negative if `left` goes before
@@ -112,7 +117,7 @@ typedef int (*ink_compiler_compare_t)(const void* left, const void* right, void*
 typedef bool (*ink_compiler_predicate_t)(const void* item, void* context);
 
 /**
- * Initializes `compiler` with an empty arena. Its arenas have at most
+ * Initializes `compiler` with empty arenas. Its arenas have at most
  * `size_limit` bytes in all.
  */
 void ink_compiler_init(ink_compiler_t* compiler, size_t size_limit);
@@ -123,50 +128,57 @@ void ink_compiler_init(ink_compiler_t* compiler, size_t size_limit);
 void ink_compiler_free(ink_compiler_t* compiler);
 
 /**
- * Begins a stage, which runs in an arena of its own: the arena of `compiler`,
- * with the inputs of the stage, is set aside, and the translated functions
- * allocate from a new one. No other stage runs.
+ * Begins a stage, which runs in arenas of its own: the arenas of `compiler`,
+ * with the inputs of the stage, are set aside, and the translated functions
+ * allocate from new ones. No other stage runs.
  */
 void ink_compiler_begin_stage(ink_compiler_t* compiler);
 
 /**
- * Ends a stage that failed: frees its arena, and the translated functions
- * allocate from that of its caller again.
+ * Ends a stage that failed: frees its arenas, and the translated functions
+ * allocate from those of its caller again.
  */
 void ink_compiler_fail_stage(ink_compiler_t* compiler);
 
 /**
- * Sets aside the arena of a stage that ran, with its result, and the
- * translated functions allocate from a new one, into which the caller copies
+ * Sets aside the arenas of a stage that ran, with its result, and the
+ * translated functions allocate from new ones, into which the caller copies
  * the result (by the functions of the copies of the types of naraku/internal/
  * compiler.h, through `ink_compiler_copy`).
  */
 void ink_compiler_copy_stage(ink_compiler_t* compiler);
 
 /**
- * Ends a stage whose result was copied (or failed to be): frees the arena of
- * the stage and that of its caller, whose objects the caller does not use
- * after the stage (kikyo/README.md). The arena of the copy is that of the
+ * Ends a stage whose result was copied (or failed to be): frees the arenas of
+ * the stage and those of its caller, whose objects the caller does not use
+ * after the stage (kikyo/README.md). The arenas of the copy are those of the
  * caller.
  */
 void ink_compiler_end_stage(ink_compiler_t* compiler);
 
 /**
  * The copy of the object at `object` of `size` bytes, of the result of a
- * stage, in the arena of `compiler` (`ink_compiler_copy_stage`): the copy made
- * of it before, so that an object that the result has twice is copied once
- * (`*out_fresh` false), or else a new copy of its bytes (`*out_fresh` true),
- * which the caller completes with the copies of the objects that it points
- * to. The copy of `NULL` is `NULL`.
+ * stage, in `arena`, one of the arenas of `compiler` after
+ * `ink_compiler_copy_stage`: the copy made of it before, so that an object
+ * that the result has twice is copied once (`*out_fresh` false), or else a
+ * new copy of its bytes (`*out_fresh` true), which the caller completes with
+ * the copies of the objects that it points to. The copy of `NULL` is `NULL`.
  */
-nk_error_t
-ink_compiler_copy(ink_compiler_t* compiler, const void* object, size_t size, void** out_copy, bool* out_fresh);
+nk_error_t ink_compiler_copy(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  const void* object,
+  size_t size,
+  void** out_copy,
+  bool* out_fresh
+);
 
 /**
- * Copies the `size` bytes (1 or more) at `bytes` into a new object of the
- * arena of `compiler`.
+ * Copies the `size` bytes (1 or more) at `bytes` into a new object of `arena`,
+ * one of the arenas of `compiler`.
  */
-nk_error_t ink_compiler_dup(ink_compiler_t* compiler, const void* bytes, size_t size, void** out_copy);
+nk_error_t
+ink_compiler_dup(ink_compiler_t* compiler, nk_arena_t* arena, const void* bytes, size_t size, void** out_copy);
 
 /**
  * Keeps the code and the span of an error of the pattern in `compiler`, and
@@ -185,26 +197,35 @@ nk_error_t ink_compiler_error(ink_compiler_t* compiler, nk_error_t code, size_t 
 #define INK_COMPILER_EXCEPTIONS 150
 
 /**
- * Allocates `size` bytes from the arena of `compiler` (not initialized).
+ * Allocates `size` bytes from `arena`, one of the arenas of `compiler` (not
+ * initialized). The arenas of `compiler` have its limit in all.
  */
-nk_error_t ink_compiler_alloc(ink_compiler_t* compiler, size_t size, void** out_ptr);
+nk_error_t ink_compiler_alloc(ink_compiler_t* compiler, nk_arena_t* arena, size_t size, void** out_ptr);
 
 /**
- * Grows the items `*items` of an array of capacity `*cap` items of
+ * Grows the items `*items` in `arena` of an array of capacity `*cap` items of
  * `item_size` bytes to at least `min_cap` items (twice as many at least, as
  * an Array of Ruby grows), and updates `*cap`.
  */
-nk_error_t ink_compiler_grow(ink_compiler_t* compiler, void** items, size_t* cap, size_t min_cap, size_t item_size);
+nk_error_t ink_compiler_grow(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  void** items,
+  size_t* cap,
+  size_t min_cap,
+  size_t item_size
+);
 
 /**
  * Sorts the `len` items of `item_size` bytes at `items` by `compare`, stably:
  * the items that compare equal keep their order (`sort_by!` of the Ruby, whose
  * order of such items is not given). It merges runs of the items through a
- * room as large as them, which it takes from the arena of `compiler` and keeps
- * for the next sorts.
+ * room as large as them, which it takes from `arena` and releases after the
+ * sort.
  */
 nk_error_t ink_compiler_sort(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   void* items,
   size_t len,
   size_t item_size,
@@ -274,11 +295,11 @@ size_t ink_compiler_table_find(
 /**
  * Adds the last of the `len` entries (1 or more) of `entry_size` bytes at
  * `entries` to their hash table `slots`, which has the others. The table grows
- * to keep it at most half full (with the entries added again), in the arena of
- * `compiler`.
+ * to keep it at most half full (with the entries added again), in `arena`.
  */
 nk_error_t ink_compiler_table_add(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_compiler_slots_t* slots,
   const void* entries,
   size_t len,

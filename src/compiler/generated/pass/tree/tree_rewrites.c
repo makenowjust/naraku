@@ -18,6 +18,7 @@ void ink_tree_rewrites_init(
 
 nk_error_t ink_tree_rewrites_byte_peek(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_tree_rewrites_t* self,
   size_t look,
   ink_u8_array_t** out_result
@@ -37,7 +38,7 @@ nk_error_t ink_tree_rewrites_byte_peek(
   }
   ink_code_range_array_t* ranges;
   INK_ASSERT(look <= SIZE_MAX - 1);
-  err = ink_tree_rewrites_one_char_set(compiler, self, look + 1, &ranges);
+  err = ink_tree_rewrites_one_char_set(compiler, arena, self, look + 1, &ranges);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -59,7 +60,7 @@ nk_error_t ink_tree_rewrites_byte_peek(
     return NK_SUCCESS;
   }
   ink_u8_array_t* table;
-  err = ink_u8_array_new_filled(compiler, INK_TREE_REWRITES_INK_PEEK_SIZE, positive ? 0 : 1, &table);
+  err = ink_u8_array_new_filled(compiler, arena, INK_TREE_REWRITES_INK_PEEK_SIZE, positive ? 0 : 1, &table);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -73,7 +74,7 @@ nk_error_t ink_tree_rewrites_byte_peek(
     }
   }
   ink_u8_array_t* copy;
-  err = ink_u8_array_dup(compiler, table, &copy);
+  err = ink_u8_array_dup(compiler, arena, table, &copy);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -87,6 +88,7 @@ bool ink_tree_rewrites_ascii_compatible(ink_tree_rewrites_t* self) {
 
 nk_error_t ink_tree_rewrites_one_char_set(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_tree_rewrites_t* self,
   size_t index,
   ink_code_range_array_t** out_result
@@ -115,11 +117,16 @@ nk_error_t ink_tree_rewrites_one_char_set(
       nk_char_t char_ = nk_scheme_next(self->enc->scheme, node.buf->items, node.buf->len);
       if (char_.status == NK_CHAR_VALID && char_.len == node.buf->len) {
         ink_code_range_array_t* array;
-        err = ink_code_range_array_new(compiler, &array);
+        err = ink_code_range_array_new(compiler, arena, &array);
         if (err != NK_SUCCESS) {
           return err;
         }
-        err = ink_code_range_array_push(compiler, array, (ink_code_range_t){.first = char_.code, .last = char_.code});
+        err = ink_code_range_array_push(
+          compiler,
+          arena,
+          array,
+          (ink_code_range_t){.first = char_.code, .last = char_.code}
+        );
         if (err != NK_SUCCESS) {
           return err;
         }
@@ -133,12 +140,13 @@ nk_error_t ink_tree_rewrites_one_char_set(
     {
       if (node.allows_newline) {
         ink_code_range_array_t* array_2;
-        err = ink_code_range_array_new(compiler, &array_2);
+        err = ink_code_range_array_new(compiler, arena, &array_2);
         if (err != NK_SUCCESS) {
           return err;
         }
         err = ink_code_range_array_push(
           compiler,
+          arena,
           array_2,
           (ink_code_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE}
         );
@@ -148,12 +156,13 @@ nk_error_t ink_tree_rewrites_one_char_set(
         *out_result = array_2;
       } else {
         ink_code_range_array_t* array_3;
-        err = ink_code_range_array_new(compiler, &array_3);
+        err = ink_code_range_array_new(compiler, arena, &array_3);
         if (err != NK_SUCCESS) {
           return err;
         }
         err = ink_code_range_array_push(
           compiler,
+          arena,
           array_3,
           (ink_code_range_t){.first = 0, .last = INK_TREE_REWRITES_NEWLINE - 1}
         );
@@ -162,6 +171,7 @@ nk_error_t ink_tree_rewrites_one_char_set(
         }
         err = ink_code_range_array_push(
           compiler,
+          arena,
           array_3,
           (ink_code_range_t){.first = INK_TREE_REWRITES_NEWLINE + 1, .last = INK_CODE_RANGES_MAX_CODE}
         );
@@ -175,7 +185,7 @@ nk_error_t ink_tree_rewrites_one_char_set(
     case NK_NODE_TYPE_CHAR_TYPE:
     {
       ink_code_range_array_t* of_node;
-      err = ink_char_sets_of_node(compiler, self->char_sets, self->tree, i, &of_node);
+      err = ink_char_sets_of_node(compiler, arena, self->char_sets, self->tree, i, &of_node);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -188,7 +198,7 @@ nk_error_t ink_tree_rewrites_one_char_set(
       bool either = node.class_sets || node.ignore_case;
       if (!either) {
         ink_u32_array_array_t* strings;
-        err = ink_char_sets_strings(compiler, self->char_sets, self->tree, i, &strings);
+        err = ink_char_sets_strings(compiler, arena, self->char_sets, self->tree, i, &strings);
         if (err != NK_SUCCESS) {
           return err;
         }
@@ -199,7 +209,7 @@ nk_error_t ink_tree_rewrites_one_char_set(
         return NK_SUCCESS;
       }
       ink_code_range_array_t* of_node_2;
-      err = ink_char_sets_of_node(compiler, self->char_sets, self->tree, i, &of_node_2);
+      err = ink_char_sets_of_node(compiler, arena, self->char_sets, self->tree, i, &of_node_2);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -214,6 +224,7 @@ nk_error_t ink_tree_rewrites_one_char_set(
 
 nk_error_t ink_tree_rewrites_reduce_nested(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_tree_rewrites_t* self,
   size_t index,
   ink_tree_rewrites_repetition_t* out_result
@@ -258,7 +269,7 @@ nk_error_t ink_tree_rewrites_reduce_nested(
     bool either = ink_nullable_nullable(self->nullable, x) || ink_tree_sets_groups(self->tree, x);
     if (!either) {
       bool keep_reachable;
-      err = ink_tree_keep_reachable(compiler, self->tree, x, &keep_reachable);
+      err = ink_tree_keep_reachable(compiler, arena, self->tree, x, &keep_reachable);
       if (err != NK_SUCCESS) {
         return err;
       }

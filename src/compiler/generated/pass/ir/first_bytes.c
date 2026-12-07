@@ -3,9 +3,10 @@
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/compiler.h>
 
-static nk_error_t ink_first_bytes_solve(ink_compiler_t* compiler, ink_first_bytes_t* self);
+static nk_error_t ink_first_bytes_solve(ink_compiler_t* compiler, nk_arena_t* arena, ink_first_bytes_t* self);
 static nk_error_t ink_first_bytes_transfer(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_first_bytes_t* self,
   size_t block,
   ink_first_bytes_byte_set_t* out_result
@@ -14,6 +15,7 @@ static ink_first_bytes_byte_set_t ink_first_bytes_after_term(ink_first_bytes_t* 
 static ink_first_bytes_byte_set_t ink_first_bytes_entries_of(ink_first_bytes_t* self, ink_usize_array_t* blocks);
 static nk_error_t ink_first_bytes_before_op(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_first_bytes_t* self,
   ink_ir_op_t op,
   ink_first_bytes_byte_set_t value,
@@ -24,6 +26,7 @@ ink_first_bytes_end_look(ink_first_bytes_t* self, size_t look, ink_first_bytes_b
 static ink_first_bytes_byte_set_t ink_first_bytes_table_bits(ink_u8_array_t* table);
 static nk_error_t ink_first_bytes_fold_first_bytes(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_first_bytes_t* self,
   size_t fold_str,
   size_t fold,
@@ -37,37 +40,43 @@ ink_first_bytes_lead_bytes(uint32_t first, uint32_t last, uint32_t lo, uint32_t 
 static ink_first_bytes_byte_set_t ink_first_bytes_ascii_first_bytes(ink_code_range_array_t* ranges);
 static ink_first_bytes_byte_set_t ink_first_bytes_byte_range(uint32_t first, uint32_t last);
 
-nk_error_t
-ink_first_bytes_init(ink_compiler_t* compiler, ink_first_bytes_t* self, ink_ir_t* ir, const nk_encoding_t* enc) {
+nk_error_t ink_first_bytes_init(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_first_bytes_t* self,
+  ink_ir_t* ir,
+  const nk_encoding_t* enc
+) {
   nk_error_t err;
   self->ir = ir;
   self->enc = enc;
-  err = ink_usize_to_first_bytes_byte_set_map_new(compiler, &self->sets);
+  err = ink_usize_to_first_bytes_byte_set_map_new(compiler, arena, &self->sets);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_first_bytes_folded_str_to_first_bytes_byte_set_map_new(compiler, &self->fold_strs);
+  err = ink_first_bytes_folded_str_to_first_bytes_byte_set_map_new(compiler, arena, &self->fold_strs);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_usize_to_first_bytes_byte_set_map_new(compiler, &self->peeks);
+  err = ink_usize_to_first_bytes_byte_set_map_new(compiler, arena, &self->peeks);
   if (err != NK_SUCCESS) {
     return err;
   }
   void* allocated = NULL;
-  err = ink_compiler_alloc(compiler, sizeof(ink_case_folds_t), &allocated);
+  err = ink_compiler_alloc(compiler, arena, sizeof(ink_case_folds_t), &allocated);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_case_folds_t* case_folds = (ink_case_folds_t*)allocated;
   *case_folds = (ink_case_folds_t){0};
-  err = ink_case_folds_init(compiler, case_folds, enc);
+  err = ink_case_folds_init(compiler, arena, case_folds, enc);
   if (err != NK_SUCCESS) {
     return err;
   }
   self->case_folds = case_folds;
   err = ink_first_bytes_byte_set_array_new_filled(
     compiler,
+    arena,
     ir->blocks->len,
     (ink_first_bytes_byte_set_t){{0}},
     &self->entries
@@ -78,6 +87,7 @@ ink_first_bytes_init(ink_compiler_t* compiler, ink_first_bytes_t* self, ink_ir_t
   // The set after the end of each positive lookaround.
   err = ink_first_bytes_byte_set_array_new_filled(
     compiler,
+    arena,
     ir->num_looks,
     (ink_first_bytes_byte_set_t){{0}},
     &self->after_looks
@@ -86,7 +96,7 @@ ink_first_bytes_init(ink_compiler_t* compiler, ink_first_bytes_t* self, ink_ir_t
     return err;
   }
   self->changed = false;
-  return ink_first_bytes_solve(compiler, self);
+  return ink_first_bytes_solve(compiler, arena, self);
 }
 
 ink_first_bytes_byte_set_t ink_first_bytes_at(ink_first_bytes_t* self, size_t block) {
@@ -95,6 +105,7 @@ ink_first_bytes_byte_set_t ink_first_bytes_at(ink_first_bytes_t* self, size_t bl
 
 nk_error_t ink_first_bytes_after_ops(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_first_bytes_t* self,
   size_t block,
   ink_first_bytes_byte_set_array_t** out_result
@@ -102,7 +113,8 @@ nk_error_t ink_first_bytes_after_ops(
   nk_error_t err;
   ink_ir_op_array_t* ops = self->ir->blocks->items[block].ops;
   ink_first_bytes_byte_set_array_t* values;
-  err = ink_first_bytes_byte_set_array_new_filled(compiler, ops->len, (ink_first_bytes_byte_set_t){{0}}, &values);
+  err =
+    ink_first_bytes_byte_set_array_new_filled(compiler, arena, ops->len, (ink_first_bytes_byte_set_t){{0}}, &values);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -112,7 +124,7 @@ nk_error_t ink_first_bytes_after_ops(
     INK_ASSERT(ops->len - 1 >= k);
     size_t i = ops->len - 1 - k;
     values->items[i] = value;
-    err = ink_first_bytes_before_op(compiler, self, ops->items[i], value, &value);
+    err = ink_first_bytes_before_op(compiler, arena, self, ops->items[i], value, &value);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -123,6 +135,7 @@ nk_error_t ink_first_bytes_after_ops(
 
 nk_error_t ink_first_bytes_peek_bits(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_first_bytes_t* self,
   size_t str,
   ink_first_bytes_byte_set_t* out_result
@@ -133,7 +146,7 @@ nk_error_t ink_first_bytes_peek_bits(
     *out_result = self->peeks->entries[index].value;
   } else {
     *out_result = ink_first_bytes_table_bits(self->ir->strs->items[str]);
-    err = ink_usize_to_first_bytes_byte_set_map_put(compiler, self->peeks, str, *out_result);
+    err = ink_usize_to_first_bytes_byte_set_map_put(compiler, arena, self->peeks, str, *out_result);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -160,7 +173,7 @@ bool ink_first_bytes_backward(ink_ir_t* ir, size_t block) {
  * The blocks in turn from the last (most go to the blocks after them),
  * until no set grows.
  */
-static nk_error_t ink_first_bytes_solve(ink_compiler_t* compiler, ink_first_bytes_t* self) {
+static nk_error_t ink_first_bytes_solve(ink_compiler_t* compiler, nk_arena_t* arena, ink_first_bytes_t* self) {
   nk_error_t err;
   for (;;) {
     self->changed = false;
@@ -170,7 +183,7 @@ static nk_error_t ink_first_bytes_solve(ink_compiler_t* compiler, ink_first_byte
       INK_ASSERT(n - 1 >= k);
       size_t i = n - 1 - k;
       ink_first_bytes_byte_set_t value;
-      err = ink_first_bytes_transfer(compiler, self, i, &value);
+      err = ink_first_bytes_transfer(compiler, arena, self, i, &value);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -189,6 +202,7 @@ static nk_error_t ink_first_bytes_solve(ink_compiler_t* compiler, ink_first_byte
 
 static nk_error_t ink_first_bytes_transfer(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_first_bytes_t* self,
   size_t block,
   ink_first_bytes_byte_set_t* out_result
@@ -199,7 +213,7 @@ static nk_error_t ink_first_bytes_transfer(
   for (size_t k = 0, count = ops->len; k < count; k++) {
     INK_ASSERT(ops->len >= 1);
     INK_ASSERT(ops->len - 1 >= k);
-    err = ink_first_bytes_before_op(compiler, self, ops->items[ops->len - 1 - k], value, &value);
+    err = ink_first_bytes_before_op(compiler, arena, self, ops->items[ops->len - 1 - k], value, &value);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -261,6 +275,7 @@ static ink_first_bytes_byte_set_t ink_first_bytes_entries_of(ink_first_bytes_t* 
 
 static nk_error_t ink_first_bytes_before_op(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_first_bytes_t* self,
   ink_ir_op_t op,
   ink_first_bytes_byte_set_t value,
@@ -278,7 +293,7 @@ static nk_error_t ink_first_bytes_before_op(
         *out_result = self->sets->entries[index].value;
       } else {
         *out_result = ink_first_bytes_first_bytes(self, self->ir->sets->items[op.as.char_set.set]);
-        err = ink_usize_to_first_bytes_byte_set_map_put(compiler, self->sets, op.as.char_set.set, *out_result);
+        err = ink_usize_to_first_bytes_byte_set_map_put(compiler, arena, self->sets, op.as.char_set.set, *out_result);
         if (err != NK_SUCCESS) {
           return err;
         }
@@ -293,12 +308,24 @@ static nk_error_t ink_first_bytes_before_op(
       if (index_2 < self->fold_strs->len) {
         *out_result = self->fold_strs->entries[index_2].value;
       } else {
-        err =
-          ink_first_bytes_fold_first_bytes(compiler, self, op.as.str_fold.fold_str, op.as.str_fold.fold, out_result);
+        err = ink_first_bytes_fold_first_bytes(
+          compiler,
+          arena,
+          self,
+          op.as.str_fold.fold_str,
+          op.as.str_fold.fold,
+          out_result
+        );
         if (err != NK_SUCCESS) {
           return err;
         }
-        err = ink_first_bytes_folded_str_to_first_bytes_byte_set_map_put(compiler, self->fold_strs, key, *out_result);
+        err = ink_first_bytes_folded_str_to_first_bytes_byte_set_map_put(
+          compiler,
+          arena,
+          self->fold_strs,
+          key,
+          *out_result
+        );
         if (err != NK_SUCCESS) {
           return err;
         }
@@ -346,7 +373,7 @@ static nk_error_t ink_first_bytes_before_op(
     case INK_IR_OP_PEEK:
     {
       ink_first_bytes_byte_set_t peek_bits;
-      err = ink_first_bytes_peek_bits(compiler, self, op.as.peek.table, &peek_bits);
+      err = ink_first_bytes_peek_bits(compiler, arena, self, op.as.peek.table, &peek_bits);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -401,6 +428,7 @@ static ink_first_bytes_byte_set_t ink_first_bytes_table_bits(ink_u8_array_t* tab
  */
 static nk_error_t ink_first_bytes_fold_first_bytes(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_first_bytes_t* self,
   size_t fold_str,
   size_t fold,
@@ -412,7 +440,7 @@ static nk_error_t ink_first_bytes_fold_first_bytes(
   nk_charset_mode_t charset_mode = case_folding.charset_mode;
   nk_case_fold_t case_fold = case_folding.case_fold;
   ink_u32_array_t* chars;
-  err = ink_u32_array_new(compiler, &chars);
+  err = ink_u32_array_new(compiler, arena, &chars);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -420,41 +448,41 @@ static nk_error_t ink_first_bytes_fold_first_bytes(
     ink_u32_array_t* folding_to;
     ink_u32_array_t* part;
     INK_ASSERT(i <= SIZE_MAX - 1);
-    err = ink_u32_array_slice(compiler, codes, 0, i + 1, &part);
+    err = ink_u32_array_slice(compiler, arena, codes, 0, i + 1, &part);
     if (err != NK_SUCCESS) {
       return err;
     }
-    err = ink_case_folds_folding_to(compiler, self->case_folds, part, case_fold, charset_mode, &folding_to);
+    err = ink_case_folds_folding_to(compiler, arena, self->case_folds, part, case_fold, charset_mode, &folding_to);
     if (err != NK_SUCCESS) {
       return err;
     }
     for (size_t j = 0; j < folding_to->len; j++) {
       uint32_t item = folding_to->items[j];
-      err = ink_u32_array_push(compiler, chars, item);
+      err = ink_u32_array_push(compiler, arena, chars, item);
       if (err != NK_SUCCESS) {
         return err;
       }
     }
   }
   ink_code_range_array_t* ranges;
-  err = ink_code_range_array_new(compiler, &ranges);
+  err = ink_code_range_array_new(compiler, arena, &ranges);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_u32_array_t* unique;
-  err = ink_u32_array_uniq(compiler, chars, &unique);
+  err = ink_u32_array_uniq(compiler, arena, chars, &unique);
   if (err != NK_SUCCESS) {
     return err;
   }
   for (size_t j = 0; j < unique->len; j++) {
     uint32_t item = unique->items[j];
-    err = ink_code_range_array_push(compiler, ranges, (ink_code_range_t){.first = item, .last = item});
+    err = ink_code_range_array_push(compiler, arena, ranges, (ink_code_range_t){.first = item, .last = item});
     if (err != NK_SUCCESS) {
       return err;
     }
   }
   ink_code_range_array_t* normalize;
-  err = ink_code_ranges_normalize(compiler, ranges, &normalize);
+  err = ink_code_ranges_normalize(compiler, arena, ranges, &normalize);
   if (err != NK_SUCCESS) {
     return err;
   }

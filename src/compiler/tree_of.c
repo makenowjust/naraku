@@ -10,17 +10,18 @@
 #include <string.h>  // for memcpy
 
 // A stack of the pointers to the nodes or to the expressions of the parser, in
-// the arena of the compiler.
+// an arena of the compiler.
 typedef struct {
   const void** items;
   size_t len;
   size_t cap;
 } pointer_stack_t;
 
-static nk_error_t push_pointer(ink_compiler_t* compiler, pointer_stack_t* stack, const void* pointer) {
+static nk_error_t
+push_pointer(ink_compiler_t* compiler, nk_arena_t* arena, pointer_stack_t* stack, const void* pointer) {
   if (stack->len == stack->cap) {
     void* items = (void*)stack->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &stack->cap, stack->len + 1, sizeof(stack->items[0]));
+    nk_error_t err = ink_compiler_grow(compiler, arena, &items, &stack->cap, stack->len + 1, sizeof(stack->items[0]));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -31,14 +32,15 @@ static nk_error_t push_pointer(ink_compiler_t* compiler, pointer_stack_t* stack,
 }
 
 // The bytes of a buffer of the parser, as a String of the compiler.
-static nk_error_t bytes_of(ink_compiler_t* compiler, const nk_pbuf_t* pbuf, ink_u8_array_t** out_bytes) {
-  nk_error_t err = ink_u8_array_new(compiler, out_bytes);
+static nk_error_t
+bytes_of(ink_compiler_t* compiler, nk_arena_t* arena, const nk_pbuf_t* pbuf, ink_u8_array_t** out_bytes) {
+  nk_error_t err = ink_u8_array_new(compiler, arena, out_bytes);
   size_t len = pbuf->bytes == NULL ? 0 : (size_t)(pbuf->bytes_end - pbuf->bytes);
   if (err != NK_SUCCESS || len == 0) {
     return err;
   }
   void* items = NULL;
-  err = ink_compiler_grow(compiler, &items, &(*out_bytes)->cap, len, 1);
+  err = ink_compiler_grow(compiler, arena, &items, &(*out_bytes)->cap, len, 1);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -51,17 +53,18 @@ static nk_error_t bytes_of(ink_compiler_t* compiler, const nk_pbuf_t* pbuf, ink_
 // The groups that a back reference or a condition reads.
 static nk_error_t capture_nums_of(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const nk_parser_t* parser,
   const nk_node_t* node,
   size_t count,
   ink_u32_array_t** out_nums
 ) {
-  nk_error_t err = ink_u32_array_new(compiler, out_nums);
+  nk_error_t err = ink_u32_array_new(compiler, arena, out_nums);
   if (err != NK_SUCCESS || count == 0) {
     return err;
   }
   void* items = NULL;
-  err = ink_compiler_grow(compiler, &items, &(*out_nums)->cap, count, sizeof(uint32_t));
+  err = ink_compiler_grow(compiler, arena, &items, &(*out_nums)->cap, count, sizeof(uint32_t));
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -141,11 +144,17 @@ class_expr(nk_class_expr_type_t type, size_t span_offset, size_t span_length, in
 
 // The end of a range (`end` 1 for the first, 2 for the last): its code, or
 // the name of `\N{...}`, without a span.
-static nk_error_t
-range_end_of(ink_compiler_t* compiler, const nk_class_expr_t* range, int end, ink_tree_class_expr_t* out) {
+static nk_error_t range_end_of(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  const nk_class_expr_t* range,
+  int end,
+  ink_tree_class_expr_t* out
+) {
   const nk_char_name_ref_t* name = end == 1 ? range->data.range.begin_name : range->data.range.end_name;
   ink_u8_array_t* bytes;
-  nk_error_t err = name == NULL ? ink_u8_array_new(compiler, &bytes) : bytes_of(compiler, &name->name_buf, &bytes);
+  nk_error_t err =
+    name == NULL ? ink_u8_array_new(compiler, arena, &bytes) : bytes_of(compiler, arena, &name->name_buf, &bytes);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -161,7 +170,8 @@ range_end_of(ink_compiler_t* compiler, const nk_class_expr_t* range, int end, in
 }
 
 // An expression of a class, without its children.
-static nk_error_t class_expr_of(ink_compiler_t* compiler, const nk_class_expr_t* expr, ink_tree_class_expr_t* out) {
+static nk_error_t
+class_expr_of(ink_compiler_t* compiler, nk_arena_t* arena, const nk_class_expr_t* expr, ink_tree_class_expr_t* out) {
   const nk_pbuf_t* name = NULL;
   const nk_pbuf_t empty = {0};
   switch (expr->type) {
@@ -176,7 +186,7 @@ static nk_error_t class_expr_of(ink_compiler_t* compiler, const nk_class_expr_t*
       break;
   }
   ink_u8_array_t* bytes;
-  nk_error_t err = bytes_of(compiler, name, &bytes);
+  nk_error_t err = bytes_of(compiler, arena, name, &bytes);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -236,10 +246,11 @@ typedef struct {
   size_t cap;
 } expr_stack_t;
 
-static nk_error_t push_expr(ink_compiler_t* compiler, expr_stack_t* stack, const nk_class_expr_t* expr, int end) {
+static nk_error_t
+push_expr(ink_compiler_t* compiler, nk_arena_t* arena, expr_stack_t* stack, const nk_class_expr_t* expr, int end) {
   if (stack->len == stack->cap) {
     void* items = stack->items;
-    nk_error_t err = ink_compiler_grow(compiler, &items, &stack->cap, stack->len + 1, sizeof(expr_item_t));
+    nk_error_t err = ink_compiler_grow(compiler, arena, &items, &stack->cap, stack->len + 1, sizeof(expr_item_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -252,11 +263,16 @@ static nk_error_t push_expr(ink_compiler_t* compiler, expr_stack_t* stack, const
 // Whether the set of the expression at `start` of `exprs` (flattened) has the
 // empty string after the set operations (`Tree.empty_string_in?`), computed
 // from the last expression of the class back to it.
-static nk_error_t
-has_empty_string(ink_compiler_t* compiler, const ink_tree_class_expr_array_t* exprs, size_t start, bool* out) {
+static nk_error_t has_empty_string(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  const ink_tree_class_expr_array_t* exprs,
+  size_t start,
+  bool* out
+) {
   size_t len = exprs->len - start;
   void* allocated = NULL;
-  nk_error_t err = ink_compiler_alloc(compiler, len * sizeof(bool), &allocated);
+  nk_error_t err = ink_compiler_alloc(compiler, arena, len * sizeof(bool), &allocated);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -303,6 +319,7 @@ has_empty_string(ink_compiler_t* compiler, const ink_tree_class_expr_array_t* ex
 // string.
 static nk_error_t add_class_exprs(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const nk_class_expr_t* root,
   ink_tree_class_expr_array_t* exprs,
   size_t* out_index,
@@ -311,17 +328,17 @@ static nk_error_t add_class_exprs(
   size_t start = exprs->len;
   expr_stack_t stack = {0};
   ink_usize_array_t* counts;
-  nk_error_t err = ink_usize_array_new(compiler, &counts);
+  nk_error_t err = ink_usize_array_new(compiler, arena, &counts);
   if (err == NK_SUCCESS) {
-    err = push_expr(compiler, &stack, root, 0);
+    err = push_expr(compiler, arena, &stack, root, 0);
   }
   while (err == NK_SUCCESS && stack.len > 0) {
     expr_item_t item = stack.items[--stack.len];
     ink_tree_class_expr_t written;
-    err = item.end == 0 ? class_expr_of(compiler, item.expr, &written)
-                        : range_end_of(compiler, item.expr, item.end, &written);
+    err = item.end == 0 ? class_expr_of(compiler, arena, item.expr, &written)
+                        : range_end_of(compiler, arena, item.expr, item.end, &written);
     if (err == NK_SUCCESS) {
-      err = ink_tree_class_expr_array_push(compiler, exprs, written);
+      err = ink_tree_class_expr_array_push(compiler, arena, exprs, written);
     }
     if (err != NK_SUCCESS) {
       break;
@@ -331,9 +348,9 @@ static nk_error_t add_class_exprs(
       switch (item.expr->type) {
         case NK_CLASS_EXPR_RANGE:
           count = 2;
-          err = push_expr(compiler, &stack, item.expr, 2);
+          err = push_expr(compiler, arena, &stack, item.expr, 2);
           if (err == NK_SUCCESS) {
-            err = push_expr(compiler, &stack, item.expr, 1);
+            err = push_expr(compiler, arena, &stack, item.expr, 1);
           }
           break;
         case NK_CLASS_EXPR_STRING:
@@ -343,19 +360,19 @@ static nk_error_t add_class_exprs(
         case NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE:
           count = item.expr->data.nary.children_len;
           for (size_t k = count; err == NK_SUCCESS && k-- > 0;) {
-            err = push_expr(compiler, &stack, item.expr->data.nary.children[k], 0);
+            err = push_expr(compiler, arena, &stack, item.expr->data.nary.children[k], 0);
           }
           break;
         case NK_CLASS_EXPR_COMPLEMENT:
           count = 1;
-          err = push_expr(compiler, &stack, item.expr->data.complement.child, 0);
+          err = push_expr(compiler, arena, &stack, item.expr->data.complement.child, 0);
           break;
         default:
           break;
       }
     }
     if (err == NK_SUCCESS) {
-      err = ink_usize_array_push(compiler, counts, count);
+      err = ink_usize_array_push(compiler, arena, counts, count);
     }
   }
   if (err != NK_SUCCESS) {
@@ -363,14 +380,19 @@ static nk_error_t add_class_exprs(
   }
   close_subtrees(exprs, start, counts->items);
   *out_index = start;
-  return has_empty_string(compiler, exprs, start, out_has_empty_string);
+  return has_empty_string(compiler, arena, exprs, start, out_has_empty_string);
 }
 
 // Adds a character type, a property or a name of a character out of a class
 // to `exprs` as an item of its own, of the span of the node, and gives its
 // index.
-static nk_error_t
-add_item(ink_compiler_t* compiler, const nk_node_t* node, ink_tree_class_expr_array_t* exprs, size_t* out_index) {
+static nk_error_t add_item(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  const nk_node_t* node,
+  ink_tree_class_expr_array_t* exprs,
+  size_t* out_index
+) {
   const nk_pbuf_t empty = {0};
   const nk_pbuf_t* name = &empty;
   if (node->base.type == NK_NODE_TYPE_CHAR_PROP) {
@@ -379,7 +401,7 @@ add_item(ink_compiler_t* compiler, const nk_node_t* node, ink_tree_class_expr_ar
     name = &node->char_name.name.name_buf;
   }
   ink_u8_array_t* bytes;
-  nk_error_t err = bytes_of(compiler, name, &bytes);
+  nk_error_t err = bytes_of(compiler, arena, name, &bytes);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -405,13 +427,14 @@ add_item(ink_compiler_t* compiler, const nk_node_t* node, ink_tree_class_expr_ar
   }
   item.subtree_end = exprs->len + 1;
   *out_index = exprs->len;
-  return ink_tree_class_expr_array_push(compiler, exprs, item);
+  return ink_tree_class_expr_array_push(compiler, arena, exprs, item);
 }
 
 // A node of the tree without its end (`Tree.node_of`), with the defaults of
 // the fields that it does not have, its expressions added to `exprs`.
 static nk_error_t node_of(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   const nk_parser_t* parser,
   const nk_node_t* node,
   ink_tree_class_expr_array_t* exprs,
@@ -429,19 +452,28 @@ static nk_error_t node_of(
   };
   const nk_pbuf_t empty = {0};
   const nk_char_settings_t* settings = NULL;
-  nk_error_t err = bytes_of(compiler, node->base.type == NK_NODE_TYPE_LITERAL ? &node->literal.buf : &empty, &item.buf);
+  nk_error_t err =
+    bytes_of(compiler, arena, node->base.type == NK_NODE_TYPE_LITERAL ? &node->literal.buf : &empty, &item.buf);
   if (err != NK_SUCCESS) {
     return err;
   }
   switch (node->base.type) {
     case NK_NODE_TYPE_BACK_REF:
-      err = capture_nums_of(compiler, parser, node, node->back_ref.resolved_capture_num_count, &item.capture_nums);
+      err =
+        capture_nums_of(compiler, arena, parser, node, node->back_ref.resolved_capture_num_count, &item.capture_nums);
       break;
     case NK_NODE_TYPE_CONDITIONAL:
-      err = capture_nums_of(compiler, parser, node, node->conditional.resolved_capture_num_count, &item.capture_nums);
+      err = capture_nums_of(
+        compiler,
+        arena,
+        parser,
+        node,
+        node->conditional.resolved_capture_num_count,
+        &item.capture_nums
+      );
       break;
     default:
-      err = ink_u32_array_new(compiler, &item.capture_nums);
+      err = ink_u32_array_new(compiler, arena, &item.capture_nums);
       break;
   }
   if (err != NK_SUCCESS) {
@@ -455,23 +487,23 @@ static nk_error_t node_of(
       settings = &node->char_class.char_settings;
       item.class_sets = node->char_class.class_sets;
       item.string_escapes = node->char_class.string_escapes;
-      err = add_class_exprs(compiler, node->char_class.expr, exprs, &item.expr, &item.has_empty_string);
+      err = add_class_exprs(compiler, arena, node->char_class.expr, exprs, &item.expr, &item.has_empty_string);
       break;
     case NK_NODE_TYPE_CHAR_TYPE:
       settings = &node->char_type.char_settings;
       item.is_ascii_only = node->char_type.is_ascii_only;
-      err = add_item(compiler, node, exprs, &item.expr);
+      err = add_item(compiler, arena, node, exprs, &item.expr);
       break;
     case NK_NODE_TYPE_CHAR_PROP:
       settings = &node->char_prop.char_settings;
       item.class_sets = node->char_prop.class_sets;
       item.string_escapes = node->char_prop.string_escapes;
-      err = add_item(compiler, node, exprs, &item.expr);
+      err = add_item(compiler, arena, node, exprs, &item.expr);
       break;
     case NK_NODE_TYPE_CHAR_NAME:
       settings = &node->char_name.char_settings;
       item.string_escapes = node->char_name.string_escapes;
-      err = add_item(compiler, node, exprs, &item.expr);
+      err = add_item(compiler, arena, node, exprs, &item.expr);
       break;
     case NK_NODE_TYPE_DOT:
       item.allows_newline = node->dot.allows_newline;
@@ -519,47 +551,52 @@ static nk_error_t node_of(
   return NK_SUCCESS;
 }
 
-nk_error_t
-ink_tree_of(ink_compiler_t* compiler, const nk_parser_t* parser, const nk_node_t* root, ink_tree_t** out_tree) {
+nk_error_t ink_tree_of(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  const nk_parser_t* parser,
+  const nk_node_t* root,
+  ink_tree_t** out_tree
+) {
   // The nodes of the parser in pre-order, and the number of the children of
   // each.
   pointer_stack_t stack = {0};
   pointer_stack_t written = {0};
   ink_usize_array_t* counts;
-  nk_error_t err = ink_usize_array_new(compiler, &counts);
+  nk_error_t err = ink_usize_array_new(compiler, arena, &counts);
   if (err == NK_SUCCESS) {
-    err = push_pointer(compiler, &stack, root);
+    err = push_pointer(compiler, arena, &stack, root);
   }
   while (err == NK_SUCCESS && stack.len > 0) {
     const nk_node_t* node = (const nk_node_t*)stack.items[--stack.len];
-    err = push_pointer(compiler, &written, node);
+    err = push_pointer(compiler, arena, &written, node);
     const nk_node_t* pair[2];
     size_t len;
     const nk_node_t* const* children = children_of(node, pair, &len);
     size_t count = 0;
     for (size_t k = len; err == NK_SUCCESS && k-- > 0;) {
       if (children[k] != NULL) {
-        err = push_pointer(compiler, &stack, children[k]);
+        err = push_pointer(compiler, arena, &stack, children[k]);
         count++;
       }
     }
     if (err == NK_SUCCESS) {
-      err = ink_usize_array_push(compiler, counts, count);
+      err = ink_usize_array_push(compiler, arena, counts, count);
     }
   }
   ink_tree_node_array_t* nodes = NULL;
   ink_tree_class_expr_array_t* exprs = NULL;
   if (err == NK_SUCCESS) {
-    err = ink_tree_node_array_new(compiler, &nodes);
+    err = ink_tree_node_array_new(compiler, arena, &nodes);
   }
   if (err == NK_SUCCESS) {
-    err = ink_tree_class_expr_array_new(compiler, &exprs);
+    err = ink_tree_class_expr_array_new(compiler, arena, &exprs);
   }
   for (size_t i = 0; err == NK_SUCCESS && i < written.len; i++) {
     ink_tree_node_t node;
-    err = node_of(compiler, parser, (const nk_node_t*)written.items[i], exprs, &node);
+    err = node_of(compiler, arena, parser, (const nk_node_t*)written.items[i], exprs, &node);
     if (err == NK_SUCCESS) {
-      err = ink_tree_node_array_push(compiler, nodes, node);
+      err = ink_tree_node_array_push(compiler, arena, nodes, node);
     }
   }
   if (err != NK_SUCCESS) {
@@ -574,13 +611,13 @@ ink_tree_of(ink_compiler_t* compiler, const nk_parser_t* parser, const nk_node_t
     nodes->items[i].subtree_end = child;
   }
   void* allocated = NULL;
-  err = ink_compiler_alloc(compiler, sizeof(ink_tree_t), &allocated);
+  err = ink_compiler_alloc(compiler, arena, sizeof(ink_tree_t), &allocated);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_tree_t* tree = (ink_tree_t*)allocated;
   *tree = (ink_tree_t){0};
-  err = ink_tree_init(compiler, tree, nodes, exprs);
+  err = ink_tree_init(compiler, arena, tree, nodes, exprs);
   if (err != NK_SUCCESS) {
     return err;
   }

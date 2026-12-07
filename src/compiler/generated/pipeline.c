@@ -5,6 +5,7 @@
 
 nk_error_t ink_pipeline_compile(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_tree_t* tree,
   const nk_encoding_t* enc,
   nk_prop_cache_t* prop_cache,
@@ -15,31 +16,31 @@ nk_error_t ink_pipeline_compile(
   nk_error_t err;
   ink_ir_t* ir;
   ink_compiler_begin_stage(compiler);
-  err = ink_pipeline_build(compiler, tree, enc, prop_cache, num_captures, settings.optimize, &ir);
+  err = ink_pipeline_build(compiler, arena, tree, enc, prop_cache, num_captures, settings.optimize, &ir);
   if (err != NK_SUCCESS) {
     ink_compiler_fail_stage(compiler);
     return err;
   }
   ink_compiler_copy_stage(compiler);
-  err = ink_ir_copy(compiler, ir, &ir);
+  err = ink_ir_copy(compiler, arena, ir, &ir);
   ink_compiler_end_stage(compiler);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_pipeline_lowered_t lowered;
   ink_compiler_begin_stage(compiler);
-  err = ink_pipeline_lower(compiler, ir, enc, settings, &lowered);
+  err = ink_pipeline_lower(compiler, arena, ir, enc, settings, &lowered);
   if (err != NK_SUCCESS) {
     ink_compiler_fail_stage(compiler);
     return err;
   }
   ink_compiler_copy_stage(compiler);
-  err = ink_pipeline_lowered_copy(compiler, lowered, &lowered);
+  err = ink_pipeline_lowered_copy(compiler, arena, lowered, &lowered);
   ink_compiler_end_stage(compiler);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_pipeline_check_execution_settings(compiler, lowered, settings);
+  err = ink_pipeline_check_execution_settings(compiler, arena, lowered, settings);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -49,6 +50,7 @@ nk_error_t ink_pipeline_compile(
 
 nk_error_t ink_pipeline_build(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_tree_t* tree,
   const nk_encoding_t* enc,
   nk_prop_cache_t* prop_cache,
@@ -58,7 +60,7 @@ nk_error_t ink_pipeline_build(
 ) {
   nk_error_t err;
   void* allocated = NULL;
-  err = ink_compiler_alloc(compiler, sizeof(ink_names_t), &allocated);
+  err = ink_compiler_alloc(compiler, arena, sizeof(ink_names_t), &allocated);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -66,75 +68,75 @@ nk_error_t ink_pipeline_build(
   *names = (ink_names_t){0};
   ink_names_init(names, enc);
   void* allocated_2 = NULL;
-  err = ink_compiler_alloc(compiler, sizeof(ink_case_folds_t), &allocated_2);
+  err = ink_compiler_alloc(compiler, arena, sizeof(ink_case_folds_t), &allocated_2);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_case_folds_t* folds = (ink_case_folds_t*)allocated_2;
   *folds = (ink_case_folds_t){0};
-  err = ink_case_folds_init(compiler, folds, enc);
+  err = ink_case_folds_init(compiler, arena, folds, enc);
   if (err != NK_SUCCESS) {
     return err;
   }
   void* allocated_3 = NULL;
-  err = ink_compiler_alloc(compiler, sizeof(ink_char_sets_t), &allocated_3);
+  err = ink_compiler_alloc(compiler, arena, sizeof(ink_char_sets_t), &allocated_3);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_char_sets_t* char_sets = (ink_char_sets_t*)allocated_3;
   *char_sets = (ink_char_sets_t){0};
-  err = ink_char_sets_init(compiler, char_sets, enc, prop_cache, names, folds);
+  err = ink_char_sets_init(compiler, arena, char_sets, enc, prop_cache, names, folds);
   if (err != NK_SUCCESS) {
     return err;
   }
   void* allocated_4 = NULL;
-  err = ink_compiler_alloc(compiler, sizeof(ink_nullable_t), &allocated_4);
+  err = ink_compiler_alloc(compiler, arena, sizeof(ink_nullable_t), &allocated_4);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_nullable_t* nullable = (ink_nullable_t*)allocated_4;
   *nullable = (ink_nullable_t){0};
-  err = ink_nullable_init(compiler, nullable, tree);
+  err = ink_nullable_init(compiler, arena, nullable, tree);
   if (err != NK_SUCCESS) {
     return err;
   }
   size_t recursion;
   void* allocated_5 = NULL;
-  err = ink_compiler_alloc(compiler, sizeof(ink_recursion_at_same_position_t), &allocated_5);
+  err = ink_compiler_alloc(compiler, arena, sizeof(ink_recursion_at_same_position_t), &allocated_5);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_recursion_at_same_position_t* recursion_at_same_position = (ink_recursion_at_same_position_t*)allocated_5;
   *recursion_at_same_position = (ink_recursion_at_same_position_t){0};
-  err = ink_recursion_at_same_position_init(compiler, recursion_at_same_position, tree, nullable);
+  err = ink_recursion_at_same_position_init(compiler, arena, recursion_at_same_position, tree, nullable);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_recursion_at_same_position_find(compiler, recursion_at_same_position, &recursion);
+  err = ink_recursion_at_same_position_find(compiler, arena, recursion_at_same_position, &recursion);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_bool_array_t* inlined;
-  err = ink_bool_array_new_filled(compiler, tree->nodes->len, false, &inlined);
+  err = ink_bool_array_new_filled(compiler, arena, tree->nodes->len, false, &inlined);
   if (err != NK_SUCCESS) {
     return err;
   }
   if (optimize) {
     void* allocated_6 = NULL;
-    err = ink_compiler_alloc(compiler, sizeof(ink_inlined_calls_t), &allocated_6);
+    err = ink_compiler_alloc(compiler, arena, sizeof(ink_inlined_calls_t), &allocated_6);
     if (err != NK_SUCCESS) {
       return err;
     }
     ink_inlined_calls_t* inlined_calls = (ink_inlined_calls_t*)allocated_6;
     *inlined_calls = (ink_inlined_calls_t){0};
     ink_inlined_calls_init(inlined_calls, tree);
-    err = ink_inlined_calls_find(compiler, inlined_calls, &inlined);
+    err = ink_inlined_calls_find(compiler, arena, inlined_calls, &inlined);
     if (err != NK_SUCCESS) {
       return err;
     }
   }
   void* allocated_7 = NULL;
-  err = ink_compiler_alloc(compiler, sizeof(ink_tree_rewrites_t), &allocated_7);
+  err = ink_compiler_alloc(compiler, arena, sizeof(ink_tree_rewrites_t), &allocated_7);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -142,21 +144,35 @@ nk_error_t ink_pipeline_build(
   *rewrites = (ink_tree_rewrites_t){0};
   ink_tree_rewrites_init(rewrites, tree, enc, char_sets, nullable);
   void* allocated_8 = NULL;
-  err = ink_compiler_alloc(compiler, sizeof(ink_builder_t), &allocated_8);
+  err = ink_compiler_alloc(compiler, arena, sizeof(ink_builder_t), &allocated_8);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_builder_t* builder = (ink_builder_t*)allocated_8;
   *builder = (ink_builder_t){0};
-  err = ink_builder_init(compiler, builder, tree, enc, optimize, names, folds, char_sets, nullable, rewrites, inlined);
+  err = ink_builder_init(
+    compiler,
+    arena,
+    builder,
+    tree,
+    enc,
+    optimize,
+    names,
+    folds,
+    char_sets,
+    nullable,
+    rewrites,
+    inlined
+  );
   if (err != NK_SUCCESS) {
     return err;
   }
-  return ink_builder_build_pattern(compiler, builder, num_captures, recursion, out_result);
+  return ink_builder_build_pattern(compiler, arena, builder, num_captures, recursion, out_result);
 }
 
 nk_error_t ink_pipeline_lower(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_ir_t* ir,
   const nk_encoding_t* enc,
   ink_pipeline_settings_t settings,
@@ -164,18 +180,18 @@ nk_error_t ink_pipeline_lower(
 ) {
   nk_error_t err;
   void* allocated = NULL;
-  err = ink_compiler_alloc(compiler, sizeof(ink_memo_locations_t), &allocated);
+  err = ink_compiler_alloc(compiler, arena, sizeof(ink_memo_locations_t), &allocated);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_memo_locations_t* memo_locations = (ink_memo_locations_t*)allocated;
   *memo_locations = (ink_memo_locations_t){0};
-  err = ink_memo_locations_init(compiler, memo_locations, ir);
+  err = ink_memo_locations_init(compiler, arena, memo_locations, ir);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_usize_to_memo_locations_location_map_t* locations;
-  err = ink_memo_locations_locations(compiler, memo_locations, &locations);
+  err = ink_memo_locations_locations(compiler, arena, memo_locations, &locations);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -183,20 +199,20 @@ nk_error_t ink_pipeline_lower(
   ink_first_bytes_t* first_bytes = NULL;
   if (settings.optimize) {
     void* allocated_2 = NULL;
-    err = ink_compiler_alloc(compiler, sizeof(ink_first_bytes_t), &allocated_2);
+    err = ink_compiler_alloc(compiler, arena, sizeof(ink_first_bytes_t), &allocated_2);
     if (err != NK_SUCCESS) {
       return err;
     }
     ink_first_bytes_t* first_bytes_2 = (ink_first_bytes_t*)allocated_2;
     *first_bytes_2 = (ink_first_bytes_t){0};
-    err = ink_first_bytes_init(compiler, first_bytes_2, ir, enc);
+    err = ink_first_bytes_init(compiler, arena, first_bytes_2, ir, enc);
     if (err != NK_SUCCESS) {
       return err;
     }
     first_bytes = first_bytes_2;
   }
   void* allocated_3 = NULL;
-  err = ink_compiler_alloc(compiler, sizeof(ink_lowering_t), &allocated_3);
+  err = ink_compiler_alloc(compiler, arena, sizeof(ink_lowering_t), &allocated_3);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -204,6 +220,7 @@ nk_error_t ink_pipeline_lower(
   *lowering = (ink_lowering_t){0};
   err = ink_lowering_init(
     compiler,
+    arena,
     lowering,
     ir,
     memo_locations->places,
@@ -215,12 +232,12 @@ nk_error_t ink_pipeline_lower(
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_lowering_lower_program(compiler, lowering, enc);
+  err = ink_lowering_lower_program(compiler, arena, lowering, enc);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_lowering_memoization_t memo;
-  err = ink_lowering_memoization(compiler, lowering, &memo);
+  err = ink_lowering_memoization(compiler, arena, lowering, &memo);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -228,31 +245,31 @@ nk_error_t ink_pipeline_lower(
   if (first_bytes == NULL) {
     prefilter = ink_prefilter_none();
   } else {
-    err = ink_prefilter_of(compiler, ir, enc, first_bytes, &prefilter);
+    err = ink_prefilter_of(compiler, arena, ir, enc, first_bytes, &prefilter);
     if (err != NK_SUCCESS) {
       return err;
     }
   }
   void* allocated_4 = NULL;
-  err = ink_compiler_alloc(compiler, sizeof(ink_automaton_t), &allocated_4);
+  err = ink_compiler_alloc(compiler, arena, sizeof(ink_automaton_t), &allocated_4);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_automaton_t* automaton = (ink_automaton_t*)allocated_4;
   *automaton = (ink_automaton_t){0};
-  err = ink_automaton_init(compiler, automaton, ir, enc, settings.max_nfa_size / INK_NFA_STATE_SIZE);
+  err = ink_automaton_init(compiler, arena, automaton, ir, enc, settings.max_nfa_size / INK_NFA_STATE_SIZE);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_automaton_nfa_optional_t nfa;
-  err = ink_automaton_to_a(compiler, automaton, &nfa);
+  err = ink_automaton_to_a(compiler, arena, automaton, &nfa);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_automaton_absences_optional_t absences = (ink_automaton_absences_optional_t){.present = false};
   if (ir->num_shortest_matches > 0) {
     ink_automaton_absences_t absences_2;
-    err = ink_automaton_absences(compiler, automaton, &absences_2);
+    err = ink_automaton_absences(compiler, arena, automaton, &absences_2);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -282,9 +299,11 @@ nk_error_t ink_pipeline_lower(
 
 nk_error_t ink_pipeline_check_execution_settings(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_pipeline_lowered_t lowered,
   ink_pipeline_settings_t settings
 ) {
+  (void)arena;
   if (settings.no_backtrack && !lowered.nfa.present) {
     nk_error_t code;
     if (lowered.nfa_too_large) {

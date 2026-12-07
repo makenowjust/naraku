@@ -26,11 +26,17 @@
 /**
  * Makes the tree of the compiler (`Tree.of` of lib/naraku/compiler/tree.rb)
  * of the tree `root` of `parser`, parsed and postprocessed: its nodes in
- * pre-order, with the expressions of their classes, in the arena of
- * `compiler`. The tree of the parser is read with a stack, not a recursion.
+ * pre-order, with the expressions of their classes, in `arena`, one of the
+ * arenas of `compiler`. The tree of the parser is read with a stack, not a
+ * recursion.
  */
-nk_error_t
-ink_tree_of(ink_compiler_t* compiler, const nk_parser_t* parser, const nk_node_t* root, ink_tree_t** out_tree);
+nk_error_t ink_tree_of(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  const nk_parser_t* parser,
+  const nk_node_t* root,
+  ink_tree_t** out_tree
+);
 
 // ==========================================================================
 //
@@ -69,14 +75,14 @@ typedef struct {
 /**
  * The description of the program of the tree `root` of `parser`, parsed and
  * postprocessed, for `enc` (`Pipeline.compile` of
- * lib/naraku/compiler/pipeline.rb on the tree of `ink_tree_of`), in the arena
- * of `compiler`, without the checks of the execution settings written at the
- * head of the pattern (for the tests): its `match_limits` and
+ * lib/naraku/compiler/pipeline.rb on the tree of `ink_tree_of`), in the first
+ * of the arenas of `compiler`, without the checks of the execution settings
+ * written at the head of the pattern (for the tests): its `match_limits` and
  * `match_options` NULL, and `no_backtrack` false.
  *
- * The stages of the flow run in arenas of their own: the objects of the arena
+ * The stages of the flow run in arenas of their own: the objects of the arenas
  * of `compiler` before the call are freed with the tree, and the description
- * is in the arena of `compiler` after it (see
+ * is in the first of the arenas of `compiler` after it (see
  * naraku/internal/compiler_runtime.h).
  */
 nk_error_t ink_lower(

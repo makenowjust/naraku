@@ -9,6 +9,7 @@ void ink_names_init(ink_names_t* self, const nk_encoding_t* enc) {
 
 nk_error_t ink_names_prop(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_names_t* self,
   ink_u8_array_t* name,
   size_t name_offset,
@@ -19,6 +20,7 @@ nk_error_t ink_names_prop(
   ink_names_prop_name_t* out_result
 ) {
   nk_error_t err;
+  (void)arena;
   nk_pbuf_t name_buf =
     (nk_pbuf_t){.type = NK_PBUF_VIEW, .cap = 0, .bytes = name->items, .bytes_end = ink_u8_array_at(name, name->len)};
   nk_prop_name_t found = (nk_prop_name_t){0};
@@ -36,6 +38,7 @@ nk_error_t ink_names_prop(
 
 nk_error_t ink_names_char_name(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_names_t* self,
   ink_u8_array_t* name,
   size_t name_offset,
@@ -55,12 +58,12 @@ nk_error_t ink_names_char_name(
   }
   // The number of the codes, and then the codes.
   ink_u32_array_t* string;
-  err = ink_u32_array_from(compiler, found.string, 5, &string);
+  err = ink_u32_array_from(compiler, arena, found.string, 5, &string);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_u32_array_t* part;
-  err = ink_u32_array_slice(compiler, string, 1, string->items[0], &part);
+  err = ink_u32_array_slice(compiler, arena, string, 1, string->items[0], &part);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -70,6 +73,7 @@ nk_error_t ink_names_char_name(
 
 nk_error_t ink_names_range_end(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_names_t* self,
   ink_u8_array_t* name,
   size_t name_offset,
@@ -80,7 +84,7 @@ nk_error_t ink_names_range_end(
 ) {
   nk_error_t err;
   ink_names_char_name_t char_name;
-  err = ink_names_char_name(compiler, self, name, name_offset, name_length, mode, string_escapes, &char_name);
+  err = ink_names_char_name(compiler, arena, self, name, name_offset, name_length, mode, string_escapes, &char_name);
   if (err != NK_SUCCESS) {
     return err;
   }

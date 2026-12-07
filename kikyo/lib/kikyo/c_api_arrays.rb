@@ -81,15 +81,15 @@ module Kikyo
       elem = Types.c_value(type.elem)
       out.line
       out.doc(['Makes an empty array with room for `cap` items (none for 0), into which a function of the C API writes.'])
-      params = [text('ink_compiler_t* compiler'), text('size_t cap'), text("#{type.c}** out_array")]
+      params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text('size_t cap'), text("#{type.c}** out_array")]
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :new_capacity), params), ' {')
       out.indented do
-        out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, out_array);")
+        out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, arena, out_array);")
         return_on_error(out)
         out.line('if (cap > 0) {')
         out.indented do
           out.line('void* items = NULL;')
-          call_line(out, 'err = ', 'ink_compiler_grow', ['compiler', '&items', '&(*out_array)->cap', 'cap', "sizeof(#{elem})"])
+          call_line(out, 'err = ', 'ink_compiler_grow', ['compiler', 'arena', '&items', '&(*out_array)->cap', 'cap', "sizeof(#{elem})"])
           return_on_error(out)
           out.line("(*out_array)->items = (#{elem}*)items;")
         end
@@ -104,15 +104,15 @@ module Kikyo
       elem = Types.c_value(type.elem)
       out.line
       out.doc(['Makes a new array of the `len` items at `items` (copies of them).'])
-      params = [text('ink_compiler_t* compiler'), text("const #{elem}* items"), text('size_t len'), text("#{type.c}** out_array")]
+      params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text("const #{elem}* items"), text('size_t len'), text("#{type.c}** out_array")]
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :from), params), ' {')
       out.indented do
-        out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, out_array);")
+        out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, arena, out_array);")
         return_on_error(out)
         out.line('if (len > 0) {')
         out.indented do
           out.line('void* copied = NULL;')
-          call_line(out, 'err = ', 'ink_compiler_grow', ['compiler', '&copied', '&(*out_array)->cap', 'len', "sizeof(#{elem})"])
+          call_line(out, 'err = ', 'ink_compiler_grow', ['compiler', 'arena', '&copied', '&(*out_array)->cap', 'len', "sizeof(#{elem})"])
           return_on_error(out)
           out.line("(*out_array)->items = (#{elem}*)copied;")
           call_line(out, '', 'memcpy', ['copied', 'items', "len * sizeof(#{elem})"])
@@ -129,14 +129,14 @@ module Kikyo
       elem = Types.c_value(type.elem)
       out.line
       out.doc(['Makes a new array of the ranges of `ranges`, from `intervals[2 * i]` to `intervals[2 * i + 1]`.'])
-      params = [text('ink_compiler_t* compiler'), text('nk_ranges_t ranges'), text("#{type.c}** out_array")]
+      params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text('nk_ranges_t ranges'), text("#{type.c}** out_array")]
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :of_ranges), params), ' {')
       out.indented do
-        out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, out_array);")
+        out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, arena, out_array);")
         out.line('for (size_t i = 0; err == NK_SUCCESS && i < ranges.len; i++) {')
         out.indented do
           out.line("#{elem} range = {.first = ranges.intervals[i * 2], .last = ranges.intervals[(i * 2) + 1]};")
-          call_line(out, 'err = ', array_fn(type, :push), ['compiler', '*out_array', 'range'])
+          call_line(out, 'err = ', array_fn(type, :push), ['compiler', 'arena', '*out_array', 'range'])
         end
         out.line('}')
         out.line('return err;')
@@ -149,16 +149,16 @@ module Kikyo
       codes = type.elem
       out.line
       out.doc(['Makes a new array of the strings of `strings`, each an array of its codes.'])
-      params = [text('ink_compiler_t* compiler'), text('nk_strings_t strings'), text("#{type.c}** out_array")]
+      params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text('nk_strings_t strings'), text("#{type.c}** out_array")]
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :of_strings), params), ' {')
       out.indented do
-        out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, out_array);")
+        out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, arena, out_array);")
         out.line('for (size_t i = 0; err == NK_SUCCESS && i < strings.size; i += 1 + strings.data[i]) {')
         out.indented do
           out.line("#{codes.c}* string = NULL;")
-          call_line(out, 'err = ', array_fn(codes, :from), ['compiler', '&strings.data[i + 1]', 'strings.data[i]', '&string'])
+          call_line(out, 'err = ', array_fn(codes, :from), ['compiler', 'arena', '&strings.data[i + 1]', 'strings.data[i]', '&string'])
           out.line('if (err == NK_SUCCESS) {')
-          out.indented { call_line(out, 'err = ', array_fn(type, :push), ['compiler', '*out_array', 'string']) }
+          out.indented { call_line(out, 'err = ', array_fn(type, :push), ['compiler', 'arena', '*out_array', 'string']) }
           out.line('}')
         end
         out.line('}')

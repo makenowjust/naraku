@@ -5,6 +5,7 @@
 
 static nk_error_t ink_char_sets_of_prop(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   uint32_t prop,
   bool ascii_only,
@@ -14,6 +15,7 @@ static nk_error_t ink_char_sets_of_prop(
 );
 static nk_error_t ink_char_sets_prop_ranges(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   uint32_t prop,
   nk_charset_mode_t mode,
@@ -23,6 +25,7 @@ static uint32_t ink_char_sets_char_type_prop(nk_char_type_t char_type);
 static uint32_t ink_char_sets_posix_class_prop(nk_posix_char_class_t posix_class);
 static nk_error_t ink_char_sets_range_end(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -30,10 +33,16 @@ static nk_error_t ink_char_sets_range_end(
   bool string_escapes,
   uint32_t* out_result
 );
-static nk_error_t
-ink_char_sets_outermost(ink_compiler_t* compiler, ink_tree_t* tree, size_t i, ink_char_sets_outermost_t* out_result);
+static nk_error_t ink_char_sets_outermost(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_tree_t* tree,
+  size_t i,
+  ink_char_sets_outermost_t* out_result
+);
 static nk_error_t ink_char_sets_widen(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_code_range_array_t* written,
   ink_code_range_array_t* not_ascii_items,
@@ -43,16 +52,22 @@ static nk_error_t ink_char_sets_widen(
 );
 static nk_error_t ink_char_sets_sequences(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_code_range_array_t* written,
   nk_case_fold_t case_fold,
   nk_charset_mode_t mode,
   ink_u32_array_array_t** out_result
 );
-static nk_error_t
-ink_char_sets_by_length(ink_compiler_t* compiler, ink_u32_array_array_t* sequences, ink_u32_array_array_t** out_result);
+static nk_error_t ink_char_sets_by_length(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_u32_array_array_t* sequences,
+  ink_u32_array_array_t** out_result
+);
 static nk_error_t ink_char_sets_written_strings(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t i,
@@ -60,6 +75,7 @@ static nk_error_t ink_char_sets_written_strings(
 );
 static nk_error_t ink_char_sets_strings_of(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -68,6 +84,7 @@ static nk_error_t ink_char_sets_strings_of(
 );
 static nk_error_t ink_char_sets_union_of_strings(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_tree_t* tree,
   size_t i,
   size_t e,
@@ -76,6 +93,7 @@ static nk_error_t ink_char_sets_union_of_strings(
 );
 static nk_error_t ink_char_sets_intersection_of_strings(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_tree_t* tree,
   size_t i,
   size_t e,
@@ -84,6 +102,7 @@ static nk_error_t ink_char_sets_intersection_of_strings(
 );
 static nk_error_t ink_char_sets_string_codes(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -92,6 +111,7 @@ static nk_error_t ink_char_sets_string_codes(
 );
 static nk_error_t ink_char_sets_check_complements_in(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -99,6 +119,7 @@ static nk_error_t ink_char_sets_check_complements_in(
 );
 static nk_error_t ink_char_sets_of_expr(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -110,6 +131,7 @@ static nk_error_t ink_char_sets_of_expr(
 );
 static nk_error_t ink_char_sets_combine(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_tree_t* tree,
   size_t i,
   size_t e,
@@ -118,6 +140,7 @@ static nk_error_t ink_char_sets_combine(
 );
 static nk_error_t ink_char_sets_of_item(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -130,6 +153,7 @@ static nk_error_t ink_char_sets_of_item(
 
 nk_error_t ink_char_sets_init(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   const nk_encoding_t* enc,
   nk_prop_cache_t* prop_cache,
@@ -141,7 +165,7 @@ nk_error_t ink_char_sets_init(
   self->prop_cache = prop_cache;
   self->names = names;
   self->folds = folds;
-  err = ink_char_sets_prop_key_to_code_range_array_map_new(compiler, &self->props);
+  err = ink_char_sets_prop_key_to_code_range_array_map_new(compiler, arena, &self->props);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -150,6 +174,7 @@ nk_error_t ink_char_sets_init(
 
 nk_error_t ink_char_sets_prop(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   uint32_t prop,
   nk_charset_mode_t mode,
@@ -161,11 +186,11 @@ nk_error_t ink_char_sets_prop(
   if (index < self->props->len) {
     *out_result = self->props->entries[index].value;
   } else {
-    err = ink_char_sets_prop_ranges(compiler, self, prop, mode, out_result);
+    err = ink_char_sets_prop_ranges(compiler, arena, self, prop, mode, out_result);
     if (err != NK_SUCCESS) {
       return err;
     }
-    err = ink_char_sets_prop_key_to_code_range_array_map_put(compiler, self->props, key, *out_result);
+    err = ink_char_sets_prop_key_to_code_range_array_map_put(compiler, arena, self->props, key, *out_result);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -175,6 +200,7 @@ nk_error_t ink_char_sets_prop(
 
 nk_error_t ink_char_sets_string_prop(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   uint32_t prop,
   nk_charset_mode_t mode,
@@ -186,7 +212,7 @@ nk_error_t ink_char_sets_string_prop(
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_u32_array_array_of_strings(compiler, strings, out_result);
+  err = ink_u32_array_array_of_strings(compiler, arena, strings, out_result);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -195,16 +221,18 @@ nk_error_t ink_char_sets_string_prop(
 
 nk_error_t ink_char_sets_word(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   nk_charset_mode_t mode,
   bool ascii_only,
   ink_code_range_array_t** out_result
 ) {
-  return ink_char_sets_of_prop(compiler, self, NK_CHAR_PROP_WORD, ascii_only, true, mode, out_result);
+  return ink_char_sets_of_prop(compiler, arena, self, NK_CHAR_PROP_WORD, ascii_only, true, mode, out_result);
 }
 
 nk_error_t ink_char_sets_named(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -219,11 +247,12 @@ nk_error_t ink_char_sets_named(
   } else {
     number = ink_char_sets_posix_class_prop(expr.posix_class);
   }
-  return ink_char_sets_of_prop(compiler, self, number, expr.is_ascii_only, positive, mode, out_result);
+  return ink_char_sets_of_prop(compiler, arena, self, number, expr.is_ascii_only, positive, mode, out_result);
 }
 
 nk_error_t ink_char_sets_range(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -234,14 +263,22 @@ nk_error_t ink_char_sets_range(
   nk_error_t err;
   uint32_t first;
   INK_ASSERT(e <= SIZE_MAX - 1);
-  err = ink_char_sets_range_end(compiler, self, tree, e + 1, mode, string_escapes, &first);
+  err = ink_char_sets_range_end(compiler, arena, self, tree, e + 1, mode, string_escapes, &first);
   if (err != NK_SUCCESS) {
     return err;
   }
   uint32_t last;
   INK_ASSERT(e <= SIZE_MAX - 1);
-  err =
-    ink_char_sets_range_end(compiler, self, tree, tree->exprs->items[e + 1].subtree_end, mode, string_escapes, &last);
+  err = ink_char_sets_range_end(
+    compiler,
+    arena,
+    self,
+    tree,
+    tree->exprs->items[e + 1].subtree_end,
+    mode,
+    string_escapes,
+    &last
+  );
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -249,11 +286,11 @@ nk_error_t ink_char_sets_range(
   if (first > last) {
     return ink_compiler_error(compiler, NK_ERR_CHAR_CLASS_RANGE_OUT_OF_ORDER, expr.span_offset, expr.span_length);
   }
-  err = ink_code_range_array_new(compiler, out_result);
+  err = ink_code_range_array_new(compiler, arena, out_result);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_code_range_array_push(compiler, *out_result, (ink_code_range_t){.first = first, .last = last});
+  err = ink_code_range_array_push(compiler, arena, *out_result, (ink_code_range_t){.first = first, .last = last});
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -262,6 +299,7 @@ nk_error_t ink_char_sets_range(
 
 nk_error_t ink_char_sets_of_node(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t i,
@@ -274,6 +312,7 @@ nk_error_t ink_char_sets_of_node(
     case NK_NODE_TYPE_CHAR_CLASS:
       return ink_char_sets_of_expr(
         compiler,
+        arena,
         self,
         tree,
         node.expr,
@@ -290,6 +329,7 @@ nk_error_t ink_char_sets_of_node(
 
 nk_error_t ink_char_sets_strings(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t i,
@@ -297,15 +337,16 @@ nk_error_t ink_char_sets_strings(
 ) {
   nk_error_t err;
   ink_u32_array_array_t* written_strings;
-  err = ink_char_sets_written_strings(compiler, self, tree, i, &written_strings);
+  err = ink_char_sets_written_strings(compiler, arena, self, tree, i, &written_strings);
   if (err != NK_SUCCESS) {
     return err;
   }
-  return ink_char_sets_by_length(compiler, written_strings, out_result);
+  return ink_char_sets_by_length(compiler, arena, written_strings, out_result);
 }
 
 nk_error_t ink_char_sets_check_names(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t i,
@@ -324,6 +365,7 @@ nk_error_t ink_char_sets_check_names(
         ink_names_prop_name_t prop;
         err = ink_names_prop(
           compiler,
+          arena,
           self->names,
           expr.name,
           expr.name_offset,
@@ -343,6 +385,7 @@ nk_error_t ink_char_sets_check_names(
         ink_names_char_name_t char_name;
         err = ink_names_char_name(
           compiler,
+          arena,
           self->names,
           expr.name,
           expr.name_offset,
@@ -359,7 +402,7 @@ nk_error_t ink_char_sets_check_names(
       case NK_CLASS_EXPR_RANGE:
       {
         ink_code_range_array_t* range;
-        err = ink_char_sets_range(compiler, self, tree, e, mode, string_escapes, &range);
+        err = ink_char_sets_range(compiler, arena, self, tree, e, mode, string_escapes, &range);
         if (err != NK_SUCCESS) {
           return err;
         }
@@ -380,17 +423,23 @@ nk_error_t ink_char_sets_check_names(
   return NK_SUCCESS;
 }
 
-nk_error_t
-ink_char_sets_check_complements(ink_compiler_t* compiler, ink_char_sets_t* self, ink_tree_t* tree, size_t i) {
+nk_error_t ink_char_sets_check_complements(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_char_sets_t* self,
+  ink_tree_t* tree,
+  size_t i
+) {
   ink_tree_node_t node = tree->nodes->items[i];
   if (!(node.type == NK_NODE_TYPE_CHAR_CLASS && node.string_escapes)) {
     return NK_SUCCESS;
   }
-  return ink_char_sets_check_complements_in(compiler, self, tree, node.expr, node.charset_mode);
+  return ink_char_sets_check_complements_in(compiler, arena, self, tree, node.expr, node.charset_mode);
 }
 
 nk_error_t ink_char_sets_ignore_case(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t i,
@@ -401,7 +450,7 @@ nk_error_t ink_char_sets_ignore_case(
   nk_charset_mode_t mode = node.charset_mode;
   nk_case_fold_t case_fold = node.case_fold;
   ink_char_sets_outermost_t outermost;
-  err = ink_char_sets_outermost(compiler, tree, i, &outermost);
+  err = ink_char_sets_outermost(compiler, arena, tree, i, &outermost);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -409,28 +458,28 @@ nk_error_t ink_char_sets_ignore_case(
   size_t e = outermost.expr;
   bool positive = outermost.positive;
   ink_code_range_array_t* written;
-  err = ink_char_sets_of_expr(compiler, self, tree, e, mode, node.string_escapes, true, positive, &written);
+  err = ink_char_sets_of_expr(compiler, arena, self, tree, e, mode, node.string_escapes, true, positive, &written);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_code_range_array_t* widened;
   ink_code_range_array_t* of_expr;
-  err = ink_char_sets_of_expr(compiler, self, tree, e, mode, node.string_escapes, false, positive, &of_expr);
+  err = ink_char_sets_of_expr(compiler, arena, self, tree, e, mode, node.string_escapes, false, positive, &of_expr);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_char_sets_widen(compiler, self, written, of_expr, case_fold, mode, &widened);
+  err = ink_char_sets_widen(compiler, arena, self, written, of_expr, case_fold, mode, &widened);
   if (err != NK_SUCCESS) {
     return err;
   }
   if (complement) {
     ink_code_range_array_t* complement_2;
-    err = ink_code_ranges_complement(compiler, widened, &complement_2);
+    err = ink_code_ranges_complement(compiler, arena, widened, &complement_2);
     if (err != NK_SUCCESS) {
       return err;
     }
     ink_u32_array_array_t* array;
-    err = ink_u32_array_array_new(compiler, &array);
+    err = ink_u32_array_array_new(compiler, arena, &array);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -438,38 +487,38 @@ nk_error_t ink_char_sets_ignore_case(
     return NK_SUCCESS;
   }
   ink_u32_array_array_t* folded_strings;
-  err = ink_u32_array_array_new(compiler, &folded_strings);
+  err = ink_u32_array_array_new(compiler, arena, &folded_strings);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_u32_array_array_t* written_strings;
-  err = ink_char_sets_written_strings(compiler, self, tree, i, &written_strings);
+  err = ink_char_sets_written_strings(compiler, arena, self, tree, i, &written_strings);
   if (err != NK_SUCCESS) {
     return err;
   }
   for (size_t j = 0; j < written_strings->len; j++) {
     ink_u32_array_t* codes = written_strings->items[j];
     ink_u32_array_t* folded;
-    err = ink_u32_array_new(compiler, &folded);
+    err = ink_u32_array_new(compiler, arena, &folded);
     if (err != NK_SUCCESS) {
       return err;
     }
     for (size_t k = 0; k < codes->len; k++) {
       uint32_t code = codes->items[k];
       ink_u32_array_t* fold;
-      err = ink_case_folds_fold(compiler, self->folds, code, case_fold, mode, &fold);
+      err = ink_case_folds_fold(compiler, arena, self->folds, code, case_fold, mode, &fold);
       if (err != NK_SUCCESS) {
         return err;
       }
       for (size_t m = 0; m < fold->len; m++) {
         uint32_t item = fold->items[m];
-        err = ink_u32_array_push(compiler, folded, item);
+        err = ink_u32_array_push(compiler, arena, folded, item);
         if (err != NK_SUCCESS) {
           return err;
         }
       }
     }
-    err = ink_u32_array_array_push(compiler, folded_strings, folded);
+    err = ink_u32_array_array_push(compiler, arena, folded_strings, folded);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -477,20 +526,20 @@ nk_error_t ink_char_sets_ignore_case(
   ink_u32_array_array_t* sequences;
   ink_u32_array_array_t* joined;
   ink_u32_array_array_t* sequences_2;
-  err = ink_char_sets_sequences(compiler, self, written, case_fold, mode, &sequences_2);
+  err = ink_char_sets_sequences(compiler, arena, self, written, case_fold, mode, &sequences_2);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_u32_array_array_concat(compiler, folded_strings, sequences_2, &joined);
+  err = ink_u32_array_array_concat(compiler, arena, folded_strings, sequences_2, &joined);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_char_sets_by_length(compiler, joined, &sequences);
+  err = ink_char_sets_by_length(compiler, arena, joined, &sequences);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_code_range_array_t* singles;
-  err = ink_code_range_array_new(compiler, &singles);
+  err = ink_code_range_array_new(compiler, arena, &singles);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -500,20 +549,20 @@ nk_error_t ink_char_sets_ignore_case(
       continue;
     }
     ink_u32_array_t* folding_to;
-    err = ink_case_folds_folding_to(compiler, self->folds, codes, case_fold, mode, &folding_to);
+    err = ink_case_folds_folding_to(compiler, arena, self->folds, codes, case_fold, mode, &folding_to);
     if (err != NK_SUCCESS) {
       return err;
     }
     for (size_t k = 0; k < folding_to->len; k++) {
       uint32_t item = folding_to->items[k];
-      err = ink_code_range_array_push(compiler, singles, (ink_code_range_t){.first = item, .last = item});
+      err = ink_code_range_array_push(compiler, arena, singles, (ink_code_range_t){.first = item, .last = item});
       if (err != NK_SUCCESS) {
         return err;
       }
     }
   }
   ink_code_range_array_t* union_;
-  err = ink_code_ranges_union(compiler, widened, singles, &union_);
+  err = ink_code_ranges_union(compiler, arena, widened, singles, &union_);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -527,6 +576,7 @@ nk_error_t ink_char_sets_ignore_case(
  */
 static nk_error_t ink_char_sets_of_prop(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   uint32_t prop,
   bool ascii_only,
@@ -536,17 +586,17 @@ static nk_error_t ink_char_sets_of_prop(
 ) {
   nk_error_t err;
   ink_code_range_array_t* ranges;
-  err = ink_char_sets_prop(compiler, self, prop, mode, &ranges);
+  err = ink_char_sets_prop(compiler, arena, self, prop, mode, &ranges);
   if (err != NK_SUCCESS) {
     return err;
   }
   if (ascii_only) {
     ink_code_range_array_t* prop_2;
-    err = ink_char_sets_prop(compiler, self, NK_CHAR_PROP_ASCII, mode, &prop_2);
+    err = ink_char_sets_prop(compiler, arena, self, NK_CHAR_PROP_ASCII, mode, &prop_2);
     if (err != NK_SUCCESS) {
       return err;
     }
-    err = ink_code_ranges_intersection(compiler, ranges, prop_2, &ranges);
+    err = ink_code_ranges_intersection(compiler, arena, ranges, prop_2, &ranges);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -554,7 +604,7 @@ static nk_error_t ink_char_sets_of_prop(
   if (positive) {
     *out_result = ranges;
   } else {
-    err = ink_code_ranges_complement(compiler, ranges, out_result);
+    err = ink_code_ranges_complement(compiler, arena, ranges, out_result);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -569,6 +619,7 @@ static nk_error_t ink_char_sets_of_prop(
  */
 static nk_error_t ink_char_sets_prop_ranges(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   uint32_t prop,
   nk_charset_mode_t mode,
@@ -576,7 +627,7 @@ static nk_error_t ink_char_sets_prop_ranges(
 ) {
   nk_error_t err;
   ink_code_range_array_t* ranges;
-  err = ink_code_range_array_new(compiler, &ranges);
+  err = ink_code_range_array_new(compiler, arena, &ranges);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -586,7 +637,7 @@ static nk_error_t ink_char_sets_prop_ranges(
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_range_array_of_ranges(compiler, ranges_2, &encoding_prop_ranges_cached);
+  err = ink_range_array_of_ranges(compiler, arena, ranges_2, &encoding_prop_ranges_cached);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -595,7 +646,12 @@ static nk_error_t ink_char_sets_prop_ranges(
     if (ranges->len != 0 && range.first == (int64_t)ranges->items[ranges->len - 1].last + 1) {
       ranges->items[ranges->len - 1].last = range.last;
     } else {
-      err = ink_code_range_array_push(compiler, ranges, (ink_code_range_t){.first = range.first, .last = range.last});
+      err = ink_code_range_array_push(
+        compiler,
+        arena,
+        ranges,
+        (ink_code_range_t){.first = range.first, .last = range.last}
+      );
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -665,6 +721,7 @@ static uint32_t ink_char_sets_posix_class_prop(nk_posix_char_class_t posix_class
  */
 static nk_error_t ink_char_sets_range_end(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -679,6 +736,7 @@ static nk_error_t ink_char_sets_range_end(
   }
   return ink_names_range_end(
     compiler,
+    arena,
     self->names,
     expr.name,
     expr.name_offset,
@@ -693,9 +751,15 @@ static nk_error_t ink_char_sets_range_end(
  * Whether the outermost set of the node `i` of `tree` is a complement,
  * and the expression of the set without it.
  */
-static nk_error_t
-ink_char_sets_outermost(ink_compiler_t* compiler, ink_tree_t* tree, size_t i, ink_char_sets_outermost_t* out_result) {
+static nk_error_t ink_char_sets_outermost(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_tree_t* tree,
+  size_t i,
+  ink_char_sets_outermost_t* out_result
+) {
   (void)compiler;
+  (void)arena;
   ink_tree_node_t node = tree->nodes->items[i];
   ink_tree_class_expr_t expr = tree->exprs->items[node.expr];
   switch (node.type) {
@@ -726,6 +790,7 @@ ink_char_sets_outermost(ink_compiler_t* compiler, ink_tree_t* tree, size_t i, in
  */
 static nk_error_t ink_char_sets_widen(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_code_range_array_t* written,
   ink_code_range_array_t* not_ascii_items,
@@ -735,17 +800,17 @@ static nk_error_t ink_char_sets_widen(
 ) {
   nk_error_t err;
   ink_code_range_array_t* ascii;
-  err = ink_char_sets_prop(compiler, self, NK_CHAR_PROP_ASCII, mode, &ascii);
+  err = ink_char_sets_prop(compiler, arena, self, NK_CHAR_PROP_ASCII, mode, &ascii);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_code_range_array_t* added;
-  err = ink_code_range_array_new(compiler, &added);
+  err = ink_code_range_array_new(compiler, arena, &added);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_u32_array_t* classes;
-  err = ink_case_folds_simple_classes(compiler, self->folds, case_fold, mode, &classes);
+  err = ink_case_folds_simple_classes(compiler, arena, self->folds, case_fold, mode, &classes);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -794,14 +859,14 @@ static nk_error_t ink_char_sets_widen(
         continue;
       }
       if (by_items || (ascii_member && ink_code_ranges_include(ascii, code))) {
-        err = ink_code_range_array_push(compiler, added, (ink_code_range_t){.first = code, .last = code});
+        err = ink_code_range_array_push(compiler, arena, added, (ink_code_range_t){.first = code, .last = code});
         if (err != NK_SUCCESS) {
           return err;
         }
       }
     }
   }
-  return ink_code_ranges_union(compiler, written, added, out_result);
+  return ink_code_ranges_union(compiler, arena, written, added, out_result);
 }
 
 /**
@@ -809,6 +874,7 @@ static nk_error_t ink_char_sets_widen(
  */
 static nk_error_t ink_char_sets_sequences(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_code_range_array_t* written,
   nk_case_fold_t case_fold,
@@ -817,7 +883,7 @@ static nk_error_t ink_char_sets_sequences(
 ) {
   nk_error_t err;
   ink_u32_array_array_t* result;
-  err = ink_u32_array_array_new(compiler, &result);
+  err = ink_u32_array_array_new(compiler, arena, &result);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -826,7 +892,7 @@ static nk_error_t ink_char_sets_sequences(
     return NK_SUCCESS;
   }
   ink_u32_to_u32_array_map_t* multi_folds;
-  err = ink_case_folds_multi_folds(compiler, self->folds, case_fold, mode, &multi_folds);
+  err = ink_case_folds_multi_folds(compiler, arena, self->folds, case_fold, mode, &multi_folds);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -834,7 +900,7 @@ static nk_error_t ink_char_sets_sequences(
     uint32_t code = multi_folds->entries[i].key;
     ink_u32_array_t* codes = multi_folds->entries[i].value;
     if (ink_code_ranges_include(written, code)) {
-      err = ink_u32_array_array_push(compiler, result, codes);
+      err = ink_u32_array_array_push(compiler, arena, result, codes);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -875,39 +941,40 @@ static int ink_char_sets_by_length_block(const void* left, const void* right, vo
  */
 static nk_error_t ink_char_sets_by_length(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_u32_array_array_t* sequences,
   ink_u32_array_array_t** out_result
 ) {
   nk_error_t err;
   ink_u32_array_array_t* unique;
-  err = ink_u32_array_array_uniq(compiler, sequences, &unique);
+  err = ink_u32_array_array_uniq(compiler, arena, sequences, &unique);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_usize_array_t* order;
-  err = ink_usize_array_new(compiler, &order);
+  err = ink_usize_array_new(compiler, arena, &order);
   if (err != NK_SUCCESS) {
     return err;
   }
   for (size_t item = 0, count = unique->len; item < count; item++) {
-    err = ink_usize_array_push(compiler, order, item);
+    err = ink_usize_array_push(compiler, arena, order, item);
     if (err != NK_SUCCESS) {
       return err;
     }
   }
   ink_char_sets_by_length_block_context_t context = {.unique = unique};
-  err = ink_usize_array_sort(compiler, order, ink_char_sets_by_length_block, &context);
+  err = ink_usize_array_sort(compiler, arena, order, ink_char_sets_by_length_block, &context);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_u32_array_array_t* result;
-  err = ink_u32_array_array_new(compiler, &result);
+  err = ink_u32_array_array_new(compiler, arena, &result);
   if (err != NK_SUCCESS) {
     return err;
   }
   for (size_t i = 0; i < order->len; i++) {
     size_t item = order->items[i];
-    err = ink_u32_array_array_push(compiler, result, unique->items[item]);
+    err = ink_u32_array_array_push(compiler, arena, result, unique->items[item]);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -923,6 +990,7 @@ static nk_error_t ink_char_sets_by_length(
  */
 static nk_error_t ink_char_sets_written_strings(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t i,
@@ -931,22 +999,22 @@ static nk_error_t ink_char_sets_written_strings(
   nk_error_t err;
   ink_tree_node_t node = tree->nodes->items[i];
   if (!(node.type == NK_NODE_TYPE_CHAR_CLASS && node.string_escapes)) {
-    return ink_u32_array_array_new(compiler, out_result);
+    return ink_u32_array_array_new(compiler, arena, out_result);
   }
   ink_char_sets_outermost_t outermost;
-  err = ink_char_sets_outermost(compiler, tree, i, &outermost);
+  err = ink_char_sets_outermost(compiler, arena, tree, i, &outermost);
   if (err != NK_SUCCESS) {
     return err;
   }
   bool complement = outermost.complement;
   size_t e = outermost.expr;
   if (complement) {
-    err = ink_u32_array_array_new(compiler, out_result);
+    err = ink_u32_array_array_new(compiler, arena, out_result);
     if (err != NK_SUCCESS) {
       return err;
     }
   } else {
-    err = ink_char_sets_strings_of(compiler, self, tree, e, node.charset_mode, out_result);
+    err = ink_char_sets_strings_of(compiler, arena, self, tree, e, node.charset_mode, out_result);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -963,6 +1031,7 @@ static nk_error_t ink_char_sets_written_strings(
  */
 static nk_error_t ink_char_sets_strings_of(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -975,16 +1044,16 @@ static nk_error_t ink_char_sets_strings_of(
   ink_u32_array_array_array_t* results;
   INK_ASSERT(stop >= e);
   ink_u32_array_array_t* array;
-  err = ink_u32_array_array_new(compiler, &array);
+  err = ink_u32_array_array_new(compiler, arena, &array);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_u32_array_array_array_new_filled(compiler, stop - e, array, &results);
+  err = ink_u32_array_array_array_new_filled(compiler, arena, stop - e, array, &results);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_usize_array_t* operations;
-  err = ink_usize_array_new(compiler, &operations);
+  err = ink_usize_array_new(compiler, arena, &operations);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -994,7 +1063,7 @@ static nk_error_t ink_char_sets_strings_of(
     switch (expr.type) {
       case NK_CLASS_EXPR_UNION:
       case NK_CLASS_EXPR_INTERSECTION:
-        err = ink_usize_array_push(compiler, operations, i);
+        err = ink_usize_array_push(compiler, arena, operations, i);
         if (err != NK_SUCCESS) {
           return err;
         }
@@ -1005,7 +1074,7 @@ static nk_error_t ink_char_sets_strings_of(
       {
         INK_ASSERT(i >= e);
         ink_u32_array_array_t* string_codes;
-        err = ink_char_sets_string_codes(compiler, self, tree, i, mode, &string_codes);
+        err = ink_char_sets_string_codes(compiler, arena, self, tree, i, mode, &string_codes);
         if (err != NK_SUCCESS) {
           return err;
         }
@@ -1023,14 +1092,14 @@ static nk_error_t ink_char_sets_strings_of(
     INK_ASSERT(i >= e);
     if (exprs->items[i].type == NK_CLASS_EXPR_UNION) {
       ink_u32_array_array_t* union_of_strings;
-      err = ink_char_sets_union_of_strings(compiler, tree, i, e, results, &union_of_strings);
+      err = ink_char_sets_union_of_strings(compiler, arena, tree, i, e, results, &union_of_strings);
       if (err != NK_SUCCESS) {
         return err;
       }
       results->items[i - e] = union_of_strings;
     } else {
       ink_u32_array_array_t* intersection_of_strings;
-      err = ink_char_sets_intersection_of_strings(compiler, tree, i, e, results, &intersection_of_strings);
+      err = ink_char_sets_intersection_of_strings(compiler, arena, tree, i, e, results, &intersection_of_strings);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -1047,6 +1116,7 @@ static nk_error_t ink_char_sets_strings_of(
  */
 static nk_error_t ink_char_sets_union_of_strings(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_tree_t* tree,
   size_t i,
   size_t e,
@@ -1055,7 +1125,7 @@ static nk_error_t ink_char_sets_union_of_strings(
 ) {
   nk_error_t err;
   ink_u32_array_array_t* list;
-  err = ink_u32_array_array_new(compiler, &list);
+  err = ink_u32_array_array_new(compiler, arena, &list);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -1066,14 +1136,14 @@ static nk_error_t ink_char_sets_union_of_strings(
     ink_u32_array_array_t* array = results->items[child - e];
     for (size_t j = 0; j < array->len; j++) {
       ink_u32_array_t* item = array->items[j];
-      err = ink_u32_array_array_push(compiler, list, item);
+      err = ink_u32_array_array_push(compiler, arena, list, item);
       if (err != NK_SUCCESS) {
         return err;
       }
     }
     child = tree->exprs->items[child].subtree_end;
   }
-  return ink_u32_array_array_uniq(compiler, list, out_result);
+  return ink_u32_array_array_uniq(compiler, arena, list, out_result);
 }
 
 /**
@@ -1082,6 +1152,7 @@ static nk_error_t ink_char_sets_union_of_strings(
  */
 static nk_error_t ink_char_sets_intersection_of_strings(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_tree_t* tree,
   size_t i,
   size_t e,
@@ -1090,7 +1161,7 @@ static nk_error_t ink_char_sets_intersection_of_strings(
 ) {
   nk_error_t err;
   ink_u32_array_array_t* list;
-  err = ink_u32_array_array_new(compiler, &list);
+  err = ink_u32_array_array_new(compiler, arena, &list);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -1110,7 +1181,7 @@ static nk_error_t ink_char_sets_intersection_of_strings(
       child = tree->exprs->items[child].subtree_end;
     }
     if (all) {
-      err = ink_u32_array_array_push(compiler, list, codes);
+      err = ink_u32_array_array_push(compiler, arena, list, codes);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -1127,6 +1198,7 @@ static nk_error_t ink_char_sets_intersection_of_strings(
  */
 static nk_error_t ink_char_sets_string_codes(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -1141,6 +1213,7 @@ static nk_error_t ink_char_sets_string_codes(
       ink_names_char_name_t char_name;
       err = ink_names_char_name(
         compiler,
+        arena,
         self->names,
         expr.name,
         expr.name_offset,
@@ -1155,16 +1228,16 @@ static nk_error_t ink_char_sets_string_codes(
       nk_char_name_kind_t kind = char_name.kind;
       ink_u32_array_t* codes = char_name.codes;
       if (kind == NK_CHAR_NAME_SEQUENCE) {
-        err = ink_u32_array_array_new(compiler, out_result);
+        err = ink_u32_array_array_new(compiler, arena, out_result);
         if (err != NK_SUCCESS) {
           return err;
         }
-        err = ink_u32_array_array_push(compiler, *out_result, codes);
+        err = ink_u32_array_array_push(compiler, arena, *out_result, codes);
         if (err != NK_SUCCESS) {
           return err;
         }
       } else {
-        err = ink_u32_array_array_new(compiler, out_result);
+        err = ink_u32_array_array_new(compiler, arena, out_result);
         if (err != NK_SUCCESS) {
           return err;
         }
@@ -1174,7 +1247,7 @@ static nk_error_t ink_char_sets_string_codes(
     case NK_CLASS_EXPR_STRING:
     {
       ink_u32_array_t* string;
-      err = ink_u32_array_new(compiler, &string);
+      err = ink_u32_array_new(compiler, arena, &string);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -1183,7 +1256,7 @@ static nk_error_t ink_char_sets_string_codes(
       while (child < expr.subtree_end) {
         ink_tree_class_expr_t item = tree->exprs->items[child];
         if (item.type == NK_CLASS_EXPR_CODE) {
-          err = ink_u32_array_push(compiler, string, item.code);
+          err = ink_u32_array_push(compiler, arena, string, item.code);
           if (err != NK_SUCCESS) {
             return err;
           }
@@ -1191,6 +1264,7 @@ static nk_error_t ink_char_sets_string_codes(
           ink_names_char_name_t char_name_2;
           err = ink_names_char_name(
             compiler,
+            arena,
             self->names,
             item.name,
             item.name_offset,
@@ -1205,7 +1279,7 @@ static nk_error_t ink_char_sets_string_codes(
           ink_u32_array_t* codes_2 = char_name_2.codes;
           for (size_t i = 0; i < codes_2->len; i++) {
             uint32_t item_ = codes_2->items[i];
-            err = ink_u32_array_push(compiler, string, item_);
+            err = ink_u32_array_push(compiler, arena, string, item_);
             if (err != NK_SUCCESS) {
               return err;
             }
@@ -1213,23 +1287,24 @@ static nk_error_t ink_char_sets_string_codes(
         }
         child = item.subtree_end;
       }
-      err = ink_u32_array_array_new(compiler, out_result);
+      err = ink_u32_array_array_new(compiler, arena, out_result);
       if (err != NK_SUCCESS) {
         return err;
       }
-      err = ink_u32_array_array_push(compiler, *out_result, string);
+      err = ink_u32_array_array_push(compiler, arena, *out_result, string);
       if (err != NK_SUCCESS) {
         return err;
       }
       return NK_SUCCESS;
     }
     default:
-      return ink_u32_array_array_new(compiler, out_result);
+      return ink_u32_array_array_new(compiler, arena, out_result);
   }
 }
 
 static nk_error_t ink_char_sets_check_complements_in(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -1244,7 +1319,7 @@ static nk_error_t ink_char_sets_check_complements_in(
       {
         ink_u32_array_array_t* strings_of;
         INK_ASSERT(i <= SIZE_MAX - 1);
-        err = ink_char_sets_strings_of(compiler, self, tree, i + 1, mode, &strings_of);
+        err = ink_char_sets_strings_of(compiler, arena, self, tree, i + 1, mode, &strings_of);
         if (err != NK_SUCCESS) {
           return err;
         }
@@ -1277,6 +1352,7 @@ static nk_error_t ink_char_sets_check_complements_in(
  */
 static nk_error_t ink_char_sets_of_expr(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -1292,16 +1368,16 @@ static nk_error_t ink_char_sets_of_expr(
   ink_code_range_array_array_t* results;
   INK_ASSERT(stop >= e);
   ink_code_range_array_t* array;
-  err = ink_code_range_array_new(compiler, &array);
+  err = ink_code_range_array_new(compiler, arena, &array);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_code_range_array_array_new_filled(compiler, stop - e, array, &results);
+  err = ink_code_range_array_array_new_filled(compiler, arena, stop - e, array, &results);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_usize_array_t* operations;
-  err = ink_usize_array_new(compiler, &operations);
+  err = ink_usize_array_new(compiler, arena, &operations);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -1312,7 +1388,7 @@ static nk_error_t ink_char_sets_of_expr(
       case NK_CLASS_EXPR_UNION:
       case NK_CLASS_EXPR_INTERSECTION:
       case NK_CLASS_EXPR_COMPLEMENT:
-        err = ink_usize_array_push(compiler, operations, i);
+        err = ink_usize_array_push(compiler, arena, operations, i);
         if (err != NK_SUCCESS) {
           return err;
         }
@@ -1325,6 +1401,7 @@ static nk_error_t ink_char_sets_of_expr(
         ink_code_range_array_t* of_item;
         err = ink_char_sets_of_item(
           compiler,
+          arena,
           self,
           tree,
           i,
@@ -1353,14 +1430,14 @@ static nk_error_t ink_char_sets_of_expr(
       ink_code_range_array_t* complement;
       INK_ASSERT(i <= SIZE_MAX - 1);
       INK_ASSERT(i + 1 >= e);
-      err = ink_code_ranges_complement(compiler, results->items[i + 1 - e], &complement);
+      err = ink_code_ranges_complement(compiler, arena, results->items[i + 1 - e], &complement);
       if (err != NK_SUCCESS) {
         return err;
       }
       results->items[i - e] = complement;
     } else {
       ink_code_range_array_t* combine;
-      err = ink_char_sets_combine(compiler, tree, i, e, results, &combine);
+      err = ink_char_sets_combine(compiler, arena, tree, i, e, results, &combine);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -1379,6 +1456,7 @@ static nk_error_t ink_char_sets_of_expr(
  */
 static nk_error_t ink_char_sets_combine(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_tree_t* tree,
   size_t i,
   size_t e,
@@ -1389,16 +1467,21 @@ static nk_error_t ink_char_sets_combine(
   bool union_ = tree->exprs->items[i].type == NK_CLASS_EXPR_UNION;
   ink_code_range_array_t* result;
   if (union_) {
-    err = ink_code_range_array_new(compiler, &result);
+    err = ink_code_range_array_new(compiler, arena, &result);
     if (err != NK_SUCCESS) {
       return err;
     }
   } else {
-    err = ink_code_range_array_new(compiler, &result);
+    err = ink_code_range_array_new(compiler, arena, &result);
     if (err != NK_SUCCESS) {
       return err;
     }
-    err = ink_code_range_array_push(compiler, result, (ink_code_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE});
+    err = ink_code_range_array_push(
+      compiler,
+      arena,
+      result,
+      (ink_code_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE}
+    );
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -1411,13 +1494,13 @@ static nk_error_t ink_char_sets_combine(
     if (union_) {
       for (size_t j = 0; j < other->len; j++) {
         ink_code_range_t item = other->items[j];
-        err = ink_code_range_array_push(compiler, result, item);
+        err = ink_code_range_array_push(compiler, arena, result, item);
         if (err != NK_SUCCESS) {
           return err;
         }
       }
     } else {
-      err = ink_code_ranges_intersection(compiler, result, other, &result);
+      err = ink_code_ranges_intersection(compiler, arena, result, other, &result);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -1425,7 +1508,7 @@ static nk_error_t ink_char_sets_combine(
     child = tree->exprs->items[child].subtree_end;
   }
   if (union_) {
-    err = ink_code_ranges_normalize(compiler, result, out_result);
+    err = ink_code_ranges_normalize(compiler, arena, result, out_result);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -1441,6 +1524,7 @@ static nk_error_t ink_char_sets_combine(
  */
 static nk_error_t ink_char_sets_of_item(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -1454,32 +1538,38 @@ static nk_error_t ink_char_sets_of_item(
   ink_tree_class_expr_t expr = tree->exprs->items[e];
   switch (expr.type) {
     case NK_CLASS_EXPR_CODE:
-      err = ink_code_range_array_new(compiler, out_result);
+      err = ink_code_range_array_new(compiler, arena, out_result);
       if (err != NK_SUCCESS) {
         return err;
       }
-      err = ink_code_range_array_push(compiler, *out_result, (ink_code_range_t){.first = expr.code, .last = expr.code});
+      err = ink_code_range_array_push(
+        compiler,
+        arena,
+        *out_result,
+        (ink_code_range_t){.first = expr.code, .last = expr.code}
+      );
       if (err != NK_SUCCESS) {
         return err;
       }
       return NK_SUCCESS;
     case NK_CLASS_EXPR_RANGE:
-      return ink_char_sets_range(compiler, self, tree, e, mode, string_escapes, out_result);
+      return ink_char_sets_range(compiler, arena, self, tree, e, mode, string_escapes, out_result);
     case NK_CLASS_EXPR_CHAR_TYPE:
       if (!ascii_items && expr.is_ascii_only) {
-        return ink_code_range_array_new(compiler, out_result);
+        return ink_code_range_array_new(compiler, arena, out_result);
       }
-      return ink_char_sets_named(compiler, self, tree, e, positive || expr.is_positive, mode, out_result);
+      return ink_char_sets_named(compiler, arena, self, tree, e, positive || expr.is_positive, mode, out_result);
     case NK_CLASS_EXPR_POSIX_CLASS:
       if (!ascii_items && (expr.is_ascii_only || expr.posix_class == NK_POSIX_CHAR_CLASS_ASCII)) {
-        return ink_code_range_array_new(compiler, out_result);
+        return ink_code_range_array_new(compiler, arena, out_result);
       }
-      return ink_char_sets_named(compiler, self, tree, e, positive || expr.is_positive, mode, out_result);
+      return ink_char_sets_named(compiler, arena, self, tree, e, positive || expr.is_positive, mode, out_result);
     case NK_CLASS_EXPR_CHAR_PROP:
     {
       ink_names_prop_name_t prop_name;
       err = ink_names_prop(
         compiler,
+        arena,
         self->names,
         expr.name,
         expr.name_offset,
@@ -1494,17 +1584,17 @@ static nk_error_t ink_char_sets_of_item(
       }
       uint32_t number = prop_name.number;
       if (!ascii_items && number == NK_CHAR_PROP_ASCII) {
-        return ink_code_range_array_new(compiler, out_result);
+        return ink_code_range_array_new(compiler, arena, out_result);
       }
       ink_code_range_array_t* ranges;
-      err = ink_char_sets_prop(compiler, self, number, mode, &ranges);
+      err = ink_char_sets_prop(compiler, arena, self, number, mode, &ranges);
       if (err != NK_SUCCESS) {
         return err;
       }
       if (positive || expr.is_positive) {
         *out_result = ranges;
       } else {
-        err = ink_code_ranges_complement(compiler, ranges, out_result);
+        err = ink_code_ranges_complement(compiler, arena, ranges, out_result);
         if (err != NK_SUCCESS) {
           return err;
         }
@@ -1517,6 +1607,7 @@ static nk_error_t ink_char_sets_of_item(
       ink_names_char_name_t char_name;
       err = ink_names_char_name(
         compiler,
+        arena,
         self->names,
         expr.name,
         expr.name_offset,
@@ -1531,12 +1622,13 @@ static nk_error_t ink_char_sets_of_item(
       nk_char_name_kind_t kind = char_name.kind;
       ink_u32_array_t* codes = char_name.codes;
       if (kind == NK_CHAR_NAME_CHAR) {
-        err = ink_code_range_array_new(compiler, out_result);
+        err = ink_code_range_array_new(compiler, arena, out_result);
         if (err != NK_SUCCESS) {
           return err;
         }
         err = ink_code_range_array_push(
           compiler,
+          arena,
           *out_result,
           (ink_code_range_t){.first = codes->items[0], .last = codes->items[0]}
         );
@@ -1544,7 +1636,7 @@ static nk_error_t ink_char_sets_of_item(
           return err;
         }
       } else {
-        err = ink_code_range_array_new(compiler, out_result);
+        err = ink_code_range_array_new(compiler, arena, out_result);
         if (err != NK_SUCCESS) {
           return err;
         }
@@ -1552,7 +1644,7 @@ static nk_error_t ink_char_sets_of_item(
       return NK_SUCCESS;
     }
     case NK_CLASS_EXPR_STRING:
-      return ink_code_range_array_new(compiler, out_result);
+      return ink_code_range_array_new(compiler, arena, out_result);
     default:
       return NK_ERR_INTERNAL_ERROR;
   }

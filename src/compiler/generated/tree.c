@@ -5,6 +5,7 @@
 
 nk_error_t ink_tree_init(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_tree_t* self,
   ink_tree_node_array_t* nodes,
   ink_tree_class_expr_array_t* exprs
@@ -19,7 +20,7 @@ nk_error_t ink_tree_init(
       num_groups = (size_t)((int64_t)item.capture_num + 1);
     }
   }
-  err = ink_usize_array_new_filled(compiler, num_groups, nodes->len, &self->groups);
+  err = ink_usize_array_new_filled(compiler, arena, num_groups, nodes->len, &self->groups);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -58,19 +59,20 @@ bool ink_tree_reads_levels(ink_tree_t* self) {
   return found;
 }
 
-nk_error_t ink_tree_keep_reachable(ink_compiler_t* compiler, ink_tree_t* self, size_t index, bool* out_result) {
+nk_error_t
+ink_tree_keep_reachable(ink_compiler_t* compiler, nk_arena_t* arena, ink_tree_t* self, size_t index, bool* out_result) {
   nk_error_t err;
   ink_bool_array_t* called;
-  err = ink_bool_array_new_filled(compiler, self->groups->len, false, &called);
+  err = ink_bool_array_new_filled(compiler, arena, self->groups->len, false, &called);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_usize_array_t* pending;
-  err = ink_usize_array_new(compiler, &pending);
+  err = ink_usize_array_new(compiler, arena, &pending);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_usize_array_push(compiler, pending, index);
+  err = ink_usize_array_push(compiler, arena, pending, index);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -88,7 +90,7 @@ nk_error_t ink_tree_keep_reachable(ink_compiler_t* compiler, ink_tree_t* self, s
       }
       if (node.type == NK_NODE_TYPE_CALL && !called->items[node.capture_num]) {
         called->items[node.capture_num] = true;
-        err = ink_usize_array_push(compiler, pending, self->groups->items[node.capture_num]);
+        err = ink_usize_array_push(compiler, arena, pending, self->groups->items[node.capture_num]);
         if (err != NK_SUCCESS) {
           return err;
         }

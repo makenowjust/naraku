@@ -151,7 +151,7 @@ module Kikyo
       def to_s = c
     end
 
-    # An Array of Ruby: an array of the arena of the compiler in C, which a
+    # An Array of Ruby: an array of an arena of the compiler in C, which a
     # value of the type points to (as an Array of Ruby is a reference).
     Array = Data.define(:elem) do
       def to_s = "Array[#{elem}]"

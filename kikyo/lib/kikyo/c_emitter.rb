@@ -14,10 +14,10 @@ module Kikyo
   # checked methods (`IR`).
   #
   # A method that may fail (`MethodDecl#fallible`: it allocates, raises, or
-  # calls one that may fail) returns `nk_error_t`, takes the compiler first
-  # (`ink_compiler_t* compiler`, whose arena has the objects) and gives its
-  # value through `out_result`; each call of one is followed by the return of
-  # its error. Another returns its value.
+  # calls one that may fail) returns `nk_error_t`, takes the compiler and the
+  # arena of its objects first (`ink_compiler_t* compiler, nk_arena_t* arena`)
+  # and gives its value through `out_result`; each call of one is followed by
+  # the return of its error. Another returns its value.
   class CEmitter
     include CCode
     include CExpressions
@@ -69,7 +69,7 @@ module Kikyo
       @function = function
       @method = function.decl
       @file = function.decl.file
-      @names = function.locals.map(&:c_name) + %w[compiler self err out_result]
+      @names = function.locals.map(&:c_name) + %w[compiler arena self err out_result]
       @temps = []
       @loop_indices = []
     end
@@ -96,9 +96,10 @@ module Kikyo
         # `err` is declared if a call that may fail keeps its error in it (not
         # if it is returned at once).
         out.line('nk_error_t err;') if body.any? { it.match?(/\berr (?:=|!=) /) }
-        # A function that may fail only by raising has the compiler, but does
-        # not use it.
+        # A function that may fail only by raising has the compiler and the
+        # arena, but may not use them.
         out.line('(void)compiler;') if method.fallible && body.none? { it.match?(/\bcompiler\b/) }
+        out.line('(void)arena;') if method.fallible && body.none? { it.match?(/\barena\b/) }
         out.add(body)
       end
       out.line('}')
@@ -168,24 +169,24 @@ module Kikyo
       when IR::Push
         array = value(ir.array)
         item = value(ir.value)
-        call_checked(Call.new(array_fn(ir.array.type, :push), [text('compiler'), array, item]))
+        call_checked(Call.new(array_fn(ir.array.type, :push), [text('compiler'), text('arena'), array, item]))
       when IR::Drop
         array = nonempty(ir.array).flat
         @out.line("#{array}->len--;")
       when IR::MapPut
         map = value(ir.map)
         key = value(ir.key)
-        call_checked(Call.new(array_fn(ir.map.type, :put), [text('compiler'), map, key, value(ir.value)]))
+        call_checked(Call.new(array_fn(ir.map.type, :put), [text('compiler'), text('arena'), map, key, value(ir.value)]))
       when IR::SetAdd
         set = value(ir.set)
-        call_checked(Call.new(array_fn(ir.set.type, :add), [text('compiler'), set, value(ir.item)]))
+        call_checked(Call.new(array_fn(ir.set.type, :add), [text('compiler'), text('arena'), set, value(ir.item)]))
       when IR::SetMerge then merge_into_set(ir)
       when IR::MapCache then cache_into(nil, ir)
       when IR::Perform then perform(ir.call, tail: ir.equal?(@tail))
       when IR::SortInPlace
         array = value(ir.array)
         context = block_context(ir.block)
-        call = Call.new(array_fn(ir.array.type, :sort), [text('compiler'), array, text(@block_names[ir.block]), text(context)])
+        call = Call.new(array_fn(ir.array.type, :sort), [text('compiler'), text('arena'), array, text(@block_names[ir.block]), text(context)])
         ir.equal?(@tail) ? @out.statement('return ', call, ';') : call_checked(call)
       when IR::If then if_statement(ir)
       when IR::Case then case_statement(ir)
@@ -547,7 +548,7 @@ module Kikyo
       array = loop_array(ir.array)
       index = fresh_index
       @out.line("for (size_t #{index} = 0; #{index} < #{array}->len; #{index}++) {")
-      @out.indented { call_checked(Call.new(array_fn(ir.set.type, :add), [text('compiler'), set, text("#{array}->items[#{index}]")])) }
+      @out.indented { call_checked(Call.new(array_fn(ir.set.type, :add), [text('compiler'), text('arena'), set, text("#{array}->items[#{index}]")])) }
       @out.line('}')
     end
 

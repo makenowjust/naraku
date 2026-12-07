@@ -17,21 +17,22 @@ static int ink_code_ranges_normalize_block(const void* left, const void* right, 
 
 nk_error_t ink_code_ranges_normalize(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_code_range_array_t* ranges,
   ink_code_range_array_t** out_result
 ) {
   nk_error_t err;
   ink_code_range_array_t* merged;
-  err = ink_code_range_array_new(compiler, &merged);
+  err = ink_code_range_array_new(compiler, arena, &merged);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_code_range_array_t* sorted;
-  err = ink_code_range_array_dup(compiler, ranges, &sorted);
+  err = ink_code_range_array_dup(compiler, arena, ranges, &sorted);
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_code_range_array_sort(compiler, sorted, ink_code_ranges_normalize_block, NULL);
+  err = ink_code_range_array_sort(compiler, arena, sorted, ink_code_ranges_normalize_block, NULL);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -39,7 +40,7 @@ nk_error_t ink_code_ranges_normalize(
     uint32_t first = sorted->items[i].first;
     uint32_t last = sorted->items[i].last;
     if (merged->len == 0 || first > (int64_t)merged->items[merged->len - 1].last + 1) {
-      err = ink_code_range_array_push(compiler, merged, (ink_code_range_t){.first = first, .last = last});
+      err = ink_code_range_array_push(compiler, arena, merged, (ink_code_range_t){.first = first, .last = last});
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -53,24 +54,29 @@ nk_error_t ink_code_ranges_normalize(
 
 nk_error_t ink_code_ranges_union(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_code_range_array_t* a,
   ink_code_range_array_t* b,
   ink_code_range_array_t** out_result
 ) {
   nk_error_t err;
   ink_code_range_array_t* joined;
-  err = ink_code_range_array_concat(compiler, a, b, &joined);
+  err = ink_code_range_array_concat(compiler, arena, a, b, &joined);
   if (err != NK_SUCCESS) {
     return err;
   }
-  return ink_code_ranges_normalize(compiler, joined, out_result);
+  return ink_code_ranges_normalize(compiler, arena, joined, out_result);
 }
 
-nk_error_t
-ink_code_ranges_complement(ink_compiler_t* compiler, ink_code_range_array_t* a, ink_code_range_array_t** out_result) {
+nk_error_t ink_code_ranges_complement(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_code_range_array_t* a,
+  ink_code_range_array_t** out_result
+) {
   nk_error_t err;
   ink_code_range_array_t* result;
-  err = ink_code_range_array_new(compiler, &result);
+  err = ink_code_range_array_new(compiler, arena, &result);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -84,6 +90,7 @@ ink_code_ranges_complement(ink_compiler_t* compiler, ink_code_range_array_t* a, 
       INK_ASSERT((int64_t)first - 1 >= 0);
       err = ink_code_range_array_push(
         compiler,
+        arena,
         result,
         (ink_code_range_t){.first = (uint32_t)next_code, .last = (uint32_t)((int64_t)first - 1)}
       );
@@ -98,6 +105,7 @@ ink_code_ranges_complement(ink_compiler_t* compiler, ink_code_range_array_t* a, 
     INK_ASSERT(next_code <= UINT32_MAX);
     err = ink_code_range_array_push(
       compiler,
+      arena,
       result,
       (ink_code_range_t){.first = (uint32_t)next_code, .last = INK_CODE_RANGES_MAX_CODE}
     );
@@ -111,13 +119,14 @@ ink_code_ranges_complement(ink_compiler_t* compiler, ink_code_range_array_t* a, 
 
 nk_error_t ink_code_ranges_intersection(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_code_range_array_t* a,
   ink_code_range_array_t* b,
   ink_code_range_array_t** out_result
 ) {
   nk_error_t err;
   ink_code_range_array_t* result;
-  err = ink_code_range_array_new(compiler, &result);
+  err = ink_code_range_array_new(compiler, arena, &result);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -127,7 +136,7 @@ nk_error_t ink_code_ranges_intersection(
     uint32_t first = ink_max_u32(a->items[i].first, b->items[j].first);
     uint32_t last = ink_min_u32(a->items[i].last, b->items[j].last);
     if (first <= last) {
-      err = ink_code_range_array_push(compiler, result, (ink_code_range_t){.first = first, .last = last});
+      err = ink_code_range_array_push(compiler, arena, result, (ink_code_range_t){.first = first, .last = last});
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -146,17 +155,18 @@ nk_error_t ink_code_ranges_intersection(
 
 nk_error_t ink_code_ranges_difference(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   ink_code_range_array_t* a,
   ink_code_range_array_t* b,
   ink_code_range_array_t** out_result
 ) {
   nk_error_t err;
   ink_code_range_array_t* complement;
-  err = ink_code_ranges_complement(compiler, b, &complement);
+  err = ink_code_ranges_complement(compiler, arena, b, &complement);
   if (err != NK_SUCCESS) {
     return err;
   }
-  return ink_code_ranges_intersection(compiler, a, complement, out_result);
+  return ink_code_ranges_intersection(compiler, arena, a, complement, out_result);
 }
 
 /**

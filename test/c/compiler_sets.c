@@ -14,14 +14,15 @@
 #define MAX_CODE INK_CODE_RANGES_MAX_CODE
 
 // A set of code ranges of `count` ranges `[first, last]` (2 * `count` codes).
-static ink_code_range_array_t* make_ranges(ink_compiler_t* compiler, const uint32_t* codes, size_t count) {
+static ink_code_range_array_t*
+make_ranges(ink_compiler_t* compiler, nk_arena_t* arena, const uint32_t* codes, size_t count) {
   ink_code_range_array_t* ranges = NULL;
-  if (!CHECK(ink_code_range_array_new(compiler, &ranges) == NK_SUCCESS, "a new array")) {
+  if (!CHECK(ink_code_range_array_new(compiler, arena, &ranges) == NK_SUCCESS, "a new array")) {
     return NULL;
   }
   for (size_t i = 0; i < count; i++) {
     ink_code_range_t range = {codes[2 * i], codes[2 * i + 1]};
-    CHECK(ink_code_range_array_push(compiler, ranges, range) == NK_SUCCESS, "a push");
+    CHECK(ink_code_range_array_push(compiler, arena, ranges, range) == NK_SUCCESS, "a push");
   }
   return ranges;
 }
@@ -44,23 +45,36 @@ static void test_complement_at_the_largest_code(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
   ink_compiler_init(&compiler, 1 << 20);
+  nk_arena_t* arena = &compiler.arenas[0];
   ink_code_range_array_t* result = NULL;
 
   static const uint32_t to_the_end[] = {0, 5, 10, MAX_CODE};
   static const uint32_t between[] = {6, 9};
-  CHECK(ink_code_ranges_complement(&compiler, make_ranges(&compiler, to_the_end, 2), &result) == NK_SUCCESS, "ok");
+  CHECK(
+    ink_code_ranges_complement(&compiler, arena, make_ranges(&compiler, arena, to_the_end, 2), &result) == NK_SUCCESS,
+    "ok"
+  );
   check_ranges(result, between, 1, "the complement of ranges up to the largest code");
 
   static const uint32_t all[] = {0, MAX_CODE};
-  CHECK(ink_code_ranges_complement(&compiler, make_ranges(&compiler, all, 1), &result) == NK_SUCCESS, "ok");
+  CHECK(
+    ink_code_ranges_complement(&compiler, arena, make_ranges(&compiler, arena, all, 1), &result) == NK_SUCCESS,
+    "ok"
+  );
   check_ranges(result, NULL, 0, "the complement of all the codes");
 
   static const uint32_t last_code[] = {MAX_CODE, MAX_CODE};
   static const uint32_t but_last_code[] = {0, MAX_CODE - 1};
-  CHECK(ink_code_ranges_complement(&compiler, make_ranges(&compiler, last_code, 1), &result) == NK_SUCCESS, "ok");
+  CHECK(
+    ink_code_ranges_complement(&compiler, arena, make_ranges(&compiler, arena, last_code, 1), &result) == NK_SUCCESS,
+    "ok"
+  );
   check_ranges(result, but_last_code, 1, "the complement of the largest code");
 
-  CHECK(ink_code_ranges_complement(&compiler, make_ranges(&compiler, NULL, 0), &result) == NK_SUCCESS, "ok");
+  CHECK(
+    ink_code_ranges_complement(&compiler, arena, make_ranges(&compiler, arena, NULL, 0), &result) == NK_SUCCESS,
+    "ok"
+  );
   check_ranges(result, all, 1, "the complement of no code");
   ink_compiler_free(&compiler);
 }
@@ -69,29 +83,33 @@ static void test_operations(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
   ink_compiler_init(&compiler, 1 << 20);
+  nk_arena_t* arena = &compiler.arenas[0];
   ink_code_range_array_t* result = NULL;
 
   // Unsorted ranges that overlap and touch, and one that ends at the largest code.
   static const uint32_t written[] = {20, 30, 1, 2, MAX_CODE - 1, MAX_CODE, 3, 3, 25, 40, 0, 0};
   static const uint32_t normalized[] = {0, 3, 20, 40, MAX_CODE - 1, MAX_CODE};
-  CHECK(ink_code_ranges_normalize(&compiler, make_ranges(&compiler, written, 6), &result) == NK_SUCCESS, "ok");
+  CHECK(
+    ink_code_ranges_normalize(&compiler, arena, make_ranges(&compiler, arena, written, 6), &result) == NK_SUCCESS,
+    "ok"
+  );
   check_ranges(result, normalized, 3, "normalize");
 
   static const uint32_t a_codes[] = {0, 10, 20, 30};
   static const uint32_t b_codes[] = {5, 19, 31, MAX_CODE};
-  ink_code_range_array_t* a = make_ranges(&compiler, a_codes, 2);
-  ink_code_range_array_t* b = make_ranges(&compiler, b_codes, 2);
+  ink_code_range_array_t* a = make_ranges(&compiler, arena, a_codes, 2);
+  ink_code_range_array_t* b = make_ranges(&compiler, arena, b_codes, 2);
 
   static const uint32_t union_codes[] = {0, MAX_CODE};
-  CHECK(ink_code_ranges_union(&compiler, a, b, &result) == NK_SUCCESS, "ok");
+  CHECK(ink_code_ranges_union(&compiler, arena, a, b, &result) == NK_SUCCESS, "ok");
   check_ranges(result, union_codes, 1, "union");
 
   static const uint32_t intersection_codes[] = {5, 10};
-  CHECK(ink_code_ranges_intersection(&compiler, a, b, &result) == NK_SUCCESS, "ok");
+  CHECK(ink_code_ranges_intersection(&compiler, arena, a, b, &result) == NK_SUCCESS, "ok");
   check_ranges(result, intersection_codes, 1, "intersection");
 
   static const uint32_t difference_codes[] = {0, 4, 20, 30};
-  CHECK(ink_code_ranges_difference(&compiler, a, b, &result) == NK_SUCCESS, "ok");
+  CHECK(ink_code_ranges_difference(&compiler, arena, a, b, &result) == NK_SUCCESS, "ok");
   check_ranges(result, difference_codes, 2, "difference");
 
   CHECK(ink_code_ranges_include(a, 0), "0 in a");
@@ -109,19 +127,20 @@ typedef struct {
   ink_u32_array_array_t* fold_classes;
 } class_set_parts_t;
 
-static nk_error_t new_parts(ink_compiler_t* compiler, class_set_parts_t* parts) {
-  nk_error_t err = ink_class_set_node_array_new(compiler, &parts->nodes);
+static nk_error_t new_parts(ink_compiler_t* compiler, nk_arena_t* arena, class_set_parts_t* parts) {
+  nk_error_t err = ink_class_set_node_array_new(compiler, arena, &parts->nodes);
   if (err == NK_SUCCESS) {
-    err = ink_class_set_key_array_new(compiler, &parts->keys);
+    err = ink_class_set_key_array_new(compiler, arena, &parts->keys);
   }
   if (err == NK_SUCCESS) {
-    err = ink_u32_array_array_new(compiler, &parts->fold_classes);
+    err = ink_u32_array_array_new(compiler, arena, &parts->fold_classes);
   }
   return err;
 }
 
 static nk_error_t add_node(
   ink_compiler_t* compiler,
+  nk_arena_t* arena,
   class_set_parts_t* parts,
   ink_class_set_kind_t kind,
   size_t subtree_end,
@@ -130,55 +149,56 @@ static nk_error_t add_node(
   size_t span_offset
 ) {
   ink_usize_array_t* keys;
-  nk_error_t err = ink_usize_array_new(compiler, &keys);
+  nk_error_t err = ink_usize_array_new(compiler, arena, &keys);
   if (err == NK_SUCCESS && kind == INK_CLASS_SET_KIND_STRINGS) {
-    err = ink_usize_array_push(compiler, keys, key);
+    err = ink_usize_array_push(compiler, arena, keys, key);
   }
   if (err == NK_SUCCESS && ranges == NULL) {
-    err = ink_code_range_array_new(compiler, &ranges);
+    err = ink_code_range_array_new(compiler, arena, &ranges);
   }
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_class_set_node_t node = {kind, subtree_end, ranges, keys, span_offset, 3};
-  return ink_class_set_node_array_push(compiler, parts->nodes, node);
+  return ink_class_set_node_array_push(compiler, arena, parts->nodes, node);
 }
 
 // The key of the string `ab` (its codes, and no character).
-static nk_error_t add_key_ab(ink_compiler_t* compiler, class_set_parts_t* parts) {
+static nk_error_t add_key_ab(ink_compiler_t* compiler, nk_arena_t* arena, class_set_parts_t* parts) {
   ink_class_set_key_t key;
-  nk_error_t err = ink_u32_array_new(compiler, &key.codes);
+  nk_error_t err = ink_u32_array_new(compiler, arena, &key.codes);
   if (err == NK_SUCCESS) {
-    err = ink_u32_array_new(compiler, &key.chars);
+    err = ink_u32_array_new(compiler, arena, &key.chars);
   }
   if (err == NK_SUCCESS) {
-    err = ink_u32_array_push(compiler, key.codes, 'a');
+    err = ink_u32_array_push(compiler, arena, key.codes, 'a');
   }
   if (err == NK_SUCCESS) {
-    err = ink_u32_array_push(compiler, key.codes, 'b');
+    err = ink_u32_array_push(compiler, arena, key.codes, 'b');
   }
-  return err == NK_SUCCESS ? ink_class_set_key_array_push(compiler, parts->keys, key) : err;
+  return err == NK_SUCCESS ? ink_class_set_key_array_push(compiler, arena, parts->keys, key) : err;
 }
 
 // `[a-z&&[^\q{ab}]]`: an intersection of the codes `a`..`z` and of the
 // complement (at 7) of the strings `ab`.
-static nk_error_t make_complement_of_strings(ink_compiler_t* compiler, class_set_parts_t* parts) {
+static nk_error_t make_complement_of_strings(ink_compiler_t* compiler, nk_arena_t* arena, class_set_parts_t* parts) {
   static const uint32_t letters[] = {'a', 'z'};
-  nk_error_t err = new_parts(compiler, parts);
+  nk_error_t err = new_parts(compiler, arena, parts);
   if (err == NK_SUCCESS) {
-    err = add_key_ab(compiler, parts);
+    err = add_key_ab(compiler, arena, parts);
   }
   if (err == NK_SUCCESS) {
-    err = add_node(compiler, parts, INK_CLASS_SET_KIND_INTERSECTION, 4, NULL, 0, 0);
+    err = add_node(compiler, arena, parts, INK_CLASS_SET_KIND_INTERSECTION, 4, NULL, 0, 0);
   }
   if (err == NK_SUCCESS) {
-    err = add_node(compiler, parts, INK_CLASS_SET_KIND_RANGES, 2, make_ranges(compiler, letters, 1), 0, 0);
+    err =
+      add_node(compiler, arena, parts, INK_CLASS_SET_KIND_RANGES, 2, make_ranges(compiler, arena, letters, 1), 0, 0);
   }
   if (err == NK_SUCCESS) {
-    err = add_node(compiler, parts, INK_CLASS_SET_KIND_COMPLEMENT, 4, NULL, 0, 7);
+    err = add_node(compiler, arena, parts, INK_CLASS_SET_KIND_COMPLEMENT, 4, NULL, 0, 7);
   }
   if (err == NK_SUCCESS) {
-    err = add_node(compiler, parts, INK_CLASS_SET_KIND_STRINGS, 4, NULL, 0, 0);
+    err = add_node(compiler, arena, parts, INK_CLASS_SET_KIND_STRINGS, 4, NULL, 0, 0);
   }
   return err;
 }
@@ -187,6 +207,7 @@ static void test_class_sets(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
   ink_compiler_init(&compiler, 1 << 20);
+  nk_arena_t* arena = &compiler.arenas[0];
 
   // `[a-z--[b-y]]` and the string `ab`, a union: the characters `a` and `z`,
   // and the sequence `ab`.
@@ -194,17 +215,17 @@ static void test_class_sets(const void* arg) {
   static const uint32_t middle[] = {'b', 'y'};
   static const uint32_t ends[] = {'a', 'a', 'z', 'z'};
   class_set_parts_t parts;
-  CHECK(new_parts(&compiler, &parts) == NK_SUCCESS, "new parts");
-  CHECK(add_key_ab(&compiler, &parts) == NK_SUCCESS, "a key");
-  ink_code_range_array_t* letter_ranges = make_ranges(&compiler, letters, 1);
-  ink_code_range_array_t* middle_ranges = make_ranges(&compiler, middle, 1);
-  CHECK(add_node(&compiler, &parts, INK_CLASS_SET_KIND_UNION, 5, NULL, 0, 0) == NK_SUCCESS, "a node");
-  CHECK(add_node(&compiler, &parts, INK_CLASS_SET_KIND_DIFFERENCE, 4, NULL, 0, 0) == NK_SUCCESS, "a node");
-  CHECK(add_node(&compiler, &parts, INK_CLASS_SET_KIND_RANGES, 3, letter_ranges, 0, 0) == NK_SUCCESS, "a node");
-  CHECK(add_node(&compiler, &parts, INK_CLASS_SET_KIND_RANGES, 4, middle_ranges, 0, 0) == NK_SUCCESS, "a node");
-  CHECK(add_node(&compiler, &parts, INK_CLASS_SET_KIND_STRINGS, 5, NULL, 0, 0) == NK_SUCCESS, "a node");
+  CHECK(new_parts(&compiler, arena, &parts) == NK_SUCCESS, "new parts");
+  CHECK(add_key_ab(&compiler, arena, &parts) == NK_SUCCESS, "a key");
+  ink_code_range_array_t* letter_ranges = make_ranges(&compiler, arena, letters, 1);
+  ink_code_range_array_t* middle_ranges = make_ranges(&compiler, arena, middle, 1);
+  CHECK(add_node(&compiler, arena, &parts, INK_CLASS_SET_KIND_UNION, 5, NULL, 0, 0) == NK_SUCCESS, "a node");
+  CHECK(add_node(&compiler, arena, &parts, INK_CLASS_SET_KIND_DIFFERENCE, 4, NULL, 0, 0) == NK_SUCCESS, "a node");
+  CHECK(add_node(&compiler, arena, &parts, INK_CLASS_SET_KIND_RANGES, 3, letter_ranges, 0, 0) == NK_SUCCESS, "a node");
+  CHECK(add_node(&compiler, arena, &parts, INK_CLASS_SET_KIND_RANGES, 4, middle_ranges, 0, 0) == NK_SUCCESS, "a node");
+  CHECK(add_node(&compiler, arena, &parts, INK_CLASS_SET_KIND_STRINGS, 5, NULL, 0, 0) == NK_SUCCESS, "a node");
   ink_class_set_t set;
-  nk_error_t err = ink_class_set_init(&compiler, &set, parts.nodes, parts.keys, parts.fold_classes, false);
+  nk_error_t err = ink_class_set_init(&compiler, arena, &set, parts.nodes, parts.keys, parts.fold_classes, false);
   if (CHECK(err == NK_SUCCESS, "the class set: %d", (int)err)) {
     check_ranges(set.singles, ends, 2, "the characters of the class set");
     if (CHECK_EQ(set.sequences->len, 1, "the sequences of the class set")) {
@@ -213,8 +234,8 @@ static void test_class_sets(const void* arg) {
   }
 
   // A complement of a set that has a sequence is an error of the pattern at the complement.
-  CHECK(make_complement_of_strings(&compiler, &parts) == NK_SUCCESS, "the parts");
-  err = ink_class_set_init(&compiler, &set, parts.nodes, parts.keys, parts.fold_classes, false);
+  CHECK(make_complement_of_strings(&compiler, arena, &parts) == NK_SUCCESS, "the parts");
+  err = ink_class_set_init(&compiler, arena, &set, parts.nodes, parts.keys, parts.fold_classes, false);
   CHECK_EQ(err, NK_ERR_COMPLEMENT_OF_STRINGS, "the error of a complement of strings");
   CHECK_EQ(compiler.error_offset, 7, "the offset of the error");
   CHECK_EQ(compiler.error_length, 3, "the length of the error");
@@ -227,28 +248,29 @@ static void test_arena_limit(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
   ink_compiler_init(&compiler, 1 << 20);
+  nk_arena_t* arena = &compiler.arenas[0];
   enum { COUNT = 2000 };
   ink_code_range_array_t* ranges = NULL;
-  CHECK(ink_code_range_array_new(&compiler, &ranges) == NK_SUCCESS, "a new array");
+  CHECK(ink_code_range_array_new(&compiler, arena, &ranges) == NK_SUCCESS, "a new array");
   for (uint32_t i = COUNT; i > 0; i--) {
     ink_code_range_t range = {2 * i, 2 * i};
-    CHECK(ink_code_range_array_push(&compiler, ranges, range) == NK_SUCCESS, "a push");
+    CHECK(ink_code_range_array_push(&compiler, arena, ranges, range) == NK_SUCCESS, "a push");
   }
 
   ink_compiler_t small;
   ink_compiler_init(&small, 4096);
   ink_code_range_array_t* result = NULL;
-  nk_error_t err = ink_code_ranges_normalize(&small, ranges, &result);
+  nk_error_t err = ink_code_ranges_normalize(&small, &small.arenas[0], ranges, &result);
   CHECK_EQ(err, NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED, "the limit of the arena of normalize");
   ink_compiler_free(&small);
 
   ink_code_range_array_t* sorted = NULL;
-  CHECK(ink_code_ranges_normalize(&compiler, ranges, &sorted) == NK_SUCCESS, "normalize in a larger arena");
+  CHECK(ink_code_ranges_normalize(&compiler, arena, ranges, &sorted) == NK_SUCCESS, "normalize in a larger arena");
   if (CHECK_EQ(sorted->len, COUNT, "the ranges that do not touch")) {
     CHECK_EQ(sorted->items[0].first, 2, "the first range");
   }
   ink_compiler_init(&small, 4096);
-  err = ink_code_ranges_complement(&small, sorted, &result);
+  err = ink_code_ranges_complement(&small, &small.arenas[0], sorted, &result);
   CHECK_EQ(err, NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED, "the limit of the arena of complement");
   ink_compiler_free(&small);
   ink_compiler_free(&compiler);
@@ -275,6 +297,7 @@ static void test_sort(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
   ink_compiler_init(&compiler, 1 << 20);
+  nk_arena_t* arena = &compiler.arenas[0];
   enum { MAX_LEN = 1000 };
   static keyed_t items[MAX_LEN];
   static const size_t lens[] = {0, 1, 2, 3, 15, 16, 17, 31, 32, 33, 48, 64, 65, 100, 257, MAX_LEN};
@@ -286,7 +309,10 @@ static void test_sort(const void* arg) {
       items[i] = (keyed_t){(seed >> 16) % 23, (uint32_t)i};
     }
     size_t calls = 0;
-    if (!CHECK(ink_compiler_sort(&compiler, items, len, sizeof(keyed_t), compare_keys, &calls) == NK_SUCCESS, "sort")) {
+    if (!CHECK(
+          ink_compiler_sort(&compiler, arena, items, len, sizeof(keyed_t), compare_keys, &calls) == NK_SUCCESS,
+          "sort"
+        )) {
       continue;
     }
     for (size_t i = 1; i < len; i++) {
@@ -298,14 +324,14 @@ static void test_sort(const void* arg) {
       }
     }
   }
-  // The room of the sort stays for the next sorts, in the arena.
-  CHECK_EQ(compiler.scratch_size, MAX_LEN * sizeof(keyed_t), "the room of the sorts");
+  // The room of the sorts is released after each.
+  CHECK_EQ(arena->size, 0, "the room of the sorts");
 
   // The error of the arena when it has no room for the sort.
   ink_compiler_t small;
   ink_compiler_init(&small, 4096);
   size_t calls = 0;
-  nk_error_t err = ink_compiler_sort(&small, items, MAX_LEN, sizeof(keyed_t), compare_keys, &calls);
+  nk_error_t err = ink_compiler_sort(&small, &small.arenas[0], items, MAX_LEN, sizeof(keyed_t), compare_keys, &calls);
   CHECK_EQ(err, NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED, "the limit of the arena of the sort");
   ink_compiler_free(&small);
   ink_compiler_free(&compiler);

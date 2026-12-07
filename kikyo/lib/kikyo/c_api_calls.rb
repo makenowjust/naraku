@@ -214,7 +214,7 @@ module Kikyo
       when :capped
         cap = inputs[output.cap][0]
         array = operand(lvalue_text(lvalue), PRIMARY)
-        call_checked(Call.new(array_fn(output.type, :new_capacity), [text('compiler'), cap, text(address_of(lvalue))]))
+        call_checked(Call.new(array_fn(output.type, :new_capacity), [text('compiler'), text('arena'), cap, text(address_of(lvalue))]))
         after << (lambda do |total|
           total = text("#{operand(total, PRIMARY)}.written") if output.total == :written
           @out.line("#{array}->len = #{operand(total, RELATIONAL + 1)} < #{operand(cap, RELATIONAL + 1)} ? " \
@@ -226,7 +226,7 @@ module Kikyo
         @out.line("#{Types.c_value(output.elem)} #{items}[#{output.fixed}];")
         after << (lambda do |count|
           assert_line("#{operand(count, RELATIONAL + 1)} <= #{output.fixed}")
-          call_checked(Call.new(array_fn(output.type, :from), [text('compiler'), text(items), count, text(address_of(lvalue))]))
+          call_checked(Call.new(array_fn(output.type, :from), [text('compiler'), text('arena'), text(items), count, text(address_of(lvalue))]))
         end)
         text(items)
       when :ranges, :strings
@@ -235,7 +235,7 @@ module Kikyo
         @out.line("#{c} #{converted} = {0};")
         conversion = array_fn(Types.storage(output.type), :"of_#{output.kind}")
         after << (lambda do |_|
-          call_checked(Call.new(conversion, [text('compiler'), text(converted), text(address_of(lvalue))]))
+          call_checked(Call.new(conversion, [text('compiler'), text('arena'), text(converted), text(address_of(lvalue))]))
         end)
         text("&#{converted}", UNARY)
       else text(address_of(lvalue), UNARY)

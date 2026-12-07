@@ -38,23 +38,23 @@ module Kikyo
     def fallible_call(ir, result)
       case ir
       when IR::Call
-        args = [text('compiler')]
+        args = [text('compiler'), text('arena')]
         args << (ir.receiver ? value(ir.receiver) : text('self')) if ir.callee.instance? && ir.callee.uses_self
         args.concat(ir.args.map { value(it) })
         args << result if result
         Call.new(ir.callee.c_name, args)
-      when IR::NewArray, IR::NewMap then Call.new(array_fn(ir.type, :new), [text('compiler'), result])
-      when IR::FilledArray then Call.new(array_fn(ir.type, :new_filled), [text('compiler'), value(ir.size), value(ir.value), result])
-      when IR::DupArray then Call.new(array_fn(ir.type, :dup), [text('compiler'), value(ir.array), result])
-      when IR::Concat then Call.new(array_fn(ir.type, :concat), [text('compiler'), value(ir.left), value(ir.right), result])
-      when IR::Uniq then Call.new(array_fn(ir.type, :uniq), [text('compiler'), value(ir.array), result])
-      when IR::Flatten then Call.new(array_fn(ir.array.type, :flatten), [text('compiler'), value(ir.array), result])
+      when IR::NewArray, IR::NewMap then Call.new(array_fn(ir.type, :new), [text('compiler'), text('arena'), result])
+      when IR::FilledArray then Call.new(array_fn(ir.type, :new_filled), [text('compiler'), text('arena'), value(ir.size), value(ir.value), result])
+      when IR::DupArray then Call.new(array_fn(ir.type, :dup), [text('compiler'), text('arena'), value(ir.array), result])
+      when IR::Concat then Call.new(array_fn(ir.type, :concat), [text('compiler'), text('arena'), value(ir.left), value(ir.right), result])
+      when IR::Uniq then Call.new(array_fn(ir.type, :uniq), [text('compiler'), text('arena'), value(ir.array), result])
+      when IR::Flatten then Call.new(array_fn(ir.array.type, :flatten), [text('compiler'), text('arena'), value(ir.array), result])
       when IR::Slice
-        Call.new(array_fn(ir.type, :slice), [text('compiler'), value(ir.array), value(ir.start), value(ir.length), result])
+        Call.new(array_fn(ir.type, :slice), [text('compiler'), text('arena'), value(ir.array), value(ir.start), value(ir.length), result])
       when IR::CArrayField
         base = c_struct_pointer(ir.base)
         items = base ? "#{operand(base, PRIMARY)}->#{ir.field}" : "#{operand(value(ir.base), PRIMARY)}.#{ir.field}"
-        Call.new(array_fn(ir.type, :from), [text('compiler'), text(items), text(ir.length.to_s), result])
+        Call.new(array_fn(ir.type, :from), [text('compiler'), text('arena'), text(items), text(ir.length.to_s), result])
       end
     end
 
@@ -63,11 +63,11 @@ module Kikyo
       return_on_error(@out)
     end
 
-    # The call of a stage (`IR::Stage`) in an arena of its own: its arguments
-    # in the arena of the caller, the stage in a new one (whose arena is freed
-    # if it fails), and its result copied into another (`CCopies`), which is
-    # then the arena of the caller, with the arena of the stage and that of
-    # the caller before it freed (naraku/internal/compiler_runtime.h).
+    # The call of a stage (`IR::Stage`) in arenas of its own: its arguments
+    # in the arenas of the caller, the stage in new ones (freed if it fails),
+    # and its result copied into new ones again (`CCopies`, into `arena`),
+    # which are then those of the caller, with the arenas of the stage and
+    # those of the caller before it freed (naraku/internal/compiler_runtime.h).
     def stage_statement(ir)
       call = ir.call
       local = ir.target&.local
@@ -97,7 +97,7 @@ module Kikyo
         return
       end
 
-      copy = Call.new(CCopies.function(local.type), [text('compiler'), text(local.c_name), text("&#{local.c_name}")])
+      copy = Call.new(CCopies.function(local.type), [text('compiler'), text('arena'), text(local.c_name), text("&#{local.c_name}")])
       @out.statement('err = ', copy, ';')
       @out.line('ink_compiler_end_stage(compiler);')
       return_on_error(@out)
