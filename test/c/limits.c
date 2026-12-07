@@ -1,11 +1,17 @@
+// For pthread_attr_setstacksize.
+#define _POSIX_C_SOURCE 200809L
+
 #include "test_support.h"
 
 #include <naraku/encoding.h>
-#include <naraku/limits.h>
+#include <naraku/internal/compile.h>
 #include <naraku/internal/syntax.h>
+#include <naraku/limits.h>
 #include <naraku/syntax.h>
 
+#include <pthread.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 static void test_pattern_limits_default(const void* arg) {
@@ -174,10 +180,116 @@ static void test_stack_base(const void* arg) {
   }
 }
 
+static char* nested_groups(size_t depth) {
+  char* pattern = test_xmalloc(2 * depth + 2);
+  memset(pattern, '(', depth);
+  pattern[depth] = 'a';
+  memset(pattern + depth + 1, ')', depth);
+  pattern[2 * depth + 1] = '\0';
+  return pattern;
+}
+
+#ifndef NARAKU_TEST_INSTRUMENTED
+static void test_stack_of_nesting(const void* arg) {
+  (void)arg;
+  enum { BYTES_PER_NESTING = 1000 };
+  char* pattern = nested_groups(NK_DEFAULT_MAX_PARSE_DEPTH);
+  for (int light = 0; light < 2; light++) {
+    CHECK_EQ(
+      parse_from(pattern, 0, NK_DEFAULT_MAX_PARSE_DEPTH * BYTES_PER_NESTING, light),
+      NK_SUCCESS,
+      "the deepest nesting (light: %d)",
+      light
+    );
+  }
+  free(pattern);
+}
+#endif
+
+typedef struct {
+  nk_parser_t parser;
+  nk_node_t* root;
+  ink_program_t* prog;
+  nk_error_t err;
+} deep_nesting_t;
+
+static void* parse_deep_nesting(void* arg) {
+  deep_nesting_t* deep = arg;
+  deep->err = nk_parser_parse(&deep->parser, &deep->root);
+  if (deep->err == NK_SUCCESS) {
+    deep->err = nk_parser_postprocess(&deep->parser, deep->root);
+  }
+  return NULL;
+}
+
+static void* compile_deep_nesting(void* arg) {
+  deep_nesting_t* deep = arg;
+  ink_compiler_t compiler;
+  ink_compiler_init(&compiler, (size_t)1 << 30);
+  ink_compile_options_t options = {
+    .optimize = true,
+    .max_linear_memo_keys_per_char = INK_LOWERING_DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR,
+  };
+  nk_encoding_cache_t* encoding_cache = nk_encoding_cache_new();
+  if (encoding_cache == NULL) {
+    deep->err = NK_ERR_MEMORY_ALLOCATION_FAILED;
+  } else {
+    deep->err =
+      ink_program_of(&compiler, &deep->parser, deep->root, &nk_encoding_utf_8, encoding_cache, &options, &deep->prog);
+    nk_encoding_cache_free(encoding_cache);
+  }
+  ink_compiler_free(&compiler);
+  return NULL;
+}
+
+static bool run_on_stack(void* (*fn)(void*), void* arg, size_t stack_size) {
+  pthread_attr_t attr;
+  if (pthread_attr_init(&attr) != 0) {
+    return false;
+  }
+  pthread_t thread;
+  bool started = pthread_attr_setstacksize(&attr, stack_size) == 0 && pthread_create(&thread, &attr, fn, arg) == 0;
+  pthread_attr_destroy(&attr);
+  return started && pthread_join(thread, NULL) == 0;
+}
+
+static void test_compile_deep_nesting_on_a_small_stack(const void* arg) {
+  (void)arg;
+  enum { DEPTH = 10000 };
+  char* pattern = nested_groups(DEPTH);
+  nk_parser_options_t options = nk_parser_options_default();
+  options.limits.max_parse_depth = DEPTH;
+  deep_nesting_t deep = {.root = NULL, .prog = NULL, .err = NK_SUCCESS};
+  nk_error_t err = nk_parser_init(
+    (const uint8_t*)pattern,
+    (const uint8_t*)pattern + strlen(pattern),
+    &nk_encoding_utf_8,
+    options,
+    &deep.parser
+  );
+  if (
+    CHECK_EQ(err, NK_SUCCESS, "init") && CHECK(run_on_stack(parse_deep_nesting, &deep, (size_t)64 << 20), "parse") &&
+    CHECK_EQ(deep.err, NK_SUCCESS, "the parsing") &&
+    CHECK(run_on_stack(compile_deep_nesting, &deep, (size_t)128 << 10), "compile") &&
+    CHECK_EQ(deep.err, NK_SUCCESS, "the compiling")
+  ) {
+    CHECK_EQ(ink_program_num_captures(deep.prog), DEPTH, "the groups");
+  }
+  if (deep.prog != NULL) {
+    ink_program_free(deep.prog);
+  }
+  nk_parser_free(&deep.parser);
+  free(pattern);
+}
+
 void limits_register(test_add_fn_t add) {
   add("limits/pattern_limits_default", test_pattern_limits_default, NULL);
   add("limits/match_limits_default", test_match_limits_default, NULL);
   add("limits/execution_settings", test_execution_settings, NULL);
   add("limits/max_nfa_size_setting", test_max_nfa_size_setting, NULL);
   add("limits/stack_base", test_stack_base, NULL);
+#ifndef NARAKU_TEST_INSTRUMENTED
+  add("limits/stack_of_nesting", test_stack_of_nesting, NULL);
+#endif
+  add("limits/compile_deep_nesting_on_a_small_stack", test_compile_deep_nesting_on_a_small_stack, NULL);
 }
