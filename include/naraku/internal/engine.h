@@ -716,8 +716,10 @@ typedef struct ink_program {
    * the table `head` (none 0 without `INK_PREFILTER_HEAD`): 0 if it rules the
    * position out; otherwise 1 if the byte begins a character wherever it is
    * (and for the end), 2 if it may be one after the first of a character.
+   * Without `INK_PREFILTER_HEAD`, a static table of the scheme, if it has
+   * one (see `heads`).
    */
-  uint8_t prefilter_table[INK_PEEK_SIZE];
+  const uint8_t* prefilter_table;
   /**
    * The number of the bytes that `prefilter_table` lets through (the end of
    * the string not counted), and the first 3 of them: a search finds the
@@ -738,8 +740,11 @@ typedef struct ink_program {
    * for the literals.
    */
   ink_teddy_t* prefilter_teddy;
-  /** Whether each byte begins a character wherever it is. */
-  bool heads[256];
+  /**
+   * Whether each byte begins a character wherever it is: a static table of
+   * the scheme, if it has one, otherwise in the block of the program.
+   */
+  const bool* heads;
   /** Whether the newline is its byte, which is no other byte of a character. */
   bool newline_byte;
   /**
