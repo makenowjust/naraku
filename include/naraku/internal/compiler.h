@@ -2560,15 +2560,6 @@ typedef struct {
 } ink_prefilter_literals_literal_place_t;
 
 /**
- * The bytes before the sets with the bytes of the sets after them
- * (`spell`), and whether they are with all the sets.
- */
-typedef struct {
-  ink_u8_array_array_t* prefixes;
-  bool complete;
-} ink_prefilter_literals_spelling_t;
-
-/**
  * An array of `ink_prefilter_literals_literal_place_t` (an Array of Ruby), in an arena of the compiler.
  */
 typedef struct {
@@ -4001,6 +3992,7 @@ typedef struct {
   ink_prefilter_byte_sets_t* byte_sets;
   ink_prefilter_literals_literal_place_array_t* stack;
   ink_u8_array_array_t* literals;
+  ink_u8_array_array_t* spelled;
 } ink_prefilter_literals_t;
 
 /**
@@ -10807,6 +10799,14 @@ ink_automaton_pending_copy_array_clear(ink_compiler_t* compiler, ink_automaton_p
 /**
  * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
  */
+static inline void ink_u8_array_array_clear(ink_compiler_t* compiler, ink_u8_array_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_u8_array_t*));
+  *array = (ink_u8_array_array_t){NULL, 0, 0};
+}
+
+/**
+ * Empties `array` (`array.clear`): its items are put back into the arena of `compiler` that has them.
+ */
 static inline void ink_u32_array_array_clear(ink_compiler_t* compiler, ink_u32_array_array_t* array) {
   ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_u32_array_t*));
   *array = (ink_u32_array_array_t){NULL, 0, 0};
@@ -13289,6 +13289,12 @@ nk_error_t ink_prefilter_literals_init(
  * negative lookaround, and into each branch of a choice. While the
  * paths would be more than `MAX_LITERALS`, each ends where it would
  * branch.
+ *
+ * A place is reached again only at the beginning of a block where the
+ * paths join (`joins`): elsewhere the paths to it are one, as a path
+ * that branches goes on with other bytes in each branch. So only those
+ * places are kept to be skipped when they are reached again, and the
+ * others are counted.
  */
 nk_error_t ink_prefilter_literals_find(
   ink_compiler_t* compiler,

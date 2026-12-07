@@ -63,6 +63,13 @@ static nk_error_t ink_prefilter_rows_scan_op(
 );
 static ink_lengths_length_t ink_prefilter_rows_add(ink_lengths_length_t pos, ink_lengths_length_t len);
 static nk_error_t ink_prefilter_rows_flush(ink_compiler_t* compiler, nk_arena_t* arena, ink_prefilter_rows_t* self);
+static nk_error_t ink_prefilter_literals_joins(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_prefilter_literals_t* self,
+  ink_bool_array_t** out_result
+);
+static void ink_prefilter_literals_enter(ink_bool_array_t* entered, ink_bool_array_t* joins, size_t block);
 static bool ink_prefilter_literals_begins_with(ink_u8_array_t* literal, ink_u8_array_t* prefix);
 static nk_error_t ink_prefilter_literals_paths(
   ink_compiler_t* compiler,
@@ -84,10 +91,11 @@ static nk_error_t ink_prefilter_literals_paths_after(
 static nk_error_t ink_prefilter_literals_spell(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
+  ink_prefilter_literals_t* self,
   ink_u8_array_t* prefix,
   ink_first_bytes_byte_set_array_t* sets,
   size_t budget,
-  ink_prefilter_literals_spelling_t* out_result
+  bool* out_result
 );
 static uint32_t ink_prefilter_reader_bound(size_t value);
 static nk_error_t ink_prefilter_reader_max_to_end(
@@ -1148,6 +1156,11 @@ nk_error_t ink_prefilter_literals_init(
   if (err != NK_SUCCESS) {
     return err;
   }
+  // The bytes that `spell` makes, read before it is called again.
+  err = ink_u8_array_array_new(compiler, arena, &self->spelled);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
   return NK_SUCCESS;
 }
 
@@ -1172,31 +1185,42 @@ nk_error_t ink_prefilter_literals_find(
   nk_error_t err;
   nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_bool_array_t* joined;
+  err = ink_prefilter_literals_joins(compiler, scratch, self, &joined);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
   ink_prefilter_literals_literal_place_set_t* seen;
   err = ink_prefilter_literals_literal_place_set_new(compiler, scratch, &seen);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
+  size_t count = 0;
   while (self->stack->len != 0) {
     INK_ASSERT(self->stack->len > 0);
     ink_prefilter_literals_literal_place_t last = self->stack->items[self->stack->len - 1];
     self->stack->len--;
     ink_prefilter_literals_literal_place_t place = last;
-    if (ink_prefilter_literals_literal_place_set_include(seen, place)) {
-      continue;
-    }
-    if (seen->len == INK_PREFILTER_LITERALS_MAX_LITERAL_STATES) {
-      *out_result = NULL;
-      return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
-    }
-    err = ink_prefilter_literals_literal_place_set_add(compiler, scratch, seen, place);
-    if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
-    }
     ink_prefilter_literals_literal_place_t literal_place = place;
     size_t block = literal_place.block;
     size_t i = literal_place.index;
     ink_u8_array_t* prefix = literal_place.prefix;
+    bool at_join = i == 0 && joined->items[block];
+    if (at_join && ink_prefilter_literals_literal_place_set_include(seen, place)) {
+      continue;
+    }
+    if (count == INK_PREFILTER_LITERALS_MAX_LITERAL_STATES) {
+      *out_result = NULL;
+      return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+    }
+    INK_ASSERT(count <= SIZE_MAX - 1);
+    count += 1;
+    if (at_join) {
+      err = ink_prefilter_literals_literal_place_set_add(compiler, scratch, seen, place);
+      if (err != NK_SUCCESS) {
+        return ink_compiler_leave(scratch, scratch_mark, err);
+      }
+    }
     INK_ASSERT(INK_PREFILTER_LITERALS_MAX_LITERALS >= self->literals->len);
     INK_ASSERT(INK_PREFILTER_LITERALS_MAX_LITERALS - self->literals->len >= self->stack->len);
     err = ink_prefilter_literals_paths(
@@ -1257,6 +1281,69 @@ nk_error_t ink_prefilter_literals_find(
   }
   *out_result = kept;
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+}
+
+/**
+ * Whether the paths may join at the beginning of each block: it is
+ * entered by two edges or more that they go on by (`paths_after`), or
+ * it is the first block, where they begin, and is entered by one.
+ */
+static nk_error_t ink_prefilter_literals_joins(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_prefilter_literals_t* self,
+  ink_bool_array_t** out_result
+) {
+  nk_error_t err;
+  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_bool_array_t* entered;
+  err = ink_bool_array_new_filled(compiler, scratch, self->ir->blocks->len, false, &entered);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  ink_bool_array_t* joins;
+  err = ink_bool_array_new_filled(compiler, arena, self->ir->blocks->len, false, &joins);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  entered->items[0] = true;
+  ink_ir_block_array_t* blocks = self->ir->blocks;
+  for (size_t i = 0; i < blocks->len; i++) {
+    ink_ir_block_t b = blocks->items[i];
+    ink_ir_term_t term = b.term;
+    switch (term.tag) {
+      case INK_IR_TERM_GOTO:
+        ink_prefilter_literals_enter(entered, joins, term.as.goto_.block);
+        break;
+      case INK_IR_TERM_SPLIT:
+      {
+        ink_usize_array_t* blocks_2 = term.as.split.blocks;
+        for (size_t j = 0; j < blocks_2->len; j++) {
+          size_t item = blocks_2->items[j];
+          ink_prefilter_literals_enter(entered, joins, item);
+        }
+        break;
+      }
+      case INK_IR_TERM_REPEAT:
+        ink_prefilter_literals_enter(entered, joins, term.as.repeat.body);
+        break;
+      case INK_IR_TERM_NEG_LOOK:
+        ink_prefilter_literals_enter(entered, joins, term.as.neg_look.after);
+        break;
+      default:
+        break;
+    }
+  }
+  *out_result = joins;
+  return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+}
+
+static void ink_prefilter_literals_enter(ink_bool_array_t* entered, ink_bool_array_t* joins, size_t block) {
+  if (entered->items[block]) {
+    joins->items[block] = true;
+  }
+  entered->items[block] = true;
 }
 
 static bool ink_prefilter_literals_begins_with(ink_u8_array_t* literal, ink_u8_array_t* prefix) {
@@ -1322,16 +1409,14 @@ static nk_error_t ink_prefilter_literals_paths(
       }
       ink_first_bytes_byte_set_array_t* sets = known.sets;
       bool all = known.all;
-      ink_prefilter_literals_spelling_t spelling;
-      err = ink_prefilter_literals_spell(compiler, arena, prefix, sets, budget, &spelling);
+      bool complete;
+      err = ink_prefilter_literals_spell(compiler, arena, self, prefix, sets, budget, &complete);
       if (err != NK_SUCCESS) {
         return ink_compiler_leave(scratch, scratch_mark, err);
       }
-      ink_u8_array_array_t* prefixes = spelling.prefixes;
-      bool complete = spelling.complete;
       if (!(complete && all)) {
-        for (size_t k = 0; k < prefixes->len; k++) {
-          ink_u8_array_t* item = prefixes->items[k];
+        for (size_t k = 0; k < self->spelled->len; k++) {
+          ink_u8_array_t* item = self->spelled->items[k];
           err = ink_u8_array_array_push(compiler, arena, self->literals, item);
           if (err != NK_SUCCESS) {
             return ink_compiler_leave(scratch, scratch_mark, err);
@@ -1339,9 +1424,9 @@ static nk_error_t ink_prefilter_literals_paths(
         }
         return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
       }
-      if (prefixes->len > 1) {
-        for (size_t k = 0; k < prefixes->len; k++) {
-          ink_u8_array_t* item = prefixes->items[k];
+      if (self->spelled->len > 1) {
+        for (size_t k = 0; k < self->spelled->len; k++) {
+          ink_u8_array_t* item = self->spelled->items[k];
           INK_ASSERT(i <= SIZE_MAX - 1);
           err = ink_prefilter_literals_literal_place_array_push(
             compiler,
@@ -1355,7 +1440,7 @@ static nk_error_t ink_prefilter_literals_paths(
         }
         return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
       }
-      prefix = prefixes->items[0];
+      prefix = self->spelled->items[0];
       INK_ASSERT(i <= SIZE_MAX - 1);
       i += 1;
     }
@@ -1460,37 +1545,40 @@ static nk_error_t ink_prefilter_literals_paths_after(
 /**
  * The bytes `prefix` with each byte of each set of the bytes `sets` in
  * turn, while they are at most `budget` and `MAX_LITERAL_LEN` bytes,
- * and whether they are with all the sets.
+ * into `@spelled` (`prefix` itself if they are with no set), and
+ * whether they are with all the sets. They are counted first, and then
+ * each is made once, in the order of their bytes.
  */
 static nk_error_t ink_prefilter_literals_spell(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
+  ink_prefilter_literals_t* self,
   ink_u8_array_t* prefix,
   ink_first_bytes_byte_set_array_t* sets,
   size_t budget,
-  ink_prefilter_literals_spelling_t* out_result
+  bool* out_result
 ) {
   nk_error_t err;
   nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_u8_array_array_t* prefixes;
-  err = ink_u8_array_array_new(compiler, arena, &prefixes);
+  ink_u8_array_array_clear(compiler, self->spelled);
+  // The bytes of each set that they are with.
+  ink_u8_array_array_t* choices;
+  err = ink_u8_array_array_new(compiler, scratch, &choices);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  err = ink_u8_array_array_push(compiler, arena, prefixes, prefix);
-  if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
-  }
-  for (size_t i = 0; i < sets->len; i++) {
-    ink_first_bytes_byte_set_t set = sets->items[i];
+  size_t count = 1;
+  bool complete = true;
+  size_t k = 0;
+  while (k < sets->len) {
     ink_u8_array_t* bytes;
     err = ink_u8_array_new(compiler, scratch, &bytes);
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);
     }
     for (size_t item = 0; item < 256; item++) {
-      if (ink_first_bytes_byte_set_any_bits(set, ink_first_bytes_byte_set_bit(item))) {
+      if (ink_first_bytes_byte_set_any_bits(sets->items[k], ink_first_bytes_byte_set_bit(item))) {
         INK_ASSERT(item <= UINT8_MAX);
         err = ink_u8_array_push(compiler, scratch, bytes, (uint8_t)item);
         if (err != NK_SUCCESS) {
@@ -1498,47 +1586,72 @@ static nk_error_t ink_prefilter_literals_spell(
         }
       }
     }
-    bool either = prefixes->items[0]->len == INK_PREFILTER_LITERALS_MAX_LITERAL_LEN;
+    INK_ASSERT(prefix->len <= SIZE_MAX - choices->len);
+    bool either = prefix->len + choices->len == INK_PREFILTER_LITERALS_MAX_LITERAL_LEN;
     if (!either) {
-      INK_ASSERT(bytes->len == 0 || prefixes->len <= SIZE_MAX / bytes->len);
-      either = prefixes->len * bytes->len > budget;
+      INK_ASSERT(bytes->len == 0 || count <= SIZE_MAX / bytes->len);
+      either = count * bytes->len > budget;
     }
     if (either) {
-      *out_result = (ink_prefilter_literals_spelling_t){.prefixes = prefixes, .complete = false};
-      return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+      complete = false;
+      k = sets->len;
+    } else {
+      INK_ASSERT(bytes->len == 0 || count <= SIZE_MAX / bytes->len);
+      count *= bytes->len;
+      err = ink_u8_array_array_push(compiler, scratch, choices, bytes);
+      if (err != NK_SUCCESS) {
+        return ink_compiler_leave(scratch, scratch_mark, err);
+      }
+      INK_ASSERT(k <= SIZE_MAX - 1);
+      k += 1;
     }
-    ink_u8_array_array_t* longer;
-    err = ink_u8_array_array_new(compiler, arena, &longer);
+  }
+  if (choices->len == 0) {
+    err = ink_u8_array_array_push(compiler, arena, self->spelled, prefix);
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);
     }
-    for (size_t j = 0; j < prefixes->len; j++) {
-      ink_u8_array_t* p = prefixes->items[j];
-      for (size_t k = 0; k < bytes->len; k++) {
-        uint8_t item = bytes->items[k];
-        ink_u8_array_t* joined;
-        ink_u8_array_t* array;
-        err = ink_u8_array_new(compiler, scratch, &array);
-        if (err != NK_SUCCESS) {
-          return ink_compiler_leave(scratch, scratch_mark, err);
-        }
-        err = ink_u8_array_push(compiler, scratch, array, item);
-        if (err != NK_SUCCESS) {
-          return ink_compiler_leave(scratch, scratch_mark, err);
-        }
-        err = ink_u8_array_concat(compiler, arena, p, array, &joined);
-        if (err != NK_SUCCESS) {
-          return ink_compiler_leave(scratch, scratch_mark, err);
-        }
-        err = ink_u8_array_array_push(compiler, arena, longer, joined);
-        if (err != NK_SUCCESS) {
-          return ink_compiler_leave(scratch, scratch_mark, err);
-        }
-      }
-    }
-    prefixes = longer;
+    *out_result = complete;
+    return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
   }
-  *out_result = (ink_prefilter_literals_spelling_t){.prefixes = prefixes, .complete = true};
+  // The index of the byte of each set in the next bytes.
+  ink_usize_array_t* digits;
+  err = ink_usize_array_new_filled(compiler, scratch, choices->len, 0, &digits);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  ink_u8_array_t* after;
+  err = ink_u8_array_new_filled(compiler, scratch, choices->len, 0, &after);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  for (size_t i = 0; i < count; i++) {
+    for (size_t d = 0; d < choices->len; d++) {
+      ink_u8_array_t* bytes = choices->items[d];
+      after->items[d] = bytes->items[digits->items[d]];
+    }
+    ink_u8_array_t* joined;
+    err = ink_u8_array_concat(compiler, arena, prefix, after, &joined);
+    if (err != NK_SUCCESS) {
+      return ink_compiler_leave(scratch, scratch_mark, err);
+    }
+    err = ink_u8_array_array_push(compiler, arena, self->spelled, joined);
+    if (err != NK_SUCCESS) {
+      return ink_compiler_leave(scratch, scratch_mark, err);
+    }
+    size_t d = choices->len;
+    while (d > 0) {
+      INK_ASSERT(d >= 1);
+      d -= 1;
+      INK_ASSERT(digits->items[d] <= SIZE_MAX - 1);
+      digits->items[d] = digits->items[d] + 1;
+      if (digits->items[d] < choices->items[d]->len) {
+        break;
+      }
+      digits->items[d] = 0;
+    }
+  }
+  *out_result = complete;
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 

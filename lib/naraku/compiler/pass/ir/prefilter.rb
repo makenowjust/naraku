@@ -529,11 +529,6 @@ module Naraku
         #   # operation of it, and the bytes read before it.
         #   %a{fields: block index prefix}
         #   type literal_place = [usize, usize, Array[u8]]
-        #
-        #   # The bytes before the sets with the bytes of the sets after them
-        #   # (`spell`), and whether they are with all the sets.
-        #   %a{fields: prefixes complete}
-        #   type spelling = [Array[Array[u8]], bool]
 
         # The most literals of a set of literals (`INK_TEDDY_MAX_LITERALS`),
         # and the most bytes of each.
@@ -547,6 +542,7 @@ module Naraku
         # @rbs @byte_sets: ByteSets
         # @rbs @stack: Array[literal_place]
         # @rbs @literals: Array[Array[u8]]
+        # @rbs @spelled: Array[Array[u8]]
 
         #: (IR ir, ByteSets byte_sets) -> void
         def initialize(ir, byte_sets)
@@ -555,6 +551,8 @@ module Naraku
           # The places where the paths go on, and the literals where they end.
           @stack = [[0, 0, []]]
           @literals = []
+          # The bytes that `spell` makes, read before it is called again.
+          @spelled = []
         end
 
         # The literals that every match begins with: the known bytes that each
@@ -569,16 +567,26 @@ module Naraku
         # paths would be more than `MAX_LITERALS`, each ends where it would
         # branch.
         #
+        # A place is reached again only at the beginning of a block where the
+        # paths join (`joins`): elsewhere the paths to it are one, as a path
+        # that branches goes on with other bytes in each branch. So only those
+        # places are kept to be skipped when they are reached again, and the
+        # others are counted.
+        #
         #: () -> Array[Array[u8]]?
         def find
+          joined = joins
           seen = Set.new #: Set[literal_place]
+          count = 0 #: usize
           until @stack.empty?
             place = @stack.pop
-            next if seen.include?(place)
-            return nil if seen.size == MAX_LITERAL_STATES
-
-            seen << place
             block, i, prefix = place
+            at_join = i.zero? && joined[block]
+            next if at_join && seen.include?(place)
+            return nil if count == MAX_LITERAL_STATES
+
+            count += 1
+            seen << place if at_join
             paths(block, i, prefix, MAX_LITERALS - @literals.size - @stack.size)
             # A path may read no known byte first: its literal is empty (the
             # literals that a place adds are of one length).
@@ -593,6 +601,33 @@ module Naraku
         end
 
         private
+
+        # Whether the paths may join at the beginning of each block: it is
+        # entered by two edges or more that they go on by (`paths_after`), or
+        # it is the first block, where they begin, and is entered by one.
+        #
+        #: () -> Array[bool]
+        def joins
+          entered = Array.new(@ir.blocks.size, false) #: Array[bool]
+          joins = Array.new(@ir.blocks.size, false) #: Array[bool]
+          entered[0] = true
+          @ir.blocks.each do |b|
+            term = b.term
+            case term
+            when IR::Goto then enter(entered, joins, term.block)
+            when IR::Split then term.blocks.each { enter(entered, joins, it) }
+            when IR::Repeat then enter(entered, joins, term.body)
+            when IR::NegLook then enter(entered, joins, term.after)
+            end
+          end
+          joins
+        end
+
+        #: (Array[bool] entered, Array[bool] joins, usize block) -> void
+        def enter(entered, joins, block)
+          joins[block] = true if entered[block]
+          entered[block] = true
+        end
 
         #: (Array[u8] literal, Array[u8] prefix) -> bool
         def begins_with?(literal, prefix)
@@ -624,17 +659,17 @@ module Naraku
               i += 1
             else
               sets, all = @byte_sets.of(op, MAX_LITERAL_LEN + 1 - prefix.size)
-              prefixes, complete = spell(prefix, sets, budget)
+              complete = spell(prefix, sets, budget)
               unless complete && all
-                prefixes.each { @literals << it }
+                @spelled.each { @literals << it }
                 return
               end
-              if prefixes.size > 1
-                prefixes.each { @stack << [block, i + 1, it] }
+              if @spelled.size > 1
+                @spelled.each { @stack << [block, i + 1, it] }
                 return
               end
 
-              prefix = prefixes[0]
+              prefix = @spelled[0]
               i += 1
             end
           end
@@ -667,21 +702,51 @@ module Naraku
 
         # The bytes `prefix` with each byte of each set of the bytes `sets` in
         # turn, while they are at most `budget` and `MAX_LITERAL_LEN` bytes,
-        # and whether they are with all the sets.
+        # into `@spelled` (`prefix` itself if they are with no set), and
+        # whether they are with all the sets. They are counted first, and then
+        # each is made once, in the order of their bytes.
         #
-        #: (Array[u8] prefix, Array[byte_set] sets, usize budget) -> spelling
+        #: (Array[u8] prefix, Array[byte_set] sets, usize budget) -> bool
         def spell(prefix, sets, budget)
-          prefixes = [prefix] #: Array[Array[u8]]
-          sets.each do |set|
+          @spelled.clear
+          # The bytes of each set that they are with.
+          choices = [] #: Array[Array[u8]]
+          count = 1 #: usize
+          complete = true
+          k = 0 #: usize
+          while k < sets.size
             bytes = [] #: Array[u8]
-            256.times { bytes << it if set.anybits?(1 << it) }
-            return [prefixes, false] if prefixes[0].size == MAX_LITERAL_LEN || prefixes.size * bytes.size > budget
-
-            longer = [] #: Array[Array[u8]]
-            prefixes.each { |p| bytes.each { longer << (p + [it]) } }
-            prefixes = longer
+            256.times { bytes << it if sets[k].anybits?(1 << it) }
+            if prefix.size + choices.size == MAX_LITERAL_LEN || count * bytes.size > budget
+              complete = false
+              k = sets.size
+            else
+              count *= bytes.size
+              choices << bytes
+              k += 1
+            end
           end
-          [prefixes, true]
+          if choices.empty?
+            @spelled << prefix
+            return complete
+          end
+
+          # The index of the byte of each set in the next bytes.
+          digits = Array.new(choices.size, 0) #: Array[usize]
+          after = Array.new(choices.size, 0) #: Array[u8]
+          count.times do
+            choices.each_with_index { |bytes, d| after[d] = bytes[digits[d]] }
+            @spelled << (prefix + after)
+            d = choices.size
+            while d.positive?
+              d -= 1
+              digits[d] += 1
+              break if digits[d] < choices[d].size
+
+              digits[d] = 0
+            end
+          end
+          complete
         end
       end
 
