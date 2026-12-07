@@ -4,49 +4,33 @@ require 'json'
 require 'open3'
 
 module Kikyo
-  # The declarations of the C API that the translated methods call
-  # (`Naraku::C` and `Naraku::Internal`, see `CApi`), read from the headers by
-  # clang: the translation unit is what the header of the translated files
-  # sees (naraku/internal/compiler_runtime.h), whose syntax tree clang dumps
-  # (`-Xclang -ast-dump=json`), and whose macros the preprocessor keeps (`-E
-  # -dM`). The declarations are those whose names begin with `nk_`, `ink_`,
-  # `NK_` or `INK_`: the functions with their parameters, the structs with
-  # their fields, the enums with their enumerators, the typedefs of the other
-  # types, and the macros. The value of a macro is evaluated by clang when it
-  # is asked for, as an enumerator of its own (several in one run).
-  #
-  # The headers are read once in a process (`Headers.default`). CLANG is the
-  # command of clang (`clang` by default).
+  # The declarations of the C API that the translated methods call, read
+  # from the headers by clang. The value of a macro is evaluated by clang
+  # when it is asked for, as an enumerator of its own.
   class Headers
     # An error of clang, or of a macro that is not an integer constant.
     class Error < StandardError; end
 
     CLANG = ENV.fetch('CLANG', 'clang')
 
-    # The directory of the headers.
     INCLUDE_DIR = File.expand_path('../../../include', __dir__)
 
-    # The source of the translation unit.
     UNIT = "#include <naraku/internal/compiler_runtime.h>\n"
 
-    # The names of the declarations of the C API.
     NAME = /\A(?:nk|ink|NK|INK)_\w+\z/
 
-    # A type of C as clang writes it (`text`): the name of its base type
-    # (`uint32_t`, `nk_case_fold_t`, `struct ink_charset`; nil for a type out
-    # of these forms, as a pointer to a function), whether the base type is
-    # `const`, the number of its pointers (`*`), and the length of a fixed
-    # array (`uint32_t[5]`; nil for none).
+    # A type of C as clang writes it. `name` is nil for a type out of the
+    # forms of `TYPE`, as a pointer to a function.
     Type = Data.define(:text, :name, :const, :pointers, :length) do
       def to_s = text
       def pointer? = pointers.positive?
       def array? = !length.nil?
 
-      # The type pointed to by a pointer (or the element of a fixed array).
+      # The type pointed to by a pointer, or the element of a fixed array.
       def target = with(text: [('const ' if const), name].compact.join, pointers: [pointers - 1, 0].max, length: nil)
     end
 
-    # The form of the types of C (`const nk_encoding_t *`, `uint32_t[5]`).
+    # The form of the types of C.
     TYPE = /\A(?<const>const[ ])?(?<name>(?:(?:struct|enum|union)[ ])?[A-Za-z_]\w*(?:[ ][A-Za-z_]\w*)*?)
             (?:\s*(?<pointers>\*+)(?:const)?)?(?:\[(?<length>\d+)\])?\z/x
 
@@ -59,25 +43,21 @@ module Kikyo
                length: match[:length]&.to_i)
     end
 
-    # A parameter of a function (its name is nil if the header gives none).
+    # A parameter of a function, whose name is nil if the header gives none.
     Param = Data.define(:name, :type)
 
-    # A function: its name, its return type and its parameters.
     Function = Data.define(:name, :return_type, :params)
 
-    # A field of a struct.
     Field = Data.define(:name, :type)
 
-    # A struct of a typedef (`nk_case_fold_t`): its fields, or nil if the
-    # headers do not define it (`nk_encoding_cache_t`, an object of the
-    # library).
+    # A struct of a typedef: its fields, or nil if the headers do not define
+    # it.
     Struct = Data.define(:name, :fields) do
       def complete? = !fields.nil?
       def field(name) = fields&.find { it.name == name.to_s }
     end
 
-    # An enum of a typedef (`nk_node_type_t`): its enumerators and their
-    # values, in their order.
+    # An enum of a typedef: its enumerators and their values, in their order.
     Enum = Data.define(:name, :enumerators)
 
     # The headers of the include directory of the repository, read once.
@@ -109,19 +89,18 @@ module Kikyo
     # The type that a typedef of another type (an integer) names.
     def typedef(name) = @typedefs[name]
 
-    # The enum of an enumerator and its value (`[Enum, Integer]`; the enum is
-    # nil for an enum without a typedef), or nil.
+    # The enum of an enumerator and its value, or nil. The enum is nil for an
+    # enum without a typedef.
     def enumerator(name) = @enumerators[name]
 
     # Whether `name` is an object-like macro of the headers.
     def macro?(name) = @macros.key?(name)
 
-    # The macros of the headers.
     def macros = @macros.keys
 
-    # The values of the macros `names` (integers), evaluated by clang in one
-    # run for those not evaluated before; a macro that is not an integer
-    # constant has nil.
+    # The values of the macros `names`, evaluated by clang in one run for
+    # those not evaluated before; a macro that is not an integer constant has
+    # nil.
     def macro_values(names)
       missing = names.uniq.select { macro?(it) && !@macro_values.key?(it) }
       evaluate(missing) unless missing.empty?
@@ -216,8 +195,7 @@ module Kikyo
       end
     end
 
-    # The type of an enum or a struct that a typedef names (`EnumType` or
-    # `RecordType`), or nil.
+    # The type of an enum or a struct that a typedef names, or nil.
     def tag_type(node)
       return node if %w[EnumType RecordType].include?(node['kind'])
 

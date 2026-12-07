@@ -4,19 +4,12 @@ require_relative 'types'
 
 module Kikyo
   # The typed representation of the bodies of the methods, which `Checker`
-  # makes from the trees of Prism and `CEmitter` writes as C. Every node
-  # keeps the node of Prism it is made from (`node`), for the lines and for
-  # the checks of the Ruby in the tests (`RubyChecks`).
-  #
-  # An expression has a `type` (`Types`); an integer one also has `range`,
-  # the values it may take (by the types of its operands).
+  # makes from the trees of Prism and `CEmitter` writes as C. An integer
+  # expression also has `range`, the values it may take.
   module IR
-    # A local variable of a method (a parameter, a variable, the parameter
-    # of a block). `c_name` is its name in C.
+    # A local variable of a method. `c_name` is its name in C.
     Local = Struct.new(:name, :type, :c_name)
 
-    # A function: a translated method (`decl`, a `MethodDecl`) with its
-    # parameters and its body.
     Function = Data.define(:decl, :params, :body, :locals)
 
     # Expressions.
@@ -28,8 +21,7 @@ module Kikyo
       def type = Types::BOOL
     end
     EnumLit = Data.define(:type, :symbol, :node)
-    # A constant of a translated module, or of the C API (`C::SCHEME_UTF_8`,
-    # a `CApi::Constant`).
+    # A constant of a translated module, or of the C API.
     ConstRef = Data.define(:const, :node) do
       def type = const.type
       def range = const.value..const.value
@@ -41,8 +33,8 @@ module Kikyo
     FieldRef = Data.define(:field, :node) do
       def type = field.type
     end
-    # `array[index]`, `array.first`, `array.last` (`index` nil): an element
-    # that must be there.
+    # `array[index]`, `array.first`, `array.last`: an element that must be
+    # there.
     Element = Data.define(:array, :index, :which, :node) do
       def type = array.type.elem
     end
@@ -53,7 +45,7 @@ module Kikyo
     ArrayEmpty = Data.define(:array, :node) do
       def type = Types::BOOL
     end
-    # An attribute (`attr_reader`) of an instance of a translated class.
+    # An attribute of an instance of a translated class.
     InstanceField = Data.define(:instance, :field, :node) do
       def type = field.type
     end
@@ -62,10 +54,10 @@ module Kikyo
       def type = base.type.field_type(field)
     end
     # `+`, `-`, `*`, `/`, `%`. `overflow` is whether the result may be out
-    # of `type` (asserted in C, and checked in Ruby by the tests).
+    # of `type`.
     Arith = Data.define(:op, :left, :right, :type, :range, :overflow, :node)
-    # A divisor (of `/` or `%`) that may be 0, asserted not to be in C (and
-    # checked in Ruby): `range` is that of `value` without 0.
+    # A divisor that may be 0, asserted not to be: `range` is that of `value`
+    # without 0.
     Divisor = Data.define(:value, :type, :range, :node)
     Compare = Data.define(:op, :left, :right, :node) do
       def type = Types::BOOL
@@ -78,8 +70,7 @@ module Kikyo
       def type = Types::BOOL
     end
     # The value of an integer of another type: `cast` if C needs a cast,
-    # `check` if the value may be out of the type (asserted in C, and
-    # checked in Ruby).
+    # `check` if the value may be out of the type.
     Convert = Data.define(:value, :type, :range, :cast, :check, :node)
     # `cond ? a : b`, `if cond then a else b end`.
     Choice = Data.define(:cond, :then_value, :else_value, :type, :node) do
@@ -100,8 +91,8 @@ module Kikyo
     NewArray = Data.define(:type, :node)
     # `Array.new(size, value)`.
     FilledArray = Data.define(:type, :size, :value, :node)
-    # A copy of an array (`a.dup`, `s.b`), of the type `type`: that of the
-    # array, or a String of an array of `u8` (`a.pack('C*')`).
+    # A copy of an array, of the type `type`: that of the array, or a String
+    # of an array of `u8`.
     DupArray = Data.define(:array, :type, :node)
     # A tuple (`[a, b]`) or a Struct (`Name.new(a, b)`).
     Compose = Data.define(:type, :values, :node)
@@ -117,13 +108,11 @@ module Kikyo
     Contains = Data.define(:array, :value, :node) do
       def type = Types::BOOL
     end
-    # `array.any? { |x| cond }` (`kind` `:any`, `:all` or `:none`).
-    # `a.any? { |x| cond }` (`all?`, `none?`): `params` are the locals of the
-    # element, or of the fields of a tuple (`nil` for `_`), as of `Each`.
+    # `array.any? { |x| cond }`, `all?`, `none?`: `params` are as of `Each`.
     Quantified = Data.define(:kind, :array, :params, :cond, :node) do
       def type = Types::BOOL
     end
-    # `-value` of an integer, in `type` (`overflow` as of `Arith`).
+    # `-value` of an integer, in `type`.
     Negate = Data.define(:operand, :type, :range, :overflow, :node)
     # `left + right` of two arrays: a new array.
     Concat = Data.define(:left, :right, :node) do
@@ -139,19 +128,18 @@ module Kikyo
     end
     # `[a, b]` of an Array: a new array of the values.
     ArrayLiteral = Data.define(:type, :elements, :node)
-    # `array[start, length]`: a new array of the items from `start` (at most
-    # the size of the array), at most `length` of them.
+    # `array[start, length]`: a new array of at most `length` items from
+    # `start`.
     Slice = Data.define(:array, :start, :length, :node) do
       def type = array.type
     end
-    # `Name.new(args)` of a translated class: a new instance, initialized by
-    # its `initialize` (`init`, or nil if it has none).
+    # `Name.new(args)` of a translated class. `init` is its `initialize`, or
+    # nil if it has none.
     NewInstance = Data.define(:type, :init, :args, :node)
-    # `|`, `&`, `^` and `>>` of integers that are not negative (in `type`,
-    # which has the values of `range`). A shift is of fewer bits than those
-    # of the type (`check`: asserted in C, and checked in Ruby).
+    # `|`, `&`, `^` and `>>` of integers that are not negative. `check` is
+    # whether a shift is asserted to be of fewer bits than those of the type.
     Bitwise = Data.define(:op, :left, :right, :type, :range, :check, :node)
-    # A set of bits of an integer literal (`0`).
+    # A set of bits of an integer literal.
     BitsLit = Data.define(:value, :type, :node)
     # `1 << index` of a set of bits: the set of the bit `index`.
     BitsBit = Data.define(:index, :type, :node)
@@ -159,19 +147,16 @@ module Kikyo
     BitsOp = Data.define(:op, :left, :right, :node) do
       def type = left.type
     end
-    # `allbits?`, `anybits?`, `nobits?` of two sets of bits, and `zero?`
-    # (`right` nil).
+    # `allbits?`, `anybits?`, `nobits?` of two sets of bits, and `zero?`.
     BitsTest = Data.define(:test, :left, :right, :node) do
       def type = Types::BOOL
     end
-    # The number of the bits of a set (`bits.to_s(2).count('1')`), or the
-    # bits but the leading zeros (`bits.bit_length`): `which` is `:count` or
-    # `:bit_length`.
+    # `bits.to_s(2).count('1')` or `bits.bit_length`.
     BitsSize = Data.define(:which, :bits, :node) do
       def type = Types::USIZE
       def range = 0..bits.type.width
     end
-    # `{}` of a Hash, `Set.new` of a Set (`type`).
+    # `{}` of a Hash, `Set.new` of a Set.
     NewMap = Data.define(:type, :node)
     # `map.key?(key)`, `set.include?(key)`.
     MapHas = Data.define(:map, :key, :node) do
@@ -203,14 +188,12 @@ module Kikyo
     Uniq = Data.define(:array, :node) do
       def type = array.type
     end
-    # `array.max` of integers: the largest element (of an array that is not
-    # empty).
+    # `array.max` of integers, of an array that is not empty.
     ArrayMax = Data.define(:array, :node) do
       def type = array.type.elem
       def range = type.range
     end
-    # `array.pop`: the last element, taken out of the array (that is not
-    # empty).
+    # `array.pop` of an array that is not empty.
     Pop = Data.define(:array, :node) do
       def type = array.type.elem
     end
@@ -218,55 +201,48 @@ module Kikyo
     # their fields.
     Flatten = Data.define(:array, :type, :node)
 
-    # `nil` of `type` (a `T?`).
+    # `nil` of a `T?`.
     NilLit = Data.define(:type, :node)
-    # A value of `T` as one of `T?` (`type`); `check`: whether an integer may be
-    # the largest of its type, which is `nil` in C (asserted not to be).
+    # A value of `T` as one of `T?`. `check` is whether an integer may be the
+    # largest of its type, which is `nil` in C.
     Some = Data.define(:value, :type, :check, :node)
-    # Whether a value of `T?` is not `nil` (as a condition, or `!x.nil?`).
+    # Whether a value of `T?` is not `nil`.
     Present = Data.define(:value, :node) do
       def type = Types::BOOL
     end
-    # The value of a `T?` that is known not to be `nil` (narrowed), as a `T`.
+    # The value of a `T?` that is known not to be `nil`, as a `T`.
     Unwrap = Data.define(:value, :node) do
       def type = value.type.inner
       def range = type.min..(type.max - 1)
     end
-    # A value of a union whose class is known to be one of `records`
-    # (narrowed by `case` or `is_a?`): a value of the union, whose fields are
-    # read by `Variant` when it is one class.
+    # A value of a union whose class is known to be one of `records`, whose
+    # fields are read by `Variant` when it is one class.
     Narrowed = Data.define(:value, :records, :node) do
       def type = value.type
     end
-    # The value of the class `record` of a value of a union (`value.as.x`).
+    # The value of the class `record` of a value of a union.
     Variant = Data.define(:value, :record, :node) do
       def type = record
     end
-    # A value of the class `record` (a Data) as a value of the union `union`,
-    # where the union goes (`Goto.new(b)` of a `term`).
+    # A value of the class `record` as a value of the union `union`.
     ToUnion = Data.define(:value, :union, :record, :node) do
       def type = union
     end
-    # `value.is_a?(record)` of a value of a union (or of `T?` of one).
+    # `value.is_a?(record)` of a value of a union.
     IsA = Data.define(:value, :record, :node) do
       def type = Types::BOOL
     end
-    # The tag of a value of a union (or of `T?` of one), the subject of a
-    # `case` on its classes.
+    # The tag of a value of a union, the subject of a `case` on its classes.
     Tag = Data.define(:value, :node) do
       def union = value.type.is_a?(Types::Optional) ? value.type.inner : value.type
       def type = union.tag
     end
 
     # A block that is a C function of its own, which a function of the
-    # runtime calls on the elements of an array (`compiler_runtime.h`):
-    # `params` are the locals of the element of the type `elem` (as of
-    # `Each`), `body` its value (a `SortKey`, or a condition of
-    # `bsearch_index`), and `captures` the locals of the method that it
-    # reads, which it is given with `self`.
+    # runtime calls on the elements of an array. `captures` are the locals of
+    # the method that it reads, which it is given with `self`.
     Block = Data.define(:params, :elem, :body, :captures, :node)
-    # The key of `sort_by`: the integers compared in order (one, or those of
-    # an array literal).
+    # The key of `sort_by`: the integers compared in order.
     SortKey = Data.define(:values, :node)
 
     # Places that an assignment writes.
@@ -292,32 +268,28 @@ module Kikyo
 
     # The C API.
 
-    # A call of a function of the C API (`C.f(...)`, `Internal.f(...)`):
-    # `function` is its `CApi::Signature`, `args` the values of its inputs, in
-    # their order. With one result, it is a value of its type; with more, the
-    # value of a multiple assignment (`CResults`).
+    # A call of a function of the C API: `function` is its `CApi::Signature`.
+    # With one result, it is a value of its type; with more, the value of a
+    # `CResults`.
     CCall = Data.define(:function, :args, :node) do
       def results = function.results
       def type = results.size == 1 ? results[0] : Types::VOID
       def range = type.range
       def fallible? = function.fallible?
     end
-    # The struct that an object of the C API points to (`C.encoding_t(enc)`):
-    # `type` is the struct.
+    # The struct `type` that an object of the C API points to.
     CStruct = Data.define(:object, :type, :node)
-    # A field of a struct of the C API that is an array of a fixed length
-    # (`char_name[:string]`): a new Array of all its elements.
+    # A field of a struct of the C API that is an array of a fixed length: a
+    # new Array of all its elements.
     CArrayField = Data.define(:base, :field, :type, :node) do
       def length = base.type.field_type(field).length
     end
     # `string.byteslice(start, length)` as an argument of a function of the C
-    # API: a view of the bytes of the String, not a copy (`start` and `length`
-    # asserted to be in it).
+    # API: a view of the bytes of the String, not a copy.
     ByteView = Data.define(:string, :start, :length, :node) do
       def type = Types::STRING
     end
-    # `e.code` of the error that `rescue Naraku::C::Error => e` rescues
-    # (`value`, the local `e`), of the type `C::error_t`.
+    # `e.code` of the error that `rescue Naraku::C::Error => e` rescues.
     ExceptionCode = Data.define(:value, :type, :node)
 
     # Statements.
@@ -329,9 +301,8 @@ module Kikyo
     # `array.pop` whose value is not used: the last element is taken out.
     Drop = Data.define(:array, :node)
     # `target.clear` of an Array, a Hash or a Set of a local or an instance
-    # variable (`target`, a `LocalRef` or a `FieldRef`): its items (or entries)
-    # are put back into the arena, with the objects that its items have that
-    # nothing else has (`Escapes#clear_contents`).
+    # variable: its items are put back into the arena, with the objects that
+    # its items have that nothing else has.
     Clear = Data.define(:target, :node)
     # `map[key] = value`.
     MapPut = Data.define(:map, :key, :value, :node)
@@ -343,11 +314,8 @@ module Kikyo
     SortInPlace = Data.define(:array, :block, :node)
     # A call whose value is not used.
     Perform = Data.define(:call, :node)
-    # The call of a stage of the compilation (`call`, of a method of
-    # `%a{stage}`), as a statement of the body of its caller: `target =
-    # call` (`target` a `LocalTarget`), or the call alone of a stage of no
-    # value (`target` nil). The stage runs in an arena of its own, and its
-    # result is copied out of it (`Stages`).
+    # The call of a stage of the compilation as a statement of the body of
+    # its caller: `target = call`, or the call alone (`target` nil).
     Stage = Data.define(:target, :call, :node)
     If = Data.define(:cond, :then_body, :else_body, :node)
     # `arms` are `[values, body]`.
@@ -355,8 +323,8 @@ module Kikyo
     While = Data.define(:cond, :body, :node)
     Loop = Data.define(:body, :node)
     # `array.each { |x| }`, `each_with_index { |x, i| }`: `params` are the
-    # locals of the element (one, or one per field of a tuple, nil for `_`),
-    # `index` the local of the index (nil for a hidden one).
+    # locals of the element, one or one per field of a tuple, nil for `_`;
+    # `index` is nil for a hidden one.
     Each = Data.define(:array, :params, :index, :body, :node)
     # `count.times { |i| }`.
     Times = Data.define(:count, :index, :body, :node)
@@ -370,34 +338,24 @@ module Kikyo
     # Any other `raise`: a bug of Naraku.
     RaiseInternal = Data.define(:node)
     # The statement of the body of a method that ends with `rescue
-    # Naraku::C::Error` (or `=> exception`) that calls a function of the C
-    # API that returns an error code (`call`, a `CCall`): `x = call`, `a, b =
-    # call`, the call alone, or the call as the value of the method. Its error
-    # (but `NK_SUCCESS`) runs `handler`, the statements of the rescue, which
-    # end the method.
+    # Naraku::C::Error` that calls a function of the C API that returns an
+    # error code. Its error runs `handler`, the statements of the rescue,
+    # which end the method.
     RescueCall = Data.define(:stmt, :call, :exception, :handler, :node)
-    # `a, b = C.f(...)`: the results of a call of a function of the C API
-    # (`call`, a `CCall`) assigned to locals (`targets`, a `LocalTarget` of
-    # each, or nil for one that is not kept).
+    # `a, b = C.f(...)`: `targets` has nil for a result that is not kept.
     CResults = Data.define(:call, :targets, :node)
-    # `raise Unsupported` (or `raise Unsupported, 'message'`, the message
-    # Ruby only) of an exception class (`exception`, a `Namespace`): its
-    # error code returned.
+    # `raise Unsupported` of an exception class: its error code returned.
     RaiseException = Data.define(:exception, :node)
     # The body of a method that ends with `rescue` of exception classes: the
-    # call of the function of its statements before `rescue` (`call`), as
-    # the value of the method (`target` `:result`) or alone (`target` nil),
-    # and a `RescueClause` for each `rescue`, in their order. An error of
-    # another code passes up.
+    # call of the function of its statements before `rescue`, and a
+    # `RescueClause` for each `rescue`. An error of another code passes up.
     RescueClasses = Data.define(:target, :call, :clauses, :node)
-    # A `rescue` of exception classes: `exceptions` (`Namespace`s), those
-    # classes and their subclasses that no clause before it rescues, whose
-    # errors run `handler`, its statements, which end the method.
+    # A `rescue` of exception classes: `exceptions` are the classes that no
+    # clause before it rescues, whose errors run `handler`, which ends the
+    # method.
     RescueClause = Data.define(:exceptions, :handler, :node)
 
-    # Whether the arms of a `case` on `subject` (`[values, ...]`) have all its
-    # values: all the symbols of an enum, all the enumerators of an enum of
-    # the C API, or all the classes of a union that is not `nil`.
+    # Whether the arms of a `case` on `subject` have all its values.
     def self.exhaustive?(subject, arms)
       count = arms.sum { it[0].size }
       type = subject.type
@@ -412,8 +370,7 @@ module Kikyo
       end
     end
 
-    # The local of a value that is a local, as it is, narrowed or not
-    # (`nil` for another value).
+    # The local of a value that is a local, narrowed or not.
     def self.root_local(ir)
       case ir
       when LocalRef then ir.local

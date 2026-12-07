@@ -6,37 +6,14 @@ require_relative 'types'
 
 module Kikyo
   class Escapes
-    # The checks of the `clear`s of the translated functions (`IR::Clear`),
-    # from their analyses (`Escapes`): a `clear` puts back the items of its
-    # object, so nothing else may have the object when it is cleared, which
-    # would still read it (in C, the object is empty after it, as in Ruby; a
-    # `clear` that frees nothing would let the writer think it does). An
-    # error otherwise. The object is
-    #
-    # - of a local: one of the classes of the local at the `clear`, none of
-    #   which escapes (the result, the parameters and `self` do not reach
-    #   it), is a part of another class, or is a class of another local at
-    #   the `clear`;
-    # - of an instance variable `@x` of `self`: its class is the part `x` of
-    #   `self` and of no other class, is no class of the parameters or the
-    #   result, and of no local at the `clear`; in the summary of each
-    #   instance method of its class, the class of `@x` is reached once (from
-    #   `self`, not from another port or another part); and no function reads
-    #   or writes the attribute `x` of an instance (`InstanceField`,
-    #   `InstanceFieldTarget`).
-    #
-    # Neither is a constant (a static array of C). The objects that the items
-    # of the object of a local have (the elements of an Array, the keys and
-    # the values of a Hash, or the fields of the tuples and the Structs that
-    # they are) are put back with them if their classes are as that of the
-    # object: a part of the class of the items alone, of no local and not
-    # escaping (`Escapes#clear_contents`). Those of an instance variable are
-    # not: a caller of the method may have them in a local.
+    # The checks of the `clear`s of the translated functions: a `clear` puts
+    # back the items of its object, so nothing else may have the object when
+    # it is cleared. The objects that the items of the object of a local have
+    # are put back with them if nothing else has them; those of an instance
+    # variable are not, as a caller of the method may have them in a local.
     class Clears
-      # The types (of their storage) of the objects that the `clear`s of
-      # `functions` may empty: those cleared, and the Arrays, the Strings, the
-      # Hashes and the Sets that their items may have (in tuples and Structs,
-      # or `nil`).
+      # The types of the storage of the objects that the `clear`s of
+      # `functions` may empty, with those that their items may have.
       def self.types(functions)
         found = []
         add = lambda do |type|
@@ -126,8 +103,8 @@ module Kikyo
         parts + summary.params.count(index) + summary.result.count(index) + (summary.self_port == index ? 1 : 0)
       end
 
-      # The `Content`s of the objects of the classes `nodes` (of `type`, an
-      # Array, a Hash or a Set) that a `clear` puts back with their items.
+      # The `Content`s of the objects of the classes `nodes` that a `clear`
+      # puts back with their items.
       def contents_of(nodes, type, env)
         nodes = nodes.map(&:find).uniq
         return [] unless nodes.size == 1
@@ -169,8 +146,7 @@ module Kikyo
         owners.size == 1 && owners[0][0].equal?(owner) && owners[0][1] == key
       end
 
-      # Whether a value of `type` is an object that `clear` empties: an
-      # Array, a String, a Hash or a Set (or one of them or `nil`).
+      # Whether a value of `type` is an object that `clear` empties.
       def object?(type)
         type = type.inner if type.is_a?(Types::Optional)
         [Types::Array, Types::Str, Types::Map, Types::Set].any? { type.is_a?(it) }

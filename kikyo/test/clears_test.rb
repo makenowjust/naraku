@@ -3,9 +3,6 @@
 require 'minitest/autorun'
 require_relative '../lib/kikyo'
 
-# The tests of `clear` (kikyo/lib/kikyo/clears.rb): the objects that nothing
-# else may have are cleared, with the objects that their items have, and the
-# others are errors.
 class ClearsTest < Minitest::Test
   PATH = 'lib/naraku/compiler/sample.rb'
 
@@ -42,8 +39,7 @@ class ClearsTest < Minitest::Test
     C
   end
 
-  # The arrays of the tuples are cleared with the array; those that a local
-  # has at the `clear` are not.
+  # `kept`, which a local has, is not cleared.
   def test_the_arrays_of_tuples
     c = emit(<<~RUBY)
       # @rbs!
@@ -192,8 +188,7 @@ class ClearsTest < Minitest::Test
 
   private
 
-  # A class whose `drain` clears its instance variable `@items`, with the
-  # method `other` (its type `type`).
+  # A class whose `drain` clears `@items`, with the method `other` of the type `type`.
   def counter(type, other, reader: false)
     <<~RUBY
       class Counter

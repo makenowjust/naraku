@@ -4,34 +4,12 @@ require_relative '../kikyo'
 
 module Kikyo
   # The checks in Ruby of what the C of the translated methods takes for
-  # granted, for the tests: the Ruby runs as the C, unless a value is out of
-  # its C type or an index is out of its array, which the checks raise
-  # (`CheckError`) where the C would wrap around or read out of the array.
-  #
-  # `install` defines the translated methods again from their source with
-  # the checks put in (by the offsets of the nodes of Prism), at the same
-  # lines:
-  #
-  # - an operation that `Checker` cannot prove in its type (`IR::Arith` and
-  #   `IR::Negate` with `overflow`) and a conversion to a type that may not
-  #   have the value (`IR::Convert` with `check`): the value is in the type
-  #   (as the C asserts);
-  # - an element read or written by an index (`array[i]`): the index is in
-  #   the array (Ruby gives nil, or extends the array);
-  # - `array.first` and `array.last` (whose C reads the first and the last
-  #   item), `array.max` and `array.pop`: the array is not empty;
-  # - a byte of a String (`string.getbyte(i)`): the index is in the String;
-  # - a value of `usize?`: it is not the largest of `usize`, which is `nil` in
-  #   C;
-  # - a bit of a set of bits (`1 << index`) is in it, a set is shifted by at
-  #   most its width, and an integer by fewer bits than those of its type;
-  # - the start of a part of an array (`array[start, length]`) is at most its
-  #   size;
-  # - the bytes of a String given to a function of the C API
-  #   (`string.byteslice(start, length)`, a view of them in C) are in it.
+  # granted, for the tests: a value out of its C type or an index out of its
+  # array raises `CheckError` where the C would wrap around or read out of
+  # the array.
   #
   # The checks make the methods slower; `with` has them only while its block
-  # runs, as for the tests that compare the C with the Ruby.
+  # runs.
   module RubyChecks
     # A value out of its C type, or an index out of its array.
     class CheckError < StandardError; end
@@ -69,10 +47,9 @@ module Kikyo
       end
     end
 
-    # The definitions of a translated method in Ruby: `[owner, name, the
-    # method, its visibility]` (two of a method of `module_function`). The
-    # method is that of the owner, not of a module prepended to it (as the
-    # tests record the calls of `Prefilter.of`).
+    # The definitions of a translated method in Ruby, two of a method of
+    # `module_function`. The method is that of the owner, not of a module
+    # that the tests prepend to it.
     def saved_methods(method)
       mod = Object.const_get(method.namespace.names.join('::'))
       owners =
@@ -120,17 +97,16 @@ module Kikyo
       index
     end
 
-    # The start of a part of an array (`array[start, length]`): at most its
-    # size (Ruby gives nil after it).
+    # The start of a part of an array: at most its size, as Ruby gives nil
+    # after it.
     def start(array, start, where)
       raise CheckError, "#{where}: the start #{start} is out of the array of #{array.size}" unless start.between?(0, array.size)
 
       start
     end
 
-    # The bytes of a String from `start`, `length` of them (`byteslice` of
-    # the bytes given to a function of the C API): in the String (Ruby gives
-    # fewer, or nil).
+    # The bytes of a String given to a function of the C API: in the String,
+    # as Ruby gives fewer or nil.
     def byteslice(string, start, length, where)
       unless start.between?(0, string.bytesize) && length.between?(0, string.bytesize - start)
         raise CheckError, "#{where}: the bytes from #{start}, #{length} of them, are out of the String of #{string.bytesize}"
@@ -155,7 +131,6 @@ module Kikyo
         @path = nil
       end
 
-      # Adds the checks of the function.
       def add(function)
         @path = function.decl.file.path
         IR.walk(function.body) do |ir|
@@ -180,8 +155,6 @@ module Kikyo
 
       def edit(node, edit) = (@edits[node] ||= []) << edit
 
-      # An element by an index: the index is in the array; the first or the
-      # last: the array is not empty.
       def element(ir)
         node = ir.node
         receiver = node.receiver

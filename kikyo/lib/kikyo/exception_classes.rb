@@ -5,14 +5,13 @@ require_relative 'ir'
 require_relative 'types'
 
 module Kikyo
-  # The exception classes of the translated files for `Checker` (see
-  # "Exception classes" of kikyo/README.md): `raise Unsupported`, and a
-  # method that ends with `rescue Unsupported`.
+  # The exception classes of the translated files for `Checker`: `raise
+  # Unsupported`, and a method that ends with `rescue Unsupported`.
   module ExceptionClasses
     private
 
-    # `raise Unsupported` (or with a message) of an exception class, or nil
-    # if `raise` names none.
+    # `raise Unsupported` of an exception class, or nil if `raise` names
+    # none.
     def raise_exception_class(node, args)
       error_node = args[0]
       if error_node.is_a?(Prism::CallNode) && error_node.name == :new && exception_class(error_node.receiver)
@@ -38,13 +37,11 @@ module Kikyo
       ns if ns&.exception?
     end
 
-    # A method that ends with `rescue` of exception classes (`rescue
-    # Unsupported`, without `=> e`; one or more, without `else` and
-    # `ensure`): the function of its statements before `rescue`, which raise
-    # them (a private function of its own, `NAME_body`, of the parameters of
-    # the method), and that of the method, which calls it and runs the
-    # statements of the clause of the class of its error (which end the
-    # method, and cannot read the locals of the statements before `rescue`).
+    # A method that ends with `rescue` of exception classes: a private
+    # function of its statements before `rescue`, and that of the method,
+    # which calls it and runs the clause of the class of its error. The
+    # clauses end the method, and cannot read the locals of the statements
+    # before `rescue`.
     def rescued_classes(method, node)
       start(method)
       raise error(node.else_clause, 'a rescue of the subset has no else') if node.else_clause
@@ -70,8 +67,7 @@ module Kikyo
       [body_function, function]
     end
 
-    # The private method of the statements of `method` before `rescue`, of
-    # its parameters and its type (and its node, for its lines).
+    # The private method of the statements of `method` before `rescue`.
     def body_method(method)
       name = :"#{method.name.to_s.delete_suffix('?').delete_suffix('!')}_body"
       raise error(method.node, "#{method.name} ends with rescue, and #{name} is a method") if method.namespace.methods.key?(name)
@@ -102,8 +98,7 @@ module Kikyo
     end
 
     # A clause of `rescue` of exception classes: the classes that it rescues
-    # (those of `namespaces` and their subclasses) but those that the clauses
-    # before it do (`caught`, to which it adds them), and its statements.
+    # but those that the clauses before it do, and its statements.
     def rescue_clause(clause, namespaces, return_type, caught)
       exceptions = @program.exceptions.select { |ns| namespaces.any? { ns.subclass_of?(it) } && !caught.include?(ns) }
       caught.concat(exceptions)
@@ -113,7 +108,7 @@ module Kikyo
     end
 
     # Each clause of a `rescue` of exception classes rescues one that the
-    # statements before `rescue` may raise (by `CallGraph.mark`).
+    # statements before `rescue` may raise.
     def clauses_rescue_raised(function)
       IR.walk(function.body) do |ir|
         next unless ir.is_a?(IR::RescueClasses)

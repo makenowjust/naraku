@@ -3,19 +3,18 @@
 require_relative 'c_code'
 
 module Kikyo
-  # The arenas of the places of a function for `CEmitter` (`Escapes`), the
-  # release of its `scratch` at its returns, and its `clear`s
-  # (kikyo/README.md, "Arenas").
+  # The arenas of the places of a function for `CEmitter`, the release of
+  # its `scratch` at its returns, and its `clear`s.
   module CArenas
     include CCode
 
     private
 
-    # The C of the arena of the place `ir` (`Escapes`): `arena` or `scratch`.
+    # The C of the arena of the place `ir`: `arena` or `scratch`.
     def arena_for(ir) = text(@escapes_of.arena_of(ir))
 
-    # The C of a value that the function returns (`nk_error_t`), after the
-    # release of its `scratch` if it releases it.
+    # The C of a value that the function returns, after the release of its
+    # `scratch` if it releases it.
     def leave(value)
       value = text(value) if value.is_a?(String)
       return value unless @releases
@@ -23,9 +22,8 @@ module Kikyo
       Call.new('ink_compiler_leave', [text('scratch'), text('scratch_mark'), value])
     end
 
-    # Empties the object `object` (the C of an Array, a String, a Hash or a
-    # Set of `type`, or of one of them or `nil`) of `clear`, after the objects
-    # `contents` (`Escapes::Content`) that its items have.
+    # Empties `object` of `clear`, after the objects `contents` that its items
+    # have.
     def clear_object(object, type, contents)
       optional = type.is_a?(Types::Optional)
       type = Types.storage(optional ? type.inner : type)

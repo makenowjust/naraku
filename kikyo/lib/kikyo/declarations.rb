@@ -10,8 +10,7 @@ require_relative 'types'
 
 module Kikyo
   # A Ruby file to translate: its source, the tree of Prism, and the blocks
-  # of comments associated with the nodes (by the rbs gem, as for inline
-  # RBS).
+  # of comments associated with the nodes.
   class SourceFile
     attr_reader :path, :source, :prism, :comments, :buffer
 
@@ -27,10 +26,10 @@ module Kikyo
       @comments = RBS::InlineParser::CommentAssociation.build(@buffer, @prism)
     end
 
-    # The block of comments on the lines just before `node` (or `nil`).
+    # The block of comments on the lines just before `node`.
     def leading_block(node) = @comments.leading_block(node)&.block
 
-    # The block of comments at the end of the last line of `node` (or `nil`).
+    # The block of comments at the end of the last line of `node`.
     def trailing_block(node) = @comments.trailing_block(node)&.block
 
     # The type of the trailing annotation `#: TYPE` of `node` (an RBS type),
@@ -45,9 +44,8 @@ module Kikyo
       end
     end
 
-    # The annotations of the leading block of `node`: `[annotations, doc]`,
-    # where `doc` is the text of its comments before them (the lines of the
-    # documentation).
+    # The annotations of the leading block of `node`, and the lines of the
+    # documentation before them.
     def leading_annotations(node)
       block = leading_block(node)
       return [[], []] if block.nil? || signature?(block)
@@ -88,8 +86,7 @@ module Kikyo
   end
 
   # A module or a class of the translated Ruby. `Naraku` and
-  # `Naraku::Compiler` (the root) only hold the others (and the types of
-  # their `@rbs!` blocks).
+  # `Naraku::Compiler` only hold the others.
   class Namespace
     attr_reader :names, :parent, :aliases, :constants, :records, :methods, :fields, :children
     attr_accessor :kind, :doc, :file, :node, :skipped
@@ -113,18 +110,17 @@ module Kikyo
     def name = names.join('::')
     def class? = kind == :class
 
-    # Whether it is an exception class (`class Unsupported < StandardError;
-    # end`), whose `raise` returns its error code (`c_code`).
+    # Whether it is an exception class, whose `raise` returns its error code.
     def exception? = kind == :exception
 
-    # The error code of an exception class in C (`INK_AUTOMATON_UNSUPPORTED`).
+    # The error code of an exception class in C.
     def c_code = c_prefix.upcase
 
     # Whether an exception class is `other` or inherits it.
     def subclass_of?(other) = equal?(other) || (!superclass.nil? && superclass.subclass_of?(other))
 
-    # The part of the C names of its declarations (`ink_class_set`): `ink`
-    # and the names below `Naraku::Compiler`, in snake case.
+    # The part of the C names of its declarations: `ink` and the names below
+    # `Naraku::Compiler`, in snake case.
     def c_prefix
       below = names.first(Program::ROOT.size) == Program::ROOT ? names.drop(Program::ROOT.size) : names.drop(1)
       ['ink', *below.map { Kikyo.snake(it) }].join('_')
@@ -133,8 +129,8 @@ module Kikyo
     # The C struct of the instance variables of a class.
     def c_struct = "#{c_prefix}_t"
 
-    # The namespaces from this one out to the top (for the lookup of a
-    # constant or a type, as Ruby looks up constants).
+    # The namespaces from this one out to the top, as Ruby looks up
+    # constants.
     def nesting
       list = []
       ns = self
@@ -151,30 +147,22 @@ module Kikyo
     def c = "#{namespace.c_prefix.upcase}_#{name}"
   end
 
-  # An instance variable of a translated class (a field of its C struct);
-  # `reader`: whether `attr_reader` declares it, which the other translated
-  # methods read.
+  # An instance variable of a translated class. `reader` is whether
+  # `attr_reader` declares it, which the other translated methods read.
   Field = Data.define(:name, :type, :doc, :line, :reader, :writer)
 
   # A method of a translated module or class: `kind` is `:module` (of
   # `module_function`), `:singleton` (`def self.x`) or `:instance`.
   class MethodDecl
     attr_reader :name, :namespace, :kind, :params, :return_type, :node, :file, :doc
-    # `fallible`: whether it may fail (`Checker#mark_calls`); `uses_self`:
-    # whether an instance method reads or writes its instance variables,
-    # also by the methods it calls (otherwise its C function takes no
-    # `self`); `exceptions`: the exception classes that it may raise, also
-    # by the methods it calls, and does not rescue (`CallGraph.mark`);
-    # `stage`: whether it is a stage of the compilation (`%a{stage}`), which
-    # runs in an arena of its own, its result copied out of it (`Stages`);
-    # `c_errors`: whether it may raise `Naraku::C::Error` (it calls a function
-    # of the C API that returns an error code, but that of `rescue
-    # Naraku::C::Error`, or raises it, also through the methods it calls).
+    # `uses_self`: whether an instance method reads or writes its instance
+    # variables, also by the methods it calls; `exceptions`: the exception
+    # classes that it may raise and does not rescue; `c_errors`: whether it
+    # may raise `Naraku::C::Error`.
     attr_accessor :private, :fallible, :uses_self, :exceptions, :stage, :c_errors
 
     # The method whose statements before `rescue` of exception classes this
-    # one has (a function of C of its own, `Checker#rescued_classes`), or
-    # nil.
+    # one has, or nil.
     attr_accessor :body_of
 
     def initialize(name:, namespace:, kind:, params:, return_type:, node:, file:, doc:, private:)
@@ -194,8 +182,8 @@ module Kikyo
       @body_of = nil
     end
 
-    # Whether the type `type` (an annotation `#: (PARAMS) -> TYPE`) of the
-    # method `node` is of a stage (`%a{stage}`, the only annotation of it).
+    # Whether the type `type` of the method `node` is of a stage
+    # (`%a{stage}`, the only annotation of it).
     def self.stage?(file, node, type)
       unknown = type.annotations.map(&:string) - ['stage']
       raise Error.at(file.path, node, "an annotation out of the subset of a method: %a{#{unknown.first}}") unless unknown.empty?
@@ -224,13 +212,12 @@ module Kikyo
   def self.snake(name) = name.gsub(/([a-z\d])([A-Z])/, '\1_\2').gsub(/([A-Z]+)([A-Z][a-z])/, '\1_\2').downcase
 
   # The declarations of the translated files: the namespaces, with their
-  # types, constants, structs and methods (the bodies are checked by
-  # `Checker`).
+  # types, constants, structs and methods.
   class Program
     # The namespace of the compiler, under which the names of C begin.
     ROOT = %w[Naraku Compiler].freeze
 
-    # The namespaces of the C API in `Naraku` (`CApi`), and the prefixes of
+    # The namespaces of the C API in `Naraku`, and the prefixes of
     # their C names.
     C_API = { 'C' => 'nk', 'Internal' => 'ink' }.freeze
 
@@ -244,12 +231,10 @@ module Kikyo
     attr_reader :c_api
 
     # The exception classes of the translated files, in their order: the
-    # error code of each is `INK_COMPILER_EXCEPTIONS` (of
-    # naraku/internal/compiler_runtime.h) and its index.
+    # error code of each is `INK_COMPILER_EXCEPTIONS` and its index.
     attr_reader :exceptions
 
-    # The program of the files `paths` (with their sources in `sources`, or
-    # read).
+    # The program of the files `paths`.
     def initialize(paths, sources: {})
       @top = Namespace.new([], nil)
       @top.kind = :module
@@ -260,7 +245,7 @@ module Kikyo
       # be declared after its use, or in another file.
       @pending = []
       # The Hash and Set types, whose keys are checked when all the types are
-      # resolved: `[type, file, line]`.
+      # resolved.
       @hashed = []
       @files = paths.map { SourceFile.new(it, sources.fetch(it) { File.read(it) }) }
       @c_api = CApi::Mapping.new(Headers.default, referenced: @files.flat_map { c_api_names(it.prism.value) }.uniq)
@@ -293,8 +278,8 @@ module Kikyo
       end
     end
 
-    # Looks up the name of a constant, type or method (a TypeName of RBS, or
-    # an Array of names) from `ns`, in the table `table` of the namespaces.
+    # Looks up the name of a constant, type or method from `ns`, in the table
+    # `table` of the namespaces.
     def lookup(type_name, ns, table)
       *path, name = type_name.is_a?(::Array) ? type_name : [*type_name.namespace.path.map(&:to_s), type_name.name]
       key = table == :aliases ? name.to_sym : name.to_s
@@ -307,9 +292,7 @@ module Kikyo
       nil
     end
 
-    # The namespace of the names `names` (a constant path) from `ns`, as Ruby
-    # finds it: from the modules around `ns`, and then from the top
-    # (`Naraku::C`).
+    # The namespace of the names `names` from `ns`, as Ruby finds it.
     def lookup_namespace(names, ns)
       [*ns.nesting, @top].each do |start|
         found = names.reduce(start) { |n, part| n&.children&.[](part) }
@@ -334,8 +317,6 @@ module Kikyo
       found
     end
 
-    # An Array, a Hash or a Set, a String, a Struct, an object of the C API,
-    # or a translated class (its instance).
     def resolve_class(type, ns, file, line)
       args = type.args.map { resolve_type(it, ns, file, line) }
       case [type.name.to_s, args.size]
@@ -356,8 +337,8 @@ module Kikyo
     # nil.
     def annotation(decl, key) = decl.annotations.map(&:string).find { it.start_with?("#{key}:") }&.delete_prefix("#{key}:")&.strip
 
-    # The type of an alias: an integer of Kikyo (`u32`), a type of the C API
-    # (`C::case_fold_t`), or a type of the `@rbs!` blocks.
+    # The type of an alias: an integer of Kikyo, a type of the C API, or a
+    # type of the `@rbs!` blocks.
     def resolve_alias(type_name, ns, file, line)
       return Types::INTS.fetch(type_name.name) if type_name.namespace.empty? && Types::INTS.key?(type_name.name)
 
@@ -546,8 +527,8 @@ module Kikyo
     end
 
     # The value of a constant of an integer or of a set of bits: an
-    # expression of integer literals, the constants before it in the module,
-    # and `<< >> | & ^ + - *`.
+    # expression of integer literals and the constants before it in the
+    # module.
     def constant_bits(file, ns, node)
       case node
       when Prism::IntegerNode then node.value
@@ -579,8 +560,7 @@ module Kikyo
         node.receiver.name == :Struct && node.block.nil?
     end
 
-    # `Data.define(...)`, with a block of methods, which are Ruby only (as
-    # `kind` of the operations of the IR).
+    # `Data.define(...)`, with a block of methods, which are Ruby only.
     def data_define?(file, node)
       return false unless node.is_a?(Prism::CallNode) && node.name == :define && node.receiver.is_a?(Prism::ConstantReadNode) &&
                           node.receiver.name == :Data
@@ -596,8 +576,8 @@ module Kikyo
       true
     end
 
-    # A Struct (or a Data, `data`) whose members have the types of their
-    # trailing annotations.
+    # A Struct or a Data whose members have the types of their trailing
+    # annotations.
     def read_record(file, ns, name, node, doc, data:)
       members = node.arguments&.arguments || []
       fields = []
@@ -646,8 +626,7 @@ module Kikyo
       end
     end
 
-    # The type of a method, and whether it is a stage of the compilation
-    # (`#: %a{stage} (PARAMS) -> TYPE`, the only annotation of a method type).
+    # The type of a method, and whether it is a stage of the compilation.
     def method_type(file, node, annotations)
       types = annotations.grep(RBS::AST::Ruby::Annotations::ColonMethodTypeAnnotation)
       others = annotations - types
@@ -718,9 +697,8 @@ module Kikyo
       ns.fields[name] = Field.new(name:, type: [rbs, file], doc:, line:, reader:, writer:)
     end
 
-    # The blocks of comments that are not of a node: `@rbs!` (types) and
-    # `@rbs @ivar: TYPE` (instance variables), in the namespace of the
-    # module or the class around them.
+    # The blocks of comments that are not of a node: `@rbs!` and `@rbs
+    # @ivar: TYPE`, in the namespace of the module or the class around them.
     def read_blocks(file)
       file.comments.blocks.each do |block|
         next unless block.leading?

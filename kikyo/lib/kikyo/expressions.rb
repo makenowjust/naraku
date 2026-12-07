@@ -13,22 +13,20 @@ module Kikyo
     include CApiChecks
 
     INT_TESTS = { odd?: :odd, even?: :even, zero?: :zero, positive?: :positive, negative?: :negative }.freeze
-    # The tests of the bits of an integer that is not negative by another:
-    # whether they have a bit in common (`anybits?`), or none (`nobits?`).
+    # The tests of the bits of an integer that is not negative by another.
     INT_BITS_TESTS = %i[anybits? nobits?].freeze
     QUANTIFIERS = { any?: :any, all?: :all, none?: :none }.freeze
-    # The methods of the arrays whose blocks are C functions of their own,
-    # which the functions of the runtime call (`Block`).
+    # The methods of the arrays whose blocks are C functions of their own.
     BLOCK_FUNCTIONS = %i[sort_by sort_by! bsearch_index].freeze
-    # The nodes that take `T?` from where they go (rather than `T`).
+    # The nodes that take `T?` from where they go.
     OPTIONAL_NODES = [Prism::NilNode, Prism::IfNode, Prism::CaseNode, Prism::ParenthesesNode].freeze
 
     private
 
-    # An expression whose type is `type` (converted if it is an integer).
+    # An expression whose type is `type`, converted if it is an integer.
     def value(node, type)
-      # A value of `T?` but `nil` (or a branch that may be `nil`) is one of
-      # `T`, which takes its type from `T`.
+      # A value of `T?` but `nil` is one of `T`, which takes its type from
+      # `T`.
       expected = type.is_a?(Types::Optional) && OPTIONAL_NODES.none? { node.is_a?(it) } ? type.inner : type
       coerce(expression(node, expected), type, node)
     end
@@ -182,8 +180,8 @@ module Kikyo
       then_value = narrowed(facts_of(cond)) { single_value(node.statements, expected, node) }
       else_value = narrowed(false_facts_of(cond)) { single_value(node.subsequent.statements, expected || then_value.type, node) }
       type = expected || then_value.type
-      # A conversion of a branch is of its expression (where the checks of
-      # Ruby wrap it).
+      # A conversion of a branch is of its expression, where the checks of
+      # Ruby wrap it.
       then_node = node.statements.body.first
       else_node = node.subsequent.statements.body.first
       IR::Choice.new(cond, coerce(then_value, type, then_node), coerce(else_value, type, else_node), type, node)
@@ -193,7 +191,7 @@ module Kikyo
       stmts = statements_of(stmts_node)
       raise error(owner, 'a branch of a value is one expression') unless stmts.size == 1
 
-      # A branch of `T?` but `nil` (or another branch) is of `T`.
+      # A branch of `T?` but `nil` is of `T`.
       expected = expected.inner if expected.is_a?(Types::Optional) && OPTIONAL_NODES.none? { stmts[0].is_a?(it) }
       expression(stmts[0], expected)
     end
@@ -224,7 +222,7 @@ module Kikyo
       end
     end
 
-    # `first..last`, a range of the C API (`C::range`), which has both ends.
+    # `first..last`, a range of the C API, which has both ends.
     def range_literal(node, expected)
       unless expected == CApi::Mapping::RANGE
         raise error(node, "a range literal of the subset is a range of the C API, C::range (not #{expected || 'unknown'})")
@@ -261,8 +259,8 @@ module Kikyo
         return expression(node.receiver, expected)
       end
 
-      # The left of `+` of arrays is of the type of the sum (an array literal
-      # takes it).
+      # The left of `+` of arrays is of the type of the sum, which an array
+      # literal takes.
       receiver = expression(node.receiver, name == :+ && expected.is_a?(Types::Array) ? expected : nil)
       return negate(receiver, node) if name == :-@
 
@@ -295,7 +293,7 @@ module Kikyo
       receiver_call(receiver, name, args, node)
     end
 
-    # Whether `ir` is an integer (of a type of integers, or a literal).
+    # Whether `ir` is an integer.
     def int_like?(ir) = ir.type.is_a?(Types::Int) || ir.type.is_a?(Types::Literal)
 
     # `x.anybits?(y)` and `x.nobits?(y)` of integers that are not negative:
@@ -307,8 +305,7 @@ module Kikyo
       compare(name == :anybits? ? :!= : :==, bits, IR::IntLit.new(0, Types::Literal.new(0), node), node)
     end
 
-    # Whether the receiver of a call is a module or a class (not the value
-    # of a constant).
+    # Whether the receiver of a call is a module or a class.
     def constant_receiver?(receiver)
       return false unless receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
 
@@ -327,7 +324,7 @@ module Kikyo
 
         return IR::IsA.new(receiver, class_of(args[0], union), node)
       end
-      # `dup` of a value that C copies (a tuple, or a Struct of values).
+      # `dup` of a value that C copies.
       return receiver if name == :dup && args.empty? && (receiver.type.is_a?(Types::Tuple) || receiver.type.is_a?(Types::Record))
 
       case receiver.type
@@ -376,8 +373,7 @@ module Kikyo
       end
     end
 
-    # The methods of a String of bytes: `bytesize`, `empty?`, `getbyte` of a
-    # byte that is there, and `b` (of a String of bytes, a copy).
+    # The methods of a String of bytes.
     def string_call(string, name, args, node)
       case [name, args.size]
       in [:bytesize, 0] then IR::ByteSize.new(string, node)
@@ -421,7 +417,7 @@ module Kikyo
     end
 
     # A method of an instance of a translated class: an attribute that it
-    # reads (`attr_reader`), or one of its public methods.
+    # reads, or one of its public methods.
     def instance_call(receiver, name, args, node)
       klass = receiver.type.klass
       field = klass.fields[name]
@@ -526,7 +522,7 @@ module Kikyo
         no_args.call
         IR::DupArray.new(array, array.type, node)
       when :pack
-        # The bytes of an array of `u8` as a String (its copy, in C).
+        # The bytes of an array of `u8` as a String, a copy in C.
         unless elem == Types::INTS.fetch(:u8) && args.size == 1 && args[0].is_a?(Prism::StringNode) && args[0].unescaped == 'C*'
           raise error(node, "pack of the subset is pack('C*') of an array of u8")
         end
@@ -535,7 +531,7 @@ module Kikyo
       when :include?
         raise error(node, 'include? takes a value') unless args.size == 1
         # The elements are compared as the keys of a Hash are, by their
-        # contents (`==` of C for the integers, the enums and the bools).
+        # contents.
         raise error(node, "include? of an array of #{elem} (whose elements are not compared by their contents)") unless Types.hashable?(elem)
 
         IR::Contains.new(array, value(args[0], elem), node)
@@ -562,8 +558,8 @@ module Kikyo
       when :sort
         no_args.call
         # Integers, or Arrays of integers and Strings, which Ruby compares by
-        # their elements (or bytes) in order, the shorter first where one
-        # begins the other.
+        # their elements in order, the shorter first where one begins the
+        # other.
         unless elem.is_a?(Types::Int) || elem.is_a?(Types::Str) || (elem.is_a?(Types::Array) && elem.elem.is_a?(Types::Int))
           raise error(node, "sort of an array of #{elem} (use sort_by)")
         end

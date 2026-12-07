@@ -4,10 +4,9 @@ require_relative 'c_code'
 require_relative 'types'
 
 module Kikyo
-  # Writes a set of bits of a fixed width (`%a{bits: N}`) in the header: the
-  # struct of its words, and a static inline function of each of its
-  # operations (`ink_first_bytes_byte_set_or`). The bits above the width are
-  # 0 in each word: no operation sets them.
+  # Writes a set of bits of a fixed width in the header: the struct of its
+  # words, and a static inline function of each of its operations. The bits
+  # above the width are 0 in each word: no operation sets them.
   class CBits
     include CCode
 

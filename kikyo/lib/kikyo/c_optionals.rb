@@ -12,8 +12,8 @@ module Kikyo
     private
 
     # A value of `T` as one of `T?`: in a struct with `present` for a tuple or
-    # a Struct, and otherwise as it is (a `usize` asserted not to be
-    # `SIZE_MAX`, which is `nil`).
+    # a Struct, and otherwise as it is. A `usize` is asserted not to be
+    # `SIZE_MAX`, which is `nil`.
     def some(ir)
       inner = value(ir.value)
       return Braced.new(ir.type.c, [[:present, text('true')], [:value, inner]]) if ir.type.boxed?
@@ -36,13 +36,11 @@ module Kikyo
       end
     end
 
-    # Whether a value of a union is of the class (`==`), or is not (`!=`).
     def tag_test(ir, op)
       union = ir.value.type.is_a?(Types::Optional) ? ir.value.type.inner : ir.value.type
       text("#{operand(value(ir.value), PRIMARY)}.tag #{op} #{union.tag.constant(union.symbol_of(ir.record))}", EQUALITY)
     end
 
-    # Whether a value of `T?` is not `nil` (`present`), or is (not `present`).
     def present(ir, present)
       c = operand(value(ir), PRIMARY)
       type = ir.type
@@ -54,13 +52,12 @@ module Kikyo
       end
     end
 
-    # A value of a class of a union: its tag, and its fields (those of a new
-    # one each, as are those of a value of a union in it; none for a class
-    # without fields), designated one by one.
+    # A value of a class of a union: its tag, and its fields designated one by
+    # one.
     def to_union(ir) = Braced.new(ir.union.c, union_fields(nil, ir))
 
-    # The designators (under the member `prefix`) and the values of the
-    # fields of a value of a class of a union.
+    # The designators under the member `prefix` and the values of the fields
+    # of a value of a class of a union.
     def union_fields(prefix, ir)
       union = ir.union
       fields = [[[prefix, :tag].compact.join('.'), text(union.tag.constant(union.symbol_of(ir.record)))]]

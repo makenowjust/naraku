@@ -4,9 +4,8 @@ require_relative 'ir'
 require_relative 'types'
 
 module Kikyo
-  # The blocks of the methods of the library for `Checker` (`sort_by`,
-  # `sort_by!`, `bsearch_index`): each a C function of its own, which the
-  # functions of the runtime call.
+  # The blocks of `sort_by` and `bsearch_index` for `Checker`: each a C
+  # function of its own, which the runtime calls.
   module LibraryBlocks
     private
 
@@ -19,7 +18,6 @@ module Kikyo
       @scopes.pop
     end
 
-    # The block of `sort_by` or `sort_by!` on the elements `elem`.
     def sort_block(node, elem)
       function_block(node, elem) do |stmt, ir|
         values = stmt.is_a?(Prism::ArrayNode) ? stmt.elements.map { sort_key_value(expression(it), it) } : [sort_key_value(ir || expression(stmt), node)]
@@ -28,8 +26,7 @@ module Kikyo
     end
 
     # A value of the key of `sort_by`: an integer, which Ruby compares as C
-    # does (a key that is an array literal of integers compares them in
-    # order, as Ruby compares arrays).
+    # does.
     def sort_key_value(ir, node)
       ir = coerce_int(ir, node)
       raise error(node, "a key of sort_by is an integer or an array literal of integers, not #{ir.type}") unless ir.type.is_a?(Types::Int)
@@ -37,9 +34,7 @@ module Kikyo
       ir
     end
 
-    # `array.bsearch_index { |x| cond } || fallback`: the index of the first
-    # element for which `cond` is true (the elements for which it is false
-    # being all before), or `fallback` if there is none.
+    # `array.bsearch_index { |x| cond } || fallback`.
     def bsearch_index(call_node, fallback_node, node)
       raise error(call_node, 'bsearch_index is of an array') unless call_node.receiver
       raise error(call_node, 'bsearch_index takes no arguments') if call_node.arguments
@@ -52,11 +47,9 @@ module Kikyo
       IR::BsearchIndex.new(array, block, value(fallback_node, Types::USIZE), Types::USIZE.range, node)
     end
 
-    # The block of a method of `BLOCK_FUNCTIONS` on the elements `elem`,
-    # which is a C function of its own: a literal block of one expression, or
-    # `&:name` (`{ it.name }`). The block gives its value from the statement
-    # of the literal block (with `nil`), or from `nil` and the value of
-    # `&:name`. The locals of the method that it reads are its captures.
+    # The block of a method of `BLOCK_FUNCTIONS`, a C function of its own: a
+    # literal block of one expression, or `&:name`. The locals of the method
+    # that it reads are its captures.
     def function_block(node, elem)
       block = node.block
       start = @locals.size
@@ -81,7 +74,7 @@ module Kikyo
       @scopes.pop
     end
 
-    # The locals that `body` reads but those of `internal` (declared in it).
+    # The locals that `body` reads but those declared in it.
     def captures(body, internal)
       found = []
       IR.walk(body) do |ir|
@@ -93,9 +86,8 @@ module Kikyo
       found
     end
 
-    # The locals of the element `elem` of a block with the parameters
-    # `params` (`block_params`): one, or one per value of a tuple (`nil` for
-    # `_`).
+    # The locals of the element `elem` of a block: one, or one per field of a
+    # tuple, nil for `_`.
     def element_locals(node, params, elem)
       params = params.first if params.size == 1 && params.first.is_a?(::Array)
       return [params.first && declare_param(params.first, elem)] unless params.size > 1

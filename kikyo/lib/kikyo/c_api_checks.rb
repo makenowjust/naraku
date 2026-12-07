@@ -5,13 +5,7 @@ require_relative 'ir'
 require_relative 'types'
 
 module Kikyo
-  # The values and the calls of the C API for `Checker` (`Naraku::C` and
-  # `Naraku::Internal`, see `CApi`): the calls of its functions, and their
-  # results, assigned to locals; the structs, which are Hashes (read by
-  # `h[:name]`, `h.merge(name: value)`, and Hash literals of all their
-  # fields); the structs of its objects (`C.encoding_t(enc)`); the views of
-  # bytes (`s.byteslice(start, length)` as an argument); and `rescue
-  # Naraku::C::Error` of a call that returns an error code.
+  # The values and the calls of the C API for `Checker`.
   module CApiChecks
     private
 
@@ -23,8 +17,7 @@ module Kikyo
       ns.is_a?(CApi) ? ns : nil
     end
 
-    # `C.f(...)` of the namespace `api`: a call of `nk_f` (with more than one
-    # result only if `multiple`, the value of a multiple assignment), or
+    # `C.f(...)`, with more than one result only if `multiple`, or
     # `C.NAME_t(object)`, the struct of an object.
     def c_api_call(api, node, multiple: false)
       args = node.arguments&.arguments || []
@@ -56,9 +49,8 @@ module Kikyo
       call
     end
 
-    # Whether an argument is out of the positional arguments of the C API: a
-    # splat, a block, or keywords (but a Hash literal of a struct, which the
-    # Ruby gives without braces as the last argument).
+    # Whether an argument is out of the positional arguments of the C API. A
+    # Hash literal of a struct is given without braces as the last argument.
     def c_argument_form?(arg)
       arg.is_a?(Prism::SplatNode) || arg.is_a?(Prism::BlockArgumentNode) ||
         (arg.is_a?(Prism::KeywordHashNode) && arg.elements.any? { !it.is_a?(Prism::AssocNode) })
@@ -77,7 +69,6 @@ module Kikyo
       IR::CStruct.new(object, record, node)
     end
 
-    # The value of an argument of the input `input` of a function.
     def c_argument(arg, input)
       case input.kind
       when :bytes, :bytes_end, :pbuf then byte_view(arg) || value(arg, Types::STRING)
@@ -91,8 +82,7 @@ module Kikyo
       end
     end
 
-    # `string.byteslice(start, length)` as an argument of bytes: a view of
-    # them, or nil for another argument.
+    # `string.byteslice(start, length)` as an argument of bytes, or nil.
     def byte_view(node)
       return nil unless node.is_a?(Prism::CallNode) && node.name == :byteslice && node.receiver && !node.block
 
@@ -105,8 +95,6 @@ module Kikyo
       IR::ByteView.new(string, value(args[0], Types::USIZE), value(args[1], Types::USIZE), node)
     end
 
-    # `a, b = C.f(...)`: the results of the call, each assigned to a local
-    # (new, or of the type of the result), or to none (`_`).
     def c_results(node, api)
       raise error(node, 'a multiple assignment of the subset has no splat') if node.rest || !node.rights.empty?
 
@@ -134,7 +122,7 @@ module Kikyo
       [IR::CResults.new(call, targets, node)]
     end
 
-    # A Hash literal of a struct of the C API: all its fields, by their names.
+    # A Hash literal of a struct of the C API has all its fields.
     def struct_literal(node, record)
       values = {}
       node.elements.each do |assoc|
@@ -152,8 +140,7 @@ module Kikyo
       IR::Compose.new(record, record.fields.map { value(values[it], c_field_type(record, it, node)) }, node)
     end
 
-    # `struct[:name]` of a struct of the C API: the value of a field, or a new
-    # Array of the elements of an array of a fixed length.
+    # `struct[:name]`: a field of an array of a fixed length is a new Array.
     def c_field(base, args, node)
       record = base.type
       raise error(node, "a field of #{record.c} is read by its name, struct[:name]") unless args.size == 1 && args[0].is_a?(Prism::SymbolNode)
@@ -168,8 +155,6 @@ module Kikyo
       IR::Member.new(base, field, node)
     end
 
-    # `struct.merge(name: value, ...)`: another struct, of the values of the
-    # names and of the other fields of the struct.
     def c_merge(base, args, node)
       record = base.type
       positional, keywords = split_keywords(args, node)
@@ -183,8 +168,8 @@ module Kikyo
       IR::With.new(base, values, node)
     end
 
-    # The type of the field `field` of a struct of the C API that is written
-    # as a value: not an array, nor a type out of Kikyo.
+    # The type of a field written as a value: not an array, nor a type out of
+    # Kikyo.
     def c_field_type(record, field, node)
       type = record.field_type(field)
       if type.is_a?(Types::Unsupported) || type.is_a?(Types::FixedArray)
@@ -194,8 +179,8 @@ module Kikyo
       type
     end
 
-    # Whether a class of a clause of `rescue` is `Naraku::C::Error` (as Ruby
-    # finds the constant: `C::Error` in a translated file, or `Naraku::C::Error`).
+    # Whether a class of a clause of `rescue` is `Naraku::C::Error`, as Ruby
+    # finds the constant.
     def c_error_class?(node)
       names = constant_name(node)
       return false unless names && names.last == 'Error' && names.size > 1
@@ -204,10 +189,9 @@ module Kikyo
       ns.is_a?(CApi) && ns.prefix == 'nk'
     end
 
-    # The body of a method that ends with `rescue Naraku::C::Error` (or `=>
-    # e`): its statement that calls a function of the C API that returns an
-    # error code made a `RescueCall`, whose handler is the statements of the
-    # rescue, which end the method.
+    # The body of a method that ends with `rescue Naraku::C::Error`: its call
+    # of the C API that returns an error code is made a `RescueCall`, whose
+    # handler is the statements of the rescue.
     def rescued_body(node, return_type)
       clause = node.rescue_clause
       unless node.else_clause.nil? && node.ensure_clause.nil? && clause.subsequent.nil? && clause.exceptions.size == 1 &&
@@ -233,8 +217,7 @@ module Kikyo
     end
 
     # The call of the statement `stmt` if it calls a function of the C API
-    # that returns an error code: `x = call`, `a, b = call`, `call`, or the
-    # value of the method.
+    # that returns an error code.
     def rescued_c_call(stmt)
       call =
         case stmt
@@ -245,13 +228,11 @@ module Kikyo
       call if call.is_a?(IR::CCall) && call.function.error?
     end
 
-    # The function of a call of the C API as the Ruby names it (`C.f`).
     def c_called(call) = "#{call.node.receiver.slice}.#{call.node.name}"
 
     # The statements before `rescue Naraku::C::Error` raise it only by the
-    # call that the rescue takes (`RescueCall`): in C, another error code of
-    # the C API would pass up, where the Ruby rescues it (by `CallGraph.mark`,
-    # also through the methods that they call).
+    # call that the rescue takes: in C, another error code of the C API would
+    # pass up, where the Ruby rescues it.
     def c_errors_rescued(function)
       rescue_call = function.body.find { it.is_a?(IR::RescueCall) }
       return unless rescue_call
@@ -272,8 +253,7 @@ module Kikyo
       end
     end
 
-    # A range of `nk_ranges_t` is a Range in Ruby, read by `first` and `last`
-    # (not a tuple of its fields).
+    # A range of `nk_ranges_t` is a Range in Ruby, read by `first` and `last`.
     def range_by_first_and_last(type, node)
       return unless type == CApi::Mapping::RANGE
 

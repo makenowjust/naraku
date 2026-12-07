@@ -12,14 +12,12 @@ require_relative 'ir'
 require_relative 'placement'
 
 module Kikyo
-  # Writes the C source of the functions of a translated file, from the
-  # checked methods (`IR`).
+  # Writes the C source of the functions of a translated file.
   #
-  # A method that may fail (`MethodDecl#fallible`: it allocates, raises, or
-  # calls one that may fail) returns `nk_error_t`, takes the compiler and the
-  # arena of its objects first (`ink_compiler_t* compiler, nk_arena_t* arena`)
-  # and gives its value through `out_result`; each call of one is followed by
-  # the return of its error. Another returns its value.
+  # A method that may fail returns `nk_error_t`, takes the compiler and the
+  # arena of its objects first and gives its value through `out_result`; each
+  # call of one is followed by the return of its error. Another returns its
+  # value.
   class CEmitter
     include CCode
     include CExpressions
@@ -41,7 +39,6 @@ module Kikyo
       @escapes = Escapes.of(functions)
     end
 
-    # The source of the translated file `path`.
     def source(path)
       functions = @functions.select { it.decl.file.path == path }
       out = Lines.new
@@ -86,8 +83,8 @@ module Kikyo
       @declared = function.params.to_h { [it, true] }.compare_by_identity
       @placement = Placement.new(function)
       @method_block = @file.leading_block(method.node)
-      # The first lines of the comments written, once each (a statement of
-      # Ruby may be several of C, as `a, b = t`).
+      # The first lines of the comments written, once each: a statement of
+      # Ruby may be several of C.
       @commented = Set.new
       @tail = method.fallible && method.return_type == Types::VOID ? function.body.last : nil
       out.doc(method.doc) if method.private
@@ -99,8 +96,7 @@ module Kikyo
           block(function.body, @placement.root)
           finish(function)
         end
-        # `err` is declared if a call that may fail keeps its error in it (not
-        # if it is returned at once).
+        # `err` is declared if a call that may fail keeps its error in it.
         out.line('nk_error_t err;') if body.any? { it.match?(/\berr (?:=|!=) /) }
         # A function that may fail only by raising has the compiler and the
         # arena, but may not use them.
@@ -145,8 +141,8 @@ module Kikyo
 
     # Statements.
 
-    # The statements of a block (`id` of `Placement`), with the declarations
-    # of the locals that it holds before they are first used.
+    # The statements of a block, with the declarations of the locals that it
+    # holds before they are first used.
     def block(stmts, id)
       @placement.top_of(id).each { declare(it, Types.c_zero(it.type)) }
       stmts.each { statement(it) }
@@ -244,11 +240,9 @@ module Kikyo
       end
     end
 
-    # The operation of `target = value` if it is `target op= operand` (`x +=
-    # 1`): an operation on the value of the target in its type, or one in a
-    # wider type whose result is converted to the type of the target, where C
-    # computes it in that type (of 32 bits or more, with the operand in it),
-    # as the result is in the type (checked in Ruby).
+    # `target op= operand`: an operation on the value of the target in its
+    # type, or one in a wider type converted to the type of the target, where
+    # C computes it in that type, as the result is in the type.
     def compound(target, value)
       type = target.type
       if value.is_a?(IR::Convert) && type.is_a?(Types::Int) && type.max >= 0xFFFF_FFFF && value.value.is_a?(IR::Arith)
@@ -291,10 +285,8 @@ module Kikyo
       targets.zip(temps).each { |t, v| @out.line("#{t} = #{v};") }
     end
 
-    # Writes the value of `ir` into `lvalue` (declared as a variable of
-    # `declare` if given). `direct` is whether the address of `lvalue` can
-    # be given to a function for its result (not an element of an array,
-    # which may move).
+    # `direct` is whether the address of `lvalue` can be given to a function
+    # for its result: an element of an array may move.
     def into(lvalue, ir, declare: nil, direct: true)
       case ir
       when IR::MapCache, IR::ArrayLiteral
@@ -350,7 +342,6 @@ module Kikyo
       end
     end
 
-    # Whether writing the expression needs statements before it.
     def hoists?(ir)
       found = false
       IR.walk(ir) do |node|
@@ -394,7 +385,7 @@ module Kikyo
     end
 
     # A switch on the subject: `arms` are `[values, writer]`. With a `break`
-    # of a loop in an arm (which would end the switch in C), the arms are an
+    # of a loop in an arm, which would end the switch in C, the arms are an
     # if-else chain.
     def switch(subject, arms, else_arm, exhaustive:, bodies: [])
       subject_c = value(subject)
@@ -481,10 +472,9 @@ module Kikyo
       end
     end
 
-    # The line of `if`, `} else if` or `while` (`keyword`) of the condition
-    # `cond`, or, if it does not fit, the condition on the lines between
-    # `keyword (` and `) {`, as clang-format puts it (`BlockIndent`): a chain
-    # of `&&` or `||` broken after its operators.
+    # The line of `if`, `} else if` or `while`, or, if it does not fit, the
+    # condition on the lines between `keyword (` and `) {`, as clang-format
+    # puts it.
     def condition_line(keyword, cond)
       flat = "#{keyword} (#{cond.flat}) {"
       return @out.line(flat) if @out.fits?(flat)
@@ -527,9 +517,9 @@ module Kikyo
       @loop_indices.pop
     end
 
-    # The locals `params` of the element `elem` of a loop (the C of the item
-    # of the array, or of the entry of a Hash, whose `elem` is `nil`): the
-    # element, or the fields of a tuple (or the key and the value).
+    # The locals `params` of the element of a loop: the element, or the
+    # fields of a tuple, or the key and the value of an entry of a Hash, whose
+    # `elem` is `nil`.
     def element_lines(elem, params, item)
       if params.size == 1
         local = params[0]
@@ -582,8 +572,7 @@ module Kikyo
         (2..).lazy.map { "i#{it}" }.find { !@names.include?(it) && !@loop_indices.include?(it) }
     end
 
-    # A name of a temporary of C from `base` (a keyword of C, or a name of the
-    # translated C, takes `_` after it), not that of another.
+    # A name of a temporary of C from `base`, not that of another.
     def temp_name(base)
       base = base.nil? || base.empty? ? 'value' : CCode.local_name(base)
       name = base
@@ -613,7 +602,6 @@ module Kikyo
       @out.statement('return ', leave('NK_SUCCESS'), ';')
     end
 
-    # The C lvalue of a target.
     def lvalue(target)
       case target
       when IR::LocalTarget then target.local.c_name

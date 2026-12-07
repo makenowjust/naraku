@@ -4,15 +4,13 @@ require_relative 'ir'
 require_relative 'types'
 
 module Kikyo
-  # The narrowings of the locals for `Checker`: what is known of a local of
-  # `T?` (that it is not `nil`) or of a union (its classes) where a
-  # condition or an arm of a case tells it, and the values and the fields of
-  # the unions and of `T?` that it gives.
+  # The narrowings of the locals for `Checker`: what a condition or an arm of
+  # a case tells of a local of `T?` or of a union.
   module Narrowings
-    # What is known of a local in a part of a method (`Checker#narrowed`):
-    # that its `T?` is not `nil` (`present`), or that its union is of one of
-    # the classes `records`, from `loops` (the depth of the loops where it
-    # holds). An assignment of the local ends it (`killed`).
+    # What is known of a local in a part of a method: that its `T?` is not
+    # `nil` (`present`), or that its union is of one of the classes `records`.
+    # `loops` is the depth of the loops where it holds, and an assignment of
+    # the local ends it (`killed`).
     Narrowing = Struct.new(:local, :present, :records, :loops, :killed)
 
     # A read of a field of a union narrowed to two classes or more: the arm
@@ -38,8 +36,8 @@ module Kikyo
       records ? IR::Narrowed.new(ref, records, node) : ref
     end
 
-    # Runs the block with the narrowings `facts` (`[local, present,
-    # records]`), at the depth `loops` of the loops.
+    # Runs the block with the narrowings `facts`, at the depth `loops` of the
+    # loops.
     def narrowed(facts, loops = @loops)
       added = facts.map { |local, present, records| Narrowing.new(local, present, records, loops, false) }
       @narrowings.concat(added)
@@ -48,9 +46,7 @@ module Kikyo
       @narrowings.pop(added.size) if added
     end
 
-    # What a condition (checked) tells of the locals where it is true:
-    # `x.is_a?(C)`, `x` of a `T?` (or `!x.nil?`), and the facts of both sides
-    # of `&&`.
+    # What a condition tells of the locals where it is true.
     def facts_of(cond)
       case cond
       when IR::IsA then [[IR.root_local(cond.value), true, [cond.record]]].reject { it[0].nil? }
@@ -81,7 +77,7 @@ module Kikyo
       end
     end
 
-    # The state of the checks, to check a part again (`NeedsSplit`).
+    # The state of the checks, to check a part again.
     def checkpoint = [@locals.size, @scopes.map(&:dup), @narrowings.map { [it, it.killed] }]
 
     def rewind(state)
@@ -92,11 +88,10 @@ module Kikyo
       narrowings.each { |narrowing, killed| narrowing.killed = killed }
     end
 
-    # The subject (its tag) and the arms of a case on the classes of a value of
-    # a union (`when Str, StrBack`), each checked with the value narrowed to
-    # its classes if it is a local. An arm of two classes or more that reads a
-    # field of the value is checked again for each class, as an arm of its
-    # own: the field is of a struct of the class.
+    # The subject and the arms of a case on the classes of a value of a union,
+    # each checked with the value narrowed to its classes. An arm of two
+    # classes or more that reads a field of the value is checked again for
+    # each class, as the field is of a struct of the class.
     def class_arms(node, subject)
       union = union_of(subject.type)
       local = IR.root_local(subject)
@@ -128,8 +123,8 @@ module Kikyo
       [IR::Tag.new(subject, node.predicate), arms]
     end
 
-    # A value of `T` (or of a type that `T` takes) as one of `T?`. A `usize`
-    # that may be the largest, `nil` in C, is checked not to be.
+    # A value of `T` as one of `T?`. A `usize` that may be the largest, `nil`
+    # in C, is checked not to be.
     def optional(ir, type, node)
       inner = type.inner
       value = coerce(ir, inner, node)
@@ -137,14 +132,13 @@ module Kikyo
       IR::Some.new(value, type, check, node)
     end
 
-    # The union of a value of `type`, of the union or of `T?` of it (`nil` for
-    # another type).
+    # The union of a value of `type`, of the union or of `T?` of it.
     def union_of(type)
       type = type.inner if type.is_a?(Types::Optional)
       type.is_a?(Types::Union) ? type : nil
     end
 
-    # The class of `node` (a constant) of the union.
+    # The class of the union that the constant `node` names.
     def class_of(node, union)
       names = constant_name(node) or raise error(node, "a class of #{union} is a constant")
       record = @program.lookup(names, @ns, :records)
@@ -154,7 +148,6 @@ module Kikyo
       found
     end
 
-    # The tag of the class `record` of the union.
     def tag_of(union, record, node) = IR::EnumLit.new(union.tag, union.symbol_of(record), node)
 
     # A field of a value of a union narrowed to its class.

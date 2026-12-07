@@ -5,9 +5,7 @@ require_relative 'ir'
 require_relative 'types'
 
 module Kikyo
-  # The multiple assignments for `Checker`: `a, b = b, a` (an array literal of
-  # as many values as the targets), and `a, b = tuple` (the fields of a tuple
-  # in a local that the Ruby does not name).
+  # The multiple assignments for `Checker`: `a, b = b, a` and `a, b = tuple`.
   module MultipleAssignments
     private
 
@@ -32,9 +30,8 @@ module Kikyo
     end
 
     # `a, b = tuple`: the tuple in a hidden local, and each of its fields
-    # assigned to a local, new or of the type of the field (a local whose name
-    # begins with `_` takes none), or to an instance variable (`@a, @b =
-    # tuple`). `a, b, = tuple` assigns its first fields.
+    # assigned to a local or an instance variable. A local whose name begins
+    # with `_` takes none.
     def tuple_write(node)
       first_fields = node.rest.is_a?(Prism::ImplicitRestNode)
       raise error(node, 'a multiple assignment of the subset has no splat') if (node.rest && !first_fields) || !node.rights.empty?
@@ -63,8 +60,6 @@ module Kikyo
       stmts
     end
 
-    # The target and the value of the assignment of a field of a tuple to the
-    # instance variable `left`, of the type of the field.
     def field_to_instance_variable(member, left)
       field = field_of(left.name, left)
       converted = coerce(member, field.type, left)
@@ -73,8 +68,6 @@ module Kikyo
       [IR::FieldTarget.new(field, left), converted]
     end
 
-    # The target and the value of the assignment of a field of a tuple to the
-    # local `left`.
     def field_to_local(member, left)
       scope = @scopes[-1 - left.depth]
       if (local = scope[left.name])
@@ -89,8 +82,8 @@ module Kikyo
       [IR::LocalTarget.new(local, left), converted]
     end
 
-    # A local of a value that the Ruby does not name, named after its type, as
-    # no local of the method is.
+    # A local of a value that the Ruby does not name, with a name that no local
+    # of the method has.
     def declare_hidden(type)
       base = type.name.to_s.split('::').last
       name = base

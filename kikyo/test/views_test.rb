@@ -3,9 +3,6 @@
 require 'minitest/autorun'
 require_relative '../lib/kikyo'
 
-# The tests of the Arrays that a function of the C API gives read in place
-# (`nk_encoding_fold_classes_cached`; kikyo/lib/kikyo/views.rb): they are
-# read, and a write of one is an error.
 class ViewsTest < Minitest::Test
   PATH = 'lib/naraku/compiler/sample.rb'
   MESSAGE = 'an Array that nk_encoding_fold_classes_cached gives read in place (its items are those of C)'
@@ -102,7 +99,6 @@ class ViewsTest < Minitest::Test
     assert_includes error.message, "Naraku::Compiler::Sample.add may write #{MESSAGE}"
   end
 
-  # The view of the result of a method, written by its caller.
   def test_a_view_returned_and_written_is_an_error
     error = assert_raises(Kikyo::Error) { emit(<<~RUBY) }
       #: (C::Encoding enc, C::EncodingCache cache, C::case_fold_t cf) -> void
@@ -128,8 +124,6 @@ class ViewsTest < Minitest::Test
     assert_includes error.message, "this may write #{MESSAGE}"
   end
 
-  # The view in an instance variable, written by another method of the
-  # instance.
   def test_a_view_of_an_instance_variable_written_is_an_error
     error = assert_raises(Kikyo::Error) { emit(<<~RUBY, declarations: <<~DECL) }
       #: (C::Encoding enc, C::EncodingCache cache, C::case_fold_t cf) -> void
@@ -155,7 +149,6 @@ class ViewsTest < Minitest::Test
     assert_includes error.message, "Naraku::Compiler::Holder#add may write #{MESSAGE}"
   end
 
-  # The ranges of `nk_ranges_t` are read in place as well.
   def test_ranges_read_in_place_and_written
     c = emit(<<~RUBY)
       #: (C::Encoding enc, C::EncodingCache cache, C::char_prop_t prop) -> u32

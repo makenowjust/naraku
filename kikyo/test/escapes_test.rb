@@ -3,9 +3,6 @@
 require 'minitest/autorun'
 require_relative '../lib/kikyo'
 
-# The tests of the objects that the translated functions may give out
-# (kikyo/lib/kikyo/escapes.rb): which locals escape, and the arena of each
-# place that allocates.
 class EscapesTest < Minitest::Test
   PATH = 'lib/naraku/compiler/sample.rb'
   IR = Kikyo::IR
@@ -53,8 +50,6 @@ class EscapesTest < Minitest::Test
     assert_equal %w[arena scratch arena], arenas(escapes, IR::ArrayLiteral, IR::Push)
   end
 
-  # The summary of `put` tells that it puts its second argument in its
-  # first.
   def test_an_array_that_a_callee_puts_in_a_parameter_is_in_arena
     analyses = analyze(<<~RUBY)
       #: (Array[Array[u32]] a, Array[u32] x) -> void
@@ -73,8 +68,6 @@ class EscapesTest < Minitest::Test
     assert_equal %w[arena arena], arenas(escapes, IR::ArrayLiteral, IR::Call)
   end
 
-  # The result of `make` is new, and `f` only reads it: `make` allocates it
-  # in the scratch of `f`.
   def test_a_new_result_that_the_caller_only_reads_is_in_scratch
     analyses = analyze(<<~RUBY)
       #: (u32 n) -> Array[u32]
@@ -120,8 +113,6 @@ class EscapesTest < Minitest::Test
     assert_equal %w[scratch], arenas(escapes, IR::ArrayLiteral)
   end
 
-  # An array kept in a local in one turn of a loop and put in the result in
-  # the next.
   def test_a_local_carried_around_a_loop
     escapes = analyze(<<~RUBY)[:f]
       #: (usize n) -> Array[Array[u32]]
@@ -190,9 +181,8 @@ class EscapesTest < Minitest::Test
     assert_equal %w[scratch], arenas(analyses[:count], IR::Call)
   end
 
-  # The C: a function marks its scratch at its entry and releases it at each
-  # return, of its value or of an error; one without objects in its scratch
-  # has neither.
+  # A function marks its scratch at its entry and releases it at each return;
+  # one without objects in its scratch has neither.
   def test_the_c_of_the_scratch
     c = emit(<<~RUBY)
       #: (Array[u32] a) -> Array[u32]

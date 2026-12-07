@@ -13,8 +13,7 @@ require_relative 'stages'
 
 module Kikyo
   # Checks the bodies of the methods of a `Program` against the subset and
-  # the types, and makes their typed representation (`IR`). A construction
-  # out of the subset is an `Error` at its line.
+  # the types, and makes their typed representation (`IR`).
   class Checker
     include Expressions
     include Narrowings
@@ -33,7 +32,7 @@ module Kikyo
     end
 
     # The functions of the methods of the program, after the methods are
-    # marked (`CallGraph.mark`).
+    # marked.
     def check_all
       functions = @program.methods.flat_map { check(it) }
       CallGraph.mark(functions)
@@ -83,20 +82,18 @@ module Kikyo
 
     # Rescues.
 
-    # Whether the body of a method ends with `rescue` (a `begin` without the
-    # keyword).
+    # Whether the body of a method ends with `rescue`, a `begin` without the
+    # keyword.
     def rescued?(node) = node.is_a?(Prism::BeginNode) && node.begin_keyword_loc.nil? && !node.rescue_clause.nil?
 
-    # Whether a clause of `rescue` names `Naraku::C::Error` (with other
-    # classes or not, which `rescued_body` rejects).
+    # Whether a clause of `rescue` names `Naraku::C::Error`.
     def rescues_c_error?(clause) = clause.exceptions.any? { c_error_class?(it) }
 
     # Whether the statements end the method.
     def ends_method?(stmts) = ENDS.any? { stmts.last.is_a?(it) }
 
-    # A block that is a C function of its own (`IR::Block`) returns its value
-    # to the runtime, which has no error to return: it cannot fail (by the
-    # marks of `CallGraph`).
+    # A block that is a C function of its own returns its value to the
+    # runtime, which has no error to return: it cannot fail.
     def blocks_cannot_fail(function)
       IR.walk(function.body) do |ir|
         next unless ir.is_a?(IR::Block)
@@ -150,9 +147,8 @@ module Kikyo
       statement_list(stmts) { |stmt, last| last ? returning(stmt, return_type) : statement(stmt) }
     end
 
-    # The statements `stmts`, each checked by the block (with whether it is
-    # the last one), where what a guard (`break unless x.is_a?(C)`, `return
-    # if x.nil?`) tells is known in the statements after it.
+    # The statements `stmts`, each checked by the block, where what a guard
+    # tells is known in the statements after it.
     def statement_list(stmts, &check)
       return [] if stmts.empty?
 
@@ -218,7 +214,7 @@ module Kikyo
     end
 
     # The value of a method of `T?` where an `if` or a `case` that it ends
-    # with has no `else`: `nil`, as in Ruby (no other type has it).
+    # with has no `else`: `nil`, as in Ruby.
     def missing_value(node, type)
       raise error(node, "a branch without else has no value (nil is not of #{type})") unless type.is_a?(Types::Optional)
 
@@ -270,8 +266,7 @@ module Kikyo
       end
     end
 
-    # `x = v`, or `x = y = v`: `y = v` and then `x = y` (where an annotation
-    # at the end of the line gives the type of each new local).
+    # `x = v`, or `x = y = v`: `y = v` and then `x = y`.
     def local_writes(node)
       return [local_write(node)] unless node.value.is_a?(Prism::LocalVariableWriteNode)
 
@@ -279,7 +274,7 @@ module Kikyo
       [*inner, local_write(node, IR::LocalRef.new(inner.last.target.local, node.value))]
     end
 
-    # `x = v`, or `x = ` the value `assigned` (of the node of `v`).
+    # `x = v`, or `x = ` the value `assigned`.
     def local_write(node, assigned = nil)
       annotated = @file.trailing_type(node)
       existing = (@scopes[-1 - node.depth] || {})[node.name]
@@ -318,7 +313,7 @@ module Kikyo
     end
 
     # The target of `receiver[index] = ...`: an element of an array, or a
-    # field of a tuple in place (in an array or an instance variable).
+    # field of a tuple in place.
     def index_target(receiver_node, args, node)
       raise error(node, 'an index of the subset is one value') unless args.size == 1
 
@@ -334,8 +329,7 @@ module Kikyo
     end
 
     # A tuple or a Struct is a value in C: a field of one is written only in
-    # its place (an element of an array, or an instance variable), not in a
-    # copy of it in a local variable.
+    # its place, not in a copy of it in a local variable.
     def place(base, node)
       case base
       when IR::Element, IR::FieldRef then base
@@ -374,7 +368,7 @@ module Kikyo
       IR::Case.new(subject, arms, else_body, node)
     end
 
-    # The subject and the arms `[values, yield(statements)]` of a case.
+    # The subject and the arms of a case.
     def case_arms(node)
       raise error(node, 'a case of the subset has a subject') unless node.predicate
 
@@ -590,7 +584,7 @@ module Kikyo
 
     # `hash.each { |key, value| }`, `hash.each_key { |key| }`,
     # `hash.each_value { |value| }`: the entries of a Hash, in the order in
-    # which they were added (as Ruby iterates them).
+    # which they were added.
     def each_entry(node, block, map)
       in_block(block) do |params|
         params = params.first if params.size == 1 && params.first.is_a?(::Array)
@@ -604,7 +598,7 @@ module Kikyo
     end
 
     # Runs the block in the scope of a Ruby block, with the names of its
-    # parameters (a name, `nil` for `_`, an Array for a destructured one).
+    # parameters.
     def in_block(block)
       @scopes.push({})
       @loops += 1

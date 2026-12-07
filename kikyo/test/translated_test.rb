@@ -6,25 +6,9 @@ require_relative '../../test/ruby/pattern_generator'
 require_relative '../../rakelib/translated_files'
 require_relative '../lib/kikyo/ruby_checks'
 
-# Compares the parts of the compiler translated to C (the functions of
-# `Naraku::Internal` of ext/naraku/compiler.c, on the C of
-# include/naraku/internal/compiler.h) with their Ruby: the operations of
-# the code ranges on random sets, the class sets of random expressions and of
-# the patterns of the test cases of the specification, the tables of the case
-# folding of the encodings, the names of `\p{...}` and `\N{...}` in them, the
-# sets of characters of the nodes of the patterns and of random classes (by
-# the calls that the compiler makes), the parts of their class sets, the trees
-# of the compiler made from the trees of the parser of C, the nodes of the
-# trees of the patterns that may match the empty string, the
-# calls in them to expand and the first of a recursion at the same position,
-# their rewrites, the IRs of the patterns (by the calls of their methods that
-# the compiler makes), the alphabets of their automata, the first bytes of
-# their blocks, the lengths of their paths, their automata, their memo
-# locations, and the programs lowered of them.
-#
-# The C checks its assertions (the extension of the tests is built with them),
-# and the Ruby checks the same and more (kikyo/lib/kikyo/ruby_checks.rb) while
-# the tests of this class run.
+# Compares the parts of the compiler translated to C with their Ruby. The C
+# checks its assertions, and the Ruby checks the same and more while the tests
+# of this class run.
 class TranslatedCompilerTest < Minitest::Test
   def self.run_suite(reporter, options = {})
     return super if filter_runnable_methods(options).empty?
@@ -52,21 +36,15 @@ class TranslatedCompilerTest < Minitest::Test
   Prefilter = Naraku::Compiler::Prefilter
   C = Naraku::Internal
   MAX_CODE = CodeRanges::MAX_CODE
-  # The kinds of the operations of two sets or more.
   KINDS = %i[union intersection difference symmetric_difference].freeze
-  # Each case folding with each charset.
   CASE_FOLD_KINDS = %i[full simple].freeze
   CASE_FOLD_LOCALES = %i[none turkic lithuanian ascii].freeze
   CHARSET_MODES = %i[compat consistent].freeze
   CASE_FOLD_KEYS = CASE_FOLD_KINDS.product(CASE_FOLD_LOCALES, CHARSET_MODES).map do |kind, locale, charset|
     [Naraku::CaseFold.new(kind:, locale:).to_ext, Tree.c_value(:CHARSET, charset)]
   end.freeze
-  # The encodings by those of C that the compiler takes (`Naraku::Encoding#c_encoding`).
   ENCODINGS = Naraku::Encoding.constants.map { Naraku::Encoding.const_get(it) }.grep(Naraku::Encoding)
                               .to_h { [it.c_encoding, it] }.freeze
-  # The names that `Names` looks up, by its methods: of properties, of
-  # characters and of named character sequences, unknown, out of ASCII (by
-  # their codes), invalid, too long, and empty.
   NAME_QUERIES = [
     *%w[Alpha alpha Punct XPosixPunct Newline Latin Hiragana Katakana Han Greek Cyrillic Arabic Emoji RGI_Emoji
         Basic_Emoji Unknown_Property].map { [:prop, it] },
@@ -75,8 +53,6 @@ class TranslatedCompilerTest < Minitest::Test
     *%i[prop char_name range_end].product([[0xE9], "\xFF".b, 'a' * 300, '']),
   ].freeze
 
-  # The codes, the names of `\N{...}`, the properties and the POSIX
-  # brackets of the random classes.
   CLASS_CODES = %w[a z A Z 0 9 _ - k K s S \x{DF} \x{1E9E} \x{17F} \x{212A} \x{3A3} \x{3C3} \x{3C2} \x{130} \x{131}
                    \x{E9} \x{C9} \x{FB00} \x{3042} \x{1F600} \x{0} \x{7F} \x{80} \x{FF} \x{100} \x{10FFFF}].freeze
   CLASS_NAMES = ['LATIN SMALL LETTER A', 'LATIN CAPITAL LETTER SHARP S', 'GREEK SMALL LETTER FINAL SIGMA',
@@ -85,8 +61,8 @@ class TranslatedCompilerTest < Minitest::Test
                    Basic_Emoji Unknown_Property].freeze
   POSIX_CLASSES = %w[alnum alpha blank cntrl digit graph lower print punct space upper xdigit ascii word].freeze
 
-  # The class sets that the compiler makes (`ClassSet.new`), with their
-  # results or their errors, while `record` runs.
+  # The class sets that the compiler makes, with their results or their
+  # errors, while `record_class_sets` runs.
   module Recorder
     def new(*args)
       return super unless (calls = Thread.current[:naraku_class_sets])
@@ -100,10 +76,9 @@ class TranslatedCompilerTest < Minitest::Test
   end
   ClassSet.singleton_class.prepend(Recorder)
 
-  # The calls of the methods of `CharSets` that the compiler makes (not those
-  # in them), with their encodings and their results or their errors, while
-  # `record_char_sets` runs (in the singleton classes of the instances made
-  # then, as the checks of the Ruby define the methods of the class again).
+  # The calls of `CharSets` that the compiler makes while `record_char_sets`
+  # runs, not those in them. It is in the singleton classes of the instances,
+  # as the checks of the Ruby define the methods of the class again.
   module CharSetsRecorder
     METHODS = %i[prop word named range of_node strings check_names check_complements ignore_case].freeze
 
@@ -126,8 +101,7 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
-  # The `CharSets` that the compiler makes while `record_char_sets` runs,
-  # which record their calls.
+  # The `CharSets` that the compiler makes while `record_char_sets` runs.
   module CharSetsMaker
     def new(...)
       char_sets = super
@@ -136,10 +110,8 @@ class TranslatedCompilerTest < Minitest::Test
   end
   CharSets.singleton_class.prepend(CharSetsMaker)
 
-  # The parts of the class sets that the compiler reads (`ClassSet::Reader`),
-  # with their trees, their nodes and their encodings (those of their
-  # `Names`), while `record_class_set_readers` runs: the nodes and the keys as
-  # Arrays, or the errors.
+  # The parts of the class sets that the compiler reads while
+  # `record_class_set_readers` runs.
   module ReaderRecorder
     def new(tree, i, names, *rest)
       enc = ENCODINGS.fetch(names.instance_variable_get(:@enc))
@@ -173,11 +145,9 @@ class TranslatedCompilerTest < Minitest::Test
   end
   TreeRewrites.singleton_class.prepend(TreeRewritesRecorder)
 
-  # The methods of an IR, and the writers of its attributes, that the
-  # compiler calls: those of an IR made while `record_ir_calls` runs keep
-  # their calls (`[name, *args]`, the arguments copied), in its singleton
-  # class (the methods of the class are those that the checks of the Ruby
-  # define again).
+  # The calls of the methods of an IR made while `record_ir_calls` runs. It is
+  # in the singleton class, as the checks of the Ruby define the methods of the
+  # class again.
   module IRRecorder
     METHODS = %i[new_block add_op terminate new_region str fold_str fold set group_list new_repeat new_atomic new_look
                  new_shortest_match successors through num_atomics= num_looks= num_shortest_matches= num_captures=
@@ -204,9 +174,8 @@ class TranslatedCompilerTest < Minitest::Test
   end
   IR.singleton_class.prepend(IRMaker)
 
-  # The IRs (by their calls, as `IRRecorder` keeps them) and the encodings
-  # of the `FirstBytes` that the compiler makes, while `record_first_bytes`
-  # runs.
+  # The IRs (by their calls) and the encodings of the `FirstBytes` that the
+  # compiler makes, while `record_first_bytes` runs.
   module FirstBytesRecorder
     def new(ir, enc, encoding_cache)
       Thread.current[:naraku_first_bytes]&.<<([Marshal.load(Marshal.dump(ir.recorded_calls || [])), ENCODINGS.fetch(enc)])
@@ -225,9 +194,8 @@ class TranslatedCompilerTest < Minitest::Test
   end
   Lengths.singleton_class.prepend(LengthsRecorder)
 
-  # The IRs (by their calls, and the contents of their shortest matches,
-  # which the builder writes), the encodings and the limits of the
-  # `Automaton` that the compiler makes, while `record_automata` runs.
+  # The IRs, the encodings and the limits of the `Automaton` that the compiler
+  # makes, while `record_automata` runs.
   module AutomatonRecorder
     def new(ir, enc, max_states)
       if (automata = Thread.current[:naraku_automata])
@@ -259,15 +227,14 @@ class TranslatedCompilerTest < Minitest::Test
   end
   Prefilter.singleton_class.prepend(PrefilterRecorder)
 
-  # The pieces of the random patterns of `test_prefilters`: bytes of each
-  # rank, characters out of ASCII, sets, strings under `i`, and assertions.
+  # The pieces of the random patterns of `test_prefilters`.
   PREFILTER_ITEMS = ['e', 'zq', 'Q', '7', ',', '#', '\n', '\x01', 'é', 'あ', '[abc]', '[a-z]', '\d', '\s', '[^a]', '.', '(?m:.)',
                      '[ab]', '[éa]', '\p{Lu}', '(?i:ss)', '(?i:k)', '[\q{ab|cde}]', '^', '\A', '\G', '$', '\z', '\Z', '\b',
                      '\K', '\1'].freeze
 
-  # The execution settings that the compiler reads, written at the head of
-  # some of the patterns of `test_lowerings_of_the_trees`: an NFA larger than
-  # the limit is an error with `(**no_backtrack)` too.
+  # The execution settings at the head of some of the patterns of
+  # `test_lowerings_of_the_trees`: an NFA larger than the limit is an error
+  # with `(**no_backtrack)` too.
   SETTINGS_PREFIXES = ['(**no_backtrack)', '(**must_be_memoizable)', '(**max_nfa_size=1600)(**no_backtrack)'].freeze
 
   # The methods of an IR that return nothing (whose values in Ruby are those
@@ -326,7 +293,6 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
-  # The class sets of the patterns of the test cases of the specification.
   def test_class_sets_of_spec_cases
     calls = record_class_sets do
       SpecCases.all.flat_map(&:asserts).each { compile(it) }
@@ -337,9 +303,6 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
-  # The class sets of classes of many items: codes in no order, many
-  # strings, both in the operations, under `i`, and complements, of strings
-  # (an error) and not.
   def test_class_sets_of_large_classes
     codes = Array.new(2000) { format('\\x{%X}', 0x100 + (2 * ((7 * it) % 2000))) }
     words = Array.new(1000) { format('w%04d', it) }
@@ -355,8 +318,6 @@ class TranslatedCompilerTest < Minitest::Test
     calls.each { |args, ruby| check_class_set(*args, ruby:) }
   end
 
-  # The sets of characters of the patterns of the test cases of the
-  # specification, by the calls of `CharSets` that the compiler makes.
   def test_char_sets_of_spec_cases
     calls = record_char_sets { SpecCases.all.flat_map(&:asserts).each { compile(it) } }
     methods = calls.map { it[1] }.uniq
@@ -364,9 +325,6 @@ class TranslatedCompilerTest < Minitest::Test
     check_char_sets(calls)
   end
 
-  # The sets of characters of random classes under random options (and the
-  # errors of their ranges, their names and their complements), in several
-  # encodings.
   def test_char_sets_of_random_classes
     random = Random.new(20_261_206)
     encodings = [Naraku::Encoding::UTF_8, Naraku::Encoding::EUC_JP, Naraku::Encoding::ASCII_8BIT,
@@ -385,9 +343,6 @@ class TranslatedCompilerTest < Minitest::Test
     check_char_sets(calls)
   end
 
-  # The sets of characters of classes of many items: codes in no order,
-  # ranges that overlap, and those in a nested class and in an
-  # intersection.
   def test_char_sets_of_large_classes
     codes = Array.new(2000) { format('\\x{%X}', 0x100 + (2 * ((7 * it) % 2000))) }
     ranges = Array.new(1000) { format('\\x{%X}-\\x{%X}', 0x200 + (3 * it), 0x204 + (3 * it)) }
@@ -398,16 +353,12 @@ class TranslatedCompilerTest < Minitest::Test
     check_char_sets(calls)
   end
 
-  # The parts of the class sets of the patterns of the test cases of the
-  # specification.
   def test_class_set_readers_of_spec_cases
     calls = record_class_set_readers { SpecCases.all.flat_map(&:asserts).each { compile(it) } }
     check_class_set_readers(calls)
   end
 
-  # The parts of random classes under `(*class_sets)` and random options (and
-  # the errors of their ranges and their names), in several encodings: read
-  # from the trees that the compiler makes, as it checks the names and the
+  # Read from the trees that the compiler makes, as it checks the names and the
   # ranges before it reads the sets.
   def test_class_set_readers_of_random_classes
     random = Random.new(20_261_206)
@@ -431,8 +382,6 @@ class TranslatedCompilerTest < Minitest::Test
     check_class_set_readers(calls)
   end
 
-  # The trees of the patterns of the test cases of the specification: the
-  # nodes of their groups, and whether each node may match the empty string.
   def test_nullable_of_spec_cases
     trees = record_trees { SpecCases.all.flat_map(&:asserts).each { compile(it) } }
     refute_empty trees
@@ -443,19 +392,13 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
-  # The trees of the compiler made in C from the tree of the parser of C
-  # (`ink_tree_of`), and in Ruby from the same tree as Ruby has it (`Tree.of`),
-  # of the patterns of the test cases of the specification, of the generator
-  # of the comparison with Kagura, and of random patterns of each node and
-  # each expression of a class.
+  # The trees of the compiler made in C and in Ruby from the same tree of the
+  # parser.
   def test_trees_of_the_parser
     trees = parser_patterns.count { |bytes, enc, options| tree_of_checked?(bytes, enc, options) }
     assert_operator trees, :>, 2000
   end
 
-  # The IR of the Builder in C and in Ruby (or the errors of the pattern),
-  # with the optimizations and without, of the trees of the patterns of
-  # `parser_patterns`.
   def test_builds_of_the_trees
     builds = Hash.new(0)
     parser_patterns.each do |bytes, enc, options|
@@ -472,10 +415,8 @@ class TranslatedCompilerTest < Minitest::Test
     assert_operator builds[:error], :>, 200, builds.inspect
   end
 
-  # The IR of the Builder in C and in Ruby of choices of many branches that
-  # read a character each, which are one branch of their union: ranges in no
-  # order, next to each other and overlapping, codes under `i`, and runs
-  # between other branches.
+  # Choices of many branches that read a character each, which are one branch
+  # of their union.
   def test_builds_of_choices_of_characters
     enc = Naraku::Encoding::UTF_8
     ranges = Array.new(300) do |i|
@@ -494,13 +435,8 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
-  # The arguments of `Naraku::Program.new` (but the encoding) that the
-  # compiler in C (with the program of them, which checks them) and the
-  # compiler in Ruby lower (`Naraku::Compiler#lower`), with the optimizations
-  # and without, of the trees of the patterns of `parser_patterns` that the
-  # builder takes; and the errors of the compiler in C and in Ruby
-  # (`Naraku::Compiler.compile`) of some of them with the execution settings
-  # that the compiler reads.
+  # The programs that the compilers in C and in Ruby lower, and their errors
+  # with the execution settings that the compiler reads.
   def test_lowerings_of_the_trees
     lowerings = Hash.new(0)
     patterns = parser_patterns
@@ -526,10 +462,8 @@ class TranslatedCompilerTest < Minitest::Test
     assert_operator lowerings[:settings_error], :>, 100, lowerings.inspect
   end
 
-  # The Lowering in C and in Ruby of choices of many branches, whose stubs
-  # share the branches and their first bytes: of words, of branches that
-  # begin with distinct bytes, in a loop, where the matching moves backward,
-  # and of two branches at the head of a loop (LOOP_PEEK).
+  # Choices of many branches, whose stubs share the branches and their first
+  # bytes.
   def test_lowerings_of_large_choices
     enc = Naraku::Encoding::UTF_8
     words = Array.new(300) { format('w%04d', it) }
@@ -543,9 +477,7 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
-  # The patterns of the test cases of the specification, of the generator of
-  # the comparison with Kagura, and random patterns of each node and each
-  # expression of a class: `[bytes, enc, options]` of each.
+  # `[bytes, enc, options]` of the patterns to parse.
   def parser_patterns
     patterns = SpecCases.all.flat_map(&:asserts).filter_map do |assert|
       pattern = SpecCases::Inputs.pattern_of(assert) { nil }
@@ -565,17 +497,14 @@ class TranslatedCompilerTest < Minitest::Test
     patterns
   end
 
-  # The calls to expand in the trees of the patterns of the test cases of the
-  # specification.
   def test_inlined_calls_of_spec_cases
     trees = record_trees { SpecCases.all.flat_map(&:asserts).each { compile(it) } }
     assert(trees.any? { |tree| InlinedCalls.new(tree).find.include?(true) })
     trees.each { check_inlined_calls(it) }
   end
 
-  # The calls to expand in random patterns of groups that call each other,
-  # with and without recursions and levels, and in patterns whose expansion
-  # grows twice as large for each group, around `MAX_ADDED_NODES`.
+  # The expansion of some patterns grows twice as large for each group, around
+  # `MAX_ADDED_NODES`.
   def test_inlined_calls_of_patterns_of_calls
     random = Random.new(20_261_207)
     sources = Array.new(300) { random_calls(random, 5) }
@@ -589,9 +518,6 @@ class TranslatedCompilerTest < Minitest::Test
     trees.each { check_inlined_calls(it) }
   end
 
-  # The first calls of the recursions at the same position in the trees of
-  # the patterns of the test cases of the specification, and of random
-  # patterns of groups that call each other.
   def test_recursions_at_same_position
     random = Random.new(20_261_208)
     sources = Array.new(300) { random_calls(random, 5) }
@@ -613,12 +539,6 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
-  # The rewrites of the trees of the patterns of the test cases of the
-  # specification, in their encodings, and of random patterns of the
-  # constructions that they read in encodings of each kind: for each node,
-  # its set of one character, the table of the bytes of a lookahead, the
-  # repetition built for a repetition, and whether it may set a group and
-  # reach `\K`.
   def test_tree_rewrites
     random = Random.new(20_261_212)
     encodings = [Naraku::Encoding::UTF_8, Naraku::Encoding::EUC_JP, Naraku::Encoding::UTF_16LE,
@@ -641,10 +561,6 @@ class TranslatedCompilerTest < Minitest::Test
     assert(results.any? { |tree_nodes| tree_nodes.each_with_index.any? { |node, i| node[2] && node[2][0] != i } })
   end
 
-  # The IRs of the patterns of the test cases of the specification: the calls
-  # of the methods that the compiler makes, on a new IR in C and in Ruby,
-  # give the same values and the same IRs, whose blocks have the same
-  # successors and go through to the same blocks.
   def test_ir_of_spec_cases
     irs = record_ir_calls { SpecCases.all.flat_map(&:asserts).each { compile(it) } }
     refute_empty irs
@@ -679,9 +595,6 @@ class TranslatedCompilerTest < Minitest::Test
     assert_includes maxes, nil
   end
 
-  # The first bytes of the blocks of the IRs of the patterns of the test
-  # cases of the specification, in their encodings, and of random patterns
-  # of groups that call each other.
   def test_first_bytes
     random = Random.new(20_261_209)
     sources = Array.new(300) { random_calls(random, 5) }
@@ -694,9 +607,6 @@ class TranslatedCompilerTest < Minitest::Test
     calls.each { |ir_calls, enc| check_first_bytes(ir_calls, enc) }
   end
 
-  # The first bytes of the sets of characters at the limits of the lengths
-  # of UTF-8, of the invalid characters, and of strings under `i`, in
-  # encodings of each kind.
   def test_first_bytes_of_sets
     sources = ['[\x{0}-\x{7F}]', '[\x{80}-\x{7FF}]', '[\x{7FF}-\x{800}]', '[\x{FFFF}-\x{10000}]', '[\x{10FFFF}]',
                '[^a]', '\x{0}', '(?i)ss', '(?i)\x{DF}', '(?i)fi', 'a.b', '(?=ab)a', '(?<=a)b', '[a-z]+\d']
@@ -714,9 +624,6 @@ class TranslatedCompilerTest < Minitest::Test
     calls.each { |ir_calls, enc| check_first_bytes(ir_calls, enc) }
   end
 
-  # The lengths of the paths of the IRs of the patterns of the test cases of
-  # the specification, in their encodings, and of random patterns of groups
-  # that call each other.
   def test_lengths
     random = Random.new(20_261_210)
     sources = Array.new(300) { random_calls(random, 5) }
@@ -729,8 +636,6 @@ class TranslatedCompilerTest < Minitest::Test
     calls.each { |ir_calls, enc| check_lengths(ir_calls, enc) }
   end
 
-  # The lengths of strings under `i`, sets, repetitions, calls, lookarounds
-  # and the ends of the string, in encodings of each kind.
   def test_lengths_in_encodings
     sources = ['(?i)ss', '(?i)\x{DF}k', '(?i)fi+', '[\x{80}-\x{7FF}]\X', 'a.b\z', '(?:ab|c)\Z', '(?:a|bc)*d$', 'x{2,5}y\z',
                '(?<a>a\g<a>?)b', '(?=ab)a\z', '(?<=a)b(?!c)\Z', '(?~abc)', '(a)\1\z', '(?>a+)b', '(?=a\z)a', '\Aab|c\z']
@@ -762,13 +667,9 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
-  # The limits of the automata besides that of the compiler, in states: they
-  # cut off (`too_large?`) those of more states.
+  # The limits of the automata besides that of the compiler, in states.
   AUTOMATON_LIMITS = [0, 3, 16, 64].freeze
 
-  # The automata of the IRs of the patterns of the test cases of the
-  # specification, in their encodings, and of random patterns of groups that
-  # call each other, at the limit of the compiler and at small ones.
   def test_automata
     random = Random.new(20_261_211)
     sources = Array.new(300) { random_calls(random, 5) }
@@ -785,12 +686,6 @@ class TranslatedCompilerTest < Minitest::Test
     assert(results.any? { |_, _, absences, _| absences && absence_dfa?(absences) })
   end
 
-  # The automata of strings under `i`, sets, the ends, repetitions (counted,
-  # and those that check whether their iterations are empty, also deep one
-  # in another), absence
-  # operators (forward, backward, with `\G`, with groups, and large), `\G`,
-  # and the constructions that the NFA does not have, in encodings of each
-  # kind.
   def test_automata_in_encodings
     sources = ['(?i)ss', '(?i)\x{DF}k', '(?i)fi+', '[\x{80}-\x{7FF}]+\z', 'a.b\Z', '(?m:.)*x$', '^ab|cd\b\B',
                'x{2,5}y', '(?:a?)*b', '(?:a|)+c', '(?:(?:a?){2})*d', '(?:ab){3,}?c', '\Ga', '(?~abc)', '(?~a+)b',
@@ -824,16 +719,9 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
-  # The atoms and the quantifiers of the random patterns of the memo
-  # locations.
   MEMO_ATOMS = ['a', 'b', '.', '(?:)', '\K', '$'].freeze
   MEMO_QUANTIFIERS = ['*', '+', '?', '{2}', '{1,3}', '{0,2}', '{2,}', '*?', '{1,3}?', '*+', '{0,1000}'].freeze
 
-  # The memo locations of the IRs of the patterns of the test cases of the
-  # specification, and of random patterns of the constructions that they
-  # read (alternations, repetitions, back references, conditions,
-  # lookarounds, atomic groups, absence operators and calls), half of them
-  # after more than 64 groups.
   def test_memo_locations
     random = Random.new(20_261_214)
     # Groups in a subroutine whose values the keys depend on, and where they
@@ -864,9 +752,6 @@ class TranslatedCompilerTest < Minitest::Test
     assert(deps.any? { |kind, index, _| kind == MemoLocations::GROUP_ENTERED && index >= 64 })
   end
 
-  # The prefilters of the IRs of the patterns of the test cases of the
-  # specification, and of random patterns of the constructions that
-  # `Prefilter` reads, in encodings of each kind: of each kind and each flag.
   def test_prefilters
     random = Random.new(20_261_216)
     sources = Array.new(600) { "#{'(*string_escapes)' if random.rand(4).zero?}#{random_prefilter_part(random, 3)}" }
@@ -883,10 +768,9 @@ class TranslatedCompilerTest < Minitest::Test
     assert_equal 0x1F, fields.map { it[6] }.reduce(:|)
   end
 
-  # The keys of random locations, of the dependencies of each kind, with
-  # large radices: up to the most keys of a location, the product of their
-  # keys; above it, a number above it, where the product stops (such a
-  # location is not memoized).
+  # Up to the most keys of a location, the keys are the product of those of
+  # its dependencies; above it, a number above it, as such a location is not
+  # memoized.
   def test_memo_keys
     random = Random.new(20_261_215)
     max_keys = MemoLocations::MAX_KEYS_OF_LOCATION
@@ -919,8 +803,6 @@ class TranslatedCompilerTest < Minitest::Test
     assert_equal Naraku::ErrorCode::INTERNAL_ERROR, error.code
   end
 
-  # The alphabets of the automata of the patterns of the test cases of the
-  # specification.
   def test_alphabets_of_spec_cases
     calls = record_alphabets { SpecCases.all.flat_map(&:asserts).each { compile(it) } }
     refute_empty calls
@@ -929,9 +811,6 @@ class TranslatedCompilerTest < Minitest::Test
     calls.each { check_alphabet(*it) }
   end
 
-  # The alphabets of states that read many codes (too many classes for the
-  # last), of the bytes of a table of PEEK, of the newline at `\Z`, and of
-  # the largest code.
   def test_alphabets_at_the_limits
     codes = ->(count) { Array.new(count) { [C::NFA_CODE, 0x100 + it, 0, 0] } }
     too_many = (1..Alphabet::MAX_CLASSES).bsearch { Alphabet.of(IR.new, codes.call(it)).nil? }
@@ -957,9 +836,8 @@ class TranslatedCompilerTest < Minitest::Test
     check_alphabet([[0x0A..0x0A, 0x20..0x7E]], [], [[C::NFA_WORD_BOUNDARY, 0, 0], [C::NFA_BEGIN_LINE, 0, 0]])
   end
 
-  # The tables of the case folding of each encoding, by each case folding and
-  # each charset in the same `CaseFolds` (whose tables keep them all), and the
-  # codes that fold to sequences of codes.
+  # Each case folding and each charset in the same `CaseFolds`, whose tables
+  # keep them all.
   def test_case_folds_of_the_encodings
     encodings = Naraku::Encoding.constants.map { Naraku::Encoding.const_get(it) }.grep(Naraku::Encoding)
     refute_empty encodings
@@ -976,9 +854,6 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
-  # The names of `\p{...}` and of `\N{...}` in each encoding, by each method
-  # of `Names`, in each charset, with and without `(*class_sets)`: the
-  # properties and the characters, or the errors at the names.
   def test_names_of_the_encodings
     encodings = Naraku::Encoding.constants.map { Naraku::Encoding.const_get(it) }.grep(Naraku::Encoding)
     refute_empty encodings
@@ -1067,8 +942,8 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
-  # Reads the class sets of the nodes of `tree` (its classes and its
-  # properties) in `enc`, their errors kept by `record_class_set_readers`.
+  # Reads the class sets of the nodes of `tree` in `enc`, their errors kept by
+  # `record_class_set_readers`.
   def read_class_sets(tree, enc)
     names = Naraku::Compiler::Names.new(enc.c_encoding)
     folds = Naraku::Compiler::CaseFolds.new(enc.c_encoding, NARAKU_ENCODING_CACHE)
@@ -1102,9 +977,6 @@ class TranslatedCompilerTest < Minitest::Test
     Thread.current[:naraku_char_sets] = nil
   end
 
-  # A random class: codes, ranges (of codes and names, in either order),
-  # character types, POSIX brackets, properties, names, strings, nested
-  # classes and complements, and the set operations.
   def random_class(random, depth) = "[#{'^' if random.rand(3).zero?}#{random_class_body(random, depth)}]"
 
   def random_class_body(random, depth) = Array.new(random.rand(1..3)) { random_class_item(random, depth) }.join
@@ -1152,8 +1024,7 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   # Compares the tree of the compiler of a pattern made in C with the one
-  # made in Ruby (or the errors of parsing it), and returns whether it has a
-  # tree.
+  # made in Ruby, and returns whether it has a tree.
   def tree_of_checked?(bytes, enc, options)
     begin
       root = Naraku.parse(bytes, enc, **options).tree
@@ -1169,14 +1040,10 @@ class TranslatedCompilerTest < Minitest::Test
     true
   end
 
-  # The root of the tree of C of the pattern `bytes` (`Naraku.parse` of it,
-  # `Naraku::ParseResult#c_root`).
   def c_root(bytes, enc, options) = Naraku.parse(bytes, enc, **options).c_root
 
-  # Compares the IR of the build in C of a pattern (with the passes of the
-  # tree before it, `Pipeline.build`) with that of the build in Ruby of its
-  # tree `tree` (or the errors of the pattern), and returns `:ir` or
-  # `:error`.
+  # Compares the IR of the build in C of a pattern with that of the build in
+  # Ruby of its tree `tree`, and returns `:ir` or `:error`.
   def check_build(pattern, tree, num_captures, optimize)
     bytes, enc, options = pattern
     message = [bytes, enc.name, options, optimize].inspect
@@ -1194,11 +1061,9 @@ class TranslatedCompilerTest < Minitest::Test
     :ir
   end
 
-  # Compares the arguments of `Naraku::Program.new` that the compiler in C
-  # lowers of a pattern (of the tree of C that its `Naraku::ParseResult`
-  # `result` keeps) with those that the compiler in Ruby lowers of the tree
-  # of `result`, and returns `:program`, or `:error` for an error of the
-  # builder (which `check_build` compares).
+  # Compares the arguments of `Naraku::Program.new` that the compilers in C
+  # and in Ruby lower of a pattern, and returns `:program`, or `:error` for an
+  # error of the builder, which `check_build` compares.
   def check_lowering(pattern, result, optimize)
     bytes, enc, options = pattern
     message = [bytes, enc.name, options, optimize].inspect
@@ -1212,10 +1077,8 @@ class TranslatedCompilerTest < Minitest::Test
     :program
   end
 
-  # Compares the error of the compiler in C of a pattern (of the tree of C
-  # that its `Naraku::ParseResult` `result` keeps) with that of the compiler
-  # in Ruby of the tree of `result`, or that there is none, and returns
-  # `:settings_error` or `:settings_met`.
+  # Compares the errors of the compilers in C and in Ruby of a pattern, and
+  # returns `:settings_error` or `:settings_met`.
   def check_settings(pattern, result, optimize)
     bytes, enc, options = pattern
     message = [bytes, enc.name, options, optimize].inspect
@@ -1242,9 +1105,7 @@ class TranslatedCompilerTest < Minitest::Test
       posix_char_class_is_ascii_only: random.rand(2).zero? }
   end
 
-  # The sequences of codes to unfold in an encoding: the case foldings of two
-  # codes or more, some of one code, a code that no other code folds to, and
-  # a sequence longer than any case folding.
+  # The sequences of codes to unfold in an encoding.
   def folding_queries(enc)
     folded = enc.fold_classes.map(&:folded)
     [*folded.select { it.size > 1 }, *folded.select { it.size == 1 }.first(40), [0x30], [0x61] * 4]
@@ -1302,8 +1163,7 @@ class TranslatedCompilerTest < Minitest::Test
     first..(first + random.rand(4))
   end
 
-  # Compares the class set of the Ruby (or its result `ruby`, a `ClassSet` or
-  # a `PatternError`) with the class set of the C.
+  # Compares the class set of the Ruby, `ruby` if given, with that of the C.
   def check_class_set(nodes, keys, fold_classes, ignore_case, ruby: nil)
     ruby ||= begin
       ClassSet.new(nodes, keys, fold_classes, ignore_case)
@@ -1338,8 +1198,7 @@ class TranslatedCompilerTest < Minitest::Test
     Thread.current[:naraku_irs] = nil
   end
 
-  # The calls of `Alphabet.of` while the block runs: `[sets, strs, states]`
-  # (the sets and the strings of the IR, and the states).
+  # The calls of `Alphabet.of` while the block runs: `[sets, strs, states]`.
   def record_alphabets(&)
     calls = []
     trace = TracePoint.new(:call) do |tp|
@@ -1410,7 +1269,7 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   # Compares `Lengths` of the IR of the calls in the encoding with that of the
-  # C (`C.lengths_init`), and returns it.
+  # C, and returns it.
   def check_lengths(calls, enc)
     ir = IR.new
     calls.each { |name, *args| ir.public_send(name, *args) }
@@ -1443,11 +1302,8 @@ class TranslatedCompilerTest < Minitest::Test
     Thread.current[:naraku_lengths] = nil
   end
 
-  # Compares the calls of the compiler on `Automaton` of the IR of the calls
-  # and of the contents of its shortest matches in the encoding, of at most
-  # `max_states` states (`to_a`, `too_large?`, and `absences` of an IR with
-  # a shortest match), and the IR after them, with those of the C
-  # (`C.automaton_init`), and returns them.
+  # Compares the calls of the compiler on `Automaton` of the IR of the calls in
+  # the encoding, and the IR after them, with those of the C, and returns them.
   def check_automaton(calls, contents, enc, max_states)
     ir = IR.new
     calls.each { |name, *args| ir.public_send(name, *args) }
@@ -1474,10 +1330,8 @@ class TranslatedCompilerTest < Minitest::Test
   # its automata.
   def absence_dfa?(absences) = absences[0].any? { it[0].anybits?(Automaton::ABSENCE_DFA) }
 
-  # The calls of the IRs of the `Automaton` that the compiler makes while the
-  # block runs, their encodings and their limits.
-  # Compares `MemoLocations` of the IR of the calls with that of the C
-  # (`C.memo_locations_init`), and returns it.
+  # Compares `MemoLocations` of the IR of the calls with that of the C, and
+  # returns it.
   def check_memo_locations(calls)
     ir = IR.new
     calls.each { |name, *args| ir.public_send(name, *args) }
@@ -1504,9 +1358,9 @@ class TranslatedCompilerTest < Minitest::Test
     Thread.current[:naraku_memo_locations] = nil
   end
 
-  # Compares `Prefilter.of` the IR of the calls in the encoding (with its
-  # `FirstBytes`), and the strings of the IR after it, with those of the C
-  # (`C.prefilter_of`), and returns the fields of the prefilter.
+  # Compares `Prefilter.of` the IR of the calls in the encoding, and the
+  # strings of the IR after it, with those of the C, and returns the fields of
+  # the prefilter.
   def check_prefilter(calls, enc)
     ir = IR.new
     calls.each { |name, *args| ir.public_send(name, *args) }
@@ -1527,10 +1381,7 @@ class TranslatedCompilerTest < Minitest::Test
     Thread.current[:naraku_prefilters] = nil
   end
 
-  # A random pattern of the constructions that `Prefilter` reads: long
-  # literals, alternations of many literals, lookarounds, `.*` (also after
-  # `^`), loops before a literal, strings of `(*string_escapes)`, and the
-  # items above.
+  # A random pattern of the constructions that `Prefilter` reads.
   def random_prefilter_part(random, depth)
     Array.new(random.rand(1..4)) do
       inner = -> { random_prefilter_part(random, depth - 1) }
@@ -1549,7 +1400,6 @@ class TranslatedCompilerTest < Minitest::Test
     end.join
   end
 
-  # Compiles the pattern in the encoding, if it is one of it.
   # A pattern compiled by the compiler in Ruby, whose calls the recorders
   # record.
   def ruby_regexp(pattern, enc, **) = Naraku::Regexp.new(pattern, enc, NARAKU_ENCODING_CACHE, implementation: :ruby, **)
@@ -1587,9 +1437,8 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
-  # A random dependency on one of the repetitions `repeats` (each with a
-  # lower bound, and an upper one or none), of any kind: those of the
-  # iterations left are on a repetition with an upper bound.
+  # A random dependency on one of the repetitions `repeats`, of any kind: those
+  # of the iterations left are on a repetition with an upper bound.
   def random_memo_dep(random, repeats)
     k = random.rand(repeats.size)
     case (kind = random.rand(0..9))
@@ -1626,8 +1475,8 @@ class TranslatedCompilerTest < Minitest::Test
     Thread.current[:naraku_automata] = nil
   end
 
-  # The rewrites of the tree in the encoding (`C.tree_rewrites_init`), in C and in
-  # Ruby (or the same error of the pattern), and the results of the Ruby.
+  # Compares the rewrites of the tree in the encoding in C and in Ruby, and
+  # returns the results of the Ruby.
   def check_tree_rewrites(tree, enc)
     nullable = Nullable.new(tree)
     char_sets = CharSets.new(enc.c_encoding, NARAKU_ENCODING_CACHE, Names.new(enc.c_encoding), CaseFolds.new(enc.c_encoding, NARAKU_ENCODING_CACHE))
@@ -1646,9 +1495,7 @@ class TranslatedCompilerTest < Minitest::Test
     []
   end
 
-  # A random pattern of what the rewrites read: the nodes of one character
-  # (and others), groups around them, alternations, lookarounds, and
-  # repetitions of repetitions.
+  # A random pattern of what the rewrites read.
   def random_rewrites(random, depth)
     atoms = ['a', '.', '(?m:.)', '\w', '\d', '[a-c]', '[^a]', '[\x{1}-\x{7F}]', '\p{Alpha}', '\x{3042}', '\x{80}',
              '\x{0}', '(?i:a)', '(*string_escapes)[\q{ab}c]', '(*class_sets)[a]', 'ab', '\K', '$', '(?:)']

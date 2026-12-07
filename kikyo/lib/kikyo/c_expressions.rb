@@ -5,18 +5,15 @@ require_relative 'ir'
 
 module Kikyo
   # The C of the expressions for `CEmitter`. An expression that needs
-  # statements before it (a call that may fail, a loop of `any?`, a case) is
-  # made into a temporary variable before the statement that uses it.
+  # statements before it is made into a temporary variable before the
+  # statement that uses it.
   #
-  # An operation or a conversion of integers whose value `Checker` cannot
-  # prove in its type has the assertion that it is (`INK_ASSERT` of
-  # naraku/internal/assertions.h) before the statement, which the builds of
-  # the tests check; it reads the operands again, which have no effects (an
-  # operand that calls a method is kept in a temporary variable first).
+  # An operation or a conversion of integers that `Checker` cannot prove in
+  # its type is asserted to be in it before the statement; the assertion
+  # reads the operands again, which have no effects.
   module CExpressions
     include CCode
 
-    # The macros of the bounds of the C types of the integers.
     BOUNDS = {
       'uint8_t' => %w[0 UINT8_MAX], 'uint16_t' => %w[0 UINT16_MAX], 'uint32_t' => %w[0 UINT32_MAX],
       'uint64_t' => %w[0 UINT64_MAX], 'int32_t' => %w[INT32_MIN INT32_MAX], 'int64_t' => %w[INT64_MIN INT64_MAX],
@@ -27,11 +24,8 @@ module Kikyo
     # assignment of its value.
     CHOICE_ROOM = 20
 
-    # The functions of the operations of the sets of bits.
     BITS_FUNCTIONS = { :| => :or, :& => :and, :^ => :xor, :>> => :shift_right }.freeze
 
-    # The C operators of the operations of the bits of integers, and their
-    # precedences.
     BITWISE = { :| => BIT_OR, :& => BIT_AND, :^ => BIT_XOR, :>> => SHIFT }.freeze
 
     # The C of a set of bits: a struct of its words, from the bit 0.
@@ -63,7 +57,7 @@ module Kikyo
     end
 
     # An operation of the bits of integers, or of a set of bits: a call of
-    # its function of the header (`CBits`).
+    # its function of the header.
     def bits_value(ir)
       case ir
       when IR::Bitwise then bitwise(ir)
@@ -77,8 +71,8 @@ module Kikyo
     end
 
     # `|`, `&`, `^` and `>>` of integers: a shift by fewer bits than those of
-    # the type is asserted (if it may be by more). The operands that are
-    # operations are in parentheses (as clang wants them).
+    # the type is asserted. The operands that are operations are in
+    # parentheses, as clang wants them.
     def bitwise(ir)
       left = value(ir.left)
       right = value(ir.right)
@@ -89,8 +83,6 @@ module Kikyo
       text("#{operand(left, UNARY)} #{ir.op} #{operand(right, UNARY)}", BITWISE.fetch(ir.op))
     end
 
-    # The C of an expression. A call that may fail (or an expression that
-    # needs a loop) is made before the statement, into a temporary variable.
     def value(ir)
       case ir
       when IR::IntLit then text(int_text(ir))
@@ -153,10 +145,8 @@ module Kikyo
       end
     end
 
-    # `struct.merge(name: value)`: a struct of the values of the names, and of
-    # the others of the struct, which is read again for each (kept in a
-    # temporary variable first if it is not a variable, or read through the
-    # pointer to it).
+    # `struct.merge(name: value)`: the struct is read again for each other
+    # field.
     def with(ir)
       pointer = c_struct_pointer(ir.base)
       base =
@@ -207,7 +197,7 @@ module Kikyo
       text(name)
     end
 
-    # `map[key] ||= value` into `lvalue` (nil for none): the value of the key
+    # `map[key] ||= value` into `lvalue`: the value of the key
     # if the map has it, otherwise the value, set for the key.
     def cache_into(lvalue, ir)
       map = stable(value(ir.map), ir.map.type, 'map')
@@ -234,8 +224,6 @@ module Kikyo
       @out.line('}')
     end
 
-    # An array literal of values into `lvalue`: a new array, with each value
-    # pushed to it.
     def array_literal_into(lvalue, ir)
       call_checked(Call.new(array_fn(ir.type, :new), [text('compiler'), arena_for(ir), text(address_of(lvalue))]))
       ir.elements.each do |item|
@@ -270,7 +258,6 @@ module Kikyo
       arith_text(ir, left, right)
     end
 
-    # The C of the operation `ir` on the C of its operands.
     def arith_text(ir, left, right)
       prec = %i[* / %].include?(ir.op) ? MULTIPLICATIVE : ADDITIVE
       if ir.type == Types::I64 && [ir.left, ir.right].none? { c_int(it) == Types::I64 }
@@ -287,24 +274,22 @@ module Kikyo
 
     def assert_line(cond) = @out.statement('', Call.new('INK_ASSERT', [text(cond)]), ';')
 
-    # The C of a bound of the C type of `type` (`:min` or `:max`): its macro,
-    # or, of an enum of the C API, the value.
+    # The C of a bound of the C type of `type`: its macro, or, of an enum of
+    # the C API, the value.
     def bound(type, which)
       return BOUNDS[type.c][which == :min ? 0 : 1] if BOUNDS.key?(type.c)
 
       (which == :min ? type.min : type.max).to_s
     end
 
-    # Asserts that the value `c` (whose values may be those of `range`) is in
-    # `type`.
+    # Asserts that `c`, whose values may be those of `range`, is in `type`.
     def assert_in(range, c, type)
       assert_line("#{operand(c, RELATIONAL + 1)} >= #{bound(type, :min)}") if range.begin < type.min
       assert_line("#{operand(c, RELATIONAL + 1)} <= #{bound(type, :max)}") if range.end > type.max
     end
 
-    # Asserts that the operation `ir` on `left` and `right` (the C of its
-    # operands) does not overflow its type, on each side that it may: by a
-    # condition on the operands that cannot overflow.
+    # Asserts that the operation `ir` does not overflow its type, on each side
+    # that it may, by a condition on the operands that cannot overflow.
     def overflow_asserts(ir, left, right)
       type = ir.type
       lr = range_of(ir.left)
@@ -346,8 +331,8 @@ module Kikyo
           assert_line(rr.end <= 0 ? "#{l} <= #{max} + #{r_add}" : "#{r} >= 0 || #{l} <= #{max} + #{r_add}")
         end
       when :*
-        # Of unsigned integers (`Checker` does not let a product of signed
-        # ones overflow).
+        # Of unsigned integers: `Checker` does not let a product of signed
+        # ones overflow.
         mul_r = operand(right, MULTIPLICATIVE + 1)
         mul_l = operand(left, MULTIPLICATIVE + 1)
         assert_line(
@@ -377,8 +362,8 @@ module Kikyo
         inner = reusable(ir.operand, inner)
         assert_line("#{operand(inner, EQUALITY + 1)} != #{bound(ir.type, :min)}")
       end
-      # The operand is negated in `int64_t` (C would negate an unsigned one
-      # in its type).
+      # The operand is negated in `int64_t`: C would negate an unsigned one in
+      # its type.
       inner = text("(int64_t)#{operand(inner, UNARY)}", UNARY) unless c_int(ir.operand) == Types::I64
       inner_text = inner.flat.start_with?('-') ? "(#{inner.flat})" : operand(inner, UNARY)
       text("-#{inner_text}", UNARY)
@@ -404,7 +389,6 @@ module Kikyo
       text(name)
     end
 
-    # Whether two expressions are the same variable.
     def same_place?(a, b)
       case [a, b]
       in [IR::LocalRef, IR::LocalRef] then a.local.equal?(b.local)
@@ -428,9 +412,8 @@ module Kikyo
       text("#{compared(left, prec)} #{ir.op} #{compared(right, prec + 1)}", prec)
     end
 
-    # The text of `expr` where an operand of a comparison of the precedence
-    # `prec` is: a comparison in parentheses, which C reads the same without
-    # them, but GCC warns of (-Wparentheses).
+    # A comparison as an operand of a comparison is in parentheses, as GCC
+    # warns without them (-Wparentheses).
     def compared(expr, prec) = expr.prec <= RELATIONAL ? "(#{expr.flat})" : operand(expr, prec)
 
     def compare_casts(left_ir, right_ir, left, right)
@@ -492,7 +475,7 @@ module Kikyo
     end
 
     # `cond ? a : b`, or, if a value needs statements before it, an `if` that
-    # assigns a temporary variable (the condition is not made twice).
+    # assigns a temporary variable.
     def choice(ir)
       lines = attempt do
         @cond = value(ir.cond)
@@ -500,15 +483,15 @@ module Kikyo
         @else = value(ir.else_value)
       end
       flat = "#{operand(@cond, CONDITIONAL + 1)} ? #{operand(@then, CONDITIONAL + 1)} : #{operand(@else, CONDITIONAL)}"
-      # One too long for a line (with an assignment before it) is an if.
+      # One too long for a line with an assignment before it is an if.
       return text(flat, CONDITIONAL) unless lines || @out.indent_text.size + flat.size + CHOICE_ROOM > COLUMNS
 
       hoist(ir)
     end
 
-    # The lines that the block writes, kept if there are none (and `nil`
-    # returned), or taken out with the temporary variables that they declare
-    # forgotten, for the caller to write them otherwise.
+    # The lines that the block writes, kept if there are none, or taken out
+    # with the temporary variables that they declare forgotten, for the caller
+    # to write them otherwise.
     def attempt(&)
       temps = @temps.dup
       lines = @out.capture(&)
@@ -518,7 +501,6 @@ module Kikyo
       lines
     end
 
-    # `[a, b].max` (and `min`) and `x.bit_length`: the functions of the header.
     def int_function(ir)
       return Call.new(bit_length_fn(ir.type), [value(ir.operand)]) if ir.is_a?(IR::BitLength)
 
@@ -540,7 +522,6 @@ module Kikyo
       Braced.new(ir.type.c, ir.type.fields.zip(ir.values).map { |field, v| [field, value(v)] })
     end
 
-    # Makes the value of `ir` into a new temporary variable, and returns it.
     def hoist(ir)
       name = temp_name(temp_base(ir))
       type = ir.type

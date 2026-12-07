@@ -63,11 +63,10 @@ module Kikyo
       return_on_error(@out)
     end
 
-    # The call of a stage (`IR::Stage`) in arenas of its own: its arguments
-    # in the arenas of the caller, the stage in new ones (freed if it fails),
-    # and its result copied into new ones again (`CCopies`, into `arena`),
-    # which are then those of the caller, with the arenas of the stage and
-    # those of the caller before it freed (naraku/internal/compiler_runtime.h).
+    # The call of a stage in arenas of its own: the stage in new ones, freed
+    # if it fails, and its result copied into new ones again, which are then
+    # those of the caller, with the arenas of the stage and those of the
+    # caller before it freed.
     def stage_statement(ir)
       call = ir.call
       local = ir.target&.local
@@ -103,11 +102,10 @@ module Kikyo
       return_on_error(@out)
     end
 
-    # The call of the function of the statements of a method before its
-    # `rescue` of exception classes: an `if` for each clause, on the codes of
-    # its classes, which runs its statements, and then the error (or none)
-    # returned. The codes are not of `nk_error_t` (the `case` of a `switch`
-    # would be out of the enum).
+    # The call of the statements of a method before its `rescue` of exception
+    # classes: an `if` for each clause, on the codes of its classes. The codes
+    # are not of `nk_error_t`: the `case` of a `switch` would be out of the
+    # enum.
     def rescue_classes_statement(ir)
       result = ir.target == :result ? text('out_result') : nil
       @out.statement('err = ', fallible_call(ir.call, result), ';')
