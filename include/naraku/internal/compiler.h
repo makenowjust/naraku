@@ -3984,6 +3984,8 @@ typedef struct {
   ink_usize_optional_array_t* plain_copies;
   ink_automaton_pending_copy_array_t* pending_copies;
   ink_automaton_state_array_t* copied;
+  ink_usize_array_t* visits;
+  size_t visit;
 } ink_automaton_t;
 
 /**
@@ -12207,7 +12209,13 @@ nk_error_t ink_lengths_fold_options(
  * The automata of the IR `ir` in `enc`, of at most `max_states` states
  * each.
  */
-void ink_automaton_init(ink_automaton_t* self, ink_ir_t* ir, const nk_encoding_t* enc, size_t max_states);
+nk_error_t ink_automaton_init(
+  ink_compiler_t* compiler,
+  ink_automaton_t* self,
+  ink_ir_t* ir,
+  const nk_encoding_t* enc,
+  size_t max_states
+);
 
 /**
  * The NFA of the pattern, or nil if the pattern has a construction that

@@ -1848,7 +1848,10 @@ static VALUE automaton_body(VALUE arg) {
     check(compiler, ink_ir_shortest_match_contents_array_push(compiler, ir.shortest_match_contents, item));
   }
   ink_automaton_t automaton = {0};
-  ink_automaton_init(&automaton, &ir, naraku_encoding_get(call->args[2]), size_from_ruby(call->args[3]));
+  check(
+    compiler,
+    ink_automaton_init(compiler, &automaton, &ir, naraku_encoding_get(call->args[2]), size_from_ruby(call->args[3]))
+  );
   ink_automaton_nfa_optional_t nfa;
   check(compiler, ink_automaton_to_a(compiler, &automaton, &nfa));
   VALUE nfa_value = Qnil;

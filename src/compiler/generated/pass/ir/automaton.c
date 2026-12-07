@@ -5,8 +5,15 @@
 
 static nk_error_t
 ink_automaton_to_a_body(ink_compiler_t* compiler, ink_automaton_t* self, ink_automaton_nfa_optional_t* out_result);
-static nk_error_t
-ink_automaton_reusable(ink_compiler_t* compiler, ink_automaton_t* self, size_t entry, size_t index, bool* out_result);
+static nk_error_t ink_automaton_reusable(
+  ink_compiler_t* compiler,
+  ink_automaton_t* self,
+  size_t entry,
+  size_t index,
+  ink_usize_array_array_t* successors,
+  bool* out_result
+);
+static size_t ink_automaton_new_visit(ink_automaton_t* self);
 static bool ink_automaton_reads_groups_or_start(ink_ir_op_t op);
 static nk_error_t ink_automaton_absence_automata(
   ink_compiler_t* compiler,
@@ -199,7 +206,14 @@ static nk_error_t ink_automaton_predecessors(
 );
 static bool ink_automaton_check(ink_automaton_op_t op);
 
-void ink_automaton_init(ink_automaton_t* self, ink_ir_t* ir, const nk_encoding_t* enc, size_t max_states) {
+nk_error_t ink_automaton_init(
+  ink_compiler_t* compiler,
+  ink_automaton_t* self,
+  ink_ir_t* ir,
+  const nk_encoding_t* enc,
+  size_t max_states
+) {
+  nk_error_t err;
   self->ir = ir;
   self->enc = enc;
   self->max_states = ink_min_usize(max_states, INK_AUTOMATON_MAX_STATES);
@@ -208,6 +222,14 @@ void ink_automaton_init(ink_automaton_t* self, ink_ir_t* ir, const nk_encoding_t
   // the match), and whether X is read backward; `nil` for the pattern.
   self->absence = SIZE_MAX;
   self->backward = false;
+  // The last walk of the blocks that reached each block (a number of
+  // `new_visit`).
+  err = ink_usize_array_new_filled(compiler, ir->blocks->len, 0, &self->visits);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  self->visit = 0;
+  return NK_SUCCESS;
 }
 
 /**
@@ -343,13 +365,31 @@ ink_automaton_absences(ink_compiler_t* compiler, ink_automaton_t* self, ink_auto
   if (err != NK_SUCCESS) {
     return err;
   }
+  ink_usize_array_array_t* successors;
+  err = ink_usize_array_array_new(compiler, &successors);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  ink_ir_block_array_t* blocks = self->ir->blocks;
+  for (size_t j = 0; j < blocks->len; j++) {
+    ink_ir_block_t item = blocks->items[j];
+    ink_usize_array_t* successors_2;
+    err = ink_ir_successors(compiler, item.term, &successors_2);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    err = ink_usize_array_array_push(compiler, successors, successors_2);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
   ink_ir_shortest_match_contents_array_t* shortest_match_contents = self->ir->shortest_match_contents;
   for (size_t index = 0; index < shortest_match_contents->len; index++) {
     size_t entry = shortest_match_contents->items[index].entry;
     bool backward = shortest_match_contents->items[index].backward;
     uint32_t value;
     bool reusable;
-    err = ink_automaton_reusable(compiler, self, entry, index, &reusable);
+    err = ink_automaton_reusable(compiler, self, entry, index, successors, &reusable);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -475,16 +515,19 @@ ink_automaton_absences(ink_compiler_t* compiler, ink_automaton_t* self, ink_auto
  * operator, whose contents X begin at `entry`, depends only on the
  * position: X reads no groups (by a back reference or a condition),
  * neither where the matching began (`\G`), and makes no call.
+ * `successors` are those of the blocks.
  */
-static nk_error_t
-ink_automaton_reusable(ink_compiler_t* compiler, ink_automaton_t* self, size_t entry, size_t index, bool* out_result) {
+static nk_error_t ink_automaton_reusable(
+  ink_compiler_t* compiler,
+  ink_automaton_t* self,
+  size_t entry,
+  size_t index,
+  ink_usize_array_array_t* successors,
+  bool* out_result
+) {
   nk_error_t err;
-  ink_bool_array_t* seen;
-  err = ink_bool_array_new_filled(compiler, self->ir->blocks->len, false, &seen);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  seen->items[entry] = true;
+  size_t visit = ink_automaton_new_visit(self);
+  self->visits->items[entry] = visit;
   ink_usize_array_t* pending;
   err = ink_usize_array_new(compiler, &pending);
   if (err != NK_SUCCESS) {
@@ -498,11 +541,12 @@ ink_automaton_reusable(ink_compiler_t* compiler, ink_automaton_t* self, size_t e
     INK_ASSERT(pending->len > 0);
     size_t last = pending->items[pending->len - 1];
     pending->len--;
-    ink_ir_block_t block = self->ir->blocks->items[last];
+    size_t i = last;
+    ink_ir_block_t block = self->ir->blocks->items[i];
     bool found = false;
     ink_ir_op_array_t* ops = block.ops;
-    for (size_t i = 0; i < ops->len; i++) {
-      ink_ir_op_t item = ops->items[i];
+    for (size_t j = 0; j < ops->len; j++) {
+      ink_ir_op_t item = ops->items[j];
       if (ink_automaton_reads_groups_or_start(item)) {
         found = true;
         break;
@@ -520,24 +564,26 @@ ink_automaton_reusable(ink_compiler_t* compiler, ink_automaton_t* self, size_t e
     if (term.tag == INK_IR_TERM_SHORTEST_MATCH_END && term.as.shortest_match_end.shortest_match == index) {
       continue;
     }
-    ink_usize_array_t* successors;
-    err = ink_ir_successors(compiler, term, &successors);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    for (size_t i = 0; i < successors->len; i++) {
-      size_t s = successors->items[i];
-      if (!seen->items[s]) {
+    ink_usize_array_t* array = successors->items[i];
+    for (size_t j = 0; j < array->len; j++) {
+      size_t s = array->items[j];
+      if (self->visits->items[s] != visit) {
         err = ink_usize_array_push(compiler, pending, s);
         if (err != NK_SUCCESS) {
           return err;
         }
       }
-      seen->items[s] = true;
+      self->visits->items[s] = visit;
     }
   }
   *out_result = true;
   return NK_SUCCESS;
+}
+
+static size_t ink_automaton_new_visit(ink_automaton_t* self) {
+  INK_ASSERT(self->visit <= SIZE_MAX - 1);
+  self->visit += 1;
+  return self->visit;
 }
 
 /**
@@ -764,11 +810,7 @@ static nk_error_t ink_automaton_append(
  */
 static nk_error_t ink_automaton_check_constructions(ink_compiler_t* compiler, ink_automaton_t* self, size_t entry) {
   nk_error_t err;
-  ink_bool_array_t* seen;
-  err = ink_bool_array_new_filled(compiler, self->ir->blocks->len, false, &seen);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  size_t visit = ink_automaton_new_visit(self);
   ink_usize_array_t* queue;
   err = ink_usize_array_new(compiler, &queue);
   if (err != NK_SUCCESS) {
@@ -783,10 +825,10 @@ static nk_error_t ink_automaton_check_constructions(ink_compiler_t* compiler, in
     size_t block = queue->items[done];
     INK_ASSERT(done <= SIZE_MAX - 1);
     done += 1;
-    if (seen->items[block]) {
+    if (self->visits->items[block] == visit) {
       continue;
     }
-    seen->items[block] = true;
+    self->visits->items[block] = visit;
     ink_ir_op_array_t* ops = self->ir->blocks->items[block].ops;
     for (size_t i = 0; i < ops->len; i++) {
       ink_ir_op_t item = ops->items[i];

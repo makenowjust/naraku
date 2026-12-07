@@ -148,6 +148,8 @@ module Naraku
       # @rbs @plain_copies: Array[usize?]
       # @rbs @pending_copies: Array[pending_copy]
       # @rbs @copied: Array[state]
+      # @rbs @visits: Array[usize]
+      # @rbs @visit: usize
 
       # The automata of the IR `ir` in `enc`, of at most `max_states` states
       # each.
@@ -162,6 +164,10 @@ module Naraku
         # the match), and whether X is read backward; `nil` for the pattern.
         @absence = nil
         @backward = false
+        # The last walk of the blocks that reached each block (a number of
+        # `new_visit`).
+        @visits = Array.new(ir.blocks.size, 0)
+        @visit = 0
       end
 
       # The NFA of the pattern, or nil if the pattern has a construction that
@@ -214,8 +220,10 @@ module Naraku
         forward_states = [] #: Array[state]
         backward_states = [] #: Array[state]
         absences = [] #: Array[absence]
+        successors = [] #: Array[Array[usize]]
+        @ir.blocks.each { successors << @ir.successors(it.term) }
         @ir.shortest_match_contents.each_with_index do |(entry, backward), index|
-          flags = (backward ? ABSENCE_BACKWARD : 0) | (reusable?(entry, index) ? ABSENCE_REUSABLE : 0) #: u32
+          flags = (backward ? ABSENCE_BACKWARD : 0) | (reusable?(entry, index, successors) ? ABSENCE_REUSABLE : 0) #: u32
           automata = absence_automata(entry, index, backward, @max_states - forward_states.size - backward_states.size)
           unless automata
             absences << [flags, 0, 0]
@@ -248,26 +256,34 @@ module Naraku
       # operator, whose contents X begin at `entry`, depends only on the
       # position: X reads no groups (by a back reference or a condition),
       # neither where the matching began (`\G`), and makes no call.
+      # `successors` are those of the blocks.
       #
-      #: (usize entry, usize index) -> bool
-      def reusable?(entry, index)
-        seen = Array.new(@ir.blocks.size, false) #: Array[bool]
-        seen[entry] = true
+      #: (usize entry, usize index, Array[Array[usize]] successors) -> bool
+      def reusable?(entry, index, successors)
+        visit = new_visit
+        @visits[entry] = visit
         pending = [entry] #: Array[usize]
         until pending.empty?
-          block = @ir.blocks[pending.pop]
+          i = pending.pop
+          block = @ir.blocks[i]
           return false if block.ops.any? { reads_groups_or_start?(it) }
 
           term = block.term
           return false if term.is_a?(IR::IfSet) || term.is_a?(IR::IfSetLevel) || term.is_a?(IR::Call)
           next if term.is_a?(IR::ShortestMatchEnd) && term.shortest_match == index
 
-          @ir.successors(term).each do |s|
-            pending << s unless seen[s]
-            seen[s] = true
+          successors[i].each do |s|
+            pending << s unless @visits[s] == visit
+            @visits[s] = visit
           end
         end
         true
+      end
+
+      #: () -> usize
+      def new_visit
+        @visit += 1
+        @visit
       end
 
       # Whether an operation reads the groups (a back reference) or where the
@@ -346,15 +362,15 @@ module Naraku
       #
       #: (usize entry) -> void
       def check_constructions(entry)
-        seen = Array.new(@ir.blocks.size, false) #: Array[bool]
+        visit = new_visit
         queue = [entry] #: Array[usize]
         done = 0 #: usize
         while done < queue.size
           block = queue[done]
           done += 1
-          next if seen[block]
+          next if @visits[block] == visit
 
-          seen[block] = true
+          @visits[block] = visit
           @ir.blocks[block].ops.each { raise Unsupported, 'an operation that the NFA does not have' unless supported?(it) }
           term = @ir.blocks[block].term
           next if absence_end?(term)
