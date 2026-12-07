@@ -1,7 +1,7 @@
 /**
- * The free lists of an arena (naraku/internal/arena.h): the objects put back
- * are allocated again, by the classes of their sizes, and a release to a mark
- * leaves the free lists as they were at the mark.
+ * The free lists of an arena: the objects put back are allocated again, by the
+ * classes of their sizes, and a release to a mark leaves the free lists as they
+ * were at the mark.
  */
 
 #include "test_support.h"

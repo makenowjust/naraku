@@ -1,7 +1,7 @@
 /**
- * The memo table of the matchings (src/engine/memo.c) by a matching state that
- * programs with different numbers of groups use in turn: the records of the
- * groups set in a positive lookaround are those of each program.
+ * The memo table of the matchings by a matching state that programs with
+ * different numbers of groups use in turn: the records of the groups set in a
+ * positive lookaround are those of each program.
  */
 
 #include "test_support.h"
@@ -11,7 +11,6 @@
 
 #include <string.h>
 
-// The opcode of the name `name`.
 static uint32_t opcode(const char* name) {
   for (size_t op = 0; op < ink_insn_count(); op++) {
     if (strcmp(ink_insn_name(op), name) == 0) {
@@ -56,7 +55,6 @@ static ink_program_t* new_program(size_t num_captures) {
   for (size_t i = 0; i < NUM_INSNS; i++) {
     CHECK(ink_insn_encode(opcode(program[i].name), &program[i].arg, &insns[i]), "the instruction %zu", i);
   }
-  // The memo location of MEMO, its operand.
   static const ink_memo_location_t LOCATIONS[] = {
     {.dep_begin = 0, .num_deps = 0, .look_end = 9, .look_captures = 1},
   };
@@ -104,16 +102,10 @@ static void check_search(
   CHECK_EQ(captures[3], end1, "%s after %zu: the end of the group 1", str, shift);
 }
 
-// A program with one group, then one with two by the same state. The scratch
-// of the memo table that collects the groups set in a lookaround is laid out
-// by the number of the groups: the list of the groups of the first program
-// is where the second marks the groups entered after the key, by a stamp
-// that each end of a lookaround raises. The searches of "bc" by the second
-// program (one end of a lookaround each) shift the stamp of the search of
-// "abc", which records the key after `a?` at 1 from the lookahead from 0, and
-// replays it in the lookahead from 1: the group 1 begins where it was
-// entered there, whatever the stamp, and not where it was entered in the
-// lookahead from 0.
+// A program with one group, then one with two by the same state, whose
+// scratch is laid out by the number of the groups. The searches of "bc" shift
+// the stamp of the lookarounds; in "abc", the replayed record still gives the
+// group 1 where it was entered in the lookahead from 1.
 static void test_programs_with_other_groups(const void* arg) {
   (void)arg;
   ink_program_t* one = new_program(1);

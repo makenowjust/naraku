@@ -1,12 +1,7 @@
 /**
- * The program of the build with the allocator of the host (the Makefile of
- * this directory, `rake test:builds`): Naraku compiled with
- * `-DNARAKU_XALLOCATOR` and the allocator of naraku_xallocator.h parses a
- * pattern, and derives the ranges of properties and builds the classes of
- * case folding into a cache. The allocator keeps the blocks alive, so the
- * program checks that Naraku allocates through it, gives the sizes of the
- * blocks it frees or reallocates (always by the sized functions), and frees
- * every block, also when an allocation fails at any point.
+ * The program of the build with the allocator of the host: Naraku allocates
+ * through it, gives the sizes of the blocks it frees, and frees every block,
+ * also when an allocation fails at any point.
  */
 
 #include <naraku/encoding.h>
@@ -60,7 +55,6 @@ static void add_block(void* ptr, size_t size) {
   blocks[blocks_len++] = (block_t){.ptr = ptr, .size = size};
 }
 
-// Removes the block of `ptr`, checking its size if `sized`.
 static void remove_block(void* ptr, size_t size, bool sized) {
   for (size_t i = blocks_len; i > 0; i--) {
     if (blocks[i - 1].ptr == ptr) {
@@ -74,7 +68,6 @@ static void remove_block(void* ptr, size_t size, bool sized) {
   unknown_pointers++;
 }
 
-// Whether the allocation of this call fails.
 static bool fails(void) {
   return allocations++ == fail_at;
 }
@@ -148,7 +141,6 @@ static void make_pattern(void) {
   memcpy(pattern + pattern_len - 2, "\\1", 2);
 }
 
-// Parses the pattern; the error, or NK_SUCCESS.
 static nk_error_t parse(void) {
   nk_parser_t parser;
   nk_error_t err =
@@ -203,11 +195,9 @@ static nk_error_t derive_ranges(void) {
   return err;
 }
 
-// Builds the classes of case folding of a few charsets and case foldings
-// into a cache (more than the first room for them), and asks whether a code
-// is folded from others. After a failing allocation, the next calls go on
-// with the cache: the classes that they give are still those of
-// `nk_encoding_fold_classes`. Returns the first error.
+// Builds the classes of case folding into a cache, more than its first room.
+// After a failing allocation, the next calls go on with the cache, which must
+// still give the classes of `nk_encoding_fold_classes`.
 static nk_error_t build_fold_classes(void) {
   static const struct {
     const nk_encoding_t* enc;

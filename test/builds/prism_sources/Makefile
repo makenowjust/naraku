@@ -1,21 +1,9 @@
-# The sources for prism (include/naraku_prism.h) link alone: a program that
-# uses them is linked with the objects of each list of the sources alone, so
-# the link fails when a source of the list refers to a symbol out of it.
-#
-# - full: sources.c with the sources with all the encodings for prism
-#   (NARAKU_PRISM_BUILD_SOURCES of prism_sources.mk);
-# - minimal: minimal_sources.c with the sources with only the encodings of
-#   prism's minimal build (NARAKU_PRISM_MINIMAL_BUILD_SOURCES of
-#   prism_sources.mk);
-# - api: sources.c with the common sources, the sources of the parser and the
-#   sources of the API for prism (NARAKU_PRISM_SOURCES of sources.mk), as a
-#   host that has all of Naraku builds them.
+# The sources for prism link alone: a program that uses them is linked with the
+# objects of each list of the sources alone, so the link fails when a source of
+# the list refers to a symbol out of it.
 #
 #   make            link the programs
 #   make clean
-#
-# The programs are in build/builds/prism_sources/ at the root of the
-# repository; `rake test:builds` (../builds_test.rb) makes them and runs them.
 
 include ../../../config.mk
 include $(TOP)prism_sources.mk

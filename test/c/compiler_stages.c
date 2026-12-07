@@ -1,6 +1,5 @@
 /**
- * The arenas of the stages of the compiler translated to C from the Ruby of
- * lib/naraku/compiler (naraku/internal/compiler_runtime.h): a stage runs in
+ * The arenas of the stages of the compiler translated to C: a stage runs in
  * arenas of its own, its result is copied into new arenas, the same object
  * once, and the arenas of a compilation have the limit of the compiler in all.
  */

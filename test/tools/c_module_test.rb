@@ -6,19 +6,14 @@ require_relative '../../rakelib/generators/ruby_api_doc'
 require_relative '../../rakelib/translated_files'
 require_relative '../../kikyo/lib/kikyo'
 
-# `Naraku::C`, the module of the extension for the C API, has the functions
-# and the constants of the C API by their names: the ones that the generator
-# of the documentation of the extension reads from its sources
-# (rakelib/generators/ruby_api_doc.rb; test/ruby/api_doc_test.rb checks them
-# against the loaded extension), against the declarations of the public
-# headers as clang reads them (rakelib/generators/api_doc.rb).
+# The functions and the constants of `Naraku::C`, as the documentation
+# generator reads them, against the declarations of the public headers.
 class CModuleTest < Minitest::Test
   ApiDoc = Generators::ApiDoc
   MODEL = Generators::RubyApiDoc.read
 
   # The functions of the C API without a function of `Naraku::C`, by the
-  # reason. A function of the C API is in `Naraku::C` or here: a new function
-  # is bound, or listed with its reason.
+  # reason.
   UNBOUND_FUNCTIONS = {
     'an inline version for callers in C, which means nothing in Ruby (its answers are those of the function that it ' \
     'inlines, checked by the tests in C)' => %w[
@@ -53,9 +48,8 @@ class CModuleTest < Minitest::Test
     ],
   }.freeze
 
-  # The classes that have the variables of the C API of a prefix (the
-  # encodings) as constants, and the functions of the extension that define
-  # these constants.
+  # The classes that have the variables of the C API of a prefix as
+  # constants, and the functions that define these constants.
   VARIABLES = {
     'nk_encoding_' => %w[Naraku::C::Encoding define_encoding],
     'nk_prism_encoding_' => %w[Naraku::C::PrismEncoding define_prism_encoding],
@@ -63,9 +57,7 @@ class CModuleTest < Minitest::Test
 
   def self.clang? = system(ApiDoc::CLANG, '--version', out: File::NULL, err: File::NULL)
 
-  # The declarations of the headers (`headers` 'public' or 'internal'), by
-  # their kinds: the names of the functions, of the types, of the variables
-  # and of the macros, and the enumerators by their types.
+  # The declarations of the headers, by their kinds.
   def self.declarations(headers)
     @declarations ||= {}
     @declarations[headers] ||= begin
@@ -86,8 +78,7 @@ class CModuleTest < Minitest::Test
 
   def c = MODEL.namespaces.fetch('Naraku::C')
 
-  # The functions of `Naraku::C`: the ones of the functions of the C API, and
-  # the ones named as a type, which read the fields of the data of the type.
+  # The class methods named as a type read the fields of the type instead.
   def functions = c.class_methods.map(&:name).reject { it.end_with?('_t') }
 
   def readers = c.class_methods.map(&:name).select { it.end_with?('_t') }
@@ -95,7 +86,6 @@ class CModuleTest < Minitest::Test
   def test_functions_are_functions_of_the_c_api
     refute_empty functions
     assert_empty(functions.reject { declarations[:function].include?("nk_#{it}") })
-    # A function calls the function of its name.
     c.class_methods.reject { it.name.end_with?('_t') }.each do |entry|
       assert_includes entry.c_names, "nk_#{entry.name}", "Naraku::C.#{entry.name}"
     end
@@ -148,18 +138,12 @@ class CModuleTest < Minitest::Test
 
   def internal = MODEL.namespaces.fetch('Naraku::Internal')
 
-  # The functions of `Naraku::Internal`, as those of `Naraku::C`: the ones of
-  # the functions of the internal headers, and the ones named as a type, which
-  # read the fields of the data of the type.
   def internal_names = internal.definitions.values.select { it.kind == :class_method }.map(&:name)
 
   def internal_functions = internal_names.reject { it.end_with?('_t') }
 
   def internal_readers = internal_names.select { it.end_with?('_t') }
 
-  # `Naraku::Internal`, apart from `Naraku::C` and out of the documentation,
-  # has the functions of the internal headers: `Naraku::Internal.NAME` is
-  # `ink_NAME`, which is not a function of the public headers.
   def test_internal_functions_are_functions_of_the_internal_headers
     assert internal.hidden
     refute_empty internal_functions
@@ -168,9 +152,7 @@ class CModuleTest < Minitest::Test
     assert_empty(internal_functions.select { declarations[:function].include?("ink_#{it}") })
   end
 
-  # The signatures (`Kikyo::CApi::Signature`) of the functions of `Naraku::C`
-  # and `Naraku::Internal` that the translated compiler calls, as Kikyo reads
-  # them from the headers.
+  # The signatures of the functions that the translated compiler calls.
   def self.compiler_calls
     @compiler_calls ||= begin
       _, functions = Dir.chdir(File.expand_path('../..', __dir__)) { Kikyo.translate(CompilerTranslation::FILES) }
@@ -180,18 +162,13 @@ class CModuleTest < Minitest::Test
     end
   end
 
-  # The names of the parameters of the signature of a function
-  # (`name(a, b)`, of the parameters of its function in C).
   def self.params_of(entry)
     match = entry.signature&.first&.match(/\A\w+(?:\((.*?)\))?\z/)
     match && match[1].to_s.split(',').map(&:strip)
   end
 
-  # A function that the translated compiler calls has the shape of the rule
-  # of `Naraku::C` (ext/naraku/naraku.c) that Kikyo applies: its function in
-  # Ruby takes the inputs of the function in C (its parameters but the
-  # outputs, a String or an Array for a pointer and its length), by their
-  # names.
+  # A function that the translated compiler calls takes the inputs of its
+  # function in C by their names, as Kikyo expects.
   def test_functions_of_the_compiler_have_the_shape_of_the_rule
     calls = CModuleTest.compiler_calls
     refute_empty calls

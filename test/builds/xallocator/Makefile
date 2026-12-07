@@ -1,18 +1,9 @@
-# The build with the allocator of the host (`-DNARAKU_XALLOCATOR`, see
-# include/naraku/internal/allocator.h): the sources compiled with
-# naraku_xallocator.h, whose functions keep the blocks alive.
-#
-# - src/: the objects (OBJECTS), none of which may call the allocator of the C
-#   library;
-# - xallocator: xallocator.c with the objects, which checks that the blocks
-#   are freed with their sizes, also when an allocation fails.
+# The build with the allocator of the host (`-DNARAKU_XALLOCATOR`): the sources
+# compiled with naraku_xallocator.h, whose functions keep the blocks alive. No
+# object may call the allocator of the C library.
 #
 #   make            compile the objects and link the program
 #   make clean
-#
-# They are in build/builds/xallocator/ at the root of the repository;
-# `rake test:builds` (../builds_test.rb) makes them, checks the symbols that
-# the objects refer to, and runs the program.
 
 include ../../../config.mk
 

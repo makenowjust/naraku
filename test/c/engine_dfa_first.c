@@ -1,11 +1,8 @@
 /**
- * The first matches of the DFA (`ink_dfa_first`, naraku/internal/engine_nfa.h),
- * by which the matching finds the nearest ends of the shortest matches of the
- * absence operators: read forward from a position, the first end of a match
- * (of one from the position, or, from a state that reads the characters
- * before one, from a position after it), not the end of the first match by
- * the priorities of the NFA; read backward down to a bound, the first
- * beginning. Without the cache of the DFA, it gives up.
+ * The first matches of the DFA, by which the matching finds the nearest ends of
+ * the shortest matches of the absence operators: read forward, the first end of
+ * a match, not the end of the first match by the priorities of the NFA; read
+ * backward down to a bound, the first beginning.
  */
 
 #include "test_support.h"
@@ -80,9 +77,8 @@ static ink_program_t* new_program(void) {
   return prog;
 }
 
-// The first match from `pos` (down to `bound` backward) from the state
-// `root`, with a cache of `limit` bytes: its position, or `SIZE_MAX` for
-// none, and `SIZE_MAX - 1` if the DFA gave up.
+// The first match from `pos`: its position, or `SIZE_MAX` for none, and
+// `SIZE_MAX - 1` if the DFA gave up.
 static size_t
 first(const ink_program_t* prog, ink_dfa_t* dfa, size_t limit, bool reverse, uint32_t root, size_t pos, size_t bound) {
   ink_check_t check;
@@ -149,7 +145,6 @@ static void test_first_matches(const void* arg) {
   }
   ink_dfa_free(&forward);
   ink_dfa_free(&reverse);
-  // Without a cache, the DFA gives up.
   ink_dfa_t none;
   memset(&none, 0, sizeof(none));
   CHECK_EQ(first(prog, &none, 0, false, 6, 0, 0), SIZE_MAX - 1, "without a cache");

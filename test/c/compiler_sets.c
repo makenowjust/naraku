@@ -1,9 +1,6 @@
 /**
- * The sets of the compiler translated to C from the Ruby of lib/naraku/compiler
- * (naraku/internal/compiler.h): the operations of the code ranges, also at
- * the largest code, where a range that ends there has no code after it, and
- * the class sets, with the error of a complement of strings and the errors of
- * the arena passed up the calls.
+ * The sets of the compiler translated to C: the operations of the code ranges,
+ * also at the largest code, and the class sets, with their errors.
  */
 
 #include "test_support.h"
@@ -13,7 +10,7 @@
 
 #define MAX_CODE INK_CODE_RANGES_MAX_CODE
 
-// A set of code ranges of `count` ranges `[first, last]` (2 * `count` codes).
+// A set of code ranges of `count` ranges `[first, last]`.
 static ink_range_array_t*
 make_ranges(ink_compiler_t* compiler, nk_arena_t* arena, const uint32_t* codes, size_t count) {
   ink_range_array_t* ranges = NULL;
@@ -27,7 +24,6 @@ make_ranges(ink_compiler_t* compiler, nk_arena_t* arena, const uint32_t* codes, 
   return ranges;
 }
 
-// Checks that `ranges` are the `count` ranges of `codes`.
 static void check_ranges(const ink_range_array_t* ranges, const uint32_t* codes, size_t count, const char* what) {
   if (!CHECK(ranges != NULL, "%s: no ranges", what)) {
     return;
@@ -276,7 +272,6 @@ static void test_arena_limit(const void* arg) {
   ink_compiler_free(&compiler);
 }
 
-// An item to sort: its key, and its index before the sort.
 typedef struct {
   uint32_t key;
   uint32_t index;
@@ -290,9 +285,8 @@ static int compare_keys(const void* left, const void* right, void* context) {
   return (a > b) - (a < b);
 }
 
-// The sort of the runtime is stable: on arrays of many lengths (by runs of
-// insertion and their merges) with many equal keys, the items are in the
-// order of their keys, and of their indices for the same key.
+// The sort of the runtime is stable, on arrays of many lengths with many equal
+// keys.
 static void test_sort(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
@@ -324,10 +318,8 @@ static void test_sort(const void* arg) {
       }
     }
   }
-  // The room of the sorts is released after each.
   CHECK_EQ(arena->size, 0, "the room of the sorts");
 
-  // The error of the arena when it has no room for the sort.
   ink_compiler_t small;
   ink_compiler_init(&small, 4096);
   size_t calls = 0;

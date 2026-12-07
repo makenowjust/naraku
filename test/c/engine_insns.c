@@ -1,10 +1,6 @@
 /**
- * The units of 8 bytes of the instructions (naraku/internal/engine.h): an
- * instruction of three operands takes a second unit, which is not run and
- * which no label points at; an operand of the slot `a` (the label of
- * REPEAT_END) is in 24 bits; the verifier rejects the units that
- * `ink_insn_encode` does not make, and a memo location that is the operand of
- * two instructions.
+ * The units of 8 bytes of the instructions, and the units that the verifier
+ * rejects.
  */
 
 #include "test_support.h"
@@ -14,7 +10,6 @@
 
 #include <string.h>
 
-// The opcode of the name `name`.
 static uint32_t opcode(const char* name) {
   for (size_t op = 0; op < ink_insn_count(); op++) {
     if (strcmp(ink_insn_name(op), name) == 0) {

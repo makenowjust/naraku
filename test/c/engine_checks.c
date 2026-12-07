@@ -1,15 +1,8 @@
 /**
- * The check points of the matchings (naraku/internal/engine_check.h): a
- * program whose loop never ends, by a move to a label or by a backtrack,
- * stops at its timeout by the clock of the host, or when its interrupt check
- * says so, by a search or a matching from a position. The clock of the tests
- * is a fake one whose time goes on by a step at each call, so that a timeout
- * comes after a number of the check points. The deadline is set at the first
- * check point (a matching that ends before it does not read the clock),
- * there is no timeout without a clock or with a timeout of 0, the limits of
- * the state replace those of the program, and the state can be used again
- * after a matching that stopped. A matching that stops writes no match, by
- * each engine, even where it found one before it stopped.
+ * The check points of the matchings: a loop that never ends stops at its
+ * timeout or when its interrupt check says so. The clock of the tests is a
+ * fake one whose time goes on by a step at each call, so that a timeout comes
+ * after a number of the check points.
  */
 
 #include "test_support.h"
@@ -49,7 +42,6 @@ static bool interrupt_after(void* user_data) {
   return ++interrupt->calls > interrupt->after;
 }
 
-// The opcode of the name `name`.
 static uint32_t opcode(const char* name) {
   for (size_t op = 0; op < ink_insn_count(); op++) {
     if (strcmp(ink_insn_name(op), name) == 0) {
@@ -92,7 +84,6 @@ static ink_program_t* new_program(program_kind_t kind, const nk_match_limits_t* 
   return prog;
 }
 
-// The limits with the timeout `timeout_ns`.
 static nk_match_limits_t limits_with_timeout(uint64_t timeout_ns) {
   nk_match_limits_t limits = nk_match_limits_default();
   limits.match_timeout_ns = timeout_ns;
@@ -101,8 +92,7 @@ static nk_match_limits_t limits_with_timeout(uint64_t timeout_ns) {
 
 static const uint8_t STRING[] = "abc";
 
-// A search of `STRING` by `prog` with `state` (from a position if
-// `match_at`): its error, and whether it matched.
+// A search of `STRING`, or a matching from a position if `match_at`.
 static nk_error_t run(const ink_program_t* prog, ink_matching_state_t* state, bool match_at, bool* matched) {
   size_t captures[2];
   ink_match_t match = {.captures = captures, .tried_at = 0};
@@ -119,10 +109,8 @@ static ink_matching_state_t* new_state(void) {
   return state;
 }
 
-// A loop stops at its timeout: the first check point sets the deadline to
-// the time plus the timeout (5 steps of the clock), and the check point
-// after it is past it. A search and a matching from a position alike, again
-// by the same state, from a later time of the clock.
+// The first check point sets the deadline to the time plus the timeout, and
+// the check point after it is past it.
 static void test_timeout(const void* arg) {
   (void)arg;
   nk_match_limits_t limits = limits_with_timeout(5);
@@ -146,7 +134,6 @@ static void test_timeout(const void* arg) {
   }
 }
 
-// A loop stops when the interrupt check says so, with or without a clock.
 static void test_interrupt(const void* arg) {
   (void)arg;
   nk_match_limits_t limits = limits_with_timeout(1000);
@@ -173,8 +160,7 @@ static void test_interrupt(const void* arg) {
   }
 }
 
-// No timeout without a clock, or with a timeout of 0 (the clock is not read):
-// the loop runs on until the interrupt check stops it.
+// No timeout without a clock, or with a timeout of 0.
 static void test_no_timeout(const void* arg) {
   (void)arg;
   for (int with_clock = 0; with_clock < 2; with_clock++) {
@@ -248,8 +234,7 @@ static void test_limits_of_the_state(const void* arg) {
   ink_program_free(prog);
 }
 
-// The state can be used again after a matching that stopped: the next
-// matching by another program matches.
+// The state can be used again after a matching that stopped.
 static void test_state_after_a_stop(const void* arg) {
   (void)arg;
   nk_match_limits_t limits = limits_with_timeout(5);
@@ -287,8 +272,7 @@ static void test_deadline_at_the_end_of_time(const void* arg) {
   ink_program_free(prog);
 }
 
-// The program of the pattern `source` in UTF-8, by the parser and the
-// compiler (with the optimizations), or NULL.
+// The program of the pattern `source` in UTF-8, or NULL.
 static ink_program_t* compile(const char* source) {
   const uint8_t* pattern = (const uint8_t*)source;
   nk_parser_t parser;
@@ -325,19 +309,15 @@ static ink_program_t* compile(const char* source) {
 // A value of the output that no matching writes.
 #define UNWRITTEN ((size_t)0x5a5a5a5a)
 
-// The stops of `test_no_match_at_a_stop`.
 typedef enum {
   STOP_BY_TIMEOUT,
   STOP_BY_INTERRUPT,
   NO_STOP,
 } stop_t;
 
-// A matching that stops writes no match (not `*matched`, nor the groups and
-// the position tried from), even where its engine found one before it
-// stopped: after the match of `a`, the Pike VM and the DFA go on for one of
-// `[a-z]*\d`, which comes first, through the long string. Each engine, by a
-// search and a matching from a position, stops at its timeout and at an
-// interrupt (at its second check point), then matches `a` without them.
+// A matching that stops writes no match, even where its engine found one
+// before it stopped: after the match of `a`, the Pike VM and the DFA go on
+// for one of `[a-z]*\d`, which comes first, through the long string.
 static void test_no_match_at_a_stop(const void* arg) {
   (void)arg;
   ink_program_t* prog = compile("\\A(?:[a-z]*\\d|a)");
@@ -435,7 +415,6 @@ static void test_no_match_at_a_stop(const void* arg) {
   ink_program_free(prog);
 }
 
-// The errors of the stops: their kinds and their messages.
 static void test_errors(const void* arg) {
   (void)arg;
   CHECK_EQ(nk_error_category(NK_ERR_MATCH_TIMEOUT), NK_ERROR_CATEGORY_LIMIT, "the timeout is an exceeded limit");

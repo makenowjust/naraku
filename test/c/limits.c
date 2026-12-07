@@ -1,11 +1,6 @@
 /**
- * The limits (`include/naraku/limits.h`): `nk_pattern_limits_default` and
- * `nk_match_limits_default` give the default of each limit; the switches at
- * the head of a pattern write the execution settings
- * (`nk_parser_execution_settings`) and lower the limits of reading the
- * pattern (of parsing, and of compiling kept for the compiler), but not below
- * those of the options, and an unknown setting of the implementation is
- * ignored.
+ * The limits: their defaults, and the switches at the head of a pattern, which
+ * lower the limits of reading the pattern but not below those of the options.
  */
 
 #include "test_support.h"

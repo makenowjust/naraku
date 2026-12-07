@@ -1,14 +1,6 @@
 /**
- * The settings of a program of the matching (naraku/internal/engine.h): the
- * options of its matchings are kept (by default, those of
- * `nk_match_options_default`); a program that does not backtrack has an
- * NFA, and its matchings run by the Pike VM where they would run by the
- * virtual machine; `Regexp.linear_time?` is true of it, as of a program that
- * the compiler has memoized whole. The verifier rejects a program that does
- * not backtrack without an NFA, and a strategy of the memo table out of the
- * enumeration.
- * The errors of the settings written at the head of a pattern that the
- * compiler checks have their kinds and their messages.
+ * The settings of a program of the matching, and the errors of the settings
+ * written at the head of a pattern.
  */
 
 #include "test_support.h"
@@ -18,7 +10,6 @@
 
 #include <string.h>
 
-// The opcode of the name `name`.
 static uint32_t opcode(const char* name) {
   for (size_t op = 0; op < ink_insn_count(); op++) {
     if (strcmp(ink_insn_name(op), name) == 0) {
@@ -37,12 +28,10 @@ static const ink_nfa_state_t MATCH_NFA[] = {
   {.op = INK_NFA_SET, .arg = 0, .next = 1},
 };
 
-// The set of all the codes.
 static const uint32_t ALL_CODES[] = {0, UINT32_MAX};
 static const ink_code_set_t ALL_SETS[] = {{.num_ranges = 1, .ranges = ALL_CODES}};
 
-// Makes the program that matches the empty string (`MATCH`), with its NFA if
-// `nfa`, and the other settings given: its error, and the program in `*out`.
+// The program that matches the empty string, with its NFA if `nfa`.
 static nk_error_t
 new_program(bool nfa, bool memo_linear, bool no_backtrack, const nk_match_options_t* options, ink_program_t** out) {
   ink_insn_t insns[1];
@@ -73,8 +62,7 @@ static ink_matching_state_t* new_state(void) {
 
 static const uint8_t STRING[] = "abc";
 
-// A search of `STRING` by `prog` with `state` (from a position if
-// `match_at`), which matches: the engines that ran it.
+// The engines that ran a matching of `STRING`, which matches.
 static uint32_t engines_of(const ink_program_t* prog, ink_matching_state_t* state, bool match_at) {
   size_t captures[2];
   ink_match_t match = {.captures = captures, .tried_at = 0};
@@ -89,8 +77,6 @@ static uint32_t engines_of(const ink_program_t* prog, ink_matching_state_t* stat
 
 #define BIT(engine) (UINT32_C(1) << (engine))
 
-// The options of the program: the defaults without them, otherwise those
-// given (copied).
 static void test_match_options_of_the_program(const void* arg) {
   (void)arg;
   ink_program_t* prog;
@@ -109,8 +95,6 @@ static void test_match_options_of_the_program(const void* arg) {
   ink_program_free(prog);
 }
 
-// The verifier rejects a program that does not backtrack without an NFA, and
-// a strategy out of the enumeration.
 static void test_verifier(const void* arg) {
   (void)arg;
   ink_program_t* prog;
@@ -122,7 +106,7 @@ static void test_verifier(const void* arg) {
 }
 
 // `Regexp.linear_time?` is true of a program that the compiler has memoized
-// whole (`memo_linear`), or that does not backtrack.
+// whole, or that does not backtrack.
 static void test_linear_time(const void* arg) {
   (void)arg;
   const struct {
@@ -141,10 +125,9 @@ static void test_linear_time(const void* arg) {
   }
 }
 
-// The matchings by a program that does not backtrack run by the Pike VM
-// where they would run by the virtual machine (this program has no DFA):
-// by the engine of the state `INK_ENGINE_AUTO` or `INK_ENGINE_DFA`, but not
-// `INK_ENGINE_BACKTRACK`, which is for the tests.
+// A program that does not backtrack runs by the Pike VM where it would run by
+// the virtual machine (it has no DFA here); `INK_ENGINE_BACKTRACK` is for the
+// tests.
 static void test_no_backtrack(const void* arg) {
   (void)arg;
   const struct {
@@ -174,8 +157,6 @@ static void test_no_backtrack(const void* arg) {
   ink_matching_state_free(state);
 }
 
-// The errors of the settings written at the head of a pattern that the
-// compiler checks: their kinds and their messages.
 static void test_errors(const void* arg) {
   (void)arg;
   const struct {

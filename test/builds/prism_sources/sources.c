@@ -1,11 +1,6 @@
 /**
- * The program of the sources for prism (the Makefile of this directory, `rake
- * test:builds`): it is linked with the objects of the sources with all the
- * encodings for prism (`NARAKU_PRISM_BUILD_SOURCES` of prism_sources.mk)
- * alone, so the link fails when one of them refers to a symbol out of them;
- * and with the objects of the common sources, of the sources of the parser and
- * of the sources of the API for prism (`NARAKU_PRISM_SOURCES` of sources.mk)
- * alone. It also checks a few answers through the encodings for prism.
+ * The program of the sources for prism, linked with the objects of each list
+ * of the sources alone.
  */
 
 #include <naraku_prism.h>
@@ -22,7 +17,7 @@ static void check(int ok, const char* what) {
 }
 
 int main(void) {
-  // The width and the code of a character of Shift_JIS ("あ" 82 A0).
+  // "あ" is 82 A0 in Shift_JIS.
   static const uint8_t sjis[] = {0x82, 0xA0};
   check(nk_scheme_length_inline(nk_prism_encoding_shift_jis.scheme, sjis, 2) == 2, "the width in Shift_JIS");
   nk_char_t c = nk_scheme_next(nk_prism_encoding_shift_jis.scheme, sjis, 2);

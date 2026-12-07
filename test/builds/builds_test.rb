@@ -4,22 +4,16 @@ require 'etc'
 require 'minitest/autorun'
 require 'open3'
 
-# The builds of Naraku that a host may make in its own way: with a part of the
-# sources (those for prism, those of some encodings), with the data of the
-# other libraries imported, with its allocator, and with the public headers
-# alone. Each directory here has a Makefile, which only builds (`make -C
-# test/builds/NAME`, into build/builds/NAME), and its programs; the tests make
-# each build once, with JOBS processes, and check what it made: that the
-# programs run, the symbols of the objects and of the programs, and the
-# headers read.
+# The builds of Naraku that a host may make in its own way. Each directory
+# here has a Makefile that only builds; the tests check what it made.
 class BuildsTest < Minitest::Test
   ROOT = File.expand_path('../..', __dir__)
   MAKE = ENV.fetch('MAKE', 'make')
   NM = ENV.fetch('NM', 'nm')
   JOBS = Integer(ENV.fetch('JOBS', Etc.nprocessors))
 
-  # The lines of the errors of a make that failed that a failure shows: the
-  # first lines, where the first error is, and the last ones.
+  # The lines of the errors of a failed make to show: the first ones, where
+  # the first error is, and the last ones.
   FIRST_LINES = 60
   LAST_LINES = 20
 
@@ -138,8 +132,7 @@ class BuildsTest < Minitest::Test
     assert_none read.grep(%r{include/naraku/internal/}), 'a public header reads an internal header'
   end
 
-  # naraku.h includes every public header but the ones for prism
-  # (naraku_prism.h, and naraku/prism_encodings.h, which is a part of it).
+  # naraku.h includes every public header but those for prism.
   def test_naraku_h_includes_the_public_headers
     included = File.readlines(File.join(ROOT, 'include/naraku.h'), chomp: true)
     headers = Dir.glob('naraku/*.h', base: File.join(ROOT, 'include')).sort - ['naraku/prism_encodings.h']
@@ -153,13 +146,10 @@ class BuildsTest < Minitest::Test
 
   def output(name, *path) = File.join(ROOT, 'build/builds', name, *path)
 
-  # A path from the root of the repository, of a path from `dir`.
   def from_root(dir, path) = File.expand_path(path, dir).delete_prefix("#{ROOT}/")
 
-  # Makes the build of the directory (once for all the tests), and fails when
-  # the make fails: with its errors (the standard error, without the lines of
-  # the progress) in the first test of the build, and without them in the
-  # others. The make goes on after an error, so that it prints every error.
+  # Makes the build once for all the tests, showing its errors in the first
+  # one. The make goes on after an error, so that it prints every error.
   def build(name)
     builds = self.class.builds
     if builds.key?(name)
@@ -177,8 +167,7 @@ class BuildsTest < Minitest::Test
     flunk "make -C test/builds/#{name} failed (#{status}):\n#{lines.join}"
   end
 
-  # The values of variables of the Makefile of the directory, as make reads
-  # them (`make print-NAME`): the name => the words.
+  # The values of variables of the Makefile, as make reads them.
   def variables(name, *names)
     stdout, stderr, status = Open3.capture3(MAKE, '--no-print-directory', '-C', directory(name), *names.map { "print-#{it}" })
     assert_predicate status, :success?, "make -C test/builds/#{name} failed (#{status}):\n#{stderr}"
@@ -191,9 +180,8 @@ class BuildsTest < Minitest::Test
     variables('encoding_sources', 'NARAKU_ENCODINGS').fetch('NARAKU_ENCODINGS').tap { refute_empty it }
   end
 
-  # The sources of src/ that the Makefiles build, and the sources that the
-  # lists of sources.mk name (a source of several encodings once), from the
-  # root of the repository.
+  # The sources of src/, and the sources that the lists of sources.mk name (a
+  # source of several encodings once).
   def listed_sources
     lists = variables('encoding_sources', 'SOURCES', 'NARAKU_COMMON_SOURCES', 'ENCODING_SOURCES', 'NARAKU_SYNTAX_SOURCES',
                       'NARAKU_PRISM_SOURCES', 'NARAKU_ENGINE_SOURCES', 'NARAKU_COMPILER_SOURCES')
@@ -209,9 +197,8 @@ class BuildsTest < Minitest::Test
     stdout
   end
 
-  # The symbols of the files that nm lists, with the options, run in `dir`:
-  # the file, the type (nil in a list of the undefined symbols without it)
-  # and the name of each. The lines are `FILE: [VALUE] [TYPE] NAME`.
+  # The symbols that nm lists: the file, the type (nil when nm omits it) and
+  # the name of each.
   def symbols(dir, files, *options)
     run_program(NM, '-A', *options, *files, chdir: dir).each_line(chomp: true).filter_map do |line|
       file, entry = line.split(':', 2)

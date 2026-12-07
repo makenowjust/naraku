@@ -1,15 +1,9 @@
-# The public headers (include/*.h and include/naraku/*.h) compile without the
-# internal ones (include/naraku/internal/*.h): a translation unit that includes
-# all the public headers (those of include/ first) is compiled, and the
-# headers that it reads are listed (`-H`).
+# The public headers compile without the internal ones: a translation unit that
+# includes all of them is compiled, and the headers that it reads are listed
+# (`-H`).
 #
 #   make            compile the translation unit
 #   make clean
-#
-# The translation unit and the list (included.txt) are in
-# build/builds/public_headers/ at the root of the repository; `rake
-# test:builds` (../builds_test.rb) makes them, and checks that no header of the
-# list is internal, and that naraku.h includes the public headers.
 
 include ../../../config.mk
 

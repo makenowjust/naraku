@@ -1,19 +1,11 @@
 /**
- * The paths that read 8 bytes at a time (`src/encoding/scheme/sequence.c`): the ASCII prefix of
- * `scan`, `count` and `offset_of`.
+ * The paths that read 8 bytes at a time: the ASCII prefix of `scan`, `count`
+ * and `offset_of`, against the walk by `nk_scheme_next`.
  *
  * Every input is put at the end of its own allocation, at each of the 8
  * offsets from an address aligned to 8 bytes, so that a word read beyond the
  * end is caught by a checker of memory safety and every alignment of the
  * words is taken.
- *
- * - `scan`, `count` and `offset_of` (UTF-8, Shift_JIS, EUC-JP): inputs of 0..33
- *   bytes of ASCII with 0..2 other bytes at every position (among them the
- *   first byte of a double-byte character, which takes the byte after it);
- *   they agree with the walk by `nk_scheme_next`, for every index from 0 to
- *   the length + 1 and SIZE_MAX.
- *
- * The inputs of ASCII and other bytes are all taken.
  */
 
 #include "test_support.h"
@@ -126,9 +118,7 @@ static void test_ascii_runs(const void* arg) {
   uint8_t bytes[MAX_LEN];
   for (size_t n = 0; n <= MAX_LEN; n++) {
     memset(bytes, 'a', n);
-    // No other byte.
     check_whole(ws->scheme, bytes, n);
-    // One other byte at every position.
     for (size_t i = 0; i < n; i++) {
       for (size_t a = 0; a < ws->other_count; a++) {
         memset(bytes, 'a', n);
@@ -136,7 +126,6 @@ static void test_ascii_runs(const void* arg) {
         check_whole(ws->scheme, bytes, n);
       }
     }
-    // Two other bytes at every pair of positions.
     for (size_t i = 0; i < n; i++) {
       for (size_t j = i + 1; j < n; j++) {
         for (size_t a = 0; a < ws->other_count; a++) {

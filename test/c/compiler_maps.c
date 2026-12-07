@@ -1,9 +1,6 @@
 /**
- * The Hashes and the Sets of the compiler translated to C from the Ruby of
- * lib/naraku/compiler (naraku/internal/compiler.h): their entries in the order
- * in which they were added, through the growth of their hash tables, and the
- * error of the arena; and the case folding of an encoding (`CaseFolds`), whose
- * tables they keep.
+ * The Hashes and the Sets of the compiler translated to C, and the case folding
+ * of an encoding (`CaseFolds`), whose tables they keep.
  */
 
 #include "test_support.h"
@@ -17,8 +14,6 @@ static uint32_t scrambled(size_t i, size_t count) {
   return (uint32_t)((i * 3 + 1) % count);
 }
 
-// A Set keeps each code once, in the order of their first adds, and finds
-// them through the growth of its hash table, which stays at most half full.
 static void test_set(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
@@ -83,7 +78,6 @@ static void test_map(const void* arg) {
   ink_compiler_free(&compiler);
 }
 
-// A table that grows past the limit of the arena gives its error.
 static void test_arena_limit(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
@@ -98,7 +92,6 @@ static void test_arena_limit(const void* arg) {
   ink_compiler_free(&compiler);
 }
 
-// Whether `codes` are the `len` codes of `expected`.
 static bool same_codes(const ink_u32_array_t* codes, const uint32_t* expected, size_t len) {
   if (codes == NULL || codes->len != len) {
     return false;
@@ -195,7 +188,6 @@ static void test_case_folds(const void* arg) {
     CHECK_EQ(other, others[i].other, "in the case folding of others");
   }
 
-  // An invalid case folding is an error of the encoding.
   ink_u32_array_array_t* classes = NULL;
   nk_case_fold_t invalid = {.kind = NK_CASE_FOLD_FULL, .locale = (nk_case_fold_locale_t)99};
   nk_error_t err = ink_case_folds_classes(&compiler, arena, &folds, invalid, NK_CHARSET_COMPAT, &classes);

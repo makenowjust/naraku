@@ -5,14 +5,10 @@ require 'stringio'
 
 require_relative '../../rakelib/generators/ruby_api_doc'
 
-# The generator of the documentation of the API of the Ruby extension
-# (rakelib/generators/ruby_api_doc.rb), on small sources: the module of the
-# C API (`Geometry::Low`) in C, and the API in Ruby.
+# The generator of the documentation of the Ruby API, on small sources.
 class RubyApiDocTest < Minitest::Test
   Doc = Generators::RubyApiDoc
 
-  # The functions of a module in C (`rb_define_module_function`), the calls
-  # of a definer, and a macro of the same name in each file.
   C_SOURCES = {
     'ext/low.c' => <<~C,
       #include <ruby.h>
@@ -264,17 +260,13 @@ class RubyApiDocTest < Minitest::Test
   def test_signatures
     signature = ->(kind, name) { entry('Geometry::Point', kind, name).signature }
     assert_equal ['raw(index, default = nil, *rest, key:, other: 1, **options, &block)'], signature.call(:instance_method, 'raw')
-    # The line continuing a signature keeps its indentation under it.
     assert_equal ['scale(factor) -> point', 'scale(factor,', '      origin: nil) -> point'],
                  signature.call(:instance_method, 'scale')
     assert_equal ['last'], signature.call(:instance_method, 'last')
     assert_equal ['tag=(value)'], signature.call(:instance_method, 'tag=')
     assert_equal ['parse(text)'], signature.call(:class_method, 'parse')
-    # Of a function in C: the names of its parameters, or the ones that
-    # `rb_scan_args` sets.
     signature = ->(name) { entry('Geometry::Low', :class_method, name).signature }
     assert_equal ['point_x(point)'], signature.call('point_x')
-    # The type of the function is on the line before its name.
     assert_equal ['point_raw(point, index)'], signature.call('point_raw')
     assert_equal ['point_distance(*args)'], signature.call('point_distance')
     assert_equal ['point_move(dx, dy = nil, **options)'], signature.call('point_move')
@@ -308,7 +300,6 @@ class RubyApiDocTest < Minitest::Test
     low = namespace('Geometry::Low')
     assert_equal %w[AXES KILOMETER METER MILE UNIT_KILOMETER UNIT_METER ZERO], low.constants.map(&:name)
     families = low.constants.group_by { it.family&.definer }.transform_values { it.map(&:name) }
-    # The calls of the lists of a definer are of one family.
     assert_equal({ nil => %w[AXES], 'DEFINE_SCALE' => %w[KILOMETER METER MILE], 'DEFINE_CONSTANT' => %w[UNIT_KILOMETER UNIT_METER ZERO] },
                  families)
     corners = namespace('Geometry::Low::Point').constants
@@ -443,10 +434,8 @@ class RubyApiDocTest < Minitest::Test
     assert_equal ['The width.', 'The width.'], box.instance_methods.map(&:doc)
   end
 
-  # What C defines is of the module of the C API, or out of the documentation
-  # (in a module or a class with `:nodoc:` in the comment before it): another
-  # definition is an error, at its line. A module around the module of the C
-  # API is defined on the way to it.
+  # What C defines out of the module of the C API and out of `:nodoc:` is an
+  # error, at its line.
   def test_definitions_in_c_out_of_the_module_of_the_c_api
     source = lambda do |body, top = ''|
       <<~C
@@ -498,7 +487,6 @@ class RubyApiDocTest < Minitest::Test
       error = assert_raises(NotImplementedError, body) { read.call(text) }
       assert_equal "ext/x.c:#{line}: `#{what}` is defined in C, out of `M::Low`", error.message, body
     end
-    # Without a module of the C API, also the module around it.
     error = assert_raises(NotImplementedError) { read.call(source.call(''), nil) }
     assert_equal 'ext/x.c:8: `M` is defined in C, out of the module of the C API', error.message
   end
@@ -594,8 +582,6 @@ class RubyApiDocTest < Minitest::Test
                           'In [`NK_UNIT`](../../c/naraku/point.md#nk_unit_t).'
     assert_includes text, 'The value at an index ([`nk_point_raw`](../../c/naraku/point.md#nk_point_raw)).'
     assert_includes text, 'Raises [`Geometry::Point::Missing`](Point/Missing.md) without one.'
-    # The functions of the C API that a method calls, through the functions
-    # of the module of the C API.
     assert_includes text, 'Defined in `lib/geometry.rb`. Calls [`nk_point_raw`](../../c/naraku/point.md#nk_point_raw) ' \
                           '(through [`Geometry::Low.point_raw`](Low.md#point_raw)).'
     assert_includes text, 'Defined in `lib/geometry.rb`. Calls [`nk_point_x`](../../c/naraku/point.md#nk_point_x) ' \
@@ -608,7 +594,6 @@ class RubyApiDocTest < Minitest::Test
     assert_includes page('Geometry::Segment'), "Defined in `lib/geometry.rb` (`initialize`).\n"
   end
 
-  # The files of a module or a class are listed with commas.
   def test_page_of_a_module_of_files
     sources = %w[a b c].to_h { ["lib/#{it}.rb", "module M\n  #{it.upcase} = 0\nend\n"] }
     out = StringIO.new
@@ -682,9 +667,7 @@ class RubyApiDocTest < Minitest::Test
     out.string
   end
 
-  # The page of the module of the C API has each function with the function
-  # (or the type) of the C API of its name, and each constant with its
-  # constant, the ones of one place of the C API together.
+  # Each function and constant of the module of the C API links to the C API.
   def test_page_of_the_module_of_the_c_api
     assert_equal <<~MARKDOWN, c_api_page('Geometry::Low')
       <!-- #{Doc::NOTICE} -->
@@ -769,9 +752,7 @@ class RubyApiDocTest < Minitest::Test
     assert_raises(NotImplementedError) { c_api_page('Geometry::Low::Point', c_api_model(source)) }
   end
 
-  # A description in the module of the C API is an error, at its comment: of
-  # the module, of a class, of a function, of a constant, of what defines
-  # constants, and of a call of it.
+  # A description in the module of the C API is an error, at its comment.
   def test_description_in_the_module_of_the_c_api
     [
       '  VALUE low = rb_define_module_under(geometry, "Low");',
@@ -784,7 +765,6 @@ class RubyApiDocTest < Minitest::Test
       '  DEFINE_CONSTANT(NK_UNIT_MILE);',
       '  define_point("ORIGIN", &nk_point_origin);',
     ].each do |code|
-      # The comment is at the line where the code was.
       line = C_API_SOURCE[0...C_API_SOURCE.index(code)].count("\n") + 1
       source = C_API_SOURCE.sub(code) { "/* A description. */\n#{code}" }
       error = assert_raises(NotImplementedError, code) { c_api_model(source) }
@@ -795,10 +775,8 @@ class RubyApiDocTest < Minitest::Test
     assert_raises(NotImplementedError) { c_api_model(source) }
   end
 
-  # `Error` of the module of the C API (`CLASS_OF_RUBY_IN_C_API`), which Ruby
-  # reopens, has the page of a class of the API, with the descriptions of
-  # Ruby, also of a method that C defines. Another class of the C API with a
-  # method of Ruby is an error.
+  # A class of the C API that Ruby reopens (`Error`) is described by Ruby;
+  # another one with a method of Ruby is an error.
   def test_class_of_ruby_in_the_c_api
     source = C_API_SOURCE.sub("void Init_low(void) {\n", "static VALUE low_error_code(VALUE self) {\n  return self;\n}\n\nvoid Init_low(void) {\n")
                          .sub('  rb_define_module_function(low, "point_t"', <<~C.chomp)
@@ -827,7 +805,6 @@ class RubyApiDocTest < Minitest::Test
     assert_includes page, "### `.from_code`\n\n```ruby\nfrom_code(code)\n```\n\nThe error of a code.\n"
     assert_includes page, "### `#code`\n\n```ruby\ncode\n```\n\nThe code of the error.\n"
     refute_includes page, 'c/naraku/'
-    # The other classes of the C API link to it, also with a method of Ruby.
     ruby = "module Geometry\n  module Low\n    class Point\n      def x = 0\n    end\n  end\nend\n"
     assert_raises(NotImplementedError) { c_api_page('Geometry::Low::Point', c_api_model(C_API_SOURCE, ruby)) }
   end

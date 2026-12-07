@@ -29,10 +29,8 @@ module Unicode
     end
 
     def test_fold_turkic
-      # `fold` against I (U+0049) and İ (U+0130).
       assert_equal 'i', @mapper.fold('I')
 
-      # `fold` with `language: :turkic` against I (U+0049) and İ (U+0130).
       assert_equal "\u0131", @mapper.fold('I', language: :turkic) # ı (without dot)
       assert_equal 'i', @mapper.fold("\u0130", language: :turkic) # i (with dot)
     end
@@ -59,9 +57,9 @@ module Unicode
     def test_case_map_swap
       assert_equal 'aBc', @mapper.case_map(:swap, 'AbC')
 
-      # Swap for special titlecase character (ǲ U+01F2 -> dZ)
+      # ǲ (U+01F2) -> dZ
       assert_equal 'dZ', @mapper.case_map(:swap, "\u01F2")
-      # Special titlecase character swap (ǅ U+01C5 -> dŽ)
+      # ǅ (U+01C5) -> dŽ
       assert_equal "d\u017D", @mapper.case_map(:swap, "\u01C5")
     end
 
@@ -80,7 +78,7 @@ module Unicode
       expected = "\u03BF\u03C3\u03BF\u03C2"
       assert_equal expected, @mapper.case_map(:lower, input, context: true)
 
-      # Final sigma should be applied even if there is a Case_Ignorable character after it.
+      # Final sigma applies even before a Case_Ignorable character.
       input_with_quote = "\u039F\u03A3'"
       expected_with_quote = "\u03BF\u03C2'"
       assert_equal expected_with_quote, @mapper.case_map(:lower, input_with_quote, context: true)
@@ -123,7 +121,7 @@ module Unicode
 
     def test_case_map_lithuanian_upper
       # i + dot + acute (U+0069 U+0307 U+0301) -> I + acute (U+0049 U+0301)
-      # NOTE: The U+0307 (combining dot above) is removed in the uppercase mapping for Lithuanian.
+      # Uppercasing for Lithuanian removes U+0307.
       assert_equal "I\u0301", @mapper.case_map(:upper, "i\u0307\u0301", language: :lithuanian)
     end
   end

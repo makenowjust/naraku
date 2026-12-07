@@ -3,27 +3,12 @@
  *
  * Usage: naraku_test [--full | --exhaustive] [-j N] [--all-failures] [--list] [--cases DIR] [--emit] [PATTERN...]
  *
- * Runs the test cases whose names contain one of the patterns (all without
- * patterns), prints the result and the time of each, and exits with 1 if a
- * check failed.
+ * Runs the test cases whose names contain one of the patterns, and exits with
+ * 1 if a check failed. The tests run in `-j N` worker processes, and the
+ * output of each is printed with its result, in the order of the tests.
  *
- * How much is checked (`test_depth`): by default, a sample of the codes of
- * each charset and few random inputs (some seconds); `--full` checks every
- * code of each charset (once per charset) with more random inputs;
- * `--exhaustive` checks every code of every charset with every scheme, with
- * ten times the random inputs of `--full`.
- *
- * The tests run in `-j N` worker processes (by default, one per processor;
- * `-j 1` runs them in this process). The output of a test (its failed checks,
- * and the report of a checker of memory safety when the test crashes) is
- * printed with its result, in the order of the tests.
- * `--all-failures` prints every failed check (by default, the first 20 of
- * each test).
- *
- * The case files of expected values (the `.txt` files of `test/cases`, or of `--cases DIR`) are
- * the tests `cases/<topic>`. `--emit` runs only them, in this process, and
- * prints every claim with the results that Naraku gives, in the form of the
- * case files.
+ * `--emit` runs only the case files, and prints every claim with the results
+ * that Naraku gives, in the form of the case files.
  */
 
 // For clock_gettime, fork, pipe, poll, pread, pwrite and ftruncate.
@@ -112,21 +97,21 @@ static bool selected(const char* name, char** patterns, int pattern_count) {
 //
 // ============================================================================
 
-// The result of a test, as a worker sends it (the workers are copies of this
-// program, so the record goes through a pipe as it is).
+// The result of a test, as a worker sends it. The workers are copies of this
+// program, so the record goes through a pipe as it is.
 typedef struct {
   size_t index;  // in `selected_cases`
   size_t failures;
   double elapsed;
-  size_t claims;  // the claims and the compared values of the case files
+  size_t claims;
   size_t checks;
 } result_record_t;
 
 typedef struct {
   bool done;
   result_record_t record;
-  int crash_status;  // the status of the worker that died in the test (0 when it did not)
-  char* output;      // what the test printed (NULL for nothing)
+  int crash_status;  // 0 when the worker did not die in the test
+  char* output;
   size_t output_len;
 } result_t;
 
@@ -163,10 +148,8 @@ static void print_results_in_order(void) {
   }
 }
 
-// The test that the process runs, for the watchdog of the memory of the tests
-// (`rake test:c`, rakelib/memory_watchdog.rb): with NARAKU_TEST_RUNNING_DIR,
-// its name is the first line of the file of the process there, which the
-// watchdog names when it kills the tests.
+// Writes the name of the running test to the file of the process in
+// NARAKU_TEST_RUNNING_DIR, for the watchdog of the memory to name when it kills the tests.
 static void note_running(const char* name) {
   static pid_t owner = 0;
   static int fd = -1;
@@ -220,11 +203,8 @@ static result_record_t run_one(size_t index) {
 //
 // ============================================================================
 
-// A worker process: it reads the index of a test from `command_fd`, runs it
-// with its output (stdout and stderr) appended to `output_fd`, and writes the
-// record of the result to `result_fd`. The runner reads the output from the
-// file before it gives the next test, and the worker empties the file before
-// it runs the next test.
+// A worker process. The runner reads the output from the file before it gives
+// the next test, and the worker empties the file before it runs the next test.
 typedef struct {
   pid_t pid;
   int command_fd;
@@ -250,7 +230,7 @@ static bool write_full(int fd, const void* p, size_t n) {
   return true;
 }
 
-// Reads exactly `n` bytes; false at the end of the input (or on an error).
+// Reads exactly `n` bytes; false at the end of the input or on an error.
 static bool read_full(int fd, void* p, size_t n) {
   char* bytes = p;
   while (n > 0) {
@@ -382,9 +362,8 @@ static void close_worker_output(worker_t* w) {
   w->output_file = NULL;
 }
 
-// Ends a worker that has no test: it exits when its commands end. A worker
-// that does not exit cleanly (e.g. a leak checker reports at its end) fails
-// the run, with what it printed.
+// Ends a worker that has no test. A worker that does not exit cleanly, as when
+// a leak checker reports at its end, fails the run.
 static void stop_worker(worker_t* w) {
   int status = wait_worker(w);
   if (!(WIFEXITED(status) && WEXITSTATUS(status) == 0)) {
@@ -445,7 +424,7 @@ static void run_in_workers(size_t jobs, size_t* claims, size_t* checks) {
         *claims += record.claims;
         *checks += record.checks;
       } else {
-        // The worker died in the test: what it printed, and a new worker.
+        // The worker died in the test.
         take_output(w, &r->output, &r->output_len);
         int status = wait_worker(w);
         r->crash_status = status != 0 ? status : -1;
@@ -502,7 +481,7 @@ static void free_all(void) {
   free(cases);
   free(patterns);
   free(selected_cases);
-  // The outputs not printed yet (a worker started after others finished has them too).
+  // A worker started after others finished has the outputs not printed yet.
   for (size_t i = 0; results != NULL && i < selected_count; i++) {
     free(results[i].output);
   }

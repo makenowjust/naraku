@@ -1,7 +1,7 @@
 /**
- * The marks of an arena (naraku/internal/arena.h): a release frees the objects
- * allocated after a mark, across chunks, gives back the size of the arena at
- * the mark, and the object allocated last before it can again grow in place.
+ * The marks of an arena: a release frees the objects allocated after a mark,
+ * across chunks, gives back the size of the arena at the mark, and the object
+ * allocated last before it can again grow in place.
  */
 
 #include "test_support.h"

@@ -1,27 +1,14 @@
-# The build with NARAKU_SHARED_DATA_IMPORTED (include/naraku/internal/charset.h),
-# for a host whose libraries cannot point to the data of each other in a static
-# initializer (MSVC with DLLs): the common sources and the sources of the
-# encodings (sources.mk) compiled with it.
+# The build with NARAKU_SHARED_DATA_IMPORTED, for a host whose libraries cannot
+# point to the data of each other in a static initializer (MSVC with DLLs).
 #
-# - src/: the objects. Those of the sources of the encodings of a base
-#   (NARAKU_ENCODING_NAME_BASE, one library; BASE_OBJECTS_NAME here) must refer
-#   only to the symbols they define: then no static initializer of a source of
-#   an encoding takes the address of data that may be in another library. (The
-#   objects have only data and the functions that store the addresses, so the
-#   symbols they refer to are those of the initializers.) This cannot tell
-#   that MSVC compiles them, but every address that is left is of the same
-#   library, which is a constant for MSVC too.
-# - imported and default: imported.c with the objects of the common sources
-#   and of a few encodings, built with NARAKU_SHARED_DATA_IMPORTED (calling
-#   the functions of NARAKU_INIT_ENCODINGS) and without it. They must print
-#   the same answers.
+# The objects of the encodings of a base must refer only to the symbols they
+# define, so that no static initializer takes the address of data in another
+# library. This cannot tell that MSVC compiles them, but every address that is
+# left is of the same library, which is a constant for MSVC too. imported.c
+# must print the same answers with NARAKU_SHARED_DATA_IMPORTED and without it.
 #
 #   make            compile the objects and link the programs
 #   make clean
-#
-# They are in build/builds/imported_data/ at the root of the repository;
-# `rake test:builds` (../builds_test.rb) makes them, checks the symbols of the
-# objects of each base, and compares the answers of the programs.
 
 include ../../../config.mk
 include $(TOP)sources.mk

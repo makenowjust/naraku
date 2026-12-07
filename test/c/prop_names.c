@@ -1,18 +1,7 @@
 /**
- * The lookup of the names of the properties (`nk_prop_lookup` and
- * `nk_prop_name_lookup`), against the table they use
- * (src/encoding/generated/name2prop.h):
- *
- * - Every name of the table is found, with its property, also written with
- *   other cases and with `_`, `-` and white space (U+0009..U+000D, U+0020)
- *   between its characters:
- *   `nk_prop_name_lookup` finds the properties of characters and of strings,
- *   and `nk_prop_lookup` only the properties of characters.
- * - A name that is not in the table is not found: the names changed by a
- *   character (replaced, removed, added, doubled), their prefixes, names
- *   longer than the longest one, the empty name, and names with a byte out of
- *   ASCII. Whether a changed name is in the table is decided by a binary
- *   search in the sorted names (another way than the hash of the lookup).
+ * The lookup of the names of the properties, against the table it uses.
+ * Whether a changed name is in the table is decided by a binary search, another
+ * way than the hash of the lookup.
  */
 
 #include "test_support.h"
@@ -39,7 +28,6 @@ static int compare_names(const void* a, const void* b) {
   return c != 0 ? c : (x->len > y->len) - (x->len < y->len);
 }
 
-// The names of the table, sorted.
 static name_entry_t* sorted_names(void) {
   name_entry_t* names = test_xmalloc(PROP_NAME_SLOT_COUNT * sizeof(name_entry_t));
   for (size_t i = 0; i < PROP_NAME_SLOT_COUNT; i++) {
@@ -51,8 +39,6 @@ static name_entry_t* sorted_names(void) {
   return names;
 }
 
-// The property of the normalized name `name`, by a binary search; false when
-// it is not a name.
 static bool find_sorted(const name_entry_t* names, const uint8_t* name, size_t len, uint16_t* out) {
   name_entry_t key = {(const char*)name, len, 0};
   const name_entry_t* found = bsearch(&key, names, PROP_NAME_SLOT_COUNT, sizeof(name_entry_t), compare_names);
@@ -63,8 +49,8 @@ static bool find_sorted(const name_entry_t* names, const uint8_t* name, size_t l
   return true;
 }
 
-// Looks up `name` (in its own allocation of its exact size) and checks the
-// answer against the binary search of its normalized form `normalized`.
+// Looks up `name` in an allocation of its exact size, against the binary
+// search of `normalized`.
 static void check_lookup(
   const name_entry_t* names,
   const uint8_t* name,

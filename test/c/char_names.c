@@ -1,23 +1,9 @@
 /**
- * The lookup of the names of the characters (`nk_encoding_char_name_lookup`),
- * against the table it uses (src/encoding/generated/char_names_unicode.h;
- * every name of the UCD is checked by test/cases/char_names_ucd.txt):
- *
- * - Every name of the table, written loosely (other cases, `_` and white
- *   space for the spaces, no spaces, white space around it, spaces for the
- *   medial hyphens), is the same character or named sequence; without a
- *   hyphen that is not medial, it is not (`TIBETAN LETTER -A` is not
- *   `TIBETAN LETTER A`). The hyphen of U+1180 is not medial for the lookup.
- * - A name changed by a character (replaced, removed, added) is found
- *   exactly when its key is the key of a name, by a binary search in the
- *   sorted keys of the names of the table and the names derived by rule
- *   (another way than the hash of the lookup), with the key made by the
- *   rule of UAX44-LM2 written here.
- * - Every code of the ranges of the names of a prefix and a code is found by
- *   its name, and the codes around the ranges are not.
- * - The code of a character in a mapped charset: of the codes mapped to it,
- *   the first in the order of the encoder (out of every slot first, then the
- *   slots, then the smaller code), and not a code mapped to a sequence.
+ * The lookup of the names of the characters against the table it uses: a name
+ * is found exactly when its key by UAX44-LM2 is the key of a name, checked by a
+ * binary search in the sorted keys rather than the hash of the lookup. A
+ * character of a mapped charset gets the first of its codes in the order of
+ * the encoder.
  */
 
 #include "test_support.h"
@@ -38,8 +24,7 @@
 //
 // ============================================================================
 
-// The name of `record` as it is written (the words of its phrase separated by
-// spaces), into `out` (NAME_MAX bytes); returns its length.
+// Writes the name of `record` into `out` and returns its length.
 static size_t record_name(uint32_t record, char* out) {
   const uint8_t* phrase = CHAR_NAME_PHRASES + CHAR_NAME_RECORD_BLOCKS[record / CHAR_NAME_RECORD_BLOCK];
   for (uint32_t i = record % CHAR_NAME_RECORD_BLOCK; i > 0; i--) {
@@ -74,11 +59,9 @@ static bool is_white_space(char c) {
   return c == ' ' || (c >= '\t' && c <= '\r');
 }
 
-// The key of a name by UAX44-LM2, as its rule reads: remove the medial
-// hyphens (between two letters or digits, as written), except the hyphen of
-// U+1180 (`keep_medial_hyphens` for its name; for a name written as the name
-// of U+1180, with a medial hyphen removed at its place), then white space and
-// `_`, then lowercase. Returns false for a name with another character.
+// The key of a name by UAX44-LM2: remove the medial hyphens (as written),
+// except the hyphen of U+1180, then white space and `_`, then lowercase.
+// Returns false for a name with another character.
 static bool reference_key(const char* name, size_t n, bool keep_medial_hyphens, char* out, size_t* out_len) {
   char without_hyphens[NAME_MAX * 4];
   size_t hyphen_at[NAME_MAX * 4];
@@ -130,8 +113,7 @@ static bool reference_key(const char* name, size_t n, bool keep_medial_hyphens, 
 //
 // ============================================================================
 
-// A key and its target: a code, or a named sequence (`sequence`, the index of
-// the record).
+// `sequence` is the record of a named sequence, or -1 for a code.
 typedef struct {
   char* key;
   uint32_t code;
@@ -173,8 +155,7 @@ static void add_key(key_table_t* table, size_t* cap, const char* name, bool keep
   table->entries[table->count++] = (key_entry_t){dup_text(key), code, sequence};
 }
 
-// The code of a record of a character, by the lookup of its name as written
-// (checked against the UCD by the case files).
+// The case files check the lookup of the names as written against the UCD.
 static bool exact_target(const char* name, nk_char_name_t* out) {
   return nk_encoding_char_name_lookup(&nk_encoding_utf_8, NK_CHARSET_COMPAT, (const uint8_t*)name, strlen(name), out) ==
          NK_SUCCESS;
@@ -188,8 +169,6 @@ static bool same_codes(const nk_char_name_t* a, const nk_char_name_t* b) {
 
 static const char* const HANGUL_PREFIX = "hangulsyllable";
 
-// The keys of all the names: of the table, of the Hangul syllables, and of
-// the names of a prefix and a code. Sorted.
 static key_table_t all_keys(void) {
   key_table_t table = {NULL, 0};
   size_t cap = 0;
@@ -426,8 +405,6 @@ static void test_changed_names(const void* arg) {
   free_keys(&table);
 }
 
-// Every code of the ranges of the names of a prefix and a code, and the codes
-// around the ranges.
 static void test_pattern_ranges(const void* arg) {
   (void)arg;
   char name[64];

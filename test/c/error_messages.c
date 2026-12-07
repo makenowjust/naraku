@@ -1,11 +1,7 @@
 /**
- * The messages of the errors: `nk_prism_error_message` gives the same message
- * as `nk_error_message` for every error that the parsers return (the errors of
- * the resources, the internal errors, the errors of the pattern and the
- * exceeded limits, but the errors of a matching), and the message of a bug
- * for the others (the errors of a matching, of the caller and of the input).
- * Every error has a message of its own, not that of an unknown error. The
- * errors of a matching are in the categories of their ranges.
+ * The messages of the errors: `nk_prism_error_message` gives the message of
+ * `nk_error_message` for the errors that the parsers return, and the message of
+ * a bug for the others. Every error has a message of its own.
  */
 
 #include "test_support.h"

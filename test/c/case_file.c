@@ -153,8 +153,6 @@ bool case_codes(case_call_t* call, const char* token, uint32_t* out, size_t cap,
   return ok;
 }
 
-// The bytes of a token: quoted texts and hexadecimal digits, concatenated
-// (e.g. `'abc'e381'z'`), or `-` for none.
 static bool parse_bytes(const char* token, uint8_t* out, size_t* out_len) {
   size_t n = 0;
   if (strcmp(token, "-") == 0) {
@@ -358,7 +356,6 @@ static bool same_value(const char* expected, const case_result_t* actual) {
   char* c = canonical(expected, actual->type);
   bool same = c != NULL && strcmp(c, actual->value) == 0;
   if (!same && c != NULL && actual->type == CASE_RESULT_WORD) {
-    // A word compared without case.
     char* a = canonical(actual->value, CASE_RESULT_WORD);
     same = strcmp(c, a) == 0;
     free(a);
@@ -431,8 +428,6 @@ typedef struct {
   size_t group_count;
 } file_state_t;
 
-// The items of an argument: the items of a list, the numbers of a range, and
-// the items of a group.
 typedef struct {
   char** items;
   size_t count;
@@ -505,8 +500,7 @@ static bool expand_item(const char* item, const file_state_t* state, item_list_t
   return true;
 }
 
-// The items of a token: the items separated by the commas out of the quoted
-// texts, each expanded (a quoted text is not expanded).
+// Splits at the commas out of the quoted texts; a quoted item is not expanded.
 static bool
 expand_token(const char* token, const file_state_t* state, item_list_t* out, char* error, size_t error_cap) {
   char* copy = xstrdup(token);
@@ -624,7 +618,6 @@ static const case_result_t* find_result(const case_call_t* call, const char* key
 }
 
 static void compare_results(const claim_t* claim, case_call_t* call) {
-  // The positional results.
   size_t positional = 0;
   for (size_t i = 0; i < call->result_count; i++) {
     positional += call->results[i].key == NULL;

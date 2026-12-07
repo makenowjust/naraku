@@ -1,34 +1,10 @@
 /**
- * Invariants of the case mapping of strings (`nk_encoding_case_map`), for the
- * charsets of every encoding, on random strings of the codes that change case
- * and of other valid codes:
- *
- * - All the input is read, and the output is within the bound; `modified`
- *   tells whether the output differs from the input.
- * - Mapping in pieces, with the state carried over, into outputs of random
- *   sizes gives the same output and the same `modified`: an output too small
- *   for the next character takes nothing (`no_room` for the first one), and
- *   the bound of a character is enough.
- * - Without a locale, the output is the concatenation of the mappings of
- *   the codes (`nk_encoding_case_map_code`; the first by the operation, the
- *   others by downcase for capitalize), where Σ of Unicode becomes the final ς
- *   by the definition of Final_Sigma; the strings with another code whose
- *   mapping depends on the codes around it are not compared.
- * - A string with an invalid character is read up to it, with
- *   `NK_ERR_INVALID_BYTE_SEQUENCE`, and the output is that of the text before
- *   it. An invalid locale reads nothing.
- *
- * And the simple mappings of the Unicode charset (`ink_unicode_case_simple_map`)
- * are the same as its case mapping (`ink_charset_unicode_case_map`) for every
- * code that has one, operation and locale that they are taken for.
- *
- * And a code without a Unicode character in the consistent charset of a
- * non-Unicode encoding has no case in either mode, which the case mapping
- * through Unicode of the consistent mode takes for granted (it leaves such a
- * code as it is): for every valid code of the scheme without one, neither
- * charset gives it a property of case, and no case mapping nor case folding
- * changes it. (So a code with case in the compat mode has a Unicode
- * character in the consistent mode.)
+ * Invariants of the case mapping of strings for the charsets of every
+ * encoding: in pieces it gives the same output as at once, within the bound,
+ * and without a locale the output is the concatenation of the mappings of the
+ * codes, with Σ by Final_Sigma. The simple mappings of Unicode agree with the
+ * full ones. A code without a Unicode character in the consistent charset has
+ * no case in either mode, which the consistent mode takes for granted.
  */
 
 #include "test_support.h"
@@ -51,8 +27,8 @@ static const uint32_t UNICODE_CONTEXT_CODES[] = {
 };
 
 #define POOL_MAX 96
-// The lengths of the long strings of a few codes: of 64 bytes or more in every
-// scheme (the case mapping keeps the mappings in such a text).
+// Long strings of 64 bytes or more in every scheme, in which the case mapping
+// keeps the mappings it has found.
 #define LONG_MIN_CODES 64
 #define LONG_MAX_CODES 80
 
@@ -121,8 +97,6 @@ static void make_pool(const charset_unit_t* unit, code_pool_t* pool, test_rng_t*
       pool->codes[pool->count++] = UNICODE_CONTEXT_CODES[i];
     }
   }
-  // The codes that change case, found among random valid codes, and a few
-  // codes at random.
   size_t changing_target = pool->count + 48;
   for (size_t tries = 0; tries < 200000 && pool->count < changing_target; tries++) {
     uint32_t code = valid->codes[test_rng_below(rng, (uint32_t)valid->count)];
@@ -141,7 +115,6 @@ static void make_pool(const charset_unit_t* unit, code_pool_t* pool, test_rng_t*
   }
 }
 
-// The codes of the valid characters of `p[0..n)` (at most `cap`); returns their number.
 static size_t text_codes(nk_scheme_t s, const uint8_t* p, size_t n, uint32_t* out, size_t cap) {
   size_t count = 0;
   for (size_t i = 0; i < n;) {
@@ -205,7 +178,6 @@ void test_check_case_map_text(
   test_buf_t expected = {NULL, 0, 0};
   uint32_t* codes = NULL;
 
-  // An invalid locale: nothing is read or written.
   if ((unsigned)locale > NK_CASE_MAP_LOCALE_ASCII) {
     uint8_t dst[8];
     nk_case_map_t r = nk_encoding_case_map(enc, m, op, locale, NULL, src, n, dst, sizeof(dst));
@@ -220,7 +192,6 @@ void test_check_case_map_text(
     return;
   }
 
-  // The whole text at once: read up to the first invalid character, within the bound.
   size_t valid_n = nk_scheme_scan(s, src, n).first_invalid;
   test_buf_reserve(&whole, bound + 1);
   nk_case_map_t r = nk_encoding_case_map(enc, m, op, locale, NULL, src, n, whole.bytes, bound);
@@ -253,7 +224,6 @@ void test_check_case_map_text(
     test_hex(whole.bytes, whole.len)
   );
 
-  // The text before an invalid character maps to the same.
   if (valid_n < n) {
     uint8_t* prefix = test_xmalloc(valid_n);
     memcpy(prefix, src, valid_n);
@@ -273,10 +243,8 @@ void test_check_case_map_text(
     free(prefix);
   }
 
-  // In pieces, with the state carried over: outputs of random sizes (from none
-  // to more than a character needs). When the next character does not fit,
-  // nothing is read or written (`no_room` for the first one), and the output
-  // grown to the bound of a character takes it.
+  // In pieces, with the state carried over, into outputs of random sizes; the
+  // bound of a character is enough for the next one.
   {
     test_rng_t rng = test_rng_new(seed);
     nk_case_map_state_t state = NK_CASE_MAP_STATE_INIT;
@@ -346,8 +314,7 @@ void test_check_case_map_text(
   }
 
   // Without a locale and without contextual codes: the concatenation of the
-  // mappings of the codes (the first by the operation, the others by downcase
-  // for capitalize).
+  // mappings of the codes.
   if (locale == NK_CASE_MAP_LOCALE_NONE) {
     size_t len = text_codes(s, src, valid_n, NULL, 0);
     codes = test_xmalloc((len + 1) * sizeof(uint32_t));
@@ -408,10 +375,8 @@ static void test_strings(const void* arg) {
 
   size_t strings = test_by_depth(100, 300, 3000);
   for (size_t si = 0; si < strings; si++) {
-    // A string of 1..12 codes from the pool, or (every other string) of
-    // LONG_MIN_CODES..LONG_MAX_CODES codes from three codes of the pool, long enough for
-    // the case mapping to keep the mappings it has found in a call and to find
-    // them again; and with an invalid character after it.
+    // A short string, or a long one of three codes so that the case mapping
+    // finds the mappings it keeps again; then also with an invalid character.
     bool few = si % 2 == 1;
     size_t len = few ? test_rng_range(&rng, LONG_MIN_CODES, LONG_MAX_CODES) : test_rng_range(&rng, 1, 12);
     uint8_t src_buf[LONG_MAX_CODES * NK_SCHEME_MAX_CHAR_LEN + 4];
@@ -504,9 +469,8 @@ static void test_unicode_simple_mappings(const void* arg) {
   CHECK(simple_codes > 2000, "only %zu codes have simple mappings", simple_codes);
 }
 
-// Whether `code` has a Unicode character (or a sequence) in the consistent
-// charset `cs` of a non-Unicode encoding (a mapped charset, or the Unicode
-// charset limited to a range).
+// Whether `code` has a Unicode character or a sequence in the consistent
+// charset `cs` of a non-Unicode encoding.
 static bool has_unicode_character(const ink_charset_t* cs, uint32_t code) {
   if (cs->kind == INK_CHARSET_KIND_UNICODE) {
     return code <= cs->max_code;

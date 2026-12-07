@@ -1,19 +1,8 @@
 /**
- * Invariants of the parser (`include/naraku/syntax.h`) on random patterns,
- * made of the fragments of the syntax, characters of the encoding and random
- * bytes, with random options:
- *
- * - Parsing ends with success or with an error code of the parser, never
- *   anything else, and the place of an error is within the pattern.
- * - The tree lives in the arena of the parser until the parser is freed.
- * - The light parser (`nk_prism_parse_regexp`, with the encoding for prism of
- *   the same name) decides as the parser and the resolution of the references
- *   do: the same error at the same place, the same warnings, and the same
- *   table of the captures (but the limits of the size of the tree and of the
- *   stack).
- *
- * Each pattern is in its own allocation of its exact size, so that a read
- * beyond the end is caught by a checker of memory safety.
+ * Invariants of the parser on random patterns: parsing ends with success or
+ * an error of the pattern or a limit, and the light parser decides as the
+ * parser does. Each pattern is in its own allocation of its exact size, so
+ * that a read beyond the end is caught by a checker of memory safety.
  */
 
 #include "test_support.h"
@@ -232,7 +221,6 @@ static nk_parser_options_t random_options(test_rng_t* rng) {
   return test_parser_options(test_rng_below(rng, 1u << TEST_PARSER_OPTION_BITS));
 }
 
-// Checks that the warnings of `parser` are within the pattern of `n` bytes.
 static void check_warnings(const nk_parser_t* parser, size_t n, const char* hex) {
   size_t len;
   const nk_parser_warning_t* warnings = nk_parser_warnings(parser, &len);
@@ -253,7 +241,6 @@ static bool same_pbuf(const nk_pbuf_t* a, const nk_pbuf_t* b) {
   return len == (size_t)(b->bytes_end - b->bytes) && (len == 0 || memcmp(a->bytes, b->bytes, len) == 0);
 }
 
-// The encoding for prism of the same name as `enc`, or `NULL`.
 static const nk_prism_encoding_t* prism_encoding_of(const nk_encoding_t* enc) {
 #define PRISM_ENCODING_OF(name)       \
   if (enc == &nk_encoding_##name) {   \
@@ -264,9 +251,6 @@ static const nk_prism_encoding_t* prism_encoding_of(const nk_encoding_t* enc) {
   return NULL;
 }
 
-// Compares the light parser with the parser and the resolution of the
-// references on a pattern.
-// Returns whether they were compared.
 // Compares what the light parser gives to its callbacks with the parser.
 typedef struct {
   const nk_parser_t* full;
@@ -321,8 +305,8 @@ typedef struct {
   size_t error_length;
   bool has_error;
   size_t last_offset;
-  bool in_order;  // in the order of their places
-  size_t n;       // the length of the pattern
+  bool in_order;
+  size_t n;
   bool in_pattern;
   bool of_pattern;  // all the errors are of the pattern or the limits
 } light_errors_t;
@@ -376,8 +360,7 @@ bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, s
   if (full_err == NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED || light_err == NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED) {
     // The tree is not made by the light parser.
   } else if (full_err == NK_ERR_STACK_LIMIT_EXCEEDED || light_err == NK_ERR_STACK_LIMIT_EXCEEDED) {
-    // The frames of the two parsers are not of the same size (e.g., under a
-    // limit of the stack written at the head of the pattern).
+    // The frames of the two parsers are not of the same size.
   } else {
     // The warnings are of the lexer, which reads the same tokens; but the
     // parser may have no room for one in the arena with the tree, and stop at
@@ -408,8 +391,7 @@ bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, s
       );
     }
     // Reading on after the errors, the light parser reports the error of the
-    // parser among the others, all within the pattern and in the order of
-    // their places.
+    // parser among the others.
     light_errors_t errors = {
       .error = light_err,
       .error_offset = light.error_offset,
@@ -475,8 +457,6 @@ bool test_check_parser(const nk_encoding_t* enc, const uint8_t* pattern, size_t 
     CHECK(node == NULL, "parse of %s: a tree with the error %d", hex, (int)err);
   }
   if (err != NK_SUCCESS) {
-    // An error of the pattern or of a limit (not of the memory or a bug),
-    // at a place within the pattern.
     nk_error_category_t category = nk_error_category(err);
     CHECK(
       category == NK_ERROR_CATEGORY_PATTERN || category == NK_ERROR_CATEGORY_LIMIT,
@@ -548,10 +528,8 @@ static void test_random_patterns(const void* arg) {
   test_buf_free(&buf);
 }
 
-// Parses `pattern` with `enc` (under `unicode_consistent` when `consistent`),
-// whose last item is `\p{...}`, and looks up its name at its place (the stage
-// after parsing does). Returns the error; on success, `*out_char_prop` is the
-// property of the name.
+// Parses `pattern`, whose last item is `\p{...}`, and looks up its name as
+// the stage after parsing does.
 static nk_error_t
 parse_char_prop_with(const nk_encoding_t* enc, const char* pattern, bool consistent, nk_char_prop_t* out_char_prop) {
   nk_parser_options_t options = nk_parser_options_default();
@@ -594,12 +572,9 @@ parse_char_prop_with(const nk_encoding_t* enc, const char* pattern, bool consist
   return err;
 }
 
-// US-ASCII and ASCII-8BIT under `(*unicode_consistent)`: `\p{...}` takes the names of Unicode, and
-// the consistent charset (the Unicode charset limited to 0x00..0x7F) has the
-// properties of Unicode: `\p{Lu}` is A..Z, and the bytes 0x80..0xFF of
-// ASCII-8BIT are Cn. From the parser to the sets that a match under the switch uses
-// (the ranges and the membership of the property of the node in the
-// consistent charset).
+// US-ASCII and ASCII-8BIT under `(*unicode_consistent)`: `\p{...}` takes the
+// names of Unicode, and the consistent charset has the properties of Unicode,
+// with the bytes 0x80..0xFF of ASCII-8BIT in Cn.
 static void test_strict_char_prop_ascii(const void* arg) {
   (void)arg;
   const nk_encoding_t* const encodings[] = {&nk_encoding_us_ascii, &nk_encoding_ascii_8bit};
@@ -632,7 +607,6 @@ static void test_strict_char_prop_ascii(const void* arg) {
     );
 
     nk_ranges_t ranges;
-    // The set of the node: the char_prop of the node in the consistent charset.
     err = nk_encoding_prop_ranges_cached(enc, NK_CHARSET_CONSISTENT, parsed, cache, &ranges);
     CHECK(
       err == NK_SUCCESS && ranges.len == 1 && ranges.ranges[0].first == 0x41 && ranges.ranges[0].last == 0x5A,
@@ -658,9 +632,8 @@ static void test_strict_char_prop_ascii(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
-// Parses `pattern` (of UTF-8), whose last item is `\p{...}` or `\N{...}`, and
-// looks up its name at its place with the switches of the node, as the stage
-// after parsing does. Returns the error.
+// Parses `pattern`, whose last item is `\p{...}` or `\N{...}`, and looks up
+// its name with the switches of the node, as the stage after parsing does.
 static nk_error_t parse_and_look_up_name(const char* pattern) {
   nk_parser_options_t options = nk_parser_options_default();
   options.character_names = true;

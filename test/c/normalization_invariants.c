@@ -1,30 +1,6 @@
 /**
- * Invariants of the Unicode normalization (`nk_encoding_normalize`,
- * `nk_encoding_is_normalized` and `nk_encoding_normalized_span`), for every
- * encoding in both modes and in every form:
- *
- * - The result is normalized: `nk_encoding_is_normalized` tells it, and its
- *   normalization is itself (unchanged, not modified).
- * - `nk_encoding_is_normalized` of a text tells whether its normalization is
- *   itself, and `modified` whether the result differs from the text. The
- *   result starts with the text before `nk_encoding_normalized_span`.
- * - The scan by the quick check and the normalization of every piece (without
- *   the quick check) give the same result.
- * - The normalization continued over calls with small outputs gives the same
- *   result, and the result fits in `nk_encoding_normalize_bound`.
- * - An invalid character stops the normalization (and the check) at it, after
- *   the normalization of the text before it.
- * - For the encodings that have every character of Unicode (the encodings of
- *   Unicode codes, and GB18030), the result is the normalization of the
- *   characters in UTF-32.
- * - Errors: the encodings without the normalization in a mode give
- *   `NK_ERR_UNSUPPORTED_ENCODING` in both functions.
- *
- * The texts are random: characters that the normalization changes or looks
- * at (combining characters of several classes, Hangul, compatibility
- * characters, composites and the characters they decompose to), other valid
- * codes, and invalid bytes; and long runs of combining characters (longer than
- * the buffer on the stack).
+ * Invariants of the Unicode normalization on random texts, for every encoding
+ * in both modes and in every form.
  */
 
 #include "test_support.h"
@@ -41,8 +17,8 @@
 //
 // ============================================================================
 
-// The codes of the Unicode characters of a mapped charset: `{unicode, code}`
-// sorted (the smallest code of each character first), made once per charset.
+// The codes of the Unicode characters of a mapped charset, `{unicode, code}`
+// sorted so that the smallest code of each character comes first.
 typedef struct reverse_table {
   const ink_charset_t* cs;
   size_t count;
@@ -99,16 +75,12 @@ void test_free_normalization_tables(void) {
   }
 }
 
-// Whether the characters of the encoding in the mode are read as Unicode
-// characters by the normalization: the encodings of Unicode codes, GB18030,
-// and the consistent mode of the others.
 static bool reads_unicode(const nk_encoding_t* enc, nk_charset_mode_t m) {
   return (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0 || enc->scheme == NK_SCHEME_GB18030 ||
          m == NK_CHARSET_CONSISTENT;
 }
 
-// The code of the Unicode character `u` in the encoding (read as Unicode), or
-// INK_CHARSET_UNMAPPED.
+// The code of the Unicode character `u` in the encoding, or INK_CHARSET_UNMAPPED.
 static uint32_t code_of_unicode(const nk_encoding_t* enc, uint32_t u) {
   if ((nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0) {
     return u;
@@ -312,8 +284,7 @@ const char* test_normalization_disagreement(
     DISAGREE("the result %s normalizes to %s", test_hex(out.bytes, out.len), test_hex(other.bytes, other.len));
   }
 
-  // Without the quick check, and with every piece as a stream (the way of
-  // the long pieces), in both functions.
+  // Without the quick check, and with every piece as a stream, in both functions.
   static const unsigned option_sets[] = {
     INK_NORMALIZE_WITHOUT_QUICK_CHECK,
     INK_NORMALIZE_STREAM_PIECES,
@@ -369,7 +340,6 @@ const char* test_normalization_disagreement(
   }
 
   // The normalization of the characters in UTF-32.
-  // (Not for a text with a code without a character.)
   size_t count = 0;
   bool all_characters =
     (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0 || enc->scheme == NK_SCHEME_GB18030;
@@ -378,7 +348,7 @@ const char* test_normalization_disagreement(
     chars = test_xmalloc((count + 1) * sizeof(uint32_t));
     test_text_to_unicode(enc, m, p, n, chars, count);
     for (size_t i = 0; i < count; i++) {
-      // (A surrogate code point of WTF-8 and WTF-16 is not a character of UTF-32.)
+      // A surrogate code point of WTF-8 and WTF-16 is not a character of UTF-32.
       all_characters = all_characters && chars[i] != INK_CHARSET_UNMAPPED && (chars[i] < 0xD800 || chars[i] > 0xDFFF);
     }
   }
@@ -578,8 +548,7 @@ static void append_code(test_buf_t* buf, nk_scheme_t s, uint32_t code) {
   test_buf_append(buf, bytes, len);
 }
 
-// A random text of `units` units: mostly codes of the pool, some other valid
-// codes, and (with `invalid`) some invalid bytes.
+// A random text of `units` units, mostly codes of the pool.
 static void random_text(
   test_buf_t* buf,
   test_rng_t* rng,
@@ -651,10 +620,7 @@ static void test_normalization(const void* arg) {
   test_buf_free(&buf);
 }
 
-// A starter followed by a long run of non-starters in a random order (longer
-// than the buffer on the stack): the NFD is the starter and the run sorted by
-// the combining classes, stably, and the NFC composes the first of them that
-// the starter composes with.
+// A starter followed by a run of non-starters longer than the buffer on the stack.
 static void test_long_run(const void* arg) {
   (void)arg;
   static const struct {
@@ -728,9 +694,8 @@ static void test_long_run(const void* arg) {
   test_buf_free(&out);
 }
 
-// Normalizes `p[0..n)` from a small output, grown (doubled) when a piece
-// does not fit, continuing from where the last call stopped. Returns false on
-// an error.
+// Normalizes `p[0..n)` from a small output, doubled when a piece does not fit.
+// Returns false on an error.
 static bool normalize_growing(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
@@ -761,11 +726,7 @@ static bool normalize_growing(
   return true;
 }
 
-// Long pieces (a starter followed by hundreds of non-starters, longer than
-// the buffer on the stack) in several encodings and every form: the
-// normalization from a small output that grows gives the result of one call
-// with the bound, the result agrees with the forms of each other (the NFC of
-// the NFD is the NFC, the NFD of the NFC is the NFD), and the invariants hold.
+// Pieces longer than the buffer on the stack, normalized from a small output that grows.
 static void test_long_pieces(const void* arg) {
   (void)arg;
   static const uint32_t marks[] = {0x0301, 0x0300, 0x0302, 0x0323, 0x0316, 0x0327, 0x0334, 0x05B0, 0x0308, 0x0345};
@@ -854,8 +815,8 @@ static void test_long_pieces(const void* arg) {
       }
     }
   }
-  // A code mapped to a sequence (か゚ of Shift_JIS-2004) followed by many
-  // combining characters: the code stays.
+  // か゚ of Shift_JIS-2004, a code mapped to a sequence, followed by many
+  // combining characters stays.
   {
     test_buf_t sjis = {NULL, 0, 0};
     uint8_t ka[] = {0x82, 0xF5};
@@ -894,7 +855,6 @@ static void test_long_pieces(const void* arg) {
   test_buf_free(&again);
 }
 
-// Invalid forms.
 static void test_invalid_form(const void* arg) {
   (void)arg;
   uint8_t out[8];
