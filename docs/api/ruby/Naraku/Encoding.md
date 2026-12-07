@@ -158,6 +158,16 @@ Defined in `lib/naraku/encoding.rb`, from the constants of [`Naraku::C::Encoding
 
 ## Class methods
 
+### `.from_c`
+
+```ruby
+from_c(c_encoding)
+```
+
+The encoding of the [`Naraku::C::Encoding`](C/Encoding.md) `c_encoding`.
+
+Defined in `lib/naraku/encoding.rb`.
+
 ### `.prop_lookup`
 
 ```ruby

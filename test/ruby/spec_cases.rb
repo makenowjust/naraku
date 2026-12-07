@@ -106,9 +106,6 @@ module SpecCases
 
     ERROR_NAMES = Naraku::ErrorCode.constants.to_h { [Naraku::ErrorCode.const_get(it), it.to_s] }.freeze
 
-    # Naraku has no error code for it.
-    INCOMPATIBLE_ENCODING = 'INCOMPATIBLE_ENCODING'
-
     Pattern = Data.define(:bytes, :encoding, :fixed_encoding, :no_encoding, :options)
 
     module_function

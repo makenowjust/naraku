@@ -162,7 +162,7 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - `ERROR_CATEGORY_RESOURCE`: [`NK_ERROR_CATEGORY_RESOURCE`](../../c/naraku/error.md#nk_error_category_t)
 - `ERROR_CATEGORY_SUCCESS`: [`NK_ERROR_CATEGORY_SUCCESS`](../../c/naraku/error.md#nk_error_category_t)
 
-### `ERR_*` (96 constants)
+### `ERR_*` (97 constants)
 
 - `ERR_AMBIGUOUS_SUBEXP_CALL`: [`NK_ERR_AMBIGUOUS_SUBEXP_CALL`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_ARENA_SIZE_LIMIT_EXCEEDED`: [`NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED`](../../c/naraku/error.md#enum-nk_error)
@@ -184,6 +184,7 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - `ERR_EMPTY_CODE_ESCAPE_BRACE`: [`NK_ERR_EMPTY_CODE_ESCAPE_BRACE`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_EMPTY_GROUP_NAME`: [`NK_ERR_EMPTY_GROUP_NAME`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_EMPTY_POSIX_CHAR_CLASS_NAME`: [`NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME`](../../c/naraku/error.md#enum-nk_error)
+- `ERR_INCOMPATIBLE_ENCODING`: [`NK_ERR_INCOMPATIBLE_ENCODING`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_INCOMPLETE_CONTROL_ESCAPE`: [`NK_ERR_INCOMPLETE_CONTROL_ESCAPE`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_INCOMPLETE_ESCAPE`: [`NK_ERR_INCOMPLETE_ESCAPE`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE`: [`NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE`](../../c/naraku/error.md#enum-nk_error)
@@ -775,6 +776,14 @@ parser_warnings(parser)
 
 [`nk_parser_warnings`](../../c/naraku/syntax.md#nk_parser_warnings)
 
+### `.pattern_encoding`
+
+```ruby
+pattern_encoding(pattern)
+```
+
+[`nk_pattern_encoding`](../../c/naraku/engine.md#nk_pattern_encoding)
+
 ### `.pattern_execution_settings`
 
 ```ruby
@@ -782,6 +791,14 @@ pattern_execution_settings(pattern)
 ```
 
 [`nk_pattern_execution_settings`](../../c/naraku/engine.md#nk_pattern_execution_settings)
+
+### `.pattern_fixed_encoding`
+
+```ruby
+pattern_fixed_encoding(pattern)
+```
+
+[`nk_pattern_fixed_encoding`](../../c/naraku/engine.md#nk_pattern_fixed_encoding)
 
 ### `.pattern_free`
 
@@ -791,10 +808,34 @@ pattern_free(pattern)
 
 [`nk_pattern_free`](../../c/naraku/engine.md#nk_pattern_free)
 
+### `.pattern_group_names`
+
+```ruby
+pattern_group_names(pattern)
+```
+
+[`nk_pattern_group_names`](../../c/naraku/engine.md#nk_pattern_group_names)
+
+### `.pattern_group_number`
+
+```ruby
+pattern_group_number(pattern, name, match)
+```
+
+[`nk_pattern_group_number`](../../c/naraku/engine.md#nk_pattern_group_number)
+
+### `.pattern_matching_encoding`
+
+```ruby
+pattern_matching_encoding(pattern, str_enc, ascii_only)
+```
+
+[`nk_pattern_matching_encoding`](../../c/naraku/engine.md#nk_pattern_matching_encoding)
+
 ### `.pattern_new`
 
 ```ruby
-pattern_new(source, enc, options)
+pattern_new(source, enc, options, encoding_cache, program)
 ```
 
 [`nk_pattern_new`](../../c/naraku/engine.md#nk_pattern_new)
@@ -966,6 +1007,14 @@ search(program, state, str, start)
 ```
 
 [`nk_search`](../../c/naraku/engine.md#nk_search)
+
+### `.search_backward`
+
+```ruby
+search_backward(program, state, str, start)
+```
+
+[`nk_search_backward`](../../c/naraku/engine.md#nk_search_backward)
 
 ### `.search_next`
 

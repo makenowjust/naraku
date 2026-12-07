@@ -52,6 +52,9 @@ VALUE naraku_c_case_fold_new(nk_case_fold_t case_fold);
 
 const nk_encoding_t* naraku_encoding_get(VALUE obj);
 
+// The constant of `Naraku::C::Encoding` of `enc`.
+VALUE naraku_encoding_value(const nk_encoding_t* enc);
+
 // The cache is not freed.
 nk_encoding_cache_t* naraku_c_encoding_cache_get(VALUE obj);
 

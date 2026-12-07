@@ -119,7 +119,11 @@ module EngineKaguraDiffTest
     deadline = now + KAGURA_SECONDS
     strings.map do |string|
       bytes = string.b
-      searches = boundaries(bytes).map { [it, kagura.search(bytes, UTF_8, it, timeout: time_left(deadline))&.to_a] }
+      searches = boundaries(bytes).flat_map do |start|
+        %i[forward backward].map do |direction|
+          [start, direction, kagura.search(bytes, UTF_8, start, direction:, timeout: time_left(deadline))&.to_a]
+        end
+      end
       [searches, kagura.matches(bytes, UTF_8, timeout: time_left(deadline)).map(&:to_a)]
     end
   rescue Kagura::MatchTimeout
@@ -138,11 +142,12 @@ module EngineKaguraDiffTest
   def compare_on(source, runs, string, results, memo_mode)
     bytes = string.b
     searches, matches = results
-    searches.each do |start, expected|
+    searches.each do |start, direction, expected|
       runs.each do |naraku, kind|
-        actual = naraku.search(bytes, UTF_8, start)&.to_a
+        actual = naraku.search(bytes, UTF_8, start, direction:)&.to_a
         # In arrays, as either may be nil.
-        assert_equal [expected], [actual], "/#{source}/ =~ #{string.inspect} at #{start} (memo #{memo_mode}, #{kind})"
+        assert_equal [expected], [actual],
+                     "/#{source}/ =~ #{string.inspect} at #{start} #{direction} (memo #{memo_mode}, #{kind})"
       end
     end
     runs.each do |naraku, kind|

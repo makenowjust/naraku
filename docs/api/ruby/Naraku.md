@@ -15,7 +15,6 @@ Naraku, the regular expression engine, as a CRuby extension.
 - [`Naraku::Compiler`](Naraku/Compiler.md)
 - [`Naraku::Encoding`](Naraku/Encoding.md)
 - [`Naraku::ErrorCode`](Naraku/ErrorCode.md)
-- [`Naraku::IncompatibleEncoding`](Naraku/IncompatibleEncoding.md)
 - [`Naraku::LightParseResult`](Naraku/LightParseResult.md)
 - [`Naraku::Match`](Naraku/Match.md)
 - [`Naraku::Node`](Naraku/Node.md)

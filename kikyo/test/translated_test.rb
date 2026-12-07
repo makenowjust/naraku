@@ -1434,7 +1434,7 @@ class TranslatedCompilerTest < Minitest::Test
     pattern = SpecCases::Inputs.pattern_of(assert) { return }
     ruby_regexp(pattern.bytes, pattern.encoding, fixed_encoding: pattern.fixed_encoding,
                                                  no_encoding: pattern.no_encoding, **pattern.options)
-  rescue Naraku::ParseError, Naraku::IncompatibleEncoding, NotImplementedError
+  rescue Naraku::Error, NotImplementedError
     nil
   end
 end

@@ -49,24 +49,14 @@ The end of the range of the group `group`.
 
 Defined in `lib/naraku/regexp.rb`.
 
-### `#names`
-
-```ruby
-names
-```
-
-The numbers of the groups by the bytes of each name, in order.
-
-A member, defined in `lib/naraku/regexp.rb`.
-
 ### `#number_of`
 
 ```ruby
 number_of(group)
 ```
 
-Of the groups of a name, the one of the largest number that is set, or
-the largest one.
+The number of the group `group`: a number itself, and a name as
+`Naraku::Regexp#group_number` finds it in this match.
 
 Defined in `lib/naraku/regexp.rb`.
 
@@ -77,6 +67,16 @@ range
 ```
 
 (No description.)
+
+A member, defined in `lib/naraku/regexp.rb`.
+
+### `#regexp`
+
+```ruby
+regexp
+```
+
+The [`Naraku::Regexp`](Regexp.md) that matched.
 
 A member, defined in `lib/naraku/regexp.rb`.
 
