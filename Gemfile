@@ -4,4 +4,5 @@ source 'https://rubygems.org'
 gem 'fiddle', require: false
 gem 'minitest', require: false
 gem 'rake', require: false
+gem 'rbs', require: false
 gem 'rubocop', require: false

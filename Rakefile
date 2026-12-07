@@ -34,6 +34,14 @@ CLANG_FORMAT_MAJOR_VERSION = 23
 # rake).
 def test_loader(dir) = "Dir.glob(#{"#{dir}/**/*_test.rb".inspect}).sort.each { require File.expand_path(it) }"
 
+# The define that turns on the assertions of the internal code
+# (naraku/internal/assertions.h) in the builds of the tests (ASSERTIONS_FLAGS
+# of config.mk).
+ASSERTIONS_FLAG = '-DNARAKU_ASSERTIONS'
+# The library of the core built with the tests in C (Makefile), with the
+# assertions, which the CRuby extension of the tests links.
+TEST_LIBRARY = 'build/test-c/plain/libnaraku.a'
+
 # Runs the CRuby tests in `dir` with the extension in `ext_dir`, in JOBS
 # processes (by default, one per processor) that take the tests in turn
 # (test/ruby/test_helper.rb); the output of each process is printed after all have
@@ -125,7 +133,8 @@ end
 def run_cruby_tests_with_asan
   asan = ENV.fetch('ASAN_FLAGS', '-fsanitize=address -fno-omit-frame-pointer')
   sh 'make clean'
-  sh({ 'CFLAGS' => "-g #{asan}" }, 'make build/libnaraku.a')
+  # With the assertions of the internal code, as the tests in C.
+  sh({ 'CFLAGS' => "-g #{asan} #{ASSERTIONS_FLAG}" }, 'make build/libnaraku.a')
   mkdir_p 'build/ext-asan/naraku'
   Dir.chdir('build/ext-asan/naraku') do
     rm_f Dir['naraku.{bundle,so,dll}']
@@ -136,7 +145,7 @@ def run_cruby_tests_with_asan
     # The heap is checked, and the stack of the library (libnaraku.a), which no
     # exception leaves, is instrumented.
     sh(
-      { 'NARAKU_EXT_CFLAGS' => "#{asan} #{asan_no_stack_flag}", 'NARAKU_EXT_LDFLAGS' => asan },
+      { 'NARAKU_EXT_CFLAGS' => "#{asan} #{asan_no_stack_flag} #{ASSERTIONS_FLAG}", 'NARAKU_EXT_LDFLAGS' => asan },
       "#{RbConfig.ruby} ../../../ext/naraku/extconf.rb > /dev/null && make V=0"
     )
   end
@@ -258,13 +267,21 @@ task :build do
 end
 
 namespace :build do
-  desc 'Build the CRuby extension (ext/naraku), the entry point of the tests in Ruby'
-  task ext: :build do
+  # The extension links the library of the objects of the tests in C, which
+  # check the assertions of the internal code (naraku/internal/assertions.h),
+  # not build/libnaraku.a, which does not.
+  desc 'Build the CRuby extension (ext/naraku), the entry point of the tests in Ruby, with the assertions'
+  task :ext do
+    sh "make #{TEST_LIBRARY}"
+    library = File.expand_path(TEST_LIBRARY)
     mkdir_p 'build/ext/naraku'
     Dir.chdir('build/ext/naraku') do
-      # The extension links build/libnaraku.a statically; relink it every time.
+      # The extension links the library statically; relink it every time.
       rm_f Dir['naraku.{bundle,so,dll}']
-      sh "#{RbConfig.ruby} ../../../ext/naraku/extconf.rb > /dev/null && make V=0"
+      sh(
+        { 'NARAKU_LIB' => library, 'NARAKU_EXT_CFLAGS' => ASSERTIONS_FLAG },
+        "#{RbConfig.ruby} ../../../ext/naraku/extconf.rb > /dev/null && make V=0"
+      )
     end
   end
 end
@@ -274,8 +291,8 @@ task :clean do
   sh 'make clean'
 end
 
-desc 'Run the tests in C, the tests in Ruby, the tests of Kagura, the tests of the tools and the tests of the builds'
-task test: %w[test:c test:ruby test:kagura test:tools test:builds]
+desc 'Run the tests in C, the tests in Ruby, the tests of Kagura, the tests of Kikyo, the tests of the tools and the tests of the builds'
+task test: %w[test:c test:ruby test:kagura test:kikyo test:tools test:builds]
 
 namespace :test do
   desc 'Run the tests in C (test/c) built with cc, without Ruby'
@@ -307,6 +324,13 @@ namespace :test do
   desc 'Run the tests of Kagura, the reference implementation (kagura/test), with the CRuby extension'
   task kagura: 'build:ext' do
     run_cruby_tests('build/ext', dir: 'kagura/test', libs: ['kagura/lib'])
+  end
+
+  # Kikyo (kikyo/) translates the compiler from Ruby to C: its tests check the
+  # C of the constructions, and compare the translated compiler with its Ruby.
+  desc 'Run the tests of Kikyo, the translator of the compiler to C (kikyo/test), with the CRuby extension'
+  task kikyo: 'build:ext' do
+    run_cruby_tests('build/ext', dir: 'kikyo/test', libs: ['kikyo/lib'])
   end
 
   desc 'Run the tests of the libraries of the Rake tasks and of the generators (test/tools), without the CRuby extension'

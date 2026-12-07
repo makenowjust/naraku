@@ -8,6 +8,16 @@
 //
 // ============================================================================
 
+// A value out of the enumeration is a value that the functions take (an
+// invalid strategy).
+nk_match_options_t naraku_c_match_options_get(VALUE value) {
+  VALUE hash = naraku_c_struct(value, 1);
+  nk_match_options_t options = {
+    .memo_table = (nk_memo_table_strategy_t)NUM2INT(NARAKU_C_FIELD(hash, "memo_table")),
+  };
+  return options;
+}
+
 VALUE naraku_c_match_options_new(const nk_match_options_t* options) {
   VALUE h = rb_hash_new();
   rb_hash_aset(h, ID2SYM(rb_intern("memo_table")), INT2FIX(options->memo_table));

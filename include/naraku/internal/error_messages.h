@@ -98,6 +98,9 @@
     "switch in the wrong form: `(*name)` for the specification, `(**name)` for the implementation")          \
   X(NK_ERR_CONFLICTING_EXECUTION_SETTINGS,                                                                   \
     "(**no_backtrack) and (**must_be_memoizable) cannot be used together")                                   \
+  X(NK_ERR_BACKTRACKING_REQUIRED, "the pattern needs backtracking, which (**no_backtrack) forbids")          \
+  X(NK_ERR_NOT_MEMOIZABLE,                                                                                   \
+    "the pattern cannot be memoized so that linear_time? is true, as (**must_be_memoizable) requires")       \
   X(NK_ERR_UNTERMINATED_CHAR_NAME, "unterminated character name")                                            \
   X(NK_ERR_EMPTY_CHAR_NAME, "empty character name")                                                          \
   X(NK_ERR_INVALID_CHAR_NAME_IN_PATTERN, "invalid character name")                                           \
@@ -112,13 +115,16 @@
   X(NK_ERR_TOO_LARGE_CAPTURE_DEPTH, "capture depth is too large")                                            \
   X(NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED, "parse depth limit exceeded")                                         \
   X(NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED, "memory limit exceeded")                                               \
-  X(NK_ERR_STACK_LIMIT_EXCEEDED, "stack limit exceeded")
+  X(NK_ERR_STACK_LIMIT_EXCEEDED, "stack limit exceeded")                                                     \
+  X(NK_ERR_NFA_SIZE_LIMIT_EXCEEDED, "NFA size limit exceeded under (**no_backtrack)")                         \
+  X(NK_ERR_PROGRAM_TOO_LARGE, "too many strings, sets or other parts of the program")
 
 #define INK_NON_PARSER_ERROR_MESSAGES(X)                                                                     \
   /* Misuses of the API: */                                                                                  \
   X(NK_ERR_INVALID_CASE_MAP_LOCALE, "invalid locale for this case mapping")                                  \
   X(NK_ERR_INVALID_CASE_FOLD, "invalid mode or locale of case folding")                                      \
   X(NK_ERR_INVALID_NORMALIZATION_FORM, "invalid normalization form")                                         \
+  X(NK_ERR_INVALID_PROGRAM, "invalid program of the matching")                                               \
   /* The matching: */                                                                                        \
   X(NK_ERR_MATCH_STACK_LIMIT_EXCEEDED, "the matching used more stack than its limit")                        \
   X(NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED, "the matching used more memo table than its limit")                    \

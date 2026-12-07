@@ -35,12 +35,15 @@ class ApiInRubyTest < Minitest::Test
       names.call(mod).map { ["#{mod.name}##{it}", mod.instance_method(it)] }
   end
 
-  # The methods that `Data.define` gives to a class and to its objects (the
-  # members, and the methods of the class as `new` and `members`).
+  # The methods that `Data.define` and `Struct.new` give to a class and to
+  # its objects (the members, their writers of a Struct, and the methods of
+  # the class as `new` and `members`).
   def given_by_data?(mod, label)
-    return false unless mod.is_a?(Class) && mod < Data
+    return false unless mod.is_a?(Class) && (mod < Data || mod < Struct)
 
-    given = Data.define.singleton_class.instance_methods(false).map { "#{mod.name}.#{it}" } + mod.members.map { "#{mod.name}##{it}" }
+    base = mod < Data ? Data.define : Struct.new(:member)
+    given = base.singleton_class.instance_methods(false).map { "#{mod.name}.#{it}" } +
+            mod.members.flat_map { ["#{mod.name}##{it}", "#{mod.name}##{it}="] }
     given.include?(label)
   end
 
@@ -53,7 +56,8 @@ class ApiInRubyTest < Minitest::Test
 
   def test_modules_and_classes_of_the_api
     assert_equal %w[Naraku::C Naraku::C::Encoding Naraku::C::EncodingCache Naraku::C::Error Naraku::C::GraphemeCache Naraku::C::HeadCache
-                    Naraku::C::Node Naraku::C::Parser Naraku::C::PrismEncoding Naraku::Internal], IN_C.map(&:name)
+                    Naraku::C::Node Naraku::C::Parser Naraku::C::PrismEncoding Naraku::Internal Naraku::Internal::MatchingState
+                    Naraku::Internal::Program], IN_C.map(&:name)
     assert_includes API, Naraku
     assert_operator API.size, :>, 50
     # For example, an encoding, a node of a tree, an error, and a private module.
@@ -134,6 +138,7 @@ class ApiInRubyTest < Minitest::Test
     assert_instance_of Naraku::C::Parser, Naraku::C::Parser.allocate
     assert_instance_of Naraku::C::HeadCache, Naraku::C::HeadCache.allocate
     assert_instance_of Naraku::C::GraphemeCache, Naraku::C::GraphemeCache.allocate
+    assert_instance_of Naraku::Internal::Program, Naraku::Internal::Program.allocate
   end
 
   # The members of the `Data` of the API that are of true or false are named

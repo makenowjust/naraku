@@ -1,0 +1,1859 @@
+# frozen_string_literal: true
+
+require 'minitest/autorun'
+require_relative '../lib/kikyo/ruby_checks'
+
+# The tests of Kikyo, which translates the compiler from Ruby to C
+# (kikyo/lib/kikyo.rb): the C of each construction of the subset, the errors at the
+# lines of the Ruby out of it, and the checks in Ruby of what the C takes for
+# granted.
+class KikyoTest < Minitest::Test
+  PATH = 'lib/naraku/compiler/sample.rb'
+
+  # The methods are on the lines from this one of the source of `module_source`.
+  FIRST_LINE = 9
+
+  def test_arithmetic_of_32_bits_in_64_bits
+    _, c = translate(<<~RUBY)
+      #: (u32 x) -> i64
+      def next_code(x) = x + 1
+    RUBY
+    assert_includes c, "int64_t ink_sample_next_code(uint32_t x) {\n  return (int64_t)x + 1;\n}"
+  end
+
+  def test_narrowing_with_a_cast
+    _, c = translate(<<~RUBY)
+      #: (u32 x) -> u32
+      def previous(x) = x - 1
+    RUBY
+    assert_includes c, 'return (uint32_t)((int64_t)x - 1);'
+  end
+
+  def test_loops
+    _, c = translate(<<~RUBY)
+      #: (Array[code_range] ranges) -> u32
+      def count(ranges)
+        total = 0 #: u32
+        ranges.each do |first, last|
+          next if first > last
+          break if total > 100
+
+          total += 1
+        end
+        3.times { |i| total += 1 if i.even? }
+        total
+      end
+    RUBY
+    assert_includes c, <<~C
+      for (size_t j = 0; j < ranges->len; j++) {
+          uint32_t first = ranges->items[j].first;
+          uint32_t last = ranges->items[j].last;
+          if (first > last) {
+            continue;
+          }
+          if (total > 100) {
+            break;
+          }
+          INK_ASSERT((int64_t)total + 1 <= UINT32_MAX);
+          total += 1;
+        }
+    C
+    assert_includes c, "for (size_t i = 0; i < 3; i++) {\n    if (i % 2 == 0) {"
+  end
+
+  def test_a_stack_of_pop
+    _, c = translate(<<~RUBY)
+      #: (Array[u32] stack) -> u64
+      def drain(stack)
+        sum = 0 #: u64
+        until stack.empty?
+          sum += stack.pop
+          stack.pop if sum.odd?
+        end
+        sum
+      end
+    RUBY
+    assert_includes c, <<~C
+      while (stack->len != 0) {
+          INK_ASSERT(stack->len > 0);
+          uint32_t last = stack->items[stack->len - 1];
+          stack->len--;
+          INK_ASSERT(sum <= UINT64_MAX - last);
+          sum += last;
+          if (sum % 2 != 0) {
+            INK_ASSERT(stack->len > 0);
+            stack->len--;
+          }
+        }
+    C
+  end
+
+  def test_assertions_of_the_values_out_of_their_types
+    _, c = translate(<<~RUBY)
+      #: (usize i, i64 x) -> u32
+      def narrow(i, x)
+        j = k = i * 2 #: usize
+        j > k - 1 ? x : 0
+      end
+    RUBY
+    assert_includes c, <<~C
+      INK_ASSERT(i <= SIZE_MAX / 2);
+        size_t k = i * 2;
+        size_t j = k;
+        uint32_t value;
+        INK_ASSERT(k >= 1);
+        if (j > k - 1) {
+          INK_ASSERT(x >= 0);
+          INK_ASSERT(x <= UINT32_MAX);
+          value = (uint32_t)x;
+        } else {
+          value = 0;
+        }
+        return value;
+    C
+  end
+
+  def test_sort_by_and_bsearch_index_call_the_runtime
+    header, c = translate(<<~RUBY)
+      #: (Array[code_range] ranges, u32 code) -> usize
+      def first_after(ranges, code)
+        sorted = ranges.sort_by(&:first)
+        sorted.bsearch_index { |first, _| first > code } || sorted.size
+      end
+
+      #: (Array[usize] keys, Array[u32] sizes) -> void
+      def by_size(keys, sizes)
+        keys.sort_by! { |k| [-sizes[k], k] }
+      end
+    RUBY
+    assert_includes header, 'static inline nk_error_t ink_code_range_array_sort('
+    assert_includes header, 'return ink_compiler_bsearch_index(array->items, array->len, sizeof(ink_code_range_t), predicate, context);'
+    assert_includes c, <<~C
+      static int ink_sample_first_after_block(const void* left, const void* right, void* context) {
+        (void)context;
+        ink_code_range_t item_left = *(const ink_code_range_t*)left;
+        ink_code_range_t item_right = *(const ink_code_range_t*)right;
+        uint32_t key_left = item_left.first;
+        uint32_t key_right = item_right.first;
+        return (key_left > key_right) - (key_left < key_right);
+      }
+    C
+    assert_includes c, "typedef struct {\n  uint32_t code;\n} ink_sample_first_after_block_2_context_t;"
+    assert_includes c, <<~C
+      static bool ink_sample_first_after_block_2(const void* element, void* context) {
+        const ink_sample_first_after_block_2_context_t* captured = context;
+        uint32_t code = captured->code;
+        uint32_t first = ((const ink_code_range_t*)element)->first;
+        return first > code;
+      }
+    C
+    assert_includes c, <<~C
+      err = ink_code_range_array_dup(compiler, scratch, ranges, &sorted);
+        if (err != NK_SUCCESS) {
+          return ink_compiler_leave(scratch, scratch_mark, err);
+        }
+        err = ink_code_range_array_sort(compiler, scratch, sorted, ink_sample_first_after_block, NULL);
+    C
+    assert_includes c, <<~C
+      ink_sample_first_after_block_2_context_t context = {.code = code};
+        *out_result = ink_code_range_array_bsearch_index(sorted, ink_sample_first_after_block_2, &context);
+    C
+    # A key of two values, compared in order.
+    assert_includes c, <<~C
+      int64_t key_left = -(int64_t)sizes->items[k_left];
+        int64_t key_right = -(int64_t)sizes->items[k_right];
+        if (key_left != key_right) {
+          return key_left < key_right ? -1 : 1;
+        }
+        size_t key_left_2 = k_left;
+        size_t key_right_2 = k_right;
+        return (key_left_2 > key_right_2) - (key_left_2 < key_right_2);
+    C
+    assert_includes c, 'return ink_usize_array_sort(compiler, arena, keys, ink_sample_by_size_block, &context);'
+  end
+
+  def test_allocations_return_their_errors
+    header, c = translate(<<~RUBY)
+      #: (u32 code) -> Array[u32]
+      def single(code)
+        result = [] #: Array[u32]
+        result << code
+        result
+      end
+
+      #: (u32 code) -> usize
+      def size_of_single(code) = single(code).size
+    RUBY
+    assert_includes header, 'nk_error_t ink_sample_single(ink_compiler_t* compiler, nk_arena_t* arena, uint32_t code, ink_u32_array_t** out_result);'
+    assert_includes c, <<~C
+      ink_u32_array_t* result;
+        err = ink_u32_array_new(compiler, arena, &result);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        err = ink_u32_array_push(compiler, arena, result, code);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        *out_result = result;
+        return NK_SUCCESS;
+    C
+    assert_includes c, <<~C
+      ink_u32_array_t* single;
+        err = ink_sample_single(compiler, scratch, code, &single);
+        if (err != NK_SUCCESS) {
+          return ink_compiler_leave(scratch, scratch_mark, err);
+        }
+        *out_result = single->len;
+    C
+  end
+
+  def test_hashes_and_sets
+    header, c = translate(<<~RUBY)
+      #: (Array[code_range] ranges) -> Hash[u32, Array[u32]]
+      def lasts_by_first(ranges)
+        result = {} #: Hash[u32, Array[u32]]
+        seen = Set.new #: Set[u32]
+        ranges.each do |first, last|
+          next if seen.include?(last)
+
+          seen << last
+          lasts = result[first] ||= []
+          lasts << last
+        end
+        seen.merge(result.key?(0) ? [1, 2] : [])
+        result
+      end
+
+      #: (Hash[code_range, u32] counts, u32 code) -> void
+      def count_once(counts, code)
+        counts[[code, code]] ||= 1
+      end
+    RUBY
+    assert_includes header, <<~C
+      typedef struct {
+        ink_u32_to_u32_array_map_entry_t* entries;
+        size_t len;
+        size_t cap;
+        ink_compiler_slots_t slots;
+      } ink_u32_to_u32_array_map_t;
+    C
+    assert_includes header, "static inline uint64_t ink_u32_key_hash(const void* key) {\n  " \
+                            "return ink_compiler_hash_mix(0, (uint64_t)*(uint32_t const*)key);\n}"
+    assert_includes header, "static inline nk_error_t\nink_u32_set_add(ink_compiler_t* compiler, nk_arena_t* arena, ink_u32_set_t* set, uint32_t item) {"
+    assert_includes c, "if (ink_u32_set_include(seen, last)) {\n      continue;\n    }"
+    assert_includes c, <<~C
+      size_t index = ink_u32_to_u32_array_map_index(result, first);
+          if (index < result->len) {
+            lasts = result->entries[index].value;
+          } else {
+            err = ink_u32_array_new(compiler, arena, &lasts);
+            if (err != NK_SUCCESS) {
+              return ink_compiler_leave(scratch, scratch_mark, err);
+            }
+            err = ink_u32_to_u32_array_map_put(compiler, arena, result, first, lasts);
+    C
+    assert_includes c, "for (size_t i = 0; i < value->len; i++) {\n    err = ink_u32_set_add(compiler, scratch, seen, value->items[i]);"
+    # A key of a tuple, compared by its fields; `||=` as a statement.
+    assert_includes header, <<~C
+      static inline bool ink_code_range_equal(ink_code_range_t left, ink_code_range_t right) {
+        return left.first == right.first && left.last == right.last;
+      }
+    C
+    assert_includes c, <<~C
+      ink_code_range_t key = (ink_code_range_t){.first = code, .last = code};
+        size_t index = ink_code_range_to_u32_map_index(counts, key);
+        if (index == counts->len) {
+          err = ink_code_range_to_u32_map_put(compiler, arena, counts, key, 1);
+          if (err != NK_SUCCESS) {
+            return err;
+          }
+        }
+        return NK_SUCCESS;
+    C
+  end
+
+  # The loops on the entries and on the values of a Hash, in their order,
+  # `include?` of an array of arrays, which compares them by their contents,
+  # and the first fields of a tuple assigned to locals.
+  def test_loops_on_a_hash_and_include_of_arrays
+    header, c = translate(<<~RUBY)
+      #: (Hash[u32, Array[u32]] folds, Array[Array[u32]] seen) -> Array[u32]
+      def unseen_codes(folds, seen)
+        result = [] #: Array[u32]
+        folds.each do |code, codes|
+          result << code unless seen.include?(codes)
+        end
+        folds.each_value { result << it.size }
+        result
+      end
+
+      #: (Array[code_range] ranges) -> u32
+      def first_of(ranges)
+        first, = ranges[0]
+        first
+      end
+    RUBY
+    assert_includes c, <<~C
+      for (size_t i = 0; i < folds->len; i++) {
+          uint32_t code = folds->entries[i].key;
+          ink_u32_array_t* codes = folds->entries[i].value;
+          if (!ink_u32_array_array_include(seen, codes)) {
+    C
+    assert_includes c, <<~C
+      for (size_t i = 0; i < folds->len; i++) {
+          ink_u32_array_t* item = folds->entries[i].value;
+    C
+    assert_includes header, <<~C
+      static inline bool ink_u32_array_array_include(const ink_u32_array_array_t* array, ink_u32_array_t* item) {
+        for (size_t i = 0; i < array->len; i++) {
+          if (ink_u32_array_equal(array->items[i], item)) {
+    C
+    assert_includes c, "ink_code_range_t code_range = ranges->items[0];\n  uint32_t first = code_range.first;\n  return first;"
+  end
+
+  # A call of a method that may fail whose value is not used writes it to a
+  # temporary.
+  def test_the_value_of_a_call_not_used
+    _, c = translate(<<~RUBY)
+      #: (u32 code) -> Array[u32]
+      def single(code) = [code]
+
+      #: (u32 code) -> void
+      def check(code)
+        single(code)
+        single(code)
+      end
+    RUBY
+    assert_includes c, <<~C
+      ink_u32_array_t* single;
+        err = ink_sample_single(compiler, scratch, code, &single);
+        if (err != NK_SUCCESS) {
+          return ink_compiler_leave(scratch, scratch_mark, err);
+        }
+        ink_u32_array_t* single_2;
+        return ink_compiler_leave(scratch, scratch_mark, ink_sample_single(compiler, scratch, code, &single_2));
+    C
+  end
+
+  def test_constants_and_enums_of_the_c_api
+    header, c = translate(<<~RUBY)
+      #: (C::char_status_t status, u32 len) -> u32
+      def weight(status, len)
+        return C::MAX_FOLD_LEN if len > C::MAX_FOLD_LEN
+
+        case status
+        when C::CHAR_VALID then 1
+        when C::CHAR_INVALID, C::CHAR_INCOMPLETE then Internal::NFA_STATE_SIZE
+        end
+      end
+
+      #: (C::case_fold_locale_t locale) -> bool
+      def turkic?(locale)
+        case locale
+        when C::CASE_FOLD_LOCALE_TURKIC then true
+        else false
+        end
+      end
+
+      #: (Internal::prefilter_flag_t flags) -> u8
+      def low(flags) = flags
+    RUBY
+    # The macros of the C API are those of its headers, which the header does
+    # not check.
+    refute_includes header, '_check_t[NK_'
+    assert_includes c, "if (len > NK_MAX_FOLD_LEN) {\n    return NK_MAX_FOLD_LEN;\n  }\n"
+    # A case on all the enumerators of an enum.
+    assert_includes c, <<~C
+      switch (status) {
+          case NK_CHAR_VALID:
+            return 1;
+          case NK_CHAR_INVALID:
+          case NK_CHAR_INCOMPLETE:
+          default:
+            return INK_NFA_STATE_SIZE;
+        }
+    C
+    assert_includes c, "bool ink_sample_turkic(nk_case_fold_locale_t locale) {\n  switch (locale) {\n    " \
+                       "case NK_CASE_FOLD_LOCALE_TURKIC:\n      return true;\n    default:\n      return false;\n"
+    # The flags are from 0 to all of them (31), in u8.
+    assert_includes c, "uint8_t ink_sample_low(ink_prefilter_flag_t flags) {\n  return flags;\n}"
+  end
+
+  def test_structs_of_the_c_api_as_hashes
+    header, c = translate(<<~RUBY)
+      #: (C::case_fold_t case_fold) -> C::case_fold_t
+      def simple(case_fold) = case_fold.merge(kind: C::CASE_FOLD_SIMPLE)
+
+      #: () -> C::case_fold_t
+      def full = { locale: C::CASE_FOLD_LOCALE_NONE, kind: C::CASE_FOLD_FULL }
+
+      #: (C::Encoding enc) -> bool
+      def ascii?(enc)
+        info = C.scheme_info(C.encoding_t(enc)[:scheme])
+        (info[:flags] & C::SCHEME_FLAG_ASCII_COMPATIBLE) != 0 && C.scheme_info(C.encoding_t(enc)[:scheme])[:max_len] == 1
+      end
+
+      #: (C::Encoding enc) -> Array[u64]
+      def single_bytes(enc) = C.scheme_info(C.encoding_t(enc)[:scheme])[:single_byte_chars]
+    RUBY
+    refute_includes header, '} nk_case_fold_t;'
+    assert_includes c, "nk_case_fold_t ink_sample_simple(nk_case_fold_t case_fold) {\n  " \
+                       "return (nk_case_fold_t){.kind = NK_CASE_FOLD_SIMPLE, .locale = case_fold.locale};\n}"
+    # A Hash literal of all the fields, in any order.
+    assert_includes c, 'return (nk_case_fold_t){.kind = NK_CASE_FOLD_FULL, .locale = NK_CASE_FOLD_LOCALE_NONE};'
+    # The struct of an object, and one that a function returns a pointer to,
+    # are read through the pointers.
+    assert_includes c, "nk_scheme_info_t info = *nk_scheme_info(enc->scheme);\n"
+    assert_includes c, '(info.flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 && nk_scheme_info(enc->scheme)->max_len == 1'
+    # An array of a fixed length is copied into an Array.
+    assert_includes c, 'return ink_u64_array_from(compiler, arena, nk_scheme_info(enc->scheme)->single_byte_chars, 4, out_result);'
+    assert_includes header, "static inline nk_error_t ink_u64_array_from(\n  ink_compiler_t* compiler,\n  nk_arena_t* arena,\n  " \
+                            "const uint64_t* items,\n  size_t len,\n  ink_u64_array_t** out_array\n) {"
+  end
+
+  def test_calls_of_the_c_api_with_outputs
+    header, c = translate(<<~RUBY)
+      #: (C::Encoding enc, C::case_fold_t case_fold, u32 code) -> Array[u32]
+      def fold(enc, case_fold, code) = C.encoding_fold(enc, C::CHARSET_COMPAT, case_fold, code)
+
+      #: (C::Encoding enc, C::case_fold_t case_fold, Array[u32] codes) -> usize
+      def unfolded(enc, case_fold, codes)
+        total = 0 #: usize
+        C.encoding_unfold(enc, C::CHARSET_COMPAT, case_fold, codes).each { total += it[:folded_len] }
+        total
+      end
+
+      #: (C::Encoding enc, C::case_fold_t case_fold, usize cap) -> Array[u32]?
+      def classes(enc, case_fold, cap)
+        total, elements = C.encoding_fold_classes(enc, C::CHARSET_COMPAT, case_fold, cap)
+        total <= cap ? elements : nil
+      end
+
+      #: (C::Encoding enc, C::EncodingCache cache, C::case_fold_t case_fold) -> Array[u32]
+      def cached_classes(enc, cache, case_fold) = C.encoding_fold_classes_cached(enc, C::CHARSET_COMPAT, case_fold, cache)
+
+      #: (C::scheme_t scheme, u32 code) -> String
+      def encode(scheme, code)
+        result, bytes = C.scheme_encode(scheme, code, 4)
+        result[:status] == C::ENCODE_OK ? bytes : ''
+      end
+    RUBY
+    # An output of a fixed array: an array of the most elements, of which
+    # the function returns the number.
+    assert_includes c, <<~C
+      uint32_t codes[NK_MAX_FOLD_LEN];
+        size_t count = nk_encoding_fold(enc, NK_CHARSET_COMPAT, case_fold, code, codes);
+        INK_ASSERT(count <= NK_MAX_FOLD_LEN);
+        err = ink_u32_array_from(compiler, arena, codes, count, out_result);
+    C
+    # An Array as its items and their length.
+    assert_includes c, <<~C
+      nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
+        size_t count = nk_encoding_unfold(enc, NK_CHARSET_COMPAT, case_fold, codes->items, codes->len, items);
+    C
+    assert_includes header, "typedef struct {\n  nk_unfold_item_t* items;\n  size_t len;\n  size_t cap;\n} ink_unfold_item_array_t;"
+    # An output of a capacity: as many elements as the total, if not more.
+    assert_includes c, <<~C
+      ink_u32_array_t* elements = NULL;
+        err = ink_u32_array_new_capacity(compiler, arena, cap, &elements);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        size_t total = nk_encoding_fold_classes(enc, NK_CHARSET_COMPAT, case_fold, elements->items, cap);
+        elements->len = total < cap ? total : cap;
+    C
+    # A view: the elements of C and their number, read in place.
+    assert_includes c, <<~C
+      const uint32_t* classes = NULL;
+        size_t classes_len = 0;
+        err = nk_encoding_fold_classes_cached(enc, NK_CHARSET_COMPAT, case_fold, cache, &classes, &classes_len);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        err = ink_u32_array_view(compiler, arena, classes, classes_len, out_result);
+    C
+    assert_includes header, "  (*out_array)->items = (uint32_t*)items;\n  (*out_array)->len = len;\n  (*out_array)->cap = len;\n"
+    # The total of a String is the written of the returned struct.
+    assert_includes c, <<~C
+      size_t cap = 4;
+        ink_u8_array_t* bytes = NULL;
+        err = ink_u8_array_new_capacity(compiler, arena, cap, &bytes);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        nk_encode_t result = nk_scheme_encode(scheme, code, bytes->items, cap);
+        bytes->len = result.written < cap ? result.written : cap;
+    C
+  end
+
+  def test_errors_of_the_c_api_and_their_rescue
+    header, c = translate(<<~RUBY)
+      #: (C::Encoding enc, String name, usize offset) -> C::prop_name_t
+      def prop(enc, name, offset)
+        Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, false, name)
+      rescue C::Error => e
+        raise PatternError.new(e.code, offset, name.bytesize)
+      end
+
+      #: (C::Encoding enc, String name, Array[u32] found) -> void
+      def note(enc, name, found)
+        prop = Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, true, name)
+        found << 1 if prop[:kind] == C::PROP_NAME_STRING
+      rescue Naraku::C::Error
+        found << 0
+      end
+
+      #: (C::Encoding enc, C::EncodingCache cache, C::char_prop_t prop) -> Array[C::range]
+      def ranges(enc, cache, prop) = C.encoding_prop_ranges_cached(enc, C::CHARSET_COMPAT, prop, cache)
+
+      #: (C::Encoding enc, C::EncodingCache cache, C::string_prop_t prop) -> Array[Array[u32]]
+      def strings(enc, cache, prop) = C.encoding_string_prop_strings_cached(enc, C::CHARSET_COMPAT, prop, cache)
+
+      #: (C::Encoding enc, C::EncodingCache cache, C::char_prop_t prop) -> usize
+      def count(enc, cache, prop) = ranges(enc, cache, prop).size
+
+      #: () -> bool
+      def cache_made
+        cache = C.encoding_cache_new
+        return false unless cache
+
+        C.encoding_cache_free(cache)
+        true
+      end
+    RUBY
+    # The rescue takes the error that the function returned, as e.code.
+    assert_includes c, <<~C
+      nk_pbuf_t name_buf =
+          (nk_pbuf_t){.type = NK_PBUF_VIEW, .cap = 0, .bytes = name->items, .bytes_end = ink_u8_array_at(name, name->len)};
+        err = ink_lookup_prop_name(enc, NK_CHARSET_COMPAT, true, false, &name_buf, out_result);
+        if (err != NK_SUCCESS) {
+          nk_error_t e = err;
+          return ink_compiler_error(compiler, e, offset, name->len);
+        }
+        return NK_SUCCESS;
+    C
+    # Without e, in a method of void, after which the rest of the body runs.
+    assert_includes c, <<~C
+      nk_prop_name_t prop = (nk_prop_name_t){0};
+        err = ink_lookup_prop_name(enc, NK_CHARSET_COMPAT, true, true, &name_buf, &prop);
+        if (err != NK_SUCCESS) {
+          err = ink_u32_array_push(compiler, arena, found, 0);
+          if (err != NK_SUCCESS) {
+            return err;
+          }
+          return NK_SUCCESS;
+        }
+        if (prop.kind == NK_PROP_NAME_STRING) {
+    C
+    # Otherwise the error is returned, as that of an allocation, before the
+    # ranges of nk_ranges_t are read in place as an Array of nk_range_t (of
+    # the headers), which are Ranges of Ruby.
+    refute_includes header, '} nk_range_t;'
+    assert_includes header, "typedef struct {\n  nk_range_t* items;\n  size_t len;\n  size_t cap;\n} ink_range_array_t;"
+    assert_includes c, <<~C
+      nk_ranges_t ranges = {0};
+        err = nk_encoding_prop_ranges_cached(enc, NK_CHARSET_COMPAT, prop, cache, &ranges);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        err = ink_range_array_view(compiler, arena, ranges.ranges, ranges.len, out_result);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        return NK_SUCCESS;
+    C
+    assert_includes c, 'err = ink_u32_array_array_of_strings(compiler, arena, strings, out_result);'
+    assert_includes header, 'err = ink_u32_array_from(compiler, arena, &strings.data[i + 1], strings.data[i], &string);'
+    assert_includes c, "err = ink_sample_ranges(compiler, scratch, enc, cache, prop, &ranges);\n  if (err != NK_SUCCESS) {\n    " \
+                       "return ink_compiler_leave(scratch, scratch_mark, err);\n"
+    # A pointer that may be NULL is an object or nil.
+    assert_includes c, "nk_encoding_cache_t* cache = nk_encoding_cache_new();\n  if (cache == NULL) {\n    return false;\n"
+  end
+
+  def test_views_of_bytes_and_fixed_arrays_of_fields
+    _, c = translate(<<~RUBY)
+      #: (C::scheme_t scheme, String s, usize i, usize n) -> u8
+      def length(scheme, s, i, n) = C.scheme_next(scheme, s.byteslice(i, n))[:len]
+
+      #: (C::Encoding enc, String name) -> Array[u32]
+      def char_name(enc, name)
+        Internal.lookup_char_name(enc, C::CHARSET_COMPAT, true, name)[:string]
+      end
+    RUBY
+    assert_includes c, <<~C
+      INK_ASSERT(i <= s->len);
+        INK_ASSERT(n <= s->len - i);
+        return nk_scheme_next(scheme, ink_u8_array_at(s, i), n).len;
+    C
+    assert_includes c, 'return ink_u32_array_from(compiler, arena, lookup_char_name.string, 5, out_result);'
+  end
+
+  def test_raise_of_a_pattern_error
+    _, c = translate(<<~RUBY)
+      #: (usize offset) -> void
+      def fail_at(offset)
+        raise PatternError.new(C::ERR_COMPLEMENT_OF_STRINGS, offset, 1)
+      end
+    RUBY
+    assert_includes c, 'return ink_compiler_error(compiler, NK_ERR_COMPLEMENT_OF_STRINGS, offset, 1);'
+  end
+
+  # A range of the C API is made by `first..last`, a struct of the headers.
+  def test_ranges_of_the_c_api_made
+    header, c = translate(<<~RUBY)
+      #: (Array[C::range] ranges, u32 code) -> Array[C::range]
+      def added(ranges, code)
+        result = [code..code] #: Array[C::range]
+        ranges.each { result << (it.first..(it.last + 1)) }
+        result
+      end
+    RUBY
+    refute_includes header, '} nk_range_t;'
+    assert_includes c, 'err = ink_range_array_push(compiler, arena, result, (nk_range_t){.first = code, .last = code});'
+    assert_includes c, <<~C
+      nk_range_t item = ranges->items[i];
+          INK_ASSERT((int64_t)item.last + 1 <= UINT32_MAX);
+          err = ink_range_array_push(
+            compiler,
+            arena,
+            result,
+            (nk_range_t){.first = item.first, .last = (uint32_t)((int64_t)item.last + 1)}
+          );
+    C
+  end
+
+  def test_raise_of_an_error_of_the_c_api
+    _, c = translate(<<~RUBY)
+      #: (C::case_fold_t case_fold) -> u32
+      def checked(case_fold)
+        raise C::Error.from_code(C::ERR_INVALID_CASE_FOLD) unless C.case_fold_valid(case_fold)
+
+        1
+      end
+    RUBY
+    assert_includes c, "if (!nk_case_fold_valid(case_fold)) {\n    return NK_ERR_INVALID_CASE_FOLD;\n  }"
+  end
+
+  # The exception classes of the methods: `Failed`, and its subclass `Big`.
+  EXCEPTIONS = "class Failed < StandardError; end\nclass Big < Failed; end\n"
+
+  def test_exception_classes_raised_and_rescued
+    header, c = translate(<<~RUBY, declarations: EXCEPTIONS)
+      #: (u32 x) -> u32
+      def check(x)
+        raise Big, 'too big' if x > 10
+        raise Failed if x.zero?
+
+        x
+      end
+
+      #: (u32 x) -> u32
+      def checked(x)
+        y = check(x)
+        y + 1
+      rescue Big
+        10
+      rescue Failed
+        0
+      end
+
+      #: (u32 x) -> u32
+      def only_big(x) = check(x)
+
+      #: (u32 x, Array[u32] out) -> void
+      def note(x, out)
+        out << only_big(x)
+      rescue Failed
+        out << 0
+      end
+    RUBY
+    assert_includes header, <<~C
+      /**
+       * The error code of `raise Sample::Failed`.
+       */
+      #define INK_SAMPLE_FAILED ((nk_error_t)(INK_COMPILER_EXCEPTIONS + 0))
+
+      /**
+       * The error code of `raise Sample::Big`.
+       */
+      #define INK_SAMPLE_BIG ((nk_error_t)(INK_COMPILER_EXCEPTIONS + 1))
+
+      // The codes of the exception classes are those of the internal errors.
+      typedef char ink_compiler_exceptions_check_t[INK_COMPILER_EXCEPTIONS + 2 <= 200 ? 1 : -1];
+    C
+    assert_includes c, "  if (x > 10) {\n    return INK_SAMPLE_BIG;\n  }\n  if (x == 0) {\n    return INK_SAMPLE_FAILED;\n  }\n"
+    assert_includes c, <<~C
+      nk_error_t ink_sample_checked(ink_compiler_t* compiler, nk_arena_t* arena, uint32_t x, uint32_t* out_result) {
+        nk_error_t err;
+        err = ink_sample_checked_body(compiler, arena, x, out_result);
+        if (err == INK_SAMPLE_BIG) {
+          *out_result = 10;
+          return NK_SUCCESS;
+        }
+        if (err == INK_SAMPLE_FAILED) {
+          *out_result = 0;
+          return NK_SUCCESS;
+        }
+        return err;
+      }
+    C
+    assert_includes c, <<~C
+      nk_error_t ink_sample_note(ink_compiler_t* compiler, nk_arena_t* arena, uint32_t x, ink_u32_array_t* out) {
+        nk_error_t err;
+        err = ink_sample_note_body(compiler, arena, x, out);
+        if (err == INK_SAMPLE_FAILED || err == INK_SAMPLE_BIG) {
+          err = ink_u32_array_push(compiler, arena, out, 0);
+          if (err != NK_SUCCESS) {
+            return err;
+          }
+          return NK_SUCCESS;
+        }
+        return err;
+      }
+    C
+    assert_includes c, "static nk_error_t\nink_sample_checked_body(ink_compiler_t* compiler, nk_arena_t* arena, uint32_t x, uint32_t* out_result);"
+  end
+
+  def test_errors_of_exception_classes
+    raises = "#: (u32 x) -> u32\ndef check(x)\n  raise Big if x > 10\n\n  x\nend\n"
+    {
+      "#: (u32 x) -> u32\ndef f(x)\n  raise Failed.new if x.zero?\n\n  x\nend\n" =>
+        [3, 'an exception class is raised as raise Failed (or with a message), not by new'],
+      "#: (u32 x) -> u32\ndef f(x)\n  raise Failed, \"x \#{x}\" if x.zero?\n\n  x\nend\n" =>
+        [3, 'raise Failed takes a string literal as its message, or none'],
+      "#{raises}#: (u32 x) -> u32\ndef f(x)\n  check(x)\nrescue Big\n  0\nelse\n  1\nend\n" =>
+        [12, 'a rescue of the subset has no else'],
+      "#{raises}#: (u32 x) -> u32\ndef f(x)\n  check(x)\nrescue Big\n  0\nensure\n  x\nend\n" =>
+        [12, 'ensure is out of the subset'],
+      "#{raises}#: (u32 x) -> u32\ndef f(x)\n  check(x)\nrescue Big => e\n  0\nend\n" =>
+        [10, 'a rescue of exception classes names them, and takes no variable'],
+      "#{raises}#: (u32 x) -> u32\ndef f(x)\n  check(x)\nrescue ArgumentError\n  0\nend\n" =>
+        [10, 'of the exception classes of the translated files (not ArgumentError)'],
+      "#{raises}#: (u32 x) -> u32\ndef f(x)\n  check(x)\nrescue Big\n  0\nrescue Failed\n  1\nend\n" =>
+        [12, 'f rescues Failed, but its statements before rescue raise none of it'],
+      "#{raises}#: (u32 x) -> u32\ndef g(x)\n  check(x)\nrescue Failed\n  0\nend\n" \
+      "#: (u32 x) -> u32\ndef f(x)\n  g(x)\nrescue Big\n  0\nend\n" =>
+        [16, 'f rescues Big, but its statements before rescue raise none of it'],
+    }.each do |body, (line, message)|
+      error = assert_raises(Kikyo::Error, body) { translate(body, declarations: EXCEPTIONS) }
+      assert error.message.start_with?("#{PATH}:#{FIRST_LINE + EXCEPTIONS.lines.size + line}: "),
+             "#{body}: #{error.message}"
+      assert_includes error.message, message, body
+    end
+    {
+      "class Odd < ArgumentError; end\n" => 'of StandardError or of an exception class before it',
+      "class Late < Later; end\nclass Later < StandardError; end\n" =>
+        'of StandardError or of an exception class before it',
+      "class Full < StandardError\n  X = 1\nend\n" => 'the exception class Naraku::Compiler::Sample::Full has no body',
+    }.each do |declarations, message|
+      error = assert_raises(Kikyo::Error, declarations) { translate("#: () -> u32\ndef f = 0\n", declarations:) }
+      assert error.message.start_with?("#{PATH}:#{FIRST_LINE - 1}: "), "#{declarations}: #{error.message}"
+      assert_includes error.message, message, declarations
+    end
+  end
+
+  # A chain of `&&` too long for its line is broken after the operators, and
+  # aligned with its first operand, as clang-format does.
+  def test_a_chain_too_long_for_its_line
+    _, c = translate(<<~RUBY)
+      #: (u32 first_code_of_the_range, u32 last_code_of_the_range, u32 code_that_is_read) -> bool
+      def inside_and_odd(first_code_of_the_range, last_code_of_the_range, code_that_is_read)
+        first_code_of_the_range <= code_that_is_read && code_that_is_read <= last_code_of_the_range && code_that_is_read.odd?
+      end
+    RUBY
+    assert_includes c, <<~C
+      return first_code_of_the_range <= code_that_is_read && code_that_is_read <= last_code_of_the_range &&
+               code_that_is_read % 2 != 0;
+    C
+  end
+
+  # A comparison of comparisons has them in parentheses, as GCC wants them.
+  def test_a_comparison_of_comparisons
+    _, c = translate(<<~RUBY)
+      #: (u32 code, u32 limit) -> bool
+      def odd_below(code, limit) = code.odd? == (code < limit)
+    RUBY
+    assert_includes c, 'return (code % 2 != 0) == (code < limit);'
+  end
+
+  # The comment of a statement of Ruby that is several of C is written once.
+  def test_a_comment_of_a_tuple_assigned_to_locals
+    _, c = translate(<<~RUBY)
+      #: (code_range r) -> u32
+      def width(r)
+        # The ends of the range.
+        first, last = r
+        last - first
+      end
+    RUBY
+    assert_equal 1, c.scan('// The ends of the range.').size, c
+  end
+
+  # A temporary of C named after a method takes `_` after a keyword of C, and
+  # a choice of a value of a local is of the range of the type of the local.
+  def test_keywords_of_c_and_choices_of_locals
+    _, c = translate(<<~RUBY)
+      #: (Array[u32] a) -> usize
+      def goto(a) = (a << 1).size
+
+      #: (Array[u32] a) -> usize
+      def twice(a) = goto(a) * 2
+
+      #: (u32 x, bool b) -> u32
+      def pick(x, b) = b ? x : 0
+    RUBY
+    assert_includes c, "  size_t goto_;\n  err = ink_sample_goto(compiler, arena, a, &goto_);\n"
+    assert_includes c, '  return b ? x : 0;'
+  end
+
+  def test_instances_of_the_translated_classes
+    header, c = translate(<<~RUBY)
+      class Counter
+        attr_reader :count #: u32
+
+        # @rbs @step: u32
+
+        #: (u32 count) -> void
+        def initialize(count)
+          @count = count
+          @step = 1
+        end
+
+        #: (u32 x) -> bool
+        def above?(x) = @count > x + @step
+      end
+
+      #: (Counter counter, C::node_type_t type) -> bool
+      def check(counter, type) = type == C::NODE_TYPE_LITERAL && counter.above?(counter.count)
+    RUBY
+    assert_includes header, "typedef struct {\n  uint32_t count;\n  uint32_t step;\n} ink_sample_counter_t;"
+    assert_includes c, "bool ink_sample_check(ink_sample_counter_t* counter, nk_node_type_t type) {\n  " \
+                       'return type == NK_NODE_TYPE_LITERAL && ink_sample_counter_above(counter, counter->count);'
+  end
+
+  def test_sets_of_bits
+    header, c = translate(<<~RUBY, declarations: <<~TYPES)
+      LOW = (1 << 64) - 1 #: bits
+      HIGH = LOW << 64 #: bits
+
+      #: (bits set, u32 code) -> bool
+      def check(set, code)
+        bits = 0 #: bits
+        bits |= 1 << code
+        bits = (bits ^ HIGH) >> 3
+        !(set & bits).zero? && set.anybits?(LOW)
+      end
+    RUBY
+      # @rbs!
+      #   %a{bits: 130}
+      #   type bits = Integer
+    TYPES
+    assert_includes header, "typedef struct {\n  uint64_t words[3];\n} ink_sample_bits_t;"
+    assert_includes header, '#define INK_SAMPLE_HIGH ((ink_sample_bits_t){{0, UINT64_MAX, 0}})'
+    assert_includes header, "static inline ink_sample_bits_t ink_sample_bits_bit(size_t index) {\n  INK_ASSERT(index < 130);"
+    assert_includes c, <<~C
+      bool ink_sample_check(ink_sample_bits_t set, uint32_t code) {
+        ink_sample_bits_t bits = (ink_sample_bits_t){{0}};
+        bits = ink_sample_bits_or(bits, ink_sample_bits_bit(code));
+        bits = ink_sample_bits_shift_right(ink_sample_bits_xor(bits, INK_SAMPLE_HIGH), 3);
+        return !ink_sample_bits_zero_bits(ink_sample_bits_and(set, bits)) && ink_sample_bits_any_bits(set, INK_SAMPLE_LOW);
+      }
+    C
+  end
+
+  # The constants of integers computed by Kikyo, and a constant String: a
+  # function of its bytes in static arrays.
+  def test_computed_constants_and_strings
+    header, c = translate(<<~'RUBY')
+      FRACTION_BITS = 30 #: usize
+      ONE = 1 << FRACTION_BITS #: u64
+      MIN = 8 * ONE #: u64
+      COMMON = " e\"\\\x01" #: String
+
+      #: (u8 byte) -> u64
+      def rank(byte)
+        COMMON.bytesize.times { |i| return i if COMMON.getbyte(i) == byte }
+        MIN / ONE
+      end
+    RUBY
+    assert_includes header, '#define INK_SAMPLE_ONE UINT64_C(1073741824)'
+    assert_includes header, '#define INK_SAMPLE_MIN UINT64_C(8589934592)'
+    assert_includes header, '#define INK_SAMPLE_COMMON (ink_sample_common_string())'
+    assert_includes header, <<~'C'
+      static inline ink_u8_array_t* ink_sample_common_string(void) {
+        static uint8_t bytes[] = " e\042\134\001";
+        static ink_u8_array_t string = {.items = bytes, .len = 5, .cap = 5};
+        return &string;
+      }
+    C
+    assert_includes c, <<~C
+      for (size_t i = 0, count = INK_SAMPLE_COMMON->len; i < count; i++) {
+          if (INK_SAMPLE_COMMON->items[i] == byte) {
+            return i;
+          }
+        }
+        return INK_SAMPLE_MIN / INK_SAMPLE_ONE;
+    C
+  end
+
+  # The number of the bits of a set and its bit length, a divisor that may be
+  # 0, and the sort of arrays of arrays, which are compared with an array
+  # literal.
+  def test_counts_of_bits_divisors_and_sorts_of_arrays
+    header, c = translate(<<~RUBY, declarations: <<~TYPES)
+      #: (bits set, u64 a, u64 b) -> usize
+      def weigh(set, a, b) = set.to_s(2).count('1') + set.bit_length + (a / b)
+
+      #: (Array[Array[u8]] literals) -> bool
+      def sorted?(literals) = literals.sort == literals && literals[0] == [1, 2]
+    RUBY
+      # @rbs!
+      #   %a{bits: 130}
+      #   type bits = Integer
+    TYPES
+    assert_includes header, 'static inline size_t ink_sample_bits_count(ink_sample_bits_t bits) {'
+    assert_includes header, 'static inline size_t ink_sample_bits_bit_length(ink_sample_bits_t bits) {'
+    assert_includes header, 'static inline int ink_u8_array_compare(const ink_u8_array_t* left, const ink_u8_array_t* right) {'
+    assert_includes c, <<~C
+      INK_ASSERT(b != 0);
+        INK_ASSERT(ink_sample_bits_count(set) + ink_sample_bits_bit_length(set) <= SIZE_MAX - a / b);
+        return ink_sample_bits_count(set) + ink_sample_bits_bit_length(set) + a / b;
+    C
+    assert_includes c, <<~C
+      ink_u8_array_t* item_left = *(ink_u8_array_t* const*)left;
+        ink_u8_array_t* item_right = *(ink_u8_array_t* const*)right;
+        ink_u8_array_t* key_left = item_left;
+        ink_u8_array_t* key_right = item_right;
+        int order = ink_u8_array_compare(key_left, key_right);
+        return order;
+    C
+    assert_includes c, 'err = ink_u8_array_array_sort(compiler, scratch, sorted, ink_sample_sorted_block, NULL);'
+    assert_includes c, 'both = ink_u8_array_equal(literals->items[0], array);'
+  end
+
+  # `between?` of a variable: two comparisons.
+  def test_between
+    _, c = translate(<<~RUBY)
+      #: (u8 byte) -> bool
+      def letter?(byte) = byte.between?(0x61, 0x7A) || !byte.between?(0x30, 0x39)
+    RUBY
+    assert_includes c, 'return (0x61 <= byte && byte <= 0x7A) || !(0x30 <= byte && byte <= 0x39);'
+    error = assert_raises(Kikyo::Error) { translate("#: (u8 byte) -> bool\ndef f(byte) = (byte + 1).between?(1, 2)\n") }
+    assert_includes error.message, 'the receiver of between? is a variable'
+  end
+
+  def test_bitwise_operations_of_integers_parts_of_arrays_and_new_instances
+    _, c = translate(<<~RUBY)
+      class Counter
+        attr_reader :count #: u32
+
+        #: (u32 count) -> void
+        def initialize(count)
+          @count = count
+        end
+      end
+
+      #: (Array[u32] a, u32 x, u32 shift) -> u32
+      def mix(a, x, shift)
+        part = a[1, 2]
+        counter = Counter.new(part.size)
+        (x | 0x80) ^ ((counter.count & 0xFF) >> shift)
+      end
+    RUBY
+    assert_includes c, 'err = ink_u32_array_slice(compiler, scratch, a, 1, 2, &part);'
+    assert_includes c, <<~C
+      void* allocated = NULL;
+        err = ink_compiler_alloc(compiler, scratch, sizeof(ink_sample_counter_t), &allocated);
+        if (err != NK_SUCCESS) {
+          return ink_compiler_leave(scratch, scratch_mark, err);
+        }
+        ink_sample_counter_t* counter = (ink_sample_counter_t*)allocated;
+        *counter = (ink_sample_counter_t){0};
+        INK_ASSERT(part->len <= UINT32_MAX);
+        ink_sample_counter_init(counter, (uint32_t)part->len);
+        INK_ASSERT(shift < 32);
+        *out_result = (x | 0x80) ^ ((counter->count & 0xFF) >> shift);
+    C
+  end
+
+  def test_bits_tests_of_integers
+    _, c = translate(<<~RUBY)
+      FLAG = 0x04 #: u32
+
+      #: (u32 flags, u32 mask) -> bool
+      def flagged(flags, mask) = flags.anybits?(FLAG) && flags.nobits?(mask)
+    RUBY
+    assert_includes c, 'return (flags & INK_SAMPLE_FLAG) != 0 && (flags & mask) == 0;'
+  end
+
+  def test_a_new_instance_as_the_value_of_a_method
+    _, c = translate(<<~RUBY)
+      class Counter
+        attr_reader :count #: u32
+
+        #: (u32 count) -> void
+        def initialize(count)
+          @count = count
+        end
+
+        #: (u32 count) -> Counter
+        def self.of(count)
+          Counter.new(count)
+        end
+      end
+    RUBY
+    assert_includes c, <<~C
+      ink_sample_counter_t* counter = (ink_sample_counter_t*)allocated;
+        *counter = (ink_sample_counter_t){0};
+        ink_sample_counter_init(counter, count);
+        *out_result = counter;
+        return NK_SUCCESS;
+    C
+  end
+
+  def test_writers_of_the_attributes_of_an_instance
+    _, c = translate(<<~RUBY)
+      class Counter
+        attr_accessor :count #: u32
+        attr_reader :limit #: u32
+
+        #: (u32 count) -> void
+        def initialize(count)
+          @count = count
+          @limit = count
+        end
+      end
+
+      #: (Counter counter) -> void
+      def reset(counter)
+        counter.count = counter.limit
+      end
+    RUBY
+    assert_includes c, 'counter->count = counter->limit;'
+    error = assert_raises(Kikyo::Error) { translate(<<~RUBY) }
+      class Counter
+        attr_reader :count #: u32
+
+        #: (u32 count) -> void
+        def initialize(count)
+          @count = count
+        end
+      end
+
+      #: (Counter counter) -> void
+      def reset(counter)
+        counter.count = 0
+      end
+    RUBY
+    assert_match(/Counter#count= is not a writer of an attribute/, error.message)
+  end
+
+  def test_an_elsif_whose_condition_needs_statements
+    _, c = translate(<<~RUBY)
+      #: (Array[u32] codes, u32 code) -> void
+      def add(codes, code)
+        if codes.empty?
+          codes << code
+        elsif codes.dup.include?(code)
+          codes << 0
+        end
+      end
+    RUBY
+    # The condition is in an else, which ends after the if in it.
+    assert_includes c, "  } else {\n    ink_u32_array_t* copy;\n"
+    assert_includes c, "      }\n    }\n  }\n  return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);\n"
+  end
+
+  def test_a_field_of_a_struct_of_the_c_api_and_negative_integers
+    _, c = translate(<<~RUBY)
+      #: (C::case_fold_t case_fold, i32 depth) -> u32
+      def locale_of(case_fold, depth)
+        locale = case_fold[:locale]
+        depth.negative? ? 0 : locale
+      end
+    RUBY
+    assert_includes c, "nk_case_fold_locale_t locale = case_fold.locale;\n"
+    assert_includes c, "return depth < 0 ? 0 : locale;\n"
+  end
+
+  WRAPPINGS = <<~RUBY
+    Wrapped = Data.define(
+      :inner #: shape
+    )
+
+    # @rbs!
+    #   type wrapping = Wrapped | Empty
+  RUBY
+
+  def test_a_value_of_a_class_of_a_union
+    _, c = translate(<<~RUBY, declarations: "#{SHAPES}\n#{WRAPPINGS}")
+      #: (u32 code, bool pair) -> shape
+      def shape_of(code, pair)
+        return Pair.new(code, code) if pair
+        return Empty.new if code.zero?
+
+        Leaf.new(code)
+      end
+
+      #: (Array[shape] shapes) -> void
+      def add_mark(shapes)
+        shapes << Mark.new(1)
+      end
+
+      #: (u32 code) -> wrapping
+      def wrap(code) = Wrapped.new(Leaf.new(code))
+    RUBY
+    assert_includes c, 'return (ink_sample_shape_t){.tag = INK_SAMPLE_SHAPE_PAIR, .as.pair.left = code, .as.pair.right = code};'
+    assert_includes c, 'return (ink_sample_shape_t){.tag = INK_SAMPLE_SHAPE_EMPTY};'
+    assert_includes c, 'return (ink_sample_shape_t){.tag = INK_SAMPLE_SHAPE_LEAF, .as.leaf.code = code};'
+    # A class of a union, where a value of the union goes.
+    assert_includes c, "(ink_sample_shape_t){.tag = INK_SAMPLE_SHAPE_MARK, .as.mark.code = 1}\n"
+    # A value of a union in one: its fields designated one by one as well.
+    assert_includes c, <<~C
+      return (ink_sample_wrapping_t){
+          .tag = INK_SAMPLE_WRAPPING_WRAPPED,
+          .as.wrapped.inner.tag = INK_SAMPLE_SHAPE_LEAF,
+          .as.wrapped.inner.as.leaf.code = code
+        };
+    C
+  end
+
+  def test_enums_and_structs
+    header, c = translate(<<~RUBY, declarations: <<~TYPES)
+      Item = Struct.new(
+        :kind, #: kind
+        :size #: usize
+      )
+
+      #: (Item item) -> usize
+      def weight(item)
+        case item.kind
+        when :small then 1
+        when :large then item.size
+        end
+      end
+    RUBY
+      # @rbs!
+      #   type kind = :small | :large
+    TYPES
+    assert_includes header, "typedef enum {\n  INK_SAMPLE_KIND_SMALL,\n  INK_SAMPLE_KIND_LARGE,\n} ink_sample_kind_t;"
+    assert_includes header, "typedef struct {\n  ink_sample_kind_t kind;\n  size_t size;\n} ink_sample_item_t;"
+    assert_includes c, <<~C
+      switch (item.kind) {
+          case INK_SAMPLE_KIND_SMALL:
+            return 1;
+          case INK_SAMPLE_KIND_LARGE:
+          default:
+            return item.size;
+        }
+    C
+  end
+
+  # The classes of Data of a union, and a union of them.
+  SHAPES = <<~RUBY
+    Leaf = Data.define(
+      :code #: u32
+    ) do
+      def kind = :leaf
+    end
+
+    Mark = Data.define(
+      :code #: u32
+    )
+
+    Pair = Data.define(
+      :left, #: u32
+      :right #: u32
+    )
+
+    Empty = Data.define
+
+    # @rbs!
+    #   # A shape.
+    #   type shape = Leaf | Mark | Pair | Empty
+  RUBY
+
+  def test_unions_of_the_classes_of_data
+    header, c = translate(<<~RUBY, declarations: SHAPES)
+      #: (shape s) -> u32
+      def first(s)
+        case s
+        when Leaf, Mark then s.code
+        when Pair then s.left
+        when Empty then 0
+        end
+      end
+
+      #: (Array[shape?] shapes) -> u64
+      def lefts(shapes)
+        sum = 0 #: u64
+        shapes.each do |s|
+          next unless s.is_a?(Pair)
+
+          sum += s.left
+        end
+        sum
+      end
+    RUBY
+    assert_includes header, "typedef struct {\n  uint32_t left;\n  uint32_t right;\n} ink_sample_pair_t;"
+    refute_includes header, 'ink_sample_empty_t'
+    assert_includes header, "typedef enum {\n  INK_SAMPLE_SHAPE_NONE,\n  INK_SAMPLE_SHAPE_LEAF,\n  " \
+                            "INK_SAMPLE_SHAPE_MARK,\n  INK_SAMPLE_SHAPE_PAIR,\n  INK_SAMPLE_SHAPE_EMPTY,\n} " \
+                            'ink_sample_shape_tag_t;'
+    assert_includes header, "/**\n * A shape.\n */\ntypedef struct {\n  ink_sample_shape_tag_t tag;\n  union {\n    " \
+                            "ink_sample_leaf_t leaf;\n    ink_sample_mark_t mark;\n    ink_sample_pair_t pair;\n  " \
+                            "} as;\n} ink_sample_shape_t;"
+    # An arm of two classes that reads a field is an arm for each.
+    assert_includes c, <<~C
+      switch (s.tag) {
+          case INK_SAMPLE_SHAPE_LEAF:
+            return s.as.leaf.code;
+          case INK_SAMPLE_SHAPE_MARK:
+            return s.as.mark.code;
+          case INK_SAMPLE_SHAPE_PAIR:
+            return s.as.pair.left;
+          case INK_SAMPLE_SHAPE_EMPTY:
+          default:
+            return 0;
+        }
+    C
+    assert_includes c, "if (s.tag != INK_SAMPLE_SHAPE_PAIR) {\n      continue;\n    }\n"
+    assert_includes c, 'sum += s.as.pair.left;'
+  end
+
+  def test_values_or_nil
+    header, c = translate(<<~RUBY, declarations: "#{SHAPES}\n# @rbs!\n#   %a{fields: low high}\n#   type span = [u32, u32]\n")
+      #: (u32? limit, Array[u32] codes) -> span?
+      def span_below(limit, codes)
+        return nil if limit.nil? || codes.empty?
+
+        [codes.first, limit]
+      end
+
+      #: (u32 code) -> u32?
+      def some(code) = code
+
+      #: (usize? index) -> usize
+      def or_zero(index) = index ? index : 0
+
+      #: (usize index) -> usize?
+      def some_index(index) = index
+
+      #: (u32? upper, shape s) -> bool
+      def open?(upper, s) = (upper.nil? || upper.positive?) && s.is_a?(Leaf) && s.code.odd?
+    RUBY
+    assert_includes header, "typedef struct {\n  bool present;\n  ink_sample_span_t value;\n} ink_sample_span_optional_t;"
+    # A u32? is held in 64 bits, whose largest value is nil, and every u32 is
+    # a value of it; nil of a usize? is SIZE_MAX, which a usize is asserted
+    # not to be.
+    assert_includes c, "ink_sample_span_optional_t ink_sample_span_below(uint64_t limit, ink_u32_array_t* codes) {\n  " \
+                       "if (limit == UINT64_MAX || codes->len == 0) {\n    " \
+                       "return (ink_sample_span_optional_t){.present = false};\n  }\n"
+    # clang-format puts the type of the compound literal on a line of its own.
+    assert_includes c, "  return (\n    ink_sample_span_optional_t\n  ){.present = true, " \
+                       ".value = (ink_sample_span_t){.low = codes->items[0], .high = (uint32_t)limit}};\n"
+    assert_includes c, "uint64_t ink_sample_some(uint32_t code) {\n  return code;\n}"
+    assert_includes c, 'return index != SIZE_MAX ? index : 0;'
+    assert_includes c, "size_t ink_sample_some_index(size_t index) {\n  INK_ASSERT(index != SIZE_MAX);\n  return index;\n}"
+    assert_includes c, 'return (upper == UINT64_MAX || (uint32_t)upper > 0) && s.tag == INK_SAMPLE_SHAPE_LEAF && ' \
+                       's.as.leaf.code % 2 != 0;'
+  end
+
+  def test_arrays_of_values_or_nil_strings_of_no_bytes_and_tuples_into_instance_variables
+    header, c = translate(<<~RUBY, declarations: "# @rbs!\n#   %a{fields: low high}\n#   type span = [usize, usize?]\n")
+      class Bounds
+        attr_reader :low #: usize
+        attr_reader :high #: usize?
+
+        #: (span s) -> void
+        def initialize(s)
+          @low, @high = s
+        end
+      end
+
+      #: (C::Encoding enc, u32 code) -> String
+      def bytes_of(enc, code)
+        result, bytes = C.scheme_encode(C.encoding_t(enc)[:scheme], code, 4)
+        status = result[:status]
+        status == C::ENCODE_OK && !bytes.empty? ? bytes : ''
+      end
+
+      #: (Array[usize?] dists) -> usize
+      def reached(dists)
+        count = 0 #: usize
+        dists.each { count += 1 if it }
+        count
+      end
+    RUBY
+    assert_includes header, "typedef struct {\n  size_t* items;\n  size_t len;\n  size_t cap;\n} ink_usize_optional_array_t;"
+    assert_includes c, "  ink_sample_span_t span = s;\n  self->low = span.low;\n  self->high = span.high;\n"
+    assert_includes c, "  if (status == NK_ENCODE_OK && bytes->len != 0) {\n    *out_result = bytes;\n  } else {\n    " \
+                       "err = ink_u8_array_new(compiler, arena, out_result);\n"
+    assert_includes c, 'size_t ink_sample_reached(ink_usize_optional_array_t* dists) {'
+  end
+
+  def test_arrays_and_strings_or_nil
+    _, c = translate(<<~RUBY)
+      #: (Array[code_range] ranges, bool small) -> Array[code_range]?
+      def ascii_ranges(ranges, small)
+        return nil if ranges.empty? || ranges.any? { |first, last| first.zero? || last > 0x7F }
+
+        small ? ranges : nil
+      end
+
+      #: (Array[code_range]? ranges) -> String?
+      def table(ranges)
+        return nil if ranges.nil?
+
+        table = Array.new(4, 0) #: Array[u8]
+        ranges.each { |first, _| table[first % 4] = 1 }
+        table.pack('C*')
+      end
+
+      #: (u32 code) -> Array[u32]?
+      def odd(code)
+        case code % 3
+        when 0 then [code]
+        when 1 then nil
+        end
+      end
+    RUBY
+    # nil of an Array is NULL, and a block of any? takes the fields of a
+    # tuple, as one of each.
+    assert_includes c, "      uint32_t first = ranges->items[i].first;\n      uint32_t last = ranges->items[i].last;\n      " \
+                       "if (first == 0 || last > 0x7F) {\n"
+    assert_includes c, "  if (either) {\n    return NULL;\n  }\n  return small ? ranges : NULL;\n"
+    # A String of the bytes of an array of u8 is a copy of it.
+    assert_includes c, "  if (ranges == NULL) {\n    *out_result = NULL;\n"
+    assert_includes c, 'err = ink_u8_array_dup(compiler, arena, table, &copy);'
+    # A case of T? without else is nil where no arm is taken.
+    assert_includes c, "    default:\n      *out_result = NULL;\n      return NK_SUCCESS;\n"
+  end
+
+  def test_instances_or_nil
+    header, c = translate(<<~RUBY)
+      class Counter
+        attr_reader :count #: u32
+
+        #: (u32 count) -> void
+        def initialize(count)
+          @count = count
+        end
+      end
+
+      class Tally
+        # @rbs @counter: Counter?
+
+        #: (bool counted) -> void
+        def initialize(counted)
+          @counter = nil
+          @counter = Counter.new(1) if counted
+        end
+
+        #: () -> u32
+        def count
+          counter = @counter
+          return 0 if counter.nil?
+
+          counter.count
+        end
+      end
+    RUBY
+    # nil of an instance is NULL, as of an Array.
+    assert_includes header, "  ink_sample_counter_t* counter;\n} ink_sample_tally_t;"
+    assert_includes c, "  self->counter = NULL;\n  if (counted) {\n"
+    assert_includes c, "  ink_sample_counter_t* counter = self->counter;\n  if (counter == NULL) {\n    return 0;\n  }\n  " \
+                       "return counter->count;\n"
+  end
+
+  def test_bit_lengths_keys_of_hashes_and_constants_of_a_case
+    header, c = translate(<<~RUBY, declarations: "LOW = 1 #: u32\nHIGH = 2 #: u32\n")
+      #: (Hash[u32, u32] counts, u32 min, u32 max) -> u64
+      def bits(counts, min, max)
+        total = (max - min).bit_length #: u64
+        counts.each_key do |kind|
+          case kind
+          when LOW, HIGH then total += kind.bit_length
+          end
+        end
+        total
+      end
+    RUBY
+    # The bits of a difference, asserted not to be negative, are those of a
+    # u64; those of a u32 are a u32.
+    assert_includes c, "  INK_ASSERT((int64_t)max - min >= 0);\n  " \
+                       "uint64_t total = ink_bit_length_u64((uint64_t)((int64_t)max - min));\n"
+    assert_includes header, "static inline uint32_t ink_bit_length_u32(uint32_t x) {\n"
+    # each_key reads the keys of the entries.
+    assert_includes c, "  for (size_t i = 0; i < counts->len; i++) {\n    uint32_t kind = counts->entries[i].key;\n"
+    # The constants of an integer are the values of the arms of a case.
+    assert_includes c, "      case INK_SAMPLE_LOW:\n      case INK_SAMPLE_HIGH:\n"
+  end
+
+  def test_a_condition_too_long_for_its_line
+    _, c = translate(<<~RUBY)
+      #: (Array[code_range] ranges_of_the_first_set, Array[code_range] ranges_of_the_second_set) -> u32
+      def compare(ranges_of_the_first_set, ranges_of_the_second_set)
+        return 0 if ranges_of_the_first_set.empty? || ranges_of_the_second_set.empty? || ranges_of_the_first_set.size > 10 ||
+                    ranges_of_the_second_set.size > 10
+        return 1 unless ranges_of_the_first_set.size == ranges_of_the_second_set.size
+
+        2
+      end
+    RUBY
+    # clang-format puts a condition that does not fit between `if (` and
+    # `) {`, broken after the operators.
+    assert_includes c, "  if (\n    ranges_of_the_first_set->len == 0 || ranges_of_the_second_set->len == 0 || " \
+                       "ranges_of_the_first_set->len > 10 ||\n    ranges_of_the_second_set->len > 10\n  ) {\n"
+  end
+
+  def test_a_compound_literal_too_long_for_its_line_as_an_argument
+    _, c = translate(<<~RUBY, declarations: "# @rbs!\n#   %a{fields: low high}\n#   type span = [usize, usize?]\n")
+      #: (Array[span] spans, usize lowest_code_of_the_span_that_is_read_first, usize? highest_code_of_the_span_that_is_read_last) -> void
+      def add(spans, lowest_code_of_the_span_that_is_read_first, highest_code_of_the_span_that_is_read_last)
+        spans << [lowest_code_of_the_span_that_is_read_first, highest_code_of_the_span_that_is_read_last]
+      end
+    RUBY
+    # clang-format puts the type of the compound literal on a line of its own.
+    assert_includes c, "    spans,\n    (\n      ink_sample_span_t\n    ){.low = lowest_code_of_the_span_that_is_read_first, " \
+                       ".high = highest_code_of_the_span_that_is_read_last}\n  );\n"
+  end
+
+  def test_errors_of_unions
+    {
+      "#: (shape s) -> u32\ndef f(s) = s.code\n" => [2, 'code of a value of Naraku::Compiler::Sample::shape: its class is told first'],
+      "#: (shape s, Array[shape] all) -> u32\ndef f(s, all)\n  return 0 unless s.is_a?(Leaf)\n\n  " \
+      "all.each { s = it }\n  s.code\nend\n" => [5, 's is assigned in a loop where it is narrowed from out of the loop'],
+      "#: (Leaf l) -> void\ndef f(l)\n  l.code = 1\nend\n" => [3, 'Naraku::Compiler::Sample::Leaf is a Data'],
+      "#: (shape s) -> bool\ndef f(s) = s.is_a?(Array)\n" => [2, 'Array is not a class of Naraku::Compiler::Sample::shape'],
+      "#: (shape s) -> u32\ndef f(s)\n  case s\n  when Leaf, Leaf then 0\n  else 1\n  end\nend\n" =>
+        [4, 'Naraku::Compiler::Sample::Leaf is in two arms'],
+    }.each do |body, (line, message)|
+      error = assert_raises(Kikyo::Error, body) { translate(body, declarations: SHAPES) }
+      # The declarations (and a blank line) are before the method.
+      assert error.message.start_with?("#{PATH}:#{FIRST_LINE + SHAPES.lines.size + line}: "), "#{body}: #{error.message}"
+      assert_includes error.message, message, body
+    end
+  end
+
+  # The classes and the types of the results of the stages, whose copies
+  # share the objects that they share (the keys of the Hash are the elements
+  # of the array).
+  STAGES = <<~RUBY
+    Leaf = Data.define(
+      :strs #: Array[String]
+    )
+
+    Mark = Data.define(
+      :code #: u32
+    )
+
+    # @rbs!
+    #   %a{fields: strs count}
+    #   type counted = [Array[String], u32]
+    #
+    #   type shape = Leaf | Mark
+
+    Made = Data.define(
+      :counted, #: counted?
+      :shape, #: shape
+      :count #: u32
+    )
+
+    class Table
+      attr_reader :strs #: Array[String]
+      attr_reader :index #: Hash[String, u32]
+
+      # @rbs @seen: Set[u32]
+
+      #: () -> void
+      def initialize
+        @strs = []
+        @index = {}
+        @seen = Set.new
+      end
+    end
+  RUBY
+
+  def test_stages_in_arenas_of_their_own
+    header, c = translate(<<~RUBY, declarations: STAGES)
+      #: (Array[u32] codes, u32 n) -> u32
+      def compile(codes, n)
+        table = build(codes)
+        made = made_of(table)
+        made.count + n
+      end
+
+      #: %a{stage} (Array[u32] codes) -> Table
+      def build(codes) = Table.new
+
+      #: %a{stage} (Table table) -> Made
+      def made_of(table) = Made.new([table.strs, 1], Leaf.new(table.strs), 0)
+    RUBY
+    assert_includes c, <<~C
+      nk_error_t ink_sample_compile(
+        ink_compiler_t* compiler,
+        nk_arena_t* arena,
+        ink_u32_array_t* codes,
+        uint32_t n,
+        uint32_t* out_result
+      ) {
+        nk_error_t err;
+        ink_sample_table_t* table;
+        ink_compiler_begin_stage(compiler);
+        err = ink_sample_build(compiler, arena, codes, &table);
+        if (err != NK_SUCCESS) {
+          ink_compiler_fail_stage(compiler);
+          return err;
+        }
+        ink_compiler_copy_stage(compiler);
+        err = ink_sample_table_copy(compiler, arena, table, &table);
+        ink_compiler_end_stage(compiler);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        ink_sample_made_t made;
+        ink_compiler_begin_stage(compiler);
+        made = ink_sample_made_of(table);
+        ink_compiler_copy_stage(compiler);
+        err = ink_sample_made_copy(compiler, arena, made, &made);
+        ink_compiler_end_stage(compiler);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+    C
+    # An object is copied once, with its items as many as they are.
+    assert_includes header, <<~C
+      static inline nk_error_t ink_u8_array_array_copy(
+        ink_compiler_t* compiler,
+        nk_arena_t* arena,
+        const ink_u8_array_array_t* value,
+        ink_u8_array_array_t** out_value
+      ) {
+        void* copy;
+        bool fresh;
+        nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_u8_array_array_t), &copy, &fresh);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        *out_value = (ink_u8_array_array_t*)copy;
+        if (!fresh) {
+          return NK_SUCCESS;
+        }
+        ink_u8_array_array_t* array = *out_value;
+        *array = (ink_u8_array_array_t){NULL, 0, 0};
+        if (value->len == 0) {
+          return NK_SUCCESS;
+        }
+        void* items;
+        err = ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_u8_array_t*), &items);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        array->items = (ink_u8_array_t**)items;
+        array->len = value->len;
+        array->cap = value->len;
+        for (size_t i = 0; i < value->len; i++) {
+          err = ink_u8_array_copy(compiler, arena, value->items[i], &array->items[i]);
+    C
+    # The keys of a Hash, and its hash table as it is.
+    assert_includes header, <<~C
+        for (size_t i = 0; i < map->len; i++) {
+          err = ink_u8_array_copy(compiler, arena, value->entries[i].key, &map->entries[i].key);
+          if (err != NK_SUCCESS) {
+            return err;
+          }
+        }
+        if (value->slots.len > 0) {
+          void* slots;
+          err = ink_compiler_dup(compiler, arena, value->slots.items, value->slots.len * sizeof(size_t), &slots);
+          if (err != NK_SUCCESS) {
+            return err;
+          }
+          map->slots = (ink_compiler_slots_t){(size_t*)slots, value->slots.len};
+        }
+        return NK_SUCCESS;
+      }
+    C
+    assert_includes header, <<~C
+        ink_sample_table_t* instance = *out_value;
+        err = ink_u8_array_array_copy(compiler, arena, value->strs, &instance->strs);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        err = ink_u8_array_to_u32_map_copy(compiler, arena, value->index, &instance->index);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        return ink_u32_set_copy(compiler, arena, value->seen, &instance->seen);
+      }
+    C
+    # A tuple or nil, a union, and a Struct of them.
+    assert_includes header, <<~C
+        *out_value = value;
+        if (!value.present) {
+          return NK_SUCCESS;
+        }
+        return ink_sample_counted_copy(compiler, arena, value.value, &out_value->value);
+      }
+    C
+    assert_includes header, <<~C
+      static inline nk_error_t ink_sample_shape_copy(
+        ink_compiler_t* compiler,
+        nk_arena_t* arena,
+        ink_sample_shape_t value,
+        ink_sample_shape_t* out_value
+      ) {
+        *out_value = value;
+        switch (value.tag) {
+          case INK_SAMPLE_SHAPE_LEAF:
+            return ink_sample_leaf_copy(compiler, arena, value.as.leaf, &out_value->as.leaf);
+          default:
+            return NK_SUCCESS;
+        }
+      }
+    C
+    assert_includes header, <<~C
+      static inline nk_error_t ink_sample_made_copy(
+        ink_compiler_t* compiler,
+        nk_arena_t* arena,
+        ink_sample_made_t value,
+        ink_sample_made_t* out_value
+      ) {
+        nk_error_t err;
+        *out_value = value;
+        err = ink_sample_counted_optional_copy(compiler, arena, value.counted, &out_value->counted);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        return ink_sample_shape_copy(compiler, arena, value.shape, &out_value->shape);
+      }
+    C
+    # The types without objects of the arena have no copies.
+    refute_includes header, 'ink_sample_mark_copy'
+  end
+
+  def test_errors_of_stages
+    stage = "\n#: %a{stage} (Array[u32] codes) -> Array[Array[u32]]\ndef double(codes) = [codes, codes]\n"
+    {
+      "#: (Array[u32] codes) -> usize\ndef f(codes)\n  doubled = double(codes)\n  codes.size + doubled.size\nend\n" =>
+        [4, 'codes is read after the stage double, which frees the arena of the variables of its caller'],
+      "#: (Array[u32] codes) -> usize\ndef f(codes) = double(codes).size\n" =>
+        [2, 'double is a stage: it is called as a statement of the body of its caller'],
+      "#: (Array[u32] codes) -> usize\ndef f(codes)\n  double(codes)\n  0\nend\n" =>
+        [3, 'the value of the stage double is assigned to a local'],
+      "#: (Array[u32] codes) -> usize\ndef g(codes) = f(codes)\n#: (Array[u32] codes) -> usize\ndef f(codes)\n  " \
+      "doubled = double(codes)\n  doubled.size\nend\n" =>
+        [2, 'Naraku::Compiler::Sample.f calls a stage, which frees the arena of its caller'],
+      "class Counter\n  #: (Array[u32] codes) -> usize\n  def f(codes)\n    doubled = Sample.double(codes)\n    " \
+      "doubled.size\n  end\nend\n" =>
+        [4, 'f calls a stage: it is a method of a module or a singleton method'],
+      "#: %a{fast} (Array[u32] codes) -> Array[Array[u32]]\ndef g(codes) = [codes, codes]\n" =>
+        [2, 'an annotation out of the subset of a method: %a{fast}'],
+      "class Node\n  attr_reader :next_node #: Node?\n\n  #: () -> void\n  def initialize\n    @next_node = nil\n  " \
+      "end\nend\n\n#: %a{stage} () -> Node\ndef make = Node.new\n" =>
+        [11, 'the result of the stage make has Naraku::Compiler::Sample::Node, which has itself in it'],
+    }.each do |body, (line, message)|
+      error = assert_raises(Kikyo::Error, body) { translate(body + stage) }
+      assert error.message.start_with?("#{PATH}:#{FIRST_LINE + line - 1}: "), "#{body}: #{error.message}"
+      assert_includes error.message, message, body
+    end
+  end
+
+  def test_two_types_of_a_name_in_c
+    declarations = "Range = Data.define(\n  :first #: u32\n)\n\n# @rbs!\n#   %a{fields: first last}\n#   type range = [u32, u32]\n"
+    error = assert_raises(Kikyo::Error) { translate("#: (Range a, range b) -> u32\ndef f(a, b) = a.first + b[0]\n", declarations:) }
+    assert_includes error.message, 'are ink_sample_range_t in C'
+  end
+
+  def test_a_break_of_a_loop_in_a_case_is_an_if_chain
+    _, c = translate(<<~RUBY, declarations: "# @rbs!\n#   type kind = :small | :large\n")
+      #: (Array[kind] kinds) -> usize
+      def small_ones(kinds)
+        count = 0 #: usize
+        kinds.each do |kind|
+          case kind
+          when :small then count += 1
+          when :large then break
+          end
+        end
+        count
+      end
+    RUBY
+    assert_includes c, "if (kind == INK_SAMPLE_KIND_SMALL) {\n      INK_ASSERT(count <= SIZE_MAX - 1);\n      count += 1;\n    " \
+                       '} else if (kind == INK_SAMPLE_KIND_LARGE) {'
+  end
+
+  def test_errors_at_the_lines_of_the_ruby
+    {
+      "#: (Array[u32] a) -> void\ndef f(a)\n  a.map { it + 1 }\nend\n" => [3, 'a call with a block out of the subset: map'],
+      "def f(a) = a\n" => [1, 'the method f needs its type'],
+      "#: (Array[u32] a) -> void\ndef f(a)\n  x = 0\nend\n" => [3, 'the type of x is not known'],
+      "#: (string s) -> void\ndef f(s) = nil\n" => [2, 'unknown type: string'],
+      "#: (Array[u32] a) -> Array[u32]\ndef f(a) = [1, *a]\n" => [2, 'a splat is out of the subset'],
+      "#: () -> Hash[u32, u32]\ndef f = { 1 => 2 }\n" => [2, 'a hash literal of the subset is empty'],
+      "#: (Hash[u32, bool] h) -> bool\ndef f(h) = h[1] ||= true\n" => [2, '||= of a Hash of bool'],
+      "#: (Hash[Set[u32], u32] h) -> void\ndef f(h)\nend\n" => [2, 'the keys of Hash[Set[u32], u32] are not compared'],
+      "#: () -> u32\ndef f = nil\n" => [2, 'nil is of T? (not u32)'],
+      "#: () -> bool?\ndef f = nil\n" => [2, 'a type out of the subset: bool? (nil of bool)'],
+      "#: () -> u64?\ndef f = nil\n" => [2, 'a type out of the subset: u64? (nil of u64)'],
+      "#: (i64 x, usize y) -> bool\ndef f(x, y) = x < y\n" => [2, 'i64 that may be negative is compared with usize'],
+      "#: (i64 x) -> i64\ndef f(x) = x / 2\n" => [2, '/ of the subset is of a value that is not negative'],
+      "#: (u32 x) -> u8\ndef f(x) = 300\n" => [2, '300 is out of u8'],
+      "#: (Array[u32] a) -> void\ndef f(a)\n  a.sort!\nend\n" => [3, 'a method of an array out of the subset: sort!'],
+      "#: () -> void\ndef f\n  x = {} #: u32\nend\n" => [3, 'a hash literal needs its type from where it goes (u32)'],
+      "#: (u32 x) -> u32\ndef f(x) = x.zero? ? 0 : g(x - 1)\n#: (u32 x) -> u32\ndef g(x) = f(x)\n" =>
+        [4, 'a recursion: Naraku::Compiler::Sample.g calls Naraku::Compiler::Sample.f'],
+      "#: (Array[u32] a) -> usize\ndef f(a)\n  a.bsearch_index { it > 1 }\nend\n" => [3, 'bsearch_index gives nil'],
+      "#: (Array[u32] a) -> Array[u32]\ndef f(a)\n  a.sort_by { it > 1 }\nend\n" =>
+        [3, 'a key of sort_by is an integer or an array literal of integers, not bool'],
+      "#: (Array[u32] a) -> Array[u32]\ndef f(a) = a.sort_by { g(it) }\n#: (u32 x) -> u32\n" \
+      "def g(x)\n  raise PatternError.new(C::ERR_COMPLEMENT_OF_STRINGS, 0, 0) if x.zero?\n\n  x\nend\n" =>
+        [2, 'a block of sort_by or bsearch_index cannot fail'],
+      "#: (Array[u32] a) -> Array[u32]\ndef f(a) = a.sort_by!(&:itself)\n" => [2, 'sort_by! is a statement'],
+      "#: (String s) -> usize\ndef f(s) = s.size\n" => [2, 'a method of a String out of the subset: size'],
+      "#: (u32 x) -> u32\ndef f(x)\n  x\nrescue Naraku::Error\n  0\nend\n" =>
+        [4, 'a rescue of the subset ends a method, of Naraku::C::Error or of the exception classes of the translated files ' \
+            '(not Naraku::Error)'],
+      "#: (u32 x) -> u32\ndef f(x) = C.nothing(x)\n" =>
+        [2, 'unknown function C.nothing (nk_nothing is not a function of the headers)'],
+      "#: (u32 x) -> u32\ndef f(x) = C::NOTHING\n" => [2, 'unknown constant C::NOTHING'],
+      "#: (C::nothing_t x) -> void\ndef f(x) = nil\n" => [2, 'unknown type: C::nothing_t'],
+      "#: (C::scheme_t s) -> u8\ndef f(s) = C.scheme_info(s, 1)[:min_len]\n" => [2, 'C.scheme_info takes 1 argument, not 2'],
+      "#: (C::scheme_t s, u32 c) -> String\ndef f(s, c) = C.scheme_encode(s, c, 4)\n" =>
+        [2, 'C.scheme_encode gives 2 results: they are assigned to locals (a, b = C.scheme_encode(...))'],
+      "#: (C::scheme_t s, u32 c) -> void\ndef f(s, c)\n  a, b, d = C.scheme_encode(s, c, 4)\nend\n" =>
+        [3, 'C.scheme_encode gives 2 results, not 3'],
+      "#: (C::case_fold_t f) -> u32\ndef f(f) = f.kind\n" =>
+        [2, 'a struct of the C API (nk_case_fold_t) is a Hash: struct[:name] reads a field'],
+      "#: () -> C::case_fold_t\ndef f = { kind: C::CASE_FOLD_FULL }\n" =>
+        [2, 'a Hash of nk_case_fold_t has all its fields (not locale)'],
+      "#: (C::Encoding enc) -> void\ndef f(enc)\n  x = C.encoding_t(enc)[:compat_charset]\nend\n" =>
+        [3, 'the field compat_charset of nk_encoding_t is const struct ink_charset *, out of the values that Kikyo translates'],
+      "#: (String s) -> String\ndef f(s) = s.byteslice(0, 1)\n" =>
+        [2, 'byteslice of the subset is an argument of bytes of a function of the C API'],
+      "#: (C::Encoding enc) -> u32\ndef f(enc) = enc.scheme\n" => [2, 'an object of the C API (Naraku::C::Encoding) has no methods'],
+      "#: (Array[C::range] ranges) -> u32\ndef f(ranges)\n  ranges.each { |first, last| return first }\n  0\nend\n" =>
+        [3, 'a range of the C API is a Range of Ruby: its ends are read by first and last'],
+      "#: (u32 a, u32 b) -> Array[C::range]\ndef f(a, b) = [[a, b]]\n" => [2, 'a range of the C API is a Range of Ruby: first..last makes one'],
+      "#: (u32 a, u32 b) -> Array[C::range]\ndef f(a, b) = [a...b]\n" =>
+        [2, 'a range of the C API has its last: first..last (not first...last)'],
+      "#: (u32 a) -> Array[C::range]\ndef f(a) = [a..]\n" => [2, 'a range of the C API has both ends: first..last'],
+      "#: (u32 a, u32 b) -> u32\ndef f(a, b)\n  r = a..b\n  r.first\nend\n" =>
+        [3, 'a range literal of the subset is a range of the C API, C::range (not unknown)'],
+      "#: (Array[C::range] ranges) -> void\ndef f(ranges)\n  ranges[0][1] = 0\nend\n" =>
+        [3, 'a range of the C API is a Range of Ruby, whose ends are not written'],
+      "#: (u32 x) -> u32\ndef f(x)\n  x\nrescue C::Error\n  0\nend\n" =>
+        [4, 'f rescues Naraku::C::Error, but no statement of its body calls a function of the C API that returns an error code'],
+      "#: (u32 x) -> u32\ndef f(x)\n  x\nrescue C::Error, StandardError\n  0\nend\n" =>
+        [4, 'a rescue of Naraku::C::Error ends a method, of it alone and without else and ensure'],
+      "#: (C::Encoding enc, String a) -> u32\ndef f(enc, a)\n  Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, false, a)\n  " \
+      "0\nrescue C::Error => e\n  e.message\nend\n" => [6, 'a method of Naraku::C::Error out of the subset: message'],
+      "#: (C::Encoding enc, String a, String b) -> void\ndef f(enc, a, b)\n  " \
+      "Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, false, a)\n  " \
+      "Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, false, b)\nrescue C::Error\n  return\nend\n" =>
+        [4, 'Internal.lookup_prop_name may raise Naraku::C::Error, which f rescues only of its call of ' \
+            'Internal.lookup_prop_name'],
+      "#: (C::Encoding enc, String a) -> void\ndef f(enc, a)\n  g(enc, a)\n  " \
+      "Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, false, a)\nrescue C::Error\n  return\nend\n" \
+      "#: (C::Encoding enc, String a) -> void\ndef g(enc, a)\n  Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, false, a)\nend\n" =>
+        [3, 'Naraku::Compiler::Sample.g may raise Naraku::C::Error, which f rescues only of its call of'],
+      "#: (C::Encoding enc, String a) -> void\ndef f(enc, a)\n  raise C::Error.from_code(C::ERR_INVALID_CASE_FOLD) if a.empty?\n  " \
+      "Internal.lookup_prop_name(enc, C::CHARSET_COMPAT, true, false, a)\nrescue C::Error\n  return\nend\n" =>
+        [3, 'raise may raise Naraku::C::Error, which f rescues only of its call of Internal.lookup_prop_name'],
+      "#: () -> void\ndef f = raise C::Error.from_code(C::ERR_INVALID_CASE_FOLD, 0)\n" =>
+        [2, 'Naraku::C::Error.from_code takes the code'],
+      "#: (i64 x) -> i64\ndef f(x) = x * x\n" => [2, '* of i64 that may overflow is out of the subset'],
+      "#: (Integer x) -> void\ndef f(x) = nil\n" => [2, 'unknown type: Integer'],
+      "#: () -> String\ndef f = 'a'\n" => [2, "a string literal of the subset is '', a String of no bytes"],
+    }.each do |body, (line, message)|
+      error = assert_raises(Kikyo::Error, body) { translate(body) }
+      assert error.message.start_with?("#{PATH}:#{FIRST_LINE + line - 1}: "), "#{body}: #{error.message}"
+      assert_includes error.message, message, body
+    end
+  end
+
+  def test_ruby_checks
+    source = module_source(<<~RUBY)
+      #: (Array[u32] a, usize i) -> u32
+      def pick(a, i) = a[i] - 1
+    RUBY
+    _, functions = Kikyo.translate([PATH], sources: { PATH => source })
+    rewriter = Kikyo::RubyChecks::Rewriter.new(source)
+    rewriter.add(functions[0])
+    sample = Object.new
+    sample.singleton_class.class_eval(rewriter.rewrite(functions[0].decl.node))
+    assert_equal 4, sample.pick([5], 0)
+    error = assert_raises(Kikyo::RubyChecks::CheckError) { sample.pick([5], 1) }
+    assert_equal "#{PATH}:#{FIRST_LINE + 1}: the index 1 is out of the array of 1", error.message
+    error = assert_raises(Kikyo::RubyChecks::CheckError) { sample.pick([0], 0) }
+    assert_equal "#{PATH}:#{FIRST_LINE + 1}: -1 is out of 0..4294967295", error.message
+  end
+
+  # A divisor that may be 0 is checked not to be (Ruby would raise
+  # ZeroDivisionError, and C would be undefined).
+  def test_ruby_checks_of_divisors
+    source = module_source(<<~RUBY)
+      #: (u64 a, u64 b) -> u64
+      def share(a, b) = a / b
+    RUBY
+    _, functions = Kikyo.translate([PATH], sources: { PATH => source })
+    rewriter = Kikyo::RubyChecks::Rewriter.new(source)
+    rewriter.add(functions[0])
+    sample = Object.new
+    sample.singleton_class.class_eval(rewriter.rewrite(functions[0].decl.node))
+    assert_equal 2, sample.share(4, 2)
+    error = assert_raises(Kikyo::RubyChecks::CheckError) { sample.share(4, 0) }
+    assert_equal "#{PATH}:#{FIRST_LINE + 1}: 0 is out of 1..18446744073709551615", error.message
+  end
+
+  # The bytes of a String given to a function of the C API are checked to be
+  # in it (Ruby would give fewer, and C would read out of it).
+  def test_ruby_checks_of_views_of_bytes
+    source = module_source(<<~RUBY)
+      #: (C::scheme_t scheme, String s, usize i, usize n) -> u8
+      def length(scheme, s, i, n) = C.scheme_next(scheme, s.byteslice(i, n))[:len]
+    RUBY
+    _, functions = Kikyo.translate([PATH], sources: { PATH => source })
+    rewriter = Kikyo::RubyChecks::Rewriter.new(source)
+    rewriter.add(functions[0])
+    sample = Object.new
+    sample.singleton_class.const_set(:C, Module.new { def self.scheme_next(_scheme, bytes) = { len: bytes.bytesize } })
+    sample.singleton_class.class_eval(rewriter.rewrite(functions[0].decl.node))
+    assert_equal 2, sample.length(0, 'abc', 1, 2)
+    error = assert_raises(Kikyo::RubyChecks::CheckError) { sample.length(0, 'abc', 2, 2) }
+    assert_equal "#{PATH}:#{FIRST_LINE + 1}: the bytes from 2, 2 of them, are out of the String of 3", error.message
+  end
+
+  private
+
+  # The source of the methods `body` in a module of the compiler, after the
+  # declarations `declarations` and the type of the code ranges.
+  def module_source(body, declarations: '')
+    indent = ->(text) { text.gsub(/^(?=.)/, '      ') }
+    # The type of the code ranges and the opening of the module take the
+    # lines before `FIRST_LINE` (with `declarations` on the line of the module).
+    <<~RUBY
+      module Naraku
+        class Compiler
+          # @rbs!
+          #   %a{fields: first last}
+          #   type code_range = [u32, u32]
+
+          module Sample #{"\n#{indent.call(declarations)}" unless declarations.empty?}
+            module_function
+      #{indent.call(body)}
+          end
+        end
+      end
+    RUBY
+  end
+
+  def translate(body, declarations: '')
+    source = module_source(body, declarations:)
+    program, functions = Kikyo.translate([PATH], sources: { PATH => source })
+    header = Kikyo::CHeader.new(program, functions, path: 'include/naraku/internal/compiler.h').to_s
+    [header, Kikyo::CEmitter.new(program, functions, header: 'naraku/internal/compiler.h').source(PATH)]
+  end
+end

@@ -111,6 +111,17 @@ void normalization_invariants_register(test_add_fn_t add);
 void error_messages_register(test_add_fn_t add);
 void limits_register(test_add_fn_t add);
 void match_options_register(test_add_fn_t add);
+void engine_bytes_register(test_add_fn_t add);
+void engine_checks_register(test_add_fn_t add);
+void engine_settings_register(test_add_fn_t add);
+void engine_memo_register(test_add_fn_t add);
+void engine_insns_register(test_add_fn_t add);
+void engine_dfa_first_register(test_add_fn_t add);
+void compiler_sets_register(test_add_fn_t add);
+void compiler_maps_register(test_add_fn_t add);
+void compiler_stages_register(test_add_fn_t add);
+void arena_marks_register(test_add_fn_t add);
+void arena_free_lists_register(test_add_fn_t add);
 
 /**
  * Checks that the functions of the grapheme clusters agree on `p[0..n)`

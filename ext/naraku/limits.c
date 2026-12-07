@@ -32,6 +32,17 @@ VALUE naraku_c_pattern_limits_new(const nk_pattern_limits_t* limits) {
   return h;
 }
 
+nk_match_limits_t naraku_c_match_limits_get(VALUE value) {
+  VALUE hash = naraku_c_struct(value, 4);
+  nk_match_limits_t limits = {
+    .max_match_stack_size = NUM2SIZET(NARAKU_C_FIELD(hash, "max_match_stack_size")),
+    .max_memo_table_size = NUM2SIZET(NARAKU_C_FIELD(hash, "max_memo_table_size")),
+    .max_dfa_cache_size = NUM2SIZET(NARAKU_C_FIELD(hash, "max_dfa_cache_size")),
+    .match_timeout_ns = NUM2ULL(NARAKU_C_FIELD(hash, "match_timeout_ns")),
+  };
+  return limits;
+}
+
 VALUE naraku_c_match_limits_new(const nk_match_limits_t* limits) {
   VALUE h = rb_hash_new();
   SET(h, "max_match_stack_size", SIZET2NUM(limits->max_match_stack_size));

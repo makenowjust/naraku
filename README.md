@@ -70,7 +70,7 @@ mapping tables that the repository does not contain into
 
 ```sh
 bundle exec rake data         # once, before the tests
-bundle exec rake test         # test:c, test:ruby, test:kagura, test:tools and test:builds
+bundle exec rake test         # test:c, test:ruby, test:kagura, test:kikyo, test:tools and test:builds
 ```
 
 - `rake test:c`: the tests in C (`test/c`, with the expected values in
@@ -80,13 +80,19 @@ bundle exec rake test         # test:c, test:ruby, test:kagura, test:tools and t
 - `rake test:ruby`: the tests in Ruby (`test/ruby`), which load Naraku
   as a CRuby extension (`ext/naraku`, with `lib/naraku`). Some of them make
   their expected values with the libraries of the generators (`tools/lib`), so
-  they need the UCD in `data/unicode` (`rake data`).
+  they need the UCD in `data/unicode` (`rake data`). The tests that compile
+  patterns run under both implementations of the compiler, in C and in Ruby
+  (`implementation:` of `Naraku::Compiler.compile`), in a class for each
+  (`EngineMemoTest::C` and `EngineMemoTest::Ruby`).
   - `rake test:ruby:asan`: with the library and the extension built with ASan.
 - `rake test:kagura`: the tests of Kagura (`kagura/`), the reference
   implementation, with the CRuby extension. Kagura is not a part of Naraku: a
   plain implementation of the matching in Ruby on the tree of the parser,
   which defines the results of a matching. Its tests run the test cases
   written in the specification (`docs/ja/spec`).
+- `rake test:kikyo`: the tests of Kikyo (`kikyo/`), which translates the
+  compiler from Ruby to C (`kikyo/README.md`): the C of its constructions, and
+  the translated compiler compared with its Ruby, with the CRuby extension.
 - `rake test:tools`: the tests of the libraries of the Rake tasks (`rakelib`, as
   the watchdog of the memory below) and of the generators (`tools/lib`), in
   `test/tools`. They do not load Naraku; some read the UCD in `data/unicode`.

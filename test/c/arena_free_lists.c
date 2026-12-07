@@ -1,0 +1,168 @@
+/**
+ * The free lists of an arena (naraku/internal/arena.h): the objects put back
+ * are allocated again, by the classes of their sizes, and a release to a mark
+ * leaves the free lists as they were at the mark.
+ */
+
+#include "test_support.h"
+
+#include <naraku/error.h>
+#include <naraku/internal/arena.h>
+
+#if defined(__SANITIZE_ADDRESS__)
+#define TEST_ASAN 1
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define TEST_ASAN 1
+#endif
+#endif
+
+#ifdef TEST_ASAN
+#include <sanitizer/asan_interface.h>
+#define POISONED(ptr) (__asan_address_is_poisoned(ptr) != 0)
+#define UNPOISONED(ptr) (__asan_address_is_poisoned(ptr) == 0)
+#else
+#define POISONED(ptr) ((void)(ptr), true)
+#define UNPOISONED(ptr) ((void)(ptr), true)
+#endif
+
+static void* alloc(nk_arena_t* arena, size_t size) {
+  void* ptr = NULL;
+  CHECK(ink_arena_alloc(arena, size, &ptr) == NK_SUCCESS, "an object of %zu bytes", size);
+  return ptr;
+}
+
+// An object put back is allocated again for an object of its class, or of a
+// class below it.
+static void test_reuse(const void* arg) {
+  (void)arg;
+  nk_arena_t arena;
+  ink_arena_init(&arena, 1 << 24);
+  void* a = alloc(&arena, 64);
+  void* b = alloc(&arena, 64);
+  CHECK(ink_arena_put_back(&arena, a, 64), "the object is of the arena");
+  CHECK(POISONED(a), "the object put back is poisoned");
+  CHECK(alloc(&arena, 64) == a, "the object of the same size");
+  CHECK(UNPOISONED(a), "the object allocated again is not poisoned");
+  CHECK(ink_arena_put_back(&arena, b, 64), "the other object is of the arena");
+  CHECK(alloc(&arena, 40) == b, "an object of a class below");
+  ink_arena_free(&arena);
+}
+
+// A larger object is split: the bytes after the object allocated are put back.
+static void test_split(const void* arg) {
+  (void)arg;
+  nk_arena_t arena;
+  ink_arena_init(&arena, 1 << 24);
+  unsigned char* a = alloc(&arena, 1024);
+  alloc(&arena, 16);
+  ink_arena_put_back(&arena, a, 1024);
+  unsigned char* first = alloc(&arena, 96);
+  unsigned char* second = alloc(&arena, 96);
+  CHECK(first == a, "the first object at the start of the object put back");
+  CHECK(second == a + 96, "the second object after it");
+  ink_arena_free(&arena);
+}
+
+// A growth that copies the object puts the old one back.
+static void test_growth(const void* arg) {
+  (void)arg;
+  nk_arena_t arena;
+  ink_arena_init(&arena, 1 << 24);
+  void* a = alloc(&arena, 64);
+  alloc(&arena, 16);
+  void* grown = a;
+  CHECK(ink_arena_grow(&arena, &grown, 64, 128) == NK_SUCCESS, "the growth");
+  CHECK(grown != a, "the object is copied");
+  CHECK(alloc(&arena, 64) == a, "the old object is allocated again");
+
+  // An object of a free list at the end of the bytes in use of the chunk,
+  // split, does not grow in place over the bytes after it.
+  unsigned char* last = alloc(&arena, 512);
+  ink_arena_put_back(&arena, last, 512);
+  void* front = alloc(&arena, 64);
+  CHECK(front == last, "the front of the last object");
+  void* moved = front;
+  CHECK(ink_arena_grow(&arena, &moved, 64, 256) == NK_SUCCESS, "the growth of the front");
+  CHECK(moved != front, "the front is copied");
+  ink_arena_free(&arena);
+}
+
+// An object of another arena is not put back.
+static void test_other_arena(const void* arg) {
+  (void)arg;
+  nk_arena_t arena;
+  nk_arena_t other;
+  ink_arena_init(&arena, 1 << 24);
+  ink_arena_init(&other, 1 << 24);
+  void* a = alloc(&other, 64);
+  CHECK(!ink_arena_owns(&arena, a), "the object is not of the arena");
+  CHECK(!ink_arena_put_back(&arena, a, 64), "the object is not put back");
+  CHECK_EQ(arena.free_classes, 0ull, "the free lists are empty");
+  ink_arena_free(&arena);
+  ink_arena_free(&other);
+}
+
+// A release drops the objects put back after the mark.
+static void test_release_drops(const void* arg) {
+  (void)arg;
+  nk_arena_t arena;
+  ink_arena_init(&arena, 1 << 24);
+  alloc(&arena, 32);
+  ink_arena_mark_t mark = ink_arena_mark(&arena);
+  void* a = alloc(&arena, 512);
+  for (int i = 0; i < 8; i++) {
+    void* b = alloc(&arena, 3000);
+    ink_arena_put_back(&arena, b, 3000);
+    alloc(&arena, 16);
+  }
+  ink_arena_put_back(&arena, a, 512);
+  CHECK(arena.free_classes != 0, "objects put back after the mark");
+  ink_arena_release(&arena, mark);
+  CHECK_EQ(arena.free_classes, 0ull, "no object put back after the release");
+  ink_arena_free(&arena);
+}
+
+// An object put back before the mark and allocated after it is put back
+// again by the release; a small one is not allocated after the mark.
+static void test_release_borrowed(const void* arg) {
+  (void)arg;
+  nk_arena_t arena;
+  ink_arena_init(&arena, 1 << 24);
+  void* large = alloc(&arena, 1024);
+  void* small = alloc(&arena, 64);
+  alloc(&arena, 16);
+  ink_arena_put_back(&arena, large, 1024);
+  ink_arena_put_back(&arena, small, 64);
+
+  ink_arena_mark_t outer = ink_arena_mark(&arena);
+  void* taken = alloc(&arena, 1024);
+  CHECK(taken == large, "the large object is allocated after the mark");
+  CHECK(UNPOISONED(taken), "the object allocated again is not poisoned");
+  CHECK(alloc(&arena, 64) != small, "the small object is not allocated after the mark");
+
+  // A mark in the mark: the objects put back after the outer mark are
+  // allocated after the inner one, and put back again at its release.
+  void* inner_object = alloc(&arena, 300);
+  ink_arena_put_back(&arena, inner_object, 300);
+  ink_arena_mark_t inner = ink_arena_mark(&arena);
+  CHECK(alloc(&arena, 300) == inner_object, "the object of the outer mark after the inner one");
+  ink_arena_release(&arena, inner);
+  CHECK(alloc(&arena, 300) == inner_object, "the object put back again at the inner release");
+
+  ink_arena_release(&arena, outer);
+  CHECK(POISONED(large), "the object put back again is poisoned");
+  CHECK(alloc(&arena, 64) == small, "the small object after the release");
+  CHECK(alloc(&arena, 1024) == large, "the large object put back again");
+  CHECK_EQ(arena.free_classes, 0ull, "the free lists are empty");
+  ink_arena_free(&arena);
+}
+
+void arena_free_lists_register(test_add_fn_t add) {
+  add("arena_free_lists/reuse", test_reuse, NULL);
+  add("arena_free_lists/split", test_split, NULL);
+  add("arena_free_lists/growth", test_growth, NULL);
+  add("arena_free_lists/other_arena", test_other_arena, NULL);
+  add("arena_free_lists/release_drops", test_release_drops, NULL);
+  add("arena_free_lists/release_borrowed", test_release_borrowed, NULL);
+}

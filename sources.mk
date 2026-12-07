@@ -25,6 +25,10 @@
 #   literals (naraku_prism.h), on the common sources and the sources of the
 #   parser, with copies of the sets of the codes that begin a constant name
 #   of the compat charsets (no source of an encoding).
+# - NARAKU_ENGINE_SOURCES: the matching (naraku/internal/engine.h), on the
+#   common sources.
+# - NARAKU_COMPILER_SOURCES: the compiler (naraku/internal/compiler.h), on
+#   the common sources and the sources of the parser.
 # - NARAKU_INIT_ENCODINGS: the encodings that point to the data of the common
 #   sources (the Unicode charsets, and the compat charset of ASCII and its
 #   case mapping of strings), which may be in another library: under
@@ -128,6 +132,40 @@ NARAKU_PRISM_SOURCES = \
 	src/prism/others.c \
 	src/prism/prism.c \
 	src/prism/regexp.c
+
+NARAKU_ENGINE_SOURCES = \
+	src/engine/bytes.c \
+	src/engine/dfa.c \
+	src/engine/matching.c \
+	src/engine/memo.c \
+	src/engine/pike.c \
+	src/engine/program.c \
+	src/engine/vm.c
+
+NARAKU_COMPILER_SOURCES = \
+	src/compiler/generated/case_folds.c \
+	src/compiler/generated/char_sets.c \
+	src/compiler/generated/class_set.c \
+	src/compiler/generated/code_ranges.c \
+	src/compiler/generated/ir.c \
+	src/compiler/generated/names.c \
+	src/compiler/generated/pass/build.c \
+	src/compiler/generated/pass/ir/alphabet.c \
+	src/compiler/generated/pass/ir/automaton.c \
+	src/compiler/generated/pass/ir/first_bytes.c \
+	src/compiler/generated/pass/ir/lengths.c \
+	src/compiler/generated/pass/ir/memo_locations.c \
+	src/compiler/generated/pass/ir/prefilter.c \
+	src/compiler/generated/pass/lower.c \
+	src/compiler/generated/pass/tree/inlined_calls.c \
+	src/compiler/generated/pass/tree/nullable.c \
+	src/compiler/generated/pass/tree/recursion_at_same_position.c \
+	src/compiler/generated/pass/tree/tree_rewrites.c \
+	src/compiler/generated/pipeline.c \
+	src/compiler/generated/tree.c \
+	src/compiler/program_of.c \
+	src/compiler/runtime.c \
+	src/compiler/tree_of.c
 
 NARAKU_INIT_ENCODINGS = \
 	ascii_8bit \

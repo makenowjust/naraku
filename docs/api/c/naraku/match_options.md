@@ -21,9 +21,9 @@ With every strategy that uses the memo table, a matching starts to use it
 only after it has backtracked enough times, so that a short matching does
 not pay for it.
 
-- `NK_MEMO_TABLE_STRATEGY_AUTO` = 0: The default: as `NK_MEMO_TABLE_STRATEGY_KEEP_ALL` when the memo table
-  makes the matchings by the pattern take a time linear in the length of
-  the string, and as `NK_MEMO_TABLE_STRATEGY_EVICT` otherwise.
+- `NK_MEMO_TABLE_STRATEGY_AUTO` = 0: The default: as `NK_MEMO_TABLE_STRATEGY_KEEP_ALL` when the compiler has
+  memoized the pattern so that `Regexp.linear_time?` is true, and as
+  `NK_MEMO_TABLE_STRATEGY_EVICT` otherwise.
 - `NK_MEMO_TABLE_STRATEGY_KEEP_ALL` = 1: Never drops a record: a matching whose memo table would exceed its limit
   (`max_memo_table_size` of `nk_match_limits_t`) stops with an error.
 - `NK_MEMO_TABLE_STRATEGY_EVICT` = 2: When the memo table would exceed its limit (`max_memo_table_size` of

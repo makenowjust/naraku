@@ -3,7 +3,10 @@
 # Builds the CRuby extension used as the entry point of the tests.
 #
 # The core of Naraku (include/ and src/) does not depend on Ruby; this
-# extension links `build/libnaraku.a` built by `make build/libnaraku.a`.
+# extension links the library `NARAKU_LIB`, by default `build/libnaraku.a`
+# built by `make build/libnaraku.a`. `rake build:ext` gives it the library of
+# the tests in C, with the assertions of the internal code
+# (`build/test-c/plain/libnaraku.a`, and `NARAKU_EXT_CFLAGS=-DNARAKU_ASSERTIONS`).
 #
 # Usage (from the repository root; `rake build:ext` does this):
 #

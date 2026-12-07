@@ -9,7 +9,7 @@ The codes of the errors ([`nk_error_t`](../../c/naraku/error.md#nk_error_t)) by 
 
 ## Constants
 
-### The constants `ERR_*` of `Naraku::C` (91 constants)
+### The constants `ERR_*` of `Naraku::C` (96 constants)
 
 ```ruby
 C.constants.grep(/\AERR_/).each { const_set(it.to_s.delete_prefix('ERR_'), C.const_get(it)) }
@@ -20,6 +20,7 @@ Defines the error code `code` in `module`, by its name without `NK_ERR_`
 
 `AMBIGUOUS_SUBEXP_CALL`,
 `ARENA_SIZE_LIMIT_EXCEEDED`,
+`BACKTRACKING_REQUIRED`,
 `CHAR_CLASS_RANGE_OUT_OF_ORDER`,
 `CHAR_NAME_NOT_IN_ENCODING`,
 `CHAR_NAME_NOT_IN_ENCODING_IN_PATTERN`,
@@ -63,6 +64,7 @@ Defines the error code `code` in `module`, by its name without `NK_ERR_`
 `INVALID_META_ESCAPE_CODE`,
 `INVALID_NORMALIZATION_FORM`,
 `INVALID_POSIX_CHAR_CLASS_NAME`,
+`INVALID_PROGRAM`,
 `INVALID_SWITCH_VALUE`,
 `KEEP_IN_LOOKAROUND`,
 `MATCH_INTERRUPTED`,
@@ -72,12 +74,15 @@ Defines the error code `code` in `module`, by its name without `NK_ERR_`
 `MEMORY_ALLOCATION_FAILED`,
 `MISPLACED_SWITCH`,
 `MIXED_CHAR_CLASS_OPERATORS`,
+`NFA_SIZE_LIMIT_EXCEEDED`,
 `NON_BOOLEAN_GROUP_OPTION`,
 `NOTHING_TO_REPEAT`,
+`NOT_MEMOIZABLE`,
 `NUMBERED_REF_WITH_NAMED_GROUPS`,
 `NUMBERS_OUT_OF_ORDER_IN_QUANTIFIER`,
 `PARSER_BUG`,
 `PARSE_DEPTH_LIMIT_EXCEEDED`,
+`PROGRAM_TOO_LARGE`,
 `QUANTIFIED_ASSERTION`,
 `RECURSION_AT_SAME_POSITION`,
 `SET_IN_STRING_DISJUNCTION`,

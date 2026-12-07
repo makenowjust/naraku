@@ -7,6 +7,7 @@
 
 #include <naraku/common.h>
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -65,14 +66,15 @@ typedef struct {
   // Compiling:
   /**
    * The most memory of the NFA of the pattern, by which the matchings run
-   * without backtracking (by the Pike VM, or by the DFA), in bytes: 16 for
-   * each state that the compiler makes for it, with the counted repetitions
-   * expanded (e.g., `a{1000}` takes 1000 states at least). The default is
-   * 65536 states. A pattern whose NFA would be larger has none, and its
-   * matchings backtrack; with `(**no_backtrack)`, compiling it is an error.
-   * The NFA read backward, for the DFA that finds where a match begins, has
-   * the same limit, without an error. Setting of the implementation:
-   * `(**max_nfa_size=...)`.
+   * without backtracking (by the Pike VM, or by the DFA), in bytes: those of
+   * the states that the compiler makes for it, each of the size of a state of
+   * the NFA of the engine, with the counted repetitions expanded (e.g.,
+   * `a{1000}` takes 1000 states at least). The default is 2^20 bytes
+   * (`NK_DEFAULT_MAX_NFA_SIZE`). A pattern whose NFA would be larger has
+   * none, and its matchings backtrack; with `(**no_backtrack)`, compiling it
+   * is an error. The NFA read backward, for the DFA that finds where a match
+   * begins, has the same limit, without an error. Setting of the
+   * implementation: `(**max_nfa_size=...)`.
    */
   size_t max_nfa_size;
 } nk_pattern_limits_t;
@@ -112,11 +114,14 @@ typedef struct {
   size_t max_match_stack_size;
   /**
    * The most memory of the memo table of a matching (the records of the
-   * matchings from the points where it backtracks that failed), in bytes.
-   * A matching whose memo table would exceed it stops with an error or drops
-   * its oldest records, by the strategy of its memo table
-   * (`nk_memo_table_strategy_t`). `SIZE_MAX` does not check it. Setting of
-   * the implementation: `(**max_memo_table_size=...)`.
+   * matchings from the points where it backtracks that failed), in bytes,
+   * with the tables of the nearest ends of the shortest matches of the
+   * absence operators that the matching keeps beside it. A matching whose
+   * memo table would exceed it stops with an error or drops its oldest
+   * records, by the strategy of its memo table (`nk_memo_table_strategy_t`);
+   * one that cannot make such a table within what is left of it searches
+   * for the nearest ends without the table. `SIZE_MAX` does not check it.
+   * Setting of the implementation: `(**max_memo_table_size=...)`.
    */
   size_t max_memo_table_size;
   /**
@@ -146,6 +151,22 @@ static inline nk_match_limits_t nk_match_limits_default(void) {
     .match_timeout_ns = NK_DEFAULT_MATCH_TIMEOUT_NS,
   };
 }
+
+/**
+ * Type of a clock of the host, for the timeout of the matchings
+ * (`match_timeout_ns` of `nk_match_limits_t`): returns the time of a
+ * monotonic clock in nanoseconds. `user_data` is the data given with it.
+ * Naraku reads no clock of its own.
+ */
+typedef uint64_t (*nk_clock_t)(void* user_data);
+
+/**
+ * Type of an interrupt check of the host, which a matching calls at its
+ * check points (where it reads the clock for its timeout): returns true to
+ * stop the matching, which then returns `NK_ERR_MATCH_INTERRUPTED`.
+ * `user_data` is the data given with it.
+ */
+typedef bool (*nk_interrupt_check_t)(void* user_data);
 
 #ifdef __cplusplus
 }

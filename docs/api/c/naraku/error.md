@@ -14,6 +14,7 @@ enum nk_error {
   NK_ERR_INVALID_CASE_MAP_LOCALE = 200,
   NK_ERR_INVALID_CASE_FOLD = 201,
   NK_ERR_INVALID_NORMALIZATION_FORM = 202,
+  NK_ERR_INVALID_PROGRAM = 203,
   NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN = 300,
   NK_ERR_INCOMPLETE_ESCAPE = 310,
   NK_ERR_UNKNOWN_ESCAPE = 312,
@@ -75,6 +76,8 @@ enum nk_error {
   NK_ERR_DUPLICATE_EXECUTION_SETTING = 444,
   NK_ERR_WRONG_SWITCH_FORM = 445,
   NK_ERR_CONFLICTING_EXECUTION_SETTINGS = 446,
+  NK_ERR_BACKTRACKING_REQUIRED = 447,
+  NK_ERR_NOT_MEMOIZABLE = 448,
   NK_ERR_UNTERMINATED_CHAR_NAME = 450,
   NK_ERR_EMPTY_CHAR_NAME = 451,
   NK_ERR_INVALID_CHAR_NAME_IN_PATTERN = 452,
@@ -92,6 +95,8 @@ enum nk_error {
   NK_ERR_MATCH_STACK_LIMIT_EXCEEDED = 707,
   NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED = 708,
   NK_ERR_MATCH_TIMEOUT = 709,
+  NK_ERR_NFA_SIZE_LIMIT_EXCEEDED = 710,
+  NK_ERR_PROGRAM_TOO_LARGE = 711,
   NK_ERR_INVALID_BYTE_SEQUENCE = 800,
   NK_ERR_UNSUPPORTED_ENCODING = 801,
   NK_ERR_INVALID_CHAR_PROP_NAME = 810,
@@ -125,12 +130,13 @@ the pattern.
 
 - `NK_SUCCESS` = 0: No error.
 - `NK_ERR_MEMORY_ALLOCATION_FAILED` = 1: Memory cannot be allocated: the allocator fails, or the size overflows `size_t`.
-- `NK_ERR_MATCH_INTERRUPTED` = 2: The interrupt check of the host stopped a matching.
+- `NK_ERR_MATCH_INTERRUPTED` = 2: The interrupt check of the host (`nk_interrupt_check_t`) stopped a matching.
 - `NK_ERR_INTERNAL_ERROR` = 100: A state that Naraku does not expect (a bug of Naraku).
 - `NK_ERR_PARSER_BUG` = 101: A state that the parser does not expect (a bug of the parser).
 - `NK_ERR_INVALID_CASE_MAP_LOCALE` = 200: The locale of a case mapping is not a value of `nk_case_map_locale_t`.
 - `NK_ERR_INVALID_CASE_FOLD` = 201: The mode or the locale of an `nk_case_fold_t` is not a value of its enumeration.
 - `NK_ERR_INVALID_NORMALIZATION_FORM` = 202: The form of a normalization is not a value of `nk_normalization_form_t`.
+- `NK_ERR_INVALID_PROGRAM` = 203: A program of the matching that its verifier rejects.
 - `NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN` = 300: An invalid byte sequence in the pattern, also one cut by the end of the
   pattern (cf. `NK_ERR_INVALID_BYTE_SEQUENCE` of an input).
 - `NK_ERR_INCOMPLETE_ESCAPE` = 310: A backslash at the end of the pattern.
@@ -231,6 +237,14 @@ the pattern.
 - `NK_ERR_CONFLICTING_EXECUTION_SETTINGS` = 446: Settings that cannot be used together are written at the head of the
   pattern: `(**no_backtrack)` and `(**must_be_memoizable)`, as no
   backtracking leaves nothing to memoize. The span is the second one.
+- `NK_ERR_BACKTRACKING_REQUIRED` = 447: `(**no_backtrack)` on a pattern with a construction that needs
+  backtracking, which the NFA does not have (e.g., `(**no_backtrack)(?=ab)c`,
+  `(**no_backtrack)(?>a*)`, `(**no_backtrack)(a)\1`). An error of
+  compiling; the span is the whole pattern.
+- `NK_ERR_NOT_MEMOIZABLE` = 448: `(**must_be_memoizable)` on a pattern that the compiler cannot memoize so
+  that `Regexp.linear_time?` is true (e.g., `(**must_be_memoizable)(a)\1`,
+  `(**must_be_memoizable)(?~ab)`). An error of compiling; the span is the
+  whole pattern.
 - `NK_ERR_UNTERMINATED_CHAR_NAME` = 450: `\N{...}` is not closed (e.g., `\N{LATIN`).
 - `NK_ERR_EMPTY_CHAR_NAME` = 451: No name in the braces (`\N{}`).
 - `NK_ERR_INVALID_CHAR_NAME_IN_PATTERN` = 452: No character has the name (cf. `NK_ERR_INVALID_CHAR_NAME` of an input).
@@ -248,9 +262,19 @@ the pattern.
 - `NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED` = 705: An arena would exceed its size limit (e.g., the parser's arena for a huge pattern).
 - `NK_ERR_STACK_LIMIT_EXCEEDED` = 706: Parsing would use more stack than `max_parse_stack_size` of the limits.
 - `NK_ERR_MATCH_STACK_LIMIT_EXCEEDED` = 707: A matching would make its stacks larger than `max_match_stack_size` of the limits.
-- `NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED` = 708: A matching that keeps its memo table to take a linear time would make
-  it larger than `max_memo_table_size` of the limits.
+- `NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED` = 708: A matching that keeps all the records of its memo table would make it
+  larger than `max_memo_table_size` of the limits: by
+  `NK_MEMO_TABLE_STRATEGY_KEEP_ALL`, or by `NK_MEMO_TABLE_STRATEGY_AUTO` for
+  a pattern memoized so that `Regexp.linear_time?` is true.
 - `NK_ERR_MATCH_TIMEOUT` = 709: A matching ran longer than `match_timeout_ns` of the limits, by the clock of the host.
+- `NK_ERR_NFA_SIZE_LIMIT_EXCEEDED` = 710: The NFA of a pattern with `(**no_backtrack)` would be larger than
+  `max_nfa_size` of the limits (e.g., `(**no_backtrack)(?:a{1000}){100}`).
+  An error of compiling; the span is the whole pattern.
+- `NK_ERR_PROGRAM_TOO_LARGE` = 711: The program of a pattern would have more than 16777216 (2^24) of its
+  strings, of its sets, or of another of its parts that its instructions
+  refer to by their indices (the lists of groups, the case foldings, the
+  repetitions, the atomic groups, the lookarounds and the absence
+  operators). An error of compiling; the span is the whole pattern.
 - `NK_ERR_INVALID_BYTE_SEQUENCE` = 800: An invalid byte sequence in a string given to an encoding function.
 - `NK_ERR_UNSUPPORTED_ENCODING` = 801: The encoding does not have the operation in the mode (e.g. the Unicode normalization).
 - `NK_ERR_INVALID_CHAR_PROP_NAME` = 810: No property of the kind looked up has the name (e.g., `nk_prop_lookup` for
@@ -273,6 +297,7 @@ typedef enum nk_error {
   NK_ERR_INVALID_CASE_MAP_LOCALE = 200,
   NK_ERR_INVALID_CASE_FOLD = 201,
   NK_ERR_INVALID_NORMALIZATION_FORM = 202,
+  NK_ERR_INVALID_PROGRAM = 203,
   NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN = 300,
   NK_ERR_INCOMPLETE_ESCAPE = 310,
   NK_ERR_UNKNOWN_ESCAPE = 312,
@@ -334,6 +359,8 @@ typedef enum nk_error {
   NK_ERR_DUPLICATE_EXECUTION_SETTING = 444,
   NK_ERR_WRONG_SWITCH_FORM = 445,
   NK_ERR_CONFLICTING_EXECUTION_SETTINGS = 446,
+  NK_ERR_BACKTRACKING_REQUIRED = 447,
+  NK_ERR_NOT_MEMOIZABLE = 448,
   NK_ERR_UNTERMINATED_CHAR_NAME = 450,
   NK_ERR_EMPTY_CHAR_NAME = 451,
   NK_ERR_INVALID_CHAR_NAME_IN_PATTERN = 452,
@@ -351,6 +378,8 @@ typedef enum nk_error {
   NK_ERR_MATCH_STACK_LIMIT_EXCEEDED = 707,
   NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED = 708,
   NK_ERR_MATCH_TIMEOUT = 709,
+  NK_ERR_NFA_SIZE_LIMIT_EXCEEDED = 710,
+  NK_ERR_PROGRAM_TOO_LARGE = 711,
   NK_ERR_INVALID_BYTE_SEQUENCE = 800,
   NK_ERR_UNSUPPORTED_ENCODING = 801,
   NK_ERR_INVALID_CHAR_PROP_NAME = 810,

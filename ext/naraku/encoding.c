@@ -54,8 +54,7 @@ static const rb_data_type_t encoding_cache_type = {
 
 static VALUE c_cEncodingCache;
 
-// The cache of a `Naraku::C::EncodingCache` that is not freed.
-static nk_encoding_cache_t* encoding_cache_get(VALUE obj) {
+nk_encoding_cache_t* naraku_c_encoding_cache_get(VALUE obj) {
   encoding_cache_t* data = (encoding_cache_t*)rb_check_typeddata(obj, &encoding_cache_type);
   if (data->cache == NULL) {
     rb_raise(rb_eArgError, "the cache is freed");
@@ -183,7 +182,7 @@ static VALUE c_encoding_cache_new(VALUE self) {
 
 static VALUE c_encoding_cache_free(VALUE self, VALUE cache) {
   encoding_cache_t* data = (encoding_cache_t*)rb_check_typeddata(cache, &encoding_cache_type);
-  nk_encoding_cache_free(encoding_cache_get(cache));
+  nk_encoding_cache_free(naraku_c_encoding_cache_get(cache));
   data->cache = NULL;
   return Qnil;
 }
@@ -193,7 +192,9 @@ static VALUE c_encoding_prop_ranges_cached(VALUE self, VALUE enc, VALUE m, VALUE
   nk_charset_mode_t mode = naraku_c_charset_mode(m);
   nk_char_prop_t prop = NUM2UINT(char_prop);
   nk_ranges_t ranges = {0, NULL};
-  naraku_c_check_error(nk_encoding_prop_ranges_cached(encoding, mode, prop, encoding_cache_get(cache), &ranges));
+  naraku_c_check_error(
+    nk_encoding_prop_ranges_cached(encoding, mode, prop, naraku_c_encoding_cache_get(cache), &ranges)
+  );
   VALUE ary = rb_ary_new_capa((long)ranges.len);
   for (size_t i = 0; i < ranges.len; i++) {
     rb_ary_push(ary, rb_obj_freeze(rb_range_new(UINT2NUM(ranges.ranges[i].first), UINT2NUM(ranges.ranges[i].last), 0)));
@@ -227,7 +228,7 @@ static VALUE c_encoding_string_prop_strings_cached(VALUE self, VALUE enc, VALUE 
   nk_string_prop_t prop = NUM2UINT(string_prop);
   nk_strings_t strings = {0, 0, NULL};
   naraku_c_check_error(
-    nk_encoding_string_prop_strings_cached(encoding, mode, prop, encoding_cache_get(cache), &strings)
+    nk_encoding_string_prop_strings_cached(encoding, mode, prop, naraku_c_encoding_cache_get(cache), &strings)
   );
   VALUE ary = strings_new(&strings);
   for (long i = 0; i < RARRAY_LEN(ary); i++) {
@@ -241,9 +242,7 @@ static VALUE c_encoding_string_prop_strings_cached(VALUE self, VALUE enc, VALUE 
 // Names of characters
 // ----------------------------------------------------------------------------
 
-// An `nk_char_name_t`, with `string` as an Array of its
-// `1 + NK_MAX_CHAR_NAME_CODES` elements.
-static VALUE char_name_new(const nk_char_name_t* char_name) {
+VALUE naraku_c_char_name_new(const nk_char_name_t* char_name) {
   VALUE h = rb_hash_new();
   SET(h, "kind", INT2FIX(char_name->kind));
   SET(h, "string", naraku_c_codes_new(char_name->string, 1 + NK_MAX_CHAR_NAME_CODES));
@@ -283,7 +282,7 @@ static VALUE c_encoding_char_name_lookup(VALUE self, VALUE enc, VALUE m, VALUE n
   naraku_c_check_error(
     nk_encoding_char_name_lookup(encoding, mode, NARAKU_BYTES_PTR(name), NARAKU_BYTES_LEN(name), &char_name)
   );
-  return char_name_new(&char_name);
+  return naraku_c_char_name_new(&char_name);
 }
 
 // ----------------------------------------------------------------------------
@@ -369,7 +368,7 @@ static VALUE c_encoding_fold_classes_cached(VALUE self, VALUE enc, VALUE m, VALU
   const uint32_t* classes = NULL;
   size_t len = 0;
   naraku_c_check_error(
-    nk_encoding_fold_classes_cached(encoding, mode, fold, encoding_cache_get(cache), &classes, &len)
+    nk_encoding_fold_classes_cached(encoding, mode, fold, naraku_c_encoding_cache_get(cache), &classes, &len)
   );
   VALUE ary = rb_obj_freeze(naraku_c_codes_new(classes, len));
   RB_GC_GUARD(cache);
@@ -384,7 +383,7 @@ c_encoding_folded_from_others_cached(VALUE self, VALUE enc, VALUE m, VALUE case_
   uint32_t c = NUM2UINT(code);
   bool folded = false;
   naraku_c_check_error(
-    nk_encoding_folded_from_others_cached(encoding, mode, fold, encoding_cache_get(cache), c, &folded)
+    nk_encoding_folded_from_others_cached(encoding, mode, fold, naraku_c_encoding_cache_get(cache), c, &folded)
   );
   RB_GC_GUARD(cache);
   return NK_RBOOL(folded);
@@ -846,6 +845,21 @@ void Init_naraku_encoding(void) {
   DEFINE_CONSTANT(NK_PROP_UNSUPPORTED);
   DEFINE_CONSTANT(NK_PROP_STATIC);
   DEFINE_CONSTANT(NK_PROP_DERIVED);
+
+  DEFINE_CONSTANT(NK_CHAR_PROP_ALPHA);
+  DEFINE_CONSTANT(NK_CHAR_PROP_BLANK);
+  DEFINE_CONSTANT(NK_CHAR_PROP_CNTRL);
+  DEFINE_CONSTANT(NK_CHAR_PROP_DIGIT);
+  DEFINE_CONSTANT(NK_CHAR_PROP_GRAPH);
+  DEFINE_CONSTANT(NK_CHAR_PROP_LOWER);
+  DEFINE_CONSTANT(NK_CHAR_PROP_PRINT);
+  DEFINE_CONSTANT(NK_CHAR_PROP_XPOSIXPUNCT);
+  DEFINE_CONSTANT(NK_CHAR_PROP_SPACE);
+  DEFINE_CONSTANT(NK_CHAR_PROP_UPPER);
+  DEFINE_CONSTANT(NK_CHAR_PROP_XDIGIT);
+  DEFINE_CONSTANT(NK_CHAR_PROP_WORD);
+  DEFINE_CONSTANT(NK_CHAR_PROP_ALNUM);
+  DEFINE_CONSTANT(NK_CHAR_PROP_ASCII);
 
   DEFINE_CONSTANT(NK_CHAR_NAME_CHAR);
   DEFINE_CONSTANT(NK_CHAR_NAME_SEQUENCE);

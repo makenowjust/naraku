@@ -11,10 +11,13 @@ AllCops:
     - 'ext/**/*.rb'
     - 'test/**/*'
     - 'kagura/**/*'
+    - 'kikyo/**/*'
   Exclude:
     - 'build/**/*'
     - 'vendor/**/*'
     - '.ruby-lsp/**/*'
+    - 'tools/**/*.{md,rbs}'
+    - 'kikyo/**/*.{md,rbs}'
     - 'test/c/**/*'
     - 'test/cases/**/*'
     - 'test/builds/*/**/*'
@@ -24,6 +27,11 @@ Layout/FirstHashElementIndentation:
 
 Layout/LineLength:
   Max: 160
+
+# The type annotations of RBS (`#: TYPE`) of the parts of the compiler
+# translated to C (kikyo/README.md).
+Layout/LeadingCommentSpace:
+  AllowRBSInlineAnnotation: true
 
 # The class of a `Data.define` may have only the comments of its members
 # (docs/api/ruby/README.md).
@@ -35,6 +43,7 @@ Metrics/AbcSize:
   Exclude:
     - 'test/**/*'
     - 'kagura/test/**/*'
+    - 'kikyo/test/**/*'
 
 Metrics/BlockLength:
   Max: 60
@@ -47,6 +56,7 @@ Metrics/ClassLength:
   Exclude:
     - 'test/**/*'
     - 'kagura/test/**/*'
+    - 'kikyo/test/**/*'
 
 Metrics/CyclomaticComplexity:
   Max: 50
@@ -56,6 +66,10 @@ Metrics/MethodLength:
 
 Metrics/ModuleLength:
   Max: 500
+  Exclude:
+    - 'test/**/*'
+    - 'kagura/test/**/*'
+    - 'kikyo/test/**/*'
 
 Metrics/ParameterLists:
   Max: 10
@@ -77,6 +91,7 @@ Style/ExpandPathArguments:
   Exclude:
     - 'test/**/*'
     - 'kagura/test/**/*'
+    - 'kikyo/test/**/*'
 
 Style/FormatStringToken:
   Enabled: false

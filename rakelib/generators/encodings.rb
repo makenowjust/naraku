@@ -15,6 +15,10 @@ module Generators
     # naraku/error.h) and of the API for prism (naraku_prism.h).
     SYNTAX_SOURCE_GLOBS = %w[src/arena.c src/error.c src/syntax/**/*.c].freeze
     PRISM_SOURCE_GLOBS = %w[src/prism/**/*.c].freeze
+    # The sources of the matching (naraku/internal/engine.h).
+    ENGINE_SOURCE_GLOBS = %w[src/engine/**/*.c].freeze
+    # The sources of the compiler (naraku/internal/compiler.h).
+    COMPILER_SOURCE_GLOBS = %w[src/compiler/**/*.c].freeze
 
     module_function
 
@@ -114,7 +118,9 @@ module Generators
       of_encoding = ENCODINGS.keys.to_h { [it, encoding_sources(it)] }
       syntax = Dir.glob(SYNTAX_SOURCE_GLOBS)
       prism = Dir.glob(PRISM_SOURCE_GLOBS)
-      common = Dir.glob('src/**/*.c') - encodings_by_source.keys - syntax - prism
+      engine = Dir.glob(ENGINE_SOURCE_GLOBS)
+      compiler = Dir.glob(COMPILER_SOURCE_GLOBS)
+      common = Dir.glob('src/**/*.c') - encodings_by_source.keys - syntax - prism - engine - compiler
       missing = encodings_by_source.keys.reject { File.exist?(it) }
       raise "missing sources: #{missing.join(' ')}" unless missing.empty?
 
@@ -154,6 +160,10 @@ module Generators
           literals (naraku_prism.h), on the common sources and the sources of the
           parser, with copies of the sets of the codes that begin a constant name
           of the compat charsets (no source of an encoding).
+        - NARAKU_ENGINE_SOURCES: the matching (naraku/internal/engine.h), on the
+          common sources.
+        - NARAKU_COMPILER_SOURCES: the compiler (naraku/internal/compiler.h), on
+          the common sources and the sources of the parser.
         - NARAKU_INIT_ENCODINGS: the encodings that point to the data of the common
           sources (the Unicode charsets, and the compat charset of ASCII and its
           case mapping of strings), which may be in another library: under
@@ -184,6 +194,10 @@ module Generators
       make_variable(out, 'NARAKU_SYNTAX_SOURCES', syntax)
       out.puts
       make_variable(out, 'NARAKU_PRISM_SOURCES', prism)
+      out.puts
+      make_variable(out, 'NARAKU_ENGINE_SOURCES', engine)
+      out.puts
+      make_variable(out, 'NARAKU_COMPILER_SOURCES', compiler)
       out.puts
       make_variable(out, 'NARAKU_INIT_ENCODINGS', init_encodings)
       out.puts

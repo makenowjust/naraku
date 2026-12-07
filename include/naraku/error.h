@@ -48,7 +48,7 @@ typedef enum nk_error {
 
   /** Memory cannot be allocated: the allocator fails, or the size overflows `size_t`. */
   NK_ERR_MEMORY_ALLOCATION_FAILED = 1,
-  /** The interrupt check of the host stopped a matching. */
+  /** The interrupt check of the host (`nk_interrupt_check_t`) stopped a matching. */
   NK_ERR_MATCH_INTERRUPTED = 2,
 
   // ============================================================================
@@ -74,6 +74,8 @@ typedef enum nk_error {
   NK_ERR_INVALID_CASE_FOLD = 201,
   /** The form of a normalization is not a value of `nk_normalization_form_t`. */
   NK_ERR_INVALID_NORMALIZATION_FORM = 202,
+  /** A program of the matching that its verifier rejects. */
+  NK_ERR_INVALID_PROGRAM = 203,
 
   // ============================================================================
   //
@@ -300,6 +302,20 @@ typedef enum nk_error {
    * backtracking leaves nothing to memoize. The span is the second one.
    */
   NK_ERR_CONFLICTING_EXECUTION_SETTINGS = 446,
+  /**
+   * `(**no_backtrack)` on a pattern with a construction that needs
+   * backtracking, which the NFA does not have (e.g., `(**no_backtrack)(?=ab)c`,
+   * `(**no_backtrack)(?>a*)`, `(**no_backtrack)(a)\1`). An error of
+   * compiling; the span is the whole pattern.
+   */
+  NK_ERR_BACKTRACKING_REQUIRED = 447,
+  /**
+   * `(**must_be_memoizable)` on a pattern that the compiler cannot memoize so
+   * that `Regexp.linear_time?` is true (e.g., `(**must_be_memoizable)(a)\1`,
+   * `(**must_be_memoizable)(?~ab)`). An error of compiling; the span is the
+   * whole pattern.
+   */
+  NK_ERR_NOT_MEMOIZABLE = 448,
 
   // Errors related to the names of characters (`\N{...}` under `(*character_names)`):
   /** `\N{...}` is not closed (e.g., `\N{LATIN`). */
@@ -349,12 +365,28 @@ typedef enum nk_error {
   /** A matching would make its stacks larger than `max_match_stack_size` of the limits. */
   NK_ERR_MATCH_STACK_LIMIT_EXCEEDED = 707,
   /**
-   * A matching that keeps its memo table to take a linear time would make
-   * it larger than `max_memo_table_size` of the limits.
+   * A matching that keeps all the records of its memo table would make it
+   * larger than `max_memo_table_size` of the limits: by
+   * `NK_MEMO_TABLE_STRATEGY_KEEP_ALL`, or by `NK_MEMO_TABLE_STRATEGY_AUTO` for
+   * a pattern memoized so that `Regexp.linear_time?` is true.
    */
   NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED = 708,
   /** A matching ran longer than `match_timeout_ns` of the limits, by the clock of the host. */
   NK_ERR_MATCH_TIMEOUT = 709,
+  /**
+   * The NFA of a pattern with `(**no_backtrack)` would be larger than
+   * `max_nfa_size` of the limits (e.g., `(**no_backtrack)(?:a{1000}){100}`).
+   * An error of compiling; the span is the whole pattern.
+   */
+  NK_ERR_NFA_SIZE_LIMIT_EXCEEDED = 710,
+  /**
+   * The program of a pattern would have more than 16777216 (2^24) of its
+   * strings, of its sets, or of another of its parts that its instructions
+   * refer to by their indices (the lists of groups, the case foldings, the
+   * repetitions, the atomic groups, the lookarounds and the absence
+   * operators). An error of compiling; the span is the whole pattern.
+   */
+  NK_ERR_PROGRAM_TOO_LARGE = 711,
 
   // ============================================================================
   //

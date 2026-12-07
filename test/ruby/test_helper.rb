@@ -8,6 +8,10 @@
 require 'naraku'
 require 'minitest/autorun'
 
+# The encoding cache that the tests give to the compilations of the patterns
+# (`Naraku::Compiler.compile`, `Naraku::Regexp.new`): one for all of them.
+NARAKU_ENCODING_CACHE = Naraku::C.encoding_cache_new
+
 # The codes of a charset that a test of every code takes: by default, the
 # first 0x3100 codes and every 97th code; all of them with
 # `NARAKU_TEST_FULL=1`.
@@ -55,6 +59,44 @@ module NarakuTestRunning
   end
 end
 Minitest::Test.prepend(NarakuTestRunning) if ENV.key?('NARAKU_TEST_RUNNING_DIR')
+
+# The tests that compile patterns run under each implementation of the
+# compiler (`implementation:` of `Naraku::Compiler.compile`): a file writes
+# them in a module that includes this one, and `test_classes` makes a test
+# class of the module for each implementation, `MODULE::C` and `MODULE::Ruby`
+# (the implementation is in the names of the tests). The tests compile by the
+# helpers below, which pass the implementation of their class on, so that a
+# new test runs under both.
+module NarakuImplementations
+  # The test classes by the implementations.
+  IMPLEMENTATIONS = { C: :c, Ruby: :ruby }.freeze
+
+  def self.test_classes(tests)
+    IMPLEMENTATIONS.each do |name, implementation|
+      tests.const_set(name, Class.new(Minitest::Test) do
+        include tests
+
+        define_method(:implementation) { implementation }
+      end)
+    end
+  end
+
+  # `Naraku::Regexp.new` by the implementation of the test class.
+  def new_regexp(pattern, enc, **) = Naraku::Regexp.new(pattern, enc, NARAKU_ENCODING_CACHE, implementation:, **)
+
+  # `Naraku::Compiler.compile` of the tree of `result` (`Naraku.parse` of
+  # `pattern`) by the implementation of the test class.
+  def compile_tree(pattern, result, enc, **)
+    Naraku::Compiler.compile(pattern, result, enc, NARAKU_ENCODING_CACHE, implementation:, **)
+  end
+
+  # The arguments of `Naraku::Program.new` (but the encoding) of the program
+  # of the tree of `result` (`Naraku.parse` of `pattern`), by the
+  # implementation of the test class (`Naraku::Compiler#lower`).
+  def lower_tree(pattern, result, enc, **)
+    Naraku::Compiler.new(pattern, result, enc, NARAKU_ENCODING_CACHE, implementation:, **).lower
+  end
+end
 
 # The light parser (`Naraku.parse_light`) decides as the parser
 # (`Naraku.parse`): the same error at the same place, the same warnings, and

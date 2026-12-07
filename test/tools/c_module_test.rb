@@ -3,6 +3,8 @@
 require 'minitest/autorun'
 
 require_relative '../../rakelib/generators/ruby_api_doc'
+require_relative '../../rakelib/translated_files'
+require_relative '../../kikyo/lib/kikyo'
 
 # `Naraku::C`, the module of the extension for the C API, has the functions
 # and the constants of the C API by their names: the ones that the generator
@@ -144,16 +146,75 @@ class CModuleTest < Minitest::Test
     assert_empty unbound - declarations[:variable], 'the listed variables that are not of the C API'
   end
 
+  def internal = MODEL.namespaces.fetch('Naraku::Internal')
+
+  # The functions of `Naraku::Internal`, as those of `Naraku::C`: the ones of
+  # the functions of the internal headers, and the ones named as a type, which
+  # read the fields of the data of the type.
+  def internal_names = internal.definitions.values.select { it.kind == :class_method }.map(&:name)
+
+  def internal_functions = internal_names.reject { it.end_with?('_t') }
+
+  def internal_readers = internal_names.select { it.end_with?('_t') }
+
   # `Naraku::Internal`, apart from `Naraku::C` and out of the documentation,
   # has the functions of the internal headers: `Naraku::Internal.NAME` is
   # `ink_NAME`, which is not a function of the public headers.
   def test_internal_functions_are_functions_of_the_internal_headers
-    internal = MODEL.namespaces.fetch('Naraku::Internal')
     assert internal.hidden
-    names = internal.definitions.values.select { it.kind == :class_method }.map(&:name)
-    refute_empty names
+    refute_empty internal_functions
     functions = CModuleTest.declarations('internal')[:function]
-    assert_empty(names.reject { functions.include?("ink_#{it}") })
-    assert_empty(names.select { declarations[:function].include?("ink_#{it}") })
+    assert_empty(internal_functions.reject { functions.include?("ink_#{it}") })
+    assert_empty(internal_functions.select { declarations[:function].include?("ink_#{it}") })
+  end
+
+  # The signatures (`Kikyo::CApi::Signature`) of the functions of `Naraku::C`
+  # and `Naraku::Internal` that the translated compiler calls, as Kikyo reads
+  # them from the headers.
+  def self.compiler_calls
+    @compiler_calls ||= begin
+      _, functions = Dir.chdir(File.expand_path('../..', __dir__)) { Kikyo.translate(CompilerTranslation::FILES) }
+      calls = {}
+      Kikyo::IR.walk(functions.map(&:body)) { calls[it.function.name] ||= it.function if it.is_a?(Kikyo::IR::CCall) }
+      calls.values
+    end
+  end
+
+  # The names of the parameters of the signature of a function
+  # (`name(a, b)`, of the parameters of its function in C).
+  def self.params_of(entry)
+    match = entry.signature&.first&.match(/\A\w+(?:\((.*?)\))?\z/)
+    match && match[1].to_s.split(',').map(&:strip)
+  end
+
+  # A function that the translated compiler calls has the shape of the rule
+  # of `Naraku::C` (ext/naraku/naraku.c) that Kikyo applies: its function in
+  # Ruby takes the inputs of the function in C (its parameters but the
+  # outputs, a String or an Array for a pointer and its length), by their
+  # names.
+  def test_functions_of_the_compiler_have_the_shape_of_the_rule
+    calls = CModuleTest.compiler_calls
+    refute_empty calls
+    calls.each do |signature|
+      name = signature.name
+      namespace, prefix = name.start_with?('ink_') ? [internal, 'ink_'] : [c, 'nk_']
+      entry = namespace.definitions.values.find { it.kind == :class_method && it.name == name.delete_prefix(prefix) }
+      refute_nil entry, "the function of #{name} in Ruby"
+      assert_equal signature.inputs.size, entry.arity, "the arguments of #{name}"
+      names = CModuleTest.params_of(entry)
+      refute_nil names, "the signature of #{name}"
+      signature.inputs.each_with_index do |input, i|
+        # A String of bytes is named as its pointer, or as the bytes.
+        next if %i[bytes bytes_end].include?(input.kind)
+
+        assert_equal input.params.first.name, names[i], "the argument #{i} of #{name}"
+      end
+    end
+  end
+
+  def test_internal_readers_are_types_of_the_internal_headers
+    assert_equal %w[program_t], internal_readers
+    types = CModuleTest.declarations('internal')[:type].map { it.delete_prefix('struct ').delete_prefix('union ') }
+    assert_empty(internal_readers.reject { types.include?("ink_#{it}") })
   end
 end

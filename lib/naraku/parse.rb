@@ -92,6 +92,19 @@ module Naraku
     # `Naraku::PatternLimits`: the given ones (`limits:`), each lowered by the
     # one written at the head of the pattern. The limit of compiling,
     # `max_nfa_size`, is kept for the compiler.
+
+    # The root of the tree of the pattern as the parser of C has it (a
+    # `Naraku::C::Node`, `nil` without a tree), which `Naraku.parse` keeps
+    # for the compiler in C (`Naraku::Compiler`): the parser of C lives as
+    # long as it.
+    attr_reader :c_root # :nodoc:
+
+    # The result of the members, and the root of the tree of C `c_root`
+    # (for `Naraku.parse`).
+    def initialize(c_root: nil, **) # :nodoc:
+      @c_root = c_root
+      super(**)
+    end
   end
 
   # What `Naraku.parse_light` reads of a pattern: its warnings, and the
@@ -374,8 +387,8 @@ module Naraku
     parser = C::Parser.allocate
     C.parser_init(pattern, enc.c_encoding, options, parser)
 
-    # The tree lives in the arena of the parser of C, which is freed as soon
-    # as the tree and the results are converted.
+    # The tree lives in the arena of the parser of C, which is kept for the
+    # compiler in C (`Naraku::ParseResult#c_root`) and freed on an error.
     begin
       error = begin
         node = C.parser_parse(parser)
@@ -393,10 +406,12 @@ module Naraku
 
       ParseResult.new(
         tree: node && Parsing.tree(C.node_t(node)), warnings:, capture_entries: fields[:capture_entries].map { CaptureEntry.new(**it) },
-        **Members.of(fields.slice(:num_capture_groups, :has_named_captures, :capture_names_map)), execution_settings:, limits:
+        **Members.of(fields.slice(:num_capture_groups, :has_named_captures, :capture_names_map)), execution_settings:, limits:,
+        c_root: node
       )
-    ensure
+    rescue StandardError
       C.parser_free(parser)
+      raise
     end
   end
 

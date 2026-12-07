@@ -10,6 +10,31 @@ typedef struct ink_arena_chunk ink_arena_chunk_t;
 
 (No description.)
 
+## `ink_arena_free_t`
+
+```c
+typedef struct ink_arena_free ink_arena_free_t;
+```
+
+(No description.)
+
+## `ink_arena_borrowed_t`
+
+```c
+typedef struct ink_arena_borrowed ink_arena_borrowed_t;
+```
+
+(No description.)
+
+## `INK_ARENA_FREE_CLASSES`
+
+```c
+#define INK_ARENA_FREE_CLASSES 48
+```
+
+The number of the free lists of an arena: the list `k` has the objects of
+`2^k` bytes up to `2^(k+1)` (the last one, those larger).
+
 ## `nk_arena_t`
 
 ```c
@@ -17,6 +42,12 @@ typedef struct {
   ink_arena_chunk_t* head;
   size_t size;
   size_t size_limit;
+  ink_arena_free_t* free_lists[INK_ARENA_FREE_CLASSES];
+  unsigned long long free_classes;
+  unsigned long long fresh_classes;
+  size_t free_count;
+  size_t free_floor;
+  ink_arena_borrowed_t* borrowed;
 } nk_arena_t;
 ```
 
@@ -29,4 +60,6 @@ released by `ink_arena_free` (`include/naraku/internal/arena.h`).
 ## Declarations without a description
 
 - `ink_arena_chunk_t`
+- `ink_arena_free_t`
+- `ink_arena_borrowed_t`
 

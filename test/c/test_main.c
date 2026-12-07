@@ -553,6 +553,17 @@ int main(int argc, char** argv) {
   error_messages_register(add_case);
   limits_register(add_case);
   match_options_register(add_case);
+  engine_bytes_register(add_case);
+  engine_checks_register(add_case);
+  engine_settings_register(add_case);
+  engine_memo_register(add_case);
+  engine_insns_register(add_case);
+  engine_dfa_first_register(add_case);
+  compiler_sets_register(add_case);
+  compiler_maps_register(add_case);
+  compiler_stages_register(add_case);
+  arena_marks_register(add_case);
+  arena_free_lists_register(add_case);
   case_files_register(add_case);
   case_set_emit(emit);
 
