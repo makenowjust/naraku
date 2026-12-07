@@ -11,7 +11,7 @@ module Naraku
         :subtree_end, #: usize
         :buf, #: String
         :lower_bound, #: u32
-        # The group of a capture or a call (0 for the whole pattern).
+        # 0 for the whole pattern.
         :capture_num, #: u32
         :capture_nums, #: Array[u32]
         :has_empty_string, #: bool
@@ -53,8 +53,7 @@ module Naraku
 
       attr_reader :exprs #: Array[ClassExpr]
 
-      # The node of each group by its number: the root for 0, and `nodes.size`
-      # for a number of no capture.
+      # By the group number; `nodes.size` for a number of no capture.
       attr_reader :groups #: Array[usize]
 
       #: (Array[Node] nodes, Array[ClassExpr] exprs) -> void

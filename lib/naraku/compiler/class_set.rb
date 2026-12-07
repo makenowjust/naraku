@@ -36,8 +36,8 @@ module Naraku
 
       attr_reader :singles #: Array[C::range]
 
-      # The keys of the sequences of two codes or more, the longer first, then
-      # the empty key if the set has it.
+      # Of two codes or more, the longer first, then the empty one if the set
+      # has it.
       attr_reader :sequences #: Array[Array[u32]]
 
       #: (Tree tree, usize i, Names names, CharSets char_sets, CaseFolds folds) -> ClassSet

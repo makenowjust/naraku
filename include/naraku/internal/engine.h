@@ -316,10 +316,7 @@ typedef struct {
   size_t num_memo_locations;
   const ink_memo_dep_t* memo_deps;
   size_t num_memo_deps;
-  /**
-   * Whether the memoization makes `Regexp.linear_time?` true; then
-   * `NK_MEMO_TABLE_STRATEGY_AUTO` keeps all the records of the memo table.
-   */
+  /** Whether the memoization makes `Regexp.linear_time?` true. */
   bool memo_linear;
   /** Whether a memo location is in a lookbehind; otherwise the records before a try are not read again. */
   bool memo_backward;
@@ -384,11 +381,7 @@ typedef struct ink_program {
   /** The keys in the bits of the memo table for each position; those of the locations with groups are after them. */
   size_t memo_keys;
   size_t memo_all_keys;
-  /**
-   * `memo_all_keys`, with a dependency on the iterations left counted as one
-   * on the number of the iterations, as the matching without the memo table
-   * may reach a key with each of them.
-   */
+  /** `memo_all_keys`, with a dependency on the iterations left counted as one on the number of the iterations. */
   size_t memo_countdown_keys;
   /** Whether an instruction reads the groups set at a depth of the calls. */
   bool has_levels;

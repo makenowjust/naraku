@@ -35,8 +35,7 @@ module Naraku
         :num_shortest_matches, #: usize
         :num_captures, #: u32
         :memo, #: Lowering::memoization
-        # Whether a memo location is in a lookbehind, which reads before the
-        # position where the matching began.
+        # Whether a memo location is in a lookbehind.
         :memo_backward, #: bool
         :prefilter, #: Prefilter::fields
         :nfa, #: Automaton::nfa?

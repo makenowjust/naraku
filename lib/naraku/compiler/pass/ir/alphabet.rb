@@ -10,8 +10,7 @@ module Naraku
       #   %a{fields: op arg next}
       #   type nfa_state = [Internal::nfa_op_t, u32, u32]
       #
-      #   # The ranges are pairs of a first code and a class; a range ends
-      #   # before the first code of the next one.
+      #   # `ranges` are pairs of a first code and a class, up to the next first code.
       #   %a{fields: num_classes invalid end final_newline ranges}
       #   type classes = [u32, u32, u32, u32, Array[u32]]
       #

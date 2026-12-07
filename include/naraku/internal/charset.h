@@ -218,7 +218,7 @@ struct ink_charset {
   /** `{first, last, slot}` sorted by `first`; the codes out of them are one more slot. */
   size_t slot_range_count;
   const uint32_t* slot_ranges;
-  /** NULL for the Unicode charset and those of `ink_charset_builds_string_props`, which have theirs apart. */
+  /** NULL for the Unicode charset and those of `ink_charset_builds_string_props`. */
   const ink_string_props_t* string_props;
 };
 

@@ -49,7 +49,7 @@ typedef struct {
   ink_compiler_copied_t* copies;
   size_t copies_len;
   size_t num_copies;
-  // The last error of the pattern and its span in bytes.
+  // The last error and its span in bytes.
   nk_error_t error_code;
   size_t error_offset;
   size_t error_length;

@@ -5,7 +5,7 @@ module Naraku
     # The rewrites of the tree that the builder makes with the optimizations.
     class TreeRewrites # :nodoc:
       # @rbs!
-      #   # The node whose contents, upper bound and kind it has, and its lower bound.
+      #   # `node` gives its contents, upper bound and kind.
       #   %a{fields: node min}
       #   type repetition = [usize, u32]
 

@@ -20,7 +20,7 @@ module Naraku
       #               | :shortest_match_from | :shortest_match_end | :before_shortest_match
       #               | :loop_before_shortest_match | :call | :return
       #
-      #   # Its labels are the indices of the units of 8 bytes of the instructions.
+      #   # Its labels are indices of units of 8 bytes.
       #   %a{fields: op a b c}
       #   type insn = [opcode, u32, u32, u32]
       #

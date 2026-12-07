@@ -449,7 +449,6 @@ module Naraku
       attr_reader :sets #: Array[Array[C::range]]
       attr_reader :group_lists #: Array[Array[u32]]
       attr_reader :repeats #: Array[repetition]
-      # Whether the contents of each repetition may set a group.
       attr_reader :repeat_sets_groups #: Array[bool]
       attr_reader :looks #: Array[look]
       attr_reader :shortest_match_contents #: Array[shortest_match_contents]
