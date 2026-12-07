@@ -222,13 +222,13 @@ module Naraku
           end
         Node.new(c_value(:NODE_TYPE, type), 0, type == :literal ? node.buf : ''.b, member(node, :min) || 0, capture_num,
                  member(node, :resolved_capture_nums) || [], type == :char_class && empty_string_in?(node.expr),
-                 member(node, :has_depth) || false, member(node, :max),
+                 member(node, :has_depth?) || false, member(node, :max),
                  c_value(:ASSERTION_TYPE, member(node, :assertion_type) || :begin_of_line), expr,
-                 member(node, :ignore_case) || false, (member(node, :case_fold) || CaseFold::DEFAULT).to_ext,
-                 c_value(:CHARSET, member(node, :charset_mode) || :compat), member(node, :string_escapes) || false,
-                 member(node, :class_sets) || false, member(node, :allows_newline) || false,
+                 member(node, :ignore_case?) || false, (member(node, :case_fold) || CaseFold::DEFAULT).to_ext,
+                 c_value(:CHARSET, member(node, :charset_mode) || :compat), member(node, :string_escapes?) || false,
+                 member(node, :class_sets?) || false, member(node, :allows_newline?) || false,
                  c_value(:QUANTIFIER_TYPE, member(node, :quantifier_type) || :greedy),
-                 member(node, :is_ascii_only) || false, member(node, :depth) || 0, node.span_offset, node.span_length)
+                 member(node, :ascii_only?) || false, member(node, :depth) || 0, node.span_offset, node.span_length)
       end
 
       # Adds the expression `root` of a class (or a character type, a
@@ -244,7 +244,7 @@ module Naraku
           expr = stack.pop
           children = expr_children_of(expr)
           exprs << ClassExpr.new(c_value(:CLASS_EXPR, expr.type), 0, member(expr, :code) || 0,
-                                 member(expr, :is_positive) != false, member(expr, :is_ascii_only) || false,
+                                 member(expr, :positive?) != false, member(expr, :ascii_only?) || false,
                                  c_value(:CHAR_TYPE, member(expr, :char_type) || :word),
                                  c_value(:POSIX_CHAR_CLASS, member(expr, :posix_class) || :alnum), member(expr, :name) || '',
                                  member(expr, :name_offset) || 0, member(expr, :name_length) || 0,
