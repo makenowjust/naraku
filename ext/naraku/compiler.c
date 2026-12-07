@@ -403,7 +403,10 @@ static VALUE case_folds_tables(
     VALUE others = rb_ary_new_capa((long)folded->len);
     for (size_t k = 0; k < folded->len; k++) {
       bool other;
-      check(compiler, ink_case_folds_folded_from_others(compiler, arena, folds, folded->items[k], case_fold, mode, &other));
+      check(
+        compiler,
+        ink_case_folds_folded_from_others(compiler, arena, folds, folded->items[k], case_fold, mode, &other)
+      );
       rb_ary_push(others, NK_RBOOL(other));
     }
     rb_ary_push(folded_from_others, others);
