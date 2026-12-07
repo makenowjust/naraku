@@ -645,7 +645,12 @@ that is not kept), each in C directly. An output is a variable of the call:
 - a `const T**` and the `size_t*` after it (`out_classes` and `out_len` of
   `nk_encoding_fold_classes_cached`) are one output, an Array of the
   elements of C that they give, read in place: its items are those of C, not
-  copied, which the translated methods do not write;
+  copied (in Ruby, a frozen Array). A write of it is an error of the
+  translation: `<<`, `push`, `pop`, `[]=`, `clear` or `sort_by!` of an object
+  of its class (`kikyo/lib/kikyo/views.rb`: a local, an instance variable,
+  an element or a field may have it), or a call of a method or a stage that
+  may write one of them (by its summary). A copy (`dup`) is an Array of its
+  own;
 - `nk_ranges_t` and `nk_strings_t` are converted into their Arrays; another
   output is a value of C.
 

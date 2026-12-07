@@ -3,6 +3,7 @@
 require_relative 'ir'
 require_relative 'types'
 require_relative 'clears'
+require_relative 'views'
 
 module Kikyo
   # The objects of the arena that each function may give out, and so the
@@ -39,15 +40,22 @@ module Kikyo
   # have when it is cleared (`Clears`), and the objects that its items have
   # are put back with them if nothing else may have them either
   # (`clear_contents`).
+  #
+  # A write of an Array that the C API gives read in place is an error
+  # (`Views`).
   class Escapes
+    include Views
+
     # A class of objects: its root (`find`) has the classes of their parts
     # (`parts`, by their keys), whether they may be reachable after the
     # function returns (`escapes`), whether the function, or one that it
     # calls, may allocate one of them or grow one in its `arena` (`dirty`),
-    # and whether one of them may be a constant (`constant`, a static array of
-    # C).
+    # whether one of them may be a constant (`constant`, a static array of
+    # C), whether the function, or one that it calls, may write one of them
+    # (`written`), and the function of the C API that may give one of them
+    # read in place (`view`, a `CApi::Signature`, or nil).
     class Node
-      attr_accessor :parent, :escapes, :dirty, :constant
+      attr_accessor :parent, :escapes, :dirty, :constant, :written, :view
       attr_reader :parts
 
       def initialize(dirty: false, constant: false)
@@ -65,11 +73,12 @@ module Kikyo
 
     # The classes that a function reaches from its ports (`self`, its
     # parameters and its result), as its callers see them: the indices of the
-    # parts of each class (`parts`, by their keys) and whether it is `dirty`,
-    # by its index; the indices of the classes of `self` and of each parameter
-    # (`params`; nil for a port without objects of the arena), and those of
-    # the result (`result`, an Array).
-    Summary = Data.define(:parts, :dirty, :self_port, :params, :result)
+    # parts of each class (`parts`, by their keys), whether it is `dirty`,
+    # whether it is `written` and its `view`, by its index; the indices of the
+    # classes of `self` and of each parameter (`params`; nil for a port
+    # without objects of the arena), and those of the result (`result`, an
+    # Array).
+    Summary = Data.define(:parts, :dirty, :written, :view, :self_port, :params, :result)
 
     # The analyses of `functions` (`IR::Function`), by their methods (each
     # after those of the methods that it calls), with the checks of their
@@ -124,8 +133,12 @@ module Kikyo
       @env = {}.compare_by_identity
       # Each `clear` with the locals at it, each time that it is read.
       @clears = []
+      # Each place that may write the objects of its classes, with them and
+      # the function that it calls (nil for a write of its own).
+      @writes = []
       function.params.zip(@ports) { |local, node| bind(local, [node]) if node }
       run(function.body)
+      check_writes
       [@self, *@ports, *@results].compact.each { escape(it) }
       @summary = summarize(@ports)
       @scratch = @places.each_key.any? { arena_of(it) == 'scratch' }
@@ -213,6 +226,8 @@ module Kikyo
       left.escapes ||= right.escapes
       left.dirty ||= right.dirty
       left.constant ||= right.constant
+      left.written ||= right.written
+      left.view ||= right.view
       right.parts.each do |key, part|
         left = left.find
         left.parts[key] = left.parts.key?(key) ? unify(left.parts[key], part) : part
@@ -263,6 +278,8 @@ module Kikyo
       index = {}.compare_by_identity
       parts = []
       dirty = []
+      written = []
+      view = []
       number = lambda do |node|
         return nil if node.nil?
 
@@ -272,10 +289,12 @@ module Kikyo
         index[node] = parts.size
         parts << nil
         dirty << node.dirty
+        written << node.written
+        view << node.view
         parts[index[node]] = node.parts.transform_values { number.call(it) }
         index[node]
       end
-      Summary.new(parts:, dirty:, self_port: number.call(@self), params: ports.map { number.call(it) },
+      Summary.new(parts:, dirty:, written:, view:, self_port: number.call(@self), params: ports.map { number.call(it) },
                   result: @results.map { number.call(it) }.uniq)
     end
 
@@ -355,20 +374,25 @@ module Kikyo
       when IR::MultiAssign
         values = ir.values.map { value(it) }
         ir.targets.zip(values) { |target, nodes| assign(target, nodes) }
-      when IR::Push then add(ir, ir.array, :items, ir.value)
+      when IR::Push then write(ir, add(ir, ir.array, :items, ir.value))
       when IR::MapPut then put(ir, ir.map, ir.key, ir.value)
       when IR::SetAdd then add(ir, ir.set, :items, ir.item)
       when IR::SetMerge
         set = value(ir.set)
         place(ir, set)
         store(set, :items, part(value(ir.array), :items))
-      when IR::Drop then value(ir.array)
-      when IR::Clear then @clears << [ir, value(ir.target), @env.dup]
-      when IR::SortInPlace then block(ir.block, ir.array)
+      when IR::Drop then write(ir, value(ir.array))
+      when IR::Clear
+        nodes = value(ir.target)
+        write(ir, nodes)
+        @clears << [ir, nodes, @env.dup]
+      when IR::SortInPlace
+        write(ir, value(ir.array))
+        block(ir.block, ir.array)
       when IR::Perform then value(ir.call)
       when IR::Stage
         @stages = true
-        ir.call.args.each { value(it) }
+        stage_writes(ir, ir.call.callee, ir.call.args.map { value(it) })
         # The result is copied into `arena`, and the caller reads nothing that
         # it had before the stage.
         assign(ir.target, [made(ir)]) if ir.target
@@ -451,7 +475,9 @@ module Kikyo
       when IR::InstanceFieldTarget then store(value(target.instance), target.field.name, nodes)
       when IR::ElementTarget
         value(target.index)
-        store(value(target.array), :items, nodes)
+        array = value(target.array)
+        write(target, array)
+        store(array, :items, nodes)
       when IR::MemberTarget then store(value(target.base), target.field, nodes)
       else raise ArgumentError, "unknown target #{target.class}"
       end
@@ -491,7 +517,10 @@ module Kikyo
         part(value(ir.array), :items)
       when IR::InstanceField then part(value(ir.instance), ir.field.name)
       when IR::Member then part(value(ir.base), ir.field)
-      when IR::Pop then part(value(ir.array), :items)
+      when IR::Pop
+        array = value(ir.array)
+        write(ir, array)
+        part(array, :items)
       when IR::Some, IR::Unwrap, IR::Narrowed, IR::ToUnion, IR::Variant then value(ir.value)
       when IR::ByteView
         value(ir.start)
@@ -552,7 +581,10 @@ module Kikyo
         call(ir, ir.init, nodes, ir.args) if ir.init
         nodes
       when IR::MapCache then part(put(ir, ir.map, ir.key, ir.value), :values)
-      when IR::PushValue then add(ir, ir.array, :items, ir.value)
+      when IR::PushValue
+        nodes = add(ir, ir.array, :items, ir.value)
+        write(ir, nodes)
+        nodes
       when IR::Quantified
         elements(ir.array, ir.params).each { |local, nodes| bind(local, nodes) }
         value(ir.cond)
@@ -560,8 +592,9 @@ module Kikyo
       when IR::CCall
         ir.args.each { value(it) }
         # The results are new, of the arena of the call, with all that they
-        # have (one class of the objects of all of them).
+        # have (one class of the objects of all of them), or read in place.
         nodes = [made(ir)]
+        nodes[0].view = ir.function if ir.function.outputs.any? { it.kind == :view }
         ir.results.each { allocate_all(ir, nodes, it) }
         ir.results.any? { Types.arena?(it) } ? nodes : []
       # A constant String is a static array of C.
@@ -662,7 +695,11 @@ module Kikyo
         instantiate.call(index, [made(ir, index)]) unless images.key?(index)
         images[index]
       end
-      images.each { |index, nodes| place(ir, nodes) if summary.dirty[index] }
+      images.each do |index, nodes|
+        place(ir, nodes) if summary.dirty[index]
+        write(ir, nodes, callee) if summary.written[index]
+        nodes.each { it.find.view ||= summary.view[index] }
+      end
       result
     end
   end
