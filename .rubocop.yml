@@ -28,13 +28,11 @@ Layout/FirstHashElementIndentation:
 Layout/LineLength:
   Max: 160
 
-# The type annotations of RBS (`#: TYPE`) of the parts of the compiler
-# translated to C (kikyo/README.md).
+# Kikyo reads the RBS annotations (`#: TYPE`).
 Layout/LeadingCommentSpace:
   AllowRBSInlineAnnotation: true
 
-# The class of a `Data.define` may have only the comments of its members
-# (docs/api/ruby/README.md).
+# A `Data.define` class may hold only the comments of its members.
 Lint/EmptyClass:
   AllowComments: true
 

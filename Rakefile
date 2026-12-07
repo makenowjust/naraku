@@ -7,47 +7,28 @@ require 'rake/file_utils'
 require 'rbconfig'
 require 'shellwords'
 
-# The code that only the tasks use is in rakelib/: the tasks of the generated
-# files (generate.rake, with the generators in rakelib/generators/) and of
-# the data that the repository does not contain (data.rake), which Rake loads
-# after this file, and the libraries that this file requires. The libraries
-# that the tasks share with the tests and the tools are in tools/lib/.
 require_relative 'rakelib/memory_watchdog'
 require_relative 'tools/lib/unicode/version'
 
-# The version of Unicode and the older versions that the Unicode charset
-# answers for (tools/lib/unicode/version.rb).
 UNICODE_VERSION = Unicode::VERSION
 UNICODE_OLDER_VERSIONS = Unicode::OLDER_VERSIONS
 
-# The version of Ruby whose converters the mappings of the compat charsets are
-# checked against (`tools/check_mappings.rb`). Run with that Ruby, e.g.
-# `CONVERTER_RUBY="mise exec ruby@4.0.10 -- ruby" rake lint:mappings`.
+# The mappings of the compat charsets are checked against the converters of
+# this Ruby, run by CONVERTER_RUBY.
 CONVERTER_RUBY_VERSION = '4.0.10'
 
-# The major version of clang-format that the C files are formatted with
-# (`rake format:c`, `rake lint:c`): another major version formats some of them
-# in another way. The CI installs a release of it (.github/workflows/ci.yml).
+# Another major version of clang-format formats some of the C files differently.
 CLANG_FORMAT_MAJOR_VERSION = 23
 
-# The command to load the test files in `dir` (the tests run on the Ruby running
-# rake).
+# The Ruby code that loads the test files in `dir`.
 def test_loader(dir) = "Dir.glob(#{"#{dir}/**/*_test.rb".inspect}).sort.each { require File.expand_path(it) }"
 
-# The define that turns on the assertions of the internal code
-# (naraku/internal/assertions.h) in the builds of the tests (ASSERTIONS_FLAGS
-# of config.mk).
 ASSERTIONS_FLAG = '-DNARAKU_ASSERTIONS'
-# The library of the core built with the tests in C (Makefile), with the
-# assertions, which the CRuby extension of the tests links.
 TEST_LIBRARY = 'build/test-c/plain/libnaraku.a'
 
-# Runs the CRuby tests in `dir` with the extension in `ext_dir`, in JOBS
-# processes (by default, one per processor) that take the tests in turn
-# (test/ruby/test_helper.rb); the output of each process is printed after all have
-# ended. `libs` are more directories to load from. Not through /bin/sh: macOS
-# drops DYLD_* variables of `env` when running a protected binary such as
-# /bin/sh.
+# Runs the CRuby tests in `dir` in JOBS processes, printing the output of each
+# after all have ended. Not through /bin/sh: macOS drops the DYLD_* variables
+# when running a protected binary such as /bin/sh.
 def run_cruby_tests(ext_dir, env = {}, dir: 'test/ruby', libs: [])
   command = [RbConfig.ruby, "-I#{ext_dir}", '-Ilib', *libs.map { "-I#{it}" }, '-e', test_loader(dir), '--',
              *Shellwords.split(ENV.fetch('TESTOPTS', ''))]
@@ -76,19 +57,14 @@ def run_cruby_tests(ext_dir, env = {}, dir: 'test/ruby', libs: [])
   end
 end
 
-# Runs the tests in `dir` that do not load Naraku, in one process, under the
-# watchdog of the memory (with the processes that the tests run, as the makes
-# of the tests of the builds).
+# Runs the tests in `dir` that do not load Naraku, in one process, under the memory watchdog.
 def run_ruby_tests(dir)
   command = [RbConfig.ruby, '-e', test_loader(dir), '--', *Shellwords.split(ENV.fetch('TESTOPTS', ''))]
   with_memory_watchdog { |watchdog| run_watched(watchdog, {}, *command, label: "the tests of #{dir}") }
 end
 
-# The processes of the tests run under a watchdog of their memory
-# (rakelib/memory_watchdog.rb): when a process of the tests takes more than
-# MEMORY_LIMIT, the watchdog kills the tests, and the task fails with its
-# report. The block spawns the processes with `watchdog.spawn` and waits for
-# them; then the peak of their memory is printed.
+# When a process of the tests takes more than MEMORY_LIMIT, the watchdog kills
+# the tests, and the task fails with its report.
 def with_memory_watchdog
   watchdog = MemoryWatchdog.new
   yield watchdog
@@ -96,8 +72,7 @@ def with_memory_watchdog
   puts report if report
 end
 
-# Runs a command of the tests as `sh` does (not through /bin/sh), under the
-# watchdog of the memory.
+# Runs a command as `sh` does, but not through /bin/sh, under the memory watchdog.
 def run_watched(watchdog, env, *command, **)
   rake_output_message Shellwords.join(command)
   watchdog.spawn(env, *command, **)
@@ -107,10 +82,8 @@ def run_watched(watchdog, env, *command, **)
   raise "Command failed with status (#{status&.exitstatus}): [#{Shellwords.join(command)}]" unless status&.success?
 end
 
-# Builds libnaraku.a and the CRuby extension with ASan, and runs the CRuby tests.
-# The environment that preloads the ASan runtime into a Ruby built without
-# ASan: on macOS the runtime of clang, and on Linux the one of the compiler of
-# Ruby, which builds the extension (gcc's libasan.so, or clang's).
+# Preloads the ASan runtime into a Ruby built without ASan: that of clang on
+# macOS, and on Linux that of the compiler of Ruby, which builds the extension.
 def asan_preload_env
   if RUBY_PLATFORM.include?('darwin')
     variable = 'DYLD_INSERT_LIBRARIES'
@@ -124,8 +97,6 @@ def asan_preload_env
   runtime ? { variable => runtime } : {}
 end
 
-# The flag of the compiler of Ruby, which builds the extension, that keeps
-# ASan from instrumenting the stack: no redzones around the local variables.
 def asan_no_stack_flag
   `#{RbConfig::CONFIG['CC']} --version`.include?('clang') ? '-mllvm -asan-stack=0' : '--param asan-stack=0'
 end
@@ -133,28 +104,23 @@ end
 def run_cruby_tests_with_asan
   asan = ENV.fetch('ASAN_FLAGS', '-fsanitize=address -fno-omit-frame-pointer')
   sh 'make clean'
-  # With the assertions of the internal code, as the tests in C.
+  # With the internal assertions, as the tests in C.
   sh({ 'CFLAGS' => "-g #{asan} #{ASSERTIONS_FLAG}" }, 'make build/libnaraku.a')
   mkdir_p 'build/ext-asan/naraku'
   Dir.chdir('build/ext-asan/naraku') do
     rm_f Dir['naraku.{bundle,so,dll}']
     # The stack of the extension is not instrumented: an exception of Ruby
-    # leaves its functions by a jump that ASan does not see (`__builtin_longjmp`
-    # in a Ruby built by gcc), so the redzones of their local variables would
-    # stay poisoned, and ASan would report the next use of that stack by Ruby.
-    # The heap is checked, and the stack of the library (libnaraku.a), which no
-    # exception leaves, is instrumented.
+    # leaves its functions by a jump that ASan does not see, so their redzones
+    # would stay poisoned. The library, which no exception leaves, is.
     sh(
       { 'NARAKU_EXT_CFLAGS' => "#{asan} #{asan_no_stack_flag} #{ASSERTIONS_FLAG}", 'NARAKU_EXT_LDFLAGS' => asan },
       "#{RbConfig.ruby} ../../../ext/naraku/extconf.rb > /dev/null && make V=0"
     )
   end
-  # Ruby does not free all at exit, and it gives its threads alternate signal
-  # stacks of its own, which ASan would unmap as its own when a thread ends.
-  # ASan must keep the local variables of the extension on the stack
-  # (`detect_stack_use_after_return=0`, on by default on Linux): it would put
-  # them in frames in the heap, where the GC of a Ruby built without ASan does
-  # not look, so an object held only by a local variable would be freed.
+  # Ruby does not free all at exit, and ASan would unmap the alternate signal
+  # stacks of Ruby's threads as its own. With detect_stack_use_after_return,
+  # the local variables of the extension would live in the heap, where the GC
+  # of Ruby does not look.
   options = { 'ASAN_OPTIONS' => 'detect_leaks=0:use_sigaltstack=0:detect_stack_use_after_return=0' }
   run_cruby_tests('build/ext-asan', options.merge(asan_preload_env))
 ensure
@@ -162,11 +128,7 @@ ensure
   sh 'make clean'
 end
 
-# Builds and runs the tests in C (test/c), which call the core directly,
-# without Ruby: the runner of `make test-c`, under the watchdog of the memory,
-# in JOBS worker processes (by default, one per processor). TESTOPTS is passed
-# to the runner (`--full`, `--exhaustive`, `-j N`, `--all-failures`, `--list`,
-# or patterns of the names of the tests).
+# TESTOPTS is passed to the runner of the tests in C.
 def run_c_tests(config, cc)
   runner = "build/test-c/#{config}/naraku_test"
   args = ['make', runner, "TEST_C_CONFIG=#{config}"]
@@ -178,15 +140,11 @@ def run_c_tests(config, cc)
   end
 end
 
-# Runs the proofs of the scheme API with CBMC and the check that no proof holds
-# vacuously (verify/cbmc/README.md). CBMC runs by hand, not on CI.
 def run_cbmc
   args = %w[SCHEMES HARNESSES].filter_map { |name| "#{name}=#{ENV.fetch(name)}" if ENV.key?(name) }
   sh 'make', '-k', '-C', 'verify/cbmc', "-j#{ENV.fetch('JOBS', Etc.nprocessors)}", *args, 'check'
 end
 
-# The fuzz targets (verify/fuzz/README.md): the files of verify/fuzz/targets,
-# or TARGETS. They run by hand, not on CI.
 FUZZ_DIR = 'verify/fuzz'
 FUZZ_BUILD = 'build/fuzz'
 
@@ -202,8 +160,6 @@ def fuzz_make(*)
   sh('make', '-C', FUZZ_DIR, "-j#{ENV.fetch('JOBS', Etc.nprocessors)}", "TARGETS=#{fuzz_targets.join(' ')}", *)
 end
 
-# Runs each target on its corpus without libFuzzer, as `make replay` (built
-# with CC), under the watchdog of the memory.
 def replay_fuzz_corpus
   fuzz_make(*fuzz_targets.map { "../../#{FUZZ_BUILD}/replay/bin/#{it}" })
   with_memory_watchdog do |watchdog|
@@ -214,17 +170,12 @@ def replay_fuzz_corpus
   end
 end
 
-# The environment of libFuzzer: its temporary files in the build.
 def fuzz_env
   tmp = File.expand_path("#{FUZZ_BUILD}/tmp")
   mkdir_p tmp
   { 'TMPDIR' => tmp }
 end
 
-# Runs each target for TIME seconds (by default 30) in JOBS processes (libFuzzer's
-# -fork), from its corpus and its seeds (`rake verify:fuzz:seed`), into
-# build/fuzz/corpus/<target>; a failing input is written to
-# build/fuzz/artifacts/<target>/. MAX_LEN is the longest input (by default 4096).
 def run_fuzz
   fuzz_make
   time = Integer(ENV.fetch('TIME', '30'))
@@ -241,10 +192,6 @@ def run_fuzz
   abort "The fuzzing of #{failed.join(', ')} found failing inputs (#{FUZZ_BUILD}/artifacts)." unless failed.empty?
 end
 
-# Minimizes the corpus of each target: the inputs of verify/fuzz/corpus/<target>
-# and of build/fuzz/corpus/<target> (the runs of `rake verify:fuzz`) that
-# reach some coverage not reached by smaller ones (libFuzzer's -merge=1)
-# become the new verify/fuzz/corpus/<target>.
 def merge_fuzz_corpus
   fuzz_make
   fuzz_targets.each do |target|
@@ -267,9 +214,8 @@ task :build do
 end
 
 namespace :build do
-  # The extension links the library of the objects of the tests in C, which
-  # check the assertions of the internal code (naraku/internal/assertions.h),
-  # not build/libnaraku.a, which does not.
+  # The library of the tests in C has the internal assertions; build/libnaraku.a
+  # does not.
   desc 'Build the CRuby extension (ext/naraku), the entry point of the tests in Ruby, with the assertions'
   task :ext do
     sh "make #{TEST_LIBRARY}"
@@ -318,16 +264,12 @@ namespace :test do
     end
   end
 
-  # Kagura (kagura/), the reference implementation, is not a part of Naraku:
-  # a plain implementation of the matching on the tree of the parser, which
-  # defines the results of a matching.
+  # Kagura is not a part of Naraku.
   desc 'Run the tests of Kagura, the reference implementation (kagura/test), with the CRuby extension'
   task kagura: 'build:ext' do
     run_cruby_tests('build/ext', dir: 'kagura/test', libs: ['kagura/lib'])
   end
 
-  # Kikyo (kikyo/) translates the compiler from Ruby to C: its tests check the
-  # C of the constructions, and compare the translated compiler with its Ruby.
   desc 'Run the tests of Kikyo, the translator of the compiler to C (kikyo/test), with the CRuby extension'
   task kikyo: 'build:ext' do
     run_cruby_tests('build/ext', dir: 'kikyo/test', libs: ['kikyo/lib'])
@@ -355,7 +297,6 @@ namespace :lint do
     sh 'make check-format'
   end
 
-  # clang-format is of the major version that the C files are formatted with.
   task :clang_format_version do
     version = begin
       `clang-format --version`[/version (\d+)\./, 1]

@@ -1,31 +1,21 @@
 # frozen_string_literal: true
 
-# The consistent charsets of the Shift_JIS of the Japanese mobile carriers
-# (SJIS-DoCoMo, SJIS-KDDI and SJIS-SoftBank, replicas of Windows-31J in Ruby).
+# The consistent charsets of the Japanese mobile carriers.
 module CompatRules
   module_function
 
-  # The user-defined area of Windows-31J (0xF040..0xF9FC).
+  # The user-defined area of Windows-31J.
   USER_DEFINED_AREA = [*0xF0..0xF9].product([*0x40..0x7E, *0x80..0xFC]).map { |l, t| (l << 8) | t }.freeze
 
-  # The private use area of the emoji of SoftBank (UTF8-SoftBank) for their
-  # Shift_JIS codes: [first code, first private use code, count].
+  # SoftBank's emoji: [first Shift_JIS code, first private use code, count].
   SOFTBANK_PRIVATE_USE = [[0xF941, 0xE001, 0x5A], [0xF741, 0xE101, 0x5A], [0xF7A1, 0xE201, 0x5A],
                           [0xF9A1, 0xE301, 0x4D], [0xFB41, 0xE401, 0x4C], [0xFBA1, 0xE501, 0x3E]].freeze
 
-  # The private use characters of SoftBank, and
-  # sjis-softbank-user-defined-area-as-softbank-emoji: Ruby's SJIS-SoftBank
-  # converter maps the user-defined area to the private use area (as
-  # Windows-31J), and then UTF8-SoftBank reads a private use character as the
-  # emoji of SoftBank there. So a code of the user-defined area whose private
-  # use character is the one of an emoji is that emoji too (e.g. 0xF049 is
-  # U+E009, the one of 0xF949, U+260E).
-  #
-  # sjis-softbank-emoji-area-over-ibm-extensions: the emoji area of SoftBank
-  # 0xFB41..0xFBDE is over the IBM extensions of Windows-31J. Its codes
-  # without an emoji of EmojiSources.txt are SoftBank's own characters (in the
-  # private use area of UTF8-SoftBank, Co), not the kanji of Windows-31J (Ruby
-  # converts neither). Returns these codes.
+  # Ruby's SJIS-SoftBank converter maps the user-defined area to the private
+  # use area as Windows-31J does, and UTF8-SoftBank reads those as SoftBank's
+  # emoji, so such a code is that emoji too. The codes of the emoji area over
+  # the IBM extensions without an emoji in EmojiSources.txt are SoftBank's own
+  # characters (Co). Returns these codes.
   def softbank_private_use(base, unicode, sequences)
     emoji_of = {}
     SOFTBANK_PRIVATE_USE.each do |first, pua, count|
@@ -57,8 +47,8 @@ module CompatRules
     vendor
   end
 
-  # The lines of EmojiSources.txt of the UCD: [Unicode, DoCoMo, KDDI, SoftBank]
-  # (the codes of the carriers are their Shift_JIS codes).
+  # The lines of EmojiSources.txt: [Unicode, DoCoMo, KDDI, SoftBank], the
+  # carriers' codes in Shift_JIS.
   def emoji_sources
     path = File.join(__dir__, '..', '..', '..', 'data', 'unicode', UNICODE_VERSION, 'ucd', 'EmojiSources.txt')
     File.foreach(path).filter_map do |line|
@@ -68,10 +58,8 @@ module CompatRules
     end
   end
 
-  # The charset `name`: Windows-31J (`base`), with the emoji of the carrier
-  # (in the user-defined area) mapped as EmojiSources.txt of the UCD. An emoji
-  # of a sequence of characters (e.g. a keycap) has the properties of its base
-  # character.
+  # Windows-31J with the carrier's emoji mapped as EmojiSources.txt. An emoji
+  # of a sequence has the properties of its base character.
   def carrier_charset(name, base)
     unicode = base.unicode.dup
     sequences = {}
@@ -96,32 +84,19 @@ module CompatRules
     # codes of the user-defined area (Co).
     unconverted = emoji.to_h { [it, NOT_IN_RUBY_CONVERTER] }
     (USER_DEFINED_AREA + vendor).each { unconverted[it] ||= USER_DEFINED_CODE }
-    # The slots of CP932 in the order of Ruby's converters from UTF8-DoCoMo and
-    # so on (enc/trans/emoji_sjis_*.trans: the emoji, JISX0208VDC:NEC,
-    # CP932VDC:NEC_IBM, CP932VDC:IBM, CP932UDA, JISX0208:MS).
+    # The order of Ruby's converters from UTF8-DoCoMo and so on (enc/trans/emoji_sjis_*.trans).
     slots = cp932_slots('NEC special characters', 'NEC-selected IBM extensions', 'IBM extensions', 'user-defined area',
                         'JIS X 0208')
     Charset.new(name:, encoding:, codes: base.codes, unicode:, place: base.place, sequences:, unconverted:, slots:)
   end
 
-  # The UTF-8 of the carriers (UTF8-DoCoMo, UTF8-KDDI, UTF8-SoftBank): the
-  # private use characters of each carrier's emoji, from its Shift_JIS codes,
-  # as each carrier's documents give them (data/mappings/README.md):
-  #
-  # - utf8-docomo-emoji-private-use: the private use character of a Shift_JIS
-  #   code in the order of the user-defined area of Windows-31J (0xF89F is
-  #   U+E63E).
-  # - utf8-kddi-emoji-private-use: the ranges `KDDI_PRIVATE_USE`.
-  # - utf8-softbank-emoji-private-use: `SOFTBANK_PRIVATE_USE`.
-  #
-  # KDDI's ranges: [first Shift_JIS code, last one, first private use character].
+  # KDDI's emoji: [first Shift_JIS code, last one, first private use character].
   KDDI_PRIVATE_USE = [[0xF340, 0xF352, 0xE5CD], [0xF353, 0xF37E, 0xEA80], [0xF380, 0xF3CE, 0xEAAC],
                       [0xF3CF, 0xF3FC, 0xEB0E], [0xF440, 0xF47E, 0xEB3C], [0xF480, 0xF48D, 0xEB7B],
                       [0xF640, 0xF67E, 0xE468], [0xF680, 0xF6FC, 0xE4A7], [0xF740, 0xF77E, 0xE524],
                       [0xF780, 0xF7D1, 0xE563], [0xF7D2, 0xF7E4, 0xEAFB], [0xF7E5, 0xF7FC, 0xE5B5]].freeze
 
-  # The private use character of the emoji of the Shift_JIS code `code` of the
-  # carrier whose Shift_JIS charset is `name`.
+  # The private use character of the carrier's emoji at the Shift_JIS code `code`.
   def carrier_private_use(name, code)
     case name
     when 'sjis_docomo'
@@ -146,15 +121,9 @@ module CompatRules
     end
   end
 
-  # The consistent charset of the UTF-8 of a carrier: the code points as
-  # themselves (the linear ranges), except the private use characters of the
-  # carrier's emoji, which map as its Shift_JIS codes do (by `EmojiSources.txt`
-  # of the UCD; a keycap or a flag to its sequence). Its emoji without a
-  # mapping there stay private use characters (Co), as in UTF-8.
-  #
-  # The slots: the carrier's emoji, then the other code points, in the order
-  # that encoding a character of both chooses (Ruby's converter from UTF-8
-  # gives U+2600 as U+E63E of UTF8-DoCoMo).
+  # The UTF-8 of a carrier: the code points as themselves, except the carrier's
+  # emoji, which map as its Shift_JIS codes do. The emoji slot comes first:
+  # Ruby's converter from UTF-8 gives U+2600 as U+E63E of UTF8-DoCoMo.
   def utf8_carrier_charset(name)
     sjis = name.sub('utf8_', 'sjis_')
     column = { 'sjis_docomo' => 1, 'sjis_kddi' => 2, 'sjis_softbank' => 3 }.fetch(sjis)
@@ -184,7 +153,7 @@ module CompatRules
              ['Unicode', gaps.map { |a, b| a..b }]]
     encoding = { 'utf8_docomo' => 'UTF8-DoCoMo', 'utf8_kddi' => 'UTF8-KDDI', 'utf8_softbank' => 'UTF8-SoftBank' }
                .fetch(name)
-    # Ruby's converter converts only some of the emoji (as for the Shift_JIS).
+    # Ruby's converter converts only some of the emoji.
     unconverted = emoji.to_h { [it, NOT_IN_RUBY_CONVERTER] }
     Charset.new(name:, encoding:, codes: emoji, unicode:, place: {}, sequences:, unconverted:, linear:, slots:)
   end

@@ -1,8 +1,5 @@
 build/
 
-# Downloaded data, not in the repository: the UCD (`rake data:unicode`, into
-# data/unicode/) and the mapping tables that cannot be redistributed
-# (`rake data:mappings`, into data/mappings/downloaded/). The other mapping
-# tables of data/mappings/ are in the repository.
+# Downloaded by `rake data`.
 /data/unicode/
 /data/mappings/downloaded/

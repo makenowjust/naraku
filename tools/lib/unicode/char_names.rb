@@ -1,35 +1,15 @@
 # frozen_string_literal: true
 
 module Unicode
-  # The names of the characters of the UCD, for the lookup of a character by
-  # its name (rakelib/generators/char_names.rb) and its tests
-  # (rakelib/generators/test_data.rb):
-  #
-  # - The names of UnicodeData.txt (the Name property), apart from the names
-  #   derived by rule: the Hangul syllables (NR1 of the Unicode Standard,
-  #   4.8, by the algorithm of 3.12 with the short names of Jamo.txt) and the
-  #   names of a prefix and the code in hexadecimal (NR2, such as
-  #   `CJK UNIFIED IDEOGRAPH-4E00`, whose ranges are the patterns of
-  #   extracted/DerivedName.txt).
-  # - The aliases of NameAliases.txt (all the types).
-  # - The named character sequences of NamedSequences.txt.
-  #
-  # The names, the aliases and the named sequences share one namespace, and
-  # they are matched by the loose matching of UAX #44 for the names of the
-  # characters (UAX44-LM2, https://www.unicode.org/reports/tr44/#UAX44-LM2):
-  # case, white space, `_` and the medial hyphens are ignored, except the
-  # hyphen of U+1180 HANGUL JUNGSEONG O-E. `key` gives the form compared
-  # (`loose_key` that of a name as it is written). The catalog checks that
-  # no two names of different characters (or sequences) have the same key,
-  # with the names derived by rule, and checks the data against
-  # DerivedName.txt.
+  # The names of the characters of the UCD: the names (with those derived by
+  # NR1 and NR2 of the Unicode Standard, 4.8), the aliases and the named
+  # sequences, in one namespace matched by UAX44-LM2.
   class CharNames
     # The character whose medial hyphen is not ignored (UAX44-LM2).
     HYPHEN_KEPT = 0x1180
 
-    # The white space that the names ignore: the characters of ASCII with the
-    # property White_Space (the white space of UAX #44; the names are looked
-    # up as ASCII bytes).
+    # The ASCII characters with White_Space: the names are looked up as ASCII
+    # bytes.
     WHITE_SPACE = "\t\n\v\f\r "
 
     # The Hangul syllables (the Unicode Standard, 3.12).
@@ -43,11 +23,7 @@ module Unicode
     Alias = Data.define(:code, :name, :type)
     Sequence = Data.define(:name, :codes)
 
-    # `names`: code => name of UnicodeData.txt, without the names derived by
-    # rule. `aliases`: the aliases in the order of NameAliases.txt.
-    # `sequences`: the named sequences in the order of NamedSequences.txt.
-    # `patterns`: [prefix, [range, ...]] of the names derived by NR2.
-    # `jamo`: the short names of the jamos, [L, V, T] (T[0] is "").
+    # `names` does not have the names derived by rule.
     attr_reader :names, :aliases, :sequences, :patterns, :jamo
 
     def initialize(version)
@@ -61,22 +37,16 @@ module Unicode
       check_keys
     end
 
-    # The loose form of a name as it is written (UAX44-LM2): medial hyphens
-    # (a hyphen between two letters or digits) removed, unless
-    # `keep_medial_hyphens`, then white space and `_` removed, and lowercase.
+    # The loose form of a name as it is written (UAX44-LM2).
     def self.loose_key(name, keep_medial_hyphens: false)
       name = name.gsub(/(?<=[A-Za-z0-9])-(?=[A-Za-z0-9])/, '') unless keep_medial_hyphens
       name.delete("_#{WHITE_SPACE}").tr('A-Z', 'a-z')
     end
 
-    # The key of the name `name` of `code` (the hyphen of U+1180 is kept).
     def self.key(name, code = nil) = loose_key(name, keep_medial_hyphens: code == HYPHEN_KEPT)
 
-    # The name of a code by NR2 (the prefix and the code in 4 to 6 digits of
-    # uppercase hexadecimal).
     def self.derived_name(prefix, code) = "#{prefix}#{format('%04X', code)}"
 
-    # The name of a Hangul syllable.
     def hangul_name(code)
       index = code - HANGUL_BASE
       l = index / (HANGUL_V_COUNT * HANGUL_T_COUNT)
@@ -87,9 +57,8 @@ module Unicode
 
     def hangul_range = HANGUL_BASE...(HANGUL_BASE + HANGUL_COUNT)
 
-    # Every name: [name, target] for the names of UnicodeData.txt, the names
-    # derived by rule, the aliases and the named sequences, where a target is
-    # a code or an array of codes (a named sequence).
+    # Yields each name and its target: a code, or the codes of a named
+    # sequence.
     def each_name
       return enum_for(:each_name) unless block_given?
 
@@ -118,7 +87,6 @@ module Unicode
       first..(last || first)
     end
 
-    # The patterns of DerivedName.txt (the names derived by NR2), by prefix.
     def load_patterns
       patterns = Hash.new { |hash, key| hash[key] = [] }
       each_line('extracted/DerivedName.txt') do |range, name|
@@ -149,7 +117,6 @@ module Unicode
       @jamo = jamo
     end
 
-    # The derived name of `code` by the patterns, or nil.
     def pattern_name(code)
       @patterns.each do |prefix, ranges|
         return CharNames.derived_name(prefix, code) if ranges.any? { it.cover?(code) }
@@ -175,7 +142,6 @@ module Unicode
       raise 'U+1180 is not HANGUL JUNGSEONG O-E' unless @names[HYPHEN_KEPT] == 'HANGUL JUNGSEONG O-E'
     end
 
-    # A name is words of A-Z, 0-9 and hyphens, separated by one space.
     def check_name(name)
       return if name.match?(/\A[A-Z0-9-]+(?: [A-Z0-9-]+)*\z/) && !name.include?('--')
 
@@ -201,8 +167,6 @@ module Unicode
       end
     end
 
-    # The names of UnicodeData.txt and the names derived by rule are the
-    # names of DerivedName.txt (which lists the Hangul syllables one by one).
     def check_derived_names
       listed = {}
       each_line('extracted/DerivedName.txt') do |range, name|
@@ -219,8 +183,6 @@ module Unicode
       raise 'the names of UnicodeData.txt are not the names of DerivedName.txt' unless listed == @names
     end
 
-    # No two names of different targets have the same key, and the hyphen of
-    # U+1180 is needed for it.
     def check_keys
       target_of = {}
       each_name do |name, target|

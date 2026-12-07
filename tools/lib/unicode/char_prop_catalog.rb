@@ -1,55 +1,21 @@
 require_relative 'ucd'
 
-# Supported Unicode properties:
-#
-# - General_Category
-# - Script
-# - Script_Extensions
-# - Age
-# - Block
-# - Grapheme_Cluster_Break
-# - Canonical_Combining_Class
-# - properties defined in PropList.txt (e.g., White_Space, Bidi_Control, etc.)
-# - Indic_Conjunct_Break (contained in PropList.txt)
-# - propertied defined in DerivedCoreProperties.txt (e.g., Math, Alphabetic, etc.)
-# - properties defined in emoji/emoji-data.txt (e.g., Emoji, Emoji_Presentation, etc.)
-
 module Unicode
   class CharPropCatalog
-    # A list of names of character properties that are supported by Onigmo but
-    # are not defined in the UCD.
-    #
-    # `XPosixPunct` is a non-standard character property that matches not only Unicode
-    # punctuation characters, but also punctuation characters defined in the POSIX
-    # standard.
+    # The properties that Onigmo supports but the UCD does not define.
     NON_STANDARD_CHAR_PROP_NAMES = %w[
       NEWLINE Alpha Blank Cntrl Digit Graph Lower Print XPosixPunct Space Upper XDigit Word Alnum ASCII Punct
       Any Assigned
     ].freeze
 
-    # The white space that the names of the properties ignore: the characters
-    # of ASCII with the property White_Space (U+0009..U+000D and U+0020).
-    #
-    # The loose matching of UAX #44 for the names and the values of the
-    # properties (UAX44-LM3, https://www.unicode.org/reports/tr44/#UAX44-LM3)
-    # ignores "whitespace" without defining it in its rules; the white space
-    # that UAX #44 defines is the property White_Space ("Spaces, separator
-    # characters and other control characters which should be treated by
-    # programming languages as 'white space' for the purpose of parsing
-    # elements"). A name is looked up as ASCII bytes, so the characters of
-    # White_Space out of ASCII never reach the lookup. The generator of the
-    # table (rakelib/generators/unicode_tables.rb) checks this set against
-    # PropList.txt.
+    # UAX44-LM3 ignores "whitespace", which UAX #44 defines as White_Space. A
+    # name is looked up as ASCII bytes, so only the ASCII characters of
+    # White_Space matter.
     IGNORED_WHITE_SPACE = "\t\n\v\f\r ".freeze
 
     def self.normalize_name(name)
-      # The names of the properties are matched as Ruby (Onigmo) matches them,
-      # with the white space of UAX44-LM3: ASCII case, `_`, `-` and white space
-      # are ignored. An initial prefix "is" is not ignored (UTS #18, RL1.2, does
-      # not require it: "implementations are not required to ignore an initial
-      # prefix string of 'is' in property values").
-      #
-      # The names are ASCII, so an ASCII-only case conversion is enough.
+      # As Onigmo matches the names, with the white space of UAX44-LM3. An
+      # initial prefix "is" is not ignored, which UTS #18, RL1.2, allows.
       name.tr('A-Z', 'a-z').delete("-_#{IGNORED_WHITE_SPACE}")
     end
 
@@ -83,8 +49,7 @@ module Unicode
       end
     end
 
-    # The catalog of `version`, made once per process and shared by its
-    # users (none of them changes it).
+    # Shared by its users, none of which changes it.
     def self.shared(version)
       @shared ||= {}
       @shared[version] ||= new(version)
@@ -152,18 +117,14 @@ module Unicode
       non_standards['Space'] = @props['White_Space']
       non_standards['Upper'] = @core_props['Uppercase']
 
-      # NOTE(makenowjust): In the Onigmo implementation, this value is explicitly given.
-      # However, this value is just the same as the `ASCII_Hex_Digit` property defined in
-      # the UCD, so we can just use that instead.
+      # Onigmo lists it explicitly, but it is the same as `ASCII_Hex_Digit`.
       non_standards['XDigit'] = @props['ASCII_Hex_Digit']
 
       non_standards['Word'] =
         non_standards['Alpha'] | @gc['M'] | non_standards['Digit'] | @gc['Pc'] | @props['Join_Control']
       non_standards['Alnum'] = non_standards['Alpha'] | non_standards['Digit']
 
-      # NOTE(makenowjust): This value is also explicitly given in the Onigmo implementation,
-      # but it is just the same as the `Basic Latin` block (actually, it is aliased with `ASCII`),
-      # so we can just use that instead.
+      # Onigmo lists it explicitly, but it is the same as the `Basic Latin` block.
       non_standards['ASCII'] = @blocks['Basic Latin']
 
       non_standards['Punct'] = @gc['P']
@@ -249,7 +210,7 @@ module Unicode
       value_name = @prop_value_aliases['gc'][short_value_name] || short_value_name
       value_name_aliases = @prop_value_aliases_inv['General_Category'][value_name] || []
       value_name_aliases << value_name
-      # These aliases are conflict with non-standard character types, so we need to exclude them.
+      # These aliases conflict with the non-standard properties.
       value_name_aliases -= %w[digit cntrl punct]
       add_char_prop_pv('General_Category', value_name, range_set, value_name_aliases)
     end

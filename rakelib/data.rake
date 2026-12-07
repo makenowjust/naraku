@@ -4,16 +4,8 @@ require 'digest'
 require 'fileutils'
 require 'open-uri'
 
-# The data that the repository does not contain, downloaded by `rake data`:
-# the UCD of the versions of Unicode (`rake data:unicode`, into data/unicode),
-# and the mapping tables that cannot be redistributed (`rake data:mappings`,
-# into data/mappings/downloaded). The generators read them; the generated
-# files are in the repository.
 module Downloads
-  # The Unicode Character Database (UCD) and the emoji data of a version of
-  # Unicode, in data/unicode/VERSION.
   module UCD
-    # The files of the UCD.
     FILES = %w[
       Blocks.txt
       CompositionExclusions.txt
@@ -42,7 +34,6 @@ module Downloads
       extracted/DerivedNumericValues.txt
     ].freeze
 
-    # The files of the `emoji` directory.
     EMOJI_FILES = %w[
       emoji-sequences.txt
       emoji-zwj-sequences.txt
@@ -50,10 +41,8 @@ module Downloads
 
     module_function
 
-    # Whether the UCD of `version` is there.
     def present?(version) = File.exist?(path_for(version, :ucd, 'UnicodeData.txt'))
 
-    # The URL of a file of the type (:ucd or :emoji) of the version.
     def url_for(version, type, file)
       case type
       when :ucd
@@ -72,10 +61,8 @@ module Downloads
       end
     end
 
-    # The local path of a file of the type of the version.
     def path_for(version, type, file) = File.join('data/unicode', version, type.to_s, file)
 
-    # Downloads the files of the versions.
     def download_versions(versions)
       versions.each do |version|
         FILES.each { download(version, :ucd, it) }
@@ -83,8 +70,7 @@ module Downloads
       end
     end
 
-    # Downloads a file of the type of the version. A file that is already there
-    # is not downloaded again unless the one of the site is newer.
+    # A file already there is downloaded again only when the one of the site is newer.
     def download(version, type, file)
       url = url_for(version, type, file)
       path = path_for(version, type, file)
@@ -92,9 +78,7 @@ module Downloads
       mtime = File.mtime(path) if File.exist?(path)
 
       options = {
-        # I don't know why but downloading some files under `emoji` directory with
-        # `If-Modified-Since` header causes 520 error, so we only set the header
-        # for non `emoji` files.
+        # Some files under `emoji` fail with the error 520 with `If-Modified-Since`.
         'If-Modified-Since' => type == :emoji ? nil : mtime&.httpdate,
       }.compact
 
@@ -116,19 +100,12 @@ module Downloads
     end
   end
 
-  # The mapping tables that the repository does not contain (their terms do not
-  # allow redistributing them, or state no terms; see COPYRIGHT), in
-  # data/mappings/downloaded (where tools/lib/compat_rules.rb reads them).
-  #
-  # Each table is checked against its SHA-256 (data/mappings/README.md lists
-  # their sources). A table that is already there with its SHA-256 is not
-  # downloaded again. `rake generate`, `rake lint` and `rake test:ruby` download
-  # the missing ones first.
+  # The mapping tables that the repository must not contain: their terms do not
+  # allow redistributing them, or state no terms.
   module Mappings
-    # The directory of the tables, relative to the top of the repository.
     DIR = 'data/mappings/downloaded'
 
-    # The tables: the name in DIR => [URL, SHA-256].
+    # The name in DIR => [URL, SHA-256].
     FILES = {
       'GB12345.TXT' => [
         'https://web.archive.org/web/20020313064201id_/http://www.unicode.org:80/Public/MAPPINGS/OBSOLETE/EASTASIA/GB/GB12345.TXT',
@@ -164,14 +141,13 @@ module Downloads
       ],
     }.freeze
 
-    # The tries of a download (the Internet Archive sometimes fails for a while).
+    # The Internet Archive sometimes fails for a while.
     ATTEMPTS = 3
 
     class Error < StandardError; end
 
     module_function
 
-    # The path of the table `name`, relative to the top of the repository.
     def path(name) = File.join(DIR, name)
 
     def valid?(name)
@@ -179,16 +155,13 @@ module Downloads
       File.file?(file) && Digest::SHA256.file(file).hexdigest == FILES.fetch(name)[1]
     end
 
-    # The tables that are missing or differ from their SHA-256.
     def missing = FILES.keys.reject { valid?(it) }
 
     def download_missing(out: $stdout)
       missing.each { download(it, out:) }
     end
 
-    # The files of the repository (`git ls-files`, with the staged ones) that
-    # are downloaded tables: the files of DIR, and the files named as a table
-    # anywhere else (`rake lint:downloaded_mappings`).
+    # The files of DIR, and the files named as a table anywhere else.
     def tracked_tables
       files = IO.popen(%w[git ls-files -z], &:read)
       raise Error, '`git ls-files` failed: the check needs the repository' unless Process.last_status.success?
@@ -197,7 +170,6 @@ module Downloads
       files.split("\0").select { it.start_with?("#{DIR}/") || names.include?(File.basename(it)) }
     end
 
-    # Downloads the table `name`, and writes it only when it has its SHA-256.
     def download(name, out: $stdout)
       url, sha256 = FILES.fetch(name)
       file = path(name)
@@ -242,8 +214,6 @@ namespace :data do
     Downloads::UCD.download_versions([UNICODE_VERSION, *UNICODE_OLDER_VERSIONS].reject { Downloads::UCD.present?(it) })
   end
 
-  # The mapping tables that the repository does not contain (their terms do
-  # not allow redistributing them, or state no terms; see COPYRIGHT).
   desc 'Download the mapping tables that are not in the repository into data/mappings/downloaded'
   task :mappings do
     Downloads::Mappings.download_missing
@@ -253,8 +223,6 @@ namespace :data do
 end
 
 namespace :lint do
-  # The tables of Downloads::Mappings must not be in the repository: their
-  # terms do not allow redistributing them, or state no terms (COPYRIGHT).
   desc 'Check that the repository does not contain the mapping tables that are downloaded (data:mappings)'
   task :downloaded_mappings do
     tables = Downloads::Mappings.tracked_tables

@@ -9,34 +9,27 @@ require_relative '../../tools/lib/unicode/string_props'
 
 module Generators
   # The generator of the tables of the consistent charset of a non-Unicode
-  # encoding (see `include/naraku/internal/charset.h`): the table from codes to
-  # Unicode, the user-defined area, the valid codes, the case folding, and the
-  # strings of the properties of strings of emoji in its codes. The sets of the
-  # properties of characters are not in the tables: they are derived at run time
-  # from the table and the Unicode properties, and cached by the host.
-  #
-  # The table from codes to Unicode is the correct data of
-  # `tools/lib/compat_rules.rb` (the original tables and the alignments to Ruby's
-  # converters), without the quirks of Onigmo.
-  # The properties are derived from it at run time.
+  # encoding. The sets of the properties of characters are not in the tables:
+  # they are derived at run time from the table and the Unicode properties, and
+  # cached by the host.
   class ConsistentCharset
     NOTICE = GeneratedFiles.notice(__FILE__)
 
-    # The user-defined areas (Co, as Unicode's private use area), and the
-    # character sets that only Emacs defines in Emacs-Mule (Co).
-    # (The user-defined area of Windows-31J is mapped to the private use area.)
+    # The user-defined areas (Co), and the character sets that only Emacs
+    # defines in Emacs-Mule. The user-defined area of Windows-31J is mapped to
+    # the private use area.
     USER_DEFINED_AREAS = {
       'shift_jis' => [0xF040..0xF9FC],
       'euc_jp' => [0xF5A1..0xFEFE, 0x8FF5A1..0x8FFEFE],
-      # KS X 1001: the rows 41 and 94 are for user-defined characters (as in CP949, which does not map them).
+      # KS X 1001 reserves the rows 41 and 94 for user-defined characters; CP949 does not map them.
       'euc_kr' => [0xC9A1..0xC9FE, 0xFEA1..0xFEFE],
       'cp949' => [0xC9A1..0xC9FE, 0xFEA1..0xFEFE],
       # GB2312: the rows 10..15 and 88..94, the user-defined areas 1 and 2 of GBK and GB 18030.
       'gb2312' => [0xAAA1..0xAFFE, 0xF8A1..0xFEFE],
       # GB12345: the same, without its rows 88 and 89 (which have characters).
       'gb12345' => [0xAAA1..0xAFFE, 0xFAA1..0xFEFE],
-      # GBK: the user-defined areas 1 (AAA1..AFFE) and 2 (F8A1..FEFE) with the second bytes A1..FE, and 3
-      # (A140..A7A0) with the second bytes 40..A0 (the codes between are GBK/4 and GBK/5).
+      # GBK: the user-defined areas 1 and 2 with the second bytes A1..FE, and 3
+      # with the second bytes 40..A0.
       'gbk' => [*[*0xAA..0xAF, *0xF8..0xFE].map { ((it << 8) | 0xA1)..((it << 8) | 0xFE) },
                 *(0xA1..0xA7).map { ((it << 8) | 0x40)..((it << 8) | 0xA0) }],
       'big5' => [0xFA40..0xFEFE],
@@ -44,16 +37,12 @@ module Generators
       'stateless_iso_2022_jp_kddi' => CompatRules::STATELESS_KDDI_EMOJI_ROWS,
     }.freeze
 
-    # The linear form of the code points as themselves (the UTF-8 of the Japanese
-    # mobile carriers): a code point out of the linear ranges is in the table from
-    # codes to Unicode, and a character may have a code in both (U+2600 and the
-    # private use character of an emoji of it).
+    # The code points as themselves: a character may have a code both in the
+    # table and in the linear ranges.
     UNICODE_LINEAR_FORM = 'INK_CHARSET_LINEAR_UNICODE'
 
-    # The sets of properties given directly to codes without a Unicode mapping
-    # (characters not in Unicode yet): the properties of a character of Unicode,
-    # without the ones of the code point itself (its block, its age, and the
-    # properties of a list of code points: Unified_Ideograph, Radical).
+    # The sets of properties given directly to codes not in Unicode yet: those
+    # of a character of Unicode, without the ones of the code point itself.
     DIRECT_PROPS_SETS = {
       # An ideograph: Lo, Han, Ideographic (as U+4E00).
       'han-ideograph' => 0x4E00,
@@ -62,14 +51,12 @@ module Generators
     }.freeze
     DIRECT_PROPS_EXCLUDED = /\A(BLOCK_|AGE_|UNIFIED_IDEOGRAPH\z|RADICAL\z)/
 
-    # Apple's transcoding hints (U+F860..U+F87F of MacJapanese's JAPANESE.TXT):
-    # not characters of the text.
+    # Apple's transcoding hints are not characters of the text.
     APPLE_TRANSCODING_HINTS = 0xF860..0xF87F
 
-    # The tables of the consistent charset NAME (`charset_NAME_consistent.c`).
     def self.generate(out, version, name, symbol, scheme) = new(version, name, symbol, scheme).write(out)
 
-    # The code of the index `index` of the linear area (as `linear_code` of src/encoding/charset/mapped.c).
+    # As `linear_code` of src/encoding/charset/mapped.c.
     def self.linear_code(form, index)
       return index if form == UNICODE_LINEAR_FORM
       raise "unknown form of linear ranges: #{form}" unless form == 'INK_CHARSET_LINEAR_GB18030_FOUR_BYTE'
@@ -99,7 +86,6 @@ module Generators
       @cs = CompatRules.charset(name)
       @case_map = Unicode::CaseMap.shared(version)
       @unicode_form = @cs.linear && @cs.linear[:form] == UNICODE_LINEAR_FORM
-      # The names of the static tables: the symbol without the prefix of the library.
       @prefix = symbol.delete_prefix('ink_').upcase
       build_folds
       check_linear_ranges
@@ -120,16 +106,13 @@ module Generators
     def build_folds
       cs = @cs
       case_map = @case_map
-      # Codes mapped to the same Unicode character (e.g. EUC-JP 0x7E and 0x8FA2B7,
-      # both U+007E): the reverse table (for the case mapping) maps the character to
-      # the smallest code, and the case folding keeps each uncased one alone
-      # (`restrict` keeps a code that folds to itself).
+      # Codes mapped to the same character: the reverse table maps the character
+      # to the smallest code, and the case folding keeps each uncased one alone.
       code_of = @code_of = {}
       cs.unicode.sort.each { |code, u| code_of[u] ||= code }
       folds = []
-      # The linear area (the four-byte codes of GB18030): `code_of` also finds the characters
-      # of the linear ranges, and the characters of the ranges that fold have their
-      # foldings (`build_folds` covers the codes of `unicode` only).
+      # `code_of` also finds the characters of the linear ranges, and the
+      # characters of the ranges that fold have their foldings.
       if cs.linear
         linear_code_of = @linear_code_of = lambda do |u|
           first, _, base = cs.linear[:ranges].find { |a, b, v| u >= v && u - v <= b - a }
@@ -137,11 +120,10 @@ module Generators
           index && linear_code(cs.linear[:form], index)
         end
         code_of.default_proc = proc { |_, u| linear_code_of.call(u) }
-        # With the code points as themselves, every character has its own code
-        # point as its code (the one its folding goes to), besides the table.
+        # With the code points as themselves, a folding goes to the code point.
         code_of.clear if @unicode_form
         # With the code points as themselves, the codes of the linear ranges fold
-        # as in Unicode at run time, and the tables have only the codes out of them.
+        # as in Unicode at run time.
         unless @unicode_form
           explicit = cs.unicode.values.to_set
           @linear_unicode = case_map.fold_items.keys.filter_map do |u|
@@ -154,10 +136,9 @@ module Generators
         end
       end
       folds += CompatRules.build_folds(cs, case_map, code_of)
-      # The codes of one cased character (e.g. the Roman numerals of NEC and of IBM
-      # in Windows-31J) are in one class (only the cased ones: the duplicated codes
-      # of a kanji do not match each other under `/i`): a code
-      # other than the smallest one folds to it when its character folds to itself.
+      # The codes of one cased character are in one class: a code other than the
+      # smallest one folds to it when its character folds to itself. The
+      # duplicated codes of a kanji do not match each other under `/i`.
       cs.unicode.group_by { |_, u| u }.each do |u, entries|
         codes = entries.map(&:first)
         codes << linear_code_of.call(u) if @unicode_form && linear_code_of.call(u)
@@ -172,12 +153,9 @@ module Generators
           folds << CompatRules::Fold.new(code:, to: [code_of[u]], full_only: false)
         end
       end
-      # The case of a code mapped to a sequence is the case of the sequence: it folds to the code mapped to the folding of its
-      # sequence, character by character, if the charset has one (e.g. MacJapanese
-      # 0x85AB "XIII" folds to 0x85BF "xiii"; no sequence of JIS X 0213 has one). As
-      # for a character, the codes of one cased sequence are one class, and the codes
-      # of an uncased one (e.g. the same emoji of SJIS-SoftBank at two codes) stay
-      # apart.
+      # The case of a code mapped to a sequence is the case of the sequence,
+      # character by character, if the charset has a code of the result. As for a
+      # character, the codes of one cased sequence are one class.
       code_of_sequence = @code_of_sequence = cs.sequences.sort.group_by(&:last).transform_values { it.first.first }
       cs.sequences.sort.each do |code, seq|
         targets = %i[simple full].map do |mode|
@@ -195,18 +173,13 @@ module Generators
     end
 
     def check_linear_ranges
-      # The Unicode character of a code of the linear ranges of the code points as
-      # themselves (nil out of them).
       @linear_unicode_of = lambda do |code|
         first, _, base = @cs.linear[:ranges].find { |a, b, _| code.between?(a, b) } if @unicode_form
         first && (base + code - first)
       end
-      # With the code points as themselves, the case folding of a code of the linear
-      # ranges is the one of Unicode without the locales (`nk_encoding_fold` reads
-      # Unicode for it), and the tables of the case folding and of the constant names
-      # have only the codes out of the ranges (the codes of the table above). Those
-      # must have no case in Unicode as code points (the private use characters), so
-      # that Unicode does not fold them, and fold only to codes of the ranges.
+      # With the code points as themselves, a code of the linear ranges folds as
+      # Unicode at run time, so the codes of the table must have no case in
+      # Unicode as code points, and fold only to codes of the ranges.
       return unless @unicode_form
 
       cased_as_code_points = %w[UPPER LOWER].map { |name| catalog.char_props.find { it.constant_name == name } }
@@ -233,12 +206,9 @@ module Generators
       end
       raise 'a code with direct properties has a mapping' if cs.direct_props.any? { |code, _| cs.unicode.key?(code) }
 
-      # The case mapping of strings of a mapped charset goes through Unicode, and a
-      # code without a Unicode character stays as it is (`case_map_any` of
-      # src/encoding/encoding.c), as its case folding: that is right only because
-      # such a code has no case. So a code without a mapping has no case in either
-      # mode: the properties given directly have no case, and a code with case in
-      # the compat charset of an encoding of this charset has a mapping here.
+      # The case mapping of a mapped charset goes through Unicode, and a code
+      # without a Unicode character stays as it is: that is right only because
+      # such a code has no case in either mode.
       case_props = %w[UPPER LOWER CASED CHANGES_WHEN_CASEMAPPED GENERAL_CATEGORY_CASED_LETTER].map do |prop_name|
         catalog.char_props.find { it.constant_name == prop_name } or raise "no property #{prop_name}"
       end
@@ -278,13 +248,10 @@ module Generators
 
     def write(out)
       out.puts "// #{NOTICE}"
-      out.puts "// The consistent charset for #{@cs.encoding}: the table from codes to Unicode #{@version}"
-      out.puts '// (data/mappings with the alignments of tools/lib/compat_rules.rb), and the'
-      out.puts '// case folding restricted to the characters of the charset.'
+      out.puts "// The consistent charset for #{@cs.encoding} (Unicode #{@version})."
       if @unicode_form
-        out.puts '// The codes of the linear ranges are the code points as themselves: their case'
-        out.puts '// folding and their constant names are those of Unicode, and the tables of'
-        out.puts '// them have only the codes out of the ranges.'
+        out.puts '// The codes of the linear ranges are the code points as themselves; the'
+        out.puts '// tables have only the codes out of them.'
       end
       out.puts
       out.puts '#include <naraku/internal/charset.h>'
@@ -301,14 +268,9 @@ module Generators
       write_charset(out)
     end
 
-    # The table from codes to Unicode, by rows of 256 codes (the BMP characters as
-    # 16-bit values; the others as exceptions).
-    # The codes mapped to a sequence (JIS X 0213, MacJapanese) have the properties
-    # of the base character: the first character that
-    # is not one of Apple's transcoding hints (U+F860..U+F87F of MacJapanese's
-    # JAPANESE.TXT: the grouping hints come before the characters, and the variant
-    # tags after them). Their case is by sequence (the folds above, and the case
-    # mapping below).
+    # The table from codes to Unicode, by rows of 256 codes. A code mapped to a
+    # sequence has the properties of its base character, the first that is not
+    # one of Apple's transcoding hints.
     def write_mapping(out)
       @forward = @cs.unicode.merge(@cs.sequences.transform_values { |seq| seq.find { !APPLE_TRANSCODING_HINTS.cover?(it) } })
       rows = @forward.keys.group_by { it >> 8 }.sort
@@ -348,9 +310,8 @@ module Generators
       out.puts
     end
 
-    # The characters that the reverse table needs: only the characters that a
-    # case mapping or the Unicode normalization can give (a mapping to the
-    # character itself needs no entry: the character stays).
+    # The reverse table needs only the characters that a case mapping or the
+    # Unicode normalization can give.
     def reverse_targets
       case_map = @case_map
       targets = Set.new
@@ -364,12 +325,8 @@ module Generators
       end
       # The characters of the conditional mappings of SpecialCasing.txt (Final_Sigma and the language rules).
       [0x03C2, 0x0069, 0x0307, 0x0300, 0x0301, 0x0303, 0x012F, 0x006A, 0x0131, 0x0130].each { targets << it }
-      # The characters that the Unicode normalization of a text of the charset can
-      # give besides the characters of the text: the decompositions of its
-      # characters and the composites of them, and the characters of the codes
-      # mapped to a sequence (when the normalization separates them). With the
-      # linear ranges (GB18030, which has every character of Unicode), the
-      # decompositions and the composites of all the characters.
+      # With the linear ranges, which cover every character of Unicode, the
+      # normalization can give the decompositions and composites of all.
       normalization = Unicode::Normalization.shared(@version)
       sequence_chars = @cs.sequences.values.flatten.reject { APPLE_TRANSCODING_HINTS.cover?(it) }
       charset_chars =
@@ -382,9 +339,8 @@ module Generators
         end
       targets.merge(normalization.reachable_characters(charset_chars))
       targets.merge(sequence_chars)
-      # With the code points as themselves (the scheme of UTF-8), the bound of the
-      # normalization of UTF-8 (`nk_encoding_normalize_bound`: at least 3 times the
-      # bytes in every form) holds for the codes of the table too.
+      # The bound of `nk_encoding_normalize_bound` for UTF-8 must hold for the
+      # codes of the table too.
       if @unicode_form
         @cs.unicode.transform_values { [it] }.merge(@cs.sequences).each do |code, chars|
           bytes = %i[nfd nfkd].map { |form| normalization.normalize(chars, form).sum { [it].pack('U').bytesize } }.max
@@ -397,14 +353,12 @@ module Generators
     # The reverse table, and the slots.
     def write_reverse_mapping(out)
       targets = reverse_targets
-      # A character of several codes has an entry per slot (`cs.slots`), in the order
-      # that encoding chooses (the codes out of every slot, then the slots in their
-      # order; the smallest code in a slot): the first entry is the code of the
-      # character, and the case mapping takes the entry in the slot of the original
-      # code when there is one.
+      # A character of several codes has an entry per slot, in the order that
+      # encoding chooses; the case mapping takes the entry in the slot of the
+      # original code.
       slot_of = ->(code) { @cs.slots.index { |_, ranges| ranges.any? { it.cover?(code) } } }
       # With the code points as themselves, a character of the table has its own
-      # code point too (a character only of the linear ranges needs no entry).
+      # code point too.
       @reverse = @cs.unicode.select { |_, u| targets.include?(u) }.group_by(&:last).sort.flat_map do |u, entries|
         entries += [[@linear_code_of.call(u), u]] if @unicode_form && @linear_code_of.call(u)
         entries.map(&:first).sort_by { [slot_of.call(it) || -1, it] }.uniq { slot_of.call(it) }.map { [it, u] }
@@ -424,11 +378,9 @@ module Generators
       out.puts
     end
 
-    # The case mapping of the codes mapped to a sequence: the case of the sequence,
-    # character by character, when the charset has a
-    # code of the result (e.g. MacJapanese 0x85BF "xiii" upcases to 0x85AB "XIII").
-    # Capitalize gives the titlecase of every character, as the titlecase of ⅻ is
-    # Ⅻ. With :turkic, a result out of the charset falls back to the ordinary one.
+    # Capitalize gives the titlecase of every character, as the titlecase of ⅻ
+    # is Ⅻ. With :turkic, a result out of the charset falls back to the ordinary
+    # one.
     def sequence_case_maps
       case_map = @case_map
       maps = []
@@ -481,13 +433,10 @@ module Generators
       out.puts '};'
       out.puts
 
-      # The characters of the codes mapped to a sequence, for the grapheme clusters:
-      # the sequences without Apple's transcoding hints (they are not characters of
-      # the text), each after its length, in the order of `sequence_codes`.
+      # For the grapheme clusters.
       return if @cs.sequences.empty?
 
-      out.puts '// The characters of the codes mapped to a sequence (a row per code, in the order'
-      out.puts "// of #{@prefix}_SEQUENCE_CODES, ended by 0), without Apple's transcoding hints."
+      out.puts "// The characters of the codes mapped to a sequence, without Apple's transcoding hints."
       out.puts "static const uint32_t #{@prefix}_SEQUENCE_CHARS[][INK_CHARSET_SEQUENCE_MAX_CHARS] = {"
       @cs.sequences.sort.each do |code, seq|
         chars = seq.reject { APPLE_TRANSCODING_HINTS.cover?(it) }
@@ -500,8 +449,8 @@ module Generators
       out.puts
     end
 
-    # The valid codes, with the area of the linear ranges (one range of codes;
-    # the codes of the table in it are not repeated), and the private use codes.
+    # The valid codes, with the area of the linear ranges as one range, and the
+    # private use codes.
     def write_valid(out)
       @ascii_identity = (0x00..0x7F).all? { (@cs.unicode[it] || @linear_unicode_of.call(it)) == it }
 
@@ -575,12 +524,9 @@ module Generators
       out.puts
     end
 
-    # The codes that begin a constant name: by the Unicode properties Upper and
-    # Lower of their characters (of the base character for a sequence), or by the
-    # properties given directly, as the properties of a mapped charset at run time;
-    # the user-defined and the unassigned codes have neither. With the code points
-    # as themselves, only the codes out of the linear ranges (the codes of the
-    # ranges answer by the same rule from Unicode at run time).
+    # The codes that begin a constant name, by Upper and Lower of their
+    # characters as the properties of a mapped charset at run time. With the
+    # code points as themselves, only the codes out of the linear ranges.
     def write_constant_start(out)
       cs = @cs
       upper_u = catalog.char_props.find { it.constant_name == 'UPPER' }
@@ -628,11 +574,9 @@ module Generators
       out.puts
     end
 
-    # The properties of strings of emoji in the codes of the charset (most
-    # charsets have no string of them, and no table). With the code points as
-    # themselves, they are the strings of Unicode with the other codes of their
-    # characters in every combination: they are built at run time into the
-    # host's cache (`nk_encoding_string_prop_strings_cached`), not listed here.
+    # The properties of strings of emoji in the codes of the charset. With the
+    # code points as themselves, they are built at run time into the host's
+    # cache.
     def write_string_props(out)
       @has_string_props = false
       unless @unicode_form
@@ -641,9 +585,7 @@ module Generators
       end
       return unless @has_string_props
 
-      out.puts '// The properties of strings of emoji: the strings of Unicode whose characters all'
-      out.puts '// have codes, as every string of codes that maps to one, and the codes mapped to'
-      out.puts '// one of them.'
+      out.puts '// The properties of strings of emoji.'
       Unicode::StringProps.write_table(out, "#{@prefix}_STRING_PROPS", string_props)
       out.puts
     end

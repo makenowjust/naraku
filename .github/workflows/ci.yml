@@ -34,9 +34,7 @@ jobs:
       - name: Test
         run: bundle exec rake test
 
-  # The library at -O3, the level that Ruby builds with, and with a newer GCC
-  # than that of ubuntu-latest: the warnings of GCC differ with the level and
-  # with the version.
+  # Ruby builds at -O3, and the warnings of GCC differ with the level and the version.
   build-o3:
     name: build (gcc 15, -O3)
     runs-on: ubuntu-latest
@@ -53,15 +51,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      # The major version of clang-format that the C files are formatted with
-      # (CLANG_FORMAT_MAJOR_VERSION of the Rakefile).
+      # The major version must match CLANG_FORMAT_MAJOR_VERSION of the Rakefile.
       - name: Install clang-format
         run: pipx install clang-format==23.1.5
       - name: Lint
         run: bundle exec rake lint
 
-  # The tests with the sanitizers, and the fuzz targets on their corpus (the
-  # fuzzing itself and the proofs with CBMC run by hand, not here).
   sanitizers:
     runs-on: ubuntu-latest
     timeout-minutes: 30

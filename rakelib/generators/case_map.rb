@@ -7,15 +7,12 @@ require_relative '../../tools/lib/unicode/trie'
 
 module Generators
   # The generators of the tables of the case mapping and the case folding of
-  # the Unicode charset: the tables of src/encoding/charset/unicode.c, and the
-  # lookup of the information of the codes for the other sources.
+  # the Unicode charset.
   module CaseMapTables
     NOTICE = GeneratedFiles.notice(__FILE__)
 
     module_function
 
-    # The tables of the case mapping of the Unicode charset
-    # (src/encoding/charset/unicode.c).
     def case_maps(out, version)
       out.puts "// #{NOTICE}"
       out.puts
@@ -26,8 +23,7 @@ module Generators
       case_context(out, version, case_map)
     end
 
-    # The declarations of the table of the information of the codes, for the
-    # files other than src/encoding/charset/unicode.c (to look it up inline there).
+    # For the files other than src/encoding/charset/unicode.c, which looks it up inline.
     def case_info_lookup(out, version)
       trie, _, classes = case_info(version, Unicode::CaseMap.new(version))
       out.puts "// #{NOTICE}"
@@ -45,16 +41,13 @@ module Generators
                "((code >> #{b3}) & #{(1 << b2) - 1})] + (code & #{(1 << b3) - 1})];"
       out.puts '}'
       out.puts
-      # The classes of the ASCII codes by one load, for the state of the case
-      # mapping at an ASCII character (the same as in INK_UNICODE_CASE_INFOS).
+      # One load per ASCII character; the same as in INK_UNICODE_CASE_INFOS.
       out.puts '// The classes (INK_CASE_CONTEXT_*) of the ASCII codes.'
       out.puts 'static const uint8_t INK_UNICODE_ASCII_CASE_CLASSES[128] = {'
       (0...128).each_slice(16) { |slice| out.puts "  #{slice.map { classes[it] }.join(', ')}," }
       out.puts '};'
     end
 
-    # The tables of the case folding and of the case mapping of the codes
-    # (`UNICODE_FOLD_ITEMS` and the others).
     def unicode_case_maps(out, case_map)
       flags = {
         fold: 'F',
@@ -200,8 +193,6 @@ module Generators
       out.puts '};'
       out.puts '#undef UI'
 
-      # The reverse of the 1-code foldings: a three-stage table of the index + 1
-      # (one lookup per code). The longer ones are in sorted arrays (below).
       unfold1 = unfold_indices.fetch(1).to_h { |(to_codes, unfold_index)| [to_codes.first, unfold_index + 1] }
       raise 'too many unfold indices' if unfold1.values.max >= 0x10000
 
@@ -226,11 +217,9 @@ module Generators
       end
     end
 
-    # The data for the conditions of SpecialCasing.txt (the Unicode Standard, 3.13,
-    # Table 3-17): the classes of the codes, and the conditional mappings.
-    # More bits of the classes: the first code of a 2- or 3-code folding
-    # (INK_CASE_INFO_UNFOLD2_HEAD and INK_CASE_INFO_UNFOLD3_HEAD), and a code with
-    # conditional mappings (INK_CASE_INFO_CONDITIONAL).
+    # The conditions of SpecialCasing.txt are those of the Unicode Standard, 3.13,
+    # Table 3-17. These bits of the classes are INK_CASE_INFO_UNFOLD2_HEAD,
+    # INK_CASE_INFO_UNFOLD3_HEAD and INK_CASE_INFO_CONDITIONAL.
     UNFOLD2_HEAD = 32
     UNFOLD3_HEAD = 64
     CONDITIONAL = 128
@@ -243,13 +232,10 @@ module Generators
     CONDITIONS = %w[None Final_Sigma After_Soft_Dotted More_Above Before_Dot Not_Before_Dot After_I].freeze
     LANGUAGES = { nil => 'NONE', 'lt' => 'LITHUANIAN', 'tr' => 'TURKIC', 'az' => 'TURKIC' }.freeze
 
-    # The simple mappings: a code other than ASCII without conditional mappings
-    # whose case mappings (upcase, downcase, swapcase and the case folding) are
-    # either itself or one other code, its uppercase (for a lowercase code) or its
-    # lowercase (for an uppercase code, also its case folding), maps by the
-    # distance to it. Returns the index of the distance of each such code (1..127
-    # for a lowercase code, 129..255 for an uppercase code) and the distances by
-    # the index (INK_UNICODE_CASE_SIMPLE_DELTAS; 0 at 0 and 128).
+    # A code other than ASCII without conditional mappings, whose case mappings
+    # are itself or one other code, maps by the distance to it. Returns the index
+    # of the distance of each such code (1..127 for a lowercase code, 129..255
+    # for an uppercase one) and the distances by the index.
     def simple_case_deltas(case_map, classes)
       index = { lower: {}, upper: {} }
       simple = {}
@@ -278,9 +264,6 @@ module Generators
       [simple, deltas]
     end
 
-    # Writes the table of the information of the codes (`case_info`): the
-    # distances of the simple mappings, and the three stages, whose third holds the
-    # information itself.
     def emit_case_info(out, trie, infos, deltas)
       out.puts '// The distances of the simple mappings (the field `simple` of'
       out.puts '// ink_unicode_case_info): 1..127 to the uppercase of a lowercase code, and'
@@ -337,10 +320,6 @@ module Generators
         end
       end
 
-      # The information of each code: its item (a fold item i as i + 1, a case
-      # map item j as 0x8000 | (j + 1), or 0), its classes and its simple mapping
-      # (`simple_case_deltas`), in the third stage of a three-stage table (three
-      # reads per code).
       fold_index = case_map.fold_items.keys.sort.each_with_index.to_h
       case_map_index = case_map.case_map_items.keys.sort.each_with_index.to_h
       raise 'too many fold items' if fold_index.size >= 0x8000
@@ -379,16 +358,12 @@ module Generators
       [Unicode::Trie.new(values, value_bytes: 4), infos, classes, deltas]
     end
 
-    # The information of the codes, and the data for the conditions of
-    # SpecialCasing.txt: the simple mappings of the codes whose full mappings
-    # differ, and the conditional mappings.
     def case_context(out, version, case_map)
       trie, infos, _, deltas = case_info(version, case_map)
       emit_case_info(out, trie, infos, deltas)
 
-      # The simple mappings (UnicodeData.txt) of the codes whose full mappings
-      # (SpecialCasing.txt, unconditional) differ: the case mapping of a mapped
-      # charset falls back to them when the full mapping is out of the charset.
+      # The case mapping of a mapped charset falls back to the simple mappings
+      # when the full mapping is out of the charset.
       simple = []
       full_specials = {}
       Unicode::UCD.send(:load_file, version, :ucd, 'SpecialCasing.txt') do |code, lower, title, upper, conditions|
@@ -415,8 +390,7 @@ module Generators
       out.puts '};'
       out.puts
 
-      # The conditional mappings (with a condition or a language). `tr` and `az`
-      # have the same mappings.
+      # `tr` and `az` have the same mappings.
       maps = []
       Unicode::UCD.send(:load_file, version, :ucd, 'SpecialCasing.txt') do |code, lower, title, upper, conditions|
         next if conditions.empty?

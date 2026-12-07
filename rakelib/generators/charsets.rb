@@ -6,10 +6,9 @@ require_relative '../../tools/lib/unicode/case_map'
 
 module Generators
   # The codes that begin a constant name of Ruby in a charset other than the
-  # Unicode charset (as Ruby's `rb_sym_constant_char_p` for a non-Unicode
-  # encoding): an uppercase code, or a code neither uppercase nor lowercase that
-  # the case folding changes (the full folding when the code has one, otherwise
-  # the simple one, as `nk_encoding_fold` with the full case folding).
+  # Unicode charset, as Ruby's `rb_sym_constant_char_p` for a non-Unicode
+  # encoding does: an uppercase code, or a code neither uppercase nor lowercase
+  # that the case folding changes (the full folding when the code has one).
   #
   # The sets are made at build time, so that `nk_encoding_starts_constant`
   # answers with one lookup. The ranges are arrays of `[from, to]`.
@@ -33,7 +32,6 @@ module Generators
       !i.nil? && ranges[i][0] <= code
     end
 
-    # The codes whose folding (`CompatRules::Fold`s) changes them.
     def changed_by_folding(folds)
       folds.group_by(&:code).filter_map do |code, entries|
         folding = entries.find(&:full_only) || entries.find { !it.full_only }
@@ -47,9 +45,7 @@ module Generators
       normalize(upper + folded.reject { lower.call(it) }.map { [it, it] })
     end
 
-    # Writes to `out` the set `ranges` as the `ink_constant_start_set_t` named
-    # `symbol` (`static` when `static`), with the static array of the ranges
-    # above 0xFF (`PREFIX_CONSTANT_START_RANGES`, when there are some).
+    # With the static array of the ranges above 0xFF, when there are some.
     def write(out, prefix, symbol, ranges, static:)
       bytes = [0, 0, 0, 0]
       wide = []
@@ -71,31 +67,20 @@ module Generators
     end
   end
 
-  # The generators of the tables of the compat charsets (see
-  # `include/naraku/internal/charset.h`) from their correct data and quirks
-  # (`tools/lib/compat_rules.rb`), and of NK_MAX_UNFOLD_ITEMS from the tables of
-  # all the charsets. (The consistent charsets are in consistent_charset.rb.)
-  #
-  # A compat charset (properties, case folding, and the set of the codes that
-  # begin a constant name) and its case mapping of strings (`SYMBOL_case_maps`)
-  # are sources of their own: an encoding takes both (the encodings that share
-  # a compat charset take the same sources, sources.mk). The encodings for prism
-  # (naraku_prism.h) take a copy of the set alone (`prism_constant_start`, the
-  # source `ink_prism_NAME_constant_start` of the API for prism), so that the
-  # charset points only to the data of its source.
+  # The generators of the tables of the compat charsets, and of
+  # NK_MAX_UNFOLD_ITEMS. A compat charset and its case mapping of strings are
+  # sources of their own. The encodings for prism take a copy of the set of the
+  # codes that begin a constant name, so that the charset points only to the
+  # data of its source.
   module Charsets
     NOTICE = GeneratedFiles.notice(__FILE__)
 
     module_function
 
-    # The compat charset NAME (`charset_NAME.c`).
     def compat_charset(out, version, name, symbol, scheme) = CompatTables.new(version, name, symbol, scheme).write_charset(out)
 
-    # The case mapping of strings of the compat charset NAME (`case_maps_NAME.c`).
     def compat_case_maps(out, version, name, symbol, scheme) = CompatTables.new(version, name, symbol, scheme).write_case_maps(out)
 
-    # The copy for prism of the set of the codes that begin a constant name of
-    # the compat charset NAME (`constant_start_NAME.c`).
     def prism_constant_start(out, version, name, symbol, scheme)
       CompatTables.new(version, name, symbol, scheme).write_prism_constant_start(out)
     end
@@ -104,11 +89,8 @@ module Generators
 
     def to_initializer(to) = "{#{(to + ([0] * (3 - to.size))).map { hex(it) }.join(', ')}}"
 
-    # The tables of a compat charset.
     class CompatTables
-      # The properties of the POSIX bracket classes and the like (char_prop
-      # 0..15): for the charsets of single-byte codes, the ctypes of each byte
-      # are looked up directly (as fast as Onigmo's tables of bytes).
+      # The bit of each ctype in the tables of bytes.
       CTYPE_CONSTANTS = %w[NEWLINE ALPHA BLANK CNTRL DIGIT GRAPH LOWER PRINT XPOSIXPUNCT SPACE UPPER XDIGIT WORD ALNUM
                            ASCII PUNCT].freeze
 
@@ -131,7 +113,7 @@ module Generators
         end
         raise 'too long case mapping' if @case_maps.any? { it.to.size > 3 }
 
-        # The names of the static tables: the symbol without the prefix of the library.
+        # The symbol without the prefix of the library.
         @prefix = symbol.delete_prefix('ink_').upcase
 
         build_byte_tables
@@ -142,17 +124,16 @@ module Generators
 
       def to_initializer(to) = Charsets.to_initializer(to)
 
-      # For the charsets of single-byte codes: the case mapping and the ctypes
-      # of each byte, looked up directly (as fast as Onigmo's tables of bytes).
+      # Looked up directly, as fast as Onigmo's tables of bytes.
       def build_byte_tables
         single_byte_props = @table.props.all? { |prop| prop.ranges.all? { |_, b| b < 0x100 } }
         @single_byte = single_byte_props && @case_maps.all? { it.code < 0x100 }
 
-        # The ctypes of the codes above 0xFF, when every ctype has either none of them
-        # or the same one interval of them (the multibyte characters of the CJK
-        # charsets: word, graph and print, as Onigmo decides them by the length of the
-        # code only): the ctypes of the codes up to 0xFF are then looked up in a table
-        # of bytes, and the others by these bits and the interval.
+        # When every ctype has either none of the codes above 0xFF or the same one
+        # interval of them (the multibyte characters of the CJK charsets, which
+        # Onigmo classifies by the length of the code only), the codes up to 0xFF
+        # are looked up in a table of bytes, and the others by these bits and the
+        # interval.
         @wide_ctypes = nil
         @wide_span = nil
         unless single_byte_props
@@ -171,8 +152,8 @@ module Generators
         @byte_case_maps = (build_byte_case_maps if @single_byte)
       end
 
-      # The case mapping of each byte: by the operation and the option, the
-      # mapping of each byte (two bytes as `(second << 8) | first`).
+      # By the operation and the option, the mapping of each byte (two bytes as
+      # `(second << 8) | first`).
       def build_byte_case_maps
         by_key = @case_maps.to_h { [[it.op, it.option, it.code], it.to] }
         CompatRules::CASE_MAP_OPS.map do |op|
@@ -187,7 +168,6 @@ module Generators
         end
       end
 
-      # The codes that begin a constant name.
       def build_constant_start
         prop_ranges = ->(constant_name) { @table.props.find { it.constant_name == constant_name }&.ranges || [] }
         lower_ranges = ConstantStart.normalize(prop_ranges.call('LOWER'))
@@ -208,8 +188,6 @@ module Generators
         out.puts
       end
 
-      # The charset: its properties, its case folding, the ctypes of its bytes
-      # and its set of the codes that begin a constant name.
       def write_charset(out)
         write_header(out, '')
         write_props(out)
@@ -291,7 +269,6 @@ module Generators
         out.puts
       end
 
-      # The case mapping of strings, apart from the charset (an encoding refers to it).
       def write_case_maps(out)
         write_header(out, 'case mapping of strings of the ')
         out.puts "static const ink_charset_case_map_t #{@prefix}_CASE_MAPS[] = {"
@@ -339,16 +316,10 @@ module Generators
     # NK_MAX_UNFOLD_ITEMS
     # -------------------------------------------------------------------------
     #
-    # include/naraku/unfold_limit.h: NK_MAX_UNFOLD_ITEMS, the largest number of
-    # the items of `nk_encoding_unfold` for any charset and any fold flags.
-    #
     # The items of the codes F[0..len) are the codes that fold to a prefix
     # F[0..k) of them (k = 1..len), other than F[0] itself. The number is
-    # computed for the Unicode charset from the UCD (the simple and the full
-    # folding, with and without the Turkic locale), and for the table and the
-    # mapped charsets from their generated tables of the reverse folding (the
-    # simple entries with the simple case folding; with the full one, the full entries and
-    # the simple entries of the codes without a full one).
+    # computed for the Unicode charset from the UCD, and for the other charsets
+    # from their generated tables of the reverse folding.
 
     # The largest number of items of a folded sequence, given the codes that fold
     # to each sequence.
@@ -362,8 +333,7 @@ module Generators
       end.max || 0
     end
 
-    # The name of the charset of the tables `PREFIX_UNFOLDS` in the documentation:
-    # `CHARSET_NAME_COMPAT` and `CHARSET_NAME_CONSISTENT` (and `CHARSET_ASCII`).
+    # The name in the documentation of the charset of the tables `PREFIX_UNFOLDS`.
     def charset_label(prefix)
       m = /\ACHARSET_(\w+?)(?:_(COMPAT|CONSISTENT))?\z/.match(prefix) or raise "unknown charset: #{prefix}"
       m[2] ? "the #{m[2].downcase} charset of #{m[1].downcase}" : "the charset #{m[1].downcase}"
@@ -371,10 +341,9 @@ module Generators
 
     UNFOLD_ENTRY = /\A\s*\{\{(0x\h+), (0x\h+), (0x\h+)\}, (\w+), (\d+), (0x\h+)\},\z/
 
-    # The largest numbers of items of the Unicode charset by the mode
-    # (`limits`), and the codes that fold to each sequence in Unicode without
-    # the locales, by the mode: a mapped charset of the code points as
-    # themselves has them besides its tables.
+    # Returns the codes that fold to each sequence in Unicode without the
+    # locales, by the mode: a mapped charset of the code points as themselves
+    # has them besides its tables.
     def unicode_unfold_limits(version, limits)
       case_map = Unicode::CaseMap.new(version)
       turkic_codes = [0x49, 0x130]
@@ -393,8 +362,6 @@ module Generators
       unicode_codes_of
     end
 
-    # NK_MAX_UNFOLD_ITEMS (include/naraku/unfold_limit.h), from the UCD of
-    # `version` and the generated files of the charsets `headers`.
     def unfold_limit(out, version, *headers)
       raise 'no generated file of a charset' if headers.empty?
 

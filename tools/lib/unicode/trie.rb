@@ -1,25 +1,17 @@
 # frozen_string_literal: true
 
 module Unicode
-  # A three-stage table of an integer value per code (0..0x10FFFF), for a
-  # lookup with a constant number of reads (as fast as Onigmo's tables):
-  #
-  #   STAGE3[STAGE2[STAGE1[code >> (b2 + b3)] + ((code >> b3) & (2^b2 - 1))] + (code & (2^b3 - 1))]
-  #
-  # Equal blocks are shared, and the sizes of the blocks are chosen to make
-  # the tables the smallest.
-  #
-  # The keys may be other than the codes: `limit` is the number of the keys
-  # (e.g. 0x110000 / 32 for the words of 32 bits of a bit per code).
+  # A three-stage table of an integer value per key, for a lookup with a
+  # constant number of reads (as fast as Onigmo's tables). Equal blocks are
+  # shared, and the sizes of the blocks are chosen to make the tables the
+  # smallest.
   class Trie
     CODE_LIMIT = 0x110000
 
     attr_reader :b2, :b3, :stage1, :stage2, :stage3
 
-    # `values` maps keys (codes by default) to their values; the other keys
-    # have `default`. `value_bytes` is the size of an entry of the third stage
-    # when the caller emits it as other values (e.g. a struct per value), for
-    # the choice of the sizes of the blocks.
+    # `value_bytes` is the size of an entry of the third stage when the caller
+    # emits it as other values, for the choice of the sizes of the blocks.
     def initialize(values, default: 0, limit: CODE_LIMIT, value_bytes: nil)
       dense = Array.new(limit, default)
       values.each { |code, value| dense[code] = value }
@@ -45,18 +37,13 @@ module Unicode
       @stage3[@stage2[@stage1[code >> (@b2 + @b3)] + ((code >> @b3) & ((1 << @b2) - 1))] + (code & ((1 << @b3) - 1))]
     end
 
-    # Prints the C definitions: `static const <type> NAME_STAGE{1,2,3}[]` and a
-    # lookup function `static inline <type> function(uint32_t code)`.
     def emit(io, name, function)
       emit_tables(io, name, linkage: 'static ')
       emit_lookup(io, name, function)
     end
 
-    # The C type of the entries of the stage `i` (1, 2 or 3).
     def stage_type(i) = c_type([@stage1, @stage2, @stage3].fetch(i - 1))
 
-    # Prints the tables `stages` with `linkage` (`'static '`, or `''` for the
-    # tables shared with other files, which declare them).
     def emit_tables(io, name, linkage: '', stages: 1..3)
       { 1 => @stage1, 2 => @stage2, 3 => @stage3 }.slice(*stages).each do |i, array|
         io.puts "#{linkage}const #{c_type(array)} #{name}_STAGE#{i}[] = {"
@@ -75,8 +62,8 @@ module Unicode
 
     private
 
-    # Splits `array` into blocks of `n`, shares equal blocks, and returns the
-    # concatenated blocks and the offsets of the blocks for each position.
+    # Returns the concatenated distinct blocks of `n` and the offset of each
+    # block of `array`.
     def share_blocks(array, n)
       offsets = {}
       blocks = []

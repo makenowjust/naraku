@@ -4,56 +4,32 @@ require 'fileutils'
 require 'shellwords'
 
 # Runs the processes of the tests under a limit of their memory, so that a
-# test whose memory runs away is stopped before it takes the memory of the
-# machine. Each process spawned runs in a process group of its own (with the
-# processes it forks, as the workers of the tests in C); the watchdog samples
-# the memory of the processes of the groups every INTERVAL seconds, and when
-# the memory of one of them passes the limit, it kills all the groups that it
-# watches.
+# runaway test is stopped before it takes the memory of the machine. When a
+# process passes the limit, all the process groups watched are killed.
 #
-# The limit is of each process, not of the sum of a group: the processes that
-# run the tests side by side (the workers of the tests in C, which share the
-# group of their runner, and the parts of the tests in Ruby) take the memory of
-# their tests each, as many as JOBS, where a runaway is one process.
+# The limit is of each process, not of a group: the workers that run the tests
+# side by side take memory each, while a runaway is one process.
 #
-# The memory of a process is all that it takes from the machine, also when the
-# system has compressed it or swapped it out:
+# The memory counts what the system has compressed or swapped out. On macOS
+# it is the physical footprint: the resident memory does not count the
+# compressed memory, and macOS compresses most of a runaway. A limit of the
+# address space would not do: macOS does not enforce it, and AddressSanitizer
+# reserves terabytes of address space.
 #
-# - macOS: its physical footprint (`ri_phys_footprint` of `proc_pid_rusage`,
-#   the memory that `top` and the Activity Monitor show). The resident memory
-#   (`ps`) does not count the compressed memory, and a process whose memory
-#   runs away looks small there, as macOS compresses most of it.
-# - Linux: its resident memory and its memory swapped out (`VmRSS` and
-#   `VmSwap` of /proc/PID/status).
-#
-# A limit of the address space (`ulimit -v`) would not do: macOS does not
-# enforce it, and AddressSanitizer reserves terabytes of address space.
-#
-# The limit is MEMORY_LIMIT (`8G`, `500M`; a number alone is in MB), by
-# default 8 GB: some times what a process of the tests with AddressSanitizer
-# takes (some GB), and few enough to leave the machine usable.
-#
-#   watchdog = MemoryWatchdog.new
-#   watchdog.spawn(env, *command, out: log)  # as Process.spawn, more than one at a time
-#   statuses = watchdog.wait                 # the statuses of the processes spawned
-#   abort watchdog.report if watchdog.killed?
+# The default limit is some times what a process of the tests with
+# AddressSanitizer takes, and few enough to leave the machine usable.
 class MemoryWatchdog
   VARIABLE = 'MEMORY_LIMIT'
   DEFAULT_LIMIT = '8G'
   UNITS = { '' => 1024**2, 'M' => 1024**2, 'G' => 1024**3 }.freeze
 
-  # The seconds between two samples of the memory.
   INTERVAL = 0.5
 
-  # The variable that names a directory where each process of the tests
-  # writes the name of the test that it runs, into the first line of the
-  # file named by its process ID (test/ruby/test_helper.rb, test/c/test_main.c,
-  # verify/fuzz/replay.c): the watchdog names the test of the process that
-  # passed the limit when it kills them.
+  # Each process of the tests writes the name of its test to the file named by
+  # its process ID in this directory, for the report.
   RUNNING_DIR_VARIABLE = 'NARAKU_TEST_RUNNING_DIR'
   RUNNING_DIR = 'build/test-running'
 
-  # The limit in bytes, from MEMORY_LIMIT.
   def self.limit(text = ENV.fetch(VARIABLE, DEFAULT_LIMIT))
     match = /\A(\d+(?:\.\d+)?)\s*(?:([MG])B?)?\z/i.match(text.strip)
     bytes = match && (Float(match[1]) * UNITS.fetch(match[2].to_s.upcase)).to_i
@@ -66,7 +42,6 @@ class MemoryWatchdog
     bytes >= 1024**3 ? format('%.1f GB', bytes.fdiv(1024**3)) : format('%d MB', bytes / (1024**2))
   end
 
-  # The memory of the processes on macOS, through libproc.
   class DarwinSampler
     PROC_PGRP_ONLY = 2
     RUSAGE_INFO_V0 = 0
@@ -74,7 +49,6 @@ class MemoryWatchdog
     # the eighth of which is ri_phys_footprint.
     RUSAGE_INFO_V0_SIZE = 16 + (10 * 8)
     PHYS_FOOTPRINT_OFFSET = 16 + (7 * 8)
-    # The processes of a group that one call lists (the tests have far fewer).
     MAX_PIDS = 4096
 
     def initialize
@@ -101,9 +75,7 @@ class MemoryWatchdog
     end
   end
 
-  # The memory of the processes on Linux, from /proc.
   class LinuxSampler
-    # The resident memory and the memory swapped out, in kB.
     MEMORY_LINE = /^Vm(?:RSS|Swap):\s*(\d+)/
 
     def initialize(proc_dir = '/proc')
@@ -129,8 +101,7 @@ class MemoryWatchdog
     end
   end
 
-  # The limit, and the peaks of the memory of a process and of all the
-  # processes (in bytes).
+  # In bytes.
   attr_reader :limit, :peak, :total_peak
 
   def initialize(limit: self.class.limit)
@@ -152,10 +123,7 @@ class MemoryWatchdog
     @running_dir = File.expand_path("#{RUNNING_DIR}/#{Process.pid}")
   end
 
-  # Spawns a process of the tests (the arguments of Process.spawn, the command
-  # as an array: not through a shell) in a process group of its own, without
-  # the standard input. `label` names it in the report (by default, the
-  # command).
+  # Spawns a process of the tests in a process group of its own.
   def spawn(env, *command, label: Shellwords.join(command), **)
     FileUtils.mkdir_p(@running_dir)
     pid = Process.spawn(env.merge(RUNNING_DIR_VARIABLE => @running_dir), [command[0], command[0]], *command.drop(1),
@@ -165,11 +133,8 @@ class MemoryWatchdog
     pid
   end
 
-  # Waits for the processes spawned since the last wait, while it watches
-  # their memory; returns their statuses, in the order of their spawn. When
-  # the memory of a process passes the limit, the groups are killed
-  # (`killed?`). The processes left in a group after the process spawned ends
-  # are killed too.
+  # Waits for the processes spawned since the last wait, while it watches their
+  # memory. The processes left in a group after its process ends are killed too.
   def wait
     pids = @waiting.dup
     @waiting.clear
@@ -192,16 +157,15 @@ class MemoryWatchdog
     end
     statuses.values_at(*pids)
   ensure
-    # Interrupted (as by Ctrl-C, which the groups of the tests do not receive):
-    # the processes do not outlive the watchdog.
+    # Ctrl-C does not reach the groups of the tests: the processes do not
+    # outlive the watchdog.
     (pids - statuses.keys).each { kill_group(it) } if pids && statuses
     FileUtils.rm_rf(@running_dir)
   end
 
   def killed? = !@report.nil?
 
-  # Why the processes were killed, or the peaks of their memory (nil when the
-  # memory is not watched).
+  # Why the processes were killed, or the peaks of their memory.
   def report
     return @report if killed?
 

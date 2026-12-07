@@ -6,24 +6,13 @@ require 'open3'
 require_relative '../generated_files'
 
 module Generators
-  # The generator of the documentation of the C API in Markdown from the headers
-  # (include/*.h and include/naraku/*.h, and include/naraku/internal/*.h with
-  # the headers `'internal'`), as the compiler reads them: the declarations are found in the
-  # syntax tree that clang dumps (`-Xclang -ast-dump=json`) and written as the
-  # text of the header in their ranges (without comments), with the documentation comments
-  # (`/** ... */`) that clang attaches to them (of an enumerator, only the one
-  # written for it) and the values of the
-  # enumerators; the macros are the ones that the preprocessor keeps (`-E -dM`),
-  # written as their definitions in the header, with the comments before them.
+  # The generator of the documentation of the C API from the headers, as the
+  # compiler reads them: the declarations are found in the syntax tree that
+  # clang dumps and written as the text of the header in their ranges, with the
+  # documentation comments that clang attaches to them; the macros are the ones
+  # that the preprocessor keeps, written as their definitions in the header.
   # Nothing is written as clang prints it, so the output does not depend on the
   # version of clang.
-  #
-  # A header is named by its path in include/ (e.g. naraku/scheme.h, or
-  # naraku/internal/charset.h). The public headers are the headers of include/
-  # and include/naraku/, read without the internal ones; `'internal'` takes the
-  # internal ones of include/naraku/internal too. The index lists the headers
-  # and the public declarations without a documentation comment. CLANG is the
-  # command of clang (`clang` by default).
   module ApiDoc
     NOTICE = GeneratedFiles.notice(__FILE__)
     INCLUDE_DIR = File.join(GeneratedFiles::ROOT, 'include')
@@ -31,16 +20,11 @@ module Generators
 
     module_function
 
-    # A declaration of a header: `kind` (:macro, :function, :type, :variable),
-    # its name, the declaration as written in the header, its documentation (nil
-    # without one), its fields and enumerators (`fields`, as `[name, value, text]`:
-    # the value of an enumerator, and the documentation), and its offset in the
-    # header.
+    # `fields` are `[name, value, text]`: the value of an enumerator, and the documentation.
     Entry = Struct.new(:kind, :name, :code, :doc, :fields, :offset, keyword_init: true)
 
-    # The headers, in the order of the translation unit: the ones of include/
-    # first (naraku/prism_encodings.h is a part of naraku_prism.h, which declares
-    # the type that it uses).
+    # The ones of include/ first: naraku/prism_encodings.h is a part of
+    # naraku_prism.h, which declares the type that it uses.
     def header_names(headers)
       raise ArgumentError, "unknown headers: #{headers}" unless %w[public internal].include?(headers)
 
@@ -48,7 +32,6 @@ module Generators
       patterns.flat_map { Dir[File.join(INCLUDE_DIR, it)] }.map { it.delete_prefix("#{INCLUDE_DIR}/") }
     end
 
-    # The translation unit that includes the headers.
     def unit(names) = names.map { "#include <#{it}>\n" }.join
 
     def clang(args, input)
@@ -58,8 +41,7 @@ module Generators
       out
     end
 
-    # The text of a documentation comment `/** ... */` (or `///` lines) without
-    # its marks and the leading `*` of its lines.
+    # The text of a documentation comment without its marks.
     def comment_text(raw)
       lines = raw.sub(%r{\A/\*\*<?}, '').sub(%r{\*/\z}, '').lines.map(&:rstrip)
       lines = lines.map { it.sub(%r{\A\s*///\s?}, '').sub(/\A\s*\*( |\z)/, '').sub(/\A\s+\z/, '') }
@@ -69,8 +51,7 @@ module Generators
       lines.join("\n").force_encoding(Encoding::UTF_8)
     end
 
-    # The range of the documentation comment around `offset` of `source` (an
-    # offset in the comment, as clang gives it).
+    # `offset` is in the comment, as clang gives it.
     def comment_range_at(source, offset)
       start = source.rindex('/**', offset) || source.rindex('///', offset)
       return nil unless start
@@ -81,7 +62,6 @@ module Generators
       start...(finish + 2)
     end
 
-    # The documentation comment around `offset` of `source`.
     def comment_at(source, offset)
       range = comment_range_at(source, offset)
       range && comment_text(source[range])
@@ -104,10 +84,9 @@ module Generators
       offset && comment_at(source, offset)
     end
 
-    # The documentation comment of an enumerator: the one just before it (with
-    # only spaces between them), or the one after it on its line (`/**< ... */`).
-    # clang also gives an enumerator the comment of an enumerator before it, as
-    # only `,` is between them.
+    # The one just before the enumerator, or the one after it on its line. clang
+    # also gives an enumerator the comment of an enumerator before it, as only
+    # `,` is between them.
     def enumerator_comment(member, source)
       offset = comment_offset(member)
       range = offset && comment_range_at(source, offset)
@@ -131,15 +110,13 @@ module Generators
       loc['offset'] + loc['tokLen']
     end
 
-    # The text of `source[from...to]` without comments, its lines without the
-    # spaces at their ends and without the empty ones.
+    # Without comments, trailing spaces and empty lines.
     def code_text(source, from, to)
       text = source[from...to].gsub(%r{/\*.*?\*/}m, '').gsub(%r{//[^\n]*}, '')
       text.lines.map(&:rstrip).reject(&:empty?).join("\n").force_encoding(Encoding::UTF_8)
     end
 
-    # The declaration of a node as written in the header: its range (a function
-    # without its body), with `;`.
+    # A function without its body.
     def declaration_text(node, source)
       from = offset_of(node.dig('range', 'begin'))
       body = (node['inner'] || []).find { it['kind'] == 'CompoundStmt' }
@@ -147,14 +124,12 @@ module Generators
       "#{code_text(source, from, to)};"
     end
 
-    # Whether the range of `inner` is in the range of `outer`.
     def within?(inner, outer)
       offset_of(outer.dig('range', 'begin')) <= offset_of(inner.dig('range', 'begin')) &&
         token_end_of(inner.dig('range', 'end')) <= token_end_of(outer.dig('range', 'end'))
     end
 
-    # The value of the first constant expression in a node (the value of an
-    # enumerator written in the source).
+    # The value of an enumerator written in the source.
     def constant_value(node)
       return Integer(node['value']) if node['kind'] == 'ConstantExpr'
 
@@ -165,9 +140,6 @@ module Generators
       nil
     end
 
-    # The fields of a struct or union with their documentation, and the
-    # enumerators of an enum with their values (the ones not written are the
-    # previous value plus one) and their documentation.
     def tag_fields(node, source)
       next_value = 0
       (node['inner'] || []).filter_map do |member|
@@ -183,7 +155,6 @@ module Generators
       end
     end
 
-    # The entries of the header `name` (in the order of the header).
     def entries_of(name, tree, macros)
       path = File.join(INCLUDE_DIR, name)
       # The offsets of clang are of bytes.
@@ -226,8 +197,6 @@ module Generators
       entries + macro_entries(source, macros)
     end
 
-    # The definition of a macro at `offset` of `source`: its lines (with the ones
-    # continued by `\`).
     def macro_text(source, offset)
       finish = offset
       finish = source.index("\n", finish) + 1 while source[finish..].start_with?(/[^\n]*\\\n/)
@@ -237,10 +206,8 @@ module Generators
 
     def words(text) = text.gsub("\\\n", ' ').split
 
-    # The macros defined in the header `source` (but its include guard) that the
-    # preprocessor keeps (`macros`: name => the words of its definition), as
-    # written in the header: of a macro defined in several places (in branches of
-    # `#if`), the definition that the preprocessor keeps.
+    # Of a macro defined in several branches of `#if`, the definition that the
+    # preprocessor keeps.
     def macro_entries(source, macros)
       guard = source[/^#ifndef\s+(\w+)\s*\n#define\s+\1\b/, 1]
       found = Hash.new { |h, k| h[k] = [] }
@@ -269,7 +236,6 @@ module Generators
       [tree, macros]
     end
 
-    # The description of the header: its `@file` comment, without the `@file` line.
     def header_doc(name)
       source = File.read(File.join(INCLUDE_DIR, name))
       raw = source[%r{/\*\*(?:(?!\*/).)*?@file(?:(?!\*/).)*\*/}m]
@@ -280,8 +246,7 @@ module Generators
     end
 
     # Runs of at least RUN entries of a kind without documentation whose names
-    # share a prefix longer than `nk_` (e.g. the macros of the generated names of
-    # the properties) are shown together.
+    # share a prefix longer than `nk_` are shown together.
     RUN = 5
 
     def prefix_of(names)
@@ -392,9 +357,6 @@ module Generators
       out.puts
     end
 
-    # The page of the header `name` (docs/api/c/NAME.md) among the public headers
-    # (`headers` 'public'), or among all the headers with the internal ones
-    # ('internal').
     def page(out, name, headers = 'public')
       names = header_names(headers)
       raise ArgumentError, "not a header of include/: #{name}" unless names.include?(name)
@@ -403,7 +365,6 @@ module Generators
       write_header_page(out, name, entries_of(name, tree, macros).sort_by(&:offset))
     end
 
-    # The index of the headers (docs/api/c/README.md), as `page`.
     def index(out, headers = 'public')
       names = header_names(headers)
       tree, macros = parse(names)

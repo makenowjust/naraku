@@ -5,32 +5,23 @@ require_relative '../../tools/lib/unicode/char_names'
 require_relative '../../tools/lib/unicode/name_hash'
 
 module Generators
-  # The generator of the table of the names of the characters
-  # (src/encoding/generated/char_names_unicode.h) for the lookup of a
-  # character or a named character sequence by its name
-  # (src/encoding/char_name.c).
+  # The generator of the table of the names of the characters. The names
+  # derived by rule (the Hangul syllables and the names of a prefix and a code)
+  # are not in the table. The other names are records:
   #
-  # The names are those of Unicode::CharNames. The names derived by rule (the
-  # Hangul syllables and the names of a prefix and a code) are not in the
-  # table: the lookup derives them from their rules (the short names of the
-  # jamos, and the prefixes with their ranges). The other names are records:
-  #
-  # - The records are the names of UnicodeData.txt sorted by code, then the
-  #   aliases (in the order of NameAliases.txt, which is by code), then the
-  #   named sequences (in the order of NamedSequences.txt). The code of a name
-  #   is found from its record by the runs of consecutive codes, the code of an
-  #   alias by its own array, and the codes of a named sequence by its index.
-  # - The name of a record is a phrase: the number of its bytes, then its
-  #   words (the parts between the spaces) as their numbers, the most frequent
-  #   words in one byte and the others in two. The words are in a lexicon, each
-  #   word with the high bit set on its last byte. The phrases and the words are
-  #   found by the offsets of every 32 records and of every 16 words (the others
-  #   are skipped from there). The names are as they are written in the UCD,
-  #   so that the data also tells the name of a code.
-  # - The keys of the names (UAX44-LM2; Unicode::CharNames.key) are in a
-  #   perfect hash (Unicode::NameHash) whose slots are the records (or empty).
-  #   The key looked up is compared with the key of the name of its slot,
-  #   made from the phrase: the names are not kept twice.
+  # - The names of UnicodeData.txt sorted by code, then the aliases, then the
+  #   named sequences. The code of a name is found by the runs of consecutive
+  #   codes, the code of an alias by its own array, and the codes of a named
+  #   sequence by its index.
+  # - The name of a record is a phrase: the number of its bytes, then the
+  #   numbers of its words, the most frequent in one byte and the others in
+  #   two. The lexicon sets the high bit on the last byte of each word. The
+  #   phrases and the words are found from the offsets of every 32 records and
+  #   every 16 words. The names are as written in the UCD, so that the data
+  #   also tells the name of a code.
+  # - The keys of the names (UAX44-LM2) are in a perfect hash whose slots are
+  #   the records. The key looked up is compared with the key made from the
+  #   phrase of its slot, so that the names are not kept twice.
   class CharNameTable
     NOTICE = GeneratedFiles.notice(__FILE__)
 
@@ -167,7 +158,6 @@ module Generators
       @displacements, @slots = table
     end
 
-    # The sizes of the arrays.
     def sizes
       {
         'displacements' => @displacements.size * 2,
