@@ -561,6 +561,7 @@ int main(int argc, char** argv) {
   compiler_sets_register(add_case);
   compiler_maps_register(add_case);
   compiler_stages_register(add_case);
+  arena_marks_register(add_case);
   case_files_register(add_case);
   case_set_emit(emit);
 

@@ -5,6 +5,26 @@
 #include <stdint.h>  // for SIZE_MAX
 #include <string.h>  // for memcpy, memset
 
+// Under AddressSanitizer, the bytes that `ink_arena_release` releases in the
+// chunk that stays are poisoned until they are allocated again, so that a read
+// or a write of a released object is reported. Fresh chunks are not poisoned.
+#if defined(__SANITIZE_ADDRESS__)
+#define ARENA_ASAN 1
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define ARENA_ASAN 1
+#endif
+#endif
+
+#ifdef ARENA_ASAN
+#include <sanitizer/asan_interface.h>
+#define ARENA_POISON(ptr, size) ASAN_POISON_MEMORY_REGION((ptr), (size))
+#define ARENA_UNPOISON(ptr, size) ASAN_UNPOISON_MEMORY_REGION((ptr), (size))
+#else
+#define ARENA_POISON(ptr, size) ((void)(ptr), (void)(size))
+#define ARENA_UNPOISON(ptr, size) ((void)(ptr), (void)(size))
+#endif
+
 // A type aligned for any object (C99 has no `max_align_t`).
 typedef union {
   long double ld;
@@ -96,6 +116,7 @@ nk_error_t ink_arena_alloc(nk_arena_t* arena, size_t size, void** out_ptr) {
   chunk->last = chunk->used;
   chunk->used += aligned_size;
   *out_ptr = (unsigned char*)chunk->data + chunk->last;
+  ARENA_UNPOISON(*out_ptr, aligned_size);
   return NK_SUCCESS;
 }
 
@@ -121,7 +142,11 @@ nk_error_t ink_arena_grow(nk_arena_t* arena, void** ptr, size_t old_size, size_t
   if (*ptr != NULL && chunk != NULL && (unsigned char*)*ptr == (unsigned char*)chunk->data + chunk->last) {
     size_t aligned_size = align_up(new_size);
     if (chunk->cap - chunk->last >= aligned_size) {
-      chunk->used = chunk->last + aligned_size;
+      size_t used = chunk->last + aligned_size;
+      if (used > chunk->used) {
+        ARENA_UNPOISON((unsigned char*)chunk->data + chunk->used, used - chunk->used);
+      }
+      chunk->used = used;
       return NK_SUCCESS;
     }
   }
@@ -158,4 +183,29 @@ void ink_arena_free(nk_arena_t* arena) {
   }
   arena->head = NULL;
   arena->size = 0;
+}
+
+ink_arena_mark_t ink_arena_mark(const nk_arena_t* arena) {
+  ink_arena_chunk_t* chunk = arena->head;
+  return (ink_arena_mark_t){
+    .head = chunk,
+    .used = chunk == NULL ? 0 : chunk->used,
+    .last = chunk == NULL ? 0 : chunk->last,
+  };
+}
+
+void ink_arena_release(nk_arena_t* arena, ink_arena_mark_t mark) {
+  ink_arena_chunk_t* chunk = arena->head;
+  while (chunk != mark.head) {
+    ink_arena_chunk_t* next = chunk->next;
+    arena->size -= chunk->cap;
+    NARAKU_XFREE_SIZED(chunk, sizeof(ink_arena_chunk_t) + chunk->cap);
+    chunk = next;
+  }
+  arena->head = chunk;
+  if (chunk != NULL) {
+    ARENA_POISON((unsigned char*)chunk->data + mark.used, chunk->used - mark.used);
+    chunk->used = mark.used;
+    chunk->last = mark.last;
+  }
 }

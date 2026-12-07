@@ -55,4 +55,29 @@ nk_error_t ink_arena_dup(nk_arena_t* arena, const void* src, size_t size, void**
  */
 void ink_arena_free(nk_arena_t* arena);
 
+/**
+ * A point of an arena (`ink_arena_mark`), to which `ink_arena_release`
+ * releases the objects allocated after it.
+ */
+typedef struct {
+  // The chunk allocated last at the mark (`NULL` if the arena was empty).
+  ink_arena_chunk_t* head;
+  // The bytes in use of `head` and the offset of the object allocated last in
+  // it, at the mark.
+  size_t used;
+  size_t last;
+} ink_arena_mark_t;
+
+/**
+ * The point of `arena` after the objects allocated so far.
+ */
+ink_arena_mark_t ink_arena_mark(const nk_arena_t* arena);
+
+/**
+ * Releases the objects of `arena` allocated after `mark`, which was taken of
+ * it: frees the chunks allocated after it, and the object allocated last
+ * before it can again grow in place.
+ */
+void ink_arena_release(nk_arena_t* arena, ink_arena_mark_t mark);
+
 #endif  // NARAKU_INTERNAL_ARENA_H
