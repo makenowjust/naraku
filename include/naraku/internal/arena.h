@@ -51,6 +51,13 @@ nk_error_t ink_arena_calloc(nk_arena_t* arena, size_t size, void** out_ptr);
 nk_error_t ink_arena_grow(nk_arena_t* arena, void** ptr, size_t old_size, size_t new_size);
 
 /**
+ * Grows the object `*ptr` as `ink_arena_grow` does, in `arena`, an object of
+ * `arena` or of `other` (or of neither): the old one, if it is copied, is put
+ * back into the one of them that has it.
+ */
+nk_error_t ink_arena_grow_either(nk_arena_t* arena, nk_arena_t* other, void** ptr, size_t old_size, size_t new_size);
+
+/**
  * Whether `ptr` is in a chunk of `arena`, in its bytes in use.
  */
 bool ink_arena_owns(const nk_arena_t* arena, const void* ptr);

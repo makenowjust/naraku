@@ -27,6 +27,14 @@
 #define ARENA_UNPOISON(ptr, size) ((void)(ptr), (void)(size))
 #endif
 
+// A function of the paths that the allocations at the end of the chunk do not
+// take: not inlined into their function, and laid out apart from it.
+#if defined(__GNUC__) || defined(__clang__)
+#define ARENA_SLOW_PATH __attribute__((noinline, cold))
+#else
+#define ARENA_SLOW_PATH
+#endif
+
 // A type aligned for any object (C99 has no `max_align_t`).
 typedef union {
   long double ld;
@@ -168,13 +176,15 @@ static void pop_free(nk_arena_t* arena, unsigned k) {
   }
 }
 
-// The size and the number of the first object of the free list `k`.
-static void peek_free(const nk_arena_t* arena, unsigned k, size_t* out_size, size_t* out_number) {
+// The entry of the first object of the free list `k` (its size and its
+// number), as a value: a local that the caller takes the address of would make
+// the caller one that the stack protector checks.
+static inline ink_arena_free_t peek_free(const nk_arena_t* arena, unsigned k) {
   ink_arena_free_t* entry = arena->free_lists[k];
   ARENA_UNPOISON(entry, sizeof(ink_arena_free_t));
-  *out_size = entry->size;
-  *out_number = entry->number;
+  ink_arena_free_t first = *entry;
   ARENA_POISON(entry, sizeof(ink_arena_free_t));
+  return first;
 }
 
 static nk_error_t arena_new_chunk(nk_arena_t* arena, size_t min_cap) {
@@ -269,9 +279,9 @@ static void* take_free(nk_arena_t* arena, size_t aligned_size) {
     unsigned shift = lowest_bit(classes);
     k += shift;
     classes >>= shift;
-    size_t size;
-    size_t number;
-    peek_free(arena, k, &size, &number);
+    ink_arena_free_t first = peek_free(arena, k);
+    size_t size = first.size;
+    size_t number = first.number;
     // The numbers go down along a list: if its first object cannot be taken
     // after the mark, none can.
     void* ptr = size >= aligned_size ? take_first(arena, k, size, number) : NULL;
@@ -291,7 +301,10 @@ static void* take_free(nk_arena_t* arena, size_t aligned_size) {
   return NULL;
 }
 
-nk_error_t ink_arena_alloc(nk_arena_t* arena, size_t size, void** out_ptr) {
+// `ink_arena_alloc` with the free lists, or in a new chunk: out of the
+// function of the allocations at the end of the chunk, which are kept with no
+// frame for this one.
+static ARENA_SLOW_PATH nk_error_t alloc_slow(nk_arena_t* arena, size_t size, void** out_ptr) {
   *out_ptr = NULL;
   if (size > SIZE_MAX - ARENA_ALIGN) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
@@ -307,6 +320,23 @@ nk_error_t ink_arena_alloc(nk_arena_t* arena, size_t size, void** out_ptr) {
   return bump_alloc(arena, aligned_size, out_ptr);
 }
 
+nk_error_t ink_arena_alloc(nk_arena_t* arena, size_t size, void** out_ptr) {
+  // With no free list, an object that the chunk allocated last has room for
+  // is allocated at its end. The room is a multiple of `ARENA_ALIGN` (as are
+  // the sizes of the chunks and the bytes in use), so an object of fewer
+  // bytes than it fits it aligned.
+  ink_arena_chunk_t* chunk = arena->head;
+  if (arena->free_classes == 0 && chunk != NULL && size < chunk->cap - chunk->used) {
+    size_t aligned_size = align_up(size == 0 ? 1 : size);
+    chunk->last = chunk->used;
+    chunk->used += aligned_size;
+    *out_ptr = (unsigned char*)chunk->data + chunk->last;
+    ARENA_UNPOISON(*out_ptr, aligned_size);
+    return NK_SUCCESS;
+  }
+  return alloc_slow(arena, size, out_ptr);
+}
+
 nk_error_t ink_arena_calloc(nk_arena_t* arena, size_t size, void** out_ptr) {
   nk_error_t err = ink_arena_alloc(arena, size, out_ptr);
   if (err != NK_SUCCESS) {
@@ -317,6 +347,10 @@ nk_error_t ink_arena_calloc(nk_arena_t* arena, size_t size, void** out_ptr) {
 }
 
 nk_error_t ink_arena_grow(nk_arena_t* arena, void** ptr, size_t old_size, size_t new_size) {
+  return ink_arena_grow_either(arena, NULL, ptr, old_size, new_size);
+}
+
+nk_error_t ink_arena_grow_either(nk_arena_t* arena, nk_arena_t* other, void** ptr, size_t old_size, size_t new_size) {
   if (new_size <= old_size) {
     return NK_SUCCESS;
   }
@@ -350,7 +384,9 @@ nk_error_t ink_arena_grow(nk_arena_t* arena, void** ptr, size_t old_size, size_t
   }
   if (old_size > 0) {
     memcpy(new_ptr, *ptr, old_size);
-    ink_arena_put_back(arena, *ptr, old_size);
+    if (!ink_arena_put_back(arena, *ptr, old_size) && other != NULL) {
+      ink_arena_put_back(other, *ptr, old_size);
+    }
   }
   *ptr = new_ptr;
   return NK_SUCCESS;
@@ -428,10 +464,7 @@ void ink_arena_release(nk_arena_t* arena, ink_arena_mark_t mark) {
     while (classes != 0) {
       unsigned k = lowest_bit(classes);
       classes &= classes - 1;
-      size_t size;
-      size_t number;
-      while ((arena->free_classes & (1ULL << k)) != 0 &&
-             (peek_free(arena, k, &size, &number), number >= mark.free_count)) {
+      while ((arena->free_classes & (1ULL << k)) != 0 && peek_free(arena, k).number >= mark.free_count) {
         pop_free(arena, k);
       }
     }
