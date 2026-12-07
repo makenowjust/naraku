@@ -36,9 +36,9 @@ $ bundle exec rake test          # all the tests below
 $ bundle exec rake test:c        # tests in C, without Ruby
 $ bundle exec rake test:ruby     # tests in Ruby, with the CRuby extension
 $ bundle exec rake test:kagura   # the spec's test cases on Kagura, a plain matcher in Ruby
-$ bundle exec rake test:kikyo    # Kikyo, and the translated compiler against its Ruby
-$ bundle exec rake test:tools    # the Rake tasks and the generators
-$ bundle exec rake test:builds   # the builds that a host may make
+$ bundle exec rake test:kikyo    # tests of Kikyo, the translator of the compiler to C
+$ bundle exec rake test:tools    # tests of the Rake tasks and the generators
+$ bundle exec rake test:builds   # tests of the builds that a host may make
 ```
 
 Options:
