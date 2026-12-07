@@ -5126,6 +5126,35 @@ static inline nk_error_t ink_code_range_array_concat(
 }
 
 /**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline nk_error_t ink_code_range_array_new_filled(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  size_t len,
+  ink_code_range_t item,
+  ink_code_range_array_t** out_array
+) {
+  nk_error_t err = ink_code_range_array_new(compiler, arena, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (len > 0) {
+    void* items = NULL;
+    err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_code_range_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (ink_code_range_t*)items;
+  }
+  for (size_t i = 0; i < len; i++) {
+    (*out_array)->items[i] = item;
+  }
+  (*out_array)->len = len;
+  return NK_SUCCESS;
+}
+
+/**
  * Sorts `array` in place by `compare` (`ink_compiler_sort`): `array.sort_by! { ... }` with the block made
  * a function that compares the items by their keys.
  */

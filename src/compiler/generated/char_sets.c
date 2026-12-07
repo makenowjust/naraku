@@ -632,35 +632,52 @@ static nk_error_t ink_char_sets_prop_ranges(
   nk_error_t err;
   nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_code_range_array_t* ranges;
-  err = ink_code_range_array_new(compiler, arena, &ranges);
-  if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
-  }
-  ink_range_array_t* encoding_prop_ranges_cached = NULL;
+  ink_range_array_t* all = NULL;
   nk_ranges_t ranges_2 = {0};
   err = nk_encoding_prop_ranges_cached(self->enc, mode, prop, self->prop_cache, &ranges_2);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  err = ink_range_array_of_ranges(compiler, scratch, ranges_2, &encoding_prop_ranges_cached);
+  err = ink_range_array_of_ranges(compiler, scratch, ranges_2, &all);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  for (size_t i = 0; i < encoding_prop_ranges_cached->len; i++) {
-    ink_range_t range = encoding_prop_ranges_cached->items[i];
-    if (ranges->len != 0 && range.first == (int64_t)ranges->items[ranges->len - 1].last + 1) {
-      ranges->items[ranges->len - 1].last = range.last;
+  // The ranges are counted first, so that the array has no more room
+  // than them (the ranges of a property may be many).
+  size_t count = 0;
+  for (size_t i = 0; i < all->len; i++) {
+    ink_range_t range = all->items[i];
+    bool both = i > 0;
+    if (both) {
+      INK_ASSERT(i >= 1);
+      both = range.first == (int64_t)all->items[i - 1].last + 1;
+    }
+    if (!both) {
+      INK_ASSERT(count <= SIZE_MAX - 1);
+      count += 1;
+    }
+  }
+  ink_code_range_array_t* ranges;
+  err = ink_code_range_array_new_filled(compiler, arena, count, (ink_code_range_t){.first = 0, .last = 0}, &ranges);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  size_t k = 0;
+  for (size_t i = 0; i < all->len; i++) {
+    ink_range_t range = all->items[i];
+    bool both_2 = i > 0;
+    if (both_2) {
+      INK_ASSERT(i >= 1);
+      both_2 = range.first == (int64_t)all->items[i - 1].last + 1;
+    }
+    if (both_2) {
+      INK_ASSERT(k >= 1);
+      INK_ASSERT(k >= 1);
+      ranges->items[k - 1] = (ink_code_range_t){.first = ranges->items[k - 1].first, .last = range.last};
     } else {
-      err = ink_code_range_array_push(
-        compiler,
-        arena,
-        ranges,
-        (ink_code_range_t){.first = range.first, .last = range.last}
-      );
-      if (err != NK_SUCCESS) {
-        return ink_compiler_leave(scratch, scratch_mark, err);
-      }
+      ranges->items[k] = (ink_code_range_t){.first = range.first, .last = range.last};
+      INK_ASSERT(k <= SIZE_MAX - 1);
+      k += 1;
     }
   }
   *out_result = ranges;

@@ -214,12 +214,19 @@ module Naraku
       #
       #: (C::char_prop_t prop, C::charset_mode_t mode) -> Array[code_range]
       def prop_ranges(prop, mode)
-        ranges = [] #: Array[code_range]
-        C.encoding_prop_ranges_cached(@enc, mode, prop, @prop_cache).each do |range|
-          if !ranges.empty? && range.first == ranges.last[1] + 1
-            ranges.last[1] = range.last
+        all = C.encoding_prop_ranges_cached(@enc, mode, prop, @prop_cache)
+        # The ranges are counted first, so that the array has no more room
+        # than them (the ranges of a property may be many).
+        count = 0 #: usize
+        all.each_with_index { |range, i| count += 1 unless i.positive? && range.first == all[i - 1].last + 1 }
+        ranges = Array.new(count, [0, 0]) #: Array[code_range]
+        k = 0 #: usize
+        all.each_with_index do |range, i|
+          if i.positive? && range.first == all[i - 1].last + 1
+            ranges[k - 1] = [ranges[k - 1][0], range.last]
           else
-            ranges << [range.first, range.last]
+            ranges[k] = [range.first, range.last]
+            k += 1
           end
         end
         ranges
