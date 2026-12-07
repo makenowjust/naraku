@@ -1,4 +1,5 @@
 #include <naraku/encoding.h>
+#include <naraku/internal/compile.h>
 #include <naraku/syntax.h>
 
 #include "naraku_xallocator.h"
@@ -224,6 +225,51 @@ static nk_error_t build_fold_classes(void) {
   return first;
 }
 
+static nk_error_t compile_pattern(const char* source, ink_program_t** out_prog) {
+  const uint8_t* p = (const uint8_t*)source;
+  nk_parser_t parser;
+  nk_error_t err = nk_parser_init(p, p + strlen(source), &nk_encoding_utf_8, nk_parser_options_default(), &parser);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  nk_node_t* root;
+  err = nk_parser_parse(&parser, &root);
+  if (err == NK_SUCCESS) {
+    err = nk_parser_postprocess(&parser, root);
+  }
+  nk_encoding_cache_t* cache = NULL;
+  if (err == NK_SUCCESS) {
+    cache = nk_encoding_cache_new();
+    if (cache == NULL) {
+      err = NK_ERR_MEMORY_ALLOCATION_FAILED;
+    }
+  }
+  if (err == NK_SUCCESS) {
+    ink_compiler_t compiler;
+    ink_compiler_init(&compiler, (size_t)1 << 30);
+    ink_compile_options_t options = {
+      .optimize = true,
+      .max_linear_memo_keys_per_char = INK_LOWERING_DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR,
+    };
+    err = ink_program_of(&compiler, &parser, root, &nk_encoding_utf_8, cache, &options, out_prog);
+    ink_compiler_free(&compiler);
+  }
+  nk_encoding_cache_free(cache);
+  nk_parser_free(&parser);
+  return err;
+}
+
+static const char* const COMPILED = "(?i)\\A(?:(?=(a|ab))(?:a|a)|[\\p{Greek}c-f]{2,5}+|(?~xy))*?(?<!z)\\1b";
+
+static nk_error_t compile(void) {
+  ink_program_t* prog = NULL;
+  nk_error_t err = compile_pattern(COMPILED, &prog);
+  if (prog != NULL) {
+    ink_program_free(prog);
+  }
+  return err;
+}
+
 static void check_use(nk_error_t (*use)(void), const char* name) {
   char what[256];
   fail_at = SIZE_MAX;
@@ -262,6 +308,7 @@ int main(void) {
   check_use(parse, "parse");
   check_use(derive_ranges, "derive_ranges");
   check_use(build_fold_classes, "build_fold_classes");
+  check_use(compile, "compile");
   check(size_mismatches == 0, "the sizes given to the sized functions are those of the blocks");
   check(unsized_calls == 0, "Naraku gives the sizes (no call of NARAKU_XREALLOC or NARAKU_XFREE)");
   check(unknown_pointers == 0, "Naraku frees only the blocks of the allocator");
