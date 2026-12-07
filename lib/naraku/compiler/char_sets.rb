@@ -285,20 +285,36 @@ module Naraku
       def widen(written, not_ascii_items, case_fold, mode)
         ascii = prop(C::CHAR_PROP_ASCII, mode)
         added = [] #: Array[code_range]
-        @folds.simple_classes(case_fold, mode).each do |codes|
-          members = [] #: Array[u32]
-          codes.each { members << it if CodeRanges.include?(written, it) }
-          next if members.empty? || members.size == codes.size
+        classes = @folds.simple_classes(case_fold, mode)
+        i = 0 #: usize
+        while i < classes.size
+          first = i + 1
+          stop = first + classes[i]
+          i = stop
+          # The members of the class in the set: how many, whether one of
+          # them is of `not_ascii_items`, and whether one of them is ASCII.
+          members = 0 #: usize
+          by_items = false
+          ascii_member = false
+          k = first
+          while k < stop
+            if CodeRanges.include?(written, classes[k])
+              members += 1
+              by_items = true if CodeRanges.include?(not_ascii_items, classes[k])
+              ascii_member = true if CodeRanges.include?(ascii, classes[k])
+            end
+            k += 1
+          end
+          next if members.zero? || members == stop - first
 
           # The codes of the class out of the set.
-          codes.each do |code|
+          k = first
+          while k < stop
+            code = classes[k]
+            k += 1
             next if CodeRanges.include?(written, code)
 
-            ascii_code = CodeRanges.include?(ascii, code)
-            widens = members.any? do |other|
-              CodeRanges.include?(not_ascii_items, other) || (ascii_code && CodeRanges.include?(ascii, other))
-            end
-            added << [code, code] if widens
+            added << [code, code] if by_items || (ascii_member && CodeRanges.include?(ascii, code))
           end
         end
         CodeRanges.union(written, added)

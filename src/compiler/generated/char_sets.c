@@ -744,46 +744,56 @@ static nk_error_t ink_char_sets_widen(
   if (err != NK_SUCCESS) {
     return err;
   }
-  ink_u32_array_array_t* simple_classes;
-  err = ink_case_folds_simple_classes(compiler, self->folds, case_fold, mode, &simple_classes);
+  ink_u32_array_t* classes;
+  err = ink_case_folds_simple_classes(compiler, self->folds, case_fold, mode, &classes);
   if (err != NK_SUCCESS) {
     return err;
   }
-  for (size_t i = 0; i < simple_classes->len; i++) {
-    ink_u32_array_t* codes = simple_classes->items[i];
-    ink_u32_array_t* members;
-    err = ink_u32_array_new(compiler, &members);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    for (size_t j = 0; j < codes->len; j++) {
-      uint32_t item = codes->items[j];
-      if (ink_code_ranges_include(written, item)) {
-        err = ink_u32_array_push(compiler, members, item);
-        if (err != NK_SUCCESS) {
-          return err;
+  size_t i = 0;
+  while (i < classes->len) {
+    INK_ASSERT(i <= SIZE_MAX - 1);
+    size_t first = i + 1;
+    INK_ASSERT(first <= SIZE_MAX - classes->items[i]);
+    size_t stop = first + classes->items[i];
+    i = stop;
+    // The members of the class in the set: how many, whether one of
+    // them is of `not_ascii_items`, and whether one of them is ASCII.
+    size_t members = 0;
+    bool by_items = false;
+    bool ascii_member = false;
+    size_t k = first;
+    while (k < stop) {
+      if (ink_code_ranges_include(written, classes->items[k])) {
+        INK_ASSERT(members <= SIZE_MAX - 1);
+        members += 1;
+        if (ink_code_ranges_include(not_ascii_items, classes->items[k])) {
+          by_items = true;
+        }
+        if (ink_code_ranges_include(ascii, classes->items[k])) {
+          ascii_member = true;
         }
       }
+      INK_ASSERT(k <= SIZE_MAX - 1);
+      k += 1;
     }
-    if (members->len == 0 || members->len == codes->len) {
+    bool either = members == 0;
+    if (!either) {
+      INK_ASSERT(stop >= first);
+      either = members == stop - first;
+    }
+    if (either) {
       continue;
     }
     // The codes of the class out of the set.
-    for (size_t j = 0; j < codes->len; j++) {
-      uint32_t code = codes->items[j];
+    k = first;
+    while (k < stop) {
+      uint32_t code = classes->items[k];
+      INK_ASSERT(k <= SIZE_MAX - 1);
+      k += 1;
       if (ink_code_ranges_include(written, code)) {
         continue;
       }
-      bool ascii_code = ink_code_ranges_include(ascii, code);
-      bool widens = false;
-      for (size_t k = 0; k < members->len; k++) {
-        uint32_t other = members->items[k];
-        if (ink_code_ranges_include(not_ascii_items, other) || (ascii_code && ink_code_ranges_include(ascii, other))) {
-          widens = true;
-          break;
-        }
-      }
-      if (widens) {
+      if (by_items || (ascii_member && ink_code_ranges_include(ascii, code))) {
         err = ink_code_range_array_push(compiler, added, (ink_code_range_t){.first = code, .last = code});
         if (err != NK_SUCCESS) {
           return err;

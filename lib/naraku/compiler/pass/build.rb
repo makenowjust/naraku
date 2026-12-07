@@ -476,7 +476,7 @@ module Naraku
         # codes.
         parts = [] #: Array[Array[u32]]
         folded.each do |code|
-          if parts.empty? || others.include?(parts.last.first) != others.include?(code)
+          if parts.empty? || sorted_include?(others, parts.last.first) != sorted_include?(others, code)
             parts << [code]
           else
             parts.last << code
@@ -484,12 +484,20 @@ module Naraku
         end
         parts.size.times do |k|
           part = @dir == :forward ? parts[k] : parts[parts.size - 1 - k]
-          if others.include?(part.first)
+          if sorted_include?(others, part.first)
             read_fold_str(part, i)
           else
             read_str(encode_all(part))
           end
         end
+      end
+
+      # Whether the sorted codes `codes` have `code`.
+      #
+      #: (Array[u32] codes, u32 code) -> bool
+      def sorted_include?(codes, code)
+        k = codes.bsearch_index { it >= code } || codes.size
+        k < codes.size && codes[k] == code
       end
 
       #: (String bytes) -> Array[u32]

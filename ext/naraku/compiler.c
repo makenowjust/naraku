@@ -361,8 +361,7 @@ static VALUE code_lists_to_ruby(const ink_u32_array_array_t* lists) {
 }
 
 // The tables of a case folding and a charset, as the Ruby gives them (a Hash
-// and a Set as their entries in order), and the codes that fold to each of
-// `queries`.
+// as its entries in order), and the codes that fold to each of `queries`.
 static VALUE case_folds_tables(
   ink_compiler_t* compiler,
   ink_case_folds_t* folds,
@@ -371,9 +370,9 @@ static VALUE case_folds_tables(
   VALUE queries,
   void** tables
 ) {
-  ink_u32_array_array_t* simple_classes;
+  ink_u32_array_t* simple_classes;
   ink_u32_to_u32_array_map_t* multi_folds;
-  ink_u32_set_t* folded_from_others;
+  ink_u32_array_t* folded_from_others;
   ink_u32_array_array_t* classes;
   check(compiler, ink_case_folds_simple_classes(compiler, folds, case_fold, mode, &simple_classes));
   check(compiler, ink_case_folds_multi_folds(compiler, folds, case_fold, mode, &multi_folds));
@@ -392,10 +391,6 @@ static VALUE case_folds_tables(
     VALUE code = UINT2NUM(multi_folds->entries[i].key);
     rb_ary_push(multi_folds_ary, rb_assoc_new(code, codes_to_ruby(multi_folds->entries[i].value)));
   }
-  VALUE folded_from_others_ary = rb_ary_new_capa((long)folded_from_others->len);
-  for (size_t i = 0; i < folded_from_others->len; i++) {
-    rb_ary_push(folded_from_others_ary, UINT2NUM(folded_from_others->entries[i]));
-  }
   VALUE folding_to = rb_ary_new_capa(RARRAY_LEN(queries));
   for (long i = 0; i < RARRAY_LEN(queries); i++) {
     ink_u32_array_t* folded = codes_from_ruby(compiler, rb_ary_entry(queries, i));
@@ -404,9 +399,9 @@ static VALUE case_folds_tables(
     rb_ary_push(folding_to, codes_to_ruby(codes));
   }
   VALUE values[] = {
-    code_lists_to_ruby(simple_classes),
+    codes_to_ruby(simple_classes),
     multi_folds_ary,
-    folded_from_others_ary,
+    codes_to_ruby(folded_from_others),
     code_lists_to_ruby(classes),
     folding_to,
   };

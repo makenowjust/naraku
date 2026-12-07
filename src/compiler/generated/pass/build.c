@@ -21,6 +21,7 @@ static nk_error_t
 ink_builder_children_of(ink_compiler_t* compiler, ink_builder_t* self, size_t i, ink_usize_array_t** out_result);
 static nk_error_t
 ink_builder_build_literal(ink_compiler_t* compiler, ink_builder_t* self, size_t i, ink_u8_array_t* buf);
+static bool ink_builder_sorted_include(ink_u32_array_t* codes, uint32_t code);
 static nk_error_t ink_builder_codes_of(
   ink_compiler_t* compiler,
   ink_builder_t* self,
@@ -984,7 +985,7 @@ ink_builder_build_literal(ink_compiler_t* compiler, ink_builder_t* self, size_t 
       }
     }
   }
-  ink_u32_set_t* others;
+  ink_u32_array_t* others;
   err = ink_case_folds_folded_from_others(compiler, self->folds, node.case_fold, node.charset_mode, &others);
   if (err != NK_SUCCESS) {
     return err;
@@ -1000,7 +1001,7 @@ ink_builder_build_literal(ink_compiler_t* compiler, ink_builder_t* self, size_t 
     uint32_t code = folded->items[j];
     if (
       parts->len == 0 ||
-      ink_u32_set_include(others, parts->items[parts->len - 1]->items[0]) != ink_u32_set_include(others, code)
+      ink_builder_sorted_include(others, parts->items[parts->len - 1]->items[0]) != ink_builder_sorted_include(others, code)
     ) {
       ink_u32_array_t* array;
       err = ink_u32_array_new(compiler, &array);
@@ -1031,7 +1032,7 @@ ink_builder_build_literal(ink_compiler_t* compiler, ink_builder_t* self, size_t 
       INK_ASSERT(parts->len - 1 >= k);
       part = parts->items[parts->len - 1 - k];
     }
-    if (ink_u32_set_include(others, part->items[0])) {
+    if (ink_builder_sorted_include(others, part->items[0])) {
       err = ink_builder_read_fold_str(compiler, self, part, i);
       if (err != NK_SUCCESS) {
         return err;
@@ -1049,6 +1050,32 @@ ink_builder_build_literal(ink_compiler_t* compiler, ink_builder_t* self, size_t 
     }
   }
   return NK_SUCCESS;
+}
+
+/**
+ * The values that the block of `bsearch_index` in `sorted_include?` reads.
+ */
+typedef struct {
+  uint32_t code;
+} ink_builder_sorted_include_block_context_t;
+
+/**
+ * Whether an item satisfies the condition of the block of `bsearch_index` in `sorted_include?`.
+ */
+static bool ink_builder_sorted_include_block(const void* element, void* context) {
+  const ink_builder_sorted_include_block_context_t* captured = context;
+  uint32_t code = captured->code;
+  uint32_t item = *(const uint32_t*)element;
+  return item >= code;
+}
+
+/**
+ * Whether the sorted codes `codes` have `code`.
+ */
+static bool ink_builder_sorted_include(ink_u32_array_t* codes, uint32_t code) {
+  ink_builder_sorted_include_block_context_t context = {.code = code};
+  size_t k = ink_u32_array_bsearch_index(codes, ink_builder_sorted_include_block, &context);
+  return k < codes->len && codes->items[k] == code;
 }
 
 static nk_error_t ink_builder_codes_of(
