@@ -3120,12 +3120,10 @@ typedef struct {
 
 /**
  * The memo locations of the IR and what their keys depend on besides the
- * location and the position, so that the matching from a key depends on
- * nothing else and fails again where it failed before.
+ * location and the position.
  *
  * A location is at a block that the matching may reach in more than one
- * way and from which it may fail; every loop passes through one, so the
- * time is bounded by the keys times the blocks. The keys depend on the
+ * way and from which it may fail. The keys depend on the
  * repetitions around it (the iterations, or the iterations left where the
  * records are only failures), on the groups that the back references, the
  * conditions and the checks of the empty iterations after it read, and on
