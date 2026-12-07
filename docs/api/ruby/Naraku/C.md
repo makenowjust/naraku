@@ -7,13 +7,13 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/error.c`, `ext/naraku/
 ## Modules and classes
 
 - [`Naraku::C::Encoding`](C/Encoding.md)
+- [`Naraku::C::EncodingCache`](C/EncodingCache.md)
 - [`Naraku::C::Error`](C/Error.md)
 - [`Naraku::C::GraphemeCache`](C/GraphemeCache.md)
 - [`Naraku::C::HeadCache`](C/HeadCache.md)
 - [`Naraku::C::Node`](C/Node.md)
 - [`Naraku::C::Parser`](C/Parser.md)
 - [`Naraku::C::PrismEncoding`](C/PrismEncoding.md)
-- [`Naraku::C::PropCache`](C/PropCache.md)
 
 ## Constants
 
@@ -357,6 +357,22 @@ char_name_strings(char_name)
 
 [`nk_char_name_strings`](../../c/naraku/encoding.md#nk_char_name_strings)
 
+### `.encoding_cache_free`
+
+```ruby
+encoding_cache_free(cache)
+```
+
+[`nk_encoding_cache_free`](../../c/naraku/encoding.md#nk_encoding_cache_free)
+
+### `.encoding_cache_new`
+
+```ruby
+encoding_cache_new
+```
+
+[`nk_encoding_cache_new`](../../c/naraku/encoding.md#nk_encoding_cache_new)
+
 ### `.encoding_case_map`
 
 ```ruby
@@ -404,6 +420,22 @@ encoding_fold_classes(enc, m, case_fold, cap)
 ```
 
 [`nk_encoding_fold_classes`](../../c/naraku/encoding.md#nk_encoding_fold_classes)
+
+### `.encoding_fold_classes_cached`
+
+```ruby
+encoding_fold_classes_cached(enc, m, case_fold, cache)
+```
+
+[`nk_encoding_fold_classes_cached`](../../c/naraku/encoding.md#nk_encoding_fold_classes_cached)
+
+### `.encoding_folded_from_others_cached`
+
+```ruby
+encoding_folded_from_others_cached(enc, m, case_fold, cache, code)
+```
+
+[`nk_encoding_folded_from_others_cached`](../../c/naraku/encoding.md#nk_encoding_folded_from_others_cached)
 
 ### `.encoding_grapheme_count`
 
@@ -668,22 +700,6 @@ prism_parse_regexp(pattern_bytes, enc, options, callbacks)
 ```
 
 [`nk_prism_parse_regexp`](../../c/naraku_prism.md#nk_prism_parse_regexp)
-
-### `.prop_cache_free`
-
-```ruby
-prop_cache_free(cache)
-```
-
-[`nk_prop_cache_free`](../../c/naraku/encoding.md#nk_prop_cache_free)
-
-### `.prop_cache_new`
-
-```ruby
-prop_cache_new
-```
-
-[`nk_prop_cache_new`](../../c/naraku/encoding.md#nk_prop_cache_new)
 
 ### `.prop_lookup`
 
