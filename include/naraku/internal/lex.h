@@ -1,8 +1,7 @@
 /**
  * @file naraku/internal/lex.h
  *
- * The lexer of the patterns (src/syntax/lex.c), shared by the parser and the
- * light parser. Internal to the syntax.
+ * The lexer of the patterns, shared by the parser and the light parser.
  */
 
 #ifndef NARAKU_INTERNAL_LEX_H
@@ -11,13 +10,9 @@
 #include <naraku/syntax.h>
 #include <naraku/internal/syntax.h>
 
-/**
- * The largest number of capture groups, which is also the largest number in
- * a reference (e.g., `\k<n>`, `\g<n>`, `(?(n)...)`).
- */
+/** The largest number of capture groups, and so of a number in a reference. */
 #define INK_MAX_CAPTURE_NUM 65535u
 
-// The tokens of the lexer.
 typedef enum {
   TK_END,
   TK_LITERAL,            // a multibyte character literal
@@ -58,10 +53,8 @@ typedef enum {
   TK_POSIX_CHAR_CLASS,                 // e.g., `[:alnum:]`
   TK_STRING_DISJUNCTION_OPEN,          // `\q{` under `(*string_escapes)`
 
-  // Only available in a string disjunction (`\q{...}`), besides
-  // `TK_CHAR_CLASS_LITERAL_CODE`, `TK_CODE` and `TK_CHAR_NAME` for the
-  // characters, and the escapes of the sets (`TK_CHAR_TYPE`, `TK_CHAR_PROP`
-  // and `TK_STRING_DISJUNCTION_OPEN`), which are errors:
+  // Only available in a string disjunction, besides the tokens of the
+  // characters and of the escapes of the sets, which are errors there:
   TK_STRING_DISJUNCTION_ALT,    // `|`
   TK_STRING_DISJUNCTION_CLOSE,  // `}`
 } token_type_t;
@@ -77,13 +70,11 @@ typedef enum {
   SWITCH_POSSESSIVE_INTERVALS,
   SWITCH_CASE_FOLD,         // `(*case_fold=full)`, `(*case_fold=simple)`
   SWITCH_CASE_FOLD_LOCALE,  // `(*case_fold_locale=none)`, `tr`, `az`, `lt`, `ascii`
-  // An execution setting, only at the head of the pattern: a limit (e.g.,
-  // `(*max_parse_depth=10)`, `(*timeout=0.5)`, `(**max_memo_table_size=0)`)
-  // or a setting of the implementation without a value (`(**no_backtrack)`).
+  // An execution setting, only at the head of the pattern: a limit, or a
+  // setting of the implementation without a value (`(**no_backtrack)`).
   SWITCH_SETTING,
-  // A setting of the implementation of an unknown name (e.g., `(**foo=1)`; the
-  // name is ASCII letters, digits and `_`), only at the head of the pattern,
-  // ignored with a warning.
+  // A setting of the implementation of an unknown name, only at the head of
+  // the pattern, ignored with a warning.
   SWITCH_UNKNOWN_SETTING,
   // A switch given up after an error, when the parser recovers from errors.
   SWITCH_UNDEFINED,
@@ -100,8 +91,8 @@ typedef struct {
     } literal;
     struct {
       uint32_t value;
-      // Whether the escape was given up after an error, when the parser
-      // recovers from errors (then `value` is no code).
+      // Given up after an error when the parser recovers from errors: then
+      // `value` is no code.
       bool is_given_up;
       const uint8_t* code_bytes;
       const uint8_t* code_bytes_end;
@@ -154,7 +145,7 @@ typedef struct {
     } switch_;
     struct {
       nk_pbuf_t name_buf;
-      const uint8_t* name_bytes;  // the name as written (e.g., `a\u0062`)
+      const uint8_t* name_bytes;  // the name as written, with its escapes
       const uint8_t* name_bytes_end;
     } named_group;
     struct {
@@ -173,7 +164,6 @@ typedef struct {
   } data;
 } token_t;
 
-// The states of lexing in a character class.
 typedef enum lex_cc_state {
   CC_STATE_BEGIN,
   CC_STATE_BEGIN_AFTER_NEGATION,
@@ -186,7 +176,6 @@ static inline nk_charset_mode_t current_charset_mode(const nk_parser_t* parser) 
   return parser->unicode_consistent ? NK_CHARSET_CONSISTENT : NK_CHARSET_COMPAT;
 }
 
-// The settings of reading characters at the current position.
 static inline nk_char_settings_t current_char_settings(const nk_parser_t* parser) {
   return (nk_char_settings_t){
     .ignore_case = parser->ignore_case,
@@ -204,8 +193,7 @@ static inline void set_error_span_to_current(nk_parser_t* parser, const uint8_t*
   set_error_span(parser, error_bytes, parser->pattern_bytes);
 }
 
-// Sets the span of the error to the character at `bytes` (e.g., the `[` of an
-// unterminated class).
+// Sets the span of the error to the character at `bytes`.
 static inline void set_error_span_to_char_at(nk_parser_t* parser, const uint8_t* bytes) {
   nk_char_t r = nk_scheme_next(parser->scheme, bytes, (size_t)(parser->pattern_bytes_end - bytes));
   set_error_span(parser, bytes, bytes + (r.status == NK_CHAR_VALID ? r.len : 1));
@@ -230,11 +218,10 @@ static inline void report_warning(
   }
 }
 
-// Reports `err` (with its span set) that keeps the structure of the pattern
-// (e.g., an empty group name). When the parser recovers from the errors, it
-// is recorded, and NK_SUCCESS is returned to go on as if the construct were
-// right; otherwise `err` is returned, and the parser stops there. So the
-// first error is the same whether the parser recovers or not.
+// Reports `err`, with its span set, that keeps the structure of the pattern.
+// When the parser recovers from the errors, it is recorded, and NK_SUCCESS is
+// returned to go on as if the construct were right; otherwise the parser
+// stops there. So the first error is the same either way.
 static inline nk_error_t recover_from_error(nk_parser_t* parser, nk_error_t err) {
   if (!parser->recovers_errors) {
     return err;
@@ -252,14 +239,11 @@ static inline nk_error_t recover_from_error(nk_parser_t* parser, nk_error_t err)
 #define CONFLICTING_SETTINGS \
   ((uint32_t)NK_EXECUTION_SETTING_NO_BACKTRACK | (uint32_t)NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE)
 
-// Reads the setting switch `tok` (`SWITCH_SETTING` or `SWITCH_UNKNOWN_SETTING`)
-// in the switches at the head of the pattern (`at_pattern_head`) or of a
-// group: writes the setting into the execution settings, which lowers the
-// limit of parsing, or warns that an unknown setting of the implementation is
-// ignored. A setting switch at the head of a group is misplaced, a setting
-// written again is a duplicate, and a setting that cannot be used with one
-// written before it is a conflict, found at the second of the two; when the
-// parser recovers from the errors, it goes on without the setting.
+// Writes the setting into the execution settings, or warns that an unknown
+// setting of the implementation is ignored. A setting switch at the head of a
+// group is misplaced, a setting written again is a duplicate, and a setting
+// that cannot be used with one written before it is a conflict at the second;
+// when the parser recovers from the errors, it goes on without the setting.
 static inline nk_error_t read_setting_switch(nk_parser_t* parser, const token_t* tok, bool at_pattern_head) {
   nk_error_t err;
   uint32_t setting = (uint32_t)tok->data.switch_.setting;
@@ -281,8 +265,7 @@ static inline nk_error_t read_setting_switch(nk_parser_t* parser, const token_t*
   return recover_from_error(parser, err);
 }
 
-// The quantifiers that nest redundantly (e.g., `(?:a?)*`): `?`, `*`, `+`,
-// `??`, `*?` and `+?`, or none of them (e.g., `{2}`, `{1,3}`).
+// The quantifiers that may nest redundantly.
 typedef enum {
   SIMPLE_QUANTIFIER_NONE,
   SIMPLE_QUANTIFIER_OPTIONAL,            // `?`
@@ -293,10 +276,8 @@ typedef enum {
   SIMPLE_QUANTIFIER_RELUCTANT_PLUS,      // `+?`
 } simple_quantifier_t;
 
-// The simple quantifier that a quantifier of `min`, `max` (if `has_max`) and
-// `type` is; an interval of the same counts is one too (`{0,1}` is `?`). A
-// possessive quantifier is none: it is an atomic group around the greedy one
-// (`a?+` is `(?>a?)`).
+// An interval of the same counts is one too (`{0,1}` is `?`). A possessive
+// quantifier is none: it is an atomic group around the greedy one.
 static inline simple_quantifier_t
 simple_quantifier_of(uint32_t min, bool has_max, uint32_t max, nk_quantifier_type_t type) {
   simple_quantifier_t greedy;
@@ -321,14 +302,11 @@ simple_quantifier_of(uint32_t min, bool has_max, uint32_t max, nk_quantifier_typ
   return SIMPLE_QUANTIFIER_NONE;
 }
 
-// Warns of the quantifier `tok` on the simple quantifier `inner` (maybe in
-// non-capturing groups, e.g., `a?*`, `(?:a?)*`) if the two nest redundantly:
-// most pairs are one quantifier (`(?:a?)*` is `a*`, and `(?:a*)?` is `a*`).
-// They are not redundant in the five pairs that try the matches in an order
-// that no quantifier does: the inner `?` under `+?`, the inner `+` under
-// `??`, and the inner `+?` under `?`, `*` and `+` (e.g., `(?:a+)??` tries the
-// empty string first, and then the most `a`s). A possessive `tok` is the
-// greedy one in an atomic group (`(?:a?)*+` is `(?>(?:a?)*)`).
+// Warns if the quantifier `tok` on the simple quantifier `inner`, maybe in
+// non-capturing groups, nest redundantly: most pairs are one quantifier
+// (`(?:a?)*` is `a*`). The pairs of NOT_REDUNDANT try the matches in an order
+// that no quantifier does (`(?:a+)??` tries the empty string first, and then
+// the most `a`s). A possessive `tok` is the greedy one in an atomic group.
 static inline void warn_nested_quantifier(nk_parser_t* parser, simple_quantifier_t inner, const token_t* tok) {
   if (inner == SIMPLE_QUANTIFIER_NONE) {
     return;
@@ -363,22 +341,16 @@ static inline void warn_nested_quantifier(nk_parser_t* parser, simple_quantifier
  */
 nk_error_t ink_lex(nk_parser_t* parser, token_t* out_token);
 
-/**
- * Lexes the next token in a character class, in the state `state`.
- */
 nk_error_t ink_lex_in_char_class(nk_parser_t* parser, token_t* out_token, lex_cc_state_t state);
 
-/**
- * Lexes the next token in a string disjunction (`\q{...}`), after `\q{`:
- * `TK_END` at the end of the pattern (it is not closed).
- */
+/** `TK_END` at the end of the pattern, where the string disjunction is not closed. */
 nk_error_t ink_lex_in_string_disjunction(nk_parser_t* parser, token_t* out_token);
 
 /**
- * Lexes the next code (`TK_CODE`) of the braces of `\u{...}` or `\x{...}`
- * whose codes are not all read (`parser->code_escape_brace_bytes` is not
- * `NULL` after a `TK_CODE`), anywhere: under `(*string_escapes)`, the parser
- * reads all the codes of the braces as one string.
+ * Lexes the next code of the braces of `\u{...}` or `\x{...}` whose codes are
+ * not all read (`parser->code_escape_brace_bytes` is not `NULL`): under
+ * `(*string_escapes)`, the parser reads all the codes of the braces as one
+ * string.
  */
 nk_error_t ink_lex_code_in_brace(nk_parser_t* parser, token_t* out_token);
 

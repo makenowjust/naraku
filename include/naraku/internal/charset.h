@@ -1,10 +1,8 @@
 /**
  * @file naraku/internal/charset.h
  *
- * The private layout of charsets. A charset is data only, and the host loads
- * it with its encoding. Charsets are made only by Naraku's generators
- * (`rakelib/generators/`), and their consistency is verified at build time,
- * not at runtime.
+ * The private layout of charsets. Charsets are made only by Naraku's
+ * generators, and their consistency is verified at build time, not at runtime.
  */
 
 #ifndef NARAKU_INTERNAL_CHARSET_H
@@ -12,51 +10,38 @@
 
 #include <naraku/encoding.h>
 
-/**
- * The version of the layout below. Increase it on any change of the layout.
- */
+/** Increase it on any change of the layout. */
 #define INK_CHARSET_FORMAT_VERSION 16
 
-/** The largest number of the characters of a code mapped to a sequence (`sequence_chars`). */
+/** The largest number of the characters of a code mapped to a sequence. */
 #define INK_CHARSET_SEQUENCE_MAX_CHARS 4
 
-/** A charset (`struct ink_charset` below; opaque in `naraku/encoding.h`). */
 typedef struct ink_charset ink_charset_t;
 
-/**
- * The case mapping of strings of a compat charset (`struct
- * ink_case_map_table` below; opaque in `naraku/encoding.h`).
- */
 typedef struct ink_case_map_table ink_case_map_table_t;
 
 typedef enum {
-  /**
-   * The Unicode charset: tables generated from the UCD (`src/encoding/charset/unicode.c`),
-   * up to `max_code`.
-   */
+  /** Tables generated from the UCD, up to `max_code`. */
   INK_CHARSET_KIND_UNICODE = 1,
-  /** A table charset: sorted tables of properties and case folding (`src/encoding/charset/table.c`). */
+  /** Sorted tables of properties and case folding. */
   INK_CHARSET_KIND_TABLE = 2,
   /**
-   * A mapped charset: the consistent charset of a non-Unicode encoding, with a
-   * table from codes to Unicode (the properties are derived from it) and a
-   * table of case folding (`src/encoding/charset/mapped.c`). The sets of the
-   * properties are derived at run time and cached by the host.
+   * The consistent charset of a non-Unicode encoding: a table from codes to
+   * Unicode, from which the properties are derived at run time and cached by
+   * the host, and a table of case folding.
    */
   INK_CHARSET_KIND_MAPPED = 3,
 } ink_charset_kind_t;
 
-/** An entry of a sorted table between codes and Unicode characters. */
 typedef struct {
   uint32_t code;
   uint32_t unicode;
 } ink_charset_mapping_t;
 
 /**
- * A row of the table from codes to Unicode of a mapped charset: the codes
- * `(row << 8) | b` for `b` in `first..first + count - 1` map to
- * `mapping_values[offset + b - first]` (0: no mapping, except the code 0;
- * 0xFFFF: a character out of the BMP, in `mapping_exceptions`).
+ * The codes `(row << 8) | b` for `b` in `first..first + count - 1` map to
+ * `mapping_values[offset + b - first]` (0: no mapping, except for the code 0;
+ * 0xFFFF: out of the BMP, in `mapping_exceptions`).
  */
 typedef struct {
   uint32_t row;
@@ -65,36 +50,21 @@ typedef struct {
   uint32_t offset;
 } ink_charset_mapping_row_t;
 
-/**
- * The forms of the linear ranges of a mapped charset: how a code of the area
- * mapped by the linear ranges gives its index (`ink_charset_linear_index`).
- */
+/** How a code in the area of the linear ranges gives its index. */
 typedef enum {
-  /** No linear ranges. */
   INK_CHARSET_LINEAR_NONE = 0,
-  /**
-   * The four-byte codes of GB18030 (b1 b2 b3 b4: 81..FE 30..39 81..FE 30..39),
-   * by their index ((((b1 - 0x81) * 10 + b2 - 0x30) * 126 + b3 - 0x81) * 10 + b4
-   * - 0x30), the "pointer" of the WHATWG Encoding Standard.
-   */
+  /** The four-byte codes of GB18030, by their pointer in the WHATWG Encoding Standard. */
   INK_CHARSET_LINEAR_GB18030_FOUR_BYTE = 1,
   /**
-   * The Unicode code points 0..0x10FFFF, by themselves (the codes of a scheme
-   * of Unicode codes): a charset that keeps most code points as they are and
-   * maps a few others to other characters, which are in the rows (the
-   * private use characters of the emoji of the Japanese mobile carriers in
-   * UTF8-DoCoMo, UTF8-KDDI and UTF8-SoftBank). The codes of the ranges have
-   * the case folding and the constant names of Unicode: `folds`, `unfolds`
-   * and `constant_start` have only the codes out of the ranges
-   * (`ink_charset_unicode_form_fold` and the others).
+   * The code points 0..0x10FFFF as themselves, for a charset that remaps only
+   * a few of them (the carriers' emoji of UTF8-DoCoMo, UTF8-KDDI and
+   * UTF8-SoftBank). `folds`, `unfolds` and `constant_start` have only the
+   * codes out of the ranges; the codes in them follow Unicode.
    */
   INK_CHARSET_LINEAR_UNICODE = 2,
 } ink_charset_linear_form_t;
 
-/**
- * A range of the linear ranges of a mapped charset: the codes of the indexes
- * `first..last` map to the Unicode characters `unicode..unicode + last - first`.
- */
+/** The codes of the indexes `first..last` map to `unicode..unicode + last - first`. */
 typedef struct {
   uint32_t first;
   uint32_t last;
@@ -102,17 +72,15 @@ typedef struct {
 } ink_charset_linear_range_t;
 
 /**
- * A set of properties given directly to codes without a Unicode mapping
- * (characters not in Unicode yet, e.g. the ideographs of CNS 11643 that the
- * open data maps to the supplementary private use area): the char_props of the
- * set, sorted (also the POSIX ones, from 0).
+ * Properties given directly to codes without a Unicode mapping (characters
+ * not in Unicode yet): sorted char_props, the POSIX ones included.
  */
 typedef struct {
   size_t char_prop_count;
   const uint16_t* char_props;
 } ink_charset_direct_props_t;
 
-/** A code with properties given directly: the index of its set in `direct_props_sets`. */
+/** `set` indexes `direct_props_sets`. */
 typedef struct {
   uint32_t code;
   uint32_t set;
@@ -123,9 +91,7 @@ typedef struct {
   nk_ranges_t ranges;
 } ink_charset_prop_t;
 
-/**
- * The folding is used only for full case folding (`NK_CASE_FOLD_FULL`).
- */
+/** Used only for full case folding. */
 #define INK_CHARSET_FOLD_FULL_ONLY (1U << 0)
 
 typedef struct {
@@ -136,8 +102,8 @@ typedef struct {
 } ink_charset_fold_t;
 
 /**
- * An entry of the reverse table of case folding: `code` folds to `to[0..len)`.
- * Sorted by `to` (lexicographically, shorter first), then by `code`.
+ * `code` folds to `to[0..len)`. Sorted by `to` (lexicographically, shorter
+ * first), then by `code`.
  */
 typedef struct {
   uint32_t to[NK_MAX_FOLD_LEN];
@@ -146,9 +112,6 @@ typedef struct {
   uint32_t code;
 } ink_charset_unfold_t;
 
-/**
- * The option of an entry of the case mapping table of a table charset.
- */
 typedef enum {
   INK_CHARSET_CASE_MAP_OPTION_NONE = 0,
   INK_CHARSET_CASE_MAP_OPTION_ASCII = 1,
@@ -156,10 +119,9 @@ typedef enum {
 } ink_charset_case_map_option_t;
 
 /**
- * An entry of the case mapping table: `op` with `option` maps `code` to
- * `to[0..len)`. Sorted by `code`, `op` and `option`. Only the codes that change
- * are listed. For `NK_CASE_MAP_CAPITALIZE`, the charsets give the titlecase of
- * one code.
+ * `op` with `option` maps `code` to `to[0..len)`. Sorted by `code`, `op` and
+ * `option`; only the codes that change are listed. For
+ * `NK_CASE_MAP_CAPITALIZE`, the titlecase of one code.
  */
 typedef struct {
   uint32_t code;
@@ -170,33 +132,27 @@ typedef struct {
 } ink_charset_case_map_t;
 
 /**
- * The case mapping of strings of a table charset, apart from the charset: an
- * encoding refers to it (`nk_encoding_t.case_map_table`), so that a host
- * without the case mapping of strings does not link it. Also the case
- * mapping of the codes mapped to a sequence in a mapped charset.
+ * The case mapping of strings of a table charset, apart from the charset so
+ * that a host without the case mapping of strings does not link it. Also the
+ * case mapping of the codes mapped to a sequence in a mapped charset.
  */
 struct ink_case_map_table {
   uint32_t format_version;
-  /** Only the codes that change are listed, sorted by `code`, `op` and `option`. */
   size_t count;
   const ink_charset_case_map_t* entries;
   /**
-   * For a charset of single-byte codes, the case mapping of each byte by the
-   * operation and the option (`INK_CHARSET_CASE_MAP_OPTION_*`): the first byte,
-   * and the second byte (or 0) in the high byte. NULL for the others.
+   * For a charset of single-byte codes, the mapping of each byte by the
+   * operation and the option: the first byte, and the second byte (or 0) in
+   * the high byte. NULL for the others.
    */
   const uint16_t (*bytes)[3][256];
 };
 
 /**
- * The codes that begin a constant name of Ruby in a charset other than the
- * Unicode charsets (which answer by the versions of Unicode): an uppercase
- * code, or a code neither uppercase nor lowercase that the full case folding
- * (`NK_CASE_FOLD_FULL`) changes. The codes 0..0xFF are bits (bit `code % 64` of
- * `bytes[code / 64]`), and the codes above 0xFF are sorted ranges
- * `[from, to]` (2 entries each). A charset has its set in its own source;
- * the encodings for prism (`naraku_prism.h`) point to copies of the sets of
- * their compat charsets (src/prism/generated), without the charsets.
+ * The codes that begin a Ruby constant name in a non-Unicode charset: an
+ * uppercase code, or a code neither uppercase nor lowercase that the full
+ * case folding changes. The codes 0..0xFF are bits of `bytes`, and the codes
+ * above are sorted ranges `[from, to]`.
  */
 typedef struct ink_constant_start_set {
   uint64_t bytes[4];
@@ -204,20 +160,13 @@ typedef struct ink_constant_start_set {
   const uint32_t* ranges;
 } ink_constant_start_set_t;
 
-/**
- * The properties of strings whose strings are listed (all but the last one,
- * `NK_MAX_STRING_PROP`, which is the union of them): the parts, from
- * `NK_MIN_STRING_PROP`.
- */
+/** The parts: all the properties of strings but `NK_MAX_STRING_PROP`, the union of them. */
 #define INK_STRING_PROP_PART_COUNT (NK_MAX_STRING_PROP - NK_MIN_STRING_PROP)
 
 /**
- * The strings of the properties of strings in the codes of a charset: the
- * strings of the part `p` (the property `NK_MIN_STRING_PROP + p`, `p` less
- * than `INK_STRING_PROP_PART_COUNT`) are the `counts[p]` strings of
- * `data[starts[p]..starts[p + 1])`, each as its
- * length and its codes (as `nk_strings_t`), sorted by the codes (a prefix
- * first) without duplicates. The strings of the union are all of `data`.
+ * The strings of the part `p` (the property `NK_MIN_STRING_PROP + p`) are the
+ * `counts[p]` strings of `data[starts[p]..starts[p + 1])`, each as its length
+ * and its codes, sorted by the codes (a prefix first) without duplicates.
  */
 typedef struct {
   uint32_t starts[INK_STRING_PROP_PART_COUNT + 1];
@@ -228,25 +177,17 @@ typedef struct {
 struct ink_charset {
   uint32_t format_version;
   ink_charset_kind_t kind;
-  /**
-   * The space of the codes: `true` for Unicode code points, `false` for the
-   * codes of `scheme`.
-   */
+  /** `true` for Unicode code points, `false` for the codes of `scheme`. */
   bool unicode_codes;
   nk_scheme_t scheme;
 
   // INK_CHARSET_KIND_UNICODE:
 
   /**
-   * The largest code: 0x10FFFF for the Unicode charset, and a smaller code for
-   * a Unicode charset limited to the range `0..max_code`, with the tables of
-   * the Unicode charset and no data of its own (`INK_CHARSET_UNICODE_IS_LIMITED`).
-   * A limited one is for the schemes of single-byte codes: the codes of the
-   * scheme above `max_code` are not Unicode characters (the bytes 0x80..0xFF
-   * of ASCII-8BIT are not U+0080..U+00FF), and are Cn as the codes without a
-   * mapping of a mapped charset. A case folding or a case mapping that gives
-   * a code above `max_code` gives a character out of the charset, so that it
-   * falls back as in a mapped charset.
+   * 0x10FFFF, or smaller for a Unicode charset limited to `0..max_code` for a
+   * scheme of single-byte codes. The codes above `max_code` are Cn, and a
+   * case folding or a case mapping that gives one falls back as in a mapped
+   * charset.
    */
   uint32_t max_code;
 
@@ -260,24 +201,18 @@ struct ink_charset {
   const ink_charset_fold_t* folds;
   size_t unfold_count;
   const ink_charset_unfold_t* unfolds;
-  /**
-   * The codes that begin a constant name of Ruby; NULL for the Unicode
-   * charsets (which answer by the versions of Unicode).
-   */
+  /** NULL for the Unicode charsets. */
   const ink_constant_start_set_t* constant_start;
   /**
-   * The char_props 0..15 (`INK_CTYPE_CHAR_PROP_COUNT`) of the codes 0..0xFF as bits,
-   * for a charset of single-byte codes, and for a charset whose valid codes
-   * above 0xFF all have the same char_props 0..15 (`wide_ctypes`). NULL for the
-   * others.
+   * The char_props below `INK_CTYPE_CHAR_PROP_COUNT` of the codes 0..0xFF as
+   * bits, for a charset of single-byte codes, or one whose valid codes above
+   * 0xFF all have `wide_ctypes`. NULL for the others.
    */
   const uint16_t* byte_ctypes;
   /**
-   * With `byte_ctypes`: the char_props 0..15 of the codes `wide_first..wide_last`
-   * (the codes above 0xFF out of them have none; 0 for a charset of
-   * single-byte codes). The multibyte characters of the CJK compat charsets
-   * are word, graph and print, as Onigmo decides them by the length of the
-   * code only.
+   * The char_props of the codes `wide_first..wide_last` above 0xFF; the
+   * others have none. The multibyte characters of the CJK compat charsets are
+   * word, graph and print, as Onigmo decides them by the length of the code.
    */
   uint16_t wide_ctypes;
   uint32_t wide_first;
@@ -285,13 +220,10 @@ struct ink_charset {
 
   // INK_CHARSET_KIND_MAPPED (and `folds` and `unfolds` above):
 
-  /**
-   * The case mapping of the codes mapped to a sequence, by sequence (the
-   * others map through Unicode), or NULL.
-   */
+  /** The case mapping of the codes mapped to a sequence, by sequence, or NULL. */
   const ink_case_map_table_t* sequence_case_maps;
 
-  /** The table from codes to Unicode, by rows (sorted by `row`). */
+  /** Sorted by `row`. */
   size_t mapping_row_count;
   const ink_charset_mapping_row_t* mapping_rows;
   const uint16_t* mapping_values;
@@ -299,87 +231,67 @@ struct ink_charset {
   size_t mapping_exception_count;
   const ink_charset_mapping_t* mapping_exceptions;
   /**
-   * The reverse table for the case mapping and the Unicode normalization,
-   * sorted by the Unicode character: the characters of the charset that a
-   * case mapping or the normalization can give. A character
-   * of several codes has an entry per slot (`slot_ranges`): the first one is
-   * its code in encoding, and the case mapping takes the one in the slot of
-   * the original code.
+   * The characters that a case mapping or the normalization can give, sorted
+   * by the Unicode character. A character of several codes has an entry per
+   * slot: the first one is its code in encoding, and the case mapping takes
+   * the one in the slot of the original code.
    */
   size_t reverse_mapping_count;
   const ink_charset_mapping_t* reverse_mappings;
   /** Whether every ASCII code maps to the same Unicode character. */
   bool ascii_identity;
   /**
-   * The codes mapped to a sequence of characters (JIS X 0213), sorted: the
-   * table above has their base character (for the properties), and they have
-   * no case of their own (the case maps above are by sequence).
+   * The codes mapped to a sequence of characters (JIS X 0213), sorted. The
+   * mapping table has their base character for the properties.
    */
   size_t sequence_count;
   const uint32_t* sequence_codes;
   /**
-   * The characters of the codes mapped to a sequence, for the grapheme
-   * clusters: `sequence_chars[i]` are the characters of `sequence_codes[i]`
-   * (ended by 0 when fewer than `INK_CHARSET_SEQUENCE_MAX_CHARS`), without the
-   * transcoding hints of Apple's tables (U+F860..U+F87F), which are not
-   * characters of the text. NULL when `sequence_count` is 0.
+   * For the grapheme clusters, ended by 0 when fewer than
+   * `INK_CHARSET_SEQUENCE_MAX_CHARS`, without the transcoding hints of
+   * Apple's tables (U+F860..U+F87F). NULL when `sequence_count` is 0.
    */
   const uint32_t (*sequence_chars)[INK_CHARSET_SEQUENCE_MAX_CHARS];
   /**
-   * The area mapped by a formula per range (GB18030: its four-byte codes, as
-   * index-gb18030-ranges.txt of the WHATWG Encoding Standard): `linear_form`
-   * tells the codes of the area and their indexes; `linear_ranges` are sorted
-   * by `first`, and by `unicode` too (the ranges increase in both). The codes
-   * of the area are not in the rows above, except with
-   * `INK_CHARSET_LINEAR_UNICODE`, whose codes out of the ranges are in the
-   * rows; a code of the area out of the ranges and the rows has no mapping,
-   * unless it is one of `linear_exceptions`.
+   * The area mapped by a formula per range (GB18030: its four-byte codes).
+   * `linear_ranges` are sorted by both `first` and `unicode`. The codes of the
+   * area are not in the rows, except with `INK_CHARSET_LINEAR_UNICODE`; a code
+   * of the area out of the ranges and the rows has no mapping unless it is in
+   * `linear_exceptions`.
    */
   ink_charset_linear_form_t linear_form;
   size_t linear_range_count;
   const ink_charset_linear_range_t* linear_ranges;
   /**
-   * The indexes of the area out of the ranges that map to a character which
-   * does not fit the ranges (GB18030: 0x8135F437 = U+E7C7), as `{index,
-   * unicode}`, sorted by the index. A few entries.
+   * `{index, unicode}` for the indexes out of the ranges that map to a
+   * character not fitting the ranges (GB18030: 0x8135F437 = U+E7C7), sorted.
    */
   size_t linear_exception_count;
   const ink_charset_mapping_t* linear_exceptions;
-  /** The valid codes of the scheme, as ranges `[from, to]` (2 entries each). */
+  /** Ranges `[from, to]`. */
   size_t valid_count;
   const uint32_t* valid;
-  /**
-   * The user-defined area (Co), as ranges. The
-   * other valid codes without a mapping are unassigned (Cn).
-   */
+  /** The user-defined area (Co). The other valid codes without a mapping are Cn. */
   size_t private_use_count;
   const uint32_t* private_use;
-  /**
-   * The codes without a Unicode mapping whose properties are given directly
-   * (sorted by `code`), and the sets of properties. Looked up only for the
-   * codes without a mapping.
-   */
+  /** Sorted by `code`; looked up only for the codes without a mapping. */
   size_t direct_props_code_count;
   const ink_charset_direct_props_code_t* direct_props_codes;
   const ink_charset_direct_props_t* direct_props_sets;
   /**
-   * The slots (the areas of the charset components or of a vendor's table),
-   * as `{first, last, index of the slot}` (3 entries each) sorted by `first`.
-   * The codes out of them are one more slot.
+   * The areas of the charset components or of a vendor's table, as `{first,
+   * last, slot}` sorted by `first`. The codes out of them are one more slot.
    */
   size_t slot_range_count;
   const uint32_t* slot_ranges;
   /**
-   * The strings of the properties of strings in the codes of the charset, or
-   * NULL if it has none of them. (The Unicode charset has the table of
-   * Unicode, apart from the charset; a mapped charset of the code points as
-   * themselves builds its strings at run time,
-   * `ink_charset_builds_string_props`.)
+   * NULL if none. The Unicode charset has its table apart, and the charsets
+   * of `ink_charset_builds_string_props` build theirs at run time.
    */
   const ink_string_props_t* string_props;
 };
 
-/** The char_props 0..15 (from `NK_CHAR_PROP_NEWLINE` to `NK_CHAR_PROP_PUNCT`) have the tables of bits. */
+/** The char_props from `NK_CHAR_PROP_NEWLINE` to `NK_CHAR_PROP_PUNCT` have the tables of bits. */
 #define INK_CTYPE_CHAR_PROP_COUNT 16
 
 // ============================================================================
@@ -390,15 +302,10 @@ struct ink_charset {
 
 /*
  * NARAKU_SHARED_DATA declares the data that the sources of an encoding and the
- * common sources refer to across each other (sources.mk): the charsets and
- * their case mapping of strings. By default it is `extern`, and the symbols have the visibility of the
- * build (hidden with `-fvisibility=hidden`): all the sources go into one
- * library or program. A host that builds the sources of some encodings into
- * another shared library than the common sources defines it so that the
- * symbols are visible between the libraries, e.g.
- * `-DNARAKU_SHARED_DATA='__attribute__((visibility("default"))) extern'`
- * (on Windows, `__declspec(dllexport) extern` for the library that defines
- * them and `__declspec(dllimport) extern` for the others).
+ * common sources refer to across each other. A host that builds some
+ * encodings into another shared library than the common sources defines it
+ * so that the symbols are visible between the libraries, e.g.
+ * `-DNARAKU_SHARED_DATA='__attribute__((visibility("default"))) extern'`.
  */
 #if !defined(NARAKU_SHARED_DATA)
 #define NARAKU_SHARED_DATA extern
@@ -407,55 +314,26 @@ struct ink_charset {
 /*
  * NARAKU_SHARED_DATA_IMPORTED is for a host whose libraries cannot point to
  * the data of each other in a static initializer: with MSVC, the address of
- * data imported from a DLL (`__declspec(dllimport)`) is not a constant. The
- * sources of the encodings of a base (an encoding and its replicas in Ruby,
- * `NARAKU_ENCODING_NAME_BASE` of sources.mk) are in one library, so the only
- * data that may be in another library are those of the common sources: the
- * encodings of `NARAKU_INIT_ENCODINGS` point to the Unicode charsets or to
- * the compat charset of ASCII and its case mapping of strings
- * (`&ink_charset_unicode` in `nk_encoding_utf_16le`). Defined (the host
- * compiles all the sources with it), those pointers are NULL at first, those
- * encodings are not `const` (NARAKU_CONST_UNLESS_IMPORTED), and the source of
- * the encoding NAME defines `ink_encoding_NAME_init`
- * (naraku/internal/charsets.h), whose parameters are the addresses, e.g.
- *
- *     void ink_encoding_utf_16le_init(const ink_charset_t* unicode);
- *     void ink_encoding_ibm437_init(
- *       const ink_charset_t* ascii, const ink_case_map_table_t* ascii_case_maps);
- *
- * The other data stay `const` and point only to the data of their library.
- * The library of such an encoding calls its function once when it is loaded,
- * before it uses the encoding or gives it out; the function only stores the
- * addresses, so a second call changes nothing. The addresses are not
- * constant but are known at run time: a source of the host that declares the
- * data with `NARAKU_SHARED_DATA` as `__declspec(dllimport) extern` takes them
- * with `&`, as `INK_ENCODING_NAME_INIT()` does (the call of
- * `ink_encoding_NAME_init` with the addresses of the symbols that the default
- * build points to), and the library of the common sources exports the data as
- * NARAKU_SHARED_DATA tells (no function is needed to reach them). The
- * pointers are the same as in the default build, so the answers are too.
+ * data imported from a DLL is not a constant. Then the pointers of the
+ * encodings of `NARAKU_INIT_ENCODINGS` to the data of the common sources are
+ * NULL at first, those encodings are not `const`, and the library of each of
+ * them calls `ink_encoding_NAME_init` with the addresses once when it is
+ * loaded, before it uses the encoding (`INK_ENCODING_NAME_INIT()`); a second
+ * call changes nothing.
  */
 #if defined(NARAKU_SHARED_DATA_IMPORTED)
-/** The initializer of a pointer to the data of a source that may be in another library: none. */
 #define INK_ADDRESS_UNLESS_IMPORTED(address) NULL
 #else
 #define INK_ADDRESS_UNLESS_IMPORTED(address) (address)
 #endif
 
-/** The Unicode charset (src/encoding/charset/unicode_ctype.c, a common source). */
 NARAKU_SHARED_DATA const ink_charset_t ink_charset_unicode;
-/**
- * The Unicode charset limited to 0x00..0x7F: the consistent charset of
- * US-ASCII and ASCII-8BIT.
- */
+/** The Unicode charset limited to 0x00..0x7F, for US-ASCII and ASCII-8BIT. */
 NARAKU_SHARED_DATA const ink_charset_t ink_charset_unicode_ascii;
 
-/** Whether the Unicode charset `cs` is limited to a range below 0x10FFFF. */
 #define INK_CHARSET_UNICODE_IS_LIMITED(cs) ((cs)->max_code < 0x10FFFF)
 
-// The compat charsets, their case mapping of strings and their sets of the
-// codes that begin a constant name, and the consistent charsets (generated
-// from tools/lib/encodings.rb).
+// The generated compat and consistent charsets.
 #include <naraku/internal/charsets.h>
 
 // ============================================================================
@@ -464,9 +342,6 @@ NARAKU_SHARED_DATA const ink_charset_t ink_charset_unicode_ascii;
 //
 // ============================================================================
 
-/**
- * Returns whether `code` is in the ranges.
- */
 bool ink_ranges_contain(const nk_ranges_t* ranges, uint32_t code);
 
 nk_prop_kind_t ink_charset_unicode_prop_kind(nk_char_prop_t char_prop);
@@ -482,7 +357,7 @@ size_t ink_charset_unicode_unfold(
 );
 /**
  * The classes of a code for the conditions of the case mapping (the Unicode
- * Standard, 3.13, Table 3-17): `INK_CASE_CONTEXT_*` (bitwise OR).
+ * Standard, 3.13, Table 3-17).
  */
 enum {
   INK_CASE_CONTEXT_CASED = 1U << 0,
@@ -490,23 +365,19 @@ enum {
   INK_CASE_CONTEXT_SOFT_DOTTED = 1U << 2,
   INK_CASE_CONTEXT_CCC_ZERO = 1U << 3,  /**< Canonical_Combining_Class 0 */
   INK_CASE_CONTEXT_CCC_ABOVE = 1U << 4, /**< Canonical_Combining_Class 230 (Above) */
-  /** Not a context: the first code of a 2-code folding (e.g. `s` of "ss"). */
+  /** Not a context: the first code of a 2-code folding. */
   INK_CASE_INFO_UNFOLD2_HEAD = 1U << 5,
   /** Not a context: the first code of a 3-code folding. */
   INK_CASE_INFO_UNFOLD3_HEAD = 1U << 6,
-  /** Not a context: a code with conditional mappings (`ink_charset_unicode_case_conditions`). */
+  /** Not a context: a code with conditional mappings. */
   INK_CASE_INFO_CONDITIONAL = 1U << 7,
 };
 uint8_t ink_charset_unicode_case_context_classes(uint32_t code);
 
 /**
- * The information of a code for the case mapping of the Unicode charset: its
- * item (0 for none, a fold item i as i + 1, or a case map item j as
- * `INK_UNICODE_CASE_INFO_CASE_MAP_ITEM | (j + 1)`), its classes
- * (`INK_CASE_CONTEXT_*`) and its simple mapping (`simple`: 0 for none; see
- * `ink_unicode_case_simple_map`). `ink_unicode_case_info(code)`
- * (src/encoding/generated/case_info_unicode.h) is the information of
- * `code`, an entry of `INK_UNICODE_CASE_INFOS` (the third stage of its table).
+ * `item` is 0 for none, a fold item i as i + 1, or a case map item j as
+ * `INK_UNICODE_CASE_INFO_CASE_MAP_ITEM | (j + 1)`; `simple` indexes
+ * `INK_UNICODE_CASE_SIMPLE_DELTAS` (0 for none).
  */
 struct ink_unicode_case_info {
   uint16_t item;
@@ -517,8 +388,7 @@ struct ink_unicode_case_info {
 extern const struct ink_unicode_case_info INK_UNICODE_CASE_INFOS[];
 
 /**
- * The distances of the simple mappings, by the field `simple` of
- * `ink_unicode_case_info`: 1..127 for a lowercase code (to its uppercase),
+ * 1..127 for a lowercase code (to its uppercase), and
  * `INK_UNICODE_CASE_SIMPLE_TO_LOWER` | 1..127 for an uppercase code (to its
  * lowercase).
  */
@@ -526,12 +396,10 @@ extern const int32_t INK_UNICODE_CASE_SIMPLE_DELTAS[256];
 #define INK_UNICODE_CASE_SIMPLE_TO_LOWER 0x80
 
 /**
- * The case mapping of `code` by `op` (not `NK_CASE_MAP_CAPITALIZE`) with every
- * locale but `NK_CASE_MAP_LOCALE_ASCII`, when its information `info`
- * has a simple mapping (`info->simple != 0`): a code other than ASCII without
- * conditional mappings, whose mappings are itself or the other code of its
- * pair (its uppercase, or its lowercase, which is also its case folding), at
- * a distance in `INK_UNICODE_CASE_SIMPLE_DELTAS`. The same as
+ * The case mapping of a code with a simple mapping (`info->simple != 0`), by
+ * `op` other than `NK_CASE_MAP_CAPITALIZE` and a locale other than
+ * `NK_CASE_MAP_LOCALE_ASCII`. Such a code is not ASCII, has no conditional
+ * mappings, and maps to itself or the other code of its pair. The same as
  * `ink_charset_unicode_case_map` without its lookups.
  */
 static inline uint32_t
@@ -542,10 +410,7 @@ ink_unicode_case_simple_map(const struct ink_unicode_case_info* info, nk_case_ma
   return maps ? (uint32_t)((int32_t)code + INK_UNICODE_CASE_SIMPLE_DELTAS[info->simple]) : code;
 }
 
-/**
- * The conditions of SpecialCasing.txt, as bits of a `satisfied` set
- * (`INK_CASE_CONDITION_BIT(INK_CASE_CONDITION_*)`).
- */
+/** The conditions of SpecialCasing.txt, as bits (`INK_CASE_CONDITION_BIT`). */
 enum {
   INK_CASE_CONDITION_NONE = 0, /**< always satisfied */
   INK_CASE_CONDITION_FINAL_SIGMA = 1,
@@ -556,7 +421,7 @@ enum {
   INK_CASE_CONDITION_AFTER_I = 6,
 };
 #define INK_CASE_CONDITION_BIT(condition) (1U << (condition))
-/** The conditions that hold for a code without context (alone in the text). */
+/** The conditions that hold for a code alone in the text. */
 #define INK_CASE_CONDITIONS_ISOLATED \
   (INK_CASE_CONDITION_BIT(INK_CASE_CONDITION_NONE) | INK_CASE_CONDITION_BIT(INK_CASE_CONDITION_NOT_BEFORE_DOT))
 
@@ -567,13 +432,8 @@ enum {
 uint32_t ink_charset_unicode_case_conditions(nk_case_map_op_t op, nk_case_map_locale_t locale, uint32_t code);
 
 /**
- * Maps the case of `code`, where `satisfied` is the set of the conditions that
- * hold at the code. `NK_CASE_MAP_CAPITALIZE` is the titlecase of the code.
- * Returns the number of the codes (may be 0).
- */
-/**
  * The simple case mapping (UnicodeData.txt; the simple case folding for
- * `NK_CASE_MAP_FOLD`) of `code`: always one code. `NK_CASE_MAP_CAPITALIZE` is the
+ * `NK_CASE_MAP_FOLD`): always one code. `NK_CASE_MAP_CAPITALIZE` is the
  * titlecase.
  */
 size_t ink_charset_unicode_case_map_simple(nk_case_map_op_t op, uint32_t code, uint32_t* out_codes);
@@ -581,6 +441,11 @@ size_t ink_charset_unicode_case_map_simple(nk_case_map_op_t op, uint32_t code, u
 /** Whether `code` has `char_prop` (less than `INK_CTYPE_CHAR_PROP_COUNT`), with one lookup. */
 bool ink_charset_unicode_has_ctype(uint32_t code, nk_char_prop_t char_prop);
 
+/**
+ * `satisfied` is the set of the conditions that hold at the code.
+ * `NK_CASE_MAP_CAPITALIZE` is the titlecase. Returns the number of the codes
+ * (may be 0).
+ */
 size_t ink_charset_unicode_case_map(
   nk_case_map_op_t op,
   nk_case_map_locale_t locale,
@@ -588,11 +453,7 @@ size_t ink_charset_unicode_case_map(
   uint32_t satisfied,
   uint32_t* out_codes
 );
-/**
- * `ink_charset_unicode_case_map` with the information of `code` (`info`) and
- * the conditions of its conditional mappings
- * (`ink_charset_unicode_case_conditions`), which the caller has.
- */
+/** `ink_charset_unicode_case_map` with the information and the conditions of `code`, which the caller has. */
 size_t ink_charset_unicode_case_map_info(
   nk_case_map_op_t op,
   nk_case_map_locale_t locale,
@@ -603,10 +464,9 @@ size_t ink_charset_unicode_case_map_info(
   uint32_t* out_codes
 );
 /**
- * A visitor of the case folding of the codes of a charset (the `each_fold`
- * functions, each code once): `code` folds to
- * `folded[0..folded_len)`, which is not `code` itself. A value other than
- * `NK_SUCCESS` stops the visits and is returned.
+ * Visits each code once: `code` folds to `folded[0..folded_len)`, which is not
+ * `code` itself. A value other than `NK_SUCCESS` stops the visits and is
+ * returned.
  */
 typedef nk_error_t (*ink_fold_visit_t)(uint32_t code, const uint32_t* folded, size_t folded_len, void* user_data);
 
@@ -617,47 +477,35 @@ nk_error_t ink_charset_unicode_each_fold(nk_case_fold_t case_fold, ink_fold_visi
 uint32_t ink_charset_mapped_to_unicode(const ink_charset_t* cs, uint32_t code);
 /** The Unicode character of `code` for the case, or `INK_CHARSET_UNMAPPED` (also for a sequence). */
 uint32_t ink_charset_mapped_case_unicode(const ink_charset_t* cs, uint32_t code);
-/**
- * The characters of the code `code` mapped to a sequence in a mapped charset
- * (`sequence_chars`: ended by 0 when fewer than
- * `INK_CHARSET_SEQUENCE_MAX_CHARS`), or NULL for a code not mapped to a
- * sequence.
- */
+/** `sequence_chars` of `code`, or NULL for a code not mapped to a sequence. */
 const uint32_t* ink_charset_mapped_sequence_chars(const ink_charset_t* cs, uint32_t code);
-/**
- * The index of `code` in the area of the linear ranges of `form`, or
- * `INK_CHARSET_UNMAPPED` if `code` is not in the area.
- */
+/** `INK_CHARSET_UNMAPPED` if `code` is not in the area. */
 uint32_t ink_charset_linear_index(ink_charset_linear_form_t form, uint32_t code);
 /**
- * The code of the Unicode character `u` in a mapped charset for the case
- * mapping of `original`: the one in the slot of `original` if any, or its
- * code in encoding (also when `original` is `INK_CHARSET_UNMAPPED`), or
+ * The code of the Unicode character `u` for the case mapping of `original`:
+ * the one in the slot of `original` if any, or its code in encoding, or
  * `INK_CHARSET_UNMAPPED` if it has none.
  */
 uint32_t ink_charset_mapped_from_unicode_near(const ink_charset_t* cs, uint32_t u, uint32_t original);
 /**
  * The code of the Unicode character `u` in a mapped charset, or
- * `INK_CHARSET_UNMAPPED` if it has none: of the codes mapped to `u` (not a
- * code mapped to a sequence), the one that encoding gives (the case mapping
- * takes it too): a code out of every slot first, then the slots in their
- * order, and the smallest code in a slot. For any character, not only those
- * of the reverse table: the others are searched in the table from codes to
- * Unicode (for the names of characters, out of the matching).
+ * `INK_CHARSET_UNMAPPED`. Of the codes mapped to `u`, the one that encoding
+ * gives: a code out of every slot first, then the slots in their order, and
+ * the smallest code in a slot. Works for any character, not only those of the
+ * reverse table.
  */
 uint32_t ink_charset_mapped_from_unicode(const ink_charset_t* cs, uint32_t u);
 /**
- * Whether `code` begins a constant name by the rule of the sets of the
- * charsets other than the Unicode charset (`ink_constant_start_set_t`: an
- * uppercase code, or a code neither uppercase nor lowercase that the full
- * case folding changes), on the properties and the case folding of Unicode.
+ * Whether `code` begins a constant name by the rule of
+ * `ink_constant_start_set_t`, on the properties and the case folding of
+ * Unicode.
  */
 bool ink_charset_unicode_starts_constant_by_rule(uint32_t code);
 
 /**
- * The case folding of Unicode for the codes of the linear ranges of a mapped
- * charset of the code points as themselves: without the locales, as the
- * tables of the mapped charsets.
+ * The case folding of Unicode for the linear ranges of an
+ * `INK_CHARSET_LINEAR_UNICODE` charset: without the locales, as the tables of
+ * the mapped charsets.
  */
 static inline nk_case_fold_t ink_charset_unicode_form_case_fold(nk_case_fold_t case_fold) {
   case_fold.locale = NK_CASE_FOLD_LOCALE_NONE;
@@ -665,21 +513,18 @@ static inline nk_case_fold_t ink_charset_unicode_form_case_fold(nk_case_fold_t c
 }
 
 /**
- * Whether `code` may have an entry in the tables of the case folding of a
- * mapped charset of the code points as themselves (they are sorted by the
- * code): the other codes fold as Unicode
- * (`ink_charset_unicode_form_case_fold`).
+ * Whether `code` may be in the case folding tables of an
+ * `INK_CHARSET_LINEAR_UNICODE` charset; the other codes fold as Unicode.
  */
 static inline bool ink_charset_unicode_form_may_fold(const ink_charset_t* cs, uint32_t code) {
   return cs->fold_count > 0 && code >= cs->folds[0].code && code <= cs->folds[cs->fold_count - 1].code;
 }
 
 /**
- * The case folding of a mapped charset of the code points as themselves
- * (`INK_CHARSET_LINEAR_UNICODE`): the tables of the charset for the codes out
- * of the linear ranges, and the case folding of Unicode without the locales
- * for the others. As `ink_charset_table_fold` and the others for the other
- * mapped charsets (the order of the items of the unfolding too).
+ * The case folding of an `INK_CHARSET_LINEAR_UNICODE` charset: its tables for
+ * the codes out of the linear ranges, and Unicode without the locales for the
+ * others. The items of the unfolding are in the same order as
+ * `ink_charset_table_unfold`.
  */
 size_t
 ink_charset_unicode_form_fold(const ink_charset_t* cs, nk_case_fold_t case_fold, uint32_t code, uint32_t* out_codes);
@@ -698,39 +543,25 @@ nk_error_t ink_charset_unicode_form_each_fold(
   ink_fold_visit_t callback,
   void* user_data
 );
-/**
- * Whether `code` begins a constant name in a mapped charset of the code points
- * as themselves: by its set (`constant_start`, of the codes out of the linear
- * ranges), or by the same rule as the sets on the properties and the case
- * folding of Unicode.
- */
+/** By `constant_start`, or by `ink_charset_unicode_starts_constant_by_rule`. */
 bool ink_charset_unicode_form_starts_constant(const ink_charset_t* cs, uint32_t code);
 
 /**
- * Whether the strings of the properties of strings of the charset `cs` are
- * built at run time into the host's cache (`NK_PROP_DERIVED`): a mapped
- * charset of the code points as themselves (the consistent charsets of the
- * carriers' UTF-8), whose strings are those of Unicode with the other codes
- * of their characters in every combination, too many to list.
+ * Whether the strings of the properties of strings are built at run time into
+ * the host's cache: for an `INK_CHARSET_LINEAR_UNICODE` charset, whose strings
+ * combine every code of their characters, too many to list.
  */
 static inline bool ink_charset_builds_string_props(const ink_charset_t* cs) {
   return cs->kind == INK_CHARSET_KIND_MAPPED && cs->linear_form == INK_CHARSET_LINEAR_UNICODE;
 }
 /**
- * Builds the strings of the properties of strings in the codes of `cs`
- * (`ink_charset_builds_string_props`), as a static table would list them,
- * into `out_props` and a newly allocated array (`*out_data`, of `*out_cap`
- * elements, at least 1; `out_props->data` is it; free it with
- * `NARAKU_XFREE_SIZED` and `*out_cap * sizeof(uint32_t)`). Returns
- * `NK_ERR_MEMORY_ALLOCATION_FAILED` on failure (nothing is left allocated).
+ * Builds into `out_props` and a newly allocated `*out_data` of `*out_cap`
+ * elements, at least 1, freed with `NARAKU_XFREE_SIZED`. Returns
+ * `NK_ERR_MEMORY_ALLOCATION_FAILED` on failure, with nothing left allocated.
  */
 nk_error_t
 ink_string_props_build(const ink_charset_t* cs, ink_string_props_t* out_props, uint32_t** out_data, size_t* out_cap);
-/**
- * Writes the strings of the properties of strings of `cs` with `scheme` in
- * `cache` to `out_props` (whose `data` is valid until the cache is freed),
- * built (`ink_string_props_build`) on the first call for them.
- */
+/** `out_props->data` is valid until the cache is freed. Built on the first call. */
 nk_error_t ink_encoding_cache_string_props(
   nk_encoding_cache_t* cache,
   const ink_charset_t* cs,
@@ -741,11 +572,9 @@ nk_error_t ink_encoding_cache_string_props(
 nk_prop_kind_t ink_charset_mapped_prop_kind(nk_char_prop_t char_prop);
 bool ink_charset_mapped_has(const ink_charset_t* cs, uint32_t code, nk_char_prop_t char_prop);
 /**
- * Derives the ranges of `char_prop` in the code space of a mapped charset, into a
- * newly allocated array (`*out_ranges`, with room for `*out_cap` ranges; free
- * it with `NARAKU_XFREE_SIZED` and its size, `*out_cap * sizeof(nk_range_t)`),
- * sorted and apart as `nk_ranges_t`. Returns
- * `NK_ERR_MEMORY_ALLOCATION_FAILED` on failure.
+ * Derives the sorted and apart ranges of `char_prop` into a newly allocated
+ * `*out_ranges` of `*out_cap` ranges, freed with `NARAKU_XFREE_SIZED`.
+ * Returns `NK_ERR_MEMORY_ALLOCATION_FAILED` on failure.
  */
 nk_error_t ink_charset_mapped_prop_ranges(
   const ink_charset_t* cs,
@@ -755,10 +584,8 @@ nk_error_t ink_charset_mapped_prop_ranges(
   size_t* out_cap
 );
 /**
- * Whether `code` of the scheme `scheme` has `char_prop` in the limited Unicode
- * charset `cs` (`INK_CHARSET_UNICODE_IS_LIMITED`): a code up to `max_code` has
- * the properties of its Unicode character, and a code of the scheme above it
- * is Cn.
+ * A code up to `max_code` has the properties of its Unicode character, and a
+ * code of the scheme above it is Cn.
  */
 bool ink_charset_unicode_limited_has(
   const ink_charset_t* cs,
@@ -766,10 +593,7 @@ bool ink_charset_unicode_limited_has(
   uint32_t code,
   nk_char_prop_t char_prop
 );
-/**
- * Derives the ranges of `char_prop` in the limited Unicode charset `cs` with the
- * scheme `scheme`, as `ink_charset_mapped_prop_ranges`.
- */
+/** As `ink_charset_mapped_prop_ranges`. */
 nk_error_t ink_charset_unicode_limited_prop_ranges(
   const ink_charset_t* cs,
   nk_scheme_t scheme,
@@ -790,9 +614,7 @@ size_t ink_charset_table_unfold(
   size_t cap,
   bool exact
 );
-/**
- * Maps the case of `code` by the case map table `table` (NULL: no mapping).
- */
+/** `table` NULL: no mapping. */
 size_t ink_charset_table_case_map(
   const ink_case_map_table_t* table,
   nk_case_map_op_t op,
@@ -800,7 +622,6 @@ size_t ink_charset_table_case_map(
   uint32_t code,
   uint32_t* out_codes
 );
-/** Whether `code` is in the set of the codes that begin a constant name `set`. */
 bool ink_constant_start_set_contains(const ink_constant_start_set_t* set, uint32_t code);
 
 nk_error_t ink_charset_table_each_fold(
@@ -810,15 +631,14 @@ nk_error_t ink_charset_table_each_fold(
   void* user_data
 );
 
-/** For the tests: normalize every piece of the text, without the scan by the quick check. */
+/** For the tests: without the scan by the quick check. */
 #define INK_NORMALIZE_WITHOUT_QUICK_CHECK (1U << 0)
-/** For the tests: normalize every piece as a long one (as a stream, without the buffer on the stack). */
+/** For the tests: every piece as a stream, without the buffer on the stack. */
 #define INK_NORMALIZE_STREAM_PIECES (1U << 1)
 
 /**
- * `nk_encoding_normalize` with the options `INK_NORMALIZE_*` (for the tests,
- * which check that the ways agree). With `dst` NULL, it only tells whether
- * the text changes (`modified`), as `nk_encoding_is_normalized`.
+ * For the tests that check that the ways agree. With `dst` NULL, only tells
+ * whether the text changes.
  */
 nk_normalize_t ink_encoding_normalize_for_test(
   const nk_encoding_t* enc,

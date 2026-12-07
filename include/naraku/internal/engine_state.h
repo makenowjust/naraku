@@ -1,10 +1,7 @@
 #ifndef NARAKU_INTERNAL_ENGINE_STATE_H
 #define NARAKU_INTERNAL_ENGINE_STATE_H
 
-// The matching state (`ink_matching_state_t`), for the sources of the
-// engine: the stacks and the registers of the virtual machine (vm.c), its
-// memo table (memo.c), the buffers of the Pike VM (pike.c) and the DFAs
-// (dfa.c). The matchings choose how they run in matching.c.
+// The matching state, for the sources of the engine.
 
 #include <naraku/encoding.h>
 #include <naraku/error.h>
@@ -16,17 +13,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/**
- * A choice of the virtual machine to come back to: an instruction and a
- * position, with the height of the trail when it was pushed.
- */
+/** A choice of the virtual machine, with the height of the trail when it was pushed. */
 typedef struct {
   uint32_t pc;
   size_t pos;
   size_t trail;
 } ink_choice_t;
 
-/** The kinds of the entries of the trail. */
 typedef enum {
   /**
    * A group was entered: `index` the group, `a` and `b` its range before, `c`
@@ -43,10 +36,7 @@ typedef enum {
    * where the previous one began (the position, the height of the trail).
    */
   INK_TRAIL_LOOP,
-  /**
-   * The number of the iterations of a repetition changed: `index` the
-   * repetition, `a` the number before.
-   */
+  /** `index` the repetition, `a` the number of the iterations before. */
   INK_TRAIL_COUNT,
   /**
    * A group was set at the depth of the frame: `index` the group, `a` and `b`
@@ -67,12 +57,11 @@ typedef enum {
   INK_TRAIL_RUN,
 } ink_trail_kind_t;
 
-/** How a group of an `INK_TRAIL_CAPTURE` entry was set (its `c`). */
+/** How the group of an `INK_TRAIL_CAPTURE` entry was set. */
 typedef enum {
   /**
-   * At its end reading forward: its start where it was entered at the depth
-   * of the frame (also by a record of the memo table), or by `\K` (the group
-   * 0).
+   * At its end reading forward, its start where it was entered at the depth
+   * of the frame (also by a record of the memo table); or by `\K`.
    */
   INK_TRAIL_SET_FORWARD,
   /** At its end reading backward: its end where it was entered at the depth of the frame. */
@@ -81,7 +70,7 @@ typedef enum {
   INK_TRAIL_SET_REPLAYED,
 } ink_trail_set_t;
 
-/** An entry of the trail: a change of the registers (`ink_trail_kind_t`). */
+/** A change of the registers. */
 typedef struct {
   uint32_t kind;
   uint32_t index;
@@ -90,12 +79,9 @@ typedef struct {
   size_t c;
 } ink_trail_t;
 
-/**
- * A key of a memo location that the matching reached, whose matching is not
- * known yet (see memo.c).
- */
+/** A key of a memo location that the matching reached, whose matching is not known yet. */
 typedef struct {
-  /** The first key of the bits of its value, and the position. */
+  /** The first key of the bits of its value. */
   size_t key;
   size_t pos;
   /**
@@ -105,25 +91,18 @@ typedef struct {
   size_t height;
   /** The height of the trail when it was reached. */
   size_t trail;
-  /**
-   * The values of the groups of the key of a location with groups, in the
-   * values of the memo table.
-   */
+  /** The values of the groups of the key of a location with groups, in the values of the memo table. */
   size_t vals;
   uint32_t location;
-  /**
-   * The outermost atomic group the matching from the key went to the end
-   * of, or `INK_NO_MEMO`.
-   */
+  /** The outermost atomic group the matching from the key went to the end of, or `INK_NO_MEMO`. */
   uint32_t atomic;
 } ink_memo_entry_t;
 
 /**
- * A slot of the memo table: a key (`SIZE_MAX` for none) at a position, with
- * the values of its groups (`nvals` of them from `vals` in the values of the
- * memo table), its record (for a key of a location with groups; 0 if it is not
- * known yet), and the groups that the matching from it set (`count` of them
- * from `at`, `SIZE_MAX` if they are not recorded).
+ * A key (`SIZE_MAX` for none) at a position, with the values of its groups
+ * (`nvals` from `vals` in the values of the memo table), its record (for a
+ * key of a location with groups; 0 if not known yet), and the groups that the
+ * matching from it set (`count` from `at`, `SIZE_MAX` if not recorded).
  */
 typedef struct {
   size_t key;
@@ -135,15 +114,11 @@ typedef struct {
   uint32_t value;
 } ink_memo_slot_t;
 
-/** The memo table of a matching state (see memo.c). */
 typedef struct {
   /**
-   * Its chunks by their indices, the number of the entries, the range of the
-   * indices of the chunks that may be made (from `lo`, below `hi`), the
-   * words of each chunk (the keys of the program it is for), the bytes of
-   * the chunks and the entries (and of the tables of the absence operators,
-   * `ink_absences_t`), the limit of those, and when the matchings use the
-   * table.
+   * The chunks of the bits by their indices; those that may be made are from
+   * `lo` below `hi`. `bytes` counts the chunks, the entries and the tables of
+   * the absence operators, against `limit`.
    */
   uint64_t** chunks;
   size_t chunks_cap;
@@ -154,9 +129,9 @@ typedef struct {
   size_t limit;
   ink_memo_mode_t mode;
   /**
-   * Of the current matching, by the strategy of its memo table: whether it
-   * keeps all the records (and stops with an error at the limit instead of
-   * dropping them), and whether it does not use the memo table.
+   * Of the current matching, by its strategy: whether it keeps all the
+   * records (and stops with an error at the limit instead of dropping them),
+   * and whether it does not use the memo table.
    */
   bool keeps;
   bool off;
@@ -165,20 +140,21 @@ typedef struct {
   size_t stack_cap;
   size_t top;
   /**
-   * The slots (`ink_memo_slot_t`): the keys of the locations with groups,
-   * and the groups set by the matching from the keys of the locations in
-   * positive lookarounds that went to the end. A table of `slots_cap` slots
-   * (a power of 2, or 0) by the key, the position and the values of its
-   * groups, `slots_used` of them used; and their values (`values_len` in
-   * all): the values of the groups of the keys, and the groups set, three
-   * values of each (4 times the number, plus 1 if the group was set last at
-   * its end at the depth of the key, and entered there before the key, when
-   * its start is where it was entered then, plus 2 if it was set reading
-   * backward, when its end is; the start; the end). Then the stamps of the
-   * groups, of those entered at the depth of the keys, and a list of them by
-   * how each was set last, to collect them, in the scratch laid out for
-   * `scratch_groups` groups (those of the last program that used it, or 0);
-   * and the groups of the key that `ink_memo_visit` found.
+   * The keys of the locations with groups, and the groups set by the matching
+   * from the keys in positive lookarounds that went to the end: a hash table
+   * of `slots_cap` slots (a power of 2, or 0) by the key, the position and the
+   * values of the groups.
+   *
+   * `values` has the values of the groups of the keys, and the groups set as
+   * three values each: 4 times the number, plus 1 if the group was set last
+   * at its end at the depth of the key and entered there before the key (its
+   * start is where it was entered then), plus 2 if it was set reading
+   * backward (its end is); the start; the end.
+   *
+   * `scratch` has the stamps of the groups, of those entered at the depth of
+   * the keys, and a list of them by how each was set last, laid out for
+   * `scratch_groups` groups; then the groups of the key that `ink_memo_visit`
+   * found.
    */
   ink_memo_slot_t* slots;
   size_t slots_cap;
@@ -193,21 +169,19 @@ typedef struct {
   size_t replay;
   size_t replay_count;
   /**
-   * Whether the memo table is ready for the matchings (`ink_memo_start`),
-   * and the program, the string and where the matching began of the last
-   * search whose records it has.
+   * Whether the memo table is ready for the matchings, and the program, the
+   * string and where the matching began of the last search whose records it
+   * has.
    */
   bool active;
   /**
    * The visits of the instructions that may be memo locations before the
-   * matchings use the memo table (`INK_MEMO_AUTO`), which a search again
-   * goes on counting.
+   * matchings use the memo table, which a search again goes on counting.
    */
   size_t countdown;
   /**
-   * The visits of the memo locations while the matchings use the memo
-   * table, from the last search that did not go on with its records
-   * (`ink_matching_state_memo_visits`).
+   * The visits of the memo locations while the matchings use the memo table,
+   * from the last search that did not go on with its records.
    */
   size_t visits;
   const ink_program_t* prog;
@@ -221,22 +195,17 @@ typedef struct {
   size_t open_pos;
 } ink_memo_table_t;
 
-/**
- * A value of the table of the nearest ends of a shortest match
- * (`ink_absence_table_t`) not known.
- */
 #define INK_ABSENCE_UNKNOWN (SIZE_MAX - 1)
 
 /**
  * The nearest ends of the shortest match of an absence operator from the
- * positions of the string (see `ink_absence_t`): each a position,
- * `INK_UNSET` for none, or `INK_ABSENCE_UNKNOWN` (at a position in a
- * character, too). Those from `set_lo` to `set_hi` are set (the others are
- * not known), and the DFAs filled those from `lo` to `hi` (none if `lo` is
- * `hi`), all of the string for an absence operator read backward.
+ * positions of the string: each a position, `INK_UNSET` for none, or
+ * `INK_ABSENCE_UNKNOWN` (also at a position in a character). Those from
+ * `set_lo` to `set_hi` are set, and the DFAs filled those from `lo` to `hi`,
+ * all of the string for an absence operator read backward.
  */
 typedef struct {
-  /** `len + 1` of them (of `ink_absences_t`), or NULL until they are needed. */
+  /** `len + 1` of them, or NULL until they are needed. */
   size_t* ends;
   size_t set_lo;
   size_t set_hi;
@@ -246,57 +215,40 @@ typedef struct {
   bool gave_up;
 } ink_absence_table_t;
 
-/** The tables of the absence operators of a program for a string (see memo.c). */
+/** The tables of the absence operators of a program for a string. */
 typedef struct {
-  /** One for each absence operator of the program (`cap` of them), or NULL. */
+  /** One for each absence operator of the program, or NULL. */
   ink_absence_table_t* tables;
   size_t cap;
-  /** The program, the string and its length of the tables, as those of the memo table. */
   const ink_program_t* prog;
   const uint8_t* str;
   size_t len;
   /** Where the search began: the DFAs fill a table from there first. */
   size_t start;
-  /**
-   * The bytes of the tables made, counted in those of the memo table too
-   * (`bytes` of `ink_memo_table_t`), whose limit they share.
-   */
+  /** Counted in `bytes` of the memo table too, whose limit they share. */
   size_t bytes;
-  /** The DFAs of the program of the automata of the absence operators (forward and reverse). */
+  /** Forward and reverse. */
   ink_dfa_t dfas[2];
-  /**
-   * The bytes that the DFAs read since the tables were made again (for the
-   * tests: `ink_matching_state_absence_reads`).
-   */
+  /** The bytes that the DFAs read since the tables were made again. */
   size_t reads;
 } ink_absences_t;
 
 struct ink_matching_state {
-  /** The stacks and the registers of the virtual machine (see vm.c). */
+  /** The stacks and the registers of the virtual machine. */
   ink_choice_t* choices;
   size_t choices_cap;
   ink_trail_t* trail;
   size_t trail_cap;
   size_t* regs;
   size_t regs_cap;
-  /**
-   * The limits of the matchings by the state, if it has its own
-   * (`has_limits`; otherwise those of the program of each matching).
-   */
+  /** If `has_limits`; otherwise those of the program of each matching. */
   nk_match_limits_t limits;
   bool has_limits;
-  /**
-   * The options of the matchings by the state, if it has its own
-   * (`has_options`; otherwise those of the program of each matching).
-   */
+  /** If `has_options`; otherwise those of the program of each matching. */
   nk_match_options_t options;
   bool has_options;
-  /**
-   * Of the current matching, by its limits: the limit of the bytes of the
-   * stacks (`SIZE_MAX` for none).
-   */
+  /** Of the current matching: the limit of the bytes of the stacks (`SIZE_MAX` for none). */
   size_t stack_limit;
-  /** The check points of the current matching, with the clock and the interrupt check of the state. */
   ink_check_t check;
   /**
    * The boundaries of the grapheme clusters of the string of a matching, by
@@ -306,35 +258,30 @@ struct ink_matching_state {
   uint64_t* grapheme_bits[2];
   size_t grapheme_bits_cap[2];
   /**
-   * The storage of the cache of the heads of the characters of a run of a
-   * loop that the virtual machine gives back, in a scheme where finding the
-   * head of a character may go back to the start
-   * (`NK_SCHEME_FLAG_BACK_LINEAR`).
+   * The cache of the heads of the characters of a run of a loop that the
+   * virtual machine gives back, in a scheme where finding the head of a
+   * character may go back to the start (`NK_SCHEME_FLAG_BACK_LINEAR`).
    */
   uint64_t* head_bits;
   size_t head_bits_cap;
   ink_memo_table_t memo;
   ink_absences_t absences;
-  /**
-   * How the matchings run, the buffers of the Pike VM, and the DFAs (forward
-   * and reverse) with the limit of each.
-   */
   ink_engine_t engine;
   ink_pike_buffers_t pike;
+  /** Forward and reverse, with the limit of each. */
   ink_dfa_t dfas[2];
   size_t dfa_limit;
-  /** The engines that ran the current matching (`ink_matching_state_engines_used`). */
+  /** The engines that ran the current matching. */
   uint32_t engines_used;
 };
 
 /**
- * Grows the array `*items` of `*cap` items of `size` bytes, one of the stacks
- * of `state` (those of the virtual machine and of its memo table), to hold
- * at least one more, within the limit of the stacks.
+ * Grows one of the stacks of `state` to hold at least one more item, within
+ * the limit of the stacks.
  */
 nk_error_t ink_matching_state_grow(const ink_matching_state_t* state, void** items, size_t* cap, size_t size);
 
-/** Runs the program by the virtual machine from `pos` only (see `ink_match_at`). */
+/** `ink_match_at` by the virtual machine. */
 nk_error_t ink_vm_match_at(
   const ink_program_t* prog,
   ink_matching_state_t* state,
@@ -346,11 +293,7 @@ nk_error_t ink_vm_match_at(
   bool* matched
 );
 
-/**
- * Searches `str` from `start` by the virtual machine (see `ink_search`),
- * keeping the records of the memo table if `again` (see
- * `ink_search_again`).
- */
+/** `ink_search` by the virtual machine, or `ink_search_again` if `again`. */
 nk_error_t ink_vm_search(
   const ink_program_t* prog,
   ink_matching_state_t* state,

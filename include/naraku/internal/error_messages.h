@@ -2,22 +2,10 @@
  * @file naraku/internal/error_messages.h
  *
  * The messages of the errors and of the warnings, one for each code, and so
- * the list of the codes:
- *
- * - `INK_PARSER_ERROR_MESSAGES(X)`: the errors that the parsers return (the
- *   errors of the resources, the internal errors, the errors of the pattern
- *   and the exceeded limits).
- * - `INK_NON_PARSER_ERROR_MESSAGES(X)`: the errors that only the other
- *   functions return (the misuses of the API, the errors of the matchings
- *   and the errors of the input).
- * - `INK_WARNING_MESSAGES(X)`: the warnings.
- *
- * Each calls `X(code, message)` for each of them. `nk_error_message` and
- * `nk_warning_message` switch on all of them, so that the compiler checks
- * that every code has one; `nk_prism_error_message` on the errors of the
- * parsers only, so that prism compiles the messages of these errors only. The
- * Ruby extension names the codes of the errors and of the warnings by them
- * (`Naraku::ErrorCode`, `Naraku::WarningCode`).
+ * the list of the codes. `nk_error_message` and `nk_warning_message` switch on
+ * all of them, so that the compiler checks that every code has one;
+ * `nk_prism_error_message` only on the errors of the parsers, so that prism
+ * compiles only their messages.
  */
 
 #ifndef NARAKU_INTERNAL_ERROR_MESSAGES_H

@@ -2,9 +2,8 @@
  * @file naraku/internal/name_hash.h
  *
  * The perfect hash of normalized names, for the tables of the names of the
- * properties (`src/encoding/prop.c`) and of the characters
- * (`src/encoding/char_name.c`), made by the generators with
- * `tools/lib/unicode/name_hash.rb` (which describes the hash).
+ * properties and of the characters, made by the generators with
+ * `tools/lib/unicode/name_hash.rb`.
  */
 
 #ifndef NARAKU_INTERNAL_NAME_HASH_H
