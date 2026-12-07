@@ -1,5 +1,6 @@
 #include <naraku/encoding.h>
 #include <naraku/internal/compile.h>
+#include <naraku/internal/engine.h>
 #include <naraku/syntax.h>
 
 #include "naraku_xallocator.h"
@@ -270,8 +271,47 @@ static nk_error_t compile(void) {
   return err;
 }
 
+static ink_program_t* backtracked;
+static ink_program_t* automata;
+static uint8_t subject[300];
+
+static nk_error_t search_by(const ink_program_t* prog, ink_engine_t engine, ink_memo_mode_t memo) {
+  ink_matching_state_t* state;
+  nk_error_t err = ink_matching_state_new(&state);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  ink_matching_state_set_engine(state, engine);
+  ink_matching_state_set_memo_mode(state, memo);
+  size_t captures[2 * 8];
+  ink_match_t match = {.captures = captures, .tried_at = 0};
+  bool matched = false;
+  err = ink_search(prog, state, subject, sizeof(subject), 0, 0, &match, &matched);
+  if (err == NK_SUCCESS) {
+    err = ink_search_again(prog, state, subject, sizeof(subject), 1, 0, &match, &matched);
+  }
+  if (err == NK_SUCCESS && !matched) {
+    fprintf(stderr, "no match\n");
+    abort();
+  }
+  ink_matching_state_free(state);
+  return err;
+}
+
+static nk_error_t match(void) {
+  nk_error_t err = search_by(backtracked, INK_ENGINE_BACKTRACK, INK_MEMO_ALWAYS);
+  if (err == NK_SUCCESS) {
+    err = search_by(automata, INK_ENGINE_PIKE, INK_MEMO_NEVER);
+  }
+  if (err == NK_SUCCESS) {
+    err = search_by(automata, INK_ENGINE_DFA, INK_MEMO_NEVER);
+  }
+  return err;
+}
+
 static void check_use(nk_error_t (*use)(void), const char* name) {
   char what[256];
+  size_t kept = blocks_len;
   fail_at = SIZE_MAX;
   allocations = 0;
   nk_error_t err = use();
@@ -280,8 +320,8 @@ static void check_use(nk_error_t (*use)(void), const char* name) {
   check(err == NK_SUCCESS, what);
   snprintf(what, sizeof(what), "%s: allocates through the allocator of the host", name);
   check(total > 1, what);
-  snprintf(what, sizeof(what), "%s: frees every block (%zu left)", name, blocks_len);
-  check(blocks_len == 0, what);
+  snprintf(what, sizeof(what), "%s: frees every block (%zu left)", name, blocks_len - kept);
+  check(blocks_len == kept, what);
 
   for (size_t n = 0; n < total; n++) {
     fail_at = n;
@@ -296,9 +336,9 @@ static void check_use(nk_error_t (*use)(void), const char* name) {
       name,
       n,
       total,
-      blocks_len
+      blocks_len - kept
     );
-    check(blocks_len == 0, what);
+    check(blocks_len == kept, what);
   }
   printf("%s: %zu allocations\n", name, total);
 }
@@ -309,6 +349,19 @@ int main(void) {
   check_use(derive_ranges, "derive_ranges");
   check_use(build_fold_classes, "build_fold_classes");
   check_use(compile, "compile");
+  fail_at = SIZE_MAX;
+  if (
+    compile_pattern("(?:(?=(a|ab))(?:a|a)|(?~xy))*b", &backtracked) != NK_SUCCESS ||
+    compile_pattern("(?:a|b[\\p{Greek}c])*b", &automata) != NK_SUCCESS
+  ) {
+    fprintf(stderr, "the programs to match\n");
+    abort();
+  }
+  memset(subject, 'a', sizeof(subject));
+  subject[sizeof(subject) - 1] = 'b';
+  check_use(match, "match");
+  ink_program_free(automata);
+  ink_program_free(backtracked);
   check(size_mismatches == 0, "the sizes given to the sized functions are those of the blocks");
   check(unsized_calls == 0, "Naraku gives the sizes (no call of NARAKU_XREALLOC or NARAKU_XFREE)");
   check(unknown_pointers == 0, "Naraku frees only the blocks of the allocator");
