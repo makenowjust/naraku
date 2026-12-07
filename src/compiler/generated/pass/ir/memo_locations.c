@@ -568,12 +568,7 @@ static nk_error_t ink_memo_locations_find_places(
     if (!(both && !ink_memo_locations_fixed_head(self, block.term))) {
       continue;
     }
-    size_t through;
-    err = ink_ir_through(compiler, self->ir, i, &through);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    err = ink_usize_to_bool_map_put(compiler, places, through, true);
+    err = ink_usize_to_bool_map_put(compiler, places, ink_ir_through(self->ir, i), true);
     if (err != NK_SUCCESS) {
       return err;
     }

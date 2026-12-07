@@ -3,6 +3,8 @@
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/compiler.h>
 
+static size_t ink_ir_passed_to(ink_ir_t* self, size_t block);
+
 nk_error_t ink_ir_init(ink_compiler_t* compiler, ink_ir_t* self) {
   nk_error_t err;
   err = ink_ir_block_array_new(compiler, &self->blocks);
@@ -228,26 +230,19 @@ nk_error_t ink_ir_successors(ink_compiler_t* compiler, ink_ir_term_t term, ink_u
   }
 }
 
-nk_error_t ink_ir_through(ink_compiler_t* compiler, ink_ir_t* self, size_t block, size_t* out_result) {
-  nk_error_t err;
-  ink_usize_set_t* seen;
-  err = ink_usize_set_new(compiler, &seen);
-  if (err != NK_SUCCESS) {
-    return err;
+size_t ink_ir_through(ink_ir_t* self, size_t block) {
+  size_t slow = ink_ir_passed_to(self, block);
+  size_t fast = ink_ir_passed_to(self, slow);
+  while (slow != fast) {
+    slow = ink_ir_passed_to(self, slow);
+    fast = ink_ir_passed_to(self, ink_ir_passed_to(self, fast));
   }
-  while (self->blocks->items[block].ops->len == 0 && !ink_usize_set_include(seen, block)) {
-    ink_ir_term_t term = self->blocks->items[block].term;
-    if (term.tag != INK_IR_TERM_GOTO) {
-      break;
-    }
-    err = ink_usize_set_add(compiler, seen, block);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    block = term.as.goto_.block;
+  slow = block;
+  while (slow != fast) {
+    slow = ink_ir_passed_to(self, slow);
+    fast = ink_ir_passed_to(self, fast);
   }
-  *out_result = block;
-  return NK_SUCCESS;
+  return slow;
 }
 
 nk_error_t ink_ir_terminate(ink_compiler_t* compiler, ink_ir_t* self, size_t block, ink_ir_term_t term) {
@@ -482,4 +477,15 @@ size_t ink_ir_new_shortest_match(ink_ir_t* self) {
   self->num_shortest_matches += 1;
   INK_ASSERT(self->num_shortest_matches >= 1);
   return self->num_shortest_matches - 1;
+}
+
+/**
+ * The block that `block` only goes to, or `block` if it does more.
+ */
+static size_t ink_ir_passed_to(ink_ir_t* self, size_t block) {
+  if (self->blocks->items[block].ops->len != 0) {
+    return block;
+  }
+  ink_ir_term_t term = self->blocks->items[block].term;
+  return term.tag == INK_IR_TERM_GOTO ? term.as.goto_.block : block;
 }

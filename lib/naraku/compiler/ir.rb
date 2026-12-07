@@ -621,19 +621,29 @@ module Naraku
       end
 
       # The block where the matching from `block` goes on first: past the
-      # blocks that only go to another.
+      # blocks that only go to another. If they go round a loop, it is the
+      # first block of the loop on the way from `block`.
+      #
+      # The way from `block` (by `passed_to`) ends in a loop, of one block
+      # where it stops. Two walks on it, one of two blocks at a time, meet in
+      # the loop at a distance from `block` that is a multiple of the length
+      # of the loop; walks of one block at a time from `block` and from there
+      # meet at its first block, with no set of the blocks passed.
       #
       #: (usize block) -> usize
       def through(block)
-        seen = Set.new #: Set[usize]
-        while @blocks[block].ops.empty? && !seen.include?(block)
-          term = @blocks[block].term
-          break unless term.is_a?(Goto)
-
-          seen << block
-          block = term.block
+        slow = passed_to(block)
+        fast = passed_to(slow)
+        until slow == fast
+          slow = passed_to(slow)
+          fast = passed_to(passed_to(fast))
         end
-        block
+        slow = block
+        until slow == fast
+          slow = passed_to(slow)
+          fast = passed_to(fast)
+        end
+        slow
       end
 
       #: (usize block, term term) -> void
@@ -743,6 +753,16 @@ module Naraku
       end
 
       private
+
+      # The block that `block` only goes to, or `block` if it does more.
+      #
+      #: (usize block) -> usize
+      def passed_to(block)
+        return block unless @blocks[block].ops.empty?
+
+        term = @blocks[block].term
+        term.is_a?(Goto) ? term.block : block
+      end
 
       # @rbs skip
       def dump_term(term)

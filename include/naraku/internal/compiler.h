@@ -3440,18 +3440,6 @@ typedef struct {
 } ink_recursion_at_same_position_cursor_array_t;
 
 /**
- * A Set of Ruby of `size_t`, in the arena of the compiler: its entries in the
- * order in which they were added (as Ruby iterates them), and their hash table
- * (`ink_compiler_table_find`).
- */
-typedef struct {
-  size_t* entries;
-  size_t len;
-  size_t cap;
-  ink_compiler_slots_t slots;
-} ink_usize_set_t;
-
-/**
  * An array of `uint64_t` (an Array of Ruby), in the arena of the compiler.
  */
 typedef struct {
@@ -3489,6 +3477,18 @@ typedef struct {
   size_t cap;
   ink_compiler_slots_t slots;
 } ink_prefilter_literals_literal_place_set_t;
+
+/**
+ * A Set of Ruby of `size_t`, in the arena of the compiler: its entries in the
+ * order in which they were added (as Ruby iterates them), and their hash table
+ * (`ink_compiler_table_find`).
+ */
+typedef struct {
+  size_t* entries;
+  size_t len;
+  size_t cap;
+  ink_compiler_slots_t slots;
+} ink_usize_set_t;
 
 /**
  * A Set of Ruby of `ink_prefilter_reader_entered_t`, in the arena of the compiler:
@@ -9707,61 +9707,6 @@ static inline nk_error_t ink_usize_to_memo_locations_location_map_put(
 /**
  * Makes an empty Set (`Set.new`).
  */
-static inline nk_error_t ink_usize_set_new(ink_compiler_t* compiler, ink_usize_set_t** out_table) {
-  void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_usize_set_t), &table);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  *out_table = (ink_usize_set_t*)table;
-  **out_table = (ink_usize_set_t){NULL, 0, 0, {NULL, 0}};
-  return NK_SUCCESS;
-}
-
-/**
- * The index of the entry of `key` in `table`, or the number of its entries if it has none.
- */
-static inline size_t ink_usize_set_index(const ink_usize_set_t* table, size_t key) {
-  return ink_compiler_table_find(
-    &table->slots,
-    table->entries,
-    table->len,
-    sizeof(size_t),
-    &key,
-    ink_usize_key_hash,
-    ink_usize_key_equal
-  );
-}
-
-/**
- * Adds `item` to `set` if it does not have it (`set << item`).
- */
-static inline nk_error_t ink_usize_set_add(ink_compiler_t* compiler, ink_usize_set_t* set, size_t item) {
-  if (ink_usize_set_index(set, item) < set->len) {
-    return NK_SUCCESS;
-  }
-  if (set->len == set->cap) {
-    void* entries = set->entries;
-    nk_error_t err = ink_compiler_grow(compiler, &entries, &set->cap, set->len + 1, sizeof(size_t));
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    set->entries = (size_t*)entries;
-  }
-  set->entries[set->len++] = item;
-  return ink_compiler_table_add(compiler, &set->slots, set->entries, set->len, sizeof(size_t), ink_usize_key_hash);
-}
-
-/**
- * Whether `table` has `key` (`set.include?(key)`).
- */
-static inline bool ink_usize_set_include(const ink_usize_set_t* table, size_t key) {
-  return ink_usize_set_index(table, key) < table->len;
-}
-
-/**
- * Makes an empty Set (`Set.new`).
- */
 static inline nk_error_t ink_prefilter_literals_literal_place_set_new(
   ink_compiler_t* compiler,
   ink_prefilter_literals_literal_place_set_t** out_table
@@ -9833,6 +9778,61 @@ static inline bool ink_prefilter_literals_literal_place_set_include(
   ink_prefilter_literals_literal_place_t key
 ) {
   return ink_prefilter_literals_literal_place_set_index(table, key) < table->len;
+}
+
+/**
+ * Makes an empty Set (`Set.new`).
+ */
+static inline nk_error_t ink_usize_set_new(ink_compiler_t* compiler, ink_usize_set_t** out_table) {
+  void* table;
+  nk_error_t err = ink_compiler_alloc(compiler, sizeof(ink_usize_set_t), &table);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_table = (ink_usize_set_t*)table;
+  **out_table = (ink_usize_set_t){NULL, 0, 0, {NULL, 0}};
+  return NK_SUCCESS;
+}
+
+/**
+ * The index of the entry of `key` in `table`, or the number of its entries if it has none.
+ */
+static inline size_t ink_usize_set_index(const ink_usize_set_t* table, size_t key) {
+  return ink_compiler_table_find(
+    &table->slots,
+    table->entries,
+    table->len,
+    sizeof(size_t),
+    &key,
+    ink_usize_key_hash,
+    ink_usize_key_equal
+  );
+}
+
+/**
+ * Adds `item` to `set` if it does not have it (`set << item`).
+ */
+static inline nk_error_t ink_usize_set_add(ink_compiler_t* compiler, ink_usize_set_t* set, size_t item) {
+  if (ink_usize_set_index(set, item) < set->len) {
+    return NK_SUCCESS;
+  }
+  if (set->len == set->cap) {
+    void* entries = set->entries;
+    nk_error_t err = ink_compiler_grow(compiler, &entries, &set->cap, set->len + 1, sizeof(size_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    set->entries = (size_t*)entries;
+  }
+  set->entries[set->len++] = item;
+  return ink_compiler_table_add(compiler, &set->slots, set->entries, set->len, sizeof(size_t), ink_usize_key_hash);
+}
+
+/**
+ * Whether `table` has `key` (`set.include?(key)`).
+ */
+static inline bool ink_usize_set_include(const ink_usize_set_t* table, size_t key) {
+  return ink_usize_set_index(table, key) < table->len;
 }
 
 /**
@@ -11940,9 +11940,16 @@ nk_error_t ink_ir_successors(ink_compiler_t* compiler, ink_ir_term_t term, ink_u
 
 /**
  * The block where the matching from `block` goes on first: past the
- * blocks that only go to another.
+ * blocks that only go to another. If they go round a loop, it is the
+ * first block of the loop on the way from `block`.
+ *
+ * The way from `block` (by `passed_to`) ends in a loop, of one block
+ * where it stops. Two walks on it, one of two blocks at a time, meet in
+ * the loop at a distance from `block` that is a multiple of the length
+ * of the loop; walks of one block at a time from `block` and from there
+ * meet at its first block, with no set of the blocks passed.
  */
-nk_error_t ink_ir_through(ink_compiler_t* compiler, ink_ir_t* self, size_t block, size_t* out_result);
+size_t ink_ir_through(ink_ir_t* self, size_t block);
 
 nk_error_t ink_ir_terminate(ink_compiler_t* compiler, ink_ir_t* self, size_t block, ink_ir_term_t term);
 

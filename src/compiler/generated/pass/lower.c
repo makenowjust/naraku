@@ -1387,11 +1387,7 @@ ink_lowering_emit_term(ink_compiler_t* compiler, ink_lowering_t* self, ink_ir_te
  */
 static nk_error_t ink_lowering_jump(ink_compiler_t* compiler, ink_lowering_t* self, size_t target, size_t block) {
   nk_error_t err;
-  size_t to;
-  err = ink_ir_through(compiler, self->ir, target, &to);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  size_t to = ink_ir_through(self->ir, target);
   bool placed_next;
   err = ink_lowering_placed_next(compiler, self, block, target, &placed_next);
   if (err != NK_SUCCESS) {
@@ -1478,12 +1474,12 @@ ink_lowering_split(ink_compiler_t* compiler, ink_lowering_t* self, ink_usize_arr
         if (err != NK_SUCCESS) {
           return err;
         }
-        size_t through;
-        err = ink_ir_through(compiler, self->ir, targets->items[0], &through);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
-        err = ink_lowering_label_operand(compiler, self, 2, ink_lowering_label(through));
+        err = ink_lowering_label_operand(
+          compiler,
+          self,
+          2,
+          ink_lowering_label(ink_ir_through(self->ir, targets->items[0]))
+        );
         if (err != NK_SUCCESS) {
           return err;
         }
@@ -1524,13 +1520,8 @@ static nk_error_t ink_lowering_choose(
   ink_lowering_label_t target;
   INK_ASSERT(targets->len >= from);
   if (targets->len - from == 2) {
-    size_t through;
     INK_ASSERT(from <= SIZE_MAX - 1);
-    err = ink_ir_through(compiler, self->ir, targets->items[from + 1], &through);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    target = ink_lowering_label(through);
+    target = ink_lowering_label(ink_ir_through(self->ir, targets->items[from + 1]));
   } else {
     INK_ASSERT(from <= SIZE_MAX - 1);
     err = ink_lowering_stub(compiler, self, targets, from + 1, rest, block, &target);

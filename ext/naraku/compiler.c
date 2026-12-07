@@ -1356,8 +1356,7 @@ static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_ir_t* ir) {
     }
     ink_usize_array_t* successors;
     check(compiler, ink_ir_successors(compiler, block->term, &successors));
-    size_t through;
-    check(compiler, ink_ir_through(compiler, ir, i, &through));
+    size_t through = ink_ir_through(ir, i);
     VALUE values[] = {
       ops,
       term_to_ruby(&block->term),
@@ -1543,8 +1542,7 @@ static VALUE replay_ir(ink_compiler_t* compiler, VALUE calls, ink_ir_t* out_ir) 
       check(compiler, ink_ir_successors(compiler, term_from_ruby(compiler, a), &successors));
       result = sizes_to_ruby(successors);
     } else if (name == rb_intern("through")) {
-      check(compiler, ink_ir_through(compiler, &ir, size_from_ruby(a), &index));
-      result = SIZET2NUM(index);
+      result = SIZET2NUM(ink_ir_through(&ir, size_from_ruby(a)));
     } else if (name == rb_intern("num_atomics=")) {
       ir.num_atomics = size_from_ruby(a);
     } else if (name == rb_intern("num_looks=")) {
