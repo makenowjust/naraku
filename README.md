@@ -35,17 +35,15 @@ bundle exec rake generate
 ## Test
 
 ```sh
-bundle exec rake data       # once
-bundle exec rake test
+bundle exec rake data          # once
+bundle exec rake test          # all the tests below
+bundle exec rake test:c        # tests in C, without Ruby
+bundle exec rake test:ruby     # tests in Ruby, with the CRuby extension
+bundle exec rake test:kagura   # the spec's test cases on Kagura, a plain matcher in Ruby
+bundle exec rake test:kikyo    # Kikyo, and the translated compiler against its Ruby
+bundle exec rake test:tools    # the Rake tasks and the generators
+bundle exec rake test:builds   # the builds that a host may make
 ```
-
-- `test:c`: tests in C, without Ruby
-- `test:ruby`: tests in Ruby, with the CRuby extension
-- `test:kagura`: the specification's test cases on Kagura (`kagura/`)
-  - Kagura: a plain matcher in Ruby that defines the results
-- `test:kikyo`: Kikyo, and the translated compiler against its Ruby
-- `test:tools`: the Rake tasks and the generators
-- `test:builds`: the builds that a host may make
 
 Options:
 
