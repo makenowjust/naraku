@@ -151,7 +151,7 @@ module Kikyo
     def array_of_ranges(out, type)
       elem = Types.c_value(type.elem)
       out.line
-      out.doc(['Makes a new array of the ranges of `ranges`, from `intervals[2 * i]` to `intervals[2 * i + 1]`.'])
+      out.doc(['Makes a new array of the ranges of `ranges`, from `ranges[i].first` to `ranges[i].last`.'])
       params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text('nk_ranges_t ranges'), text("#{type.c}** out_array")]
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :of_ranges), params), ' {')
       out.indented do
@@ -168,7 +168,7 @@ module Kikyo
         out.line('}')
         out.line('for (size_t i = 0; i < ranges.len; i++) {')
         out.indented do
-          out.line("(*out_array)->items[i] = (#{elem}){.first = ranges.intervals[i * 2], .last = ranges.intervals[(i * 2) + 1]};")
+          out.line("(*out_array)->items[i] = (#{elem}){.first = ranges.ranges[i].first, .last = ranges.ranges[i].last};")
         end
         out.line('}')
         out.line('(*out_array)->len = ranges.len;')

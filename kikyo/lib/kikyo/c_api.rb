@@ -92,7 +92,7 @@ module Kikyo
         'int64_t' => :i64, 'size_t' => :usize
       }.freeze
 
-      # A range of `nk_ranges_t` (`intervals[2i]..intervals[2i + 1]`): a Range
+      # A range of `nk_ranges_t` (`ranges[i].first..ranges[i].last`): a Range
       # of Ruby, read by `first` and `last`, and a tuple in C.
       RANGE = Types::Tuple.new(name: 'Naraku::C::range', c: 'ink_range_t', stem: 'ink_range', fields: %i[first last],
                                types: [Types::INTS.fetch(:u32)] * 2,

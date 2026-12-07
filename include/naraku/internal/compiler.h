@@ -7688,7 +7688,7 @@ ink_range_array_push(ink_compiler_t* compiler, nk_arena_t* arena, ink_range_arra
 }
 
 /**
- * Makes a new array of the ranges of `ranges`, from `intervals[2 * i]` to `intervals[2 * i + 1]`.
+ * Makes a new array of the ranges of `ranges`, from `ranges[i].first` to `ranges[i].last`.
  */
 static inline nk_error_t ink_range_array_of_ranges(
   ink_compiler_t* compiler,
@@ -7709,7 +7709,7 @@ static inline nk_error_t ink_range_array_of_ranges(
     (*out_array)->items = (ink_range_t*)items;
   }
   for (size_t i = 0; i < ranges.len; i++) {
-    (*out_array)->items[i] = (ink_range_t){.first = ranges.intervals[i * 2], .last = ranges.intervals[(i * 2) + 1]};
+    (*out_array)->items[i] = (ink_range_t){.first = ranges.ranges[i].first, .last = ranges.ranges[i].last};
   }
   (*out_array)->len = ranges.len;
   return NK_SUCCESS;
