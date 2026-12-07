@@ -210,7 +210,7 @@ nk_error_t ink_alphabet_peek_set(
     return err;
   }
   for (size_t code = 0, count = 0x80; code < count; code++) {
-    if (table->items[code] % 2 != 0 == other) {
+    if ((table->items[code] % 2 != 0) == other) {
       continue;
     }
     if (ranges->len != 0 && (size_t)((int64_t)ranges->items[ranges->len - 1].last + 1) == code) {

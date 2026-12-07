@@ -743,6 +743,15 @@ class KikyoTest < Minitest::Test
     C
   end
 
+  # A comparison of comparisons has them in parentheses, as GCC wants them.
+  def test_a_comparison_of_comparisons
+    _, c = translate(<<~RUBY)
+      #: (u32 code, u32 limit) -> bool
+      def odd_below(code, limit) = code.odd? == (code < limit)
+    RUBY
+    assert_includes c, 'return (code % 2 != 0) == (code < limit);'
+  end
+
   # The comment of a statement of Ruby that is several of C is written once.
   def test_a_comment_of_a_tuple_assigned_to_locals
     _, c = translate(<<~RUBY)

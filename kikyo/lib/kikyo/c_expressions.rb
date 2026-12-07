@@ -425,8 +425,13 @@ module Kikyo
         return ir.op == :== ? equal : text("!#{equal.flat}", UNARY)
       end
       left, right = compare_casts(ir.left, ir.right, left, right) if ir.left.type.is_a?(Types::Int)
-      text("#{operand(left, prec)} #{ir.op} #{operand(right, prec + 1)}", prec)
+      text("#{compared(left, prec)} #{ir.op} #{compared(right, prec + 1)}", prec)
     end
+
+    # The text of `expr` where an operand of a comparison of the precedence
+    # `prec` is: a comparison in parentheses, which C reads the same without
+    # them, but GCC warns of (-Wparentheses).
+    def compared(expr, prec) = expr.prec <= RELATIONAL ? "(#{expr.flat})" : operand(expr, prec)
 
     def compare_casts(left_ir, right_ir, left, right)
       lt = c_int(left_ir)
