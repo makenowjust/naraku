@@ -100,6 +100,10 @@ nk_error_t ink_recursion_at_same_position_find(
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
+  if (edges->len == 0) {
+    *out_result = SIZE_MAX;
+    return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+  }
   INK_ASSERT(self->tree->groups->len <= SIZE_MAX / 2);
   size_t num_keys = self->tree->groups->len * 2;
   ink_bool_array_t* found;

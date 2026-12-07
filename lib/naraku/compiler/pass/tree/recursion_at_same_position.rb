@@ -81,6 +81,8 @@ module Naraku
       #: () -> usize?
       def find
         edges = entered_edges
+        return nil if edges.empty?
+
         num_keys = @tree.groups.size * 2
         found = Array.new(@tree.nodes.size, false)
         # The calls of the ways back to a group that may read nothing.
