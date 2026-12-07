@@ -1,8 +1,7 @@
 # Mapping tables
 
 The mapping tables of coded character sets that the compat charsets use as correct data (`tools/lib/compat_rules.rb`).
-They are taken from their original sources, not from Ruby.
-Their copyright notices and terms, and those of the files generated from them, are in `COPYRIGHT` at the top of the repository.
+Their copyright notices and terms, and those of the files generated from them, are in `COPYRIGHT`.
 
 ## Files
 
@@ -96,7 +95,7 @@ Their copyright notices and terms, and those of the files generated from them, a
 
 The tables marked "(downloaded)" are not in the repository: the terms of `GB12345.TXT` exclude redistributing it, and the sources of `eucjp-ms/` and `uao250-b2u.txt` state no terms.
 `rake data:mappings` downloads them into `data/mappings/downloaded/` and checks their SHA-256; `rake generate`, `rake lint` and `rake test:ruby` run it first when a table is missing.
-The tables generated from them are in the repository, and `rake lint:downloaded_mappings` checks that the downloaded tables are not.
+The tables generated from them are in the repository.
 
 `gb18030-mapping-change-recommendations.txt` is not kept either: its 18 mappings are `GB18030_2022_CHANGES` in `tools/lib/compat/simplified_chinese.rb`.
 
@@ -105,13 +104,12 @@ Notes on the sources:
 - `eucjp-ms/`: the tables of TOG/JVC CDE/Motif Technical WG, in the appendix of "日本語 EUC・シフト JIS と UCS とのコード変換仕様" (https://web.archive.org/web/19990202134611/http://www.opengroup.or.jp:80/jvc/cde/appendix.html).
 - `hkscs/HKSCS2016.json`: used instead of the Big5 tables of www.ccli.gov.hk (`hkscs-2008-big5-iso.txt`), whose notice allows only non-commercial reproduction.
 - `cns11643/`: the files of the zips, renamed without spaces.
-- `single_byte/APPLE-*.TXT`: Apple's tables, prefixed with `APPLE-`.
 - `single_byte/ibm-720_P100-1997.ucm`: IBM's table of code page 720 as distributed by ICU.
   unicode.org has none, and Ruby's converter was made from it.
 
 ## Documents
 
-These documents are not copied here; only facts such as code positions are taken from them.
+The documents that the sections below cite:
 
 | Document | URL | Retrieved | SHA-256 |
 |---|---|---|---|
@@ -128,8 +126,7 @@ These documents are not copied here; only facts such as code positions are taken
 ## The tables of each Ruby encoding
 
 The names of the original tables do not match the names of Ruby's encodings (e.g. WHATWG's `shift_jis` is Windows-31J).
-Codes 0x00..0x7F are ASCII in every charset, as in Ruby's ASCII-compatible encodings, even where a table maps them otherwise (`JIS0201.TXT` maps 0x5C to YEN SIGN and 0x7E to OVERLINE); the tables below give the other codes.
-The lines of a table without a mapping, such as the lead bytes in `CP932.TXT`, are not entries.
+Codes 0x00..0x7F are ASCII in every charset even where a table maps them otherwise (`JIS0201.TXT` maps 0x5C to YEN SIGN and 0x7E to OVERLINE); the tables below give the other codes.
 
 | Ruby encoding | Compat charset | Tables |
 |---|---|---|
@@ -225,19 +222,18 @@ The SoftBank codes in parentheses are the same emoji through sjis-softbank-user-
 
 euc-kr-0xa2e8-postal-code-mark: KS X 1001:2002 added the postal code mark ㉾ at 2-72 (0xA2E8), after `KSX1001.TXT` was made.
 U+327E was added in Unicode 4.1 for it (`NamesList.txt` annotates it as "postal code mark").
-No table of the sources has it (nor WHATWG's `index-euc-kr.txt` of 2024-09-18), so it is one rule in `tools/lib/compat/korean.rb`, for EUC-KR only; CP949 follows Microsoft's table.
+No table of the sources has it, so it is one rule in `tools/lib/compat/korean.rb`, for EUC-KR only.
 
 Ruby's converters also lack Apple's corporate use characters (U+F8FF, the Apple logo, at 0xF0 of macRoman, macIceland, macRomania and macTurkish and at 0xD8 of macCroatian; U+F8A0 at 0xF5 of macTurkish): these are `NOT_IN_RUBY_CONVERTER` in `tools/lib/compat_rules.rb`.
 
 ## The slots of Emacs-Mule
 
-Emacs-Mule has no mapping table of its own, and no converter in Ruby.
+Emacs-Mule has no mapping table of its own.
 A multibyte character is a leading code, then the code of a character set with 0x80 (`code | 0x80`).
 Each id (`:emacs-mule-id`: a leading code 81..99, or the character set byte A0..FE after a private leading code) is a slot, and holds the charset component that Emacs assigns to it.
 Emacs writes an id A0..DF after 9A, E0..EF after 9B, F0..F4 after 9C and F5..FE after 9D, and reads a private id of one dimension (A0..EF) after 9A or 9B, and of two dimensions (F0..FE) after 9C or 9D (as `src/encoding/scheme/next.c` reads them); each leading code of an id is a slot of its own (`tools/lib/compat/special.rb`).
 
 The ids are those of Emacs 30.2 (the same in 31.1): the `:emacs-mule-id` of each charset in `mule-conf.el`, and `EMACS_MULE_LEADING_CODES` and `emacs_mule_char` in `coding.c` (see [Documents](#documents)).
-Emacs's files are under the GPL, so only the ids and the code-spaces of its character sets are taken from them.
 Only the character sets with a public source besides Emacs are connected.
 
 Connected (`tools/lib/compat/special.rb`):
@@ -279,7 +275,7 @@ The ids without a character set (8B, A6, A8..DF, E2..EF, FD) are unassigned (Cn)
 
 ## The emoji of stateless-ISO-2022-JP-KDDI
 
-KDDI's typeD.pdf (see [Documents](#documents)) gives, for each emoji, its Shift_JIS code and its JIS code for e-mail ("Eメール送出用JISコード"): the Shift_JIS rows 107..110 are the JIS rows 85..88, and 101..103 are 89..91, at the same cell (checked on all of its 641 emoji).
+KDDI's typeD.pdf (see [Documents](#documents)) gives, for each emoji, its Shift_JIS code and its JIS code for e-mail ("Eメール送出用JISコード"): the Shift_JIS rows 107..110 are the JIS rows 85..88, and 101..103 are 89..91, at the same cell.
 Ruby's converter to UTF8-KDDI puts the NEC-selected IBM extensions into the cells of row 91 without an emoji (0x7B74..0x7B7E); Naraku keeps the row for the emoji (Co), and `rake lint:mappings` lists them as fixes on Ruby's side.
 
 ## The emoji of the UTF-8 of the mobile carriers
@@ -291,12 +287,12 @@ The lists (see [Documents](#documents)):
 - utf8-docomo-emoji-private-use: NTT docomo's "基本絵文字一覧" and "拡張絵文字一覧" (the columns "S-JIS" and "Unicode").
   Their 252 emoji are at the private use characters of their codes in the user-defined area of Windows-31J (0xF89F is U+E63E).
 - utf8-kddi-emoji-private-use: KDDI's typeD.pdf (the column "Unicode").
-  Its 641 emoji are at U+E468..U+EB88 in 12 runs of Shift_JIS codes (`KDDI_PRIVATE_USE`), the only layout in KDDI's documents (and the one of Ruby's converters).
-  The private use characters of the Shift_JIS codes less 0x700 (U+EF59 for 0xF659), which some software uses, are in no document of KDDI, and stay Co.
+  Its 641 emoji are at U+E468..U+EB88 in 12 runs of Shift_JIS codes (`KDDI_PRIVATE_USE`), the only layout in KDDI's documents.
+  The private use characters of the Shift_JIS codes less 0x700 (U+EF59 for 0xF659) are in no document of KDDI, and stay Co.
 - utf8-softbank-emoji-private-use: SoftBank's guide, Appendix A, the tables A-6..A-11 "絵文字#1..#6" (the columns "UTF-8" and "Shift_JIS").
   Its 471 emoji are at U+E001..U+E537 in 6 groups (`SOFTBANK_PRIVATE_USE`).
 
-The emoji of a list without a character in `EmojiSources.txt` (8 of NTT docomo, 8 of KDDI, 2 of SoftBank) stay private use characters (Co), as in UTF-8.
+The emoji of a list without a character in `EmojiSources.txt` (8 of NTT docomo, 8 of KDDI, 2 of SoftBank) stay private use characters (Co).
 
 ## The slots of the other consistent charsets
 
