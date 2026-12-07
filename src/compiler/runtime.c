@@ -1,9 +1,16 @@
 #include <naraku/internal/arena.h>
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/compiler_runtime.h>
+#include <naraku/internal/error_messages.h>
 
 #include <stdint.h>
 #include <string.h>
+
+#define CHECK_NOT_EXCEPTION(code, message) \
+  typedef char code##_check_t[(int)(code) < INK_COMPILER_EXCEPTIONS || (int)(code) >= 200 ? 1 : -1];
+INK_PARSER_ERROR_MESSAGES(CHECK_NOT_EXCEPTION)
+INK_NON_PARSER_ERROR_MESSAGES(CHECK_NOT_EXCEPTION)
+#undef CHECK_NOT_EXCEPTION
 
 #define ALL_ARENAS 6
 
