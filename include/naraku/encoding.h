@@ -678,7 +678,8 @@ typedef enum {
  *   `nk_encoding_fold_classes` return 0 (a valid call of `nk_encoding_fold`
  *   returns at least 1; for the others, check the value with
  *   `nk_case_fold_valid` to tell no items from an invalid value).
- * - `nk_parser_init` returns `NK_ERR_INVALID_CASE_FOLD`.
+ * - `nk_parser_init`, `nk_encoding_fold_classes_cached` and
+ *   `nk_encoding_folded_from_others_cached` return `NK_ERR_INVALID_CASE_FOLD`.
  */
 typedef struct {
   nk_case_fold_kind_t kind;
@@ -795,6 +796,45 @@ size_t nk_encoding_fold_classes(
   nk_case_fold_t case_fold,
   uint32_t* out_elements,
   size_t cap
+);
+
+/**
+ * `nk_encoding_fold_classes` built into `cache` (once per charset and case
+ * folding): writes the classes to `out_classes` (not NULL, also for no class)
+ * and the number of their elements to `out_len`, without copying them. The
+ * classes are valid until the cache is freed.
+ *
+ * Returns `NK_ERR_INVALID_CASE_FOLD` for an invalid `case_fold`, and
+ * `NK_ERR_MEMORY_ALLOCATION_FAILED` if the allocation fails.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_encoding_fold_classes_cached(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_case_fold_t case_fold,
+  nk_encoding_cache_t* cache,
+  const uint32_t** out_classes,
+  size_t* out_len
+);
+
+/**
+ * Writes to `out_folded` whether `code` is in the folded sequence of a class
+ * of `nk_encoding_fold_classes_cached`: whether some code whose case folding
+ * is not itself folds to a sequence containing `code`. Builds the classes
+ * into `cache` as `nk_encoding_fold_classes_cached` does, and answers by a
+ * binary search.
+ *
+ * Returns `NK_ERR_INVALID_CASE_FOLD` for an invalid `case_fold`, and
+ * `NK_ERR_MEMORY_ALLOCATION_FAILED` if the allocation fails.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_encoding_folded_from_others_cached(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_case_fold_t case_fold,
+  nk_encoding_cache_t* cache,
+  uint32_t code,
+  bool* out_folded
 );
 
 // ============================================================================

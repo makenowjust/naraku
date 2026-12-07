@@ -2,11 +2,11 @@
  * The program of the build with the allocator of the host (the Makefile of
  * this directory, `rake test:builds`): Naraku compiled with
  * `-DNARAKU_XALLOCATOR` and the allocator of naraku_xallocator.h parses a
- * pattern and derives the ranges of properties into a cache. The
- * allocator keeps the blocks alive, so the program checks that Naraku
- * allocates through it, gives the sizes of the blocks it frees or reallocates
- * (always by the sized functions), and frees every block, also when an
- * allocation fails at any point.
+ * pattern, and derives the ranges of properties and builds the classes of
+ * case folding into a cache. The allocator keeps the blocks alive, so the
+ * program checks that Naraku allocates through it, gives the sizes of the
+ * blocks it frees or reallocates (always by the sized functions), and frees
+ * every block, also when an allocation fails at any point.
  */
 
 #include <naraku/encoding.h>
@@ -203,6 +203,60 @@ static nk_error_t derive_ranges(void) {
   return err;
 }
 
+// Builds the classes of case folding of a few charsets and case foldings
+// into a cache (more than the first room for them), and asks whether a code
+// is folded from others. After a failing allocation, the next calls go on
+// with the cache: the classes that they give are still those of
+// `nk_encoding_fold_classes`. Returns the first error.
+static nk_error_t build_fold_classes(void) {
+  static const struct {
+    const nk_encoding_t* enc;
+    nk_charset_mode_t mode;
+    nk_case_fold_t case_fold;
+  } queries[] = {
+    {&nk_encoding_utf_8, NK_CHARSET_COMPAT, {NK_CASE_FOLD_FULL, NK_CASE_FOLD_LOCALE_NONE}},
+    {&nk_encoding_utf_8, NK_CHARSET_COMPAT, {NK_CASE_FOLD_SIMPLE, NK_CASE_FOLD_LOCALE_TURKIC}},
+    {&nk_encoding_shift_jis, NK_CHARSET_CONSISTENT, {NK_CASE_FOLD_FULL, NK_CASE_FOLD_LOCALE_NONE}},
+    {&nk_encoding_shift_jis, NK_CHARSET_COMPAT, {NK_CASE_FOLD_FULL, NK_CASE_FOLD_LOCALE_NONE}},
+    {&nk_encoding_us_ascii, NK_CHARSET_CONSISTENT, {NK_CASE_FOLD_SIMPLE, NK_CASE_FOLD_LOCALE_NONE}},
+    {&nk_encoding_euc_jp, NK_CHARSET_COMPAT, {NK_CASE_FOLD_FULL, NK_CASE_FOLD_LOCALE_ASCII}},
+    {&nk_encoding_utf_8, NK_CHARSET_COMPAT, {NK_CASE_FOLD_FULL, NK_CASE_FOLD_LOCALE_NONE}},  // from the cache
+  };
+  static uint32_t expected[8192];
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (cache == NULL) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  nk_error_t first = NK_SUCCESS;
+  for (size_t i = 0; i < sizeof(queries) / sizeof(queries[0]); i++) {
+    const nk_encoding_t* enc = queries[i].enc;
+    nk_charset_mode_t m = queries[i].mode;
+    nk_case_fold_t case_fold = queries[i].case_fold;
+    const uint32_t* classes;
+    size_t len;
+    nk_error_t err = nk_encoding_fold_classes_cached(enc, m, case_fold, cache, &classes, &len);
+    if (err == NK_SUCCESS) {
+      size_t size = nk_encoding_fold_classes(enc, m, case_fold, expected, sizeof(expected) / sizeof(expected[0]));
+      if (size == 0 || size > sizeof(expected) / sizeof(expected[0])) {
+        fprintf(stderr, "classes of case folding: %zu elements\n", size);
+        abort();
+      }
+      check(len == size && memcmp(classes, expected, size * sizeof(uint32_t)) == 0, "the classes of the cache");
+    } else if (first == NK_SUCCESS) {
+      first = err;
+    }
+    bool folded = false;
+    err = nk_encoding_folded_from_others_cached(enc, m, case_fold, cache, 'a', &folded);
+    if (err == NK_SUCCESS) {
+      check(folded, "a is folded from A");
+    } else if (first == NK_SUCCESS) {
+      first = err;
+    }
+  }
+  nk_encoding_cache_free(cache);
+  return first;
+}
+
 // Runs `use` without failures, then with the failure of each allocation in
 // turn: it succeeds or fails by the allocation, and leaves no block.
 static void check_use(nk_error_t (*use)(void), const char* name) {
@@ -242,6 +296,7 @@ int main(void) {
   make_pattern();
   check_use(parse, "parse");
   check_use(derive_ranges, "derive_ranges");
+  check_use(build_fold_classes, "build_fold_classes");
   check(size_mismatches == 0, "the sizes given to the sized functions are those of the blocks");
   check(unsized_calls == 0, "Naraku gives the sizes (no call of NARAKU_XREALLOC or NARAKU_XFREE)");
   check(unknown_pointers == 0, "Naraku frees only the blocks of the allocator");
