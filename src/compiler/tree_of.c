@@ -85,34 +85,34 @@ static const nk_node_t* const* children_of(const nk_node_t* node, const nk_node_
   pair[0] = NULL;
   pair[1] = NULL;
   *out_len = 1;
-  switch (node->base.type) {
+  switch (node->type) {
     case NK_NODE_TYPE_CONCAT:
-      *out_len = node->concat.children_len;
-      return (const nk_node_t* const*)node->concat.children;
+      *out_len = ((const nk_concat_node_t*)node)->children_len;
+      return (const nk_node_t* const*)((const nk_concat_node_t*)node)->children;
     case NK_NODE_TYPE_ALT:
-      *out_len = node->alt.children_len;
-      return (const nk_node_t* const*)node->alt.children;
+      *out_len = ((const nk_alt_node_t*)node)->children_len;
+      return (const nk_node_t* const*)((const nk_alt_node_t*)node)->children;
     case NK_NODE_TYPE_ASSERTION:
-      pair[0] = node->assertion.child;
+      pair[0] = ((const nk_assertion_node_t*)node)->child;
       break;
     case NK_NODE_TYPE_QUANTIFIER:
-      pair[0] = node->quantifier.child;
+      pair[0] = ((const nk_quantifier_node_t*)node)->child;
       break;
     case NK_NODE_TYPE_CAPTURE:
-      pair[0] = node->capture.child;
+      pair[0] = ((const nk_capture_node_t*)node)->child;
       break;
     case NK_NODE_TYPE_GROUP:
-      pair[0] = node->group.child;
+      pair[0] = ((const nk_group_node_t*)node)->child;
       break;
     case NK_NODE_TYPE_ATOMIC:
-      pair[0] = node->atomic.child;
+      pair[0] = ((const nk_atomic_node_t*)node)->child;
       break;
     case NK_NODE_TYPE_ABSENCE:
-      pair[0] = node->absence.child;
+      pair[0] = ((const nk_absence_node_t*)node)->child;
       break;
     case NK_NODE_TYPE_CONDITIONAL:
-      pair[0] = node->conditional.yes_child;
-      pair[1] = node->conditional.no_child;
+      pair[0] = ((const nk_conditional_node_t*)node)->yes_child;
+      pair[1] = ((const nk_conditional_node_t*)node)->no_child;
       *out_len = 2;
       break;
     default:
@@ -395,34 +395,34 @@ static nk_error_t add_item(
 ) {
   const nk_pbuf_t empty = {0};
   const nk_pbuf_t* name = &empty;
-  if (node->base.type == NK_NODE_TYPE_CHAR_PROP) {
-    name = &node->char_prop.name_buf;
-  } else if (node->base.type == NK_NODE_TYPE_CHAR_NAME) {
-    name = &node->char_name.name.name_buf;
+  if (node->type == NK_NODE_TYPE_CHAR_PROP) {
+    name = &((const nk_char_prop_node_t*)node)->name_buf;
+  } else if (node->type == NK_NODE_TYPE_CHAR_NAME) {
+    name = &((const nk_char_name_node_t*)node)->name.name_buf;
   }
   ink_u8_array_t* bytes;
   nk_error_t err = bytes_of(compiler, arena, name, &bytes);
   if (err != NK_SUCCESS) {
     return err;
   }
-  ink_tree_class_expr_t item = class_expr(NK_CLASS_EXPR_CODE, node->base.span_offset, node->base.span_length, bytes);
-  switch (node->base.type) {
+  ink_tree_class_expr_t item = class_expr(NK_CLASS_EXPR_CODE, node->span_offset, node->span_length, bytes);
+  switch (node->type) {
     case NK_NODE_TYPE_CHAR_TYPE:
       item.type = NK_CLASS_EXPR_CHAR_TYPE;
-      item.is_positive = node->char_type.is_positive;
-      item.is_ascii_only = node->char_type.is_ascii_only;
-      item.char_type = node->char_type.char_type;
+      item.is_positive = ((const nk_char_type_node_t*)node)->is_positive;
+      item.is_ascii_only = ((const nk_char_type_node_t*)node)->is_ascii_only;
+      item.char_type = ((const nk_char_type_node_t*)node)->char_type;
       break;
     case NK_NODE_TYPE_CHAR_PROP:
       item.type = NK_CLASS_EXPR_CHAR_PROP;
-      item.is_positive = node->char_prop.is_positive;
-      item.name_offset = node->char_prop.name_offset;
-      item.name_length = node->char_prop.name_length;
+      item.is_positive = ((const nk_char_prop_node_t*)node)->is_positive;
+      item.name_offset = ((const nk_char_prop_node_t*)node)->name_offset;
+      item.name_length = ((const nk_char_prop_node_t*)node)->name_length;
       break;
     default:
       item.type = NK_CLASS_EXPR_CHAR_NAME;
-      item.name_offset = node->char_name.name.name_offset;
-      item.name_length = node->char_name.name.name_length;
+      item.name_offset = ((const nk_char_name_node_t*)node)->name.name_offset;
+      item.name_length = ((const nk_char_name_node_t*)node)->name.name_length;
       break;
   }
   item.subtree_end = exprs->len + 1;
@@ -441,26 +441,36 @@ static nk_error_t node_of(
   ink_tree_node_t* out
 ) {
   ink_tree_node_t item = {
-    .type = node->base.type,
+    .type = node->type,
     .upper_bound = UINT64_MAX,
     .assertion_type = NK_ASSERTION_TYPE_BEGIN_OF_LINE,
     .case_fold = {.kind = NK_CASE_FOLD_FULL, .locale = NK_CASE_FOLD_LOCALE_NONE},
     .charset_mode = NK_CHARSET_COMPAT,
     .quantifier_type = NK_QUANTIFIER_TYPE_GREEDY,
-    .span_offset = node->base.span_offset,
-    .span_length = node->base.span_length,
+    .span_offset = node->span_offset,
+    .span_length = node->span_length,
   };
   const nk_pbuf_t empty = {0};
   const nk_char_settings_t* settings = NULL;
-  nk_error_t err =
-    bytes_of(compiler, arena, node->base.type == NK_NODE_TYPE_LITERAL ? &node->literal.buf : &empty, &item.buf);
+  nk_error_t err = bytes_of(
+    compiler,
+    arena,
+    node->type == NK_NODE_TYPE_LITERAL ? &((const nk_literal_node_t*)node)->buf : &empty,
+    &item.buf
+  );
   if (err != NK_SUCCESS) {
     return err;
   }
-  switch (node->base.type) {
+  switch (node->type) {
     case NK_NODE_TYPE_BACK_REF:
-      err =
-        capture_nums_of(compiler, arena, parser, node, node->back_ref.resolved_capture_num_count, &item.capture_nums);
+      err = capture_nums_of(
+        compiler,
+        arena,
+        parser,
+        node,
+        ((const nk_back_ref_node_t*)node)->resolved_capture_num_count,
+        &item.capture_nums
+      );
       break;
     case NK_NODE_TYPE_CONDITIONAL:
       err = capture_nums_of(
@@ -468,7 +478,7 @@ static nk_error_t node_of(
         arena,
         parser,
         node,
-        node->conditional.resolved_capture_num_count,
+        ((const nk_conditional_node_t*)node)->resolved_capture_num_count,
         &item.capture_nums
       );
       break;
@@ -479,62 +489,70 @@ static nk_error_t node_of(
   if (err != NK_SUCCESS) {
     return err;
   }
-  switch (node->base.type) {
+  switch (node->type) {
     case NK_NODE_TYPE_LITERAL:
-      settings = &node->literal.char_settings;
+      settings = &((const nk_literal_node_t*)node)->char_settings;
       break;
     case NK_NODE_TYPE_CHAR_CLASS:
-      settings = &node->char_class.char_settings;
-      item.class_sets = node->char_class.class_sets;
-      item.string_escapes = node->char_class.string_escapes;
-      err = add_class_exprs(compiler, arena, node->char_class.expr, exprs, &item.expr, &item.has_empty_string);
+      settings = &((const nk_char_class_node_t*)node)->char_settings;
+      item.class_sets = ((const nk_char_class_node_t*)node)->class_sets;
+      item.string_escapes = ((const nk_char_class_node_t*)node)->string_escapes;
+      err = add_class_exprs(
+        compiler,
+        arena,
+        ((const nk_char_class_node_t*)node)->expr,
+        exprs,
+        &item.expr,
+        &item.has_empty_string
+      );
       break;
     case NK_NODE_TYPE_CHAR_TYPE:
-      settings = &node->char_type.char_settings;
-      item.is_ascii_only = node->char_type.is_ascii_only;
+      settings = &((const nk_char_type_node_t*)node)->char_settings;
+      item.is_ascii_only = ((const nk_char_type_node_t*)node)->is_ascii_only;
       err = add_item(compiler, arena, node, exprs, &item.expr);
       break;
     case NK_NODE_TYPE_CHAR_PROP:
-      settings = &node->char_prop.char_settings;
-      item.class_sets = node->char_prop.class_sets;
-      item.string_escapes = node->char_prop.string_escapes;
+      settings = &((const nk_char_prop_node_t*)node)->char_settings;
+      item.class_sets = ((const nk_char_prop_node_t*)node)->class_sets;
+      item.string_escapes = ((const nk_char_prop_node_t*)node)->string_escapes;
       err = add_item(compiler, arena, node, exprs, &item.expr);
       break;
     case NK_NODE_TYPE_CHAR_NAME:
-      settings = &node->char_name.char_settings;
-      item.string_escapes = node->char_name.string_escapes;
+      settings = &((const nk_char_name_node_t*)node)->char_settings;
+      item.string_escapes = ((const nk_char_name_node_t*)node)->string_escapes;
       err = add_item(compiler, arena, node, exprs, &item.expr);
       break;
     case NK_NODE_TYPE_DOT:
-      item.allows_newline = node->dot.allows_newline;
+      item.allows_newline = ((const nk_dot_node_t*)node)->allows_newline;
       break;
     case NK_NODE_TYPE_GRAPHEME_CLUSTER:
-      item.charset_mode = node->grapheme_cluster.charset_mode;
+      item.charset_mode = ((const nk_grapheme_cluster_node_t*)node)->charset_mode;
       break;
     case NK_NODE_TYPE_BACK_REF:
-      settings = &node->back_ref.char_settings;
-      item.has_depth = node->back_ref.has_depth;
-      item.depth = node->back_ref.has_depth ? node->back_ref.depth : 0;
+      settings = &((const nk_back_ref_node_t*)node)->char_settings;
+      item.has_depth = ((const nk_back_ref_node_t*)node)->has_depth;
+      item.depth = ((const nk_back_ref_node_t*)node)->has_depth ? ((const nk_back_ref_node_t*)node)->depth : 0;
       break;
     case NK_NODE_TYPE_CALL:
-      item.capture_num = node->call.resolved_capture_num;
+      item.capture_num = ((const nk_call_node_t*)node)->resolved_capture_num;
       break;
     case NK_NODE_TYPE_ASSERTION:
-      item.assertion_type = node->assertion.type;
-      item.charset_mode = node->assertion.charset_mode;
-      item.is_ascii_only = node->assertion.is_ascii_only;
+      item.assertion_type = ((const nk_assertion_node_t*)node)->type;
+      item.charset_mode = ((const nk_assertion_node_t*)node)->charset_mode;
+      item.is_ascii_only = ((const nk_assertion_node_t*)node)->is_ascii_only;
       break;
     case NK_NODE_TYPE_QUANTIFIER:
-      item.lower_bound = node->quantifier.min;
-      item.upper_bound = node->quantifier.has_max ? node->quantifier.max : UINT64_MAX;
-      item.quantifier_type = node->quantifier.type;
+      item.lower_bound = ((const nk_quantifier_node_t*)node)->min;
+      item.upper_bound =
+        ((const nk_quantifier_node_t*)node)->has_max ? ((const nk_quantifier_node_t*)node)->max : UINT64_MAX;
+      item.quantifier_type = ((const nk_quantifier_node_t*)node)->type;
       break;
     case NK_NODE_TYPE_CAPTURE:
-      item.capture_num = node->capture.capture_num;
+      item.capture_num = ((const nk_capture_node_t*)node)->capture_num;
       break;
     case NK_NODE_TYPE_CONDITIONAL:
-      item.has_depth = node->conditional.has_depth;
-      item.depth = node->conditional.has_depth ? node->conditional.depth : 0;
+      item.has_depth = ((const nk_conditional_node_t*)node)->has_depth;
+      item.depth = ((const nk_conditional_node_t*)node)->has_depth ? ((const nk_conditional_node_t*)node)->depth : 0;
       break;
     default:
       break;
