@@ -2,6 +2,7 @@
 
 #include <naraku/error.h>
 #include <naraku/internal/engine.h>
+#include <naraku/internal/engine_state.h>
 
 #include <string.h>
 
@@ -91,6 +92,24 @@ static void check_search(
   CHECK_EQ(captures[3], end1, "%s after %zu: the end of the group 1", str, shift);
 }
 
+static void check_replayed(const ink_matching_state_t* state, size_t shift) {
+  CHECK_EQ(ink_matching_state_memo_visits(state), 2, "after %zu: the visits of the key", shift);
+  size_t recorded = 0;
+  for (size_t i = 0; i < state->memo.slots_cap; i++) {
+    const ink_memo_slot_t* slot = &state->memo.slots[i];
+    if (slot->key == SIZE_MAX) {
+      continue;
+    }
+    CHECK_EQ(slot->pos, 1, "after %zu: the position of the key", shift);
+    if (CHECK_EQ(slot->count, 1, "after %zu: the groups recorded", shift)) {
+      CHECK_EQ(state->memo.values[slot->at] / 4, 1, "after %zu: the group recorded", shift);
+      CHECK_EQ(state->memo.values[slot->at + 2], 2, "after %zu: the end of the group recorded", shift);
+    }
+    recorded++;
+  }
+  CHECK_EQ(recorded, 1, "after %zu: the keys recorded", shift);
+}
+
 static void test_programs_with_other_groups(const void* arg) {
   (void)arg;
   ink_program_t* one = new_program(1);
@@ -104,6 +123,7 @@ static void test_programs_with_other_groups(const void* arg) {
       check_search(two, state, "bc", 2, 0, 1, shift);
     }
     check_search(two, state, "abc", 3, 1, 2, shift);
+    check_replayed(state, shift);
     ink_matching_state_free(state);
   }
   ink_program_free(two);
