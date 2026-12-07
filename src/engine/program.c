@@ -710,9 +710,13 @@ static bool reserve(size_t* offset, size_t count, size_t size, size_t align, siz
   return true;
 }
 
-// The alignment of the arrays of a program: enough for each of their items
-// (32-bit integers, sizes and pointers).
+// The alignments of the arrays of a program: of those whose items have sizes,
+// pointers or 64-bit integers, and of those of 32-bit integers only. The block
+// has the arrays of the first after `ink_program_t`, then those of the second,
+// then the bytes of the strings, so that none is padded (the sizes of the
+// items are multiples of their alignments).
 #define ALIGN 8
+#define ALIGN_32 4
 
 // The foldings of the codes below 0x80, for the instructions that fold the
 // characters they read.
@@ -825,31 +829,31 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     total_ranges += desc->sets[i].num_ranges;
   }
   if (
-    desc->num_insns > SIZE_MAX - NUM_BOTTOM_INSNS ||
-    !reserve(&size, desc->num_insns + NUM_BOTTOM_INSNS, sizeof(ink_insn_t), ALIGN, &insns_at) ||
     !reserve(&size, desc->num_strs, sizeof(ink_bytes_t), ALIGN, &strs_at) ||
     !reserve(&size, desc->num_fold_strs, sizeof(ink_codes_t), ALIGN, &fold_strs_at) ||
-    !reserve(&size, desc->num_folds, sizeof(ink_fold_t), ALIGN, &folds_at) ||
     !reserve(&size, desc->num_sets, sizeof(ink_code_set_t), ALIGN, &sets_at) ||
     !reserve(&size, desc->num_group_lists, sizeof(ink_groups_t), ALIGN, &group_lists_at) ||
     !reserve(&size, desc->num_repeats, sizeof(ink_repeat_t), ALIGN, &repeats_at) ||
-    !reserve(&size, desc->num_memo_locations, sizeof(ink_memo_location_t), ALIGN, &memo_locations_at) ||
-    !reserve(&size, desc->num_memo_deps, sizeof(ink_memo_dep_t), ALIGN, &memo_deps_at) ||
-    !reserve(&size, desc->num_insns, sizeof(uint32_t), ALIGN, &memo_of_pc_at) ||
     !reserve(&size, desc->num_memo_locations, sizeof(size_t), ALIGN, &memo_bases_at) ||
-    !reserve(&size, desc->num_memo_locations, sizeof(uint32_t), ALIGN, &memo_value_bits_at) ||
-    !reserve(&size, desc->num_memo_locations, sizeof(uint32_t), ALIGN, &memo_location_groups_at) ||
     !reserve(&size, desc->num_memo_locations, sizeof(size_t), ALIGN, &memo_plain_keys_at) ||
     !reserve(&size, desc->num_memo_deps, sizeof(size_t), ALIGN, &memo_strides_at) ||
-    !reserve(&size, desc->num_shortest_matches, sizeof(ink_absence_t), ALIGN, &absences_at) ||
-    !reserve(&size, desc->nfa.num_states, sizeof(ink_nfa_state_t), ALIGN, &nfa_at) ||
-    !reserve(&size, desc->reverse_nfa.num_states, sizeof(ink_nfa_state_t), ALIGN, &reverse_nfa_at) ||
+    desc->num_insns > SIZE_MAX - NUM_BOTTOM_INSNS ||
+    !reserve(&size, desc->num_insns + NUM_BOTTOM_INSNS, sizeof(ink_insn_t), ALIGN_32, &insns_at) ||
+    !reserve(&size, desc->num_folds, sizeof(ink_fold_t), ALIGN_32, &folds_at) ||
+    !reserve(&size, desc->num_memo_locations, sizeof(ink_memo_location_t), ALIGN_32, &memo_locations_at) ||
+    !reserve(&size, desc->num_memo_deps, sizeof(ink_memo_dep_t), ALIGN_32, &memo_deps_at) ||
+    !reserve(&size, desc->num_insns, sizeof(uint32_t), ALIGN_32, &memo_of_pc_at) ||
+    !reserve(&size, desc->num_memo_locations, sizeof(uint32_t), ALIGN_32, &memo_value_bits_at) ||
+    !reserve(&size, desc->num_memo_locations, sizeof(uint32_t), ALIGN_32, &memo_location_groups_at) ||
+    !reserve(&size, desc->num_shortest_matches, sizeof(ink_absence_t), ALIGN_32, &absences_at) ||
+    !reserve(&size, desc->nfa.num_states, sizeof(ink_nfa_state_t), ALIGN_32, &nfa_at) ||
+    !reserve(&size, desc->reverse_nfa.num_states, sizeof(ink_nfa_state_t), ALIGN_32, &reverse_nfa_at) ||
     desc->alphabet.num_ranges > SIZE_MAX / 3 ||
-    !reserve(&size, 3 * desc->alphabet.num_ranges, sizeof(uint32_t), ALIGN, &alphabet_at) ||
-    !reserve(&size, desc->alphabet.num_classes, sizeof(uint32_t), ALIGN, &class_codes_at) ||
-    !reserve(&size, total_codes, sizeof(uint32_t), ALIGN, &codes_at) ||
-    !reserve(&size, total_nums, sizeof(uint32_t), ALIGN, &nums_at) ||
-    !reserve(&size, 2 * total_ranges, sizeof(uint32_t), ALIGN, &ranges_at) ||
+    !reserve(&size, 3 * desc->alphabet.num_ranges, sizeof(uint32_t), ALIGN_32, &alphabet_at) ||
+    !reserve(&size, desc->alphabet.num_classes, sizeof(uint32_t), ALIGN_32, &class_codes_at) ||
+    !reserve(&size, total_codes, sizeof(uint32_t), ALIGN_32, &codes_at) ||
+    !reserve(&size, total_nums, sizeof(uint32_t), ALIGN_32, &nums_at) ||
+    !reserve(&size, 2 * total_ranges, sizeof(uint32_t), ALIGN_32, &ranges_at) ||
     !reserve(&size, total_bytes, 1, 1, &bytes_at)
   ) {
     return NK_ERR_INVALID_PROGRAM;
