@@ -1081,6 +1081,18 @@ static VALUE c_search(VALUE self, VALUE program, VALUE state, VALUE str, VALUE s
   return matching_end(&m, err);
 }
 
+static VALUE c_search_exists(VALUE self, VALUE program, VALUE state, VALUE str, VALUE start) {
+  StringValue(str);
+  size_t pos = naraku_c_position(str, start);
+  matching_t m;
+  matching_begin(&m, program, state, str);
+  nk_error_t err = nk_search_exists(m.prog, m.data->state, m.str, m.len, pos, &m.match, &m.matched);
+  RB_GC_GUARD(program);
+  RB_GC_GUARD(state);
+  RB_GC_GUARD(str);
+  return rb_ary_entry(matching_end(&m, err), 1);
+}
+
 // Reads `match`, a Hash of the fields of an `nk_match_t` with `n` values of the
 // groups, into `captures`, and returns its `tried_at`.
 static size_t match_get(VALUE match, size_t n, size_t* captures) {
@@ -1197,6 +1209,7 @@ void Init_naraku_engine(void) {
   rb_define_module_function(mC, "matching_state_set_clock", c_matching_state_set_clock, 2);
   rb_define_module_function(mC, "matching_state_set_interrupt_check", c_matching_state_set_interrupt_check, 2);
   rb_define_module_function(mC, "search", c_search, 4);
+  rb_define_module_function(mC, "search_exists", c_search_exists, 4);
   rb_define_module_function(mC, "search_next", c_search_next, 4);
   rb_define_module_function(mC, "search_backward", c_search_backward, 4);
   rb_define_module_function(mC, "match_at", c_match_at, 4);

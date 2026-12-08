@@ -39,9 +39,10 @@ module EngineSpecCasesTest
   # False if the program has no automaton to run by.
   def check(assert, memo_mode, optimize: true, engine: :auto)
     kind, expected = assert.result
-    match = search_by(assert, memo_mode, optimize, engine)
-    return false if match.equal?(NO_AUTOMATON)
+    regexp, string, enc = regexp_by(assert, memo_mode, optimize, engine)
+    return false if regexp.equal?(NO_AUTOMATON)
 
+    match = search_by(assert, regexp, string, enc)
     case kind
     when :error then flunk "#{assert.line}: expected the error #{expected}"
     when :no_match then assert_nil match, assert.line
@@ -50,6 +51,7 @@ module EngineSpecCasesTest
       refute_nil match, assert.line
       assert_equal expected, match.to_a, assert.line
     end
+    assert_equal kind != :no_match, regexp.match?(string, enc, assert.pos), "#{assert.line} by match?" unless assert.all
     true
   rescue Naraku::Error => e
     raise unless kind == :error
@@ -60,7 +62,7 @@ module EngineSpecCasesTest
     skip "#{assert.line}: #{e.message}"
   end
 
-  def search_by(assert, memo_mode, optimize, engine)
+  def regexp_by(assert, memo_mode, optimize, engine)
     pattern = Inputs.pattern_of(assert) { |flag| skip "#{assert.line}: the flag #{flag}" }
     string, enc = Inputs.string_of(assert)
     regexp = new_regexp(pattern.bytes, pattern.encoding, fixed_encoding: pattern.fixed_encoding,
@@ -71,6 +73,10 @@ module EngineSpecCasesTest
     return NO_AUTOMATON unless %i[auto backtrack].include?(engine) ||
                                regexp.program.public_send(engine == :pike ? :nfa? : :dfa?)
 
+    [regexp, string, enc]
+  end
+
+  def search_by(assert, regexp, string, enc)
     if assert.all
       matches = regexp.matches(string, enc, assert.pos).map(&:to_a)
       matches.each { assert_ranges_ordered(it, assert.line) }

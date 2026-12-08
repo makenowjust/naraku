@@ -124,6 +124,16 @@ Searches the bytes of `string` from the byte `start` toward its head, as
 
 Defined in `lib/naraku/program.rb`. Calls [`nk_search_backward`](../../c/naraku/engine.md#nk_search_backward) (through [`Naraku::C.search_backward`](C.md#search_backward)).
 
+### `#search_exists?`
+
+```ruby
+search_exists?(string, start) -> true or false
+```
+
+Whether `search` finds a match.
+
+Defined in `lib/naraku/program.rb`. Calls [`nk_search_exists`](../../c/naraku/engine.md#nk_search_exists) (through [`Naraku::C.search_exists`](C.md#search_exists)).
+
 ### `#search_next`
 
 ```ruby

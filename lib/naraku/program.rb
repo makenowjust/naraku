@@ -151,6 +151,12 @@ module Naraku
     end
 
     # :call-seq:
+    #   search_exists?(string, start) -> true or false
+    #
+    # Whether `search` finds a match.
+    def search_exists?(string, start) = C.search_exists(@program, @state, string, start)
+
+    # :call-seq:
     #   search_next(string, previous) -> [ranges, tried_at] or nil
     #
     # The match after `previous`, the last result of `search` or

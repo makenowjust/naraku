@@ -134,6 +134,10 @@ module Naraku
       end
     end
 
+    # Whether `search` finds a match toward the end (`nk_search_exists`), as
+    # `Regexp#match?` does.
+    def match?(string, enc, start = 0) = program_for(string, enc).search_exists?(string.b, start)
+
     # The successive matches of `string` in the encoding `enc` from `start`,
     # as `gsub`, `scan` and `split` take them. `\G` matches where the previous
     # match ended.

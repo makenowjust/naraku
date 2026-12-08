@@ -76,6 +76,17 @@ its bounds.
 
 Defined in `lib/naraku/regexp.rb`.
 
+### `#match?`
+
+```ruby
+match?(string, enc, start = 0)
+```
+
+Whether `search` finds a match toward the end ([`nk_search_exists`](../../c/naraku/engine.md#nk_search_exists)), as
+`Regexp#match?` does.
+
+Defined in `lib/naraku/regexp.rb`.
+
 ### `#match_at`
 
 ```ruby
