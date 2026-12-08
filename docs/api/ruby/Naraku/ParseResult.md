@@ -54,7 +54,7 @@ A member, defined in `lib/naraku/parse.rb`.
 limits
 ```
 
-The given limits, each lowered by the one written at the head of the
+The given limits, each lowered by the one specified at the head of the
 pattern.
 
 A member, defined in `lib/naraku/parse.rb`.
