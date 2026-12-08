@@ -438,6 +438,9 @@ typedef struct {
   size_t num_marks;
   size_t lo;
   ink_prefilter_cursor_t cur;
+  bool needle_known;
+  size_t needle_upto;
+  size_t needle_at;
 } back_cursor_t;
 
 static nk_error_t back_grow(void** items, size_t* cap, size_t n, size_t size) {
@@ -525,15 +528,34 @@ static nk_error_t back_fill_piece(back_cursor_t* c, size_t x, size_t* out_pos) {
   return back_count(c, c->lo, pos);
 }
 
-// `pos` is a boundary after 0 in the piece.
-static nk_error_t back_prev(back_cursor_t* c, size_t pos, size_t* out_pos) {
-  if (pos > c->lo) {
-    size_t i = pos - c->lo;
+static nk_error_t back_start(back_cursor_t* c, size_t x, size_t* out_pos) {
+  c->num_marks = 0;
+  nk_error_t err = back_mark_up_to(c, x);
+  return err == NK_SUCCESS ? back_fill_piece(c, x, out_pos) : err;
+}
+
+// The last boundary at or before `y`, which is before the boundary in the piece
+// where the cursor is.
+static nk_error_t back_jump(back_cursor_t* c, size_t y, size_t* out_pos) {
+  if (y >= c->lo) {
+    size_t i = y - c->lo + 1;
     do {
       i--;
     } while ((c->state->back_bits[i / 64] >> (i % 64) & 1) == 0);
     *out_pos = c->lo + i;
-    return back_count(c, *out_pos, pos);
+    return back_count(c, *out_pos, y);
+  }
+  while (c->num_marks > 0 && c->state->back_marks[c->num_marks - 1] > y) {
+    c->num_marks--;
+  }
+  nk_error_t err = c->num_marks == 0 ? back_mark_up_to(c, y) : NK_SUCCESS;
+  return err == NK_SUCCESS ? back_fill_piece(c, y, out_pos) : err;
+}
+
+// `pos` is a boundary after 0 in the piece.
+static nk_error_t back_prev(back_cursor_t* c, size_t pos, size_t* out_pos) {
+  if (pos > c->lo) {
+    return back_jump(c, pos - 1, out_pos);
   }
   c->num_marks--;
   nk_error_t err = c->num_marks == 0 ? back_mark_up_to(c, pos - 1) : NK_SUCCESS;
@@ -547,6 +569,35 @@ static bool back_may_begin(const back_cursor_t* c, size_t pos) {
   }
   return (prog->prefilter.flags & INK_PREFILTER_LINE_HEAD) == 0 ||
          ink_line_head_at(prog, c->s, c->ascii, c->str, c->len, pos);
+}
+
+static bool back_has_needle(const nk_program_t* prog) {
+  ink_prefilter_kind_t kind = prog->prefilter.kind;
+  return kind == INK_PREFILTER_LITERAL || kind == INK_PREFILTER_SETS || kind == INK_PREFILTER_LITERALS;
+}
+
+// `*target` is the last position at or before `pos` that the needle does not
+// rule out, `SIZE_MAX` for none.
+static nk_error_t back_needle_target(back_cursor_t* c, size_t pos, size_t* target) {
+  const ink_prefilter_t* pf = &c->prog->prefilter;
+  size_t upto =
+    pf->max_distance == INK_PREFILTER_NO_BOUND || pos > SIZE_MAX - pf->max_distance ? SIZE_MAX : pos + pf->max_distance;
+  size_t found = c->needle_at;
+  if (!c->needle_known || upto > c->needle_upto || (found != SIZE_MAX && upto < found)) {
+    found = ink_needle_find_back(c->prog, &c->cur, c->str, c->len, upto);
+    if (c->cur.err != NK_SUCCESS) {
+      return c->cur.err;
+    }
+    c->needle_known = true;
+    c->needle_upto = upto;
+    c->needle_at = found;
+  }
+  if (found == SIZE_MAX || found < pf->min_distance) {
+    *target = SIZE_MAX;
+  } else {
+    *target = found - pf->min_distance < pos ? found - pf->min_distance : pos;
+  }
+  return NK_SUCCESS;
 }
 
 nk_error_t nk_search_backward(
@@ -574,6 +625,7 @@ nk_error_t nk_search_backward(
     .ascii = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0,
     .num_marks = 0,
     .cur = {.check = &state->check, .scan_left = INK_CHECK_SCAN_BYTES, .err = NK_SUCCESS},
+    .needle_known = false,
   };
   size_t low = pf->max_to_end != INK_PREFILTER_NO_BOUND && len > pf->max_to_end ? len - pf->max_to_end : 0;
   size_t x = start < len - pf->min_len ? start : len - pf->min_len;
@@ -584,14 +636,26 @@ nk_error_t nk_search_backward(
     return NK_SUCCESS;
   }
   size_t pos;
-  nk_error_t err = back_mark_up_to(&c, x);
-  if (err == NK_SUCCESS) {
-    err = back_fill_piece(&c, x, &pos);
-  }
+  nk_error_t err = back_start(&c, x, &pos);
   if (err != NK_SUCCESS || (pf->kind == INK_PREFILTER_BEGIN_MATCHING && pos != start)) {
     return err;
   }
+  bool needle = back_has_needle(program);
   while (pos >= low) {
+    if (needle) {
+      size_t target;
+      err = back_needle_target(&c, pos, &target);
+      if (err != NK_SUCCESS || target == SIZE_MAX || target < low) {
+        return err;
+      }
+      if (target < pos) {
+        err = back_jump(&c, target, &pos);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        continue;
+      }
+    }
     if (back_may_begin(&c, pos)) {
       bool again = (state->engines_used & ENGINE_BIT(INK_ENGINE_BACKTRACK)) != 0;
       if (again && pf->max_reach != INK_PREFILTER_NO_BOUND && pos <= SIZE_MAX - 64 - pf->max_reach) {

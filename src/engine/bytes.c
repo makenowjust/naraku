@@ -48,7 +48,43 @@ static inline unsigned ctz32(uint32_t x) {
 }
 #endif
 
+#if defined(SIMD_SSE2)
+// `x` is not 0.
+static inline unsigned top32(uint32_t x) {
+#if defined(__GNUC__) || defined(__clang__)
+  return 31 - (unsigned)__builtin_clz(x);
+#elif defined(_MSC_VER)
+  unsigned long i;
+  _BitScanReverse(&i, x);
+  return (unsigned)i;
+#else
+  unsigned i = 31;
+  while ((x >> i) == 0) {
+    i--;
+  }
+  return i;
+#endif
+}
+#endif
+
 #if defined(SIMD_NEON)
+// `x` is not 0.
+static inline unsigned top64(uint64_t x) {
+#if defined(__GNUC__) || defined(__clang__)
+  return 63 - (unsigned)__builtin_clzll(x);
+#elif defined(_MSC_VER)
+  unsigned long i;
+  _BitScanReverse64(&i, x);
+  return (unsigned)i;
+#else
+  unsigned i = 63;
+  while ((x >> i) == 0) {
+    i--;
+  }
+  return i;
+#endif
+}
+
 // `x` is not 0.
 static inline unsigned ctz64(uint64_t x) {
 #if defined(__GNUC__) || defined(__clang__)
@@ -101,6 +137,16 @@ size_t ink_find_pair_scalar(const uint8_t* str, size_t from, size_t end, size_t 
     at++;
   }
   return at < end ? at : end;
+}
+
+size_t
+ink_rfind_pair_scalar(const uint8_t* str, size_t from, size_t end, size_t k1, uint8_t b1, size_t k2, uint8_t b2) {
+  for (size_t at = end; at > from; at--) {
+    if (str[at - 1 + k1] == b1 && str[at - 1 + k2] == b2) {
+      return at - 1;
+    }
+  }
+  return SIZE_MAX;
 }
 
 // ============================================================================
@@ -265,6 +311,32 @@ size_t ink_find_pair(const uint8_t* str, size_t from, size_t end, size_t k1, uin
   return find_pair(str, from, end, k1, b1, k2, b2);
 }
 
+size_t ink_rfind_pair(const uint8_t* str, size_t from, size_t end, size_t k1, uint8_t b1, size_t k2, uint8_t b2) {
+  size_t at = end;
+#if defined(SIMD_SSE2)
+  const __m128i v1 = _mm_set1_epi8((char)b1);
+  const __m128i v2 = _mm_set1_epi8((char)b2);
+  while (at > from && at - from >= 16) {
+    uint32_t mask = (uint32_t)_mm_movemask_epi8(sse2_pair_block(str + at - 16, k1, v1, k2, v2));
+    if (mask != 0) {
+      return at - 16 + top32(mask);
+    }
+    at -= 16;
+  }
+#elif defined(SIMD_NEON)
+  const uint8x16_t v1 = vdupq_n_u8(b1);
+  const uint8x16_t v2 = vdupq_n_u8(b2);
+  while (at > from && at - from >= 16) {
+    uint64_t mask = neon_mask(neon_pair_block(str + at - 16, k1, v1, k2, v2));
+    if (mask != 0) {
+      return at - 16 + (top64(mask) >> 2);
+    }
+    at -= 16;
+  }
+#endif
+  return ink_rfind_pair_scalar(str, from, at, k1, b1, k2, b2);
+}
+
 // The adaptive search goes by `memchr` of the first byte while it is rare, and
 // by the pair for doubling spans while it is common. A position that `memchr`
 // finds costs `PAIR_COST` bytes read, which the bytes read before it pay for.
@@ -422,6 +494,35 @@ ink_teddy_find_scalar(const ink_teddy_t* teddy, const uint8_t* lits, const uint8
   return SIZE_MAX;
 }
 
+size_t ink_teddy_rfind_scalar(
+  const ink_teddy_t* teddy,
+  const uint8_t* lits,
+  const uint8_t* str,
+  size_t len,
+  size_t from,
+  size_t upto
+) {
+  size_t m = teddy->num_masks;
+  if (len < m || from > len - m) {
+    return SIZE_MAX;
+  }
+  size_t at = upto < len - m ? upto : len - m;
+  for (; at >= from; at--) {
+    uint32_t bits = 0xFF;
+    for (size_t j = 0; j < m; j++) {
+      uint8_t c = str[at + j];
+      bits &= (uint32_t)(teddy->lo[j][c & 15] & teddy->hi[j][c >> 4]);
+    }
+    if (bits != 0 && teddy_verify(teddy, lits, str, len, at, bits)) {
+      return at;
+    }
+    if (at == 0) {
+      break;
+    }
+  }
+  return SIZE_MAX;
+}
+
 // A block reads the bytes up to `at + 15 + m - 1`. Its lanes are verified from
 // the first, so that the first literal found is the first in the string.
 
@@ -462,6 +563,54 @@ teddy_find_ssse3(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* s
   }
   return ink_teddy_find_scalar(teddy, lits, str, len, at);
 }
+
+// The blocks go back from `upto`, and their lanes are verified from the last.
+__attribute__((target("ssse3"))) static size_t teddy_rfind_ssse3(
+  const ink_teddy_t* teddy,
+  const uint8_t* lits,
+  const uint8_t* str,
+  size_t len,
+  size_t from,
+  size_t upto
+) {
+  size_t m = teddy->num_masks;
+  if (len < m || from > len - m || upto < from) {
+    return SIZE_MAX;
+  }
+  __m128i lo[INK_TEDDY_MAX_MASKS];
+  __m128i hi[INK_TEDDY_MAX_MASKS];
+  for (size_t j = 0; j < m; j++) {
+    lo[j] = _mm_loadu_si128((const __m128i*)(const void*)teddy->lo[j]);
+    hi[j] = _mm_loadu_si128((const __m128i*)(const void*)teddy->hi[j]);
+  }
+  const __m128i nibble = _mm_set1_epi8(0x0F);
+  const __m128i zero = _mm_setzero_si128();
+  size_t end = (upto < len - m ? upto : len - m) + 1;
+  while (end - from >= 16) {
+    size_t at = end - 16;
+    __m128i res = _mm_set1_epi8((char)0xFF);
+    for (size_t j = 0; j < m; j++) {
+      __m128i x = _mm_loadu_si128((const __m128i*)(const void*)(str + at + j));
+      __m128i l = _mm_shuffle_epi8(lo[j], _mm_and_si128(x, nibble));
+      __m128i h = _mm_shuffle_epi8(hi[j], _mm_and_si128(_mm_srli_epi16(x, 4), nibble));
+      res = _mm_and_si128(res, _mm_and_si128(l, h));
+    }
+    uint32_t mask = ~(uint32_t)_mm_movemask_epi8(_mm_cmpeq_epi8(res, zero)) & 0xFFFF;
+    if (mask != 0) {
+      uint8_t lanes[16];
+      _mm_storeu_si128((__m128i*)(void*)lanes, res);
+      while (mask != 0) {
+        unsigned i = top32(mask);
+        mask &= ~(UINT32_C(1) << i);
+        if (teddy_verify(teddy, lits, str, len, at + i, lanes[i])) {
+          return at + i;
+        }
+      }
+    }
+    end = at;
+  }
+  return end > from ? ink_teddy_rfind_scalar(teddy, lits, str, len, from, end - 1) : SIZE_MAX;
+}
 #endif
 
 #if defined(SIMD_NEON)
@@ -500,6 +649,52 @@ teddy_find_neon(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* st
   }
   return ink_teddy_find_scalar(teddy, lits, str, len, at);
 }
+
+static size_t teddy_rfind_neon(
+  const ink_teddy_t* teddy,
+  const uint8_t* lits,
+  const uint8_t* str,
+  size_t len,
+  size_t from,
+  size_t upto
+) {
+  size_t m = teddy->num_masks;
+  if (len < m || from > len - m || upto < from) {
+    return SIZE_MAX;
+  }
+  uint8x16_t lo[INK_TEDDY_MAX_MASKS];
+  uint8x16_t hi[INK_TEDDY_MAX_MASKS];
+  for (size_t j = 0; j < m; j++) {
+    lo[j] = vld1q_u8(teddy->lo[j]);
+    hi[j] = vld1q_u8(teddy->hi[j]);
+  }
+  const uint8x16_t nibble = vdupq_n_u8(0x0F);
+  size_t end = (upto < len - m ? upto : len - m) + 1;
+  while (end - from >= 16) {
+    size_t at = end - 16;
+    uint8x16_t res = vdupq_n_u8(0xFF);
+    for (size_t j = 0; j < m; j++) {
+      uint8x16_t x = vld1q_u8(str + at + j);
+      uint8x16_t l = vqtbl1q_u8(lo[j], vandq_u8(x, nibble));
+      uint8x16_t h = vqtbl1q_u8(hi[j], vshrq_n_u8(x, 4));
+      res = vandq_u8(res, vandq_u8(l, h));
+    }
+    uint64_t mask = neon_mask(vtstq_u8(res, res));
+    if (mask != 0) {
+      uint8_t lanes[16];
+      vst1q_u8(lanes, res);
+      while (mask != 0) {
+        unsigned i = top64(mask) >> 2;
+        mask &= ~(UINT64_C(0xF) << (4 * i));
+        if (teddy_verify(teddy, lits, str, len, at + i, lanes[i])) {
+          return at + i;
+        }
+      }
+    }
+    end = at;
+  }
+  return end > from ? ink_teddy_rfind_scalar(teddy, lits, str, len, from, end - 1) : SIZE_MAX;
+}
 #endif
 
 size_t ink_teddy_find(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from) {
@@ -512,5 +707,25 @@ size_t ink_teddy_find(const ink_teddy_t* teddy, const uint8_t* lits, const uint8
   return teddy_find_neon(teddy, lits, str, len, from);
 #else
   return ink_teddy_find_scalar(teddy, lits, str, len, from);
+#endif
+}
+
+size_t ink_teddy_rfind(
+  const ink_teddy_t* teddy,
+  const uint8_t* lits,
+  const uint8_t* str,
+  size_t len,
+  size_t from,
+  size_t upto
+) {
+#if defined(SIMD_SSSE3)
+  if (teddy->ssse3) {
+    return teddy_rfind_ssse3(teddy, lits, str, len, from, upto);
+  }
+  return ink_teddy_rfind_scalar(teddy, lits, str, len, from, upto);
+#elif defined(SIMD_NEON)
+  return teddy_rfind_neon(teddy, lits, str, len, from, upto);
+#else
+  return ink_teddy_rfind_scalar(teddy, lits, str, len, from, upto);
 #endif
 }

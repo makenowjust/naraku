@@ -408,6 +408,8 @@ struct nk_program {
   uint8_t prefilter_bytes[3];
   /** For `INK_PREFILTER_SETS`, the shift of Sunday's quick search by each byte after the sets. */
   uint16_t* prefilter_shift;
+  /** The same for a search back, by each byte before the sets. */
+  uint16_t* prefilter_back_shift;
   ink_teddy_t* prefilter_teddy;
   /** Whether each byte begins a character wherever it is. */
   const bool* heads;
