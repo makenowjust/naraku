@@ -1,35 +1,75 @@
 #include "naraku_ext.h"
 
+#include <naraku/engine.h>
 #include <naraku/internal/engine.h>
 
 // ============================================================================
 //
-// `Naraku::Internal`: the matching (`naraku/internal/engine.h`).
+// `Naraku::C`: the engine (`naraku/engine.h`); `Naraku::Internal`: the
+// matching (`naraku/internal/engine.h`).
 //
 // ============================================================================
 
 #define SET(h, key, value) rb_hash_aset((h), ID2SYM(rb_intern(key)), (value))
 
 // ----------------------------------------------------------------------------
-// `Naraku::Internal::Program`: an `ink_program_t`
+// `Naraku::C::Pattern`: an `nk_pattern_t`
 // ----------------------------------------------------------------------------
 
 typedef struct {
-  // `NULL` until the program is made.
-  ink_program_t* prog;
+  // `NULL` after `pattern_free`.
+  nk_pattern_t* pattern;
+} pattern_data_t;
+
+static void pattern_data_free(void* ptr) {
+  pattern_data_t* data = (pattern_data_t*)ptr;
+  nk_pattern_free(data->pattern);
+  xfree(data);
+}
+
+static const rb_data_type_t pattern_type = {
+  .wrap_struct_name = "Naraku::C::Pattern",
+  .function = {.dmark = NULL, .dfree = pattern_data_free, .dsize = NULL},
+  .flags = RUBY_TYPED_FREE_IMMEDIATELY,
+};
+
+static VALUE c_cPattern;
+
+static const nk_pattern_t* pattern_get(VALUE obj) {
+  pattern_data_t* data = (pattern_data_t*)rb_check_typeddata(obj, &pattern_type);
+  if (data->pattern == NULL) {
+    rb_raise(rb_eArgError, "the pattern is freed");
+  }
+  return data->pattern;
+}
+
+// ----------------------------------------------------------------------------
+// `Naraku::C::Program`: an `nk_program_t`
+// ----------------------------------------------------------------------------
+
+typedef struct {
+  // `NULL` until the program is made, and after `program_free`.
+  nk_program_t* prog;
 } program_data_t;
 
 static void program_data_free(void* ptr) {
   program_data_t* data = (program_data_t*)ptr;
-  ink_program_free(data->prog);
+  nk_program_free(data->prog);
   xfree(data);
 }
 
+static size_t program_data_size(const void* ptr) {
+  const program_data_t* data = (const program_data_t*)ptr;
+  return sizeof(*data) + (data->prog != NULL ? nk_program_size(data->prog) : 0);
+}
+
 static const rb_data_type_t program_type = {
-  .wrap_struct_name = "Naraku::Internal::Program",
-  .function = {.dmark = NULL, .dfree = program_data_free, .dsize = NULL},
+  .wrap_struct_name = "Naraku::C::Program",
+  .function = {.dmark = NULL, .dfree = program_data_free, .dsize = program_data_size},
   .flags = RUBY_TYPED_FREE_IMMEDIATELY,
 };
+
+static VALUE c_cProgram;
 
 static VALUE program_alloc(VALUE klass) {
   program_data_t* data;
@@ -38,7 +78,7 @@ static VALUE program_alloc(VALUE klass) {
   return obj;
 }
 
-static const ink_program_t* program_get(VALUE obj) {
+static const nk_program_t* program_get(VALUE obj) {
   program_data_t* data = (program_data_t*)rb_check_typeddata(obj, &program_type);
   if (data->prog == NULL) {
     rb_raise(rb_eArgError, "the program is not made");
@@ -46,23 +86,23 @@ static const ink_program_t* program_get(VALUE obj) {
   return data->prog;
 }
 
-void naraku_internal_program_set(VALUE program, ink_program_t* prog) {
+void naraku_internal_program_set(VALUE program, nk_program_t* prog) {
   program_data_t* data = (program_data_t*)rb_check_typeddata(program, &program_type);
   if (data->prog != NULL) {
-    ink_program_free(prog);
+    nk_program_free(prog);
     rb_raise(rb_eArgError, "the program is already made");
   }
   data->prog = prog;
 }
 
 // ----------------------------------------------------------------------------
-// `Naraku::Internal::MatchingState`: an `ink_matching_state_t`
+// `Naraku::C::MatchingState`: an `nk_matching_state_t`
 // ----------------------------------------------------------------------------
 
 // The state points to `limits` and `options`. `raised` is the exception that
 // the clock or the interrupt check raised in a matching, which stops it.
 typedef struct {
-  ink_matching_state_t* state;
+  nk_matching_state_t* state;
   nk_match_limits_t limits;
   nk_match_options_t options;
   VALUE clock;
@@ -81,12 +121,12 @@ static void matching_state_data_mark(void* ptr) {
 
 static void matching_state_data_free(void* ptr) {
   matching_state_data_t* data = (matching_state_data_t*)ptr;
-  ink_matching_state_free(data->state);
+  nk_matching_state_free(data->state);
   xfree(data);
 }
 
 static const rb_data_type_t matching_state_type = {
-  .wrap_struct_name = "Naraku::Internal::MatchingState",
+  .wrap_struct_name = "Naraku::C::MatchingState",
   .function = {.dmark = matching_state_data_mark, .dfree = matching_state_data_free, .dsize = NULL},
   .flags = RUBY_TYPED_FREE_IMMEDIATELY,
 };
@@ -96,7 +136,7 @@ static VALUE c_cMatchingState;
 static matching_state_data_t* matching_state_get(VALUE obj) {
   matching_state_data_t* data = (matching_state_data_t*)rb_check_typeddata(obj, &matching_state_type);
   if (data->state == NULL) {
-    rb_raise(rb_eArgError, "the matching state is not made");
+    rb_raise(rb_eArgError, "the matching state is freed");
   }
   return data;
 }
@@ -140,6 +180,186 @@ static bool interrupt_check_of_state(void* user_data) {
     return true;
   }
   return !call_protected(data, call_interrupt_check) || data->interrupted;
+}
+
+// ----------------------------------------------------------------------------
+// The patterns and the programs
+// ----------------------------------------------------------------------------
+
+static nk_pattern_options_t pattern_options_get(VALUE value) {
+  VALUE hash = naraku_c_struct(value, 7);
+  return (nk_pattern_options_t){
+    .parser_options = naraku_c_parser_options_get(NARAKU_C_FIELD(hash, "parser_options")),
+    .match_limits = naraku_c_match_limits_get(NARAKU_C_FIELD(hash, "match_limits")),
+    .match_options = naraku_c_match_options_get(NARAKU_C_FIELD(hash, "match_options")),
+    .no_backtrack = RTEST(NARAKU_C_FIELD(hash, "no_backtrack")),
+    .must_be_memoizable = RTEST(NARAKU_C_FIELD(hash, "must_be_memoizable")),
+    .fixed_encoding = RTEST(NARAKU_C_FIELD(hash, "fixed_encoding")),
+    .no_encoding = RTEST(NARAKU_C_FIELD(hash, "no_encoding")),
+  };
+}
+
+// An error of the pattern is in the result, with `nil` for the object; the
+// others raise.
+static VALUE made_or_error(nk_error_t err, const nk_parser_error_t* error, VALUE obj) {
+  VALUE h = rb_hash_new();
+  SET(h, "error", INT2FIX(error->error));
+  SET(h, "offset", SIZET2NUM(error->offset));
+  SET(h, "length", SIZET2NUM(error->length));
+  if (error->error != NK_SUCCESS) {
+    return rb_assoc_new(h, Qnil);
+  }
+  naraku_c_check_error(err);
+  return rb_assoc_new(h, obj);
+}
+
+// `program`, an allocated `Naraku::C::Program` or `nil`, takes the program of
+// the encoding of the pattern.
+static VALUE c_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE options, VALUE encoding_cache, VALUE program) {
+  StringValue(source);
+  const nk_encoding_t* encoding = naraku_encoding_get(enc);
+  nk_pattern_options_t opts = pattern_options_get(options);
+  nk_encoding_cache_t* cache = naraku_c_encoding_cache_get(encoding_cache);
+  if (!NIL_P(program)) {
+    rb_check_typeddata(program, &program_type);
+  }
+  pattern_data_t* data;
+  VALUE obj = TypedData_Make_Struct(c_cPattern, pattern_data_t, &pattern_type, data);
+  data->pattern = NULL;
+  const uint8_t* bytes = NARAKU_BYTES_PTR(source);
+  nk_parser_error_t error;
+  nk_program_t* prog = NULL;
+  nk_error_t err = nk_pattern_new(
+    bytes,
+    bytes + NARAKU_BYTES_LEN(source),
+    encoding,
+    opts,
+    cache,
+    &error,
+    &data->pattern,
+    NIL_P(program) ? NULL : &prog
+  );
+  RB_GC_GUARD(source);
+  if (prog != NULL) {
+    naraku_internal_program_set(program, prog);
+  }
+  return made_or_error(err, &error, obj);
+}
+
+static VALUE c_pattern_encoding(VALUE self, VALUE pattern) {
+  return naraku_encoding_value(nk_pattern_encoding(pattern_get(pattern)));
+}
+
+static VALUE c_pattern_fixed_encoding(VALUE self, VALUE pattern) {
+  return NK_RBOOL(nk_pattern_fixed_encoding(pattern_get(pattern)));
+}
+
+static VALUE c_pattern_matching_encoding(VALUE self, VALUE pattern, VALUE str_enc, VALUE ascii_only) {
+  const nk_encoding_t* enc = NULL;
+  naraku_c_check_error(
+    nk_pattern_matching_encoding(pattern_get(pattern), naraku_encoding_get(str_enc), RTEST(ascii_only), &enc)
+  );
+  return naraku_encoding_value(enc);
+}
+
+// The names are binary Strings.
+static VALUE c_pattern_group_names(VALUE self, VALUE pattern) {
+  size_t len = 0;
+  const nk_group_name_t* names = nk_pattern_group_names(pattern_get(pattern), &len);
+  VALUE ary = rb_ary_new_capa((long)len);
+  for (size_t i = 0; i < len; i++) {
+    VALUE name = rb_str_new((const char*)names[i].name, (long)names[i].name_len);
+    VALUE nums = rb_ary_new_capa((long)names[i].num_groups);
+    for (size_t k = 0; k < names[i].num_groups; k++) {
+      rb_ary_push(nums, UINT2NUM(names[i].group_nums[k]));
+    }
+    rb_ary_push(ary, rb_assoc_new(name, nums));
+  }
+  RB_GC_GUARD(pattern);
+  return ary;
+}
+
+static size_t match_get(VALUE match, size_t n, size_t* captures);
+
+// `match` is `nil`, or a Hash of the fields of an `nk_match_t` of a program of
+// the pattern.
+static VALUE c_pattern_group_number(VALUE self, VALUE pattern, VALUE name, VALUE match) {
+  StringValue(name);
+  const nk_pattern_t* pat = pattern_get(pattern);
+  size_t n = 2;
+  size_t len = 0;
+  const nk_group_name_t* names = nk_pattern_group_names(pat, &len);
+  if (len == 0) {
+    return UINT2NUM(0);
+  }
+  for (size_t i = 0; i < len; i++) {
+    if (names[i].num_groups > 0 && 2 * ((size_t)names[i].group_nums[names[i].num_groups - 1] + 1) > n) {
+      n = 2 * ((size_t)names[i].group_nums[names[i].num_groups - 1] + 1);
+    }
+  }
+  VALUE buf_v;
+  nk_match_t m = {.captures = ALLOCV_N(size_t, buf_v, n), .tried_at = 0};
+  if (!NIL_P(match)) {
+    m.tried_at = match_get(match, n, m.captures);
+  }
+  const uint8_t* bytes = NARAKU_BYTES_PTR(name);
+  uint32_t num = nk_pattern_group_number(pat, bytes, bytes + NARAKU_BYTES_LEN(name), NIL_P(match) ? NULL : &m);
+  ALLOCV_END(buf_v);
+  RB_GC_GUARD(pattern);
+  RB_GC_GUARD(name);
+  return UINT2NUM(num);
+}
+
+static VALUE c_pattern_free(VALUE self, VALUE pattern) {
+  pattern_data_t* data = (pattern_data_t*)rb_check_typeddata(pattern, &pattern_type);
+  nk_pattern_free(data->pattern);
+  data->pattern = NULL;
+  return Qnil;
+}
+
+static VALUE c_pattern_warnings(VALUE self, VALUE pattern) {
+  size_t len = 0;
+  const nk_parser_warning_t* warnings = nk_pattern_warnings(pattern_get(pattern), &len);
+  VALUE ary = naraku_c_parser_warnings_new(warnings, len);
+  RB_GC_GUARD(pattern);
+  return ary;
+}
+
+static VALUE c_pattern_execution_settings(VALUE self, VALUE pattern) {
+  VALUE h = naraku_c_execution_settings_new(nk_pattern_execution_settings(pattern_get(pattern)));
+  RB_GC_GUARD(pattern);
+  return h;
+}
+
+static VALUE c_program_new(VALUE self, VALUE pattern, VALUE enc, VALUE encoding_cache) {
+  const nk_pattern_t* pat = pattern_get(pattern);
+  const nk_encoding_t* encoding = naraku_encoding_get(enc);
+  nk_encoding_cache_t* cache = naraku_c_encoding_cache_get(encoding_cache);
+  VALUE obj = program_alloc(c_cProgram);
+  program_data_t* data = (program_data_t*)rb_check_typeddata(obj, &program_type);
+  nk_parser_error_t error;
+  nk_error_t err = nk_program_new(pat, encoding, cache, &error, &data->prog);
+  RB_GC_GUARD(pattern);
+  return made_or_error(err, &error, obj);
+}
+
+static VALUE c_program_free(VALUE self, VALUE program) {
+  program_data_t* data = (program_data_t*)rb_check_typeddata(program, &program_type);
+  nk_program_free(data->prog);
+  data->prog = NULL;
+  return Qnil;
+}
+
+static VALUE c_program_num_captures(VALUE self, VALUE program) {
+  return SIZET2NUM(nk_program_num_captures(program_get(program)));
+}
+
+static VALUE c_program_linear_time(VALUE self, VALUE program) {
+  return NK_RBOOL(nk_program_linear_time(program_get(program)));
+}
+
+static VALUE c_program_size(VALUE self, VALUE program) {
+  return SIZET2NUM(nk_program_size(program_get(program)));
 }
 
 // ----------------------------------------------------------------------------
@@ -544,20 +764,12 @@ static VALUE c_internal_program_new(VALUE self, VALUE enc, VALUE desc, VALUE pro
   nk_match_limits_t limits;
   nk_match_options_t options;
   ink_program_desc_t d = program_desc_get(desc, keep, &limits, &options);
-  ink_program_t* prog = NULL;
+  nk_program_t* prog = NULL;
   nk_error_t err = ink_program_new(encoding, &d, &prog);
   RB_GC_GUARD(keep);
   naraku_c_check_error(err);
   data->prog = prog;
   return Qnil;
-}
-
-static VALUE c_internal_program_num_captures(VALUE self, VALUE program) {
-  return SIZET2NUM(ink_program_num_captures(program_get(program)));
-}
-
-static VALUE c_internal_program_linear_time(VALUE self, VALUE program) {
-  return NK_RBOOL(ink_program_linear_time(program_get(program)));
 }
 
 static VALUE c_internal_program_match_limits(VALUE self, VALUE program) {
@@ -577,7 +789,7 @@ static VALUE c_internal_program_has_dfa(VALUE self, VALUE program) {
 }
 
 static VALUE c_internal_program_t(VALUE self, VALUE program) {
-  const ink_program_t* prog = program_get(program);
+  const nk_program_t* prog = program_get(program);
   VALUE repeats = rb_ary_new_capa((long)prog->num_repeats);
   for (size_t i = 0; i < prog->num_repeats; i++) {
     const ink_repeat_t* repeat = &prog->repeats[i];
@@ -639,56 +851,63 @@ static VALUE c_internal_nfa_op_name(VALUE self, VALUE op) {
 // The matching states
 // ----------------------------------------------------------------------------
 
-static VALUE c_internal_matching_state_new(VALUE self) {
+static VALUE c_matching_state_new(VALUE self) {
   matching_state_data_t* data;
   VALUE obj = TypedData_Make_Struct(c_cMatchingState, matching_state_data_t, &matching_state_type, data);
   data->clock = Qnil;
   data->interrupt_check = Qnil;
   data->raised = Qnil;
-  naraku_c_check_error(ink_matching_state_new(&data->state));
+  naraku_c_check_error(nk_matching_state_new(&data->state));
   return obj;
 }
 
-static VALUE c_internal_matching_state_set_match_limits(VALUE self, VALUE state, VALUE limits) {
+static VALUE c_matching_state_free(VALUE self, VALUE state) {
+  matching_state_data_t* data = (matching_state_data_t*)rb_check_typeddata(state, &matching_state_type);
+  nk_matching_state_free(data->state);
+  data->state = NULL;
+  return Qnil;
+}
+
+static VALUE c_matching_state_set_match_limits(VALUE self, VALUE state, VALUE limits) {
   matching_state_data_t* data = matching_state_get(state);
   if (NIL_P(limits)) {
-    ink_matching_state_set_match_limits(data->state, NULL);
+    nk_matching_state_set_match_limits(data->state, NULL);
     return Qnil;
   }
   data->limits = naraku_c_match_limits_get(limits);
-  ink_matching_state_set_match_limits(data->state, &data->limits);
+  nk_matching_state_set_match_limits(data->state, &data->limits);
   return Qnil;
 }
 
-static VALUE c_internal_matching_state_set_match_options(VALUE self, VALUE state, VALUE options) {
+static VALUE c_matching_state_set_match_options(VALUE self, VALUE state, VALUE options) {
   matching_state_data_t* data = matching_state_get(state);
   if (NIL_P(options)) {
-    ink_matching_state_set_match_options(data->state, NULL);
+    nk_matching_state_set_match_options(data->state, NULL);
     return Qnil;
   }
   data->options = naraku_c_match_options_get(options);
-  ink_matching_state_set_match_options(data->state, &data->options);
+  nk_matching_state_set_match_options(data->state, &data->options);
   return Qnil;
 }
 
-static VALUE c_internal_matching_state_set_clock(VALUE self, VALUE state, VALUE clock) {
+static VALUE c_matching_state_set_clock(VALUE self, VALUE state, VALUE clock) {
   matching_state_data_t* data = matching_state_get(state);
   RB_OBJ_WRITE(state, &data->clock, clock);
   if (NIL_P(clock)) {
-    ink_matching_state_set_clock(data->state, NULL, NULL);
+    nk_matching_state_set_clock(data->state, NULL, NULL);
   } else {
-    ink_matching_state_set_clock(data->state, clock_of_state, data);
+    nk_matching_state_set_clock(data->state, clock_of_state, data);
   }
   return Qnil;
 }
 
-static VALUE c_internal_matching_state_set_interrupt_check(VALUE self, VALUE state, VALUE check) {
+static VALUE c_matching_state_set_interrupt_check(VALUE self, VALUE state, VALUE check) {
   matching_state_data_t* data = matching_state_get(state);
   RB_OBJ_WRITE(state, &data->interrupt_check, check);
   if (NIL_P(check)) {
-    ink_matching_state_set_interrupt_check(data->state, NULL, NULL);
+    nk_matching_state_set_interrupt_check(data->state, NULL, NULL);
   } else {
-    ink_matching_state_set_interrupt_check(data->state, interrupt_check_of_state, data);
+    nk_matching_state_set_interrupt_check(data->state, interrupt_check_of_state, data);
   }
   return Qnil;
 }
@@ -729,17 +948,6 @@ static VALUE c_internal_matching_state_engines_used(VALUE self, VALUE state) {
 // The matchings
 // ----------------------------------------------------------------------------
 
-typedef nk_error_t (*matching_fn)(
-  const ink_program_t*,
-  ink_matching_state_t*,
-  const uint8_t*,
-  size_t,
-  size_t,
-  size_t,
-  ink_match_t*,
-  bool*
-);
-
 // A value of the match that no matching writes.
 #define NOT_WRITTEN (SIZE_MAX - 1)
 
@@ -747,53 +955,129 @@ static VALUE written_value(size_t value) {
   return value == NOT_WRITTEN ? Qnil : SIZET2NUM(value);
 }
 
-static VALUE run_matching(matching_fn fn, VALUE program, VALUE state, VALUE str, VALUE pos, VALUE begin_of_matching) {
-  const ink_program_t* prog = program_get(program);
-  matching_state_data_t* data = matching_state_get(state);
-  StringValue(str);
-  size_t p = naraku_c_position(str, pos);
-  size_t b = NUM2SIZET(begin_of_matching);
-  size_t n = 2 * (ink_program_num_captures(prog) + 1);
-  VALUE buf_v;
-  size_t* captures = ALLOCV_N(size_t, buf_v, n);
-  for (size_t i = 0; i < n; i++) {
+typedef struct {
+  const nk_program_t* prog;
+  matching_state_data_t* data;
+  const uint8_t* str;
+  size_t len;
+  size_t n;
+  nk_match_t match;
+  bool matched;
+} matching_t;
+
+static void matching_begin(matching_t* m, VALUE program, VALUE state, VALUE str) {
+  m->prog = program_get(program);
+  m->data = matching_state_get(state);
+  m->str = NARAKU_BYTES_PTR(str);
+  m->len = NARAKU_BYTES_LEN(str);
+  m->n = 2 * (nk_program_num_captures(m->prog) + 1);
+  size_t* captures = ALLOC_N(size_t, m->n);
+  for (size_t i = 0; i < m->n; i++) {
     captures[i] = NOT_WRITTEN;
   }
-  ink_match_t match = {.captures = captures, .tried_at = NOT_WRITTEN};
-  bool matched = false;
-  data->raised = Qnil;
-  nk_error_t err = fn(prog, data->state, NARAKU_BYTES_PTR(str), NARAKU_BYTES_LEN(str), p, b, &match, &matched);
-  RB_GC_GUARD(str);
-  VALUE values = rb_ary_new_capa((long)n);
-  for (size_t i = 0; i < n; i++) {
-    rb_ary_push(values, written_value(captures[i]));
+  m->match = (nk_match_t){.captures = captures, .tried_at = NOT_WRITTEN};
+  m->matched = false;
+  m->data->raised = Qnil;
+}
+
+static VALUE matching_end(matching_t* m, nk_error_t err) {
+  VALUE values = rb_ary_new_capa((long)m->n);
+  for (size_t i = 0; i < m->n; i++) {
+    rb_ary_push(values, written_value(m->match.captures[i]));
   }
-  ALLOCV_END(buf_v);
-  VALUE raised = data->raised;
+  xfree(m->match.captures);
+  VALUE raised = m->data->raised;
   if (!NIL_P(raised)) {
-    data->raised = Qnil;
+    m->data->raised = Qnil;
     rb_exc_raise(raised);
   }
   naraku_c_check_error(err);
   VALUE h = rb_hash_new();
   SET(h, "captures", values);
-  SET(h, "tried_at", written_value(match.tried_at));
-  RB_GC_GUARD(program);
-  RB_GC_GUARD(state);
-  return rb_ary_new_from_args(2, h, NK_RBOOL(matched));
+  SET(h, "tried_at", written_value(m->match.tried_at));
+  return rb_ary_new_from_args(2, h, NK_RBOOL(m->matched));
 }
 
-static VALUE c_internal_search(VALUE self, VALUE prog, VALUE state, VALUE str, VALUE start, VALUE begin_of_matching) {
-  return run_matching(ink_search, prog, state, str, start, begin_of_matching);
+static VALUE c_search(VALUE self, VALUE program, VALUE state, VALUE str, VALUE start) {
+  StringValue(str);
+  size_t pos = naraku_c_position(str, start);
+  matching_t m;
+  matching_begin(&m, program, state, str);
+  nk_error_t err = nk_search(m.prog, m.data->state, m.str, m.len, pos, &m.match, &m.matched);
+  RB_GC_GUARD(program);
+  RB_GC_GUARD(state);
+  RB_GC_GUARD(str);
+  return matching_end(&m, err);
+}
+
+// Reads `match`, a Hash of the fields of an `nk_match_t` with `n` values of the
+// groups, into `captures`, and returns its `tried_at`.
+static size_t match_get(VALUE match, size_t n, size_t* captures) {
+  VALUE hash = naraku_c_struct(match, 2);
+  VALUE values = NARAKU_C_FIELD(hash, "captures");
+  Check_Type(values, T_ARRAY);
+  if ((size_t)RARRAY_LEN(values) != n) {
+    rb_raise(rb_eArgError, "not the captures of the program");
+  }
+  for (size_t i = 0; i < n; i++) {
+    captures[i] = NUM2SIZET(RARRAY_AREF(values, (long)i));
+  }
+  return NUM2SIZET(NARAKU_C_FIELD(hash, "tried_at"));
+}
+
+// `previous` is a Hash of the fields of an `nk_match_t`.
+static VALUE c_search_next(VALUE self, VALUE program, VALUE state, VALUE str, VALUE previous) {
+  StringValue(str);
+  size_t n = 2 * (nk_program_num_captures(program_get(program)) + 1);
+  VALUE buf_v;
+  size_t* captures = ALLOCV_N(size_t, buf_v, n);
+  nk_match_t prev = {.captures = captures, .tried_at = match_get(previous, n, captures)};
+  matching_t m;
+  matching_begin(&m, program, state, str);
+  nk_error_t err = nk_search_next(m.prog, m.data->state, m.str, m.len, &prev, &m.match, &m.matched);
+  ALLOCV_END(buf_v);
+  RB_GC_GUARD(program);
+  RB_GC_GUARD(state);
+  RB_GC_GUARD(str);
+  return matching_end(&m, err);
+}
+
+static VALUE c_search_backward(VALUE self, VALUE program, VALUE state, VALUE str, VALUE start) {
+  StringValue(str);
+  size_t pos = NUM2SIZET(start);
+  matching_t m;
+  matching_begin(&m, program, state, str);
+  nk_error_t err = nk_search_backward(m.prog, m.data->state, m.str, m.len, pos, &m.match, &m.matched);
+  RB_GC_GUARD(program);
+  RB_GC_GUARD(state);
+  RB_GC_GUARD(str);
+  return matching_end(&m, err);
+}
+
+static VALUE c_match_at(VALUE self, VALUE program, VALUE state, VALUE str, VALUE pos) {
+  StringValue(str);
+  size_t at = naraku_c_position(str, pos);
+  matching_t m;
+  matching_begin(&m, program, state, str);
+  nk_error_t err = nk_match_at(m.prog, m.data->state, m.str, m.len, at, &m.match, &m.matched);
+  RB_GC_GUARD(program);
+  RB_GC_GUARD(state);
+  RB_GC_GUARD(str);
+  return matching_end(&m, err);
 }
 
 static VALUE
-c_internal_search_again(VALUE self, VALUE prog, VALUE state, VALUE str, VALUE start, VALUE begin_of_matching) {
-  return run_matching(ink_search_again, prog, state, str, start, begin_of_matching);
-}
-
-static VALUE c_internal_match_at(VALUE self, VALUE prog, VALUE state, VALUE str, VALUE pos, VALUE begin_of_matching) {
-  return run_matching(ink_match_at, prog, state, str, pos, begin_of_matching);
+c_internal_search_again(VALUE self, VALUE program, VALUE state, VALUE str, VALUE start, VALUE begin_of_matching) {
+  StringValue(str);
+  size_t pos = naraku_c_position(str, start);
+  size_t begin = NUM2SIZET(begin_of_matching);
+  matching_t m;
+  matching_begin(&m, program, state, str);
+  nk_error_t err = ink_search_again(m.prog, m.data->state, m.str, m.len, pos, begin, &m.match, &m.matched);
+  RB_GC_GUARD(program);
+  RB_GC_GUARD(state);
+  RB_GC_GUARD(str);
+  return matching_end(&m, err);
 }
 
 // ============================================================================
@@ -806,18 +1090,46 @@ static VALUE c_internal_match_at(VALUE self, VALUE prog, VALUE state, VALUE str,
 
 void Init_naraku_engine(void) {
   VALUE mNaraku = rb_define_module("Naraku");
+  VALUE mC = rb_define_module_under(mNaraku, "C");
   /* :nodoc: */
   VALUE mInternal = rb_define_module_under(mNaraku, "Internal");
 
-  VALUE cProgram = rb_define_class_under(mInternal, "Program", rb_cObject);
-  rb_define_alloc_func(cProgram, program_alloc);
+  c_cPattern = rb_define_class_under(mC, "Pattern", rb_cObject);
+  rb_undef_alloc_func(c_cPattern);
 
-  c_cMatchingState = rb_define_class_under(mInternal, "MatchingState", rb_cObject);
+  c_cProgram = rb_define_class_under(mC, "Program", rb_cObject);
+  rb_define_alloc_func(c_cProgram, program_alloc);
+
+  c_cMatchingState = rb_define_class_under(mC, "MatchingState", rb_cObject);
   rb_undef_alloc_func(c_cMatchingState);
 
+  rb_define_module_function(mC, "pattern_new", c_pattern_new, 5);
+  rb_define_module_function(mC, "pattern_free", c_pattern_free, 1);
+  rb_define_module_function(mC, "pattern_warnings", c_pattern_warnings, 1);
+  rb_define_module_function(mC, "pattern_execution_settings", c_pattern_execution_settings, 1);
+  rb_define_module_function(mC, "pattern_encoding", c_pattern_encoding, 1);
+  rb_define_module_function(mC, "pattern_fixed_encoding", c_pattern_fixed_encoding, 1);
+  rb_define_module_function(mC, "pattern_matching_encoding", c_pattern_matching_encoding, 3);
+  rb_define_module_function(mC, "pattern_group_names", c_pattern_group_names, 1);
+  rb_define_module_function(mC, "pattern_group_number", c_pattern_group_number, 3);
+  rb_define_module_function(mC, "program_new", c_program_new, 3);
+  rb_define_module_function(mC, "program_free", c_program_free, 1);
+  rb_define_module_function(mC, "program_num_captures", c_program_num_captures, 1);
+  rb_define_module_function(mC, "program_linear_time", c_program_linear_time, 1);
+  rb_define_module_function(mC, "program_size", c_program_size, 1);
+  rb_define_module_function(mC, "matching_state_new", c_matching_state_new, 0);
+  rb_define_module_function(mC, "matching_state_free", c_matching_state_free, 1);
+  rb_define_module_function(mC, "matching_state_set_match_limits", c_matching_state_set_match_limits, 2);
+  rb_define_module_function(mC, "matching_state_set_match_options", c_matching_state_set_match_options, 2);
+  rb_define_module_function(mC, "matching_state_set_clock", c_matching_state_set_clock, 2);
+  rb_define_module_function(mC, "matching_state_set_interrupt_check", c_matching_state_set_interrupt_check, 2);
+  rb_define_module_function(mC, "search", c_search, 4);
+  rb_define_module_function(mC, "search_next", c_search_next, 4);
+  rb_define_module_function(mC, "search_backward", c_search_backward, 4);
+  rb_define_module_function(mC, "match_at", c_match_at, 4);
+  rb_define_const(mC, "UNSET", SIZET2NUM(NK_UNSET));
+
   rb_define_module_function(mInternal, "program_new", c_internal_program_new, 3);
-  rb_define_module_function(mInternal, "program_num_captures", c_internal_program_num_captures, 1);
-  rb_define_module_function(mInternal, "program_linear_time", c_internal_program_linear_time, 1);
   rb_define_module_function(mInternal, "program_match_limits", c_internal_program_match_limits, 1);
   rb_define_module_function(mInternal, "program_match_options", c_internal_program_match_options, 1);
   rb_define_module_function(mInternal, "program_has_nfa", c_internal_program_has_nfa, 1);
@@ -829,36 +1141,13 @@ void Init_naraku_engine(void) {
   rb_define_module_function(mInternal, "insn_units", c_internal_insn_units, 1);
   rb_define_module_function(mInternal, "insn_operand_kind", c_internal_insn_operand_kind, 2);
   rb_define_module_function(mInternal, "nfa_op_name", c_internal_nfa_op_name, 1);
-  rb_define_module_function(mInternal, "matching_state_new", c_internal_matching_state_new, 0);
-  rb_define_module_function(
-    mInternal,
-    "matching_state_set_match_limits",
-    c_internal_matching_state_set_match_limits,
-    2
-  );
-  rb_define_module_function(
-    mInternal,
-    "matching_state_set_match_options",
-    c_internal_matching_state_set_match_options,
-    2
-  );
-  rb_define_module_function(mInternal, "matching_state_set_clock", c_internal_matching_state_set_clock, 2);
-  rb_define_module_function(
-    mInternal,
-    "matching_state_set_interrupt_check",
-    c_internal_matching_state_set_interrupt_check,
-    2
-  );
   rb_define_module_function(mInternal, "matching_state_set_memo_mode", c_internal_matching_state_set_memo_mode, 2);
   rb_define_module_function(mInternal, "matching_state_memo_visits", c_internal_matching_state_memo_visits, 1);
   rb_define_module_function(mInternal, "matching_state_absence_reads", c_internal_matching_state_absence_reads, 1);
   rb_define_module_function(mInternal, "matching_state_set_engine", c_internal_matching_state_set_engine, 2);
   rb_define_module_function(mInternal, "matching_state_engines_used", c_internal_matching_state_engines_used, 1);
-  rb_define_module_function(mInternal, "search", c_internal_search, 5);
   rb_define_module_function(mInternal, "search_again", c_internal_search_again, 5);
-  rb_define_module_function(mInternal, "match_at", c_internal_match_at, 5);
 
-  rb_define_const(mInternal, "UNSET", SIZET2NUM(INK_UNSET));
   DEFINE_CONSTANT(INK_NFA_CODE);
   DEFINE_CONSTANT(INK_NFA_SET);
   DEFINE_CONSTANT(INK_NFA_SPLIT);

@@ -208,7 +208,7 @@ static void test_stack_of_nesting(const void* arg) {
 typedef struct {
   nk_parser_t parser;
   nk_node_t* root;
-  ink_program_t* prog;
+  nk_program_t* prog;
   nk_error_t err;
 } deep_nesting_t;
 
@@ -272,10 +272,10 @@ static void test_compile_deep_nesting_on_a_small_stack(const void* arg) {
     CHECK(run_on_stack(compile_deep_nesting, &deep, (size_t)128 << 10), "compile") &&
     CHECK_EQ(deep.err, NK_SUCCESS, "the compiling")
   ) {
-    CHECK_EQ(ink_program_num_captures(deep.prog), DEPTH, "the groups");
+    CHECK_EQ(nk_program_num_captures(deep.prog), DEPTH, "the groups");
   }
   if (deep.prog != NULL) {
-    ink_program_free(deep.prog);
+    nk_program_free(deep.prog);
   }
   nk_parser_free(&deep.parser);
   free(pattern);

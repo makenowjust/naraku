@@ -661,8 +661,33 @@ static VALUE c_encoding_grapheme_prev_boundary(VALUE self, VALUE enc, VALUE m, V
 
 #define DEFINE_CONSTANT(name) rb_define_const(mC, &(#name)[sizeof("NK_") - 1], INT2FIX(name))
 
+#define MAX_ENCODINGS 128
+
+// The constants of `Naraku::C::Encoding`, which keep their objects.
+static struct {
+  const nk_encoding_t* enc;
+  VALUE obj;
+} defined_encodings[MAX_ENCODINGS];
+static size_t num_defined_encodings;
+
 static void define_encoding(const char* const_name, const nk_encoding_t* enc) {
-  rb_define_const(c_cEncoding, const_name, TypedData_Wrap_Struct(c_cEncoding, &encoding_type, (void*)enc));
+  if (num_defined_encodings == MAX_ENCODINGS) {
+    rb_raise(rb_eRuntimeError, "too many encodings");
+  }
+  VALUE obj = TypedData_Wrap_Struct(c_cEncoding, &encoding_type, (void*)enc);
+  rb_define_const(c_cEncoding, const_name, obj);
+  defined_encodings[num_defined_encodings].enc = enc;
+  defined_encodings[num_defined_encodings].obj = obj;
+  num_defined_encodings++;
+}
+
+VALUE naraku_encoding_value(const nk_encoding_t* enc) {
+  for (size_t i = 0; i < num_defined_encodings; i++) {
+    if (defined_encodings[i].enc == enc) {
+      return defined_encodings[i].obj;
+    }
+  }
+  rb_raise(rb_eArgError, "an encoding without its constant");
 }
 
 void Init_naraku_encoding(void) {

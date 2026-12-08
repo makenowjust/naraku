@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
+require 'objspace'
 
 class CTest < Minitest::Test
   C = Naraku::C
@@ -737,6 +738,131 @@ class CTest < Minitest::Test
     end
     GC.start
     assert_equal [C::NODE_TYPE_CONCAT], nodes.map { C.node_t(it)[:type] }.uniq
+  end
+
+  # ---- The engine
+
+  PATTERN_OPTIONS = {
+    parser_options: OPTIONS,
+    match_limits: {
+      max_match_stack_size: C::DEFAULT_MAX_MATCH_STACK_SIZE, max_memo_table_size: C::DEFAULT_MAX_MEMO_TABLE_SIZE,
+      max_dfa_cache_size: C::DEFAULT_MAX_DFA_CACHE_SIZE, match_timeout_ns: C::DEFAULT_MATCH_TIMEOUT_NS
+    }.freeze,
+    match_options: { memo_table: C::DEFAULT_MEMO_TABLE_STRATEGY }.freeze,
+    no_backtrack: false,
+    must_be_memoizable: false,
+    fixed_encoding: false,
+    no_encoding: false,
+  }.freeze
+
+  NO_ERROR = { error: C::SUCCESS, offset: 0, length: 0 }.freeze
+
+  def new_pattern(source, cache, enc = UTF_8, program = nil, **options)
+    error, pattern = C.pattern_new(source, enc, PATTERN_OPTIONS.merge(options), cache, program)
+    assert_equal NO_ERROR, error
+    pattern
+  end
+
+  def new_program(source, cache, **)
+    error, program = C.program_new(new_pattern(source, cache, **), UTF_8, cache)
+    assert_equal NO_ERROR, error
+    program
+  end
+
+  def test_pattern
+    error, pattern = C.pattern_new('(*timeout=2)(a)\q', UTF_8, PATTERN_OPTIONS, C.encoding_cache_new, nil)
+    assert_equal NO_ERROR, error
+    assert_instance_of C::Pattern, pattern
+    assert_equal [{ warning: C::WARN_UNKNOWN_ESCAPE, offset: 15, length: 2 }], C.pattern_warnings(pattern)
+    settings = C.pattern_execution_settings(pattern)
+    assert_equal C::EXECUTION_SETTING_MATCH_TIMEOUT_NS, settings[:written]
+    assert_equal 2_000_000_000, settings[:match_limits][:match_timeout_ns]
+    cache = C.encoding_cache_new
+    [UTF_8, SHIFT_JIS].each do |encoding|
+      error, program = C.program_new(pattern, encoding, cache)
+      assert_equal NO_ERROR, error
+      assert_instance_of C::Program, program
+      assert_equal 1, C.program_num_captures(program)
+      assert_operator C.program_size(program), :>, 0
+      assert_operator ObjectSpace.memsize_of(program), :>=, C.program_size(program)
+      assert_nil C.program_free(program)
+      assert_raises(ArgumentError) { C.program_num_captures(program) }
+    end
+    assert_nil C.pattern_free(pattern)
+    assert_raises(ArgumentError) { C.program_new(pattern, UTF_8, cache) }
+  end
+
+  def test_pattern_errors
+    cache = C.encoding_cache_new
+    assert_equal [{ error: C::ERR_UNMATCHED_CLOSE_PARENTHESIS, offset: 2, length: 1 }, nil],
+                 C.pattern_new('ab)', UTF_8, PATTERN_OPTIONS, cache, nil)
+    pattern = new_pattern('(a*)\1', cache, must_be_memoizable: true)
+    assert_equal [{ error: C::ERR_NOT_MEMOIZABLE, offset: 0, length: 6 }, nil], C.program_new(pattern, UTF_8, cache)
+    assert_equal [{ error: C::ERR_NOT_MEMOIZABLE, offset: 0, length: 6 }, nil],
+                 C.pattern_new('(a*)\1', UTF_8, PATTERN_OPTIONS.merge(must_be_memoizable: true), cache, C::Program.allocate)
+    options = PATTERN_OPTIONS.merge(parser_options: OPTIONS.merge(case_fold: { kind: -1, locale: 0 }))
+    assert_c_error(C::ERR_INVALID_CASE_FOLD) { C.pattern_new('a', UTF_8, options, cache, nil) }
+  end
+
+  def test_pattern_encoding
+    cache = C.encoding_cache_new
+    program = C::Program.allocate
+    pattern = new_pattern('a', cache, UTF_8, program)
+    assert_same C::Encoding::US_ASCII, C.pattern_encoding(pattern)
+    refute C.pattern_fixed_encoding(pattern)
+    assert_equal 0, C.program_num_captures(program)
+    assert_same C::Encoding::EUC_JP, C.pattern_matching_encoding(pattern, C::Encoding::EUC_JP, false)
+    assert_c_error(C::ERR_INCOMPATIBLE_ENCODING) { C.pattern_matching_encoding(pattern, C::Encoding::UTF_16LE, true) }
+    pattern = new_pattern('\u3042', cache, C::Encoding::EUC_JP)
+    assert_same UTF_8, C.pattern_encoding(pattern)
+    assert C.pattern_fixed_encoding(pattern)
+    assert_same UTF_8, C.pattern_matching_encoding(pattern, C::Encoding::EUC_JP, true)
+    assert_c_error(C::ERR_INCOMPATIBLE_ENCODING) { C.pattern_matching_encoding(pattern, C::Encoding::EUC_JP, false) }
+    assert_raises(ArgumentError) { C.pattern_new('a', UTF_8, PATTERN_OPTIONS, cache, program) }
+  end
+
+  def test_pattern_group_names
+    cache = C.encoding_cache_new
+    pattern = new_pattern('(?<b>x)?(?<a>.)(?<b>y)?', cache)
+    assert_equal [['b', [1, 3]], ['a', [2]]], C.pattern_group_names(pattern)
+    assert_equal 3, C.pattern_group_number(pattern, 'b', nil)
+    assert_equal 0, C.pattern_group_number(pattern, 'c', nil)
+    unset = [C::UNSET, C::UNSET]
+    assert_equal 1, C.pattern_group_number(pattern, 'b', { captures: [0, 2, 0, 1, 1, 2, *unset], tried_at: 0 })
+    assert_raises(ArgumentError) { C.pattern_group_number(pattern, 'b', { captures: [0, 2], tried_at: 0 }) }
+    assert_equal [], C.pattern_group_names(new_pattern('(a)', cache))
+  end
+
+  def test_program_linear_time
+    cache = C.encoding_cache_new
+    assert C.program_linear_time(new_program('(a|ab)*c', cache))
+    refute C.program_linear_time(new_program('(a*)\1', cache))
+    assert C.program_linear_time(new_program('a*b', cache, no_backtrack: true))
+  end
+
+  def test_search
+    cache = C.encoding_cache_new
+    program = new_program('\G(a)|x*', cache)
+    state = C.matching_state_new
+    assert_instance_of C::MatchingState, state
+    match, matched = C.search(program, state, 'aab', 0)
+    assert matched
+    assert_equal({ captures: [0, 1, 0, 1], tried_at: 0 }, match)
+    matches = [match]
+    loop do
+      match, matched = C.search_next(program, state, 'aab', match)
+      break unless matched
+
+      matches << match
+    end
+    assert_equal([[0, 1, 0, 1], [1, 2, 1, 2], [2, 2, C::UNSET, C::UNSET], [3, 3, C::UNSET, C::UNSET]], matches.map { it[:captures] })
+    assert_equal [{ captures: [1, 2, 1, 2], tried_at: 1 }, true], C.match_at(program, state, 'aab', 1)
+    assert_equal [1, 2], C.search(program, state, 'aab', 1).first[:captures].first(2), '\G at the start'
+    assert_raises(ArgumentError) { C.search_next(program, state, 'aab', { captures: [0, 1], tried_at: 0 }) }
+    assert_equal [{ captures: [1, 2, 1, 2], tried_at: 1 }, true], C.search_backward(program, state, 'aab', 1)
+    assert_equal [{ captures: [2, 2, C::UNSET, C::UNSET], tried_at: 2 }, true], C.search_backward(program, state, 'aab', 2)
+    assert_nil C.matching_state_free(state)
+    assert_raises(ArgumentError) { C.search(program, state, 'aab', 0) }
   end
 
   # ---- The light parser

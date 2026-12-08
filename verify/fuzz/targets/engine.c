@@ -119,14 +119,14 @@ static bool prefilter_allows(
   return false;
 }
 
-static void check_match(const ink_match_t* match, size_t num_captures, size_t len, size_t start) {
+static void check_match(const nk_match_t* match, size_t num_captures, size_t len, size_t start) {
   size_t* caps = match->captures;
   CHECK(match->tried_at >= start && match->tried_at <= len, "tried at %zu (from %zu)", match->tried_at, start);
   CHECK(caps[0] <= len && caps[1] <= len, "the match: %zu, %zu", caps[0], caps[1]);
   for (size_t i = 1; i <= num_captures; i++) {
     size_t b = caps[2 * i];
     size_t e = caps[2 * i + 1];
-    if (b == INK_UNSET || e == INK_UNSET) {
+    if (b == NK_UNSET || e == NK_UNSET) {
       CHECK(b == e, "the group %zu is half set: %zu, %zu", i, b, e);
       continue;
     }
@@ -321,7 +321,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   };
 
   fuzz_begin();
-  ink_program_t* prog;
+  nk_program_t* prog;
   nk_error_t err = ink_program_new(te->encoding, &desc, &prog);
   CHECK(err == NK_SUCCESS || err == NK_ERR_INVALID_PROGRAM, "ink_program_new: %d", (int)err);
   if (err != NK_SUCCESS) {
@@ -330,28 +330,28 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     return 0;
   }
 
-  ink_matching_state_t* state;
-  if (ink_matching_state_new(&state) != NK_SUCCESS) {
+  nk_matching_state_t* state;
+  if (nk_matching_state_new(&state) != NK_SUCCESS) {
     abort();
   }
   nk_match_limits_t limits = nk_match_limits_default();
   limits.match_timeout_ns = TIMEOUT;
   limits.max_match_stack_size = STACK_LIMIT;
   limits.max_memo_table_size = memo_limits[(memo_byte >> 5) & 3];
-  ink_matching_state_set_match_limits(state, &limits);
-  ink_matching_state_set_clock(state, fuzz_clock, NULL);
+  nk_matching_state_set_match_limits(state, &limits);
+  nk_matching_state_set_clock(state, fuzz_clock, NULL);
   ink_matching_state_set_memo_mode(state, memo_mode > INK_MEMO_NEVER ? INK_MEMO_NEVER : (ink_memo_mode_t)memo_mode);
   bool memo_used = memo_mode == INK_MEMO_AUTO || memo_mode == INK_MEMO_ALWAYS;
   size_t captures[2 * 8];
   size_t at_captures[2 * 8];
-  ink_match_t match = {.captures = captures, .tried_at = 0};
-  ink_match_t at_match = {.captures = at_captures, .tried_at = 0};
+  nk_match_t match = {.captures = captures, .tried_at = 0};
+  nk_match_t at_match = {.captures = at_captures, .tried_at = 0};
   bool matched;
-  err = ink_search(prog, state, str, len, start, start, &match, &matched);
+  err = nk_search(prog, state, str, len, start, &match, &matched);
   CHECK(
     err == NK_SUCCESS || err == NK_ERR_MATCH_TIMEOUT || err == NK_ERR_MATCH_STACK_LIMIT_EXCEEDED ||
       err == NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED || err == NK_ERR_MEMORY_ALLOCATION_FAILED,
-    "ink_search: %d",
+    "nk_search: %d",
     (int)err
   );
   if (err == NK_SUCCESS && matched) {
@@ -455,8 +455,8 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     }
   }
 
-  ink_matching_state_free(state);
-  ink_program_free(prog);
+  nk_matching_state_free(state);
+  nk_program_free(prog);
   fuzz_free_copy(str, 0);
   fuzz_end(te->name);
   return 0;

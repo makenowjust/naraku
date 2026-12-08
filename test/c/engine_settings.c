@@ -25,7 +25,7 @@ static const uint32_t ALL_CODES[] = {0, UINT32_MAX};
 static const ink_code_set_t ALL_SETS[] = {{.num_ranges = 1, .ranges = ALL_CODES}};
 
 static nk_error_t
-new_program(bool nfa, bool memo_linear, bool no_backtrack, const nk_match_options_t* options, ink_program_t** out) {
+new_program(bool nfa, bool memo_linear, bool no_backtrack, const nk_match_options_t* options, nk_program_t** out) {
   ink_insn_t insns[1];
   memset(insns, 0, sizeof(insns));
   insns[0].words[0] = opcode("match");
@@ -46,20 +46,20 @@ new_program(bool nfa, bool memo_linear, bool no_backtrack, const nk_match_option
   return ink_program_new(&nk_encoding_utf_8, &desc, out);
 }
 
-static ink_matching_state_t* new_state(void) {
-  ink_matching_state_t* state = NULL;
-  CHECK_EQ(ink_matching_state_new(&state), NK_SUCCESS, "ink_matching_state_new");
+static nk_matching_state_t* new_state(void) {
+  nk_matching_state_t* state = NULL;
+  CHECK_EQ(nk_matching_state_new(&state), NK_SUCCESS, "nk_matching_state_new");
   return state;
 }
 
 static const uint8_t STRING[] = "abc";
 
-static uint32_t engines_of(const ink_program_t* prog, ink_matching_state_t* state, bool match_at) {
+static uint32_t engines_of(const nk_program_t* prog, nk_matching_state_t* state, bool match_at) {
   size_t captures[2];
-  ink_match_t match = {.captures = captures, .tried_at = 0};
+  nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = false;
-  nk_error_t err = match_at ? ink_match_at(prog, state, STRING, 3, 1, 1, &match, &matched)
-                            : ink_search(prog, state, STRING, 3, 1, 1, &match, &matched);
+  nk_error_t err = match_at ? nk_match_at(prog, state, STRING, 3, 1, &match, &matched)
+                            : nk_search(prog, state, STRING, 3, 1, &match, &matched);
   CHECK_EQ(err, NK_SUCCESS, "the matching (match_at %d)", (int)match_at);
   CHECK(matched, "a match (match_at %d)", (int)match_at);
   CHECK_EQ(captures[0], 1u, "the beginning of the match (match_at %d)", (int)match_at);
@@ -70,25 +70,25 @@ static uint32_t engines_of(const ink_program_t* prog, ink_matching_state_t* stat
 
 static void test_match_options_of_the_program(const void* arg) {
   (void)arg;
-  ink_program_t* prog;
+  nk_program_t* prog;
   CHECK_EQ(new_program(false, false, false, NULL, &prog), NK_SUCCESS, "without options");
   CHECK_EQ(
     ink_program_match_options(prog)->memo_table,
     NK_DEFAULT_MEMO_TABLE_STRATEGY,
     "the default strategy of the memo table"
   );
-  ink_program_free(prog);
+  nk_program_free(prog);
 
   nk_match_options_t options = {.memo_table = NK_MEMO_TABLE_STRATEGY_EVICT};
   CHECK_EQ(new_program(false, false, false, &options, &prog), NK_SUCCESS, "with options");
   options.memo_table = NK_MEMO_TABLE_STRATEGY_NONE;
   CHECK_EQ(ink_program_match_options(prog)->memo_table, NK_MEMO_TABLE_STRATEGY_EVICT, "the strategy given, copied");
-  ink_program_free(prog);
+  nk_program_free(prog);
 }
 
 static void test_verifier(const void* arg) {
   (void)arg;
-  ink_program_t* prog;
+  nk_program_t* prog;
   CHECK_EQ(new_program(false, false, true, NULL, &prog), NK_ERR_INVALID_PROGRAM, "no backtracking without an NFA");
   CHECK(prog == NULL, "no program");
   nk_match_options_t options = {.memo_table = (nk_memo_table_strategy_t)(NK_MEMO_TABLE_STRATEGY_NONE + 1)};
@@ -104,13 +104,13 @@ static void test_linear_time(const void* arg) {
     bool linear;
   } cases[] = {{false, false, false}, {true, false, true}, {false, true, true}, {true, true, true}};
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    ink_program_t* prog;
+    nk_program_t* prog;
     nk_error_t err = new_program(true, cases[i].memo_linear, cases[i].no_backtrack, NULL, &prog);
     if (!CHECK_EQ(err, NK_SUCCESS, "case %zu", i)) {
       continue;
     }
-    CHECK_EQ(ink_program_linear_time(prog), cases[i].linear, "case %zu", i);
-    ink_program_free(prog);
+    CHECK_EQ(nk_program_linear_time(prog), cases[i].linear, "case %zu", i);
+    nk_program_free(prog);
   }
 }
 
@@ -128,9 +128,9 @@ static void test_no_backtrack(const void* arg) {
     {false, INK_ENGINE_PIKE, BIT(INK_ENGINE_PIKE)},
     {true, INK_ENGINE_BACKTRACK, BIT(INK_ENGINE_BACKTRACK)},
   };
-  ink_matching_state_t* state = new_state();
+  nk_matching_state_t* state = new_state();
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    ink_program_t* prog;
+    nk_program_t* prog;
     if (!CHECK_EQ(new_program(true, false, cases[i].no_backtrack, NULL, &prog), NK_SUCCESS, "case %zu", i)) {
       continue;
     }
@@ -138,9 +138,9 @@ static void test_no_backtrack(const void* arg) {
     for (int match_at = 0; match_at < 2; match_at++) {
       CHECK_EQ(engines_of(prog, state, match_at != 0), cases[i].engines, "case %zu, match_at %d", i, match_at);
     }
-    ink_program_free(prog);
+    nk_program_free(prog);
   }
-  ink_matching_state_free(state);
+  nk_matching_state_free(state);
 }
 
 static void test_errors(const void* arg) {

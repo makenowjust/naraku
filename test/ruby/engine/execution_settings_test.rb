@@ -43,17 +43,17 @@ module EngineExecutionSettingsTest
     string = 'a' * 100_000
     prog = compile('(*timeout=0.000000001)\A[a-z]*\d')
     prog.engine = :backtrack
-    assert_stops(TIMEOUT) { prog.match_at(string, 0, 0) }
+    assert_stops(TIMEOUT) { prog.match_at(string, 0) }
     prog.match_limits = { match_timeout_ns: 1 << 40 }
-    assert_nil prog.match_at(string, 0, 0)
+    assert_nil prog.match_at(string, 0)
     prog.match_limits = nil
-    assert_stops(TIMEOUT) { prog.match_at(string, 0, 0) }
+    assert_stops(TIMEOUT) { prog.match_at(string, 0) }
 
     prog = compile('(**max_match_stack_size=4096)\A(a|b)*c')
     prog.engine = :backtrack
-    assert_stops(STACK_LIMIT) { prog.match_at(string, 0, 0) }
+    assert_stops(STACK_LIMIT) { prog.match_at(string, 0) }
     prog.match_limits = { max_match_stack_size: 64 << 20 }
-    assert_nil prog.match_at(string, 0, 0)
+    assert_nil prog.match_at(string, 0)
   end
 
   def test_memo_table_of_the_program
@@ -142,10 +142,10 @@ module EngineExecutionSettingsTest
       prog.engine = :backtrack
       strings.each do |string|
         prog.memo_mode = :never
-        expected = [prog.search(string, 0, 0)]
+        expected = [prog.search(string, 0)]
         %i[always auto].each do |mode|
           prog.memo_mode = mode
-          assert_equal expected, [prog.search(string, 0, 0)], "#{string} within #{limit}, #{mode}"
+          assert_equal expected, [prog.search(string, 0)], "#{string} within #{limit}, #{mode}"
           next unless mode == :always
 
           assert_equal dfa, prog.absence_reads.positive?, "#{string} within #{limit}"
@@ -201,6 +201,26 @@ module EngineExecutionSettingsTest
     refute_predicate new_regexp('(?:a{0,45}){0,45}'.b, ENC), :linear_time?
     assert_predicate new_regexp('(**no_backtrack)(?:a{0,45}){0,45}'.b, ENC), :linear_time?
     assert_predicate new_regexp('(**no_backtrack)a'.b, ENC), :linear_time?
+  end
+
+  def test_no_backtrack_of_the_host
+    NEEDS_BACKTRACKING.each do |source|
+      error = assert_raises(Naraku::ParseError, source) { new_regexp(source.b, ENC, no_backtrack: true) }
+      assert_equal Naraku::ErrorCode::BACKTRACKING_REQUIRED, error.code, source
+      assert_equal [0, source.bytesize], [error.offset, error.length], source
+    end
+    regexp = new_regexp('(?:a{0,45}){0,45}'.b, ENC, no_backtrack: true)
+    assert_predicate regexp, :linear_time?
+    assert_predicate regexp.program(ENC), :nfa?
+    assert_predicate new_regexp('(**no_backtrack)a'.b, ENC, no_backtrack: true), :linear_time?
+  end
+
+  def test_must_be_memoizable_of_the_host
+    error = assert_raises(Naraku::ParseError) { new_regexp('(a)\1'.b, ENC, must_be_memoizable: true) }
+    assert_equal Naraku::ErrorCode::NOT_MEMOIZABLE, error.code
+    assert_equal [0, 5], [error.offset, error.length]
+    assert_predicate new_regexp(EXPONENTIAL.b, ENC, must_be_memoizable: true), :linear_time?
+    assert_predicate new_regexp("(**must_be_memoizable)#{EXPONENTIAL}".b, ENC, must_be_memoizable: true), :linear_time?
   end
 
   STATE_SIZE = Naraku::Internal::NFA_STATE_SIZE
@@ -290,7 +310,7 @@ module EngineExecutionSettingsTest
   def visits_or_error(prog, string)
     prog.engine = :backtrack
     prog.memo_mode = :always
-    assert_nil prog.search(string, 0, 0)
+    assert_nil prog.search(string, 0)
     prog.memo_visits
   rescue Naraku::Error => e
     e.message

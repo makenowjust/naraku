@@ -50,7 +50,7 @@ module EngineSpecCasesTest
       assert_equal expected, match.to_a, assert.line
     end
     true
-  rescue Naraku::ParseError, Naraku::IncompatibleEncoding => e
+  rescue Naraku::Error => e
     raise unless kind == :error
 
     assert_equal expected, error_name(e), assert.line
@@ -75,12 +75,7 @@ module EngineSpecCasesTest
     regexp.search(string, enc, assert.pos)
   end
 
-  def error_name(error)
-    case error
-    when Naraku::ParseError then Inputs::ERROR_NAMES.fetch(error.code)
-    else Inputs::INCOMPATIBLE_ENCODING
-    end
-  end
+  def error_name(error) = Inputs::ERROR_NAMES.fetch(error.code)
 end
 
 NarakuImplementations.test_classes(EngineSpecCasesTest)

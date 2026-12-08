@@ -226,7 +226,7 @@ static nk_error_t build_fold_classes(void) {
   return first;
 }
 
-static nk_error_t compile_pattern(const char* source, ink_program_t** out_prog) {
+static nk_error_t compile_pattern(const char* source, nk_program_t** out_prog) {
   const uint8_t* p = (const uint8_t*)source;
   nk_parser_t parser;
   nk_error_t err = nk_parser_init(p, p + strlen(source), &nk_encoding_utf_8, nk_parser_options_default(), &parser);
@@ -263,30 +263,30 @@ static nk_error_t compile_pattern(const char* source, ink_program_t** out_prog) 
 static const char* const COMPILED = "(?i)\\A(?:(?=(a|ab))(?:a|a)|[\\p{Greek}c-f]{2,5}+|(?~xy))*?(?<!z)\\1b";
 
 static nk_error_t compile(void) {
-  ink_program_t* prog = NULL;
+  nk_program_t* prog = NULL;
   nk_error_t err = compile_pattern(COMPILED, &prog);
   if (prog != NULL) {
-    ink_program_free(prog);
+    nk_program_free(prog);
   }
   return err;
 }
 
-static ink_program_t* backtracked;
-static ink_program_t* automata;
+static nk_program_t* backtracked;
+static nk_program_t* automata;
 static uint8_t subject[300];
 
-static nk_error_t search_by(const ink_program_t* prog, ink_engine_t engine, ink_memo_mode_t memo) {
-  ink_matching_state_t* state;
-  nk_error_t err = ink_matching_state_new(&state);
+static nk_error_t search_by(const nk_program_t* prog, ink_engine_t engine, ink_memo_mode_t memo) {
+  nk_matching_state_t* state;
+  nk_error_t err = nk_matching_state_new(&state);
   if (err != NK_SUCCESS) {
     return err;
   }
   ink_matching_state_set_engine(state, engine);
   ink_matching_state_set_memo_mode(state, memo);
   size_t captures[2 * 8];
-  ink_match_t match = {.captures = captures, .tried_at = 0};
+  nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = false;
-  err = ink_search(prog, state, subject, sizeof(subject), 0, 0, &match, &matched);
+  err = nk_search(prog, state, subject, sizeof(subject), 0, &match, &matched);
   if (err == NK_SUCCESS) {
     err = ink_search_again(prog, state, subject, sizeof(subject), 1, 0, &match, &matched);
   }
@@ -294,7 +294,7 @@ static nk_error_t search_by(const ink_program_t* prog, ink_engine_t engine, ink_
     fprintf(stderr, "no match\n");
     abort();
   }
-  ink_matching_state_free(state);
+  nk_matching_state_free(state);
   return err;
 }
 
@@ -360,8 +360,8 @@ int main(void) {
   memset(subject, 'a', sizeof(subject));
   subject[sizeof(subject) - 1] = 'b';
   check_use(match, "match");
-  ink_program_free(automata);
-  ink_program_free(backtracked);
+  nk_program_free(automata);
+  nk_program_free(backtracked);
   check(size_mismatches == 0, "the sizes given to the sized functions are those of the blocks");
   check(unsized_calls == 0, "Naraku gives the sizes (no call of NARAKU_XREALLOC or NARAKU_XFREE)");
   check(unknown_pointers == 0, "Naraku frees only the blocks of the allocator");

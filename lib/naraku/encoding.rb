@@ -350,6 +350,12 @@ module Naraku
     PRISM_ENCODINGS = C::PrismEncoding.constants.to_h { [const_get(it), C::PrismEncoding.const_get(it)] }.freeze
     private_constant :PRISM_ENCODINGS
 
+    BY_C_ENCODING = C::Encoding.constants.to_h { [C::Encoding.const_get(it), const_get(it)] }.compare_by_identity.freeze
+    private_constant :BY_C_ENCODING
+
+    # The encoding of the `Naraku::C::Encoding` `c_encoding`.
+    def self.from_c(c_encoding) = BY_C_ENCODING.fetch(c_encoding)
+
     # The number of the property of characters that the name `name` of
     # `\p{...}` names (`nk_prop_lookup`). Raises `Naraku::Error` for an
     # unknown name, also for the name of a property of strings.

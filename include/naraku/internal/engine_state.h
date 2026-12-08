@@ -112,7 +112,7 @@ typedef struct {
   bool active;
   size_t countdown;
   size_t visits;
-  const ink_program_t* prog;
+  const nk_program_t* prog;
   const uint8_t* str;
   size_t len;
   size_t begin;
@@ -123,7 +123,7 @@ typedef struct {
 #define INK_ABSENCE_UNKNOWN (SIZE_MAX - 1)
 
 typedef struct {
-  /** Each a position, `INK_UNSET` for none, or `INK_ABSENCE_UNKNOWN` (also at a position in a character). */
+  /** Each a position, `NK_UNSET` for none, or `INK_ABSENCE_UNKNOWN` (also at a position in a character). */
   size_t* ends;
   size_t set_lo;
   size_t set_hi;
@@ -136,7 +136,7 @@ typedef struct {
 typedef struct {
   ink_absence_table_t* tables;
   size_t cap;
-  const ink_program_t* prog;
+  const nk_program_t* prog;
   const uint8_t* str;
   size_t len;
   size_t start;
@@ -146,7 +146,7 @@ typedef struct {
   size_t reads;
 } ink_absences_t;
 
-struct ink_matching_state {
+struct nk_matching_state {
   ink_choice_t* choices;
   size_t choices_cap;
   ink_trail_t* trail;
@@ -167,6 +167,11 @@ struct ink_matching_state {
   /** For a scheme where finding the head of a character may go back to the start. */
   uint64_t* head_bits;
   size_t head_bits_cap;
+  /** The boundaries of the characters that a backward search has read. */
+  size_t* back_marks;
+  size_t back_marks_cap;
+  uint64_t* back_bits;
+  size_t back_bits_cap;
   ink_memo_table_t memo;
   ink_absences_t absences;
   ink_engine_t engine;
@@ -176,28 +181,28 @@ struct ink_matching_state {
   uint32_t engines_used;
 };
 
-nk_error_t ink_matching_state_grow(const ink_matching_state_t* state, void** items, size_t* cap, size_t size);
+nk_error_t ink_matching_state_grow(const nk_matching_state_t* state, void** items, size_t* cap, size_t size);
 
 nk_error_t ink_vm_match_at(
-  const ink_program_t* prog,
-  ink_matching_state_t* state,
+  const nk_program_t* prog,
+  nk_matching_state_t* state,
   const uint8_t* str,
   size_t len,
   size_t pos,
   size_t begin_of_matching,
-  ink_match_t* match,
+  nk_match_t* match,
   bool* matched
 );
 
 nk_error_t ink_vm_search(
-  const ink_program_t* prog,
-  ink_matching_state_t* state,
+  const nk_program_t* prog,
+  nk_matching_state_t* state,
   const uint8_t* str,
   size_t len,
   size_t start,
   size_t begin_of_matching,
   bool again,
-  ink_match_t* match,
+  nk_match_t* match,
   bool* matched
 );
 

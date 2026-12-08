@@ -525,6 +525,7 @@ int main(int argc, char** argv) {
   limits_register(add_case);
   match_options_register(add_case);
   engine_bytes_register(add_case);
+  engine_api_register(add_case);
   engine_checks_register(add_case);
   engine_settings_register(add_case);
   engine_memo_register(add_case);

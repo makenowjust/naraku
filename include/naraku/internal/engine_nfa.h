@@ -37,7 +37,7 @@ typedef struct {
   size_t bytes;
   uint32_t stamp;
   /** `classes_fingerprint` tells `classes_prog` from another program at its address. */
-  const ink_program_t* classes_prog;
+  const nk_program_t* classes_prog;
   uint64_t classes_fingerprint;
   size_t classes_states;
   uint32_t classes_count;
@@ -50,7 +50,7 @@ typedef struct {
 void ink_pike_buffers_free(ink_pike_buffers_t* buf);
 
 /** `code` must be valid. */
-static inline uint32_t ink_class_of_code(const ink_program_t* prog, uint32_t code, size_t* range) {
+static inline uint32_t ink_class_of_code(const nk_program_t* prog, uint32_t code, size_t* range) {
   if (code < 0x80) {
     return prog->ascii_classes[code];
   }
@@ -75,7 +75,7 @@ static inline uint32_t ink_class_of_code(const ink_program_t* prog, uint32_t cod
 }
 
 nk_error_t ink_pike_search(
-  const ink_program_t* prog,
+  const nk_program_t* prog,
   ink_pike_buffers_t* buf,
   ink_check_t* check,
   size_t stack_limit,
@@ -84,7 +84,7 @@ nk_error_t ink_pike_search(
   size_t start,
   size_t begin_of_matching,
   bool anchored,
-  ink_match_t* match,
+  nk_match_t* match,
   bool* matched
 );
 
@@ -98,7 +98,7 @@ typedef struct {
 
 /** `fingerprint` tells `prog` from another program at its address. */
 typedef struct {
-  const ink_program_t* prog;
+  const nk_program_t* prog;
   uint64_t fingerprint;
   bool reverse;
   size_t limit;
@@ -148,7 +148,7 @@ typedef enum {
 
 /** `*begin` is the beginning of the first try that matched, before `\K`. */
 nk_error_t ink_dfa_search(
-  const ink_program_t* prog,
+  const nk_program_t* prog,
   ink_dfa_t* forward,
   ink_dfa_t* reverse,
   ink_check_t* check,
@@ -165,7 +165,7 @@ nk_error_t ink_dfa_search(
 
 /** Gives up in a scheme where the head of a character is not found from the bytes near it. */
 nk_error_t ink_dfa_first(
-  const ink_program_t* prog,
+  const nk_program_t* prog,
   ink_dfa_t* dfa,
   ink_check_t* check,
   size_t cache_limit,

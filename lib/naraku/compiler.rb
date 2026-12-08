@@ -24,8 +24,9 @@ module Naraku
     def self.compile(pattern, result, enc, encoding_cache, **) = new(pattern, result, enc, encoding_cache, **).compile
 
     # :nodoc:
-    def initialize(pattern, result, enc, encoding_cache, implementation: :c, optimize: true, match_limits: nil,
-                   match_options: nil, max_linear_memo_keys_per_char: Lowering::DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR)
+    def initialize(pattern, result, enc, encoding_cache, implementation: :c, optimize: true, match_limits: nil, # rubocop:disable Metrics/ParameterLists
+                   match_options: nil, no_backtrack: false, must_be_memoizable: false,
+                   max_linear_memo_keys_per_char: Lowering::DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR)
       raise ArgumentError, "unknown implementation: #{implementation.inspect}" unless IMPLEMENTATIONS.include?(implementation)
 
       @pattern = pattern
@@ -36,18 +37,21 @@ module Naraku
       @optimize = optimize
       @match_limits = match_limits || {}
       @match_options = match_options || {}
+      @no_backtrack = no_backtrack
+      @must_be_memoizable = must_be_memoizable
       @max_linear_memo_keys_per_char = max_linear_memo_keys_per_char
     end
 
     def compile # :nodoc:
-      settings = program_settings(@result.execution_settings)
       if @implementation == :c
-        options = c_options(Program.settings_of(settings))
-        return Program.new(@enc) { Internal.program_of(@result.c_root, @enc.c_encoding, @encoding_cache, options, it) }
+        options = c_options(Program.settings_of(match_limits: @match_limits, match_options: @match_options))
+        return Program.new(@enc) do
+          C::Program.allocate.tap { Internal.program_of(@result.c_root, @enc.c_encoding, @encoding_cache, options, it) }
+        end
       end
 
       lowered = Pipeline.compile(tree, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, pipeline_settings)
-      Program.new(@enc, *program_args(lowered), settings)
+      Program.new(@enc, *program_args(lowered), program_settings(@result.execution_settings))
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
     end
@@ -77,10 +81,13 @@ module Naraku
 
     def tree = Tree.of(@result.tree).first
 
+    # The settings of the host, which the C tightens by those at the head of
+    # the pattern.
     def c_options(settings)
       {
         optimize: @optimize, max_linear_memo_keys_per_char: @max_linear_memo_keys_per_char,
-        match_limits: settings[:match_limits], match_options: settings[:match_options]
+        match_limits: settings[:match_limits], match_options: settings[:match_options], no_backtrack: @no_backtrack,
+        must_be_memoizable: @must_be_memoizable
       }
     end
 
@@ -90,8 +97,8 @@ module Naraku
         optimize: @optimize,
         max_nfa_size: @result.limits.max_nfa_size,
         max_linear_memo_keys_per_char: @max_linear_memo_keys_per_char,
-        no_backtrack: checks && settings.fetch(:no_backtrack, false),
-        must_be_memoizable: checks && settings.fetch(:must_be_memoizable, false),
+        no_backtrack: checks && (@no_backtrack || settings.fetch(:no_backtrack, false)),
+        must_be_memoizable: checks && (@must_be_memoizable || settings.fetch(:must_be_memoizable, false)),
         pattern_length: @pattern.bytesize
       )
     end
@@ -135,7 +142,7 @@ module Naraku
       end
       options = { memo_table: :auto }.merge(@match_options)
       options[:memo_table] = settings[:memo_table] if settings.key?(:memo_table)
-      { match_limits: limits, match_options: options, no_backtrack: settings.fetch(:no_backtrack, false) }
+      { match_limits: limits, match_options: options, no_backtrack: @no_backtrack || settings.fetch(:no_backtrack, false) }
     end
 
     class PatternError < StandardError # :nodoc:

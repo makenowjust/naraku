@@ -1,0 +1,298 @@
+/**
+ * @file naraku/engine.h
+ */
+
+#ifndef NARAKU_ENGINE_H
+#define NARAKU_ENGINE_H
+
+#include <naraku/common.h>
+#include <naraku/encoding.h>
+#include <naraku/error.h>
+#include <naraku/limits.h>
+#include <naraku/match_options.h>
+#include <naraku/syntax.h>
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/**
+ * A pattern parsed with its options, and its encoding. It keeps the source but
+ * not the tree, and parses the source again for a program of another encoding.
+ */
+typedef struct nk_pattern nk_pattern_t;
+
+/**
+ * The options of a pattern. `no_backtrack` and `must_be_memoizable` act as
+ * `(**no_backtrack)` and `(**must_be_memoizable)` at the head of the pattern;
+ * `fixed_encoding` and `no_encoding` are those of `Regexp::FIXEDENCODING` and
+ * `Regexp::NOENCODING`, whose encoding the caller gives as ASCII-8BIT.
+ */
+typedef struct {
+  nk_parser_options_t parser_options;
+  nk_match_limits_t match_limits;
+  nk_match_options_t match_options;
+  bool no_backtrack;
+  bool must_be_memoizable;
+  bool fixed_encoding;
+  bool no_encoding;
+} nk_pattern_options_t;
+
+/** Returns the default options of a pattern. */
+static inline nk_pattern_options_t nk_pattern_options_default(void) {
+  return (nk_pattern_options_t){
+    .parser_options = nk_parser_options_default(),
+    .match_limits = nk_match_limits_default(),
+    .match_options = nk_match_options_default(),
+    .no_backtrack = false,
+    .must_be_memoizable = false,
+    .fixed_encoding = false,
+    .no_encoding = false,
+  };
+}
+
+/**
+ * A pattern compiled for an encoding. It does not change, so the threads may
+ * share it.
+ */
+typedef struct nk_program nk_program_t;
+
+/** What a matching keeps for the next ones, by any program; one matching at a time. */
+typedef struct nk_matching_state nk_matching_state_t;
+
+/** The position of a group that is not set. */
+#define NK_UNSET SIZE_MAX
+
+/** A match, in bytes. */
+typedef struct {
+  /** Given by the caller: the beginning and the end of the match, and then of each group. */
+  size_t* captures;
+  /** Where the matching began, before the match if `\K` moved its beginning. */
+  size_t tried_at;
+} nk_match_t;
+
+/** A name of groups, in the bytes of the pattern, and the numbers of its groups in ascending order. */
+typedef struct {
+  const uint8_t* name;
+  size_t name_len;
+  const uint32_t* group_nums;
+  size_t num_groups;
+} nk_group_name_t;
+
+/**
+ * Parses the pattern from `source` to `source_end` in `enc`, fixes its
+ * encoding or not, and compiles it for its encoding (`nk_pattern_encoding`)
+ * into `*out_program` unless `out_program` is NULL. `*out_error` (if not NULL)
+ * is the error of the pattern with its place, or `NK_SUCCESS` for none, such
+ * as on an error of the memory.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_pattern_new(
+  const uint8_t* source,
+  const uint8_t* source_end,
+  const nk_encoding_t* enc,
+  nk_pattern_options_t options,
+  nk_encoding_cache_t* encoding_cache,
+  nk_parser_error_t* out_error,
+  nk_pattern_t** out_pattern,
+  nk_program_t** out_program
+);
+
+/** Frees the pattern; its programs live on. */
+NARAKU_EXPORTED_FUNCTION
+void nk_pattern_free(nk_pattern_t* pattern);
+
+/**
+ * Returns the encoding of the pattern: US-ASCII if it is not fixed, and UTF-8
+ * for a pattern that a Unicode escape made one of UTF-8, as Ruby shows them.
+ */
+NARAKU_EXPORTED_FUNCTION
+const nk_encoding_t* nk_pattern_encoding(const nk_pattern_t* pattern);
+
+/** Returns whether the encoding of the pattern is fixed, by the options or by what the pattern writes. */
+NARAKU_EXPORTED_FUNCTION
+bool nk_pattern_fixed_encoding(const nk_pattern_t* pattern);
+
+/**
+ * Sets `*out_enc` to the encoding in which the pattern matches a string in
+ * `str_enc`, or returns `NK_ERR_INCOMPATIBLE_ENCODING`. `ascii_only` tells
+ * whether every byte of the string is below 0x80; it is read only for a pattern
+ * of a fixed encoding.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_pattern_matching_encoding(
+  const nk_pattern_t* pattern,
+  const nk_encoding_t* str_enc,
+  bool ascii_only,
+  const nk_encoding_t** out_enc
+);
+
+/**
+ * Returns the names of the groups in the order of their first groups, and
+ * their number in `*out_len`; none without a named group. They live as long as
+ * the pattern.
+ */
+NARAKU_EXPORTED_FUNCTION
+const nk_group_name_t* nk_pattern_group_names(const nk_pattern_t* pattern, size_t* out_len);
+
+/**
+ * Returns the number of the group that the name from `name` to `name_end`
+ * refers to, or 0 if no group has the name: of the groups of the name, the one
+ * of the largest number that `match` sets, or the largest one if `match` is
+ * NULL or sets none.
+ */
+NARAKU_EXPORTED_FUNCTION
+uint32_t nk_pattern_group_number(
+  const nk_pattern_t* pattern,
+  const uint8_t* name,
+  const uint8_t* name_end,
+  const nk_match_t* match
+);
+
+/** Returns the warnings of the pattern and their number in `*out_len`. They live as long as the pattern. */
+NARAKU_EXPORTED_FUNCTION
+const nk_parser_warning_t* nk_pattern_warnings(const nk_pattern_t* pattern, size_t* out_len);
+
+/** Returns the execution settings written at the head of the pattern. They live as long as the pattern. */
+NARAKU_EXPORTED_FUNCTION
+const nk_execution_settings_t* nk_pattern_execution_settings(const nk_pattern_t* pattern);
+
+/**
+ * Compiles the pattern for the strings in `enc`. `*out_error` (if not NULL) is
+ * the error of the pattern with its place, or `NK_SUCCESS` for none.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_program_new(
+  const nk_pattern_t* pattern,
+  const nk_encoding_t* enc,
+  nk_encoding_cache_t* encoding_cache,
+  nk_parser_error_t* out_error,
+  nk_program_t** out_program
+);
+
+/** Frees the program. */
+NARAKU_EXPORTED_FUNCTION
+void nk_program_free(nk_program_t* program);
+
+/** Returns the number of the capture groups, which a match has after the whole match. */
+NARAKU_EXPORTED_FUNCTION
+size_t nk_program_num_captures(const nk_program_t* program);
+
+/**
+ * Returns whether a matching uses the memo table at every branch, or the program
+ * does not backtrack, as `Regexp.linear_time?`. A counted repetition still takes
+ * time with its bounds.
+ */
+NARAKU_EXPORTED_FUNCTION
+bool nk_program_linear_time(const nk_program_t* program);
+
+/** Returns the bytes that the program takes. */
+NARAKU_EXPORTED_FUNCTION
+size_t nk_program_size(const nk_program_t* program);
+
+/** Makes a matching state with no clock, no interrupt check, and the limits and the options of each program. */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_matching_state_new(nk_matching_state_t** out_state);
+
+/** Frees the matching state. */
+NARAKU_EXPORTED_FUNCTION
+void nk_matching_state_free(nk_matching_state_t* state);
+
+/**
+ * Copies the limits of the matchings, which replace those of the program; NULL
+ * for those of the program. A memo table over its limit drops its records of
+ * the first positions, or, if its strategy keeps them, fails with
+ * `NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED`.
+ */
+NARAKU_EXPORTED_FUNCTION
+void nk_matching_state_set_match_limits(nk_matching_state_t* state, const nk_match_limits_t* limits);
+
+/**
+ * Copies the options of the matchings, which replace those of the program; NULL
+ * for those of the program. A strategy out of the enumeration is taken as the
+ * automatic one.
+ */
+NARAKU_EXPORTED_FUNCTION
+void nk_matching_state_set_match_options(nk_matching_state_t* state, const nk_match_options_t* options);
+
+/**
+ * Sets the clock of the timeout, NULL for none. The first check point of a
+ * matching sets the deadline, and one after it stops the matching with
+ * `NK_ERR_MATCH_TIMEOUT`.
+ */
+NARAKU_EXPORTED_FUNCTION
+void nk_matching_state_set_clock(nk_matching_state_t* state, nk_clock_t clock, void* user_data);
+
+/** Sets the interrupt check called at the check points, NULL for none. */
+NARAKU_EXPORTED_FUNCTION
+void nk_matching_state_set_interrupt_check(nk_matching_state_t* state, nk_interrupt_check_t check, void* user_data);
+
+/**
+ * Searches the string `str` of `len` bytes from `start` for the first match,
+ * with `\G` at `start`. On an error, such as a timeout, `*out_matched` is false.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_search(
+  const nk_program_t* program,
+  nk_matching_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  nk_match_t* match,
+  bool* out_matched
+);
+
+/**
+ * Searches for the match after `previous`, which `state` found with `program`
+ * in the string unchanged since then, as `String#scan` takes the matches one by
+ * one; `previous` may be `match`.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_search_next(
+  const nk_program_t* program,
+  nk_matching_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  const nk_match_t* previous,
+  nk_match_t* match,
+  bool* out_matched
+);
+
+/**
+ * Searches the string backward from `start` for the first match, as
+ * `String#rindex` does: it tries the boundaries of the characters from the last
+ * one not after `start` to the head of the string, with `\G` at `start`, and
+ * reads forward from each.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_search_backward(
+  const nk_program_t* program,
+  nk_matching_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  nk_match_t* match,
+  bool* out_matched
+);
+
+/** Matches only from `pos`, a boundary of the characters, with `\G` at `pos`. */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_match_at(
+  const nk_program_t* program,
+  nk_matching_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t pos,
+  nk_match_t* match,
+  bool* out_matched
+);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif  // NARAKU_ENGINE_H

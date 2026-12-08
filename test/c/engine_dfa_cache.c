@@ -33,7 +33,7 @@ static uint32_t opcode(const char* name) {
   return 0;
 }
 
-static ink_program_t* new_program(ink_prefilter_t prefilter) {
+static nk_program_t* new_program(ink_prefilter_t prefilter) {
   ink_insn_t insns[1];
   memset(insns, 0, sizeof(insns));
   insns[0].words[0] = opcode("fail");
@@ -47,12 +47,12 @@ static ink_program_t* new_program(ink_prefilter_t prefilter) {
     .alphabet = {.num_classes = 5, .invalid = 3, .end = 4, .final_newline = 0, .ranges = RANGES, .num_ranges = 3},
     .prefilter = prefilter,
   };
-  ink_program_t* prog = NULL;
+  nk_program_t* prog = NULL;
   CHECK_EQ(ink_program_new(&nk_encoding_utf_8, &desc, &prog), NK_SUCCESS, "the program");
   return prog;
 }
 
-static void search(const ink_program_t* prog, ink_dfa_t* forward, ink_dfa_t* reverse, const char* what) {
+static void search(const nk_program_t* prog, ink_dfa_t* forward, ink_dfa_t* reverse, const char* what) {
   ink_check_t check;
   memset(&check, 0, sizeof(check));
   ink_check_begin(&check, 0);
@@ -66,21 +66,21 @@ static void search(const ink_program_t* prog, ink_dfa_t* forward, ink_dfa_t* rev
 
 static void test_prefilter_at_same_address(const void* arg) {
   (void)arg;
-  ink_program_t* prog = new_program((ink_prefilter_t){
+  nk_program_t* prog = new_program((ink_prefilter_t){
     .kind = INK_PREFILTER_BEGIN_STRING,
     .max_to_end = INK_PREFILTER_NO_BOUND,
   });
-  ink_program_t* once = new_program((ink_prefilter_t){
+  nk_program_t* once = new_program((ink_prefilter_t){
     .kind = INK_PREFILTER_NONE,
     .flags = INK_PREFILTER_ONCE,
     .max_to_end = INK_PREFILTER_NO_BOUND,
   });
   if (prog == NULL || once == NULL) {
-    ink_program_free(prog);
-    ink_program_free(once);
+    nk_program_free(prog);
+    nk_program_free(once);
     return;
   }
-  ink_program_t saved = *prog;
+  nk_program_t saved = *prog;
   ink_dfa_t forward;
   ink_dfa_t reverse;
   memset(&forward, 0, sizeof(forward));
@@ -95,8 +95,8 @@ static void test_prefilter_at_same_address(const void* arg) {
   CHECK(forward.skips, "skips by the prefilter again");
   ink_dfa_free(&forward);
   ink_dfa_free(&reverse);
-  ink_program_free(prog);
-  ink_program_free(once);
+  nk_program_free(prog);
+  nk_program_free(once);
 }
 
 void engine_dfa_cache_register(test_add_fn_t add) {

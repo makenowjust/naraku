@@ -39,17 +39,17 @@ linear_time?
 Whether the compiler has memoized the whole program, or the program does
 not backtrack.
 
-Defined in `lib/naraku/program.rb`.
+Defined in `lib/naraku/program.rb`. Calls [`nk_program_linear_time`](../../c/naraku/engine.md#nk_program_linear_time) (through [`Naraku::C.program_linear_time`](C.md#program_linear_time)).
 
 ### `#match_at`
 
 ```ruby
-match_at(string, pos, begin_of_matching) -> [ranges, tried_at] or nil
+match_at(string, pos) -> [ranges, tried_at] or nil
 ```
 
 `search` only from the byte `pos`.
 
-Defined in `lib/naraku/program.rb`.
+Defined in `lib/naraku/program.rb`. Calls [`nk_match_at`](../../c/naraku/engine.md#nk_match_at) (through [`Naraku::C.match_at`](C.md#match_at)).
 
 ### `#match_limits`
 
@@ -90,19 +90,19 @@ num_captures
 
 The number of the capture groups.
 
-Defined in `lib/naraku/program.rb`.
+Defined in `lib/naraku/program.rb`. Calls [`nk_program_num_captures`](../../c/naraku/engine.md#nk_program_num_captures) (through [`Naraku::C.program_num_captures`](C.md#program_num_captures)).
 
 ### `#search`
 
 ```ruby
-search(string, start, begin_of_matching) -> [ranges, tried_at] or nil
+search(string, start) -> [ranges, tried_at] or nil
 ```
 
 Searches the bytes of `string` from the byte `start`, with `\G` at
-`begin_of_matching`. `ranges` is the begin and end of the whole match and
-then of each group, `nil` for a group not set.
+`start`. `ranges` is the begin and end of the whole match and then of
+each group, `nil` for a group not set.
 
-Defined in `lib/naraku/program.rb`.
+Defined in `lib/naraku/program.rb`. Calls [`nk_search`](../../c/naraku/engine.md#nk_search) (through [`Naraku::C.search`](C.md#search)).
 
 ### `#search_again`
 
@@ -110,10 +110,42 @@ Defined in `lib/naraku/program.rb`.
 search_again(string, start, begin_of_matching) -> [ranges, tried_at] or nil
 ```
 
-`search` on the same string as the last search, keeping the records of
-its memo table.
+`search` with `\G` at `begin_of_matching`, on the same string as the
+last search, keeping the records of its memo table.
 
 Defined in `lib/naraku/program.rb`.
+
+### `#search_backward`
+
+```ruby
+search_backward(string, start) -> [ranges, tried_at] or nil
+```
+
+Searches the bytes of `string` from the byte `start` toward its head, as
+`String#rindex` does, with `\G` at `start`.
+
+Defined in `lib/naraku/program.rb`. Calls [`nk_search_backward`](../../c/naraku/engine.md#nk_search_backward) (through [`Naraku::C.search_backward`](C.md#search_backward)).
+
+### `#search_next`
+
+```ruby
+search_next(string, previous) -> [ranges, tried_at] or nil
+```
+
+The match after `previous`, the last result of `search` or
+`search_next` on `string`, as `gsub`, `scan` and `split` take them.
+
+Defined in `lib/naraku/program.rb`. Calls [`nk_program_num_captures`](../../c/naraku/engine.md#nk_program_num_captures), [`nk_search_next`](../../c/naraku/engine.md#nk_search_next) (through [`Naraku::C.search_next`](C.md#search_next)).
+
+### `#size`
+
+```ruby
+size
+```
+
+The bytes that the program takes.
+
+Defined in `lib/naraku/program.rb`. Calls [`nk_program_size`](../../c/naraku/engine.md#nk_program_size) (through [`Naraku::C.program_size`](C.md#program_size)).
 
 ## Without a description
 

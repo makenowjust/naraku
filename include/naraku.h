@@ -10,6 +10,7 @@
 #include <naraku/arena.h>
 #include <naraku/common.h>
 #include <naraku/encoding.h>
+#include <naraku/engine.h>
 #include <naraku/error.h>
 #include <naraku/limits.h>
 #include <naraku/match_options.h>

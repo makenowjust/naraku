@@ -39,7 +39,7 @@ module EngineTimeoutTest
       prog = program(source, engine)
       prog.clock_step = CLOCK_STEP
       prog.match_limits = { match_timeout_ns: 1 }
-      assert_stops(TIMEOUT, engine, source) { prog.match_at(string, 0, 0) }
+      assert_stops(TIMEOUT, engine, source) { prog.match_at(string, 0) }
       assert_equal 2, prog.clock_calls, "#{engine} #{source}"
     end
   end
@@ -51,7 +51,7 @@ module EngineTimeoutTest
         prog = program(source, engine)
         prog.clock_step = CLOCK_STEP
         prog.match_limits = { match_timeout_ns: 1 }
-        assert_stops(TIMEOUT, engine, "#{source} in #{filler}") { prog.search(string, 0, 0) }
+        assert_stops(TIMEOUT, engine, "#{source} in #{filler}") { prog.search(string, 0) }
         assert_equal 2, prog.clock_calls, "#{engine} #{source} in #{filler}"
       end
     end
@@ -66,7 +66,7 @@ module EngineTimeoutTest
         name = "#{engine} #{source} in #{filler}"
         ((SCAN_BYTES - match.bytesize - 1)..(SCAN_BYTES + 1)).each do |at|
           string = "#{filler * at}#{match}#{filler * 10}"
-          assert_equal [at, at + match.bytesize], range(prog.search(string, 0, 0)), "#{name} at #{at}"
+          assert_equal [at, at + match.bytesize], range(prog.search(string, 0)), "#{name} at #{at}"
         end
         assert_operator prog.clock_calls, :>, 0, name
       end
@@ -77,7 +77,7 @@ module EngineTimeoutTest
     LONG_MATCHINGS.each do |engine, source, string|
       prog = program(source, engine)
       prog.interrupt_after = 1
-      assert_stops(INTERRUPTED, engine, source) { prog.match_at(string, 0, 0) }
+      assert_stops(INTERRUPTED, engine, source) { prog.match_at(string, 0) }
       assert_equal 2, prog.interrupt_calls, "#{engine} #{source}"
     end
   end
@@ -88,7 +88,7 @@ module EngineTimeoutTest
       SCANNING_ENGINES.each do |engine|
         prog = program(source, engine)
         prog.interrupt_after = 1
-        assert_stops(INTERRUPTED, engine, "#{source} in #{filler}") { prog.search(string, 0, 0) }
+        assert_stops(INTERRUPTED, engine, "#{source} in #{filler}") { prog.search(string, 0) }
         assert_equal 2, prog.interrupt_calls, "#{engine} #{source} in #{filler}"
       end
     end
@@ -100,11 +100,11 @@ module EngineTimeoutTest
       prog = program('\B\d', engine)
       prog.clock_step = CLOCK_STEP
       prog.match_limits = { match_timeout_ns: 1 }
-      assert_stops(TIMEOUT, engine, 'between the tries') { prog.search(string, 0, 0) }
+      assert_stops(TIMEOUT, engine, 'between the tries') { prog.search(string, 0) }
       assert_equal 2, prog.clock_calls, engine
       prog.clock_step = nil
       prog.interrupt_after = 1
-      assert_stops(INTERRUPTED, engine, 'between the tries') { prog.search(string, 0, 0) }
+      assert_stops(INTERRUPTED, engine, 'between the tries') { prog.search(string, 0) }
       assert_equal 2, prog.interrupt_calls, engine
     end
   end
@@ -115,8 +115,8 @@ module EngineTimeoutTest
       prog.clock_step = CLOCK_STEP
       prog.interrupt_after = 0
       prog.match_limits = { match_timeout_ns: 1 }
-      assert_equal [3, 6], range(prog.search('xx acd needle', 0, 0)), engine
-      assert_equal [3, 6], range(prog.match_at('xx acd needle', 3, 3)), engine
+      assert_equal [3, 6], range(prog.search('xx acd needle', 0)), engine
+      assert_equal [3, 6], range(prog.match_at('xx acd needle', 3)), engine
       assert_equal 0, prog.clock_calls, engine
       assert_equal 0, prog.interrupt_calls, engine
     end
@@ -127,10 +127,10 @@ module EngineTimeoutTest
       prog = program(source, engine)
       prog.clock_step = nil
       prog.match_limits = { match_timeout_ns: 1 }
-      assert_nil prog.match_at(string, 0, 0), "#{engine} #{source} without a clock"
+      assert_nil prog.match_at(string, 0), "#{engine} #{source} without a clock"
       prog.clock_step = CLOCK_STEP
       prog.match_limits = { match_timeout_ns: 0 }
-      assert_nil prog.match_at(string, 0, 0), "#{engine} #{source} with a timeout of 0"
+      assert_nil prog.match_at(string, 0), "#{engine} #{source} with a timeout of 0"
       assert_equal 0, prog.clock_calls, "#{engine} #{source}"
     end
   end
@@ -143,11 +143,11 @@ module EngineTimeoutTest
     string = 'a' * 100_000
     prog.engine = :backtrack
     prog.clock_step = CLOCK_STEP
-    assert_stops(TIMEOUT, :backtrack, 'the limits of the program') { prog.match_at(string, 0, 0) }
+    assert_stops(TIMEOUT, :backtrack, 'the limits of the program') { prog.match_at(string, 0) }
     prog.match_limits = { match_timeout_ns: 0 }
-    assert_nil prog.match_at(string, 0, 0), 'the limits of the state'
+    assert_nil prog.match_at(string, 0), 'the limits of the state'
     prog.match_limits = nil
-    assert_stops(TIMEOUT, :backtrack, 'the limits of the program again') { prog.match_at(string, 0, 0) }
+    assert_stops(TIMEOUT, :backtrack, 'the limits of the program again') { prog.match_at(string, 0) }
     assert_raises(ArgumentError) { prog.match_limits = { timeout: 1 } }
   end
 
@@ -158,10 +158,10 @@ module EngineTimeoutTest
       prog.memo_mode = memo_mode
       prog.clock_step = CLOCK_STEP
       prog.match_limits = { match_timeout_ns: 1 }
-      assert_stops(TIMEOUT, :backtrack, memo_mode) { prog.search(string, 0, 0) }
+      assert_stops(TIMEOUT, :backtrack, memo_mode) { prog.search(string, 0) }
       prog.clock_step = nil
       assert_equal [0, string.bytesize], range(prog.search_again(string, 0, 0)), memo_mode
-      assert_equal [0, string.bytesize], range(prog.search(string, 0, 0)), memo_mode
+      assert_equal [0, string.bytesize], range(prog.search(string, 0)), memo_mode
     end
   end
 
@@ -173,11 +173,11 @@ module EngineTimeoutTest
       calls = 0
       prog.define_singleton_method(:tick) { raise Raised, (calls += 1).to_s }
       prog.clock_step = CLOCK_STEP
-      error = assert_raises(Raised, "#{engine} #{source}") { prog.match_at(string, 0, 0) }
+      error = assert_raises(Raised, "#{engine} #{source}") { prog.match_at(string, 0) }
       assert_equal '1', error.message, "#{engine} #{source}"
       assert_equal 1, calls, "#{engine} #{source}"
       prog.clock_step = nil
-      assert_nil prog.match_at(string, 0, 0), "#{engine} #{source} after the exception"
+      assert_nil prog.match_at(string, 0), "#{engine} #{source} after the exception"
     end
   end
 
@@ -187,11 +187,11 @@ module EngineTimeoutTest
       calls = 0
       prog.define_singleton_method(:interrupt?) { raise Raised, (calls += 1).to_s }
       prog.interrupt_after = 0
-      error = assert_raises(Raised, "#{engine} #{source}") { prog.match_at(string, 0, 0) }
+      error = assert_raises(Raised, "#{engine} #{source}") { prog.match_at(string, 0) }
       assert_equal '1', error.message, "#{engine} #{source}"
       assert_equal 1, calls, "#{engine} #{source}"
       prog.interrupt_after = nil
-      assert_nil prog.match_at(string, 0, 0), "#{engine} #{source} after the exception"
+      assert_nil prog.match_at(string, 0), "#{engine} #{source} after the exception"
     end
   end
 

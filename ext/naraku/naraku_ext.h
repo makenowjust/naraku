@@ -4,6 +4,7 @@
 #include <ruby.h>
 
 #include <naraku/encoding.h>
+#include <naraku/engine.h>
 #include <naraku/internal/engine.h>
 #include <naraku/limits.h>
 #include <naraku/match_options.h>
@@ -51,6 +52,9 @@ VALUE naraku_c_case_fold_new(nk_case_fold_t case_fold);
 
 const nk_encoding_t* naraku_encoding_get(VALUE obj);
 
+// The constant of `Naraku::C::Encoding` of `enc`.
+VALUE naraku_encoding_value(const nk_encoding_t* enc);
+
 // The cache is not freed.
 nk_encoding_cache_t* naraku_c_encoding_cache_get(VALUE obj);
 
@@ -68,6 +72,8 @@ nk_match_options_t naraku_c_match_options_get(VALUE value);
 VALUE naraku_c_match_options_new(const nk_match_options_t* options);
 
 nk_parser_options_t naraku_c_parser_options_get(VALUE value);
+VALUE naraku_c_parser_warnings_new(const nk_parser_warning_t* warnings, size_t len);
+VALUE naraku_c_execution_settings_new(const nk_execution_settings_t* settings);
 
 VALUE naraku_c_codes_new(const uint32_t* codes, size_t len);
 
@@ -76,9 +82,9 @@ const nk_node_t* naraku_c_node_get(VALUE node, const nk_parser_t** out_parser);
 
 // ---- `Naraku::Internal`: what its files share.
 
-// `program`, an allocated `Naraku::Program`, takes `prog`, and frees it if this
-// raises.
-void naraku_internal_program_set(VALUE program, ink_program_t* prog);
+// `program`, an allocated `Naraku::C::Program`, takes `prog`, and frees it if
+// this raises.
+void naraku_internal_program_set(VALUE program, nk_program_t* prog);
 
 // As `Naraku::Internal.program_new` takes it.
 VALUE naraku_internal_program_desc_new(const ink_program_desc_t* desc);

@@ -55,13 +55,13 @@ typedef struct {
 enum {
   SHORTEST_BEGAN,
   SHORTEST_FROM,
-  // The nearest end of a match of X (`INK_UNSET` for none).
+  // The nearest end of a match of X (`NK_UNSET` for none).
   SHORTEST_NEAREST,
   SHORTEST_HEIGHT,
   SHORTEST_REGS
 };
 
-static bool reg_layout(const ink_program_t* prog, reg_layout_t* layout) {
+static bool reg_layout(const nk_program_t* prog, reg_layout_t* layout) {
   size_t groups = prog->num_captures + 1;
   size_t reps = prog->num_repeats;
   if (
@@ -92,13 +92,13 @@ static bool reg_layout(const ink_program_t* prog, reg_layout_t* layout) {
 // The beginnings are unset so that the keys of the memo table tell them from
 // those entered at a position; the heights are above the bottom choice so that
 // no atomic group or lookaround takes it away.
-static void init_frame(const ink_program_t* prog, const reg_layout_t* layout, size_t* frame) {
+static void init_frame(const nk_program_t* prog, const reg_layout_t* layout, size_t* frame) {
   memset(frame, 0, layout->frame_size * sizeof(size_t));
   for (size_t i = 0; i <= prog->num_captures; i++) {
-    frame[layout->starts + i] = INK_UNSET;
+    frame[layout->starts + i] = NK_UNSET;
   }
   for (size_t i = 0; i < prog->num_repeats; i++) {
-    frame[layout->loop_pos + i] = INK_UNSET;
+    frame[layout->loop_pos + i] = NK_UNSET;
   }
   for (size_t i = 0; i < prog->num_atomics; i++) {
     frame[layout->atomics + 2 * i] = 1;
@@ -107,11 +107,11 @@ static void init_frame(const ink_program_t* prog, const reg_layout_t* layout, si
     frame[layout->looks + 3 * i] = 1;
   }
   for (size_t i = 0; i < prog->num_shortest_matches; i++) {
-    frame[layout->shortest_matches + SHORTEST_REGS * i + SHORTEST_NEAREST] = INK_UNSET;
+    frame[layout->shortest_matches + SHORTEST_REGS * i + SHORTEST_NEAREST] = NK_UNSET;
     frame[layout->shortest_matches + SHORTEST_REGS * i + SHORTEST_HEIGHT] = 1;
   }
   for (size_t i = 0; i < 2 * (prog->num_captures + 1); i++) {
-    frame[layout->levels + i] = INK_UNSET;
+    frame[layout->levels + i] = NK_UNSET;
   }
 }
 
@@ -154,7 +154,7 @@ static inline bool codes_reversed(const uint32_t* a, const uint32_t* b, size_t n
 }
 
 static nk_error_t
-grapheme_cache(ink_matching_state_t* st, nk_charset_mode_t m, size_t len, bool* ready, nk_grapheme_cache_t** out) {
+grapheme_cache(nk_matching_state_t* st, nk_charset_mode_t m, size_t len, bool* ready, nk_grapheme_cache_t** out) {
   if (!ready[m]) {
     size_t words = len / 64 + 1;
     if (st->grapheme_bits_cap[m] < words) {
@@ -340,7 +340,7 @@ typedef enum {
 } run_result_t;
 
 // If so, the keys of the location wait for no choice.
-static bool memo_failure_only(const ink_program_t* prog, uint32_t m) {
+static bool memo_failure_only(const nk_program_t* prog, uint32_t m) {
   uint32_t atomics;
   ink_memo_atomics(prog, m, 0, &atomics);
   return atomics == 0 && prog->memo_locations[m].look_end == INK_NO_MEMO && prog->memo_location_groups[m] == 0;
@@ -369,8 +369,8 @@ typedef char run_back_units_check_t[UNITS_LOOP_SET == UNITS_LOOP_BEFORE_SHORTEST
 #define VM_LOOP_ATTRIBUTES
 #endif
 VM_LOOP_ATTRIBUTES static nk_error_t run(
-  const ink_program_t* prog,
-  ink_matching_state_t* st,
+  const nk_program_t* prog,
+  nk_matching_state_t* st,
   const reg_layout_t* layout,
   const uint8_t* str,
   size_t len,
@@ -454,7 +454,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   nk_grapheme_cache_t* graphemes;
 
   for (size_t i = 0; i < 2 * (prog->num_captures + 1); i++) {
-    caps[i] = INK_UNSET;
+    caps[i] = NK_UNSET;
   }
   for (size_t i = 0; i <= prog->num_captures; i++) {
     REGS(marks)[i] = 0;
@@ -599,7 +599,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   VM_BEGIN
 
   INSN(MATCH) {
-    if (caps[0] == INK_UNSET) {
+    if (caps[0] == NK_UNSET) {
       caps[0] = start;
     }
     caps[1] = pos;
@@ -1023,8 +1023,8 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   INSN(CAPTURE_BEGIN) {
     uint32_t n = ARG(CAPTURE_BEGIN, GROUP);
     PUSH_TRAIL(INK_TRAIL_CAPTURE_ENTER, n, caps[2 * n], caps[2 * n + 1], FRAME(starts)[n]);
-    caps[2 * n] = INK_UNSET;
-    caps[2 * n + 1] = INK_UNSET;
+    caps[2 * n] = NK_UNSET;
+    caps[2 * n + 1] = NK_UNSET;
     FRAME(starts)[n] = pos;
     NEXT();
   }
@@ -1070,7 +1070,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       size_t* cap = &caps[2 * groups->nums[i]];                         \
       size_t next_ = pos;                                               \
       size_t read_ = 0;                                                 \
-      bool found_ = cap[0] != INK_UNSET && (READ);                      \
+      bool found_ = cap[0] != NK_UNSET && (READ);                       \
       TICKS(read_);                                                     \
       if (found_) {                                                     \
         pos = next_;                                                    \
@@ -1116,7 +1116,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       size_t* cap = &at_level[2 * groups->nums[i]];                     \
       size_t next_ = pos;                                               \
       size_t read_ = 0;                                                 \
-      bool found_ = cap[0] != INK_UNSET && (READ);                      \
+      bool found_ = cap[0] != NK_UNSET && (READ);                       \
       TICKS(read_);                                                     \
       if (found_) {                                                     \
         pos = next_;                                                    \
@@ -1154,7 +1154,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
 
   INSN(JUMP_IF_SET_LEVEL) {
     size_t* at_level = LEVELS_AT(ARG(JUMP_IF_SET_LEVEL, LEVEL));
-    if (at_level == NULL || at_level[2 * ARG(JUMP_IF_SET_LEVEL, GROUP)] == INK_UNSET) {
+    if (at_level == NULL || at_level[2 * ARG(JUMP_IF_SET_LEVEL, GROUP)] == NK_UNSET) {
       NEXT_OF(JUMP_IF_SET_LEVEL);
     }
     TICK();
@@ -1171,7 +1171,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
 #define SHORTEST_REGS_OF(NAME) (&FRAME(shortest_matches)[SHORTEST_REGS * ARG(NAME, SHORTEST_MATCH)])
 #define SHORTEST_DISTANCE(a, p) ((p) >= (a)[SHORTEST_BEGAN] ? (p) - (a)[SHORTEST_BEGAN] : (a)[SHORTEST_BEGAN] - (p))
 #define SHORTEST_NEARER(a, p) \
-  ((a)[SHORTEST_NEAREST] == INK_UNSET || SHORTEST_DISTANCE(a, p) < SHORTEST_DISTANCE(a, (a)[SHORTEST_NEAREST]))
+  ((a)[SHORTEST_NEAREST] == NK_UNSET || SHORTEST_DISTANCE(a, p) < SHORTEST_DISTANCE(a, (a)[SHORTEST_NEAREST]))
 
   INSN(SHORTEST_MATCH_BEGIN) {
     size_t* a = SHORTEST_REGS_OF(SHORTEST_MATCH_BEGIN);
@@ -1190,7 +1190,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
         goto error;
       }
     }
-    a[SHORTEST_NEAREST] = INK_UNSET;
+    a[SHORTEST_NEAREST] = NK_UNSET;
     PUSH_CHOICE(ARG(SHORTEST_MATCH_BEGIN, AFTER), pos);
     NEXT();
   }
@@ -1332,7 +1332,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   }
 
   INSN(JUMP_IF_SET) {
-    if (caps[2 * ARG(JUMP_IF_SET, GROUP)] == INK_UNSET) {
+    if (caps[2 * ARG(JUMP_IF_SET, GROUP)] == NK_UNSET) {
       NEXT();
     }
     TICK();
@@ -1348,7 +1348,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       // So that the check of an empty iteration does not read those of an
       // earlier run of the repetition.
       PUSH_TRAIL(INK_TRAIL_LOOP, k, FRAME(loop_pos)[k], FRAME(loop_trail)[k], 0);
-      FRAME(loop_pos)[k] = INK_UNSET;
+      FRAME(loop_pos)[k] = NK_UNSET;
     }
     NEXT();
   }
@@ -1800,7 +1800,7 @@ error:
 //
 // ============================================================================
 
-static nk_error_t prepare(const ink_program_t* prog, ink_matching_state_t* state, reg_layout_t* layout) {
+static nk_error_t prepare(const nk_program_t* prog, nk_matching_state_t* state, reg_layout_t* layout) {
   if (!reg_layout(prog, layout)) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
@@ -1815,19 +1815,19 @@ static nk_error_t prepare(const ink_program_t* prog, ink_matching_state_t* state
   return NK_SUCCESS;
 }
 
-static void fill_match(const ink_program_t* prog, const ink_matching_state_t* state, size_t at, ink_match_t* match) {
+static void fill_match(const nk_program_t* prog, const nk_matching_state_t* state, size_t at, nk_match_t* match) {
   memcpy(match->captures, state->regs, 2 * (prog->num_captures + 1) * sizeof(size_t));
   match->tried_at = at;
 }
 
 nk_error_t ink_vm_match_at(
-  const ink_program_t* prog,
-  ink_matching_state_t* state,
+  const nk_program_t* prog,
+  nk_matching_state_t* state,
   const uint8_t* str,
   size_t len,
   size_t pos,
   size_t begin_of_matching,
-  ink_match_t* match,
+  nk_match_t* match,
   bool* matched
 ) {
   reg_layout_t layout;
@@ -1851,14 +1851,14 @@ nk_error_t ink_vm_match_at(
 }
 
 nk_error_t ink_vm_search(
-  const ink_program_t* prog,
-  ink_matching_state_t* state,
+  const nk_program_t* prog,
+  nk_matching_state_t* state,
   const uint8_t* str,
   size_t len,
   size_t start,
   size_t begin_of_matching,
   bool again,
-  ink_match_t* match,
+  nk_match_t* match,
   bool* matched
 ) {
   reg_layout_t layout;

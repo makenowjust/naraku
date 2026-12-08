@@ -41,18 +41,18 @@ module Naraku
 
     # :nodoc:
     #
-    # With a block, the block makes the program of C.
+    # With a block, the block gives the `Naraku::C::Program`.
     def initialize(enc, *args)
-      @program = Internal::Program.allocate
       if block_given?
-        yield @program
+        @program = yield
       else
+        @program = C::Program.allocate
         *parts, settings = args
         desc = Program.desc_of(*parts).merge(Program.settings_of(settings))
         Internal.program_new(enc.c_encoding, desc, @program)
       end
       @encoding = enc
-      @state = Internal.matching_state_new
+      @state = C.matching_state_new
       @clock_now = 0
       @interrupt_calls = 0
       self.clock_step = TEST_CLOCK_STEP_NS
@@ -143,30 +143,49 @@ module Naraku
     private_class_method :alphabet_desc, :alphabet_args
 
     # :call-seq:
-    #   search(string, start, begin_of_matching) -> [ranges, tried_at] or nil
+    #   search(string, start) -> [ranges, tried_at] or nil
     #
     # Searches the bytes of `string` from the byte `start`, with `\G` at
-    # `begin_of_matching`. `ranges` is the begin and end of the whole match and
-    # then of each group, `nil` for a group not set.
-    def search(string, start, begin_of_matching)
-      run(Internal.search(@program, @state, string, start, begin_of_matching))
+    # `start`. `ranges` is the begin and end of the whole match and then of
+    # each group, `nil` for a group not set.
+    def search(string, start)
+      run(C.search(@program, @state, string, start))
+    end
+
+    # :call-seq:
+    #   search_next(string, previous) -> [ranges, tried_at] or nil
+    #
+    # The match after `previous`, the last result of `search` or
+    # `search_next` on `string`, as `gsub`, `scan` and `split` take them.
+    def search_next(string, previous)
+      ranges, tried_at = previous
+      run(C.search_next(@program, @state, string, { captures: ranges.map { it || C::UNSET }, tried_at: }))
+    end
+
+    # :call-seq:
+    #   search_backward(string, start) -> [ranges, tried_at] or nil
+    #
+    # Searches the bytes of `string` from the byte `start` toward its head, as
+    # `String#rindex` does, with `\G` at `start`.
+    def search_backward(string, start)
+      run(C.search_backward(@program, @state, string, start))
     end
 
     # :call-seq:
     #   search_again(string, start, begin_of_matching) -> [ranges, tried_at] or nil
     #
-    # `search` on the same string as the last search, keeping the records of
-    # its memo table.
+    # `search` with `\G` at `begin_of_matching`, on the same string as the
+    # last search, keeping the records of its memo table.
     def search_again(string, start, begin_of_matching)
       run(Internal.search_again(@program, @state, string, start, begin_of_matching))
     end
 
     # :call-seq:
-    #   match_at(string, pos, begin_of_matching) -> [ranges, tried_at] or nil
+    #   match_at(string, pos) -> [ranges, tried_at] or nil
     #
     # `search` only from the byte `pos`.
-    def match_at(string, pos, begin_of_matching)
-      run(Internal.match_at(@program, @state, string, pos, begin_of_matching))
+    def match_at(string, pos)
+      run(C.match_at(@program, @state, string, pos))
     end
 
     def memo_mode=(mode) # :nodoc:
@@ -183,13 +202,13 @@ module Naraku
 
     def dfa_cache_size=(bytes) # :nodoc:
       @match_limits = (@match_limits || match_limits).merge(max_dfa_cache_size: bytes)
-      Internal.matching_state_set_match_limits(@state, @match_limits)
+      C.matching_state_set_match_limits(@state, @match_limits)
     end
 
     # `nil` for those of the program.
     def match_limits=(limits) # :nodoc:
       @match_limits = limits && Program.limits_of(match_limits, limits)
-      Internal.matching_state_set_match_limits(@state, @match_limits)
+      C.matching_state_set_match_limits(@state, @match_limits)
     end
 
     # :call-seq:
@@ -201,7 +220,7 @@ module Naraku
     # `nil` for those of the program.
     def match_options=(options) # :nodoc:
       merged = options && Program.options_of(Internal.program_match_options(@program), options)
-      Internal.matching_state_set_match_options(@state, merged)
+      C.matching_state_set_match_options(@state, merged)
     end
 
     # :call-seq:
@@ -223,7 +242,7 @@ module Naraku
     def clock_step=(ns) # :nodoc:
       @clock_calls = 0
       @clock_step = ns
-      Internal.matching_state_set_clock(@state, ns && method(:tick))
+      C.matching_state_set_clock(@state, ns && method(:tick))
     end
 
     # The calls of the fake clock since its step was set.
@@ -234,7 +253,7 @@ module Naraku
     def interrupt_after=(n) # :nodoc:
       @interrupt_calls = 0
       @interrupt_after = n
-      Internal.matching_state_set_interrupt_check(@state, n && method(:interrupt?))
+      C.matching_state_set_interrupt_check(@state, n && method(:interrupt?))
     end
 
     # The calls of the interrupt check since it was set.
@@ -247,11 +266,14 @@ module Naraku
     def dfa? = Internal.program_has_dfa(@program)
 
     # The number of the capture groups.
-    def num_captures = Internal.program_num_captures(@program)
+    def num_captures = C.program_num_captures(@program)
 
     # Whether the compiler has memoized the whole program, or the program does
     # not backtrack.
-    def linear_time? = Internal.program_linear_time(@program)
+    def linear_time? = C.program_linear_time(@program)
+
+    # The bytes that the program takes.
+    def size = C.program_size(@program)
 
     def repeats = Internal.program_t(@program)[:repeats] # :nodoc:
 
@@ -278,7 +300,7 @@ module Naraku
       return nil unless matched
 
       captures, tried_at = match.values_at(:captures, :tried_at)
-      [captures.map { it == Internal::UNSET ? nil : it }, tried_at]
+      [captures.map { it == C::UNSET ? nil : it }, tried_at]
     end
 
     def tick

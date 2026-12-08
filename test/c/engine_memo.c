@@ -22,7 +22,7 @@ static const uint8_t BC[] = "bc";
 static const ink_bytes_t STRS[] = {{.bytes = A, .len = 1}, {.bytes = B, .len = 1}, {.bytes = BC, .len = 2}};
 
 // `\A(?:|a)(?=(a?b))bc`, whose memo location is after `a?` in the lookahead.
-static ink_program_t* new_program(size_t num_captures) {
+static nk_program_t* new_program(size_t num_captures) {
   static const struct {
     const char* name;
     uint32_t arg;
@@ -61,15 +61,15 @@ static ink_program_t* new_program(size_t num_captures) {
     .num_memo_locations = 1,
     .prefilter = {.kind = INK_PREFILTER_NONE, .max_to_end = INK_PREFILTER_NO_BOUND},
   };
-  ink_program_t* prog = NULL;
+  nk_program_t* prog = NULL;
   nk_error_t err = ink_program_new(&nk_encoding_utf_8, &desc, &prog);
   CHECK_EQ(err, NK_SUCCESS, "ink_program_new of %zu groups", num_captures);
   return prog;
 }
 
 static void check_search(
-  const ink_program_t* prog,
-  ink_matching_state_t* state,
+  const nk_program_t* prog,
+  nk_matching_state_t* state,
   const char* str,
   size_t end,
   size_t begin1,
@@ -77,10 +77,10 @@ static void check_search(
   size_t shift
 ) {
   size_t captures[6];
-  ink_match_t match = {.captures = captures, .tried_at = 0};
+  nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = false;
   size_t len = strlen(str);
-  nk_error_t err = ink_search(prog, state, (const uint8_t*)str, len, 0, 0, &match, &matched);
+  nk_error_t err = nk_search(prog, state, (const uint8_t*)str, len, 0, &match, &matched);
   CHECK_EQ(err, NK_SUCCESS, "%s after %zu: the error", str, shift);
   CHECK(matched, "%s after %zu: a match", str, shift);
   if (!matched) {
@@ -92,7 +92,7 @@ static void check_search(
   CHECK_EQ(captures[3], end1, "%s after %zu: the end of the group 1", str, shift);
 }
 
-static void check_replayed(const ink_matching_state_t* state, size_t shift) {
+static void check_replayed(const nk_matching_state_t* state, size_t shift) {
   CHECK_EQ(ink_matching_state_memo_visits(state), 2, "after %zu: the visits of the key", shift);
   size_t recorded = 0;
   for (size_t i = 0; i < state->memo.slots_cap; i++) {
@@ -112,11 +112,11 @@ static void check_replayed(const ink_matching_state_t* state, size_t shift) {
 
 static void test_programs_with_other_groups(const void* arg) {
   (void)arg;
-  ink_program_t* one = new_program(1);
-  ink_program_t* two = new_program(2);
+  nk_program_t* one = new_program(1);
+  nk_program_t* two = new_program(2);
   for (size_t shift = 0; shift < 8; shift++) {
-    ink_matching_state_t* state = NULL;
-    CHECK_EQ(ink_matching_state_new(&state), NK_SUCCESS, "ink_matching_state_new");
+    nk_matching_state_t* state = NULL;
+    CHECK_EQ(nk_matching_state_new(&state), NK_SUCCESS, "nk_matching_state_new");
     ink_matching_state_set_memo_mode(state, INK_MEMO_ALWAYS);
     check_search(one, state, "abc", 3, 1, 2, shift);
     for (size_t i = 0; i < shift; i++) {
@@ -124,10 +124,10 @@ static void test_programs_with_other_groups(const void* arg) {
     }
     check_search(two, state, "abc", 3, 1, 2, shift);
     check_replayed(state, shift);
-    ink_matching_state_free(state);
+    nk_matching_state_free(state);
   }
-  ink_program_free(two);
-  ink_program_free(one);
+  nk_program_free(two);
+  nk_program_free(one);
 }
 
 void engine_memo_register(test_add_fn_t add) {

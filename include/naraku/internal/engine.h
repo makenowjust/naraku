@@ -11,6 +11,7 @@
 
 #include <naraku/common.h>
 #include <naraku/encoding.h>
+#include <naraku/engine.h>
 #include <naraku/error.h>
 #include <naraku/internal/engine_bytes.h>
 #include <naraku/limits.h>
@@ -342,7 +343,7 @@ typedef struct {
 #define INK_MEMO_MAX_KEYS UINT32_MAX
 
 /** The sources of the engine read it; the others take the functions below. */
-typedef struct ink_program {
+struct nk_program {
   const nk_encoding_t* enc;
   /** Those of the program, then SEARCH_NEXT and NO_MATCH, the bottom choices of the tries, and RUN_BACK. */
   ink_insn_t* insns;
@@ -418,29 +419,22 @@ typedef struct ink_program {
   /** `num_shortest_matches` of them. */
   ink_absence_t* absences;
   /** NULL if no absence operator has automata; freed with this one. */
-  struct ink_program* absences_program;
+  struct nk_program* absences_program;
   /** Tells the program from another one made at its address after it was freed. */
   uint64_t fingerprint;
   size_t size;
-} ink_program_t;
+};
 
-static inline const uint8_t* ink_str_bytes(const ink_program_t* prog, size_t i) {
+static inline const uint8_t* ink_str_bytes(const nk_program_t* prog, size_t i) {
   return prog->str_bytes + prog->strs[i].offset;
 }
 
 /** Copies `desc`, and returns `NK_ERR_INVALID_PROGRAM` if the verifier rejects it. */
-nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, ink_program_t** out);
+nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, nk_program_t** out);
 
-void ink_program_free(ink_program_t* prog);
+const nk_match_limits_t* ink_program_match_limits(const nk_program_t* prog);
 
-size_t ink_program_num_captures(const ink_program_t* prog);
-
-/** Not a time linear in the length of the string: a counted repetition at a position may take time with its bounds. */
-bool ink_program_linear_time(const ink_program_t* prog);
-
-const nk_match_limits_t* ink_program_match_limits(const ink_program_t* prog);
-
-const nk_match_options_t* ink_program_match_options(const ink_program_t* prog);
+const nk_match_options_t* ink_program_match_options(const nk_program_t* prog);
 
 size_t ink_insn_count(void);
 
@@ -457,32 +451,6 @@ bool ink_insn_encode(size_t op, const uint32_t* operands, ink_insn_t* out);
 
 uint32_t ink_insn_operand(const ink_insn_t* insn, size_t i);
 
-/** For one matching at a time; it keeps its memory for the next ones, by any program. */
-typedef struct ink_matching_state ink_matching_state_t;
-
-nk_error_t ink_matching_state_new(ink_matching_state_t** out);
-
-void ink_matching_state_free(ink_matching_state_t* state);
-
-/**
- * Copied; NULL for those of the program. A memo table over its limit drops its
- * records of the first positions, or, if its strategy keeps them, fails with
- * `NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED`.
- */
-void ink_matching_state_set_match_limits(ink_matching_state_t* state, const nk_match_limits_t* limits);
-
-/** Copied; NULL for those of the program. A strategy out of the enumeration is taken as the automatic one. */
-void ink_matching_state_set_match_options(ink_matching_state_t* state, const nk_match_options_t* options);
-
-/**
- * The first check point of a matching sets the deadline, and one after it
- * stops the matching with `NK_ERR_MATCH_TIMEOUT`.
- */
-void ink_matching_state_set_clock(ink_matching_state_t* state, nk_clock_t clock, void* user_data);
-
-/** Called at the check points; true stops the matching with `NK_ERR_MATCH_INTERRUPTED`. */
-void ink_matching_state_set_interrupt_check(ink_matching_state_t* state, nk_interrupt_check_t check, void* user_data);
-
 typedef enum {
   /** After the searches reached the memo locations more than `memo_countdown_keys` times for each position. */
   INK_MEMO_AUTO,
@@ -491,13 +459,13 @@ typedef enum {
 } ink_memo_mode_t;
 
 /** Never used with `NK_MEMO_TABLE_STRATEGY_NONE`. */
-void ink_matching_state_set_memo_mode(ink_matching_state_t* state, ink_memo_mode_t mode);
+void ink_matching_state_set_memo_mode(nk_matching_state_t* state, ink_memo_mode_t mode);
 
 /** By the last search and the searches again after it, while it used the memo table. */
-size_t ink_matching_state_memo_visits(const ink_matching_state_t* state);
+size_t ink_matching_state_memo_visits(const nk_matching_state_t* state);
 
 /** Since the last search that did not keep the nearest ends. */
-size_t ink_matching_state_absence_reads(const ink_matching_state_t* state);
+size_t ink_matching_state_absence_reads(const nk_matching_state_t* state);
 
 /** The Pike VM runs a `no_backtrack` program where the virtual machine would with `INK_ENGINE_AUTO` or the DFA. */
 typedef enum {
@@ -509,58 +477,41 @@ typedef enum {
   INK_ENGINE_DFA,
 } ink_engine_t;
 
-void ink_matching_state_set_engine(ink_matching_state_t* state, ink_engine_t engine);
+void ink_matching_state_set_engine(nk_matching_state_t* state, ink_engine_t engine);
 
 /** The bit `1 << engine` for each engine that ran a part of the last matching. */
-uint32_t ink_matching_state_engines_used(const ink_matching_state_t* state);
+uint32_t ink_matching_state_engines_used(const nk_matching_state_t* state);
 
-bool ink_program_has_nfa(const ink_program_t* prog);
+bool ink_program_has_nfa(const nk_program_t* prog);
 
-bool ink_program_has_dfa(const ink_program_t* prog);
+bool ink_program_has_dfa(const nk_program_t* prog);
 
 const char* ink_nfa_op_name(size_t op);
 
-#define INK_UNSET SIZE_MAX
-
-typedef struct {
-  /** `2 * (num_captures + 1)` positions, given by the caller. */
-  size_t* captures;
-  size_t tried_at;
-} ink_match_t;
-
-/** On an error, such as a timeout, `*matched` is false even if a match was found before it stopped. */
-nk_error_t ink_search(
-  const ink_program_t* prog,
-  ink_matching_state_t* state,
-  const uint8_t* str,
-  size_t len,
-  size_t start,
-  size_t begin_of_matching,
-  ink_match_t* match,
-  bool* matched
-);
-
-/** `ink_search` on the unchanged string of the last search by `state` with `prog`, which may keep the memo table. */
+/**
+ * `nk_search` with `\G` at `begin_of_matching`, on the unchanged string of the
+ * last search by `state` with `prog`, which may keep the memo table.
+ */
 nk_error_t ink_search_again(
-  const ink_program_t* prog,
-  ink_matching_state_t* state,
+  const nk_program_t* prog,
+  nk_matching_state_t* state,
   const uint8_t* str,
   size_t len,
   size_t start,
   size_t begin_of_matching,
-  ink_match_t* match,
+  nk_match_t* match,
   bool* matched
 );
 
-/** `ink_search` only from `pos`, a boundary of the characters. */
+/** `nk_match_at` with `\G` at `begin_of_matching`. */
 nk_error_t ink_match_at(
-  const ink_program_t* prog,
-  ink_matching_state_t* state,
+  const nk_program_t* prog,
+  nk_matching_state_t* state,
   const uint8_t* str,
   size_t len,
   size_t pos,
   size_t begin_of_matching,
-  ink_match_t* match,
+  nk_match_t* match,
   bool* matched
 );
 
