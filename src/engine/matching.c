@@ -428,6 +428,10 @@ nk_error_t nk_search_next(
 // it is, and the marks every `BACK_PIECE` bytes keep each byte read a few times.
 #define BACK_PIECE 4096
 
+// The reverse DFA reads the string from its end, so a search with the DFA by
+// its choice uses it only after the tries that may have been short.
+#define BACK_TRIES_BEFORE_DFA 16
+
 typedef struct {
   const nk_program_t* prog;
   nk_matching_state_t* state;
@@ -600,6 +604,52 @@ static nk_error_t back_needle_target(back_cursor_t* c, size_t pos, size_t* targe
   return NK_SUCCESS;
 }
 
+static size_t back_dfa_after(const nk_program_t* prog, const nk_matching_state_t* state) {
+  ink_prefilter_kind_t kind = prog->prefilter.kind;
+  if (prog->alphabet.num_classes == 0 || kind == INK_PREFILTER_BEGIN_STRING || kind == INK_PREFILTER_BEGIN_MATCHING) {
+    return SIZE_MAX;
+  }
+  switch (state->engine) {
+    case INK_ENGINE_AUTO:
+      return BACK_TRIES_BEFORE_DFA;
+    case INK_ENGINE_DFA:
+      return 0;
+    default:
+      return SIZE_MAX;
+  }
+}
+
+// Moves `*pos` back to the last boundary at or before it where a match may
+// begin, `*none` if there is none, or leaves it if the reverse DFA gives up.
+static nk_error_t back_by_dfa(back_cursor_t* c, size_t* pos, bool* none) {
+  nk_matching_state_t* st = c->state;
+  st->engines_used |= ENGINE_BIT(INK_ENGINE_DFA);
+  size_t begin;
+  ink_dfa_result_t result;
+  nk_error_t err =
+    ink_dfa_last_begin(c->prog, &st->dfas[1], &st->check, st->dfa_limit, c->str, c->len, *pos, &begin, &result);
+  if (err != NK_SUCCESS || result == INK_DFA_GAVE_UP) {
+    return err;
+  }
+  if (result == INK_DFA_NO_MATCH) {
+    *none = true;
+    return NK_SUCCESS;
+  }
+  if (begin == *pos) {
+    return NK_SUCCESS;
+  }
+  size_t at;
+  if ((err = back_jump(c, begin, &at)) != NK_SUCCESS) {
+    return err;
+  }
+  // The DFA read back other characters than those read forward.
+  if (at != begin) {
+    return back_start(c, *pos, &at);
+  }
+  *pos = at;
+  return NK_SUCCESS;
+}
+
 nk_error_t nk_search_backward(
   const nk_program_t* program,
   nk_matching_state_t* state,
@@ -641,6 +691,8 @@ nk_error_t nk_search_backward(
     return err;
   }
   bool needle = back_has_needle(program);
+  size_t dfa_after = back_dfa_after(program, state);
+  size_t tries = 0;
   while (pos >= low) {
     if (needle) {
       size_t target;
@@ -656,12 +708,26 @@ nk_error_t nk_search_backward(
         continue;
       }
     }
+    if (tries >= dfa_after) {
+      dfa_after = SIZE_MAX;
+      size_t at = pos;
+      bool none = false;
+      err = back_by_dfa(&c, &at, &none);
+      if (err != NK_SUCCESS || none) {
+        return err;
+      }
+      if (at != pos) {
+        pos = at;
+        continue;
+      }
+    }
     if (back_may_begin(&c, pos)) {
       bool again = (state->engines_used & ENGINE_BIT(INK_ENGINE_BACKTRACK)) != 0;
       if (again && pf->max_reach != INK_PREFILTER_NO_BOUND && pos <= SIZE_MAX - 64 - pf->max_reach) {
         ink_memo_release_from(state, pos + pf->max_reach);
       }
       err = match_from(program, state, str, len, pos, start, again, match, out_matched);
+      tries++;
       if (err != NK_SUCCESS || *out_matched) {
         return err;
       }

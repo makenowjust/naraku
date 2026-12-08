@@ -323,6 +323,7 @@ static uint64_t fingerprint(const nk_program_t* prog) {
   h = hash_bytes(h, &prog->nfa.search_start, sizeof(prog->nfa.search_start));
   h = hash_bytes(h, prog->reverse_nfa.states, prog->reverse_nfa.num_states * sizeof(ink_nfa_state_t));
   h = hash_bytes(h, &prog->reverse_nfa.start, sizeof(prog->reverse_nfa.start));
+  h = hash_bytes(h, &prog->reverse_nfa.search_start, sizeof(prog->reverse_nfa.search_start));
   h = hash_bytes(h, prog->alphabet.ranges, prog->alphabet.num_ranges * 2 * sizeof(uint32_t));
   const ink_alphabet_t* a = &prog->alphabet;
   uint32_t specials[] = {a->num_classes, a->invalid, a->end, a->final_newline};

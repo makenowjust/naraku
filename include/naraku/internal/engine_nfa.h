@@ -178,4 +178,22 @@ nk_error_t ink_dfa_first(
   ink_dfa_result_t* result
 );
 
+/**
+ * The last position at or before `limit` where a match may begin, by the
+ * reverse DFA from the end of the string; the characters read back agree with
+ * those read forward only from a position that the caller knows to be a
+ * boundary of them.
+ */
+nk_error_t ink_dfa_last_begin(
+  const nk_program_t* prog,
+  ink_dfa_t* reverse,
+  ink_check_t* check,
+  size_t cache_limit,
+  const uint8_t* str,
+  size_t len,
+  size_t limit,
+  size_t* found,
+  ink_dfa_result_t* result
+);
+
 #endif

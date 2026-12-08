@@ -256,6 +256,7 @@ static nk_error_t automata_of(
     if (err != NK_SUCCESS) {
       return err;
     }
+    desc->reverse_nfa.search_start = nfa->reverse_search_start;
     desc->alphabet = alphabet_of(nfa->alphabet);
   }
   if (!lowered->absences.present) {

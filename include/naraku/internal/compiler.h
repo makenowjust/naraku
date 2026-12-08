@@ -1776,6 +1776,7 @@ typedef struct {
   uint32_t search_start;
   ink_alphabet_nfa_state_array_t* reverse_states;
   uint32_t reverse_start;
+  uint32_t reverse_search_start;
   ink_alphabet_classes_optional_t alphabet;
 } ink_automaton_nfa_t;
 
