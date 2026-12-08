@@ -273,8 +273,6 @@ static OnigWarnFunc onig_warn = onig_null_warn;
 static unsigned int match_stack_limit_size = 0;
 static unsigned int parse_depth_limit = NK_DEFAULT_MAX_PARSE_DEPTH;
 static OnigEncoding default_encoding = ONIG_ENCODING_ASCII;
-// The cache of the encodings left for the next compilation, which takes it atomically.
-static void* idle_encoding_cache = NULL;
 
 void onig_set_warn_func(OnigWarnFunc f) {
   onig_warn = f;
@@ -322,9 +320,6 @@ int onig_init(void) {
 }
 
 int onig_end(void) {
-#ifdef EXCHANGE_POINTER
-  nk_encoding_cache_free(EXCHANGE_POINTER(&idle_encoding_cache, NULL));
-#endif
   return ONIG_NORMAL;
 }
 
@@ -1010,21 +1005,6 @@ static int set_compiled(OnigRegex reg, nk_pattern_t* pattern, nk_program_t* prog
   return set_name_group_numbers(reg);
 }
 
-static nk_encoding_cache_t* take_encoding_cache(void) {
-  nk_encoding_cache_t* cache = NULL;
-#ifdef EXCHANGE_POINTER
-  cache = EXCHANGE_POINTER(&idle_encoding_cache, NULL);
-#endif
-  return cache != NULL ? cache : nk_encoding_cache_new();
-}
-
-static void leave_encoding_cache(nk_encoding_cache_t* cache) {
-#ifdef EXCHANGE_POINTER
-  cache = EXCHANGE_POINTER(&idle_encoding_cache, cache);
-#endif
-  nk_encoding_cache_free(cache);
-}
-
 static int compile(
   OnigRegex reg,
   const OnigUChar* pattern,
@@ -1053,12 +1033,12 @@ static int compile(
   nk_parser_error_t error = {.error = NK_SUCCESS};
   nk_pattern_t* compiled = NULL;
   nk_program_t* program = NULL;
-  nk_encoding_cache_t* cache = take_encoding_cache();
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
   if (cache == NULL) {
     return ONIGERR_MEMORY;
   }
   nk_error_t err = nk_pattern_new(pattern, pattern_end, nk, options, cache, &error, &compiled, &program);
-  leave_encoding_cache(cache);
+  nk_encoding_cache_free(cache);
   if (err != NK_SUCCESS) {
     if (einfo != NULL && error.error != NK_SUCCESS) {
       einfo->par = (OnigUChar*)pattern + error.offset;
@@ -1167,7 +1147,7 @@ int onig_reg_copy_body(OnigRegex reg, OnigRegex orig_reg) {
   }
   nk_pattern_t* pattern = NULL;
   nk_program_t* program = NULL;
-  nk_encoding_cache_t* cache = take_encoding_cache();
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
   if (cache == NULL) {
     return ONIGERR_MEMORY;
   }
@@ -1175,7 +1155,7 @@ int onig_reg_copy_body(OnigRegex reg, OnigRegex orig_reg) {
   if (err == NK_SUCCESS) {
     err = nk_program_new(pattern, orig_reg->enc->naraku_encoding, cache, NULL, &program);
   }
-  leave_encoding_cache(cache);
+  nk_encoding_cache_free(cache);
   if (err != NK_SUCCESS) {
     nk_pattern_free(pattern);
     return code_of(err);
