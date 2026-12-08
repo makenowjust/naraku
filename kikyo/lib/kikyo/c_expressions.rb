@@ -386,16 +386,16 @@ module Kikyo
     def compare_casts(left_ir, right_ir, left, right)
       lt = c_int(left_ir)
       rt = c_int(right_ir)
-      return [left, right] if lt.signed? == rt.signed? || left_ir.is_a?(IR::IntLit) || right_ir.is_a?(IR::IntLit)
+      return [left, right] if lt.signed? == rt.signed?
 
       signed, unsigned = lt.signed? ? [lt, rt] : [rt, lt]
-      return [left, right] if signed.max > unsigned.max
+      literal = left_ir.is_a?(IR::IntLit) || right_ir.is_a?(IR::IntLit)
+      return [left, right] if signed.max > unsigned.max && !literal
 
-      if lt.signed?
-        [text("(#{rt.c})#{operand(left, UNARY)}", UNARY), right]
-      else
-        [left, text("(#{lt.c})#{operand(right, UNARY)}", UNARY)]
-      end
+      type = unsigned.wide? ? unsigned : Types::I64
+      left = text("(#{type.c})#{operand(left, UNARY)}", UNARY) if lt != type
+      right = text("(#{type.c})#{operand(right, UNARY)}", UNARY) if rt != type
+      [left, right]
     end
 
     # The C type of an integer expression as C sees it.

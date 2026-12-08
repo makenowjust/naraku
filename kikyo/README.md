@@ -62,6 +62,7 @@ The available types are:
 - `nil` is only a value of `T?`, and a `T?` is used as `T` only where it is known not to be `nil`.
 - A set of bits has no `~` or arithmetic, and no `<<` but `1 << i` of a single bit; complement it with `^` against the full set.
 - `/` and `%` take a non-negative dividend and a positive divisor, and `*` of a signed type that may overflow is rejected.
+- A comparison of `i64` and `u64` is outside the subset.
 - An index is within its array, and `first`, `last` and `pop` are of a non-empty array.
 - `byteslice` is allowed only as an argument of a call of the C API.
 - `raise` raises only `PatternError.new(code, offset, length)`, `C::Error.from_code(code)` or an exception class of the translated files (`class Unsupported < StandardError; end`).

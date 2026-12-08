@@ -92,8 +92,8 @@ module Kikyo
     end
 
     def compare(op, left, right, node)
-      left = expression_literal(left, right)
-      right = expression_literal(right, left)
+      left = comparison_literal(left, right, node)
+      right = comparison_literal(right, left, node)
       lt = left.type
       rt = right.type
       if lt.is_a?(Types::Int) || rt.is_a?(Types::Int)
@@ -110,9 +110,20 @@ module Kikyo
       IR::Compare.new(op, left, right, node)
     end
 
+    def comparison_literal(ir, other, node)
+      return ir unless ir.type.is_a?(Types::Literal) && other.type.is_a?(Types::Int)
+
+      type = other.type
+      type = Types.int_for(ir.range, Types::INTS.values_at(:i32, :u32, :i64, :u64)) unless type.include?(ir.range)
+      raise error(node, "integer literal #{ir.value} is out of range") unless type
+
+      IR::IntLit.new(ir.value, type, ir.node)
+    end
+
     def comparable!(left, right, node)
       signed, unsigned = [left, right].partition { it.type.signed? }
       return if signed.empty? || unsigned.empty?
+      raise error(node, 'i64 and u64 have no common type') if signed[0].type == Types::I64 && unsigned[0].type == Types::INTS[:u64]
       return unless range_of(signed[0]).begin.negative? && unsigned[0].type.wide?
 
       raise error(node, "#{signed[0].type} that may be negative is compared with #{unsigned[0].type}")
