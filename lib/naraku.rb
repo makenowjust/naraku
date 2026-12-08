@@ -13,6 +13,6 @@ require_relative 'naraku/program'
 require_relative 'naraku/compiler'
 require_relative 'naraku/regexp'
 
-# Naraku, the regular expression engine, as a CRuby extension.
+# Naraku, the regular expression engine.
 module Naraku
 end

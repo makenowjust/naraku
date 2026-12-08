@@ -4,7 +4,7 @@
 
 A module, defined in `ext/naraku/compiler.c`, `lib/naraku/error.rb` and `lib/naraku/parse.rb`.
 
-Naraku, the regular expression engine, as a CRuby extension.
+Naraku, the regular expression engine.
 
 ## Modules and classes
 
