@@ -1,19 +1,16 @@
 # frozen_string_literal: true
 
 module Naraku
-  # A program of the matching, which the compiler makes of a pattern for an
-  # encoding. For the tests, the matchings read a fake clock by default, so
-  # that the timeout does not depend on the speed.
+  # A matching program compiled for one encoding.
   class Program
-    TEST_CLOCK_STEP_NS = 1_000_000
-    TEST_TIMEOUT_NS = 10_000_000_000
-    private_constant :TEST_CLOCK_STEP_NS, :TEST_TIMEOUT_NS
+    MONOTONIC_CLOCK = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC, :nanosecond) }
+    private_constant :MONOTONIC_CLOCK
 
     DEFAULT_MATCH_LIMITS = { # :nodoc:
       max_match_stack_size: C::DEFAULT_MAX_MATCH_STACK_SIZE,
       max_memo_table_size: C::DEFAULT_MAX_MEMO_TABLE_SIZE,
       max_dfa_cache_size: C::DEFAULT_MAX_DFA_CACHE_SIZE,
-      match_timeout_ns: TEST_TIMEOUT_NS,
+      match_timeout_ns: C::DEFAULT_MATCH_TIMEOUT_NS,
     }.freeze
 
     INSNS = Array.new(Internal.insn_count) do |op| # :nodoc:
@@ -55,7 +52,7 @@ module Naraku
       @state = C.matching_state_new
       @clock_now = 0
       @interrupt_calls = 0
-      self.clock_step = TEST_CLOCK_STEP_NS
+      C.matching_state_set_clock(@state, MONOTONIC_CLOCK)
     end
 
     # :nodoc:

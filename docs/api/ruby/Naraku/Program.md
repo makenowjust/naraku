@@ -4,9 +4,7 @@
 
 A class, defined in `lib/naraku/program.rb`.
 
-A program of the matching, which the compiler makes of a pattern for an
-encoding. For the tests, the matchings read a fake clock by default, so
-that the timeout does not depend on the speed.
+A matching program compiled for one encoding.
 
 ## Instance methods
 
