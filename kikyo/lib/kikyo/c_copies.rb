@@ -87,7 +87,7 @@ module Kikyo
       out.doc(wrap(doc))
       c = Types.c_value(type)
       value = Types.reference?(type) ? "const #{c} value" : "#{c} value"
-      params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text(value), text("#{c}* out_value")]
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text(value), text("#{c}* out_value")]
       out.function_head('static inline nk_error_t', Call.new(self.class.function(type), params), ' {')
     end
 

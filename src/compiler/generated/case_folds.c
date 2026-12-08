@@ -5,7 +5,7 @@
 
 static nk_error_t ink_case_folds_fold_classes(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_case_folds_t* self,
   nk_case_fold_t case_fold,
   nk_charset_mode_t mode,
@@ -13,7 +13,7 @@ static nk_error_t ink_case_folds_fold_classes(
 );
 static nk_error_t ink_case_folds_multi_folds_of(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_case_folds_t* self,
   nk_case_fold_t case_fold,
   nk_charset_mode_t mode,
@@ -21,7 +21,7 @@ static nk_error_t ink_case_folds_multi_folds_of(
 );
 static nk_error_t ink_case_folds_classes_of(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_case_folds_t* self,
   nk_case_fold_t case_fold,
   nk_charset_mode_t mode,
@@ -32,7 +32,7 @@ static size_t ink_case_folds_next_class(ink_u32_array_t* elements, size_t i);
 
 nk_error_t ink_case_folds_init(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_case_folds_t* self,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache
@@ -53,7 +53,7 @@ nk_error_t ink_case_folds_init(
 
 nk_error_t ink_case_folds_fold(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_case_folds_t* self,
   uint32_t code,
   nk_case_fold_t case_fold,
@@ -73,7 +73,7 @@ nk_error_t ink_case_folds_fold(
 
 nk_error_t ink_case_folds_simple_classes(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_case_folds_t* self,
   nk_case_fold_t case_fold,
   nk_charset_mode_t mode,
@@ -91,7 +91,7 @@ nk_error_t ink_case_folds_simple_classes(
 
 nk_error_t ink_case_folds_multi_folds(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_case_folds_t* self,
   nk_case_fold_t case_fold,
   nk_charset_mode_t mode,
@@ -118,7 +118,7 @@ nk_error_t ink_case_folds_multi_folds(
 
 nk_error_t ink_case_folds_folded_from_others(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_case_folds_t* self,
   uint32_t code,
   nk_case_fold_t case_fold,
@@ -137,7 +137,7 @@ nk_error_t ink_case_folds_folded_from_others(
 
 nk_error_t ink_case_folds_classes(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_case_folds_t* self,
   nk_case_fold_t case_fold,
   nk_charset_mode_t mode,
@@ -163,7 +163,7 @@ nk_error_t ink_case_folds_classes(
 
 nk_error_t ink_case_folds_folding_to(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_case_folds_t* self,
   ink_u32_array_t* folded,
   nk_case_fold_t case_fold,
@@ -171,7 +171,7 @@ nk_error_t ink_case_folds_folding_to(
   ink_u32_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u32_array_t* codes;
   err = ink_u32_array_new(compiler, arena, &codes);
@@ -223,7 +223,7 @@ nk_error_t ink_case_folds_folding_to(
  */
 static nk_error_t ink_case_folds_fold_classes(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_case_folds_t* self,
   nk_case_fold_t case_fold,
   nk_charset_mode_t mode,
@@ -257,14 +257,14 @@ static int ink_case_folds_multi_folds_of_block(const void* left, const void* rig
 
 static nk_error_t ink_case_folds_multi_folds_of(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_case_folds_t* self,
   nk_case_fold_t case_fold,
   nk_charset_mode_t mode,
   ink_u32_to_u32_array_map_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_case_folds_multi_fold_array_t* folds;
   err = ink_case_folds_multi_fold_array_new(compiler, scratch, &folds);
@@ -325,14 +325,14 @@ static nk_error_t ink_case_folds_multi_folds_of(
 
 static nk_error_t ink_case_folds_classes_of(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_case_folds_t* self,
   nk_case_fold_t case_fold,
   nk_charset_mode_t mode,
   ink_u32_array_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u32_array_array_t* classes;
   err = ink_u32_array_array_new(compiler, arena, &classes);

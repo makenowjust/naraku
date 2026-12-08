@@ -66,7 +66,7 @@ module Kikyo
       elem = Types.c_value(type.elem)
       out.line
       out.doc(['Makes an empty array with room for `cap` items, into which a function of the C API writes.'])
-      params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text('size_t cap'), text("#{type.c}** out_array")]
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text('size_t cap'), text("#{type.c}** out_array")]
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :new_capacity), params), ' {')
       out.indented do
         out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, arena, out_array);")
@@ -88,7 +88,7 @@ module Kikyo
       elem = Types.c_value(type.elem)
       out.line
       out.doc(['Makes a new array of the `len` items at `items` (copies of them).'])
-      params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text("const #{elem}* items"), text('size_t len'), text("#{type.c}** out_array")]
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{elem}* items"), text('size_t len'), text("#{type.c}** out_array")]
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :from), params), ' {')
       out.indented do
         out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, arena, out_array);")
@@ -112,7 +112,7 @@ module Kikyo
       elem = Types.c_value(type.elem)
       out.line
       out.doc(['Makes an array that shares the `len` items at `items`, which are not written.'])
-      params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text("const #{elem}* items"), text('size_t len'), text("#{type.c}** out_array")]
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{elem}* items"), text('size_t len'), text("#{type.c}** out_array")]
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :view), params), ' {')
       out.indented do
         out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, arena, out_array);")
@@ -129,7 +129,7 @@ module Kikyo
       codes = type.elem
       out.line
       out.doc(['Makes a new array of the strings of `strings`, each an array of its codes.'])
-      params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text('nk_strings_t strings'), text("#{type.c}** out_array")]
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text('nk_strings_t strings'), text("#{type.c}** out_array")]
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :of_strings), params), ' {')
       out.indented do
         out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, arena, out_array);")

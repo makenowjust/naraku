@@ -4,43 +4,43 @@
 #include <naraku/internal/compiler.h>
 
 static size_t ink_builder_call_target(ink_builder_t* self, uint32_t num);
-static nk_error_t ink_builder_check_keeps(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self);
+static nk_error_t ink_builder_check_keeps(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self);
 static nk_error_t ink_builder_reaches_keep(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   ink_tree_node_t node,
   bool* out_result
 );
 static bool ink_builder_lookaround(nk_assertion_type_t type);
 static nk_error_t
-ink_builder_check_recursion(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t call);
+ink_builder_check_recursion(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t call);
 static void ink_builder_find_called_groups(ink_builder_t* self);
-static nk_error_t ink_builder_check_names(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self);
-static nk_error_t ink_builder_collect_class_sets(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self);
-static nk_error_t ink_builder_run(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self);
+static nk_error_t ink_builder_check_names(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self);
+static nk_error_t ink_builder_collect_class_sets(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self);
+static nk_error_t ink_builder_run(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self);
 static nk_error_t
-ink_builder_step(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, ink_builder_task_t task);
-static nk_error_t ink_builder_build(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i);
-static nk_error_t ink_builder_build_child(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i);
+ink_builder_step(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, ink_builder_task_t task);
+static nk_error_t ink_builder_build(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i);
+static nk_error_t ink_builder_build_child(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i);
 static bool ink_builder_child(ink_builder_t* self, size_t i);
 static nk_error_t ink_builder_children_of(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t i,
   ink_usize_array_t** out_result
 );
 static nk_error_t ink_builder_build_literal(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t i,
   ink_u8_array_t* buf
 );
 static nk_error_t ink_builder_folded_from_others(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   uint32_t code,
   ink_tree_node_t node,
@@ -48,61 +48,61 @@ static nk_error_t ink_builder_folded_from_others(
 );
 static nk_error_t ink_builder_codes_of(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   ink_u8_array_t* bytes,
   ink_u32_array_t** out_result
 );
 static nk_error_t ink_builder_encode(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   uint32_t code,
   ink_u8_array_t** out_result
 );
 static nk_error_t ink_builder_encode_all(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   ink_u32_array_t* codes,
   ink_u8_array_t** out_result
 );
 static nk_error_t
-ink_builder_fold_of(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i, size_t* out_result);
+ink_builder_fold_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i, size_t* out_result);
 static nk_charset_mode_t ink_builder_mode_of(ink_builder_t* self, size_t i);
 static nk_scheme_t ink_builder_scheme(ink_builder_t* self);
 static nk_error_t ink_builder_add_read(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t block,
   ink_ir_op_t forward,
   ink_ir_op_t backward
 );
 static nk_error_t
-ink_builder_read_str(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, ink_u8_array_t* bytes);
+ink_builder_read_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, ink_u8_array_t* bytes);
 static nk_error_t
-ink_builder_read_set(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, ink_range_array_t* ranges);
-static nk_error_t ink_builder_read_any(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t block);
+ink_builder_read_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, ink_range_array_t* ranges);
+static nk_error_t ink_builder_read_any(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t block);
 static nk_error_t ink_builder_read_fold_str(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   ink_u32_array_t* codes,
   size_t i
 );
 static nk_error_t ink_builder_char_name_bytes(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t i,
   ink_u8_array_t** out_result
 );
 static nk_error_t
-ink_builder_build_char_set(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i);
+ink_builder_build_char_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i);
 static nk_error_t ink_builder_read_sequences(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t i,
   ink_range_array_t* ranges,
@@ -111,7 +111,7 @@ static nk_error_t ink_builder_read_sequences(
 );
 static nk_error_t ink_builder_add_folded_ways(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   ink_builder_task_array_t* ways,
   size_t i,
@@ -119,14 +119,14 @@ static nk_error_t ink_builder_add_folded_ways(
 );
 static nk_error_t ink_builder_new_trie(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   ink_u32_array_array_t* sequences,
   size_t* out_result
 );
 static nk_error_t ink_builder_trie_child(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t node,
   ink_u8_array_t* unit,
@@ -134,7 +134,7 @@ static nk_error_t ink_builder_trie_child(
 );
 static nk_error_t ink_builder_add_trie_child(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t node,
   ink_u8_array_t* unit,
@@ -142,14 +142,14 @@ static nk_error_t ink_builder_add_trie_child(
 );
 static nk_error_t ink_builder_add_trie_node(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   ink_u8_array_t* unit,
   size_t* out_result
 );
 static nk_error_t ink_builder_add_trie_ways(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   ink_builder_task_array_t* ways,
   size_t node,
@@ -157,65 +157,71 @@ static nk_error_t ink_builder_add_trie_ways(
 );
 static nk_error_t ink_builder_read_trie(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t trie,
   ink_u8_array_t* bytes,
   bool shorter_first
 );
-static nk_error_t ink_builder_build_newline(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self);
+static nk_error_t ink_builder_build_newline(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self);
 static nk_error_t
-ink_builder_build_assertion(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i);
+ink_builder_build_assertion(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i);
 static nk_error_t ink_builder_build_lookaround(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t i,
   ink_direction_t dir,
   bool positive
 );
-static nk_error_t ink_builder_build_concat(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i);
-static nk_error_t ink_builder_build_alt(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i);
+static nk_error_t ink_builder_build_concat(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i);
+static nk_error_t ink_builder_build_alt(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i);
+static nk_error_t ink_builder_push_ways(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_builder_t* self,
+  ink_builder_task_array_t* ways
+);
+static nk_error_t ink_builder_begin_atomic(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self);
 static nk_error_t
-ink_builder_push_ways(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, ink_builder_task_array_t* ways);
-static nk_error_t ink_builder_begin_atomic(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self);
-static nk_error_t ink_builder_build_absence(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i);
+ink_builder_build_absence(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i);
 static nk_error_t ink_builder_absence_ranges(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t shortest_match,
   size_t block
 );
-static nk_error_t ink_builder_build_capture(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i);
 static nk_error_t
-ink_builder_build_back_ref(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i);
+ink_builder_build_capture(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i);
+static nk_error_t
+ink_builder_build_back_ref(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i);
 static nk_error_t ink_builder_descending(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_u32_array_t* nums,
   ink_u32_array_t** out_result
 );
 static uint32_t ink_builder_level_of(ink_builder_t* self, size_t i);
 static nk_error_t
-ink_builder_build_conditional(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i);
-static nk_error_t ink_builder_build_call(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i);
+ink_builder_build_conditional(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i);
+static nk_error_t ink_builder_build_call(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i);
 static bool ink_builder_nested_call(ink_builder_t* self, size_t i);
 static nk_error_t
-ink_builder_call_subroutine(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, uint32_t num);
+ink_builder_call_subroutine(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, uint32_t num);
 static nk_error_t ink_builder_add_subroutine(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   ink_builder_subroutine_t key,
   size_t* out_result
 );
-static nk_error_t ink_builder_build_subroutines(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self);
+static nk_error_t ink_builder_build_subroutines(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self);
 static nk_error_t
-ink_builder_build_quantifier(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i);
+ink_builder_build_quantifier(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i);
 static nk_error_t ink_builder_repeat_rest(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t node,
   uint32_t min,
@@ -226,7 +232,7 @@ static nk_error_t ink_builder_repeat_rest(
 static size_t ink_builder_subtree_size(ink_builder_t* self, size_t i);
 static nk_error_t ink_builder_counted_repeat(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t child,
   uint32_t min,
@@ -234,11 +240,16 @@ static nk_error_t ink_builder_counted_repeat(
   bool greedy,
   bool checks_empty
 );
-static nk_error_t
-ink_builder_uncounted_loop(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t child, bool greedy);
+static nk_error_t ink_builder_uncounted_loop(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_builder_t* self,
+  size_t child,
+  bool greedy
+);
 static nk_error_t ink_builder_optionals(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t child,
   bool greedy,
@@ -246,7 +257,7 @@ static nk_error_t ink_builder_optionals(
 );
 static nk_error_t ink_builder_enter_region(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   ink_ir_region_kind_t kind,
   size_t entry,
@@ -256,7 +267,7 @@ static void ink_builder_leave_region(ink_builder_t* self, size_t parent);
 
 nk_error_t ink_builder_init(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   ink_tree_t* tree,
   const nk_encoding_t* enc,
@@ -353,7 +364,7 @@ nk_error_t ink_builder_init(
 
 nk_error_t ink_builder_build_pattern(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   uint32_t num_captures,
   size_t recursion,
@@ -435,7 +446,7 @@ static size_t ink_builder_call_target(ink_builder_t* self, uint32_t num) {
  * `\K` in a lookaround, or in a group that a call in it reaches, is an
  * error, so that a match does not begin after its end or before the search.
  */
-static nk_error_t ink_builder_check_keeps(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self) {
+static nk_error_t ink_builder_check_keeps(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self) {
   nk_error_t err;
   size_t lookaround_end = 0;
   ink_tree_node_array_t* nodes = self->tree->nodes;
@@ -459,7 +470,7 @@ static nk_error_t ink_builder_check_keeps(ink_compiler_t* compiler, nk_arena_t* 
 
 static nk_error_t ink_builder_reaches_keep(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   ink_tree_node_t node,
   bool* out_result
@@ -501,7 +512,7 @@ static bool ink_builder_lookaround(nk_assertion_type_t type) {
 }
 
 static nk_error_t
-ink_builder_check_recursion(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t call) {
+ink_builder_check_recursion(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t call) {
   (void)arena;
   if (call == SIZE_MAX) {
     return NK_SUCCESS;
@@ -531,9 +542,9 @@ static void ink_builder_find_called_groups(ink_builder_t* self) {
  * Checked before the build, in the order of the pattern, so that the first
  * error is given.
  */
-static nk_error_t ink_builder_check_names(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self) {
+static nk_error_t ink_builder_check_names(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_tree_class_expr_t expr = (ink_tree_class_expr_t){0};
   ink_tree_node_array_t* nodes = self->tree->nodes;
@@ -594,7 +605,7 @@ static nk_error_t ink_builder_check_names(ink_compiler_t* compiler, nk_arena_t* 
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-static nk_error_t ink_builder_collect_class_sets(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self) {
+static nk_error_t ink_builder_collect_class_sets(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self) {
   nk_error_t err;
   ink_tree_node_array_t* nodes = self->tree->nodes;
   for (size_t i = 0; i < nodes->len; i++) {
@@ -618,7 +629,7 @@ static nk_error_t ink_builder_collect_class_sets(ink_compiler_t* compiler, nk_ar
   return NK_SUCCESS;
 }
 
-static nk_error_t ink_builder_run(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self) {
+static nk_error_t ink_builder_run(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self) {
   nk_error_t err;
   while (self->tasks->len != 0) {
     INK_ASSERT(self->tasks->len > 0);
@@ -634,7 +645,7 @@ static nk_error_t ink_builder_run(ink_compiler_t* compiler, nk_arena_t* arena, i
 }
 
 static nk_error_t
-ink_builder_step(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, ink_builder_task_t task) {
+ink_builder_step(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, ink_builder_task_t task) {
   nk_error_t err;
   switch (task.tag) {
     case INK_BUILDER_TASK_BUILD:
@@ -811,9 +822,9 @@ ink_builder_step(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* sel
   return NK_SUCCESS;
 }
 
-static nk_error_t ink_builder_build(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i) {
+static nk_error_t ink_builder_build(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_tree_node_t node = self->tree->nodes->items[i];
   switch (node.type) {
@@ -987,7 +998,7 @@ static nk_error_t ink_builder_build(ink_compiler_t* compiler, nk_arena_t* arena,
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-static nk_error_t ink_builder_build_child(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i) {
+static nk_error_t ink_builder_build_child(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
   nk_error_t err;
   if (ink_builder_child(self, i)) {
     INK_ASSERT(i <= SIZE_MAX - 1);
@@ -1011,7 +1022,7 @@ static bool ink_builder_child(ink_builder_t* self, size_t i) {
 
 static nk_error_t ink_builder_children_of(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t i,
   ink_usize_array_t** out_result
@@ -1042,13 +1053,13 @@ static nk_error_t ink_builder_children_of(
  */
 static nk_error_t ink_builder_build_literal(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t i,
   ink_u8_array_t* buf
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_tree_node_t node = self->tree->nodes->items[i];
   if (!node.ignore_case) {
@@ -1168,7 +1179,7 @@ static nk_error_t ink_builder_build_literal(
 
 static nk_error_t ink_builder_folded_from_others(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   uint32_t code,
   ink_tree_node_t node,
@@ -1187,7 +1198,7 @@ static nk_error_t ink_builder_folded_from_others(
 
 static nk_error_t ink_builder_codes_of(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   ink_u8_array_t* bytes,
   ink_u32_array_t** out_result
@@ -1218,7 +1229,7 @@ static nk_error_t ink_builder_codes_of(
 
 static nk_error_t ink_builder_encode(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   uint32_t code,
   ink_u8_array_t** out_result
@@ -1242,13 +1253,13 @@ static nk_error_t ink_builder_encode(
 
 static nk_error_t ink_builder_encode_all(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   ink_u32_array_t* codes,
   ink_u8_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u8_array_t* bytes;
   err = ink_u8_array_new(compiler, scratch, &bytes);
@@ -1273,7 +1284,7 @@ static nk_error_t ink_builder_encode_all(
 }
 
 static nk_error_t
-ink_builder_fold_of(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i, size_t* out_result) {
+ink_builder_fold_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i, size_t* out_result) {
   ink_tree_node_t node = self->tree->nodes->items[i];
   return ink_ir_fold(
     compiler,
@@ -1294,7 +1305,7 @@ static nk_scheme_t ink_builder_scheme(ink_builder_t* self) {
 
 static nk_error_t ink_builder_add_read(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t block,
   ink_ir_op_t forward,
@@ -1304,7 +1315,7 @@ static nk_error_t ink_builder_add_read(
 }
 
 static nk_error_t
-ink_builder_read_str(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, ink_u8_array_t* bytes) {
+ink_builder_read_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, ink_u8_array_t* bytes) {
   nk_error_t err;
   size_t str;
   err = ink_ir_str(compiler, arena, self->ir, bytes, &str);
@@ -1322,7 +1333,7 @@ ink_builder_read_str(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t*
 }
 
 static nk_error_t
-ink_builder_read_set(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, ink_range_array_t* ranges) {
+ink_builder_read_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, ink_range_array_t* ranges) {
   nk_error_t err;
   size_t set;
   err = ink_ir_set(compiler, arena, self->ir, ranges, &set);
@@ -1339,7 +1350,8 @@ ink_builder_read_set(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t*
   );
 }
 
-static nk_error_t ink_builder_read_any(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t block) {
+static nk_error_t
+ink_builder_read_any(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t block) {
   return ink_builder_add_read(
     compiler,
     arena,
@@ -1352,7 +1364,7 @@ static nk_error_t ink_builder_read_any(ink_compiler_t* compiler, nk_arena_t* are
 
 static nk_error_t ink_builder_read_fold_str(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   ink_u32_array_t* codes,
   size_t i
@@ -1380,13 +1392,13 @@ static nk_error_t ink_builder_read_fold_str(
 
 static nk_error_t ink_builder_char_name_bytes(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t i,
   ink_u8_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_tree_node_t node = self->tree->nodes->items[i];
   ink_tree_class_expr_t expr = self->tree->exprs->items[node.expr];
@@ -1414,9 +1426,9 @@ static nk_error_t ink_builder_char_name_bytes(
  * the shorter first; under it, the longer first. Neither is atomic.
  */
 static nk_error_t
-ink_builder_build_char_set(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i) {
+ink_builder_build_char_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_tree_node_t node = self->tree->nodes->items[i];
   if (node.class_sets) {
@@ -1467,7 +1479,7 @@ ink_builder_build_char_set(ink_compiler_t* compiler, nk_arena_t* arena, ink_buil
 
 static nk_error_t ink_builder_read_sequences(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t i,
   ink_range_array_t* ranges,
@@ -1475,7 +1487,7 @@ static nk_error_t ink_builder_read_sequences(
   bool shorter_first
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   if (sequences->len == 0) {
     err = ink_builder_read_set(compiler, arena, self, ranges);
@@ -1584,14 +1596,14 @@ static nk_error_t ink_builder_read_sequences(
 
 static nk_error_t ink_builder_add_folded_ways(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   ink_builder_task_array_t* ways,
   size_t i,
   ink_u32_array_t* folded
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_tree_node_t node = self->tree->nodes->items[i];
   size_t n = 1;
@@ -1669,13 +1681,13 @@ static nk_error_t ink_builder_add_folded_ways(
 
 static nk_error_t ink_builder_new_trie(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   ink_u32_array_array_t* sequences,
   size_t* out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   size_t root;
   ink_u8_array_t* array;
@@ -1743,7 +1755,7 @@ static nk_error_t ink_builder_new_trie(
 
 static nk_error_t ink_builder_trie_child(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t node,
   ink_u8_array_t* unit,
@@ -1769,7 +1781,7 @@ static nk_error_t ink_builder_trie_child(
 
 static nk_error_t ink_builder_add_trie_child(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t node,
   ink_u8_array_t* unit,
@@ -1791,7 +1803,7 @@ static nk_error_t ink_builder_add_trie_child(
 
 static nk_error_t ink_builder_add_trie_node(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   ink_u8_array_t* unit,
   size_t* out_result
@@ -1824,14 +1836,14 @@ static nk_error_t ink_builder_add_trie_node(
  */
 static nk_error_t ink_builder_add_trie_ways(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   ink_builder_task_array_t* ways,
   size_t node,
   bool shorter_first
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_usize_array_t* array = self->trie_children->items[node];
   for (size_t i = 0; i < array->len; i++) {
@@ -1900,14 +1912,14 @@ static nk_error_t ink_builder_add_trie_ways(
 
 static nk_error_t ink_builder_read_trie(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t trie,
   ink_u8_array_t* bytes,
   bool shorter_first
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   err = ink_builder_read_str(compiler, arena, self, bytes);
   if (err != NK_SUCCESS) {
@@ -1943,9 +1955,9 @@ static nk_error_t ink_builder_read_trie(
 /**
  * `\R` is atomic: CR LF is not given back.
  */
-static nk_error_t ink_builder_build_newline(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self) {
+static nk_error_t ink_builder_build_newline(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u8_array_t* crlf;
   ink_u32_array_t* array;
@@ -2048,7 +2060,7 @@ static nk_error_t ink_builder_build_newline(ink_compiler_t* compiler, nk_arena_t
 }
 
 static nk_error_t
-ink_builder_build_assertion(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i) {
+ink_builder_build_assertion(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
   nk_error_t err;
   ink_tree_node_t node = self->tree->nodes->items[i];
   switch (node.assertion_type) {
@@ -2209,7 +2221,7 @@ ink_builder_build_assertion(ink_compiler_t* compiler, nk_arena_t* arena, ink_bui
  */
 static nk_error_t ink_builder_build_lookaround(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t i,
   ink_direction_t dir,
@@ -2379,9 +2391,10 @@ static nk_error_t ink_builder_build_lookaround(
   return ink_builder_build_child(compiler, arena, self, i);
 }
 
-static nk_error_t ink_builder_build_concat(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i) {
+static nk_error_t
+ink_builder_build_concat(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_usize_array_t* children;
   err = ink_builder_children_of(compiler, scratch, self, i, &children);
@@ -2414,9 +2427,9 @@ static nk_error_t ink_builder_build_concat(ink_compiler_t* compiler, nk_arena_t*
  * Adjacent branches that read one character each are one set: they set no
  * group, so the later ones fail where the first one failed.
  */
-static nk_error_t ink_builder_build_alt(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i) {
+static nk_error_t ink_builder_build_alt(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_usize_array_t* children;
   err = ink_builder_children_of(compiler, scratch, self, i, &children);
@@ -2497,7 +2510,7 @@ static nk_error_t ink_builder_build_alt(ink_compiler_t* compiler, nk_arena_t* ar
 
 static nk_error_t ink_builder_push_ways(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   ink_builder_task_array_t* ways
 ) {
@@ -2566,7 +2579,7 @@ static nk_error_t ink_builder_push_ways(
   return NK_SUCCESS;
 }
 
-static nk_error_t ink_builder_begin_atomic(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self) {
+static nk_error_t ink_builder_begin_atomic(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self) {
   nk_error_t err;
   size_t index = ink_ir_new_atomic(self->ir);
   err = ink_ir_add_op(
@@ -2622,7 +2635,7 @@ static nk_error_t ink_builder_begin_atomic(ink_compiler_t* compiler, nk_arena_t*
  * that the captures made in X do not stay.
  */
 static nk_error_t
-ink_builder_build_absence(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i) {
+ink_builder_build_absence(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
   nk_error_t err;
   size_t index = ink_ir_new_shortest_match(self->ir);
   size_t head;
@@ -2767,7 +2780,7 @@ ink_builder_build_absence(ink_compiler_t* compiler, nk_arena_t* arena, ink_build
 
 static nk_error_t ink_builder_absence_ranges(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t shortest_match,
   size_t block
@@ -2869,7 +2882,7 @@ static nk_error_t ink_builder_absence_ranges(
 }
 
 static nk_error_t
-ink_builder_build_capture(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i) {
+ink_builder_build_capture(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
   nk_error_t err;
   uint32_t num = self->tree->nodes->items[i].capture_num;
   if (num > 0) {
@@ -2928,9 +2941,9 @@ ink_builder_build_capture(ink_compiler_t* compiler, nk_arena_t* arena, ink_build
  * and matches, and does not come back to try the others.
  */
 static nk_error_t
-ink_builder_build_back_ref(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i) {
+ink_builder_build_back_ref(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   size_t fold = 0;
   ink_tree_node_t node = self->tree->nodes->items[i];
@@ -3043,12 +3056,12 @@ static int ink_builder_descending_block(const void* left, const void* right, voi
 
 static nk_error_t ink_builder_descending(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_u32_array_t* nums,
   ink_u32_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u32_array_t* sorted;
   err = ink_u32_array_dup(compiler, scratch, nums, &sorted);
@@ -3093,9 +3106,9 @@ static uint32_t ink_builder_level_of(ink_builder_t* self, size_t i) {
 }
 
 static nk_error_t
-ink_builder_build_conditional(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i) {
+ink_builder_build_conditional(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_tree_node_t node = self->tree->nodes->items[i];
   size_t yes;
@@ -3222,7 +3235,7 @@ ink_builder_build_conditional(ink_compiler_t* compiler, nk_arena_t* arena, ink_b
 /**
  * A call reads the group one depth deeper.
  */
-static nk_error_t ink_builder_build_call(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i) {
+static nk_error_t ink_builder_build_call(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
   nk_error_t err;
   uint32_t num = self->tree->nodes->items[i].capture_num;
   if (self->inlined->items[i]) {
@@ -3242,7 +3255,7 @@ static bool ink_builder_nested_call(ink_builder_t* self, size_t i) {
 }
 
 static nk_error_t
-ink_builder_call_subroutine(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, uint32_t num) {
+ink_builder_call_subroutine(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, uint32_t num) {
   nk_error_t err;
   ink_builder_subroutine_t key = (ink_builder_subroutine_t){.group = num, .dir = self->dir};
   size_t index;
@@ -3284,7 +3297,7 @@ ink_builder_call_subroutine(ink_compiler_t* compiler, nk_arena_t* arena, ink_bui
 
 static nk_error_t ink_builder_add_subroutine(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   ink_builder_subroutine_t key,
   size_t* out_result
@@ -3308,7 +3321,7 @@ static nk_error_t ink_builder_add_subroutine(
   return NK_SUCCESS;
 }
 
-static nk_error_t ink_builder_build_subroutines(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self) {
+static nk_error_t ink_builder_build_subroutines(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self) {
   nk_error_t err;
   self->in_subroutine = true;
   size_t k = 0;
@@ -3381,7 +3394,7 @@ static nk_error_t ink_builder_build_subroutines(ink_compiler_t* compiler, nk_are
  * nothing more.
  */
 static nk_error_t
-ink_builder_build_quantifier(ink_compiler_t* compiler, nk_arena_t* arena, ink_builder_t* self, size_t i) {
+ink_builder_build_quantifier(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
   nk_error_t err;
   size_t index = i;
   uint32_t min = self->tree->nodes->items[i].lower_bound;
@@ -3457,7 +3470,7 @@ ink_builder_build_quantifier(ink_compiler_t* compiler, nk_arena_t* arena, ink_bu
 
 static nk_error_t ink_builder_repeat_rest(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t node,
   uint32_t min,
@@ -3516,7 +3529,7 @@ static size_t ink_builder_subtree_size(ink_builder_t* self, size_t i) {
 
 static nk_error_t ink_builder_counted_repeat(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t child,
   uint32_t min,
@@ -3653,7 +3666,7 @@ static nk_error_t ink_builder_counted_repeat(
 
 static nk_error_t ink_builder_uncounted_loop(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t child,
   bool greedy
@@ -3784,7 +3797,7 @@ static nk_error_t ink_builder_uncounted_loop(
 
 static nk_error_t ink_builder_optionals(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   size_t child,
   bool greedy,
@@ -3847,7 +3860,7 @@ static nk_error_t ink_builder_optionals(
 
 static nk_error_t ink_builder_enter_region(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_builder_t* self,
   ink_ir_region_kind_t kind,
   size_t entry,

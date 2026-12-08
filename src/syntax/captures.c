@@ -29,7 +29,7 @@ static inline bool can_mul_size(size_t left, size_t right) {
   return left == 0 || right <= SIZE_MAX / left;
 }
 
-static inline bool should_rehash_after_put(const nk_capture_names_map_t* map, bool* out_should_rehash) {
+static inline bool should_rehash_after_put(const ink_capture_names_map_t* map, bool* out_should_rehash) {
   size_t used_after_put = 0;
   if (!checked_add_size(map->buckets_used, 1, &used_after_put)) {
     return false;
@@ -67,9 +67,9 @@ static uint64_t pbuf_hash(const nk_pbuf_t* pbuf) {
   return h;
 }
 
-static nk_error_t capture_names_map_init(nk_arena_t* arena, nk_capture_names_map_t** out_map) {
-  nk_capture_names_map_t* map = NULL;
-  nk_error_t err = ink_arena_alloc(arena, sizeof(nk_capture_names_map_t), (void**)&map);
+static nk_error_t capture_names_map_init(ink_arena_t* arena, ink_capture_names_map_t** out_map) {
+  ink_capture_names_map_t* map = NULL;
+  nk_error_t err = ink_arena_alloc(arena, sizeof(ink_capture_names_map_t), (void**)&map);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -90,7 +90,7 @@ static nk_error_t capture_names_map_init(nk_arena_t* arena, nk_capture_names_map
   return NK_SUCCESS;
 }
 
-static nk_error_t capture_names_map_rehash(nk_arena_t* arena, nk_capture_names_map_t* map, size_t new_len) {
+static nk_error_t capture_names_map_rehash(ink_arena_t* arena, ink_capture_names_map_t* map, size_t new_len) {
   if (new_len == 0) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
@@ -130,7 +130,7 @@ static nk_error_t capture_names_map_rehash(nk_arena_t* arena, nk_capture_names_m
 }
 
 static nk_error_t
-capture_names_map_get(const nk_capture_names_map_t* map, const nk_pbuf_t* name_buf, size_t* out_index) {
+capture_names_map_get(const ink_capture_names_map_t* map, const nk_pbuf_t* name_buf, size_t* out_index) {
   if (map == NULL || map->buckets_len == 0) {
     return NK_ERR_UNDEFINED_GROUP;
   }
@@ -154,8 +154,8 @@ capture_names_map_get(const nk_capture_names_map_t* map, const nk_pbuf_t* name_b
 }
 
 static nk_error_t capture_names_map_put(
-  nk_arena_t* arena,
-  nk_capture_names_map_t* map,
+  ink_arena_t* arena,
+  ink_capture_names_map_t* map,
   const nk_pbuf_t* name_buf,
   size_t capture_entry_index
 ) {
@@ -196,7 +196,7 @@ static nk_error_t capture_names_map_put(
   return NK_ERR_INTERNAL_ERROR;
 }
 
-void ink_clear_capture_data(nk_parser_t* parser) {
+void ink_clear_capture_data(ink_parser_t* parser) {
   // The old data stays in the arena until the parser is freed.
   parser->capture_entries = NULL;
   parser->capture_entries_len = 0;
@@ -204,7 +204,7 @@ void ink_clear_capture_data(nk_parser_t* parser) {
   parser->capture_names_map = NULL;
 }
 
-nk_error_t ink_append_capture_num(nk_arena_t* arena, nk_capture_entry_t* entry, uint32_t capture_num) {
+nk_error_t ink_append_capture_num(ink_arena_t* arena, ink_capture_entry_t* entry, uint32_t capture_num) {
   if (entry->capture_nums_len >= entry->capture_nums_cap) {
     size_t new_cap = 0;
     if (entry->capture_nums_cap == 0) {
@@ -232,7 +232,7 @@ nk_error_t ink_append_capture_num(nk_arena_t* arena, nk_capture_entry_t* entry, 
   return NK_SUCCESS;
 }
 
-nk_error_t ink_append_capture_entry(nk_parser_t* parser, size_t* out_index) {
+nk_error_t ink_append_capture_entry(ink_parser_t* parser, size_t* out_index) {
   if (parser->capture_entries_len >= parser->capture_entries_cap) {
     size_t new_cap = 0;
     if (parser->capture_entries_cap == 0) {
@@ -243,13 +243,13 @@ nk_error_t ink_append_capture_entry(nk_parser_t* parser, size_t* out_index) {
       }
     }
     size_t alloc_size = 0;
-    if (!checked_mul_size(new_cap, sizeof(nk_capture_entry_t), &alloc_size)) {
+    if (!checked_mul_size(new_cap, sizeof(ink_capture_entry_t), &alloc_size)) {
       return NK_ERR_MEMORY_ALLOCATION_FAILED;
     }
     nk_error_t err = ink_arena_grow(
       &parser->arena,
       (void**)&parser->capture_entries,
-      parser->capture_entries_cap * sizeof(nk_capture_entry_t),
+      parser->capture_entries_cap * sizeof(ink_capture_entry_t),
       alloc_size
     );
     if (err != NK_SUCCESS) {
@@ -261,12 +261,12 @@ nk_error_t ink_append_capture_entry(nk_parser_t* parser, size_t* out_index) {
     return NK_ERR_TOO_MANY_CAPTURE_GROUPS;
   }
   *out_index = parser->capture_entries_len;
-  parser->capture_entries[parser->capture_entries_len] = (nk_capture_entry_t){0};
+  parser->capture_entries[parser->capture_entries_len] = (ink_capture_entry_t){0};
   parser->capture_entries_len++;
   return NK_SUCCESS;
 }
 
-nk_error_t ink_capture_entry_for_name(nk_parser_t* parser, const nk_pbuf_t* name_buf, size_t* out_index) {
+nk_error_t ink_capture_entry_for_name(ink_parser_t* parser, const nk_pbuf_t* name_buf, size_t* out_index) {
   if (parser->capture_names_map == NULL) {
     nk_error_t err = capture_names_map_init(&parser->arena, &parser->capture_names_map);
     if (err != NK_SUCCESS) {
@@ -286,7 +286,7 @@ nk_error_t ink_capture_entry_for_name(nk_parser_t* parser, const nk_pbuf_t* name
   return capture_names_map_put(&parser->arena, parser->capture_names_map, name_buf, *out_index);
 }
 
-nk_error_t ink_find_capture_entry(nk_parser_t* parser, const nk_pbuf_t* name_buf, size_t* out_index) {
+nk_error_t ink_find_capture_entry(ink_parser_t* parser, const nk_pbuf_t* name_buf, size_t* out_index) {
   if (parser->capture_names_map == NULL) {
     return NK_ERR_UNDEFINED_GROUP;
   }

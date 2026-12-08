@@ -2,7 +2,7 @@
 
 module Naraku
   # The groups of a name of a pattern, or a group of a pattern without a named
-  # group (`nk_capture_entry_t`).
+  # group.
   CaptureEntry = Data.define(:name, :name_offset, :name_length, :capture_nums)
 
   class CaptureEntry
@@ -250,26 +250,26 @@ module Naraku
   # the pattern began with them.
   #
   # Raises `Naraku::ParseError` on an error of the pattern, `Naraku::Error` on
-  # an error of `nk_parser_init`, and `ArgumentError` for an unknown option.
+  # an error of the options, and `ArgumentError` for an unknown option.
   def self.parse(pattern, enc, **options)
     options = Parsing.options(enc, options)
-    parser = C::Parser.allocate
-    C.parser_init(pattern, enc.c_encoding, options, parser)
+    parser = Internal::Parser.allocate
+    Internal.parser_init(pattern, enc.c_encoding, options, parser)
 
     # The tree lives in the arena of the parser of C, which is kept for the
     # compiler in C and freed on an error.
     begin
       error = begin
-        node = C.parser_parse(parser)
-        C.parser_postprocess(parser, node) if node
+        node = Internal.parser_parse(parser)
+        Internal.parser_postprocess(parser, node) if node
         nil
       rescue C::Error => e
         e
       end
       # What was read up to an error, as C can read it after the error.
-      warnings = Parsing.warnings(C.parser_warnings(parser), pattern, enc)
-      execution_settings = Parsing.execution_settings(C.parser_execution_settings(parser))
-      fields = C.parser_t(parser)
+      warnings = Parsing.warnings(Internal.parser_warnings(parser), pattern, enc)
+      execution_settings = Parsing.execution_settings(Internal.parser_execution_settings(parser))
+      fields = Internal.parser_t(parser)
       limits = PatternLimits.from_ext(fields[:limits])
       raise ParseError.new(error.code, *Parsing.error_place(fields), pattern:, enc:, warnings:, execution_settings:, limits:) if error
 
@@ -279,7 +279,7 @@ module Naraku
         c_root: node
       )
     rescue StandardError
-      C.parser_free(parser)
+      Internal.parser_free(parser)
       raise
     end
   end

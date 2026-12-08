@@ -124,18 +124,10 @@ static void make_pattern(void) {
 }
 
 static nk_error_t parse(void) {
-  nk_parser_t parser;
+  nk_parse_result_t* result;
   nk_error_t err =
-    nk_parser_init(pattern, pattern + pattern_len, &nk_encoding_utf_8, nk_parser_options_default(), &parser);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  nk_node_t* node;
-  err = nk_parser_parse(&parser, &node);
-  if (err == NK_SUCCESS) {
-    err = nk_parser_postprocess(&parser, node);
-  }
-  nk_parser_free(&parser);
+    nk_parse(pattern, pattern + pattern_len, &nk_encoding_utf_8, nk_parser_options_default(), NULL, &result);
+  nk_parse_result_free(result);
   return err;
 }
 
@@ -231,15 +223,16 @@ static nk_error_t build_fold_classes(void) {
 
 static nk_error_t compile_pattern(const char* source, nk_program_t** out_prog) {
   const uint8_t* p = (const uint8_t*)source;
-  nk_parser_t parser;
-  nk_error_t err = nk_parser_init(p, p + strlen(source), &nk_encoding_utf_8, nk_parser_options_default(), &parser);
+  ink_parser_t parser;
+  nk_error_t err =
+    ink_parser_init(p, p + strlen(source), &nk_encoding_utf_8, NK_SCHEME_UTF_8, nk_parser_options_default(), &parser);
   if (err != NK_SUCCESS) {
     return err;
   }
   nk_node_t* root;
-  err = nk_parser_parse(&parser, &root);
+  err = ink_parser_parse(&parser, &root);
   if (err == NK_SUCCESS) {
-    err = nk_parser_postprocess(&parser, root);
+    err = ink_parser_postprocess(&parser, root);
   }
   nk_encoding_cache_t* cache = NULL;
   if (err == NK_SUCCESS) {
@@ -259,7 +252,7 @@ static nk_error_t compile_pattern(const char* source, nk_program_t** out_prog) {
     ink_compiler_free(&compiler);
   }
   nk_encoding_cache_free(cache);
-  nk_parser_free(&parser);
+  ink_parser_free(&parser);
   return err;
 }
 

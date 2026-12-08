@@ -40,24 +40,25 @@ static void test_execution_settings(const void* arg) {
     "(**max_memo_table_size=0)(**foo)(**no_backtrack)(**memo_table=evict)a";
   nk_parser_options_t options = nk_parser_options_default();
   options.limits.max_interval_bound = 1;
-  nk_parser_t parser;
-  nk_error_t err = nk_parser_init(
+  ink_parser_t parser;
+  nk_error_t err = ink_parser_init(
     (const uint8_t*)pattern,
     (const uint8_t*)pattern + strlen(pattern),
     &nk_encoding_utf_8,
+    NK_SCHEME_UTF_8,
     options,
     &parser
   );
   if (!CHECK(err == NK_SUCCESS, "init: %d", (int)err)) {
     return;
   }
-  CHECK_EQ(nk_parser_execution_settings(&parser)->specified, 0u, "nothing specified before parsing");
+  CHECK_EQ(ink_parser_execution_settings(&parser)->specified, 0u, "nothing specified before parsing");
 
   nk_node_t* node = NULL;
-  err = nk_parser_parse(&parser, &node);
+  err = ink_parser_parse(&parser, &node);
   CHECK(err == NK_SUCCESS, "parse: %d", (int)err);
 
-  const nk_execution_settings_t* settings = nk_parser_execution_settings(&parser);
+  const nk_execution_settings_t* settings = ink_parser_execution_settings(&parser);
   CHECK_EQ(
     settings->specified,
     NK_EXECUTION_SETTING_MAX_PARSE_DEPTH | NK_EXECUTION_SETTING_MAX_INTERVAL_BOUND |
@@ -80,22 +81,23 @@ static void test_execution_settings(const void* arg) {
   CHECK_EQ(parser.limits.max_nfa_size, NK_DEFAULT_MAX_NFA_SIZE, "the limit of max_nfa_size");
 
   size_t warnings_len = 0;
-  const nk_parser_warning_t* warnings = nk_parser_warnings(&parser, &warnings_len);
+  const nk_parser_warning_t* warnings = ink_parser_warnings(&parser, &warnings_len);
   if (CHECK_EQ(warnings_len, 1u, "warnings")) {
     CHECK_EQ(warnings[0].warning, NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING, "warning");
     CHECK_EQ(warnings[0].length, 7u, "the span of the warning");
   }
-  nk_parser_free(&parser);
+  ink_parser_free(&parser);
 }
 
 static void check_max_nfa_size_setting(const char* pattern, size_t host_limit, size_t specified, size_t limit) {
   nk_parser_options_t options = nk_parser_options_default();
   options.limits.max_nfa_size = host_limit;
-  nk_parser_t parser;
-  nk_error_t err = nk_parser_init(
+  ink_parser_t parser;
+  nk_error_t err = ink_parser_init(
     (const uint8_t*)pattern,
     (const uint8_t*)pattern + strlen(pattern),
     &nk_encoding_utf_8,
+    NK_SCHEME_UTF_8,
     options,
     &parser
   );
@@ -103,13 +105,13 @@ static void check_max_nfa_size_setting(const char* pattern, size_t host_limit, s
     return;
   }
   nk_node_t* node = NULL;
-  err = nk_parser_parse(&parser, &node);
+  err = ink_parser_parse(&parser, &node);
   CHECK(err == NK_SUCCESS, "parse of %s: %d", pattern, (int)err);
-  const nk_execution_settings_t* settings = nk_parser_execution_settings(&parser);
+  const nk_execution_settings_t* settings = ink_parser_execution_settings(&parser);
   CHECK_EQ(settings->specified, NK_EXECUTION_SETTING_MAX_NFA_SIZE, "specified by %s", pattern);
   CHECK_EQ(settings->pattern_limits.max_nfa_size, specified, "max_nfa_size of %s", pattern);
   CHECK_EQ(parser.limits.max_nfa_size, limit, "the limit of max_nfa_size of %s", pattern);
-  nk_parser_free(&parser);
+  ink_parser_free(&parser);
 }
 
 static void test_max_nfa_size_setting(const void* arg) {
@@ -124,11 +126,12 @@ static nk_error_t parse_from(const char* pattern, uintptr_t stack_base, size_t l
   nk_parser_options_t options = nk_parser_options_default();
   options.limits.max_parse_stack_size = limit;
   options.stack_base = stack_base;
-  nk_parser_t parser;
-  nk_error_t err = nk_parser_init(
+  ink_parser_t parser;
+  nk_error_t err = ink_parser_init(
     (const uint8_t*)pattern,
     (const uint8_t*)pattern + strlen(pattern),
     &nk_encoding_utf_8,
+    NK_SCHEME_UTF_8,
     options,
     &parser
   );
@@ -137,10 +140,10 @@ static nk_error_t parse_from(const char* pattern, uintptr_t stack_base, size_t l
       err = ink_parse_light(&parser);
     } else {
       nk_node_t* node = NULL;
-      err = nk_parser_parse(&parser, &node);
+      err = ink_parser_parse(&parser, &node);
     }
   }
-  nk_parser_free(&parser);
+  ink_parser_free(&parser);
   return err;
 }
 
@@ -206,7 +209,7 @@ static void test_stack_of_nesting(const void* arg) {
 #endif
 
 typedef struct {
-  nk_parser_t parser;
+  ink_parser_t parser;
   nk_node_t* root;
   nk_program_t* prog;
   nk_error_t err;
@@ -214,9 +217,9 @@ typedef struct {
 
 static void* parse_deep_nesting(void* arg) {
   deep_nesting_t* deep = arg;
-  deep->err = nk_parser_parse(&deep->parser, &deep->root);
+  deep->err = ink_parser_parse(&deep->parser, &deep->root);
   if (deep->err == NK_SUCCESS) {
-    deep->err = nk_parser_postprocess(&deep->parser, deep->root);
+    deep->err = ink_parser_postprocess(&deep->parser, deep->root);
   }
   return NULL;
 }
@@ -267,10 +270,11 @@ static void test_compile_deep_nesting_on_a_small_stack(const void* arg) {
   nk_parser_options_t options = nk_parser_options_default();
   options.limits.max_parse_depth = DEPTH;
   deep_nesting_t deep = {.root = NULL, .prog = NULL, .err = NK_SUCCESS};
-  nk_error_t err = nk_parser_init(
+  nk_error_t err = ink_parser_init(
     (const uint8_t*)pattern,
     (const uint8_t*)pattern + strlen(pattern),
     &nk_encoding_utf_8,
+    NK_SCHEME_UTF_8,
     options,
     &deep.parser
   );
@@ -285,7 +289,7 @@ static void test_compile_deep_nesting_on_a_small_stack(const void* arg) {
   if (deep.prog != NULL) {
     nk_program_free(deep.prog);
   }
-  nk_parser_free(&deep.parser);
+  ink_parser_free(&deep.parser);
   free(pattern);
 }
 

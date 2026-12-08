@@ -5,6 +5,7 @@ require 'objspace'
 
 class CTest < Minitest::Test
   C = Naraku::C
+  Internal = Naraku::Internal
   UTF_8 = C::Encoding::UTF_8
   SHIFT_JIS = C::Encoding::SHIFT_JIS
   CASE_FOLD = { kind: C::CASE_FOLD_FULL, locale: C::CASE_FOLD_LOCALE_NONE }.freeze
@@ -41,8 +42,8 @@ class CTest < Minitest::Test
   }.freeze
 
   def new_parser(pattern = 'a', encoding: UTF_8, options: OPTIONS)
-    parser = C::Parser.allocate
-    assert_nil C.parser_init(pattern, encoding, options, parser)
+    parser = Internal::Parser.allocate
+    assert_nil Internal.parser_init(pattern, encoding, options, parser)
     parser
   end
 
@@ -156,9 +157,9 @@ class CTest < Minitest::Test
     bytes = long.call
     assert_equal 'a'.b, C.encoding_normalize(UTF_8, C::CHARSET_COMPAT, C::NORMALIZATION_NFC, bytes, changing(bytes, 8)).last
     bytes = long.call
-    parser = C::Parser.allocate
-    assert_nil C.parser_init(bytes, UTF_8, OPTIONS.merge(stack_base: changing(bytes, 0)), parser)
-    assert_equal 'a', C.parser_t(parser)[:pattern_bytes_begin]
+    parser = Internal::Parser.allocate
+    assert_nil Internal.parser_init(bytes, UTF_8, OPTIONS.merge(stack_base: changing(bytes, 0)), parser)
+    assert_equal 'a', Internal.parser_t(parser)[:pattern_bytes_begin]
     bytes = long.call
     options = OPTIONS.merge(stack_base: changing(bytes, 0))
     assert_equal C::SUCCESS, C.prism_parse_regexp(bytes, C::PrismEncoding::UTF_8, options, false, false, NO_CALLBACKS)[:error]
@@ -212,7 +213,7 @@ class CTest < Minitest::Test
     cache = C::HeadCache.allocate
     assert_raises(ArgumentError) { C.head_cache_init(cache, -1) }
     assert_raises(TypeError) { C.head_cache_init(cache, nil) }
-    [nil, 'cache', UTF_8, C::Parser.allocate].each do |object|
+    [nil, 'cache', UTF_8, Internal::Parser.allocate].each do |object|
       assert_raises(TypeError) { C.head_cache_init(object, 1) }
       assert_raises(TypeError) { C.head_cache_t(object) }
       assert_raises(TypeError) { C.scheme_char_head_cached(C::SCHEME_UTF_8, 'a', 0, object) }
@@ -240,7 +241,7 @@ class CTest < Minitest::Test
   end
 
   def test_encoding_that_is_not_one
-    [nil, 'UTF-8', Encoding::UTF_8, Naraku::Encoding::UTF_8, C::PrismEncoding::UTF_8, C::Parser.allocate].each do |object|
+    [nil, 'UTF-8', Encoding::UTF_8, Naraku::Encoding::UTF_8, C::PrismEncoding::UTF_8, Internal::Parser.allocate].each do |object|
       MODE_CALLS.each do |name, arguments|
         assert_raises(TypeError, name) { C.public_send(name, object, C::CHARSET_COMPAT, *arguments) }
       end
@@ -251,7 +252,7 @@ class CTest < Minitest::Test
       end
       assert_raises(TypeError) { C.encoding_case_map_bound(object, C::CASE_MAP_UPCASE, 1) }
       assert_raises(TypeError) { C.encoding_normalize_bound(object, C::NORMALIZATION_NFC, 1) }
-      assert_raises(TypeError) { C.parser_init('a', object, OPTIONS, C::Parser.allocate) }
+      assert_raises(TypeError) { Internal.parser_init('a', object, OPTIONS, Internal::Parser.allocate) }
     end
     assert_raises(TypeError) { C::Encoding.allocate }
   end
@@ -322,7 +323,7 @@ class CTest < Minitest::Test
       assert_empty C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, case_fold, [0x61])
       assert_empty C.encoding_unfold_exact(UTF_8, C::CHARSET_COMPAT, case_fold, [0x61])
       assert_equal [0, []], C.encoding_fold_classes(UTF_8, C::CHARSET_COMPAT, case_fold, 100)
-      assert_c_error(C::ERR_INVALID_CASE_FOLD) { C.parser_init('a', UTF_8, OPTIONS.merge(case_fold:), C::Parser.allocate) }
+      assert_c_error(C::ERR_INVALID_CASE_FOLD) { Internal.parser_init('a', UTF_8, OPTIONS.merge(case_fold:), Internal::Parser.allocate) }
       assert_c_error(C::ERR_INVALID_CASE_FOLD) { C.encoding_fold_classes_cached(UTF_8, C::CHARSET_COMPAT, case_fold, cache) }
       assert_c_error(C::ERR_INVALID_CASE_FOLD) do
         C.encoding_folded_from_others_cached(UTF_8, C::CHARSET_COMPAT, case_fold, cache, 0x61)
@@ -590,7 +591,7 @@ class CTest < Minitest::Test
     cache = C::GraphemeCache.allocate
     assert_raises(ArgumentError) { C.grapheme_cache_init(cache, -1) }
     assert_raises(TypeError) { C.grapheme_cache_init(cache, nil) }
-    ['cache', UTF_8, C::Parser.allocate, C::HeadCache.allocate].each do |object|
+    ['cache', UTF_8, Internal::Parser.allocate, C::HeadCache.allocate].each do |object|
       assert_raises(TypeError) { C.grapheme_cache_init(object, 1) }
       assert_raises(TypeError) { C.grapheme_cache_t(object) }
       %i[encoding_grapheme_is_boundary encoding_grapheme_next_boundary encoding_grapheme_prev_boundary].each do |name|
@@ -633,15 +634,15 @@ class CTest < Minitest::Test
 
   def test_parser
     parser = new_parser('(*max_parse_depth=10)(?<a>x)\k<a>\q')
-    assert_equal '(*max_parse_depth=10)(?<a>x)\k<a>\q', C.parser_t(parser)[:pattern_bytes_begin]
-    node = C.parser_parse(parser)
+    assert_equal '(*max_parse_depth=10)(?<a>x)\k<a>\q', Internal.parser_t(parser)[:pattern_bytes_begin]
+    node = Internal.parser_parse(parser)
     assert_instance_of C::Node, node
-    assert_nil C.parser_postprocess(parser, node)
-    assert_equal [{ warning: C::WARN_UNKNOWN_ESCAPE, offset: 33, length: 2 }], C.parser_warnings(parser)
-    settings = C.parser_execution_settings(parser)
+    assert_nil Internal.parser_postprocess(parser, node)
+    assert_equal [{ warning: C::WARN_UNKNOWN_ESCAPE, offset: 33, length: 2 }], Internal.parser_warnings(parser)
+    settings = Internal.parser_execution_settings(parser)
     assert_equal C::EXECUTION_SETTING_MAX_PARSE_DEPTH, settings[:specified]
     assert_equal 10, settings[:pattern_limits][:max_parse_depth]
-    fields = C.parser_t(parser)
+    fields = Internal.parser_t(parser)
     assert_equal 1, fields[:num_capture_groups]
     assert_equal [{ name: 'a', name_offset: 24, name_length: 1, capture_nums: [1] }], fields[:capture_entries]
     assert_equal({ 'a' => 0 }, fields[:capture_names_map])
@@ -651,79 +652,79 @@ class CTest < Minitest::Test
     assert_equal([C::NODE_TYPE_CAPTURE, C::NODE_TYPE_BACK_REF, C::NODE_TYPE_LITERAL], tree[:children].map { it[:type] })
     assert_equal [1], tree[:children][1][:resolved_capture_nums]
     assert_equal CASE_FOLD, tree[:children][1][:case_fold]
-    assert_nil C.parser_free(parser)
+    assert_nil Internal.parser_free(parser)
   end
 
   def test_parser_out_of_its_order
-    parser = C::Parser.allocate
+    parser = Internal::Parser.allocate
     %i[parser_parse parser_warnings parser_execution_settings parser_t parser_free].each do |name|
-      assert_raises(ArgumentError, name) { C.public_send(name, parser) }
+      assert_raises(ArgumentError, name) { Internal.public_send(name, parser) }
     end
-    assert_nil C.parser_init('(a)', UTF_8, OPTIONS, parser)
-    assert_raises(ArgumentError) { C.parser_init('(a)', UTF_8, OPTIONS, parser) }
-    node = C.parser_parse(parser)
-    assert_raises(ArgumentError) { C.parser_parse(parser) }
+    assert_nil Internal.parser_init('(a)', UTF_8, OPTIONS, parser)
+    assert_raises(ArgumentError) { Internal.parser_init('(a)', UTF_8, OPTIONS, parser) }
+    node = Internal.parser_parse(parser)
+    assert_raises(ArgumentError) { Internal.parser_parse(parser) }
     assert_equal C::NODE_TYPE_CAPTURE, C.node_t(node)[:type]
     other = new_parser('(b)')
-    assert_raises(ArgumentError) { C.parser_postprocess(other, node) }
-    assert_nil C.parser_postprocess(parser, node)
-    assert_nil C.parser_postprocess(parser, node)
-    C.parser_free(parser)
+    assert_raises(ArgumentError) { Internal.parser_postprocess(other, node) }
+    assert_nil Internal.parser_postprocess(parser, node)
+    assert_nil Internal.parser_postprocess(parser, node)
+    Internal.parser_free(parser)
     %i[parser_parse parser_warnings parser_execution_settings parser_t parser_free].each do |name|
-      assert_raises(ArgumentError, name) { C.public_send(name, parser) }
+      assert_raises(ArgumentError, name) { Internal.public_send(name, parser) }
     end
-    assert_raises(ArgumentError) { C.parser_init('(a)', UTF_8, OPTIONS, parser) }
+    assert_raises(ArgumentError) { Internal.parser_init('(a)', UTF_8, OPTIONS, parser) }
     assert_raises(ArgumentError) { C.node_t(node) }
-    assert_raises(ArgumentError) { C.parser_postprocess(other, node) }
+    assert_raises(ArgumentError) { Internal.parser_postprocess(other, node) }
   end
 
   def test_parser_error
     parser = new_parser('a(')
-    error = assert_raises(C::Error) { C.parser_parse(parser) }
+    error = assert_raises(C::Error) { Internal.parser_parse(parser) }
     assert_equal C::ERROR_CATEGORY_PATTERN, C.error_category(error.code)
-    assert_equal 1, C.parser_t(parser)[:error_bytes]
-    assert_raises(TypeError) { C.parser_postprocess(parser, nil) }
-    parser = C::Parser.allocate
-    assert_c_error(C::ERR_INVALID_CASE_FOLD) { C.parser_init('a', UTF_8, OPTIONS.merge(case_fold: { kind: 9, locale: 0 }), parser) }
-    assert_raises(ArgumentError) { C.parser_parse(parser) }
-    assert_nil C.parser_init('a', UTF_8, OPTIONS, parser)
+    assert_equal 1, Internal.parser_t(parser)[:error_bytes]
+    assert_raises(TypeError) { Internal.parser_postprocess(parser, nil) }
+    parser = Internal::Parser.allocate
+    assert_c_error(C::ERR_INVALID_CASE_FOLD) { Internal.parser_init('a', UTF_8, OPTIONS.merge(case_fold: { kind: 9, locale: 0 }), parser) }
+    assert_raises(ArgumentError) { Internal.parser_parse(parser) }
+    assert_nil Internal.parser_init('a', UTF_8, OPTIONS, parser)
   end
 
   def test_parser_arguments_that_are_not_ones
     [nil, 'parser', UTF_8, C::HeadCache.allocate].each do |object|
       %i[parser_parse parser_warnings parser_execution_settings parser_t parser_free].each do |name|
-        assert_raises(TypeError, name) { C.public_send(name, object) }
+        assert_raises(TypeError, name) { Internal.public_send(name, object) }
       end
-      assert_raises(TypeError) { C.parser_init('a', UTF_8, OPTIONS, object) }
+      assert_raises(TypeError) { Internal.parser_init('a', UTF_8, OPTIONS, object) }
       assert_raises(TypeError) { C.node_t(object) }
-      assert_raises(TypeError) { C.parser_postprocess(new_parser, object) }
+      assert_raises(TypeError) { Internal.parser_postprocess(new_parser, object) }
     end
-    assert_raises(TypeError) { C.parser_init(nil, UTF_8, OPTIONS, C::Parser.allocate) }
+    assert_raises(TypeError) { Internal.parser_init(nil, UTF_8, OPTIONS, Internal::Parser.allocate) }
     assert_raises(TypeError) { C::Node.allocate }
-    [nil, [], OPTIONS.to_a].each { |options| assert_raises(TypeError) { C.parser_init('a', UTF_8, options, C::Parser.allocate) } }
+    [nil, [], OPTIONS.to_a].each { |options| assert_raises(TypeError) { Internal.parser_init('a', UTF_8, options, Internal::Parser.allocate) } }
     [
       {}, OPTIONS.except(:stack_base), OPTIONS.merge(more: 1), OPTIONS.except(:class_sets).merge(class_set: true),
       OPTIONS.merge(limits: {}), OPTIONS.merge(limits: OPTIONS[:limits].except(:max_nfa_size)), OPTIONS.merge(case_fold: {})
     ].each do |options|
-      assert_raises(ArgumentError, options.inspect) { C.parser_init('a', UTF_8, options, C::Parser.allocate) }
+      assert_raises(ArgumentError, options.inspect) { Internal.parser_init('a', UTF_8, options, Internal::Parser.allocate) }
     end
     [
       OPTIONS.merge(limits: nil), OPTIONS.merge(case_fold: [0, 0]), OPTIONS.merge(stack_base: nil),
       OPTIONS.merge(limits: OPTIONS[:limits].merge(max_parse_depth: nil))
     ].each do |options|
-      assert_raises(TypeError, options.inspect) { C.parser_init('a', UTF_8, options, C::Parser.allocate) }
+      assert_raises(TypeError, options.inspect) { Internal.parser_init('a', UTF_8, options, Internal::Parser.allocate) }
     end
-    assert_raises(RangeError) { C.parser_init('a', UTF_8, OPTIONS.merge(limits: OPTIONS[:limits].merge(max_parse_depth: 1 << 40)), C::Parser.allocate) }
-    assert_nil C.parser_init('a', UTF_8, OPTIONS.merge(ignore_case: 1, class_sets: nil), C::Parser.allocate)
+    assert_raises(RangeError) { Internal.parser_init('a', UTF_8, OPTIONS.merge(limits: OPTIONS[:limits].merge(max_parse_depth: 1 << 40)), Internal::Parser.allocate) }
+    assert_nil Internal.parser_init('a', UTF_8, OPTIONS.merge(ignore_case: 1, class_sets: nil), Internal::Parser.allocate)
   end
 
   def test_parser_under_gc_stress
     parser = new_parser('(?<a>[a-z\d])\k<a>|(?(<a>)b|c)')
-    node = C.parser_parse(parser)
-    C.parser_postprocess(parser, node)
+    node = Internal.parser_parse(parser)
+    Internal.parser_postprocess(parser, node)
     GC.stress = true
     tree = C.node_t(node)
-    fields = C.parser_t(parser)
+    fields = Internal.parser_t(parser)
     GC.stress = false
     assert_equal C::NODE_TYPE_ALT, tree[:type]
     assert_equal 'a', fields[:capture_entries].first[:name]
@@ -734,7 +735,7 @@ class CTest < Minitest::Test
   def test_node_keeps_its_parser
     nodes = Array.new(20) do
       parser = new_parser('(a)\1')
-      C.parser_parse(parser)
+      Internal.parser_parse(parser)
     end
     GC.start
     assert_equal [C::NODE_TYPE_CONCAT], nodes.map { C.node_t(it)[:type] }.uniq

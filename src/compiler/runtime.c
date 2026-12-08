@@ -14,20 +14,20 @@ INK_NON_PARSER_ERROR_MESSAGES(CHECK_NOT_EXCEPTION)
 
 #define ALL_ARENAS 6
 
-#define ARENAS_IN(field) (sizeof(((ink_compiler_t*)0)->field) / sizeof(nk_arena_t))
+#define ARENAS_IN(field) (sizeof(((ink_compiler_t*)0)->field) / sizeof(ink_arena_t))
 typedef char all_arenas_check_t
   [ARENAS_IN(arenas) == 2 && ARENAS_IN(caller_arenas) == 2 && ARENAS_IN(stage_arenas) == ALL_ARENAS - 4 ? 1 : -1];
 #undef ARENAS_IN
 
-static nk_arena_t* arena_at(ink_compiler_t* compiler, size_t i) {
+static ink_arena_t* arena_at(ink_compiler_t* compiler, size_t i) {
   return i < 2 ? &compiler->arenas[i] : i < 4 ? &compiler->caller_arenas[i - 2] : &compiler->stage_arenas[i - 4];
 }
 
-static void limit_arena(ink_compiler_t* compiler, nk_arena_t* arena) {
+static void limit_arena(ink_compiler_t* compiler, ink_arena_t* arena) {
   size_t others = 0;
   bool found = false;
   for (size_t i = 0; i < ALL_ARENAS; i++) {
-    nk_arena_t* other = arena_at(compiler, i);
+    ink_arena_t* other = arena_at(compiler, i);
     if (other == arena) {
       found = true;
     } else {
@@ -110,14 +110,14 @@ nk_error_t ink_compiler_error(ink_compiler_t* compiler, nk_error_t code, size_t 
   return code;
 }
 
-nk_error_t ink_compiler_alloc(ink_compiler_t* compiler, nk_arena_t* arena, size_t size, void** out_ptr) {
+nk_error_t ink_compiler_alloc(ink_compiler_t* compiler, ink_arena_t* arena, size_t size, void** out_ptr) {
   limit_arena(compiler, arena);
   return ink_arena_alloc(arena, size, out_ptr);
 }
 
 nk_error_t ink_compiler_grow(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   void** items,
   size_t* cap,
   size_t min_cap,
@@ -156,7 +156,7 @@ void ink_compiler_put_back(ink_compiler_t* compiler, void* ptr, size_t size) {
 
 nk_error_t ink_compiler_alloc_items(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   void** items,
   size_t* cap,
   size_t len,
@@ -230,7 +230,7 @@ static void merge(
 
 nk_error_t ink_compiler_sort(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   void* items,
   size_t len,
   size_t item_size,
@@ -348,7 +348,7 @@ static void put_slot(size_t* items, size_t mask, uint64_t hash, size_t index) {
 
 nk_error_t ink_compiler_table_add(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_compiler_slots_t* slots,
   const void* entries,
   size_t len,
@@ -402,7 +402,7 @@ static nk_error_t grow_copies(ink_compiler_t* compiler) {
     }
     new_len = compiler->copies_len * 2;
   }
-  nk_arena_t* arena = &compiler->stage_arenas[0];
+  ink_arena_t* arena = &compiler->stage_arenas[0];
   limit_arena(compiler, arena);
   void* entries;
   nk_error_t err = ink_arena_calloc(arena, new_len * sizeof(ink_compiler_copied_t), &entries);
@@ -426,7 +426,7 @@ static nk_error_t grow_copies(ink_compiler_t* compiler) {
 
 nk_error_t ink_compiler_copy(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   const void* object,
   size_t size,
   void** out_copy,
@@ -465,7 +465,7 @@ nk_error_t ink_compiler_copy(
 }
 
 nk_error_t
-ink_compiler_dup(ink_compiler_t* compiler, nk_arena_t* arena, const void* bytes, size_t size, void** out_copy) {
+ink_compiler_dup(ink_compiler_t* compiler, ink_arena_t* arena, const void* bytes, size_t size, void** out_copy) {
   limit_arena(compiler, arena);
   return ink_arena_dup(arena, bytes, size, out_copy);
 }

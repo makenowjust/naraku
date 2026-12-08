@@ -215,7 +215,7 @@ static VALUE made_or_error(nk_error_t err, const nk_parser_error_t* error, VALUE
 }
 
 typedef struct {
-  nk_parser_t* parser;
+  ink_parser_t* parser;
   nk_parser_error_t error;
 } pattern_error_data_t;
 
@@ -224,15 +224,15 @@ static VALUE detailed_pattern_error(VALUE arg) {
   VALUE result = made_or_error(data->error.error, &data->error, Qnil);
   VALUE h = rb_ary_entry(result, 0);
   size_t num_warnings;
-  const nk_parser_warning_t* warnings = nk_parser_warnings(data->parser, &num_warnings);
+  const nk_parser_warning_t* warnings = ink_parser_warnings(data->parser, &num_warnings);
   SET(h, "warnings", naraku_c_parser_warnings_new(warnings, num_warnings));
-  SET(h, "execution_settings", naraku_c_execution_settings_new(nk_parser_execution_settings(data->parser)));
+  SET(h, "execution_settings", naraku_c_execution_settings_new(ink_parser_execution_settings(data->parser)));
   SET(h, "limits", naraku_c_pattern_limits_new(&data->parser->limits));
   return result;
 }
 
 static VALUE free_pattern_parser(VALUE arg) {
-  nk_parser_free((nk_parser_t*)arg);
+  ink_parser_free((ink_parser_t*)arg);
   return Qnil;
 }
 
@@ -295,7 +295,7 @@ c_internal_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE options, VALUE
   StringValue(source);
   pattern_args_t a;
   pattern_args(&a, source, enc, options, encoding_cache, program);
-  nk_parser_t parser;
+  ink_parser_t parser;
   nk_error_t err = ink_pattern_new(
     a.bytes,
     a.end,
@@ -312,7 +312,7 @@ c_internal_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE options, VALUE
     pattern_error_data_t failure = {.parser = &parser, .error = a.error};
     return rb_ensure(detailed_pattern_error, (VALUE)&failure, free_pattern_parser, (VALUE)&parser);
   }
-  nk_parser_free(&parser);
+  ink_parser_free(&parser);
   return pattern_result(&a, err, program);
 }
 

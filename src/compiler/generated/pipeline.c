@@ -5,7 +5,7 @@
 
 nk_error_t ink_pipeline_compile(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_tree_t* tree,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
@@ -54,7 +54,7 @@ nk_error_t ink_pipeline_compile(
 
 nk_error_t ink_pipeline_build(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_tree_t* tree,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
@@ -63,7 +63,7 @@ nk_error_t ink_pipeline_build(
   ink_ir_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   void* allocated = NULL;
   err = ink_compiler_alloc(compiler, scratch, sizeof(ink_names_t), &allocated);
@@ -182,7 +182,7 @@ nk_error_t ink_pipeline_build(
 
 nk_error_t ink_pipeline_lower(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_ir_t* ir,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
@@ -190,7 +190,7 @@ nk_error_t ink_pipeline_lower(
   ink_pipeline_lowered_t* out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   void* allocated = NULL;
   err = ink_compiler_alloc(compiler, arena, sizeof(ink_memo_locations_t), &allocated);
@@ -315,14 +315,14 @@ nk_error_t ink_pipeline_lower(
 
 nk_error_t ink_pipeline_duplicate_items(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_tree_t* tree,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   ink_char_sets_place_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   void* allocated = NULL;
   err = ink_compiler_alloc(compiler, scratch, sizeof(ink_char_sets_t), &allocated);
@@ -363,12 +363,12 @@ nk_error_t ink_pipeline_duplicate_items(
 
 nk_error_t ink_pipeline_check_parts(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_pipeline_lowered_t lowered,
   ink_pipeline_settings_t settings
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_lowering_memoization_t memoization = lowered.memo;
   ink_lowering_memo_location_array_t* locations = memoization.locations;
@@ -442,7 +442,7 @@ nk_error_t ink_pipeline_check_parts(
 
 nk_error_t ink_pipeline_check_execution_settings(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_pipeline_lowered_t lowered,
   ink_pipeline_settings_t settings
 ) {

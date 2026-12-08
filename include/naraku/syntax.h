@@ -5,7 +5,6 @@
 #ifndef NARAKU_SYNTAX_H
 #define NARAKU_SYNTAX_H
 
-#include <naraku/arena.h>
 #include <naraku/common.h>
 #include <naraku/encoding.h>
 #include <naraku/error.h>
@@ -30,7 +29,7 @@ typedef enum {
 
 /**
  * Structure representing a pattern buffer: a view into the pattern or a buffer
- * in the arena of the parser. Both live as long as the parser.
+ * in the arena of the parser. Both live as long as the tree.
  */
 typedef struct {
   nk_pbuf_type_t type;
@@ -66,7 +65,6 @@ typedef struct nk_absence_node nk_absence_node_t;
 typedef struct nk_conditional_node nk_conditional_node_t;
 typedef struct nk_concat_node nk_concat_node_t;
 typedef struct nk_alt_node nk_alt_node_t;
-typedef struct nk_capture_names_map nk_capture_names_map_t;
 
 /** Enumeration of node types. */
 typedef enum {
@@ -435,12 +433,9 @@ struct nk_alt_node {
 
 // ==========================================================================
 //
-// src/syntax/parse.c
+// Parser:
 //
 // ==========================================================================
-
-/** Type representing a regex parser. */
-typedef struct nk_parser nk_parser_t;
 
 /** Structure representing a warning of the parser and its place in the pattern. */
 typedef struct {
@@ -500,97 +495,6 @@ typedef struct {
   nk_match_options_t match_options;
 } nk_execution_settings_t;
 
-/**
- * An entry of the table of the captures: the numbers of the groups of a name,
- * or the number of a group without the names.
- */
-typedef struct {
-  nk_pbuf_t name_buf;  // empty without the names
-  // In the first group of the name.
-  size_t name_offset;
-  size_t name_length;
-  uint32_t* capture_nums;
-  size_t capture_nums_len;
-  size_t capture_nums_cap;
-} nk_capture_entry_t;
-
-#define NK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED SIZE_MAX
-
-struct nk_parser {
-  const nk_encoding_t* enc;  // `NULL` in the light parser
-  nk_scheme_t scheme;
-  bool ascii_compatible;
-  const uint8_t* pattern_bytes_begin;
-  const uint8_t* pattern_bytes_end;
-
-  const uint8_t* pattern_bytes;
-
-  bool extended_mode;
-  bool ignore_case;
-  bool dot_allows_newline;
-  bool char_type_is_ascii_only;
-  bool posix_char_class_is_ascii_only;
-
-  bool class_sets;
-  bool string_escapes;
-  bool unicode_consistent;
-  bool strict_escapes;
-  bool grapheme_cluster_boundaries;
-  bool strict_assertion_quantifiers;
-  bool character_names;
-  bool possessive_intervals;
-  nk_case_fold_t case_fold;
-
-  // Those of the options, lowered by the head of the pattern.
-  nk_pattern_limits_t limits;
-  uintptr_t stack_base;  // 0 until parsing begins, without the one of the options
-  nk_execution_settings_t execution_settings;
-
-  nk_arena_t arena;
-
-  // The opening `\u{` or `\x{` with more codes to read, or NULL.
-  const uint8_t* code_escape_brace_bytes;
-  const uint8_t* code_escape_brace_bytes_end;
-  int code_escape_max_digits;
-  // An encoding without the codes of Unicode takes code points only up to 0x7F.
-  bool code_escape_is_unicode;
-  // Where the line continuations that the lexer passed over last begin, or NULL.
-  const uint8_t* line_continuations_bytes;
-  // In the fragments of a literal, the places of the interpolations ahead, the first of which is `pattern_bytes_end`.
-  const uint8_t* const* interpolations;
-  size_t interpolations_len;
-  const uint8_t* last_interpolation_bytes;  // NULL until one is passed
-  const uint8_t* fragments_bytes_end;
-  // Whether a character out of ASCII has been read as it is written, out of a class.
-  bool has_non_ascii_literal;
-  uint32_t num_capture_groups;
-  uint32_t parse_depth;
-  uint32_t lookaround_depth;
-  const nk_node_t* last_group_with_flags;
-
-  bool has_named_captures;
-  nk_capture_entry_t* capture_entries;
-  size_t capture_entries_len;
-  size_t capture_entries_cap;
-  nk_capture_names_map_t* capture_names_map;
-
-  nk_parser_warning_t* warnings;
-  size_t warnings_len;
-  size_t warnings_cap;
-  // An error in recording a warning, returned at the end of parsing.
-  nk_error_t warnings_error;
-
-  const uint8_t* error_bytes;
-  const uint8_t* error_bytes_end;
-  // Only from an error that keeps the structure of the pattern.
-  bool recovers_errors;
-  // Whether the code just read is of an escape given up after an error.
-  bool has_given_up_code;
-  nk_parser_error_t* errors;
-  size_t errors_len;
-  size_t errors_cap;
-};
-
 /** Structure representing the options for a regex parser. */
 typedef struct {
   bool extended_mode;
@@ -637,46 +541,44 @@ static inline nk_parser_options_t nk_parser_options_default(void) {
   };
 }
 
+/** The tree of a parsed pattern and what the parser read of the pattern. */
+typedef struct nk_parse_result nk_parse_result_t;
+
 /**
- * Initializes a regex parser with the given pattern, its encoding and options.
- * The pattern must live as long as the parser.
+ * Parses the pattern, numbering the captures and resolving the references, into
+ * `*out_result`, NULL on an error, with the error and its place in the pattern
+ * in `*out_error` (if not NULL). The pattern must live as long as the result.
  */
 NARAKU_EXPORTED_FUNCTION
-nk_error_t nk_parser_init(
+nk_error_t nk_parse(
   const uint8_t* pattern_bytes,
   const uint8_t* pattern_bytes_end,
   const nk_encoding_t* enc,
   nk_parser_options_t options,
-  nk_parser_t* out_parser
+  nk_parser_error_t* out_error,
+  nk_parse_result_t** out_result
 );
 
-/**
- * Parses the regex pattern and builds the AST. The nodes live until
- * `nk_parser_free` is called.
- */
+/** The nodes live until the result is freed. */
 NARAKU_EXPORTED_FUNCTION
-nk_error_t nk_parser_parse(nk_parser_t* parser, nk_node_t** out_node_ptr);
+const nk_node_t* nk_parse_result_root(const nk_parse_result_t* result);
 
-/** Numbers the captures and resolves the references in the parsed AST. */
+/** The warnings live until the result is freed. */
 NARAKU_EXPORTED_FUNCTION
-nk_error_t nk_parser_postprocess(nk_parser_t* parser, nk_node_t* root_node);
+const nk_parser_warning_t* nk_parse_result_warnings(const nk_parse_result_t* result, size_t* out_len);
+
+/** The settings live until the result is freed. */
+NARAKU_EXPORTED_FUNCTION
+const nk_execution_settings_t* nk_parse_result_execution_settings(const nk_parse_result_t* result);
 
 /** Copies resolved capture numbers for a resolved reference node into `out_capture_nums`. */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t
-nk_node_get_resolved_capture_nums(const nk_parser_t* parser, const nk_node_t* node, uint32_t* out_capture_nums);
+nk_node_get_resolved_capture_nums(const nk_parse_result_t* result, const nk_node_t* node, uint32_t* out_capture_nums);
 
-/** Returns the warnings found so far and their number in `*out_len`. They live until the parser is freed. */
+/** Releases the result, including the tree. */
 NARAKU_EXPORTED_FUNCTION
-const nk_parser_warning_t* nk_parser_warnings(const nk_parser_t* parser, size_t* out_len);
-
-/** Returns the execution settings read by `nk_parser_parse`. They live until the parser is freed. */
-NARAKU_EXPORTED_FUNCTION
-const nk_execution_settings_t* nk_parser_execution_settings(const nk_parser_t* parser);
-
-/** Releases the memory allocated for the regex parser, including the tree. */
-NARAKU_EXPORTED_FUNCTION
-void nk_parser_free(nk_parser_t* parser);
+void nk_parse_result_free(nk_parse_result_t* result);
 
 // ============================================================================
 //
@@ -734,10 +636,9 @@ typedef struct {
 } nk_parse_light_result_t;
 
 /**
- * Parses a pattern without building the tree, deciding as `nk_parser_parse` and
- * `nk_parser_postprocess` do, and decides its encoding as `nk_pattern_new` does
- * with `fixed_encoding` and `no_encoding` of its options. Nothing is left to
- * free.
+ * Parses a pattern without building the tree, deciding as `nk_parse` does, and
+ * decides its encoding as `nk_pattern_new` does with `fixed_encoding` and
+ * `no_encoding` of its options. Nothing is left to free.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_parse_light_result_t nk_parse_light(

@@ -1,4 +1,4 @@
-// The state of a parser (`nk_parser_t`), shared by the parser and the light
+// The state of a parser (`ink_parser_t`), shared by the parser and the light
 // parser.
 
 #include <naraku/syntax.h>
@@ -13,7 +13,7 @@ nk_error_t ink_parser_init(
   const nk_encoding_t* enc,
   nk_scheme_t scheme,
   nk_parser_options_t options,
-  nk_parser_t* out_parser
+  ink_parser_t* out_parser
 ) {
   if (!nk_case_fold_valid(options.case_fold)) {
     return NK_ERR_INVALID_CASE_FOLD;
@@ -118,7 +118,7 @@ bool ink_is_fragment_error(nk_error_t err) {
   }
 }
 
-void ink_parser_set_interpolations(nk_parser_t* parser, const ink_interpolations_t* interpolations) {
+void ink_parser_set_interpolations(ink_parser_t* parser, const ink_interpolations_t* interpolations) {
   parser->interpolations = interpolations->bytes;
   parser->interpolations_len = interpolations->len;
   if (interpolations->len > 0) {
@@ -126,7 +126,7 @@ void ink_parser_set_interpolations(nk_parser_t* parser, const ink_interpolations
   }
 }
 
-nk_error_t ink_parser_add_warning(nk_parser_t* parser, nk_warning_t warning, size_t offset, size_t length) {
+nk_error_t ink_parser_add_warning(ink_parser_t* parser, nk_warning_t warning, size_t offset, size_t length) {
   if (parser->warnings_len >= parser->warnings_cap) {
     size_t new_cap = parser->warnings_cap == 0 ? 4 : parser->warnings_cap * 2;
     if (new_cap > SIZE_MAX / sizeof(nk_parser_warning_t)) {
@@ -152,7 +152,7 @@ nk_error_t ink_parser_add_warning(nk_parser_t* parser, nk_warning_t warning, siz
   return NK_SUCCESS;
 }
 
-nk_error_t ink_parser_add_error(nk_parser_t* parser, nk_error_t error, size_t offset, size_t length) {
+nk_error_t ink_parser_add_error(ink_parser_t* parser, nk_error_t error, size_t offset, size_t length) {
   if (parser->errors_len >= parser->errors_cap) {
     size_t new_cap = parser->errors_cap == 0 ? 4 : parser->errors_cap * 2;
     if (new_cap > SIZE_MAX / sizeof(nk_parser_error_t)) {
@@ -190,7 +190,7 @@ static inline void lower_size(size_t* limit, size_t value) {
   }
 }
 
-void ink_parser_write_setting(nk_parser_t* parser, nk_execution_setting_t setting, uint64_t value) {
+void ink_parser_write_setting(ink_parser_t* parser, nk_execution_setting_t setting, uint64_t value) {
   nk_execution_settings_t* settings = &parser->execution_settings;
   nk_pattern_limits_t* specified = &settings->pattern_limits;
   nk_pattern_limits_t* limits = &parser->limits;
@@ -238,16 +238,16 @@ void ink_parser_write_setting(nk_parser_t* parser, nk_execution_setting_t settin
   }
 }
 
-const nk_parser_warning_t* nk_parser_warnings(const nk_parser_t* parser, size_t* out_len) {
+const nk_parser_warning_t* ink_parser_warnings(const ink_parser_t* parser, size_t* out_len) {
   *out_len = parser->warnings_len;
   return parser->warnings;
 }
 
-const nk_execution_settings_t* nk_parser_execution_settings(const nk_parser_t* parser) {
+const nk_execution_settings_t* ink_parser_execution_settings(const ink_parser_t* parser) {
   return &parser->execution_settings;
 }
 
-void nk_parser_free(nk_parser_t* parser) {
+void ink_parser_free(ink_parser_t* parser) {
   ink_arena_free(&parser->arena);
   parser->capture_entries = NULL;
   parser->capture_entries_len = 0;

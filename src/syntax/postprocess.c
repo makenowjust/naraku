@@ -1,11 +1,12 @@
 #include <naraku/syntax.h>
+#include <naraku/internal/allocator.h>
 #include <naraku/internal/arena.h>
 #include <naraku/internal/syntax.h>
 
 #include <stdint.h>
 #include <string.h>
 
-static inline void set_error_span_from_node(nk_parser_t* parser, nk_node_t* node) {
+static inline void set_error_span_from_node(ink_parser_t* parser, nk_node_t* node) {
   parser->error_bytes = parser->pattern_bytes_begin + node->span_offset;
   parser->error_bytes_end = parser->error_bytes + node->span_length;
 }
@@ -93,7 +94,7 @@ static nk_error_t set_capture_num_impl(nk_node_t* node, uint32_t* next_capture_n
   return NK_ERR_PARSER_BUG;
 }
 
-static nk_error_t set_capture_num(nk_parser_t* parser, nk_node_t* root_node) {
+static nk_error_t set_capture_num(ink_parser_t* parser, nk_node_t* root_node) {
   if (!parser->has_named_captures) {
     return NK_SUCCESS;
   }
@@ -108,7 +109,7 @@ static nk_error_t set_capture_num(nk_parser_t* parser, nk_node_t* root_node) {
   return NK_SUCCESS;
 }
 
-static nk_error_t collect_named_capture_entries_impl(nk_parser_t* parser, nk_node_t* node) {
+static nk_error_t collect_named_capture_entries_impl(ink_parser_t* parser, nk_node_t* node) {
   if (node == NULL) {
     return NK_SUCCESS;
   }
@@ -139,7 +140,7 @@ static nk_error_t collect_named_capture_entries_impl(nk_parser_t* parser, nk_nod
       if (err != NK_SUCCESS) {
         return err;
       }
-      nk_capture_entry_t* entry = &parser->capture_entries[entry_index];
+      ink_capture_entry_t* entry = &parser->capture_entries[entry_index];
       if (entry->capture_nums_len == 0) {
         entry->name_offset = capture->name_offset;
         entry->name_length = capture->name_length;
@@ -190,7 +191,7 @@ static nk_error_t collect_named_capture_entries_impl(nk_parser_t* parser, nk_nod
   return NK_ERR_PARSER_BUG;
 }
 
-static nk_error_t build_capture_entries(nk_parser_t* parser, nk_node_t* root_node) {
+static nk_error_t build_capture_entries(ink_parser_t* parser, nk_node_t* root_node) {
   if (root_node == NULL) {
     return NK_SUCCESS;
   }
@@ -212,7 +213,7 @@ static nk_error_t build_capture_entries(nk_parser_t* parser, nk_node_t* root_nod
   return NK_SUCCESS;
 }
 
-static inline bool is_valid_numeric_capture_ref(const nk_parser_t* parser, uint32_t capture_num) {
+static inline bool is_valid_numeric_capture_ref(const ink_parser_t* parser, uint32_t capture_num) {
   return capture_num > 0 && capture_num <= parser->num_capture_groups;
 }
 
@@ -235,7 +236,7 @@ static void clear_resolved_refs_impl(nk_node_t* node) {
     case NK_NODE_TYPE_BACK_REF:
     {
       nk_back_ref_node_t* back_ref = (nk_back_ref_node_t*)node;
-      back_ref->resolved_capture_name_map_entry_index = NK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED;
+      back_ref->resolved_capture_name_map_entry_index = INK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED;
       back_ref->resolved_capture_num_count = 0;
       return;
     }
@@ -263,7 +264,7 @@ static void clear_resolved_refs_impl(nk_node_t* node) {
     case NK_NODE_TYPE_CONDITIONAL:
     {
       nk_conditional_node_t* conditional = (nk_conditional_node_t*)node;
-      conditional->resolved_capture_name_map_entry_index = NK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED;
+      conditional->resolved_capture_name_map_entry_index = INK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED;
       conditional->resolved_capture_num_count = 0;
       clear_resolved_refs_impl(conditional->yes_child);
       clear_resolved_refs_impl(conditional->no_child);
@@ -287,7 +288,7 @@ static void clear_resolved_refs_impl(nk_node_t* node) {
 // In a pattern with named groups, the references are resolved only by names;
 // without them, only by numbers.
 
-static nk_error_t resolve_back_ref(nk_parser_t* parser, nk_node_t* node) {
+static nk_error_t resolve_back_ref(ink_parser_t* parser, nk_node_t* node) {
   nk_back_ref_node_t* back_ref = (nk_back_ref_node_t*)node;
   if (parser->has_named_captures) {
     if (back_ref->target_kind != NK_REF_TARGET_KIND_NAME) {
@@ -318,7 +319,7 @@ static nk_error_t resolve_back_ref(nk_parser_t* parser, nk_node_t* node) {
   return NK_SUCCESS;
 }
 
-static nk_error_t resolve_conditional(nk_parser_t* parser, nk_node_t* node) {
+static nk_error_t resolve_conditional(ink_parser_t* parser, nk_node_t* node) {
   nk_conditional_node_t* conditional = (nk_conditional_node_t*)node;
   if (parser->has_named_captures) {
     if (conditional->target_kind != NK_REF_TARGET_KIND_NAME) {
@@ -347,7 +348,7 @@ static nk_error_t resolve_conditional(nk_parser_t* parser, nk_node_t* node) {
   return NK_SUCCESS;
 }
 
-static nk_error_t resolve_call(nk_parser_t* parser, nk_node_t* node) {
+static nk_error_t resolve_call(ink_parser_t* parser, nk_node_t* node) {
   nk_call_node_t* call = (nk_call_node_t*)node;
   if (call->target_kind == NK_CALL_TARGET_KIND_ROOT) {
     call->resolved_capture_num = 0;
@@ -364,7 +365,7 @@ static nk_error_t resolve_call(nk_parser_t* parser, nk_node_t* node) {
       set_error_span_from_node(parser, node);
       return NK_ERR_UNDEFINED_GROUP;
     }
-    nk_capture_entry_t* entry = &parser->capture_entries[entry_index];
+    ink_capture_entry_t* entry = &parser->capture_entries[entry_index];
     if (entry->capture_nums_len != 1) {
       set_error_span_from_node(parser, node);
       return NK_ERR_AMBIGUOUS_SUBEXP_CALL;
@@ -383,7 +384,7 @@ static nk_error_t resolve_call(nk_parser_t* parser, nk_node_t* node) {
   return NK_SUCCESS;
 }
 
-static nk_error_t resolve_refs_impl(nk_parser_t* parser, nk_node_t* node) {
+static nk_error_t resolve_refs_impl(ink_parser_t* parser, nk_node_t* node) {
   if (node == NULL) {
     return NK_SUCCESS;
   }
@@ -453,14 +454,14 @@ static nk_error_t resolve_refs_impl(nk_parser_t* parser, nk_node_t* node) {
   return NK_ERR_PARSER_BUG;
 }
 
-static nk_error_t resolve_refs(nk_parser_t* parser, nk_node_t* root_node) {
+static nk_error_t resolve_refs(ink_parser_t* parser, nk_node_t* root_node) {
   if (root_node == NULL) {
     return NK_SUCCESS;
   }
   return resolve_refs_impl(parser, root_node);
 }
 
-nk_error_t nk_parser_postprocess(nk_parser_t* parser, nk_node_t* root_node) {
+nk_error_t ink_parser_postprocess(ink_parser_t* parser, nk_node_t* root_node) {
   parser->error_bytes = NULL;
   parser->error_bytes_end = NULL;
   ink_clear_capture_data(parser);
@@ -484,12 +485,12 @@ nk_error_t nk_parser_postprocess(nk_parser_t* parser, nk_node_t* root_node) {
 }
 
 nk_error_t
-nk_node_get_resolved_capture_nums(const nk_parser_t* parser, const nk_node_t* node, uint32_t* out_capture_nums) {
+ink_node_get_resolved_capture_nums(const ink_parser_t* parser, const nk_node_t* node, uint32_t* out_capture_nums) {
   if (parser == NULL || node == NULL || out_capture_nums == NULL) {
     return NK_ERR_INTERNAL_ERROR;
   }
 
-  size_t entry_index = NK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED;
+  size_t entry_index = INK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED;
   size_t count = 0;
   switch (node->type) {
     case NK_NODE_TYPE_BACK_REF:
@@ -513,14 +514,96 @@ nk_node_get_resolved_capture_nums(const nk_parser_t* parser, const nk_node_t* no
   if (count == 0) {
     return NK_SUCCESS;
   }
-  if (entry_index == NK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED || entry_index >= parser->capture_entries_len) {
+  if (entry_index == INK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED || entry_index >= parser->capture_entries_len) {
     return NK_ERR_INTERNAL_ERROR;
   }
 
-  const nk_capture_entry_t* entry = &parser->capture_entries[entry_index];
+  const ink_capture_entry_t* entry = &parser->capture_entries[entry_index];
   if (count > entry->capture_nums_len) {
     return NK_ERR_INTERNAL_ERROR;
   }
   memcpy(out_capture_nums, entry->capture_nums, sizeof(uint32_t) * count);
   return NK_SUCCESS;
+}
+
+static nk_error_t set_error(nk_parser_error_t* out_error, nk_error_t err, size_t offset, size_t length) {
+  if (out_error != NULL) {
+    *out_error = (nk_parser_error_t){.error = err, .offset = offset, .length = length};
+  }
+  return err;
+}
+
+nk_error_t ink_parse(ink_parser_t* parser, nk_node_t** out_root, nk_parser_error_t* out_error) {
+  nk_error_t err = ink_parser_parse(parser, out_root);
+  if (err == NK_SUCCESS && *out_root != NULL) {
+    err = ink_parser_postprocess(parser, *out_root);
+  }
+  if (err == NK_SUCCESS) {
+    return NK_SUCCESS;
+  }
+  if (parser->error_bytes == NULL) {
+    return set_error(out_error, err, 0, 0);
+  }
+  size_t length = parser->error_bytes_end != NULL && parser->error_bytes_end >= parser->error_bytes
+                    ? (size_t)(parser->error_bytes_end - parser->error_bytes)
+                    : 0;
+  return set_error(out_error, err, (size_t)(parser->error_bytes - parser->pattern_bytes_begin), length);
+}
+
+struct nk_parse_result {
+  ink_parser_t parser;
+  nk_node_t* root;
+};
+
+nk_error_t nk_parse(
+  const uint8_t* pattern_bytes,
+  const uint8_t* pattern_bytes_end,
+  const nk_encoding_t* enc,
+  nk_parser_options_t options,
+  nk_parser_error_t* out_error,
+  nk_parse_result_t** out_result
+) {
+  *out_result = NULL;
+  set_error(out_error, NK_SUCCESS, 0, 0);
+  nk_parse_result_t* result = NARAKU_XMALLOC(sizeof(nk_parse_result_t));
+  if (result == NULL) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  nk_error_t err = ink_parser_init(pattern_bytes, pattern_bytes_end, enc, enc->scheme, options, &result->parser);
+  if (err != NK_SUCCESS) {
+    NARAKU_XFREE_SIZED(result, sizeof(nk_parse_result_t));
+    return err;
+  }
+  err = ink_parse(&result->parser, &result->root, out_error);
+  if (err != NK_SUCCESS) {
+    nk_parse_result_free(result);
+    return err;
+  }
+  *out_result = result;
+  return NK_SUCCESS;
+}
+
+const nk_node_t* nk_parse_result_root(const nk_parse_result_t* result) {
+  return result->root;
+}
+
+const nk_parser_warning_t* nk_parse_result_warnings(const nk_parse_result_t* result, size_t* out_len) {
+  return ink_parser_warnings(&result->parser, out_len);
+}
+
+const nk_execution_settings_t* nk_parse_result_execution_settings(const nk_parse_result_t* result) {
+  return ink_parser_execution_settings(&result->parser);
+}
+
+nk_error_t
+nk_node_get_resolved_capture_nums(const nk_parse_result_t* result, const nk_node_t* node, uint32_t* out_capture_nums) {
+  return ink_node_get_resolved_capture_nums(result != NULL ? &result->parser : NULL, node, out_capture_nums);
+}
+
+void nk_parse_result_free(nk_parse_result_t* result) {
+  if (result == NULL) {
+    return;
+  }
+  ink_parser_free(&result->parser);
+  NARAKU_XFREE_SIZED(result, sizeof(nk_parse_result_t));
 }

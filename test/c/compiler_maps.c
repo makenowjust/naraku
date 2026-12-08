@@ -12,7 +12,7 @@ static void test_set(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
   ink_compiler_init(&compiler, 1 << 20);
-  nk_arena_t* arena = &compiler.arenas[0];
+  ink_arena_t* arena = &compiler.arenas[0];
   enum { COUNT = 1024 };
   ink_u32_set_t* set = NULL;
   if (!CHECK(ink_u32_set_new(&compiler, arena, &set) == NK_SUCCESS, "a new set")) {
@@ -40,7 +40,7 @@ static void test_map(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
   ink_compiler_init(&compiler, 1 << 20);
-  nk_arena_t* arena = &compiler.arenas[0];
+  ink_arena_t* arena = &compiler.arenas[0];
   enum { COUNT = 64 };
   ink_u32_array_t* values[2] = {NULL, NULL};
   ink_u32_to_u32_array_map_t* map = NULL;
@@ -74,7 +74,7 @@ static void test_arena_limit(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
   ink_compiler_init(&compiler, 4096);
-  nk_arena_t* arena = &compiler.arenas[0];
+  ink_arena_t* arena = &compiler.arenas[0];
   ink_u32_set_t* set = NULL;
   nk_error_t err = ink_u32_set_new(&compiler, arena, &set);
   for (uint32_t code = 0; err == NK_SUCCESS && code < 4096; code++) {
@@ -143,7 +143,7 @@ static void test_case_folds(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
   ink_compiler_init(&compiler, 1 << 24);
-  nk_arena_t* arena = &compiler.arenas[0];
+  ink_arena_t* arena = &compiler.arenas[0];
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
   ink_case_folds_t folds;
   if (

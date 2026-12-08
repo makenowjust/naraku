@@ -17,7 +17,7 @@
 
 static void test_release_across_chunks(const void* arg) {
   (void)arg;
-  nk_arena_t arena;
+  ink_arena_t arena;
   ink_arena_init(&arena, 1 << 24);
   void* before = NULL;
   if (!CHECK(ink_arena_alloc(&arena, 64, &before) == NK_SUCCESS, "an object before the mark")) {
@@ -49,7 +49,7 @@ static void test_release_across_chunks(const void* arg) {
 
 static void test_release_in_the_chunk(const void* arg) {
   (void)arg;
-  nk_arena_t arena;
+  ink_arena_t arena;
   ink_arena_init(&arena, 1 << 24);
   void* before = NULL;
   CHECK(ink_arena_alloc(&arena, 16, &before) == NK_SUCCESS, "an object before the mark");
@@ -65,7 +65,7 @@ static void test_release_in_the_chunk(const void* arg) {
 
 static void test_release_to_an_empty_arena(const void* arg) {
   (void)arg;
-  nk_arena_t arena;
+  ink_arena_t arena;
   ink_arena_init(&arena, 1 << 24);
   ink_arena_mark_t mark = ink_arena_mark(&arena);
   for (int i = 0; i < 4; i++) {
@@ -83,7 +83,7 @@ static void test_release_to_an_empty_arena(const void* arg) {
 #ifdef TEST_ASAN
 static void test_release_poisons(const void* arg) {
   (void)arg;
-  nk_arena_t arena;
+  ink_arena_t arena;
   ink_arena_init(&arena, 1 << 24);
   void* before = NULL;
   CHECK(ink_arena_alloc(&arena, 16, &before) == NK_SUCCESS, "an object before the mark");

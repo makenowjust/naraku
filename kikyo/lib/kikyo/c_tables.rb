@@ -180,7 +180,7 @@ module Kikyo
     def table_new(out, type)
       out.line
       out.doc(["Makes an empty #{type.is_a?(Types::Map) ? 'Hash (`{}`)' : 'Set (`Set.new`)'}."])
-      params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text("#{type.c}** out_table")]
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}** out_table")]
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :new), params), ' {')
       out.indented do
         out.line('void* table;')
@@ -235,7 +235,7 @@ module Kikyo
     def map_put(out, type)
       out.line
       out.doc(['Sets `value` for `key` in `map` (`map[key] = value`).'])
-      params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text("#{type.c}* map"), text("#{Types.c_value(type.key)} key"),
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* map"), text("#{Types.c_value(type.key)} key"),
                 text("#{Types.c_value(type.value)} value")]
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :put), params), ' {')
       out.indented do
@@ -254,7 +254,7 @@ module Kikyo
     def set_add(out, type)
       out.line
       out.doc(['Adds `item` to `set` if it does not have it (`set << item`).'])
-      params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text("#{type.c}* set"), text("#{Types.c_value(type.elem)} item")]
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* set"), text("#{Types.c_value(type.elem)} item")]
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :add), params), ' {')
       out.indented do
         out.line("if (#{array_fn(type, :index)}(set, item) < set->len) {")
@@ -286,12 +286,12 @@ module Kikyo
       key = stem(type.elem)
       out.line
       out.doc(['Makes an array of the items of `array` but those equal to one before them (`array.uniq`).'])
-      params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text("const #{type.c}* array"), text("#{type.c}** out_array")]
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{type.c}* array"), text("#{type.c}** out_array")]
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :uniq), params), ' {')
       out.indented do
         out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, arena, out_array);")
         return_on_error(out)
-        out.line('nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);')
+        out.line('ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);')
         out.line('ink_arena_mark_t mark = ink_arena_mark(scratch);')
         out.line('ink_compiler_slots_t slots = {NULL, 0};')
         out.line('for (size_t i = 0; i < array->len; i++) {')

@@ -179,7 +179,7 @@ class KikyoTest < Minitest::Test
       #: (u32 code) -> usize
       def size_of_single(code) = single(code).size
     RUBY
-    assert_includes header, 'nk_error_t ink_sample_single(ink_compiler_t* compiler, nk_arena_t* arena, uint32_t code, ink_u32_array_t** out_result);'
+    assert_includes header, 'nk_error_t ink_sample_single(ink_compiler_t* compiler, ink_arena_t* arena, uint32_t code, ink_u32_array_t** out_result);'
     assert_includes c, <<~C
       ink_u32_array_t* result;
         err = ink_u32_array_new(compiler, arena, &result);
@@ -235,7 +235,7 @@ class KikyoTest < Minitest::Test
     C
     assert_includes header, "static inline uint64_t ink_u32_key_hash(const void* key) {\n  " \
                             "return ink_compiler_hash_mix(0, (uint64_t)*(uint32_t const*)key);\n}"
-    assert_includes header, "static inline nk_error_t\nink_u32_set_add(ink_compiler_t* compiler, nk_arena_t* arena, ink_u32_set_t* set, uint32_t item) {"
+    assert_includes header, "static inline nk_error_t\nink_u32_set_add(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_set_t* set, uint32_t item) {"
     assert_includes c, "if (ink_u32_set_include(seen, last)) {\n      continue;\n    }"
     assert_includes c, <<~C
       size_t index = ink_u32_to_u32_array_map_index(result, first);
@@ -389,7 +389,7 @@ class KikyoTest < Minitest::Test
     assert_includes c, "nk_scheme_info_t info = *nk_scheme_info(enc->scheme);\n"
     assert_includes c, '(info.flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 && nk_scheme_info(enc->scheme)->max_len == 1'
     assert_includes c, 'return ink_u64_array_from(compiler, arena, nk_scheme_info(enc->scheme)->single_byte_chars, 4, out_result);'
-    assert_includes header, "static inline nk_error_t ink_u64_array_from(\n  ink_compiler_t* compiler,\n  nk_arena_t* arena,\n  " \
+    assert_includes header, "static inline nk_error_t ink_u64_array_from(\n  ink_compiler_t* compiler,\n  ink_arena_t* arena,\n  " \
                             "const uint64_t* items,\n  size_t len,\n  ink_u64_array_t** out_array\n) {"
   end
 
@@ -651,7 +651,7 @@ class KikyoTest < Minitest::Test
     C
     assert_includes c, "  if (x > 10) {\n    return INK_SAMPLE_BIG;\n  }\n  if (x == 0) {\n    return INK_SAMPLE_FAILED;\n  }\n"
     assert_includes c, <<~C
-      nk_error_t ink_sample_checked(ink_compiler_t* compiler, nk_arena_t* arena, uint32_t x, uint32_t* out_result) {
+      nk_error_t ink_sample_checked(ink_compiler_t* compiler, ink_arena_t* arena, uint32_t x, uint32_t* out_result) {
         nk_error_t err;
         err = ink_sample_checked_body(compiler, arena, x, out_result);
         if (err == INK_SAMPLE_BIG) {
@@ -666,7 +666,7 @@ class KikyoTest < Minitest::Test
       }
     C
     assert_includes c, <<~C
-      nk_error_t ink_sample_note(ink_compiler_t* compiler, nk_arena_t* arena, uint32_t x, ink_u32_array_t* out) {
+      nk_error_t ink_sample_note(ink_compiler_t* compiler, ink_arena_t* arena, uint32_t x, ink_u32_array_t* out) {
         nk_error_t err;
         err = ink_sample_note_body(compiler, arena, x, out);
         if (err == INK_SAMPLE_FAILED || err == INK_SAMPLE_BIG) {
@@ -679,7 +679,7 @@ class KikyoTest < Minitest::Test
         return err;
       }
     C
-    assert_includes c, "static nk_error_t\nink_sample_checked_body(ink_compiler_t* compiler, nk_arena_t* arena, uint32_t x, uint32_t* out_result);"
+    assert_includes c, "static nk_error_t\nink_sample_checked_body(ink_compiler_t* compiler, ink_arena_t* arena, uint32_t x, uint32_t* out_result);"
   end
 
   def test_errors_of_exception_classes
@@ -1464,7 +1464,7 @@ class KikyoTest < Minitest::Test
     assert_includes c, <<~C
       nk_error_t ink_sample_compile(
         ink_compiler_t* compiler,
-        nk_arena_t* arena,
+        ink_arena_t* arena,
         ink_u32_array_t* codes,
         uint32_t n,
         uint32_t* out_result
@@ -1496,7 +1496,7 @@ class KikyoTest < Minitest::Test
     assert_includes header, <<~C
       static inline nk_error_t ink_u8_array_array_copy(
         ink_compiler_t* compiler,
-        nk_arena_t* arena,
+        ink_arena_t* arena,
         const ink_u8_array_array_t* value,
         ink_u8_array_array_t** out_value
       ) {
@@ -1568,7 +1568,7 @@ class KikyoTest < Minitest::Test
     assert_includes header, <<~C
       static inline nk_error_t ink_sample_shape_copy(
         ink_compiler_t* compiler,
-        nk_arena_t* arena,
+        ink_arena_t* arena,
         ink_sample_shape_t value,
         ink_sample_shape_t* out_value
       ) {
@@ -1584,7 +1584,7 @@ class KikyoTest < Minitest::Test
     assert_includes header, <<~C
       static inline nk_error_t ink_sample_made_copy(
         ink_compiler_t* compiler,
-        nk_arena_t* arena,
+        ink_arena_t* arena,
         ink_sample_made_t value,
         ink_sample_made_t* out_value
       ) {

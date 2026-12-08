@@ -13,7 +13,6 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - [`Naraku::C::HeadCache`](C/HeadCache.md)
 - [`Naraku::C::MatchingState`](C/MatchingState.md)
 - [`Naraku::C::Node`](C/Node.md)
-- [`Naraku::C::Parser`](C/Parser.md)
 - [`Naraku::C::Pattern`](C/Pattern.md)
 - [`Naraku::C::PrismEncoding`](C/PrismEncoding.md)
 - [`Naraku::C::Program`](C/Program.md)
@@ -740,62 +739,6 @@ parse_light(pattern_bytes, enc, options, fixed_encoding, no_encoding, callbacks)
 ```
 
 [`nk_parse_light`](../../c/naraku/syntax.md#nk_parse_light)
-
-### `.parser_execution_settings`
-
-```ruby
-parser_execution_settings(parser)
-```
-
-[`nk_parser_execution_settings`](../../c/naraku/syntax.md#nk_parser_execution_settings)
-
-### `.parser_free`
-
-```ruby
-parser_free(parser)
-```
-
-[`nk_parser_free`](../../c/naraku/syntax.md#nk_parser_free)
-
-### `.parser_init`
-
-```ruby
-parser_init(pattern_bytes, enc, options, parser)
-```
-
-[`nk_parser_init`](../../c/naraku/syntax.md#nk_parser_init)
-
-### `.parser_parse`
-
-```ruby
-parser_parse(parser)
-```
-
-[`nk_parser_parse`](../../c/naraku/syntax.md#nk_parser_parse)
-
-### `.parser_postprocess`
-
-```ruby
-parser_postprocess(parser, root_node)
-```
-
-[`nk_parser_postprocess`](../../c/naraku/syntax.md#nk_parser_postprocess)
-
-### `.parser_t`
-
-```ruby
-parser_t(parser)
-```
-
-[`nk_parser_t`](../../c/naraku/syntax.md#nk_parser_t)
-
-### `.parser_warnings`
-
-```ruby
-parser_warnings(parser)
-```
-
-[`nk_parser_warnings`](../../c/naraku/syntax.md#nk_parser_warnings)
 
 ### `.pattern_encoding`
 

@@ -5,7 +5,7 @@
 
 static nk_error_t ink_lengths_encode(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   uint32_t code,
   ink_u8_array_t** out_result
@@ -15,7 +15,7 @@ static size_t ink_lengths_min_len(ink_lengths_t* self);
 static size_t ink_lengths_max_len(ink_lengths_t* self);
 static nk_error_t ink_lengths_fold_length(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   size_t fold_str,
   size_t fold,
@@ -23,7 +23,7 @@ static nk_error_t ink_lengths_fold_length(
 );
 static nk_error_t ink_lengths_fold_ways(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   size_t fold_str,
   size_t fold,
@@ -32,32 +32,32 @@ static nk_error_t ink_lengths_fold_ways(
 );
 static nk_error_t ink_lengths_successors(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_ir_term_t term,
   ink_lengths_edge_array_t** out_result
 );
 static nk_error_t ink_lengths_depths(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   ink_usize_optional_array_t** out_result
 );
 static size_t ink_lengths_depth_after(size_t depth, ink_ir_op_t op);
 static nk_error_t ink_lengths_predecessors(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   ink_lengths_edge_array_array_t** out_result
 );
 static nk_error_t ink_lengths_weights(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   ink_lengths_length_array_t** out_result
 );
 static nk_error_t ink_lengths_weight(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   size_t block,
   size_t depth,
@@ -68,48 +68,48 @@ static size_t ink_lengths_utf_8_length(uint32_t code);
 static bool ink_lengths_match(ink_lengths_t* self, size_t block);
 static nk_error_t ink_lengths_reaching_match(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   ink_bool_array_t** out_result
 );
 static nk_error_t ink_lengths_shortest(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   ink_usize_optional_array_t** out_result
 );
 static bool ink_lengths_later(ink_lengths_heap_item_t a, ink_lengths_heap_item_t b);
 static nk_error_t ink_lengths_heap_push(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_heap_item_array_t* heap,
   ink_lengths_heap_item_t item
 );
 static ink_lengths_heap_item_t ink_lengths_heap_pop(ink_lengths_heap_item_array_t* heap);
 static nk_error_t ink_lengths_longest(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   ink_usize_optional_array_t** out_result
 );
 static nk_error_t ink_lengths_topological_order(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   ink_usize_array_t** out_result
 );
 static nk_error_t
-ink_lengths_longest_reach(ink_compiler_t* compiler, nk_arena_t* arena, ink_lengths_t* self, size_t* out_result);
+ink_lengths_longest_reach(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self, size_t* out_result);
 static nk_error_t ink_lengths_reach_successors(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   size_t block,
   ink_usize_array_t** out_result
 );
 static nk_error_t ink_lengths_reach_length(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   ink_ir_op_t op,
   size_t* out_result
@@ -117,24 +117,24 @@ static nk_error_t ink_lengths_reach_length(
 static ink_lengths_length_t ink_lengths_match_lengths(ink_lengths_t* self);
 static ink_lengths_end_anchor_t ink_lengths_end_anchor_of(uint8_t rank);
 static nk_error_t
-ink_lengths_end_rank(ink_compiler_t* compiler, nk_arena_t* arena, ink_lengths_t* self, uint8_t* out_result);
+ink_lengths_end_rank(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self, uint8_t* out_result);
 static uint8_t ink_lengths_block_end_rank(ink_lengths_t* self, size_t block);
 static uint8_t ink_lengths_rank_of(ink_ir_assertion_t assertion);
 static nk_error_t ink_lengths_dominators(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   ink_usize_array_t** out_result
 );
 static nk_error_t ink_lengths_postorder(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_usize_array_array_t* succs,
   ink_usize_array_t** out_result
 );
 static nk_error_t ink_lengths_dominator_tree(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_usize_array_t* order,
   ink_usize_array_array_t* preds,
   ink_usize_array_t* index,
@@ -144,7 +144,7 @@ static size_t ink_lengths_intersect(size_t x, size_t y, ink_usize_array_t* idom,
 
 nk_error_t ink_lengths_init(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   ink_ir_t* ir,
   const nk_encoding_t* enc
@@ -232,7 +232,7 @@ size_t ink_lengths_depth(ink_lengths_t* self, size_t block) {
 
 nk_error_t ink_lengths_op_length(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   ink_ir_op_t op,
   ink_lengths_length_t* out_result
@@ -306,7 +306,7 @@ nk_error_t ink_lengths_op_length(
 
 nk_error_t ink_lengths_fold_options(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   size_t fold_str,
   size_t fold,
@@ -314,7 +314,7 @@ nk_error_t ink_lengths_fold_options(
   ink_lengths_fold_option_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u32_array_t* codes = self->ir->fold_strs->items[fold_str];
   ink_ir_case_folding_t case_folding = ink_ir_case_fold_of(self->ir, fold);
@@ -385,7 +385,7 @@ nk_error_t ink_lengths_fold_options(
 
 static nk_error_t ink_lengths_encode(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   uint32_t code,
   ink_u8_array_t** out_result
@@ -427,14 +427,14 @@ static size_t ink_lengths_max_len(ink_lengths_t* self) {
  */
 static nk_error_t ink_lengths_fold_length(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   size_t fold_str,
   size_t fold,
   ink_lengths_length_t* out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   size_t n = self->ir->fold_strs->items[fold_str]->len;
   ink_usize_optional_array_t* mins;
@@ -515,7 +515,7 @@ static nk_error_t ink_lengths_fold_length(
 
 static nk_error_t ink_lengths_fold_ways(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   size_t fold_str,
   size_t fold,
@@ -523,7 +523,7 @@ static nk_error_t ink_lengths_fold_ways(
   ink_lengths_fold_way_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   if (self->ir->fold_strs->items[fold_str]->items[i] == 0) {
     err = ink_lengths_fold_way_array_new(compiler, arena, out_result);
@@ -576,7 +576,7 @@ static nk_error_t ink_lengths_fold_ways(
  */
 static nk_error_t ink_lengths_successors(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_ir_term_t term,
   ink_lengths_edge_array_t** out_result
 ) {
@@ -771,12 +771,12 @@ static nk_error_t ink_lengths_successors(
 
 static nk_error_t ink_lengths_depths(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   ink_usize_optional_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_usize_optional_array_t* depths;
   err = ink_usize_optional_array_new_filled(compiler, arena, self->ir->blocks->len, SIZE_MAX, &depths);
@@ -841,7 +841,7 @@ static size_t ink_lengths_depth_after(size_t depth, ink_ir_op_t op) {
 
 static nk_error_t ink_lengths_predecessors(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   ink_lengths_edge_array_array_t** out_result
 ) {
@@ -887,7 +887,7 @@ static nk_error_t ink_lengths_predecessors(
 
 static nk_error_t ink_lengths_weights(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   ink_lengths_length_array_t** out_result
 ) {
@@ -919,7 +919,7 @@ static nk_error_t ink_lengths_weights(
 
 static nk_error_t ink_lengths_weight(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   size_t block,
   size_t depth,
@@ -999,12 +999,12 @@ static bool ink_lengths_match(ink_lengths_t* self, size_t block) {
 
 static nk_error_t ink_lengths_reaching_match(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   ink_bool_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_bool_array_t* reaches;
   err = ink_bool_array_new_filled(compiler, arena, self->ir->blocks->len, false, &reaches);
@@ -1050,12 +1050,12 @@ static nk_error_t ink_lengths_reaching_match(
 
 static nk_error_t ink_lengths_shortest(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   ink_usize_optional_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_usize_optional_array_t* dist;
   err = ink_usize_optional_array_new_filled(compiler, arena, self->ir->blocks->len, SIZE_MAX, &dist);
@@ -1110,7 +1110,7 @@ static bool ink_lengths_later(ink_lengths_heap_item_t a, ink_lengths_heap_item_t
 
 static nk_error_t ink_lengths_heap_push(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_heap_item_array_t* heap,
   ink_lengths_heap_item_t item
 ) {
@@ -1196,12 +1196,12 @@ static ink_lengths_heap_item_t ink_lengths_heap_pop(ink_lengths_heap_item_array_
  */
 static nk_error_t ink_lengths_longest(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   ink_usize_optional_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_usize_optional_array_t* dist;
   err = ink_usize_optional_array_new_filled(compiler, arena, self->ir->blocks->len, SIZE_MAX, &dist);
@@ -1256,12 +1256,12 @@ static nk_error_t ink_lengths_longest(
 
 static nk_error_t ink_lengths_topological_order(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   ink_usize_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_usize_array_t* ins;
   err = ink_usize_array_new_filled(compiler, scratch, self->ir->blocks->len, 0, &ins);
@@ -1320,9 +1320,9 @@ static nk_error_t ink_lengths_topological_order(
 }
 
 static nk_error_t
-ink_lengths_longest_reach(ink_compiler_t* compiler, nk_arena_t* arena, ink_lengths_t* self, size_t* out_result) {
+ink_lengths_longest_reach(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self, size_t* out_result) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   size_t block = 0;
   size_t n = self->ir->blocks->len;
@@ -1446,7 +1446,7 @@ ink_lengths_longest_reach(ink_compiler_t* compiler, nk_arena_t* arena, ink_lengt
 
 static nk_error_t ink_lengths_reach_successors(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   size_t block,
   ink_usize_array_t** out_result
@@ -1488,7 +1488,7 @@ static nk_error_t ink_lengths_reach_successors(
 
 static nk_error_t ink_lengths_reach_length(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   ink_ir_op_t op,
   size_t* out_result
@@ -1574,9 +1574,9 @@ static ink_lengths_end_anchor_t ink_lengths_end_anchor_of(uint8_t rank) {
  * The greatest fixed point.
  */
 static nk_error_t
-ink_lengths_end_rank(ink_compiler_t* compiler, nk_arena_t* arena, ink_lengths_t* self, uint8_t* out_result) {
+ink_lengths_end_rank(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_t* self, uint8_t* out_result) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   err = ink_u8_array_new_filled(compiler, arena, self->ir->blocks->len, INK_LENGTHS_STRONGEST, &self->ranks);
   if (err != NK_SUCCESS) {
@@ -1673,12 +1673,12 @@ static uint8_t ink_lengths_rank_of(ink_ir_assertion_t assertion) {
  */
 static nk_error_t ink_lengths_dominators(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_lengths_t* self,
   ink_usize_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   if (!self->reaches->items[0]) {
     return ink_compiler_leave(scratch, scratch_mark, ink_usize_array_new(compiler, arena, out_result));
@@ -1802,12 +1802,12 @@ static nk_error_t ink_lengths_dominators(
 
 static nk_error_t ink_lengths_postorder(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_usize_array_array_t* succs,
   ink_usize_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_usize_array_t* order;
   err = ink_usize_array_new(compiler, arena, &order);
@@ -1863,14 +1863,14 @@ static nk_error_t ink_lengths_postorder(
  */
 static nk_error_t ink_lengths_dominator_tree(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_usize_array_t* order,
   ink_usize_array_array_t* preds,
   ink_usize_array_t* index,
   ink_usize_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_usize_array_t* idom;
   err = ink_usize_array_new_filled(compiler, arena, preds->len, 0, &idom);

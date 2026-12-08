@@ -6,7 +6,7 @@
 
 #include <string.h>
 
-nk_error_t ink_pbuf_append(nk_arena_t* arena, nk_pbuf_t* buf1, const nk_pbuf_t* buf2) {
+nk_error_t ink_pbuf_append(ink_arena_t* arena, nk_pbuf_t* buf1, const nk_pbuf_t* buf2) {
   if (buf1->type == NK_PBUF_VIEW && buf2->type == NK_PBUF_VIEW && buf1->bytes_end == buf2->bytes) {
     buf1->bytes_end = buf2->bytes_end;
     return NK_SUCCESS;
@@ -75,7 +75,7 @@ nk_error_t ink_encode_code(nk_scheme_t scheme, uint32_t code, uint8_t* buf, size
   return encode_status_to_error(r.status);
 }
 
-nk_error_t ink_pbuf_append_code(nk_arena_t* arena, nk_pbuf_t* buf, nk_scheme_t scheme, uint32_t code) {
+nk_error_t ink_pbuf_append_code(ink_arena_t* arena, nk_pbuf_t* buf, nk_scheme_t scheme, uint32_t code) {
   uint8_t mbc_bytes[NK_SCHEME_MAX_CHAR_LEN];
   size_t mbc_width;
   nk_error_t err = ink_encode_code(scheme, code, mbc_bytes, sizeof(mbc_bytes), &mbc_width);

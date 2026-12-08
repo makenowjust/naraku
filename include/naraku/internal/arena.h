@@ -5,32 +5,54 @@
 #ifndef NARAKU_INTERNAL_ARENA_H
 #define NARAKU_INTERNAL_ARENA_H
 
-#include <naraku/arena.h>
+#include <naraku/common.h>
 #include <naraku/error.h>
 
 #include <stdbool.h>
 #include <stddef.h>
 
-void ink_arena_init(nk_arena_t* arena, size_t size_limit);
+typedef struct ink_arena_chunk ink_arena_chunk_t;
+typedef struct ink_arena_free ink_arena_free_t;
+typedef struct ink_arena_borrowed ink_arena_borrowed_t;
 
-nk_error_t ink_arena_alloc(nk_arena_t* arena, size_t size, void** out_ptr);
+/** The number of the free lists of an arena: the list `k` has the objects of `2^k` bytes up to `2^(k+1)`. */
+#define INK_ARENA_FREE_CLASSES 48
 
-nk_error_t ink_arena_calloc(nk_arena_t* arena, size_t size, void** out_ptr);
+/** An arena: a region from which objects are allocated one by one and released all at once. */
+typedef struct {
+  ink_arena_chunk_t* head;
+  size_t size;
+  size_t size_limit;
+  ink_arena_free_t* free_lists[INK_ARENA_FREE_CLASSES];
+  unsigned long long free_classes;
+  // The classes whose first objects may have been put back after the innermost mark.
+  unsigned long long fresh_classes;
+  size_t free_count;
+  // The number of the objects put back before the innermost mark; `borrowed` has those allocated again after it.
+  size_t free_floor;
+  ink_arena_borrowed_t* borrowed;
+} ink_arena_t;
+
+void ink_arena_init(ink_arena_t* arena, size_t size_limit);
+
+nk_error_t ink_arena_alloc(ink_arena_t* arena, size_t size, void** out_ptr);
+
+nk_error_t ink_arena_calloc(ink_arena_t* arena, size_t size, void** out_ptr);
 
 /** `*ptr` may be `NULL` when `old_size` is `0`. */
-nk_error_t ink_arena_grow(nk_arena_t* arena, void** ptr, size_t old_size, size_t new_size);
+nk_error_t ink_arena_grow(ink_arena_t* arena, void** ptr, size_t old_size, size_t new_size);
 
 /** The old object, if copied, is put back into whichever of the two owns it. */
-nk_error_t ink_arena_grow_either(nk_arena_t* arena, nk_arena_t* other, void** ptr, size_t old_size, size_t new_size);
+nk_error_t ink_arena_grow_either(ink_arena_t* arena, ink_arena_t* other, void** ptr, size_t old_size, size_t new_size);
 
-bool ink_arena_owns(const nk_arena_t* arena, const void* ptr);
+bool ink_arena_owns(const ink_arena_t* arena, const void* ptr);
 
 /** Returns false if `ptr` is not an object of `arena`. */
-bool ink_arena_put_back(nk_arena_t* arena, void* ptr, size_t size);
+bool ink_arena_put_back(ink_arena_t* arena, void* ptr, size_t size);
 
-nk_error_t ink_arena_dup(nk_arena_t* arena, const void* src, size_t size, void** out_ptr);
+nk_error_t ink_arena_dup(ink_arena_t* arena, const void* src, size_t size, void** out_ptr);
 
-void ink_arena_free(nk_arena_t* arena);
+void ink_arena_free(ink_arena_t* arena);
 
 typedef struct {
   ink_arena_chunk_t* head;
@@ -42,9 +64,9 @@ typedef struct {
   unsigned long long fresh_classes;
 } ink_arena_mark_t;
 
-ink_arena_mark_t ink_arena_mark(nk_arena_t* arena);
+ink_arena_mark_t ink_arena_mark(ink_arena_t* arena);
 
 /** `mark` must be the innermost of the marks not released. */
-void ink_arena_release(nk_arena_t* arena, ink_arena_mark_t mark);
+void ink_arena_release(ink_arena_t* arena, ink_arena_mark_t mark);
 
 #endif  // NARAKU_INTERNAL_ARENA_H

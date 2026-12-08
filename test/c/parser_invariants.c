@@ -216,9 +216,9 @@ static nk_parser_options_t random_options(test_rng_t* rng) {
   return test_parser_options(test_rng_below(rng, 1u << TEST_PARSER_OPTION_BITS));
 }
 
-static void check_warnings(const nk_parser_t* parser, size_t n, const char* hex) {
+static void check_warnings(const ink_parser_t* parser, size_t n, const char* hex) {
   size_t len;
-  const nk_parser_warning_t* warnings = nk_parser_warnings(parser, &len);
+  const nk_parser_warning_t* warnings = ink_parser_warnings(parser, &len);
   for (size_t i = 0; i < len; i++) {
     CHECK(
       warnings[i].offset <= n && warnings[i].length <= n - warnings[i].offset,
@@ -237,7 +237,7 @@ static bool same_pbuf(const nk_pbuf_t* a, const nk_pbuf_t* b) {
 }
 
 typedef struct {
-  const nk_parser_t* full;
+  const ink_parser_t* full;
   size_t warnings_len;
   bool same_warnings;
   size_t names_len;
@@ -247,7 +247,7 @@ typedef struct {
 static void light_warning(void* data, nk_warning_t warning, size_t offset, size_t length) {
   light_record_t* r = data;
   size_t full_len;
-  const nk_parser_warning_t* full = nk_parser_warnings(r->full, &full_len);
+  const nk_parser_warning_t* full = ink_parser_warnings(r->full, &full_len);
   size_t i = r->warnings_len++;
   if (i >= full_len || full[i].warning != warning || full[i].offset != offset || full[i].length != length) {
     r->same_warnings = false;
@@ -269,7 +269,7 @@ static void light_named_capture(
     r->same_names = false;
     return;
   }
-  const nk_capture_entry_t* entry = &r->full->capture_entries[i];
+  const ink_capture_entry_t* entry = &r->full->capture_entries[i];
   nk_pbuf_t name = {.bytes = name_bytes, .bytes_end = name_bytes_end};
   if (
     !same_pbuf(&entry->name_buf, &name) || entry->name_offset != name_offset || entry->name_length != name_length ||
@@ -457,16 +457,16 @@ static void check_one_fragment(
 
 bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, size_t n, nk_parser_options_t options) {
   const char* hex = test_hex(pattern, n);
-  nk_parser_t full;
-  if (nk_parser_init(pattern, pattern + n, enc, options, &full) != NK_SUCCESS) {
+  ink_parser_t full;
+  if (ink_parser_init(pattern, pattern + n, enc, enc->scheme, options, &full) != NK_SUCCESS) {
     CHECK(false, "init of %s", hex);
     return false;
   }
 
   nk_node_t* node = NULL;
-  nk_error_t full_err = nk_parser_parse(&full, &node);
+  nk_error_t full_err = ink_parser_parse(&full, &node);
   if (full_err == NK_SUCCESS) {
-    full_err = nk_parser_postprocess(&full, node);
+    full_err = ink_parser_postprocess(&full, node);
   }
 
   light_record_t record = {.full = &full, .same_warnings = true, .same_names = true};
@@ -486,7 +486,7 @@ bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, s
   } else {
     // The parser may have no room for a warning in the arena with the tree, and stop at an error of the pattern first.
     size_t full_len;
-    nk_parser_warnings(&full, &full_len);
+    ink_parser_warnings(&full, &full_len);
     CHECK(
       full.warnings_error != NK_SUCCESS || (record.same_warnings && record.warnings_len == full_len),
       "%s: the warnings (%zu and %zu of the light parser)",
@@ -558,25 +558,25 @@ bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, s
     }
   }
 
-  nk_parser_free(&full);
+  ink_parser_free(&full);
   return compared;
 }
 
 bool test_check_parser(const nk_encoding_t* enc, const uint8_t* pattern, size_t n, nk_parser_options_t options) {
   const char* hex = test_hex(pattern, n);
   bool parsed = false;
-  nk_parser_t parser;
-  nk_error_t err = nk_parser_init(pattern, pattern + n, enc, options, &parser);
+  ink_parser_t parser;
+  nk_error_t err = ink_parser_init(pattern, pattern + n, enc, enc->scheme, options, &parser);
   if (!CHECK(err == NK_SUCCESS, "init of %s: %d", hex, (int)err)) {
     return false;
   }
   nk_node_t* node = NULL;
-  err = nk_parser_parse(&parser, &node);
+  err = ink_parser_parse(&parser, &node);
   if (err == NK_SUCCESS) {
     parsed = true;
     CHECK(node != NULL || n == 0, "parse of %s: no tree", hex);
     if (node != NULL) {
-      err = nk_parser_postprocess(&parser, node);
+      err = ink_parser_postprocess(&parser, node);
     }
   } else {
     CHECK(node == NULL, "parse of %s: a tree with the error %d", hex, (int)err);
@@ -601,7 +601,7 @@ bool test_check_parser(const nk_encoding_t* enc, const uint8_t* pattern, size_t 
   }
   check_warnings(&parser, n, hex);
   // The tree is freed with the parser.
-  nk_parser_free(&parser);
+  ink_parser_free(&parser);
   return parsed;
 }
 
@@ -653,15 +653,21 @@ static nk_error_t
 parse_char_prop_with(const nk_encoding_t* enc, const char* pattern, bool consistent, nk_char_prop_t* out_char_prop) {
   nk_parser_options_t options = nk_parser_options_default();
   options.unicode_consistent = consistent;
-  nk_parser_t parser;
-  nk_error_t err =
-    nk_parser_init((const uint8_t*)pattern, (const uint8_t*)pattern + strlen(pattern), enc, options, &parser);
+  ink_parser_t parser;
+  nk_error_t err = ink_parser_init(
+    (const uint8_t*)pattern,
+    (const uint8_t*)pattern + strlen(pattern),
+    enc,
+    enc->scheme,
+    options,
+    &parser
+  );
   *out_char_prop = NK_MAX_CHAR_PROP + 1;
   if (err == NK_SUCCESS) {
     nk_node_t* node = NULL;
-    err = nk_parser_parse(&parser, &node);
+    err = ink_parser_parse(&parser, &node);
     if (err == NK_SUCCESS) {
-      err = nk_parser_postprocess(&parser, node);
+      err = ink_parser_postprocess(&parser, node);
     }
     if (err == NK_SUCCESS && node != NULL && node->type == NK_NODE_TYPE_CONCAT) {
       const nk_concat_node_t* concat = (const nk_concat_node_t*)node;
@@ -687,7 +693,7 @@ parse_char_prop_with(const nk_encoding_t* enc, const char* pattern, bool consist
       }
     }
   }
-  nk_parser_free(&parser);
+  ink_parser_free(&parser);
   return err;
 }
 
@@ -754,12 +760,18 @@ static nk_error_t parse_and_look_up_name(const char* pattern) {
   nk_parser_options_t options = nk_parser_options_default();
   options.character_names = true;
   const nk_encoding_t* enc = &nk_encoding_utf_8;
-  nk_parser_t parser;
-  nk_error_t err =
-    nk_parser_init((const uint8_t*)pattern, (const uint8_t*)pattern + strlen(pattern), enc, options, &parser);
+  ink_parser_t parser;
+  nk_error_t err = ink_parser_init(
+    (const uint8_t*)pattern,
+    (const uint8_t*)pattern + strlen(pattern),
+    enc,
+    enc->scheme,
+    options,
+    &parser
+  );
   if (err == NK_SUCCESS) {
     nk_node_t* node = NULL;
-    err = nk_parser_parse(&parser, &node);
+    err = ink_parser_parse(&parser, &node);
     if (err == NK_SUCCESS && node != NULL && node->type == NK_NODE_TYPE_CONCAT) {
       const nk_concat_node_t* concat = (const nk_concat_node_t*)node;
       node = concat->children[concat->children_len - 1];
@@ -792,7 +804,7 @@ static nk_error_t parse_and_look_up_name(const char* pattern) {
       err = NK_ERR_PARSER_BUG;
     }
   }
-  nk_parser_free(&parser);
+  ink_parser_free(&parser);
   return err;
 }
 
@@ -845,10 +857,64 @@ static void test_longest_names(const void* arg) {
   }
 }
 
+static void test_parse_result(const void* arg) {
+  (void)arg;
+  const char* pattern = "(*max_parse_depth=10)(?<a>x)(?<a>y)\\k<a>\\q";
+  const uint8_t* p = (const uint8_t*)pattern;
+  nk_parser_error_t error;
+  nk_parse_result_t* result = NULL;
+  nk_error_t err = nk_parse(p, p + strlen(pattern), &nk_encoding_utf_8, nk_parser_options_default(), &error, &result);
+  if (!CHECK_EQ(err, NK_SUCCESS, "parse") || !CHECK(result != NULL, "the result")) {
+    nk_parse_result_free(result);
+    return;
+  }
+  CHECK_EQ(error.error, NK_SUCCESS, "no error");
+  const nk_node_t* root = nk_parse_result_root(result);
+  if (CHECK_EQ(root->type, NK_NODE_TYPE_CONCAT, "the root")) {
+    const nk_concat_node_t* concat = (const nk_concat_node_t*)root;
+    if (CHECK_EQ(concat->children_len, 4u, "the children")) {
+      uint32_t nums[2] = {0};
+      CHECK_EQ(nk_node_get_resolved_capture_nums(result, concat->children[2], nums), NK_SUCCESS, "the numbers");
+      CHECK(nums[0] == 1 && nums[1] == 2, "the numbers: %u, %u", nums[0], nums[1]);
+    }
+  }
+  size_t len = 0;
+  const nk_parser_warning_t* warnings = nk_parse_result_warnings(result, &len);
+  if (CHECK_EQ(len, 1u, "the warnings")) {
+    CHECK_EQ(warnings[0].warning, NK_WARN_UNKNOWN_ESCAPE, "the warning");
+  }
+  const nk_execution_settings_t* settings = nk_parse_result_execution_settings(result);
+  CHECK_EQ(settings->specified, NK_EXECUTION_SETTING_MAX_PARSE_DEPTH, "the settings");
+  CHECK_EQ(settings->pattern_limits.max_parse_depth, 10u, "max_parse_depth");
+  nk_parse_result_free(result);
+}
+
+static void test_parse_error(const void* arg) {
+  (void)arg;
+  const char* pattern = "ab(c";
+  const uint8_t* p = (const uint8_t*)pattern;
+  nk_parser_error_t error;
+  nk_parse_result_t* result = NULL;
+  nk_error_t err = nk_parse(p, p + strlen(pattern), &nk_encoding_utf_8, nk_parser_options_default(), &error, &result);
+  CHECK_EQ(nk_error_category(err), NK_ERROR_CATEGORY_PATTERN, "the error");
+  CHECK(result == NULL, "no result");
+  CHECK_EQ(error.error, err, "the error with its place");
+  CHECK_EQ(error.offset, 2u, "the offset");
+
+  nk_parser_options_t options = nk_parser_options_default();
+  options.case_fold.kind = (nk_case_fold_kind_t)9;
+  err = nk_parse(p, p + 2, &nk_encoding_utf_8, options, &error, &result);
+  CHECK_EQ(err, NK_ERR_INVALID_CASE_FOLD, "the options");
+  CHECK_EQ(error.error, NK_SUCCESS, "no place");
+  CHECK(result == NULL, "no result of the options");
+}
+
 void parser_invariants_register(test_add_fn_t add) {
   add("parser/random_patterns", test_random_patterns, NULL);
   add("parser/light_parser", test_light_parser, NULL);
   add("parser/strict_char_prop_ascii", test_strict_char_prop_ascii, NULL);
   add("parser/names_of_strings_need_switches", test_names_of_strings_need_switches, NULL);
   add("parser/longest_names", test_longest_names, NULL);
+  add("parser/parse_result", test_parse_result, NULL);
+  add("parser/parse_error", test_parse_error, NULL);
 }

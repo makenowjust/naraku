@@ -28,7 +28,7 @@ typedef struct {
 ```
 
 Structure representing a pattern buffer: a view into the pattern or a buffer
-in the arena of the parser. Both live as long as the parser.
+in the arena of the parser. Both live as long as the tree.
 
 ## `nk_node_t`
 
@@ -194,14 +194,6 @@ typedef struct nk_concat_node nk_concat_node_t;
 
 ```c
 typedef struct nk_alt_node nk_alt_node_t;
-```
-
-(No description.)
-
-## `nk_capture_names_map_t`
-
-```c
-typedef struct nk_capture_names_map nk_capture_names_map_t;
 ```
 
 (No description.)
@@ -799,14 +791,6 @@ struct nk_alt_node {
 
 Structure representing an alternation node in the regex AST.
 
-## `nk_parser_t`
-
-```c
-typedef struct nk_parser nk_parser_t;
-```
-
-Type representing a regex parser.
-
 ## `nk_parser_warning_t`
 
 ```c
@@ -882,93 +866,6 @@ Structure representing the execution settings specified at the head of a
 pattern; the fields of the settings not in `specified` are 0. A limit
 specified there can only lower the limit of the host.
 
-## `nk_capture_entry_t`
-
-```c
-typedef struct {
-  nk_pbuf_t name_buf;
-  size_t name_offset;
-  size_t name_length;
-  uint32_t* capture_nums;
-  size_t capture_nums_len;
-  size_t capture_nums_cap;
-} nk_capture_entry_t;
-```
-
-An entry of the table of the captures: the numbers of the groups of a name,
-or the number of a group without the names.
-
-## `NK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED`
-
-```c
-#define NK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED SIZE_MAX
-```
-
-(No description.)
-
-## `struct nk_parser`
-
-```c
-struct nk_parser {
-  const nk_encoding_t* enc;
-  nk_scheme_t scheme;
-  bool ascii_compatible;
-  const uint8_t* pattern_bytes_begin;
-  const uint8_t* pattern_bytes_end;
-  const uint8_t* pattern_bytes;
-  bool extended_mode;
-  bool ignore_case;
-  bool dot_allows_newline;
-  bool char_type_is_ascii_only;
-  bool posix_char_class_is_ascii_only;
-  bool class_sets;
-  bool string_escapes;
-  bool unicode_consistent;
-  bool strict_escapes;
-  bool grapheme_cluster_boundaries;
-  bool strict_assertion_quantifiers;
-  bool character_names;
-  bool possessive_intervals;
-  nk_case_fold_t case_fold;
-  nk_pattern_limits_t limits;
-  uintptr_t stack_base;
-  nk_execution_settings_t execution_settings;
-  nk_arena_t arena;
-  const uint8_t* code_escape_brace_bytes;
-  const uint8_t* code_escape_brace_bytes_end;
-  int code_escape_max_digits;
-  bool code_escape_is_unicode;
-  const uint8_t* line_continuations_bytes;
-  const uint8_t* const* interpolations;
-  size_t interpolations_len;
-  const uint8_t* last_interpolation_bytes;
-  const uint8_t* fragments_bytes_end;
-  bool has_non_ascii_literal;
-  uint32_t num_capture_groups;
-  uint32_t parse_depth;
-  uint32_t lookaround_depth;
-  const nk_node_t* last_group_with_flags;
-  bool has_named_captures;
-  nk_capture_entry_t* capture_entries;
-  size_t capture_entries_len;
-  size_t capture_entries_cap;
-  nk_capture_names_map_t* capture_names_map;
-  nk_parser_warning_t* warnings;
-  size_t warnings_len;
-  size_t warnings_cap;
-  nk_error_t warnings_error;
-  const uint8_t* error_bytes;
-  const uint8_t* error_bytes_end;
-  bool recovers_errors;
-  bool has_given_up_code;
-  nk_parser_error_t* errors;
-  size_t errors_len;
-  size_t errors_cap;
-};
-```
-
-(No description.)
-
 ## `nk_parser_options_t`
 
 ```c
@@ -1002,70 +899,71 @@ static inline nk_parser_options_t nk_parser_options_default(void);
 
 (No description.)
 
-## `nk_parser_init`
+## `nk_parse_result_t`
 
 ```c
-nk_error_t nk_parser_init(
+typedef struct nk_parse_result nk_parse_result_t;
+```
+
+The tree of a parsed pattern and what the parser read of the pattern.
+
+## `nk_parse`
+
+```c
+nk_error_t nk_parse(
   const uint8_t* pattern_bytes,
   const uint8_t* pattern_bytes_end,
   const nk_encoding_t* enc,
   nk_parser_options_t options,
-  nk_parser_t* out_parser
+  nk_parser_error_t* out_error,
+  nk_parse_result_t** out_result
 );
 ```
 
-Initializes a regex parser with the given pattern, its encoding and options.
-The pattern must live as long as the parser.
+Parses the pattern, numbering the captures and resolving the references, into
+`*out_result`, NULL on an error, with the error and its place in the pattern
+in `*out_error` (if not NULL). The pattern must live as long as the result.
 
-## `nk_parser_parse`
-
-```c
-nk_error_t nk_parser_parse(nk_parser_t* parser, nk_node_t** out_node_ptr);
-```
-
-Parses the regex pattern and builds the AST. The nodes live until
-`nk_parser_free` is called.
-
-## `nk_parser_postprocess`
+## `nk_parse_result_root`
 
 ```c
-nk_error_t nk_parser_postprocess(nk_parser_t* parser, nk_node_t* root_node);
+const nk_node_t* nk_parse_result_root(const nk_parse_result_t* result);
 ```
 
-Numbers the captures and resolves the references in the parsed AST.
+The nodes live until the result is freed.
+
+## `nk_parse_result_warnings`
+
+```c
+const nk_parser_warning_t* nk_parse_result_warnings(const nk_parse_result_t* result, size_t* out_len);
+```
+
+The warnings live until the result is freed.
+
+## `nk_parse_result_execution_settings`
+
+```c
+const nk_execution_settings_t* nk_parse_result_execution_settings(const nk_parse_result_t* result);
+```
+
+The settings live until the result is freed.
 
 ## `nk_node_get_resolved_capture_nums`
 
 ```c
 nk_error_t
-nk_node_get_resolved_capture_nums(const nk_parser_t* parser, const nk_node_t* node, uint32_t* out_capture_nums);
+nk_node_get_resolved_capture_nums(const nk_parse_result_t* result, const nk_node_t* node, uint32_t* out_capture_nums);
 ```
 
 Copies resolved capture numbers for a resolved reference node into `out_capture_nums`.
 
-## `nk_parser_warnings`
+## `nk_parse_result_free`
 
 ```c
-const nk_parser_warning_t* nk_parser_warnings(const nk_parser_t* parser, size_t* out_len);
+void nk_parse_result_free(nk_parse_result_t* result);
 ```
 
-Returns the warnings found so far and their number in `*out_len`. They live until the parser is freed.
-
-## `nk_parser_execution_settings`
-
-```c
-const nk_execution_settings_t* nk_parser_execution_settings(const nk_parser_t* parser);
-```
-
-Returns the execution settings read by `nk_parser_parse`. They live until the parser is freed.
-
-## `nk_parser_free`
-
-```c
-void nk_parser_free(nk_parser_t* parser);
-```
-
-Releases the memory allocated for the regex parser, including the tree.
+Releases the result, including the tree.
 
 ## `nk_parse_light_callbacks_t`
 
@@ -1145,10 +1043,9 @@ nk_parse_light_result_t nk_parse_light(
 );
 ```
 
-Parses a pattern without building the tree, deciding as `nk_parser_parse` and
-`nk_parser_postprocess` do, and decides its encoding as `nk_pattern_new` does
-with `fixed_encoding` and `no_encoding` of its options. Nothing is left to
-free.
+Parses a pattern without building the tree, deciding as `nk_parse` does, and
+decides its encoding as `nk_pattern_new` does with `fixed_encoding` and
+`no_encoding` of its options. Nothing is left to free.
 
 ## `nk_fragment_t`
 
@@ -1235,10 +1132,7 @@ options or a class.
 - `nk_conditional_node_t`
 - `nk_concat_node_t`
 - `nk_alt_node_t`
-- `nk_capture_names_map_t`
 - `nk_class_expr_t`
 - `struct nk_call_node`
-- `NK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED`
-- `struct nk_parser`
 - `nk_parser_options_default`
 

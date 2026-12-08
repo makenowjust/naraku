@@ -17,12 +17,12 @@ static int ink_code_ranges_normalize_block(const void* left, const void* right, 
 
 nk_error_t ink_code_ranges_normalize(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_range_array_t* ranges,
   ink_range_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_range_array_t* merged;
   err = ink_range_array_new(compiler, arena, &merged);
@@ -56,13 +56,13 @@ nk_error_t ink_code_ranges_normalize(
 
 nk_error_t ink_code_ranges_union(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_range_array_t* a,
   ink_range_array_t* b,
   ink_range_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_range_array_t* joined;
   err = ink_range_array_concat(compiler, scratch, a, b, &joined);
@@ -74,7 +74,7 @@ nk_error_t ink_code_ranges_union(
 
 nk_error_t ink_code_ranges_complement(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_range_array_t* a,
   ink_range_array_t** out_result
 ) {
@@ -122,7 +122,7 @@ nk_error_t ink_code_ranges_complement(
 
 nk_error_t ink_code_ranges_intersection(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_range_array_t* a,
   ink_range_array_t* b,
   ink_range_array_t** out_result
@@ -158,13 +158,13 @@ nk_error_t ink_code_ranges_intersection(
 
 nk_error_t ink_code_ranges_difference(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_range_array_t* a,
   ink_range_array_t* b,
   ink_range_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_range_array_t* complement;
   err = ink_code_ranges_complement(compiler, scratch, b, &complement);
@@ -203,12 +203,12 @@ bool ink_code_ranges_include(ink_range_array_t* a, uint32_t code) {
 
 nk_error_t ink_code_ranges_disjoint_union(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_range_array_array_t* sets,
   ink_range_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_range_array_array_t* level = sets;
   while (level->len > 1) {
@@ -263,7 +263,7 @@ nk_error_t ink_code_ranges_disjoint_union(
 
 nk_error_t ink_code_ranges_disjoint_merge(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_range_array_t* a,
   ink_range_array_t* b,
   ink_range_array_t** out_result

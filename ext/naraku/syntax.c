@@ -8,7 +8,8 @@
 
 // ============================================================================
 //
-// `Naraku::C`: the parser (`naraku/syntax.h`).
+// `Naraku::C`: the tree and the light parser (`naraku/syntax.h`);
+// `Naraku::Internal`: the parser (`naraku/internal/syntax.h`).
 //
 // ============================================================================
 
@@ -16,7 +17,7 @@
 #define SET(h, key, value) rb_hash_aset((h), SYM(key), (value))
 
 // ----------------------------------------------------------------------------
-// `Naraku::C::Parser`: an `nk_parser_t` and the copy of its pattern
+// `Naraku::Internal::Parser`: an `ink_parser_t` and the copy of its pattern
 // ----------------------------------------------------------------------------
 
 typedef enum {
@@ -28,7 +29,7 @@ typedef enum {
 // The parser keeps the resolved tree for the compiler in C until it is freed:
 // the GC is told of the memory of its arena (`kept_size`).
 typedef struct {
-  nk_parser_t parser;
+  ink_parser_t parser;
   uint8_t* pattern;
   parser_state_t state;
   bool parsed;
@@ -46,7 +47,7 @@ static void forget_tree(parser_data_t* data) {
 static void parser_data_free(void* ptr) {
   parser_data_t* data = (parser_data_t*)ptr;
   if (data->state == PARSER_INITIALIZED) {
-    nk_parser_free(&data->parser);
+    ink_parser_free(&data->parser);
   }
   forget_tree(data);
   xfree(data->pattern);
@@ -54,7 +55,7 @@ static void parser_data_free(void* ptr) {
 }
 
 static const rb_data_type_t parser_type = {
-  .wrap_struct_name = "Naraku::C::Parser",
+  .wrap_struct_name = "Naraku::Internal::Parser",
   .function = {.dmark = NULL, .dfree = parser_data_free, .dsize = NULL},
   .flags = RUBY_TYPED_FREE_IMMEDIATELY,
 };
@@ -122,7 +123,7 @@ static nk_node_t* node_get(VALUE obj, parser_data_t** out_parser) {
   return data->node;
 }
 
-const nk_node_t* naraku_c_node_get(VALUE node, const nk_parser_t** out_parser) {
+const nk_node_t* naraku_c_node_get(VALUE node, const ink_parser_t** out_parser) {
   parser_data_t* data;
   const nk_node_t* n = node_get(node, &data);
   *out_parser = &data->parser;
@@ -172,7 +173,7 @@ static VALUE c_parser_init(VALUE self, VALUE pattern_bytes, VALUE enc, VALUE opt
   size_t len = NARAKU_BYTES_LEN(pattern_bytes);
   uint8_t* pattern = ALLOC_N(uint8_t, len > 0 ? len : 1);
   memcpy(pattern, RSTRING_PTR(pattern_bytes), len);
-  nk_error_t err = nk_parser_init(pattern, pattern + len, encoding, opts, &data->parser);
+  nk_error_t err = ink_parser_init(pattern, pattern + len, encoding, encoding->scheme, opts, &data->parser);
   if (err != NK_SUCCESS) {
     xfree(pattern);
     naraku_c_check_error(err);
@@ -190,7 +191,7 @@ static VALUE c_parser_parse(VALUE self, VALUE parser) {
   }
   data->parsed = true;
   nk_node_t* node = NULL;
-  naraku_c_check_error(nk_parser_parse(&data->parser, &node));
+  naraku_c_check_error(ink_parser_parse(&data->parser, &node));
   return node != NULL ? node_new(parser, node) : Qnil;
 }
 
@@ -201,7 +202,7 @@ static VALUE c_parser_postprocess(VALUE self, VALUE parser, VALUE root_node) {
   if (owner != data) {
     rb_raise(rb_eArgError, "the node is of another parser");
   }
-  naraku_c_check_error(nk_parser_postprocess(&data->parser, node));
+  naraku_c_check_error(ink_parser_postprocess(&data->parser, node));
   if (data->kept_size == 0) {
     keep_tree(data);
   }
@@ -232,7 +233,7 @@ VALUE naraku_c_execution_settings_new(const nk_execution_settings_t* settings) {
 static VALUE c_parser_warnings(VALUE self, VALUE parser) {
   parser_data_t* data = parser_get(parser);
   size_t len = 0;
-  const nk_parser_warning_t* warnings = nk_parser_warnings(&data->parser, &len);
+  const nk_parser_warning_t* warnings = ink_parser_warnings(&data->parser, &len);
   VALUE ary = naraku_c_parser_warnings_new(warnings, len);
   RB_GC_GUARD(parser);
   return ary;
@@ -240,14 +241,14 @@ static VALUE c_parser_warnings(VALUE self, VALUE parser) {
 
 static VALUE c_parser_execution_settings(VALUE self, VALUE parser) {
   parser_data_t* data = parser_get(parser);
-  VALUE h = naraku_c_execution_settings_new(nk_parser_execution_settings(&data->parser));
+  VALUE h = naraku_c_execution_settings_new(ink_parser_execution_settings(&data->parser));
   RB_GC_GUARD(parser);
   return h;
 }
 
 static VALUE c_parser_free(VALUE self, VALUE parser) {
   parser_data_t* data = parser_get(parser);
-  nk_parser_free(&data->parser);
+  ink_parser_free(&data->parser);
   data->state = PARSER_FREED;
   forget_tree(data);
   xfree(data->pattern);
@@ -266,10 +267,10 @@ static VALUE pbuf_to_str(const nk_pbuf_t* pbuf, int encindex) {
 }
 
 static VALUE capture_entries_to_a(const parser_data_t* data) {
-  const nk_parser_t* parser = &data->parser;
+  const ink_parser_t* parser = &data->parser;
   VALUE ary = rb_ary_new_capa((long)parser->capture_entries_len);
   for (size_t i = 0; i < parser->capture_entries_len; i++) {
-    const nk_capture_entry_t* entry = &parser->capture_entries[i];
+    const ink_capture_entry_t* entry = &parser->capture_entries[i];
     VALUE name = Qnil;
     VALUE name_offset = Qnil;
     VALUE name_length = Qnil;
@@ -289,7 +290,7 @@ static VALUE capture_entries_to_a(const parser_data_t* data) {
 }
 
 static VALUE capture_names_map_to_h(const parser_data_t* data) {
-  const nk_parser_t* parser = &data->parser;
+  const ink_parser_t* parser = &data->parser;
   VALUE h = rb_hash_new();
   if (parser->capture_names_map == NULL) {
     return h;
@@ -304,13 +305,13 @@ static VALUE capture_names_map_to_h(const parser_data_t* data) {
   return h;
 }
 
-static VALUE pattern_offset(const nk_parser_t* parser, const uint8_t* bytes) {
+static VALUE pattern_offset(const ink_parser_t* parser, const uint8_t* bytes) {
   return bytes != NULL ? LL2NUM((long long)(bytes - parser->pattern_bytes_begin)) : Qnil;
 }
 
 static VALUE c_parser_t(VALUE self, VALUE parser) {
   parser_data_t* data = parser_get(parser);
-  const nk_parser_t* p = &data->parser;
+  const ink_parser_t* p = &data->parser;
   VALUE pattern =
     rb_str_new((const char*)p->pattern_bytes_begin, (long)(p->pattern_bytes_end - p->pattern_bytes_begin));
   rb_enc_associate_index(pattern, data->encindex);
@@ -429,7 +430,7 @@ static VALUE resolved_capture_nums(const parser_data_t* data, const nk_node_t* n
   }
   VALUE heap = 0;
   uint32_t* nums = ALLOCV_N(uint32_t, heap, count);
-  nk_error_t err = nk_node_get_resolved_capture_nums(&data->parser, node, nums);
+  nk_error_t err = ink_node_get_resolved_capture_nums(&data->parser, node, nums);
   VALUE ary = err == NK_SUCCESS ? naraku_c_codes_new(nums, count) : Qnil;
   ALLOCV_END(heap);
   return ary;
@@ -902,18 +903,19 @@ static VALUE c_parse_fragments(
 void Init_naraku_syntax(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   VALUE mC = rb_define_module_under(mNaraku, "C");
-  VALUE cParser = rb_define_class_under(mC, "Parser", rb_cObject);
+  VALUE mInternal = rb_define_module_under(mNaraku, "Internal");
+  VALUE cParser = rb_define_class_under(mInternal, "Parser", rb_cObject);
   rb_define_alloc_func(cParser, parser_alloc);
   c_cNode = rb_define_class_under(mC, "Node", rb_cObject);
   rb_undef_alloc_func(c_cNode);
 
-  rb_define_module_function(mC, "parser_init", c_parser_init, 4);
-  rb_define_module_function(mC, "parser_parse", c_parser_parse, 1);
-  rb_define_module_function(mC, "parser_postprocess", c_parser_postprocess, 2);
-  rb_define_module_function(mC, "parser_warnings", c_parser_warnings, 1);
-  rb_define_module_function(mC, "parser_execution_settings", c_parser_execution_settings, 1);
-  rb_define_module_function(mC, "parser_free", c_parser_free, 1);
-  rb_define_module_function(mC, "parser_t", c_parser_t, 1);
+  rb_define_module_function(mInternal, "parser_init", c_parser_init, 4);
+  rb_define_module_function(mInternal, "parser_parse", c_parser_parse, 1);
+  rb_define_module_function(mInternal, "parser_postprocess", c_parser_postprocess, 2);
+  rb_define_module_function(mInternal, "parser_warnings", c_parser_warnings, 1);
+  rb_define_module_function(mInternal, "parser_execution_settings", c_parser_execution_settings, 1);
+  rb_define_module_function(mInternal, "parser_free", c_parser_free, 1);
+  rb_define_module_function(mInternal, "parser_t", c_parser_t, 1);
   rb_define_module_function(mC, "node_t", c_node_t, 1);
   rb_define_module_function(mC, "parse_light", c_parse_light, 6);
   rb_define_module_function(mC, "parse_fragments", c_parse_fragments, 6);

@@ -6,7 +6,7 @@
 static bool ink_nullable_add_groups(ink_nullable_t* self);
 static nk_error_t ink_nullable_nodes_nullable(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_nullable_t* self,
   ink_bool_array_t** out_result
 );
@@ -14,7 +14,7 @@ static bool ink_nullable_all_children(ink_nullable_t* self, ink_bool_array_t* nu
 static bool ink_nullable_any_child(ink_nullable_t* self, ink_bool_array_t* nullable, size_t index);
 static size_t ink_nullable_num_children(ink_nullable_t* self, size_t index);
 
-nk_error_t ink_nullable_init(ink_compiler_t* compiler, nk_arena_t* arena, ink_nullable_t* self, ink_tree_t* tree) {
+nk_error_t ink_nullable_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_nullable_t* self, ink_tree_t* tree) {
   nk_error_t err;
   self->tree = tree;
   // The least fixed point, from no groups.
@@ -58,7 +58,7 @@ static bool ink_nullable_add_groups(ink_nullable_t* self) {
  */
 static nk_error_t ink_nullable_nodes_nullable(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_nullable_t* self,
   ink_bool_array_t** out_result
 ) {

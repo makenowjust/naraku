@@ -5,7 +5,7 @@
 
 nk_error_t ink_tree_init(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_tree_t* self,
   ink_tree_node_array_t* nodes,
   ink_tree_class_expr_array_t* exprs
@@ -59,10 +59,15 @@ bool ink_tree_reads_levels(ink_tree_t* self) {
   return found;
 }
 
-nk_error_t
-ink_tree_keep_reachable(ink_compiler_t* compiler, nk_arena_t* arena, ink_tree_t* self, size_t index, bool* out_result) {
+nk_error_t ink_tree_keep_reachable(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_t* self,
+  size_t index,
+  bool* out_result
+) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_bool_array_t* called;
   err = ink_bool_array_new_filled(compiler, scratch, self->groups->len, false, &called);

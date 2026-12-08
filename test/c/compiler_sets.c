@@ -6,7 +6,7 @@
 #define MAX_CODE INK_CODE_RANGES_MAX_CODE
 
 static ink_range_array_t*
-make_ranges(ink_compiler_t* compiler, nk_arena_t* arena, const uint32_t* codes, size_t count) {
+make_ranges(ink_compiler_t* compiler, ink_arena_t* arena, const uint32_t* codes, size_t count) {
   ink_range_array_t* ranges = NULL;
   if (!CHECK(ink_range_array_new(compiler, arena, &ranges) == NK_SUCCESS, "a new array")) {
     return NULL;
@@ -35,7 +35,7 @@ static void test_complement_at_the_largest_code(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
   ink_compiler_init(&compiler, 1 << 20);
-  nk_arena_t* arena = &compiler.arenas[0];
+  ink_arena_t* arena = &compiler.arenas[0];
   ink_range_array_t* result = NULL;
 
   static const uint32_t to_the_end[] = {0, 5, 10, MAX_CODE};
@@ -73,7 +73,7 @@ static void test_operations(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
   ink_compiler_init(&compiler, 1 << 20);
-  nk_arena_t* arena = &compiler.arenas[0];
+  ink_arena_t* arena = &compiler.arenas[0];
   ink_range_array_t* result = NULL;
 
   static const uint32_t written[] = {20, 30, 1, 2, MAX_CODE - 1, MAX_CODE, 3, 3, 25, 40, 0, 0};
@@ -115,7 +115,7 @@ typedef struct {
   ink_u32_array_array_t* fold_classes;
 } class_set_parts_t;
 
-static nk_error_t new_parts(ink_compiler_t* compiler, nk_arena_t* arena, class_set_parts_t* parts) {
+static nk_error_t new_parts(ink_compiler_t* compiler, ink_arena_t* arena, class_set_parts_t* parts) {
   nk_error_t err = ink_class_set_node_array_new(compiler, arena, &parts->nodes);
   if (err == NK_SUCCESS) {
     err = ink_class_set_key_array_new(compiler, arena, &parts->keys);
@@ -128,7 +128,7 @@ static nk_error_t new_parts(ink_compiler_t* compiler, nk_arena_t* arena, class_s
 
 static nk_error_t add_node(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   class_set_parts_t* parts,
   ink_class_set_kind_t kind,
   size_t subtree_end,
@@ -151,7 +151,7 @@ static nk_error_t add_node(
   return ink_class_set_node_array_push(compiler, arena, parts->nodes, node);
 }
 
-static nk_error_t add_key_ab(ink_compiler_t* compiler, nk_arena_t* arena, class_set_parts_t* parts) {
+static nk_error_t add_key_ab(ink_compiler_t* compiler, ink_arena_t* arena, class_set_parts_t* parts) {
   ink_class_set_key_t key;
   nk_error_t err = ink_u32_array_new(compiler, arena, &key.codes);
   if (err == NK_SUCCESS) {
@@ -166,7 +166,7 @@ static nk_error_t add_key_ab(ink_compiler_t* compiler, nk_arena_t* arena, class_
   return err == NK_SUCCESS ? ink_class_set_key_array_push(compiler, arena, parts->keys, key) : err;
 }
 
-static nk_error_t make_complement_of_strings(ink_compiler_t* compiler, nk_arena_t* arena, class_set_parts_t* parts) {
+static nk_error_t make_complement_of_strings(ink_compiler_t* compiler, ink_arena_t* arena, class_set_parts_t* parts) {
   static const uint32_t letters[] = {'a', 'z'};
   nk_error_t err = new_parts(compiler, arena, parts);
   if (err == NK_SUCCESS) {
@@ -192,7 +192,7 @@ static void test_class_sets(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
   ink_compiler_init(&compiler, 1 << 20);
-  nk_arena_t* arena = &compiler.arenas[0];
+  ink_arena_t* arena = &compiler.arenas[0];
 
   static const uint32_t letters[] = {'a', 'z'};
   static const uint32_t middle[] = {'b', 'y'};
@@ -228,7 +228,7 @@ static void test_arena_limit(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
   ink_compiler_init(&compiler, 1 << 20);
-  nk_arena_t* arena = &compiler.arenas[0];
+  ink_arena_t* arena = &compiler.arenas[0];
   enum { COUNT = 2000 };
   ink_range_array_t* ranges = NULL;
   CHECK(ink_range_array_new(&compiler, arena, &ranges) == NK_SUCCESS, "a new array");
@@ -272,7 +272,7 @@ static void test_sort(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
   ink_compiler_init(&compiler, 1 << 20);
-  nk_arena_t* arena = &compiler.arenas[0];
+  ink_arena_t* arena = &compiler.arenas[0];
   enum { MAX_LEN = 1000 };
   static keyed_t items[MAX_LEN];
   static const size_t lens[] = {0, 1, 2, 3, 15, 16, 17, 31, 32, 33, 48, 64, 65, 100, 257, MAX_LEN};

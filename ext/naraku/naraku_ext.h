@@ -6,6 +6,7 @@
 #include <naraku/encoding.h>
 #include <naraku/engine.h>
 #include <naraku/internal/engine.h>
+#include <naraku/internal/syntax.h>
 #include <naraku/limits.h>
 #include <naraku/match_options.h>
 #include <naraku_prism.h>
@@ -78,7 +79,7 @@ VALUE naraku_c_execution_settings_new(const nk_execution_settings_t* settings);
 VALUE naraku_c_codes_new(const uint32_t* codes, size_t len);
 
 // The parser (`*out_parser`) is not freed.
-const nk_node_t* naraku_c_node_get(VALUE node, const nk_parser_t** out_parser);
+const nk_node_t* naraku_c_node_get(VALUE node, const ink_parser_t** out_parser);
 
 // ---- The light parser: the arguments of `Naraku::C.parse_light` but the
 // encoding, and its result.

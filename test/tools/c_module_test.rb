@@ -28,8 +28,10 @@ class CModuleTest < Minitest::Test
     'the version without a cache of a function that is bound with a cache' => %w[
       nk_encoding_prop_ranges nk_encoding_string_prop_strings
     ],
-    'read for each reference of a tree by `Naraku::C.node_t` (`resolved_capture_nums`)' => %w[
-      nk_node_get_resolved_capture_nums
+    'the parse result: `Naraku.parse` reads the parser of `Naraku::Internal` step by step instead, for what the ' \
+    'parser read up to an error' => %w[
+      nk_parse nk_parse_result_root nk_parse_result_warnings nk_parse_result_execution_settings
+      nk_node_get_resolved_capture_nums nk_parse_result_free
     ],
     'not bound yet: the API in Ruby does not use it' => %w[
       nk_prism_encoding_starts_constant nk_prism_error_message
@@ -85,7 +87,7 @@ class CModuleTest < Minitest::Test
   end
 
   def test_readers_are_types_of_the_c_api
-    assert_equal %w[encoding_t grapheme_cache_t head_cache_t node_t parser_t], readers
+    assert_equal %w[encoding_t grapheme_cache_t head_cache_t node_t], readers
     types = declarations[:type].map { it.delete_prefix('struct ').delete_prefix('union ') }
     assert_empty(readers.reject { types.include?("nk_#{it}") })
   end
@@ -178,7 +180,7 @@ class CModuleTest < Minitest::Test
   end
 
   def test_internal_readers_are_types_of_the_internal_headers
-    assert_equal %w[program_t], internal_readers
+    assert_equal %w[program_t parser_t], internal_readers
     types = CModuleTest.declarations('internal')[:type].map { it.delete_prefix('struct ').delete_prefix('union ') }
     assert_empty(internal_readers.reject { types.include?("ink_#{it}") || types.include?("nk_#{it}") })
   end

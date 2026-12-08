@@ -26,13 +26,13 @@ static bool ink_alphabet_of_block_2(const void* element, void* context) {
 
 nk_error_t ink_alphabet_of(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_ir_t* ir,
   ink_alphabet_nfa_state_array_t* states,
   ink_alphabet_classes_optional_t* out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_range_array_array_t* sets;
   err = ink_range_array_array_new(compiler, scratch, &sets);
@@ -195,7 +195,7 @@ nk_error_t ink_alphabet_of(
 
 nk_error_t ink_alphabet_peek_set(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_u8_array_t* table,
   ink_range_array_t** out_result
 ) {
@@ -243,13 +243,13 @@ static int ink_alphabet_intervals_of_block(const void* left, const void* right, 
 
 nk_error_t ink_alphabet_intervals_of(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_range_array_array_t* sets,
   ink_u32_array_t* codes,
   ink_u32_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u32_array_t* cuts;
   err = ink_u32_array_new(compiler, scratch, &cuts);
@@ -343,7 +343,7 @@ static bool ink_alphabet_classes_of_block_2(const void* element, void* context) 
 
 nk_error_t ink_alphabet_classes_of(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_u32_array_t* intervals,
   ink_range_array_array_t* sets,
   ink_u32_array_t* codes,
@@ -351,7 +351,7 @@ nk_error_t ink_alphabet_classes_of(
   ink_u32_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_usize_array_t* parts;
   err = ink_usize_array_new(compiler, scratch, &parts);
@@ -519,7 +519,7 @@ nk_error_t ink_alphabet_classes_of(
 
 nk_error_t ink_alphabet_merge(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_u32_array_t* intervals,
   ink_u32_array_t* classes,
   ink_alphabet_class_range_array_t** out_result

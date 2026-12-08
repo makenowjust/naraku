@@ -7,7 +7,6 @@
 #ifndef NARAKU_H
 #define NARAKU_H
 
-#include <naraku/arena.h>
 #include <naraku/common.h>
 #include <naraku/encoding.h>
 #include <naraku/engine.h>

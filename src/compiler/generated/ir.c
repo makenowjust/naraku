@@ -5,7 +5,7 @@
 
 static size_t ink_ir_passed_to(ink_ir_t* self, size_t block);
 
-nk_error_t ink_ir_init(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_t* self) {
+nk_error_t ink_ir_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self) {
   nk_error_t err;
   err = ink_ir_block_array_new(compiler, arena, &self->blocks);
   if (err != NK_SUCCESS) {
@@ -83,7 +83,7 @@ nk_error_t ink_ir_init(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_t* se
   return NK_SUCCESS;
 }
 
-nk_error_t ink_ir_new_block(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_t* self, size_t* out_result) {
+nk_error_t ink_ir_new_block(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, size_t* out_result) {
   nk_error_t err;
   ink_ir_op_array_t* array;
   err = ink_ir_op_array_new(compiler, arena, &array);
@@ -104,7 +104,7 @@ nk_error_t ink_ir_new_block(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_
   return NK_SUCCESS;
 }
 
-nk_error_t ink_ir_add_op(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_t* self, size_t block, ink_ir_op_t op) {
+nk_error_t ink_ir_add_op(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, size_t block, ink_ir_op_t op) {
   nk_error_t err;
   err = ink_ir_op_array_push(compiler, arena, self->blocks->items[block].ops, op);
   if (err != NK_SUCCESS) {
@@ -114,7 +114,7 @@ nk_error_t ink_ir_add_op(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_t* 
 }
 
 nk_error_t
-ink_ir_successors(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_term_t term, ink_usize_array_t** out_result) {
+ink_ir_successors(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_term_t term, ink_usize_array_t** out_result) {
   nk_error_t err;
   switch (term.tag) {
     case INK_IR_TERM_GOTO:
@@ -249,7 +249,7 @@ size_t ink_ir_through(ink_ir_t* self, size_t block) {
 }
 
 nk_error_t
-ink_ir_terminate(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_t* self, size_t block, ink_ir_term_t term) {
+ink_ir_terminate(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, size_t block, ink_ir_term_t term) {
   (void)compiler;
   (void)arena;
   if (self->blocks->items[block].term.tag != INK_IR_TERM_NONE) {
@@ -262,7 +262,7 @@ ink_ir_terminate(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_t* self, si
 
 nk_error_t ink_ir_new_region(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_ir_t* self,
   ink_ir_region_kind_t kind,
   size_t parent,
@@ -285,7 +285,7 @@ nk_error_t ink_ir_new_region(
 }
 
 nk_error_t
-ink_ir_str(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_t* self, ink_u8_array_t* bytes, size_t* out_result) {
+ink_ir_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, ink_u8_array_t* bytes, size_t* out_result) {
   nk_error_t err;
   err = ink_u8_array_dup(compiler, arena, bytes, &bytes);
   if (err != NK_SUCCESS) {
@@ -311,7 +311,7 @@ ink_ir_str(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_t* self, ink_u8_a
 
 nk_error_t ink_ir_fold_str(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_ir_t* self,
   ink_u32_array_t* codes,
   size_t* out_result
@@ -341,7 +341,7 @@ nk_error_t ink_ir_fold_str(
 }
 
 nk_error_t
-ink_ir_fold(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_t* self, ink_ir_fold_t fold, size_t* out_result) {
+ink_ir_fold(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, ink_ir_fold_t fold, size_t* out_result) {
   nk_error_t err;
   ink_ir_fold_t key = fold;
   size_t index = ink_ir_fold_to_usize_map_index(self->fold_index, key);
@@ -373,8 +373,13 @@ ink_ir_case_folding_t ink_ir_case_fold_of(ink_ir_t* self, size_t fold) {
   };
 }
 
-nk_error_t
-ink_ir_set(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_t* self, ink_range_array_t* ranges, size_t* out_result) {
+nk_error_t ink_ir_set(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_ir_t* self,
+  ink_range_array_t* ranges,
+  size_t* out_result
+) {
   nk_error_t err;
   ink_range_array_t* key;
   err = ink_range_array_dup(compiler, arena, ranges, &key);
@@ -401,7 +406,7 @@ ink_ir_set(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_t* self, ink_rang
 
 nk_error_t ink_ir_group_list(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_ir_t* self,
   ink_u32_array_t* nums,
   size_t* out_result
@@ -432,7 +437,7 @@ nk_error_t ink_ir_group_list(
 
 nk_error_t ink_ir_new_repeat(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_ir_t* self,
   uint32_t min,
   uint64_t max,
@@ -468,7 +473,7 @@ size_t ink_ir_new_atomic(ink_ir_t* self) {
 
 nk_error_t ink_ir_new_look(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_ir_t* self,
   bool positive,
   bool sets_groups,

@@ -60,9 +60,9 @@ and the references in it. The options set the fields of
 the pattern began with them.
 
 Raises [`Naraku::ParseError`](Naraku/ParseError.md) on an error of the pattern, [`Naraku::Error`](Naraku/C/Error.md) on
-an error of [`nk_parser_init`](../c/naraku/syntax.md#nk_parser_init), and `ArgumentError` for an unknown option.
+an error of the options, and `ArgumentError` for an unknown option.
 
-Defined in `lib/naraku/parse.rb`. Calls [`nk_parser_init`](../c/naraku/syntax.md#nk_parser_init), [`nk_parser_parse`](../c/naraku/syntax.md#nk_parser_parse), [`nk_parser_postprocess`](../c/naraku/syntax.md#nk_parser_postprocess), [`nk_parser_warnings`](../c/naraku/syntax.md#nk_parser_warnings), [`nk_parser_execution_settings`](../c/naraku/syntax.md#nk_parser_execution_settings), [`nk_parser_free`](../c/naraku/syntax.md#nk_parser_free) (through [`Naraku::C.parser_init`](Naraku/C.md#parser_init), [`Naraku::C.parser_parse`](Naraku/C.md#parser_parse), [`Naraku::C.parser_postprocess`](Naraku/C.md#parser_postprocess), [`Naraku::C.parser_warnings`](Naraku/C.md#parser_warnings), [`Naraku::C.parser_execution_settings`](Naraku/C.md#parser_execution_settings), [`Naraku::C.parser_t`](Naraku/C.md#parser_t), [`Naraku::C.node_t`](Naraku/C.md#node_t), [`Naraku::C.parser_free`](Naraku/C.md#parser_free)).
+Defined in `lib/naraku/parse.rb`.
 
 ### `.parse_fragments`
 
