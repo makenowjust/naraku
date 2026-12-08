@@ -450,7 +450,7 @@ class KikyoTest < Minitest::Test
       #: (C::Encoding enc, C::case_fold_t case_fold, Array[u32] codes) -> usize
       def unfolded(enc, case_fold, codes)
         total = 0 #: usize
-        C.encoding_unfold(enc, C::CHARSET_COMPAT, case_fold, codes).each { total += it[:folded_len] }
+        C.encoding_unfold_prefixes(enc, C::CHARSET_COMPAT, case_fold, codes).each { total += it[:folded_len] }
         total
       end
 
@@ -477,10 +477,10 @@ class KikyoTest < Minitest::Test
         return encoding_fold;
     C
     assert_includes c, <<~C
-      nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
-        size_t count = nk_encoding_unfold(enc, NK_CHARSET_COMPAT, case_fold, codes->items, codes->len, items);
+      nk_unfold_prefix_t items[NK_MAX_UNFOLD_ITEMS];
+        size_t count = nk_encoding_unfold_prefixes(enc, NK_CHARSET_COMPAT, case_fold, codes->items, codes->len, items);
     C
-    assert_includes header, "typedef struct {\n  nk_unfold_item_t* items;\n  size_t len;\n  size_t cap;\n} ink_unfold_item_array_t;"
+    assert_includes header, "typedef struct {\n  nk_unfold_prefix_t* items;\n  size_t len;\n  size_t cap;\n} ink_unfold_prefix_array_t;"
     assert_includes c, <<~C
       ink_u32_array_t* elements = NULL;
         elements = ink_u32_array_new_capacity(compiler, arena, cap);

@@ -2962,15 +2962,6 @@ typedef struct {
 } ink_memo_locations_group_word_array_array_t;
 
 /**
- * An array of `nk_unfold_item_t` in an arena of the compiler.
- */
-typedef struct {
-  nk_unfold_item_t* items;
-  size_t len;
-  size_t cap;
-} ink_unfold_item_array_t;
-
-/**
  * An array of `ink_recursion_at_same_position_cursor_t` in an arena of the compiler.
  */
 typedef struct {
@@ -2996,6 +2987,15 @@ typedef struct {
   size_t len;
   size_t cap;
 } ink_alphabet_builtin_bits_array_t;
+
+/**
+ * An array of `nk_unfold_prefix_t` in an arena of the compiler.
+ */
+typedef struct {
+  nk_unfold_prefix_t* items;
+  size_t len;
+  size_t cap;
+} ink_unfold_prefix_array_t;
 
 /**
  * An array of `ink_lengths_frame_t` in an arena of the compiler.
@@ -6322,48 +6322,6 @@ static inline void ink_memo_locations_group_word_array_array_push(
 /**
  * Makes an empty array (`[]`).
  */
-static inline ink_unfold_item_array_t* ink_unfold_item_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
-  ink_unfold_item_array_t* array =
-    (ink_unfold_item_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_unfold_item_array_t));
-  *array = (ink_unfold_item_array_t){NULL, 0, 0};
-  return array;
-}
-
-/**
- * Adds `item` at the end of `array` (`array << item`).
- */
-static inline void ink_unfold_item_array_push(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_unfold_item_array_t* array,
-  nk_unfold_item_t item
-) {
-  if (array->len == array->cap) {
-    void* items = array->items;
-    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(nk_unfold_item_t));
-    array->items = (nk_unfold_item_t*)items;
-  }
-  array->items[array->len++] = item;
-}
-
-/**
- * Makes a new array of the `len` items at `items` (copies of them).
- */
-static inline ink_unfold_item_array_t*
-ink_unfold_item_array_from(ink_compiler_t* compiler, ink_arena_t* arena, const nk_unfold_item_t* items, size_t len) {
-  ink_unfold_item_array_t* result = ink_unfold_item_array_new(compiler, arena);
-  if (len > 0) {
-    result->items =
-      (nk_unfold_item_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(nk_unfold_item_t));
-    memcpy(result->items, items, len * sizeof(nk_unfold_item_t));
-    result->len = len;
-  }
-  return result;
-}
-
-/**
- * Makes an empty array (`[]`).
- */
 static inline ink_recursion_at_same_position_cursor_array_t*
 ink_recursion_at_same_position_cursor_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
   ink_recursion_at_same_position_cursor_array_t* array = (ink_recursion_at_same_position_cursor_array_t*)
@@ -6493,6 +6451,52 @@ static inline void ink_alphabet_builtin_bits_array_push(
     array->items = (ink_alphabet_builtin_bits_t*)items;
   }
   array->items[array->len++] = item;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline ink_unfold_prefix_array_t* ink_unfold_prefix_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_unfold_prefix_array_t* array =
+    (ink_unfold_prefix_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_unfold_prefix_array_t));
+  *array = (ink_unfold_prefix_array_t){NULL, 0, 0};
+  return array;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline void ink_unfold_prefix_array_push(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_unfold_prefix_array_t* array,
+  nk_unfold_prefix_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(nk_unfold_prefix_t));
+    array->items = (nk_unfold_prefix_t*)items;
+  }
+  array->items[array->len++] = item;
+}
+
+/**
+ * Makes a new array of the `len` items at `items` (copies of them).
+ */
+static inline ink_unfold_prefix_array_t* ink_unfold_prefix_array_from(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  const nk_unfold_prefix_t* items,
+  size_t len
+) {
+  ink_unfold_prefix_array_t* result = ink_unfold_prefix_array_new(compiler, arena);
+  if (len > 0) {
+    result->items =
+      (nk_unfold_prefix_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(nk_unfold_prefix_t));
+    memcpy(result->items, items, len * sizeof(nk_unfold_prefix_t));
+    result->len = len;
+  }
+  return result;
 }
 
 /**

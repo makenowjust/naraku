@@ -602,13 +602,13 @@ encoding_unfold(enc, m, case_fold, codes)
 
 [`nk_encoding_unfold`](../../c/naraku/encoding.md#nk_encoding_unfold)
 
-### `.encoding_unfold_exact`
+### `.encoding_unfold_prefixes`
 
 ```ruby
-encoding_unfold_exact(enc, m, case_fold, codes)
+encoding_unfold_prefixes(enc, m, case_fold, codes)
 ```
 
-[`nk_encoding_unfold_exact`](../../c/naraku/encoding.md#nk_encoding_unfold_exact)
+[`nk_encoding_unfold_prefixes`](../../c/naraku/encoding.md#nk_encoding_unfold_prefixes)
 
 ### `.error_category`
 

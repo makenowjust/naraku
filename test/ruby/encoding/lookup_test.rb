@@ -53,11 +53,11 @@ class EncodingLookupTest < Minitest::Test
     assert_equal [0xDF], UTF_8.fold(0xDF, case_fold: simple)
     assert_equal [0x131], UTF_8.fold(0x49, case_fold: turkic)
 
-    item = Naraku::Encoding::UnfoldItem
-    assert_includes UTF_8.unfold([0x73, 0x73]), item.new(folded_len: 2, code: 0xDF)
-    refute_includes UTF_8.unfold([0x73, 0x73], case_fold: simple), item.new(folded_len: 2, code: 0xDF)
-    assert_equal [0xDF, 0x1E9E], UTF_8.unfold([0x73, 0x73], exact: true).map(&:code).first(2)
-    assert_empty UTF_8.unfold([0x73, 0x73], case_fold: simple, exact: true)
+    item = Naraku::Encoding::UnfoldPrefix
+    assert_includes UTF_8.unfold_prefixes([0x73, 0x73]), item.new(folded_len: 2, code: 0xDF)
+    refute_includes UTF_8.unfold_prefixes([0x73, 0x73], case_fold: simple), item.new(folded_len: 2, code: 0xDF)
+    assert_equal [0xDF, 0x1E9E], UTF_8.unfold([0x73, 0x73]).first(2)
+    assert_empty UTF_8.unfold([0x73, 0x73], case_fold: simple)
 
     fold_class = Naraku::Encoding::FoldClass
     ascii = Naraku::Encoding::US_ASCII
@@ -68,6 +68,7 @@ class EncodingLookupTest < Minitest::Test
 
     assert_raises(ArgumentError) { UTF_8.fold(0xDF, simple) }
     assert_raises(ArgumentError) { UTF_8.unfold([0x73], simple) }
+    assert_raises(ArgumentError) { UTF_8.unfold_prefixes([0x73], simple) }
     assert_raises(ArgumentError) { UTF_8.fold_classes(simple) }
   end
 
@@ -162,8 +163,8 @@ class EncodingLookupTest < Minitest::Test
     prop_kind: [ALPHA], has?: [0x61, ALPHA], starts_constant?: [0x41], prop_ranges: [ALPHA],
     char_name_lookup: ['DIGIT ZERO'], string_prop_kind: [0], string_prop_strings: [0], grapheme_boundaries: ['a'],
     grapheme_count: ['a'], grapheme_boundary?: ['a', 0], grapheme_next_boundary: ['a', 0], grapheme_prev_boundary: ['a', 0],
-    fold: [0x41], unfold: [[0x61]], fold_classes: [], case_map: [:upcase, 'a'], case_map_code: [:upcase, 0x61],
-    normalize: [:nfc, 'a'], normalized?: [:nfc, 'a'], normalized_span: [:nfc, 'a']
+    fold: [0x41], unfold: [[0x61]], unfold_prefixes: [[0x61]], fold_classes: [], case_map: [:upcase, 'a'],
+    case_map_code: [:upcase, 0x61], normalize: [:nfc, 'a'], normalized?: [:nfc, 'a'], normalized_span: [:nfc, 'a']
   }.freeze
 
   def test_unknown_mode

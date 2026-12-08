@@ -41,7 +41,7 @@ fold MacJapanese 85AB case_fold=simple mode=consistent => 85BF
 # XIV → xiv, XV → xv.
 fold MacJapanese 85AC case_fold=simple mode=consistent => 85C0
 fold MacJapanese 85AD case_fold=simple mode=consistent => 85C1
-unfold MacJapanese 85BF case_fold=simple mode=consistent => 1:85AB
+unfold MacJapanese 85BF case_fold=simple mode=consistent => 85AB
 fold MacJapanese 85BF case_fold=simple mode=consistent => 85BF
 # The case mapping of strings by sequence; capitalize gives the titlecase of
 # every character of the sequence (xiii → XIII, as ⅻ → Ⅻ).

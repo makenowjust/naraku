@@ -1363,13 +1363,13 @@ static size_t ink_automaton_emit_fold(
     size_t i = codes->len - 1 - k;
     ink_automaton_fold_way_array_t* ways = ink_automaton_fold_way_array_new(compiler, scratch);
     ink_u32_array_t* part = ink_u32_array_slice(compiler, scratch, codes, i, NK_MAX_FOLD_LEN);
-    ink_unfold_item_array_t* unfolded = NULL;
-    nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
-    size_t count_2 = nk_encoding_unfold(self->enc, charset_mode, case_fold, part->items, part->len, items);
+    ink_unfold_prefix_array_t* unfolded = NULL;
+    nk_unfold_prefix_t items[NK_MAX_UNFOLD_ITEMS];
+    size_t count_2 = nk_encoding_unfold_prefixes(self->enc, charset_mode, case_fold, part->items, part->len, items);
     INK_ASSERT(count_2 <= NK_MAX_UNFOLD_ITEMS);
-    unfolded = ink_unfold_item_array_from(compiler, scratch, items, count_2);
+    unfolded = ink_unfold_prefix_array_from(compiler, scratch, items, count_2);
     for (size_t j = 0; j < unfolded->len; j++) {
-      nk_unfold_item_t item = unfolded->items[j];
+      nk_unfold_prefix_t item = unfolded->items[j];
       ink_automaton_fold_way_array_push(
         compiler,
         scratch,

@@ -4,7 +4,7 @@
 #define NARAKU_UNFOLD_LIMIT_H
 
 /**
- * The maximum number of the items of `nk_encoding_unfold` for any charset
+ * The maximum number of the items of `nk_encoding_unfold_prefixes` for any charset
  * (Unicode 18.0.0): the largest one is of the consistent charset of emacs_mule (full).
  */
 #define NK_MAX_UNFOLD_ITEMS 18

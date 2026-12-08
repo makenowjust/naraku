@@ -383,7 +383,7 @@ module Generators
       out.puts '#define NARAKU_UNFOLD_LIMIT_H'
       out.puts
       out.puts '/**'
-      out.puts ' * The maximum number of the items of `nk_encoding_unfold` for any charset'
+      out.puts ' * The maximum number of the items of `nk_encoding_unfold_prefixes` for any charset'
       out.puts " * (Unicode #{version}): the largest one is of #{largest.first}#{others}."
       out.puts ' */'
       out.puts "#define NK_MAX_UNFOLD_ITEMS #{max}"

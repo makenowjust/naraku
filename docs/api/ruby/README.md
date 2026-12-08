@@ -43,7 +43,7 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::ClassExpr::SymmetricDifference](Naraku/ClassExpr/SymmetricDifference.md) | 0 | 0 | 3 | 2 |
 | [Naraku::ClassExpr::Union](Naraku/ClassExpr/Union.md) | 0 | 0 | 3 | 2 |
 | [Naraku::Compiler](Naraku/Compiler.md) | 1 | 1 | 0 | 0 |
-| [Naraku::Encoding](Naraku/Encoding.md) | 100 | 3 | 46 | 1 |
+| [Naraku::Encoding](Naraku/Encoding.md) | 100 | 3 | 47 | 1 |
 | [Naraku::Encoding::CaseMapResult](Naraku/Encoding/CaseMapResult.md) | 0 | 0 | 5 | 2 |
 | [Naraku::Encoding::Char](Naraku/Encoding/Char.md) | 0 | 0 | 4 | 0 |
 | [Naraku::Encoding::CharName](Naraku/Encoding/CharName.md) | 0 | 0 | 2 | 0 |
@@ -52,7 +52,7 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::Encoding::NormalizeResult](Naraku/Encoding/NormalizeResult.md) | 0 | 0 | 4 | 2 |
 | [Naraku::Encoding::PropName](Naraku/Encoding/PropName.md) | 0 | 0 | 3 | 0 |
 | [Naraku::Encoding::ScanResult](Naraku/Encoding/ScanResult.md) | 0 | 0 | 2 | 0 |
-| [Naraku::Encoding::UnfoldItem](Naraku/Encoding/UnfoldItem.md) | 0 | 0 | 2 | 1 |
+| [Naraku::Encoding::UnfoldPrefix](Naraku/Encoding/UnfoldPrefix.md) | 0 | 0 | 2 | 1 |
 | [Naraku::ErrorCode](Naraku/ErrorCode.md) | 97 | 0 | 0 | 0 |
 | [Naraku::LightParseResult](Naraku/LightParseResult.md) | 0 | 0 | 6 | 3 |
 | [Naraku::Match](Naraku/Match.md) | 0 | 0 | 9 | 1 |
@@ -107,7 +107,7 @@ Ruby by the functions of `Naraku::C`.
 - [Naraku::Encoding::CaseMapResult](Naraku/Encoding/CaseMapResult.md): `#bytes`, `#modified?`
 - [Naraku::Encoding::FoldClass](Naraku/Encoding/FoldClass.md): `#folded`
 - [Naraku::Encoding::NormalizeResult](Naraku/Encoding/NormalizeResult.md): `#bytes`, `#modified?`
-- [Naraku::Encoding::UnfoldItem](Naraku/Encoding/UnfoldItem.md): `#code`
+- [Naraku::Encoding::UnfoldPrefix](Naraku/Encoding/UnfoldPrefix.md): `#code`
 - [Naraku::LightParseResult](Naraku/LightParseResult.md): `#has_named_captures?`, `#num_capture_groups`, `#warnings`
 - [Naraku::Match](Naraku/Match.md): `#range`
 - [Naraku::MatchLimits](Naraku/MatchLimits.md): `.from_ext`, `.new`, `#match_timeout_ns`, `#max_dfa_cache_size`, `#max_match_stack_size`, `#max_memo_table_size`, `#to_ext`

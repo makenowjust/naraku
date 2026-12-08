@@ -135,7 +135,7 @@ module Naraku
         codes = @ir.fold_strs[fold_str]
         charset_mode, case_fold = @ir.case_fold_of(fold)
         options = [] #: Array[fold_option]
-        C.encoding_unfold(@enc, charset_mode, case_fold, codes[i, C::MAX_FOLD_LEN]).each do |item| # rubocop:disable Style/MapIntoArray
+        C.encoding_unfold_prefixes(@enc, charset_mode, case_fold, codes[i, C::MAX_FOLD_LEN]).each do |item| # rubocop:disable Style/MapIntoArray
           options << [item[:folded_len], encode(item[:code])]
         end
         folded = C.encoding_fold(@enc, charset_mode, case_fold, codes[i])

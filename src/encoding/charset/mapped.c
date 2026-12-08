@@ -653,7 +653,7 @@ ink_charset_unicode_form_fold(const ink_charset_t* cs, nk_case_fold_t case_fold,
 
 // The Unicode charset lists also, with the full case folding, a code whose
 // simple folding is the key but whose full folding is another one.
-static bool unicode_form_item_folds(nk_case_fold_t case_fold, const nk_unfold_item_t* item, const uint32_t* codes) {
+static bool unicode_form_item_folds(nk_case_fold_t case_fold, const nk_unfold_prefix_t* item, const uint32_t* codes) {
   uint32_t folded[NK_MAX_FOLD_LEN];
   size_t n = ink_charset_unicode_fold(case_fold, item->code, folded);
   if (n != item->folded_len) {
@@ -667,7 +667,7 @@ static bool unicode_form_item_folds(nk_case_fold_t case_fold, const nk_unfold_it
   return true;
 }
 
-static inline bool unfold_item_after(const nk_unfold_item_t* a, const nk_unfold_item_t* b) {
+static inline bool unfold_prefix_after(const nk_unfold_prefix_t* a, const nk_unfold_prefix_t* b) {
   return a->folded_len != b->folded_len ? a->folded_len > b->folded_len : a->code > b->code;
 }
 
@@ -676,12 +676,12 @@ size_t ink_charset_unicode_form_unfold(
   nk_case_fold_t case_fold,
   const uint32_t* codes,
   size_t len,
-  nk_unfold_item_t* out_items,
+  nk_unfold_prefix_t* out_items,
   size_t cap,
   bool exact
 ) {
   nk_case_fold_t unicode_fold = ink_charset_unicode_form_case_fold(case_fold);
-  nk_unfold_item_t items[2 * NK_MAX_UNFOLD_ITEMS];
+  nk_unfold_prefix_t items[2 * NK_MAX_UNFOLD_ITEMS];
   size_t total = ink_charset_unicode_unfold(unicode_fold, codes, len, items, NK_MAX_UNFOLD_ITEMS, exact);
   size_t count = 0;
   for (size_t i = 0; i < total && i < NK_MAX_UNFOLD_ITEMS; i++) {
@@ -694,9 +694,9 @@ size_t ink_charset_unicode_form_unfold(
     count += extra < NK_MAX_UNFOLD_ITEMS ? extra : NK_MAX_UNFOLD_ITEMS;
     // In the order of the tables of the mapped charsets.
     for (size_t i = 1; i < count; i++) {
-      nk_unfold_item_t item = items[i];
+      nk_unfold_prefix_t item = items[i];
       size_t j = i;
-      while (j > 0 && unfold_item_after(&items[j - 1], &item)) {
+      while (j > 0 && unfold_prefix_after(&items[j - 1], &item)) {
         items[j] = items[j - 1];
         j--;
       }

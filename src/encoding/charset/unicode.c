@@ -221,7 +221,7 @@ size_t ink_charset_unicode_fold(nk_case_fold_t case_fold, uint32_t code, uint32_
 
 // Writes an item if there is room, and returns the new number of the items.
 static inline size_t
-unfold_item_add(nk_unfold_item_t* out_items, size_t cap, size_t n, size_t folded_len, uint32_t code) {
+unfold_prefix_add(nk_unfold_prefix_t* out_items, size_t cap, size_t n, size_t folded_len, uint32_t code) {
   if (n < cap) {
     out_items[n].folded_len = folded_len;
     out_items[n].code = code;
@@ -233,7 +233,7 @@ static size_t unicode_unfold_all(
   nk_case_fold_t case_fold,
   const uint32_t* folded_codes,
   size_t folded_codes_len,
-  nk_unfold_item_t* out_unfold_items,
+  nk_unfold_prefix_t* out_unfold_items,
   size_t cap,
   size_t min_len
 ) {
@@ -248,11 +248,11 @@ static size_t unicode_unfold_all(
 
   if (min_len <= 1 && case_fold.locale == NK_CASE_FOLD_LOCALE_TURKIC) {
     if (folded_codes[0] == 0x0131) {
-      unfold_items_len = unfold_item_add(out_unfold_items, cap, unfold_items_len, 1, 0x0049);
+      unfold_items_len = unfold_prefix_add(out_unfold_items, cap, unfold_items_len, 1, 0x0049);
     }
 
     if (folded_codes[0] == 0x0069) {
-      unfold_items_len = unfold_item_add(out_unfold_items, cap, unfold_items_len, 1, 0x0130);
+      unfold_items_len = unfold_prefix_add(out_unfold_items, cap, unfold_items_len, 1, 0x0130);
     }
   }
 
@@ -270,11 +270,11 @@ static size_t unicode_unfold_all(
       }
 
       if ((type_flags & fold_item->to_type_flags) != 0) {
-        unfold_items_len = unfold_item_add(out_unfold_items, cap, unfold_items_len, 1, fold_item->from_code);
+        unfold_items_len = unfold_prefix_add(out_unfold_items, cap, unfold_items_len, 1, fold_item->from_code);
       }
 
       if ((type_flags & FOLD_FULL) != 0 && (fold_item->to_type_flags & SPECIAL_FOLD_FULL) != 0) {
-        unfold_items_len = unfold_item_add(out_unfold_items, cap, unfold_items_len, 1, fold_item->from_code);
+        unfold_items_len = unfold_prefix_add(out_unfold_items, cap, unfold_items_len, 1, fold_item->from_code);
       }
     }
   }
@@ -301,11 +301,11 @@ static size_t unicode_unfold_all(
       }
 
       if ((type_flags & fold_item->to_type_flags) != 0) {
-        unfold_items_len = unfold_item_add(out_unfold_items, cap, unfold_items_len, 2, fold_item->from_code);
+        unfold_items_len = unfold_prefix_add(out_unfold_items, cap, unfold_items_len, 2, fold_item->from_code);
       }
 
       if ((type_flags & FOLD_FULL) != 0 && (fold_item->to_type_flags & SPECIAL_FOLD_FULL) != 0) {
-        unfold_items_len = unfold_item_add(out_unfold_items, cap, unfold_items_len, 2, fold_item->from_code);
+        unfold_items_len = unfold_prefix_add(out_unfold_items, cap, unfold_items_len, 2, fold_item->from_code);
       }
     }
   }
@@ -330,11 +330,11 @@ static size_t unicode_unfold_all(
       }
 
       if ((type_flags & fold_item->to_type_flags) != 0) {
-        unfold_items_len = unfold_item_add(out_unfold_items, cap, unfold_items_len, 3, fold_item->from_code);
+        unfold_items_len = unfold_prefix_add(out_unfold_items, cap, unfold_items_len, 3, fold_item->from_code);
       }
 
       if ((type_flags & FOLD_FULL) != 0 && (fold_item->to_type_flags & SPECIAL_FOLD_FULL) != 0) {
-        unfold_items_len = unfold_item_add(out_unfold_items, cap, unfold_items_len, 3, fold_item->from_code);
+        unfold_items_len = unfold_prefix_add(out_unfold_items, cap, unfold_items_len, 3, fold_item->from_code);
       }
     }
   }
@@ -407,7 +407,7 @@ size_t ink_charset_unicode_unfold(
   nk_case_fold_t case_fold,
   const uint32_t* codes,
   size_t len,
-  nk_unfold_item_t* out_items,
+  nk_unfold_prefix_t* out_items,
   size_t cap,
   bool exact
 ) {

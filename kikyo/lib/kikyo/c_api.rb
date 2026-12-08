@@ -77,8 +77,8 @@ module Kikyo
       # Fixed outputs without a capacity; the returned `size_t` is the number written, not a result.
       FIXED_OUTPUTS = {
         'nk_encoding_fold' => %w[out_codes NK_MAX_FOLD_LEN],
-        'nk_encoding_unfold' => %w[out_items NK_MAX_UNFOLD_ITEMS],
-        'nk_encoding_unfold_exact' => %w[out_items NK_MAX_UNFOLD_ITEMS],
+        'nk_encoding_unfold' => %w[out_codes NK_MAX_UNFOLD_ITEMS],
+        'nk_encoding_unfold_prefixes' => %w[out_items NK_MAX_UNFOLD_ITEMS],
       }.freeze
 
       ARRAY_FIELD_LENGTHS = { 'nk_char_name_t' => %w[codes codes_len] }.freeze

@@ -249,13 +249,13 @@ ink_lengths_fold_option_array_t* ink_lengths_fold_options(
   nk_case_fold_t case_fold = case_folding.case_fold;
   ink_lengths_fold_option_array_t* options = ink_lengths_fold_option_array_new(compiler, arena);
   ink_u32_array_t* part = ink_u32_array_slice(compiler, scratch, codes, i, NK_MAX_FOLD_LEN);
-  ink_unfold_item_array_t* encoding_unfold = NULL;
-  nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
-  size_t count = nk_encoding_unfold(self->enc, charset_mode, case_fold, part->items, part->len, items);
+  ink_unfold_prefix_array_t* encoding_unfold_prefixes = NULL;
+  nk_unfold_prefix_t items[NK_MAX_UNFOLD_ITEMS];
+  size_t count = nk_encoding_unfold_prefixes(self->enc, charset_mode, case_fold, part->items, part->len, items);
   INK_ASSERT(count <= NK_MAX_UNFOLD_ITEMS);
-  encoding_unfold = ink_unfold_item_array_from(compiler, scratch, items, count);
-  for (size_t j = 0; j < encoding_unfold->len; j++) {
-    nk_unfold_item_t item = encoding_unfold->items[j];
+  encoding_unfold_prefixes = ink_unfold_prefix_array_from(compiler, scratch, items, count);
+  for (size_t j = 0; j < encoding_unfold_prefixes->len; j++) {
+    nk_unfold_prefix_t item = encoding_unfold_prefixes->items[j];
     ink_u8_array_t* encode = ink_lengths_encode(compiler, arena, self, item.code);
     ink_lengths_fold_option_array_push(
       compiler,

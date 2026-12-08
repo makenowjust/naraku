@@ -541,7 +541,7 @@ module Naraku
         codes.size.times do |k|
           i = codes.size - 1 - k
           ways = [] #: Array[fold_way]
-          unfolded = C.encoding_unfold(@enc, charset_mode, case_fold, codes[i, C::MAX_FOLD_LEN])
+          unfolded = C.encoding_unfold_prefixes(@enc, charset_mode, case_fold, codes[i, C::MAX_FOLD_LEN])
           unfolded.each { ways << [it[:folded_len], it[:code]] } # rubocop:disable Style/MapIntoArray
           folded = C.encoding_fold(@enc, charset_mode, case_fold, codes[i])
           ways << [1, codes[i]] if folded.size == 1 && folded[0] == codes[i]

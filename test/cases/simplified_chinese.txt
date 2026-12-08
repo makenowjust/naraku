@@ -110,7 +110,7 @@ has GB18030 8431A530,E3329A36,FE39FE39 Cn mode=consistent => true
 # bytes) folds to ā (two bytes); Ⅺ (two bytes) to ⅺ (four bytes).
 fold GB18030 81308B38 case_fold=simple mode=consistent => A8A1
 fold GB18030 A2FB case_fold=simple mode=consistent => 8136C530
-unfold GB18030 A8A1 case_fold=simple mode=consistent => 1:81308B38
+unfold GB18030 A8A1 case_fold=simple mode=consistent => 81308B38
 # Both in the four-byte area: 𐐀 → 𐐨, and Ḿ → ḿ (0xA8BC).
 fold GB18030 9030E734 case_fold=simple mode=consistent => 9030EB34
 fold GB18030 8135F436 case_fold=simple mode=consistent => A8BC

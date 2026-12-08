@@ -98,7 +98,7 @@ size_t ink_charset_table_unfold(
   nk_case_fold_t case_fold,
   const uint32_t* codes,
   size_t len,
-  nk_unfold_item_t* out_items,
+  nk_unfold_prefix_t* out_items,
   size_t cap,
   bool exact
 ) {
