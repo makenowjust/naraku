@@ -100,7 +100,8 @@ class RubyApiDocTest < Minitest::Test
       Segment = Data.define(:from, :to)
 
       class Segment
-        def initialize(from:, to: from)
+        def initialize(from:, # rubocop:disable Style/Example
+                       to: from)
           super
         end
 
@@ -280,7 +281,7 @@ class RubyApiDocTest < Minitest::Test
 
   def test_initialize_is_new
     constructor = entry('Geometry::Segment', :class_method, 'new')
-    assert_equal ['new(from:, to: from)'], constructor.signature
+    assert_equal ['new(from:,', '    to: from)'], constructor.signature
     assert_equal :initialize, constructor.origin
     assert_equal %w[new], namespace('Geometry::Segment').class_methods.map(&:name)
     assert_equal %w[from length to], namespace('Geometry::Segment').instance_methods.map(&:name)
