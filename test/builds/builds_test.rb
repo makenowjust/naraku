@@ -55,6 +55,20 @@ class BuildsTest < Minitest::Test
     assert_none others, 'the programs of some encodings have the data of other encodings'
   end
 
+  def test_the_onigmo_encoding_of_an_encoding_refers_only_to_it_and_the_api_of_onigmo
+    build('encoding_sources')
+    dir = directory('encoding_sources')
+    objects = variables('encoding_sources', 'ONIGMO_ENCODING_OBJECTS').fetch('ONIGMO_ENCODING_OBJECTS')
+    refute_empty objects
+    others = symbols(dir, objects, '-u').filter_map do |file, _, name|
+      encoding = File.basename(file, '.o').delete_prefix('encoding_')
+      next if name.match?(/\A_?(ink_onigmo_\w+|onigenc_ascii_only_case_map|nk_encoding_#{encoding})\z/)
+
+      "#{from_root(dir, file)} refers to #{name}"
+    end
+    assert_none others, 'the encodings of the API of Onigmo refer to other symbols'
+  end
+
   def test_the_parser_links_on_the_common_sources_with_its_sources_and_those_of_utf8
     build('encoding_sources')
     run_program(output('encoding_sources', 'syntax'))
@@ -194,7 +208,7 @@ class BuildsTest < Minitest::Test
   def listed_sources
     lists = variables('encoding_sources', 'SOURCES', 'NARAKU_COMMON_SOURCES', 'ENCODING_SOURCES', 'NARAKU_SYNTAX_SOURCES',
                       'NARAKU_PRISM_SOURCES', 'NARAKU_ENGINE_SOURCES', 'NARAKU_COMPILER_SOURCES',
-                      'NARAKU_ONIGMO_SOURCES', 'NARAKU_ONIGMO_ENCODING_SOURCES')
+                      'NARAKU_ONIGMO_SOURCES', 'ONIGMO_ENCODING_SOURCES')
     sources = lists.delete('SOURCES').map { from_root(directory('encoding_sources'), it) }
     refute_empty sources
     [sources, lists.values.flatten]

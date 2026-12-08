@@ -11,16 +11,17 @@
 # - NARAKU_ENCODING_NAME_BASE: the encoding whose library has the encoding
 #   NAME: for a replica in Ruby that shares the compat charset of another
 #   encoding, that encoding; NAME itself for the others.
+# - NARAKU_ENCODING_NAME_ONIGMO_SOURCES: the encoding NAME of the API of
+#   Onigmo, on its sources and NARAKU_ONIGMO_SOURCES.
 # - NARAKU_SYNTAX_SOURCES: the parser, on the common sources.
 # - NARAKU_PRISM_SOURCES: the encodings for prism and the parse of the regexp
 #   literals, on the common sources and the sources of the parser.
 # - NARAKU_ENGINE_SOURCES: the matching, on the common sources.
 # - NARAKU_COMPILER_SOURCES: the compiler, on the common sources and the
-#   sources of the parser.
-# - NARAKU_ONIGMO_SOURCES: the API of Onigmo, on the common sources and the
-#   sources of the parser, the matching and the compiler.
-# - NARAKU_ONIGMO_ENCODING_SOURCES: the encodings of Onigmo, for a host
-#   that does not define them.
+#   sources of the parser, us_ascii and utf_8.
+# - NARAKU_ONIGMO_SOURCES: the API of Onigmo, on the common sources, the
+#   sources of the parser, the matching and the compiler, and the sources
+#   of ascii_8bit with its encoding of the API of Onigmo (the default).
 # - NARAKU_INIT_ENCODINGS: the encodings that point to the data of the common
 #   sources, which may be in another library.
 #
@@ -149,10 +150,8 @@ NARAKU_COMPILER_SOURCES = \
 	src/compiler/tree_of.c
 
 NARAKU_ONIGMO_SOURCES = \
-	src/onigmo/api.c
-
-NARAKU_ONIGMO_ENCODING_SOURCES = \
-	src/onigmo/encodings.c
+	src/onigmo/api.c \
+	src/onigmo/encoding.c
 
 NARAKU_INIT_ENCODINGS = \
 	ascii_8bit \
@@ -306,18 +305,24 @@ NARAKU_ENCODING_ascii_8bit_SOURCES = \
 	src/encoding/generated/encoding_ascii_8bit.c
 NARAKU_ENCODING_ascii_8bit_SHARED_SOURCES =
 NARAKU_ENCODING_ascii_8bit_BASE = ascii_8bit
+NARAKU_ENCODING_ascii_8bit_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_ascii_8bit.c
 
 # US-ASCII
 NARAKU_ENCODING_us_ascii_SOURCES = \
 	src/encoding/generated/encoding_us_ascii.c
 NARAKU_ENCODING_us_ascii_SHARED_SOURCES =
 NARAKU_ENCODING_us_ascii_BASE = us_ascii
+NARAKU_ENCODING_us_ascii_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_us_ascii.c
 
 # UTF-8
 NARAKU_ENCODING_utf_8_SOURCES = \
 	src/encoding/generated/encoding_utf_8.c
 NARAKU_ENCODING_utf_8_SHARED_SOURCES =
 NARAKU_ENCODING_utf_8_BASE = utf_8
+NARAKU_ENCODING_utf_8_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_utf_8.c
 
 # ISO-8859-1
 NARAKU_ENCODING_iso_8859_1_SOURCES = \
@@ -327,6 +332,8 @@ NARAKU_ENCODING_iso_8859_1_SOURCES = \
 	src/encoding/charset/generated/case_maps_iso_8859_1_compat.c
 NARAKU_ENCODING_iso_8859_1_SHARED_SOURCES =
 NARAKU_ENCODING_iso_8859_1_BASE = iso_8859_1
+NARAKU_ENCODING_iso_8859_1_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_iso_8859_1.c
 
 # Shift_JIS
 NARAKU_ENCODING_shift_jis_SOURCES = \
@@ -338,6 +345,8 @@ NARAKU_ENCODING_shift_jis_SHARED_SOURCES = \
 	src/encoding/charset/generated/charset_shift_jis_compat.c \
 	src/encoding/charset/generated/case_maps_shift_jis_compat.c
 NARAKU_ENCODING_shift_jis_BASE = shift_jis
+NARAKU_ENCODING_shift_jis_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_shift_jis.c
 
 # EUC-JP
 NARAKU_ENCODING_euc_jp_SOURCES = \
@@ -349,6 +358,8 @@ NARAKU_ENCODING_euc_jp_SHARED_SOURCES = \
 	src/encoding/charset/generated/charset_euc_jp_compat.c \
 	src/encoding/charset/generated/case_maps_euc_jp_compat.c
 NARAKU_ENCODING_euc_jp_BASE = euc_jp
+NARAKU_ENCODING_euc_jp_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_euc_jp.c
 
 # Windows-31J
 NARAKU_ENCODING_windows_31j_SOURCES = \
@@ -360,6 +371,8 @@ NARAKU_ENCODING_windows_31j_SHARED_SOURCES = \
 	src/encoding/charset/generated/charset_windows_31j_compat.c \
 	src/encoding/charset/generated/case_maps_windows_31j_compat.c
 NARAKU_ENCODING_windows_31j_BASE = windows_31j
+NARAKU_ENCODING_windows_31j_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_windows_31j.c
 
 # SJIS-DoCoMo
 NARAKU_ENCODING_sjis_docomo_SOURCES = \
@@ -371,6 +384,8 @@ NARAKU_ENCODING_sjis_docomo_SHARED_SOURCES = \
 	src/encoding/charset/generated/charset_windows_31j_compat.c \
 	src/encoding/charset/generated/case_maps_windows_31j_compat.c
 NARAKU_ENCODING_sjis_docomo_BASE = windows_31j
+NARAKU_ENCODING_sjis_docomo_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_sjis_docomo.c
 
 # SJIS-KDDI
 NARAKU_ENCODING_sjis_kddi_SOURCES = \
@@ -382,6 +397,8 @@ NARAKU_ENCODING_sjis_kddi_SHARED_SOURCES = \
 	src/encoding/charset/generated/charset_windows_31j_compat.c \
 	src/encoding/charset/generated/case_maps_windows_31j_compat.c
 NARAKU_ENCODING_sjis_kddi_BASE = windows_31j
+NARAKU_ENCODING_sjis_kddi_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_sjis_kddi.c
 
 # SJIS-SoftBank
 NARAKU_ENCODING_sjis_softbank_SOURCES = \
@@ -393,6 +410,8 @@ NARAKU_ENCODING_sjis_softbank_SHARED_SOURCES = \
 	src/encoding/charset/generated/charset_windows_31j_compat.c \
 	src/encoding/charset/generated/case_maps_windows_31j_compat.c
 NARAKU_ENCODING_sjis_softbank_BASE = windows_31j
+NARAKU_ENCODING_sjis_softbank_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_sjis_softbank.c
 
 # CP51932
 NARAKU_ENCODING_cp51932_SOURCES = \
@@ -404,6 +423,8 @@ NARAKU_ENCODING_cp51932_SHARED_SOURCES = \
 	src/encoding/charset/generated/charset_euc_jp_compat.c \
 	src/encoding/charset/generated/case_maps_euc_jp_compat.c
 NARAKU_ENCODING_cp51932_BASE = euc_jp
+NARAKU_ENCODING_cp51932_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_cp51932.c
 
 # eucJP-ms
 NARAKU_ENCODING_eucjp_ms_SOURCES = \
@@ -415,6 +436,8 @@ NARAKU_ENCODING_eucjp_ms_SHARED_SOURCES = \
 	src/encoding/charset/generated/charset_euc_jp_compat.c \
 	src/encoding/charset/generated/case_maps_euc_jp_compat.c
 NARAKU_ENCODING_eucjp_ms_BASE = euc_jp
+NARAKU_ENCODING_eucjp_ms_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_eucjp_ms.c
 
 # EUC-JIS-2004
 NARAKU_ENCODING_euc_jis_2004_SOURCES = \
@@ -426,6 +449,8 @@ NARAKU_ENCODING_euc_jis_2004_SHARED_SOURCES = \
 	src/encoding/charset/generated/charset_euc_jp_compat.c \
 	src/encoding/charset/generated/case_maps_euc_jp_compat.c
 NARAKU_ENCODING_euc_jis_2004_BASE = euc_jp
+NARAKU_ENCODING_euc_jis_2004_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_euc_jis_2004.c
 
 # Shift_JIS-2004
 NARAKU_ENCODING_shift_jis_2004_SOURCES = \
@@ -433,60 +458,80 @@ NARAKU_ENCODING_shift_jis_2004_SOURCES = \
 	src/encoding/charset/generated/charset_shift_jis_2004_consistent.c
 NARAKU_ENCODING_shift_jis_2004_SHARED_SOURCES =
 NARAKU_ENCODING_shift_jis_2004_BASE = shift_jis_2004
+NARAKU_ENCODING_shift_jis_2004_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_shift_jis_2004.c
 
 # UTF-16LE
 NARAKU_ENCODING_utf_16le_SOURCES = \
 	src/encoding/generated/encoding_utf_16le.c
 NARAKU_ENCODING_utf_16le_SHARED_SOURCES =
 NARAKU_ENCODING_utf_16le_BASE = utf_16le
+NARAKU_ENCODING_utf_16le_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_utf_16le.c
 
 # UTF-16BE
 NARAKU_ENCODING_utf_16be_SOURCES = \
 	src/encoding/generated/encoding_utf_16be.c
 NARAKU_ENCODING_utf_16be_SHARED_SOURCES =
 NARAKU_ENCODING_utf_16be_BASE = utf_16be
+NARAKU_ENCODING_utf_16be_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_utf_16be.c
 
 # UTF-32LE
 NARAKU_ENCODING_utf_32le_SOURCES = \
 	src/encoding/generated/encoding_utf_32le.c
 NARAKU_ENCODING_utf_32le_SHARED_SOURCES =
 NARAKU_ENCODING_utf_32le_BASE = utf_32le
+NARAKU_ENCODING_utf_32le_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_utf_32le.c
 
 # UTF-32BE
 NARAKU_ENCODING_utf_32be_SOURCES = \
 	src/encoding/generated/encoding_utf_32be.c
 NARAKU_ENCODING_utf_32be_SHARED_SOURCES =
 NARAKU_ENCODING_utf_32be_BASE = utf_32be
+NARAKU_ENCODING_utf_32be_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_utf_32be.c
 
 # CESU-8
 NARAKU_ENCODING_cesu_8_SOURCES = \
 	src/encoding/generated/encoding_cesu_8.c
 NARAKU_ENCODING_cesu_8_SHARED_SOURCES =
 NARAKU_ENCODING_cesu_8_BASE = cesu_8
+NARAKU_ENCODING_cesu_8_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_cesu_8.c
 
 # WTF-8
 NARAKU_ENCODING_wtf_8_SOURCES = \
 	src/encoding/generated/encoding_wtf_8.c
 NARAKU_ENCODING_wtf_8_SHARED_SOURCES =
 NARAKU_ENCODING_wtf_8_BASE = wtf_8
+NARAKU_ENCODING_wtf_8_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_wtf_8.c
 
 # WTF-16LE
 NARAKU_ENCODING_wtf_16le_SOURCES = \
 	src/encoding/generated/encoding_wtf_16le.c
 NARAKU_ENCODING_wtf_16le_SHARED_SOURCES =
 NARAKU_ENCODING_wtf_16le_BASE = wtf_16le
+NARAKU_ENCODING_wtf_16le_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_wtf_16le.c
 
 # WTF-16BE
 NARAKU_ENCODING_wtf_16be_SOURCES = \
 	src/encoding/generated/encoding_wtf_16be.c
 NARAKU_ENCODING_wtf_16be_SHARED_SOURCES =
 NARAKU_ENCODING_wtf_16be_BASE = wtf_16be
+NARAKU_ENCODING_wtf_16be_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_wtf_16be.c
 
 # UTF8-MAC
 NARAKU_ENCODING_utf8_mac_SOURCES = \
 	src/encoding/generated/encoding_utf8_mac.c
 NARAKU_ENCODING_utf8_mac_SHARED_SOURCES =
 NARAKU_ENCODING_utf8_mac_BASE = utf8_mac
+NARAKU_ENCODING_utf8_mac_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_utf8_mac.c
 
 # UTF8-DoCoMo
 NARAKU_ENCODING_utf8_docomo_SOURCES = \
@@ -494,6 +539,8 @@ NARAKU_ENCODING_utf8_docomo_SOURCES = \
 	src/encoding/charset/generated/charset_utf8_docomo_consistent.c
 NARAKU_ENCODING_utf8_docomo_SHARED_SOURCES =
 NARAKU_ENCODING_utf8_docomo_BASE = utf8_docomo
+NARAKU_ENCODING_utf8_docomo_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_utf8_docomo.c
 
 # UTF8-KDDI
 NARAKU_ENCODING_utf8_kddi_SOURCES = \
@@ -501,6 +548,8 @@ NARAKU_ENCODING_utf8_kddi_SOURCES = \
 	src/encoding/charset/generated/charset_utf8_kddi_consistent.c
 NARAKU_ENCODING_utf8_kddi_SHARED_SOURCES =
 NARAKU_ENCODING_utf8_kddi_BASE = utf8_kddi
+NARAKU_ENCODING_utf8_kddi_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_utf8_kddi.c
 
 # UTF8-SoftBank
 NARAKU_ENCODING_utf8_softbank_SOURCES = \
@@ -508,6 +557,8 @@ NARAKU_ENCODING_utf8_softbank_SOURCES = \
 	src/encoding/charset/generated/charset_utf8_softbank_consistent.c
 NARAKU_ENCODING_utf8_softbank_SHARED_SOURCES =
 NARAKU_ENCODING_utf8_softbank_BASE = utf8_softbank
+NARAKU_ENCODING_utf8_softbank_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_utf8_softbank.c
 
 # EUC-KR
 NARAKU_ENCODING_euc_kr_SOURCES = \
@@ -517,6 +568,8 @@ NARAKU_ENCODING_euc_kr_SOURCES = \
 	src/encoding/charset/generated/case_maps_euc_kr_compat.c
 NARAKU_ENCODING_euc_kr_SHARED_SOURCES =
 NARAKU_ENCODING_euc_kr_BASE = euc_kr
+NARAKU_ENCODING_euc_kr_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_euc_kr.c
 
 # CP949
 NARAKU_ENCODING_cp949_SOURCES = \
@@ -526,6 +579,8 @@ NARAKU_ENCODING_cp949_SOURCES = \
 	src/encoding/charset/generated/case_maps_cp949_compat.c
 NARAKU_ENCODING_cp949_SHARED_SOURCES =
 NARAKU_ENCODING_cp949_BASE = cp949
+NARAKU_ENCODING_cp949_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_cp949.c
 
 # GB2312
 NARAKU_ENCODING_gb2312_SOURCES = \
@@ -535,6 +590,8 @@ NARAKU_ENCODING_gb2312_SOURCES = \
 	src/encoding/charset/generated/case_maps_gb2312_compat.c
 NARAKU_ENCODING_gb2312_SHARED_SOURCES =
 NARAKU_ENCODING_gb2312_BASE = gb2312
+NARAKU_ENCODING_gb2312_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_gb2312.c
 
 # GB12345
 NARAKU_ENCODING_gb12345_SOURCES = \
@@ -544,6 +601,8 @@ NARAKU_ENCODING_gb12345_SOURCES = \
 	src/encoding/charset/generated/case_maps_gb12345_compat.c
 NARAKU_ENCODING_gb12345_SHARED_SOURCES =
 NARAKU_ENCODING_gb12345_BASE = gb12345
+NARAKU_ENCODING_gb12345_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_gb12345.c
 
 # GBK
 NARAKU_ENCODING_gbk_SOURCES = \
@@ -553,6 +612,8 @@ NARAKU_ENCODING_gbk_SOURCES = \
 	src/encoding/charset/generated/case_maps_gbk_compat.c
 NARAKU_ENCODING_gbk_SHARED_SOURCES =
 NARAKU_ENCODING_gbk_BASE = gbk
+NARAKU_ENCODING_gbk_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_gbk.c
 
 # GB18030
 NARAKU_ENCODING_gb18030_SOURCES = \
@@ -562,6 +623,8 @@ NARAKU_ENCODING_gb18030_SOURCES = \
 	src/encoding/charset/generated/case_maps_gb18030_compat.c
 NARAKU_ENCODING_gb18030_SHARED_SOURCES =
 NARAKU_ENCODING_gb18030_BASE = gb18030
+NARAKU_ENCODING_gb18030_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_gb18030.c
 
 # Big5
 NARAKU_ENCODING_big5_SOURCES = \
@@ -573,6 +636,8 @@ NARAKU_ENCODING_big5_SHARED_SOURCES = \
 	src/encoding/charset/generated/charset_big5_compat.c \
 	src/encoding/charset/generated/case_maps_big5_compat.c
 NARAKU_ENCODING_big5_BASE = big5
+NARAKU_ENCODING_big5_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_big5.c
 
 # CP950
 NARAKU_ENCODING_cp950_SOURCES = \
@@ -584,6 +649,8 @@ NARAKU_ENCODING_cp950_SHARED_SOURCES = \
 	src/encoding/charset/generated/charset_big5_compat.c \
 	src/encoding/charset/generated/case_maps_big5_compat.c
 NARAKU_ENCODING_cp950_BASE = big5
+NARAKU_ENCODING_cp950_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_cp950.c
 
 # Big5-HKSCS
 NARAKU_ENCODING_big5_hkscs_SOURCES = \
@@ -595,6 +662,8 @@ NARAKU_ENCODING_big5_hkscs_SHARED_SOURCES = \
 	src/encoding/charset/generated/charset_big5_hkscs_compat.c \
 	src/encoding/charset/generated/case_maps_big5_hkscs_compat.c
 NARAKU_ENCODING_big5_hkscs_BASE = big5_hkscs
+NARAKU_ENCODING_big5_hkscs_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_big5_hkscs.c
 
 # CP951
 NARAKU_ENCODING_cp951_SOURCES = \
@@ -606,6 +675,8 @@ NARAKU_ENCODING_cp951_SHARED_SOURCES = \
 	src/encoding/charset/generated/charset_big5_hkscs_compat.c \
 	src/encoding/charset/generated/case_maps_big5_hkscs_compat.c
 NARAKU_ENCODING_cp951_BASE = big5_hkscs
+NARAKU_ENCODING_cp951_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_cp951.c
 
 # Big5-UAO
 NARAKU_ENCODING_big5_uao_SOURCES = \
@@ -615,6 +686,8 @@ NARAKU_ENCODING_big5_uao_SOURCES = \
 	src/encoding/charset/generated/case_maps_big5_uao_compat.c
 NARAKU_ENCODING_big5_uao_SHARED_SOURCES =
 NARAKU_ENCODING_big5_uao_BASE = big5_uao
+NARAKU_ENCODING_big5_uao_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_big5_uao.c
 
 # EUC-TW
 NARAKU_ENCODING_euc_tw_SOURCES = \
@@ -624,6 +697,8 @@ NARAKU_ENCODING_euc_tw_SOURCES = \
 	src/encoding/charset/generated/case_maps_euc_tw_compat.c
 NARAKU_ENCODING_euc_tw_SHARED_SOURCES =
 NARAKU_ENCODING_euc_tw_BASE = euc_tw
+NARAKU_ENCODING_euc_tw_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_euc_tw.c
 
 # MacJapanese
 NARAKU_ENCODING_mac_japanese_SOURCES = \
@@ -635,6 +710,8 @@ NARAKU_ENCODING_mac_japanese_SHARED_SOURCES = \
 	src/encoding/charset/generated/charset_shift_jis_compat.c \
 	src/encoding/charset/generated/case_maps_shift_jis_compat.c
 NARAKU_ENCODING_mac_japanese_BASE = shift_jis
+NARAKU_ENCODING_mac_japanese_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_mac_japanese.c
 
 # Emacs-Mule
 NARAKU_ENCODING_emacs_mule_SOURCES = \
@@ -646,6 +723,8 @@ NARAKU_ENCODING_emacs_mule_SHARED_SOURCES = \
 	src/encoding/charset/generated/charset_emacs_mule_compat.c \
 	src/encoding/charset/generated/case_maps_emacs_mule_compat.c
 NARAKU_ENCODING_emacs_mule_BASE = emacs_mule
+NARAKU_ENCODING_emacs_mule_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_emacs_mule.c
 
 # stateless-ISO-2022-JP
 NARAKU_ENCODING_stateless_iso_2022_jp_SOURCES = \
@@ -657,6 +736,8 @@ NARAKU_ENCODING_stateless_iso_2022_jp_SHARED_SOURCES = \
 	src/encoding/charset/generated/charset_emacs_mule_compat.c \
 	src/encoding/charset/generated/case_maps_emacs_mule_compat.c
 NARAKU_ENCODING_stateless_iso_2022_jp_BASE = emacs_mule
+NARAKU_ENCODING_stateless_iso_2022_jp_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_stateless_iso_2022_jp.c
 
 # stateless-ISO-2022-JP-KDDI
 NARAKU_ENCODING_stateless_iso_2022_jp_kddi_SOURCES = \
@@ -668,6 +749,8 @@ NARAKU_ENCODING_stateless_iso_2022_jp_kddi_SHARED_SOURCES = \
 	src/encoding/charset/generated/charset_emacs_mule_compat.c \
 	src/encoding/charset/generated/case_maps_emacs_mule_compat.c
 NARAKU_ENCODING_stateless_iso_2022_jp_kddi_BASE = emacs_mule
+NARAKU_ENCODING_stateless_iso_2022_jp_kddi_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_stateless_iso_2022_jp_kddi.c
 
 # ISO-8859-2
 NARAKU_ENCODING_iso_8859_2_SOURCES = \
@@ -677,6 +760,8 @@ NARAKU_ENCODING_iso_8859_2_SOURCES = \
 	src/encoding/charset/generated/case_maps_iso_8859_2_compat.c
 NARAKU_ENCODING_iso_8859_2_SHARED_SOURCES =
 NARAKU_ENCODING_iso_8859_2_BASE = iso_8859_2
+NARAKU_ENCODING_iso_8859_2_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_iso_8859_2.c
 
 # ISO-8859-3
 NARAKU_ENCODING_iso_8859_3_SOURCES = \
@@ -686,6 +771,8 @@ NARAKU_ENCODING_iso_8859_3_SOURCES = \
 	src/encoding/charset/generated/case_maps_iso_8859_3_compat.c
 NARAKU_ENCODING_iso_8859_3_SHARED_SOURCES =
 NARAKU_ENCODING_iso_8859_3_BASE = iso_8859_3
+NARAKU_ENCODING_iso_8859_3_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_iso_8859_3.c
 
 # ISO-8859-4
 NARAKU_ENCODING_iso_8859_4_SOURCES = \
@@ -695,6 +782,8 @@ NARAKU_ENCODING_iso_8859_4_SOURCES = \
 	src/encoding/charset/generated/case_maps_iso_8859_4_compat.c
 NARAKU_ENCODING_iso_8859_4_SHARED_SOURCES =
 NARAKU_ENCODING_iso_8859_4_BASE = iso_8859_4
+NARAKU_ENCODING_iso_8859_4_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_iso_8859_4.c
 
 # ISO-8859-5
 NARAKU_ENCODING_iso_8859_5_SOURCES = \
@@ -704,6 +793,8 @@ NARAKU_ENCODING_iso_8859_5_SOURCES = \
 	src/encoding/charset/generated/case_maps_iso_8859_5_compat.c
 NARAKU_ENCODING_iso_8859_5_SHARED_SOURCES =
 NARAKU_ENCODING_iso_8859_5_BASE = iso_8859_5
+NARAKU_ENCODING_iso_8859_5_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_iso_8859_5.c
 
 # ISO-8859-6
 NARAKU_ENCODING_iso_8859_6_SOURCES = \
@@ -713,6 +804,8 @@ NARAKU_ENCODING_iso_8859_6_SOURCES = \
 	src/encoding/charset/generated/case_maps_iso_8859_6_compat.c
 NARAKU_ENCODING_iso_8859_6_SHARED_SOURCES =
 NARAKU_ENCODING_iso_8859_6_BASE = iso_8859_6
+NARAKU_ENCODING_iso_8859_6_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_iso_8859_6.c
 
 # ISO-8859-7
 NARAKU_ENCODING_iso_8859_7_SOURCES = \
@@ -722,6 +815,8 @@ NARAKU_ENCODING_iso_8859_7_SOURCES = \
 	src/encoding/charset/generated/case_maps_iso_8859_7_compat.c
 NARAKU_ENCODING_iso_8859_7_SHARED_SOURCES =
 NARAKU_ENCODING_iso_8859_7_BASE = iso_8859_7
+NARAKU_ENCODING_iso_8859_7_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_iso_8859_7.c
 
 # ISO-8859-8
 NARAKU_ENCODING_iso_8859_8_SOURCES = \
@@ -731,6 +826,8 @@ NARAKU_ENCODING_iso_8859_8_SOURCES = \
 	src/encoding/charset/generated/case_maps_iso_8859_8_compat.c
 NARAKU_ENCODING_iso_8859_8_SHARED_SOURCES =
 NARAKU_ENCODING_iso_8859_8_BASE = iso_8859_8
+NARAKU_ENCODING_iso_8859_8_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_iso_8859_8.c
 
 # ISO-8859-9
 NARAKU_ENCODING_iso_8859_9_SOURCES = \
@@ -740,6 +837,8 @@ NARAKU_ENCODING_iso_8859_9_SOURCES = \
 	src/encoding/charset/generated/case_maps_iso_8859_9_compat.c
 NARAKU_ENCODING_iso_8859_9_SHARED_SOURCES =
 NARAKU_ENCODING_iso_8859_9_BASE = iso_8859_9
+NARAKU_ENCODING_iso_8859_9_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_iso_8859_9.c
 
 # ISO-8859-10
 NARAKU_ENCODING_iso_8859_10_SOURCES = \
@@ -749,6 +848,8 @@ NARAKU_ENCODING_iso_8859_10_SOURCES = \
 	src/encoding/charset/generated/case_maps_iso_8859_10_compat.c
 NARAKU_ENCODING_iso_8859_10_SHARED_SOURCES =
 NARAKU_ENCODING_iso_8859_10_BASE = iso_8859_10
+NARAKU_ENCODING_iso_8859_10_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_iso_8859_10.c
 
 # ISO-8859-11
 NARAKU_ENCODING_iso_8859_11_SOURCES = \
@@ -760,6 +861,8 @@ NARAKU_ENCODING_iso_8859_11_SHARED_SOURCES = \
 	src/encoding/charset/generated/charset_iso_8859_11_compat.c \
 	src/encoding/charset/generated/case_maps_iso_8859_11_compat.c
 NARAKU_ENCODING_iso_8859_11_BASE = iso_8859_11
+NARAKU_ENCODING_iso_8859_11_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_iso_8859_11.c
 
 # ISO-8859-13
 NARAKU_ENCODING_iso_8859_13_SOURCES = \
@@ -769,6 +872,8 @@ NARAKU_ENCODING_iso_8859_13_SOURCES = \
 	src/encoding/charset/generated/case_maps_iso_8859_13_compat.c
 NARAKU_ENCODING_iso_8859_13_SHARED_SOURCES =
 NARAKU_ENCODING_iso_8859_13_BASE = iso_8859_13
+NARAKU_ENCODING_iso_8859_13_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_iso_8859_13.c
 
 # ISO-8859-14
 NARAKU_ENCODING_iso_8859_14_SOURCES = \
@@ -778,6 +883,8 @@ NARAKU_ENCODING_iso_8859_14_SOURCES = \
 	src/encoding/charset/generated/case_maps_iso_8859_14_compat.c
 NARAKU_ENCODING_iso_8859_14_SHARED_SOURCES =
 NARAKU_ENCODING_iso_8859_14_BASE = iso_8859_14
+NARAKU_ENCODING_iso_8859_14_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_iso_8859_14.c
 
 # ISO-8859-15
 NARAKU_ENCODING_iso_8859_15_SOURCES = \
@@ -787,6 +894,8 @@ NARAKU_ENCODING_iso_8859_15_SOURCES = \
 	src/encoding/charset/generated/case_maps_iso_8859_15_compat.c
 NARAKU_ENCODING_iso_8859_15_SHARED_SOURCES =
 NARAKU_ENCODING_iso_8859_15_BASE = iso_8859_15
+NARAKU_ENCODING_iso_8859_15_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_iso_8859_15.c
 
 # ISO-8859-16
 NARAKU_ENCODING_iso_8859_16_SOURCES = \
@@ -796,6 +905,8 @@ NARAKU_ENCODING_iso_8859_16_SOURCES = \
 	src/encoding/charset/generated/case_maps_iso_8859_16_compat.c
 NARAKU_ENCODING_iso_8859_16_SHARED_SOURCES =
 NARAKU_ENCODING_iso_8859_16_BASE = iso_8859_16
+NARAKU_ENCODING_iso_8859_16_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_iso_8859_16.c
 
 # Windows-1250
 NARAKU_ENCODING_windows_1250_SOURCES = \
@@ -805,6 +916,8 @@ NARAKU_ENCODING_windows_1250_SOURCES = \
 	src/encoding/charset/generated/case_maps_windows_1250_compat.c
 NARAKU_ENCODING_windows_1250_SHARED_SOURCES =
 NARAKU_ENCODING_windows_1250_BASE = windows_1250
+NARAKU_ENCODING_windows_1250_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_windows_1250.c
 
 # Windows-1251
 NARAKU_ENCODING_windows_1251_SOURCES = \
@@ -814,6 +927,8 @@ NARAKU_ENCODING_windows_1251_SOURCES = \
 	src/encoding/charset/generated/case_maps_windows_1251_compat.c
 NARAKU_ENCODING_windows_1251_SHARED_SOURCES =
 NARAKU_ENCODING_windows_1251_BASE = windows_1251
+NARAKU_ENCODING_windows_1251_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_windows_1251.c
 
 # Windows-1252
 NARAKU_ENCODING_windows_1252_SOURCES = \
@@ -823,6 +938,8 @@ NARAKU_ENCODING_windows_1252_SOURCES = \
 	src/encoding/charset/generated/case_maps_windows_1252_compat.c
 NARAKU_ENCODING_windows_1252_SHARED_SOURCES =
 NARAKU_ENCODING_windows_1252_BASE = windows_1252
+NARAKU_ENCODING_windows_1252_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_windows_1252.c
 
 # Windows-1253
 NARAKU_ENCODING_windows_1253_SOURCES = \
@@ -832,6 +949,8 @@ NARAKU_ENCODING_windows_1253_SOURCES = \
 	src/encoding/charset/generated/case_maps_windows_1253_compat.c
 NARAKU_ENCODING_windows_1253_SHARED_SOURCES =
 NARAKU_ENCODING_windows_1253_BASE = windows_1253
+NARAKU_ENCODING_windows_1253_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_windows_1253.c
 
 # Windows-1254
 NARAKU_ENCODING_windows_1254_SOURCES = \
@@ -841,6 +960,8 @@ NARAKU_ENCODING_windows_1254_SOURCES = \
 	src/encoding/charset/generated/case_maps_windows_1254_compat.c
 NARAKU_ENCODING_windows_1254_SHARED_SOURCES =
 NARAKU_ENCODING_windows_1254_BASE = windows_1254
+NARAKU_ENCODING_windows_1254_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_windows_1254.c
 
 # Windows-1255
 NARAKU_ENCODING_windows_1255_SOURCES = \
@@ -850,6 +971,8 @@ NARAKU_ENCODING_windows_1255_SOURCES = \
 	src/encoding/charset/generated/case_maps_windows_1255_compat.c
 NARAKU_ENCODING_windows_1255_SHARED_SOURCES =
 NARAKU_ENCODING_windows_1255_BASE = windows_1255
+NARAKU_ENCODING_windows_1255_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_windows_1255.c
 
 # Windows-1256
 NARAKU_ENCODING_windows_1256_SOURCES = \
@@ -859,6 +982,8 @@ NARAKU_ENCODING_windows_1256_SOURCES = \
 	src/encoding/charset/generated/case_maps_windows_1256_compat.c
 NARAKU_ENCODING_windows_1256_SHARED_SOURCES =
 NARAKU_ENCODING_windows_1256_BASE = windows_1256
+NARAKU_ENCODING_windows_1256_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_windows_1256.c
 
 # Windows-1257
 NARAKU_ENCODING_windows_1257_SOURCES = \
@@ -868,6 +993,8 @@ NARAKU_ENCODING_windows_1257_SOURCES = \
 	src/encoding/charset/generated/case_maps_windows_1257_compat.c
 NARAKU_ENCODING_windows_1257_SHARED_SOURCES =
 NARAKU_ENCODING_windows_1257_BASE = windows_1257
+NARAKU_ENCODING_windows_1257_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_windows_1257.c
 
 # Windows-1258
 NARAKU_ENCODING_windows_1258_SOURCES = \
@@ -875,6 +1002,8 @@ NARAKU_ENCODING_windows_1258_SOURCES = \
 	src/encoding/charset/generated/charset_windows_1258_consistent.c
 NARAKU_ENCODING_windows_1258_SHARED_SOURCES =
 NARAKU_ENCODING_windows_1258_BASE = windows_1258
+NARAKU_ENCODING_windows_1258_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_windows_1258.c
 
 # Windows-874
 NARAKU_ENCODING_windows_874_SOURCES = \
@@ -884,6 +1013,8 @@ NARAKU_ENCODING_windows_874_SOURCES = \
 	src/encoding/charset/generated/case_maps_windows_874_compat.c
 NARAKU_ENCODING_windows_874_SHARED_SOURCES =
 NARAKU_ENCODING_windows_874_BASE = windows_874
+NARAKU_ENCODING_windows_874_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_windows_874.c
 
 # KOI8-R
 NARAKU_ENCODING_koi8_r_SOURCES = \
@@ -893,6 +1024,8 @@ NARAKU_ENCODING_koi8_r_SOURCES = \
 	src/encoding/charset/generated/case_maps_koi8_r_compat.c
 NARAKU_ENCODING_koi8_r_SHARED_SOURCES =
 NARAKU_ENCODING_koi8_r_BASE = koi8_r
+NARAKU_ENCODING_koi8_r_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_koi8_r.c
 
 # KOI8-U
 NARAKU_ENCODING_koi8_u_SOURCES = \
@@ -902,6 +1035,8 @@ NARAKU_ENCODING_koi8_u_SOURCES = \
 	src/encoding/charset/generated/case_maps_koi8_u_compat.c
 NARAKU_ENCODING_koi8_u_SHARED_SOURCES =
 NARAKU_ENCODING_koi8_u_BASE = koi8_u
+NARAKU_ENCODING_koi8_u_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_koi8_u.c
 
 # TIS-620
 NARAKU_ENCODING_tis_620_SOURCES = \
@@ -913,6 +1048,8 @@ NARAKU_ENCODING_tis_620_SHARED_SOURCES = \
 	src/encoding/charset/generated/charset_iso_8859_11_compat.c \
 	src/encoding/charset/generated/case_maps_iso_8859_11_compat.c
 NARAKU_ENCODING_tis_620_BASE = iso_8859_11
+NARAKU_ENCODING_tis_620_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_tis_620.c
 
 # IBM437
 NARAKU_ENCODING_ibm437_SOURCES = \
@@ -920,6 +1057,8 @@ NARAKU_ENCODING_ibm437_SOURCES = \
 	src/encoding/charset/generated/charset_ibm437_consistent.c
 NARAKU_ENCODING_ibm437_SHARED_SOURCES =
 NARAKU_ENCODING_ibm437_BASE = ibm437
+NARAKU_ENCODING_ibm437_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_ibm437.c
 
 # IBM720
 NARAKU_ENCODING_ibm720_SOURCES = \
@@ -927,6 +1066,8 @@ NARAKU_ENCODING_ibm720_SOURCES = \
 	src/encoding/charset/generated/charset_ibm720_consistent.c
 NARAKU_ENCODING_ibm720_SHARED_SOURCES =
 NARAKU_ENCODING_ibm720_BASE = ibm720
+NARAKU_ENCODING_ibm720_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_ibm720.c
 
 # IBM737
 NARAKU_ENCODING_ibm737_SOURCES = \
@@ -934,6 +1075,8 @@ NARAKU_ENCODING_ibm737_SOURCES = \
 	src/encoding/charset/generated/charset_ibm737_consistent.c
 NARAKU_ENCODING_ibm737_SHARED_SOURCES =
 NARAKU_ENCODING_ibm737_BASE = ibm737
+NARAKU_ENCODING_ibm737_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_ibm737.c
 
 # IBM775
 NARAKU_ENCODING_ibm775_SOURCES = \
@@ -941,6 +1084,8 @@ NARAKU_ENCODING_ibm775_SOURCES = \
 	src/encoding/charset/generated/charset_ibm775_consistent.c
 NARAKU_ENCODING_ibm775_SHARED_SOURCES =
 NARAKU_ENCODING_ibm775_BASE = ibm775
+NARAKU_ENCODING_ibm775_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_ibm775.c
 
 # CP850
 NARAKU_ENCODING_cp850_SOURCES = \
@@ -948,6 +1093,8 @@ NARAKU_ENCODING_cp850_SOURCES = \
 	src/encoding/charset/generated/charset_cp850_consistent.c
 NARAKU_ENCODING_cp850_SHARED_SOURCES =
 NARAKU_ENCODING_cp850_BASE = cp850
+NARAKU_ENCODING_cp850_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_cp850.c
 
 # IBM852
 NARAKU_ENCODING_ibm852_SOURCES = \
@@ -955,6 +1102,8 @@ NARAKU_ENCODING_ibm852_SOURCES = \
 	src/encoding/charset/generated/charset_ibm852_consistent.c
 NARAKU_ENCODING_ibm852_SHARED_SOURCES =
 NARAKU_ENCODING_ibm852_BASE = ibm852
+NARAKU_ENCODING_ibm852_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_ibm852.c
 
 # CP852
 NARAKU_ENCODING_cp852_SOURCES = \
@@ -962,6 +1111,8 @@ NARAKU_ENCODING_cp852_SOURCES = \
 	src/encoding/charset/generated/charset_cp852_consistent.c
 NARAKU_ENCODING_cp852_SHARED_SOURCES =
 NARAKU_ENCODING_cp852_BASE = cp852
+NARAKU_ENCODING_cp852_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_cp852.c
 
 # IBM855
 NARAKU_ENCODING_ibm855_SOURCES = \
@@ -969,6 +1120,8 @@ NARAKU_ENCODING_ibm855_SOURCES = \
 	src/encoding/charset/generated/charset_ibm855_consistent.c
 NARAKU_ENCODING_ibm855_SHARED_SOURCES =
 NARAKU_ENCODING_ibm855_BASE = ibm855
+NARAKU_ENCODING_ibm855_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_ibm855.c
 
 # CP855
 NARAKU_ENCODING_cp855_SOURCES = \
@@ -976,6 +1129,8 @@ NARAKU_ENCODING_cp855_SOURCES = \
 	src/encoding/charset/generated/charset_cp855_consistent.c
 NARAKU_ENCODING_cp855_SHARED_SOURCES =
 NARAKU_ENCODING_cp855_BASE = cp855
+NARAKU_ENCODING_cp855_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_cp855.c
 
 # IBM857
 NARAKU_ENCODING_ibm857_SOURCES = \
@@ -983,6 +1138,8 @@ NARAKU_ENCODING_ibm857_SOURCES = \
 	src/encoding/charset/generated/charset_ibm857_consistent.c
 NARAKU_ENCODING_ibm857_SHARED_SOURCES =
 NARAKU_ENCODING_ibm857_BASE = ibm857
+NARAKU_ENCODING_ibm857_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_ibm857.c
 
 # IBM860
 NARAKU_ENCODING_ibm860_SOURCES = \
@@ -990,6 +1147,8 @@ NARAKU_ENCODING_ibm860_SOURCES = \
 	src/encoding/charset/generated/charset_ibm860_consistent.c
 NARAKU_ENCODING_ibm860_SHARED_SOURCES =
 NARAKU_ENCODING_ibm860_BASE = ibm860
+NARAKU_ENCODING_ibm860_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_ibm860.c
 
 # IBM861
 NARAKU_ENCODING_ibm861_SOURCES = \
@@ -997,6 +1156,8 @@ NARAKU_ENCODING_ibm861_SOURCES = \
 	src/encoding/charset/generated/charset_ibm861_consistent.c
 NARAKU_ENCODING_ibm861_SHARED_SOURCES =
 NARAKU_ENCODING_ibm861_BASE = ibm861
+NARAKU_ENCODING_ibm861_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_ibm861.c
 
 # IBM862
 NARAKU_ENCODING_ibm862_SOURCES = \
@@ -1004,6 +1165,8 @@ NARAKU_ENCODING_ibm862_SOURCES = \
 	src/encoding/charset/generated/charset_ibm862_consistent.c
 NARAKU_ENCODING_ibm862_SHARED_SOURCES =
 NARAKU_ENCODING_ibm862_BASE = ibm862
+NARAKU_ENCODING_ibm862_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_ibm862.c
 
 # IBM863
 NARAKU_ENCODING_ibm863_SOURCES = \
@@ -1011,6 +1174,8 @@ NARAKU_ENCODING_ibm863_SOURCES = \
 	src/encoding/charset/generated/charset_ibm863_consistent.c
 NARAKU_ENCODING_ibm863_SHARED_SOURCES =
 NARAKU_ENCODING_ibm863_BASE = ibm863
+NARAKU_ENCODING_ibm863_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_ibm863.c
 
 # IBM864
 NARAKU_ENCODING_ibm864_SOURCES = \
@@ -1018,6 +1183,8 @@ NARAKU_ENCODING_ibm864_SOURCES = \
 	src/encoding/charset/generated/charset_ibm864_consistent.c
 NARAKU_ENCODING_ibm864_SHARED_SOURCES =
 NARAKU_ENCODING_ibm864_BASE = ibm864
+NARAKU_ENCODING_ibm864_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_ibm864.c
 
 # IBM865
 NARAKU_ENCODING_ibm865_SOURCES = \
@@ -1025,6 +1192,8 @@ NARAKU_ENCODING_ibm865_SOURCES = \
 	src/encoding/charset/generated/charset_ibm865_consistent.c
 NARAKU_ENCODING_ibm865_SHARED_SOURCES =
 NARAKU_ENCODING_ibm865_BASE = ibm865
+NARAKU_ENCODING_ibm865_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_ibm865.c
 
 # IBM866
 NARAKU_ENCODING_ibm866_SOURCES = \
@@ -1032,6 +1201,8 @@ NARAKU_ENCODING_ibm866_SOURCES = \
 	src/encoding/charset/generated/charset_ibm866_consistent.c
 NARAKU_ENCODING_ibm866_SHARED_SOURCES =
 NARAKU_ENCODING_ibm866_BASE = ibm866
+NARAKU_ENCODING_ibm866_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_ibm866.c
 
 # IBM869
 NARAKU_ENCODING_ibm869_SOURCES = \
@@ -1039,6 +1210,8 @@ NARAKU_ENCODING_ibm869_SOURCES = \
 	src/encoding/charset/generated/charset_ibm869_consistent.c
 NARAKU_ENCODING_ibm869_SHARED_SOURCES =
 NARAKU_ENCODING_ibm869_BASE = ibm869
+NARAKU_ENCODING_ibm869_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_ibm869.c
 
 # macCentEuro
 NARAKU_ENCODING_mac_cent_euro_SOURCES = \
@@ -1046,6 +1219,8 @@ NARAKU_ENCODING_mac_cent_euro_SOURCES = \
 	src/encoding/charset/generated/charset_mac_cent_euro_consistent.c
 NARAKU_ENCODING_mac_cent_euro_SHARED_SOURCES =
 NARAKU_ENCODING_mac_cent_euro_BASE = mac_cent_euro
+NARAKU_ENCODING_mac_cent_euro_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_mac_cent_euro.c
 
 # macCroatian
 NARAKU_ENCODING_mac_croatian_SOURCES = \
@@ -1053,6 +1228,8 @@ NARAKU_ENCODING_mac_croatian_SOURCES = \
 	src/encoding/charset/generated/charset_mac_croatian_consistent.c
 NARAKU_ENCODING_mac_croatian_SHARED_SOURCES =
 NARAKU_ENCODING_mac_croatian_BASE = mac_croatian
+NARAKU_ENCODING_mac_croatian_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_mac_croatian.c
 
 # macCyrillic
 NARAKU_ENCODING_mac_cyrillic_SOURCES = \
@@ -1060,6 +1237,8 @@ NARAKU_ENCODING_mac_cyrillic_SOURCES = \
 	src/encoding/charset/generated/charset_mac_cyrillic_consistent.c
 NARAKU_ENCODING_mac_cyrillic_SHARED_SOURCES =
 NARAKU_ENCODING_mac_cyrillic_BASE = mac_cyrillic
+NARAKU_ENCODING_mac_cyrillic_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_mac_cyrillic.c
 
 # macGreek
 NARAKU_ENCODING_mac_greek_SOURCES = \
@@ -1067,6 +1246,8 @@ NARAKU_ENCODING_mac_greek_SOURCES = \
 	src/encoding/charset/generated/charset_mac_greek_consistent.c
 NARAKU_ENCODING_mac_greek_SHARED_SOURCES =
 NARAKU_ENCODING_mac_greek_BASE = mac_greek
+NARAKU_ENCODING_mac_greek_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_mac_greek.c
 
 # macIceland
 NARAKU_ENCODING_mac_iceland_SOURCES = \
@@ -1074,6 +1255,8 @@ NARAKU_ENCODING_mac_iceland_SOURCES = \
 	src/encoding/charset/generated/charset_mac_iceland_consistent.c
 NARAKU_ENCODING_mac_iceland_SHARED_SOURCES =
 NARAKU_ENCODING_mac_iceland_BASE = mac_iceland
+NARAKU_ENCODING_mac_iceland_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_mac_iceland.c
 
 # macRoman
 NARAKU_ENCODING_mac_roman_SOURCES = \
@@ -1081,6 +1264,8 @@ NARAKU_ENCODING_mac_roman_SOURCES = \
 	src/encoding/charset/generated/charset_mac_roman_consistent.c
 NARAKU_ENCODING_mac_roman_SHARED_SOURCES =
 NARAKU_ENCODING_mac_roman_BASE = mac_roman
+NARAKU_ENCODING_mac_roman_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_mac_roman.c
 
 # macRomania
 NARAKU_ENCODING_mac_romania_SOURCES = \
@@ -1088,6 +1273,8 @@ NARAKU_ENCODING_mac_romania_SOURCES = \
 	src/encoding/charset/generated/charset_mac_romania_consistent.c
 NARAKU_ENCODING_mac_romania_SHARED_SOURCES =
 NARAKU_ENCODING_mac_romania_BASE = mac_romania
+NARAKU_ENCODING_mac_romania_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_mac_romania.c
 
 # macThai
 NARAKU_ENCODING_mac_thai_SOURCES = \
@@ -1095,6 +1282,8 @@ NARAKU_ENCODING_mac_thai_SOURCES = \
 	src/encoding/charset/generated/charset_mac_thai_consistent.c
 NARAKU_ENCODING_mac_thai_SHARED_SOURCES =
 NARAKU_ENCODING_mac_thai_BASE = mac_thai
+NARAKU_ENCODING_mac_thai_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_mac_thai.c
 
 # macTurkish
 NARAKU_ENCODING_mac_turkish_SOURCES = \
@@ -1102,6 +1291,8 @@ NARAKU_ENCODING_mac_turkish_SOURCES = \
 	src/encoding/charset/generated/charset_mac_turkish_consistent.c
 NARAKU_ENCODING_mac_turkish_SHARED_SOURCES =
 NARAKU_ENCODING_mac_turkish_BASE = mac_turkish
+NARAKU_ENCODING_mac_turkish_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_mac_turkish.c
 
 # macUkraine
 NARAKU_ENCODING_mac_ukraine_SOURCES = \
@@ -1109,6 +1300,8 @@ NARAKU_ENCODING_mac_ukraine_SOURCES = \
 	src/encoding/charset/generated/charset_mac_ukraine_consistent.c
 NARAKU_ENCODING_mac_ukraine_SHARED_SOURCES =
 NARAKU_ENCODING_mac_ukraine_BASE = mac_ukraine
+NARAKU_ENCODING_mac_ukraine_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_mac_ukraine.c
 
 # GB1988
 NARAKU_ENCODING_gb1988_SOURCES = \
@@ -1116,3 +1309,5 @@ NARAKU_ENCODING_gb1988_SOURCES = \
 	src/encoding/charset/generated/charset_gb1988_consistent.c
 NARAKU_ENCODING_gb1988_SHARED_SOURCES =
 NARAKU_ENCODING_gb1988_BASE = gb1988
+NARAKU_ENCODING_gb1988_ONIGMO_SOURCES = \
+	src/onigmo/generated/encoding_gb1988.c
