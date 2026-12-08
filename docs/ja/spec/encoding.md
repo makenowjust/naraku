@@ -36,9 +36,11 @@
 - パターンが書く文字に、ASCIIの外の文字がある。
   パターンが書く文字とは、文字リテラル、文字クラスの中の文字と範囲の端、文字を表すエスケープ (バイトのエスケープ、`\u{...}`、`\x{...}` など) が表す文字です。
 - `\p{...}` (`\P{...}`、`\p{^...}` を含む) か `(*character_names)` のもとの `\N{...}` に、US-ASCIIのcharsetで使えない名前がある。
+- グループの名前に、ASCIIの外の文字がある。
 
 文字の集合を表すもの (`\w`、`[[:lower:]]`、`\X` など) は、ASCIIの外の文字にマッチしても、エンコーディングを固定しません。
-コメントとグループの名前は文字を書くものではないので、ASCIIの外の文字を含んでいてもエンコーディングを固定しません。
+コメント (`(?#...)` と、`x` フラグのもとの `#` から行の終わりまで) は文字を書くものではないので、ASCIIの外の文字を含んでいてもエンコーディングを固定しません。
+グループの名前は文字を書くものではありませんが、パターンのエンコーディングの文字列として外に出る (`Regexp#names` など) ので、ASCIIの外の文字があればエンコーディングを固定します。
 `\p{...}` も、US-ASCIIのcharsetで使える名前 (`\p{Alpha}` など) なら、エンコーディングを固定しません。
 
 この判定はパターンのエンコーディングで行います。
@@ -56,14 +58,26 @@ Rubyと同じく、エンコーディングが自動で固定されたパター�
 > * `/\A[[:lower:]]x/i =~ "ssx"` (string_enc=Windows-31J) => NO MATCH
 > * `/\p{Alpha}/ =~ "あa"` (string_enc=EUC-JP) => MATCH `[(2, 3)]` (onigmo=ERROR `"incompatible encoding regexp match (UTF-8 regexp with EUC-JP string)"`)
 > * `/a(?#é)/ =~ "あa"` (string_enc=EUC-JP) => MATCH `[(2, 3)]` (onigmo=ERROR `"incompatible encoding regexp match (UTF-8 regexp with EUC-JP string)"`)
-> * `/(?<名前>a)/ =~ "あa"` (string_enc=EUC-JP) => MATCH `[(2, 3), (2, 3)]` (onigmo=ERROR `"incompatible encoding regexp match (UTF-8 regexp with EUC-JP string)"`)
+> * `/a#é/x =~ "あa"` (string_enc=EUC-JP) => MATCH `[(2, 3)]` (onigmo=ERROR `"incompatible encoding regexp match (UTF-8 regexp with EUC-JP string)"`)
 > * `/(*class_sets)[^[:alpha:]]/i =~ "1"` (string_enc=Windows-31J) => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*class_sets)[^[:alpha:]]/i =~ "1"` => ERROR `COMPLEMENT_OF_STRINGS`
 >
 > 1つ目は、パターンがUTF-8の文字列にUTF-8でマッチするので、`ss` が `ß` の小文字の列として `[[:lower:]]` に読まれます。
 > いまのRubyでは、ASCIIの文字だけの文字列には、パターンがUS-ASCIIでマッチしていたので、文字列の中身でマッチの結果が変わりました ([`unfixed_pattern_on_ascii_string`](./onigmo_bugs/unfixed_pattern_on_ascii_string.md))。
-> 3つ目から5つ目は、いまのRubyでは `\p{...}`、コメント、グループの名前があるとパターンのエンコーディングが固定されていました ([`fixed_by_what_is_read`](./onigmo_quirks/fixed_by_what_is_read.md))。
+> 3つ目から5つ目は、いまのRubyでは `\p{...}` とコメントがあるとパターンのエンコーディングが固定されていました ([`fixed_by_what_is_read`](./onigmo_quirks/fixed_by_what_is_read.md))。
 > 最後の2つはUTF-8では `[:alpha:]` を `i` で閉じると `ß` の `ss` を含むので、補集合がエラーになります。
+
+> **テストケース**: `group_names_fix_encoding`
+>
+> * `/(?<あ>.)/ =~ "あa"` (string_enc=EUC-JP) => ERROR `INCOMPATIBLE_ENCODING`
+> * `/(?<あ>.)/ =~ "a"` (string_enc=EUC-JP) => MATCH `[(0, 1), (0, 1)]`
+> * `/(?<あ>.)/ =~ "あ"` (enc=EUC-JP) => MATCH `[(0, 2), (0, 2)]`
+> * `/(?<あ>.)/ =~ "あ"` (enc=EUC-JP, string_enc=UTF-8) => ERROR `INCOMPATIBLE_ENCODING`
+> * `/(?<a>.)/ =~ "あ"` (string_enc=EUC-JP) => MATCH `[(0, 2), (0, 2)]`
+>
+> 名前の `あ` が、パターンのエンコーディングをUTF-8やEUC-JPに固定します。
+> 固定されたパターンは、ほかのエンコーディングの文字列には、ASCIIの文字だけのときにマッチします。
+> 名前がASCIIの文字だけなら、エンコーディングは固定されません。
 
 ### UTF-8への切り換え
 
