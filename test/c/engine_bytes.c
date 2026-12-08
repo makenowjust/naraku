@@ -367,8 +367,9 @@ static void test_teddy(const void* arg) {
   for (size_t len = 0; len <= MAX_LEN; len++) {
     uint8_t* str = test_xmalloc(len);
     for (size_t round = 0; round < rounds; round++) {
-      size_t n = round % 2 == 0 ? test_rng_range(&rng, 2, 8) : test_rng_range(&rng, 9, INK_TEDDY_MAX_LITERALS);
-      size_t shortest = test_rng_range(&rng, 1, 4);
+      size_t n = round % 2 == 0 ? test_rng_range(&rng, INK_TEDDY_MIN_LITERALS, INK_TEDDY_BUCKETS)
+                                : test_rng_range(&rng, INK_TEDDY_BUCKETS + 1, INK_TEDDY_MAX_LITERALS);
+      size_t shortest = test_rng_range(&rng, 1, INK_TEDDY_MAX_MASKS + 1);
       size_t longest = shortest + test_rng_below(&rng, round % 3 == 0 ? 20 : 3);
       uint32_t alphabet = round % 4 < 2 ? 2 : 8;
       size_t lits_len = random_literals(&rng, lits, n, shortest, longest, NIBBLES, alphabet);

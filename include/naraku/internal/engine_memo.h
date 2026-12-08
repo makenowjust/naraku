@@ -26,6 +26,8 @@ void ink_memo_free(nk_matching_state_t* state);
 
 void ink_memo_clear(nk_matching_state_t* state);
 
+void ink_memo_stop(nk_matching_state_t* state);
+
 void ink_memo_free_chunks_below(nk_matching_state_t* state, size_t pos);
 
 /** Returns an error if the memo table must be used but is over the limit. */

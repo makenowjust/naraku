@@ -105,6 +105,27 @@ module EngineExecutionSettingsTest
     end
   end
 
+  def test_memo_stack_limit
+    string = "#{'a' * 1000}ca"
+    {
+      '\A(?>[ab]*)c' => [true, { none: [0, 1001], keep_all: STACK_LIMIT, evict: [0, 1001], auto: STACK_LIMIT }],
+      '\A(a)(?>[ab]*)c\1' => [false, { none: [0, 1002], keep_all: STACK_LIMIT, evict: [0, 1002], auto: [0, 1002] }],
+    }.each do |source, (linear, results)|
+      assert_equal linear, new_regexp(source.b, ENC).linear_time?, source
+      results.each do |strategy, result|
+        name = "#{source}, #{strategy}"
+        range, visits = range_and_visits(source, strategy, 16_384, string)
+        assert_equal result, range, name
+        next if strategy == :none
+
+        unlimited_range, all_visits = range_and_visits(source, strategy, nil, string)
+        assert_equal results[:none], unlimited_range, name
+        assert_predicate visits, :positive?, name
+        assert_operator visits, :<, all_visits, name
+      end
+    end
+  end
+
   def test_memo_table_of_a_matching
     prog = compile("(**memo_table=keep_all)#{EXPONENTIAL}", match_limits: { max_memo_table_size: 0 })
     assert_equal MEMO_LIMIT, visits_or_error(prog, 'a' * 16)
@@ -314,6 +335,18 @@ module EngineExecutionSettingsTest
     prog.memo_visits
   rescue Naraku::Error => e
     e.message
+  end
+
+  def range_and_visits(source, strategy, stack_size, string)
+    prog = compile(source, match_limits: stack_size && { max_match_stack_size: stack_size },
+                           match_options: { memo_table: strategy })
+    prog.engine = :backtrack
+    prog.memo_mode = :always
+    begin
+      [prog.match_at(string, 0)&.first&.first(2), prog.memo_visits]
+    rescue Naraku::Error => e
+      [e.message, prog.memo_visits]
+    end
   end
 
   def engines_of(regexp, string)

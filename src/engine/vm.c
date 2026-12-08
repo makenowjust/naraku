@@ -590,7 +590,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       }                                                                                                               \
       memo_on = false;                                                                                                \
       memo_countdown = SIZE_MAX;                                                                                      \
-      st->memo.top = 0;                                                                                               \
+      ink_memo_stop(st);                                                                                              \
     }                                                                                                                 \
   } while (0)
 
@@ -696,7 +696,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
                   }
                   memo_on = false;
                   memo_countdown = SIZE_MAX;
-                  st->memo.top = 0;
+                  ink_memo_stop(st);
                 }
               }
             } else if (memo_countdown == 0) {
@@ -1705,7 +1705,7 @@ memo_visit:
         }
         memo_on = false;
         memo_countdown = SIZE_MAX;
-        st->memo.top = 0;
+        ink_memo_stop(st);
         DISPATCH();
       default:
         DISPATCH();
@@ -1723,7 +1723,7 @@ fail:
         }
         memo_on = false;
         memo_countdown = SIZE_MAX;
-        st->memo.top = 0;
+        ink_memo_stop(st);
       }
     }
     while (ttop > c->trail) {

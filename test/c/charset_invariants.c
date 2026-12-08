@@ -861,6 +861,22 @@ static void check_case_fold(const charset_unit_t* unit, nk_case_fold_t case_fold
       case_fold_id(case_fold),
       k->folded[0]
     );
+
+    uint32_t longer[NK_MAX_FOLD_LEN + 1];
+    for (size_t j = 0; j < NK_MAX_FOLD_LEN + 1; j++) {
+      longer[j] = k->folded[j < k->folded_len ? j : 0];
+    }
+    for (int e = 0; e < 2; e++) {
+      CHECK_EQ(
+        unfold_items(unit, case_fold, longer, NK_MAX_FOLD_LEN + 1, e == 1, items),
+        0,
+        "%s: unfold%s(%u) of the class of %X followed by more codes",
+        name,
+        e == 1 ? "_exact" : "",
+        case_fold_id(case_fold),
+        k->folded[0]
+      );
+    }
   }
 
   free(c.entries);

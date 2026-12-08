@@ -54,6 +54,13 @@ void ink_memo_free(nk_matching_state_t* state) {
   NARAKU_XFREE_SIZED(state->memo.scratch, state->memo.scratch_cap * sizeof(size_t));
 }
 
+void ink_memo_stop(nk_matching_state_t* state) {
+  NARAKU_XFREE_SIZED(state->memo.stack, state->memo.stack_cap * sizeof(ink_memo_entry_t));
+  state->memo.stack = NULL;
+  state->memo.stack_cap = 0;
+  state->memo.top = 0;
+}
+
 nk_error_t ink_memo_start(nk_matching_state_t* state, const nk_program_t* prog, size_t len, bool* on) {
   *on = false;
   size_t need = (len >> INK_MEMO_CHUNK_SHIFT) + 1;

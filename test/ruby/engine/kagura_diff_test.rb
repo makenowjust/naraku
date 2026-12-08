@@ -8,6 +8,7 @@ require_relative '../../../kagura/lib/kagura'
 # it takes more than `NARAKU_DIFF_KAGURA_SECONDS` is not compared.
 module EngineKaguraDiffTest
   include NarakuImplementations
+  include NarakuRangeCheck
 
   UTF_8 = Naraku::Encoding::UTF_8
 
@@ -145,14 +146,17 @@ module EngineKaguraDiffTest
     searches.each do |start, direction, expected|
       runs.each do |naraku, kind|
         actual = naraku.search(bytes, UTF_8, start, direction:)&.to_a
+        where = "/#{source}/ =~ #{string.inspect} at #{start} #{direction} (memo #{memo_mode}, #{kind})"
+        assert_ranges_ordered(actual, where) if actual
         # In arrays, as either may be nil.
-        assert_equal [expected], [actual],
-                     "/#{source}/ =~ #{string.inspect} at #{start} #{direction} (memo #{memo_mode}, #{kind})"
+        assert_equal [expected], [actual], where
       end
     end
     runs.each do |naraku, kind|
       actual = naraku.matches(bytes, UTF_8).map(&:to_a)
-      assert_equal matches, actual, "the matches of /#{source}/ in #{string.inspect} (memo #{memo_mode}, #{kind})"
+      where = "the matches of /#{source}/ in #{string.inspect} (memo #{memo_mode}, #{kind})"
+      actual.each { assert_ranges_ordered(it, where) }
+      assert_equal matches, actual, where
     end
   end
 

@@ -21,6 +21,7 @@ typedef struct {
 
 static placed_t place(const uint8_t* bytes, size_t n, size_t offset) {
   uint8_t* block = test_xmalloc(offset + n);
+  CHECK((uintptr_t)block % 8 == 0, "an allocation at %p, not aligned to 8 bytes", (void*)block);
   memcpy(block + offset, bytes, n);
   return (placed_t){block, block + offset};
 }

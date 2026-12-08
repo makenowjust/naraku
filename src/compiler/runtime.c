@@ -14,6 +14,11 @@ INK_NON_PARSER_ERROR_MESSAGES(CHECK_NOT_EXCEPTION)
 
 #define ALL_ARENAS 6
 
+#define ARENAS_IN(field) (sizeof(((ink_compiler_t*)0)->field) / sizeof(nk_arena_t))
+typedef char all_arenas_check_t
+  [ARENAS_IN(arenas) == 2 && ARENAS_IN(caller_arenas) == 2 && ARENAS_IN(stage_arenas) == ALL_ARENAS - 4 ? 1 : -1];
+#undef ARENAS_IN
+
 static nk_arena_t* arena_at(ink_compiler_t* compiler, size_t i) {
   return i < 2 ? &compiler->arenas[i] : i < 4 ? &compiler->caller_arenas[i - 2] : &compiler->stage_arenas[i - 4];
 }

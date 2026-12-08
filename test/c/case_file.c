@@ -19,16 +19,11 @@
 // ============================================================================
 
 static const char* case_directory = "test/cases";
-static bool emitting;
 static size_t claim_count;
 static size_t check_count;
 
 void case_set_directory(const char* dir) {
   case_directory = dir;
-}
-
-void case_set_emit(bool emit) {
-  emitting = emit;
 }
 
 void case_counts(size_t* claims, size_t* checks) {
@@ -580,16 +575,6 @@ typedef struct {
   const char* named_values[CASE_MAX_OPTIONS];
 } claim_t;
 
-static void print_claim_values(FILE* out, const case_call_t* call) {
-  fprintf(out, "%s", call->op);
-  for (size_t i = 0; i < call->arg_count; i++) {
-    fprintf(out, " %s", call->args[i]);
-  }
-  for (size_t i = 0; i < call->option_count; i++) {
-    fprintf(out, " %s=%s", call->option_keys[i], call->option_values[i]);
-  }
-}
-
 static void format_results(const case_call_t* call, char* buf, size_t cap) {
   size_t n = 0;
   buf[0] = '\0';
@@ -696,15 +681,8 @@ static void compare_results(const claim_t* claim, case_call_t* call) {
 static void run_call(const claim_t* claim, case_call_t* call) {
   claim->op->fn(call);
   if (!call->failed) {
-    if (emitting) {
-      char results[4096];
-      format_results(call, results, sizeof(results));
-      print_claim_values(stdout, call);
-      printf(" => %s\n", results);
-    } else {
-      claim_count++;
-      compare_results(claim, call);
-    }
+    claim_count++;
+    compare_results(claim, call);
   }
   for (size_t i = 0; i < call->result_count; i++) {
     free(call->results[i].value);
@@ -879,14 +857,7 @@ static void run_file(const void* arg) {
     free_tokens(&state->groups[g].items);
   }
   free(state);
-  if (!emitting) {
-    printf(
-      "     %s: %zu claims, %zu compared values\n",
-      path,
-      claim_count - claims_before,
-      check_count - checks_before
-    );
-  }
+  printf("     %s: %zu claims, %zu compared values\n", path, claim_count - claims_before, check_count - checks_before);
 }
 
 // ============================================================================

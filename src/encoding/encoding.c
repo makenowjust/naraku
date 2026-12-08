@@ -428,7 +428,7 @@ static size_t unfold(
   size_t cap,
   bool exact
 ) {
-  if (len == 0 || !nk_case_fold_valid(case_fold)) {
+  if (len == 0 || len > NK_MAX_FOLD_LEN || !nk_case_fold_valid(case_fold)) {
     return 0;
   }
 
@@ -981,8 +981,6 @@ typedef struct {
 // A text of a cased script repeats a few letters. Only the mappings without
 // conditions are kept. `len` 0 means the character stays as it is.
 #define CASE_MAP_CACHE_SIZE 128
-// Below this, making the cache ready does not pay.
-#define CASE_MAP_CACHE_MIN_BYTES 64
 #define CASE_MAP_CACHE_EMPTY UINT32_MAX
 typedef struct {
   uint32_t code;
@@ -1049,7 +1047,7 @@ NARAKU_INLINE nk_case_map_t case_map_run(
   size_t written = 0;
   bool modified = false;
 
-  bool cacheable = unicode && mapped == NULL && limited == NULL && n >= CASE_MAP_CACHE_MIN_BYTES;
+  bool cacheable = unicode && mapped == NULL && limited == NULL && n >= INK_CASE_MAP_CACHE_MIN_BYTES;
   nk_case_map_op_t cache_op = op == NK_CASE_MAP_CAPITALIZE ? NK_CASE_MAP_DOWNCASE : op;
   bool cache_ready = false;
   case_map_cache_entry_t cache[CASE_MAP_CACHE_SIZE];

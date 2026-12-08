@@ -437,18 +437,22 @@ module EngineMemoTest
 
   def test_groups_set_by_the_calls_in_them
     long = "#{'b' * 6}d#{'c' * 6}"
+    long_string = "abb#{long}cb#{long}c"
     RECURSIVE_GROUPS.each do |source|
       VARIANTS.each_value do |optimize|
         regexp = new_regexp(source.b, ENC, optimize:)
-        ['abbdcbdc', 'abbdcbbdc', "abb#{long}cb#{long}c"].each do |string|
+        ['abbdcbdc', 'abbdcbbdc', long_string].each do |string|
           expected = search(regexp, string, :never)
           assert_equal expected, search(regexp, string, :always), "#{source} on #{string.inspect}, always"
           assert_equal expected, search(regexp, string, :auto), "#{source} on #{string.inspect}, auto"
+          next unless string == long_string
+
+          assert_predicate regexp.program(ENC).memo_visits, :positive?, "#{source} on #{string.inspect}, auto"
         end
       end
     end
     regexp = new_regexp(RECURSIVE_GROUPS[0].b, ENC)
-    assert_equal [[0, 32], [nil, [2, 17]]], search(regexp, "abb#{long}cb#{long}c", :auto)
+    assert_equal [[0, 32], [nil, [2, 17]]], search(regexp, long_string, :auto)
   end
 
   def test_dependencies_on_where_the_groups_were_entered
