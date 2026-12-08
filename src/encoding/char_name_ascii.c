@@ -1,4 +1,5 @@
 #include <naraku/internal/char_name.h>
+#include <naraku/internal/name_hash.h>
 
 #include <string.h>
 
@@ -38,33 +39,91 @@ bool ink_char_name_key(const uint8_t* name, size_t n, uint8_t* key, size_t cap, 
   return true;
 }
 
-bool ink_char_name_ascii_code(const uint8_t* key, size_t len, uint32_t* out_code) {
-  size_t lo = 0;
-  size_t hi = CHAR_NAME_ASCII_COUNT;
-  while (lo < hi) {
-    size_t mid = lo + (hi - lo) / 2;
-    const uint8_t* mid_key = (const uint8_t*)CHAR_NAME_ASCII_KEYS + CHAR_NAME_ASCII_KEY_STARTS[mid];
-    size_t mid_len = (size_t)(CHAR_NAME_ASCII_KEY_STARTS[mid + 1] - CHAR_NAME_ASCII_KEY_STARTS[mid]);
-    int order = memcmp(key, mid_key, len < mid_len ? len : mid_len);
-    if (order == 0) {
-      order = len < mid_len ? -1 : len > mid_len ? 1 : 0;
+// The number of the bytes of the phrase, then the numbers of its words.
+static const uint8_t* record_phrase(const ink_char_name_table_t* table, uint32_t record) {
+  const uint8_t* phrase = table->phrases + table->record_blocks[record / CHAR_NAME_RECORD_BLOCK];
+  for (uint32_t i = record % CHAR_NAME_RECORD_BLOCK; i > 0; i--) {
+    phrase += 1 + phrase[0];
+  }
+  return phrase;
+}
+
+// The last byte of a word has the high bit.
+static const uint8_t* lexicon_word(const ink_char_name_table_t* table, uint32_t id) {
+  const uint8_t* word = table->lexicon + table->word_blocks[id / CHAR_NAME_WORD_BLOCK];
+  for (uint32_t i = id % CHAR_NAME_WORD_BLOCK; i > 0; i--) {
+    while ((*word++ & 0x80) == 0) {}
+  }
+  return word;
+}
+
+// The words are separated by one space in the name, so a hyphen at an end of
+// a word is not medial.
+static bool record_has_key(const ink_char_name_table_t* table, uint32_t record, const uint8_t* key, size_t len) {
+  const uint8_t* phrase = record_phrase(table, record);
+  const uint8_t* end = phrase + 1 + phrase[0];
+  bool keep_hyphens = record == table->hyphen_kept_record;
+  uint32_t one_byte_words = table->one_byte_words;
+  size_t k = 0;
+  for (const uint8_t* p = phrase + 1; p < end;) {
+    uint32_t id = *p++;
+    if (id >= one_byte_words) {
+      id = one_byte_words + (((id - one_byte_words) << 8) | *p++);
     }
-    if (order == 0) {
-      *out_code = CHAR_NAME_ASCII_CODES[mid];
-      return true;
-    }
-    if (order < 0) {
-      hi = mid;
-    } else {
-      lo = mid + 1;
+    const uint8_t* word = lexicon_word(table, id);
+    uint8_t previous = 0;
+    for (bool last = false; !last; word++) {
+      uint8_t c = *word & 0x7F;
+      last = (*word & 0x80) != 0;
+      bool medial = c == '-' && !last && ink_char_name_is_alnum(previous) && ink_char_name_is_alnum(word[1] & 0x7F);
+      previous = c;
+      if (medial && !keep_hyphens) {
+        continue;
+      }
+      if (k == len || key[k] != ink_char_name_to_lower(c)) {
+        return false;
+      }
+      k++;
     }
   }
-  return false;
+  return k == len;
+}
+
+uint32_t ink_char_name_record(const ink_char_name_table_t* table, const uint8_t* key, size_t len, uint64_t hash) {
+  uint32_t slot = ink_name_hash_slot(hash, table->displacements, table->bucket_count, table->slot_count);
+  uint32_t record = table->slots[slot];
+  if (record == CHAR_NAME_EMPTY_SLOT || !record_has_key(table, record, key, len)) {
+    return INK_CHAR_NAME_NO_RECORD;
+  }
+  return record;
+}
+
+static const ink_char_name_table_t ASCII_TABLE = {
+  .displacements = CHAR_NAME_ASCII_DISPLACEMENTS,
+  .slots = CHAR_NAME_ASCII_SLOTS,
+  .record_blocks = CHAR_NAME_ASCII_RECORD_BLOCKS,
+  .phrases = CHAR_NAME_ASCII_PHRASES,
+  .word_blocks = CHAR_NAME_ASCII_WORD_BLOCKS,
+  .lexicon = CHAR_NAME_ASCII_LEXICON,
+  .bucket_count = CHAR_NAME_ASCII_BUCKET_COUNT,
+  .slot_count = CHAR_NAME_ASCII_SLOT_COUNT,
+  .one_byte_words = CHAR_NAME_ASCII_ONE_BYTE_WORDS,
+  .hyphen_kept_record = INK_CHAR_NAME_NO_RECORD,
+};
+
+bool ink_char_name_ascii_code(const uint8_t* key, size_t len, uint64_t hash, uint32_t* out_code) {
+  uint32_t record = ink_char_name_record(&ASCII_TABLE, key, len, hash);
+  if (record == INK_CHAR_NAME_NO_RECORD) {
+    return false;
+  }
+  *out_code = CHAR_NAME_ASCII_CODES[record];
+  return true;
 }
 
 bool ink_char_name_in_ascii(const uint8_t* name, size_t n) {
   uint8_t key[CHAR_NAME_ASCII_MAX_BYTES + INK_CHAR_NAME_KEY_PADDING];
   size_t len;
   uint32_t code;
-  return ink_char_name_key(name, n, key, sizeof(key), &len) && ink_char_name_ascii_code(key, len, &code);
+  return ink_char_name_key(name, n, key, sizeof(key), &len) &&
+         ink_char_name_ascii_code(key, len, ink_name_hash(key, len), &code);
 }

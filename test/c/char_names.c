@@ -21,18 +21,43 @@
 //
 // ============================================================================
 
-static size_t record_name(uint32_t record, char* out) {
-  const uint8_t* phrase = CHAR_NAME_PHRASES + CHAR_NAME_RECORD_BLOCKS[record / CHAR_NAME_RECORD_BLOCK];
+typedef struct {
+  const uint32_t* record_blocks;
+  const uint8_t* phrases;
+  const uint32_t* word_blocks;
+  const uint8_t* lexicon;
+  uint32_t one_byte_words;
+} phrases_t;
+
+static const phrases_t UNICODE_PHRASES = {
+  CHAR_NAME_RECORD_BLOCKS,
+  CHAR_NAME_PHRASES,
+  CHAR_NAME_WORD_BLOCKS,
+  CHAR_NAME_LEXICON,
+  CHAR_NAME_ONE_BYTE_WORDS,
+};
+
+static const phrases_t ASCII_PHRASES = {
+  CHAR_NAME_ASCII_RECORD_BLOCKS,
+  CHAR_NAME_ASCII_PHRASES,
+  CHAR_NAME_ASCII_WORD_BLOCKS,
+  CHAR_NAME_ASCII_LEXICON,
+  CHAR_NAME_ASCII_ONE_BYTE_WORDS,
+};
+
+static size_t phrase_name(const phrases_t* table, uint32_t record, char* out) {
+  const uint8_t* phrase = table->phrases + table->record_blocks[record / CHAR_NAME_RECORD_BLOCK];
   for (uint32_t i = record % CHAR_NAME_RECORD_BLOCK; i > 0; i--) {
     phrase += 1 + phrase[0];
   }
   size_t len = 0;
+  uint32_t one_byte = table->one_byte_words;
   for (const uint8_t* p = phrase + 1; p < phrase + 1 + phrase[0];) {
     uint32_t id = *p++;
-    if (id >= CHAR_NAME_ONE_BYTE_WORDS) {
-      id = CHAR_NAME_ONE_BYTE_WORDS + (((id - CHAR_NAME_ONE_BYTE_WORDS) << 8) | *p++);
+    if (id >= one_byte) {
+      id = one_byte + (((id - one_byte) << 8) | *p++);
     }
-    const uint8_t* word = CHAR_NAME_LEXICON + CHAR_NAME_WORD_BLOCKS[id / CHAR_NAME_WORD_BLOCK];
+    const uint8_t* word = table->lexicon + table->word_blocks[id / CHAR_NAME_WORD_BLOCK];
     for (uint32_t i = id % CHAR_NAME_WORD_BLOCK; i > 0; i--) {
       while ((*word++ & 0x80) == 0) {}
     }
@@ -45,6 +70,10 @@ static size_t record_name(uint32_t record, char* out) {
   }
   out[len] = '\0';
   return len;
+}
+
+static size_t record_name(uint32_t record, char* out) {
+  return phrase_name(&UNICODE_PHRASES, record, out);
 }
 
 static bool is_alnum(char c) {
@@ -183,12 +212,9 @@ static key_table_t all_keys(void) {
       sequence ? (int32_t)r : -1
     );
   }
-  for (size_t a = 0; a < CHAR_NAME_ASCII_COUNT; a++) {
-    size_t start = CHAR_NAME_ASCII_KEY_STARTS[a];
-    size_t len = CHAR_NAME_ASCII_KEY_STARTS[a + 1] - start;
-    memcpy(name, CHAR_NAME_ASCII_KEYS + start, len);
-    name[len] = '\0';
-    add_key(&table, &cap, name, false, CHAR_NAME_ASCII_CODES[a], -1);
+  for (uint32_t r = 0; r < CHAR_NAME_ASCII_RECORD_COUNT; r++) {
+    phrase_name(&ASCII_PHRASES, r, name);
+    add_key(&table, &cap, name, false, CHAR_NAME_ASCII_CODES[r], -1);
   }
   static const uint32_t L = 19;
   static const uint32_t V = 21;
@@ -302,46 +328,52 @@ static size_t replace_spaces(const char* name, const char* space, char* out) {
   return len;
 }
 
+static void check_loose_name(const key_table_t* table, const char* name, size_t n, uint32_t r) {
+  char buf[NAME_MAX * 4];
+  static const char* const SPACES[] = {"_", "", "\t", " \n ", "\v\f\r", "__"};
+  check_against_keys(table, name, n);
+  for (size_t i = 0; i < n; i++) {
+    buf[i] = (char)(name[i] >= 'A' && name[i] <= 'Z' ? name[i] + ('a' - 'A') : name[i]);
+  }
+  check_against_keys(table, buf, n);
+  check_against_keys(table, buf, replace_spaces(name, SPACES[r % 6], buf));
+  int len = snprintf(buf, sizeof(buf), " \t%s\r\n", name);
+  check_against_keys(table, buf, (size_t)len);
+  memcpy(buf, name, n + 1);
+  bool changed = false;
+  for (size_t i = 1; i + 1 < n; i++) {
+    if (name[i] == '-' && is_alnum(name[i - 1]) && is_alnum(name[i + 1])) {
+      buf[i] = ' ';
+      changed = true;
+    }
+  }
+  if (changed) {
+    check_against_keys(table, buf, n);
+  }
+  for (size_t i = 0; i < n; i++) {
+    bool medial = i > 0 && i + 1 < n && is_alnum(name[i - 1]) && is_alnum(name[i + 1]);
+    if (name[i] == '-' && !medial) {
+      memcpy(buf, name, i);
+      memcpy(buf + i, name + i + 1, n - i);
+      check_against_keys(table, buf, n - 1);
+      nk_char_name_t got;
+      nk_char_name_t target;
+      if (exact_target(buf, &got) && exact_target(name, &target)) {
+        CHECK(!same_codes(&got, &target), "%s is %s", buf, name);
+      }
+    }
+  }
+}
+
 static void test_loose_names(const void* arg) {
   (void)arg;
   key_table_t table = all_keys();
   char name[NAME_MAX];
-  char buf[NAME_MAX * 4];
-  static const char* const SPACES[] = {"_", "", "\t", " \n ", "\v\f\r", "__"};
   for (uint32_t r = 0; r < CHAR_NAME_RECORD_COUNT; r++) {
-    size_t n = record_name(r, name);
-    check_against_keys(&table, name, n);
-    for (size_t i = 0; i < n; i++) {
-      buf[i] = (char)(name[i] >= 'A' && name[i] <= 'Z' ? name[i] + ('a' - 'A') : name[i]);
-    }
-    check_against_keys(&table, buf, n);
-    check_against_keys(&table, buf, replace_spaces(name, SPACES[r % 6], buf));
-    int len = snprintf(buf, sizeof(buf), " \t%s\r\n", name);
-    check_against_keys(&table, buf, (size_t)len);
-    memcpy(buf, name, n + 1);
-    bool changed = false;
-    for (size_t i = 1; i + 1 < n; i++) {
-      if (name[i] == '-' && is_alnum(name[i - 1]) && is_alnum(name[i + 1])) {
-        buf[i] = ' ';
-        changed = true;
-      }
-    }
-    if (changed) {
-      check_against_keys(&table, buf, n);
-    }
-    for (size_t i = 0; i < n; i++) {
-      bool medial = i > 0 && i + 1 < n && is_alnum(name[i - 1]) && is_alnum(name[i + 1]);
-      if (name[i] == '-' && !medial) {
-        memcpy(buf, name, i);
-        memcpy(buf + i, name + i + 1, n - i);
-        check_against_keys(&table, buf, n - 1);
-        nk_char_name_t got;
-        nk_char_name_t target;
-        if (exact_target(buf, &got) && exact_target(name, &target)) {
-          CHECK(!same_codes(&got, &target), "%s is %s", buf, name);
-        }
-      }
-    }
+    check_loose_name(&table, name, record_name(r, name), r);
+  }
+  for (uint32_t r = 0; r < CHAR_NAME_ASCII_RECORD_COUNT; r++) {
+    check_loose_name(&table, name, phrase_name(&ASCII_PHRASES, r, name), r);
   }
   free_keys(&table);
 }

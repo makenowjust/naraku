@@ -91,54 +91,18 @@ static bool derived_code(const uint8_t* key, size_t len, uint32_t* out_code) {
   return false;
 }
 
-// The number of the bytes of the phrase, then the numbers of its words.
-static const uint8_t* record_phrase(uint32_t record) {
-  const uint8_t* phrase = CHAR_NAME_PHRASES + CHAR_NAME_RECORD_BLOCKS[record / CHAR_NAME_RECORD_BLOCK];
-  for (uint32_t i = record % CHAR_NAME_RECORD_BLOCK; i > 0; i--) {
-    phrase += 1 + phrase[0];
-  }
-  return phrase;
-}
-
-// The last byte of a word has the high bit.
-static const uint8_t* lexicon_word(uint32_t id) {
-  const uint8_t* word = CHAR_NAME_LEXICON + CHAR_NAME_WORD_BLOCKS[id / CHAR_NAME_WORD_BLOCK];
-  for (uint32_t i = id % CHAR_NAME_WORD_BLOCK; i > 0; i--) {
-    while ((*word++ & 0x80) == 0) {}
-  }
-  return word;
-}
-
-// The words are separated by one space in the name, so a hyphen at an end of
-// a word is not medial.
-static bool record_has_key(uint32_t record, const uint8_t* key, size_t len) {
-  const uint8_t* phrase = record_phrase(record);
-  const uint8_t* end = phrase + 1 + phrase[0];
-  bool keep_hyphens = record == CHAR_NAME_HYPHEN_KEPT_RECORD;
-  size_t k = 0;
-  for (const uint8_t* p = phrase + 1; p < end;) {
-    uint32_t id = *p++;
-    if (id >= CHAR_NAME_ONE_BYTE_WORDS) {
-      id = CHAR_NAME_ONE_BYTE_WORDS + (((id - CHAR_NAME_ONE_BYTE_WORDS) << 8) | *p++);
-    }
-    const uint8_t* word = lexicon_word(id);
-    uint8_t previous = 0;
-    for (bool last = false; !last; word++) {
-      uint8_t c = *word & 0x7F;
-      last = (*word & 0x80) != 0;
-      bool medial = c == '-' && !last && ink_char_name_is_alnum(previous) && ink_char_name_is_alnum(word[1] & 0x7F);
-      previous = c;
-      if (medial && !keep_hyphens) {
-        continue;
-      }
-      if (k == len || key[k] != ink_char_name_to_lower(c)) {
-        return false;
-      }
-      k++;
-    }
-  }
-  return k == len;
-}
+static const ink_char_name_table_t TABLE = {
+  .displacements = CHAR_NAME_DISPLACEMENTS,
+  .slots = CHAR_NAME_SLOTS,
+  .record_blocks = CHAR_NAME_RECORD_BLOCKS,
+  .phrases = CHAR_NAME_PHRASES,
+  .word_blocks = CHAR_NAME_WORD_BLOCKS,
+  .lexicon = CHAR_NAME_LEXICON,
+  .bucket_count = CHAR_NAME_BUCKET_COUNT,
+  .slot_count = CHAR_NAME_SLOT_COUNT,
+  .one_byte_words = CHAR_NAME_ONE_BYTE_WORDS,
+  .hyphen_kept_record = CHAR_NAME_HYPHEN_KEPT_RECORD,
+};
 
 static uint32_t name_code(uint32_t record) {
   size_t lo = 0;
@@ -162,13 +126,15 @@ static bool lookup_unicode(const uint8_t* name, size_t n, uint32_t* out_codes, s
   }
   *out_sequence = false;
   *out_count = 1;
-  if (ink_char_name_ascii_code(key, len, &out_codes[0]) || derived_code(key, len, &out_codes[0])) {
+  if (derived_code(key, len, &out_codes[0])) {
     return true;
   }
-  uint32_t slot =
-    ink_name_hash_slot(ink_name_hash(key, len), CHAR_NAME_DISPLACEMENTS, CHAR_NAME_BUCKET_COUNT, CHAR_NAME_SLOT_COUNT);
-  uint32_t record = CHAR_NAME_SLOTS[slot];
-  if (record == CHAR_NAME_EMPTY_SLOT || !record_has_key(record, key, len)) {
+  uint64_t hash = ink_name_hash(key, len);
+  if (ink_char_name_ascii_code(key, len, hash, &out_codes[0])) {
+    return true;
+  }
+  uint32_t record = ink_char_name_record(&TABLE, key, len, hash);
+  if (record == INK_CHAR_NAME_NO_RECORD) {
     return false;
   }
   if (record < CHAR_NAME_NAME_COUNT) {
