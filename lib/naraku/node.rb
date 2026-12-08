@@ -236,10 +236,15 @@ module Naraku
     end
 
     # A group that does not capture (`nk_group_node_t`).
-    Group = Data.define(:span_offset, :span_length, :child)
+    Group = Data.define(:span_offset, :span_length, :has_flags?, :child)
 
     class Group
       include Node
+
+      ##
+      # :attr_reader: has_flags?
+      #
+      # Whether a flag is between `(?` and `:`, false for `(?flags)`.
     end
 
     # An atomic group (`nk_atomic_node_t`).

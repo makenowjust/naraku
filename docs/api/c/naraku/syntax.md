@@ -727,6 +727,7 @@ Structure representing a capturing group node in the regex AST.
 ```c
 struct nk_group_node {
   nk_node_t base;
+  bool has_flags;
   nk_node_t* child;
 };
 ```

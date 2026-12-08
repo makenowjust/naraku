@@ -1323,10 +1323,8 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
 
       parser_state_restore(parser, &saved_state);
 
+      group->has_flags = has_flags;
       group->child = child_node;
-      if (has_flags) {
-        parser->last_group_with_flags = group_node;
-      }
 
       *out_node_ptr = group_node;
       break;
@@ -1375,6 +1373,7 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
 
       parser_state_restore(parser, &saved_state);
 
+      group->has_flags = false;
       group->child = child_node;
 
       *out_node_ptr = group_node;
@@ -1491,8 +1490,9 @@ static nk_error_t parse_quantifier(nk_parser_t* parser, token_t* tok, nk_node_t*
     const nk_node_t* target = *out_node_ptr;
     bool is_in_group_with_flags = false;
     while (target->type == NK_NODE_TYPE_GROUP) {
-      is_in_group_with_flags |= target == parser->last_group_with_flags;
-      target = ((const nk_group_node_t*)target)->child;
+      const nk_group_node_t* group = (const nk_group_node_t*)target;
+      is_in_group_with_flags |= group->has_flags;
+      target = group->child;
     }
     if (parser->strict_assertion_quantifiers && target->type == NK_NODE_TYPE_ASSERTION) {
       *out_node_ptr = NULL;

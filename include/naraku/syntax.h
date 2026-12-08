@@ -389,6 +389,7 @@ struct nk_capture_node {
 /** Structure representing a non-capturing group node in the regex AST. */
 struct nk_group_node {
   nk_node_t base;
+  bool has_flags;  // a flag between `(?` and `:`, false for `(?flags)`
   nk_node_t* child;
 };
 

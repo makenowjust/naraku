@@ -72,7 +72,7 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::Node::Conditional](Naraku/Node/Conditional.md) | 0 | 0 | 11 | 7 |
 | [Naraku::Node::Dot](Naraku/Node/Dot.md) | 0 | 0 | 3 | 3 |
 | [Naraku::Node::GraphemeCluster](Naraku/Node/GraphemeCluster.md) | 0 | 0 | 3 | 2 |
-| [Naraku::Node::Group](Naraku/Node/Group.md) | 0 | 0 | 3 | 3 |
+| [Naraku::Node::Group](Naraku/Node/Group.md) | 0 | 0 | 4 | 3 |
 | [Naraku::Node::Keep](Naraku/Node/Keep.md) | 0 | 0 | 2 | 2 |
 | [Naraku::Node::Literal](Naraku/Node/Literal.md) | 0 | 0 | 6 | 4 |
 | [Naraku::Node::Newline](Naraku/Node/Newline.md) | 0 | 0 | 2 | 2 |
