@@ -941,14 +941,6 @@ program_size(program)
 
 [`nk_program_size`](../../c/naraku/engine.md#nk_program_size)
 
-### `.prop_lookup`
-
-```ruby
-prop_lookup(name)
-```
-
-[`nk_prop_lookup`](../../c/naraku/encoding.md#nk_prop_lookup)
-
 ### `.prop_name_lookup`
 
 ```ruby

@@ -60,7 +60,7 @@ class CharsetTest < Minitest::Test
 
   }.freeze
 
-  def char_prop(name) = Naraku::Encoding.prop_lookup(name)
+  def char_prop(name) = Naraku::Encoding.prop_name_lookup(name).char_prop
 
   UNICODE_VERSION = Unicode::VERSION
 
@@ -77,8 +77,9 @@ class CharsetTest < Minitest::Test
                 0x81308130, 0x8431A439, 0x95328236, 0xFE39FE39, 0xFE39FE3A, 0x8EA1A1A1, 0xFFFFFFFF]
       encodings.each do |enc|
         table.props.each do |prop|
+          number = char_prop(prop.name)
           probes.each do |code|
-            assert_equal member?(prop.ranges, code), enc.has?(code, prop.name), format('%s: %s %X', enc.name, prop.name, code)
+            assert_equal member?(prop.ranges, code), enc.has?(code, number), format('%s: %s %X', enc.name, prop.name, code)
           end
         end
       end
@@ -101,10 +102,11 @@ class CharsetTest < Minitest::Test
       encodings.each do |enc|
         table.props.each do |prop|
           message = "#{enc.name}: #{prop.constant_name}"
-          assert_equal :static, enc.prop_kind(char_prop(prop.name)), message
+          number = char_prop(prop.name)
+          assert_equal :static, enc.prop_kind(number), message
           assert_equal prop.constant_name != 'XPOSIXPUNCT', char_prop_name_allowed?(enc, prop.name), message
           codes.each do |code|
-            assert_equal member?(prop.ranges, code), enc.has?(code, prop.name), "#{message} #{code.to_s(16)}"
+            assert_equal member?(prop.ranges, code), enc.has?(code, number), "#{message} #{code.to_s(16)}"
           end
         end
 

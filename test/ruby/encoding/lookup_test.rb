@@ -5,10 +5,11 @@ require_relative '../test_helper'
 class EncodingLookupTest < Minitest::Test
   UTF_8 = Naraku::Encoding::UTF_8
   SHIFT_JIS = Naraku::Encoding::SHIFT_JIS
+  ALPHA = Naraku::Encoding.prop_name_lookup('Alpha').char_prop
 
   def test_prop_name_lookup_finds_both_kinds
     lu = Naraku::Encoding.prop_name_lookup('Lu')
-    assert_equal Naraku::Encoding::PropName.new(kind: :char, char_prop: Naraku::Encoding.prop_lookup('Lu'), string_prop: nil), lu
+    assert_equal Naraku::Encoding::PropName.new(kind: :char, char_prop: Naraku::C.prop_name_lookup('Lu')[:char_prop], string_prop: nil), lu
     emoji = Naraku::Encoding.prop_name_lookup('RGI_Emoji')
     assert_pattern { emoji => Naraku::Encoding::PropName[kind: :string, char_prop: nil, string_prop: Integer] }
     assert_equal emoji, Naraku::Encoding.prop_name_lookup('rgi emoji')
@@ -81,11 +82,12 @@ class EncodingLookupTest < Minitest::Test
   end
 
   def test_prop_ranges
-    assert_equal [0x41..0x5A, 0x61..0x7A], Naraku::Encoding::US_ASCII.prop_ranges('Alpha')
-    assert_equal 0x3041..0x3096, UTF_8.prop_ranges('Hiragana').first
-    ranges = SHIFT_JIS.prop_ranges('Hiragana', mode: :consistent)
+    hiragana = Naraku::Encoding.prop_name_lookup('Hiragana').char_prop
+    assert_equal [0x41..0x5A, 0x61..0x7A], Naraku::Encoding::US_ASCII.prop_ranges(ALPHA)
+    assert_equal 0x3041..0x3096, UTF_8.prop_ranges(hiragana).first
+    ranges = SHIFT_JIS.prop_ranges(hiragana, mode: :consistent)
     assert_equal 0x8154..0x8155, ranges.first
-    [UTF_8.prop_ranges('Hiragana'), ranges].each do |result|
+    [UTF_8.prop_ranges(hiragana), ranges].each do |result|
       assert_predicate result, :frozen?
       assert(result.all? { it.frozen? && !it.exclude_end? })
     end
@@ -105,7 +107,7 @@ class EncodingLookupTest < Minitest::Test
     assert_equal :derived, Naraku::Encoding::UTF8_KDDI.string_prop_kind(string_prop, mode: :consistent)
     assert_equal :unsupported, SHIFT_JIS.string_prop_kind(string_prop)
     assert_equal :static, SHIFT_JIS.string_prop_kind(string_prop, mode: :consistent)
-    assert_equal :unsupported, UTF_8.string_prop_kind(Naraku::Encoding.prop_lookup('Lu'))
+    assert_equal :unsupported, UTF_8.string_prop_kind(Naraku::Encoding.prop_name_lookup('Lu').char_prop)
   end
 
   def test_string_prop_strings
@@ -157,7 +159,7 @@ class EncodingLookupTest < Minitest::Test
   end
 
   MODE_CALLS = {
-    prop_kind: ['Alpha'], has?: [0x61, 'Alpha'], starts_constant?: [0x41], prop_ranges: ['Alpha'],
+    prop_kind: [ALPHA], has?: [0x61, ALPHA], starts_constant?: [0x41], prop_ranges: [ALPHA],
     char_name_lookup: ['DIGIT ZERO'], string_prop_kind: [0], string_prop_strings: [0], grapheme_boundaries: ['a'],
     grapheme_count: ['a'], grapheme_boundary?: ['a', 0], grapheme_next_boundary: ['a', 0], grapheme_prev_boundary: ['a', 0],
     fold: [0x41], unfold: [[0x61]], fold_classes: [], case_map: [:upcase, 'a'], case_map_code: [:upcase, 0x61],

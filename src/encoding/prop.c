@@ -46,19 +46,6 @@ static nk_error_t lookup_name(const uint8_t* name, size_t n, uint16_t* out_value
   return NK_SUCCESS;
 }
 
-nk_error_t nk_prop_lookup(const uint8_t* name, size_t n, nk_char_prop_t* out_char_prop) {
-  uint16_t value;
-  nk_error_t err = lookup_name(name, n, &value);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  if (value >= NK_MIN_STRING_PROP) {
-    return NK_ERR_INVALID_CHAR_PROP_NAME;
-  }
-  *out_char_prop = (nk_char_prop_t)value;
-  return NK_SUCCESS;
-}
-
 nk_error_t nk_prop_name_lookup(const uint8_t* name, size_t n, nk_prop_name_t* out_prop) {
   uint16_t value;
   nk_error_t err = lookup_name(name, n, &value);

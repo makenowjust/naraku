@@ -6,7 +6,7 @@ module Kagura
       word: 'Word', digit: 'Digit', space: 'Space', hex_digit: 'XDigit',
       alnum: 'Alnum', alpha: 'Alpha', blank: 'Blank', cntrl: 'Cntrl', graph: 'Graph', lower: 'Lower',
       print: 'Print', punct: 'XPosixPunct', upper: 'Upper', xdigit: 'XDigit', ascii: 'ASCII'
-    }.transform_values { Naraku::Encoding.prop_lookup(it) }.freeze
+    }.transform_values { Naraku::Encoding.prop_name_lookup(it).char_prop }.freeze
 
     ASCII = PROPS.fetch(:ascii)
 

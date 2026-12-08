@@ -5,8 +5,6 @@
 #   RGI_Emoji_Modifier_Sequence, RGI_Emoji_Flag_Sequence,
 #   RGI_Emoji_Tag_Sequence and RGI_Emoji_ZWJ_Sequence (the short name of each
 #   is the long name), matched as the names of the properties of characters.
-#   `nk_prop_lookup` does not find them (it finds only the properties of
-#   characters).
 # - The strings of a part are the lines of its type field in
 #   emoji-sequences.txt and emoji-zwj-sequences.txt (a range of code points
 #   is a string of one code point each); RGI_Emoji is all of them. The counts

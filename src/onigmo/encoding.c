@@ -372,14 +372,14 @@ int ink_onigmo_property_name_to_ctype(OnigEncoding enc, const OnigUChar* p, cons
     name[n++] = (uint8_t)c.code;
     p += c.len;
   }
-  nk_char_prop_t prop;
+  nk_prop_name_t prop;
   if (
-    nk_prop_lookup(name, n, &prop) != NK_SUCCESS ||
-    nk_encoding_prop_kind(enc->naraku_encoding, NK_CHARSET_COMPAT, prop) != NK_PROP_STATIC
+    nk_prop_name_lookup(name, n, &prop) != NK_SUCCESS || prop.kind != NK_PROP_NAME_CHAR ||
+    nk_encoding_prop_kind(enc->naraku_encoding, NK_CHARSET_COMPAT, prop.char_prop) != NK_PROP_STATIC
   ) {
     return ONIGERR_INVALID_CHAR_PROPERTY_NAME;
   }
-  return (int)prop;
+  return (int)prop.char_prop;
 }
 
 int ink_onigmo_is_code_ctype(OnigCodePoint code, OnigCtype ctype, OnigEncoding enc) {
