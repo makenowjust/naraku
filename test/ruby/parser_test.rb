@@ -3235,6 +3235,76 @@ class ParserTest < Minitest::Test
 
   # ========================================================================
   #
+  # Fragments of a literal:
+  #
+  # ========================================================================
+
+  # [code, fragment index, offset, length] of each error.
+  def fragment_errors(fragments, enc = Naraku::Encoding::UTF_8, **)
+    Naraku.parse_fragments(fragments, enc, recovers_errors: true, **)
+    []
+  rescue Naraku::ParseError => e
+    e.errors.map { [it.code, it.fragment_index, it.offset, it.length] }
+  end
+
+  def test_fragments_have_the_errors_of_the_escapes_as_ruby
+    codes = Naraku::ErrorCode
+    assert_equal [[codes::INCOMPLETE_HEX_ESCAPE, 1, 0, 2]], fragment_errors(['a', :interpolation, '\xZZ'])
+    assert_equal [[codes::INCOMPLETE_HEX_ESCAPE, 0, 0, 2]], fragment_errors(['\x', :interpolation, '41'])
+    assert_equal [[codes::INCOMPLETE_ESCAPED_BYTE_SEQUENCE, 0, 0, 4]], fragment_errors(['\xE9', :interpolation])
+    assert_equal [[codes::UNTERMINATED_CODE_ESCAPE, 0, 0, 3]], fragment_errors(['\u{41 ', :interpolation, ' 42}'])
+    [
+      ['(?<', :interpolation, '>a)'], ['\p{', :interpolation, 'Alpha}'], ['\k<', :interpolation, '>'],
+      ['[', :interpolation, ']'], ['(?x) # \xE9 ', :interpolation]
+    ].each do |fragments|
+      assert_equal [], fragment_errors(fragments), fragments.inspect
+    end
+    assert_nil Naraku.parse_fragments(['\xE9', :interpolation], Naraku::Encoding::US_ASCII)
+  end
+
+  def test_fragments_are_read_with_the_flags_across_the_interpolations
+    assert_equal [], fragment_errors(["# \\xE9\n", :interpolation], extended_mode: true)
+    assert_equal [], fragment_errors(['(?# ', :interpolation, ' \xE9)'])
+    assert_equal [], fragment_errors(['(?x:', :interpolation, " # \\xE9\n)"])
+    assert_equal [], fragment_errors(['[', :interpolation, '] # \xE9'], extended_mode: true)
+    codes = Naraku::ErrorCode
+    assert_equal [[codes::INCOMPLETE_ESCAPED_BYTE_SEQUENCE, 1, 6, 4]],
+                 fragment_errors(['(?# ', :interpolation, ' \xE9)\xE9'])
+    assert_equal [[codes::INCOMPLETE_ESCAPED_BYTE_SEQUENCE, 2, 2, 4]],
+                 fragment_errors(['(?<', :interpolation, '>(?x) # \xE9', "\n)\\xE9"])
+  end
+
+  def test_fragments_have_no_errors_of_the_structure
+    assert_equal [[Naraku::ErrorCode::INCOMPLETE_HEX_ESCAPE, 2, 0, 2]],
+                 fragment_errors(['a)(', :interpolation, '(?<n>[', :interpolation, '\xZZ'])
+    assert_equal [], fragment_errors(['(?', :interpolation, ')a{1,', :interpolation, '}\k<m>'])
+    # A part split in two is read as one.
+    assert_equal [], fragment_errors(['\x', '41\u{41', '}'])
+    error = assert_raises(Naraku::ParseError) { Naraku.parse_fragments(['a', :interpolation, 'b\xZZ'], Naraku::Encoding::UTF_8) }
+    assert_equal [Naraku::ErrorCode::INCOMPLETE_HEX_ESCAPE, 1, 'b\xZZ', 1, 2],
+                 [error.code, error.fragment_index, error.pattern, error.offset, error.length]
+  end
+
+  def test_fragments_are_of_one_encoding
+    euc_jp = Naraku::Encoding::EUC_JP
+    us_ascii = Naraku::Encoding::US_ASCII
+    codes = Naraku::ErrorCode
+    assert_equal [[codes::UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING, 1, 2, 4]],
+                 fragment_errors(["\xA4\xA2".dup.force_encoding(Encoding::EUC_JP), :interpolation, '\u3042'], euc_jp)
+    assert_equal [[codes::UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING, 0, 2, 4]],
+                 fragment_errors(['\u3042', :interpolation, '\xE9'], us_ascii)
+    [
+      [['\u3042', :interpolation, 'a'], us_ascii],
+      [['\u3042', :interpolation], euc_jp],
+      [['a', :interpolation, 'b'], us_ascii],
+      [['\p{', :interpolation, '}'], us_ascii],
+    ].each do |fragments, enc|
+      assert_equal [], fragment_errors(fragments, enc), fragments.inspect
+    end
+  end
+
+  # ========================================================================
+  #
   # Combined patterns:
   #
   # ========================================================================

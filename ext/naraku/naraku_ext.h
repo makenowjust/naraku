@@ -103,6 +103,25 @@ typedef struct {
 void naraku_c_light_parse_begin(naraku_c_light_parse_t* parse, VALUE pattern_bytes, VALUE options, VALUE callbacks);
 VALUE naraku_c_light_parse_end(naraku_c_light_parse_t* parse, const nk_parse_light_result_t* result);
 
+// ---- The fragments of a literal: the arguments of `Naraku::C.parse_fragments`
+// but the encoding and the decision of it, and its result.
+
+// As `naraku_c_light_parse_t`.
+typedef struct {
+  VALUE strings;  // frozen copies of the fragments, so that a callback cannot change their bytes
+  VALUE buffer;
+  nk_fragment_t* fragments;
+  size_t fragments_len;
+  nk_parser_options_t options;
+  nk_parse_fragments_callbacks_t callbacks;
+  VALUE data;
+  VALUE error;
+  int state;
+} naraku_c_fragments_parse_t;
+
+void naraku_c_fragments_parse_begin(naraku_c_fragments_parse_t* parse, VALUE fragments, VALUE options, VALUE callbacks);
+VALUE naraku_c_fragments_parse_end(naraku_c_fragments_parse_t* parse, const nk_parse_fragments_result_t* result);
+
 // ---- `Naraku::Internal`: what its files share.
 
 // `program`, an allocated `Naraku::C::Program`, takes `prog`, and frees it if

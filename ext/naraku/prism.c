@@ -54,6 +54,40 @@ static VALUE c_prism_parse_regexp(
   return naraku_c_light_parse_end(&parse, &light_result);
 }
 
+static VALUE c_prism_parse_regexp_fragments(
+  VALUE self,
+  VALUE fragments,
+  VALUE enc,
+  VALUE options,
+  VALUE fixed_encoding,
+  VALUE no_encoding,
+  VALUE callbacks
+) {
+  const nk_prism_encoding_t* encoding = (const nk_prism_encoding_t*)rb_check_typeddata(enc, &prism_encoding_type);
+  naraku_c_fragments_parse_t parse;
+  naraku_c_fragments_parse_begin(&parse, fragments, options, callbacks);
+  const nk_prism_fragments_callbacks_t prism_callbacks = {
+    .data = parse.callbacks.data,
+    .error = parse.callbacks.error,
+  };
+  nk_prism_fragments_result_t result = nk_prism_parse_regexp_fragments(
+    parse.fragments,
+    parse.fragments_len,
+    encoding,
+    parse.options,
+    RTEST(fixed_encoding),
+    RTEST(no_encoding),
+    &prism_callbacks
+  );
+  const nk_parse_fragments_result_t fragments_result = {
+    .error = result.error,
+    .error_fragment_index = result.error_fragment_index,
+    .error_offset = result.error_offset,
+    .error_length = result.error_length,
+  };
+  return naraku_c_fragments_parse_end(&parse, &fragments_result);
+}
+
 static void define_prism_encoding(const char* const_name, const nk_prism_encoding_t* enc) {
   rb_define_const(
     c_cPrismEncoding,
@@ -69,6 +103,7 @@ void Init_naraku_prism(void) {
   rb_undef_alloc_func(c_cPrismEncoding);
 
   rb_define_module_function(mC, "prism_parse_regexp", c_prism_parse_regexp, 6);
+  rb_define_module_function(mC, "prism_parse_regexp_fragments", c_prism_parse_regexp_fragments, 6);
 
   define_prism_encoding("ASCII_8BIT", &nk_prism_encoding_ascii_8bit);
   define_prism_encoding("US_ASCII", &nk_prism_encoding_us_ascii);

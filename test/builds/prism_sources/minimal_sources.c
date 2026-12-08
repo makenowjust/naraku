@@ -42,6 +42,23 @@ int main(void) {
     nk_prism_parse_regexp(named, named + 7, &nk_prism_encoding_utf_8, nk_parser_options_default(), false, false, NULL);
   check(r.error == NK_SUCCESS && r.num_capture_groups == 1 && r.has_named_captures, "the named capture of a regexp");
 
+  static const uint8_t escaped[] = "\\xE9";
+  static const uint8_t plain[] = "a";
+  const nk_fragment_t fragments[] = {
+    {.bytes = escaped, .bytes_end = escaped + 4, .after_interpolation = false},
+    {.bytes = plain, .bytes_end = plain + 1, .after_interpolation = true},
+  };
+  nk_prism_fragments_result_t f = nk_prism_parse_regexp_fragments(
+    fragments,
+    2,
+    &nk_prism_encoding_us_ascii,
+    nk_parser_options_default(),
+    false,
+    false,
+    NULL
+  );
+  check(f.error == NK_SUCCESS, "the fragments of a regexp");
+
   if (failures == 0) {
     printf("the sources for prism's minimal build link alone and answer\n");
   }

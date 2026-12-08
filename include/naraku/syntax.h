@@ -556,6 +556,11 @@ struct nk_parser {
   bool code_escape_is_unicode;
   // Where the line continuations that the lexer passed over last begin, or NULL.
   const uint8_t* line_continuations_bytes;
+  // In the fragments of a literal, the places of the interpolations ahead, the first of which is `pattern_bytes_end`.
+  const uint8_t* const* interpolations;
+  size_t interpolations_len;
+  const uint8_t* last_interpolation_bytes;  // NULL until one is passed
+  const uint8_t* fragments_bytes_end;
   // Whether a character out of ASCII has been read as it is written, out of a class.
   bool has_non_ascii_literal;
   uint32_t num_capture_groups;
@@ -743,6 +748,54 @@ nk_parse_light_result_t nk_parse_light(
   bool fixed_encoding,
   bool no_encoding,
   const nk_parse_light_callbacks_t* callbacks
+);
+
+// ============================================================================
+//
+// Fragments of a regexp literal:
+//
+// ============================================================================
+
+/** A part of a regexp literal between its interpolations, as it is written. */
+typedef struct {
+  const uint8_t* bytes;
+  const uint8_t* bytes_end;
+  /** Otherwise, the fragment goes on from the one before it, as the rest of a part split in two. */
+  bool after_interpolation;
+} nk_fragment_t;
+
+/** The callbacks of `nk_parse_fragments`, which may be NULL. */
+typedef struct {
+  void* data;
+  /** Called for every error in the order of the places; the span may run into the fragments that go on from it. */
+  void (*error)(void* data, nk_error_t error, size_t fragment_index, size_t offset, size_t length);
+} nk_parse_fragments_callbacks_t;
+
+/** The result of `nk_parse_fragments`. */
+typedef struct {
+  /** The first error in the fragments. */
+  nk_error_t error;
+  size_t error_fragment_index;
+  size_t error_offset;
+  size_t error_length;
+} nk_parse_fragments_result_t;
+
+/**
+ * Checks the fragments of a regexp literal, read as one pattern with the options
+ * of the literal, only for the errors of the escapes and of mixed encodings, even
+ * across the fragments, and those that stop the reading. An interpolation is
+ * taken to cut an escape but to change no other context, such as a comment, the
+ * options or a class.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_parse_fragments_result_t nk_parse_fragments(
+  const nk_fragment_t* fragments,
+  size_t fragments_len,
+  const nk_encoding_t* enc,
+  nk_parser_options_t options,
+  bool fixed_encoding,
+  bool no_encoding,
+  const nk_parse_fragments_callbacks_t* callbacks
 );
 
 #ifdef __cplusplus

@@ -44,6 +44,18 @@ int main(void) {
     fprintf(stderr, "failed: the error of a pattern: the opening `(`\n");
     return 1;
   }
+  static const char cut[] = "\\x";
+  static const char digits[] = "41";
+  const nk_fragment_t fragments[] = {
+    {.bytes = (const uint8_t*)cut, .bytes_end = (const uint8_t*)cut + 2, .after_interpolation = false},
+    {.bytes = (const uint8_t*)digits, .bytes_end = (const uint8_t*)digits + 2, .after_interpolation = true},
+  };
+  nk_parse_fragments_result_t f =
+    nk_parse_fragments(fragments, 2, &nk_encoding_utf_8, nk_parser_options_default(), false, false, NULL);
+  if (f.error != NK_ERR_INCOMPLETE_HEX_ESCAPE || f.error_fragment_index != 0 || f.error_offset != 0) {
+    fprintf(stderr, "failed: the escape cut by an interpolation\n");
+    return 1;
+  }
   if (nk_error_message(r.error) == NULL) {
     fprintf(stderr, "failed: the error has no message\n");
     return 1;

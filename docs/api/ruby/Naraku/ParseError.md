@@ -13,7 +13,8 @@ message also shows the pattern with a mark under the place.
 ### `.new`
 
 ```ruby
-new(code, offset, length, pattern:, enc:, warnings: [], execution_settings: {}, limits: nil, errors: [])
+new(code, offset, length, pattern:, enc:, warnings: [], execution_settings: {}, limits: nil, errors: [],
+    fragment_index: nil)
 ```
 
 The error of `code` at `length` bytes from the byte `offset` of `pattern`.
@@ -38,8 +39,8 @@ An attribute, defined in `lib/naraku/error.rb`.
 errors
 ```
 
-All the errors that `Naraku.parse_light` found with `recovers_errors`,
-this one among them; empty otherwise.
+All the errors that `Naraku.parse_light` or `Naraku.parse_fragments`
+found with `recovers_errors`, this one among them; empty otherwise.
 
 An attribute, defined in `lib/naraku/error.rb`.
 
@@ -50,7 +51,18 @@ execution_settings
 ```
 
 The execution settings read up to the error; empty for an error of
-`Naraku.parse_light`.
+`Naraku.parse_light` and `Naraku.parse_fragments`.
+
+An attribute, defined in `lib/naraku/error.rb`.
+
+### `#fragment_index`
+
+```ruby
+fragment_index
+```
+
+The index of the fragment that is `pattern`, for an error of
+`Naraku.parse_fragments`; `nil` otherwise.
 
 An attribute, defined in `lib/naraku/error.rb`.
 
@@ -71,7 +83,7 @@ limits
 ```
 
 The limits of reading the pattern up to the error; `nil` for an error of
-`Naraku.parse_light`.
+`Naraku.parse_light` and `Naraku.parse_fragments`.
 
 An attribute, defined in `lib/naraku/error.rb`.
 

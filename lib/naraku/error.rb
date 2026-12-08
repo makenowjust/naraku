@@ -44,24 +44,30 @@ module Naraku
     # The place of the error in the pattern, in bytes.
     attr_reader :offset, :length
 
+    # The index of the fragment that is `pattern`, for an error of
+    # `Naraku.parse_fragments`; `nil` otherwise.
+    attr_reader :fragment_index
+
     # The warnings found up to the error.
     attr_reader :warnings
 
     # The execution settings read up to the error; empty for an error of
-    # `Naraku.parse_light`.
+    # `Naraku.parse_light` and `Naraku.parse_fragments`.
     attr_reader :execution_settings
 
     # The limits of reading the pattern up to the error; `nil` for an error of
-    # `Naraku.parse_light`.
+    # `Naraku.parse_light` and `Naraku.parse_fragments`.
     attr_reader :limits
 
-    # All the errors that `Naraku.parse_light` found with `recovers_errors`,
-    # this one among them; empty otherwise.
+    # All the errors that `Naraku.parse_light` or `Naraku.parse_fragments`
+    # found with `recovers_errors`, this one among them; empty otherwise.
     attr_reader :errors
 
     # The error of `code` at `length` bytes from the byte `offset` of `pattern`.
-    def initialize(code, offset, length, pattern:, enc:, warnings: [], execution_settings: {}, limits: nil, errors: [])
+    def initialize(code, offset, length, pattern:, enc:, warnings: [], execution_settings: {}, limits: nil, errors: [],
+                   fragment_index: nil)
       @code = code
+      @fragment_index = fragment_index
       @offset = offset
       @length = length
       @pattern = pattern

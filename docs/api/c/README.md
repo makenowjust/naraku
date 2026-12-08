@@ -11,7 +11,7 @@ as the compiler reads them and their documentation comments
 | [naraku.h](naraku.md) | 0 | 0 |
 | [naraku_onigmo.h](naraku_onigmo.md) | 519 | 510 |
 | [naraku_oniguruma.h](naraku_oniguruma.md) | 4 | 4 |
-| [naraku_prism.h](naraku_prism.md) | 6 | 0 |
+| [naraku_prism.h](naraku_prism.md) | 9 | 0 |
 | [naraku/arena.h](naraku/arena.md) | 5 | 3 |
 | [naraku/common.h](naraku/common.md) | 8 | 8 |
 | [naraku/encoding.h](naraku/encoding.md) | 169 | 99 |
@@ -22,7 +22,7 @@ as the compiler reads them and their documentation comments
 | [naraku/prism_encodings.h](naraku/prism_encodings.md) | 92 | 90 |
 | [naraku/prop_names.h](naraku/prop_names.md) | 942 | 942 |
 | [naraku/scheme.h](naraku/scheme.md) | 36 | 8 |
-| [naraku/syntax.h](naraku/syntax.md) | 78 | 27 |
+| [naraku/syntax.h](naraku/syntax.md) | 82 | 27 |
 | [naraku/unfold_limit.h](naraku/unfold_limit.md) | 1 | 0 |
 | [naraku/unicode_versions.h](naraku/unicode_versions.md) | 2 | 0 |
 

@@ -51,6 +51,10 @@ nk_error_t ink_parser_init(
   out_parser->code_escape_max_digits = 0;
   out_parser->code_escape_is_unicode = false;
   out_parser->line_continuations_bytes = NULL;
+  out_parser->interpolations = NULL;
+  out_parser->interpolations_len = 0;
+  out_parser->last_interpolation_bytes = NULL;
+  out_parser->fragments_bytes_end = pattern_bytes_end;
   out_parser->has_non_ascii_literal = false;
   out_parser->num_capture_groups = 0;
   out_parser->parse_depth = 0;
@@ -75,6 +79,51 @@ nk_error_t ink_parser_init(
   out_parser->errors_cap = 0;
 
   return NK_SUCCESS;
+}
+
+bool ink_is_fragment_error(nk_error_t err) {
+  switch (nk_error_category(err)) {
+    case NK_ERROR_CATEGORY_PATTERN:
+      break;
+    case NK_ERROR_CATEGORY_LIMIT:
+      return err == NK_ERR_PARSE_DEPTH_LIMIT_EXCEEDED || err == NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED ||
+             err == NK_ERR_STACK_LIMIT_EXCEEDED;
+    default:
+      return true;
+  }
+  switch (err) {
+    case NK_ERR_INVALID_BYTE_SEQUENCE_IN_PATTERN:
+    case NK_ERR_INCOMPLETE_ESCAPE:
+    case NK_ERR_UNKNOWN_ESCAPE:
+    case NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE:
+    case NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE:
+    case NK_ERR_INCOMPLETE_HEX_ESCAPE:
+    case NK_ERR_INCOMPLETE_META_ESCAPE:
+    case NK_ERR_INCOMPLETE_CONTROL_ESCAPE:
+    case NK_ERR_INVALID_META_ESCAPE_CODE:
+    case NK_ERR_INVALID_CONTROL_ESCAPE_CODE:
+    case NK_ERR_DUPLICATE_META_ESCAPE:
+    case NK_ERR_DUPLICATE_CONTROL_ESCAPE:
+    case NK_ERR_TOO_LARGE_OCTAL_ESCAPE:
+    case NK_ERR_INCOMPLETE_UNICODE_ESCAPE:
+    case NK_ERR_EMPTY_CODE_ESCAPE_BRACE:
+    case NK_ERR_INVALID_CODE_ESCAPE:
+    case NK_ERR_UNTERMINATED_CODE_ESCAPE:
+    case NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING:
+    case NK_ERR_INVALID_CODE_POINT:
+    case NK_ERR_CODE_POINT_OUT_OF_RANGE:
+      return true;
+    default:
+      return false;
+  }
+}
+
+void ink_parser_set_interpolations(nk_parser_t* parser, const ink_interpolations_t* interpolations) {
+  parser->interpolations = interpolations->bytes;
+  parser->interpolations_len = interpolations->len;
+  if (interpolations->len > 0) {
+    parser->pattern_bytes_end = interpolations->bytes[0];
+  }
 }
 
 nk_error_t ink_parser_add_warning(nk_parser_t* parser, nk_warning_t warning, size_t offset, size_t length) {

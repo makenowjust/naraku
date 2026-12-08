@@ -1350,6 +1350,7 @@ nk_error_t ink_switched_encoding(
   nk_scheme_t scheme,
   nk_error_t error,
   nk_parser_options_t options,
+  const ink_interpolations_t* interpolations,
   nk_parse_light_encoding_t* out_encoding
 ) {
   *out_encoding = NK_PARSE_LIGHT_ENCODING_GIVEN;
@@ -1368,6 +1369,9 @@ nk_error_t ink_switched_encoding(
   nk_error_t err = ink_parser_init(pattern_bytes, pattern_bytes_end, NULL, NK_SCHEME_US_ASCII, options, &parser);
   if (err != NK_SUCCESS) {
     return err;
+  }
+  if (interpolations != NULL) {
+    ink_parser_set_interpolations(&parser, interpolations);
   }
   parser.recovers_errors = true;
   err = ink_parse_light(&parser);
@@ -1401,6 +1405,32 @@ nk_error_t ink_switched_encoding(
   return NK_SUCCESS;
 }
 
+static nk_error_t
+parse_light_with(light_parser_t* light, const ink_interpolations_t* interpolations, bool recovers_errors) {
+  nk_parser_t* parser = light->parser;
+  if (interpolations == NULL) {
+    parser->recovers_errors = recovers_errors;
+    return parse_light_by(light);
+  }
+
+  ink_parser_set_interpolations(parser, interpolations);
+  parser->recovers_errors = true;
+  nk_error_t err = parse_light_by(light);
+  nk_error_category_t category = nk_error_category(err);
+  if (category == NK_ERROR_CATEGORY_RESOURCE || category == NK_ERROR_CATEGORY_INTERNAL) {
+    return err;
+  }
+  for (size_t i = 0; i < parser->errors_len; i++) {
+    const nk_parser_error_t* e = &parser->errors[i];
+    if (ink_is_fragment_error(e->error)) {
+      parser->error_bytes = parser->pattern_bytes_begin + e->offset;
+      parser->error_bytes_end = parser->error_bytes + e->length;
+      return e->error;
+    }
+  }
+  return NK_SUCCESS;
+}
+
 nk_parse_light_result_t ink_parse_light_by_scheme(
   const uint8_t* pattern_bytes,
   const uint8_t* pattern_bytes_end,
@@ -1408,6 +1438,7 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
   nk_parser_options_t options,
   bool fixed_encoding,
   bool no_encoding,
+  const ink_interpolations_t* interpolations,
   const nk_parse_light_callbacks_t* callbacks
 ) {
   nk_parse_light_result_t result = {.encoding = NK_PARSE_LIGHT_ENCODING_GIVEN};
@@ -1418,12 +1449,12 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
   if (result.error != NK_SUCCESS) {
     return result;
   }
-  parser.recovers_errors = recovers_errors;
-  result.error = parse_light_by(&light);
+  result.error = parse_light_with(&light, interpolations, recovers_errors);
 
   if (!fixed_encoding && !no_encoding && result.error != NK_SUCCESS) {
     nk_parse_light_encoding_t switched;
-    nk_error_t err = ink_switched_encoding(pattern_bytes, pattern_bytes_end, scheme, result.error, options, &switched);
+    nk_error_t err =
+      ink_switched_encoding(pattern_bytes, pattern_bytes_end, scheme, result.error, options, interpolations, &switched);
     if (err != NK_SUCCESS) {
       result.error = err;
     } else if (switched != NK_PARSE_LIGHT_ENCODING_GIVEN) {
@@ -1435,8 +1466,7 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
       if (result.error != NK_SUCCESS) {
         return result;
       }
-      parser.recovers_errors = recovers_errors;
-      result.error = parse_light_by(&light);
+      result.error = parse_light_with(&light, interpolations, recovers_errors);
     }
   }
 
@@ -1458,10 +1488,12 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
     }
   }
 
-  if (parser.recovers_errors) {
+  if (recovers_errors) {
     for (size_t i = 0; i < parser.errors_len; i++) {
       const nk_parser_error_t* e = &parser.errors[i];
-      callbacks->error(callbacks->data, e->error, e->offset, e->length);
+      if (interpolations == NULL || ink_is_fragment_error(e->error)) {
+        callbacks->error(callbacks->data, e->error, e->offset, e->length);
+      }
     }
   }
   if (callbacks != NULL && callbacks->warning != NULL) {
@@ -1501,6 +1533,146 @@ nk_parse_light_result_t nk_parse_light(
   return ink_parse_light_by_scheme(
     pattern_bytes,
     pattern_bytes_end,
+    enc->scheme,
+    options,
+    fixed_encoding,
+    no_encoding,
+    NULL,
+    callbacks
+  );
+}
+
+typedef struct {
+  const nk_fragment_t* fragments;
+  size_t fragments_len;
+  const nk_parse_fragments_callbacks_t* callbacks;
+} fragment_errors_t;
+
+static void place_in_fragments(
+  const nk_fragment_t* fragments,
+  size_t fragments_len,
+  size_t offset,
+  size_t* out_fragment_index,
+  size_t* out_offset
+) {
+  size_t i = 0;
+  while (i + 1 < fragments_len) {
+    size_t len = (size_t)(fragments[i].bytes_end - fragments[i].bytes);
+    if (offset < len) {
+      break;
+    }
+    offset -= len;
+    i++;
+  }
+  *out_fragment_index = i;
+  *out_offset = offset;
+}
+
+static void report_fragment_error(void* data, nk_error_t error, size_t offset, size_t length) {
+  const fragment_errors_t* errors = data;
+  size_t fragment_index;
+  size_t fragment_offset;
+  place_in_fragments(errors->fragments, errors->fragments_len, offset, &fragment_index, &fragment_offset);
+  errors->callbacks->error(errors->callbacks->data, error, fragment_index, fragment_offset, length);
+}
+
+nk_parse_fragments_result_t ink_parse_fragments_by_scheme(
+  const nk_fragment_t* fragments,
+  size_t fragments_len,
+  nk_scheme_t scheme,
+  nk_parser_options_t options,
+  bool fixed_encoding,
+  bool no_encoding,
+  const nk_parse_fragments_callbacks_t* callbacks
+) {
+  nk_parse_fragments_result_t result = {0};
+
+  size_t len = 0;
+  size_t interpolations_len = 0;
+  for (size_t i = 0; i < fragments_len; i++) {
+    size_t fragment_len = (size_t)(fragments[i].bytes_end - fragments[i].bytes);
+    if (fragment_len >= SIZE_MAX - len) {
+      result.error = NK_ERR_MEMORY_ALLOCATION_FAILED;
+      return result;
+    }
+    len += fragment_len;
+    if (fragments[i].after_interpolation) {
+      interpolations_len++;
+    }
+  }
+
+  nk_arena_t arena;
+  ink_arena_init(&arena, options.limits.max_parse_arena_size);
+  uint8_t* bytes = NULL;
+  const uint8_t** interpolations = NULL;
+  result.error = ink_arena_alloc(&arena, len + 1, (void**)&bytes);
+  if (result.error == NK_SUCCESS && interpolations_len > SIZE_MAX / sizeof(const uint8_t*)) {
+    result.error = NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  if (result.error == NK_SUCCESS && interpolations_len > 0) {
+    result.error = ink_arena_alloc(&arena, interpolations_len * sizeof(const uint8_t*), (void**)&interpolations);
+  }
+  if (result.error != NK_SUCCESS) {
+    ink_arena_free(&arena);
+    return result;
+  }
+  uint8_t* p = bytes;
+  size_t j = 0;
+  for (size_t i = 0; i < fragments_len; i++) {
+    if (fragments[i].after_interpolation) {
+      interpolations[j++] = p;
+    }
+    size_t fragment_len = (size_t)(fragments[i].bytes_end - fragments[i].bytes);
+    if (fragment_len > 0) {
+      memcpy(p, fragments[i].bytes, fragment_len);
+    }
+    p += fragment_len;
+  }
+
+  const ink_interpolations_t joined_interpolations = {.bytes = interpolations, .len = interpolations_len};
+  fragment_errors_t errors = {.fragments = fragments, .fragments_len = fragments_len, .callbacks = callbacks};
+  const nk_parse_light_callbacks_t light_callbacks = {
+    .data = &errors,
+    .error = callbacks != NULL && callbacks->error != NULL ? report_fragment_error : NULL,
+  };
+  nk_parse_light_result_t light = ink_parse_light_by_scheme(
+    bytes,
+    bytes + len,
+    scheme,
+    options,
+    fixed_encoding,
+    no_encoding,
+    &joined_interpolations,
+    &light_callbacks
+  );
+  ink_arena_free(&arena);
+
+  result.error = light.error;
+  if (light.error != NK_SUCCESS) {
+    place_in_fragments(
+      fragments,
+      fragments_len,
+      light.error_offset,
+      &result.error_fragment_index,
+      &result.error_offset
+    );
+    result.error_length = light.error_length;
+  }
+  return result;
+}
+
+nk_parse_fragments_result_t nk_parse_fragments(
+  const nk_fragment_t* fragments,
+  size_t fragments_len,
+  const nk_encoding_t* enc,
+  nk_parser_options_t options,
+  bool fixed_encoding,
+  bool no_encoding,
+  const nk_parse_fragments_callbacks_t* callbacks
+) {
+  return ink_parse_fragments_by_scheme(
+    fragments,
+    fragments_len,
     enc->scheme,
     options,
     fixed_encoding,

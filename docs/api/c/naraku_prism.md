@@ -79,6 +79,46 @@ nk_prism_regexp_result_t nk_prism_parse_regexp(
 
 Parses the pattern of a regexp literal as `nk_parse_light` does, in an encoding for prism.
 
+## `nk_prism_fragments_callbacks_t`
+
+```c
+typedef struct {
+  void* data;
+  void (*error)(void* data, nk_error_t error, size_t fragment_index, size_t offset, size_t length);
+} nk_prism_fragments_callbacks_t;
+```
+
+The callbacks of `nk_prism_parse_regexp_fragments`, as those of `nk_parse_fragments`.
+
+## `nk_prism_fragments_result_t`
+
+```c
+typedef struct {
+  nk_error_t error;
+  size_t error_fragment_index;
+  size_t error_offset;
+  size_t error_length;
+} nk_prism_fragments_result_t;
+```
+
+The result of `nk_prism_parse_regexp_fragments`, as that of `nk_parse_fragments`.
+
+## `nk_prism_parse_regexp_fragments`
+
+```c
+nk_prism_fragments_result_t nk_prism_parse_regexp_fragments(
+  const nk_fragment_t* fragments,
+  size_t fragments_len,
+  const nk_prism_encoding_t* enc,
+  nk_parser_options_t options,
+  bool fixed_encoding,
+  bool no_encoding,
+  const nk_prism_fragments_callbacks_t* callbacks
+);
+```
+
+Checks the fragments of a regexp literal as `nk_parse_fragments` does, in an encoding for prism.
+
 ## `nk_prism_error_message`
 
 ```c

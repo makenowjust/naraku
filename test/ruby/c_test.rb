@@ -1016,6 +1016,53 @@ class CTest < Minitest::Test
     end
   end
 
+  def test_parse_fragments
+    events = []
+    callbacks = { data: :data, error: ->(*arguments) { events << arguments } }
+    fragments = [{ bytes: '(\xZZ', after_interpolation: false }, { bytes: '\x', after_interpolation: true }]
+    result = C.parse_fragments(fragments, UTF_8, OPTIONS, false, false, callbacks)
+    assert_equal({ error: C::ERR_INCOMPLETE_HEX_ESCAPE, error_fragment_index: 0, error_offset: 1, error_length: 2 },
+                 result)
+    assert_equal [[:data, C::ERR_INCOMPLETE_HEX_ESCAPE, 0, 1, 2], [:data, C::ERR_INCOMPLETE_HEX_ESCAPE, 1, 0, 2]], events
+    assert_equal result, C.parse_fragments(fragments, UTF_8, OPTIONS, false, false, { data: nil, error: nil })
+
+    fragments = [{ bytes: '\\u3042', after_interpolation: false }, { bytes: 'a', after_interpolation: true }]
+    result = C.parse_fragments(fragments, C::Encoding::US_ASCII, OPTIONS, false, false, { data: nil, error: nil })
+    assert_equal C::SUCCESS, result[:error]
+    result = C.parse_fragments([], UTF_8, OPTIONS, false, false, { data: nil, error: nil })
+    assert_equal C::SUCCESS, result[:error]
+
+    error = assert_raises(IndexError) do
+      C.parse_fragments([{ bytes: '\x\x', after_interpolation: false }], UTF_8, OPTIONS, false, false,
+                        { data: nil, error: ->(*) { raise IndexError, 'error' } })
+    end
+    assert_equal 'error', error.message
+    [nil, C::PrismEncoding::UTF_8, Encoding::UTF_8].each do |object|
+      assert_raises(TypeError) { C.parse_fragments([], object, OPTIONS, false, false, { data: nil, error: nil }) }
+    end
+    assert_raises(ArgumentError) { C.parse_fragments([{ bytes: 'a' }], UTF_8, OPTIONS, false, false, { data: nil, error: nil }) }
+  end
+
+  def test_prism_parse_regexp_fragments
+    events = []
+    callbacks = { data: :data, error: ->(*arguments) { events << arguments } }
+    fragments = [{ bytes: 'a', after_interpolation: false }, { bytes: '\xE9', after_interpolation: true }]
+    result = C.prism_parse_regexp_fragments(fragments, C::PrismEncoding::UTF_8, OPTIONS, false, false, callbacks)
+    assert_equal({ error: C::ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE, error_fragment_index: 1, error_offset: 0, error_length: 4 },
+                 result)
+    assert_equal [[:data, C::ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE, 1, 0, 4]], events
+
+    no_callbacks = { data: nil, error: nil }
+    fragments = [{ bytes: '\xE9', after_interpolation: false }, { bytes: 'a', after_interpolation: true }]
+    result = C.prism_parse_regexp_fragments(fragments, C::PrismEncoding::US_ASCII, OPTIONS, false, false, no_callbacks)
+    assert_equal C::SUCCESS, result[:error]
+    result = C.prism_parse_regexp_fragments(fragments, C::PrismEncoding::US_ASCII, OPTIONS, false, true, no_callbacks)
+    assert_equal C::ERR_INVALID_ESCAPED_BYTE_SEQUENCE, result[:error]
+    [nil, UTF_8, Encoding::UTF_8].each do |object|
+      assert_raises(TypeError) { C.prism_parse_regexp_fragments([], object, OPTIONS, false, false, no_callbacks) }
+    end
+  end
+
   def test_prism_parse_regexp
     events = []
     callbacks = {
