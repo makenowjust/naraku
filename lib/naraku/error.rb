@@ -32,25 +32,6 @@ module Naraku
     end
   end
 
-  module Diagnostics # :nodoc:
-    # `message` with the place of `length` bytes from the byte `offset` of
-    # `pattern`, as `Naraku::ParseError` shows it.
-    def self.message(message, offset, length, pattern, enc)
-      len = length || 0
-      msg = len.positive? ? "#{message} (at span #{offset}...#{offset + len})" : "#{message} (at offset #{offset})"
-      shows_details =
-        offset && offset >= 0 && enc.min_len == 1 && pattern&.each_byte&.all? { |b| (0x20...0x7F).include?(b) }
-
-      if shows_details
-        msg << "\n  /#{pattern}/\n"
-        msg << "   #{' ' * offset}^#{'~' * ((len.positive? ? len : 1) - 1)}"
-      end
-
-      msg
-    end
-  end
-  private_constant :Diagnostics
-
   # An error of parsing a pattern. For a pattern of the printable ASCII
   # characters in an encoding whose characters are one byte at least, the
   # message also shows the pattern with a mark under the place.
@@ -89,7 +70,25 @@ module Naraku
       @execution_settings = execution_settings
       @limits = limits
       @errors = errors
-      super(Diagnostics.message(C.error_message(code), offset, length, pattern, enc))
+      super(ParseError.build_message(C.error_message(code), offset, length, pattern, enc))
+    end
+
+    # :nodoc:
+    #
+    # `message` with the place of `length` bytes from the byte `offset` of
+    # `pattern`.
+    def self.build_message(message, offset, length, pattern, enc)
+      len = length || 0
+      msg = len.positive? ? "#{message} (at span #{offset}...#{offset + len})" : "#{message} (at offset #{offset})"
+      shows_details =
+        offset && offset >= 0 && enc.min_len == 1 && pattern&.each_byte&.all? { |b| (0x20...0x7F).include?(b) }
+
+      if shows_details
+        msg << "\n  /#{pattern}/\n"
+        msg << "   #{' ' * offset}^#{'~' * ((len.positive? ? len : 1) - 1)}"
+      end
+
+      msg
     end
   end
 
@@ -127,6 +126,6 @@ module Naraku
 
     # The message of the code of the warning (`nk_warning_message`) with its
     # place in the pattern.
-    def message = Diagnostics.message(C.warning_message(code), offset, length, pattern, enc)
+    def message = ParseError.build_message(C.warning_message(code), offset, length, pattern, enc)
   end
 end
