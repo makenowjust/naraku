@@ -55,8 +55,7 @@ Defined in `lib/naraku/program.rb`. Calls [`nk_match_at`](../../c/naraku/engine.
 match_limits
 ```
 
-The limits of the matchings that the program keeps, a
-[`Naraku::MatchLimits`](MatchLimits.md).
+The limits of the matchings that the program keeps.
 
 Defined in `lib/naraku/program.rb`. Calls [`nk_program_match_limits`](../../c/naraku/engine.md#nk_program_match_limits) (through [`Naraku::C.program_match_limits`](C.md#program_match_limits)).
 

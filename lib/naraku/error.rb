@@ -73,11 +73,7 @@ module Naraku
       super(ParseError.build_message(C.error_message(code), offset, length, pattern, enc))
     end
 
-    # :nodoc:
-    #
-    # `message` with the place of `length` bytes from the byte `offset` of
-    # `pattern`.
-    def self.build_message(message, offset, length, pattern, enc)
+    def self.build_message(message, offset, length, pattern, enc) # :nodoc:
       len = length || 0
       msg = len.positive? ? "#{message} (at span #{offset}...#{offset + len})" : "#{message} (at offset #{offset})"
       shows_details =
@@ -104,8 +100,7 @@ module Naraku
     C.constants.grep(/\AWARN_/).each { const_set(it.to_s.delete_prefix('WARN_'), C.const_get(it)) }
   end
 
-  # A warning of parsing a pattern (`nk_parser_warning_t`). Its message is in
-  # the form of that of `Naraku::ParseError`.
+  # A warning of parsing a pattern (`nk_parser_warning_t`).
   Warning = Data.define(:code, :offset, :length, :pattern, :enc)
 
   class Warning
@@ -119,13 +114,6 @@ module Naraku
     #
     # In bytes.
 
-    ##
-    # :attr_reader: enc
-    #
-    # A `Naraku::Encoding`.
-
-    # The message of the code of the warning (`nk_warning_message`) with its
-    # place in the pattern.
     def message = ParseError.build_message(C.warning_message(code), offset, length, pattern, enc)
   end
 end

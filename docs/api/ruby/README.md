@@ -56,7 +56,7 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::ErrorCode](Naraku/ErrorCode.md) | 97 | 0 | 0 | 0 |
 | [Naraku::LightParseResult](Naraku/LightParseResult.md) | 0 | 0 | 5 | 3 |
 | [Naraku::Match](Naraku/Match.md) | 0 | 0 | 9 | 1 |
-| [Naraku::MatchLimits](Naraku/MatchLimits.md) | 1 | 2 | 5 | 2 |
+| [Naraku::MatchLimits](Naraku/MatchLimits.md) | 1 | 2 | 5 | 3 |
 | [Naraku::Node](Naraku/Node.md) | 0 | 0 | 2 | 0 |
 | [Naraku::Node::Absence](Naraku/Node/Absence.md) | 0 | 0 | 3 | 3 |
 | [Naraku::Node::Alt](Naraku/Node/Alt.md) | 0 | 0 | 3 | 3 |
@@ -84,7 +84,7 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::PatternLimits](Naraku/PatternLimits.md) | 1 | 2 | 6 | 3 |
 | [Naraku::Program](Naraku/Program.md) | 0 | 0 | 14 | 1 |
 | [Naraku::Regexp](Naraku/Regexp.md) | 0 | 1 | 10 | 0 |
-| [Naraku::Warning](Naraku/Warning.md) | 0 | 0 | 6 | 2 |
+| [Naraku::Warning](Naraku/Warning.md) | 0 | 0 | 6 | 4 |
 | [Naraku::WarningCode](Naraku/WarningCode.md) | 10 | 0 | 0 | 0 |
 
 ## Without a description
@@ -110,7 +110,7 @@ Ruby by the functions of `Naraku::C`.
 - [Naraku::Encoding::UnfoldItem](Naraku/Encoding/UnfoldItem.md): `#code`
 - [Naraku::LightParseResult](Naraku/LightParseResult.md): `#has_named_captures?`, `#num_capture_groups`, `#warnings`
 - [Naraku::Match](Naraku/Match.md): `#range`
-- [Naraku::MatchLimits](Naraku/MatchLimits.md): `.from_ext`, `#to_ext`
+- [Naraku::MatchLimits](Naraku/MatchLimits.md): `.from_ext`, `.new`, `#to_ext`
 - [Naraku::Node::Absence](Naraku/Node/Absence.md): `#child`, `#span_length`, `#span_offset`
 - [Naraku::Node::Alt](Naraku/Node/Alt.md): `#children`, `#span_length`, `#span_offset`
 - [Naraku::Node::Assertion](Naraku/Node/Assertion.md): `#span_length`, `#span_offset`
@@ -136,7 +136,7 @@ Ruby by the functions of `Naraku::C`.
 - [Naraku::ParseResult](Naraku/ParseResult.md): `#has_named_captures?`, `#warnings`
 - [Naraku::PatternLimits](Naraku/PatternLimits.md): `.from_ext`, `#max_interval_bound`, `#to_ext`
 - [Naraku::Program](Naraku/Program.md): `#encoding`
-- [Naraku::Warning](Naraku/Warning.md): `#code`, `#pattern`
+- [Naraku::Warning](Naraku/Warning.md): `#code`, `#enc`, `#message`, `#pattern`
 
 ## Writing the descriptions
 

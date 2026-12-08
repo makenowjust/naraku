@@ -4,8 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/error.rb`.
 
-A warning of parsing a pattern ([`nk_parser_warning_t`](../../c/naraku/syntax.md#nk_parser_warning_t)). Its message is in
-the form of that of [`Naraku::ParseError`](ParseError.md).
+A warning of parsing a pattern ([`nk_parser_warning_t`](../../c/naraku/syntax.md#nk_parser_warning_t)).
 
 ## Instance methods
 
@@ -25,7 +24,7 @@ A member, defined in `lib/naraku/error.rb`.
 enc
 ```
 
-A [`Naraku::Encoding`](Encoding.md).
+(No description.)
 
 A member, defined in `lib/naraku/error.rb`.
 
@@ -45,8 +44,7 @@ A member, defined in `lib/naraku/error.rb`.
 message
 ```
 
-The message of the code of the warning ([`nk_warning_message`](../../c/naraku/error.md#nk_warning_message)) with its
-place in the pattern.
+(No description.)
 
 Defined in `lib/naraku/error.rb`. Calls [`nk_warning_message`](../../c/naraku/error.md#nk_warning_message) (through [`Naraku::C.warning_message`](C.md#warning_message)).
 
@@ -73,5 +71,7 @@ A member, defined in `lib/naraku/error.rb`.
 ## Without a description
 
 - `#code`
+- `#enc`
+- `#message`
 - `#pattern`
 

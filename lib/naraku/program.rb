@@ -192,14 +192,13 @@ module Naraku
       self.match_limits = (@match_limits || match_limits).with(max_dfa_cache_size: bytes)
     end
 
-    # A `Naraku::MatchLimits`, or `nil` for those of the program.
+    # `nil` for those of the program.
     def match_limits=(limits) # :nodoc:
       @match_limits = limits
       C.matching_state_set_match_limits(@state, limits&.to_ext)
     end
 
-    # The limits of the matchings that the program keeps, a
-    # `Naraku::MatchLimits`.
+    # The limits of the matchings that the program keeps.
     def match_limits = MatchLimits.from_ext(C.program_match_limits(@program))
 
     # `nil` for those of the program.

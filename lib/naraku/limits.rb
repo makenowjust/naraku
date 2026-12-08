@@ -69,13 +69,12 @@ module Naraku
     ##
     # :attr_reader: match_timeout_ns
     #
-    # In nanoseconds, or `nil` for no timeout.
+    # `nil` for no timeout.
 
     SIZE_MAX = [-1].pack('j').unpack1('J')
     NO_LIMITS = { max_match_stack_size: SIZE_MAX, max_memo_table_size: SIZE_MAX, match_timeout_ns: 0 }.freeze
     private_constant :SIZE_MAX, :NO_LIMITS
 
-    # The limits, each the default one of the C API unless it is given.
     def initialize(max_match_stack_size: C::DEFAULT_MAX_MATCH_STACK_SIZE, max_memo_table_size: C::DEFAULT_MAX_MEMO_TABLE_SIZE,
                    max_dfa_cache_size: C::DEFAULT_MAX_DFA_CACHE_SIZE, match_timeout_ns: nil)
       super

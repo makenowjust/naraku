@@ -131,8 +131,6 @@ module Naraku
 
     def states_args(states) = states.flat_map(&:itself)
 
-    # A limit specified in the pattern replaces the host's only if it is smaller;
-    # `nil` is no limit.
     def program_settings(settings)
       limits = @match_limits.to_h { |field, host| [field, [host, settings[field]].compact.min] }
       options = { memo_table: :auto }.merge(@match_options)

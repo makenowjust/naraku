@@ -38,7 +38,7 @@ new(max_match_stack_size: C::DEFAULT_MAX_MATCH_STACK_SIZE, max_memo_table_size: 
     max_dfa_cache_size: C::DEFAULT_MAX_DFA_CACHE_SIZE, match_timeout_ns: nil)
 ```
 
-The limits, each the default one of the C API unless it is given.
+(No description.)
 
 Defined in `lib/naraku/limits.rb` (`initialize`).
 
@@ -50,7 +50,7 @@ Defined in `lib/naraku/limits.rb` (`initialize`).
 match_timeout_ns
 ```
 
-In nanoseconds, or `nil` for no timeout.
+`nil` for no timeout.
 
 A member, defined in `lib/naraku/limits.rb`.
 
@@ -97,5 +97,6 @@ Defined in `lib/naraku/limits.rb`.
 ## Without a description
 
 - `.from_ext`
+- `.new`
 - `#to_ext`
 
