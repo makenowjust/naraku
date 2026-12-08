@@ -20,8 +20,10 @@ class KaguraEncodingsTest < Minitest::Test
 
   def test_fixed_by_what_is_read
     refute_predicate compile('a(?#é)', UTF_8), :fixed_encoding?
-    refute_predicate compile('(?<名前>a)', UTF_8), :fixed_encoding?
+    refute_predicate compile("a#é\n", UTF_8, extended_mode: true), :fixed_encoding?
     refute_predicate compile('\p{Alpha}', UTF_8), :fixed_encoding?
+    assert_predicate compile('(?<名前>a)', UTF_8), :fixed_encoding?
+    assert_predicate Kagura::Regexp.new("(?<\xB1\xB2>.)".b, EUC_JP), :fixed_encoding?
     assert_predicate compile('é', UTF_8), :fixed_encoding?
     assert_predicate compile('[a-é]', UTF_8), :fixed_encoding?
     assert_predicate compile('\p{Lu}', UTF_8), :fixed_encoding?

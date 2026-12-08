@@ -75,7 +75,8 @@ module Kagura
         check_keeps(@parsed)
         check_recursion_positions
       end
-      @fixed_encoding = fixed_encoding || !enc.ascii_compatible? || !compiles_for_ascii?
+      @fixed_encoding = fixed_encoding || !enc.ascii_compatible? || !@names.each_key.all?(&:ascii_only?) ||
+                        !compiles_for_ascii?
       @enc = @fixed_encoding ? enc : Naraku::Encoding::US_ASCII
       @compiled = { @enc => compile(@enc) }
     end

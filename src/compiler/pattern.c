@@ -135,11 +135,23 @@ static bool ascii_char_name(const ink_tree_class_expr_t* expr, nk_charset_mode_t
   return true;
 }
 
-// Whether the characters that the pattern writes are in ASCII; a set given by
-// a name does not count.
+static bool ascii_names(const nk_parser_t* parser) {
+  for (size_t i = 0; i < parser->capture_entries_len; i++) {
+    const nk_pbuf_t* name = &parser->capture_entries[i].name_buf;
+    for (const uint8_t* p = name->bytes; p < name->bytes_end; p++) {
+      if (*p >= 0x80) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+// Whether the characters that the pattern writes and the names of its groups
+// are in ASCII; a set given by a name does not count.
 static nk_error_t ascii_only(const nk_parser_t* parser, const nk_node_t* root, bool* out_ascii_only) {
-  *out_ascii_only = true;
-  if (root == NULL) {
+  *out_ascii_only = ascii_names(parser);
+  if (root == NULL || !*out_ascii_only) {
     return NK_SUCCESS;
   }
   ink_compiler_t compiler;
