@@ -3114,6 +3114,7 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                 out_token->data.option.dot_allows_newline = parser->dot_allows_newline;
                 out_token->data.option.char_type_is_ascii_only = parser->char_type_is_ascii_only;
                 out_token->data.option.posix_char_class_is_ascii_only = parser->posix_char_class_is_ascii_only;
+                out_token->data.option.has_flags = false;
 
                 bool is_positive = true;
 
@@ -3125,6 +3126,9 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
                     return err;
                   }
 
+                  if (code != '-' && code != ':' && code != ')') {
+                    out_token->data.option.has_flags = true;
+                  }
                   switch (code) {
                     case 'i':
                       parser->pattern_bytes += width;

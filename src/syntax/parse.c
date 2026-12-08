@@ -1301,6 +1301,7 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
     }
     case TK_OPTION_GROUP_OPEN:
     {
+      bool has_flags = tok->data.option.has_flags;
       parser_state_t saved_state;
       parser_state_save(parser, &saved_state);
       parser_state_apply_option(parser, tok);
@@ -1323,6 +1324,9 @@ static nk_error_t parse_atom(nk_parser_t* parser, token_t* tok, nk_node_t** out_
       parser_state_restore(parser, &saved_state);
 
       group->child = child_node;
+      if (has_flags) {
+        parser->last_group_with_flags = group_node;
+      }
 
       *out_node_ptr = group_node;
       break;
@@ -1485,7 +1489,9 @@ static nk_error_t parse_quantifier(nk_parser_t* parser, token_t* tok, nk_node_t*
 
   while (tok->type == TK_QUANTIFIER) {
     const nk_node_t* target = *out_node_ptr;
+    bool is_in_group_with_flags = false;
     while (target->type == NK_NODE_TYPE_GROUP) {
+      is_in_group_with_flags |= target == parser->last_group_with_flags;
       target = ((const nk_group_node_t*)target)->child;
     }
     if (parser->strict_assertion_quantifiers && target->type == NK_NODE_TYPE_ASSERTION) {
@@ -1493,7 +1499,7 @@ static nk_error_t parse_quantifier(nk_parser_t* parser, token_t* tok, nk_node_t*
       set_error_span(parser, tok->span_bytes, tok->span_bytes_end);
       return NK_ERR_QUANTIFIED_ASSERTION;
     }
-    if (target->type == NK_NODE_TYPE_QUANTIFIER) {
+    if (target->type == NK_NODE_TYPE_QUANTIFIER && !is_in_group_with_flags) {
       const nk_quantifier_node_t* inner = (const nk_quantifier_node_t*)target;
       warn_nested_quantifier(parser, simple_quantifier_of(inner->min, inner->has_max, inner->max, inner->type), tok);
     }

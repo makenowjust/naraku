@@ -771,6 +771,7 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, l
     }
     case TK_OPTION_GROUP_OPEN:
     {
+      bool has_flags = tok->data.option.has_flags;
       parser_state_t saved_state;
       parser_state_save(parser, &saved_state);
       parser_state_apply_option(parser, tok);
@@ -778,6 +779,9 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, l
       parser_state_restore(parser, &saved_state);
       if (err != NK_SUCCESS) {
         return err;
+      }
+      if (has_flags) {
+        out_shape->quantifier = SIMPLE_QUANTIFIER_NONE;
       }
       break;
     }

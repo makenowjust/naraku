@@ -943,6 +943,7 @@ struct nk_parser {
   uint32_t num_capture_groups;
   uint32_t parse_depth;
   uint32_t lookaround_depth;
+  const nk_node_t* last_group_with_flags;
   bool has_named_captures;
   nk_capture_entry_t* capture_entries;
   size_t capture_entries_len;
