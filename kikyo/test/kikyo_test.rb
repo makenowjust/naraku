@@ -760,6 +760,25 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'return (int64_t)b > (int64_t)-1;'
   end
 
+  def test_a_multiple_assignment_saves_its_array_and_index_before_the_values
+    _, c = translate(<<~RUBY)
+      #: (Array[u32] a, usize i) -> void
+      def assign(a, i)
+        i, a[i] = 1, 2
+      end
+    RUBY
+    assert_includes c, <<~C
+      void ink_sample_assign(ink_u32_array_t* a, size_t i) {
+        ink_u32_array_t* array = a;
+        size_t index = i;
+        size_t value = 1;
+        uint32_t value_2 = 2;
+        i = value;
+        array->items[index] = value_2;
+      }
+    C
+  end
+
   def test_a_comment_of_a_tuple_assigned_to_locals
     _, c = translate(<<~RUBY)
       #: (code_range r) -> u32

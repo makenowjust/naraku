@@ -171,9 +171,13 @@ module Kikyo
     def stable(expr, type, base)
       return expr if expr.flat.match?(/\A[a-z_][a-z0-9_]*(?:(?:->|\.)[a-z_][a-z0-9_]*)*\z/)
 
+      text(save_value(base, type, expr))
+    end
+
+    def save_value(base, type, expr)
       name = temp_name(base)
       @out.statement("#{Types.c_value(type)} #{name} = ", expr, ';')
-      text(name)
+      name
     end
 
     def cache_into(lvalue, ir)
@@ -217,11 +221,13 @@ module Kikyo
 
     def element(ir)
       array = operand(value(ir.array), PRIMARY)
-      case ir.which
-      when :index then text("#{array}->items[#{value(ir.index).flat}]")
-      when :first then text("#{array}->items[0]")
-      when :last then text("#{array}->items[#{array}->len - 1]")
-      end
+      text("#{array}->items[#{element_index(ir, array).flat}]")
+    end
+
+    def element_index(ir, array)
+      return value(ir.index) if ir.index
+
+      ir.which == :first ? text('0') : text("#{array}->len - 1", ADDITIVE)
     end
 
     def arith(ir)
