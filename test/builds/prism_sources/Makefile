@@ -9,7 +9,9 @@ OUT := $(TOP)build/builds/prism_sources
 library_objects = $(patsubst src/%.c,$(TOP)build/static/%.o,$(1))
 FULL_OBJECTS := $(call library_objects,$(NARAKU_PRISM_BUILD_SOURCES))
 MINIMAL_OBJECTS := $(call library_objects,$(NARAKU_PRISM_MINIMAL_BUILD_SOURCES))
-API_OBJECTS := $(call library_objects,$(NARAKU_COMMON_SOURCES) $(NARAKU_LIGHT_PARSER_SOURCES) $(NARAKU_PRISM_SOURCES))
+LIGHT_PARSER_ENCODING_SOURCES := $(foreach e,us_ascii utf_8 ascii_8bit,$(NARAKU_ENCODING_$(e)_SOURCES))
+API_OBJECTS := $(call library_objects,$(NARAKU_COMMON_SOURCES) $(NARAKU_LIGHT_PARSER_SOURCES) $(LIGHT_PARSER_ENCODING_SOURCES) \
+                 $(NARAKU_PRISM_SOURCES))
 LIBRARY_OBJECTS := $(sort $(FULL_OBJECTS) $(MINIMAL_OBJECTS) $(API_OBJECTS))
 
 .PHONY: all clean library-objects

@@ -750,13 +750,31 @@ VALUE naraku_c_light_parse_end(naraku_c_light_parse_t* parse, const nk_parse_lig
   return h;
 }
 
-static VALUE c_parse_light(VALUE self, VALUE pattern_bytes, VALUE enc, VALUE options, VALUE callbacks) {
+static VALUE c_parse_light(
+  VALUE self,
+  VALUE pattern_bytes,
+  VALUE enc,
+  VALUE options,
+  VALUE fixed_encoding,
+  VALUE no_encoding,
+  VALUE callbacks
+) {
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
   naraku_c_light_parse_t parse;
   naraku_c_light_parse_begin(&parse, pattern_bytes, options, callbacks);
-  nk_parse_light_result_t result =
-    nk_parse_light(parse.pattern_bytes, parse.pattern_bytes_end, encoding, parse.options, &parse.callbacks);
-  return naraku_c_light_parse_end(&parse, &result);
+  nk_parse_light_result_t result = nk_parse_light(
+    parse.pattern_bytes,
+    parse.pattern_bytes_end,
+    encoding,
+    parse.options,
+    RTEST(fixed_encoding),
+    RTEST(no_encoding),
+    &parse.callbacks
+  );
+  VALUE h = naraku_c_light_parse_end(&parse, &result);
+  SET(h, "encoding", naraku_encoding_value(result.encoding));
+  SET(h, "fixed_encoding", NK_RBOOL(result.fixed_encoding));
+  return h;
 }
 
 // ============================================================================
@@ -783,7 +801,7 @@ void Init_naraku_syntax(void) {
   rb_define_module_function(mC, "parser_free", c_parser_free, 1);
   rb_define_module_function(mC, "parser_t", c_parser_t, 1);
   rb_define_module_function(mC, "node_t", c_node_t, 1);
-  rb_define_module_function(mC, "parse_light", c_parse_light, 4);
+  rb_define_module_function(mC, "parse_light", c_parse_light, 6);
 
   DEFINE_CONSTANT(NK_NODE_TYPE_UNKNOWN);
   DEFINE_CONSTANT(NK_NODE_TYPE_LITERAL);

@@ -6,6 +6,7 @@
 #include "test_support.h"
 
 #include <naraku/encoding.h>
+#include <naraku/engine.h>
 #include <naraku/syntax.h>
 #include <naraku/internal/syntax.h>
 
@@ -310,6 +311,42 @@ static void light_error(void* data, nk_error_t error, size_t offset, size_t leng
   }
 }
 
+// The encoding of the light parser is that of a pattern compiled without an
+// error.
+static void check_light_encoding(
+  const nk_encoding_t* enc,
+  const uint8_t* pattern,
+  size_t n,
+  nk_parser_options_t options,
+  bool no_encoding,
+  const char* hex
+) {
+  nk_parse_light_result_t light = nk_parse_light(pattern, pattern + n, enc, options, false, no_encoding, NULL);
+  nk_pattern_options_t pattern_options = nk_pattern_options_default();
+  pattern_options.parser_options = options;
+  pattern_options.no_encoding = no_encoding;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  nk_pattern_t* compiled = NULL;
+  nk_program_t* program = NULL;
+  nk_error_t err = nk_pattern_new(pattern, pattern + n, enc, pattern_options, cache, NULL, &compiled, &program);
+  if (err == NK_SUCCESS) {
+    CHECK(light.error == NK_SUCCESS, "%s: error %d of the light parser, compiled", hex, (int)light.error);
+    CHECK(
+      light.error != NK_SUCCESS || (light.encoding == nk_pattern_encoding(compiled) &&
+                                    light.fixed_encoding == nk_pattern_fixed_encoding(compiled)),
+      "%s: the encoding of the scheme %d%s of the light parser, and %d%s compiled",
+      hex,
+      (int)light.encoding->scheme,
+      light.fixed_encoding ? " (fixed)" : "",
+      (int)nk_pattern_encoding(compiled)->scheme,
+      nk_pattern_fixed_encoding(compiled) ? " (fixed)" : ""
+    );
+  }
+  nk_program_free(program);
+  nk_pattern_free(compiled);
+  nk_encoding_cache_free(cache);
+}
+
 bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, size_t n, nk_parser_options_t options) {
   const char* hex = test_hex(pattern, n);
   nk_parser_t full;
@@ -330,7 +367,7 @@ bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, s
     .warning = light_warning,
     .named_capture = light_named_capture,
   };
-  nk_parse_light_result_t light = nk_parse_light(pattern, pattern + n, enc, options, &callbacks);
+  nk_parse_light_result_t light = nk_parse_light(pattern, pattern + n, enc, options, true, false, &callbacks);
   nk_error_t light_err = light.error;
 
   bool compared = false;
@@ -375,7 +412,8 @@ bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, s
       .of_pattern = true,
     };
     nk_parse_light_callbacks_t error_callbacks = {.data = &errors, .error = light_error};
-    nk_parse_light_result_t recovering = nk_parse_light(pattern, pattern + n, enc, options, &error_callbacks);
+    nk_parse_light_result_t recovering =
+      nk_parse_light(pattern, pattern + n, enc, options, true, false, &error_callbacks);
     if (recovering.error != NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED) {
       CHECK(
         recovering.error == light_err && recovering.error_offset == light.error_offset &&
@@ -396,6 +434,12 @@ bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, s
       CHECK(errors.of_pattern, "%s: an error recovering not of the pattern or a limit", hex);
     }
 
+    if (light_err == NK_SUCCESS || nk_error_category(light_err) == NK_ERROR_CATEGORY_PATTERN) {
+      check_light_encoding(enc, pattern, n, options, false, hex);
+      if (enc == &nk_encoding_ascii_8bit) {
+        check_light_encoding(enc, pattern, n, options, true, hex);
+      }
+    }
     if (full_err == NK_SUCCESS && light_err == NK_SUCCESS) {
       // Without the names, the light parser gives no names.
       bool same_table = full.num_capture_groups == light.num_capture_groups &&

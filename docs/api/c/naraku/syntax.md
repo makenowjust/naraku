@@ -940,6 +940,7 @@ struct nk_parser {
   int code_escape_max_digits;
   bool code_escape_is_unicode;
   const uint8_t* line_continuations_bytes;
+  bool has_non_ascii_literal;
   uint32_t num_capture_groups;
   uint32_t parse_depth;
   uint32_t lookaround_depth;
@@ -1100,12 +1101,17 @@ typedef struct {
   size_t error_length;
   uint32_t num_capture_groups;
   bool has_named_captures;
+  const nk_encoding_t* encoding;
+  bool fixed_encoding;
 } nk_parse_light_result_t;
 ```
 
 The result of `nk_parse_light`.
 
 - `error`: Not always the first error in the pattern.
+- `encoding`: As `nk_pattern_encoding` gives it: US-ASCII when it is not fixed. With an
+  error, the encoding that the pattern was read in.
+- `fixed_encoding`: As `nk_pattern_fixed_encoding`; false with an error.
 
 ## `nk_parse_light`
 
@@ -1115,12 +1121,16 @@ nk_parse_light_result_t nk_parse_light(
   const uint8_t* pattern_bytes_end,
   const nk_encoding_t* enc,
   nk_parser_options_t options,
+  bool fixed_encoding,
+  bool no_encoding,
   const nk_parse_light_callbacks_t* callbacks
 );
 ```
 
 Parses a pattern without building the tree, deciding as `nk_parser_parse` and
-`nk_parser_postprocess` do. Nothing is left to free.
+`nk_parser_postprocess` do, and decides its encoding as `nk_pattern_new` does
+with `fixed_encoding` and `no_encoding` of its options. Nothing is left to
+free.
 
 ## Declarations without a description
 

@@ -64,9 +64,16 @@ module Naraku
   end
 
   # What `Naraku.parse_light` reads of a pattern.
-  LightParseResult = Data.define(:warnings, :num_capture_groups, :has_named_captures?, :capture_entries, :capture_names_map)
+  LightParseResult = Data.define(:warnings, :num_capture_groups, :has_named_captures?, :capture_entries, :capture_names_map,
+                                 :enc, :fixed_encoding?)
 
   class LightParseResult
+    ##
+    # :attr_reader: enc
+    #
+    # The encoding of the pattern as `Naraku::Regexp#enc`: US-ASCII when it is
+    # not fixed.
+
     ##
     # :attr_reader: capture_entries
     #
@@ -263,13 +270,15 @@ module Naraku
   end
 
   # :call-seq:
-  #   parse_light(pattern, enc, recovers_errors: false, **options) -> light_parse_result
+  #   parse_light(pattern, enc, recovers_errors: false, fixed_encoding: false, no_encoding: false, **options) -> light_parse_result
   #
   # Parses the pattern `pattern` in the encoding `enc` by the light parser
-  # (`nk_parse_light`), with the options of `Naraku.parse`. With
-  # `recovers_errors`, it reads on after the errors that keep the structure of
-  # the pattern, and the `Naraku::ParseError` raised has all the errors.
-  def self.parse_light(pattern, enc, recovers_errors: false, **options)
+  # (`nk_parse_light`), with the options of `Naraku.parse`, and decides its
+  # encoding as `Naraku::Regexp.new` does with `fixed_encoding` and
+  # `no_encoding`. With `recovers_errors`, it reads on after the errors that
+  # keep the structure of the pattern, and the `Naraku::ParseError` raised has
+  # all the errors.
+  def self.parse_light(pattern, enc, recovers_errors: false, fixed_encoding: false, no_encoding: false, **options)
     options = Parsing.options(enc, options)
     warnings = []
     errors = []
@@ -284,12 +293,13 @@ module Naraku
       end,
       error: recovers_errors ? ->(_, code, offset, length) { errors << ParseError.new(code, offset, length, pattern:, enc:) } : nil,
     }
-    result = C.parse_light(pattern, enc.c_encoding, options, callbacks)
+    result = C.parse_light(pattern, enc.c_encoding, options, fixed_encoding, no_encoding, callbacks)
     error = [result[:error], result[:error_offset], result[:error_length]]
     raise ParseError.new(*error, pattern:, enc:, warnings:, errors:) unless result[:error] == C::SUCCESS
 
     LightParseResult.new(
-      warnings:, **Members.of(result.slice(:num_capture_groups, :has_named_captures)), capture_entries:, capture_names_map:
+      warnings:, **Members.of(result.slice(:num_capture_groups, :has_named_captures, :fixed_encoding)), capture_entries:,
+      capture_names_map:, enc: Encoding.from_c(result[:encoding])
     )
   end
 end

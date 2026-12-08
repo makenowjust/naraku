@@ -82,14 +82,58 @@ nk_error_t ink_parser_init(
 /** When recovering from the errors, the error is the first one found. */
 nk_error_t ink_parse_light(nk_parser_t* parser);
 
-/** `nk_parse_light` by `scheme` alone. */
+/** The encoding of a pattern, of the one given to read it in, US-ASCII, UTF-8 and ASCII-8BIT. */
+typedef enum {
+  /** US-ASCII, not fixed. */
+  INK_PATTERN_ENCODING_NOT_FIXED = 0,
+  INK_PATTERN_ENCODING_GIVEN,
+  INK_PATTERN_ENCODING_UTF_8,
+  INK_PATTERN_ENCODING_ASCII_8BIT,
+} ink_pattern_encoding_t;
+
+/** Whether a name of `\N{...}` under `(*unicode_consistent)` names characters of ASCII. */
+typedef bool (*ink_char_name_in_ascii_t)(const nk_pbuf_t* name_buf, bool string_escapes);
+
+/** How the light parser decides the encoding of a pattern, as `nk_pattern_new` does. */
+typedef struct {
+  bool fixed_encoding;
+  bool no_encoding;
+  ink_char_name_in_ascii_t char_name_in_ascii;
+} ink_light_encoding_options_t;
+
+/**
+ * `nk_parse_light` by `scheme` alone. The encoding is decided only with
+ * `encoding_options`; with an error, it is the one the pattern was read in.
+ */
 nk_parse_light_result_t ink_parse_light_by_scheme(
   const uint8_t* pattern_bytes,
   const uint8_t* pattern_bytes_end,
   nk_scheme_t scheme,
   nk_parser_options_t options,
-  const nk_parse_light_callbacks_t* callbacks
+  const ink_light_encoding_options_t* encoding_options,
+  const nk_parse_light_callbacks_t* callbacks,
+  ink_pattern_encoding_t* out_encoding
 );
+
+/**
+ * The encoding that a pattern whose encoding is neither fixed nor none
+ * switches to after `error` of reading it in `scheme`, or
+ * `INK_PATTERN_ENCODING_GIVEN`.
+ */
+nk_error_t ink_switched_encoding(
+  const uint8_t* pattern_bytes,
+  const uint8_t* pattern_bytes_end,
+  nk_scheme_t scheme,
+  nk_error_t error,
+  nk_parser_options_t options,
+  ink_pattern_encoding_t* out_encoding
+);
+
+/** Whether the names of the groups that the parser has read are in ASCII. */
+bool ink_group_names_in_ascii(const nk_parser_t* parser);
+
+/** An `ink_char_name_in_ascii_t` by the names of the characters of Unicode. */
+bool ink_char_name_in_ascii(const nk_pbuf_t* name_buf, bool string_escapes);
 
 /** A property of strings only under both `string_escapes` and `class_sets`. */
 nk_error_t ink_lookup_prop_name(

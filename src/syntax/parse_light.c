@@ -4,6 +4,7 @@
 #include <naraku/internal/syntax.h>
 
 #include <stdint.h>
+#include <string.h>
 
 // The light parser decides as the parser and the resolution of the references
 // do, without building the tree. It follows the same steps of parsing, so that
@@ -40,6 +41,10 @@ typedef struct {
 
 typedef struct {
   nk_parser_t* parser;
+  // NULL when the encoding is not decided.
+  ink_char_name_in_ascii_t char_name_in_ascii;
+  // Besides the characters read as they are written and the names of the groups.
+  bool fixes_encoding;
 
   // In the order of the resolution.
   ref_t* refs;
@@ -113,6 +118,86 @@ static nk_error_t add_group_name(light_parser_t* light, const token_t* tok) {
 
 // ==========================================================================
 //
+// What fixes the encoding
+//
+// ==========================================================================
+
+// The names of `\p{...}` that the compat charset of US-ASCII has, normalized as
+// the lookup of the names does.
+static const char* const POSIX_PROP_NAMES[] = {
+  "alpha",
+  "blank",
+  "cntrl",
+  "digit",
+  "graph",
+  "lower",
+  "print",
+  "space",
+  "upper",
+  "xdigit",
+  "word",
+  "alnum",
+  "ascii",
+  "punct",
+};
+
+static bool is_posix_prop_name(const nk_pbuf_t* name_buf) {
+  char normalized[8];
+  size_t len = 0;
+  for (const uint8_t* p = name_buf->bytes; p < name_buf->bytes_end; p++) {
+    uint8_t c = *p;
+    if (c == '_' || c == '-' || c == ' ' || (c >= '\t' && c <= '\r')) {
+      continue;
+    }
+    if (c >= 0x80 || len == sizeof(normalized)) {
+      return false;
+    }
+    normalized[len++] = (char)(c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c);
+  }
+  for (size_t i = 0; i < sizeof(POSIX_PROP_NAMES) / sizeof(POSIX_PROP_NAMES[0]); i++) {
+    if (strlen(POSIX_PROP_NAMES[i]) == len && memcmp(POSIX_PROP_NAMES[i], normalized, len) == 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+static inline void read_code(light_parser_t* light, uint32_t code) {
+  if (code >= 0x80) {
+    light->fixes_encoding = true;
+  }
+}
+
+static void read_char_prop(light_parser_t* light, const token_t* tok) {
+  if (!light->parser->unicode_consistent && !is_posix_prop_name(&tok->data.char_prop.name_buf)) {
+    light->fixes_encoding = true;
+  }
+}
+
+static void read_char_name(light_parser_t* light, const token_t* tok) {
+  nk_parser_t* parser = light->parser;
+  if (
+    !light->fixes_encoding && (!parser->unicode_consistent || light->char_name_in_ascii == NULL ||
+                               !light->char_name_in_ascii(&tok->data.char_name.name_buf, parser->string_escapes))
+  ) {
+    light->fixes_encoding = true;
+  }
+}
+
+bool ink_group_names_in_ascii(const nk_parser_t* parser) {
+  for (size_t i = 0; i < parser->capture_entries_len; i++) {
+    const nk_pbuf_t* name = &parser->capture_entries[i].name_buf;
+    for (const uint8_t* p = name->bytes; p < name->bytes_end; p++) {
+      if (*p >= 0x80) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+// ==========================================================================
+//
 // Parsing
 //
 // ==========================================================================
@@ -146,7 +231,8 @@ static inline bool is_char_class_range_end_token(token_type_t type) {
          type == TK_CHAR_NAME;
 }
 
-static nk_error_t light_check_code(nk_parser_t* parser, const token_t* tok, bool* out_is_valid) {
+static nk_error_t light_check_code(light_parser_t* light, const token_t* tok, bool* out_is_valid) {
+  nk_parser_t* parser = light->parser;
   *out_is_valid = false;
   if (tok->data.code.is_given_up) {
     return NK_SUCCESS;
@@ -157,21 +243,23 @@ static nk_error_t light_check_code(nk_parser_t* parser, const token_t* tok, bool
     // After recovering, the code is not an end of a range to check.
     return recover_from_error(parser, err);
   }
+  read_code(light, tok->data.code.value);
   *out_is_valid = true;
   return NK_SUCCESS;
 }
 
 // Under `(*string_escapes)`, the codes in the braces of the same `\u{...}` or
 // `\x{...}` are one string. `*out_is_valid` is of the first code.
-static nk_error_t light_parse_codes(nk_parser_t* parser, token_t* tok, bool* out_is_valid, bool* out_is_string) {
+static nk_error_t light_parse_codes(light_parser_t* light, token_t* tok, bool* out_is_valid, bool* out_is_string) {
+  nk_parser_t* parser = light->parser;
   *out_is_string = false;
-  nk_error_t err = light_check_code(parser, tok, out_is_valid);
+  nk_error_t err = light_check_code(light, tok, out_is_valid);
   while (err == NK_SUCCESS && parser->string_escapes && parser->code_escape_brace_bytes != NULL) {
     *out_is_string = true;
     err = ink_lex_code_in_brace(parser, tok);
     if (err == NK_SUCCESS) {
       bool is_valid;
-      err = light_check_code(parser, tok, &is_valid);
+      err = light_check_code(light, tok, &is_valid);
     }
   }
   return err;
@@ -190,7 +278,8 @@ static inline bool is_char_class_range_end(token_type_t first_tok_type, const cl
 }
 
 // An escape of a set in a string disjunction is given up.
-static nk_error_t light_parse_string_disjunction(nk_parser_t* parser, const token_t* open_tok) {
+static nk_error_t light_parse_string_disjunction(light_parser_t* light, const token_t* open_tok) {
+  nk_parser_t* parser = light->parser;
   token_t tok;
   while (true) {
     nk_error_t err = ink_lex_in_string_disjunction(parser, &tok);
@@ -212,11 +301,15 @@ static nk_error_t light_parse_string_disjunction(nk_parser_t* parser, const toke
       {
         bool is_valid;
         bool is_string;
-        err = light_parse_codes(parser, &tok, &is_valid, &is_string);
+        err = light_parse_codes(light, &tok, &is_valid, &is_string);
         break;
       }
       case TK_CHAR_CLASS_LITERAL_CODE:
+        read_code(light, tok.data.code.value);
+        break;
       case TK_CHAR_NAME:
+        read_char_name(light, &tok);
+        break;
       case TK_STRING_DISJUNCTION_ALT:
         break;
       case TK_STRING_DISJUNCTION_CLOSE:
@@ -256,7 +349,7 @@ static nk_error_t light_parse_char_class_item(light_parser_t* light, token_t* to
     {
       uint32_t code = tok->data.code.value;
       bool is_valid;
-      nk_error_t err = light_parse_codes(parser, tok, &is_valid, &out_item->is_string);
+      nk_error_t err = light_parse_codes(light, tok, &is_valid, &out_item->is_string);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -267,7 +360,7 @@ static nk_error_t light_parse_char_class_item(light_parser_t* light, token_t* to
     }
     case TK_STRING_DISJUNCTION_OPEN:
     {
-      nk_error_t err = light_parse_string_disjunction(parser, tok);
+      nk_error_t err = light_parse_string_disjunction(light, tok);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -276,6 +369,7 @@ static nk_error_t light_parse_char_class_item(light_parser_t* light, token_t* to
       return NK_SUCCESS;
     }
     case TK_CHAR_CLASS_LITERAL_CODE:
+      read_code(light, tok->data.code.value);
       out_item->has_code = true;
       out_item->code = tok->data.code.value;
       return NK_SUCCESS;
@@ -284,8 +378,12 @@ static nk_error_t light_parse_char_class_item(light_parser_t* light, token_t* to
       out_item->code = '-';
       return NK_SUCCESS;
     case TK_CHAR_NAME:
-    case TK_CHAR_TYPE:
+      read_char_name(light, tok);
+      return NK_SUCCESS;
     case TK_CHAR_PROP:
+      read_char_prop(light, tok);
+      return NK_SUCCESS;
+    case TK_CHAR_TYPE:
     case TK_POSIX_CHAR_CLASS:
       return NK_SUCCESS;
     default:
@@ -640,16 +738,20 @@ NARAKU_INLINE nk_error_t light_parse_atom(light_parser_t* light, token_t* tok, l
     case TK_LITERAL:
     case TK_DOT:
     case TK_CHAR_TYPE:
-    case TK_CHAR_PROP:
-    case TK_CHAR_NAME:
     case TK_GRAPHEME_CLUSTER:
     case TK_NEWLINE:
+      break;
+    case TK_CHAR_PROP:
+      read_char_prop(light, tok);
+      break;
+    case TK_CHAR_NAME:
+      read_char_name(light, tok);
       break;
     case TK_CODE:
     {
       bool is_valid;
       bool is_string;
-      nk_error_t err = light_parse_codes(parser, tok, &is_valid, &is_string);
+      nk_error_t err = light_parse_codes(light, tok, &is_valid, &is_string);
       if (err != NK_SUCCESS) {
         return err;
       }
@@ -1199,11 +1301,11 @@ static nk_error_t sort_errors_by_offset(nk_parser_t* parser) {
   return NK_SUCCESS;
 }
 
-nk_error_t ink_parse_light(nk_parser_t* parser) {
-  light_parser_t light = {.parser = parser};
+static nk_error_t parse_light_by(light_parser_t* light) {
+  nk_parser_t* parser = light->parser;
   ink_stack_base_init(parser);
 
-  nk_error_t err = parse_light(&light);
+  nk_error_t err = parse_light(light);
   nk_error_category_t category = nk_error_category(err);
   if (!parser->recovers_errors || category == NK_ERROR_CATEGORY_RESOURCE || category == NK_ERROR_CATEGORY_INTERNAL) {
     return err;
@@ -1235,22 +1337,123 @@ nk_error_t ink_parse_light(nk_parser_t* parser) {
   return first.error;
 }
 
+nk_error_t ink_parse_light(nk_parser_t* parser) {
+  light_parser_t light = {.parser = parser};
+  return parse_light_by(&light);
+}
+
+// As Ruby makes a string literal of a Unicode escape one of UTF-8, unless the
+// pattern writes other characters out of ASCII, and a regexp literal of an
+// escape of a byte out of ASCII in a source of US-ASCII one of ASCII-8BIT.
+nk_error_t ink_switched_encoding(
+  const uint8_t* pattern_bytes,
+  const uint8_t* pattern_bytes_end,
+  nk_scheme_t scheme,
+  nk_error_t error,
+  nk_parser_options_t options,
+  ink_pattern_encoding_t* out_encoding
+) {
+  *out_encoding = INK_PATTERN_ENCODING_GIVEN;
+  if (
+    error != NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING &&
+    (scheme != NK_SCHEME_US_ASCII || nk_error_category(error) != NK_ERROR_CATEGORY_PATTERN)
+  ) {
+    return NK_SUCCESS;
+  }
+  for (const uint8_t* p = pattern_bytes; p < pattern_bytes_end; p++) {
+    if (*p >= 0x80) {
+      return NK_SUCCESS;
+    }
+  }
+  nk_parser_t parser;
+  nk_error_t err = ink_parser_init(pattern_bytes, pattern_bytes_end, NULL, NK_SCHEME_US_ASCII, options, &parser);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  parser.recovers_errors = true;
+  err = ink_parse_light(&parser);
+  nk_error_category_t category = nk_error_category(err);
+  if (category == NK_ERROR_CATEGORY_RESOURCE || category == NK_ERROR_CATEGORY_INTERNAL) {
+    nk_parser_free(&parser);
+    return err;
+  }
+  bool byte_escapes = false;
+  bool code_escapes = false;
+  for (size_t i = 0; i < parser.errors_len; i++) {
+    switch (parser.errors[i].error) {
+      case NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE:
+      case NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE:
+        byte_escapes = true;
+        break;
+      case NK_ERR_INVALID_CODE_POINT:
+      case NK_ERR_CODE_POINT_OUT_OF_RANGE:
+        code_escapes = true;
+        break;
+      default:
+        break;
+    }
+  }
+  nk_parser_free(&parser);
+  if (byte_escapes && scheme == NK_SCHEME_US_ASCII) {
+    *out_encoding = INK_PATTERN_ENCODING_ASCII_8BIT;
+  } else if (!byte_escapes && !code_escapes && error == NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING) {
+    *out_encoding = INK_PATTERN_ENCODING_UTF_8;
+  }
+  return NK_SUCCESS;
+}
+
 nk_parse_light_result_t ink_parse_light_by_scheme(
   const uint8_t* pattern_bytes,
   const uint8_t* pattern_bytes_end,
   nk_scheme_t scheme,
   nk_parser_options_t options,
-  const nk_parse_light_callbacks_t* callbacks
+  const ink_light_encoding_options_t* encoding_options,
+  const nk_parse_light_callbacks_t* callbacks,
+  ink_pattern_encoding_t* out_encoding
 ) {
   nk_parse_light_result_t result = {0};
+  ink_pattern_encoding_t encoding = INK_PATTERN_ENCODING_GIVEN;
+  if (out_encoding != NULL) {
+    *out_encoding = encoding;
+  }
   nk_parser_t parser;
+  light_parser_t light = {
+    .parser = &parser,
+    .char_name_in_ascii = encoding_options != NULL ? encoding_options->char_name_in_ascii : NULL,
+  };
+  bool recovers_errors = callbacks != NULL && callbacks->error != NULL;
   result.error = ink_parser_init(pattern_bytes, pattern_bytes_end, NULL, scheme, options, &parser);
   if (result.error != NK_SUCCESS) {
     return result;
   }
+  parser.recovers_errors = recovers_errors;
+  result.error = parse_light_by(&light);
 
-  parser.recovers_errors = callbacks != NULL && callbacks->error != NULL;
-  result.error = ink_parse_light(&parser);
+  if (
+    encoding_options != NULL && !encoding_options->fixed_encoding && !encoding_options->no_encoding &&
+    result.error != NK_SUCCESS
+  ) {
+    ink_pattern_encoding_t switched;
+    nk_error_t err = ink_switched_encoding(pattern_bytes, pattern_bytes_end, scheme, result.error, options, &switched);
+    if (err != NK_SUCCESS) {
+      result.error = err;
+    } else if (switched != INK_PATTERN_ENCODING_GIVEN) {
+      nk_parser_free(&parser);
+      encoding = switched;
+      if (out_encoding != NULL) {
+        *out_encoding = encoding;
+      }
+      light = (light_parser_t){.parser = &parser, .char_name_in_ascii = encoding_options->char_name_in_ascii};
+      nk_scheme_t switched_scheme = switched == INK_PATTERN_ENCODING_UTF_8 ? NK_SCHEME_UTF_8 : NK_SCHEME_SINGLE_BYTE;
+      result.error = ink_parser_init(pattern_bytes, pattern_bytes_end, NULL, switched_scheme, options, &parser);
+      if (result.error != NK_SUCCESS) {
+        return result;
+      }
+      parser.recovers_errors = recovers_errors;
+      result.error = parse_light_by(&light);
+    }
+  }
+
   if (result.error != NK_SUCCESS) {
     if (parser.error_bytes != NULL && parser.error_bytes >= pattern_bytes) {
       result.error_offset = (size_t)(parser.error_bytes - pattern_bytes);
@@ -1261,6 +1464,16 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
   } else {
     result.num_capture_groups = parser.num_capture_groups;
     result.has_named_captures = parser.has_named_captures;
+    if (
+      encoding_options != NULL && encoding == INK_PATTERN_ENCODING_GIVEN && !encoding_options->fixed_encoding &&
+      parser.ascii_compatible && !light.fixes_encoding && !parser.has_non_ascii_literal &&
+      ink_group_names_in_ascii(&parser)
+    ) {
+      encoding = INK_PATTERN_ENCODING_NOT_FIXED;
+    }
+  }
+  if (out_encoding != NULL) {
+    *out_encoding = encoding;
   }
 
   if (parser.recovers_errors) {
@@ -1292,14 +1505,4 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
 
   nk_parser_free(&parser);
   return result;
-}
-
-nk_parse_light_result_t nk_parse_light(
-  const uint8_t* pattern_bytes,
-  const uint8_t* pattern_bytes_end,
-  const nk_encoding_t* enc,
-  nk_parser_options_t options,
-  const nk_parse_light_callbacks_t* callbacks
-) {
-  return ink_parse_light_by_scheme(pattern_bytes, pattern_bytes_end, enc->scheme, options, callbacks);
 }

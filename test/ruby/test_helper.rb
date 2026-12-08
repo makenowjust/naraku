@@ -84,10 +84,13 @@ end
 module NarakuLightParserCheck
   def assert_light_parser_agrees(pattern, encoding: Naraku::Encoding::UTF_8, **)
     full, full_error = result_or_error { Naraku.parse(pattern, encoding, **) }
-    light, light_error = result_or_error { Naraku.parse_light(pattern, encoding, **) }
+    # The full parser reads in the encoding given.
+    light, light_error = result_or_error { Naraku.parse_light(pattern, encoding, fixed_encoding: true, **) }
     assert_equal (full || full_error).warnings, (light || light_error).warnings, "the warnings of the light parser: #{pattern.inspect}"
 
-    _, recovering_error = result_or_error { Naraku.parse_light(pattern, encoding, recovers_errors: true, **) }
+    _, recovering_error = result_or_error do
+      Naraku.parse_light(pattern, encoding, recovers_errors: true, fixed_encoding: true, **)
+    end
     if full_error
       assert_equal error_summary(full_error), error_summary(recovering_error), "recovering: #{pattern.inspect}"
     else

@@ -27,15 +27,27 @@ int main(void) {
   int names = 0;
   nk_parse_light_callbacks_t callbacks = {.data = &names, .named_capture = count_name};
   nk_parse_light_result_t r =
-    nk_parse_light(p, p + strlen(named), &nk_encoding_utf_8, nk_parser_options_default(), &callbacks);
+    nk_parse_light(p, p + strlen(named), &nk_encoding_utf_8, nk_parser_options_default(), false, false, &callbacks);
   if (r.error != NK_SUCCESS || r.num_capture_groups != 1 || !r.has_named_captures || names != 1) {
     fprintf(stderr, "failed: the named capture of a pattern\n");
+    return 1;
+  }
+  if (r.encoding != &nk_encoding_utf_8 || !r.fixed_encoding) {
+    fprintf(stderr, "failed: the encoding fixed by \\p{Greek}\n");
+    return 1;
+  }
+
+  static const char escaped[] = "\\x80";
+  p = (const uint8_t*)escaped;
+  r = nk_parse_light(p, p + strlen(escaped), &nk_encoding_us_ascii, nk_parser_options_default(), false, false, NULL);
+  if (r.error != NK_SUCCESS || r.encoding != &nk_encoding_ascii_8bit || !r.fixed_encoding) {
+    fprintf(stderr, "failed: the encoding switched to ASCII-8BIT\n");
     return 1;
   }
 
   static const char unclosed[] = "a(b";
   p = (const uint8_t*)unclosed;
-  r = nk_parse_light(p, p + strlen(unclosed), &nk_encoding_utf_8, nk_parser_options_default(), NULL);
+  r = nk_parse_light(p, p + strlen(unclosed), &nk_encoding_utf_8, nk_parser_options_default(), false, false, NULL);
   if (r.error != NK_ERR_UNTERMINATED_GROUP || r.error_offset != 1 || r.error_length != 1) {
     fprintf(stderr, "failed: the error of a pattern: the opening `(`\n");
     return 1;

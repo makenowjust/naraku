@@ -1,6 +1,7 @@
 #include "test_support.h"
 
 #include <naraku/engine.h>
+#include <naraku/syntax.h>
 #include <naraku/internal/engine.h>
 
 #include <stdlib.h>
@@ -437,6 +438,39 @@ static void test_pattern_encodings(const void* arg) {
     {"\\x80", 4, &nk_encoding_us_ascii, false, false, NK_SUCCESS, &nk_encoding_ascii_8bit, true},
     {"\\x80", 4, &nk_encoding_us_ascii, true, false, NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE, NULL, false},
     {"(?#\\x80)a", 9, &nk_encoding_us_ascii, false, false, NK_SUCCESS, &nk_encoding_us_ascii, false},
+    {"a", 1, &nk_encoding_utf_8, true, false, NK_SUCCESS, &nk_encoding_utf_8, true},
+    {"\\xC3\\xA9", 8, &nk_encoding_utf_8, false, false, NK_SUCCESS, &nk_encoding_utf_8, true},
+    {"[\\x{E9}]", 8, &nk_encoding_utf_8, false, false, NK_SUCCESS, &nk_encoding_utf_8, true},
+    {"[[:alpha:]]\\w\\X", 15, &nk_encoding_utf_8, false, false, NK_SUCCESS, &nk_encoding_us_ascii, false},
+    {"(?<a>.)\\k<a>", 12, &nk_encoding_utf_8, false, false, NK_SUCCESS, &nk_encoding_us_ascii, false},
+    {"\\p{Alpha}\\P{ x_Digit }\\p{^Punct}",
+     32,
+     &nk_encoding_utf_8,
+     false,
+     false,
+     NK_SUCCESS,
+     &nk_encoding_us_ascii,
+     false},
+    {"[\\p{XPosixPunct}]", 17, &nk_encoding_utf_8, false, false, NK_SUCCESS, &nk_encoding_utf_8, true},
+    {"(*unicode_consistent)\\p{Lu}", 27, &nk_encoding_utf_8, false, false, NK_SUCCESS, &nk_encoding_us_ascii, false},
+    {"(*unicode_consistent)(*character_names)[\\N{LATIN SMALL LETTER A}]",
+     65,
+     &nk_encoding_utf_8,
+     false,
+     false,
+     NK_SUCCESS,
+     &nk_encoding_us_ascii,
+     false},
+    {"(*unicode_consistent)(*character_names)\\N{LATIN SMALL LETTER E WITH ACUTE}",
+     74,
+     &nk_encoding_utf_8,
+     false,
+     false,
+     NK_SUCCESS,
+     &nk_encoding_utf_8,
+     true},
+    {"\\u3042(", 7, &nk_encoding_euc_jp, false, false, NK_ERR_UNTERMINATED_GROUP, NULL, false},
+    {"\\x80", 4, &nk_encoding_utf_8, false, false, NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE, NULL, false},
   };
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     const encoding_case_t* c = &cases[i];
@@ -448,6 +482,20 @@ static void test_pattern_encodings(const void* arg) {
     nk_program_t* program = NULL;
     nk_error_t err = nk_pattern_new(bytes, bytes + c->source_len, c->enc, options, cache, NULL, &pattern, &program);
     CHECK_EQ(err, c->error, "the error of the case %zu", i);
+    nk_parse_light_result_t light = nk_parse_light(
+      bytes,
+      bytes + c->source_len,
+      c->enc,
+      options.parser_options,
+      c->fixed_encoding,
+      c->no_encoding,
+      NULL
+    );
+    CHECK_EQ(light.error, c->error, "the error of the light parser of the case %zu", i);
+    if (c->error == NK_SUCCESS) {
+      CHECK(light.encoding == c->pattern_enc, "the encoding of the light parser of the case %zu", i);
+      CHECK_EQ(light.fixed_encoding, c->fixed, "whether the light parser fixes the case %zu", i);
+    }
     if (pattern == NULL) {
       CHECK(program == NULL, "no program of the case %zu", i);
       continue;

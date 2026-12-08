@@ -3479,6 +3479,9 @@ static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
       );
     }
 
+    if (code >= 0x80) {
+      parser->has_non_ascii_literal = true;
+    }
     out_token->type = TK_LITERAL;
     out_token->data.literal.bytes = parser->pattern_bytes - width;
     out_token->data.literal.bytes_end = parser->pattern_bytes;

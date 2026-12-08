@@ -18,7 +18,7 @@ nk_prism_regexp_result_t nk_prism_parse_regexp(
     };
   }
   nk_parse_light_result_t result =
-    ink_parse_light_by_scheme(pattern_bytes, pattern_bytes_end, enc->scheme, options, &light_callbacks);
+    ink_parse_light_by_scheme(pattern_bytes, pattern_bytes_end, enc->scheme, options, NULL, &light_callbacks, NULL);
   return (nk_prism_regexp_result_t){
     .error = result.error,
     .error_offset = result.error_offset,
