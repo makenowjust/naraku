@@ -5,6 +5,7 @@ require_relative '../spec_cases'
 
 module EngineSpecCasesTest
   include NarakuImplementations
+  include NarakuRangeCheck
 
   Inputs = SpecCases::Inputs
 
@@ -70,9 +71,15 @@ module EngineSpecCasesTest
     return NO_AUTOMATON unless %i[auto backtrack].include?(engine) ||
                                regexp.program.public_send(engine == :pike ? :nfa? : :dfa?)
 
-    return regexp.matches(string, enc, assert.pos).map(&:to_a) if assert.all
+    if assert.all
+      matches = regexp.matches(string, enc, assert.pos).map(&:to_a)
+      matches.each { assert_ranges_ordered(it, assert.line) }
+      return matches
+    end
 
-    regexp.search(string, enc, assert.pos)
+    match = regexp.search(string, enc, assert.pos)
+    assert_ranges_ordered(match.to_a, assert.line) if match
+    match
   end
 
   def error_name(error) = Inputs::ERROR_NAMES.fetch(error.code)

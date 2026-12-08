@@ -73,6 +73,14 @@ module NarakuImplementations
   end
 end
 
+module NarakuRangeCheck
+  def assert_ranges_ordered(ranges, message)
+    ranges.each_with_index do |range, num|
+      assert_operator range[0], :<=, range[1], "#{message}: the group #{num}" if range
+    end
+  end
+end
+
 # The light parser is only for the encodings for prism.
 module NarakuLightParserCheck
   PRISM_ENCODINGS = Naraku::Encoding.constants.map { Naraku::Encoding.const_get(it) }.select do |encoding|
