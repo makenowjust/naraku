@@ -1,5 +1,6 @@
 #include <naraku/engine.h>
 #include <naraku/internal/allocator.h>
+#include <naraku/internal/char_name.h>
 #include <naraku/internal/compile.h>
 #include <naraku/internal/compiler.h>
 #include <naraku/internal/syntax.h>
@@ -101,13 +102,8 @@ static nk_error_t ascii_only(const nk_parser_t* parser, const nk_node_t* root, b
           if (expr->type == NK_CLASS_EXPR_CODE) {
             *out_ascii_only = expr->code < 0x80;
           } else if (expr->type == NK_CLASS_EXPR_CHAR_NAME) {
-            nk_pbuf_t name = {
-              .type = NK_PBUF_VIEW,
-              .bytes = expr->name->items,
-              .bytes_end = expr->name->items + expr->name->len,
-            };
             *out_ascii_only =
-              node->charset_mode == NK_CHARSET_CONSISTENT && ink_char_name_in_ascii(&name, node->string_escapes);
+              node->charset_mode == NK_CHARSET_CONSISTENT && ink_char_name_in_ascii(expr->name->items, expr->name->len);
           }
         }
         break;

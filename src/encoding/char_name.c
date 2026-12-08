@@ -1,3 +1,4 @@
+#include <naraku/internal/char_name.h>
 #include <naraku/internal/charset.h>
 #include <naraku/internal/name_hash.h>
 
@@ -10,48 +11,6 @@
 #if CHAR_NAME_SEQUENCE_MAX_CODES > NK_MAX_CHAR_NAME_CODES
 #error "a named sequence longer than NK_MAX_CHAR_NAME_CODES"
 #endif
-
-static inline bool is_alnum(uint8_t c) {
-  return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
-}
-
-static inline uint8_t to_lower(uint8_t c) {
-  return (uint8_t)(c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c);
-}
-
-// UAX44-LM2: "ignore case, whitespace, underscore ('_'), and all medial
-// hyphens except the hyphen in U+1180 HANGUL JUNGSEONG O-E". `key` has
-// CHAR_NAME_MAX_BYTES + 8 bytes, for the zeros after the key.
-static bool normalize(const uint8_t* name, size_t n, uint8_t* key, size_t* out_len) {
-  size_t len = 0;
-  bool hyphen_at_kept = false;
-  for (size_t i = 0; i < n; i++) {
-    uint8_t c = name[i];
-    if (c == ' ' || c == '_' || (c >= '\t' && c <= '\r')) {
-      continue;
-    }
-    if (c == '-' && i > 0 && i + 1 < n && is_alnum(name[i - 1]) && is_alnum(name[i + 1])) {
-      hyphen_at_kept = hyphen_at_kept || len == CHAR_NAME_HYPHEN_KEPT_AT;
-      continue;
-    }
-    if (!is_alnum(c) && c != '-') {
-      return false;
-    }
-    if (len == CHAR_NAME_MAX_BYTES) {
-      return false;
-    }
-    key[len++] = to_lower(c);
-  }
-  static const char hyphen_kept_loose_key[] = CHAR_NAME_HYPHEN_KEPT_LOOSE_KEY;
-  if (hyphen_at_kept && len == sizeof(hyphen_kept_loose_key) - 1 && memcmp(key, hyphen_kept_loose_key, len) == 0) {
-    memmove(key + CHAR_NAME_HYPHEN_KEPT_AT + 1, key + CHAR_NAME_HYPHEN_KEPT_AT, len - CHAR_NAME_HYPHEN_KEPT_AT);
-    key[CHAR_NAME_HYPHEN_KEPT_AT] = '-';
-    len++;
-  }
-  memset(key + len, 0, 8);
-  *out_len = len;
-  return true;
-}
 
 static bool starts_with(const uint8_t* key, size_t len, const char* prefix, size_t* rest) {
   // Most of the prefixes differ from the key at the first byte.
@@ -167,12 +126,12 @@ static bool record_has_key(uint32_t record, const uint8_t* key, size_t len) {
     for (bool last = false; !last; word++) {
       uint8_t c = *word & 0x7F;
       last = (*word & 0x80) != 0;
-      bool medial = c == '-' && !last && is_alnum(previous) && is_alnum(word[1] & 0x7F);
+      bool medial = c == '-' && !last && ink_char_name_is_alnum(previous) && ink_char_name_is_alnum(word[1] & 0x7F);
       previous = c;
       if (medial && !keep_hyphens) {
         continue;
       }
-      if (k == len || key[k] != to_lower(c)) {
+      if (k == len || key[k] != ink_char_name_to_lower(c)) {
         return false;
       }
       k++;
@@ -196,14 +155,14 @@ static uint32_t name_code(uint32_t record) {
 }
 
 static bool lookup_unicode(const uint8_t* name, size_t n, uint32_t* out_codes, size_t* out_count, bool* out_sequence) {
-  uint8_t key[CHAR_NAME_MAX_BYTES + 8];
+  uint8_t key[CHAR_NAME_MAX_BYTES + INK_CHAR_NAME_KEY_PADDING];
   size_t len;
-  if (!normalize(name, n, key, &len) || len == 0) {
+  if (!ink_char_name_key(name, n, key, sizeof(key), &len) || len == 0) {
     return false;
   }
   *out_sequence = false;
   *out_count = 1;
-  if (derived_code(key, len, &out_codes[0])) {
+  if (ink_char_name_ascii_code(key, len, &out_codes[0]) || derived_code(key, len, &out_codes[0])) {
     return true;
   }
   uint32_t slot =

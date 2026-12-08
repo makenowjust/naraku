@@ -57,6 +57,9 @@ module GeneratedRules
       generated_source('src/encoding', 'char_names_unicode.h') => {
         generator: g::CharNameTable.method(:generate), args: [UNICODE_VERSION], inputs: unicode
       },
+      generated_source('src/encoding', 'char_names_ascii.h') => {
+        generator: g::CharNameTable.method(:generate_ascii), args: [UNICODE_VERSION], inputs: unicode
+      },
       generated_source('src/encoding', 'string_props_unicode.h') => {
         generator: g::UnicodeTables.method(:string_props), args: [UNICODE_VERSION], inputs: unicode
       },

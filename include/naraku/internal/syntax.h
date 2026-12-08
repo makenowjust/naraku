@@ -91,14 +91,10 @@ typedef enum {
   INK_PATTERN_ENCODING_ASCII_8BIT,
 } ink_pattern_encoding_t;
 
-/** Whether a name of `\N{...}` under `(*unicode_consistent)` names characters of ASCII. */
-typedef bool (*ink_char_name_in_ascii_t)(const nk_pbuf_t* name_buf, bool string_escapes);
-
 /** How the light parser decides the encoding of a pattern, as `nk_pattern_new` does. */
 typedef struct {
   bool fixed_encoding;
   bool no_encoding;
-  ink_char_name_in_ascii_t char_name_in_ascii;
 } ink_light_encoding_options_t;
 
 /**
@@ -131,9 +127,6 @@ nk_error_t ink_switched_encoding(
 
 /** Whether the names of the groups that the parser has read are in ASCII. */
 bool ink_group_names_in_ascii(const nk_parser_t* parser);
-
-/** An `ink_char_name_in_ascii_t` by the names of the characters of Unicode. */
-bool ink_char_name_in_ascii(const nk_pbuf_t* name_buf, bool string_escapes);
 
 /** A property of strings only under both `string_escapes` and `class_sets`. */
 nk_error_t ink_lookup_prop_name(

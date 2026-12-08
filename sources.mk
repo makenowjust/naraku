@@ -41,6 +41,7 @@
 
 NARAKU_COMMON_SOURCES = \
 	src/encoding/char_name.c \
+	src/encoding/char_name_ascii.c \
 	src/encoding/charset/constant_start.c \
 	src/encoding/charset/generated/case_maps_ascii.c \
 	src/encoding/charset/generated/charset_ascii.c \

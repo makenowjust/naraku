@@ -1,6 +1,7 @@
 #include <naraku/syntax.h>
 #include <naraku/internal/arena.h>
 #include <naraku/internal/lex.h>
+#include <naraku/internal/char_name.h>
 #include <naraku/internal/syntax.h>
 
 #include <stdint.h>
@@ -41,8 +42,6 @@ typedef struct {
 
 typedef struct {
   nk_parser_t* parser;
-  // NULL when the encoding is not decided.
-  ink_char_name_in_ascii_t char_name_in_ascii;
   // Besides the characters read as they are written and the names of the groups.
   bool fixes_encoding;
 
@@ -175,10 +174,10 @@ static void read_char_prop(light_parser_t* light, const token_t* tok) {
 }
 
 static void read_char_name(light_parser_t* light, const token_t* tok) {
-  nk_parser_t* parser = light->parser;
+  const nk_pbuf_t* name = &tok->data.char_name.name_buf;
   if (
-    !light->fixes_encoding && (!parser->unicode_consistent || light->char_name_in_ascii == NULL ||
-                               !light->char_name_in_ascii(&tok->data.char_name.name_buf, parser->string_escapes))
+    !light->fixes_encoding && (!light->parser->unicode_consistent ||
+                               !ink_char_name_in_ascii(name->bytes, (size_t)(name->bytes_end - name->bytes)))
   ) {
     light->fixes_encoding = true;
   }
@@ -1417,10 +1416,7 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
     *out_encoding = encoding;
   }
   nk_parser_t parser;
-  light_parser_t light = {
-    .parser = &parser,
-    .char_name_in_ascii = encoding_options != NULL ? encoding_options->char_name_in_ascii : NULL,
-  };
+  light_parser_t light = {.parser = &parser};
   bool recovers_errors = callbacks != NULL && callbacks->error != NULL;
   result.error = ink_parser_init(pattern_bytes, pattern_bytes_end, NULL, scheme, options, &parser);
   if (result.error != NK_SUCCESS) {
@@ -1443,7 +1439,7 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
       if (out_encoding != NULL) {
         *out_encoding = encoding;
       }
-      light = (light_parser_t){.parser = &parser, .char_name_in_ascii = encoding_options->char_name_in_ascii};
+      light = (light_parser_t){.parser = &parser};
       nk_scheme_t switched_scheme = switched == INK_PATTERN_ENCODING_UTF_8 ? NK_SCHEME_UTF_8 : NK_SCHEME_SINGLE_BYTE;
       result.error = ink_parser_init(pattern_bytes, pattern_bytes_end, NULL, switched_scheme, options, &parser);
       if (result.error != NK_SUCCESS) {

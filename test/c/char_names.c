@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../../src/encoding/generated/char_names_ascii.h"
 #include "../../src/encoding/generated/char_names_unicode.h"
 
 #define NAME_MAX 160
@@ -181,6 +182,13 @@ static key_table_t all_keys(void) {
       sequence ? 0 : target.string[1],
       sequence ? (int32_t)r : -1
     );
+  }
+  for (size_t a = 0; a < CHAR_NAME_ASCII_COUNT; a++) {
+    size_t start = CHAR_NAME_ASCII_KEY_STARTS[a];
+    size_t len = CHAR_NAME_ASCII_KEY_STARTS[a + 1] - start;
+    memcpy(name, CHAR_NAME_ASCII_KEYS + start, len);
+    name[len] = '\0';
+    add_key(&table, &cap, name, false, CHAR_NAME_ASCII_CODES[a], -1);
   }
   static const uint32_t L = 19;
   static const uint32_t V = 21;
