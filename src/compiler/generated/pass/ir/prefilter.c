@@ -1677,7 +1677,7 @@ nk_error_t ink_prefilter_reader_fields(
     };
     return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
   }
-  uint32_t flags = 0;
+  ink_prefilter_flag_t flags = 0;
   bool starts_with_3;
   err = ink_prefilter_reader_starts_with(compiler, arena, self, INK_IR_ASSERTION_BEGIN_LINE, &starts_with_3);
   if (err != NK_SUCCESS) {

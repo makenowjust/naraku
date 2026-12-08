@@ -55,7 +55,6 @@ nk_error_t ink_parser_init(
   out_parser->num_capture_groups = 0;
   out_parser->parse_depth = 0;
   out_parser->lookaround_depth = 0;
-  out_parser->last_group_with_flags = NULL;
   out_parser->has_named_captures = false;
   out_parser->capture_entries = NULL;
   out_parser->capture_entries_len = 0;
@@ -144,29 +143,29 @@ static inline void lower_size(size_t* limit, size_t value) {
 
 void ink_parser_write_setting(nk_parser_t* parser, nk_execution_setting_t setting, uint64_t value) {
   nk_execution_settings_t* settings = &parser->execution_settings;
-  nk_pattern_limits_t* written = &settings->pattern_limits;
+  nk_pattern_limits_t* specified = &settings->pattern_limits;
   nk_pattern_limits_t* limits = &parser->limits;
-  settings->written |= (uint32_t)setting;
+  settings->specified |= setting;
   switch (setting) {
     case NK_EXECUTION_SETTING_MAX_INTERVAL_BOUND:
-      written->max_interval_bound = (uint32_t)value;
+      specified->max_interval_bound = (uint32_t)value;
       lower_uint32(&limits->max_interval_bound, (uint32_t)value);
       break;
     case NK_EXECUTION_SETTING_MAX_PARSE_DEPTH:
-      written->max_parse_depth = (uint32_t)value;
+      specified->max_parse_depth = (uint32_t)value;
       lower_uint32(&limits->max_parse_depth, (uint32_t)value);
       break;
     case NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE:
-      written->max_parse_arena_size = (size_t)value;
+      specified->max_parse_arena_size = (size_t)value;
       lower_size(&limits->max_parse_arena_size, (size_t)value);
       lower_size(&parser->arena.size_limit, (size_t)value);
       break;
     case NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE:
-      written->max_parse_stack_size = (size_t)value;
+      specified->max_parse_stack_size = (size_t)value;
       lower_size(&limits->max_parse_stack_size, (size_t)value);
       break;
     case NK_EXECUTION_SETTING_MAX_NFA_SIZE:
-      written->max_nfa_size = (size_t)value;
+      specified->max_nfa_size = (size_t)value;
       lower_size(&limits->max_nfa_size, (size_t)value);
       break;
     case NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE:

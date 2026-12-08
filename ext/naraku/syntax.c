@@ -222,7 +222,7 @@ VALUE naraku_c_parser_warnings_new(const nk_parser_warning_t* warnings, size_t l
 
 VALUE naraku_c_execution_settings_new(const nk_execution_settings_t* settings) {
   VALUE h = rb_hash_new();
-  SET(h, "written", UINT2NUM(settings->written));
+  SET(h, "specified", UINT2NUM(settings->specified));
   SET(h, "pattern_limits", naraku_c_pattern_limits_new(&settings->pattern_limits));
   SET(h, "match_limits", naraku_c_match_limits_new(&settings->match_limits));
   SET(h, "match_options", naraku_c_match_options_new(&settings->match_options));
@@ -559,8 +559,12 @@ static VALUE node_to_h(const parser_data_t* data, const nk_node_t* node) {
       break;
     }
     case NK_NODE_TYPE_GROUP:
-      SET(h, "child", node_to_h(data, ((const nk_group_node_t*)node)->child));
+    {
+      const nk_group_node_t* group = (const nk_group_node_t*)node;
+      SET(h, "has_flags", NK_RBOOL(group->has_flags));
+      SET(h, "child", node_to_h(data, group->child));
       break;
+    }
     case NK_NODE_TYPE_ATOMIC:
       SET(h, "child", node_to_h(data, ((const nk_atomic_node_t*)node)->child));
       break;

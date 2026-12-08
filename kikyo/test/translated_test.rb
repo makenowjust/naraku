@@ -1260,7 +1260,7 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
-  def absence_dfa?(absences) = absences[0].any? { it[0].anybits?(Automaton::ABSENCE_DFA) }
+  def absence_dfa?(absences) = absences[0].any? { it[0].anybits?(C::ABSENCE_DFA) }
 
   def check_memo_locations(calls)
     ir = IR.new

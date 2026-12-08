@@ -18,6 +18,16 @@ child
 
 A member, defined in `lib/naraku/node.rb`.
 
+### `#has_flags?`
+
+```ruby
+has_flags?
+```
+
+(No description.)
+
+A member, defined in `lib/naraku/node.rb`.
+
 ### `#span_length`
 
 ```ruby
@@ -41,6 +51,7 @@ A member, defined in `lib/naraku/node.rb`.
 ## Without a description
 
 - `#child`
+- `#has_flags?`
 - `#span_length`
 - `#span_offset`
 

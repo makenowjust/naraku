@@ -49,6 +49,7 @@ static nk_error_t set_capture_num_impl(nk_node_t* node, uint32_t* next_capture_n
       nk_node_t* child = capture->child;
       nk_group_node_t* group = (nk_group_node_t*)node;
       group->base.type = NK_NODE_TYPE_GROUP;
+      group->has_flags = false;
       group->child = child;
       return set_capture_num_impl(child, next_capture_num);
     }

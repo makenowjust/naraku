@@ -482,18 +482,18 @@ nk_error_t ink_automaton_absences(
   for (size_t index = 0; index < shortest_match_contents->len; index++) {
     size_t entry = shortest_match_contents->items[index].entry;
     bool backward = shortest_match_contents->items[index].backward;
-    uint32_t value;
+    ink_absence_flag_t value;
     bool reusable;
     err = ink_automaton_reusable(compiler, arena, self, entry, index, successors, &reusable);
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);
     }
     if (reusable) {
-      value = INK_AUTOMATON_ABSENCE_REUSABLE;
+      value = INK_ABSENCE_REUSABLE;
     } else {
       value = 0;
     }
-    uint32_t flags = (backward ? INK_AUTOMATON_ABSENCE_BACKWARD : 0) | value;
+    ink_absence_flag_t flags = (backward ? INK_ABSENCE_BACKWARD : 0) | value;
     ink_automaton_absence_automata_optional_t automata;
     INK_ASSERT(self->max_states >= forward_states->len);
     INK_ASSERT(self->max_states - forward_states->len >= backward_states->len);
@@ -542,11 +542,9 @@ nk_error_t ink_automaton_absences(
       compiler,
       arena,
       absences,
-      (ink_automaton_absence_t){
-        .flags = flags | INK_AUTOMATON_ABSENCE_DFA,
-        .search = (uint32_t)search_start,
-        .reverse = (uint32_t)reverse_start
-      }
+      (
+        ink_automaton_absence_t
+      ){.flags = flags | INK_ABSENCE_DFA, .search = (uint32_t)search_start, .reverse = (uint32_t)reverse_start}
     );
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);
@@ -571,9 +569,9 @@ nk_error_t ink_automaton_absences(
   }
   if (!alphabet.present) {
     for (size_t i = 0; i < absences->len; i++) {
-      uint32_t flags = absences->items[i].flags;
+      ink_absence_flag_t flags = absences->items[i].flags;
       absences->items[i] = (ink_automaton_absence_t){
-        .flags = flags & (INK_AUTOMATON_ABSENCE_BACKWARD | INK_AUTOMATON_ABSENCE_REUSABLE),
+        .flags = flags & (INK_ABSENCE_BACKWARD | INK_ABSENCE_REUSABLE),
         .search = 0,
         .reverse = 0
       };

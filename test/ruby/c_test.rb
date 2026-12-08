@@ -640,7 +640,7 @@ class CTest < Minitest::Test
     assert_nil C.parser_postprocess(parser, node)
     assert_equal [{ warning: C::WARN_UNKNOWN_ESCAPE, offset: 33, length: 2 }], C.parser_warnings(parser)
     settings = C.parser_execution_settings(parser)
-    assert_equal C::EXECUTION_SETTING_MAX_PARSE_DEPTH, settings[:written]
+    assert_equal C::EXECUTION_SETTING_MAX_PARSE_DEPTH, settings[:specified]
     assert_equal 10, settings[:pattern_limits][:max_parse_depth]
     fields = C.parser_t(parser)
     assert_equal 1, fields[:num_capture_groups]
@@ -776,7 +776,7 @@ class CTest < Minitest::Test
     assert_instance_of C::Pattern, pattern
     assert_equal [{ warning: C::WARN_UNKNOWN_ESCAPE, offset: 15, length: 2 }], C.pattern_warnings(pattern)
     settings = C.pattern_execution_settings(pattern)
-    assert_equal C::EXECUTION_SETTING_MATCH_TIMEOUT_NS, settings[:written]
+    assert_equal C::EXECUTION_SETTING_MATCH_TIMEOUT_NS, settings[:specified]
     assert_equal 2_000_000_000, settings[:match_limits][:match_timeout_ns]
     cache = C.encoding_cache_new
     [UTF_8, SHIFT_JIS].each do |encoding|

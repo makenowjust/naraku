@@ -382,7 +382,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
 ) {
   const nk_encoding_t* enc = prog->enc;
   nk_scheme_t s = enc->scheme;
-  uint32_t scheme_flags = nk_scheme_info(s)->flags;
+  nk_scheme_flag_t scheme_flags = nk_scheme_info(s)->flags;
   bool ascii = (scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
   // Whether bytes of whole characters that end at a boundary of the characters
   // begin at a boundary too (not so in Shift_JIS).

@@ -51,7 +51,7 @@ module Naraku
     ##
     # :attr_reader: limits
     #
-    # The given limits, each lowered by the one written at the head of the
+    # The given limits, each lowered by the one specified at the head of the
     # pattern.
 
     # The root of the tree of the parser of C, which lives as long as it.
@@ -150,9 +150,9 @@ module Naraku
     def self.warnings(warnings) = warnings.map { Warning.new(code: it[:warning], **it.except(:warning)) }
 
     def self.execution_settings(settings)
-      written = settings[:written]
+      specified = settings[:specified]
       EXECUTION_SETTINGS.each_with_object({}) do |(bit, name, field), result|
-        next unless written.anybits?(bit)
+        next unless specified.anybits?(bit)
 
         result[name] = case field
                        when nil then true

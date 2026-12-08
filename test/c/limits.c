@@ -51,7 +51,7 @@ static void test_execution_settings(const void* arg) {
   if (!CHECK(err == NK_SUCCESS, "init: %d", (int)err)) {
     return;
   }
-  CHECK_EQ(nk_parser_execution_settings(&parser)->written, 0u, "nothing written before parsing");
+  CHECK_EQ(nk_parser_execution_settings(&parser)->specified, 0u, "nothing specified before parsing");
 
   nk_node_t* node = NULL;
   err = nk_parser_parse(&parser, &node);
@@ -59,11 +59,11 @@ static void test_execution_settings(const void* arg) {
 
   const nk_execution_settings_t* settings = nk_parser_execution_settings(&parser);
   CHECK_EQ(
-    settings->written,
+    settings->specified,
     NK_EXECUTION_SETTING_MAX_PARSE_DEPTH | NK_EXECUTION_SETTING_MAX_INTERVAL_BOUND |
       NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS | NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE |
       NK_EXECUTION_SETTING_NO_BACKTRACK | NK_EXECUTION_SETTING_MEMO_TABLE,
-    "written"
+    "specified"
   );
   CHECK_EQ(settings->pattern_limits.max_parse_depth, 5u, "max_parse_depth");
   CHECK_EQ(settings->pattern_limits.max_interval_bound, 2u, "max_interval_bound");
@@ -88,7 +88,7 @@ static void test_execution_settings(const void* arg) {
   nk_parser_free(&parser);
 }
 
-static void check_max_nfa_size_setting(const char* pattern, size_t host_limit, size_t written, size_t limit) {
+static void check_max_nfa_size_setting(const char* pattern, size_t host_limit, size_t specified, size_t limit) {
   nk_parser_options_t options = nk_parser_options_default();
   options.limits.max_nfa_size = host_limit;
   nk_parser_t parser;
@@ -106,8 +106,8 @@ static void check_max_nfa_size_setting(const char* pattern, size_t host_limit, s
   err = nk_parser_parse(&parser, &node);
   CHECK(err == NK_SUCCESS, "parse of %s: %d", pattern, (int)err);
   const nk_execution_settings_t* settings = nk_parser_execution_settings(&parser);
-  CHECK_EQ(settings->written, NK_EXECUTION_SETTING_MAX_NFA_SIZE, "written by %s", pattern);
-  CHECK_EQ(settings->pattern_limits.max_nfa_size, written, "max_nfa_size of %s", pattern);
+  CHECK_EQ(settings->specified, NK_EXECUTION_SETTING_MAX_NFA_SIZE, "specified by %s", pattern);
+  CHECK_EQ(settings->pattern_limits.max_nfa_size, specified, "max_nfa_size of %s", pattern);
   CHECK_EQ(parser.limits.max_nfa_size, limit, "the limit of max_nfa_size of %s", pattern);
   nk_parser_free(&parser);
 }
