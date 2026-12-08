@@ -104,11 +104,12 @@ static bool get_prop(case_call_t* call, const char* name, nk_char_prop_t* out) {
       return false;
     }
   }
-  nk_error_t err = nk_prop_lookup(p, len, out);
-  if (err != NK_SUCCESS) {
+  nk_prop_name_t prop;
+  if (nk_prop_name_lookup(p, len, &prop) != NK_SUCCESS || prop.kind != NK_PROP_NAME_CHAR) {
     case_bad_input(call, "unknown property: %s", name);
     return false;
   }
+  *out = prop.char_prop;
   return true;
 }
 
@@ -446,10 +447,13 @@ static void op_prop_id(case_call_t* call) {
       return;
     }
   }
-  nk_char_prop_t char_prop;
-  nk_error_t err = nk_prop_lookup(p, len, &char_prop);
+  nk_prop_name_t prop;
+  nk_error_t err = nk_prop_name_lookup(p, len, &prop);
+  if (err == NK_SUCCESS && prop.kind != NK_PROP_NAME_CHAR) {
+    err = NK_ERR_INVALID_CHAR_PROP_NAME;
+  }
   if (err == NK_SUCCESS) {
-    case_result_int(call, NULL, char_prop);
+    case_result_int(call, NULL, prop.char_prop);
   } else {
     case_result_word(call, NULL, error_name(err));
   }

@@ -60,7 +60,7 @@ class CharsetTest < Minitest::Test
 
   }.freeze
 
-  def char_prop(name) = Naraku::Encoding.prop_lookup(name)
+  def char_prop(name) = Naraku::Encoding.prop_name_lookup(name).char_prop
 
   UNICODE_VERSION = Unicode::VERSION
 

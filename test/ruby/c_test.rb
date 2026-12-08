@@ -257,10 +257,9 @@ class CTest < Minitest::Test
   end
 
   def test_properties
-    assert_equal 1, C.prop_lookup('Alpha')
-    assert_c_error(C::ERR_INVALID_CHAR_PROP_NAME) { C.prop_lookup('Foo') }
+    assert_equal({ kind: C::PROP_NAME_CHAR, char_prop: 1, string_prop: 0 }, C.prop_name_lookup('Alpha'))
     assert_c_error(C::ERR_INVALID_CHAR_PROP_NAME) { C.prop_name_lookup('Foo') }
-    assert_raises(TypeError) { C.prop_lookup(nil) }
+    assert_raises(TypeError) { C.prop_name_lookup(nil) }
     assert_raises(TypeError) { C.prop_name_lookup(1) }
     assert_equal C::PROP_UNSUPPORTED, C.encoding_prop_kind(UTF_8, C::CHARSET_COMPAT, 0xFFFF_FFFF)
     refute C.encoding_has(UTF_8, C::CHARSET_COMPAT, 0x61, 0xFFFF_FFFF)
@@ -270,7 +269,7 @@ class CTest < Minitest::Test
   def test_encoding_cache
     cache = C.encoding_cache_new
     assert_instance_of C::EncodingCache, cache
-    hiragana = C.prop_lookup('Hiragana')
+    hiragana = C.prop_name_lookup('Hiragana')[:char_prop]
     ranges = C.encoding_prop_ranges_cached(UTF_8, C::CHARSET_COMPAT, hiragana, cache)
     assert_equal 0x3041..0x3096, ranges.first
     assert_predicate ranges, :frozen?
@@ -624,7 +623,7 @@ class CTest < Minitest::Test
 
   def test_error_class
     assert_equal StandardError, C::Error.superclass
-    error = assert_raises(C::Error) { C.prop_lookup('Foo') }
+    error = assert_raises(C::Error) { C.prop_name_lookup('Foo') }
     assert_equal C::ERR_INVALID_CHAR_PROP_NAME, error.code
     assert_equal 'invalid character property name', error.message
     assert_nil C::Error.new('an error').code
@@ -1131,8 +1130,8 @@ class CTest < Minitest::Test
   # ---- `Naraku::Internal`, the functions of the internal headers
 
   def test_internal_lookup_prop_name
-    assert_equal({ kind: C::PROP_NAME_CHAR, char_prop: C.prop_lookup('Lu'), string_prop: 0 },
-                 Naraku::Internal.lookup_prop_name(SHIFT_JIS, C::CHARSET_CONSISTENT, false, false, 'Lu'))
+    assert_equal C.prop_name_lookup('Lu'),
+                 Naraku::Internal.lookup_prop_name(SHIFT_JIS, C::CHARSET_CONSISTENT, false, false, 'Lu')
     assert_c_error(C::ERR_UNSUPPORTED_CHAR_PROPERTY_IN_PATTERN) do
       Naraku::Internal.lookup_prop_name(SHIFT_JIS, C::CHARSET_COMPAT, false, false, 'Lu')
     end

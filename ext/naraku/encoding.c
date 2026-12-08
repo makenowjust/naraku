@@ -135,13 +135,6 @@ VALUE naraku_c_prop_name_new(const nk_prop_name_t* prop) {
   return h;
 }
 
-static VALUE c_prop_lookup(VALUE self, VALUE name) {
-  StringValue(name);
-  nk_char_prop_t char_prop = 0;
-  naraku_c_check_error(nk_prop_lookup(NARAKU_BYTES_PTR(name), NARAKU_BYTES_LEN(name), &char_prop));
-  return UINT2NUM(char_prop);
-}
-
 static VALUE c_prop_name_lookup(VALUE self, VALUE name) {
   StringValue(name);
   nk_prop_name_t prop = {NK_PROP_NAME_CHAR, 0, 0};
@@ -807,7 +800,6 @@ void Init_naraku_encoding(void) {
   rb_define_alloc_func(cGraphemeCache, grapheme_cache_alloc);
 
   rb_define_module_function(mC, "encoding_t", c_encoding_t, 1);
-  rb_define_module_function(mC, "prop_lookup", c_prop_lookup, 1);
   rb_define_module_function(mC, "prop_name_lookup", c_prop_name_lookup, 1);
   rb_define_module_function(mC, "encoding_prop_kind", c_encoding_prop_kind, 3);
   rb_define_module_function(mC, "encoding_has", c_encoding_has, 4);

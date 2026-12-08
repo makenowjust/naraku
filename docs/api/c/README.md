@@ -14,7 +14,7 @@ as the compiler reads them and their documentation comments
 | [naraku_prism.h](naraku_prism.md) | 9 | 0 |
 | [naraku/arena.h](naraku/arena.md) | 5 | 3 |
 | [naraku/common.h](naraku/common.md) | 8 | 8 |
-| [naraku/encoding.h](naraku/encoding.md) | 169 | 99 |
+| [naraku/encoding.h](naraku/encoding.md) | 168 | 99 |
 | [naraku/engine.h](naraku/engine.md) | 35 | 0 |
 | [naraku/error.h](naraku/error.md) | 8 | 0 |
 | [naraku/limits.h](naraku/limits.md) | 15 | 9 |

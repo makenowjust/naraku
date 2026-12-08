@@ -182,14 +182,6 @@ NARAKU_EXPORTED_DATA NARAKU_CONST_UNLESS_IMPORTED nk_encoding_t nk_encoding_gb19
 typedef uint32_t nk_char_prop_t;
 
 /**
- * Resolves a property name (as in `\p{...}`) to a property of characters,
- * ignoring ASCII case, `_`, `-` and the ASCII white space as UAX44-LM3, but not
- * an initial "is". A property of strings is `NK_ERR_INVALID_CHAR_PROP_NAME`.
- */
-NARAKU_EXPORTED_FUNCTION
-nk_error_t nk_prop_lookup(const uint8_t* name, size_t n, nk_char_prop_t* out_char_prop);
-
-/**
  * A property of strings (`RGI_Emoji` and its parts); the numbers are above
  * every property of characters.
  */
@@ -209,8 +201,8 @@ typedef struct {
 } nk_prop_name_t;
 
 /**
- * Resolves a property name to a property of characters or of strings, as
- * `nk_prop_lookup` does.
+ * Resolves a `\p{...}` name to a property of characters or of strings. Names
+ * match loosely as UAX44-LM3, but an initial "is" is not ignored.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_prop_name_lookup(const uint8_t* name, size_t n, nk_prop_name_t* out_prop);

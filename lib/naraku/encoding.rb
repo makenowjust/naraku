@@ -356,13 +356,6 @@ module Naraku
     # The encoding of the `Naraku::C::Encoding` `c_encoding`.
     def self.from_c(c_encoding) = BY_C_ENCODING.fetch(c_encoding)
 
-    # The number of the property of characters that the name `name` of
-    # `\p{...}` names (`nk_prop_lookup`). Raises `Naraku::Error` for an
-    # unknown name, also for the name of a property of strings.
-    def self.prop_lookup(name)
-      C.prop_lookup(name)
-    end
-
     # The property of characters or of strings that the name `name` of
     # `\p{...}` names (`nk_prop_name_lookup`). Raises `Naraku::Error` for an
     # unknown name.
@@ -739,7 +732,12 @@ module Naraku
     end
 
     def char_prop(prop)
-      prop.is_a?(String) ? Encoding.prop_lookup(prop) : prop
+      return prop unless prop.is_a?(String)
+
+      name = Encoding.prop_name_lookup(prop)
+      raise Error.from_code(C::ERR_INVALID_CHAR_PROP_NAME) unless name.kind == :char
+
+      name.char_prop
     end
 
     def charset_mode(mode)

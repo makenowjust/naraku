@@ -159,13 +159,16 @@ static nk_error_t derive_ranges(void) {
   }
   nk_error_t err = NK_SUCCESS;
   for (size_t i = 0; i < sizeof(queries) / sizeof(queries[0]) && err == NK_SUCCESS; i++) {
-    nk_char_prop_t char_prop;
-    if (nk_prop_lookup((const uint8_t*)queries[i].name, strlen(queries[i].name), &char_prop) != NK_SUCCESS) {
+    nk_prop_name_t prop;
+    if (
+      nk_prop_name_lookup((const uint8_t*)queries[i].name, strlen(queries[i].name), &prop) != NK_SUCCESS ||
+      prop.kind != NK_PROP_NAME_CHAR
+    ) {
       fprintf(stderr, "unknown property: %s\n", queries[i].name);
       abort();
     }
     nk_ranges_t ranges;
-    err = nk_encoding_prop_ranges_cached(queries[i].enc, NK_CHARSET_CONSISTENT, char_prop, cache, &ranges);
+    err = nk_encoding_prop_ranges_cached(queries[i].enc, NK_CHARSET_CONSISTENT, prop.char_prop, cache, &ranges);
     if (err == NK_SUCCESS && ranges.len == 0) {
       fprintf(stderr, "no ranges: %s\n", queries[i].name);
       abort();

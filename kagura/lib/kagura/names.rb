@@ -13,13 +13,13 @@ module Kagura
 
     # Of the compat charsets of the encodings not of Unicode; XPosixPunct is
     # internal.
-    POSIX_PROPS = (Naraku::Encoding.prop_lookup('Alpha')..Naraku::Encoding.prop_lookup('Punct')).to_a -
-                  [Naraku::Encoding.prop_lookup('XPosixPunct')]
+    POSIX_PROPS = (Naraku::Encoding.prop_name_lookup('Alpha').char_prop..Naraku::Encoding.prop_name_lookup('Punct').char_prop).to_a -
+                  [Naraku::Encoding.prop_name_lookup('XPosixPunct').char_prop]
 
     # Of the compat charsets of the Japanese encodings, besides the POSIX ones.
-    JIS_SCRIPT_PROPS = %w[Latin Greek Cyrillic Hiragana Katakana Han].map { Naraku::Encoding.prop_lookup(it) }
+    JIS_SCRIPT_PROPS = %w[Latin Greek Cyrillic Hiragana Katakana Han].map { Naraku::Encoding.prop_name_lookup(it).char_prop }
 
-    NEWLINE_PROP = Naraku::Encoding.prop_lookup('Newline')
+    NEWLINE_PROP = Naraku::Encoding.prop_name_lookup('Newline').char_prop
 
     MAX_NAME_LENGTH = 256
 

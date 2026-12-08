@@ -183,16 +183,6 @@ A property of characters, one namespace for all charsets; 0..14 are in the
 order of Onigmo's `ONIGENC_CTYPE_*`. A number out of
 `NK_MIN_CHAR_PROP..NK_MAX_CHAR_PROP` is a property that no charset has.
 
-## `nk_prop_lookup`
-
-```c
-nk_error_t nk_prop_lookup(const uint8_t* name, size_t n, nk_char_prop_t* out_char_prop);
-```
-
-Resolves a property name (as in `\p{...}`) to a property of characters,
-ignoring ASCII case, `_`, `-` and the ASCII white space as UAX44-LM3, but not
-an initial "is". A property of strings is `NK_ERR_INVALID_CHAR_PROP_NAME`.
-
 ## `nk_string_prop_t`
 
 ```c
@@ -234,8 +224,8 @@ The property a name names; the field of the other kind is 0.
 nk_error_t nk_prop_name_lookup(const uint8_t* name, size_t n, nk_prop_name_t* out_prop);
 ```
 
-Resolves a property name to a property of characters or of strings, as
-`nk_prop_lookup` does.
+Resolves a `\p{...}` name to a property of characters or of strings. Names
+match loosely as UAX44-LM3, but an initial "is" is not ignored.
 
 ## `nk_prop_kind_t`
 

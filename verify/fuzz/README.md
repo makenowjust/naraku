@@ -49,7 +49,7 @@ Each target in `targets/` fuzzes some functions of Naraku.
 | `case_map` | `nk_encoding_case_map` |
 | `normalize` | `nk_encoding_normalize`, `nk_encoding_is_normalized` |
 | `grapheme` | `nk_encoding_grapheme_*` |
-| `names` | `nk_prop_lookup`, `nk_prop_name_lookup`, `nk_encoding_char_name_lookup` |
+| `names` | `nk_prop_name_lookup`, `nk_encoding_char_name_lookup` |
 | `parser` | `nk_parser_parse`, `nk_parser_postprocess`, `nk_parse_light` |
 | `engine` | `ink_program_new`, `ink_match_at`, `ink_search_again`, `nk_search` |
 

@@ -8,7 +8,7 @@ class EncodingLookupTest < Minitest::Test
 
   def test_prop_name_lookup_finds_both_kinds
     lu = Naraku::Encoding.prop_name_lookup('Lu')
-    assert_equal Naraku::Encoding::PropName.new(kind: :char, char_prop: Naraku::Encoding.prop_lookup('Lu'), string_prop: nil), lu
+    assert_equal Naraku::Encoding::PropName.new(kind: :char, char_prop: Naraku::C.prop_name_lookup('Lu')[:char_prop], string_prop: nil), lu
     emoji = Naraku::Encoding.prop_name_lookup('RGI_Emoji')
     assert_pattern { emoji => Naraku::Encoding::PropName[kind: :string, char_prop: nil, string_prop: Integer] }
     assert_equal emoji, Naraku::Encoding.prop_name_lookup('rgi emoji')
@@ -89,6 +89,8 @@ class EncodingLookupTest < Minitest::Test
       assert_predicate result, :frozen?
       assert(result.all? { it.frozen? && !it.exclude_end? })
     end
+    error = assert_raises(Naraku::Error) { UTF_8.prop_ranges('RGI_Emoji') }
+    assert_equal Naraku::C::ERR_INVALID_CHAR_PROP_NAME, error.code
   end
 
   def test_unicode_upper_or_titlecase
@@ -105,7 +107,7 @@ class EncodingLookupTest < Minitest::Test
     assert_equal :derived, Naraku::Encoding::UTF8_KDDI.string_prop_kind(string_prop, mode: :consistent)
     assert_equal :unsupported, SHIFT_JIS.string_prop_kind(string_prop)
     assert_equal :static, SHIFT_JIS.string_prop_kind(string_prop, mode: :consistent)
-    assert_equal :unsupported, UTF_8.string_prop_kind(Naraku::Encoding.prop_lookup('Lu'))
+    assert_equal :unsupported, UTF_8.string_prop_kind(Naraku::Encoding.prop_name_lookup('Lu').char_prop)
   end
 
   def test_string_prop_strings

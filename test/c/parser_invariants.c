@@ -694,10 +694,12 @@ parse_char_prop_with(const nk_encoding_t* enc, const char* pattern, bool consist
 static void test_strict_char_prop_ascii(const void* arg) {
   (void)arg;
   const nk_encoding_t* const encodings[] = {&nk_encoding_us_ascii, &nk_encoding_ascii_8bit};
-  nk_char_prop_t lu;
-  nk_char_prop_t cn;
-  CHECK(nk_prop_lookup((const uint8_t*)"Lu", 2, &lu) == NK_SUCCESS, "Lu");
-  CHECK(nk_prop_lookup((const uint8_t*)"Cn", 2, &cn) == NK_SUCCESS, "Cn");
+  nk_prop_name_t lu_name;
+  nk_prop_name_t cn_name;
+  CHECK(nk_prop_name_lookup((const uint8_t*)"Lu", 2, &lu_name) == NK_SUCCESS, "Lu");
+  CHECK(nk_prop_name_lookup((const uint8_t*)"Cn", 2, &cn_name) == NK_SUCCESS, "Cn");
+  nk_char_prop_t lu = lu_name.char_prop;
+  nk_char_prop_t cn = cn_name.char_prop;
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
   for (size_t e = 0; e < sizeof(encodings) / sizeof(encodings[0]); e++) {
     const nk_encoding_t* enc = encodings[e];

@@ -63,30 +63,8 @@ static void check_lookup(
   bool known = find_sorted(names, normalized, normalized_len, &expected);
   bool string = expected >= NK_MIN_STRING_PROP;
   uint32_t expected_id = expected;
-  nk_char_prop_t char_prop = 0;
-  nk_error_t err = nk_prop_lookup(exact, len, &char_prop);
   nk_prop_name_t prop = {NK_PROP_NAME_CHAR, 0, 0};
   nk_error_t name_err = nk_prop_name_lookup(exact, len, &prop);
-  if (known && !string) {
-    CHECK(
-      err == NK_SUCCESS && char_prop == expected_id,
-      "\"%.*s\": %d, char_prop %u (expected %u)",
-      (int)len,
-      (const char*)name,
-      (int)err,
-      char_prop,
-      expected_id
-    );
-  } else {
-    CHECK(
-      err == NK_ERR_INVALID_CHAR_PROP_NAME,
-      "\"%.*s\" is found as a property of characters: %d, char_prop %u",
-      (int)len,
-      (const char*)name,
-      (int)err,
-      char_prop
-    );
-  }
   if (known) {
     nk_prop_name_kind_t kind = string ? NK_PROP_NAME_STRING : NK_PROP_NAME_CHAR;
     CHECK(
