@@ -1,6 +1,6 @@
 # Fuzzing
 
-This directory contains the fuzzing of Naraku with [libFuzzer](https://llvm.org/docs/LibFuzzer.html).
+This directory contains the resources for fuzzing Naraku with [libFuzzer](https://llvm.org/docs/LibFuzzer.html).
 The fuzzing runs the functions of Naraku under AddressSanitizer and UBSan on generated inputs, and checks not only that nothing crashes but also that the results agree with the oracles of the tests in C (`test/c`).
 It does not run on CI: run it after a change to the code that it checks.
 
