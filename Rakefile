@@ -269,7 +269,8 @@ namespace :test do
   task(tools: 'data:unicode') { run_ruby_tests('test/tools') }
 
   desc 'Run the tests of the builds (test/builds): the sources for prism and of each encoding alone, ' \
-       'the imported data, the allocator of the host and the public headers (JOBS= processes of make)'
+       'the imported data, the allocator of the host, the public headers and the programs written for Onigmo ' \
+       '(JOBS= processes of make)'
   task(:builds) { run_ruby_tests('test/builds') }
 end
 

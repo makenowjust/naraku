@@ -111,6 +111,13 @@ class BuildsTest < Minitest::Test
     run_program(output('xallocator', 'xallocator'))
   end
 
+  def test_onigmo_programs_run_on_naraku
+    build('onigmo_programs')
+    %w[naraku/onigmo_program naraku/oniguruma_program].each do |program|
+      run_program(output('onigmo_programs', program))
+    end
+  end
+
   def test_public_headers_do_not_read_the_internal_headers
     build('public_headers')
     read = File.readlines(output('public_headers', 'included.txt'), chomp: true)
