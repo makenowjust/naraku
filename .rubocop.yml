@@ -18,6 +18,7 @@ AllCops:
     - 'vendor/**/*'
     - '.ruby-lsp/**/*'
     - 'tools/**/*.{md,rbs}'
+    - 'kagura/**/*.md'
     - 'kikyo/**/*.{md,rbs}'
     - 'test/c/**/*'
     - 'test/cases/**/*'
