@@ -513,19 +513,16 @@ module Naraku
       result.bytes
     end
 
-    # How the charset of `mode` has the property of characters `prop`, a name
-    # or its number (`nk_encoding_prop_kind`): `:unsupported`, `:static` or
-    # `:derived`. Raises `Naraku::Error` for an unknown name.
+    # How the charset of `mode` has the property of characters `prop`
+    # (`nk_encoding_prop_kind`): `:unsupported`, `:static` or `:derived`.
     def prop_kind(prop, mode: :compat)
-      char_prop = char_prop(prop)
-      PROP_KINDS[C.encoding_prop_kind(@c_encoding, charset_mode(mode), char_prop)]
+      PROP_KINDS[C.encoding_prop_kind(@c_encoding, charset_mode(mode), prop)]
     end
 
     # Whether the code `code` has the property of characters `prop` in the
     # charset of `mode` (`nk_encoding_has`).
     def has?(code, prop, mode: :compat)
-      char_prop = char_prop(prop)
-      C.encoding_has(@c_encoding, charset_mode(mode), code, char_prop)
+      C.encoding_has(@c_encoding, charset_mode(mode), code, prop)
     end
 
     # Whether the code `code` begins a constant name of Ruby with the charset
@@ -540,10 +537,9 @@ module Naraku
     # (`nk_encoding_prop_ranges_cached`). Raises `Naraku::Error` for a
     # property that the charset does not have.
     def prop_ranges(prop, mode: :compat)
-      char_prop = char_prop(prop)
       mode = charset_mode(mode)
       with_encoding_cache do |cache|
-        C.encoding_prop_ranges_cached(@c_encoding, mode, char_prop, cache)
+        C.encoding_prop_ranges_cached(@c_encoding, mode, prop, cache)
       end
     end
 
@@ -729,15 +725,6 @@ module Naraku
 
     def bytes_of(bytes)
       bytes.is_a?(String) ? bytes : String.new(bytes)
-    end
-
-    def char_prop(prop)
-      return prop unless prop.is_a?(String)
-
-      name = Encoding.prop_name_lookup(prop)
-      raise Error.from_code(C::ERR_INVALID_CHAR_PROP_NAME) unless name.kind == :char
-
-      name.char_prop
     end
 
     def charset_mode(mode)

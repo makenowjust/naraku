@@ -571,9 +571,8 @@ Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_offset_of`](../../c/narak
 prop_kind(prop, mode: :compat)
 ```
 
-How the charset of `mode` has the property of characters `prop`, a name
-or its number ([`nk_encoding_prop_kind`](../../c/naraku/encoding.md#nk_encoding_prop_kind)): `:unsupported`, `:static` or
-`:derived`. Raises [`Naraku::Error`](C/Error.md) for an unknown name.
+How the charset of `mode` has the property of characters `prop`
+([`nk_encoding_prop_kind`](../../c/naraku/encoding.md#nk_encoding_prop_kind)): `:unsupported`, `:static` or `:derived`.
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_prop_kind`](../../c/naraku/encoding.md#nk_encoding_prop_kind) (through [`Naraku::C.encoding_prop_kind`](C.md#encoding_prop_kind)).
 
