@@ -693,12 +693,10 @@ int onig_region_set(OnigRegion* region, int at, int beg, int end) {
     return ONIGERR_INVALID_ARGUMENT;
   }
   if (at >= region->allocated) {
-    int num_regs = region->num_regs;
     int r = onig_region_resize(region, at + 1);
     if (r != ONIG_NORMAL) {
       return r;
     }
-    region->num_regs = num_regs;
   }
   region->beg[at] = beg;
   region->end[at] = end;
