@@ -197,6 +197,10 @@ module EnginePrefilterTest
     end
   end
 
+  def test_rarest_bytes_of_the_long_cases
+    assert_equal %w[l d], rarest_bytes('needle')
+  end
+
   def test_needle_of_a_long_literal
     max = Naraku::Compiler::Prefilter::Rows::MAX_ROW_LEN
     literal = Array.new(4 * max) { |i| (97 + ((i * 7) % 26)).chr }.join
@@ -228,6 +232,12 @@ module EnginePrefilterTest
   def needle(pattern)
     args = lower_tree(pattern.b, Naraku.parse(pattern.b, UTF_8), UTF_8)
     [args[-2][0], args[1][args[-2][1]]]
+  end
+
+  def rarest_bytes(pattern)
+    args = lower_tree(pattern.b, Naraku.parse(pattern.b, UTF_8), UTF_8)
+    _, str, offset, offset2 = args[-2]
+    [args[1][str][offset], args[1][str][offset2]]
   end
 
   def describe(pattern, enc, optimize: true)

@@ -19,9 +19,9 @@ module EngineTimeoutTest
 
   LONG_MATCHINGS = [
     [:backtrack, '\A(?:ab|a)*c', 'a' * 100_000],
-    [:backtrack, '\A[a-z]*\d', 'a' * 100_000],
-    [:backtrack, '\A(a{1000})(?:\1)*b', 'a' * 100_000],
-    [:backtrack, '(?i)\A(a{1000})(?:\1)*b', 'a' * 100_000],
+    [:backtrack, '\A[a-z]*\d', 'a' * 100_000, :loop_set],
+    [:backtrack, '\A(a{1000})(?:\1)*b', 'a' * 100_000, :back_ref],
+    [:backtrack, '(?i)\A(a{1000})(?:\1)*b', 'a' * 100_000, :back_ref_fold],
     [:pike, '\A[a-z]*\d', 'a' * 100_000],
     [:dfa, '\A[a-z]*\d', 'a' * (1 << 20)],
   ].freeze
@@ -92,6 +92,27 @@ module EngineTimeoutTest
         assert_equal 2, prog.interrupt_calls, "#{engine} #{source} in #{filler}"
       end
     end
+  end
+
+  def test_instructions_of_the_long_matchings
+    LONG_MATCHINGS.each do |_, source, _, insn|
+      assert_includes insn_names(source), insn, source if insn
+    end
+  end
+
+  def test_prefilters_of_the_scans
+    internal = Naraku::Internal
+    literal = [internal::PREFILTER_LITERAL, false]
+    table = [internal::PREFILTER_NONE, true]
+    expected = [literal, literal, [internal::PREFILTER_LITERALS, false], [internal::PREFILTER_SETS, false], table, table]
+    actual = SCANNED.map do |source, _|
+      kind, _, _, _, _, _, flags = lower(source)[-2]
+      [kind, flags.anybits?(internal::PREFILTER_HEAD)]
+    end
+    assert_equal expected, actual
+    args = lower('needle')
+    _, str, offset, offset2 = args[-2]
+    assert_equal %w[l d], [args[1][str][offset], args[1][str][offset2]]
   end
 
   def test_stops_between_the_tries
@@ -207,6 +228,10 @@ module EngineTimeoutTest
   def compile(source, **)
     compile_tree(source.b, Naraku.parse(source.b, ENC), ENC, **)
   end
+
+  def lower(source) = lower_tree(source.b, Naraku.parse(source.b, ENC), ENC)
+
+  def insn_names(source) = lower(source)[0].each_slice(4).map { Naraku::Program::INSNS[it[0]][0] }.uniq
 
   def program(source, engine)
     prog = compile(source)
