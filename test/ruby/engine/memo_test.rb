@@ -682,7 +682,7 @@ module EngineMemoTest
       regexp = new_regexp(source.b, ENC)
       program = regexp.program(ENC)
       program.clock_step = 1_000_000
-      program.match_limits = { match_timeout_ns: 1 }
+      program.match_limits = program.match_limits.with(match_timeout_ns: 1)
       error = assert_raises(Naraku::Error, source) { search(regexp, 'a' * 60, :never) }
       assert_equal 'the matching ran longer than its timeout', error.message, source
       assert_equal [range, [nil]], search(regexp, 'a' * 60, :always), source

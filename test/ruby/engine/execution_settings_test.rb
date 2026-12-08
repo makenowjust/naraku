@@ -7,7 +7,7 @@ module EngineExecutionSettingsTest
 
   ENC = Naraku::Encoding::UTF_8
 
-  DEFAULTS = Naraku::Program::DEFAULT_MATCH_LIMITS
+  DEFAULTS = Naraku::MatchLimits::DEFAULT
 
   TIMEOUT = 'the matching ran longer than its timeout'
   STACK_LIMIT = 'the matching used more stack than its limit'
@@ -20,23 +20,52 @@ module EngineExecutionSettingsTest
     match_timeout_ns: ->(n) { format('(*timeout=%d.%09d)', n / 1_000_000_000, n % 1_000_000_000) },
   }.freeze
 
+  def test_match_limits
+    assert_equal Naraku::MatchLimits.new(
+      max_match_stack_size: Naraku::C::DEFAULT_MAX_MATCH_STACK_SIZE, max_memo_table_size: Naraku::C::DEFAULT_MAX_MEMO_TABLE_SIZE,
+      max_dfa_cache_size: Naraku::C::DEFAULT_MAX_DFA_CACHE_SIZE, match_timeout_ns: nil
+    ), DEFAULTS
+    assert_equal Naraku::C::DEFAULT_MATCH_TIMEOUT_NS, DEFAULTS.to_ext[:match_timeout_ns]
+    assert_raises(ArgumentError) { Naraku::MatchLimits.new(timeout: 1) }
+
+    limits = Naraku::MatchLimits.new(max_match_stack_size: 1, max_memo_table_size: 2, max_dfa_cache_size: 3, match_timeout_ns: 4)
+    assert_equal({ max_match_stack_size: 1, max_memo_table_size: 2, max_dfa_cache_size: 3, match_timeout_ns: 4 }, limits.to_ext)
+    assert_equal limits, Naraku::MatchLimits.from_ext(limits.to_ext)
+    assert_equal limits, compile('a', match_limits: limits).match_limits
+
+    size_max = [-1].pack('j').unpack1('J')
+    unlimited = DEFAULTS.with(max_match_stack_size: nil, max_memo_table_size: nil, match_timeout_ns: nil)
+    assert_equal DEFAULTS.to_ext.merge(max_match_stack_size: size_max, max_memo_table_size: size_max, match_timeout_ns: 0),
+                 unlimited.to_ext
+    assert_equal unlimited, Naraku::MatchLimits.from_ext(unlimited.to_ext)
+    assert_equal unlimited, compile('a', match_limits: unlimited).match_limits
+  end
+
   def test_limits_lowered_by_the_pattern
     LIMIT_SWITCHES.each do |field, switch|
       host = 1_000_000
       { 999_999 => 999_999, 1_000_001 => host, 1 => 1 }.each do |written, expected|
-        prog = compile("#{switch.call(written)}a", match_limits: { field => host })
-        assert_equal DEFAULTS.merge(field => expected), prog.match_limits, "#{field}: #{written} written"
+        prog = compile("#{switch.call(written)}a", match_limits: DEFAULTS.with(field => host))
+        assert_equal DEFAULTS.with(field => expected), prog.match_limits, "#{field}: #{written} written"
       end
       prog = compile("#{switch.call(1_000)}a")
-      assert_equal DEFAULTS.merge(field => 1_000), prog.match_limits, field
+      assert_equal DEFAULTS.with(field => 1_000), prog.match_limits, field
     end
   end
 
-  def test_timeout_of_the_host_of_zero
-    prog = compile('(*timeout=2.5)a', match_limits: { match_timeout_ns: 0 })
-    assert_equal 2_500_000_000, prog.match_limits[:match_timeout_ns]
-    assert_equal 0, compile('a', match_limits: { match_timeout_ns: 0 }).match_limits[:match_timeout_ns]
-    assert_equal 2_500_000_000, new_regexp('(*timeout=2.5)a'.b, ENC).program.match_limits[:match_timeout_ns]
+  def test_timeout_of_the_host_without_a_timeout
+    prog = compile('(*timeout=2.5)a', match_limits: DEFAULTS.with(match_timeout_ns: nil))
+    assert_equal 2_500_000_000, prog.match_limits.match_timeout_ns
+    assert_nil compile('a', match_limits: DEFAULTS.with(match_timeout_ns: nil)).match_limits.match_timeout_ns
+    assert_equal 2_500_000_000, new_regexp('(*timeout=2.5)a'.b, ENC).program.match_limits.match_timeout_ns
+  end
+
+  def test_sizes_of_the_host_without_a_limit
+    %i[max_match_stack_size max_memo_table_size].each do |field|
+      prog = compile("#{LIMIT_SWITCHES[field].call(1_000)}a", match_limits: DEFAULTS.with(field => nil))
+      assert_equal 1_000, prog.match_limits.public_send(field), field
+      assert_nil compile('a', match_limits: DEFAULTS.with(field => nil)).match_limits.public_send(field), field
+    end
   end
 
   def test_limits_of_a_matching
@@ -44,7 +73,7 @@ module EngineExecutionSettingsTest
     prog = compile('(*timeout=0.000000001)\A[a-z]*\d')
     prog.engine = :backtrack
     assert_stops(TIMEOUT) { prog.match_at(string, 0) }
-    prog.match_limits = { match_timeout_ns: 1 << 40 }
+    prog.match_limits = prog.match_limits.with(match_timeout_ns: 1 << 40)
     assert_nil prog.match_at(string, 0)
     prog.match_limits = nil
     assert_stops(TIMEOUT) { prog.match_at(string, 0) }
@@ -52,7 +81,7 @@ module EngineExecutionSettingsTest
     prog = compile('(**max_match_stack_size=4096)\A(a|b)*c')
     prog.engine = :backtrack
     assert_stops(STACK_LIMIT) { prog.match_at(string, 0) }
-    prog.match_limits = { max_match_stack_size: 64 << 20 }
+    prog.match_limits = prog.match_limits.with(max_match_stack_size: 64 << 20)
     assert_nil prog.match_at(string, 0)
   end
 
@@ -84,15 +113,15 @@ module EngineExecutionSettingsTest
     expected.each do |strategy, results|
       [nil, 80, 64, 0].zip(results) do |limit, result|
         prog = compile("(**memo_table=#{strategy})#{EXPONENTIAL}",
-                       match_limits: limit && { max_memo_table_size: limit })
+                       match_limits: DEFAULTS.with(max_memo_table_size: limit))
         prog.clock_step = 1_000_000
-        prog.match_limits = { match_timeout_ns: 100_000_000 }
+        prog.match_limits = prog.match_limits.with(match_timeout_ns: 100_000_000)
         name = "#{strategy} within #{limit.inspect}"
         assert_equal result, visits_or_error(prog, 'a' * 300), name
       end
     end
     { auto: MEMO_LIMIT, keep_all: MEMO_LIMIT, evict: 0, none: 0 }.each do |strategy, result|
-      prog = compile("(**memo_table=#{strategy})#{EXPONENTIAL}", match_limits: { max_memo_table_size: 0 })
+      prog = compile("(**memo_table=#{strategy})#{EXPONENTIAL}", match_limits: DEFAULTS.with(max_memo_table_size: 0))
       assert_equal result, visits_or_error(prog, 'a' * 16), strategy
     end
   end
@@ -101,7 +130,7 @@ module EngineExecutionSettingsTest
     source = '\A(?:a|aa)*(a)\1b'
     refute_predicate new_regexp(source.b, ENC), :linear_time?
     { auto: 0, keep_all: MEMO_LIMIT, evict: 0 }.each do |strategy, result|
-      prog = compile(source, match_limits: { max_memo_table_size: 0 }, match_options: { memo_table: strategy })
+      prog = compile(source, match_limits: DEFAULTS.with(max_memo_table_size: 0), match_options: { memo_table: strategy })
       assert_equal result, visits_or_error(prog, 'a' * 16), strategy
     end
   end
@@ -128,7 +157,7 @@ module EngineExecutionSettingsTest
   end
 
   def test_memo_table_of_a_matching
-    prog = compile("(**memo_table=keep_all)#{EXPONENTIAL}", match_limits: { max_memo_table_size: 0 })
+    prog = compile("(**memo_table=keep_all)#{EXPONENTIAL}", match_limits: DEFAULTS.with(max_memo_table_size: 0))
     assert_equal MEMO_LIMIT, visits_or_error(prog, 'a' * 16)
     { evict: 0, none: 0, keep_all: MEMO_LIMIT, auto: MEMO_LIMIT }.each do |strategy, result|
       prog.match_options = { memo_table: strategy }
@@ -147,7 +176,7 @@ module EngineExecutionSettingsTest
   def test_memo_table_without_memo_locations
     %i[auto keep_all evict none].each do |strategy|
       source = "(**memo_table=#{strategy})(?<x>(?:a|b)*c)\\k<x+0>"
-      prog = compile(source, match_limits: { max_memo_table_size: 0 })
+      prog = compile(source, match_limits: DEFAULTS.with(max_memo_table_size: 0))
       assert_equal 0, prog.memo_all_keys, strategy
       assert_equal 0, visits_or_error(prog, 'ab' * 8), strategy
       prog.match_options = { memo_table: strategy }
@@ -159,8 +188,7 @@ module EngineExecutionSettingsTest
   def test_absence_tables_within_the_limit_of_the_memo_table
     strings = ["#{'a' * 100}c", "#{'a' * 50}b#{'a' * 49}c", 'a' * 101]
     { 816 => false, 4096 => true, nil => true }.each do |limit, dfa|
-      limits = limit ? { match_limits: { max_memo_table_size: limit } } : {}
-      prog = compile('\A.*(?~a.*b)c', **limits)
+      prog = compile('\A.*(?~a.*b)c', match_limits: DEFAULTS.with(max_memo_table_size: limit))
       prog.engine = :backtrack
       strings.each do |string|
         prog.memo_mode = :never
@@ -339,7 +367,7 @@ module EngineExecutionSettingsTest
   end
 
   def range_and_visits(source, strategy, stack_size, string)
-    prog = compile(source, match_limits: stack_size && { max_match_stack_size: stack_size },
+    prog = compile(source, match_limits: DEFAULTS.with(max_match_stack_size: stack_size),
                            match_options: { memo_table: strategy })
     prog.engine = :backtrack
     prog.memo_mode = :always

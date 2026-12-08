@@ -61,7 +61,7 @@ module Naraku
     # `nk_program_new`).
     def initialize(pattern, enc, encoding_cache: C.encoding_cache_new, # rubocop:disable Metrics/ParameterLists
                    fixed_encoding: false, no_encoding: false, optimize: true, implementation: :c,
-                   match_limits: nil, match_options: nil, no_backtrack: false, must_be_memoizable: false,
+                   match_limits: MatchLimits::DEFAULT, match_options: nil, no_backtrack: false, must_be_memoizable: false,
                    **parser_options)
       @encoding_cache = encoding_cache
       @by_c = implementation == :c && optimize
@@ -158,7 +158,7 @@ module Naraku
     def c_pattern(enc, fixed_encoding, no_encoding, c_program)
       options = {
         parser_options: Parsing.options(enc, @parser_options),
-        match_limits: Program.limits_of(Program::DEFAULT_MATCH_LIMITS, @compile_options[:match_limits]),
+        match_limits: @compile_options[:match_limits].to_ext,
         match_options: Program.options_of({ memo_table: C::DEFAULT_MEMO_TABLE_STRATEGY }, @compile_options[:match_options]),
         **@compile_options.slice(:no_backtrack, :must_be_memoizable), fixed_encoding:, no_encoding:
       }

@@ -45,4 +45,47 @@ module Naraku
       to_h.merge(max_parse_stack_size: max_parse_stack_size.nil? ? C::DEFAULT_MAX_PARSE_STACK_SIZE : max_parse_stack_size)
     end
   end
+
+  # The limits of a matching (`nk_match_limits_t`). The switches at the head of
+  # a pattern may lower them, but not raise them.
+  MatchLimits = Data.define(:max_match_stack_size, :max_memo_table_size, :max_dfa_cache_size, :match_timeout_ns)
+
+  class MatchLimits
+    ##
+    # :attr_reader: max_match_stack_size
+    #
+    # In bytes, or `nil` for no limit.
+
+    ##
+    # :attr_reader: max_memo_table_size
+    #
+    # In bytes with the tables of the absence operators, or `nil` for no limit.
+
+    ##
+    # :attr_reader: max_dfa_cache_size
+    #
+    # In bytes for each DFA; exceeding it drops the states without an error.
+
+    ##
+    # :attr_reader: match_timeout_ns
+    #
+    # In nanoseconds, or `nil` for no timeout.
+
+    SIZE_MAX = [-1].pack('j').unpack1('J')
+    NO_LIMITS = { max_match_stack_size: SIZE_MAX, max_memo_table_size: SIZE_MAX, match_timeout_ns: 0 }.freeze
+    private_constant :SIZE_MAX, :NO_LIMITS
+
+    # The limits, each the default one of the C API unless it is given.
+    def initialize(max_match_stack_size: C::DEFAULT_MAX_MATCH_STACK_SIZE, max_memo_table_size: C::DEFAULT_MAX_MEMO_TABLE_SIZE,
+                   max_dfa_cache_size: C::DEFAULT_MAX_DFA_CACHE_SIZE, match_timeout_ns: nil)
+      super
+    end
+
+    # The default limits (`nk_match_limits_default`).
+    DEFAULT = new
+
+    def self.from_ext(limits) = new(**limits.to_h { |field, value| [field, NO_LIMITS[field] == value ? nil : value] })
+
+    def to_ext = to_h { |field, value| [field, value.nil? ? NO_LIMITS.fetch(field) : value] }
+  end
 end

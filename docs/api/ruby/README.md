@@ -56,6 +56,7 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::ErrorCode](Naraku/ErrorCode.md) | 97 | 0 | 0 | 0 |
 | [Naraku::LightParseResult](Naraku/LightParseResult.md) | 0 | 0 | 5 | 3 |
 | [Naraku::Match](Naraku/Match.md) | 0 | 0 | 9 | 1 |
+| [Naraku::MatchLimits](Naraku/MatchLimits.md) | 1 | 2 | 5 | 2 |
 | [Naraku::Node](Naraku/Node.md) | 0 | 0 | 2 | 0 |
 | [Naraku::Node::Absence](Naraku/Node/Absence.md) | 0 | 0 | 3 | 3 |
 | [Naraku::Node::Alt](Naraku/Node/Alt.md) | 0 | 0 | 3 | 3 |
@@ -109,6 +110,7 @@ Ruby by the functions of `Naraku::C`.
 - [Naraku::Encoding::UnfoldItem](Naraku/Encoding/UnfoldItem.md): `#code`
 - [Naraku::LightParseResult](Naraku/LightParseResult.md): `#has_named_captures?`, `#num_capture_groups`, `#warnings`
 - [Naraku::Match](Naraku/Match.md): `#range`
+- [Naraku::MatchLimits](Naraku/MatchLimits.md): `.from_ext`, `#to_ext`
 - [Naraku::Node::Absence](Naraku/Node/Absence.md): `#child`, `#span_length`, `#span_offset`
 - [Naraku::Node::Alt](Naraku/Node/Alt.md): `#children`, `#span_length`, `#span_offset`
 - [Naraku::Node::Assertion](Naraku/Node/Assertion.md): `#span_length`, `#span_offset`

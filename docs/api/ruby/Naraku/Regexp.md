@@ -14,7 +14,7 @@ A pattern, parsed and compiled for its encoding, which the C API
 ```ruby
 new(pattern, enc, encoding_cache: C.encoding_cache_new,
     fixed_encoding: false, no_encoding: false, optimize: true, implementation: :c,
-    match_limits: nil, match_options: nil, no_backtrack: false, must_be_memoizable: false,
+    match_limits: MatchLimits::DEFAULT, match_options: nil, no_backtrack: false, must_be_memoizable: false,
     **parser_options)
 ```
 

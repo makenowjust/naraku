@@ -17,6 +17,7 @@ Naraku, the regular expression engine.
 - [`Naraku::ErrorCode`](Naraku/ErrorCode.md)
 - [`Naraku::LightParseResult`](Naraku/LightParseResult.md)
 - [`Naraku::Match`](Naraku/Match.md)
+- [`Naraku::MatchLimits`](Naraku/MatchLimits.md)
 - [`Naraku::Node`](Naraku/Node.md)
 - [`Naraku::ParseError`](Naraku/ParseError.md)
 - [`Naraku::ParseResult`](Naraku/ParseResult.md)

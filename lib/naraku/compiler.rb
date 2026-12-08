@@ -24,7 +24,7 @@ module Naraku
     def self.compile(pattern, result, enc, encoding_cache, **) = new(pattern, result, enc, encoding_cache, **).compile
 
     # :nodoc:
-    def initialize(pattern, result, enc, encoding_cache, implementation: :c, optimize: true, match_limits: nil, # rubocop:disable Metrics/ParameterLists
+    def initialize(pattern, result, enc, encoding_cache, implementation: :c, optimize: true, match_limits: MatchLimits::DEFAULT, # rubocop:disable Metrics/ParameterLists
                    match_options: nil, no_backtrack: false, must_be_memoizable: false,
                    max_linear_memo_keys_per_char: Lowering::DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR)
       raise ArgumentError, "unknown implementation: #{implementation.inspect}" unless IMPLEMENTATIONS.include?(implementation)
@@ -35,7 +35,7 @@ module Naraku
       @encoding_cache = encoding_cache
       @implementation = implementation
       @optimize = optimize
-      @match_limits = match_limits || {}
+      @match_limits = match_limits
       @match_options = match_options || {}
       @no_backtrack = no_backtrack
       @must_be_memoizable = must_be_memoizable
@@ -132,18 +132,12 @@ module Naraku
     def states_args(states) = states.flat_map(&:itself)
 
     # A limit specified in the pattern replaces the host's only if it is smaller;
-    # `match_timeout_ns` 0 is no timeout.
+    # `nil` is no limit.
     def program_settings(settings)
-      limits = Program::DEFAULT_MATCH_LIMITS.merge(@match_limits)
-      limits.each do |field, host|
-        specified = settings[field]
-        next if specified.nil?
-
-        limits[field] = field == :match_timeout_ns && host.zero? ? specified : [host, specified].min
-      end
+      limits = @match_limits.to_h { |field, host| [field, [host, settings[field]].compact.min] }
       options = { memo_table: :auto }.merge(@match_options)
       options[:memo_table] = settings[:memo_table] if settings.key?(:memo_table)
-      { match_limits: limits, match_options: options, no_backtrack: @no_backtrack || settings.fetch(:no_backtrack, false) }
+      { match_limits: MatchLimits.new(**limits), match_options: options, no_backtrack: @no_backtrack || settings.fetch(:no_backtrack, false) }
     end
 
     class PatternError < StandardError # :nodoc:

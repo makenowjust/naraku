@@ -169,7 +169,7 @@ module EngineSearchBackwardTest
       prog.engine = :backtrack
       prog.memo_mode = :always
       prog.match_options = { memo_table: :keep_all }
-      prog.match_limits = { max_memo_table_size: 12_000 }
+      prog.match_limits = prog.match_limits.with(max_memo_table_size: 12_000)
       if optimize
         assert_nil prog.search_backward('a' * n, n)
       else

@@ -6,13 +6,6 @@ module Naraku
     MONOTONIC_CLOCK = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC, :nanosecond) }
     private_constant :MONOTONIC_CLOCK
 
-    DEFAULT_MATCH_LIMITS = { # :nodoc:
-      max_match_stack_size: C::DEFAULT_MAX_MATCH_STACK_SIZE,
-      max_memo_table_size: C::DEFAULT_MAX_MEMO_TABLE_SIZE,
-      max_dfa_cache_size: C::DEFAULT_MAX_DFA_CACHE_SIZE,
-      match_timeout_ns: C::DEFAULT_MATCH_TIMEOUT_NS,
-    }.freeze
-
     INSNS = Array.new(Internal.insn_count) do |op| # :nodoc:
       kinds = Array.new(Internal.insn_num_operands(op)) { Internal.insn_operand_kind(op, it).to_sym }
       [Internal.insn_name(op).to_sym, kinds.freeze, Internal.insn_units(op)].freeze
@@ -100,7 +93,7 @@ module Naraku
     def self.settings_of(settings)
       settings ||= {}
       {
-        match_limits: limits_of(DEFAULT_MATCH_LIMITS, settings[:match_limits]),
+        match_limits: (settings[:match_limits] || MatchLimits::DEFAULT).to_ext,
         match_options: options_of({ memo_table: C::DEFAULT_MEMO_TABLE_STRATEGY }, settings[:match_options]),
         no_backtrack: settings.fetch(:no_backtrack, false),
       }
@@ -115,15 +108,6 @@ module Naraku
       return nil if alphabet[:num_classes].zero?
 
       alphabet.values_at(:num_classes, :invalid, :end, :final_newline, :ranges)
-    end
-
-    def self.limits_of(limits, hash) # :nodoc:
-      return limits if hash.nil?
-
-      unknown = hash.keys - limits.keys
-      raise ArgumentError, "unknown limit of the matchings: #{unknown.first.inspect}" unless unknown.empty?
-
-      limits.merge(hash)
     end
 
     def self.options_of(options, hash) # :nodoc:
@@ -205,21 +189,18 @@ module Naraku
     end
 
     def dfa_cache_size=(bytes) # :nodoc:
-      @match_limits = (@match_limits || match_limits).merge(max_dfa_cache_size: bytes)
-      C.matching_state_set_match_limits(@state, @match_limits)
+      self.match_limits = (@match_limits || match_limits).with(max_dfa_cache_size: bytes)
     end
 
-    # `nil` for those of the program.
+    # A `Naraku::MatchLimits`, or `nil` for those of the program.
     def match_limits=(limits) # :nodoc:
-      @match_limits = limits && Program.limits_of(match_limits, limits)
-      C.matching_state_set_match_limits(@state, @match_limits)
+      @match_limits = limits
+      C.matching_state_set_match_limits(@state, limits&.to_ext)
     end
 
-    # :call-seq:
-    #   match_limits -> hash
-    #
-    # The limits of the matchings that the program keeps.
-    def match_limits = C.program_match_limits(@program)
+    # The limits of the matchings that the program keeps, a
+    # `Naraku::MatchLimits`.
+    def match_limits = MatchLimits.from_ext(C.program_match_limits(@program))
 
     # `nil` for those of the program.
     def match_options=(options) # :nodoc:
