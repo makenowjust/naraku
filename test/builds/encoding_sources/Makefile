@@ -11,13 +11,15 @@ ONIGMO_ENCODING_SOURCES := $(sort $(foreach e,$(NARAKU_ENCODINGS),$(NARAKU_ENCOD
 
 library_objects = $(patsubst src/%.c,$(TOP)build/static/%.o,$(1))
 COMMON_OBJECTS := $(call library_objects,$(NARAKU_COMMON_SOURCES))
+LIGHT_PARSER_OBJECTS := $(call library_objects,$(NARAKU_LIGHT_PARSER_SOURCES))
 SYNTAX_OBJECTS := $(call library_objects,$(NARAKU_SYNTAX_SOURCES))
+UTF_8_OBJECTS := $(call library_objects,$(NARAKU_ENCODING_utf_8_SOURCES))
 ONIGMO_ENCODING_OBJECTS := $(call library_objects,$(ONIGMO_ENCODING_SOURCES))
-LIBRARY_OBJECTS := $(COMMON_OBJECTS) $(SYNTAX_OBJECTS) $(call library_objects,$(ENCODING_SOURCES)) $(ONIGMO_ENCODING_OBJECTS)
+LIBRARY_OBJECTS := $(COMMON_OBJECTS) $(LIGHT_PARSER_OBJECTS) $(SYNTAX_OBJECTS) $(call library_objects,$(ENCODING_SOURCES)) $(ONIGMO_ENCODING_OBJECTS)
 
 .PHONY: all clean library-objects
 
-all: $(addprefix $(OUT)/encodings/,$(NARAKU_ENCODINGS)) $(OUT)/syntax $(ONIGMO_ENCODING_OBJECTS)
+all: $(addprefix $(OUT)/encodings/,$(NARAKU_ENCODINGS)) $(OUT)/light_parser $(OUT)/syntax $(ONIGMO_ENCODING_OBJECTS)
 
 library-objects:
 	$(Q) $(GIVEN_FLAGS) $(MAKE) $(Q:@=-s) -C $(TOP) $(LIBRARY_OBJECTS:$(TOP)%=%)
@@ -33,7 +35,10 @@ $(OUT)/encodings/$(1): encoding.c $(COMMON_OBJECTS) $(call library_objects,$(NAR
 endef
 $(foreach e,$(NARAKU_ENCODINGS),$(eval $(call encoding_rules,$(e))))
 
-$(OUT)/syntax: syntax.c $(COMMON_OBJECTS) $(SYNTAX_OBJECTS) $(call library_objects,$(NARAKU_ENCODING_utf_8_SOURCES))
+$(OUT)/light_parser: light_parser.c $(COMMON_OBJECTS) $(LIGHT_PARSER_OBJECTS) $(UTF_8_OBJECTS)
+$(OUT)/syntax: syntax.c $(COMMON_OBJECTS) $(LIGHT_PARSER_OBJECTS) $(SYNTAX_OBJECTS) $(UTF_8_OBJECTS)
+
+$(OUT)/light_parser $(OUT)/syntax:
 	$(ECHO) "linking $(@:$(TOP)%=%)"
 	$(Q) $(MAKEDIRS) $(@D)
 	$(Q) $(CC) $(CPPFLAGS) $(CFLAGS) -o $@ $^
