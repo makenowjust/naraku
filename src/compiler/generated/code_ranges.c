@@ -200,3 +200,110 @@ bool ink_code_ranges_include(ink_range_array_t* a, uint32_t code) {
   size_t i = ink_range_array_bsearch_index(a, ink_code_ranges_include_block, &context);
   return i < a->len && a->items[i].first <= code;
 }
+
+nk_error_t ink_code_ranges_disjoint_union(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_range_array_array_t* sets,
+  ink_range_array_t** out_result
+) {
+  nk_error_t err;
+  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_range_array_array_t* level = sets;
+  while (level->len > 1) {
+    ink_range_array_array_t* merged;
+    err = ink_range_array_array_new(compiler, scratch, &merged);
+    if (err != NK_SUCCESS) {
+      return ink_compiler_leave(scratch, scratch_mark, err);
+    }
+    size_t k = 0;
+    for (;;) {
+      INK_ASSERT(k <= SIZE_MAX - 1);
+      if (k + 1 >= level->len) {
+        break;
+      }
+      ink_range_array_t* union_;
+      INK_ASSERT(k <= SIZE_MAX - 1);
+      err = ink_code_ranges_disjoint_merge(compiler, arena, level->items[k], level->items[k + 1], &union_);
+      if (err != NK_SUCCESS) {
+        return ink_compiler_leave(scratch, scratch_mark, err);
+      }
+      if (union_ == NULL) {
+        *out_result = NULL;
+        return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+      }
+      err = ink_range_array_array_push(compiler, scratch, merged, union_);
+      if (err != NK_SUCCESS) {
+        return ink_compiler_leave(scratch, scratch_mark, err);
+      }
+      INK_ASSERT(k <= SIZE_MAX - 2);
+      k += 2;
+    }
+    if (k < level->len) {
+      err = ink_range_array_array_push(compiler, scratch, merged, level->items[k]);
+      if (err != NK_SUCCESS) {
+        return ink_compiler_leave(scratch, scratch_mark, err);
+      }
+    }
+    level = merged;
+  }
+  if (level->len == 0) {
+    ink_range_array_t* array;
+    err = ink_range_array_new(compiler, arena, &array);
+    if (err != NK_SUCCESS) {
+      return ink_compiler_leave(scratch, scratch_mark, err);
+    }
+    *out_result = array;
+  } else {
+    *out_result = level->items[0];
+  }
+  return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+}
+
+nk_error_t ink_code_ranges_disjoint_merge(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_range_array_t* a,
+  ink_range_array_t* b,
+  ink_range_array_t** out_result
+) {
+  nk_error_t err;
+  ink_range_array_t* merged;
+  err = ink_range_array_new(compiler, arena, &merged);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  size_t j = 0;
+  size_t i = j;
+  while (i < a->len || j < b->len) {
+    bool from_a = j == b->len || (i < a->len && a->items[i].first < b->items[j].first);
+    nk_range_t range;
+    if (from_a) {
+      range = a->items[i];
+    } else {
+      range = b->items[j];
+    }
+    if (from_a) {
+      INK_ASSERT(i <= SIZE_MAX - 1);
+      i += 1;
+    } else {
+      INK_ASSERT(j <= SIZE_MAX - 1);
+      j += 1;
+    }
+    if (merged->len == 0 || range.first > (int64_t)merged->items[merged->len - 1].last + 1) {
+      err = ink_range_array_push(compiler, arena, merged, range);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+    } else if (range.first <= merged->items[merged->len - 1].last) {
+      *out_result = NULL;
+      return NK_SUCCESS;
+    } else if (range.last > merged->items[merged->len - 1].last) {
+      INK_ASSERT(merged->len >= 1);
+      merged->items[merged->len - 1] = (nk_range_t){.first = merged->items[merged->len - 1].first, .last = range.last};
+    }
+  }
+  *out_result = merged;
+  return NK_SUCCESS;
+}

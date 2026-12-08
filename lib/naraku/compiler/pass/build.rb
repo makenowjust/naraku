@@ -166,6 +166,7 @@ module Naraku
         check_recursion(recursion)
         find_called_groups
         check_names
+        @ir.duplicate_items = @char_sets.duplicates(@tree)
         collect_class_sets
         @ir.num_captures = num_captures
         entry = @ir.new_block

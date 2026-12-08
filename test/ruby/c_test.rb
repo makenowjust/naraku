@@ -792,6 +792,73 @@ class CTest < Minitest::Test
     assert_raises(ArgumentError) { C.program_new(pattern, UTF_8, cache) }
   end
 
+  DUPLICATE_ITEMS = {
+    '[aaa]' => [[2, 1], [3, 1]],
+    '[aa][bb]' => [[2, 1], [6, 1]],
+    '[a-cb-d]' => [[4, 3]],
+    '[a-ca]' => [[4, 1]],
+    '[ba-c]' => [[2, 3]],
+    '[a-db-c]' => [[4, 3]],
+    '[a-bb-c]' => [[4, 3]],
+    '[a-bc-d]' => [],
+    '[a\x61]' => [[2, 4]],
+    '[\wa]' => [[3, 1]],
+    '[a\w]' => [[2, 2]],
+    '[\w\W]' => [],
+    '[\d\d]' => [[3, 2]],
+    '[0-9\d]' => [[4, 2]],
+    '[\d0-9]' => [[3, 3]],
+    '[[:alpha:][:alnum:]]' => [[10, 9]],
+    '[\p{Alpha}a]' => [[10, 1]],
+    '[\P{Alpha}0]' => [[10, 1]],
+    '[^aa]' => [[3, 1]],
+    '[a[a]]' => [[2, 3]],
+    '[[a]a]' => [[4, 1]],
+    '[[a][a]]' => [[4, 3]],
+    '[[aa]]' => [[3, 1]],
+    '[[^a]a]' => [],
+    '[a-c[b]]' => [[4, 3]],
+    '[a-z&&a]' => [],
+    '[aa&&b]' => [[2, 1]],
+    '[b&&aa]' => [[5, 1]],
+    '(*class_sets)[a--a]' => [],
+    '(*class_sets)[aa--b]' => [[15, 1]],
+    '(*string_escapes)[\u{61 62}\u{61 62}]' => [],
+    '(*string_escapes)[a\q{a}]' => [[19, 5]],
+    '(?i)[aA]' => [],
+    '(?i)[aa]' => [[6, 1]],
+    '[い-えあ-う]' => [[8, 7]],
+    '[あう-おい-え]' => [[11, 7]],
+    '[[あ][あ]]' => [[6, 5]],
+    '[a]' => [],
+  }.freeze
+
+  def duplicate_items(pattern)
+    C.pattern_warnings(pattern).filter_map { [it[:offset], it[:length]] if it[:warning] == C::WARN_DUPLICATE_RANGE_IN_CHAR_CLASS }
+  end
+
+  def test_pattern_warnings_of_duplicate_items
+    cache = C.encoding_cache_new
+    DUPLICATE_ITEMS.each do |source, expected|
+      assert_equal expected, duplicate_items(new_pattern(source, cache)), source
+      assert_equal expected, duplicate_items(new_pattern(source, cache, UTF_8, C::Program.allocate)), source
+    end
+    assert_equal [[3, 2]], duplicate_items(new_pattern('[\d\d]', cache, C::Encoding::EUC_JP, fixed_encoding: true))
+    assert_equal [[5, 4]], duplicate_items(new_pattern('[\xff\xff]', cache, C::Encoding::ASCII_8BIT, fixed_encoding: true))
+  end
+
+  def test_pattern_warnings_of_duplicate_items_in_the_encoding_of_the_pattern
+    cache = C.encoding_cache_new
+    assert_equal [], duplicate_items(new_pattern('[\p{Alpha}[:^ascii:]]', cache))
+    assert_equal [[10, 10]], duplicate_items(new_pattern('[\p{Alpha}[:^ascii:]]', cache, UTF_8, fixed_encoding: true))
+  end
+
+  def test_pattern_warnings_of_duplicate_items_after_those_of_the_parser
+    pattern = new_pattern('\q[aa]', C.encoding_cache_new)
+    assert_equal [{ warning: C::WARN_UNKNOWN_ESCAPE, offset: 0, length: 2 },
+                  { warning: C::WARN_DUPLICATE_RANGE_IN_CHAR_CLASS, offset: 4, length: 1 }], C.pattern_warnings(pattern)
+  end
+
   def test_pattern_errors
     cache = C.encoding_cache_new
     assert_equal [{ error: C::ERR_UNMATCHED_CLOSE_PARENTHESIS, offset: 2, length: 1 }, nil],

@@ -293,6 +293,8 @@ typedef enum nk_warning {
   NK_WARN_REDUNDANT_NESTED_QUANTIFIER,
   /** Ignored. */
   NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING,
+  /** An item of a character class with characters of an item before it, e.g. `b` of `[a-cb]`. */
+  NK_WARN_DUPLICATE_RANGE_IN_CHAR_CLASS,
 } nk_warning_t;
 
 /** Returns the message of `err`. */

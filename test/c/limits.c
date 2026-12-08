@@ -233,8 +233,16 @@ static void* compile_deep_nesting(void* arg) {
   if (encoding_cache == NULL) {
     deep->err = NK_ERR_MEMORY_ALLOCATION_FAILED;
   } else {
-    deep->err =
-      ink_program_of(&compiler, &deep->parser, deep->root, &nk_encoding_utf_8, encoding_cache, &options, &deep->prog);
+    deep->err = ink_program_of(
+      &compiler,
+      &deep->parser,
+      deep->root,
+      &nk_encoding_utf_8,
+      encoding_cache,
+      &options,
+      &deep->prog,
+      NULL
+    );
     nk_encoding_cache_free(encoding_cache);
   }
   ink_compiler_free(&compiler);

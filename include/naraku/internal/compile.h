@@ -47,7 +47,11 @@ nk_error_t ink_lower(
   ink_program_desc_t* out_desc
 );
 
-/** The caller frees the program with `nk_program_free`. */
+/**
+ * The caller frees the program with `nk_program_free`. The places of
+ * `Pipeline.duplicate_items` are in the first of the arenas of `compiler`,
+ * unless `out_duplicate_items` is NULL.
+ */
 nk_error_t ink_program_of(
   ink_compiler_t* compiler,
   const nk_parser_t* parser,
@@ -55,7 +59,8 @@ nk_error_t ink_program_of(
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   const ink_compile_options_t* options,
-  nk_program_t** out_prog
+  nk_program_t** out_prog,
+  ink_char_sets_place_array_t** out_duplicate_items
 );
 
 /** The caller must free `parser` even on error. */

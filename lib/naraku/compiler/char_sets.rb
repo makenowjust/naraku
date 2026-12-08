@@ -16,12 +16,16 @@ module Naraku
       #   # `expr` is the set without the outermost complement.
       #   %a{fields: complement expr positive}
       #   type outermost = [bool, usize, bool]
+      #
+      #   %a{fields: offset length}
+      #   type place = [usize, usize]
 
       # @rbs @enc: C::Encoding
       # @rbs @encoding_cache: C::EncodingCache
       # @rbs @names: Names
       # @rbs @folds: CaseFolds
       # @rbs @props: Hash[prop_key, Array[C::range]]
+      # @rbs @written: Hash[usize, Array[C::range]]
 
       #: (C::Encoding enc, C::EncodingCache encoding_cache, Names names, CaseFolds folds) -> void
       def initialize(enc, encoding_cache, names, folds)
@@ -30,6 +34,7 @@ module Naraku
         @names = names
         @folds = folds
         @props = {}
+        @written = {}
       end
 
       #: (C::char_prop_t prop, C::charset_mode_t mode) -> Array[C::range]
@@ -67,7 +72,7 @@ module Naraku
         node = tree.nodes[i]
         case node.type
         when C::NODE_TYPE_CHAR_TYPE, C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS
-          of_expr(tree, node.expr, node.charset_mode, node.string_escapes, true, false)
+          written_set(tree, node.expr, node.charset_mode, node.string_escapes)
         else raise ArgumentError, "not a set: #{node.type}"
         end
       end
@@ -119,7 +124,8 @@ module Naraku
         mode = node.charset_mode
         case_fold = node.case_fold
         complement, e, positive = outermost(tree, i)
-        written = of_expr(tree, e, mode, node.string_escapes, true, positive)
+        written =
+          positive ? of_expr(tree, e, mode, node.string_escapes, true, true) : written_set(tree, e, mode, node.string_escapes)
         widened = widen(written, of_expr(tree, e, mode, node.string_escapes, false, positive), case_fold, mode)
         return [CodeRanges.complement(widened), []] if complement
 
@@ -139,7 +145,64 @@ module Naraku
         [CodeRanges.union(widened, singles), sequences]
       end
 
+      # The places of the items of the classes that have characters of the
+      # items before them in the same union, by the characters as written, in
+      # the order of the pattern; a string has none.
+      #
+      #: (Tree tree) -> Array[place]
+      def duplicates(tree)
+        places = [] #: Array[place]
+        tree.nodes.each_with_index { |node, i| duplicates_in(tree, i, places) if node.type == C::NODE_TYPE_CHAR_CLASS }
+        places
+      end
+
       private
+
+      # A set of `of_expr` that `duplicates` may have made.
+      #
+      #: (Tree tree, usize e, C::charset_mode_t mode, bool string_escapes) -> Array[C::range]
+      def written_set(tree, e, mode, string_escapes) = @written[e] ||= of_expr(tree, e, mode, string_escapes, true, false)
+
+      #: (Tree tree, usize i, Array[place] places) -> void
+      def duplicates_in(tree, i, places)
+        node = tree.nodes[i]
+        exprs = tree.exprs
+        e = node.expr
+        stop = exprs[e].subtree_end
+        results = Array.new(stop - e, []) #: Array[Array[C::range]]
+        operations = [] #: Array[usize]
+        k = e
+        while k < stop
+          expr = exprs[k]
+          case expr.type
+          when C::CLASS_EXPR_UNION, C::CLASS_EXPR_INTERSECTION, C::CLASS_EXPR_DIFFERENCE,
+               C::CLASS_EXPR_SYMMETRIC_DIFFERENCE, C::CLASS_EXPR_COMPLEMENT
+            operations << k
+            k += 1
+          else
+            results[k - e] = written_item(tree, k, node.charset_mode, node.string_escapes, node.class_sets)
+            k = expr.subtree_end
+          end
+        end
+        found = [] #: Array[usize]
+        n = operations.size
+        while n.positive?
+          n -= 1
+          k = operations[n]
+          results[k - e] =
+            case exprs[k].type
+            when C::CLASS_EXPR_COMPLEMENT then CodeRanges.complement(results[k + 1 - e])
+            when C::CLASS_EXPR_UNION then checked_union(tree, k, e, results, found)
+            else operation_of(tree, k, e, results)
+            end
+        end
+        found.sort_by! { it }
+        found.each { places << [exprs[it].span_offset, exprs[it].span_length] }
+        return if node.class_sets
+
+        @written[e] ||= results[0]
+        @written[e + 1] ||= results[1] if exprs[e].type == C::CLASS_EXPR_COMPLEMENT
+      end
 
       #: (C::char_prop_t prop, bool ascii_only, bool positive, C::charset_mode_t mode) -> Array[C::range]
       def of_prop(prop, ascii_only, positive, mode)
@@ -448,6 +511,60 @@ module Naraku
         when C::CLASS_EXPR_STRING then []
         else raise NotImplementedError, "class item #{expr.type}"
         end
+      end
+
+      #: (Tree tree, usize e, C::charset_mode_t mode, bool string_escapes, bool class_sets) -> Array[C::range]
+      def written_item(tree, e, mode, string_escapes, class_sets)
+        expr = tree.exprs[e]
+        return of_item(tree, e, mode, string_escapes, true, false) unless expr.type == C::CLASS_EXPR_CHAR_PROP
+
+        kind, number = @names.prop(expr.name, expr.name_offset, expr.name_length, mode, class_sets, string_escapes)
+        return [] unless kind == C::PROP_NAME_CHAR
+
+        ranges = prop(number, mode)
+        expr.is_positive ? ranges : CodeRanges.complement(ranges)
+      end
+
+      # Each child that has characters of those before it is added to `found`.
+      #
+      #: (Tree tree, usize i, usize e, Array[Array[C::range]] results, Array[usize] found) -> Array[C::range]
+      def checked_union(tree, i, e, results, found)
+        sets = [] #: Array[Array[C::range]]
+        child = i + 1
+        while child < tree.exprs[i].subtree_end
+          sets << results[child - e]
+          child = tree.exprs[child].subtree_end
+        end
+        union = CodeRanges.disjoint_union(sets)
+        return union unless union.nil?
+
+        before = [] #: Array[C::range]
+        child = i + 1
+        while child < tree.exprs[i].subtree_end
+          ranges = results[child - e]
+          found << child unless CodeRanges.intersection(before, ranges).empty?
+          before = CodeRanges.union(before, ranges)
+          child = tree.exprs[child].subtree_end
+        end
+        before
+      end
+
+      #: (Tree tree, usize i, usize e, Array[Array[C::range]] results) -> Array[C::range]
+      def operation_of(tree, i, e, results)
+        type = tree.exprs[i].type
+        result = results[i + 1 - e]
+        child = tree.exprs[i + 1].subtree_end
+        while child < tree.exprs[i].subtree_end
+          other = results[child - e]
+          result =
+            case type
+            when C::CLASS_EXPR_INTERSECTION then CodeRanges.intersection(result, other)
+            when C::CLASS_EXPR_DIFFERENCE then CodeRanges.difference(result, other)
+            else CodeRanges.union(CodeRanges.difference(result, other), CodeRanges.difference(other, result))
+            end
+          child = tree.exprs[child].subtree_end
+        end
+        result
       end
     end
   end

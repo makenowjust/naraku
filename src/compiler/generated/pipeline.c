@@ -307,9 +307,58 @@ nk_error_t ink_pipeline_lower(
     .prefilter = prefilter,
     .nfa = nfa,
     .nfa_too_large = ink_automaton_too_large(automaton),
-    .absences = absences
+    .absences = absences,
+    .duplicate_items = ir->duplicate_items
   };
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+}
+
+nk_error_t ink_pipeline_duplicate_items(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_tree_t* tree,
+  const nk_encoding_t* enc,
+  nk_encoding_cache_t* encoding_cache,
+  ink_char_sets_place_array_t** out_result
+) {
+  nk_error_t err;
+  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  void* allocated = NULL;
+  err = ink_compiler_alloc(compiler, scratch, sizeof(ink_char_sets_t), &allocated);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  ink_char_sets_t* char_sets = (ink_char_sets_t*)allocated;
+  *char_sets = (ink_char_sets_t){0};
+  void* allocated_2 = NULL;
+  err = ink_compiler_alloc(compiler, scratch, sizeof(ink_names_t), &allocated_2);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  ink_names_t* names = (ink_names_t*)allocated_2;
+  *names = (ink_names_t){0};
+  ink_names_init(names, enc);
+  void* allocated_3 = NULL;
+  err = ink_compiler_alloc(compiler, scratch, sizeof(ink_case_folds_t), &allocated_3);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  ink_case_folds_t* case_folds = (ink_case_folds_t*)allocated_3;
+  *case_folds = (ink_case_folds_t){0};
+  err = ink_case_folds_init(compiler, scratch, case_folds, enc, encoding_cache);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  err = ink_char_sets_init(compiler, scratch, char_sets, enc, encoding_cache, names, case_folds);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  return ink_compiler_leave(
+    scratch,
+    scratch_mark,
+    ink_char_sets_duplicates(compiler, arena, char_sets, tree, out_result)
+  );
 }
 
 nk_error_t ink_pipeline_check_parts(

@@ -125,7 +125,8 @@
   X(NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS, "literal `-` at end of character class")                    \
   X(NK_WARN_REDUNDANT_GROUP_OPTION_MINUS, "redundant '-' in group options")                                  \
   X(NK_WARN_REDUNDANT_NESTED_QUANTIFIER, "redundant nested repeat operator")                                 \
-  X(NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING, "unknown implementation setting ignored")
+  X(NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING, "unknown implementation setting ignored")                        \
+  X(NK_WARN_DUPLICATE_RANGE_IN_CHAR_CLASS, "character class has duplicated range")
 // clang-format on
 
 #endif  // NARAKU_INTERNAL_ERROR_MESSAGES_H

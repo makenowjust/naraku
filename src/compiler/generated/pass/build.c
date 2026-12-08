@@ -373,6 +373,12 @@ nk_error_t ink_builder_build_pattern(
   if (err != NK_SUCCESS) {
     return err;
   }
+  ink_char_sets_place_array_t* duplicates;
+  err = ink_char_sets_duplicates(compiler, arena, self->char_sets, self->tree, &duplicates);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  self->ir->duplicate_items = duplicates;
   err = ink_builder_collect_class_sets(compiler, arena, self);
   if (err != NK_SUCCESS) {
     return err;

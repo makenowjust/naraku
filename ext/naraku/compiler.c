@@ -900,6 +900,29 @@ static VALUE c_internal_class_set_reader_init(VALUE self, VALUE enc, VALUE encod
   return with_compiler(class_set_reader_body, &call);
 }
 
+// `Pipeline.duplicate_items`.
+
+static VALUE duplicate_items_body(VALUE arg) {
+  call_t* call = (call_t*)arg;
+  ink_compiler_t* compiler = &call->compiler;
+  nk_arena_t* arena = &compiler->arenas[0];
+  const nk_encoding_t* enc = naraku_encoding_get(call->args[0]);
+  ink_tree_t tree;
+  tree_from_ruby(compiler, arena, call->args[1], &tree);
+  ink_char_sets_place_array_t* places;
+  check(compiler, ink_pipeline_duplicate_items(compiler, arena, &tree, enc, call->encoding_cache, &places));
+  VALUE result = rb_ary_new_capa((long)places->len);
+  for (size_t i = 0; i < places->len; i++) {
+    rb_ary_push(result, rb_assoc_new(SIZET2NUM(places->items[i].offset), SIZET2NUM(places->items[i].length)));
+  }
+  return result;
+}
+
+static VALUE c_internal_pipeline_duplicate_items(VALUE self, VALUE enc, VALUE encoding_cache, VALUE tree) {
+  call_t call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {enc, tree}};
+  return with_compiler(duplicate_items_body, &call);
+}
+
 // The charset modes of `args` are Symbols.
 static VALUE char_sets(VALUE enc, VALUE encoding_cache, VALUE tree, VALUE method, VALUE args) {
   Check_Type(method, T_SYMBOL);
@@ -1943,7 +1966,8 @@ static VALUE program_of_body(VALUE arg) {
       enc,
       call->parsed.call.encoding_cache,
       &call->options,
-      &prog
+      &prog,
+      NULL
     )
   );
   naraku_internal_program_set(call->program, prog);
@@ -2052,6 +2076,7 @@ void Init_naraku_compiler(void) {
   rb_define_module_function(mInternal, "char_sets_prop", c_internal_char_sets_prop, 4);
   rb_define_module_function(mInternal, "tree_rewrites_init", c_internal_tree_rewrites_init, 3);
   rb_define_module_function(mInternal, "class_set_reader_init", c_internal_class_set_reader_init, 4);
+  rb_define_module_function(mInternal, "pipeline_duplicate_items", c_internal_pipeline_duplicate_items, 3);
   rb_define_module_function(mInternal, "ir_init", c_internal_ir_init, 1);
   rb_define_module_function(mInternal, "alphabet_of", c_internal_alphabet_of, 3);
   rb_define_module_function(mInternal, "first_bytes_init", c_internal_first_bytes_init, 3);

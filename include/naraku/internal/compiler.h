@@ -398,6 +398,11 @@ typedef struct {
   bool positive;
 } ink_char_sets_outermost_t;
 
+typedef struct {
+  size_t offset;
+  size_t length;
+} ink_char_sets_place_t;
+
 /**
  * An entry of `ink_char_sets_prop_key_to_range_array_map_t`.
  */
@@ -417,6 +422,25 @@ typedef struct {
   size_t cap;
   ink_compiler_slots_t slots;
 } ink_char_sets_prop_key_to_range_array_map_t;
+
+/**
+ * An entry of `ink_usize_to_range_array_map_t`.
+ */
+typedef struct {
+  size_t key;
+  ink_range_array_t* value;
+} ink_usize_to_range_array_map_entry_t;
+
+/**
+ * A Hash of Ruby from `size_t` to `ink_range_array_t*`, in an arena of the
+ * compiler: its entries in the order of insertion, and their hash table.
+ */
+typedef struct {
+  ink_usize_to_range_array_map_entry_t* entries;
+  size_t len;
+  size_t cap;
+  ink_compiler_slots_t slots;
+} ink_usize_to_range_array_map_t;
 
 /**
  * `:ranges` are the codes as written, and `:strings` the keys.
@@ -1092,6 +1116,15 @@ typedef struct {
   size_t len;
   size_t cap;
 } ink_ir_shortest_match_contents_array_t;
+
+/**
+ * An array of `ink_char_sets_place_t` in an arena of the compiler.
+ */
+typedef struct {
+  ink_char_sets_place_t* items;
+  size_t len;
+  size_t cap;
+} ink_char_sets_place_array_t;
 
 /**
  * An entry of `ink_u8_array_to_usize_map_t`.
@@ -2563,6 +2596,7 @@ typedef struct {
   ink_automaton_nfa_optional_t nfa;
   bool nfa_too_large;
   ink_automaton_absences_optional_t absences;
+  ink_char_sets_place_array_t* duplicate_items;
 } ink_pipeline_lowered_t;
 
 /**
@@ -2865,6 +2899,7 @@ typedef struct {
   ink_names_t* names;
   ink_case_folds_t* folds;
   ink_char_sets_prop_key_to_range_array_map_t* props;
+  ink_usize_to_range_array_map_t* written;
 } ink_char_sets_t;
 
 /**
@@ -2968,6 +3003,7 @@ typedef struct {
   size_t num_shortest_matches;
   uint32_t num_captures;
   size_t current_region;
+  ink_char_sets_place_array_t* duplicate_items;
   ink_u8_array_to_usize_map_t* str_index;
   ink_u32_array_to_usize_map_t* fold_str_index;
   ink_ir_fold_to_usize_map_t* fold_index;
@@ -4590,6 +4626,43 @@ static inline nk_error_t ink_ir_shortest_match_contents_array_push(
       return err;
     }
     array->items = (ink_ir_shortest_match_contents_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t
+ink_char_sets_place_array_new(ink_compiler_t* compiler, nk_arena_t* arena, ink_char_sets_place_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_char_sets_place_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_char_sets_place_array_t*)array;
+  **out_array = (ink_char_sets_place_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_char_sets_place_array_push(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_char_sets_place_array_t* array,
+  ink_char_sets_place_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_char_sets_place_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_char_sets_place_t*)items;
   }
   array->items[array->len++] = item;
   return NK_SUCCESS;
@@ -7254,6 +7327,20 @@ static inline bool ink_char_sets_prop_key_key_equal(const void* left, const void
 /**
  * The hash of the key at `key` (`ink_compiler_hash_t`).
  */
+static inline uint64_t ink_usize_key_hash(const void* key) {
+  return ink_compiler_hash_mix(0, (uint64_t)*(size_t const*)key);
+}
+
+/**
+ * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ */
+static inline bool ink_usize_key_equal(const void* left, const void* right) {
+  return *(size_t const*)left == *(size_t const*)right;
+}
+
+/**
+ * The hash of the key at `key` (`ink_compiler_hash_t`).
+ */
 static inline uint64_t ink_u32_array_key_hash(const void* key) {
   return ink_u32_array_hash(0, *(ink_u32_array_t* const*)key);
 }
@@ -7333,20 +7420,6 @@ static inline uint64_t ink_builder_trie_edge_key_hash(const void* key) {
  */
 static inline bool ink_builder_trie_edge_key_equal(const void* left, const void* right) {
   return ink_builder_trie_edge_equal(*(ink_builder_trie_edge_t const*)left, *(ink_builder_trie_edge_t const*)right);
-}
-
-/**
- * The hash of the key at `key` (`ink_compiler_hash_t`).
- */
-static inline uint64_t ink_usize_key_hash(const void* key) {
-  return ink_compiler_hash_mix(0, (uint64_t)*(size_t const*)key);
-}
-
-/**
- * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
- */
-static inline bool ink_usize_key_equal(const void* left, const void* right) {
-  return *(size_t const*)left == *(size_t const*)right;
 }
 
 /**
@@ -7789,6 +7862,81 @@ static inline nk_error_t ink_char_sets_prop_key_to_range_array_map_put(
     map->len,
     sizeof(ink_char_sets_prop_key_to_range_array_map_entry_t),
     ink_char_sets_prop_key_key_hash
+  );
+}
+
+/**
+ * Makes an empty Hash (`{}`).
+ */
+static inline nk_error_t ink_usize_to_range_array_map_new(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_usize_to_range_array_map_t** out_table
+) {
+  void* table;
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_usize_to_range_array_map_t), &table);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_table = (ink_usize_to_range_array_map_t*)table;
+  **out_table = (ink_usize_to_range_array_map_t){NULL, 0, 0, {NULL, 0}};
+  return NK_SUCCESS;
+}
+
+/**
+ * The index of the entry of `key` in `table`, or the number of its entries if it has none.
+ */
+static inline size_t ink_usize_to_range_array_map_index(const ink_usize_to_range_array_map_t* table, size_t key) {
+  return ink_compiler_table_find(
+    &table->slots,
+    table->entries,
+    table->len,
+    sizeof(ink_usize_to_range_array_map_entry_t),
+    &key,
+    ink_usize_key_hash,
+    ink_usize_key_equal
+  );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline nk_error_t ink_usize_to_range_array_map_put(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_usize_to_range_array_map_t* map,
+  size_t key,
+  ink_range_array_t* value
+) {
+  size_t index = ink_usize_to_range_array_map_index(map, key);
+  if (index < map->len) {
+    map->entries[index].value = value;
+    return NK_SUCCESS;
+  }
+  if (map->len == map->cap) {
+    void* entries = map->entries;
+    nk_error_t err = ink_compiler_grow(
+      compiler,
+      arena,
+      &entries,
+      &map->cap,
+      map->len + 1,
+      sizeof(ink_usize_to_range_array_map_entry_t)
+    );
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    map->entries = (ink_usize_to_range_array_map_entry_t*)entries;
+  }
+  map->entries[map->len++] = (ink_usize_to_range_array_map_entry_t){key, value};
+  return ink_compiler_table_add(
+    compiler,
+    arena,
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_usize_to_range_array_map_entry_t),
+    ink_usize_key_hash
   );
 }
 
@@ -10360,6 +10508,42 @@ static inline nk_error_t ink_ir_shortest_match_contents_array_copy(
 }
 
 /**
+ * Copies the array `value` of the result of a stage into `arena`, once, with the
+ * objects that its items point to.
+ */
+static inline nk_error_t ink_char_sets_place_array_copy(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  const ink_char_sets_place_array_t* value,
+  ink_char_sets_place_array_t** out_value
+) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_char_sets_place_array_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_char_sets_place_array_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_char_sets_place_array_t* array = *out_value;
+  *array = (ink_char_sets_place_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return NK_SUCCESS;
+  }
+  void* items;
+  err = ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_char_sets_place_t), &items);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  array->items = (ink_char_sets_place_t*)items;
+  array->len = value->len;
+  array->cap = value->len;
+  return NK_SUCCESS;
+}
+
+/**
  * Copies the Hash `value` of the result of a stage into `arena`, once, with the
  * objects that its entries point to.
  */
@@ -10636,6 +10820,10 @@ ink_ir_copy(ink_compiler_t* compiler, nk_arena_t* arena, const ink_ir_t* value, 
     value->shortest_match_contents,
     &instance->shortest_match_contents
   );
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_char_sets_place_array_copy(compiler, arena, value->duplicate_items, &instance->duplicate_items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -11016,7 +11204,11 @@ static inline nk_error_t ink_pipeline_lowered_copy(
   if (err != NK_SUCCESS) {
     return err;
   }
-  return ink_automaton_absences_optional_copy(compiler, arena, value.absences, &out_value->absences);
+  err = ink_automaton_absences_optional_copy(compiler, arena, value.absences, &out_value->absences);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  return ink_char_sets_place_array_copy(compiler, arena, value.duplicate_items, &out_value->duplicate_items);
 }
 
 nk_error_t ink_code_ranges_normalize(
@@ -11058,6 +11250,25 @@ nk_error_t ink_code_ranges_difference(
 );
 
 bool ink_code_ranges_include(ink_range_array_t* a, uint32_t code);
+
+/**
+ * The union of the sets, merged in pairs, or nil if two of them have a
+ * code in common.
+ */
+nk_error_t ink_code_ranges_disjoint_union(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_range_array_array_t* sets,
+  ink_range_array_t** out_result
+);
+
+nk_error_t ink_code_ranges_disjoint_merge(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_range_array_t* a,
+  ink_range_array_t* b,
+  ink_range_array_t** out_result
+);
 
 nk_error_t ink_case_folds_init(
   ink_compiler_t* compiler,
@@ -11312,6 +11523,19 @@ nk_error_t ink_char_sets_ignore_case(
   ink_tree_t* tree,
   size_t i,
   ink_char_sets_char_set_t* out_result
+);
+
+/**
+ * The places of the items of the classes that have characters of the
+ * items before them in the same union, by the characters as written, in
+ * the order of the pattern; a string has none.
+ */
+nk_error_t ink_char_sets_duplicates(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_char_sets_t* self,
+  ink_tree_t* tree,
+  ink_char_sets_place_array_t** out_result
 );
 
 nk_error_t ink_class_set_of_node(
@@ -11896,6 +12120,18 @@ nk_error_t ink_pipeline_lower(
   nk_encoding_cache_t* encoding_cache,
   ink_pipeline_settings_t settings,
   ink_pipeline_lowered_t* out_result
+);
+
+/**
+ * `CharSets#duplicates` without compiling the pattern.
+ */
+nk_error_t ink_pipeline_duplicate_items(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_tree_t* tree,
+  const nk_encoding_t* enc,
+  nk_encoding_cache_t* encoding_cache,
+  ink_char_sets_place_array_t** out_result
 );
 
 nk_error_t ink_pipeline_check_parts(

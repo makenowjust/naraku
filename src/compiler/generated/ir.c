@@ -76,6 +76,10 @@ nk_error_t ink_ir_init(ink_compiler_t* compiler, nk_arena_t* arena, ink_ir_t* se
   self->num_shortest_matches = 0;
   self->num_captures = 0;
   self->current_region = SIZE_MAX;
+  err = ink_char_sets_place_array_new(compiler, arena, &self->duplicate_items);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
   return NK_SUCCESS;
 }
 

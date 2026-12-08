@@ -40,7 +40,8 @@ module Naraku
         :prefilter, #: Prefilter::fields
         :nfa, #: Automaton::nfa?
         :nfa_too_large, #: bool
-        :absences #: Automaton::absences?
+        :absences, #: Automaton::absences?
+        :duplicate_items #: Array[CharSets::place]
       )
 
       # The most units of the instructions, and of each part they refer to by
@@ -99,7 +100,14 @@ module Naraku
         absences = automaton.absences if ir.num_shortest_matches.positive?
         Lowered.new(lowering.insns, lowering.num_units, ir.strs, ir.fold_strs, ir.folds, ir.sets, ir.group_lists, ir.repeats,
                     lowering.repeat_exits, ir.num_atomics, ir.num_looks, ir.num_shortest_matches, ir.num_captures, memo,
-                    memo_backward, prefilter, nfa, automaton.too_large?, absences)
+                    memo_backward, prefilter, nfa, automaton.too_large?, absences, ir.duplicate_items)
+      end
+
+      # `CharSets#duplicates` without compiling the pattern.
+      #
+      #: (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache) -> Array[CharSets::place]
+      def duplicate_items(tree, enc, encoding_cache)
+        CharSets.new(enc, encoding_cache, Names.new(enc), CaseFolds.new(enc, encoding_cache)).duplicates(tree)
       end
 
       #: (Lowered lowered, Settings settings) -> void
