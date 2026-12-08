@@ -11,6 +11,11 @@
 #include <emmintrin.h>
 #if defined(__GNUC__) || defined(__clang__)
 #define SIMD_SSSE3 1
+#define TARGET_SSSE3 __attribute__((target("ssse3")))
+#include <tmmintrin.h>
+#elif defined(_MSC_VER)
+#define SIMD_SSSE3 1
+#define TARGET_SSSE3
 #include <tmmintrin.h>
 #endif
 #elif !defined(NARAKU_NO_SIMD) && (defined(__aarch64__) || defined(_M_ARM64)) && !defined(__AARCH64EB__)
@@ -515,11 +520,30 @@ size_t ink_teddy_rfind_scalar(
 // the first, so that the first literal found is the first in the string.
 
 #if defined(SIMD_SSSE3)
+#if defined(__GNUC__) || defined(__clang__)
 static inline bool has_ssse3(void) {
   return __builtin_cpu_supports("ssse3") != 0;
 }
+#else
+enum { SSSE3_UNCHECKED, SSSE3_PRESENT, SSSE3_ABSENT };
 
-__attribute__((target("ssse3"))) static size_t
+// An exception to keeping no mutable global state: the CPU decides the value, so
+// the threads that race to write it write the same one.
+static volatile long ssse3_state = SSSE3_UNCHECKED;
+
+static bool has_ssse3(void) {
+  long state = ssse3_state;
+  if (state == SSSE3_UNCHECKED) {
+    int info[4];
+    __cpuid(info, 1);
+    state = ((info[2] >> 9) & 1) != 0 ? SSSE3_PRESENT : SSSE3_ABSENT;
+    _InterlockedExchange(&ssse3_state, state);
+  }
+  return state == SSSE3_PRESENT;
+}
+#endif
+
+TARGET_SSSE3 static size_t
 teddy_find_ssse3(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from) {
   size_t m = teddy->num_masks;
   __m128i lo[INK_TEDDY_MAX_MASKS];
@@ -556,7 +580,7 @@ teddy_find_ssse3(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* s
   return ink_teddy_find_scalar(teddy, lits, str, len, at);
 }
 
-__attribute__((target("ssse3"))) static size_t teddy_rfind_ssse3(
+TARGET_SSSE3 static size_t teddy_rfind_ssse3(
   const ink_teddy_t* teddy,
   const uint8_t* lits,
   const uint8_t* str,
