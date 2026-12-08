@@ -53,9 +53,16 @@ module Kagura
     def literal_of(node)
       _, codes = char_name(node, node)
       Naraku::Node::Literal.new(
-        span_offset: node.span_offset, span_length: node.span_length, buf: codes.map { @enc.encode(it) }.join.b,
+        span_offset: node.span_offset, span_length: node.span_length, buf: codes.map { encode(it) }.join.b,
         ignore_case?: node.ignore_case?, case_fold: node.case_fold, charset_mode: node.charset_mode
       )
+    end
+
+    def encode(code)
+      result = @enc.scheme.encode(code)
+      raise "cannot encode #{code}: #{result.status}" unless result.status == :ok
+
+      result.bytes
     end
 
     def char_name(written, place)

@@ -1,37 +1,10 @@
 # frozen_string_literal: true
 
 module Naraku
-  # An encoding: a scheme (how to read bytes) and its charsets (properties of
-  # codes). The methods take a text as a String of its bytes, and a character
-  # as its code: a code point in a Unicode scheme, and the bytes as a
-  # big-endian integer in the others. The methods of the charsets take the
-  # charset as `mode:`, `:compat` (the default) or `:consistent`.
+  # An encoding: a scheme and its charsets (properties of codes). The methods
+  # take texts and codes as the methods of the scheme do, and the charset as
+  # `mode:`, `:compat` (the default) or `:consistent`.
   class Encoding
-    # rubocop:disable Naming/VariableNumber
-    SCHEMES = {
-      C::SCHEME_SINGLE_BYTE => :single_byte, C::SCHEME_US_ASCII => :us_ascii, C::SCHEME_UTF_8 => :utf_8,
-      C::SCHEME_WTF_8 => :wtf_8, C::SCHEME_CESU_8 => :cesu_8, C::SCHEME_UTF_16LE => :utf_16le,
-      C::SCHEME_UTF_16BE => :utf_16be, C::SCHEME_WTF_16LE => :wtf_16le, C::SCHEME_WTF_16BE => :wtf_16be,
-      C::SCHEME_UTF_32LE => :utf_32le, C::SCHEME_UTF_32BE => :utf_32be, C::SCHEME_SHIFT_JIS => :shift_jis,
-      C::SCHEME_EUC_JP => :euc_jp, C::SCHEME_EUC_KR => :euc_kr, C::SCHEME_EUC_TW => :euc_tw, C::SCHEME_BIG5 => :big5,
-      C::SCHEME_BIG5_HKSCS => :big5_hkscs, C::SCHEME_BIG5_UAO => :big5_uao, C::SCHEME_GBK => :gbk,
-      C::SCHEME_CP949 => :cp949, C::SCHEME_GB18030 => :gb18030, C::SCHEME_EMACS_MULE => :emacs_mule
-    }.then { |names| Array.new(C::SCHEME_COUNT) { names.fetch(it) } }.freeze
-    # rubocop:enable Naming/VariableNumber
-
-    CHAR_STATUSES = {
-      C::CHAR_VALID => :valid, C::CHAR_INVALID => :invalid, C::CHAR_INCOMPLETE => :incomplete
-    }.then { |names| Array.new(names.size) { names.fetch(it) } }.freeze
-
-    RANGE_KINDS = {
-      C::RANGE_7BIT => :seven_bit, C::RANGE_VALID => :valid, C::RANGE_BROKEN => :broken
-    }.then { |names| Array.new(names.size) { names.fetch(it) } }.freeze
-
-    ENCODE_STATUSES = {
-      C::ENCODE_OK => :ok, C::ENCODE_INVALID_CODE => :invalid_code, C::ENCODE_OUT_OF_RANGE => :out_of_range,
-      C::ENCODE_NO_ROOM => :no_room
-    }.then { |names| Array.new(names.size) { names.fetch(it) } }.freeze
-
     PROP_KINDS = {
       C::PROP_UNSUPPORTED => :unsupported, C::PROP_STATIC => :static, C::PROP_DERIVED => :derived
     }.then { |names| Array.new(names.size) { names.fetch(it) } }.freeze
@@ -52,75 +25,7 @@ module Naraku
       nfc: C::NORMALIZATION_NFC, nfd: C::NORMALIZATION_NFD, nfkc: C::NORMALIZATION_NFKC, nfkd: C::NORMALIZATION_NFKD
     }.freeze
 
-    SCHEME_INFOS = SCHEMES.each_index.map { C.scheme_info(it).freeze }.freeze
-
-    private_constant :SCHEMES, :CHAR_STATUSES, :RANGE_KINDS, :ENCODE_STATUSES, :PROP_KINDS, :MODES, :CASE_MAP_OPS,
-                     :CASE_MAP_LOCALES, :NORMALIZATION_FORMS, :SCHEME_INFOS
-
-    # A character that `Naraku::Encoding#next_char` reads (`nk_char_t`).
-    Char = Data.define(:status, :len, :code, :missing)
-
-    class Char
-      ##
-      # :attr_reader: status
-      #
-      # `:valid`, `:invalid`, or `:incomplete`.
-
-      ##
-      # :attr_reader: len
-      #
-      # The number of the bytes to advance; the minimum unit of the scheme for
-      # an invalid or incomplete character.
-
-      ##
-      # :attr_reader: code
-      #
-      # 0 unless the status is `:valid`.
-
-      ##
-      # :attr_reader: missing
-      #
-      # The number of the missing bytes of an `:incomplete` character, and 0
-      # for the other statuses.
-    end
-
-    # What `Naraku::Encoding#scan` tells of a text (`nk_scan_t`).
-    ScanResult = Data.define(:kind, :first_invalid)
-
-    class ScanResult
-      ##
-      # :attr_reader: kind
-      #
-      # `:seven_bit`, `:valid`, or `:broken`.
-
-      ##
-      # :attr_reader: first_invalid
-      #
-      # The offset of the first invalid or incomplete character of a `:broken`
-      # text, in bytes, and the length of the text for the other kinds.
-    end
-
-    # The result of `Naraku::Encoding#encode_with_status` (`nk_encode_t`).
-    EncodeResult = Data.define(:status, :len, :bytes)
-
-    class EncodeResult
-      ##
-      # :attr_reader: status
-      #
-      # `:ok`, `:invalid_code`, `:out_of_range`, or `:no_room`.
-
-      ##
-      # :attr_reader: len
-      #
-      # The number of the written bytes, 0 unless the status is `:ok`; without
-      # a capacity, the number of the bytes that the code would take.
-
-      ##
-      # :attr_reader: bytes
-      #
-      # The written bytes, empty unless the status is `:ok`; `nil` without a
-      # capacity.
-    end
+    private_constant :PROP_KINDS, :MODES, :CASE_MAP_OPS, :CASE_MAP_LOCALES, :NORMALIZATION_FORMS
 
     # The property of a `\p{...}` name (`nk_prop_name_t`).
     PropName = Data.define(:kind, :char_prop, :string_prop)
@@ -174,9 +79,9 @@ module Naraku
     end
 
     # The result of one call of `Naraku::Encoding#case_map` (`nk_case_map_t`).
-    CaseMapResult = Data.define(:read, :bytes, :modified?, :no_room?, :state)
+    CaseMap = Data.define(:read, :bytes, :modified?, :no_room?, :state)
 
-    class CaseMapResult
+    class CaseMap
       ##
       # :attr_reader: read
       #
@@ -195,9 +100,9 @@ module Naraku
 
     # The result of one call of `Naraku::Encoding#normalize`
     # (`nk_normalize_t`).
-    NormalizeResult = Data.define(:read, :bytes, :modified?, :no_room?)
+    Normalize = Data.define(:read, :bytes, :modified?, :no_room?)
 
-    class NormalizeResult
+    class Normalize
       ##
       # :attr_reader: read
       #
@@ -313,7 +218,7 @@ module Naraku
     # rubocop:enable Naming/VariableNumber
     private_constant :NAMES
 
-    attr_reader :name
+    attr_reader :name, :scheme
 
     # A `Naraku::C::Encoding`.
     attr_reader :c_encoding
@@ -321,8 +226,7 @@ module Naraku
     def initialize(c_encoding, name)
       @c_encoding = c_encoding
       @name = name
-      @c_scheme = C.encoding_t(c_encoding)[:scheme]
-      @scheme_info = SCHEME_INFOS.fetch(@c_scheme)
+      @scheme = Scheme.from_c(C.encoding_t(c_encoding)[:scheme])
     end
 
     def self.new(c_encoding, name) = super.freeze
@@ -350,143 +254,6 @@ module Naraku
       else
         PropName.new(kind: :string, char_prop: nil, string_prop: prop[:string_prop])
       end
-    end
-
-    # The scheme of the encoding (`nk_scheme_t`), as a Symbol.
-    def scheme
-      SCHEMES[@c_scheme]
-    end
-
-    # The minimum length of a character of the scheme, in bytes.
-    def min_len
-      @scheme_info[:min_len]
-    end
-
-    # The maximum length of a character of the scheme, in bytes.
-    def max_len
-      @scheme_info[:max_len]
-    end
-
-    # A first byte below it is a single-byte character of the scheme.
-    def single_byte_below
-      @scheme_info[:single_byte_below]
-    end
-
-    # Whether the bytes 0x00..0x7F are the ASCII characters in the scheme
-    # (`NK_SCHEME_FLAG_ASCII_COMPATIBLE`).
-    def ascii_compatible?
-      flag?(C::SCHEME_FLAG_ASCII_COMPATIBLE)
-    end
-
-    # Whether the codes of the scheme are the code points of Unicode
-    # (`NK_SCHEME_FLAG_UNICODE_CODES`).
-    def unicode?
-      flag?(C::SCHEME_FLAG_UNICODE_CODES)
-    end
-
-    # Whether all the characters of the scheme have the same length
-    # (`NK_SCHEME_FLAG_FIXED_WIDTH`).
-    def fixed_width?
-      flag?(C::SCHEME_FLAG_FIXED_WIDTH)
-    end
-
-    # Whether the bytes near a position decide the head of the character there
-    # in the scheme (`NK_SCHEME_FLAG_SELF_SYNC`).
-    def self_sync?
-      flag?(C::SCHEME_FLAG_SELF_SYNC)
-    end
-
-    # Whether finding the head of a character needs the parity from the start
-    # of the text in the scheme (`NK_SCHEME_FLAG_BACK_NEEDS_START`).
-    def back_needs_start?
-      flag?(C::SCHEME_FLAG_BACK_NEEDS_START)
-    end
-
-    # Whether finding the head of a character may scan back to the start of
-    # the text in the scheme (`NK_SCHEME_FLAG_BACK_LINEAR`).
-    def back_linear?
-      flag?(C::SCHEME_FLAG_BACK_LINEAR)
-    end
-
-    # Whether the scheme is declared but not implemented yet
-    # (`NK_SCHEME_FLAG_UNIMPLEMENTED`).
-    def unimplemented?
-      flag?(C::SCHEME_FLAG_UNIMPLEMENTED)
-    end
-
-    # Whether, with the compat charset, `\p{...}` accepts the names of the
-    # Japanese scripts besides the POSIX ones
-    # (`NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES`).
-    def compat_jis_script_names?
-      flag?(C::SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES)
-    end
-
-    # Whether the byte `byte` is a single-byte character by itself in the
-    # scheme (`nk_scheme_info_is_single_byte_char`), not always one below
-    # `single_byte_below`.
-    def single_byte_char?(byte)
-      C.scheme_info_is_single_byte_char(@scheme_info, byte)
-    end
-
-    # Whether the byte `byte` can be a byte other than the first byte of a
-    # character in the scheme (`nk_scheme_can_be_non_first_byte`).
-    def can_be_non_first_byte?(byte)
-      C.scheme_can_be_non_first_byte(@c_scheme, byte)
-    end
-
-    # The character at the head of the text `bytes` (`nk_scheme_next`).
-    def next_char(bytes)
-      char = C.scheme_next(@c_scheme, bytes)
-      Char.new(status: CHAR_STATUSES[char[:status]], len: char[:len], code: char[:code], missing: char[:missing])
-    end
-
-    # Whether all the characters of the text `bytes` are valid, and where the
-    # first one that is not is (`nk_scheme_scan`).
-    def scan(bytes)
-      result = C.scheme_scan(@c_scheme, bytes)
-      ScanResult.new(kind: RANGE_KINDS[result[:kind]], first_invalid: result[:first_invalid])
-    end
-
-    # The number of the characters of the text `bytes`, an invalid unit
-    # counted as one character (`nk_scheme_count`).
-    def count(bytes)
-      C.scheme_count(@c_scheme, bytes)
-    end
-
-    # The offset of the character at the index `index` of the text `bytes`,
-    # as `count` counts them (`nk_scheme_offset_of`).
-    def offset_of(bytes, index)
-      C.scheme_offset_of(@c_scheme, bytes, index)
-    end
-
-    # The length of the maximal invalid subpart at the head of the text
-    # `bytes`, as `String#scrub` replaces it, or 0 when the character there is
-    # valid (`nk_scheme_invalid_span`).
-    def invalid_span(bytes)
-      C.scheme_invalid_span(@c_scheme, bytes)
-    end
-
-    # The offset of the head of the character that covers the byte at the
-    # position `pos` of the text `bytes` (`nk_scheme_char_head`). For a broken
-    # text, it may not agree with the characters that `next_char` reads.
-    def char_head(bytes, pos)
-      C.scheme_char_head(@c_scheme, bytes, pos)
-    end
-
-    # Encodes the code `code` into a buffer of `cap` bytes, and tells how it
-    # went (`nk_scheme_encode`). With `cap` `nil`, nothing is written.
-    def encode_with_status(code, cap: C::SCHEME_MAX_CHAR_LEN)
-      result, bytes = C.scheme_encode(@c_scheme, code, cap)
-      EncodeResult.new(status: ENCODE_STATUSES[result[:status]], len: result[:written], bytes:)
-    end
-
-    # The bytes of the character of the code `code` (`nk_scheme_encode`).
-    # Raises `Naraku::Error` when the scheme cannot encode the code.
-    def encode(code)
-      result = encode_with_status(code)
-      raise Naraku::Error, "cannot encode #{code}: #{result.status}" unless result.status == :ok
-
-      result.bytes
     end
 
     # How the charset of `mode` has the property of characters `prop`
@@ -632,7 +399,7 @@ module Naraku
       result, state, written = C.encoding_case_map(@c_encoding, mode, op, locale, { bits: state }, bytes, cap)
       raise Error.from_code(result[:error]) unless result[:error] == C::SUCCESS
 
-      CaseMapResult.new(**Members.of(result.except(:error, :written)), bytes: written, state: state[:bits])
+      CaseMap.new(**Members.of(result.except(:error, :written)), bytes: written, state: state[:bits])
     end
 
     # Maps the case of the code `code` alone, as `case_map` maps a text of the
@@ -655,7 +422,7 @@ module Naraku
       result, written = C.encoding_normalize(@c_encoding, mode, form, bytes, cap)
       raise Error.from_code(result[:error]) unless result[:error] == C::SUCCESS
 
-      NormalizeResult.new(**Members.of(result.except(:error, :written)), bytes: written)
+      Normalize.new(**Members.of(result.except(:error, :written)), bytes: written)
     end
 
     # Whether `normalize` leaves `bytes` as it is (`nk_encoding_is_normalized`).
@@ -685,10 +452,6 @@ module Naraku
     end
 
     private
-
-    def flag?(flag)
-      @scheme_info[:flags].anybits?(flag)
-    end
 
     def bytes_of(bytes)
       bytes.is_a?(String) ? bytes : String.new(bytes)

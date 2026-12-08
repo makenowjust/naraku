@@ -4,22 +4,17 @@
 
 A class, defined in `lib/naraku/encoding.rb`.
 
-An encoding: a scheme (how to read bytes) and its charsets (properties of
-codes). The methods take a text as a String of its bytes, and a character
-as its code: a code point in a Unicode scheme, and the bytes as a
-big-endian integer in the others. The methods of the charsets take the
-charset as `mode:`, `:compat` (the default) or `:consistent`.
+An encoding: a scheme and its charsets (properties of codes). The methods
+take texts and codes as the methods of the scheme do, and the charset as
+`mode:`, `:compat` (the default) or `:consistent`.
 
 ## Modules and classes
 
-- [`Naraku::Encoding::CaseMapResult`](Encoding/CaseMapResult.md)
-- [`Naraku::Encoding::Char`](Encoding/Char.md)
+- [`Naraku::Encoding::CaseMap`](Encoding/CaseMap.md)
 - [`Naraku::Encoding::CharName`](Encoding/CharName.md)
-- [`Naraku::Encoding::EncodeResult`](Encoding/EncodeResult.md)
 - [`Naraku::Encoding::FoldClass`](Encoding/FoldClass.md)
-- [`Naraku::Encoding::NormalizeResult`](Encoding/NormalizeResult.md)
+- [`Naraku::Encoding::Normalize`](Encoding/Normalize.md)
 - [`Naraku::Encoding::PropName`](Encoding/PropName.md)
-- [`Naraku::Encoding::ScanResult`](Encoding/ScanResult.md)
 - [`Naraku::Encoding::UnfoldPrefix`](Encoding/UnfoldPrefix.md)
 
 ## Constants
@@ -159,39 +154,6 @@ Defined in `lib/naraku/encoding.rb`. Calls [`nk_prop_name_lookup`](../../c/narak
 
 ## Instance methods
 
-### `#ascii_compatible?`
-
-```ruby
-ascii_compatible?
-```
-
-Whether the bytes 0x00..0x7F are the ASCII characters in the scheme
-([`NK_SCHEME_FLAG_ASCII_COMPATIBLE`](../../c/naraku/scheme.md#nk_scheme_flag_t)).
-
-Defined in `lib/naraku/encoding.rb`.
-
-### `#back_linear?`
-
-```ruby
-back_linear?
-```
-
-Whether finding the head of a character may scan back to the start of
-the text in the scheme ([`NK_SCHEME_FLAG_BACK_LINEAR`](../../c/naraku/scheme.md#nk_scheme_flag_t)).
-
-Defined in `lib/naraku/encoding.rb`.
-
-### `#back_needs_start?`
-
-```ruby
-back_needs_start?
-```
-
-Whether finding the head of a character needs the parity from the start
-of the text in the scheme ([`NK_SCHEME_FLAG_BACK_NEEDS_START`](../../c/naraku/scheme.md#nk_scheme_flag_t)).
-
-Defined in `lib/naraku/encoding.rb`.
-
 ### `#c_encoding`
 
 ```ruby
@@ -201,17 +163,6 @@ c_encoding
 A [`Naraku::C::Encoding`](C/Encoding.md).
 
 An attribute, defined in `lib/naraku/encoding.rb`.
-
-### `#can_be_non_first_byte?`
-
-```ruby
-can_be_non_first_byte?(byte)
-```
-
-Whether the byte `byte` can be a byte other than the first byte of a
-character in the scheme ([`nk_scheme_can_be_non_first_byte`](../../c/naraku/scheme.md#nk_scheme_can_be_non_first_byte)).
-
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_can_be_non_first_byte`](../../c/naraku/scheme.md#nk_scheme_can_be_non_first_byte) (through [`Naraku::C.scheme_can_be_non_first_byte`](C.md#scheme_can_be_non_first_byte)).
 
 ### `#case_map`
 
@@ -237,18 +188,6 @@ code ([`nk_encoding_case_map_code`](../../c/naraku/encoding.md#nk_encoding_case_
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_case_map_code`](../../c/naraku/encoding.md#nk_encoding_case_map_code) (through [`Naraku::C.encoding_case_map_code`](C.md#encoding_case_map_code)).
 
-### `#char_head`
-
-```ruby
-char_head(bytes, pos)
-```
-
-The offset of the head of the character that covers the byte at the
-position `pos` of the text `bytes` ([`nk_scheme_char_head`](../../c/naraku/scheme.md#nk_scheme_char_head)). For a broken
-text, it may not agree with the characters that `next_char` reads.
-
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_char_head`](../../c/naraku/scheme.md#nk_scheme_char_head) (through [`Naraku::C.scheme_char_head`](C.md#scheme_char_head)).
-
 ### `#char_name_lookup`
 
 ```ruby
@@ -260,62 +199,6 @@ of `mode` ([`nk_encoding_char_name_lookup`](../../c/naraku/encoding.md#nk_encodi
 a name that the charset cannot give.
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_char_name_lookup`](../../c/naraku/encoding.md#nk_encoding_char_name_lookup) (through [`Naraku::C.encoding_char_name_lookup`](C.md#encoding_char_name_lookup)).
-
-### `#compat_jis_script_names?`
-
-```ruby
-compat_jis_script_names?
-```
-
-Whether, with the compat charset, `\p{...}` accepts the names of the
-Japanese scripts besides the POSIX ones
-([`NK_SCHEME_FLAG_COMPAT_JIS_SCRIPT_NAMES`](../../c/naraku/scheme.md#nk_scheme_flag_t)).
-
-Defined in `lib/naraku/encoding.rb`.
-
-### `#count`
-
-```ruby
-count(bytes)
-```
-
-The number of the characters of the text `bytes`, an invalid unit
-counted as one character ([`nk_scheme_count`](../../c/naraku/scheme.md#nk_scheme_count-1)).
-
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_count`](../../c/naraku/scheme.md#nk_scheme_count-1) (through [`Naraku::C.scheme_count`](C.md#scheme_count)).
-
-### `#encode`
-
-```ruby
-encode(code)
-```
-
-The bytes of the character of the code `code` ([`nk_scheme_encode`](../../c/naraku/scheme.md#nk_scheme_encode)).
-Raises [`Naraku::Error`](C/Error.md) when the scheme cannot encode the code.
-
-Defined in `lib/naraku/encoding.rb`.
-
-### `#encode_with_status`
-
-```ruby
-encode_with_status(code, cap: C::SCHEME_MAX_CHAR_LEN)
-```
-
-Encodes the code `code` into a buffer of `cap` bytes, and tells how it
-went ([`nk_scheme_encode`](../../c/naraku/scheme.md#nk_scheme_encode)). With `cap` `nil`, nothing is written.
-
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_encode`](../../c/naraku/scheme.md#nk_scheme_encode) (through [`Naraku::C.scheme_encode`](C.md#scheme_encode)).
-
-### `#fixed_width?`
-
-```ruby
-fixed_width?
-```
-
-Whether all the characters of the scheme have the same length
-([`NK_SCHEME_FLAG_FIXED_WIDTH`](../../c/naraku/scheme.md#nk_scheme_flag_t)).
-
-Defined in `lib/naraku/encoding.rb`.
 
 ### `#fold`
 
@@ -431,38 +314,6 @@ A String with the name of the encoding.
 
 Defined in `lib/naraku/encoding.rb`.
 
-### `#invalid_span`
-
-```ruby
-invalid_span(bytes)
-```
-
-The length of the maximal invalid subpart at the head of the text
-`bytes`, as `String#scrub` replaces it, or 0 when the character there is
-valid ([`nk_scheme_invalid_span`](../../c/naraku/scheme.md#nk_scheme_invalid_span)).
-
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_invalid_span`](../../c/naraku/scheme.md#nk_scheme_invalid_span) (through [`Naraku::C.scheme_invalid_span`](C.md#scheme_invalid_span)).
-
-### `#max_len`
-
-```ruby
-max_len
-```
-
-The maximum length of a character of the scheme, in bytes.
-
-Defined in `lib/naraku/encoding.rb`.
-
-### `#min_len`
-
-```ruby
-min_len
-```
-
-The minimum length of a character of the scheme, in bytes.
-
-Defined in `lib/naraku/encoding.rb`.
-
 ### `#name`
 
 ```ruby
@@ -472,16 +323,6 @@ name
 (No description.)
 
 An attribute, defined in `lib/naraku/encoding.rb`.
-
-### `#next_char`
-
-```ruby
-next_char(bytes)
-```
-
-The character at the head of the text `bytes` ([`nk_scheme_next`](../../c/naraku/scheme.md#nk_scheme_next)).
-
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_next`](../../c/naraku/scheme.md#nk_scheme_next) (through [`Naraku::C.scheme_next`](C.md#scheme_next)).
 
 ### `#normalize`
 
@@ -519,17 +360,6 @@ errors of `normalize` there.
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_normalized_span`](../../c/naraku/encoding.md#nk_encoding_normalized_span) (through [`Naraku::C.encoding_normalized_span`](C.md#encoding_normalized_span)).
 
-### `#offset_of`
-
-```ruby
-offset_of(bytes, index)
-```
-
-The offset of the character at the index `index` of the text `bytes`,
-as `count` counts them ([`nk_scheme_offset_of`](../../c/naraku/scheme.md#nk_scheme_offset_of)).
-
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_offset_of`](../../c/naraku/scheme.md#nk_scheme_offset_of) (through [`Naraku::C.scheme_offset_of`](C.md#scheme_offset_of)).
-
 ### `#prop_kind`
 
 ```ruby
@@ -555,59 +385,15 @@ property that the charset does not have.
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_prop_ranges`](../../c/naraku/encoding.md#nk_encoding_prop_ranges) (through [`Naraku::C.encoding_prop_ranges`](C.md#encoding_prop_ranges)).
 
-### `#scan`
-
-```ruby
-scan(bytes)
-```
-
-Whether all the characters of the text `bytes` are valid, and where the
-first one that is not is ([`nk_scheme_scan`](../../c/naraku/scheme.md#nk_scheme_scan)).
-
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_scan`](../../c/naraku/scheme.md#nk_scheme_scan) (through [`Naraku::C.scheme_scan`](C.md#scheme_scan)).
-
 ### `#scheme`
 
 ```ruby
 scheme
 ```
 
-The scheme of the encoding ([`nk_scheme_t`](../../c/naraku/scheme.md#nk_scheme_t)), as a Symbol.
+(No description.)
 
-Defined in `lib/naraku/encoding.rb`.
-
-### `#self_sync?`
-
-```ruby
-self_sync?
-```
-
-Whether the bytes near a position decide the head of the character there
-in the scheme ([`NK_SCHEME_FLAG_SELF_SYNC`](../../c/naraku/scheme.md#nk_scheme_flag_t)).
-
-Defined in `lib/naraku/encoding.rb`.
-
-### `#single_byte_below`
-
-```ruby
-single_byte_below
-```
-
-A first byte below it is a single-byte character of the scheme.
-
-Defined in `lib/naraku/encoding.rb`.
-
-### `#single_byte_char?`
-
-```ruby
-single_byte_char?(byte)
-```
-
-Whether the byte `byte` is a single-byte character by itself in the
-scheme ([`nk_scheme_info_is_single_byte_char`](../../c/naraku/scheme.md#nk_scheme_info_is_single_byte_char)), not always one below
-`single_byte_below`.
-
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_info_is_single_byte_char`](../../c/naraku/scheme.md#nk_scheme_info_is_single_byte_char) (through [`Naraku::C.scheme_info_is_single_byte_char`](C.md#scheme_info_is_single_byte_char)).
+An attribute, defined in `lib/naraku/encoding.rb`.
 
 ### `#starts_constant?`
 
@@ -667,29 +453,8 @@ of the sequence of codes `codes` ([`nk_encoding_unfold_prefixes`](../../c/naraku
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_unfold_prefixes`](../../c/naraku/encoding.md#nk_encoding_unfold_prefixes) (through [`Naraku::C.encoding_unfold_prefixes`](C.md#encoding_unfold_prefixes)).
 
-### `#unicode?`
-
-```ruby
-unicode?
-```
-
-Whether the codes of the scheme are the code points of Unicode
-([`NK_SCHEME_FLAG_UNICODE_CODES`](../../c/naraku/scheme.md#nk_scheme_flag_t)).
-
-Defined in `lib/naraku/encoding.rb`.
-
-### `#unimplemented?`
-
-```ruby
-unimplemented?
-```
-
-Whether the scheme is declared but not implemented yet
-([`NK_SCHEME_FLAG_UNIMPLEMENTED`](../../c/naraku/scheme.md#nk_scheme_flag_t)).
-
-Defined in `lib/naraku/encoding.rb`.
-
 ## Without a description
 
 - `#name`
+- `#scheme`
 

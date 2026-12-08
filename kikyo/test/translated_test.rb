@@ -848,7 +848,7 @@ class TranslatedCompilerTest < Minitest::Test
     encodings = Naraku::Encoding.constants.map { Naraku::Encoding.const_get(it) }.grep(Naraku::Encoding)
     refute_empty encodings
     encodings.each do |enc|
-      unit = enc.min_len
+      unit = enc.scheme.min_len
       names = Names.new(enc.c_encoding)
       NAME_QUERIES.each do |method, written|
         name = encoded_name(enc, written) or next
@@ -870,12 +870,10 @@ class TranslatedCompilerTest < Minitest::Test
   private
 
   def encoded_name(enc, written)
-    case written
-    when Array then written.map { enc.encode(it) }.join.b
-    else written.ascii_only? ? written.bytes.map { enc.encode(it) }.join.b : written
-    end
-  rescue Naraku::Error
-    nil
+    return written unless written.is_a?(Array) || written.ascii_only?
+
+    results = (written.is_a?(Array) ? written : written.bytes).map { enc.scheme.encode(it) }
+    results.map(&:bytes).join.b if results.all? { it.status == :ok }
   end
 
   def check_names(names, enc, method, query)

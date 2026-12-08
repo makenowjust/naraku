@@ -49,10 +49,10 @@ module Kagura
 
     # As Ruby does. Newline is internal.
     def char_prop_allowed?(enc, mode, char_prop)
-      return char_prop != NEWLINE_PROP if mode == :consistent || enc.unicode?
+      return char_prop != NEWLINE_PROP if mode == :consistent || enc.scheme.unicode?
       return true if POSIX_PROPS.include?(char_prop)
 
-      enc.compat_jis_script_names? && JIS_SCRIPT_PROPS.include?(char_prop)
+      enc.scheme.compat_jis_script_names? && JIS_SCRIPT_PROPS.include?(char_prop)
     end
 
     def string_prop_available?(enc, mode, string_prop)
@@ -90,7 +90,7 @@ module Kagura
       out = +''.b
       pos = 0
       while pos < bytes.bytesize
-        char = enc.next_char(bytes.byteslice(pos, bytes.bytesize - pos))
+        char = enc.scheme.next(bytes.byteslice(pos, bytes.bytesize - pos))
         return nil unless char.status == :valid && char.code < 0x80 && out.bytesize < MAX_NAME_LENGTH
 
         out << char.code

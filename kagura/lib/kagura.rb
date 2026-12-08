@@ -79,7 +79,7 @@ module Kagura
         check_keeps(@parsed)
         check_recursion_positions
       end
-      @fixed_encoding = fixed_encoding || !enc.ascii_compatible? || !@names.each_key.all?(&:ascii_only?) ||
+      @fixed_encoding = fixed_encoding || !enc.scheme.ascii_compatible? || !@names.each_key.all?(&:ascii_only?) ||
                         !compiles_for_ascii?
       @enc = @fixed_encoding ? enc : Naraku::Encoding::US_ASCII
       @compiled = { @enc => compile(@enc) }
@@ -202,8 +202,8 @@ module Kagura
     def compiled_for(string, enc)
       raise TypeError, "not a String: #{string.class}" unless string.is_a?(String)
       raise TypeError, "not a Naraku::Encoding: #{enc.class}" unless enc.is_a?(Naraku::Encoding)
-      return @compiled[enc] ||= compile(enc) if enc == @enc || (!@fixed_encoding && enc.ascii_compatible?)
-      return @compiled.fetch(@enc) if @enc.ascii_compatible? && enc.ascii_compatible? && string.b.bytes.all? { it < 0x80 }
+      return @compiled[enc] ||= compile(enc) if enc == @enc || (!@fixed_encoding && enc.scheme.ascii_compatible?)
+      return @compiled.fetch(@enc) if @enc.scheme.ascii_compatible? && enc.scheme.ascii_compatible? && string.b.bytes.all? { it < 0x80 }
 
       raise IncompatibleEncoding, "a pattern of #{@enc.name} and a string of #{enc.name}"
     end

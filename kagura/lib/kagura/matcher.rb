@@ -101,7 +101,7 @@ module Kagura
       bytes = buf.b
       i = 0
       while i < bytes.bytesize
-        char = @enc.next_char(bytes.byteslice(i, bytes.bytesize - i))
+        char = @enc.scheme.next(bytes.byteslice(i, bytes.bytesize - i))
         raise Naraku::Error, 'an invalid literal in the pattern' unless char.status == :valid
 
         codes << char.code
@@ -158,7 +158,7 @@ module Kagura
         return yield(state.with(pos: second[1])) if second && second[0] == crlf[1]
       end
       newlines = [0x0A, 0x0B, 0x0C, 0x0D]
-      newlines += [0x85, 0x2028, 0x2029] if @enc.unicode?
+      newlines += [0x85, 0x2028, 0x2029] if @enc.scheme.unicode?
       yield state.with(pos: first[1]) if newlines.include?(first[0])
     end
 

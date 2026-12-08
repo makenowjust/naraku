@@ -42,7 +42,7 @@ class ApiInRubyTest < Minitest::Test
                     Naraku::C::Program Naraku::Internal], IN_C.map(&:name)
     assert_includes API, Naraku
     assert_operator API.size, :>, 50
-    %w[Naraku::Encoding Naraku::Encoding::Char Naraku::Node Naraku::Node::Capture Naraku::ClassExpr::Range Naraku::ParseResult
+    %w[Naraku::Encoding Naraku::Scheme Naraku::Scheme::Char Naraku::Node Naraku::Node::Capture Naraku::ClassExpr::Range Naraku::ParseResult
        Naraku::PatternLimits Naraku::MatchLimits Naraku::ParserWarning Naraku::ParseError Naraku::ErrorCode Naraku::Parsing].each do |name|
       assert_includes API.map(&:name), name
     end
@@ -58,7 +58,7 @@ class ApiInRubyTest < Minitest::Test
     methods = API.flat_map { |mod| methods_of(mod).reject { |label, _| given_by_data?(mod, label) } }
     assert_operator methods.size, :>, 80
     assert_includes methods.map(&:first), 'Naraku.parse'
-    assert_includes methods.map(&:first), 'Naraku::Encoding#next_char'
+    assert_includes methods.map(&:first), 'Naraku::Scheme#next'
     methods.each do |label, method|
       refute_nil method.source_location, "#{label} is defined in C"
       assert in_lib?(method.source_location), "#{label} is defined in #{method.source_location.first}"
