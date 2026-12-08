@@ -4,7 +4,9 @@
 
 The scheme API: conversion between byte sequences and codes. A "code" is the
 value of `String#ord`: a Unicode code point for Unicode schemes, and the
-bytes of the character as a big-endian integer for the others.
+bytes of the character as a big-endian integer for the others. The functions
+allocate no memory and have no mutable global state, so that prism can build
+them in.
 
 ## `nk_scheme_t`
 

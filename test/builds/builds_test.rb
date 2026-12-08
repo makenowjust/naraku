@@ -106,6 +106,22 @@ class BuildsTest < Minitest::Test
     assert_none direct, 'some objects built with NARAKU_XALLOCATOR call the allocator of the C library'
   end
 
+  def test_scheme_objects_do_not_allocate
+    dir = directory('xallocator')
+    allocating = symbols(dir, scheme_objects, '-u').filter_map do |file, _, name|
+      "#{from_root(dir, file)} refers to #{name}" if name.match?(/\A_?(malloc|calloc|realloc|free|counting_\w+)\z/)
+    end
+    assert_none allocating, 'some objects of the scheme API refer to an allocator'
+  end
+
+  def test_scheme_objects_have_no_writable_data
+    dir = directory('xallocator')
+    writable = symbols(dir, scheme_objects).filter_map do |file, type, name|
+      "#{from_root(dir, file)} has #{name} (#{type})" if type&.match?(/\A[BbCDdGg]\z/)
+    end
+    assert_none writable, 'some objects of the scheme API have writable data'
+  end
+
   def test_xallocator_frees_the_blocks_with_their_sizes
     build('xallocator')
     run_program(output('xallocator', 'xallocator'))
@@ -164,6 +180,11 @@ class BuildsTest < Minitest::Test
     values = stdout.lines.map(&:split)
     assert_equal names.size, values.size, "the variables of test/builds/#{name}/Makefile"
     names.zip(values).to_h
+  end
+
+  def scheme_objects
+    build('xallocator')
+    variables('xallocator', 'OBJECTS').fetch('OBJECTS').grep(%r{/src/encoding/scheme/}).tap { refute_empty it }
   end
 
   def encodings
