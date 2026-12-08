@@ -241,8 +241,13 @@ int ink_onigmo_mbc_case_fold(
   const nk_encoding_t* nk = enc->naraku_encoding;
   nk_char_t c = nk_scheme_next(nk->scheme, p, (size_t)(end - p));
   *pp += c.len;
+  nk_case_fold_t fold = case_fold_of(flag);
+  // As Onigmo, a Unicode encoding folds a character to several ones whatever the flag.
+  if (nk_scheme_info(nk->scheme)->flags & NK_SCHEME_FLAG_UNICODE_CODES) {
+    fold.kind = NK_CASE_FOLD_FULL;
+  }
   uint32_t codes[NK_MAX_FOLD_LEN];
-  size_t n = c.status == NK_CHAR_VALID ? nk_encoding_fold(nk, NK_CHARSET_COMPAT, case_fold_of(flag), c.code, codes) : 0;
+  size_t n = c.status == NK_CHAR_VALID ? nk_encoding_fold(nk, NK_CHARSET_COMPAT, fold, c.code, codes) : 0;
   if (n > 1 || (n == 1 && codes[0] != c.code)) {
     OnigUChar folded[ONIGENC_MBC_CASE_FOLD_MAXLEN];
     size_t len = 0;

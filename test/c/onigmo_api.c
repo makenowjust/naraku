@@ -453,24 +453,13 @@ static void test_mbc_case_fold(const void* arg) {
   CHECK(check_mbc_case_fold(utf_8, fold, "BC", 2, "b", 1, 1), "only the first character");
   CHECK(check_mbc_case_fold(utf_8, fold, "\xC3\x89", 2, "\xC3\xA9", 2, 2), "a non-ASCII letter");
   CHECK(check_mbc_case_fold(utf_8, full, "\xC3\x9F", 2, "ss", 2, 2), "sharp S folds to ss");
+  CHECK(check_mbc_case_fold(utf_8, fold, "\xC3\x9F", 2, "ss", 2, 2), "sharp S folds to ss without MULTI_CHAR");
   CHECK(check_mbc_case_fold(utf_8, full, "\xEF\xAC\x83", 3, "ffi", 3, 3), "the ffi ligature");
   CHECK(
     check_mbc_case_fold(utf_8, fold | ONIGENC_CASE_FOLD_TURKISH_AZERI, "I", 1, "\xC4\xB1", 2, 1),
     "Turkic I folds to dotless i"
   );
-  CHECK(
-    check_mbc_case_fold(
-      utf_8,
-      fold,
-      "\xFF"
-      "A",
-      2,
-      "\xFF",
-      1,
-      1
-    ),
-    "an invalid byte"
-  );
+  CHECK(check_mbc_case_fold(utf_8, fold, "\xFF\x41", 2, "\xFF", 1, 1), "an invalid byte");
 
   OnigEncoding binary = ONIG_ENCODING_ASCII;
   CHECK(check_mbc_case_fold(binary, fold, "Upper", 5, "u", 1, 1), "an uppercase letter of binary");
@@ -480,6 +469,7 @@ static void test_mbc_case_fold(const void* arg) {
   CHECK(check_mbc_case_fold(utf_16be, fold, "\0$", 2, "\0$", 2, 2), "a character of UTF-16BE");
   CHECK(check_mbc_case_fold(utf_16be, fold, "\0A\0B", 4, "\0a", 2, 2), "a letter of UTF-16BE");
   CHECK(check_mbc_case_fold(utf_16be, full, "\0\xDF", 2, "\0s\0s", 4, 2), "sharp S of UTF-16BE");
+  CHECK(check_mbc_case_fold(utf_16be, fold, "\0\xDF", 2, "\0s\0s", 4, 2), "sharp S of UTF-16BE without MULTI_CHAR");
 
   OnigEncoding latin_1 = ONIG_ENCODING_ISO_8859_1;
   CHECK(check_mbc_case_fold(latin_1, fold, "\xC9", 1, "\xE9", 1, 1), "a letter of ISO-8859-1");
