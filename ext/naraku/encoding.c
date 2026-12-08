@@ -235,40 +235,15 @@ static VALUE c_encoding_string_prop_strings_cached(VALUE self, VALUE enc, VALUE 
 VALUE naraku_c_char_name_new(const nk_char_name_t* char_name) {
   VALUE h = rb_hash_new();
   SET(h, "kind", INT2FIX(char_name->kind));
-  SET(h, "string", naraku_c_codes_new(char_name->string, 1 + NK_MAX_CHAR_NAME_CODES));
+  SET(h, "codes", naraku_c_codes_new(char_name->codes, char_name->codes_len));
   return h;
-}
-
-static nk_char_name_t char_name_get(VALUE value) {
-  VALUE hash = naraku_c_struct(value, 2);
-  nk_char_name_t char_name;
-  char_name.kind = (nk_char_name_kind_t)NUM2INT(NARAKU_C_FIELD(hash, "kind"));
-  VALUE string = NARAKU_C_FIELD(hash, "string");
-  Check_Type(string, T_ARRAY);
-  if (RARRAY_LEN(string) != 1 + NK_MAX_CHAR_NAME_CODES) {
-    rb_raise(rb_eArgError, "string is %d elements", 1 + NK_MAX_CHAR_NAME_CODES);
-  }
-  for (long i = 0; i < 1 + NK_MAX_CHAR_NAME_CODES; i++) {
-    char_name.string[i] = NUM2UINT(rb_ary_entry(string, i));
-  }
-  // The first element is the number of the codes after it.
-  if (char_name.string[0] > NK_MAX_CHAR_NAME_CODES) {
-    rb_raise(rb_eArgError, "too many codes of a name");
-  }
-  return char_name;
-}
-
-static VALUE c_char_name_strings(VALUE self, VALUE char_name) {
-  nk_char_name_t value = char_name_get(char_name);
-  nk_strings_t strings = nk_char_name_strings(&value);
-  return strings_new(&strings);
 }
 
 static VALUE c_encoding_char_name_lookup(VALUE self, VALUE enc, VALUE m, VALUE name) {
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
   nk_charset_mode_t mode = naraku_c_charset_mode(m);
   StringValue(name);
-  nk_char_name_t char_name = {NK_CHAR_NAME_CHAR, {0}};
+  nk_char_name_t char_name = {NK_CHAR_NAME_CHAR, {0}, 0};
   naraku_c_check_error(
     nk_encoding_char_name_lookup(encoding, mode, NARAKU_BYTES_PTR(name), NARAKU_BYTES_LEN(name), &char_name)
   );
@@ -810,7 +785,6 @@ void Init_naraku_encoding(void) {
   rb_define_module_function(mC, "encoding_prop_ranges_cached", c_encoding_prop_ranges_cached, 4);
   rb_define_module_function(mC, "encoding_string_prop_kind", c_encoding_string_prop_kind, 3);
   rb_define_module_function(mC, "encoding_string_prop_strings_cached", c_encoding_string_prop_strings_cached, 4);
-  rb_define_module_function(mC, "char_name_strings", c_char_name_strings, 1);
   rb_define_module_function(mC, "encoding_char_name_lookup", c_encoding_char_name_lookup, 3);
   rb_define_module_function(mC, "case_fold_valid", c_case_fold_valid, 1);
   rb_define_module_function(mC, "encoding_fold", c_encoding_fold, 4);
@@ -862,7 +836,7 @@ void Init_naraku_encoding(void) {
   DEFINE_CONSTANT(NK_CHAR_NAME_CHAR);
   DEFINE_CONSTANT(NK_CHAR_NAME_SEQUENCE);
 
-  rb_define_const(mC, "MAX_CHAR_NAME_CODES", INT2FIX(NK_MAX_CHAR_NAME_CODES));
+  rb_define_const(mC, "CHAR_NAME_MAX_CODES", INT2FIX(NK_CHAR_NAME_MAX_CODES));
 
   DEFINE_CONSTANT(NK_CASE_FOLD_FULL);
   DEFINE_CONSTANT(NK_CASE_FOLD_SIMPLE);

@@ -300,16 +300,10 @@ class CTest < Minitest::Test
 
   def test_char_name
     char_name = C.encoding_char_name_lookup(UTF_8, C::CHARSET_COMPAT, 'LATIN SMALL LETTER A')
-    assert_equal({ kind: C::CHAR_NAME_CHAR, string: [1, 0x61, 0, 0, 0] }, char_name)
-    assert_equal [[0x61]], C.char_name_strings(char_name)
+    assert_equal({ kind: C::CHAR_NAME_CHAR, codes: [0x61] }, char_name)
+    char_name = C.encoding_char_name_lookup(UTF_8, C::CHARSET_COMPAT, 'KEYCAP DIGIT ONE')
+    assert_equal({ kind: C::CHAR_NAME_SEQUENCE, codes: [0x31, 0xFE0F, 0x20E3] }, char_name)
     assert_c_error(C::ERR_INVALID_CHAR_NAME) { C.encoding_char_name_lookup(UTF_8, C::CHARSET_COMPAT, 'NO SUCH NAME') }
-    assert_equal [[1, 2, 3, 4]], C.char_name_strings({ kind: C::CHAR_NAME_SEQUENCE, string: [4, 1, 2, 3, 4] })
-    assert_raises(ArgumentError) { C.char_name_strings({ kind: C::CHAR_NAME_SEQUENCE, string: [5, 1, 2, 3, 4] }) }
-    assert_raises(ArgumentError) { C.char_name_strings({ kind: C::CHAR_NAME_CHAR, string: [1, 0x61] }) }
-    assert_raises(ArgumentError) { C.char_name_strings({ kind: C::CHAR_NAME_CHAR, string: [1, 0x61, 0, 0, 0, 0] }) }
-    assert_raises(ArgumentError) { C.char_name_strings({ string: [1, 0x61, 0, 0, 0] }) }
-    assert_raises(TypeError) { C.char_name_strings({ kind: C::CHAR_NAME_CHAR, string: 'a' }) }
-    assert_raises(TypeError) { C.char_name_strings([C::CHAR_NAME_CHAR, [1, 0x61, 0, 0, 0]]) }
   end
 
   def test_case_fold_that_is_not_one

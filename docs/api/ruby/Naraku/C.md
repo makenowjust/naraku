@@ -41,6 +41,7 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - `CHAR_VALID`: [`NK_CHAR_VALID`](../../c/naraku/scheme.md#nk_char_status_t)
 - `CHAR_NAME_CHAR`: [`NK_CHAR_NAME_CHAR`](../../c/naraku/encoding.md#nk_char_name_kind_t)
 - `CHAR_NAME_SEQUENCE`: [`NK_CHAR_NAME_SEQUENCE`](../../c/naraku/encoding.md#nk_char_name_kind_t)
+- `CHAR_NAME_MAX_CODES`: [`NK_CHAR_NAME_MAX_CODES`](../../c/naraku/encoding.md#nk_char_name_max_codes)
 - `CHAR_TYPE_DIGIT`: [`NK_CHAR_TYPE_DIGIT`](../../c/naraku/syntax.md#nk_char_type_t)
 - `CHAR_TYPE_HEX_DIGIT`: [`NK_CHAR_TYPE_HEX_DIGIT`](../../c/naraku/syntax.md#nk_char_type_t)
 - `CHAR_TYPE_SPACE`: [`NK_CHAR_TYPE_SPACE`](../../c/naraku/syntax.md#nk_char_type_t)
@@ -55,7 +56,6 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - `SUCCESS`: [`NK_SUCCESS`](../../c/naraku/error.md#enum-nk_error)
 - `GRAPHEME_STATE_INIT`: [`NK_GRAPHEME_STATE_INIT`](../../c/naraku/encoding.md#nk_grapheme_state_init)
 - `MAX_CASE_MAP_LEN`: [`NK_MAX_CASE_MAP_LEN`](../../c/naraku/encoding.md#nk_max_case_map_len)
-- `MAX_CHAR_NAME_CODES`: [`NK_MAX_CHAR_NAME_CODES`](../../c/naraku/encoding.md#nk_max_char_name_codes)
 - `MAX_FOLD_LEN`: [`NK_MAX_FOLD_LEN`](../../c/naraku/encoding.md#nk_max_fold_len)
 - `MAX_UNFOLD_ITEMS`: [`NK_MAX_UNFOLD_ITEMS`](../../c/naraku/unfold_limit.md#nk_max_unfold_items)
 - `MEMO_TABLE_STRATEGY_AUTO`: [`NK_MEMO_TABLE_STRATEGY_AUTO`](../../c/naraku/match_options.md#nk_memo_table_strategy_t)
@@ -385,14 +385,6 @@ case_fold_valid(case_fold)
 ```
 
 [`nk_case_fold_valid`](../../c/naraku/encoding.md#nk_case_fold_valid)
-
-### `.char_name_strings`
-
-```ruby
-char_name_strings(char_name)
-```
-
-[`nk_char_name_strings`](../../c/naraku/encoding.md#nk_char_name_strings)
 
 ### `.encoding_cache_free`
 

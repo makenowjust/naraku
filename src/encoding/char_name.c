@@ -8,8 +8,8 @@
 
 // The names of the characters, by the loose matching of UAX44-LM2.
 
-#if CHAR_NAME_SEQUENCE_MAX_CODES > NK_MAX_CHAR_NAME_CODES
-#error "a named sequence longer than NK_MAX_CHAR_NAME_CODES"
+#if CHAR_NAME_SEQUENCE_MAX_CODES > NK_CHAR_NAME_MAX_CODES
+#error "a named sequence longer than NK_CHAR_NAME_MAX_CODES"
 #endif
 
 static bool starts_with(const uint8_t* key, size_t len, const char* prefix, size_t* rest) {
@@ -185,7 +185,7 @@ nk_error_t nk_encoding_char_name_lookup(
     }
   }
   out_char_name->kind = sequence ? NK_CHAR_NAME_SEQUENCE : NK_CHAR_NAME_CHAR;
-  out_char_name->string[0] = (uint32_t)count;
-  memcpy(out_char_name->string + 1, codes, count * sizeof(uint32_t));
+  memcpy(out_char_name->codes, codes, count * sizeof(uint32_t));
+  out_char_name->codes_len = count;
   return NK_SUCCESS;
 }

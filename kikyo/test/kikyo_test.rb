@@ -585,7 +585,7 @@ class KikyoTest < Minitest::Test
 
       #: (C::Encoding enc, String name) -> Array[u32]
       def char_name(enc, name)
-        Internal.lookup_char_name(enc, C::CHARSET_COMPAT, true, name)[:string]
+        Internal.lookup_char_name(enc, C::CHARSET_COMPAT, true, name)[:codes]
       end
     RUBY
     assert_includes c, <<~C
@@ -593,7 +593,7 @@ class KikyoTest < Minitest::Test
         INK_ASSERT(n <= s->len - i);
         return nk_scheme_next(scheme, ink_u8_array_at(s, i), n).len;
     C
-    assert_includes c, 'return ink_u32_array_from(compiler, arena, lookup_char_name.string, 5);'
+    assert_includes c, 'return ink_u32_array_from(compiler, arena, lookup_char_name.codes, lookup_char_name.codes_len);'
   end
 
   def test_raise_of_a_pattern_error
@@ -1901,6 +1901,8 @@ class KikyoTest < Minitest::Test
         [2, 'a Hash of nk_case_fold_t has all its fields (not locale)'],
       "#: (C::Encoding enc) -> void\ndef f(enc)\n  x = C.encoding_t(enc)[:compat_charset]\nend\n" =>
         [3, 'the field compat_charset of nk_encoding_t is const struct ink_charset *, out of the values that Kikyo translates'],
+      "#: (C::Encoding enc, String name) -> usize\ndef f(enc, name) = Internal.lookup_char_name(enc, C::CHARSET_COMPAT, true, name)[:codes_len]\n" =>
+        [2, 'the field codes_len of nk_char_name_t is the size of codes, struct[:codes].size'],
       "#: (String s) -> String\ndef f(s) = s.byteslice(0, 1)\n" =>
         [2, 'byteslice of the subset is an argument of bytes of a function of the C API'],
       "#: (C::Encoding enc) -> u32\ndef f(enc) = enc.scheme\n" => [2, 'an object of the C API (Naraku::C::Encoding) has no methods'],

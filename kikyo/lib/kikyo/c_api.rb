@@ -81,6 +81,8 @@ module Kikyo
         'nk_encoding_unfold_exact' => %w[out_items NK_MAX_UNFOLD_ITEMS],
       }.freeze
 
+      ARRAY_FIELD_LENGTHS = { 'nk_char_name_t' => %w[codes codes_len] }.freeze
+
       NAMESPACES = { 'nk' => 'Naraku::C', 'ink' => 'Naraku::Internal' }.freeze
 
       attr_reader :headers

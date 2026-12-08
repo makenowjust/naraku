@@ -35,8 +35,7 @@ module Naraku
       #: (String name, usize name_offset, usize name_length, C::charset_mode_t mode, bool string_escapes) -> char_name
       def char_name(name, name_offset, name_length, mode, string_escapes)
         found = Internal.lookup_char_name(@enc, mode, string_escapes, name)
-        string = found[:string]
-        [found[:kind], string[1, string[0]]]
+        [found[:kind], found[:codes]]
       rescue C::Error => e
         raise PatternError.new(e.code, name_offset, name_length)
       end

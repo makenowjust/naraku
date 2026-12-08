@@ -548,7 +548,7 @@ module Naraku
     # a name that the charset cannot give.
     def char_name_lookup(name, mode: :compat)
       char_name = C.encoding_char_name_lookup(@c_encoding, charset_mode(mode), name)
-      CharName.new(kind: char_name[:kind] == C::CHAR_NAME_CHAR ? :char : :sequence, codes: C.char_name_strings(char_name).first)
+      CharName.new(kind: char_name[:kind] == C::CHAR_NAME_CHAR ? :char : :sequence, codes: char_name[:codes])
     end
 
     # How the charset of `mode` has the property of strings `string_prop`

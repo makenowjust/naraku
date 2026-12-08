@@ -295,7 +295,7 @@ The characters that the name `name` of `\N{...}` names, with the charset
 of `mode` ([`nk_encoding_char_name_lookup`](../../c/naraku/encoding.md#nk_encoding_char_name_lookup)). Raises [`Naraku::Error`](C/Error.md) for
 a name that the charset cannot give.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_char_name_lookup`](../../c/naraku/encoding.md#nk_encoding_char_name_lookup), [`nk_char_name_strings`](../../c/naraku/encoding.md#nk_char_name_strings) (through [`Naraku::C.encoding_char_name_lookup`](C.md#encoding_char_name_lookup), [`Naraku::C.char_name_strings`](C.md#char_name_strings)).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_char_name_lookup`](../../c/naraku/encoding.md#nk_encoding_char_name_lookup) (through [`Naraku::C.encoding_char_name_lookup`](C.md#encoding_char_name_lookup)).
 
 ### `#compat_jis_script_names?`
 

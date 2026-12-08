@@ -368,23 +368,15 @@ typedef enum {
   NK_CHAR_NAME_SEQUENCE = 1,
 } nk_char_name_kind_t;
 
-/** The largest number of the characters a name names. */
-#define NK_MAX_CHAR_NAME_CODES 4
+/** The most codes that one name names. */
+#define NK_CHAR_NAME_MAX_CODES 4
 
-/**
- * The characters a name names, as codes of an encoding: `string` is one
- * string of `nk_strings_t`.
- */
+/** The characters that a name names, in the codes of an encoding. */
 typedef struct {
   nk_char_name_kind_t kind;
-  uint32_t string[1 + NK_MAX_CHAR_NAME_CODES];
+  uint32_t codes[NK_CHAR_NAME_MAX_CODES];
+  size_t codes_len;
 } nk_char_name_t;
-
-/** The codes of `char_name` as a list of one string, pointing into `char_name`. */
-NARAKU_INLINE nk_strings_t nk_char_name_strings(const nk_char_name_t* char_name) {
-  nk_strings_t strings = {1, 1 + (size_t)char_name->string[0], char_name->string};
-  return strings;
-}
 
 /**
  * Looks up a character or a named character sequence by its name (as in
