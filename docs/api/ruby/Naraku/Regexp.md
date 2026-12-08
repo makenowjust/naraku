@@ -12,9 +12,10 @@ A pattern, parsed and compiled for its encoding, which the C API
 ### `.new`
 
 ```ruby
-new(pattern, enc, encoding_cache, fixed_encoding: false, no_encoding: false, optimize: true, # rubocop:disable Metrics/ParameterLists
-                   implementation: :c, match_limits: nil, match_options: nil, no_backtrack: false,
-                   must_be_memoizable: false, **parser_options)
+new(pattern, enc, encoding_cache: C.encoding_cache_new,
+    fixed_encoding: false, no_encoding: false, optimize: true, implementation: :c,
+    match_limits: nil, match_options: nil, no_backtrack: false, must_be_memoizable: false,
+    **parser_options)
 ```
 
 The pattern `pattern` in the encoding `enc`, parsed and compiled; raises

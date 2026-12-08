@@ -1281,7 +1281,7 @@ class TranslatedCompilerTest < Minitest::Test
     end.join
   end
 
-  def ruby_regexp(pattern, enc, **) = Naraku::Regexp.new(pattern, enc, NARAKU_ENCODING_CACHE, implementation: :ruby, **)
+  def ruby_regexp(pattern, enc, **) = Naraku::Regexp.new(pattern, enc, encoding_cache: NARAKU_ENCODING_CACHE, implementation: :ruby, **)
 
   def compile_in(source, enc)
     ruby_regexp(source.encode(enc.name).b, enc)
