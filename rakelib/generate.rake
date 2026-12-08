@@ -139,6 +139,10 @@ module GeneratedRules
       **ENCODINGS.keys.to_h do |name|
         [encoding_source(name), { generator: g::Encodings.method(:encoding), args: [name], inputs: encodings, group: 'encodings' }]
       end,
+      **ONIGMO_ENCODINGS.keys.to_h do |name|
+        [onigmo_encoding_source(name),
+         { generator: g::Encodings.method(:onigmo_encoding), args: [name], inputs: encodings, group: 'encodings' }]
+      end,
       'include/naraku/internal/charsets.h' => {
         generator: g::Encodings.method(:declarations), args: [], inputs: encodings, group: 'encodings'
       },

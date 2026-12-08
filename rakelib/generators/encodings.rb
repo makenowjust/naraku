@@ -11,8 +11,7 @@ module Generators
     PRISM_SOURCE_GLOBS = %w[src/prism/**/*.c].freeze
     ENGINE_SOURCE_GLOBS = %w[src/engine/**/*.c].freeze
     COMPILER_SOURCE_GLOBS = %w[src/compiler/**/*.c].freeze
-    ONIGMO_SOURCE_GLOBS = %w[src/onigmo/api.c].freeze
-    ONIGMO_ENCODING_SOURCE_GLOBS = %w[src/onigmo/encodings.c].freeze
+    ONIGMO_SOURCE_GLOBS = %w[src/onigmo/*.c].freeze
 
     module_function
 
@@ -30,6 +29,18 @@ module Generators
       data_pointers(source).each { out.puts "  .#{it.field} = #{pointer_initializer(it, imported)}," }
       out.puts '};'
       write_init_function(out, source, imported)
+    end
+
+    def onigmo_encoding(out, name)
+      symbol, onigmo_name, max_len, min_len, case_map, flags = ONIGMO_ENCODINGS.fetch(name)
+      out.puts "// #{NOTICE}"
+      out.puts "// The encoding #{onigmo_name} of the API of Onigmo (tools/lib/encodings.rb)."
+      out.puts
+      out.puts '#include <naraku/encoding.h>'
+      out.puts '#include <naraku/internal/onigmo_encoding.h>'
+      out.puts
+      out.puts "const OnigEncodingType OnigEncoding#{symbol} ="
+      out.puts "  INK_ONIGMO_ENCODING(\"#{onigmo_name}\", #{max_len}, #{min_len}, #{case_map}, #{flags}, nk_encoding_#{name});"
     end
 
     def write_init_function(out, source, imported)
@@ -100,7 +111,7 @@ module Generators
       engine = Dir.glob(ENGINE_SOURCE_GLOBS)
       compiler = Dir.glob(COMPILER_SOURCE_GLOBS)
       onigmo = Dir.glob(ONIGMO_SOURCE_GLOBS)
-      onigmo_encodings = Dir.glob(ONIGMO_ENCODING_SOURCE_GLOBS)
+      onigmo_encodings = ENCODINGS.keys.flat_map { onigmo_encoding_sources(it) }
       common = Dir.glob('src/**/*.c') - encodings_by_source.keys - syntax - prism - engine - compiler - onigmo -
                onigmo_encodings
       missing = encodings_by_source.keys.reject { File.exist?(it) }
@@ -128,16 +139,17 @@ module Generators
         - NARAKU_ENCODING_NAME_BASE: the encoding whose library has the encoding
           NAME: for a replica in Ruby that shares the compat charset of another
           encoding, that encoding; NAME itself for the others.
+        - NARAKU_ENCODING_NAME_ONIGMO_SOURCES: the encoding NAME of the API of
+          Onigmo, if it has one, on its sources and NARAKU_ONIGMO_SOURCES.
         - NARAKU_SYNTAX_SOURCES: the parser, on the common sources.
         - NARAKU_PRISM_SOURCES: the encodings for prism and the parse of the regexp
           literals, on the common sources and the sources of the parser.
         - NARAKU_ENGINE_SOURCES: the matching, on the common sources.
         - NARAKU_COMPILER_SOURCES: the compiler, on the common sources and the
-          sources of the parser.
-        - NARAKU_ONIGMO_SOURCES: the API of Onigmo, on the common sources and the
-          sources of the parser, the matching and the compiler.
-        - NARAKU_ONIGMO_ENCODING_SOURCES: the encodings of Onigmo, for a host
-          that does not define them.
+          sources of the parser, us_ascii and utf_8.
+        - NARAKU_ONIGMO_SOURCES: the API of Onigmo, on the common sources, the
+          sources of the parser, the matching and the compiler, and the sources
+          of ascii_8bit with its encoding of the API of Onigmo (the default).
         - NARAKU_INIT_ENCODINGS: the encodings that point to the data of the common
           sources, which may be in another library.
 
@@ -163,8 +175,6 @@ module Generators
       out.puts
       make_variable(out, 'NARAKU_ONIGMO_SOURCES', onigmo)
       out.puts
-      make_variable(out, 'NARAKU_ONIGMO_ENCODING_SOURCES', onigmo_encodings)
-      out.puts
       make_variable(out, 'NARAKU_INIT_ENCODINGS', init_encodings)
       out.puts
       make_variable(out, 'NARAKU_ENCODINGS', of_encoding.keys)
@@ -174,6 +184,7 @@ module Generators
         make_variable(out, "NARAKU_ENCODING_#{name}_SOURCES", sources)
         make_variable(out, "NARAKU_ENCODING_#{name}_SHARED_SOURCES", sources.select { shared_source?(it) })
         out.puts "NARAKU_ENCODING_#{name}_BASE = #{base_encoding(name)}"
+        make_variable(out, "NARAKU_ENCODING_#{name}_ONIGMO_SOURCES", onigmo_encoding_sources(name))
       end
     end
 

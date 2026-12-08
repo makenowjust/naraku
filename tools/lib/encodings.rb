@@ -343,6 +343,40 @@ end
 
 def object_qualifier(object, imported) = imported.any? { it.object == object } ? 'NARAKU_CONST_UNLESS_IMPORTED' : 'const'
 
+# The encodings of the API of Onigmo (`OnigEncodingSYMBOL` of naraku_onigmo.h),
+# by the encoding of Naraku: the SYMBOL, the name, the maximum and the minimum
+# lengths of a character, the case mapping and the flags.
+ONIGMO_ENCODINGS = {
+  'ascii_8bit' => ['ASCII', 'ASCII-8BIT', 1, 1, 'onigenc_ascii_only_case_map', 'ONIGENC_FLAG_NONE'],
+  **(1..16).filter_map do |i|
+    next if i == 12
+
+    ["iso_8859_#{i}", ["ISO_8859_#{i}", "ISO-8859-#{i}", 1, 1, 'ink_onigmo_case_map', 'ONIGENC_FLAG_NONE']]
+  end.to_h,
+  'utf_8' => ['UTF_8', 'UTF-8', 4, 1, 'ink_onigmo_case_map', 'ONIGENC_FLAG_UNICODE'],
+  'utf_16be' => ['UTF_16BE', 'UTF-16BE', 4, 2, 'ink_onigmo_case_map', 'ONIGENC_FLAG_UNICODE'],
+  'utf_16le' => ['UTF_16LE', 'UTF-16LE', 4, 2, 'ink_onigmo_case_map', 'ONIGENC_FLAG_UNICODE'],
+  'utf_32be' => ['UTF_32BE', 'UTF-32BE', 4, 4, 'ink_onigmo_case_map', 'ONIGENC_FLAG_UNICODE'],
+  'utf_32le' => ['UTF_32LE', 'UTF-32LE', 4, 4, 'ink_onigmo_case_map', 'ONIGENC_FLAG_UNICODE'],
+  'euc_jp' => ['EUC_JP', 'EUC-JP', 3, 1, 'ink_onigmo_case_map', 'ONIGENC_FLAG_NONE'],
+  'euc_tw' => ['EUC_TW', 'EUC-TW', 4, 1, 'ink_onigmo_case_map', 'ONIGENC_FLAG_NONE'],
+  'euc_kr' => ['EUC_KR', 'EUC-KR', 2, 1, 'ink_onigmo_case_map', 'ONIGENC_FLAG_NONE'],
+  'gb2312' => ['EUC_CN', 'EUC-CN', 2, 1, 'ink_onigmo_case_map', 'ONIGENC_FLAG_NONE'],
+  'shift_jis' => ['Shift_JIS', 'Shift_JIS', 2, 1, 'ink_onigmo_case_map', 'ONIGENC_FLAG_NONE'],
+  'windows_31j' => ['Windows_31J', 'Windows-31J', 2, 1, 'ink_onigmo_case_map', 'ONIGENC_FLAG_NONE'],
+  'koi8_r' => ['KOI8_R', 'KOI8-R', 1, 1, 'ink_onigmo_case_map', 'ONIGENC_FLAG_NONE'],
+  'koi8_u' => ['KOI8_U', 'KOI8-U', 1, 1, 'ink_onigmo_case_map', 'ONIGENC_FLAG_NONE'],
+  **[1250, 1251, 1252, 1253, 1254, 1257].to_h do |n|
+    ["windows_#{n}", ["Windows_#{n}", "Windows-#{n}", 1, 1, 'ink_onigmo_case_map', 'ONIGENC_FLAG_NONE']]
+  end,
+  'big5' => ['BIG5', 'Big5', 2, 1, 'ink_onigmo_case_map', 'ONIGENC_FLAG_NONE'],
+  'gb18030' => ['GB18030', 'GB18030', 4, 1, 'ink_onigmo_case_map', 'ONIGENC_FLAG_NONE'],
+}.freeze
+
+def onigmo_encoding_source(name) = generated_source('src/onigmo', "encoding_#{name}.c")
+
+def onigmo_encoding_sources(name) = ONIGMO_ENCODINGS.key?(name) ? [onigmo_encoding_source(name)] : []
+
 # The encodings that Ruby can read a source in.
 PRISM_ENCODINGS = {
   'ascii_8bit' => %w[NK_SCHEME_SINGLE_BYTE ink_charset_ascii],
