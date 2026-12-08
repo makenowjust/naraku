@@ -282,7 +282,7 @@ static ink_recursion_at_same_position_reading_t ink_recursion_at_same_position_t
   return (ink_recursion_at_same_position_reading_t){
     .none = reading.none && nullable,
     .forward = reading.forward || (may_read && dir == INK_DIRECTION_FORWARD),
-    .backward = reading.backward || (may_read && dir == INK_DIRECTION_BACKWARD)
+    .backward = reading.backward || (may_read && dir == INK_DIRECTION_BACKWARD),
   };
 }
 
@@ -371,7 +371,7 @@ static nk_error_t ink_recursion_at_same_position_add_calls(
     (ink_recursion_at_same_position_visit_t){
       .index = self->tree->groups->items[from / 2],
       .dir = from % 2 == 0 ? INK_DIRECTION_FORWARD : INK_DIRECTION_BACKWARD,
-      .reading = start
+      .reading = start,
     }
   );
   if (err != NK_SUCCESS) {

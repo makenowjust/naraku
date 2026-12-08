@@ -447,9 +447,12 @@ nk_error_t ink_lowering_memoization(
       compiler,
       arena,
       locations,
-      (
-        ink_lowering_memo_location_t
-      ){.dep_begin = start, .num_deps = block_deps->len, .look_end = look_end, .captures = captures}
+      (ink_lowering_memo_location_t){
+        .dep_begin = start,
+        .num_deps = block_deps->len,
+        .look_end = look_end,
+        .captures = captures,
+      }
     );
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);
@@ -2025,7 +2028,12 @@ static nk_error_t ink_lowering_char_loop(
     }
     *out_result = (ink_lowering_char_loop_optional_t){
       .present = true,
-      .value = (ink_lowering_char_loop_t){.op = INK_LOWERING_OPCODE_LOOP_SET, .operand = set, .body = body, .exit = out}
+      .value = (ink_lowering_char_loop_t){
+        .op = INK_LOWERING_OPCODE_LOOP_SET,
+        .operand = set,
+        .body = body,
+        .exit = out,
+      },
     };
     return NK_SUCCESS;
   }
@@ -2044,8 +2052,8 @@ static nk_error_t ink_lowering_char_loop(
       .op = INK_LOWERING_OPCODE_LOOP_BEFORE_SHORTEST_MATCH,
       .operand = second.as.before_shortest_match.shortest_match,
       .body = body,
-      .exit = out
-    }
+      .exit = out,
+    },
   };
   return NK_SUCCESS;
 }

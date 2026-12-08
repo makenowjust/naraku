@@ -31,7 +31,7 @@ nk_error_t ink_names_prop(
   }
   *out_result = (ink_names_prop_name_t){
     .kind = found.kind,
-    .number = found.kind == NK_PROP_NAME_CHAR ? found.char_prop : found.string_prop
+    .number = found.kind == NK_PROP_NAME_CHAR ? found.char_prop : found.string_prop,
   };
   return NK_SUCCESS;
 }

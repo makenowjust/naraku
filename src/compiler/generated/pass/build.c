@@ -1654,7 +1654,7 @@ static nk_error_t ink_builder_add_folded_ways(
           .tag = INK_BUILDER_TASK_READ_FOLDED,
           .as.read_folded.ranges = normalize,
           .as.read_folded.rest = rest,
-          .as.read_folded.node = i
+          .as.read_folded.node = i,
         }
       );
       if (err != NK_SUCCESS) {
@@ -1888,7 +1888,7 @@ static nk_error_t ink_builder_add_trie_ways(
         .tag = INK_BUILDER_TASK_READ_TRIE,
         .as.read_trie.trie = child,
         .as.read_trie.bytes = copy,
-        .as.read_trie.shorter_first = shorter_first
+        .as.read_trie.shorter_first = shorter_first,
       }
     );
     if (err != NK_SUCCESS) {
@@ -2167,9 +2167,10 @@ ink_builder_build_assertion(ink_compiler_t* compiler, nk_arena_t* arena, ink_bui
         arena,
         self->ir,
         self->block,
-        (
-          ink_ir_op_t
-        ){.tag = INK_IR_OP_NOT_GRAPHEME_BOUNDARY, .as.not_grapheme_boundary.mode = ink_builder_mode_of(self, i)}
+        (ink_ir_op_t){
+          .tag = INK_IR_OP_NOT_GRAPHEME_BOUNDARY,
+          .as.not_grapheme_boundary.mode = ink_builder_mode_of(self, i),
+        }
       );
       if (err != NK_SUCCESS) {
         return err;
@@ -2277,9 +2278,11 @@ static nk_error_t ink_builder_build_lookaround(
       compiler,
       arena,
       self->tasks,
-      (
-        ink_builder_task_t
-      ){.tag = INK_BUILDER_TASK_ADD_OP, .as.add_op.op.tag = INK_IR_OP_LOOK_END, .as.add_op.op.as.look_end.look = index}
+      (ink_builder_task_t){
+        .tag = INK_BUILDER_TASK_ADD_OP,
+        .as.add_op.op.tag = INK_IR_OP_LOOK_END,
+        .as.add_op.op.as.look_end.look = index,
+      }
     );
     if (err != NK_SUCCESS) {
       return err;
@@ -2309,9 +2312,12 @@ static nk_error_t ink_builder_build_lookaround(
       arena,
       self->ir,
       self->block,
-      (
-        ink_ir_term_t
-      ){.tag = INK_IR_TERM_NEG_LOOK, .as.neg_look.look = index, .as.neg_look.body = body, .as.neg_look.after = after}
+      (ink_ir_term_t){
+        .tag = INK_IR_TERM_NEG_LOOK,
+        .as.neg_look.look = index,
+        .as.neg_look.body = body,
+        .as.neg_look.after = after,
+      }
     );
     if (err != NK_SUCCESS) {
       return err;
@@ -2353,7 +2359,7 @@ static nk_error_t ink_builder_build_lookaround(
       (ink_builder_task_t){
         .tag = INK_BUILDER_TASK_TERMINATE,
         .as.terminate.term.tag = INK_IR_TERM_NEG_LOOK_END,
-        .as.terminate.term.as.neg_look_end.look = index
+        .as.terminate.term.as.neg_look_end.look = index,
       }
     );
     if (err != NK_SUCCESS) {
@@ -2521,7 +2527,7 @@ static nk_error_t ink_builder_push_ways(
       .tag = INK_BUILDER_TASK_END_CHOICE,
       .as.end_choice.block = self->block,
       .as.end_choice.entries = entries,
-      .as.end_choice.join = join
+      .as.end_choice.join = join,
     }
   );
   if (err != NK_SUCCESS) {
@@ -2535,7 +2541,7 @@ static nk_error_t ink_builder_push_ways(
       (ink_builder_task_t){
         .tag = INK_BUILDER_TASK_TERMINATE,
         .as.terminate.term.tag = INK_IR_TERM_GOTO,
-        .as.terminate.term.as.goto_.block = join
+        .as.terminate.term.as.goto_.block = join,
       }
     );
     if (err != NK_SUCCESS) {
@@ -2592,7 +2598,7 @@ static nk_error_t ink_builder_begin_atomic(ink_compiler_t* compiler, nk_arena_t*
     (ink_builder_task_t){
       .tag = INK_BUILDER_TASK_ADD_OP,
       .as.add_op.op.tag = INK_IR_OP_ATOMIC_END,
-      .as.add_op.op.as.atomic_end.atomic = index
+      .as.add_op.op.as.atomic_end.atomic = index,
     }
   );
   if (err != NK_SUCCESS) {
@@ -2638,7 +2644,7 @@ ink_builder_build_absence(ink_compiler_t* compiler, nk_arena_t* arena, ink_build
       .tag = INK_IR_TERM_SHORTEST_MATCH,
       .as.shortest_match.shortest_match = index,
       .as.shortest_match.body = head,
-      .as.shortest_match.after = after
+      .as.shortest_match.after = after,
     }
   );
   if (err != NK_SUCCESS) {
@@ -2649,9 +2655,10 @@ ink_builder_build_absence(ink_compiler_t* compiler, nk_arena_t* arena, ink_build
     compiler,
     arena,
     self,
-    (
-      ink_ir_region_kind_t
-    ){.tag = INK_IR_REGION_KIND_SHORTEST_MATCH_REGION, .as.shortest_match_region.shortest_match = index},
+    (ink_ir_region_kind_t){
+      .tag = INK_IR_REGION_KIND_SHORTEST_MATCH_REGION,
+      .as.shortest_match_region.shortest_match = index,
+    },
     self->block,
     &parent
   );
@@ -2724,9 +2731,11 @@ ink_builder_build_absence(ink_compiler_t* compiler, nk_arena_t* arena, ink_build
     compiler,
     arena,
     self->tasks,
-    (
-      ink_builder_task_t
-    ){.tag = INK_BUILDER_TASK_AFTER_ABSENCE, .as.after_absence.shortest_match = index, .as.after_absence.after = after}
+    (ink_builder_task_t){
+      .tag = INK_BUILDER_TASK_AFTER_ABSENCE,
+      .as.after_absence.shortest_match = index,
+      .as.after_absence.after = after,
+    }
   );
   if (err != NK_SUCCESS) {
     return err;
@@ -2747,7 +2756,7 @@ ink_builder_build_absence(ink_compiler_t* compiler, nk_arena_t* arena, ink_build
     (ink_builder_task_t){
       .tag = INK_BUILDER_TASK_TERMINATE,
       .as.terminate.term.tag = INK_IR_TERM_SHORTEST_MATCH_END,
-      .as.terminate.term.as.shortest_match_end.shortest_match = index
+      .as.terminate.term.as.shortest_match_end.shortest_match = index,
     }
   );
   if (err != NK_SUCCESS) {
@@ -2951,13 +2960,13 @@ ink_builder_build_back_ref(ink_compiler_t* compiler, nk_arena_t* arena, ink_buil
           .tag = INK_IR_OP_BACK_REF_LEVEL_FOLD,
           .as.back_ref_level_fold.groups = groups,
           .as.back_ref_level_fold.fold = fold,
-          .as.back_ref_level_fold.level = level
+          .as.back_ref_level_fold.level = level,
         },
         (ink_ir_op_t){
           .tag = INK_IR_OP_BACK_REF_LEVEL_FOLD_BACK,
           .as.back_ref_level_fold_back.groups = groups,
           .as.back_ref_level_fold_back.fold = fold,
-          .as.back_ref_level_fold_back.level = level
+          .as.back_ref_level_fold_back.level = level,
         }
       );
       if (err != NK_SUCCESS) {
@@ -2969,13 +2978,15 @@ ink_builder_build_back_ref(ink_compiler_t* compiler, nk_arena_t* arena, ink_buil
         arena,
         self,
         self->block,
-        (
-          ink_ir_op_t
-        ){.tag = INK_IR_OP_BACK_REF_LEVEL, .as.back_ref_level.groups = groups, .as.back_ref_level.level = level},
+        (ink_ir_op_t){
+          .tag = INK_IR_OP_BACK_REF_LEVEL,
+          .as.back_ref_level.groups = groups,
+          .as.back_ref_level.level = level,
+        },
         (ink_ir_op_t){
           .tag = INK_IR_OP_BACK_REF_LEVEL_BACK,
           .as.back_ref_level_back.groups = groups,
-          .as.back_ref_level_back.level = level
+          .as.back_ref_level_back.level = level,
         }
       );
       if (err != NK_SUCCESS) {
@@ -2993,9 +3004,11 @@ ink_builder_build_back_ref(ink_compiler_t* compiler, nk_arena_t* arena, ink_buil
       self,
       self->block,
       (ink_ir_op_t){.tag = INK_IR_OP_BACK_REF_FOLD, .as.back_ref_fold.groups = groups, .as.back_ref_fold.fold = fold},
-      (
-        ink_ir_op_t
-      ){.tag = INK_IR_OP_BACK_REF_FOLD_BACK, .as.back_ref_fold_back.groups = groups, .as.back_ref_fold_back.fold = fold}
+      (ink_ir_op_t){
+        .tag = INK_IR_OP_BACK_REF_FOLD_BACK,
+        .as.back_ref_fold_back.groups = groups,
+        .as.back_ref_fold_back.fold = fold,
+      }
     );
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);
@@ -3110,14 +3123,14 @@ ink_builder_build_conditional(ink_compiler_t* compiler, nk_arena_t* arena, ink_b
         .as.if_set_level.group = num,
         .as.if_set_level.level = ink_builder_level_of(self, i),
         .as.if_set_level.yes = yes,
-        .as.if_set_level.no = following
+        .as.if_set_level.no = following,
       };
     } else {
       test = (ink_ir_term_t){
         .tag = INK_IR_TERM_IF_SET,
         .as.if_set.group = num,
         .as.if_set.yes = yes,
-        .as.if_set.no = following
+        .as.if_set.no = following,
       };
     }
     err = ink_ir_terminate(compiler, arena, self->ir, check, test);
@@ -3153,7 +3166,7 @@ ink_builder_build_conditional(ink_compiler_t* compiler, nk_arena_t* arena, ink_b
     (ink_builder_task_t){
       .tag = INK_BUILDER_TASK_TERMINATE,
       .as.terminate.term.tag = INK_IR_TERM_GOTO,
-      .as.terminate.term.as.goto_.block = join
+      .as.terminate.term.as.goto_.block = join,
     }
   );
   if (err != NK_SUCCESS) {
@@ -3186,7 +3199,7 @@ ink_builder_build_conditional(ink_compiler_t* compiler, nk_arena_t* arena, ink_b
     (ink_builder_task_t){
       .tag = INK_BUILDER_TASK_TERMINATE,
       .as.terminate.term.tag = INK_IR_TERM_GOTO,
-      .as.terminate.term.as.goto_.block = join
+      .as.terminate.term.as.goto_.block = join,
     }
   );
   if (err != NK_SUCCESS) {
@@ -3256,9 +3269,11 @@ ink_builder_call_subroutine(ink_compiler_t* compiler, nk_arena_t* arena, ink_bui
     arena,
     self->ir,
     self->block,
-    (
-      ink_ir_term_t
-    ){.tag = INK_IR_TERM_CALL, .as.call.target = self->subroutine_entries->items[index], .as.call.after = after}
+    (ink_ir_term_t){
+      .tag = INK_IR_TERM_CALL,
+      .as.call.target = self->subroutine_entries->items[index],
+      .as.call.after = after,
+    }
   );
   if (err != NK_SUCCESS) {
     return err;
@@ -3311,7 +3326,7 @@ static nk_error_t ink_builder_build_subroutines(ink_compiler_t* compiler, nk_are
       (ink_ir_region_kind_t){
         .tag = INK_IR_REGION_KIND_SUBROUTINE_REGION,
         .as.subroutine_region.group = num,
-        .as.subroutine_region.backward = dir == INK_DIRECTION_BACKWARD
+        .as.subroutine_region.backward = dir == INK_DIRECTION_BACKWARD,
       },
       entry,
       &enter_region
@@ -3414,7 +3429,7 @@ ink_builder_build_quantifier(ink_compiler_t* compiler, nk_arena_t* arena, ink_bu
         .as.repeat_rest.min = 0,
         .as.repeat_rest.max = value_2,
         .as.repeat_rest.greedy = greedy,
-        .as.repeat_rest.unrolled = true
+        .as.repeat_rest.unrolled = true,
       }
     );
     if (err != NK_SUCCESS) {
@@ -3594,7 +3609,7 @@ static nk_error_t ink_builder_counted_repeat(
       .as.terminate_at.term.as.repeat.repeat = index,
       .as.terminate_at.term.as.repeat.greedy = greedy,
       .as.terminate_at.term.as.repeat.body = body,
-      .as.terminate_at.term.as.repeat.exit = exit_block
+      .as.terminate_at.term.as.repeat.exit = exit_block,
     }
   );
   if (err != NK_SUCCESS) {
@@ -3618,7 +3633,7 @@ static nk_error_t ink_builder_counted_repeat(
       .as.terminate.term.tag = INK_IR_TERM_REPEAT_END,
       .as.terminate.term.as.repeat_end.repeat = index,
       .as.terminate.term.as.repeat_end.head = head,
-      .as.terminate.term.as.repeat_end.exit = exit_block
+      .as.terminate.term.as.repeat_end.exit = exit_block,
     }
   );
   if (err != NK_SUCCESS) {
@@ -3727,7 +3742,7 @@ static nk_error_t ink_builder_uncounted_loop(
       .tag = INK_BUILDER_TASK_TERMINATE_AT,
       .as.terminate_at.block = head,
       .as.terminate_at.term.tag = INK_IR_TERM_SPLIT,
-      .as.terminate_at.term.as.split.blocks = value
+      .as.terminate_at.term.as.split.blocks = value,
     }
   );
   if (err != NK_SUCCESS) {
@@ -3749,7 +3764,7 @@ static nk_error_t ink_builder_uncounted_loop(
     (ink_builder_task_t){
       .tag = INK_BUILDER_TASK_TERMINATE,
       .as.terminate.term.tag = INK_IR_TERM_GOTO,
-      .as.terminate.term.as.goto_.block = head
+      .as.terminate.term.as.goto_.block = head,
     }
   );
   if (err != NK_SUCCESS) {
@@ -3797,7 +3812,7 @@ static nk_error_t ink_builder_optionals(
     (ink_builder_task_t){
       .tag = INK_BUILDER_TASK_TERMINATE,
       .as.terminate.term.tag = INK_IR_TERM_GOTO,
-      .as.terminate.term.as.goto_.block = exit_block
+      .as.terminate.term.as.goto_.block = exit_block,
     }
   );
   if (err != NK_SUCCESS) {
@@ -3820,7 +3835,7 @@ static nk_error_t ink_builder_optionals(
       (ink_builder_task_t){
         .tag = INK_BUILDER_TASK_OPTIONAL_ITERATION,
         .as.optional_iteration.exit = exit_block,
-        .as.optional_iteration.greedy = greedy
+        .as.optional_iteration.greedy = greedy,
       }
     );
     if (err != NK_SUCCESS) {

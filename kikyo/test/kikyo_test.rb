@@ -1104,7 +1104,7 @@ class KikyoTest < Minitest::Test
       return (ink_sample_wrapping_t){
           .tag = INK_SAMPLE_WRAPPING_WRAPPED,
           .as.wrapped.inner.tag = INK_SAMPLE_SHAPE_LEAF,
-          .as.wrapped.inner.as.leaf.code = code
+          .as.wrapped.inner.as.leaf.code = code,
         };
     C
   end
@@ -1235,9 +1235,8 @@ class KikyoTest < Minitest::Test
     assert_includes c, "ink_sample_span_optional_t ink_sample_span_below(uint64_t limit, ink_u32_array_t* codes) {\n  " \
                        "if (limit == UINT64_MAX || codes->len == 0) {\n    " \
                        "return (ink_sample_span_optional_t){.present = false};\n  }\n"
-    # clang-format puts the type of the compound literal on a line of its own.
-    assert_includes c, "  return (\n    ink_sample_span_optional_t\n  ){.present = true, " \
-                       ".value = (ink_sample_span_t){.low = codes->items[0], .high = (uint32_t)limit}};\n"
+    assert_includes c, "  return (ink_sample_span_optional_t){\n    .present = true,\n    " \
+                       ".value = (ink_sample_span_t){.low = codes->items[0], .high = (uint32_t)limit},\n  };\n"
     assert_includes c, "uint64_t ink_sample_some(uint32_t code) {\n  return code;\n}"
     assert_includes c, 'return index != SIZE_MAX ? index : 0;'
     assert_includes c, "size_t ink_sample_some_index(size_t index) {\n  INK_ASSERT(index != SIZE_MAX);\n  return index;\n}"
@@ -1391,8 +1390,8 @@ class KikyoTest < Minitest::Test
         spans << [lowest_code_of_the_span_that_is_read_first, highest_code_of_the_span_that_is_read_last]
       end
     RUBY
-    assert_includes c, "    spans,\n    (\n      ink_sample_span_t\n    ){.low = lowest_code_of_the_span_that_is_read_first, " \
-                       ".high = highest_code_of_the_span_that_is_read_last}\n  );\n"
+    assert_includes c, "    spans,\n    (ink_sample_span_t){\n      .low = lowest_code_of_the_span_that_is_read_first,\n      " \
+                       ".high = highest_code_of_the_span_that_is_read_last,\n    }\n  );\n"
   end
 
   def test_errors_of_unions

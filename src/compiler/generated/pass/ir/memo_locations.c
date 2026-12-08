@@ -1413,8 +1413,8 @@ static nk_error_t ink_memo_locations_location_of(
           .value = (ink_memo_locations_location_t){
             .deps = deps,
             .look = kind.as.lookaround_region.look,
-            .captures = positive && sets_groups
-          }
+            .captures = positive && sets_groups,
+          },
         };
         return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
       }
@@ -1461,7 +1461,7 @@ static nk_error_t ink_memo_locations_location_of(
   }
   *out_result = (ink_memo_locations_location_optional_t){
     .present = true,
-    .value = (ink_memo_locations_location_t){.deps = deps, .look = SIZE_MAX, .captures = false}
+    .value = (ink_memo_locations_location_t){.deps = deps, .look = SIZE_MAX, .captures = false},
   };
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
@@ -1480,9 +1480,11 @@ static nk_error_t ink_memo_locations_add_atomic_deps(
       compiler,
       arena,
       deps,
-      (
-        ink_memo_locations_dep_t
-      ){.kind = INK_MEMO_LOCATIONS_ATOMIC, .index = atomics->items[atomics->len - 1 - item], .radix = 0}
+      (ink_memo_locations_dep_t){
+        .kind = INK_MEMO_LOCATIONS_ATOMIC,
+        .index = atomics->items[atomics->len - 1 - item],
+        .radix = 0,
+      }
     );
     if (err != NK_SUCCESS) {
       return err;
@@ -1538,7 +1540,7 @@ ink_memo_locations_count_left(ink_memo_locations_t* self, ink_memo_locations_dep
     }
     best = (ink_memo_locations_count_left_optional_t){
       .present = true,
-      .value = (ink_memo_locations_count_left_t){.index = i, .kept = kept, .keys = keys}
+      .value = (ink_memo_locations_count_left_t){.index = i, .kept = kept, .keys = keys},
     };
   }
   if (!best.present) {
@@ -1551,7 +1553,7 @@ ink_memo_locations_count_left(ink_memo_locations_t* self, ink_memo_locations_dep
   deps->items[index] = (ink_memo_locations_dep_t){
     .kind = INK_MEMO_LOCATIONS_REMAINING,
     .index = deps->items[index].index,
-    .radix = kept + 1
+    .radix = kept + 1,
   };
 }
 

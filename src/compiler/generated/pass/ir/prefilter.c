@@ -313,7 +313,7 @@ ink_prefilter_fields_t ink_prefilter_none(void) {
     .head = 0,
     .min_len = 0,
     .max_to_end = INK_PREFILTER_NO_BOUND,
-    .max_reach = INK_PREFILTER_NO_BOUND
+    .max_reach = INK_PREFILTER_NO_BOUND,
   };
 }
 
@@ -900,9 +900,13 @@ static nk_error_t ink_prefilter_rows_scan(
           compiler,
           arena,
           frames,
-          (
-            ink_prefilter_rows_frame_t
-          ){.resume = j + 1, .stop = stop, .pos = pos, .row = self->row, .row_pos = self->row_pos}
+          (ink_prefilter_rows_frame_t){
+            .resume = j + 1,
+            .stop = stop,
+            .pos = pos,
+            .row = self->row,
+            .row_pos = self->row_pos,
+          }
         );
         if (err != NK_SUCCESS) {
           return err;
@@ -1652,7 +1656,7 @@ nk_error_t ink_prefilter_reader_fields(
       .head = 0,
       .min_len = min_len,
       .max_to_end = to_end,
-      .max_reach = reach
+      .max_reach = reach,
     };
     return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
   }
@@ -1673,7 +1677,7 @@ nk_error_t ink_prefilter_reader_fields(
       .head = 0,
       .min_len = min_len,
       .max_to_end = to_end,
-      .max_reach = reach
+      .max_reach = reach,
     };
     return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
   }
@@ -1735,7 +1739,7 @@ nk_error_t ink_prefilter_reader_fields(
       .head = 0,
       .min_len = min_len,
       .max_to_end = to_end,
-      .max_reach = reach
+      .max_reach = reach,
     };
     return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
   }
@@ -1791,7 +1795,7 @@ nk_error_t ink_prefilter_reader_fields(
     .head = (uint32_t)head,
     .min_len = min_len,
     .max_to_end = to_end,
-    .max_reach = reach
+    .max_reach = reach,
   };
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
@@ -2589,7 +2593,7 @@ static nk_error_t ink_prefilter_reader_consider(
   }
   self->best = (ink_prefilter_reader_needle_optional_t){
     .present = true,
-    .value = (ink_prefilter_reader_needle_t){.kind = kind, .sets = part, .min = min, .max = max}
+    .value = (ink_prefilter_reader_needle_t){.kind = kind, .sets = part, .min = min, .max = max},
   };
   self->best_value = value;
   return NK_SUCCESS;
@@ -2788,7 +2792,7 @@ static nk_error_t ink_prefilter_reader_needle_fields(
       .offset = 0,
       .offset2 = 0,
       .min_distance = 0,
-      .max_distance = 0
+      .max_distance = 0,
     };
     return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
   }
@@ -2814,7 +2818,7 @@ static nk_error_t ink_prefilter_reader_needle_fields(
       .offset = 0,
       .offset2 = 0,
       .min_distance = min_distance,
-      .max_distance = max_distance
+      .max_distance = max_distance,
     };
     return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
   }
@@ -2875,7 +2879,7 @@ static nk_error_t ink_prefilter_reader_needle_fields(
     .offset = (uint32_t)offsets->items[0],
     .offset2 = (uint32_t)offset2,
     .min_distance = min_distance,
-    .max_distance = max_distance
+    .max_distance = max_distance,
   };
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
@@ -3449,8 +3453,8 @@ static nk_error_t ink_prefilter_reader_single_byte(
         .kind = INK_PREFILTER_READER_NEEDLE_KIND_LITERAL,
         .sets = array,
         .min = 0,
-        .max = 0
-      }
+        .max = 0,
+      },
     };
   } else {
     *out_result = (ink_prefilter_reader_needle_optional_t){.present = false};

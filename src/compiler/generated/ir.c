@@ -367,9 +367,10 @@ ink_ir_case_folding_t ink_ir_case_fold_of(ink_ir_t* self, size_t fold) {
   nk_charset_mode_t charset_mode = fold_2.charset_mode;
   nk_case_fold_kind_t kind = fold_2.kind;
   nk_case_fold_locale_t locale = fold_2.locale;
-  return (
-    ink_ir_case_folding_t
-  ){.charset_mode = charset_mode, .case_fold = (nk_case_fold_t){.kind = kind, .locale = locale}};
+  return (ink_ir_case_folding_t){
+    .charset_mode = charset_mode,
+    .case_fold = (nk_case_fold_t){.kind = kind, .locale = locale},
+  };
 }
 
 nk_error_t

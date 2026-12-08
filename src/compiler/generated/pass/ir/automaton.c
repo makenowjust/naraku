@@ -406,8 +406,8 @@ static nk_error_t ink_automaton_to_a_body(
       .reverse_states = nfa_states,
       .reverse_start = (uint32_t)reverse_start,
       .reverse_search_start = (uint32_t)reverse_search_start,
-      .alphabet = alphabet
-    }
+      .alphabet = alphabet,
+    },
   };
   return NK_SUCCESS;
 }
@@ -542,9 +542,11 @@ nk_error_t ink_automaton_absences(
       compiler,
       arena,
       absences,
-      (
-        ink_automaton_absence_t
-      ){.flags = flags | INK_ABSENCE_DFA, .search = (uint32_t)search_start, .reverse = (uint32_t)reverse_start}
+      (ink_automaton_absence_t){
+        .flags = flags | INK_ABSENCE_DFA,
+        .search = (uint32_t)search_start,
+        .reverse = (uint32_t)reverse_start,
+      }
     );
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);
@@ -573,7 +575,7 @@ nk_error_t ink_automaton_absences(
       absences->items[i] = (ink_automaton_absence_t){
         .flags = flags & (INK_ABSENCE_BACKWARD | INK_ABSENCE_REUSABLE),
         .search = 0,
-        .reverse = 0
+        .reverse = 0,
       };
     }
     err = ink_automaton_state_array_new(compiler, scratch, &forward_states);
@@ -599,7 +601,7 @@ nk_error_t ink_automaton_absences(
     .absences = absences,
     .forward_states = nfa_states_2,
     .backward_states = nfa_states_3,
-    .alphabet = alphabet
+    .alphabet = alphabet,
   };
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
@@ -816,8 +818,8 @@ static nk_error_t ink_automaton_contents_automata_body(
     .present = true,
     .value = (ink_automaton_absence_automata_t){
       .search = (ink_automaton_rooted_t){.states = states, .root = search},
-      .reversed = reversed
-    }
+      .reversed = reversed,
+    },
   };
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }

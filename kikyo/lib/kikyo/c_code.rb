@@ -127,19 +127,10 @@ module Kikyo
         end
 
         if expr.is_a?(Braced)
-          # clang-format puts the type of a compound literal on a line of its
-          # own where the rest then fits.
-          contents = expr.flat.delete_prefix("(#{expr.type})")
-          if (prefix == 'return ' || prefix.empty?) && fits?(")#{contents}#{suffix}")
-            line("#{prefix}(")
-            indented { line(expr.type) }
-            return line(")#{contents}#{suffix}")
-          end
-
+          # The comma after the last field keeps clang-format from putting the
+          # type of the compound literal on a line of its own.
           line("#{prefix}(#{expr.type}){")
-          indented do
-            expr.fields.each_with_index { |(field, value), i| statement(".#{field} = ", value, i == expr.fields.size - 1 ? '' : ',') }
-          end
+          indented { expr.fields.each { |field, value| statement(".#{field} = ", value, ',') } }
           return line("}#{suffix}")
         end
 
