@@ -65,7 +65,8 @@ static nk_program_t* new_program(void) {
     .nfa = {.states = FORWARD, .num_states = 8, .start = 0, .search_start = 6},
     .reverse_nfa = {.states = REVERSE, .num_states = 8, .start = 0, .search_start = 6},
     .alphabet = {.num_classes = 7, .invalid = 5, .end = 6, .final_newline = 0, .ranges = RANGES, .num_ranges = 5},
-    .prefilter = {.kind = INK_PREFILTER_NONE, .max_to_end = INK_PREFILTER_NO_BOUND},
+    .prefilter =
+      {.kind = INK_PREFILTER_NONE, .max_to_end = INK_PREFILTER_NO_BOUND, .max_reach = INK_PREFILTER_NO_BOUND},
   };
   nk_program_t* prog = NULL;
   CHECK_EQ(ink_program_new(&nk_encoding_utf_8, &desc, &prog), NK_SUCCESS, "the program");

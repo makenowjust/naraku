@@ -29,7 +29,8 @@ static nk_error_t new_program(const ink_insn_t* insns, size_t num_insns) {
     .num_captures = 1,
     .memo_locations = LOCATIONS,
     .num_memo_locations = 1,
-    .prefilter = {.kind = INK_PREFILTER_NONE, .max_to_end = INK_PREFILTER_NO_BOUND},
+    .prefilter =
+      {.kind = INK_PREFILTER_NONE, .max_to_end = INK_PREFILTER_NO_BOUND, .max_reach = INK_PREFILTER_NO_BOUND},
   };
   nk_program_t* prog = NULL;
   nk_error_t err = ink_program_new(&nk_encoding_utf_8, &desc, &prog);

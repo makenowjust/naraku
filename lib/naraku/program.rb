@@ -21,7 +21,7 @@ module Naraku
       [Internal.insn_name(op).to_sym, kinds.freeze, Internal.insn_units(op)].freeze
     end.freeze
 
-    PREFILTER_FIELDS = %i[kind str offset offset2 min_distance max_distance flags head min_len max_to_end].freeze
+    PREFILTER_FIELDS = %i[kind str offset offset2 min_distance max_distance flags head min_len max_to_end max_reach].freeze
     private_constant :PREFILTER_FIELDS
 
     MEMO_TABLE_STRATEGIES = {

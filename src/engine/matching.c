@@ -200,11 +200,12 @@ static nk_error_t vm_match_at(
   size_t len,
   size_t pos,
   size_t begin_of_matching,
+  bool again,
   nk_match_t* match,
   bool* matched
 ) {
   state->engines_used |= ENGINE_BIT(INK_ENGINE_BACKTRACK);
-  return ink_vm_match_at(prog, state, str, len, pos, begin_of_matching, match, matched);
+  return ink_vm_match_at(prog, state, str, len, pos, begin_of_matching, again, match, matched);
 }
 
 static bool by_dfa(const nk_program_t* prog, const nk_matching_state_t* state, bool anchored) {
@@ -258,7 +259,7 @@ static nk_error_t dfa_search(
     if (!by_vm(prog, state)) {
       return pike_search(prog, state, str, len, begin, begin_of_matching, true, match, matched);
     }
-    return vm_match_at(prog, state, str, len, begin, begin_of_matching, match, matched);
+    return vm_match_at(prog, state, str, len, begin, begin_of_matching, false, match, matched);
   }
   match->captures[0] = begin;
   match->captures[1] = end;
@@ -277,6 +278,7 @@ static nk_error_t match_from(
   size_t len,
   size_t pos,
   size_t begin_of_matching,
+  bool again,
   nk_match_t* match,
   bool* matched
 ) {
@@ -293,7 +295,7 @@ static nk_error_t match_from(
   if (!by_vm(prog, state)) {
     return pike_search(prog, state, str, len, pos, begin_of_matching, true, match, matched);
   }
-  return vm_match_at(prog, state, str, len, pos, begin_of_matching, match, matched);
+  return vm_match_at(prog, state, str, len, pos, begin_of_matching, again, match, matched);
 }
 
 nk_error_t ink_match_at(
@@ -311,7 +313,7 @@ nk_error_t ink_match_at(
     return NK_SUCCESS;
   }
   begin_matching(prog, state);
-  return match_from(prog, state, str, len, pos, begin_of_matching, match, matched);
+  return match_from(prog, state, str, len, pos, begin_of_matching, false, match, matched);
 }
 
 // Keeps the records of the memo table if `again`.
@@ -591,7 +593,11 @@ nk_error_t nk_search_backward(
   }
   while (pos >= low) {
     if (back_may_begin(&c, pos)) {
-      err = match_from(program, state, str, len, pos, start, match, out_matched);
+      bool again = (state->engines_used & ENGINE_BIT(INK_ENGINE_BACKTRACK)) != 0;
+      if (again && pf->max_reach != INK_PREFILTER_NO_BOUND && pos <= SIZE_MAX - 64 - pf->max_reach) {
+        ink_memo_release_from(state, pos + pf->max_reach);
+      }
+      err = match_from(program, state, str, len, pos, start, again, match, out_matched);
       if (err != NK_SUCCESS || *out_matched) {
         return err;
       }

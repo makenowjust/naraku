@@ -38,6 +38,16 @@ static inline void ink_memo_release_below(nk_matching_state_t* state, size_t pos
   }
 }
 
+void ink_memo_free_chunks_from(nk_matching_state_t* state, size_t pos);
+
+/** Only for a try of a backward search, from which and from the tries before it the matching reads no position from
+ * `pos` on. */
+static inline void ink_memo_release_from(nk_matching_state_t* state, size_t pos) {
+  if (state->memo.lo < state->memo.hi && state->memo.hi > (pos + 63) >> INK_MEMO_CHUNK_SHIFT) {
+    ink_memo_free_chunks_from(state, pos);
+  }
+}
+
 static inline void ink_memo_clear_column(nk_matching_state_t* state, size_t pos) {
   size_t c = pos >> INK_MEMO_CHUNK_SHIFT;
   if (c < state->memo.lo || c >= state->memo.hi || state->memo.chunks[c] == NULL) {
@@ -50,6 +60,14 @@ static inline void ink_memo_clear_column(nk_matching_state_t* state, size_t pos)
   }
 }
 
+typedef enum {
+  INK_MEMO_FRESH,
+  /** A search again from a position after the last one. */
+  INK_MEMO_AGAIN_AFTER,
+  /** A try of a backward search before the last one, which failed. */
+  INK_MEMO_AGAIN_BEFORE,
+} ink_memo_again_t;
+
 static inline void ink_memo_begin_search(
   nk_matching_state_t* state,
   const nk_program_t* prog,
@@ -57,18 +75,18 @@ static inline void ink_memo_begin_search(
   size_t len,
   size_t start,
   size_t begin,
-  bool again
+  ink_memo_again_t again
 ) {
   if (
-    again && state->memo.prog == prog && state->memo.str == str && state->memo.len == len &&
+    again != INK_MEMO_FRESH && state->memo.prog == prog && state->memo.str == str && state->memo.len == len &&
     (!prog->reads_begin || state->memo.begin == begin) &&
-    (state->memo.open_pos == SIZE_MAX || start >= state->memo.open_pos)
+    (state->memo.open_pos == SIZE_MAX || (again == INK_MEMO_AGAIN_AFTER && start >= state->memo.open_pos))
   ) {
     state->memo.top = 0;
     if (start == state->memo.open_pos) {
       ink_memo_clear_column(state, start);
     }
-    if (!prog->memo_backward) {
+    if (again == INK_MEMO_AGAIN_AFTER && !prog->memo_backward) {
       ink_memo_release_below(state, start);
     }
   } else {

@@ -210,6 +210,11 @@ typedef struct {
    * `INK_PREFILTER_NO_BOUND`.
    */
   uint32_t max_to_end;
+  /**
+   * The most bytes from where a matching began to a position that it reaches,
+   * also in the lookarounds; `INK_PREFILTER_NO_BOUND` if unbounded.
+   */
+  uint32_t max_reach;
 } ink_prefilter_t;
 
 /** SPLIT goes on to `next` and then, at a lower priority, to the state `arg`. */

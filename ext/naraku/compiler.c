@@ -1846,6 +1846,7 @@ static VALUE prefilter_body(VALUE arg) {
     UINT2NUM(fields.head),
     UINT2NUM(fields.min_len),
     UINT2NUM(fields.max_to_end),
+    UINT2NUM(fields.max_reach),
   };
   VALUE strs = rb_ary_new_capa((long)ir.strs->len);
   for (size_t i = 0; i < ir.strs->len; i++) {
