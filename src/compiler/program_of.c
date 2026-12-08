@@ -410,7 +410,8 @@ static nk_error_t lower(
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   ink_pipeline_settings_t settings,
-  ink_program_desc_t* out_desc
+  ink_program_desc_t* out_desc,
+  ink_char_sets_place_array_t** out_duplicate_items
 ) {
   ink_tree_t* tree;
   nk_error_t err = ink_tree_of(compiler, arena, parser, root, &tree);
@@ -422,6 +423,9 @@ static nk_error_t lower(
     ink_pipeline_compile(compiler, arena, tree, enc, encoding_cache, parser->num_capture_groups, settings, &lowered);
   if (err != NK_SUCCESS) {
     return err;
+  }
+  if (out_duplicate_items != NULL) {
+    *out_duplicate_items = lowered.duplicate_items;
   }
   return desc_of(compiler, arena, lowered, out_desc);
 }
@@ -443,7 +447,8 @@ nk_error_t ink_lower(
     enc,
     encoding_cache,
     settings_of(parser, options, false),
-    out_desc
+    out_desc,
+    NULL
   );
 }
 
@@ -454,11 +459,13 @@ nk_error_t ink_program_of(
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   const ink_compile_options_t* options,
-  nk_program_t** out_prog
+  nk_program_t** out_prog,
+  ink_char_sets_place_array_t** out_duplicate_items
 ) {
   ink_pipeline_settings_t settings = settings_of(parser, options, true);
   ink_program_desc_t desc;
-  nk_error_t err = lower(compiler, &compiler->arenas[0], parser, root, enc, encoding_cache, settings, &desc);
+  nk_error_t err =
+    lower(compiler, &compiler->arenas[0], parser, root, enc, encoding_cache, settings, &desc, out_duplicate_items);
   if (err != NK_SUCCESS) {
     return err;
   }

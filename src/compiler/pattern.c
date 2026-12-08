@@ -182,6 +182,28 @@ static nk_error_t ascii_only(const nk_parser_t* parser, const nk_node_t* root, b
   return err;
 }
 
+static nk_error_t
+warnings_of(const ink_char_sets_place_array_t* places, nk_parser_warning_t** out_warnings, size_t* out_len) {
+  if (places->len == 0) {
+    return NK_SUCCESS;
+  }
+  nk_parser_warning_t* warnings = NARAKU_XMALLOC(places->len * sizeof(nk_parser_warning_t));
+  if (warnings == NULL) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  for (size_t i = 0; i < places->len; i++) {
+    warnings[i] = (nk_parser_warning_t){
+      .warning = NK_WARN_DUPLICATE_RANGE_IN_CHAR_CLASS,
+      .offset = places->items[i].offset,
+      .length = places->items[i].length,
+    };
+  }
+  *out_warnings = warnings;
+  *out_len = places->len;
+  return NK_SUCCESS;
+}
+
+// No warnings when `out_warnings` is NULL.
 static nk_error_t compile(
   const nk_pattern_options_t* pattern_options,
   const nk_parser_t* parser,
@@ -189,7 +211,9 @@ static nk_error_t compile(
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   nk_parser_error_t* out_error,
-  nk_program_t** out_program
+  nk_program_t** out_program,
+  nk_parser_warning_t** out_warnings,
+  size_t* out_num_warnings
 ) {
   ink_compile_options_t options = {
     .optimize = true,
@@ -201,14 +225,59 @@ static nk_error_t compile(
   };
   ink_compiler_t compiler;
   ink_compiler_init(&compiler, parser->limits.max_parse_arena_size);
-  nk_error_t err = ink_program_of(&compiler, parser, root, enc, encoding_cache, &options, out_program);
-  if (err != NK_SUCCESS) {
-    if (nk_error_category(err) == NK_ERROR_CATEGORY_PATTERN || err == compiler.error_code) {
-      set_error(out_error, err, compiler.error_offset, compiler.error_length);
+  ink_char_sets_place_array_t* places = NULL;
+  nk_error_t err = ink_program_of(
+    &compiler,
+    parser,
+    root,
+    enc,
+    encoding_cache,
+    &options,
+    out_program,
+    out_warnings != NULL ? &places : NULL
+  );
+  if (err == NK_SUCCESS && places != NULL) {
+    err = warnings_of(places, out_warnings, out_num_warnings);
+    if (err != NK_SUCCESS) {
+      nk_program_free(*out_program);
+      *out_program = NULL;
     }
+  } else if (nk_error_category(err) == NK_ERROR_CATEGORY_PATTERN || err == compiler.error_code) {
+    set_error(out_error, err, compiler.error_offset, compiler.error_length);
   }
   ink_compiler_free(&compiler);
   return err;
+}
+
+// Those of `compile` without compiling. An error of compiling the pattern
+// leaves no warnings; compiling it reports the error.
+static nk_error_t duplicate_warnings(
+  const nk_parser_t* parser,
+  const nk_node_t* root,
+  const nk_encoding_t* enc,
+  nk_encoding_cache_t* encoding_cache,
+  nk_parser_warning_t** out_warnings,
+  size_t* out_len
+) {
+  const uint8_t* source = parser->pattern_bytes_begin;
+  size_t source_len = (size_t)(parser->pattern_bytes_end - source);
+  if (root == NULL || source_len == 0 || memchr(source, '[', source_len) == NULL) {
+    return NK_SUCCESS;
+  }
+  ink_compiler_t compiler;
+  ink_compiler_init(&compiler, parser->limits.max_parse_arena_size);
+  ink_tree_t* tree;
+  nk_error_t err = ink_tree_of(&compiler, &compiler.arenas[0], parser, root, &tree);
+  ink_char_sets_place_array_t* places = NULL;
+  if (err == NK_SUCCESS) {
+    err = ink_pipeline_duplicate_items(&compiler, &compiler.arenas[0], tree, enc, encoding_cache, &places);
+  }
+  if (err == NK_SUCCESS) {
+    err = warnings_of(places, out_warnings, out_len);
+  }
+  ink_compiler_free(&compiler);
+  nk_error_category_t category = nk_error_category(err);
+  return category == NK_ERROR_CATEGORY_PATTERN || category == NK_ERROR_CATEGORY_LIMIT ? NK_SUCCESS : err;
 }
 
 static int compare_names(const void* a, const void* b) {
@@ -280,11 +349,14 @@ static nk_error_t names_of(const nk_parser_t* parser, nk_pattern_t* pattern) {
   return NK_SUCCESS;
 }
 
+// The warnings of the parser, and then `more`.
 static nk_error_t pattern_of(
   const nk_parser_t* parser,
   const uint8_t* source,
   size_t source_len,
   nk_pattern_options_t options,
+  const nk_parser_warning_t* more,
+  size_t num_more,
   nk_pattern_t** out_pattern
 ) {
   nk_pattern_t* pattern = NARAKU_XMALLOC(sizeof(nk_pattern_t));
@@ -292,8 +364,9 @@ static nk_error_t pattern_of(
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
   memset(pattern, 0, sizeof(*pattern));
-  size_t num_warnings;
-  const nk_parser_warning_t* warnings = nk_parser_warnings(parser, &num_warnings);
+  size_t num_parser_warnings;
+  const nk_parser_warning_t* warnings = nk_parser_warnings(parser, &num_parser_warnings);
+  size_t num_warnings = num_parser_warnings + num_more;
   pattern->source = NARAKU_XMALLOC(source_len > 0 ? source_len : 1);
   pattern->warnings = num_warnings > 0 ? NARAKU_XMALLOC(num_warnings * sizeof(nk_parser_warning_t)) : NULL;
   nk_error_t err = pattern->source == NULL || (num_warnings > 0 && pattern->warnings == NULL)
@@ -308,8 +381,11 @@ static nk_error_t pattern_of(
   if (source_len > 0) {
     memcpy(pattern->source, source, source_len);
   }
-  if (num_warnings > 0) {
-    memcpy(pattern->warnings, warnings, num_warnings * sizeof(nk_parser_warning_t));
+  if (num_parser_warnings > 0) {
+    memcpy(pattern->warnings, warnings, num_parser_warnings * sizeof(nk_parser_warning_t));
+  }
+  if (num_more > 0) {
+    memcpy(pattern->warnings + num_parser_warnings, more, num_more * sizeof(nk_parser_warning_t));
   }
   pattern->source_len = source_len;
   pattern->source_enc = parser->enc;
@@ -370,12 +446,24 @@ nk_error_t ink_pattern_new(
     return err;
   }
   nk_program_t* program = NULL;
+  nk_parser_warning_t* duplicates = NULL;
+  size_t num_duplicates = 0;
   if (!fixed) {
     bool ascii;
     err = ascii_only(parser, root, &ascii);
     if (err == NK_SUCCESS && ascii) {
       error = (nk_parser_error_t){.error = NK_SUCCESS};
-      err = compile(&options, parser, root, &nk_encoding_us_ascii, encoding_cache, &error, &program);
+      err = compile(
+        &options,
+        parser,
+        root,
+        &nk_encoding_us_ascii,
+        encoding_cache,
+        &error,
+        &program,
+        &duplicates,
+        &num_duplicates
+      );
       if (fixes_encoding(err, &error)) {
         err = NK_SUCCESS;
         fixed = true;
@@ -384,12 +472,15 @@ nk_error_t ink_pattern_new(
       fixed = true;
     }
   }
-  if (err == NK_SUCCESS && fixed && out_program != NULL) {
-    err = compile(&options, parser, root, enc, encoding_cache, out_error, &program);
+  if (err == NK_SUCCESS && fixed) {
+    err = out_program != NULL
+            ? compile(&options, parser, root, enc, encoding_cache, out_error, &program, &duplicates, &num_duplicates)
+            : duplicate_warnings(parser, root, enc, encoding_cache, &duplicates, &num_duplicates);
   }
   if (err == NK_SUCCESS) {
-    err = pattern_of(parser, source, (size_t)(source_end - source), options, out_pattern);
+    err = pattern_of(parser, source, (size_t)(source_end - source), options, duplicates, num_duplicates, out_pattern);
   }
+  NARAKU_XFREE_SIZED(duplicates, num_duplicates * sizeof(nk_parser_warning_t));
   if (err != NK_SUCCESS) {
     nk_program_free(program);
     return err;
@@ -541,7 +632,7 @@ nk_error_t nk_program_new(
     out_error
   );
   if (err == NK_SUCCESS) {
-    err = compile(&pattern->options, &parser, root, enc, encoding_cache, out_error, out_program);
+    err = compile(&pattern->options, &parser, root, enc, encoding_cache, out_error, out_program, NULL, NULL);
   }
   nk_parser_free(&parser);
   return err;

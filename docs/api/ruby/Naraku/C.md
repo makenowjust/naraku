@@ -354,8 +354,9 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - `SCHEME_FLAG_UNICODE_CODES`: [`NK_SCHEME_FLAG_UNICODE_CODES`](../../c/naraku/scheme.md#nk_scheme_flag_t)
 - `SCHEME_FLAG_UNIMPLEMENTED`: [`NK_SCHEME_FLAG_UNIMPLEMENTED`](../../c/naraku/scheme.md#nk_scheme_flag_t)
 
-### `WARN_*` (9 constants)
+### `WARN_*` (10 constants)
 
+- `WARN_DUPLICATE_RANGE_IN_CHAR_CLASS`: [`NK_WARN_DUPLICATE_RANGE_IN_CHAR_CLASS`](../../c/naraku/error.md#enum-nk_warning)
 - `WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS`: [`NK_WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS`](../../c/naraku/error.md#enum-nk_warning)
 - `WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS`: [`NK_WARN_LITERAL_HYPHEN_AT_END_OF_CHAR_CLASS`](../../c/naraku/error.md#enum-nk_warning)
 - `WARN_LITERAL_HYPHEN_IN_CHAR_CLASS`: [`NK_WARN_LITERAL_HYPHEN_IN_CHAR_CLASS`](../../c/naraku/error.md#enum-nk_warning)

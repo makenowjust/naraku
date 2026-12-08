@@ -366,6 +366,7 @@ enum nk_warning {
   NK_WARN_REDUNDANT_GROUP_OPTION_MINUS,
   NK_WARN_REDUNDANT_NESTED_QUANTIFIER,
   NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING,
+  NK_WARN_DUPLICATE_RANGE_IN_CHAR_CLASS,
 };
 ```
 
@@ -380,6 +381,7 @@ A warning code.
 - `NK_WARN_REDUNDANT_GROUP_OPTION_MINUS` = 6: E.g., `(?i--m)`.
 - `NK_WARN_REDUNDANT_NESTED_QUANTIFIER` = 7: E.g., `(?:a+)?` as `a*`.
 - `NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING` = 8: Ignored.
+- `NK_WARN_DUPLICATE_RANGE_IN_CHAR_CLASS` = 9: An item of a character class with characters of an item before it, e.g. `b` of `[a-cb]`.
 
 ## `nk_warning_t`
 
@@ -394,6 +396,7 @@ typedef enum nk_warning {
   NK_WARN_REDUNDANT_GROUP_OPTION_MINUS,
   NK_WARN_REDUNDANT_NESTED_QUANTIFIER,
   NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING,
+  NK_WARN_DUPLICATE_RANGE_IN_CHAR_CLASS,
 } nk_warning_t;
 ```
 

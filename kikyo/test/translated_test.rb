@@ -321,6 +321,28 @@ class TranslatedCompilerTest < Minitest::Test
     check_char_sets(calls)
   end
 
+  def test_duplicate_items
+    patterns = SpecCases.all.flat_map(&:asserts).filter_map do |assert|
+      pattern = SpecCases::Inputs.pattern_of(assert) { nil }
+      [pattern.bytes, pattern.encoding, pattern.options]
+    end
+    random = Random.new(20_261_208)
+    encodings = [Naraku::Encoding::UTF_8, Naraku::Encoding::EUC_JP, Naraku::Encoding::ASCII_8BIT,
+                 Naraku::Encoding::UTF_16LE, Naraku::Encoding::US_ASCII]
+    600.times do |i|
+      enc = encodings[i % encodings.size]
+      source = Array.new(random.rand(1..2)) { random_class(random, 3) }.join
+      patterns << [source.encode(enc.name).b, enc, random_class_options(random)]
+    rescue EncodingError
+      nil
+    end
+    codes = Array.new(2000) { format('\\x{%X}', 0x100 + (2 * ((7 * it) % 1000))) }
+    patterns << ["[#{codes.join}]".b, Naraku::Encoding::UTF_8, {}]
+    results = patterns.filter_map { |bytes, enc, options| check_duplicate_items(bytes, enc, options) }
+    assert(results.any?(Naraku::Compiler::PatternError))
+    assert_operator results.count { it.is_a?(Array) && !it.empty? }, :>, 50
+  end
+
   def test_class_set_readers_of_spec_cases
     calls = record_class_set_readers { SpecCases.all.flat_map(&:asserts).each { compile(it) } }
     check_class_set_readers(calls)
@@ -860,6 +882,25 @@ class TranslatedCompilerTest < Minitest::Test
         assert_equal ruby, C.public_send(:"char_sets_#{name}", enc.c_encoding, NARAKU_ENCODING_CACHE, tree, rest), message
       end
     end
+  end
+
+  # The places in Ruby, or its error; nil for a pattern that is not parsed.
+  def check_duplicate_items(bytes, enc, options)
+    result = Naraku.parse(bytes, enc, **options)
+  rescue Naraku::ParseError
+    nil
+  else
+    tree, = Tree.of(result.tree)
+    message = [bytes, enc.name, options].inspect
+    begin
+      ruby = Pipeline.duplicate_items(tree, enc.c_encoding, NARAKU_ENCODING_CACHE)
+    rescue Naraku::Compiler::PatternError => e
+      error = assert_raises(Naraku::Compiler::PatternError, message) { C.pipeline_duplicate_items(enc.c_encoding, NARAKU_ENCODING_CACHE, tree) }
+      assert_equal [e.code, e.offset, e.length], [error.code, error.offset, error.length], message
+      return e
+    end
+    assert_equal ruby, C.pipeline_duplicate_items(enc.c_encoding, NARAKU_ENCODING_CACHE, tree), message
+    ruby
   end
 
   def check_class_set_readers(calls)

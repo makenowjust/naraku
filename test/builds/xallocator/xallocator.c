@@ -252,7 +252,7 @@ static nk_error_t compile_pattern(const char* source, nk_program_t** out_prog) {
       .optimize = true,
       .max_linear_memo_keys_per_char = INK_LOWERING_DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR,
     };
-    err = ink_program_of(&compiler, &parser, root, &nk_encoding_utf_8, cache, &options, out_prog);
+    err = ink_program_of(&compiler, &parser, root, &nk_encoding_utf_8, cache, &options, out_prog, NULL);
     ink_compiler_free(&compiler);
   }
   nk_encoding_cache_free(cache);
