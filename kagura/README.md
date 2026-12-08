@@ -12,13 +12,13 @@ It gives the expected results of two kinds of tests:
 ### Tests
 
 ```console
-$ bundle exec rake test:kagura   # run the tests of Kagura
+$ rake test:kagura # run the tests of Kagura
 ```
 
 The differential test is one of the tests in Ruby. To run it only:
 
 ```console
-$ bundle exec rake test:ruby TESTOPTS="-n /KaguraDiff/"
+$ rake test:ruby TESTOPTS="-n /KaguraDiff/"
 ```
 
 Options of the differential test:
@@ -33,7 +33,7 @@ Kagura runs on the CRuby extension of Naraku.
 To run a script that uses Kagura, build the extension and add it, `lib` and `kagura/lib` to the load path:
 
 ```console
-$ bundle exec rake build:ext
+$ rake build:ext
 $ ruby -Ibuild/ext -Ilib -Ikagura/lib example.rb
 ```
 
@@ -44,8 +44,8 @@ require 'kagura'
 
 regexp = Kagura::Regexp.new('(?<x>a+)b'.b, Naraku::Encoding::UTF_8)
 match = regexp.search('xaab'.b, Naraku::Encoding::UTF_8)
-match.to_a       # => [[1, 4], [1, 3]]
-match.begin(:x)  # => 1
+match.to_a      # => [[1, 4], [1, 3]]
+match.begin(:x) # => 1
 ```
 
 `Kagura::Regexp` takes the bytes of a pattern, its encoding and the options of the parser.

@@ -7,15 +7,15 @@ Kikyo is a translator from Ruby to C for parts of the compiler of Naraku (`lib/n
 After a change to a translated file (`rakelib/translated_files.rb`), to Kikyo, or to a header in `include/naraku`:
 
 ```console
-$ bundle exec rake generate          # write the C again
-$ bundle exec rake lint:generated    # check that the C is up to date
-$ bundle exec rake test:kikyo        # run the tests of Kikyo
+$ rake generate       # write the C again
+$ rake lint:generated # check that the C is up to date
+$ rake test:kikyo     # run the tests of Kikyo
 ```
 
 To debug the C, write it with `#line` directives to the Ruby:
 
 ```console
-$ FORCE=1 LINE_DIRECTIVES=1 bundle exec rake generate
+$ FORCE=1 LINE_DIRECTIVES=1 rake generate
 ```
 
 Set `CLANG` to the path of the `clang` command that Kikyo uses to read the headers (`clang` by default).

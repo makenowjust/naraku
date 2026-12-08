@@ -7,10 +7,10 @@ CI only replays the corpus: run the fuzzing after a change to the code that a ta
 ## Usage
 
 ```console
-$ bundle exec rake verify:fuzz          # run each target for 30 seconds
-$ bundle exec rake verify:fuzz:replay   # run each target on its corpus, without libFuzzer
-$ bundle exec rake verify:fuzz:seed     # write the seeds into build/fuzz/seeds
-$ bundle exec rake verify:fuzz:merge    # minimize the corpus into verify/fuzz/corpus
+$ rake verify:fuzz        # run each target for 30 seconds
+$ rake verify:fuzz:replay # run each target on its corpus, without libFuzzer
+$ rake verify:fuzz:seed   # write the seeds into build/fuzz/seeds
+$ rake verify:fuzz:merge  # minimize the corpus into verify/fuzz/corpus
 ```
 
 Options:

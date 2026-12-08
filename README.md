@@ -7,38 +7,58 @@ It is aimed to be a successor to Oniguruma (鬼車) and Onigmo (鬼雲).
 > A. *Let's read **[Inuyasha](https://en.wikipedia.org/wiki/Inuyasha)***.
 > <!-- spoiler: Naraku was Onigumo. -->
 
+## Usage
+
+To try the API in Ruby with the CRuby extension:
+
+```console
+$ bundle install
+$ rake build:ext
+$ irb -Ibuild/ext -Ilib -rnaraku
+```
+
+Naraku provides the parser and the matching implementation of regular expressions:
+
+```ruby
+tree = Naraku.parse('a+|b', Naraku::Encoding::UTF_8).tree
+tree.class                 # => Naraku::Node::Alt
+tree.children.map(&:class) # => [Naraku::Node::Quantifier, Naraku::Node::Literal]
+
+regexp = Naraku::Regexp.new('(?<user>\w+)@(?<host>\w+)', Naraku::Encoding::UTF_8)
+match = regexp.search('mail: alice@example', Naraku::Encoding::UTF_8)
+match.range   # => [6, 19]
+match['host'] # => [12, 19]
+```
+
 ## Documents
 
 - [Specification](docs/ja/spec/README.md) (in Japanese)
 - [API](docs/api/README.md) of C and the Ruby extension
 
-## Build
+## Development
+
+The development uses Rake (`rake -T` for the tasks).
+
+### Generate
 
 ```console
-$ make build/libnaraku.a    # C99, no dependency on Ruby
+$ rake data
+$ rake generate
 ```
 
-The development uses Rake (`bundle install` first, `rake -T` for the tasks).
+The generators read the UCD and some mapping tables, which are not in the repository:
+`rake data` downloads the missing ones into `data/`, so it is needed only the first time.
 
-The generated files are in the repository:
-the build needs neither Ruby nor the UCD.
-After a change to a generator (`rakelib/generators/`, `tools/lib/`):
-
-```console
-$ bundle exec rake data       # once: the UCD and the mapping tables
-$ bundle exec rake generate
-```
-
-## Test
+### Test
 
 ```console
-$ bundle exec rake test          # all the tests below
-$ bundle exec rake test:c        # tests in C, without Ruby
-$ bundle exec rake test:ruby     # tests in Ruby, with the CRuby extension
-$ bundle exec rake test:kagura   # the spec's test cases on Kagura, a plain matcher in Ruby
-$ bundle exec rake test:kikyo    # tests of Kikyo, the translator of the compiler to C
-$ bundle exec rake test:tools    # tests of the Rake tasks and the generators
-$ bundle exec rake test:builds   # tests of building the sources as Ruby and Prism do
+$ rake test        # all the tests below
+$ rake test:c      # tests in C, without Ruby
+$ rake test:ruby   # tests in Ruby, with the CRuby extension
+$ rake test:kagura # the spec's test cases on Kagura, a plain matcher in Ruby
+$ rake test:kikyo  # tests of Kikyo, the translator of the compiler to C
+$ rake test:tools  # tests of the Rake tasks and the generators
+$ rake test:builds # tests of building the sources as Ruby and Prism do
 ```
 
 Options:
@@ -47,13 +67,13 @@ Options:
 - `JOBS`: the number of processes
 - `MEMORY_LIMIT`: the memory limit of each process (`8G` by default)
 
-## Lint and verification
+### Lint and verification
 
 ```console
-$ bundle exec rake lint          # RuboCop, clang-format 23, generated files
-$ bundle exec rake format
-$ bundle exec rake verify:cbmc   # prove the scheme API with CBMC
-$ bundle exec rake verify:fuzz   # fuzz with libFuzzer
+$ rake lint        # RuboCop, clang-format 23, generated files
+$ rake format
+$ rake verify:cbmc # prove the scheme API with CBMC
+$ rake verify:fuzz # fuzz with libFuzzer
 ```
 
 ## License

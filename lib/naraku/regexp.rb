@@ -59,9 +59,10 @@ module Naraku
     # the other options are those of the parser. The programs of the compiler
     # of C with `optimize` are those of the C API (`nk_pattern_new` and
     # `nk_program_new`).
-    def initialize(pattern, enc, encoding_cache, fixed_encoding: false, no_encoding: false, optimize: true, # rubocop:disable Metrics/ParameterLists
-                   implementation: :c, match_limits: nil, match_options: nil, no_backtrack: false,
-                   must_be_memoizable: false, **parser_options)
+    def initialize(pattern, enc, encoding_cache: C.encoding_cache_new, # rubocop:disable Metrics/ParameterLists
+                   fixed_encoding: false, no_encoding: false, optimize: true, implementation: :c,
+                   match_limits: nil, match_options: nil, no_backtrack: false, must_be_memoizable: false,
+                   **parser_options)
       @encoding_cache = encoding_cache
       @by_c = implementation == :c && optimize
       @optimize = optimize

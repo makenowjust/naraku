@@ -35,8 +35,8 @@ Defined in `lib/naraku/limits.rb`.
 
 ```ruby
 new(max_interval_bound: C::DEFAULT_MAX_INTERVAL_BOUND, max_parse_depth: C::DEFAULT_MAX_PARSE_DEPTH,
-                   max_parse_arena_size: C::DEFAULT_MAX_PARSE_ARENA_SIZE, max_parse_stack_size: nil,
-                   max_nfa_size: C::DEFAULT_MAX_NFA_SIZE)
+    max_parse_arena_size: C::DEFAULT_MAX_PARSE_ARENA_SIZE, max_parse_stack_size: nil,
+    max_nfa_size: C::DEFAULT_MAX_NFA_SIZE)
 ```
 
 The limits, each the default one of the C API unless it is given.

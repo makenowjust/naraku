@@ -7,9 +7,9 @@ They do not run on CI: run them after a change to a function that they prove.
 ## Usage
 
 ```console
-$ brew install cbmc                  # the proofs are written for CBMC 6.11
-$ bundle exec rake verify:cbmc       # run the proofs and the reachability check
-$ bundle exec rake verify:cbmc SCHEMES="UTF_8 CESU_8" HARNESSES="next char_head" JOBS=4
+$ brew install cbmc # the proofs are written for CBMC 6.11
+$ rake verify:cbmc  # run the proofs and the reachability check
+$ rake verify:cbmc SCHEMES="UTF_8 CESU_8" HARNESSES="next char_head" JOBS=4
 ```
 
 `make -C verify/cbmc` runs the proofs only, `make -C verify/cbmc cover` the reachability check only, and `summary` and `cover-summary` show the last results.

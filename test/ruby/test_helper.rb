@@ -62,7 +62,7 @@ module NarakuImplementations
     end
   end
 
-  def new_regexp(pattern, enc, **) = Naraku::Regexp.new(pattern, enc, NARAKU_ENCODING_CACHE, implementation:, **)
+  def new_regexp(pattern, enc, **) = Naraku::Regexp.new(pattern, enc, encoding_cache: NARAKU_ENCODING_CACHE, implementation:, **)
 
   def compile_tree(pattern, result, enc, **)
     Naraku::Compiler.compile(pattern, result, enc, NARAKU_ENCODING_CACHE, implementation:, **)

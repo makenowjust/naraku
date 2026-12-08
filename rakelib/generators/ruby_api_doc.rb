@@ -192,7 +192,8 @@ module Generators
         constructor = entry.dup
         constructor.kind = :class_method
         constructor.name = 'new'
-        constructor.signature = entry.signature&.map { it.sub(/\Ainitialize\b/, 'new') }
+        indent = entry.parameters ? ' ' * ('initialize'.length - 'new'.length) : ''
+        constructor.signature = entry.signature&.map { it.sub(/\Ainitialize\b/, 'new').delete_prefix(indent) }
         constructor.origin = :initialize
         constructor.visibility = :public
         namespace.definitions[[:class_method, 'new']] = constructor
@@ -284,6 +285,7 @@ module Generators
         raise "#{file}: #{result.errors.first.message}" if result.failure?
 
         @program = result.value
+        @comments = result.comments
       end
 
       def read = visit_all(@program.statements, Scope.new(nil, false, :public))
@@ -366,13 +368,24 @@ module Generators
         name = node.name.to_s
         entry = Entry.new(
           kind: class_method ? :class_method : :instance_method, name:,
-          signature: comment.call_seq || ["#{name}#{"(#{node.parameters.slice})" if node.parameters}"],
+          signature: comment.call_seq || signature_of(name, node.parameters),
           parameters: comment.call_seq ? nil : parameters_of(node.parameters),
           doc: comment.text, file: @file, origin: :def, nodoc: comment.nodoc, calls: calls_in(node.body),
           visibility: node.receiver ? :public : scope.visibility
         )
         @model.add(scope.namespace, entry)
         [[entry.kind, entry.name]]
+      end
+
+      def signature_of(name, parameters)
+        return [name] unless parameters
+
+        location = parameters.location
+        source = location.slice.b
+        @comments.select { location.start_offset <= it.location.start_offset && it.location.end_offset <= location.end_offset }
+                 .reverse_each { source.bytesplice(it.location.start_offset - location.start_offset, it.location.length, '') }
+        first, *rest = source.force_encoding(location.slice.encoding).lines.map(&:strip).reject(&:empty?)
+        ["#{name}(#{first}", *rest.map { "#{' ' * (name.length + 1)}#{it}" }].tap { it[-1] += ')' }
       end
 
       # The parameters as `Method#parameters` gives them.
