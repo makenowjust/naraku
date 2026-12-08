@@ -334,6 +334,23 @@ nk_error_t nk_search(
 Searches the string `str` of `len` bytes from `start` for the first match,
 with `\G` at `start`. On an error, such as a timeout, `*out_matched` is false.
 
+## `nk_search_exists`
+
+```c
+nk_error_t nk_search_exists(
+  const nk_program_t* program,
+  nk_matching_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  nk_match_t* match,
+  bool* out_matched
+);
+```
+
+Tells in `*out_matched` whether `nk_search` finds a match, as `Regexp#match?`
+does, leaving `match` with no meaning.
+
 ## `nk_search_next`
 
 ```c

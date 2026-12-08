@@ -255,6 +255,7 @@ static nk_error_t dfa_search(
   size_t start,
   size_t begin_of_matching,
   bool anchored,
+  bool exists,
   nk_match_t* match,
   bool* matched,
   bool* done
@@ -274,6 +275,7 @@ static nk_error_t dfa_search(
     start,
     begin_of_matching,
     anchored,
+    exists,
     &begin,
     &end,
     &result
@@ -281,6 +283,10 @@ static nk_error_t dfa_search(
   *done = err != NK_SUCCESS || result != INK_DFA_GAVE_UP;
   if (err != NK_SUCCESS || result != INK_DFA_MATCH) {
     return err;
+  }
+  if (exists) {
+    *matched = true;
+    return NK_SUCCESS;
   }
   if (prog->nfa_saves) {
     if (!by_vm(prog, state)) {
@@ -314,7 +320,7 @@ static nk_error_t match_from(
   }
   if (by_dfa(prog, state, true)) {
     bool done;
-    nk_error_t err = dfa_search(prog, state, str, len, pos, begin_of_matching, true, match, matched, &done);
+    nk_error_t err = dfa_search(prog, state, str, len, pos, begin_of_matching, true, false, match, matched, &done);
     if (done) {
       return err;
     }
@@ -343,7 +349,8 @@ nk_error_t ink_match_at(
   return match_from(prog, state, str, len, pos, begin_of_matching, false, match, matched);
 }
 
-// Keeps the records of the memo table if `again`.
+// Keeps the records of the memo table if `again`; tells only whether a match
+// exists if `exists`.
 static nk_error_t search(
   const nk_program_t* prog,
   nk_matching_state_t* state,
@@ -352,6 +359,7 @@ static nk_error_t search(
   size_t start,
   size_t begin_of_matching,
   bool again,
+  bool exists,
   nk_match_t* match,
   bool* matched
 ) {
@@ -360,7 +368,7 @@ static nk_error_t search(
   }
   if (by_dfa(prog, state, false)) {
     bool done;
-    nk_error_t err = dfa_search(prog, state, str, len, start, begin_of_matching, false, match, matched, &done);
+    nk_error_t err = dfa_search(prog, state, str, len, start, begin_of_matching, false, exists, match, matched, &done);
     if (done) {
       return err;
     }
@@ -382,11 +390,28 @@ nk_error_t nk_search(
   bool* out_matched
 ) {
   *out_matched = false;
-  if (start > len) {
+  if (start > len || len < program->prefilter.min_len) {
     return NK_SUCCESS;
   }
   begin_matching(program, state);
-  return search(program, state, str, len, start, start, false, match, out_matched);
+  return search(program, state, str, len, start, start, false, false, match, out_matched);
+}
+
+nk_error_t nk_search_exists(
+  const nk_program_t* program,
+  nk_matching_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  nk_match_t* match,
+  bool* out_matched
+) {
+  *out_matched = false;
+  if (start > len || len < program->prefilter.min_len) {
+    return NK_SUCCESS;
+  }
+  begin_matching(program, state);
+  return search(program, state, str, len, start, start, false, true, match, out_matched);
 }
 
 nk_error_t ink_search_again(
@@ -404,7 +429,7 @@ nk_error_t ink_search_again(
     return NK_SUCCESS;
   }
   begin_matching(prog, state);
-  return search(prog, state, str, len, start, begin_of_matching, true, match, matched);
+  return search(prog, state, str, len, start, begin_of_matching, true, false, match, matched);
 }
 
 nk_error_t nk_match_at(
