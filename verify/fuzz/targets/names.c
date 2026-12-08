@@ -1,6 +1,6 @@
 /** The input: a property (0) or a character (1) (bit 0); encoding; mode (bit 0); name. */
 
-#include "../fuzz_support.h"
+#include "fuzz_support.h"
 
 #include <stdlib.h>
 #include <string.h>

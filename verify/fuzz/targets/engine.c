@@ -5,7 +5,7 @@
  * The input: encoding; registers and prefilter; instructions; operand tables; memo locations; search position; string.
  */
 
-#include "../fuzz_support.h"
+#include "fuzz_support.h"
 
 #include <naraku/internal/engine.h>
 

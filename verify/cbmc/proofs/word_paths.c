@@ -1,6 +1,6 @@
 /** The words are read with memcpy without alignment, so the result does not depend on the address. */
 
-#include "../sources/scheme.c"
+#include "../src/scheme.c"
 #include "proof_common.h"
 
 void harness(void) {

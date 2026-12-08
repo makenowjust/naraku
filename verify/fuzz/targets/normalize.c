@@ -1,6 +1,6 @@
 /** The input: encoding; mode (bit 0), form (bits 1..3, mod 5: 4 is invalid); 8 bytes of seed of the sizes; text. */
 
-#include "../fuzz_support.h"
+#include "fuzz_support.h"
 
 #include <stdlib.h>
 #include <string.h>
