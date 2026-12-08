@@ -74,10 +74,17 @@ static nk_error_t parse_in(
 }
 
 // As Ruby makes a string literal of a Unicode escape one of UTF-8, unless the
-// pattern writes other characters out of ASCII.
-static nk_error_t
-switches_to_utf_8(const uint8_t* source, const uint8_t* source_end, nk_parser_options_t options, bool* out_switches) {
-  *out_switches = false;
+// pattern writes other characters out of ASCII, and a regexp literal of an
+// escape of a byte out of ASCII in a source of US-ASCII one of ASCII-8BIT.
+static nk_error_t switched_encoding(
+  const uint8_t* source,
+  const uint8_t* source_end,
+  const nk_encoding_t* enc,
+  nk_error_t error_in_enc,
+  nk_parser_options_t options,
+  const nk_encoding_t** out_enc
+) {
+  *out_enc = NULL;
   for (const uint8_t* p = source; p < source_end; p++) {
     if (*p >= 0x80) {
       return NK_SUCCESS;
@@ -95,20 +102,28 @@ switches_to_utf_8(const uint8_t* source, const uint8_t* source_end, nk_parser_op
     nk_parser_free(&light);
     return err;
   }
-  *out_switches = true;
+  bool byte_escapes = false;
+  bool code_escapes = false;
   for (size_t i = 0; i < light.errors_len; i++) {
     switch (light.errors[i].error) {
       case NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE:
       case NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE:
+        byte_escapes = true;
+        break;
       case NK_ERR_INVALID_CODE_POINT:
       case NK_ERR_CODE_POINT_OUT_OF_RANGE:
-        *out_switches = false;
+        code_escapes = true;
         break;
       default:
         break;
     }
   }
   nk_parser_free(&light);
+  if (byte_escapes && enc->scheme == NK_SCHEME_US_ASCII) {
+    *out_enc = &nk_encoding_ascii_8bit;
+  } else if (!byte_escapes && !code_escapes && error_in_enc == NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING) {
+    *out_enc = &nk_encoding_utf_8;
+  }
   return NK_SUCCESS;
 }
 
@@ -425,15 +440,19 @@ nk_error_t ink_pattern_new(
   nk_parser_error_t error = {.error = NK_SUCCESS};
   bool fixed = options.fixed_encoding || !ascii_compatible(enc);
   nk_error_t err = parse_in(source, source_end, enc, options.parser_options, parser, &root, &error);
-  if (err == NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING && !options.fixed_encoding && !options.no_encoding) {
-    bool switches;
-    nk_error_t switch_err = switches_to_utf_8(source, source_end, options.parser_options, &switches);
+  if (
+    !options.fixed_encoding && !options.no_encoding &&
+    (err == NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING ||
+     (enc->scheme == NK_SCHEME_US_ASCII && nk_error_category(err) == NK_ERROR_CATEGORY_PATTERN))
+  ) {
+    const nk_encoding_t* switched;
+    nk_error_t switch_err = switched_encoding(source, source_end, enc, err, options.parser_options, &switched);
     if (switch_err != NK_SUCCESS) {
       return switch_err;
     }
-    if (switches) {
+    if (switched != NULL) {
       nk_parser_free(parser);
-      enc = &nk_encoding_utf_8;
+      enc = switched;
       fixed = true;
       error = (nk_parser_error_t){.error = NK_SUCCESS};
       err = parse_in(source, source_end, enc, options.parser_options, parser, &root, &error);

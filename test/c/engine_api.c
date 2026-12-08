@@ -338,6 +338,9 @@ static void test_pattern_encodings(const void* arg) {
      NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING,
      NULL,
      false},
+    {"\\x80", 4, &nk_encoding_us_ascii, false, false, NK_SUCCESS, &nk_encoding_ascii_8bit, true},
+    {"\\x80", 4, &nk_encoding_us_ascii, true, false, NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE, NULL, false},
+    {"(?#\\x80)a", 9, &nk_encoding_us_ascii, false, false, NK_SUCCESS, &nk_encoding_us_ascii, false},
   };
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     const encoding_case_t* c = &cases[i];

@@ -126,7 +126,8 @@ const nk_encoding_t* nk_pattern_encoding(const nk_pattern_t* pattern);
 ```
 
 Returns the encoding of the pattern: US-ASCII if it is not fixed, and UTF-8
-for a pattern that a Unicode escape made one of UTF-8, as Ruby shows them.
+or ASCII-8BIT for a pattern that a Unicode escape or an escape of a byte
+switched to it, as Ruby shows them.
 
 ## `nk_pattern_fixed_encoding`
 
