@@ -22,9 +22,8 @@ static const uint32_t UNICODE_CONTEXT_CODES[] = {
 };
 
 #define POOL_MAX 96
-// The case mapping keeps the mappings it has found in strings of 64 bytes or more.
-#define LONG_MIN_CODES 64
-#define LONG_MAX_CODES 80
+#define LONG_MIN_CODES INK_CASE_MAP_CACHE_MIN_BYTES
+#define LONG_MAX_CODES (LONG_MIN_CODES + 16)
 
 typedef struct {
   uint32_t codes[POOL_MAX];

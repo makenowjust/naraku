@@ -336,6 +336,9 @@ enum {
 
 uint32_t ink_charset_unicode_case_conditions(nk_case_map_op_t op, nk_case_map_locale_t locale, uint32_t code);
 
+// Below this, making the cache of the case mapping ready does not pay.
+#define INK_CASE_MAP_CACHE_MIN_BYTES 64
+
 /** UnicodeData.txt, or the simple case folding for `NK_CASE_MAP_FOLD`: always one code. */
 size_t ink_charset_unicode_case_map_simple(nk_case_map_op_t op, uint32_t code, uint32_t* out_codes);
 
