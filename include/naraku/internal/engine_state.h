@@ -181,6 +181,8 @@ struct nk_matching_state {
   uint32_t engines_used;
 };
 
+nk_error_t
+ink_matching_state_reserve(const nk_matching_state_t* state, void** items, size_t* cap, size_t new_cap, size_t size);
 nk_error_t ink_matching_state_grow(const nk_matching_state_t* state, void** items, size_t* cap, size_t size);
 
 nk_error_t ink_vm_match_at(

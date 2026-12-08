@@ -1805,12 +1805,7 @@ static nk_error_t prepare(const nk_program_t* prog, nk_matching_state_t* state, 
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
   if (state->regs_cap < layout->total) {
-    size_t* regs = NARAKU_XREALLOC_SIZED(state->regs, layout->total * sizeof(size_t), state->regs_cap * sizeof(size_t));
-    if (regs == NULL) {
-      return NK_ERR_MEMORY_ALLOCATION_FAILED;
-    }
-    state->regs = regs;
-    state->regs_cap = layout->total;
+    return ink_matching_state_reserve(state, (void**)&state->regs, &state->regs_cap, layout->total, sizeof(size_t));
   }
   return NK_SUCCESS;
 }
