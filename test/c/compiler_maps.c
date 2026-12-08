@@ -84,6 +84,49 @@ static void test_arena_limit(const void* arg) {
   ink_compiler_free(&compiler);
 }
 
+static size_t all_arenas_size(const ink_compiler_t* compiler) {
+  size_t size = 0;
+  for (size_t i = 0; i < 2; i++) {
+    size += compiler->arenas[i].size + compiler->caller_arenas[i].size + compiler->stage_arenas[i].size;
+  }
+  return size;
+}
+
+static void fill_arenas(ink_compiler_t* compiler) {
+  for (size_t i = 0; i < 2; i++) {
+    void* p;
+    CHECK_EQ(ink_compiler_alloc(compiler, &compiler->arenas[i], 2048, &p), NK_SUCCESS, "2048 bytes in arena %zu", i);
+  }
+}
+
+static void test_arena_limit_of_all_arenas(const void* arg) {
+  (void)arg;
+  enum { LIMIT = 1 << 15 };
+  ink_compiler_t compiler;
+  ink_compiler_init(&compiler, LIMIT);
+  fill_arenas(&compiler);
+  ink_compiler_begin_stage(&compiler);
+  fill_arenas(&compiler);
+  ink_compiler_copy_stage(&compiler);
+  fill_arenas(&compiler);
+  for (size_t i = 0; i < 2; i++) {
+    CHECK(
+      compiler.arenas[i].size > 0 && compiler.caller_arenas[i].size > 0 && compiler.stage_arenas[i].size > 0,
+      "the arenas %zu in use",
+      i
+    );
+  }
+  nk_error_t err = NK_SUCCESS;
+  for (size_t i = 0; err == NK_SUCCESS && i < LIMIT; i++) {
+    void* p;
+    err = ink_compiler_alloc(&compiler, &compiler.arenas[0], 256, &p);
+  }
+  CHECK_EQ(err, NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED, "the limit of all the arenas");
+  CHECK(all_arenas_size(&compiler) <= LIMIT, "%zu bytes in all the arenas", all_arenas_size(&compiler));
+  ink_compiler_end_stage(&compiler);
+  ink_compiler_free(&compiler);
+}
+
 static bool same_codes(const ink_u32_array_t* codes, const uint32_t* expected, size_t len) {
   if (codes == NULL || codes->len != len) {
     return false;
@@ -184,5 +227,6 @@ void compiler_maps_register(test_add_fn_t add) {
   add("compiler_maps/set", test_set, NULL);
   add("compiler_maps/map", test_map, NULL);
   add("compiler_maps/arena_limit", test_arena_limit, NULL);
+  add("compiler_maps/arena_limit_of_all_arenas", test_arena_limit_of_all_arenas, NULL);
   add("compiler_maps/case_folds", test_case_folds, NULL);
 }
