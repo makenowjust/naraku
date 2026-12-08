@@ -132,8 +132,6 @@ void case_expect_by_default(case_call_t* call, const char* key, const char* valu
 
 void case_set_directory(const char* dir);
 
-void case_set_emit(bool emit);
-
 void case_counts(size_t* claims, size_t* checks);
 
 #endif  // NARAKU_TEST_CASE_FILE_H

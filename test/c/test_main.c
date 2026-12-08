@@ -1,10 +1,9 @@
 /**
  * The runner of the tests in C.
  *
- * Usage: naraku_test [--full | --exhaustive] [-j N] [--all-failures] [--list] [--cases DIR] [--emit] [PATTERN...]
+ * Usage: naraku_test [--full | --exhaustive] [-j N] [--all-failures] [--list] [--cases DIR] [PATTERN...]
  *
- * Runs the test cases whose names contain one of the patterns. `--emit` prints
- * every claim of the case files with the results that Naraku gives.
+ * Runs the test cases whose names contain one of the patterns.
  */
 
 // For clock_gettime, fork, pipe, poll, pread, pwrite and ftruncate.
@@ -489,7 +488,6 @@ static void free_all(void) {
 
 int main(int argc, char** argv) {
   bool list_only = false;
-  bool emit = false;
   size_t jobs = default_jobs();
   patterns = test_xmalloc((size_t)argc * sizeof(char*));
   int pattern_count = 0;
@@ -504,8 +502,6 @@ int main(int argc, char** argv) {
       jobs = parse_jobs(argv[i] + 2);
     } else if (strcmp(argv[i], "--all-failures") == 0) {
       test_print_all_failures();
-    } else if (strcmp(argv[i], "--emit") == 0) {
-      emit = true;
     } else if (strcmp(argv[i], "--cases") == 0 && i + 1 < argc) {
       case_set_directory(argv[++i]);
     } else if (strcmp(argv[i], "--list") == 0) {
@@ -543,11 +539,10 @@ int main(int argc, char** argv) {
   arena_marks_register(add_case);
   arena_free_lists_register(add_case);
   case_files_register(add_case);
-  case_set_emit(emit);
 
   selected_cases = test_xmalloc((case_count + 1) * sizeof(size_t));
   for (size_t i = 0; i < case_count; i++) {
-    if (selected(cases[i].name, patterns, pattern_count) && (!emit || strncmp(cases[i].name, "cases/", 6) == 0)) {
+    if (selected(cases[i].name, patterns, pattern_count)) {
       selected_cases[selected_count++] = i;
     }
   }
@@ -564,11 +559,7 @@ int main(int argc, char** argv) {
   double started = now_seconds();
   size_t claims = 0;
   size_t checks = 0;
-  if (emit) {
-    for (size_t i = 0; i < selected_count; i++) {
-      failed_count += run_one(i).failures > 0;
-    }
-  } else if (jobs <= 1 || selected_count <= 1) {
+  if (jobs <= 1 || selected_count <= 1) {
     for (size_t i = 0; i < selected_count; i++) {
       results[i].record = run_one(i);
       results[i].done = true;
@@ -580,18 +571,16 @@ int main(int argc, char** argv) {
   } else {
     run_in_workers(jobs, &claims, &checks);
   }
-  if (!emit) {
-    static const char* const DEPTH_NOTES[] = {"", " (full)", " (exhaustive)"};
-    printf(
-      "\n%zu tests, %zu failed, %.3fs%s\n",
-      selected_count,
-      failed_count,
-      now_seconds() - started,
-      DEPTH_NOTES[depth]
-    );
-    if (claims > 0) {
-      printf("the case files: %zu claims, %zu compared values\n", claims, checks);
-    }
+  static const char* const DEPTH_NOTES[] = {"", " (full)", " (exhaustive)"};
+  printf(
+    "\n%zu tests, %zu failed, %.3fs%s\n",
+    selected_count,
+    failed_count,
+    now_seconds() - started,
+    DEPTH_NOTES[depth]
+  );
+  if (claims > 0) {
+    printf("the case files: %zu claims, %zu compared values\n", claims, checks);
   }
 
   free_all();
