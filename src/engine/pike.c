@@ -50,11 +50,9 @@ static size_t pool_arrays(size_t states) {
 }
 
 static nk_error_t reserve(ink_pike_buffers_t* buf, size_t states, size_t slots, size_t limit) {
-  if (states <= buf->cap_states && slots <= buf->cap_slots) {
+  if (states <= buf->cap_states && slots <= buf->cap_slots && buf->bytes <= limit) {
     return NK_SUCCESS;
   }
-  states = states > buf->cap_states ? states : buf->cap_states;
-  slots = slots > buf->cap_slots ? slots : buf->cap_slots;
   size_t size = 0;
   size_t marks_at[2], threads_at[2], stack_at, pool_at, refs_at, free_at, best_at;
   bool fits = states < (SIZE_MAX - 2) / 2 && states < UINT32_MAX;
@@ -102,8 +100,8 @@ static nk_error_t prepare_classes(ink_pike_buffers_t* buf, const nk_program_t* p
     return NK_SUCCESS;
   }
   if (
-    buf->classes_prog == prog && buf->classes_fingerprint == prog->fingerprint && buf->classes_states == states &&
-    buf->classes_count == count
+    buf->classes_bytes <= limit - buf->bytes && buf->classes_prog == prog &&
+    buf->classes_fingerprint == prog->fingerprint && buf->classes_states == states && buf->classes_count == count
   ) {
     *usable = true;
     return NK_SUCCESS;
