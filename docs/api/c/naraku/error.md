@@ -99,6 +99,7 @@ enum nk_error {
   NK_ERR_PROGRAM_TOO_LARGE = 711,
   NK_ERR_INVALID_BYTE_SEQUENCE = 800,
   NK_ERR_UNSUPPORTED_ENCODING = 801,
+  NK_ERR_INCOMPATIBLE_ENCODING = 802,
   NK_ERR_INVALID_CHAR_PROP_NAME = 810,
   NK_ERR_UNSUPPORTED_CHAR_PROPERTY = 811,
   NK_ERR_INVALID_CHAR_NAME = 820,
@@ -207,6 +208,7 @@ An error code, whose range tells its category (`nk_error_category_t`).
   span is the whole pattern.
 - `NK_ERR_INVALID_BYTE_SEQUENCE` = 800
 - `NK_ERR_UNSUPPORTED_ENCODING` = 801: The encoding does not have the operation in the mode.
+- `NK_ERR_INCOMPATIBLE_ENCODING` = 802: A pattern cannot match a string in its encoding, as Ruby's `Encoding::CompatibilityError`.
 - `NK_ERR_INVALID_CHAR_PROP_NAME` = 810
 - `NK_ERR_UNSUPPORTED_CHAR_PROPERTY` = 811: Also a number that is not a property.
 - `NK_ERR_INVALID_CHAR_NAME` = 820
@@ -309,6 +311,7 @@ typedef enum nk_error {
   NK_ERR_PROGRAM_TOO_LARGE = 711,
   NK_ERR_INVALID_BYTE_SEQUENCE = 800,
   NK_ERR_UNSUPPORTED_ENCODING = 801,
+  NK_ERR_INCOMPATIBLE_ENCODING = 802,
   NK_ERR_INVALID_CHAR_PROP_NAME = 810,
   NK_ERR_UNSUPPORTED_CHAR_PROPERTY = 811,
   NK_ERR_INVALID_CHAR_NAME = 820,

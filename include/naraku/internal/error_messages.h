@@ -110,6 +110,7 @@
   X(NK_ERR_MATCH_INTERRUPTED, "the matching was interrupted")                                                \
   X(NK_ERR_INVALID_BYTE_SEQUENCE, "invalid byte sequence")                                                   \
   X(NK_ERR_UNSUPPORTED_ENCODING, "the operation is not available for the encoding")                          \
+  X(NK_ERR_INCOMPATIBLE_ENCODING, "the pattern cannot match a string in the encoding")                      \
   X(NK_ERR_INVALID_CHAR_PROP_NAME, "invalid character property name")                                        \
   X(NK_ERR_UNSUPPORTED_CHAR_PROPERTY, "unsupported character property")                                      \
   X(NK_ERR_INVALID_CHAR_NAME, "invalid character name")                                                      \

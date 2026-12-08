@@ -3,13 +3,14 @@
 #include <naraku/engine.h>
 #include <naraku/internal/engine.h>
 
+#include <stdlib.h>
 #include <string.h>
 
-static nk_pattern_t* new_pattern(const char* source, nk_pattern_options_t options) {
+static nk_pattern_t* new_pattern(const char* source, nk_pattern_options_t options, nk_encoding_cache_t* cache) {
   nk_pattern_t* pattern = NULL;
-  nk_parser_error_t error;
   const uint8_t* bytes = (const uint8_t*)source;
-  nk_error_t err = nk_pattern_new(bytes, bytes + strlen(source), &nk_encoding_utf_8, options, &error, &pattern);
+  nk_error_t err =
+    nk_pattern_new(bytes, bytes + strlen(source), &nk_encoding_utf_8, options, cache, NULL, &pattern, NULL);
   CHECK_EQ(err, NK_SUCCESS, "nk_pattern_new of %s", source);
   return pattern;
 }
@@ -21,7 +22,7 @@ static nk_program_t* new_program(const nk_pattern_t* pattern, const nk_encoding_
 }
 
 static nk_program_t* compile(const char* source, nk_pattern_options_t options, nk_encoding_cache_t* cache) {
-  nk_pattern_t* pattern = new_pattern(source, options);
+  nk_pattern_t* pattern = new_pattern(source, options, cache);
   if (pattern == NULL) {
     return NULL;
   }
@@ -36,7 +37,7 @@ static void test_pattern(const void* arg) {
   if (!CHECK(cache != NULL, "the encoding cache")) {
     return;
   }
-  nk_pattern_t* pattern = new_pattern("(*timeout=2)(a)]", nk_pattern_options_default());
+  nk_pattern_t* pattern = new_pattern("(*timeout=2)(a)]", nk_pattern_options_default(), cache);
   if (pattern != NULL) {
     size_t len = 0;
     const nk_parser_warning_t* warnings = nk_pattern_warnings(pattern, &len);
@@ -73,14 +74,14 @@ static void test_errors(const void* arg) {
   nk_pattern_t* pattern = NULL;
   nk_parser_error_t error = {.error = NK_SUCCESS};
   nk_error_t err =
-    nk_pattern_new(source, source + 3, &nk_encoding_utf_8, nk_pattern_options_default(), &error, &pattern);
+    nk_pattern_new(source, source + 3, &nk_encoding_utf_8, nk_pattern_options_default(), cache, &error, &pattern, NULL);
   CHECK_EQ(err, NK_ERR_UNMATCHED_CLOSE_PARENTHESIS, "an error of parsing");
   CHECK(pattern == NULL, "no pattern");
   CHECK(error.error == err && error.offset == 2 && error.length == 1, "the place of the error of parsing");
 
   nk_pattern_options_t options = nk_pattern_options_default();
   options.must_be_memoizable = true;
-  pattern = new_pattern("(a*)\\1", options);
+  pattern = new_pattern("(a*)\\1", options, cache);
   if (pattern != NULL) {
     nk_program_t* program = NULL;
     error = (nk_parser_error_t){.error = NK_SUCCESS};
@@ -116,7 +117,7 @@ static void test_host_settings(const void* arg) {
     CHECK(nk_program_linear_time(program), "no backtracking");
     nk_program_free(program);
   }
-  nk_pattern_t* pattern = new_pattern("(a*)\\1", options);
+  nk_pattern_t* pattern = new_pattern("(a*)\\1", options, cache);
   if (pattern != NULL) {
     nk_program_t* failed = NULL;
     CHECK_EQ(
@@ -263,6 +264,322 @@ static void test_match_at(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
+typedef struct {
+  const char* source;
+  size_t source_len;
+  const nk_encoding_t* enc;
+  bool fixed_encoding;
+  bool no_encoding;
+  nk_error_t error;
+  const nk_encoding_t* pattern_enc;
+  bool fixed;
+} encoding_case_t;
+
+static void test_pattern_encodings(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "the encoding cache")) {
+    return;
+  }
+  const encoding_case_t cases[] = {
+    {"a", 1, &nk_encoding_utf_8, false, false, NK_SUCCESS, &nk_encoding_us_ascii, false},
+    {"\xC3\xA9", 2, &nk_encoding_utf_8, false, false, NK_SUCCESS, &nk_encoding_utf_8, true},
+    {"[\\u00E9]", 8, &nk_encoding_utf_8, false, false, NK_SUCCESS, &nk_encoding_utf_8, true},
+    {"[a-\\xC3\\xA9]", 12, &nk_encoding_utf_8, false, false, NK_SUCCESS, &nk_encoding_utf_8, true},
+    {"\\p{Alpha}", 9, &nk_encoding_utf_8, false, false, NK_SUCCESS, &nk_encoding_us_ascii, false},
+    {"\\p{Lu}", 6, &nk_encoding_utf_8, false, false, NK_SUCCESS, &nk_encoding_utf_8, true},
+    {"a(?#\xC3\xA9)", 7, &nk_encoding_utf_8, false, false, NK_SUCCESS, &nk_encoding_us_ascii, false},
+    {"(?<\xE5\x90\x8D>a)", 9, &nk_encoding_utf_8, false, false, NK_SUCCESS, &nk_encoding_us_ascii, false},
+    {"[[:alpha:]]", 11, &nk_encoding_utf_8, true, false, NK_SUCCESS, &nk_encoding_utf_8, true},
+    {"(*character_names)\\N{LATIN SMALL LETTER A}",
+     42,
+     &nk_encoding_utf_8,
+     false,
+     false,
+     NK_SUCCESS,
+     &nk_encoding_utf_8,
+     true},
+    {"(*unicode_consistent)(*character_names)\\N{LATIN SMALL LETTER A}",
+     63,
+     &nk_encoding_utf_8,
+     false,
+     false,
+     NK_SUCCESS,
+     &nk_encoding_us_ascii,
+     false},
+    {"a\0", 2, &nk_encoding_utf_16le, false, false, NK_SUCCESS, &nk_encoding_utf_16le, true},
+    {"\\u3042", 6, &nk_encoding_euc_jp, false, false, NK_SUCCESS, &nk_encoding_utf_8, true},
+    {"\\u0041", 6, &nk_encoding_windows_31j, false, false, NK_SUCCESS, &nk_encoding_us_ascii, false},
+    {"\\u3042", 6, &nk_encoding_windows_31j, true, false, NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING, NULL, false},
+    {"\\u3042", 6, &nk_encoding_ascii_8bit, false, true, NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING, NULL, false},
+    {"\xA4\xA2\\u3042",
+     8,
+     &nk_encoding_euc_jp,
+     false,
+     false,
+     NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING,
+     NULL,
+     false},
+    {"\\u3042\\xA4\\xA2",
+     14,
+     &nk_encoding_euc_jp,
+     false,
+     false,
+     NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING,
+     NULL,
+     false},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    const encoding_case_t* c = &cases[i];
+    nk_pattern_options_t options = nk_pattern_options_default();
+    options.fixed_encoding = c->fixed_encoding;
+    options.no_encoding = c->no_encoding;
+    const uint8_t* bytes = (const uint8_t*)c->source;
+    nk_pattern_t* pattern = NULL;
+    nk_program_t* program = NULL;
+    nk_error_t err = nk_pattern_new(bytes, bytes + c->source_len, c->enc, options, cache, NULL, &pattern, &program);
+    CHECK_EQ(err, c->error, "the error of the case %zu", i);
+    if (pattern == NULL) {
+      CHECK(program == NULL, "no program of the case %zu", i);
+      continue;
+    }
+    CHECK(nk_pattern_encoding(pattern) == c->pattern_enc, "the encoding of the case %zu", i);
+    CHECK_EQ(nk_pattern_fixed_encoding(pattern), c->fixed, "whether the case %zu is fixed", i);
+    CHECK(program != NULL && program->enc == c->pattern_enc, "the program of the case %zu", i);
+    nk_program_free(program);
+    nk_pattern_free(pattern);
+  }
+  nk_encoding_cache_free(cache);
+}
+
+static void test_matching_encodings(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "the encoding cache")) {
+    return;
+  }
+  const struct {
+    const char* source;
+    size_t source_len;
+    const nk_encoding_t* enc;
+    const nk_encoding_t* str_enc;
+    bool ascii_only;
+    const nk_encoding_t* expected;
+  } cases[] = {
+    {"a", 1, &nk_encoding_utf_8, &nk_encoding_utf_8, true, &nk_encoding_utf_8},
+    {"a", 1, &nk_encoding_utf_8, &nk_encoding_euc_jp, false, &nk_encoding_euc_jp},
+    {"a", 1, &nk_encoding_utf_8, &nk_encoding_us_ascii, true, &nk_encoding_us_ascii},
+    {"a", 1, &nk_encoding_utf_8, &nk_encoding_utf_16le, true, NULL},
+    {"\xC3\xA9", 2, &nk_encoding_utf_8, &nk_encoding_utf_8, false, &nk_encoding_utf_8},
+    {"\xC3\xA9", 2, &nk_encoding_utf_8, &nk_encoding_euc_jp, true, &nk_encoding_utf_8},
+    {"\xC3\xA9", 2, &nk_encoding_utf_8, &nk_encoding_euc_jp, false, NULL},
+    {"\xC3\xA9", 2, &nk_encoding_utf_8, &nk_encoding_utf_16le, true, NULL},
+    {"a\0", 2, &nk_encoding_utf_16le, &nk_encoding_utf_16le, false, &nk_encoding_utf_16le},
+    {"a\0", 2, &nk_encoding_utf_16le, &nk_encoding_utf_8, true, NULL},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    const uint8_t* bytes = (const uint8_t*)cases[i].source;
+    nk_pattern_t* pattern = NULL;
+    nk_error_t err = nk_pattern_new(
+      bytes,
+      bytes + cases[i].source_len,
+      cases[i].enc,
+      nk_pattern_options_default(),
+      cache,
+      NULL,
+      &pattern,
+      NULL
+    );
+    if (!CHECK_EQ(err, NK_SUCCESS, "the pattern of the case %zu", i)) {
+      continue;
+    }
+    const nk_encoding_t* enc = &nk_encoding_ascii_8bit;
+    err = nk_pattern_matching_encoding(pattern, cases[i].str_enc, cases[i].ascii_only, &enc);
+    CHECK_EQ(
+      err,
+      cases[i].expected == NULL ? NK_ERR_INCOMPATIBLE_ENCODING : NK_SUCCESS,
+      "the error of the case %zu",
+      i
+    );
+    CHECK(enc == cases[i].expected, "the encoding of the case %zu", i);
+    nk_pattern_free(pattern);
+  }
+  nk_encoding_cache_free(cache);
+}
+
+static void test_group_names(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  nk_matching_state_t* state = NULL;
+  CHECK_EQ(nk_matching_state_new(&state), NK_SUCCESS, "nk_matching_state_new");
+  nk_pattern_t* pattern = NULL;
+  nk_program_t* program = NULL;
+  const char* source = "(?<b>x)?(?<a>.)(?<b>y)?";
+  if (cache != NULL && state != NULL) {
+    const uint8_t* bytes = (const uint8_t*)source;
+    nk_pattern_new(
+      bytes,
+      bytes + strlen(source),
+      &nk_encoding_utf_8,
+      nk_pattern_options_default(),
+      cache,
+      NULL,
+      &pattern,
+      &program
+    );
+  }
+  if (pattern != NULL && program != NULL) {
+    size_t len = 0;
+    const nk_group_name_t* names = nk_pattern_group_names(pattern, &len);
+    CHECK_EQ(len, 2, "the names");
+    CHECK(len == 2 && names[0].name_len == 1 && names[0].name[0] == 'b', "the first name");
+    CHECK(len == 2 && names[0].num_groups == 2 && names[0].group_nums[0] == 1 && names[0].group_nums[1] == 3, "b");
+    CHECK(len == 2 && names[1].name[0] == 'a' && names[1].num_groups == 1 && names[1].group_nums[0] == 2, "a");
+    const uint8_t a[] = "a";
+    const uint8_t b[] = "b";
+    const uint8_t c[] = "c";
+    CHECK_EQ(nk_pattern_group_number(pattern, b, b + 1, NULL), 3, "the last group of b");
+    CHECK_EQ(nk_pattern_group_number(pattern, a, a + 1, NULL), 2, "the group of a");
+    CHECK_EQ(nk_pattern_group_number(pattern, c, c + 1, NULL), 0, "no group of c");
+    CHECK_EQ(nk_pattern_group_number(pattern, b, b, NULL), 0, "no group of the empty name");
+    const struct {
+      const char* str;
+      uint32_t num;
+    } matches[] = {{"xa", 1}, {"ay", 3}, {"xay", 3}, {"a", 3}};
+    for (size_t i = 0; i < sizeof(matches) / sizeof(matches[0]); i++) {
+      size_t captures[8];
+      nk_match_t match = {.captures = captures, .tried_at = 0};
+      bool matched = false;
+      const uint8_t* str = (const uint8_t*)matches[i].str;
+      CHECK_EQ(nk_search(program, state, str, strlen(matches[i].str), 0, &match, &matched), NK_SUCCESS, "nk_search");
+      if (CHECK(matched, "a match of %s", matches[i].str)) {
+        CHECK_EQ(nk_pattern_group_number(pattern, b, b + 1, &match), matches[i].num, "b in %s", matches[i].str);
+      }
+    }
+  }
+  nk_program_free(program);
+  nk_pattern_free(pattern);
+  pattern = cache != NULL ? new_pattern("(a)(b)", nk_pattern_options_default(), cache) : NULL;
+  if (pattern != NULL) {
+    size_t len = 1;
+    nk_pattern_group_names(pattern, &len);
+    CHECK_EQ(len, 0, "no names without a named group");
+    nk_pattern_free(pattern);
+  }
+  nk_matching_state_free(state);
+  nk_encoding_cache_free(cache);
+}
+
+typedef struct {
+  const char* source;
+  const nk_encoding_t* enc;
+  const char* str;
+  size_t len;
+  size_t start;
+  size_t begin;
+  size_t end;
+} backward_case_t;
+
+#define NO_MATCH SIZE_MAX
+
+static void check_backward(
+  const backward_case_t* c,
+  const char* str,
+  size_t len,
+  nk_matching_state_t* state,
+  nk_encoding_cache_t* cache
+) {
+  const uint8_t* bytes = (const uint8_t*)c->source;
+  nk_pattern_options_t options = nk_pattern_options_default();
+  options.fixed_encoding = true;
+  nk_pattern_t* pattern = NULL;
+  nk_program_t* program = NULL;
+  nk_error_t err = nk_pattern_new(bytes, bytes + strlen(c->source), c->enc, options, cache, NULL, &pattern, &program);
+  nk_pattern_free(pattern);
+  if (!CHECK_EQ(err, NK_SUCCESS, "the pattern /%s/", c->source)) {
+    return;
+  }
+  size_t captures[4];
+  nk_match_t match = {.captures = captures, .tried_at = 0};
+  bool matched = true;
+  err = nk_search_backward(program, state, (const uint8_t*)str, len, c->start, &match, &matched);
+  CHECK_EQ(err, NK_SUCCESS, "/%s/ from %zu", c->source, c->start);
+  if (c->begin == NO_MATCH) {
+    CHECK(!matched, "/%s/ from %zu: no match", c->source, c->start);
+  } else {
+    CHECK(
+      matched && captures[0] == c->begin && captures[1] == c->end,
+      "/%s/ from %zu: (%zu, %zu)",
+      c->source,
+      c->start,
+      c->begin,
+      c->end
+    );
+  }
+  nk_program_free(program);
+}
+
+static void test_search_backward(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  nk_matching_state_t* state = NULL;
+  CHECK_EQ(nk_matching_state_new(&state), NK_SUCCESS, "nk_matching_state_new");
+  if (!CHECK(cache != NULL && state != NULL, "the encoding cache and the state")) {
+    nk_encoding_cache_free(cache);
+    nk_matching_state_free(state);
+    return;
+  }
+  const backward_case_t cases[] = {
+    {"a", &nk_encoding_utf_8, "abca", 4, 4, 3, 4},
+    {"a", &nk_encoding_utf_8, "abca", 4, 3, 3, 4},
+    {"a", &nk_encoding_utf_8, "abca", 4, 2, 0, 1},
+    {"a", &nk_encoding_utf_8, "abca", 4, 9, 3, 4},
+    {"b|ab", &nk_encoding_utf_8, "ab", 2, 2, 1, 2},
+    {"a\\Kb", &nk_encoding_utf_8, "ab", 2, 2, 1, 2},
+    {"\\Ga", &nk_encoding_utf_8, "aab", 3, 1, 1, 2},
+    {"\\Ga", &nk_encoding_utf_8, "aab", 3, 2, NO_MATCH, NO_MATCH},
+    {"a\\G", &nk_encoding_utf_8, "aab", 3, 2, 1, 2},
+    {"\\Aa", &nk_encoding_utf_8, "ab", 2, 2, 0, 1},
+    {"\\Ab", &nk_encoding_utf_8, "ab", 2, 2, NO_MATCH, NO_MATCH},
+    {"x*", &nk_encoding_utf_8, "abc", 3, 3, 3, 3},
+    {"^b", &nk_encoding_utf_8, "a\nb\nb", 5, 5, 4, 5},
+    {"^b", &nk_encoding_utf_8, "a\nb\nb", 5, 3, 2, 3},
+    {"b$", &nk_encoding_utf_8, "bb\nb", 4, 2, 1, 2},
+    {"b\\z", &nk_encoding_utf_8, "bb\nb", 4, 2, NO_MATCH, NO_MATCH},
+    {"abc", &nk_encoding_utf_8, "abcab", 5, 5, 0, 3},
+    {"\xE3\x81\x82", &nk_encoding_utf_8, "\xE3\x81\x82\xE3\x81\x84\xE3\x81\x82", 9, 9, 6, 9},
+    {"\xE3\x81\x82", &nk_encoding_utf_8, "\xE3\x81\x82\xE3\x81\x84\xE3\x81\x82", 9, 7, 6, 9},
+    {"\xE3\x81\x82", &nk_encoding_utf_8, "\xE3\x81\x82\xE3\x81\x84\xE3\x81\x82", 9, 5, 0, 3},
+    {"\\\\", &nk_encoding_shift_jis, "\x83\x5Cx", 3, 3, NO_MATCH, NO_MATCH},
+    {"x", &nk_encoding_shift_jis, "\x83\x5Cx", 3, 3, 2, 3},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    check_backward(&cases[i], cases[i].str, cases[i].len, state, cache);
+  }
+
+  // Over pieces of the boundaries: `ソ` is 0x83 0x5C in Shift_JIS.
+  size_t len = 3 * 4096;
+  char* sjis = malloc(len);
+  if (CHECK(sjis != NULL, "the string")) {
+    for (size_t i = 0; i < len; i += 2) {
+      sjis[i] = '\x83';
+      sjis[i + 1] = '\x5C';
+    }
+    const backward_case_t long_cases[] = {
+      {"\\\\", &nk_encoding_shift_jis, NULL, len, len, NO_MATCH, NO_MATCH},
+      {"\x83\x5C", &nk_encoding_shift_jis, NULL, len, len, len - 2, len},
+      {"\x83\x5C", &nk_encoding_shift_jis, NULL, len, 4097, 4096, 4098},
+      {"(?<!\x83\x5C)\x83\x5C", &nk_encoding_shift_jis, NULL, len, len - 1, 0, 2},
+    };
+    for (size_t i = 0; i < sizeof(long_cases) / sizeof(long_cases[0]); i++) {
+      check_backward(&long_cases[i], sjis, len, state, cache);
+    }
+    free(sjis);
+  }
+  nk_matching_state_free(state);
+  nk_encoding_cache_free(cache);
+}
+
 void engine_api_register(test_add_fn_t add) {
   add("engine_api/pattern", test_pattern, NULL);
   add("engine_api/errors", test_errors, NULL);
@@ -270,4 +587,8 @@ void engine_api_register(test_add_fn_t add) {
   add("engine_api/merged_limits", test_merged_limits, NULL);
   add("engine_api/successive_matches", test_successive_matches, NULL);
   add("engine_api/match_at", test_match_at, NULL);
+  add("engine_api/pattern_encodings", test_pattern_encodings, NULL);
+  add("engine_api/matching_encodings", test_matching_encodings, NULL);
+  add("engine_api/group_names", test_group_names, NULL);
+  add("engine_api/search_backward", test_search_backward, NULL);
 }

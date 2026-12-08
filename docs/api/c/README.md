@@ -13,7 +13,7 @@ as the compiler reads them and their documentation comments
 | [naraku/arena.h](naraku/arena.md) | 5 | 3 |
 | [naraku/common.h](naraku/common.md) | 8 | 8 |
 | [naraku/encoding.h](naraku/encoding.md) | 168 | 99 |
-| [naraku/engine.h](naraku/engine.md) | 25 | 0 |
+| [naraku/engine.h](naraku/engine.md) | 32 | 0 |
 | [naraku/error.h](naraku/error.md) | 8 | 0 |
 | [naraku/limits.h](naraku/limits.md) | 15 | 9 |
 | [naraku/match_options.h](naraku/match_options.md) | 4 | 0 |

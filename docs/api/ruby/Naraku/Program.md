@@ -115,6 +115,17 @@ last search, keeping the records of its memo table.
 
 Defined in `lib/naraku/program.rb`.
 
+### `#search_backward`
+
+```ruby
+search_backward(string, start) -> [ranges, tried_at] or nil
+```
+
+Searches the bytes of `string` from the byte `start` toward its head, as
+`String#rindex` does, with `\G` at `start`.
+
+Defined in `lib/naraku/program.rb`. Calls [`nk_search_backward`](../../c/naraku/engine.md#nk_search_backward) (through [`Naraku::C.search_backward`](C.md#search_backward)).
+
 ### `#search_next`
 
 ```ruby

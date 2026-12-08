@@ -5,6 +5,7 @@
 #include <naraku/internal/engine.h>
 #include <naraku/internal/engine_memo.h>
 #include <naraku/internal/engine_nfa.h>
+#include <naraku/internal/engine_prefilter.h>
 #include <naraku/internal/engine_state.h>
 
 #include <string.h>
@@ -124,6 +125,8 @@ void nk_matching_state_free(nk_matching_state_t* state) {
     NARAKU_XFREE_SIZED(state->grapheme_bits[m], state->grapheme_bits_cap[m] * sizeof(uint64_t));
   }
   NARAKU_XFREE_SIZED(state->head_bits, state->head_bits_cap * sizeof(uint64_t));
+  NARAKU_XFREE_SIZED(state->back_marks, state->back_marks_cap * sizeof(size_t));
+  NARAKU_XFREE_SIZED(state->back_bits, state->back_bits_cap * sizeof(uint64_t));
   ink_pike_buffers_free(&state->pike);
   ink_dfa_free(&state->dfas[0]);
   ink_dfa_free(&state->dfas[1]);
@@ -267,6 +270,32 @@ static nk_error_t dfa_search(
   return NK_SUCCESS;
 }
 
+static nk_error_t match_from(
+  const nk_program_t* prog,
+  nk_matching_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t pos,
+  size_t begin_of_matching,
+  nk_match_t* match,
+  bool* matched
+) {
+  if (by_pike(prog, state)) {
+    return pike_search(prog, state, str, len, pos, begin_of_matching, true, match, matched);
+  }
+  if (by_dfa(prog, state, true)) {
+    bool done;
+    nk_error_t err = dfa_search(prog, state, str, len, pos, begin_of_matching, true, match, matched, &done);
+    if (done) {
+      return err;
+    }
+  }
+  if (!by_vm(prog, state)) {
+    return pike_search(prog, state, str, len, pos, begin_of_matching, true, match, matched);
+  }
+  return vm_match_at(prog, state, str, len, pos, begin_of_matching, match, matched);
+}
+
 nk_error_t ink_match_at(
   const nk_program_t* prog,
   nk_matching_state_t* state,
@@ -282,20 +311,7 @@ nk_error_t ink_match_at(
     return NK_SUCCESS;
   }
   begin_matching(prog, state);
-  if (by_pike(prog, state)) {
-    return pike_search(prog, state, str, len, pos, begin_of_matching, true, match, matched);
-  }
-  if (by_dfa(prog, state, true)) {
-    bool done;
-    nk_error_t err = dfa_search(prog, state, str, len, pos, begin_of_matching, true, match, matched, &done);
-    if (done) {
-      return err;
-    }
-  }
-  if (!by_vm(prog, state)) {
-    return pike_search(prog, state, str, len, pos, begin_of_matching, true, match, matched);
-  }
-  return vm_match_at(prog, state, str, len, pos, begin_of_matching, match, matched);
+  return match_from(prog, state, str, len, pos, begin_of_matching, match, matched);
 }
 
 // Keeps the records of the memo table if `again`.
@@ -404,4 +420,189 @@ nk_error_t nk_search_next(
     }
     start += nk_scheme_next(program->enc->scheme, str + start, len - start).len;
   }
+}
+
+// The boundaries are read forward from a byte that begins a character wherever
+// it is, and the marks every `BACK_PIECE` bytes keep each byte read a few times.
+#define BACK_PIECE 4096
+
+typedef struct {
+  const nk_program_t* prog;
+  nk_matching_state_t* state;
+  const uint8_t* str;
+  size_t len;
+  nk_scheme_t s;
+  bool ascii;
+  size_t num_marks;
+  size_t lo;
+  ink_prefilter_cursor_t cur;
+} back_cursor_t;
+
+static nk_error_t back_grow(void** items, size_t* cap, size_t n, size_t size) {
+  if (n <= *cap) {
+    return NK_SUCCESS;
+  }
+  size_t new_cap = *cap == 0 ? 16 : *cap;
+  while (new_cap < n) {
+    if (new_cap > SIZE_MAX / 2 / size) {
+      return NK_ERR_MEMORY_ALLOCATION_FAILED;
+    }
+    new_cap *= 2;
+  }
+  void* grown = NARAKU_XREALLOC_SIZED(*items, new_cap * size, *cap * size);
+  if (grown == NULL) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  *items = grown;
+  *cap = new_cap;
+  return NK_SUCCESS;
+}
+
+static nk_error_t back_push_mark(back_cursor_t* c, size_t pos) {
+  nk_matching_state_t* st = c->state;
+  void* marks = st->back_marks;
+  nk_error_t err = back_grow(&marks, &st->back_marks_cap, c->num_marks + 1, sizeof(size_t));
+  st->back_marks = (size_t*)marks;
+  if (err == NK_SUCCESS) {
+    st->back_marks[c->num_marks++] = pos;
+  }
+  return err;
+}
+
+static nk_error_t back_count(back_cursor_t* c, size_t from, size_t to) {
+  return ink_scan_count(&c->cur, from, to) ? NK_SUCCESS : c->cur.err;
+}
+
+static nk_error_t back_mark_up_to(back_cursor_t* c, size_t x) {
+  size_t sync = x;
+  while (sync > 0 && !(sync < c->len && c->prog->heads[c->str[sync]])) {
+    sync--;
+  }
+  nk_error_t err = back_count(c, sync, x);
+  if (err == NK_SUCCESS) {
+    err = back_push_mark(c, sync);
+  }
+  size_t pos = sync;
+  size_t last = sync;
+  while (err == NK_SUCCESS && pos < x) {
+    size_t next = ink_char_end(c->s, c->ascii, c->str, c->len, pos);
+    if (next > x) {
+      break;
+    }
+    pos = next;
+    if (pos - last >= BACK_PIECE) {
+      err = back_push_mark(c, pos);
+      last = pos;
+    }
+  }
+  return err == NK_SUCCESS ? back_count(c, sync, pos) : err;
+}
+
+static nk_error_t back_fill_piece(back_cursor_t* c, size_t x, size_t* out_pos) {
+  nk_matching_state_t* st = c->state;
+  c->lo = st->back_marks[c->num_marks - 1];
+  size_t words = (x - c->lo) / 64 + 1;
+  void* bits = st->back_bits;
+  nk_error_t err = back_grow(&bits, &st->back_bits_cap, words, sizeof(uint64_t));
+  st->back_bits = (uint64_t*)bits;
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  memset(st->back_bits, 0, words * sizeof(uint64_t));
+  st->back_bits[0] = 1;
+  size_t pos = c->lo;
+  while (pos < x) {
+    size_t next = ink_char_end(c->s, c->ascii, c->str, c->len, pos);
+    if (next > x) {
+      break;
+    }
+    pos = next;
+    st->back_bits[(pos - c->lo) / 64] |= UINT64_C(1) << ((pos - c->lo) % 64);
+  }
+  *out_pos = pos;
+  return back_count(c, c->lo, pos);
+}
+
+// `pos` is a boundary after 0 in the piece.
+static nk_error_t back_prev(back_cursor_t* c, size_t pos, size_t* out_pos) {
+  if (pos > c->lo) {
+    size_t i = pos - c->lo;
+    do {
+      i--;
+    } while ((c->state->back_bits[i / 64] >> (i % 64) & 1) == 0);
+    *out_pos = c->lo + i;
+    return back_count(c, *out_pos, pos);
+  }
+  c->num_marks--;
+  nk_error_t err = c->num_marks == 0 ? back_mark_up_to(c, pos - 1) : NK_SUCCESS;
+  return err == NK_SUCCESS ? back_fill_piece(c, pos - 1, out_pos) : err;
+}
+
+static bool back_may_begin(const back_cursor_t* c, size_t pos) {
+  const nk_program_t* prog = c->prog;
+  if (prog->prefilter_table[pos < c->len ? c->str[pos] : INK_PEEK_SIZE - 1] == 0) {
+    return false;
+  }
+  return (prog->prefilter.flags & INK_PREFILTER_LINE_HEAD) == 0 ||
+         ink_line_head_at(prog, c->s, c->ascii, c->str, c->len, pos);
+}
+
+nk_error_t nk_search_backward(
+  const nk_program_t* program,
+  nk_matching_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  nk_match_t* match,
+  bool* out_matched
+) {
+  *out_matched = false;
+  const ink_prefilter_t* pf = &program->prefilter;
+  if (len < pf->min_len) {
+    return NK_SUCCESS;
+  }
+  begin_matching(program, state);
+  nk_scheme_t s = program->enc->scheme;
+  back_cursor_t c = {
+    .prog = program,
+    .state = state,
+    .str = str,
+    .len = len,
+    .s = s,
+    .ascii = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0,
+    .num_marks = 0,
+    .cur = {.check = &state->check, .scan_left = INK_CHECK_SCAN_BYTES, .err = NK_SUCCESS},
+  };
+  size_t low = pf->max_to_end != INK_PREFILTER_NO_BOUND && len > pf->max_to_end ? len - pf->max_to_end : 0;
+  size_t x = start < len - pf->min_len ? start : len - pf->min_len;
+  if (pf->kind == INK_PREFILTER_BEGIN_STRING) {
+    x = 0;
+  }
+  if (x < low) {
+    return NK_SUCCESS;
+  }
+  size_t pos;
+  nk_error_t err = back_mark_up_to(&c, x);
+  if (err == NK_SUCCESS) {
+    err = back_fill_piece(&c, x, &pos);
+  }
+  if (err != NK_SUCCESS || (pf->kind == INK_PREFILTER_BEGIN_MATCHING && pos != start)) {
+    return err;
+  }
+  while (pos >= low) {
+    if (back_may_begin(&c, pos)) {
+      err = match_from(program, state, str, len, pos, start, match, out_matched);
+      if (err != NK_SUCCESS || *out_matched) {
+        return err;
+      }
+    }
+    if (pos == 0 || pf->kind == INK_PREFILTER_BEGIN_MATCHING) {
+      break;
+    }
+    err = back_prev(&c, pos, &pos);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+  return NK_SUCCESS;
 }

@@ -2,17 +2,30 @@
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/compile.h>
 #include <naraku/internal/compiler.h>
+#include <naraku/internal/syntax.h>
 
+#include <stdlib.h>
 #include <string.h>
 
 struct nk_pattern {
   uint8_t* source;
   size_t source_len;
+  // The encoding that the source is parsed in.
+  const nk_encoding_t* source_enc;
   const nk_encoding_t* enc;
+  bool fixed_encoding;
   nk_pattern_options_t options;
   nk_parser_warning_t* warnings;
   size_t num_warnings;
   nk_execution_settings_t execution_settings;
+  nk_group_name_t* names;
+  size_t num_names;
+  // The names sorted by their bytes, for the lookup.
+  const nk_group_name_t** sorted_names;
+  uint8_t* name_bytes;
+  size_t name_bytes_len;
+  uint32_t* group_nums;
+  size_t num_group_nums;
 };
 
 static nk_error_t set_error(nk_parser_error_t* out_error, nk_error_t err, size_t offset, size_t length) {
@@ -20,6 +33,10 @@ static nk_error_t set_error(nk_parser_error_t* out_error, nk_error_t err, size_t
     *out_error = (nk_parser_error_t){.error = err, .offset = offset, .length = length};
   }
   return err;
+}
+
+static bool ascii_compatible(const nk_encoding_t* enc) {
+  return (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
 }
 
 // The caller frees the parser, which `nk_parser_init` has initialized.
@@ -40,11 +57,226 @@ static nk_error_t parse(nk_parser_t* parser, nk_node_t** out_root, nk_parser_err
   return set_error(out_error, err, (size_t)(parser->error_bytes - parser->pattern_bytes_begin), length);
 }
 
+// On an error, the parser is freed.
+static nk_error_t parse_in(
+  const uint8_t* source,
+  const uint8_t* source_end,
+  const nk_encoding_t* enc,
+  nk_parser_options_t options,
+  nk_parser_t* parser,
+  nk_node_t** out_root,
+  nk_parser_error_t* out_error
+) {
+  nk_error_t err = nk_parser_init(source, source_end, enc, options, parser);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = parse(parser, out_root, out_error);
+  if (err != NK_SUCCESS) {
+    nk_parser_free(parser);
+  }
+  return err;
+}
+
+// As Ruby makes a string literal of a Unicode escape one of UTF-8, unless the
+// pattern writes other characters out of ASCII.
+static nk_error_t
+switches_to_utf_8(const uint8_t* source, const uint8_t* source_end, nk_parser_options_t options, bool* out_switches) {
+  *out_switches = false;
+  for (const uint8_t* p = source; p < source_end; p++) {
+    if (*p >= 0x80) {
+      return NK_SUCCESS;
+    }
+  }
+  nk_parser_t light;
+  nk_error_t err = ink_parser_init(source, source_end, NULL, NK_SCHEME_US_ASCII, options, &light);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  light.recovers_errors = true;
+  err = ink_parse_light(&light);
+  nk_error_category_t category = nk_error_category(err);
+  if (category == NK_ERROR_CATEGORY_RESOURCE || category == NK_ERROR_CATEGORY_INTERNAL) {
+    nk_parser_free(&light);
+    return err;
+  }
+  *out_switches = true;
+  for (size_t i = 0; i < light.errors_len; i++) {
+    switch (light.errors[i].error) {
+      case NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE:
+      case NK_ERR_INCOMPLETE_ESCAPED_BYTE_SEQUENCE:
+      case NK_ERR_INVALID_CODE_POINT:
+      case NK_ERR_CODE_POINT_OUT_OF_RANGE:
+        *out_switches = false;
+        break;
+      default:
+        break;
+    }
+  }
+  nk_parser_free(&light);
+  return NK_SUCCESS;
+}
+
+static bool ascii_char_name(const ink_tree_class_expr_t* expr, nk_charset_mode_t mode, bool string_escapes) {
+  nk_pbuf_t name = {
+    .type = NK_PBUF_VIEW,
+    .bytes = expr->name->items,
+    .bytes_end = expr->name->items + expr->name->len,
+  };
+  nk_char_name_t found;
+  if (ink_lookup_char_name(&nk_encoding_us_ascii, mode, string_escapes, &name, &found) != NK_SUCCESS) {
+    return false;
+  }
+  for (uint32_t i = 1; i <= found.string[0]; i++) {
+    if (found.string[i] >= 0x80) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Whether the characters that the pattern writes are in ASCII; a set given by
+// a name does not count.
+static nk_error_t ascii_only(const nk_parser_t* parser, const nk_node_t* root, bool* out_ascii_only) {
+  *out_ascii_only = true;
+  if (root == NULL) {
+    return NK_SUCCESS;
+  }
+  ink_compiler_t compiler;
+  ink_compiler_init(&compiler, parser->limits.max_parse_arena_size);
+  ink_tree_t* tree;
+  nk_error_t err = ink_tree_of(&compiler, &compiler.arenas[0], parser, root, &tree);
+  for (size_t i = 0; err == NK_SUCCESS && *out_ascii_only && i < tree->nodes->len; i++) {
+    const ink_tree_node_t* node = &tree->nodes->items[i];
+    switch (node->type) {
+      case NK_NODE_TYPE_LITERAL:
+        for (size_t k = 0; k < node->buf->len; k++) {
+          if (node->buf->items[k] >= 0x80) {
+            *out_ascii_only = false;
+          }
+        }
+        break;
+      case NK_NODE_TYPE_CHAR_CLASS:
+      case NK_NODE_TYPE_CHAR_NAME:
+        for (size_t e = node->expr; *out_ascii_only && e < tree->exprs->items[node->expr].subtree_end; e++) {
+          const ink_tree_class_expr_t* expr = &tree->exprs->items[e];
+          if (expr->type == NK_CLASS_EXPR_CODE) {
+            *out_ascii_only = expr->code < 0x80;
+          } else if (expr->type == NK_CLASS_EXPR_CHAR_NAME) {
+            *out_ascii_only = ascii_char_name(expr, node->charset_mode, node->string_escapes);
+          }
+        }
+        break;
+      default:
+        break;
+    }
+  }
+  ink_compiler_free(&compiler);
+  return err;
+}
+
+static nk_error_t compile(
+  const nk_pattern_options_t* pattern_options,
+  const nk_parser_t* parser,
+  const nk_node_t* root,
+  const nk_encoding_t* enc,
+  nk_encoding_cache_t* encoding_cache,
+  nk_parser_error_t* out_error,
+  nk_program_t** out_program
+) {
+  ink_compile_options_t options = {
+    .optimize = true,
+    .max_linear_memo_keys_per_char = INK_LOWERING_DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR,
+    .match_limits = &pattern_options->match_limits,
+    .match_options = &pattern_options->match_options,
+    .no_backtrack = pattern_options->no_backtrack,
+    .must_be_memoizable = pattern_options->must_be_memoizable,
+  };
+  ink_compiler_t compiler;
+  ink_compiler_init(&compiler, parser->limits.max_parse_arena_size);
+  nk_error_t err = ink_program_of(&compiler, parser, root, enc, encoding_cache, &options, out_program);
+  if (err != NK_SUCCESS) {
+    if (nk_error_category(err) == NK_ERROR_CATEGORY_PATTERN || err == compiler.error_code) {
+      set_error(out_error, err, compiler.error_offset, compiler.error_length);
+    }
+  }
+  ink_compiler_free(&compiler);
+  return err;
+}
+
+static int compare_names(const void* a, const void* b) {
+  const nk_group_name_t* x = *(const nk_group_name_t* const*)a;
+  const nk_group_name_t* y = *(const nk_group_name_t* const*)b;
+  size_t n = x->name_len < y->name_len ? x->name_len : y->name_len;
+  int c = n == 0 ? 0 : memcmp(x->name, y->name, n);
+  if (c != 0) {
+    return c;
+  }
+  return x->name_len < y->name_len ? -1 : x->name_len > y->name_len ? 1 : 0;
+}
+
+static int compare_nums(const void* a, const void* b) {
+  uint32_t x = *(const uint32_t*)a;
+  uint32_t y = *(const uint32_t*)b;
+  return x < y ? -1 : x > y ? 1 : 0;
+}
+
+static void free_names(nk_pattern_t* pattern) {
+  NARAKU_XFREE_SIZED(pattern->names, pattern->num_names * sizeof(nk_group_name_t));
+  NARAKU_XFREE_SIZED(pattern->sorted_names, pattern->num_names * sizeof(nk_group_name_t*));
+  NARAKU_XFREE_SIZED(pattern->name_bytes, pattern->name_bytes_len);
+  NARAKU_XFREE_SIZED(pattern->group_nums, pattern->num_group_nums * sizeof(uint32_t));
+}
+
+static nk_error_t names_of(const nk_parser_t* parser, nk_pattern_t* pattern) {
+  if (!parser->has_named_captures || parser->capture_entries_len == 0) {
+    return NK_SUCCESS;
+  }
+  size_t n = parser->capture_entries_len;
+  for (size_t i = 0; i < n; i++) {
+    const nk_capture_entry_t* entry = &parser->capture_entries[i];
+    pattern->name_bytes_len += (size_t)(entry->name_buf.bytes_end - entry->name_buf.bytes);
+    pattern->num_group_nums += entry->capture_nums_len;
+  }
+  pattern->num_names = n;
+  pattern->names = NARAKU_XMALLOC(n * sizeof(nk_group_name_t));
+  pattern->sorted_names = NARAKU_XMALLOC(n * sizeof(nk_group_name_t*));
+  pattern->name_bytes = pattern->name_bytes_len > 0 ? NARAKU_XMALLOC(pattern->name_bytes_len) : NULL;
+  pattern->group_nums = pattern->num_group_nums > 0 ? NARAKU_XMALLOC(pattern->num_group_nums * sizeof(uint32_t)) : NULL;
+  if (
+    pattern->names == NULL || pattern->sorted_names == NULL ||
+    (pattern->name_bytes_len > 0 && pattern->name_bytes == NULL) ||
+    (pattern->num_group_nums > 0 && pattern->group_nums == NULL)
+  ) {
+    free_names(pattern);
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  uint8_t* bytes = pattern->name_bytes;
+  uint32_t* nums = pattern->group_nums;
+  for (size_t i = 0; i < n; i++) {
+    const nk_capture_entry_t* entry = &parser->capture_entries[i];
+    size_t len = (size_t)(entry->name_buf.bytes_end - entry->name_buf.bytes);
+    if (len > 0) {
+      memcpy(bytes, entry->name_buf.bytes, len);
+    }
+    if (entry->capture_nums_len > 0) {
+      memcpy(nums, entry->capture_nums, entry->capture_nums_len * sizeof(uint32_t));
+      qsort(nums, entry->capture_nums_len, sizeof(uint32_t), compare_nums);
+    }
+    pattern->names[i] =
+      (nk_group_name_t){.name = bytes, .name_len = len, .group_nums = nums, .num_groups = entry->capture_nums_len};
+    pattern->sorted_names[i] = &pattern->names[i];
+    bytes += len;
+    nums += entry->capture_nums_len;
+  }
+  qsort(pattern->sorted_names, n, sizeof(nk_group_name_t*), compare_names);
+  return NK_SUCCESS;
+}
+
 static nk_error_t pattern_of(
   const nk_parser_t* parser,
   const uint8_t* source,
   size_t source_len,
-  const nk_encoding_t* enc,
   nk_pattern_options_t options,
   nk_pattern_t** out_pattern
 ) {
@@ -52,15 +284,19 @@ static nk_error_t pattern_of(
   if (pattern == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
+  memset(pattern, 0, sizeof(*pattern));
   size_t num_warnings;
   const nk_parser_warning_t* warnings = nk_parser_warnings(parser, &num_warnings);
   pattern->source = NARAKU_XMALLOC(source_len > 0 ? source_len : 1);
   pattern->warnings = num_warnings > 0 ? NARAKU_XMALLOC(num_warnings * sizeof(nk_parser_warning_t)) : NULL;
-  if (pattern->source == NULL || (num_warnings > 0 && pattern->warnings == NULL)) {
+  nk_error_t err = pattern->source == NULL || (num_warnings > 0 && pattern->warnings == NULL)
+                     ? NK_ERR_MEMORY_ALLOCATION_FAILED
+                     : names_of(parser, pattern);
+  if (err != NK_SUCCESS) {
     NARAKU_XFREE_SIZED(pattern->source, source_len > 0 ? source_len : 1);
     NARAKU_XFREE_SIZED(pattern->warnings, num_warnings * sizeof(nk_parser_warning_t));
     NARAKU_XFREE_SIZED(pattern, sizeof(nk_pattern_t));
-    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+    return err;
   }
   if (source_len > 0) {
     memcpy(pattern->source, source, source_len);
@@ -69,7 +305,7 @@ static nk_error_t pattern_of(
     memcpy(pattern->warnings, warnings, num_warnings * sizeof(nk_parser_warning_t));
   }
   pattern->source_len = source_len;
-  pattern->enc = enc;
+  pattern->source_enc = parser->enc;
   pattern->options = options;
   // The stack base of the caller is not where the source is parsed again.
   pattern->options.parser_options.stack_base = 0;
@@ -79,34 +315,92 @@ static nk_error_t pattern_of(
   return NK_SUCCESS;
 }
 
+// Whether an error of compiling for US-ASCII fixes the encoding instead of
+// failing.
+static bool fixes_encoding(nk_error_t err, const nk_parser_error_t* error) {
+  return err != NK_SUCCESS && error->error != NK_SUCCESS;
+}
+
 nk_error_t nk_pattern_new(
   const uint8_t* source,
   const uint8_t* source_end,
   const nk_encoding_t* enc,
   nk_pattern_options_t options,
+  nk_encoding_cache_t* encoding_cache,
   nk_parser_error_t* out_error,
-  nk_pattern_t** out_pattern
+  nk_pattern_t** out_pattern,
+  nk_program_t** out_program
 ) {
   *out_pattern = NULL;
+  if (out_program != NULL) {
+    *out_program = NULL;
+  }
   set_error(out_error, NK_SUCCESS, 0, 0);
   nk_parser_t parser;
-  nk_error_t err = nk_parser_init(source, source_end, enc, options.parser_options, &parser);
+  nk_node_t* root;
+  nk_parser_error_t error = {.error = NK_SUCCESS};
+  bool fixed = options.fixed_encoding || !ascii_compatible(enc);
+  nk_error_t err = parse_in(source, source_end, enc, options.parser_options, &parser, &root, &error);
+  if (err == NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING && !options.fixed_encoding && !options.no_encoding) {
+    bool switches;
+    nk_error_t switch_err = switches_to_utf_8(source, source_end, options.parser_options, &switches);
+    if (switch_err != NK_SUCCESS) {
+      return switch_err;
+    }
+    if (switches) {
+      enc = &nk_encoding_utf_8;
+      fixed = true;
+      error = (nk_parser_error_t){.error = NK_SUCCESS};
+      err = parse_in(source, source_end, enc, options.parser_options, &parser, &root, &error);
+    }
+  }
   if (err != NK_SUCCESS) {
+    if (out_error != NULL) {
+      *out_error = error;
+    }
     return err;
   }
-  nk_node_t* root;
-  err = parse(&parser, &root, out_error);
+  nk_program_t* program = NULL;
+  if (!fixed) {
+    bool ascii;
+    err = ascii_only(&parser, root, &ascii);
+    if (err == NK_SUCCESS && ascii) {
+      error = (nk_parser_error_t){.error = NK_SUCCESS};
+      err = compile(&options, &parser, root, &nk_encoding_us_ascii, encoding_cache, &error, &program);
+      if (fixes_encoding(err, &error)) {
+        err = NK_SUCCESS;
+        fixed = true;
+      }
+    } else {
+      fixed = true;
+    }
+  }
+  if (err == NK_SUCCESS && fixed && out_program != NULL) {
+    err = compile(&options, &parser, root, enc, encoding_cache, out_error, &program);
+  }
   if (err == NK_SUCCESS) {
-    err = pattern_of(&parser, source, (size_t)(source_end - source), enc, options, out_pattern);
+    err = pattern_of(&parser, source, (size_t)(source_end - source), options, out_pattern);
   }
   nk_parser_free(&parser);
-  return err;
+  if (err != NK_SUCCESS) {
+    nk_program_free(program);
+    return err;
+  }
+  (*out_pattern)->enc = fixed ? enc : &nk_encoding_us_ascii;
+  (*out_pattern)->fixed_encoding = fixed;
+  if (out_program != NULL) {
+    *out_program = program;
+  } else {
+    nk_program_free(program);
+  }
+  return NK_SUCCESS;
 }
 
 void nk_pattern_free(nk_pattern_t* pattern) {
   if (pattern == NULL) {
     return;
   }
+  free_names(pattern);
   NARAKU_XFREE_SIZED(pattern->source, pattern->source_len > 0 ? pattern->source_len : 1);
   NARAKU_XFREE_SIZED(pattern->warnings, pattern->num_warnings * sizeof(nk_parser_warning_t));
   NARAKU_XFREE_SIZED(pattern, sizeof(nk_pattern_t));
@@ -121,33 +415,64 @@ const nk_execution_settings_t* nk_pattern_execution_settings(const nk_pattern_t*
   return &pattern->execution_settings;
 }
 
-static nk_error_t compile(
+const nk_encoding_t* nk_pattern_encoding(const nk_pattern_t* pattern) {
+  return pattern->enc;
+}
+
+bool nk_pattern_fixed_encoding(const nk_pattern_t* pattern) {
+  return pattern->fixed_encoding;
+}
+
+nk_error_t nk_pattern_matching_encoding(
   const nk_pattern_t* pattern,
-  const nk_parser_t* parser,
-  const nk_node_t* root,
-  const nk_encoding_t* enc,
-  nk_encoding_cache_t* encoding_cache,
-  nk_parser_error_t* out_error,
-  nk_program_t** out_program
+  const nk_encoding_t* str_enc,
+  bool ascii_only,
+  const nk_encoding_t** out_enc
 ) {
-  ink_compile_options_t options = {
-    .optimize = true,
-    .max_linear_memo_keys_per_char = INK_LOWERING_DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR,
-    .match_limits = &pattern->options.match_limits,
-    .match_options = &pattern->options.match_options,
-    .no_backtrack = pattern->options.no_backtrack,
-    .must_be_memoizable = pattern->options.must_be_memoizable,
-  };
-  ink_compiler_t compiler;
-  ink_compiler_init(&compiler, parser->limits.max_parse_arena_size);
-  nk_error_t err = ink_program_of(&compiler, parser, root, enc, encoding_cache, &options, out_program);
-  if (err != NK_SUCCESS) {
-    if (nk_error_category(err) == NK_ERROR_CATEGORY_PATTERN || err == compiler.error_code) {
-      set_error(out_error, err, compiler.error_offset, compiler.error_length);
+  if (str_enc == pattern->enc || (!pattern->fixed_encoding && ascii_compatible(str_enc))) {
+    *out_enc = str_enc;
+    return NK_SUCCESS;
+  }
+  if (ascii_compatible(pattern->enc) && ascii_compatible(str_enc) && ascii_only) {
+    *out_enc = pattern->enc;
+    return NK_SUCCESS;
+  }
+  *out_enc = NULL;
+  return NK_ERR_INCOMPATIBLE_ENCODING;
+}
+
+const nk_group_name_t* nk_pattern_group_names(const nk_pattern_t* pattern, size_t* out_len) {
+  *out_len = pattern->num_names;
+  return pattern->names;
+}
+
+uint32_t nk_pattern_group_number(
+  const nk_pattern_t* pattern,
+  const uint8_t* name,
+  const uint8_t* name_end,
+  const nk_match_t* match
+) {
+  nk_group_name_t key = {.name = name, .name_len = (size_t)(name_end - name)};
+  const nk_group_name_t* key_ptr = &key;
+  const nk_group_name_t* const* found =
+    pattern->num_names == 0
+      ? NULL
+      : bsearch(&key_ptr, pattern->sorted_names, pattern->num_names, sizeof(nk_group_name_t*), compare_names);
+  if (found == NULL) {
+    return 0;
+  }
+  const nk_group_name_t* entry = *found;
+  if (entry->num_groups == 0) {
+    return 0;
+  }
+  if (match != NULL) {
+    for (size_t i = entry->num_groups; i-- > 0;) {
+      if (match->captures[2 * entry->group_nums[i]] != NK_UNSET) {
+        return entry->group_nums[i];
+      }
     }
   }
-  ink_compiler_free(&compiler);
-  return err;
+  return entry->group_nums[entry->num_groups - 1];
 }
 
 nk_error_t nk_program_new(
@@ -160,21 +485,20 @@ nk_error_t nk_program_new(
   *out_program = NULL;
   set_error(out_error, NK_SUCCESS, 0, 0);
   nk_parser_t parser;
-  nk_error_t err = nk_parser_init(
+  nk_node_t* root;
+  nk_error_t err = parse_in(
     pattern->source,
     pattern->source + pattern->source_len,
-    pattern->enc,
+    pattern->source_enc,
     pattern->options.parser_options,
-    &parser
+    &parser,
+    &root,
+    out_error
   );
   if (err != NK_SUCCESS) {
     return err;
   }
-  nk_node_t* root;
-  err = parse(&parser, &root, out_error);
-  if (err == NK_SUCCESS) {
-    err = compile(pattern, &parser, root, enc, encoding_cache, out_error, out_program);
-  }
+  err = compile(&pattern->options, &parser, root, enc, encoding_cache, out_error, out_program);
   nk_parser_free(&parser);
   return err;
 }

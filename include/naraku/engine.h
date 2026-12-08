@@ -21,14 +21,16 @@ extern "C" {
 #endif
 
 /**
- * A pattern parsed with its options. It keeps the source but not the tree, and
- * parses the source again for each program.
+ * A pattern parsed with its options, and its encoding. It keeps the source but
+ * not the tree, and parses the source again for a program of another encoding.
  */
 typedef struct nk_pattern nk_pattern_t;
 
 /**
  * The options of a pattern. `no_backtrack` and `must_be_memoizable` act as
- * `(**no_backtrack)` and `(**must_be_memoizable)` at the head of the pattern.
+ * `(**no_backtrack)` and `(**must_be_memoizable)` at the head of the pattern;
+ * `fixed_encoding` and `no_encoding` are those of `Regexp::FIXEDENCODING` and
+ * `Regexp::NOENCODING`, whose encoding the caller gives as ASCII-8BIT.
  */
 typedef struct {
   nk_parser_options_t parser_options;
@@ -36,6 +38,8 @@ typedef struct {
   nk_match_options_t match_options;
   bool no_backtrack;
   bool must_be_memoizable;
+  bool fixed_encoding;
+  bool no_encoding;
 } nk_pattern_options_t;
 
 /** Returns the default options of a pattern. */
@@ -46,6 +50,8 @@ static inline nk_pattern_options_t nk_pattern_options_default(void) {
     .match_options = nk_match_options_default(),
     .no_backtrack = false,
     .must_be_memoizable = false,
+    .fixed_encoding = false,
+    .no_encoding = false,
   };
 }
 
@@ -69,10 +75,20 @@ typedef struct {
   size_t tried_at;
 } nk_match_t;
 
+/** A name of groups, in the bytes of the pattern, and the numbers of its groups in ascending order. */
+typedef struct {
+  const uint8_t* name;
+  size_t name_len;
+  const uint32_t* group_nums;
+  size_t num_groups;
+} nk_group_name_t;
+
 /**
- * Parses the pattern from `source` to `source_end` in `enc`. `*out_error` (if
- * not NULL) is the error of the pattern with its place, or `NK_SUCCESS` for
- * none, such as on an error of the memory.
+ * Parses the pattern from `source` to `source_end` in `enc`, fixes its
+ * encoding or not, and compiles it for its encoding (`nk_pattern_encoding`)
+ * into `*out_program` unless `out_program` is NULL. `*out_error` (if not NULL)
+ * is the error of the pattern with its place, or `NK_SUCCESS` for none, such
+ * as on an error of the memory.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_pattern_new(
@@ -80,13 +96,62 @@ nk_error_t nk_pattern_new(
   const uint8_t* source_end,
   const nk_encoding_t* enc,
   nk_pattern_options_t options,
+  nk_encoding_cache_t* encoding_cache,
   nk_parser_error_t* out_error,
-  nk_pattern_t** out_pattern
+  nk_pattern_t** out_pattern,
+  nk_program_t** out_program
 );
 
 /** Frees the pattern; its programs live on. */
 NARAKU_EXPORTED_FUNCTION
 void nk_pattern_free(nk_pattern_t* pattern);
+
+/**
+ * Returns the encoding of the pattern: US-ASCII if it is not fixed, and UTF-8
+ * for a pattern that a Unicode escape made one of UTF-8, as Ruby shows them.
+ */
+NARAKU_EXPORTED_FUNCTION
+const nk_encoding_t* nk_pattern_encoding(const nk_pattern_t* pattern);
+
+/** Returns whether the encoding of the pattern is fixed, by the options or by what the pattern writes. */
+NARAKU_EXPORTED_FUNCTION
+bool nk_pattern_fixed_encoding(const nk_pattern_t* pattern);
+
+/**
+ * Sets `*out_enc` to the encoding in which the pattern matches a string in
+ * `str_enc`, or returns `NK_ERR_INCOMPATIBLE_ENCODING`. `ascii_only` tells
+ * whether every byte of the string is below 0x80; it is read only for a pattern
+ * of a fixed encoding.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_pattern_matching_encoding(
+  const nk_pattern_t* pattern,
+  const nk_encoding_t* str_enc,
+  bool ascii_only,
+  const nk_encoding_t** out_enc
+);
+
+/**
+ * Returns the names of the groups in the order of their first groups, and
+ * their number in `*out_len`; none without a named group. They live as long as
+ * the pattern.
+ */
+NARAKU_EXPORTED_FUNCTION
+const nk_group_name_t* nk_pattern_group_names(const nk_pattern_t* pattern, size_t* out_len);
+
+/**
+ * Returns the number of the group that the name from `name` to `name_end`
+ * refers to, or 0 if no group has the name: of the groups of the name, the one
+ * of the largest number that `match` sets, or the largest one if `match` is
+ * NULL or sets none.
+ */
+NARAKU_EXPORTED_FUNCTION
+uint32_t nk_pattern_group_number(
+  const nk_pattern_t* pattern,
+  const uint8_t* name,
+  const uint8_t* name_end,
+  const nk_match_t* match
+);
 
 /** Returns the warnings of the pattern and their number in `*out_len`. They live as long as the pattern. */
 NARAKU_EXPORTED_FUNCTION
@@ -193,6 +258,23 @@ nk_error_t nk_search_next(
   const uint8_t* str,
   size_t len,
   const nk_match_t* previous,
+  nk_match_t* match,
+  bool* out_matched
+);
+
+/**
+ * Searches the string backward from `start` for the first match, as
+ * `String#rindex` does: it tries the boundaries of the characters from the last
+ * one not after `start` to the head of the string, with `\G` at `start`, and
+ * reads forward from each.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_search_backward(
+  const nk_program_t* program,
+  nk_matching_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
   nk_match_t* match,
   bool* out_matched
 );

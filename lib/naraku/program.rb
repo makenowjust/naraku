@@ -163,6 +163,15 @@ module Naraku
     end
 
     # :call-seq:
+    #   search_backward(string, start) -> [ranges, tried_at] or nil
+    #
+    # Searches the bytes of `string` from the byte `start` toward its head, as
+    # `String#rindex` does, with `\G` at `start`.
+    def search_backward(string, start)
+      run(C.search_backward(@program, @state, string, start))
+    end
+
+    # :call-seq:
     #   search_again(string, start, begin_of_matching) -> [ranges, tried_at] or nil
     #
     # `search` with `\G` at `begin_of_matching`, on the same string as the

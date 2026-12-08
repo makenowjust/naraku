@@ -751,20 +751,26 @@ class CTest < Minitest::Test
     match_options: { memo_table: C::DEFAULT_MEMO_TABLE_STRATEGY }.freeze,
     no_backtrack: false,
     must_be_memoizable: false,
+    fixed_encoding: false,
+    no_encoding: false,
   }.freeze
 
   NO_ERROR = { error: C::SUCCESS, offset: 0, length: 0 }.freeze
 
-  def new_program(source, cache, **options)
-    error, pattern = C.pattern_new(source, UTF_8, PATTERN_OPTIONS.merge(options))
+  def new_pattern(source, cache, enc = UTF_8, program = nil, **options)
+    error, pattern = C.pattern_new(source, enc, PATTERN_OPTIONS.merge(options), cache, program)
     assert_equal NO_ERROR, error
-    error, program = C.program_new(pattern, UTF_8, cache)
+    pattern
+  end
+
+  def new_program(source, cache, **)
+    error, program = C.program_new(new_pattern(source, cache, **), UTF_8, cache)
     assert_equal NO_ERROR, error
     program
   end
 
   def test_pattern
-    error, pattern = C.pattern_new('(*timeout=2)(a)\q', UTF_8, PATTERN_OPTIONS)
+    error, pattern = C.pattern_new('(*timeout=2)(a)\q', UTF_8, PATTERN_OPTIONS, C.encoding_cache_new, nil)
     assert_equal NO_ERROR, error
     assert_instance_of C::Pattern, pattern
     assert_equal [{ warning: C::WARN_UNKNOWN_ESCAPE, offset: 15, length: 2 }], C.pattern_warnings(pattern)
@@ -787,14 +793,44 @@ class CTest < Minitest::Test
   end
 
   def test_pattern_errors
+    cache = C.encoding_cache_new
     assert_equal [{ error: C::ERR_UNMATCHED_CLOSE_PARENTHESIS, offset: 2, length: 1 }, nil],
-                 C.pattern_new('ab)', UTF_8, PATTERN_OPTIONS)
-    error, pattern = C.pattern_new('(a*)\1', UTF_8, PATTERN_OPTIONS.merge(must_be_memoizable: true))
-    assert_equal NO_ERROR, error
+                 C.pattern_new('ab)', UTF_8, PATTERN_OPTIONS, cache, nil)
+    pattern = new_pattern('(a*)\1', cache, must_be_memoizable: true)
+    assert_equal [{ error: C::ERR_NOT_MEMOIZABLE, offset: 0, length: 6 }, nil], C.program_new(pattern, UTF_8, cache)
     assert_equal [{ error: C::ERR_NOT_MEMOIZABLE, offset: 0, length: 6 }, nil],
-                 C.program_new(pattern, UTF_8, C.encoding_cache_new)
+                 C.pattern_new('(a*)\1', UTF_8, PATTERN_OPTIONS.merge(must_be_memoizable: true), cache, C::Program.allocate)
     options = PATTERN_OPTIONS.merge(parser_options: OPTIONS.merge(case_fold: { kind: -1, locale: 0 }))
-    assert_c_error(C::ERR_INVALID_CASE_FOLD) { C.pattern_new('a', UTF_8, options) }
+    assert_c_error(C::ERR_INVALID_CASE_FOLD) { C.pattern_new('a', UTF_8, options, cache, nil) }
+  end
+
+  def test_pattern_encoding
+    cache = C.encoding_cache_new
+    program = C::Program.allocate
+    pattern = new_pattern('a', cache, UTF_8, program)
+    assert_same C::Encoding::US_ASCII, C.pattern_encoding(pattern)
+    refute C.pattern_fixed_encoding(pattern)
+    assert_equal 0, C.program_num_captures(program)
+    assert_same C::Encoding::EUC_JP, C.pattern_matching_encoding(pattern, C::Encoding::EUC_JP, false)
+    assert_c_error(C::ERR_INCOMPATIBLE_ENCODING) { C.pattern_matching_encoding(pattern, C::Encoding::UTF_16LE, true) }
+    pattern = new_pattern('\u3042', cache, C::Encoding::EUC_JP)
+    assert_same UTF_8, C.pattern_encoding(pattern)
+    assert C.pattern_fixed_encoding(pattern)
+    assert_same UTF_8, C.pattern_matching_encoding(pattern, C::Encoding::EUC_JP, true)
+    assert_c_error(C::ERR_INCOMPATIBLE_ENCODING) { C.pattern_matching_encoding(pattern, C::Encoding::EUC_JP, false) }
+    assert_raises(ArgumentError) { C.pattern_new('a', UTF_8, PATTERN_OPTIONS, cache, program) }
+  end
+
+  def test_pattern_group_names
+    cache = C.encoding_cache_new
+    pattern = new_pattern('(?<b>x)?(?<a>.)(?<b>y)?', cache)
+    assert_equal [['b', [1, 3]], ['a', [2]]], C.pattern_group_names(pattern)
+    assert_equal 3, C.pattern_group_number(pattern, 'b', nil)
+    assert_equal 0, C.pattern_group_number(pattern, 'c', nil)
+    unset = [C::UNSET, C::UNSET]
+    assert_equal 1, C.pattern_group_number(pattern, 'b', { captures: [0, 2, 0, 1, 1, 2, *unset], tried_at: 0 })
+    assert_raises(ArgumentError) { C.pattern_group_number(pattern, 'b', { captures: [0, 2], tried_at: 0 }) }
+    assert_equal [], C.pattern_group_names(new_pattern('(a)', cache))
   end
 
   def test_program_linear_time
@@ -823,6 +859,8 @@ class CTest < Minitest::Test
     assert_equal [{ captures: [1, 2, 1, 2], tried_at: 1 }, true], C.match_at(program, state, 'aab', 1)
     assert_equal [1, 2], C.search(program, state, 'aab', 1).first[:captures].first(2), '\G at the start'
     assert_raises(ArgumentError) { C.search_next(program, state, 'aab', { captures: [0, 1], tried_at: 0 }) }
+    assert_equal [{ captures: [1, 2, 1, 2], tried_at: 1 }, true], C.search_backward(program, state, 'aab', 1)
+    assert_equal [{ captures: [2, 2, C::UNSET, C::UNSET], tried_at: 2 }, true], C.search_backward(program, state, 'aab', 2)
     assert_nil C.matching_state_free(state)
     assert_raises(ArgumentError) { C.search(program, state, 'aab', 0) }
   end

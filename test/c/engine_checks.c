@@ -250,21 +250,29 @@ static void test_deadline_at_the_end_of_time(const void* arg) {
 }
 
 static nk_program_t* compile(const char* source) {
-  const uint8_t* bytes = (const uint8_t*)source;
-  nk_pattern_t* pattern = NULL;
-  nk_error_t err =
-    nk_pattern_new(bytes, bytes + strlen(source), &nk_encoding_utf_8, nk_pattern_options_default(), NULL, &pattern);
-  if (!CHECK_EQ(err, NK_SUCCESS, "nk_pattern_new of %s", source)) {
+  nk_encoding_cache_t* encoding_cache = nk_encoding_cache_new();
+  if (!CHECK(encoding_cache != NULL, "the encoding cache")) {
     return NULL;
   }
+  const uint8_t* bytes = (const uint8_t*)source;
+  nk_pattern_t* pattern = NULL;
   nk_program_t* prog = NULL;
-  nk_encoding_cache_t* encoding_cache = nk_encoding_cache_new();
-  if (CHECK(encoding_cache != NULL, "the encoding cache")) {
+  nk_error_t err = nk_pattern_new(
+    bytes,
+    bytes + strlen(source),
+    &nk_encoding_utf_8,
+    nk_pattern_options_default(),
+    encoding_cache,
+    NULL,
+    &pattern,
+    NULL
+  );
+  if (CHECK_EQ(err, NK_SUCCESS, "nk_pattern_new of %s", source)) {
     err = nk_program_new(pattern, &nk_encoding_utf_8, encoding_cache, NULL, &prog);
     CHECK_EQ(err, NK_SUCCESS, "the compiling of %s", source);
-    nk_encoding_cache_free(encoding_cache);
+    nk_pattern_free(pattern);
   }
-  nk_pattern_free(pattern);
+  nk_encoding_cache_free(encoding_cache);
   return prog;
 }
 

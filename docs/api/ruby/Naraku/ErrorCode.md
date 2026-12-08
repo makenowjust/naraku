@@ -8,7 +8,7 @@ The codes of the errors ([`nk_error_t`](../../c/naraku/error.md#nk_error_t)) by 
 
 ## Constants
 
-### The constants `ERR_*` of `Naraku::C` (96 constants)
+### The constants `ERR_*` of `Naraku::C` (97 constants)
 
 ```ruby
 C.constants.grep(/\AERR_/).each { const_set(it.to_s.delete_prefix('ERR_'), C.const_get(it)) }
@@ -36,6 +36,7 @@ The error codes by their names without `NK_ERR_`.
 `EMPTY_CODE_ESCAPE_BRACE`,
 `EMPTY_GROUP_NAME`,
 `EMPTY_POSIX_CHAR_CLASS_NAME`,
+`INCOMPATIBLE_ENCODING`,
 `INCOMPLETE_CONTROL_ESCAPE`,
 `INCOMPLETE_ESCAPE`,
 `INCOMPLETE_ESCAPED_BYTE_SEQUENCE`,
