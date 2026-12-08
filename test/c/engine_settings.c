@@ -35,7 +35,8 @@ new_program(bool nfa, bool memo_linear, bool no_backtrack, const nk_match_option
     .memo_linear = memo_linear,
     .no_backtrack = no_backtrack,
     .match_options = options,
-    .prefilter = {.kind = INK_PREFILTER_NONE, .max_to_end = INK_PREFILTER_NO_BOUND},
+    .prefilter =
+      {.kind = INK_PREFILTER_NONE, .max_to_end = INK_PREFILTER_NO_BOUND, .max_reach = INK_PREFILTER_NO_BOUND},
   };
   if (nfa) {
     desc.sets = ALL_SETS;

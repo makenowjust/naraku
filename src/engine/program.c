@@ -323,6 +323,7 @@ static uint64_t fingerprint(const nk_program_t* prog) {
   h = hash_bytes(h, &prog->nfa.search_start, sizeof(prog->nfa.search_start));
   h = hash_bytes(h, prog->reverse_nfa.states, prog->reverse_nfa.num_states * sizeof(ink_nfa_state_t));
   h = hash_bytes(h, &prog->reverse_nfa.start, sizeof(prog->reverse_nfa.start));
+  h = hash_bytes(h, &prog->reverse_nfa.search_start, sizeof(prog->reverse_nfa.search_start));
   h = hash_bytes(h, prog->alphabet.ranges, prog->alphabet.num_ranges * 2 * sizeof(uint32_t));
   const ink_alphabet_t* a = &prog->alphabet;
   uint32_t specials[] = {a->num_classes, a->invalid, a->end, a->final_newline};
@@ -424,9 +425,14 @@ static void set_prefilter_tables(nk_program_t* prog, uint8_t* entries) {
     size_t n = prog->strs[pf->str].len / 32;
     for (size_t b = 0; b < 256; b++) {
       prog->prefilter_shift[b] = (uint16_t)(n + 1);
+      prog->prefilter_back_shift[b] = (uint16_t)(n + 1);
       for (size_t i = 0; i < n; i++) {
         if ((sets[32 * i + (b >> 3)] >> (b & 7)) & 1) {
           prog->prefilter_shift[b] = (uint16_t)(n - i);
+        }
+        size_t j = n - 1 - i;
+        if ((sets[32 * j + (b >> 3)] >> (b & 7)) & 1) {
+          prog->prefilter_back_shift[b] = (uint16_t)(j + 1);
         }
       }
     }
@@ -920,7 +926,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     !reserve(&size, desc->num_shortest_matches, sizeof(ink_absence_t), ALIGN_32, &absences_at) ||
     !reserve(
       &size,
-      desc->prefilter.kind == INK_PREFILTER_SETS ? 256 : 0,
+      desc->prefilter.kind == INK_PREFILTER_SETS ? 2 * 256 : 0,
       sizeof(uint16_t),
       ALIGN_32,
       &prefilter_shift_at
@@ -981,6 +987,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->prefilter = desc->prefilter;
   prog->prefilter_shift =
     desc->prefilter.kind == INK_PREFILTER_SETS ? (uint16_t*)(void*)(block + prefilter_shift_at) : NULL;
+  prog->prefilter_back_shift = prog->prefilter_shift != NULL ? prog->prefilter_shift + 256 : NULL;
   prog->prefilter_teddy =
     desc->prefilter.kind == INK_PREFILTER_LITERALS ? (ink_teddy_t*)(void*)(block + prefilter_teddy_at) : NULL;
   if (scheme == NULL) {

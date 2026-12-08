@@ -94,6 +94,19 @@ void ink_memo_free_chunks_below(nk_matching_state_t* state, size_t pos) {
   }
 }
 
+void ink_memo_free_chunks_from(nk_matching_state_t* state, size_t pos) {
+  size_t bytes = state->memo.chunk_words * sizeof(uint64_t);
+  size_t end = (pos + 63) >> INK_MEMO_CHUNK_SHIFT;
+  while (state->memo.lo < state->memo.hi && state->memo.hi > end) {
+    state->memo.hi--;
+    if (state->memo.chunks[state->memo.hi] != NULL) {
+      NARAKU_XFREE_SIZED(state->memo.chunks[state->memo.hi], bytes);
+      state->memo.chunks[state->memo.hi] = NULL;
+      state->memo.bytes -= bytes;
+    }
+  }
+}
+
 // Drops the chunks of the first positions to fit, unless the matching keeps
 // the records.
 static ink_memo_result_t memo_make_chunk(nk_matching_state_t* state, size_t c, nk_error_t* err) {

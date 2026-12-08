@@ -312,7 +312,8 @@ ink_prefilter_fields_t ink_prefilter_none(void) {
     .flags = 0,
     .head = 0,
     .min_len = 0,
-    .max_to_end = INK_PREFILTER_NO_BOUND
+    .max_to_end = INK_PREFILTER_NO_BOUND,
+    .max_reach = INK_PREFILTER_NO_BOUND
   };
 }
 
@@ -1633,6 +1634,7 @@ nk_error_t ink_prefilter_reader_fields(
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
+  uint32_t reach = ink_prefilter_reader_bound(self->lengths->reach);
   bool starts_with;
   err = ink_prefilter_reader_starts_with(compiler, arena, self, INK_IR_ASSERTION_BEGIN_STRING, &starts_with);
   if (err != NK_SUCCESS) {
@@ -1649,7 +1651,8 @@ nk_error_t ink_prefilter_reader_fields(
       .flags = 0,
       .head = 0,
       .min_len = min_len,
-      .max_to_end = to_end
+      .max_to_end = to_end,
+      .max_reach = reach
     };
     return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
   }
@@ -1669,7 +1672,8 @@ nk_error_t ink_prefilter_reader_fields(
       .flags = 0,
       .head = 0,
       .min_len = min_len,
-      .max_to_end = to_end
+      .max_to_end = to_end,
+      .max_reach = reach
     };
     return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
   }
@@ -1730,7 +1734,8 @@ nk_error_t ink_prefilter_reader_fields(
       .flags = flags,
       .head = 0,
       .min_len = min_len,
-      .max_to_end = to_end
+      .max_to_end = to_end,
+      .max_reach = reach
     };
     return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
   }
@@ -1785,7 +1790,8 @@ nk_error_t ink_prefilter_reader_fields(
     .flags = flags,
     .head = (uint32_t)head,
     .min_len = min_len,
-    .max_to_end = to_end
+    .max_to_end = to_end,
+    .max_reach = reach
   };
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }

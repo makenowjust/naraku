@@ -190,6 +190,7 @@ nk_error_t ink_vm_match_at(
   size_t len,
   size_t pos,
   size_t begin_of_matching,
+  bool again,
   nk_match_t* match,
   bool* matched
 );

@@ -58,7 +58,8 @@ static nk_program_t* new_program(size_t num_captures) {
     .num_captures = num_captures,
     .memo_locations = LOCATIONS,
     .num_memo_locations = 1,
-    .prefilter = {.kind = INK_PREFILTER_NONE, .max_to_end = INK_PREFILTER_NO_BOUND},
+    .prefilter =
+      {.kind = INK_PREFILTER_NONE, .max_to_end = INK_PREFILTER_NO_BOUND, .max_reach = INK_PREFILTER_NO_BOUND},
   };
   nk_program_t* prog = NULL;
   nk_error_t err = ink_program_new(&nk_encoding_utf_8, &desc, &prog);

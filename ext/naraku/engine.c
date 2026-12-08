@@ -473,10 +473,11 @@ static VALUE alphabet_new(const ink_alphabet_t* alphabet) {
   X(flags)                  \
   X(head)                   \
   X(min_len)                \
-  X(max_to_end)
+  X(max_to_end)             \
+  X(max_reach)
 
 static ink_prefilter_t prefilter_get(VALUE value) {
-  VALUE hash = naraku_c_struct(value, 10);
+  VALUE hash = naraku_c_struct(value, 11);
   ink_prefilter_t prefilter = {.kind = (ink_prefilter_kind_t)u32_of(NARAKU_C_FIELD(hash, "kind"))};
 #define GET_FIELD(name) prefilter.name = u32_of(NARAKU_C_FIELD(hash, #name));
   PREFILTER_FIELDS(GET_FIELD)

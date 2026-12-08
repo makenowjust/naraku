@@ -210,6 +210,8 @@ typedef struct {
    * `INK_PREFILTER_NO_BOUND`.
    */
   uint32_t max_to_end;
+  /** The most bytes a matching reads after where it began, with lookarounds; `INK_PREFILTER_NO_BOUND` if unbounded. */
+  uint32_t max_reach;
 } ink_prefilter_t;
 
 /** SPLIT goes on to `next` and then, at a lower priority, to the state `arg`. */
@@ -403,6 +405,7 @@ struct nk_program {
   uint8_t prefilter_bytes[3];
   /** For `INK_PREFILTER_SETS`, the shift of Sunday's quick search by each byte after the sets. */
   uint16_t* prefilter_shift;
+  uint16_t* prefilter_back_shift;
   ink_teddy_t* prefilter_teddy;
   /** Whether each byte begins a character wherever it is. */
   const bool* heads;

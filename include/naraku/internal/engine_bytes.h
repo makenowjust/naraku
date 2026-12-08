@@ -12,9 +12,12 @@ size_t ink_find_byte3(const uint8_t* str, size_t len, size_t from, uint8_t b1, u
 /** The caller makes sure that the bytes at `i + k1` and `i + k2` are in the string for each `i`. */
 size_t ink_find_pair(const uint8_t* str, size_t from, size_t end, size_t k1, uint8_t b1, size_t k2, uint8_t b2);
 
+size_t ink_rfind_pair(const uint8_t* str, size_t from, size_t end, size_t k1, uint8_t b1, size_t k2, uint8_t b2);
+
 size_t ink_find_byte2_scalar(const uint8_t* str, size_t len, size_t from, uint8_t b1, uint8_t b2);
 size_t ink_find_byte3_scalar(const uint8_t* str, size_t len, size_t from, uint8_t b1, uint8_t b2, uint8_t b3);
 size_t ink_find_pair_scalar(const uint8_t* str, size_t from, size_t end, size_t k1, uint8_t b1, size_t k2, uint8_t b2);
+size_t ink_rfind_pair_scalar(const uint8_t* str, size_t from, size_t end, size_t k1, uint8_t b1, size_t k2, uint8_t b2);
 
 typedef struct {
   bool by_pair;
@@ -104,5 +107,23 @@ size_t ink_teddy_find(const ink_teddy_t* teddy, const uint8_t* lits, const uint8
 
 size_t
 ink_teddy_find_scalar(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from);
+
+size_t ink_teddy_rfind(
+  const ink_teddy_t* teddy,
+  const uint8_t* lits,
+  const uint8_t* str,
+  size_t len,
+  size_t from,
+  size_t upto
+);
+
+size_t ink_teddy_rfind_scalar(
+  const ink_teddy_t* teddy,
+  const uint8_t* lits,
+  const uint8_t* str,
+  size_t len,
+  size_t from,
+  size_t upto
+);
 
 #endif

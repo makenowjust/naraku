@@ -8,8 +8,8 @@ module Naraku
     # compared exactly, so that the Ruby and the C choose the same prefilter.
     module Prefilter # :nodoc:
       # @rbs!
-      #   %a{fields: kind str offset offset2 min_distance max_distance flags head min_len max_to_end}
-      #   type fields = [u32, u32, u32, u32, u32, u32, u32, u32, u32, u32]
+      #   %a{fields: kind str offset offset2 min_distance max_distance flags head min_len max_to_end max_reach}
+      #   type fields = [u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32]
       #
       #   # Without the bit of the end.
       #   type byte_set = FirstBytes::byte_set
@@ -22,7 +22,9 @@ module Naraku
       def self.of(ir, enc, first_bytes) = Reader.new(ir, enc, first_bytes).fields
 
       #: () -> fields
-      def self.none = [Internal::PREFILTER_NONE, 0, 0, 0, 0, 0, 0, 0, 0, Internal::PREFILTER_NO_BOUND]
+      def self.none
+        [Internal::PREFILTER_NONE, 0, 0, 0, 0, 0, 0, 0, 0, Internal::PREFILTER_NO_BOUND, Internal::PREFILTER_NO_BOUND]
+      end
 
       #: (IR::op op) -> bool
       def self.zero_width?(op)
@@ -629,8 +631,9 @@ module Naraku
         def fields
           min_len = bound(@lengths.min)
           to_end = max_to_end
-          return [Internal::PREFILTER_BEGIN_STRING, 0, 0, 0, 0, 0, 0, 0, min_len, to_end] if starts_with?(:begin_string)
-          return [Internal::PREFILTER_BEGIN_MATCHING, 0, 0, 0, 0, 0, 0, 0, min_len, to_end] if starts_with?(:begin_matching)
+          reach = bound(@lengths.reach)
+          return [Internal::PREFILTER_BEGIN_STRING, 0, 0, 0, 0, 0, 0, 0, min_len, to_end, reach] if starts_with?(:begin_string)
+          return [Internal::PREFILTER_BEGIN_MATCHING, 0, 0, 0, 0, 0, 0, 0, min_len, to_end, reach] if starts_with?(:begin_matching)
 
           flags = 0 #: u32
           flags |= Internal::PREFILTER_LINE_HEAD if starts_with?(:begin_line)
@@ -640,7 +643,10 @@ module Naraku
           end
           needle = best_needle
           literals = literals_of(needle)
-          return [Internal::PREFILTER_LITERALS, @ir.str(pack_literals(literals)), 0, 0, 0, 0, flags, 0, min_len, to_end] if literals
+          if literals
+            return [Internal::PREFILTER_LITERALS, @ir.str(pack_literals(literals)), 0, 0, 0, 0, flags, 0, min_len, to_end,
+                    reach]
+          end
 
           head = 0 #: usize
           unless at_position?(needle)
@@ -653,7 +659,7 @@ module Naraku
             end
           end
           kind, str, offset, offset2, min_distance, max_distance = needle_fields(needle)
-          [kind, str, offset, offset2, min_distance, max_distance, flags, head, min_len, to_end]
+          [kind, str, offset, offset2, min_distance, max_distance, flags, head, min_len, to_end, reach]
         end
 
         private
