@@ -141,7 +141,7 @@ module Naraku
     end
 
     def self.warnings(warnings, pattern, enc)
-      warnings.map { Warning.new(code: it[:warning], **it.except(:warning), pattern:, enc:) }
+      warnings.map { ParserWarning.new(code: it[:warning], **it.except(:warning), pattern:, enc:) }
     end
 
     def self.execution_settings(settings)
@@ -279,7 +279,7 @@ module Naraku
     capture_names_map = {}
     callbacks = {
       data: nil,
-      warning: ->(_, code, offset, length) { warnings << Warning.new(code:, offset:, length:, pattern:, enc:) },
+      warning: ->(_, code, offset, length) { warnings << ParserWarning.new(code:, offset:, length:, pattern:, enc:) },
       named_capture: lambda do |_, name, name_offset, name_length, capture_nums|
         capture_names_map[name] = capture_entries.size
         capture_entries << CaptureEntry.new(name:, name_offset:, name_length:, capture_nums:)

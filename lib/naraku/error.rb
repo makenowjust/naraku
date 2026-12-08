@@ -101,9 +101,9 @@ module Naraku
   end
 
   # A warning of parsing a pattern (`nk_parser_warning_t`).
-  Warning = Data.define(:code, :offset, :length, :pattern, :enc)
+  ParserWarning = Data.define(:code, :offset, :length, :pattern, :enc)
 
-  class Warning
+  class ParserWarning
     ##
     # :attr_reader: offset
     #

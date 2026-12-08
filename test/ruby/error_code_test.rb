@@ -69,18 +69,18 @@ class ErrorCodeTest < Minitest::Test
     warnings = Naraku.parse('\\i]', Naraku::Encoding::UTF_8).warnings
     assert_equal ["unknown escape sequence (at span 0...2)\n  /\\i]/\n   ^~",
                   "literal `]` outside character class (at span 2...3)\n  /\\i]/\n     ^"], warnings.map(&:message)
-    warning = Naraku::Warning.new(code: Naraku::WarningCode::UNKNOWN_ESCAPE, offset: 1, length: 0, pattern: 'ab',
-                                  enc: Naraku::Encoding::UTF_8)
+    warning = Naraku::ParserWarning.new(code: Naraku::WarningCode::UNKNOWN_ESCAPE, offset: 1, length: 0, pattern: 'ab',
+                                        enc: Naraku::Encoding::UTF_8)
     assert_equal "unknown escape sequence (at offset 1)\n  /ab/\n    ^", warning.message
     assert_equal ['unknown escape sequence (at span 3...5)'], Naraku.parse("\u3042\\i", Naraku::Encoding::UTF_8).warnings.map(&:message)
   end
 
   def test_warning_is_a_value
-    warning = Naraku::Warning.new(code: Naraku::WarningCode::UNKNOWN_ESCAPE, offset: 0, length: 2, pattern: '\\i',
-                                  enc: Naraku::Encoding::UTF_8)
+    warning = Naraku::ParserWarning.new(code: Naraku::WarningCode::UNKNOWN_ESCAPE, offset: 0, length: 2, pattern: '\\i',
+                                        enc: Naraku::Encoding::UTF_8)
     assert_equal warning, Naraku.parse('\\i', Naraku::Encoding::UTF_8).warnings.first
     refute_kind_of Exception, warning
-    assert_raises(ArgumentError) { Naraku::Warning.new(code: 0, offset: 0) }
+    assert_raises(ArgumentError) { Naraku::ParserWarning.new(code: 0, offset: 0) }
   end
 
   def test_codes_are_of_warnings

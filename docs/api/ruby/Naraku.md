@@ -21,10 +21,10 @@ Naraku, the regular expression engine.
 - [`Naraku::Node`](Naraku/Node.md)
 - [`Naraku::ParseError`](Naraku/ParseError.md)
 - [`Naraku::ParseResult`](Naraku/ParseResult.md)
+- [`Naraku::ParserWarning`](Naraku/ParserWarning.md)
 - [`Naraku::PatternLimits`](Naraku/PatternLimits.md)
 - [`Naraku::Program`](Naraku/Program.md)
 - [`Naraku::Regexp`](Naraku/Regexp.md)
-- [`Naraku::Warning`](Naraku/Warning.md)
 - [`Naraku::WarningCode`](Naraku/WarningCode.md)
 
 ## Constants

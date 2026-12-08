@@ -43,7 +43,7 @@ class ApiInRubyTest < Minitest::Test
     assert_includes API, Naraku
     assert_operator API.size, :>, 50
     %w[Naraku::Encoding Naraku::Encoding::Char Naraku::Node Naraku::Node::Capture Naraku::ClassExpr::Range Naraku::ParseResult
-       Naraku::PatternLimits Naraku::MatchLimits Naraku::Warning Naraku::ParseError Naraku::ErrorCode Naraku::Parsing].each do |name|
+       Naraku::PatternLimits Naraku::MatchLimits Naraku::ParserWarning Naraku::ParseError Naraku::ErrorCode Naraku::Parsing].each do |name|
       assert_includes API.map(&:name), name
     end
   end
