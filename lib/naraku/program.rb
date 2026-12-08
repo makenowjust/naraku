@@ -213,11 +213,11 @@ module Naraku
     #   match_limits -> hash
     #
     # The limits of the matchings that the program keeps.
-    def match_limits = Internal.program_match_limits(@program)
+    def match_limits = C.program_match_limits(@program)
 
     # `nil` for those of the program.
     def match_options=(options) # :nodoc:
-      merged = options && Program.options_of(Internal.program_match_options(@program), options)
+      merged = options && Program.options_of(C.program_match_options(@program), options)
       C.matching_state_set_match_options(@state, merged)
     end
 
@@ -227,7 +227,7 @@ module Naraku
     # The options of the matchings that the program keeps, with the strategy
     # of the memo table by its name.
     def match_options
-      Internal.program_match_options(@program).transform_values { MEMO_TABLE_STRATEGIES.key(it) }
+      C.program_match_options(@program).transform_values { MEMO_TABLE_STRATEGIES.key(it) }
     end
 
     def engines_used # :nodoc:

@@ -243,6 +243,24 @@ size_t nk_program_size(const nk_program_t* program);
 
 Returns the bytes that the program takes.
 
+## `nk_program_match_limits`
+
+```c
+const nk_match_limits_t* nk_program_match_limits(const nk_program_t* program);
+```
+
+Returns the limits of the matchings of the program, those of the pattern
+options lowered by the execution settings. They live as long as the program.
+
+## `nk_program_match_options`
+
+```c
+const nk_match_options_t* nk_program_match_options(const nk_program_t* program);
+```
+
+Returns the options of the matchings of the program, those of the pattern
+options unless the execution settings write them. They live as long as the program.
+
 ## `nk_matching_state_new`
 
 ```c

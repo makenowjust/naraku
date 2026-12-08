@@ -1192,12 +1192,12 @@ size_t nk_program_size(const nk_program_t* program) {
   return program->size + (program->absences_program != NULL ? nk_program_size(program->absences_program) : 0);
 }
 
-const nk_match_limits_t* ink_program_match_limits(const nk_program_t* prog) {
-  return &prog->match_limits;
+const nk_match_limits_t* nk_program_match_limits(const nk_program_t* program) {
+  return &program->match_limits;
 }
 
-const nk_match_options_t* ink_program_match_options(const nk_program_t* prog) {
-  return &prog->match_options;
+const nk_match_options_t* nk_program_match_options(const nk_program_t* program) {
+  return &program->match_options;
 }
 
 bool ink_program_has_nfa(const nk_program_t* prog) {

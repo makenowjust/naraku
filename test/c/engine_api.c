@@ -151,7 +151,7 @@ static void test_merged_limits(const void* arg) {
     options.match_limits.match_timeout_ns = timeouts[i].host;
     nk_program_t* program = compile(timeouts[i].source, options, cache);
     if (program != NULL) {
-      CHECK_EQ(ink_program_match_limits(program)->match_timeout_ns, timeouts[i].timeout_ns, "the timeout %zu", i);
+      CHECK_EQ(nk_program_match_limits(program)->match_timeout_ns, timeouts[i].timeout_ns, "the timeout %zu", i);
       nk_program_free(program);
     }
   }
@@ -160,16 +160,24 @@ static void test_merged_limits(const void* arg) {
   options.match_options.memo_table = NK_MEMO_TABLE_STRATEGY_KEEP_ALL;
   nk_program_t* program = compile("(**max_match_stack_size=100)(**memo_table=evict)a", options, cache);
   if (program != NULL) {
-    CHECK_EQ(ink_program_match_limits(program)->max_match_stack_size, 100, "the lower limit of the pattern");
-    CHECK_EQ(ink_program_match_options(program)->memo_table, NK_MEMO_TABLE_STRATEGY_EVICT, "the strategy written");
+    CHECK_EQ(nk_program_match_limits(program)->max_match_stack_size, 100, "the lower limit of the pattern");
+    CHECK_EQ(nk_program_match_options(program)->memo_table, NK_MEMO_TABLE_STRATEGY_EVICT, "the strategy written");
+    nk_program_free(program);
+  }
+  program = compile("(**max_memo_table_size=100)(**max_dfa_cache_size=200)a", options, cache);
+  if (program != NULL) {
+    const nk_match_limits_t* limits = nk_program_match_limits(program);
+    CHECK_EQ(limits->max_memo_table_size, 100, "the memo table lowered by the pattern");
+    CHECK_EQ(limits->max_dfa_cache_size, 200, "the DFA cache lowered by the pattern");
+    CHECK_EQ(limits->max_match_stack_size, 1000, "the stack of the host");
     nk_program_free(program);
   }
   options.match_limits.max_match_stack_size = 50;
   program = compile("(**max_match_stack_size=100)a", options, cache);
   if (program != NULL) {
-    CHECK_EQ(ink_program_match_limits(program)->max_match_stack_size, 50, "the lower limit of the host");
+    CHECK_EQ(nk_program_match_limits(program)->max_match_stack_size, 50, "the lower limit of the host");
     CHECK_EQ(
-      ink_program_match_options(program)->memo_table,
+      nk_program_match_options(program)->memo_table,
       NK_MEMO_TABLE_STRATEGY_KEEP_ALL,
       "the strategy of the host"
     );

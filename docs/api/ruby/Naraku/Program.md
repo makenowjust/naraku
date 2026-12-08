@@ -57,7 +57,7 @@ match_limits -> hash
 
 The limits of the matchings that the program keeps.
 
-Defined in `lib/naraku/program.rb`.
+Defined in `lib/naraku/program.rb`. Calls [`nk_program_match_limits`](../../c/naraku/engine.md#nk_program_match_limits) (through [`Naraku::C.program_match_limits`](C.md#program_match_limits)).
 
 ### `#match_options`
 
@@ -68,7 +68,7 @@ match_options -> hash
 The options of the matchings that the program keeps, with the strategy
 of the memo table by its name.
 
-Defined in `lib/naraku/program.rb`.
+Defined in `lib/naraku/program.rb`. Calls [`nk_program_match_options`](../../c/naraku/engine.md#nk_program_match_options) (through [`Naraku::C.program_match_options`](C.md#program_match_options)).
 
 ### `#nfa?`
 

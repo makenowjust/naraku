@@ -432,6 +432,14 @@ static VALUE c_program_size(VALUE self, VALUE program) {
   return SIZET2NUM(nk_program_size(program_get(program)));
 }
 
+static VALUE c_program_match_limits(VALUE self, VALUE program) {
+  return naraku_c_match_limits_new(nk_program_match_limits(program_get(program)));
+}
+
+static VALUE c_program_match_options(VALUE self, VALUE program) {
+  return naraku_c_match_options_new(nk_program_match_options(program_get(program)));
+}
+
 // ----------------------------------------------------------------------------
 // The description of a program
 // ----------------------------------------------------------------------------
@@ -843,14 +851,6 @@ static VALUE c_internal_program_new(VALUE self, VALUE enc, VALUE desc, VALUE pro
   return Qnil;
 }
 
-static VALUE c_internal_program_match_limits(VALUE self, VALUE program) {
-  return naraku_c_match_limits_new(ink_program_match_limits(program_get(program)));
-}
-
-static VALUE c_internal_program_match_options(VALUE self, VALUE program) {
-  return naraku_c_match_options_new(ink_program_match_options(program_get(program)));
-}
-
 static VALUE c_internal_program_has_nfa(VALUE self, VALUE program) {
   return NK_RBOOL(ink_program_has_nfa(program_get(program)));
 }
@@ -1188,6 +1188,8 @@ void Init_naraku_engine(void) {
   rb_define_module_function(mC, "program_num_captures", c_program_num_captures, 1);
   rb_define_module_function(mC, "program_linear_time", c_program_linear_time, 1);
   rb_define_module_function(mC, "program_size", c_program_size, 1);
+  rb_define_module_function(mC, "program_match_limits", c_program_match_limits, 1);
+  rb_define_module_function(mC, "program_match_options", c_program_match_options, 1);
   rb_define_module_function(mC, "matching_state_new", c_matching_state_new, 0);
   rb_define_module_function(mC, "matching_state_free", c_matching_state_free, 1);
   rb_define_module_function(mC, "matching_state_set_match_limits", c_matching_state_set_match_limits, 2);
@@ -1202,8 +1204,6 @@ void Init_naraku_engine(void) {
 
   rb_define_module_function(mInternal, "pattern_new", c_internal_pattern_new, 5);
   rb_define_module_function(mInternal, "program_new", c_internal_program_new, 3);
-  rb_define_module_function(mInternal, "program_match_limits", c_internal_program_match_limits, 1);
-  rb_define_module_function(mInternal, "program_match_options", c_internal_program_match_options, 1);
   rb_define_module_function(mInternal, "program_has_nfa", c_internal_program_has_nfa, 1);
   rb_define_module_function(mInternal, "program_has_dfa", c_internal_program_has_dfa, 1);
   rb_define_module_function(mInternal, "program_t", c_internal_program_t, 1);
