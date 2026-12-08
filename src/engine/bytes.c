@@ -11,6 +11,11 @@
 #include <emmintrin.h>
 #if defined(__GNUC__) || defined(__clang__)
 #define SIMD_SSSE3 1
+#define TARGET_SSSE3 __attribute__((target("ssse3")))
+#include <tmmintrin.h>
+#elif defined(_MSC_VER)
+#define SIMD_SSSE3 1
+#define TARGET_SSSE3
 #include <tmmintrin.h>
 #endif
 #elif !defined(NARAKU_NO_SIMD) && (defined(__aarch64__) || defined(_M_ARM64)) && !defined(__AARCH64EB__)
@@ -415,15 +420,6 @@ static int compare_literals(const uint8_t* lits, size_t a, size_t b) {
   return c != 0 ? c : (na > nb) - (na < nb);
 }
 
-static bool has_ssse3(void) {
-#if defined(SIMD_SSSE3)
-  __builtin_cpu_init();
-  return __builtin_cpu_supports("ssse3") != 0;
-#else
-  return false;
-#endif
-}
-
 void ink_teddy_init(ink_teddy_t* teddy, const uint8_t* lits, size_t len) {
   memset(teddy, 0, sizeof(*teddy));
   size_t at[INK_TEDDY_MAX_LITERALS];
@@ -455,7 +451,6 @@ void ink_teddy_init(ink_teddy_t* teddy, const uint8_t* lits, size_t len) {
       }
     }
   }
-  teddy->ssse3 = has_ssse3();
 }
 
 static inline bool
@@ -525,7 +520,30 @@ size_t ink_teddy_rfind_scalar(
 // the first, so that the first literal found is the first in the string.
 
 #if defined(SIMD_SSSE3)
-__attribute__((target("ssse3"))) static size_t
+#if defined(__GNUC__) || defined(__clang__)
+static inline bool has_ssse3(void) {
+  return __builtin_cpu_supports("ssse3") != 0;
+}
+#else
+enum { SSSE3_UNCHECKED, SSSE3_PRESENT, SSSE3_ABSENT };
+
+// An exception to keeping no mutable global state: the CPU decides the value, so
+// the threads that race to write it write the same one.
+static volatile long ssse3_state = SSSE3_UNCHECKED;
+
+static bool has_ssse3(void) {
+  long state = ssse3_state;
+  if (state == SSSE3_UNCHECKED) {
+    int info[4];
+    __cpuid(info, 1);
+    state = ((info[2] >> 9) & 1) != 0 ? SSSE3_PRESENT : SSSE3_ABSENT;
+    _InterlockedExchange(&ssse3_state, state);
+  }
+  return state == SSSE3_PRESENT;
+}
+#endif
+
+TARGET_SSSE3 static size_t
 teddy_find_ssse3(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from) {
   size_t m = teddy->num_masks;
   __m128i lo[INK_TEDDY_MAX_MASKS];
@@ -562,7 +580,7 @@ teddy_find_ssse3(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* s
   return ink_teddy_find_scalar(teddy, lits, str, len, at);
 }
 
-__attribute__((target("ssse3"))) static size_t teddy_rfind_ssse3(
+TARGET_SSSE3 static size_t teddy_rfind_ssse3(
   const ink_teddy_t* teddy,
   const uint8_t* lits,
   const uint8_t* str,
@@ -696,7 +714,7 @@ static size_t teddy_rfind_neon(
 
 size_t ink_teddy_find(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from) {
 #if defined(SIMD_SSSE3)
-  if (teddy->ssse3) {
+  if (has_ssse3()) {
     return teddy_find_ssse3(teddy, lits, str, len, from);
   }
   return ink_teddy_find_scalar(teddy, lits, str, len, from);
@@ -716,7 +734,7 @@ size_t ink_teddy_rfind(
   size_t upto
 ) {
 #if defined(SIMD_SSSE3)
-  if (teddy->ssse3) {
+  if (has_ssse3()) {
     return teddy_rfind_ssse3(teddy, lits, str, len, from, upto);
   }
   return ink_teddy_rfind_scalar(teddy, lits, str, len, from, upto);
