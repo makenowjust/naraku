@@ -56,6 +56,7 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::ErrorCode](Naraku/ErrorCode.md) | 97 | 0 | 0 | 0 |
 | [Naraku::LightParseResult](Naraku/LightParseResult.md) | 0 | 0 | 5 | 3 |
 | [Naraku::Match](Naraku/Match.md) | 0 | 0 | 9 | 1 |
+| [Naraku::MatchLimits](Naraku/MatchLimits.md) | 1 | 2 | 5 | 7 |
 | [Naraku::Node](Naraku/Node.md) | 0 | 0 | 2 | 0 |
 | [Naraku::Node::Absence](Naraku/Node/Absence.md) | 0 | 0 | 3 | 3 |
 | [Naraku::Node::Alt](Naraku/Node/Alt.md) | 0 | 0 | 3 | 3 |
@@ -80,10 +81,10 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::Node::Unknown](Naraku/Node/Unknown.md) | 0 | 0 | 2 | 2 |
 | [Naraku::ParseError](Naraku/ParseError.md) | 0 | 1 | 8 | 1 |
 | [Naraku::ParseResult](Naraku/ParseResult.md) | 0 | 0 | 8 | 2 |
-| [Naraku::PatternLimits](Naraku/PatternLimits.md) | 1 | 2 | 6 | 3 |
+| [Naraku::ParserWarning](Naraku/ParserWarning.md) | 0 | 0 | 6 | 4 |
+| [Naraku::PatternLimits](Naraku/PatternLimits.md) | 1 | 2 | 6 | 7 |
 | [Naraku::Program](Naraku/Program.md) | 0 | 0 | 14 | 1 |
 | [Naraku::Regexp](Naraku/Regexp.md) | 0 | 1 | 10 | 0 |
-| [Naraku::Warning](Naraku/Warning.md) | 0 | 0 | 4 | 1 |
 | [Naraku::WarningCode](Naraku/WarningCode.md) | 10 | 0 | 0 | 0 |
 
 ## Without a description
@@ -109,6 +110,7 @@ Ruby by the functions of `Naraku::C`.
 - [Naraku::Encoding::UnfoldItem](Naraku/Encoding/UnfoldItem.md): `#code`
 - [Naraku::LightParseResult](Naraku/LightParseResult.md): `#has_named_captures?`, `#num_capture_groups`, `#warnings`
 - [Naraku::Match](Naraku/Match.md): `#range`
+- [Naraku::MatchLimits](Naraku/MatchLimits.md): `.from_ext`, `.new`, `#match_timeout_ns`, `#max_dfa_cache_size`, `#max_match_stack_size`, `#max_memo_table_size`, `#to_ext`
 - [Naraku::Node::Absence](Naraku/Node/Absence.md): `#child`, `#span_length`, `#span_offset`
 - [Naraku::Node::Alt](Naraku/Node/Alt.md): `#children`, `#span_length`, `#span_offset`
 - [Naraku::Node::Assertion](Naraku/Node/Assertion.md): `#span_length`, `#span_offset`
@@ -132,9 +134,9 @@ Ruby by the functions of `Naraku::C`.
 - [Naraku::Node::Unknown](Naraku/Node/Unknown.md): `#span_length`, `#span_offset`
 - [Naraku::ParseError](Naraku/ParseError.md): `#pattern`
 - [Naraku::ParseResult](Naraku/ParseResult.md): `#has_named_captures?`, `#warnings`
-- [Naraku::PatternLimits](Naraku/PatternLimits.md): `.from_ext`, `#max_interval_bound`, `#to_ext`
+- [Naraku::ParserWarning](Naraku/ParserWarning.md): `#code`, `#enc`, `#message`, `#pattern`
+- [Naraku::PatternLimits](Naraku/PatternLimits.md): `.from_ext`, `#max_interval_bound`, `#max_nfa_size`, `#max_parse_arena_size`, `#max_parse_depth`, `#max_parse_stack_size`, `#to_ext`
 - [Naraku::Program](Naraku/Program.md): `#encoding`
-- [Naraku::Warning](Naraku/Warning.md): `#code`
 
 ## Writing the descriptions
 

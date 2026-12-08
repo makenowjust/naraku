@@ -36,7 +36,7 @@ module EngineTimeoutTest
 
   def test_default_clock_measures_elapsed_time
     prog = program('\A[a-z]*\d', :backtrack)
-    prog.match_limits = { match_timeout_ns: 5_000_000 }
+    prog.match_limits = prog.match_limits.with(match_timeout_ns: 5_000_000)
     calls = 0
     prog.define_singleton_method(:interrupt?) do
       calls += 1
@@ -53,7 +53,7 @@ module EngineTimeoutTest
     LONG_MATCHINGS.each do |engine, source, string|
       prog = program(source, engine)
       prog.clock_step = CLOCK_STEP
-      prog.match_limits = { match_timeout_ns: 1 }
+      prog.match_limits = prog.match_limits.with(match_timeout_ns: 1)
       assert_stops(TIMEOUT, engine, source) { prog.match_at(string, 0) }
       assert_equal 2, prog.clock_calls, "#{engine} #{source}"
     end
@@ -65,7 +65,7 @@ module EngineTimeoutTest
       SCANNING_ENGINES.each do |engine|
         prog = program(source, engine)
         prog.clock_step = CLOCK_STEP
-        prog.match_limits = { match_timeout_ns: 1 }
+        prog.match_limits = prog.match_limits.with(match_timeout_ns: 1)
         assert_stops(TIMEOUT, engine, "#{source} in #{filler}") { prog.search(string, 0) }
         assert_equal 2, prog.clock_calls, "#{engine} #{source} in #{filler}"
       end
@@ -77,7 +77,7 @@ module EngineTimeoutTest
       SCANNING_ENGINES.each do |engine|
         prog = program(source, engine)
         prog.clock_step = 1
-        prog.match_limits = { match_timeout_ns: 1 << 40 }
+        prog.match_limits = prog.match_limits.with(match_timeout_ns: 1 << 40)
         name = "#{engine} #{source} in #{filler}"
         ((SCAN_BYTES - match.bytesize - 1)..(SCAN_BYTES + 1)).each do |at|
           string = "#{filler * at}#{match}#{filler * 10}"
@@ -135,7 +135,7 @@ module EngineTimeoutTest
     %i[backtrack pike dfa].each do |engine|
       prog = program('\B\d', engine)
       prog.clock_step = CLOCK_STEP
-      prog.match_limits = { match_timeout_ns: 1 }
+      prog.match_limits = prog.match_limits.with(match_timeout_ns: 1)
       assert_stops(TIMEOUT, engine, 'between the tries') { prog.search(string, 0) }
       assert_equal 2, prog.clock_calls, engine
       prog.clock_step = nil
@@ -150,7 +150,7 @@ module EngineTimeoutTest
       prog = program('a[bc]d|needle', engine)
       prog.clock_step = CLOCK_STEP
       prog.interrupt_after = 0
-      prog.match_limits = { match_timeout_ns: 1 }
+      prog.match_limits = prog.match_limits.with(match_timeout_ns: 1)
       assert_equal [3, 6], range(prog.search('xx acd needle', 0)), engine
       assert_equal [3, 6], range(prog.match_at('xx acd needle', 3)), engine
       assert_equal 0, prog.clock_calls, engine
@@ -162,29 +162,28 @@ module EngineTimeoutTest
     LONG_MATCHINGS.each do |engine, source, string|
       prog = program(source, engine)
       prog.clock_step = nil
-      prog.match_limits = { match_timeout_ns: 1 }
+      prog.match_limits = prog.match_limits.with(match_timeout_ns: 1)
       assert_nil prog.match_at(string, 0), "#{engine} #{source} without a clock"
       prog.clock_step = CLOCK_STEP
-      prog.match_limits = { match_timeout_ns: 0 }
-      assert_nil prog.match_at(string, 0), "#{engine} #{source} with a timeout of 0"
+      prog.match_limits = prog.match_limits.with(match_timeout_ns: nil)
+      assert_nil prog.match_at(string, 0), "#{engine} #{source} without a timeout"
       assert_equal 0, prog.clock_calls, "#{engine} #{source}"
     end
   end
 
   def test_limits_of_the_program_and_of_the_state
     defaults = compile('\A[a-z]*\d').match_limits
-    assert_equal 0, defaults[:match_timeout_ns]
-    prog = compile('\A[a-z]*\d', match_limits: { match_timeout_ns: 1, max_memo_table_size: 1 << 20 })
-    assert_equal defaults.merge(match_timeout_ns: 1, max_memo_table_size: 1 << 20), prog.match_limits
+    assert_nil defaults.match_timeout_ns
+    prog = compile('\A[a-z]*\d', match_limits: defaults.with(match_timeout_ns: 1, max_memo_table_size: 1 << 20))
+    assert_equal defaults.with(match_timeout_ns: 1, max_memo_table_size: 1 << 20), prog.match_limits
     string = 'a' * 100_000
     prog.engine = :backtrack
     prog.clock_step = CLOCK_STEP
     assert_stops(TIMEOUT, :backtrack, 'the limits of the program') { prog.match_at(string, 0) }
-    prog.match_limits = { match_timeout_ns: 0 }
+    prog.match_limits = prog.match_limits.with(match_timeout_ns: nil)
     assert_nil prog.match_at(string, 0), 'the limits of the state'
     prog.match_limits = nil
     assert_stops(TIMEOUT, :backtrack, 'the limits of the program again') { prog.match_at(string, 0) }
-    assert_raises(ArgumentError) { prog.match_limits = { timeout: 1 } }
   end
 
   def test_state_after_a_stop
@@ -193,7 +192,7 @@ module EngineTimeoutTest
       prog = program('\A(?:ab|a)*c', :backtrack)
       prog.memo_mode = memo_mode
       prog.clock_step = CLOCK_STEP
-      prog.match_limits = { match_timeout_ns: 1 }
+      prog.match_limits = prog.match_limits.with(match_timeout_ns: 1)
       assert_stops(TIMEOUT, :backtrack, memo_mode) { prog.search(string, 0) }
       prog.clock_step = nil
       assert_equal [0, string.bytesize], range(prog.search_again(string, 0, 0)), memo_mode
@@ -207,7 +206,7 @@ module EngineTimeoutTest
     LONG_MATCHINGS.each do |engine, source, string|
       prog = program(source, engine)
       calls = 0
-      prog.match_limits = { match_timeout_ns: 1 }
+      prog.match_limits = prog.match_limits.with(match_timeout_ns: 1)
       prog.define_singleton_method(:tick) { raise Raised, (calls += 1).to_s }
       prog.clock_step = CLOCK_STEP
       error = assert_raises(Raised, "#{engine} #{source}") { prog.match_at(string, 0) }

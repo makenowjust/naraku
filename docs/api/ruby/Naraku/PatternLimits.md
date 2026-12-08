@@ -61,7 +61,7 @@ A member, defined in `lib/naraku/limits.rb`.
 max_nfa_size
 ```
 
-In bytes.
+(No description.)
 
 A member, defined in `lib/naraku/limits.rb`.
 
@@ -71,7 +71,7 @@ A member, defined in `lib/naraku/limits.rb`.
 max_parse_arena_size
 ```
 
-The most memory for the tree, in bytes.
+(No description.)
 
 A member, defined in `lib/naraku/limits.rb`.
 
@@ -81,7 +81,7 @@ A member, defined in `lib/naraku/limits.rb`.
 max_parse_depth
 ```
 
-The deepest nesting of groups and character classes.
+(No description.)
 
 A member, defined in `lib/naraku/limits.rb`.
 
@@ -91,7 +91,7 @@ A member, defined in `lib/naraku/limits.rb`.
 max_parse_stack_size
 ```
 
-In bytes, or `nil` for no limit.
+(No description.)
 
 A member, defined in `lib/naraku/limits.rb`.
 
@@ -109,5 +109,9 @@ Defined in `lib/naraku/limits.rb`.
 
 - `.from_ext`
 - `#max_interval_bound`
+- `#max_nfa_size`
+- `#max_parse_arena_size`
+- `#max_parse_depth`
+- `#max_parse_stack_size`
 - `#to_ext`
 

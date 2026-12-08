@@ -61,7 +61,7 @@ module Naraku
     # `nk_program_new`).
     def initialize(pattern, enc, encoding_cache: C.encoding_cache_new, # rubocop:disable Metrics/ParameterLists
                    fixed_encoding: false, no_encoding: false, optimize: true, implementation: :c,
-                   match_limits: nil, match_options: nil, no_backtrack: false, must_be_memoizable: false,
+                   match_limits: MatchLimits::DEFAULT, match_options: nil, no_backtrack: false, must_be_memoizable: false,
                    **parser_options)
       @encoding_cache = encoding_cache
       @by_c = implementation == :c && optimize
@@ -158,7 +158,7 @@ module Naraku
     def c_pattern(enc, fixed_encoding, no_encoding, c_program)
       options = {
         parser_options: Parsing.options(enc, @parser_options),
-        match_limits: Program.limits_of(Program::DEFAULT_MATCH_LIMITS, @compile_options[:match_limits]),
+        match_limits: @compile_options[:match_limits].to_ext,
         match_options: Program.options_of({ memo_table: C::DEFAULT_MEMO_TABLE_STRATEGY }, @compile_options[:match_options]),
         **@compile_options.slice(:no_backtrack, :must_be_memoizable), fixed_encoding:, no_encoding:
       }
@@ -168,7 +168,7 @@ module Naraku
       raise ParseError.new(
         error[:error], error[:offset], error[:length],
         pattern: @pattern, enc:,
-        warnings: Parsing.warnings(error[:warnings]), execution_settings: Parsing.execution_settings(error[:execution_settings]),
+        warnings: Parsing.warnings(error[:warnings], @pattern, enc), execution_settings: Parsing.execution_settings(error[:execution_settings]),
         limits: PatternLimits.from_ext(error[:limits])
       )
     end
@@ -198,7 +198,7 @@ module Naraku
 
     def pattern_error(error, enc)
       ParseError.new(error[:error], error[:offset], error[:length], pattern: @pattern, enc:,
-                                                                    warnings: Parsing.warnings(C.pattern_warnings(@c_pattern)),
+                                                                    warnings: Parsing.warnings(C.pattern_warnings(@c_pattern), @pattern, @source_enc),
                                                                     execution_settings: Parsing.execution_settings(C.pattern_execution_settings(@c_pattern)))
     end
 

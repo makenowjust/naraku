@@ -85,8 +85,8 @@ class ApiDocTest < Minitest::Test
     refute_includes documented(Naraku::Encoding).instance_methods.map(&:name), 'char_prop'
     assert_includes Naraku::Regexp.public_instance_methods(false), :program
     refute_includes documented(Naraku::Regexp).instance_methods.map(&:name), 'program'
-    assert_includes Naraku::ParseError.private_instance_methods(false), :build_message
-    refute_includes documented(Naraku::ParseError).instance_methods.map(&:name), 'build_message'
+    assert_includes Naraku::Program.private_instance_methods(false), :run
+    refute_includes documented(Naraku::Program).instance_methods.map(&:name), 'run'
     assert_includes Naraku::Encoding.singleton_class.private_instance_methods(false), :new
     assert_empty(documented(Naraku::Encoding).class_methods.map(&:name) & %w[new])
     assert_includes Naraku.constants, :Internal

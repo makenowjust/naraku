@@ -52,7 +52,7 @@ Defined in `lib/naraku/program.rb`. Calls [`nk_match_at`](../../c/naraku/engine.
 ### `#match_limits`
 
 ```ruby
-match_limits -> hash
+match_limits
 ```
 
 The limits of the matchings that the program keeps.

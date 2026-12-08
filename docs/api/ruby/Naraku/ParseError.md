@@ -18,7 +18,7 @@ new(code, offset, length, pattern:, enc:, warnings: [], execution_settings: {}, 
 
 The error of `code` at `length` bytes from the byte `offset` of `pattern`.
 
-Defined in `lib/naraku/error.rb` (`initialize`).
+Defined in `lib/naraku/error.rb` (`initialize`). Calls [`nk_error_message`](../../c/naraku/error.md#nk_error_message) (through [`Naraku::C.error_message`](C.md#error_message)).
 
 ## Instance methods
 

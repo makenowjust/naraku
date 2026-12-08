@@ -43,7 +43,9 @@ class ParserTest < Minitest::Test
     result.warnings
   end
 
-  def places_of(warnings) = warnings.map { [it.message, it.offset, it.length] }
+  def message_of(warning) = Naraku::C.warning_message(warning.code)
+
+  def places_of(warnings) = warnings.map { [message_of(it), it.offset, it.length] }
 
   def assert_span_consistency(pattern, root)
     pattern_len = pattern.bytesize
@@ -885,7 +887,7 @@ class ParserTest < Minitest::Test
   def test_warning_for_literal_right_bracket_outside_char_class
     warnings = collect_parse_warnings(']')
     assert_equal 1, warnings.length
-    assert_equal 'literal `]` outside character class', warnings[0].message
+    assert_equal 'literal `]` outside character class', message_of(warnings[0])
     assert_equal 0, warnings[0].offset
     assert_equal 1, warnings[0].length
   end
@@ -2365,9 +2367,9 @@ class ParserTest < Minitest::Test
     end
     assert_equal 2, collect_parse_warnings('(**foo)(*class_sets)(**foo)a').length
     assert_equal({ no_backtrack: true }, execution_settings_of('(**foo)(**no_backtrack)(**bar=1)a'))
-    assert_equal(['unknown implementation setting ignored'], collect_parse_warnings('(**enforce_memoizable)a').map(&:message))
-    assert_equal(['unknown implementation setting ignored'], collect_parse_warnings('(**max_stack_size=1)a').map(&:message))
-    assert_equal(['unknown implementation setting ignored'], collect_parse_warnings('(**memo_table_strategy=none)a').map(&:message))
+    assert_equal(['unknown implementation setting ignored'], collect_parse_warnings('(**enforce_memoizable)a').map { message_of(it) })
+    assert_equal(['unknown implementation setting ignored'], collect_parse_warnings('(**max_stack_size=1)a').map { message_of(it) })
+    assert_equal(['unknown implementation setting ignored'], collect_parse_warnings('(**memo_table_strategy=none)a').map { message_of(it) })
     assert_parse_error('(*foo)a', 'undefined switch', offset: 2, length: 3)
     assert_parse_error('(*max_capture_num=1)a', 'undefined switch', offset: 2, length: 15)
     assert_parse_error('(*range_quantifier_max_repetition=1)a', 'undefined switch', offset: 2, length: 31)
@@ -2397,7 +2399,7 @@ class ParserTest < Minitest::Test
   def test_warning_for_redundant_minus_in_group_options
     warnings = collect_parse_warnings('(?--i)')
     assert_equal 1, warnings.length
-    assert_equal "redundant '-' in group options", warnings[0].message
+    assert_equal "redundant '-' in group options", message_of(warnings[0])
     assert_equal 3, warnings[0].offset
     assert_equal 1, warnings[0].length
   end
@@ -2770,25 +2772,25 @@ class ParserTest < Minitest::Test
   def test_char_class_warnings
     warnings = collect_parse_warnings('[a-b-c]')
     assert_equal 1, warnings.length
-    assert_equal 'literal `-` in character class', warnings[0].message
+    assert_equal 'literal `-` in character class', message_of(warnings[0])
     assert_equal 4, warnings[0].offset
     assert_equal 1, warnings[0].length
 
     warnings = collect_parse_warnings('[]a]')
     assert_equal 1, warnings.length
-    assert_equal 'literal `]` in character class', warnings[0].message
+    assert_equal 'literal `]` in character class', message_of(warnings[0])
     assert_equal 1, warnings[0].offset
     assert_equal 1, warnings[0].length
 
     warnings = collect_parse_warnings('[--a]')
     assert_equal 1, warnings.length
-    assert_equal 'literal `-` at beginning of character class', warnings[0].message
+    assert_equal 'literal `-` at beginning of character class', message_of(warnings[0])
     assert_equal 1, warnings[0].offset
     assert_equal 1, warnings[0].length
 
     warnings = collect_parse_warnings('[ --]')
     assert_equal 1, warnings.length
-    assert_equal 'literal `-` at end of character class', warnings[0].message
+    assert_equal 'literal `-` at end of character class', message_of(warnings[0])
     assert_equal 3, warnings[0].offset
     assert_equal 1, warnings[0].length
 

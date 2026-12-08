@@ -70,28 +70,18 @@ module Naraku
       @execution_settings = execution_settings
       @limits = limits
       @errors = errors
-      super(build_message)
+      super(ParseError.build_message(C.error_message(code), offset, length, pattern, enc))
     end
 
-    private
-
-    def build_message
-      err_msg = C.error_message(@code)
-
-      len = @length || 0
-      span_end = @offset + len
-      msg = if len.positive?
-              "#{err_msg} (at span #{@offset}...#{span_end})"
-            else
-              "#{err_msg} (at offset #{@offset})"
-            end
+    def self.build_message(message, offset, length, pattern, enc) # :nodoc:
+      len = length || 0
+      msg = len.positive? ? "#{message} (at span #{offset}...#{offset + len})" : "#{message} (at offset #{offset})"
       shows_details =
-        @offset && @offset >= 0 && @enc.min_len == 1 && @pattern&.each_byte&.all? { |b| (0x20...0x7F).include?(b) }
+        offset && offset >= 0 && enc.min_len == 1 && pattern&.each_byte&.all? { |b| (0x20...0x7F).include?(b) }
 
       if shows_details
-        msg << "\n  /#{@pattern}/\n"
-        marker_len = (len.positive? ? len : 1) - 1
-        msg << "   #{' ' * @offset}^#{'~' * marker_len}"
+        msg << "\n  /#{pattern}/\n"
+        msg << "   #{' ' * offset}^#{'~' * ((len.positive? ? len : 1) - 1)}"
       end
 
       msg
@@ -111,9 +101,9 @@ module Naraku
   end
 
   # A warning of parsing a pattern (`nk_parser_warning_t`).
-  Warning = Data.define(:code, :offset, :length)
+  ParserWarning = Data.define(:code, :offset, :length, :pattern, :enc)
 
-  class Warning
+  class ParserWarning
     ##
     # :attr_reader: offset
     #
@@ -124,9 +114,6 @@ module Naraku
     #
     # In bytes.
 
-    # The message of the code of the warning (`nk_warning_message`).
-    def message
-      C.warning_message(code)
-    end
+    def message = ParseError.build_message(C.warning_message(code), offset, length, pattern, enc)
   end
 end
