@@ -94,6 +94,9 @@ grapheme_boundaries Windows-1258 61cc mode=consistent => 0 2
 # cluster, and the next flag does not pair with its second regional indicator.
 grapheme_boundaries SJIS-KDDI f6a5 mode=consistent => 0 2
 grapheme_boundaries SJIS-KDDI f6a5f6a5f6a5 mode=consistent => 0 2 4 6
+# E4CC encodes both regional indicators of JP.
+grapheme_breaks UTF8-KDDI 1F1E6+E4CC mode=consistent => 0 2
+grapheme_breaks UTF8-KDDI 1F1E6+E4CC+1F1E6 mode=consistent => 0 3
 grapheme_boundaries SJIS-SoftBank fbabfbab mode=consistent => 0 2 4
 # A keycap of a carrier (0x23 U+20E3) after a digit: the keycap begins with
 # `#`, a cluster of its own.

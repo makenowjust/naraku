@@ -111,7 +111,7 @@ NARAKU_INLINE unit_t read_unit(read_kind_t kind, nk_scheme_t s, const ink_charse
 static inline unsigned unit_transition(const unit_t* u, unsigned state) {
   unsigned t = GRAPHEME_TRANSITIONS[state][u->cls];
   for (unsigned i = 1; i < u->count; i++) {
-    t = (t & 0x80) | GRAPHEME_TRANSITIONS[t & 0x7F][unicode_class(u->chars[i])];
+    t = (t & 0x80) | (GRAPHEME_TRANSITIONS[t & 0x7F][unicode_class(u->chars[i])] & 0x7F);
   }
   return t;
 }
