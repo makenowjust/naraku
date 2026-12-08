@@ -876,7 +876,8 @@ static size_t path_count;
 void case_files_register(test_add_fn_t add) {
   DIR* dir = opendir(case_directory);
   if (dir == NULL) {
-    return;
+    perror(case_directory);
+    exit(EXIT_FAILURE);
   }
   char* names[256];
   size_t name_count = 0;
