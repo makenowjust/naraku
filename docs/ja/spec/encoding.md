@@ -106,6 +106,42 @@ Rubyの文字列リテラル `"\u3042"` が、ソースのエンコーディン�
 > 1つ目と2つ目は、EUC-JPのパターンがUTF-8に切り換わるので、UTF-8の文字列にマッチし、EUC-JPの `あ` にはマッチングできません。
 > 最後の2つは、パターンがほかにもASCIIの外の文字を書くので切り換わりません。
 
+### ASCII-8BITへの切り換え
+
+US-ASCIIのパターンが、0x80以上のバイトをバイトのエスケープ (`\x80`、`\200`、`\M-a` など) で書くと、パターンはASCII-8BITのパターンに切り換わり、エンコーディングはASCII-8BITに固定されます ([文字](./characters.md#バイトのエスケープ))。
+Rubyの正規表現リテラル `/\x80/` が、US-ASCIIのソースではASCII-8BITの正規表現になるのと同じです。
+このため、固定されたエンコーディングが、渡されたパターンのエンコーディングと異なることがあります。
+
+切り換わるのは、次のすべてに当たるときです。
+
+- パターンのエンコーディングがUS-ASCIIである。
+- エンコーディングが固定されていない。
+- バイトのエスケープが、0x80以上のバイトを書いている。
+
+切り換わったパターンは、全体をASCII-8BITで読みます。
+US-ASCIIではエラー `CODE_POINT_OUT_OF_RANGE` の `\x{80}` も、切り換わったパターンではバイト0x80です。
+`\x{...}` はバイトのエスケープではないので、`\x{80}` だけでは切り換わりません。
+ASCIIの外の文字を書くUnicodeのエスケープが同じパターンにあるときは、バイトのエスケープがASCIIの外の文字を書くのでUTF-8には切り換わらず ([UTF-8への切り換え](#utf-8への切り換え))、ASCII-8BITに切り換わったパターンでエラー `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING` です。
+
+切り換わらないときは、パターンをUS-ASCIIで読み、0x80以上のバイトはUS-ASCIIの文字にならないので、エラー `INVALID_ESCAPED_BYTE_SEQUENCE` です。
+
+> **テストケース**: `byte_escape_switches_to_ascii_8bit`
+>
+> * `/\x80/ =~ "\x80"` (enc=US-ASCII, string_enc=ASCII-8BIT) => MATCH `[(0, 1)]`
+> * `/[\200-\377]/ =~ "\xFF"` (enc=US-ASCII, string_enc=ASCII-8BIT) => MATCH `[(0, 1)]`
+> * `/\M-a\C-\M-a/ =~ "\xE1\x81"` (enc=US-ASCII, string_enc=ASCII-8BIT) => MATCH `[(0, 2)]`
+> * `/\x80|a/ =~ "a"` (enc=US-ASCII, string_enc=UTF-8) => MATCH `[(0, 1)]`
+> * `/\xE3\x81\x82/ =~ "あ"` (enc=US-ASCII, string_enc=UTF-8) => ERROR `INCOMPATIBLE_ENCODING` (onigmo=MATCH `[(0, 3)]`)
+> * `/\x{80}\x80/ =~ "\x80\x80"` (enc=US-ASCII, string_enc=ASCII-8BIT) => MATCH `[(0, 2)]` (onigmo=ERROR `"invalid hex escape"`)
+> * `/\u3042\x80/ =~ "a"` (enc=US-ASCII) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
+> * `/\x80\u3042/ =~ "a"` (enc=US-ASCII) => ERROR `UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING`
+> * `/\x80/ =~ "a"` => ERROR `INVALID_ESCAPED_BYTE_SEQUENCE`
+>
+> 4つ目と5つ目は、ASCII-8BITに固定されたパターンが、ASCIIの文字だけの文字列にはマッチし、UTF-8の `あ` にはマッチングできないことを示します。
+> いまのRubyでは、`Regexp.new` に渡したUS-ASCIIのパターンはUS-ASCIIのままで固定されず、バイトのエスケープは文字列のエンコーディングで読まれていました ([`unfixed_byte_escapes_in_us_ascii`](./onigmo_quirks/unfixed_byte_escapes_in_us_ascii.md))。
+> 6つ目の `\x{...}` はNarakuの拡張です ([`code_escapes`](./naraku_extensions/code_escapes.md))。
+> 最後は、UTF-8のパターンでは切り換わらず、`\x80` がUTF-8の文字にならないのでエラーです。
+
 ## 文字列のエンコーディング
 
 文字列は、バイト列と、そのエンコーディングを持ちます。
