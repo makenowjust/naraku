@@ -710,7 +710,7 @@ program_desc_get(VALUE value, VALUE keep, nk_match_limits_t* limits, nk_match_op
     }
     ink_absence_t* absence_buf = room_of((size_t)n, sizeof(ink_absence_t), keep);
     for (long i = 0; i < n; i++) {
-      absence_buf[i].flags = u32_of(RARRAY_AREF(absences, 3 * i));
+      absence_buf[i].flags = (ink_absence_flag_t)u32_of(RARRAY_AREF(absences, 3 * i));
       absence_buf[i].search = u32_of(RARRAY_AREF(absences, 3 * i + 1));
       absence_buf[i].start = u32_of(RARRAY_AREF(absences, 3 * i + 2));
     }
@@ -1273,4 +1273,8 @@ void Init_naraku_engine(void) {
   DEFINE_CONSTANT(INK_PREFILTER_ONCE);
   DEFINE_CONSTANT(INK_PREFILTER_LOOP_BEFORE_NEEDLE);
   DEFINE_CONSTANT(INK_PREFILTER_NO_BOUND);
+
+  DEFINE_CONSTANT(INK_ABSENCE_BACKWARD);
+  DEFINE_CONSTANT(INK_ABSENCE_DFA);
+  DEFINE_CONSTANT(INK_ABSENCE_REUSABLE);
 }

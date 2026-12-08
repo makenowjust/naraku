@@ -55,12 +55,6 @@
  */
 #define INK_LENGTHS_STRONGEST UINT8_C(2)
 
-#define INK_AUTOMATON_ABSENCE_BACKWARD UINT32_C(1)
-
-#define INK_AUTOMATON_ABSENCE_DFA UINT32_C(2)
-
-#define INK_AUTOMATON_ABSENCE_REUSABLE UINT32_C(4)
-
 #define INK_AUTOMATON_NEWLINE UINT32_C(0x0A)
 
 /**
@@ -1818,7 +1812,7 @@ typedef struct {
  * begin.
  */
 typedef struct {
-  uint32_t flags;
+  ink_absence_flag_t flags;
   uint32_t search;
   uint32_t reverse;
 } ink_automaton_absence_t;
@@ -1980,7 +1974,7 @@ typedef struct {
   uint32_t offset2;
   uint32_t min_distance;
   uint32_t max_distance;
-  uint32_t flags;
+  ink_prefilter_flag_t flags;
   uint32_t head;
   uint32_t min_len;
   uint32_t max_to_end;
