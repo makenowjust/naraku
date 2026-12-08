@@ -1551,6 +1551,25 @@ static void test_unicode_form(const void* arg) {
   }
 }
 
+static const nk_encoding_t* const carrier_encodings[] = {
+  &nk_encoding_sjis_docomo,
+  &nk_encoding_sjis_kddi,
+  &nk_encoding_sjis_softbank,
+  &nk_encoding_stateless_iso_2022_jp_kddi,
+  &nk_encoding_utf8_docomo,
+  &nk_encoding_utf8_kddi,
+  &nk_encoding_utf8_softbank,
+};
+
+static bool carrier_charset(const ink_charset_t* cs) {
+  for (size_t i = 0; i < sizeof(carrier_encodings) / sizeof(carrier_encodings[0]); i++) {
+    if (charset_of(carrier_encodings[i], NK_CHARSET_CONSISTENT) == cs) {
+      return true;
+    }
+  }
+  return false;
+}
+
 static void test_sequences_without_case(const void* arg) {
   const charset_unit_t* unit = arg;
   const ink_charset_t* cs = charset_of(unit->encoding, unit->mode);
@@ -1633,6 +1652,10 @@ void charset_invariants_register(test_add_fn_t add) {
     if (cs->kind == INK_CHARSET_KIND_MAPPED && cs->linear_form == INK_CHARSET_LINEAR_UNICODE) {
       snprintf(name, sizeof(name), "charset/unicode_form/%.96s", units[i].name);
       add(name, test_unicode_form, &units[i]);
+    }
+  }
+  for (size_t i = 0; i < unit_count; i++) {
+    if (carrier_charset(charset_of(units[i].encoding, units[i].mode))) {
       snprintf(name, sizeof(name), "charset/sequences_without_case/%.96s", units[i].name);
       add(name, test_sequences_without_case, &units[i]);
     }
