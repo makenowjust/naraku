@@ -214,6 +214,19 @@ int ink_onigmo_code_to_mbc(OnigCodePoint code, OnigUChar* buf, OnigEncoding enc)
   return len > 0 ? len : encode_error(scheme, encoded);
 }
 
+static nk_case_fold_t case_fold_of(OnigCaseFoldType flag) {
+  nk_case_fold_t fold = nk_case_fold_default();
+  if (!(flag & INTERNAL_ONIGENC_CASE_FOLD_MULTI_CHAR)) {
+    fold.kind = NK_CASE_FOLD_SIMPLE;
+  }
+  if (flag & ONIGENC_CASE_ASCII_ONLY) {
+    fold.locale = NK_CASE_FOLD_LOCALE_ASCII;
+  } else if (flag & ONIGENC_CASE_FOLD_TURKISH_AZERI) {
+    fold.locale = NK_CASE_FOLD_LOCALE_TURKIC;
+  }
+  return fold;
+}
+
 int ink_onigmo_mbc_case_fold(
   OnigCaseFoldType flag,
   const OnigUChar** pp,
@@ -221,12 +234,33 @@ int ink_onigmo_mbc_case_fold(
   OnigUChar* to,
   OnigEncoding enc
 ) {
-  (void)flag;
-  (void)pp;
-  (void)end;
-  (void)to;
-  (void)enc;
-  return ONIG_NO_SUPPORT_CONFIG;
+  const OnigUChar* p = *pp;
+  if (p >= end) {
+    return 0;
+  }
+  const nk_encoding_t* nk = enc->naraku_encoding;
+  nk_char_t c = nk_scheme_next(nk->scheme, p, (size_t)(end - p));
+  *pp += c.len;
+  uint32_t codes[NK_MAX_FOLD_LEN];
+  size_t n = c.status == NK_CHAR_VALID ? nk_encoding_fold(nk, NK_CHARSET_COMPAT, case_fold_of(flag), c.code, codes) : 0;
+  if (n > 1 || (n == 1 && codes[0] != c.code)) {
+    OnigUChar folded[ONIGENC_MBC_CASE_FOLD_MAXLEN];
+    size_t len = 0;
+    size_t i = 0;
+    for (; i < n; i++) {
+      nk_encode_t encoded = nk_scheme_encode(nk->scheme, codes[i], folded + len, sizeof(folded) - len);
+      if (encoded.status != NK_ENCODE_OK) {
+        break;
+      }
+      len += encoded.written;
+    }
+    if (i == n) {
+      memcpy(to, folded, len);
+      return (int)len;
+    }
+  }
+  memcpy(to, p, c.len);
+  return c.len;
 }
 
 int ink_onigmo_apply_all_case_fold(OnigCaseFoldType flag, OnigApplyAllCaseFoldFunc f, void* arg, OnigEncoding enc) {
@@ -274,16 +308,7 @@ int ink_onigmo_get_case_fold_codes_by_str(
   OnigCaseFoldCodeItem acs[],
   OnigEncoding enc
 ) {
-  nk_case_fold_t fold = nk_case_fold_default();
-  if (!(flag & INTERNAL_ONIGENC_CASE_FOLD_MULTI_CHAR)) {
-    fold.kind = NK_CASE_FOLD_SIMPLE;
-  }
-  if (flag & ONIGENC_CASE_ASCII_ONLY) {
-    fold.locale = NK_CASE_FOLD_LOCALE_ASCII;
-  } else if (flag & ONIGENC_CASE_FOLD_TURKISH_AZERI) {
-    fold.locale = NK_CASE_FOLD_LOCALE_TURKIC;
-  }
-
+  nk_case_fold_t fold = case_fold_of(flag);
   const nk_encoding_t* nk = enc->naraku_encoding;
   const OnigUChar* start = p;
   uint32_t folded[NK_MAX_FOLD_LEN];

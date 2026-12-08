@@ -427,6 +427,71 @@ static void test_fold_codes(const void* arg) {
   CHECK_EQ(n, 0, "sharp S has no ASCII-only folds");
 }
 
+static bool check_mbc_case_fold(
+  OnigEncoding enc,
+  OnigCaseFoldType flag,
+  const char* s,
+  size_t len,
+  const char* folded,
+  int folded_len,
+  int consumed
+) {
+  OnigUChar buf[ONIGENC_MBC_CASE_FOLD_MAXLEN];
+  memset(buf, 1, sizeof(buf));
+  const OnigUChar* p = bytes(s);
+  int r = ONIGENC_MBC_CASE_FOLD(enc, flag, &p, bytes(s) + len, buf);
+  return r == folded_len && memcmp(buf, folded, (size_t)r) == 0 && buf[r] == 1 && p - bytes(s) == consumed;
+}
+
+static void test_mbc_case_fold(const void* arg) {
+  (void)arg;
+  const OnigCaseFoldType fold = ONIGENC_CASE_FOLD;
+  const OnigCaseFoldType full = ONIGENC_CASE_FOLD | INTERNAL_ONIGENC_CASE_FOLD_MULTI_CHAR;
+  OnigEncoding utf_8 = ONIG_ENCODING_UTF_8;
+  CHECK(check_mbc_case_fold(utf_8, fold, "lower", 5, "l", 1, 1), "a lowercase letter");
+  CHECK(check_mbc_case_fold(utf_8, fold, "Upper", 5, "u", 1, 1), "an uppercase letter");
+  CHECK(check_mbc_case_fold(utf_8, fold, "BC", 2, "b", 1, 1), "only the first character");
+  CHECK(check_mbc_case_fold(utf_8, fold, "\xC3\x89", 2, "\xC3\xA9", 2, 2), "a non-ASCII letter");
+  CHECK(check_mbc_case_fold(utf_8, full, "\xC3\x9F", 2, "ss", 2, 2), "sharp S folds to ss");
+  CHECK(check_mbc_case_fold(utf_8, full, "\xEF\xAC\x83", 3, "ffi", 3, 3), "the ffi ligature");
+  CHECK(
+    check_mbc_case_fold(utf_8, fold | ONIGENC_CASE_FOLD_TURKISH_AZERI, "I", 1, "\xC4\xB1", 2, 1),
+    "Turkic I folds to dotless i"
+  );
+  CHECK(
+    check_mbc_case_fold(
+      utf_8,
+      fold,
+      "\xFF"
+      "A",
+      2,
+      "\xFF",
+      1,
+      1
+    ),
+    "an invalid byte"
+  );
+
+  OnigEncoding binary = ONIG_ENCODING_ASCII;
+  CHECK(check_mbc_case_fold(binary, fold, "Upper", 5, "u", 1, 1), "an uppercase letter of binary");
+  CHECK(check_mbc_case_fold(binary, fold, "\xC9", 1, "\xC9", 1, 1), "a non-ASCII byte of binary");
+
+  OnigEncoding utf_16be = ONIG_ENCODING_UTF_16BE;
+  CHECK(check_mbc_case_fold(utf_16be, fold, "\0$", 2, "\0$", 2, 2), "a character of UTF-16BE");
+  CHECK(check_mbc_case_fold(utf_16be, fold, "\0A\0B", 4, "\0a", 2, 2), "a letter of UTF-16BE");
+  CHECK(check_mbc_case_fold(utf_16be, full, "\0\xDF", 2, "\0s\0s", 4, 2), "sharp S of UTF-16BE");
+
+  OnigEncoding latin_1 = ONIG_ENCODING_ISO_8859_1;
+  CHECK(check_mbc_case_fold(latin_1, fold, "\xC9", 1, "\xE9", 1, 1), "a letter of ISO-8859-1");
+  CHECK(check_mbc_case_fold(latin_1, full, "\xDF", 1, "ss", 2, 1), "sharp S of ISO-8859-1");
+  CHECK(check_mbc_case_fold(latin_1, fold, "\xDF", 1, "\xDF", 1, 1), "a simple fold of sharp S of ISO-8859-1");
+
+  CHECK(
+    check_mbc_case_fold(ONIG_ENCODING_EUC_JP, fold, "\xA3\xC1", 2, "\xA3\xE1", 2, 2),
+    "a fullwidth letter of EUC-JP"
+  );
+}
+
 static char warning[256];
 
 static void keep_warning(const char* s) {
@@ -485,6 +550,7 @@ void onigmo_api_register(test_add_fn_t add) {
   add("onigmo_api/copy", test_copy, NULL);
   add("onigmo_api/encodings", test_onig_encodings, NULL);
   add("onigmo_api/fold_codes", test_fold_codes, NULL);
+  add("onigmo_api/mbc_case_fold", test_mbc_case_fold, NULL);
   add("onigmo_api/warnings", test_warnings, NULL);
   add("onigmo_api/limits", test_limits, NULL);
 }
