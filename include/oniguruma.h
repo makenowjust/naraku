@@ -1,10 +1,9 @@
 /**
  * @file oniguruma.h
  *
- * The header of Onigmo under the name of Oniguruma's, as Onigmo has it.
+ * The API of Onigmo under the name of the header of Oniguruma.
  */
 
-// The guard of Onigmo's header, which the users of Onigmo may test.
 #ifndef ONIGURUMA_H
 #define ONIGURUMA_H
 
@@ -15,4 +14,4 @@
 #define ONIGURUMA_VERSION_MINOR ONIGMO_VERSION_MINOR
 #define ONIGURUMA_VERSION_TEENY ONIGMO_VERSION_TEENY
 
-#endif  // ONIGURUMA_H
+#endif

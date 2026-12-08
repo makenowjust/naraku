@@ -82,7 +82,6 @@ static int get_case_fold_codes_by_str(
   return 0;
 }
 
-// The name is read as ASCII in the encoding.
 static int property_name_to_ctype(OnigEncoding enc, const OnigUChar* p, const OnigUChar* end) {
   uint8_t name[64];
   size_t n = 0;

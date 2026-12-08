@@ -2,7 +2,7 @@
 
 # oniguruma.h
 
-The header of Onigmo under the name of Oniguruma's, as Onigmo has it.
+The API of Onigmo under the name of the header of Oniguruma.
 
 ## `ONIGURUMA`
 

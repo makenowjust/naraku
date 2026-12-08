@@ -21,12 +21,6 @@
 #define EXCHANGE_POINTER(ptr, value) _InterlockedExchangePointer((ptr), (value))
 #endif
 
-// ============================================================================
-//
-// Syntaxes
-//
-// ============================================================================
-
 #define SYN_POSIX_COMMON_OP                                                                                     \
   (ONIG_SYN_OP_DOT_ANYCHAR | ONIG_SYN_OP_POSIX_BRACKET | ONIG_SYN_OP_DECIMAL_BACKREF | ONIG_SYN_OP_BRACKET_CC | \
    ONIG_SYN_OP_ASTERISK_ZERO_INF | ONIG_SYN_OP_LINE_ANCHOR | ONIG_SYN_OP_ESC_CONTROL_CHARS)
@@ -183,7 +177,6 @@ static bool same_meta_chars(const OnigMetaCharTableType* a, const OnigMetaCharTa
          a->anychar_anytime == b->anychar_anytime;
 }
 
-// A copy of Ruby's syntax may differ in its options, which are those of the regex.
 static bool ruby_syntax(const OnigSyntaxType* syntax) {
   const OnigSyntaxType* ruby = &OnigSyntaxRuby;
   return syntax == ruby ||
@@ -259,12 +252,6 @@ int onig_set_meta_char(OnigSyntaxType* syntax, unsigned int what, OnigCodePoint 
   return ONIG_NORMAL;
 }
 
-// ============================================================================
-//
-// Settings
-//
-// ============================================================================
-
 void onig_null_warn(const char* s) {
   (void)s;
 }
@@ -331,12 +318,6 @@ const char* onig_copyright(void) {
   return "Naraku : Copyright (C) 2026 H.Fujinami, Onigmo 6.2.0 : Copyright (C) 2002-2018 K.Kosako, 2011-2019 "
          "K.Takata";
 }
-
-// ============================================================================
-//
-// Encodings
-//
-// ============================================================================
 
 int onigenc_init(void) {
   return ONIG_NORMAL;
@@ -451,7 +432,6 @@ int onigenc_strlen(OnigEncoding enc, const OnigUChar* p, const OnigUChar* end) {
   return n;
 }
 
-// Whether `p` is a NUL of the minimum length of the characters.
 static bool at_null(OnigEncoding enc, const OnigUChar* p) {
   for (int i = 0; i < ONIGENC_MBC_MINLEN(enc); i++) {
     if (p[i] != '\0') {
@@ -537,12 +517,6 @@ int onigenc_ascii_only_case_map(
   *flagP = flags;
   return (int)(to - to_start);
 }
-
-// ============================================================================
-//
-// Errors
-//
-// ============================================================================
 
 static int code_of(nk_error_t err) {
   switch (err) {
@@ -632,12 +606,6 @@ int onig_error_code_to_str(OnigUChar* s, OnigPosition err_code, ...) {
   s[len] = '\0';
   return (int)len;
 }
-
-// ============================================================================
-//
-// Regions
-//
-// ============================================================================
 
 static void free_positions(OnigRegion* region) {
   size_t size = (size_t)region->allocated * sizeof(OnigPosition);
@@ -772,12 +740,6 @@ int onig_capture_tree_traverse(
   (void)arg;
   return ONIG_NO_SUPPORT_CONFIG;
 }
-
-// ============================================================================
-//
-// Regexes
-//
-// ============================================================================
 
 #define UNSUPPORTED_PATTERN_OPTIONS                                                                                  \
   (ONIG_OPTION_SINGLELINE | ONIG_OPTION_FIND_LONGEST | ONIG_OPTION_FIND_NOT_EMPTY | ONIG_OPTION_DONT_CAPTURE_GROUP | \
@@ -914,7 +876,6 @@ static char* append_escaped_byte(char* out, uint8_t b) {
   return out;
 }
 
-// Writes the pattern between slashes, as Onigmo shows it in its warnings.
 static char* append_pattern(char* out, const nk_encoding_t* nk, const OnigUChar* p, const OnigUChar* end) {
   bool ascii_compatible = (nk_scheme_info(nk->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
   bool escaped = false;
@@ -962,7 +923,6 @@ static void warn_pattern(
   }
   for (size_t i = 0; i < num_warnings; i++) {
     const char* message = (const char*)nk_warning_message(warnings[i].warning);
-    // A byte of the pattern takes at most 4 bytes, as `\xHH`.
     size_t size = strlen(sourcefile) + strlen(line) + strlen(message) + 4 * (size_t)(pattern_end - pattern) + 5;
     char* buf = NARAKU_XMALLOC(size);
     if (buf == NULL) {
@@ -997,7 +957,6 @@ void onig_free(OnigRegex reg) {
   NARAKU_XFREE_SIZED(reg, sizeof(OnigRegexType));
 }
 
-// Sets the parts of the regex made from its pattern, which it owns.
 static int set_compiled(OnigRegex reg, nk_pattern_t* pattern, nk_program_t* program) {
   reg->pattern = pattern;
   reg->program = program;
@@ -1209,12 +1168,6 @@ int onig_check_linear_time(OnigRegex reg) {
   return reg->program != NULL && nk_program_linear_time(reg->program);
 }
 
-// ============================================================================
-//
-// Names
-//
-// ============================================================================
-
 int onig_number_of_names(const OnigRegexType* reg) {
   size_t num_names = 0;
   if (reg->pattern != NULL) {
@@ -1284,19 +1237,12 @@ int onig_noname_group_capture_is_active(const OnigRegexType* reg) {
   return onig_number_of_names(reg) == 0;
 }
 
-// ============================================================================
-//
-// Matchings
-//
-// ============================================================================
-
 typedef enum {
   MATCHING_FORWARD,
   MATCHING_BACKWARD,
   MATCHING_AT,
 } matching_kind_t;
 
-// Captures of up to this many groups are on the stack.
 #define LOCAL_CAPTURES 16
 
 static nk_matching_state_t* take_matching_state(OnigRegex reg) {
@@ -1319,7 +1265,6 @@ static void leave_matching_state(OnigRegex reg, nk_matching_state_t* state) {
   nk_matching_state_free(state);
 }
 
-// `range` limits where a search tries.
 static OnigPosition run_matching(
   OnigRegex reg,
   const OnigUChar* str,

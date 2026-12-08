@@ -2,8 +2,7 @@
 
 # onigmo.h
 
-The C API of Onigmo 6.2.0 on Naraku, for the extensions of Ruby. A regex
-reads the syntax of Ruby only, and wraps a pattern and its program of Naraku.
+The API of Onigmo 6.2.0 on Naraku, for the C extensions of Ruby.
 
 ## `ONIGMO_VERSION_MAJOR`
 
@@ -95,10 +94,7 @@ typedef unsigned int OnigCaseFoldType;
 ONIG_EXTERN OnigCaseFoldType OnigDefaultCaseFoldFlag;
 ```
 
-The case folding of the regexes that onig_new makes: full with
-`INTERNAL_ONIGENC_CASE_FOLD_MULTI_CHAR`, and simple without it, in the locale
-of Turkic with `ONIGENC_CASE_FOLD_TURKISH_AZERI`. Naraku ignores the other
-flags.
+(No description.)
 
 ## `Onig*`
 
@@ -250,9 +246,7 @@ struct OnigEncodingTypeST {
 };
 ```
 
-An encoding of Onigmo. The functions of this API read its encoding of Naraku, not its functions.
-
-- `naraku_encoding`: The encoding of Naraku, or NULL for one that Naraku does not have; a copy of the struct keeps it.
+(No description.)
 
 ## `OnigEncodingType`
 
@@ -315,7 +309,7 @@ typedef struct OnigEncodingTypeST {
 } OnigEncodingType;
 ```
 
-An encoding of Onigmo. The functions of this API read its encoding of Naraku, not its functions.
+(No description.)
 
 ## `OnigEncoding`
 
@@ -592,7 +586,7 @@ int onigenc_str_bytelen_null(OnigEncoding enc, const OnigUChar* p);
 
 ## `ONIG_*`
 
-5 macros without a description.
+6 macros without a description.
 
 ```c
 #define ONIG_NREGION 4
@@ -600,15 +594,8 @@ int onigenc_str_bytelen_null(OnigEncoding enc, const OnigUChar* p);
 #define ONIG_MAX_BACKREF_NUM 1000
 #define ONIG_MAX_REPEAT_NUM 100000
 #define ONIG_MAX_MULTI_BYTE_RANGES_NUM 10000
-```
-
-## `ONIG_MAX_ERROR_MESSAGE_LEN`
-
-```c
 #define ONIG_MAX_ERROR_MESSAGE_LEN 256
 ```
-
-Larger than Onigmo's 90, for the messages of Naraku.
 
 ## `OnigOptionType`
 
@@ -1033,12 +1020,7 @@ struct re_pattern_buffer {
 };
 ```
 
-A regex: a pattern of Naraku and its program for `enc`.
-
-- `pattern`: Owned by the regex; NULL until it is compiled.
-- `program`: Owned by the regex; NULL until it is compiled.
-- `name_group_numbers`: The numbers of the groups of each name, the names in the order of their first groups.
-- `idle_matching_state`: A matching state left for the next matching, or NULL; a matching takes it atomically.
+(No description.)
 
 ## `OnigRegexType`
 
@@ -1056,7 +1038,7 @@ typedef struct re_pattern_buffer {
 } OnigRegexType;
 ```
 
-A regex: a pattern of Naraku and its program for `enc`.
+(No description.)
 
 ## `OnigRegex`
 
@@ -1114,8 +1096,7 @@ ONIG_EXTERN
 int onig_error_code_to_str(OnigUChar* s, OnigPosition err_code, ...);
 ```
 
-Writes the message of `err_code` into `s` of `ONIG_MAX_ERROR_MESSAGE_LEN`
-bytes, and returns its length. It reads no argument after `err_code`.
+(No description.)
 
 ## `onig_set_warn_func`
 
@@ -1133,7 +1114,7 @@ ONIG_EXTERN
 void onig_set_verb_warn_func(OnigWarnFunc f);
 ```
 
-Does nothing: Naraku gives every warning to the function of onig_set_warn_func.
+Does nothing.
 
 ## `onig_new`
 
@@ -1150,10 +1131,9 @@ int onig_new(
 );
 ```
 
-Makes a regex of the pattern in `enc`, which is fixed. Another syntax than
-Ruby's, or an option of a feature that Naraku does not have (such as
-`ONIG_OPTION_FIND_LONGEST`), is `ONIG_NO_SUPPORT_CONFIG`. An error of
-Naraku without an Onigmo code is minus its `nk_error_t`.
+Returns `ONIG_NO_SUPPORT_CONFIG` for a syntax other than Ruby's and for
+`ONIG_OPTION_SINGLELINE`, `FIND_LONGEST`, `FIND_NOT_EMPTY`, `CAPTURE_GROUP`,
+`DONT_CAPTURE_GROUP` and `NEWLINE_CRLF`.
 
 ## `onig_reg_init`
 
@@ -1204,8 +1184,7 @@ int onig_new_with_source(
 );
 ```
 
-onig_new_without_alloc, whose warnings begin with `sourcefile:sourceline: `
-unless `sourcefile` is NULL, as Ruby makes the regexes of its literals.
+(No description.)
 
 ## `onig_new_deluxe`
 
@@ -1220,7 +1199,7 @@ int onig_new_deluxe(
 );
 ```
 
-onig_new of `ci->target_enc`; another `ci->pattern_enc` is `ONIGERR_NOT_SUPPORTED_ENCODING_COMBINATION`.
+Returns `ONIGERR_NOT_SUPPORTED_ENCODING_COMBINATION` unless `ci->pattern_enc` is `ci->target_enc`.
 
 ## `onig_*`
 
@@ -1262,8 +1241,8 @@ OnigPosition onig_search(
 );
 ```
 
-`ONIG_OPTION_NOTBOL`, `NOTEOL`, `NOTBOS`, `NOTEOS`, `FIND_LONGEST` and
-`FIND_NOT_EMPTY` are `ONIG_NO_SUPPORT_CONFIG`.
+Returns `ONIG_NO_SUPPORT_CONFIG` for `ONIG_OPTION_NOTBOL`, `NOTEOL`, `NOTBOS`,
+`NOTEOS`, `FIND_LONGEST` and `FIND_NOT_EMPTY`.
 
 ## `onig_search_gpos`
 
@@ -1281,9 +1260,11 @@ OnigPosition onig_search_gpos(
 );
 ```
 
-onig_search; a `global_pos` other than `start` is `ONIG_NO_SUPPORT_CONFIG`.
+Returns `ONIG_NO_SUPPORT_CONFIG` for a `global_pos` other than `start`.
 
-## `onig_match`
+## `onig_*`
+
+15 functions without a description.
 
 ```c
 ONIG_EXTERN
@@ -1295,15 +1276,6 @@ OnigPosition onig_match(
   OnigRegion* region,
   OnigOptionType option
 );
-```
-
-The options as onig_search.
-
-## `onig_*`
-
-8 functions without a description.
-
-```c
 ONIG_EXTERN
 int onig_check_linear_time(OnigRegex reg);
 ONIG_EXTERN
@@ -1320,22 +1292,8 @@ ONIG_EXTERN
 int onig_region_resize(OnigRegion* region, int n);
 ONIG_EXTERN
 int onig_region_set(OnigRegion* region, int at, int beg, int end);
-```
-
-## `onig_region_memsize`
-
-```c
 ONIG_EXTERN
 size_t onig_region_memsize(const struct re_registers* regs);
-```
-
-Returns the bytes that the region takes.
-
-## `onig_*`
-
-5 functions without a description.
-
-```c
 ONIG_EXTERN
 int onig_name_to_group_numbers(OnigRegex reg, const OnigUChar* name, const OnigUChar* name_end, int** nums);
 ONIG_EXTERN
@@ -1364,7 +1322,7 @@ ONIG_EXTERN
 int onig_number_of_capture_histories(const OnigRegexType* reg);
 ```
 
-Returns 0: Naraku has no capture history.
+Returns 0.
 
 ## `onig_get_capture_tree`
 
@@ -1373,7 +1331,7 @@ ONIG_EXTERN
 OnigCaptureTreeNode* onig_get_capture_tree(OnigRegion* region);
 ```
 
-Returns NULL: Naraku has no capture history.
+Returns NULL.
 
 ## `onig_capture_tree_traverse`
 
@@ -1387,11 +1345,11 @@ int onig_capture_tree_traverse(
 );
 ```
 
-Returns `ONIG_NO_SUPPORT_CONFIG`: Naraku has no capture history.
+Returns `ONIG_NO_SUPPORT_CONFIG`.
 
 ## `onig_*`
 
-19 functions without a description.
+20 functions without a description.
 
 ```c
 ONIG_EXTERN
@@ -1432,16 +1390,9 @@ ONIG_EXTERN
 OnigCaseFoldType onig_get_default_case_fold_flag(void);
 ONIG_EXTERN
 int onig_set_default_case_fold_flag(OnigCaseFoldType case_fold_flag);
-```
-
-## `onig_get_match_stack_limit_size`
-
-```c
 ONIG_EXTERN
 unsigned int onig_get_match_stack_limit_size(void);
 ```
-
-Returns the limit set by onig_set_match_stack_limit_size.
 
 ## `onig_set_match_stack_limit_size`
 
@@ -1450,7 +1401,7 @@ ONIG_EXTERN
 int onig_set_match_stack_limit_size(unsigned int size);
 ```
 
-Keeps the limit, which the matchings of Naraku do not read: they have a limit in bytes.
+Has no effect on the matchings.
 
 ## `onig_*`
 
@@ -1481,6 +1432,7 @@ const char* onig_copyright(void);
 - `Onig*` (5 types)
 - `ONIG_INFINITE_DISTANCE`
 - `OnigCaseFoldType`
+- `OnigDefaultCaseFoldFlag`
 - `Onig*` (6 macros)
 - `ONIGENC_CASE_*` (12 macros)
 - `INTERNAL_ONIGENC_CASE_FOLD_MULTI_CHAR`
@@ -1488,6 +1440,8 @@ const char* onig_copyright(void);
 - `OnigCaseFoldCodeItem`
 - `OnigMetaCharTableType`
 - `OnigApplyAllCaseFoldFunc`
+- `struct OnigEncodingTypeST`
+- `OnigEncodingType`
 - `OnigEncoding`
 - `OnigEncoding*` (37 variables)
 - `ONIG_ENCODING_*` (51 macros)
@@ -1498,7 +1452,7 @@ const char* onig_copyright(void);
 - `onigenc_mbclen`
 - `ONIGENC_*` (25 macros)
 - `onigenc_*` (11 functions)
-- `ONIG_*` (5 macros)
+- `ONIG_*` (6 macros)
 - `OnigOptionType`
 - `ONIG_*` (24 macros)
 - `OnigSyntaxType`
@@ -1520,17 +1474,20 @@ const char* onig_copyright(void);
 - `onig_null_warn`
 - `ONIG_NULL_WARN`
 - `ONIG_CHAR_TABLE_SIZE`
+- `struct re_pattern_buffer`
+- `OnigRegexType`
 - `OnigRegex`
 - `regex_t`
 - `OnigCompileInfo`
 - `onig_initialize`
 - `onig_init`
+- `onig_error_code_to_str`
 - `onig_set_warn_func`
 - `onig_reg_init`
 - `onig_new_without_alloc`
+- `onig_new_with_source`
 - `onig_*` (5 functions)
-- `onig_*` (8 functions)
-- `onig_*` (5 functions)
-- `onig_*` (19 functions)
+- `onig_*` (15 functions)
+- `onig_*` (20 functions)
 - `onig_*` (5 functions)
 
