@@ -62,7 +62,7 @@ the pattern began with them.
 Raises [`Naraku::ParseError`](Naraku/ParseError.md) on an error of the pattern, [`Naraku::Error`](Naraku/C/Error.md) on
 an error of the options, and `ArgumentError` for an unknown option.
 
-Defined in `lib/naraku/parse.rb`.
+Defined in `lib/naraku/parse.rb`. Calls [`nk_parse`](../c/naraku/syntax.md#nk_parse), [`nk_parse_result_warnings`](../c/naraku/syntax.md#nk_parse_result_warnings), [`nk_parse_result_execution_settings`](../c/naraku/syntax.md#nk_parse_result_execution_settings), [`nk_parse_result_limits`](../c/naraku/syntax.md#nk_parse_result_limits), [`nk_parse_result_root`](../c/naraku/syntax.md#nk_parse_result_root), [`nk_parse_result_capture_entries`](../c/naraku/syntax.md#nk_parse_result_capture_entries), [`nk_parse_result_num_capture_groups`](../c/naraku/syntax.md#nk_parse_result_num_capture_groups), [`nk_parse_result_has_named_captures`](../c/naraku/syntax.md#nk_parse_result_has_named_captures), [`nk_parse_result_free`](../c/naraku/syntax.md#nk_parse_result_free) (through [`Naraku::C.parse`](Naraku/C.md#parse), [`Naraku::C.parse_result_warnings`](Naraku/C.md#parse_result_warnings), [`Naraku::C.parse_result_execution_settings`](Naraku/C.md#parse_result_execution_settings), [`Naraku::C.parse_result_limits`](Naraku/C.md#parse_result_limits), [`Naraku::C.parse_result_root`](Naraku/C.md#parse_result_root), [`Naraku::C.parse_result_capture_entries`](Naraku/C.md#parse_result_capture_entries), [`Naraku::C.node_t`](Naraku/C.md#node_t), [`Naraku::C.parse_result_num_capture_groups`](Naraku/C.md#parse_result_num_capture_groups), [`Naraku::C.parse_result_has_named_captures`](Naraku/C.md#parse_result_has_named_captures), [`Naraku::C.parse_result_free`](Naraku/C.md#parse_result_free)).
 
 ### `.parse_fragments`
 

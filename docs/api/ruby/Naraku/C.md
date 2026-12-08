@@ -13,6 +13,7 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - [`Naraku::C::HeadCache`](C/HeadCache.md)
 - [`Naraku::C::MatchingState`](C/MatchingState.md)
 - [`Naraku::C::Node`](C/Node.md)
+- [`Naraku::C::ParseResult`](C/ParseResult.md)
 - [`Naraku::C::Pattern`](C/Pattern.md)
 - [`Naraku::C::PrismEncoding`](C/PrismEncoding.md)
 - [`Naraku::C::Program`](C/Program.md)
@@ -724,6 +725,14 @@ node_t(node)
 
 [`nk_node_t`](../../c/naraku/syntax.md#nk_node_t)
 
+### `.parse`
+
+```ruby
+parse(pattern_bytes, enc, options)
+```
+
+[`nk_parse`](../../c/naraku/syntax.md#nk_parse)
+
 ### `.parse_fragments`
 
 ```ruby
@@ -739,6 +748,70 @@ parse_light(pattern_bytes, enc, options, fixed_encoding, no_encoding, callbacks)
 ```
 
 [`nk_parse_light`](../../c/naraku/syntax.md#nk_parse_light)
+
+### `.parse_result_capture_entries`
+
+```ruby
+parse_result_capture_entries(result)
+```
+
+[`nk_parse_result_capture_entries`](../../c/naraku/syntax.md#nk_parse_result_capture_entries)
+
+### `.parse_result_execution_settings`
+
+```ruby
+parse_result_execution_settings(result)
+```
+
+[`nk_parse_result_execution_settings`](../../c/naraku/syntax.md#nk_parse_result_execution_settings)
+
+### `.parse_result_free`
+
+```ruby
+parse_result_free(result)
+```
+
+[`nk_parse_result_free`](../../c/naraku/syntax.md#nk_parse_result_free)
+
+### `.parse_result_has_named_captures`
+
+```ruby
+parse_result_has_named_captures(result)
+```
+
+[`nk_parse_result_has_named_captures`](../../c/naraku/syntax.md#nk_parse_result_has_named_captures)
+
+### `.parse_result_limits`
+
+```ruby
+parse_result_limits(result)
+```
+
+[`nk_parse_result_limits`](../../c/naraku/syntax.md#nk_parse_result_limits)
+
+### `.parse_result_num_capture_groups`
+
+```ruby
+parse_result_num_capture_groups(result)
+```
+
+[`nk_parse_result_num_capture_groups`](../../c/naraku/syntax.md#nk_parse_result_num_capture_groups)
+
+### `.parse_result_root`
+
+```ruby
+parse_result_root(result)
+```
+
+[`nk_parse_result_root`](../../c/naraku/syntax.md#nk_parse_result_root)
+
+### `.parse_result_warnings`
+
+```ruby
+parse_result_warnings(result)
+```
+
+[`nk_parse_result_warnings`](../../c/naraku/syntax.md#nk_parse_result_warnings)
 
 ### `.pattern_encoding`
 

@@ -198,6 +198,13 @@ const nk_execution_settings_t* ink_parser_execution_settings(const ink_parser_t*
 
 void ink_parser_free(ink_parser_t* parser);
 
+struct nk_parse_result {
+  ink_parser_t parser;
+  nk_node_t* root;
+  nk_capture_entry_t* capture_entries;
+  size_t capture_entries_len;
+};
+
 /** When recovering from the errors, the error is the first one found. */
 nk_error_t ink_parse_light(ink_parser_t* parser);
 

@@ -545,9 +545,24 @@ static inline nk_parser_options_t nk_parser_options_default(void) {
 typedef struct nk_parse_result nk_parse_result_t;
 
 /**
- * Parses the pattern, numbering the captures and resolving the references, into
- * `*out_result`, NULL on an error, with the error and its place in the pattern
- * in `*out_error` (if not NULL). The pattern must live as long as the result.
+ * An entry of the captures of a parsed pattern: the numbers of the groups of a
+ * name or, in a pattern without names, the number of a group.
+ */
+typedef struct {
+  const uint8_t* name_bytes;  // NULL in a pattern without names
+  const uint8_t* name_bytes_end;
+  // In the first group of the name.
+  size_t name_offset;
+  size_t name_length;
+  const uint32_t* capture_nums;
+  size_t capture_nums_len;
+} nk_capture_entry_t;
+
+/**
+ * Parses the pattern, numbering the captures and resolving the references,
+ * into `*out_result`, with the error and its place in `*out_error` (if not
+ * NULL). The result is NULL only on an error before parsing, and the pattern
+ * must live as long as it.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_parse(
@@ -559,7 +574,7 @@ nk_error_t nk_parse(
   nk_parse_result_t** out_result
 );
 
-/** The nodes live until the result is freed. */
+/** NULL after an error in parsing. The nodes live until the result is freed. */
 NARAKU_EXPORTED_FUNCTION
 const nk_node_t* nk_parse_result_root(const nk_parse_result_t* result);
 
@@ -570,6 +585,21 @@ const nk_parser_warning_t* nk_parse_result_warnings(const nk_parse_result_t* res
 /** The settings live until the result is freed. */
 NARAKU_EXPORTED_FUNCTION
 const nk_execution_settings_t* nk_parse_result_execution_settings(const nk_parse_result_t* result);
+
+/** The limits of the options, lowered by the head of the pattern, live until the result is freed. */
+NARAKU_EXPORTED_FUNCTION
+const nk_pattern_limits_t* nk_parse_result_limits(const nk_parse_result_t* result);
+
+/** With a named group, the groups without a name do not capture, and are not counted. */
+NARAKU_EXPORTED_FUNCTION
+uint32_t nk_parse_result_num_capture_groups(const nk_parse_result_t* result);
+
+NARAKU_EXPORTED_FUNCTION
+bool nk_parse_result_has_named_captures(const nk_parse_result_t* result);
+
+/** The entries live until the result is freed; after an error in parsing, there are none. */
+NARAKU_EXPORTED_FUNCTION
+const nk_capture_entry_t* nk_parse_result_capture_entries(const nk_parse_result_t* result, size_t* out_len);
 
 /** Copies resolved capture numbers for a resolved reference node into `out_capture_nums`. */
 NARAKU_EXPORTED_FUNCTION

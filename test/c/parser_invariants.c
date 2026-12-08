@@ -886,20 +886,59 @@ static void test_parse_result(const void* arg) {
   const nk_execution_settings_t* settings = nk_parse_result_execution_settings(result);
   CHECK_EQ(settings->specified, NK_EXECUTION_SETTING_MAX_PARSE_DEPTH, "the settings");
   CHECK_EQ(settings->pattern_limits.max_parse_depth, 10u, "max_parse_depth");
+  CHECK_EQ(nk_parse_result_limits(result)->max_parse_depth, 10u, "the limits");
+  CHECK_EQ(nk_parse_result_num_capture_groups(result), 2u, "the groups");
+  CHECK(nk_parse_result_has_named_captures(result), "the names");
+  const nk_capture_entry_t* entries = nk_parse_result_capture_entries(result, &len);
+  if (CHECK_EQ(len, 1u, "the entries")) {
+    CHECK(entries[0].name_bytes_end - entries[0].name_bytes == 1 && entries[0].name_bytes[0] == 'a', "the name");
+    CHECK_EQ(entries[0].name_offset, 24u, "the offset of the name");
+    CHECK_EQ(entries[0].capture_nums_len, 2u, "the numbers of the name");
+  }
+  nk_parse_result_free(result);
+
+  pattern = "(a)(b)";
+  p = (const uint8_t*)pattern;
+  CHECK_EQ(
+    nk_parse(p, p + strlen(pattern), &nk_encoding_utf_8, nk_parser_options_default(), NULL, &result),
+    NK_SUCCESS,
+    "unnamed"
+  );
+  entries = nk_parse_result_capture_entries(result, &len);
+  if (CHECK_EQ(len, 2u, "the entries without names")) {
+    CHECK(entries[0].name_bytes == NULL, "no name");
+    CHECK(entries[1].capture_nums_len == 1 && entries[1].capture_nums[0] == 2, "the number of the group");
+  }
+  CHECK(!nk_parse_result_has_named_captures(result), "no names");
   nk_parse_result_free(result);
 }
 
 static void test_parse_error(const void* arg) {
   (void)arg;
-  const char* pattern = "ab(c";
+  const char* pattern = "(*max_parse_depth=10)\\qab(c";
   const uint8_t* p = (const uint8_t*)pattern;
   nk_parser_error_t error;
   nk_parse_result_t* result = NULL;
   nk_error_t err = nk_parse(p, p + strlen(pattern), &nk_encoding_utf_8, nk_parser_options_default(), &error, &result);
   CHECK_EQ(nk_error_category(err), NK_ERROR_CATEGORY_PATTERN, "the error");
-  CHECK(result == NULL, "no result");
   CHECK_EQ(error.error, err, "the error with its place");
-  CHECK_EQ(error.offset, 2u, "the offset");
+  CHECK_EQ(error.offset, 25u, "the offset");
+  if (CHECK(result != NULL, "the result")) {
+    CHECK(nk_parse_result_root(result) == NULL, "no tree");
+    size_t len = 0;
+    nk_parse_result_warnings(result, &len);
+    CHECK_EQ(len, 1u, "the warnings up to the error");
+    CHECK_EQ(
+      nk_parse_result_execution_settings(result)->specified,
+      NK_EXECUTION_SETTING_MAX_PARSE_DEPTH,
+      "the settings"
+    );
+    CHECK_EQ(nk_parse_result_limits(result)->max_parse_depth, 10u, "the limits");
+    nk_parse_result_capture_entries(result, &len);
+    CHECK_EQ(len, 0u, "no entries");
+  }
+  nk_parse_result_free(result);
+  result = NULL;
 
   nk_parser_options_t options = nk_parser_options_default();
   options.case_fold.kind = (nk_case_fold_kind_t)9;

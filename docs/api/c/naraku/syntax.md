@@ -907,6 +907,22 @@ typedef struct nk_parse_result nk_parse_result_t;
 
 The tree of a parsed pattern and what the parser read of the pattern.
 
+## `nk_capture_entry_t`
+
+```c
+typedef struct {
+  const uint8_t* name_bytes;
+  const uint8_t* name_bytes_end;
+  size_t name_offset;
+  size_t name_length;
+  const uint32_t* capture_nums;
+  size_t capture_nums_len;
+} nk_capture_entry_t;
+```
+
+An entry of the captures of a parsed pattern: the numbers of the groups of a
+name or, in a pattern without names, the number of a group.
+
 ## `nk_parse`
 
 ```c
@@ -920,9 +936,10 @@ nk_error_t nk_parse(
 );
 ```
 
-Parses the pattern, numbering the captures and resolving the references, into
-`*out_result`, NULL on an error, with the error and its place in the pattern
-in `*out_error` (if not NULL). The pattern must live as long as the result.
+Parses the pattern, numbering the captures and resolving the references,
+into `*out_result`, with the error and its place in `*out_error` (if not
+NULL). The result is NULL only on an error before parsing, and the pattern
+must live as long as it.
 
 ## `nk_parse_result_root`
 
@@ -930,7 +947,7 @@ in `*out_error` (if not NULL). The pattern must live as long as the result.
 const nk_node_t* nk_parse_result_root(const nk_parse_result_t* result);
 ```
 
-The nodes live until the result is freed.
+NULL after an error in parsing. The nodes live until the result is freed.
 
 ## `nk_parse_result_warnings`
 
@@ -947,6 +964,38 @@ const nk_execution_settings_t* nk_parse_result_execution_settings(const nk_parse
 ```
 
 The settings live until the result is freed.
+
+## `nk_parse_result_limits`
+
+```c
+const nk_pattern_limits_t* nk_parse_result_limits(const nk_parse_result_t* result);
+```
+
+The limits of the options, lowered by the head of the pattern, live until the result is freed.
+
+## `nk_parse_result_num_capture_groups`
+
+```c
+uint32_t nk_parse_result_num_capture_groups(const nk_parse_result_t* result);
+```
+
+With a named group, the groups without a name do not capture, and are not counted.
+
+## `nk_parse_result_has_named_captures`
+
+```c
+bool nk_parse_result_has_named_captures(const nk_parse_result_t* result);
+```
+
+(No description.)
+
+## `nk_parse_result_capture_entries`
+
+```c
+const nk_capture_entry_t* nk_parse_result_capture_entries(const nk_parse_result_t* result, size_t* out_len);
+```
+
+The entries live until the result is freed; after an error in parsing, there are none.
 
 ## `nk_node_get_resolved_capture_nums`
 
@@ -1135,4 +1184,5 @@ options or a class.
 - `nk_class_expr_t`
 - `struct nk_call_node`
 - `nk_parser_options_default`
+- `nk_parse_result_has_named_captures`
 

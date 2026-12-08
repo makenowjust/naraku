@@ -8,8 +8,7 @@
 
 // ============================================================================
 //
-// `Naraku::C`: the tree and the light parser (`naraku/syntax.h`);
-// `Naraku::Internal`: the parser (`naraku/internal/syntax.h`).
+// `Naraku::C`: the parser (`naraku/syntax.h`).
 //
 // ============================================================================
 
@@ -17,88 +16,65 @@
 #define SET(h, key, value) rb_hash_aset((h), SYM(key), (value))
 
 // ----------------------------------------------------------------------------
-// `Naraku::Internal::Parser`: an `ink_parser_t` and the copy of its pattern
+// `Naraku::C::ParseResult`: an `nk_parse_result_t` and the copy of its pattern
 // ----------------------------------------------------------------------------
 
-typedef enum {
-  PARSER_NEW,
-  PARSER_INITIALIZED,
-  PARSER_FREED,
-} parser_state_t;
-
-// The parser keeps the resolved tree for the compiler in C until it is freed:
-// the GC is told of the memory of its arena (`kept_size`).
+// The result keeps the tree for the compiler in C until it is freed: the GC is
+// told of the memory of its arena (`kept_size`).
 typedef struct {
-  ink_parser_t parser;
+  // `NULL` after `parse_result_free`.
+  nk_parse_result_t* result;
   uint8_t* pattern;
-  parser_state_t state;
-  bool parsed;
+  size_t pattern_len;
   size_t kept_size;
   int encindex;
-} parser_data_t;
+} parse_result_data_t;
 
-static void forget_tree(parser_data_t* data) {
+static void forget_parse_result(parse_result_data_t* data) {
+  data->result = NULL;
   if (data->kept_size > 0) {
     rb_gc_adjust_memory_usage(-(ssize_t)data->kept_size);
     data->kept_size = 0;
   }
+  xfree(data->pattern);
+  data->pattern = NULL;
 }
 
-static void parser_data_free(void* ptr) {
-  parser_data_t* data = (parser_data_t*)ptr;
-  if (data->state == PARSER_INITIALIZED) {
-    ink_parser_free(&data->parser);
-  }
-  forget_tree(data);
-  xfree(data->pattern);
+static void parse_result_data_free(void* ptr) {
+  parse_result_data_t* data = (parse_result_data_t*)ptr;
+  nk_parse_result_free(data->result);
+  forget_parse_result(data);
   xfree(data);
 }
 
-static const rb_data_type_t parser_type = {
-  .wrap_struct_name = "Naraku::Internal::Parser",
-  .function = {.dmark = NULL, .dfree = parser_data_free, .dsize = NULL},
+static const rb_data_type_t parse_result_type = {
+  .wrap_struct_name = "Naraku::C::ParseResult",
+  .function = {.dmark = NULL, .dfree = parse_result_data_free, .dsize = NULL},
   .flags = RUBY_TYPED_FREE_IMMEDIATELY,
 };
 
-static VALUE parser_alloc(VALUE klass) {
-  parser_data_t* data;
-  VALUE obj = TypedData_Make_Struct(klass, parser_data_t, &parser_type, data);
-  data->pattern = NULL;
-  data->state = PARSER_NEW;
-  data->parsed = false;
-  data->kept_size = 0;
-  data->encindex = 0;
-  return obj;
-}
+static VALUE c_cParseResult;
 
-static parser_data_t* parser_get(VALUE obj) {
-  parser_data_t* data = (parser_data_t*)rb_check_typeddata(obj, &parser_type);
-  if (data->state == PARSER_NEW) {
-    rb_raise(rb_eArgError, "the parser is not initialized");
-  }
-  if (data->state == PARSER_FREED) {
-    rb_raise(rb_eArgError, "the parser is freed");
+static parse_result_data_t* parse_result_get(VALUE obj) {
+  parse_result_data_t* data = (parse_result_data_t*)rb_check_typeddata(obj, &parse_result_type);
+  if (data->result == NULL) {
+    rb_raise(rb_eArgError, "the parse result is freed");
   }
   return data;
 }
 
-static void keep_tree(parser_data_t* data) {
-  data->kept_size = data->parser.arena.size;
-  rb_gc_adjust_memory_usage((ssize_t)data->kept_size);
-}
-
 // ----------------------------------------------------------------------------
-// `Naraku::C::Node`: an `nk_node_t` in the arena of its parser
+// `Naraku::C::Node`: an `nk_node_t` in the tree of its parse result
 // ----------------------------------------------------------------------------
 
 typedef struct {
-  // The node lives until the parser is freed.
-  VALUE parser;
-  nk_node_t* node;
+  // The node lives until the parse result is freed.
+  VALUE result;
+  const nk_node_t* node;
 } node_data_t;
 
 static void node_data_mark(void* ptr) {
-  rb_gc_mark(((node_data_t*)ptr)->parser);
+  rb_gc_mark(((node_data_t*)ptr)->result);
 }
 
 static const rb_data_type_t node_type = {
@@ -109,24 +85,24 @@ static const rb_data_type_t node_type = {
 
 static VALUE c_cNode;
 
-static VALUE node_new(VALUE parser, nk_node_t* node) {
+static VALUE node_new(VALUE result, const nk_node_t* node) {
   node_data_t* data;
   VALUE obj = TypedData_Make_Struct(c_cNode, node_data_t, &node_type, data);
-  data->parser = parser;
+  data->result = result;
   data->node = node;
   return obj;
 }
 
-static nk_node_t* node_get(VALUE obj, parser_data_t** out_parser) {
+static const nk_node_t* node_get(VALUE obj, parse_result_data_t** out_result) {
   node_data_t* data = (node_data_t*)rb_check_typeddata(obj, &node_type);
-  *out_parser = parser_get(data->parser);
+  *out_result = parse_result_get(data->result);
   return data->node;
 }
 
 const nk_node_t* naraku_c_node_get(VALUE node, const ink_parser_t** out_parser) {
-  parser_data_t* data;
+  parse_result_data_t* data;
   const nk_node_t* n = node_get(node, &data);
-  *out_parser = &data->parser;
+  *out_parser = &data->result->parser;
   return n;
 }
 
@@ -161,52 +137,36 @@ nk_parser_options_t naraku_c_parser_options_get(VALUE value) {
 // The parser
 // ----------------------------------------------------------------------------
 
-static VALUE c_parser_init(VALUE self, VALUE pattern_bytes, VALUE enc, VALUE options, VALUE parser) {
+static VALUE c_parse(VALUE self, VALUE pattern_bytes, VALUE enc, VALUE options) {
   StringValue(pattern_bytes);
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
   nk_parser_options_t opts = naraku_c_parser_options_get(options);
-  parser_data_t* data = (parser_data_t*)rb_check_typeddata(parser, &parser_type);
-  if (data->state != PARSER_NEW) {
-    rb_raise(rb_eArgError, "the parser is already initialized");
-  }
+  parse_result_data_t* data;
+  VALUE obj = TypedData_Make_Struct(c_cParseResult, parse_result_data_t, &parse_result_type, data);
+  data->result = NULL;
+  data->kept_size = 0;
+  data->encindex = rb_enc_get_index(pattern_bytes);
+  data->pattern_len = NARAKU_BYTES_LEN(pattern_bytes);
+  data->pattern = ALLOC_N(uint8_t, data->pattern_len > 0 ? data->pattern_len : 1);
+  memcpy(data->pattern, RSTRING_PTR(pattern_bytes), data->pattern_len);
 
-  size_t len = NARAKU_BYTES_LEN(pattern_bytes);
-  uint8_t* pattern = ALLOC_N(uint8_t, len > 0 ? len : 1);
-  memcpy(pattern, RSTRING_PTR(pattern_bytes), len);
-  nk_error_t err = ink_parser_init(pattern, pattern + len, encoding, encoding->scheme, opts, &data->parser);
-  if (err != NK_SUCCESS) {
-    xfree(pattern);
+  nk_parser_error_t error;
+  nk_error_t err = nk_parse(data->pattern, data->pattern + data->pattern_len, encoding, opts, &error, &data->result);
+  if (data->result == NULL) {
     naraku_c_check_error(err);
   }
-  data->pattern = pattern;
-  data->encindex = rb_enc_get_index(pattern_bytes);
-  data->state = PARSER_INITIALIZED;
-  return Qnil;
+  data->kept_size = data->result->parser.arena.size;
+  rb_gc_adjust_memory_usage((ssize_t)data->kept_size);
+  VALUE h = rb_hash_new();
+  SET(h, "error", INT2FIX(error.error));
+  SET(h, "offset", SIZET2NUM(error.offset));
+  SET(h, "length", SIZET2NUM(error.length));
+  return rb_assoc_new(h, obj);
 }
 
-static VALUE c_parser_parse(VALUE self, VALUE parser) {
-  parser_data_t* data = parser_get(parser);
-  if (data->parsed) {
-    rb_raise(rb_eArgError, "the pattern is already parsed");
-  }
-  data->parsed = true;
-  nk_node_t* node = NULL;
-  naraku_c_check_error(ink_parser_parse(&data->parser, &node));
-  return node != NULL ? node_new(parser, node) : Qnil;
-}
-
-static VALUE c_parser_postprocess(VALUE self, VALUE parser, VALUE root_node) {
-  parser_data_t* data = parser_get(parser);
-  parser_data_t* owner;
-  nk_node_t* node = node_get(root_node, &owner);
-  if (owner != data) {
-    rb_raise(rb_eArgError, "the node is of another parser");
-  }
-  naraku_c_check_error(ink_parser_postprocess(&data->parser, node));
-  if (data->kept_size == 0) {
-    keep_tree(data);
-  }
-  return Qnil;
+static VALUE c_parse_result_root(VALUE self, VALUE result) {
+  const nk_node_t* root = nk_parse_result_root(parse_result_get(result)->result);
+  return root != NULL ? node_new(result, root) : Qnil;
 }
 
 VALUE naraku_c_parser_warnings_new(const nk_parser_warning_t* warnings, size_t len) {
@@ -230,120 +190,68 @@ VALUE naraku_c_execution_settings_new(const nk_execution_settings_t* settings) {
   return h;
 }
 
-static VALUE c_parser_warnings(VALUE self, VALUE parser) {
-  parser_data_t* data = parser_get(parser);
+static VALUE c_parse_result_warnings(VALUE self, VALUE result) {
   size_t len = 0;
-  const nk_parser_warning_t* warnings = ink_parser_warnings(&data->parser, &len);
+  const nk_parser_warning_t* warnings = nk_parse_result_warnings(parse_result_get(result)->result, &len);
   VALUE ary = naraku_c_parser_warnings_new(warnings, len);
-  RB_GC_GUARD(parser);
+  RB_GC_GUARD(result);
   return ary;
 }
 
-static VALUE c_parser_execution_settings(VALUE self, VALUE parser) {
-  parser_data_t* data = parser_get(parser);
-  VALUE h = naraku_c_execution_settings_new(ink_parser_execution_settings(&data->parser));
-  RB_GC_GUARD(parser);
+static VALUE c_parse_result_execution_settings(VALUE self, VALUE result) {
+  VALUE h = naraku_c_execution_settings_new(nk_parse_result_execution_settings(parse_result_get(result)->result));
+  RB_GC_GUARD(result);
   return h;
 }
 
-static VALUE c_parser_free(VALUE self, VALUE parser) {
-  parser_data_t* data = parser_get(parser);
-  ink_parser_free(&data->parser);
-  data->state = PARSER_FREED;
-  forget_tree(data);
-  xfree(data->pattern);
-  data->pattern = NULL;
-  return Qnil;
+static VALUE c_parse_result_limits(VALUE self, VALUE result) {
+  VALUE h = naraku_c_pattern_limits_new(nk_parse_result_limits(parse_result_get(result)->result));
+  RB_GC_GUARD(result);
+  return h;
 }
 
-// ----------------------------------------------------------------------------
-// The fields of a parser
-// ----------------------------------------------------------------------------
+static VALUE c_parse_result_num_capture_groups(VALUE self, VALUE result) {
+  return UINT2NUM(nk_parse_result_num_capture_groups(parse_result_get(result)->result));
+}
+
+static VALUE c_parse_result_has_named_captures(VALUE self, VALUE result) {
+  return NK_RBOOL(nk_parse_result_has_named_captures(parse_result_get(result)->result));
+}
+
+static VALUE c_parse_result_capture_entries(VALUE self, VALUE result) {
+  parse_result_data_t* data = parse_result_get(result);
+  size_t len = 0;
+  const nk_capture_entry_t* entries = nk_parse_result_capture_entries(data->result, &len);
+  VALUE ary = rb_ary_new_capa((long)len);
+  for (size_t i = 0; i < len; i++) {
+    const nk_capture_entry_t* entry = &entries[i];
+    VALUE name = Qnil;
+    if (entry->name_bytes != NULL) {
+      name = rb_str_new((const char*)entry->name_bytes, (long)(entry->name_bytes_end - entry->name_bytes));
+      rb_enc_associate_index(name, data->encindex);
+    }
+    VALUE h = rb_hash_new();
+    SET(h, "name", name);
+    SET(h, "name_offset", SIZET2NUM(entry->name_offset));
+    SET(h, "name_length", SIZET2NUM(entry->name_length));
+    SET(h, "capture_nums", naraku_c_codes_new(entry->capture_nums, entry->capture_nums_len));
+    rb_ary_push(ary, h);
+  }
+  RB_GC_GUARD(result);
+  return ary;
+}
+
+static VALUE c_parse_result_free(VALUE self, VALUE result) {
+  parse_result_data_t* data = parse_result_get(result);
+  nk_parse_result_free(data->result);
+  forget_parse_result(data);
+  return Qnil;
+}
 
 static VALUE pbuf_to_str(const nk_pbuf_t* pbuf, int encindex) {
   VALUE str = rb_str_new((const char*)pbuf->bytes, (long)(pbuf->bytes_end - pbuf->bytes));
   rb_enc_associate_index(str, encindex);
   return str;
-}
-
-static VALUE capture_entries_to_a(const parser_data_t* data) {
-  const ink_parser_t* parser = &data->parser;
-  VALUE ary = rb_ary_new_capa((long)parser->capture_entries_len);
-  for (size_t i = 0; i < parser->capture_entries_len; i++) {
-    const ink_capture_entry_t* entry = &parser->capture_entries[i];
-    VALUE name = Qnil;
-    VALUE name_offset = Qnil;
-    VALUE name_length = Qnil;
-    if (parser->has_named_captures) {
-      name = pbuf_to_str(&entry->name_buf, data->encindex);
-      name_offset = SIZET2NUM(entry->name_offset);
-      name_length = SIZET2NUM(entry->name_length);
-    }
-    VALUE h = rb_hash_new();
-    SET(h, "name", name);
-    SET(h, "name_offset", name_offset);
-    SET(h, "name_length", name_length);
-    SET(h, "capture_nums", naraku_c_codes_new(entry->capture_nums, entry->capture_nums_len));
-    rb_ary_push(ary, h);
-  }
-  return ary;
-}
-
-static VALUE capture_names_map_to_h(const parser_data_t* data) {
-  const ink_parser_t* parser = &data->parser;
-  VALUE h = rb_hash_new();
-  if (parser->capture_names_map == NULL) {
-    return h;
-  }
-  for (size_t i = 0; i < parser->capture_names_map->buckets_len; i++) {
-    const ink_capture_names_map_bucket_t* bucket = &parser->capture_names_map->buckets[i];
-    if (!bucket->in_use) {
-      continue;
-    }
-    rb_hash_aset(h, pbuf_to_str(&bucket->name_buf, data->encindex), SIZET2NUM(bucket->capture_entry_index));
-  }
-  return h;
-}
-
-static VALUE pattern_offset(const ink_parser_t* parser, const uint8_t* bytes) {
-  return bytes != NULL ? LL2NUM((long long)(bytes - parser->pattern_bytes_begin)) : Qnil;
-}
-
-static VALUE c_parser_t(VALUE self, VALUE parser) {
-  parser_data_t* data = parser_get(parser);
-  const ink_parser_t* p = &data->parser;
-  VALUE pattern =
-    rb_str_new((const char*)p->pattern_bytes_begin, (long)(p->pattern_bytes_end - p->pattern_bytes_begin));
-  rb_enc_associate_index(pattern, data->encindex);
-
-  VALUE h = rb_hash_new();
-  SET(h, "scheme", INT2FIX(p->scheme));
-  SET(h, "ascii_compatible", NK_RBOOL(p->ascii_compatible));
-  SET(h, "pattern_bytes_begin", pattern);
-  SET(h, "extended_mode", NK_RBOOL(p->extended_mode));
-  SET(h, "ignore_case", NK_RBOOL(p->ignore_case));
-  SET(h, "dot_allows_newline", NK_RBOOL(p->dot_allows_newline));
-  SET(h, "char_type_is_ascii_only", NK_RBOOL(p->char_type_is_ascii_only));
-  SET(h, "posix_char_class_is_ascii_only", NK_RBOOL(p->posix_char_class_is_ascii_only));
-  SET(h, "class_sets", NK_RBOOL(p->class_sets));
-  SET(h, "string_escapes", NK_RBOOL(p->string_escapes));
-  SET(h, "unicode_consistent", NK_RBOOL(p->unicode_consistent));
-  SET(h, "strict_escapes", NK_RBOOL(p->strict_escapes));
-  SET(h, "grapheme_cluster_boundaries", NK_RBOOL(p->grapheme_cluster_boundaries));
-  SET(h, "strict_assertion_quantifiers", NK_RBOOL(p->strict_assertion_quantifiers));
-  SET(h, "character_names", NK_RBOOL(p->character_names));
-  SET(h, "possessive_intervals", NK_RBOOL(p->possessive_intervals));
-  SET(h, "case_fold", naraku_c_case_fold_new(p->case_fold));
-  SET(h, "limits", naraku_c_pattern_limits_new(&p->limits));
-  SET(h, "stack_base", ULL2NUM((unsigned long long)p->stack_base));
-  SET(h, "num_capture_groups", UINT2NUM(p->num_capture_groups));
-  SET(h, "has_named_captures", NK_RBOOL(p->has_named_captures));
-  SET(h, "capture_entries", capture_entries_to_a(data));
-  SET(h, "capture_names_map", capture_names_map_to_h(data));
-  SET(h, "error_bytes", pattern_offset(p, p->error_bytes));
-  SET(h, "error_bytes_end", pattern_offset(p, p->error_bytes_end));
-  RB_GC_GUARD(parser);
-  return h;
 }
 
 // ----------------------------------------------------------------------------
@@ -356,7 +264,7 @@ static void set_char_settings(VALUE h, const nk_char_settings_t* settings) {
   SET(h, "charset_mode", INT2FIX(settings->charset_mode));
 }
 
-static VALUE class_expr_to_h(const parser_data_t* data, const nk_class_expr_t* expr) {
+static VALUE class_expr_to_h(const parse_result_data_t* data, const nk_class_expr_t* expr) {
   VALUE h = rb_hash_new();
   SET(h, "type", INT2FIX(expr->type));
   SET(h, "span_offset", SIZET2NUM(expr->span_offset));
@@ -424,19 +332,19 @@ static VALUE class_expr_to_h(const parser_data_t* data, const nk_class_expr_t* e
 }
 
 // `nil` on an error.
-static VALUE resolved_capture_nums(const parser_data_t* data, const nk_node_t* node, size_t count) {
+static VALUE resolved_capture_nums(const parse_result_data_t* data, const nk_node_t* node, size_t count) {
   if (count == 0) {
     return rb_ary_new();
   }
   VALUE heap = 0;
   uint32_t* nums = ALLOCV_N(uint32_t, heap, count);
-  nk_error_t err = ink_node_get_resolved_capture_nums(&data->parser, node, nums);
+  nk_error_t err = nk_node_get_resolved_capture_nums(data->result, node, nums);
   VALUE ary = err == NK_SUCCESS ? naraku_c_codes_new(nums, count) : Qnil;
   ALLOCV_END(heap);
   return ary;
 }
 
-static VALUE node_to_h(const parser_data_t* data, const nk_node_t* node) {
+static VALUE node_to_h(const parse_result_data_t* data, const nk_node_t* node) {
   if (node == NULL) {
     return Qnil;
   }
@@ -613,7 +521,7 @@ static VALUE node_to_h(const parser_data_t* data, const nk_node_t* node) {
 }
 
 static VALUE c_node_t(VALUE self, VALUE node) {
-  parser_data_t* data;
+  parse_result_data_t* data;
   const nk_node_t* root = node_get(node, &data);
   VALUE tree = node_to_h(data, root);
   RB_GC_GUARD(node);
@@ -903,19 +811,20 @@ static VALUE c_parse_fragments(
 void Init_naraku_syntax(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   VALUE mC = rb_define_module_under(mNaraku, "C");
-  VALUE mInternal = rb_define_module_under(mNaraku, "Internal");
-  VALUE cParser = rb_define_class_under(mInternal, "Parser", rb_cObject);
-  rb_define_alloc_func(cParser, parser_alloc);
+  c_cParseResult = rb_define_class_under(mC, "ParseResult", rb_cObject);
+  rb_undef_alloc_func(c_cParseResult);
   c_cNode = rb_define_class_under(mC, "Node", rb_cObject);
   rb_undef_alloc_func(c_cNode);
 
-  rb_define_module_function(mInternal, "parser_init", c_parser_init, 4);
-  rb_define_module_function(mInternal, "parser_parse", c_parser_parse, 1);
-  rb_define_module_function(mInternal, "parser_postprocess", c_parser_postprocess, 2);
-  rb_define_module_function(mInternal, "parser_warnings", c_parser_warnings, 1);
-  rb_define_module_function(mInternal, "parser_execution_settings", c_parser_execution_settings, 1);
-  rb_define_module_function(mInternal, "parser_free", c_parser_free, 1);
-  rb_define_module_function(mInternal, "parser_t", c_parser_t, 1);
+  rb_define_module_function(mC, "parse", c_parse, 3);
+  rb_define_module_function(mC, "parse_result_root", c_parse_result_root, 1);
+  rb_define_module_function(mC, "parse_result_warnings", c_parse_result_warnings, 1);
+  rb_define_module_function(mC, "parse_result_execution_settings", c_parse_result_execution_settings, 1);
+  rb_define_module_function(mC, "parse_result_limits", c_parse_result_limits, 1);
+  rb_define_module_function(mC, "parse_result_num_capture_groups", c_parse_result_num_capture_groups, 1);
+  rb_define_module_function(mC, "parse_result_has_named_captures", c_parse_result_has_named_captures, 1);
+  rb_define_module_function(mC, "parse_result_capture_entries", c_parse_result_capture_entries, 1);
+  rb_define_module_function(mC, "parse_result_free", c_parse_result_free, 1);
   rb_define_module_function(mC, "node_t", c_node_t, 1);
   rb_define_module_function(mC, "parse_light", c_parse_light, 6);
   rb_define_module_function(mC, "parse_fragments", c_parse_fragments, 6);
