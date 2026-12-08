@@ -111,6 +111,13 @@ class BuildsTest < Minitest::Test
     run_program(output('xallocator', 'xallocator'))
   end
 
+  def test_onigmo_programs_run_on_naraku_and_onigmo
+    build('onigmo_programs')
+    %w[naraku/onigmo_program naraku/oniguruma_program onigmo/onigmo_program].each do |program|
+      run_program(output('onigmo_programs', program))
+    end
+  end
+
   def test_public_headers_do_not_read_the_internal_headers
     build('public_headers')
     read = File.readlines(output('public_headers', 'included.txt'), chomp: true)
@@ -165,7 +172,8 @@ class BuildsTest < Minitest::Test
 
   def listed_sources
     lists = variables('encoding_sources', 'SOURCES', 'NARAKU_COMMON_SOURCES', 'ENCODING_SOURCES', 'NARAKU_SYNTAX_SOURCES',
-                      'NARAKU_PRISM_SOURCES', 'NARAKU_ENGINE_SOURCES', 'NARAKU_COMPILER_SOURCES')
+                      'NARAKU_PRISM_SOURCES', 'NARAKU_ENGINE_SOURCES', 'NARAKU_COMPILER_SOURCES',
+                      'NARAKU_ONIGMO_SOURCES', 'NARAKU_ONIGMO_ENCODING_SOURCES')
     sources = lists.delete('SOURCES').map { from_root(directory('encoding_sources'), it) }
     refute_empty sources
     [sources, lists.values.flatten]

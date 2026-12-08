@@ -58,4 +58,7 @@ nk_error_t ink_program_of(
   nk_program_t** out_prog
 );
 
+nk_error_t
+ink_pattern_copy(const nk_pattern_t* pattern, nk_encoding_cache_t* encoding_cache, nk_pattern_t** out_pattern);
+
 #endif  // NARAKU_INTERNAL_COMPILE_H
