@@ -134,6 +134,10 @@ module Generators
         - NARAKU_ENGINE_SOURCES: the matching, on the common sources.
         - NARAKU_COMPILER_SOURCES: the compiler, on the common sources and the
           sources of the parser.
+        - NARAKU_ONIGMO_SOURCES: the API of Onigmo, on the common sources and the
+          sources of the parser, the matching and the compiler.
+        - NARAKU_ONIGMO_ENCODING_SOURCES: the encodings of Onigmo, for a host
+          that does not define them.
         - NARAKU_INIT_ENCODINGS: the encodings that point to the data of the common
           sources, which may be in another library.
 
