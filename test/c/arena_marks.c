@@ -3,6 +3,18 @@
 #include <naraku/error.h>
 #include <naraku/internal/arena.h>
 
+#if defined(__SANITIZE_ADDRESS__)
+#define TEST_ASAN 1
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define TEST_ASAN 1
+#endif
+#endif
+
+#ifdef TEST_ASAN
+#include <sanitizer/asan_interface.h>
+#endif
+
 static void test_release_across_chunks(const void* arg) {
   (void)arg;
   nk_arena_t arena;
@@ -68,8 +80,32 @@ static void test_release_to_an_empty_arena(const void* arg) {
   ink_arena_free(&arena);
 }
 
+#ifdef TEST_ASAN
+static void test_release_poisons(const void* arg) {
+  (void)arg;
+  nk_arena_t arena;
+  ink_arena_init(&arena, 1 << 24);
+  void* before = NULL;
+  CHECK(ink_arena_alloc(&arena, 16, &before) == NK_SUCCESS, "an object before the mark");
+  ink_arena_mark_t mark = ink_arena_mark(&arena);
+  size_t size = arena.size;
+  void* after = NULL;
+  CHECK(ink_arena_alloc(&arena, 100, &after) == NK_SUCCESS, "an object after the mark");
+  CHECK_EQ(arena.size, size, "the object after the mark in the same chunk");
+  CHECK(__asan_address_is_poisoned(after) == 0, "the object is not poisoned");
+  ink_arena_release(&arena, mark);
+  CHECK(__asan_address_is_poisoned(after) != 0, "the first byte released is poisoned");
+  CHECK(__asan_address_is_poisoned((unsigned char*)after + 99) != 0, "the last byte released is poisoned");
+  CHECK(__asan_address_is_poisoned((unsigned char*)before + 15) == 0, "the object before the mark is not poisoned");
+  ink_arena_free(&arena);
+}
+#endif
+
 void arena_marks_register(test_add_fn_t add) {
   add("arena_marks/release_across_chunks", test_release_across_chunks, NULL);
   add("arena_marks/release_in_the_chunk", test_release_in_the_chunk, NULL);
   add("arena_marks/release_to_an_empty_arena", test_release_to_an_empty_arena, NULL);
+#ifdef TEST_ASAN
+  add("arena_marks/release_poisons", test_release_poisons, NULL);
+#endif
 }
