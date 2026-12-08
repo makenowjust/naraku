@@ -82,7 +82,6 @@ nk_error_t ink_parser_init(
 /** When recovering from the errors, the error is the first one found. */
 nk_error_t ink_parse_light(nk_parser_t* parser);
 
-/** The encoding of a pattern, of the one given to read it in, US-ASCII, UTF-8 and ASCII-8BIT. */
 typedef enum {
   /** US-ASCII, not fixed. */
   INK_PATTERN_ENCODING_NOT_FIXED = 0,
@@ -91,7 +90,6 @@ typedef enum {
   INK_PATTERN_ENCODING_ASCII_8BIT,
 } ink_pattern_encoding_t;
 
-/** How the light parser decides the encoding of a pattern, as `nk_pattern_new` does. */
 typedef struct {
   bool fixed_encoding;
   bool no_encoding;
@@ -125,7 +123,6 @@ nk_error_t ink_switched_encoding(
   ink_pattern_encoding_t* out_encoding
 );
 
-/** Whether the names of the groups that the parser has read are in ASCII. */
 bool ink_group_names_in_ascii(const nk_parser_t* parser);
 
 /** A property of strings only under both `string_escapes` and `class_sets`. */

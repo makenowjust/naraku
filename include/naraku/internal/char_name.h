@@ -26,10 +26,8 @@ static inline uint8_t ink_char_name_to_lower(uint8_t c) {
  */
 bool ink_char_name_key(const uint8_t* name, size_t n, uint8_t* key, size_t cap, size_t* out_len);
 
-/** The character of ASCII whose name or alias has the key `key`. */
 bool ink_char_name_ascii_code(const uint8_t* key, size_t len, uint32_t* out_code);
 
-/** Whether the name `name` names a character of ASCII. */
 bool ink_char_name_in_ascii(const uint8_t* name, size_t n);
 
 #endif  // NARAKU_INTERNAL_CHAR_NAME_H
