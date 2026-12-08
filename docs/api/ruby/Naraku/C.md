@@ -880,6 +880,22 @@ program_linear_time(program)
 
 [`nk_program_linear_time`](../../c/naraku/engine.md#nk_program_linear_time)
 
+### `.program_match_limits`
+
+```ruby
+program_match_limits(program)
+```
+
+[`nk_program_match_limits`](../../c/naraku/engine.md#nk_program_match_limits)
+
+### `.program_match_options`
+
+```ruby
+program_match_options(program)
+```
+
+[`nk_program_match_options`](../../c/naraku/engine.md#nk_program_match_options)
+
 ### `.program_new`
 
 ```ruby

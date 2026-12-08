@@ -435,10 +435,6 @@ static inline const uint8_t* ink_str_bytes(const nk_program_t* prog, size_t i) {
 /** Copies `desc`, and returns `NK_ERR_INVALID_PROGRAM` if the verifier rejects it. */
 nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, nk_program_t** out);
 
-const nk_match_limits_t* ink_program_match_limits(const nk_program_t* prog);
-
-const nk_match_options_t* ink_program_match_options(const nk_program_t* prog);
-
 size_t ink_insn_count(void);
 
 const char* ink_insn_name(size_t op);

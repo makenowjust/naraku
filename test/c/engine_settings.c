@@ -74,7 +74,7 @@ static void test_match_options_of_the_program(const void* arg) {
   nk_program_t* prog;
   CHECK_EQ(new_program(false, false, false, NULL, &prog), NK_SUCCESS, "without options");
   CHECK_EQ(
-    ink_program_match_options(prog)->memo_table,
+    nk_program_match_options(prog)->memo_table,
     NK_DEFAULT_MEMO_TABLE_STRATEGY,
     "the default strategy of the memo table"
   );
@@ -83,7 +83,7 @@ static void test_match_options_of_the_program(const void* arg) {
   nk_match_options_t options = {.memo_table = NK_MEMO_TABLE_STRATEGY_EVICT};
   CHECK_EQ(new_program(false, false, false, &options, &prog), NK_SUCCESS, "with options");
   options.memo_table = NK_MEMO_TABLE_STRATEGY_NONE;
-  CHECK_EQ(ink_program_match_options(prog)->memo_table, NK_MEMO_TABLE_STRATEGY_EVICT, "the strategy given, copied");
+  CHECK_EQ(nk_program_match_options(prog)->memo_table, NK_MEMO_TABLE_STRATEGY_EVICT, "the strategy given, copied");
   nk_program_free(prog);
 }
 

@@ -189,10 +189,10 @@ static void test_limits_of_the_state(const void* arg) {
   (void)arg;
   nk_match_limits_t limits = limits_with_timeout(5);
   nk_program_t* prog = new_program(PROGRAM_JUMP_LOOP, &limits);
-  CHECK_EQ(ink_program_match_limits(prog)->match_timeout_ns, 5, "the timeout of the program");
+  CHECK_EQ(nk_program_match_limits(prog)->match_timeout_ns, 5, "the timeout of the program");
   nk_program_t* plain = new_program(PROGRAM_MATCH, NULL);
-  CHECK_EQ(ink_program_match_limits(plain)->match_timeout_ns, NK_DEFAULT_MATCH_TIMEOUT_NS, "the default timeout");
-  CHECK_EQ(ink_program_match_limits(plain)->max_match_stack_size, NK_DEFAULT_MAX_MATCH_STACK_SIZE, "the default");
+  CHECK_EQ(nk_program_match_limits(plain)->match_timeout_ns, NK_DEFAULT_MATCH_TIMEOUT_NS, "the default timeout");
+  CHECK_EQ(nk_program_match_limits(plain)->max_match_stack_size, NK_DEFAULT_MAX_MATCH_STACK_SIZE, "the default");
   nk_program_free(plain);
   nk_matching_state_t* state = new_state();
   fake_clock_t clock = {.now = 0, .step = 1, .calls = 0};

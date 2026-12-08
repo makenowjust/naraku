@@ -194,6 +194,20 @@ bool nk_program_linear_time(const nk_program_t* program);
 NARAKU_EXPORTED_FUNCTION
 size_t nk_program_size(const nk_program_t* program);
 
+/**
+ * Returns the limits of the matchings of the program, those of the pattern
+ * options lowered by the execution settings. They live as long as the program.
+ */
+NARAKU_EXPORTED_FUNCTION
+const nk_match_limits_t* nk_program_match_limits(const nk_program_t* program);
+
+/**
+ * Returns the options of the matchings of the program, those of the pattern
+ * options unless the execution settings write them. They live as long as the program.
+ */
+NARAKU_EXPORTED_FUNCTION
+const nk_match_options_t* nk_program_match_options(const nk_program_t* program);
+
 /** Makes a matching state with no clock, no interrupt check, and the limits and the options of each program. */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_matching_state_new(nk_matching_state_t** out_state);
