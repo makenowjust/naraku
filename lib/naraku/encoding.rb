@@ -61,8 +61,9 @@ module Naraku
     # `(major << 16) | (minor << 8) | update`.
     UNICODE_VERSION = C::UNICODE_VERSION
 
-    # The oldest version of Unicode that `starts_constant?` answers for
-    # (`NK_UNICODE_OLDEST_VERSION`), in the form of `UNICODE_VERSION`.
+    # The oldest version of Unicode that `nk_prism_encoding_starts_constant`
+    # answers for (`NK_UNICODE_OLDEST_VERSION`), in the form of
+    # `UNICODE_VERSION`.
     UNICODE_OLDEST_VERSION = C::UNICODE_OLDEST_VERSION
 
     # A character that `Naraku::Encoding#next_char` reads (`nk_char_t`).
@@ -510,10 +511,9 @@ module Naraku
     end
 
     # Whether the code `code` begins a constant name of Ruby with the charset
-    # of `mode` (`nk_encoding_starts_constant`). Only the Unicode charset uses
-    # `unicode_version`.
-    def starts_constant?(code, mode: :compat, unicode_version: UNICODE_VERSION)
-      C.encoding_starts_constant(@c_encoding, charset_mode(mode), code, unicode_version)
+    # of `mode` (`nk_encoding_starts_constant`).
+    def starts_constant?(code, mode: :compat)
+      C.encoding_starts_constant(@c_encoding, charset_mode(mode), code)
     end
 
     # The codes that have the property of characters `prop` in the charset of

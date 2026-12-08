@@ -28,10 +28,10 @@ typedef struct {
 } nk_prism_encoding_t;
 
 /**
- * Returns whether `code` begins a constant name of Ruby, as
- * `nk_encoding_starts_constant` with the compat charset of the same encoding.
- * A version of Unicode without data is answered as the newest version of the
- * data not after it, or the oldest.
+ * Returns whether `code` begins a constant name of Ruby in the version
+ * `unicode_version` of Unicode, as `nk_encoding_starts_constant` with the
+ * compat charset of the same encoding. A version without data is answered as
+ * the newest version of the data not after it, or the oldest.
  */
 NARAKU_EXPORTED_FUNCTION
 bool nk_prism_encoding_starts_constant(const nk_prism_encoding_t* enc, uint32_t code, uint32_t unicode_version);

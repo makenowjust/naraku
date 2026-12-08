@@ -1125,12 +1125,8 @@ static void op_starts_constant(case_call_t* call) {
   ENC(0);
   uint32_t code;
   nk_charset_mode_t m;
-  uint32_t version;
-  if (
-    case_hex(call, call->args[1], &code) && get_mode(call, "mode", &m) &&
-    get_unicode_version(call, case_option(call, "version", "latest"), &version)
-  ) {
-    case_result_bool(call, NULL, nk_encoding_starts_constant(enc, m, code, version));
+  if (case_hex(call, call->args[1], &code) && get_mode(call, "mode", &m)) {
+    case_result_bool(call, NULL, nk_encoding_starts_constant(enc, m, code));
   }
 }
 
@@ -1642,7 +1638,7 @@ const case_op_t case_encoding_ops[] = {
   {"case_map_code", 3, 3, op_case_map_code, "locale mode"},
   {"case_map_bound", 3, 3, op_case_map_bound, ""},
   {"upper_or_title", 2, 2, op_upper_or_title, ""},
-  {"starts_constant", 2, 2, op_starts_constant, "mode version"},
+  {"starts_constant", 2, 2, op_starts_constant, "mode"},
   {"prism_starts_constant", 2, 2, op_prism_starts_constant, "version"},
   {"grapheme_boundaries", 2, 2, op_grapheme_boundaries, "mode"},
   {"grapheme_breaks", 2, 2, op_grapheme_breaks, "mode"},

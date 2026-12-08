@@ -29,7 +29,7 @@ class CTest < Minitest::Test
   }.freeze
 
   MODE_CALLS = {
-    encoding_prop_kind: [0], encoding_has: [0x61, 0], encoding_starts_constant: [0x41, C::UNICODE_VERSION],
+    encoding_prop_kind: [0], encoding_has: [0x61, 0], encoding_starts_constant: [0x41],
     encoding_string_prop_kind: [0], encoding_char_name_lookup: ['DIGIT ZERO'], encoding_fold: [CASE_FOLD, 0x41],
     encoding_unfold: [CASE_FOLD, [0x61]], encoding_unfold_prefixes: [CASE_FOLD, [0x61]],
     encoding_fold_classes: [CASE_FOLD, 0], encoding_case_map: [C::CASE_MAP_UPCASE, C::CASE_MAP_LOCALE_NONE, nil, 'a', 8],

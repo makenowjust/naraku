@@ -264,12 +264,7 @@ when the charset does not have the property.
 ## `nk_encoding_starts_constant`
 
 ```c
-bool nk_encoding_starts_constant(
-  const nk_encoding_t* enc,
-  nk_charset_mode_t m,
-  uint32_t code,
-  uint32_t unicode_version
-);
+bool nk_encoding_starts_constant(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t code);
 ```
 
 Returns whether the character `code` begins a constant name of Ruby with the

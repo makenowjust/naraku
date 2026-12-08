@@ -57,7 +57,7 @@ static void print_answers(const char* name, const nk_encoding_t* enc, nk_charset
   for (size_t p = 0; p < sizeof(PROPS) / sizeof(PROPS[0]); p++) {
     printf(" %d", nk_encoding_has(enc, m, code, PROPS[p]));
   }
-  printf(" %d", nk_encoding_starts_constant(enc, m, code, NK_UNICODE_VERSION));
+  printf(" %d", nk_encoding_starts_constant(enc, m, code));
   uint32_t codes[NK_MAX_CASE_MAP_LEN + NK_MAX_FOLD_LEN];
   size_t len = nk_encoding_fold(enc, m, nk_case_fold_default(), code, codes);
   printf(" fold");

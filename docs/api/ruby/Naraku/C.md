@@ -566,7 +566,7 @@ encoding_prop_ranges_cached(enc, m, char_prop, cache)
 ### `.encoding_starts_constant`
 
 ```ruby
-encoding_starts_constant(enc, m, code, unicode_version)
+encoding_starts_constant(enc, m, code)
 ```
 
 [`nk_encoding_starts_constant`](../../c/naraku/encoding.md#nk_encoding_starts_constant)

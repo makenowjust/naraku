@@ -30,8 +30,9 @@ charset as `mode:`, `:compat` (the default) or `:consistent`.
 UNICODE_OLDEST_VERSION = C::UNICODE_OLDEST_VERSION
 ```
 
-The oldest version of Unicode that `starts_constant?` answers for
-([`NK_UNICODE_OLDEST_VERSION`](../../c/naraku/unicode_versions.md#nk_unicode_oldest_version)), in the form of `UNICODE_VERSION`.
+The oldest version of Unicode that [`nk_prism_encoding_starts_constant`](../../c/naraku_prism.md#nk_prism_encoding_starts_constant)
+answers for ([`NK_UNICODE_OLDEST_VERSION`](../../c/naraku/unicode_versions.md#nk_unicode_oldest_version)), in the form of
+`UNICODE_VERSION`.
 
 Defined in `lib/naraku/encoding.rb`.
 
@@ -632,12 +633,11 @@ Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_info_is_single_byte_char`
 ### `#starts_constant?`
 
 ```ruby
-starts_constant?(code, mode: :compat, unicode_version: UNICODE_VERSION)
+starts_constant?(code, mode: :compat)
 ```
 
 Whether the code `code` begins a constant name of Ruby with the charset
-of `mode` ([`nk_encoding_starts_constant`](../../c/naraku/encoding.md#nk_encoding_starts_constant)). Only the Unicode charset uses
-`unicode_version`.
+of `mode` ([`nk_encoding_starts_constant`](../../c/naraku/encoding.md#nk_encoding_starts_constant)).
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_starts_constant`](../../c/naraku/encoding.md#nk_encoding_starts_constant) (through [`Naraku::C.encoding_starts_constant`](C.md#encoding_starts_constant)).
 

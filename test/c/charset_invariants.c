@@ -1327,24 +1327,10 @@ bool test_check_constant_start_code(const charset_unit_t* unit, uint32_t code) {
   const nk_encoding_t* enc = unit->encoding;
   nk_charset_mode_t m = unit->mode;
   const ink_charset_t* cs = charset_of(enc, m);
-  static const uint32_t versions[] = {0x0F0000, 0x100000, 0x110000, NK_UNICODE_VERSION};
-  if (cs->kind == INK_CHARSET_KIND_UNICODE) {
-    for (size_t v = 0; v < sizeof(versions) / sizeof(versions[0]); v++) {
-      if (!CHECK_EQ(
-            nk_encoding_starts_constant(enc, m, code, versions[v]),
-            code <= cs->max_code && ink_unicode_is_upper_or_titlecase(code, versions[v]),
-            "%s: 0x%X in 0x%06X",
-            unit->name,
-            code,
-            versions[v]
-          )) {
-        return false;
-      }
-    }
-    return true;
-  }
-  bool expected = constant_start_by_rule(enc, m, code);
-  return CHECK_EQ(nk_encoding_starts_constant(enc, m, code, 0x0F0000), expected, "%s: 0x%X", unit->name, code);
+  bool expected = cs->kind == INK_CHARSET_KIND_UNICODE
+                    ? code <= cs->max_code && ink_unicode_is_upper_or_titlecase(code, NK_UNICODE_VERSION)
+                    : constant_start_by_rule(enc, m, code);
+  return CHECK_EQ(nk_encoding_starts_constant(enc, m, code), expected, "%s: 0x%X", unit->name, code);
 }
 
 static void test_constant_start(const void* arg) {
@@ -1392,10 +1378,10 @@ static void test_prism_encodings(const void* arg) {
     const test_codes_t* valid = test_valid_codes(pair->encoding->scheme);
     for (size_t k = 0; k < valid->count; k += valid->count / 8192 + 1) {
       uint32_t code = valid->codes[k];
-      bool ok = nk_prism_encoding_starts_constant(pair->prism, code, NK_UNICODE_VERSION) ==
-                  nk_encoding_starts_constant(pair->encoding, NK_CHARSET_COMPAT, code, NK_UNICODE_VERSION) &&
-                nk_prism_encoding_starts_constant(pair->prism, code, 0x0F0000) ==
-                  nk_encoding_starts_constant(pair->encoding, NK_CHARSET_COMPAT, code, 0x0F0000);
+      bool latest = nk_encoding_starts_constant(pair->encoding, NK_CHARSET_COMPAT, code);
+      bool oldest = pair->prism->constant_start == NULL ? ink_unicode_is_upper_or_titlecase(code, 0x0F0000) : latest;
+      bool ok = nk_prism_encoding_starts_constant(pair->prism, code, NK_UNICODE_VERSION) == latest &&
+                nk_prism_encoding_starts_constant(pair->prism, code, 0x0F0000) == oldest;
       if (!CHECK(ok, "%s: 0x%X", pair->name, code)) {
         break;
       }

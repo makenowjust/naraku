@@ -24,10 +24,10 @@ An encoding for prism: the scheme of the encoding of Naraku of the same name.
 bool nk_prism_encoding_starts_constant(const nk_prism_encoding_t* enc, uint32_t code, uint32_t unicode_version);
 ```
 
-Returns whether `code` begins a constant name of Ruby, as
-`nk_encoding_starts_constant` with the compat charset of the same encoding.
-A version of Unicode without data is answered as the newest version of the
-data not after it, or the oldest.
+Returns whether `code` begins a constant name of Ruby in the version
+`unicode_version` of Unicode, as `nk_encoding_starts_constant` with the
+compat charset of the same encoding. A version without data is answered as
+the newest version of the data not after it, or the oldest.
 
 ## `nk_prism_regexp_callbacks_t`
 

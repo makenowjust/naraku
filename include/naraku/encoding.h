@@ -234,12 +234,7 @@ bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t cod
  * charset of mode `m`, as Ruby's `rb_sym_constant_char_p`.
  */
 NARAKU_EXPORTED_FUNCTION
-bool nk_encoding_starts_constant(
-  const nk_encoding_t* enc,
-  nk_charset_mode_t m,
-  uint32_t code,
-  uint32_t unicode_version
-);
+bool nk_encoding_starts_constant(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t code);
 
 /** An inclusive range of codes, `first..last`. */
 typedef struct {
