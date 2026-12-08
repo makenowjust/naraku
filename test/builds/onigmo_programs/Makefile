@@ -4,7 +4,7 @@ include $(TOP)sources.mk
 OUT := $(TOP)build/builds/onigmo_programs
 
 # The API of Onigmo with the encodings that the programs use, by sources.mk.
-NARAKU_PROGRAM_ENCODINGS := ascii_8bit us_ascii utf_8
+NARAKU_PROGRAM_ENCODINGS := ascii_8bit us_ascii utf_8 utf_16le utf_32be euc_jp euc_kr gb18030 shift_jis
 NARAKU_PROGRAM_SOURCES := $(NARAKU_COMMON_SOURCES) $(NARAKU_SYNTAX_SOURCES) $(NARAKU_ENGINE_SOURCES) \
   $(NARAKU_COMPILER_SOURCES) $(NARAKU_ONIGMO_SOURCES) \
   $(sort $(foreach e,$(NARAKU_PROGRAM_ENCODINGS),$(NARAKU_ENCODING_$(e)_SOURCES) $(NARAKU_ENCODING_$(e)_ONIGMO_SOURCES)))

@@ -113,12 +113,47 @@ static void check_errors(void) {
   check(strcmp((const char*)message, "undefined error code") != 0, "a message of the error of the pattern");
 }
 
+static int code_to_mbc(OnigEncoding enc, OnigCodePoint code, const char* expected, int len) {
+  UChar buf[ONIGENC_CODE_TO_MBC_MAXLEN];
+  memset(buf, 0, sizeof(buf));
+  int r = ONIGENC_CODE_TO_MBC(enc, code, buf);
+  return memcmp(buf, expected, (size_t)len) == 0 ? r : ONIGERR_INVALID_ARGUMENT;
+}
+
+// The results for the codes and the bytes that are not characters, which Ruby relies on.
+static void check_encodings(void) {
+  OnigEncoding utf_8 = ONIG_ENCODING_UTF8;
+  const UChar* fe = bytes("\xFE\xFF");
+  check(ONIGENC_MBC_TO_CODE(utf_8, fe, fe + 2) == 0xFFFFFFFE, "the code of 0xFE in UTF-8");
+  check(ONIGENC_MBC_TO_CODE(utf_8, fe + 1, fe + 2) == 0xFFFFFFFF, "the code of 0xFF in UTF-8");
+  check(ONIGENC_CODE_TO_MBCLEN(utf_8, 0xD800) == 3, "the length of a surrogate in UTF-8");
+  check(code_to_mbc(utf_8, 0xD800, "\xED\xA0\x80", 3) == 3, "the bytes of a surrogate in UTF-8");
+  check(ONIGENC_CODE_TO_MBCLEN(utf_8, 0xFFFFFFFE) == 1, "the length of the code of 0xFE in UTF-8");
+  check(ONIGENC_CODE_TO_MBCLEN(utf_8, 0x110000) == ONIGERR_TOO_BIG_WIDE_CHAR_VALUE, "a code too big for UTF-8");
+
+  check(ONIGENC_CODE_TO_MBCLEN(ONIG_ENCODING_UTF16_LE, 0x110000) == 4, "the length of a code too big for UTF-16LE");
+  check(code_to_mbc(ONIG_ENCODING_UTF16_LE, 0xDC00, "\x00\xDC", 2) == 2, "the bytes of a surrogate in UTF-16LE");
+  check(code_to_mbc(ONIG_ENCODING_UTF32_BE, 0x110000, "\x00\x11\x00\x00", 4) == 4, "a code too big for UTF-32BE");
+
+  check(ONIGENC_CODE_TO_MBCLEN(ONIG_ENCODING_EUC_JP, 0x8080) == 2, "the length of 0x8080 in EUC-JP");
+  check(code_to_mbc(ONIG_ENCODING_EUC_JP, 0xA1, "\xA1", 1) < 0, "the first byte of a character of EUC-JP");
+  check(
+    ONIGENC_CODE_TO_MBCLEN(ONIG_ENCODING_EUC_KR, 0x10000) == ONIGERR_TOO_BIG_WIDE_CHAR_VALUE,
+    "EUC-KR above 0xFFFF"
+  );
+  check(code_to_mbc(ONIG_ENCODING_EUC_KR, 0xB0, "\xB0", 1) < 0, "the first byte of a character of EUC-KR");
+  check(code_to_mbc(ONIG_ENCODING_EUC_KR, 0xFF, "\xFF", 1) == 1, "an invalid byte of EUC-KR");
+  check(ONIGENC_CODE_TO_MBCLEN(ONIG_ENCODING_GB18030, 0x12345678) == 4, "the length of 4 bytes in GB18030");
+  check(ONIGENC_CODE_TO_MBCLEN(ONIG_ENCODING_SJIS, 0x81) < 0, "the first byte of a character of Shift_JIS");
+}
+
 int main(void) {
   OnigEncoding encodings[] = {ONIG_ENCODING_UTF8};
   check(onig_initialize(encodings, 1) == ONIG_NORMAL, "onig_initialize");
   check_names();
   check_regions();
   check_errors();
+  check_encodings();
   onig_end();
   return failures == 0 ? 0 : 1;
 }
