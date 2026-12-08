@@ -1129,11 +1129,16 @@ static nk_error_t ink_lengths_heap_push(
     if (!both) {
       break;
     }
+    ink_lengths_heap_item_array_t* array = heap;
     INK_ASSERT(i >= 1);
+    size_t index = (i - 1) / 2;
+    ink_lengths_heap_item_array_t* array_2 = heap;
+    size_t index_2 = i;
+    ink_lengths_heap_item_t value = heap->items[i];
     INK_ASSERT(i >= 1);
-    ink_lengths_heap_item_t swapped = heap->items[(i - 1) / 2];
-    heap->items[(i - 1) / 2] = heap->items[i];
-    heap->items[i] = swapped;
+    ink_lengths_heap_item_t value_2 = heap->items[(i - 1) / 2];
+    array->items[index] = value;
+    array_2->items[index_2] = value_2;
     INK_ASSERT(i >= 1);
     i = (i - 1) / 2;
   }
@@ -1171,9 +1176,14 @@ static ink_lengths_heap_item_t ink_lengths_heap_pop(ink_lengths_heap_item_array_
     if (!ink_lengths_later(heap->items[i], heap->items[child])) {
       break;
     }
-    ink_lengths_heap_item_t swapped = heap->items[i];
-    heap->items[i] = heap->items[child];
-    heap->items[child] = swapped;
+    ink_lengths_heap_item_array_t* array = heap;
+    size_t index = i;
+    ink_lengths_heap_item_array_t* array_2 = heap;
+    size_t index_2 = child;
+    ink_lengths_heap_item_t value = heap->items[child];
+    ink_lengths_heap_item_t value_2 = heap->items[i];
+    array->items[index] = value;
+    array_2->items[index_2] = value_2;
     i = child;
   }
   return top;

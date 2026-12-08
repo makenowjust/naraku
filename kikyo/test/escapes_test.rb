@@ -68,6 +68,19 @@ class EscapesTest < Minitest::Test
     assert_equal %w[arena arena], arenas(escapes, IR::ArrayLiteral, IR::Call)
   end
 
+  def test_a_multiple_assignment_puts_the_value_in_the_original_array
+    escapes = analyze(<<~RUBY)[:f]
+      #: (Array[Array[u32]] a) -> void
+      def f(a)
+        other = [] #: Array[Array[u32]]
+        item = [1] #: Array[u32]
+        a, a[0] = other, item
+      end
+    RUBY
+    assert escapes.escapes?(local(escapes, :item))
+    refute escapes.escapes?(local(escapes, :other))
+  end
+
   def test_a_new_result_that_the_caller_only_reads_is_in_scratch
     analyses = analyze(<<~RUBY)
       #: (u32 n) -> Array[u32]

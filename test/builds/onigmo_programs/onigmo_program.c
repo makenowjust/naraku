@@ -89,10 +89,13 @@ static void check_names(void) {
 static void check_regions(void) {
   OnigRegion region;
   onig_region_init(&region);
+  OnigRegion* copy = onig_region_new();
+  check(onig_region_set(&region, 0, 3, 5) == ONIG_NORMAL, "onig_region_set on an empty region");
+  onig_region_copy(copy, &region);
+  check(copy->num_regs == 1 && copy->beg[0] == 3 && copy->end[0] == 5, "the range added to the empty region");
   check(onig_region_resize(&region, 10) == ONIG_NORMAL, "onig_region_resize");
   check(region.num_regs == 10 && region.allocated >= 10, "the size of the region");
   check(onig_region_set(&region, 9, 3, 5) == ONIG_NORMAL, "onig_region_set");
-  OnigRegion* copy = onig_region_new();
   onig_region_copy(copy, &region);
   check(copy->num_regs == 10 && copy->beg[9] == 3 && copy->end[9] == 5, "onig_region_copy");
   onig_region_clear(copy);

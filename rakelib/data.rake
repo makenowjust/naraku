@@ -3,6 +3,7 @@
 require 'digest'
 require 'fileutils'
 require 'open-uri'
+require 'tempfile'
 
 module Downloads
   module UCD
@@ -41,8 +42,6 @@ module Downloads
 
     module_function
 
-    def present?(version) = File.exist?(path_for(version, :ucd, 'UnicodeData.txt'))
-
     def url_for(version, type, file)
       case type
       when :ucd
@@ -72,28 +71,20 @@ module Downloads
     def download(version, type, file)
       url = url_for(version, type, file)
       path = path_for(version, type, file)
+      return if File.file?(path)
+
       FileUtils.mkdir_p(File.dirname(path))
-      mtime = File.mtime(path) if File.exist?(path)
-
-      options = {
-        # Some files under `emoji` fail with the error 520 with `If-Modified-Since`.
-        'If-Modified-Since' => type == :emoji ? nil : mtime&.httpdate,
-      }.compact
-
-      begin
-        URI.open(url, options) do |remote_file| # rubocop:disable Security/Open
-          new_mtime = remote_file.last_modified
-          print "Downloading '#{file}'... "
-          File.open(path, 'wb') do |local_file|
-            IO.copy_stream(remote_file, local_file)
-          end
-          puts "done (#{File.size(path)} bytes, #{new_mtime})."
-          File.utime(new_mtime, new_mtime, path)
+      URI.open(url) do |remote_file| # rubocop:disable Security/Open
+        print "Downloading '#{file}'... "
+        Tempfile.create(['download-', '.tmp'], File.dirname(path)) do |local_file|
+          local_file.binmode
+          IO.copy_stream(remote_file, local_file)
+          local_file.close
+          mtime = remote_file.last_modified
+          File.utime(mtime, mtime, local_file.path) if mtime
+          File.rename(local_file.path, path)
         end
-      rescue OpenURI::HTTPError => e
-        raise e unless e.io.status[0] == '304'
-
-        puts "File '#{file}' is up to date."
+        puts "done (#{File.size(path)} bytes)."
       end
     end
   end
@@ -207,7 +198,7 @@ task data: %w[data:unicode data:mappings]
 namespace :data do
   desc 'Download the UCD of the versions of Unicode that are missing into data/unicode'
   task :unicode do
-    Downloads::UCD.download_versions([UNICODE_VERSION, *UNICODE_OLDER_VERSIONS].reject { Downloads::UCD.present?(it) })
+    Downloads::UCD.download_versions([UNICODE_VERSION, *UNICODE_OLDER_VERSIONS])
   end
 
   desc 'Download the mapping tables that are not in the repository into data/mappings/downloaded'

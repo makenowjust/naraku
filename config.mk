@@ -14,7 +14,7 @@ ECHO = $(ECHO1:0=@ echo)
 MAKEDIRS ?= mkdir -p
 RMALL ?= rm -f -r
 
-HEADERS := $(wildcard $(TOP)include/*.h $(TOP)include/naraku/*.h $(TOP)include/naraku/internal/*.h)
+HEADERS := $(wildcard $(TOP)include/*.h $(TOP)include/naraku/*.h $(TOP)include/naraku/internal/*.h) $(TOP)src/encoding/scheme/common.h
 GENERATED_HEADERS := $(wildcard $(TOP)src/*/generated/*.h $(TOP)src/*/*/generated/*.h)
 SOURCES := $(wildcard $(TOP)src/*.c $(TOP)src/*/*.c $(TOP)src/*/*/*.c $(TOP)src/*/*/*/*.c $(TOP)src/*/*/*/*/*.c)
 

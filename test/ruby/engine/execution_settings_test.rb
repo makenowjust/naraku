@@ -28,7 +28,7 @@ module EngineExecutionSettingsTest
         assert_equal DEFAULTS.merge(field => expected), prog.match_limits, "#{field}: #{written} written"
       end
       prog = compile("#{switch.call(1_000)}a")
-      assert_equal DEFAULTS.merge(field => [DEFAULTS[field], 1_000].min), prog.match_limits, field
+      assert_equal DEFAULTS.merge(field => 1_000), prog.match_limits, field
     end
   end
 
@@ -85,6 +85,7 @@ module EngineExecutionSettingsTest
       [nil, 80, 64, 0].zip(results) do |limit, result|
         prog = compile("(**memo_table=#{strategy})#{EXPONENTIAL}",
                        match_limits: limit && { max_memo_table_size: limit })
+        prog.clock_step = 1_000_000
         prog.match_limits = { match_timeout_ns: 100_000_000 }
         name = "#{strategy} within #{limit.inspect}"
         assert_equal result, visits_or_error(prog, 'a' * 300), name

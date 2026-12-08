@@ -283,8 +283,9 @@ module Kikyo
       case ir
       when IR::Assign then assign(ir.target, value(ir.value))
       when IR::MultiAssign
+        receivers = ir.targets.map { target_receiver(it) }
         values = ir.values.map { value(it) }
-        ir.targets.zip(values) { |target, nodes| assign(target, nodes) }
+        ir.targets.zip(values, receivers) { |target, nodes, receiver| assign(target, nodes, receiver) }
       when IR::Push then write(ir, add(ir, ir.array, :items, ir.value))
       when IR::MapPut then put(ir, ir.map, ir.key, ir.value)
       when IR::SetAdd then add(ir, ir.set, :items, ir.item)
@@ -377,17 +378,26 @@ module Kikyo
       nodes
     end
 
-    def assign(target, nodes)
+    def target_receiver(target)
+      case target
+      when IR::FieldTarget then [@self]
+      when IR::InstanceFieldTarget then value(target.instance)
+      when IR::MemberTarget then value(target.base)
+      when IR::ElementTarget
+        array = value(target.array)
+        value(target.index)
+        array
+      end
+    end
+
+    def assign(target, nodes, receiver = target_receiver(target))
       case target
       when IR::LocalTarget then bind(target.local, nodes)
-      when IR::FieldTarget then store([@self], target.field.name, nodes)
-      when IR::InstanceFieldTarget then store(value(target.instance), target.field.name, nodes)
+      when IR::FieldTarget, IR::InstanceFieldTarget then store(receiver, target.field.name, nodes)
       when IR::ElementTarget
-        value(target.index)
-        array = value(target.array)
-        write(target, array)
-        store(array, :items, nodes)
-      when IR::MemberTarget then store(value(target.base), target.field, nodes)
+        write(target, receiver)
+        store(receiver, :items, nodes)
+      when IR::MemberTarget then store(receiver, target.field, nodes)
       else raise ArgumentError, "unknown target #{target.class}"
       end
     end

@@ -680,7 +680,9 @@ module EngineMemoTest
   def test_timeout_in_absence
     { '(?<=(?=\A(?~(?:a|aa)*b)))' => [0, 0], '(?<=\A(?~b(?:a|aa)*))\z' => [60, 60] }.each do |source, range|
       regexp = new_regexp(source.b, ENC)
-      regexp.program.match_limits = { match_timeout_ns: 1 }
+      program = regexp.program(ENC)
+      program.clock_step = 1_000_000
+      program.match_limits = { match_timeout_ns: 1 }
       error = assert_raises(Naraku::Error, source) { search(regexp, 'a' * 60, :never) }
       assert_equal 'the matching ran longer than its timeout', error.message, source
       assert_equal [range, [nil]], search(regexp, 'a' * 60, :always), source

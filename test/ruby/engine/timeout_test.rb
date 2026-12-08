@@ -34,6 +34,21 @@ module EngineTimeoutTest
 
   SCANNING_ENGINES = %i[backtrack pike dfa].freeze
 
+  def test_default_clock_measures_elapsed_time
+    prog = program('\A[a-z]*\d', :backtrack)
+    prog.match_limits = { match_timeout_ns: 5_000_000 }
+    calls = 0
+    prog.define_singleton_method(:interrupt?) do
+      calls += 1
+      sleep 0.01 if calls == 2
+      calls > 2
+    end
+    prog.interrupt_after = 2
+    error = assert_raises(Naraku::Error) { prog.match_at('a' * 100_000, 0) }
+    assert_equal Naraku::ErrorCode::MATCH_TIMEOUT, error.code
+    assert_equal 2, calls
+  end
+
   def test_timeout_of_each_engine
     LONG_MATCHINGS.each do |engine, source, string|
       prog = program(source, engine)
@@ -158,7 +173,7 @@ module EngineTimeoutTest
 
   def test_limits_of_the_program_and_of_the_state
     defaults = compile('\A[a-z]*\d').match_limits
-    assert_equal 10_000_000_000, defaults[:match_timeout_ns]
+    assert_equal 0, defaults[:match_timeout_ns]
     prog = compile('\A[a-z]*\d', match_limits: { match_timeout_ns: 1, max_memo_table_size: 1 << 20 })
     assert_equal defaults.merge(match_timeout_ns: 1, max_memo_table_size: 1 << 20), prog.match_limits
     string = 'a' * 100_000
@@ -192,6 +207,7 @@ module EngineTimeoutTest
     LONG_MATCHINGS.each do |engine, source, string|
       prog = program(source, engine)
       calls = 0
+      prog.match_limits = { match_timeout_ns: 1 }
       prog.define_singleton_method(:tick) { raise Raised, (calls += 1).to_s }
       prog.clock_step = CLOCK_STEP
       error = assert_raises(Raised, "#{engine} #{source}") { prog.match_at(string, 0) }

@@ -1,5 +1,3 @@
 build/
-
-# Downloaded by `rake data`.
 /data/unicode/
 /data/mappings/downloaded/

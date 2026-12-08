@@ -85,6 +85,8 @@ $(OUT)/$(1)-$(2).cover.ok: proofs/$(1).c $(DEPS) unreachable_assertions.txt
 endef
 $(foreach h,$(HARNESSES),$(foreach s,$(call schemes_of,$(h)),$(eval $(call proof_rule,$(h),$(s)))))
 
+$(filter $(addprefix $(OUT)/,next_contract-% scan-% count-% offset_of-%),$(PROOFS) $(COVERS)): include/proof_next_contract.h
+
 summary cover-summary:
 	@printf '%-18s %-12s %5s %9s %s\n' harness scheme bound seconds result
 	@$(foreach h,$(HARNESSES),for s in $(call schemes_of,$(h)); do h=$(h); \

@@ -171,9 +171,13 @@ module Kikyo
     def stable(expr, type, base)
       return expr if expr.flat.match?(/\A[a-z_][a-z0-9_]*(?:(?:->|\.)[a-z_][a-z0-9_]*)*\z/)
 
+      text(save_value(base, type, expr))
+    end
+
+    def save_value(base, type, expr)
       name = temp_name(base)
       @out.statement("#{Types.c_value(type)} #{name} = ", expr, ';')
-      text(name)
+      name
     end
 
     def cache_into(lvalue, ir)
@@ -217,11 +221,13 @@ module Kikyo
 
     def element(ir)
       array = operand(value(ir.array), PRIMARY)
-      case ir.which
-      when :index then text("#{array}->items[#{value(ir.index).flat}]")
-      when :first then text("#{array}->items[0]")
-      when :last then text("#{array}->items[#{array}->len - 1]")
-      end
+      text("#{array}->items[#{element_index(ir, array).flat}]")
+    end
+
+    def element_index(ir, array)
+      return value(ir.index) if ir.index
+
+      ir.which == :first ? text('0') : text("#{array}->len - 1", ADDITIVE)
     end
 
     def arith(ir)
@@ -386,16 +392,16 @@ module Kikyo
     def compare_casts(left_ir, right_ir, left, right)
       lt = c_int(left_ir)
       rt = c_int(right_ir)
-      return [left, right] if lt.signed? == rt.signed? || left_ir.is_a?(IR::IntLit) || right_ir.is_a?(IR::IntLit)
+      return [left, right] if lt.signed? == rt.signed?
 
       signed, unsigned = lt.signed? ? [lt, rt] : [rt, lt]
-      return [left, right] if signed.max > unsigned.max
+      literal = left_ir.is_a?(IR::IntLit) || right_ir.is_a?(IR::IntLit)
+      return [left, right] if signed.max > unsigned.max && !literal
 
-      if lt.signed?
-        [text("(#{rt.c})#{operand(left, UNARY)}", UNARY), right]
-      else
-        [left, text("(#{lt.c})#{operand(right, UNARY)}", UNARY)]
-      end
+      type = unsigned.wide? ? unsigned : Types::I64
+      left = text("(#{type.c})#{operand(left, UNARY)}", UNARY) if lt != type
+      right = text("(#{type.c})#{operand(right, UNARY)}", UNARY) if rt != type
+      [left, right]
     end
 
     # The C type of an integer expression as C sees it.

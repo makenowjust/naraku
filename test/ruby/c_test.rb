@@ -840,6 +840,19 @@ class CTest < Minitest::Test
     assert C.program_linear_time(new_program('a*b', cache, no_backtrack: true))
   end
 
+  def test_pike_stack_limit_on_reusing_the_state
+    cache = C.encoding_cache_new
+    large = new_program('(**no_backtrack)(a{200})', cache)
+    small = new_program('(**no_backtrack)(a)', cache)
+    state = C.matching_state_new
+    assert C.match_at(large, state, 'a' * 200, 0).last
+    C.matching_state_set_match_limits(state, PATTERN_OPTIONS[:match_limits].merge(max_match_stack_size: 8192))
+    assert_c_error(C::ERR_MATCH_STACK_LIMIT_EXCEEDED) { C.match_at(large, state, 'a' * 200, 0) }
+    assert C.match_at(small, state, 'a', 0).last
+    C.matching_state_set_match_limits(state, PATTERN_OPTIONS[:match_limits].merge(max_match_stack_size: 1))
+    assert_c_error(C::ERR_MATCH_STACK_LIMIT_EXCEEDED) { C.match_at(small, state, 'a', 0) }
+  end
+
   def test_search
     cache = C.encoding_cache_new
     program = new_program('\G(a)|x*', cache)

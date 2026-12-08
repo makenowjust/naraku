@@ -744,6 +744,41 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'return (code % 2 != 0) == (code < limit);'
   end
 
+  def test_signed_and_unsigned_comparisons
+    _, c = translate(<<~RUBY)
+      #: (i32 a, u32 b) -> bool
+      def less(a, b) = a < b
+
+      #: (i32 a, u32 b) -> bool
+      def equal(a, b) = b == a
+
+      #: (u32 b) -> bool
+      def above_minus_one(b) = b > -1
+    RUBY
+    assert_includes c, 'return (int64_t)a < (int64_t)b;'
+    assert_includes c, 'return (int64_t)b == (int64_t)a;'
+    assert_includes c, 'return (int64_t)b > (int64_t)-1;'
+  end
+
+  def test_a_multiple_assignment_saves_its_array_and_index_before_the_values
+    _, c = translate(<<~RUBY)
+      #: (Array[u32] a, usize i) -> void
+      def assign(a, i)
+        i, a[i] = 1, 2
+      end
+    RUBY
+    assert_includes c, <<~C
+      void ink_sample_assign(ink_u32_array_t* a, size_t i) {
+        ink_u32_array_t* array = a;
+        size_t index = i;
+        size_t value = 1;
+        uint32_t value_2 = 2;
+        i = value;
+        array->items[index] = value_2;
+      }
+    C
+  end
+
   def test_a_comment_of_a_tuple_assigned_to_locals
     _, c = translate(<<~RUBY)
       #: (code_range r) -> u32
@@ -1631,6 +1666,8 @@ class KikyoTest < Minitest::Test
       "#: () -> bool?\ndef f = nil\n" => [2, 'a type out of the subset: bool? (nil of bool)'],
       "#: () -> u64?\ndef f = nil\n" => [2, 'a type out of the subset: u64? (nil of u64)'],
       "#: (i64 x, usize y) -> bool\ndef f(x, y) = x < y\n" => [2, 'i64 that may be negative is compared with usize'],
+      "#: (i64 x, u64 y) -> bool\ndef f(x, y) = x < y\n" => [2, 'i64 and u64 have no common type'],
+      "#: (u32 x, u64 y) -> bool\ndef f(x, y) = y == x + 1\n" => [2, 'i64 and u64 have no common type'],
       "#: (i64 x) -> i64\ndef f(x) = x / 2\n" => [2, '/ of the subset is of a value that is not negative'],
       "#: (u32 x) -> u8\ndef f(x) = 300\n" => [2, '300 is out of u8'],
       "#: (Array[u32] a) -> void\ndef f(a)\n  a.sort!\nend\n" => [3, 'a method of an array out of the subset: sort!'],

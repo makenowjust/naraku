@@ -250,21 +250,21 @@ module Kikyo
     def address_of(lvalue) = lvalue.start_with?('*') ? lvalue.delete_prefix('*') : "&#{lvalue}"
 
     def multi_assign(ir)
-      targets = ir.targets.map { lvalue(it) }
-      values = ir.values.map { value(it).flat }
-      if targets.size == 2 && values == targets.reverse
-        temp = temp_name('swapped')
-        @out.line("#{Types.c_value(ir.targets[0].type)} #{temp} = #{targets[0]};")
-        @out.line("#{targets[0]} = #{targets[1]};")
-        @out.line("#{targets[1]} = #{temp};")
-        return
-      end
-      temps = ir.targets.zip(values).map do |target, v|
-        temp = temp_name('value')
-        @out.line("#{Types.c_value(target.type)} #{temp} = #{v};")
-        temp
-      end
+      targets = ir.targets.map { multi_assign_place(it) }
+      temps = ir.targets.zip(ir.values).map { |target, rhs| save_value('value', target.type, value(rhs)) }
       targets.zip(temps).each { |t, v| @out.line("#{t} = #{v};") }
+    end
+
+    def multi_assign_place(target)
+      case target
+      when IR::ElementTarget, IR::Element
+        array = save_value('array', target.array.type, value(target.array))
+        index = save_value('index', Types::USIZE, element_index(target, array))
+        "#{array}->items[#{index}]"
+      when IR::MemberTarget, IR::Member then "#{multi_assign_place(target.base)}.#{target.field}"
+      when IR::FieldRef then value(target).flat
+      when IR::LocalTarget then target.local.c_name
+      end
     end
 
     # `direct`: whether a function can write its result at the address of
