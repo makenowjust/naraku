@@ -24,7 +24,7 @@ A member, defined in `lib/naraku/node.rb`.
 has_flags?
 ```
 
-Whether a flag is between `(?` and `:`, false for `(?flags)`.
+(No description.)
 
 A member, defined in `lib/naraku/node.rb`.
 
@@ -51,6 +51,7 @@ A member, defined in `lib/naraku/node.rb`.
 ## Without a description
 
 - `#child`
+- `#has_flags?`
 - `#span_length`
 - `#span_offset`
 

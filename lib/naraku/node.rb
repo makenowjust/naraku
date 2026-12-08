@@ -240,11 +240,6 @@ module Naraku
 
     class Group
       include Node
-
-      ##
-      # :attr_reader: has_flags?
-      #
-      # Whether a flag is between `(?` and `:`, false for `(?flags)`.
     end
 
     # An atomic group (`nk_atomic_node_t`).

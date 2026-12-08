@@ -72,7 +72,7 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::Node::Conditional](Naraku/Node/Conditional.md) | 0 | 0 | 11 | 7 |
 | [Naraku::Node::Dot](Naraku/Node/Dot.md) | 0 | 0 | 3 | 3 |
 | [Naraku::Node::GraphemeCluster](Naraku/Node/GraphemeCluster.md) | 0 | 0 | 3 | 2 |
-| [Naraku::Node::Group](Naraku/Node/Group.md) | 0 | 0 | 4 | 3 |
+| [Naraku::Node::Group](Naraku/Node/Group.md) | 0 | 0 | 4 | 4 |
 | [Naraku::Node::Keep](Naraku/Node/Keep.md) | 0 | 0 | 2 | 2 |
 | [Naraku::Node::Literal](Naraku/Node/Literal.md) | 0 | 0 | 6 | 4 |
 | [Naraku::Node::Newline](Naraku/Node/Newline.md) | 0 | 0 | 2 | 2 |
@@ -124,7 +124,7 @@ Ruby by the functions of `Naraku::C`.
 - [Naraku::Node::Conditional](Naraku/Node/Conditional.md): `#has_depth?`, `#has_name?`, `#name`, `#resolved_capture_nums`, `#span_length`, `#span_offset`, `#yes_child`
 - [Naraku::Node::Dot](Naraku/Node/Dot.md): `#allows_newline?`, `#span_length`, `#span_offset`
 - [Naraku::Node::GraphemeCluster](Naraku/Node/GraphemeCluster.md): `#span_length`, `#span_offset`
-- [Naraku::Node::Group](Naraku/Node/Group.md): `#child`, `#span_length`, `#span_offset`
+- [Naraku::Node::Group](Naraku/Node/Group.md): `#child`, `#has_flags?`, `#span_length`, `#span_offset`
 - [Naraku::Node::Keep](Naraku/Node/Keep.md): `#span_length`, `#span_offset`
 - [Naraku::Node::Literal](Naraku/Node/Literal.md): `#case_fold`, `#ignore_case?`, `#span_length`, `#span_offset`
 - [Naraku::Node::Newline](Naraku/Node/Newline.md): `#span_length`, `#span_offset`
