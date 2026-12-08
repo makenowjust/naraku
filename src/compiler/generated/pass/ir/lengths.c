@@ -740,9 +740,10 @@ static nk_error_t ink_lengths_successors(
         compiler,
         arena,
         *out_result,
-        (
-          ink_lengths_edge_t
-        ){.block = term.as.shortest_match.after, .length = (ink_lengths_length_t){.min = 0, .max = 0}}
+        (ink_lengths_edge_t){
+          .block = term.as.shortest_match.after,
+          .length = (ink_lengths_length_t){.min = 0, .max = 0},
+        }
       );
       if (err != NK_SUCCESS) {
         return err;

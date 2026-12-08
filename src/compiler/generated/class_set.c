@@ -1436,7 +1436,7 @@ static nk_error_t ink_class_set_reader_add_node(
       .ranges = ranges,
       .keys = keys,
       .span_offset = span_offset,
-      .span_length = span_length
+      .span_length = span_length,
     }
   );
   if (err != NK_SUCCESS) {

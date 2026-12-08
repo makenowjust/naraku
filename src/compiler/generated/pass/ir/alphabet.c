@@ -187,8 +187,8 @@ nk_error_t ink_alphabet_of(
       .invalid = num_codes,
       .end = (uint32_t)((int64_t)num_codes + 1),
       .final_newline = (uint32_t)final_newline,
-      .ranges = flat
-    }
+      .ranges = flat,
+    },
   };
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }

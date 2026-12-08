@@ -308,7 +308,7 @@ nk_error_t ink_pipeline_lower(
     .nfa = nfa,
     .nfa_too_large = ink_automaton_too_large(automaton),
     .absences = absences,
-    .duplicate_items = ir->duplicate_items
+    .duplicate_items = ir->duplicate_items,
   };
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
