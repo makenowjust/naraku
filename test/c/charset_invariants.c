@@ -243,7 +243,7 @@ static void check_prop(
   CHECK(!named || kind != NK_PROP_UNSUPPORTED, "%s: char_prop %u has a name but no property", unit->name, char_prop);
 
   nk_ranges_t ranges = {0, NULL};
-  nk_error_t err = nk_encoding_prop_ranges(enc, m, char_prop, &ranges);
+  nk_error_t err = nk_encoding_prop_ranges(enc, m, char_prop, cache, &ranges);
   if (kind == NK_PROP_UNSUPPORTED) {
     CHECK(err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY, "%s: char_prop %u: prop_ranges %d", unit->name, char_prop, (int)err);
     for (size_t i = 0; i < valid->count; i += valid->count / 61 + 1) {
@@ -260,20 +260,14 @@ static void check_prop(
     }
     return;
   }
-  if (kind == NK_PROP_STATIC) {
-    if (!CHECK(err == NK_SUCCESS, "%s: char_prop %u: prop_ranges %d", unit->name, char_prop, (int)err)) {
-      return;
-    }
-  } else {
+  if (!CHECK(err == NK_SUCCESS, "%s: char_prop %u: prop_ranges %d", unit->name, char_prop, (int)err)) {
+    return;
+  }
+  if (kind != NK_PROP_STATIC) {
     CHECK(kind == NK_PROP_DERIVED, "%s: char_prop %u: kind %u", unit->name, char_prop, (unsigned)kind);
-    CHECK(err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY, "%s: char_prop %u: prop_ranges %d", unit->name, char_prop, (int)err);
-    err = nk_encoding_prop_ranges_cached(enc, m, char_prop, cache, &ranges);
-    if (!CHECK(err == NK_SUCCESS, "%s: char_prop %u: prop_ranges_cached %d", unit->name, char_prop, (int)err)) {
-      return;
-    }
     nk_ranges_t again = {0, NULL};
     CHECK(
-      nk_encoding_prop_ranges_cached(enc, m, char_prop, cache, &again) == NK_SUCCESS && again.len == ranges.len &&
+      nk_encoding_prop_ranges(enc, m, char_prop, cache, &again) == NK_SUCCESS && again.len == ranges.len &&
         again.ranges == ranges.ranges,
       "%s: char_prop %u: cached twice",
       unit->name,
@@ -361,8 +355,8 @@ static void test_props_shared_cache(const void* arg) {
     for (size_t i = 0; i < sizeof(char_props) / sizeof(char_props[0]); i++) {
       nk_ranges_t expected;
       nk_ranges_t got;
-      nk_error_t err = nk_encoding_prop_ranges_cached(unit->encoding, unit->mode, char_props[i], own, &expected);
-      nk_error_t shared_err = nk_encoding_prop_ranges_cached(unit->encoding, unit->mode, char_props[i], shared, &got);
+      nk_error_t err = nk_encoding_prop_ranges(unit->encoding, unit->mode, char_props[i], own, &expected);
+      nk_error_t shared_err = nk_encoding_prop_ranges(unit->encoding, unit->mode, char_props[i], shared, &got);
       // A compat charset of a table has no derived properties but those of the
       // table.
       if (
@@ -414,22 +408,16 @@ static void test_prop_ranges_sorted_and_apart(const void* arg) {
   for (nk_char_prop_t char_prop = 0; char_prop <= NK_MAX_CHAR_PROP; char_prop++) {
     nk_prop_kind_t kind = nk_encoding_prop_kind(unit->encoding, unit->mode, char_prop);
     nk_ranges_t ranges = {0, NULL};
-    if (kind == NK_PROP_STATIC) {
-      nk_error_t err = nk_encoding_prop_ranges(unit->encoding, unit->mode, char_prop, &ranges);
-      if (CHECK(err == NK_SUCCESS, "%s: char_prop %u: prop_ranges %d", unit->name, char_prop, (int)err)) {
-        check_sorted_and_apart(unit, char_prop, &ranges);
-      }
-    }
-    nk_error_t err = nk_encoding_prop_ranges_cached(unit->encoding, unit->mode, char_prop, cache, &ranges);
+    nk_error_t err = nk_encoding_prop_ranges(unit->encoding, unit->mode, char_prop, cache, &ranges);
     if (kind == NK_PROP_UNSUPPORTED) {
       CHECK(
         err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY,
-        "%s: char_prop %u: prop_ranges_cached %d",
+        "%s: char_prop %u: prop_ranges %d",
         unit->name,
         char_prop,
         (int)err
       );
-    } else if (CHECK(err == NK_SUCCESS, "%s: char_prop %u: prop_ranges_cached %d", unit->name, char_prop, (int)err)) {
+    } else if (CHECK(err == NK_SUCCESS, "%s: char_prop %u: prop_ranges %d", unit->name, char_prop, (int)err)) {
       check_sorted_and_apart(unit, char_prop, &ranges);
     }
   }
@@ -475,14 +463,14 @@ static void test_props(const void* arg) {
       check_prop(unit, char_prop, valid, coverage, cache, NULL, 0);
     }
   }
-  nk_encoding_cache_free(cache);
 
   nk_ranges_t ranges;
   CHECK(
-    nk_encoding_prop_ranges(unit->encoding, unit->mode, NK_MAX_CHAR_PROP + 1, &ranges) != NK_SUCCESS,
+    nk_encoding_prop_ranges(unit->encoding, unit->mode, NK_MAX_CHAR_PROP + 1, cache, &ranges) != NK_SUCCESS,
     "%s: a char_prop beyond the last",
     unit->name
   );
+  nk_encoding_cache_free(cache);
   CHECK(
     !nk_encoding_has(unit->encoding, unit->mode, 0x41, NK_MAX_CHAR_PROP + 1),
     "%s: a char_prop beyond the last",
@@ -561,26 +549,14 @@ static bool collect_classes(fold_collect_t* c) {
   const charset_unit_t* unit = c->unit;
   const nk_encoding_t* enc = unit->encoding;
   const char* name = unit->name;
-  size_t size = nk_encoding_fold_classes(enc, unit->mode, c->case_fold, NULL, 0);
-  uint32_t* data = test_xmalloc((size + 1) * sizeof(uint32_t));
-  bool ok = CHECK_EQ(
-    nk_encoding_fold_classes(enc, unit->mode, c->case_fold, data, size),
-    size,
-    "%s: fold_classes(%u): the size",
-    name,
-    case_fold_id(c->case_fold)
-  );
-  uint32_t* half = test_xmalloc((size / 2 + 1) * sizeof(uint32_t));
-  size_t half_size = nk_encoding_fold_classes(enc, unit->mode, c->case_fold, half, size / 2);
-  ok = CHECK(
-         half_size == size && (size / 2 == 0 || memcmp(half, data, size / 2 * sizeof(uint32_t)) == 0),
-         "%s: fold_classes(%u) with the capacity %zu",
-         name,
-         case_fold_id(c->case_fold),
-         size / 2
-       ) &&
-       ok;
-  free(half);
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "%s: encoding_cache_new", name)) {
+    return false;
+  }
+  const uint32_t* data = NULL;
+  size_t size = 0;
+  nk_error_t err = nk_encoding_fold_classes(enc, unit->mode, c->case_fold, cache, &data, &size);
+  bool ok = CHECK(err == NK_SUCCESS, "%s: fold_classes(%u): %d", name, case_fold_id(c->case_fold), (int)err);
 
   for (size_t i = 0; ok && i < size;) {
     size_t folded_len = data[i];
@@ -618,7 +594,7 @@ static bool collect_classes(fold_collect_t* c) {
     }
     i += 2 + folded_len + count;
   }
-  free(data);
+  nk_encoding_cache_free(cache);
   return ok;
 }
 
@@ -941,13 +917,6 @@ static void test_fold(const void* arg) {
       unit->name,
       case_fold_id(case_fold)
     );
-    uint32_t data[8] = {0};
-    CHECK(
-      nk_encoding_fold_classes(enc, unit->mode, case_fold, data, 8) == 0 && data[0] == 0,
-      "%s: fold_classes with case_fold %u",
-      unit->name,
-      case_fold_id(case_fold)
-    );
   }
 }
 
@@ -1026,7 +995,7 @@ static void check_fold_members_cached(
   free(expected);
 }
 
-static void check_fold_classes_cached(
+static void check_fold_classes_cache(
   nk_encoding_cache_t* cache,
   const char* name,
   const nk_encoding_t* enc,
@@ -1034,34 +1003,26 @@ static void check_fold_classes_cached(
   nk_case_fold_t case_fold
 ) {
   unsigned id = case_fold_id(case_fold);
-  size_t size = nk_encoding_fold_classes(enc, m, case_fold, NULL, 0);
-  uint32_t* expected = test_xmalloc((size + 1) * sizeof(uint32_t));
-  nk_encoding_fold_classes(enc, m, case_fold, expected, size);
   const uint32_t* classes = NULL;
   size_t len = SIZE_MAX;
-  nk_error_t err = nk_encoding_fold_classes_cached(enc, m, case_fold, cache, &classes, &len);
+  nk_error_t err = nk_encoding_fold_classes(enc, m, case_fold, cache, &classes, &len);
   if (!CHECK(
-        err == NK_SUCCESS && classes != NULL && len == size &&
-          (size == 0 || memcmp(classes, expected, size * sizeof(uint32_t)) == 0),
-        "%s/%d: fold_classes_cached(%u): %d, %zu elements of %zu",
+        err == NK_SUCCESS && classes != NULL && len != SIZE_MAX,
+        "%s/%d: fold_classes(%u): %d",
         name,
         (int)m,
         id,
-        (int)err,
-        len,
-        size
+        (int)err
       )) {
-    free(expected);
     return;
   }
-  free(expected);
   check_fold_members_cached(cache, name, enc, m, case_fold, classes, len);
   const uint32_t* again = NULL;
   size_t again_len = SIZE_MAX;
-  err = nk_encoding_fold_classes_cached(enc, m, case_fold, cache, &again, &again_len);
+  err = nk_encoding_fold_classes(enc, m, case_fold, cache, &again, &again_len);
   CHECK(
     err == NK_SUCCESS && again == classes && again_len == len,
-    "%s/%d: fold_classes_cached(%u) again: the same classes",
+    "%s/%d: fold_classes(%u) again: the same classes",
     name,
     (int)m,
     id
@@ -1099,10 +1060,10 @@ static void check_fold_classes_cached(
     bool expected_folded =
       folded_len > 0 && bsearch(&code, folded, folded_len, sizeof(uint32_t), compare_codes) != NULL;
     bool got = !expected_folded;
-    err = nk_encoding_folded_from_others_cached(enc, m, case_fold, cache, code, &got);
+    err = nk_encoding_folded_from_others(enc, m, case_fold, cache, code, &got);
     if (!CHECK(
           err == NK_SUCCESS && got == expected_folded,
-          "%s/%d: folded_from_others_cached(%u) of %X: %d, %d",
+          "%s/%d: folded_from_others(%u) of %X: %d, %d",
           name,
           (int)m,
           id,
@@ -1117,7 +1078,7 @@ static void check_fold_classes_cached(
   free(asked);
 }
 
-static void test_fold_classes_cached(const void* arg) {
+static void test_fold_classes_cache(const void* arg) {
   (void)arg;
   static const nk_case_fold_t invalid[] = {
     {(nk_case_fold_kind_t)2, NK_CASE_FOLD_LOCALE_NONE},
@@ -1134,24 +1095,24 @@ static void test_fold_classes_cached(const void* arg) {
     for (int mi = 0; mi < 2; mi++) {
       nk_charset_mode_t m = (nk_charset_mode_t)mi;
       for (size_t i = 0; i < sizeof(CASE_FOLDS) / sizeof(CASE_FOLDS[0]); i++) {
-        check_fold_classes_cached(cache, name, enc, m, CASE_FOLDS[i]);
+        check_fold_classes_cache(cache, name, enc, m, CASE_FOLDS[i]);
       }
       for (size_t i = 0; i < sizeof(invalid) / sizeof(invalid[0]); i++) {
         const uint32_t* classes = NULL;
         size_t len = 0;
         bool folded = false;
         CHECK_EQ(
-          nk_encoding_fold_classes_cached(enc, m, invalid[i], cache, &classes, &len),
+          nk_encoding_fold_classes(enc, m, invalid[i], cache, &classes, &len),
           NK_ERR_INVALID_CASE_FOLD,
-          "%s/%d: fold_classes_cached with case_fold %u",
+          "%s/%d: fold_classes with case_fold %u",
           name,
           mi,
           case_fold_id(invalid[i])
         );
         CHECK_EQ(
-          nk_encoding_folded_from_others_cached(enc, m, invalid[i], cache, 'a', &folded),
+          nk_encoding_folded_from_others(enc, m, invalid[i], cache, 'a', &folded),
           NK_ERR_INVALID_CASE_FOLD,
-          "%s/%d: folded_from_others_cached with case_fold %u",
+          "%s/%d: folded_from_others with case_fold %u",
           name,
           mi,
           case_fold_id(invalid[i])
@@ -1757,7 +1718,7 @@ void charset_invariants_register(test_add_fn_t add) {
     snprintf(name, sizeof(name), "charset/fold/%.96s", units[i].name);
     add(name, test_fold, &units[i]);
   }
-  add("charset/fold_classes_cached", test_fold_classes_cached, NULL);
+  add("charset/fold_classes_cache", test_fold_classes_cache, NULL);
   add("charset/alphabets_cached", test_alphabets_cached, NULL);
   for (size_t i = 0; i < unit_count; i++) {
     snprintf(name, sizeof(name), "charset/case_map_code/%.96s", units[i].name);

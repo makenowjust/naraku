@@ -69,7 +69,7 @@ module Naraku
       end
 
       #: (C::string_prop_t prop, C::charset_mode_t mode) -> Array[Array[u32]]
-      def string_prop(prop, mode) = C.encoding_string_prop_strings_cached(@enc, mode, prop, @encoding_cache)
+      def string_prop(prop, mode) = C.encoding_string_prop_strings(@enc, mode, prop, @encoding_cache)
 
       #: (C::charset_mode_t mode, bool ascii_only) -> Array[C::range]
       def word(mode, ascii_only) = of_prop(C::CHAR_PROP_WORD, ascii_only, true, mode)
@@ -254,7 +254,7 @@ module Naraku
       end
 
       #: (C::char_prop_t prop, C::charset_mode_t mode) -> Array[C::range]
-      def prop_ranges(prop, mode) = C.encoding_prop_ranges_cached(@enc, mode, prop, @encoding_cache)
+      def prop_ranges(prop, mode) = C.encoding_prop_ranges(@enc, mode, prop, @encoding_cache)
 
       #: (C::char_type_t char_type) -> C::char_prop_t
       def char_type_prop(char_type)

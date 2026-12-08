@@ -65,8 +65,12 @@ static bool indexed_contains(const indexed_strings_t* ix, const uint32_t* codes,
 
 static nk_strings_t unicode_strings(nk_string_prop_t p) {
   nk_strings_t list = {0, 0, NULL};
-  nk_error_t err = nk_encoding_string_prop_strings(&nk_encoding_utf_8, NK_CHARSET_CONSISTENT, p, &list);
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  nk_error_t err = cache != NULL
+                     ? nk_encoding_string_prop_strings(&nk_encoding_utf_8, NK_CHARSET_CONSISTENT, p, cache, &list)
+                     : NK_ERR_MEMORY_ALLOCATION_FAILED;
   CHECK(err == NK_SUCCESS, "UTF-8 %s: %d", PART_NAMES[INDEX(p)], (int)err);
+  nk_encoding_cache_free(cache);
   return list;
 }
 
@@ -362,14 +366,8 @@ static void check_out_of_range(const nk_encoding_t* enc, nk_charset_mode_t m, co
     );
     nk_ranges_t ranges;
     CHECK(
-      nk_encoding_prop_ranges(enc, m, p, &ranges) == NK_ERR_UNSUPPORTED_CHAR_PROPERTY,
+      cache != NULL && nk_encoding_prop_ranges(enc, m, p, cache, &ranges) == NK_ERR_UNSUPPORTED_CHAR_PROPERTY,
       "%s: the ranges of the property of characters %u",
-      name,
-      p
-    );
-    CHECK(
-      cache != NULL && nk_encoding_prop_ranges_cached(enc, m, p, cache, &ranges) == NK_ERR_UNSUPPORTED_CHAR_PROPERTY,
-      "%s: the derived ranges of the property of characters %u",
       name,
       p
     );
@@ -383,9 +381,8 @@ static void check_out_of_range(const nk_encoding_t* enc, nk_charset_mode_t m, co
   cache = nk_encoding_cache_new();
   for (nk_char_prop_t c = NK_MIN_CHAR_PROP; c <= NK_MAX_CHAR_PROP; c++) {
     CHECK(
-      nk_encoding_string_prop_kind(enc, m, c) == NK_PROP_UNSUPPORTED &&
-        nk_encoding_string_prop_strings(enc, m, c, &list) == NK_ERR_UNSUPPORTED_CHAR_PROPERTY && cache != NULL &&
-        nk_encoding_string_prop_strings_cached(enc, m, c, cache, &list) == NK_ERR_UNSUPPORTED_CHAR_PROPERTY,
+      nk_encoding_string_prop_kind(enc, m, c) == NK_PROP_UNSUPPORTED && cache != NULL &&
+        nk_encoding_string_prop_strings(enc, m, c, cache, &list) == NK_ERR_UNSUPPORTED_CHAR_PROPERTY,
       "%s: the strings of the property of strings %u",
       name,
       c
@@ -394,10 +391,8 @@ static void check_out_of_range(const nk_encoding_t* enc, nk_charset_mode_t m, co
   static const uint32_t others[] = {NK_MAX_CHAR_PROP + 1, NK_MIN_STRING_PROP - 1, NK_MAX_STRING_PROP + 1, UINT32_MAX};
   for (size_t i = 0; i < sizeof(others) / sizeof(others[0]); i++) {
     CHECK(
-      nk_encoding_string_prop_kind(enc, m, others[i]) == NK_PROP_UNSUPPORTED &&
-        nk_encoding_string_prop_strings(enc, m, others[i], &list) == NK_ERR_UNSUPPORTED_CHAR_PROPERTY &&
-        cache != NULL &&
-        nk_encoding_string_prop_strings_cached(enc, m, others[i], cache, &list) == NK_ERR_UNSUPPORTED_CHAR_PROPERTY,
+      nk_encoding_string_prop_kind(enc, m, others[i]) == NK_PROP_UNSUPPORTED && cache != NULL &&
+        nk_encoding_string_prop_strings(enc, m, others[i], cache, &list) == NK_ERR_UNSUPPORTED_CHAR_PROPERTY,
       "%s: the strings of the property of strings %u",
       name,
       others[i]
@@ -425,7 +420,7 @@ static void test_strings(const void* arg) {
     nk_strings_t list;
     if (others[i] != enc) {
       CHECK(
-        nk_encoding_string_prop_strings_cached(
+        nk_encoding_string_prop_strings(
           others[i],
           NK_CHARSET_CONSISTENT,
           NK_STRING_PROP_RGI_EMOJI,
@@ -461,16 +456,7 @@ static void test_strings(const void* arg) {
         (int)kind,
         (int)expected_kind
       );
-      nk_strings_t plain = {0, 0, NULL};
-      nk_error_t plain_err = nk_encoding_string_prop_strings(enc, m, p, &plain);
-      nk_error_t err = nk_encoding_string_prop_strings_cached(enc, m, p, cache, &lists[INDEX(p)]);
-      CHECK(
-        plain_err == (expected_kind == NK_PROP_STATIC ? NK_SUCCESS : NK_ERR_UNSUPPORTED_CHAR_PROPERTY),
-        "%s %s: %d without a cache",
-        name,
-        PART_NAMES[INDEX(p)],
-        (int)plain_err
-      );
+      nk_error_t err = nk_encoding_string_prop_strings(enc, m, p, cache, &lists[INDEX(p)]);
       if (!available) {
         CHECK(
           err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY,
@@ -487,17 +473,9 @@ static void test_strings(const void* arg) {
         continue;
       }
       const nk_strings_t* got = &lists[INDEX(p)];
-      if (plain_err == NK_SUCCESS) {
-        CHECK(
-          plain.data == got->data && plain.count == got->count && plain.size == got->size,
-          "%s %s: other strings with a cache",
-          name,
-          PART_NAMES[INDEX(p)]
-        );
-      }
       nk_strings_t again = {0, 0, NULL};
       CHECK(
-        nk_encoding_string_prop_strings_cached(enc, m, p, cache, &again) == NK_SUCCESS && again.data == got->data &&
+        nk_encoding_string_prop_strings(enc, m, p, cache, &again) == NK_SUCCESS && again.data == got->data &&
           again.count == got->count && again.size == got->size,
         "%s %s: other strings from the cache",
         name,
@@ -505,9 +483,9 @@ static void test_strings(const void* arg) {
       );
       nk_strings_t shared = {0, 0, NULL};
       CHECK(
-        nk_encoding_string_prop_strings_cached(enc, m, p, shared_cache, &shared) == NK_SUCCESS &&
-          shared.count == got->count && shared.size == got->size &&
-          memcmp(shared.data, got->data, got->size * sizeof(uint32_t)) == 0,
+        nk_encoding_string_prop_strings(enc, m, p, shared_cache, &shared) == NK_SUCCESS && shared.count == got->count &&
+          shared.size == got->size && memcmp(shared.data, got->data, got->size * sizeof(uint32_t)) == 0 &&
+          (expected_kind != NK_PROP_STATIC || shared.data == got->data),
         "%s %s: other strings from the shared cache",
         name,
         PART_NAMES[INDEX(p)]

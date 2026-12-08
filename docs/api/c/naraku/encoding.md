@@ -292,21 +292,6 @@ typedef struct {
 
 Ranges of codes, sorted, neither overlapping nor adjacent.
 
-## `nk_encoding_prop_ranges`
-
-```c
-nk_error_t nk_encoding_prop_ranges(
-  const nk_encoding_t* enc,
-  nk_charset_mode_t m,
-  nk_char_prop_t char_prop,
-  nk_ranges_t* out_ranges
-);
-```
-
-Writes the ranges of `char_prop`, a `NK_PROP_STATIC` property, to
-`out_ranges`. They may contain codes that are not valid characters of the
-scheme.
-
 ## `nk_encoding_cache_t`
 
 ```c
@@ -333,10 +318,10 @@ void nk_encoding_cache_free(nk_encoding_cache_t* cache);
 
 Frees a cache; the data given from it become invalid.
 
-## `nk_encoding_prop_ranges_cached`
+## `nk_encoding_prop_ranges`
 
 ```c
-nk_error_t nk_encoding_prop_ranges_cached(
+nk_error_t nk_encoding_prop_ranges(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_char_prop_t char_prop,
@@ -345,9 +330,11 @@ nk_error_t nk_encoding_prop_ranges_cached(
 );
 ```
 
-`nk_encoding_prop_ranges` that also derives the ranges of a `NK_PROP_DERIVED`
-property into `cache`. They contain only valid codes, except that a range of
-the four-byte codes of GB18030 may cover invalid codes.
+Writes the ranges of `char_prop` to `out_ranges`: those of a `NK_PROP_STATIC`
+property are static data and may contain codes that are not valid characters
+of the scheme; those of a `NK_PROP_DERIVED` property are derived into `cache`
+and contain only valid codes, except that a range of the four-byte codes of
+GB18030 may cover invalid codes.
 
 ## `nk_strings_t`
 
@@ -381,29 +368,16 @@ nk_error_t nk_encoding_string_prop_strings(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_string_prop_t string_prop,
-  nk_strings_t* out_strings
-);
-```
-
-Writes the strings of `string_prop`, a `NK_PROP_STATIC` property, in the
-codes of the charset of mode `m` to `out_strings`. They are static data,
-without duplicates, in the order of the parts of `NK_STRING_PROP_RGI_EMOJI`,
-each part sorted by the codes.
-
-## `nk_encoding_string_prop_strings_cached`
-
-```c
-nk_error_t nk_encoding_string_prop_strings_cached(
-  const nk_encoding_t* enc,
-  nk_charset_mode_t m,
-  nk_string_prop_t string_prop,
   nk_encoding_cache_t* cache,
   nk_strings_t* out_strings
 );
 ```
 
-`nk_encoding_string_prop_strings` that also builds the strings of a
-`NK_PROP_DERIVED` property into `cache`.
+Writes the strings of `string_prop` in the codes of the charset of mode `m`
+to `out_strings`: static data for a `NK_PROP_STATIC` property, built into
+`cache` for a `NK_PROP_DERIVED` one. They are without duplicates, in the
+order of the parts of `NK_STRING_PROP_RGI_EMOJI`, each part sorted by the
+codes.
 
 ## `nk_char_name_kind_t`
 
@@ -591,24 +565,7 @@ out of 1..`NK_MAX_FOLD_LEN`.
 ## `nk_encoding_fold_classes`
 
 ```c
-size_t nk_encoding_fold_classes(
-  const nk_encoding_t* enc,
-  nk_charset_mode_t m,
-  nk_case_fold_t case_fold,
-  uint32_t* out_elements,
-  size_t cap
-);
-```
-
-Writes at most `cap` elements of the classes of case folding to
-`out_elements`, and returns the number of the elements of all of them, or 0
-for an invalid `case_fold`. A class is a folded sequence and the other codes
-that fold to it (sorted), each its length and then its codes.
-
-## `nk_encoding_fold_classes_cached`
-
-```c
-nk_error_t nk_encoding_fold_classes_cached(
+nk_error_t nk_encoding_fold_classes(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_case_fold_t case_fold,
@@ -618,13 +575,15 @@ nk_error_t nk_encoding_fold_classes_cached(
 );
 ```
 
-`nk_encoding_fold_classes` built into `cache`; `*out_classes` is not NULL,
-also for no class.
+Builds the classes of case folding into `cache` and writes them to
+`out_classes`, not NULL also for no class, and the number of their elements
+to `out_len`. A class is a folded sequence and the sorted other codes that
+fold to it, each its length and then its codes.
 
-## `nk_encoding_folded_from_others_cached`
+## `nk_encoding_folded_from_others`
 
 ```c
-nk_error_t nk_encoding_folded_from_others_cached(
+nk_error_t nk_encoding_folded_from_others(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_case_fold_t case_fold,

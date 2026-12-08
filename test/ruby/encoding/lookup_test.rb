@@ -120,6 +120,19 @@ class EncodingLookupTest < Minitest::Test
     assert_equal UTF_8.string_prop_strings(string_prop), kddi.string_prop_strings(string_prop)
   end
 
+  def test_cache
+    cache = Naraku::C.encoding_cache_new
+    string_prop = Naraku::Encoding.prop_name_lookup('RGI_Emoji_ZWJ_Sequence').string_prop
+    kddi = Naraku::Encoding::UTF8_KDDI
+    assert_equal kddi.string_prop_strings(string_prop, mode: :consistent),
+                 kddi.string_prop_strings(string_prop, mode: :consistent, cache:)
+    assert_equal SHIFT_JIS.prop_ranges('Hiragana', mode: :consistent), SHIFT_JIS.prop_ranges('Hiragana', mode: :consistent, cache:)
+    assert_equal UTF_8.fold_classes, UTF_8.fold_classes(cache:)
+    Naraku::C.encoding_cache_free(cache)
+    assert_raises(ArgumentError) { UTF_8.fold_classes(cache:) }
+    assert_raises(TypeError) { UTF_8.prop_ranges('Alpha', cache: nil) }
+  end
+
   def test_grapheme_boundaries
     assert_equal [0], UTF_8.grapheme_boundaries(''.b)
     assert_equal [0, 6, 7], UTF_8.grapheme_boundaries("か\u{309A}a".b)

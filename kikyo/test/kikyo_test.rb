@@ -454,14 +454,8 @@ class KikyoTest < Minitest::Test
         total
       end
 
-      #: (C::Encoding enc, C::case_fold_t case_fold, usize cap) -> Array[u32]?
-      def classes(enc, case_fold, cap)
-        total, elements = C.encoding_fold_classes(enc, C::CHARSET_COMPAT, case_fold, cap)
-        total <= cap ? elements : nil
-      end
-
       #: (C::Encoding enc, C::EncodingCache cache, C::case_fold_t case_fold) -> Array[u32]
-      def cached_classes(enc, cache, case_fold) = C.encoding_fold_classes_cached(enc, C::CHARSET_COMPAT, case_fold, cache)
+      def classes(enc, cache, case_fold) = C.encoding_fold_classes(enc, C::CHARSET_COMPAT, case_fold, cache)
 
       #: (C::scheme_t scheme, u32 code) -> String
       def encode(scheme, code)
@@ -482,19 +476,13 @@ class KikyoTest < Minitest::Test
     C
     assert_includes header, "typedef struct {\n  nk_unfold_prefix_t* items;\n  size_t len;\n  size_t cap;\n} ink_unfold_prefix_array_t;"
     assert_includes c, <<~C
-      ink_u32_array_t* elements = NULL;
-        elements = ink_u32_array_new_capacity(compiler, arena, cap);
-        size_t total = nk_encoding_fold_classes(enc, NK_CHARSET_COMPAT, case_fold, elements->items, cap);
-        elements->len = total < cap ? total : cap;
-    C
-    assert_includes c, <<~C
       const uint32_t* classes = NULL;
         size_t classes_len = 0;
-        err = nk_encoding_fold_classes_cached(enc, NK_CHARSET_COMPAT, case_fold, cache, &classes, &classes_len);
+        err = nk_encoding_fold_classes(enc, NK_CHARSET_COMPAT, case_fold, cache, &classes, &classes_len);
         if (err != NK_SUCCESS) {
           ink_compiler_throw(compiler, err);
         }
-        encoding_fold_classes_cached = ink_u32_array_view(compiler, arena, classes, classes_len);
+        encoding_fold_classes = ink_u32_array_view(compiler, arena, classes, classes_len);
     C
     assert_includes header, "  result->items = (uint32_t*)items;\n  result->len = len;\n  result->cap = len;\n  return result;\n"
     assert_includes c, <<~C
@@ -524,10 +512,10 @@ class KikyoTest < Minitest::Test
       end
 
       #: (C::Encoding enc, C::EncodingCache cache, C::char_prop_t prop) -> Array[C::range]
-      def ranges(enc, cache, prop) = C.encoding_prop_ranges_cached(enc, C::CHARSET_COMPAT, prop, cache)
+      def ranges(enc, cache, prop) = C.encoding_prop_ranges(enc, C::CHARSET_COMPAT, prop, cache)
 
       #: (C::Encoding enc, C::EncodingCache cache, C::string_prop_t prop) -> Array[Array[u32]]
-      def strings(enc, cache, prop) = C.encoding_string_prop_strings_cached(enc, C::CHARSET_COMPAT, prop, cache)
+      def strings(enc, cache, prop) = C.encoding_string_prop_strings(enc, C::CHARSET_COMPAT, prop, cache)
 
       #: (C::Encoding enc, C::EncodingCache cache, C::char_prop_t prop) -> usize
       def count(enc, cache, prop) = ranges(enc, cache, prop).size
@@ -565,14 +553,14 @@ class KikyoTest < Minitest::Test
     assert_includes header, "typedef struct {\n  nk_range_t* items;\n  size_t len;\n  size_t cap;\n} ink_range_array_t;"
     assert_includes c, <<~C
       nk_ranges_t ranges = {0};
-        err = nk_encoding_prop_ranges_cached(enc, NK_CHARSET_COMPAT, prop, cache, &ranges);
+        err = nk_encoding_prop_ranges(enc, NK_CHARSET_COMPAT, prop, cache, &ranges);
         if (err != NK_SUCCESS) {
           ink_compiler_throw(compiler, err);
         }
-        encoding_prop_ranges_cached = ink_range_array_view(compiler, arena, ranges.ranges, ranges.len);
-        return encoding_prop_ranges_cached;
+        encoding_prop_ranges = ink_range_array_view(compiler, arena, ranges.ranges, ranges.len);
+        return encoding_prop_ranges;
     C
-    assert_includes c, 'encoding_string_prop_strings_cached = ink_u32_array_array_of_strings(compiler, arena, strings);'
+    assert_includes c, 'encoding_string_prop_strings = ink_u32_array_array_of_strings(compiler, arena, strings);'
     assert_includes header, 'ink_u32_array_t* string = ink_u32_array_from(compiler, arena, &strings.data[i + 1], strings.data[i]);'
     assert_includes c, "ink_range_array_t* ranges = ink_sample_ranges(compiler, scratch, enc, cache, prop);\n  returned = ranges->len;\n"
     assert_includes c, "nk_encoding_cache_t* cache = nk_encoding_cache_new();\n  if (cache == NULL) {\n    return false;\n"

@@ -731,7 +731,7 @@ static void test_strict_char_prop_ascii(const void* arg) {
     );
 
     nk_ranges_t ranges;
-    err = nk_encoding_prop_ranges_cached(enc, NK_CHARSET_CONSISTENT, parsed, cache, &ranges);
+    err = nk_encoding_prop_ranges(enc, NK_CHARSET_CONSISTENT, parsed, cache, &ranges);
     CHECK(
       err == NK_SUCCESS && ranges.len == 1 && ranges.ranges[0].first == 0x41 && ranges.ranges[0].last == 0x5A,
       "encoding %zu: the ranges of Lu",

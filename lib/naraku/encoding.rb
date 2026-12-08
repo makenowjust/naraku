@@ -508,14 +508,11 @@ module Naraku
     end
 
     # The codes that have the property of characters `prop` in the charset of
-    # `mode`, as a frozen Array of inclusive Ranges
-    # (`nk_encoding_prop_ranges_cached`). Raises `Naraku::Error` for a
-    # property that the charset does not have.
-    def prop_ranges(prop, mode: :compat)
-      mode = charset_mode(mode)
-      with_encoding_cache do |cache|
-        C.encoding_prop_ranges_cached(@c_encoding, mode, prop, cache)
-      end
+    # `mode`, as a frozen Array of inclusive Ranges (`nk_encoding_prop_ranges`),
+    # derived into `cache`, by default the Ractor's, for a derived property.
+    # Raises `Naraku::Error` for a property that the charset does not have.
+    def prop_ranges(prop, mode: :compat, cache: ractor_cache)
+      C.encoding_prop_ranges(@c_encoding, charset_mode(mode), prop, cache)
     end
 
     # The characters that the name `name` of `\N{...}` names, with the charset
@@ -533,13 +530,11 @@ module Naraku
     end
 
     # The strings of the property of strings `string_prop` in the charset of
-    # `mode`, as arrays of codes (`nk_encoding_string_prop_strings_cached`).
-    # Raises `Naraku::Error` for a property that the charset does not have.
-    def string_prop_strings(string_prop, mode: :compat)
-      mode = charset_mode(mode)
-      with_encoding_cache do |cache|
-        C.encoding_string_prop_strings_cached(@c_encoding, mode, string_prop, cache)
-      end
+    # `mode`, as arrays of codes (`nk_encoding_string_prop_strings`), built
+    # into `cache`, by default the Ractor's, for a derived property. Raises
+    # `Naraku::Error` for a property that the charset does not have.
+    def string_prop_strings(string_prop, mode: :compat, cache: ractor_cache)
+      C.encoding_string_prop_strings(@c_encoding, charset_mode(mode), string_prop, cache)
     end
 
     # The boundaries of the grapheme clusters of the whole text `bytes` with
@@ -605,14 +600,10 @@ module Naraku
     end
 
     # The classes of case folding by `case_fold` in the charset of `mode`
-    # (`nk_encoding_fold_classes`).
-    def fold_classes(case_fold: CaseFold::DEFAULT, mode: :compat)
+    # (`nk_encoding_fold_classes`), built into `cache`, by default the Ractor's.
+    def fold_classes(case_fold: CaseFold::DEFAULT, mode: :compat, cache: ractor_cache)
       case_fold = case_fold.to_ext
-      mode = charset_mode(mode)
-      raise Error.from_code(C::ERR_INVALID_CASE_FOLD) unless C.case_fold_valid(case_fold)
-
-      size, = C.encoding_fold_classes(@c_encoding, mode, case_fold, 0)
-      _, elements = C.encoding_fold_classes(@c_encoding, mode, case_fold, size)
+      elements = C.encoding_fold_classes(@c_encoding, charset_mode(mode), case_fold, cache)
       classes = []
       i = 0
       while i < elements.size
@@ -716,12 +707,9 @@ module Naraku
       NORMALIZATION_FORMS.fetch(form) { raise ArgumentError, "invalid normalization form: #{form.inspect}" }
     end
 
-    def with_encoding_cache
-      cache = C.encoding_cache_new || raise(Error.from_code(C::ERR_MEMORY_ALLOCATION_FAILED))
-      begin
-        yield cache
-      ensure
-        C.encoding_cache_free(cache)
+    def ractor_cache
+      Ractor.store_if_absent(:naraku_encoding_cache) do
+        C.encoding_cache_new || raise(Error.from_code(C::ERR_MEMORY_ALLOCATION_FAILED))
       end
     end
   end

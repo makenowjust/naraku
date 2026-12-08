@@ -243,14 +243,14 @@ ink_u32_array_array_t* ink_char_sets_string_prop(
   nk_charset_mode_t mode
 ) {
   nk_error_t err;
-  ink_u32_array_array_t* encoding_string_prop_strings_cached = NULL;
+  ink_u32_array_array_t* encoding_string_prop_strings = NULL;
   nk_strings_t strings = {0};
-  err = nk_encoding_string_prop_strings_cached(self->enc, mode, prop, self->encoding_cache, &strings);
+  err = nk_encoding_string_prop_strings(self->enc, mode, prop, self->encoding_cache, &strings);
   if (err != NK_SUCCESS) {
     ink_compiler_throw(compiler, err);
   }
-  encoding_string_prop_strings_cached = ink_u32_array_array_of_strings(compiler, arena, strings);
-  return encoding_string_prop_strings_cached;
+  encoding_string_prop_strings = ink_u32_array_array_of_strings(compiler, arena, strings);
+  return encoding_string_prop_strings;
 }
 
 ink_range_array_t* ink_char_sets_word(
@@ -715,14 +715,14 @@ static ink_range_array_t* ink_char_sets_prop_ranges(
   nk_charset_mode_t mode
 ) {
   nk_error_t err;
-  ink_range_array_t* encoding_prop_ranges_cached = NULL;
+  ink_range_array_t* encoding_prop_ranges = NULL;
   nk_ranges_t ranges = {0};
-  err = nk_encoding_prop_ranges_cached(self->enc, mode, prop, self->encoding_cache, &ranges);
+  err = nk_encoding_prop_ranges(self->enc, mode, prop, self->encoding_cache, &ranges);
   if (err != NK_SUCCESS) {
     ink_compiler_throw(compiler, err);
   }
-  encoding_prop_ranges_cached = ink_range_array_view(compiler, arena, ranges.ranges, ranges.len);
-  return encoding_prop_ranges_cached;
+  encoding_prop_ranges = ink_range_array_view(compiler, arena, ranges.ranges, ranges.len);
+  return encoding_prop_ranges;
 }
 
 static uint32_t ink_char_sets_char_type_prop(nk_char_type_t char_type) {

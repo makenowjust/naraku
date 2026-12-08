@@ -332,13 +332,13 @@ Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_fold`](../../c/naraku/e
 ### `#fold_classes`
 
 ```ruby
-fold_classes(case_fold: CaseFold::DEFAULT, mode: :compat)
+fold_classes(case_fold: CaseFold::DEFAULT, mode: :compat, cache: ractor_cache)
 ```
 
 The classes of case folding by `case_fold` in the charset of `mode`
-([`nk_encoding_fold_classes`](../../c/naraku/encoding.md#nk_encoding_fold_classes)).
+([`nk_encoding_fold_classes`](../../c/naraku/encoding.md#nk_encoding_fold_classes)), built into `cache`, by default the Ractor's.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_case_fold_valid`](../../c/naraku/encoding.md#nk_case_fold_valid), [`nk_encoding_fold_classes`](../../c/naraku/encoding.md#nk_encoding_fold_classes) (through [`Naraku::C.case_fold_valid`](C.md#case_fold_valid), [`Naraku::C.encoding_fold_classes`](C.md#encoding_fold_classes)).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_fold_classes`](../../c/naraku/encoding.md#nk_encoding_fold_classes) (through [`Naraku::C.encoding_fold_classes`](C.md#encoding_fold_classes)).
 
 ### `#grapheme_boundaries`
 
@@ -543,15 +543,15 @@ Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_prop_kind`](../../c/nar
 ### `#prop_ranges`
 
 ```ruby
-prop_ranges(prop, mode: :compat)
+prop_ranges(prop, mode: :compat, cache: ractor_cache)
 ```
 
 The codes that have the property of characters `prop` in the charset of
-`mode`, as a frozen Array of inclusive Ranges
-([`nk_encoding_prop_ranges_cached`](../../c/naraku/encoding.md#nk_encoding_prop_ranges_cached)). Raises [`Naraku::Error`](C/Error.md) for a
-property that the charset does not have.
+`mode`, as a frozen Array of inclusive Ranges ([`nk_encoding_prop_ranges`](../../c/naraku/encoding.md#nk_encoding_prop_ranges)),
+derived into `cache`, by default the Ractor's, for a derived property.
+Raises [`Naraku::Error`](C/Error.md) for a property that the charset does not have.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_prop_ranges_cached`](../../c/naraku/encoding.md#nk_encoding_prop_ranges_cached) (through [`Naraku::C.encoding_prop_ranges_cached`](C.md#encoding_prop_ranges_cached)).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_prop_ranges`](../../c/naraku/encoding.md#nk_encoding_prop_ranges) (through [`Naraku::C.encoding_prop_ranges`](C.md#encoding_prop_ranges)).
 
 ### `#scan`
 
@@ -632,14 +632,15 @@ Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_string_prop_kind`](../.
 ### `#string_prop_strings`
 
 ```ruby
-string_prop_strings(string_prop, mode: :compat)
+string_prop_strings(string_prop, mode: :compat, cache: ractor_cache)
 ```
 
 The strings of the property of strings `string_prop` in the charset of
-`mode`, as arrays of codes ([`nk_encoding_string_prop_strings_cached`](../../c/naraku/encoding.md#nk_encoding_string_prop_strings_cached)).
-Raises [`Naraku::Error`](C/Error.md) for a property that the charset does not have.
+`mode`, as arrays of codes ([`nk_encoding_string_prop_strings`](../../c/naraku/encoding.md#nk_encoding_string_prop_strings)), built
+into `cache`, by default the Ractor's, for a derived property. Raises
+[`Naraku::Error`](C/Error.md) for a property that the charset does not have.
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_string_prop_strings_cached`](../../c/naraku/encoding.md#nk_encoding_string_prop_strings_cached) (through [`Naraku::C.encoding_string_prop_strings_cached`](C.md#encoding_string_prop_strings_cached)).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_string_prop_strings`](../../c/naraku/encoding.md#nk_encoding_string_prop_strings) (through [`Naraku::C.encoding_string_prop_strings`](C.md#encoding_string_prop_strings)).
 
 ### `#unfold`
 

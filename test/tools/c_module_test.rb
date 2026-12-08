@@ -25,9 +25,6 @@ class CModuleTest < Minitest::Test
       nk_case_fold_default nk_parser_options_default nk_pattern_limits_default nk_match_limits_default
       nk_match_options_default nk_pattern_options_default
     ],
-    'the version without a cache of a function that is bound with a cache' => %w[
-      nk_encoding_prop_ranges nk_encoding_string_prop_strings
-    ],
     'read for each reference of a tree by `Naraku::C.node_t` (`resolved_capture_nums`)' => %w[
       nk_node_get_resolved_capture_nums
     ],

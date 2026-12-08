@@ -480,7 +480,7 @@ static bool get_ranges(case_call_t* call, const nk_encoding_t* enc, const char* 
     return false;
   }
   out->cache = nk_encoding_cache_new();
-  nk_error_t err = nk_encoding_prop_ranges_cached(enc, m, char_prop, out->cache, &out->ranges);
+  nk_error_t err = nk_encoding_prop_ranges(enc, m, char_prop, out->cache, &out->ranges);
   if (err != NK_SUCCESS) {
     case_result_word(call, NULL, error_name(err));
     nk_encoding_cache_free(out->cache);
@@ -626,7 +626,7 @@ static bool get_strings(case_call_t* call, prop_strings_t* out) {
     return false;
   }
   out->cache = nk_encoding_cache_new();
-  nk_error_t err = nk_encoding_string_prop_strings_cached(enc, m, p, out->cache, &out->list);
+  nk_error_t err = nk_encoding_string_prop_strings(enc, m, p, out->cache, &out->list);
   if (err != NK_SUCCESS) {
     case_result_word(call, NULL, error_name(err));
     nk_encoding_cache_free(out->cache);
@@ -922,16 +922,27 @@ static void op_fold_class(case_call_t* call) {
   case_expect_by_default(call, "fold_to_it", "true");
 }
 
-static uint32_t*
-fold_classes(const nk_encoding_t* enc, nk_charset_mode_t m, nk_case_fold_t case_fold, size_t* out_size) {
-  size_t size = nk_encoding_fold_classes(enc, m, case_fold, NULL, 0);
-  *out_size = size;
-  if (size == 0) {
-    return NULL;
+typedef struct {
+  const uint32_t* data;
+  size_t size;
+  nk_encoding_cache_t* cache;
+} fold_classes_t;
+
+static bool get_fold_classes(
+  case_call_t* call,
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_case_fold_t case_fold,
+  fold_classes_t* out
+) {
+  out->cache = nk_encoding_cache_new();
+  nk_error_t err = nk_encoding_fold_classes(enc, m, case_fold, out->cache, &out->data, &out->size);
+  if (err != NK_SUCCESS) {
+    case_result_word(call, NULL, error_name(err));
+    nk_encoding_cache_free(out->cache);
+    return false;
   }
-  uint32_t* data = test_xmalloc(size * sizeof(uint32_t));
-  nk_encoding_fold_classes(enc, m, case_fold, data, size);
-  return data;
+  return true;
 }
 
 static void op_fold_class_codes(case_call_t* call) {
@@ -946,8 +957,12 @@ static void op_fold_class_codes(case_call_t* call) {
   ) {
     return;
   }
-  size_t size;
-  uint32_t* data = fold_classes(enc, m, case_fold, &size);
+  fold_classes_t classes;
+  if (!get_fold_classes(call, enc, m, case_fold, &classes)) {
+    return;
+  }
+  const uint32_t* data = classes.data;
+  size_t size = classes.size;
   bool found = false;
   for (size_t i = 0; i < size && !found;) {
     const uint32_t* class_folded = &data[i + 1];
@@ -966,7 +981,7 @@ static void op_fold_class_codes(case_call_t* call) {
   if (!found) {
     case_result_word(call, NULL, "none");
   }
-  free(data);
+  nk_encoding_cache_free(classes.cache);
 }
 
 static void op_fold_classes(case_call_t* call) {
@@ -976,19 +991,21 @@ static void op_fold_classes(case_call_t* call) {
   if (!get_case_fold(call, &case_fold) || !get_mode(call, "mode", &m)) {
     return;
   }
-  size_t size;
-  uint32_t* data = fold_classes(enc, m, case_fold, &size);
-  if (size == 0) {
-    case_result_none(call);
+  fold_classes_t classes;
+  if (!get_fold_classes(call, enc, m, case_fold, &classes)) {
     return;
   }
   size_t count = 0;
-  for (size_t i = 0; i < size; count++) {
-    i += 1 + data[i];
-    i += 1 + data[i];
+  for (size_t i = 0; i < classes.size; count++) {
+    i += 1 + classes.data[i];
+    i += 1 + classes.data[i];
   }
-  case_result_int(call, NULL, count);
-  free(data);
+  if (count == 0) {
+    case_result_none(call);
+  } else {
+    case_result_int(call, NULL, count);
+  }
+  nk_encoding_cache_free(classes.cache);
 }
 
 // ============================================================================

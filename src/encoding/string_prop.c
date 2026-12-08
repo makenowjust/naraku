@@ -53,11 +53,22 @@ nk_error_t nk_encoding_string_prop_strings(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_string_prop_t string_prop,
+  nk_encoding_cache_t* cache,
   nk_strings_t* out_strings
 ) {
   const ink_charset_t* cs = NULL;
-  if (string_prop_kind_of(enc, m, string_prop, &cs) != NK_PROP_STATIC) {
+  nk_prop_kind_t kind = string_prop_kind_of(enc, m, string_prop, &cs);
+  if (kind == NK_PROP_UNSUPPORTED) {
     return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
+  }
+  if (kind == NK_PROP_DERIVED) {
+    ink_string_props_t props;
+    nk_error_t err = ink_encoding_cache_string_props(cache, cs, enc->scheme, &props);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    *out_strings = strings_of(&props, string_prop);
+    return NK_SUCCESS;
   }
 
   // No string of emoji fits in the Unicode charset limited to ASCII.
@@ -72,27 +83,6 @@ nk_error_t nk_encoding_string_prop_strings(
     return NK_SUCCESS;
   }
   *out_strings = strings_of(props, string_prop);
-  return NK_SUCCESS;
-}
-
-nk_error_t nk_encoding_string_prop_strings_cached(
-  const nk_encoding_t* enc,
-  nk_charset_mode_t m,
-  nk_string_prop_t string_prop,
-  nk_encoding_cache_t* cache,
-  nk_strings_t* out_strings
-) {
-  const ink_charset_t* cs = NULL;
-  nk_prop_kind_t kind = string_prop_kind_of(enc, m, string_prop, &cs);
-  if (kind != NK_PROP_DERIVED) {
-    return nk_encoding_string_prop_strings(enc, m, string_prop, out_strings);
-  }
-  ink_string_props_t props;
-  nk_error_t err = ink_encoding_cache_string_props(cache, cs, enc->scheme, &props);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  *out_strings = strings_of(&props, string_prop);
   return NK_SUCCESS;
 }
 

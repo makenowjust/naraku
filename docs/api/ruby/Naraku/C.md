@@ -446,26 +446,18 @@ encoding_fold(enc, m, case_fold, code)
 ### `.encoding_fold_classes`
 
 ```ruby
-encoding_fold_classes(enc, m, case_fold, cap)
+encoding_fold_classes(enc, m, case_fold, cache)
 ```
 
 [`nk_encoding_fold_classes`](../../c/naraku/encoding.md#nk_encoding_fold_classes)
 
-### `.encoding_fold_classes_cached`
+### `.encoding_folded_from_others`
 
 ```ruby
-encoding_fold_classes_cached(enc, m, case_fold, cache)
+encoding_folded_from_others(enc, m, case_fold, cache, code)
 ```
 
-[`nk_encoding_fold_classes_cached`](../../c/naraku/encoding.md#nk_encoding_fold_classes_cached)
-
-### `.encoding_folded_from_others_cached`
-
-```ruby
-encoding_folded_from_others_cached(enc, m, case_fold, cache, code)
-```
-
-[`nk_encoding_folded_from_others_cached`](../../c/naraku/encoding.md#nk_encoding_folded_from_others_cached)
+[`nk_encoding_folded_from_others`](../../c/naraku/encoding.md#nk_encoding_folded_from_others)
 
 ### `.encoding_grapheme_count`
 
@@ -555,13 +547,13 @@ encoding_prop_kind(enc, m, char_prop)
 
 [`nk_encoding_prop_kind`](../../c/naraku/encoding.md#nk_encoding_prop_kind)
 
-### `.encoding_prop_ranges_cached`
+### `.encoding_prop_ranges`
 
 ```ruby
-encoding_prop_ranges_cached(enc, m, char_prop, cache)
+encoding_prop_ranges(enc, m, char_prop, cache)
 ```
 
-[`nk_encoding_prop_ranges_cached`](../../c/naraku/encoding.md#nk_encoding_prop_ranges_cached)
+[`nk_encoding_prop_ranges`](../../c/naraku/encoding.md#nk_encoding_prop_ranges)
 
 ### `.encoding_starts_constant`
 
@@ -579,13 +571,13 @@ encoding_string_prop_kind(enc, m, string_prop)
 
 [`nk_encoding_string_prop_kind`](../../c/naraku/encoding.md#nk_encoding_string_prop_kind)
 
-### `.encoding_string_prop_strings_cached`
+### `.encoding_string_prop_strings`
 
 ```ruby
-encoding_string_prop_strings_cached(enc, m, string_prop, cache)
+encoding_string_prop_strings(enc, m, string_prop, cache)
 ```
 
-[`nk_encoding_string_prop_strings_cached`](../../c/naraku/encoding.md#nk_encoding_string_prop_strings_cached)
+[`nk_encoding_string_prop_strings`](../../c/naraku/encoding.md#nk_encoding_string_prop_strings)
 
 ### `.encoding_t`
 

@@ -50,12 +50,8 @@ nk_prop_kind_t nk_encoding_prop_kind(const nk_encoding_t* enc, nk_charset_mode_t
 
 typedef char nk_range_is_two_codes[sizeof(nk_range_t) == 2 * sizeof(uint32_t) ? 1 : -1];
 
-nk_error_t nk_encoding_prop_ranges(
-  const nk_encoding_t* enc,
-  nk_charset_mode_t m,
-  nk_char_prop_t char_prop,
-  nk_ranges_t* out_ranges
-) {
+static nk_error_t
+static_prop_ranges(const nk_encoding_t* enc, nk_charset_mode_t m, nk_char_prop_t char_prop, nk_ranges_t* out_ranges) {
   const ink_charset_t* cs = charset_of(enc, m);
   switch (cs->kind) {
     case INK_CHARSET_KIND_UNICODE:
@@ -230,7 +226,7 @@ nk_error_t ink_encoding_cache_string_props(
   return NK_SUCCESS;
 }
 
-nk_error_t nk_encoding_prop_ranges_cached(
+nk_error_t nk_encoding_prop_ranges(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_char_prop_t char_prop,
@@ -243,7 +239,7 @@ nk_error_t nk_encoding_prop_ranges_cached(
   const ink_charset_t* cs = charset_of(enc, m);
   bool limited = cs->kind == INK_CHARSET_KIND_UNICODE && INK_CHARSET_UNICODE_IS_LIMITED(cs);
   if (cs->kind != INK_CHARSET_KIND_MAPPED && !limited) {
-    return nk_encoding_prop_ranges(enc, m, char_prop, out_ranges);
+    return static_prop_ranges(enc, m, char_prop, out_ranges);
   }
 
   for (size_t i = 0; i < cache->len; i++) {
@@ -321,7 +317,7 @@ static NOINLINE bool charset_has(
     return ink_charset_unicode_limited_has(cs, enc->scheme, code, char_prop);
   }
   nk_ranges_t ranges;
-  if (nk_encoding_prop_ranges(enc, m, char_prop, &ranges) != NK_SUCCESS) {
+  if (static_prop_ranges(enc, m, char_prop, &ranges) != NK_SUCCESS) {
     return false;
   }
   return ink_ranges_contain(&ranges, code);
@@ -1530,21 +1526,6 @@ static nk_error_t fold_class_visit(uint32_t code, const uint32_t* folded, size_t
   return NK_SUCCESS;
 }
 
-size_t nk_encoding_fold_classes(
-  const nk_encoding_t* enc,
-  nk_charset_mode_t m,
-  nk_case_fold_t case_fold,
-  uint32_t* out_elements,
-  size_t cap
-) {
-  if (!nk_case_fold_valid(case_fold)) {
-    return 0;
-  }
-  fold_classes_t c = {.enc = enc, .mode = m, .case_fold = case_fold, .out = out_elements, .cap = cap, .size = 0};
-  each_fold(enc, m, case_fold, fold_class_visit, &c);
-  return c.size;
-}
-
 #define SORT_DIGIT_BITS 11
 #define SORT_DIGIT_MASK ((1u << SORT_DIGIT_BITS) - 1)
 
@@ -1739,11 +1720,11 @@ static nk_error_t fold_classes_cache_entry(
   return NK_SUCCESS;
 }
 
-// At file scope: a static variable of `nk_encoding_fold_classes_cached` would
+// At file scope: a static variable of `nk_encoding_fold_classes` would
 // have a symbol named as the data of an encoding.
 static const uint32_t no_fold_classes[1] = {0};
 
-nk_error_t nk_encoding_fold_classes_cached(
+nk_error_t nk_encoding_fold_classes(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_case_fold_t case_fold,
@@ -1764,7 +1745,7 @@ nk_error_t nk_encoding_fold_classes_cached(
   return NK_SUCCESS;
 }
 
-nk_error_t nk_encoding_folded_from_others_cached(
+nk_error_t nk_encoding_folded_from_others(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_case_fold_t case_fold,
