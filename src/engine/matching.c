@@ -47,9 +47,33 @@ void nk_matching_state_set_interrupt_check(nk_matching_state_t* state, nk_interr
   state->check.interrupt_data = user_data;
 }
 
+static size_t stack_bytes(const nk_matching_state_t* state) {
+  return state->choices_cap * sizeof(ink_choice_t) + state->trail_cap * sizeof(ink_trail_t) +
+         state->regs_cap * sizeof(size_t) + state->memo.stack_cap * sizeof(ink_memo_entry_t);
+}
+
+// Nothing on the stacks outlives a matching, so they are dropped when they are
+// over a limit lowered since they grew.
+static void fit_stacks(nk_matching_state_t* state) {
+  if (stack_bytes(state) <= state->stack_limit) {
+    return;
+  }
+  NARAKU_XFREE_SIZED(state->choices, state->choices_cap * sizeof(ink_choice_t));
+  state->choices = NULL;
+  state->choices_cap = 0;
+  NARAKU_XFREE_SIZED(state->trail, state->trail_cap * sizeof(ink_trail_t));
+  state->trail = NULL;
+  state->trail_cap = 0;
+  NARAKU_XFREE_SIZED(state->regs, state->regs_cap * sizeof(size_t));
+  state->regs = NULL;
+  state->regs_cap = 0;
+  ink_memo_stop(state);
+}
+
 static void begin_matching(const nk_program_t* prog, nk_matching_state_t* state) {
   const nk_match_limits_t* limits = state->has_limits ? &state->limits : &prog->match_limits;
   state->stack_limit = limits->max_match_stack_size;
+  fit_stacks(state);
   state->memo.limit = limits->max_memo_table_size;
   state->dfa_limit = limits->max_dfa_cache_size;
   ink_check_begin(&state->check, limits->match_timeout_ns);
@@ -133,14 +157,9 @@ void nk_matching_state_free(nk_matching_state_t* state) {
   NARAKU_XFREE_SIZED(state, sizeof(*state));
 }
 
-static size_t stack_bytes(const nk_matching_state_t* state) {
-  return state->choices_cap * sizeof(ink_choice_t) + state->trail_cap * sizeof(ink_trail_t) +
-         state->regs_cap * sizeof(size_t) + state->memo.stack_cap * sizeof(ink_memo_entry_t);
-}
-
-nk_error_t ink_matching_state_grow(const nk_matching_state_t* state, void** items, size_t* cap, size_t size) {
-  size_t new_cap = *cap == 0 ? INITIAL_CAP : *cap * 2;
-  if (new_cap < *cap || new_cap > SIZE_MAX / size) {
+nk_error_t
+ink_matching_state_reserve(const nk_matching_state_t* state, void** items, size_t* cap, size_t new_cap, size_t size) {
+  if (new_cap > SIZE_MAX / size) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
   size_t others = stack_bytes(state) - *cap * size;
@@ -154,6 +173,14 @@ nk_error_t ink_matching_state_grow(const nk_matching_state_t* state, void** item
   *items = grown;
   *cap = new_cap;
   return NK_SUCCESS;
+}
+
+nk_error_t ink_matching_state_grow(const nk_matching_state_t* state, void** items, size_t* cap, size_t size) {
+  size_t new_cap = *cap == 0 ? INITIAL_CAP : *cap * 2;
+  if (new_cap < *cap) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  return ink_matching_state_reserve(state, items, cap, new_cap, size);
 }
 
 #define ENGINE_BIT(engine) (UINT32_C(1) << (engine))

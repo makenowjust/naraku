@@ -853,6 +853,19 @@ class CTest < Minitest::Test
     assert_c_error(C::ERR_MATCH_STACK_LIMIT_EXCEEDED) { C.match_at(small, state, 'a', 0) }
   end
 
+  def test_vm_stack_limit_on_reusing_the_state
+    cache = C.encoding_cache_new
+    large = new_program('(a|b)*\1', cache)
+    small = new_program('(a|b)\1', cache)
+    state = C.matching_state_new
+    assert C.match_at(large, state, 'a' * 1000, 0).last
+    C.matching_state_set_match_limits(state, PATTERN_OPTIONS[:match_limits].merge(max_match_stack_size: 8192))
+    assert_c_error(C::ERR_MATCH_STACK_LIMIT_EXCEEDED) { C.match_at(large, state, 'a' * 1000, 0) }
+    assert C.match_at(small, state, 'aa', 0).last
+    C.matching_state_set_match_limits(state, PATTERN_OPTIONS[:match_limits].merge(max_match_stack_size: 1))
+    assert_c_error(C::ERR_MATCH_STACK_LIMIT_EXCEEDED) { C.match_at(small, state, 'aa', 0) }
+  end
+
   def test_search
     cache = C.encoding_cache_new
     program = new_program('\G(a)|x*', cache)
