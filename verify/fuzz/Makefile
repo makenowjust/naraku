@@ -24,7 +24,7 @@ ECHO = $(ECHO1:0=@ echo)
 ALL_TARGETS := $(sort $(basename $(notdir $(wildcard targets/*.c))))
 TARGETS ?= $(ALL_TARGETS)
 
-HEADERS := $(wildcard $(ROOT)/include/*.h $(ROOT)/include/naraku/*.h $(ROOT)/include/naraku/internal/*.h $(ROOT)/src/*/generated/*.h $(ROOT)/src/*/*/generated/*.h)
+HEADERS := $(wildcard $(ROOT)/include/*.h $(ROOT)/include/naraku/*.h $(ROOT)/include/naraku/internal/*.h $(ROOT)/src/*/generated/*.h $(ROOT)/src/*/*/generated/*.h) $(ROOT)/src/encoding/scheme/common.h
 LIB_SOURCES := $(wildcard $(ROOT)/src/*.c $(ROOT)/src/*/*.c $(ROOT)/src/*/*/*.c $(ROOT)/src/*/*/*/*.c $(ROOT)/src/*/*/*/*/*.c)
 TEST_SOURCES := $(filter-out %/test_main.c,$(wildcard $(ROOT)/test/c/*.c))
 TEST_HEADERS := $(wildcard $(ROOT)/test/c/*.h)
