@@ -5,6 +5,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifndef NARAKU_ASSERTIONS
+#error "the fuzz targets are built with NARAKU_ASSERTIONS"
+#endif
+
 // A target checks one input at a time.
 test_depth_t test_depth(void) {
   return TEST_DEPTH_SAMPLE;

@@ -28,6 +28,10 @@
 #include <time.h>
 #include <unistd.h>
 
+#ifndef NARAKU_ASSERTIONS
+#error "the tests are built with NARAKU_ASSERTIONS"
+#endif
+
 typedef struct {
   char* name;
   test_case_fn_t fn;
