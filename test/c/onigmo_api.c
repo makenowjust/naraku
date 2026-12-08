@@ -1,0 +1,512 @@
+#include <naraku/onigmo.h>
+
+#include "test_support.h"
+
+#include <naraku/error.h>
+#include <naraku/internal/error_messages.h>
+
+#include <string.h>
+
+#define CHECK_STR(actual, expected, ...) CHECK(strcmp((actual), (expected)) == 0, __VA_ARGS__)
+
+static const OnigUChar* bytes(const char* s) {
+  return (const OnigUChar*)s;
+}
+
+static OnigRegex
+new_regex_with(const char* source, OnigOptionType option, OnigEncoding enc, const OnigSyntaxType* syntax) {
+  OnigRegex reg = NULL;
+  OnigErrorInfo einfo;
+  int r = onig_new(&reg, bytes(source), bytes(source) + strlen(source), option, enc, syntax, &einfo);
+  CHECK_EQ(r, ONIG_NORMAL, "onig_new of %s", source);
+  return reg;
+}
+
+static OnigRegex new_regex(const char* source, OnigOptionType option) {
+  return new_regex_with(source, option, ONIG_ENCODING_UTF_8, ONIG_SYNTAX_RUBY);
+}
+
+static OnigPosition search(OnigRegex reg, const char* str, size_t start, size_t range, OnigRegion* region) {
+  const OnigUChar* s = bytes(str);
+  return onig_search(reg, s, s + strlen(str), s + start, s + range, region, ONIG_OPTION_NONE);
+}
+
+static bool region_is(const OnigRegion* region, int num_regs, const OnigPosition* positions) {
+  if (region->num_regs != num_regs) {
+    return false;
+  }
+  for (int i = 0; i < num_regs; i++) {
+    if (region->beg[i] != positions[2 * i] || region->end[i] != positions[2 * i + 1]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static void test_search(const void* arg) {
+  (void)arg;
+  OnigRegex reg = new_regex("(a)(b)?", ONIG_OPTION_NONE);
+  if (reg == NULL) {
+    return;
+  }
+  CHECK_EQ(onig_number_of_captures(reg), 2, "the groups");
+  OnigRegion* region = onig_region_new();
+  CHECK_EQ(search(reg, "xxab", 0, 4, region), 2, "a search");
+  const OnigPosition found[] = {2, 4, 2, 3, 3, 4};
+  CHECK(region_is(region, 3, found), "the region of a search");
+  CHECK_EQ(search(reg, "xxa", 0, 3, region), 2, "a search without the second group");
+  const OnigPosition unset[] = {2, 3, 2, 3, ONIG_REGION_NOTPOS, ONIG_REGION_NOTPOS};
+  CHECK(region_is(region, 3, unset), "the region with a group not set");
+  CHECK_EQ(search(reg, "xxab", 0, 1, region), ONIG_MISMATCH, "a search out of the range");
+  CHECK_EQ(search(reg, "xxab", 0, 2, NULL), 2, "a search at the end of the range");
+  CHECK_EQ(search(reg, "xxab", 4, 0, region), 2, "a backward search");
+  CHECK(region_is(region, 3, found), "the region of a backward search");
+  CHECK_EQ(search(reg, "axab", 4, 1, NULL), 2, "a backward search to the range");
+  CHECK_EQ(search(reg, "axab", 1, 1, NULL), ONIG_MISMATCH, "a backward search out of the range");
+  CHECK_EQ(search(reg, "xxab", 5, 5, NULL), ONIG_MISMATCH, "a search from out of the string");
+  onig_region_free(region, 1);
+  onig_free(reg);
+
+  reg = new_regex("\\Ga", ONIG_OPTION_NONE);
+  if (reg != NULL) {
+    CHECK_EQ(search(reg, "ba", 1, 2, NULL), 1, "\\G at the start");
+    CHECK_EQ(search(reg, "ba", 0, 2, NULL), ONIG_MISMATCH, "\\G at the start only");
+    const OnigUChar* s = bytes("ba");
+    CHECK_EQ(
+      onig_search_gpos(reg, s, s + 2, s + 1, s + 1, s + 2, NULL, ONIG_OPTION_NONE),
+      1,
+      "a search at the global position"
+    );
+    CHECK_EQ(
+      onig_search_gpos(reg, s, s + 2, s, s + 1, s + 2, NULL, ONIG_OPTION_NONE),
+      ONIG_NO_SUPPORT_CONFIG,
+      "a global position other than the start"
+    );
+    onig_free(reg);
+  }
+}
+
+static void test_match(const void* arg) {
+  (void)arg;
+  OnigRegex reg = new_regex("a+", ONIG_OPTION_NONE);
+  if (reg == NULL) {
+    return;
+  }
+  const OnigUChar* s = bytes("baab");
+  OnigRegion region;
+  onig_region_init(&region);
+  CHECK_EQ(onig_match(reg, s, s + 4, s + 1, &region, ONIG_OPTION_NONE), 2, "the length of a match");
+  const OnigPosition matched[] = {1, 3};
+  CHECK(region_is(&region, 1, matched), "the region of a match");
+  CHECK_EQ(onig_match(reg, s, s + 4, s, &region, ONIG_OPTION_NONE), ONIG_MISMATCH, "a match at a mismatch");
+  CHECK_EQ(onig_match(reg, s, s + 4, s + 1, NULL, ONIG_OPTION_NOTBOL), ONIG_NO_SUPPORT_CONFIG, "ONIG_OPTION_NOTBOL");
+  onig_region_free(&region, 0);
+  onig_free(reg);
+}
+
+static void test_options(const void* arg) {
+  (void)arg;
+  struct {
+    const char* source;
+    OnigOptionType option;
+    const char* str;
+    OnigPosition expected;
+  } cases[] = {
+    {"a", ONIG_OPTION_IGNORECASE, "A", 0},
+    {"a", ONIG_OPTION_NONE, "A", ONIG_MISMATCH},
+    {".", ONIG_OPTION_MULTILINE, "\n", 0},
+    {".", ONIG_OPTION_NONE, "\n", ONIG_MISMATCH},
+    {"a b", ONIG_OPTION_EXTEND, "ab", 0},
+    {"\\w", ONIG_OPTION_NONE, "\xC3\xA9", ONIG_MISMATCH},
+    {"[[:alpha:]]", ONIG_OPTION_NONE, "\xC3\xA9", 0},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    OnigRegex reg = new_regex(cases[i].source, cases[i].option);
+    if (reg != NULL) {
+      size_t len = strlen(cases[i].str);
+      CHECK_EQ(search(reg, cases[i].str, 0, len, NULL), cases[i].expected, "the case %zu", i);
+      onig_free(reg);
+    }
+  }
+
+  OnigSyntaxType syntax;
+  onig_copy_syntax(&syntax, ONIG_SYNTAX_RUBY);
+  onig_set_syntax_options(&syntax, ONIG_OPTION_NONE);
+  OnigRegex reg = new_regex_with("\\w", ONIG_OPTION_NONE, ONIG_ENCODING_UTF_8, &syntax);
+  if (reg != NULL) {
+    CHECK_EQ(search(reg, "\xC3\xA9", 0, 2, NULL), 0, "\\w of Unicode");
+    onig_free(reg);
+  }
+  reg = new_regex_with("[[:alpha:]]", ONIG_OPTION_ASCII_RANGE, ONIG_ENCODING_UTF_8, &syntax);
+  if (reg != NULL) {
+    CHECK_EQ(search(reg, "\xC3\xA9", 0, 2, NULL), ONIG_MISMATCH, "[[:alpha:]] of ASCII");
+    CHECK_EQ(onig_get_options(reg), ONIG_OPTION_ASCII_RANGE, "the options");
+    onig_free(reg);
+  }
+}
+
+static void test_unsupported(const void* arg) {
+  (void)arg;
+  const OnigUChar* p = bytes("a");
+  OnigRegex reg = NULL;
+  CHECK_EQ(
+    onig_new(&reg, p, p + 1, ONIG_OPTION_NONE, ONIG_ENCODING_UTF_8, ONIG_SYNTAX_PERL, NULL),
+    ONIG_NO_SUPPORT_CONFIG,
+    "the syntax of Perl"
+  );
+  CHECK(reg == NULL, "no regex of the syntax of Perl");
+  OnigOptionType options[] = {
+    ONIG_OPTION_FIND_LONGEST,
+    ONIG_OPTION_FIND_NOT_EMPTY,
+    ONIG_OPTION_CAPTURE_GROUP,
+    ONIG_OPTION_NEWLINE_CRLF,
+    ONIG_OPTION_SINGLELINE
+  };
+  for (size_t i = 0; i < sizeof(options) / sizeof(options[0]); i++) {
+    CHECK_EQ(
+      onig_new(&reg, p, p + 1, options[i], ONIG_ENCODING_UTF_8, ONIG_SYNTAX_RUBY, NULL),
+      ONIG_NO_SUPPORT_CONFIG,
+      "the option %zu",
+      i
+    );
+  }
+  CHECK_EQ(
+    onig_new(
+      &reg,
+      p,
+      p + 1,
+      ONIG_OPTION_CAPTURE_GROUP | ONIG_OPTION_DONT_CAPTURE_GROUP,
+      ONIG_ENCODING_UTF_8,
+      ONIG_SYNTAX_RUBY,
+      NULL
+    ),
+    ONIGERR_INVALID_COMBINATION_OF_OPTIONS,
+    "the options of capturing together"
+  );
+  CHECK_EQ(
+    onig_new(&reg, p, p + 1, ONIG_OPTION_NONE, ONIG_ENCODING_UNDEF, ONIG_SYNTAX_RUBY, NULL),
+    ONIGERR_DEFAULT_ENCODING_IS_NOT_SET,
+    "no encoding"
+  );
+  OnigEncodingType unknown;
+  onig_copy_encoding(&unknown, ONIG_ENCODING_UTF_8);
+  unknown.naraku_encoding = NULL;
+  CHECK_EQ(
+    onig_new(&reg, p, p + 1, ONIG_OPTION_NONE, &unknown, ONIG_SYNTAX_RUBY, NULL),
+    ONIG_NO_SUPPORT_CONFIG,
+    "an encoding that Naraku does not have"
+  );
+  OnigCompileInfo ci = {
+    sizeof(OnigCompileInfo),
+    ONIG_ENCODING_UTF_8,
+    ONIG_ENCODING_UTF_16LE,
+    ONIG_SYNTAX_RUBY,
+    ONIG_OPTION_NONE,
+    ONIGENC_CASE_FOLD_DEFAULT,
+  };
+  CHECK_EQ(onig_new_deluxe(&reg, p, p + 1, &ci, NULL), ONIGERR_NOT_SUPPORTED_ENCODING_COMBINATION, "two encodings");
+  ci.target_enc = ONIG_ENCODING_UTF_8;
+  CHECK_EQ(onig_new_deluxe(&reg, p, p + 1, &ci, NULL), ONIG_NORMAL, "onig_new_deluxe");
+  onig_free(reg);
+  CHECK(onig_get_capture_tree(NULL) == NULL, "no capture tree");
+}
+
+static void test_errors(const void* arg) {
+  (void)arg;
+  const OnigUChar* p = bytes("ab)");
+  OnigRegex reg = NULL;
+  OnigErrorInfo einfo;
+  int r = onig_new(&reg, p, p + 3, ONIG_OPTION_NONE, ONIG_ENCODING_UTF_8, ONIG_SYNTAX_RUBY, &einfo);
+  CHECK(ONIG_IS_PATTERN_ERROR(r), "an error of the pattern: %d", r);
+  CHECK(reg == NULL, "no regex");
+  CHECK(einfo.enc == ONIG_ENCODING_UTF_8 && einfo.par == p + 2 && einfo.par_end == p + 3, "the place of the error");
+  OnigUChar message[ONIG_MAX_ERROR_MESSAGE_LEN];
+  onig_error_code_to_str(message, r, &einfo);
+  CHECK_STR(
+    (const char*)message,
+    (const char*)nk_error_message(NK_ERR_UNMATCHED_CLOSE_PARENTHESIS),
+    "the message of the error"
+  );
+
+#define CHECK_MESSAGE(err, text)                                                                  \
+  {                                                                                               \
+    nk_error_category_t category = nk_error_category(err);                                        \
+    if (                                                                                          \
+      category == NK_ERROR_CATEGORY_PATTERN || category == NK_ERROR_CATEGORY_LIMIT ||             \
+      category == NK_ERROR_CATEGORY_INPUT                                                         \
+    ) {                                                                                           \
+      CHECK(ONIG_IS_PATTERN_ERROR(-(int)err), "%s in the range of the errors of patterns", #err); \
+      int len = onig_error_code_to_str(message, -(OnigPosition)err);                              \
+      CHECK_STR((const char*)message, text, "the message of %s", #err);                           \
+      CHECK_EQ((size_t)len, strlen(text), "the length of the message of %s", #err);               \
+    }                                                                                             \
+  }
+  INK_PARSER_ERROR_MESSAGES(CHECK_MESSAGE)
+  INK_NON_PARSER_ERROR_MESSAGES(CHECK_MESSAGE)
+#undef CHECK_MESSAGE
+
+  OnigPosition codes[] = {
+    ONIG_MISMATCH,
+    ONIG_NO_SUPPORT_CONFIG,
+    ONIGERR_MEMORY,
+    ONIGERR_PARSER_BUG,
+    ONIGERR_MATCH_STACK_LIMIT_OVER,
+    ONIGERR_PARSE_DEPTH_LIMIT_OVER,
+    ONIGERR_TIMEOUT,
+    ONIGERR_DEFAULT_ENCODING_IS_NOT_SET,
+    ONIGERR_INVALID_ARGUMENT,
+    ONIGERR_UNDEFINED_NAME_REFERENCE,
+    ONIGERR_NOT_SUPPORTED_ENCODING_COMBINATION,
+    ONIGERR_INVALID_COMBINATION_OF_OPTIONS
+  };
+  for (size_t i = 0; i < sizeof(codes) / sizeof(codes[0]); i++) {
+    onig_error_code_to_str(message, codes[i]);
+    CHECK(strcmp((const char*)message, "undefined error code") != 0, "the message of %ld", (long)codes[i]);
+  }
+  onig_error_code_to_str(message, -9999);
+  CHECK_STR((const char*)message, "undefined error code", "an unknown code");
+}
+
+typedef struct {
+  char names[64];
+  int num_groups;
+} names_t;
+
+static int add_name(const OnigUChar* name, const OnigUChar* name_end, int n, int* nums, OnigRegex reg, void* arg) {
+  (void)reg;
+  names_t* names = arg;
+  strncat(names->names, (const char*)name, (size_t)(name_end - name));
+  strcat(names->names, ",");
+  for (int i = 0; i < n; i++) {
+    names->num_groups += nums[i];
+  }
+  return 0;
+}
+
+static int stop_at_first(const OnigUChar* name, const OnigUChar* name_end, int n, int* nums, OnigRegex reg, void* arg) {
+  (void)name;
+  (void)name_end;
+  (void)n;
+  (void)nums;
+  (void)reg;
+  (void)arg;
+  return 7;
+}
+
+static void test_names(const void* arg) {
+  (void)arg;
+  OnigRegex reg = new_regex("(?<x>a)|(?<y>b)(?<x>c)", ONIG_OPTION_NONE);
+  if (reg == NULL) {
+    return;
+  }
+  CHECK_EQ(onig_number_of_names(reg), 2, "the names");
+  CHECK_EQ(onig_number_of_captures(reg), 3, "the groups");
+  CHECK_EQ(onig_noname_group_capture_is_active(reg), 0, "the groups without names");
+  names_t names = {"", 0};
+  CHECK_EQ(onig_foreach_name(reg, add_name, &names), 0, "onig_foreach_name");
+  CHECK_STR(names.names, "x,y,", "the names in order");
+  CHECK_EQ(names.num_groups, 1 + 3 + 2, "the numbers of the groups of the names");
+  CHECK_EQ(onig_foreach_name(reg, stop_at_first, NULL), 7, "onig_foreach_name stopped");
+
+  int* nums = NULL;
+  const OnigUChar* x = bytes("x");
+  CHECK_EQ(onig_name_to_group_numbers(reg, x, x + 1, &nums), 2, "the groups of x");
+  CHECK(nums != NULL && nums[0] == 1 && nums[1] == 3, "the numbers of the groups of x");
+  const OnigUChar* z = bytes("z");
+  CHECK_EQ(onig_name_to_group_numbers(reg, z, z + 1, &nums), ONIGERR_UNDEFINED_NAME_REFERENCE, "an undefined name");
+  CHECK_EQ(onig_name_to_backref_number(reg, z, z + 1, NULL), ONIGERR_UNDEFINED_NAME_REFERENCE, "no group of z");
+
+  OnigRegion* region = onig_region_new();
+  CHECK_EQ(search(reg, "a", 0, 1, region), 0, "a match of the first x");
+  CHECK_EQ(onig_name_to_backref_number(reg, x, x + 1, region), 1, "the first x set");
+  CHECK_EQ(search(reg, "bc", 0, 2, region), 0, "a match of the second x");
+  CHECK_EQ(onig_name_to_backref_number(reg, x, x + 1, region), 3, "the second x set");
+  CHECK_EQ(onig_name_to_backref_number(reg, x, x + 1, NULL), 3, "the last x without a region");
+  onig_region_free(region, 1);
+  onig_free(reg);
+
+  reg = new_regex("(a)", ONIG_OPTION_NONE);
+  if (reg != NULL) {
+    CHECK_EQ(onig_number_of_names(reg), 0, "no names");
+    CHECK_EQ(onig_noname_group_capture_is_active(reg), 1, "the groups without names capture");
+    CHECK_EQ(onig_foreach_name(reg, stop_at_first, NULL), 0, "onig_foreach_name of no names");
+    onig_free(reg);
+  }
+}
+
+static void test_regions(const void* arg) {
+  (void)arg;
+  OnigRegion region;
+  onig_region_init(&region);
+  CHECK_EQ(onig_region_resize(&region, 10), ONIG_NORMAL, "a resize");
+  CHECK(region.num_regs == 10 && region.allocated >= 10, "the size after a resize");
+  CHECK_EQ(onig_region_set(&region, 9, 3, 5), ONIG_NORMAL, "a set");
+  OnigRegion* copy = onig_region_new();
+  onig_region_copy(copy, &region);
+  CHECK(copy->num_regs == 10 && copy->beg[9] == 3 && copy->end[9] == 5, "a copy");
+  onig_region_clear(copy);
+  CHECK(copy->beg[9] == ONIG_REGION_NOTPOS && copy->end[9] == ONIG_REGION_NOTPOS, "a clear");
+  CHECK(onig_region_memsize(copy) >= sizeof(OnigRegion) + 20 * sizeof(OnigPosition), "the memory size");
+  onig_region_free(copy, 1);
+  onig_region_free(&region, 0);
+  CHECK(region.beg == NULL && region.num_regs == 0, "a freed region");
+}
+
+static int count_match(OnigPosition n, OnigPosition r, OnigRegion* region, void* arg) {
+  OnigPosition* found = arg;
+  found[2 * n] = r;
+  found[2 * n + 1] = region->end[0];
+  return 0;
+}
+
+static void test_scan(const void* arg) {
+  (void)arg;
+  OnigRegex reg = new_regex("a*", ONIG_OPTION_NONE);
+  if (reg == NULL) {
+    return;
+  }
+  const OnigUChar* s = bytes("baa");
+  OnigPosition found[8] = {0};
+  OnigRegion* region = onig_region_new();
+  CHECK_EQ(onig_scan(reg, s, s + 3, region, ONIG_OPTION_NONE, count_match, found), 3, "the matches of a scan");
+  const OnigPosition expected[] = {0, 0, 1, 3, 3, 3};
+  CHECK(memcmp(found, expected, sizeof(expected)) == 0, "the places of the matches of a scan");
+  onig_region_free(region, 1);
+  onig_free(reg);
+}
+
+static void test_copy(const void* arg) {
+  (void)arg;
+  OnigRegex reg = new_regex("(?<x>A)", ONIG_OPTION_IGNORECASE);
+  if (reg == NULL) {
+    return;
+  }
+  OnigRegex copy = NULL;
+  CHECK_EQ(onig_reg_copy(&copy, reg), ONIG_NORMAL, "onig_reg_copy");
+  onig_free(reg);
+  if (copy != NULL) {
+    CHECK_EQ(search(copy, "xa", 0, 2, NULL), 1, "a search of the copy");
+    CHECK_EQ(onig_number_of_names(copy), 1, "the names of the copy");
+    CHECK_EQ(onig_get_options(copy) & ONIG_OPTION_IGNORECASE, ONIG_OPTION_IGNORECASE, "the options of the copy");
+    onig_free(copy);
+  }
+}
+
+static void test_onig_encodings(const void* arg) {
+  (void)arg;
+  OnigEncoding encodings[] = {
+    ONIG_ENCODING_ASCII,    ONIG_ENCODING_ISO_8859_1, ONIG_ENCODING_UTF_8,    ONIG_ENCODING_UTF_16BE,
+    ONIG_ENCODING_UTF_16LE, ONIG_ENCODING_UTF_32BE,   ONIG_ENCODING_UTF_32LE, ONIG_ENCODING_EUC_JP,
+    ONIG_ENCODING_EUC_TW,   ONIG_ENCODING_EUC_KR,     ONIG_ENCODING_EUC_CN,   ONIG_ENCODING_SJIS,
+    ONIG_ENCODING_CP932,    ONIG_ENCODING_KOI8_R,     ONIG_ENCODING_KOI8_U,   ONIG_ENCODING_CP1250,
+    ONIG_ENCODING_CP1251,   ONIG_ENCODING_CP1252,     ONIG_ENCODING_CP1253,   ONIG_ENCODING_CP1254,
+    ONIG_ENCODING_CP1257,   ONIG_ENCODING_BIG5,       ONIG_ENCODING_GB18030,  ONIG_ENCODING_ISO_8859_16,
+  };
+  for (size_t i = 0; i < sizeof(encodings) / sizeof(encodings[0]); i++) {
+    OnigEncoding enc = encodings[i];
+    const nk_scheme_info_t* info = nk_scheme_info(enc->naraku_encoding->scheme);
+    CHECK_EQ(ONIGENC_MBC_MAXLEN(enc), info->max_len, "the maximum length of %s", ONIGENC_NAME(enc));
+    CHECK_EQ(ONIGENC_MBC_MINLEN(enc), info->min_len, "the minimum length of %s", ONIGENC_NAME(enc));
+  }
+
+  OnigEncoding utf_8 = ONIG_ENCODING_UTF_8;
+  const OnigUChar* s = bytes("a\xE3\x81\x82\xE3");
+  CHECK_EQ(ONIGENC_PRECISE_MBC_ENC_LEN(utf_8, s + 1, s + 5), 3, "the length of a character");
+  CHECK(ONIGENC_MBCLEN_NEEDMORE_P(ONIGENC_PRECISE_MBC_ENC_LEN(utf_8, s + 4, s + 5)), "an incomplete character");
+  CHECK_EQ(onigenc_mbclen(s + 4, s + 5, utf_8), 1, "the length of an incomplete character");
+  CHECK_EQ(ONIGENC_MBC_TO_CODE(utf_8, s + 1, s + 5), 0x3042, "the code of a character");
+  CHECK(ONIGENC_LEFT_ADJUST_CHAR_HEAD(utf_8, s, s + 3, s + 5) == s + 1, "the head of a character");
+  CHECK(onigenc_get_right_adjust_char_head(utf_8, s, s + 2, s + 5) == s + 4, "the next head of a character");
+  CHECK(onigenc_get_prev_char_head(utf_8, s, s + 4, s + 5) == s + 1, "the head of the previous character");
+  CHECK(onigenc_step_back(utf_8, s, s + 4, s + 5, 2) == s, "two characters back");
+  CHECK_EQ(onigenc_strlen(utf_8, s, s + 4), 2, "the characters");
+  CHECK_EQ(onigenc_strlen_null(utf_8, s), 3, "the characters before NUL");
+  CHECK_EQ(onigenc_str_bytelen_null(ONIG_ENCODING_UTF_16LE, bytes("a\0b\0\0")), 4, "the bytes before NUL of UTF-16");
+  OnigUChar buf[ONIGENC_CODE_TO_MBC_MAXLEN];
+  CHECK_EQ(ONIGENC_CODE_TO_MBC(utf_8, 0x3042, buf), 3, "the bytes of a code");
+  CHECK_EQ(ONIGENC_CODE_TO_MBCLEN(utf_8, 0x3042), 3, "the length of a code");
+  CHECK(ONIGENC_IS_CODE_WORD(utf_8, 0x3042), "a character of a word");
+  CHECK(!ONIGENC_IS_CODE_DIGIT(utf_8, 'a'), "a character that is not a digit");
+  CHECK(ONIGENC_IS_MBC_NEWLINE(utf_8, bytes("\n"), bytes("\n") + 1), "a newline");
+  CHECK(ONIGENC_IS_UNICODE(utf_8) && !ONIGENC_IS_UNICODE(ONIG_ENCODING_ASCII), "the flags of Unicode");
+  const OnigUChar* alpha = bytes("Alpha");
+  int ctype = ONIGENC_PROPERTY_NAME_TO_CTYPE(utf_8, alpha, alpha + 5);
+  CHECK(ctype >= 0 && ONIGENC_IS_CODE_CTYPE(utf_8, 0x3042, (OnigCtype)ctype), "a property by its name");
+
+  OnigUChar mapped[4];
+  const OnigUChar* from = bytes("aB");
+  OnigCaseFoldType flags = ONIGENC_CASE_UPCASE;
+  int len = ONIG_ENCODING_ASCII->case_map(&flags, &from, from + 2, mapped, mapped + 4, ONIG_ENCODING_ASCII);
+  CHECK(len == 2 && memcmp(mapped, "AB", 2) == 0, "the case map of ASCII");
+  CHECK(flags & ONIGENC_CASE_MODIFIED, "the case map modified");
+
+  OnigRegex reg = new_regex_with("\\p{Hiragana}+", ONIG_OPTION_IGNORECASE, ONIG_ENCODING_EUC_JP, ONIG_SYNTAX_RUBY);
+  if (reg != NULL) {
+    CHECK_EQ(search(reg, "x\xA4\xA2\xA4\xA4", 0, 5, NULL), 1, "a search in EUC-JP");
+    CHECK(onig_get_encoding(reg) == ONIG_ENCODING_EUC_JP, "the encoding of the regex");
+    onig_free(reg);
+  }
+}
+
+static char warning[256];
+
+static void keep_warning(const char* s) {
+  strncpy(warning, s, sizeof(warning) - 1);
+}
+
+static void test_warnings(const void* arg) {
+  (void)arg;
+  onig_set_warn_func(keep_warning);
+  warning[0] = '\0';
+  OnigRegex reg = new_regex("a]/\x01", ONIG_OPTION_NONE);
+  CHECK_STR(warning, "literal `]` outside character class: /a]\\/\\x01/", "the warning: %s", warning);
+  onig_free(reg);
+  regex_t buf;
+  warning[0] = '\0';
+  const OnigUChar* p = bytes("\\/]");
+  int r =
+    onig_new_with_source(&buf, p, p + 3, ONIG_OPTION_NONE, ONIG_ENCODING_UTF_8, ONIG_SYNTAX_RUBY, NULL, "f.rb", 3);
+  CHECK_EQ(r, ONIG_NORMAL, "onig_new_with_source");
+  CHECK_STR(warning, "f.rb:3: literal `]` outside character class: /\\/]/", "the warning with its place: %s", warning);
+  onig_free_body(&buf);
+  onig_set_warn_func(onig_null_warn);
+}
+
+static void test_limits(const void* arg) {
+  (void)arg;
+  unsigned int depth = onig_get_parse_depth_limit();
+  CHECK_EQ(onig_set_parse_depth_limit(2), ONIG_NORMAL, "a limit of the depth");
+  const OnigUChar* p = bytes("(((a)))");
+  OnigRegex reg = NULL;
+  CHECK_EQ(
+    onig_new(&reg, p, p + 7, ONIG_OPTION_NONE, ONIG_ENCODING_UTF_8, ONIG_SYNTAX_RUBY, NULL),
+    ONIGERR_PARSE_DEPTH_LIMIT_OVER,
+    "a pattern too deep"
+  );
+  onig_set_parse_depth_limit(0);
+  CHECK_EQ(onig_get_parse_depth_limit(), depth, "the default limit of the depth");
+
+  reg = new_regex("(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)(m)(n)(o)(p)(q)(r)(s)(t)", ONIG_OPTION_NONE);
+  if (reg != NULL) {
+    OnigRegion* region = onig_region_new();
+    CHECK_EQ(search(reg, "-abcdefghijklmnopqrst", 0, 21, region), 1, "a search of many groups");
+    CHECK(region->num_regs == 21 && region->beg[20] == 20 && region->end[20] == 21, "the last group");
+    onig_region_free(region, 1);
+    onig_free(reg);
+  }
+}
+
+void onigmo_api_register(test_add_fn_t add) {
+  add("onigmo_api/search", test_search, NULL);
+  add("onigmo_api/match", test_match, NULL);
+  add("onigmo_api/options", test_options, NULL);
+  add("onigmo_api/unsupported", test_unsupported, NULL);
+  add("onigmo_api/errors", test_errors, NULL);
+  add("onigmo_api/names", test_names, NULL);
+  add("onigmo_api/regions", test_regions, NULL);
+  add("onigmo_api/scan", test_scan, NULL);
+  add("onigmo_api/copy", test_copy, NULL);
+  add("onigmo_api/encodings", test_onig_encodings, NULL);
+  add("onigmo_api/warnings", test_warnings, NULL);
+  add("onigmo_api/limits", test_limits, NULL);
+}

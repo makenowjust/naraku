@@ -42,6 +42,9 @@ class CModuleTest < Minitest::Test
     ],
   }.freeze
 
+  # The API of Onigmo, for the extensions of Ruby in C, is not bound in Naraku::C.
+  ONIGMO_HEADERS = %w[naraku/onigmo.h naraku/oniguruma.h].freeze
+
   VARIABLES = {
     'nk_encoding_' => %w[Naraku::C::Encoding define_encoding],
     'nk_prism_encoding_' => %w[Naraku::C::PrismEncoding define_prism_encoding],
@@ -54,7 +57,7 @@ class CModuleTest < Minitest::Test
     @declarations[headers] ||= begin
       names = ApiDoc.header_names(headers)
       tree, macros = ApiDoc.parse(names)
-      entries = names.flat_map { ApiDoc.entries_of(it, tree, macros) }
+      entries = (names - ONIGMO_HEADERS).flat_map { ApiDoc.entries_of(it, tree, macros) }
       by_kind = entries.group_by(&:kind).transform_values { |list| list.map(&:name) }
       enumerations = entries.select { it.kind == :type }.to_h { [it.name, it.fields.select { |_, value, _| value }.map(&:first)] }
       by_kind.merge(enumerations: enumerations.reject { |_, enumerators| enumerators.empty? })

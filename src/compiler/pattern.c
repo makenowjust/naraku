@@ -396,6 +396,26 @@ nk_error_t nk_pattern_new(
   return NK_SUCCESS;
 }
 
+nk_error_t
+ink_pattern_copy(const nk_pattern_t* pattern, nk_encoding_cache_t* encoding_cache, nk_pattern_t** out_pattern) {
+  const uint8_t* source = pattern->source;
+  nk_error_t err = nk_pattern_new(
+    source,
+    source + pattern->source_len,
+    pattern->source_enc,
+    pattern->options,
+    encoding_cache,
+    NULL,
+    out_pattern,
+    NULL
+  );
+  if (err == NK_SUCCESS) {
+    (*out_pattern)->enc = pattern->enc;
+    (*out_pattern)->fixed_encoding = pattern->fixed_encoding;
+  }
+  return err;
+}
+
 void nk_pattern_free(nk_pattern_t* pattern) {
   if (pattern == NULL) {
     return;

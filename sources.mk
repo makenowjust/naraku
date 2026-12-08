@@ -17,6 +17,11 @@
 # - NARAKU_ENGINE_SOURCES: the matching, on the common sources.
 # - NARAKU_COMPILER_SOURCES: the compiler, on the common sources and the
 #   sources of the parser.
+# - NARAKU_ONIGMO_SOURCES: the API of Onigmo, on the common sources and the
+#   sources of the parser, the matching and the compiler.
+# - NARAKU_ONIGMO_ENCODING_SOURCES: the encodings of Onigmo
+#   (`OnigEncodingUTF_8` and the others), for a host that does not define
+#   them.
 # - NARAKU_INIT_ENCODINGS: the encodings that point to the data of the common
 #   sources, which may be in another library.
 #
@@ -143,6 +148,12 @@ NARAKU_COMPILER_SOURCES = \
 	src/compiler/program_of.c \
 	src/compiler/runtime.c \
 	src/compiler/tree_of.c
+
+NARAKU_ONIGMO_SOURCES = \
+	src/onigmo/api.c
+
+NARAKU_ONIGMO_ENCODING_SOURCES = \
+	src/onigmo/encodings.c
 
 NARAKU_INIT_ENCODINGS = \
 	ascii_8bit \

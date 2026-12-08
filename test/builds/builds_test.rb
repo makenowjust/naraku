@@ -120,7 +120,8 @@ class BuildsTest < Minitest::Test
 
   def test_naraku_h_includes_the_public_headers
     included = File.readlines(File.join(ROOT, 'include/naraku.h'), chomp: true)
-    headers = Dir.glob('naraku/*.h', base: File.join(ROOT, 'include')).sort - ['naraku/prism_encodings.h']
+    headers = Dir.glob('naraku/*.h', base: File.join(ROOT, 'include')).sort -
+              %w[naraku/prism_encodings.h naraku/onigmo.h naraku/oniguruma.h]
     refute_empty headers
     assert_none headers.reject { included.include?("#include <#{it}>") }, 'naraku.h does not include some public headers'
   end
@@ -165,7 +166,8 @@ class BuildsTest < Minitest::Test
 
   def listed_sources
     lists = variables('encoding_sources', 'SOURCES', 'NARAKU_COMMON_SOURCES', 'ENCODING_SOURCES', 'NARAKU_SYNTAX_SOURCES',
-                      'NARAKU_PRISM_SOURCES', 'NARAKU_ENGINE_SOURCES', 'NARAKU_COMPILER_SOURCES')
+                      'NARAKU_PRISM_SOURCES', 'NARAKU_ENGINE_SOURCES', 'NARAKU_COMPILER_SOURCES',
+                      'NARAKU_ONIGMO_SOURCES', 'NARAKU_ONIGMO_ENCODING_SOURCES')
     sources = lists.delete('SOURCES').map { from_root(directory('encoding_sources'), it) }
     refute_empty sources
     [sources, lists.values.flatten]

@@ -58,4 +58,8 @@ nk_error_t ink_program_of(
   nk_program_t** out_prog
 );
 
+/** Makes the pattern again from its source, in the encoding and with the options that made it. */
+nk_error_t
+ink_pattern_copy(const nk_pattern_t* pattern, nk_encoding_cache_t* encoding_cache, nk_pattern_t** out_pattern);
+
 #endif  // NARAKU_INTERNAL_COMPILE_H

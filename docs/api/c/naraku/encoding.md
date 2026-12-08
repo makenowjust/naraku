@@ -22,10 +22,28 @@ struct ink_case_map_table;
 
 The case mapping of strings of a compat charset (opaque).
 
+## `struct nk_encoding`
+
+```c
+struct nk_encoding {
+  nk_scheme_t scheme;
+  const struct ink_charset* compat_charset;
+  const struct ink_charset* consistent_charset;
+  const struct ink_case_map_table* case_map_table;
+};
+```
+
+An encoding: a scheme and its two charsets. No field is `NULL`, except
+`case_map_table`.
+
+- `consistent_charset`: The same as `compat_charset` for Unicode encodings but the UTF-8 of the
+  Japanese mobile carriers; for the others, it maps the codes to Unicode.
+- `case_map_table`: For a non-Unicode encoding whose compat charset follows Onigmo; `NULL` for the others.
+
 ## `nk_encoding_t`
 
 ```c
-typedef struct {
+typedef struct nk_encoding {
   nk_scheme_t scheme;
   const struct ink_charset* compat_charset;
   const struct ink_charset* consistent_charset;
@@ -35,10 +53,6 @@ typedef struct {
 
 An encoding: a scheme and its two charsets. No field is `NULL`, except
 `case_map_table`.
-
-- `consistent_charset`: The same as `compat_charset` for Unicode encodings but the UTF-8 of the
-  Japanese mobile carriers; for the others, it maps the codes to Unicode.
-- `case_map_table`: For a non-Unicode encoding whose compat charset follows Onigmo; `NULL` for the others.
 
 ## `nk_charset_mode_t`
 

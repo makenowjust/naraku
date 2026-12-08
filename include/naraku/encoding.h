@@ -35,7 +35,7 @@ struct ink_case_map_table;
  * An encoding: a scheme and its two charsets. No field is `NULL`, except
  * `case_map_table`.
  */
-typedef struct {
+typedef struct nk_encoding {
   nk_scheme_t scheme;
   const struct ink_charset* compat_charset;
   /**

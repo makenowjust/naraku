@@ -2,5 +2,6 @@
 
 # naraku.h
 
-The API of Naraku: the public headers but the ones for prism.
+The API of Naraku: the public headers but the ones for prism and the API of
+Onigmo.
 
