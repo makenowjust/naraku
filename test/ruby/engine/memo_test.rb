@@ -268,9 +268,13 @@ module EngineMemoTest
   end
 
   def test_linear_time_with_conditions_of_levels
-    { '(?<x>a)\g<x>(?:b|b)*(?(<x>)c)' => true, '(?<x>a)\g<x>(?:b|b)*(?(<x+0>)c)' => false }.each do |source, expected|
+    {
+      '(?<x>a)\g<x>(?:b|b)*(?(<x>)c)' => true, '(?<x>a)\g<x>(?:b|b)*(?(<x+0>)c)' => false,
+      '(?<x>a)(?(<x>)c)' => true, '(?<x>a)(?(<x+0>)c)' => false
+    }.each do |source, expected|
       assert_equal expected, new_regexp(source.b, ENC).linear_time?, source
     end
+    VARIANTS.each_value { assert_empty memo_locations('(?<x>a)(?:b|b)*(?(<x+0>)c)', it) }
   end
 
   def test_exponential_with_calls
