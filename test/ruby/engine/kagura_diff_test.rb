@@ -150,6 +150,7 @@ module EngineKaguraDiffTest
         assert_ranges_ordered(actual, where) if actual
         # In arrays, as either may be nil.
         assert_equal [expected], [actual], where
+        assert_equal !expected.nil?, naraku.match?(bytes, UTF_8, start), "#{where} by match?" if direction == :forward
       end
     end
     runs.each do |naraku, kind|

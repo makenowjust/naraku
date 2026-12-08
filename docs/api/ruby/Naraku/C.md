@@ -1041,6 +1041,14 @@ search_backward(program, state, str, start)
 
 [`nk_search_backward`](../../c/naraku/engine.md#nk_search_backward)
 
+### `.search_exists`
+
+```ruby
+search_exists(program, state, str, start)
+```
+
+[`nk_search_exists`](../../c/naraku/engine.md#nk_search_exists)
+
 ### `.search_next`
 
 ```ruby

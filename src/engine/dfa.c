@@ -307,6 +307,7 @@ static void clear(ink_dfa_t* d) {
   }
   memset(d->table, 0, d->table_cap * sizeof(uint32_t));
   d->start_row = UNKNOWN;
+  d->initial_row = UNKNOWN;
 }
 
 // `n` is not 0.
@@ -472,6 +473,34 @@ typedef struct {
   size_t range;
 } search_t;
 
+static inline void begin_reading(
+  search_t* x,
+  const uint8_t* str,
+  size_t len,
+  nk_scheme_t s,
+  uint32_t flags,
+  ink_check_t* check,
+  size_t begin_of_matching
+) {
+  x->str = str;
+  x->len = len;
+  x->s = s;
+  x->ascii = (flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
+  x->sync = (flags & NK_SCHEME_FLAG_SELF_SYNC) != 0;
+  x->check = check;
+  x->states_left = INK_CHECK_DFA_BYTES;
+  x->begin_of_matching = begin_of_matching;
+  x->cursor.low = 0;
+  x->cursor.last = 0;
+  x->cursor.needle_from = 0;
+  x->cursor.needle_at = 0;
+  x->cursor.needle_limit = 0;
+  x->cursor.check = check;
+  x->cursor.scan_left = INK_CHECK_SCAN_BYTES;
+  x->cursor.err = NK_SUCCESS;
+  x->range = 0;
+}
+
 // If the DFA drops its states, `*cur` is the row of the state again.
 static nk_error_t
 transition(ink_dfa_t* d, search_t* x, size_t read, uint32_t* cur, uint32_t c, uint32_t* out, bool* fits) {
@@ -569,6 +598,11 @@ transition(ink_dfa_t* d, search_t* x, size_t read, uint32_t* cur, uint32_t c, ui
 }
 
 static nk_error_t initial(ink_dfa_t* d, size_t read, uint32_t ctx, uint32_t root, uint32_t* out, bool* fits) {
+  if (d->initial_row != UNKNOWN && d->initial_ctx == ctx && d->initial_root == root) {
+    *fits = true;
+    *out = d->initial_row;
+    return NK_SUCCESS;
+  }
   uint32_t index = DEAD;
   nk_error_t err = find_or_add(d, ctx, &root, 1, &index, fits);
   if (err == NK_SUCCESS && !*fits) {
@@ -576,6 +610,11 @@ static nk_error_t initial(ink_dfa_t* d, size_t read, uint32_t ctx, uint32_t root
     err = drop_and_add(d, read, ctx, &root, 1, &index, 0, NULL, 0, &unused, fits);
   }
   *out = index << d->shift;
+  if (err == NK_SUCCESS && *fits) {
+    d->initial_ctx = ctx;
+    d->initial_root = root;
+    d->initial_row = *out;
+  }
   return err;
 }
 
@@ -843,6 +882,7 @@ nk_error_t ink_dfa_search(
   size_t start,
   size_t begin_of_matching,
   bool anchored,
+  bool exists,
   size_t* begin,
   size_t* end,
   ink_dfa_result_t* result
@@ -862,18 +902,8 @@ nk_error_t ink_dfa_search(
   if (cache_limit > UINT32_MAX) {
     cache_limit = UINT32_MAX;
   }
-  search_t x = {
-    .str = str,
-    .len = len,
-    .s = s,
-    .ascii = (flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0,
-    .sync = (flags & NK_SCHEME_FLAG_SELF_SYNC) != 0,
-    .check = check,
-    .states_left = INK_CHECK_DFA_BYTES,
-    .begin_of_matching = begin_of_matching,
-    .cursor = {.check = check, .scan_left = INK_CHECK_SCAN_BYTES, .err = NK_SUCCESS},
-    .range = 0,
-  };
+  search_t x;
+  begin_reading(&x, str, len, s, flags, check, begin_of_matching);
   if (!anchored) {
     size_t first = SIZE_MAX;
     if (ink_prefilter_begin(prog, len, check, &x.cursor)) {
@@ -892,14 +922,14 @@ nk_error_t ink_dfa_search(
   }
   bool fits;
   uint32_t root = anchored ? prog->nfa.start : prog->nfa.search_start;
-  if ((err = forward(fwd, &x, start, root, false, end, &fits)) != NK_SUCCESS || !fits) {
+  if ((err = forward(fwd, &x, start, root, exists, end, &fits)) != NK_SUCCESS || !fits) {
     return err;
   }
   if (*end == SIZE_MAX) {
     *result = INK_DFA_NO_MATCH;
     return NK_SUCCESS;
   }
-  if (anchored) {
+  if (anchored || exists) {
     *begin = start;
     *result = INK_DFA_MATCH;
     return NK_SUCCESS;
@@ -941,18 +971,8 @@ static nk_error_t first_of(
   if (cache_limit > UINT32_MAX) {
     cache_limit = UINT32_MAX;
   }
-  search_t x = {
-    .str = str,
-    .len = len,
-    .s = s,
-    .ascii = (flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0,
-    .sync = true,
-    .check = check,
-    .states_left = INK_CHECK_DFA_BYTES,
-    .begin_of_matching = SIZE_MAX,
-    .cursor = {.check = check, .scan_left = INK_CHECK_SCAN_BYTES, .err = NK_SUCCESS},
-    .range = 0,
-  };
+  search_t x;
+  begin_reading(&x, str, len, s, flags, check, SIZE_MAX);
   bool usable;
   nk_error_t err = begin_search(dfa, prog, reverse, cache_limit, &usable);
   if (err != NK_SUCCESS || !usable) {

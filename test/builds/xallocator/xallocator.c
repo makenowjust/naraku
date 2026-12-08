@@ -321,6 +321,7 @@ typedef enum {
   API_SEARCH,
   API_SEARCH_NEXT,
   API_SEARCH_BACKWARD,
+  API_SEARCH_EXISTS,
   API_MATCH_AT,
   API_CALL_COUNT,
 } api_call_t;
@@ -347,6 +348,9 @@ static nk_error_t search_in_new_state(const nk_program_t* prog, api_call_t call)
       break;
     case API_SEARCH_BACKWARD:
       err = nk_search_backward(prog, state, api_subject, len, len, &match, &matched);
+      break;
+    case API_SEARCH_EXISTS:
+      err = nk_search_exists(prog, state, api_subject, len, 0, &match, &matched);
       break;
     default:
       err = nk_match_at(prog, state, api_subject, len, 3, &match, &matched);

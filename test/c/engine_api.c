@@ -274,6 +274,102 @@ static void test_match_at(const void* arg) {
 
 typedef struct {
   const char* source;
+  const char* str;
+  size_t start;
+  bool matches;
+} exists_case_t;
+
+static void test_search_exists(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  nk_matching_state_t* state = NULL;
+  CHECK_EQ(nk_matching_state_new(&state), NK_SUCCESS, "nk_matching_state_new");
+  if (!CHECK(cache != NULL && state != NULL, "the encoding cache and the state")) {
+    nk_encoding_cache_free(cache);
+    nk_matching_state_free(state);
+    return;
+  }
+  const exists_case_t cases[] = {
+    {"a", "", 0, false},
+    {"a", "xxa", 0, true},
+    {"a", "xxa", 3, false},
+    {"a", "a", 2, false},
+    {"abc", "ab", 0, false},
+    {"abc", "xabcx", 1, true},
+    {"abc", "xabcx", 2, false},
+    {"(a)(b)?", "xxa", 0, true},
+    {"(a)(b)?", "xxb", 0, false},
+    {"(\\w+)=(\\w+)", "k=v", 0, true},
+    {"(\\w+)=(\\w+)", "k=", 0, false},
+    {"\\A[a-z]+\\z", "abc", 0, true},
+    {"\\A[a-z]+\\z", "ab0", 0, false},
+    {"\\A[a-z]+\\z", "abc", 1, false},
+    {"a|b", "xxb", 0, true},
+    {"a", "xxA", 0, false},
+    {"(?i)a", "xxA", 0, true},
+    {"\\bab", "xab ab", 0, true},
+    {"\\bab", "xab ab", 1, true},
+    {"\\bab", "xab", 0, false},
+    {"(?<=x)ab", "xab", 1, true},
+    {"(?<=y)ab", "xab", 1, false},
+    {"ab$", "ab\nx", 0, true},
+    {"ab\\z", "ab\nx", 0, false},
+    {"\\Ga", "aab", 1, true},
+    {"\\Ga", "aab", 2, false},
+    {"a\\Kb", "ab", 0, true},
+    {"x*", "abc", 3, true},
+    {"(a*)\\1b", "aab", 0, true},
+    {"(a*)\\1c", "aab", 0, false},
+    {"\xE3\x81\x82", "\xE3\x81\x84\xE3\x81\x82", 0, true},
+    {"\xE3\x81\x82", "\xE3\x81\x84\xE3\x81\x82", 3, true},
+  };
+  const ink_engine_t engines[] = {INK_ENGINE_AUTO, INK_ENGINE_BACKTRACK, INK_ENGINE_PIKE, INK_ENGINE_DFA};
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    const exists_case_t* c = &cases[i];
+    nk_program_t* program = compile(c->source, nk_pattern_options_default(), cache);
+    if (program == NULL) {
+      continue;
+    }
+    const uint8_t* str = (const uint8_t*)c->str;
+    size_t len = strlen(c->str);
+    size_t captures[6];
+    nk_match_t match = {.captures = captures, .tried_at = 0};
+    for (size_t e = 0; e < sizeof(engines) / sizeof(engines[0]); e++) {
+      ink_matching_state_set_engine(state, engines[e]);
+      for (int again = 0; again < 2; again++) {
+        bool matched = !c->matches;
+        CHECK_EQ(nk_search(program, state, str, len, c->start, &match, &matched), NK_SUCCESS, "/%s/", c->source);
+        CHECK_EQ(
+          matched,
+          c->matches,
+          "nk_search of /%s/ in %zu bytes from %zu (engine %zu)",
+          c->source,
+          len,
+          c->start,
+          e
+        );
+        matched = !c->matches;
+        CHECK_EQ(nk_search_exists(program, state, str, len, c->start, &match, &matched), NK_SUCCESS, "/%s/", c->source);
+        CHECK_EQ(
+          matched,
+          c->matches,
+          "nk_search_exists of /%s/ in %zu bytes from %zu (engine %zu)",
+          c->source,
+          len,
+          c->start,
+          e
+        );
+      }
+    }
+    ink_matching_state_set_engine(state, INK_ENGINE_AUTO);
+    nk_program_free(program);
+  }
+  nk_matching_state_free(state);
+  nk_encoding_cache_free(cache);
+}
+
+typedef struct {
+  const char* source;
   size_t source_len;
   const nk_encoding_t* enc;
   bool fixed_encoding;
@@ -600,6 +696,7 @@ void engine_api_register(test_add_fn_t add) {
   add("engine_api/merged_limits", test_merged_limits, NULL);
   add("engine_api/successive_matches", test_successive_matches, NULL);
   add("engine_api/match_at", test_match_at, NULL);
+  add("engine_api/search_exists", test_search_exists, NULL);
   add("engine_api/pattern_encodings", test_pattern_encodings, NULL);
   add("engine_api/matching_encodings", test_matching_encodings, NULL);
   add("engine_api/group_names", test_group_names, NULL);

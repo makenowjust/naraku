@@ -127,6 +127,9 @@ typedef struct {
   size_t skipped;
   uint32_t start_ctx;
   uint32_t start_row;
+  uint32_t initial_ctx;
+  uint32_t initial_root;
+  uint32_t initial_row;
   uint32_t* marks;
   uint32_t* list;
   uint32_t* next;
@@ -146,7 +149,10 @@ typedef enum {
   INK_DFA_GAVE_UP,
 } ink_dfa_result_t;
 
-/** `*begin` is the beginning of the first try that matched, before `\K`. */
+/**
+ * `*begin` is the beginning of the first try that matched, before `\K`; with
+ * `exists`, only `*result` tells of the match.
+ */
 nk_error_t ink_dfa_search(
   const nk_program_t* prog,
   ink_dfa_t* forward,
@@ -158,6 +164,7 @@ nk_error_t ink_dfa_search(
   size_t start,
   size_t begin_of_matching,
   bool anchored,
+  bool exists,
   size_t* begin,
   size_t* end,
   ink_dfa_result_t* result

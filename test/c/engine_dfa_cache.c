@@ -132,8 +132,22 @@ static void search(const nk_program_t* prog, ink_dfa_t* forward, ink_dfa_t* reve
   size_t begin = SIZE_MAX;
   size_t end = SIZE_MAX;
   ink_dfa_result_t result;
-  nk_error_t err =
-    ink_dfa_search(prog, forward, reverse, &check, LIMIT, STRING, STRING_LEN, 0, 0, false, &begin, &end, &result);
+  nk_error_t err = ink_dfa_search(
+    prog,
+    forward,
+    reverse,
+    &check,
+    LIMIT,
+    STRING,
+    STRING_LEN,
+    0,
+    0,
+    false,
+    false,
+    &begin,
+    &end,
+    &result
+  );
   CHECK_EQ(err, NK_SUCCESS, "the search %s", what);
 }
 

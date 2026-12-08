@@ -958,6 +958,20 @@ class CTest < Minitest::Test
     assert_raises(ArgumentError) { C.search(program, state, 'aab', 0) }
   end
 
+  def test_search_exists
+    cache = C.encoding_cache_new
+    program = new_program('(a)(b)?', cache)
+    state = C.matching_state_new
+    assert_equal true, C.search_exists(program, state, 'xxab', 0)
+    assert_equal true, C.search_exists(program, state, 'xxab', 2)
+    assert_equal false, C.search_exists(program, state, 'xxab', 3)
+    assert_equal false, C.search_exists(program, state, 'xxb', 0)
+    assert_equal false, C.search_exists(program, state, '', 0)
+    assert_equal false, C.search_exists(new_program('\Ga', cache), state, 'ba', 0)
+    C.matching_state_free(state)
+    assert_raises(ArgumentError) { C.search_exists(program, state, 'a', 0) }
+  end
+
   # ---- The light parser
 
   def test_parse_light

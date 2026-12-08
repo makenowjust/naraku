@@ -262,6 +262,21 @@ nk_error_t nk_search(
 );
 
 /**
+ * Tells in `*out_matched` whether `nk_search` finds a match, as `Regexp#match?`
+ * does, leaving `match` with no meaning.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_error_t nk_search_exists(
+  const nk_program_t* program,
+  nk_matching_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  nk_match_t* match,
+  bool* out_matched
+);
+
+/**
  * Searches for the match after `previous`, which `state` found with `program`
  * in the string unchanged since then, as `String#scan` takes the matches one by
  * one; `previous` may be `match`.
