@@ -422,6 +422,42 @@ static nk_error_t match(void) {
   return err;
 }
 
+static void check_normalize(void) {
+  static uint8_t text[1 + 200 * 4];
+  size_t n = 0;
+  text[n++] = 'a';
+  for (size_t i = 0; i < 200; i++) {
+    memcpy(text + n, "\xCC\x81\xCC\x96", 4);
+    n += 4;
+  }
+  static uint8_t out[4096];
+  fail_at = SIZE_MAX;
+  for (int form = NK_NORMALIZATION_NFC; form <= NK_NORMALIZATION_NFKD; form++) {
+    allocations = 0;
+    size_t read = 0;
+    bool modified = false;
+    while (read < n) {
+      nk_normalize_t r = nk_encoding_normalize(
+        &nk_encoding_utf_8,
+        NK_CHARSET_COMPAT,
+        (nk_normalization_form_t)form,
+        text + read,
+        n - read,
+        out,
+        sizeof(out)
+      );
+      if (r.error != NK_SUCCESS || r.no_room || r.read == 0) {
+        check(0, "normalize: reads all the text");
+        break;
+      }
+      read += r.read;
+      modified = modified || r.modified;
+    }
+    check(modified, "normalize: reorders the marks");
+    check(allocations == 0, "normalize: allocates nothing");
+  }
+}
+
 static void check_use(nk_error_t (*use)(void), const char* name) {
   char what[256];
   size_t kept = blocks_len;
@@ -483,6 +519,7 @@ int main(void) {
     api_subject[i] = i % 3 == 2 ? 'b' : 'a';
   }
   check_use(search_by_api, "search_by_api");
+  check_normalize();
   nk_program_free(by_api[1]);
   nk_program_free(by_api[0]);
   check(size_mismatches == 0, "the sizes given to the sized functions are those of the blocks");

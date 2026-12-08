@@ -674,7 +674,8 @@ typedef struct {
  * Normalizes `src[0..n)` to `form` into `dst[0..cap)`, writing whole pieces
  * only; call it again with the rest of the input to continue. `src` must extend
  * to the end of the text. The encodings not of Unicode codes but US-ASCII and
- * GB18030 normalize only in the consistent mode, through Unicode.
+ * GB18030 normalize only in the consistent mode, through Unicode. Nothing is
+ * allocated: a piece longer than a buffer on the stack is read again from `src`.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_normalize_t nk_encoding_normalize(
