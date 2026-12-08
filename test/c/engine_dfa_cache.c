@@ -26,57 +26,66 @@ static const ink_nfa_state_t MATCHES[] = {
   {.op = INK_NFA_MATCH},
 };
 
-static const ink_nfa_state_t MATCH_AND_CODE[] = {
+static const ink_nfa_state_t LONG_NFA[] = {
   {.op = INK_NFA_MATCH},
-  {.op = INK_NFA_CODE, .arg = 0, .next = 0},
+  {.op = INK_NFA_CODE, .arg = 0, .next = 1},
+  {.op = INK_NFA_CODE, .arg = 13, .next = 0},
+  {.op = INK_NFA_CODE, .arg = 0, .next = 2},
+  {.op = INK_NFA_CODE, .arg = 0, .next = 1},
+  {.op = INK_NFA_BEGIN_STRING, .arg = 0, .next = 4},
+  {.op = INK_NFA_SPLIT, .arg = 3, .next = 0},
+  {.op = INK_NFA_CODE, .arg = 0, .next = 1},
+  {.op = INK_NFA_CODE, .arg = 84, .next = 0},
 };
 
 static const ink_nfa_state_t LONG_REVERSE[] = {
-  {.op = INK_NFA_CODE, .arg = 0, .next = 0},
+  {.op = INK_NFA_MATCH},
+  {.op = INK_NFA_CODE, .arg = 1, .next = 0},
+  {.op = INK_NFA_CODE, .arg = 0, .next = 4},
+  {.op = INK_NFA_SPLIT, .arg = 3, .next = 0},
+  {.op = INK_NFA_CODE, .arg = 0, .next = 1},
+  {.op = INK_NFA_CODE, .arg = 56, .next = 0},
+};
+
+static const ink_nfa_state_t REVERSE_OF_NINE_STATES[] = {
   {.op = INK_NFA_MATCH},
   {.op = INK_NFA_MATCH},
   {.op = INK_NFA_MATCH},
   {.op = INK_NFA_MATCH},
   {.op = INK_NFA_MATCH},
-  {.op = INK_NFA_BEGIN_STRING},
-  {.op = INK_NFA_CODE, .arg = 2, .next = 1},
-  {.op = INK_NFA_CODE, .arg = 3, .next = 1},
+  {.op = INK_NFA_BEGIN_STRING, .arg = 0, .next = 0},
+  {.op = INK_NFA_CODE, .arg = 3, .next = 4},
   {.op = INK_NFA_CODE, .arg = 2, .next = 0},
+  {.op = INK_NFA_SAVE, .arg = 1, .next = 2},
 };
 
-static const ink_nfa_state_t SHORT_REVERSE[] = {
-  {.op = INK_NFA_MATCH},
-  {.op = INK_NFA_MATCH},
-  {.op = INK_NFA_CODE, .arg = 0, .next = 2},
+static const uint32_t ONE_RANGE[] = {0, 0};
+static const uint32_t TWO_RANGES[] = {0, 1, 5, 0};
+static const uint32_t RANGES_FROM_ELEVEN[] = {0, 0, 11, 2};
+static const uint32_t RANGES_OF_FOUR[] = {0, 3, 4, 0};
+static const uint32_t ZERO_AND_ELEVEN[] = {0, 0, 11, 11};
+
+static const ink_code_set_t ZERO_SET[] = {{.num_ranges = 1, .ranges = ONE_RANGE}};
+static const ink_code_set_t EMPTY_SET[] = {{.num_ranges = 0, .ranges = ALL_CODES}};
+static const ink_code_set_t EMPTY_AND_ELEVEN_SETS[] = {
+  {.num_ranges = 0, .ranges = ALL_CODES},
+  {.num_ranges = 2, .ranges = ZERO_AND_ELEVEN},
 };
 
-static const uint32_t ONE_RANGE[] = {0, 2};
-static const uint32_t TWO_RANGES[] = {0, 16, 1, 0};
-static const uint32_t THREE_RANGES[] = {0, 5, 1, 3, 2, 0};
-static const uint32_t FIRST_RANGE[] = {0, 4};
-static const uint32_t FIRST_AND_SECOND_RANGES[] = {0, 4, 20, 5};
-
-static const uint32_t ONE_WORD[] = {1};
-static const uint32_t TWO_WORDS[] = {3, 0};
-static const uint32_t FOUR_WORDS[] = {10, 0, 1, 0};
-static const uint32_t SIX_WORDS[] = {1, 0, 2, 0, 25, 17};
+static const uint32_t FIELDS_AFTER_NFA[] = {0, 0, 0, 1, 0, 13, 0, 0, 0, 1, 0, 0, 0, 3, 1, 2, 0, 0, 0, 0, 0};
+static const uint32_t FIELDS_AFTER_REVERSE[] = {0, 0, 1, 0, 0, 0, 3, 1, 2, 0, 0, 0, 0, 0};
+static const uint32_t SPECIALS_OF_NINE_STATES[] = {13, 1, 8};
 
 static const ink_bytes_t STRS_AFTER_NFA[] = {
-  {.bytes = (const uint8_t*)ONE_WORD, .len = 0},
-  {.bytes = (const uint8_t*)FOUR_WORDS, .len = sizeof(FOUR_WORDS)},
-  {.bytes = (const uint8_t*)SIX_WORDS, .len = sizeof(SIX_WORDS)},
-  {.bytes = (const uint8_t*)ONE_WORD, .len = 0},
+  {.bytes = (const uint8_t*)FIELDS_AFTER_NFA, .len = sizeof(FIELDS_AFTER_NFA)},
 };
 
 static const ink_bytes_t STRS_AFTER_REVERSE[] = {
-  {.bytes = (const uint8_t*)ONE_WORD, .len = 0},
-  {.bytes = (const uint8_t*)TWO_WORDS, .len = sizeof(TWO_WORDS)},
-  {.bytes = (const uint8_t*)ONE_WORD, .len = sizeof(ONE_WORD)},
-  {.bytes = (const uint8_t*)ONE_WORD, .len = 0},
+  {.bytes = (const uint8_t*)FIELDS_AFTER_REVERSE, .len = sizeof(FIELDS_AFTER_REVERSE)},
 };
 
-static const ink_bytes_t STRS_AFTER_ALPHABET[] = {
-  {.bytes = (const uint8_t*)ONE_WORD, .len = sizeof(ONE_WORD)},
+static const ink_bytes_t STRS_AFTER_SETS[] = {
+  {.bytes = (const uint8_t*)SPECIALS_OF_NINE_STATES, .len = sizeof(SPECIALS_OF_NINE_STATES)},
 };
 
 static const uint8_t STRING[] = "xxb";
@@ -196,57 +205,70 @@ static void test_lengths_at_same_address(const void* arg) {
   (void)arg;
   check_same_bytes_at_same_address(
     (ink_program_desc_t){
+      .strs = STRS_AFTER_NFA,
+      .num_strs = 1,
       .nfa = {.states = MATCHES, .num_states = 1},
-      .reverse_nfa = {.states = LONG_REVERSE, .num_states = 10, .start = 1, .search_start = 1},
-      .alphabet =
-        {.num_classes = 25, .invalid = 17, .end = 24, .final_newline = 0, .ranges = TWO_RANGES, .num_ranges = 2},
+      .reverse_nfa = {.states = MATCHES, .num_states = 1},
+      .alphabet = {.num_classes = 4, .invalid = 2, .end = 3, .final_newline = 0, .ranges = TWO_RANGES, .num_ranges = 2},
     },
     (ink_program_desc_t){
-      .strs = STRS_AFTER_NFA,
-      .num_strs = 4,
-      .nfa = {.states = MATCH_AND_CODE, .num_states = 2},
-      .reverse_nfa = {.states = MATCHES, .num_states = 5},
-      .alphabet = {.num_classes = 3, .invalid = 1, .end = 0, .final_newline = 2, .ranges = ONE_RANGE, .num_ranges = 1},
+      .nfa = {.states = LONG_NFA, .num_states = 9},
+      .reverse_nfa = {.states = MATCHES, .num_states = 1},
+      .alphabet = {.num_classes = 3, .invalid = 1, .end = 2, .final_newline = 0, .ranges = ONE_RANGE, .num_ranges = 1},
     },
     "with the NFA of another length"
   );
   check_same_bytes_at_same_address(
     (ink_program_desc_t){
+      .strs = STRS_AFTER_REVERSE,
+      .num_strs = 1,
       .nfa = {.states = MATCHES, .num_states = 1},
-      .reverse_nfa = {.states = SHORT_REVERSE, .num_states = 3, .start = 1, .search_start = 1},
-      .alphabet =
-        {.num_classes = 8, .invalid = 1, .end = 4, .final_newline = 0, .ranges = THREE_RANGES, .num_ranges = 3},
+      .reverse_nfa = {.states = MATCHES, .num_states = 1},
+      .alphabet = {.num_classes = 4, .invalid = 2, .end = 3, .final_newline = 0, .ranges = ONE_RANGE, .num_ranges = 1},
     },
     (ink_program_desc_t){
-      .strs = STRS_AFTER_REVERSE,
-      .num_strs = 4,
       .nfa = {.states = MATCHES, .num_states = 1},
-      .reverse_nfa = {.states = MATCHES, .num_states = 2},
-      .alphabet = {.num_classes = 5, .invalid = 1, .end = 3, .final_newline = 2, .ranges = ONE_RANGE, .num_ranges = 1},
+      .reverse_nfa = {.states = LONG_REVERSE, .num_states = 6},
+      .alphabet = {.num_classes = 3, .invalid = 1, .end = 2, .final_newline = 0, .ranges = ONE_RANGE, .num_ranges = 1},
     },
     "with the reverse NFA of another length"
   );
   check_same_bytes_at_same_address(
     (ink_program_desc_t){
-      .strs = STRS_AFTER_ALPHABET,
-      .num_strs = 1,
+      .sets = ZERO_SET,
+      .num_sets = 1,
       .nfa = {.states = MATCHES, .num_states = 1},
       .reverse_nfa = {.states = MATCHES, .num_states = 1},
-      .alphabet =
-        {.num_classes = 20, .invalid = 5, .end = 6, .final_newline = 0, .ranges = FIRST_RANGE, .num_ranges = 1},
+      .alphabet = {.num_classes = 11, .invalid = 2, .end = 4, .final_newline = 3, .ranges = ONE_RANGE, .num_ranges = 1},
     },
     (ink_program_desc_t){
+      .sets = EMPTY_SET,
+      .num_sets = 1,
       .nfa = {.states = MATCHES, .num_states = 1},
       .reverse_nfa = {.states = MATCHES, .num_states = 1},
       .alphabet =
-        {.num_classes = 6,
-         .invalid = 0,
-         .end = 1,
-         .final_newline = 4,
-         .ranges = FIRST_AND_SECOND_RANGES,
-         .num_ranges = 2},
+        {.num_classes = 4, .invalid = 3, .end = 1, .final_newline = 0, .ranges = RANGES_FROM_ELEVEN, .num_ranges = 2},
     },
     "with the alphabet of another length"
+  );
+  check_same_bytes_at_same_address(
+    (ink_program_desc_t){
+      .nfa = {.states = MATCHES, .num_states = 1},
+      .reverse_nfa = {.states = REVERSE_OF_NINE_STATES, .num_states = 9},
+      .alphabet =
+        {.num_classes = 13, .invalid = 1, .end = 8, .final_newline = 12, .ranges = ZERO_AND_ELEVEN, .num_ranges = 2},
+    },
+    (ink_program_desc_t){
+      .strs = STRS_AFTER_SETS,
+      .num_strs = 1,
+      .sets = EMPTY_AND_ELEVEN_SETS,
+      .num_sets = 2,
+      .nfa = {.states = MATCHES, .num_states = 1},
+      .reverse_nfa = {.states = MATCHES, .num_states = 5},
+      .alphabet =
+        {.num_classes = 12, .invalid = 1, .end = 2, .final_newline = 9, .ranges = RANGES_OF_FOUR, .num_ranges = 2},
+    },
+    "with the reverse NFAs of nine and five states"
   );
 }
 
