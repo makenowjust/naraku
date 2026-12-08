@@ -24,18 +24,6 @@ charset as `mode:`, `:compat` (the default) or `:consistent`.
 
 ## Constants
 
-### `UNICODE_OLDEST_VERSION`
-
-```ruby
-UNICODE_OLDEST_VERSION = C::UNICODE_OLDEST_VERSION
-```
-
-The oldest version of Unicode that [`nk_prism_encoding_starts_constant`](../../c/naraku_prism.md#nk_prism_encoding_starts_constant)
-answers for ([`NK_UNICODE_OLDEST_VERSION`](../../c/naraku/unicode_versions.md#nk_unicode_oldest_version)), in the form of
-`UNICODE_VERSION`.
-
-Defined in `lib/naraku/encoding.rb`.
-
 ### `UNICODE_VERSION`
 
 ```ruby
