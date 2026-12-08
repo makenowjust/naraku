@@ -14,7 +14,6 @@ AllCops:
     - 'kikyo/**/*'
   Exclude:
     - 'build/**/*'
-    - 'test/builds/onigmo_programs/onigmo/**/*'
     - 'vendor/**/*'
     - '.ruby-lsp/**/*'
     - 'tools/**/*.{md,rbs}'
