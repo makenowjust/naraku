@@ -124,6 +124,13 @@ module EngineExecutionSettingsTest
         assert_operator visits, :<, all_visits, name
       end
     end
+    { '\A(?>[ab]*)c' => [true, %i[none evict]], '\A(?>[ab]*)c()\1' => [false, %i[none evict auto]] }
+      .each do |source, (linear, strategies)|
+        assert_equal linear, new_regexp(source.b, ENC).linear_time?, source
+        strategies.each do |strategy|
+          assert_equal [0, 1001], range_and_visits(source, strategy, 8192, string).first, "#{source}, #{strategy}, 8192"
+        end
+      end
   end
 
   def test_memo_table_of_a_matching
