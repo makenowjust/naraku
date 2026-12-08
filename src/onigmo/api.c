@@ -1,4 +1,4 @@
-#include <onigmo.h>
+#include <naraku_onigmo.h>
 
 #include <naraku/encoding.h>
 #include <naraku/engine.h>

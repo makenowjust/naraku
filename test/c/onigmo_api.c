@@ -1,4 +1,4 @@
-#include <onigmo.h>
+#include <naraku_onigmo.h>
 
 #include "test_support.h"
 

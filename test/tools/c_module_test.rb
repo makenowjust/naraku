@@ -42,7 +42,7 @@ class CModuleTest < Minitest::Test
     ],
   }.freeze
 
-  ONIGMO_HEADERS = %w[onigmo.h oniguruma.h].freeze
+  ONIGMO_HEADERS = %w[naraku_onigmo.h naraku_oniguruma.h].freeze
 
   VARIABLES = {
     'nk_encoding_' => %w[Naraku::C::Encoding define_encoding],

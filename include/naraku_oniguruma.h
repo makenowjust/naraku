@@ -1,13 +1,13 @@
 /**
- * @file oniguruma.h
+ * @file naraku_oniguruma.h
  *
  * The API of Onigmo under the name of the header of Oniguruma.
  */
 
-#ifndef ONIGURUMA_H
-#define ONIGURUMA_H
+#ifndef NARAKU_ONIGURUMA_H
+#define NARAKU_ONIGURUMA_H
 
-#include <onigmo.h>
+#include <naraku_onigmo.h>
 
 #define ONIGURUMA
 #define ONIGURUMA_VERSION_MAJOR ONIGMO_VERSION_MAJOR
