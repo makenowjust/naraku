@@ -350,8 +350,8 @@ static uint64_t fingerprint(const nk_program_t* prog) {
 
 static bool prefilter_valid(const nk_program_t* prog) {
   const ink_prefilter_t* pf = &prog->prefilter;
-  const uint32_t flags = INK_PREFILTER_HEAD | INK_PREFILTER_LINE_HEAD | INK_PREFILTER_NEXT_LINE | INK_PREFILTER_ONCE |
-                         INK_PREFILTER_LOOP_BEFORE_NEEDLE;
+  const ink_prefilter_flag_t flags = INK_PREFILTER_HEAD | INK_PREFILTER_LINE_HEAD | INK_PREFILTER_NEXT_LINE |
+                                     INK_PREFILTER_ONCE | INK_PREFILTER_LOOP_BEFORE_NEEDLE;
   if ((pf->flags & ~flags) != 0) {
     return false;
   }

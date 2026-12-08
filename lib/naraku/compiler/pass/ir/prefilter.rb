@@ -9,7 +9,7 @@ module Naraku
     module Prefilter # :nodoc:
       # @rbs!
       #   %a{fields: kind str offset offset2 min_distance max_distance flags head min_len max_to_end max_reach}
-      #   type fields = [u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32]
+      #   type fields = [u32, u32, u32, u32, u32, u32, Internal::prefilter_flag_t, u32, u32, u32, u32]
       #
       #   # Without the bit of the end.
       #   type byte_set = FirstBytes::byte_set
@@ -635,7 +635,7 @@ module Naraku
           return [Internal::PREFILTER_BEGIN_STRING, 0, 0, 0, 0, 0, 0, 0, min_len, to_end, reach] if starts_with?(:begin_string)
           return [Internal::PREFILTER_BEGIN_MATCHING, 0, 0, 0, 0, 0, 0, 0, min_len, to_end, reach] if starts_with?(:begin_matching)
 
-          flags = 0 #: u32
+          flags = 0 #: Internal::prefilter_flag_t
           flags |= Internal::PREFILTER_LINE_HEAD if starts_with?(:begin_line)
           case dot_star
           when :once then flags |= Internal::PREFILTER_ONCE

@@ -28,7 +28,7 @@ module Naraku
       #   # `reverse` finds where the matches of X that end at the nearest end
       #   # begin.
       #   %a{fields: flags search reverse}
-      #   type absence = [u32, u32, u32]
+      #   type absence = [Internal::absence_flag_t, u32, u32]
       #
       #   %a{fields: absences forward_states backward_states alphabet}
       #   type absences = [Array[absence], Array[Alphabet::nfa_state], Array[Alphabet::nfa_state], Alphabet::classes?]
@@ -59,10 +59,6 @@ module Naraku
       #
       #   %a{fields: starts preds}
       #   type predecessors = [Array[usize], Array[usize]]
-
-      ABSENCE_BACKWARD = 1 #: u32
-      ABSENCE_DFA = 2 #: u32
-      ABSENCE_REUSABLE = 4 #: u32
 
       NEWLINE = 0x0A #: u32
 
@@ -142,7 +138,7 @@ module Naraku
         successors = [] #: Array[Array[usize]]
         @ir.blocks.each { successors << @ir.successors(it.term) } # rubocop:disable Style/MapIntoArray
         @ir.shortest_match_contents.each_with_index do |(entry, backward), index|
-          flags = (backward ? ABSENCE_BACKWARD : 0) | (reusable?(entry, index, successors) ? ABSENCE_REUSABLE : 0) #: u32
+          flags = (backward ? Internal::ABSENCE_BACKWARD : 0) | (reusable?(entry, index, successors) ? Internal::ABSENCE_REUSABLE : 0) #: Internal::absence_flag_t
           automata = absence_automata(entry, index, backward, @max_states - forward_states.size - backward_states.size)
           unless automata
             absences << [flags, 0, 0]
@@ -152,13 +148,13 @@ module Naraku
           search, reversed = automata
           search_start = append(backward ? backward_states : forward_states, search)
           reverse_start = append(backward ? forward_states : backward_states, reversed)
-          absences << [flags | ABSENCE_DFA, search_start, reverse_start]
+          absences << [flags | Internal::ABSENCE_DFA, search_start, reverse_start]
         end
         alphabet = nil #: Alphabet::classes?
         alphabet = Alphabet.of(@ir, nfa_states(forward_states + backward_states)) unless forward_states.empty?
         unless alphabet
           absences.each_with_index do |(flags, _, _), i|
-            absences[i] = [flags & (ABSENCE_BACKWARD | ABSENCE_REUSABLE), 0, 0]
+            absences[i] = [flags & (Internal::ABSENCE_BACKWARD | Internal::ABSENCE_REUSABLE), 0, 0]
           end
           forward_states = []
           backward_states = []

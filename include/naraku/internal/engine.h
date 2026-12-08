@@ -201,7 +201,7 @@ typedef struct {
   uint32_t offset2;
   uint32_t min_distance;
   uint32_t max_distance;
-  uint32_t flags;
+  ink_prefilter_flag_t flags;
   uint32_t head;
   uint32_t min_len;
   /**
@@ -275,7 +275,7 @@ typedef enum {
  * states of the NFA of X.
  */
 typedef struct {
-  uint32_t flags;
+  ink_absence_flag_t flags;
   /** In the NFA of the direction of X; `start`, from which the search back reads X, is in the other one. */
   uint32_t search;
   uint32_t start;
