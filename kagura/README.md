@@ -10,7 +10,12 @@ It gives the expected results of two kinds of tests:
 
 ```console
 $ bundle exec rake test:kagura   # run the tests of Kagura
-$ bundle exec rake test:ruby TESTOPTS="-n /KaguraDiff/"   # run the differential test only
+```
+
+The differential test is one of the tests in Ruby. To run it only:
+
+```console
+$ bundle exec rake test:ruby TESTOPTS="-n /KaguraDiff/"
 ```
 
 Options of the differential test:
