@@ -57,10 +57,6 @@ module Naraku
     private_constant :SCHEMES, :CHAR_STATUSES, :RANGE_KINDS, :ENCODE_STATUSES, :PROP_KINDS, :MODES, :CASE_MAP_OPS,
                      :CASE_MAP_LOCALES, :NORMALIZATION_FORMS, :SCHEME_INFOS
 
-    # The version of Unicode of the Unicode charset (`NK_UNICODE_VERSION`), as
-    # `(major << 16) | (minor << 8) | update`.
-    UNICODE_VERSION = C::UNICODE_VERSION
-
     # A character that `Naraku::Encoding#next_char` reads (`nk_char_t`).
     Char = Data.define(:status, :len, :code, :missing)
 

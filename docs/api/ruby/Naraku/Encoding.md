@@ -24,17 +24,6 @@ charset as `mode:`, `:compat` (the default) or `:consistent`.
 
 ## Constants
 
-### `UNICODE_VERSION`
-
-```ruby
-UNICODE_VERSION = C::UNICODE_VERSION
-```
-
-The version of Unicode of the Unicode charset ([`NK_UNICODE_VERSION`](../../c/naraku/unicode_versions.md#nk_unicode_version)), as
-`(major << 16) | (minor << 8) | update`.
-
-Defined in `lib/naraku/encoding.rb`.
-
 ### The constants of `Naraku::C::Encoding` (98 constants)
 
 ```ruby
