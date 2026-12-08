@@ -123,6 +123,7 @@ typedef struct {
       bool dot_allows_newline;
       bool char_type_is_ascii_only;
       bool posix_char_class_is_ascii_only;
+      bool has_flags;
     } option;
     struct {
       switch_kind_t kind;
