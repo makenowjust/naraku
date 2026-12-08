@@ -29,7 +29,7 @@ class BuildsTest < Minitest::Test
     run_program(output('prism_sources', 'minimal'))
   end
 
-  def test_prism_api_links_on_the_common_sources_and_the_light_parser_with_its_encodings
+  def test_prism_api_links_on_the_common_sources_and_the_light_parser
     build('prism_sources')
     run_program(output('prism_sources', 'api'))
   end
@@ -69,12 +69,12 @@ class BuildsTest < Minitest::Test
     assert_none others, 'the encodings of the API of Onigmo refer to other symbols'
   end
 
-  def test_the_light_parser_links_on_the_common_sources_with_its_sources_and_its_encodings
+  def test_the_light_parser_links_on_the_common_sources_with_its_sources_and_those_of_utf8
     build('encoding_sources')
     run_program(output('encoding_sources', 'light_parser'))
   end
 
-  def test_the_parser_links_on_the_common_sources_with_its_sources_and_the_encodings_of_the_light_parser
+  def test_the_parser_links_on_the_common_sources_with_its_sources_and_those_of_utf8
     build('encoding_sources')
     run_program(output('encoding_sources', 'syntax'))
   end

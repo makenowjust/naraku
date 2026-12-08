@@ -1350,9 +1350,9 @@ nk_error_t ink_switched_encoding(
   nk_scheme_t scheme,
   nk_error_t error,
   nk_parser_options_t options,
-  ink_pattern_encoding_t* out_encoding
+  nk_parse_light_encoding_t* out_encoding
 ) {
-  *out_encoding = INK_PATTERN_ENCODING_GIVEN;
+  *out_encoding = NK_PARSE_LIGHT_ENCODING_GIVEN;
   if (
     error != NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING &&
     (scheme != NK_SCHEME_US_ASCII || nk_error_category(error) != NK_ERROR_CATEGORY_PATTERN)
@@ -1394,9 +1394,9 @@ nk_error_t ink_switched_encoding(
   }
   nk_parser_free(&parser);
   if (byte_escapes && scheme == NK_SCHEME_US_ASCII) {
-    *out_encoding = INK_PATTERN_ENCODING_ASCII_8BIT;
+    *out_encoding = NK_PARSE_LIGHT_ENCODING_ASCII_8BIT;
   } else if (!byte_escapes && !code_escapes && error == NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING) {
-    *out_encoding = INK_PATTERN_ENCODING_UTF_8;
+    *out_encoding = NK_PARSE_LIGHT_ENCODING_UTF_8;
   }
   return NK_SUCCESS;
 }
@@ -1406,15 +1406,11 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
   const uint8_t* pattern_bytes_end,
   nk_scheme_t scheme,
   nk_parser_options_t options,
-  const ink_light_encoding_options_t* encoding_options,
-  const nk_parse_light_callbacks_t* callbacks,
-  ink_pattern_encoding_t* out_encoding
+  bool fixed_encoding,
+  bool no_encoding,
+  const nk_parse_light_callbacks_t* callbacks
 ) {
-  nk_parse_light_result_t result = {0};
-  ink_pattern_encoding_t encoding = INK_PATTERN_ENCODING_GIVEN;
-  if (out_encoding != NULL) {
-    *out_encoding = encoding;
-  }
+  nk_parse_light_result_t result = {.encoding = NK_PARSE_LIGHT_ENCODING_GIVEN};
   nk_parser_t parser;
   light_parser_t light = {.parser = &parser};
   bool recovers_errors = callbacks != NULL && callbacks->error != NULL;
@@ -1425,22 +1421,16 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
   parser.recovers_errors = recovers_errors;
   result.error = parse_light_by(&light);
 
-  if (
-    encoding_options != NULL && !encoding_options->fixed_encoding && !encoding_options->no_encoding &&
-    result.error != NK_SUCCESS
-  ) {
-    ink_pattern_encoding_t switched;
+  if (!fixed_encoding && !no_encoding && result.error != NK_SUCCESS) {
+    nk_parse_light_encoding_t switched;
     nk_error_t err = ink_switched_encoding(pattern_bytes, pattern_bytes_end, scheme, result.error, options, &switched);
     if (err != NK_SUCCESS) {
       result.error = err;
-    } else if (switched != INK_PATTERN_ENCODING_GIVEN) {
+    } else if (switched != NK_PARSE_LIGHT_ENCODING_GIVEN) {
       nk_parser_free(&parser);
-      encoding = switched;
-      if (out_encoding != NULL) {
-        *out_encoding = encoding;
-      }
+      result.encoding = switched;
       light = (light_parser_t){.parser = &parser};
-      nk_scheme_t switched_scheme = switched == INK_PATTERN_ENCODING_UTF_8 ? NK_SCHEME_UTF_8 : NK_SCHEME_SINGLE_BYTE;
+      nk_scheme_t switched_scheme = switched == NK_PARSE_LIGHT_ENCODING_UTF_8 ? NK_SCHEME_UTF_8 : NK_SCHEME_SINGLE_BYTE;
       result.error = ink_parser_init(pattern_bytes, pattern_bytes_end, NULL, switched_scheme, options, &parser);
       if (result.error != NK_SUCCESS) {
         return result;
@@ -1461,15 +1451,11 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
     result.num_capture_groups = parser.num_capture_groups;
     result.has_named_captures = parser.has_named_captures;
     if (
-      encoding_options != NULL && encoding == INK_PATTERN_ENCODING_GIVEN && !encoding_options->fixed_encoding &&
-      parser.ascii_compatible && !light.fixes_encoding && !parser.has_non_ascii_literal &&
-      ink_group_names_in_ascii(&parser)
+      result.encoding == NK_PARSE_LIGHT_ENCODING_GIVEN && !fixed_encoding && parser.ascii_compatible &&
+      !light.fixes_encoding && !parser.has_non_ascii_literal && ink_group_names_in_ascii(&parser)
     ) {
-      encoding = INK_PATTERN_ENCODING_NOT_FIXED;
+      result.encoding = NK_PARSE_LIGHT_ENCODING_NOT_FIXED;
     }
-  }
-  if (out_encoding != NULL) {
-    *out_encoding = encoding;
   }
 
   if (parser.recovers_errors) {
@@ -1501,4 +1487,24 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
 
   nk_parser_free(&parser);
   return result;
+}
+
+nk_parse_light_result_t nk_parse_light(
+  const uint8_t* pattern_bytes,
+  const uint8_t* pattern_bytes_end,
+  const nk_encoding_t* enc,
+  nk_parser_options_t options,
+  bool fixed_encoding,
+  bool no_encoding,
+  const nk_parse_light_callbacks_t* callbacks
+) {
+  return ink_parse_light_by_scheme(
+    pattern_bytes,
+    pattern_bytes_end,
+    enc->scheme,
+    options,
+    fixed_encoding,
+    no_encoding,
+    callbacks
+  );
 }

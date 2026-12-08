@@ -198,25 +198,28 @@ nk_parse_light_result_t test_prism_parse_regexp(
   }
   nk_prism_regexp_result_t r =
     nk_prism_parse_regexp(pattern, pattern + n, prism, options, fixed_encoding, no_encoding, NULL);
-  const nk_encoding_t* encoding = NULL;
-  if (r.encoding == prism) {
-    encoding = enc;
-  } else if (r.encoding == &nk_prism_encoding_us_ascii) {
-    encoding = &nk_encoding_us_ascii;
-  } else if (r.encoding == &nk_prism_encoding_utf_8) {
-    encoding = &nk_encoding_utf_8;
-  } else if (r.encoding == &nk_prism_encoding_ascii_8bit) {
-    encoding = &nk_encoding_ascii_8bit;
-  }
   return (nk_parse_light_result_t){
     .error = r.error,
     .error_offset = r.error_offset,
     .error_length = r.error_length,
     .num_capture_groups = r.num_capture_groups,
     .has_named_captures = r.has_named_captures,
-    .encoding = encoding,
-    .fixed_encoding = r.fixed_encoding,
+    .encoding = r.encoding,
   };
+}
+
+const nk_encoding_t* test_light_encoding(nk_parse_light_encoding_t encoding, const nk_encoding_t* given) {
+  switch (encoding) {
+    case NK_PARSE_LIGHT_ENCODING_NOT_FIXED:
+      return &nk_encoding_us_ascii;
+    case NK_PARSE_LIGHT_ENCODING_UTF_8:
+      return &nk_encoding_utf_8;
+    case NK_PARSE_LIGHT_ENCODING_ASCII_8BIT:
+      return &nk_encoding_ascii_8bit;
+    case NK_PARSE_LIGHT_ENCODING_GIVEN:
+      break;
+  }
+  return given;
 }
 
 const test_encoding_t test_encodings[] = {

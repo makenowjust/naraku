@@ -49,19 +49,9 @@ static VALUE c_prism_parse_regexp(
     .error_length = result.error_length,
     .num_capture_groups = result.num_capture_groups,
     .has_named_captures = result.has_named_captures,
+    .encoding = result.encoding,
   };
-  VALUE h = naraku_c_light_parse_end(&parse, &light_result);
-  VALUE result_enc = enc;
-  if (result.encoding == &nk_prism_encoding_us_ascii) {
-    result_enc = rb_const_get(c_cPrismEncoding, rb_intern("US_ASCII"));
-  } else if (result.encoding == &nk_prism_encoding_utf_8) {
-    result_enc = rb_const_get(c_cPrismEncoding, rb_intern("UTF_8"));
-  } else if (result.encoding == &nk_prism_encoding_ascii_8bit) {
-    result_enc = rb_const_get(c_cPrismEncoding, rb_intern("ASCII_8BIT"));
-  }
-  rb_hash_aset(h, ID2SYM(rb_intern("encoding")), result_enc);
-  rb_hash_aset(h, ID2SYM(rb_intern("fixed_encoding")), NK_RBOOL(result.fixed_encoding));
-  return h;
+  return naraku_c_light_parse_end(&parse, &light_result);
 }
 
 static void define_prism_encoding(const char* const_name, const nk_prism_encoding_t* enc) {

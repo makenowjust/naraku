@@ -15,7 +15,7 @@ Ruby by the functions of `Naraku::C`.
 | Module or class | Constants | Class methods | Instance methods | Without a description |
 |---|--:|--:|--:|--:|
 | [Naraku](Naraku.md) | 1 | 2 | 0 | 0 |
-| [Naraku::C](Naraku/C.md) | 307 | 88 | 0 | 0 |
+| [Naraku::C](Naraku/C.md) | 311 | 88 | 0 | 0 |
 | [Naraku::C::Encoding](Naraku/C/Encoding.md) | 98 | 0 | 0 | 0 |
 | [Naraku::C::EncodingCache](Naraku/C/EncodingCache.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::Error](Naraku/C/Error.md) | 0 | 1 | 2 | 0 |
@@ -54,7 +54,7 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::Encoding::ScanResult](Naraku/Encoding/ScanResult.md) | 0 | 0 | 2 | 0 |
 | [Naraku::Encoding::UnfoldItem](Naraku/Encoding/UnfoldItem.md) | 0 | 0 | 2 | 1 |
 | [Naraku::ErrorCode](Naraku/ErrorCode.md) | 97 | 0 | 0 | 0 |
-| [Naraku::LightParseResult](Naraku/LightParseResult.md) | 0 | 0 | 7 | 4 |
+| [Naraku::LightParseResult](Naraku/LightParseResult.md) | 0 | 0 | 6 | 3 |
 | [Naraku::Match](Naraku/Match.md) | 0 | 0 | 9 | 1 |
 | [Naraku::Node](Naraku/Node.md) | 0 | 0 | 2 | 0 |
 | [Naraku::Node::Absence](Naraku/Node/Absence.md) | 0 | 0 | 3 | 3 |
@@ -107,7 +107,7 @@ Ruby by the functions of `Naraku::C`.
 - [Naraku::Encoding::FoldClass](Naraku/Encoding/FoldClass.md): `#folded`
 - [Naraku::Encoding::NormalizeResult](Naraku/Encoding/NormalizeResult.md): `#bytes`, `#modified?`
 - [Naraku::Encoding::UnfoldItem](Naraku/Encoding/UnfoldItem.md): `#code`
-- [Naraku::LightParseResult](Naraku/LightParseResult.md): `#fixed_encoding?`, `#has_named_captures?`, `#num_capture_groups`, `#warnings`
+- [Naraku::LightParseResult](Naraku/LightParseResult.md): `#has_named_captures?`, `#num_capture_groups`, `#warnings`
 - [Naraku::Match](Naraku/Match.md): `#range`
 - [Naraku::Node::Absence](Naraku/Node/Absence.md): `#child`, `#span_length`, `#span_offset`
 - [Naraku::Node::Alt](Naraku/Node/Alt.md): `#children`, `#span_length`, `#span_offset`

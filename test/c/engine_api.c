@@ -531,8 +531,19 @@ static void test_pattern_encodings(const void* arg) {
       const char* by = l == 0 ? "the light parser" : "prism";
       CHECK_EQ(lights[l].error, c->error, "the error of %s of the case %zu", by, i);
       if (c->error == NK_SUCCESS) {
-        CHECK(lights[l].encoding == c->pattern_enc, "the encoding of %s of the case %zu", by, i);
-        CHECK_EQ(lights[l].fixed_encoding, c->fixed, "whether %s fixes the case %zu", by, i);
+        CHECK(
+          test_light_encoding(lights[l].encoding, c->enc) == c->pattern_enc,
+          "the encoding of %s of the case %zu",
+          by,
+          i
+        );
+        CHECK_EQ(
+          lights[l].encoding != NK_PARSE_LIGHT_ENCODING_NOT_FIXED,
+          c->fixed,
+          "whether %s fixes the case %zu",
+          by,
+          i
+        );
       }
     }
     if (pattern == NULL) {

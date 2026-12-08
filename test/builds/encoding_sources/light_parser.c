@@ -32,16 +32,8 @@ int main(void) {
     fprintf(stderr, "failed: the named capture of a pattern\n");
     return 1;
   }
-  if (r.encoding != &nk_encoding_utf_8 || !r.fixed_encoding) {
+  if (r.encoding != NK_PARSE_LIGHT_ENCODING_GIVEN) {
     fprintf(stderr, "failed: the encoding fixed by \\p{Greek}\n");
-    return 1;
-  }
-
-  static const char escaped[] = "\\x80";
-  p = (const uint8_t*)escaped;
-  r = nk_parse_light(p, p + strlen(escaped), &nk_encoding_us_ascii, nk_parser_options_default(), false, false, NULL);
-  if (r.error != NK_SUCCESS || r.encoding != &nk_encoding_ascii_8bit || !r.fixed_encoding) {
-    fprintf(stderr, "failed: the encoding switched to ASCII-8BIT\n");
     return 1;
   }
 

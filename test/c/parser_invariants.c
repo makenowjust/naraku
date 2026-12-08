@@ -325,15 +325,13 @@ static void check_light_encoding(
   nk_parse_light_result_t light = nk_parse_light(pattern, pattern + n, enc, options, false, no_encoding, NULL);
   nk_parse_light_result_t prism = test_prism_parse_regexp(enc, pattern, n, options, false, no_encoding);
   CHECK(
-    prism.error == light.error && prism.encoding == light.encoding && prism.fixed_encoding == light.fixed_encoding,
-    "%s: error %d of prism and %d of the light parser, the encoding of the scheme %d%s and %d%s",
+    prism.error == light.error && prism.encoding == light.encoding,
+    "%s: error %d of prism and %d of the light parser, the encoding %d and %d",
     hex,
     (int)prism.error,
     (int)light.error,
-    prism.encoding == NULL ? -1 : (int)prism.encoding->scheme,
-    prism.fixed_encoding ? " (fixed)" : "",
-    (int)light.encoding->scheme,
-    light.fixed_encoding ? " (fixed)" : ""
+    (int)prism.encoding,
+    (int)light.encoding
   );
   nk_pattern_options_t pattern_options = nk_pattern_options_default();
   pattern_options.parser_options = options;
@@ -345,12 +343,12 @@ static void check_light_encoding(
   if (err == NK_SUCCESS) {
     CHECK(light.error == NK_SUCCESS, "%s: error %d of the light parser, compiled", hex, (int)light.error);
     CHECK(
-      light.error != NK_SUCCESS || (light.encoding == nk_pattern_encoding(compiled) &&
-                                    light.fixed_encoding == nk_pattern_fixed_encoding(compiled)),
-      "%s: the encoding of the scheme %d%s of the light parser, and %d%s compiled",
+      light.error != NK_SUCCESS ||
+        (test_light_encoding(light.encoding, enc) == nk_pattern_encoding(compiled) &&
+         (light.encoding != NK_PARSE_LIGHT_ENCODING_NOT_FIXED) == nk_pattern_fixed_encoding(compiled)),
+      "%s: the encoding %d of the light parser, and that of the scheme %d%s compiled",
       hex,
-      (int)light.encoding->scheme,
-      light.fixed_encoding ? " (fixed)" : "",
+      (int)light.encoding,
       (int)nk_pattern_encoding(compiled)->scheme,
       nk_pattern_fixed_encoding(compiled) ? " (fixed)" : ""
     );

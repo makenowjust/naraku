@@ -3219,14 +3219,14 @@ class ParserTest < Minitest::Test
   def test_light_parser_decides_the_encoding_as_the_compiler
     utf8 = Naraku::Encoding::UTF_8
     ['\p{Alpha}', 'a(?#ą)b', '(?x)a # ą', 'ą', '\u0105', '\p{Greek}', '(?<名>a)'].each do |pattern|
-      light = Naraku.parse_light(pattern, utf8)
       compiled = Naraku::Regexp.new(pattern, utf8)
-      assert_equal [compiled.enc, compiled.fixed_encoding?], [light.enc, light.fixed_encoding?], pattern
+      assert_equal compiled.fixed_encoding? ? :given : :not_fixed, Naraku.parse_light(pattern, utf8).encoding, pattern
     end
-    light = Naraku.parse_light('\u3042', Naraku::Encoding::EUC_JP)
-    assert_equal [utf8, true], [light.enc, light.fixed_encoding?]
-    light = Naraku.parse_light('a', utf8, fixed_encoding: true)
-    assert_equal [utf8, true], [light.enc, light.fixed_encoding?]
+    # rubocop:disable Naming/VariableNumber
+    assert_equal :utf_8, Naraku.parse_light('\u3042', Naraku::Encoding::EUC_JP).encoding
+    assert_equal :ascii_8bit, Naraku.parse_light('\x80', Naraku::Encoding::US_ASCII).encoding
+    # rubocop:enable Naming/VariableNumber
+    assert_equal :given, Naraku.parse_light('a', utf8, fixed_encoding: true).encoding
     error = assert_raises(Naraku::ParseError) { Naraku.parse_light('\u3042', Naraku::Encoding::EUC_JP, no_encoding: true) }
     assert_equal Naraku::C::ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING, error.code
   end

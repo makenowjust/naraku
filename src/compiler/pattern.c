@@ -359,15 +359,15 @@ nk_error_t ink_pattern_new(
   bool fixed = options.fixed_encoding || !ascii_compatible(enc);
   nk_error_t err = parse_in(source, source_end, enc, options.parser_options, parser, &root, &error);
   if (!options.fixed_encoding && !options.no_encoding && err != NK_SUCCESS) {
-    ink_pattern_encoding_t switched;
+    nk_parse_light_encoding_t switched;
     nk_error_t switch_err =
       ink_switched_encoding(source, source_end, enc->scheme, err, options.parser_options, &switched);
     if (switch_err != NK_SUCCESS) {
       return switch_err;
     }
-    if (switched != INK_PATTERN_ENCODING_GIVEN) {
+    if (switched != NK_PARSE_LIGHT_ENCODING_GIVEN) {
       nk_parser_free(parser);
-      enc = switched == INK_PATTERN_ENCODING_UTF_8 ? &nk_encoding_utf_8 : &nk_encoding_ascii_8bit;
+      enc = switched == NK_PARSE_LIGHT_ENCODING_UTF_8 ? &nk_encoding_utf_8 : &nk_encoding_ascii_8bit;
       fixed = true;
       error = (nk_parser_error_t){.error = NK_SUCCESS};
       err = parse_in(source, source_end, enc, options.parser_options, parser, &root, &error);

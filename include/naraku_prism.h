@@ -57,12 +57,7 @@ typedef struct {
   size_t error_length;
   uint32_t num_capture_groups;
   bool has_named_captures;
-  /**
-   * `enc`, `nk_prism_encoding_us_ascii`, `nk_prism_encoding_utf_8` or
-   * `nk_prism_encoding_ascii_8bit`, as `encoding` of `nk_parse_light`.
-   */
-  const nk_prism_encoding_t* encoding;
-  bool fixed_encoding;
+  nk_parse_light_encoding_t encoding;
 } nk_prism_regexp_result_t;
 
 /** Parses the pattern of a regexp literal as `nk_parse_light` does, in an encoding for prism. */

@@ -40,7 +40,7 @@ int main(void) {
   nk_prism_regexp_result_t r =
     nk_prism_parse_regexp(named, named + 14, &nk_prism_encoding_utf_8, nk_parser_options_default(), false, false, NULL);
   check(r.error == NK_SUCCESS && r.num_capture_groups == 2 && r.has_named_captures, "the named captures of a regexp");
-  check(r.encoding == &nk_prism_encoding_us_ascii && !r.fixed_encoding, "the encoding of a regexp of ASCII");
+  check(r.encoding == NK_PARSE_LIGHT_ENCODING_NOT_FIXED, "the encoding of a regexp of ASCII");
   static const uint8_t names[] = "(*unicode_consistent)(*character_names)\\N{LINE FEED}\\N{LATIN SMALL LETTER A}";
   r = nk_prism_parse_regexp(
     names,
@@ -51,7 +51,7 @@ int main(void) {
     false,
     NULL
   );
-  check(r.error == NK_SUCCESS && r.encoding == &nk_prism_encoding_us_ascii, "the names of ASCII of a regexp");
+  check(r.error == NK_SUCCESS && r.encoding == NK_PARSE_LIGHT_ENCODING_NOT_FIXED, "the names of ASCII of a regexp");
   static const uint8_t unclosed[] = "a(b";
   r = nk_prism_parse_regexp(
     unclosed,

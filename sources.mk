@@ -14,8 +14,7 @@
 # - NARAKU_ENCODING_NAME_ONIGMO_SOURCES: the encoding NAME of the API of
 #   Onigmo, on its sources and NARAKU_ONIGMO_SOURCES.
 # - NARAKU_LIGHT_PARSER_SOURCES: the light parser (`nk_parse_light`) and the
-#   messages of the errors, on the common sources, us_ascii, utf_8 and
-#   ascii_8bit.
+#   messages of the errors, on the common sources.
 # - NARAKU_SYNTAX_SOURCES: the parser, on the common sources and the sources
 #   of the light parser.
 # - NARAKU_PRISM_SOURCES: the encodings for prism and the parse of the regexp
@@ -67,7 +66,6 @@ NARAKU_LIGHT_PARSER_SOURCES = \
 	src/syntax/captures.c \
 	src/syntax/lex.c \
 	src/syntax/parse_light.c \
-	src/syntax/parse_light_encoding.c \
 	src/syntax/parser_state.c \
 	src/syntax/pbuf.c
 

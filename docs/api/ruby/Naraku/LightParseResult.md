@@ -28,24 +28,14 @@ The index in `capture_entries` of each name.
 
 A member, defined in `lib/naraku/parse.rb`.
 
-### `#enc`
+### `#encoding`
 
 ```ruby
-enc
+encoding
 ```
 
-The encoding of the pattern as `Naraku::Regexp#enc`: US-ASCII when it is
-not fixed.
-
-A member, defined in `lib/naraku/parse.rb`.
-
-### `#fixed_encoding?`
-
-```ruby
-fixed_encoding?
-```
-
-(No description.)
+The encoding of the pattern ([`nk_parse_light_encoding_t`](../../c/naraku/syntax.md#nk_parse_light_encoding_t)): `:not_fixed`
+(US-ASCII, to which it is not fixed), `:given`, `:utf_8` or `:ascii_8bit`.
 
 A member, defined in `lib/naraku/parse.rb`.
 
@@ -81,7 +71,6 @@ A member, defined in `lib/naraku/parse.rb`.
 
 ## Without a description
 
-- `#fixed_encoding?`
 - `#has_named_captures?`
 - `#num_capture_groups`
 - `#warnings`

@@ -82,37 +82,21 @@ nk_error_t ink_parser_init(
 /** When recovering from the errors, the error is the first one found. */
 nk_error_t ink_parse_light(nk_parser_t* parser);
 
-typedef enum {
-  /** US-ASCII, not fixed. */
-  INK_PATTERN_ENCODING_NOT_FIXED = 0,
-  INK_PATTERN_ENCODING_GIVEN,
-  INK_PATTERN_ENCODING_UTF_8,
-  INK_PATTERN_ENCODING_ASCII_8BIT,
-} ink_pattern_encoding_t;
-
-typedef struct {
-  bool fixed_encoding;
-  bool no_encoding;
-} ink_light_encoding_options_t;
-
-/**
- * `nk_parse_light` by `scheme` alone. The encoding is decided only with
- * `encoding_options`; with an error, it is the one the pattern was read in.
- */
+/** `nk_parse_light` by `scheme` alone. */
 nk_parse_light_result_t ink_parse_light_by_scheme(
   const uint8_t* pattern_bytes,
   const uint8_t* pattern_bytes_end,
   nk_scheme_t scheme,
   nk_parser_options_t options,
-  const ink_light_encoding_options_t* encoding_options,
-  const nk_parse_light_callbacks_t* callbacks,
-  ink_pattern_encoding_t* out_encoding
+  bool fixed_encoding,
+  bool no_encoding,
+  const nk_parse_light_callbacks_t* callbacks
 );
 
 /**
  * The encoding that a pattern whose encoding is neither fixed nor none
  * switches to after `error` of reading it in `scheme`, or
- * `INK_PATTERN_ENCODING_GIVEN`.
+ * `NK_PARSE_LIGHT_ENCODING_GIVEN`.
  */
 nk_error_t ink_switched_encoding(
   const uint8_t* pattern_bytes,
@@ -120,7 +104,7 @@ nk_error_t ink_switched_encoding(
   nk_scheme_t scheme,
   nk_error_t error,
   nk_parser_options_t options,
-  ink_pattern_encoding_t* out_encoding
+  nk_parse_light_encoding_t* out_encoding
 );
 
 bool ink_group_names_in_ascii(const nk_parser_t* parser);

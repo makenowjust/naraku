@@ -751,6 +751,7 @@ VALUE naraku_c_light_parse_end(naraku_c_light_parse_t* parse, const nk_parse_lig
   SET(h, "error_length", SIZET2NUM(result->error_length));
   SET(h, "num_capture_groups", UINT2NUM(result->num_capture_groups));
   SET(h, "has_named_captures", NK_RBOOL(result->has_named_captures));
+  SET(h, "encoding", INT2FIX(result->encoding));
   return h;
 }
 
@@ -775,10 +776,7 @@ static VALUE c_parse_light(
     RTEST(no_encoding),
     &parse.callbacks
   );
-  VALUE h = naraku_c_light_parse_end(&parse, &result);
-  SET(h, "encoding", naraku_encoding_value(result.encoding));
-  SET(h, "fixed_encoding", NK_RBOOL(result.fixed_encoding));
-  return h;
+  return naraku_c_light_parse_end(&parse, &result);
 }
 
 // ============================================================================
@@ -862,6 +860,10 @@ void Init_naraku_syntax(void) {
   DEFINE_CONSTANT(NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE);
   DEFINE_CONSTANT(NK_CLASS_EXPR_COMPLEMENT);
 
+  DEFINE_CONSTANT(NK_PARSE_LIGHT_ENCODING_NOT_FIXED);
+  DEFINE_CONSTANT(NK_PARSE_LIGHT_ENCODING_GIVEN);
+  DEFINE_CONSTANT(NK_PARSE_LIGHT_ENCODING_UTF_8);
+  DEFINE_CONSTANT(NK_PARSE_LIGHT_ENCODING_ASCII_8BIT);
   DEFINE_CONSTANT(NK_REF_TARGET_KIND_CAPTURE_NUM);
   DEFINE_CONSTANT(NK_REF_TARGET_KIND_NAME);
 

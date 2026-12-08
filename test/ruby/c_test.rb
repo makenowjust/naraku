@@ -986,27 +986,30 @@ class CTest < Minitest::Test
     pattern = '(?<a>x)\q'.encode(Encoding::Shift_JIS)
     result = C.parse_light(pattern, SHIFT_JIS, OPTIONS, false, false, callbacks)
     assert_equal({ error: C::SUCCESS, error_offset: 0, error_length: 0, num_capture_groups: 1, has_named_captures: true,
-                   encoding: C::Encoding::US_ASCII, fixed_encoding: false }, result)
+                   encoding: C::PARSE_LIGHT_ENCODING_NOT_FIXED }, result)
     assert_equal [[:warning, :data, C::WARN_UNKNOWN_ESCAPE, 7, 2], [:named_capture, :data, 'a'.encode(Encoding::Shift_JIS), 3, 1, [1]]], events
     events.clear
     result = C.parse_light('(?<>x))', UTF_8, OPTIONS, false, false, callbacks)
-    assert_equal C.prism_parse_regexp('(?<>x))', C::PrismEncoding::UTF_8, OPTIONS, false, false, NO_CALLBACKS)
-                  .except(:encoding),
-                 result.except(:encoding)
-    assert_equal UTF_8, result[:encoding]
+    assert_equal C.prism_parse_regexp('(?<>x))', C::PrismEncoding::UTF_8, OPTIONS, false, false, NO_CALLBACKS), result
+    assert_equal C::PARSE_LIGHT_ENCODING_GIVEN, result[:encoding]
     assert_equal %i[error error], events.map(&:first)
 
     # An encoding without the one for prism.
     pattern = '(?<a>x)('.encode(Encoding::UTF_16LE)
     result = C.parse_light(pattern, C::Encoding::UTF_16LE, OPTIONS, false, false, NO_CALLBACKS)
     assert_equal({ error: C::ERR_UNTERMINATED_GROUP, error_offset: 14, error_length: 2, num_capture_groups: 0, has_named_captures: false,
-                   encoding: C::Encoding::UTF_16LE, fixed_encoding: false }, result)
+                   encoding: C::PARSE_LIGHT_ENCODING_GIVEN }, result)
     result = C.parse_light(pattern.byteslice(0, 14), C::Encoding::UTF_16LE, OPTIONS, false, false, NO_CALLBACKS)
-    assert_equal [1, C::Encoding::UTF_16LE, true], result.values_at(:num_capture_groups, :encoding, :fixed_encoding)
+    assert_equal [1, C::PARSE_LIGHT_ENCODING_GIVEN], result.values_at(:num_capture_groups, :encoding)
 
-    assert_equal [UTF_8, true], C.parse_light('a', UTF_8, OPTIONS, true, false, NO_CALLBACKS).values_at(:encoding, :fixed_encoding)
-    assert_equal C::Encoding::ASCII_8BIT, C.parse_light('\\x80', C::Encoding::US_ASCII, OPTIONS, false, false, NO_CALLBACKS)[:encoding]
-    assert_equal C::Encoding::US_ASCII, C.parse_light('\\x80', C::Encoding::US_ASCII, OPTIONS, false, true, NO_CALLBACKS)[:encoding]
+    assert_equal C::PARSE_LIGHT_ENCODING_GIVEN, C.parse_light('a', UTF_8, OPTIONS, true, false, NO_CALLBACKS)[:encoding]
+    us_ascii = C::Encoding::US_ASCII
+    result = C.parse_light('\\x80', us_ascii, OPTIONS, false, false, NO_CALLBACKS)
+    assert_equal [C::SUCCESS, C::PARSE_LIGHT_ENCODING_ASCII_8BIT], result.values_at(:error, :encoding)
+    result = C.parse_light('\\x80', us_ascii, OPTIONS, false, true, NO_CALLBACKS)
+    assert_equal [C::ERR_INVALID_ESCAPED_BYTE_SEQUENCE, C::PARSE_LIGHT_ENCODING_GIVEN], result.values_at(:error, :encoding)
+    result = C.parse_light('\\u3042(', C::Encoding::EUC_JP, OPTIONS, false, false, NO_CALLBACKS)
+    assert_equal [C::ERR_UNTERMINATED_GROUP, C::PARSE_LIGHT_ENCODING_UTF_8], result.values_at(:error, :encoding)
 
     [nil, C::PrismEncoding::UTF_8, Encoding::UTF_8].each do |object|
       assert_raises(TypeError) { C.parse_light('a', object, OPTIONS, false, false, NO_CALLBACKS) }
@@ -1024,7 +1027,7 @@ class CTest < Minitest::Test
     pattern = '(?<a>x)\q'.encode(Encoding::Shift_JIS)
     result = C.prism_parse_regexp(pattern, C::PrismEncoding::SHIFT_JIS, OPTIONS, false, false, callbacks)
     assert_equal({ error: C::SUCCESS, error_offset: 0, error_length: 0, num_capture_groups: 1, has_named_captures: true,
-                   encoding: C::PrismEncoding::US_ASCII, fixed_encoding: false }, result)
+                   encoding: C::PARSE_LIGHT_ENCODING_NOT_FIXED }, result)
     assert_equal [[:warning, :data, C::WARN_UNKNOWN_ESCAPE, 7, 2], [:named_capture, :data, 'a'.encode(Encoding::Shift_JIS), 3, 1, [1]]], events
     assert_equal Encoding::Shift_JIS, events.last[2].encoding
     events.clear
@@ -1035,15 +1038,17 @@ class CTest < Minitest::Test
                                                                .except(:error_offset, :error_length)
 
     sjis = C::PrismEncoding::SHIFT_JIS
-    [['a', false, false, C::PrismEncoding::US_ASCII, false], ['a', true, false, sjis, true], ["\x82\xA0", false, false, sjis, true],
-     ['\u3042', false, false, C::PrismEncoding::UTF_8, true], ['\u3042', false, true, sjis, false],
-     ['(*unicode_consistent)(*character_names)\N{LF}', false, false, C::PrismEncoding::US_ASCII, false],
-     ['(*character_names)\N{LF}', false, false, sjis, true]].each do |source, fixed_encoding, no_encoding, encoding, fixed|
+    not_fixed = C::PARSE_LIGHT_ENCODING_NOT_FIXED
+    given = C::PARSE_LIGHT_ENCODING_GIVEN
+    [['a', false, false, not_fixed], ['a', true, false, given], ["\x82\xA0", false, false, given],
+     ['\u3042', false, false, C::PARSE_LIGHT_ENCODING_UTF_8], ['\u3042', false, true, given],
+     ['(*unicode_consistent)(*character_names)\N{LF}', false, false, not_fixed],
+     ['(*character_names)\N{LF}', false, false, given]].each do |source, fixed_encoding, no_encoding, encoding|
       result = C.prism_parse_regexp(source.b, sjis, OPTIONS, fixed_encoding, no_encoding, NO_CALLBACKS)
-      assert_equal [encoding, fixed], result.values_at(:encoding, :fixed_encoding), source
+      assert_equal encoding, result[:encoding], source
     end
     result = C.prism_parse_regexp('\x80', C::PrismEncoding::US_ASCII, OPTIONS, false, false, NO_CALLBACKS)
-    assert_equal [C::SUCCESS, C::PrismEncoding::ASCII_8BIT, true], result.values_at(:error, :encoding, :fixed_encoding)
+    assert_equal [C::SUCCESS, C::PARSE_LIGHT_ENCODING_ASCII_8BIT], result.values_at(:error, :encoding)
   end
 
   def test_prism_callbacks

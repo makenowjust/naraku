@@ -1091,6 +1091,24 @@ to a callback live only during the call.
 - `error`: With this callback, parsing goes on after an error that keeps the structure
   of the pattern; without it, parsing stops at the first error.
 
+## `nk_parse_light_encoding_t`
+
+```c
+typedef enum {
+  NK_PARSE_LIGHT_ENCODING_NOT_FIXED = 0,
+  NK_PARSE_LIGHT_ENCODING_GIVEN,
+  NK_PARSE_LIGHT_ENCODING_UTF_8,
+  NK_PARSE_LIGHT_ENCODING_ASCII_8BIT,
+} nk_parse_light_encoding_t;
+```
+
+The encoding of a pattern that `nk_parse_light` decides, as `nk_pattern_new` does.
+
+- `NK_PARSE_LIGHT_ENCODING_NOT_FIXED` = 0: US-ASCII, to which the encoding is not fixed.
+- `NK_PARSE_LIGHT_ENCODING_GIVEN` = 1
+- `NK_PARSE_LIGHT_ENCODING_UTF_8` = 2
+- `NK_PARSE_LIGHT_ENCODING_ASCII_8BIT` = 3
+
 ## `nk_parse_light_result_t`
 
 ```c
@@ -1100,17 +1118,14 @@ typedef struct {
   size_t error_length;
   uint32_t num_capture_groups;
   bool has_named_captures;
-  const nk_encoding_t* encoding;
-  bool fixed_encoding;
+  nk_parse_light_encoding_t encoding;
 } nk_parse_light_result_t;
 ```
 
 The result of `nk_parse_light`.
 
 - `error`: Not always the first error in the pattern.
-- `encoding`: As `nk_pattern_encoding` gives it: US-ASCII when it is not fixed. With an
-  error, the encoding that the pattern was read in.
-- `fixed_encoding`: As `nk_pattern_fixed_encoding`; false with an error.
+- `encoding`: With an error, the encoding that the pattern was read in.
 
 ## `nk_parse_light`
 

@@ -65,14 +65,14 @@ module Naraku
 
   # What `Naraku.parse_light` reads of a pattern.
   LightParseResult = Data.define(:warnings, :num_capture_groups, :has_named_captures?, :capture_entries, :capture_names_map,
-                                 :enc, :fixed_encoding?)
+                                 :encoding)
 
   class LightParseResult
     ##
-    # :attr_reader: enc
+    # :attr_reader: encoding
     #
-    # The encoding of the pattern as `Naraku::Regexp#enc`: US-ASCII when it is
-    # not fixed.
+    # The encoding of the pattern (`nk_parse_light_encoding_t`): `:not_fixed`
+    # (US-ASCII, to which it is not fixed), `:given`, `:utf_8` or `:ascii_8bit`.
 
     ##
     # :attr_reader: capture_entries
@@ -108,6 +108,7 @@ module Naraku
     REF_TARGET_KINDS = names_of('REF_TARGET_KIND_')
     CALL_TARGET_KINDS = names_of('CALL_TARGET_KIND_')
     MEMO_TABLE_STRATEGIES = names_of('MEMO_TABLE_STRATEGY_')
+    LIGHT_ENCODINGS = names_of('PARSE_LIGHT_ENCODING_')
 
     # `target_kind` is of an enumeration by the node.
     ENUMERATIONS = {
@@ -298,8 +299,8 @@ module Naraku
     raise ParseError.new(*error, pattern:, enc:, warnings:, errors:) unless result[:error] == C::SUCCESS
 
     LightParseResult.new(
-      warnings:, **Members.of(result.slice(:num_capture_groups, :has_named_captures, :fixed_encoding)), capture_entries:,
-      capture_names_map:, enc: Encoding.from_c(result[:encoding])
+      warnings:, **Members.of(result.slice(:num_capture_groups, :has_named_captures)), capture_entries:, capture_names_map:,
+      encoding: Parsing::LIGHT_ENCODINGS.fetch(result[:encoding])
     )
   end
 end

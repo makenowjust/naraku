@@ -132,7 +132,7 @@ module Generators
 
     def sources(out)
       of_encoding = ENCODINGS.keys.to_h { [it, encoding_sources(it)] }
-      light_parser = [*LIGHT_PARSER_SOURCES, 'src/error.c', 'src/syntax/parse_light_encoding.c'].sort
+      light_parser = [*LIGHT_PARSER_SOURCES, 'src/error.c'].sort
       syntax = Dir.glob(SYNTAX_SOURCE_GLOBS) - light_parser
       prism = Dir.glob(PRISM_SOURCE_GLOBS)
       engine = Dir.glob(ENGINE_SOURCE_GLOBS)
@@ -169,8 +169,7 @@ module Generators
         - NARAKU_ENCODING_NAME_ONIGMO_SOURCES: the encoding NAME of the API of
           Onigmo, on its sources and NARAKU_ONIGMO_SOURCES.
         - NARAKU_LIGHT_PARSER_SOURCES: the light parser (`nk_parse_light`) and the
-          messages of the errors, on the common sources, us_ascii, utf_8 and
-          ascii_8bit.
+          messages of the errors, on the common sources.
         - NARAKU_SYNTAX_SOURCES: the parser, on the common sources and the sources
           of the light parser.
         - NARAKU_PRISM_SOURCES: the encodings for prism and the parse of the regexp
