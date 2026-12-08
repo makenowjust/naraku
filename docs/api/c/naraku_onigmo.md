@@ -472,9 +472,9 @@ int onigenc_ascii_only_case_map(
 
 (No description.)
 
-## `ONIGENC_*`
+## `ONIGENC_IS_*`
 
-24 macros without a description.
+6 macros without a description.
 
 ```c
 #define ONIGENC_IS_UNDEF(enc) ((enc) == ONIG_ENCODING_UNDEF)
@@ -483,8 +483,22 @@ int onigenc_ascii_only_case_map(
 #define ONIGENC_IS_MBC_ASCII(p) (*(p) < 128)
 #define ONIGENC_IS_CODE_ASCII(code) ((code) < 128)
 #define ONIGENC_IS_MBC_WORD(enc, s, end) ONIGENC_IS_CODE_WORD(enc, ONIGENC_MBC_TO_CODE(enc, s, end))
-#define ONIGENC_IS_MBC_ASCII_WORD(enc, s, end) \
-  onigenc_ascii_is_code_ctype(ONIGENC_MBC_TO_CODE(enc, s, end), ONIGENC_CTYPE_WORD, enc)
+```
+
+## `nk_onigmo_is_ascii_word`
+
+```c
+static inline int nk_onigmo_is_ascii_word(OnigCodePoint code);
+```
+
+(No description.)
+
+## `ONIGENC_*`
+
+18 macros without a description.
+
+```c
+#define ONIGENC_IS_MBC_ASCII_WORD(enc, s, end) nk_onigmo_is_ascii_word(ONIGENC_MBC_TO_CODE(enc, s, end))
 #define ONIGENC_IS_UNICODE(enc) ((enc)->flags & ONIGENC_FLAG_UNICODE)
 #define ONIGENC_NAME(enc) ((enc)->name)
 #define ONIGENC_MBC_CASE_FOLD(enc, flag, pp, end, buf) (enc)->mbc_case_fold(flag, (const OnigUChar**)pp, end, buf, enc)
@@ -1448,7 +1462,9 @@ const char* onig_copyright(void);
 - `onigenc_ascii_only_case_map`
 - `ONIGENC_*` (20 macros)
 - `onig_enc_len`
-- `ONIGENC_*` (24 macros)
+- `ONIGENC_IS_*` (6 macros)
+- `nk_onigmo_is_ascii_word`
+- `ONIGENC_*` (18 macros)
 - `onigenc_mbclen`
 - `ONIGENC_*` (25 macros)
 - `onigenc_*` (11 functions)

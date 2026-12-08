@@ -5,6 +5,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <string.h>
 
 static nk_scheme_t scheme_of(OnigEncoding enc) {
   return enc->naraku_encoding->scheme;
@@ -236,6 +237,36 @@ int ink_onigmo_apply_all_case_fold(OnigCaseFoldType flag, OnigApplyAllCaseFoldFu
   return ONIG_NO_SUPPORT_CONFIG;
 }
 
+static int expanded_fold_items(
+  const nk_encoding_t* enc,
+  nk_case_fold_t fold,
+  const uint32_t* folded,
+  size_t len,
+  int bytes,
+  OnigCaseFoldCodeItem acs[]
+) {
+  acs[0] = (OnigCaseFoldCodeItem){.byte_len = bytes, .code_len = (int)len};
+  for (size_t i = 0; i < len; i++) {
+    acs[0].code[i] = folded[i];
+  }
+  int count = 1;
+  for (size_t i = 0; i < len; i++) {
+    nk_unfold_item_t variants[NK_MAX_UNFOLD_ITEMS];
+    size_t n = nk_encoding_unfold_exact(enc, NK_CHARSET_COMPAT, fold, &folded[i], 1, variants);
+    int before = count;
+    for (size_t j = 0; j < n; j++) {
+      if (count + before > ONIGENC_GET_CASE_FOLD_CODES_MAX_NUM) {
+        return ONIG_NO_SUPPORT_CONFIG;
+      }
+      for (int k = 0; k < before; k++) {
+        acs[count] = acs[k];
+        acs[count++].code[i] = variants[j].code;
+      }
+    }
+  }
+  return count;
+}
+
 int ink_onigmo_get_case_fold_codes_by_str(
   OnigCaseFoldType flag,
   const OnigUChar* p,
@@ -243,12 +274,61 @@ int ink_onigmo_get_case_fold_codes_by_str(
   OnigCaseFoldCodeItem acs[],
   OnigEncoding enc
 ) {
-  (void)flag;
-  (void)p;
-  (void)end;
-  (void)acs;
-  (void)enc;
-  return 0;
+  nk_case_fold_t fold = nk_case_fold_default();
+  if (!(flag & INTERNAL_ONIGENC_CASE_FOLD_MULTI_CHAR)) {
+    fold.kind = NK_CASE_FOLD_SIMPLE;
+  }
+  if (flag & ONIGENC_CASE_ASCII_ONLY) {
+    fold.locale = NK_CASE_FOLD_LOCALE_ASCII;
+  } else if (flag & ONIGENC_CASE_FOLD_TURKISH_AZERI) {
+    fold.locale = NK_CASE_FOLD_LOCALE_TURKIC;
+  }
+
+  const nk_encoding_t* nk = enc->naraku_encoding;
+  const OnigUChar* start = p;
+  uint32_t folded[NK_MAX_FOLD_LEN];
+  size_t len = 0;
+  int count = 0;
+  while (p < end && len < NK_MAX_FOLD_LEN) {
+    nk_char_t c = nk_scheme_next(nk->scheme, p, (size_t)(end - p));
+    if (c.status != NK_CHAR_VALID) {
+      break;
+    }
+    uint32_t codes[NK_MAX_FOLD_LEN];
+    size_t n = nk_encoding_fold(nk, NK_CHARSET_COMPAT, fold, c.code, codes);
+    if (n > NK_MAX_FOLD_LEN - len) {
+      break;
+    }
+    bool first = p == start;
+    p += c.len;
+    int bytes = (int)(p - start);
+    if (first && n > 1) {
+      count = expanded_fold_items(nk, fold, codes, n, bytes, acs);
+      if (count < 0) {
+        return count;
+      }
+    } else if (first && codes[0] != c.code) {
+      acs[count++] = (OnigCaseFoldCodeItem){.byte_len = bytes, .code_len = 1, .code = {codes[0]}};
+    }
+
+    memcpy(folded + len, codes, n * sizeof(*codes));
+    len += n;
+    nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
+    size_t matches = nk_encoding_unfold_exact(nk, NK_CHARSET_COMPAT, fold, folded, len, items);
+    for (size_t i = 0; i < matches; i++) {
+      if (first && items[i].code == c.code) {
+        continue;
+      }
+      if (count == ONIGENC_GET_CASE_FOLD_CODES_MAX_NUM) {
+        return ONIG_NO_SUPPORT_CONFIG;
+      }
+      acs[count++] = (OnigCaseFoldCodeItem){.byte_len = bytes, .code_len = 1, .code = {items[i].code}};
+    }
+    if (fold.kind == NK_CASE_FOLD_SIMPLE) {
+      break;
+    }
+  }
+  return count;
 }
 
 int ink_onigmo_property_name_to_ctype(OnigEncoding enc, const OnigUChar* p, const OnigUChar* end) {

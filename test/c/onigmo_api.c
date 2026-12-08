@@ -344,6 +344,11 @@ static void test_onig_encodings(const void* arg) {
   CHECK_EQ(ONIGENC_CODE_TO_MBC(utf_8, 0x3042, buf), 3, "the bytes of a code");
   CHECK_EQ(ONIGENC_CODE_TO_MBCLEN(utf_8, 0x3042), 3, "the length of a code");
   CHECK(ONIGENC_IS_CODE_WORD(utf_8, 0x3042), "a character of a word");
+  const OnigUChar* word = bytes("A_!\xC3\xA9");
+  CHECK(ONIGENC_IS_MBC_ASCII_WORD(utf_8, word, word + 5), "an ASCII letter");
+  CHECK(ONIGENC_IS_MBC_ASCII_WORD(utf_8, word + 1, word + 5), "underscore");
+  CHECK(!ONIGENC_IS_MBC_ASCII_WORD(utf_8, word + 2, word + 5), "ASCII punctuation");
+  CHECK(!ONIGENC_IS_MBC_ASCII_WORD(utf_8, word + 3, word + 5), "a non-ASCII letter");
   CHECK(!ONIGENC_IS_CODE_DIGIT(utf_8, 'a'), "a character that is not a digit");
   CHECK(ONIGENC_IS_MBC_NEWLINE(utf_8, bytes("\n"), bytes("\n") + 1), "a newline");
   CHECK(ONIGENC_IS_UNICODE(utf_8) && !ONIGENC_IS_UNICODE(ONIG_ENCODING_ASCII), "the flags of Unicode");
@@ -364,6 +369,62 @@ static void test_onig_encodings(const void* arg) {
     CHECK(onig_get_encoding(reg) == ONIG_ENCODING_EUC_JP, "the encoding of the regex");
     onig_free(reg);
   }
+}
+
+static bool
+has_fold_item(const OnigCaseFoldCodeItem items[], int count, int bytes, int len, const OnigCodePoint* codes) {
+  for (int i = 0; i < count; i++) {
+    if (
+      items[i].byte_len == bytes && items[i].code_len == len &&
+      memcmp(items[i].code, codes, (size_t)len * sizeof(*codes)) == 0
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+static void test_fold_codes(const void* arg) {
+  (void)arg;
+  OnigCaseFoldCodeItem items[ONIGENC_GET_CASE_FOLD_CODES_MAX_NUM];
+  const OnigCaseFoldType full = INTERNAL_ONIGENC_CASE_FOLD_MULTI_CHAR;
+  const OnigUChar* a = bytes("A");
+  int n = ONIGENC_GET_CASE_FOLD_CODES_BY_STR(ONIG_ENCODING_ASCII, full, a, a + 1, items);
+  CHECK(n == 1 && has_fold_item(items, n, 1, 1, (OnigCodePoint[]){'a'}), "the fold of ASCII A");
+
+  const OnigUChar* sharp_s = bytes("\xC3\x9F");
+  n = ONIGENC_GET_CASE_FOLD_CODES_BY_STR(ONIG_ENCODING_UTF_8, full, sharp_s, sharp_s + 2, items);
+  CHECK(has_fold_item(items, n, 2, 2, (OnigCodePoint[]){'s', 'S'}), "sharp S unfolds to sS");
+  CHECK(has_fold_item(items, n, 2, 1, (OnigCodePoint[]){0x1E9E}), "sharp S unfolds to capital sharp S");
+  n = ONIGENC_GET_CASE_FOLD_CODES_BY_STR(ONIG_ENCODING_UTF_8, 0, sharp_s, sharp_s + 2, items);
+  CHECK(has_fold_item(items, n, 2, 1, (OnigCodePoint[]){0x1E9E}), "the simple fold class includes capital sharp S");
+  CHECK(!has_fold_item(items, n, 2, 2, (OnigCodePoint[]){'s', 'S'}), "a simple fold has one code");
+
+  const OnigUChar* ffi = bytes("Ffi");
+  n = ONIGENC_GET_CASE_FOLD_CODES_BY_STR(ONIG_ENCODING_UTF_8, full, ffi, ffi + 3, items);
+  CHECK(has_fold_item(items, n, 2, 1, (OnigCodePoint[]){0xFB00}), "the ff ligature consumes two bytes");
+  CHECK(has_fold_item(items, n, 3, 1, (OnigCodePoint[]){0xFB03}), "the ffi ligature consumes three bytes");
+
+  const OnigUChar* ss = bytes("S\0s\0");
+  n = ONIGENC_GET_CASE_FOLD_CODES_BY_STR(ONIG_ENCODING_UTF_16LE, full, ss, ss + 4, items);
+  CHECK(has_fold_item(items, n, 2, 1, (OnigCodePoint[]){'s'}), "the first UTF-16 character alone");
+  CHECK(has_fold_item(items, n, 4, 1, (OnigCodePoint[]){0xDF}), "Ss consumes four bytes of UTF-16");
+  n = ONIGENC_GET_CASE_FOLD_CODES_BY_STR(ONIG_ENCODING_UTF_16LE, full, ss, ss + 3, items);
+  CHECK(has_fold_item(items, n, 2, 1, (OnigCodePoint[]){'s'}), "a valid first code before an incomplete one");
+  CHECK(!has_fold_item(items, n, 4, 1, (OnigCodePoint[]){0xDF}), "the incomplete code is not consumed");
+  CHECK_EQ(ONIGENC_GET_CASE_FOLD_CODES_BY_STR(ONIG_ENCODING_UTF_16LE, full, ss, ss + 1, items), 0, "incomplete input");
+
+  const OnigUChar* i = bytes("I");
+  n = ONIGENC_GET_CASE_FOLD_CODES_BY_STR(ONIG_ENCODING_UTF_8, full | ONIGENC_CASE_FOLD_TURKISH_AZERI, i, i + 1, items);
+  CHECK(n == 1 && has_fold_item(items, n, 1, 1, (OnigCodePoint[]){0x131}), "Turkic I");
+  n = ONIGENC_GET_CASE_FOLD_CODES_BY_STR(
+    ONIG_ENCODING_UTF_8,
+    full | ONIGENC_CASE_ASCII_ONLY,
+    sharp_s,
+    sharp_s + 2,
+    items
+  );
+  CHECK_EQ(n, 0, "sharp S has no ASCII-only folds");
 }
 
 static char warning[256];
@@ -423,6 +484,7 @@ void onigmo_api_register(test_add_fn_t add) {
   add("onigmo_api/scan", test_scan, NULL);
   add("onigmo_api/copy", test_copy, NULL);
   add("onigmo_api/encodings", test_onig_encodings, NULL);
+  add("onigmo_api/fold_codes", test_fold_codes, NULL);
   add("onigmo_api/warnings", test_warnings, NULL);
   add("onigmo_api/limits", test_limits, NULL);
 }

@@ -304,8 +304,10 @@ int onigenc_ascii_only_case_map(
 #define ONIGENC_IS_MBC_ASCII(p) (*(p) < 128)
 #define ONIGENC_IS_CODE_ASCII(code) ((code) < 128)
 #define ONIGENC_IS_MBC_WORD(enc, s, end) ONIGENC_IS_CODE_WORD(enc, ONIGENC_MBC_TO_CODE(enc, s, end))
-#define ONIGENC_IS_MBC_ASCII_WORD(enc, s, end) \
-  onigenc_ascii_is_code_ctype(ONIGENC_MBC_TO_CODE(enc, s, end), ONIGENC_CTYPE_WORD, enc)
+static inline int nk_onigmo_is_ascii_word(OnigCodePoint code) {
+  return (code >= 'A' && code <= 'Z') || (code >= 'a' && code <= 'z') || (code >= '0' && code <= '9') || code == '_';
+}
+#define ONIGENC_IS_MBC_ASCII_WORD(enc, s, end) nk_onigmo_is_ascii_word(ONIGENC_MBC_TO_CODE(enc, s, end))
 #define ONIGENC_IS_UNICODE(enc) ((enc)->flags & ONIGENC_FLAG_UNICODE)
 
 #define ONIGENC_NAME(enc) ((enc)->name)
