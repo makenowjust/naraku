@@ -16,7 +16,15 @@ static const rb_data_type_t prism_encoding_type = {
 
 static VALUE c_cPrismEncoding;
 
-static VALUE c_prism_parse_regexp(VALUE self, VALUE pattern_bytes, VALUE enc, VALUE options, VALUE callbacks) {
+static VALUE c_prism_parse_regexp(
+  VALUE self,
+  VALUE pattern_bytes,
+  VALUE enc,
+  VALUE options,
+  VALUE fixed_encoding,
+  VALUE no_encoding,
+  VALUE callbacks
+) {
   const nk_prism_encoding_t* encoding = (const nk_prism_encoding_t*)rb_check_typeddata(enc, &prism_encoding_type);
   naraku_c_light_parse_t parse;
   naraku_c_light_parse_begin(&parse, pattern_bytes, options, callbacks);
@@ -26,14 +34,22 @@ static VALUE c_prism_parse_regexp(VALUE self, VALUE pattern_bytes, VALUE enc, VA
     .named_capture = parse.callbacks.named_capture,
     .error = parse.callbacks.error,
   };
-  nk_prism_regexp_result_t result =
-    nk_prism_parse_regexp(parse.pattern_bytes, parse.pattern_bytes_end, encoding, parse.options, &prism_callbacks);
+  nk_prism_regexp_result_t result = nk_prism_parse_regexp(
+    parse.pattern_bytes,
+    parse.pattern_bytes_end,
+    encoding,
+    parse.options,
+    RTEST(fixed_encoding),
+    RTEST(no_encoding),
+    &prism_callbacks
+  );
   const nk_parse_light_result_t light_result = {
     .error = result.error,
     .error_offset = result.error_offset,
     .error_length = result.error_length,
     .num_capture_groups = result.num_capture_groups,
     .has_named_captures = result.has_named_captures,
+    .encoding = result.encoding,
   };
   return naraku_c_light_parse_end(&parse, &light_result);
 }
@@ -52,7 +68,7 @@ void Init_naraku_prism(void) {
   c_cPrismEncoding = rb_define_class_under(mC, "PrismEncoding", rb_cObject);
   rb_undef_alloc_func(c_cPrismEncoding);
 
-  rb_define_module_function(mC, "prism_parse_regexp", c_prism_parse_regexp, 4);
+  rb_define_module_function(mC, "prism_parse_regexp", c_prism_parse_regexp, 6);
 
   define_prism_encoding("ASCII_8BIT", &nk_prism_encoding_ascii_8bit);
   define_prism_encoding("US_ASCII", &nk_prism_encoding_us_ascii);

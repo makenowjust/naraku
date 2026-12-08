@@ -939,6 +939,7 @@ struct nk_parser {
   int code_escape_max_digits;
   bool code_escape_is_unicode;
   const uint8_t* line_continuations_bytes;
+  bool has_non_ascii_literal;
   uint32_t num_capture_groups;
   uint32_t parse_depth;
   uint32_t lookaround_depth;
@@ -1090,6 +1091,24 @@ to a callback live only during the call.
 - `error`: With this callback, parsing goes on after an error that keeps the structure
   of the pattern; without it, parsing stops at the first error.
 
+## `nk_parse_light_encoding_t`
+
+```c
+typedef enum {
+  NK_PARSE_LIGHT_ENCODING_NOT_FIXED = 0,
+  NK_PARSE_LIGHT_ENCODING_GIVEN,
+  NK_PARSE_LIGHT_ENCODING_UTF_8,
+  NK_PARSE_LIGHT_ENCODING_ASCII_8BIT,
+} nk_parse_light_encoding_t;
+```
+
+The encoding of a pattern that `nk_parse_light` decides, as `nk_pattern_new` does.
+
+- `NK_PARSE_LIGHT_ENCODING_NOT_FIXED` = 0: US-ASCII, to which the encoding is not fixed.
+- `NK_PARSE_LIGHT_ENCODING_GIVEN` = 1
+- `NK_PARSE_LIGHT_ENCODING_UTF_8` = 2
+- `NK_PARSE_LIGHT_ENCODING_ASCII_8BIT` = 3
+
 ## `nk_parse_light_result_t`
 
 ```c
@@ -1099,12 +1118,14 @@ typedef struct {
   size_t error_length;
   uint32_t num_capture_groups;
   bool has_named_captures;
+  nk_parse_light_encoding_t encoding;
 } nk_parse_light_result_t;
 ```
 
 The result of `nk_parse_light`.
 
 - `error`: Not always the first error in the pattern.
+- `encoding`: With an error, the encoding that the pattern was read in.
 
 ## `nk_parse_light`
 
@@ -1114,12 +1135,16 @@ nk_parse_light_result_t nk_parse_light(
   const uint8_t* pattern_bytes_end,
   const nk_encoding_t* enc,
   nk_parser_options_t options,
+  bool fixed_encoding,
+  bool no_encoding,
   const nk_parse_light_callbacks_t* callbacks
 );
 ```
 
 Parses a pattern without building the tree, deciding as `nk_parser_parse` and
-`nk_parser_postprocess` do. Nothing is left to free.
+`nk_parser_postprocess` do, and decides its encoding as `nk_pattern_new` does
+with `fixed_encoding` and `no_encoding` of its options. Nothing is left to
+free.
 
 ## Declarations without a description
 

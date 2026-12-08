@@ -162,7 +162,7 @@ module Kagura
     end
 
     def errors_in_us_ascii(pattern, parser_options)
-      Naraku.parse_light(pattern, Naraku::Encoding::US_ASCII, recovers_errors: true, **parser_options)
+      Naraku.parse_light(pattern, Naraku::Encoding::US_ASCII, recovers_errors: true, fixed_encoding: true, **parser_options)
       []
     rescue Naraku::ParseError => e
       e.errors.map(&:code)

@@ -38,10 +38,30 @@ int main(void) {
 
   static const uint8_t named[] = "(?<a>x)(?<b>y)";
   nk_prism_regexp_result_t r =
-    nk_prism_parse_regexp(named, named + 14, &nk_prism_encoding_utf_8, nk_parser_options_default(), NULL);
+    nk_prism_parse_regexp(named, named + 14, &nk_prism_encoding_utf_8, nk_parser_options_default(), false, false, NULL);
   check(r.error == NK_SUCCESS && r.num_capture_groups == 2 && r.has_named_captures, "the named captures of a regexp");
+  check(r.encoding == NK_PARSE_LIGHT_ENCODING_NOT_FIXED, "the encoding of a regexp of ASCII");
+  static const uint8_t names[] = "(*unicode_consistent)(*character_names)\\N{LINE FEED}\\N{LATIN SMALL LETTER A}";
+  r = nk_prism_parse_regexp(
+    names,
+    names + sizeof(names) - 1,
+    &nk_prism_encoding_shift_jis,
+    nk_parser_options_default(),
+    false,
+    false,
+    NULL
+  );
+  check(r.error == NK_SUCCESS && r.encoding == NK_PARSE_LIGHT_ENCODING_NOT_FIXED, "the names of ASCII of a regexp");
   static const uint8_t unclosed[] = "a(b";
-  r = nk_prism_parse_regexp(unclosed, unclosed + 3, &nk_prism_encoding_utf_8, nk_parser_options_default(), NULL);
+  r = nk_prism_parse_regexp(
+    unclosed,
+    unclosed + 3,
+    &nk_prism_encoding_utf_8,
+    nk_parser_options_default(),
+    false,
+    false,
+    NULL
+  );
   check(
     r.error == NK_ERR_UNTERMINATED_GROUP && r.error_offset == 1 && r.error_length == 1,
     "the error of a regexp: the opening `(`"

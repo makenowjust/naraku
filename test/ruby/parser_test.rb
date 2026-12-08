@@ -3106,8 +3106,8 @@ class ParserTest < Minitest::Test
     assert_parse_error(%q(\g'name), 'unterminated group name', offset: 0, length: 3)
   end
 
-  def light_errors(pattern, encoding: Naraku::Encoding::UTF_8)
-    Naraku.parse_light(pattern, encoding, recovers_errors: true)
+  def light_errors(pattern, encoding: Naraku::Encoding::UTF_8, **)
+    Naraku.parse_light(pattern, encoding, recovers_errors: true, **)
     []
   rescue Naraku::ParseError => e
     e.errors.map { [it.message[/\A(.*) \(at /, 1], pattern.byteslice(it.offset, it.length)] }
@@ -3164,7 +3164,8 @@ class ParserTest < Minitest::Test
     assert_equal [['empty braces of escape sequence', '\\u{}']], light_errors('(?<a\\u{}b>.)\\k<ab>')
     assert_equal [['code point is out of range', '110000']], light_errors('(?<a\\u{110000}b>.)\\k<ab>')
     assert_equal [['non-ASCII Unicode escape sequence in non-Unicode encoding', '3042'], ['nothing to repeat', '*']],
-                 light_errors('\\u{41 3042 42}|*', encoding: Naraku::Encoding::SHIFT_JIS)
+                 light_errors('\\u{41 3042 42}|*', encoding: Naraku::Encoding::SHIFT_JIS, fixed_encoding: true)
+    assert_equal [['nothing to repeat', '*']], light_errors('\\u{41 3042 42}|*', encoding: Naraku::Encoding::SHIFT_JIS)
   end
 
   def test_light_parser_reads_on_after_errors_in_options
@@ -3215,6 +3216,21 @@ class ParserTest < Minitest::Test
     assert_equal [['unterminated group', '('], ['invalid character class range', '\w']], light_errors('(a[\w-\d]')
     assert_parse_error('\1)', 'unmatched close parenthesis', offset: 2, length: 1)
     assert_parse_error('(a[\w-\d]', 'invalid character class range', offset: 3, length: 2)
+  end
+
+  def test_light_parser_decides_the_encoding_as_the_compiler
+    utf8 = Naraku::Encoding::UTF_8
+    ['\p{Alpha}', 'a(?#ą)b', '(?x)a # ą', 'ą', '\u0105', '\p{Greek}', '(?<名>a)'].each do |pattern|
+      compiled = Naraku::Regexp.new(pattern, utf8)
+      assert_equal compiled.fixed_encoding? ? :given : :not_fixed, Naraku.parse_light(pattern, utf8).encoding, pattern
+    end
+    # rubocop:disable Naming/VariableNumber
+    assert_equal :utf_8, Naraku.parse_light('\u3042', Naraku::Encoding::EUC_JP).encoding
+    assert_equal :ascii_8bit, Naraku.parse_light('\x80', Naraku::Encoding::US_ASCII).encoding
+    # rubocop:enable Naming/VariableNumber
+    assert_equal :given, Naraku.parse_light('a', utf8, fixed_encoding: true).encoding
+    error = assert_raises(Naraku::ParseError) { Naraku.parse_light('\u3042', Naraku::Encoding::EUC_JP, no_encoding: true) }
+    assert_equal Naraku::C::ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING, error.code
   end
 
   # ========================================================================

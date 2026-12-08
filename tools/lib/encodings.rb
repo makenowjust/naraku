@@ -535,6 +535,7 @@ def prism_sources(names)
     'src/encoding/scheme/encode.c',
     'src/encoding/charset/constant_start.c',
     'src/encoding/charset/unicode_upper_or_title.c',
+    'src/encoding/char_name_ascii.c',
     'src/prism/prism.c',
     *('src/prism/others.c' unless (names - PRISM_MINIMAL_ENCODINGS).empty?),
     *charsets.map { |charset| constant_start_source(charset) },

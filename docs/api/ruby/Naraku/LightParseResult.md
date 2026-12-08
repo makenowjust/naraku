@@ -28,6 +28,17 @@ The index in `capture_entries` of each name.
 
 A member, defined in `lib/naraku/parse.rb`.
 
+### `#encoding`
+
+```ruby
+encoding
+```
+
+The encoding of the pattern ([`nk_parse_light_encoding_t`](../../c/naraku/syntax.md#nk_parse_light_encoding_t)): `:not_fixed`
+(US-ASCII, to which it is not fixed), `:given`, `:utf_8` or `:ascii_8bit`.
+
+A member, defined in `lib/naraku/parse.rb`.
+
 ### `#has_named_captures?`
 
 ```ruby

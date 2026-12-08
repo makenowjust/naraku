@@ -88,8 +88,26 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
   const uint8_t* pattern_bytes_end,
   nk_scheme_t scheme,
   nk_parser_options_t options,
+  bool fixed_encoding,
+  bool no_encoding,
   const nk_parse_light_callbacks_t* callbacks
 );
+
+/**
+ * The encoding that a pattern whose encoding is neither fixed nor none
+ * switches to after `error` of reading it in `scheme`, or
+ * `NK_PARSE_LIGHT_ENCODING_GIVEN`.
+ */
+nk_error_t ink_switched_encoding(
+  const uint8_t* pattern_bytes,
+  const uint8_t* pattern_bytes_end,
+  nk_scheme_t scheme,
+  nk_error_t error,
+  nk_parser_options_t options,
+  nk_parse_light_encoding_t* out_encoding
+);
+
+bool ink_group_names_in_ascii(const nk_parser_t* parser);
 
 /** A property of strings only under both `string_escapes` and `class_sets`. */
 nk_error_t ink_lookup_prop_name(

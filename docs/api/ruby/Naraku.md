@@ -67,13 +67,15 @@ Defined in `lib/naraku/parse.rb`. Calls [`nk_parser_init`](../c/naraku/syntax.md
 ### `.parse_light`
 
 ```ruby
-parse_light(pattern, enc, recovers_errors: false, **options) -> light_parse_result
+parse_light(pattern, enc, recovers_errors: false, fixed_encoding: false, no_encoding: false, **options) -> light_parse_result
 ```
 
 Parses the pattern `pattern` in the encoding `enc` by the light parser
-([`nk_parse_light`](../c/naraku/syntax.md#nk_parse_light)), with the options of `Naraku.parse`. With
-`recovers_errors`, it reads on after the errors that keep the structure of
-the pattern, and the [`Naraku::ParseError`](Naraku/ParseError.md) raised has all the errors.
+([`nk_parse_light`](../c/naraku/syntax.md#nk_parse_light)), with the options of `Naraku.parse`, and decides its
+encoding as `Naraku::Regexp.new` does with `fixed_encoding` and
+`no_encoding`. With `recovers_errors`, it reads on after the errors that
+keep the structure of the pattern, and the [`Naraku::ParseError`](Naraku/ParseError.md) raised has
+all the errors.
 
 Defined in `lib/naraku/parse.rb`. Calls [`nk_parse_light`](../c/naraku/syntax.md#nk_parse_light) (through [`Naraku::C.parse_light`](Naraku/C.md#parse_light)).
 

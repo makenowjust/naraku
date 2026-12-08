@@ -14,6 +14,7 @@ NARAKU_PRISM_BUILD_SOURCES = \
 	src/encoding/scheme/encode.c \
 	src/encoding/charset/constant_start.c \
 	src/encoding/charset/unicode_upper_or_title.c \
+	src/encoding/char_name_ascii.c \
 	src/prism/prism.c \
 	src/prism/others.c \
 	src/prism/generated/constant_start_ascii.c \
@@ -72,6 +73,7 @@ NARAKU_PRISM_MINIMAL_BUILD_SOURCES = \
 	src/encoding/scheme/encode.c \
 	src/encoding/charset/constant_start.c \
 	src/encoding/charset/unicode_upper_or_title.c \
+	src/encoding/char_name_ascii.c \
 	src/prism/prism.c \
 	src/prism/generated/constant_start_ascii.c \
 	src/prism/generated/constant_start_euc_jp_compat.c \

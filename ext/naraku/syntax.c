@@ -751,15 +751,31 @@ VALUE naraku_c_light_parse_end(naraku_c_light_parse_t* parse, const nk_parse_lig
   SET(h, "error_length", SIZET2NUM(result->error_length));
   SET(h, "num_capture_groups", UINT2NUM(result->num_capture_groups));
   SET(h, "has_named_captures", NK_RBOOL(result->has_named_captures));
+  SET(h, "encoding", INT2FIX(result->encoding));
   return h;
 }
 
-static VALUE c_parse_light(VALUE self, VALUE pattern_bytes, VALUE enc, VALUE options, VALUE callbacks) {
+static VALUE c_parse_light(
+  VALUE self,
+  VALUE pattern_bytes,
+  VALUE enc,
+  VALUE options,
+  VALUE fixed_encoding,
+  VALUE no_encoding,
+  VALUE callbacks
+) {
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
   naraku_c_light_parse_t parse;
   naraku_c_light_parse_begin(&parse, pattern_bytes, options, callbacks);
-  nk_parse_light_result_t result =
-    nk_parse_light(parse.pattern_bytes, parse.pattern_bytes_end, encoding, parse.options, &parse.callbacks);
+  nk_parse_light_result_t result = nk_parse_light(
+    parse.pattern_bytes,
+    parse.pattern_bytes_end,
+    encoding,
+    parse.options,
+    RTEST(fixed_encoding),
+    RTEST(no_encoding),
+    &parse.callbacks
+  );
   return naraku_c_light_parse_end(&parse, &result);
 }
 
@@ -787,7 +803,7 @@ void Init_naraku_syntax(void) {
   rb_define_module_function(mC, "parser_free", c_parser_free, 1);
   rb_define_module_function(mC, "parser_t", c_parser_t, 1);
   rb_define_module_function(mC, "node_t", c_node_t, 1);
-  rb_define_module_function(mC, "parse_light", c_parse_light, 4);
+  rb_define_module_function(mC, "parse_light", c_parse_light, 6);
 
   DEFINE_CONSTANT(NK_NODE_TYPE_UNKNOWN);
   DEFINE_CONSTANT(NK_NODE_TYPE_LITERAL);
@@ -844,6 +860,10 @@ void Init_naraku_syntax(void) {
   DEFINE_CONSTANT(NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE);
   DEFINE_CONSTANT(NK_CLASS_EXPR_COMPLEMENT);
 
+  DEFINE_CONSTANT(NK_PARSE_LIGHT_ENCODING_NOT_FIXED);
+  DEFINE_CONSTANT(NK_PARSE_LIGHT_ENCODING_GIVEN);
+  DEFINE_CONSTANT(NK_PARSE_LIGHT_ENCODING_UTF_8);
+  DEFINE_CONSTANT(NK_PARSE_LIGHT_ENCODING_ASCII_8BIT);
   DEFINE_CONSTANT(NK_REF_TARGET_KIND_CAPTURE_NUM);
   DEFINE_CONSTANT(NK_REF_TARGET_KIND_NAME);
 

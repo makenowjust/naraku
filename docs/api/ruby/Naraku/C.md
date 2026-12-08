@@ -64,6 +64,10 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - `NORMALIZATION_NFD`: [`NK_NORMALIZATION_NFD`](../../c/naraku/encoding.md#nk_normalization_form_t)
 - `NORMALIZATION_NFKC`: [`NK_NORMALIZATION_NFKC`](../../c/naraku/encoding.md#nk_normalization_form_t)
 - `NORMALIZATION_NFKD`: [`NK_NORMALIZATION_NFKD`](../../c/naraku/encoding.md#nk_normalization_form_t)
+- `PARSE_LIGHT_ENCODING_ASCII_8BIT`: [`NK_PARSE_LIGHT_ENCODING_ASCII_8BIT`](../../c/naraku/syntax.md#nk_parse_light_encoding_t)
+- `PARSE_LIGHT_ENCODING_GIVEN`: [`NK_PARSE_LIGHT_ENCODING_GIVEN`](../../c/naraku/syntax.md#nk_parse_light_encoding_t)
+- `PARSE_LIGHT_ENCODING_NOT_FIXED`: [`NK_PARSE_LIGHT_ENCODING_NOT_FIXED`](../../c/naraku/syntax.md#nk_parse_light_encoding_t)
+- `PARSE_LIGHT_ENCODING_UTF_8`: [`NK_PARSE_LIGHT_ENCODING_UTF_8`](../../c/naraku/syntax.md#nk_parse_light_encoding_t)
 - `PROP_DERIVED`: [`NK_PROP_DERIVED`](../../c/naraku/encoding.md#nk_prop_kind_t)
 - `PROP_STATIC`: [`NK_PROP_STATIC`](../../c/naraku/encoding.md#nk_prop_kind_t)
 - `PROP_UNSUPPORTED`: [`NK_PROP_UNSUPPORTED`](../../c/naraku/encoding.md#nk_prop_kind_t)
@@ -724,7 +728,7 @@ node_t(node)
 ### `.parse_light`
 
 ```ruby
-parse_light(pattern_bytes, enc, options, callbacks)
+parse_light(pattern_bytes, enc, options, fixed_encoding, no_encoding, callbacks)
 ```
 
 [`nk_parse_light`](../../c/naraku/syntax.md#nk_parse_light)
@@ -860,7 +864,7 @@ pattern_warnings(pattern)
 ### `.prism_parse_regexp`
 
 ```ruby
-prism_parse_regexp(pattern_bytes, enc, options, callbacks)
+prism_parse_regexp(pattern_bytes, enc, options, fixed_encoding, no_encoding, callbacks)
 ```
 
 [`nk_prism_parse_regexp`](../../c/naraku_prism.md#nk_prism_parse_regexp)
