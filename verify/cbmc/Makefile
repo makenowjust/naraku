@@ -42,7 +42,7 @@ BOUND_scan_CESU_8 := 9
 BOUND_count_CESU_8 := 9
 BOUND_offset_of_CESU_8 := 9
 
-BOUNDED_HARNESSES := scan count offset_of char_head char_head_inline char_head_cached word_paths
+BOUNDED_HARNESSES := $(basename $(notdir $(shell grep -lw PROOF_BOUND proofs/*.c)))
 
 bound = $(or $(BOUND_$(1)),$(BOUND_DEFAULT))
 harness_bound = $(or $(BOUND_$(1)_$(2)),$(call bound,$(2)))

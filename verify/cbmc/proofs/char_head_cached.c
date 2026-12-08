@@ -6,6 +6,8 @@
 
 #include "proof_common.h"
 
+typedef char proof_bound_check_t[PROOF_BOUND <= 64 ? 1 : -1];
+
 uint64_t nondet_uint64_t(void);
 
 void harness(void) {
