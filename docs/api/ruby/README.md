@@ -82,7 +82,7 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::ParseError](Naraku/ParseError.md) | 0 | 1 | 8 | 1 |
 | [Naraku::ParseResult](Naraku/ParseResult.md) | 0 | 0 | 8 | 2 |
 | [Naraku::ParserWarning](Naraku/ParserWarning.md) | 0 | 0 | 6 | 4 |
-| [Naraku::PatternLimits](Naraku/PatternLimits.md) | 1 | 2 | 6 | 3 |
+| [Naraku::PatternLimits](Naraku/PatternLimits.md) | 1 | 2 | 6 | 7 |
 | [Naraku::Program](Naraku/Program.md) | 0 | 0 | 14 | 1 |
 | [Naraku::Regexp](Naraku/Regexp.md) | 0 | 1 | 10 | 0 |
 | [Naraku::WarningCode](Naraku/WarningCode.md) | 10 | 0 | 0 | 0 |
@@ -135,7 +135,7 @@ Ruby by the functions of `Naraku::C`.
 - [Naraku::ParseError](Naraku/ParseError.md): `#pattern`
 - [Naraku::ParseResult](Naraku/ParseResult.md): `#has_named_captures?`, `#warnings`
 - [Naraku::ParserWarning](Naraku/ParserWarning.md): `#code`, `#enc`, `#message`, `#pattern`
-- [Naraku::PatternLimits](Naraku/PatternLimits.md): `.from_ext`, `#max_interval_bound`, `#to_ext`
+- [Naraku::PatternLimits](Naraku/PatternLimits.md): `.from_ext`, `#max_interval_bound`, `#max_nfa_size`, `#max_parse_arena_size`, `#max_parse_depth`, `#max_parse_stack_size`, `#to_ext`
 - [Naraku::Program](Naraku/Program.md): `#encoding`
 
 ## Writing the descriptions
