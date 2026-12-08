@@ -227,15 +227,15 @@ static inline nk_error_t recover_from_error(nk_parser_t* parser, nk_error_t err)
 static inline nk_error_t read_setting_switch(nk_parser_t* parser, const token_t* tok, bool at_pattern_head) {
   nk_error_t err;
   uint32_t setting = (uint32_t)tok->data.switch_.setting;
-  uint32_t written = parser->execution_settings.written;
+  nk_execution_setting_t specified = parser->execution_settings.specified;
   if (!at_pattern_head) {
     err = NK_ERR_MISPLACED_SWITCH;
   } else if (tok->data.switch_.kind == SWITCH_UNKNOWN_SETTING) {
     report_warning(parser, NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING, tok->span_bytes, tok->span_bytes_end);
     return NK_SUCCESS;
-  } else if ((written & setting) != 0) {
+  } else if ((specified & setting) != 0) {
     err = NK_ERR_DUPLICATE_EXECUTION_SETTING;
-  } else if ((setting & CONFLICTING_SETTINGS) != 0 && (written & CONFLICTING_SETTINGS) != 0) {
+  } else if ((setting & CONFLICTING_SETTINGS) != 0 && (specified & CONFLICTING_SETTINGS) != 0) {
     err = NK_ERR_CONFLICTING_EXECUTION_SETTINGS;
   } else {
     ink_parser_write_setting(parser, tok->data.switch_.setting, tok->data.switch_.setting_value);

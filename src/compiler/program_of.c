@@ -351,14 +351,14 @@ desc_of(ink_compiler_t* compiler, nk_arena_t* arena, ink_pipeline_lowered_t lowe
 
 static ink_pipeline_settings_t
 settings_of(const nk_parser_t* parser, const ink_compile_options_t* options, bool checks) {
-  uint32_t written = parser->execution_settings.written;
+  nk_execution_setting_t specified = parser->execution_settings.specified;
   return (ink_pipeline_settings_t){
     .optimize = options->optimize,
     .max_nfa_size = parser->limits.max_nfa_size,
     .max_linear_memo_keys_per_char = options->max_linear_memo_keys_per_char,
-    .no_backtrack = checks && (options->no_backtrack || (written & NK_EXECUTION_SETTING_NO_BACKTRACK) != 0),
+    .no_backtrack = checks && (options->no_backtrack || (specified & NK_EXECUTION_SETTING_NO_BACKTRACK) != 0),
     .must_be_memoizable =
-      checks && (options->must_be_memoizable || (written & NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE) != 0),
+      checks && (options->must_be_memoizable || (specified & NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE) != 0),
     .pattern_length = (size_t)(parser->pattern_bytes_end - parser->pattern_bytes_begin),
   };
 }
@@ -372,19 +372,19 @@ static void lower_size(size_t* limit, size_t value) {
 static nk_match_limits_t match_limits_of(const nk_parser_t* parser, const ink_compile_options_t* options) {
   const nk_execution_settings_t* settings = &parser->execution_settings;
   nk_match_limits_t limits = options->match_limits != NULL ? *options->match_limits : nk_match_limits_default();
-  if ((settings->written & NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE) != 0) {
+  if ((settings->specified & NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE) != 0) {
     lower_size(&limits.max_match_stack_size, settings->match_limits.max_match_stack_size);
   }
-  if ((settings->written & NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE) != 0) {
+  if ((settings->specified & NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE) != 0) {
     lower_size(&limits.max_memo_table_size, settings->match_limits.max_memo_table_size);
   }
-  if ((settings->written & NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE) != 0) {
+  if ((settings->specified & NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE) != 0) {
     lower_size(&limits.max_dfa_cache_size, settings->match_limits.max_dfa_cache_size);
   }
   // A timeout of 0 is none, the longest.
   uint64_t timeout_ns = settings->match_limits.match_timeout_ns;
   if (
-    (settings->written & NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS) != 0 &&
+    (settings->specified & NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS) != 0 &&
     (limits.match_timeout_ns == 0 || timeout_ns < limits.match_timeout_ns)
   ) {
     limits.match_timeout_ns = timeout_ns;
@@ -394,7 +394,7 @@ static nk_match_limits_t match_limits_of(const nk_parser_t* parser, const ink_co
 
 static nk_match_options_t match_options_of(const nk_parser_t* parser, const ink_compile_options_t* options) {
   const nk_execution_settings_t* settings = &parser->execution_settings;
-  if ((settings->written & NK_EXECUTION_SETTING_MEMO_TABLE) != 0) {
+  if ((settings->specified & NK_EXECUTION_SETTING_MEMO_TABLE) != 0) {
     return settings->match_options;
   }
   return options->match_options != NULL ? *options->match_options : nk_match_options_default();

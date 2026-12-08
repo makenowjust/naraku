@@ -488,13 +488,12 @@ typedef enum {
 } nk_execution_setting_t;
 
 /**
- * Structure representing the execution settings written at the head of a
- * pattern; the fields of the settings not in `written` are 0. A limit written
- * there can only lower the limit of the host.
+ * Structure representing the execution settings specified at the head of a
+ * pattern; the fields of the settings not in `specified` are 0. A limit
+ * specified there can only lower the limit of the host.
  */
 typedef struct {
-  /** The bits of `nk_execution_setting_t`. */
-  uint32_t written;
+  nk_execution_setting_t specified;
   nk_pattern_limits_t pattern_limits;
   nk_match_limits_t match_limits;
   nk_match_options_t match_options;

@@ -131,15 +131,15 @@ module Naraku
 
     def states_args(states) = states.flat_map(&:itself)
 
-    # A limit written in the pattern replaces the host's only if it is smaller;
+    # A limit specified in the pattern replaces the host's only if it is smaller;
     # `match_timeout_ns` 0 is no timeout.
     def program_settings(settings)
       limits = Program::DEFAULT_MATCH_LIMITS.merge(@match_limits)
       limits.each do |field, host|
-        written = settings[field]
-        next if written.nil?
+        specified = settings[field]
+        next if specified.nil?
 
-        limits[field] = field == :match_timeout_ns && host.zero? ? written : [host, written].min
+        limits[field] = field == :match_timeout_ns && host.zero? ? specified : [host, specified].min
       end
       options = { memo_table: :auto }.merge(@match_options)
       options[:memo_table] = settings[:memo_table] if settings.key?(:memo_table)

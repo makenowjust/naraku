@@ -193,7 +193,7 @@ Returns the warnings of the pattern and their number in `*out_len`. They live as
 const nk_execution_settings_t* nk_pattern_execution_settings(const nk_pattern_t* pattern);
 ```
 
-Returns the execution settings written at the head of the pattern. They live as long as the pattern.
+Returns the execution settings specified at the head of the pattern. They live as long as the pattern.
 
 ## `nk_program_new`
 

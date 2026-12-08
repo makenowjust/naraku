@@ -222,7 +222,7 @@ VALUE naraku_c_parser_warnings_new(const nk_parser_warning_t* warnings, size_t l
 
 VALUE naraku_c_execution_settings_new(const nk_execution_settings_t* settings) {
   VALUE h = rb_hash_new();
-  SET(h, "written", UINT2NUM(settings->written));
+  SET(h, "specified", UINT2NUM(settings->specified));
   SET(h, "pattern_limits", naraku_c_pattern_limits_new(&settings->pattern_limits));
   SET(h, "match_limits", naraku_c_match_limits_new(&settings->match_limits));
   SET(h, "match_options", naraku_c_match_options_new(&settings->match_options));
