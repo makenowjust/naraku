@@ -11,6 +11,18 @@ class ErrorCodeTest < Minitest::Test
     assert_equal :pattern, error.category
   end
 
+  def test_regexp_keeps_diagnostics_up_to_a_parse_error
+    source = '(*max_parse_depth=13)\i('
+    enc = Naraku::Encoding::UTF_8
+    parsed = assert_raises(Naraku::ParseError) { Naraku.parse(source, enc) }
+    compiled = assert_raises(Naraku::ParseError) { Naraku::Regexp.new(source, enc) }
+    refute_empty parsed.warnings
+    assert_equal 13, parsed.limits.max_parse_depth
+    %i[code offset length warnings execution_settings limits].each do |field|
+      assert_equal parsed.public_send(field), compiled.public_send(field), field
+    end
+  end
+
   def test_code_of_error_of_input
     assert_equal 'invalid byte sequence', Naraku::Error.from_code(Naraku::ErrorCode::INVALID_BYTE_SEQUENCE).message
     assert_equal 'invalid normalization form', Naraku::Error.from_code(Naraku::ErrorCode::INVALID_NORMALIZATION_FORM).message

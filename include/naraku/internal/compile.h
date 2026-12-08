@@ -58,6 +58,19 @@ nk_error_t ink_program_of(
   nk_program_t** out_prog
 );
 
+/** The caller must free `parser` even on error. */
+nk_error_t ink_pattern_new(
+  const uint8_t* source,
+  const uint8_t* source_end,
+  const nk_encoding_t* enc,
+  nk_pattern_options_t options,
+  nk_encoding_cache_t* encoding_cache,
+  nk_parser_error_t* out_error,
+  nk_pattern_t** out_pattern,
+  nk_program_t** out_program,
+  nk_parser_t* parser
+);
+
 nk_error_t
 ink_pattern_copy(const nk_pattern_t* pattern, nk_encoding_cache_t* encoding_cache, nk_pattern_t** out_pattern);
 

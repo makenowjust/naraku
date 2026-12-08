@@ -158,8 +158,15 @@ module Naraku
         match_options: Program.options_of({ memo_table: C::DEFAULT_MEMO_TABLE_STRATEGY }, @compile_options[:match_options]),
         **@compile_options.slice(:no_backtrack, :must_be_memoizable), fixed_encoding:, no_encoding:
       }
-      error, pattern = C.pattern_new(@pattern, enc.c_encoding, options, @encoding_cache, c_program)
-      pattern || raise(ParseError.new(error[:error], error[:offset], error[:length], pattern: @pattern, enc:))
+      error, pattern = Internal.pattern_new(@pattern, enc.c_encoding, options, @encoding_cache, c_program)
+      return pattern if pattern
+
+      raise ParseError.new(
+        error[:error], error[:offset], error[:length],
+        pattern: @pattern, enc:,
+        warnings: Parsing.warnings(error[:warnings]), execution_settings: Parsing.execution_settings(error[:execution_settings]),
+        limits: PatternLimits.from_ext(error[:limits])
+      )
     end
 
     def compile(enc)

@@ -57,7 +57,6 @@ static nk_error_t parse(nk_parser_t* parser, nk_node_t** out_root, nk_parser_err
   return set_error(out_error, err, (size_t)(parser->error_bytes - parser->pattern_bytes_begin), length);
 }
 
-// On an error, the parser is freed.
 static nk_error_t parse_in(
   const uint8_t* source,
   const uint8_t* source_end,
@@ -71,11 +70,7 @@ static nk_error_t parse_in(
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = parse(parser, out_root, out_error);
-  if (err != NK_SUCCESS) {
-    nk_parser_free(parser);
-  }
-  return err;
+  return parse(parser, out_root, out_error);
 }
 
 // As Ruby makes a string literal of a Unicode escape one of UTF-8, unless the
@@ -333,7 +328,7 @@ static bool fixes_encoding(nk_error_t err, const nk_parser_error_t* error) {
   return err != NK_SUCCESS && error->error != NK_SUCCESS;
 }
 
-nk_error_t nk_pattern_new(
+nk_error_t ink_pattern_new(
   const uint8_t* source,
   const uint8_t* source_end,
   const nk_encoding_t* enc,
@@ -341,18 +336,19 @@ nk_error_t nk_pattern_new(
   nk_encoding_cache_t* encoding_cache,
   nk_parser_error_t* out_error,
   nk_pattern_t** out_pattern,
-  nk_program_t** out_program
+  nk_program_t** out_program,
+  nk_parser_t* parser
 ) {
   *out_pattern = NULL;
   if (out_program != NULL) {
     *out_program = NULL;
   }
   set_error(out_error, NK_SUCCESS, 0, 0);
-  nk_parser_t parser;
+  *parser = (nk_parser_t){0};
   nk_node_t* root;
   nk_parser_error_t error = {.error = NK_SUCCESS};
   bool fixed = options.fixed_encoding || !ascii_compatible(enc);
-  nk_error_t err = parse_in(source, source_end, enc, options.parser_options, &parser, &root, &error);
+  nk_error_t err = parse_in(source, source_end, enc, options.parser_options, parser, &root, &error);
   if (err == NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING && !options.fixed_encoding && !options.no_encoding) {
     bool switches;
     nk_error_t switch_err = switches_to_utf_8(source, source_end, options.parser_options, &switches);
@@ -360,10 +356,11 @@ nk_error_t nk_pattern_new(
       return switch_err;
     }
     if (switches) {
+      nk_parser_free(parser);
       enc = &nk_encoding_utf_8;
       fixed = true;
       error = (nk_parser_error_t){.error = NK_SUCCESS};
-      err = parse_in(source, source_end, enc, options.parser_options, &parser, &root, &error);
+      err = parse_in(source, source_end, enc, options.parser_options, parser, &root, &error);
     }
   }
   if (err != NK_SUCCESS) {
@@ -375,10 +372,10 @@ nk_error_t nk_pattern_new(
   nk_program_t* program = NULL;
   if (!fixed) {
     bool ascii;
-    err = ascii_only(&parser, root, &ascii);
+    err = ascii_only(parser, root, &ascii);
     if (err == NK_SUCCESS && ascii) {
       error = (nk_parser_error_t){.error = NK_SUCCESS};
-      err = compile(&options, &parser, root, &nk_encoding_us_ascii, encoding_cache, &error, &program);
+      err = compile(&options, parser, root, &nk_encoding_us_ascii, encoding_cache, &error, &program);
       if (fixes_encoding(err, &error)) {
         err = NK_SUCCESS;
         fixed = true;
@@ -388,12 +385,11 @@ nk_error_t nk_pattern_new(
     }
   }
   if (err == NK_SUCCESS && fixed && out_program != NULL) {
-    err = compile(&options, &parser, root, enc, encoding_cache, out_error, &program);
+    err = compile(&options, parser, root, enc, encoding_cache, out_error, &program);
   }
   if (err == NK_SUCCESS) {
-    err = pattern_of(&parser, source, (size_t)(source_end - source), options, out_pattern);
+    err = pattern_of(parser, source, (size_t)(source_end - source), options, out_pattern);
   }
-  nk_parser_free(&parser);
   if (err != NK_SUCCESS) {
     nk_program_free(program);
     return err;
@@ -406,6 +402,23 @@ nk_error_t nk_pattern_new(
     nk_program_free(program);
   }
   return NK_SUCCESS;
+}
+
+nk_error_t nk_pattern_new(
+  const uint8_t* source,
+  const uint8_t* source_end,
+  const nk_encoding_t* enc,
+  nk_pattern_options_t options,
+  nk_encoding_cache_t* encoding_cache,
+  nk_parser_error_t* out_error,
+  nk_pattern_t** out_pattern,
+  nk_program_t** out_program
+) {
+  nk_parser_t parser;
+  nk_error_t err =
+    ink_pattern_new(source, source_end, enc, options, encoding_cache, out_error, out_pattern, out_program, &parser);
+  nk_parser_free(&parser);
+  return err;
 }
 
 nk_error_t
@@ -516,7 +529,7 @@ nk_error_t nk_program_new(
 ) {
   *out_program = NULL;
   set_error(out_error, NK_SUCCESS, 0, 0);
-  nk_parser_t parser;
+  nk_parser_t parser = {0};
   nk_node_t* root;
   nk_error_t err = parse_in(
     pattern->source,
@@ -527,10 +540,9 @@ nk_error_t nk_program_new(
     &root,
     out_error
   );
-  if (err != NK_SUCCESS) {
-    return err;
+  if (err == NK_SUCCESS) {
+    err = compile(&pattern->options, &parser, root, enc, encoding_cache, out_error, out_program);
   }
-  err = compile(&pattern->options, &parser, root, enc, encoding_cache, out_error, out_program);
   nk_parser_free(&parser);
   return err;
 }

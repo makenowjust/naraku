@@ -1,6 +1,7 @@
 #include "naraku_ext.h"
 
 #include <naraku/engine.h>
+#include <naraku/internal/compile.h>
 #include <naraku/internal/engine.h>
 
 // ============================================================================
@@ -213,37 +214,106 @@ static VALUE made_or_error(nk_error_t err, const nk_parser_error_t* error, VALUE
   return rb_assoc_new(h, obj);
 }
 
+typedef struct {
+  nk_parser_t* parser;
+  nk_parser_error_t error;
+} pattern_error_data_t;
+
+static VALUE detailed_pattern_error(VALUE arg) {
+  const pattern_error_data_t* data = (const pattern_error_data_t*)arg;
+  VALUE result = made_or_error(data->error.error, &data->error, Qnil);
+  VALUE h = rb_ary_entry(result, 0);
+  size_t num_warnings;
+  const nk_parser_warning_t* warnings = nk_parser_warnings(data->parser, &num_warnings);
+  SET(h, "warnings", naraku_c_parser_warnings_new(warnings, num_warnings));
+  SET(h, "execution_settings", naraku_c_execution_settings_new(nk_parser_execution_settings(data->parser)));
+  SET(h, "limits", naraku_c_pattern_limits_new(&data->parser->limits));
+  return result;
+}
+
+static VALUE free_pattern_parser(VALUE arg) {
+  nk_parser_free((nk_parser_t*)arg);
+  return Qnil;
+}
+
+typedef struct {
+  const uint8_t* bytes;
+  const uint8_t* end;
+  const nk_encoding_t* enc;
+  nk_pattern_options_t options;
+  nk_encoding_cache_t* cache;
+  VALUE obj;
+  pattern_data_t* data;
+  nk_parser_error_t error;
+  nk_program_t* prog;
+} pattern_args_t;
+
+static void
+pattern_args(pattern_args_t* a, VALUE source, VALUE enc, VALUE options, VALUE encoding_cache, VALUE program) {
+  a->enc = naraku_encoding_get(enc);
+  a->options = pattern_options_get(options);
+  a->cache = naraku_c_encoding_cache_get(encoding_cache);
+  if (!NIL_P(program)) {
+    rb_check_typeddata(program, &program_type);
+  }
+  a->obj = TypedData_Make_Struct(c_cPattern, pattern_data_t, &pattern_type, a->data);
+  a->data->pattern = NULL;
+  a->prog = NULL;
+  a->bytes = NARAKU_BYTES_PTR(source);
+  a->end = a->bytes + NARAKU_BYTES_LEN(source);
+}
+
+static VALUE pattern_result(pattern_args_t* a, nk_error_t err, VALUE program) {
+  if (a->prog != NULL) {
+    naraku_internal_program_set(program, a->prog);
+  }
+  return made_or_error(err, &a->error, a->obj);
+}
+
 // `program`, an allocated `Naraku::C::Program` or `nil`, takes the program of
 // the encoding of the pattern.
 static VALUE c_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE options, VALUE encoding_cache, VALUE program) {
   StringValue(source);
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_pattern_options_t opts = pattern_options_get(options);
-  nk_encoding_cache_t* cache = naraku_c_encoding_cache_get(encoding_cache);
-  if (!NIL_P(program)) {
-    rb_check_typeddata(program, &program_type);
-  }
-  pattern_data_t* data;
-  VALUE obj = TypedData_Make_Struct(c_cPattern, pattern_data_t, &pattern_type, data);
-  data->pattern = NULL;
-  const uint8_t* bytes = NARAKU_BYTES_PTR(source);
-  nk_parser_error_t error;
-  nk_program_t* prog = NULL;
+  pattern_args_t a;
+  pattern_args(&a, source, enc, options, encoding_cache, program);
   nk_error_t err = nk_pattern_new(
-    bytes,
-    bytes + NARAKU_BYTES_LEN(source),
-    encoding,
-    opts,
-    cache,
-    &error,
-    &data->pattern,
-    NIL_P(program) ? NULL : &prog
+    a.bytes,
+    a.end,
+    a.enc,
+    a.options,
+    a.cache,
+    &a.error,
+    &a.data->pattern,
+    NIL_P(program) ? NULL : &a.prog
   );
   RB_GC_GUARD(source);
-  if (prog != NULL) {
-    naraku_internal_program_set(program, prog);
+  return pattern_result(&a, err, program);
+}
+
+static VALUE
+c_internal_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE options, VALUE encoding_cache, VALUE program) {
+  StringValue(source);
+  pattern_args_t a;
+  pattern_args(&a, source, enc, options, encoding_cache, program);
+  nk_parser_t parser;
+  nk_error_t err = ink_pattern_new(
+    a.bytes,
+    a.end,
+    a.enc,
+    a.options,
+    a.cache,
+    &a.error,
+    &a.data->pattern,
+    NIL_P(program) ? NULL : &a.prog,
+    &parser
+  );
+  RB_GC_GUARD(source);
+  if (a.error.error != NK_SUCCESS) {
+    pattern_error_data_t failure = {.parser = &parser, .error = a.error};
+    return rb_ensure(detailed_pattern_error, (VALUE)&failure, free_pattern_parser, (VALUE)&parser);
   }
-  return made_or_error(err, &error, obj);
+  nk_parser_free(&parser);
+  return pattern_result(&a, err, program);
 }
 
 static VALUE c_pattern_encoding(VALUE self, VALUE pattern) {
@@ -1130,6 +1200,7 @@ void Init_naraku_engine(void) {
   rb_define_module_function(mC, "match_at", c_match_at, 4);
   rb_define_const(mC, "UNSET", SIZET2NUM(NK_UNSET));
 
+  rb_define_module_function(mInternal, "pattern_new", c_internal_pattern_new, 5);
   rb_define_module_function(mInternal, "program_new", c_internal_program_new, 3);
   rb_define_module_function(mInternal, "program_match_limits", c_internal_program_match_limits, 1);
   rb_define_module_function(mInternal, "program_match_options", c_internal_program_match_options, 1);
