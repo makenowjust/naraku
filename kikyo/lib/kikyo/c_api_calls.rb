@@ -183,10 +183,10 @@ module Kikyo
         cap = inputs[output.cap][0]
         array = operand(lvalue_text(lvalue), PRIMARY)
         @out.statement("#{lvalue} = ", Call.new(array_fn(output.type, :new_capacity), [text('compiler'), @c_call_arena, cap]), ';')
-        after << (lambda do |total|
-          total = text("#{operand(total, PRIMARY)}.written") if output.total == :written
-          @out.line("#{array}->len = #{operand(total, RELATIONAL + 1)} < #{operand(cap, RELATIONAL + 1)} ? " \
-                    "#{operand(total, CONDITIONAL + 1)} : #{operand(cap, CONDITIONAL)};")
+        after << (lambda do |result|
+          written = text("#{operand(result, PRIMARY)}.written")
+          @out.line("#{array}->len = #{operand(written, RELATIONAL + 1)} < #{operand(cap, RELATIONAL + 1)} ? " \
+                    "#{operand(written, CONDITIONAL + 1)} : #{operand(cap, CONDITIONAL)};")
         end)
         text("#{array}->items")
       when :fixed
