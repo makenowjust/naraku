@@ -1,5 +1,6 @@
 #include "test_support.h"
 
+#include <naraku/engine.h>
 #include <naraku/error.h>
 #include <naraku/internal/engine.h>
 #include <naraku/internal/engine_state.h>
@@ -131,6 +132,85 @@ static void test_programs_with_other_groups(const void* arg) {
   nk_program_free(one);
 }
 
+static nk_program_t* compile(const char* source) {
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "the encoding cache")) {
+    return NULL;
+  }
+  const uint8_t* bytes = (const uint8_t*)source;
+  nk_pattern_t* pattern = NULL;
+  nk_program_t* prog = NULL;
+  nk_error_t err = nk_pattern_new(
+    bytes,
+    bytes + strlen(source),
+    &nk_encoding_utf_8,
+    nk_pattern_options_default(),
+    cache,
+    NULL,
+    &pattern,
+    NULL
+  );
+  if (CHECK_EQ(err, NK_SUCCESS, "nk_pattern_new of %s", source)) {
+    CHECK_EQ(nk_program_new(pattern, &nk_encoding_utf_8, cache, NULL, &prog), NK_SUCCESS, "nk_program_new");
+    nk_pattern_free(pattern);
+  }
+  nk_encoding_cache_free(cache);
+  return prog;
+}
+
+static size_t check_match_at(const nk_program_t* prog, nk_matching_state_t* state, const uint8_t* str, size_t len) {
+  size_t captures[4];
+  nk_match_t match = {.captures = captures, .tried_at = 0};
+  bool matched = false;
+  nk_error_t err = nk_match_at(prog, state, str, len, 0, &match, &matched);
+  CHECK_EQ(err, NK_SUCCESS, "%zu bytes: the error", len);
+  if (CHECK(matched, "%zu bytes: a match", len)) {
+    CHECK_EQ(captures[0], 0, "%zu bytes: the beginning", len);
+    CHECK_EQ(captures[1], len, "%zu bytes: the end", len);
+  }
+  return ink_matching_state_memo_visits(state);
+}
+
+static nk_matching_state_t* new_backtrack_state(void) {
+  nk_matching_state_t* state = NULL;
+  if (CHECK_EQ(nk_matching_state_new(&state), NK_SUCCESS, "nk_matching_state_new")) {
+    ink_matching_state_set_engine(state, INK_ENGINE_BACKTRACK);
+    ink_matching_state_set_memo_mode(state, INK_MEMO_ALWAYS);
+  }
+  return state;
+}
+
+static void test_stack_freed_when_the_memo_table_stops(const void* arg) {
+  (void)arg;
+  nk_program_t* prog = compile("(**max_match_stack_size=16384)(**memo_table=evict)\\A(a)(?>[ab]*)c\\1");
+  if (prog == NULL) {
+    return;
+  }
+  enum { LONG_LEN = 1002, SHORT_LEN = 12 };
+  uint8_t str[LONG_LEN];
+  memset(str, 'a', LONG_LEN);
+  str[LONG_LEN - 2] = 'c';
+  const uint8_t* short_str = str + LONG_LEN - SHORT_LEN;
+  nk_matching_state_t* fresh = new_backtrack_state();
+  nk_matching_state_t* state = new_backtrack_state();
+  if (fresh != NULL && state != NULL) {
+    size_t visits = check_match_at(prog, fresh, short_str, SHORT_LEN);
+    CHECK(visits > 0, "the visits of the short string");
+    CHECK(check_match_at(prog, state, str, LONG_LEN) > 0, "the visits of the long string");
+    CHECK(state->memo.stack == NULL, "the stack of the waiting keys after the stop");
+    CHECK_EQ(state->memo.stack_cap, 0, "the capacity of the stack after the stop");
+    CHECK_EQ(
+      check_match_at(prog, state, short_str, SHORT_LEN),
+      visits,
+      "the visits of the short string after the stop"
+    );
+  }
+  nk_matching_state_free(state);
+  nk_matching_state_free(fresh);
+  nk_program_free(prog);
+}
+
 void engine_memo_register(test_add_fn_t add) {
   add("engine_memo/programs_with_other_groups", test_programs_with_other_groups, NULL);
+  add("engine_memo/stack_freed_when_the_memo_table_stops", test_stack_freed_when_the_memo_table_stops, NULL);
 }

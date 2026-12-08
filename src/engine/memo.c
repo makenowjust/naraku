@@ -64,14 +64,13 @@ void ink_memo_stop(nk_matching_state_t* state) {
 nk_error_t ink_memo_start(nk_matching_state_t* state, const nk_program_t* prog, size_t len, bool* on) {
   *on = false;
   size_t need = (len >> INK_MEMO_CHUNK_SHIFT) + 1;
-  if (
-    prog->memo_keys > SIZE_MAX / sizeof(uint64_t) || need > SIZE_MAX / sizeof(uint64_t*) ||
-    (state->memo.chunks_cap < need && need * sizeof(uint64_t*) > state->memo.limit)
-  ) {
-    ink_memo_stop(state);
+  if (prog->memo_keys > SIZE_MAX / sizeof(uint64_t) || need > SIZE_MAX / sizeof(uint64_t*)) {
     return state->memo.keeps ? NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED : NK_SUCCESS;
   }
   if (state->memo.chunks_cap < need) {
+    if (need * sizeof(uint64_t*) > state->memo.limit) {
+      return state->memo.keeps ? NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED : NK_SUCCESS;
+    }
     uint64_t** chunks =
       NARAKU_XREALLOC_SIZED(state->memo.chunks, need * sizeof(uint64_t*), state->memo.chunks_cap * sizeof(uint64_t*));
     if (chunks == NULL) {
