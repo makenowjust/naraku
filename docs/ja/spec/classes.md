@@ -180,6 +180,18 @@ itemには次のものを書けます。
 | `word` | 単語の文字 |
 | `xdigit` | 16進数の数字 |
 
+このテーブルにない名前は、長さによらずエラー `INVALID_POSIX_CHAR_CLASS_NAME` です。
+
+> **テストケース**: `posix_bracket_unknown_name`
+>
+> * `/[[:foo:]]/ =~ "a"` => ERROR `INVALID_POSIX_CHAR_CLASS_NAME`
+> * `/[[:^foo:]]/ =~ "a"` => ERROR `INVALID_POSIX_CHAR_CLASS_NAME`
+> * `/[[:abcdefghijklmnopqrst:]]/ =~ "a]"` => ERROR `INVALID_POSIX_CHAR_CLASS_NAME`
+> * `/[[:abcdefghijklmnopqrstu:]]/ =~ "a]"` => ERROR `INVALID_POSIX_CHAR_CLASS_NAME` (onigmo=MATCH `[(0, 2)]`)
+> * `/[[:^abcdefghijklmnopqrstu:]]/ =~ "a]"` => ERROR `INVALID_POSIX_CHAR_CLASS_NAME` (onigmo=MATCH `[(0, 2)]`)
+>
+> Onigmoは、21文字以上の知らない名前の `[:...:]` を文字の並びとして読みました ([`long_unknown_posix_bracket_names`](./onigmo_quirks/long_unknown_posix_bracket_names.md))。
+
 POSIXブラケットは、デフォルトとフラグ `u` のもとではASCIIの外の文字も含み、フラグ `a` のもとではASCIIの文字だけを含みます。
 文字タイプとは、デフォルトの範囲が逆です。
 
