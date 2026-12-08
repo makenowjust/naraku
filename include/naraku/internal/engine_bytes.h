@@ -94,7 +94,6 @@ typedef struct {
   uint8_t begins[INK_TEDDY_BUCKETS + 1];
   uint16_t offsets[INK_TEDDY_MAX_LITERALS];
   uint8_t lens[INK_TEDDY_MAX_LITERALS];
-  bool ssse3;
 } ink_teddy_t;
 
 bool ink_teddy_valid(const uint8_t* lits, size_t len);
