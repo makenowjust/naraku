@@ -9,7 +9,7 @@ void ink_names_init(ink_names_t* self, const nk_encoding_t* enc) {
 
 nk_error_t ink_names_prop(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_names_t* self,
   ink_u8_array_t* name,
   size_t name_offset,
@@ -38,7 +38,7 @@ nk_error_t ink_names_prop(
 
 nk_error_t ink_names_char_name(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_names_t* self,
   ink_u8_array_t* name,
   size_t name_offset,
@@ -48,7 +48,7 @@ nk_error_t ink_names_char_name(
   ink_names_char_name_t* out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   nk_pbuf_t name_buf =
     (nk_pbuf_t){.type = NK_PBUF_VIEW, .cap = 0, .bytes = name->items, .bytes_end = ink_u8_array_at(name, name->len)};
@@ -74,7 +74,7 @@ nk_error_t ink_names_char_name(
 
 nk_error_t ink_names_range_end(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_names_t* self,
   ink_u8_array_t* name,
   size_t name_offset,
@@ -84,7 +84,7 @@ nk_error_t ink_names_range_end(
   uint32_t* out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_names_char_name_t char_name;
   err = ink_names_char_name(compiler, scratch, self, name, name_offset, name_length, mode, string_escapes, &char_name);

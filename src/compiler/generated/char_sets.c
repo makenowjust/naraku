@@ -5,7 +5,7 @@
 
 static nk_error_t ink_char_sets_written_set(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -15,7 +15,7 @@ static nk_error_t ink_char_sets_written_set(
 );
 static nk_error_t ink_char_sets_duplicates_in(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t i,
@@ -23,7 +23,7 @@ static nk_error_t ink_char_sets_duplicates_in(
 );
 static nk_error_t ink_char_sets_of_prop(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   uint32_t prop,
   bool ascii_only,
@@ -33,7 +33,7 @@ static nk_error_t ink_char_sets_of_prop(
 );
 static nk_error_t ink_char_sets_prop_ranges(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   uint32_t prop,
   nk_charset_mode_t mode,
@@ -43,7 +43,7 @@ static uint32_t ink_char_sets_char_type_prop(nk_char_type_t char_type);
 static uint32_t ink_char_sets_posix_class_prop(nk_posix_char_class_t posix_class);
 static nk_error_t ink_char_sets_range_end(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -53,14 +53,14 @@ static nk_error_t ink_char_sets_range_end(
 );
 static nk_error_t ink_char_sets_outermost(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_tree_t* tree,
   size_t i,
   ink_char_sets_outermost_t* out_result
 );
 static nk_error_t ink_char_sets_widen(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_range_array_t* written,
   ink_range_array_t* not_ascii_items,
@@ -70,7 +70,7 @@ static nk_error_t ink_char_sets_widen(
 );
 static nk_error_t ink_char_sets_sequences(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_range_array_t* written,
   nk_case_fold_t case_fold,
@@ -79,13 +79,13 @@ static nk_error_t ink_char_sets_sequences(
 );
 static nk_error_t ink_char_sets_by_length(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_u32_array_array_t* sequences,
   ink_u32_array_array_t** out_result
 );
 static nk_error_t ink_char_sets_written_strings(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t i,
@@ -93,7 +93,7 @@ static nk_error_t ink_char_sets_written_strings(
 );
 static nk_error_t ink_char_sets_strings_of(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -102,7 +102,7 @@ static nk_error_t ink_char_sets_strings_of(
 );
 static nk_error_t ink_char_sets_union_of_strings(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_tree_t* tree,
   size_t i,
   size_t e,
@@ -111,7 +111,7 @@ static nk_error_t ink_char_sets_union_of_strings(
 );
 static nk_error_t ink_char_sets_intersection_of_strings(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_tree_t* tree,
   size_t i,
   size_t e,
@@ -120,7 +120,7 @@ static nk_error_t ink_char_sets_intersection_of_strings(
 );
 static nk_error_t ink_char_sets_string_codes(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -129,7 +129,7 @@ static nk_error_t ink_char_sets_string_codes(
 );
 static nk_error_t ink_char_sets_check_complements_in(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -137,7 +137,7 @@ static nk_error_t ink_char_sets_check_complements_in(
 );
 static nk_error_t ink_char_sets_of_expr(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -149,7 +149,7 @@ static nk_error_t ink_char_sets_of_expr(
 );
 static nk_error_t ink_char_sets_combine(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_tree_t* tree,
   size_t i,
   size_t e,
@@ -158,7 +158,7 @@ static nk_error_t ink_char_sets_combine(
 );
 static nk_error_t ink_char_sets_of_item(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -170,7 +170,7 @@ static nk_error_t ink_char_sets_of_item(
 );
 static nk_error_t ink_char_sets_written_item(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -181,7 +181,7 @@ static nk_error_t ink_char_sets_written_item(
 );
 static nk_error_t ink_char_sets_checked_union(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_tree_t* tree,
   size_t i,
   size_t e,
@@ -191,7 +191,7 @@ static nk_error_t ink_char_sets_checked_union(
 );
 static nk_error_t ink_char_sets_operation_of(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_tree_t* tree,
   size_t i,
   size_t e,
@@ -201,7 +201,7 @@ static nk_error_t ink_char_sets_operation_of(
 
 nk_error_t ink_char_sets_init(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
@@ -226,7 +226,7 @@ nk_error_t ink_char_sets_init(
 
 nk_error_t ink_char_sets_prop(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   uint32_t prop,
   nk_charset_mode_t mode,
@@ -252,7 +252,7 @@ nk_error_t ink_char_sets_prop(
 
 nk_error_t ink_char_sets_string_prop(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   uint32_t prop,
   nk_charset_mode_t mode,
@@ -273,7 +273,7 @@ nk_error_t ink_char_sets_string_prop(
 
 nk_error_t ink_char_sets_word(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   nk_charset_mode_t mode,
   bool ascii_only,
@@ -284,7 +284,7 @@ nk_error_t ink_char_sets_word(
 
 nk_error_t ink_char_sets_named(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -304,7 +304,7 @@ nk_error_t ink_char_sets_named(
 
 nk_error_t ink_char_sets_range(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -351,7 +351,7 @@ nk_error_t ink_char_sets_range(
 
 nk_error_t ink_char_sets_of_node(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t i,
@@ -379,7 +379,7 @@ nk_error_t ink_char_sets_of_node(
 
 nk_error_t ink_char_sets_strings(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t i,
@@ -396,14 +396,14 @@ nk_error_t ink_char_sets_strings(
 
 nk_error_t ink_char_sets_check_names(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t i,
   bool class_sets
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_tree_node_t node = tree->nodes->items[i];
   nk_charset_mode_t mode = node.charset_mode;
@@ -477,7 +477,7 @@ nk_error_t ink_char_sets_check_names(
 
 nk_error_t ink_char_sets_check_complements(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t i
@@ -491,14 +491,14 @@ nk_error_t ink_char_sets_check_complements(
 
 nk_error_t ink_char_sets_ignore_case(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t i,
   ink_char_sets_char_set_t* out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_tree_node_t node = tree->nodes->items[i];
   nk_charset_mode_t mode = node.charset_mode;
@@ -633,7 +633,7 @@ nk_error_t ink_char_sets_ignore_case(
 
 nk_error_t ink_char_sets_duplicates(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   ink_char_sets_place_array_t** out_result
@@ -663,7 +663,7 @@ nk_error_t ink_char_sets_duplicates(
  */
 static nk_error_t ink_char_sets_written_set(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -702,14 +702,14 @@ static int ink_char_sets_duplicates_in_block(const void* left, const void* right
 
 static nk_error_t ink_char_sets_duplicates_in(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t i,
   ink_char_sets_place_array_t* places
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_tree_node_t node = tree->nodes->items[i];
   ink_tree_class_expr_array_t* exprs = tree->exprs;
@@ -859,7 +859,7 @@ static nk_error_t ink_char_sets_duplicates_in(
 
 static nk_error_t ink_char_sets_of_prop(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   uint32_t prop,
   bool ascii_only,
@@ -897,7 +897,7 @@ static nk_error_t ink_char_sets_of_prop(
 
 static nk_error_t ink_char_sets_prop_ranges(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   uint32_t prop,
   nk_charset_mode_t mode,
@@ -966,7 +966,7 @@ static uint32_t ink_char_sets_posix_class_prop(nk_posix_char_class_t posix_class
 
 static nk_error_t ink_char_sets_range_end(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -994,7 +994,7 @@ static nk_error_t ink_char_sets_range_end(
 
 static nk_error_t ink_char_sets_outermost(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_tree_t* tree,
   size_t i,
   ink_char_sets_outermost_t* out_result
@@ -1029,7 +1029,7 @@ static nk_error_t ink_char_sets_outermost(
  */
 static nk_error_t ink_char_sets_widen(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_range_array_t* written,
   ink_range_array_t* not_ascii_items,
@@ -1038,7 +1038,7 @@ static nk_error_t ink_char_sets_widen(
   ink_range_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   uint32_t code = 0;
   ink_range_array_t* ascii;
@@ -1123,7 +1123,7 @@ static nk_error_t ink_char_sets_widen(
 
 static nk_error_t ink_char_sets_sequences(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_range_array_t* written,
   nk_case_fold_t case_fold,
@@ -1186,12 +1186,12 @@ static int ink_char_sets_by_length_block(const void* left, const void* right, vo
 
 static nk_error_t ink_char_sets_by_length(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_u32_array_array_t* sequences,
   ink_u32_array_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u32_array_array_t* unique;
   err = ink_u32_array_array_uniq(compiler, scratch, sequences, &unique);
@@ -1232,7 +1232,7 @@ static nk_error_t ink_char_sets_by_length(
 
 static nk_error_t ink_char_sets_written_strings(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t i,
@@ -1269,7 +1269,7 @@ static nk_error_t ink_char_sets_written_strings(
  */
 static nk_error_t ink_char_sets_strings_of(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -1277,7 +1277,7 @@ static nk_error_t ink_char_sets_strings_of(
   ink_u32_array_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_tree_class_expr_array_t* exprs = tree->exprs;
   size_t stop = exprs->items[e].subtree_end;
@@ -1352,7 +1352,7 @@ static nk_error_t ink_char_sets_strings_of(
 
 static nk_error_t ink_char_sets_union_of_strings(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_tree_t* tree,
   size_t i,
   size_t e,
@@ -1360,7 +1360,7 @@ static nk_error_t ink_char_sets_union_of_strings(
   ink_u32_array_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u32_array_array_t* list;
   err = ink_u32_array_array_new(compiler, scratch, &list);
@@ -1386,7 +1386,7 @@ static nk_error_t ink_char_sets_union_of_strings(
 
 static nk_error_t ink_char_sets_intersection_of_strings(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_tree_t* tree,
   size_t i,
   size_t e,
@@ -1427,7 +1427,7 @@ static nk_error_t ink_char_sets_intersection_of_strings(
 
 static nk_error_t ink_char_sets_string_codes(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -1435,7 +1435,7 @@ static nk_error_t ink_char_sets_string_codes(
   ink_u32_array_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_tree_class_expr_t expr = tree->exprs->items[e];
   switch (expr.type) {
@@ -1535,14 +1535,14 @@ static nk_error_t ink_char_sets_string_codes(
 
 static nk_error_t ink_char_sets_check_complements_in(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
   nk_charset_mode_t mode
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   size_t i = e;
   while (i < tree->exprs->items[e].subtree_end) {
@@ -1585,7 +1585,7 @@ static nk_error_t ink_char_sets_check_complements_in(
  */
 static nk_error_t ink_char_sets_of_expr(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -1596,7 +1596,7 @@ static nk_error_t ink_char_sets_of_expr(
   ink_range_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_tree_class_expr_array_t* exprs = tree->exprs;
   size_t stop = exprs->items[e].subtree_end;
@@ -1689,7 +1689,7 @@ static nk_error_t ink_char_sets_of_expr(
  */
 static nk_error_t ink_char_sets_combine(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_tree_t* tree,
   size_t i,
   size_t e,
@@ -1748,7 +1748,7 @@ static nk_error_t ink_char_sets_combine(
 
 static nk_error_t ink_char_sets_of_item(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -1759,7 +1759,7 @@ static nk_error_t ink_char_sets_of_item(
   ink_range_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_tree_class_expr_t expr = tree->exprs->items[e];
   switch (expr.type) {
@@ -1885,7 +1885,7 @@ static nk_error_t ink_char_sets_of_item(
 
 static nk_error_t ink_char_sets_written_item(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
   size_t e,
@@ -1941,7 +1941,7 @@ static nk_error_t ink_char_sets_written_item(
  */
 static nk_error_t ink_char_sets_checked_union(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_tree_t* tree,
   size_t i,
   size_t e,
@@ -1950,7 +1950,7 @@ static nk_error_t ink_char_sets_checked_union(
   ink_range_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_range_array_array_t* sets;
   err = ink_range_array_array_new(compiler, scratch, &sets);
@@ -2009,7 +2009,7 @@ static nk_error_t ink_char_sets_checked_union(
 
 static nk_error_t ink_char_sets_operation_of(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_tree_t* tree,
   size_t i,
   size_t e,
@@ -2017,7 +2017,7 @@ static nk_error_t ink_char_sets_operation_of(
   ink_range_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   nk_class_expr_type_t type = tree->exprs->items[i].type;
   INK_ASSERT(i <= SIZE_MAX - 1);

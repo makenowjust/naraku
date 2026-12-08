@@ -9,7 +9,7 @@ static void test_copies(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
   ink_compiler_init(&compiler, 1 << 20);
-  nk_arena_t* arena = &compiler.arenas[0];
+  ink_arena_t* arena = &compiler.arenas[0];
   enum { COUNT = 1000 };
   uint32_t* objects[COUNT];
   void* copies[COUNT];
@@ -58,7 +58,7 @@ static void test_failed_stage(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
   ink_compiler_init(&compiler, 1 << 20);
-  nk_arena_t* arena = &compiler.arenas[0];
+  ink_arena_t* arena = &compiler.arenas[0];
   void* input = NULL;
   if (!CHECK(ink_compiler_alloc(&compiler, arena, sizeof(uint32_t), &input) == NK_SUCCESS, "an object of the caller")) {
     ink_compiler_free(&compiler);
@@ -79,7 +79,7 @@ static void test_limit_of_the_arenas(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
   ink_compiler_init(&compiler, 64 * 1024);
-  nk_arena_t* arena = &compiler.arenas[0];
+  ink_arena_t* arena = &compiler.arenas[0];
   void* object = NULL;
   CHECK(ink_compiler_alloc(&compiler, arena, 40 * 1024, &object) == NK_SUCCESS, "40 KiB in the arena of the caller");
   ink_compiler_begin_stage(&compiler);
@@ -104,8 +104,8 @@ static void test_limit_of_the_pairs(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
   ink_compiler_init(&compiler, 64 * 1024);
-  nk_arena_t* arena = &compiler.arenas[0];
-  nk_arena_t* scratch = ink_compiler_scratch(&compiler, arena);
+  ink_arena_t* arena = &compiler.arenas[0];
+  ink_arena_t* scratch = ink_compiler_scratch(&compiler, arena);
   CHECK(scratch == &compiler.arenas[1], "the other arena");
   CHECK(ink_compiler_scratch(&compiler, scratch) == arena, "the other arena of the other");
   void* object = NULL;

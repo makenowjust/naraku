@@ -111,7 +111,7 @@ static inline unsigned lowest_bit(unsigned long long bits) {
 #endif
 }
 
-static void reset_free_lists(nk_arena_t* arena) {
+static void reset_free_lists(ink_arena_t* arena) {
   arena->free_classes = 0;
   arena->fresh_classes = 0;
   arena->free_count = 0;
@@ -119,7 +119,7 @@ static void reset_free_lists(nk_arena_t* arena) {
   arena->borrowed = NULL;
 }
 
-void ink_arena_init(nk_arena_t* arena, size_t size_limit) {
+void ink_arena_init(ink_arena_t* arena, size_t size_limit) {
   arena->head = NULL;
   arena->size = 0;
   arena->size_limit = size_limit;
@@ -128,7 +128,7 @@ void ink_arena_init(nk_arena_t* arena, size_t size_limit) {
 
 // `size` is aligned and `FREE_MIN_SIZE` or more; `number` is at least the
 // number of the first one of the list.
-static void push_free(nk_arena_t* arena, void* ptr, size_t size, size_t number) {
+static void push_free(ink_arena_t* arena, void* ptr, size_t size, size_t number) {
   unsigned k = free_class(size);
   unsigned long long bit = 1ULL << k;
   ink_arena_free_t* entry = (ink_arena_free_t*)ptr;
@@ -144,7 +144,7 @@ static void push_free(nk_arena_t* arena, void* ptr, size_t size, size_t number) 
   }
 }
 
-static void pop_free(nk_arena_t* arena, unsigned k) {
+static void pop_free(ink_arena_t* arena, unsigned k) {
   ink_arena_free_t* entry = arena->free_lists[k];
   ARENA_UNPOISON(entry, sizeof(ink_arena_free_t));
   ink_arena_free_t* next = entry->next;
@@ -158,7 +158,7 @@ static void pop_free(nk_arena_t* arena, unsigned k) {
 
 // Returns a value: a local whose address the caller takes would make the
 // stack protector check the caller.
-static inline ink_arena_free_t peek_free(const nk_arena_t* arena, unsigned k) {
+static inline ink_arena_free_t peek_free(const ink_arena_t* arena, unsigned k) {
   ink_arena_free_t* entry = arena->free_lists[k];
   ARENA_UNPOISON(entry, sizeof(ink_arena_free_t));
   ink_arena_free_t first = *entry;
@@ -166,7 +166,7 @@ static inline ink_arena_free_t peek_free(const nk_arena_t* arena, unsigned k) {
   return first;
 }
 
-static nk_error_t arena_new_chunk(nk_arena_t* arena, size_t min_cap) {
+static nk_error_t arena_new_chunk(ink_arena_t* arena, size_t min_cap) {
   size_t cap = arena->head == NULL ? ARENA_MIN_CHUNK_SIZE : arena->head->cap * 2;
   if (cap > ARENA_MAX_CHUNK_SIZE) {
     cap = ARENA_MAX_CHUNK_SIZE;
@@ -199,7 +199,7 @@ static nk_error_t arena_new_chunk(nk_arena_t* arena, size_t min_cap) {
   return NK_SUCCESS;
 }
 
-static nk_error_t bump_alloc(nk_arena_t* arena, size_t aligned_size, void** out_ptr) {
+static nk_error_t bump_alloc(ink_arena_t* arena, size_t aligned_size, void** out_ptr) {
   ink_arena_chunk_t* chunk = arena->head;
   if (chunk == NULL || chunk->cap - chunk->used < aligned_size) {
     nk_error_t err = arena_new_chunk(arena, aligned_size);
@@ -218,7 +218,7 @@ static nk_error_t bump_alloc(nk_arena_t* arena, size_t aligned_size, void** out_
 
 // `NULL` if the object was put back before the innermost mark and is too small
 // to be borrowed.
-static void* take_first(nk_arena_t* arena, unsigned k, size_t size, size_t number) {
+static void* take_first(ink_arena_t* arena, unsigned k, size_t size, size_t number) {
   void* ptr = arena->free_lists[k];
   if (number < arena->free_floor) {
     void* room;
@@ -236,7 +236,7 @@ static void* take_first(nk_arena_t* arena, unsigned k, size_t size, size_t numbe
   return ptr;
 }
 
-static void* take_free(nk_arena_t* arena, size_t aligned_size) {
+static void* take_free(ink_arena_t* arena, size_t aligned_size) {
   unsigned k = free_class(aligned_size);
   unsigned long long classes = (arena->free_classes & (arena->fresh_classes | BORROW_CLASSES)) >> k;
   while (classes != 0) {
@@ -266,7 +266,7 @@ static void* take_free(nk_arena_t* arena, size_t aligned_size) {
 }
 
 // Kept out of `ink_arena_alloc` so that its fast path has no frame.
-static ARENA_SLOW_PATH nk_error_t alloc_slow(nk_arena_t* arena, size_t size, void** out_ptr) {
+static ARENA_SLOW_PATH nk_error_t alloc_slow(ink_arena_t* arena, size_t size, void** out_ptr) {
   *out_ptr = NULL;
   if (size > SIZE_MAX - ARENA_ALIGN) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
@@ -282,7 +282,7 @@ static ARENA_SLOW_PATH nk_error_t alloc_slow(nk_arena_t* arena, size_t size, voi
   return bump_alloc(arena, aligned_size, out_ptr);
 }
 
-nk_error_t ink_arena_alloc(nk_arena_t* arena, size_t size, void** out_ptr) {
+nk_error_t ink_arena_alloc(ink_arena_t* arena, size_t size, void** out_ptr) {
   // The room is a multiple of `ARENA_ALIGN`, so an object of fewer bytes than
   // it fits it aligned.
   ink_arena_chunk_t* chunk = arena->head;
@@ -297,7 +297,7 @@ nk_error_t ink_arena_alloc(nk_arena_t* arena, size_t size, void** out_ptr) {
   return alloc_slow(arena, size, out_ptr);
 }
 
-nk_error_t ink_arena_calloc(nk_arena_t* arena, size_t size, void** out_ptr) {
+nk_error_t ink_arena_calloc(ink_arena_t* arena, size_t size, void** out_ptr) {
   nk_error_t err = ink_arena_alloc(arena, size, out_ptr);
   if (err != NK_SUCCESS) {
     return err;
@@ -306,11 +306,11 @@ nk_error_t ink_arena_calloc(nk_arena_t* arena, size_t size, void** out_ptr) {
   return NK_SUCCESS;
 }
 
-nk_error_t ink_arena_grow(nk_arena_t* arena, void** ptr, size_t old_size, size_t new_size) {
+nk_error_t ink_arena_grow(ink_arena_t* arena, void** ptr, size_t old_size, size_t new_size) {
   return ink_arena_grow_either(arena, NULL, ptr, old_size, new_size);
 }
 
-nk_error_t ink_arena_grow_either(nk_arena_t* arena, nk_arena_t* other, void** ptr, size_t old_size, size_t new_size) {
+nk_error_t ink_arena_grow_either(ink_arena_t* arena, ink_arena_t* other, void** ptr, size_t old_size, size_t new_size) {
   if (new_size <= old_size) {
     return NK_SUCCESS;
   }
@@ -350,7 +350,7 @@ nk_error_t ink_arena_grow_either(nk_arena_t* arena, nk_arena_t* other, void** pt
   return NK_SUCCESS;
 }
 
-bool ink_arena_owns(const nk_arena_t* arena, const void* ptr) {
+bool ink_arena_owns(const ink_arena_t* arena, const void* ptr) {
   uintptr_t p = (uintptr_t)ptr;
   for (const ink_arena_chunk_t* chunk = arena->head; chunk != NULL; chunk = chunk->next) {
     uintptr_t data = (uintptr_t)chunk->data;
@@ -361,7 +361,7 @@ bool ink_arena_owns(const nk_arena_t* arena, const void* ptr) {
   return false;
 }
 
-bool ink_arena_put_back(nk_arena_t* arena, void* ptr, size_t size) {
+bool ink_arena_put_back(ink_arena_t* arena, void* ptr, size_t size) {
   if (ptr == NULL || !ink_arena_owns(arena, ptr)) {
     return false;
   }
@@ -374,7 +374,7 @@ bool ink_arena_put_back(nk_arena_t* arena, void* ptr, size_t size) {
   return true;
 }
 
-nk_error_t ink_arena_dup(nk_arena_t* arena, const void* src, size_t size, void** out_ptr) {
+nk_error_t ink_arena_dup(ink_arena_t* arena, const void* src, size_t size, void** out_ptr) {
   nk_error_t err = ink_arena_alloc(arena, size, out_ptr);
   if (err != NK_SUCCESS) {
     return err;
@@ -385,7 +385,7 @@ nk_error_t ink_arena_dup(nk_arena_t* arena, const void* src, size_t size, void**
   return NK_SUCCESS;
 }
 
-void ink_arena_free(nk_arena_t* arena) {
+void ink_arena_free(ink_arena_t* arena) {
   ink_arena_chunk_t* chunk = arena->head;
   while (chunk != NULL) {
     ink_arena_chunk_t* next = chunk->next;
@@ -397,7 +397,7 @@ void ink_arena_free(nk_arena_t* arena) {
   reset_free_lists(arena);
 }
 
-ink_arena_mark_t ink_arena_mark(nk_arena_t* arena) {
+ink_arena_mark_t ink_arena_mark(ink_arena_t* arena) {
   ink_arena_chunk_t* chunk = arena->head;
   ink_arena_mark_t mark = {
     .head = chunk,
@@ -413,7 +413,7 @@ ink_arena_mark_t ink_arena_mark(nk_arena_t* arena) {
   return mark;
 }
 
-void ink_arena_release(nk_arena_t* arena, ink_arena_mark_t mark) {
+void ink_arena_release(ink_arena_t* arena, ink_arena_mark_t mark) {
   // The objects put back after the mark leave the free lists: their entries
   // may be in the bytes released.
   if (arena->free_count != mark.free_count) {

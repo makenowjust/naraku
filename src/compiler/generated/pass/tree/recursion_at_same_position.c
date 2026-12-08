@@ -10,7 +10,7 @@ static size_t ink_recursion_at_same_position_target_of(
 );
 static nk_error_t ink_recursion_at_same_position_may_read_nodes(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_recursion_at_same_position_t* self,
   ink_bool_array_t** out_result
 );
@@ -28,13 +28,13 @@ static ink_recursion_at_same_position_reading_t ink_recursion_at_same_position_t
 );
 static nk_error_t ink_recursion_at_same_position_entered_edges(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_recursion_at_same_position_t* self,
   ink_recursion_at_same_position_edge_array_t** out_result
 );
 static nk_error_t ink_recursion_at_same_position_add_calls(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_recursion_at_same_position_t* self,
   ink_recursion_at_same_position_edge_array_t* edges,
   ink_recursion_at_same_position_visit_array_t* pending,
@@ -42,7 +42,7 @@ static nk_error_t ink_recursion_at_same_position_add_calls(
 );
 static nk_error_t ink_recursion_at_same_position_push_children(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_recursion_at_same_position_t* self,
   ink_recursion_at_same_position_visit_array_t* pending,
   size_t index,
@@ -51,7 +51,7 @@ static nk_error_t ink_recursion_at_same_position_push_children(
 );
 static nk_error_t ink_recursion_at_same_position_add_children(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_recursion_at_same_position_t* self,
   ink_recursion_at_same_position_visit_array_t* pending,
   size_t index,
@@ -62,7 +62,7 @@ static void
 ink_recursion_at_same_position_reverse_from(ink_recursion_at_same_position_visit_array_t* pending, size_t first);
 static nk_error_t ink_recursion_at_same_position_components(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_recursion_at_same_position_t* self,
   ink_recursion_at_same_position_edge_array_t* edges,
   ink_bool_array_t* used,
@@ -71,7 +71,7 @@ static nk_error_t ink_recursion_at_same_position_components(
 
 nk_error_t ink_recursion_at_same_position_init(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_recursion_at_same_position_t* self,
   ink_tree_t* tree,
   ink_nullable_t* nullable
@@ -88,12 +88,12 @@ nk_error_t ink_recursion_at_same_position_init(
 
 nk_error_t ink_recursion_at_same_position_find(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_recursion_at_same_position_t* self,
   size_t* out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_recursion_at_same_position_edge_array_t* edges;
   err = ink_recursion_at_same_position_entered_edges(compiler, scratch, self, &edges);
@@ -207,7 +207,7 @@ static size_t ink_recursion_at_same_position_target_of(
  */
 static nk_error_t ink_recursion_at_same_position_may_read_nodes(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_recursion_at_same_position_t* self,
   ink_bool_array_t** out_result
 ) {
@@ -288,12 +288,12 @@ static ink_recursion_at_same_position_reading_t ink_recursion_at_same_position_t
 
 static nk_error_t ink_recursion_at_same_position_entered_edges(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_recursion_at_same_position_t* self,
   ink_recursion_at_same_position_edge_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_bool_array_t* entered;
   INK_ASSERT(self->tree->groups->len <= SIZE_MAX / 2);
@@ -354,7 +354,7 @@ static nk_error_t ink_recursion_at_same_position_entered_edges(
  */
 static nk_error_t ink_recursion_at_same_position_add_calls(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_recursion_at_same_position_t* self,
   ink_recursion_at_same_position_edge_array_t* edges,
   ink_recursion_at_same_position_visit_array_t* pending,
@@ -518,7 +518,7 @@ static nk_error_t ink_recursion_at_same_position_add_calls(
  */
 static nk_error_t ink_recursion_at_same_position_push_children(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_recursion_at_same_position_t* self,
   ink_recursion_at_same_position_visit_array_t* pending,
   size_t index,
@@ -540,7 +540,7 @@ static nk_error_t ink_recursion_at_same_position_push_children(
  */
 static nk_error_t ink_recursion_at_same_position_add_children(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_recursion_at_same_position_t* self,
   ink_recursion_at_same_position_visit_array_t* pending,
   size_t index,
@@ -591,14 +591,14 @@ ink_recursion_at_same_position_reverse_from(ink_recursion_at_same_position_visit
  */
 static nk_error_t ink_recursion_at_same_position_components(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_recursion_at_same_position_t* self,
   ink_recursion_at_same_position_edge_array_t* edges,
   ink_bool_array_t* used,
   ink_usize_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   INK_ASSERT(self->tree->groups->len <= SIZE_MAX / 2);
   size_t num_keys = self->tree->groups->len * 2;

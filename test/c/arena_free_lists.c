@@ -20,7 +20,7 @@
 #define UNPOISONED(ptr) ((void)(ptr), true)
 #endif
 
-static void* alloc(nk_arena_t* arena, size_t size) {
+static void* alloc(ink_arena_t* arena, size_t size) {
   void* ptr = NULL;
   CHECK(ink_arena_alloc(arena, size, &ptr) == NK_SUCCESS, "an object of %zu bytes", size);
   return ptr;
@@ -28,7 +28,7 @@ static void* alloc(nk_arena_t* arena, size_t size) {
 
 static void test_reuse(const void* arg) {
   (void)arg;
-  nk_arena_t arena;
+  ink_arena_t arena;
   ink_arena_init(&arena, 1 << 24);
   void* a = alloc(&arena, 64);
   void* b = alloc(&arena, 64);
@@ -43,7 +43,7 @@ static void test_reuse(const void* arg) {
 
 static void test_split(const void* arg) {
   (void)arg;
-  nk_arena_t arena;
+  ink_arena_t arena;
   ink_arena_init(&arena, 1 << 24);
   unsigned char* a = alloc(&arena, 1024);
   alloc(&arena, 16);
@@ -57,7 +57,7 @@ static void test_split(const void* arg) {
 
 static void test_growth(const void* arg) {
   (void)arg;
-  nk_arena_t arena;
+  ink_arena_t arena;
   ink_arena_init(&arena, 1 << 24);
   void* a = alloc(&arena, 64);
   alloc(&arena, 16);
@@ -78,8 +78,8 @@ static void test_growth(const void* arg) {
 
 static void test_other_arena(const void* arg) {
   (void)arg;
-  nk_arena_t arena;
-  nk_arena_t other;
+  ink_arena_t arena;
+  ink_arena_t other;
   ink_arena_init(&arena, 1 << 24);
   ink_arena_init(&other, 1 << 24);
   void* a = alloc(&other, 64);
@@ -92,7 +92,7 @@ static void test_other_arena(const void* arg) {
 
 static void test_release_drops(const void* arg) {
   (void)arg;
-  nk_arena_t arena;
+  ink_arena_t arena;
   ink_arena_init(&arena, 1 << 24);
   alloc(&arena, 32);
   ink_arena_mark_t mark = ink_arena_mark(&arena);
@@ -111,7 +111,7 @@ static void test_release_drops(const void* arg) {
 
 static void test_release_borrowed(const void* arg) {
   (void)arg;
-  nk_arena_t arena;
+  ink_arena_t arena;
   ink_arena_init(&arena, 1 << 24);
   void* large = alloc(&arena, 1024);
   void* small = alloc(&arena, 64);

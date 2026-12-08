@@ -15,8 +15,8 @@
 /** `Tree.of` of the parsed and postprocessed tree. */
 nk_error_t ink_tree_of(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
-  const nk_parser_t* parser,
+  ink_arena_t* arena,
+  const ink_parser_t* parser,
   const nk_node_t* root,
   ink_tree_t** out_tree
 );
@@ -39,7 +39,7 @@ typedef struct {
  */
 nk_error_t ink_lower(
   ink_compiler_t* compiler,
-  const nk_parser_t* parser,
+  const ink_parser_t* parser,
   const nk_node_t* root,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
@@ -54,7 +54,7 @@ nk_error_t ink_lower(
  */
 nk_error_t ink_program_of(
   ink_compiler_t* compiler,
-  const nk_parser_t* parser,
+  const ink_parser_t* parser,
   const nk_node_t* root,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
@@ -73,7 +73,7 @@ nk_error_t ink_pattern_new(
   nk_parser_error_t* out_error,
   nk_pattern_t** out_pattern,
   nk_program_t** out_program,
-  nk_parser_t* parser
+  ink_parser_t* parser
 );
 
 nk_error_t

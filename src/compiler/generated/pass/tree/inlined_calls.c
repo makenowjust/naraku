@@ -5,20 +5,20 @@
 
 static nk_error_t ink_inlined_calls_recursive_calls(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_inlined_calls_t* self,
   ink_bool_array_t** out_result
 );
 static nk_error_t ink_inlined_calls_mark_reached(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_inlined_calls_t* self,
   uint32_t num,
   ink_bool_array_t* reached
 );
 static nk_error_t ink_inlined_calls_expanded_size(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_inlined_calls_t* self,
   size_t index,
   ink_bool_array_t* inlined,
@@ -32,12 +32,12 @@ void ink_inlined_calls_init(ink_inlined_calls_t* self, ink_tree_t* tree) {
 
 nk_error_t ink_inlined_calls_find(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_inlined_calls_t* self,
   ink_bool_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_tree_node_array_t* nodes = self->tree->nodes;
   ink_bool_array_t* inlined;
@@ -114,12 +114,12 @@ nk_error_t ink_inlined_calls_find(
 
 static nk_error_t ink_inlined_calls_recursive_calls(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_inlined_calls_t* self,
   ink_bool_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_tree_node_array_t* nodes = self->tree->nodes;
   ink_bool_array_t* recursive;
@@ -164,13 +164,13 @@ static nk_error_t ink_inlined_calls_recursive_calls(
  */
 static nk_error_t ink_inlined_calls_mark_reached(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_inlined_calls_t* self,
   uint32_t num,
   ink_bool_array_t* reached
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_tree_node_array_t* nodes = self->tree->nodes;
   ink_u32_array_t* pending;
@@ -214,7 +214,7 @@ static nk_error_t ink_inlined_calls_mark_reached(
  */
 static nk_error_t ink_inlined_calls_expanded_size(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_inlined_calls_t* self,
   size_t index,
   ink_bool_array_t* inlined,
@@ -222,7 +222,7 @@ static nk_error_t ink_inlined_calls_expanded_size(
   size_t* out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_tree_node_array_t* nodes = self->tree->nodes;
   INK_ASSERT(nodes->len <= SIZE_MAX - INK_INLINED_CALLS_MAX_ADDED_NODES);

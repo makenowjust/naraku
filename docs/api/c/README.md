@@ -12,7 +12,6 @@ as the compiler reads them and their documentation comments
 | [naraku_onigmo.h](naraku_onigmo.md) | 519 | 510 |
 | [naraku_oniguruma.h](naraku_oniguruma.md) | 4 | 4 |
 | [naraku_prism.h](naraku_prism.md) | 9 | 0 |
-| [naraku/arena.h](naraku/arena.md) | 5 | 3 |
 | [naraku/common.h](naraku/common.md) | 8 | 8 |
 | [naraku/encoding.h](naraku/encoding.md) | 168 | 99 |
 | [naraku/engine.h](naraku/engine.md) | 35 | 0 |
@@ -22,7 +21,7 @@ as the compiler reads them and their documentation comments
 | [naraku/prism_encodings.h](naraku/prism_encodings.md) | 92 | 90 |
 | [naraku/prop_names.h](naraku/prop_names.md) | 942 | 942 |
 | [naraku/scheme.h](naraku/scheme.md) | 36 | 8 |
-| [naraku/syntax.h](naraku/syntax.md) | 82 | 27 |
+| [naraku/syntax.h](naraku/syntax.md) | 82 | 25 |
 | [naraku/unfold_limit.h](naraku/unfold_limit.md) | 1 | 0 |
 | [naraku/unicode_versions.h](naraku/unicode_versions.md) | 2 | 0 |
 
@@ -30,12 +29,11 @@ as the compiler reads them and their documentation comments
 
 - [naraku_onigmo.h](naraku_onigmo.md): `ONIGMO_VERSION_MAJOR`, `ONIGMO_VERSION_MINOR`, `ONIGMO_VERSION_TEENY`, `ONIG_EXTERN`, `RUBY_SYMBOL_EXPORT_BEGIN`, `RUBY_SYMBOL_EXPORT_END`, `UChar`, `Onig*` (5 types), `ONIG_INFINITE_DISTANCE`, `OnigCaseFoldType`, `OnigDefaultCaseFoldFlag`, `Onig*` (6 macros), `ONIGENC_CASE_*` (12 macros), `INTERNAL_ONIGENC_CASE_FOLD_MULTI_CHAR`, `ONIGENC_*` (7 macros), `OnigCaseFoldCodeItem`, `OnigMetaCharTableType`, `OnigApplyAllCaseFoldFunc`, `struct OnigEncodingTypeST`, `OnigEncodingType`, `OnigEncoding`, `OnigEncoding*` (37 variables), `ONIG_ENCODING_*` (51 macros), `onigenc_ascii_only_case_map`, `ONIGENC_*` (20 macros), `onig_enc_len`, `ONIGENC_IS_*` (6 macros), `nk_onigmo_is_ascii_word`, `ONIGENC_*` (18 macros), `onigenc_mbclen`, `ONIGENC_*` (25 macros), `onigenc_*` (11 functions), `ONIG_*` (6 macros), `OnigOptionType`, `ONIG_*` (24 macros), `OnigSyntaxType`, `OnigSyntax*` (12 variables), `ONIG_SYNTAX_*` (12 macros), `OnigDefaultSyntax`, `ONIG*` (163 macros), `struct OnigCaptureTreeNodeStruct`, `OnigCaptureTreeNode`, `struct re_registers`, `ONIG_TRAVERSE_CALLBACK_AT_FIRST`, `ONIG_TRAVERSE_CALLBACK_AT_LAST`, `ONIG_TRAVERSE_CALLBACK_AT_BOTH`, `ONIG_REGION_NOTPOS`, `OnigRegion`, `OnigErrorInfo`, `OnigRepeatRange`, `OnigWarnFunc`, `onig_null_warn`, `ONIG_NULL_WARN`, `ONIG_CHAR_TABLE_SIZE`, `struct re_pattern_buffer`, `OnigRegexType`, `OnigRegex`, `regex_t`, `OnigCompileInfo`, `onig_initialize`, `onig_init`, `onig_error_code_to_str`, `onig_set_warn_func`, `onig_reg_init`, `onig_new_without_alloc`, `onig_new_with_source`, `onig_*` (5 functions), `onig_*` (15 functions), `onig_*` (20 functions), `onig_*` (5 functions)
 - [naraku_oniguruma.h](naraku_oniguruma.md): `ONIGURUMA`, `ONIGURUMA_VERSION_MAJOR`, `ONIGURUMA_VERSION_MINOR`, `ONIGURUMA_VERSION_TEENY`
-- [naraku/arena.h](naraku/arena.md): `ink_arena_chunk_t`, `ink_arena_free_t`, `ink_arena_borrowed_t`
 - [naraku/common.h](naraku/common.md): `NARAKU_*` (8 macros)
 - [naraku/encoding.h](naraku/encoding.md): `nk_encoding_*` (98 variables), `NK_CASE_MAP_STATE_INIT`
 - [naraku/limits.h](naraku/limits.md): `NK_DEFAULT_*` (9 macros)
 - [naraku/prism_encodings.h](naraku/prism_encodings.md): `nk_prism_encoding_*` (90 variables)
 - [naraku/prop_names.h](naraku/prop_names.md): `NK_CHAR_PROP_*` (930 macros), `NK_MIN_CHAR_PROP`, `NK_MAX_CHAR_PROP`, `NK_MAX_DEFAULT_SUPPORT_CHAR_PROP`, `NK_STRING_PROP_*` (7 macros), `NK_MIN_STRING_PROP`, `NK_MAX_STRING_PROP`
 - [naraku/scheme.h](naraku/scheme.md): `nk_char_status_t`, `NK_UTF_8_TRANS_FAILURE`, `nk_scheme_utf_8_trans`, `nk_scheme_utf_8_width`, `nk_range_kind_t`, `nk_scan_t`, `nk_encode_status_t`, `nk_encode_t`
-- [naraku/syntax.h](naraku/syntax.md): `nk_node_t`, `nk_literal_node_t`, `nk_char_class_node_t`, `nk_char_type_node_t`, `nk_char_prop_node_t`, `nk_char_name_node_t`, `nk_dot_node_t`, `nk_newline_node_t`, `nk_grapheme_cluster_node_t`, `nk_keep_node_t`, `nk_back_ref_node_t`, `nk_call_node_t`, `nk_assertion_node_t`, `nk_quantifier_node_t`, `nk_capture_node_t`, `nk_group_node_t`, `nk_atomic_node_t`, `nk_absence_node_t`, `nk_conditional_node_t`, `nk_concat_node_t`, `nk_alt_node_t`, `nk_capture_names_map_t`, `nk_class_expr_t`, `struct nk_call_node`, `NK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED`, `struct nk_parser`, `nk_parser_options_default`
+- [naraku/syntax.h](naraku/syntax.md): `nk_node_t`, `nk_literal_node_t`, `nk_char_class_node_t`, `nk_char_type_node_t`, `nk_char_prop_node_t`, `nk_char_name_node_t`, `nk_dot_node_t`, `nk_newline_node_t`, `nk_grapheme_cluster_node_t`, `nk_keep_node_t`, `nk_back_ref_node_t`, `nk_call_node_t`, `nk_assertion_node_t`, `nk_quantifier_node_t`, `nk_capture_node_t`, `nk_group_node_t`, `nk_atomic_node_t`, `nk_absence_node_t`, `nk_conditional_node_t`, `nk_concat_node_t`, `nk_alt_node_t`, `nk_class_expr_t`, `struct nk_call_node`, `nk_parser_options_default`, `nk_parse_result_has_named_captures`
 

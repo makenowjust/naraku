@@ -12,7 +12,7 @@ typedef struct {
 } pointer_stack_t;
 
 static nk_error_t
-push_pointer(ink_compiler_t* compiler, nk_arena_t* arena, pointer_stack_t* stack, const void* pointer) {
+push_pointer(ink_compiler_t* compiler, ink_arena_t* arena, pointer_stack_t* stack, const void* pointer) {
   if (stack->len == stack->cap) {
     void* items = (void*)stack->items;
     nk_error_t err = ink_compiler_grow(compiler, arena, &items, &stack->cap, stack->len + 1, sizeof(stack->items[0]));
@@ -26,7 +26,7 @@ push_pointer(ink_compiler_t* compiler, nk_arena_t* arena, pointer_stack_t* stack
 }
 
 static nk_error_t
-bytes_of(ink_compiler_t* compiler, nk_arena_t* arena, const nk_pbuf_t* pbuf, ink_u8_array_t** out_bytes) {
+bytes_of(ink_compiler_t* compiler, ink_arena_t* arena, const nk_pbuf_t* pbuf, ink_u8_array_t** out_bytes) {
   nk_error_t err = ink_u8_array_new(compiler, arena, out_bytes);
   size_t len = pbuf->bytes == NULL ? 0 : (size_t)(pbuf->bytes_end - pbuf->bytes);
   if (err != NK_SUCCESS || len == 0) {
@@ -45,8 +45,8 @@ bytes_of(ink_compiler_t* compiler, nk_arena_t* arena, const nk_pbuf_t* pbuf, ink
 
 static nk_error_t capture_nums_of(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
-  const nk_parser_t* parser,
+  ink_arena_t* arena,
+  const ink_parser_t* parser,
   const nk_node_t* node,
   size_t count,
   ink_u32_array_t** out_nums
@@ -61,7 +61,7 @@ static nk_error_t capture_nums_of(
     return err;
   }
   (*out_nums)->items = (uint32_t*)items;
-  err = nk_node_get_resolved_capture_nums(parser, node, (*out_nums)->items);
+  err = ink_node_get_resolved_capture_nums(parser, node, (*out_nums)->items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -132,7 +132,7 @@ class_expr(nk_class_expr_type_t type, size_t span_offset, size_t span_length, in
 
 static nk_error_t range_end_of(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   const nk_class_expr_t* range,
   int end,
   ink_tree_class_expr_t* out
@@ -156,7 +156,7 @@ static nk_error_t range_end_of(
 }
 
 static nk_error_t
-class_expr_of(ink_compiler_t* compiler, nk_arena_t* arena, const nk_class_expr_t* expr, ink_tree_class_expr_t* out) {
+class_expr_of(ink_compiler_t* compiler, ink_arena_t* arena, const nk_class_expr_t* expr, ink_tree_class_expr_t* out) {
   const nk_pbuf_t* name = NULL;
   const nk_pbuf_t empty = {0};
   switch (expr->type) {
@@ -229,7 +229,7 @@ typedef struct {
 } expr_stack_t;
 
 static nk_error_t
-push_expr(ink_compiler_t* compiler, nk_arena_t* arena, expr_stack_t* stack, const nk_class_expr_t* expr, int end) {
+push_expr(ink_compiler_t* compiler, ink_arena_t* arena, expr_stack_t* stack, const nk_class_expr_t* expr, int end) {
   if (stack->len == stack->cap) {
     void* items = stack->items;
     nk_error_t err = ink_compiler_grow(compiler, arena, &items, &stack->cap, stack->len + 1, sizeof(expr_item_t));
@@ -244,7 +244,7 @@ push_expr(ink_compiler_t* compiler, nk_arena_t* arena, expr_stack_t* stack, cons
 
 static nk_error_t has_empty_string(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   const ink_tree_class_expr_array_t* exprs,
   size_t start,
   bool* out
@@ -296,7 +296,7 @@ static nk_error_t has_empty_string(
 // Adds `root` to `exprs` in pre-order.
 static nk_error_t add_class_exprs(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   const nk_class_expr_t* root,
   ink_tree_class_expr_array_t* exprs,
   size_t* out_index,
@@ -363,7 +363,7 @@ static nk_error_t add_class_exprs(
 // A character type, property or name out of a class is a class item of its own.
 static nk_error_t add_item(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   const nk_node_t* node,
   ink_tree_class_expr_array_t* exprs,
   size_t* out_index
@@ -408,8 +408,8 @@ static nk_error_t add_item(
 // A node without its end, with the defaults of `Tree.node_of`.
 static nk_error_t node_of(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
-  const nk_parser_t* parser,
+  ink_arena_t* arena,
+  const ink_parser_t* parser,
   const nk_node_t* node,
   ink_tree_class_expr_array_t* exprs,
   ink_tree_node_t* out
@@ -545,8 +545,8 @@ static nk_error_t node_of(
 
 nk_error_t ink_tree_of(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
-  const nk_parser_t* parser,
+  ink_arena_t* arena,
+  const ink_parser_t* parser,
   const nk_node_t* root,
   ink_tree_t** out_tree
 ) {

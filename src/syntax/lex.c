@@ -26,7 +26,7 @@ static inline bool is_ascii_printable(uint32_t code) {
 // written. Only the character right after the `\` of an escape is read as it
 // is written. A span over a line continuation takes it in.
 
-static const uint8_t* skip_line_continuations(const nk_parser_t* parser, const uint8_t* bytes) {
+static const uint8_t* skip_line_continuations(const ink_parser_t* parser, const uint8_t* bytes) {
   const uint8_t* end = parser->pattern_bytes_end;
   if (parser->ascii_compatible) {
     // A byte 0x5C after the first byte of a character, as in Shift_JIS, is
@@ -69,7 +69,7 @@ static const uint8_t* skip_line_continuations(const nk_parser_t* parser, const u
   return bytes;
 }
 
-static inline void skip_line_continuations_here(nk_parser_t* parser) {
+static inline void skip_line_continuations_here(ink_parser_t* parser) {
   if (parser->ascii_compatible && *parser->pattern_bytes != '\\') {
     return;
   }
@@ -80,7 +80,7 @@ static inline void skip_line_continuations_here(nk_parser_t* parser) {
   }
 }
 
-static inline bool is_at_end(nk_parser_t* parser) {
+static inline bool is_at_end(ink_parser_t* parser) {
   if (parser->pattern_bytes >= parser->pattern_bytes_end) {
     return true;
   }
@@ -88,7 +88,7 @@ static inline bool is_at_end(nk_parser_t* parser) {
   return parser->pattern_bytes >= parser->pattern_bytes_end;
 }
 
-static bool pass_interpolations(nk_parser_t* parser) {
+static bool pass_interpolations(ink_parser_t* parser) {
   while (is_at_end(parser)) {
     if (parser->interpolations_len == 0) {
       return false;
@@ -102,11 +102,11 @@ static bool pass_interpolations(nk_parser_t* parser) {
   return true;
 }
 
-static inline bool is_at_end_of_pattern(nk_parser_t* parser) {
+static inline bool is_at_end_of_pattern(ink_parser_t* parser) {
   return is_at_end(parser) && (parser->interpolations_len == 0 || !pass_interpolations(parser));
 }
 
-static inline bool is_after_interpolation(const nk_parser_t* parser, const token_t* token) {
+static inline bool is_after_interpolation(const ink_parser_t* parser, const token_t* token) {
   return token->span_bytes == parser->last_interpolation_bytes;
 }
 
@@ -114,7 +114,7 @@ static inline bool is_after_interpolation(const nk_parser_t* parser, const token
  * Only for the character right after the `\` of an escape. The caller checks
  * the bounds.
  */
-static inline nk_error_t peek_raw(nk_parser_t* parser, int8_t* out_width, uint32_t* out_code) {
+static inline nk_error_t peek_raw(ink_parser_t* parser, int8_t* out_width, uint32_t* out_code) {
   if (parser->pattern_bytes >= parser->pattern_bytes_end) {
     return NK_ERR_PARSER_BUG;
   }
@@ -142,7 +142,7 @@ static inline nk_error_t peek_raw(nk_parser_t* parser, int8_t* out_width, uint32
 /**
  * The caller checks the bounds.
  */
-static inline nk_error_t peek(nk_parser_t* parser, int8_t* out_width, uint32_t* out_code) {
+static inline nk_error_t peek(ink_parser_t* parser, int8_t* out_width, uint32_t* out_code) {
   if (parser->pattern_bytes < parser->pattern_bytes_end) {
     skip_line_continuations_here(parser);
   }
@@ -152,7 +152,7 @@ static inline nk_error_t peek(nk_parser_t* parser, int8_t* out_width, uint32_t* 
 /**
  * The caller should check that `!is_at_end(parser)`.
  */
-static inline nk_error_t consume(nk_parser_t* parser, int8_t* out_width, uint32_t* out_code) {
+static inline nk_error_t consume(ink_parser_t* parser, int8_t* out_width, uint32_t* out_code) {
   nk_error_t err = peek(parser, out_width, out_code);
   if (err != NK_SUCCESS) {
     return err;
@@ -162,7 +162,7 @@ static inline nk_error_t consume(nk_parser_t* parser, int8_t* out_width, uint32_
   return NK_SUCCESS;
 }
 
-static inline nk_error_t consume_raw(nk_parser_t* parser, int8_t* out_width, uint32_t* out_code) {
+static inline nk_error_t consume_raw(ink_parser_t* parser, int8_t* out_width, uint32_t* out_code) {
   nk_error_t err = peek_raw(parser, out_width, out_code);
   if (err != NK_SUCCESS) {
     return err;
@@ -175,7 +175,7 @@ static inline nk_error_t consume_raw(nk_parser_t* parser, int8_t* out_width, uin
 /**
  * Returns whether the pattern ends there.
  */
-static inline bool begin_token(nk_parser_t* parser, token_t* out_token) {
+static inline bool begin_token(ink_parser_t* parser, token_t* out_token) {
   bool is_end = is_at_end_of_pattern(parser);
   out_token->span_bytes = parser->pattern_bytes;
   out_token->span_bytes_end = NULL;
@@ -186,7 +186,7 @@ static inline bool begin_token(nk_parser_t* parser, token_t* out_token) {
  * The line continuations that a look-ahead of the token passed over are left
  * to the next token.
  */
-static inline void end_token(nk_parser_t* parser, token_t* out_token) {
+static inline void end_token(ink_parser_t* parser, token_t* out_token) {
   const uint8_t* continuations_bytes = parser->line_continuations_bytes;
   if (
     continuations_bytes != NULL && continuations_bytes >= out_token->span_bytes &&
@@ -198,7 +198,7 @@ static inline void end_token(nk_parser_t* parser, token_t* out_token) {
   out_token->span_bytes_end = parser->pattern_bytes;
 }
 
-static inline void consume_contiguous_hex_digits(nk_parser_t* parser) {
+static inline void consume_contiguous_hex_digits(ink_parser_t* parser) {
   while (!is_at_end(parser)) {
     int8_t width;
     uint32_t code;
@@ -211,7 +211,7 @@ static inline void consume_contiguous_hex_digits(nk_parser_t* parser) {
 }
 
 static nk_error_t
-lex_decimal_number(nk_parser_t* parser, uint32_t* out_value, uint32_t max_value, nk_error_t overflow_error) {
+lex_decimal_number(ink_parser_t* parser, uint32_t* out_value, uint32_t max_value, nk_error_t overflow_error) {
   *out_value = 0;
   const uint8_t* num_begin = parser->pattern_bytes;
 
@@ -254,7 +254,7 @@ lex_decimal_number(nk_parser_t* parser, uint32_t* out_value, uint32_t max_value,
 }
 
 static nk_error_t
-recover_from_too_large_number(nk_parser_t* parser, nk_error_t err, uint32_t max_value, uint32_t* out_value) {
+recover_from_too_large_number(ink_parser_t* parser, nk_error_t err, uint32_t max_value, uint32_t* out_value) {
   if (err != NK_ERR_TOO_LARGE_NUMBER_IN_QUANTIFIER || !parser->recovers_errors) {
     return err;
   }
@@ -269,7 +269,7 @@ recover_from_too_large_number(nk_parser_t* parser, nk_error_t err, uint32_t max_
 }
 
 static nk_error_t lex_bounded_quantifier(
-  nk_parser_t* parser,
+  ink_parser_t* parser,
   const uint8_t* quantifier_begin,
   uint32_t* out_min,
   bool* out_has_max,
@@ -382,7 +382,7 @@ static nk_error_t lex_bounded_quantifier(
 // A mark that is not allowed is left for the next token (`a{2}?` is
 // `(?:a{2})?`).
 static nk_error_t lex_quantifier_type(
-  nk_parser_t* parser,
+  ink_parser_t* parser,
   nk_quantifier_type_t* out_type,
   bool allows_reluctant,
   bool allows_possessive
@@ -411,7 +411,7 @@ static nk_error_t lex_quantifier_type(
 }
 
 static nk_error_t lex_hexdecimal_number(
-  nk_parser_t* parser,
+  ink_parser_t* parser,
   uint32_t* out_code,
   int min_digits,
   int max_digits,
@@ -449,7 +449,7 @@ static nk_error_t lex_hexdecimal_number(
   return NK_SUCCESS;
 }
 
-static inline void skip_whitespace_in_unicode_brace(nk_parser_t* parser) {
+static inline void skip_whitespace_in_unicode_brace(ink_parser_t* parser) {
   while (!is_at_end(parser)) {
     int8_t width;
     uint32_t code;
@@ -467,7 +467,7 @@ static inline void skip_whitespace_in_unicode_brace(nk_parser_t* parser) {
   }
 }
 
-static void set_error_span_to_next_char(nk_parser_t* parser) {
+static void set_error_span_to_next_char(ink_parser_t* parser) {
   int8_t width;
   uint32_t code;
   if (peek(parser, &width, &code) == NK_SUCCESS) {
@@ -481,12 +481,12 @@ static void set_error_span_to_next_char(nk_parser_t* parser) {
  * Every value of 32 bits can be the code of `\x{...}`, so no value marks a
  * code given up.
  */
-static inline void give_up_code(nk_parser_t* parser, uint32_t* out_code) {
+static inline void give_up_code(ink_parser_t* parser, uint32_t* out_code) {
   *out_code = 0;
   parser->has_given_up_code = true;
 }
 
-static inline bool take_given_up_code(nk_parser_t* parser) {
+static inline bool take_given_up_code(ink_parser_t* parser) {
   bool has_given_up_code = parser->has_given_up_code;
   parser->has_given_up_code = false;
   return has_given_up_code;
@@ -498,7 +498,7 @@ static inline bool take_given_up_code(nk_parser_t* parser) {
 /**
  * Not in the braces of `\u{...}` or `\x{...}`, which are left by their reader.
  */
-static nk_error_t recover_from_escape_error(nk_parser_t* parser, nk_error_t err, uint32_t* out_code) {
+static nk_error_t recover_from_escape_error(ink_parser_t* parser, nk_error_t err, uint32_t* out_code) {
   if (!parser->recovers_errors || parser->code_escape_brace_bytes != NULL) {
     return err;
   }
@@ -531,7 +531,7 @@ static nk_error_t recover_from_escape_error(nk_parser_t* parser, nk_error_t err,
   return NK_SUCCESS;
 }
 
-static nk_error_t skip_code_escape_brace(nk_parser_t* parser, bool* out_is_skipped) {
+static nk_error_t skip_code_escape_brace(ink_parser_t* parser, bool* out_is_skipped) {
   *out_is_skipped = false;
   const uint8_t* bytes = parser->pattern_bytes;
   while (bytes < parser->pattern_bytes_end) {
@@ -552,7 +552,7 @@ static nk_error_t skip_code_escape_brace(nk_parser_t* parser, bool* out_is_skipp
 }
 
 static nk_error_t recover_from_code_escape_brace_error(
-  nk_parser_t* parser,
+  ink_parser_t* parser,
   nk_error_t err,
   uint32_t* out_code,
   bool* out_is_unclosed_brace
@@ -580,7 +580,7 @@ static nk_error_t recover_from_code_escape_brace_error(
   return NK_SUCCESS;
 }
 
-static nk_error_t unterminated_code_escape(nk_parser_t* parser) {
+static nk_error_t unterminated_code_escape(ink_parser_t* parser) {
   set_error_span(parser, parser->code_escape_brace_bytes, parser->code_escape_brace_bytes_end);
   return NK_ERR_UNTERMINATED_CODE_ESCAPE;
 }
@@ -589,7 +589,7 @@ static nk_error_t unterminated_code_escape(nk_parser_t* parser) {
  * An encoding without the codes of Unicode takes only the ones up to 0x7F.
  */
 static nk_error_t check_unicode_escape_code(
-  nk_parser_t* parser,
+  ink_parser_t* parser,
   uint32_t* out_code,
   const uint8_t* code_bytes,
   const uint8_t* code_bytes_end
@@ -611,7 +611,7 @@ static nk_error_t check_unicode_escape_code(
  * the opening is cleared.
  */
 static nk_error_t lex_code_escape_in_brace(
-  nk_parser_t* parser,
+  ink_parser_t* parser,
   uint32_t* out_code,
   bool* out_is_unclosed_brace,
   const uint8_t** out_code_bytes,
@@ -700,7 +700,7 @@ static nk_error_t lex_code_escape_in_brace(
 }
 
 static nk_error_t lex_code_escape_brace(
-  nk_parser_t* parser,
+  ink_parser_t* parser,
   const uint8_t* escape_bytes,
   int max_digits,
   bool is_unicode,
@@ -717,7 +717,7 @@ static nk_error_t lex_code_escape_brace(
 }
 
 static nk_error_t lex_unicode_escape_impl(
-  nk_parser_t* parser,
+  ink_parser_t* parser,
   const uint8_t* escape_bytes,
   uint32_t* out_code,
   bool* out_is_unclosed_brace,
@@ -726,7 +726,7 @@ static nk_error_t lex_unicode_escape_impl(
 );
 
 static nk_error_t lex_unicode_escape(
-  nk_parser_t* parser,
+  ink_parser_t* parser,
   const uint8_t* escape_bytes,
   uint32_t* out_code,
   bool* out_is_unclosed_brace,
@@ -739,7 +739,7 @@ static nk_error_t lex_unicode_escape(
 }
 
 static nk_error_t lex_unicode_escape_impl(
-  nk_parser_t* parser,
+  ink_parser_t* parser,
   const uint8_t* escape_bytes,
   uint32_t* out_code,
   bool* out_is_unclosed_brace,
@@ -798,7 +798,7 @@ static nk_error_t lex_unicode_escape_impl(
  * Without `{`, nothing is consumed, also no line continuation: the caller may
  * put back the letter.
  */
-static nk_error_t consume_escape_brace(nk_parser_t* parser, bool* out_has_brace) {
+static nk_error_t consume_escape_brace(ink_parser_t* parser, bool* out_has_brace) {
   *out_has_brace = false;
   const uint8_t* letter_end = parser->pattern_bytes;
   int8_t width;
@@ -819,7 +819,7 @@ static nk_error_t consume_escape_brace(nk_parser_t* parser, bool* out_has_brace)
 }
 
 static nk_error_t
-lex_octal_number(nk_parser_t* parser, uint32_t* out_code, int max_digits, nk_error_t incomplete_error) {
+lex_octal_number(ink_parser_t* parser, uint32_t* out_code, int max_digits, nk_error_t incomplete_error) {
   *out_code = 0;
   int digits = 0;
 
@@ -856,7 +856,7 @@ lex_octal_number(nk_parser_t* parser, uint32_t* out_code, int max_digits, nk_err
  * `\1`..`\9`, and a larger number when there are as many groups before it. If
  * the digits are not one, nothing is consumed.
  */
-static nk_error_t lex_bare_back_ref_num(nk_parser_t* parser, bool* out_is_back_ref, uint32_t* out_num) {
+static nk_error_t lex_bare_back_ref_num(ink_parser_t* parser, bool* out_is_back_ref, uint32_t* out_num) {
   *out_is_back_ref = false;
   const uint8_t* digits_bytes = parser->pattern_bytes;
   uint32_t num;
@@ -885,7 +885,7 @@ static inline bool is_byte_escape_letter(uint32_t code) {
  * An escape of an ASCII character, as the `X` of `\cX`, `\C-X` and `\M-X` and
  * alone, is its byte.
  */
-static nk_error_t lex_escape_single_byte(nk_parser_t* parser, const uint8_t* escape_bytes, uint8_t* out_byte) {
+static nk_error_t lex_escape_single_byte(ink_parser_t* parser, const uint8_t* escape_bytes, uint8_t* out_byte) {
   bool retry = true;
   bool control_prefix = false;
   bool meta_prefix = false;
@@ -1108,11 +1108,11 @@ static nk_error_t lex_escape_single_byte(nk_parser_t* parser, const uint8_t* esc
 }
 
 static nk_error_t
-lex_char_escape_impl(nk_parser_t* parser, const uint8_t* escape_bytes, bool reads_back_refs, uint32_t* out_code);
+lex_char_escape_impl(ink_parser_t* parser, const uint8_t* escape_bytes, bool reads_back_refs, uint32_t* out_code);
 static nk_error_t
-lex_escape_bytes(nk_parser_t* parser, const uint8_t* escape_bytes, bool reads_back_refs, uint32_t* out_code);
+lex_escape_bytes(ink_parser_t* parser, const uint8_t* escape_bytes, bool reads_back_refs, uint32_t* out_code);
 static nk_error_t lex_continued_escape_bytes(
-  nk_parser_t* parser,
+  ink_parser_t* parser,
   const uint8_t* escape_bytes,
   bool reads_back_refs,
   uint8_t* bytes,
@@ -1127,13 +1127,13 @@ static nk_error_t lex_continued_escape_bytes(
  * reference there, which ends a run.
  */
 static nk_error_t
-lex_char_escape(nk_parser_t* parser, const uint8_t* escape_bytes, bool reads_back_refs, uint32_t* out_code) {
+lex_char_escape(ink_parser_t* parser, const uint8_t* escape_bytes, bool reads_back_refs, uint32_t* out_code) {
   nk_error_t err = lex_char_escape_impl(parser, escape_bytes, reads_back_refs, out_code);
   return recover_from_escape_error(parser, err, out_code);
 }
 
 static nk_error_t
-lex_char_escape_impl(nk_parser_t* parser, const uint8_t* escape_bytes, bool reads_back_refs, uint32_t* out_code) {
+lex_char_escape_impl(ink_parser_t* parser, const uint8_t* escape_bytes, bool reads_back_refs, uint32_t* out_code) {
   int8_t width;
   uint32_t code;
   nk_error_t err = peek_raw(parser, &width, &code);
@@ -1154,7 +1154,7 @@ lex_char_escape_impl(nk_parser_t* parser, const uint8_t* escape_bytes, bool read
 }
 
 static nk_error_t
-lex_escape_bytes(nk_parser_t* parser, const uint8_t* escape_bytes, bool reads_back_refs, uint32_t* out_code) {
+lex_escape_bytes(ink_parser_t* parser, const uint8_t* escape_bytes, bool reads_back_refs, uint32_t* out_code) {
   uint8_t first_byte;
   nk_error_t err = lex_escape_single_byte(parser, escape_bytes, &first_byte);
   if (err != NK_SUCCESS) {
@@ -1193,7 +1193,7 @@ lex_escape_bytes(nk_parser_t* parser, const uint8_t* escape_bytes, bool reads_ba
 /**
  * Nothing is consumed.
  */
-static nk_error_t peek_byte_escape(nk_parser_t* parser, bool reads_back_refs, bool* out_is_byte_escape) {
+static nk_error_t peek_byte_escape(ink_parser_t* parser, bool reads_back_refs, bool* out_is_byte_escape) {
   *out_is_byte_escape = false;
   const uint8_t* letter_bytes = parser->pattern_bytes;
   int8_t width;
@@ -1229,7 +1229,7 @@ static nk_error_t peek_byte_escape(nk_parser_t* parser, bool reads_back_refs, bo
  * which is a character, and at a back reference.
  */
 static nk_error_t lex_continued_escape_bytes(
-  nk_parser_t* parser,
+  ink_parser_t* parser,
   const uint8_t* escape_bytes,
   bool reads_back_refs,
   uint8_t* bytes,
@@ -1283,7 +1283,7 @@ static nk_error_t lex_continued_escape_bytes(
  * `\` followed by a character that is not printable ASCII is the character
  * itself, as outside a name.
  */
-static nk_error_t lex_escaped_char_in_name(nk_parser_t* parser, int8_t width, nk_pbuf_t* out_name_buf) {
+static nk_error_t lex_escaped_char_in_name(ink_parser_t* parser, int8_t width, nk_pbuf_t* out_name_buf) {
   const uint8_t* char_bytes = parser->pattern_bytes;
   parser->pattern_bytes += width;
   nk_pbuf_t char_pbuf = {.type = NK_PBUF_VIEW, .bytes = char_bytes, .bytes_end = parser->pattern_bytes};
@@ -1291,7 +1291,7 @@ static nk_error_t lex_escaped_char_in_name(nk_parser_t* parser, int8_t width, nk
 }
 
 static nk_error_t append_escaped_code_to_name(
-  nk_parser_t* parser,
+  ink_parser_t* parser,
   nk_pbuf_t* out_name_buf,
   uint32_t code,
   const uint8_t* code_bytes,
@@ -1312,7 +1312,7 @@ static nk_error_t append_escaped_code_to_name(
  * `*out_is_handled` is false for the escapes other than `\u...` and `\x{...}`.
  */
 static nk_error_t lex_code_escape_in_name(
-  nk_parser_t* parser,
+  ink_parser_t* parser,
   const uint8_t* escape_bytes,
   int8_t width,
   uint32_t code,
@@ -1379,7 +1379,7 @@ static nk_error_t lex_code_escape_in_name(
  * closes the group. The caller sets the span of the error.
  */
 static nk_error_t lex_name(
-  nk_parser_t* parser,
+  ink_parser_t* parser,
   uint32_t terminator,
   const uint8_t* limit,
   bool is_group_name,
@@ -1475,7 +1475,7 @@ static nk_error_t lex_name(
  * name.
  */
 static nk_error_t find_group_name_terminator(
-  nk_parser_t* parser,
+  ink_parser_t* parser,
   const uint8_t* name_bytes,
   uint32_t terminator,
   const uint8_t** out_terminator_bytes
@@ -1509,7 +1509,7 @@ static nk_error_t find_group_name_terminator(
 }
 
 static nk_error_t invalid_group_name(
-  nk_parser_t* parser,
+  ink_parser_t* parser,
   const uint8_t* opening_bytes,
   const uint8_t* name_bytes,
   uint32_t terminator,
@@ -1533,14 +1533,14 @@ static nk_error_t invalid_group_name(
  * the token is made without its target.
  */
 static nk_error_t recover_from_group_name_error(
-  nk_parser_t* parser,
+  ink_parser_t* parser,
   nk_error_t err,
   const uint8_t* name_bytes,
   uint32_t terminator,
   bool* out_is_recovered
 );
 
-static const uint8_t* find_condition_close(nk_parser_t* parser, const uint8_t* bytes) {
+static const uint8_t* find_condition_close(ink_parser_t* parser, const uint8_t* bytes) {
   while (bytes < parser->pattern_bytes_end) {
     nk_char_t r = nk_scheme_next(parser->scheme, bytes, (size_t)(parser->pattern_bytes_end - bytes));
     if (r.status != NK_CHAR_VALID) {
@@ -1566,7 +1566,7 @@ static const uint8_t* find_condition_close(nk_parser_t* parser, const uint8_t* b
  * group is made without the target of the condition.
  */
 static nk_error_t recover_from_condition_error(
-  nk_parser_t* parser,
+  ink_parser_t* parser,
   nk_error_t err,
   const uint8_t* condition_bytes,
   bool* out_is_recovered
@@ -1604,7 +1604,7 @@ static nk_error_t recover_from_condition_error(
 }
 
 static nk_error_t recover_from_group_name_error(
-  nk_parser_t* parser,
+  ink_parser_t* parser,
   nk_error_t err,
   const uint8_t* name_bytes,
   uint32_t terminator,
@@ -1655,7 +1655,7 @@ static nk_error_t recover_from_group_name_error(
 /**
  * As `lex_capture_num_or_name` reads it.
  */
-static bool begins_capture_num(const nk_parser_t* parser) {
+static bool begins_capture_num(const ink_parser_t* parser) {
   const uint8_t* bytes = skip_line_continuations(parser, parser->pattern_bytes);
   const uint8_t* end = parser->pattern_bytes_end;
   if (bytes >= end) {
@@ -1680,7 +1680,7 @@ static bool begins_capture_num(const nk_parser_t* parser) {
 }
 
 static nk_error_t lex_group_name_terminator(
-  nk_parser_t* parser,
+  ink_parser_t* parser,
   const uint8_t* opening_bytes,
   const uint8_t* name_bytes,
   uint32_t terminator
@@ -1705,7 +1705,7 @@ static nk_error_t lex_group_name_terminator(
 }
 
 static nk_error_t lex_capture_num_or_name(
-  nk_parser_t* parser,
+  ink_parser_t* parser,
   const uint8_t* opening_bytes,
   uint32_t terminator,
   const uint8_t* limit,
@@ -1839,7 +1839,7 @@ static nk_error_t lex_capture_num_or_name(
  * to the terminator, and is not at the beginning (`\k<-1>` is a relative
  * number).
  */
-static const uint8_t* find_depth_suffix(nk_parser_t* parser, uint32_t terminator) {
+static const uint8_t* find_depth_suffix(ink_parser_t* parser, uint32_t terminator) {
   const uint8_t* begin = skip_line_continuations(parser, parser->pattern_bytes);
   const uint8_t* bytes = begin;
   const uint8_t* sign_bytes = NULL;
@@ -1891,7 +1891,7 @@ static const uint8_t* find_depth_suffix(nk_parser_t* parser, uint32_t terminator
 }
 
 static nk_error_t lex_capture_num_or_name_with_depth(
-  nk_parser_t* parser,
+  ink_parser_t* parser,
   const uint8_t* opening_bytes,
   uint32_t terminator,
   uint32_t* out_num,
@@ -1951,7 +1951,7 @@ static nk_error_t lex_capture_num_or_name_with_depth(
   return NK_SUCCESS;
 }
 
-static nk_error_t lex_pending_code_escape_in_brace(nk_parser_t* parser, token_t* out_token, bool* out_is_handled) {
+static nk_error_t lex_pending_code_escape_in_brace(ink_parser_t* parser, token_t* out_token, bool* out_is_handled) {
   *out_is_handled = false;
 
   if (parser->code_escape_brace_bytes == NULL) {
@@ -2020,7 +2020,7 @@ static inline bool is_ascii_letter(uint32_t code) {
   return ('A' <= code && code <= 'Z') || ('a' <= code && code <= 'z');
 }
 
-static nk_error_t skip_group_option_in_error(nk_parser_t* parser, int8_t width, nk_error_t err) {
+static nk_error_t skip_group_option_in_error(ink_parser_t* parser, int8_t width, nk_error_t err) {
   set_error_span(parser, parser->pattern_bytes, parser->pattern_bytes + width);
   err = recover_from_error(parser, err);
   if (err == NK_SUCCESS) {
@@ -2034,7 +2034,7 @@ static nk_error_t skip_group_option_in_error(nk_parser_t* parser, int8_t width, 
  * itself with a warning, or an error under `(*strict_escapes)`. The letters are
  * kept for new escapes.
  */
-static nk_error_t lex_unknown_escape(nk_parser_t* parser, uint32_t code, token_t* out_token) {
+static nk_error_t lex_unknown_escape(ink_parser_t* parser, uint32_t code, token_t* out_token) {
   if (parser->strict_escapes) {
     set_error_span_to_current(parser, out_token->span_bytes);
     nk_error_t err = recover_from_error(parser, NK_ERR_UNKNOWN_ESCAPE);
@@ -2056,7 +2056,7 @@ static inline bool is_ascii_alnum(uint32_t code) {
   return ('0' <= code && code <= '9') || ('A' <= code && code <= 'Z') || ('a' <= code && code <= 'z');
 }
 
-static nk_error_t lex_char_prop_escape(nk_parser_t* parser, uint32_t code, token_t* out_token) {
+static nk_error_t lex_char_prop_escape(ink_parser_t* parser, uint32_t code, token_t* out_token) {
   bool is_positive = code == 'p';
 
   bool has_brace = false;
@@ -2122,7 +2122,7 @@ static nk_error_t lex_char_prop_escape(nk_parser_t* parser, uint32_t code, token
 /**
  * Spaces are a part of the name, also under `x`.
  */
-static nk_error_t lex_char_name_escape(nk_parser_t* parser, token_t* out_token) {
+static nk_error_t lex_char_name_escape(ink_parser_t* parser, token_t* out_token) {
   const uint8_t* name_bytes = parser->pattern_bytes;
 
   nk_pbuf_t name_buf;
@@ -2158,7 +2158,7 @@ static nk_error_t lex_char_name_escape(nk_parser_t* parser, token_t* out_token) 
 }
 
 static nk_error_t lex_common_escape(
-  nk_parser_t* parser,
+  ink_parser_t* parser,
   const uint8_t* escape_bytes,
   int8_t width,
   uint32_t code,
@@ -2238,7 +2238,7 @@ static nk_error_t lex_common_escape(
  * digits after `\` may be a back reference there.
  */
 static nk_error_t lex_escaped_token_common(
-  nk_parser_t* parser,
+  ink_parser_t* parser,
   const uint8_t* escape_bytes,
   int8_t width,
   uint32_t code,
@@ -2461,7 +2461,7 @@ setting_switch_value(const setting_switch_t* sw, bool has_value, const switch_nu
  * The value of a setting of the implementation of an unknown name is any text
  * until `)`. Only `(` followed by `*` is a switch, also under `x`.
  */
-static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, token_t* out_token) {
+static nk_error_t lex_switch(ink_parser_t* parser, const uint8_t* switch_begin, token_t* out_token) {
   char name[32];
   size_t name_len = 0;
   bool name_fits = true;
@@ -2659,7 +2659,7 @@ static nk_error_t lex_switch(nk_parser_t* parser, const uint8_t* switch_begin, t
   return NK_SUCCESS;
 }
 
-static nk_error_t lex_impl(nk_parser_t* parser, token_t* out_token) {
+static nk_error_t lex_impl(ink_parser_t* parser, token_t* out_token) {
   if (parser->code_escape_brace_bytes != NULL) {
     begin_token(parser, out_token);
     bool is_handled;
@@ -3530,7 +3530,7 @@ static inline bool is_extended_mode_special(uint8_t c) {
   return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '#';
 }
 
-static bool give_up_cut_token(nk_parser_t* parser, token_t* out_token, nk_error_t err, bool in_char_class) {
+static bool give_up_cut_token(ink_parser_t* parser, token_t* out_token, nk_error_t err, bool in_char_class) {
   if (
     parser->interpolations_len == 0 || parser->pattern_bytes < parser->pattern_bytes_end || ink_is_fragment_error(err)
   ) {
@@ -3571,7 +3571,7 @@ static bool give_up_cut_token(nk_parser_t* parser, token_t* out_token, nk_error_
   return true;
 }
 
-nk_error_t ink_lex(nk_parser_t* parser, token_t* out_token) {
+nk_error_t ink_lex(ink_parser_t* parser, token_t* out_token) {
   const uint8_t* bytes = parser->pattern_bytes;
   if (
     bytes < parser->pattern_bytes_end && *bytes < 0x80 && parser->ascii_compatible && !lex_special_ascii[*bytes] &&
@@ -3608,7 +3608,7 @@ nk_error_t ink_lex(nk_parser_t* parser, token_t* out_token) {
  * `[=x=]`: `NULL` if `delimiter` and `]` do not appear before another `[` or
  * `]`. Nothing is consumed.
  */
-static const uint8_t* find_posix_bracket_end(nk_parser_t* parser, int8_t delimiter_width, uint32_t delimiter) {
+static const uint8_t* find_posix_bracket_end(ink_parser_t* parser, int8_t delimiter_width, uint32_t delimiter) {
   const uint8_t* bytes = parser->pattern_bytes + delimiter_width;
   bool follows_delimiter = false;
 
@@ -3647,7 +3647,7 @@ static const uint8_t* find_posix_bracket_end(nk_parser_t* parser, int8_t delimit
 }
 
 static nk_error_t lex_posix_char_class_name(
-  nk_parser_t* parser,
+  ink_parser_t* parser,
   bool* out_is_closed,
   nk_pbuf_t* out_name_buf,
   const uint8_t** out_name_bytes_end_for_error_report
@@ -3808,7 +3808,7 @@ static nk_error_t name_to_posix_char_class(
 }
 
 // Nothing is consumed.
-static nk_error_t peek_doubled(nk_parser_t* parser, uint32_t c, bool* out_is_doubled) {
+static nk_error_t peek_doubled(ink_parser_t* parser, uint32_t c, bool* out_is_doubled) {
   *out_is_doubled = false;
   const uint8_t* pattern_bytes_backup = parser->pattern_bytes;
   for (int i = 0; i < 2; i++) {
@@ -3830,7 +3830,7 @@ static nk_error_t peek_doubled(nk_parser_t* parser, uint32_t c, bool* out_is_dou
 }
 
 // Nothing is consumed.
-static nk_error_t peek_char_class_operator(nk_parser_t* parser, bool* out_is_operator) {
+static nk_error_t peek_char_class_operator(ink_parser_t* parser, bool* out_is_operator) {
   nk_error_t err = peek_doubled(parser, '&', out_is_operator);
   if (err != NK_SUCCESS || *out_is_operator || !parser->class_sets) {
     return err;
@@ -3847,7 +3847,7 @@ static nk_error_t peek_char_class_operator(nk_parser_t* parser, bool* out_is_ope
  * unknown escape.
  */
 static nk_error_t
-lex_string_disjunction_open(nk_parser_t* parser, uint32_t code, token_t* out_token, bool* out_is_string_disjunction) {
+lex_string_disjunction_open(ink_parser_t* parser, uint32_t code, token_t* out_token, bool* out_is_string_disjunction) {
   *out_is_string_disjunction = false;
   if (code != 'q' || !parser->string_escapes) {
     return NK_SUCCESS;
@@ -3862,7 +3862,7 @@ lex_string_disjunction_open(nk_parser_t* parser, uint32_t code, token_t* out_tok
   return NK_SUCCESS;
 }
 
-static nk_error_t lex_in_char_class_impl(nk_parser_t* parser, token_t* out_token, lex_cc_state_t state) {
+static nk_error_t lex_in_char_class_impl(ink_parser_t* parser, token_t* out_token, lex_cc_state_t state) {
   bool is_end = begin_token(parser, out_token);
 
   bool has_pending_unicode_escape = false;
@@ -4136,14 +4136,14 @@ static nk_error_t lex_in_char_class_impl(nk_parser_t* parser, token_t* out_token
   return NK_SUCCESS;
 }
 
-static inline void set_default_error_span(nk_parser_t* parser) {
+static inline void set_default_error_span(ink_parser_t* parser) {
   if (parser->error_bytes == NULL) {
     parser->error_bytes = parser->pattern_bytes;
     parser->error_bytes_end = parser->pattern_bytes;
   }
 }
 
-nk_error_t ink_lex_in_char_class(nk_parser_t* parser, token_t* out_token, lex_cc_state_t state) {
+nk_error_t ink_lex_in_char_class(ink_parser_t* parser, token_t* out_token, lex_cc_state_t state) {
   nk_error_t err = lex_in_char_class_impl(parser, out_token, state);
   if (err != NK_SUCCESS) {
     if (give_up_cut_token(parser, out_token, err, true)) {
@@ -4159,7 +4159,7 @@ nk_error_t ink_lex_in_char_class(nk_parser_t* parser, token_t* out_token, lex_cc
 
 // In a string disjunction, the characters but `\`, `|` and `}` are
 // themselves, and the escapes are those of a class.
-static nk_error_t lex_in_string_disjunction_impl(nk_parser_t* parser, token_t* out_token) {
+static nk_error_t lex_in_string_disjunction_impl(ink_parser_t* parser, token_t* out_token) {
   bool is_end = begin_token(parser, out_token);
 
   bool has_pending_code = false;
@@ -4222,7 +4222,7 @@ static nk_error_t lex_in_string_disjunction_impl(nk_parser_t* parser, token_t* o
   return NK_SUCCESS;
 }
 
-nk_error_t ink_lex_in_string_disjunction(nk_parser_t* parser, token_t* out_token) {
+nk_error_t ink_lex_in_string_disjunction(ink_parser_t* parser, token_t* out_token) {
   nk_error_t err = lex_in_string_disjunction_impl(parser, out_token);
   if (err != NK_SUCCESS) {
     set_default_error_span(parser);
@@ -4233,7 +4233,7 @@ nk_error_t ink_lex_in_string_disjunction(nk_parser_t* parser, token_t* out_token
   return NK_SUCCESS;
 }
 
-nk_error_t ink_lex_code_in_brace(nk_parser_t* parser, token_t* out_token) {
+nk_error_t ink_lex_code_in_brace(ink_parser_t* parser, token_t* out_token) {
   begin_token(parser, out_token);
 
   bool is_handled = false;

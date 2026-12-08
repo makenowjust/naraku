@@ -85,7 +85,7 @@ class CModuleTest < Minitest::Test
   end
 
   def test_readers_are_types_of_the_c_api
-    assert_equal %w[encoding_t grapheme_cache_t head_cache_t node_t parser_t], readers
+    assert_equal %w[encoding_t grapheme_cache_t head_cache_t node_t], readers
     types = declarations[:type].map { it.delete_prefix('struct ').delete_prefix('union ') }
     assert_empty(readers.reject { types.include?("nk_#{it}") })
   end

@@ -8,7 +8,6 @@
 #ifndef NARAKU_INTERNAL_COMPILER_RUNTIME_H
 #define NARAKU_INTERNAL_COMPILER_RUNTIME_H
 
-#include <naraku/arena.h>
 #include <naraku/encoding.h>
 #include <naraku/error.h>
 #include <naraku/internal/arena.h>
@@ -38,10 +37,10 @@ typedef enum {
  * calls a stage, also indirectly, gives back other arenas than it took.
  */
 typedef struct {
-  nk_arena_t arenas[2];
+  ink_arena_t arenas[2];
   // Set aside while a stage runs; `stage_arenas` only while its result is copied.
-  nk_arena_t caller_arenas[2];
-  nk_arena_t stage_arenas[2];
+  ink_arena_t caller_arenas[2];
+  ink_arena_t stage_arenas[2];
   ink_compiler_stage_t stage;
   // Of all the arenas together.
   size_t size_limit;
@@ -56,11 +55,11 @@ typedef struct {
 } ink_compiler_t;
 
 /** For the temporary objects of a function whose results go to `arena`. */
-static inline nk_arena_t* ink_compiler_scratch(ink_compiler_t* compiler, const nk_arena_t* arena) {
+static inline ink_arena_t* ink_compiler_scratch(ink_compiler_t* compiler, const ink_arena_t* arena) {
   return arena == &compiler->arenas[0] ? &compiler->arenas[1] : &compiler->arenas[0];
 }
 
-static inline nk_error_t ink_compiler_leave(nk_arena_t* scratch, ink_arena_mark_t mark, nk_error_t err) {
+static inline nk_error_t ink_compiler_leave(ink_arena_t* scratch, ink_arena_mark_t mark, nk_error_t err) {
   ink_arena_release(scratch, mark);
   return err;
 }
@@ -89,7 +88,7 @@ void ink_compiler_end_stage(ink_compiler_t* compiler);
  */
 nk_error_t ink_compiler_copy(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   const void* object,
   size_t size,
   void** out_copy,
@@ -98,7 +97,7 @@ nk_error_t ink_compiler_copy(
 
 /** `size` is 1 or more. */
 nk_error_t
-ink_compiler_dup(ink_compiler_t* compiler, nk_arena_t* arena, const void* bytes, size_t size, void** out_copy);
+ink_compiler_dup(ink_compiler_t* compiler, ink_arena_t* arena, const void* bytes, size_t size, void** out_copy);
 
 /** `raise PatternError.new(code, offset, length)`: returns `code`. */
 nk_error_t ink_compiler_error(ink_compiler_t* compiler, nk_error_t code, size_t offset, size_t length);
@@ -107,12 +106,12 @@ nk_error_t ink_compiler_error(ink_compiler_t* compiler, nk_error_t code, size_t 
 #define INK_COMPILER_EXCEPTIONS 150
 
 /** Not initialized. */
-nk_error_t ink_compiler_alloc(ink_compiler_t* compiler, nk_arena_t* arena, size_t size, void** out_ptr);
+nk_error_t ink_compiler_alloc(ink_compiler_t* compiler, ink_arena_t* arena, size_t size, void** out_ptr);
 
 /** Doubles as an Array of Ruby, and to 2 at least as most arrays of the compiler are short. */
 nk_error_t ink_compiler_grow(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   void** items,
   size_t* cap,
   size_t min_cap,
@@ -125,7 +124,7 @@ void ink_compiler_put_back(ink_compiler_t* compiler, void* ptr, size_t size);
 /** Exactly `len` items (1 or more). */
 nk_error_t ink_compiler_alloc_items(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   void** items,
   size_t* cap,
   size_t len,
@@ -135,7 +134,7 @@ nk_error_t ink_compiler_alloc_items(
 /** Stable, unlike `sort_by!` of Ruby; takes room as large as the items from `arena` while it sorts. */
 nk_error_t ink_compiler_sort(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   void* items,
   size_t len,
   size_t item_size,
@@ -185,7 +184,7 @@ size_t ink_compiler_table_find(
 /** Adds the last of the entries to `slots`, which has the others. */
 nk_error_t ink_compiler_table_add(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_compiler_slots_t* slots,
   const void* entries,
   size_t len,

@@ -2,7 +2,7 @@
 
 module Naraku
   # The groups of a name of a pattern, or a group of a pattern without a named
-  # group (`nk_capture_entry_t`).
+  # group.
   CaptureEntry = Data.define(:name, :name_offset, :name_length, :capture_nums)
 
   class CaptureEntry
@@ -177,12 +177,11 @@ module Naraku
       end
     end
 
-    def self.error_place(fields)
-      error_bytes = fields[:error_bytes]
-      return [0, 0] unless error_bytes && error_bytes >= 0
-
-      error_bytes_end = fields[:error_bytes_end]
-      [error_bytes, error_bytes_end && error_bytes_end >= error_bytes ? error_bytes_end - error_bytes : 0]
+    def self.capture_entries(entries)
+      entries.map do |entry|
+        entry = entry.merge(name_offset: nil, name_length: nil) unless entry[:name]
+        CaptureEntry.new(**entry)
+      end
     end
 
     # The Hashes are walked without recursion, as a tree may be deep.
@@ -250,36 +249,33 @@ module Naraku
   # the pattern began with them.
   #
   # Raises `Naraku::ParseError` on an error of the pattern, `Naraku::Error` on
-  # an error of `nk_parser_init`, and `ArgumentError` for an unknown option.
+  # an error of the options, and `ArgumentError` for an unknown option.
   def self.parse(pattern, enc, **options)
     options = Parsing.options(enc, options)
-    parser = C::Parser.allocate
-    C.parser_init(pattern, enc.c_encoding, options, parser)
+    error, result = C.parse(pattern, enc.c_encoding, options)
 
-    # The tree lives in the arena of the parser of C, which is kept for the
-    # compiler in C and freed on an error.
+    # The tree lives in the parse result of C, which is kept for the compiler in
+    # C and freed on an error.
     begin
-      error = begin
-        node = C.parser_parse(parser)
-        C.parser_postprocess(parser, node) if node
-        nil
-      rescue C::Error => e
-        e
-      end
       # What was read up to an error, as C can read it after the error.
-      warnings = Parsing.warnings(C.parser_warnings(parser), pattern, enc)
-      execution_settings = Parsing.execution_settings(C.parser_execution_settings(parser))
-      fields = C.parser_t(parser)
-      limits = PatternLimits.from_ext(fields[:limits])
-      raise ParseError.new(error.code, *Parsing.error_place(fields), pattern:, enc:, warnings:, execution_settings:, limits:) if error
+      warnings = Parsing.warnings(C.parse_result_warnings(result), pattern, enc)
+      execution_settings = Parsing.execution_settings(C.parse_result_execution_settings(result))
+      limits = PatternLimits.from_ext(C.parse_result_limits(result))
+      unless error[:error] == C::SUCCESS
+        raise ParseError.new(error[:error], error[:offset], error[:length], pattern:, enc:, warnings:, execution_settings:, limits:)
+      end
 
+      node = C.parse_result_root(result)
+      capture_entries = Parsing.capture_entries(C.parse_result_capture_entries(result))
       ParseResult.new(
-        tree: node && Parsing.tree(C.node_t(node)), warnings:, capture_entries: fields[:capture_entries].map { CaptureEntry.new(**it) },
-        **Members.of(fields.slice(:num_capture_groups, :has_named_captures, :capture_names_map)), execution_settings:, limits:,
-        c_root: node
+        tree: node && Parsing.tree(C.node_t(node)), warnings:, capture_entries:,
+        num_capture_groups: C.parse_result_num_capture_groups(result),
+        has_named_captures?: C.parse_result_has_named_captures(result),
+        capture_names_map: capture_entries.each_with_index.filter_map { |entry, index| [entry.name, index] if entry.name }.to_h,
+        execution_settings:, limits:, c_root: node
       )
     rescue StandardError
-      C.parser_free(parser)
+      C.parse_result_free(result)
       raise
     end
   end

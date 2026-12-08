@@ -35,7 +35,7 @@ typedef char max_classes_check_t[INK_ALPHABET_MAX_CLASSES == INK_MAX_CLASSES ? 1
 typedef char max_parts_check_t[INK_PIPELINE_MAX_PARTS == (size_t)INK_SLOT_A_MAX + 1 ? 1 : -1];
 typedef char no_memo_check_t[INK_LOWERING_NO_MEMO == INK_NO_MEMO ? 1 : -1];
 
-static nk_error_t alloc_items(ink_compiler_t* compiler, nk_arena_t* arena, size_t n, size_t size, void** out_items) {
+static nk_error_t alloc_items(ink_compiler_t* compiler, ink_arena_t* arena, size_t n, size_t size, void** out_items) {
   *out_items = NULL;
   if (n == 0) {
     return NK_SUCCESS;
@@ -48,7 +48,7 @@ static nk_error_t alloc_items(ink_compiler_t* compiler, nk_arena_t* arena, size_
 
 static nk_error_t nfa_of(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   const ink_alphabet_nfa_state_array_t* states,
   uint32_t start,
   ink_nfa_t* out
@@ -85,8 +85,12 @@ static ink_alphabet_t alphabet_of(ink_alphabet_classes_optional_t classes) {
   };
 }
 
-static nk_error_t
-parts_of(ink_compiler_t* compiler, nk_arena_t* arena, const ink_pipeline_lowered_t* lowered, ink_program_desc_t* desc) {
+static nk_error_t parts_of(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  const ink_pipeline_lowered_t* lowered,
+  ink_program_desc_t* desc
+) {
   size_t num_units = 0;
   for (size_t i = 0; i < lowered->insns->len; i++) {
     num_units += ink_insn_units((size_t)lowered->insns->items[i].op);
@@ -216,7 +220,7 @@ parts_of(ink_compiler_t* compiler, nk_arena_t* arena, const ink_pipeline_lowered
 }
 
 static nk_error_t
-memo_of(ink_compiler_t* compiler, nk_arena_t* arena, const ink_pipeline_lowered_t* lowered, ink_program_desc_t* desc) {
+memo_of(ink_compiler_t* compiler, ink_arena_t* arena, const ink_pipeline_lowered_t* lowered, ink_program_desc_t* desc) {
   ink_lowering_memoization_t memo = lowered->memo;
   void* items;
   nk_error_t err = alloc_items(compiler, arena, memo.locations->len, sizeof(ink_memo_location_t), &items);
@@ -260,7 +264,7 @@ memo_of(ink_compiler_t* compiler, nk_arena_t* arena, const ink_pipeline_lowered_
 
 static nk_error_t automata_of(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   const ink_pipeline_lowered_t* lowered,
   ink_program_desc_t* desc
 ) {
@@ -310,7 +314,7 @@ static nk_error_t automata_of(
 }
 
 static nk_error_t
-desc_of(ink_compiler_t* compiler, nk_arena_t* arena, ink_pipeline_lowered_t lowered, ink_program_desc_t* out_desc) {
+desc_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_pipeline_lowered_t lowered, ink_program_desc_t* out_desc) {
   ink_program_desc_t desc = {
     .prefilter = {
       .kind = (ink_prefilter_kind_t)lowered.prefilter.kind,
@@ -343,7 +347,7 @@ desc_of(ink_compiler_t* compiler, nk_arena_t* arena, ink_pipeline_lowered_t lowe
 }
 
 static ink_pipeline_settings_t
-settings_of(const nk_parser_t* parser, const ink_compile_options_t* options, bool checks) {
+settings_of(const ink_parser_t* parser, const ink_compile_options_t* options, bool checks) {
   nk_execution_setting_t specified = parser->execution_settings.specified;
   return (ink_pipeline_settings_t){
     .optimize = options->optimize,
@@ -362,7 +366,7 @@ static void lower_size(size_t* limit, size_t value) {
   }
 }
 
-static nk_match_limits_t match_limits_of(const nk_parser_t* parser, const ink_compile_options_t* options) {
+static nk_match_limits_t match_limits_of(const ink_parser_t* parser, const ink_compile_options_t* options) {
   const nk_execution_settings_t* settings = &parser->execution_settings;
   nk_match_limits_t limits = options->match_limits != NULL ? *options->match_limits : nk_match_limits_default();
   if ((settings->specified & NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE) != 0) {
@@ -385,7 +389,7 @@ static nk_match_limits_t match_limits_of(const nk_parser_t* parser, const ink_co
   return limits;
 }
 
-static nk_match_options_t match_options_of(const nk_parser_t* parser, const ink_compile_options_t* options) {
+static nk_match_options_t match_options_of(const ink_parser_t* parser, const ink_compile_options_t* options) {
   const nk_execution_settings_t* settings = &parser->execution_settings;
   if ((settings->specified & NK_EXECUTION_SETTING_MEMO_TABLE) != 0) {
     return settings->match_options;
@@ -397,8 +401,8 @@ static nk_match_options_t match_options_of(const nk_parser_t* parser, const ink_
 // lowered are in `arena` after the last stage.
 static nk_error_t lower(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
-  const nk_parser_t* parser,
+  ink_arena_t* arena,
+  const ink_parser_t* parser,
   const nk_node_t* root,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
@@ -425,7 +429,7 @@ static nk_error_t lower(
 
 nk_error_t ink_lower(
   ink_compiler_t* compiler,
-  const nk_parser_t* parser,
+  const ink_parser_t* parser,
   const nk_node_t* root,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
@@ -447,7 +451,7 @@ nk_error_t ink_lower(
 
 nk_error_t ink_program_of(
   ink_compiler_t* compiler,
-  const nk_parser_t* parser,
+  const ink_parser_t* parser,
   const nk_node_t* root,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,

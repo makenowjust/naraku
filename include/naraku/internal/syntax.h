@@ -6,6 +6,7 @@
 #define NARAKU_INTERNAL_SYNTAX_H
 
 #include <naraku/encoding.h>
+#include <naraku/internal/arena.h>
 #include <naraku/syntax.h>
 
 #include <stdint.h>
@@ -13,6 +14,99 @@
 #if defined(_MSC_VER)
 #include <intrin.h>
 #endif
+
+typedef struct ink_capture_names_map ink_capture_names_map_t;
+
+/**
+ * An entry of the table of the captures: the numbers of the groups of a name,
+ * or the number of a group without the names.
+ */
+typedef struct {
+  nk_pbuf_t name_buf;  // empty without the names
+  // In the first group of the name.
+  size_t name_offset;
+  size_t name_length;
+  uint32_t* capture_nums;
+  size_t capture_nums_len;
+  size_t capture_nums_cap;
+} ink_capture_entry_t;
+
+#define INK_CAPTURE_NAME_MAP_ENTRY_INDEX_UNRESOLVED SIZE_MAX
+
+typedef struct ink_parser {
+  const nk_encoding_t* enc;  // `NULL` in the light parser
+  nk_scheme_t scheme;
+  bool ascii_compatible;
+  const uint8_t* pattern_bytes_begin;
+  const uint8_t* pattern_bytes_end;
+
+  const uint8_t* pattern_bytes;
+
+  bool extended_mode;
+  bool ignore_case;
+  bool dot_allows_newline;
+  bool char_type_is_ascii_only;
+  bool posix_char_class_is_ascii_only;
+
+  bool class_sets;
+  bool string_escapes;
+  bool unicode_consistent;
+  bool strict_escapes;
+  bool grapheme_cluster_boundaries;
+  bool strict_assertion_quantifiers;
+  bool character_names;
+  bool possessive_intervals;
+  nk_case_fold_t case_fold;
+
+  // Those of the options, lowered by the head of the pattern.
+  nk_pattern_limits_t limits;
+  uintptr_t stack_base;  // 0 until parsing begins, without the one of the options
+  nk_execution_settings_t execution_settings;
+
+  ink_arena_t arena;
+
+  // The opening `\u{` or `\x{` with more codes to read, or NULL.
+  const uint8_t* code_escape_brace_bytes;
+  const uint8_t* code_escape_brace_bytes_end;
+  int code_escape_max_digits;
+  // An encoding without the codes of Unicode takes code points only up to 0x7F.
+  bool code_escape_is_unicode;
+  // Where the line continuations that the lexer passed over last begin, or NULL.
+  const uint8_t* line_continuations_bytes;
+  // In the fragments of a literal, the places of the interpolations ahead, the first of which is `pattern_bytes_end`.
+  const uint8_t* const* interpolations;
+  size_t interpolations_len;
+  const uint8_t* last_interpolation_bytes;  // NULL until one is passed
+  const uint8_t* fragments_bytes_end;
+  // Whether a character out of ASCII has been read as it is written, out of a class.
+  bool has_non_ascii_literal;
+  uint32_t num_capture_groups;
+  uint32_t parse_depth;
+  uint32_t lookaround_depth;
+  const nk_node_t* last_group_with_flags;
+
+  bool has_named_captures;
+  ink_capture_entry_t* capture_entries;
+  size_t capture_entries_len;
+  size_t capture_entries_cap;
+  ink_capture_names_map_t* capture_names_map;
+
+  nk_parser_warning_t* warnings;
+  size_t warnings_len;
+  size_t warnings_cap;
+  // An error in recording a warning, returned at the end of parsing.
+  nk_error_t warnings_error;
+
+  const uint8_t* error_bytes;
+  const uint8_t* error_bytes_end;
+  // Only from an error that keeps the structure of the pattern.
+  bool recovers_errors;
+  // Whether the code just read is of an escape given up after an error.
+  bool has_given_up_code;
+  nk_parser_error_t* errors;
+  size_t errors_len;
+  size_t errors_cap;
+} ink_parser_t;
 
 static inline uintptr_t ink_stack_address(void) {
 #if defined(__GNUC__) || defined(__clang__)
@@ -26,13 +120,13 @@ static inline uintptr_t ink_stack_address(void) {
 }
 
 /** Also without a limit of the stack, which the head of the pattern may write. */
-static inline void ink_stack_base_init(nk_parser_t* parser) {
+static inline void ink_stack_base_init(ink_parser_t* parser) {
   if (parser->stack_base == 0) {
     parser->stack_base = ink_stack_address();
   }
 }
 
-static inline bool ink_stack_exhausted(const nk_parser_t* parser) {
+static inline bool ink_stack_exhausted(const ink_parser_t* parser) {
   if (parser->limits.max_parse_stack_size == SIZE_MAX) {
     return false;
   }
@@ -42,20 +136,20 @@ static inline bool ink_stack_exhausted(const nk_parser_t* parser) {
 }
 
 /** A new buffer, if needed, is allocated from `arena`. */
-nk_error_t ink_pbuf_append(nk_arena_t* arena, nk_pbuf_t* buf1, const nk_pbuf_t* buf2);
+nk_error_t ink_pbuf_append(ink_arena_t* arena, nk_pbuf_t* buf1, const nk_pbuf_t* buf2);
 
-nk_error_t ink_pbuf_append_code(nk_arena_t* arena, nk_pbuf_t* buf, nk_scheme_t scheme, uint32_t code);
+nk_error_t ink_pbuf_append_code(ink_arena_t* arena, nk_pbuf_t* buf, nk_scheme_t scheme, uint32_t code);
 
 nk_error_t ink_encode_code_check(nk_scheme_t scheme, uint32_t code);
 
 nk_error_t ink_encode_code(nk_scheme_t scheme, uint32_t code, uint8_t* buf, size_t cap, size_t* out_len);
 
-nk_error_t ink_parser_add_warning(nk_parser_t* parser, nk_warning_t warning, size_t offset, size_t length);
+nk_error_t ink_parser_add_warning(ink_parser_t* parser, nk_warning_t warning, size_t offset, size_t length);
 
-nk_error_t ink_parser_add_error(nk_parser_t* parser, nk_error_t error, size_t offset, size_t length);
+nk_error_t ink_parser_add_error(ink_parser_t* parser, nk_error_t error, size_t offset, size_t length);
 
 /** A limit only lowers the limits of parsing and of the arena. */
-void ink_parser_write_setting(nk_parser_t* parser, nk_execution_setting_t setting, uint64_t value);
+void ink_parser_write_setting(ink_parser_t* parser, nk_execution_setting_t setting, uint64_t value);
 
 typedef struct {
   bool in_use;
@@ -63,7 +157,7 @@ typedef struct {
   size_t capture_entry_index;
 } ink_capture_names_map_bucket_t;
 
-struct nk_capture_names_map {
+struct ink_capture_names_map {
   ink_capture_names_map_bucket_t* buckets;
   size_t buckets_len;
   size_t buckets_used;
@@ -76,7 +170,7 @@ nk_error_t ink_parser_init(
   const nk_encoding_t* enc,
   nk_scheme_t scheme,
   nk_parser_options_t options,
-  nk_parser_t* out_parser
+  ink_parser_t* out_parser
 );
 
 typedef struct {
@@ -86,10 +180,33 @@ typedef struct {
 
 bool ink_is_fragment_error(nk_error_t err);
 
-void ink_parser_set_interpolations(nk_parser_t* parser, const ink_interpolations_t* interpolations);
+void ink_parser_set_interpolations(ink_parser_t* parser, const ink_interpolations_t* interpolations);
+
+/** The nodes live until `ink_parser_free` is called. */
+nk_error_t ink_parser_parse(ink_parser_t* parser, nk_node_t** out_node_ptr);
+
+nk_error_t ink_parser_postprocess(ink_parser_t* parser, nk_node_t* root_node);
+
+nk_error_t ink_parse(ink_parser_t* parser, nk_node_t** out_root, nk_parser_error_t* out_error);
+
+nk_error_t
+ink_node_get_resolved_capture_nums(const ink_parser_t* parser, const nk_node_t* node, uint32_t* out_capture_nums);
+
+const nk_parser_warning_t* ink_parser_warnings(const ink_parser_t* parser, size_t* out_len);
+
+const nk_execution_settings_t* ink_parser_execution_settings(const ink_parser_t* parser);
+
+void ink_parser_free(ink_parser_t* parser);
+
+struct nk_parse_result {
+  ink_parser_t parser;
+  nk_node_t* root;
+  nk_capture_entry_t* capture_entries;
+  size_t capture_entries_len;
+};
 
 /** When recovering from the errors, the error is the first one found. */
-nk_error_t ink_parse_light(nk_parser_t* parser);
+nk_error_t ink_parse_light(ink_parser_t* parser);
 
 /** `nk_parse_light` by `scheme` alone. */
 nk_parse_light_result_t ink_parse_light_by_scheme(
@@ -128,7 +245,7 @@ nk_error_t ink_switched_encoding(
   nk_parse_light_encoding_t* out_encoding
 );
 
-bool ink_group_names_in_ascii(const nk_parser_t* parser);
+bool ink_group_names_in_ascii(const ink_parser_t* parser);
 
 /** A property of strings only under both `string_escapes` and `class_sets`. */
 nk_error_t ink_lookup_prop_name(
@@ -149,15 +266,15 @@ nk_error_t ink_lookup_char_name(
   nk_char_name_t* out_char_name
 );
 
-void ink_clear_capture_data(nk_parser_t* parser);
+void ink_clear_capture_data(ink_parser_t* parser);
 
-nk_error_t ink_append_capture_entry(nk_parser_t* parser, size_t* out_index);
+nk_error_t ink_append_capture_entry(ink_parser_t* parser, size_t* out_index);
 
-nk_error_t ink_append_capture_num(nk_arena_t* arena, nk_capture_entry_t* entry, uint32_t capture_num);
+nk_error_t ink_append_capture_num(ink_arena_t* arena, ink_capture_entry_t* entry, uint32_t capture_num);
 
-nk_error_t ink_capture_entry_for_name(nk_parser_t* parser, const nk_pbuf_t* name_buf, size_t* out_index);
+nk_error_t ink_capture_entry_for_name(ink_parser_t* parser, const nk_pbuf_t* name_buf, size_t* out_index);
 
 /** `NK_ERR_UNDEFINED_GROUP` if none. */
-nk_error_t ink_find_capture_entry(nk_parser_t* parser, const nk_pbuf_t* name_buf, size_t* out_index);
+nk_error_t ink_find_capture_entry(ink_parser_t* parser, const nk_pbuf_t* name_buf, size_t* out_index);
 
 #endif  // NARAKU_INTERNAL_SYNTAX_H

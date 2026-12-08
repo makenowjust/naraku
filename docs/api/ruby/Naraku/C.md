@@ -13,7 +13,7 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - [`Naraku::C::HeadCache`](C/HeadCache.md)
 - [`Naraku::C::MatchingState`](C/MatchingState.md)
 - [`Naraku::C::Node`](C/Node.md)
-- [`Naraku::C::Parser`](C/Parser.md)
+- [`Naraku::C::ParseResult`](C/ParseResult.md)
 - [`Naraku::C::Pattern`](C/Pattern.md)
 - [`Naraku::C::PrismEncoding`](C/PrismEncoding.md)
 - [`Naraku::C::Program`](C/Program.md)
@@ -725,6 +725,14 @@ node_t(node)
 
 [`nk_node_t`](../../c/naraku/syntax.md#nk_node_t)
 
+### `.parse`
+
+```ruby
+parse(pattern_bytes, enc, options)
+```
+
+[`nk_parse`](../../c/naraku/syntax.md#nk_parse)
+
 ### `.parse_fragments`
 
 ```ruby
@@ -741,61 +749,69 @@ parse_light(pattern_bytes, enc, options, fixed_encoding, no_encoding, callbacks)
 
 [`nk_parse_light`](../../c/naraku/syntax.md#nk_parse_light)
 
-### `.parser_execution_settings`
+### `.parse_result_capture_entries`
 
 ```ruby
-parser_execution_settings(parser)
+parse_result_capture_entries(result)
 ```
 
-[`nk_parser_execution_settings`](../../c/naraku/syntax.md#nk_parser_execution_settings)
+[`nk_parse_result_capture_entries`](../../c/naraku/syntax.md#nk_parse_result_capture_entries)
 
-### `.parser_free`
+### `.parse_result_execution_settings`
 
 ```ruby
-parser_free(parser)
+parse_result_execution_settings(result)
 ```
 
-[`nk_parser_free`](../../c/naraku/syntax.md#nk_parser_free)
+[`nk_parse_result_execution_settings`](../../c/naraku/syntax.md#nk_parse_result_execution_settings)
 
-### `.parser_init`
+### `.parse_result_free`
 
 ```ruby
-parser_init(pattern_bytes, enc, options, parser)
+parse_result_free(result)
 ```
 
-[`nk_parser_init`](../../c/naraku/syntax.md#nk_parser_init)
+[`nk_parse_result_free`](../../c/naraku/syntax.md#nk_parse_result_free)
 
-### `.parser_parse`
+### `.parse_result_has_named_captures`
 
 ```ruby
-parser_parse(parser)
+parse_result_has_named_captures(result)
 ```
 
-[`nk_parser_parse`](../../c/naraku/syntax.md#nk_parser_parse)
+[`nk_parse_result_has_named_captures`](../../c/naraku/syntax.md#nk_parse_result_has_named_captures)
 
-### `.parser_postprocess`
+### `.parse_result_limits`
 
 ```ruby
-parser_postprocess(parser, root_node)
+parse_result_limits(result)
 ```
 
-[`nk_parser_postprocess`](../../c/naraku/syntax.md#nk_parser_postprocess)
+[`nk_parse_result_limits`](../../c/naraku/syntax.md#nk_parse_result_limits)
 
-### `.parser_t`
+### `.parse_result_num_capture_groups`
 
 ```ruby
-parser_t(parser)
+parse_result_num_capture_groups(result)
 ```
 
-[`nk_parser_t`](../../c/naraku/syntax.md#nk_parser_t)
+[`nk_parse_result_num_capture_groups`](../../c/naraku/syntax.md#nk_parse_result_num_capture_groups)
 
-### `.parser_warnings`
+### `.parse_result_root`
 
 ```ruby
-parser_warnings(parser)
+parse_result_root(result)
 ```
 
-[`nk_parser_warnings`](../../c/naraku/syntax.md#nk_parser_warnings)
+[`nk_parse_result_root`](../../c/naraku/syntax.md#nk_parse_result_root)
+
+### `.parse_result_warnings`
+
+```ruby
+parse_result_warnings(result)
+```
+
+[`nk_parse_result_warnings`](../../c/naraku/syntax.md#nk_parse_result_warnings)
 
 ### `.pattern_encoding`
 

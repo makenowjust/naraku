@@ -80,7 +80,7 @@ module Kikyo
 
     def signature(method)
       params = []
-      params.push('ink_compiler_t* compiler', 'nk_arena_t* arena') if method.fallible
+      params.push('ink_compiler_t* compiler', 'ink_arena_t* arena') if method.fallible
       params << "#{method.namespace.c_struct}* self" if method.instance? && method.uses_self
       method.params.each { |name, type| params << "#{Types.c_value(type)} #{CCode.local_name(name)}" }
       result = method.return_type

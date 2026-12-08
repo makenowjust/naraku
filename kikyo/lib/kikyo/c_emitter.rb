@@ -93,7 +93,7 @@ module Kikyo
         out.line('(void)compiler;') if method.fallible && body.none? { it.match?(/\bcompiler\b/) }
         scratch = body.any? { it.match?(/\bscratch\b/) }
         out.line('(void)arena;') if method.fallible && !scratch && body.none? { it.match?(/\barena\b/) }
-        out.line('nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);') if scratch
+        out.line('ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);') if scratch
         out.line('ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);') if @releases
         out.add(body)
       end

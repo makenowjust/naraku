@@ -304,7 +304,7 @@ module Kikyo
       flat = Types::Array.new(type.elem.types[0])
       out.line
       out.doc(['Makes an array of the fields of the items of `array`, in their order (`array.flatten`).'])
-      params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text("const #{type.c}* array"), text("#{flat.c}** out_array")]
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{type.c}* array"), text("#{flat.c}** out_array")]
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :flatten), params), ' {')
       out.indented do
         out.line("nk_error_t err = #{array_fn(flat, :new)}(compiler, arena, out_array);")
@@ -325,7 +325,7 @@ module Kikyo
     def array_new(out, type)
       out.line
       out.doc(['Makes an empty array (`[]`).'])
-      params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text("#{type.c}** out_array")]
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}** out_array")]
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :new), params), ' {')
       out.indented do
         out.line('void* array;')
@@ -342,7 +342,7 @@ module Kikyo
       elem = Types.c_value(type.elem)
       out.line
       out.doc(['Adds `item` at the end of `array` (`array << item`).'])
-      params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text("#{type.c}* array"), text("#{elem} item")]
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* array"), text("#{elem} item")]
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :push), params), ' {')
       out.indented do
         out.line('if (array->len == array->cap) {')
@@ -363,7 +363,7 @@ module Kikyo
       elem = Types.c_value(type.elem)
       out.line
       out.doc(['Makes a copy of `array` (`array.dup`).'])
-      params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text("const #{type.c}* array"), text("#{type.c}** out_array")]
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{type.c}* array"), text("#{type.c}** out_array")]
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :dup), params), ' {')
       out.indented do
         out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, arena, out_array);")
@@ -387,7 +387,7 @@ module Kikyo
       elem = Types.c_value(type.elem)
       out.line
       out.doc(['Makes `array[start, length]`, where `start` is at most the length of `array`.'])
-      params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text("const #{type.c}* array"), text('size_t start'), text('size_t length'),
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{type.c}* array"), text('size_t start'), text('size_t length'),
                 text("#{type.c}** out_array")]
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :slice), params), ' {')
       out.indented do
@@ -414,7 +414,7 @@ module Kikyo
       elem = Types.c_value(type.elem)
       out.line
       out.doc(['Makes a new array of the items of `left` and then those of `right` (`left + right`).'])
-      params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text("const #{type.c}* left"), text("const #{type.c}* right"),
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{type.c}* left"), text("const #{type.c}* right"),
                 text("#{type.c}** out_array")]
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :concat), params), ' {')
       out.indented do
@@ -447,7 +447,7 @@ module Kikyo
     def array_sort(out, type)
       out.line
       out.doc(['Sorts `array` in place by `compare` (`array.sort_by! { ... }`).'])
-      params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text("#{type.c}* array"), text('ink_compiler_compare_t compare'),
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* array"), text('ink_compiler_compare_t compare'),
                 text('void* context')]
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :sort), params), ' {')
       out.indented do
@@ -474,7 +474,7 @@ module Kikyo
       elem = Types.c_value(type.elem)
       out.line
       out.doc(['Makes an array of `len` items, each `item` (`Array.new(len, item)`).'])
-      params = [text('ink_compiler_t* compiler'), text('nk_arena_t* arena'), text('size_t len'), text("#{elem} item"), text("#{type.c}** out_array")]
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text('size_t len'), text("#{elem} item"), text("#{type.c}** out_array")]
       out.function_head('static inline nk_error_t', Call.new(array_fn(type, :new_filled), params), ' {')
       out.indented do
         out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, arena, out_array);")

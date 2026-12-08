@@ -5,7 +5,7 @@
 A class, a subclass of `Data`, defined in `lib/naraku/parse.rb`.
 
 The groups of a name of a pattern, or a group of a pattern without a named
-group ([`nk_capture_entry_t`](../../c/naraku/syntax.md#nk_capture_entry_t)).
+group.
 
 ## Instance methods
 

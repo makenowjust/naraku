@@ -18,13 +18,13 @@ void ink_tree_rewrites_init(
 
 nk_error_t ink_tree_rewrites_byte_peek(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_tree_rewrites_t* self,
   size_t look,
   ink_u8_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_tree_node_t node = self->tree->nodes->items[look];
   bool positive = node.assertion_type == NK_ASSERTION_TYPE_POSITIVE_LOOKAHEAD;
@@ -87,13 +87,13 @@ bool ink_tree_rewrites_ascii_compatible(ink_tree_rewrites_t* self) {
 
 nk_error_t ink_tree_rewrites_one_char_set(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_tree_rewrites_t* self,
   size_t index,
   ink_range_array_t** out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_tree_node_array_t* nodes = self->tree->nodes;
   size_t i = index;
@@ -215,7 +215,7 @@ nk_error_t ink_tree_rewrites_one_char_set(
 
 nk_error_t ink_tree_rewrites_reduce_nested(
   ink_compiler_t* compiler,
-  nk_arena_t* arena,
+  ink_arena_t* arena,
   ink_tree_rewrites_t* self,
   size_t index,
   ink_tree_rewrites_repetition_t* out_result
