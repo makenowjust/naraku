@@ -1107,14 +1107,6 @@ search_next(program, state, encoding_cache, str, previous)
 
 [`nk_search_next`](../../c/naraku/engine.md#nk_search_next)
 
-### `.unicode_is_upper_or_titlecase`
-
-```ruby
-unicode_is_upper_or_titlecase(code, unicode_version)
-```
-
-[`nk_unicode_is_upper_or_titlecase`](../../c/naraku/encoding.md#nk_unicode_is_upper_or_titlecase)
-
 ### `.warning_message`
 
 ```ruby

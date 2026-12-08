@@ -1166,6 +1166,14 @@ class CTest < Minitest::Test
     assert_raises(TypeError) { Naraku::Internal.lookup_prop_name(nil, C::CHARSET_COMPAT, false, false, 'Lu') }
   end
 
+  def test_internal_unicode_is_upper_or_titlecase
+    assert Naraku::Internal.unicode_is_upper_or_titlecase(0x41, C::UNICODE_VERSION)
+    assert Naraku::Internal.unicode_is_upper_or_titlecase(0x1C5, C::UNICODE_VERSION)
+    refute Naraku::Internal.unicode_is_upper_or_titlecase(0x61, C::UNICODE_VERSION)
+    assert Naraku::Internal.unicode_is_upper_or_titlecase(0x1C89, 0x100000)
+    refute Naraku::Internal.unicode_is_upper_or_titlecase(0x1C89, C::UNICODE_OLDEST_VERSION)
+  end
+
   # ---- The number of the arguments
 
   def test_number_of_arguments

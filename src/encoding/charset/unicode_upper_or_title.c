@@ -33,7 +33,7 @@ static bool unicode_upper_or_titlecase_in_older(uint32_t code, uint32_t unicode_
   return latest;
 }
 
-bool nk_unicode_is_upper_or_titlecase(uint32_t code, uint32_t unicode_version) {
+bool ink_unicode_is_upper_or_titlecase(uint32_t code, uint32_t unicode_version) {
   if (code >= 0x110000) {
     return false;
   }

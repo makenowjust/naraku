@@ -26,6 +26,8 @@ bool nk_prism_encoding_starts_constant(const nk_prism_encoding_t* enc, uint32_t 
 
 Returns whether `code` begins a constant name of Ruby, as
 `nk_encoding_starts_constant` with the compat charset of the same encoding.
+A version of Unicode without data is answered as the newest version of the
+data not after it, or the oldest.
 
 ## `nk_prism_regexp_callbacks_t`
 

@@ -30,9 +30,8 @@ charset as `mode:`, `:compat` (the default) or `:consistent`.
 UNICODE_OLDEST_VERSION = C::UNICODE_OLDEST_VERSION
 ```
 
-The oldest version of Unicode that `Encoding.unicode_upper_or_titlecase?`
-and `starts_constant?` answer for ([`NK_UNICODE_OLDEST_VERSION`](../../c/naraku/unicode_versions.md#nk_unicode_oldest_version)), in the
-form of `UNICODE_VERSION`.
+The oldest version of Unicode that `starts_constant?` answers for
+([`NK_UNICODE_OLDEST_VERSION`](../../c/naraku/unicode_versions.md#nk_unicode_oldest_version)), in the form of `UNICODE_VERSION`.
 
 Defined in `lib/naraku/encoding.rb`.
 
@@ -179,19 +178,6 @@ The property of characters or of strings that the name `name` of
 unknown name.
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_prop_name_lookup`](../../c/naraku/encoding.md#nk_prop_name_lookup) (through [`Naraku::C.prop_name_lookup`](C.md#prop_name_lookup)).
-
-### `.unicode_upper_or_titlecase?`
-
-```ruby
-unicode_upper_or_titlecase?(code, unicode_version: UNICODE_VERSION)
-```
-
-Whether the code point `code` is uppercase or titlecase in the version
-`unicode_version` of Unicode ([`nk_unicode_is_upper_or_titlecase`](../../c/naraku/encoding.md#nk_unicode_is_upper_or_titlecase)). A
-version out of `UNICODE_OLDEST_VERSION` to `UNICODE_VERSION` is answered
-as the nearest one.
-
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_unicode_is_upper_or_titlecase`](../../c/naraku/encoding.md#nk_unicode_is_upper_or_titlecase) (through [`Naraku::C.unicode_is_upper_or_titlecase`](C.md#unicode_is_upper_or_titlecase)).
 
 ## Instance methods
 

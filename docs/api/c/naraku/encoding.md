@@ -261,16 +261,6 @@ bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t cod
 Returns whether `code` has `char_prop` in the charset of mode `m`; `false`
 when the charset does not have the property.
 
-## `nk_unicode_is_upper_or_titlecase`
-
-```c
-bool nk_unicode_is_upper_or_titlecase(uint32_t code, uint32_t unicode_version);
-```
-
-Returns whether `code` is uppercase or titlecase in the version
-`(major << 16) | (minor << 8) | update` of Unicode. A version without data
-is answered as the newest version of the data not after it, or the oldest.
-
 ## `nk_encoding_starts_constant`
 
 ```c

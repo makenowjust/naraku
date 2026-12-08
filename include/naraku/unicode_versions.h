@@ -10,9 +10,9 @@
 #define NK_UNICODE_VERSION 0x120000
 
 /**
- * The oldest version of Unicode (15.0.0) that
- * `nk_unicode_is_upper_or_titlecase` answers for. The versions between it
- * and NK_UNICODE_VERSION that it answers for exactly: 15.0.0, 15.1.0, 16.0.0, 17.0.0.
+ * The oldest version of Unicode (15.0.0) that `nk_encoding_starts_constant`
+ * and `nk_prism_encoding_starts_constant` answer for. The versions between it
+ * and NK_UNICODE_VERSION that they answer for exactly: 15.0.0, 15.1.0, 16.0.0, 17.0.0.
  */
 #define NK_UNICODE_OLDEST_VERSION 0x0F0000
 

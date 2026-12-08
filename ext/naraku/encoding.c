@@ -154,10 +154,6 @@ static VALUE c_encoding_has(VALUE self, VALUE enc, VALUE m, VALUE code, VALUE ch
   return NK_RBOOL(nk_encoding_has(encoding, mode, NUM2UINT(code), NUM2UINT(char_prop)));
 }
 
-static VALUE c_unicode_is_upper_or_titlecase(VALUE self, VALUE code, VALUE unicode_version) {
-  return NK_RBOOL(nk_unicode_is_upper_or_titlecase(NUM2UINT(code), NUM2UINT(unicode_version)));
-}
-
 static VALUE c_encoding_starts_constant(VALUE self, VALUE enc, VALUE m, VALUE code, VALUE unicode_version) {
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
   nk_charset_mode_t mode = naraku_c_charset_mode(m);
@@ -783,7 +779,6 @@ void Init_naraku_encoding(void) {
   rb_define_module_function(mC, "prop_name_lookup", c_prop_name_lookup, 1);
   rb_define_module_function(mC, "encoding_prop_kind", c_encoding_prop_kind, 3);
   rb_define_module_function(mC, "encoding_has", c_encoding_has, 4);
-  rb_define_module_function(mC, "unicode_is_upper_or_titlecase", c_unicode_is_upper_or_titlecase, 2);
   rb_define_module_function(mC, "encoding_starts_constant", c_encoding_starts_constant, 4);
   rb_define_module_function(mC, "encoding_cache_new", c_encoding_cache_new, 0);
   rb_define_module_function(mC, "encoding_cache_free", c_encoding_cache_free, 1);

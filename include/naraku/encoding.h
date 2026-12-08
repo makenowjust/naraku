@@ -230,14 +230,6 @@ NARAKU_EXPORTED_FUNCTION
 bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t code, nk_char_prop_t char_prop);
 
 /**
- * Returns whether `code` is uppercase or titlecase in the version
- * `(major << 16) | (minor << 8) | update` of Unicode. A version without data
- * is answered as the newest version of the data not after it, or the oldest.
- */
-NARAKU_EXPORTED_FUNCTION
-bool nk_unicode_is_upper_or_titlecase(uint32_t code, uint32_t unicode_version);
-
-/**
  * Returns whether the character `code` begins a constant name of Ruby with the
  * charset of mode `m`, as Ruby's `rb_sym_constant_char_p`.
  */

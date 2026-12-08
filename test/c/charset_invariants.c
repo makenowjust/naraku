@@ -1332,7 +1332,7 @@ bool test_check_constant_start_code(const charset_unit_t* unit, uint32_t code) {
     for (size_t v = 0; v < sizeof(versions) / sizeof(versions[0]); v++) {
       if (!CHECK_EQ(
             nk_encoding_starts_constant(enc, m, code, versions[v]),
-            code <= cs->max_code && nk_unicode_is_upper_or_titlecase(code, versions[v]),
+            code <= cs->max_code && ink_unicode_is_upper_or_titlecase(code, versions[v]),
             "%s: 0x%X in 0x%06X",
             unit->name,
             code,
@@ -1699,11 +1699,11 @@ static void test_upper_or_titlecase(const void* arg) {
     bool latest =
       nk_encoding_has(&nk_encoding_utf_8, NK_CHARSET_COMPAT, code, NK_CHAR_PROP_UPPER) ||
       nk_encoding_has(&nk_encoding_utf_8, NK_CHARSET_COMPAT, code, NK_CHAR_PROP_GENERAL_CATEGORY_TITLECASE_LETTER);
-    if (!CHECK_EQ(nk_unicode_is_upper_or_titlecase(code, NK_UNICODE_VERSION), latest, "U+%04X: latest", code)) {
+    if (!CHECK_EQ(ink_unicode_is_upper_or_titlecase(code, NK_UNICODE_VERSION), latest, "U+%04X: latest", code)) {
       return;
     }
     for (size_t i = 0; i < sizeof(versions) / sizeof(versions[0]); i++) {
-      bool older = nk_unicode_is_upper_or_titlecase(code, versions[i]);
+      bool older = ink_unicode_is_upper_or_titlecase(code, versions[i]);
       if (!CHECK(!older || latest, "U+%04X: true in version 0x%06X but not in the latest", code, versions[i])) {
         return;
       }

@@ -347,9 +347,9 @@ module Generators
       out.puts "#define NK_UNICODE_VERSION 0x#{format('%06X', version_number(latest))}"
       out.puts
       out.puts '/**'
-      out.puts " * The oldest version of Unicode (#{olders.first}) that"
-      out.puts ' * `nk_unicode_is_upper_or_titlecase` answers for. The versions between it'
-      out.puts " * and NK_UNICODE_VERSION that it answers for exactly: #{olders.join(', ')}."
+      out.puts " * The oldest version of Unicode (#{olders.first}) that `nk_encoding_starts_constant`"
+      out.puts ' * and `nk_prism_encoding_starts_constant` answer for. The versions between it'
+      out.puts " * and NK_UNICODE_VERSION that they answer for exactly: #{olders.join(', ')}."
       out.puts ' */'
       out.puts "#define NK_UNICODE_OLDEST_VERSION 0x#{format('%06X', version_number(olders.first))}"
       out.puts

@@ -1,6 +1,7 @@
 #include "naraku_ext.h"
 
 #include <naraku/internal/encoding_cache.h>
+#include <naraku/internal/charset.h>
 #include <naraku/internal/syntax.h>
 
 static VALUE
@@ -99,6 +100,10 @@ static VALUE c_internal_encoding_cache_alphabet(VALUE self, VALUE enc, VALUE cac
   return Qnil;
 }
 
+static VALUE c_internal_unicode_is_upper_or_titlecase(VALUE self, VALUE code, VALUE unicode_version) {
+  return NK_RBOOL(ink_unicode_is_upper_or_titlecase(NUM2UINT(code), NUM2UINT(unicode_version)));
+}
+
 void Init_naraku_internal(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   /*
@@ -113,4 +118,5 @@ void Init_naraku_internal(void) {
   rb_define_module_function(mInternal, "encoding_fold_members_cached", c_internal_encoding_fold_members_cached, 4);
   rb_define_module_function(mInternal, "encoding_cached_alphabet", c_internal_encoding_cached_alphabet, 3);
   rb_define_module_function(mInternal, "encoding_cache_alphabet", c_internal_encoding_cache_alphabet, 4);
+  rb_define_module_function(mInternal, "unicode_is_upper_or_titlecase", c_internal_unicode_is_upper_or_titlecase, 2);
 }

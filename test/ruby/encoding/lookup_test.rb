@@ -94,14 +94,6 @@ class EncodingLookupTest < Minitest::Test
     end
   end
 
-  def test_unicode_upper_or_titlecase
-    assert Naraku::Encoding.unicode_upper_or_titlecase?(0x41)
-    assert Naraku::Encoding.unicode_upper_or_titlecase?(0x1C5)
-    refute Naraku::Encoding.unicode_upper_or_titlecase?(0x61)
-    assert Naraku::Encoding.unicode_upper_or_titlecase?(0x1C89, unicode_version: 0x100000)
-    refute Naraku::Encoding.unicode_upper_or_titlecase?(0x1C89, unicode_version: Naraku::Encoding::UNICODE_OLDEST_VERSION)
-  end
-
   def test_string_prop_kind
     string_prop = Naraku::Encoding.prop_name_lookup('RGI_Emoji').string_prop
     assert_equal :static, UTF_8.string_prop_kind(string_prop)

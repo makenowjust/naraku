@@ -31,7 +31,7 @@ bool nk_encoding_starts_constant(
 ) {
   const ink_charset_t* cs = charset_of(enc, m);
   if (cs->kind == INK_CHARSET_KIND_UNICODE) {
-    return code <= cs->max_code && nk_unicode_is_upper_or_titlecase(code, unicode_version);
+    return code <= cs->max_code && ink_unicode_is_upper_or_titlecase(code, unicode_version);
   }
   if (cs->linear_form == INK_CHARSET_LINEAR_UNICODE) {
     return ink_charset_unicode_form_starts_constant(cs, code);

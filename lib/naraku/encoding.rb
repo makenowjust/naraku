@@ -61,9 +61,8 @@ module Naraku
     # `(major << 16) | (minor << 8) | update`.
     UNICODE_VERSION = C::UNICODE_VERSION
 
-    # The oldest version of Unicode that `Encoding.unicode_upper_or_titlecase?`
-    # and `starts_constant?` answer for (`NK_UNICODE_OLDEST_VERSION`), in the
-    # form of `UNICODE_VERSION`.
+    # The oldest version of Unicode that `starts_constant?` answers for
+    # (`NK_UNICODE_OLDEST_VERSION`), in the form of `UNICODE_VERSION`.
     UNICODE_OLDEST_VERSION = C::UNICODE_OLDEST_VERSION
 
     # A character that `Naraku::Encoding#next_char` reads (`nk_char_t`).
@@ -359,14 +358,6 @@ module Naraku
       else
         PropName.new(kind: :string, char_prop: nil, string_prop: prop[:string_prop])
       end
-    end
-
-    # Whether the code point `code` is uppercase or titlecase in the version
-    # `unicode_version` of Unicode (`nk_unicode_is_upper_or_titlecase`). A
-    # version out of `UNICODE_OLDEST_VERSION` to `UNICODE_VERSION` is answered
-    # as the nearest one.
-    def self.unicode_upper_or_titlecase?(code, unicode_version: UNICODE_VERSION)
-      C.unicode_is_upper_or_titlecase(code, unicode_version)
     end
 
     # The scheme of the encoding (`nk_scheme_t`), as a Symbol.

@@ -10,6 +10,7 @@
 #include "test_support.h"
 
 #include <naraku/syntax.h>
+#include <naraku/internal/charset.h>
 #include <naraku/internal/syntax.h>
 
 // ============================================================================
@@ -1116,7 +1117,7 @@ static void op_upper_or_title(case_call_t* call) {
   uint32_t code;
   uint32_t version;
   if (case_hex(call, call->args[0], &code) && get_unicode_version(call, call->args[1], &version)) {
-    case_result_bool(call, NULL, nk_unicode_is_upper_or_titlecase(code, version));
+    case_result_bool(call, NULL, ink_unicode_is_upper_or_titlecase(code, version));
   }
 }
 
