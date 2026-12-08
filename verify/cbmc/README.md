@@ -1,6 +1,6 @@
 # Proofs with CBMC
 
-This directory proves the scheme API (`include/naraku/scheme.h`, `src/encoding/scheme/*.c`) with [CBMC](https://www.cprover.org/cbmc/), the bounded model checker.
+This directory contains the proofs of the scheme API (`include/naraku/scheme.h`, `src/encoding/scheme/*.c`) with [CBMC](https://www.cprover.org/cbmc/), the bounded model checker.
 The proofs show, for every input and every scheme and not only for the inputs of a test, that the functions return what they should and have no undefined behavior.
 They do not run on CI: run them after a change to a function that they prove.
 
