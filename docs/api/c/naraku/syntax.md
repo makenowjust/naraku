@@ -939,6 +939,10 @@ struct nk_parser {
   int code_escape_max_digits;
   bool code_escape_is_unicode;
   const uint8_t* line_continuations_bytes;
+  const uint8_t* const* interpolations;
+  size_t interpolations_len;
+  const uint8_t* last_interpolation_bytes;
+  const uint8_t* fragments_bytes_end;
   bool has_non_ascii_literal;
   uint32_t num_capture_groups;
   uint32_t parse_depth;
@@ -1145,6 +1149,68 @@ Parses a pattern without building the tree, deciding as `nk_parser_parse` and
 `nk_parser_postprocess` do, and decides its encoding as `nk_pattern_new` does
 with `fixed_encoding` and `no_encoding` of its options. Nothing is left to
 free.
+
+## `nk_fragment_t`
+
+```c
+typedef struct {
+  const uint8_t* bytes;
+  const uint8_t* bytes_end;
+  bool after_interpolation;
+} nk_fragment_t;
+```
+
+A part of a regexp literal between its interpolations, as it is written.
+
+- `after_interpolation`: Otherwise, the fragment goes on from the one before it, as the rest of a part split in two.
+
+## `nk_parse_fragments_callbacks_t`
+
+```c
+typedef struct {
+  void* data;
+  void (*error)(void* data, nk_error_t error, size_t fragment_index, size_t offset, size_t length);
+} nk_parse_fragments_callbacks_t;
+```
+
+The callbacks of `nk_parse_fragments`, which may be NULL.
+
+- `error`: Called for every error in the order of the places; the span may run into the fragments that go on from it.
+
+## `nk_parse_fragments_result_t`
+
+```c
+typedef struct {
+  nk_error_t error;
+  size_t error_fragment_index;
+  size_t error_offset;
+  size_t error_length;
+} nk_parse_fragments_result_t;
+```
+
+The result of `nk_parse_fragments`.
+
+- `error`: The first error in the fragments.
+
+## `nk_parse_fragments`
+
+```c
+nk_parse_fragments_result_t nk_parse_fragments(
+  const nk_fragment_t* fragments,
+  size_t fragments_len,
+  const nk_encoding_t* enc,
+  nk_parser_options_t options,
+  bool fixed_encoding,
+  bool no_encoding,
+  const nk_parse_fragments_callbacks_t* callbacks
+);
+```
+
+Checks the fragments of a regexp literal, read as one pattern with the options
+of the literal, only for the errors of the escapes and of mixed encodings, even
+across the fragments, and those that stop the reading. An interpolation is
+taken to cut an escape but to change no other context, such as a comment, the
+options or a class.
 
 ## Declarations without a description
 

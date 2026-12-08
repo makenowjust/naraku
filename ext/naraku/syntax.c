@@ -779,6 +779,118 @@ static VALUE c_parse_light(
   return naraku_c_light_parse_end(&parse, &result);
 }
 
+// ----------------------------------------------------------------------------
+// `Naraku::C.parse_fragments`: the fragments of a literal
+// ----------------------------------------------------------------------------
+
+typedef struct {
+  naraku_c_fragments_parse_t* parse;
+  int code;
+  size_t fragment_index;
+  size_t offset;
+  size_t length;
+} fragment_report_t;
+
+static VALUE call_fragment_report(VALUE arg) {
+  fragment_report_t* report = (fragment_report_t*)arg;
+  VALUE args[5] = {
+    report->parse->data,
+    INT2FIX(report->code),
+    SIZET2NUM(report->fragment_index),
+    SIZET2NUM(report->offset),
+    SIZET2NUM(report->length),
+  };
+  return rb_funcallv(report->parse->error, rb_intern("call"), 5, args);
+}
+
+static void on_fragment_error(void* data, nk_error_t error, size_t fragment_index, size_t offset, size_t length) {
+  naraku_c_fragments_parse_t* parse = data;
+  if (parse->state != 0) {
+    return;
+  }
+  fragment_report_t arg = {parse, (int)error, fragment_index, offset, length};
+  rb_protect(call_fragment_report, (VALUE)&arg, &parse->state);
+}
+
+void naraku_c_fragments_parse_begin(
+  naraku_c_fragments_parse_t* parse,
+  VALUE fragments,
+  VALUE options,
+  VALUE callbacks
+) {
+  Check_Type(fragments, T_ARRAY);
+  parse->options = naraku_c_parser_options_get(options);
+  VALUE hash = naraku_c_struct(callbacks, 2);
+  parse->data = NARAKU_C_FIELD(hash, "data");
+  parse->error = get_callback(hash, SYM("error"), "error");
+  parse->state = 0;
+  parse->callbacks = (nk_parse_fragments_callbacks_t){
+    .data = parse,
+    .error = NIL_P(parse->error) ? NULL : on_fragment_error,
+  };
+
+  long len = RARRAY_LEN(fragments);
+  parse->strings = rb_ary_new_capa(len);
+  VALUE after_interpolations = rb_ary_new_capa(len);
+  for (long i = 0; i < len; i++) {
+    VALUE fragment = naraku_c_struct(RARRAY_AREF(fragments, i), 2);
+    VALUE bytes = NARAKU_C_FIELD(fragment, "bytes");
+    StringValue(bytes);
+    rb_ary_push(parse->strings, rb_str_new_frozen(bytes));
+    rb_ary_push(after_interpolations, NARAKU_C_FIELD(fragment, "after_interpolation"));
+  }
+  parse->fragments = rb_alloc_tmp_buffer_with_count(&parse->buffer, sizeof(nk_fragment_t) * (size_t)len, (size_t)len);
+  parse->fragments_len = (size_t)len;
+  for (long i = 0; i < len; i++) {
+    VALUE string = RARRAY_AREF(parse->strings, i);
+    parse->fragments[i] = (nk_fragment_t){
+      .bytes = NARAKU_BYTES_PTR(string),
+      .bytes_end = NARAKU_BYTES_PTR(string) + NARAKU_BYTES_LEN(string),
+      .after_interpolation = RTEST(RARRAY_AREF(after_interpolations, i)),
+    };
+  }
+  RB_GC_GUARD(after_interpolations);
+}
+
+VALUE naraku_c_fragments_parse_end(naraku_c_fragments_parse_t* parse, const nk_parse_fragments_result_t* result) {
+  rb_free_tmp_buffer(&parse->buffer);
+  RB_GC_GUARD(parse->strings);
+  if (parse->state != 0) {
+    rb_jump_tag(parse->state);
+  }
+
+  VALUE h = rb_hash_new();
+  SET(h, "error", INT2FIX(result->error));
+  SET(h, "error_fragment_index", SIZET2NUM(result->error_fragment_index));
+  SET(h, "error_offset", SIZET2NUM(result->error_offset));
+  SET(h, "error_length", SIZET2NUM(result->error_length));
+  return h;
+}
+
+static VALUE c_parse_fragments(
+  VALUE self,
+  VALUE fragments,
+  VALUE enc,
+  VALUE options,
+  VALUE fixed_encoding,
+  VALUE no_encoding,
+  VALUE callbacks
+) {
+  const nk_encoding_t* encoding = naraku_encoding_get(enc);
+  naraku_c_fragments_parse_t parse;
+  naraku_c_fragments_parse_begin(&parse, fragments, options, callbacks);
+  nk_parse_fragments_result_t result = nk_parse_fragments(
+    parse.fragments,
+    parse.fragments_len,
+    encoding,
+    parse.options,
+    RTEST(fixed_encoding),
+    RTEST(no_encoding),
+    &parse.callbacks
+  );
+  return naraku_c_fragments_parse_end(&parse, &result);
+}
+
 // ============================================================================
 //
 // Init
@@ -804,6 +916,7 @@ void Init_naraku_syntax(void) {
   rb_define_module_function(mC, "parser_t", c_parser_t, 1);
   rb_define_module_function(mC, "node_t", c_node_t, 1);
   rb_define_module_function(mC, "parse_light", c_parse_light, 6);
+  rb_define_module_function(mC, "parse_fragments", c_parse_fragments, 6);
 
   DEFINE_CONSTANT(NK_NODE_TYPE_UNKNOWN);
   DEFINE_CONSTANT(NK_NODE_TYPE_LITERAL);

@@ -14,8 +14,8 @@ Ruby by the functions of `Naraku::C`.
 
 | Module or class | Constants | Class methods | Instance methods | Without a description |
 |---|--:|--:|--:|--:|
-| [Naraku](Naraku.md) | 1 | 2 | 0 | 0 |
-| [Naraku::C](Naraku/C.md) | 311 | 88 | 0 | 0 |
+| [Naraku](Naraku.md) | 1 | 3 | 0 | 0 |
+| [Naraku::C](Naraku/C.md) | 311 | 90 | 0 | 0 |
 | [Naraku::C::Encoding](Naraku/C/Encoding.md) | 98 | 0 | 0 | 0 |
 | [Naraku::C::EncodingCache](Naraku/C/EncodingCache.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::Error](Naraku/C/Error.md) | 0 | 1 | 2 | 0 |
@@ -79,7 +79,7 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::Node::Newline](Naraku/Node/Newline.md) | 0 | 0 | 2 | 2 |
 | [Naraku::Node::Quantifier](Naraku/Node/Quantifier.md) | 0 | 0 | 7 | 6 |
 | [Naraku::Node::Unknown](Naraku/Node/Unknown.md) | 0 | 0 | 2 | 2 |
-| [Naraku::ParseError](Naraku/ParseError.md) | 0 | 1 | 8 | 1 |
+| [Naraku::ParseError](Naraku/ParseError.md) | 0 | 1 | 9 | 1 |
 | [Naraku::ParseResult](Naraku/ParseResult.md) | 0 | 0 | 8 | 2 |
 | [Naraku::ParserWarning](Naraku/ParserWarning.md) | 0 | 0 | 6 | 4 |
 | [Naraku::PatternLimits](Naraku/PatternLimits.md) | 1 | 2 | 6 | 7 |

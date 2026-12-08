@@ -79,6 +79,15 @@ nk_error_t ink_parser_init(
   nk_parser_t* out_parser
 );
 
+typedef struct {
+  const uint8_t* const* bytes;
+  size_t len;
+} ink_interpolations_t;
+
+bool ink_is_fragment_error(nk_error_t err);
+
+void ink_parser_set_interpolations(nk_parser_t* parser, const ink_interpolations_t* interpolations);
+
 /** When recovering from the errors, the error is the first one found. */
 nk_error_t ink_parse_light(nk_parser_t* parser);
 
@@ -90,7 +99,18 @@ nk_parse_light_result_t ink_parse_light_by_scheme(
   nk_parser_options_t options,
   bool fixed_encoding,
   bool no_encoding,
+  const ink_interpolations_t* interpolations,
   const nk_parse_light_callbacks_t* callbacks
+);
+
+nk_parse_fragments_result_t ink_parse_fragments_by_scheme(
+  const nk_fragment_t* fragments,
+  size_t fragments_len,
+  nk_scheme_t scheme,
+  nk_parser_options_t options,
+  bool fixed_encoding,
+  bool no_encoding,
+  const nk_parse_fragments_callbacks_t* callbacks
 );
 
 /**
@@ -104,6 +124,7 @@ nk_error_t ink_switched_encoding(
   nk_scheme_t scheme,
   nk_error_t error,
   nk_parser_options_t options,
+  const ink_interpolations_t* interpolations,
   nk_parse_light_encoding_t* out_encoding
 );
 

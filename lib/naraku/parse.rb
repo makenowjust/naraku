@@ -148,6 +148,18 @@ module Naraku
       options.merge(case_fold: options[:case_fold].to_ext, limits: options[:limits].to_ext, stack_base: 0)
     end
 
+    def self.fragments(fragments)
+      after_interpolation = false
+      fragments.each_with_object([]) do |fragment, c_fragments|
+        if fragment == :interpolation
+          after_interpolation = true
+        else
+          c_fragments << { bytes: fragment, after_interpolation: }
+          after_interpolation = false
+        end
+      end
+    end
+
     def self.warnings(warnings, pattern, enc)
       warnings.map { ParserWarning.new(code: it[:warning], **it.except(:warning), pattern:, enc:) }
     end
@@ -304,5 +316,25 @@ module Naraku
       warnings:, **Members.of(result.slice(:num_capture_groups, :has_named_captures)), capture_entries:, capture_names_map:,
       encoding: Parsing::LIGHT_ENCODINGS.fetch(result[:encoding])
     )
+  end
+
+  # :call-seq:
+  #   parse_fragments(fragments, enc, recovers_errors: false, fixed_encoding: false, no_encoding: false, **options) -> nil
+  #
+  # Checks the fragments of a regexp literal (`nk_parse_fragments`), the
+  # Strings of `fragments` with `:interpolation` for each interpolation between
+  # them, with the arguments of `Naraku.parse_light`. A `Naraku::ParseError`
+  # has the index of its fragment as `fragment_index`.
+  def self.parse_fragments(fragments, enc, recovers_errors: false, fixed_encoding: false, no_encoding: false, **options)
+    options = Parsing.options(enc, options)
+    c_fragments = Parsing.fragments(fragments)
+    error_of = lambda do |code, fragment_index, offset, length, errors: []|
+      ParseError.new(code, offset, length, pattern: c_fragments.dig(fragment_index, :bytes), enc:, fragment_index:, errors:)
+    end
+    errors = []
+    callbacks = { data: nil, error: recovers_errors ? ->(_, *error) { errors << error_of.call(*error) } : nil }
+    result = C.parse_fragments(c_fragments, enc.c_encoding, options, fixed_encoding, no_encoding, callbacks)
+    error = result.values_at(:error, :error_fragment_index, :error_offset, :error_length)
+    raise error_of.call(*error, errors:) unless result[:error] == C::SUCCESS
   end
 end

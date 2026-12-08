@@ -725,6 +725,14 @@ node_t(node)
 
 [`nk_node_t`](../../c/naraku/syntax.md#nk_node_t)
 
+### `.parse_fragments`
+
+```ruby
+parse_fragments(fragments, enc, options, fixed_encoding, no_encoding, callbacks)
+```
+
+[`nk_parse_fragments`](../../c/naraku/syntax.md#nk_parse_fragments)
+
 ### `.parse_light`
 
 ```ruby
@@ -868,6 +876,14 @@ prism_parse_regexp(pattern_bytes, enc, options, fixed_encoding, no_encoding, cal
 ```
 
 [`nk_prism_parse_regexp`](../../c/naraku_prism.md#nk_prism_parse_regexp)
+
+### `.prism_parse_regexp_fragments`
+
+```ruby
+prism_parse_regexp_fragments(fragments, enc, options, fixed_encoding, no_encoding, callbacks)
+```
+
+[`nk_prism_parse_regexp_fragments`](../../c/naraku_prism.md#nk_prism_parse_regexp_fragments)
 
 ### `.program_free`
 

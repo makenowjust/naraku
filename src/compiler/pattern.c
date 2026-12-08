@@ -361,7 +361,7 @@ nk_error_t ink_pattern_new(
   if (!options.fixed_encoding && !options.no_encoding && err != NK_SUCCESS) {
     nk_parse_light_encoding_t switched;
     nk_error_t switch_err =
-      ink_switched_encoding(source, source_end, enc->scheme, err, options.parser_options, &switched);
+      ink_switched_encoding(source, source_end, enc->scheme, err, options.parser_options, NULL, &switched);
     if (switch_err != NK_SUCCESS) {
       return switch_err;
     }

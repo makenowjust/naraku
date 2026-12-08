@@ -358,6 +358,103 @@ static void check_light_encoding(
   nk_encoding_cache_free(cache);
 }
 
+#define MAX_RECORDED_ERRORS 32
+
+typedef struct {
+  size_t len;
+  nk_parser_error_t errors[MAX_RECORDED_ERRORS];
+  bool in_first_fragment;
+} recorded_errors_t;
+
+static void record_error(recorded_errors_t* r, nk_error_t error, size_t offset, size_t length) {
+  if (r->len < MAX_RECORDED_ERRORS) {
+    r->errors[r->len] = (nk_parser_error_t){.error = error, .offset = offset, .length = length};
+  }
+  r->len++;
+}
+
+static void record_light_error(void* data, nk_error_t error, size_t offset, size_t length) {
+  record_error(data, error, offset, length);
+}
+
+static void record_fragment_error(void* data, nk_error_t error, size_t fragment_index, size_t offset, size_t length) {
+  recorded_errors_t* r = data;
+  if (fragment_index != 0) {
+    r->in_first_fragment = false;
+  }
+  record_error(r, error, offset, length);
+}
+
+// A pattern in one fragment has the errors of the light parser that the
+// fragments report, while the encoding does not switch.
+static void check_one_fragment(
+  const nk_encoding_t* enc,
+  const uint8_t* pattern,
+  size_t n,
+  nk_parser_options_t options,
+  const char* hex
+) {
+  recorded_errors_t light_errors = {.in_first_fragment = true};
+  nk_parse_light_callbacks_t light_callbacks = {.data = &light_errors, .error = record_light_error};
+  nk_parse_light_result_t light = nk_parse_light(pattern, pattern + n, enc, options, false, false, &light_callbacks);
+  recorded_errors_t fragment_errors = {.in_first_fragment = true};
+  nk_parse_fragments_callbacks_t callbacks = {.data = &fragment_errors, .error = record_fragment_error};
+  const nk_fragment_t fragment = {.bytes = pattern, .bytes_end = pattern + n, .after_interpolation = false};
+  nk_parse_fragments_result_t fragments = nk_parse_fragments(&fragment, 1, enc, options, false, false, &callbacks);
+  CHECK(fragment_errors.in_first_fragment, "%s: an error out of the one fragment", hex);
+
+  if (light.error == NK_SUCCESS) {
+    CHECK(fragments.error == NK_SUCCESS, "%s: error %d of the fragment", hex, (int)fragments.error);
+    return;
+  }
+  if (enc == &nk_encoding_us_ascii || light_errors.len > MAX_RECORDED_ERRORS) {
+    return;
+  }
+  for (size_t i = 0; i < light_errors.len; i++) {
+    nk_error_t error = light_errors.errors[i].error;
+    if (error == NK_ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING || nk_error_category(error) == NK_ERROR_CATEGORY_LIMIT) {
+      return;
+    }
+  }
+  nk_error_category_t category = nk_error_category(light.error);
+  if (category == NK_ERROR_CATEGORY_RESOURCE || category == NK_ERROR_CATEGORY_INTERNAL) {
+    return;
+  }
+
+  size_t j = 0;
+  bool same_errors = true;
+  for (size_t i = 0; i < light_errors.len; i++) {
+    const nk_parser_error_t* e = &light_errors.errors[i];
+    if (!ink_is_fragment_error(e->error)) {
+      continue;
+    }
+    if (j == 0) {
+      CHECK(
+        fragments.error == e->error && fragments.error_offset == e->offset && fragments.error_length == e->length,
+        "%s: error %d of the fragments, and %d of the light parser",
+        hex,
+        (int)fragments.error,
+        (int)e->error
+      );
+    }
+    const nk_parser_error_t* f = &fragment_errors.errors[j];
+    if (j >= fragment_errors.len || f->error != e->error || f->offset != e->offset || f->length != e->length) {
+      same_errors = false;
+    }
+    j++;
+  }
+  if (j == 0) {
+    CHECK(fragments.error == NK_SUCCESS, "%s: error %d of the fragments", hex, (int)fragments.error);
+  }
+  CHECK(
+    same_errors && j == fragment_errors.len,
+    "%s: %zu errors of the fragments, and %zu of the light parser that they report",
+    hex,
+    fragment_errors.len,
+    j
+  );
+}
+
 bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, size_t n, nk_parser_options_t options) {
   const char* hex = test_hex(pattern, n);
   nk_parser_t full;
@@ -445,6 +542,7 @@ bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, s
       CHECK(errors.of_pattern, "%s: an error recovering not of the pattern or a limit", hex);
     }
 
+    check_one_fragment(enc, pattern, n, options, hex);
     if (light_err == NK_SUCCESS || nk_error_category(light_err) == NK_ERROR_CATEGORY_PATTERN) {
       check_light_encoding(enc, pattern, n, options, false, hex);
       if (enc == &nk_encoding_ascii_8bit) {
