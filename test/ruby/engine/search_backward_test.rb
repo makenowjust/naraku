@@ -69,7 +69,6 @@ module EngineSearchBackwardTest
     assert_backward [100, 103], '[ab][cd][ef]', sets, 202
   end
 
-  # `ソ` is 0x83 0x5C in Shift_JIS, whose second byte is `\`.
   def test_needles_at_boundaries
     sjis = "\\x\x83\\x\x83\\x".b
     assert_backward [0, 2], '\\\\x', sjis, sjis.bytesize, SHIFT_JIS

@@ -44,8 +44,6 @@ module Naraku
       attr_reader :max #: usize?
       attr_reader :end_anchor #: end_anchor
       attr_reader :required_blocks #: Array[usize]
-      # The most bytes from where the matching began to a position that it
-      # reaches, also in the lookarounds; `nil` if unbounded.
       attr_reader :reach #: usize?
 
       # @rbs @ir: IR
@@ -426,9 +424,6 @@ module Naraku
         order
       end
 
-      # Going back counts as no byte, and so does the going back to where a
-      # lookaround began.
-      #
       #: () -> usize?
       def longest_reach
         n = @ir.blocks.size
@@ -476,8 +471,6 @@ module Naraku
         order.size == queue.size ? most : nil
       end
 
-      # With the contents of the negative lookarounds and of the shortest matches.
-      #
       #: (usize block) -> Array[usize]
       def reach_successors(block)
         succs = [] #: Array[usize]

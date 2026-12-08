@@ -40,8 +40,7 @@ static inline void ink_memo_release_below(nk_matching_state_t* state, size_t pos
 
 void ink_memo_free_chunks_from(nk_matching_state_t* state, size_t pos);
 
-/** Only for a try of a backward search, from which and from the tries before it the matching reads no position from
- * `pos` on. */
+/** The caller's tries of a backward search, this one and those before it, read no position from `pos` on. */
 static inline void ink_memo_release_from(nk_matching_state_t* state, size_t pos) {
   if (state->memo.lo < state->memo.hi && state->memo.hi > (pos + 63) >> INK_MEMO_CHUNK_SHIFT) {
     ink_memo_free_chunks_from(state, pos);
@@ -62,9 +61,7 @@ static inline void ink_memo_clear_column(nk_matching_state_t* state, size_t pos)
 
 typedef enum {
   INK_MEMO_FRESH,
-  /** A search again from a position after the last one. */
   INK_MEMO_AGAIN_AFTER,
-  /** A try of a backward search before the last one, which failed. */
   INK_MEMO_AGAIN_BEFORE,
 } ink_memo_again_t;
 

@@ -1308,10 +1308,6 @@ static nk_error_t ink_lengths_topological_order(
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * Going back counts as no byte, and so does the going back to where a
- * lookaround began.
- */
 static nk_error_t
 ink_lengths_longest_reach(ink_compiler_t* compiler, nk_arena_t* arena, ink_lengths_t* self, size_t* out_result) {
   nk_error_t err;
@@ -1437,9 +1433,6 @@ ink_lengths_longest_reach(ink_compiler_t* compiler, nk_arena_t* arena, ink_lengt
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
-/**
- * With the contents of the negative lookarounds and of the shortest matches.
- */
 static nk_error_t ink_lengths_reach_successors(
   ink_compiler_t* compiler,
   nk_arena_t* arena,

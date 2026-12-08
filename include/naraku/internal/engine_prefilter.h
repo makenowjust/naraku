@@ -125,7 +125,6 @@ static inline size_t ink_scan_begin_back(const ink_prefilter_cursor_t* cur, size
   return end > cur->scan_left ? end - cur->scan_left : 0;
 }
 
-// The last position at or before `upto` where the needle is, by the bytes alone.
 static inline size_t ink_needle_find_back(
   const nk_program_t* prog,
   ink_prefilter_cursor_t* cur,
@@ -173,7 +172,6 @@ static inline size_t ink_needle_find_back(
     }
     return SIZE_MAX;
   }
-  // INK_PREFILTER_SETS
   size_t n = s->len / 32;
   if (len < n) {
     return SIZE_MAX;

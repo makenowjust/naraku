@@ -746,8 +746,6 @@ static nk_error_t forward(ink_dfa_t* d, search_t* x, size_t start, uint32_t root
   }
 }
 
-// With `first`, `*begin` is the first beginning of a match at or before `limit`
-// that it reads.
 static nk_error_t backward(
   ink_dfa_t* d,
   search_t* x,

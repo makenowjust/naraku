@@ -183,7 +183,6 @@ struct nk_matching_state {
 
 nk_error_t ink_matching_state_grow(const nk_matching_state_t* state, void** items, size_t* cap, size_t size);
 
-/** With `again`, it keeps the memo table of the last try of a backward search, which failed after `pos`. */
 nk_error_t ink_vm_match_at(
   const nk_program_t* prog,
   nk_matching_state_t* state,

@@ -538,8 +538,6 @@ static nk_error_t back_start(back_cursor_t* c, size_t x, size_t* out_pos) {
   return err == NK_SUCCESS ? back_fill_piece(c, x, out_pos) : err;
 }
 
-// The last boundary at or before `y`, which is before the boundary in the piece
-// where the cursor is.
 static nk_error_t back_jump(back_cursor_t* c, size_t y, size_t* out_pos) {
   if (y >= c->lo) {
     size_t i = y - c->lo + 1;
@@ -580,8 +578,6 @@ static bool back_has_needle(const nk_program_t* prog) {
   return kind == INK_PREFILTER_LITERAL || kind == INK_PREFILTER_SETS || kind == INK_PREFILTER_LITERALS;
 }
 
-// `*target` is the last position at or before `pos` that the needle does not
-// rule out, `SIZE_MAX` for none.
 static nk_error_t back_needle_target(back_cursor_t* c, size_t pos, size_t* target) {
   const ink_prefilter_t* pf = &c->prog->prefilter;
   size_t upto =
@@ -619,8 +615,6 @@ static size_t back_dfa_after(const nk_program_t* prog, const nk_matching_state_t
   }
 }
 
-// Moves `*pos` back to the last boundary at or before it where a match may
-// begin, `*none` if there is none, or leaves it if the reverse DFA gives up.
 static nk_error_t back_by_dfa(back_cursor_t* c, size_t* pos, bool* none) {
   nk_matching_state_t* st = c->state;
   st->engines_used |= ENGINE_BIT(INK_ENGINE_DFA);
@@ -642,7 +636,6 @@ static nk_error_t back_by_dfa(back_cursor_t* c, size_t* pos, bool* none) {
   if ((err = back_jump(c, begin, &at)) != NK_SUCCESS) {
     return err;
   }
-  // The DFA read back other characters than those read forward.
   if (at != begin) {
     return back_start(c, *pos, &at);
   }

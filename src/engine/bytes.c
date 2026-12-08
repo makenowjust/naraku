@@ -49,7 +49,6 @@ static inline unsigned ctz32(uint32_t x) {
 #endif
 
 #if defined(SIMD_SSE2)
-// `x` is not 0.
 static inline unsigned top32(uint32_t x) {
 #if defined(__GNUC__) || defined(__clang__)
   return 31 - (unsigned)__builtin_clz(x);
@@ -68,7 +67,6 @@ static inline unsigned top32(uint32_t x) {
 #endif
 
 #if defined(SIMD_NEON)
-// `x` is not 0.
 static inline unsigned top64(uint64_t x) {
 #if defined(__GNUC__) || defined(__clang__)
   return 63 - (unsigned)__builtin_clzll(x);
@@ -564,7 +562,6 @@ teddy_find_ssse3(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* s
   return ink_teddy_find_scalar(teddy, lits, str, len, at);
 }
 
-// The blocks go back from `upto`, and their lanes are verified from the last.
 __attribute__((target("ssse3"))) static size_t teddy_rfind_ssse3(
   const ink_teddy_t* teddy,
   const uint8_t* lits,
