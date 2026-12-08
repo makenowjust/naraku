@@ -181,6 +181,44 @@ const test_prism_pair_t test_prism_pairs[] = {NK_PRISM_ENCODING_NAMES(PRISM_PAIR
 #undef PRISM_PAIR
 const size_t test_prism_pair_count = sizeof(test_prism_pairs) / sizeof(test_prism_pairs[0]);
 
+nk_parse_light_result_t test_prism_parse_regexp(
+  const nk_encoding_t* enc,
+  const uint8_t* pattern,
+  size_t n,
+  nk_parser_options_t options,
+  bool fixed_encoding,
+  bool no_encoding
+) {
+  nk_prism_encoding_t of_scheme = {.scheme = enc->scheme, .constant_start = NULL};
+  const nk_prism_encoding_t* prism = &of_scheme;
+  for (size_t i = 0; i < test_prism_pair_count; i++) {
+    if (test_prism_pairs[i].encoding == enc) {
+      prism = test_prism_pairs[i].prism;
+    }
+  }
+  nk_prism_regexp_result_t r =
+    nk_prism_parse_regexp(pattern, pattern + n, prism, options, fixed_encoding, no_encoding, NULL);
+  const nk_encoding_t* encoding = NULL;
+  if (r.encoding == prism) {
+    encoding = enc;
+  } else if (r.encoding == &nk_prism_encoding_us_ascii) {
+    encoding = &nk_encoding_us_ascii;
+  } else if (r.encoding == &nk_prism_encoding_utf_8) {
+    encoding = &nk_encoding_utf_8;
+  } else if (r.encoding == &nk_prism_encoding_ascii_8bit) {
+    encoding = &nk_encoding_ascii_8bit;
+  }
+  return (nk_parse_light_result_t){
+    .error = r.error,
+    .error_offset = r.error_offset,
+    .error_length = r.error_length,
+    .num_capture_groups = r.num_capture_groups,
+    .has_named_captures = r.has_named_captures,
+    .encoding = encoding,
+    .fixed_encoding = r.fixed_encoding,
+  };
+}
+
 const test_encoding_t test_encodings[] = {
   {"ASCII-8BIT", &nk_encoding_ascii_8bit},
   {"US-ASCII", &nk_encoding_us_ascii},

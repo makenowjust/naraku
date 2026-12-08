@@ -195,6 +195,19 @@ typedef struct {
 extern const test_prism_pair_t test_prism_pairs[];
 extern const size_t test_prism_pair_count;
 
+/**
+ * `nk_prism_parse_regexp` in the encoding for prism of `enc`, or in one of its
+ * scheme, with the encoding of the result as one of Naraku.
+ */
+nk_parse_light_result_t test_prism_parse_regexp(
+  const nk_encoding_t* enc,
+  const uint8_t* pattern,
+  size_t n,
+  nk_parser_options_t options,
+  bool fixed_encoding,
+  bool no_encoding
+);
+
 /** Sorted, kept until the end of the program. */
 typedef struct {
   size_t count;

@@ -160,7 +160,8 @@ class CTest < Minitest::Test
     assert_nil C.parser_init(bytes, UTF_8, OPTIONS.merge(stack_base: changing(bytes, 0)), parser)
     assert_equal 'a', C.parser_t(parser)[:pattern_bytes_begin]
     bytes = long.call
-    assert_equal C::SUCCESS, C.prism_parse_regexp(bytes, C::PrismEncoding::UTF_8, OPTIONS.merge(stack_base: changing(bytes, 0)), NO_CALLBACKS)[:error]
+    options = OPTIONS.merge(stack_base: changing(bytes, 0))
+    assert_equal C::SUCCESS, C.prism_parse_regexp(bytes, C::PrismEncoding::UTF_8, options, false, false, NO_CALLBACKS)[:error]
   end
 
   def test_number_that_changes_the_cache
@@ -989,9 +990,10 @@ class CTest < Minitest::Test
     assert_equal [[:warning, :data, C::WARN_UNKNOWN_ESCAPE, 7, 2], [:named_capture, :data, 'a'.encode(Encoding::Shift_JIS), 3, 1, [1]]], events
     events.clear
     result = C.parse_light('(?<>x))', UTF_8, OPTIONS, false, false, callbacks)
-    assert_equal C.prism_parse_regexp('(?<>x))', C::PrismEncoding::UTF_8, OPTIONS, NO_CALLBACKS),
-                 result.except(:encoding, :fixed_encoding)
-    assert_equal [UTF_8, false], result.values_at(:encoding, :fixed_encoding)
+    assert_equal C.prism_parse_regexp('(?<>x))', C::PrismEncoding::UTF_8, OPTIONS, false, false, NO_CALLBACKS)
+                  .except(:encoding),
+                 result.except(:encoding)
+    assert_equal UTF_8, result[:encoding]
     assert_equal %i[error error], events.map(&:first)
 
     # An encoding without the one for prism.
@@ -1020,44 +1022,56 @@ class CTest < Minitest::Test
       error: ->(*arguments) { events << [:error, *arguments] },
     }
     pattern = '(?<a>x)\q'.encode(Encoding::Shift_JIS)
-    result = C.prism_parse_regexp(pattern, C::PrismEncoding::SHIFT_JIS, OPTIONS, callbacks)
-    assert_equal({ error: C::SUCCESS, error_offset: 0, error_length: 0, num_capture_groups: 1, has_named_captures: true }, result)
+    result = C.prism_parse_regexp(pattern, C::PrismEncoding::SHIFT_JIS, OPTIONS, false, false, callbacks)
+    assert_equal({ error: C::SUCCESS, error_offset: 0, error_length: 0, num_capture_groups: 1, has_named_captures: true,
+                   encoding: C::PrismEncoding::US_ASCII, fixed_encoding: false }, result)
     assert_equal [[:warning, :data, C::WARN_UNKNOWN_ESCAPE, 7, 2], [:named_capture, :data, 'a'.encode(Encoding::Shift_JIS), 3, 1, [1]]], events
     assert_equal Encoding::Shift_JIS, events.last[2].encoding
     events.clear
-    result = C.prism_parse_regexp('(?<>x))', C::PrismEncoding::UTF_8, OPTIONS, callbacks)
+    result = C.prism_parse_regexp('(?<>x))', C::PrismEncoding::UTF_8, OPTIONS, false, false, callbacks)
     refute_equal C::SUCCESS, result[:error]
     assert_equal %i[error error], events.map(&:first)
-    assert_equal result.except(:error_offset, :error_length), C.prism_parse_regexp('(?<>x))', C::PrismEncoding::UTF_8, OPTIONS, NO_CALLBACKS)
+    assert_equal result.except(:error_offset, :error_length), C.prism_parse_regexp('(?<>x))', C::PrismEncoding::UTF_8, OPTIONS, false, false, NO_CALLBACKS)
                                                                .except(:error_offset, :error_length)
+
+    sjis = C::PrismEncoding::SHIFT_JIS
+    [['a', false, false, C::PrismEncoding::US_ASCII, false], ['a', true, false, sjis, true], ["\x82\xA0", false, false, sjis, true],
+     ['\u3042', false, false, C::PrismEncoding::UTF_8, true], ['\u3042', false, true, sjis, false],
+     ['(*unicode_consistent)(*character_names)\N{LF}', false, false, C::PrismEncoding::US_ASCII, false],
+     ['(*character_names)\N{LF}', false, false, sjis, true]].each do |source, fixed_encoding, no_encoding, encoding, fixed|
+      result = C.prism_parse_regexp(source.b, sjis, OPTIONS, fixed_encoding, no_encoding, NO_CALLBACKS)
+      assert_equal [encoding, fixed], result.values_at(:encoding, :fixed_encoding), source
+    end
+    result = C.prism_parse_regexp('\x80', C::PrismEncoding::US_ASCII, OPTIONS, false, false, NO_CALLBACKS)
+    assert_equal [C::SUCCESS, C::PrismEncoding::ASCII_8BIT, true], result.values_at(:error, :encoding, :fixed_encoding)
   end
 
   def test_prism_callbacks
     calls = 0
     callbacks = NO_CALLBACKS.merge(warning: ->(*) { raise IndexError, "warning #{calls += 1}" }, named_capture: ->(*) { calls += 1 })
-    error = assert_raises(IndexError) { C.prism_parse_regexp('\q\q(?<a>x)', C::PrismEncoding::UTF_8, OPTIONS, callbacks) }
+    error = assert_raises(IndexError) { C.prism_parse_regexp('\q\q(?<a>x)', C::PrismEncoding::UTF_8, OPTIONS, false, false, callbacks) }
     assert_equal 'warning 1', error.message
     assert_equal 1, calls
-    assert_equal :thrown, catch(:done) { C.prism_parse_regexp('\q', C::PrismEncoding::UTF_8, OPTIONS, NO_CALLBACKS.merge(warning: ->(*) { throw :done, :thrown })) }
+    assert_equal :thrown, catch(:done) { C.prism_parse_regexp('\q', C::PrismEncoding::UTF_8, OPTIONS, false, false, NO_CALLBACKS.merge(warning: ->(*) { throw :done, :thrown })) }
     pattern = +'\q(?<name>x)\q'
     names = []
     callbacks = NO_CALLBACKS.merge(warning: ->(*) { pattern.replace('x' * 4096) }, named_capture: ->(_, name, *) { names << name })
-    assert_equal 1, C.prism_parse_regexp(pattern, C::PrismEncoding::UTF_8, OPTIONS, callbacks)[:num_capture_groups]
+    assert_equal 1, C.prism_parse_regexp(pattern, C::PrismEncoding::UTF_8, OPTIONS, false, false, callbacks)[:num_capture_groups]
     assert_equal %w[name], names
   end
 
   def test_prism_arguments_that_are_not_ones
     [nil, 'UTF-8', UTF_8, Encoding::UTF_8].each do |object|
-      assert_raises(TypeError) { C.prism_parse_regexp('a', object, OPTIONS, NO_CALLBACKS) }
+      assert_raises(TypeError) { C.prism_parse_regexp('a', object, OPTIONS, false, false, NO_CALLBACKS) }
     end
-    assert_raises(TypeError) { C.prism_parse_regexp(nil, C::PrismEncoding::UTF_8, OPTIONS, NO_CALLBACKS) }
-    assert_raises(ArgumentError) { C.prism_parse_regexp('a', C::PrismEncoding::UTF_8, {}, NO_CALLBACKS) }
-    assert_raises(TypeError) { C.prism_parse_regexp('a', C::PrismEncoding::UTF_8, OPTIONS, nil) }
-    assert_raises(ArgumentError) { C.prism_parse_regexp('a', C::PrismEncoding::UTF_8, OPTIONS, {}) }
-    assert_raises(ArgumentError) { C.prism_parse_regexp('a', C::PrismEncoding::UTF_8, OPTIONS, NO_CALLBACKS.except(:data)) }
+    assert_raises(TypeError) { C.prism_parse_regexp(nil, C::PrismEncoding::UTF_8, OPTIONS, false, false, NO_CALLBACKS) }
+    assert_raises(ArgumentError) { C.prism_parse_regexp('a', C::PrismEncoding::UTF_8, {}, false, false, NO_CALLBACKS) }
+    assert_raises(TypeError) { C.prism_parse_regexp('a', C::PrismEncoding::UTF_8, OPTIONS, false, false, nil) }
+    assert_raises(ArgumentError) { C.prism_parse_regexp('a', C::PrismEncoding::UTF_8, OPTIONS, false, false, {}) }
+    assert_raises(ArgumentError) { C.prism_parse_regexp('a', C::PrismEncoding::UTF_8, OPTIONS, false, false, NO_CALLBACKS.except(:data)) }
     %i[warning named_capture error].each do |name|
-      assert_raises(TypeError, name) { C.prism_parse_regexp('a', C::PrismEncoding::UTF_8, OPTIONS, NO_CALLBACKS.merge(name => 1)) }
-      assert_raises(TypeError, name) { C.prism_parse_regexp('a', C::PrismEncoding::UTF_8, OPTIONS, NO_CALLBACKS.merge(name => :call)) }
+      assert_raises(TypeError, name) { C.prism_parse_regexp('a', C::PrismEncoding::UTF_8, OPTIONS, false, false, NO_CALLBACKS.merge(name => 1)) }
+      assert_raises(TypeError, name) { C.prism_parse_regexp('a', C::PrismEncoding::UTF_8, OPTIONS, false, false, NO_CALLBACKS.merge(name => :call)) }
     end
     assert_raises(TypeError) { C::PrismEncoding.allocate }
   end

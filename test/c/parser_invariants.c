@@ -133,6 +133,7 @@ static const char* const FRAGMENTS[] = {
   "~~",
   "\\N{LATIN SMALL LETTER A}",
   "\\N{KEYCAP DIGIT ONE}",
+  "\\N{line feed}",
   "\\p{RGI_Emoji}",
   "\\k<-1>",
   "\\g<+1>",
@@ -322,6 +323,18 @@ static void check_light_encoding(
   const char* hex
 ) {
   nk_parse_light_result_t light = nk_parse_light(pattern, pattern + n, enc, options, false, no_encoding, NULL);
+  nk_parse_light_result_t prism = test_prism_parse_regexp(enc, pattern, n, options, false, no_encoding);
+  CHECK(
+    prism.error == light.error && prism.encoding == light.encoding && prism.fixed_encoding == light.fixed_encoding,
+    "%s: error %d of prism and %d of the light parser, the encoding of the scheme %d%s and %d%s",
+    hex,
+    (int)prism.error,
+    (int)light.error,
+    prism.encoding == NULL ? -1 : (int)prism.encoding->scheme,
+    prism.fixed_encoding ? " (fixed)" : "",
+    (int)light.encoding->scheme,
+    light.fixed_encoding ? " (fixed)" : ""
+  );
   nk_pattern_options_t pattern_options = nk_pattern_options_default();
   pattern_options.parser_options = options;
   pattern_options.no_encoding = no_encoding;

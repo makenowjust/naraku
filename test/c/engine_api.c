@@ -471,6 +471,39 @@ static void test_pattern_encodings(const void* arg) {
      true},
     {"\\u3042(", 7, &nk_encoding_euc_jp, false, false, NK_ERR_UNTERMINATED_GROUP, NULL, false},
     {"\\x80", 4, &nk_encoding_utf_8, false, false, NK_ERR_INVALID_ESCAPED_BYTE_SEQUENCE, NULL, false},
+    {"(*unicode_consistent)(*character_names)\\N{LINE FEED}\\N{lf}\\N{NULL}",
+     66,
+     &nk_encoding_utf_8,
+     false,
+     false,
+     NK_SUCCESS,
+     &nk_encoding_us_ascii,
+     false},
+    {"(*unicode_consistent)(*character_names)[\\N{SPACE}\\N{Hyphen-Minus}\\N{DELETE}]",
+     76,
+     &nk_encoding_euc_jp,
+     false,
+     false,
+     NK_SUCCESS,
+     &nk_encoding_us_ascii,
+     false},
+    {"(*unicode_consistent)(*character_names)\\N{NO-BREAK SPACE}",
+     57,
+     &nk_encoding_utf_8,
+     false,
+     false,
+     NK_SUCCESS,
+     &nk_encoding_utf_8,
+     true},
+    {"(*unicode_consistent)(*character_names)\\N{HANGUL JUNGSEONG O-E}",
+     63,
+     &nk_encoding_utf_8,
+     false,
+     false,
+     NK_SUCCESS,
+     &nk_encoding_utf_8,
+     true},
+    {"(*character_names)\\N{LINE FEED}", 31, &nk_encoding_utf_8, false, false, NK_SUCCESS, &nk_encoding_utf_8, true},
   };
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     const encoding_case_t* c = &cases[i];
@@ -482,19 +515,25 @@ static void test_pattern_encodings(const void* arg) {
     nk_program_t* program = NULL;
     nk_error_t err = nk_pattern_new(bytes, bytes + c->source_len, c->enc, options, cache, NULL, &pattern, &program);
     CHECK_EQ(err, c->error, "the error of the case %zu", i);
-    nk_parse_light_result_t light = nk_parse_light(
-      bytes,
-      bytes + c->source_len,
-      c->enc,
-      options.parser_options,
-      c->fixed_encoding,
-      c->no_encoding,
-      NULL
-    );
-    CHECK_EQ(light.error, c->error, "the error of the light parser of the case %zu", i);
-    if (c->error == NK_SUCCESS) {
-      CHECK(light.encoding == c->pattern_enc, "the encoding of the light parser of the case %zu", i);
-      CHECK_EQ(light.fixed_encoding, c->fixed, "whether the light parser fixes the case %zu", i);
+    nk_parse_light_result_t lights[] = {
+      nk_parse_light(
+        bytes,
+        bytes + c->source_len,
+        c->enc,
+        options.parser_options,
+        c->fixed_encoding,
+        c->no_encoding,
+        NULL
+      ),
+      test_prism_parse_regexp(c->enc, bytes, c->source_len, options.parser_options, c->fixed_encoding, c->no_encoding),
+    };
+    for (size_t l = 0; l < sizeof(lights) / sizeof(lights[0]); l++) {
+      const char* by = l == 0 ? "the light parser" : "prism";
+      CHECK_EQ(lights[l].error, c->error, "the error of %s of the case %zu", by, i);
+      if (c->error == NK_SUCCESS) {
+        CHECK(lights[l].encoding == c->pattern_enc, "the encoding of %s of the case %zu", by, i);
+        CHECK_EQ(lights[l].fixed_encoding, c->fixed, "whether %s fixes the case %zu", by, i);
+      }
     }
     if (pattern == NULL) {
       CHECK(program == NULL, "no program of the case %zu", i);

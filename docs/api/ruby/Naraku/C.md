@@ -860,7 +860,7 @@ pattern_warnings(pattern)
 ### `.prism_parse_regexp`
 
 ```ruby
-prism_parse_regexp(pattern_bytes, enc, options, callbacks)
+prism_parse_regexp(pattern_bytes, enc, options, fixed_encoding, no_encoding, callbacks)
 ```
 
 [`nk_prism_parse_regexp`](../../c/naraku_prism.md#nk_prism_parse_regexp)
