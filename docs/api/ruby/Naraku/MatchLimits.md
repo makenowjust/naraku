@@ -50,7 +50,7 @@ Defined in `lib/naraku/limits.rb` (`initialize`).
 match_timeout_ns
 ```
 
-`nil` for no timeout.
+(No description.)
 
 A member, defined in `lib/naraku/limits.rb`.
 
@@ -60,7 +60,7 @@ A member, defined in `lib/naraku/limits.rb`.
 max_dfa_cache_size
 ```
 
-In bytes for each DFA; exceeding it drops the states without an error.
+(No description.)
 
 A member, defined in `lib/naraku/limits.rb`.
 
@@ -70,7 +70,7 @@ A member, defined in `lib/naraku/limits.rb`.
 max_match_stack_size
 ```
 
-In bytes, or `nil` for no limit.
+(No description.)
 
 A member, defined in `lib/naraku/limits.rb`.
 
@@ -80,7 +80,7 @@ A member, defined in `lib/naraku/limits.rb`.
 max_memo_table_size
 ```
 
-In bytes with the tables of the absence operators, or `nil` for no limit.
+(No description.)
 
 A member, defined in `lib/naraku/limits.rb`.
 
@@ -98,5 +98,9 @@ Defined in `lib/naraku/limits.rb`.
 
 - `.from_ext`
 - `.new`
+- `#match_timeout_ns`
+- `#max_dfa_cache_size`
+- `#max_match_stack_size`
+- `#max_memo_table_size`
 - `#to_ext`
 

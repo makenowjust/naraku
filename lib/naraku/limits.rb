@@ -51,26 +51,6 @@ module Naraku
   MatchLimits = Data.define(:max_match_stack_size, :max_memo_table_size, :max_dfa_cache_size, :match_timeout_ns)
 
   class MatchLimits
-    ##
-    # :attr_reader: max_match_stack_size
-    #
-    # In bytes, or `nil` for no limit.
-
-    ##
-    # :attr_reader: max_memo_table_size
-    #
-    # In bytes with the tables of the absence operators, or `nil` for no limit.
-
-    ##
-    # :attr_reader: max_dfa_cache_size
-    #
-    # In bytes for each DFA; exceeding it drops the states without an error.
-
-    ##
-    # :attr_reader: match_timeout_ns
-    #
-    # `nil` for no timeout.
-
     SIZE_MAX = [-1].pack('j').unpack1('J')
     NO_LIMITS = { max_match_stack_size: SIZE_MAX, max_memo_table_size: SIZE_MAX, match_timeout_ns: 0 }.freeze
     private_constant :SIZE_MAX, :NO_LIMITS
