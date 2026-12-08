@@ -11,7 +11,7 @@ ONIGMO_SOURCES := $(addprefix onigmo/,regerror.c regparse.c regext.c regcomp.c r
   enc/euc_tw.c enc/euc_kr.c enc/big5.c enc/gb18030.c enc/koi8_r.c enc/koi8_u.c enc/windows_1250.c \
   enc/windows_1251.c enc/windows_1252.c enc/windows_1253.c enc/windows_1254.c enc/windows_1257.c)
 ONIGMO_OBJECTS := $(patsubst onigmo/%.c,$(OUT)/onigmo/%.o,$(ONIGMO_SOURCES))
-ONIGMO_FLAGS := -Ionigmo_config -Ionigmo -Ionigmo/enc/unicode -O2 -w
+ONIGMO_FLAGS := -std=gnu99 -Ionigmo_config -Ionigmo -Ionigmo/enc/unicode -O2 -w
 
 .PHONY: all clean library
 
