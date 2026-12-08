@@ -43,7 +43,7 @@ class CModuleTest < Minitest::Test
   }.freeze
 
   # The API of Onigmo, for the extensions of Ruby in C, is not bound in Naraku::C.
-  ONIGMO_HEADERS = %w[naraku/onigmo.h naraku/oniguruma.h].freeze
+  ONIGMO_HEADERS = %w[onigmo.h oniguruma.h].freeze
 
   VARIABLES = {
     'nk_encoding_' => %w[Naraku::C::Encoding define_encoding],

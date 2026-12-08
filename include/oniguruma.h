@@ -1,5 +1,5 @@
 /**
- * @file naraku/oniguruma.h
+ * @file oniguruma.h
  *
  * The header of Onigmo under the name of Oniguruma's, as Onigmo has it.
  */
@@ -8,7 +8,7 @@
 #ifndef ONIGURUMA_H
 #define ONIGURUMA_H
 
-#include <naraku/onigmo.h>
+#include <onigmo.h>
 
 #define ONIGURUMA
 #define ONIGURUMA_VERSION_MAJOR ONIGMO_VERSION_MAJOR

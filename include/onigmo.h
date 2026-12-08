@@ -1,5 +1,5 @@
 /**
- * @file naraku/onigmo.h
+ * @file onigmo.h
  *
  * The C API of Onigmo 6.2.0 on Naraku, for the extensions of Ruby. A regex
  * reads the syntax of Ruby only, and wraps a pattern and its program of Naraku.

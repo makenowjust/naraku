@@ -120,8 +120,7 @@ class BuildsTest < Minitest::Test
 
   def test_naraku_h_includes_the_public_headers
     included = File.readlines(File.join(ROOT, 'include/naraku.h'), chomp: true)
-    headers = Dir.glob('naraku/*.h', base: File.join(ROOT, 'include')).sort -
-              %w[naraku/prism_encodings.h naraku/onigmo.h naraku/oniguruma.h]
+    headers = Dir.glob('naraku/*.h', base: File.join(ROOT, 'include')).sort - ['naraku/prism_encodings.h']
     refute_empty headers
     assert_none headers.reject { included.include?("#include <#{it}>") }, 'naraku.h does not include some public headers'
   end

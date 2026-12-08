@@ -10,6 +10,8 @@ as the compiler reads them and their documentation comments
 |---|--:|--:|
 | [naraku.h](naraku.md) | 0 | 0 |
 | [naraku_prism.h](naraku_prism.md) | 6 | 0 |
+| [onigmo.h](onigmo.md) | 518 | 498 |
+| [oniguruma.h](oniguruma.md) | 4 | 4 |
 | [naraku/arena.h](naraku/arena.md) | 5 | 3 |
 | [naraku/common.h](naraku/common.md) | 8 | 8 |
 | [naraku/encoding.h](naraku/encoding.md) | 169 | 99 |
@@ -17,8 +19,6 @@ as the compiler reads them and their documentation comments
 | [naraku/error.h](naraku/error.md) | 8 | 0 |
 | [naraku/limits.h](naraku/limits.md) | 15 | 9 |
 | [naraku/match_options.h](naraku/match_options.md) | 4 | 0 |
-| [naraku/onigmo.h](naraku/onigmo.md) | 518 | 498 |
-| [naraku/oniguruma.h](naraku/oniguruma.md) | 4 | 4 |
 | [naraku/prism_encodings.h](naraku/prism_encodings.md) | 92 | 90 |
 | [naraku/prop_names.h](naraku/prop_names.md) | 942 | 942 |
 | [naraku/scheme.h](naraku/scheme.md) | 36 | 8 |
@@ -28,12 +28,12 @@ as the compiler reads them and their documentation comments
 
 ## Declarations without a description
 
+- [onigmo.h](onigmo.md): `ONIGMO_VERSION_MAJOR`, `ONIGMO_VERSION_MINOR`, `ONIGMO_VERSION_TEENY`, `ONIG_EXTERN`, `RUBY_SYMBOL_EXPORT_BEGIN`, `RUBY_SYMBOL_EXPORT_END`, `UChar`, `Onig*` (5 types), `ONIG_INFINITE_DISTANCE`, `OnigCaseFoldType`, `Onig*` (6 macros), `ONIGENC_CASE_*` (12 macros), `INTERNAL_ONIGENC_CASE_FOLD_MULTI_CHAR`, `ONIGENC_*` (7 macros), `OnigCaseFoldCodeItem`, `OnigMetaCharTableType`, `OnigApplyAllCaseFoldFunc`, `OnigEncoding`, `OnigEncoding*` (37 variables), `ONIG_ENCODING_*` (51 macros), `onigenc_ascii_only_case_map`, `ONIGENC_*` (20 macros), `onig_enc_len`, `ONIGENC_*` (24 macros), `onigenc_mbclen`, `ONIGENC_*` (25 macros), `onigenc_*` (11 functions), `ONIG_*` (5 macros), `OnigOptionType`, `ONIG_*` (24 macros), `OnigSyntaxType`, `OnigSyntax*` (12 variables), `ONIG_SYNTAX_*` (12 macros), `OnigDefaultSyntax`, `ONIG*` (163 macros), `struct OnigCaptureTreeNodeStruct`, `OnigCaptureTreeNode`, `struct re_registers`, `ONIG_TRAVERSE_CALLBACK_AT_FIRST`, `ONIG_TRAVERSE_CALLBACK_AT_LAST`, `ONIG_TRAVERSE_CALLBACK_AT_BOTH`, `ONIG_REGION_NOTPOS`, `OnigRegion`, `OnigErrorInfo`, `OnigRepeatRange`, `OnigWarnFunc`, `onig_null_warn`, `ONIG_NULL_WARN`, `ONIG_CHAR_TABLE_SIZE`, `OnigRegex`, `regex_t`, `OnigCompileInfo`, `onig_initialize`, `onig_init`, `onig_set_warn_func`, `onig_reg_init`, `onig_new_without_alloc`, `onig_*` (5 functions), `onig_*` (8 functions), `onig_*` (5 functions), `onig_*` (19 functions), `onig_*` (5 functions)
+- [oniguruma.h](oniguruma.md): `ONIGURUMA`, `ONIGURUMA_VERSION_MAJOR`, `ONIGURUMA_VERSION_MINOR`, `ONIGURUMA_VERSION_TEENY`
 - [naraku/arena.h](naraku/arena.md): `ink_arena_chunk_t`, `ink_arena_free_t`, `ink_arena_borrowed_t`
 - [naraku/common.h](naraku/common.md): `NARAKU_*` (8 macros)
 - [naraku/encoding.h](naraku/encoding.md): `nk_encoding_*` (98 variables), `NK_CASE_MAP_STATE_INIT`
 - [naraku/limits.h](naraku/limits.md): `NK_DEFAULT_*` (9 macros)
-- [naraku/onigmo.h](naraku/onigmo.md): `ONIGMO_VERSION_MAJOR`, `ONIGMO_VERSION_MINOR`, `ONIGMO_VERSION_TEENY`, `ONIG_EXTERN`, `RUBY_SYMBOL_EXPORT_BEGIN`, `RUBY_SYMBOL_EXPORT_END`, `UChar`, `Onig*` (5 types), `ONIG_INFINITE_DISTANCE`, `OnigCaseFoldType`, `Onig*` (6 macros), `ONIGENC_CASE_*` (12 macros), `INTERNAL_ONIGENC_CASE_FOLD_MULTI_CHAR`, `ONIGENC_*` (7 macros), `OnigCaseFoldCodeItem`, `OnigMetaCharTableType`, `OnigApplyAllCaseFoldFunc`, `OnigEncoding`, `OnigEncoding*` (37 variables), `ONIG_ENCODING_*` (51 macros), `onigenc_ascii_only_case_map`, `ONIGENC_*` (20 macros), `onig_enc_len`, `ONIGENC_*` (24 macros), `onigenc_mbclen`, `ONIGENC_*` (25 macros), `onigenc_*` (11 functions), `ONIG_*` (5 macros), `OnigOptionType`, `ONIG_*` (24 macros), `OnigSyntaxType`, `OnigSyntax*` (12 variables), `ONIG_SYNTAX_*` (12 macros), `OnigDefaultSyntax`, `ONIG*` (163 macros), `struct OnigCaptureTreeNodeStruct`, `OnigCaptureTreeNode`, `struct re_registers`, `ONIG_TRAVERSE_CALLBACK_AT_FIRST`, `ONIG_TRAVERSE_CALLBACK_AT_LAST`, `ONIG_TRAVERSE_CALLBACK_AT_BOTH`, `ONIG_REGION_NOTPOS`, `OnigRegion`, `OnigErrorInfo`, `OnigRepeatRange`, `OnigWarnFunc`, `onig_null_warn`, `ONIG_NULL_WARN`, `ONIG_CHAR_TABLE_SIZE`, `OnigRegex`, `regex_t`, `OnigCompileInfo`, `onig_initialize`, `onig_init`, `onig_set_warn_func`, `onig_reg_init`, `onig_new_without_alloc`, `onig_*` (5 functions), `onig_*` (8 functions), `onig_*` (5 functions), `onig_*` (19 functions), `onig_*` (5 functions)
-- [naraku/oniguruma.h](naraku/oniguruma.md): `ONIGURUMA`, `ONIGURUMA_VERSION_MAJOR`, `ONIGURUMA_VERSION_MINOR`, `ONIGURUMA_VERSION_TEENY`
 - [naraku/prism_encodings.h](naraku/prism_encodings.md): `nk_prism_encoding_*` (90 variables)
 - [naraku/prop_names.h](naraku/prop_names.md): `NK_CHAR_PROP_*` (930 macros), `NK_MIN_CHAR_PROP`, `NK_MAX_CHAR_PROP`, `NK_MAX_DEFAULT_SUPPORT_CHAR_PROP`, `NK_STRING_PROP_*` (7 macros), `NK_MIN_STRING_PROP`, `NK_MAX_STRING_PROP`
 - [naraku/scheme.h](naraku/scheme.md): `nk_char_status_t`, `NK_UTF_8_TRANS_FAILURE`, `nk_scheme_utf_8_trans`, `nk_scheme_utf_8_width`, `nk_range_kind_t`, `nk_scan_t`, `nk_encode_status_t`, `nk_encode_t`

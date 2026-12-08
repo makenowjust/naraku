@@ -1,8 +1,7 @@
 /**
  * @file naraku.h
  *
- * The API of Naraku: the public headers but the ones for prism and the API of
- * Onigmo.
+ * The API of Naraku: the public headers but the ones for prism.
  */
 
 #ifndef NARAKU_H
