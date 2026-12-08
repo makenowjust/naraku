@@ -12,11 +12,13 @@
 #if defined(__GNUC__) || defined(__clang__)
 #define SIMD_SSSE3 1
 #define TARGET_SSSE3 __attribute__((target("ssse3")))
-#include <tmmintrin.h>
+#define TARGET_AVX2 __attribute__((target("avx2")))
+#include <immintrin.h>
 #elif defined(_MSC_VER)
 #define SIMD_SSSE3 1
 #define TARGET_SSSE3
-#include <tmmintrin.h>
+#define TARGET_AVX2
+#include <immintrin.h>
 #endif
 #elif !defined(NARAKU_NO_SIMD) && (defined(__aarch64__) || defined(_M_ARM64)) && !defined(__AARCH64EB__)
 #define SIMD_NEON 1
@@ -516,35 +518,60 @@ size_t ink_teddy_rfind_scalar(
   return SIZE_MAX;
 }
 
-// A block reads the bytes up to `at + 15 + m - 1`. Its lanes are verified from
-// the first, so that the first literal found is the first in the string.
+// A block of `w` lanes reads the bytes up to `at + w - 1 + m - 1`. Its lanes are
+// verified from the first, so that the first literal found is the first in the
+// string.
 
 #if defined(SIMD_SSSE3)
 #if defined(__GNUC__) || defined(__clang__)
-static inline bool has_ssse3(void) {
+bool ink_has_ssse3(void) {
   return __builtin_cpu_supports("ssse3") != 0;
 }
+
+bool ink_has_avx2(void) {
+  return __builtin_cpu_supports("avx2") != 0;
+}
 #else
-enum { SSSE3_UNCHECKED, SSSE3_PRESENT, SSSE3_ABSENT };
+enum { CPU_UNCHECKED, CPU_PRESENT, CPU_ABSENT };
 
-// An exception to keeping no mutable global state: the CPU decides the value, so
-// the threads that race to write it write the same one.
-static volatile long ssse3_state = SSSE3_UNCHECKED;
+// An exception to keeping no mutable global state: the CPU decides the values,
+// so the threads that race to write them write the same ones.
+static volatile long ssse3_state = CPU_UNCHECKED;
+static volatile long avx2_state = CPU_UNCHECKED;
 
-static bool has_ssse3(void) {
+bool ink_has_ssse3(void) {
   long state = ssse3_state;
-  if (state == SSSE3_UNCHECKED) {
+  if (state == CPU_UNCHECKED) {
     int info[4];
     __cpuid(info, 1);
-    state = ((info[2] >> 9) & 1) != 0 ? SSSE3_PRESENT : SSSE3_ABSENT;
+    state = ((info[2] >> 9) & 1) != 0 ? CPU_PRESENT : CPU_ABSENT;
     _InterlockedExchange(&ssse3_state, state);
   }
-  return state == SSSE3_PRESENT;
+  return state == CPU_PRESENT;
+}
+
+bool ink_has_avx2(void) {
+  long state = avx2_state;
+  if (state == CPU_UNCHECKED) {
+    int info[4];
+    __cpuid(info, 0);
+    bool avx2 = false;
+    if (info[0] >= 7) {
+      __cpuid(info, 1);
+      // The OS must save the upper halves of the registers.
+      bool os_saves_ymm = ((info[2] >> 27) & 1) != 0 && (_xgetbv(0) & 6) == 6;
+      __cpuidex(info, 7, 0);
+      avx2 = os_saves_ymm && ((info[1] >> 5) & 1) != 0;
+    }
+    state = avx2 ? CPU_PRESENT : CPU_ABSENT;
+    _InterlockedExchange(&avx2_state, state);
+  }
+  return state == CPU_PRESENT;
 }
 #endif
 
-TARGET_SSSE3 static size_t
-teddy_find_ssse3(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from) {
+TARGET_SSSE3 size_t
+ink_teddy_find_ssse3(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from) {
   size_t m = teddy->num_masks;
   __m128i lo[INK_TEDDY_MAX_MASKS];
   __m128i hi[INK_TEDDY_MAX_MASKS];
@@ -580,7 +607,7 @@ teddy_find_ssse3(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* s
   return ink_teddy_find_scalar(teddy, lits, str, len, at);
 }
 
-TARGET_SSSE3 static size_t teddy_rfind_ssse3(
+TARGET_SSSE3 size_t ink_teddy_rfind_ssse3(
   const ink_teddy_t* teddy,
   const uint8_t* lits,
   const uint8_t* str,
@@ -625,6 +652,96 @@ TARGET_SSSE3 static size_t teddy_rfind_ssse3(
     end = at;
   }
   return end > from ? ink_teddy_rfind_scalar(teddy, lits, str, len, from, end - 1) : SIZE_MAX;
+}
+
+TARGET_AVX2 size_t
+ink_teddy_find_avx2(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from) {
+  size_t m = teddy->num_masks;
+  if (from >= len || len - from < 31 + m) {
+    return ink_teddy_find_ssse3(teddy, lits, str, len, from);
+  }
+  __m256i lo[INK_TEDDY_MAX_MASKS];
+  __m256i hi[INK_TEDDY_MAX_MASKS];
+  for (size_t j = 0; j < m; j++) {
+    lo[j] = _mm256_broadcastsi128_si256(_mm_loadu_si128((const __m128i*)(const void*)teddy->lo[j]));
+    hi[j] = _mm256_broadcastsi128_si256(_mm_loadu_si128((const __m128i*)(const void*)teddy->hi[j]));
+  }
+  const __m256i nibble = _mm256_set1_epi8(0x0F);
+  const __m256i zero = _mm256_setzero_si256();
+  size_t at = from;
+  while (at < len && len - at >= 31 + m) {
+    __m256i res = _mm256_set1_epi8((char)0xFF);
+    for (size_t j = 0; j < m; j++) {
+      __m256i x = _mm256_loadu_si256((const __m256i*)(const void*)(str + at + j));
+      __m256i l = _mm256_shuffle_epi8(lo[j], _mm256_and_si256(x, nibble));
+      __m256i h = _mm256_shuffle_epi8(hi[j], _mm256_and_si256(_mm256_srli_epi16(x, 4), nibble));
+      res = _mm256_and_si256(res, _mm256_and_si256(l, h));
+    }
+    uint32_t mask = ~(uint32_t)_mm256_movemask_epi8(_mm256_cmpeq_epi8(res, zero));
+    if (mask != 0) {
+      uint8_t lanes[32];
+      _mm256_storeu_si256((__m256i*)(void*)lanes, res);
+      while (mask != 0) {
+        unsigned i = ctz32(mask);
+        mask &= mask - 1;
+        if (teddy_verify(teddy, lits, str, len, at + i, lanes[i])) {
+          return at + i;
+        }
+      }
+    }
+    at += 32;
+  }
+  return ink_teddy_find_ssse3(teddy, lits, str, len, at);
+}
+
+TARGET_AVX2 size_t ink_teddy_rfind_avx2(
+  const ink_teddy_t* teddy,
+  const uint8_t* lits,
+  const uint8_t* str,
+  size_t len,
+  size_t from,
+  size_t upto
+) {
+  size_t m = teddy->num_masks;
+  if (len < m || from > len - m || upto < from) {
+    return SIZE_MAX;
+  }
+  size_t end = (upto < len - m ? upto : len - m) + 1;
+  if (end - from < 32) {
+    return ink_teddy_rfind_ssse3(teddy, lits, str, len, from, upto);
+  }
+  __m256i lo[INK_TEDDY_MAX_MASKS];
+  __m256i hi[INK_TEDDY_MAX_MASKS];
+  for (size_t j = 0; j < m; j++) {
+    lo[j] = _mm256_broadcastsi128_si256(_mm_loadu_si128((const __m128i*)(const void*)teddy->lo[j]));
+    hi[j] = _mm256_broadcastsi128_si256(_mm_loadu_si128((const __m128i*)(const void*)teddy->hi[j]));
+  }
+  const __m256i nibble = _mm256_set1_epi8(0x0F);
+  const __m256i zero = _mm256_setzero_si256();
+  while (end - from >= 32) {
+    size_t at = end - 32;
+    __m256i res = _mm256_set1_epi8((char)0xFF);
+    for (size_t j = 0; j < m; j++) {
+      __m256i x = _mm256_loadu_si256((const __m256i*)(const void*)(str + at + j));
+      __m256i l = _mm256_shuffle_epi8(lo[j], _mm256_and_si256(x, nibble));
+      __m256i h = _mm256_shuffle_epi8(hi[j], _mm256_and_si256(_mm256_srli_epi16(x, 4), nibble));
+      res = _mm256_and_si256(res, _mm256_and_si256(l, h));
+    }
+    uint32_t mask = ~(uint32_t)_mm256_movemask_epi8(_mm256_cmpeq_epi8(res, zero));
+    if (mask != 0) {
+      uint8_t lanes[32];
+      _mm256_storeu_si256((__m256i*)(void*)lanes, res);
+      while (mask != 0) {
+        unsigned i = top32(mask);
+        mask &= ~(UINT32_C(1) << i);
+        if (teddy_verify(teddy, lits, str, len, at + i, lanes[i])) {
+          return at + i;
+        }
+      }
+    }
+    end = at;
+  }
+  return end > from ? ink_teddy_rfind_ssse3(teddy, lits, str, len, from, end - 1) : SIZE_MAX;
 }
 #endif
 
@@ -714,8 +831,11 @@ static size_t teddy_rfind_neon(
 
 size_t ink_teddy_find(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from) {
 #if defined(SIMD_SSSE3)
-  if (has_ssse3()) {
-    return teddy_find_ssse3(teddy, lits, str, len, from);
+  if (ink_has_avx2()) {
+    return ink_teddy_find_avx2(teddy, lits, str, len, from);
+  }
+  if (ink_has_ssse3()) {
+    return ink_teddy_find_ssse3(teddy, lits, str, len, from);
   }
   return ink_teddy_find_scalar(teddy, lits, str, len, from);
 #elif defined(SIMD_NEON)
@@ -734,8 +854,11 @@ size_t ink_teddy_rfind(
   size_t upto
 ) {
 #if defined(SIMD_SSSE3)
-  if (has_ssse3()) {
-    return teddy_rfind_ssse3(teddy, lits, str, len, from, upto);
+  if (ink_has_avx2()) {
+    return ink_teddy_rfind_avx2(teddy, lits, str, len, from, upto);
+  }
+  if (ink_has_ssse3()) {
+    return ink_teddy_rfind_ssse3(teddy, lits, str, len, from, upto);
   }
   return ink_teddy_rfind_scalar(teddy, lits, str, len, from, upto);
 #elif defined(SIMD_NEON)

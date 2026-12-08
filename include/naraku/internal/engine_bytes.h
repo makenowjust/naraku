@@ -125,4 +125,35 @@ size_t ink_teddy_rfind_scalar(
   size_t upto
 );
 
+#if !defined(NARAKU_NO_SIMD) && (defined(__x86_64__) || defined(_M_X64))
+#define INK_TEDDY_X86 1
+
+bool ink_has_ssse3(void);
+bool ink_has_avx2(void);
+
+/** The CPU must have SSSE3. */
+size_t ink_teddy_find_ssse3(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from);
+
+size_t ink_teddy_rfind_ssse3(
+  const ink_teddy_t* teddy,
+  const uint8_t* lits,
+  const uint8_t* str,
+  size_t len,
+  size_t from,
+  size_t upto
+);
+
+/** The CPU must have AVX2. */
+size_t ink_teddy_find_avx2(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from);
+
+size_t ink_teddy_rfind_avx2(
+  const ink_teddy_t* teddy,
+  const uint8_t* lits,
+  const uint8_t* str,
+  size_t len,
+  size_t from,
+  size_t upto
+);
+#endif
+
 #endif

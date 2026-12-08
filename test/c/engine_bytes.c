@@ -338,6 +338,16 @@ static void check_teddy(const uint8_t* lits, size_t lits_len, const uint8_t* str
     const char* fmt = "literals %s in %s from %zu: %zu, not %zu";
     CHECK(found == expected, fmt, test_hex(lits, lits_len), test_hex(str, len), from, found, expected);
     CHECK(scalar == expected, fmt, test_hex(lits, lits_len), test_hex(str, len), from, scalar, expected);
+#if defined(INK_TEDDY_X86)
+    if (ink_has_ssse3()) {
+      size_t ssse3 = ink_teddy_find_ssse3(&teddy, lits, str, len, from);
+      CHECK(ssse3 == expected, fmt, test_hex(lits, lits_len), test_hex(str, len), from, ssse3, expected);
+    }
+    if (ink_has_avx2()) {
+      size_t avx2 = ink_teddy_find_avx2(&teddy, lits, str, len, from);
+      CHECK(avx2 == expected, fmt, test_hex(lits, lits_len), test_hex(str, len), from, avx2, expected);
+    }
+#endif
   }
   static const size_t FROMS[] = {0, 1, 17};
   for (size_t f = 0; f < sizeof(FROMS) / sizeof(FROMS[0]) && FROMS[f] <= len + 1; f++) {
@@ -352,6 +362,16 @@ static void check_teddy(const uint8_t* lits, size_t lits_len, const uint8_t* str
       const char* fmt = "literals %s in %s back from %zu to %zu: %zu, not %zu";
       CHECK(found == last, fmt, test_hex(lits, lits_len), test_hex(str, len), upto, from, found, last);
       CHECK(scalar == last, fmt, test_hex(lits, lits_len), test_hex(str, len), upto, from, scalar, last);
+#if defined(INK_TEDDY_X86)
+      if (ink_has_ssse3()) {
+        size_t ssse3 = ink_teddy_rfind_ssse3(&teddy, lits, str, len, from, upto);
+        CHECK(ssse3 == last, fmt, test_hex(lits, lits_len), test_hex(str, len), upto, from, ssse3, last);
+      }
+      if (ink_has_avx2()) {
+        size_t avx2 = ink_teddy_rfind_avx2(&teddy, lits, str, len, from, upto);
+        CHECK(avx2 == last, fmt, test_hex(lits, lits_len), test_hex(str, len), upto, from, avx2, last);
+      }
+#endif
     }
   }
 }
