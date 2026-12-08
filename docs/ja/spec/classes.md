@@ -180,6 +180,52 @@ itemには次のものを書けます。
 | `word` | 単語の文字 |
 | `xdigit` | 16進数の数字 |
 
+名前は、`[:` (否定なら `[:^`) のあとから、最初の `:]` の前までです。
+このテーブルにない名前は、長さによらずエラー `INVALID_POSIX_CHAR_CLASS_NAME` です。
+`[[:a:b:]]` の名前は `a:b` で、エラーです。
+
+> **テストケース**: `posix_bracket_unknown_name`
+>
+> * `/[[:foo:]]/ =~ "a"` => ERROR `INVALID_POSIX_CHAR_CLASS_NAME`
+> * `/[[:^foo:]]/ =~ "a"` => ERROR `INVALID_POSIX_CHAR_CLASS_NAME`
+> * `/[[:abcdefghijklmnopqrst:]]/ =~ "a]"` => ERROR `INVALID_POSIX_CHAR_CLASS_NAME`
+> * `/[[:abcdefghijklmnopqrstu:]]/ =~ "a]"` => ERROR `INVALID_POSIX_CHAR_CLASS_NAME` (onigmo=MATCH `[(0, 2)]`)
+> * `/[[:^abcdefghijklmnopqrstu:]]/ =~ "a]"` => ERROR `INVALID_POSIX_CHAR_CLASS_NAME` (onigmo=MATCH `[(0, 2)]`)
+> * `/[[:a:b:]]/ =~ "a]"` => ERROR `INVALID_POSIX_CHAR_CLASS_NAME` (onigmo=MATCH `[(0, 2)]`)
+> * `/[[:^a:b:]]/ =~ "a]"` => ERROR `INVALID_POSIX_CHAR_CLASS_NAME` (onigmo=MATCH `[(0, 2)]`)
+> * `/[[:alpha:b:]]/ =~ "a]"` => ERROR `INVALID_POSIX_CHAR_CLASS_NAME`
+>
+> Onigmoは、21文字以上の知らない名前や、`:` を含む知らない名前の `[:...:]` を、文字の並びとして読みました ([`unknown_posix_bracket_names_as_characters`](./onigmo_quirks/unknown_posix_bracket_names_as_characters.md))。
+
+名前が空の `[::]` と `[:^:]` は、エラー `EMPTY_POSIX_CHAR_CLASS_NAME` です。
+
+> **テストケース**: `posix_bracket_empty_name`
+>
+> * `/[[::]]/ =~ "a"` => ERROR `EMPTY_POSIX_CHAR_CLASS_NAME`
+> * `/[[:^:]]/ =~ "a"` => ERROR `EMPTY_POSIX_CHAR_CLASS_NAME`
+
+名前の中のエスケープは、名前の外と同じく文字を表し、その文字が名前に入ります ([文字](./characters.md#エスケープシーケンス))。
+`[:\x61lpha:]` は `[:alpha:]` です。
+グループの名前の中のエスケープと同じです ([選択とグループ](./groups.md#キャプチャ))。
+
+> **テストケース**: `posix_bracket_escape_in_name`
+>
+> * `/[[:\x61lpha:]]/ =~ "1a"` => MATCH `[(1, 2)]` (onigmo=ERROR `"invalid POSIX bracket type"`)
+> * `/[[:^\x61lpha:]]/ =~ "a1"` => MATCH `[(1, 2)]` (onigmo=ERROR `"invalid POSIX bracket type"`)
+> * `/[[:alpha:]]/ =~ "1a"` => MATCH `[(1, 2)]` (onigmo=ERROR `"invalid POSIX bracket type"`)
+> * `/[[:\x66oo:]]/ =~ "a"` => ERROR `INVALID_POSIX_CHAR_CLASS_NAME`
+>
+> Onigmoは、名前の中のエスケープを文字として読まず、エラーにしました ([`escapes_in_posix_bracket_names`](./onigmo_quirks/escapes_in_posix_bracket_names.md))。
+
+文字クラスの中の `[.文字.]` と `[=文字=]` (POSIXのcollating elementとequivalence class) は、サポートせず、エラー `UNSUPPORTED_POSIX_BRACKET` です。
+
+> **テストケース**: `posix_bracket_unsupported`
+>
+> * `/[[.a.]]/ =~ "a"` => ERROR `UNSUPPORTED_POSIX_BRACKET` (onigmo=MATCH `[(0, 1)]`)
+> * `/[[=a=]]/ =~ "a"` => ERROR `UNSUPPORTED_POSIX_BRACKET` (onigmo=MATCH `[(0, 1)]`)
+>
+> Onigmoは、`[.a.]` と `[=a=]` を入れ子の文字クラスとして読みました ([`collating_and_equivalence_brackets`](./onigmo_quirks/collating_and_equivalence_brackets.md))。
+
 POSIXブラケットは、デフォルトとフラグ `u` のもとではASCIIの外の文字も含み、フラグ `a` のもとではASCIIの文字だけを含みます。
 文字タイプとは、デフォルトの範囲が逆です。
 
