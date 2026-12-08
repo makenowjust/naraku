@@ -1,8 +1,8 @@
 # Fuzzing
 
 This directory contains the resources for fuzzing Naraku with [libFuzzer](https://llvm.org/docs/LibFuzzer.html).
-The fuzzing runs the functions of Naraku under AddressSanitizer and UBSan on generated inputs, and checks not only that nothing crashes but also that the results agree with the oracles of the tests in C (`test/c`).
-It does not run on CI: run it after a change to the code that it checks.
+The fuzz targets run Naraku under AddressSanitizer and UBSan on generated inputs, and check not only that nothing crashes but also the invariants and the oracles of the tests in C (`test/c`).
+CI only replays the corpus: run the fuzzing after a change to the code that a target checks.
 
 ## Usage
 
@@ -16,19 +16,19 @@ $ bundle exec rake verify:fuzz:merge    # minimize the corpus into verify/fuzz/c
 Options:
 
 - `TARGETS`: the targets (all by default)
-- `TIME`: the seconds of each target
-- `JOBS`: the number of processes of each target
+- `TIME`: the seconds to fuzz each target (30 by default)
+- `JOBS`: the number of libFuzzer processes of each target
 - `MAX_LEN`: the maximum length of an input (4096 by default)
 - `CLANG`: the clang with libFuzzer (Homebrew's LLVM by default, as Apple's clang has no libFuzzer)
-- `CC`: the compiler of `verify:fuzz:replay`
+- `CC`: the compiler of the replay and the seeds
 
-An input that fails a check is written to `build/fuzz/artifacts/<target>/`. To run it again:
+libFuzzer writes an input that fails a check to `build/fuzz/artifacts/<target>/`. To replay it:
 
 ```console
 $ build/fuzz/libfuzzer/bin/<target> build/fuzz/artifacts/<target>/crash-...
 ```
 
-Fix the failure with a test of its own in `test/cases` or `test/c`.
+Fix the cause, and add a test of the failure in `test/cases` or `test/c`.
 
 ## Corpus
 
@@ -45,12 +45,12 @@ Each target in `targets/` fuzzes some functions of Naraku.
 | Target | Functions |
 |--------|-----------|
 | `scheme` | `nk_scheme_*` |
-| `charset` | the properties, the case folding and the case mapping of a character |
+| `charset` | the properties, the case folding and the case mapping of characters |
 | `case_map` | `nk_encoding_case_map` |
 | `normalize` | `nk_encoding_normalize`, `nk_encoding_is_normalized` |
 | `grapheme` | `nk_encoding_grapheme_*` |
 | `names` | `nk_prop_lookup`, `nk_prop_name_lookup`, `nk_encoding_char_name_lookup` |
 | `parser` | `nk_parser_parse`, `nk_parser_postprocess`, `nk_prism_parse_regexp` |
-| `engine` | `ink_program_new`, `ink_match_at`, `nk_search` |
+| `engine` | `ink_program_new`, `ink_match_at`, `ink_search_again`, `nk_search` |
 
 To add a target, write `targets/<name>.c` with `LLVMFuzzerTestOneInput`, reading the input with `fuzz_support.h` and checking between `fuzz_begin` and `fuzz_end`, add its seeds to `seeds.c` if any, and commit its corpus.
