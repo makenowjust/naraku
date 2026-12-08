@@ -1,6 +1,6 @@
 /** The input: encoding; 2 bytes of options (`test_parser_options`); pattern. */
 
-#include "../fuzz_support.h"
+#include "fuzz_support.h"
 
 #define MAX_PATTERN 1024
 

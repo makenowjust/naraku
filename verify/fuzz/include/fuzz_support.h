@@ -12,7 +12,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "../../test/c/test_support.h"
+#include "../../../test/c/test_support.h"
 
 int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size);
 

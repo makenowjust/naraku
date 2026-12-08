@@ -1,4 +1,4 @@
-// For the declaration of the size of the UTF-8 automaton in sources/scheme.c.
+// For the declaration of the size of the UTF-8 automaton in src/scheme.c.
 #include <stdio.h>
 
 #include "../../../src/encoding/scheme/next.c"

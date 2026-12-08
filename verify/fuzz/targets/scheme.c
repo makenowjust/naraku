@@ -2,7 +2,7 @@
  * The input: scheme; offset (bits 0..2), `r` for `1 + r * r` copies (bits 3..7); cache words; 4 bytes of code; data.
  */
 
-#include "../fuzz_support.h"
+#include "fuzz_support.h"
 
 #include <stdio.h>
 #include <stdlib.h>

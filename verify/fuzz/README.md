@@ -53,4 +53,4 @@ Each target in `targets/` fuzzes some functions of Naraku.
 | `parser` | `nk_parser_parse`, `nk_parser_postprocess`, `nk_prism_parse_regexp` |
 | `engine` | `ink_program_new`, `ink_match_at`, `ink_search_again`, `nk_search` |
 
-To add a target, write `targets/<name>.c` with `LLVMFuzzerTestOneInput`, reading the input with `fuzz_support.h` and checking between `fuzz_begin` and `fuzz_end`, add its seeds to `seeds.c` if any, and commit its corpus.
+To add a target, write `targets/<name>.c` with `LLVMFuzzerTestOneInput`, reading the input with `include/fuzz_support.h` and checking between `fuzz_begin` and `fuzz_end`, add its seeds to `src/seeds.c` if any, and commit its corpus.

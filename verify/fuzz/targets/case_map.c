@@ -4,7 +4,7 @@
  * The input: encoding; mode (bit 0), operation (bits 1..3, mod 5), locale (bits 4..6, mod 5); 8 bytes of seed; text.
  */
 
-#include "../fuzz_support.h"
+#include "fuzz_support.h"
 
 #include <stdlib.h>
 

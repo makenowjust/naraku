@@ -2,7 +2,7 @@
  * The input: encoding; mode (bit 0); 8 bytes of seed; text (short: a question may go back to the start).
  */
 
-#include "../fuzz_support.h"
+#include "fuzz_support.h"
 
 #include <stdlib.h>
 

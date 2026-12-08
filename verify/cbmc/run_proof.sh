@@ -25,7 +25,7 @@ log="$out/$name.log"
 mkdir -p "$out"
 
 rows_program="$out/utf_8_trans_rows-$name"
-"${CC:-cc}" -std=c99 -I"$root/include" -o "$rows_program" "$here/sources/utf_8_trans_rows.c" &&
+"${CC:-cc}" -std=c99 -I"$root/include" -o "$rows_program" "$here/src/utf_8_trans_rows.c" &&
   rows=$("$rows_program") || {
   echo "cannot count the rows of nk_scheme_utf_8_trans" >&2
   exit 2
@@ -43,9 +43,9 @@ now() {
   perl -MTime::HiRes=time -e 'printf "%.2f\n", time'
 }
 
-# A harness of a static function includes sources/scheme.c itself.
-sources="$here/sources/scheme.c"
-if grep -q '^#include "../sources/scheme.c"' "$here/proofs/$harness.c"; then
+# A harness of a static function includes src/scheme.c itself.
+sources="$here/src/scheme.c"
+if grep -q '^#include "../src/scheme.c"' "$here/proofs/$harness.c"; then
   sources=
 fi
 

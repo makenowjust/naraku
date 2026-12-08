@@ -28,9 +28,9 @@ HEADERS := $(wildcard $(ROOT)/include/*.h $(ROOT)/include/naraku/*.h $(ROOT)/inc
 LIB_SOURCES := $(wildcard $(ROOT)/src/*.c $(ROOT)/src/*/*.c $(ROOT)/src/*/*/*.c $(ROOT)/src/*/*/*/*.c $(ROOT)/src/*/*/*/*/*.c)
 TEST_SOURCES := $(filter-out %/test_main.c,$(wildcard $(ROOT)/test/c/*.c))
 TEST_HEADERS := $(wildcard $(ROOT)/test/c/*.h)
-SUPPORT_HEADERS := fuzz_support.h $(TEST_HEADERS)
+SUPPORT_HEADERS := $(wildcard include/*.h) $(TEST_HEADERS)
 
-CPPFLAGS := -I$(ROOT)/include -DNARAKU_ASSERTIONS
+CPPFLAGS := -I$(ROOT)/include -Iinclude -DNARAKU_ASSERTIONS
 WARNINGS := -std=c99 -Wall -Werror -Wextra -Wpedantic -Wundef -Wconversion -Wno-missing-braces -Wimplicit-fallthrough
 FUZZ_FLAGS := -g -O1 -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=undefined
 REPLAY_FLAGS := -g -O2
@@ -52,7 +52,7 @@ $(OUT)/$(1)/test/%.o: $(ROOT)/test/c/%.c $$(HEADERS) $$(TEST_HEADERS) Makefile
 	$$(Q) mkdir -p $$(@D)
 	$$(Q) $(2) $$(CPPFLAGS) $$(WARNINGS) $(4) -c -o $$@ $$<
 
-$(OUT)/$(1)/fuzz_support.o $(OUT)/$(1)/replay.o $(OUT)/$(1)/seeds.o: $(OUT)/$(1)/%.o: %.c $$(HEADERS) $$(SUPPORT_HEADERS) Makefile
+$(OUT)/$(1)/fuzz_support.o $(OUT)/$(1)/replay.o $(OUT)/$(1)/seeds.o: $(OUT)/$(1)/%.o: src/%.c $$(HEADERS) $$(SUPPORT_HEADERS) Makefile
 	$$(ECHO) "compiling $$(@:$(ROOT)/%=%)"
 	$$(Q) mkdir -p $$(@D)
 	$$(Q) $(2) $$(CPPFLAGS) $$(WARNINGS) $(4) -c -o $$@ $$<

@@ -2,7 +2,7 @@
  * The input: encoding; mode (bit 0), codes indexed by each 4 bytes, not characters (bit 1); 2 bytes of property; data.
  */
 
-#include "../fuzz_support.h"
+#include "fuzz_support.h"
 
 #include <stdio.h>
 #include <stdlib.h>
