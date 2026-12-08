@@ -1200,7 +1200,8 @@ nk_error_t ink_parse_light(nk_parser_t* parser) {
   ink_stack_base_init(parser);
 
   nk_error_t err = parse_light(&light);
-  if (!parser->recovers_errors) {
+  nk_error_category_t category = nk_error_category(err);
+  if (!parser->recovers_errors || category == NK_ERROR_CATEGORY_RESOURCE || category == NK_ERROR_CATEGORY_INTERNAL) {
     return err;
   }
 

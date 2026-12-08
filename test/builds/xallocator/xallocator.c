@@ -271,9 +271,122 @@ static nk_error_t compile(void) {
   return err;
 }
 
+static nk_error_t compile_by_api(void) {
+  static const struct {
+    const char* source;
+    const nk_encoding_t* enc;
+  } patterns[] = {
+    {"(?i)\\A(?<x>a|ab)(?:[\\p{Greek}c-f]{2,5}+|(?~xy)|[aa])*?(?<!z)\\k<x>b", &nk_encoding_utf_8},
+    {"\\u00E9(?<y>[\\p{Greek}c])\\k<y>", &nk_encoding_euc_jp},
+  };
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (cache == NULL) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  nk_error_t err = NK_SUCCESS;
+  for (size_t i = 0; i < sizeof(patterns) / sizeof(patterns[0]) && err == NK_SUCCESS; i++) {
+    const uint8_t* p = (const uint8_t*)patterns[i].source;
+    nk_pattern_t* pattern = NULL;
+    nk_program_t* prog = NULL;
+    nk_program_t* other = NULL;
+    err = nk_pattern_new(
+      p,
+      p + strlen(patterns[i].source),
+      patterns[i].enc,
+      nk_pattern_options_default(),
+      cache,
+      NULL,
+      &pattern,
+      &prog
+    );
+    if (err == NK_SUCCESS && !nk_pattern_fixed_encoding(pattern)) {
+      err = nk_program_new(pattern, &nk_encoding_euc_jp, cache, NULL, &other);
+    }
+    nk_program_free(other);
+    nk_program_free(prog);
+    nk_pattern_free(pattern);
+  }
+  nk_encoding_cache_free(cache);
+  return err;
+}
+
 static nk_program_t* backtracked;
 static nk_program_t* automata;
 static uint8_t subject[300];
+
+static nk_program_t* by_api[2];
+static uint8_t api_subject[300];
+
+typedef enum {
+  API_SEARCH,
+  API_SEARCH_NEXT,
+  API_SEARCH_BACKWARD,
+  API_MATCH_AT,
+  API_CALL_COUNT,
+} api_call_t;
+
+static nk_error_t search_in_new_state(const nk_program_t* prog, api_call_t call) {
+  nk_matching_state_t* state;
+  nk_error_t err = nk_matching_state_new(&state);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  const size_t len = sizeof(api_subject);
+  size_t captures[2 * 8];
+  size_t next_captures[2 * 8];
+  nk_match_t match = {.captures = captures, .tried_at = 0};
+  nk_match_t next = {.captures = next_captures, .tried_at = 0};
+  bool matched = false;
+  switch (call) {
+    case API_SEARCH:
+    case API_SEARCH_NEXT:
+      err = nk_search(prog, state, api_subject, len, 0, &match, &matched);
+      if (call == API_SEARCH_NEXT && err == NK_SUCCESS && matched) {
+        err = nk_search_next(prog, state, api_subject, len, &match, &next, &matched);
+      }
+      break;
+    case API_SEARCH_BACKWARD:
+      err = nk_search_backward(prog, state, api_subject, len, len, &match, &matched);
+      break;
+    default:
+      err = nk_match_at(prog, state, api_subject, len, 3, &match, &matched);
+      break;
+  }
+  if (err == NK_SUCCESS && !matched) {
+    fprintf(stderr, "no match by the API\n");
+    abort();
+  }
+  nk_matching_state_free(state);
+  return err;
+}
+
+static nk_error_t search_by_api(void) {
+  nk_error_t err = NK_SUCCESS;
+  for (size_t i = 0; i < sizeof(by_api) / sizeof(by_api[0]) && err == NK_SUCCESS; i++) {
+    for (int call = 0; call < API_CALL_COUNT && err == NK_SUCCESS; call++) {
+      err = search_in_new_state(by_api[i], (api_call_t)call);
+    }
+  }
+  return err;
+}
+
+static nk_program_t* program_by_api(const char* source) {
+  const uint8_t* p = (const uint8_t*)source;
+  nk_pattern_t* pattern = NULL;
+  nk_program_t* prog = NULL;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  nk_pattern_options_t options = nk_pattern_options_default();
+  if (
+    cache == NULL ||
+    nk_pattern_new(p, p + strlen(source), &nk_encoding_utf_8, options, cache, NULL, &pattern, &prog) != NK_SUCCESS
+  ) {
+    fprintf(stderr, "the programs to match by the API\n");
+    abort();
+  }
+  nk_pattern_free(pattern);
+  nk_encoding_cache_free(cache);
+  return prog;
+}
 
 static nk_error_t search_by(const nk_program_t* prog, ink_engine_t engine, ink_memo_mode_t memo) {
   nk_matching_state_t* state;
@@ -362,6 +475,16 @@ int main(void) {
   check_use(match, "match");
   nk_program_free(automata);
   nk_program_free(backtracked);
+  check_use(compile_by_api, "compile_by_api");
+  fail_at = SIZE_MAX;
+  by_api[0] = program_by_api("(?<x>a)(?:\\k<x>|[\\p{Greek}c])*?b");
+  by_api[1] = program_by_api("(?:a|a[\\p{Greek}c])*b");
+  for (size_t i = 0; i < sizeof(api_subject); i++) {
+    api_subject[i] = i % 3 == 2 ? 'b' : 'a';
+  }
+  check_use(search_by_api, "search_by_api");
+  nk_program_free(by_api[1]);
+  nk_program_free(by_api[0]);
   check(size_mismatches == 0, "the sizes given to the sized functions are those of the blocks");
   check(unsized_calls == 0, "Naraku gives the sizes (no call of NARAKU_XREALLOC or NARAKU_XFREE)");
   check(unknown_pointers == 0, "Naraku frees only the blocks of the allocator");
