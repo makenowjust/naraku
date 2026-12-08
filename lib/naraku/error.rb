@@ -32,6 +32,25 @@ module Naraku
     end
   end
 
+  module Diagnostics # :nodoc:
+    # `message` with the place of `length` bytes from the byte `offset` of
+    # `pattern`, as `Naraku::ParseError` shows it.
+    def self.message(message, offset, length, pattern, enc)
+      len = length || 0
+      msg = len.positive? ? "#{message} (at span #{offset}...#{offset + len})" : "#{message} (at offset #{offset})"
+      shows_details =
+        offset && offset >= 0 && enc.min_len == 1 && pattern&.each_byte&.all? { |b| (0x20...0x7F).include?(b) }
+
+      if shows_details
+        msg << "\n  /#{pattern}/\n"
+        msg << "   #{' ' * offset}^#{'~' * ((len.positive? ? len : 1) - 1)}"
+      end
+
+      msg
+    end
+  end
+  private_constant :Diagnostics
+
   # An error of parsing a pattern. For a pattern of the printable ASCII
   # characters in an encoding whose characters are one byte at least, the
   # message also shows the pattern with a mark under the place.
@@ -70,31 +89,7 @@ module Naraku
       @execution_settings = execution_settings
       @limits = limits
       @errors = errors
-      super(build_message)
-    end
-
-    private
-
-    def build_message
-      err_msg = C.error_message(@code)
-
-      len = @length || 0
-      span_end = @offset + len
-      msg = if len.positive?
-              "#{err_msg} (at span #{@offset}...#{span_end})"
-            else
-              "#{err_msg} (at offset #{@offset})"
-            end
-      shows_details =
-        @offset && @offset >= 0 && @enc.min_len == 1 && @pattern&.each_byte&.all? { |b| (0x20...0x7F).include?(b) }
-
-      if shows_details
-        msg << "\n  /#{@pattern}/\n"
-        marker_len = (len.positive? ? len : 1) - 1
-        msg << "   #{' ' * @offset}^#{'~' * marker_len}"
-      end
-
-      msg
+      super(Diagnostics.message(C.error_message(code), offset, length, pattern, enc))
     end
   end
 
@@ -110,8 +105,9 @@ module Naraku
     C.constants.grep(/\AWARN_/).each { const_set(it.to_s.delete_prefix('WARN_'), C.const_get(it)) }
   end
 
-  # A warning of parsing a pattern (`nk_parser_warning_t`).
-  Warning = Data.define(:code, :offset, :length)
+  # A warning of parsing a pattern (`nk_parser_warning_t`). Its message is in
+  # the form of that of `Naraku::ParseError`.
+  Warning = Data.define(:code, :offset, :length, :pattern, :enc)
 
   class Warning
     ##
@@ -124,9 +120,13 @@ module Naraku
     #
     # In bytes.
 
-    # The message of the code of the warning (`nk_warning_message`).
-    def message
-      C.warning_message(code)
-    end
+    ##
+    # :attr_reader: enc
+    #
+    # A `Naraku::Encoding`.
+
+    # The message of the code of the warning (`nk_warning_message`) with its
+    # place in the pattern.
+    def message = Diagnostics.message(C.warning_message(code), offset, length, pattern, enc)
   end
 end

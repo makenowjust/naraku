@@ -83,7 +83,7 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::PatternLimits](Naraku/PatternLimits.md) | 1 | 2 | 6 | 3 |
 | [Naraku::Program](Naraku/Program.md) | 0 | 0 | 14 | 1 |
 | [Naraku::Regexp](Naraku/Regexp.md) | 0 | 1 | 10 | 0 |
-| [Naraku::Warning](Naraku/Warning.md) | 0 | 0 | 4 | 1 |
+| [Naraku::Warning](Naraku/Warning.md) | 0 | 0 | 6 | 2 |
 | [Naraku::WarningCode](Naraku/WarningCode.md) | 10 | 0 | 0 | 0 |
 
 ## Without a description
@@ -134,7 +134,7 @@ Ruby by the functions of `Naraku::C`.
 - [Naraku::ParseResult](Naraku/ParseResult.md): `#has_named_captures?`, `#warnings`
 - [Naraku::PatternLimits](Naraku/PatternLimits.md): `.from_ext`, `#max_interval_bound`, `#to_ext`
 - [Naraku::Program](Naraku/Program.md): `#encoding`
-- [Naraku::Warning](Naraku/Warning.md): `#code`
+- [Naraku::Warning](Naraku/Warning.md): `#code`, `#pattern`
 
 ## Writing the descriptions
 

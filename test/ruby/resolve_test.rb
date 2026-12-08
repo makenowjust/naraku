@@ -27,7 +27,7 @@ class ResolveTest < Minitest::Test
     assert false, "Expected Naraku::ParseError to be raised for #{pattern.inspect}"
   end
 
-  def places_of(warnings) = warnings.map { [it.message, it.offset, it.length] }
+  def places_of(warnings) = warnings.map { [Naraku::C.warning_message(it.code), it.offset, it.length] }
 
   def test_named_capture_are_renumbered_and_numbered_capture_becomes_group
     parsed = parse('(?<a>x)(y)(?<b>z)')

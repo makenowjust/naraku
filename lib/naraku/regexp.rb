@@ -168,7 +168,7 @@ module Naraku
       raise ParseError.new(
         error[:error], error[:offset], error[:length],
         pattern: @pattern, enc:,
-        warnings: Parsing.warnings(error[:warnings]), execution_settings: Parsing.execution_settings(error[:execution_settings]),
+        warnings: Parsing.warnings(error[:warnings], @pattern, enc), execution_settings: Parsing.execution_settings(error[:execution_settings]),
         limits: PatternLimits.from_ext(error[:limits])
       )
     end
@@ -198,7 +198,7 @@ module Naraku
 
     def pattern_error(error, enc)
       ParseError.new(error[:error], error[:offset], error[:length], pattern: @pattern, enc:,
-                                                                    warnings: Parsing.warnings(C.pattern_warnings(@c_pattern)),
+                                                                    warnings: Parsing.warnings(C.pattern_warnings(@c_pattern), @pattern, @source_enc),
                                                                     execution_settings: Parsing.execution_settings(C.pattern_execution_settings(@c_pattern)))
     end
 

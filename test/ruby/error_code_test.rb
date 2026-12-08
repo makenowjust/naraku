@@ -60,12 +60,24 @@ class ErrorCodeTest < Minitest::Test
     warnings = Naraku.parse('\\i]', Naraku::Encoding::UTF_8).warnings
     assert_equal [Naraku::WarningCode::UNKNOWN_ESCAPE, Naraku::WarningCode::LITERAL_RIGHT_BRACKET_OUTSIDE_CHAR_CLASS],
                  warnings.map(&:code)
-    assert_equal ['unknown escape sequence', 'literal `]` outside character class'], warnings.map(&:message)
     assert_equal([[0, 2], [2, 1]], warnings.map { [it.offset, it.length] })
+    assert_equal ['\\i]', '\\i]'], warnings.map(&:pattern)
+    assert_equal [Naraku::Encoding::UTF_8] * 2, warnings.map(&:enc)
+  end
+
+  def test_message_of_parser_warning
+    warnings = Naraku.parse('\\i]', Naraku::Encoding::UTF_8).warnings
+    assert_equal ["unknown escape sequence (at span 0...2)\n  /\\i]/\n   ^~",
+                  "literal `]` outside character class (at span 2...3)\n  /\\i]/\n     ^"], warnings.map(&:message)
+    warning = Naraku::Warning.new(code: Naraku::WarningCode::UNKNOWN_ESCAPE, offset: 1, length: 0, pattern: 'ab',
+                                  enc: Naraku::Encoding::UTF_8)
+    assert_equal "unknown escape sequence (at offset 1)\n  /ab/\n    ^", warning.message
+    assert_equal ['unknown escape sequence (at span 3...5)'], Naraku.parse("\u3042\\i", Naraku::Encoding::UTF_8).warnings.map(&:message)
   end
 
   def test_warning_is_a_value
-    warning = Naraku::Warning.new(code: Naraku::WarningCode::UNKNOWN_ESCAPE, offset: 0, length: 2)
+    warning = Naraku::Warning.new(code: Naraku::WarningCode::UNKNOWN_ESCAPE, offset: 0, length: 2, pattern: '\\i',
+                                  enc: Naraku::Encoding::UTF_8)
     assert_equal warning, Naraku.parse('\\i', Naraku::Encoding::UTF_8).warnings.first
     refute_kind_of Exception, warning
     assert_raises(ArgumentError) { Naraku::Warning.new(code: 0, offset: 0) }
@@ -73,11 +85,10 @@ class ErrorCodeTest < Minitest::Test
 
   def test_codes_are_of_warnings
     assert_equal (0...warning_codes.size).to_a, warning_codes.values.sort
-    message = ->(code) { Naraku::Warning.new(code:, offset: 0, length: 0).message }
     warning_codes.each do |name, code|
-      refute_equal 'BUG: unknown warning', message.call(code), name
+      refute_equal 'BUG: unknown warning', Naraku::C.warning_message(code), name
     end
-    assert_equal 'BUG: unknown warning', message.call(warning_codes.size)
+    assert_equal 'BUG: unknown warning', Naraku::C.warning_message(warning_codes.size)
   end
 
   def test_category_of_codes

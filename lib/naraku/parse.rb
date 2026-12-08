@@ -140,7 +140,9 @@ module Naraku
       options.merge(case_fold: options[:case_fold].to_ext, limits: options[:limits].to_ext, stack_base: 0)
     end
 
-    def self.warnings(warnings) = warnings.map { Warning.new(code: it[:warning], **it.except(:warning)) }
+    def self.warnings(warnings, pattern, enc)
+      warnings.map { Warning.new(code: it[:warning], **it.except(:warning), pattern:, enc:) }
+    end
 
     def self.execution_settings(settings)
       specified = settings[:specified]
@@ -245,7 +247,7 @@ module Naraku
         e
       end
       # What was read up to an error, as C can read it after the error.
-      warnings = Parsing.warnings(C.parser_warnings(parser))
+      warnings = Parsing.warnings(C.parser_warnings(parser), pattern, enc)
       execution_settings = Parsing.execution_settings(C.parser_execution_settings(parser))
       fields = C.parser_t(parser)
       limits = PatternLimits.from_ext(fields[:limits])
@@ -277,7 +279,7 @@ module Naraku
     capture_names_map = {}
     callbacks = {
       data: nil,
-      warning: ->(_, code, offset, length) { warnings << Warning.new(code:, offset:, length:) },
+      warning: ->(_, code, offset, length) { warnings << Warning.new(code:, offset:, length:, pattern:, enc:) },
       named_capture: lambda do |_, name, name_offset, name_length, capture_nums|
         capture_names_map[name] = capture_entries.size
         capture_entries << CaptureEntry.new(name:, name_offset:, name_length:, capture_nums:)
