@@ -29,6 +29,15 @@ static size_t plain_pair(const uint8_t* str, size_t from, size_t end, size_t k1,
   return end;
 }
 
+static size_t plain_rpair(const uint8_t* str, size_t from, size_t end, size_t k1, uint8_t b1, size_t k2, uint8_t b2) {
+  for (size_t at = end; at > from; at--) {
+    if (str[at - 1 + k1] == b1 && str[at - 1 + k2] == b2) {
+      return at - 1;
+    }
+  }
+  return SIZE_MAX;
+}
+
 typedef enum {
   STRING_RANDOM,
   STRING_DENSE,
@@ -93,8 +102,10 @@ static void test_find_bytes(const void* arg) {
 static const size_t PAIR_OFFSETS[] = {0, 1, 2, 7, 15, 16, 17, 33};
 #define NUM_PAIR_OFFSETS (sizeof(PAIR_OFFSETS) / sizeof(PAIR_OFFSETS[0]))
 
+#define PAIR_FMT "pair %02X at %zu, %02X at %zu in %s from %zu to %zu: %zu, not %zu"
+
 static void check_pair(const uint8_t* str, size_t len, size_t end, size_t k1, uint8_t b1, size_t k2, uint8_t b2) {
-  const char* fmt = "pair %02X at %zu, %02X at %zu in %s from %zu to %zu: %zu, not %zu";
+  const char* fmt = PAIR_FMT;
   for (size_t from = 0; from <= end; from++) {
     size_t expected = plain_pair(str, from, end, k1, b1, k2, b2);
     size_t found = ink_find_pair(str, from, end, k1, b1, k2, b2);
@@ -106,6 +117,11 @@ static void check_pair(const uint8_t* str, size_t len, size_t end, size_t k1, ui
       size_t adaptive = ink_find_pair_adaptive(&scans[j], str, from, end, k1, b1, k2, b2);
       CHECK(adaptive == expected, fmt, b1, k1, b2, k2, test_hex(str, len), from, end, adaptive, expected);
     }
+    expected = plain_rpair(str, from, end, k1, b1, k2, b2);
+    found = ink_rfind_pair(str, from, end, k1, b1, k2, b2);
+    scalar = ink_rfind_pair_scalar(str, from, end, k1, b1, k2, b2);
+    CHECK(found == expected, "back: " PAIR_FMT, b1, k1, b2, k2, test_hex(str, len), from, end, found, expected);
+    CHECK(scalar == expected, "back: " PAIR_FMT, b1, k1, b2, k2, test_hex(str, len), from, end, scalar, expected);
   }
   ink_pair_scan_t scans[2] = {ink_pair_scan_begin(0), {0}};
   for (size_t j = 0; j < 2; j++) {
@@ -322,6 +338,21 @@ static void check_teddy(const uint8_t* lits, size_t lits_len, const uint8_t* str
     const char* fmt = "literals %s in %s from %zu: %zu, not %zu";
     CHECK(found == expected, fmt, test_hex(lits, lits_len), test_hex(str, len), from, found, expected);
     CHECK(scalar == expected, fmt, test_hex(lits, lits_len), test_hex(str, len), from, scalar, expected);
+  }
+  static const size_t FROMS[] = {0, 1, 17};
+  for (size_t f = 0; f < sizeof(FROMS) / sizeof(FROMS[0]) && FROMS[f] <= len + 1; f++) {
+    size_t from = FROMS[f];
+    size_t last = SIZE_MAX;
+    for (size_t upto = from; upto <= len + 1; upto++) {
+      if (upto < len && literal_at(lits, lits_len, str, len, upto)) {
+        last = upto;
+      }
+      size_t found = ink_teddy_rfind(&teddy, lits, str, len, from, upto);
+      size_t scalar = ink_teddy_rfind_scalar(&teddy, lits, str, len, from, upto);
+      const char* fmt = "literals %s in %s back from %zu to %zu: %zu, not %zu";
+      CHECK(found == last, fmt, test_hex(lits, lits_len), test_hex(str, len), upto, from, found, last);
+      CHECK(scalar == last, fmt, test_hex(lits, lits_len), test_hex(str, len), upto, from, scalar, last);
+    }
   }
 }
 

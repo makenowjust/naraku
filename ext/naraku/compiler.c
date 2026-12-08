@@ -1708,6 +1708,7 @@ static VALUE automaton_body(VALUE arg) {
       UINT2NUM(nfa.value.search_start),
       nfa_states_to_ruby(nfa.value.reverse_states),
       UINT2NUM(nfa.value.reverse_start),
+      UINT2NUM(nfa.value.reverse_search_start),
       classes_to_ruby(nfa.value.alphabet),
     };
     nfa_value = rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
@@ -1846,6 +1847,7 @@ static VALUE prefilter_body(VALUE arg) {
     UINT2NUM(fields.head),
     UINT2NUM(fields.min_len),
     UINT2NUM(fields.max_to_end),
+    UINT2NUM(fields.max_reach),
   };
   VALUE strs = rb_ary_new_capa((long)ir.strs->len);
   for (size_t i = 0; i < ir.strs->len; i++) {

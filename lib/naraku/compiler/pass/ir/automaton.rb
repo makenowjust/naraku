@@ -22,8 +22,8 @@ module Naraku
       #   %a{fields: states root}
       #   type rooted = [Array[state], usize]
       #
-      #   %a{fields: states start search_start reverse_states reverse_start alphabet}
-      #   type nfa = [Array[Alphabet::nfa_state], u32, u32, Array[Alphabet::nfa_state], u32, Alphabet::classes?]
+      #   %a{fields: states start search_start reverse_states reverse_start reverse_search_start alphabet}
+      #   type nfa = [Array[Alphabet::nfa_state], u32, u32, Array[Alphabet::nfa_state], u32, u32, Alphabet::classes?]
       #
       #   # `reverse` finds where the matches of X that end at the nearest end
       #   # begin.
@@ -115,12 +115,11 @@ module Naraku
         states, start = forward(0)
         states, start = unfold_loops(states, start)
         reverse_states, reverse_start = reverse_of(states, start)
-        search_start = states.size
-        states << [:split, 0, start, search_start + 1]
-        states << [:set, @ir.set([0..CodeRanges::MAX_CODE]), search_start, 0]
+        search_start = add_search(states, start)
+        reverse_search_start = reverse_states.empty? ? reverse_start : add_search(reverse_states, reverse_start)
         nfa = nfa_states(states)
         alphabet = Alphabet.of(@ir, nfa)
-        [nfa, start, search_start, nfa_states(reverse_states), reverse_start, alphabet]
+        [nfa, start, search_start, nfa_states(reverse_states), reverse_start, reverse_search_start, alphabet]
       rescue TooLarge
         @too_large = true
         nil
@@ -309,6 +308,14 @@ module Naraku
         reverse(states, start)
       rescue Unsupported
         [[], 0]
+      end
+
+      #: (Array[state] states, usize start) -> usize
+      def add_search(states, start)
+        search_start = states.size
+        states << [:split, 0, start, search_start + 1]
+        states << [:set, @ir.set([0..CodeRanges::MAX_CODE]), search_start, 0]
+        search_start
       end
 
       # The argument of SPLIT is its other state.

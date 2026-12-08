@@ -1827,6 +1827,7 @@ nk_error_t ink_vm_match_at(
   size_t len,
   size_t pos,
   size_t begin_of_matching,
+  bool again,
   nk_match_t* match,
   bool* matched
 ) {
@@ -1835,9 +1836,9 @@ nk_error_t ink_vm_match_at(
   if (err != NK_SUCCESS) {
     return err;
   }
-  ink_memo_begin_search(state, prog, str, len, pos, begin_of_matching, false);
+  ink_memo_begin_search(state, prog, str, len, pos, begin_of_matching, again ? INK_MEMO_AGAIN_BEFORE : INK_MEMO_FRESH);
   if (prog->num_shortest_matches > 0) {
-    ink_absences_begin_search(state, prog, str, len, pos, false);
+    ink_absences_begin_search(state, prog, str, len, pos, again);
   }
   run_result_t result;
   size_t at;
@@ -1866,7 +1867,7 @@ nk_error_t ink_vm_search(
   if (err != NK_SUCCESS) {
     return err;
   }
-  ink_memo_begin_search(state, prog, str, len, start, begin_of_matching, again);
+  ink_memo_begin_search(state, prog, str, len, start, begin_of_matching, again ? INK_MEMO_AGAIN_AFTER : INK_MEMO_FRESH);
   nk_scheme_t s = prog->enc->scheme;
   bool ascii = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
   ink_prefilter_cursor_t cursor;

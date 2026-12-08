@@ -6,7 +6,7 @@ module Naraku
     # at the end of the string, and the blocks that every path to a match goes
     # through. The contents of the lookarounds read nothing, and the least of a
     # block may be fewer bytes than any matching reads.
-    class Lengths # :nodoc:
+    class Lengths # :nodoc: # rubocop:disable Metrics/ClassLength
       # @rbs!
       #   %a{fields: min max}
       #   type length = [usize, usize?]
@@ -44,6 +44,7 @@ module Naraku
       attr_reader :max #: usize?
       attr_reader :end_anchor #: end_anchor
       attr_reader :required_blocks #: Array[usize]
+      attr_reader :reach #: usize?
 
       # @rbs @ir: IR
       # @rbs @enc: C::Encoding
@@ -73,6 +74,7 @@ module Naraku
         @min, @max = match_lengths
         @end_anchor = end_anchor_of(end_rank)
         @required_blocks = dominators
+        @reach = longest_reach
         @edges.clear
         @weights.clear
         @preds.clear
@@ -420,6 +422,76 @@ module Naraku
           end
         end
         order
+      end
+
+      #: () -> usize?
+      def longest_reach
+        n = @ir.blocks.size
+        ins = Array.new(n, 0) #: Array[usize]
+        seen = Array.new(n, false)
+        seen[0] = true
+        queue = [0] #: Array[usize]
+        k = 0 #: usize
+        while k < queue.size
+          block = queue[k]
+          k += 1
+          return nil if @ir.blocks[block].term.is_a?(IR::Call)
+
+          reach_successors(block).each do |succ|
+            ins[succ] += 1
+            next if seen[succ]
+
+            seen[succ] = true
+            queue << succ
+          end
+        end
+        return nil unless ins[0].zero?
+
+        dists = Array.new(n, 0) #: Array[usize]
+        order = [0] #: Array[usize]
+        most = 0 #: usize
+        k = 0
+        while k < order.size
+          block = order[k]
+          k += 1
+          dist = dists[block]
+          @ir.blocks[block].ops.each do |op|
+            bytes = reach_length(op)
+            return nil unless bytes
+
+            dist += bytes
+          end
+          most = [most, dist].max
+          reach_successors(block).each do |succ|
+            dists[succ] = [dists[succ], dist].max
+            ins[succ] -= 1
+            order << succ if ins[succ].zero?
+          end
+        end
+        order.size == queue.size ? most : nil
+      end
+
+      #: (usize block) -> Array[usize]
+      def reach_successors(block)
+        succs = [] #: Array[usize]
+        @edges[block].each { |(succ, _)| succs << succ } # rubocop:disable Style/MapIntoArray
+        term = @ir.blocks[block].term
+        case term
+        when IR::NegLook, IR::ShortestMatch then succs << term.body
+        end
+        succs
+      end
+
+      #: (IR::op op) -> usize?
+      def reach_length(op)
+        case op
+        when IR::StrBack, IR::CharSetBack, IR::AnyBack, IR::AnyButNewlineBack, IR::StrFoldBack, IR::GraphemeClusterBack,
+             IR::BackRefBack, IR::BackRefFoldBack, IR::BackRefLevelBack, IR::BackRefLevelFoldBack
+          0
+        else
+          _, max = op_length(op)
+          max
+        end
       end
 
       #: () -> length

@@ -179,4 +179,17 @@ nk_error_t ink_dfa_first(
   ink_dfa_result_t* result
 );
 
+/** The caller checks that the position found is a boundary of the characters read forward. */
+nk_error_t ink_dfa_last_begin(
+  const nk_program_t* prog,
+  ink_dfa_t* reverse,
+  ink_check_t* check,
+  size_t cache_limit,
+  const uint8_t* str,
+  size_t len,
+  size_t limit,
+  size_t* found,
+  ink_dfa_result_t* result
+);
+
 #endif

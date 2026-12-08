@@ -121,6 +121,88 @@ ink_needle_find(const nk_program_t* prog, ink_prefilter_cursor_t* cur, const uin
   return SIZE_MAX;
 }
 
+static inline size_t ink_scan_begin_back(const ink_prefilter_cursor_t* cur, size_t end) {
+  return end > cur->scan_left ? end - cur->scan_left : 0;
+}
+
+static inline size_t ink_needle_find_back(
+  const nk_program_t* prog,
+  ink_prefilter_cursor_t* cur,
+  const uint8_t* str,
+  size_t len,
+  size_t upto
+) {
+  const ink_prefilter_t* pf = &prog->prefilter;
+  const ink_str_t* s = &prog->strs[pf->str];
+  const uint8_t* s_bytes = ink_str_bytes(prog, pf->str);
+  if (pf->kind == INK_PREFILTER_LITERAL) {
+    size_t n = s->len;
+    if (len < n) {
+      return SIZE_MAX;
+    }
+    size_t end = (upto < len - n ? upto : len - n) + 1;
+    size_t k1 = pf->offset;
+    size_t k2 = pf->offset2;
+    while (end > 0) {
+      size_t piece = ink_scan_begin_back(cur, end);
+      size_t found = ink_rfind_pair(str, piece, end, k1, s_bytes[k1], k2, s_bytes[k2]);
+      size_t next = found == SIZE_MAX ? piece : found;
+      if (!ink_scan_count(cur, next, end)) {
+        return SIZE_MAX;
+      }
+      if (found != SIZE_MAX && memcmp(str + found, s_bytes, n) == 0) {
+        return found;
+      }
+      end = next;
+    }
+    return SIZE_MAX;
+  }
+  if (pf->kind == INK_PREFILTER_LITERALS) {
+    size_t end = (upto < len ? upto : len) + 1;
+    while (end > 0) {
+      size_t piece = ink_scan_begin_back(cur, end);
+      size_t found = ink_teddy_rfind(prog->prefilter_teddy, s_bytes, str, len, piece, end - 1);
+      if (!ink_scan_count(cur, found == SIZE_MAX ? piece : found, end)) {
+        return SIZE_MAX;
+      }
+      if (found != SIZE_MAX) {
+        return found;
+      }
+      end = piece;
+    }
+    return SIZE_MAX;
+  }
+  size_t n = s->len / 32;
+  if (len < n) {
+    return SIZE_MAX;
+  }
+  const uint8_t* sets = s_bytes;
+  size_t at = upto < len - n ? upto : len - n;
+  size_t counted = at;
+  for (;;) {
+    if (counted - at >= cur->scan_left) {
+      if (!ink_scan_count(cur, at, counted)) {
+        return SIZE_MAX;
+      }
+      counted = at;
+    }
+    size_t i = 0;
+    while (i < n && ((sets[32 * i + (str[at + i] >> 3)] >> (str[at + i] & 7)) & 1) != 0) {
+      i++;
+    }
+    if (i == n) {
+      return ink_scan_count(cur, at, counted) ? at : SIZE_MAX;
+    }
+    size_t shift = at == 0 ? 1 : prog->prefilter_back_shift[str[at - 1]];
+    if (shift > at) {
+      break;
+    }
+    at -= shift;
+  }
+  (void)ink_scan_count(cur, at, counted);
+  return SIZE_MAX;
+}
+
 static inline size_t
 ink_needle_after(const nk_program_t* prog, ink_prefilter_cursor_t* cur, const uint8_t* str, size_t len, size_t from) {
   if (cur->needle_from == SIZE_MAX || from < cur->needle_from || from > cur->needle_at) {

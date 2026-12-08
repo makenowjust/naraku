@@ -1776,6 +1776,7 @@ typedef struct {
   uint32_t search_start;
   ink_alphabet_nfa_state_array_t* reverse_states;
   uint32_t reverse_start;
+  uint32_t reverse_search_start;
   ink_alphabet_classes_optional_t alphabet;
 } ink_automaton_nfa_t;
 
@@ -1950,6 +1951,7 @@ typedef struct {
   uint32_t head;
   uint32_t min_len;
   uint32_t max_to_end;
+  uint32_t max_reach;
 } ink_prefilter_fields_t;
 
 /**
@@ -3034,6 +3036,7 @@ typedef struct {
   size_t max;
   ink_lengths_end_anchor_t end_anchor;
   ink_usize_array_t* required_blocks;
+  size_t reach;
   ink_ir_t* ir;
   const nk_encoding_t* enc;
   ink_lengths_folded_str_to_lengths_length_map_t* fold_lengths;

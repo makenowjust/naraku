@@ -72,6 +72,14 @@ static nk_error_t ink_automaton_reverse_of(
   size_t start,
   ink_automaton_rooted_t* out_result
 );
+static nk_error_t ink_automaton_add_search(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_automaton_t* self,
+  ink_automaton_state_array_t* states,
+  size_t start,
+  size_t* out_result
+);
 static nk_error_t ink_automaton_nfa_states(
   ink_compiler_t* compiler,
   nk_arena_t* arena,
@@ -331,85 +339,64 @@ static nk_error_t ink_automaton_to_a_body(
   ink_automaton_nfa_optional_t* out_result
 ) {
   nk_error_t err;
-  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   err = ink_automaton_check_constructions(compiler, arena, self, 0);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    return err;
   }
   ink_automaton_rooted_t rooted;
   err = ink_automaton_forward(compiler, arena, self, 0, &rooted);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    return err;
   }
   ink_automaton_state_array_t* states = rooted.states;
   size_t start = rooted.root;
   ink_automaton_rooted_t rooted_2;
   err = ink_automaton_unfold_loops(compiler, arena, self, states, start, &rooted_2);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    return err;
   }
   states = rooted_2.states;
   start = rooted_2.root;
   ink_automaton_rooted_t rooted_3;
   err = ink_automaton_reverse_of(compiler, arena, self, states, start, &rooted_3);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    return err;
   }
   ink_automaton_state_array_t* reverse_states = rooted_3.states;
   size_t reverse_start = rooted_3.root;
-  size_t search_start = states->len;
-  INK_ASSERT(search_start <= SIZE_MAX - 1);
-  err = ink_automaton_state_array_push(
-    compiler,
-    scratch,
-    states,
-    (ink_automaton_state_t){.op = INK_AUTOMATON_OP_SPLIT, .arg = 0, .next = start, .alt = search_start + 1}
-  );
+  size_t search_start;
+  err = ink_automaton_add_search(compiler, arena, self, states, start, &search_start);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    return err;
   }
-  size_t set;
-  ink_range_array_t* array;
-  err = ink_range_array_new(compiler, scratch, &array);
-  if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
-  }
-  err = ink_range_array_push(compiler, scratch, array, (nk_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE});
-  if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
-  }
-  err = ink_ir_set(compiler, arena, self->ir, array, &set);
-  if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
-  }
-  err = ink_automaton_state_array_push(
-    compiler,
-    scratch,
-    states,
-    (ink_automaton_state_t){.op = INK_AUTOMATON_OP_SET, .arg = set, .next = search_start, .alt = 0}
-  );
-  if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+  size_t reverse_search_start;
+  if (reverse_states->len == 0) {
+    reverse_search_start = reverse_start;
+  } else {
+    err = ink_automaton_add_search(compiler, arena, self, reverse_states, reverse_start, &reverse_search_start);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
   }
   ink_alphabet_nfa_state_array_t* nfa;
   err = ink_automaton_nfa_states(compiler, arena, states, &nfa);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    return err;
   }
   ink_alphabet_classes_optional_t alphabet;
   err = ink_alphabet_of(compiler, arena, self->ir, nfa, &alphabet);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    return err;
   }
   INK_ASSERT(start <= UINT32_MAX);
   INK_ASSERT(search_start <= UINT32_MAX);
   ink_alphabet_nfa_state_array_t* nfa_states;
   err = ink_automaton_nfa_states(compiler, arena, reverse_states, &nfa_states);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    return err;
   }
   INK_ASSERT(reverse_start <= UINT32_MAX);
+  INK_ASSERT(reverse_search_start <= UINT32_MAX);
   *out_result = (ink_automaton_nfa_optional_t){
     .present = true,
     .value = (ink_automaton_nfa_t){
@@ -418,10 +405,11 @@ static nk_error_t ink_automaton_to_a_body(
       .search_start = (uint32_t)search_start,
       .reverse_states = nfa_states,
       .reverse_start = (uint32_t)reverse_start,
+      .reverse_search_start = (uint32_t)reverse_search_start,
       .alphabet = alphabet
     }
   };
-  return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+  return NK_SUCCESS;
 }
 
 nk_error_t ink_automaton_to_a(
@@ -1077,6 +1065,55 @@ static nk_error_t ink_automaton_reverse_of(
     return NK_SUCCESS;
   }
   return err;
+}
+
+static nk_error_t ink_automaton_add_search(
+  ink_compiler_t* compiler,
+  nk_arena_t* arena,
+  ink_automaton_t* self,
+  ink_automaton_state_array_t* states,
+  size_t start,
+  size_t* out_result
+) {
+  nk_error_t err;
+  nk_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  size_t search_start = states->len;
+  INK_ASSERT(search_start <= SIZE_MAX - 1);
+  err = ink_automaton_state_array_push(
+    compiler,
+    arena,
+    states,
+    (ink_automaton_state_t){.op = INK_AUTOMATON_OP_SPLIT, .arg = 0, .next = start, .alt = search_start + 1}
+  );
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  size_t set;
+  ink_range_array_t* array;
+  err = ink_range_array_new(compiler, scratch, &array);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  err = ink_range_array_push(compiler, scratch, array, (nk_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE});
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  err = ink_ir_set(compiler, arena, self->ir, array, &set);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  err = ink_automaton_state_array_push(
+    compiler,
+    arena,
+    states,
+    (ink_automaton_state_t){.op = INK_AUTOMATON_OP_SET, .arg = set, .next = search_start, .alt = 0}
+  );
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  *out_result = search_start;
+  return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
 /**

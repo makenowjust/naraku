@@ -119,8 +119,9 @@ module Naraku
     end
 
     def nfa_args(nfa)
-      states, start, search_start, reverse_states, reverse_start, alphabet = nfa
-      [states_args(states), start, search_start, states_args(reverse_states), reverse_start, alphabet]
+      states, start, search_start, reverse_states, reverse_start, reverse_search_start, alphabet = nfa
+      [states_args(states), start, search_start, states_args(reverse_states), reverse_start, reverse_search_start,
+       alphabet]
     end
 
     def absences_args(absences)

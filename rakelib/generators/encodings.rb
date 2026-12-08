@@ -11,6 +11,8 @@ module Generators
     PRISM_SOURCE_GLOBS = %w[src/prism/**/*.c].freeze
     ENGINE_SOURCE_GLOBS = %w[src/engine/**/*.c].freeze
     COMPILER_SOURCE_GLOBS = %w[src/compiler/**/*.c].freeze
+    ONIGMO_SOURCE_GLOBS = %w[src/onigmo/api.c].freeze
+    ONIGMO_ENCODING_SOURCE_GLOBS = %w[src/onigmo/encodings.c].freeze
 
     module_function
 
@@ -97,7 +99,10 @@ module Generators
       prism = Dir.glob(PRISM_SOURCE_GLOBS)
       engine = Dir.glob(ENGINE_SOURCE_GLOBS)
       compiler = Dir.glob(COMPILER_SOURCE_GLOBS)
-      common = Dir.glob('src/**/*.c') - encodings_by_source.keys - syntax - prism - engine - compiler
+      onigmo = Dir.glob(ONIGMO_SOURCE_GLOBS)
+      onigmo_encodings = Dir.glob(ONIGMO_ENCODING_SOURCE_GLOBS)
+      common = Dir.glob('src/**/*.c') - encodings_by_source.keys - syntax - prism - engine - compiler - onigmo -
+               onigmo_encodings
       missing = encodings_by_source.keys.reject { File.exist?(it) }
       raise "missing sources: #{missing.join(' ')}" unless missing.empty?
 
@@ -129,6 +134,10 @@ module Generators
         - NARAKU_ENGINE_SOURCES: the matching, on the common sources.
         - NARAKU_COMPILER_SOURCES: the compiler, on the common sources and the
           sources of the parser.
+        - NARAKU_ONIGMO_SOURCES: the API of Onigmo, on the common sources and the
+          sources of the parser, the matching and the compiler.
+        - NARAKU_ONIGMO_ENCODING_SOURCES: the encodings of Onigmo, for a host
+          that does not define them.
         - NARAKU_INIT_ENCODINGS: the encodings that point to the data of the common
           sources, which may be in another library.
 
@@ -151,6 +160,10 @@ module Generators
       make_variable(out, 'NARAKU_ENGINE_SOURCES', engine)
       out.puts
       make_variable(out, 'NARAKU_COMPILER_SOURCES', compiler)
+      out.puts
+      make_variable(out, 'NARAKU_ONIGMO_SOURCES', onigmo)
+      out.puts
+      make_variable(out, 'NARAKU_ONIGMO_ENCODING_SOURCES', onigmo_encodings)
       out.puts
       make_variable(out, 'NARAKU_INIT_ENCODINGS', init_encodings)
       out.puts
