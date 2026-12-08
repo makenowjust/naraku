@@ -317,7 +317,7 @@ void test_random_parser_pattern(const nk_encoding_t* enc, test_rng_t* rng, test_
 /** Returns whether the pattern is parsed. */
 bool test_check_parser(const nk_encoding_t* enc, const uint8_t* pattern, size_t n, nk_parser_options_t options);
 
-/** False when the encoding has no encoding for prism or the tree is too large for the arena. */
+/** False when the tree is too large for the arena. */
 bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, size_t n, nk_parser_options_t options);
 
 #endif  // NARAKU_TEST_SUPPORT_H

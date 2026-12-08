@@ -867,6 +867,34 @@ class CTest < Minitest::Test
 
   # ---- The light parser
 
+  def test_parse_light
+    events = []
+    callbacks = {
+      data: :data,
+      warning: ->(*arguments) { events << [:warning, *arguments] },
+      named_capture: ->(*arguments) { events << [:named_capture, *arguments] },
+      error: ->(*arguments) { events << [:error, *arguments] },
+    }
+    pattern = '(?<a>x)\q'.encode(Encoding::Shift_JIS)
+    result = C.parse_light(pattern, SHIFT_JIS, OPTIONS, callbacks)
+    assert_equal({ error: C::SUCCESS, error_offset: 0, error_length: 0, num_capture_groups: 1, has_named_captures: true }, result)
+    assert_equal [[:warning, :data, C::WARN_UNKNOWN_ESCAPE, 7, 2], [:named_capture, :data, 'a'.encode(Encoding::Shift_JIS), 3, 1, [1]]], events
+    events.clear
+    result = C.parse_light('(?<>x))', UTF_8, OPTIONS, callbacks)
+    assert_equal C.prism_parse_regexp('(?<>x))', C::PrismEncoding::UTF_8, OPTIONS, NO_CALLBACKS), result
+    assert_equal %i[error error], events.map(&:first)
+
+    # An encoding without the one for prism.
+    pattern = '(?<a>x)('.encode(Encoding::UTF_16LE)
+    result = C.parse_light(pattern, C::Encoding::UTF_16LE, OPTIONS, NO_CALLBACKS)
+    assert_equal({ error: C::ERR_UNTERMINATED_GROUP, error_offset: 14, error_length: 2, num_capture_groups: 0, has_named_captures: false }, result)
+    assert_equal 1, C.parse_light(pattern.byteslice(0, 14), C::Encoding::UTF_16LE, OPTIONS, NO_CALLBACKS)[:num_capture_groups]
+
+    [nil, C::PrismEncoding::UTF_8, Encoding::UTF_8].each do |object|
+      assert_raises(TypeError) { C.parse_light('a', object, OPTIONS, NO_CALLBACKS) }
+    end
+  end
+
   def test_prism_parse_regexp
     events = []
     callbacks = {

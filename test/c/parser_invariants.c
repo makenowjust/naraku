@@ -6,7 +6,6 @@
 #include "test_support.h"
 
 #include <naraku/encoding.h>
-#include <naraku_prism.h>
 #include <naraku/syntax.h>
 #include <naraku/internal/syntax.h>
 
@@ -235,16 +234,6 @@ static bool same_pbuf(const nk_pbuf_t* a, const nk_pbuf_t* b) {
   return len == (size_t)(b->bytes_end - b->bytes) && (len == 0 || memcmp(a->bytes, b->bytes, len) == 0);
 }
 
-static const nk_prism_encoding_t* prism_encoding_of(const nk_encoding_t* enc) {
-#define PRISM_ENCODING_OF(name)       \
-  if (enc == &nk_encoding_##name) {   \
-    return &nk_prism_encoding_##name; \
-  }
-  NK_PRISM_ENCODING_NAMES(PRISM_ENCODING_OF)
-#undef PRISM_ENCODING_OF
-  return NULL;
-}
-
 typedef struct {
   const nk_parser_t* full;
   size_t warnings_len;
@@ -322,9 +311,6 @@ static void light_error(void* data, nk_error_t error, size_t offset, size_t leng
 }
 
 bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, size_t n, nk_parser_options_t options) {
-  if (prism_encoding_of(enc) == NULL) {
-    return false;
-  }
   const char* hex = test_hex(pattern, n);
   nk_parser_t full;
   if (nk_parser_init(pattern, pattern + n, enc, options, &full) != NK_SUCCESS) {
@@ -339,13 +325,12 @@ bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, s
   }
 
   light_record_t record = {.full = &full, .same_warnings = true, .same_names = true};
-  nk_prism_regexp_callbacks_t callbacks = {
+  nk_parse_light_callbacks_t callbacks = {
     .data = &record,
     .warning = light_warning,
     .named_capture = light_named_capture,
   };
-  nk_prism_regexp_result_t light =
-    nk_prism_parse_regexp(pattern, pattern + n, prism_encoding_of(enc), options, &callbacks);
+  nk_parse_light_result_t light = nk_parse_light(pattern, pattern + n, enc, options, &callbacks);
   nk_error_t light_err = light.error;
 
   bool compared = false;
@@ -389,9 +374,8 @@ bool test_check_light_parser(const nk_encoding_t* enc, const uint8_t* pattern, s
       .in_pattern = true,
       .of_pattern = true,
     };
-    nk_prism_regexp_callbacks_t error_callbacks = {.data = &errors, .error = light_error};
-    nk_prism_regexp_result_t recovering =
-      nk_prism_parse_regexp(pattern, pattern + n, prism_encoding_of(enc), options, &error_callbacks);
+    nk_parse_light_callbacks_t error_callbacks = {.data = &errors, .error = light_error};
+    nk_parse_light_result_t recovering = nk_parse_light(pattern, pattern + n, enc, options, &error_callbacks);
     if (recovering.error != NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED) {
       CHECK(
         recovering.error == light_err && recovering.error_offset == light.error_offset &&
@@ -475,10 +459,7 @@ static void test_light_parser(const void* arg) {
   size_t patterns = test_by_depth(10000, 40000, 400000);
   size_t compared = 0;
   for (size_t i = 0; i < patterns; i++) {
-    const nk_encoding_t* enc;
-    do {
-      enc = ENCODINGS[test_rng_below(&rng, (uint32_t)ENCODING_COUNT)];
-    } while (prism_encoding_of(enc) == NULL);
+    const nk_encoding_t* enc = ENCODINGS[test_rng_below(&rng, (uint32_t)ENCODING_COUNT)];
     test_random_parser_pattern(enc, &rng, &buf);
     uint8_t* pattern = test_xmalloc(buf.len);
     if (buf.len > 0) {

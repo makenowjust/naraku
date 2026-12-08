@@ -720,6 +720,14 @@ node_t(node)
 
 [`nk_node_t`](../../c/naraku/syntax.md#nk_node_t)
 
+### `.parse_light`
+
+```ruby
+parse_light(pattern_bytes, enc, options, callbacks)
+```
+
+[`nk_parse_light`](../../c/naraku/syntax.md#nk_parse_light)
+
 ### `.parser_execution_settings`
 
 ```ruby

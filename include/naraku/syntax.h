@@ -670,6 +670,63 @@ const nk_execution_settings_t* nk_parser_execution_settings(const nk_parser_t* p
 NARAKU_EXPORTED_FUNCTION
 void nk_parser_free(nk_parser_t* parser);
 
+// ============================================================================
+//
+// Light parser:
+//
+// ============================================================================
+
+/**
+ * The callbacks of `nk_parse_light`, each of which may be NULL. The bytes given
+ * to a callback live only during the call.
+ */
+typedef struct {
+  void* data;
+  /** Called also before an error. */
+  void (*warning)(void* data, nk_warning_t warning, size_t offset, size_t length);
+  /**
+   * On success only, in the order of the first groups of the names, with the
+   * unescaped name and its offset in its first group.
+   */
+  void (*named_capture)(
+    void* data,
+    const uint8_t* name_bytes,
+    const uint8_t* name_bytes_end,
+    size_t name_offset,
+    size_t name_length,
+    const uint32_t* capture_nums,
+    size_t capture_nums_len
+  );
+  /**
+   * With this callback, parsing goes on after an error that keeps the structure
+   * of the pattern; without it, parsing stops at the first error.
+   */
+  void (*error)(void* data, nk_error_t error, size_t offset, size_t length);
+} nk_parse_light_callbacks_t;
+
+/** The result of `nk_parse_light`. */
+typedef struct {
+  /** Not always the first error in the pattern. */
+  nk_error_t error;
+  size_t error_offset;
+  size_t error_length;
+  uint32_t num_capture_groups;
+  bool has_named_captures;
+} nk_parse_light_result_t;
+
+/**
+ * Parses a pattern without building the tree, deciding as `nk_parser_parse` and
+ * `nk_parser_postprocess` do. Nothing is left to free.
+ */
+NARAKU_EXPORTED_FUNCTION
+nk_parse_light_result_t nk_parse_light(
+  const uint8_t* pattern_bytes,
+  const uint8_t* pattern_bytes_end,
+  const nk_encoding_t* enc,
+  nk_parser_options_t options,
+  const nk_parse_light_callbacks_t* callbacks
+);
+
 #ifdef __cplusplus
 }
 #endif

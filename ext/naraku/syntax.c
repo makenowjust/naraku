@@ -615,6 +615,150 @@ static VALUE c_node_t(VALUE self, VALUE node) {
   return tree;
 }
 
+// ----------------------------------------------------------------------------
+// `Naraku::C.parse_light`: the light parser
+// ----------------------------------------------------------------------------
+
+static VALUE get_callback(VALUE hash, VALUE key, const char* name) {
+  VALUE callback = naraku_c_field(hash, key, name);
+  if (!NIL_P(callback) && !rb_respond_to(callback, rb_intern("call"))) {
+    rb_raise(rb_eTypeError, "a callback is nil or answers call: %s", name);
+  }
+  return callback;
+}
+
+typedef struct {
+  naraku_c_light_parse_t* parse;
+  VALUE callback;
+  int code;
+  size_t offset;
+  size_t length;
+} report_t;
+
+static VALUE call_report(VALUE arg) {
+  report_t* report = (report_t*)arg;
+  VALUE args[4] = {
+    report->parse->data,
+    INT2FIX(report->code),
+    SIZET2NUM(report->offset),
+    SIZET2NUM(report->length),
+  };
+  return rb_funcallv(report->callback, rb_intern("call"), 4, args);
+}
+
+static void report(naraku_c_light_parse_t* parse, VALUE callback, int code, size_t offset, size_t length) {
+  if (parse->state != 0) {
+    return;
+  }
+  report_t arg = {parse, callback, code, offset, length};
+  rb_protect(call_report, (VALUE)&arg, &parse->state);
+}
+
+static void on_warning(void* data, nk_warning_t warning, size_t offset, size_t length) {
+  naraku_c_light_parse_t* parse = data;
+  report(parse, parse->warning, (int)warning, offset, length);
+}
+
+static void on_error(void* data, nk_error_t error, size_t offset, size_t length) {
+  naraku_c_light_parse_t* parse = data;
+  report(parse, parse->error, (int)error, offset, length);
+}
+
+typedef struct {
+  naraku_c_light_parse_t* parse;
+  const uint8_t* name_bytes;
+  const uint8_t* name_bytes_end;
+  size_t name_offset;
+  size_t name_length;
+  const uint32_t* capture_nums;
+  size_t capture_nums_len;
+} named_capture_t;
+
+static VALUE call_named_capture(VALUE arg) {
+  named_capture_t* capture = (named_capture_t*)arg;
+  VALUE name = rb_str_new((const char*)capture->name_bytes, (long)(capture->name_bytes_end - capture->name_bytes));
+  rb_enc_associate_index(name, capture->parse->encindex);
+  VALUE args[5] = {
+    capture->parse->data,
+    name,
+    SIZET2NUM(capture->name_offset),
+    SIZET2NUM(capture->name_length),
+    naraku_c_codes_new(capture->capture_nums, capture->capture_nums_len),
+  };
+  return rb_funcallv(capture->parse->named_capture, rb_intern("call"), 5, args);
+}
+
+static void on_named_capture(
+  void* data,
+  const uint8_t* name_bytes,
+  const uint8_t* name_bytes_end,
+  size_t name_offset,
+  size_t name_length,
+  const uint32_t* capture_nums,
+  size_t capture_nums_len
+) {
+  naraku_c_light_parse_t* parse = data;
+  if (parse->state != 0) {
+    return;
+  }
+  named_capture_t arg = {
+    parse,
+    name_bytes,
+    name_bytes_end,
+    name_offset,
+    name_length,
+    capture_nums,
+    capture_nums_len,
+  };
+  rb_protect(call_named_capture, (VALUE)&arg, &parse->state);
+}
+
+void naraku_c_light_parse_begin(naraku_c_light_parse_t* parse, VALUE pattern_bytes, VALUE options, VALUE callbacks) {
+  StringValue(pattern_bytes);
+  parse->options = naraku_c_parser_options_get(options);
+  VALUE hash = naraku_c_struct(callbacks, 4);
+  parse->data = NARAKU_C_FIELD(hash, "data");
+  parse->warning = get_callback(hash, SYM("warning"), "warning");
+  parse->named_capture = get_callback(hash, SYM("named_capture"), "named_capture");
+  parse->error = get_callback(hash, SYM("error"), "error");
+  parse->encindex = rb_enc_get_index(pattern_bytes);
+  parse->state = 0;
+  parse->callbacks = (nk_parse_light_callbacks_t){
+    .data = parse,
+    .warning = NIL_P(parse->warning) ? NULL : on_warning,
+    .named_capture = NIL_P(parse->named_capture) ? NULL : on_named_capture,
+    .error = NIL_P(parse->error) ? NULL : on_error,
+  };
+
+  parse->pattern = rb_str_new_frozen(pattern_bytes);
+  parse->pattern_bytes = NARAKU_BYTES_PTR(parse->pattern);
+  parse->pattern_bytes_end = parse->pattern_bytes + NARAKU_BYTES_LEN(parse->pattern);
+}
+
+VALUE naraku_c_light_parse_end(naraku_c_light_parse_t* parse, const nk_parse_light_result_t* result) {
+  RB_GC_GUARD(parse->pattern);
+  if (parse->state != 0) {
+    rb_jump_tag(parse->state);
+  }
+
+  VALUE h = rb_hash_new();
+  SET(h, "error", INT2FIX(result->error));
+  SET(h, "error_offset", SIZET2NUM(result->error_offset));
+  SET(h, "error_length", SIZET2NUM(result->error_length));
+  SET(h, "num_capture_groups", UINT2NUM(result->num_capture_groups));
+  SET(h, "has_named_captures", NK_RBOOL(result->has_named_captures));
+  return h;
+}
+
+static VALUE c_parse_light(VALUE self, VALUE pattern_bytes, VALUE enc, VALUE options, VALUE callbacks) {
+  const nk_encoding_t* encoding = naraku_encoding_get(enc);
+  naraku_c_light_parse_t parse;
+  naraku_c_light_parse_begin(&parse, pattern_bytes, options, callbacks);
+  nk_parse_light_result_t result =
+    nk_parse_light(parse.pattern_bytes, parse.pattern_bytes_end, encoding, parse.options, &parse.callbacks);
+  return naraku_c_light_parse_end(&parse, &result);
+}
+
 // ============================================================================
 //
 // Init
@@ -639,6 +783,7 @@ void Init_naraku_syntax(void) {
   rb_define_module_function(mC, "parser_free", c_parser_free, 1);
   rb_define_module_function(mC, "parser_t", c_parser_t, 1);
   rb_define_module_function(mC, "node_t", c_node_t, 1);
+  rb_define_module_function(mC, "parse_light", c_parse_light, 4);
 
   DEFINE_CONSTANT(NK_NODE_TYPE_UNKNOWN);
   DEFINE_CONSTANT(NK_NODE_TYPE_LITERAL);
