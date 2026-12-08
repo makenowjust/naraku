@@ -718,12 +718,10 @@ module Naraku
     end
 
     # Whether the encoding has an encoding for prism of the same name
-    # (`nk_prism_encoding_NAME`). The light parser takes only these encodings.
+    # (`nk_prism_encoding_NAME`).
     def has_prism_encoding? # rubocop:disable Naming/PredicatePrefix
       PRISM_ENCODINGS.key?(self)
     end
-
-    def prism_encoding = PRISM_ENCODINGS[self] # :nodoc:
 
     # A String with the name of the encoding.
     def inspect

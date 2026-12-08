@@ -13,20 +13,24 @@
 #   encoding, that encoding; NAME itself for the others.
 # - NARAKU_ENCODING_NAME_ONIGMO_SOURCES: the encoding NAME of the API of
 #   Onigmo, on its sources and NARAKU_ONIGMO_SOURCES.
-# - NARAKU_SYNTAX_SOURCES: the parser, on the common sources.
+# - NARAKU_LIGHT_PARSER_SOURCES: the light parser (`nk_parse_light`) and the
+#   messages of the errors, on the common sources.
+# - NARAKU_SYNTAX_SOURCES: the parser, on the common sources and the sources
+#   of the light parser.
 # - NARAKU_PRISM_SOURCES: the encodings for prism and the parse of the regexp
-#   literals, on the common sources and the sources of the parser.
+#   literals, on the common sources and the sources of the light parser.
 # - NARAKU_ENGINE_SOURCES: the matching, on the common sources.
 # - NARAKU_COMPILER_SOURCES: the compiler, on the common sources and the
-#   sources of the parser, us_ascii and utf_8.
+#   sources of the light parser, the parser, us_ascii and utf_8.
 # - NARAKU_ONIGMO_SOURCES: the API of Onigmo, on the common sources, the
-#   sources of the parser, the matching and the compiler, and the sources
-#   of ascii_8bit with its encoding of the API of Onigmo (the default).
+#   sources of the light parser, the parser, the matching and the compiler,
+#   and the sources of ascii_8bit with its encoding of the API of Onigmo
+#   (the default).
 # - NARAKU_INIT_ENCODINGS: the encodings that point to the data of the common
 #   sources, which may be in another library.
 #
 # A source must be in one library only. The common sources go into one
-# library, with the sources of the parser and for prism if the host has
+# library, with the sources of the parsers and for prism if the host has
 # them; the sources of an encoding go into the library of its base, which
 # may be the library of the common sources. Where the address of the data of
 # another library is not a constant (the data imported from a DLL with
@@ -55,16 +59,18 @@ NARAKU_COMMON_SOURCES = \
 	src/encoding/scheme/sequence.c \
 	src/encoding/string_prop.c
 
-NARAKU_SYNTAX_SOURCES = \
+NARAKU_LIGHT_PARSER_SOURCES = \
 	src/arena.c \
 	src/error.c \
 	src/syntax/captures.c \
 	src/syntax/lex.c \
-	src/syntax/names.c \
-	src/syntax/parse.c \
 	src/syntax/parse_light.c \
 	src/syntax/parser_state.c \
-	src/syntax/pbuf.c \
+	src/syntax/pbuf.c
+
+NARAKU_SYNTAX_SOURCES = \
+	src/syntax/names.c \
+	src/syntax/parse.c \
 	src/syntax/postprocess.c
 
 NARAKU_PRISM_SOURCES = \

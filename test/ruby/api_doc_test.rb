@@ -83,8 +83,8 @@ class ApiDocTest < Minitest::Test
   def test_examples_of_hidden_methods
     assert_includes Naraku::Encoding.private_instance_methods(false), :char_prop
     refute_includes documented(Naraku::Encoding).instance_methods.map(&:name), 'char_prop'
-    assert_includes Naraku::Encoding.public_instance_methods(false), :prism_encoding
-    refute_includes documented(Naraku::Encoding).instance_methods.map(&:name), 'prism_encoding'
+    assert_includes Naraku::Regexp.public_instance_methods(false), :program
+    refute_includes documented(Naraku::Regexp).instance_methods.map(&:name), 'program'
     assert_includes Naraku::ParseError.private_instance_methods(false), :build_message
     refute_includes documented(Naraku::ParseError).instance_methods.map(&:name), 'build_message'
     assert_includes Naraku::Encoding.singleton_class.private_instance_methods(false), :new

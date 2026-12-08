@@ -82,6 +82,15 @@ nk_error_t ink_parser_init(
 /** When recovering from the errors, the error is the first one found. */
 nk_error_t ink_parse_light(nk_parser_t* parser);
 
+/** `nk_parse_light` by `scheme` alone. */
+nk_parse_light_result_t ink_parse_light_by_scheme(
+  const uint8_t* pattern_bytes,
+  const uint8_t* pattern_bytes_end,
+  nk_scheme_t scheme,
+  nk_parser_options_t options,
+  const nk_parse_light_callbacks_t* callbacks
+);
+
 /** A property of strings only under both `string_escapes` and `class_sets`. */
 nk_error_t ink_lookup_prop_name(
   const nk_encoding_t* enc,

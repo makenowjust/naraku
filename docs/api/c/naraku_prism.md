@@ -46,14 +46,7 @@ typedef struct {
 } nk_prism_regexp_callbacks_t;
 ```
 
-The callbacks of `nk_prism_parse_regexp`, each of which may be NULL. The bytes
-given to a callback live only during the call.
-
-- `warning`: Called also before an error.
-- `named_capture`: On success only, in the order of the first groups of the names, with the
-  unescaped name and its offset in its first group.
-- `error`: With this callback, parsing goes on after an error that keeps the structure
-  of the pattern; without it, parsing stops at the first error.
+The callbacks of `nk_prism_parse_regexp`, as those of `nk_parse_light`.
 
 ## `nk_prism_regexp_result_t`
 
@@ -67,9 +60,7 @@ typedef struct {
 } nk_prism_regexp_result_t;
 ```
 
-The result of `nk_prism_parse_regexp`.
-
-- `error`: Not always the first error in the pattern.
+The result of `nk_prism_parse_regexp`, as that of `nk_parse_light`.
 
 ## `nk_prism_parse_regexp`
 
@@ -83,8 +74,7 @@ nk_prism_regexp_result_t nk_prism_parse_regexp(
 );
 ```
 
-Parses the pattern of a regexp literal without building the tree, deciding as
-`nk_parser_parse` and `nk_parser_postprocess` do. Nothing is left to free.
+Parses the pattern of a regexp literal as `nk_parse_light` does, in an encoding for prism.
 
 ## `nk_prism_error_message`
 

@@ -80,6 +80,29 @@ VALUE naraku_c_codes_new(const uint32_t* codes, size_t len);
 // The parser (`*out_parser`) is not freed.
 const nk_node_t* naraku_c_node_get(VALUE node, const nk_parser_t** out_parser);
 
+// ---- The light parser: the arguments of `Naraku::C.parse_light` but the
+// encoding, and its result.
+
+// The exception of a callback (`state`) is raised again by
+// `naraku_c_light_parse_end`, so that the parse leaves nothing to free; no
+// callback is called after it.
+typedef struct {
+  VALUE pattern;  // frozen, so that a callback cannot change its bytes
+  const uint8_t* pattern_bytes;
+  const uint8_t* pattern_bytes_end;
+  nk_parser_options_t options;
+  nk_parse_light_callbacks_t callbacks;
+  VALUE data;
+  VALUE warning;
+  VALUE named_capture;
+  VALUE error;
+  int encindex;
+  int state;
+} naraku_c_light_parse_t;
+
+void naraku_c_light_parse_begin(naraku_c_light_parse_t* parse, VALUE pattern_bytes, VALUE options, VALUE callbacks);
+VALUE naraku_c_light_parse_end(naraku_c_light_parse_t* parse, const nk_parse_light_result_t* result);
+
 // ---- `Naraku::Internal`: what its files share.
 
 // `program`, an allocated `Naraku::C::Program`, takes `prog`, and frees it if

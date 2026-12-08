@@ -29,7 +29,7 @@ class BuildsTest < Minitest::Test
     run_program(output('prism_sources', 'minimal'))
   end
 
-  def test_prism_api_links_on_the_common_sources_and_the_parser
+  def test_prism_api_links_on_the_common_sources_and_the_light_parser
     build('prism_sources')
     run_program(output('prism_sources', 'api'))
   end
@@ -67,6 +67,11 @@ class BuildsTest < Minitest::Test
       "#{from_root(dir, file)} refers to #{name}"
     end
     assert_none others, 'the encodings of the API of Onigmo refer to other symbols'
+  end
+
+  def test_the_light_parser_links_on_the_common_sources_with_its_sources_and_those_of_utf8
+    build('encoding_sources')
+    run_program(output('encoding_sources', 'light_parser'))
   end
 
   def test_the_parser_links_on_the_common_sources_with_its_sources_and_those_of_utf8
@@ -206,8 +211,8 @@ class BuildsTest < Minitest::Test
   end
 
   def listed_sources
-    lists = variables('encoding_sources', 'SOURCES', 'NARAKU_COMMON_SOURCES', 'ENCODING_SOURCES', 'NARAKU_SYNTAX_SOURCES',
-                      'NARAKU_PRISM_SOURCES', 'NARAKU_ENGINE_SOURCES', 'NARAKU_COMPILER_SOURCES',
+    lists = variables('encoding_sources', 'SOURCES', 'NARAKU_COMMON_SOURCES', 'ENCODING_SOURCES', 'NARAKU_LIGHT_PARSER_SOURCES',
+                      'NARAKU_SYNTAX_SOURCES', 'NARAKU_PRISM_SOURCES', 'NARAKU_ENGINE_SOURCES', 'NARAKU_COMPILER_SOURCES',
                       'NARAKU_ONIGMO_SOURCES', 'ONIGMO_ENCODING_SOURCES')
     sources = lists.delete('SOURCES').map { from_root(directory('encoding_sources'), it) }
     refute_empty sources

@@ -514,6 +514,17 @@ end
 
 def prism_constant_start(charset) = "#{charset.sub('ink_charset_', 'ink_prism_')}_constant_start"
 
+# The sources of the light parser besides those of the schemes and the messages
+# of the errors.
+LIGHT_PARSER_SOURCES = %w[
+  src/syntax/parse_light.c
+  src/syntax/lex.c
+  src/syntax/parser_state.c
+  src/syntax/captures.c
+  src/syntax/pbuf.c
+  src/arena.c
+].freeze
+
 # The sources for prism of the given encodings, without the charsets, the case
 # mapping, or the parser that builds the tree.
 def prism_sources(names)
@@ -529,11 +540,6 @@ def prism_sources(names)
     *charsets.map { |charset| constant_start_source(charset) },
     'src/prism/regexp.c',
     'src/prism/error.c',
-    'src/syntax/parse_light.c',
-    'src/syntax/lex.c',
-    'src/syntax/parser_state.c',
-    'src/syntax/captures.c',
-    'src/syntax/pbuf.c',
-    'src/arena.c',
+    *LIGHT_PARSER_SOURCES,
   ].freeze
 end

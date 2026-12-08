@@ -266,12 +266,11 @@ module Naraku
   #   parse_light(pattern, enc, recovers_errors: false, **options) -> light_parse_result
   #
   # Parses the pattern `pattern` in the encoding `enc` by the light parser
-  # (`nk_prism_parse_regexp`), with the options of `Naraku.parse`. With
+  # (`nk_parse_light`), with the options of `Naraku.parse`. With
   # `recovers_errors`, it reads on after the errors that keep the structure of
   # the pattern, and the `Naraku::ParseError` raised has all the errors.
   def self.parse_light(pattern, enc, recovers_errors: false, **options)
     options = Parsing.options(enc, options)
-    prism_enc = enc.prism_encoding || raise(ArgumentError, 'the encoding has no encoding for prism')
     warnings = []
     errors = []
     capture_entries = []
@@ -285,7 +284,7 @@ module Naraku
       end,
       error: recovers_errors ? ->(_, code, offset, length) { errors << ParseError.new(code, offset, length, pattern:, enc:) } : nil,
     }
-    result = C.prism_parse_regexp(pattern, prism_enc, options, callbacks)
+    result = C.parse_light(pattern, enc.c_encoding, options, callbacks)
     error = [result[:error], result[:error_offset], result[:error_length]]
     raise ParseError.new(*error, pattern:, enc:, warnings:, errors:) unless result[:error] == C::SUCCESS
 

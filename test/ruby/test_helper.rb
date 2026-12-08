@@ -81,16 +81,9 @@ module NarakuRangeCheck
   end
 end
 
-# The light parser is only for the encodings for prism.
 module NarakuLightParserCheck
-  PRISM_ENCODINGS = Naraku::Encoding.constants.map { Naraku::Encoding.const_get(it) }.select do |encoding|
-    encoding.is_a?(Naraku::Encoding) && encoding.has_prism_encoding?
-  end.freeze
-
   def assert_light_parser_agrees(pattern, encoding: Naraku::Encoding::UTF_8, **)
     full, full_error = result_or_error { Naraku.parse(pattern, encoding, **) }
-    return unless PRISM_ENCODINGS.include?(encoding)
-
     light, light_error = result_or_error { Naraku.parse_light(pattern, encoding, **) }
     assert_equal (full || full_error).warnings, (light || light_error).warnings, "the warnings of the light parser: #{pattern.inspect}"
 

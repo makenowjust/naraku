@@ -34,18 +34,10 @@ typedef struct {
 NARAKU_EXPORTED_FUNCTION
 bool nk_prism_encoding_starts_constant(const nk_prism_encoding_t* enc, uint32_t code, uint32_t unicode_version);
 
-/**
- * The callbacks of `nk_prism_parse_regexp`, each of which may be NULL. The bytes
- * given to a callback live only during the call.
- */
+/** The callbacks of `nk_prism_parse_regexp`, as those of `nk_parse_light`. */
 typedef struct {
   void* data;
-  /** Called also before an error. */
   void (*warning)(void* data, nk_warning_t warning, size_t offset, size_t length);
-  /**
-   * On success only, in the order of the first groups of the names, with the
-   * unescaped name and its offset in its first group.
-   */
   void (*named_capture)(
     void* data,
     const uint8_t* name_bytes,
@@ -55,16 +47,11 @@ typedef struct {
     const uint32_t* capture_nums,
     size_t capture_nums_len
   );
-  /**
-   * With this callback, parsing goes on after an error that keeps the structure
-   * of the pattern; without it, parsing stops at the first error.
-   */
   void (*error)(void* data, nk_error_t error, size_t offset, size_t length);
 } nk_prism_regexp_callbacks_t;
 
-/** The result of `nk_prism_parse_regexp`. */
+/** The result of `nk_prism_parse_regexp`, as that of `nk_parse_light`. */
 typedef struct {
-  /** Not always the first error in the pattern. */
   nk_error_t error;
   size_t error_offset;
   size_t error_length;
@@ -72,10 +59,7 @@ typedef struct {
   bool has_named_captures;
 } nk_prism_regexp_result_t;
 
-/**
- * Parses the pattern of a regexp literal without building the tree, deciding as
- * `nk_parser_parse` and `nk_parser_postprocess` do. Nothing is left to free.
- */
+/** Parses the pattern of a regexp literal as `nk_parse_light` does, in an encoding for prism. */
 NARAKU_EXPORTED_FUNCTION
 nk_prism_regexp_result_t nk_prism_parse_regexp(
   const uint8_t* pattern_bytes,

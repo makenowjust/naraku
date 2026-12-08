@@ -464,7 +464,7 @@ has_prism_encoding?
 ```
 
 Whether the encoding has an encoding for prism of the same name
-(`nk_prism_encoding_NAME`). The light parser takes only these encodings.
+(`nk_prism_encoding_NAME`).
 
 Defined in `lib/naraku/encoding.rb`.
 

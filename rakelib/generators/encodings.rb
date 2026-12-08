@@ -132,14 +132,15 @@ module Generators
 
     def sources(out)
       of_encoding = ENCODINGS.keys.to_h { [it, encoding_sources(it)] }
-      syntax = Dir.glob(SYNTAX_SOURCE_GLOBS)
+      light_parser = [*LIGHT_PARSER_SOURCES, 'src/error.c'].sort
+      syntax = Dir.glob(SYNTAX_SOURCE_GLOBS) - light_parser
       prism = Dir.glob(PRISM_SOURCE_GLOBS)
       engine = Dir.glob(ENGINE_SOURCE_GLOBS)
       compiler = Dir.glob(COMPILER_SOURCE_GLOBS)
       onigmo = Dir.glob(ONIGMO_SOURCE_GLOBS)
       onigmo_encodings = ENCODINGS.keys.flat_map { onigmo_encoding_sources(it) }
-      common = Dir.glob('src/**/*.c') - encodings_by_source.keys - syntax - prism - engine - compiler - onigmo -
-               onigmo_encodings
+      common = Dir.glob('src/**/*.c') - encodings_by_source.keys - light_parser - syntax - prism - engine - compiler -
+               onigmo - onigmo_encodings
       missing = encodings_by_source.keys.reject { File.exist?(it) }
       raise "missing sources: #{missing.join(' ')}" unless missing.empty?
 
@@ -167,20 +168,24 @@ module Generators
           encoding, that encoding; NAME itself for the others.
         - NARAKU_ENCODING_NAME_ONIGMO_SOURCES: the encoding NAME of the API of
           Onigmo, on its sources and NARAKU_ONIGMO_SOURCES.
-        - NARAKU_SYNTAX_SOURCES: the parser, on the common sources.
+        - NARAKU_LIGHT_PARSER_SOURCES: the light parser (`nk_parse_light`) and the
+          messages of the errors, on the common sources.
+        - NARAKU_SYNTAX_SOURCES: the parser, on the common sources and the sources
+          of the light parser.
         - NARAKU_PRISM_SOURCES: the encodings for prism and the parse of the regexp
-          literals, on the common sources and the sources of the parser.
+          literals, on the common sources and the sources of the light parser.
         - NARAKU_ENGINE_SOURCES: the matching, on the common sources.
         - NARAKU_COMPILER_SOURCES: the compiler, on the common sources and the
-          sources of the parser, us_ascii and utf_8.
+          sources of the light parser, the parser, us_ascii and utf_8.
         - NARAKU_ONIGMO_SOURCES: the API of Onigmo, on the common sources, the
-          sources of the parser, the matching and the compiler, and the sources
-          of ascii_8bit with its encoding of the API of Onigmo (the default).
+          sources of the light parser, the parser, the matching and the compiler,
+          and the sources of ascii_8bit with its encoding of the API of Onigmo
+          (the default).
         - NARAKU_INIT_ENCODINGS: the encodings that point to the data of the common
           sources, which may be in another library.
 
         A source must be in one library only. The common sources go into one
-        library, with the sources of the parser and for prism if the host has
+        library, with the sources of the parsers and for prism if the host has
         them; the sources of an encoding go into the library of its base, which
         may be the library of the common sources. Where the address of the data of
         another library is not a constant (the data imported from a DLL with
@@ -190,6 +195,8 @@ module Generators
       COMMENT
       out.puts
       make_variable(out, 'NARAKU_COMMON_SOURCES', common)
+      out.puts
+      make_variable(out, 'NARAKU_LIGHT_PARSER_SOURCES', light_parser)
       out.puts
       make_variable(out, 'NARAKU_SYNTAX_SOURCES', syntax)
       out.puts
