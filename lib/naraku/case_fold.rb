@@ -46,8 +46,8 @@ module Naraku
     end.freeze
     private_constant :FROM_EXT, :TO_EXT
 
-    def self.from_ext(case_fold) = FROM_EXT.fetch(case_fold[:kind]).fetch(case_fold[:locale])
+    def self.from_ext(case_fold) = FROM_EXT.dig(case_fold[:kind], case_fold[:locale])
 
-    def to_ext = TO_EXT.fetch(kind).fetch(locale)
+    def to_ext = TO_EXT.dig(kind, locale)
   end
 end
