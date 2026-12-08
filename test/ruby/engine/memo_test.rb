@@ -267,6 +267,16 @@ module EngineMemoTest
     end
   end
 
+  def test_linear_time_with_conditions_of_levels
+    {
+      '(?<x>a)\g<x>(?:b|b)*(?(<x>)c)' => true, '(?<x>a)\g<x>(?:b|b)*(?(<x+0>)c)' => false,
+      '(?<x>a)(?(<x>)c)' => true, '(?<x>a)(?(<x+0>)c)' => false
+    }.each do |source, expected|
+      assert_equal expected, new_regexp(source.b, ENC).linear_time?, source
+    end
+    VARIANTS.each_value { assert_empty memo_locations('(?<x>a)(?:b|b)*(?(<x+0>)c)', it) }
+  end
+
   def test_exponential_with_calls
     regexp = new_regexp('\A(?:\g<x>)*b(?<x>a|a){0}'.b, ENC)
     assert_equal :no_match, search(regexp, 'a' * 200, :auto)
@@ -373,6 +383,19 @@ module EngineMemoTest
         assert_operator visits[2] - visits[1], :<=, 2 * (visits[1] - visits[0]), "#{source}: #{visits}"
       end
     end
+  end
+
+  def test_searches_again_keep_the_memo_table
+    regexp = new_regexp('(?:a|a)*c|a'.b, ENC)
+    visits = [20, 40, 80].map do |n|
+      string = 'a' * n
+      assert_equal (0...n).map { [[it, it + 1], [nil]] }, matches(regexp, string, :always)
+      all = regexp.program(ENC).memo_visits
+      search(regexp, string, :always)
+      assert_operator all, :>, 2 * regexp.program(ENC).memo_visits, "on #{n} characters"
+      all
+    end
+    assert_operator visits[2] - visits[1], :<=, 2 * (visits[1] - visits[0]), visits.inspect
   end
 
   # At most 512 keys of a position by default.
@@ -494,6 +517,35 @@ module EngineMemoTest
       '\A(?:|a|aa)(?=(?<n>a?(?=a?(?:b\g<n>|c))\w))[ab]c' => ['aabc', [[0, 4], [nil, [2, 3]]]],
     }.each do |source, (string, expected)|
       assert_equal expected, search(new_regexp(source.b, ENC), string, :always), source
+    end
+  end
+
+  REGISTERS_SET_AGAIN = {
+    '\A(?:a|ab)*\g<s>\g<s>c(?<s>(?:b|bb){2,9}){0}' => {
+      'abbc' => :no_match, 'abbbbc' => [[0, 6], [nil, [3, 5]]],
+      "a#{'b' * 12}c" => [[0, 14], [nil, [10, 13]]], "a#{'b' * 22}c" => [[0, 24], [nil, [10, 23]]]
+    },
+    '\A(?:(?=(?:a|ab){2,9}c)\w)*' => { 'aaaaaaaac' => [[0, 7], [nil]], 'aababc' => [[0, 2], [nil]] },
+    '\A(?:(?=\g<t>c)\w)*(?<t>(?:a|ab){2,9}){0}' => {
+      'aaaaaaaac' => [[0, 7], [nil, [6, 8]]], 'aababc' => [[0, 2], [nil, [1, 5]]]
+    },
+  }.freeze
+
+  def test_registers_set_again_after_memo_locations
+    REGISTERS_SET_AGAIN.each do |source, results|
+      VARIANTS.each_value do |optimize|
+        regexp = new_regexp(source.b, ENC, optimize:)
+        before = new_regexp("#{BEFORE_CALLING_LOOKAROUNDS}#{source.delete_prefix('\A')}".b, ENC, optimize:)
+        visits = results.map do |string, expected|
+          where = "#{source} on #{string.inspect} (optimize: #{optimize})"
+          assert_equal expected, search(regexp, string, :never), "#{where}, never"
+          assert_equal expected, search(regexp, string, :always), "#{where}, always"
+          always = regexp.program(ENC).memo_visits
+          assert_equal expected, search(before, "#{string}#{'x' * 20}", :auto), "#{where}, auto"
+          [always, before.program(ENC).memo_visits]
+        end
+        assert visits.transpose.all? { |counts| counts.any?(&:positive?) }, "#{source} (optimize: #{optimize}): #{visits}"
+      end
     end
   end
 
@@ -628,6 +680,25 @@ module EngineMemoTest
       error = assert_raises(Naraku::Error, source) { search(regexp, 'a' * 60, :never) }
       assert_equal 'the matching ran longer than its timeout', error.message, source
       assert_equal [range, [nil]], search(regexp, 'a' * 60, :always), source
+    end
+  end
+
+  def test_iterations_left_with_empty_iterations
+    kinds = Naraku::Compiler::MemoLocations
+    ['', '\b', '(?=a)', '(?<=a)', '(?!b)', '\K', 'b?', 'b*', '(?~a)', '(d?)', '(?(1)b)', '\g<1>', 'b'].each do |body|
+      source = "\\A(d?)(?:a|ab|#{body}){2,5}c"
+      checked = VARIANTS.each_value.sum do |optimize|
+        locations, deps = memo_locations_and_deps(source, optimize)
+        lists = locations.each_slice(4).map { |start, count| deps[start, count] }
+        lefts = lists.select { |list| list.any? { |kind, _, radix| kind == kinds::REMAINING && radix > 1 } }
+        lefts.each do |list|
+          _, repeat, = list.find { it[0] == kinds::REMAINING }
+          empty = list.any? { |kind, index, _| [kinds::EMPTY, kinds::EMPTY_SKIP].include?(kind) && index == repeat }
+          assert_equal body != 'b', empty, "#{source} (optimize: #{optimize})"
+        end
+        lefts.size
+      end
+      assert_predicate checked, :positive?, source
     end
   end
 

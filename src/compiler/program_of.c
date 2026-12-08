@@ -15,6 +15,33 @@ INK_INSNS(CHECK_OPCODE)
 #undef CHECK_OPCODE
 typedef char lowering_opcode_count_check_t[(int)INK_LOWERING_OPCODE_RETURN + 1 == (int)INK_OP_COUNT ? 1 : -1];
 
+#define CHECK_MEMO_DEP(NAME) \
+  typedef char memo_dep_##NAME##_check_t[INK_MEMO_LOCATIONS_##NAME == (uint32_t)INK_MEMO_DEP_##NAME ? 1 : -1];
+CHECK_MEMO_DEP(COUNT)
+CHECK_MEMO_DEP(EMPTY)
+CHECK_MEMO_DEP(EMPTY_SKIP)
+CHECK_MEMO_DEP(ATOMIC)
+CHECK_MEMO_DEP(GROUP)
+CHECK_MEMO_DEP(REMAINING)
+CHECK_MEMO_DEP(GROUP_EMPTY)
+CHECK_MEMO_DEP(GROUP_SET)
+CHECK_MEMO_DEP(GROUP_ENTERED)
+CHECK_MEMO_DEP(NEAREST_END)
+#undef CHECK_MEMO_DEP
+
+#define CHECK_ABSENCE_FLAG(NAME) \
+  typedef char absence_##NAME##_check_t[INK_AUTOMATON_ABSENCE_##NAME == (uint32_t)INK_ABSENCE_##NAME ? 1 : -1];
+CHECK_ABSENCE_FLAG(BACKWARD)
+CHECK_ABSENCE_FLAG(DFA)
+CHECK_ABSENCE_FLAG(REUSABLE)
+#undef CHECK_ABSENCE_FLAG
+
+typedef char memo_max_groups_check_t[INK_MEMO_LOCATIONS_MAX_GROUPS_OF_LOCATION == INK_MEMO_MAX_GROUPS ? 1 : -1];
+typedef char teddy_max_literals_check_t[INK_PREFILTER_LITERALS_MAX_LITERALS == INK_TEDDY_MAX_LITERALS ? 1 : -1];
+typedef char max_classes_check_t[INK_ALPHABET_MAX_CLASSES == INK_MAX_CLASSES ? 1 : -1];
+typedef char max_parts_check_t[INK_PIPELINE_MAX_PARTS == (size_t)INK_SLOT_A_MAX + 1 ? 1 : -1];
+typedef char no_memo_check_t[INK_LOWERING_NO_MEMO == INK_NO_MEMO ? 1 : -1];
+
 static nk_error_t alloc_items(ink_compiler_t* compiler, nk_arena_t* arena, size_t n, size_t size, void** out_items) {
   *out_items = NULL;
   if (n == 0) {

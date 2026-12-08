@@ -14,6 +14,8 @@ module Generators
     def case_maps(out, version)
       out.puts "// #{NOTICE}"
       out.puts
+      class_checks(out)
+      out.puts
 
       case_map = Unicode::CaseMap.new(version)
       unicode_case_maps(out, case_map)
@@ -226,6 +228,17 @@ module Generators
     # The order is INK_CASE_CONDITION_* of include/naraku/internal/charset.h.
     CONDITIONS = %w[None Final_Sigma After_Soft_Dotted More_Above Before_Dot Not_Before_Dot After_I].freeze
     LANGUAGES = { nil => 'NONE', 'lt' => 'LITHUANIAN', 'tr' => 'TURKIC', 'az' => 'TURKIC' }.freeze
+
+    def class_checks(out)
+      values = {
+        'INFO_UNFOLD2_HEAD' => UNFOLD2_HEAD, 'INFO_UNFOLD3_HEAD' => UNFOLD3_HEAD, 'INFO_CONDITIONAL' => CONDITIONAL,
+        **CONTEXT_CLASSES.transform_keys { it.sub('CC_', 'CONTEXT_') },
+        **CONDITIONS.each_with_index.to_h { |condition, i| ["CONDITION_#{condition.upcase}", i] }
+      }
+      values.each do |name, value|
+        out.puts "typedef char case_#{name.downcase}_check_t[INK_CASE_#{name} == #{value} ? 1 : -1];"
+      end
+    end
 
     # A code other than ASCII without conditional mappings, whose case mappings
     # are itself or one other code, maps by the distance to it.

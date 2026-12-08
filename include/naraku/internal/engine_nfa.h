@@ -110,6 +110,7 @@ typedef struct {
   size_t num_states;
   size_t cap_states;
   uint32_t* trans;
+  size_t trans_cap;
   uint32_t* pool;
   size_t pool_len;
   size_t pool_cap;

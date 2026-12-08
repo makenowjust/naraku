@@ -165,6 +165,36 @@ module EngineTimeoutTest
     end
   end
 
+  class Raised < StandardError; end
+
+  def test_clock_that_raises
+    LONG_MATCHINGS.each do |engine, source, string|
+      prog = program(source, engine)
+      calls = 0
+      prog.define_singleton_method(:tick) { raise Raised, (calls += 1).to_s }
+      prog.clock_step = CLOCK_STEP
+      error = assert_raises(Raised, "#{engine} #{source}") { prog.match_at(string, 0) }
+      assert_equal '1', error.message, "#{engine} #{source}"
+      assert_equal 1, calls, "#{engine} #{source}"
+      prog.clock_step = nil
+      assert_nil prog.match_at(string, 0), "#{engine} #{source} after the exception"
+    end
+  end
+
+  def test_interrupt_check_that_raises
+    LONG_MATCHINGS.each do |engine, source, string|
+      prog = program(source, engine)
+      calls = 0
+      prog.define_singleton_method(:interrupt?) { raise Raised, (calls += 1).to_s }
+      prog.interrupt_after = 0
+      error = assert_raises(Raised, "#{engine} #{source}") { prog.match_at(string, 0) }
+      assert_equal '1', error.message, "#{engine} #{source}"
+      assert_equal 1, calls, "#{engine} #{source}"
+      prog.interrupt_after = nil
+      assert_nil prog.match_at(string, 0), "#{engine} #{source} after the exception"
+    end
+  end
+
   def test_error_codes
     assert_equal TIMEOUT, Naraku::Error.from_code(Naraku::ErrorCode::MATCH_TIMEOUT).message
     assert_equal INTERRUPTED, Naraku::Error.from_code(Naraku::ErrorCode::MATCH_INTERRUPTED).message

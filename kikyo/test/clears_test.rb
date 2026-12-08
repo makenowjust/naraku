@@ -184,12 +184,56 @@ class ClearsTest < Minitest::Test
     assert_includes error.message, '@items is cleared, but Naraku::Compiler::Sample.f reads it of an instance'
   end
 
+  def test_an_instance_variable_written_of_an_instance_is_an_error
+    error = assert_raises(Kikyo::Error) do
+      emit(<<~RUBY, declarations: counter('#: () -> usize', 'def size = @items.size', writer: true))
+        #: (u32 n) -> usize
+        def f(n)
+          counter = Counter.new
+          counter.items = [[n]]
+          counter.drain
+        end
+      RUBY
+    end
+    assert_includes error.message, '@items is cleared, but Naraku::Compiler::Sample.f writes it of an instance'
+  end
+
+  def test_an_instance_variable_of_a_parameter_is_an_error
+    error = assert_raises(Kikyo::Error) { emit(<<~RUBY, declarations: <<~CLASS) }
+      #: (u32 n) -> usize
+      def f(n) = Bag.new.replace([n])
+    RUBY
+      class Bag
+        # @rbs @items: Array[u32]
+
+        #: () -> void
+        def initialize
+          @items = []
+        end
+
+        #: (Array[u32] items) -> usize
+        def replace(items)
+          @items = items
+          n = @items.size
+          @items.clear
+          n
+        end
+      end
+    CLASS
+    assert_includes error.message, '@items is cleared, but it may be a parameter or the result of Naraku::Compiler::Bag#replace'
+  end
+
   private
 
-  def counter(type, other, reader: false)
+  def counter(type, other, reader: false, writer: false)
+    items =
+      if writer then "# The items.\nattr_accessor :items #: Array[Array[u32]]"
+      elsif reader then "# The items.\nattr_reader :items #: Array[Array[u32]]"
+      else '# @rbs @items: Array[Array[u32]]'
+      end
     <<~RUBY
       class Counter
-        #{reader ? "# The items.\nattr_reader :items #: Array[Array[u32]]" : '# @rbs @items: Array[Array[u32]]'}
+        #{items}
 
         #: () -> void
         def initialize

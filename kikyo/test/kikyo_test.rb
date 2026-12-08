@@ -1754,7 +1754,103 @@ class KikyoTest < Minitest::Test
     assert_equal "#{PATH}:#{FIRST_LINE + 1}: the bytes from 2, 2 of them, are out of the String of 3", error.message
   end
 
+  def test_ruby_checks_of_nonempty_arrays
+    sample = checked_sample(<<~RUBY)
+      #: (Array[u32] a) -> u32
+      def head(a) = a.first
+
+      #: (Array[u32] a) -> u32
+      def tail(a) = a.last
+
+      #: (Array[u32] a) -> u32
+      def most(a) = a.max
+
+      #: (Array[u32] a) -> u32
+      def take(a) = a.pop
+
+      #: (Array[u32] a) -> void
+      def drop(a)
+        a.pop
+      end
+    RUBY
+    assert_equal [1, 2, 2, 2], [sample.head([1, 2]), sample.tail([1, 2]), sample.most([1, 2]), sample.take([1, 2])]
+    assert_equal 1, sample.drop([1])
+    { head: 1, tail: 4, most: 7, take: 10, drop: 14 }.each do |name, line|
+      error = assert_raises(Kikyo::RubyChecks::CheckError, name) { sample.public_send(name, []) }
+      assert_equal "#{PATH}:#{FIRST_LINE + line}: the array is empty", error.message
+    end
+  end
+
+  def test_ruby_checks_of_bytes_of_strings
+    sample = checked_sample(<<~RUBY)
+      #: (String s, usize i) -> u8
+      def byte(s, i) = s.getbyte(i)
+    RUBY
+    assert_equal 0x63, sample.byte('abc', 2)
+    error = assert_raises(Kikyo::RubyChecks::CheckError) { sample.byte('abc', 3) }
+    assert_equal "#{PATH}:#{FIRST_LINE + 1}: the index 3 is out of the array of 3", error.message
+  end
+
+  def test_ruby_checks_of_optional_sizes
+    sample = checked_sample(<<~RUBY)
+      #: (usize i) -> usize?
+      def some(i) = i
+    RUBY
+    max = (1 << 64) - 1
+    assert_equal max - 1, sample.some(max - 1)
+    error = assert_raises(Kikyo::RubyChecks::CheckError) { sample.some(max) }
+    assert_equal "#{PATH}:#{FIRST_LINE + 1}: #{max} is out of 0..#{max - 1}", error.message
+  end
+
+  def test_ruby_checks_of_shifts
+    types = <<~TYPES
+      # @rbs!
+      #   %a{bits: 130}
+      #   type bits = Integer
+    TYPES
+    sample = checked_sample(<<~RUBY, declarations: types)
+      #: (usize i) -> bits
+      def bit(i) = 1 << i
+
+      #: (bits set, usize n) -> bits
+      def shift(set, n) = set >> n
+
+      #: (u32 x, usize n) -> u32
+      def down(x, n) = x >> n
+    RUBY
+    first = FIRST_LINE + types.lines.size + 1
+    assert_equal 1 << 129, sample.bit(129)
+    error = assert_raises(Kikyo::RubyChecks::CheckError) { sample.bit(130) }
+    assert_equal "#{PATH}:#{first + 1}: 130 is out of 0..129", error.message
+    assert_equal 0, sample.shift(1 << 129, 130)
+    error = assert_raises(Kikyo::RubyChecks::CheckError) { sample.shift(1 << 129, 131) }
+    assert_equal "#{PATH}:#{first + 4}: 131 is out of 0..130", error.message
+    assert_equal 1, sample.down(0x80000000, 31)
+    error = assert_raises(Kikyo::RubyChecks::CheckError) { sample.down(0x80000000, 32) }
+    assert_equal "#{PATH}:#{first + 7}: 32 is out of 0..31", error.message
+  end
+
+  def test_ruby_checks_of_starts_of_parts
+    sample = checked_sample(<<~RUBY)
+      #: (Array[u32] a, usize i) -> usize
+      def rest(a, i) = a[i, 2].size
+    RUBY
+    assert_equal 0, sample.rest([1, 2], 2)
+    error = assert_raises(Kikyo::RubyChecks::CheckError) { sample.rest([1, 2], 3) }
+    assert_equal "#{PATH}:#{FIRST_LINE + 1}: the start 3 is out of the array of 2", error.message
+  end
+
   private
+
+  def checked_sample(body, declarations: '')
+    source = module_source(body, declarations:)
+    _, functions = Kikyo.translate([PATH], sources: { PATH => source })
+    rewriter = Kikyo::RubyChecks::Rewriter.new(source)
+    functions.each { rewriter.add(it) }
+    sample = Object.new
+    functions.each { sample.singleton_class.class_eval(rewriter.rewrite(it.decl.node)) }
+    sample
+  end
 
   def module_source(body, declarations: '')
     indent = ->(text) { text.gsub(/^(?=.)/, '      ') }

@@ -80,7 +80,22 @@ module CompatRules
       ranges[i, 1] = [[first, pointer - 1, u], [pointer + 1, last, u + (pointer + 1 - first)]].reject { |a, b, _| a > b }
     end
     ranges << [GB18030_SUPPLEMENTARY_POINTERS.begin, GB18030_SUPPLEMENTARY_POINTERS.end, 0x10000]
+    check_gb18030_four_byte(ranges, exceptions)
     [ranges, exceptions]
+  end
+
+  def check_gb18030_four_byte(ranges, exceptions)
+    increasing = ranges.all? { |first, last, _| first <= last } &&
+                 ranges.each_cons(2).all? do |(first, last, u), (next_first, _, next_u)|
+                   last < next_first && u + (last - first) < next_u
+                 end
+    raise 'the four-byte ranges of GB18030 do not increase in both the pointer and Unicode' unless increasing
+
+    exceptions.each do |pointer, u|
+      next if ranges.none? { |first, last, v| pointer.between?(first, last) || u.between?(v, v + last - first) }
+
+      raise format('the four-byte exception of GB18030 at the pointer %d is in the ranges', pointer)
+    end
   end
 
   def gb18030_four_byte_unicode(ranges, exceptions, pointer)
@@ -137,6 +152,8 @@ module CompatRules
   define_charset('gb18030_2022') do |name|
     unicode = (0x00..0x7F).to_h { [it, it] }.merge(gb18030_two_byte(2022))
     align(name, unicode)
+    raise 'a four-byte code of GB18030 is in the mapping table' if unicode.each_key.any? { it > 0xFFFF }
+
     ranges, exceptions = gb18030_four_byte
     codes = ((0x00..0x7F).to_a + GBK_DOUBLE_CODES).sort
     linear = { form: 'INK_CHARSET_LINEAR_GB18030_FOUR_BYTE', ranges:, exceptions:,

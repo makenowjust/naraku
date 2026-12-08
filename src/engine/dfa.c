@@ -52,7 +52,7 @@
 
 static void free_states(ink_dfa_t* d) {
   NARAKU_XFREE_SIZED(d->states, d->cap_states * sizeof(ink_dfa_state_t));
-  NARAKU_XFREE_SIZED(d->trans, (d->cap_states << d->shift) * sizeof(uint32_t));
+  NARAKU_XFREE_SIZED(d->trans, d->trans_cap * sizeof(uint32_t));
   NARAKU_XFREE_SIZED(d->table, d->table_cap * sizeof(uint32_t));
   NARAKU_XFREE_SIZED(d->pool, d->pool_cap * sizeof(uint32_t));
   d->states = NULL;
@@ -60,6 +60,7 @@ static void free_states(ink_dfa_t* d) {
   d->table = NULL;
   d->pool = NULL;
   d->cap_states = 0;
+  d->trans_cap = 0;
   d->table_cap = 0;
   d->pool_cap = 0;
   d->num_states = 0;
@@ -258,16 +259,18 @@ static nk_error_t grow(ink_dfa_t* d, size_t cap, size_t pool_cap, bool* fits) {
       return NK_ERR_MEMORY_ALLOCATION_FAILED;
     }
     d->states = states;
-    uint32_t* trans =
-      NARAKU_XREALLOC_SIZED(d->trans, cap * row * sizeof(uint32_t), d->cap_states * row * sizeof(uint32_t));
+    d->cap_states = cap;
+    uint32_t* trans = NARAKU_XREALLOC_SIZED(d->trans, cap * row * sizeof(uint32_t), d->trans_cap * sizeof(uint32_t));
     if (trans == NULL) {
+      free_states(d);
       return NK_ERR_MEMORY_ALLOCATION_FAILED;
     }
     d->trans = trans;
-    d->cap_states = cap;
+    d->trans_cap = cap * row;
     size_t table_cap = 2 * cap;
     uint32_t* table = NARAKU_XMALLOC(table_cap * sizeof(uint32_t));
     if (table == NULL) {
+      free_states(d);
       return NK_ERR_MEMORY_ALLOCATION_FAILED;
     }
     NARAKU_XFREE_SIZED(d->table, d->table_cap * sizeof(uint32_t));
