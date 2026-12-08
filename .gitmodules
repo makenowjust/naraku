@@ -1,0 +1,3 @@
+[submodule "test/builds/onigmo_programs/onigmo"]
+	path = test/builds/onigmo_programs/onigmo
+	url = https://github.com/k-takata/Onigmo

@@ -28,6 +28,8 @@ jobs:
       CC: ${{ matrix.cc }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       - uses: ./.github/actions/setup
       - name: Build
         run: bundle exec rake

@@ -111,9 +111,9 @@ class BuildsTest < Minitest::Test
     run_program(output('xallocator', 'xallocator'))
   end
 
-  def test_onigmo_programs_run_on_naraku
+  def test_onigmo_programs_run_on_naraku_and_onigmo
     build('onigmo_programs')
-    %w[naraku/onigmo_program naraku/oniguruma_program].each do |program|
+    %w[naraku/onigmo_program naraku/oniguruma_program onigmo/onigmo_program].each do |program|
       run_program(output('onigmo_programs', program))
     end
   end
