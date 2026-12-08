@@ -3,6 +3,8 @@
 
 #include <naraku/encoding.h>
 #include <naraku/internal/onigmo_encoding.h>
+#include <naraku/internal/onigmo_encodings.h>
 
-const OnigEncodingType OnigEncodingUTF_32LE =
-  INK_ONIGMO_ENCODING("UTF-32LE", 4, 4, ink_onigmo_case_map, ONIGENC_FLAG_UNICODE, nk_encoding_utf_32le);
+const OnigEncodingType OnigEncodingUTF_32LE = INK_ONIGMO_ENCODING(
+  "UTF-32LE", 4, 4, ink_onigmo_case_map, ONIGENC_FLAG_UNICODE, nk_encoding_utf_32le
+);

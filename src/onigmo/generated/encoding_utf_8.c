@@ -3,6 +3,8 @@
 
 #include <naraku/encoding.h>
 #include <naraku/internal/onigmo_encoding.h>
+#include <naraku/internal/onigmo_encodings.h>
 
-const OnigEncodingType OnigEncodingUTF_8 =
-  INK_ONIGMO_ENCODING("UTF-8", 4, 1, ink_onigmo_case_map, ONIGENC_FLAG_UNICODE, nk_encoding_utf_8);
+const OnigEncodingType OnigEncodingUTF_8 = INK_ONIGMO_ENCODING(
+  "UTF-8", 4, 1, ink_onigmo_case_map, ONIGENC_FLAG_UNICODE, nk_encoding_utf_8
+);

@@ -3,6 +3,8 @@
 
 #include <naraku/encoding.h>
 #include <naraku/internal/onigmo_encoding.h>
+#include <naraku/internal/onigmo_encodings.h>
 
-const OnigEncodingType OnigEncodingEUC_JP =
-  INK_ONIGMO_ENCODING("EUC-JP", 3, 1, ink_onigmo_case_map, ONIGENC_FLAG_NONE, nk_encoding_euc_jp);
+const OnigEncodingType OnigEncodingEUC_JP = INK_ONIGMO_ENCODING(
+  "EUC-JP", 3, 1, ink_onigmo_case_map, ONIGENC_FLAG_NONE, nk_encoding_euc_jp
+);

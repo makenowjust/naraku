@@ -3,6 +3,8 @@
 
 #include <naraku/encoding.h>
 #include <naraku/internal/onigmo_encoding.h>
+#include <naraku/internal/onigmo_encodings.h>
 
-const OnigEncodingType OnigEncodingBIG5 =
-  INK_ONIGMO_ENCODING("Big5", 2, 1, ink_onigmo_case_map, ONIGENC_FLAG_NONE, nk_encoding_big5);
+const OnigEncodingType OnigEncodingBIG5 = INK_ONIGMO_ENCODING(
+  "Big5", 2, 1, ink_onigmo_case_map, ONIGENC_FLAG_NONE, nk_encoding_big5
+);

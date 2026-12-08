@@ -3,6 +3,8 @@
 
 #include <naraku/encoding.h>
 #include <naraku/internal/onigmo_encoding.h>
+#include <naraku/internal/onigmo_encodings.h>
 
-const OnigEncodingType OnigEncodingWindows_31J =
-  INK_ONIGMO_ENCODING("Windows-31J", 2, 1, ink_onigmo_case_map, ONIGENC_FLAG_NONE, nk_encoding_windows_31j);
+const OnigEncodingType OnigEncodingWindows_31J = INK_ONIGMO_ENCODING(
+  "Windows-31J", 2, 1, ink_onigmo_case_map, ONIGENC_FLAG_NONE, nk_encoding_windows_31j
+);

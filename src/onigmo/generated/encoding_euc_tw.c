@@ -3,6 +3,8 @@
 
 #include <naraku/encoding.h>
 #include <naraku/internal/onigmo_encoding.h>
+#include <naraku/internal/onigmo_encodings.h>
 
-const OnigEncodingType OnigEncodingEUC_TW =
-  INK_ONIGMO_ENCODING("EUC-TW", 4, 1, ink_onigmo_case_map, ONIGENC_FLAG_NONE, nk_encoding_euc_tw);
+const OnigEncodingType OnigEncodingEUC_TW = INK_ONIGMO_ENCODING(
+  "EUC-TW", 4, 1, ink_onigmo_case_map, ONIGENC_FLAG_NONE, nk_encoding_euc_tw
+);

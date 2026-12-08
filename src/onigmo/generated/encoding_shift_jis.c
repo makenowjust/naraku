@@ -3,6 +3,8 @@
 
 #include <naraku/encoding.h>
 #include <naraku/internal/onigmo_encoding.h>
+#include <naraku/internal/onigmo_encodings.h>
 
-const OnigEncodingType OnigEncodingShift_JIS =
-  INK_ONIGMO_ENCODING("Shift_JIS", 2, 1, ink_onigmo_case_map, ONIGENC_FLAG_NONE, nk_encoding_shift_jis);
+const OnigEncodingType OnigEncodingShift_JIS = INK_ONIGMO_ENCODING(
+  "Shift_JIS", 2, 1, ink_onigmo_case_map, ONIGENC_FLAG_NONE, nk_encoding_shift_jis
+);

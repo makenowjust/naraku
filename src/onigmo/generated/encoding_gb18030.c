@@ -3,6 +3,8 @@
 
 #include <naraku/encoding.h>
 #include <naraku/internal/onigmo_encoding.h>
+#include <naraku/internal/onigmo_encodings.h>
 
-const OnigEncodingType OnigEncodingGB18030 =
-  INK_ONIGMO_ENCODING("GB18030", 4, 1, ink_onigmo_case_map, ONIGENC_FLAG_NONE, nk_encoding_gb18030);
+const OnigEncodingType OnigEncodingGB18030 = INK_ONIGMO_ENCODING(
+  "GB18030", 4, 1, ink_onigmo_case_map, ONIGENC_FLAG_NONE, nk_encoding_gb18030
+);

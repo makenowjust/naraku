@@ -3,6 +3,8 @@
 
 #include <naraku/encoding.h>
 #include <naraku/internal/onigmo_encoding.h>
+#include <naraku/internal/onigmo_encodings.h>
 
-const OnigEncodingType OnigEncodingISO_8859_5 =
-  INK_ONIGMO_ENCODING("ISO-8859-5", 1, 1, ink_onigmo_case_map, ONIGENC_FLAG_NONE, nk_encoding_iso_8859_5);
+const OnigEncodingType OnigEncodingISO_8859_5 = INK_ONIGMO_ENCODING(
+  "ISO-8859-5", 1, 1, ink_onigmo_case_map, ONIGENC_FLAG_NONE, nk_encoding_iso_8859_5
+);

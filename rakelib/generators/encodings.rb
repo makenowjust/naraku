@@ -31,16 +31,42 @@ module Generators
       write_init_function(out, source, imported)
     end
 
-    def onigmo_encoding(out, name)
-      symbol, onigmo_name, max_len, min_len, case_map, flags = ONIGMO_ENCODINGS.fetch(name)
+    def onigmo_structure(out, name)
+      enc = onigmo_encoding(name)
       out.puts "// #{NOTICE}"
-      out.puts "// The encoding #{onigmo_name} of the API of Onigmo (tools/lib/encodings.rb)."
+      out.puts "// The encoding #{enc.name} of the API of Onigmo (tools/lib/encodings.rb)."
       out.puts
       out.puts '#include <naraku/encoding.h>'
       out.puts '#include <naraku/internal/onigmo_encoding.h>'
+      out.puts '#include <naraku/internal/onigmo_encodings.h>'
       out.puts
-      out.puts "const OnigEncodingType OnigEncoding#{symbol} ="
-      out.puts "  INK_ONIGMO_ENCODING(\"#{onigmo_name}\", #{max_len}, #{min_len}, #{case_map}, #{flags}, nk_encoding_#{name});"
+      out.puts "const OnigEncodingType OnigEncoding#{enc.symbol} = INK_ONIGMO_ENCODING("
+      out.puts "  \"#{enc.name}\", #{enc.max_len}, #{enc.min_len}, #{enc.case_map}, #{enc.flags}, nk_encoding_#{name}"
+      out.puts ');'
+    end
+
+    def onigmo_declarations(out)
+      out.puts "// #{NOTICE}"
+      out.puts '// The encodings of the API of Onigmo that naraku_onigmo.h does not declare.'
+      out.puts
+      out.puts '#ifndef NARAKU_INTERNAL_ONIGMO_ENCODINGS_H'
+      out.puts '#define NARAKU_INTERNAL_ONIGMO_ENCODINGS_H'
+      out.puts
+      out.puts '#include <naraku_onigmo.h>'
+      out.puts
+      (ENCODINGS.keys - ONIGMO_DECLARED_ENCODINGS.keys).each do |name|
+        out.puts "ONIG_EXTERN const OnigEncodingType OnigEncoding#{onigmo_encoding(name).symbol};"
+      end
+      out.puts
+      out.puts '/** The encodings of the API of Onigmo, as `X(SYMBOL, NAME)` with `nk_encoding_NAME` each. */'
+      items = ENCODINGS.keys.map { "  X(#{onigmo_encoding(it).symbol}, #{it})" }
+      head = '#define INK_ONIGMO_ENCODINGS(X)'
+      width = [head, *items[0..-2]].map(&:size).max
+      out.puts "#{head.ljust(width)} \\"
+      items[0..-2].each { out.puts "#{it.ljust(width)} \\" }
+      out.puts items.last
+      out.puts
+      out.puts '#endif  // NARAKU_INTERNAL_ONIGMO_ENCODINGS_H'
     end
 
     def write_init_function(out, source, imported)
@@ -140,7 +166,7 @@ module Generators
           NAME: for a replica in Ruby that shares the compat charset of another
           encoding, that encoding; NAME itself for the others.
         - NARAKU_ENCODING_NAME_ONIGMO_SOURCES: the encoding NAME of the API of
-          Onigmo, if it has one, on its sources and NARAKU_ONIGMO_SOURCES.
+          Onigmo, on its sources and NARAKU_ONIGMO_SOURCES.
         - NARAKU_SYNTAX_SOURCES: the parser, on the common sources.
         - NARAKU_PRISM_SOURCES: the encodings for prism and the parse of the regexp
           literals, on the common sources and the sources of the parser.

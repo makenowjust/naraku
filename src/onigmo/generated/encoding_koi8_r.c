@@ -3,6 +3,8 @@
 
 #include <naraku/encoding.h>
 #include <naraku/internal/onigmo_encoding.h>
+#include <naraku/internal/onigmo_encodings.h>
 
-const OnigEncodingType OnigEncodingKOI8_R =
-  INK_ONIGMO_ENCODING("KOI8-R", 1, 1, ink_onigmo_case_map, ONIGENC_FLAG_NONE, nk_encoding_koi8_r);
+const OnigEncodingType OnigEncodingKOI8_R = INK_ONIGMO_ENCODING(
+  "KOI8-R", 1, 1, ink_onigmo_case_map, ONIGENC_FLAG_NONE, nk_encoding_koi8_r
+);

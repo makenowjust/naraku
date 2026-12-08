@@ -2,8 +2,11 @@
 
 #include "test_support.h"
 
+#include <naraku/encoding.h>
 #include <naraku/error.h>
 #include <naraku/internal/error_messages.h>
+#include <naraku/internal/onigmo_encodings.h>
+#include <naraku/scheme.h>
 
 #include <string.h>
 
@@ -302,19 +305,26 @@ static void test_copy(const void* arg) {
 
 static void test_onig_encodings(const void* arg) {
   (void)arg;
-  OnigEncoding encodings[] = {
-    ONIG_ENCODING_ASCII,    ONIG_ENCODING_ISO_8859_1, ONIG_ENCODING_UTF_8,    ONIG_ENCODING_UTF_16BE,
-    ONIG_ENCODING_UTF_16LE, ONIG_ENCODING_UTF_32BE,   ONIG_ENCODING_UTF_32LE, ONIG_ENCODING_EUC_JP,
-    ONIG_ENCODING_EUC_TW,   ONIG_ENCODING_EUC_KR,     ONIG_ENCODING_EUC_CN,   ONIG_ENCODING_SJIS,
-    ONIG_ENCODING_CP932,    ONIG_ENCODING_KOI8_R,     ONIG_ENCODING_KOI8_U,   ONIG_ENCODING_CP1250,
-    ONIG_ENCODING_CP1251,   ONIG_ENCODING_CP1252,     ONIG_ENCODING_CP1253,   ONIG_ENCODING_CP1254,
-    ONIG_ENCODING_CP1257,   ONIG_ENCODING_BIG5,       ONIG_ENCODING_GB18030,  ONIG_ENCODING_ISO_8859_16,
+  struct {
+    OnigEncoding enc;
+    const nk_encoding_t* naraku_encoding;
+  } encodings[] = {
+#define ENCODING(symbol, name) {&OnigEncoding##symbol, &nk_encoding_##name},
+    INK_ONIGMO_ENCODINGS(ENCODING)
+#undef ENCODING
   };
   for (size_t i = 0; i < sizeof(encodings) / sizeof(encodings[0]); i++) {
-    OnigEncoding enc = encodings[i];
+    OnigEncoding enc = encodings[i].enc;
+    CHECK(enc->naraku_encoding == encodings[i].naraku_encoding, "the encoding of Naraku of %s", ONIGENC_NAME(enc));
     const nk_scheme_info_t* info = nk_scheme_info(enc->naraku_encoding->scheme);
     CHECK_EQ(ONIGENC_MBC_MAXLEN(enc), info->max_len, "the maximum length of %s", ONIGENC_NAME(enc));
     CHECK_EQ(ONIGENC_MBC_MINLEN(enc), info->min_len, "the minimum length of %s", ONIGENC_NAME(enc));
+    CHECK_EQ(
+      ONIGENC_IS_UNICODE(enc) != 0,
+      (info->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0,
+      "the flag of Unicode of %s",
+      ONIGENC_NAME(enc)
+    );
   }
 
   OnigEncoding utf_8 = ONIG_ENCODING_UTF_8;

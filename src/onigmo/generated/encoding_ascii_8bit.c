@@ -3,6 +3,8 @@
 
 #include <naraku/encoding.h>
 #include <naraku/internal/onigmo_encoding.h>
+#include <naraku/internal/onigmo_encodings.h>
 
-const OnigEncodingType OnigEncodingASCII =
-  INK_ONIGMO_ENCODING("ASCII-8BIT", 1, 1, onigenc_ascii_only_case_map, ONIGENC_FLAG_NONE, nk_encoding_ascii_8bit);
+const OnigEncodingType OnigEncodingASCII = INK_ONIGMO_ENCODING(
+  "ASCII-8BIT", 1, 1, onigenc_ascii_only_case_map, ONIGENC_FLAG_NONE, nk_encoding_ascii_8bit
+);
