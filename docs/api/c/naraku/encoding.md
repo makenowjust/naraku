@@ -600,7 +600,8 @@ size_t nk_encoding_unfold(
 
 Writes the codes, other than `codes[0]`, that fold to a prefix of the folded
 codes `codes[0..len)` to `out_items` (`NK_MAX_UNFOLD_ITEMS` items), and
-returns their number, or 0 for an invalid `case_fold`.
+returns their number, or 0 for an invalid `case_fold` or `len` out of
+1..`NK_MAX_FOLD_LEN`.
 
 ## `nk_encoding_unfold_exact`
 

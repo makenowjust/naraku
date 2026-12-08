@@ -428,7 +428,7 @@ static size_t unfold(
   size_t cap,
   bool exact
 ) {
-  if (len == 0 || !nk_case_fold_valid(case_fold)) {
+  if (len == 0 || len > NK_MAX_FOLD_LEN || !nk_case_fold_valid(case_fold)) {
     return 0;
   }
 
