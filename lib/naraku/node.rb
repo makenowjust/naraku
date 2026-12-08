@@ -236,7 +236,7 @@ module Naraku
     end
 
     # A group that does not capture (`nk_group_node_t`).
-    Group = Data.define(:span_offset, :span_length, :child)
+    Group = Data.define(:span_offset, :span_length, :has_flags?, :child)
 
     class Group
       include Node

@@ -120,7 +120,7 @@ class ApiInRubyTest < Minitest::Test
   def test_members_of_true_or_false_are_questions
     members = API.select { it.is_a?(Class) && it < Data }.flat_map(&:members)
     assert_empty members.grep(/\A(is|not)_/)
-    assert_equal %i[allows_newline? ascii_only? class_sets? has_depth? has_max? has_name? has_named_captures? ignore_case?
+    assert_equal %i[allows_newline? ascii_only? class_sets? has_depth? has_flags? has_max? has_name? has_named_captures? ignore_case?
                     modified? no_room? positive? string_escapes?], members.grep(/\?\z/).uniq.sort
 
     utf8 = Naraku::Encoding::UTF_8

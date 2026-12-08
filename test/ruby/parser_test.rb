@@ -1820,6 +1820,16 @@ class ParserTest < Minitest::Test
     assert_equal false, literal.ignore_case?
   end
 
+  def test_group_has_flags
+    { '(?i:a)' => true, '(?-mix:a)' => true, '(?m-x:a)' => true, '(?a:a)' => true,
+      '(?:a)' => false, '(?-:a)' => false, '(?i)a' => false }.each do |pattern, has_flags|
+      result = parse(pattern)
+      assert_equal [:group, has_flags], [result.type, result.has_flags?], pattern
+    end
+    group = parse('(?<n>a)(b)').children[1]
+    assert_equal [:group, false], [group.type, group.has_flags?]
+  end
+
   def test_group_inline_option_v_and_capital_i_are_removed
     assert_parse_error('(?v:a)', 'undefined group option', offset: 2, length: 1)
     assert_parse_error('(?I:a)', 'undefined group option', offset: 2, length: 1)

@@ -559,8 +559,12 @@ static VALUE node_to_h(const parser_data_t* data, const nk_node_t* node) {
       break;
     }
     case NK_NODE_TYPE_GROUP:
-      SET(h, "child", node_to_h(data, ((const nk_group_node_t*)node)->child));
+    {
+      const nk_group_node_t* group = (const nk_group_node_t*)node;
+      SET(h, "has_flags", NK_RBOOL(group->has_flags));
+      SET(h, "child", node_to_h(data, group->child));
       break;
+    }
     case NK_NODE_TYPE_ATOMIC:
       SET(h, "child", node_to_h(data, ((const nk_atomic_node_t*)node)->child));
       break;
