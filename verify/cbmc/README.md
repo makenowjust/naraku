@@ -1,8 +1,8 @@
 # Proofs with CBMC
 
-The harnesses in `proofs/` prove the properties of the scheme API (`include/naraku/scheme.h`, `src/encoding/scheme/*.c`) with [CBMC](https://www.cprover.org/cbmc/) for every input that a harness assumes.
-Each harness runs once for each scheme.
-The proofs do not run on CI: run them after a change to a function that they prove.
+This directory proves the scheme API (`include/naraku/scheme.h`, `src/encoding/scheme/*.c`) with [CBMC](https://www.cprover.org/cbmc/), the bounded model checker.
+The proofs show, for every input and every scheme and not only for the inputs of a test, that the functions return what they should and have no undefined behavior.
+They do not run on CI: run them after a change to a function that they prove.
 
 ## Usage
 
@@ -26,6 +26,8 @@ When a proof fails, the log names the failed property, and `cbmc ... --property 
 Check it with a plain C program before fixing the code, as CBMC has bugs of its own.
 
 ## Harnesses
+
+Each harness in `proofs/` proves some functions, once for each scheme, on the bytes of the length in the table.
 
 | Harness | Functions | Length of the bytes |
 |---------|-----------|---------------------|
