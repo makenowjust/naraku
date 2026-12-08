@@ -47,9 +47,13 @@ module Kagura
   # and is compiled for the encoding of each string, errors of the pattern
   # included.
   class Regexp
-    ERRS_OF_NON_ASCII_ESCAPES = [
+    ERRS_OF_NON_ASCII_BYTE_ESCAPES = [
       Naraku::ErrorCode::INVALID_ESCAPED_BYTE_SEQUENCE,
       Naraku::ErrorCode::INCOMPLETE_ESCAPED_BYTE_SEQUENCE,
+    ].freeze
+
+    ERRS_OF_NON_ASCII_ESCAPES = [
+      *ERRS_OF_NON_ASCII_BYTE_ESCAPES,
       Naraku::ErrorCode::INVALID_CODE_POINT,
       Naraku::ErrorCode::CODE_POINT_OUT_OF_RANGE,
     ].freeze
@@ -125,16 +129,17 @@ module Kagura
 
     # A Unicode escape out of ASCII in an encoding without Unicode makes the
     # pattern one of UTF-8, as Ruby makes such a literal, unless the pattern
-    # writes other characters out of ASCII.
+    # writes other characters out of ASCII; an escape of a byte out of ASCII
+    # makes a pattern of US-ASCII one of ASCII-8BIT.
     def parse(pattern, enc, fixed_encoding, no_encoding, parser_options)
       parse_in(enc, pattern, parser_options)
       [enc, fixed_encoding]
     rescue Naraku::ParseError => e
-      raise unless e.code == Naraku::ErrorCode::UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING && !fixed_encoding && !no_encoding &&
-                   non_ascii_only_by_unicode_escapes?(pattern, parser_options)
+      switched = !fixed_encoding && !no_encoding && switched_encoding(pattern, enc, e.code, parser_options)
+      raise unless switched
 
-      parse_in(Naraku::Encoding::UTF_8, pattern, parser_options)
-      [Naraku::Encoding::UTF_8, true]
+      parse_in(switched, pattern, parser_options)
+      [switched, true]
     end
 
     def parse_in(enc, pattern, parser_options)
@@ -144,13 +149,23 @@ module Kagura
       @parsed = @result.tree
     end
 
-    def non_ascii_only_by_unicode_escapes?(pattern, parser_options)
-      return false unless pattern.bytes.all? { it < 0x80 }
+    def switched_encoding(pattern, enc, code, parser_options)
+      return nil unless pattern.bytes.all? { it < 0x80 }
 
+      codes = errors_in_us_ascii(pattern, parser_options)
+      if enc == Naraku::Encoding::US_ASCII && codes.intersect?(ERRS_OF_NON_ASCII_BYTE_ESCAPES)
+        Naraku::Encoding::ASCII_8BIT
+      elsif code == Naraku::ErrorCode::UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING &&
+            !codes.intersect?(ERRS_OF_NON_ASCII_ESCAPES)
+        Naraku::Encoding::UTF_8
+      end
+    end
+
+    def errors_in_us_ascii(pattern, parser_options)
       Naraku.parse_light(pattern, Naraku::Encoding::US_ASCII, recovers_errors: true, **parser_options)
-      true
+      []
     rescue Naraku::ParseError => e
-      e.errors.none? { ERRS_OF_NON_ASCII_ESCAPES.include?(it.code) }
+      e.errors.map(&:code)
     end
 
     def search_in(pattern, state, start, direction, deadline)
