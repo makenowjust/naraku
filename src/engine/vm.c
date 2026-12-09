@@ -1681,15 +1681,20 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
           size_t last_exit = pos;
           size_t last_exit_end = end;
           bool failed = false;
+          // The ways at `end` if the run stops at a character out of the set,
+          // or -1 to read it again.
+          int stop = -1;
           while (end < len) {
             uint8_t next_ways = table[str[end]];
             if ((next_ways & 1) == 0) {
+              stop = next_ways;
               break;
             }
             size_t next_len;
             bool next_valid;
             uint32_t c = ink_read_char_valid(m->s, ascii, str, len, end, &next_len, &next_valid);
             if (!next_valid || !ink_set_has(set, c)) {
+              stop = next_valid ? next_ways : -1;
               break;
             }
             if (UNLIKELY(m->memo_on)) {
@@ -1720,7 +1725,15 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
           if (failed) {
             goto fail;
           }
-          DISPATCH();
+          if (end >= len) {
+            stop = table[INK_PEEK_SIZE - 1];
+          }
+          if (stop < 0) {
+            DISPATCH();
+          }
+          MEMO_VISIT(ARG(LOOP_SET, MEMO));
+          ways = (uint8_t)stop;
+          goto loop_set_exit;
         }
         if (ways == 3) {
           PUSH_CHOICE(AFTER(LOOP_SET), pos);
@@ -1730,6 +1743,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
         DISPATCH();
       }
     }
+  loop_set_exit:
     if ((ways & 2) != 0) {
       NEXT_OF(LOOP_SET);
     }
