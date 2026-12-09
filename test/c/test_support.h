@@ -104,6 +104,7 @@ void compiler_sets_register(test_add_fn_t add);
 void compiler_maps_register(test_add_fn_t add);
 void compiler_stages_register(test_add_fn_t add);
 void arena_marks_register(test_add_fn_t add);
+void arena_spare_register(test_add_fn_t add);
 void arena_free_lists_register(test_add_fn_t add);
 
 /** NULL, or a description of the first disagreement valid until the next call. */

@@ -109,7 +109,52 @@ void ink_arena_init(ink_arena_t* arena, size_t size_limit) {
   arena->head = NULL;
   arena->size = 0;
   arena->size_limit = size_limit;
+  arena->spare = NULL;
   reset_free_lists(arena);
+}
+
+void ink_arena_spare_init(ink_arena_spare_t* spare) {
+  spare->head = NULL;
+  spare->size = 0;
+}
+
+void ink_arena_spare_free(ink_arena_spare_t* spare) {
+  ink_arena_chunk_t* chunk = spare->head;
+  while (chunk != NULL) {
+    ink_arena_chunk_t* next = chunk->next;
+    NARAKU_XFREE_SIZED(chunk, sizeof(ink_arena_chunk_t) + chunk->cap);
+    chunk = next;
+  }
+  ink_arena_spare_init(spare);
+}
+
+static void give_up_chunk(ink_arena_t* arena, ink_arena_chunk_t* chunk) {
+  ink_arena_spare_t* spare = arena->spare;
+  if (spare == NULL || chunk->cap > INK_ARENA_SPARE_LIMIT - spare->size) {
+    NARAKU_XFREE_SIZED(chunk, sizeof(ink_arena_chunk_t) + chunk->cap);
+    return;
+  }
+  ARENA_POISON(chunk->data, chunk->cap);
+  chunk->next = spare->head;
+  spare->head = chunk;
+  spare->size += chunk->cap;
+}
+
+// A chunk of `cap` exactly, so that the arena grows as without the spare.
+static ink_arena_chunk_t* take_spare_chunk(ink_arena_t* arena, size_t cap) {
+  ink_arena_spare_t* spare = arena->spare;
+  if (spare == NULL) {
+    return NULL;
+  }
+  for (ink_arena_chunk_t** p = &spare->head; *p != NULL; p = &(*p)->next) {
+    ink_arena_chunk_t* chunk = *p;
+    if (chunk->cap == cap) {
+      *p = chunk->next;
+      spare->size -= cap;
+      return chunk;
+    }
+  }
+  return NULL;
 }
 
 // `size` is aligned and `FREE_MIN_SIZE` or more; `number` is at least the
@@ -171,9 +216,16 @@ static nk_error_t arena_new_chunk(ink_arena_t* arena, size_t min_cap) {
   if (cap > SIZE_MAX - sizeof(ink_arena_chunk_t)) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  ink_arena_chunk_t* chunk = (ink_arena_chunk_t*)NARAKU_XMALLOC(sizeof(ink_arena_chunk_t) + cap);
+  ink_arena_chunk_t* chunk = take_spare_chunk(arena, cap);
   if (chunk == NULL) {
-    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+    // Freed before a new chunk so that the spare adds nothing to the peak.
+    if (arena->spare != NULL) {
+      ink_arena_spare_free(arena->spare);
+    }
+    chunk = (ink_arena_chunk_t*)NARAKU_XMALLOC(sizeof(ink_arena_chunk_t) + cap);
+    if (chunk == NULL) {
+      return NK_ERR_MEMORY_ALLOCATION_FAILED;
+    }
   }
 
   chunk->next = arena->head;
@@ -375,7 +427,7 @@ void ink_arena_free(ink_arena_t* arena) {
   ink_arena_chunk_t* chunk = arena->head;
   while (chunk != NULL) {
     ink_arena_chunk_t* next = chunk->next;
-    NARAKU_XFREE_SIZED(chunk, sizeof(ink_arena_chunk_t) + chunk->cap);
+    give_up_chunk(arena, chunk);
     chunk = next;
   }
   arena->head = NULL;
@@ -425,7 +477,7 @@ void ink_arena_release(ink_arena_t* arena, ink_arena_mark_t mark) {
   while (chunk != mark.head) {
     ink_arena_chunk_t* next = chunk->next;
     arena->size -= chunk->cap;
-    NARAKU_XFREE_SIZED(chunk, sizeof(ink_arena_chunk_t) + chunk->cap);
+    give_up_chunk(arena, chunk);
     chunk = next;
   }
   arena->head = chunk;

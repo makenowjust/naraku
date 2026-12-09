@@ -42,6 +42,8 @@ typedef struct {
   // Set aside while a stage runs; `stage_arenas` only while its result is copied.
   ink_arena_t caller_arenas[2];
   ink_arena_t stage_arenas[2];
+  // Of all the arenas, so that a chunk given up by one is taken by another.
+  ink_arena_spare_t spare;
   ink_compiler_stage_t stage;
   // Of all the arenas together.
   size_t size_limit;
