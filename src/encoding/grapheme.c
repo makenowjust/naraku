@@ -188,6 +188,21 @@ static size_t unit_head_at_or_before(nk_scheme_t s, const uint8_t* p, size_t n, 
   }
 }
 
+// Whether a unit of the scan forward from the start of the text surely begins
+// at `pos`.
+static bool unit_begins_at(nk_scheme_t s, const uint8_t* p, size_t n, size_t pos) {
+  switch (s) {
+    case NK_SCHEME_CESU_8:
+    case NK_SCHEME_EUC_JP:
+    case NK_SCHEME_EUC_TW:
+    case NK_SCHEME_GB18030:
+    case NK_SCHEME_EMACS_MULE:
+      return pos == 0;
+    default:
+      return nk_scheme_char_head(s, p, n, pos) == pos;
+  }
+}
+
 // Returns a boundary at or before `pos` after a character whose class alone
 // decides the state after it. The rules that look further back (GB9c, GB11,
 // GB12 and GB13) look only over the classes of their runs, which such a
@@ -378,6 +393,17 @@ size_t nk_encoding_grapheme_next_boundary(
     return n;
   }
   reader_t r = reader_of(enc, m);
+  if (unit_begins_at(r.scheme, p, n, pos)) {
+    size_t simple = nk_encoding_grapheme_next_simple(enc, m, NULL, p + pos, n - pos);
+    if (simple != 0) {
+      return pos + simple;
+    }
+    unit_t u = read_unit(r.kind, r.scheme, r.cs, p + pos, n - pos);
+    if (GRAPHEME_SYNC_STATES[unit_last_class(&u)] != 0xFF) {
+      unsigned st = 0;
+      return cluster_end(&r, &st, p, n, pos);
+    }
+  }
   if (cache != NULL) {
     cache_start(cache, &r, p, n, pos);
     if (pos >= cache->origin) {
