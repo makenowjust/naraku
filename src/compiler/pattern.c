@@ -57,7 +57,7 @@ static nk_error_t parse_in(
 }
 
 // Whether the characters that the pattern writes and the names of its groups
-// are in ASCII; a set given by a name does not count.
+// are in ASCII, and US-ASCII has the properties that it names.
 static nk_error_t ascii_only(const ink_parser_t* parser, const nk_node_t* root, bool* out_ascii_only) {
   *out_ascii_only = ink_group_names_in_ascii(parser);
   if (root == NULL || !*out_ascii_only) {
@@ -79,6 +79,7 @@ static nk_error_t ascii_only(const ink_parser_t* parser, const nk_node_t* root, 
         break;
       case NK_NODE_TYPE_CHAR_CLASS:
       case NK_NODE_TYPE_CHAR_NAME:
+      case NK_NODE_TYPE_CHAR_PROP:
         for (size_t e = node->expr; *out_ascii_only && e < tree->exprs->items[node->expr].subtree_end; e++) {
           const ink_tree_class_expr_t* expr = &tree->exprs->items[e];
           if (expr->type == NK_CLASS_EXPR_CODE) {
@@ -86,6 +87,17 @@ static nk_error_t ascii_only(const ink_parser_t* parser, const nk_node_t* root, 
           } else if (expr->type == NK_CLASS_EXPR_CHAR_NAME) {
             *out_ascii_only =
               node->charset_mode == NK_CHARSET_CONSISTENT && ink_char_name_in_ascii(expr->name->items, expr->name->len);
+          } else if (expr->type == NK_CLASS_EXPR_CHAR_PROP) {
+            nk_pbuf_t name = {.bytes = expr->name->items, .bytes_end = expr->name->items + expr->name->len};
+            nk_prop_name_t prop;
+            *out_ascii_only = ink_lookup_prop_name(
+                                &nk_encoding_us_ascii,
+                                node->charset_mode,
+                                node->class_sets,
+                                node->string_escapes,
+                                &name,
+                                &prop
+                              ) == NK_SUCCESS;
           }
         }
         break;
@@ -313,12 +325,6 @@ static nk_error_t pattern_of(
   return NK_SUCCESS;
 }
 
-// Whether an error of compiling for US-ASCII fixes the encoding instead of
-// failing.
-static bool fixes_encoding(nk_error_t err, const nk_parser_error_t* error) {
-  return err != NK_SUCCESS && error->error != NK_SUCCESS;
-}
-
 nk_error_t ink_pattern_new(
   const uint8_t* source,
   const uint8_t* source_end,
@@ -367,31 +373,14 @@ nk_error_t ink_pattern_new(
   if (!fixed) {
     bool ascii;
     err = ascii_only(parser, root, &ascii);
-    if (err == NK_SUCCESS && ascii) {
-      error = (nk_parser_error_t){.error = NK_SUCCESS};
-      err = compile(
-        &options,
-        parser,
-        root,
-        &nk_encoding_us_ascii,
-        encoding_cache,
-        &error,
-        &program,
-        &duplicates,
-        &num_duplicates
-      );
-      if (fixes_encoding(err, &error)) {
-        err = NK_SUCCESS;
-        fixed = true;
-      }
-    } else {
-      fixed = true;
-    }
+    fixed = !ascii;
   }
-  if (err == NK_SUCCESS && fixed) {
-    err = out_program != NULL
-            ? compile(&options, parser, root, enc, encoding_cache, out_error, &program, &duplicates, &num_duplicates)
-            : duplicate_warnings(parser, root, enc, encoding_cache, &duplicates, &num_duplicates);
+  if (err == NK_SUCCESS) {
+    const nk_encoding_t* compiled = fixed ? enc : &nk_encoding_us_ascii;
+    err =
+      out_program != NULL
+        ? compile(&options, parser, root, compiled, encoding_cache, out_error, &program, &duplicates, &num_duplicates)
+        : duplicate_warnings(parser, root, compiled, encoding_cache, &duplicates, &num_duplicates);
   }
   if (err == NK_SUCCESS) {
     err = pattern_of(parser, source, (size_t)(source_end - source), options, duplicates, num_duplicates, out_pattern);
