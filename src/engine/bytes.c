@@ -472,7 +472,15 @@ teddy_verify(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, 
     for (size_t i = teddy->begins[b]; i < teddy->begins[b + 1]; i++) {
       size_t n = teddy->lens[i];
       const uint8_t* lit = lits + teddy->offsets[i];
-      if (n <= len - at && str[at] == lit[0] && (n == 1 || memcmp(str + at + 1, lit + 1, n - 1) == 0)) {
+      if (n > len - at) {
+        continue;
+      }
+      // The literals are short: a call of memcmp costs more than the loop.
+      size_t k = 0;
+      while (k < n && str[at + k] == lit[k]) {
+        k++;
+      }
+      if (k == n) {
         return true;
       }
     }
