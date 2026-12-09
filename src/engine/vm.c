@@ -155,28 +155,13 @@ static inline bool codes_reversed(const uint32_t* a, const uint32_t* b, size_t n
 
 static nk_error_t
 grapheme_cache(nk_matching_state_t* st, nk_charset_mode_t m, size_t len, bool* ready, nk_grapheme_cache_t** out) {
-  if (!ready[m]) {
-    size_t words = len / 64 + 1;
-    if (st->grapheme_bits_cap[m] < words) {
-      if (words > SIZE_MAX / sizeof(uint64_t)) {
-        return NK_ERR_MEMORY_ALLOCATION_FAILED;
-      }
-      uint64_t* bits = NARAKU_XREALLOC_SIZED(
-        st->grapheme_bits[m],
-        words * sizeof(uint64_t),
-        st->grapheme_bits_cap[m] * sizeof(uint64_t)
-      );
-      if (bits == NULL) {
-        return NK_ERR_MEMORY_ALLOCATION_FAILED;
-      }
-      st->grapheme_bits[m] = bits;
-      st->grapheme_bits_cap[m] = words;
-    }
-    nk_grapheme_cache_init(&st->graphemes[m], st->grapheme_bits[m], st->grapheme_bits_cap[m]);
-    ready[m] = true;
+  if (ready[m]) {
+    *out = &st->graphemes[m];
+    return NK_SUCCESS;
   }
-  *out = &st->graphemes[m];
-  return NK_SUCCESS;
+  nk_error_t err = ink_matching_state_graphemes(st, m, len, out);
+  ready[m] = err == NK_SUCCESS;
+  return err;
 }
 
 // ============================================================================

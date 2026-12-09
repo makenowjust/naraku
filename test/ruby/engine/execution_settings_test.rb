@@ -245,6 +245,23 @@ module EngineExecutionSettingsTest
     refute_empty regexp.program(ENC).engines_used
   end
 
+  def test_searches_of_a_grapheme_cluster_alone
+    regexp = new_regexp('\X'.b, ENC)
+    string = "a\r\né"
+    assert_equal [[0, 1], [1, 3], [3, 6]], regexp.matches(string, ENC).map(&:range)
+    assert_empty regexp.program(ENC).engines_used
+    assert_nil regexp.search(string, ENC, 6)
+    assert regexp.match?(string, ENC, 5)
+    refute regexp.match?(string, ENC, 6)
+    captured = new_regexp('(\X)'.b, ENC)
+    assert_equal [1, 3], captured.search(string, ENC, 1)&.range
+    refute_empty captured.program(ENC).engines_used
+    sjis = Naraku::Encoding::SHIFT_JIS
+    regexp = new_regexp('\X'.b, sjis)
+    assert_equal [[0, 2], [2, 4], [4, 6]], regexp.matches("\x82\xA0\r\n\x82\xA0".b, sjis).map(&:range)
+    assert_empty regexp.program(sjis).engines_used
+  end
+
   NEEDS_BACKTRACKING = ['(?=ab)c', '(?!ab)c', '(?<=a)b', '(?>a*)b', '(a)\1', '(?~ab)', '(?<x>a|b\g<x>c)',
                         '(a)?(?(1)b|c)', '\X', '(a|)*'].freeze
 

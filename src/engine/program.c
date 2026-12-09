@@ -1236,6 +1236,10 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
                          prog->absences_program == NULL && pf->kind == INK_PREFILTER_LITERAL &&
                          pf->str == ink_insn_slot(&prog->insns[0], INK_ARG_STR_STR) && pf->min_distance == 0 &&
                          pf->max_distance == 0 && pf->flags == 0 && prog->search_next == INK_SEARCH_NEXT_PREFILTER;
+  prog->grapheme_search = prog->num_insns == 2 && ink_insn_op(&prog->insns[0]) == INK_OP_GRAPHEME_CLUSTER &&
+                          ink_insn_op(&prog->insns[1]) == INK_OP_MATCH && prog->num_captures == 0 &&
+                          prog->absences_program == NULL && pf->kind == INK_PREFILTER_NONE && pf->flags == 0 &&
+                          pf->max_to_end == INK_PREFILTER_NO_BOUND && prog->search_next == INK_SEARCH_NEXT_TABLE;
   *out = prog;
   return NK_SUCCESS;
 }
