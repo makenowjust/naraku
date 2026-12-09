@@ -126,9 +126,16 @@ module Kikyo
           out.line('uint64_t word = bits.words[i - 1];')
           out.line('if (word != 0) {')
           out.indented do
-            out.line('size_t length = 64 * (i - 1);')
-            out.line('for (; word != 0; word >>= 1) {')
-            out.indented { out.line('length++;') }
+            out.line('size_t length = 64 * (i - 1) + 1;')
+            out.line('for (unsigned shift = 32; shift > 0; shift /= 2) {')
+            out.indented do
+              out.line('if ((word >> shift) != 0) {')
+              out.indented do
+                out.line('word >>= shift;')
+                out.line('length += shift;')
+              end
+              out.line('}')
+            end
             out.line('}')
             out.line('return length;')
           end

@@ -49,6 +49,7 @@ module EnginePrefilterTest
     '(.*)x\1' => 'literal 0.. head min=1',
     '\b.*foo' => 'literal 0.. head min=3',
     'abc\z' => 'literal 0 min=3 end=3',
+    'ab\Z' => 'literal 0 min=2 end=3',
     'a(?:b|cd)\Z' => 'literal 0 min=2 end=4',
     '\d+\z' => 'literals 0 min=1',
   }.freeze
@@ -248,6 +249,14 @@ module EnginePrefilterTest
     end
   end
 
+  # The most bytes that a match reads from where it begins.
+  def test_reaches
+    { 'abc' => 3, 'a.c' => 6, '\d{4}-\d\d-\d\d' => 10, '(?i)ss' => 4, 'ab|cde' => 3, '(?<=ab)c' => 1 }.each do |pattern, reach|
+      assert_equal reach, reach_of(pattern), "the reach of /#{pattern}/"
+    end
+    assert_equal Naraku::Internal::PREFILTER_NO_BOUND, reach_of('a\w*')
+  end
+
   def test_rarest_bytes_of_the_long_cases
     assert_equal %w[l d], rarest_bytes('needle')
   end
@@ -289,6 +298,10 @@ module EnginePrefilterTest
   def needle(pattern)
     args = lower_tree(pattern.b, Naraku.parse(pattern.b, UTF_8), UTF_8)
     [args[-2][0], args[1][args[-2][1]]]
+  end
+
+  def reach_of(pattern)
+    lower_tree(pattern.b, Naraku.parse(pattern.b, UTF_8), UTF_8)[-2][10]
   end
 
   def rarest_bytes(pattern)

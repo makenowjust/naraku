@@ -16,9 +16,6 @@ module Naraku
       #   %a{fields: min max}
       #   type block_distance = [usize?, usize?]
       #
-      #   %a{fields: block length}
-      #   type edge = [usize, length]
-      #
       #   type end_anchor = :none | :end_string_loose | :end_string
       #
       #   %a{fields: fold_str fold}
@@ -34,7 +31,7 @@ module Naraku
       #   %a{fields: dist block}
       #   type heap_item = [usize, usize]
       #
-      #   %a{fields: node next}
+      #   %a{fields: node at}
       #   type frame = [usize, usize]
 
       # The ends from the weakest: 0 for none, 1 for `\Z`, and 2 for `\z`.
@@ -49,10 +46,14 @@ module Naraku
       # @rbs @ir: IR
       # @rbs @enc: C::Encoding
       # @rbs @fold_lengths: Hash[folded_str, length]
-      # @rbs @edges: Array[Array[edge]]
+      # @rbs @succ_starts: Array[usize]
+      # @rbs @succs: Array[usize]
+      # @rbs @succ_bounded: Array[bool]
       # @rbs @depths: Array[usize?]
       # @rbs @weights: Array[length]
-      # @rbs @preds: Array[Array[edge]]
+      # @rbs @pred_starts: Array[usize]
+      # @rbs @preds: Array[usize]
+      # @rbs @pred_bounded: Array[bool]
       # @rbs @reaches: Array[bool]
       # @rbs @min_dists: Array[usize?]
       # @rbs @max_dists: Array[usize?]
@@ -63,11 +64,28 @@ module Naraku
         @ir = ir
         @enc = enc
         @fold_lengths = {}
-        @edges = []
-        ir.blocks.each { @edges << successors(it.term) }
+        chain = chain_to_match
+        if chain
+          add_up(chain)
+          return
+        end
+
+        # The edges from each block, and those to it, are those of the ranges
+        # of the starts; the most of an edge is 0 if it is bounded, and
+        # otherwise unbounded, and the least is 0.
+        @succ_starts = [0]
+        @succs = []
+        @succ_bounded = []
+        ir.blocks.each do |b|
+          add_successors(b.term)
+          @succ_starts << @succs.size
+        end
         @depths = depths
         @weights = weights
-        @preds = predecessors
+        @pred_starts = predecessor_starts
+        @preds = Array.new(@pred_starts.last, 0)
+        @pred_bounded = Array.new(@pred_starts.last, false)
+        fill_predecessors
         @reaches = reaching_match
         @min_dists = shortest
         @max_dists = longest
@@ -75,9 +93,13 @@ module Naraku
         @end_anchor = end_anchor_of(end_rank)
         @required_blocks = dominators
         @reach = longest_reach
-        @edges.clear
+        @succ_starts.clear
+        @succs.clear
+        @succ_bounded.clear
         @weights.clear
+        @pred_starts.clear
         @preds.clear
+        @pred_bounded.clear
         @reaches.clear
         @ranks.clear
       end
@@ -122,6 +144,62 @@ module Naraku
       end
 
       private
+
+      # The blocks if each goes to the next up to a match, all of them, without
+      # lookarounds.
+      #
+      #: () -> Array[usize]?
+      def chain_to_match
+        n = @ir.blocks.size
+        chain = [] #: Array[usize]
+        block = 0 #: usize
+        loop do
+          return nil if chain.size == n
+
+          chain << block
+          b = @ir.blocks[block]
+          return nil if b.ops.any? { it.is_a?(IR::LookBegin) || it.is_a?(IR::LookEnd) }
+
+          term = b.term
+          case term
+          when IR::Goto then block = term.block
+          when IR::Match then break
+          else return nil
+          end
+        end
+        chain.size == n ? chain : nil
+      end
+
+      # The lengths of a chain to a match are the sums of those of its blocks.
+      #
+      #: (Array[usize] chain) -> void
+      def add_up(chain)
+        n = @ir.blocks.size
+        @depths = Array.new(n, 0)
+        @min_dists = Array.new(n, nil)
+        @max_dists = Array.new(n, nil)
+        min = 0 #: usize
+        max = 0 #: usize?
+        reach = 0 #: usize?
+        rank = 0 #: u8
+        chain.each do |block|
+          @min_dists[block] = min
+          @max_dists[block] = max
+          @ir.blocks[block].ops.each do |op|
+            a, b = op_length(op)
+            min += a
+            max = max && b ? max + b : nil
+            bytes = reach_length(op)
+            reach = reach && bytes ? reach + bytes : nil
+            rank = [rank, rank_of(op.assertion)].max if op.is_a?(IR::Assert)
+          end
+        end
+        @min = min
+        @max = max
+        @end_anchor = end_anchor_of(rank)
+        @required_blocks = chain
+        @reach = reach
+      end
 
       #: (u32 code) -> String
       def encode(code)
@@ -186,21 +264,29 @@ module Naraku
       # Without the subroutines, the contents of the negative lookarounds and
       # the shortest matches of the absence operators.
       #
-      #: (IR::term? term) -> Array[edge]
-      def successors(term)
+      #: (IR::term? term) -> void
+      def add_successors(term)
         case term
-        when IR::Goto then [[term.block, [0, 0]]]
-        when IR::Split
-          edges = [] #: Array[edge]
-          term.blocks.each { edges << [it, [0, 0]] } # rubocop:disable Style/MapIntoArray
-          edges
-        when IR::Repeat then [[term.body, [0, 0]], [term.exit, [0, 0]]]
-        when IR::RepeatEnd then [[term.head, [0, 0]], [term.exit, [0, 0]]]
-        when IR::IfSet, IR::IfSetLevel then [[term.yes, [0, 0]], [term.no, [0, 0]]]
-        when IR::NegLook, IR::ShortestMatch then [[term.after, [0, 0]]]
-        when IR::Call then [[term.after, [0, nil]]]
-        else []
+        when IR::Goto then add_edge(term.block, true)
+        when IR::Split then term.blocks.each { add_edge(it, true) }
+        when IR::Repeat
+          add_edge(term.body, true)
+          add_edge(term.exit, true)
+        when IR::RepeatEnd
+          add_edge(term.head, true)
+          add_edge(term.exit, true)
+        when IR::IfSet, IR::IfSetLevel
+          add_edge(term.yes, true)
+          add_edge(term.no, true)
+        when IR::NegLook, IR::ShortestMatch then add_edge(term.after, true)
+        when IR::Call then add_edge(term.after, false)
         end
+      end
+
+      #: (usize block, bool bounded) -> void
+      def add_edge(block, bounded)
+        @succs << block
+        @succ_bounded << bounded
       end
 
       #: () -> Array[usize?]
@@ -217,7 +303,10 @@ module Naraku
 
           depth = entry
           @ir.blocks[block].ops.each { depth = depth_after(depth, it) }
-          @edges[block].each do |(succ, _)|
+          j = @succ_starts[block]
+          while j < @succ_starts[block + 1]
+            succ = @succs[j]
+            j += 1
             next if depths[succ]
 
             depths[succ] = depth
@@ -236,16 +325,42 @@ module Naraku
         end
       end
 
-      #: () -> Array[Array[edge]]
-      def predecessors
-        preds = [] #: Array[Array[edge]]
-        @ir.blocks.size.times { preds << [] }
-        @edges.each_with_index do |succs, i|
+      # The edges to a block are those from the blocks that the matching
+      # reaches.
+      #
+      #: () -> Array[usize]
+      def predecessor_starts
+        n = @ir.blocks.size
+        starts = Array.new(n + 1, 0) #: Array[usize]
+        n.times do |i|
           next unless @depths[i]
 
-          succs.each { |succ, len| preds[succ] << [i, len] }
+          first = @succ_starts[i]
+          (@succ_starts[i + 1] - first).times { starts[@succs[first + it] + 1] += 1 }
         end
-        preds
+        n.times { starts[it + 1] += starts[it] }
+        starts
+      end
+
+      # In the order of the blocks and of their edges.
+      #
+      #: () -> void
+      def fill_predecessors
+        n = @ir.blocks.size
+        filled = Array.new(n, 0) #: Array[usize]
+        n.times do |i|
+          next unless @depths[i]
+
+          first = @succ_starts[i]
+          (@succ_starts[i + 1] - first).times do |e|
+            j = first + e
+            succ = @succs[j]
+            at = @pred_starts[succ] + filled[succ]
+            @preds[at] = i
+            @pred_bounded[at] = @succ_bounded[j]
+            filled[succ] += 1
+          end
+        end
       end
 
       #: () -> Array[length]
@@ -309,7 +424,10 @@ module Naraku
         while k < queue.size
           block = queue[k]
           k += 1
-          @preds[block].each do |(pred, _)|
+          first = @pred_starts[block]
+          (@pred_starts[block + 1] - first).times do |e|
+            j = first + e
+            pred = @preds[j]
             next if reaches[pred]
 
             reaches[pred] = true
@@ -329,7 +447,12 @@ module Naraku
 
           dist[block] = d
           out = d + @weights[block][0]
-          @edges[block].each { |succ, len| heap_push(heap, [out + len[0], succ]) unless dist[succ] }
+          first = @succ_starts[block]
+          (@succ_starts[block + 1] - first).times do |e|
+            j = first + e
+            succ = @succs[j]
+            heap_push(heap, [out, succ]) unless dist[succ]
+          end
         end
         dist
       end
@@ -382,14 +505,16 @@ module Naraku
           max = 0 #: usize
           found = false
           bounded = true
-          @preds[block].each do |pred, len|
+          first = @pred_starts[block]
+          (@pred_starts[block + 1] - first).times do |e|
+            j = first + e
+            pred = @preds[j]
             next unless @reaches[pred]
 
             d = dist[pred]
             w = @weights[pred][1]
-            b = len[1]
-            if d && w && b
-              max = [max, d + w + b].max
+            if d && w && @pred_bounded[j]
+              max = [max, d + w].max
               found = true
             else
               bounded = false
@@ -406,7 +531,12 @@ module Naraku
         @ir.blocks.size.times do |block|
           next unless @reaches[block]
 
-          @edges[block].each { |(succ, _)| ins[succ] += 1 if @reaches[succ] }
+          first = @succ_starts[block]
+          (@succ_starts[block + 1] - first).times do |e|
+            j = first + e
+            succ = @succs[j]
+            ins[succ] += 1 if @reaches[succ]
+          end
         end
         order = [] #: Array[usize]
         @ir.blocks.size.times { |block| order << block if @reaches[block] && ins[block].zero? }
@@ -414,7 +544,10 @@ module Naraku
         while k < order.size
           block = order[k]
           k += 1
-          @edges[block].each do |(succ, _)|
+          first = @succ_starts[block]
+          (@succ_starts[block + 1] - first).times do |e|
+            j = first + e
+            succ = @succs[j]
             next unless @reaches[succ]
 
             ins[succ] -= 1
@@ -437,13 +570,10 @@ module Naraku
           k += 1
           return nil if @ir.blocks[block].term.is_a?(IR::Call)
 
-          reach_successors(block).each do |succ|
-            ins[succ] += 1
-            next if seen[succ]
-
-            seen[succ] = true
-            queue << succ
-          end
+          first = @succ_starts[block]
+          (@succ_starts[block + 1] - first).times { reach_enter(@succs[first + it], ins, seen, queue) }
+          body = look_body(@ir.blocks[block].term)
+          reach_enter(body, ins, seen, queue) if body
         end
         return nil unless ins[0].zero?
 
@@ -462,24 +592,35 @@ module Naraku
             dist += bytes
           end
           most = [most, dist].max
-          reach_successors(block).each do |succ|
-            dists[succ] = [dists[succ], dist].max
-            ins[succ] -= 1
-            order << succ if ins[succ].zero?
-          end
+          first = @succ_starts[block]
+          (@succ_starts[block + 1] - first).times { reach_leave(@succs[first + it], dist, dists, ins, order) }
+          body = look_body(@ir.blocks[block].term)
+          reach_leave(body, dist, dists, ins, order) if body
         end
         order.size == queue.size ? most : nil
       end
 
-      #: (usize block) -> Array[usize]
-      def reach_successors(block)
-        succs = [] #: Array[usize]
-        @edges[block].each { |(succ, _)| succs << succ } # rubocop:disable Style/MapIntoArray
-        term = @ir.blocks[block].term
+      #: (IR::term? term) -> usize?
+      def look_body(term)
         case term
-        when IR::NegLook, IR::ShortestMatch then succs << term.body
+        when IR::NegLook, IR::ShortestMatch then term.body
         end
-        succs
+      end
+
+      #: (usize succ, Array[usize] ins, Array[bool] seen, Array[usize] queue) -> void
+      def reach_enter(succ, ins, seen, queue)
+        ins[succ] += 1
+        return if seen[succ]
+
+        seen[succ] = true
+        queue << succ
+      end
+
+      #: (usize succ, usize dist, Array[usize] dists, Array[usize] ins, Array[usize] order) -> void
+      def reach_leave(succ, dist, dists, ins, order)
+        dists[succ] = [dists[succ], dist].max
+        ins[succ] -= 1
+        order << succ if ins[succ].zero?
       end
 
       #: (IR::op op) -> usize?
@@ -551,7 +692,10 @@ module Naraku
           next if rank == @ranks[block]
 
           @ranks[block] = rank
-          @preds[block].each do |(pred, _)|
+          first = @pred_starts[block]
+          (@pred_starts[block + 1] - first).times do |e|
+            j = first + e
+            pred = @preds[j]
             next if queued[pred]
 
             queued[pred] = true
@@ -564,7 +708,8 @@ module Naraku
       #: (usize block) -> u8
       def block_end_rank(block)
         rank = STRONGEST
-        @edges[block].each { |(succ, _)| rank = [rank, @ranks[succ]].min }
+        first = @succ_starts[block]
+        (@succ_starts[block + 1] - first).times { rank = [rank, @ranks[@succs[first + it]]].min }
         rank = 0 if match?(block)
         entry = @depths[block]
         return rank unless entry
@@ -594,30 +739,41 @@ module Naraku
         return [] unless @reaches[0]
 
         sink = @ir.blocks.size
-        succs = [] #: Array[Array[usize]]
-        preds = [] #: Array[Array[usize]]
-        (sink + 1).times do
-          succs << []
-          preds << []
-        end
-        @ir.blocks.size.times do |b|
-          next unless @reaches[b]
+        succ_starts = [0] #: Array[usize]
+        succs = [] #: Array[usize]
+        added = Array.new(sink, sink) #: Array[usize]
+        sink.times do |b|
+          if @reaches[b]
+            first = @succ_starts[b]
+            (@succ_starts[b + 1] - first).times do |e|
+              succ = @succs[first + e]
+              next unless @reaches[succ] && added[succ] != b
 
-          @edges[b].each do |(succ, _)|
-            next unless @reaches[succ] && !succs[b].include?(succ)
-
-            succs[b] << succ
-            preds[succ] << b
+              added[succ] = b
+              succs << succ
+            end
+            succs << sink if match?(b)
           end
-          next unless match?(b)
-
-          succs[b] << sink
-          preds[sink] << b
+          succ_starts << succs.size
         end
-        order = postorder(succs)
+        succ_starts << succs.size
+        pred_starts = Array.new(sink + 2, 0) #: Array[usize]
+        succs.each { pred_starts[it + 1] += 1 }
+        (sink + 1).times { pred_starts[it + 1] += pred_starts[it] }
+        preds = Array.new(succs.size, 0) #: Array[usize]
+        filled = Array.new(sink + 1, 0) #: Array[usize]
+        sink.times do |b|
+          first = succ_starts[b]
+          (succ_starts[b + 1] - first).times do |e|
+            succ = succs[first + e]
+            preds[pred_starts[succ] + filled[succ]] = b
+            filled[succ] += 1
+          end
+        end
+        order = postorder(succ_starts, succs)
         index = Array.new(sink + 1, 0) #: Array[usize]
         order.each_with_index { |b, i| index[b] = i }
-        idom = dominator_tree(order, preds, index)
+        idom = dominator_tree(order, pred_starts, preds, index)
         chain = [] #: Array[usize]
         b = idom[sink]
         until b.zero?
@@ -630,21 +786,21 @@ module Naraku
         required
       end
 
-      #: (Array[Array[usize]] succs) -> Array[usize]
-      def postorder(succs)
+      #: (Array[usize] starts, Array[usize] succs) -> Array[usize]
+      def postorder(starts, succs)
         order = [] #: Array[usize]
-        seen = Array.new(succs.size, false)
+        seen = Array.new(starts.size - 1, false)
         seen[0] = true
-        stack = [[0, 0]] #: Array[frame]
+        stack = [[0, starts[0]]] #: Array[frame]
         until stack.empty?
-          node, i = stack.last
-          if i < succs[node].size
+          node, at = stack.last
+          if at < starts[node + 1]
             stack.last[1] += 1
-            succ = succs[node][i]
+            succ = succs[at]
             next if seen[succ]
 
             seen[succ] = true
-            stack << [succ, 0]
+            stack << [succ, starts[succ]]
           else
             order << node
             stack.pop
@@ -655,10 +811,10 @@ module Naraku
 
       # 0 for the nodes out of the order.
       #
-      #: (Array[usize] order, Array[Array[usize]] preds, Array[usize] index) -> Array[usize]
-      def dominator_tree(order, preds, index)
-        idom = Array.new(preds.size, 0) #: Array[usize]
-        known = Array.new(preds.size, false)
+      #: (Array[usize] order, Array[usize] starts, Array[usize] preds, Array[usize] index) -> Array[usize]
+      def dominator_tree(order, starts, preds, index)
+        idom = Array.new(starts.size - 1, 0) #: Array[usize]
+        known = Array.new(starts.size - 1, false)
         known[0] = true
         changed = true
         while changed
@@ -668,7 +824,9 @@ module Naraku
             next if b.zero?
 
             dom = nil #: usize?
-            preds[b].each do |pred|
+            first = starts[b]
+            (starts[b + 1] - first).times do |e|
+              pred = preds[first + e]
               next unless known[pred]
 
               found = dom
