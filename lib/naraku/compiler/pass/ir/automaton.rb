@@ -38,9 +38,11 @@ module Naraku
       #
       #   # The iterations of the counted repetitions around a block, 0 for
       #   # none; `depth` is that of the repetitions that check their
-      #   # iterations in it.
-      #   %a{fields: parent repeat count depth}
-      #   type context = [usize, usize, usize, usize]
+      #   # iterations in it. `next_head` is the head after them, unless the
+      #   # count stays at the lower bound, and `body_state` the state of
+      #   # `body` in them.
+      #   %a{fields: parent repeat count depth exit_state body next_head body_state}
+      #   type context = [usize, usize, usize, usize, usize, usize, usize?, usize?]
       #
       #   %a{fields: block ctx}
       #   type block_key = [usize, usize]
@@ -77,6 +79,7 @@ module Naraku
       # @rbs @absence: usize?
       # @rbs @backward: bool
       # @rbs @states: Array[state]
+      # @rbs @skipped_states: usize
       # @rbs @block_states: Hash[block_key, usize]
       # @rbs @head_states: Hash[head_key, usize]
       # @rbs @pending_blocks: Array[pending_block]
@@ -87,6 +90,7 @@ module Naraku
       # @rbs @pending_copies: Array[pending_copy]
       # @rbs @copied: Array[state]
       # @rbs @visits: Array[usize]
+      # @rbs @decoded: Array[Array[u32]?]
       # @rbs @visit: usize
 
       #: (IR ir, C::Encoding enc, usize max_states) -> void
@@ -100,6 +104,8 @@ module Naraku
         @backward = false
         @visits = Array.new(ir.blocks.size, 0)
         @visit = 0
+        @skipped_states = 0
+        @decoded = Array.new(ir.strs.size, nil)
       end
 
       # The reverse NFA has no states if the pattern has `\G` or it would be too
@@ -356,10 +362,11 @@ module Naraku
       #: (usize entry) -> rooted
       def forward(entry)
         @states = []
+        @skipped_states = 0
         @block_states = {}
         @head_states = {}
         @pending_blocks = []
-        @contexts = [[0, 0, 0, 0]]
+        @contexts = [[0, 0, 0, 0, 0, 0, nil, nil]]
         @repeat_regions = Array.new(@ir.repeats.size, nil)
         @ir.regions.each_with_index do |region, i|
           kind = region.kind
@@ -373,6 +380,7 @@ module Naraku
           @states[at][2] = emit_block(block, ctx)
         end
         rooted = compact(@states, start)
+        @skipped_states = 0
         @states.clear
         @block_states.clear
         @head_states.clear
@@ -384,7 +392,7 @@ module Naraku
 
       #: (op op, usize arg, usize nxt, usize alt) -> usize
       def new_state(op, arg, nxt, alt)
-        raise TooLarge if @states.size >= @max_states
+        raise TooLarge if @states.size + @skipped_states >= @max_states
 
         @states << [op, arg, nxt, alt]
         @states.size - 1
@@ -393,7 +401,14 @@ module Naraku
       #: (usize block, usize ctx) -> usize
       def block_state(block, ctx)
         inner = within(ctx, block)
-        @block_states[[block, inner]] ||= new_block_state(block, inner)
+        return @block_states[[block, inner]] ||= new_block_state(block, inner) if inner.zero? || @contexts[inner][5] != block
+
+        cached = @contexts[inner][7]
+        return cached if cached
+
+        at = new_block_state(block, inner)
+        @contexts[inner][7] = at
+        at
       end
 
       #: (usize block, usize ctx) -> usize
@@ -445,17 +460,16 @@ module Naraku
       def emit_op(op, nxt)
         case op
         when IR::Str
-          codes = decode(@ir.strs[op.str])
+          codes = str_codes(op.str)
           codes.size.times { nxt = new_state(:code, codes[codes.size - 1 - it], nxt, 0) }
           nxt
         when IR::StrBack
-          codes = decode(@ir.strs[op.str])
+          codes = str_codes(op.str)
           codes.each { nxt = new_state(:code, it, nxt, 0) }
           nxt
         when IR::CharSet, IR::CharSetBack then new_state(:set, op.set, nxt, 0)
-        when IR::Any, IR::AnyBack then new_state(:set, @ir.set([0..CodeRanges::MAX_CODE]), nxt, 0)
-        when IR::AnyButNewline, IR::AnyButNewlineBack
-          new_state(:set, @ir.set([0..(NEWLINE - 1), (NEWLINE + 1)..CodeRanges::MAX_CODE]), nxt, 0)
+        when IR::Any, IR::AnyBack then new_state(:set, any_set, nxt, 0)
+        when IR::AnyButNewline, IR::AnyButNewlineBack then new_state(:set, any_but_newline_set, nxt, 0)
         when IR::StrFold then emit_fold(op.fold_str, op.fold, nxt)
         when IR::Assert then new_state(assertion_op(op.assertion), 0, nxt, 0)
         when IR::Peek then new_state(:peek, op.table, nxt, 0)
@@ -471,6 +485,12 @@ module Naraku
 
       # A Hash of the subset would not have the entries of all the assertions.
       #
+      #: () -> usize
+      def any_set = @ir.set([0..CodeRanges::MAX_CODE])
+
+      #: () -> usize
+      def any_but_newline_set = @ir.set([0..(NEWLINE - 1), (NEWLINE + 1)..CodeRanges::MAX_CODE])
+
       #: (IR::assertion assertion) -> op
       def assertion_op(assertion)
         case assertion # rubocop:disable Style/HashLikeCase
@@ -481,6 +501,18 @@ module Naraku
         when :end_string_loose then :end_string_loose
         when :begin_matching then :begin_matching
         end
+      end
+
+      #: (usize str) -> Array[u32]
+      def str_codes(str)
+        return decode(@ir.strs[str]) if str >= @decoded.size
+
+        cached = @decoded[str]
+        return cached if cached
+
+        codes = decode(@ir.strs[str])
+        @decoded[str] = codes
+        codes
       end
 
       #: (String bytes) -> Array[u32]
@@ -541,16 +573,20 @@ module Naraku
 
         case term
         when IR::Goto then goto(term.block, ctx)
-        when IR::Split
-          states = [] #: Array[usize]
-          term.blocks.each { states << goto(it, ctx) } # rubocop:disable Style/MapIntoArray
-          choices(states)
+        when IR::Split then split_state(term.blocks, ctx)
         when IR::Repeat then head_state(block, ctx, 0)
         when IR::RepeatEnd then repeat_end(term.repeat, term.head, term.exit, ctx)
         when IR::Match then new_state(:match, 0, 0, 0)
         when IR::Fail then new_state(:fail, 0, 0, 0)
         else raise Unsupported, 'a terminator that the NFA does not have'
         end
+      end
+
+      #: (Array[usize] blocks, usize ctx) -> usize
+      def split_state(blocks, ctx)
+        states = [] #: Array[usize]
+        blocks.each { states << goto(it, ctx) } # rubocop:disable Style/MapIntoArray
+        choices(states)
       end
 
       #: (usize block, usize ctx) -> usize
@@ -578,31 +614,50 @@ module Naraku
 
         min, max, _checks_empty = @ir.repeats[term.repeat]
         k = min if max.nil? && k > min
-        @head_states[[term.repeat, ctx, k]] ||= new_head_state(term.repeat, term.greedy, term.body, term.exit, ctx, k)
+        @head_states[[term.repeat, ctx, k]] ||=
+          new_head_state(term.repeat, term.greedy, term.body, block_state(term.exit, ctx), ctx, k)
       end
 
-      #: (usize repeat, bool greedy, usize body, usize exit_block, usize ctx, usize k) -> usize
-      def new_head_state(repeat, greedy, body, exit_block, ctx, k)
+      # The head after the iterations of the context `inner`, kept with the
+      # context unless the count stays at the lower bound.
+      #
+      #: (usize head, usize inner) -> usize
+      def next_head_state(head, inner)
+        outer, _, k, = @contexts[inner]
+        term = @ir.blocks[head].term
+        raise 'the head of a repetition without its terminator' unless term.is_a?(IR::Repeat)
+
+        min, max, _checks_empty = @ir.repeats[term.repeat]
+        return head_state(head, outer, k + 1) if max.nil? && k + 1 >= min
+
+        cached = @contexts[inner][6]
+        return cached if cached
+
+        at = new_head_state(term.repeat, term.greedy, term.body, @contexts[inner][4], outer, k + 1)
+        @contexts[inner][6] = at
+        at
+      end
+
+      #: (usize repeat, bool greedy, usize body, usize exit_state, usize ctx, usize k) -> usize
+      def new_head_state(repeat, greedy, body, exit_state, ctx, k)
         min, max, checks_empty = @ir.repeats[repeat]
         raise Unsupported, 'a repetition that sets a group' if checks_empty && @ir.repeat_sets_groups[repeat]
 
-        at = new_state(:goto, 0, 0, 0)
-        exit_state = block_state(exit_block, ctx)
-        if max && k >= max
-          @states[at][2] = exit_state
-          return at
-        end
+        # Counted as the GOTO to the head, which `compact` would remove.
+        raise TooLarge if @states.size + @skipped_states >= @max_states
+
+        @skipped_states += 1
+        return exit_state if max && k >= max
 
         # Made once for each head, so that the same iterations are the same
         # context.
-        @contexts << [ctx, repeat, k, checks_empty ? depth(ctx) + 1 : depth(ctx)]
+        @contexts << [ctx, repeat, k, checks_empty ? depth(ctx) + 1 : depth(ctx), exit_state, body, nil, nil]
         entry = block_state(body, @contexts.size - 1)
         if k >= min
           entry = new_state(:loop_enter, depth(ctx), entry, 0) if checks_empty
-          entry = greedy ? choices([entry, exit_state]) : choices([exit_state, entry])
+          entry = greedy ? new_state(:split, 0, entry, exit_state) : new_state(:split, 0, exit_state, entry)
         end
-        @states[at][2] = entry
-        at
+        entry
       end
 
       #: (usize repeat, usize head, usize exit_block, usize ctx) -> usize
@@ -611,7 +666,7 @@ module Naraku
 
         min, _max, checks_empty = @ir.repeats[repeat]
         outer, _, k, = @contexts[ctx]
-        nxt = head_state(head, outer, k + 1)
+        nxt = next_head_state(head, ctx)
         return nxt unless checks_empty && k >= min
 
         new_state(:loop_end, depth(outer), nxt, block_state(exit_block, outer))
@@ -622,10 +677,13 @@ module Naraku
 
       # Each state is copied for the least depth `fresh` of the iterations that
       # began since the last character, and LOOP_END ends the repetition if
-      # its iteration began since then.
+      # its iteration began since then. Without them, the copies would be the
+      # states as they are.
       #
       #: (Array[state] states, usize start) -> rooted
       def unfold_loops(states, start)
+        return [states, start] unless states.any? { loop_op?(it[0]) }
+
         @copies = {}
         @plain_copies = Array.new(states.size, nil)
         @pending_copies = []
@@ -657,6 +715,14 @@ module Naraku
         rooted
       end
 
+      #: (op op) -> bool
+      def loop_op?(op)
+        case op
+        when :loop_enter, :loop_end then true
+        else false
+        end
+      end
+
       #: (usize s, usize? fresh) -> usize
       def copy(s, fresh)
         return @copies[[s, fresh]] ||= new_copy(s, fresh) unless fresh.nil?
@@ -686,25 +752,33 @@ module Naraku
         targets = Array.new(states.size, states.size + 1) #: Array[usize]
         path = [] #: Array[usize]
         order = [] #: Array[usize]
-        keep(index, order, target(states, targets, path, root))
+        start = target(states, targets, path, root)
+        keep(index, order, start)
+        # The successors of the kept states, after their GOTOs.
+        afters = Array.new(states.size, 0) #: Array[usize]
+        others = Array.new(states.size, 0) #: Array[usize]
         done = 0 #: usize
         while done < order.size
           i = order[done]
           done += 1
           op, _arg, nxt, alt = states[i]
           count = successor_count(op)
-          keep(index, order, target(states, targets, path, nxt)) if count >= 1
-          keep(index, order, target(states, targets, path, alt)) if count == 2
+          after = count >= 1 ? target(states, targets, path, nxt) : 0
+          other = count == 2 ? target(states, targets, path, alt) : 0
+          keep(index, order, after) if count >= 1
+          keep(index, order, other) if count == 2
+          afters[done - 1] = after
+          others[done - 1] = other
         end
         out = Array.new(order.size, [:fail, 0, 0, 0]) #: Array[state]
         order.each_with_index do |i, k|
-          op, arg, nxt, alt = states[i]
+          op, arg, = states[i]
           count = successor_count(op)
-          after = count >= 1 ? renumbered(index, target(states, targets, path, nxt)) : 0
-          other = count == 2 ? renumbered(index, target(states, targets, path, alt)) : 0
+          after = count >= 1 ? renumbered(index, afters[k]) : 0
+          other = count == 2 ? renumbered(index, others[k]) : 0
           out[k] = [op, arg, after, other]
         end
-        [out, renumbered(index, target(states, targets, path, root))]
+        [out, renumbered(index, start)]
       end
 
       #: (Array[usize?] index, Array[usize] order, usize i) -> void
