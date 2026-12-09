@@ -194,7 +194,7 @@ class KikyoTest < Minitest::Test
         return NK_SUCCESS;
     C
     assert_includes c, <<~C
-      ink_u32_array_t* single;
+      ink_u32_array_t* single = NULL;
         err = ink_sample_single(compiler, scratch, code, &single);
         if (err != NK_SUCCESS) {
           return ink_compiler_leave(scratch, scratch_mark, err);
@@ -326,12 +326,12 @@ class KikyoTest < Minitest::Test
       end
     RUBY
     assert_includes c, <<~C
-      ink_u32_array_t* single;
+      ink_u32_array_t* single = NULL;
         err = ink_sample_single(compiler, scratch, code, &single);
         if (err != NK_SUCCESS) {
           return ink_compiler_leave(scratch, scratch_mark, err);
         }
-        ink_u32_array_t* single_2;
+        ink_u32_array_t* single_2 = NULL;
         return ink_compiler_leave(scratch, scratch_mark, ink_sample_single(compiler, scratch, code, &single_2));
     C
   end
@@ -813,7 +813,7 @@ class KikyoTest < Minitest::Test
       #: (u32 x, bool b) -> u32
       def pick(x, b) = b ? x : 0
     RUBY
-    assert_includes c, "  size_t goto_;\n  err = ink_sample_goto(compiler, arena, a, &goto_);\n"
+    assert_includes c, "  size_t goto_ = 0;\n  err = ink_sample_goto(compiler, arena, a, &goto_);\n"
     assert_includes c, '  return b ? x : 0;'
   end
 
@@ -1079,7 +1079,7 @@ class KikyoTest < Minitest::Test
         end
       end
     RUBY
-    assert_includes c, "  } else {\n    ink_u32_array_t* copy;\n"
+    assert_includes c, "  } else {\n    ink_u32_array_t* copy = NULL;\n"
     assert_includes c, "      }\n    }\n  }\n  return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);\n"
   end
 

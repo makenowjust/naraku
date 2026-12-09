@@ -514,7 +514,7 @@ module Kikyo
         @out.line("#{Types.c_value(type)} #{name};")
         array_literal_into(name, ir)
       else
-        @out.line("#{Types.c_value(type)} #{name};")
+        @out.line("#{Types.c_value(type)} #{name} = #{Types.c_zero(type)};")
         call_checked(fallible_call(ir, text("&#{name}")))
       end
       text(name)

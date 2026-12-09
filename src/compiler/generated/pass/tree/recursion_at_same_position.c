@@ -136,7 +136,7 @@ nk_error_t ink_recursion_at_same_position_find(
     }
   }
   ink_usize_array_t* all;
-  ink_bool_array_t* value;
+  ink_bool_array_t* value = NULL;
   err = ink_bool_array_new_filled(compiler, scratch, edges->len, true, &value);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
@@ -613,7 +613,7 @@ static nk_error_t ink_recursion_at_same_position_components(
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
   for (size_t m = 0; m < num_keys; m++) {
-    ink_usize_array_t* array;
+    ink_usize_array_t* array = NULL;
     err = ink_usize_array_new(compiler, scratch, &array);
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);
@@ -622,7 +622,7 @@ static nk_error_t ink_recursion_at_same_position_components(
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);
     }
-    ink_usize_array_t* array_2;
+    ink_usize_array_t* array_2 = NULL;
     err = ink_usize_array_new(compiler, scratch, &array_2);
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);

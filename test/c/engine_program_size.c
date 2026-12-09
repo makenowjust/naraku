@@ -133,7 +133,56 @@ static void test_set_of_all_codes(const void* arg) {
   nk_program_free(unicode);
 }
 
+// Whether the heads of `s` are those of all bytes, of UTF-8, or of no byte.
+static bool shared_heads(nk_scheme_t s) {
+  bool all = true;
+  bool utf_8 = true;
+  bool none = true;
+  for (unsigned b = 0; b < 256; b++) {
+    bool head = !nk_scheme_can_be_non_first_byte(s, (uint8_t)b);
+    all = all && head;
+    utf_8 = utf_8 && head == ((b & 0xC0) != 0x80);
+    none = none && !head;
+  }
+  return all || utf_8 || none;
+}
+
+static void test_heads_of_schemes(const void* arg) {
+  (void)arg;
+  ink_insn_t match;
+  CHECK(ink_insn_encode(opcode("match"), NULL, &match), "MATCH");
+  ink_program_desc_t desc = {.insns = &match, .num_insns = 1, .prefilter = NO_PREFILTER};
+  bool seen[NK_SCHEME_COUNT] = {false};
+  for (size_t e = 0; e < test_encoding_count; e++) {
+    const nk_encoding_t* enc = test_encodings[e].encoding;
+    nk_scheme_t s = enc->scheme;
+    if (seen[s]) {
+      continue;
+    }
+    seen[s] = true;
+    nk_program_t* first = NULL;
+    nk_program_t* second = NULL;
+    CHECK_EQ(ink_program_new(enc, &desc, &first), NK_SUCCESS, "%s: the first program", test_encodings[e].name);
+    CHECK_EQ(ink_program_new(enc, &desc, &second), NK_SUCCESS, "%s: the second program", test_encodings[e].name);
+    if (first != NULL && second != NULL) {
+      for (unsigned b = 0; b < 256; b++) {
+        CHECK_EQ(
+          first->heads[b],
+          !nk_scheme_can_be_non_first_byte(s, (uint8_t)b),
+          "%s: the head %02X",
+          test_encodings[e].name,
+          b
+        );
+      }
+      CHECK_EQ(first->heads == second->heads, shared_heads(s), "%s: shared heads", test_encodings[e].name);
+    }
+    nk_program_free(first);
+    nk_program_free(second);
+  }
+}
+
 void engine_program_size_register(test_add_fn_t add) {
+  add("engine_program_size/heads_of_schemes", test_heads_of_schemes, NULL);
   add("engine_program_size/set_of_all_codes", test_set_of_all_codes, NULL);
   add("engine_program_size/head_of_prefilter", test_head_of_prefilter, NULL);
   add("engine_program_size/classes_without_dfa", test_classes_without_dfa, NULL);

@@ -1,5 +1,7 @@
 #include "common.h"
 
+#include <naraku/internal/scheme.h>
+
 #define ASCII NK_SCHEME_FLAG_ASCII_COMPATIBLE
 #define UNICODE NK_SCHEME_FLAG_UNICODE_CODES
 #define FIXED NK_SCHEME_FLAG_FIXED_WIDTH
@@ -89,5 +91,11 @@ bool nk_scheme_can_be_non_first_byte(nk_scheme_t s, uint8_t b) {
       return true;
     default:
       return false;
+  }
+}
+
+void ink_scheme_heads(nk_scheme_t s, bool* heads) {
+  for (unsigned b = 0; b < 256; b++) {
+    heads[b] = !nk_scheme_can_be_non_first_byte(s, (uint8_t)b);
   }
 }

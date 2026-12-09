@@ -63,7 +63,7 @@ nk_error_t ink_names_char_name(
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  ink_u32_array_t* part;
+  ink_u32_array_t* part = NULL;
   err = ink_u32_array_slice(compiler, arena, string, 1, string->items[0], &part);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);

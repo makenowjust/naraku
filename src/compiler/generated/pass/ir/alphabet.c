@@ -93,7 +93,7 @@ nk_error_t ink_alphabet_of(
       }
       case INK_NFA_PEEK:
       {
-        ink_range_array_t* peek_set;
+        ink_range_array_t* peek_set = NULL;
         err = ink_alphabet_peek_set(compiler, arena, ir->strs->items[arg], &peek_set);
         if (err != NK_SUCCESS) {
           return ink_compiler_leave(scratch, scratch_mark, err);
@@ -150,7 +150,7 @@ nk_error_t ink_alphabet_of(
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  ink_u32_array_t* unique;
+  ink_u32_array_t* unique = NULL;
   err = ink_u32_array_uniq(compiler, scratch, codes, &unique);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
@@ -224,8 +224,8 @@ nk_error_t ink_alphabet_of(
   INK_ASSERT((int64_t)num_codes + 1 <= UINT32_MAX);
   INK_ASSERT(final_newline >= 0);
   INK_ASSERT(final_newline <= UINT32_MAX);
-  ink_u32_array_t* flat;
-  ink_alphabet_class_range_array_t* merge;
+  ink_u32_array_t* flat = NULL;
+  ink_alphabet_class_range_array_t* merge = NULL;
   err = ink_alphabet_merge(compiler, scratch, intervals, classes, &merge);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);

@@ -69,7 +69,7 @@ nk_error_t ink_inlined_calls_find(
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  size_t expanded_size;
+  size_t expanded_size = 0;
   err = ink_inlined_calls_expanded_size(compiler, arena, self, 0, inlined, sizes, &expanded_size);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
@@ -89,7 +89,7 @@ nk_error_t ink_inlined_calls_find(
     }
     counted->items[node.capture_num] = true;
     size_t group = self->tree->groups->items[node.capture_num];
-    size_t expanded_size_2;
+    size_t expanded_size_2 = 0;
     err = ink_inlined_calls_expanded_size(compiler, arena, self, group, inlined, sizes, &expanded_size_2);
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);

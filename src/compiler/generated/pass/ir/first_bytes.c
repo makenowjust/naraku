@@ -393,7 +393,7 @@ static nk_error_t ink_first_bytes_before_op(
       if (self->units) {
         *out_result = value;
       } else {
-        ink_first_bytes_byte_set_t peek_bits;
+        ink_first_bytes_byte_set_t peek_bits = (ink_first_bytes_byte_set_t){0};
         err = ink_first_bytes_peek_bits(compiler, arena, self, op.as.peek.table, &peek_bits);
         if (err != NK_SUCCESS) {
           return err;
@@ -460,8 +460,8 @@ static nk_error_t ink_first_bytes_fold_first_bytes(
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
   for (size_t i = 0, count = ink_min_usize(codes->len, NK_MAX_FOLD_LEN); i < count; i++) {
-    ink_u32_array_t* folding_to;
-    ink_u32_array_t* part;
+    ink_u32_array_t* folding_to = NULL;
+    ink_u32_array_t* part = NULL;
     INK_ASSERT(i <= SIZE_MAX - 1);
     err = ink_u32_array_slice(compiler, scratch, codes, 0, i + 1, &part);
     if (err != NK_SUCCESS) {
@@ -484,7 +484,7 @@ static nk_error_t ink_first_bytes_fold_first_bytes(
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  ink_u32_array_t* unique;
+  ink_u32_array_t* unique = NULL;
   err = ink_u32_array_uniq(compiler, scratch, chars, &unique);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
@@ -496,7 +496,7 @@ static nk_error_t ink_first_bytes_fold_first_bytes(
       return ink_compiler_leave(scratch, scratch_mark, err);
     }
   }
-  ink_range_array_t* normalize;
+  ink_range_array_t* normalize = NULL;
   err = ink_code_ranges_normalize(compiler, scratch, ranges, &normalize);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
