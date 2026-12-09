@@ -32,9 +32,13 @@ class KaguraClassStringsTest < Minitest::Test
     assert_search [[2, 3]], '(*string_escapes)(*class_sets)(?<=\A[a\q{ab}])c', 'abc'
   end
 
+  def test_complement_ignores_strings
+    assert_search [[0, 1]], '(*string_escapes)[a[^\u{61 62}]]', 'c'
+    assert_search nil, '(*string_escapes)[^\q{ab}[^\q{cd}]]', 'c'
+  end
+
   def test_complement_of_strings_span
-    assert_compile_error 'negated character class may contain strings (at span 19...31)', '(*string_escapes)[a[^\u{61 62}]]'
-    assert_compile_error 'negated character class may contain strings (at span 17...35)', '(*string_escapes)[^\q{ab}[^\q{cd}]]'
+    assert_compile_error 'negated character class may contain strings (at span 32...44)', '(*string_escapes)(*class_sets)[a[^\u{61 62}]]'
   end
 
   def test_recursion_through_empty_string

@@ -244,57 +244,47 @@ typedef struct {
   nk_encoding_cache_t* cache;
   VALUE obj;
   pattern_data_t* data;
+  VALUE program;
   nk_parser_error_t error;
-  nk_program_t* prog;
 } pattern_args_t;
 
-static void
-pattern_args(pattern_args_t* a, VALUE source, VALUE enc, VALUE options, VALUE encoding_cache, VALUE program) {
+// The objects are made before the pattern, so that no error leaks it.
+static void pattern_args(pattern_args_t* a, VALUE source, VALUE enc, VALUE options, VALUE encoding_cache) {
   a->enc = naraku_encoding_get(enc);
   a->options = pattern_options_get(options);
   a->cache = naraku_c_encoding_cache_get(encoding_cache);
-  if (!NIL_P(program)) {
-    rb_check_typeddata(program, &program_type);
-  }
   a->obj = TypedData_Make_Struct(c_cPattern, pattern_data_t, &pattern_type, a->data);
   a->data->pattern = NULL;
-  a->prog = NULL;
+  a->program = program_alloc(c_cProgram);
   a->bytes = NARAKU_BYTES_PTR(source);
   a->end = a->bytes + NARAKU_BYTES_LEN(source);
 }
 
-static VALUE pattern_result(pattern_args_t* a, nk_error_t err, VALUE program) {
-  if (a->prog != NULL) {
-    naraku_internal_program_set(program, a->prog);
-  }
-  return made_or_error(err, &a->error, a->obj);
+static nk_program_t** pattern_program(pattern_args_t* a) {
+  return &((program_data_t*)rb_check_typeddata(a->program, &program_type))->prog;
 }
 
-// `program`, an allocated `Naraku::C::Program` or `nil`, takes the program of
-// the encoding of the pattern.
-static VALUE c_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE options, VALUE encoding_cache, VALUE program) {
+// `[error, pattern, program]`, with `nil` for the program if the pattern has no first program.
+static VALUE pattern_result(pattern_args_t* a, nk_error_t err) {
+  VALUE result = made_or_error(err, &a->error, a->obj);
+  rb_ary_push(result, *pattern_program(a) != NULL ? a->program : Qnil);
+  return result;
+}
+
+static VALUE c_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE options, VALUE encoding_cache) {
   StringValue(source);
   pattern_args_t a;
-  pattern_args(&a, source, enc, options, encoding_cache, program);
-  nk_error_t err = nk_pattern_new(
-    a.bytes,
-    a.end,
-    a.enc,
-    a.options,
-    a.cache,
-    &a.error,
-    &a.data->pattern,
-    NIL_P(program) ? NULL : &a.prog
-  );
+  pattern_args(&a, source, enc, options, encoding_cache);
+  nk_error_t err =
+    nk_pattern_new(a.bytes, a.end, a.enc, a.options, a.cache, &a.error, &a.data->pattern, pattern_program(&a));
   RB_GC_GUARD(source);
-  return pattern_result(&a, err, program);
+  return pattern_result(&a, err);
 }
 
-static VALUE
-c_internal_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE options, VALUE encoding_cache, VALUE program) {
+static VALUE c_internal_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE options, VALUE encoding_cache) {
   StringValue(source);
   pattern_args_t a;
-  pattern_args(&a, source, enc, options, encoding_cache, program);
+  pattern_args(&a, source, enc, options, encoding_cache);
   ink_parser_t parser;
   nk_error_t err = ink_pattern_new(
     a.bytes,
@@ -304,16 +294,18 @@ c_internal_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE options, VALUE
     a.cache,
     &a.error,
     &a.data->pattern,
-    NIL_P(program) ? NULL : &a.prog,
+    pattern_program(&a),
     &parser
   );
   RB_GC_GUARD(source);
   if (a.error.error != NK_SUCCESS) {
     pattern_error_data_t failure = {.parser = &parser, .error = a.error};
-    return rb_ensure(detailed_pattern_error, (VALUE)&failure, free_pattern_parser, (VALUE)&parser);
+    VALUE result = rb_ensure(detailed_pattern_error, (VALUE)&failure, free_pattern_parser, (VALUE)&parser);
+    rb_ary_push(result, Qnil);
+    return result;
   }
   ink_parser_free(&parser);
-  return pattern_result(&a, err, program);
+  return pattern_result(&a, err);
 }
 
 static VALUE c_pattern_encoding(VALUE self, VALUE pattern) {
@@ -1186,7 +1178,7 @@ void Init_naraku_engine(void) {
   c_cMatchingState = rb_define_class_under(mC, "MatchingState", rb_cObject);
   rb_undef_alloc_func(c_cMatchingState);
 
-  rb_define_module_function(mC, "pattern_new", c_pattern_new, 5);
+  rb_define_module_function(mC, "pattern_new", c_pattern_new, 4);
   rb_define_module_function(mC, "pattern_free", c_pattern_free, 1);
   rb_define_module_function(mC, "pattern_warnings", c_pattern_warnings, 1);
   rb_define_module_function(mC, "pattern_execution_settings", c_pattern_execution_settings, 1);
@@ -1215,7 +1207,7 @@ void Init_naraku_engine(void) {
   rb_define_module_function(mC, "match_at", c_match_at, 4);
   rb_define_const(mC, "UNSET", SIZET2NUM(NK_UNSET));
 
-  rb_define_module_function(mInternal, "pattern_new", c_internal_pattern_new, 5);
+  rb_define_module_function(mInternal, "pattern_new", c_internal_pattern_new, 4);
   rb_define_module_function(mInternal, "program_new", c_internal_program_new, 3);
   rb_define_module_function(mInternal, "program_has_nfa", c_internal_program_has_nfa, 1);
   rb_define_module_function(mInternal, "program_has_dfa", c_internal_program_has_dfa, 1);

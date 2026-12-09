@@ -50,7 +50,7 @@ module Naraku
         end
       end
 
-      lowered = Pipeline.compile(tree, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, pipeline_settings)
+      lowered = Pipeline.compile(checked_tree, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, pipeline_settings)
       Program.new(@enc, *program_args(lowered), program_settings(@result.execution_settings))
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
@@ -61,13 +61,13 @@ module Naraku
       return Program.args_of(Internal.lower(@result.c_root, @enc.c_encoding, @encoding_cache, c_options({}))) if @implementation == :c
 
       settings = pipeline_settings(checks: false)
-      program_args(Pipeline.compile(tree, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, settings))
+      program_args(Pipeline.compile(checked_tree, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, settings))
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
     end
 
     def build # :nodoc:
-      Pipeline.build(tree, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, @optimize)
+      Pipeline.build(checked_tree, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, @optimize)
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
     end
@@ -79,7 +79,11 @@ module Naraku
 
     private
 
-    def tree = Tree.of(@result.tree).first
+    def checked_tree
+      tree, = Tree.of(@result.tree)
+      Pipeline.check(tree, @enc.c_encoding, @encoding_cache, false)
+      tree
+    end
 
     # The settings of the host, which the C tightens by those at the head of
     # the pattern.
@@ -162,6 +166,7 @@ require_relative 'compiler/pass/tree/recursion_at_same_position'
 require_relative 'compiler/pass/tree/inlined_calls'
 require_relative 'compiler/char_sets'
 require_relative 'compiler/class_set'
+require_relative 'compiler/pass/tree/pattern_checks'
 require_relative 'compiler/pass/ir/first_bytes'
 require_relative 'compiler/pass/tree/tree_rewrites'
 require_relative 'compiler/pass/ir/lengths'

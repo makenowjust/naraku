@@ -74,7 +74,7 @@ class TranslatedCompilerTest < Minitest::Test
   # In the singleton classes, as the checks of the Ruby define the methods of
   # the class again.
   module CharSetsRecorder
-    METHODS = %i[prop word named range of_node strings check_names check_complements ignore_case].freeze
+    METHODS = %i[prop word named range of_node strings check_names ignore_case].freeze
 
     METHODS.each do |name|
       define_method(name) do |*args|
@@ -301,7 +301,7 @@ class TranslatedCompilerTest < Minitest::Test
       Array.new(600) do |i|
         enc = encodings[i % encodings.size]
         source = random.rand(5).zero? ? "\\#{%w[p P].sample(random:)}{#{CLASS_PROPS.sample(random:)}}" : random_class(random, 3)
-        ruby_regexp(source.encode(enc.name).b, enc, **random_class_options(random))
+        ruby_compile(source.encode(enc.name).b, enc, **random_class_options(random))
       rescue Naraku::ParseError, NotImplementedError
         nil
       end
@@ -321,7 +321,7 @@ class TranslatedCompilerTest < Minitest::Test
     check_char_sets(calls)
   end
 
-  def test_duplicate_items
+  def test_check
     patterns = SpecCases.all.flat_map(&:asserts).filter_map do |assert|
       pattern = SpecCases::Inputs.pattern_of(assert) { nil }
       [pattern.bytes, pattern.encoding, pattern.options]
@@ -338,9 +338,10 @@ class TranslatedCompilerTest < Minitest::Test
     end
     codes = Array.new(2000) { format('\\x{%X}', 0x100 + (2 * ((7 * it) % 1000))) }
     patterns << ["[#{codes.join}]".b, Naraku::Encoding::UTF_8, {}]
-    results = patterns.filter_map { |bytes, enc, options| check_duplicate_items(bytes, enc, options) }
+    results = patterns.filter_map { |bytes, enc, options| check_check(bytes, enc, options) }
     assert(results.any?(Naraku::Compiler::PatternError))
     assert_operator results.count { it.is_a?(Array) && !it.empty? }, :>, 50
+    assert(results.any? { it.is_a?(Array) && it.any? { |warning, *| warning == Naraku::C::WARN_NEGATED_CLASS_IGNORES_STRINGS } })
   end
 
   def test_class_set_readers_of_spec_cases
@@ -906,8 +907,8 @@ class TranslatedCompilerTest < Minitest::Test
     end
   end
 
-  # The places in Ruby, or its error; nil for a pattern that is not parsed.
-  def check_duplicate_items(bytes, enc, options)
+  # The warnings in Ruby, or its error; nil for a pattern that is not parsed.
+  def check_check(bytes, enc, options)
     result = Naraku.parse(bytes, enc, **options)
   rescue Naraku::ParseError
     nil
@@ -915,13 +916,14 @@ class TranslatedCompilerTest < Minitest::Test
     tree, = Tree.of(result.tree)
     message = [bytes, enc.name, options].inspect
     begin
-      ruby = Pipeline.duplicate_items(tree, enc.c_encoding, NARAKU_ENCODING_CACHE)
+      ruby = Pipeline.check(tree, enc.c_encoding, NARAKU_ENCODING_CACHE, true)
     rescue Naraku::Compiler::PatternError => e
-      error = assert_raises(Naraku::Compiler::PatternError, message) { C.pipeline_duplicate_items(enc.c_encoding, NARAKU_ENCODING_CACHE, tree) }
+      error = assert_raises(Naraku::Compiler::PatternError, message) { C.pipeline_check(enc.c_encoding, NARAKU_ENCODING_CACHE, tree, true) }
       assert_equal [e.code, e.offset, e.length], [error.code, error.offset, error.length], message
       return e
     end
-    assert_equal ruby, C.pipeline_duplicate_items(enc.c_encoding, NARAKU_ENCODING_CACHE, tree), message
+    assert_equal ruby, C.pipeline_check(enc.c_encoding, NARAKU_ENCODING_CACHE, tree, true), message
+    assert_equal [], C.pipeline_check(enc.c_encoding, NARAKU_ENCODING_CACHE, tree, false), message
     ruby
   end
 
@@ -1358,7 +1360,16 @@ class TranslatedCompilerTest < Minitest::Test
     end.join
   end
 
-  def ruby_regexp(pattern, enc, **) = Naraku::Regexp.new(pattern, enc, encoding_cache: NARAKU_ENCODING_CACHE, implementation: :ruby, **)
+  # With its program for the encoding of the source.
+  def ruby_regexp(pattern, enc, **)
+    Naraku::Regexp.new(pattern, enc, encoding_cache: NARAKU_ENCODING_CACHE, implementation: :ruby, **).tap(&:program)
+  end
+
+  # The compiler alone, which goes on to the errors that `Naraku::Regexp.new`
+  # raises before it.
+  def ruby_compile(pattern, enc, **)
+    Naraku::Compiler.compile(pattern, Naraku.parse(pattern, enc, **), enc, NARAKU_ENCODING_CACHE, implementation: :ruby)
+  end
 
   def compile_in(source, enc)
     ruby_regexp(source.encode(enc.name).b, enc)
@@ -1494,7 +1505,7 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   def compile_source(source)
-    ruby_regexp(source.b, Naraku::Encoding::UTF_8)
+    ruby_compile(source.b, Naraku::Encoding::UTF_8)
   rescue Naraku::ParseError, NotImplementedError
     nil
   end

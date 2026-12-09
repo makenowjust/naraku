@@ -147,6 +147,7 @@ NARAKU_COMPILER_SOURCES = \
 	src/compiler/generated/pass/lower.c \
 	src/compiler/generated/pass/tree/inlined_calls.c \
 	src/compiler/generated/pass/tree/nullable.c \
+	src/compiler/generated/pass/tree/pattern_checks.c \
 	src/compiler/generated/pass/tree/recursion_at_same_position.c \
 	src/compiler/generated/pass/tree/tree_rewrites.c \
 	src/compiler/generated/pipeline.c \

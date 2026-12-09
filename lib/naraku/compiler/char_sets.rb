@@ -17,9 +17,6 @@ module Naraku
       #   %a{fields: complement expr positive}
       #   type outermost = [bool, usize, bool]
       #
-      #   %a{fields: offset length}
-      #   type place = [usize, usize]
-      #
       #   # The ranges of the built-in class `key` (`CharSets.builtin_key`),
       #   # or their complement.
       #   %a{fields: key ranges}
@@ -131,17 +128,6 @@ module Naraku
         end
       end
 
-      # A complement of a set that has a string is an error, decided before the
-      # case folding widens the set (`[^ß]` under `i` has no string).
-      #
-      #: (Tree tree, usize i) -> void
-      def check_complements(tree, i)
-        node = tree.nodes[i]
-        return unless node.type == C::NODE_TYPE_CHAR_CLASS && node.string_escapes
-
-        check_complements_in(tree, node.expr, node.charset_mode)
-      end
-
       # Without `(*class_sets)`, the set operations work on the characters as
       # written, and the case folding widens the result once, before the
       # outermost complement, which reads no sequences. A character or a string
@@ -150,15 +136,74 @@ module Naraku
       #: (Tree tree, usize i) -> char_set
       def ignore_case(tree, i) = @ignored_case[i] ||= ignore_case_of(tree, i)
 
-      # The places of the items of the classes that have characters of the
-      # items before them in the same union, by the characters as written, in
-      # the order of the pattern; a string has none.
+      # The items of the class `i` that have characters of the items before them
+      # in the same union, by the characters as written (a string has none), in
+      # the order of the expressions.
       #
-      #: (Tree tree) -> Array[place]
-      def duplicates(tree)
-        places = [] #: Array[place]
-        tree.nodes.each_with_index { |node, i| duplicates_in(tree, i, places) if node.type == C::NODE_TYPE_CHAR_CLASS }
-        places
+      #: (Tree tree, usize i) -> Array[usize]
+      def duplicates(tree, i)
+        node = tree.nodes[i]
+        exprs = tree.exprs
+        e = node.expr
+        stop = exprs[e].subtree_end
+        results = Array.new(stop - e, []) #: Array[Array[C::range]]
+        operations = [] #: Array[usize]
+        k = e
+        while k < stop
+          expr = exprs[k]
+          case expr.type
+          when C::CLASS_EXPR_UNION, C::CLASS_EXPR_INTERSECTION, C::CLASS_EXPR_DIFFERENCE,
+               C::CLASS_EXPR_SYMMETRIC_DIFFERENCE, C::CLASS_EXPR_COMPLEMENT
+            operations << k
+            k += 1
+          else
+            results[k - e] = written_item(tree, k, node.charset_mode, node.string_escapes, node.class_sets)
+            k = expr.subtree_end
+          end
+        end
+        found = [] #: Array[usize]
+        n = operations.size
+        while n.positive?
+          n -= 1
+          k = operations[n]
+          results[k - e] =
+            case exprs[k].type
+            when C::CLASS_EXPR_COMPLEMENT then CodeRanges.complement(results[k + 1 - e])
+            when C::CLASS_EXPR_UNION then checked_union(tree, k, e, results, found)
+            else operation_of(tree, k, e, results)
+            end
+        end
+        found.sort_by! { it }
+        return found if node.class_sets
+
+        @written[e] ||= results[0]
+        @written[e + 1] ||= results[1] if exprs[e].type == C::CLASS_EXPR_COMPLEMENT
+        found
+      end
+
+      # Without `(*class_sets)`, the complements of the class `i` whose sets
+      # have strings, in the order of the expressions. Whether a set has strings
+      # is decided before the case folding widens it (`[^ß]` under `i` has none).
+      #
+      #: (Tree tree, usize i) -> Array[usize]
+      def complements_of_strings(tree, i)
+        node = tree.nodes[i]
+        complements = [] #: Array[usize]
+        return complements if node.class_sets || !node.string_escapes
+
+        e = node.expr
+        k = e
+        while k < tree.exprs[e].subtree_end
+          expr = tree.exprs[k]
+          case expr.type
+          when C::CLASS_EXPR_COMPLEMENT
+            complements << k unless strings_of(tree, k + 1, node.charset_mode).empty?
+            k += 1
+          when C::CLASS_EXPR_UNION, C::CLASS_EXPR_INTERSECTION then k += 1
+          else k = expr.subtree_end
+          end
+        end
+        complements
       end
 
       private
@@ -194,47 +239,6 @@ module Naraku
       #
       #: (Tree tree, usize e, C::charset_mode_t mode, bool string_escapes) -> Array[C::range]
       def written_set(tree, e, mode, string_escapes) = @written[e] ||= of_expr(tree, e, mode, string_escapes, true, false)
-
-      #: (Tree tree, usize i, Array[place] places) -> void
-      def duplicates_in(tree, i, places)
-        node = tree.nodes[i]
-        exprs = tree.exprs
-        e = node.expr
-        stop = exprs[e].subtree_end
-        results = Array.new(stop - e, []) #: Array[Array[C::range]]
-        operations = [] #: Array[usize]
-        k = e
-        while k < stop
-          expr = exprs[k]
-          case expr.type
-          when C::CLASS_EXPR_UNION, C::CLASS_EXPR_INTERSECTION, C::CLASS_EXPR_DIFFERENCE,
-               C::CLASS_EXPR_SYMMETRIC_DIFFERENCE, C::CLASS_EXPR_COMPLEMENT
-            operations << k
-            k += 1
-          else
-            results[k - e] = written_item(tree, k, node.charset_mode, node.string_escapes, node.class_sets)
-            k = expr.subtree_end
-          end
-        end
-        found = [] #: Array[usize]
-        n = operations.size
-        while n.positive?
-          n -= 1
-          k = operations[n]
-          results[k - e] =
-            case exprs[k].type
-            when C::CLASS_EXPR_COMPLEMENT then CodeRanges.complement(results[k + 1 - e])
-            when C::CLASS_EXPR_UNION then checked_union(tree, k, e, results, found)
-            else operation_of(tree, k, e, results)
-            end
-        end
-        found.sort_by! { it }
-        found.each { places << [exprs[it].span_offset, exprs[it].span_length] }
-        return if node.class_sets
-
-        @written[e] ||= results[0]
-        @written[e + 1] ||= results[1] if exprs[e].type == C::CLASS_EXPR_COMPLEMENT
-      end
 
       #: (C::char_prop_t prop, bool ascii_only, bool positive, C::charset_mode_t mode) -> Array[C::range]
       def of_prop(prop, ascii_only, positive, mode)
@@ -517,22 +521,6 @@ module Naraku
           end
           [string]
         else []
-        end
-      end
-
-      #: (Tree tree, usize e, C::charset_mode_t mode) -> void
-      def check_complements_in(tree, e, mode)
-        i = e
-        while i < tree.exprs[e].subtree_end
-          expr = tree.exprs[i]
-          case expr.type
-          when C::CLASS_EXPR_COMPLEMENT
-            raise PatternError.new(C::ERR_COMPLEMENT_OF_STRINGS, expr.span_offset, expr.span_length) unless strings_of(tree, i + 1, mode).empty?
-
-            i += 1
-          when C::CLASS_EXPR_UNION, C::CLASS_EXPR_INTERSECTION then i += 1
-          else i = expr.subtree_end
-          end
         end
       end
 

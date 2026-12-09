@@ -812,11 +812,6 @@ static VALUE char_sets_body(VALUE arg) {
     check(compiler, ink_char_sets_check_names(compiler, arena, &char_sets, &tree, i, RTEST(rb_ary_entry(args, 1))));
     return Qnil;
   }
-  if (method == rb_intern("check_complements")) {
-    size_t i = size_from_ruby(rb_ary_entry(args, 0));
-    check(compiler, ink_char_sets_check_complements(compiler, arena, &char_sets, &tree, i));
-    return Qnil;
-  }
   if (method == rb_intern("ignore_case")) {
     size_t i = size_from_ruby(rb_ary_entry(args, 0));
     ink_char_sets_char_set_t set;
@@ -895,27 +890,32 @@ static VALUE c_internal_class_set_reader_init(VALUE self, VALUE enc, VALUE encod
   return with_compiler(class_set_reader_body, &call);
 }
 
-// `Pipeline.duplicate_items`.
+// `Pipeline.check`.
 
-static VALUE duplicate_items_body(VALUE arg) {
+static VALUE check_body(VALUE arg) {
   call_t* call = (call_t*)arg;
   ink_compiler_t* compiler = &call->compiler;
   ink_arena_t* arena = &compiler->arenas[0];
   const nk_encoding_t* enc = naraku_encoding_get(call->args[0]);
   ink_tree_t tree;
   tree_from_ruby(compiler, arena, call->args[1], &tree);
-  ink_char_sets_place_array_t* places;
-  check(compiler, ink_pipeline_duplicate_items(compiler, arena, &tree, enc, call->encoding_cache, &places));
-  VALUE result = rb_ary_new_capa((long)places->len);
-  for (size_t i = 0; i < places->len; i++) {
-    rb_ary_push(result, rb_assoc_new(SIZET2NUM(places->items[i].offset), SIZET2NUM(places->items[i].length)));
+  ink_pattern_checks_warning_array_t* warnings;
+  check(
+    compiler,
+    ink_pipeline_check(compiler, arena, &tree, enc, call->encoding_cache, RTEST(call->args[2]), &warnings)
+  );
+  VALUE result = rb_ary_new_capa((long)warnings->len);
+  for (size_t i = 0; i < warnings->len; i++) {
+    const ink_pattern_checks_warning_t* warning = &warnings->items[i];
+    VALUE values[] = {INT2FIX(warning->warning), SIZET2NUM(warning->offset), SIZET2NUM(warning->length)};
+    rb_ary_push(result, rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values));
   }
   return result;
 }
 
-static VALUE c_internal_pipeline_duplicate_items(VALUE self, VALUE enc, VALUE encoding_cache, VALUE tree) {
-  call_t call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {enc, tree}};
-  return with_compiler(duplicate_items_body, &call);
+static VALUE c_internal_pipeline_check(VALUE self, VALUE enc, VALUE encoding_cache, VALUE tree, VALUE warnings) {
+  call_t call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {enc, tree, warnings}};
+  return with_compiler(check_body, &call);
 }
 
 // The charset modes of `args` are Symbols.
@@ -2016,8 +2016,7 @@ static VALUE program_of_body(VALUE arg) {
       enc,
       call->parsed.call.encoding_cache,
       &call->options,
-      &prog,
-      NULL
+      &prog
     )
   );
   naraku_internal_program_set(call->program, prog);
@@ -2063,11 +2062,6 @@ static VALUE c_internal_char_sets_strings(VALUE self, VALUE enc, VALUE encoding_
 
 static VALUE c_internal_char_sets_check_names(VALUE self, VALUE enc, VALUE encoding_cache, VALUE tree, VALUE args) {
   return char_sets(enc, encoding_cache, tree, ID2SYM(rb_intern("check_names")), args);
-}
-
-static VALUE
-c_internal_char_sets_check_complements(VALUE self, VALUE enc, VALUE encoding_cache, VALUE tree, VALUE args) {
-  return char_sets(enc, encoding_cache, tree, ID2SYM(rb_intern("check_complements")), args);
 }
 
 static VALUE c_internal_char_sets_ignore_case(VALUE self, VALUE enc, VALUE encoding_cache, VALUE tree, VALUE args) {
@@ -2118,7 +2112,6 @@ void Init_naraku_compiler(void) {
   rb_define_module_function(mInternal, "char_sets_of_node", c_internal_char_sets_of_node, 4);
   rb_define_module_function(mInternal, "char_sets_strings", c_internal_char_sets_strings, 4);
   rb_define_module_function(mInternal, "char_sets_check_names", c_internal_char_sets_check_names, 4);
-  rb_define_module_function(mInternal, "char_sets_check_complements", c_internal_char_sets_check_complements, 4);
   rb_define_module_function(mInternal, "char_sets_ignore_case", c_internal_char_sets_ignore_case, 4);
   rb_define_module_function(mInternal, "char_sets_range", c_internal_char_sets_range, 4);
   rb_define_module_function(mInternal, "char_sets_named", c_internal_char_sets_named, 4);
@@ -2126,7 +2119,7 @@ void Init_naraku_compiler(void) {
   rb_define_module_function(mInternal, "char_sets_prop", c_internal_char_sets_prop, 4);
   rb_define_module_function(mInternal, "tree_rewrites_init", c_internal_tree_rewrites_init, 3);
   rb_define_module_function(mInternal, "class_set_reader_init", c_internal_class_set_reader_init, 4);
-  rb_define_module_function(mInternal, "pipeline_duplicate_items", c_internal_pipeline_duplicate_items, 3);
+  rb_define_module_function(mInternal, "pipeline_check", c_internal_pipeline_check, 4);
   rb_define_module_function(mInternal, "ir_init", c_internal_ir_init, 1);
   rb_define_module_function(mInternal, "alphabet_of", c_internal_alphabet_of, 6);
   rb_define_module_function(mInternal, "first_bytes_init", c_internal_first_bytes_init, 4);

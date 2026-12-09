@@ -288,7 +288,7 @@ module EngineExecutionSettingsTest
     NEEDS_BACKTRACKING.each do |source|
       refute_predicate new_regexp(source.b, ENC).program, :nfa?, source
       pattern = "(**no_backtrack)#{source}"
-      error = assert_raises(Naraku::ParseError, source) { new_regexp(pattern.b, ENC) }
+      error = assert_raises(Naraku::ParseError, source) { new_regexp(pattern.b, ENC).program(ENC) }
       assert_equal Naraku::ErrorCode::BACKTRACKING_REQUIRED, error.code, source
       assert_equal [0, pattern.bytesize], [error.offset, error.length], source
     end
@@ -302,7 +302,7 @@ module EngineExecutionSettingsTest
 
   def test_no_backtrack_of_the_host
     NEEDS_BACKTRACKING.each do |source|
-      error = assert_raises(Naraku::ParseError, source) { new_regexp(source.b, ENC, no_backtrack: true) }
+      error = assert_raises(Naraku::ParseError, source) { new_regexp(source.b, ENC, no_backtrack: true).program(ENC) }
       assert_equal Naraku::ErrorCode::BACKTRACKING_REQUIRED, error.code, source
       assert_equal [0, source.bytesize], [error.offset, error.length], source
     end
@@ -313,7 +313,7 @@ module EngineExecutionSettingsTest
   end
 
   def test_must_be_memoizable_of_the_host
-    error = assert_raises(Naraku::ParseError) { new_regexp('(a)\1'.b, ENC, must_be_memoizable: true) }
+    error = assert_raises(Naraku::ParseError) { new_regexp('(a)\1'.b, ENC, must_be_memoizable: true).program(ENC) }
     assert_equal Naraku::ErrorCode::NOT_MEMOIZABLE, error.code
     assert_equal [0, 5], [error.offset, error.length]
     assert_predicate new_regexp(EXPONENTIAL.b, ENC, must_be_memoizable: true), :linear_time?
@@ -342,7 +342,7 @@ module EngineExecutionSettingsTest
     assert_equal Naraku::ErrorCode::BACKTRACKING_REQUIRED, error.code, 'a construction needing backtracking first'
     source = '(**no_backtrack)a{100}'
     limits = Naraku::PatternLimits.new(max_nfa_size: 100 * STATE_SIZE)
-    error = assert_raises(Naraku::ParseError) { new_regexp(source.b, ENC, limits:) }
+    error = assert_raises(Naraku::ParseError) { new_regexp(source.b, ENC, limits:).program(ENC) }
     assert_equal Naraku::ErrorCode::NFA_SIZE_LIMIT_EXCEEDED, error.code
   end
 
@@ -378,7 +378,7 @@ module EngineExecutionSettingsTest
       assert_equal engines, regexp.program(ENC).engines_used, written
     end
     source = "(**max_nfa_size=#{100 * STATE_SIZE})(**no_backtrack)[ab]{100}"
-    error = assert_raises(Naraku::ParseError) { new_regexp(source.b, ENC) }
+    error = assert_raises(Naraku::ParseError) { new_regexp(source.b, ENC).program(ENC) }
     assert_equal Naraku::ErrorCode::NFA_SIZE_LIMIT_EXCEEDED, error.code
   end
 
@@ -386,7 +386,7 @@ module EngineExecutionSettingsTest
     ['(a)\1', '(?~ab)', '(?<x>a|b\g<x>c)', "\\A#{'(?:ab|cd)' * 513}e"].each do |source|
       refute_predicate new_regexp(source.b, ENC), :linear_time?, source
       pattern = "(**must_be_memoizable)#{source}"
-      error = assert_raises(Naraku::ParseError, source) { new_regexp(pattern.b, ENC) }
+      error = assert_raises(Naraku::ParseError, source) { new_regexp(pattern.b, ENC).program(ENC) }
       assert_equal Naraku::ErrorCode::NOT_MEMOIZABLE, error.code, source
       assert_equal [0, pattern.bytesize], [error.offset, error.length], source
     end

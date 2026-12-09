@@ -743,9 +743,10 @@ class CTest < Minitest::Test
 
   NO_ERROR = { error: C::SUCCESS, offset: 0, length: 0 }.freeze
 
-  def new_pattern(source, cache, enc = UTF_8, program = nil, **options)
-    error, pattern = C.pattern_new(source, enc, PATTERN_OPTIONS.merge(options), cache, program)
+  def new_pattern(source, cache, enc = UTF_8, **options)
+    error, pattern, program = C.pattern_new(source, enc, PATTERN_OPTIONS.merge(options), cache)
     assert_equal NO_ERROR, error
+    C.program_free(program) if program
     pattern
   end
 
@@ -756,9 +757,10 @@ class CTest < Minitest::Test
   end
 
   def test_pattern
-    error, pattern = C.pattern_new('(*timeout=2)(a)\q', UTF_8, PATTERN_OPTIONS, C.encoding_cache_new, nil)
+    error, pattern, first = C.pattern_new('(*timeout=2)(a)\q', UTF_8, PATTERN_OPTIONS, C.encoding_cache_new)
     assert_equal NO_ERROR, error
     assert_instance_of C::Pattern, pattern
+    assert_equal 1, C.program_num_captures(first)
     assert_equal [{ warning: C::WARN_UNKNOWN_ESCAPE, offset: 15, length: 2 }], C.pattern_warnings(pattern)
     settings = C.pattern_execution_settings(pattern)
     assert_equal C::EXECUTION_SETTING_MATCH_TIMEOUT_NS, settings[:specified]
@@ -827,7 +829,6 @@ class CTest < Minitest::Test
     cache = C.encoding_cache_new
     DUPLICATE_ITEMS.each do |source, expected|
       assert_equal expected, duplicate_items(new_pattern(source, cache)), source
-      assert_equal expected, duplicate_items(new_pattern(source, cache, UTF_8, C::Program.allocate)), source
     end
     assert_equal [[3, 2]], duplicate_items(new_pattern('[\d\d]', cache, C::Encoding::EUC_JP, fixed_encoding: true))
     assert_equal [[5, 4]], duplicate_items(new_pattern('[\xff\xff]', cache, C::Encoding::ASCII_8BIT, fixed_encoding: true))
@@ -839,6 +840,32 @@ class CTest < Minitest::Test
     assert_equal [[10, 10]], duplicate_items(new_pattern('[\p{Alpha}[:^ascii:]]', cache, UTF_8, fixed_encoding: true))
   end
 
+  NEGATED_CLASSES = {
+    '(*string_escapes)[^\u{61 62}]' => [[17, 12]],
+    '(*string_escapes)[a[^\u{61 62}]]' => [[19, 12]],
+    '(*string_escapes)[^\q{ab|c}]' => [[17, 11]],
+    '(*string_escapes)[^\q{}]' => [[17, 7]],
+    '(*string_escapes)(?i)[^\q{ss}]' => [[21, 9]],
+    '(*string_escapes)[^\q{ab|c}&&c]' => [],
+    '(*string_escapes)[^\q{a|b}]' => [],
+    '(*string_escapes)[^\u{61}]' => [],
+    '[^\u{61 62}]' => [],
+  }.freeze
+
+  def negated_classes(pattern)
+    C.pattern_warnings(pattern).filter_map { [it[:offset], it[:length]] if it[:warning] == C::WARN_NEGATED_CLASS_IGNORES_STRINGS }
+  end
+
+  def test_pattern_warnings_of_negated_classes
+    cache = C.encoding_cache_new
+    NEGATED_CLASSES.each do |source, expected|
+      assert_equal expected, negated_classes(new_pattern(source, cache)), source
+    end
+    pattern = new_pattern('(*string_escapes)[^\q{ab}a][aa]', cache)
+    assert_equal [{ warning: C::WARN_NEGATED_CLASS_IGNORES_STRINGS, offset: 17, length: 10 },
+                  { warning: C::WARN_DUPLICATE_RANGE_IN_CHAR_CLASS, offset: 29, length: 1 }], C.pattern_warnings(pattern)
+  end
+
   def test_pattern_warnings_of_duplicate_items_after_those_of_the_parser
     pattern = new_pattern('\q[aa]', C.encoding_cache_new)
     assert_equal [{ warning: C::WARN_UNKNOWN_ESCAPE, offset: 0, length: 2 },
@@ -847,20 +874,19 @@ class CTest < Minitest::Test
 
   def test_pattern_errors
     cache = C.encoding_cache_new
-    assert_equal [{ error: C::ERR_UNMATCHED_CLOSE_PARENTHESIS, offset: 2, length: 1 }, nil],
-                 C.pattern_new('ab)', UTF_8, PATTERN_OPTIONS, cache, nil)
-    pattern = new_pattern('(a*)\1', cache, must_be_memoizable: true)
+    assert_equal [{ error: C::ERR_UNMATCHED_CLOSE_PARENTHESIS, offset: 2, length: 1 }, nil, nil],
+                 C.pattern_new('ab)', UTF_8, PATTERN_OPTIONS, cache)
+    error, pattern, program = C.pattern_new('(a*)\1', UTF_8, PATTERN_OPTIONS.merge(must_be_memoizable: true), cache)
+    assert_equal NO_ERROR, error
+    assert_nil program
     assert_equal [{ error: C::ERR_NOT_MEMOIZABLE, offset: 0, length: 6 }, nil], C.program_new(pattern, UTF_8, cache)
-    assert_equal [{ error: C::ERR_NOT_MEMOIZABLE, offset: 0, length: 6 }, nil],
-                 C.pattern_new('(a*)\1', UTF_8, PATTERN_OPTIONS.merge(must_be_memoizable: true), cache, C::Program.allocate)
     options = PATTERN_OPTIONS.merge(parser_options: OPTIONS.merge(case_fold: { kind: -1, locale: 0 }))
-    assert_c_error(C::ERR_INVALID_CASE_FOLD) { C.pattern_new('a', UTF_8, options, cache, nil) }
+    assert_c_error(C::ERR_INVALID_CASE_FOLD) { C.pattern_new('a', UTF_8, options, cache) }
   end
 
   def test_pattern_encoding
     cache = C.encoding_cache_new
-    program = C::Program.allocate
-    pattern = new_pattern('a', cache, UTF_8, program)
+    _, pattern, program = C.pattern_new('a', UTF_8, PATTERN_OPTIONS, cache)
     assert_same C::Encoding::US_ASCII, C.pattern_encoding(pattern)
     refute C.pattern_fixed_encoding(pattern)
     assert_equal 0, C.program_num_captures(program)
@@ -871,7 +897,6 @@ class CTest < Minitest::Test
     assert C.pattern_fixed_encoding(pattern)
     assert_same UTF_8, C.pattern_matching_encoding(pattern, C::Encoding::EUC_JP, true)
     assert_c_error(C::ERR_INCOMPATIBLE_ENCODING) { C.pattern_matching_encoding(pattern, C::Encoding::EUC_JP, false) }
-    assert_raises(ArgumentError) { C.pattern_new('a', UTF_8, PATTERN_OPTIONS, cache, program) }
   end
 
   def test_pattern_group_names

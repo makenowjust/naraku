@@ -4,8 +4,8 @@
 
 A class, defined in `lib/naraku/regexp.rb`.
 
-A pattern, parsed and compiled for its encoding, which the C API
-([`nk_pattern_new`](../../c/naraku/engine.md#nk_pattern_new)) fixes or not.
+A pattern, parsed and compiled for the encodings of the strings that it
+matches, whose encoding the C API ([`nk_pattern_new`](../../c/naraku/engine.md#nk_pattern_new)) fixes or not.
 
 ## Class methods
 
@@ -18,8 +18,11 @@ new(pattern, enc, encoding_cache: C.encoding_cache_new,
     **parser_options)
 ```
 
-The pattern `pattern` in the encoding `enc`, parsed and compiled; raises
-[`Naraku::ParseError`](ParseError.md) for an error of the pattern. `implementation` is
+The pattern `pattern` in the encoding `enc`, parsed; raises
+[`Naraku::ParseError`](ParseError.md) for an error of the pattern that every encoding of
+a program has. An error that the encoding of a program may change is
+raised by the matching of a string in that encoding, as the test cases of
+the specification take the pattern as a literal. `implementation` is
 that of the compiler (`:c` or `:ruby`); `no_backtrack` and
 `must_be_memoizable` act as the settings at the head of the pattern, and
 the other options are those of the parser. The programs of the compiler
@@ -114,17 +117,6 @@ Defined in `lib/naraku/regexp.rb`.
 
 ```ruby
 names
-```
-
-`names` has the numbers of the groups of each name, by the bytes of the
-names in the order of their first groups.
-
-An attribute, defined in `lib/naraku/regexp.rb`.
-
-### `#num_capture_groups`
-
-```ruby
-num_capture_groups
 ```
 
 `names` has the numbers of the groups of each name, by the bytes of the

@@ -358,7 +358,7 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - `SCHEME_FLAG_UNICODE_CODES`: [`NK_SCHEME_FLAG_UNICODE_CODES`](../../c/naraku/scheme.md#nk_scheme_flag_t)
 - `SCHEME_FLAG_UNIMPLEMENTED`: [`NK_SCHEME_FLAG_UNIMPLEMENTED`](../../c/naraku/scheme.md#nk_scheme_flag_t)
 
-### `WARN_*` (10 constants)
+### `WARN_*` (11 constants)
 
 - `WARN_DUPLICATE_RANGE_IN_CHAR_CLASS`: [`NK_WARN_DUPLICATE_RANGE_IN_CHAR_CLASS`](../../c/naraku/error.md#enum-nk_warning)
 - `WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS`: [`NK_WARN_LITERAL_HYPHEN_AT_BEGINNING_OF_CHAR_CLASS`](../../c/naraku/error.md#enum-nk_warning)
@@ -366,6 +366,7 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - `WARN_LITERAL_HYPHEN_IN_CHAR_CLASS`: [`NK_WARN_LITERAL_HYPHEN_IN_CHAR_CLASS`](../../c/naraku/error.md#enum-nk_warning)
 - `WARN_LITERAL_RIGHT_BRACKET_IN_CHAR_CLASS`: [`NK_WARN_LITERAL_RIGHT_BRACKET_IN_CHAR_CLASS`](../../c/naraku/error.md#enum-nk_warning)
 - `WARN_LITERAL_RIGHT_BRACKET_OUTSIDE_CHAR_CLASS`: [`NK_WARN_LITERAL_RIGHT_BRACKET_OUTSIDE_CHAR_CLASS`](../../c/naraku/error.md#enum-nk_warning)
+- `WARN_NEGATED_CLASS_IGNORES_STRINGS`: [`NK_WARN_NEGATED_CLASS_IGNORES_STRINGS`](../../c/naraku/error.md#enum-nk_warning)
 - `WARN_REDUNDANT_GROUP_OPTION_MINUS`: [`NK_WARN_REDUNDANT_GROUP_OPTION_MINUS`](../../c/naraku/error.md#enum-nk_warning)
 - `WARN_REDUNDANT_NESTED_QUANTIFIER`: [`NK_WARN_REDUNDANT_NESTED_QUANTIFIER`](../../c/naraku/error.md#enum-nk_warning)
 - `WARN_UNKNOWN_ESCAPE`: [`NK_WARN_UNKNOWN_ESCAPE`](../../c/naraku/error.md#enum-nk_warning)
@@ -872,7 +873,7 @@ pattern_matching_encoding(pattern, str_enc, ascii_only)
 ### `.pattern_new`
 
 ```ruby
-pattern_new(source, enc, options, encoding_cache, program)
+pattern_new(source, enc, options, encoding_cache)
 ```
 
 [`nk_pattern_new`](../../c/naraku/engine.md#nk_pattern_new)

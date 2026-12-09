@@ -144,8 +144,8 @@ typedef enum nk_error {
   /** E.g., `[a--b&&c]` under `(*class_sets)`. */
   NK_ERR_MIXED_CHAR_CLASS_OPERATORS = 425,
   /**
-   * A negated set that has strings. Under `(*class_sets)`, the strings that the
-   * case folding adds count (e.g., `[^ß]` under `i`); without it, they do not.
+   * A negated set that has strings under `(*class_sets)`, counting the strings
+   * that the case folding adds (e.g., `[^ß]` under `i`).
    */
   NK_ERR_COMPLEMENT_OF_STRINGS = 426,
   /** A property of strings without `(*class_sets)`. */
@@ -295,6 +295,11 @@ typedef enum nk_warning {
   NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING,
   /** An item of a character class with characters of an item before it, e.g. `b` of `[a-cb]`. */
   NK_WARN_DUPLICATE_RANGE_IN_CHAR_CLASS,
+  /**
+   * A complement of a set with strings without `(*class_sets)`, which takes
+   * the characters only, e.g. `[^\q{ab|c}]`.
+   */
+  NK_WARN_NEGATED_CLASS_IGNORES_STRINGS,
 } nk_warning_t;
 
 /** Returns the message of `err`. */

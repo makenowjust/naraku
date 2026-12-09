@@ -88,7 +88,7 @@ module EngineKaguraDiffTest
 
   def compare(source, strings, memo_mode)
     kagura = regexp_or_error { Kagura::Regexp.new(source.b, UTF_8) }
-    narakus = [true, false].map { |optimize| regexp_or_error { new_regexp(source.b, UTF_8, optimize:) } }
+    narakus = [true, false].map { |optimize| regexp_or_error { new_regexp(source.b, UTF_8, optimize:).tap { it.program(UTF_8) } } }
     if kagura.is_a?(Naraku::ParseError) || narakus.any?(Naraku::ParseError)
       narakus.each { assert_equal error_of(kagura), error_of(it), "the error of /#{source}/" }
       return
