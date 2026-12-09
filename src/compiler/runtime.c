@@ -23,7 +23,10 @@ static ink_arena_t* arena_at(ink_compiler_t* compiler, size_t i) {
   return i < 2 ? &compiler->arenas[i] : i < 4 ? &compiler->caller_arenas[i - 2] : &compiler->stage_arenas[i - 4];
 }
 
-static void limit_arena(ink_compiler_t* compiler, ink_arena_t* arena) {
+static void limit_arena(ink_compiler_t* compiler, ink_arena_t* arena, size_t size) {
+  if (ink_arena_has_room(arena, size)) {
+    return;
+  }
   size_t others = 0;
   bool found = false;
   for (size_t i = 0; i < ALL_ARENAS; i++) {
@@ -111,7 +114,7 @@ nk_error_t ink_compiler_error(ink_compiler_t* compiler, nk_error_t code, size_t 
 }
 
 nk_error_t ink_compiler_alloc(ink_compiler_t* compiler, ink_arena_t* arena, size_t size, void** out_ptr) {
-  limit_arena(compiler, arena);
+  limit_arena(compiler, arena, size);
   return ink_arena_alloc(arena, size, out_ptr);
 }
 
@@ -137,7 +140,7 @@ nk_error_t ink_compiler_grow(
   if (new_cap > SIZE_MAX / item_size) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  limit_arena(compiler, arena);
+  limit_arena(compiler, arena, new_cap * item_size);
   // The items of an array that the scratch arena has may grow in the other.
   nk_error_t err =
     ink_arena_grow_either(arena, ink_compiler_scratch(compiler, arena), items, *cap * item_size, new_cap * item_size);
@@ -425,7 +428,7 @@ static nk_error_t grow_copies(ink_compiler_t* compiler) {
     new_len = compiler->copies_len * 2;
   }
   ink_arena_t* arena = &compiler->stage_arenas[0];
-  limit_arena(compiler, arena);
+  limit_arena(compiler, arena, new_len * sizeof(ink_compiler_copied_t));
   void* entries;
   nk_error_t err = ink_arena_calloc(arena, new_len * sizeof(ink_compiler_copied_t), &entries);
   if (err != NK_SUCCESS) {
@@ -474,7 +477,7 @@ nk_error_t ink_compiler_copy(
     }
   }
   void* copy;
-  limit_arena(compiler, arena);
+  limit_arena(compiler, arena, size);
   nk_error_t err = ink_arena_dup(arena, object, size, &copy);
   if (err != NK_SUCCESS) {
     return err;
@@ -488,6 +491,6 @@ nk_error_t ink_compiler_copy(
 
 nk_error_t
 ink_compiler_dup(ink_compiler_t* compiler, ink_arena_t* arena, const void* bytes, size_t size, void** out_copy) {
-  limit_arena(compiler, arena);
+  limit_arena(compiler, arena, size);
   return ink_arena_dup(arena, bytes, size, out_copy);
 }
