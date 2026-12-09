@@ -19,6 +19,7 @@ struct nk_pattern {
   nk_parser_warning_t* warnings;
   size_t num_warnings;
   nk_execution_settings_t execution_settings;
+  size_t num_captures;
   nk_group_name_t* names;
   size_t num_names;
   // The names sorted by their bytes, for the lookup.
@@ -266,6 +267,7 @@ static nk_error_t pattern_of(
   pattern->options.parser_options.stack_base = 0;
   pattern->num_warnings = num_warnings;
   pattern->execution_settings = *ink_parser_execution_settings(parser);
+  pattern->num_captures = parser->num_capture_groups;
   *out_pattern = pattern;
   return NK_SUCCESS;
 }
@@ -433,6 +435,10 @@ nk_error_t nk_pattern_matching_encoding(
   }
   *out_enc = NULL;
   return NK_ERR_INCOMPATIBLE_ENCODING;
+}
+
+size_t nk_pattern_num_captures(const nk_pattern_t* pattern) {
+  return pattern->num_captures;
 }
 
 const nk_group_name_t* nk_pattern_group_names(const nk_pattern_t* pattern, size_t* out_len) {

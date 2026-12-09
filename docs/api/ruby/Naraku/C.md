@@ -878,6 +878,14 @@ pattern_new(source, enc, options, encoding_cache)
 
 [`nk_pattern_new`](../../c/naraku/engine.md#nk_pattern_new)
 
+### `.pattern_num_captures`
+
+```ruby
+pattern_num_captures(pattern)
+```
+
+[`nk_pattern_num_captures`](../../c/naraku/engine.md#nk_pattern_num_captures)
+
 ### `.pattern_warnings`
 
 ```ruby

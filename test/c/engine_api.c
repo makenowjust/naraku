@@ -181,6 +181,55 @@ static void test_program_errors(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
+static void test_num_captures(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "the encoding cache")) {
+    return;
+  }
+  const struct {
+    const char* source;
+    size_t num_captures;
+  } cases[] = {
+    {"a", 0},
+    {"(a)(?:b)(c)", 2},
+    {"(a(b(c)))", 3},
+    {"(?=(a))a(?!(b))", 2},
+    {"(?<x>a)(b)", 1},
+    {"(?<x>a)(?<x>b)(?<y>c)", 3},
+    {"(?i:(a))|(?>(b))", 2},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    nk_program_t* first = NULL;
+    nk_pattern_t* pattern = new_pattern(cases[i].source, nk_pattern_options_default(), cache, &first);
+    if (pattern == NULL) {
+      continue;
+    }
+    size_t n = nk_pattern_num_captures(pattern);
+    CHECK_EQ(n, cases[i].num_captures, "the groups of %s", cases[i].source);
+    if (CHECK(first != NULL, "the first program of %s", cases[i].source)) {
+      CHECK_EQ(nk_program_num_captures(first), n, "the groups of the first program of %s", cases[i].source);
+    }
+    nk_program_t* program = new_program(pattern, &nk_encoding_euc_jp, cache);
+    if (program != NULL) {
+      CHECK_EQ(nk_program_num_captures(program), n, "the groups of the program in EUC-JP of %s", cases[i].source);
+      nk_program_free(program);
+    }
+    nk_program_free(first);
+    nk_pattern_free(pattern);
+  }
+
+  nk_program_t* program = NULL;
+  nk_pattern_t* pattern = new_pattern("(**no_backtrack)(\\w+)\\1", nk_pattern_options_default(), cache, &program);
+  if (pattern != NULL) {
+    CHECK(program == NULL, "no first program");
+    CHECK_EQ(nk_pattern_num_captures(pattern), 1, "the groups of a pattern with no first program");
+    nk_pattern_free(pattern);
+  }
+  nk_program_free(program);
+  nk_encoding_cache_free(cache);
+}
+
 static void test_host_settings(const void* arg) {
   (void)arg;
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
@@ -953,6 +1002,7 @@ void engine_api_register(test_add_fn_t add) {
   add("engine_api/pattern", test_pattern, NULL);
   add("engine_api/pattern_errors", test_pattern_errors, NULL);
   add("engine_api/program_errors", test_program_errors, NULL);
+  add("engine_api/num_captures", test_num_captures, NULL);
   add("engine_api/host_settings", test_host_settings, NULL);
   add("engine_api/merged_limits", test_merged_limits, NULL);
   add("engine_api/successive_matches", test_successive_matches, NULL);
