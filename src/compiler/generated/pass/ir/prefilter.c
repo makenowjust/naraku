@@ -268,6 +268,12 @@ static nk_error_t ink_prefilter_reader_head_table(
   ink_prefilter_reader_t* self,
   ink_u8_array_t** out_result
 );
+static nk_error_t ink_prefilter_reader_bits_table(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_first_bytes_byte_set_t first,
+  ink_u8_array_t** out_result
+);
 static nk_error_t ink_prefilter_reader_single_byte(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -282,6 +288,7 @@ nk_error_t ink_prefilter_of(
   ink_ir_t* ir,
   const nk_encoding_t* enc,
   ink_first_bytes_t* first_bytes,
+  ink_first_bytes_t* first_units,
   ink_prefilter_fields_t* out_result
 ) {
   nk_error_t err;
@@ -294,7 +301,7 @@ nk_error_t ink_prefilter_of(
   }
   ink_prefilter_reader_t* reader = (ink_prefilter_reader_t*)allocated;
   *reader = (ink_prefilter_reader_t){0};
-  err = ink_prefilter_reader_init(compiler, scratch, reader, ir, enc, first_bytes);
+  err = ink_prefilter_reader_init(compiler, scratch, reader, ir, enc, first_bytes, first_units);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
@@ -1564,12 +1571,14 @@ nk_error_t ink_prefilter_reader_init(
   ink_prefilter_reader_t* self,
   ink_ir_t* ir,
   const nk_encoding_t* enc,
-  ink_first_bytes_t* first_bytes
+  ink_first_bytes_t* first_bytes,
+  ink_first_bytes_t* first_units
 ) {
   nk_error_t err;
   self->ir = ir;
   self->enc = enc;
   self->first_bytes = first_bytes;
+  self->first_units = first_units;
   void* allocated = NULL;
   err = ink_compiler_alloc(compiler, arena, sizeof(ink_lengths_t), &allocated);
   if (err != NK_SUCCESS) {
@@ -1759,6 +1768,20 @@ nk_error_t ink_prefilter_reader_fields(
       err = ink_ir_str(compiler, arena, self->ir, table, &head);
       if (err != NK_SUCCESS) {
         return ink_compiler_leave(scratch, scratch_mark, err);
+      }
+    }
+    ink_first_bytes_t* units = self->first_units;
+    if (table == NULL && units != NULL && !ink_prefilter_reader_at_position(needle)) {
+      err = ink_prefilter_reader_bits_table(compiler, scratch, ink_first_bytes_at(units, 0), &table);
+      if (err != NK_SUCCESS) {
+        return ink_compiler_leave(scratch, scratch_mark, err);
+      }
+      if (table != NULL) {
+        flags = flags | INK_PREFILTER_HEAD_BY_UNITS;
+        err = ink_ir_str(compiler, arena, self->ir, table, &head);
+        if (err != NK_SUCCESS) {
+          return ink_compiler_leave(scratch, scratch_mark, err);
+        }
       }
     }
   }
@@ -3368,10 +3391,18 @@ static nk_error_t ink_prefilter_reader_head_table(
   ink_prefilter_reader_t* self,
   ink_u8_array_t** out_result
 ) {
+  return ink_prefilter_reader_bits_table(compiler, arena, ink_first_bytes_at(self->first_bytes, 0), out_result);
+}
+
+static nk_error_t ink_prefilter_reader_bits_table(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_first_bytes_byte_set_t first,
+  ink_u8_array_t** out_result
+) {
   nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_first_bytes_byte_set_t first = ink_first_bytes_at(self->first_bytes, 0);
   if (ink_first_bytes_byte_set_all_bits(first, INK_FIRST_BYTES_ALL_BYTES)) {
     *out_result = NULL;
     return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);

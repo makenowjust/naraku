@@ -18,8 +18,8 @@ module Naraku
       #   %a{fields: sets all}
       #   type known = [Array[byte_set], bool]
 
-      #: (IR ir, C::Encoding enc, FirstBytes first_bytes) -> fields
-      def self.of(ir, enc, first_bytes) = Reader.new(ir, enc, first_bytes).fields
+      #: (IR ir, C::Encoding enc, FirstBytes first_bytes, FirstBytes? first_units) -> fields
+      def self.of(ir, enc, first_bytes, first_units) = Reader.new(ir, enc, first_bytes, first_units).fields
 
       #: () -> fields
       def self.none
@@ -611,6 +611,7 @@ module Naraku
         # @rbs @ir: IR
         # @rbs @enc: C::Encoding
         # @rbs @first_bytes: FirstBytes
+        # @rbs @first_units: FirstBytes?
         # @rbs @lengths: Lengths
         # @rbs @byte_sets: ByteSets
         # @rbs @rows: Rows
@@ -618,11 +619,12 @@ module Naraku
         # @rbs @best: Needle?
         # @rbs @best_value: u64
 
-        #: (IR ir, C::Encoding enc, FirstBytes first_bytes) -> void
-        def initialize(ir, enc, first_bytes)
+        #: (IR ir, C::Encoding enc, FirstBytes first_bytes, FirstBytes? first_units) -> void
+        def initialize(ir, enc, first_bytes, first_units)
           @ir = ir
           @enc = enc
           @first_bytes = first_bytes
+          @first_units = first_units
           @lengths = Lengths.new(ir, enc)
           @byte_sets = ByteSets.new(ir, enc, @lengths)
           @rows = Rows.new(ir, @lengths, @byte_sets)
@@ -660,6 +662,14 @@ module Naraku
               flags |= Internal::PREFILTER_HEAD
               flags |= Internal::PREFILTER_LOOP_BEFORE_NEEDLE if loop_before_needle?(needle)
               head = @ir.str(table)
+            end
+            units = @first_units
+            if table.nil? && units && !at_position?(needle)
+              table = bits_table(units[0])
+              if table
+                flags |= Internal::PREFILTER_HEAD_BY_UNITS
+                head = @ir.str(table)
+              end
             end
           end
           kind, str, offset, offset2, min_distance, max_distance = needle_fields(needle)
@@ -1164,8 +1174,10 @@ module Naraku
         # --------------------------------------------------------------------
 
         #: () -> String?
-        def head_table
-          first = @first_bytes[0]
+        def head_table = bits_table(@first_bytes[0])
+
+        #: (FirstBytes::byte_set first) -> String?
+        def bits_table(first)
           return nil if first.allbits?(FirstBytes::ALL_BYTES)
 
           table = [] #: Array[u8]

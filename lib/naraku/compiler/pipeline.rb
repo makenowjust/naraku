@@ -88,12 +88,14 @@ module Naraku
         locations = memo_locations.locations
         memo_backward = memo_locations.backward?(locations)
         first_bytes = nil #: FirstBytes?
-        first_bytes = FirstBytes.new(ir, enc, encoding_cache) if settings.optimize
+        first_bytes = FirstBytes.new(ir, enc, encoding_cache, false) if settings.optimize
+        first_units = nil #: FirstBytes?
+        first_units = FirstBytes.new(ir, enc, encoding_cache, true) if settings.optimize && FirstBytes.units?(enc)
         lowering = Lowering.new(ir, memo_locations.places, locations, first_bytes, settings.max_linear_memo_keys_per_char,
                                 settings.optimize)
         lowering.lower_program(enc)
         memo = lowering.memoization
-        prefilter = first_bytes.nil? ? Prefilter.none : Prefilter.of(ir, enc, first_bytes)
+        prefilter = first_bytes.nil? ? Prefilter.none : Prefilter.of(ir, enc, first_bytes, first_units)
         automaton = Automaton.new(ir, enc, encoding_cache, settings.max_nfa_size / Internal::NFA_STATE_SIZE)
         nfa = automaton.to_a
         absences = nil #: Automaton::absences?

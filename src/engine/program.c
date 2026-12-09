@@ -1,6 +1,7 @@
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/engine.h>
+#include <naraku/internal/engine_prefilter.h>
 #include <naraku/scheme.h>
 
 #include "generated/insns.h"
@@ -365,8 +366,13 @@ static uint64_t fingerprint(const nk_program_t* prog) {
 static bool prefilter_valid(const nk_program_t* prog) {
   const ink_prefilter_t* pf = &prog->prefilter;
   const ink_prefilter_flag_t flags = INK_PREFILTER_HEAD | INK_PREFILTER_LINE_HEAD | INK_PREFILTER_NEXT_LINE |
-                                     INK_PREFILTER_ONCE | INK_PREFILTER_LOOP_BEFORE_NEEDLE;
+                                     INK_PREFILTER_ONCE | INK_PREFILTER_LOOP_BEFORE_NEEDLE |
+                                     INK_PREFILTER_HEAD_BY_UNITS;
   if ((pf->flags & ~flags) != 0) {
+    return false;
+  }
+  bool by_units = (pf->flags & INK_PREFILTER_HEAD_BY_UNITS) != 0;
+  if (by_units && ((pf->flags & INK_PREFILTER_HEAD) != 0 || !ink_heads_by_units(prog->enc->scheme))) {
     return false;
   }
   bool loop = (pf->flags & INK_PREFILTER_LOOP_BEFORE_NEEDLE) != 0;
@@ -374,8 +380,9 @@ static bool prefilter_valid(const nk_program_t* prog) {
     return false;
   }
   if (
-    (pf->flags & INK_PREFILTER_HEAD) != 0 ? pf->head >= prog->num_strs || prog->strs[pf->head].len != INK_PEEK_SIZE
-                                          : pf->head != 0
+    (pf->flags & INK_PREFILTER_HEAD) != 0 || by_units
+      ? pf->head >= prog->num_strs || prog->strs[pf->head].len != INK_PEEK_SIZE
+      : pf->head != 0
   ) {
     return false;
   }
@@ -431,7 +438,8 @@ static void set_prefilter_tables(nk_program_t* prog, uint8_t* entries) {
     }
   }
   prog->newline_byte = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 && prog->heads['\n'];
-  bool only_head = (pf->flags & ~(uint32_t)(INK_PREFILTER_HEAD | INK_PREFILTER_LOOP_BEFORE_NEEDLE)) == 0;
+  bool only_head =
+    (pf->flags & ~(uint32_t)(INK_PREFILTER_HEAD | INK_PREFILTER_LOOP_BEFORE_NEEDLE | INK_PREFILTER_HEAD_BY_UNITS)) == 0;
   bool needle =
     pf->kind == INK_PREFILTER_LITERAL || pf->kind == INK_PREFILTER_SETS || pf->kind == INK_PREFILTER_LITERALS;
   if ((pf->flags & (INK_PREFILTER_NEXT_LINE | INK_PREFILTER_ONCE)) != 0) {

@@ -52,7 +52,21 @@ module EnginePrefilterTest
     'a(?:b|cd)\Z' => 'literal 0 min=2 end=4',
     '\d+\z' => 'literals 0 min=1',
   }.freeze
-  FLAGS = %i[head line_head next_line once loop_before_needle].freeze
+  FLAGS = %i[head line_head next_line once loop_before_needle head_by_units].freeze
+
+  # The formats of `pack` for the units of the schemes of 16 and 32-bit units.
+  UNITS = {
+    Naraku::Encoding::UTF_16LE => 'v*', Naraku::Encoding::UTF_16BE => 'n*', Naraku::Encoding::WTF_16LE => 'v*',
+    Naraku::Encoding::WTF_16BE => 'n*', Naraku::Encoding::UTF_32LE => 'V*', Naraku::Encoding::UTF_32BE => 'N*'
+  }.freeze
+
+  # The units of the strings: a non-ASCII character whose byte is that of a
+  # comma or a space, surrogates alone and in a pair, and NUL.
+  UNIT_STRINGS = [
+    [0x61, 0x2C, 0x20, 0x120, 0x63, 0x20, 0x20, 0x2C00, 0x64, 0x2C, 0xD83D, 0xDE00, 0x31, 0x32, 0x20],
+    [0x20, 0xD800, 0x61, 0xDC00, 0x20, 0xDC00, 0xD800, 0x62, 0x2C],
+    [0x00, 0x62, 0x20, 0x00, 0x2000, 0x20],
+  ].freeze
 
   CASES = [
     [UTF_8, 'needle', ["\x80needle", "\xE3\x81needle", 'neeneedle needle', 'needl', '']],
@@ -197,6 +211,27 @@ module EnginePrefilterTest
     end
   end
 
+  def test_searches_by_units
+    assert_equal 'none head_by_units min=2', describe('\\w+'.encode('UTF-16LE'), Naraku::Encoding::UTF_16LE)
+    UNITS.each do |enc, format|
+      assert_includes describe('[^ ,]+'.unpack('C*').pack(format), enc), 'head_by_units', enc.name
+      ['[a-z\\x{120}\\x{2C00}]+', '[a-z]+', '[^ ,]+', '\\d+|\\x{1F600}', '\\x{0}b', '\\x{2000}|\\x{0}\\x{0}'].each do |pattern|
+        regexps = [true, false].map { new_regexp(pattern.unpack('C*').pack(format), enc, optimize: it) }
+        UNIT_STRINGS.each do |units|
+          units = units.map { it == 0xD83D ? 0x1F600 : it }.reject { it == 0xDE00 } if format.start_with?('V', 'N')
+          bytes = units.pack(format).b
+          boundaries(units, format.start_with?('v', 'n') ? 2 : 4).each do |start|
+            expected, actual = regexps.map { it.search(bytes, enc, start)&.to_a }
+            assert_equal [expected], [actual], "/#{pattern}/ =~ #{bytes.inspect} at #{start} (#{enc.name})"
+          end
+        end
+        bytes = [*[0x20] * 5000, 0x2C00, 0x61].pack(format).b
+        expected, actual = regexps.map { it.matches(bytes, enc).map(&:to_a) }
+        assert_equal expected, actual, "the matches of /#{pattern}/ in #{format} (#{enc.name})"
+      end
+    end
+  end
+
   def test_long_searches
     LONG_CASES.each do |enc, pattern, strings|
       regexps = [true, false].map { new_regexp(pattern.b, enc, optimize: it) }
@@ -260,6 +295,17 @@ module EnginePrefilterTest
     args = lower_tree(pattern.b, Naraku.parse(pattern.b, UTF_8), UTF_8)
     _, str, offset, offset2 = args[-2]
     [args[1][str][offset], args[1][str][offset2]]
+  end
+
+  def boundaries(units, size)
+    starts = []
+    k = 0
+    while k < units.size
+      starts << (k * size)
+      pair = size == 2 && units[k].between?(0xD800, 0xDBFF) && units[k + 1]&.between?(0xDC00, 0xDFFF)
+      k += pair ? 2 : 1
+    end
+    starts << (units.size * size)
   end
 
   def describe(pattern, enc, optimize: true)

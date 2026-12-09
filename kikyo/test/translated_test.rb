@@ -159,8 +159,8 @@ class TranslatedCompilerTest < Minitest::Test
   IR.singleton_class.prepend(IRMaker)
 
   module FirstBytesRecorder
-    def new(ir, enc, encoding_cache)
-      Thread.current[:naraku_first_bytes]&.<<([Marshal.load(Marshal.dump(ir.recorded_calls || [])), ENCODINGS.fetch(enc)])
+    def new(ir, enc, encoding_cache, units)
+      Thread.current[:naraku_first_bytes]&.<<([Marshal.load(Marshal.dump(ir.recorded_calls || [])), ENCODINGS.fetch(enc)]) unless units
       super
     end
   end
@@ -194,7 +194,7 @@ class TranslatedCompilerTest < Minitest::Test
   MemoLocations.singleton_class.prepend(MemoLocationsRecorder)
 
   module PrefilterRecorder
-    def of(ir, enc, first_bytes)
+    def of(ir, enc, first_bytes, first_units)
       Thread.current[:naraku_prefilters]&.<<([Marshal.load(Marshal.dump(ir.recorded_calls || [])), ENCODINGS.fetch(enc)])
       super
     end
@@ -734,7 +734,7 @@ class TranslatedCompilerTest < Minitest::Test
     assert_equal encodings, (encodings & calls.map(&:last).uniq)
     fields = calls.map { |ir_calls, enc| check_prefilter(ir_calls, enc) }
     assert_equal (0..5).to_a, fields.map(&:first).uniq.sort
-    assert_equal 0x1F, fields.map { it[6] }.reduce(:|)
+    assert_equal 0x3F, fields.map { it[6] }.reduce(:|)
   end
 
   # Above the most keys, any number above it, as the location is not memoized.
@@ -1217,10 +1217,13 @@ class TranslatedCompilerTest < Minitest::Test
     ir = IR.new
     calls.each { |name, *args| ir.public_send(name, *args) }
     blocks = ir.blocks.size
-    first_bytes = FirstBytes.new(ir, enc.c_encoding, NARAKU_ENCODING_CACHE)
-    expected = [Array.new(blocks) { first_bytes[it] }, Array.new(blocks) { first_bytes.after_ops(it) },
-                Array.new(ir.strs.size) { first_bytes.peek_bits(it) }, Array.new(blocks) { FirstBytes.backward?(ir, it) }]
-    assert_equal expected, C.first_bytes_init(calls, enc.c_encoding, NARAKU_ENCODING_CACHE), [enc.name, calls].inspect[0, 2000]
+    [false, FirstBytes.units?(enc.c_encoding)].uniq.each do |units|
+      first_bytes = FirstBytes.new(ir, enc.c_encoding, NARAKU_ENCODING_CACHE, units)
+      expected = [Array.new(blocks) { first_bytes[it] }, Array.new(blocks) { first_bytes.after_ops(it) },
+                  Array.new(ir.strs.size) { first_bytes.peek_bits(it) }, Array.new(blocks) { FirstBytes.backward?(ir, it) }]
+      assert_equal expected, C.first_bytes_init(calls, enc.c_encoding, NARAKU_ENCODING_CACHE, units),
+                   [enc.name, units, calls].inspect[0, 2000]
+    end
   end
 
   def record_first_bytes
@@ -1312,7 +1315,8 @@ class TranslatedCompilerTest < Minitest::Test
   def check_prefilter(calls, enc)
     ir = IR.new
     calls.each { |name, *args| ir.public_send(name, *args) }
-    fields = Prefilter.of(ir, enc.c_encoding, FirstBytes.new(ir, enc.c_encoding, NARAKU_ENCODING_CACHE))
+    first_units = FirstBytes.units?(enc.c_encoding) ? FirstBytes.new(ir, enc.c_encoding, NARAKU_ENCODING_CACHE, true) : nil
+    fields = Prefilter.of(ir, enc.c_encoding, FirstBytes.new(ir, enc.c_encoding, NARAKU_ENCODING_CACHE, false), first_units)
     assert_equal [fields, ir.strs], C.prefilter_of(calls, enc.c_encoding, NARAKU_ENCODING_CACHE), [enc.name, calls].inspect[0, 2000]
     fields
   end

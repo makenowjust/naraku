@@ -218,18 +218,33 @@ nk_error_t ink_pipeline_lower(
     }
     ink_first_bytes_t* first_bytes_2 = (ink_first_bytes_t*)allocated_2;
     *first_bytes_2 = (ink_first_bytes_t){0};
-    err = ink_first_bytes_init(compiler, scratch, first_bytes_2, ir, enc, encoding_cache);
+    err = ink_first_bytes_init(compiler, scratch, first_bytes_2, ir, enc, encoding_cache, false);
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);
     }
     first_bytes = first_bytes_2;
   }
-  void* allocated_3 = NULL;
-  err = ink_compiler_alloc(compiler, arena, sizeof(ink_lowering_t), &allocated_3);
+  ink_first_bytes_t* first_units = NULL;
+  if (settings.optimize && ink_first_bytes_units(enc)) {
+    void* allocated_3 = NULL;
+    err = ink_compiler_alloc(compiler, scratch, sizeof(ink_first_bytes_t), &allocated_3);
+    if (err != NK_SUCCESS) {
+      return ink_compiler_leave(scratch, scratch_mark, err);
+    }
+    ink_first_bytes_t* first_bytes_3 = (ink_first_bytes_t*)allocated_3;
+    *first_bytes_3 = (ink_first_bytes_t){0};
+    err = ink_first_bytes_init(compiler, scratch, first_bytes_3, ir, enc, encoding_cache, true);
+    if (err != NK_SUCCESS) {
+      return ink_compiler_leave(scratch, scratch_mark, err);
+    }
+    first_units = first_bytes_3;
+  }
+  void* allocated_4 = NULL;
+  err = ink_compiler_alloc(compiler, arena, sizeof(ink_lowering_t), &allocated_4);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  ink_lowering_t* lowering = (ink_lowering_t*)allocated_3;
+  ink_lowering_t* lowering = (ink_lowering_t*)allocated_4;
   *lowering = (ink_lowering_t){0};
   err = ink_lowering_init(
     compiler,
@@ -258,17 +273,17 @@ nk_error_t ink_pipeline_lower(
   if (first_bytes == NULL) {
     prefilter = ink_prefilter_none();
   } else {
-    err = ink_prefilter_of(compiler, arena, ir, enc, first_bytes, &prefilter);
+    err = ink_prefilter_of(compiler, arena, ir, enc, first_bytes, first_units, &prefilter);
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);
     }
   }
-  void* allocated_4 = NULL;
-  err = ink_compiler_alloc(compiler, scratch, sizeof(ink_automaton_t), &allocated_4);
+  void* allocated_5 = NULL;
+  err = ink_compiler_alloc(compiler, scratch, sizeof(ink_automaton_t), &allocated_5);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  ink_automaton_t* automaton = (ink_automaton_t*)allocated_4;
+  ink_automaton_t* automaton = (ink_automaton_t*)allocated_5;
   *automaton = (ink_automaton_t){0};
   err = ink_automaton_init(
     compiler,
