@@ -394,6 +394,8 @@ struct nk_program {
   bool auto_dfa_match;
   /** Whether the program is a string alone, the needle of the prefilter, so that a search finds it with no engine. */
   bool literal_search;
+  /** Whether the program is `\X` alone, which a search matches where it begins. */
+  bool grapheme_search;
   bool memo_backward;
   ink_prefilter_t prefilter;
   /**

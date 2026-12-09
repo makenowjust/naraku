@@ -185,6 +185,10 @@ nk_error_t
 ink_matching_state_reserve(const nk_matching_state_t* state, void** items, size_t* cap, size_t new_cap, size_t size);
 nk_error_t ink_matching_state_grow(const nk_matching_state_t* state, void** items, size_t* cap, size_t size);
 
+/** Begins the cache of the grapheme clusters with the charset of `m` for a string of `len` bytes. */
+nk_error_t
+ink_matching_state_graphemes(nk_matching_state_t* state, nk_charset_mode_t m, size_t len, nk_grapheme_cache_t** out);
+
 nk_error_t ink_vm_match_at(
   const nk_program_t* prog,
   nk_matching_state_t* state,

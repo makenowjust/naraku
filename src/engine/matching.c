@@ -8,6 +8,8 @@
 #include <naraku/internal/engine_prefilter.h>
 #include <naraku/internal/engine_state.h>
 
+#include "generated/insns.h"
+
 #include <string.h>
 
 #define INITIAL_CAP 64
@@ -172,6 +174,29 @@ ink_matching_state_reserve(const nk_matching_state_t* state, void** items, size_
   }
   *items = grown;
   *cap = new_cap;
+  return NK_SUCCESS;
+}
+
+nk_error_t
+ink_matching_state_graphemes(nk_matching_state_t* state, nk_charset_mode_t m, size_t len, nk_grapheme_cache_t** out) {
+  size_t words = len / 64 + 1;
+  if (state->grapheme_bits_cap[m] < words) {
+    if (words > SIZE_MAX / sizeof(uint64_t)) {
+      return NK_ERR_MEMORY_ALLOCATION_FAILED;
+    }
+    uint64_t* bits = NARAKU_XREALLOC_SIZED(
+      state->grapheme_bits[m],
+      words * sizeof(uint64_t),
+      state->grapheme_bits_cap[m] * sizeof(uint64_t)
+    );
+    if (bits == NULL) {
+      return NK_ERR_MEMORY_ALLOCATION_FAILED;
+    }
+    state->grapheme_bits[m] = bits;
+    state->grapheme_bits_cap[m] = words;
+  }
+  nk_grapheme_cache_init(&state->graphemes[m], state->grapheme_bits[m], state->grapheme_bits_cap[m]);
+  *out = &state->graphemes[m];
   return NK_SUCCESS;
 }
 
@@ -390,8 +415,49 @@ static nk_error_t literal_search(
   return NK_SUCCESS;
 }
 
-static bool by_literal(const nk_program_t* prog, const nk_matching_state_t* state) {
-  return prog->literal_search && state->engine == INK_ENGINE_AUTO;
+static nk_error_t grapheme_search(
+  const nk_program_t* prog,
+  nk_matching_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  nk_match_t* match,
+  bool* matched
+) {
+  state->engines_used = 0;
+  if (start >= len) {
+    return NK_SUCCESS;
+  }
+  nk_charset_mode_t m = (nk_charset_mode_t)ink_insn_slot(&prog->insns[0], INK_ARG_GRAPHEME_CLUSTER_MODE);
+  nk_grapheme_cache_t* graphemes;
+  nk_error_t err = ink_matching_state_graphemes(state, m, len, &graphemes);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  match->captures[0] = start;
+  match->captures[1] = nk_encoding_grapheme_next_boundary(prog->enc, m, str, len, start, graphemes);
+  match->tried_at = start;
+  *matched = true;
+  return NK_SUCCESS;
+}
+
+static bool by_no_engine(const nk_program_t* prog, const nk_matching_state_t* state) {
+  return (prog->literal_search || prog->grapheme_search) && state->engine == INK_ENGINE_AUTO;
+}
+
+static nk_error_t search_by_no_engine(
+  const nk_program_t* prog,
+  nk_matching_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  nk_match_t* match,
+  bool* matched
+) {
+  if (prog->literal_search) {
+    return literal_search(prog, state, str, len, start, match, matched);
+  }
+  return grapheme_search(prog, state, str, len, start, match, matched);
 }
 
 // Keeps the records of the memo table if `again`; tells only whether a match
@@ -438,8 +504,8 @@ nk_error_t nk_search(
   if (start > len || len < program->prefilter.min_len) {
     return NK_SUCCESS;
   }
-  if (by_literal(program, state)) {
-    return literal_search(program, state, str, len, start, match, out_matched);
+  if (by_no_engine(program, state)) {
+    return search_by_no_engine(program, state, str, len, start, match, out_matched);
   }
   begin_matching(program, state);
   return search(program, state, str, len, start, start, false, false, match, out_matched);
@@ -458,8 +524,8 @@ nk_error_t nk_search_exists(
   if (start > len || len < program->prefilter.min_len) {
     return NK_SUCCESS;
   }
-  if (by_literal(program, state)) {
-    return literal_search(program, state, str, len, start, match, out_matched);
+  if (by_no_engine(program, state)) {
+    return search_by_no_engine(program, state, str, len, start, match, out_matched);
   }
   begin_matching(program, state);
   return search(program, state, str, len, start, start, false, true, match, out_matched);
@@ -479,8 +545,8 @@ nk_error_t ink_search_again(
   if (start > len) {
     return NK_SUCCESS;
   }
-  if (by_literal(prog, state)) {
-    return literal_search(prog, state, str, len, start, match, matched);
+  if (by_no_engine(prog, state)) {
+    return search_by_no_engine(prog, state, str, len, start, match, matched);
   }
   begin_matching(prog, state);
   return search(prog, state, str, len, start, begin_of_matching, true, false, match, matched);
