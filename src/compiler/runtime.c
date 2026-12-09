@@ -41,6 +41,11 @@ static void limit_arena(ink_compiler_t* compiler, ink_arena_t* arena, size_t siz
   arena->size_limit = others < compiler->size_limit ? compiler->size_limit - others : 0;
 }
 
+static void init_arena(ink_compiler_t* compiler, ink_arena_t* arena, size_t size_limit) {
+  ink_arena_init(arena, size_limit);
+  arena->spare = &compiler->spare;
+}
+
 static void drop_copies(ink_compiler_t* compiler) {
   compiler->copies = NULL;
   compiler->copies_len = 0;
@@ -48,8 +53,9 @@ static void drop_copies(ink_compiler_t* compiler) {
 }
 
 void ink_compiler_init(ink_compiler_t* compiler, size_t size_limit) {
+  ink_arena_spare_init(&compiler->spare);
   for (size_t i = 0; i < ALL_ARENAS; i++) {
-    ink_arena_init(arena_at(compiler, i), size_limit);
+    init_arena(compiler, arena_at(compiler, i), size_limit);
   }
   compiler->stage = INK_COMPILER_NO_STAGE;
   compiler->size_limit = size_limit;
@@ -63,6 +69,7 @@ void ink_compiler_free(ink_compiler_t* compiler) {
   for (size_t i = 0; i < ALL_ARENAS; i++) {
     ink_arena_free(arena_at(compiler, i));
   }
+  ink_arena_spare_free(&compiler->spare);
   compiler->stage = INK_COMPILER_NO_STAGE;
   drop_copies(compiler);
 }
@@ -71,7 +78,7 @@ void ink_compiler_begin_stage(ink_compiler_t* compiler) {
   INK_ASSERT(compiler->stage == INK_COMPILER_NO_STAGE);
   for (size_t i = 0; i < 2; i++) {
     compiler->caller_arenas[i] = compiler->arenas[i];
-    ink_arena_init(&compiler->arenas[i], 0);
+    init_arena(compiler, &compiler->arenas[i], 0);
   }
   compiler->stage = INK_COMPILER_RUNNING_STAGE;
 }
@@ -81,7 +88,7 @@ void ink_compiler_fail_stage(ink_compiler_t* compiler) {
   for (size_t i = 0; i < 2; i++) {
     ink_arena_free(&compiler->arenas[i]);
     compiler->arenas[i] = compiler->caller_arenas[i];
-    ink_arena_init(&compiler->caller_arenas[i], 0);
+    init_arena(compiler, &compiler->caller_arenas[i], 0);
   }
   compiler->stage = INK_COMPILER_NO_STAGE;
 }
@@ -90,7 +97,7 @@ void ink_compiler_copy_stage(ink_compiler_t* compiler) {
   INK_ASSERT(compiler->stage == INK_COMPILER_RUNNING_STAGE);
   for (size_t i = 0; i < 2; i++) {
     compiler->stage_arenas[i] = compiler->arenas[i];
-    ink_arena_init(&compiler->arenas[i], 0);
+    init_arena(compiler, &compiler->arenas[i], 0);
   }
   compiler->stage = INK_COMPILER_COPYING_STAGE;
   drop_copies(compiler);

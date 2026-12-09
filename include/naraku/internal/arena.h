@@ -38,11 +38,22 @@ struct ink_arena_chunk {
 /** The number of the free lists of an arena: the list `k` has the objects of `2^k` bytes up to `2^(k+1)`. */
 #define INK_ARENA_FREE_CLASSES 48
 
+/** The chunks that arenas have given up, kept for the arenas that share it to take again. */
+typedef struct {
+  ink_arena_chunk_t* head;
+  size_t size;
+} ink_arena_spare_t;
+
+/** The bytes of the chunks that a spare keeps at most. */
+#define INK_ARENA_SPARE_LIMIT ((size_t)64 * 1024)
+
 /** An arena: a region from which objects are allocated one by one and released all at once. */
 typedef struct {
   ink_arena_chunk_t* head;
   size_t size;
   size_t size_limit;
+  // `NULL` to free the chunks given up.
+  ink_arena_spare_t* spare;
   ink_arena_free_t* free_lists[INK_ARENA_FREE_CLASSES];
   unsigned long long free_classes;
   // The classes whose first objects may have been put back after the innermost mark.
@@ -54,6 +65,10 @@ typedef struct {
 } ink_arena_t;
 
 void ink_arena_init(ink_arena_t* arena, size_t size_limit);
+
+void ink_arena_spare_init(ink_arena_spare_t* spare);
+
+void ink_arena_spare_free(ink_arena_spare_t* spare);
 
 nk_error_t ink_arena_alloc(ink_arena_t* arena, size_t size, void** out_ptr);
 
