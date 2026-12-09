@@ -64,7 +64,7 @@ static nk_error_t ink_nullable_nodes_nullable(
 ) {
   nk_error_t err;
   ink_tree_node_array_t* nodes = self->tree->nodes;
-  ink_bool_array_t* nullable;
+  ink_bool_array_t* nullable = NULL;
   err = ink_bool_array_new_filled(compiler, arena, nodes->len, false, &nullable);
   if (err != NK_SUCCESS) {
     return err;

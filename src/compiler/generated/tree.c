@@ -69,19 +69,19 @@ nk_error_t ink_tree_keep_reachable(
   nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_bool_array_t* called;
+  ink_bool_array_t* called = NULL;
   err = ink_bool_array_new_filled(compiler, scratch, self->groups->len, false, &called);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
-  ink_usize_array_t* pending;
+  ink_usize_array_t* pending = NULL;
   err = ink_usize_array_new(compiler, scratch, &pending);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   err = ink_usize_array_push(compiler, scratch, pending, index);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   while (pending->len != 0) {
     INK_ASSERT(pending->len > 0);
@@ -93,13 +93,14 @@ nk_error_t ink_tree_keep_reachable(
       ink_tree_node_t node = self->nodes->items[i];
       if (node.type == NK_NODE_TYPE_KEEP) {
         *out_result = true;
-        return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+        err = NK_SUCCESS;
+        goto leave;
       }
       if (node.type == NK_NODE_TYPE_CALL && !called->items[node.capture_num]) {
         called->items[node.capture_num] = true;
         err = ink_usize_array_push(compiler, scratch, pending, self->groups->items[node.capture_num]);
         if (err != NK_SUCCESS) {
-          return ink_compiler_leave(scratch, scratch_mark, err);
+          goto leave;
         }
       }
       INK_ASSERT(i <= SIZE_MAX - 1);
@@ -107,5 +108,7 @@ nk_error_t ink_tree_keep_reachable(
     }
   }
   *out_result = false;
-  return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+  err = NK_SUCCESS;
+leave:
+  return ink_compiler_leave(scratch, scratch_mark, err);
 }

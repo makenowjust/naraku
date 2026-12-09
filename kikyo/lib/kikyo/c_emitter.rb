@@ -68,6 +68,7 @@ module Kikyo
       @releases = @method.fallible && @escapes_of.scratch? && !@escapes_of.stages?
       @temps = []
       @loop_indices = []
+      @left = false
     end
 
     def function_definition(out, function)
@@ -87,6 +88,7 @@ module Kikyo
         body = out.capture do
           block(function.body, @placement.root)
           finish(function)
+          exit_label(out)
         end
         out.line('nk_error_t err;') if body.any? { it.match?(/\berr (?:=|!=) /) }
         # A function that may fail only by raising may not use them.
@@ -120,7 +122,7 @@ module Kikyo
       return if last.is_a?(IR::Perform) && last.call.is_a?(IR::Call) && last.call.callee.fallible
       return if last.is_a?(IR::SortInPlace)
 
-      @out.statement('return ', leave('NK_SUCCESS'), ';')
+      leave(@out, 'NK_SUCCESS')
     end
 
     def line_directive(out, node)
@@ -177,7 +179,7 @@ module Kikyo
         array = value(ir.array)
         context = block_context(ir.block)
         call = Call.new(array_fn(ir.array.type, :sort), [text('compiler'), text('arena'), array, text(@block_names[ir.block]), text(context)])
-        ir.equal?(@tail) ? @out.statement('return ', leave(call), ';') : call_checked(call)
+        ir.equal?(@tail) ? leave(@out, call) : call_checked(call)
       when IR::If then if_statement(ir)
       when IR::Case then case_statement(ir)
       when IR::While then while_statement(ir)
@@ -192,10 +194,10 @@ module Kikyo
       when IR::Return then return_statement(ir)
       when IR::RaisePattern
         args = [text('compiler'), value(ir.code), value(ir.offset), value(ir.length)]
-        @out.statement('return ', leave(Call.new('ink_compiler_error', args)), ';')
-      when IR::RaiseCError then @out.statement('return ', leave(value(ir.code)), ';')
-      when IR::RaiseInternal then @out.statement('return ', leave('NK_ERR_INTERNAL_ERROR'), ';')
-      when IR::RaiseException then @out.statement('return ', leave(ir.exception.c_code), ';')
+        leave(@out, Call.new('ink_compiler_error', args))
+      when IR::RaiseCError then leave(@out, value(ir.code))
+      when IR::RaiseInternal then leave(@out, 'NK_ERR_INTERNAL_ERROR')
+      when IR::RaiseException then leave(@out, ir.exception.c_code)
       when IR::RescueCall then rescue_call_statement(ir)
       when IR::CResults then c_results_statement(ir)
       when IR::Stage then stage_statement(ir)
@@ -273,7 +275,7 @@ module Kikyo
       case ir
       when IR::MapCache, IR::ArrayLiteral
         if declare || direct
-          @out.line("#{Types.c_value(declare)} #{lvalue};") if declare
+          @out.line("#{Types.c_value(declare)} #{lvalue} = #{Types.c_zero(declare)};") if declare
           return ir.is_a?(IR::MapCache) ? cache_into(lvalue, ir) : array_literal_into(lvalue, ir)
         end
       when IR::CCall
@@ -286,7 +288,7 @@ module Kikyo
             @out.line("#{lvalue} = #{temp.flat};")
             return
           end
-          @out.line("#{Types.c_value(declare)} #{lvalue};") if declare
+          @out.line("#{Types.c_value(declare)} #{lvalue} = #{Types.c_zero(declare)};") if declare
           return sorted_copy_into(lvalue, ir) if ir.is_a?(IR::SortedCopy)
 
           call_checked(fallible_call(ir, text(address_of(lvalue))))
@@ -296,7 +298,7 @@ module Kikyo
         return new_instance_into(lvalue, ir) if declare
       when IR::CaseValue, IR::Choice
         if declare || hoists?(ir)
-          @out.line("#{Types.c_value(declare)} #{lvalue};") if declare
+          @out.line("#{Types.c_value(declare)} #{lvalue} = #{Types.c_zero(declare)};") if declare
           return branch_into(lvalue, ir, direct || !declare.nil?)
         end
       when IR::Quantified
@@ -561,11 +563,11 @@ module Kikyo
       end
       if ir.value && fallible_ir?(ir.value) && !ir.value.is_a?(IR::SortedCopy) && !ir.value.is_a?(IR::MapCache) &&
          !ir.value.is_a?(IR::ArrayLiteral) && !ir.value.is_a?(IR::NewInstance) && !ir.value.is_a?(IR::CCall)
-        return @out.statement('return ', leave(fallible_call(ir.value, text('out_result'))), ';')
+        return leave(@out, fallible_call(ir.value, text('out_result')))
       end
 
       into('*out_result', ir.value, direct: true) if ir.value
-      @out.statement('return ', leave('NK_SUCCESS'), ';')
+      leave(@out, 'NK_SUCCESS')
     end
 
     def lvalue(target)

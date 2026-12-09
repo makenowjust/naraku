@@ -500,18 +500,18 @@ module Kikyo
       case ir
       when IR::Quantified then quantified_into(name, ir, declare: true)
       when IR::CaseValue, IR::Choice
-        @out.line("#{Types.c_value(type)} #{name};")
+        @out.line("#{Types.c_value(type)} #{name} = #{Types.c_zero(type)};")
         branch_into(name, ir, true)
       when IR::SortedCopy
-        @out.line("#{Types.c_value(type)} #{name};")
+        @out.line("#{Types.c_value(type)} #{name} = #{Types.c_zero(type)};")
         sorted_copy_into(name, ir)
       when IR::CCall then c_call_into(ir, [[name, type]])
       when IR::MapCache
-        @out.line("#{Types.c_value(type)} #{name};")
+        @out.line("#{Types.c_value(type)} #{name} = #{Types.c_zero(type)};")
         cache_into(name, ir)
       when IR::NewInstance then new_instance_into(name, ir)
       when IR::ArrayLiteral
-        @out.line("#{Types.c_value(type)} #{name};")
+        @out.line("#{Types.c_value(type)} #{name} = #{Types.c_zero(type)};")
         array_literal_into(name, ir)
       else
         @out.line("#{Types.c_value(type)} #{name} = #{Types.c_zero(type)};")

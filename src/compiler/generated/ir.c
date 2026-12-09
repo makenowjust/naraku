@@ -321,7 +321,7 @@ nk_error_t ink_ir_fold_str(
   size_t* out_result
 ) {
   nk_error_t err;
-  ink_u32_array_t* key;
+  ink_u32_array_t* key = NULL;
   err = ink_u32_array_dup(compiler, arena, codes, &key);
   if (err != NK_SUCCESS) {
     return err;
@@ -385,7 +385,7 @@ nk_error_t ink_ir_set(
   size_t* out_result
 ) {
   nk_error_t err;
-  ink_range_array_t* key;
+  ink_range_array_t* key = NULL;
   err = ink_range_array_dup(compiler, arena, ranges, &key);
   if (err != NK_SUCCESS) {
     return err;
@@ -474,7 +474,7 @@ nk_error_t ink_ir_group_list(
   size_t* out_result
 ) {
   nk_error_t err;
-  ink_u32_array_t* key;
+  ink_u32_array_t* key = NULL;
   err = ink_u32_array_dup(compiler, arena, nums, &key);
   if (err != NK_SUCCESS) {
     return err;
