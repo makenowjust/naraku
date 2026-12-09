@@ -1789,7 +1789,11 @@ static nk_error_t prepare(const nk_program_t* prog, nk_matching_state_t* state) 
 }
 
 static void fill_match(const nk_program_t* prog, const nk_matching_state_t* state, size_t at, nk_match_t* match) {
-  memcpy(match->captures, state->regs, 2 * (prog->num_captures + 1) * sizeof(size_t));
+  match->captures[0] = state->regs[0];
+  match->captures[1] = state->regs[1];
+  if (prog->num_captures > 0) {
+    memcpy(match->captures + 2, state->regs + 2, 2 * prog->num_captures * sizeof(size_t));
+  }
   match->tried_at = at;
 }
 
