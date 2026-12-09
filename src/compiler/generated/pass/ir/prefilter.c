@@ -1108,9 +1108,10 @@ static int ink_prefilter_literals_find_block(const void* left, const void* right
   (void)context;
   ink_u8_array_t* item_left = *(ink_u8_array_t* const*)left;
   ink_u8_array_t* item_right = *(ink_u8_array_t* const*)right;
-  size_t key_left = item_left->len;
-  size_t key_right = item_right->len;
-  return (key_left > key_right) - (key_left < key_right);
+  ink_u8_array_t* key_left = item_left;
+  ink_u8_array_t* key_right = item_right;
+  int order = ink_u8_array_compare(key_left, key_right);
+  return order;
 }
 
 nk_error_t ink_prefilter_literals_find(
@@ -1142,9 +1143,15 @@ nk_error_t ink_prefilter_literals_find(
     size_t block = literal_place.block;
     size_t i = literal_place.index;
     ink_u8_array_t* prefix = literal_place.prefix;
-    bool at_join = i == 0 && joined->items[block];
-    if (at_join && ink_prefilter_literals_literal_place_set_include(seen, place)) {
-      continue;
+    if (i == 0 && joined->items[block]) {
+      size_t before = seen->len;
+      err = ink_prefilter_literals_literal_place_set_add(compiler, scratch, seen, place);
+      if (err != NK_SUCCESS) {
+        return ink_compiler_leave(scratch, scratch_mark, err);
+      }
+      if (seen->len == before) {
+        continue;
+      }
     }
     if (count == INK_PREFILTER_LITERALS_MAX_LITERAL_STATES) {
       *out_result = NULL;
@@ -1152,12 +1159,6 @@ nk_error_t ink_prefilter_literals_find(
     }
     INK_ASSERT(count <= SIZE_MAX - 1);
     count += 1;
-    if (at_join) {
-      err = ink_prefilter_literals_literal_place_set_add(compiler, scratch, seen, place);
-      if (err != NK_SUCCESS) {
-        return ink_compiler_leave(scratch, scratch_mark, err);
-      }
-    }
     INK_ASSERT(INK_PREFILTER_LITERALS_MAX_LITERALS >= self->literals->len);
     INK_ASSERT(INK_PREFILTER_LITERALS_MAX_LITERALS - self->literals->len >= self->stack->len);
     err = ink_prefilter_literals_paths(
@@ -1177,21 +1178,14 @@ nk_error_t ink_prefilter_literals_find(
       return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
     }
   }
-  // The literals kept before one are no longer than it, and those as
-  // long are other bytes.
+  // In the sorted literals, those that begin with one follow it.
   ink_u8_array_array_t* kept;
   err = ink_u8_array_array_new(compiler, arena, &kept);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  size_t shorter = 0;
   ink_u8_array_array_t* sorted;
-  ink_u8_array_array_t* unique;
-  err = ink_u8_array_array_uniq(compiler, scratch, self->literals, &unique);
-  if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
-  }
-  err = ink_u8_array_array_dup(compiler, scratch, unique, &sorted);
+  err = ink_u8_array_array_dup(compiler, scratch, self->literals, &sorted);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
@@ -1201,16 +1195,7 @@ nk_error_t ink_prefilter_literals_find(
   }
   for (size_t j = 0; j < sorted->len; j++) {
     ink_u8_array_t* literal = sorted->items[j];
-    while (shorter < kept->len && kept->items[shorter]->len < literal->len) {
-      INK_ASSERT(shorter <= SIZE_MAX - 1);
-      shorter += 1;
-    }
-    size_t k = 0;
-    while (k < shorter && !ink_prefilter_literals_begins_with(literal, kept->items[k])) {
-      INK_ASSERT(k <= SIZE_MAX - 1);
-      k += 1;
-    }
-    if (k == shorter) {
+    if (kept->len == 0 || !ink_prefilter_literals_begins_with(literal, kept->items[kept->len - 1])) {
       err = ink_u8_array_array_push(compiler, arena, kept, literal);
       if (err != NK_SUCCESS) {
         return ink_compiler_leave(scratch, scratch_mark, err);

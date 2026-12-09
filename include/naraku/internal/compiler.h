@@ -9147,16 +9147,6 @@ static inline nk_error_t ink_prefilter_literals_literal_place_set_add(
 }
 
 /**
- * Whether `table` has `key` (`set.include?(key)`).
- */
-static inline bool ink_prefilter_literals_literal_place_set_include(
-  const ink_prefilter_literals_literal_place_set_t* table,
-  ink_prefilter_literals_literal_place_t key
-) {
-  return ink_prefilter_literals_literal_place_set_index(table, key) < table->len;
-}
-
-/**
  * Makes an empty Set (`Set.new`).
  */
 static inline nk_error_t ink_usize_set_new(ink_compiler_t* compiler, ink_arena_t* arena, ink_usize_set_t** out_table) {
@@ -9609,57 +9599,6 @@ static inline nk_error_t ink_automaton_fold_way_array_uniq(
       result->len,
       sizeof(ink_automaton_fold_way_t),
       ink_automaton_fold_way_key_hash
-    );
-    if (err != NK_SUCCESS) {
-      break;
-    }
-  }
-  ink_arena_release(scratch, mark);
-  return err;
-}
-
-/**
- * Makes an array of the items of `array` but those equal to one before them (`array.uniq`).
- */
-static inline nk_error_t ink_u8_array_array_uniq(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  const ink_u8_array_array_t* array,
-  ink_u8_array_array_t** out_array
-) {
-  nk_error_t err = ink_u8_array_array_new(compiler, arena, out_array);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t mark = ink_arena_mark(scratch);
-  ink_compiler_slots_t slots = {NULL, 0};
-  for (size_t i = 0; i < array->len; i++) {
-    ink_u8_array_array_t* result = *out_array;
-    size_t found = ink_compiler_table_find(
-      &slots,
-      result->items,
-      result->len,
-      sizeof(ink_u8_array_t*),
-      &array->items[i],
-      ink_u8_array_key_hash,
-      ink_u8_array_key_equal
-    );
-    if (found < result->len) {
-      continue;
-    }
-    err = ink_u8_array_array_push(compiler, arena, result, array->items[i]);
-    if (err != NK_SUCCESS) {
-      break;
-    }
-    err = ink_compiler_table_add(
-      compiler,
-      scratch,
-      &slots,
-      result->items,
-      result->len,
-      sizeof(ink_u8_array_t*),
-      ink_u8_array_key_hash
     );
     if (err != NK_SUCCESS) {
       break;

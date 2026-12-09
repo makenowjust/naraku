@@ -413,24 +413,21 @@ module Naraku
           until @stack.empty?
             place = @stack.pop
             block, i, prefix = place
-            at_join = i.zero? && joined[block]
-            next if at_join && seen.include?(place)
+            if i.zero? && joined[block]
+              before = seen.size
+              seen << place
+              next if seen.size == before
+            end
             return nil if count == MAX_LITERAL_STATES
 
             count += 1
-            seen << place if at_join
             paths(block, i, prefix, MAX_LITERALS - @literals.size - @stack.size)
             return nil if !@literals.empty? && @literals.last.empty?
           end
-          # The literals kept before one are no longer than it, and those as
-          # long are other bytes.
+          # In the sorted literals, those that begin with one follow it.
           kept = [] #: Array[Array[u8]]
-          shorter = 0 #: usize
-          @literals.uniq.sort_by(&:size).each do |literal|
-            shorter += 1 while shorter < kept.size && kept[shorter].size < literal.size
-            k = 0 #: usize
-            k += 1 while k < shorter && !begins_with?(literal, kept[k])
-            kept << literal if k == shorter
+          @literals.sort.each do |literal|
+            kept << literal if kept.empty? || !begins_with?(literal, kept.last)
           end
           kept
         end

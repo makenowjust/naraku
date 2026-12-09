@@ -301,10 +301,9 @@ static void test_sort(const void* arg) {
   }
   CHECK_EQ(arena->size, 0, "the room of the sorts");
 
-  for (size_t i = 0; i < MAX_LEN / 2; i++) {
-    keyed_t item = items[i];
-    items[i] = items[MAX_LEN - 1 - i];
-    items[MAX_LEN - 1 - i] = item;
+  for (size_t i = 0; i < MAX_LEN; i++) {
+    seed = seed * 1103515245 + 12345;
+    items[i] = (keyed_t){(seed >> 16) % 23, (uint32_t)i};
   }
   ink_compiler_t small;
   ink_compiler_init(&small, 4096);
@@ -312,6 +311,34 @@ static void test_sort(const void* arg) {
   nk_error_t err = ink_compiler_sort(&small, &small.arenas[0], items, MAX_LEN, sizeof(keyed_t), compare_keys, &calls);
   CHECK_EQ(err, NK_ERR_ARENA_SIZE_LIMIT_EXCEEDED, "the limit of the arena of the sort");
   ink_compiler_free(&small);
+
+  for (uint32_t step = 1; step <= 3; step += 2) {
+    for (size_t n = 0; n < sizeof(lens) / sizeof(lens[0]); n++) {
+      size_t len = lens[n];
+      if (len < 2) {
+        continue;
+      }
+      for (size_t i = 0; i < len; i++) {
+        items[i] = (keyed_t){(uint32_t)(len - 1 - i) / step, (uint32_t)i};
+      }
+      size_t calls = 0;
+      if (!CHECK(
+            ink_compiler_sort(&compiler, arena, items, len, sizeof(keyed_t), compare_keys, &calls) == NK_SUCCESS,
+            "sort the descending items"
+          )) {
+        continue;
+      }
+      CHECK(calls < 2 * len, "the comparisons of %zu descending items by %u", len, step);
+      for (size_t i = 1; i < len; i++) {
+        const keyed_t* a = &items[i - 1];
+        const keyed_t* b = &items[i];
+        bool ordered = a->key < b->key || (a->key == b->key && a->index < b->index);
+        if (!CHECK(ordered, "the items %zu and %zu of %zu descending by %u in order", i - 1, i, len, step)) {
+          break;
+        }
+      }
+    }
+  }
   ink_compiler_free(&compiler);
 }
 
