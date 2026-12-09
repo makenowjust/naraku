@@ -897,7 +897,7 @@ static nk_error_t new_absences_program(const nk_encoding_t* enc, const ink_progr
 
 nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, nk_program_t** out) {
   *out = NULL;
-  size_t size = sizeof(nk_program_t);
+  size_t size = offsetof(nk_program_t, ascii_classes) + (desc->alphabet.num_classes > 0 ? 0x80 * sizeof(uint16_t) : 0);
   size_t insns_at, strs_at, fold_strs_at, folds_at, sets_at, group_lists_at, repeats_at, bytes_at, codes_at, nums_at,
     ranges_at, memo_locations_at, memo_deps_at, memo_bases_at, memo_value_bits_at, memo_location_groups_at,
     memo_plain_keys_at, memo_strides_at, nfa_at, reverse_nfa_at, alphabet_at, class_codes_at, absences_at,

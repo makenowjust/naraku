@@ -417,7 +417,6 @@ struct nk_program {
   ink_nfa_t nfa;
   ink_nfa_t reverse_nfa;
   ink_alphabet_t alphabet;
-  uint16_t ascii_classes[0x80];
   uint32_t* class_codes;
   nk_match_limits_t match_limits;
   nk_match_options_t match_options;
@@ -428,6 +427,8 @@ struct nk_program {
   /** Tells the program from another one made at its address after it was freed. */
   uint64_t fingerprint;
   size_t size;
+  /** Only in a program with a DFA. */
+  uint16_t ascii_classes[];
 };
 
 static inline const uint8_t* ink_str_bytes(const nk_program_t* prog, size_t i) {

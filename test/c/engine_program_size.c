@@ -89,6 +89,23 @@ static void test_head_of_prefilter(const void* arg) {
   nk_program_free(head_and_peek);
 }
 
+static void test_classes_without_dfa(const void* arg) {
+  (void)arg;
+  ink_insn_t insn;
+  CHECK(ink_insn_encode(opcode("match"), NULL, &insn), "MATCH");
+  ink_program_desc_t desc = {.insns = &insn, .num_insns = 1, .prefilter = NO_PREFILTER};
+  nk_program_t* prog = new_program(&desc);
+  if (prog != NULL) {
+    CHECK(
+      nk_program_size(prog) - offsetof(nk_program_t, ascii_classes) < 0x80 * sizeof(uint16_t),
+      "the size %zu",
+      nk_program_size(prog)
+    );
+  }
+  nk_program_free(prog);
+}
+
 void engine_program_size_register(test_add_fn_t add) {
   add("engine_program_size/head_of_prefilter", test_head_of_prefilter, NULL);
+  add("engine_program_size/classes_without_dfa", test_classes_without_dfa, NULL);
 }
