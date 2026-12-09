@@ -273,6 +273,9 @@ typedef char ctype_char_props_are_0_to_15
   [(NK_CHAR_PROP_NEWLINE == 0 && NK_CHAR_PROP_PUNCT == INK_CTYPE_CHAR_PROP_COUNT - 1) ? 1 : -1];
 
 bool ink_charset_unicode_has_ctype(uint32_t code, nk_char_prop_t char_prop) {
+  if (code < 0x100) {
+    return ((UNICODE_CTYPE_LATIN_1[code] >> char_prop) & 1) != 0;
+  }
   return code < 0x110000 && ((unicode_ctype_bits(code) >> char_prop) & 1) != 0;
 }
 

@@ -295,6 +295,11 @@ module Generators
       warn "ctype trie: #{trie.size} bytes (b2=#{trie.b2}, b3=#{trie.b3})"
       out.puts "// The bits of the char_props 0..#{CTYPE_CONSTANTS.size - 1} (#{CTYPE_CONSTANTS.join(', ')}) of each code."
       trie.emit(out, 'UNICODE_CTYPE', 'unicode_ctype_bits')
+      out.puts
+      out.puts '// The bits of the codes below 0x100 in one table.'
+      out.puts 'static const uint16_t UNICODE_CTYPE_LATIN_1[256] = {'
+      (0...256).each_slice(16) { |codes| out.puts "  #{codes.map { values[it] }.join(', ')}," }
+      out.puts '};'
     end
 
     # -------------------------------------------------------------------------
