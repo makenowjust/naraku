@@ -19,34 +19,66 @@ module Naraku
       #
       #   %a{fields: in_sets code}
       #   type class_key = [Array[bool], usize]
+      #
+      #   %a{bits: 64}
+      #   type builtin_bits = Integer
 
       # The transitions of a state of the DFA are an array by the classes.
       MAX_CLASSES = 1024 #: u32
+
+      # A class of the built-in classes is a bit set of them.
+      MAX_BUILTINS = 64 #: usize
 
       NEWLINE = 0x0A #: u32
 
       module_function
 
-      #: (IR ir, Array[nfa_state] states) -> classes?
-      def of(ir, states)
+      # The classes of the sets of the built-in classes are kept in the
+      # encoding cache, by their keys, and parted by the other sets and the
+      # codes.
+      #
+      #: (IR ir, Array[nfa_state] states, C::Encoding enc, C::EncodingCache encoding_cache) -> classes?
+      def of(ir, states, enc, encoding_cache)
         sets = [] #: Array[Array[C::range]]
+        builtin_sets = [] #: Array[Array[C::range]]
+        keys = [] #: Array[u32]
         codes = [] #: Array[u32]
         lines = false
         loose = false
         states.each do |op, arg, _|
           case op
           when Internal::NFA_CODE then codes << arg
-          when Internal::NFA_SET, Internal::NFA_WORD_BOUNDARY, Internal::NFA_NOT_WORD_BOUNDARY then sets << ir.sets[arg]
+          when Internal::NFA_SET, Internal::NFA_WORD_BOUNDARY, Internal::NFA_NOT_WORD_BOUNDARY
+            key = ir.builtin_key(arg)
+            if key.nil?
+              sets << ir.sets[arg]
+            elsif !keys.include?(key)
+              keys << key
+              builtin_sets << ir.sets[arg]
+            end
           when Internal::NFA_PEEK then sets << peek_set(ir.strs[arg])
           when Internal::NFA_BEGIN_LINE, Internal::NFA_END_LINE then lines = true
           when Internal::NFA_END_STRING_LOOSE then lines = loose = true
           end
         end
         sets << [NEWLINE..NEWLINE] if lines
+        if keys.size > MAX_BUILTINS
+          builtin_sets.each { sets << it }
+          keys.clear
+        end
         sets = sets.uniq
         codes = codes.uniq.sort
-        intervals = intervals_of(sets, codes)
-        classes = classes_of(intervals, sets, codes, loose ? MAX_CLASSES - 3 : MAX_CLASSES - 2)
+        limit = loose ? MAX_CLASSES - 3 : MAX_CLASSES - 2
+        intervals = [] #: Array[u32]
+        if keys.empty?
+          intervals = intervals_of(sets, codes)
+          classes = classes_of(intervals, sets, codes, limit)
+        else
+          base = builtin_classes(builtin_sets, keys, enc, encoding_cache)
+          return nil if base[0].zero?
+
+          classes = refined(base, sets, codes, limit, intervals)
+        end
         return nil if classes.nil?
 
         num_codes = classes.max + 1 #: u32
@@ -119,6 +151,14 @@ module Naraku
           parts << part
           sizes[part] += 1
         end
+        parted(intervals, parts, sizes, sets, limit)
+      end
+
+      # The parts of the intervals, split by `sets`, as the classes numbered
+      # in the order of the intervals.
+      #
+      #: (Array[u32] intervals, Array[usize] parts, Array[usize] sizes, Array[Array[C::range]] sets, usize limit) -> Array[u32]?
+      def parted(intervals, parts, sizes, sets, limit)
         count = 0 #: usize
         sizes.each { count += 1 if it.positive? }
         return nil if count > limit
@@ -182,6 +222,102 @@ module Naraku
           end
         end
         classes
+      end
+
+      # The number of the classes of `sets`, 0 if there are too many, and
+      # then their ranges.
+      #
+      #: (Array[Array[C::range]] sets, Array[u32] keys, C::Encoding enc, C::EncodingCache encoding_cache) -> Array[u32]
+      def builtin_classes(sets, keys, enc, encoding_cache)
+        keys = keys.sort
+        cached = Internal.encoding_cached_alphabet(enc, encoding_cache, keys)
+        return cached unless cached.empty?
+
+        base = swept(sets)
+        Internal.encoding_cache_alphabet(enc, encoding_cache, keys, base)
+        base
+      end
+
+      # The classes of up to `MAX_BUILTINS` sets as `builtin_classes`, by
+      # going through the bounds of their ranges in order.
+      #
+      #: (Array[Array[C::range]] sets) -> Array[u32]
+      def swept(sets)
+        nexts = Array.new(sets.size, 0) #: Array[usize]
+        classes = [] #: Array[builtin_bits]
+        base = [0] #: Array[u32]
+        inside = 0 #: builtin_bits
+        code = 0 #: u32
+        loop do
+          upcoming = nil #: u32?
+          sets.each_with_index do |ranges, s|
+            at = bound(ranges, nexts[s])
+            while !at.nil? && at == code
+              inside ^= 1 << s
+              nexts[s] += 1
+              at = bound(ranges, nexts[s])
+            end
+            upcoming = at if !at.nil? && (upcoming.nil? || at < upcoming)
+          end
+          klass = 0 #: u32
+          klass += 1 while klass < classes.size && classes[klass] != inside
+          classes << inside if klass == classes.size
+          if base.size == 1 || base.last != klass
+            base << code
+            base << klass
+          end
+          break if upcoming.nil?
+
+          code = upcoming
+        end
+        return [0] if classes.size > MAX_CLASSES - 2
+
+        base[0] = classes.size
+        base
+      end
+
+      # The `i`th of the firsts and the ends of `ranges`, but the end of a range
+      # to the last code.
+      #
+      #: (Array[C::range] ranges, usize i) -> u32?
+      def bound(ranges, i)
+        return nil if i >= 2 * ranges.size
+
+        range = ranges[i / 2]
+        return range.first if i.even?
+
+        range.last < CodeRanges::MAX_CODE ? range.last + 1 : nil
+      end
+
+      # The classes of `base` (`builtin_classes`), parted by `sets` and
+      # `codes`, of the intervals that it adds to `intervals`.
+      #
+      #: (Array[u32] base, Array[Array[C::range]] sets, Array[u32] codes, usize limit, Array[u32] intervals) -> Array[u32]?
+      def refined(base, sets, codes, limit, intervals)
+        cuts = intervals_of(sets, codes)
+        parts = [] #: Array[usize]
+        sizes = Array.new(codes.size + base[0], 0) #: Array[usize]
+        b = 1 #: usize
+        c = 0 #: usize
+        k = 0 #: usize
+        klass = 0 #: u32
+        while b < base.size || c < cuts.size
+          if c == cuts.size || (b < base.size && base[b] <= cuts[c])
+            first = base[b]
+            klass = base[b + 1]
+            b += 2
+            c += 1 if c < cuts.size && cuts[c] == first
+          else
+            first = cuts[c]
+            c += 1
+          end
+          intervals << first
+          k += 1 while k < codes.size && codes[k] < first
+          part = k < codes.size && codes[k] == first ? k : codes.size + klass
+          parts << part
+          sizes[part] += 1
+        end
+        parted(intervals, parts, sizes, sets, limit)
       end
 
       #: (Array[u32] intervals, Array[u32] classes) -> Array[class_range]

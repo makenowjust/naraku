@@ -5,6 +5,7 @@
 #include "test_support.h"
 
 #include <naraku/internal/charset.h>
+#include <naraku/internal/encoding_cache.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -1635,6 +1636,43 @@ static void test_upper_or_titlecase(const void* arg) {
 //
 // ============================================================================
 
+static void test_alphabets_cached(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "encoding_cache_new")) {
+    return;
+  }
+  static const uint32_t key[] = {4, 9};
+  static const uint32_t classes[] = {2, 0, 0, 0x30, 1, 0x3A, 0};
+  static const uint32_t other_classes[] = {1, 0, 0};
+  const uint32_t* found = NULL;
+  size_t len = 1;
+  CHECK_EQ(ink_encoding_cached_alphabet(&nk_encoding_utf_8, cache, key, 2, &found, &len), NK_SUCCESS, "none kept");
+  CHECK_EQ(len, 0, "the classes of none");
+  CHECK_EQ(ink_encoding_cache_alphabet(&nk_encoding_utf_8, cache, key, 2, classes, 7), NK_SUCCESS, "keep");
+  CHECK_EQ(ink_encoding_cache_alphabet(&nk_encoding_utf_8, cache, key, 2, other_classes, 3), NK_SUCCESS, "keep again");
+  CHECK_EQ(ink_encoding_cached_alphabet(&nk_encoding_utf_8, cache, key, 2, &found, &len), NK_SUCCESS, "kept");
+  if (CHECK_EQ(len, 7, "the classes kept first")) {
+    CHECK(memcmp(found, classes, sizeof(classes)) == 0, "a copy of the classes");
+  }
+  CHECK_EQ(ink_encoding_cached_alphabet(&nk_encoding_utf_8, cache, key, 1, &found, &len), NK_SUCCESS, "a shorter key");
+  CHECK_EQ(len, 0, "the classes of a shorter key");
+  CHECK_EQ(
+    ink_encoding_cached_alphabet(&nk_encoding_euc_jp, cache, key, 2, &found, &len),
+    NK_SUCCESS,
+    "another encoding"
+  );
+  CHECK_EQ(len, 0, "the classes of another encoding");
+  CHECK_EQ(
+    ink_encoding_cache_alphabet(&nk_encoding_utf_8, cache, NULL, 0, other_classes, 3),
+    NK_SUCCESS,
+    "keep no key"
+  );
+  CHECK_EQ(ink_encoding_cached_alphabet(&nk_encoding_utf_8, cache, NULL, 0, &found, &len), NK_SUCCESS, "no key");
+  CHECK_EQ(len, 3, "the classes of no key");
+  nk_encoding_cache_free(cache);
+}
+
 void charset_invariants_register(test_add_fn_t add) {
   const charset_unit_t* collected;
   test_charset_units(&collected);
@@ -1653,6 +1691,7 @@ void charset_invariants_register(test_add_fn_t add) {
     add(name, test_fold, &units[i]);
   }
   add("charset/fold_classes_cached", test_fold_classes_cached, NULL);
+  add("charset/alphabets_cached", test_alphabets_cached, NULL);
   for (size_t i = 0; i < unit_count; i++) {
     snprintf(name, sizeof(name), "charset/case_map_code/%.96s", units[i].name);
     add(name, test_case_map_code, &units[i]);

@@ -1,5 +1,6 @@
 #include "naraku_ext.h"
 
+#include <naraku/internal/encoding_cache.h>
 #include <naraku/internal/syntax.h>
 
 static VALUE
@@ -37,6 +38,53 @@ static VALUE c_internal_lookup_char_name(VALUE self, VALUE enc, VALUE mode, VALU
   return naraku_c_char_name_new(&char_name);
 }
 
+static size_t codes_len(VALUE ary) {
+  Check_Type(ary, T_ARRAY);
+  return (size_t)RARRAY_LEN(ary);
+}
+
+static void codes_fill(VALUE ary, uint32_t* codes, size_t len) {
+  for (size_t i = 0; i < len; i++) {
+    codes[i] = NUM2UINT(rb_ary_entry(ary, (long)i));
+  }
+}
+
+static VALUE c_internal_encoding_cached_alphabet(VALUE self, VALUE enc, VALUE cache, VALUE key) {
+  const nk_encoding_t* encoding = naraku_encoding_get(enc);
+  nk_encoding_cache_t* c = naraku_c_encoding_cache_get(cache);
+  VALUE store = 0;
+  size_t key_len = codes_len(key);
+  uint32_t* codes = ALLOCV_N(uint32_t, store, key_len + 1);
+  codes_fill(key, codes, key_len);
+  const uint32_t* classes = NULL;
+  size_t len = 0;
+  nk_error_t err = ink_encoding_cached_alphabet(encoding, c, codes, key_len, &classes, &len);
+  ALLOCV_END(store);
+  naraku_c_check_error(err);
+  VALUE ary = rb_obj_freeze(naraku_c_codes_new(classes, len));
+  RB_GC_GUARD(cache);
+  return ary;
+}
+
+static VALUE c_internal_encoding_cache_alphabet(VALUE self, VALUE enc, VALUE cache, VALUE key, VALUE classes) {
+  const nk_encoding_t* encoding = naraku_encoding_get(enc);
+  nk_encoding_cache_t* c = naraku_c_encoding_cache_get(cache);
+  VALUE key_store = 0;
+  VALUE classes_store = 0;
+  size_t key_len = codes_len(key);
+  size_t classes_len = codes_len(classes);
+  uint32_t* key_codes = ALLOCV_N(uint32_t, key_store, key_len + 1);
+  uint32_t* class_codes = ALLOCV_N(uint32_t, classes_store, classes_len + 1);
+  codes_fill(key, key_codes, key_len);
+  codes_fill(classes, class_codes, classes_len);
+  nk_error_t err = ink_encoding_cache_alphabet(encoding, c, key_codes, key_len, class_codes, classes_len);
+  ALLOCV_END(key_store);
+  ALLOCV_END(classes_store);
+  naraku_c_check_error(err);
+  RB_GC_GUARD(cache);
+  return Qnil;
+}
+
 void Init_naraku_internal(void) {
   VALUE mNaraku = rb_define_module("Naraku");
   /*
@@ -48,4 +96,6 @@ void Init_naraku_internal(void) {
 
   rb_define_module_function(mInternal, "lookup_prop_name", c_internal_lookup_prop_name, 5);
   rb_define_module_function(mInternal, "lookup_char_name", c_internal_lookup_char_name, 4);
+  rb_define_module_function(mInternal, "encoding_cached_alphabet", c_internal_encoding_cached_alphabet, 3);
+  rb_define_module_function(mInternal, "encoding_cache_alphabet", c_internal_encoding_cache_alphabet, 4);
 }

@@ -1,5 +1,6 @@
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/charset.h>
+#include <naraku/internal/encoding_cache.h>
 
 #include <string.h>
 #include "charset/generated/ctype_unicode.h"
@@ -120,6 +121,16 @@ typedef struct {
   size_t folded_cap;
 } fold_classes_cache_entry_t;
 
+// `data` is the key and then the classes.
+typedef struct {
+  nk_scheme_t scheme;
+  const ink_charset_t* compat_charset;
+  const ink_charset_t* consistent_charset;
+  uint32_t* data;
+  size_t key_len;
+  size_t classes_len;
+} alphabet_cache_entry_t;
+
 struct nk_encoding_cache {
   size_t len;
   size_t cap;
@@ -130,6 +141,9 @@ struct nk_encoding_cache {
   size_t fold_classes_len;
   size_t fold_classes_cap;
   fold_classes_cache_entry_t* fold_classes;
+  size_t alphabets_len;
+  size_t alphabets_cap;
+  alphabet_cache_entry_t* alphabets;
 };
 
 nk_encoding_cache_t* nk_encoding_cache_new(void) {
@@ -144,6 +158,9 @@ nk_encoding_cache_t* nk_encoding_cache_new(void) {
     cache->fold_classes_len = 0;
     cache->fold_classes_cap = 0;
     cache->fold_classes = NULL;
+    cache->alphabets_len = 0;
+    cache->alphabets_cap = 0;
+    cache->alphabets = NULL;
   }
   return cache;
 }
@@ -166,6 +183,11 @@ void nk_encoding_cache_free(nk_encoding_cache_t* cache) {
     NARAKU_XFREE_SIZED(entry->folded, entry->folded_cap * sizeof(uint32_t));
   }
   NARAKU_XFREE_SIZED(cache->fold_classes, cache->fold_classes_cap * sizeof(fold_classes_cache_entry_t));
+  for (size_t i = 0; i < cache->alphabets_len; i++) {
+    alphabet_cache_entry_t* entry = &cache->alphabets[i];
+    NARAKU_XFREE_SIZED(entry->data, (entry->key_len + entry->classes_len) * sizeof(uint32_t));
+  }
+  NARAKU_XFREE_SIZED(cache->alphabets, cache->alphabets_cap * sizeof(alphabet_cache_entry_t));
   NARAKU_XFREE_SIZED(cache, sizeof(nk_encoding_cache_t));
 }
 
@@ -1668,5 +1690,82 @@ nk_error_t nk_encoding_folded_from_others_cached(
     }
   }
   *out_folded = lo < entry->folded_len && entry->folded[lo] == code;
+  return NK_SUCCESS;
+}
+
+static const alphabet_cache_entry_t*
+find_alphabet(const nk_encoding_t* enc, const nk_encoding_cache_t* cache, const uint32_t* key, size_t key_len) {
+  for (size_t i = 0; i < cache->alphabets_len; i++) {
+    const alphabet_cache_entry_t* entry = &cache->alphabets[i];
+    if (
+      entry->scheme == enc->scheme && entry->compat_charset == enc->compat_charset &&
+      entry->consistent_charset == enc->consistent_charset && entry->key_len == key_len &&
+      (key_len == 0 || memcmp(entry->data, key, key_len * sizeof(uint32_t)) == 0)
+    ) {
+      return entry;
+    }
+  }
+  return NULL;
+}
+
+nk_error_t ink_encoding_cached_alphabet(
+  const nk_encoding_t* enc,
+  nk_encoding_cache_t* cache,
+  const uint32_t* key,
+  size_t key_len,
+  const uint32_t** out_classes,
+  size_t* out_len
+) {
+  const alphabet_cache_entry_t* entry = find_alphabet(enc, cache, key, key_len);
+  *out_classes = entry == NULL ? NULL : entry->data + entry->key_len;
+  *out_len = entry == NULL ? 0 : entry->classes_len;
+  return NK_SUCCESS;
+}
+
+nk_error_t ink_encoding_cache_alphabet(
+  const nk_encoding_t* enc,
+  nk_encoding_cache_t* cache,
+  const uint32_t* key,
+  size_t key_len,
+  const uint32_t* classes,
+  size_t classes_len
+) {
+  if (find_alphabet(enc, cache, key, key_len) != NULL) {
+    return NK_SUCCESS;
+  }
+  if (key_len > SIZE_MAX / sizeof(uint32_t) - classes_len) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  if (cache->alphabets_len == cache->alphabets_cap) {
+    size_t cap = cache->alphabets_cap == 0 ? 4 : cache->alphabets_cap * 2;
+    alphabet_cache_entry_t* entries = NARAKU_XREALLOC_SIZED(
+      cache->alphabets,
+      cap * sizeof(alphabet_cache_entry_t),
+      cache->alphabets_cap * sizeof(alphabet_cache_entry_t)
+    );
+    if (entries == NULL) {
+      return NK_ERR_MEMORY_ALLOCATION_FAILED;
+    }
+    cache->alphabets = entries;
+    cache->alphabets_cap = cap;
+  }
+  uint32_t* data = NARAKU_XMALLOC((key_len + classes_len) * sizeof(uint32_t));
+  if (data == NULL) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  if (key_len > 0) {
+    memcpy(data, key, key_len * sizeof(uint32_t));
+  }
+  if (classes_len > 0) {
+    memcpy(data + key_len, classes, classes_len * sizeof(uint32_t));
+  }
+  cache->alphabets[cache->alphabets_len++] = (alphabet_cache_entry_t){
+    .scheme = enc->scheme,
+    .compat_charset = enc->compat_charset,
+    .consistent_charset = enc->consistent_charset,
+    .data = data,
+    .key_len = key_len,
+    .classes_len = classes_len,
+  };
   return NK_SUCCESS;
 }

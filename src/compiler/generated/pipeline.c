@@ -270,7 +270,15 @@ nk_error_t ink_pipeline_lower(
   }
   ink_automaton_t* automaton = (ink_automaton_t*)allocated_4;
   *automaton = (ink_automaton_t){0};
-  err = ink_automaton_init(compiler, scratch, automaton, ir, enc, settings.max_nfa_size / INK_NFA_STATE_SIZE);
+  err = ink_automaton_init(
+    compiler,
+    scratch,
+    automaton,
+    ir,
+    enc,
+    encoding_cache,
+    settings.max_nfa_size / INK_NFA_STATE_SIZE
+  );
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }

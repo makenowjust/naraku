@@ -343,11 +343,13 @@ nk_error_t ink_automaton_init(
   ink_automaton_t* self,
   ink_ir_t* ir,
   const nk_encoding_t* enc,
+  nk_encoding_cache_t* encoding_cache,
   size_t max_states
 ) {
   nk_error_t err;
   self->ir = ir;
   self->enc = enc;
+  self->encoding_cache = encoding_cache;
   self->max_states = ink_min_usize(max_states, INK_AUTOMATON_MAX_STATES);
   self->too_large = false;
   // The shortest match whose contents are made, `nil` for the pattern.
@@ -421,7 +423,7 @@ static nk_error_t ink_automaton_to_a_body(
     return err;
   }
   ink_alphabet_classes_optional_t alphabet;
-  err = ink_alphabet_of(compiler, arena, self->ir, nfa, &alphabet);
+  err = ink_alphabet_of(compiler, arena, self->ir, nfa, self->enc, self->encoding_cache, &alphabet);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -601,7 +603,7 @@ nk_error_t ink_automaton_absences(
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);
     }
-    err = ink_alphabet_of(compiler, arena, self->ir, nfa_states, &alphabet);
+    err = ink_alphabet_of(compiler, arena, self->ir, nfa_states, self->enc, self->encoding_cache, &alphabet);
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);
     }
