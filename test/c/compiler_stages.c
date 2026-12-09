@@ -54,6 +54,25 @@ static void test_copies(const void* arg) {
   ink_compiler_free(&compiler);
 }
 
+static void test_few_copies(const void* arg) {
+  (void)arg;
+  ink_compiler_t compiler;
+  ink_compiler_init(&compiler, 1 << 20);
+  ink_arena_t* arena = &compiler.arenas[0];
+  ink_compiler_begin_stage(&compiler);
+  void* object = NULL;
+  CHECK(ink_compiler_alloc(&compiler, arena, sizeof(uint32_t), &object) == NK_SUCCESS, "an object of the stage");
+  ink_compiler_copy_stage(&compiler);
+  size_t stage_size = compiler.stage_arenas[0].size;
+  void* copy = NULL;
+  bool fresh = false;
+  CHECK(ink_compiler_copy(&compiler, arena, object, sizeof(uint32_t), &copy, &fresh) == NK_SUCCESS, "a copy");
+  CHECK(compiler.copies == compiler.first_copies, "the first table of the copies");
+  CHECK_EQ(compiler.stage_arenas[0].size, stage_size, "no chunk for the table of the copies");
+  ink_compiler_end_stage(&compiler);
+  ink_compiler_free(&compiler);
+}
+
 static void test_failed_stage(const void* arg) {
   (void)arg;
   ink_compiler_t compiler;
@@ -138,6 +157,7 @@ static void test_limit_of_the_pairs(const void* arg) {
 
 void compiler_stages_register(test_add_fn_t add) {
   add("compiler_stages/copies", test_copies, NULL);
+  add("compiler_stages/few_copies", test_few_copies, NULL);
   add("compiler_stages/failed_stage", test_failed_stage, NULL);
   add("compiler_stages/limit_of_the_arenas", test_limit_of_the_arenas, NULL);
   add("compiler_stages/limit_of_the_pairs", test_limit_of_the_pairs, NULL);

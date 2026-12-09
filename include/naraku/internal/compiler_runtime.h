@@ -32,6 +32,8 @@ typedef enum {
   INK_COMPILER_COPYING_STAGE,
 } ink_compiler_stage_t;
 
+#define INK_COMPILER_FIRST_COPIES 64
+
 /**
  * A stage (a method of `%a{stage}`) runs in arenas of its own, and its caller
  * copies its result into new arenas and frees the old ones, so a function that
@@ -51,6 +53,8 @@ typedef struct {
   ink_compiler_copied_t* copies;
   size_t copies_len;
   size_t num_copies;
+  // The first table of the copies, so that the copies of a small result take no chunk.
+  ink_compiler_copied_t first_copies[INK_COMPILER_FIRST_COPIES];
   // The last error and its span in bytes.
   nk_error_t error_code;
   size_t error_offset;

@@ -320,12 +320,20 @@ static ARENA_SLOW_PATH nk_error_t alloc_slow(ink_arena_t* arena, size_t size, vo
   return bump_alloc(arena, aligned_size, out_ptr);
 }
 
+// Whether `take_free` would find no object for the size.
+static inline bool no_free_object(const ink_arena_t* arena, size_t aligned_size) {
+  return ((arena->free_classes & (arena->fresh_classes | BORROW_CLASSES)) >> free_class(aligned_size)) == 0;
+}
+
 nk_error_t ink_arena_alloc(ink_arena_t* arena, size_t size, void** out_ptr) {
   // The room is a multiple of `ARENA_ALIGN`, so an object of fewer bytes than
   // it fits it aligned.
   ink_arena_chunk_t* chunk = arena->head;
-  if (arena->free_classes == 0 && chunk != NULL && size < chunk->cap - chunk->used) {
-    size_t aligned_size = align_up(size == 0 ? 1 : size);
+  size_t aligned_size = align_up(size == 0 ? 1 : size);
+  if (
+    chunk != NULL && size < chunk->cap - chunk->used &&
+    (arena->free_classes == 0 || no_free_object(arena, aligned_size))
+  ) {
     chunk->last = chunk->used;
     chunk->used += aligned_size;
     *out_ptr = (unsigned char*)chunk->data + chunk->last;
