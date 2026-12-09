@@ -471,5 +471,6 @@ nk_error_t ink_program_of(
   desc.no_backtrack = settings.no_backtrack;
   desc.match_limits = &match_limits;
   desc.match_options = &match_options;
+  desc.compiled = true;
   return ink_program_new(enc, &desc, out_prog);
 }
