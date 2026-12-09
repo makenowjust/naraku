@@ -158,6 +158,7 @@ static nk_error_t prepare(ink_dfa_t* d, const nk_program_t* prog, bool reverse, 
   // The prefilter skips from the state of the search alone if it rules out
   // more than the boundaries of the characters.
   const ink_prefilter_t* pf = &prog->prefilter;
+  d->anchors_first = !reverse;
   d->skips = !reverse && prog->search_next != INK_SEARCH_NEXT_SKIP &&
              (pf->kind != INK_PREFILTER_NONE || (pf->flags & (INK_PREFILTER_HEAD | INK_PREFILTER_LINE_HEAD)) != 0);
   d->class_bits = NARAKU_XMALLOC(num_classes * sizeof(uint32_t));
@@ -921,6 +922,20 @@ nk_error_t ink_dfa_search(
     return err;
   }
   bool fits;
+  // A match at the first position is the leftmost one, and is found without
+  // the backward search. Once none is there, the first positions are no
+  // longer tried, so that a search does not read the string twice each time.
+  if (!anchored && !exists && fwd->anchors_first) {
+    if ((err = forward(fwd, &x, start, prog->nfa.start, false, end, &fits)) != NK_SUCCESS) {
+      return err;
+    }
+    if (fits && *end != SIZE_MAX) {
+      *begin = start;
+      *result = INK_DFA_MATCH;
+      return NK_SUCCESS;
+    }
+    fwd->anchors_first = false;
+  }
   uint32_t root = anchored ? prog->nfa.start : prog->nfa.search_start;
   if ((err = forward(fwd, &x, start, root, exists, end, &fits)) != NK_SUCCESS || !fits) {
     return err;
