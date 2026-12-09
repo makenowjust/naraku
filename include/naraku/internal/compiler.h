@@ -1424,6 +1424,14 @@ static inline ink_first_bytes_byte_set_t ink_first_bytes_byte_set_bit(size_t ind
 }
 
 /**
+ * Whether `bits` has the bit `index` (`bits.anybits?(1 << index)`).
+ */
+static inline bool ink_first_bytes_byte_set_has_bit(ink_first_bytes_byte_set_t bits, size_t index) {
+  INK_ASSERT(index < 257);
+  return ((bits.words[index / 64] >> (index % 64)) & 1) != 0;
+}
+
+/**
  * The bits of `left` or of `right` (`left | right`).
  */
 static inline ink_first_bytes_byte_set_t
@@ -2149,6 +2157,14 @@ static inline ink_memo_locations_group_word_t ink_memo_locations_group_word_bit(
   ink_memo_locations_group_word_t bits = {{0}};
   bits.words[index / 64] = (uint64_t)1 << (index % 64);
   return bits;
+}
+
+/**
+ * Whether `bits` has the bit `index` (`bits.anybits?(1 << index)`).
+ */
+static inline bool ink_memo_locations_group_word_has_bit(ink_memo_locations_group_word_t bits, size_t index) {
+  INK_ASSERT(index < 64);
+  return ((bits.words[index / 64] >> (index % 64)) & 1) != 0;
 }
 
 /**

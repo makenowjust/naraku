@@ -1643,9 +1643,9 @@ ink_memo_locations_word_of(ink_memo_locations_group_word_array_t* groups, size_t
 }
 
 static bool ink_memo_locations_group(ink_memo_locations_group_word_array_t* groups, size_t n) {
-  return ink_memo_locations_group_word_any_bits(
+  return ink_memo_locations_group_word_has_bit(
     ink_memo_locations_word_of(groups, n / INK_MEMO_LOCATIONS_WORD_BITS),
-    ink_memo_locations_group_word_bit(n % INK_MEMO_LOCATIONS_WORD_BITS)
+    n % INK_MEMO_LOCATIONS_WORD_BITS
   );
 }
 
@@ -1665,7 +1665,7 @@ static nk_error_t ink_memo_locations_add_numbers(
     if (groups->len >= most) {
       break;
     }
-    if (ink_memo_locations_group_word_any_bits(word, ink_memo_locations_group_word_bit(bit))) {
+    if (ink_memo_locations_group_word_has_bit(word, bit)) {
       INK_ASSERT(INK_MEMO_LOCATIONS_WORD_BITS == 0 || k <= SIZE_MAX / INK_MEMO_LOCATIONS_WORD_BITS);
       INK_ASSERT(k * INK_MEMO_LOCATIONS_WORD_BITS <= SIZE_MAX - bit);
       INK_ASSERT(k * INK_MEMO_LOCATIONS_WORD_BITS + bit <= UINT32_MAX);

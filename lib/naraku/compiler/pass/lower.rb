@@ -520,12 +520,11 @@ module Naraku
       def peek_table(a, b)
         return nil if (a & b) == FirstBytes::ANYTHING
 
-        table = [] #: Array[u8]
+        table = Array.new(257, 0) #: Array[u8]
         257.times do |byte|
-          bit = 1 << byte #: FirstBytes::byte_set
-          first_way = a.anybits?(bit) ? 1 : 0 #: u8
-          rest_way = b.anybits?(bit) ? 2 : 0 #: u8
-          table << (first_way | rest_way)
+          first_way = a.anybits?(1 << byte) ? 1 : 0 #: u8
+          rest_way = b.anybits?(1 << byte) ? 2 : 0 #: u8
+          table[byte] = first_way | rest_way
         end
         table.pack('C*')
       end

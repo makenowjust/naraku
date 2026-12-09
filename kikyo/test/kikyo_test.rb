@@ -861,6 +861,21 @@ class KikyoTest < Minitest::Test
     C
   end
 
+  def test_tests_of_a_single_bit
+    header, c = translate(<<~RUBY, declarations: <<~TYPES)
+      #: (bits set, u32 code) -> bool
+      def check(set, code) = set.anybits?(1 << code) && set.nobits?(1 << 2) && set.allbits?(1 << 3)
+    RUBY
+      # @rbs!
+      #   %a{bits: 130}
+      #   type bits = Integer
+    TYPES
+    assert_includes header, "static inline bool ink_sample_bits_has_bit(ink_sample_bits_t bits, size_t index) {\n  " \
+                            "INK_ASSERT(index < 130);\n  return ((bits.words[index / 64] >> (index % 64)) & 1) != 0;\n}"
+    assert_includes c, 'return ink_sample_bits_has_bit(set, code) && !ink_sample_bits_has_bit(set, 2) && ' \
+                       'ink_sample_bits_has_bit(set, 3);'
+  end
+
   def test_computed_constants_and_strings
     header, c = translate(<<~'RUBY')
       FRACTION_BITS = 30 #: usize

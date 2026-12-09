@@ -36,6 +36,7 @@ module Kikyo
       out.indented { out.line("uint64_t words[#{@words}];") }
       out.line("} #{@c};")
       bit(out)
+      bit_test(out)
       BINARY.each { |name, (doc, op)| binary(out, name, doc, op) }
       shift_right(out)
       TESTS.each { |name, (doc, cond, found)| test(out, name, doc, [text("#{@c} left"), text("#{@c} right")], cond, found) }
@@ -59,6 +60,16 @@ module Kikyo
         out.line("#{@c} bits = {{0}};")
         out.line('bits.words[index / 64] = (uint64_t)1 << (index % 64);')
         out.line('return bits;')
+      end
+      out.line('}')
+    end
+
+    def bit_test(out)
+      head(out, 'bool', :has_bit, 'Whether `bits` has the bit `index` (`bits.anybits?(1 << index)`).',
+           [text("#{@c} bits"), text('size_t index')])
+      out.indented do
+        out.line("INK_ASSERT(index < #{@type.width});")
+        out.line('return ((bits.words[index / 64] >> (index % 64)) & 1) != 0;')
       end
       out.line('}')
     end
