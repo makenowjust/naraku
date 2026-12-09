@@ -629,14 +629,24 @@ static inline uint32_t class_of_code(const nk_program_t* prog, search_t* x, uint
   return ink_class_of_code(prog, code, &x->range);
 }
 
+static inline nk_char_t char_at(const search_t* x, size_t pos) {
+  switch (x->s) {
+    case NK_SCHEME_UTF_8:
+      return nk_scheme_utf_8_next_inline(x->str + pos, x->len - pos);
+    case NK_SCHEME_SINGLE_BYTE:
+      return nk_scheme_next_inline(NK_SCHEME_SINGLE_BYTE, x->str + pos, x->len - pos);
+    default:
+      return nk_scheme_next(x->s, x->str + pos, x->len - pos);
+  }
+}
+
 static inline uint32_t class_at(const nk_program_t* prog, search_t* x, size_t pos, size_t* clen) {
   uint32_t c;
   if (x->ascii && x->str[pos] < 0x80) {
     *clen = 1;
     c = prog->ascii_classes[x->str[pos]];
   } else {
-    nk_char_t ch = x->s == NK_SCHEME_UTF_8 ? nk_scheme_utf_8_next_inline(x->str + pos, x->len - pos)
-                                           : nk_scheme_next(x->s, x->str + pos, x->len - pos);
+    nk_char_t ch = char_at(x, pos);
     *clen = ch.len;
     c = ch.status == NK_CHAR_VALID ? class_of_code(prog, x, ch.code) : prog->alphabet.invalid;
   }
@@ -696,7 +706,10 @@ static nk_error_t forward(ink_dfa_t* d, search_t* x, size_t start, uint32_t root
     *fits = false;
     return NK_SUCCESS;
   }
-  uint32_t ctx = (start == 0 ? d->class_bits[prog->alphabet.end] : bits_before(d, x, start)) & d->key_mask;
+  uint32_t ctx = 0;
+  if ((d->key_mask & ~CTX_BEGIN_MATCHING) != 0) {
+    ctx = (start == 0 ? d->class_bits[prog->alphabet.end] : bits_before(d, x, start)) & d->key_mask;
+  }
   if (start == x->begin_of_matching) {
     ctx |= CTX_BEGIN_MATCHING & d->key_mask;
   }
@@ -804,7 +817,10 @@ static nk_error_t backward(
   const uint8_t* str = x->str;
   size_t len = x->len;
   size_t clen;
-  uint32_t ctx = d->class_bits[end == len ? prog->alphabet.end : class_at(prog, x, end, &clen)] & d->key_mask;
+  uint32_t ctx = 0;
+  if (d->key_mask != 0) {
+    ctx = d->class_bits[end == len ? prog->alphabet.end : class_at(prog, x, end, &clen)] & d->key_mask;
+  }
   uint32_t cur;
   nk_error_t err = initial(d, 0, ctx, root, &cur, fits);
   if (err != NK_SUCCESS || !*fits) {
