@@ -2942,27 +2942,22 @@ static nk_error_t ink_automaton_reverse(
   }
   ink_usize_array_t* starts = predecessors.starts;
   ink_usize_array_t* preds = predecessors.preds;
-  err = ink_automaton_state_array_new(compiler, arena, &self->states);
+  err = ink_automaton_state_array_new_filled(
+    compiler,
+    arena,
+    states->len,
+    (ink_automaton_state_t){.op = INK_AUTOMATON_OP_GOTO, .arg = 0, .next = 0, .alt = 0},
+    &self->states
+  );
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
-  }
-  for (size_t j = 0, count = states->len; j < count; j++) {
-    err = ink_automaton_state_array_push(
-      compiler,
-      arena,
-      self->states,
-      (ink_automaton_state_t){.op = INK_AUTOMATON_OP_GOTO, .arg = 0, .next = 0, .alt = 0}
-    );
-    if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
-    }
   }
   ink_usize_array_t* ways;
   err = ink_usize_array_new(compiler, scratch, &ways);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  for (size_t y = 0, count_2 = states->len; y < count_2; y++) {
+  for (size_t y = 0, count = states->len; y < count; y++) {
     while (ways->len != 0) {
       INK_ASSERT(ways->len > 0);
       ways->len--;
@@ -3004,21 +2999,19 @@ static nk_error_t ink_automaton_reverse(
         return ink_compiler_leave(scratch, scratch_mark, err);
       }
     }
+    size_t value_2;
     if (ways->len == 0) {
-      size_t new_state_2 = 0;
-      err = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_FAIL, 0, 0, 0, &new_state_2);
+      err = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_FAIL, 0, 0, 0, &value_2);
       if (err != NK_SUCCESS) {
         return ink_compiler_leave(scratch, scratch_mark, err);
       }
-      self->states->items[y].next = new_state_2;
     } else {
-      size_t choices = 0;
-      err = ink_automaton_choices(compiler, arena, self, ways, &choices);
+      err = ink_automaton_choices(compiler, arena, self, ways, &value_2);
       if (err != NK_SUCCESS) {
         return ink_compiler_leave(scratch, scratch_mark, err);
       }
-      self->states->items[y].next = choices;
     }
+    self->states->items[y] = (ink_automaton_state_t){.op = INK_AUTOMATON_OP_GOTO, .arg = 0, .next = value_2, .alt = 0};
   }
   ink_usize_array_t* matches;
   err = ink_usize_array_new(compiler, scratch, &matches);
