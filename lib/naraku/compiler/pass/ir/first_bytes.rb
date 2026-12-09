@@ -5,7 +5,9 @@ module Naraku
     # The bytes, and the end of the string, from which the matching from each
     # block may succeed: from a byte out of the set, it fails. In an atomic
     # group or a lookaround, reaching its end is a success. The sets of the
-    # blocks read backward are not those of their positions.
+    # blocks read backward are not those of their positions. By the units, in
+    # a scheme of 16 or 32-bit units, a set has the bit of the code of each
+    # unit below 0x80, and the bits from 0x80 for any other unit.
     class FirstBytes # :nodoc:
       # @rbs!
       #   %a{bits: 257}
@@ -32,11 +34,13 @@ module Naraku
       # @rbs @entries: Array[byte_set]
       # @rbs @after_looks: Array[byte_set]
       # @rbs @changed: bool
+      # @rbs @units: bool
 
-      #: (IR ir, C::Encoding enc, C::EncodingCache encoding_cache) -> void
-      def initialize(ir, enc, encoding_cache)
+      #: (IR ir, C::Encoding enc, C::EncodingCache encoding_cache, bool units) -> void
+      def initialize(ir, enc, encoding_cache, units)
         @ir = ir
         @enc = enc
+        @units = units
         @sets = {}
         @fold_strs = {}
         @peeks = {}
@@ -66,6 +70,16 @@ module Naraku
       #: (usize str) -> byte_set
       def peek_bits(str)
         @peeks[str] ||= table_bits(@ir.strs[str])
+      end
+
+      #: (C::Encoding enc) -> bool
+      def self.units?(enc)
+        case C.encoding_t(enc)[:scheme]
+        when C::SCHEME_UTF_16LE, C::SCHEME_UTF_16BE, C::SCHEME_WTF_16LE, C::SCHEME_WTF_16BE, C::SCHEME_UTF_32LE,
+             C::SCHEME_UTF_32BE
+          true
+        else false
+        end
       end
 
       #: (IR ir, usize block) -> bool
@@ -133,17 +147,17 @@ module Naraku
       #: (IR::op op, byte_set value) -> byte_set
       def before_op(op, value)
         case op
-        when IR::Str then 1 << @ir.strs[op.str].getbyte(0)
+        when IR::Str then @units ? unit_bits(@ir.strs[op.str]) : 1 << @ir.strs[op.str].getbyte(0)
         when IR::CharSet then @sets[op.set] ||= first_bytes(@ir.sets[op.set])
         when IR::StrFold then @fold_strs[[op.fold_str, op.fold]] ||= fold_first_bytes(op.fold_str, op.fold)
         when IR::Any, IR::GraphemeCluster then ALL_BYTES
-        when IR::AnyButNewline then ascii_compatible? ? ALL_BYTES ^ (1 << NEWLINE) : ALL_BYTES
+        when IR::AnyButNewline then @units || ascii_compatible? ? ALL_BYTES ^ (1 << NEWLINE) : ALL_BYTES
         when IR::BackRef, IR::BackRefBack, IR::BackRefFold, IR::BackRefFoldBack, IR::BackRefLevel, IR::BackRefLevelBack,
              IR::BackRefLevelFold, IR::BackRefLevelFoldBack, IR::StrBack, IR::CharSetBack, IR::AnyBack,
              IR::AnyButNewlineBack, IR::GraphemeClusterBack, IR::StrFoldBack, IR::AtomicEnd
           ANYTHING
         when IR::LookEnd then end_look(op.look, value)
-        when IR::Peek then value & peek_bits(op.table)
+        when IR::Peek then @units ? value : value & peek_bits(op.table)
         when IR::LookBegin then @ir.looks[op.look][2] ? @after_looks[op.look] : value & @after_looks[op.look]
         else value
         end
@@ -184,7 +198,7 @@ module Naraku
       #: (Array[C::range] ranges) -> byte_set
       def first_bytes(ranges)
         utf_8 = C.encoding_t(@enc)[:scheme] == C::SCHEME_UTF_8 # rubocop:disable Naming/VariableNumber
-        return ALL_BYTES unless utf_8 || ascii_compatible?
+        return ALL_BYTES unless utf_8 || @units || ascii_compatible?
 
         bytes = utf_8 ? utf_8_first_bytes(ranges) : ascii_first_bytes(ranges)
         invalid = ranges.any? { it.first.zero? }
@@ -243,6 +257,24 @@ module Naraku
         bits = 0 #: byte_set
         ranges.each { |range| bits |= byte_range(range.first, [range.last, 0x7F].min) if range.first <= 0x7F }
         ranges.any? { it.last > 0x7F } ? bits | byte_range(0x80, 0xFF) : bits
+      end
+
+      #: (String str) -> byte_set
+      def unit_bits(str)
+        size = 2 #: usize
+        big = false
+        case C.encoding_t(@enc)[:scheme]
+        when C::SCHEME_UTF_16BE, C::SCHEME_WTF_16BE then big = true
+        when C::SCHEME_UTF_32LE then size = 4
+        when C::SCHEME_UTF_32BE
+          size = 4
+          big = true
+        end
+        return byte_range(0x80, 0xFF) if str.bytesize < size
+
+        code = 0 #: u32
+        size.times { |i| code = (code * 256) + str.getbyte(big ? i : size - 1 - i) }
+        code < 0x80 ? 1 << code : byte_range(0x80, 0xFF)
       end
 
       #: (u32 first, u32 last) -> byte_set

@@ -3296,7 +3296,9 @@ typedef struct {
  * The bytes, and the end of the string, from which the matching from each
  * block may succeed: from a byte out of the set, it fails. In an atomic
  * group or a lookaround, reaching its end is a success. The sets of the
- * blocks read backward are not those of their positions.
+ * blocks read backward are not those of their positions. By the units, in
+ * a scheme of 16 or 32-bit units, a set has the bit of the code of each
+ * unit below 0x80, and the bits from 0x80 for any other unit.
  */
 typedef struct {
   ink_ir_t* ir;
@@ -3308,6 +3310,7 @@ typedef struct {
   ink_first_bytes_byte_set_array_t* entries;
   ink_first_bytes_byte_set_array_t* after_looks;
   bool changed;
+  bool units;
 } ink_first_bytes_t;
 
 /**
@@ -3401,6 +3404,7 @@ typedef struct {
   ink_ir_t* ir;
   const nk_encoding_t* enc;
   ink_first_bytes_t* first_bytes;
+  ink_first_bytes_t* first_units;
   ink_lengths_t* lengths;
   ink_prefilter_byte_sets_t* byte_sets;
   ink_prefilter_rows_t* rows;
@@ -12319,7 +12323,8 @@ nk_error_t ink_first_bytes_init(
   ink_first_bytes_t* self,
   ink_ir_t* ir,
   const nk_encoding_t* enc,
-  nk_encoding_cache_t* encoding_cache
+  nk_encoding_cache_t* encoding_cache,
+  bool units
 );
 
 ink_first_bytes_byte_set_t ink_first_bytes_at(ink_first_bytes_t* self, size_t block);
@@ -12339,6 +12344,8 @@ nk_error_t ink_first_bytes_peek_bits(
   size_t str,
   ink_first_bytes_byte_set_t* out_result
 );
+
+bool ink_first_bytes_units(const nk_encoding_t* enc);
 
 bool ink_first_bytes_backward(ink_ir_t* ir, size_t block);
 
@@ -12416,6 +12423,7 @@ nk_error_t ink_prefilter_of(
   ink_ir_t* ir,
   const nk_encoding_t* enc,
   ink_first_bytes_t* first_bytes,
+  ink_first_bytes_t* first_units,
   ink_prefilter_fields_t* out_result
 );
 
@@ -12527,7 +12535,8 @@ nk_error_t ink_prefilter_reader_init(
   ink_prefilter_reader_t* self,
   ink_ir_t* ir,
   const nk_encoding_t* enc,
-  ink_first_bytes_t* first_bytes
+  ink_first_bytes_t* first_bytes,
+  ink_first_bytes_t* first_units
 );
 
 nk_error_t ink_prefilter_reader_fields(

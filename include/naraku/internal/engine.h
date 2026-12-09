@@ -183,6 +183,12 @@ typedef enum {
    * search moves on to the beginning of their run before the next needle.
    */
   INK_PREFILTER_LOOP_BEFORE_NEEDLE = 1U << 4,
+  /**
+   * In a scheme of 16 or 32-bit units, `head` has an entry for each unit below
+   * 0x80 by its code, one at 0x80 for any other unit, and one for the end of
+   * the string. A search reads it from where it begins.
+   */
+  INK_PREFILTER_HEAD_BY_UNITS = 1U << 5,
 } ink_prefilter_flag_t;
 
 typedef enum {

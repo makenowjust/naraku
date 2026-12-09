@@ -2403,7 +2403,9 @@ nk_error_t ink_vm_search(
   ink_prefilter_cursor_t cursor;
   size_t first = SIZE_MAX;
   if (ink_prefilter_begin(prog, len, &state->check, &cursor)) {
-    first = ink_prefilter_next(prog, s, ascii, str, len, start, begin_of_matching, &cursor);
+    first = (prog->prefilter.flags & INK_PREFILTER_HEAD_BY_UNITS) != 0
+              ? ink_prefilter_next_by_units(prog, s, ascii, str, len, start, begin_of_matching, &cursor)
+              : ink_prefilter_next(prog, s, ascii, str, len, start, begin_of_matching, &cursor);
   }
   run_result_t result = RUN_NO_MATCH;
   size_t at;

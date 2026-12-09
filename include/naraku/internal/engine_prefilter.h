@@ -503,6 +503,68 @@ static inline size_t ink_prefilter_next(
   }
 }
 
+static inline size_t ink_unit_entry(const uint8_t* p, size_t unit, bool big) {
+  uint32_t code = 0;
+  for (size_t i = 0; i < unit; i++) {
+    code |= (uint32_t)p[i] << (8 * (big ? unit - 1 - i : i));
+  }
+  return code < 0x80 ? code : 0x80;
+}
+
+static inline size_t
+ink_units_skip(const uint8_t* table, const uint8_t* str, size_t len, size_t at, size_t end, size_t unit, bool big) {
+  while (at < end && len - at >= unit && table[ink_unit_entry(str + at, unit, big)] == 0) {
+    at += unit;
+  }
+  return at;
+}
+
+// `ink_prefilter_next` for `INK_PREFILTER_HEAD_BY_UNITS`, from a boundary.
+static inline size_t ink_prefilter_next_by_units(
+  const nk_program_t* prog,
+  nk_scheme_t s,
+  bool ascii,
+  const uint8_t* str,
+  size_t len,
+  size_t pos,
+  size_t begin,
+  ink_prefilter_cursor_t* cur
+) {
+  const uint8_t* table = ink_str_bytes(prog, prog->prefilter.head);
+  size_t at = pos;
+  for (;;) {
+    size_t end = ink_scan_end(cur, at, len);
+    size_t found;
+    switch (s) {
+      case NK_SCHEME_UTF_16LE:
+      case NK_SCHEME_WTF_16LE:
+        found = ink_units_skip(table, str, len, at, end, 2, false);
+        break;
+      case NK_SCHEME_UTF_16BE:
+      case NK_SCHEME_WTF_16BE:
+        found = ink_units_skip(table, str, len, at, end, 2, true);
+        break;
+      case NK_SCHEME_UTF_32LE:
+        found = ink_units_skip(table, str, len, at, end, 4, false);
+        break;
+      default:
+        found = ink_units_skip(table, str, len, at, end, 4, true);
+        break;
+    }
+    if (!ink_scan_count(cur, at, found)) {
+      return SIZE_MAX;
+    }
+    at = found;
+    if (found < end || end == len) {
+      break;
+    }
+  }
+  if (at == len && table[INK_PEEK_SIZE - 1] == 0) {
+    return SIZE_MAX;
+  }
+  return ink_prefilter_next(prog, s, ascii, str, len, at, begin, cur);
+}
+
 // Not for `INK_SEARCH_NEXT_SKIP`. It may return a position that fails, but never
 // passes one from which the matching may succeed.
 static inline size_t ink_prefilter_next_try(

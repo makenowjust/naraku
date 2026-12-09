@@ -1608,7 +1608,15 @@ static VALUE first_bytes_body(VALUE arg) {
   ink_first_bytes_t first_bytes;
   check(
     compiler,
-    ink_first_bytes_init(compiler, arena, &first_bytes, &ir, naraku_encoding_get(call->args[1]), call->encoding_cache)
+    ink_first_bytes_init(
+      compiler,
+      arena,
+      &first_bytes,
+      &ir,
+      naraku_encoding_get(call->args[1]),
+      call->encoding_cache,
+      RTEST(call->args[2])
+    )
   );
   VALUE entries = rb_ary_new_capa((long)ir.blocks->len);
   VALUE after_ops = rb_ary_new_capa((long)ir.blocks->len);
@@ -1634,8 +1642,8 @@ static VALUE first_bytes_body(VALUE arg) {
   return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
 }
 
-static VALUE c_internal_first_bytes_init(VALUE self, VALUE calls, VALUE enc, VALUE encoding_cache) {
-  call_t call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {calls, enc}};
+static VALUE c_internal_first_bytes_init(VALUE self, VALUE calls, VALUE enc, VALUE encoding_cache, VALUE units) {
+  call_t call = {.encoding_cache = naraku_c_encoding_cache_get(encoding_cache), .args = {calls, enc, units}};
   return with_compiler(first_bytes_body, &call);
 }
 
@@ -1898,9 +1906,14 @@ static VALUE prefilter_body(VALUE arg) {
   replay_ir(compiler, arena, call->args[0], &ir);
   const nk_encoding_t* enc = naraku_encoding_get(call->args[1]);
   ink_first_bytes_t first_bytes;
-  check(compiler, ink_first_bytes_init(compiler, arena, &first_bytes, &ir, enc, call->encoding_cache));
+  check(compiler, ink_first_bytes_init(compiler, arena, &first_bytes, &ir, enc, call->encoding_cache, false));
+  ink_first_bytes_t first_units;
+  bool units = ink_first_bytes_units(enc);
+  if (units) {
+    check(compiler, ink_first_bytes_init(compiler, arena, &first_units, &ir, enc, call->encoding_cache, true));
+  }
   ink_prefilter_fields_t fields;
-  check(compiler, ink_prefilter_of(compiler, arena, &ir, enc, &first_bytes, &fields));
+  check(compiler, ink_prefilter_of(compiler, arena, &ir, enc, &first_bytes, units ? &first_units : NULL, &fields));
   VALUE values[] = {
     UINT2NUM(fields.kind),
     UINT2NUM(fields.str),
@@ -2121,7 +2134,7 @@ void Init_naraku_compiler(void) {
   rb_define_module_function(mInternal, "pipeline_duplicate_items", c_internal_pipeline_duplicate_items, 3);
   rb_define_module_function(mInternal, "ir_init", c_internal_ir_init, 1);
   rb_define_module_function(mInternal, "alphabet_of", c_internal_alphabet_of, 6);
-  rb_define_module_function(mInternal, "first_bytes_init", c_internal_first_bytes_init, 3);
+  rb_define_module_function(mInternal, "first_bytes_init", c_internal_first_bytes_init, 4);
   rb_define_module_function(mInternal, "lengths_init", c_internal_lengths_init, 2);
   rb_define_module_function(mInternal, "automaton_init", c_internal_automaton_init, 5);
   rb_define_module_function(mInternal, "memo_locations_init", c_internal_memo_locations_init, 1);

@@ -38,6 +38,7 @@ static ink_first_bytes_byte_set_t ink_first_bytes_utf_8_first_bytes(ink_range_ar
 static uint32_t ink_first_bytes_lead_byte(uint32_t code);
 static ink_first_bytes_byte_set_t ink_first_bytes_lead_run(uint32_t low, uint32_t high);
 static ink_first_bytes_byte_set_t ink_first_bytes_ascii_first_bytes(ink_range_array_t* ranges);
+static ink_first_bytes_byte_set_t ink_first_bytes_unit_bits(ink_first_bytes_t* self, ink_u8_array_t* str);
 static ink_first_bytes_byte_set_t ink_first_bytes_byte_range(uint32_t first, uint32_t last);
 
 nk_error_t ink_first_bytes_init(
@@ -46,11 +47,13 @@ nk_error_t ink_first_bytes_init(
   ink_first_bytes_t* self,
   ink_ir_t* ir,
   const nk_encoding_t* enc,
-  nk_encoding_cache_t* encoding_cache
+  nk_encoding_cache_t* encoding_cache,
+  bool units
 ) {
   nk_error_t err;
   self->ir = ir;
   self->enc = enc;
+  self->units = units;
   err = ink_usize_to_first_bytes_byte_set_map_new(compiler, arena, &self->sets);
   if (err != NK_SUCCESS) {
     return err;
@@ -152,6 +155,20 @@ nk_error_t ink_first_bytes_peek_bits(
     }
   }
   return NK_SUCCESS;
+}
+
+bool ink_first_bytes_units(const nk_encoding_t* enc) {
+  switch (enc->scheme) {
+    case NK_SCHEME_UTF_16LE:
+    case NK_SCHEME_UTF_16BE:
+    case NK_SCHEME_WTF_16LE:
+    case NK_SCHEME_WTF_16BE:
+    case NK_SCHEME_UTF_32LE:
+    case NK_SCHEME_UTF_32BE:
+      return true;
+    default:
+      return false;
+  }
 }
 
 bool ink_first_bytes_backward(ink_ir_t* ir, size_t block) {
@@ -277,8 +294,16 @@ static nk_error_t ink_first_bytes_before_op(
   nk_error_t err;
   switch (op.tag) {
     case INK_IR_OP_STR:
-      *out_result = ink_first_bytes_byte_set_bit(self->ir->strs->items[op.as.str.str]->items[0]);
+    {
+      ink_first_bytes_byte_set_t value_2;
+      if (self->units) {
+        value_2 = ink_first_bytes_unit_bits(self, self->ir->strs->items[op.as.str.str]);
+      } else {
+        value_2 = ink_first_bytes_byte_set_bit(self->ir->strs->items[op.as.str.str]->items[0]);
+      }
+      *out_result = value_2;
       return NK_SUCCESS;
+    }
     case INK_IR_OP_CHAR_SET:
     {
       size_t index = ink_usize_to_first_bytes_byte_set_map_index(self->sets, op.as.char_set.set);
@@ -331,16 +356,16 @@ static nk_error_t ink_first_bytes_before_op(
       return NK_SUCCESS;
     case INK_IR_OP_ANY_BUT_NEWLINE:
     {
-      ink_first_bytes_byte_set_t value_2;
-      if (ink_first_bytes_ascii_compatible(self)) {
-        value_2 = ink_first_bytes_byte_set_xor(
+      ink_first_bytes_byte_set_t value_3;
+      if (self->units || ink_first_bytes_ascii_compatible(self)) {
+        value_3 = ink_first_bytes_byte_set_xor(
           INK_FIRST_BYTES_ALL_BYTES,
           ink_first_bytes_byte_set_bit(INK_FIRST_BYTES_NEWLINE)
         );
       } else {
-        value_2 = INK_FIRST_BYTES_ALL_BYTES;
+        value_3 = INK_FIRST_BYTES_ALL_BYTES;
       }
-      *out_result = value_2;
+      *out_result = value_3;
       return NK_SUCCESS;
     }
     case INK_IR_OP_BACK_REF:
@@ -365,23 +390,27 @@ static nk_error_t ink_first_bytes_before_op(
       return NK_SUCCESS;
     case INK_IR_OP_PEEK:
     {
-      ink_first_bytes_byte_set_t peek_bits;
-      err = ink_first_bytes_peek_bits(compiler, arena, self, op.as.peek.table, &peek_bits);
-      if (err != NK_SUCCESS) {
-        return err;
+      if (self->units) {
+        *out_result = value;
+      } else {
+        ink_first_bytes_byte_set_t peek_bits;
+        err = ink_first_bytes_peek_bits(compiler, arena, self, op.as.peek.table, &peek_bits);
+        if (err != NK_SUCCESS) {
+          return err;
+        }
+        *out_result = ink_first_bytes_byte_set_and(value, peek_bits);
       }
-      *out_result = ink_first_bytes_byte_set_and(value, peek_bits);
       return NK_SUCCESS;
     }
     case INK_IR_OP_LOOK_BEGIN:
     {
-      ink_first_bytes_byte_set_t value_3;
+      ink_first_bytes_byte_set_t value_4;
       if (self->ir->looks->items[op.as.look_begin.look].backward) {
-        value_3 = self->after_looks->items[op.as.look_begin.look];
+        value_4 = self->after_looks->items[op.as.look_begin.look];
       } else {
-        value_3 = ink_first_bytes_byte_set_and(value, self->after_looks->items[op.as.look_begin.look]);
+        value_4 = ink_first_bytes_byte_set_and(value, self->after_looks->items[op.as.look_begin.look]);
       }
-      *out_result = value_3;
+      *out_result = value_4;
       return NK_SUCCESS;
     }
     default:
@@ -481,7 +510,7 @@ static nk_error_t ink_first_bytes_fold_first_bytes(
  */
 static ink_first_bytes_byte_set_t ink_first_bytes_first_bytes(ink_first_bytes_t* self, ink_range_array_t* ranges) {
   bool utf_8 = self->enc->scheme == NK_SCHEME_UTF_8;
-  if (!(utf_8 || ink_first_bytes_ascii_compatible(self))) {
+  if (!(utf_8 || self->units || ink_first_bytes_ascii_compatible(self))) {
     return INK_FIRST_BYTES_ALL_BYTES;
   }
   ink_first_bytes_byte_set_t bytes;
@@ -586,6 +615,43 @@ static ink_first_bytes_byte_set_t ink_first_bytes_ascii_first_bytes(ink_range_ar
     value = bits;
   }
   return value;
+}
+
+static ink_first_bytes_byte_set_t ink_first_bytes_unit_bits(ink_first_bytes_t* self, ink_u8_array_t* str) {
+  size_t size = 2;
+  bool big = false;
+  switch (self->enc->scheme) {
+    case NK_SCHEME_UTF_16BE:
+    case NK_SCHEME_WTF_16BE:
+      big = true;
+      break;
+    case NK_SCHEME_UTF_32LE:
+      size = 4;
+      break;
+    case NK_SCHEME_UTF_32BE:
+      size = 4;
+      big = true;
+      break;
+    default:
+      break;
+  }
+  if (str->len < size) {
+    return ink_first_bytes_byte_range(0x80, 0xFF);
+  }
+  uint32_t code = 0;
+  for (size_t i = 0; i < size; i++) {
+    size_t value;
+    if (big) {
+      value = i;
+    } else {
+      INK_ASSERT(size >= 1);
+      INK_ASSERT(size - 1 >= i);
+      value = size - 1 - i;
+    }
+    INK_ASSERT((int64_t)code * 256 + str->items[value] <= UINT32_MAX);
+    code = (uint32_t)((int64_t)code * 256 + str->items[value]);
+  }
+  return code < 0x80 ? ink_first_bytes_byte_set_bit(code) : ink_first_bytes_byte_range(0x80, 0xFF);
 }
 
 static ink_first_bytes_byte_set_t ink_first_bytes_byte_range(uint32_t first, uint32_t last) {
