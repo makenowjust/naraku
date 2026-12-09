@@ -15,7 +15,7 @@ Ruby by the functions of `Naraku::C`.
 | Module or class | Constants | Class methods | Instance methods | Without a description |
 |---|--:|--:|--:|--:|
 | [Naraku](Naraku.md) | 1 | 3 | 0 | 0 |
-| [Naraku::C](Naraku/C.md) | 311 | 91 | 0 | 0 |
+| [Naraku::C](Naraku/C.md) | 312 | 91 | 0 | 0 |
 | [Naraku::C::Encoding](Naraku/C/Encoding.md) | 98 | 0 | 0 | 0 |
 | [Naraku::C::EncodingCache](Naraku/C/EncodingCache.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::Error](Naraku/C/Error.md) | 0 | 1 | 2 | 0 |
@@ -85,7 +85,7 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::PatternLimits](Naraku/PatternLimits.md) | 1 | 2 | 6 | 7 |
 | [Naraku::Program](Naraku/Program.md) | 0 | 0 | 14 | 1 |
 | [Naraku::Regexp](Naraku/Regexp.md) | 0 | 1 | 10 | 0 |
-| [Naraku::WarningCode](Naraku/WarningCode.md) | 10 | 0 | 0 | 0 |
+| [Naraku::WarningCode](Naraku/WarningCode.md) | 11 | 0 | 0 | 0 |
 
 ## Without a description
 

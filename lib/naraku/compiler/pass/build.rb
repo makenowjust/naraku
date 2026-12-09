@@ -160,13 +160,11 @@ module Naraku
         @trie_indices = {}
       end
 
-      #: (u32 num_captures, usize? recursion) -> IR
-      def build_pattern(num_captures, recursion)
-        check_keeps
-        check_recursion(recursion)
+      # The pattern has passed `PatternChecks`.
+      #
+      #: (u32 num_captures) -> IR
+      def build_pattern(num_captures)
         find_called_groups
-        check_names
-        @ir.duplicate_items = @char_sets.duplicates(@tree)
         collect_class_sets
         @ir.num_captures = num_captures
         entry = @ir.new_block
@@ -185,46 +183,6 @@ module Naraku
       #: (u32 num) -> usize
       def call_target(num) = num.zero? ? 0 : @tree.groups[num]
 
-      # `\K` in a lookaround, or in a group that a call in it reaches, is an
-      # error, so that a match does not begin after its end or before the search.
-      #
-      #: () -> void
-      def check_keeps
-        lookaround_end = 0 #: usize
-        @tree.nodes.each_with_index do |node, i|
-          if i < lookaround_end
-            raise PatternError.new(C::ERR_KEEP_IN_LOOKAROUND, node.span_offset, node.span_length) if reaches_keep?(node)
-          elsif node.type == C::NODE_TYPE_ASSERTION && lookaround?(node.assertion_type)
-            lookaround_end = node.subtree_end
-          end
-        end
-      end
-
-      #: (Tree::Node node) -> bool
-      def reaches_keep?(node)
-        return true if node.type == C::NODE_TYPE_KEEP
-
-        node.type == C::NODE_TYPE_CALL && @tree.keep_reachable?(call_target(node.capture_num))
-      end
-
-      #: (C::assertion_type_t type) -> bool
-      def lookaround?(type)
-        case type
-        when C::ASSERTION_TYPE_POSITIVE_LOOKAHEAD, C::ASSERTION_TYPE_NEGATIVE_LOOKAHEAD, C::ASSERTION_TYPE_POSITIVE_LOOKBEHIND,
-             C::ASSERTION_TYPE_NEGATIVE_LOOKBEHIND
-          true
-        else false
-        end
-      end
-
-      #: (usize? call) -> void
-      def check_recursion(call)
-        return if call.nil?
-
-        node = @tree.nodes[call]
-        raise PatternError.new(C::ERR_RECURSION_AT_SAME_POSITION, node.span_offset, node.span_length)
-      end
-
       # None when the groups are read at a level, as a call of a nested group
       # would read it one depth deeper.
       #
@@ -235,34 +193,14 @@ module Naraku
         @tree.nodes.each_with_index { |node, i| @called[node.capture_num] = true if node.type == C::NODE_TYPE_CALL && !@inlined[i] }
       end
 
-      # Checked before the build, in the order of the pattern, so that the first
-      # error is given.
-      #
-      #: () -> void
-      def check_names
-        @tree.nodes.each_with_index do |node, i|
-          case node.type
-          when C::NODE_TYPE_CHAR_PROP
-            expr = @tree.exprs[node.expr]
-            @names.prop(expr.name, expr.name_offset, expr.name_length, node.charset_mode, node.class_sets,
-                        node.string_escapes)
-          when C::NODE_TYPE_CHAR_NAME
-            expr = @tree.exprs[node.expr]
-            @names.char_name(expr.name, expr.name_offset, expr.name_length, node.charset_mode, node.string_escapes)
-          when C::NODE_TYPE_CHAR_CLASS then @char_sets.check_names(@tree, i, node.class_sets)
-          end
-        end
-      end
-
       #: () -> void
       def collect_class_sets
         @tree.nodes.each_with_index do |node, i|
-          if node.class_sets && (node.type == C::NODE_TYPE_CHAR_CLASS || node.type == C::NODE_TYPE_CHAR_PROP) # rubocop:disable Style/MultipleComparison
-            set = ClassSet.of_node(@tree, i, @names, @char_sets, @folds)
-            @class_set_singles[i] = set.singles
-            @class_set_sequences[i] = set.sequences
-          end
-          @char_sets.check_complements(@tree, i) unless node.class_sets
+          next unless node.class_sets && (node.type == C::NODE_TYPE_CHAR_CLASS || node.type == C::NODE_TYPE_CHAR_PROP) # rubocop:disable Style/MultipleComparison
+
+          set = ClassSet.of_node(@tree, i, @names, @char_sets, @folds)
+          @class_set_singles[i] = set.singles
+          @class_set_sequences[i] = set.sequences
         end
       end
 

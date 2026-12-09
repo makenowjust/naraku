@@ -110,7 +110,7 @@ static nk_error_t ascii_only(const ink_parser_t* parser, const nk_node_t* root, 
 }
 
 static nk_error_t
-warnings_of(const ink_char_sets_place_array_t* places, nk_parser_warning_t** out_warnings, size_t* out_len) {
+warnings_of(const ink_pattern_checks_warning_array_t* places, nk_parser_warning_t** out_warnings, size_t* out_len) {
   if (places->len == 0) {
     return NK_SUCCESS;
   }
@@ -120,7 +120,7 @@ warnings_of(const ink_char_sets_place_array_t* places, nk_parser_warning_t** out
   }
   for (size_t i = 0; i < places->len; i++) {
     warnings[i] = (nk_parser_warning_t){
-      .warning = NK_WARN_DUPLICATE_RANGE_IN_CHAR_CLASS,
+      .warning = places->items[i].warning,
       .offset = places->items[i].offset,
       .length = places->items[i].length,
     };
@@ -128,6 +128,30 @@ warnings_of(const ink_char_sets_place_array_t* places, nk_parser_warning_t** out
   *out_warnings = warnings;
   *out_len = places->len;
   return NK_SUCCESS;
+}
+
+// `Pipeline.check` in `enc` and its warnings into `*out_warnings` unless it is
+// NULL; the tree is left in the first of the arenas of `compiler`.
+static nk_error_t check_tree(
+  ink_compiler_t* compiler,
+  const ink_parser_t* parser,
+  const nk_node_t* root,
+  const nk_encoding_t* enc,
+  nk_encoding_cache_t* encoding_cache,
+  ink_tree_t** out_tree,
+  nk_parser_warning_t** out_warnings,
+  size_t* out_num_warnings
+) {
+  nk_error_t err = ink_tree_of(compiler, &compiler->arenas[0], parser, root, out_tree);
+  ink_pattern_checks_warning_array_t* places = NULL;
+  if (err == NK_SUCCESS) {
+    err =
+      ink_pipeline_check(compiler, &compiler->arenas[0], *out_tree, enc, encoding_cache, out_warnings != NULL, &places);
+  }
+  if (err == NK_SUCCESS && out_warnings != NULL) {
+    err = warnings_of(places, out_warnings, out_num_warnings);
+  }
+  return err;
 }
 
 // No warnings when `out_warnings` is NULL.
@@ -152,24 +176,17 @@ static nk_error_t compile(
   };
   ink_compiler_t compiler;
   ink_compiler_init(&compiler, parser->limits.max_parse_arena_size);
-  ink_char_sets_place_array_t* places = NULL;
-  nk_error_t err = ink_program_of(
-    &compiler,
-    parser,
-    root,
-    enc,
-    encoding_cache,
-    &options,
-    out_program,
-    out_warnings != NULL ? &places : NULL
-  );
-  if (err == NK_SUCCESS && places != NULL) {
-    err = warnings_of(places, out_warnings, out_num_warnings);
-    if (err != NK_SUCCESS) {
-      nk_program_free(*out_program);
-      *out_program = NULL;
+  ink_tree_t* tree;
+  nk_error_t err = check_tree(&compiler, parser, root, enc, encoding_cache, &tree, out_warnings, out_num_warnings);
+  if (err == NK_SUCCESS) {
+    err = ink_program_of_tree(&compiler, parser, tree, enc, encoding_cache, &options, out_program);
+    if (err != NK_SUCCESS && out_warnings != NULL) {
+      NARAKU_XFREE_SIZED(*out_warnings, *out_num_warnings * sizeof(nk_parser_warning_t));
+      *out_warnings = NULL;
+      *out_num_warnings = 0;
     }
-  } else if (nk_error_category(err) == NK_ERROR_CATEGORY_PATTERN || err == compiler.error_code) {
+  }
+  if (nk_error_category(err) == NK_ERROR_CATEGORY_PATTERN || err == compiler.error_code) {
     set_error(out_error, err, compiler.error_offset, compiler.error_length);
   }
   ink_compiler_free(&compiler);
@@ -194,14 +211,7 @@ static nk_error_t duplicate_warnings(
   ink_compiler_t compiler;
   ink_compiler_init(&compiler, parser->limits.max_parse_arena_size);
   ink_tree_t* tree;
-  nk_error_t err = ink_tree_of(&compiler, &compiler.arenas[0], parser, root, &tree);
-  ink_char_sets_place_array_t* places = NULL;
-  if (err == NK_SUCCESS) {
-    err = ink_pipeline_duplicate_items(&compiler, &compiler.arenas[0], tree, enc, encoding_cache, &places);
-  }
-  if (err == NK_SUCCESS) {
-    err = warnings_of(places, out_warnings, out_len);
-  }
+  nk_error_t err = check_tree(&compiler, parser, root, enc, encoding_cache, &tree, out_warnings, out_len);
   ink_compiler_free(&compiler);
   nk_error_category_t category = nk_error_category(err);
   return category == NK_ERROR_CATEGORY_PATTERN || category == NK_ERROR_CATEGORY_LIMIT ? NK_SUCCESS : err;

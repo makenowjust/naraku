@@ -460,7 +460,6 @@ module Naraku
       attr_accessor :num_shortest_matches #: usize
       attr_accessor :num_captures #: u32
       attr_accessor :current_region #: usize?
-      attr_accessor :duplicate_items #: Array[CharSets::place]
       # The sets that are those of the built-in classes, with their keys.
       attr_reader :builtin_sets #: Array[builtin_set]
 
@@ -494,7 +493,6 @@ module Naraku
         @num_shortest_matches = 0
         @num_captures = 0
         @current_region = nil
-        @duplicate_items = []
       end
 
       #: () -> usize

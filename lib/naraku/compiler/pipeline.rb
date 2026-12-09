@@ -40,8 +40,7 @@ module Naraku
         :prefilter, #: Prefilter::fields
         :nfa, #: Automaton::nfa?
         :nfa_too_large, #: bool
-        :absences, #: Automaton::absences?
-        :duplicate_items #: Array[CharSets::place]
+        :absences #: Automaton::absences?
       )
 
       # The most units of the instructions, and of each part they refer to by
@@ -62,21 +61,34 @@ module Naraku
         lowered
       end
 
-      # The error of the recursion at the same position is raised after the
-      # check of `\K` in the lookarounds.
+      # The errors of the pattern that the encoding of a program does not
+      # change, in `enc`, the encoding of the pattern, and, with `warnings`,
+      # the warnings of the classes. Any program of the pattern is compiled
+      # after it.
       #
+      #: (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, bool warnings) -> Array[PatternChecks::warning]
+      def check(tree, enc, encoding_cache, warnings)
+        names = Names.new(enc)
+        char_sets = CharSets.new(enc, encoding_cache, names, CaseFolds.new(enc, encoding_cache))
+        recursion = RecursionAtSamePosition.new(tree, Nullable.new(tree)).find
+        checks = PatternChecks.new(tree, names, char_sets)
+        checks.check(recursion)
+        return [] unless warnings
+
+        checks.warnings
+      end
+
       #: %a{stage} (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache, u32 num_captures, bool optimize) -> IR
       def build(tree, enc, encoding_cache, num_captures, optimize)
         names = Names.new(enc)
         folds = CaseFolds.new(enc, encoding_cache)
         char_sets = CharSets.new(enc, encoding_cache, names, folds)
         nullable = Nullable.new(tree)
-        recursion = RecursionAtSamePosition.new(tree, nullable).find
         inlined = Array.new(tree.nodes.size, false)
         inlined = InlinedCalls.new(tree).find if optimize
         rewrites = TreeRewrites.new(tree, enc, char_sets, nullable)
         builder = Builder.new(tree, enc, optimize, names, folds, char_sets, nullable, rewrites, inlined)
-        builder.build_pattern(num_captures, recursion)
+        builder.build_pattern(num_captures)
       end
 
       # The lowering, the prefilter and the automata add strings and sets to
@@ -102,14 +114,7 @@ module Naraku
         absences = automaton.absences if ir.num_shortest_matches.positive?
         Lowered.new(lowering.insns, lowering.num_units, ir.strs, ir.fold_strs, ir.folds, ir.sets, ir.group_lists, ir.repeats,
                     lowering.repeat_exits, ir.num_atomics, ir.num_looks, ir.num_shortest_matches, ir.num_captures, memo,
-                    memo_backward, prefilter, nfa, automaton.too_large?, absences, ir.duplicate_items)
-      end
-
-      # `CharSets#duplicates` without compiling the pattern.
-      #
-      #: (Tree tree, C::Encoding enc, C::EncodingCache encoding_cache) -> Array[CharSets::place]
-      def duplicate_items(tree, enc, encoding_cache)
-        CharSets.new(enc, encoding_cache, Names.new(enc), CaseFolds.new(enc, encoding_cache)).duplicates(tree)
+                    memo_backward, prefilter, nfa, automaton.too_large?, absences)
       end
 
       #: (Lowered lowered, Settings settings) -> void

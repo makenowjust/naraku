@@ -403,10 +403,12 @@ US-ASCIIとASCII-8BITでは、POSIXの名前だけを書けます。
 範囲の端に書くと、`[a-\w]` と同じくエラー `INVALID_CHAR_CLASS_RANGE` です (`[\u{61 62}-z]`、`[a-\u{61 62}]`)。
 `\q{...}` は、1文字だけを書いたもの (`\q{a}`) も範囲の端になりません。
 
-否定する集合が文字列を含むときは、`(*class_sets)` のありなしによらず、エラー `COMPLEMENT_OF_STRINGS` です (`[^\u{61 62}]`、`[^\q{ab|c}]`、入れ子の `[a[^\u{61 62}]]`)。
+`(*class_sets)` のないところでは、否定は文字の補集合で、否定する集合の文字列を無視します (`[^\q{ab|c}]` は `[^c]` と同じ、`[^\u{61 62}]` はすべての文字)。
+否定する集合が文字列を含むときは、警告を返します (`[^\u{61 62}]`、`[^\q{ab|c}]`、入れ子の `[a[^\u{61 62}]]`)。
 空の文字列も文字列です (`[^\q{}]`)。
-`(*class_sets)` のないところでは、書かれた文字と文字列の上で集合演算をした集合が、文字列を含むかで決めます。
+書かれた文字と文字列の上で集合演算をした集合が、文字列を含むかで決めます。
 `i` フラグのもとでcase foldingで広げた列 ([大文字・小文字を区別しないマッチ](./case-folding.md#デフォルト)) は数えません。
+`(*class_sets)` のもとでは、文字列を含む集合の否定はエラー `COMPLEMENT_OF_STRINGS` です ([文字の列を含む集合](#文字の列を含む集合-class_sets))。
 
 集合演算 (`&&` と、`(*class_sets)` のもとの `--` と `~~`) は、文字列も集合の要素として扱います (`[\q{ab|c}&&\q{ab}]` は `ab`)。
 `i` フラグのもとでは、文字列のitemもほかの列と同じ規則で広げます ([大文字・小文字を区別しないマッチ](./case-folding.md#文字クラス))。
@@ -416,8 +418,14 @@ US-ASCIIとASCII-8BITでは、POSIXの名前だけを書けます。
 > * `/(*string_escapes)[\q{ab|c}&&\q{ab|d}]/ =~ "cab"` => MATCH `[(1, 3)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*string_escapes)(*class_sets)[\q{ab|cd|e}--\q{cd}]/ =~ "cde"` => MATCH `[(2, 3)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*string_escapes)[^\q{ab|c}&&c]/ =~ "ab"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[^\u{61 62}]/ =~ "c"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[^\q{ab|c}]/ =~ "abc"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[a[^\u{61 62}]]/ =~ "c"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(*string_escapes)[^\q{}]/ =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
-> 3つ目は、積集合が文字の `c` だけなので、補集合を取れます。
+> 3つ目は、積集合が文字の `c` だけなので、警告を返しません。
+> 4つ目から7つ目は、否定する集合が文字列を含むので、文字列を無視した文字の補集合を読み、警告を返します。
+> 4つ目と6つ目は、すべての文字を読みます。
 
 > **テストケース**: `string_escapes_errors`
 >
@@ -425,10 +433,7 @@ US-ASCIIとASCII-8BITでは、POSIXの名前だけを書けます。
 > * `/(*string_escapes)[a-\u{61 62}]/ =~ "a"` => ERROR `INVALID_CHAR_CLASS_RANGE`
 > * `/(*string_escapes)[\q{ab}-z]/ =~ "c"` => ERROR `INVALID_CHAR_CLASS_RANGE`
 > * `/(*string_escapes)[\q{a}-z]/ =~ "c"` => ERROR `INVALID_CHAR_CLASS_RANGE`
-> * `/(*string_escapes)[^\u{61 62}]/ =~ "c"` => ERROR `COMPLEMENT_OF_STRINGS`
-> * `/(*string_escapes)[a[^\u{61 62}]]/ =~ "c"` => ERROR `COMPLEMENT_OF_STRINGS`
 > * `/(*string_escapes)(*class_sets)[^\q{ab|c}]/ =~ "d"` => ERROR `COMPLEMENT_OF_STRINGS`
-> * `/(*string_escapes)[^\q{}]/ =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS`
 > * `/(*string_escapes)[\q{ab]/ =~ "ab"` => ERROR `UNTERMINATED_STRING_DISJUNCTION`
 > * `/(*string_escapes)[\q{a\d}]/ =~ "a1"` => ERROR `SET_IN_STRING_DISJUNCTION`
 >

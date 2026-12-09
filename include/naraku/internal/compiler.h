@@ -378,11 +378,6 @@ typedef struct {
   bool positive;
 } ink_char_sets_outermost_t;
 
-typedef struct {
-  size_t offset;
-  size_t length;
-} ink_char_sets_place_t;
-
 /**
  * The ranges of the built-in class `key` (`CharSets.builtin_key`),
  * or their complement.
@@ -575,6 +570,12 @@ typedef struct {
   size_t key;
   size_t next;
 } ink_recursion_at_same_position_cursor_t;
+
+typedef struct {
+  nk_warning_t warning;
+  size_t offset;
+  size_t length;
+} ink_pattern_checks_warning_t;
 
 /**
  * `node` gives its contents, upper bound and kind.
@@ -1138,15 +1139,6 @@ typedef struct {
   size_t len;
   size_t cap;
 } ink_ir_shortest_match_contents_array_t;
-
-/**
- * An array of `ink_char_sets_place_t` in an arena of the compiler.
- */
-typedef struct {
-  ink_char_sets_place_t* items;
-  size_t len;
-  size_t cap;
-} ink_char_sets_place_array_t;
 
 /**
  * An array of `ink_ir_builtin_set_t` in an arena of the compiler.
@@ -2826,7 +2818,6 @@ typedef struct {
   ink_automaton_nfa_optional_t nfa;
   bool nfa_too_large;
   ink_automaton_absences_optional_t absences;
-  ink_char_sets_place_array_t* duplicate_items;
 } ink_pipeline_lowered_t;
 
 /**
@@ -2855,6 +2846,15 @@ typedef struct {
   size_t len;
   size_t cap;
 } ink_recursion_at_same_position_visit_array_t;
+
+/**
+ * An array of `ink_pattern_checks_warning_t` in an arena of the compiler.
+ */
+typedef struct {
+  ink_pattern_checks_warning_t* items;
+  size_t len;
+  size_t cap;
+} ink_pattern_checks_warning_array_t;
 
 /**
  * An array of `ink_alphabet_class_range_t` in an arena of the compiler.
@@ -3180,6 +3180,17 @@ typedef struct {
 } ink_recursion_at_same_position_t;
 
 /**
+ * The errors of a pattern that the encoding of a program does not change,
+ * checked in the encoding of the pattern before any program is compiled,
+ * and the warnings of the classes in that encoding.
+ */
+typedef struct {
+  ink_tree_t* tree;
+  ink_names_t* names;
+  ink_char_sets_t* char_sets;
+} ink_pattern_checks_t;
+
+/**
  * The rewrites of the tree that the builder makes with the optimizations.
  */
 typedef struct {
@@ -3212,7 +3223,6 @@ typedef struct {
   size_t num_shortest_matches;
   uint32_t num_captures;
   size_t current_region;
-  ink_char_sets_place_array_t* duplicate_items;
   // The sets that are those of the built-in classes, with their keys.
   ink_ir_builtin_set_array_t* builtin_sets;
   ink_u8_array_to_usize_map_t* str_index;
@@ -4895,43 +4905,6 @@ static inline nk_error_t ink_ir_shortest_match_contents_array_push(
  * Makes an empty array (`[]`).
  */
 static inline nk_error_t
-ink_char_sets_place_array_new(ink_compiler_t* compiler, ink_arena_t* arena, ink_char_sets_place_array_t** out_array) {
-  void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_char_sets_place_array_t), &array);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  *out_array = (ink_char_sets_place_array_t*)array;
-  **out_array = (ink_char_sets_place_array_t){NULL, 0, 0};
-  return NK_SUCCESS;
-}
-
-/**
- * Adds `item` at the end of `array` (`array << item`).
- */
-static inline nk_error_t ink_char_sets_place_array_push(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_char_sets_place_array_t* array,
-  ink_char_sets_place_t item
-) {
-  if (array->len == array->cap) {
-    void* items = array->items;
-    nk_error_t err =
-      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_char_sets_place_t));
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    array->items = (ink_char_sets_place_t*)items;
-  }
-  array->items[array->len++] = item;
-  return NK_SUCCESS;
-}
-
-/**
- * Makes an empty array (`[]`).
- */
-static inline nk_error_t
 ink_ir_builtin_set_array_new(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_builtin_set_array_t** out_array) {
   void* array;
   nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_ir_builtin_set_array_t), &array);
@@ -6474,6 +6447,46 @@ static inline nk_error_t ink_recursion_at_same_position_visit_array_push(
       return err;
     }
     array->items = (ink_recursion_at_same_position_visit_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t ink_pattern_checks_warning_array_new(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_pattern_checks_warning_array_t** out_array
+) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_pattern_checks_warning_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_pattern_checks_warning_array_t*)array;
+  **out_array = (ink_pattern_checks_warning_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_pattern_checks_warning_array_push(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_pattern_checks_warning_array_t* array,
+  ink_pattern_checks_warning_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_pattern_checks_warning_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_pattern_checks_warning_t*)items;
   }
   array->items[array->len++] = item;
   return NK_SUCCESS;
@@ -10517,42 +10530,6 @@ static inline nk_error_t ink_ir_shortest_match_contents_array_copy(
  * Copies the array `value` of the result of a stage into `arena`, once, with the
  * objects that its items point to.
  */
-static inline nk_error_t ink_char_sets_place_array_copy(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  const ink_char_sets_place_array_t* value,
-  ink_char_sets_place_array_t** out_value
-) {
-  void* copy;
-  bool fresh;
-  nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_char_sets_place_array_t), &copy, &fresh);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  *out_value = (ink_char_sets_place_array_t*)copy;
-  if (!fresh) {
-    return NK_SUCCESS;
-  }
-  ink_char_sets_place_array_t* array = *out_value;
-  *array = (ink_char_sets_place_array_t){NULL, 0, 0};
-  if (value->len == 0) {
-    return NK_SUCCESS;
-  }
-  void* items;
-  err = ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_char_sets_place_t), &items);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  array->items = (ink_char_sets_place_t*)items;
-  array->len = value->len;
-  array->cap = value->len;
-  return NK_SUCCESS;
-}
-
-/**
- * Copies the array `value` of the result of a stage into `arena`, once, with the
- * objects that its items point to.
- */
 static inline nk_error_t ink_ir_builtin_set_array_copy(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -10862,10 +10839,6 @@ ink_ir_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_ir_t* value,
     value->shortest_match_contents,
     &instance->shortest_match_contents
   );
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = ink_char_sets_place_array_copy(compiler, arena, value->duplicate_items, &instance->duplicate_items);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -11250,11 +11223,7 @@ static inline nk_error_t ink_pipeline_lowered_copy(
   if (err != NK_SUCCESS) {
     return err;
   }
-  err = ink_automaton_absences_optional_copy(compiler, arena, value.absences, &out_value->absences);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  return ink_char_sets_place_array_copy(compiler, arena, value.duplicate_items, &out_value->duplicate_items);
+  return ink_automaton_absences_optional_copy(compiler, arena, value.absences, &out_value->absences);
 }
 
 nk_error_t ink_code_ranges_normalize(
@@ -11595,18 +11564,6 @@ nk_error_t ink_char_sets_check_names(
 );
 
 /**
- * A complement of a set that has a string is an error, decided before the
- * case folding widens the set (`[^ß]` under `i` has no string).
- */
-nk_error_t ink_char_sets_check_complements(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_char_sets_t* self,
-  ink_tree_t* tree,
-  size_t i
-);
-
-/**
  * Without `(*class_sets)`, the set operations work on the characters as
  * written, and the case folding widens the result once, before the
  * outermost complement, which reads no sequences. A character or a string
@@ -11622,16 +11579,31 @@ nk_error_t ink_char_sets_ignore_case(
 );
 
 /**
- * The places of the items of the classes that have characters of the
- * items before them in the same union, by the characters as written, in
- * the order of the pattern; a string has none.
+ * The items of the class `i` that have characters of the items before them
+ * in the same union, by the characters as written (a string has none), in
+ * the order of the expressions.
  */
 nk_error_t ink_char_sets_duplicates(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_char_sets_t* self,
   ink_tree_t* tree,
-  ink_char_sets_place_array_t** out_result
+  size_t i,
+  ink_usize_array_t** out_result
+);
+
+/**
+ * Without `(*class_sets)`, the complements of the class `i` whose sets
+ * have strings, in the order of the expressions. Whether a set has strings
+ * is decided before the case folding widens it (`[^ß]` under `i` has none).
+ */
+nk_error_t ink_char_sets_complements_of_strings(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_char_sets_t* self,
+  ink_tree_t* tree,
+  size_t i,
+  ink_usize_array_t** out_result
 );
 
 nk_error_t ink_class_set_of_node(
@@ -11695,6 +11667,28 @@ nk_error_t ink_recursion_at_same_position_find(
   ink_arena_t* arena,
   ink_recursion_at_same_position_t* self,
   size_t* out_result
+);
+
+void ink_pattern_checks_init(ink_pattern_checks_t* self, ink_tree_t* tree, ink_names_t* names, ink_char_sets_t* sets);
+
+/**
+ * The error of the recursion at the same position, `recursion`, is raised
+ * after the check of `\K` in the lookarounds, and the errors of the names
+ * after it.
+ */
+nk_error_t
+ink_pattern_checks_check(ink_compiler_t* compiler, ink_arena_t* arena, ink_pattern_checks_t* self, size_t recursion);
+
+/**
+ * In the order of the pattern: the duplicates of `CharSets#duplicates`
+ * and the complements of `CharSets#complements_of_strings`, which take
+ * the characters only; a nested class that is both is a duplicate first.
+ */
+nk_error_t ink_pattern_checks_warnings(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_pattern_checks_t* self,
+  ink_pattern_checks_warning_array_t** out_result
 );
 
 void ink_tree_rewrites_init(
@@ -11852,12 +11846,14 @@ nk_error_t ink_builder_init(
   ink_bool_array_t* inlined
 );
 
+/**
+ * The pattern has passed `PatternChecks`.
+ */
 nk_error_t ink_builder_build_pattern(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_builder_t* self,
   uint32_t num_captures,
-  size_t recursion,
   ink_ir_t** out_result
 );
 
@@ -12290,9 +12286,21 @@ nk_error_t ink_pipeline_compile(
 );
 
 /**
- * The error of the recursion at the same position is raised after the
- * check of `\K` in the lookarounds.
+ * The errors of the pattern that the encoding of a program does not
+ * change, in `enc`, the encoding of the pattern, and, with `warnings`,
+ * the warnings of the classes. Any program of the pattern is compiled
+ * after it.
  */
+nk_error_t ink_pipeline_check(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_t* tree,
+  const nk_encoding_t* enc,
+  nk_encoding_cache_t* encoding_cache,
+  bool warnings,
+  ink_pattern_checks_warning_array_t** out_result
+);
+
 nk_error_t ink_pipeline_build(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -12316,18 +12324,6 @@ nk_error_t ink_pipeline_lower(
   nk_encoding_cache_t* encoding_cache,
   ink_pipeline_settings_t settings,
   ink_pipeline_lowered_t* out_result
-);
-
-/**
- * `CharSets#duplicates` without compiling the pattern.
- */
-nk_error_t ink_pipeline_duplicate_items(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_tree_t* tree,
-  const nk_encoding_t* enc,
-  nk_encoding_cache_t* encoding_cache,
-  ink_char_sets_place_array_t** out_result
 );
 
 nk_error_t ink_pipeline_check_parts(

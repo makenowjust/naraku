@@ -169,8 +169,8 @@ An error code, whose range tells its category (`nk_error_category_t`).
 - `NK_ERR_EMPTY_CHAR_CLASS` = 423: `[]` or `[^]` at the end of the pattern.
 - `NK_ERR_EMPTY_CHAR_CLASS_OPERAND` = 424
 - `NK_ERR_MIXED_CHAR_CLASS_OPERATORS` = 425: E.g., `[a--b&&c]` under `(*class_sets)`.
-- `NK_ERR_COMPLEMENT_OF_STRINGS` = 426: A negated set that has strings. Under `(*class_sets)`, the strings that the
-  case folding adds count (e.g., `[^ß]` under `i`); without it, they do not.
+- `NK_ERR_COMPLEMENT_OF_STRINGS` = 426: A negated set that has strings under `(*class_sets)`, counting the strings
+  that the case folding adds (e.g., `[^ß]` under `i`).
 - `NK_ERR_CLASS_SETS_REQUIRED` = 427: A property of strings without `(*class_sets)`.
 - `NK_ERR_STRING_ESCAPES_REQUIRED` = 428: A named character sequence or a property of strings without `(*string_escapes)`.
 - `NK_ERR_EMPTY_POSIX_CHAR_CLASS_NAME` = 430
@@ -367,6 +367,7 @@ enum nk_warning {
   NK_WARN_REDUNDANT_NESTED_QUANTIFIER,
   NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING,
   NK_WARN_DUPLICATE_RANGE_IN_CHAR_CLASS,
+  NK_WARN_NEGATED_CLASS_IGNORES_STRINGS,
 };
 ```
 
@@ -382,6 +383,8 @@ A warning code.
 - `NK_WARN_REDUNDANT_NESTED_QUANTIFIER` = 7: E.g., `(?:a+)?` as `a*`.
 - `NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING` = 8: Ignored.
 - `NK_WARN_DUPLICATE_RANGE_IN_CHAR_CLASS` = 9: An item of a character class with characters of an item before it, e.g. `b` of `[a-cb]`.
+- `NK_WARN_NEGATED_CLASS_IGNORES_STRINGS` = 10: A complement of a set with strings without `(*class_sets)`, which takes
+  the characters only, e.g. `[^\q{ab|c}]`.
 
 ## `nk_warning_t`
 
@@ -397,6 +400,7 @@ typedef enum nk_warning {
   NK_WARN_REDUNDANT_NESTED_QUANTIFIER,
   NK_WARN_UNKNOWN_IMPLEMENTATION_SETTING,
   NK_WARN_DUPLICATE_RANGE_IN_CHAR_CLASS,
+  NK_WARN_NEGATED_CLASS_IGNORES_STRINGS,
 } nk_warning_t;
 ```
 

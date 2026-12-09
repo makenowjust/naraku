@@ -4,8 +4,7 @@ module Kagura
   # Without `(*class_sets)`. Under `i`, the case folding widens the result of
   # the set operations once, before the outermost complement, and the items
   # defined as ASCII do not widen across ASCII by a folding to one character.
-  # A complement of a set that has a string is an error, decided before the
-  # widening.
+  # A complement takes the characters only, and ignores the strings of the set.
   class CharClass
     def initialize(node, sets)
       raise NotImplementedError, 'character classes under (*class_sets)' if CompiledPattern.class_set?(node)
@@ -15,7 +14,6 @@ module Kagura
       @case_fold = node.case_fold
       @ignore_case = node.ignore_case? && node.type != :char_type
       @complement, @expr = outermost(node)
-      check_complements(node.expr) if node.type == :char_class
     end
 
     def single?(code)
@@ -115,19 +113,6 @@ module Kagura
       when :union then expr.children.any? { string_member?(it, codes) }
       when :intersection then expr.children.all? { string_member?(it, codes) }
       else false
-      end
-    end
-
-    def check_complements(expr)
-      case expr.type
-      when :complement
-        if strings_in(expr.child).any? { string_member?(expr.child, it) }
-          raise PatternError.new(Naraku::ErrorCode::COMPLEMENT_OF_STRINGS, expr.span_offset, expr.span_length)
-        end
-
-        check_complements(expr.child)
-      when :union, :intersection
-        expr.children.each { check_complements(it) }
       end
     end
   end

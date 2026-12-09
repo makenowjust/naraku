@@ -169,10 +169,10 @@ case foldingのロケールはスイッチ `(*case_fold_locale=値)` で選び�
 > * `/(*string_escapes)[\q{ss}]/i =~ "ß"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*string_escapes)[\u{73 73}]/i =~ "sS"` => MATCH `[(0, 2)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 > * `/(*string_escapes)(*class_sets)[\q{ss}]/i =~ "ẞ"` => MATCH `[(0, 3)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
-> * `/(*string_escapes)[^\q{ss}]/i =~ "a"` => ERROR `COMPLEMENT_OF_STRINGS`
+> * `/(*string_escapes)[^\q{ss}]/i =~ "a"` => MATCH `[(0, 1)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
 >
 > 文字列のitemの `ss` は、case foldingした結果が `ss` の1文字 `ß` と `ẞ` も読みます。
-> 最後は、書かれた集合が文字列を含むので、補集合はエラーです。
+> 最後は、書かれた集合が文字列を含むので、文字列を無視した文字の補集合 (すべての文字) を読み、警告を返します ([文字クラス](./classes.md#範囲否定集合演算))。
 
 ### `(*class_sets)` のもと
 

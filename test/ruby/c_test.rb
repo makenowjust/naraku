@@ -839,6 +839,32 @@ class CTest < Minitest::Test
     assert_equal [[10, 10]], duplicate_items(new_pattern('[\p{Alpha}[:^ascii:]]', cache, UTF_8, fixed_encoding: true))
   end
 
+  NEGATED_CLASSES = {
+    '(*string_escapes)[^\u{61 62}]' => [[17, 12]],
+    '(*string_escapes)[a[^\u{61 62}]]' => [[19, 12]],
+    '(*string_escapes)[^\q{ab|c}]' => [[17, 11]],
+    '(*string_escapes)[^\q{}]' => [[17, 7]],
+    '(*string_escapes)(?i)[^\q{ss}]' => [[21, 9]],
+    '(*string_escapes)[^\q{ab|c}&&c]' => [],
+    '(*string_escapes)[^\q{a|b}]' => [],
+    '(*string_escapes)[^\u{61}]' => [],
+    '[^\u{61 62}]' => [],
+  }.freeze
+
+  def negated_classes(pattern)
+    C.pattern_warnings(pattern).filter_map { [it[:offset], it[:length]] if it[:warning] == C::WARN_NEGATED_CLASS_IGNORES_STRINGS }
+  end
+
+  def test_pattern_warnings_of_negated_classes
+    cache = C.encoding_cache_new
+    NEGATED_CLASSES.each do |source, expected|
+      assert_equal expected, negated_classes(new_pattern(source, cache)), source
+    end
+    pattern = new_pattern('(*string_escapes)[^\q{ab}a][aa]', cache)
+    assert_equal [{ warning: C::WARN_NEGATED_CLASS_IGNORES_STRINGS, offset: 17, length: 10 },
+                  { warning: C::WARN_DUPLICATE_RANGE_IN_CHAR_CLASS, offset: 29, length: 1 }], C.pattern_warnings(pattern)
+  end
+
   def test_pattern_warnings_of_duplicate_items_after_those_of_the_parser
     pattern = new_pattern('\q[aa]', C.encoding_cache_new)
     assert_equal [{ warning: C::WARN_UNKNOWN_ESCAPE, offset: 0, length: 2 },

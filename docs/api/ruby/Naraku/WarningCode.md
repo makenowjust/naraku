@@ -8,7 +8,7 @@ The codes of the warnings ([`nk_warning_t`](../../c/naraku/error.md#nk_warning_t
 
 ## Constants
 
-### The constants `WARN_*` of `Naraku::C` (10 constants)
+### The constants `WARN_*` of `Naraku::C` (11 constants)
 
 ```ruby
 C.constants.grep(/\AWARN_/).each { const_set(it.to_s.delete_prefix('WARN_'), C.const_get(it)) }
@@ -22,6 +22,7 @@ The warning codes by their names without `NK_WARN_`.
 `LITERAL_HYPHEN_IN_CHAR_CLASS`,
 `LITERAL_RIGHT_BRACKET_IN_CHAR_CLASS`,
 `LITERAL_RIGHT_BRACKET_OUTSIDE_CHAR_CLASS`,
+`NEGATED_CLASS_IGNORES_STRINGS`,
 `REDUNDANT_GROUP_OPTION_MINUS`,
 `REDUNDANT_NESTED_QUANTIFIER`,
 `UNKNOWN_ESCAPE`,

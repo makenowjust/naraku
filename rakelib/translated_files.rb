@@ -15,6 +15,7 @@ module CompilerTranslation
     lib/naraku/compiler/pass/tree/nullable.rb
     lib/naraku/compiler/pass/tree/inlined_calls.rb
     lib/naraku/compiler/pass/tree/recursion_at_same_position.rb
+    lib/naraku/compiler/pass/tree/pattern_checks.rb
     lib/naraku/compiler/pass/tree/tree_rewrites.rb
     lib/naraku/compiler/ir.rb
     lib/naraku/compiler/pass/build.rb
