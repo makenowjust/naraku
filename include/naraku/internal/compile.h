@@ -86,7 +86,12 @@ nk_error_t ink_pattern_new(
   ink_parser_t* parser
 );
 
-nk_error_t
-ink_pattern_copy(const nk_pattern_t* pattern, nk_encoding_cache_t* encoding_cache, nk_pattern_t** out_pattern);
+/** The pattern made again from its source, with its first program, as `nk_pattern_new`. */
+nk_error_t ink_pattern_copy(
+  const nk_pattern_t* pattern,
+  nk_encoding_cache_t* encoding_cache,
+  nk_pattern_t** out_pattern,
+  nk_program_t** out_program
+);
 
 #endif  // NARAKU_INTERNAL_COMPILE_H

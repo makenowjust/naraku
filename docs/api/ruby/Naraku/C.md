@@ -873,7 +873,7 @@ pattern_matching_encoding(pattern, str_enc, ascii_only)
 ### `.pattern_new`
 
 ```ruby
-pattern_new(source, enc, options, encoding_cache, program)
+pattern_new(source, enc, options, encoding_cache)
 ```
 
 [`nk_pattern_new`](../../c/naraku/engine.md#nk_pattern_new)

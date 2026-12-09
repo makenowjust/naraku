@@ -84,7 +84,7 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::ParserWarning](Naraku/ParserWarning.md) | 0 | 0 | 6 | 4 |
 | [Naraku::PatternLimits](Naraku/PatternLimits.md) | 1 | 2 | 6 | 7 |
 | [Naraku::Program](Naraku/Program.md) | 0 | 0 | 14 | 1 |
-| [Naraku::Regexp](Naraku/Regexp.md) | 0 | 1 | 10 | 0 |
+| [Naraku::Regexp](Naraku/Regexp.md) | 0 | 1 | 9 | 0 |
 | [Naraku::WarningCode](Naraku/WarningCode.md) | 11 | 0 | 0 | 0 |
 
 ## Without a description

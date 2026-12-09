@@ -106,10 +106,16 @@ nk_error_t nk_pattern_new(
 ```
 
 Parses the pattern from `source` to `source_end` in `enc`, fixes its
-encoding or not, and compiles it for its encoding (`nk_pattern_encoding`)
-into `*out_program` unless `out_program` is NULL. `*out_error` (if not NULL)
-is the error of the pattern with its place, or `NK_SUCCESS` for none, such
-as on an error of the memory.
+encoding or not, and compiles it into `*out_program` for `enc`, or for UTF-8
+or ASCII-8BIT if an escape switched the pattern to it.
+
+An error that every encoding of a program has, such as an error of parsing,
+is returned with no pattern; `*out_error` (if not NULL) is the error with its
+place, or `NK_SUCCESS` for none, such as on an error of the memory. On an
+error that the encoding of a program may change, such as
+`NK_ERR_COMPLEMENT_OF_STRINGS`, `NK_ERR_NOT_MEMOIZABLE` and the limits of
+compiling, the pattern is made with its warnings and `*out_program` is NULL;
+`nk_program_new` of the encoding returns the error.
 
 ## `nk_pattern_free`
 
@@ -185,7 +191,8 @@ NULL or sets none.
 const nk_parser_warning_t* nk_pattern_warnings(const nk_pattern_t* pattern, size_t* out_len);
 ```
 
-Returns the warnings of the pattern and their number in `*out_len`. They live as long as the pattern.
+Returns the warnings of the pattern, in its encoding (`nk_pattern_encoding`),
+and their number in `*out_len`. They live as long as the pattern.
 
 ## `nk_pattern_execution_settings`
 
@@ -208,7 +215,8 @@ nk_error_t nk_program_new(
 ```
 
 Compiles the pattern for the strings in `enc`. `*out_error` (if not NULL) is
-the error of the pattern with its place, or `NK_SUCCESS` for none.
+the error with its place, one that the encoding may change (`nk_pattern_new`),
+or `NK_SUCCESS` for none.
 
 ## `nk_program_free`
 

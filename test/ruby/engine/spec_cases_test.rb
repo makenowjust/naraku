@@ -71,7 +71,7 @@ module EngineSpecCasesTest
     regexp.memo_mode = memo_mode
     regexp.engine = engine
     return NO_AUTOMATON unless %i[auto backtrack].include?(engine) ||
-                               regexp.program.public_send(engine == :pike ? :nfa? : :dfa?)
+                               regexp.program_for(string, enc).public_send(engine == :pike ? :nfa? : :dfa?)
 
     [regexp, string, enc]
   end

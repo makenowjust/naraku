@@ -222,6 +222,13 @@ static void test_errors(const void* arg) {
   OnigErrorInfo einfo;
   int r = onig_new(&reg, p, p + 3, ONIG_OPTION_NONE, ONIG_ENCODING_UTF_8, ONIG_SYNTAX_RUBY, &einfo);
   CHECK(einfo.par == p + 2 && einfo.par_end == p + 3, "the place of the error: %d", r);
+  p = bytes("(*class_sets)[^[:alpha:]]");
+  r = onig_new(&reg, p, p + 25, ONIG_OPTION_IGNORECASE, ONIG_ENCODING_UTF_8, ONIG_SYNTAX_RUBY, &einfo);
+  CHECK_EQ(r, -(int)NK_ERR_COMPLEMENT_OF_STRINGS, "an error of compiling in the encoding");
+  CHECK(einfo.par == p + 13 && einfo.par_end == p + 25, "the place of the error of compiling");
+  r = onig_new(&reg, p, p + 25, ONIG_OPTION_IGNORECASE, ONIG_ENCODING_ASCII, ONIG_SYNTAX_RUBY, &einfo);
+  CHECK_EQ(r, ONIG_NORMAL, "no error of compiling in US-ASCII");
+  onig_free(reg);
   OnigUChar message[ONIG_MAX_ERROR_MESSAGE_LEN];
 
 #define CHECK_MESSAGE(err, text)                                                                  \

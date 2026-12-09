@@ -265,11 +265,10 @@ static nk_program_t* compile(const char* source) {
     encoding_cache,
     NULL,
     &pattern,
-    NULL
+    &prog
   );
   if (CHECK_EQ(err, NK_SUCCESS, "nk_pattern_new of %s", source)) {
-    err = nk_program_new(pattern, &nk_encoding_utf_8, encoding_cache, NULL, &prog);
-    CHECK_EQ(err, NK_SUCCESS, "the compiling of %s", source);
+    CHECK(prog != NULL, "the program of %s", source);
     nk_pattern_free(pattern);
   }
   nk_encoding_cache_free(encoding_cache);

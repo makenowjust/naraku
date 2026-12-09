@@ -58,46 +58,45 @@ static nk_error_t parse_in(
 
 // Whether the characters that the pattern writes and the names of its groups
 // are in ASCII, and US-ASCII has the properties that it names.
-static nk_error_t ascii_only(const ink_parser_t* parser, const nk_node_t* root, bool* out_ascii_only) {
-  *out_ascii_only = ink_group_names_in_ascii(parser);
-  if (root == NULL || !*out_ascii_only) {
-    return NK_SUCCESS;
+static bool ascii_only(const ink_parser_t* parser, const ink_tree_t* tree) {
+  if (!ink_group_names_in_ascii(parser)) {
+    return false;
   }
-  ink_compiler_t compiler;
-  ink_compiler_init(&compiler, parser->limits.max_parse_arena_size);
-  ink_tree_t* tree;
-  nk_error_t err = ink_tree_of(&compiler, &compiler.arenas[0], parser, root, &tree);
-  for (size_t i = 0; err == NK_SUCCESS && *out_ascii_only && i < tree->nodes->len; i++) {
+  for (size_t i = 0; i < tree->nodes->len; i++) {
     const ink_tree_node_t* node = &tree->nodes->items[i];
     switch (node->type) {
       case NK_NODE_TYPE_LITERAL:
         for (size_t k = 0; k < node->buf->len; k++) {
           if (node->buf->items[k] >= 0x80) {
-            *out_ascii_only = false;
+            return false;
           }
         }
         break;
       case NK_NODE_TYPE_CHAR_CLASS:
       case NK_NODE_TYPE_CHAR_NAME:
       case NK_NODE_TYPE_CHAR_PROP:
-        for (size_t e = node->expr; *out_ascii_only && e < tree->exprs->items[node->expr].subtree_end; e++) {
+        for (size_t e = node->expr; e < tree->exprs->items[node->expr].subtree_end; e++) {
           const ink_tree_class_expr_t* expr = &tree->exprs->items[e];
+          bool ascii = true;
           if (expr->type == NK_CLASS_EXPR_CODE) {
-            *out_ascii_only = expr->code < 0x80;
+            ascii = expr->code < 0x80;
           } else if (expr->type == NK_CLASS_EXPR_CHAR_NAME) {
-            *out_ascii_only =
+            ascii =
               node->charset_mode == NK_CHARSET_CONSISTENT && ink_char_name_in_ascii(expr->name->items, expr->name->len);
           } else if (expr->type == NK_CLASS_EXPR_CHAR_PROP) {
             nk_pbuf_t name = {.bytes = expr->name->items, .bytes_end = expr->name->items + expr->name->len};
             nk_prop_name_t prop;
-            *out_ascii_only = ink_lookup_prop_name(
-                                &nk_encoding_us_ascii,
-                                node->charset_mode,
-                                node->class_sets,
-                                node->string_escapes,
-                                &name,
-                                &prop
-                              ) == NK_SUCCESS;
+            ascii = ink_lookup_prop_name(
+                      &nk_encoding_us_ascii,
+                      node->charset_mode,
+                      node->class_sets,
+                      node->string_escapes,
+                      &name,
+                      &prop
+                    ) == NK_SUCCESS;
+          }
+          if (!ascii) {
+            return false;
           }
         }
         break;
@@ -105,8 +104,7 @@ static nk_error_t ascii_only(const ink_parser_t* parser, const nk_node_t* root, 
         break;
     }
   }
-  ink_compiler_free(&compiler);
-  return err;
+  return true;
 }
 
 static nk_error_t
@@ -130,91 +128,28 @@ warnings_of(const ink_pattern_checks_warning_array_t* places, nk_parser_warning_
   return NK_SUCCESS;
 }
 
-// `Pipeline.check` in `enc` and its warnings into `*out_warnings` unless it is
-// NULL; the tree is left in the first of the arenas of `compiler`.
-static nk_error_t check_tree(
-  ink_compiler_t* compiler,
-  const ink_parser_t* parser,
-  const nk_node_t* root,
-  const nk_encoding_t* enc,
-  nk_encoding_cache_t* encoding_cache,
-  ink_tree_t** out_tree,
-  nk_parser_warning_t** out_warnings,
-  size_t* out_num_warnings
-) {
-  nk_error_t err = ink_tree_of(compiler, &compiler->arenas[0], parser, root, out_tree);
-  ink_pattern_checks_warning_array_t* places = NULL;
-  if (err == NK_SUCCESS) {
-    err =
-      ink_pipeline_check(compiler, &compiler->arenas[0], *out_tree, enc, encoding_cache, out_warnings != NULL, &places);
-  }
-  if (err == NK_SUCCESS && out_warnings != NULL) {
-    err = warnings_of(places, out_warnings, out_num_warnings);
-  }
-  return err;
-}
-
-// No warnings when `out_warnings` is NULL.
-static nk_error_t compile(
-  const nk_pattern_options_t* pattern_options,
-  const ink_parser_t* parser,
-  const nk_node_t* root,
-  const nk_encoding_t* enc,
-  nk_encoding_cache_t* encoding_cache,
-  nk_parser_error_t* out_error,
-  nk_program_t** out_program,
-  nk_parser_warning_t** out_warnings,
-  size_t* out_num_warnings
-) {
-  ink_compile_options_t options = {
+static ink_compile_options_t compile_options_of(const nk_pattern_options_t* options) {
+  return (ink_compile_options_t){
     .optimize = true,
     .max_linear_memo_keys_per_char = INK_LOWERING_DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR,
-    .match_limits = &pattern_options->match_limits,
-    .match_options = &pattern_options->match_options,
-    .no_backtrack = pattern_options->no_backtrack,
-    .must_be_memoizable = pattern_options->must_be_memoizable,
+    .match_limits = &options->match_limits,
+    .match_options = &options->match_options,
+    .no_backtrack = options->no_backtrack,
+    .must_be_memoizable = options->must_be_memoizable,
   };
-  ink_compiler_t compiler;
-  ink_compiler_init(&compiler, parser->limits.max_parse_arena_size);
-  ink_tree_t* tree;
-  nk_error_t err = check_tree(&compiler, parser, root, enc, encoding_cache, &tree, out_warnings, out_num_warnings);
-  if (err == NK_SUCCESS) {
-    err = ink_program_of_tree(&compiler, parser, tree, enc, encoding_cache, &options, out_program);
-    if (err != NK_SUCCESS && out_warnings != NULL) {
-      NARAKU_XFREE_SIZED(*out_warnings, *out_num_warnings * sizeof(nk_parser_warning_t));
-      *out_warnings = NULL;
-      *out_num_warnings = 0;
-    }
-  }
-  if (nk_error_category(err) == NK_ERROR_CATEGORY_PATTERN || err == compiler.error_code) {
-    set_error(out_error, err, compiler.error_offset, compiler.error_length);
-  }
-  ink_compiler_free(&compiler);
-  return err;
 }
 
-// Those of `compile` without compiling. An error of compiling the pattern
-// leaves no warnings; compiling it reports the error.
-static nk_error_t duplicate_warnings(
-  const ink_parser_t* parser,
-  const nk_node_t* root,
-  const nk_encoding_t* enc,
-  nk_encoding_cache_t* encoding_cache,
-  nk_parser_warning_t** out_warnings,
-  size_t* out_len
-) {
-  const uint8_t* source = parser->pattern_bytes_begin;
-  size_t source_len = (size_t)(parser->pattern_bytes_end - source);
-  if (root == NULL || source_len == 0 || memchr(source, '[', source_len) == NULL) {
-    return NK_SUCCESS;
+static void set_compiler_error(const ink_compiler_t* compiler, nk_error_t err, nk_parser_error_t* out_error) {
+  if (nk_error_category(err) == NK_ERROR_CATEGORY_PATTERN || err == compiler->error_code) {
+    set_error(out_error, err, compiler->error_offset, compiler->error_length);
   }
-  ink_compiler_t compiler;
-  ink_compiler_init(&compiler, parser->limits.max_parse_arena_size);
-  ink_tree_t* tree;
-  nk_error_t err = check_tree(&compiler, parser, root, enc, encoding_cache, &tree, out_warnings, out_len);
-  ink_compiler_free(&compiler);
+}
+
+// Whether the error of compiling a program is one that the encoding of the
+// program may change, after `Pipeline.check`.
+static bool program_error(nk_error_t err) {
   nk_error_category_t category = nk_error_category(err);
-  return category == NK_ERROR_CATEGORY_PATTERN || category == NK_ERROR_CATEGORY_LIMIT ? NK_SUCCESS : err;
+  return category == NK_ERROR_CATEGORY_PATTERN || category == NK_ERROR_CATEGORY_LIMIT;
 }
 
 static int compare_names(const void* a, const void* b) {
@@ -347,9 +282,7 @@ nk_error_t ink_pattern_new(
   ink_parser_t* parser
 ) {
   *out_pattern = NULL;
-  if (out_program != NULL) {
-    *out_program = NULL;
-  }
+  *out_program = NULL;
   set_error(out_error, NK_SUCCESS, 0, 0);
   *parser = (ink_parser_t){0};
   nk_node_t* root;
@@ -377,37 +310,43 @@ nk_error_t ink_pattern_new(
     }
     return err;
   }
-  nk_program_t* program = NULL;
-  nk_parser_warning_t* duplicates = NULL;
-  size_t num_duplicates = 0;
-  if (!fixed) {
-    bool ascii;
-    err = ascii_only(parser, root, &ascii);
-    fixed = !ascii;
+  ink_compiler_t compiler;
+  ink_compiler_init(&compiler, parser->limits.max_parse_arena_size);
+  ink_tree_t* tree = NULL;
+  err = ink_tree_of(&compiler, &compiler.arenas[0], parser, root, &tree);
+  if (err == NK_SUCCESS && !fixed) {
+    fixed = !ascii_only(parser, tree);
+  }
+  const nk_encoding_t* pattern_enc = fixed ? enc : &nk_encoding_us_ascii;
+  ink_pattern_checks_warning_array_t* places = NULL;
+  if (err == NK_SUCCESS) {
+    err = ink_pipeline_check(&compiler, &compiler.arenas[0], tree, pattern_enc, encoding_cache, true, &places);
+  }
+  nk_parser_warning_t* warnings = NULL;
+  size_t num_warnings = 0;
+  if (err == NK_SUCCESS) {
+    err = warnings_of(places, &warnings, &num_warnings);
   }
   if (err == NK_SUCCESS) {
-    const nk_encoding_t* compiled = fixed ? enc : &nk_encoding_us_ascii;
-    err =
-      out_program != NULL
-        ? compile(&options, parser, root, compiled, encoding_cache, out_error, &program, &duplicates, &num_duplicates)
-        : duplicate_warnings(parser, root, compiled, encoding_cache, &duplicates, &num_duplicates);
+    err = pattern_of(parser, source, (size_t)(source_end - source), options, warnings, num_warnings, out_pattern);
   }
-  if (err == NK_SUCCESS) {
-    err = pattern_of(parser, source, (size_t)(source_end - source), options, duplicates, num_duplicates, out_pattern);
-  }
-  NARAKU_XFREE_SIZED(duplicates, num_duplicates * sizeof(nk_parser_warning_t));
+  NARAKU_XFREE_SIZED(warnings, num_warnings * sizeof(nk_parser_warning_t));
   if (err != NK_SUCCESS) {
-    nk_program_free(program);
+    set_compiler_error(&compiler, err, out_error);
+    ink_compiler_free(&compiler);
     return err;
   }
-  (*out_pattern)->enc = fixed ? enc : &nk_encoding_us_ascii;
+  (*out_pattern)->enc = pattern_enc;
   (*out_pattern)->fixed_encoding = fixed;
-  if (out_program != NULL) {
-    *out_program = program;
-  } else {
-    nk_program_free(program);
+  ink_compile_options_t compile_options = compile_options_of(&options);
+  err = ink_program_of_tree(&compiler, parser, tree, enc, encoding_cache, &compile_options, out_program);
+  ink_compiler_free(&compiler);
+  if (err == NK_SUCCESS || program_error(err)) {
+    return NK_SUCCESS;
   }
-  return NK_SUCCESS;
+  nk_pattern_free(*out_pattern);
+  *out_pattern = NULL;
+  return err;
 }
 
 nk_error_t nk_pattern_new(
@@ -427,8 +366,12 @@ nk_error_t nk_pattern_new(
   return err;
 }
 
-nk_error_t
-ink_pattern_copy(const nk_pattern_t* pattern, nk_encoding_cache_t* encoding_cache, nk_pattern_t** out_pattern) {
+nk_error_t ink_pattern_copy(
+  const nk_pattern_t* pattern,
+  nk_encoding_cache_t* encoding_cache,
+  nk_pattern_t** out_pattern,
+  nk_program_t** out_program
+) {
   const uint8_t* source = pattern->source;
   nk_error_t err = nk_pattern_new(
     source,
@@ -438,7 +381,7 @@ ink_pattern_copy(const nk_pattern_t* pattern, nk_encoding_cache_t* encoding_cach
     encoding_cache,
     NULL,
     out_pattern,
-    NULL
+    out_program
   );
   if (err == NK_SUCCESS) {
     (*out_pattern)->enc = pattern->enc;
@@ -547,7 +490,16 @@ nk_error_t nk_program_new(
     out_error
   );
   if (err == NK_SUCCESS) {
-    err = compile(&pattern->options, &parser, root, enc, encoding_cache, out_error, out_program, NULL, NULL);
+    ink_compiler_t compiler;
+    ink_compiler_init(&compiler, parser.limits.max_parse_arena_size);
+    ink_tree_t* tree;
+    err = ink_tree_of(&compiler, &compiler.arenas[0], &parser, root, &tree);
+    if (err == NK_SUCCESS) {
+      ink_compile_options_t options = compile_options_of(&pattern->options);
+      err = ink_program_of_tree(&compiler, &parser, tree, enc, encoding_cache, &options, out_program);
+    }
+    set_compiler_error(&compiler, err, out_error);
+    ink_compiler_free(&compiler);
   }
   ink_parser_free(&parser);
   return err;

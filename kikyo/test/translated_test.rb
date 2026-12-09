@@ -301,7 +301,7 @@ class TranslatedCompilerTest < Minitest::Test
       Array.new(600) do |i|
         enc = encodings[i % encodings.size]
         source = random.rand(5).zero? ? "\\#{%w[p P].sample(random:)}{#{CLASS_PROPS.sample(random:)}}" : random_class(random, 3)
-        ruby_regexp(source.encode(enc.name).b, enc, **random_class_options(random))
+        ruby_compile(source.encode(enc.name).b, enc, **random_class_options(random))
       rescue Naraku::ParseError, NotImplementedError
         nil
       end
@@ -1360,7 +1360,16 @@ class TranslatedCompilerTest < Minitest::Test
     end.join
   end
 
-  def ruby_regexp(pattern, enc, **) = Naraku::Regexp.new(pattern, enc, encoding_cache: NARAKU_ENCODING_CACHE, implementation: :ruby, **)
+  # With its program for the encoding of the source.
+  def ruby_regexp(pattern, enc, **)
+    Naraku::Regexp.new(pattern, enc, encoding_cache: NARAKU_ENCODING_CACHE, implementation: :ruby, **).tap(&:program)
+  end
+
+  # The compiler alone, which goes on to the errors that `Naraku::Regexp.new`
+  # raises before it.
+  def ruby_compile(pattern, enc, **)
+    Naraku::Compiler.compile(pattern, Naraku.parse(pattern, enc, **), enc, NARAKU_ENCODING_CACHE, implementation: :ruby)
+  end
 
   def compile_in(source, enc)
     ruby_regexp(source.encode(enc.name).b, enc)
@@ -1496,7 +1505,7 @@ class TranslatedCompilerTest < Minitest::Test
   end
 
   def compile_source(source)
-    ruby_regexp(source.b, Naraku::Encoding::UTF_8)
+    ruby_compile(source.b, Naraku::Encoding::UTF_8)
   rescue Naraku::ParseError, NotImplementedError
     nil
   end

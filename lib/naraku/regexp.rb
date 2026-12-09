@@ -45,15 +45,18 @@ module Naraku
     end
   end
 
-  # A pattern, parsed and compiled for its encoding, which the C API
-  # (`nk_pattern_new`) fixes or not.
+  # A pattern, parsed and compiled for the encodings of the strings that it
+  # matches, whose encoding the C API (`nk_pattern_new`) fixes or not.
   class Regexp
     # `names` has the numbers of the groups of each name, by the bytes of the
     # names in the order of their first groups.
-    attr_reader :enc, :num_capture_groups, :names
+    attr_reader :enc, :names
 
-    # The pattern `pattern` in the encoding `enc`, parsed and compiled; raises
-    # `Naraku::ParseError` for an error of the pattern. `implementation` is
+    # The pattern `pattern` in the encoding `enc`, parsed; raises
+    # `Naraku::ParseError` for an error of the pattern that every encoding of
+    # a program has. An error that the encoding of a program may change is
+    # raised by the matching of a string in that encoding, as the test cases of
+    # the specification take the pattern as a literal. `implementation` is
     # that of the compiler (`:c` or `:ruby`); `no_backtrack` and
     # `must_be_memoizable` act as the settings at the head of the pattern, and
     # the other options are those of the parser. The programs of the compiler
@@ -69,14 +72,13 @@ module Naraku
       @compile_options = { implementation:, match_limits:, match_options:, no_backtrack:, must_be_memoizable: }
       @pattern = pattern.b
       @parser_options = parser_options
-      c_program = C::Program.allocate if @by_c
-      @c_pattern = c_pattern(enc, fixed_encoding, no_encoding, c_program)
+      @c_pattern, c_program = c_pattern(enc, fixed_encoding, no_encoding)
       @fixed_encoding = C.pattern_fixed_encoding(@c_pattern)
       @enc = Encoding.from_c(C.pattern_encoding(@c_pattern))
       @source_enc = @fixed_encoding ? @enc : enc
       @names = C.pattern_group_names(@c_pattern).to_h { |name, nums| [name.freeze, nums.freeze] }.freeze
-      @programs = { @enc => c_program ? configure(Program.new(@enc) { c_program }) : compile(@enc) }
-      @num_capture_groups = @programs[@enc].num_captures
+      @programs = {}
+      @programs[@source_enc] = configure(Program.new(@source_enc) { c_program }) if @by_c && c_program
     end
 
     # Whether the encoding of the pattern is fixed.
@@ -97,7 +99,16 @@ module Naraku
       @programs.each_value { it.dfa_cache_size = bytes }
     end
 
-    def program(enc = @enc) = @programs[enc] ||= compile(enc) # :nodoc:
+    def program(enc = @source_enc) = @programs[enc] ||= compile(enc) # :nodoc:
+
+    # The program for `string` in the encoding `enc`, as `re.c` decides it
+    # (`nk_pattern_matching_encoding`).
+    def program_for(string, enc) # :nodoc:
+      raise TypeError, "not a String: #{string.class}" unless string.is_a?(String)
+      raise TypeError, "not a Naraku::Encoding: #{enc.class}" unless enc.is_a?(Encoding)
+
+      program(Encoding.from_c(C.pattern_matching_encoding(@c_pattern, enc.c_encoding, string.b.ascii_only?)))
+    end
 
     # Whether the compiler has memoized the whole pattern, or the pattern is
     # `(**no_backtrack)`. The time of a counted repetition may still grow with
@@ -155,15 +166,15 @@ module Naraku
 
     private
 
-    def c_pattern(enc, fixed_encoding, no_encoding, c_program)
+    def c_pattern(enc, fixed_encoding, no_encoding)
       options = {
         parser_options: Parsing.options(enc, @parser_options),
         match_limits: @compile_options[:match_limits].to_ext,
         match_options: Program.options_of({ memo_table: C::DEFAULT_MEMO_TABLE_STRATEGY }, @compile_options[:match_options]),
         **@compile_options.slice(:no_backtrack, :must_be_memoizable), fixed_encoding:, no_encoding:
       }
-      error, pattern = Internal.pattern_new(@pattern, enc.c_encoding, options, @encoding_cache, c_program)
-      return pattern if pattern
+      error, pattern, program = Internal.pattern_new(@pattern, enc.c_encoding, options, @encoding_cache)
+      return [pattern, program] if pattern
 
       raise ParseError.new(
         error[:error], error[:offset], error[:length],
@@ -200,14 +211,6 @@ module Naraku
       ParseError.new(error[:error], error[:offset], error[:length], pattern: @pattern, enc:,
                                                                     warnings: Parsing.warnings(C.pattern_warnings(@c_pattern), @pattern, @source_enc),
                                                                     execution_settings: Parsing.execution_settings(C.pattern_execution_settings(@c_pattern)))
-    end
-
-    # As `re.c` decides it (`nk_pattern_matching_encoding`).
-    def program_for(string, enc)
-      raise TypeError, "not a String: #{string.class}" unless string.is_a?(String)
-      raise TypeError, "not a Naraku::Encoding: #{enc.class}" unless enc.is_a?(Encoding)
-
-      program(Encoding.from_c(C.pattern_matching_encoding(@c_pattern, enc.c_encoding, string.b.ascii_only?)))
     end
 
     def to_match(result)
