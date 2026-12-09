@@ -327,6 +327,16 @@ module EngineExecutionSettingsTest
     assert_equal Naraku::ErrorCode::NFA_SIZE_LIMIT_EXCEEDED, error.code
   end
 
+  # The least sizes, in states, with which the repetitions are made.
+  def test_max_nfa_size_of_counted_repetitions
+    { 'a{100}' => 304, 'x{1,100}' => 401, '(?:ab|c){3,50}' => 495, '(?:a{2,3}b){4,6}' => 60, '(?:a*){3,5}' => 45 }
+      .each do |pattern, states|
+        source = "(**no_backtrack)#{pattern}"
+        assert_predicate compile(source, max_nfa_size: states * STATE_SIZE), :nfa?, pattern
+        assert_too_large(source, max_nfa_size: (states - 1) * STATE_SIZE)
+      end
+  end
+
   def test_max_nfa_size_lowered_by_the_pattern
     # The limits of the host and of the pattern, in states.
     { [1_000, 100] => false, [100, 1_000] => false, [1_000, 2_000] => true, [nil, 100] => false, [nil, 1_000] => true,

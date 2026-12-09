@@ -1975,6 +1975,15 @@ typedef struct {
   size_t cap;
 } ink_automaton_pending_copy_array_t;
 
+/**
+ * An array of `ink_u32_array_t*` in an arena of the compiler.
+ */
+typedef struct {
+  ink_u32_array_t** items;
+  size_t len;
+  size_t cap;
+} ink_u32_array_optional_array_t;
+
 typedef struct {
   uint32_t kind;
   uint32_t str;
@@ -3110,16 +3119,20 @@ typedef struct {
   size_t absence;
   bool backward;
   ink_automaton_state_array_t* states;
+  size_t skipped_states;
   ink_automaton_block_key_to_usize_map_t* block_states;
   ink_automaton_head_key_to_usize_map_t* head_states;
   ink_automaton_pending_block_array_t* pending_blocks;
   ink_automaton_context_array_t* contexts;
+  ink_usize_optional_array_t* next_heads;
+  ink_usize_array_t* context_exits;
   ink_usize_optional_array_t* repeat_regions;
   ink_automaton_copy_key_to_usize_map_t* copies;
   ink_usize_optional_array_t* plain_copies;
   ink_automaton_pending_copy_array_t* pending_copies;
   ink_automaton_state_array_t* copied;
   ink_usize_array_t* visits;
+  ink_u32_array_optional_array_t* decoded;
   size_t visit;
 } ink_automaton_t;
 
@@ -5438,6 +5451,74 @@ static inline nk_error_t ink_automaton_pending_copy_array_push(
     array->items = (ink_automaton_pending_copy_t*)items;
   }
   array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t ink_u32_array_optional_array_new(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_u32_array_optional_array_t** out_array
+) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_u32_array_optional_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_u32_array_optional_array_t*)array;
+  **out_array = (ink_u32_array_optional_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_u32_array_optional_array_push(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_u32_array_optional_array_t* array,
+  ink_u32_array_t* item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err = ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_u32_array_t*));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_u32_array_t**)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline nk_error_t ink_u32_array_optional_array_new_filled(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  size_t len,
+  ink_u32_array_t* item,
+  ink_u32_array_optional_array_t** out_array
+) {
+  nk_error_t err = ink_u32_array_optional_array_new(compiler, arena, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (len > 0) {
+    void* items = NULL;
+    err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_array)->cap, len, sizeof(ink_u32_array_t*));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    (*out_array)->items = (ink_u32_array_t**)items;
+  }
+  for (size_t i = 0; i < len; i++) {
+    (*out_array)->items[i] = item;
+  }
+  (*out_array)->len = len;
   return NK_SUCCESS;
 }
 
@@ -9781,6 +9862,14 @@ static inline void ink_usize_optional_array_clear(ink_compiler_t* compiler, ink_
 }
 
 /**
+ * Empties `array` (`array.clear`) and gives its items back to their arena.
+ */
+static inline void ink_usize_array_clear(ink_compiler_t* compiler, ink_usize_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(size_t));
+  *array = (ink_usize_array_t){NULL, 0, 0};
+}
+
+/**
  * Empties `table` (`hash.clear`) and gives its entries and its hash
  * table back to their arena.
  */
@@ -9859,14 +9948,6 @@ static inline void
 ink_lowering_label_optional_array_clear(ink_compiler_t* compiler, ink_lowering_label_optional_array_t* array) {
   ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lowering_label_optional_t));
   *array = (ink_lowering_label_optional_array_t){NULL, 0, 0};
-}
-
-/**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
- */
-static inline void ink_usize_array_clear(ink_compiler_t* compiler, ink_usize_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(size_t));
-  *array = (ink_usize_array_t){NULL, 0, 0};
 }
 
 /**
