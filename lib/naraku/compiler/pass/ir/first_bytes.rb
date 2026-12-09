@@ -20,6 +20,9 @@ module Naraku
 
       NEWLINE = 0x0A #: u32
 
+      MAX_UTF_8_CODE = 0x10FFFF #: u32
+      MIN_LEAD_BYTE = 0xC2 #: u32
+
       # @rbs @ir: IR
       # @rbs @enc: C::Encoding
       # @rbs @sets: Hash[usize, byte_set]
@@ -194,20 +197,43 @@ module Naraku
       #: (Array[C::range] ranges) -> byte_set
       def utf_8_first_bytes(ranges)
         bits = 0 #: byte_set
+        low = 0 #: u32
+        high = 0 #: u32
+        found = false
         ranges.each do |range|
-          bits |= lead_bytes(range.first, range.last, 0, 0x7F, 0, 0)
-          bits |= lead_bytes(range.first, range.last, 0x80, 0x7FF, 0xC0, 6)
-          bits |= lead_bytes(range.first, range.last, 0x800, 0xFFFF, 0xE0, 12)
-          bits |= lead_bytes(range.first, range.last, 0x10000, 0x10FFFF, 0xF0, 18)
+          next if range.first > MAX_UTF_8_CODE
+
+          first = lead_byte(range.first)
+          last = lead_byte([range.last, MAX_UTF_8_CODE].min)
+          if found && first >= low && first <= high + 1
+            high = [high, last].max
+          else
+            bits |= lead_run(low, high) if found
+            low = first
+            high = last
+            found = true
+          end
         end
+        bits |= lead_run(low, high) if found
         bits
       end
 
-      #: (u32 first, u32 last, u32 lo, u32 hi, u32 lead, u32 shift) -> byte_set
-      def lead_bytes(first, last, lo, hi, lead, shift)
-        a = [first, lo].max
-        b = [last, hi].min
-        a > b ? 0 : byte_range(lead | (a >> shift), lead | (b >> shift))
+      #: (u32 code) -> u32
+      def lead_byte(code)
+        return code if code <= 0x7F
+        return 0xC0 | (code >> 6) if code <= 0x7FF
+        return 0xE0 | (code >> 12) if code <= 0xFFFF
+
+        0xF0 | (code >> 18)
+      end
+
+      # No character begins with a byte between ASCII and the lead bytes.
+      #
+      #: (u32 low, u32 high) -> byte_set
+      def lead_run(low, high)
+        return byte_range(low, high) if high <= 0x7F || low >= MIN_LEAD_BYTE
+
+        byte_range(low, 0x7F) | byte_range(MIN_LEAD_BYTE, high)
       end
 
       # Any character out of ASCII begins with a byte out of it.

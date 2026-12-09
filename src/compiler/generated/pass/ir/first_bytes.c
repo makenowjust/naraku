@@ -35,8 +35,8 @@ static nk_error_t ink_first_bytes_fold_first_bytes(
 static ink_first_bytes_byte_set_t ink_first_bytes_first_bytes(ink_first_bytes_t* self, ink_range_array_t* ranges);
 static bool ink_first_bytes_ascii_compatible(ink_first_bytes_t* self);
 static ink_first_bytes_byte_set_t ink_first_bytes_utf_8_first_bytes(ink_range_array_t* ranges);
-static ink_first_bytes_byte_set_t
-ink_first_bytes_lead_bytes(uint32_t first, uint32_t last, uint32_t lo, uint32_t hi, uint32_t lead, uint32_t shift);
+static uint32_t ink_first_bytes_lead_byte(uint32_t code);
+static ink_first_bytes_byte_set_t ink_first_bytes_lead_run(uint32_t low, uint32_t high);
 static ink_first_bytes_byte_set_t ink_first_bytes_ascii_first_bytes(ink_range_array_t* ranges);
 static ink_first_bytes_byte_set_t ink_first_bytes_byte_range(uint32_t first, uint32_t last);
 
@@ -507,33 +507,57 @@ static bool ink_first_bytes_ascii_compatible(ink_first_bytes_t* self) {
 
 static ink_first_bytes_byte_set_t ink_first_bytes_utf_8_first_bytes(ink_range_array_t* ranges) {
   ink_first_bytes_byte_set_t bits = (ink_first_bytes_byte_set_t){{0}};
+  uint32_t low = 0;
+  uint32_t high = 0;
+  bool found = false;
   for (size_t i = 0; i < ranges->len; i++) {
     nk_range_t range = ranges->items[i];
-    bits = ink_first_bytes_byte_set_or(bits, ink_first_bytes_lead_bytes(range.first, range.last, 0, 0x7F, 0, 0));
-    bits = ink_first_bytes_byte_set_or(bits, ink_first_bytes_lead_bytes(range.first, range.last, 0x80, 0x7FF, 0xC0, 6));
-    bits =
-      ink_first_bytes_byte_set_or(bits, ink_first_bytes_lead_bytes(range.first, range.last, 0x800, 0xFFFF, 0xE0, 12));
-    bits = ink_first_bytes_byte_set_or(
-      bits,
-      ink_first_bytes_lead_bytes(range.first, range.last, 0x10000, 0x10FFFF, 0xF0, 18)
-    );
+    if (range.first > INK_FIRST_BYTES_MAX_UTF_8_CODE) {
+      continue;
+    }
+    uint32_t first = ink_first_bytes_lead_byte(range.first);
+    uint32_t last = ink_first_bytes_lead_byte(ink_min_u32(range.last, INK_FIRST_BYTES_MAX_UTF_8_CODE));
+    if (found && first >= low && first <= (int64_t)high + 1) {
+      high = ink_max_u32(high, last);
+    } else {
+      if (found) {
+        bits = ink_first_bytes_byte_set_or(bits, ink_first_bytes_lead_run(low, high));
+      }
+      low = first;
+      high = last;
+      found = true;
+    }
+  }
+  if (found) {
+    bits = ink_first_bytes_byte_set_or(bits, ink_first_bytes_lead_run(low, high));
   }
   return bits;
 }
 
-static ink_first_bytes_byte_set_t
-ink_first_bytes_lead_bytes(uint32_t first, uint32_t last, uint32_t lo, uint32_t hi, uint32_t lead, uint32_t shift) {
-  uint32_t a = ink_max_u32(first, lo);
-  uint32_t b = ink_min_u32(last, hi);
-  ink_first_bytes_byte_set_t value;
-  if (a > b) {
-    value = (ink_first_bytes_byte_set_t){{0}};
-  } else {
-    INK_ASSERT(shift < 32);
-    INK_ASSERT(shift < 32);
-    value = ink_first_bytes_byte_range(lead | (a >> shift), lead | (b >> shift));
+static uint32_t ink_first_bytes_lead_byte(uint32_t code) {
+  if (code <= 0x7F) {
+    return code;
   }
-  return value;
+  if (code <= 0x7FF) {
+    return 0xC0 | (code >> 6);
+  }
+  if (code <= 0xFFFF) {
+    return 0xE0 | (code >> 12);
+  }
+  return 0xF0 | (code >> 18);
+}
+
+/**
+ * No character begins with a byte between ASCII and the lead bytes.
+ */
+static ink_first_bytes_byte_set_t ink_first_bytes_lead_run(uint32_t low, uint32_t high) {
+  if (high <= 0x7F || low >= INK_FIRST_BYTES_MIN_LEAD_BYTE) {
+    return ink_first_bytes_byte_range(low, high);
+  }
+  return ink_first_bytes_byte_set_or(
+    ink_first_bytes_byte_range(low, 0x7F),
+    ink_first_bytes_byte_range(INK_FIRST_BYTES_MIN_LEAD_BYTE, high)
+  );
 }
 
 /**

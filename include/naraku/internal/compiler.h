@@ -50,6 +50,10 @@
 
 #define INK_FIRST_BYTES_NEWLINE UINT32_C(0x0A)
 
+#define INK_FIRST_BYTES_MAX_UTF_8_CODE UINT32_C(0x10FFFF)
+
+#define INK_FIRST_BYTES_MIN_LEAD_BYTE UINT32_C(0xC2)
+
 /**
  * The ends from the weakest: 0 for none, 1 for `\Z`, and 2 for `\z`.
  */
