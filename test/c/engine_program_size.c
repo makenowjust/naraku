@@ -1,0 +1,94 @@
+#include "test_support.h"
+
+#include <naraku/error.h>
+#include <naraku/internal/engine.h>
+
+#include <string.h>
+
+static uint32_t opcode(const char* name) {
+  for (size_t op = 0; op < ink_insn_count(); op++) {
+    if (strcmp(ink_insn_name(op), name) == 0) {
+      return (uint32_t)op;
+    }
+  }
+  CHECK(false, "no opcode %s", name);
+  return 0;
+}
+
+static const ink_prefilter_t NO_PREFILTER = {
+  .kind = INK_PREFILTER_NONE,
+  .max_to_end = INK_PREFILTER_NO_BOUND,
+  .max_reach = INK_PREFILTER_NO_BOUND,
+};
+
+static nk_program_t* new_program(const ink_program_desc_t* desc) {
+  nk_program_t* prog = NULL;
+  CHECK_EQ(ink_program_new(&nk_encoding_utf_8, desc, &prog), NK_SUCCESS, "the program");
+  return prog;
+}
+
+static void check_search(const nk_program_t* prog, const char* name) {
+  nk_matching_state_t* state = NULL;
+  CHECK_EQ(nk_matching_state_new(&state), NK_SUCCESS, "nk_matching_state_new");
+  if (state == NULL) {
+    return;
+  }
+  size_t captures[2];
+  nk_match_t match = {.captures = captures, .tried_at = 0};
+  bool matched = false;
+  CHECK_EQ(nk_search(prog, state, (const uint8_t*)"xxa", 3, 0, &match, &matched), NK_SUCCESS, "%s", name);
+  CHECK(matched && captures[0] == 2, "the match of %s", name);
+  nk_matching_state_free(state);
+}
+
+// `a`, with a PEEK of the head of the prefilter before it if `peek`.
+static nk_program_t* new_head_program(bool head, bool peek) {
+  static uint8_t table[INK_PEEK_SIZE];
+  table['a'] = 1;
+  const ink_bytes_t strs[] = {{(const uint8_t*)"a", 1}, {table, INK_PEEK_SIZE}};
+  ink_insn_t insns[3];
+  const uint32_t operands[] = {1, 0};
+  size_t n = 0;
+  if (peek) {
+    CHECK(ink_insn_encode(opcode("peek"), &operands[0], &insns[n++]), "PEEK");
+  }
+  CHECK(ink_insn_encode(opcode("str"), &operands[1], &insns[n++]), "STR");
+  CHECK(ink_insn_encode(opcode("match"), NULL, &insns[n++]), "MATCH");
+  ink_program_desc_t desc = {.insns = insns, .num_insns = n, .strs = strs, .num_strs = 2, .prefilter = NO_PREFILTER};
+  if (head) {
+    desc.prefilter.flags = INK_PREFILTER_HEAD;
+    desc.prefilter.head = 1;
+  }
+  return new_program(&desc);
+}
+
+static void test_head_of_prefilter(const void* arg) {
+  (void)arg;
+  nk_program_t* without_head = new_head_program(false, false);
+  nk_program_t* head = new_head_program(true, false);
+  nk_program_t* peek = new_head_program(false, true);
+  nk_program_t* head_and_peek = new_head_program(true, true);
+  if (without_head != NULL && head != NULL) {
+    CHECK_EQ(nk_program_size(head), nk_program_size(without_head), "the table in the place of the head");
+  }
+  if (peek != NULL && head_and_peek != NULL) {
+    CHECK_EQ(nk_program_size(head_and_peek), nk_program_size(peek) + INK_PEEK_SIZE, "the table apart from the PEEK");
+  }
+  const nk_program_t* heads[] = {head, head_and_peek};
+  for (size_t i = 0; i < 2; i++) {
+    if (heads[i] == NULL) {
+      continue;
+    }
+    const uint8_t* entries = heads[i]->prefilter_table;
+    CHECK(entries['a'] == 1 && entries['x'] == 0 && entries[INK_PEEK_SIZE - 1] == 0, "the table %zu", i);
+    check_search(heads[i], i == 0 ? "the head" : "the head and the PEEK");
+  }
+  nk_program_free(without_head);
+  nk_program_free(head);
+  nk_program_free(peek);
+  nk_program_free(head_and_peek);
+}
+
+void engine_program_size_register(test_add_fn_t add) {
+  add("engine_program_size/head_of_prefilter", test_head_of_prefilter, NULL);
+}
