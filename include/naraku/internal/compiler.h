@@ -1849,13 +1849,19 @@ typedef struct {
 /**
  * The iterations of the counted repetitions around a block, 0 for
  * none; `depth` is that of the repetitions that check their
- * iterations in it.
+ * iterations in it. `next_head` is the head after them, unless the
+ * count stays at the lower bound, and `body_state` the state of
+ * `body` in them.
  */
 typedef struct {
   size_t parent;
   size_t repeat;
   size_t count;
   size_t depth;
+  size_t exit_state;
+  size_t body;
+  size_t next_head;
+  size_t body_state;
 } ink_automaton_context_t;
 
 typedef struct {
@@ -3124,8 +3130,6 @@ typedef struct {
   ink_automaton_head_key_to_usize_map_t* head_states;
   ink_automaton_pending_block_array_t* pending_blocks;
   ink_automaton_context_array_t* contexts;
-  ink_usize_optional_array_t* next_heads;
-  ink_usize_array_t* context_exits;
   ink_usize_optional_array_t* repeat_regions;
   ink_automaton_copy_key_to_usize_map_t* copies;
   ink_usize_optional_array_t* plain_copies;
@@ -9862,14 +9866,6 @@ static inline void ink_usize_optional_array_clear(ink_compiler_t* compiler, ink_
 }
 
 /**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
- */
-static inline void ink_usize_array_clear(ink_compiler_t* compiler, ink_usize_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(size_t));
-  *array = (ink_usize_array_t){NULL, 0, 0};
-}
-
-/**
  * Empties `table` (`hash.clear`) and gives its entries and its hash
  * table back to their arena.
  */
@@ -9948,6 +9944,14 @@ static inline void
 ink_lowering_label_optional_array_clear(ink_compiler_t* compiler, ink_lowering_label_optional_array_t* array) {
   ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lowering_label_optional_t));
   *array = (ink_lowering_label_optional_array_t){NULL, 0, 0};
+}
+
+/**
+ * Empties `array` (`array.clear`) and gives its items back to their arena.
+ */
+static inline void ink_usize_array_clear(ink_compiler_t* compiler, ink_usize_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(size_t));
+  *array = (ink_usize_array_t){NULL, 0, 0};
 }
 
 /**
