@@ -108,6 +108,10 @@ typedef struct {
   // The number of the objects put back before the innermost mark; `borrowed` has those allocated again after it.
   size_t free_floor;
   ink_arena_borrowed_t* borrowed;
+  // The rest of the last free object cut, from which the objects that fit are
+  // taken first, as from a chunk.
+  unsigned char* run;
+  size_t run_size;
 } ink_arena_t;
 
 void ink_arena_init(ink_arena_t* arena, size_t size_limit);
@@ -122,6 +126,14 @@ static inline bool ink_arena_no_free_object(const ink_arena_t* arena, size_t ali
                                       ink_arena_free_class(aligned_size)) == 0;
 }
 
+/** Whether the first chunk has room for `size` bytes aligned. */
+static inline bool ink_arena_fits(const ink_arena_t* arena, size_t size) {
+  // The room is a multiple of `INK_ARENA_ALIGN`, so an object of fewer bytes
+  // than it fits it aligned.
+  const ink_arena_chunk_t* chunk = arena->head;
+  return chunk != NULL && size < chunk->cap - chunk->used;
+}
+
 /** Takes `aligned_size` bytes at the end of the first chunk, which has room for them. */
 static inline void* ink_arena_bump(ink_arena_t* arena, size_t aligned_size) {
   ink_arena_chunk_t* chunk = arena->head;
@@ -132,15 +144,21 @@ static inline void* ink_arena_bump(ink_arena_t* arena, size_t aligned_size) {
   return ptr;
 }
 
+/** Takes `aligned_size` bytes at the start of the run, which has them. */
+static inline void* ink_arena_take_run(ink_arena_t* arena, size_t aligned_size) {
+  void* ptr = arena->run;
+  arena->run += aligned_size;
+  arena->run_size -= aligned_size;
+  INK_ARENA_UNPOISON(ptr, aligned_size);
+  return ptr;
+}
+
 /** `ink_arena_alloc` but for its fast path. */
 nk_error_t ink_arena_alloc_slow(ink_arena_t* arena, size_t size, void** out_ptr);
 
 static inline nk_error_t ink_arena_alloc(ink_arena_t* arena, size_t size, void** out_ptr) {
-  // The room is a multiple of `INK_ARENA_ALIGN`, so an object of fewer bytes
-  // than it fits it aligned.
-  ink_arena_chunk_t* chunk = arena->head;
   size_t aligned_size = ink_arena_align_up(size == 0 ? 1 : size);
-  if (chunk != NULL && size < chunk->cap - chunk->used && ink_arena_no_free_object(arena, aligned_size)) {
+  if (ink_arena_fits(arena, size) && ink_arena_no_free_object(arena, aligned_size)) {
     *out_ptr = ink_arena_bump(arena, aligned_size);
     return NK_SUCCESS;
   }
@@ -182,6 +200,8 @@ typedef struct {
   size_t free_floor;
   ink_arena_borrowed_t* borrowed;
   unsigned long long fresh_classes;
+  unsigned char* run;
+  size_t run_size;
 } ink_arena_mark_t;
 
 static inline ink_arena_mark_t ink_arena_mark(ink_arena_t* arena) {
@@ -194,6 +214,8 @@ static inline ink_arena_mark_t ink_arena_mark(ink_arena_t* arena) {
     .free_floor = arena->free_floor,
     .borrowed = arena->borrowed,
     .fresh_classes = arena->fresh_classes,
+    .run = arena->run,
+    .run_size = arena->run_size,
   };
   arena->free_floor = arena->free_count;
   arena->fresh_classes = 0;
@@ -212,6 +234,10 @@ static inline void ink_arena_release(ink_arena_t* arena, ink_arena_mark_t mark) 
   }
   arena->free_floor = mark.free_floor;
   arena->fresh_classes = mark.fresh_classes;
+  // The objects taken from the run after the mark are released with the others.
+  INK_ARENA_POISON(mark.run, mark.run_size);
+  arena->run = mark.run;
+  arena->run_size = mark.run_size;
   if (chunk != NULL) {
     INK_ARENA_POISON((unsigned char*)chunk->data + mark.used, chunk->used - mark.used);
     chunk->used = mark.used;

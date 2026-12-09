@@ -120,7 +120,7 @@ nk_error_t ink_compiler_alloc_slow(ink_compiler_t* compiler, ink_arena_t* arena,
 /** Not initialized. */
 static inline nk_error_t ink_compiler_alloc(ink_compiler_t* compiler, ink_arena_t* arena, size_t size, void** out_ptr) {
   size_t aligned_size = ink_arena_align_up(size == 0 ? 1 : size);
-  if (ink_arena_has_room(arena, size) && ink_arena_no_free_object(arena, aligned_size)) {
+  if (ink_arena_fits(arena, size) && ink_arena_no_free_object(arena, aligned_size)) {
     *out_ptr = ink_arena_bump(arena, aligned_size);
     return NK_SUCCESS;
   }
@@ -160,6 +160,32 @@ static inline nk_error_t ink_compiler_alloc_items(
     return err;
   }
   *cap = len;
+  return NK_SUCCESS;
+}
+
+/**
+ * An array of `size` bytes and its `len` items (1 or more) after it, in one
+ * object. Not initialized.
+ */
+static inline nk_error_t ink_compiler_alloc_with_items(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  size_t size,
+  size_t len,
+  size_t item_size,
+  void** out_array,
+  void** out_items
+) {
+  INK_ASSERT(len > 0);
+  size_t offset = ink_arena_align_up(size);
+  if (len > (SIZE_MAX - offset) / item_size) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  nk_error_t err = ink_compiler_alloc(compiler, arena, offset + len * item_size, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_items = (unsigned char*)*out_array + offset;
   return NK_SUCCESS;
 }
 

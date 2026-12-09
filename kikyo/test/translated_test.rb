@@ -386,6 +386,15 @@ class TranslatedCompilerTest < Minitest::Test
     assert_operator trees, :>, 2000
   end
 
+  # More children than the first items of the stacks of the reader of the tree.
+  def test_trees_of_wide_patterns
+    alternation = Array.new(40) { "a#{it}" }.join('|')
+    ranges = Array.new(40) { format('\\x{%x}-\\x{%x}', 0x100 + (2 * it), 0x101 + (2 * it)) }.join
+    ["(?:#{alternation})+", "[#{ranges}]", "[a[#{ranges}]&&[^\\x{110}]]"].each do |source|
+      assert tree_of_checked?(source.b, Naraku::Encoding::UTF_8, {}), source
+    end
+  end
+
   def test_builds_of_the_trees
     builds = Hash.new(0)
     parser_patterns.each do |bytes, enc, options|

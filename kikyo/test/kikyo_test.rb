@@ -96,7 +96,7 @@ class KikyoTest < Minitest::Test
       INK_ASSERT(i <= SIZE_MAX / 2);
         size_t k = i * 2;
         size_t j = k;
-        uint32_t value;
+        uint32_t value = 0;
         INK_ASSERT(k >= 1);
         if (j > k - 1) {
           INK_ASSERT(x >= 0);
@@ -146,7 +146,7 @@ class KikyoTest < Minitest::Test
     assert_includes c, <<~C
       err = ink_code_range_array_dup(compiler, scratch, ranges, &sorted);
         if (err != NK_SUCCESS) {
-          return ink_compiler_leave(scratch, scratch_mark, err);
+          goto leave;
         }
         err = ink_code_range_array_sort(compiler, scratch, sorted, ink_sample_first_after_block, NULL);
     C
@@ -181,7 +181,7 @@ class KikyoTest < Minitest::Test
     RUBY
     assert_includes header, 'nk_error_t ink_sample_single(ink_compiler_t* compiler, ink_arena_t* arena, uint32_t code, ink_u32_array_t** out_result);'
     assert_includes c, <<~C
-      ink_u32_array_t* result;
+      ink_u32_array_t* result = NULL;
         err = ink_u32_array_new(compiler, arena, &result);
         if (err != NK_SUCCESS) {
           return err;
@@ -197,7 +197,7 @@ class KikyoTest < Minitest::Test
       ink_u32_array_t* single = NULL;
         err = ink_sample_single(compiler, scratch, code, &single);
         if (err != NK_SUCCESS) {
-          return ink_compiler_leave(scratch, scratch_mark, err);
+          goto leave;
         }
         *out_result = single->len;
     C
@@ -244,7 +244,7 @@ class KikyoTest < Minitest::Test
           } else {
             err = ink_u32_array_new(compiler, arena, &lasts);
             if (err != NK_SUCCESS) {
-              return ink_compiler_leave(scratch, scratch_mark, err);
+              goto leave;
             }
             err = ink_u32_to_u32_array_map_put(compiler, arena, result, first, lasts);
     C
@@ -329,10 +329,12 @@ class KikyoTest < Minitest::Test
       ink_u32_array_t* single = NULL;
         err = ink_sample_single(compiler, scratch, code, &single);
         if (err != NK_SUCCESS) {
-          return ink_compiler_leave(scratch, scratch_mark, err);
+          goto leave;
         }
         ink_u32_array_t* single_2 = NULL;
-        return ink_compiler_leave(scratch, scratch_mark, ink_sample_single(compiler, scratch, code, &single_2));
+        err = ink_sample_single(compiler, scratch, code, &single_2);
+      leave:
+        return ink_compiler_leave(scratch, scratch_mark, err);
     C
   end
 
@@ -547,7 +549,7 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'err = ink_u32_array_array_of_strings(compiler, arena, strings, out_result);'
     assert_includes header, 'err = ink_u32_array_from(compiler, arena, &strings.data[i + 1], strings.data[i], &string);'
     assert_includes c, "err = ink_sample_ranges(compiler, scratch, enc, cache, prop, &ranges);\n  if (err != NK_SUCCESS) {\n    " \
-                       "return ink_compiler_leave(scratch, scratch_mark, err);\n"
+                       "goto leave;\n"
     assert_includes c, "nk_encoding_cache_t* cache = nk_encoding_cache_new();\n  if (cache == NULL) {\n    return false;\n"
   end
 
@@ -985,7 +987,7 @@ class KikyoTest < Minitest::Test
       void* allocated = NULL;
         err = ink_compiler_alloc(compiler, scratch, sizeof(ink_sample_counter_t), &allocated);
         if (err != NK_SUCCESS) {
-          return ink_compiler_leave(scratch, scratch_mark, err);
+          goto leave;
         }
         ink_sample_counter_t* counter = (ink_sample_counter_t*)allocated;
         *counter = (ink_sample_counter_t){0};
@@ -1080,7 +1082,7 @@ class KikyoTest < Minitest::Test
       end
     RUBY
     assert_includes c, "  } else {\n    ink_u32_array_t* copy = NULL;\n"
-    assert_includes c, "      }\n    }\n  }\n  return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);\n"
+    assert_includes c, "      }\n    }\n  }\n  err = NK_SUCCESS;\nleave:\n  return ink_compiler_leave(scratch, scratch_mark, err);\n"
   end
 
   def test_a_field_of_a_struct_of_the_c_api_and_negative_integers
@@ -1496,7 +1498,7 @@ class KikyoTest < Minitest::Test
         uint32_t* out_result
       ) {
         nk_error_t err;
-        ink_sample_table_t* table;
+        ink_sample_table_t* table = NULL;
         ink_compiler_begin_stage(compiler);
         err = ink_sample_build(compiler, arena, codes, &table);
         if (err != NK_SUCCESS) {
@@ -1509,7 +1511,7 @@ class KikyoTest < Minitest::Test
         if (err != NK_SUCCESS) {
           return err;
         }
-        ink_sample_made_t made;
+        ink_sample_made_t made = (ink_sample_made_t){0};
         ink_compiler_begin_stage(compiler);
         made = ink_sample_made_of(table);
         ink_compiler_copy_stage(compiler);

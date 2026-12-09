@@ -108,6 +108,11 @@ module Kikyo
         @lines << (text.empty? ? '' : "#{indent_text}#{text}")
       end
 
+      # A label of the body of a function, out of its indentation as clang-format writes it.
+      def label(name)
+        @lines << "#{name}:"
+      end
+
       def indented
         @indent += 1
         yield

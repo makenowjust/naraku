@@ -4,7 +4,7 @@ require_relative 'c_code'
 
 module Kikyo
   # The arenas of the places of a function for `CEmitter`, the release of
-  # its `scratch` at its returns, and its `clear`s.
+  # its `scratch` at its exit, and its `clear`s.
   module CArenas
     include CCode
 
@@ -13,13 +13,24 @@ module Kikyo
     # The C of the arena of the place `ir`: `arena` or `scratch`.
     def arena_for(ir) = text(@escapes_of.arena_of(ir))
 
-    # The C of a value that the function returns, after the release of its
-    # `scratch` if it releases it.
-    def leave(value)
+    # Returns `value`. A function that releases its `scratch` goes to its
+    # exit with it in `err`, so that the release is written once.
+    def leave(out, value)
       value = text(value) if value.is_a?(String)
-      return value unless @releases
+      return out.statement('return ', value, ';') unless @releases
 
-      Call.new('ink_compiler_leave', [text('scratch'), text('scratch_mark'), value])
+      out.statement('err = ', value, ';') unless value.flat == 'err'
+      out.line('goto leave;')
+      @left = true
+    end
+
+    # The exit of a function that went to it, where it releases its `scratch`.
+    def exit_label(out)
+      return unless @left
+
+      out.lines.pop if out.lines.last == "#{out.indent_text}goto leave;"
+      out.label('leave')
+      out.line('return ink_compiler_leave(scratch, scratch_mark, err);')
     end
 
     # Empties `object` of `clear`, after the objects `contents` that its items
@@ -50,7 +61,7 @@ module Kikyo
 
     def return_on_error(out)
       out.line('if (err != NK_SUCCESS) {')
-      out.indented { out.statement('return ', leave('err'), ';') }
+      out.indented { leave(out, 'err') }
       out.line('}')
     end
   end

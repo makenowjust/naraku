@@ -831,8 +831,7 @@ module Naraku
       #: (Array[state] states, usize start) -> rooted
       def reverse(states, start)
         starts, preds = predecessors(states)
-        @states = []
-        states.size.times { @states << [:goto, 0, 0, 0] }
+        @states = Array.new(states.size, [:goto, 0, 0, 0])
         ways = [] #: Array[usize]
         states.size.times do |y|
           ways.pop until ways.empty?
@@ -844,7 +843,7 @@ module Naraku
             k += 1
           end
           ways << new_state(:match, 0, 0, 0) if y == start
-          @states[y][2] = ways.empty? ? new_state(:fail, 0, 0, 0) : choices(ways)
+          @states[y] = [:goto, 0, ways.empty? ? new_state(:fail, 0, 0, 0) : choices(ways), 0]
         end
         matches = [] #: Array[usize]
         states.each_with_index { |(op, _, _, _), i| matches << i if op == :match }

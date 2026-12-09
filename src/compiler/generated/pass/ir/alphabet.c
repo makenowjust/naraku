@@ -37,25 +37,25 @@ nk_error_t ink_alphabet_of(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u32_array_t* classes = NULL;
-  ink_range_array_array_t* sets;
+  ink_range_array_array_t* sets = NULL;
   err = ink_range_array_array_new(compiler, scratch, &sets);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
-  ink_range_array_array_t* builtin_sets;
+  ink_range_array_array_t* builtin_sets = NULL;
   err = ink_range_array_array_new(compiler, scratch, &builtin_sets);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
-  ink_u32_array_t* keys;
+  ink_u32_array_t* keys = NULL;
   err = ink_u32_array_new(compiler, scratch, &keys);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
-  ink_u32_array_t* codes;
+  ink_u32_array_t* codes = NULL;
   err = ink_u32_array_new(compiler, scratch, &codes);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   bool lines = false;
   bool loose = false;
@@ -66,7 +66,7 @@ nk_error_t ink_alphabet_of(
       case INK_NFA_CODE:
         err = ink_u32_array_push(compiler, scratch, codes, arg);
         if (err != NK_SUCCESS) {
-          return ink_compiler_leave(scratch, scratch_mark, err);
+          goto leave;
         }
         break;
       case INK_NFA_SET:
@@ -77,16 +77,16 @@ nk_error_t ink_alphabet_of(
         if (key == UINT64_MAX) {
           err = ink_range_array_array_push(compiler, scratch, sets, ir->sets->items[arg]);
           if (err != NK_SUCCESS) {
-            return ink_compiler_leave(scratch, scratch_mark, err);
+            goto leave;
           }
         } else if (!ink_u32_array_include(keys, (uint32_t)key)) {
           err = ink_u32_array_push(compiler, scratch, keys, (uint32_t)key);
           if (err != NK_SUCCESS) {
-            return ink_compiler_leave(scratch, scratch_mark, err);
+            goto leave;
           }
           err = ink_range_array_array_push(compiler, scratch, builtin_sets, ir->sets->items[arg]);
           if (err != NK_SUCCESS) {
-            return ink_compiler_leave(scratch, scratch_mark, err);
+            goto leave;
           }
         }
         break;
@@ -96,11 +96,11 @@ nk_error_t ink_alphabet_of(
         ink_range_array_t* peek_set = NULL;
         err = ink_alphabet_peek_set(compiler, arena, ir->strs->items[arg], &peek_set);
         if (err != NK_SUCCESS) {
-          return ink_compiler_leave(scratch, scratch_mark, err);
+          goto leave;
         }
         err = ink_range_array_array_push(compiler, scratch, sets, peek_set);
         if (err != NK_SUCCESS) {
-          return ink_compiler_leave(scratch, scratch_mark, err);
+          goto leave;
         }
         break;
       }
@@ -117,10 +117,10 @@ nk_error_t ink_alphabet_of(
     }
   }
   if (lines) {
-    ink_range_array_t* array;
+    ink_range_array_t* array = NULL;
     err = ink_range_array_new(compiler, arena, &array);
     if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
+      goto leave;
     }
     err = ink_range_array_push(
       compiler,
@@ -129,11 +129,11 @@ nk_error_t ink_alphabet_of(
       (nk_range_t){.first = INK_ALPHABET_NEWLINE, .last = INK_ALPHABET_NEWLINE}
     );
     if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
+      goto leave;
     }
     err = ink_range_array_array_push(compiler, scratch, sets, array);
     if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
+      goto leave;
     }
   }
   if (keys->len > INK_ALPHABET_MAX_BUILTINS) {
@@ -141,71 +141,73 @@ nk_error_t ink_alphabet_of(
       ink_range_array_t* item = builtin_sets->items[i];
       err = ink_range_array_array_push(compiler, scratch, sets, item);
       if (err != NK_SUCCESS) {
-        return ink_compiler_leave(scratch, scratch_mark, err);
+        goto leave;
       }
     }
     ink_u32_array_clear(compiler, keys);
   }
   err = ink_range_array_array_uniq(compiler, scratch, sets, &sets);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   ink_u32_array_t* unique = NULL;
   err = ink_u32_array_uniq(compiler, scratch, codes, &unique);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   err = ink_u32_array_dup(compiler, scratch, unique, &codes);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   err = ink_u32_array_sort(compiler, scratch, codes, ink_alphabet_of_block, NULL);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
-  uint32_t limit;
+  uint32_t limit = 0;
   if (loose) {
     limit = INK_ALPHABET_MAX_CLASSES - 3;
   } else {
     limit = INK_ALPHABET_MAX_CLASSES - 2;
   }
-  ink_u32_array_t* intervals;
+  ink_u32_array_t* intervals = NULL;
   err = ink_u32_array_new(compiler, scratch, &intervals);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   if (keys->len == 0) {
     err = ink_alphabet_intervals_of(compiler, scratch, sets, codes, &intervals);
     if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
+      goto leave;
     }
     err = ink_alphabet_classes_of(compiler, scratch, intervals, sets, codes, limit, &classes);
     if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
+      goto leave;
     }
   } else {
-    ink_u32_array_t* base;
+    ink_u32_array_t* base = NULL;
     err = ink_alphabet_builtin_classes(compiler, scratch, builtin_sets, keys, enc, encoding_cache, &base);
     if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
+      goto leave;
     }
     if (base->items[0] == 0) {
       *out_result = (ink_alphabet_classes_optional_t){.present = false};
-      return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+      err = NK_SUCCESS;
+      goto leave;
     }
     err = ink_alphabet_refined(compiler, scratch, base, sets, codes, limit, intervals, &classes);
     if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
+      goto leave;
     }
   }
   if (classes == NULL) {
     *out_result = (ink_alphabet_classes_optional_t){.present = false};
-    return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+    err = NK_SUCCESS;
+    goto leave;
   }
   INK_ASSERT(classes->len > 0);
   INK_ASSERT((int64_t)ink_u32_array_max(classes) + 1 <= UINT32_MAX);
   uint32_t num_codes = (uint32_t)((int64_t)ink_u32_array_max(classes) + 1);
-  int64_t num;
+  int64_t num = 0;
   if (loose) {
     num = (int64_t)num_codes + 3;
   } else {
@@ -213,7 +215,7 @@ nk_error_t ink_alphabet_of(
   }
   INK_ASSERT(ink_u32_array_bsearch_index(intervals, ink_alphabet_of_block_2, NULL) >= 1);
   size_t newline = ink_u32_array_bsearch_index(intervals, ink_alphabet_of_block_2, NULL) - 1;
-  int64_t final_newline;
+  int64_t final_newline = 0;
   if (loose) {
     final_newline = (int64_t)num_codes + 2;
   } else {
@@ -228,11 +230,11 @@ nk_error_t ink_alphabet_of(
   ink_alphabet_class_range_array_t* merge = NULL;
   err = ink_alphabet_merge(compiler, scratch, intervals, classes, &merge);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   err = ink_alphabet_class_range_array_flatten(compiler, arena, merge, &flat);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   *out_result = (ink_alphabet_classes_optional_t){
     .present = true,
@@ -244,7 +246,9 @@ nk_error_t ink_alphabet_of(
       .ranges = flat,
     },
   };
-  return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+  err = NK_SUCCESS;
+leave:
+  return ink_compiler_leave(scratch, scratch_mark, err);
 }
 
 nk_error_t ink_alphabet_peek_set(
@@ -255,7 +259,7 @@ nk_error_t ink_alphabet_peek_set(
 ) {
   nk_error_t err;
   bool other = table->items[256] % 2 != 0;
-  ink_range_array_t* ranges;
+  ink_range_array_t* ranges = NULL;
   err = ink_range_array_new(compiler, arena, &ranges);
   if (err != NK_SUCCESS) {
     return err;
@@ -305,14 +309,14 @@ nk_error_t ink_alphabet_intervals_of(
   nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_u32_array_t* cuts;
+  ink_u32_array_t* cuts = NULL;
   err = ink_u32_array_new(compiler, scratch, &cuts);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   err = ink_u32_array_push(compiler, scratch, cuts, 0);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   for (size_t i = 0; i < sets->len; i++) {
     ink_range_array_t* ranges = sets->items[i];
@@ -320,13 +324,13 @@ nk_error_t ink_alphabet_intervals_of(
       nk_range_t range = ranges->items[j];
       err = ink_u32_array_push(compiler, scratch, cuts, range.first);
       if (err != NK_SUCCESS) {
-        return ink_compiler_leave(scratch, scratch_mark, err);
+        goto leave;
       }
       if (range.last < INK_CODE_RANGES_MAX_CODE) {
         INK_ASSERT((int64_t)range.last + 1 <= UINT32_MAX);
         err = ink_u32_array_push(compiler, scratch, cuts, (uint32_t)((int64_t)range.last + 1));
         if (err != NK_SUCCESS) {
-          return ink_compiler_leave(scratch, scratch_mark, err);
+          goto leave;
         }
       }
     }
@@ -335,40 +339,42 @@ nk_error_t ink_alphabet_intervals_of(
     uint32_t code = codes->items[i];
     err = ink_u32_array_push(compiler, scratch, cuts, code);
     if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
+      goto leave;
     }
     if (code < INK_CODE_RANGES_MAX_CODE) {
       INK_ASSERT((int64_t)code + 1 <= UINT32_MAX);
       err = ink_u32_array_push(compiler, scratch, cuts, (uint32_t)((int64_t)code + 1));
       if (err != NK_SUCCESS) {
-        return ink_compiler_leave(scratch, scratch_mark, err);
+        goto leave;
       }
     }
   }
   err = ink_u32_array_dup(compiler, scratch, cuts, &cuts);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   err = ink_u32_array_sort(compiler, scratch, cuts, ink_alphabet_intervals_of_block, NULL);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
-  ink_u32_array_t* intervals;
+  ink_u32_array_t* intervals = NULL;
   err = ink_u32_array_new(compiler, arena, &intervals);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   for (size_t i = 0; i < cuts->len; i++) {
     uint32_t item = cuts->items[i];
     if (intervals->len == 0 || intervals->items[intervals->len - 1] != item) {
       err = ink_u32_array_push(compiler, arena, intervals, item);
       if (err != NK_SUCCESS) {
-        return ink_compiler_leave(scratch, scratch_mark, err);
+        goto leave;
       }
     }
   }
   *out_result = intervals;
-  return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+  err = NK_SUCCESS;
+leave:
+  return ink_compiler_leave(scratch, scratch_mark, err);
 }
 
 /**
@@ -421,16 +427,16 @@ nk_error_t ink_alphabet_classes_of(
   nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_usize_array_t* parts;
+  ink_usize_array_t* parts = NULL;
   err = ink_usize_array_new(compiler, scratch, &parts);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
-  ink_usize_array_t* sizes;
+  ink_usize_array_t* sizes = NULL;
   INK_ASSERT(codes->len <= SIZE_MAX - 1);
   err = ink_usize_array_new_filled(compiler, scratch, codes->len + 1, 0, &sizes);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   size_t k = 0;
   for (size_t i = 0; i < intervals->len; i++) {
@@ -439,7 +445,7 @@ nk_error_t ink_alphabet_classes_of(
       INK_ASSERT(k <= SIZE_MAX - 1);
       k += 1;
     }
-    size_t part;
+    size_t part = 0;
     if (k < codes->len && codes->items[k] == first) {
       part = k;
     } else {
@@ -447,16 +453,14 @@ nk_error_t ink_alphabet_classes_of(
     }
     err = ink_usize_array_push(compiler, scratch, parts, part);
     if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
+      goto leave;
     }
     INK_ASSERT(sizes->items[part] <= SIZE_MAX - 1);
     sizes->items[part] = sizes->items[part] + 1;
   }
-  return ink_compiler_leave(
-    scratch,
-    scratch_mark,
-    ink_alphabet_parted(compiler, arena, intervals, parts, sizes, sets, limit, out_result)
-  );
+  err = ink_alphabet_parted(compiler, arena, intervals, parts, sizes, sets, limit, out_result);
+leave:
+  return ink_compiler_leave(scratch, scratch_mark, err);
 }
 
 nk_error_t ink_alphabet_parted(
@@ -482,22 +486,23 @@ nk_error_t ink_alphabet_parted(
   }
   if (count > limit) {
     *out_result = NULL;
-    return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+    err = NK_SUCCESS;
+    goto leave;
   }
-  ink_usize_array_t* had;
+  ink_usize_array_t* had = NULL;
   err = ink_usize_array_new_filled(compiler, scratch, sizes->len, 0, &had);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
-  ink_usize_optional_array_t* split;
+  ink_usize_optional_array_t* split = NULL;
   err = ink_usize_optional_array_new_filled(compiler, scratch, sizes->len, SIZE_MAX, &split);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
-  ink_usize_array_t* touched;
+  ink_usize_array_t* touched = NULL;
   err = ink_usize_array_new(compiler, scratch, &touched);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   for (size_t j = 0; j < sets->len; j++) {
     ink_range_array_t* ranges = sets->items[j];
@@ -510,7 +515,7 @@ nk_error_t ink_alphabet_parted(
         if (had->items[part] == 0) {
           err = ink_usize_array_push(compiler, scratch, touched, part);
           if (err != NK_SUCCESS) {
-            return ink_compiler_leave(scratch, scratch_mark, err);
+            goto leave;
           }
         }
         INK_ASSERT(had->items[part] <= SIZE_MAX - 1);
@@ -528,22 +533,23 @@ nk_error_t ink_alphabet_parted(
       split->items[part] = sizes->len;
       err = ink_usize_array_push(compiler, arena, sizes, 0);
       if (err != NK_SUCCESS) {
-        return ink_compiler_leave(scratch, scratch_mark, err);
+        goto leave;
       }
       err = ink_usize_array_push(compiler, scratch, had, 0);
       if (err != NK_SUCCESS) {
-        return ink_compiler_leave(scratch, scratch_mark, err);
+        goto leave;
       }
       err = ink_usize_optional_array_push(compiler, scratch, split, SIZE_MAX);
       if (err != NK_SUCCESS) {
-        return ink_compiler_leave(scratch, scratch_mark, err);
+        goto leave;
       }
       INK_ASSERT(count <= SIZE_MAX - 1);
       count += 1;
     }
     if (count > limit) {
       *out_result = NULL;
-      return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+      err = NK_SUCCESS;
+      goto leave;
     }
     i = 0;
     for (size_t k = 0; k < ranges->len; k++) {
@@ -572,15 +578,15 @@ nk_error_t ink_alphabet_parted(
       split->items[part] = SIZE_MAX;
     }
   }
-  ink_u32_optional_array_t* ids;
+  ink_u32_optional_array_t* ids = NULL;
   err = ink_u32_optional_array_new_filled(compiler, scratch, sizes->len, UINT64_MAX, &ids);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
-  ink_u32_array_t* classes;
+  ink_u32_array_t* classes = NULL;
   err = ink_u32_array_new(compiler, arena, &classes);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   uint32_t next_id = 0;
   for (size_t j = 0; j < parts->len; j++) {
@@ -590,19 +596,21 @@ nk_error_t ink_alphabet_parted(
       ids->items[part] = next_id;
       err = ink_u32_array_push(compiler, arena, classes, next_id);
       if (err != NK_SUCCESS) {
-        return ink_compiler_leave(scratch, scratch_mark, err);
+        goto leave;
       }
       INK_ASSERT((int64_t)next_id + 1 <= UINT32_MAX);
       next_id += 1;
     } else {
       err = ink_u32_array_push(compiler, arena, classes, (uint32_t)id);
       if (err != NK_SUCCESS) {
-        return ink_compiler_leave(scratch, scratch_mark, err);
+        goto leave;
       }
     }
   }
   *out_result = classes;
-  return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+  err = NK_SUCCESS;
+leave:
+  return ink_compiler_leave(scratch, scratch_mark, err);
 }
 
 /**
@@ -631,38 +639,41 @@ nk_error_t ink_alphabet_builtin_classes(
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   err = ink_u32_array_dup(compiler, scratch, keys, &keys);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   err = ink_u32_array_sort(compiler, scratch, keys, ink_alphabet_builtin_classes_block, NULL);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   ink_u32_array_t* cached = NULL;
   const uint32_t* classes = NULL;
   size_t classes_len = 0;
   err = ink_encoding_cached_alphabet(enc, encoding_cache, keys->items, keys->len, &classes, &classes_len);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   err = ink_u32_array_view(compiler, arena, classes, classes_len, &cached);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   if (cached->len != 0) {
     *out_result = cached;
-    return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+    err = NK_SUCCESS;
+    goto leave;
   }
-  ink_u32_array_t* base;
+  ink_u32_array_t* base = NULL;
   err = ink_alphabet_swept(compiler, arena, sets, &base);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   err = ink_encoding_cache_alphabet(enc, encoding_cache, keys->items, keys->len, base->items, base->len);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   *out_result = base;
-  return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+  err = NK_SUCCESS;
+leave:
+  return ink_compiler_leave(scratch, scratch_mark, err);
 }
 
 nk_error_t ink_alphabet_swept(
@@ -674,24 +685,24 @@ nk_error_t ink_alphabet_swept(
   nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_usize_array_t* nexts;
+  ink_usize_array_t* nexts = NULL;
   err = ink_usize_array_new_filled(compiler, scratch, sets->len, 0, &nexts);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
-  ink_alphabet_builtin_bits_array_t* classes;
+  ink_alphabet_builtin_bits_array_t* classes = NULL;
   err = ink_alphabet_builtin_bits_array_new(compiler, scratch, &classes);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
-  ink_u32_array_t* base;
+  ink_u32_array_t* base = NULL;
   err = ink_u32_array_new(compiler, arena, &base);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   err = ink_u32_array_push(compiler, arena, base, 0);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   ink_alphabet_builtin_bits_t inside = (ink_alphabet_builtin_bits_t){{0}};
   uint32_t code = 0;
@@ -718,17 +729,17 @@ nk_error_t ink_alphabet_swept(
     if (klass == classes->len) {
       err = ink_alphabet_builtin_bits_array_push(compiler, scratch, classes, inside);
       if (err != NK_SUCCESS) {
-        return ink_compiler_leave(scratch, scratch_mark, err);
+        goto leave;
       }
     }
     if (base->len == 1 || base->items[base->len - 1] != klass) {
       err = ink_u32_array_push(compiler, arena, base, code);
       if (err != NK_SUCCESS) {
-        return ink_compiler_leave(scratch, scratch_mark, err);
+        goto leave;
       }
       err = ink_u32_array_push(compiler, arena, base, klass);
       if (err != NK_SUCCESS) {
-        return ink_compiler_leave(scratch, scratch_mark, err);
+        goto leave;
       }
     }
     if (upcoming == UINT64_MAX) {
@@ -739,18 +750,21 @@ nk_error_t ink_alphabet_swept(
   if (classes->len > INK_ALPHABET_MAX_CLASSES - 2) {
     err = ink_u32_array_new(compiler, arena, out_result);
     if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
+      goto leave;
     }
     err = ink_u32_array_push(compiler, arena, *out_result, 0);
     if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
+      goto leave;
     }
-    return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+    err = NK_SUCCESS;
+    goto leave;
   }
   INK_ASSERT(classes->len <= UINT32_MAX);
   base->items[0] = (uint32_t)classes->len;
   *out_result = base;
-  return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+  err = NK_SUCCESS;
+leave:
+  return ink_compiler_leave(scratch, scratch_mark, err);
 }
 
 uint64_t ink_alphabet_bound(ink_range_array_t* ranges, size_t i) {
@@ -762,7 +776,7 @@ uint64_t ink_alphabet_bound(ink_range_array_t* ranges, size_t i) {
   if (i % 2 == 0) {
     return range.first;
   }
-  uint64_t value;
+  uint64_t value = UINT64_MAX;
   if (range.last < INK_CODE_RANGES_MAX_CODE) {
     INK_ASSERT((int64_t)range.last + 1 <= UINT32_MAX);
     value = (uint32_t)((int64_t)range.last + 1);
@@ -786,21 +800,21 @@ nk_error_t ink_alphabet_refined(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   uint32_t first = 0;
-  ink_u32_array_t* cuts;
+  ink_u32_array_t* cuts = NULL;
   err = ink_alphabet_intervals_of(compiler, scratch, sets, codes, &cuts);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
-  ink_usize_array_t* parts;
+  ink_usize_array_t* parts = NULL;
   err = ink_usize_array_new(compiler, scratch, &parts);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
-  ink_usize_array_t* sizes;
+  ink_usize_array_t* sizes = NULL;
   INK_ASSERT(codes->len <= SIZE_MAX - base->items[0]);
   err = ink_usize_array_new_filled(compiler, scratch, codes->len + base->items[0], 0, &sizes);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   size_t b = 1;
   size_t c = 0;
@@ -824,13 +838,13 @@ nk_error_t ink_alphabet_refined(
     }
     err = ink_u32_array_push(compiler, arena, intervals, first);
     if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
+      goto leave;
     }
     while (k < codes->len && codes->items[k] < first) {
       INK_ASSERT(k <= SIZE_MAX - 1);
       k += 1;
     }
-    size_t part;
+    size_t part = 0;
     if (k < codes->len && codes->items[k] == first) {
       part = k;
     } else {
@@ -839,16 +853,14 @@ nk_error_t ink_alphabet_refined(
     }
     err = ink_usize_array_push(compiler, scratch, parts, part);
     if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
+      goto leave;
     }
     INK_ASSERT(sizes->items[part] <= SIZE_MAX - 1);
     sizes->items[part] = sizes->items[part] + 1;
   }
-  return ink_compiler_leave(
-    scratch,
-    scratch_mark,
-    ink_alphabet_parted(compiler, arena, intervals, parts, sizes, sets, limit, out_result)
-  );
+  err = ink_alphabet_parted(compiler, arena, intervals, parts, sizes, sets, limit, out_result);
+leave:
+  return ink_compiler_leave(scratch, scratch_mark, err);
 }
 
 nk_error_t ink_alphabet_merge(
@@ -859,7 +871,7 @@ nk_error_t ink_alphabet_merge(
   ink_alphabet_class_range_array_t** out_result
 ) {
   nk_error_t err;
-  ink_alphabet_class_range_array_t* ranges;
+  ink_alphabet_class_range_array_t* ranges = NULL;
   err = ink_alphabet_class_range_array_new(compiler, arena, &ranges);
   if (err != NK_SUCCESS) {
     return err;

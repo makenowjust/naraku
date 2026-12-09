@@ -21,7 +21,7 @@ module Kikyo
           @out.line("#{Types.c_value(call.type)} #{name} = #{Types.c_zero(call.type)};")
           result = text("&#{name}")
         end
-        return @out.statement('return ', leave(fallible_call(call, result)), ';') if tail
+        return leave(@out, fallible_call(call, result)) if tail
 
         call_checked(fallible_call(call, result))
       else
@@ -62,7 +62,7 @@ module Kikyo
       local = ir.target&.local
       result = nil
       if local
-        @out.line("#{Types.c_value(local.type)} #{local.c_name};") unless @declared[local]
+        @out.line("#{Types.c_value(local.type)} #{local.c_name} = #{Types.c_zero(local.type)};") unless @declared[local]
         @declared[local] = true
         result = text("&#{local.c_name}")
       end
@@ -74,7 +74,7 @@ module Kikyo
         @out.line('if (err != NK_SUCCESS) {')
         @out.indented do
           @out.line('ink_compiler_fail_stage(compiler);')
-          @out.statement('return ', leave('err'), ';')
+          leave(@out, 'err')
         end
         @out.line('}')
       else
@@ -102,7 +102,7 @@ module Kikyo
         @out.indented { block(clause.handler, @placement.id_of(clause.handler)) }
         @out.line('}')
       end
-      @out.statement('return ', leave('err'), ';')
+      leave(@out, 'err')
     end
   end
 end

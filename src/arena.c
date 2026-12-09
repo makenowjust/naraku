@@ -69,6 +69,8 @@ static void reset_free_lists(ink_arena_t* arena) {
   arena->free_count = 0;
   arena->free_floor = 0;
   arena->borrowed = NULL;
+  arena->run = NULL;
+  arena->run_size = 0;
 }
 
 void ink_arena_init(ink_arena_t* arena, size_t size_limit) {
@@ -240,6 +242,22 @@ static void* take_first(ink_arena_t* arena, unsigned k, size_t size, size_t numb
   return ptr;
 }
 
+// The rest of a free object cut: the run if it is larger than the run, whose
+// rest goes to the free lists.
+static void cut(ink_arena_t* arena, unsigned char* rest, size_t size) {
+  if (size > arena->run_size) {
+    unsigned char* run = arena->run;
+    size_t run_size = arena->run_size;
+    arena->run = rest;
+    arena->run_size = size;
+    rest = run;
+    size = run_size;
+  }
+  if (size >= FREE_MIN_SIZE) {
+    push_free(arena, rest, size, arena->free_count++);
+  }
+}
+
 static void* take_free(ink_arena_t* arena, size_t aligned_size) {
   unsigned k = free_class(aligned_size);
   unsigned long long classes = (arena->free_classes & (arena->fresh_classes | BORROW_CLASSES)) >> k;
@@ -257,9 +275,7 @@ static void* take_free(ink_arena_t* arena, size_t aligned_size) {
       arena->fresh_classes &= ~(1ULL << k);
     }
     if (ptr != NULL) {
-      if (size - aligned_size >= FREE_MIN_SIZE) {
-        push_free(arena, (unsigned char*)ptr + aligned_size, size - aligned_size, arena->free_count++);
-      }
+      cut(arena, (unsigned char*)ptr + aligned_size, size - aligned_size);
       ARENA_UNPOISON(ptr, aligned_size);
       return ptr;
     }
@@ -276,6 +292,10 @@ ARENA_SLOW_PATH nk_error_t ink_arena_alloc_slow(ink_arena_t* arena, size_t size,
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
   size_t aligned_size = align_up(size == 0 ? 1 : size);
+  if (size < arena->run_size) {
+    *out_ptr = ink_arena_take_run(arena, aligned_size);
+    return NK_SUCCESS;
+  }
   if (arena->free_classes != 0) {
     void* ptr = take_free(arena, aligned_size);
     if (ptr != NULL) {
@@ -420,6 +440,9 @@ void ink_arena_release_slow(ink_arena_t* arena, ink_arena_mark_t mark) {
   arena->borrowed = mark.borrowed;
   arena->free_floor = mark.free_floor;
   arena->fresh_classes = mark.fresh_classes;
+  ARENA_POISON(mark.run, mark.run_size);
+  arena->run = mark.run;
+  arena->run_size = mark.run_size;
 
   ink_arena_chunk_t* chunk = arena->head;
   while (chunk != mark.head) {

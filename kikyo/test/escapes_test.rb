@@ -205,17 +205,17 @@ class EscapesTest < Minitest::Test
         nk_error_t err;
         ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
         ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-        ink_u32_array_t* t;
+        ink_u32_array_t* t = NULL;
         err = ink_u32_array_new(compiler, scratch, &t);
         if (err != NK_SUCCESS) {
-          return ink_compiler_leave(scratch, scratch_mark, err);
+          goto leave;
         }
-        ink_u32_array_t* out;
+        ink_u32_array_t* out = NULL;
         err = ink_u32_array_new(compiler, arena, &out);
     C
     assert_includes c, 'err = ink_u32_array_push(compiler, scratch, t, item);'
     assert_includes c, 'err = ink_u32_array_push(compiler, arena, out, item);'
-    assert_includes c, "  *out_result = out;\n  return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);\n}"
+    assert_includes c, "  *out_result = out;\n  err = NK_SUCCESS;\nleave:\n  return ink_compiler_leave(scratch, scratch_mark, err);\n}"
     assert_includes c, <<~C
       nk_error_t
       ink_sample_copy(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_array_t* a, ink_u32_array_t** out_result) {

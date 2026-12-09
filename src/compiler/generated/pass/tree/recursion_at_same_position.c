@@ -95,38 +95,39 @@ nk_error_t ink_recursion_at_same_position_find(
   nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_recursion_at_same_position_edge_array_t* edges;
+  ink_recursion_at_same_position_edge_array_t* edges = NULL;
   err = ink_recursion_at_same_position_entered_edges(compiler, scratch, self, &edges);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   if (edges->len == 0) {
     *out_result = SIZE_MAX;
-    return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+    err = NK_SUCCESS;
+    goto leave;
   }
   INK_ASSERT(self->tree->groups->len <= SIZE_MAX / 2);
   size_t num_keys = self->tree->groups->len * 2;
-  ink_bool_array_t* found;
+  ink_bool_array_t* found = NULL;
   err = ink_bool_array_new_filled(compiler, scratch, self->tree->nodes->len, false, &found);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
-  ink_bool_array_t* empty;
+  ink_bool_array_t* empty = NULL;
   err = ink_bool_array_new(compiler, scratch, &empty);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   for (size_t j = 0; j < edges->len; j++) {
     ink_recursion_at_same_position_edge_t item = edges->items[j];
     err = ink_bool_array_push(compiler, scratch, empty, item.reading.none);
     if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
+      goto leave;
     }
   }
-  ink_usize_array_t* empty_components;
+  ink_usize_array_t* empty_components = NULL;
   err = ink_recursion_at_same_position_components(compiler, scratch, self, edges, empty, &empty_components);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   for (size_t j = 0; j < edges->len; j++) {
     ink_recursion_at_same_position_edge_t edge = edges->items[j];
@@ -135,25 +136,25 @@ nk_error_t ink_recursion_at_same_position_find(
       found->items[edge.call] = true;
     }
   }
-  ink_usize_array_t* all;
+  ink_usize_array_t* all = NULL;
   ink_bool_array_t* value = NULL;
   err = ink_bool_array_new_filled(compiler, scratch, edges->len, true, &value);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   err = ink_recursion_at_same_position_components(compiler, scratch, self, edges, value, &all);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
-  ink_bool_array_t* forward;
+  ink_bool_array_t* forward = NULL;
   err = ink_bool_array_new_filled(compiler, scratch, num_keys, false, &forward);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
-  ink_bool_array_t* backward;
+  ink_bool_array_t* backward = NULL;
   err = ink_bool_array_new_filled(compiler, scratch, num_keys, false, &backward);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   for (size_t j = 0; j < edges->len; j++) {
     ink_recursion_at_same_position_edge_t edge = edges->items[j];
@@ -184,11 +185,14 @@ nk_error_t ink_recursion_at_same_position_find(
     if (call) {
       INK_ASSERT(i != SIZE_MAX);
       *out_result = i;
-      return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+      err = NK_SUCCESS;
+      goto leave;
     }
   }
   *out_result = SIZE_MAX;
-  return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+  err = NK_SUCCESS;
+leave:
+  return ink_compiler_leave(scratch, scratch_mark, err);
 }
 
 static size_t ink_recursion_at_same_position_key_of(uint32_t num, ink_direction_t dir) {
@@ -213,7 +217,7 @@ static nk_error_t ink_recursion_at_same_position_may_read_nodes(
 ) {
   nk_error_t err;
   ink_tree_node_array_t* nodes = self->tree->nodes;
-  ink_bool_array_t* may_read;
+  ink_bool_array_t* may_read = NULL;
   err = ink_bool_array_new_filled(compiler, arena, nodes->len, false, &may_read);
   if (err != NK_SUCCESS) {
     return err;
@@ -295,39 +299,39 @@ static nk_error_t ink_recursion_at_same_position_entered_edges(
   nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_bool_array_t* entered;
+  ink_bool_array_t* entered = NULL;
   INK_ASSERT(self->tree->groups->len <= SIZE_MAX / 2);
   err = ink_bool_array_new_filled(compiler, scratch, self->tree->groups->len * 2, false, &entered);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   size_t start = ink_recursion_at_same_position_key_of(0, INK_DIRECTION_FORWARD);
   entered->items[start] = true;
-  ink_usize_array_t* keys;
+  ink_usize_array_t* keys = NULL;
   err = ink_usize_array_new(compiler, scratch, &keys);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   err = ink_usize_array_push(compiler, scratch, keys, start);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
-  ink_recursion_at_same_position_edge_array_t* edges;
+  ink_recursion_at_same_position_edge_array_t* edges = NULL;
   err = ink_recursion_at_same_position_edge_array_new(compiler, arena, &edges);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
-  ink_recursion_at_same_position_visit_array_t* pending;
+  ink_recursion_at_same_position_visit_array_t* pending = NULL;
   err = ink_recursion_at_same_position_visit_array_new(compiler, scratch, &pending);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   size_t k = 0;
   while (k < keys->len) {
     size_t first = edges->len;
     err = ink_recursion_at_same_position_add_calls(compiler, arena, self, edges, pending, keys->items[k]);
     if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
+      goto leave;
     }
     while (first < edges->len) {
       size_t target = ink_recursion_at_same_position_target_of(self, edges->items[first]);
@@ -335,7 +339,7 @@ static nk_error_t ink_recursion_at_same_position_entered_edges(
         entered->items[target] = true;
         err = ink_usize_array_push(compiler, scratch, keys, target);
         if (err != NK_SUCCESS) {
-          return ink_compiler_leave(scratch, scratch_mark, err);
+          goto leave;
         }
       }
       INK_ASSERT(first <= SIZE_MAX - 1);
@@ -345,7 +349,9 @@ static nk_error_t ink_recursion_at_same_position_entered_edges(
     k += 1;
   }
   *out_result = edges;
-  return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+  err = NK_SUCCESS;
+leave:
+  return ink_compiler_leave(scratch, scratch_mark, err);
 }
 
 /**
@@ -602,34 +608,34 @@ static nk_error_t ink_recursion_at_same_position_components(
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   INK_ASSERT(self->tree->groups->len <= SIZE_MAX / 2);
   size_t num_keys = self->tree->groups->len * 2;
-  ink_usize_array_array_t* outgoing;
+  ink_usize_array_array_t* outgoing = NULL;
   err = ink_usize_array_array_new(compiler, scratch, &outgoing);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
-  ink_usize_array_array_t* incoming;
+  ink_usize_array_array_t* incoming = NULL;
   err = ink_usize_array_array_new(compiler, scratch, &incoming);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   for (size_t m = 0; m < num_keys; m++) {
     ink_usize_array_t* array = NULL;
     err = ink_usize_array_new(compiler, scratch, &array);
     if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
+      goto leave;
     }
     err = ink_usize_array_array_push(compiler, scratch, outgoing, array);
     if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
+      goto leave;
     }
     ink_usize_array_t* array_2 = NULL;
     err = ink_usize_array_new(compiler, scratch, &array_2);
     if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
+      goto leave;
     }
     err = ink_usize_array_array_push(compiler, scratch, incoming, array_2);
     if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
+      goto leave;
     }
   }
   for (size_t i = 0; i < edges->len; i++) {
@@ -639,33 +645,33 @@ static nk_error_t ink_recursion_at_same_position_components(
     }
     err = ink_usize_array_push(compiler, scratch, outgoing->items[edge.from], i);
     if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
+      goto leave;
     }
     err =
       ink_usize_array_push(compiler, scratch, incoming->items[ink_recursion_at_same_position_target_of(self, edge)], i);
     if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
+      goto leave;
     }
   }
-  ink_usize_array_t* order;
+  ink_usize_array_t* order = NULL;
   err = ink_usize_array_new(compiler, scratch, &order);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
-  ink_bool_array_t* visited;
+  ink_bool_array_t* visited = NULL;
   err = ink_bool_array_new_filled(compiler, scratch, num_keys, false, &visited);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   for (size_t root = 0; root < num_keys; root++) {
     if (visited->items[root]) {
       continue;
     }
     visited->items[root] = true;
-    ink_recursion_at_same_position_cursor_array_t* stack;
+    ink_recursion_at_same_position_cursor_array_t* stack = NULL;
     err = ink_recursion_at_same_position_cursor_array_new(compiler, scratch, &stack);
     if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
+      goto leave;
     }
     err = ink_recursion_at_same_position_cursor_array_push(
       compiler,
@@ -674,7 +680,7 @@ static nk_error_t ink_recursion_at_same_position_components(
       (ink_recursion_at_same_position_cursor_t){.key = root, .next = 0}
     );
     if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
+      goto leave;
     }
     while (stack->len != 0) {
       ink_recursion_at_same_position_cursor_t cursor = stack->items[stack->len - 1];
@@ -683,7 +689,7 @@ static nk_error_t ink_recursion_at_same_position_components(
       if (k == outgoing->items[key]->len) {
         err = ink_usize_array_push(compiler, scratch, order, key);
         if (err != NK_SUCCESS) {
-          return ink_compiler_leave(scratch, scratch_mark, err);
+          goto leave;
         }
         INK_ASSERT(stack->len > 0);
         stack->len--;
@@ -704,14 +710,14 @@ static nk_error_t ink_recursion_at_same_position_components(
         (ink_recursion_at_same_position_cursor_t){.key = target, .next = 0}
       );
       if (err != NK_SUCCESS) {
-        return ink_compiler_leave(scratch, scratch_mark, err);
+        goto leave;
       }
     }
   }
-  ink_usize_array_t* component;
+  ink_usize_array_t* component = NULL;
   err = ink_usize_array_new_filled(compiler, arena, num_keys, num_keys, &component);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   for (size_t j = 0, count = order->len; j < count; j++) {
     INK_ASSERT(order->len >= 1);
@@ -721,14 +727,14 @@ static nk_error_t ink_recursion_at_same_position_components(
       continue;
     }
     component->items[root] = root;
-    ink_usize_array_t* pending;
+    ink_usize_array_t* pending = NULL;
     err = ink_usize_array_new(compiler, scratch, &pending);
     if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
+      goto leave;
     }
     err = ink_usize_array_push(compiler, scratch, pending, root);
     if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
+      goto leave;
     }
     while (pending->len != 0) {
       INK_ASSERT(pending->len > 0);
@@ -745,11 +751,13 @@ static nk_error_t ink_recursion_at_same_position_components(
         component->items[source] = root;
         err = ink_usize_array_push(compiler, scratch, pending, source);
         if (err != NK_SUCCESS) {
-          return ink_compiler_leave(scratch, scratch_mark, err);
+          goto leave;
         }
       }
     }
   }
   *out_result = component;
-  return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+  err = NK_SUCCESS;
+leave:
+  return ink_compiler_leave(scratch, scratch_mark, err);
 }

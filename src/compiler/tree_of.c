@@ -5,17 +5,42 @@
 #include <stdint.h>
 #include <string.h>
 
+#define STACK_FIRST 32
+
+// The first items of a stack are in `first`, out of the arena.
+static nk_error_t
+grow_stack(ink_compiler_t* compiler, ink_arena_t* arena, void** items, size_t* cap, void* first, size_t item_size) {
+  if (*items == NULL) {
+    *items = first;
+    *cap = STACK_FIRST;
+    return NK_SUCCESS;
+  }
+  if (*items != first) {
+    return ink_compiler_grow(compiler, arena, items, cap, *cap + 1, item_size);
+  }
+  void* grown;
+  nk_error_t err = ink_compiler_alloc(compiler, arena, 2 * STACK_FIRST * item_size, &grown);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  memcpy(grown, first, STACK_FIRST * item_size);
+  *items = grown;
+  *cap = 2 * STACK_FIRST;
+  return NK_SUCCESS;
+}
+
 typedef struct {
   const void** items;
   size_t len;
   size_t cap;
+  const void* first[STACK_FIRST];
 } pointer_stack_t;
 
 static nk_error_t
 push_pointer(ink_compiler_t* compiler, ink_arena_t* arena, pointer_stack_t* stack, const void* pointer) {
   if (stack->len == stack->cap) {
     void* items = (void*)stack->items;
-    nk_error_t err = ink_compiler_grow(compiler, arena, &items, &stack->cap, stack->len + 1, sizeof(stack->items[0]));
+    nk_error_t err = grow_stack(compiler, arena, &items, &stack->cap, (void*)stack->first, sizeof(stack->items[0]));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -25,21 +50,52 @@ push_pointer(ink_compiler_t* compiler, ink_arena_t* arena, pointer_stack_t* stac
   return NK_SUCCESS;
 }
 
+// A written node and the number of its children.
+typedef struct {
+  const nk_node_t* node;
+  size_t count;
+} written_t;
+
+typedef struct {
+  written_t* items;
+  size_t len;
+  size_t cap;
+} written_array_t;
+
+static nk_error_t push_written(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  written_array_t* array,
+  const nk_node_t* node,
+  size_t count
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err = ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(written_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (written_t*)items;
+  }
+  array->items[array->len++] = (written_t){.node = node, .count = count};
+  return NK_SUCCESS;
+}
+
 static nk_error_t
 bytes_of(ink_compiler_t* compiler, ink_arena_t* arena, const nk_pbuf_t* pbuf, ink_u8_array_t** out_bytes) {
-  nk_error_t err = ink_u8_array_new(compiler, arena, out_bytes);
   size_t len = pbuf->bytes == NULL ? 0 : (size_t)(pbuf->bytes_end - pbuf->bytes);
-  if (err != NK_SUCCESS || len == 0) {
-    return err;
+  if (len == 0) {
+    return ink_u8_array_new(compiler, arena, out_bytes);
   }
-  void* items = NULL;
-  err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_bytes)->cap, len, 1);
+  void* array;
+  void* items;
+  nk_error_t err = ink_compiler_alloc_with_items(compiler, arena, sizeof(ink_u8_array_t), len, 1, &array, &items);
   if (err != NK_SUCCESS) {
     return err;
   }
   memcpy(items, pbuf->bytes, len);
-  (*out_bytes)->items = (uint8_t*)items;
-  (*out_bytes)->len = len;
+  *out_bytes = (ink_u8_array_t*)array;
+  **out_bytes = (ink_u8_array_t){.items = (uint8_t*)items, .len = len, .cap = len};
   return NK_SUCCESS;
 }
 
@@ -51,16 +107,18 @@ static nk_error_t capture_nums_of(
   size_t count,
   ink_u32_array_t** out_nums
 ) {
-  nk_error_t err = ink_u32_array_new(compiler, arena, out_nums);
-  if (err != NK_SUCCESS || count == 0) {
-    return err;
+  if (count == 0) {
+    return ink_u32_array_new(compiler, arena, out_nums);
   }
-  void* items = NULL;
-  err = ink_compiler_alloc_items(compiler, arena, &items, &(*out_nums)->cap, count, sizeof(uint32_t));
+  void* array;
+  void* items;
+  nk_error_t err =
+    ink_compiler_alloc_with_items(compiler, arena, sizeof(ink_u32_array_t), count, sizeof(uint32_t), &array, &items);
   if (err != NK_SUCCESS) {
     return err;
   }
-  (*out_nums)->items = (uint32_t*)items;
+  *out_nums = (ink_u32_array_t*)array;
+  **out_nums = (ink_u32_array_t){.items = (uint32_t*)items, .len = 0, .cap = count};
   err = ink_node_get_resolved_capture_nums(parser, node, (*out_nums)->items);
   if (err != NK_SUCCESS) {
     return err;
@@ -205,11 +263,12 @@ class_expr_of(ink_compiler_t* compiler, ink_arena_t* arena, const nk_class_expr_
   return NK_SUCCESS;
 }
 
-// Each item from `start` has `counts[i - start]` children.
-static void close_subtrees(ink_tree_class_expr_array_t* exprs, size_t start, const size_t* counts) {
+// Each item from `start` has the number of its children as its `subtree_end`.
+static void close_subtrees(ink_tree_class_expr_array_t* exprs, size_t start) {
   for (size_t i = exprs->len; i-- > start;) {
     size_t child = i + 1;
-    for (size_t k = 0; k < counts[i - start]; k++) {
+    size_t count = exprs->items[i].subtree_end;
+    for (size_t k = 0; k < count; k++) {
       child = exprs->items[child].subtree_end;
     }
     exprs->items[i].subtree_end = child;
@@ -226,13 +285,14 @@ typedef struct {
   expr_item_t* items;
   size_t len;
   size_t cap;
+  expr_item_t first[STACK_FIRST];
 } expr_stack_t;
 
 static nk_error_t
 push_expr(ink_compiler_t* compiler, ink_arena_t* arena, expr_stack_t* stack, const nk_class_expr_t* expr, int end) {
   if (stack->len == stack->cap) {
     void* items = stack->items;
-    nk_error_t err = ink_compiler_grow(compiler, arena, &items, &stack->cap, stack->len + 1, sizeof(expr_item_t));
+    nk_error_t err = grow_stack(compiler, arena, &items, &stack->cap, stack->first, sizeof(expr_item_t));
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -303,20 +363,16 @@ static nk_error_t add_class_exprs(
   bool* out_has_empty_string
 ) {
   size_t start = exprs->len;
-  expr_stack_t stack = {0};
-  ink_usize_array_t* counts;
-  nk_error_t err = ink_usize_array_new(compiler, arena, &counts);
-  if (err == NK_SUCCESS) {
-    err = push_expr(compiler, arena, &stack, root, 0);
-  }
+  expr_stack_t stack;
+  stack.items = NULL;
+  stack.len = 0;
+  stack.cap = 0;
+  nk_error_t err = push_expr(compiler, arena, &stack, root, 0);
   while (err == NK_SUCCESS && stack.len > 0) {
     expr_item_t item = stack.items[--stack.len];
     ink_tree_class_expr_t written;
     err = item.end == 0 ? class_expr_of(compiler, arena, item.expr, &written)
                         : range_end_of(compiler, arena, item.expr, item.end, &written);
-    if (err == NK_SUCCESS) {
-      err = ink_tree_class_expr_array_push(compiler, arena, exprs, written);
-    }
     if (err != NK_SUCCESS) {
       break;
     }
@@ -349,15 +405,16 @@ static nk_error_t add_class_exprs(
       }
     }
     if (err == NK_SUCCESS) {
-      err = ink_usize_array_push(compiler, arena, counts, count);
+      written.subtree_end = count;
+      err = ink_tree_class_expr_array_push(compiler, arena, exprs, written);
     }
   }
-  if (err != NK_SUCCESS) {
-    return err;
+  if (err == NK_SUCCESS) {
+    close_subtrees(exprs, start);
+    *out_index = start;
+    err = has_empty_string(compiler, arena, exprs, start, out_has_empty_string);
   }
-  close_subtrees(exprs, start, counts->items);
-  *out_index = start;
-  return has_empty_string(compiler, arena, exprs, start, out_has_empty_string);
+  return err;
 }
 
 // A character type, property or name out of a class is a class item of its own.
@@ -550,16 +607,14 @@ nk_error_t ink_tree_of(
   const nk_node_t* root,
   ink_tree_t** out_tree
 ) {
-  pointer_stack_t stack = {0};
-  pointer_stack_t written = {0};
-  ink_usize_array_t* counts;
-  nk_error_t err = ink_usize_array_new(compiler, arena, &counts);
-  if (err == NK_SUCCESS) {
-    err = push_pointer(compiler, arena, &stack, root);
-  }
+  pointer_stack_t stack;
+  stack.items = NULL;
+  stack.len = 0;
+  stack.cap = 0;
+  written_array_t written = {0};
+  nk_error_t err = push_pointer(compiler, arena, &stack, root);
   while (err == NK_SUCCESS && stack.len > 0) {
     const nk_node_t* node = (const nk_node_t*)stack.items[--stack.len];
-    err = push_pointer(compiler, arena, &written, node);
     const nk_node_t* pair[2];
     size_t len;
     const nk_node_t* const* children = children_of(node, pair, &len);
@@ -571,30 +626,41 @@ nk_error_t ink_tree_of(
       }
     }
     if (err == NK_SUCCESS) {
-      err = ink_usize_array_push(compiler, arena, counts, count);
+      err = push_written(compiler, arena, &written, node, count);
     }
   }
   ink_tree_node_array_t* nodes = NULL;
   ink_tree_class_expr_array_t* exprs = NULL;
   if (err == NK_SUCCESS) {
-    err = ink_tree_node_array_new(compiler, arena, &nodes);
+    void* array;
+    void* items;
+    err = ink_compiler_alloc_with_items(
+      compiler,
+      arena,
+      sizeof(ink_tree_node_array_t),
+      written.len,
+      sizeof(ink_tree_node_t),
+      &array,
+      &items
+    );
+    if (err == NK_SUCCESS) {
+      nodes = (ink_tree_node_array_t*)array;
+      *nodes = (ink_tree_node_array_t){.items = (ink_tree_node_t*)items, .len = 0, .cap = written.len};
+    }
   }
   if (err == NK_SUCCESS) {
     err = ink_tree_class_expr_array_new(compiler, arena, &exprs);
   }
   for (size_t i = 0; err == NK_SUCCESS && i < written.len; i++) {
-    ink_tree_node_t node;
-    err = node_of(compiler, arena, parser, (const nk_node_t*)written.items[i], exprs, &node);
-    if (err == NK_SUCCESS) {
-      err = ink_tree_node_array_push(compiler, arena, nodes, node);
-    }
+    err = node_of(compiler, arena, parser, written.items[i].node, exprs, &nodes->items[i]);
   }
   if (err != NK_SUCCESS) {
     return err;
   }
+  nodes->len = written.len;
   for (size_t i = nodes->len; i-- > 0;) {
     size_t child = i + 1;
-    for (size_t k = 0; k < counts->items[i]; k++) {
+    for (size_t k = 0; k < written.items[i].count; k++) {
       child = nodes->items[child].subtree_end;
     }
     nodes->items[i].subtree_end = child;

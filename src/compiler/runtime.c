@@ -121,6 +121,10 @@ nk_error_t ink_compiler_error(ink_compiler_t* compiler, nk_error_t code, size_t 
 }
 
 nk_error_t ink_compiler_alloc_slow(ink_compiler_t* compiler, ink_arena_t* arena, size_t size, void** out_ptr) {
+  if (size < arena->run_size) {
+    *out_ptr = ink_arena_take_run(arena, ink_arena_align_up(size == 0 ? 1 : size));
+    return NK_SUCCESS;
+  }
   limit_arena(compiler, arena, size);
   return ink_arena_alloc(arena, size, out_ptr);
 }
@@ -172,7 +176,12 @@ nk_error_t ink_compiler_grow(
   size_t aligned_size = ink_arena_align_up(new_size);
   ink_arena_chunk_t* chunk = arena->head;
   if (old_size == 0) {
-    if (ink_arena_has_room(arena, new_size) && ink_arena_no_free_object(arena, aligned_size)) {
+    if (new_size < arena->run_size) {
+      *items = ink_arena_take_run(arena, aligned_size);
+      *cap = new_cap;
+      return NK_SUCCESS;
+    }
+    if (ink_arena_fits(arena, new_size) && ink_arena_no_free_object(arena, aligned_size)) {
       *items = ink_arena_bump(arena, aligned_size);
       *cap = new_cap;
       return NK_SUCCESS;

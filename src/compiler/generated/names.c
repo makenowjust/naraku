@@ -56,20 +56,23 @@ nk_error_t ink_names_char_name(
   err = ink_lookup_char_name(self->enc, mode, string_escapes, &name_buf, &found);
   if (err != NK_SUCCESS) {
     nk_error_t e = err;
-    return ink_compiler_leave(scratch, scratch_mark, ink_compiler_error(compiler, e, name_offset, name_length));
+    err = ink_compiler_error(compiler, e, name_offset, name_length);
+    goto leave;
   }
-  ink_u32_array_t* string;
+  ink_u32_array_t* string = NULL;
   err = ink_u32_array_from(compiler, scratch, found.string, 5, &string);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   ink_u32_array_t* part = NULL;
   err = ink_u32_array_slice(compiler, arena, string, 1, string->items[0], &part);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   *out_result = (ink_names_char_name_t){.kind = found.kind, .codes = part};
-  return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+  err = NK_SUCCESS;
+leave:
+  return ink_compiler_leave(scratch, scratch_mark, err);
 }
 
 nk_error_t ink_names_range_end(
@@ -86,20 +89,19 @@ nk_error_t ink_names_range_end(
   nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_names_char_name_t char_name;
+  ink_names_char_name_t char_name = (ink_names_char_name_t){0};
   err = ink_names_char_name(compiler, scratch, self, name, name_offset, name_length, mode, string_escapes, &char_name);
   if (err != NK_SUCCESS) {
-    return ink_compiler_leave(scratch, scratch_mark, err);
+    goto leave;
   }
   nk_char_name_kind_t kind = char_name.kind;
   ink_u32_array_t* codes = char_name.codes;
   if (kind != NK_CHAR_NAME_CHAR) {
-    return ink_compiler_leave(
-      scratch,
-      scratch_mark,
-      ink_compiler_error(compiler, NK_ERR_INVALID_CHAR_CLASS_RANGE, name_offset, name_length)
-    );
+    err = ink_compiler_error(compiler, NK_ERR_INVALID_CHAR_CLASS_RANGE, name_offset, name_length);
+    goto leave;
   }
   *out_result = codes->items[0];
-  return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
+  err = NK_SUCCESS;
+leave:
+  return ink_compiler_leave(scratch, scratch_mark, err);
 }
