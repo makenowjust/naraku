@@ -108,6 +108,10 @@ typedef struct {
   // The number of the objects put back before the innermost mark; `borrowed` has those allocated again after it.
   size_t free_floor;
   ink_arena_borrowed_t* borrowed;
+  // The rest of the last free object cut, from which the objects that fit are
+  // taken first, as from a chunk.
+  unsigned char* run;
+  size_t run_size;
 } ink_arena_t;
 
 void ink_arena_init(ink_arena_t* arena, size_t size_limit);
@@ -136,6 +140,15 @@ static inline void* ink_arena_bump(ink_arena_t* arena, size_t aligned_size) {
   chunk->last = chunk->used;
   chunk->used += aligned_size;
   void* ptr = (unsigned char*)chunk->data + chunk->last;
+  INK_ARENA_UNPOISON(ptr, aligned_size);
+  return ptr;
+}
+
+/** Takes `aligned_size` bytes at the start of the run, which has them. */
+static inline void* ink_arena_take_run(ink_arena_t* arena, size_t aligned_size) {
+  void* ptr = arena->run;
+  arena->run += aligned_size;
+  arena->run_size -= aligned_size;
   INK_ARENA_UNPOISON(ptr, aligned_size);
   return ptr;
 }
@@ -187,6 +200,8 @@ typedef struct {
   size_t free_floor;
   ink_arena_borrowed_t* borrowed;
   unsigned long long fresh_classes;
+  unsigned char* run;
+  size_t run_size;
 } ink_arena_mark_t;
 
 static inline ink_arena_mark_t ink_arena_mark(ink_arena_t* arena) {
@@ -199,6 +214,8 @@ static inline ink_arena_mark_t ink_arena_mark(ink_arena_t* arena) {
     .free_floor = arena->free_floor,
     .borrowed = arena->borrowed,
     .fresh_classes = arena->fresh_classes,
+    .run = arena->run,
+    .run_size = arena->run_size,
   };
   arena->free_floor = arena->free_count;
   arena->fresh_classes = 0;
@@ -217,6 +234,10 @@ static inline void ink_arena_release(ink_arena_t* arena, ink_arena_mark_t mark) 
   }
   arena->free_floor = mark.free_floor;
   arena->fresh_classes = mark.fresh_classes;
+  // The objects taken from the run after the mark are released with the others.
+  INK_ARENA_POISON(mark.run, mark.run_size);
+  arena->run = mark.run;
+  arena->run_size = mark.run_size;
   if (chunk != NULL) {
     INK_ARENA_POISON((unsigned char*)chunk->data + mark.used, chunk->used - mark.used);
     chunk->used = mark.used;

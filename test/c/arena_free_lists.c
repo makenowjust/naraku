@@ -26,6 +26,13 @@ static void* alloc(ink_arena_t* arena, size_t size) {
   return ptr;
 }
 
+// The run is taken on the slow path.
+static void* alloc_slow(ink_arena_t* arena, size_t size) {
+  void* ptr = NULL;
+  CHECK(ink_arena_alloc_slow(arena, size, &ptr) == NK_SUCCESS, "an object of %zu bytes", size);
+  return ptr;
+}
+
 static void test_reuse(const void* arg) {
   (void)arg;
   ink_arena_t arena;
@@ -62,9 +69,49 @@ static void test_split(const void* arg) {
   alloc(&arena, 16);
   ink_arena_put_back(&arena, a, 1024);
   unsigned char* first = alloc(&arena, 96);
-  unsigned char* second = alloc(&arena, 96);
+  unsigned char* second = alloc_slow(&arena, 96);
   CHECK(first == a, "the first object at the start of the object put back");
   CHECK(second == a + 96, "the second object after it");
+  ink_arena_free(&arena);
+}
+
+static void test_run(const void* arg) {
+  (void)arg;
+  ink_arena_t arena;
+  ink_arena_init(&arena, 1 << 24);
+  unsigned char* a = alloc(&arena, 1024);
+  alloc(&arena, 16);
+  ink_arena_put_back(&arena, a, 1024);
+  CHECK(alloc(&arena, 96) == a, "the first object at the start of the object put back");
+  CHECK(arena.run == a + 96 && arena.run_size == 1024 - 96, "the rest is the run");
+  CHECK_EQ(arena.free_classes, 0ull, "the rest is not in the free lists");
+
+  ink_arena_mark_t mark = ink_arena_mark(&arena);
+  unsigned char* taken = alloc_slow(&arena, 200);
+  CHECK(taken == a + 96, "an object of the run after the mark");
+  CHECK(UNPOISONED(taken), "the object of the run is not poisoned");
+  ink_arena_release(&arena, mark);
+  CHECK(POISONED(taken), "the object of the run is released");
+  CHECK(arena.run == a + 96 && arena.run_size == 1024 - 96, "the run of the mark");
+  CHECK(alloc_slow(&arena, 200) == taken, "the object of the run again");
+  ink_arena_free(&arena);
+}
+
+static void test_run_of_the_larger_rest(const void* arg) {
+  (void)arg;
+  ink_arena_t arena;
+  ink_arena_init(&arena, 1 << 24);
+  unsigned char* a = alloc(&arena, 512);
+  alloc(&arena, 16);
+  unsigned char* b = alloc(&arena, 1024);
+  alloc(&arena, 16);
+  ink_arena_put_back(&arena, a, 512);
+  ink_arena_put_back(&arena, b, 1024);
+  CHECK(alloc(&arena, 400) == a, "the smaller object put back");
+  CHECK(arena.run == a + 400, "its rest is the run");
+  CHECK(alloc(&arena, 300) == b, "the larger object put back");
+  CHECK(arena.run == b + 304 && arena.run_size == 1024 - 304, "the larger rest is the run");
+  CHECK(arena.free_classes != 0, "the smaller rest is in the free lists");
   ink_arena_free(&arena);
 }
 
@@ -157,6 +204,8 @@ void arena_free_lists_register(test_add_fn_t add) {
   add("arena_free_lists/reuse", test_reuse, NULL);
   add("arena_free_lists/larger_than_the_objects_put_back", test_larger_than_the_objects_put_back, NULL);
   add("arena_free_lists/split", test_split, NULL);
+  add("arena_free_lists/run", test_run, NULL);
+  add("arena_free_lists/run_of_the_larger_rest", test_run_of_the_larger_rest, NULL);
   add("arena_free_lists/growth", test_growth, NULL);
   add("arena_free_lists/other_arena", test_other_arena, NULL);
   add("arena_free_lists/release_drops", test_release_drops, NULL);
