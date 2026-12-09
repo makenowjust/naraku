@@ -234,6 +234,25 @@ module EngineExecutionSettingsTest
     assert_equal %i[pike dfa], regexp.program(ENC).engines_used, 'after the DFA gave up'
   end
 
+  def test_searches_in_schemes_not_read_backward
+    {
+      'UTF-8' => [ENC, [[0, 2], [3, 5]], %i[dfa], %i[dfa]],
+      'UTF-16LE' => [Naraku::Encoding::UTF_16LE, [[0, 4], [6, 10]], %i[backtrack], %i[pike]],
+      'UTF-16BE' => [Naraku::Encoding::UTF_16BE, [[0, 4], [6, 10]], %i[backtrack], %i[pike]],
+      'UTF-32LE' => [Naraku::Encoding::UTF_32LE, [[0, 8], [12, 20]], %i[backtrack], %i[pike]],
+      'UTF-32BE' => [Naraku::Encoding::UTF_32BE, [[0, 8], [12, 20]], %i[backtrack], %i[pike]],
+    }.each do |name, (enc, ranges, engines, no_backtrack_engines)|
+      string = 'ab cd'.encode(name).b
+      { '\w+' => engines, '(**no_backtrack)\w+' => no_backtrack_engines }.each do |source, used|
+        regexp = new_regexp(source.encode(name).b, enc)
+        assert_equal ranges, regexp.matches(string, enc).map(&:range), "#{source} in #{name}"
+        assert_equal used, regexp.program(enc).engines_used, "#{source} in #{name}"
+        assert regexp.match?(string, enc), "#{source} in #{name}"
+        assert_equal used, regexp.program(enc).engines_used, "#{source} in #{name}"
+      end
+    end
+  end
+
   def test_searches_of_a_string_alone
     regexp = new_regexp('needle'.b, ENC)
     assert_equal [4, 10], regexp.search('nee needle', ENC)&.range

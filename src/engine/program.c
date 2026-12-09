@@ -1207,10 +1207,13 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   for (size_t i = 0; i < prog->nfa.num_states; i++) {
     prog->nfa_saves = prog->nfa_saves || prog->nfa.states[i].op == INK_NFA_SAVE;
   }
-  // Not by the DFA: a search tried once or once a line, and a matching that
-  // records groups, which the virtual machine would find again.
+  // Not by the DFA: a search tried once or once a line, a search in a scheme
+  // not read backward, and a matching that records groups, which the virtual
+  // machine would find again.
   bool dfa = prog->alphabet.num_classes > 0;
-  prog->auto_dfa_search = dfa && prog->search_next != INK_SEARCH_NEXT_SKIP;
+  bool backward =
+    prog->reverse_nfa.num_states > 0 && (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_SELF_SYNC) != 0;
+  prog->auto_dfa_search = dfa && backward && prog->search_next != INK_SEARCH_NEXT_SKIP;
   prog->auto_dfa_match = dfa && !prog->nfa_saves;
   prog->has_levels = false;
   prog->reads_begin = false;
