@@ -2,6 +2,7 @@
 #include <naraku/internal/charset.h>
 
 #include <string.h>
+#include "charset/generated/ctype_unicode.h"
 #include "generated/case_info_unicode.h"
 
 // The encodings are defined each in a source of its own, so that a static
@@ -268,31 +269,56 @@ nk_error_t nk_encoding_prop_ranges_cached(
   return NK_SUCCESS;
 }
 
-bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t code, nk_char_prop_t char_prop) {
-  const ink_charset_t* cs = charset_of(enc, m);
-  // In the CJK compat charsets, the codes above 0xFF have the char_props of
-  // `wide_ctypes`, as Onigmo decides them by the length of the code.
-  if (char_prop < INK_CTYPE_CHAR_PROP_COUNT && cs->byte_ctypes != NULL) {
-    if (code < 0x100) {
-      return ((cs->byte_ctypes[code] >> char_prop) & 1) != 0;
-    }
-    return ((cs->wide_ctypes >> char_prop) & 1) != 0 && code >= cs->wide_first && code <= cs->wide_last;
-  }
+typedef char ctype_char_props_are_0_to_15
+  [(NK_CHAR_PROP_NEWLINE == 0 && NK_CHAR_PROP_PUNCT == INK_CTYPE_CHAR_PROP_COUNT - 1) ? 1 : -1];
+
+bool ink_charset_unicode_has_ctype(uint32_t code, nk_char_prop_t char_prop) {
+  return code < 0x110000 && ((unicode_ctype_bits(code) >> char_prop) & 1) != 0;
+}
+
+#if defined(__GNUC__) || defined(__clang__)
+#define NOINLINE __attribute__((noinline))
+#else
+#define NOINLINE
+#endif
+
+// Out of `nk_encoding_has`, so that its paths for ctypes need no frame.
+static NOINLINE bool charset_has(
+  const nk_encoding_t* enc,
+  const ink_charset_t* cs,
+  nk_charset_mode_t m,
+  uint32_t code,
+  nk_char_prop_t char_prop
+) {
   if (cs->kind == INK_CHARSET_KIND_MAPPED) {
     return ink_charset_mapped_has(cs, code, char_prop);
   }
   if (cs->kind == INK_CHARSET_KIND_UNICODE && INK_CHARSET_UNICODE_IS_LIMITED(cs)) {
     return ink_charset_unicode_limited_has(cs, enc->scheme, code, char_prop);
   }
-  if (char_prop < INK_CTYPE_CHAR_PROP_COUNT && cs->kind == INK_CHARSET_KIND_UNICODE) {
-    return ink_charset_unicode_has_ctype(code, char_prop);
-  }
-
   nk_ranges_t ranges;
   if (nk_encoding_prop_ranges(enc, m, char_prop, &ranges) != NK_SUCCESS) {
     return false;
   }
   return ink_ranges_contain(&ranges, code);
+}
+
+bool nk_encoding_has(const nk_encoding_t* enc, nk_charset_mode_t m, uint32_t code, nk_char_prop_t char_prop) {
+  const ink_charset_t* cs = charset_of(enc, m);
+  if (char_prop < INK_CTYPE_CHAR_PROP_COUNT) {
+    // In the CJK compat charsets, the codes above 0xFF have the char_props of
+    // `wide_ctypes`, as Onigmo decides them by the length of the code.
+    if (cs->byte_ctypes != NULL) {
+      if (code < 0x100) {
+        return ((cs->byte_ctypes[code] >> char_prop) & 1) != 0;
+      }
+      return ((cs->wide_ctypes >> char_prop) & 1) != 0 && code >= cs->wide_first && code <= cs->wide_last;
+    }
+    if (cs->kind == INK_CHARSET_KIND_UNICODE && !INK_CHARSET_UNICODE_IS_LIMITED(cs)) {
+      return ink_charset_unicode_has_ctype(code, char_prop);
+    }
+  }
+  return charset_has(enc, cs, m, code, char_prop);
 }
 
 // A limited Unicode charset falls back until all the codes of the folding are
