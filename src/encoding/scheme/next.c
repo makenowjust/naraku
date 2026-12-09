@@ -362,15 +362,18 @@ static inline nk_char_t char_incomplete_unit(size_t missing, size_t unit, size_t
 }
 
 static nk_char_t utf_16_next(const uint8_t* p, size_t n, bool big) {
+  if (NARAKU_LIKELY(n >= 2)) {
+    uint32_t u = unit16(p, big);
+    if (NARAKU_LIKELY(u < 0xD800 || u > 0xDFFF)) {
+      return char_valid(u, 2);
+    }
+  }
   if (n < 2) {
     return char_incomplete_unit(2 - n, 2, n);
   }
   uint32_t u = unit16(p, big);
   if (IS_LOW_SURROGATE(u)) {
     return char_invalid_unit(2, n);
-  }
-  if (!IS_HIGH_SURROGATE(u)) {
-    return char_valid(u, 2);
   }
   if (n < 4) {
     // Incomplete only while the next unit may be a low surrogate.
