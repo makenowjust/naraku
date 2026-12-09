@@ -55,9 +55,16 @@ module Kikyo
       when IR::BitsBit then Call.new(bits_fn(ir.type, :bit), [value(ir.index)])
       when IR::BitsOp then Call.new(bits_fn(ir.type, BITS_FUNCTIONS.fetch(ir.op)), [value(ir.left), value(ir.right)])
       when IR::BitsTest
+        return single_bit_test(ir) if ir.right.is_a?(IR::BitsBit)
+
         Call.new(bits_fn(ir.left.type, :"#{ir.test}_bits"), [value(ir.left), *(ir.right ? [value(ir.right)] : [])])
       when IR::BitsSize then Call.new(bits_fn(ir.bits.type, ir.which), [value(ir.bits)])
       end
+    end
+
+    def single_bit_test(ir)
+      has = Call.new(bits_fn(ir.left.type, :has_bit), [value(ir.left), value(ir.right.index)])
+      ir.test == :none ? text("!#{has.flat}", UNARY) : has
     end
 
     # The operands that are operations are in parentheses, as clang wants them.

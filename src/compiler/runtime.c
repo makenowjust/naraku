@@ -23,7 +23,10 @@ static ink_arena_t* arena_at(ink_compiler_t* compiler, size_t i) {
   return i < 2 ? &compiler->arenas[i] : i < 4 ? &compiler->caller_arenas[i - 2] : &compiler->stage_arenas[i - 4];
 }
 
-static void limit_arena(ink_compiler_t* compiler, ink_arena_t* arena) {
+static void limit_arena(ink_compiler_t* compiler, ink_arena_t* arena, size_t size) {
+  if (ink_arena_has_room(arena, size)) {
+    return;
+  }
   size_t others = 0;
   bool found = false;
   for (size_t i = 0; i < ALL_ARENAS; i++) {
@@ -111,7 +114,7 @@ nk_error_t ink_compiler_error(ink_compiler_t* compiler, nk_error_t code, size_t 
 }
 
 nk_error_t ink_compiler_alloc(ink_compiler_t* compiler, ink_arena_t* arena, size_t size, void** out_ptr) {
-  limit_arena(compiler, arena);
+  limit_arena(compiler, arena, size);
   return ink_arena_alloc(arena, size, out_ptr);
 }
 
@@ -137,7 +140,7 @@ nk_error_t ink_compiler_grow(
   if (new_cap > SIZE_MAX / item_size) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  limit_arena(compiler, arena);
+  limit_arena(compiler, arena, new_cap * item_size);
   // The items of an array that the scratch arena has may grow in the other.
   nk_error_t err =
     ink_arena_grow_either(arena, ink_compiler_scratch(compiler, arena), items, *cap * item_size, new_cap * item_size);
@@ -176,6 +179,20 @@ nk_error_t ink_compiler_alloc_items(
 
 #define SORT_RUN 16
 
+static inline void copy_item(unsigned char* dst, const unsigned char* src, size_t size) {
+  switch (size) {
+    case 4:
+      memcpy(dst, src, 4);
+      break;
+    case 8:
+      memcpy(dst, src, 8);
+      break;
+    default:
+      memcpy(dst, src, size);
+      break;
+  }
+}
+
 static void insertion_sort(
   unsigned char* items,
   size_t len,
@@ -210,15 +227,19 @@ static void merge(
   ink_compiler_compare_t compare,
   void* context
 ) {
+  if (mid == hi || compare(src + mid * size, src + (mid - 1) * size, context) >= 0) {
+    memcpy(dst + lo * size, src + lo * size, (hi - lo) * size);
+    return;
+  }
   size_t i = lo;
   size_t j = mid;
   size_t k = lo;
   while (i < mid && j < hi) {
     if (compare(src + j * size, src + i * size, context) < 0) {
-      memcpy(dst + k * size, src + j * size, size);
+      copy_item(dst + k * size, src + j * size, size);
       j++;
     } else {
-      memcpy(dst + k * size, src + i * size, size);
+      copy_item(dst + k * size, src + i * size, size);
       i++;
     }
     k++;
@@ -237,7 +258,12 @@ nk_error_t ink_compiler_sort(
   ink_compiler_compare_t compare,
   void* context
 ) {
-  if (len < 2) {
+  unsigned char* data = items;
+  size_t sorted = 1;
+  while (sorted < len && compare(data + (sorted - 1) * item_size, data + sorted * item_size, context) <= 0) {
+    sorted++;
+  }
+  if (sorted >= len) {
     return NK_SUCCESS;
   }
 
@@ -251,7 +277,6 @@ nk_error_t ink_compiler_sort(
     return err;
   }
 
-  unsigned char* data = items;
   unsigned char* room = scratch;
   for (size_t lo = 0; lo < len; lo += SORT_RUN) {
     insertion_sort(data + lo * item_size, len - lo < SORT_RUN ? len - lo : SORT_RUN, item_size, compare, context, room);
@@ -403,7 +428,7 @@ static nk_error_t grow_copies(ink_compiler_t* compiler) {
     new_len = compiler->copies_len * 2;
   }
   ink_arena_t* arena = &compiler->stage_arenas[0];
-  limit_arena(compiler, arena);
+  limit_arena(compiler, arena, new_len * sizeof(ink_compiler_copied_t));
   void* entries;
   nk_error_t err = ink_arena_calloc(arena, new_len * sizeof(ink_compiler_copied_t), &entries);
   if (err != NK_SUCCESS) {
@@ -452,7 +477,7 @@ nk_error_t ink_compiler_copy(
     }
   }
   void* copy;
-  limit_arena(compiler, arena);
+  limit_arena(compiler, arena, size);
   nk_error_t err = ink_arena_dup(arena, object, size, &copy);
   if (err != NK_SUCCESS) {
     return err;
@@ -466,6 +491,6 @@ nk_error_t ink_compiler_copy(
 
 nk_error_t
 ink_compiler_dup(ink_compiler_t* compiler, ink_arena_t* arena, const void* bytes, size_t size, void** out_copy) {
-  limit_arena(compiler, arena);
+  limit_arena(compiler, arena, size);
   return ink_arena_dup(arena, bytes, size, out_copy);
 }

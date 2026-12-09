@@ -1860,28 +1860,24 @@ static nk_error_t ink_lowering_peek_table(
     return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
   }
   ink_u8_array_t* table;
-  err = ink_u8_array_new(compiler, scratch, &table);
+  err = ink_u8_array_new_filled(compiler, scratch, 257, 0, &table);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
   for (size_t byte = 0; byte < 257; byte++) {
-    ink_first_bytes_byte_set_t bit = ink_first_bytes_byte_set_bit(byte);
     uint8_t first_way;
-    if (ink_first_bytes_byte_set_any_bits(a, bit)) {
+    if (ink_first_bytes_byte_set_has_bit(a, byte)) {
       first_way = 1;
     } else {
       first_way = 0;
     }
     uint8_t rest_way;
-    if (ink_first_bytes_byte_set_any_bits(b, bit)) {
+    if (ink_first_bytes_byte_set_has_bit(b, byte)) {
       rest_way = 2;
     } else {
       rest_way = 0;
     }
-    err = ink_u8_array_push(compiler, scratch, table, first_way | rest_way);
-    if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
-    }
+    table->items[byte] = first_way | rest_way;
   }
   ink_u8_array_t* copy;
   err = ink_u8_array_dup(compiler, arena, table, &copy);

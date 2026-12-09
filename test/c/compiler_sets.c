@@ -301,6 +301,11 @@ static void test_sort(const void* arg) {
   }
   CHECK_EQ(arena->size, 0, "the room of the sorts");
 
+  for (size_t i = 0; i < MAX_LEN / 2; i++) {
+    keyed_t item = items[i];
+    items[i] = items[MAX_LEN - 1 - i];
+    items[MAX_LEN - 1 - i] = item;
+  }
   ink_compiler_t small;
   ink_compiler_init(&small, 4096);
   size_t calls = 0;

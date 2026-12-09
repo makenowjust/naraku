@@ -1492,7 +1492,7 @@ static nk_error_t ink_prefilter_literals_spell(
       return ink_compiler_leave(scratch, scratch_mark, err);
     }
     for (size_t item = 0; item < 256; item++) {
-      if (ink_first_bytes_byte_set_any_bits(sets->items[k], ink_first_bytes_byte_set_bit(item))) {
+      if (ink_first_bytes_byte_set_has_bit(sets->items[k], item)) {
         INK_ASSERT(item <= UINT8_MAX);
         err = ink_u8_array_push(compiler, scratch, bytes, (uint8_t)item);
         if (err != NK_SUCCESS) {
@@ -2908,7 +2908,7 @@ static nk_error_t ink_prefilter_reader_pack_sets(
         INK_ASSERT(k <= SIZE_MAX / 8);
         INK_ASSERT(8 * k <= SIZE_MAX - 7);
         INK_ASSERT(8 * k + 7 >= j);
-        if (ink_first_bytes_byte_set_any_bits(set, ink_first_bytes_byte_set_bit(8 * k + 7 - j))) {
+        if (ink_first_bytes_byte_set_has_bit(set, 8 * k + 7 - j)) {
           INK_ASSERT((int64_t)byte + 1 <= UINT8_MAX);
           byte = (uint8_t)((int64_t)byte + 1);
         }
@@ -3392,12 +3392,7 @@ static nk_error_t ink_prefilter_reader_head_table(
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
   for (size_t item = 0, count = INK_TREE_REWRITES_INK_PEEK_SIZE; item < count; item++) {
-    err = ink_u8_array_push(
-      compiler,
-      scratch,
-      table,
-      ink_first_bytes_byte_set_any_bits(first, ink_first_bytes_byte_set_bit(item)) ? 1 : 0
-    );
+    err = ink_u8_array_push(compiler, scratch, table, ink_first_bytes_byte_set_has_bit(first, item) ? 1 : 0);
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);
     }

@@ -28,23 +28,6 @@
 #define ARENA_SLOW_PATH
 #endif
 
-// C99 has no `max_align_t`.
-typedef union {
-  long double ld;
-  long long ll;
-  double d;
-  void* p;
-  void (*f)(void);
-} arena_max_align_t;
-
-struct ink_arena_chunk {
-  ink_arena_chunk_t* next;
-  size_t cap;
-  size_t used;
-  size_t last;  // the offset of the object allocated last
-  arena_max_align_t data[];
-};
-
 // In the bytes of the object put back. The numbers go down along a list.
 struct ink_arena_free {
   ink_arena_free_t* next;
@@ -63,10 +46,13 @@ struct ink_arena_borrowed {
 
 typedef struct {
   char c;
-  arena_max_align_t u;
+  ink_arena_max_align_t u;
 } arena_align_probe_t;
 
 #define ARENA_ALIGN ((size_t)offsetof(arena_align_probe_t, u))
+
+typedef char room_margin_check_t[sizeof(ink_arena_borrowed_t) + 2 * ARENA_ALIGN <= INK_ARENA_ROOM_MARGIN ? 1 : -1];
+
 #define ARENA_MIN_CHUNK_SIZE ((size_t)1024)
 #define ARENA_MAX_CHUNK_SIZE ((size_t)1 << 20)
 
