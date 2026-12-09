@@ -349,6 +349,8 @@ nk_error_t ink_match_at(
   return match_from(prog, state, str, len, pos, begin_of_matching, false, match, matched);
 }
 
+// The stacks, the memo table and the DFA are not used, so only the check
+// begins.
 static nk_error_t literal_search(
   const nk_program_t* prog,
   nk_matching_state_t* state,
@@ -358,12 +360,25 @@ static nk_error_t literal_search(
   nk_match_t* match,
   bool* matched
 ) {
-  nk_scheme_t s = prog->enc->scheme;
-  bool ascii = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
-  ink_prefilter_cursor_t cursor;
-  size_t at = SIZE_MAX;
-  if (ink_prefilter_begin(prog, len, &state->check, &cursor)) {
-    at = ink_prefilter_next(prog, s, ascii, str, len, start, start, &cursor);
+  const nk_match_limits_t* limits = state->has_limits ? &state->limits : &prog->match_limits;
+  ink_check_begin(&state->check, limits->match_timeout_ns);
+  state->engines_used = 0;
+  ink_prefilter_cursor_t cursor = {.check = &state->check, .scan_left = INK_CHECK_SCAN_BYTES, .err = NK_SUCCESS};
+  size_t known = start;
+  size_t at = start;
+  for (;;) {
+    at = ink_needle_find(prog, &cursor, str, len, at);
+    if (at == SIZE_MAX || prog->heads[str[at]]) {
+      break;
+    }
+    nk_scheme_t s = prog->enc->scheme;
+    bool ascii = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
+    known = ink_boundary_from(prog, &cursor, s, ascii, str, len, known, at);
+    if (known == at || known == SIZE_MAX) {
+      at = known;
+      break;
+    }
+    at = known;
   }
   if (at == SIZE_MAX) {
     return cursor.err;
@@ -373,6 +388,10 @@ static nk_error_t literal_search(
   match->tried_at = at;
   *matched = true;
   return NK_SUCCESS;
+}
+
+static bool by_literal(const nk_program_t* prog, const nk_matching_state_t* state) {
+  return prog->literal_search && state->engine == INK_ENGINE_AUTO;
 }
 
 // Keeps the records of the memo table if `again`; tells only whether a match
@@ -389,9 +408,6 @@ static nk_error_t search(
   nk_match_t* match,
   bool* matched
 ) {
-  if (prog->literal_search && state->engine == INK_ENGINE_AUTO) {
-    return literal_search(prog, state, str, len, start, match, matched);
-  }
   if (by_pike(prog, state)) {
     return pike_search(prog, state, str, len, start, begin_of_matching, false, match, matched);
   }
@@ -422,6 +438,9 @@ nk_error_t nk_search(
   if (start > len || len < program->prefilter.min_len) {
     return NK_SUCCESS;
   }
+  if (by_literal(program, state)) {
+    return literal_search(program, state, str, len, start, match, out_matched);
+  }
   begin_matching(program, state);
   return search(program, state, str, len, start, start, false, false, match, out_matched);
 }
@@ -438,6 +457,9 @@ nk_error_t nk_search_exists(
   *out_matched = false;
   if (start > len || len < program->prefilter.min_len) {
     return NK_SUCCESS;
+  }
+  if (by_literal(program, state)) {
+    return literal_search(program, state, str, len, start, match, out_matched);
   }
   begin_matching(program, state);
   return search(program, state, str, len, start, start, false, true, match, out_matched);
@@ -456,6 +478,9 @@ nk_error_t ink_search_again(
   *matched = false;
   if (start > len) {
     return NK_SUCCESS;
+  }
+  if (by_literal(prog, state)) {
+    return literal_search(prog, state, str, len, start, match, matched);
   }
   begin_matching(prog, state);
   return search(prog, state, str, len, start, begin_of_matching, true, false, match, matched);
