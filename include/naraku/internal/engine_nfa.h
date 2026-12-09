@@ -123,6 +123,9 @@ typedef struct {
   uint32_t num_peek_tables;
   uint32_t key_mask;
   bool skips;
+  /** Whether a search reads from the first position that the prefilter lets through as a match at it, before a search.
+   */
+  bool anchors_first;
   uint32_t skip_count;
   size_t skipped;
   uint32_t start_ctx;

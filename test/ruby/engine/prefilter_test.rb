@@ -181,6 +181,19 @@ module EnginePrefilterTest
     end
   end
 
+  # A match at the position the prefilter lets through first is found from
+  # there; a search where none is there goes on as before.
+  def test_matches_at_the_first_positions
+    { ['\w+', 'ab cd-e'] => [[0, 2], [3, 5], [6, 7]],
+      ['\d{2}-\d', 'x12-3 45-67'] => [[1, 5], [6, 10]],
+      ['a.*z|b', 'ab ab'] => [[1, 2], [4, 5]],
+      ['a.*z|b', 'b ab az'] => [[0, 1], [2, 7]],
+      ['(?:ab|a)c|b', 'abd ac'] => [[1, 2], [4, 6]] }.each do |(pattern, string), expected|
+      regexp = new_regexp(pattern.b, UTF_8)
+      assert_equal expected, regexp.matches(string.b, UTF_8).map(&:range), "/#{pattern}/ in #{string.inspect}"
+    end
+  end
+
   def test_long_searches
     LONG_CASES.each do |enc, pattern, strings|
       regexps = [true, false].map { new_regexp(pattern.b, enc, optimize: it) }

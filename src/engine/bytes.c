@@ -437,6 +437,11 @@ void ink_teddy_init(ink_teddy_t* teddy, const uint8_t* lits, size_t len) {
     shortest = lits[i] < shortest ? lits[i] : shortest;
   }
   teddy->num_masks = (uint32_t)(shortest < INK_TEDDY_MAX_MASKS ? shortest : INK_TEDDY_MAX_MASKS);
+  teddy->single_bytes = true;
+  for (size_t i = 0; i < len; i += 1 + (size_t)lits[i]) {
+    teddy->single_bytes = teddy->single_bytes && lits[i] == 1;
+    teddy->bytes[lits[i + 1] >> 3] |= (uint8_t)(1U << (lits[i + 1] & 7));
+  }
   for (size_t i = 0; i < n; i++) {
     teddy->offsets[i] = (uint16_t)(at[i] + 1);
     teddy->lens[i] = lits[at[i]];
@@ -457,6 +462,9 @@ void ink_teddy_init(ink_teddy_t* teddy, const uint8_t* lits, size_t len) {
 
 static inline bool
 teddy_verify(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t at, uint32_t bits) {
+  if (teddy->single_bytes) {
+    return ((teddy->bytes[str[at] >> 3] >> (str[at] & 7)) & 1) != 0;
+  }
   for (size_t b = 0; b < INK_TEDDY_BUCKETS; b++) {
     if (((bits >> b) & 1) == 0) {
       continue;
@@ -472,11 +480,26 @@ teddy_verify(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, 
   return false;
 }
 
-size_t
-ink_teddy_find_scalar(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from) {
+// Tries the positions from `from` up to `until`.
+static size_t teddy_find_scalar_until(
+  const ink_teddy_t* teddy,
+  const uint8_t* lits,
+  const uint8_t* str,
+  size_t len,
+  size_t from,
+  size_t until
+) {
+  if (teddy->single_bytes) {
+    for (size_t at = from; at < until; at++) {
+      if (((teddy->bytes[str[at] >> 3] >> (str[at] & 7)) & 1) != 0) {
+        return at;
+      }
+    }
+    return SIZE_MAX;
+  }
   size_t m = teddy->num_masks;
   // A literal has at least `m` bytes.
-  for (size_t at = from; at < len && len - at >= m; at++) {
+  for (size_t at = from; at < until && len - at >= m; at++) {
     uint32_t bits = 0xFF;
     for (size_t j = 0; j < m; j++) {
       uint8_t c = str[at + j];
@@ -487,6 +510,11 @@ ink_teddy_find_scalar(const ink_teddy_t* teddy, const uint8_t* lits, const uint8
     }
   }
   return SIZE_MAX;
+}
+
+size_t
+ink_teddy_find_scalar(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from) {
+  return teddy_find_scalar_until(teddy, lits, str, len, from, len);
 }
 
 size_t ink_teddy_rfind_scalar(
@@ -829,7 +857,19 @@ static size_t teddy_rfind_neon(
 }
 #endif
 
+// The positions tried one by one before the vectors, which take longer to
+// begin than a literal near `from` takes to be found.
+#define TEDDY_PROBE 8
+
 size_t ink_teddy_find(const ink_teddy_t* teddy, const uint8_t* lits, const uint8_t* str, size_t len, size_t from) {
+  if (from < len) {
+    size_t until = len - from > TEDDY_PROBE ? from + TEDDY_PROBE : len;
+    size_t found = teddy_find_scalar_until(teddy, lits, str, len, from, until);
+    if (found != SIZE_MAX || until == len) {
+      return found;
+    }
+    from = until;
+  }
 #if defined(SIMD_SSSE3)
   if (ink_has_avx2()) {
     return ink_teddy_find_avx2(teddy, lits, str, len, from);
