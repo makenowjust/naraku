@@ -452,6 +452,16 @@ static void test_pattern_encodings(const void* arg) {
      &nk_encoding_us_ascii,
      false},
     {"[\\p{XPosixPunct}]", 17, &nk_encoding_utf_8, false, false, NK_SUCCESS, &nk_encoding_utf_8, true},
+    {"[a\\P{Greek}]", 12, &nk_encoding_utf_8, false, false, NK_SUCCESS, &nk_encoding_utf_8, true},
+    {"[[:alpha:]&&\\p{Upper}]", 22, &nk_encoding_utf_8, false, false, NK_SUCCESS, &nk_encoding_us_ascii, false},
+    {"(*unicode_consistent)[\\p{Greek}]",
+     32,
+     &nk_encoding_euc_jp,
+     false,
+     false,
+     NK_SUCCESS,
+     &nk_encoding_us_ascii,
+     false},
     {"(*unicode_consistent)\\p{Lu}", 27, &nk_encoding_utf_8, false, false, NK_SUCCESS, &nk_encoding_us_ascii, false},
     {"(*unicode_consistent)(*character_names)[\\N{LATIN SMALL LETTER A}]",
      65,
@@ -554,6 +564,13 @@ static void test_pattern_encodings(const void* arg) {
     CHECK_EQ(nk_pattern_fixed_encoding(pattern), c->fixed, "whether the case %zu is fixed", i);
     CHECK(program != NULL && program->enc == c->pattern_enc, "the program of the case %zu", i);
     nk_program_free(program);
+    nk_pattern_free(pattern);
+    pattern = NULL;
+    err = nk_pattern_new(bytes, bytes + c->source_len, c->enc, options, cache, NULL, &pattern, NULL);
+    if (CHECK_EQ(err, NK_SUCCESS, "the case %zu without a program", i)) {
+      CHECK(nk_pattern_encoding(pattern) == c->pattern_enc, "the encoding of the case %zu without a program", i);
+      CHECK_EQ(nk_pattern_fixed_encoding(pattern), c->fixed, "whether the case %zu without a program is fixed", i);
+    }
     nk_pattern_free(pattern);
   }
   nk_encoding_cache_free(cache);

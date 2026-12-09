@@ -3233,6 +3233,36 @@ class ParserTest < Minitest::Test
     assert_equal Naraku::C::ERR_UNICODE_ESCAPE_IN_NON_UNICODE_ENCODING, error.code
   end
 
+  PROP_NAMES = %w[Alpha alpha X_Digit Word Alnum ASCII Punct Print Graph Cntrl Space Blank Lower Upper XDigit
+                  PosixAlpha XPosixPunct L Lu Letter Uppercase_Letter Greek Han Latin Common Any Assigned Emoji
+                  White_Space In_Basic_Latin Age=6.0 RGI_Emoji Basic_Emoji].freeze
+
+  # A pattern that writes only ASCII fixes its encoding where it does not
+  # compile for US-ASCII.
+  def test_encoding_is_fixed_where_us_ascii_cannot_compile
+    utf8 = Naraku::Encoding::UTF_8
+    us_ascii = Naraku::Encoding::US_ASCII
+    heads = ['', '(*unicode_consistent)', '(*class_sets)(*string_escapes)', '(*unicode_consistent)(*class_sets)(*string_escapes)']
+    bodies = PROP_NAMES.flat_map { ["\\p{#{it}}", "\\P{#{it}}", "\\p{^#{it}}", "[a\\p{#{it}}]", "[^\\p{#{it}}&&b]"] } +
+             ['(?u)\w\b', '(?a)[[:alpha:]]\d', '(?i)k', '[[:word:]\X]']
+    heads.product(bodies).each do |head, body|
+      pattern = head + body
+      fixed = begin
+        Naraku::Regexp.new(pattern, utf8).fixed_encoding?
+      rescue Naraku::ParseError
+        next
+      end
+      compiles = begin
+        Naraku::Regexp.new(pattern, us_ascii, fixed_encoding: true)
+        true
+      rescue Naraku::ParseError
+        false
+      end
+      assert_equal !compiles, fixed, pattern
+      assert_equal fixed ? :given : :not_fixed, Naraku.parse_light(pattern, utf8).encoding, pattern
+    end
+  end
+
   # ========================================================================
   #
   # Fragments of a literal:
