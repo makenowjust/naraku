@@ -325,6 +325,10 @@ static VALUE c_pattern_matching_encoding(VALUE self, VALUE pattern, VALUE str_en
 }
 
 // The names are binary Strings.
+static VALUE c_pattern_num_captures(VALUE self, VALUE pattern) {
+  return SIZET2NUM(nk_pattern_num_captures(pattern_get(pattern)));
+}
+
 static VALUE c_pattern_group_names(VALUE self, VALUE pattern) {
   size_t len = 0;
   const nk_group_name_t* names = nk_pattern_group_names(pattern_get(pattern), &len);
@@ -1185,6 +1189,7 @@ void Init_naraku_engine(void) {
   rb_define_module_function(mC, "pattern_encoding", c_pattern_encoding, 1);
   rb_define_module_function(mC, "pattern_fixed_encoding", c_pattern_fixed_encoding, 1);
   rb_define_module_function(mC, "pattern_matching_encoding", c_pattern_matching_encoding, 3);
+  rb_define_module_function(mC, "pattern_num_captures", c_pattern_num_captures, 1);
   rb_define_module_function(mC, "pattern_group_names", c_pattern_group_names, 1);
   rb_define_module_function(mC, "pattern_group_number", c_pattern_group_number, 3);
   rb_define_module_function(mC, "program_new", c_program_new, 3);

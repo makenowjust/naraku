@@ -159,6 +159,14 @@ Sets `*out_enc` to the encoding in which the pattern matches a string in
 whether every byte of the string is below 0x80; it is read only for a pattern
 of a fixed encoding.
 
+## `nk_pattern_num_captures`
+
+```c
+size_t nk_pattern_num_captures(const nk_pattern_t* pattern);
+```
+
+Returns the number of the capture groups, which a match has after the whole match.
+
 ## `nk_pattern_group_names`
 
 ```c

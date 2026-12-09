@@ -761,6 +761,7 @@ class CTest < Minitest::Test
     assert_equal NO_ERROR, error
     assert_instance_of C::Pattern, pattern
     assert_equal 1, C.program_num_captures(first)
+    assert_equal 1, C.pattern_num_captures(pattern)
     assert_equal [{ warning: C::WARN_UNKNOWN_ESCAPE, offset: 15, length: 2 }], C.pattern_warnings(pattern)
     settings = C.pattern_execution_settings(pattern)
     assert_equal C::EXECUTION_SETTING_MATCH_TIMEOUT_NS, settings[:specified]

@@ -138,6 +138,10 @@ nk_error_t nk_pattern_matching_encoding(
   const nk_encoding_t** out_enc
 );
 
+/** Returns the number of the capture groups, which a match has after the whole match. */
+NARAKU_EXPORTED_FUNCTION
+size_t nk_pattern_num_captures(const nk_pattern_t* pattern);
+
 /**
  * Returns the names of the groups in the order of their first groups, and
  * their number in `*out_len`; none without a named group. They live as long as
