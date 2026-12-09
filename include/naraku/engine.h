@@ -247,8 +247,10 @@ NARAKU_EXPORTED_FUNCTION
 void nk_matching_state_set_interrupt_check(nk_matching_state_t* state, nk_interrupt_check_t check, void* user_data);
 
 /**
- * Searches the string `str` of `len` bytes from `start` for the first match,
- * with `\G` at `start`. On an error, such as a timeout, `*out_matched` is false.
+ * Searches the string `str` of `len` bytes from `start`, a boundary of the
+ * characters, for the first match, with `\G` at `start`. The result is undefined
+ * from another position. On an error, such as a timeout, `*out_matched` is
+ * false.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_search(
@@ -309,7 +311,10 @@ nk_error_t nk_search_backward(
   bool* out_matched
 );
 
-/** Matches only from `pos`, a boundary of the characters, with `\G` at `pos`. */
+/**
+ * Matches only from `pos`, a boundary of the characters, with `\G` at `pos`.
+ * The result is undefined from another position.
+ */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_match_at(
   const nk_program_t* program,

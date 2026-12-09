@@ -331,8 +331,10 @@ nk_error_t nk_search(
 );
 ```
 
-Searches the string `str` of `len` bytes from `start` for the first match,
-with `\G` at `start`. On an error, such as a timeout, `*out_matched` is false.
+Searches the string `str` of `len` bytes from `start`, a boundary of the
+characters, for the first match, with `\G` at `start`. The result is undefined
+from another position. On an error, such as a timeout, `*out_matched` is
+false.
 
 ## `nk_search_exists`
 
@@ -403,4 +405,5 @@ nk_error_t nk_match_at(
 ```
 
 Matches only from `pos`, a boundary of the characters, with `\G` at `pos`.
+The result is undefined from another position.
 

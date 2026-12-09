@@ -17,9 +17,10 @@ Regexp.new("a\xE3")     # => RegexpError (invalid multibyte character)
 ## Narakuの挙動
 
 正しくないバイト列の文字列でのマッチングの結果と、正しくないバイト列のパターンの結果は、未定義です ([マッチングの規則](../matching.md#文字と位置)、[文字](../characters.md#文字リテラル))。
-実装は正しくないバイト列を見つけたところでエラーにします (文字列は `INVALID_BYTE_SEQUENCE`、パターンは `INVALID_BYTE_SEQUENCE_IN_PATTERN`)。
+参考実装は、マッチングが文字列の正しくないバイト列を読んだところでエラー `INVALID_BYTE_SEQUENCE` にします。
+マッチングが読まない部分にあれば、エラーにしません。
+参考実装は、パターンの正しくないバイト列を、どこにあってもパースでエラー `INVALID_BYTE_SEQUENCE_IN_PATTERN` にします。
 
 ## 理由
 
 正しくないバイト列は文字の並びになっていないので、文字の上で決めるマッチングの意味を与えられません。
-ただ、C APIからは確かめられていない文字列が渡ることがあるので、実装は読んだところでエラーにします。
