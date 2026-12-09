@@ -134,7 +134,7 @@ class TranslatedCompilerTest < Minitest::Test
   TreeRewrites.singleton_class.prepend(TreeRewritesRecorder)
 
   module IRRecorder
-    METHODS = %i[new_block add_op terminate new_region str fold_str fold set group_list new_repeat new_atomic new_look
+    METHODS = %i[new_block add_op terminate new_region str fold_str fold set note_builtin group_list new_repeat new_atomic new_look
                  new_shortest_match successors through num_atomics= num_looks= num_shortest_matches= num_captures=
                  current_region=].freeze
 
@@ -175,7 +175,7 @@ class TranslatedCompilerTest < Minitest::Test
   Lengths.singleton_class.prepend(LengthsRecorder)
 
   module AutomatonRecorder
-    def new(ir, enc, max_states)
+    def new(ir, enc, encoding_cache, max_states)
       if (automata = Thread.current[:naraku_automata])
         automata << [*Marshal.load(Marshal.dump([ir.recorded_calls || [], ir.shortest_match_contents])), ENCODINGS.fetch(enc),
                      max_states]
@@ -208,7 +208,7 @@ class TranslatedCompilerTest < Minitest::Test
   # An NFA larger than the limit is an error with `(**no_backtrack)` too.
   SETTINGS_PREFIXES = ['(**no_backtrack)', '(**must_be_memoizable)', '(**max_nfa_size=1600)(**no_backtrack)'].freeze
 
-  IR_VOID_METHODS = %i[add_op terminate num_atomics= num_looks= num_shortest_matches= num_captures=
+  IR_VOID_METHODS = %i[add_op terminate note_builtin num_atomics= num_looks= num_shortest_matches= num_captures=
                        current_region=].freeze
 
   # A complement without its child reads after the end of the results.
@@ -566,7 +566,7 @@ class TranslatedCompilerTest < Minitest::Test
     maxes = irs.flat_map do |calls|
       c = C.ir_init(calls)
       assert_equal replay_ir(calls), c, calls.inspect
-      c[1][7].map { it[1] }
+      c[1][8].map { it[1] }
     end
     assert_includes maxes, largest
     assert_includes maxes, nil
@@ -774,12 +774,14 @@ class TranslatedCompilerTest < Minitest::Test
     refute_empty calls
     assert(calls.any? { |_, _, states| states.any? { it[0] == C::NFA_PEEK } })
     assert(calls.any? { |_, _, states| states.any? { it[0] == C::NFA_END_STRING_LOOSE } })
+    assert(calls.any? { |_, _, _, builtin_sets| !builtin_sets.empty? })
     calls.each { check_alphabet(*it) }
   end
 
   def test_alphabets_at_the_limits
     codes = ->(count) { Array.new(count) { [C::NFA_CODE, 0x100 + it, 0, 0] } }
-    too_many = (1..Alphabet::MAX_CLASSES).bsearch { Alphabet.of(IR.new, codes.call(it)).nil? }
+    enc = Naraku::Encoding::UTF_8.c_encoding
+    too_many = (1..Alphabet::MAX_CLASSES).bsearch { Alphabet.of(IR.new, codes.call(it), enc, Naraku::C.encoding_cache_new).nil? }
     refute_nil too_many
     check_alphabet([], [], codes.call(too_many - 1))
     check_alphabet([], [], codes.call(too_many))
@@ -788,11 +790,17 @@ class TranslatedCompilerTest < Minitest::Test
     too_many = (1..Alphabet::MAX_CLASSES).bsearch do |count|
       ir = IR.new
       ir.sets.concat(nested.call(count))
-      Alphabet.of(ir, states.call(count)).nil?
+      Alphabet.of(ir, states.call(count), enc, Naraku::C.encoding_cache_new).nil?
     end
     refute_nil too_many
-    check_alphabet(nested.call(too_many - 1), [], states.call(too_many - 1))
-    check_alphabet(nested.call(too_many), [], states.call(too_many))
+    builtins = ->(count) { Array.new(count) { [it, it] } }
+    [too_many - 1, too_many].each do |count|
+      check_alphabet(nested.call(count), [], states.call(count))
+      check_alphabet(nested.call(count), [], states.call(count), builtins.call(count))
+      check_alphabet(nested.call(count), [], states.call(count), builtins.call(count / 2))
+      check_alphabet(nested.call(count), [], [*states.call(count), [C::NFA_CODE, 0x100, 0], [C::NFA_CODE, 0x101, 0]],
+                     builtins.call(count))
+    end
     table = (0..256).map { [0x41, 0x42, 0x61, 0x7F, 256].include?(it) ? 1 : 0 }.pack('C*')
     check_alphabet([], [table], [[C::NFA_PEEK, 0, 0], [C::NFA_END_STRING_LOOSE, 0, 0]])
     check_alphabet([[0..MAX_CODE], [MAX_CODE..MAX_CODE]], [],
@@ -1155,7 +1163,8 @@ class TranslatedCompilerTest < Minitest::Test
     trace = TracePoint.new(:call) do |tp|
       ir = tp.binding.local_variable_get(:ir)
       states = tp.binding.local_variable_get(:states)
-      calls << Marshal.load(Marshal.dump([ir.sets, ir.strs, states]))
+      enc = tp.binding.local_variable_get(:enc)
+      calls << [*Marshal.load(Marshal.dump([ir.sets, ir.strs, states, ir.builtin_sets])), enc]
     end
     trace.enable(target: Alphabet.method(:of), &)
     calls
@@ -1175,19 +1184,28 @@ class TranslatedCompilerTest < Minitest::Test
       [block.ops, block.term, block.region, ir.successors(block.term), ir.through(i)]
     end
     regions = ir.regions.map { [it.kind, it.parent, it.entry] }
-    [blocks, regions, ir.strs, ir.fold_strs, ir.folds, ir.sets, ir.group_lists, ir.repeats, ir.repeat_sets_groups,
+    [blocks, regions, ir.strs, ir.fold_strs, ir.folds, ir.sets, ir.builtin_sets, ir.group_lists, ir.repeats, ir.repeat_sets_groups,
      ir.looks, ir.num_atomics, ir.num_looks, ir.num_shortest_matches, ir.num_captures, ir.current_region]
   end
 
-  def check_alphabet(sets, strs, states)
-    ir = IR.new
-    ir.sets.concat(sets)
-    ir.strs.concat(strs)
-    expected = Alphabet.of(ir, states)
-    message = [sets, strs, states].inspect[0, 2000]
-    return assert_nil(C.alphabet_of(sets, strs, states), message) if expected.nil?
-
-    assert_equal expected, C.alphabet_of(sets, strs, states), message
+  # The classes kept in the cache of one implementation are those that the
+  # other makes, and those without the cache.
+  def check_alphabet(sets, strs, states, builtin_sets = [], enc = Naraku::Encoding::UTF_8.c_encoding)
+    alphabet = lambda do |builtins, cache|
+      ir = IR.new
+      ir.sets.concat(sets)
+      ir.strs.concat(strs)
+      ir.builtin_sets.concat(builtins)
+      Alphabet.of(ir, states, enc, cache)
+    end
+    ruby_cache = Naraku::C.encoding_cache_new
+    c_cache = Naraku::C.encoding_cache_new
+    expected = alphabet.call([], ruby_cache)
+    message = [sets, strs, states, builtin_sets].inspect[0, 2000]
+    [alphabet.call(builtin_sets, ruby_cache), C.alphabet_of(sets, strs, states, builtin_sets, enc, c_cache),
+     C.alphabet_of(sets, strs, states, builtin_sets, enc, ruby_cache), alphabet.call(builtin_sets, c_cache)].each do |actual|
+      expected.nil? ? assert_nil(actual, message) : assert_equal(expected, actual, message)
+    end
   end
 
   def check_first_bytes(calls, enc)
@@ -1244,12 +1262,12 @@ class TranslatedCompilerTest < Minitest::Test
     ir = IR.new
     calls.each { |name, *args| ir.public_send(name, *args) }
     ir.shortest_match_contents.concat(contents.map(&:dup))
-    automaton = Automaton.new(ir, enc.c_encoding, max_states)
+    automaton = Automaton.new(ir, enc.c_encoding, NARAKU_ENCODING_CACHE, max_states)
     nfa = automaton.to_a
     too_large = automaton.too_large?
     absences = ir.num_shortest_matches.positive? ? automaton.absences : nil
     expected = [nfa, too_large, absences, ir_state(ir)]
-    actual = C.automaton_init(calls, contents, enc.c_encoding, max_states)
+    actual = C.automaton_init(calls, contents, enc.c_encoding, NARAKU_ENCODING_CACHE, max_states)
     assert_equal expected, actual, [enc.name, max_states, contents, calls].inspect[0, 2000]
     actual
   end

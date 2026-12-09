@@ -47,6 +47,10 @@ nk_error_t ink_ir_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* s
   if (err != NK_SUCCESS) {
     return err;
   }
+  err = ink_ir_builtin_set_array_new(compiler, arena, &self->builtin_sets);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
   err = ink_u32_array_array_new(compiler, arena, &self->group_lists);
   if (err != NK_SUCCESS) {
     return err;
@@ -402,6 +406,62 @@ nk_error_t ink_ir_set(
     }
   }
   return NK_SUCCESS;
+}
+
+nk_error_t ink_ir_note_builtin(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_ir_t* self,
+  ink_range_array_t* ranges,
+  uint32_t key
+) {
+  nk_error_t err;
+  if (!ink_range_array_to_usize_map_include(self->set_index, ranges)) {
+    return NK_SUCCESS;
+  }
+  // Found, so not added.
+  size_t set;
+  size_t index = ink_range_array_to_usize_map_index(self->set_index, ranges);
+  if (index < self->set_index->len) {
+    set = self->set_index->entries[index].value;
+  } else {
+    set = self->sets->len;
+    err = ink_range_array_to_usize_map_put(compiler, arena, self->set_index, ranges, set);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+  bool found = false;
+  for (size_t i = 0; i < self->builtin_sets->len; i++) {
+    ink_ir_builtin_set_t item = self->builtin_sets->items[i];
+    if (item.set == set) {
+      found = true;
+      break;
+    }
+  }
+  if (!found) {
+    err = ink_ir_builtin_set_array_push(
+      compiler,
+      arena,
+      self->builtin_sets,
+      (ink_ir_builtin_set_t){.set = set, .key = key}
+    );
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
+  return NK_SUCCESS;
+}
+
+uint64_t ink_ir_builtin_key(ink_ir_t* self, size_t set) {
+  for (size_t i = 0; i < self->builtin_sets->len; i++) {
+    size_t s = self->builtin_sets->items[i].set;
+    uint32_t key = self->builtin_sets->items[i].key;
+    if (s == set) {
+      return key;
+    }
+  }
+  return UINT64_MAX;
 }
 
 nk_error_t ink_ir_group_list(

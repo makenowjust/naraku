@@ -176,6 +176,7 @@ module Naraku
         run
         @ir.terminate(@block, IR::Match.new)
         build_subroutines
+        @char_sets.builtins.each { |key, ranges| @ir.note_builtin(ranges, key) }
         @ir
       end
 

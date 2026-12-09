@@ -24,6 +24,9 @@ module Naraku
       #
       #   %a{fields: entry backward}
       #   type shortest_match_contents = [usize, bool]
+      #
+      #   %a{fields: set key}
+      #   type builtin_set = [usize, u32]
 
       # @rbs skip
       ASSERTIONS = %i[begin_line end_line begin_string end_string end_string_loose begin_matching].freeze
@@ -458,6 +461,8 @@ module Naraku
       attr_accessor :num_captures #: u32
       attr_accessor :current_region #: usize?
       attr_accessor :duplicate_items #: Array[CharSets::place]
+      # The sets that are those of the built-in classes, with their keys.
+      attr_reader :builtin_sets #: Array[builtin_set]
 
       # @rbs @str_index: Hash[String, usize]
       # @rbs @fold_str_index: Hash[Array[u32], usize]
@@ -477,6 +482,7 @@ module Naraku
         @fold_index = {}
         @sets = []
         @set_index = {}
+        @builtin_sets = []
         @group_lists = []
         @group_list_index = {}
         @repeats = []
@@ -578,6 +584,21 @@ module Naraku
       def set(ranges)
         key = ranges.dup.freeze
         @set_index[key] ||= (@sets << key).size - 1
+      end
+
+      #: (Array[C::range] ranges, u32 key) -> void
+      def note_builtin(ranges, key)
+        return unless @set_index.key?(ranges)
+
+        # Found, so not added.
+        set = @set_index[ranges] ||= @sets.size
+        @builtin_sets << [set, key] unless @builtin_sets.any? { it[0] == set }
+      end
+
+      #: (usize set) -> u32?
+      def builtin_key(set)
+        @builtin_sets.each { |s, key| return key if s == set }
+        nil
       end
 
       #: (Array[u32] nums) -> usize

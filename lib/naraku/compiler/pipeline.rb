@@ -94,7 +94,7 @@ module Naraku
         lowering.lower_program(enc)
         memo = lowering.memoization
         prefilter = first_bytes.nil? ? Prefilter.none : Prefilter.of(ir, enc, first_bytes)
-        automaton = Automaton.new(ir, enc, settings.max_nfa_size / Internal::NFA_STATE_SIZE)
+        automaton = Automaton.new(ir, enc, encoding_cache, settings.max_nfa_size / Internal::NFA_STATE_SIZE)
         nfa = automaton.to_a
         absences = nil #: Automaton::absences?
         absences = automaton.absences if ir.num_shortest_matches.positive?

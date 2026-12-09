@@ -27,7 +27,7 @@ typedef struct {
   nk_encoding_cache_t* encoding_cache;
   unary_t unary;
   binary_t binary;
-  VALUE args[4];
+  VALUE args[5];
 } call_t;
 
 static VALUE free_compiler(VALUE arg) {
@@ -1303,6 +1303,11 @@ static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* 
   for (size_t i = 0; i < ir->group_lists->len; i++) {
     rb_ary_push(group_lists, codes_to_ruby(ir->group_lists->items[i]));
   }
+  VALUE builtin_sets = rb_ary_new_capa((long)ir->builtin_sets->len);
+  for (size_t i = 0; i < ir->builtin_sets->len; i++) {
+    const ink_ir_builtin_set_t* builtin = &ir->builtin_sets->items[i];
+    rb_ary_push(builtin_sets, rb_assoc_new(SIZET2NUM(builtin->set), UINT2NUM(builtin->key)));
+  }
   VALUE values[] = {
     blocks,
     regions,
@@ -1310,6 +1315,7 @@ static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* 
     fold_strs,
     folds,
     sets,
+    builtin_sets,
     group_lists,
     repeats,
     bools_to_ruby(ir->repeat_sets_groups),
@@ -1411,6 +1417,11 @@ static VALUE replay_ir(ink_compiler_t* compiler, ink_arena_t* arena, VALUE calls
     } else if (name == rb_intern("set")) {
       check(compiler, ink_ir_set(compiler, arena, &ir, ranges_from_ruby(compiler, arena, a), &index));
       result = SIZET2NUM(index);
+    } else if (name == rb_intern("note_builtin")) {
+      check(
+        compiler,
+        ink_ir_note_builtin(compiler, arena, &ir, ranges_from_ruby(compiler, arena, a), code_from_ruby(b))
+      );
     } else if (name == rb_intern("group_list")) {
       check(compiler, ink_ir_group_list(compiler, arena, &ir, codes_from_ruby(compiler, arena, a), &index));
       result = SIZET2NUM(index);
@@ -1541,13 +1552,39 @@ static VALUE alphabet_body(VALUE arg) {
     };
     check(compiler, ink_alphabet_nfa_state_array_push(compiler, arena, states, item));
   }
+  VALUE builtin_sets = call->args[3];
+  Check_Type(builtin_sets, T_ARRAY);
+  for (long i = 0; i < RARRAY_LEN(builtin_sets); i++) {
+    VALUE builtin = rb_ary_entry(builtin_sets, i);
+    Check_Type(builtin, T_ARRAY);
+    ink_ir_builtin_set_t item = {
+      .set = size_from_ruby(rb_ary_entry(builtin, 0)),
+      .key = code_from_ruby(rb_ary_entry(builtin, 1)),
+    };
+    check(compiler, ink_ir_builtin_set_array_push(compiler, arena, ir.builtin_sets, item));
+  }
   ink_alphabet_classes_optional_t classes;
-  check(compiler, ink_alphabet_of(compiler, arena, &ir, states, &classes));
+  check(
+    compiler,
+    ink_alphabet_of(compiler, arena, &ir, states, naraku_encoding_get(call->args[4]), call->encoding_cache, &classes)
+  );
   return classes_to_ruby(classes);
 }
 
-static VALUE c_internal_alphabet_of(VALUE self, VALUE sets, VALUE strs, VALUE states) {
-  call_t call = {.args = {sets, strs, states}};
+// The sets of `builtin_sets` (`IR#builtin_sets`) are those of `sets`.
+static VALUE c_internal_alphabet_of(
+  VALUE self,
+  VALUE sets,
+  VALUE strs,
+  VALUE states,
+  VALUE builtin_sets,
+  VALUE enc,
+  VALUE encoding_cache
+) {
+  call_t call = {
+    .encoding_cache = naraku_c_encoding_cache_get(encoding_cache),
+    .args = {sets, strs, states, builtin_sets, enc},
+  };
   return with_compiler(alphabet_body, &call);
 }
 
@@ -1718,6 +1755,7 @@ static VALUE automaton_body(VALUE arg) {
       &automaton,
       &ir,
       naraku_encoding_get(call->args[2]),
+      call->encoding_cache,
       size_from_ruby(call->args[3])
     )
   );
@@ -1760,8 +1798,12 @@ static VALUE automaton_body(VALUE arg) {
   return rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values);
 }
 
-static VALUE c_internal_automaton_init(VALUE self, VALUE calls, VALUE contents, VALUE enc, VALUE max_states) {
-  call_t call = {.args = {calls, contents, enc, max_states}};
+static VALUE
+c_internal_automaton_init(VALUE self, VALUE calls, VALUE contents, VALUE enc, VALUE encoding_cache, VALUE max_states) {
+  call_t call = {
+    .encoding_cache = naraku_c_encoding_cache_get(encoding_cache),
+    .args = {calls, contents, enc, max_states}
+  };
   return with_compiler(automaton_body, &call);
 }
 
@@ -2078,10 +2120,10 @@ void Init_naraku_compiler(void) {
   rb_define_module_function(mInternal, "class_set_reader_init", c_internal_class_set_reader_init, 4);
   rb_define_module_function(mInternal, "pipeline_duplicate_items", c_internal_pipeline_duplicate_items, 3);
   rb_define_module_function(mInternal, "ir_init", c_internal_ir_init, 1);
-  rb_define_module_function(mInternal, "alphabet_of", c_internal_alphabet_of, 3);
+  rb_define_module_function(mInternal, "alphabet_of", c_internal_alphabet_of, 6);
   rb_define_module_function(mInternal, "first_bytes_init", c_internal_first_bytes_init, 3);
   rb_define_module_function(mInternal, "lengths_init", c_internal_lengths_init, 2);
-  rb_define_module_function(mInternal, "automaton_init", c_internal_automaton_init, 4);
+  rb_define_module_function(mInternal, "automaton_init", c_internal_automaton_init, 5);
   rb_define_module_function(mInternal, "memo_locations_init", c_internal_memo_locations_init, 1);
   rb_define_module_function(mInternal, "memo_locations_keys", c_internal_memo_locations_keys, 3);
   rb_define_module_function(mInternal, "prefilter_of", c_internal_prefilter_of, 3);

@@ -402,6 +402,24 @@ typedef struct {
 } ink_char_sets_place_t;
 
 /**
+ * The ranges of the built-in class `key` (`CharSets.builtin_key`),
+ * or their complement.
+ */
+typedef struct {
+  uint32_t key;
+  ink_range_array_t* ranges;
+} ink_char_sets_builtin_t;
+
+/**
+ * An array of `ink_char_sets_builtin_t` in an arena of the compiler.
+ */
+typedef struct {
+  ink_char_sets_builtin_t* items;
+  size_t len;
+  size_t cap;
+} ink_char_sets_builtin_array_t;
+
+/**
  * An entry of `ink_char_sets_prop_key_to_range_array_map_t`.
  */
 typedef struct {
@@ -1043,6 +1061,11 @@ typedef struct {
   bool backward;
 } ink_ir_shortest_match_contents_t;
 
+typedef struct {
+  size_t set;
+  uint32_t key;
+} ink_ir_builtin_set_t;
+
 /**
  * An array of `ink_ir_block_t` in an arena of the compiler.
  */
@@ -1123,6 +1146,15 @@ typedef struct {
   size_t len;
   size_t cap;
 } ink_char_sets_place_array_t;
+
+/**
+ * An array of `ink_ir_builtin_set_t` in an arena of the compiler.
+ */
+typedef struct {
+  ink_ir_builtin_set_t* items;
+  size_t len;
+  size_t cap;
+} ink_ir_builtin_set_array_t;
 
 /**
  * An entry of `ink_u8_array_to_usize_map_t`.
@@ -2923,6 +2955,7 @@ typedef struct {
  * ranges in the encoding the pattern is compiled for.
  */
 typedef struct {
+  ink_char_sets_builtin_array_t* builtins;
   const nk_encoding_t* enc;
   nk_encoding_cache_t* encoding_cache;
   ink_names_t* names;
@@ -3033,6 +3066,8 @@ typedef struct {
   uint32_t num_captures;
   size_t current_region;
   ink_char_sets_place_array_t* duplicate_items;
+  // The sets that are those of the built-in classes, with their keys.
+  ink_ir_builtin_set_array_t* builtin_sets;
   ink_u8_array_to_usize_map_t* str_index;
   ink_u32_array_to_usize_map_t* fold_str_index;
   ink_ir_fold_to_usize_map_t* fold_index;
@@ -3124,6 +3159,7 @@ typedef struct {
 typedef struct {
   ink_ir_t* ir;
   const nk_encoding_t* enc;
+  nk_encoding_cache_t* encoding_cache;
   size_t max_states;
   bool too_large;
   size_t absence;
@@ -4104,6 +4140,46 @@ static inline nk_error_t ink_range_array_view(
 /**
  * Makes an empty array (`[]`).
  */
+static inline nk_error_t ink_char_sets_builtin_array_new(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_char_sets_builtin_array_t** out_array
+) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_char_sets_builtin_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_char_sets_builtin_array_t*)array;
+  **out_array = (ink_char_sets_builtin_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_char_sets_builtin_array_push(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_char_sets_builtin_array_t* array,
+  ink_char_sets_builtin_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_char_sets_builtin_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_char_sets_builtin_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
 static inline nk_error_t
 ink_class_set_node_array_new(ink_compiler_t* compiler, ink_arena_t* arena, ink_class_set_node_array_t** out_array) {
   void* array;
@@ -4703,6 +4779,43 @@ static inline nk_error_t ink_char_sets_place_array_push(
       return err;
     }
     array->items = (ink_char_sets_place_t*)items;
+  }
+  array->items[array->len++] = item;
+  return NK_SUCCESS;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline nk_error_t
+ink_ir_builtin_set_array_new(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_builtin_set_array_t** out_array) {
+  void* array;
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_ir_builtin_set_array_t), &array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_array = (ink_ir_builtin_set_array_t*)array;
+  **out_array = (ink_ir_builtin_set_array_t){NULL, 0, 0};
+  return NK_SUCCESS;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline nk_error_t ink_ir_builtin_set_array_push(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_ir_builtin_set_array_t* array,
+  ink_ir_builtin_set_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    nk_error_t err =
+      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_ir_builtin_set_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    array->items = (ink_ir_builtin_set_t*)items;
   }
   array->items[array->len++] = item;
   return NK_SUCCESS;
@@ -8321,6 +8434,14 @@ static inline nk_error_t ink_range_array_to_usize_map_put(
 }
 
 /**
+ * Whether `table` has `key` (`map.key?(key)`).
+ */
+static inline bool
+ink_range_array_to_usize_map_include(const ink_range_array_to_usize_map_t* table, ink_range_array_t* key) {
+  return ink_range_array_to_usize_map_index(table, key) < table->len;
+}
+
+/**
  * Makes an empty Hash (`{}`).
  */
 static inline nk_error_t ink_builder_subroutine_to_usize_map_new(
@@ -10589,6 +10710,42 @@ static inline nk_error_t ink_char_sets_place_array_copy(
 }
 
 /**
+ * Copies the array `value` of the result of a stage into `arena`, once, with the
+ * objects that its items point to.
+ */
+static inline nk_error_t ink_ir_builtin_set_array_copy(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  const ink_ir_builtin_set_array_t* value,
+  ink_ir_builtin_set_array_t** out_value
+) {
+  void* copy;
+  bool fresh;
+  nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_ir_builtin_set_array_t), &copy, &fresh);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_value = (ink_ir_builtin_set_array_t*)copy;
+  if (!fresh) {
+    return NK_SUCCESS;
+  }
+  ink_ir_builtin_set_array_t* array = *out_value;
+  *array = (ink_ir_builtin_set_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return NK_SUCCESS;
+  }
+  void* items;
+  err = ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_ir_builtin_set_t), &items);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  array->items = (ink_ir_builtin_set_t*)items;
+  array->len = value->len;
+  array->cap = value->len;
+  return NK_SUCCESS;
+}
+
+/**
  * Copies the Hash `value` of the result of a stage into `arena`, once, with the
  * objects that its entries point to.
  */
@@ -10869,6 +11026,10 @@ ink_ir_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_ir_t* value,
     return err;
   }
   err = ink_char_sets_place_array_copy(compiler, arena, value->duplicate_items, &instance->duplicate_items);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  err = ink_ir_builtin_set_array_copy(compiler, arena, value->builtin_sets, &instance->builtin_sets);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -11447,6 +11608,12 @@ bool ink_tree_reads_levels(ink_tree_t* self);
 nk_error_t
 ink_tree_keep_reachable(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_t* self, size_t index, bool* out_result);
 
+/**
+ * The built-in classes of the same key have the same ranges in an
+ * encoding, or their complement.
+ */
+uint32_t ink_char_sets_builtin_key(uint32_t prop, nk_charset_mode_t mode, bool ascii_only);
+
 nk_error_t ink_char_sets_init(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -11743,6 +11910,16 @@ ink_ir_case_folding_t ink_ir_case_fold_of(ink_ir_t* self, size_t fold);
 nk_error_t
 ink_ir_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, ink_range_array_t* ranges, size_t* out_result);
 
+nk_error_t ink_ir_note_builtin(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_ir_t* self,
+  ink_range_array_t* ranges,
+  uint32_t key
+);
+
+uint64_t ink_ir_builtin_key(ink_ir_t* self, size_t set);
+
 nk_error_t ink_ir_group_list(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -11800,11 +11977,18 @@ nk_error_t ink_builder_build_pattern(
   ink_ir_t** out_result
 );
 
+/**
+ * The classes of the sets of the built-in classes are kept in the
+ * encoding cache, by their keys, and parted by the other sets and the
+ * codes.
+ */
 nk_error_t ink_alphabet_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_ir_t* ir,
   ink_alphabet_nfa_state_array_t* states,
+  const nk_encoding_t* enc,
+  nk_encoding_cache_t* encoding_cache,
   ink_alphabet_classes_optional_t* out_result
 );
 
@@ -11840,6 +12024,50 @@ nk_error_t ink_alphabet_classes_of(
   ink_range_array_array_t* sets,
   ink_u32_array_t* codes,
   size_t limit,
+  ink_u32_array_t** out_result
+);
+
+/**
+ * The parts of the intervals, split by `sets`, as the classes numbered
+ * in the order of the intervals.
+ */
+nk_error_t ink_alphabet_parted(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_u32_array_t* intervals,
+  ink_usize_array_t* parts,
+  ink_usize_array_t* sizes,
+  ink_range_array_array_t* sets,
+  size_t limit,
+  ink_u32_array_t** out_result
+);
+
+/**
+ * The number of the classes of `sets`, 0 if there are too many, and
+ * then their ranges.
+ */
+nk_error_t ink_alphabet_builtin_classes(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_range_array_array_t* sets,
+  ink_u32_array_t* keys,
+  const nk_encoding_t* enc,
+  nk_encoding_cache_t* encoding_cache,
+  ink_u32_array_t** out_result
+);
+
+/**
+ * The classes of `base` (`builtin_classes`), parted by `sets` and
+ * `codes`, of the intervals that it adds to `intervals`.
+ */
+nk_error_t ink_alphabet_refined(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_u32_array_t* base,
+  ink_range_array_array_t* sets,
+  ink_u32_array_t* codes,
+  size_t limit,
+  ink_u32_array_t* intervals,
   ink_u32_array_t** out_result
 );
 
@@ -11919,6 +12147,7 @@ nk_error_t ink_automaton_init(
   ink_automaton_t* self,
   ink_ir_t* ir,
   const nk_encoding_t* enc,
+  nk_encoding_cache_t* encoding_cache,
   size_t max_states
 );
 

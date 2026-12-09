@@ -74,6 +74,7 @@ module Naraku
 
       # @rbs @ir: IR
       # @rbs @enc: C::Encoding
+      # @rbs @encoding_cache: C::EncodingCache
       # @rbs @max_states: usize
       # @rbs @too_large: bool
       # @rbs @absence: usize?
@@ -93,10 +94,11 @@ module Naraku
       # @rbs @decoded: Array[Array[u32]?]
       # @rbs @visit: usize
 
-      #: (IR ir, C::Encoding enc, usize max_states) -> void
-      def initialize(ir, enc, max_states)
+      #: (IR ir, C::Encoding enc, C::EncodingCache encoding_cache, usize max_states) -> void
+      def initialize(ir, enc, encoding_cache, max_states)
         @ir = ir
         @enc = enc
+        @encoding_cache = encoding_cache
         @max_states = [max_states, MAX_STATES].min
         @too_large = false
         # The shortest match whose contents are made, `nil` for the pattern.
@@ -120,7 +122,7 @@ module Naraku
         search_start = add_search(states, start)
         reverse_search_start = reverse_states.empty? ? reverse_start : add_search(reverse_states, reverse_start)
         nfa = nfa_states(states)
-        alphabet = Alphabet.of(@ir, nfa)
+        alphabet = Alphabet.of(@ir, nfa, @enc, @encoding_cache)
         [nfa, start, search_start, nfa_states(reverse_states), reverse_start, reverse_search_start, alphabet]
       rescue TooLarge
         @too_large = true
@@ -157,7 +159,7 @@ module Naraku
           absences << [flags | Internal::ABSENCE_DFA, search_start, reverse_start]
         end
         alphabet = nil #: Alphabet::classes?
-        alphabet = Alphabet.of(@ir, nfa_states(forward_states + backward_states)) unless forward_states.empty?
+        alphabet = Alphabet.of(@ir, nfa_states(forward_states + backward_states), @enc, @encoding_cache) unless forward_states.empty?
         unless alphabet
           absences.each_with_index do |(flags, _, _), i|
             absences[i] = [flags & (Internal::ABSENCE_BACKWARD | Internal::ABSENCE_REUSABLE), 0, 0]

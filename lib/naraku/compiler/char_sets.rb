@@ -19,6 +19,11 @@ module Naraku
       #
       #   %a{fields: offset length}
       #   type place = [usize, usize]
+      #
+      #   # The ranges of the built-in class `key` (`CharSets.builtin_key`),
+      #   # or their complement.
+      #   %a{fields: key ranges}
+      #   type builtin = [u32, Array[C::range]]
 
       # @rbs @enc: C::Encoding
       # @rbs @encoding_cache: C::EncodingCache
@@ -26,6 +31,17 @@ module Naraku
       # @rbs @folds: CaseFolds
       # @rbs @props: Hash[prop_key, Array[C::range]]
       # @rbs @written: Hash[usize, Array[C::range]]
+
+      attr_reader :builtins #: Array[builtin]
+
+      # The built-in classes of the same key have the same ranges in an
+      # encoding, or their complement.
+      #
+      #: (C::char_prop_t prop, C::charset_mode_t mode, bool ascii_only) -> u32
+      def self.builtin_key(prop, mode, ascii_only)
+        key = (prop * 4) + (mode * 2) #: u32
+        ascii_only ? key + 1 : key
+      end
 
       #: (C::Encoding enc, C::EncodingCache encoding_cache, Names names, CaseFolds folds) -> void
       def initialize(enc, encoding_cache, names, folds)
@@ -35,6 +51,7 @@ module Naraku
         @folds = folds
         @props = {}
         @written = {}
+        @builtins = []
       end
 
       #: (C::char_prop_t prop, C::charset_mode_t mode) -> Array[C::range]
@@ -208,7 +225,13 @@ module Naraku
       def of_prop(prop, ascii_only, positive, mode)
         ranges = prop(prop, mode)
         ranges = CodeRanges.intersection(ranges, prop(C::CHAR_PROP_ASCII, mode)) if ascii_only
-        positive ? ranges : CodeRanges.complement(ranges)
+        builtin(CharSets.builtin_key(prop, mode, ascii_only), positive ? ranges : CodeRanges.complement(ranges))
+      end
+
+      #: (u32 key, Array[C::range] ranges) -> Array[C::range]
+      def builtin(key, ranges)
+        @builtins << [key, ranges]
+        ranges
       end
 
       #: (C::char_prop_t prop, C::charset_mode_t mode) -> Array[C::range]
@@ -503,7 +526,8 @@ module Naraku
           return [] if !ascii_items && number == C::CHAR_PROP_ASCII
 
           ranges = prop(number, mode)
-          positive || expr.is_positive ? ranges : CodeRanges.complement(ranges)
+          builtin(CharSets.builtin_key(number, mode, false),
+                  positive || expr.is_positive ? ranges : CodeRanges.complement(ranges))
         when C::CLASS_EXPR_CHAR_NAME
           # A named character sequence is a string.
           kind, codes = @names.char_name(expr.name, expr.name_offset, expr.name_length, mode, string_escapes)
@@ -522,7 +546,7 @@ module Naraku
         return [] unless kind == C::PROP_NAME_CHAR
 
         ranges = prop(number, mode)
-        expr.is_positive ? ranges : CodeRanges.complement(ranges)
+        builtin(CharSets.builtin_key(number, mode, false), expr.is_positive ? ranges : CodeRanges.complement(ranges))
       end
 
       # Each child that has characters of those before it is added to `found`.

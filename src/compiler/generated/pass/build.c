@@ -434,6 +434,15 @@ nk_error_t ink_builder_build_pattern(
   if (err != NK_SUCCESS) {
     return err;
   }
+  ink_char_sets_builtin_array_t* builtins = self->char_sets->builtins;
+  for (size_t i = 0; i < builtins->len; i++) {
+    uint32_t key = builtins->items[i].key;
+    ink_range_array_t* ranges = builtins->items[i].ranges;
+    err = ink_ir_note_builtin(compiler, arena, self->ir, ranges, key);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+  }
   *out_result = self->ir;
   return NK_SUCCESS;
 }
