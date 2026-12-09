@@ -163,6 +163,32 @@ static inline nk_error_t ink_compiler_alloc_items(
   return NK_SUCCESS;
 }
 
+/**
+ * An array of `size` bytes and its `len` items (1 or more) after it, in one
+ * object. Not initialized.
+ */
+static inline nk_error_t ink_compiler_alloc_with_items(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  size_t size,
+  size_t len,
+  size_t item_size,
+  void** out_array,
+  void** out_items
+) {
+  INK_ASSERT(len > 0);
+  size_t offset = ink_arena_align_up(size);
+  if (len > (SIZE_MAX - offset) / item_size) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  nk_error_t err = ink_compiler_alloc(compiler, arena, offset + len * item_size, out_array);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_items = (unsigned char*)*out_array + offset;
+  return NK_SUCCESS;
+}
+
 /** Stable, unlike `sort_by!` of Ruby; takes room as large as the items from `arena` while it sorts. */
 nk_error_t ink_compiler_sort(
   ink_compiler_t* compiler,
