@@ -25,7 +25,8 @@ module Generators
 
     # For the files other than src/encoding/charset/unicode.c, which looks it up inline.
     def case_info_lookup(out, version)
-      trie, _, classes = case_info(version, Unicode::CaseMap.new(version))
+      case_map = Unicode::CaseMap.new(version)
+      trie, _, classes = case_info(version, case_map)
       out.puts "// #{NOTICE}"
       out.puts
       b2 = trie.b2
@@ -45,6 +46,25 @@ module Generators
       out.puts '// The classes (INK_CASE_CONTEXT_*) of the ASCII codes.'
       out.puts 'static const uint8_t INK_UNICODE_ASCII_CASE_CLASSES[128] = {'
       (0...128).each_slice(16) { |slice| out.puts "  #{slice.map { classes[it] }.join(', ')}," }
+      out.puts '};'
+      out.puts
+      ascii_folded_from_others(out, case_map)
+    end
+
+    def ascii_folded_from_others(out, case_map)
+      out.puts '// The bits of the ASCII codes that another code folds to a sequence with, by'
+      out.puts '// the kind of case folding without a locale.'
+      out.puts 'static const uint64_t INK_UNICODE_ASCII_FOLDED_FROM_OTHERS[2][2] = {'
+      { full: 'NK_CASE_FOLD_FULL', simple: 'NK_CASE_FOLD_SIMPLE' }.each do |mode, kind|
+        words = [0, 0]
+        case_map.fold_items.each_key do |code|
+          folded = case_map.fold([code], mode:)
+          next if folded == [code]
+
+          folded.each { words[it / 64] |= 1 << (it % 64) if it < 128 }
+        end
+        out.puts "  [#{kind}] = {#{words.map { format('UINT64_C(0x%016X)', it) }.join(', ')}},"
+      end
       out.puts '};'
     end
 

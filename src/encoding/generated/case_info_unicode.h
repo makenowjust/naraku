@@ -21,3 +21,10 @@ static const uint8_t INK_UNICODE_ASCII_CASE_CLASSES[128] = {
   10, 41, 9, 9, 9, 9, 105, 9, 41, 173, 45, 9, 9, 9, 9, 9,
   9, 9, 9, 41, 41, 9, 9, 41, 9, 41, 9, 8, 8, 8, 8, 8,
 };
+
+// The bits of the ASCII codes that another code folds to a sequence with, by
+// the kind of case folding without a locale.
+static const uint64_t INK_UNICODE_ASCII_FOLDED_FROM_OTHERS[2][2] = {
+  [NK_CASE_FOLD_FULL] = {UINT64_C(0x0000000000000000), UINT64_C(0x07FFFFFE00000000)},
+  [NK_CASE_FOLD_SIMPLE] = {UINT64_C(0x0000000000000000), UINT64_C(0x07FFFFFE00000000)},
+};

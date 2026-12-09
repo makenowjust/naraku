@@ -1674,6 +1674,14 @@ nk_error_t nk_encoding_folded_from_others_cached(
   if (!nk_case_fold_valid(case_fold)) {
     return NK_ERR_INVALID_CASE_FOLD;
   }
+  const ink_charset_t* cs = charset_of(enc, m);
+  if (
+    code < 128 && case_fold.locale == NK_CASE_FOLD_LOCALE_NONE && cs->kind == INK_CHARSET_KIND_UNICODE &&
+    !INK_CHARSET_UNICODE_IS_LIMITED(cs)
+  ) {
+    *out_folded = ((INK_UNICODE_ASCII_FOLDED_FROM_OTHERS[case_fold.kind][code / 64] >> (code % 64)) & 1) != 0;
+    return NK_SUCCESS;
+  }
   const fold_classes_cache_entry_t* entry;
   nk_error_t err = fold_classes_cache_entry(enc, m, case_fold, cache, &entry);
   if (err != NK_SUCCESS) {
