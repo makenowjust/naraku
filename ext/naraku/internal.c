@@ -49,6 +49,20 @@ static void codes_fill(VALUE ary, uint32_t* codes, size_t len) {
   }
 }
 
+static VALUE c_internal_encoding_fold_members_cached(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VALUE cache) {
+  const nk_encoding_t* encoding = naraku_encoding_get(enc);
+  nk_charset_mode_t mode = naraku_c_charset_mode(m);
+  nk_case_fold_t fold = naraku_c_case_fold_get(case_fold);
+  const uint32_t* members = NULL;
+  size_t len = 0;
+  naraku_c_check_error(
+    ink_encoding_fold_members_cached(encoding, mode, fold, naraku_c_encoding_cache_get(cache), &members, &len)
+  );
+  VALUE ary = rb_obj_freeze(naraku_c_codes_new(members, len));
+  RB_GC_GUARD(cache);
+  return ary;
+}
+
 static VALUE c_internal_encoding_cached_alphabet(VALUE self, VALUE enc, VALUE cache, VALUE key) {
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
   nk_encoding_cache_t* c = naraku_c_encoding_cache_get(cache);
@@ -96,6 +110,7 @@ void Init_naraku_internal(void) {
 
   rb_define_module_function(mInternal, "lookup_prop_name", c_internal_lookup_prop_name, 5);
   rb_define_module_function(mInternal, "lookup_char_name", c_internal_lookup_char_name, 4);
+  rb_define_module_function(mInternal, "encoding_fold_members_cached", c_internal_encoding_fold_members_cached, 4);
   rb_define_module_function(mInternal, "encoding_cached_alphabet", c_internal_encoding_cached_alphabet, 3);
   rb_define_module_function(mInternal, "encoding_cache_alphabet", c_internal_encoding_cache_alphabet, 4);
 }

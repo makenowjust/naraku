@@ -306,23 +306,18 @@ static VALUE case_folds_tables(
   void** tables
 ) {
   ink_u32_array_t* simple_classes;
-  ink_u32_to_u32_array_map_t* multi_folds;
+  ink_u32_array_t* members;
   ink_u32_array_array_t* classes;
   check(compiler, ink_case_folds_simple_classes(compiler, arena, folds, case_fold, mode, &simple_classes));
-  check(compiler, ink_case_folds_multi_folds(compiler, arena, folds, case_fold, mode, &multi_folds));
+  check(compiler, ink_case_folds_fold_members(compiler, arena, folds, case_fold, mode, &members));
   check(compiler, ink_case_folds_classes(compiler, arena, folds, case_fold, mode, &classes));
   tables[0] = simple_classes->items;
-  tables[1] = multi_folds;
+  tables[1] = members->items;
   tables[2] = classes;
   if (NIL_P(queries)) {
     return Qnil;
   }
 
-  VALUE multi_folds_ary = rb_ary_new_capa((long)multi_folds->len);
-  for (size_t i = 0; i < multi_folds->len; i++) {
-    VALUE code = UINT2NUM(multi_folds->entries[i].key);
-    rb_ary_push(multi_folds_ary, rb_assoc_new(code, codes_to_ruby(multi_folds->entries[i].value)));
-  }
   VALUE folded_from_others = rb_ary_new_capa(RARRAY_LEN(queries));
   VALUE folding_to = rb_ary_new_capa(RARRAY_LEN(queries));
   for (long i = 0; i < RARRAY_LEN(queries); i++) {
@@ -343,7 +338,7 @@ static VALUE case_folds_tables(
   }
   VALUE values[] = {
     codes_to_ruby(simple_classes),
-    multi_folds_ary,
+    codes_to_ruby(members),
     folded_from_others,
     code_lists_to_ruby(classes),
     folding_to,

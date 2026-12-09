@@ -109,8 +109,9 @@ typedef struct {
   size_t data_cap;
 } string_props_cache_entry_t;
 
-// `folded` is the distinct codes of the folded sequences, sorted. `classes`
-// and `folded` are NULL when there is no class.
+// `folded` is the distinct codes of the folded sequences, sorted. `members`
+// is as `ink_encoding_fold_members_cached` gives it. `classes` is NULL when
+// there is no class; `folded` and `members` are made at their first use.
 typedef struct {
   const ink_charset_t* charset;
   nk_case_fold_t case_fold;
@@ -119,6 +120,8 @@ typedef struct {
   uint32_t* folded;
   size_t folded_len;
   size_t folded_cap;
+  uint32_t* members;
+  size_t members_len;
 } fold_classes_cache_entry_t;
 
 // `data` is the key and then the classes.
@@ -181,6 +184,7 @@ void nk_encoding_cache_free(nk_encoding_cache_t* cache) {
     fold_classes_cache_entry_t* entry = &cache->fold_classes[i];
     NARAKU_XFREE_SIZED(entry->classes, entry->classes_len * sizeof(uint32_t));
     NARAKU_XFREE_SIZED(entry->folded, entry->folded_cap * sizeof(uint32_t));
+    NARAKU_XFREE_SIZED(entry->members, entry->members_len * sizeof(uint32_t));
   }
   NARAKU_XFREE_SIZED(cache->fold_classes, cache->fold_classes_cap * sizeof(fold_classes_cache_entry_t));
   for (size_t i = 0; i < cache->alphabets_len; i++) {
@@ -1473,9 +1477,22 @@ typedef struct {
   size_t cap;
   /** Also the elements beyond `cap`. */
   size_t size;
+  /** Whether `out` is allocated and grows past `cap`. */
+  bool grows;
+  bool failed;
 } fold_classes_t;
 
 static void fold_classes_put(fold_classes_t* c, uint32_t value) {
+  if (c->size == c->cap && c->grows && !c->failed) {
+    size_t cap = c->cap == 0 ? 1024 : c->cap * 2;
+    uint32_t* out = NARAKU_XREALLOC_SIZED(c->out, cap * sizeof(uint32_t), c->cap * sizeof(uint32_t));
+    if (out == NULL) {
+      c->failed = true;
+    } else {
+      c->out = out;
+      c->cap = cap;
+    }
+  }
   if (c->size < c->cap) {
     c->out[c->size] = value;
   }
@@ -1528,36 +1545,145 @@ size_t nk_encoding_fold_classes(
   return c.size;
 }
 
-static void sift_down(uint32_t* codes, size_t root, size_t n) {
-  uint32_t value = codes[root];
-  for (;;) {
-    size_t child = 2 * root + 1;
-    if (child >= n) {
-      break;
-    }
-    if (child + 1 < n && codes[child + 1] > codes[child]) {
-      child++;
-    }
-    if (codes[child] <= value) {
-      break;
-    }
-    codes[root] = codes[child];
-    root = child;
+#define SORT_DIGIT_BITS 11
+#define SORT_DIGIT_MASK ((1u << SORT_DIGIT_BITS) - 1)
+
+// Sorts the `n` records of `width` (1 or 2) elements by their first element,
+// keeping the order of those of the same, by the digits from the lowest that
+// differ among them.
+static nk_error_t sort_records(uint32_t* records, size_t n, size_t width) {
+  uint32_t any = 0;
+  uint32_t all = UINT32_MAX;
+  for (size_t i = 0; i < n; i++) {
+    any |= records[i * width];
+    all &= records[i * width];
   }
-  codes[root] = value;
+  uint32_t varying = any ^ all;
+  if (varying == 0) {
+    return NK_SUCCESS;
+  }
+  uint32_t* spare = NARAKU_XMALLOC(n * width * sizeof(uint32_t));
+  if (spare == NULL) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  uint32_t* from = records;
+  uint32_t* to = spare;
+  for (unsigned shift = 0; shift < 32; shift += SORT_DIGIT_BITS) {
+    if (((varying >> shift) & SORT_DIGIT_MASK) == 0) {
+      continue;
+    }
+    uint32_t starts[SORT_DIGIT_MASK + 1] = {0};
+    for (size_t i = 0; i < n; i++) {
+      starts[(from[i * width] >> shift) & SORT_DIGIT_MASK]++;
+    }
+    uint32_t start = 0;
+    for (size_t d = 0; d <= SORT_DIGIT_MASK; d++) {
+      uint32_t count = starts[d];
+      starts[d] = start;
+      start += count;
+    }
+    if (width == 1) {
+      for (size_t i = 0; i < n; i++) {
+        to[starts[(from[i] >> shift) & SORT_DIGIT_MASK]++] = from[i];
+      }
+    } else {
+      for (size_t i = 0; i < n; i++) {
+        size_t at = 2 * (size_t)starts[(from[2 * i] >> shift) & SORT_DIGIT_MASK]++;
+        to[at] = from[2 * i];
+        to[at + 1] = from[2 * i + 1];
+      }
+    }
+    uint32_t* sorted = to;
+    to = from;
+    from = sorted;
+  }
+  if (from != records) {
+    memcpy(records, from, n * width * sizeof(uint32_t));
+  }
+  NARAKU_XFREE_SIZED(spare, n * width * sizeof(uint32_t));
+  return NK_SUCCESS;
 }
 
-// Heapsort, without recursion and allocation.
-static void sort_codes(uint32_t* codes, size_t n) {
-  for (size_t root = n / 2; root-- > 0;) {
-    sift_down(codes, root, n);
+// Makes `folded` of `entry` at the first time.
+static nk_error_t fold_classes_folded(fold_classes_cache_entry_t* entry) {
+  if (entry->folded != NULL || entry->classes_len == 0) {
+    return NK_SUCCESS;
   }
-  for (size_t end = n; end-- > 1;) {
-    uint32_t top = codes[0];
-    codes[0] = codes[end];
-    codes[end] = top;
-    sift_down(codes, 0, end);
+  const uint32_t* classes = entry->classes;
+  size_t folded_cap = 0;
+  for (size_t i = 0; i < entry->classes_len;) {
+    folded_cap += classes[i];
+    i += 1 + classes[i];
+    i += 1 + classes[i];
   }
+  uint32_t* folded = NARAKU_XMALLOC(folded_cap * sizeof(uint32_t));
+  if (folded == NULL) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  size_t n = 0;
+  for (size_t i = 0; i < entry->classes_len;) {
+    for (size_t j = 0; j < classes[i]; j++) {
+      folded[n++] = classes[i + 1 + j];
+    }
+    i += 1 + classes[i];
+    i += 1 + classes[i];
+  }
+  nk_error_t err = sort_records(folded, n, 1);
+  if (err != NK_SUCCESS) {
+    NARAKU_XFREE_SIZED(folded, folded_cap * sizeof(uint32_t));
+    return err;
+  }
+  size_t distinct = 0;
+  for (size_t i = 0; i < n; i++) {
+    if (distinct == 0 || folded[distinct - 1] != folded[i]) {
+      folded[distinct++] = folded[i];
+    }
+  }
+  entry->folded = folded;
+  entry->folded_len = distinct;
+  entry->folded_cap = folded_cap;
+  return NK_SUCCESS;
+}
+
+// Makes `members` of `entry` at the first time.
+static nk_error_t fold_classes_members(fold_classes_cache_entry_t* entry) {
+  if (entry->members != NULL || entry->classes_len == 0) {
+    return NK_SUCCESS;
+  }
+  const uint32_t* classes = entry->classes;
+  size_t members_len = 0;
+  for (size_t i = 0; i < entry->classes_len;) {
+    size_t folded_len = classes[i];
+    size_t count = classes[i + 1 + folded_len];
+    members_len += 2 * (count + (folded_len == 1 ? 1 : 0));
+    i += 2 + folded_len + count;
+  }
+  uint32_t* members = NARAKU_XMALLOC(members_len * sizeof(uint32_t));
+  if (members == NULL) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  size_t m = 0;
+  for (size_t i = 0; i < entry->classes_len;) {
+    size_t folded_len = classes[i];
+    size_t count = classes[i + 1 + folded_len];
+    if (folded_len == 1) {
+      members[m++] = classes[i + 1];
+      members[m++] = (uint32_t)i;
+    }
+    for (size_t j = 0; j < count; j++) {
+      members[m++] = classes[i + 2 + folded_len + j];
+      members[m++] = (uint32_t)i;
+    }
+    i += 2 + folded_len + count;
+  }
+  nk_error_t err = sort_records(members, m / 2, 2);
+  if (err != NK_SUCCESS) {
+    NARAKU_XFREE_SIZED(members, members_len * sizeof(uint32_t));
+    return err;
+  }
+  entry->members = members;
+  entry->members_len = members_len;
+  return NK_SUCCESS;
 }
 
 // On a failure, the cache is left as it was.
@@ -1566,11 +1692,11 @@ static nk_error_t fold_classes_cache_entry(
   nk_charset_mode_t m,
   nk_case_fold_t case_fold,
   nk_encoding_cache_t* cache,
-  const fold_classes_cache_entry_t** out_entry
+  fold_classes_cache_entry_t** out_entry
 ) {
   const ink_charset_t* cs = case_fold.locale == NK_CASE_FOLD_LOCALE_ASCII ? &ink_charset_ascii : charset_of(enc, m);
   for (size_t i = 0; i < cache->fold_classes_len; i++) {
-    const fold_classes_cache_entry_t* entry = &cache->fold_classes[i];
+    fold_classes_cache_entry_t* entry = &cache->fold_classes[i];
     if (entry->charset == cs && same_case_fold(entry->case_fold, case_fold)) {
       *out_entry = entry;
       return NK_SUCCESS;
@@ -1591,47 +1717,22 @@ static nk_error_t fold_classes_cache_entry(
     cache->fold_classes_cap = cap;
   }
 
+  fold_classes_t c = {.enc = enc, .mode = m, .case_fold = case_fold, .grows = true};
+  each_fold(enc, m, case_fold, fold_class_visit, &c);
   fold_classes_cache_entry_t entry = {.charset = cs, .case_fold = case_fold};
-  size_t len = nk_encoding_fold_classes(enc, m, case_fold, NULL, 0);
-  if (len > 0) {
-    uint32_t* classes = NARAKU_XMALLOC(len * sizeof(uint32_t));
+  if (c.failed || c.size == 0) {
+    NARAKU_XFREE_SIZED(c.out, c.cap * sizeof(uint32_t));
+    if (c.failed) {
+      return NK_ERR_MEMORY_ALLOCATION_FAILED;
+    }
+  } else {
+    uint32_t* classes = NARAKU_XREALLOC_SIZED(c.out, c.size * sizeof(uint32_t), c.cap * sizeof(uint32_t));
     if (classes == NULL) {
+      NARAKU_XFREE_SIZED(c.out, c.cap * sizeof(uint32_t));
       return NK_ERR_MEMORY_ALLOCATION_FAILED;
     }
-    nk_encoding_fold_classes(enc, m, case_fold, classes, len);
-
-    size_t folded_cap = 0;
-    for (size_t i = 0; i < len;) {
-      folded_cap += classes[i];
-      i += 1 + classes[i];
-      i += 1 + classes[i];
-    }
-    uint32_t* folded = NARAKU_XMALLOC(folded_cap * sizeof(uint32_t));
-    if (folded == NULL) {
-      NARAKU_XFREE_SIZED(classes, len * sizeof(uint32_t));
-      return NK_ERR_MEMORY_ALLOCATION_FAILED;
-    }
-    size_t n = 0;
-    for (size_t i = 0; i < len;) {
-      for (size_t j = 0; j < classes[i]; j++) {
-        folded[n++] = classes[i + 1 + j];
-      }
-      i += 1 + classes[i];
-      i += 1 + classes[i];
-    }
-    sort_codes(folded, n);
-    size_t distinct = 0;
-    for (size_t i = 0; i < n; i++) {
-      if (distinct == 0 || folded[distinct - 1] != folded[i]) {
-        folded[distinct++] = folded[i];
-      }
-    }
-
     entry.classes = classes;
-    entry.classes_len = len;
-    entry.folded = folded;
-    entry.folded_len = distinct;
-    entry.folded_cap = folded_cap;
+    entry.classes_len = c.size;
   }
   cache->fold_classes[cache->fold_classes_len] = entry;
   *out_entry = &cache->fold_classes[cache->fold_classes_len++];
@@ -1653,7 +1754,7 @@ nk_error_t nk_encoding_fold_classes_cached(
   if (!nk_case_fold_valid(case_fold)) {
     return NK_ERR_INVALID_CASE_FOLD;
   }
-  const fold_classes_cache_entry_t* entry;
+  fold_classes_cache_entry_t* entry;
   nk_error_t err = fold_classes_cache_entry(enc, m, case_fold, cache, &entry);
   if (err != NK_SUCCESS) {
     return err;
@@ -1682,8 +1783,11 @@ nk_error_t nk_encoding_folded_from_others_cached(
     *out_folded = ((INK_UNICODE_ASCII_FOLDED_FROM_OTHERS[case_fold.kind][code / 64] >> (code % 64)) & 1) != 0;
     return NK_SUCCESS;
   }
-  const fold_classes_cache_entry_t* entry;
+  fold_classes_cache_entry_t* entry;
   nk_error_t err = fold_classes_cache_entry(enc, m, case_fold, cache, &entry);
+  if (err == NK_SUCCESS) {
+    err = fold_classes_folded(entry);
+  }
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -1698,6 +1802,30 @@ nk_error_t nk_encoding_folded_from_others_cached(
     }
   }
   *out_folded = lo < entry->folded_len && entry->folded[lo] == code;
+  return NK_SUCCESS;
+}
+
+nk_error_t ink_encoding_fold_members_cached(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_case_fold_t case_fold,
+  nk_encoding_cache_t* cache,
+  const uint32_t** out_members,
+  size_t* out_len
+) {
+  if (!nk_case_fold_valid(case_fold)) {
+    return NK_ERR_INVALID_CASE_FOLD;
+  }
+  fold_classes_cache_entry_t* entry;
+  nk_error_t err = fold_classes_cache_entry(enc, m, case_fold, cache, &entry);
+  if (err == NK_SUCCESS) {
+    err = fold_classes_members(entry);
+  }
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_members = entry->members != NULL ? entry->members : no_fold_classes;
+  *out_len = entry->members_len;
   return NK_SUCCESS;
 }
 
