@@ -291,54 +291,68 @@ nk_error_t ink_alphabet_intervals_of(
       }
     }
   }
-  ink_u32_array_t* unique;
-  err = ink_u32_array_uniq(compiler, scratch, cuts, &unique);
+  err = ink_u32_array_dup(compiler, scratch, cuts, &cuts);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  err = ink_u32_array_dup(compiler, arena, unique, out_result);
+  err = ink_u32_array_sort(compiler, scratch, cuts, ink_alphabet_intervals_of_block, NULL);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  err = ink_u32_array_sort(compiler, arena, *out_result, ink_alphabet_intervals_of_block, NULL);
+  ink_u32_array_t* intervals;
+  err = ink_u32_array_new(compiler, arena, &intervals);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
+  for (size_t i = 0; i < cuts->len; i++) {
+    uint32_t item = cuts->items[i];
+    if (intervals->len == 0 || intervals->items[intervals->len - 1] != item) {
+      err = ink_u32_array_push(compiler, arena, intervals, item);
+      if (err != NK_SUCCESS) {
+        return ink_compiler_leave(scratch, scratch_mark, err);
+      }
+    }
+  }
+  *out_result = intervals;
   return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
 /**
- * The values that the block of `bsearch_index` in `classes_of` reads.
+ * The values that the block of `bsearch_index` in `index_from` reads.
  */
 typedef struct {
-  nk_range_t range;
-} ink_alphabet_classes_of_block_context_t;
+  uint32_t code;
+} ink_alphabet_index_from_block_context_t;
 
 /**
- * Whether an item satisfies the condition of the block of `bsearch_index` in `classes_of`.
+ * Whether an item satisfies the condition of the block of `bsearch_index` in `index_from`.
  */
-static bool ink_alphabet_classes_of_block(const void* element, void* context) {
-  const ink_alphabet_classes_of_block_context_t* captured = context;
-  nk_range_t range = captured->range;
+static bool ink_alphabet_index_from_block(const void* element, void* context) {
+  const ink_alphabet_index_from_block_context_t* captured = context;
+  uint32_t code = captured->code;
   uint32_t item = *(const uint32_t*)element;
-  return item >= range.first;
+  return item >= code;
 }
 
-/**
- * The values that the block of `bsearch_index` in `classes_of` reads.
- */
-typedef struct {
-  nk_range_t range;
-} ink_alphabet_classes_of_block_2_context_t;
-
-/**
- * Whether an item satisfies the condition of the block of `bsearch_index` in `classes_of`.
- */
-static bool ink_alphabet_classes_of_block_2(const void* element, void* context) {
-  const ink_alphabet_classes_of_block_2_context_t* captured = context;
-  nk_range_t range = captured->range;
-  uint32_t item = *(const uint32_t*)element;
-  return item >= range.first;
+size_t ink_alphabet_index_from(ink_u32_array_t* intervals, size_t i, uint32_t code) {
+  bool either = i == 0;
+  if (!either) {
+    INK_ASSERT(i >= 1);
+    either = intervals->items[i - 1] < code;
+  }
+  if (either) {
+    INK_ASSERT(i <= SIZE_MAX - 4);
+    size_t stop = i + 4;
+    while (i < intervals->len && i < stop && intervals->items[i] < code) {
+      INK_ASSERT(i <= SIZE_MAX - 1);
+      i += 1;
+    }
+    if (i == intervals->len || intervals->items[i] >= code) {
+      return i;
+    }
+  }
+  ink_alphabet_index_from_block_context_t context = {.code = code};
+  return ink_u32_array_bsearch_index(intervals, ink_alphabet_index_from_block, &context);
 }
 
 nk_error_t ink_alphabet_classes_of(
@@ -413,10 +427,10 @@ nk_error_t ink_alphabet_classes_of(
   }
   for (size_t j = 0; j < sets->len; j++) {
     ink_range_array_t* ranges = sets->items[j];
+    size_t i = 0;
     for (size_t m = 0; m < ranges->len; m++) {
       nk_range_t range = ranges->items[m];
-      ink_alphabet_classes_of_block_context_t context = {.range = range};
-      size_t i = ink_u32_array_bsearch_index(intervals, ink_alphabet_classes_of_block, &context);
+      i = ink_alphabet_index_from(intervals, i, range.first);
       while (i < intervals->len && intervals->items[i] <= range.last) {
         size_t part = parts->items[i];
         if (had->items[part] == 0) {
@@ -457,10 +471,10 @@ nk_error_t ink_alphabet_classes_of(
       *out_result = NULL;
       return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
     }
+    i = 0;
     for (size_t m = 0; m < ranges->len; m++) {
       nk_range_t range = ranges->items[m];
-      ink_alphabet_classes_of_block_2_context_t context_2 = {.range = range};
-      size_t i = ink_u32_array_bsearch_index(intervals, ink_alphabet_classes_of_block_2, &context_2);
+      i = ink_alphabet_index_from(intervals, i, range.first);
       while (i < intervals->len && intervals->items[i] <= range.last) {
         size_t part = parts->items[i];
         size_t to = split->items[part];

@@ -89,7 +89,20 @@ module Naraku
           cuts << code
           cuts << (code + 1) if code < CodeRanges::MAX_CODE
         end
-        cuts.uniq.sort
+        cuts = cuts.sort
+        intervals = [] #: Array[u32]
+        cuts.each { intervals << it if intervals.empty? || intervals.last != it }
+        intervals
+      end
+
+      #: (Array[u32] intervals, usize i, u32 code) -> usize
+      def index_from(intervals, i, code)
+        if i.zero? || intervals[i - 1] < code
+          stop = i + 4
+          i += 1 while i < intervals.size && i < stop && intervals[i] < code
+          return i if i == intervals.size || intervals[i] >= code
+        end
+        intervals.bsearch_index { it >= code } || intervals.size
       end
 
       # A part only splits, so the parting stops once there are more than
@@ -114,8 +127,9 @@ module Naraku
         split = Array.new(sizes.size, nil) #: Array[usize?]
         touched = [] #: Array[usize]
         sets.each do |ranges|
+          i = 0 #: usize
           ranges.each do |range|
-            i = intervals.bsearch_index { it >= range.first } || intervals.size
+            i = index_from(intervals, i, range.first)
             while i < intervals.size && intervals[i] <= range.last
               part = parts[i]
               touched << part if had[part].zero?
@@ -134,8 +148,9 @@ module Naraku
           end
           return nil if count > limit
 
+          i = 0
           ranges.each do |range|
-            i = intervals.bsearch_index { it >= range.first } || intervals.size
+            i = index_from(intervals, i, range.first)
             while i < intervals.size && intervals[i] <= range.last
               part = parts[i]
               to = split[part]

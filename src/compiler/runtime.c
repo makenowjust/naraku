@@ -176,6 +176,20 @@ nk_error_t ink_compiler_alloc_items(
 
 #define SORT_RUN 16
 
+static inline void copy_item(unsigned char* dst, const unsigned char* src, size_t size) {
+  switch (size) {
+    case 4:
+      memcpy(dst, src, 4);
+      break;
+    case 8:
+      memcpy(dst, src, 8);
+      break;
+    default:
+      memcpy(dst, src, size);
+      break;
+  }
+}
+
 static void insertion_sort(
   unsigned char* items,
   size_t len,
@@ -210,15 +224,19 @@ static void merge(
   ink_compiler_compare_t compare,
   void* context
 ) {
+  if (mid == hi || compare(src + mid * size, src + (mid - 1) * size, context) >= 0) {
+    memcpy(dst + lo * size, src + lo * size, (hi - lo) * size);
+    return;
+  }
   size_t i = lo;
   size_t j = mid;
   size_t k = lo;
   while (i < mid && j < hi) {
     if (compare(src + j * size, src + i * size, context) < 0) {
-      memcpy(dst + k * size, src + j * size, size);
+      copy_item(dst + k * size, src + j * size, size);
       j++;
     } else {
-      memcpy(dst + k * size, src + i * size, size);
+      copy_item(dst + k * size, src + i * size, size);
       i++;
     }
     k++;
@@ -237,7 +255,12 @@ nk_error_t ink_compiler_sort(
   ink_compiler_compare_t compare,
   void* context
 ) {
-  if (len < 2) {
+  unsigned char* data = items;
+  size_t sorted = 1;
+  while (sorted < len && compare(data + (sorted - 1) * item_size, data + sorted * item_size, context) <= 0) {
+    sorted++;
+  }
+  if (sorted >= len) {
     return NK_SUCCESS;
   }
 
@@ -251,7 +274,6 @@ nk_error_t ink_compiler_sort(
     return err;
   }
 
-  unsigned char* data = items;
   unsigned char* room = scratch;
   for (size_t lo = 0; lo < len; lo += SORT_RUN) {
     insertion_sort(data + lo * item_size, len - lo < SORT_RUN ? len - lo : SORT_RUN, item_size, compare, context, room);

@@ -11785,6 +11785,8 @@ nk_error_t ink_alphabet_intervals_of(
   ink_u32_array_t** out_result
 );
 
+size_t ink_alphabet_index_from(ink_u32_array_t* intervals, size_t i, uint32_t code);
+
 /**
  * A part only splits, so the parting stops once there are more than
  * `limit` parts.
