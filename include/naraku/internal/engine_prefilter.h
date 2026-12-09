@@ -83,7 +83,7 @@ ink_needle_find(const nk_program_t* prog, ink_prefilter_cursor_t* cur, const uin
     while (at < len) {
       size_t piece = ink_scan_end(cur, at, len);
       size_t window = len - piece > UINT8_MAX ? piece + UINT8_MAX : len;
-      size_t found = ink_teddy_find(prog->prefilter_teddy, s_bytes, str, window, at);
+      size_t found = ink_teddy_find(prog->prefilter_needle.teddy, s_bytes, str, window, at);
       if (found < piece) {
         return ink_scan_count(cur, at, found + 1) ? found : SIZE_MAX;
       }
@@ -115,7 +115,7 @@ ink_needle_find(const nk_program_t* prog, ink_prefilter_cursor_t* cur, const uin
     if (len - at == n) {
       break;
     }
-    at += prog->prefilter_shift[str[at + n]];
+    at += prog->prefilter_needle.shift[str[at + n]];
   }
   (void)ink_scan_count(cur, counted, at);
   return SIZE_MAX;
@@ -161,7 +161,7 @@ static inline size_t ink_needle_find_back(
     size_t end = (upto < len ? upto : len) + 1;
     while (end > 0) {
       size_t piece = ink_scan_begin_back(cur, end);
-      size_t found = ink_teddy_rfind(prog->prefilter_teddy, s_bytes, str, len, piece, end - 1);
+      size_t found = ink_teddy_rfind(prog->prefilter_needle.teddy, s_bytes, str, len, piece, end - 1);
       if (!ink_scan_count(cur, found == SIZE_MAX ? piece : found, end)) {
         return SIZE_MAX;
       }
@@ -193,7 +193,7 @@ static inline size_t ink_needle_find_back(
     if (i == n) {
       return ink_scan_count(cur, at, counted) ? at : SIZE_MAX;
     }
-    size_t shift = at == 0 ? 1 : prog->prefilter_back_shift[str[at - 1]];
+    size_t shift = at == 0 ? 1 : prog->prefilter_needle.shift[256 + str[at - 1]];
     if (shift > at) {
       break;
     }

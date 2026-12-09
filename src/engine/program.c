@@ -437,22 +437,24 @@ static void set_prefilter_tables(nk_program_t* prog, uint8_t* entries) {
   if (pf->kind == INK_PREFILTER_SETS) {
     const uint8_t* sets = ink_str_bytes(prog, pf->str);
     size_t n = prog->strs[pf->str].len / 32;
+    uint16_t* shift = prog->prefilter_needle.shift;
+    uint16_t* back_shift = shift + 256;
     for (size_t b = 0; b < 256; b++) {
-      prog->prefilter_shift[b] = (uint16_t)(n + 1);
-      prog->prefilter_back_shift[b] = (uint16_t)(n + 1);
+      shift[b] = (uint16_t)(n + 1);
+      back_shift[b] = (uint16_t)(n + 1);
       for (size_t i = 0; i < n; i++) {
         if ((sets[32 * i + (b >> 3)] >> (b & 7)) & 1) {
-          prog->prefilter_shift[b] = (uint16_t)(n - i);
+          shift[b] = (uint16_t)(n - i);
         }
         size_t j = n - 1 - i;
         if ((sets[32 * j + (b >> 3)] >> (b & 7)) & 1) {
-          prog->prefilter_back_shift[b] = (uint16_t)(j + 1);
+          back_shift[b] = (uint16_t)(j + 1);
         }
       }
     }
   }
   if (pf->kind == INK_PREFILTER_LITERALS) {
-    ink_teddy_init(prog->prefilter_teddy, ink_str_bytes(prog, pf->str), prog->strs[pf->str].len);
+    ink_teddy_init(prog->prefilter_needle.teddy, ink_str_bytes(prog, pf->str), prog->strs[pf->str].len);
   }
 }
 
@@ -1047,11 +1049,12 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->no_backtrack = desc->no_backtrack;
   prog->memo_backward = desc->memo_backward;
   prog->prefilter = desc->prefilter;
-  prog->prefilter_shift =
-    desc->prefilter.kind == INK_PREFILTER_SETS ? (uint16_t*)(void*)(block + prefilter_shift_at) : NULL;
-  prog->prefilter_back_shift = prog->prefilter_shift != NULL ? prog->prefilter_shift + 256 : NULL;
-  prog->prefilter_teddy =
-    desc->prefilter.kind == INK_PREFILTER_LITERALS ? (ink_teddy_t*)(void*)(block + prefilter_teddy_at) : NULL;
+  prog->prefilter_needle.shift = NULL;
+  if (desc->prefilter.kind == INK_PREFILTER_SETS) {
+    prog->prefilter_needle.shift = (uint16_t*)(void*)(block + prefilter_shift_at);
+  } else if (desc->prefilter.kind == INK_PREFILTER_LITERALS) {
+    prog->prefilter_needle.teddy = (ink_teddy_t*)(void*)(block + prefilter_teddy_at);
+  }
   if (scheme == NULL) {
     memcpy(block + heads_at, heads, sizeof(heads));
     prog->heads = (const bool*)(void*)(block + heads_at);
