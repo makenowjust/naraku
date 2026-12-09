@@ -215,6 +215,22 @@ ink_needle_after(const nk_program_t* prog, ink_prefilter_cursor_t* cur, const ui
 
 #define INK_BOUNDARY_LOOKBACK 64
 
+// The schemes of 16 and 32-bit units, whose heads `nk_scheme_char_head` finds
+// from the unit at the position and the one before it.
+static inline bool ink_heads_by_units(nk_scheme_t s) {
+  switch (s) {
+    case NK_SCHEME_UTF_16LE:
+    case NK_SCHEME_UTF_16BE:
+    case NK_SCHEME_WTF_16LE:
+    case NK_SCHEME_WTF_16BE:
+    case NK_SCHEME_UTF_32LE:
+    case NK_SCHEME_UTF_32BE:
+      return true;
+    default:
+      return false;
+  }
+}
+
 static inline size_t
 ink_table_skip(const nk_program_t* prog, ink_prefilter_cursor_t* cur, const uint8_t* str, size_t len, size_t at) {
   if (at >= len) {
@@ -275,11 +291,17 @@ static inline size_t ink_boundary_from(
   if (prog->heads[str[at]]) {
     return at;
   }
-  size_t lo = at - known > INK_BOUNDARY_LOOKBACK ? at - INK_BOUNDARY_LOOKBACK : known;
-  for (size_t i = at; i > lo; i--) {
-    if (prog->heads[str[i - 1]]) {
-      known = i - 1;
-      break;
+  if (ink_heads_by_units(s)) {
+    if (at - known > INK_BOUNDARY_LOOKBACK) {
+      known = nk_scheme_char_head(s, str, len, at);
+    }
+  } else {
+    size_t lo = at - known > INK_BOUNDARY_LOOKBACK ? at - INK_BOUNDARY_LOOKBACK : known;
+    for (size_t i = at; i > lo; i--) {
+      if (prog->heads[str[i - 1]]) {
+        known = i - 1;
+        break;
+      }
     }
   }
   size_t from = known;
