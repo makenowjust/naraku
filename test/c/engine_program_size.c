@@ -27,7 +27,7 @@ static nk_program_t* new_program(const ink_program_desc_t* desc) {
   return prog;
 }
 
-static void check_search(const nk_program_t* prog, const char* name) {
+static void check_search(const nk_program_t* prog, size_t begin, const char* name) {
   nk_matching_state_t* state = NULL;
   CHECK_EQ(nk_matching_state_new(&state), NK_SUCCESS, "nk_matching_state_new");
   if (state == NULL) {
@@ -37,7 +37,7 @@ static void check_search(const nk_program_t* prog, const char* name) {
   nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = false;
   CHECK_EQ(nk_search(prog, state, (const uint8_t*)"xxa", 3, 0, &match, &matched), NK_SUCCESS, "%s", name);
-  CHECK(matched && captures[0] == 2, "the match of %s", name);
+  CHECK(matched && captures[0] == begin, "the match of %s", name);
   nk_matching_state_free(state);
 }
 
@@ -81,7 +81,7 @@ static void test_head_of_prefilter(const void* arg) {
     }
     const uint8_t* entries = heads[i]->prefilter_table;
     CHECK(entries['a'] == 1 && entries['x'] == 0 && entries[INK_PEEK_SIZE - 1] == 0, "the table %zu", i);
-    check_search(heads[i], i == 0 ? "the head" : "the head and the PEEK");
+    check_search(heads[i], 2, i == 0 ? "the head" : "the head and the PEEK");
   }
   nk_program_free(without_head);
   nk_program_free(head);
@@ -105,7 +105,36 @@ static void test_classes_without_dfa(const void* arg) {
   nk_program_free(prog);
 }
 
+static nk_program_t* new_set_program(uint32_t last) {
+  const uint32_t ranges[] = {0, last};
+  const ink_code_set_t sets[] = {{.num_ranges = 1, .ranges = ranges}};
+  ink_insn_t insns[2];
+  const uint32_t set = 0;
+  CHECK(ink_insn_encode(opcode("set"), &set, &insns[0]), "SET");
+  CHECK(ink_insn_encode(opcode("match"), NULL, &insns[1]), "MATCH");
+  ink_program_desc_t desc = {.insns = insns, .num_insns = 2, .sets = sets, .num_sets = 1, .prefilter = NO_PREFILTER};
+  return new_program(&desc);
+}
+
+static void test_set_of_all_codes(const void* arg) {
+  (void)arg;
+  nk_program_t* all = new_set_program(UINT32_MAX);
+  nk_program_t* unicode = new_set_program(0x10FFFF);
+  if (all != NULL && unicode != NULL) {
+    CHECK_EQ(nk_program_size(all) + 2 * sizeof(uint32_t), nk_program_size(unicode), "the ranges shared");
+  }
+  if (all != NULL) {
+    const ink_code_set_t* set = &all->sets[0];
+    CHECK(set->num_ranges == 1 && set->ranges[0] == 0 && set->ranges[1] == UINT32_MAX, "the ranges");
+    CHECK(set->ascii[0] == UINT32_MAX && set->ascii[3] == UINT32_MAX, "the ASCII characters");
+    check_search(all, 0, "the set of all the codes");
+  }
+  nk_program_free(all);
+  nk_program_free(unicode);
+}
+
 void engine_program_size_register(test_add_fn_t add) {
+  add("engine_program_size/set_of_all_codes", test_set_of_all_codes, NULL);
   add("engine_program_size/head_of_prefilter", test_head_of_prefilter, NULL);
   add("engine_program_size/classes_without_dfa", test_classes_without_dfa, NULL);
 }

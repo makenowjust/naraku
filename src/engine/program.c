@@ -803,6 +803,12 @@ static const uint32_t* shared_ascii_folds_of(const uint32_t* folds) {
   return NULL;
 }
 
+static const uint32_t all_codes[] = {0, UINT32_MAX};
+
+static bool all_codes_set(const ink_code_set_t* set) {
+  return set->num_ranges == 1 && set->ranges[0] == 0 && set->ranges[1] == UINT32_MAX;
+}
+
 static bool str_read_apart_from_head(const ink_program_desc_t* desc, uint32_t str) {
   for (size_t pc = 0; pc < desc->num_insns;) {
     const ink_insn_t* insn = &desc->insns[pc];
@@ -936,7 +942,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     if (desc->sets[i].num_ranges > SIZE_MAX / 2 - total_ranges) {
       return NK_ERR_INVALID_PROGRAM;
     }
-    total_ranges += desc->sets[i].num_ranges;
+    total_ranges += all_codes_set(&desc->sets[i]) ? 0 : desc->sets[i].num_ranges;
   }
   bool heads[256];
   for (size_t b = 0; b < 256; b++) {
@@ -1123,11 +1129,15 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   uint32_t* ranges = (uint32_t*)(void*)(block + ranges_at);
   for (size_t i = 0; i < desc->num_sets; i++) {
     size_t n = desc->sets[i].num_ranges;
+    prog->sets[i].num_ranges = n;
+    if (all_codes_set(&desc->sets[i])) {
+      prog->sets[i].ranges = all_codes;
+      continue;
+    }
     if (n > 0) {
       memcpy(ranges, desc->sets[i].ranges, 2 * n * sizeof(uint32_t));
     }
     prog->sets[i].ranges = ranges;
-    prog->sets[i].num_ranges = n;
     ranges += 2 * n;
   }
   if (desc->num_repeats > 0) {
