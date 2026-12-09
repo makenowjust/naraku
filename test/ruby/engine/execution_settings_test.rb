@@ -234,6 +234,17 @@ module EngineExecutionSettingsTest
     assert_equal %i[pike dfa], regexp.program(ENC).engines_used, 'after the DFA gave up'
   end
 
+  def test_searches_of_a_string_alone
+    regexp = new_regexp('needle'.b, ENC)
+    assert_equal [4, 10], regexp.search('nee needle', ENC)&.range
+    assert_empty regexp.program(ENC).engines_used
+    assert_nil regexp.search('needl', ENC)
+    assert_empty regexp.program(ENC).engines_used
+    regexp = new_regexp('needles?'.b, ENC)
+    assert_equal [4, 10], regexp.search('nee needle', ENC)&.range
+    refute_empty regexp.program(ENC).engines_used
+  end
+
   NEEDS_BACKTRACKING = ['(?=ab)c', '(?!ab)c', '(?<=a)b', '(?>a*)b', '(a)\1', '(?~ab)', '(?<x>a|b\g<x>c)',
                         '(a)?(?(1)b|c)', '\X', '(a|)*'].freeze
 
