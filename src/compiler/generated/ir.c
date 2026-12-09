@@ -89,7 +89,7 @@ nk_error_t ink_ir_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* s
 
 nk_error_t ink_ir_new_block(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, size_t* out_result) {
   nk_error_t err;
-  ink_ir_op_array_t* array;
+  ink_ir_op_array_t* array = NULL;
   err = ink_ir_op_array_new(compiler, arena, &array);
   if (err != NK_SUCCESS) {
     return err;

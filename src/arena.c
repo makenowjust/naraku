@@ -5,22 +5,8 @@
 #include <stdint.h>
 #include <string.h>
 
-#if defined(__SANITIZE_ADDRESS__)
-#define ARENA_ASAN 1
-#elif defined(__has_feature)
-#if __has_feature(address_sanitizer)
-#define ARENA_ASAN 1
-#endif
-#endif
-
-#ifdef ARENA_ASAN
-#include <sanitizer/asan_interface.h>
-#define ARENA_POISON(ptr, size) ASAN_POISON_MEMORY_REGION((ptr), (size))
-#define ARENA_UNPOISON(ptr, size) ASAN_UNPOISON_MEMORY_REGION((ptr), (size))
-#else
-#define ARENA_POISON(ptr, size) ((void)(ptr), (void)(size))
-#define ARENA_UNPOISON(ptr, size) ((void)(ptr), (void)(size))
-#endif
+#define ARENA_POISON INK_ARENA_POISON
+#define ARENA_UNPOISON INK_ARENA_UNPOISON
 
 #if defined(__GNUC__) || defined(__clang__)
 #define ARENA_SLOW_PATH __attribute__((noinline, cold))
@@ -44,44 +30,24 @@ struct ink_arena_borrowed {
   size_t number;
 };
 
-typedef struct {
-  char c;
-  ink_arena_max_align_t u;
-} arena_align_probe_t;
-
-#define ARENA_ALIGN ((size_t)offsetof(arena_align_probe_t, u))
+#define ARENA_ALIGN INK_ARENA_ALIGN
 
 typedef char room_margin_check_t[sizeof(ink_arena_borrowed_t) + 2 * ARENA_ALIGN <= INK_ARENA_ROOM_MARGIN ? 1 : -1];
 
 #define ARENA_MIN_CHUNK_SIZE ((size_t)1024)
 #define ARENA_MAX_CHUNK_SIZE ((size_t)1 << 20)
 
-static inline size_t align_up(size_t size) {
-  return (size + ARENA_ALIGN - 1) & ~(ARENA_ALIGN - 1);
-}
+#define align_up ink_arena_align_up
 
 #define FREE_MIN_SIZE align_up(sizeof(ink_arena_free_t))
 
 // A smaller object is not worth the entry of a borrowed one.
 #define BORROW_MIN_SIZE ((size_t)256)
 
-// The classes of the objects of `BORROW_MIN_SIZE` bytes and more.
-#define BORROW_CLASSES (~((1ULL << 8) - 1))
+#define BORROW_CLASSES INK_ARENA_BORROW_CLASSES
+typedef char borrow_classes_check_t[BORROW_CLASSES == ~((1ULL << 8) - 1) && BORROW_MIN_SIZE == 256 ? 1 : -1];
 
-// `size` is not 0.
-static inline unsigned free_class(size_t size) {
-  unsigned k;
-#if defined(__GNUC__) || defined(__clang__)
-  k = (unsigned)(sizeof(unsigned long long) * 8 - 1) - (unsigned)__builtin_clzll((unsigned long long)size);
-#else
-  k = 0;
-  while (size > 1) {
-    size >>= 1;
-    k++;
-  }
-#endif
-  return k < INK_ARENA_FREE_CLASSES ? k : INK_ARENA_FREE_CLASSES - 1;
-}
+#define free_class ink_arena_free_class
 
 // `bits` is not 0.
 static inline unsigned lowest_bit(unsigned long long bits) {
@@ -304,7 +270,7 @@ static void* take_free(ink_arena_t* arena, size_t aligned_size) {
 }
 
 // Kept out of `ink_arena_alloc` so that its fast path has no frame.
-static ARENA_SLOW_PATH nk_error_t alloc_slow(ink_arena_t* arena, size_t size, void** out_ptr) {
+ARENA_SLOW_PATH nk_error_t ink_arena_alloc_slow(ink_arena_t* arena, size_t size, void** out_ptr) {
   *out_ptr = NULL;
   if (size > SIZE_MAX - ARENA_ALIGN) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
@@ -318,29 +284,6 @@ static ARENA_SLOW_PATH nk_error_t alloc_slow(ink_arena_t* arena, size_t size, vo
     }
   }
   return bump_alloc(arena, aligned_size, out_ptr);
-}
-
-// Whether `take_free` would find no object for the size.
-static inline bool no_free_object(const ink_arena_t* arena, size_t aligned_size) {
-  return ((arena->free_classes & (arena->fresh_classes | BORROW_CLASSES)) >> free_class(aligned_size)) == 0;
-}
-
-nk_error_t ink_arena_alloc(ink_arena_t* arena, size_t size, void** out_ptr) {
-  // The room is a multiple of `ARENA_ALIGN`, so an object of fewer bytes than
-  // it fits it aligned.
-  ink_arena_chunk_t* chunk = arena->head;
-  size_t aligned_size = align_up(size == 0 ? 1 : size);
-  if (
-    chunk != NULL && size < chunk->cap - chunk->used &&
-    (arena->free_classes == 0 || no_free_object(arena, aligned_size))
-  ) {
-    chunk->last = chunk->used;
-    chunk->used += aligned_size;
-    *out_ptr = (unsigned char*)chunk->data + chunk->last;
-    ARENA_UNPOISON(*out_ptr, aligned_size);
-    return NK_SUCCESS;
-  }
-  return alloc_slow(arena, size, out_ptr);
 }
 
 nk_error_t ink_arena_calloc(ink_arena_t* arena, size_t size, void** out_ptr) {
@@ -388,9 +331,7 @@ nk_error_t ink_arena_grow_either(ink_arena_t* arena, ink_arena_t* other, void** 
   }
   if (old_size > 0) {
     memcpy(new_ptr, *ptr, old_size);
-    if (!ink_arena_put_back(arena, *ptr, old_size) && other != NULL) {
-      ink_arena_put_back(other, *ptr, old_size);
-    }
+    ink_arena_put_back_either(arena, other, *ptr, old_size);
   }
   *ptr = new_ptr;
   return NK_SUCCESS;
@@ -407,17 +348,32 @@ bool ink_arena_owns(const ink_arena_t* arena, const void* ptr) {
   return false;
 }
 
-bool ink_arena_put_back(ink_arena_t* arena, void* ptr, size_t size) {
-  if (ptr == NULL || !ink_arena_owns(arena, ptr)) {
-    return false;
-  }
+static void put_back_owned(ink_arena_t* arena, void* ptr, size_t size) {
   size_t aligned_size = align_up(size == 0 ? 1 : size);
   if (aligned_size >= FREE_MIN_SIZE) {
     push_free(arena, ptr, aligned_size, arena->free_count++);
   } else {
     ARENA_POISON(ptr, aligned_size);
   }
+}
+
+bool ink_arena_put_back(ink_arena_t* arena, void* ptr, size_t size) {
+  if (ptr == NULL || !ink_arena_owns(arena, ptr)) {
+    return false;
+  }
+  put_back_owned(arena, ptr, size);
   return true;
+}
+
+void ink_arena_put_back_either(ink_arena_t* arena, ink_arena_t* other, void* ptr, size_t size) {
+  if (ptr == NULL) {
+    return;
+  }
+  if (ink_arena_owns(arena, ptr)) {
+    put_back_owned(arena, ptr, size);
+  } else if (other != NULL && ink_arena_owns(other, ptr)) {
+    put_back_owned(other, ptr, size);
+  }
 }
 
 nk_error_t ink_arena_dup(ink_arena_t* arena, const void* src, size_t size, void** out_ptr) {
@@ -443,23 +399,7 @@ void ink_arena_free(ink_arena_t* arena) {
   reset_free_lists(arena);
 }
 
-ink_arena_mark_t ink_arena_mark(ink_arena_t* arena) {
-  ink_arena_chunk_t* chunk = arena->head;
-  ink_arena_mark_t mark = {
-    .head = chunk,
-    .used = chunk == NULL ? 0 : chunk->used,
-    .last = chunk == NULL ? 0 : chunk->last,
-    .free_count = arena->free_count,
-    .free_floor = arena->free_floor,
-    .borrowed = arena->borrowed,
-    .fresh_classes = arena->fresh_classes,
-  };
-  arena->free_floor = arena->free_count;
-  arena->fresh_classes = 0;
-  return mark;
-}
-
-void ink_arena_release(ink_arena_t* arena, ink_arena_mark_t mark) {
+void ink_arena_release_slow(ink_arena_t* arena, ink_arena_mark_t mark) {
   // The objects put back after the mark leave the free lists: their entries
   // may be in the bytes released.
   if (arena->free_count != mark.free_count) {

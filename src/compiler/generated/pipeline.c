@@ -304,7 +304,7 @@ nk_error_t ink_pipeline_lower(
   }
   ink_automaton_absences_optional_t absences = (ink_automaton_absences_optional_t){.present = false};
   if (ir->num_shortest_matches > 0) {
-    ink_automaton_absences_t absences_2;
+    ink_automaton_absences_t absences_2 = (ink_automaton_absences_t){0};
     err = ink_automaton_absences(compiler, arena, automaton, &absences_2);
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);

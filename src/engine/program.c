@@ -2,6 +2,7 @@
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/engine.h>
 #include <naraku/internal/engine_prefilter.h>
+#include <naraku/internal/scheme.h>
 #include <naraku/scheme.h>
 
 #include "generated/insns.h"
@@ -788,6 +789,27 @@ static const scheme_bytes_t scheme_bytes[] = {
 #undef UTF_8_ENTRY
 #undef NO_ENTRY
 
+// Those of the schemes whose heads are of `scheme_bytes`, which `scheme_bytes_of` would find.
+static const scheme_bytes_t* shared_scheme_bytes(nk_scheme_t s) {
+  switch (s) {
+    case NK_SCHEME_SINGLE_BYTE:
+    case NK_SCHEME_US_ASCII:
+      return &scheme_bytes[0];
+    case NK_SCHEME_UTF_8:
+    case NK_SCHEME_WTF_8:
+      return &scheme_bytes[1];
+    case NK_SCHEME_UTF_16LE:
+    case NK_SCHEME_UTF_16BE:
+    case NK_SCHEME_WTF_16LE:
+    case NK_SCHEME_WTF_16BE:
+    case NK_SCHEME_UTF_32LE:
+    case NK_SCHEME_UTF_32BE:
+      return &scheme_bytes[2];
+    default:
+      return NULL;
+  }
+}
+
 static const scheme_bytes_t* scheme_bytes_of(const bool* heads) {
   for (size_t i = 0; i < sizeof(scheme_bytes) / sizeof(scheme_bytes[0]); i++) {
     if (memcmp(scheme_bytes[i].heads, heads, 256) == 0) {
@@ -971,10 +993,11 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     total_ranges += all_codes_set(&desc->sets[i]) ? 0 : desc->sets[i].num_ranges;
   }
   bool heads[256];
-  for (size_t b = 0; b < 256; b++) {
-    heads[b] = !nk_scheme_can_be_non_first_byte(enc->scheme, (uint8_t)b);
+  const scheme_bytes_t* scheme = shared_scheme_bytes(enc->scheme);
+  if (scheme == NULL) {
+    ink_scheme_heads(enc->scheme, heads);
+    scheme = scheme_bytes_of(heads);
   }
-  const scheme_bytes_t* scheme = scheme_bytes_of(heads);
   size_t own_folds = 0;
   for (size_t i = 0; i < desc->num_folds; i++) {
     const ink_fold_t* fold = &desc->folds[i];

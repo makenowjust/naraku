@@ -64,7 +64,7 @@ nk_error_t ink_code_ranges_union(
   nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_range_array_t* joined;
+  ink_range_array_t* joined = NULL;
   err = ink_range_array_concat(compiler, scratch, a, b, &joined);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
@@ -166,7 +166,7 @@ nk_error_t ink_code_ranges_difference(
   nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_range_array_t* complement;
+  ink_range_array_t* complement = NULL;
   err = ink_code_ranges_complement(compiler, scratch, b, &complement);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
@@ -249,7 +249,7 @@ nk_error_t ink_code_ranges_disjoint_union(
     level = merged;
   }
   if (level->len == 0) {
-    ink_range_array_t* array;
+    ink_range_array_t* array = NULL;
     err = ink_range_array_new(compiler, arena, &array);
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);

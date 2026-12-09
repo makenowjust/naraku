@@ -199,7 +199,7 @@ nk_error_t ink_case_folds_folding_to(
   }
   bool both = folded->len == 1;
   if (both) {
-    ink_u32_array_t* fold;
+    ink_u32_array_t* fold = NULL;
     err = ink_case_folds_fold(compiler, scratch, self, folded->items[0], case_fold, mode, &fold);
     if (err != NK_SUCCESS) {
       return ink_compiler_leave(scratch, scratch_mark, err);

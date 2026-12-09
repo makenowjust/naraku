@@ -11,6 +11,7 @@
 #include <naraku/encoding.h>
 #include <naraku/error.h>
 #include <naraku/internal/arena.h>
+#include <naraku/internal/assertions.h>
 #include <naraku/internal/encoding_cache.h>
 #include <naraku/internal/engine.h>
 #include <naraku/internal/syntax.h>
@@ -113,8 +114,18 @@ nk_error_t ink_compiler_error(ink_compiler_t* compiler, nk_error_t code, size_t 
 /** The first code of the internal exceptions, which the translated functions rescue; one passing out is a bug. */
 #define INK_COMPILER_EXCEPTIONS 150
 
+/** `ink_compiler_alloc` but for its fast path. */
+nk_error_t ink_compiler_alloc_slow(ink_compiler_t* compiler, ink_arena_t* arena, size_t size, void** out_ptr);
+
 /** Not initialized. */
-nk_error_t ink_compiler_alloc(ink_compiler_t* compiler, ink_arena_t* arena, size_t size, void** out_ptr);
+static inline nk_error_t ink_compiler_alloc(ink_compiler_t* compiler, ink_arena_t* arena, size_t size, void** out_ptr) {
+  size_t aligned_size = ink_arena_align_up(size == 0 ? 1 : size);
+  if (ink_arena_has_room(arena, size) && ink_arena_no_free_object(arena, aligned_size)) {
+    *out_ptr = ink_arena_bump(arena, aligned_size);
+    return NK_SUCCESS;
+  }
+  return ink_compiler_alloc_slow(compiler, arena, size, out_ptr);
+}
 
 /** Doubles as an Array of Ruby, and to 2 at least as most arrays of the compiler are short. */
 nk_error_t ink_compiler_grow(
@@ -127,17 +138,30 @@ nk_error_t ink_compiler_grow(
 );
 
 /** An object in none of the arenas of `compiler` (of the caller of a stage) is left as it is. */
-void ink_compiler_put_back(ink_compiler_t* compiler, void* ptr, size_t size);
+static inline void ink_compiler_put_back(ink_compiler_t* compiler, void* ptr, size_t size) {
+  ink_arena_put_back_either(&compiler->arenas[0], &compiler->arenas[1], ptr, size);
+}
 
 /** Exactly `len` items (1 or more). */
-nk_error_t ink_compiler_alloc_items(
+static inline nk_error_t ink_compiler_alloc_items(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   void** items,
   size_t* cap,
   size_t len,
   size_t item_size
-);
+) {
+  INK_ASSERT(*cap == 0 && len > 0);
+  if (len > SIZE_MAX / item_size) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  nk_error_t err = ink_compiler_alloc(compiler, arena, len * item_size, items);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *cap = len;
+  return NK_SUCCESS;
+}
 
 /** Stable, unlike `sort_by!` of Ruby; takes room as large as the items from `arena` while it sorts. */
 nk_error_t ink_compiler_sort(

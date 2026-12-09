@@ -18,7 +18,7 @@ module Kikyo
         result = nil
         unless call.type == Types::VOID
           name = temp_name(temp_base(call))
-          @out.line("#{Types.c_value(call.type)} #{name};")
+          @out.line("#{Types.c_value(call.type)} #{name} = #{Types.c_zero(call.type)};")
           result = text("&#{name}")
         end
         return @out.statement('return ', leave(fallible_call(call, result)), ';') if tail

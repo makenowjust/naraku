@@ -268,7 +268,7 @@ ink_memo_locations_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_l
   ink_ir_block_array_t* blocks = ir->blocks;
   for (size_t j = 0; j < blocks->len; j++) {
     ink_ir_block_t item = blocks->items[j];
-    ink_usize_array_t* successors;
+    ink_usize_array_t* successors = NULL;
     err = ink_ir_successors(compiler, arena, item.term, &successors);
     if (err != NK_SUCCESS) {
       return err;
@@ -609,7 +609,7 @@ static nk_error_t ink_memo_locations_find_places(
     ink_ir_block_t block = blocks_2->items[i];
     bool both = incoming->items[i] >= 2;
     if (both) {
-      bool sure_to_match;
+      bool sure_to_match = false;
       err = ink_memo_locations_sure_to_match(compiler, arena, self, i, sure, &sure_to_match);
       if (err != NK_SUCCESS) {
         return ink_compiler_leave(scratch, scratch_mark, err);
@@ -968,7 +968,7 @@ static nk_error_t ink_memo_locations_sets_compared(
     return err;
   }
   for (size_t i = 0, count = self->ir->repeats->len; i < count; i++) {
-    ink_memo_locations_group_word_array_t* no_groups;
+    ink_memo_locations_group_word_array_t* no_groups = NULL;
     err = ink_memo_locations_no_groups(compiler, arena, &no_groups);
     if (err != NK_SUCCESS) {
       return err;
@@ -985,7 +985,7 @@ static nk_error_t ink_memo_locations_sets_compared(
     if (!(term.tag == INK_IR_TERM_REPEAT && ink_memo_locations_checks_with_groups(self, term.as.repeat.repeat))) {
       continue;
     }
-    ink_memo_locations_group_word_array_t* groups_set_from;
+    ink_memo_locations_group_word_array_t* groups_set_from = NULL;
     err = ink_memo_locations_groups_set_from(
       compiler,
       arena,
