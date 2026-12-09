@@ -113,6 +113,9 @@ module EnginePrefilterTest
     [Naraku::Encoding::EUC_JP, "\xA2\xA3", ["\xA5\xA2\xA3\xC2", "\xA5\xA2\xA2\xA3"]],
     # In UTF-16, any byte may be in the middle of a code unit.
     [Naraku::Encoding::UTF_16LE, "b\x00", ["\x3D\xD8\x00\xDEb\x00", "b\x01b\x00", "\x00b\x00"]],
+    [Naraku::Encoding::UTF_16LE, "b\x00", ["\x00\xD8b\x00", "\x00\xDCb\x00", "\x00\xD8\x00\xD8b\xDCb\x00", "#{'xb' * 20}b\x00"]],
+    [Naraku::Encoding::UTF_16BE, "\x00b", ["\xD8\x3D\xDE\x00\x00b", "\x01b\x00b", "\xD8\x00b\x00\x00b", "#{'bx' * 20}\x00b"]],
+    [Naraku::Encoding::UTF_32LE, "b\x00\x00\x00", ["\x00b\x00\x00\x00b\x00\x00\x00", "bb\x00\x00\x00\x00\x00\x00"]],
     # Strings longer than the blocks of the searches of the bytes (16 bytes).
     [UTF_8, 'needle', ["#{'x' * 40}needle", "#{'needl' * 8}e needle", "#{'n' * 17}eedle#{'e' * 20}needle"]],
     [UTF_8, 'example', ["#{'e' * 30}xample example", 'ex' * 20]],
