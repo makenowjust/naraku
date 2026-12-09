@@ -19,9 +19,15 @@ module Naraku
       #
       #   %a{fields: in_sets code}
       #   type class_key = [Array[bool], usize]
+      #
+      #   %a{bits: 64}
+      #   type builtin_bits = Integer
 
       # The transitions of a state of the DFA are an array by the classes.
       MAX_CLASSES = 1024 #: u32
+
+      # A class of the built-in classes is a bit set of them.
+      MAX_BUILTINS = 64 #: usize
 
       NEWLINE = 0x0A #: u32
 
@@ -56,6 +62,10 @@ module Naraku
           end
         end
         sets << [NEWLINE..NEWLINE] if lines
+        if keys.size > MAX_BUILTINS
+          builtin_sets.each { sets << it }
+          keys.clear
+        end
         sets = sets.uniq
         codes = codes.uniq.sort
         limit = loose ? MAX_CLASSES - 3 : MAX_CLASSES - 2
@@ -223,18 +233,60 @@ module Naraku
         cached = Internal.encoding_cached_alphabet(enc, encoding_cache, keys)
         return cached unless cached.empty?
 
-        intervals = intervals_of(sets, [])
-        classes = classes_of(intervals, sets, [], MAX_CLASSES - 2)
-        base = [0] #: Array[u32]
-        unless classes.nil?
-          base[0] = classes.max + 1
-          merge(intervals, classes).each do |first, klass|
-            base << first
-            base << klass
-          end
-        end
+        base = swept(sets)
         Internal.encoding_cache_alphabet(enc, encoding_cache, keys, base)
         base
+      end
+
+      # The classes of up to `MAX_BUILTINS` sets as `builtin_classes`, by
+      # going through the bounds of their ranges in order.
+      #
+      #: (Array[Array[C::range]] sets) -> Array[u32]
+      def swept(sets)
+        nexts = Array.new(sets.size, 0) #: Array[usize]
+        classes = [] #: Array[builtin_bits]
+        base = [0] #: Array[u32]
+        inside = 0 #: builtin_bits
+        code = 0 #: u32
+        loop do
+          upcoming = nil #: u32?
+          sets.each_with_index do |ranges, s|
+            at = bound(ranges, nexts[s])
+            while !at.nil? && at == code
+              inside ^= 1 << s
+              nexts[s] += 1
+              at = bound(ranges, nexts[s])
+            end
+            upcoming = at if !at.nil? && (upcoming.nil? || at < upcoming)
+          end
+          klass = 0 #: u32
+          klass += 1 while klass < classes.size && classes[klass] != inside
+          classes << inside if klass == classes.size
+          if base.size == 1 || base.last != klass
+            base << code
+            base << klass
+          end
+          break if upcoming.nil?
+
+          code = upcoming
+        end
+        return [0] if classes.size > MAX_CLASSES - 2
+
+        base[0] = classes.size
+        base
+      end
+
+      # The `i`th of the firsts and the ends of `ranges`, but the end of a range
+      # to the last code.
+      #
+      #: (Array[C::range] ranges, usize i) -> u32?
+      def bound(ranges, i)
+        return nil if i >= 2 * ranges.size
+
+        range = ranges[i / 2]
+        return range.first if i.even?
+
+        range.last < CodeRanges::MAX_CODE ? range.last + 1 : nil
       end
 
       # The classes of `base` (`builtin_classes`), parted by `sets` and

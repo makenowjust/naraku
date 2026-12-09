@@ -801,6 +801,11 @@ class TranslatedCompilerTest < Minitest::Test
       check_alphabet(nested.call(count), [], [*states.call(count), [C::NFA_CODE, 0x100, 0], [C::NFA_CODE, 0x101, 0]],
                      builtins.call(count))
     end
+    [Alphabet::MAX_BUILTINS, Alphabet::MAX_BUILTINS + 1].each do |count|
+      check_alphabet(nested.call(count), [], states.call(count), builtins.call(count))
+      check_alphabet([*nested.call(count), [0..0x100, 0x200..MAX_CODE]], [], states.call(count + 1),
+                     builtins.call(count + 1))
+    end
     table = (0..256).map { [0x41, 0x42, 0x61, 0x7F, 256].include?(it) ? 1 : 0 }.pack('C*')
     check_alphabet([], [table], [[C::NFA_PEEK, 0, 0], [C::NFA_END_STRING_LOOSE, 0, 0]])
     check_alphabet([[0..MAX_CODE], [MAX_CODE..MAX_CODE]], [],

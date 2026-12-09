@@ -416,39 +416,41 @@ nk_error_t ink_ir_note_builtin(
   uint32_t key
 ) {
   nk_error_t err;
-  if (!ink_range_array_to_usize_map_include(self->set_index, ranges)) {
-    return NK_SUCCESS;
-  }
-  // Found, so not added.
-  size_t set;
-  size_t index = ink_range_array_to_usize_map_index(self->set_index, ranges);
-  if (index < self->set_index->len) {
-    set = self->set_index->entries[index].value;
-  } else {
-    set = self->sets->len;
-    err = ink_range_array_to_usize_map_put(compiler, arena, self->set_index, ranges, set);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-  }
   bool found = false;
   for (size_t i = 0; i < self->builtin_sets->len; i++) {
     ink_ir_builtin_set_t item = self->builtin_sets->items[i];
-    if (item.set == set) {
+    if (item.key == key) {
       found = true;
       break;
     }
   }
-  if (!found) {
-    err = ink_ir_builtin_set_array_push(
-      compiler,
-      arena,
-      self->builtin_sets,
-      (ink_ir_builtin_set_t){.set = set, .key = key}
-    );
-    if (err != NK_SUCCESS) {
-      return err;
+  if (found) {
+    return NK_SUCCESS;
+  }
+  size_t set = 0;
+  while (set < self->sets->len && !ink_range_array_equal(self->sets->items[set], ranges)) {
+    INK_ASSERT(set <= SIZE_MAX - 1);
+    set += 1;
+  }
+  bool either = set == self->sets->len;
+  if (!either) {
+    bool found_2 = false;
+    for (size_t i = 0; i < self->builtin_sets->len; i++) {
+      ink_ir_builtin_set_t item = self->builtin_sets->items[i];
+      if (item.set == set) {
+        found_2 = true;
+        break;
+      }
     }
+    either = found_2;
+  }
+  if (either) {
+    return NK_SUCCESS;
+  }
+  err =
+    ink_ir_builtin_set_array_push(compiler, arena, self->builtin_sets, (ink_ir_builtin_set_t){.set = set, .key = key});
+  if (err != NK_SUCCESS) {
+    return err;
   }
   return NK_SUCCESS;
 }

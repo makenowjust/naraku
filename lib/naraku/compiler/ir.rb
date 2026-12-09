@@ -588,11 +588,13 @@ module Naraku
 
       #: (Array[C::range] ranges, u32 key) -> void
       def note_builtin(ranges, key)
-        return unless @set_index.key?(ranges)
+        return if @builtin_sets.any? { it[1] == key }
 
-        # Found, so not added.
-        set = @set_index[ranges] ||= @sets.size
-        @builtin_sets << [set, key] unless @builtin_sets.any? { it[0] == set }
+        set = 0 #: usize
+        set += 1 while set < @sets.size && @sets[set] != ranges
+        return if set == @sets.size || @builtin_sets.any? { it[0] == set }
+
+        @builtin_sets << [set, key]
       end
 
       #: (usize set) -> u32?
