@@ -29,6 +29,28 @@ module EnginePeekTest
     [WINDOWS_1252, 'x(?![a-z])', "x\xE9", [[0, 1]]],
   ].freeze
 
+  # The first bytes of a set in UTF-8: the lead bytes of its codes, and the
+  # bytes out of ASCII if it has the code 0, as which an invalid byte is read.
+  FIRST_BYTES = {
+    '[A-Za-z\x{E9}\x{3042}\x{30A2}\x{1F600}]' => [0x41..0x5A, 0x61..0x7A, 0xC3, 0xE3, 0xF0],
+    '[\x{7F}-\x{80}]' => [0x7F, 0xC2],
+    '[\x{7FF}-\x{800}\x{FFFF}-\x{10000}]' => [0xDF, 0xE0, 0xEF, 0xF0],
+    '[\x{3000}-\x{3FFF}\x{4000}-\x{4FFF}]' => [0xE3, 0xE4],
+    '[\x{80}-\x{10FFFF}]' => [0xC2..0xF4],
+    '[^\x{0}-\x{7F}]' => [0xC2..0xF4],
+    '[\x{0}a]' => [0x00, 0x61, 0x80..0xFF],
+  }.freeze
+
+  def test_first_bytes_of_sets
+    FIRST_BYTES.each do |set, expected|
+      source = "#{set}z|!z"
+      args = lower_tree(source.b, Naraku.parse(source.b, UTF_8), UTF_8, optimize: true)
+      insn = args[0].each_slice(4).find { Naraku::Program::INSNS[it[0]][0] == :split_peek }
+      table = args[1][insn[1]]
+      assert_equal expected.flat_map { Array(it) }, (0..256).select { table.getbyte(it).odd? }, "the first bytes of #{set}"
+    end
+  end
+
   def test_lookaheads_at_bytes_out_of_ascii
     CASES.each do |enc, pattern, string, expected|
       where = "/#{pattern}/ =~ #{string.b.inspect} (#{enc.name})"
