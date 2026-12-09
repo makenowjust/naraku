@@ -521,8 +521,9 @@ nk_error_t ink_compiler_copy(
     return NK_SUCCESS;
   }
   INK_ASSERT(compiler->stage == INK_COMPILER_COPYING_STAGE);
+  ink_compiler_copied_t* entry = NULL;
   if (compiler->copies_len > 0) {
-    ink_compiler_copied_t* entry = copied_entry(compiler, object);
+    entry = copied_entry(compiler, object);
     if (entry->object != NULL) {
       *out_copy = entry->copy;
       return NK_SUCCESS;
@@ -533,6 +534,7 @@ nk_error_t ink_compiler_copy(
     if (err != NK_SUCCESS) {
       return err;
     }
+    entry = copied_entry(compiler, object);
   }
   void* copy;
   limit_arena(compiler, arena, size);
@@ -540,7 +542,7 @@ nk_error_t ink_compiler_copy(
   if (err != NK_SUCCESS) {
     return err;
   }
-  *copied_entry(compiler, object) = (ink_compiler_copied_t){.object = object, .copy = copy};
+  *entry = (ink_compiler_copied_t){.object = object, .copy = copy};
   compiler->num_copies++;
   *out_copy = copy;
   *out_fresh = true;
