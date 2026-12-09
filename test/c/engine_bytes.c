@@ -391,6 +391,11 @@ static void test_teddy(const void* arg) {
                                 : test_rng_range(&rng, INK_TEDDY_BUCKETS + 1, INK_TEDDY_MAX_LITERALS);
       size_t shortest = test_rng_range(&rng, 1, INK_TEDDY_MAX_MASKS + 1);
       size_t longest = shortest + test_rng_below(&rng, round % 3 == 0 ? 20 : 3);
+      if (round % 5 == 4) {
+        // Single bytes, which are found by their set.
+        shortest = 1;
+        longest = 1;
+      }
       uint32_t alphabet = round % 4 < 2 ? 2 : 8;
       size_t lits_len = random_literals(&rng, lits, n, shortest, longest, NIBBLES, alphabet);
       for (size_t i = 0; i < len; i++) {

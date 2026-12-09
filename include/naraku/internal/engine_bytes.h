@@ -94,6 +94,9 @@ typedef struct {
   uint8_t begins[INK_TEDDY_BUCKETS + 1];
   uint16_t offsets[INK_TEDDY_MAX_LITERALS];
   uint8_t lens[INK_TEDDY_MAX_LITERALS];
+  /** Whether every literal is a byte; `bytes` has them then. */
+  bool single_bytes;
+  uint8_t bytes[32];
 } ink_teddy_t;
 
 bool ink_teddy_valid(const uint8_t* lits, size_t len);
