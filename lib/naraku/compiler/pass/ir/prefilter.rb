@@ -422,9 +422,15 @@ module Naraku
             paths(block, i, prefix, MAX_LITERALS - @literals.size - @stack.size)
             return nil if !@literals.empty? && @literals.last.empty?
           end
+          # The literals kept before one are no longer than it, and those as
+          # long are other bytes.
           kept = [] #: Array[Array[u8]]
+          shorter = 0 #: usize
           @literals.uniq.sort_by(&:size).each do |literal|
-            kept << literal unless kept.any? { begins_with?(literal, it) }
+            shorter += 1 while shorter < kept.size && kept[shorter].size < literal.size
+            k = 0 #: usize
+            k += 1 while k < shorter && !begins_with?(literal, kept[k])
+            kept << literal if k == shorter
           end
           kept
         end
@@ -527,13 +533,14 @@ module Naraku
           complete = true
           k = 0 #: usize
           while k < sets.size
-            bytes = [] #: Array[u8]
-            256.times { bytes << it if sets[k].anybits?(1 << it) }
-            if prefix.size + choices.size == MAX_LITERAL_LEN || count * bytes.size > budget
+            size = sets[k].to_s(2).count('1') #: usize
+            if prefix.size + choices.size == MAX_LITERAL_LEN || count * size > budget
               complete = false
               k = sets.size
             else
-              count *= bytes.size
+              bytes = [] #: Array[u8]
+              256.times { bytes << it if sets[k].anybits?(1 << it) }
+              count *= size
               choices << bytes
               k += 1
             end
