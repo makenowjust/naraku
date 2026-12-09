@@ -306,11 +306,16 @@ static void set_classes(nk_program_t* prog) {
   }
 }
 
-// FNV-1a.
 static uint64_t hash_bytes(uint64_t h, const void* bytes, size_t n) {
   const uint8_t* p = bytes;
-  for (size_t i = 0; i < n; i++) {
-    h = (h ^ p[i]) * UINT64_C(0x100000001B3);
+  for (; n >= 8; p += 8, n -= 8) {
+    uint64_t w;
+    memcpy(&w, p, 8);
+    h = (h ^ w) * UINT64_C(0x9E3779B97F4A7C15);
+    h ^= h >> 32;
+  }
+  for (; n > 0; p++, n--) {
+    h = (h ^ *p) * UINT64_C(0x100000001B3);
   }
   return h;
 }
