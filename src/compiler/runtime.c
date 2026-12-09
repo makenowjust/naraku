@@ -427,13 +427,16 @@ static ink_compiler_copied_t* copied_entry(const ink_compiler_t* compiler, const
 }
 
 static nk_error_t grow_copies(ink_compiler_t* compiler) {
-  size_t new_len = 64;
-  if (compiler->copies_len > 0) {
-    if (compiler->copies_len > SIZE_MAX / sizeof(ink_compiler_copied_t) / 2) {
-      return NK_ERR_MEMORY_ALLOCATION_FAILED;
-    }
-    new_len = compiler->copies_len * 2;
+  if (compiler->copies_len == 0) {
+    memset(compiler->first_copies, 0, sizeof(compiler->first_copies));
+    compiler->copies = compiler->first_copies;
+    compiler->copies_len = INK_COMPILER_FIRST_COPIES;
+    return NK_SUCCESS;
   }
+  if (compiler->copies_len > SIZE_MAX / sizeof(ink_compiler_copied_t) / 2) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  size_t new_len = compiler->copies_len * 2;
   ink_arena_t* arena = &compiler->stage_arenas[0];
   limit_arena(compiler, arena, new_len * sizeof(ink_compiler_copied_t));
   void* entries;
@@ -450,7 +453,7 @@ static nk_error_t grow_copies(ink_compiler_t* compiler) {
       *copied_entry(compiler, old[i].object) = old[i];
     }
   }
-  if (old != NULL) {
+  if (old != compiler->first_copies) {
     ink_arena_put_back(arena, old, old_len * sizeof(ink_compiler_copied_t));
   }
   return NK_SUCCESS;

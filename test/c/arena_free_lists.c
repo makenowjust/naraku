@@ -41,6 +41,19 @@ static void test_reuse(const void* arg) {
   ink_arena_free(&arena);
 }
 
+static void test_larger_than_the_objects_put_back(const void* arg) {
+  (void)arg;
+  ink_arena_t arena;
+  ink_arena_init(&arena, 1 << 24);
+  void* a = alloc(&arena, 64);
+  unsigned char* b = alloc(&arena, 16);
+  CHECK(ink_arena_put_back(&arena, a, 64), "the object is of the arena");
+  unsigned char* c = alloc(&arena, 200);
+  CHECK(c == b + 16, "a larger object after the last one");
+  CHECK(alloc(&arena, 64) == a, "the object put back for its size");
+  ink_arena_free(&arena);
+}
+
 static void test_split(const void* arg) {
   (void)arg;
   ink_arena_t arena;
@@ -142,6 +155,7 @@ static void test_release_borrowed(const void* arg) {
 
 void arena_free_lists_register(test_add_fn_t add) {
   add("arena_free_lists/reuse", test_reuse, NULL);
+  add("arena_free_lists/larger_than_the_objects_put_back", test_larger_than_the_objects_put_back, NULL);
   add("arena_free_lists/split", test_split, NULL);
   add("arena_free_lists/growth", test_growth, NULL);
   add("arena_free_lists/other_arena", test_other_arena, NULL);
