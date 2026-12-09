@@ -267,6 +267,17 @@ class KikyoTest < Minitest::Test
     C
   end
 
+  def test_hashes_of_arrays_of_bytes
+    header, = translate(<<~RUBY)
+      #: (Set[Array[u8]] seen, Set[Array[u32]] codes, Array[u8] bytes) -> bool
+      def seen?(seen, codes, bytes) = seen.include?(bytes) && codes.include?([1])
+    RUBY
+    assert_includes header, "hash = ink_compiler_hash_mix(hash, (uint64_t)value->len);\n  " \
+                            "hash = ink_compiler_hash_bytes(hash, value->items, value->len);\n  return hash;"
+    assert_includes header, "for (size_t i = 0; i < value->len; i++) {\n    " \
+                            'hash = ink_compiler_hash_mix(hash, (uint64_t)value->items[i]);'
+  end
+
   def test_loops_on_a_hash_and_include_of_arrays
     header, c = translate(<<~RUBY)
       #: (Hash[u32, Array[u32]] folds, Array[Array[u32]] seen) -> Array[u32]

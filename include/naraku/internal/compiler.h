@@ -6973,9 +6973,7 @@ static inline bool ink_u32_array_equal(const ink_u32_array_t* left, const ink_u3
  */
 static inline uint64_t ink_u8_array_hash(uint64_t hash, const ink_u8_array_t* value) {
   hash = ink_compiler_hash_mix(hash, (uint64_t)value->len);
-  for (size_t i = 0; i < value->len; i++) {
-    hash = ink_compiler_hash_mix(hash, (uint64_t)value->items[i]);
-  }
+  hash = ink_compiler_hash_bytes(hash, value->items, value->len);
   return hash;
 }
 

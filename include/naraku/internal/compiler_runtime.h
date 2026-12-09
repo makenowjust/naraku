@@ -18,6 +18,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 /** Empty if `object` is `NULL`. */
 typedef struct {
@@ -168,6 +169,21 @@ typedef bool (*ink_compiler_equal_t)(const void* left, const void* right);
 static inline uint64_t ink_compiler_hash_mix(uint64_t hash, uint64_t value) {
   hash = (hash ^ value) * UINT64_C(0x9e3779b97f4a7c15);
   return hash ^ (hash >> 32);
+}
+
+/** Mixes the bytes into `hash`, 8 of them at a time. */
+static inline uint64_t ink_compiler_hash_bytes(uint64_t hash, const uint8_t* bytes, size_t len) {
+  size_t i = 0;
+  for (; len - i >= 8; i += 8) {
+    uint64_t word;
+    memcpy(&word, bytes + i, 8);
+    hash = ink_compiler_hash_mix(hash, word);
+  }
+  uint64_t rest = 0;
+  for (size_t j = 0; i + j < len; j++) {
+    rest |= (uint64_t)bytes[i + j] << (8 * j);
+  }
+  return ink_compiler_hash_mix(hash, rest);
 }
 
 /** `len` if none is. */
