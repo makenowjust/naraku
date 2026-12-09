@@ -250,6 +250,65 @@ static void test_successive_matches(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
+static void check_search(
+  const nk_program_t* program,
+  nk_matching_state_t* state,
+  const nk_match_t* previous,
+  const size_t* expected,
+  size_t n,
+  const char* what
+) {
+  const uint8_t* str = (const uint8_t*)"abc def";
+  size_t captures[8];
+  nk_match_t match = {.captures = captures, .tried_at = 0};
+  bool matched = false;
+  nk_error_t err = previous == NULL ? nk_search(program, state, str, 7, 0, &match, &matched)
+                                    : nk_search_next(program, state, str, 7, previous, &match, &matched);
+  CHECK_EQ(err, NK_SUCCESS, "%s", what);
+  CHECK(matched && memcmp(captures, expected, n * sizeof(size_t)) == 0, "%s", what);
+}
+
+static void test_programs_in_turn(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  nk_matching_state_t* state = NULL;
+  CHECK_EQ(nk_matching_state_new(&state), NK_SUCCESS, "nk_matching_state_new");
+  nk_program_t* groups = cache != NULL ? compile("(?>(\\w)(\\w)(\\w))", nk_pattern_options_default(), cache) : NULL;
+  nk_program_t* word = cache != NULL ? compile("(?>\\w+)", nk_pattern_options_default(), cache) : NULL;
+  if (groups != NULL && word != NULL && state != NULL) {
+    size_t first_groups[8] = {0, 3, 0, 1, 1, 2, 2, 3};
+    size_t next_groups[8] = {4, 7, 4, 5, 5, 6, 6, 7};
+    size_t first_word[2] = {0, 3};
+    size_t next_word[2] = {4, 7};
+    nk_match_t previous_groups = {.captures = first_groups, .tried_at = 0};
+    nk_match_t previous_word = {.captures = first_word, .tried_at = 0};
+    check_search(word, state, NULL, first_word, 2, "the first word");
+    check_search(groups, state, NULL, first_groups, 8, "the first match of the groups");
+    check_search(word, state, &previous_word, next_word, 2, "the next word");
+    check_search(groups, state, &previous_groups, next_groups, 8, "the next match of the groups");
+    for (size_t i = 0; i < 4; i++) {
+      nk_program_free(groups);
+      groups = compile(i % 2 == 0 ? "(?>(\\w))" : "(?>(\\w)(\\w)(\\w))", nk_pattern_options_default(), cache);
+      if (groups == NULL) {
+        break;
+      }
+      size_t one_group[4] = {0, 1, 0, 1};
+      check_search(
+        groups,
+        state,
+        NULL,
+        i % 2 == 0 ? one_group : first_groups,
+        i % 2 == 0 ? 4 : 8,
+        "a program made again"
+      );
+    }
+  }
+  nk_program_free(groups);
+  nk_program_free(word);
+  nk_matching_state_free(state);
+  nk_encoding_cache_free(cache);
+}
+
 static void test_match_at(const void* arg) {
   (void)arg;
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
@@ -810,6 +869,7 @@ void engine_api_register(test_add_fn_t add) {
   add("engine_api/host_settings", test_host_settings, NULL);
   add("engine_api/merged_limits", test_merged_limits, NULL);
   add("engine_api/successive_matches", test_successive_matches, NULL);
+  add("engine_api/programs_in_turn", test_programs_in_turn, NULL);
   add("engine_api/match_at", test_match_at, NULL);
   add("engine_api/search_exists", test_search_exists, NULL);
   add("engine_api/pattern_encodings", test_pattern_encodings, NULL);

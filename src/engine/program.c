@@ -351,6 +351,14 @@ static uint64_t fingerprint(const nk_program_t* prog) {
   h = hash_bytes(h, &prog->search_next, sizeof(prog->search_next));
   h = hash_bytes(h, &prog->prefilter.kind, sizeof(prog->prefilter.kind));
   h = hash_bytes(h, &prog->prefilter.flags, sizeof(prog->prefilter.flags));
+  size_t counts[] = {
+    prog->num_captures,
+    prog->num_repeats,
+    prog->num_atomics,
+    prog->num_looks,
+    prog->num_shortest_matches,
+  };
+  h = hash_bytes(h, counts, sizeof(counts));
   return h;
 }
 

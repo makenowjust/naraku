@@ -82,22 +82,24 @@ static inline void ink_memo_begin_search(
     (state->memo.open_pos == SIZE_MAX || (again == INK_MEMO_AGAIN_AFTER && start >= state->memo.open_pos))
   ) {
     state->memo.top = 0;
-    if (start == state->memo.open_pos) {
-      ink_memo_clear_column(state, start);
-    }
-    if (again == INK_MEMO_AGAIN_AFTER && !prog->memo_backward) {
-      ink_memo_release_below(state, start);
+    if (state->memo.lo < state->memo.hi) {
+      if (start == state->memo.open_pos) {
+        ink_memo_clear_column(state, start);
+      }
+      if (again == INK_MEMO_AGAIN_AFTER && !prog->memo_backward) {
+        ink_memo_release_below(state, start);
+      }
     }
   } else {
     ink_memo_clear(state);
     size_t keys = prog->memo_countdown_keys;
     state->memo.countdown = keys == 0 || len >= SIZE_MAX / keys ? SIZE_MAX : (len + 1) * keys;
     state->memo.visits = 0;
+    state->memo.prog = prog;
+    state->memo.str = str;
+    state->memo.len = len;
+    state->memo.begin = begin;
   }
-  state->memo.prog = prog;
-  state->memo.str = str;
-  state->memo.len = len;
-  state->memo.begin = begin;
 }
 
 /**
