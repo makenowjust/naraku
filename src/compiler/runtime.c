@@ -172,7 +172,7 @@ nk_error_t ink_compiler_grow(
   size_t aligned_size = ink_arena_align_up(new_size);
   ink_arena_chunk_t* chunk = arena->head;
   if (old_size == 0) {
-    if (ink_arena_has_room(arena, new_size) && ink_arena_no_free_object(arena, aligned_size)) {
+    if (ink_arena_fits(arena, new_size) && ink_arena_no_free_object(arena, aligned_size)) {
       *items = ink_arena_bump(arena, aligned_size);
       *cap = new_cap;
       return NK_SUCCESS;

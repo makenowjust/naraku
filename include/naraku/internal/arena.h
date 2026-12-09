@@ -122,6 +122,14 @@ static inline bool ink_arena_no_free_object(const ink_arena_t* arena, size_t ali
                                       ink_arena_free_class(aligned_size)) == 0;
 }
 
+/** Whether the first chunk has room for `size` bytes aligned. */
+static inline bool ink_arena_fits(const ink_arena_t* arena, size_t size) {
+  // The room is a multiple of `INK_ARENA_ALIGN`, so an object of fewer bytes
+  // than it fits it aligned.
+  const ink_arena_chunk_t* chunk = arena->head;
+  return chunk != NULL && size < chunk->cap - chunk->used;
+}
+
 /** Takes `aligned_size` bytes at the end of the first chunk, which has room for them. */
 static inline void* ink_arena_bump(ink_arena_t* arena, size_t aligned_size) {
   ink_arena_chunk_t* chunk = arena->head;
@@ -136,11 +144,8 @@ static inline void* ink_arena_bump(ink_arena_t* arena, size_t aligned_size) {
 nk_error_t ink_arena_alloc_slow(ink_arena_t* arena, size_t size, void** out_ptr);
 
 static inline nk_error_t ink_arena_alloc(ink_arena_t* arena, size_t size, void** out_ptr) {
-  // The room is a multiple of `INK_ARENA_ALIGN`, so an object of fewer bytes
-  // than it fits it aligned.
-  ink_arena_chunk_t* chunk = arena->head;
   size_t aligned_size = ink_arena_align_up(size == 0 ? 1 : size);
-  if (chunk != NULL && size < chunk->cap - chunk->used && ink_arena_no_free_object(arena, aligned_size)) {
+  if (ink_arena_fits(arena, size) && ink_arena_no_free_object(arena, aligned_size)) {
     *out_ptr = ink_arena_bump(arena, aligned_size);
     return NK_SUCCESS;
   }

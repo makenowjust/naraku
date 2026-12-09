@@ -120,7 +120,7 @@ nk_error_t ink_compiler_alloc_slow(ink_compiler_t* compiler, ink_arena_t* arena,
 /** Not initialized. */
 static inline nk_error_t ink_compiler_alloc(ink_compiler_t* compiler, ink_arena_t* arena, size_t size, void** out_ptr) {
   size_t aligned_size = ink_arena_align_up(size == 0 ? 1 : size);
-  if (ink_arena_has_room(arena, size) && ink_arena_no_free_object(arena, aligned_size)) {
+  if (ink_arena_fits(arena, size) && ink_arena_no_free_object(arena, aligned_size)) {
     *out_ptr = ink_arena_bump(arena, aligned_size);
     return NK_SUCCESS;
   }
