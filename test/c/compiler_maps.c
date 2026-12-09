@@ -3,6 +3,8 @@
 #include <naraku/error.h>
 #include <naraku/internal/compiler.h>
 
+#include <string.h>
+
 // 3 is coprime with the counts of the tests, powers of two.
 static uint32_t scrambled(size_t i, size_t count) {
   return (uint32_t)((i * 3 + 1) % count);
@@ -42,11 +44,11 @@ static void test_map(const void* arg) {
   ink_compiler_init(&compiler, 1 << 20);
   ink_arena_t* arena = &compiler.arenas[0];
   enum { COUNT = 64 };
-  ink_u32_array_t* values[2] = {NULL, NULL};
-  ink_u32_to_u32_array_map_t* map = NULL;
-  bool ok = CHECK(ink_u32_array_new(&compiler, arena, &values[0]) == NK_SUCCESS, "a new array") &&
-            CHECK(ink_u32_array_new(&compiler, arena, &values[1]) == NK_SUCCESS, "a new array") &&
-            CHECK(ink_u32_to_u32_array_map_new(&compiler, arena, &map) == NK_SUCCESS, "a new map");
+  ink_range_array_t* values[2] = {NULL, NULL};
+  ink_usize_to_range_array_map_t* map = NULL;
+  bool ok = CHECK(ink_range_array_new(&compiler, arena, &values[0]) == NK_SUCCESS, "a new array") &&
+            CHECK(ink_range_array_new(&compiler, arena, &values[1]) == NK_SUCCESS, "a new array") &&
+            CHECK(ink_usize_to_range_array_map_new(&compiler, arena, &map) == NK_SUCCESS, "a new map");
   if (!ok) {
     ink_compiler_free(&compiler);
     return;
@@ -57,15 +59,15 @@ static void test_map(const void* arg) {
       if (round == 1 && key % 2 != 0) {
         continue;
       }
-      CHECK(ink_u32_to_u32_array_map_put(&compiler, arena, map, (uint32_t)key, values[round]) == NK_SUCCESS, "a put");
+      CHECK(ink_usize_to_range_array_map_put(&compiler, arena, map, key, values[round]) == NK_SUCCESS, "a put");
     }
   }
   CHECK_EQ(map->len, COUNT, "the keys set twice are in the map once");
   for (size_t i = 0; i < COUNT; i++) {
-    uint32_t key = scrambled(i, COUNT);
+    size_t key = scrambled(i, COUNT);
     CHECK_EQ(map->entries[i].key, key, "the key %zu in the order of the first puts", i);
     CHECK(map->entries[i].value == values[key % 2 == 0 ? 1 : 0], "the last value of the key %u", (unsigned)key);
-    CHECK_EQ(ink_u32_to_u32_array_map_index(map, key), i, "the index of the key %u", (unsigned)key);
+    CHECK_EQ(ink_usize_to_range_array_map_index(map, key), i, "the index of the key %u", (unsigned)key);
   }
   ink_compiler_free(&compiler);
 }
@@ -157,27 +159,55 @@ static void test_case_folds(const void* arg) {
   nk_case_fold_t full = nk_case_fold_default();
   nk_case_fold_t simple = {.kind = NK_CASE_FOLD_SIMPLE, .locale = NK_CASE_FOLD_LOCALE_NONE};
 
-  ink_u32_to_u32_array_map_t* multi_folds = NULL;
+  ink_u32_array_t* fold_classes = NULL;
+  ink_u32_array_t* members = NULL;
   CHECK(
-    ink_case_folds_multi_folds(&compiler, arena, &folds, full, NK_CHARSET_COMPAT, &multi_folds) == NK_SUCCESS,
+    ink_case_folds_fold_classes(&compiler, arena, &folds, full, NK_CHARSET_COMPAT, &fold_classes) == NK_SUCCESS,
     "full"
   );
-  static const uint32_t ss[] = {0x73, 0x73};
-  size_t index = multi_folds ? ink_u32_to_u32_array_map_index(multi_folds, 0xDF) : 0;
-  if (CHECK(multi_folds && index < multi_folds->len, "ß folds to two codes")) {
-    CHECK(same_codes(multi_folds->entries[index].value, ss, 2), "ß folds to ss");
-    for (size_t i = 1; i < multi_folds->len; i++) {
-      CHECK(multi_folds->entries[i - 1].key < multi_folds->entries[i].key, "the codes in order");
+  CHECK(ink_case_folds_fold_members(&compiler, arena, &folds, full, NK_CHARSET_COMPAT, &members) == NK_SUCCESS, "full");
+  if (CHECK(fold_classes != NULL && members != NULL && members->len > 0 && members->len % 2 == 0, "the members")) {
+    for (size_t m = 0; m < members->len; m += 2) {
+      uint32_t code = members->items[m];
+      uint32_t offset = members->items[m + 1];
+      if (m > 0) {
+        uint32_t before = members->items[m - 2];
+        CHECK(before < code || (before == code && members->items[m - 1] < offset), "the members in order");
+      }
+      uint32_t folded_len = fold_classes->items[offset];
+      uint32_t count = fold_classes->items[offset + 1 + folded_len];
+      bool found = folded_len == 1 && fold_classes->items[offset + 1] == code;
+      for (uint32_t j = 0; j < count; j++) {
+        found = found || fold_classes->items[offset + 2 + folded_len + j] == code;
+      }
+      if (!CHECK(found, "%X is a member of the class at %u", code, offset)) {
+        break;
+      }
     }
+    static const uint32_t ss[] = {0x73, 0x73};
+    size_t at = ink_case_folds_first_member(members, 0, 0xDF);
+    if (CHECK(at < members->len && members->items[at] == 0xDF, "ß is a member")) {
+      uint32_t offset = members->items[at + 1];
+      CHECK(
+        fold_classes->items[offset] == 2 && memcmp(&fold_classes->items[offset + 1], ss, sizeof(ss)) == 0,
+        "ß folds to ss"
+      );
+    }
+    CHECK_EQ(ink_case_folds_first_member(members, at, 0xDF), at, "from ß");
+    CHECK_EQ(ink_case_folds_first_member(members, 0, 0), 0, "from 0");
+    CHECK_EQ(ink_case_folds_first_member(members, 0, UINT32_MAX), members->len, "after the last");
   }
-  ink_u32_to_u32_array_map_t* again = NULL;
+  ink_u32_array_t* again = NULL;
   CHECK(
-    ink_case_folds_multi_folds(&compiler, arena, &folds, simple, NK_CHARSET_COMPAT, &again) == NK_SUCCESS,
+    ink_case_folds_simple_members(&compiler, arena, &folds, full, NK_CHARSET_COMPAT, &again) == NK_SUCCESS,
     "simple"
   );
-  CHECK(again != NULL && again->len == 0, "no code folds to two codes by the simple case folding");
-  CHECK(ink_case_folds_multi_folds(&compiler, arena, &folds, full, NK_CHARSET_COMPAT, &again) == NK_SUCCESS, "again");
-  CHECK(again == multi_folds, "the table of the full case folding is kept");
+  CHECK(again != NULL && members != NULL && again->items != members->items, "the members of the simple case folding");
+  CHECK(
+    ink_case_folds_fold_members(&compiler, arena, &folds, simple, NK_CHARSET_COMPAT, &members) == NK_SUCCESS,
+    "simple again"
+  );
+  CHECK(again != NULL && members != NULL && again->items == members->items, "the members are kept in the cache");
 
   ink_u32_array_t* sequence = NULL;
   ink_u32_array_t* codes = NULL;

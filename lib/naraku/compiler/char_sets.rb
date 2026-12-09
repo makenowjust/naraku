@@ -31,6 +31,17 @@ module Naraku
       # @rbs @folds: CaseFolds
       # @rbs @props: Hash[prop_key, Array[C::range]]
       # @rbs @written: Hash[usize, Array[C::range]]
+      # @rbs @ignored_case: Hash[usize, char_set]
+
+      # In the counts of `widen`, the members of a class in the set, and
+      # whether one of them is in the items or is ASCII.
+      MEMBERS = 0x3F #: u8
+      BY_ITEMS = 0x40 #: u8
+      ASCII_MEMBER = 0x80 #: u8
+
+      # The sets of this many codes or fewer are widened code by code, without
+      # the tables of all the classes.
+      SMALL_SET = 32 #: u32
 
       attr_reader :builtins #: Array[builtin]
 
@@ -51,6 +62,7 @@ module Naraku
         @folds = folds
         @props = {}
         @written = {}
+        @ignored_case = {}
         @builtins = []
       end
 
@@ -136,7 +148,23 @@ module Naraku
       # reads the sequences and the characters of the same case folding.
       #
       #: (Tree tree, usize i) -> char_set
-      def ignore_case(tree, i)
+      def ignore_case(tree, i) = @ignored_case[i] ||= ignore_case_of(tree, i)
+
+      # The places of the items of the classes that have characters of the
+      # items before them in the same union, by the characters as written, in
+      # the order of the pattern; a string has none.
+      #
+      #: (Tree tree) -> Array[place]
+      def duplicates(tree)
+        places = [] #: Array[place]
+        tree.nodes.each_with_index { |node, i| duplicates_in(tree, i, places) if node.type == C::NODE_TYPE_CHAR_CLASS }
+        places
+      end
+
+      private
+
+      #: (Tree tree, usize i) -> char_set
+      def ignore_case_of(tree, i)
         node = tree.nodes[i]
         mode = node.charset_mode
         case_fold = node.case_fold
@@ -161,19 +189,6 @@ module Naraku
         end
         [CodeRanges.union(widened, singles), sequences]
       end
-
-      # The places of the items of the classes that have characters of the
-      # items before them in the same union, by the characters as written, in
-      # the order of the pattern; a string has none.
-      #
-      #: (Tree tree) -> Array[place]
-      def duplicates(tree)
-        places = [] #: Array[place]
-        tree.nodes.each_with_index { |node, i| duplicates_in(tree, i, places) if node.type == C::NODE_TYPE_CHAR_CLASS }
-        places
-      end
-
-      private
 
       # A set of `of_expr` that `duplicates` may have made.
       #
@@ -287,43 +302,89 @@ module Naraku
       end
 
       # Across ASCII and the other characters, only by one of `not_ascii_items`.
+      # Only the classes that have a member in `written` are read, each once;
+      # a class takes four elements or more, so `offset / 4` tells them apart.
       #
       #: (Array[C::range] written, Array[C::range] not_ascii_items, C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[C::range]
       def widen(written, not_ascii_items, case_fold, mode)
+        return widen_by_codes(written, not_ascii_items, case_fold, mode) if small_set?(written)
+
         ascii = prop(C::CHAR_PROP_ASCII, mode)
-        added = [] #: Array[C::range]
         classes = @folds.simple_classes(case_fold, mode)
-        i = 0 #: usize
-        while i < classes.size
-          folded = i + 1
+        members = @folds.simple_members(case_fold, mode)
+        counts = Array.new((classes.size / 4) + 1, 0) #: Array[u8]
+        touched = [] #: Array[usize]
+        m = 0 #: usize
+        item = 0 #: usize
+        a = 0 #: usize
+        written.each do |range|
+          m = @folds.first_member(members, m, range.first)
+          while m < members.size && members[m] <= range.last
+            code = members[m]
+            offset = members[m + 1] #: usize
+            m += 2
+            item += 1 while item < not_ascii_items.size && not_ascii_items[item].last < code
+            a += 1 while a < ascii.size && ascii[a].last < code
+            k = offset / 4
+            touched << offset if counts[k].zero?
+            counts[k] += 1
+            counts[k] |= BY_ITEMS if item < not_ascii_items.size && not_ascii_items[item].first <= code
+            counts[k] |= ASCII_MEMBER if a < ascii.size && ascii[a].first <= code
+          end
+        end
+        added = [] #: Array[C::range]
+        touched.each do |offset|
+          count = counts[offset / 4]
+          folded = offset + 1
           codes = folded + 1
           size = 1 + classes[codes] #: usize
-          i = codes + size
-          members = 0 #: usize
-          by_items = false
-          ascii_member = false
+          next if (count & MEMBERS) == size
+
           k = 0 #: usize
-          while k < size
-            code = classes[k.zero? ? folded : codes + k]
-            k += 1
-            next unless CodeRanges.include?(written, code)
-
-            members += 1
-            by_items = true if CodeRanges.include?(not_ascii_items, code)
-            ascii_member = true if CodeRanges.include?(ascii, code)
-          end
-          next if members.zero? || members == size
-
-          k = 0
           while k < size
             code = classes[k.zero? ? folded : codes + k]
             k += 1
             next if CodeRanges.include?(written, code)
 
-            added << (code..code) if by_items || (ascii_member && CodeRanges.include?(ascii, code))
+            added << (code..code) if count.anybits?(BY_ITEMS) || (count.anybits?(ASCII_MEMBER) && CodeRanges.include?(ascii, code))
           end
         end
         CodeRanges.union(written, added)
+      end
+
+      #: (Array[C::range] written, Array[C::range] not_ascii_items, C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[C::range]
+      def widen_by_codes(written, not_ascii_items, case_fold, mode)
+        ascii = prop(C::CHAR_PROP_ASCII, mode)
+        simple = case_fold.merge(kind: C::CASE_FOLD_SIMPLE)
+        added = [] #: Array[C::range]
+        written.each do |range|
+          k = 0 #: u32
+          while k <= range.last - range.first
+            code = range.first + k
+            k += 1
+            by_items = CodeRanges.include?(not_ascii_items, code)
+            ascii_member = CodeRanges.include?(ascii, code)
+            next unless by_items || ascii_member
+
+            @folds.class_of(code, simple, mode).each do |other|
+              next if CodeRanges.include?(written, other)
+
+              added << (other..other) if by_items || CodeRanges.include?(ascii, other)
+            end
+          end
+        end
+        CodeRanges.union(written, added)
+      end
+
+      #: (Array[C::range] written) -> bool
+      def small_set?(written)
+        count = 0 #: u32
+        written.each do |range|
+          return false if range.last - range.first >= SMALL_SET - count
+
+          count += range.last - range.first + 1
+        end
+        true
       end
 
       #: (Array[C::range] written, C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[Array[u32]]
@@ -331,8 +392,28 @@ module Naraku
         result = [] #: Array[Array[u32]]
         return result if case_fold[:kind] == C::CASE_FOLD_SIMPLE
 
-        @folds.multi_folds(case_fold, mode).each do |code, codes|
-          result << codes if CodeRanges.include?(written, code)
+        if small_set?(written)
+          written.each do |range|
+            k = 0 #: u32
+            while k <= range.last - range.first
+              folded = @folds.fold(range.first + k, case_fold, mode)
+              k += 1
+              result << folded if folded.size >= 2
+            end
+          end
+          return result
+        end
+
+        classes = @folds.fold_classes(case_fold, mode)
+        members = @folds.fold_members(case_fold, mode)
+        m = 0 #: usize
+        written.each do |range|
+          m = @folds.first_member(members, m, range.first)
+          while m < members.size && members[m] <= range.last
+            offset = members[m + 1] #: usize
+            m += 2
+            result << classes[offset + 1, classes[offset]] if classes[offset] >= 2
+          end
         end
         result
       end

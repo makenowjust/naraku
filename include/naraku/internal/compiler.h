@@ -14,6 +14,22 @@
 
 #define INK_CODE_RANGES_MAX_CODE UINT32_C(0xFFFFFFFF)
 
+/**
+ * In the counts of `widen`, the members of a class in the set, and
+ * whether one of them is in the items or is ASCII.
+ */
+#define INK_CHAR_SETS_MEMBERS UINT8_C(0x3F)
+
+#define INK_CHAR_SETS_BY_ITEMS UINT8_C(0x40)
+
+#define INK_CHAR_SETS_ASCII_MEMBER UINT8_C(0x80)
+
+/**
+ * The sets of this many codes or fewer are widened code by code, without
+ * the tables of all the classes.
+ */
+#define INK_CHAR_SETS_SMALL_SET UINT32_C(32)
+
 #define INK_INLINED_CALLS_MAX_ADDED_NODES ((size_t)16384)
 
 /**
@@ -212,50 +228,6 @@ typedef struct {
   size_t len;
   size_t cap;
 } ink_u32_array_t;
-
-typedef struct {
-  uint32_t code;
-  ink_u32_array_t* folded;
-} ink_case_folds_multi_fold_t;
-
-/**
- * An entry of `ink_u32_to_u32_array_map_t`.
- */
-typedef struct {
-  uint32_t key;
-  ink_u32_array_t* value;
-} ink_u32_to_u32_array_map_entry_t;
-
-/**
- * A Hash of Ruby from `uint32_t` to `ink_u32_array_t*`, in an arena of the
- * compiler: its entries in the order of insertion, and their hash table.
- */
-typedef struct {
-  ink_u32_to_u32_array_map_entry_t* entries;
-  size_t len;
-  size_t cap;
-  ink_compiler_slots_t slots;
-} ink_u32_to_u32_array_map_t;
-
-/**
- * An entry of `ink_case_folds_table_key_to_u32_to_u32_array_map_map_t`.
- */
-typedef struct {
-  ink_case_folds_table_key_t key;
-  ink_u32_to_u32_array_map_t* value;
-} ink_case_folds_table_key_to_u32_to_u32_array_map_map_entry_t;
-
-/**
- * A Hash of Ruby from `ink_case_folds_table_key_t` to
- * `ink_u32_to_u32_array_map_t*`, in an arena of the compiler: its entries in the
- * order of insertion, and their hash table.
- */
-typedef struct {
-  ink_case_folds_table_key_to_u32_to_u32_array_map_map_entry_t* entries;
-  size_t len;
-  size_t cap;
-  ink_compiler_slots_t slots;
-} ink_case_folds_table_key_to_u32_to_u32_array_map_map_t;
 
 /**
  * An array of `ink_u32_array_t*` in an arena of the compiler.
@@ -467,6 +439,25 @@ typedef struct {
   size_t cap;
   ink_compiler_slots_t slots;
 } ink_usize_to_range_array_map_t;
+
+/**
+ * An entry of `ink_usize_to_char_sets_char_set_map_t`.
+ */
+typedef struct {
+  size_t key;
+  ink_char_sets_char_set_t value;
+} ink_usize_to_char_sets_char_set_map_entry_t;
+
+/**
+ * A Hash of Ruby from `size_t` to `ink_char_sets_char_set_t`, in an arena of the
+ * compiler: its entries in the order of insertion, and their hash table.
+ */
+typedef struct {
+  ink_usize_to_char_sets_char_set_map_entry_t* entries;
+  size_t len;
+  size_t cap;
+  ink_compiler_slots_t slots;
+} ink_usize_to_char_sets_char_set_map_t;
 
 /**
  * `:ranges` are the codes as written, and `:strings` the keys.
@@ -2973,15 +2964,6 @@ typedef struct {
 } ink_unfold_item_array_t;
 
 /**
- * An array of `ink_case_folds_multi_fold_t` in an arena of the compiler.
- */
-typedef struct {
-  ink_case_folds_multi_fold_t* items;
-  size_t len;
-  size_t cap;
-} ink_case_folds_multi_fold_array_t;
-
-/**
  * An array of `ink_recursion_at_same_position_cursor_t` in an arena of the compiler.
  */
 typedef struct {
@@ -3091,7 +3073,6 @@ typedef struct {
 typedef struct {
   const nk_encoding_t* enc;
   nk_encoding_cache_t* encoding_cache;
-  ink_case_folds_table_key_to_u32_to_u32_array_map_map_t* multi_folds;
   ink_case_folds_table_key_to_u32_array_array_map_t* classes;
 } ink_case_folds_t;
 
@@ -3127,6 +3108,7 @@ typedef struct {
   ink_case_folds_t* folds;
   ink_char_sets_prop_key_to_range_array_map_t* props;
   ink_usize_to_range_array_map_t* written;
+  ink_usize_to_char_sets_char_set_map_t* ignored_case;
 } ink_char_sets_t;
 
 /**
@@ -6876,67 +6858,6 @@ static inline nk_error_t ink_unfold_item_array_from(
 /**
  * Makes an empty array (`[]`).
  */
-static inline nk_error_t ink_case_folds_multi_fold_array_new(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_case_folds_multi_fold_array_t** out_array
-) {
-  void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_case_folds_multi_fold_array_t), &array);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  *out_array = (ink_case_folds_multi_fold_array_t*)array;
-  **out_array = (ink_case_folds_multi_fold_array_t){NULL, 0, 0};
-  return NK_SUCCESS;
-}
-
-/**
- * Adds `item` at the end of `array` (`array << item`).
- */
-static inline nk_error_t ink_case_folds_multi_fold_array_push(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_case_folds_multi_fold_array_t* array,
-  ink_case_folds_multi_fold_t item
-) {
-  if (array->len == array->cap) {
-    void* items = array->items;
-    nk_error_t err =
-      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_case_folds_multi_fold_t));
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    array->items = (ink_case_folds_multi_fold_t*)items;
-  }
-  array->items[array->len++] = item;
-  return NK_SUCCESS;
-}
-
-/**
- * Sorts `array` in place by `compare` (`array.sort_by! { ... }`).
- */
-static inline nk_error_t ink_case_folds_multi_fold_array_sort(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_case_folds_multi_fold_array_t* array,
-  ink_compiler_compare_t compare,
-  void* context
-) {
-  return ink_compiler_sort(
-    compiler,
-    arena,
-    array->items,
-    array->len,
-    sizeof(ink_case_folds_multi_fold_t),
-    compare,
-    context
-  );
-}
-
-/**
- * Makes an empty array (`[]`).
- */
 static inline nk_error_t ink_recursion_at_same_position_cursor_array_new(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -7609,20 +7530,6 @@ static inline bool ink_memo_locations_dep_array_equal(
 /**
  * The hash of the key at `key` (`ink_compiler_hash_t`).
  */
-static inline uint64_t ink_u32_key_hash(const void* key) {
-  return ink_compiler_hash_mix(0, (uint64_t)*(uint32_t const*)key);
-}
-
-/**
- * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
- */
-static inline bool ink_u32_key_equal(const void* left, const void* right) {
-  return *(uint32_t const*)left == *(uint32_t const*)right;
-}
-
-/**
- * The hash of the key at `key` (`ink_compiler_hash_t`).
- */
 static inline uint64_t ink_case_folds_table_key_key_hash(const void* key) {
   return ink_case_folds_table_key_hash(0, *(ink_case_folds_table_key_t const*)key);
 }
@@ -7828,6 +7735,20 @@ static inline bool ink_automaton_copy_key_key_equal(const void* left, const void
 /**
  * The hash of the key at `key` (`ink_compiler_hash_t`).
  */
+static inline uint64_t ink_u32_key_hash(const void* key) {
+  return ink_compiler_hash_mix(0, (uint64_t)*(uint32_t const*)key);
+}
+
+/**
+ * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ */
+static inline bool ink_u32_key_equal(const void* left, const void* right) {
+  return *(uint32_t const*)left == *(uint32_t const*)right;
+}
+
+/**
+ * The hash of the key at `key` (`ink_compiler_hash_t`).
+ */
 static inline uint64_t ink_prefilter_literals_literal_place_key_hash(const void* key) {
   return ink_prefilter_literals_literal_place_hash(0, *(ink_prefilter_literals_literal_place_t const*)key);
 }
@@ -7871,151 +7792,6 @@ static inline uint64_t ink_automaton_fold_way_key_hash(const void* key) {
  */
 static inline bool ink_automaton_fold_way_key_equal(const void* left, const void* right) {
   return ink_automaton_fold_way_equal(*(ink_automaton_fold_way_t const*)left, *(ink_automaton_fold_way_t const*)right);
-}
-
-/**
- * Makes an empty Hash (`{}`).
- */
-static inline nk_error_t
-ink_u32_to_u32_array_map_new(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_to_u32_array_map_t** out_table) {
-  void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_u32_to_u32_array_map_t), &table);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  *out_table = (ink_u32_to_u32_array_map_t*)table;
-  **out_table = (ink_u32_to_u32_array_map_t){NULL, 0, 0, {NULL, 0}};
-  return NK_SUCCESS;
-}
-
-/**
- * The index of the entry of `key` in `table`, or the number of its entries if it has none.
- */
-static inline size_t ink_u32_to_u32_array_map_index(const ink_u32_to_u32_array_map_t* table, uint32_t key) {
-  return ink_compiler_table_find(
-    &table->slots,
-    table->entries,
-    table->len,
-    sizeof(ink_u32_to_u32_array_map_entry_t),
-    &key,
-    ink_u32_key_hash,
-    ink_u32_key_equal
-  );
-}
-
-/**
- * Sets `value` for `key` in `map` (`map[key] = value`).
- */
-static inline nk_error_t ink_u32_to_u32_array_map_put(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_u32_to_u32_array_map_t* map,
-  uint32_t key,
-  ink_u32_array_t* value
-) {
-  size_t index = ink_u32_to_u32_array_map_index(map, key);
-  if (index < map->len) {
-    map->entries[index].value = value;
-    return NK_SUCCESS;
-  }
-  if (map->len == map->cap) {
-    void* entries = map->entries;
-    nk_error_t err =
-      ink_compiler_grow(compiler, arena, &entries, &map->cap, map->len + 1, sizeof(ink_u32_to_u32_array_map_entry_t));
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    map->entries = (ink_u32_to_u32_array_map_entry_t*)entries;
-  }
-  map->entries[map->len++] = (ink_u32_to_u32_array_map_entry_t){key, value};
-  return ink_compiler_table_add(
-    compiler,
-    arena,
-    &map->slots,
-    map->entries,
-    map->len,
-    sizeof(ink_u32_to_u32_array_map_entry_t),
-    ink_u32_key_hash
-  );
-}
-
-/**
- * Makes an empty Hash (`{}`).
- */
-static inline nk_error_t ink_case_folds_table_key_to_u32_to_u32_array_map_map_new(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_case_folds_table_key_to_u32_to_u32_array_map_map_t** out_table
-) {
-  void* table;
-  nk_error_t err =
-    ink_compiler_alloc(compiler, arena, sizeof(ink_case_folds_table_key_to_u32_to_u32_array_map_map_t), &table);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  *out_table = (ink_case_folds_table_key_to_u32_to_u32_array_map_map_t*)table;
-  **out_table = (ink_case_folds_table_key_to_u32_to_u32_array_map_map_t){NULL, 0, 0, {NULL, 0}};
-  return NK_SUCCESS;
-}
-
-/**
- * The index of the entry of `key` in `table`, or the number of its entries if it has none.
- */
-static inline size_t ink_case_folds_table_key_to_u32_to_u32_array_map_map_index(
-  const ink_case_folds_table_key_to_u32_to_u32_array_map_map_t* table,
-  ink_case_folds_table_key_t key
-) {
-  return ink_compiler_table_find(
-    &table->slots,
-    table->entries,
-    table->len,
-    sizeof(ink_case_folds_table_key_to_u32_to_u32_array_map_map_entry_t),
-    &key,
-    ink_case_folds_table_key_key_hash,
-    ink_case_folds_table_key_key_equal
-  );
-}
-
-/**
- * Sets `value` for `key` in `map` (`map[key] = value`).
- */
-static inline nk_error_t ink_case_folds_table_key_to_u32_to_u32_array_map_map_put(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_case_folds_table_key_to_u32_to_u32_array_map_map_t* map,
-  ink_case_folds_table_key_t key,
-  ink_u32_to_u32_array_map_t* value
-) {
-  size_t index = ink_case_folds_table_key_to_u32_to_u32_array_map_map_index(map, key);
-  if (index < map->len) {
-    map->entries[index].value = value;
-    return NK_SUCCESS;
-  }
-  if (map->len == map->cap) {
-    void* entries = map->entries;
-    nk_error_t err = ink_compiler_grow(
-      compiler,
-      arena,
-      &entries,
-      &map->cap,
-      map->len + 1,
-      sizeof(ink_case_folds_table_key_to_u32_to_u32_array_map_map_entry_t)
-    );
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    map->entries = (ink_case_folds_table_key_to_u32_to_u32_array_map_map_entry_t*)entries;
-  }
-  map->entries[map->len++] = (ink_case_folds_table_key_to_u32_to_u32_array_map_map_entry_t){key, value};
-  return ink_compiler_table_add(
-    compiler,
-    arena,
-    &map->slots,
-    map->entries,
-    map->len,
-    sizeof(ink_case_folds_table_key_to_u32_to_u32_array_map_map_entry_t),
-    ink_case_folds_table_key_key_hash
-  );
 }
 
 /**
@@ -8246,6 +8022,82 @@ static inline nk_error_t ink_usize_to_range_array_map_put(
     map->entries,
     map->len,
     sizeof(ink_usize_to_range_array_map_entry_t),
+    ink_usize_key_hash
+  );
+}
+
+/**
+ * Makes an empty Hash (`{}`).
+ */
+static inline nk_error_t ink_usize_to_char_sets_char_set_map_new(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_usize_to_char_sets_char_set_map_t** out_table
+) {
+  void* table;
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_usize_to_char_sets_char_set_map_t), &table);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_table = (ink_usize_to_char_sets_char_set_map_t*)table;
+  **out_table = (ink_usize_to_char_sets_char_set_map_t){NULL, 0, 0, {NULL, 0}};
+  return NK_SUCCESS;
+}
+
+/**
+ * The index of the entry of `key` in `table`, or the number of its entries if it has none.
+ */
+static inline size_t
+ink_usize_to_char_sets_char_set_map_index(const ink_usize_to_char_sets_char_set_map_t* table, size_t key) {
+  return ink_compiler_table_find(
+    &table->slots,
+    table->entries,
+    table->len,
+    sizeof(ink_usize_to_char_sets_char_set_map_entry_t),
+    &key,
+    ink_usize_key_hash,
+    ink_usize_key_equal
+  );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline nk_error_t ink_usize_to_char_sets_char_set_map_put(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_usize_to_char_sets_char_set_map_t* map,
+  size_t key,
+  ink_char_sets_char_set_t value
+) {
+  size_t index = ink_usize_to_char_sets_char_set_map_index(map, key);
+  if (index < map->len) {
+    map->entries[index].value = value;
+    return NK_SUCCESS;
+  }
+  if (map->len == map->cap) {
+    void* entries = map->entries;
+    nk_error_t err = ink_compiler_grow(
+      compiler,
+      arena,
+      &entries,
+      &map->cap,
+      map->len + 1,
+      sizeof(ink_usize_to_char_sets_char_set_map_entry_t)
+    );
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    map->entries = (ink_usize_to_char_sets_char_set_map_entry_t*)entries;
+  }
+  map->entries[map->len++] = (ink_usize_to_char_sets_char_set_map_entry_t){key, value};
+  return ink_compiler_table_add(
+    compiler,
+    arena,
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_usize_to_char_sets_char_set_map_entry_t),
     ink_usize_key_hash
   );
 }
@@ -11482,7 +11334,12 @@ nk_error_t ink_case_folds_fold(
   ink_u32_array_t** out_result
 );
 
-nk_error_t ink_case_folds_simple_classes(
+/**
+ * Each class is the folded sequence and the codes that fold to it (without
+ * `folded[0]` when it is one code), each its length and then its codes.
+ * They are the cache's, not copied.
+ */
+nk_error_t ink_case_folds_fold_classes(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
@@ -11492,16 +11349,55 @@ nk_error_t ink_case_folds_simple_classes(
 );
 
 /**
- * The codes whose case folding is two codes or more, in their order.
+ * Each code of the classes and the offset of its class, by code; the
+ * cache's, not copied.
  */
-nk_error_t ink_case_folds_multi_folds(
+nk_error_t ink_case_folds_fold_members(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
   nk_case_fold_t case_fold,
   nk_charset_mode_t mode,
-  ink_u32_to_u32_array_map_t** out_result
+  ink_u32_array_t** out_result
 );
+
+nk_error_t ink_case_folds_simple_classes(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_case_folds_t* self,
+  nk_case_fold_t case_fold,
+  nk_charset_mode_t mode,
+  ink_u32_array_t** out_result
+);
+
+nk_error_t ink_case_folds_simple_members(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_case_folds_t* self,
+  nk_case_fold_t case_fold,
+  nk_charset_mode_t mode,
+  ink_u32_array_t** out_result
+);
+
+/**
+ * The members of the class of `code` in `fold_classes`, `folded[0]` first
+ * when it is one code; none if it has no class.
+ */
+nk_error_t ink_case_folds_class_of(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_case_folds_t* self,
+  uint32_t code,
+  nk_case_fold_t case_fold,
+  nk_charset_mode_t mode,
+  ink_u32_array_t** out_result
+);
+
+/**
+ * The index in `members` of `fold_members` of the first member from the
+ * index `from` whose code is `code` or more.
+ */
+size_t ink_case_folds_first_member(ink_u32_array_t* members, size_t from, uint32_t code);
 
 nk_error_t ink_case_folds_folded_from_others(
   ink_compiler_t* compiler,

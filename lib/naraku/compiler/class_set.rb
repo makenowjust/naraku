@@ -384,7 +384,14 @@ module Naraku
         def add_multi_folds
           return unless @ignore_case && @case_fold[:kind] != C::CASE_FOLD_SIMPLE
 
-          @folds.multi_folds(@case_fold, @mode).each_value { key_index(it) }
+          classes = @folds.fold_classes(@case_fold, @mode)
+          members = @folds.fold_members(@case_fold, @mode)
+          m = 0 #: usize
+          while m < members.size
+            offset = members[m + 1] #: usize
+            m += 2
+            key_index(classes[offset + 1, classes[offset]]) if classes[offset] >= 2
+          end
         end
 
         #: (Array[u32] codes) -> usize

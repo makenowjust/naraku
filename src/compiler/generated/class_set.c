@@ -1454,23 +1454,42 @@ static nk_error_t ink_class_set_reader_add_node(
 static nk_error_t
 ink_class_set_reader_add_multi_folds(ink_compiler_t* compiler, ink_arena_t* arena, ink_class_set_reader_t* self) {
   nk_error_t err;
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   if (!(self->ignore_case && self->case_fold.kind != NK_CASE_FOLD_SIMPLE)) {
-    return NK_SUCCESS;
+    return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
   }
-  ink_u32_to_u32_array_map_t* multi_folds = NULL;
-  err = ink_case_folds_multi_folds(compiler, arena, self->folds, self->case_fold, self->mode, &multi_folds);
+  ink_u32_array_t* classes;
+  err = ink_case_folds_fold_classes(compiler, scratch, self->folds, self->case_fold, self->mode, &classes);
   if (err != NK_SUCCESS) {
-    return err;
+    return ink_compiler_leave(scratch, scratch_mark, err);
   }
-  for (size_t i = 0; i < multi_folds->len; i++) {
-    ink_u32_array_t* item = multi_folds->entries[i].value;
-    size_t key_index = 0;
-    err = ink_class_set_reader_key_index(compiler, arena, self, item, &key_index);
-    if (err != NK_SUCCESS) {
-      return err;
+  ink_u32_array_t* members;
+  err = ink_case_folds_fold_members(compiler, scratch, self->folds, self->case_fold, self->mode, &members);
+  if (err != NK_SUCCESS) {
+    return ink_compiler_leave(scratch, scratch_mark, err);
+  }
+  size_t m = 0;
+  while (m < members->len) {
+    INK_ASSERT(m <= SIZE_MAX - 1);
+    size_t offset = members->items[m + 1];
+    INK_ASSERT(m <= SIZE_MAX - 2);
+    m += 2;
+    if (classes->items[offset] >= 2) {
+      size_t key_index = 0;
+      ink_u32_array_t* part = NULL;
+      INK_ASSERT(offset <= SIZE_MAX - 1);
+      err = ink_u32_array_slice(compiler, arena, classes, offset + 1, classes->items[offset], &part);
+      if (err != NK_SUCCESS) {
+        return ink_compiler_leave(scratch, scratch_mark, err);
+      }
+      err = ink_class_set_reader_key_index(compiler, arena, self, part, &key_index);
+      if (err != NK_SUCCESS) {
+        return ink_compiler_leave(scratch, scratch_mark, err);
+      }
     }
   }
-  return NK_SUCCESS;
+  return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
 }
 
 static nk_error_t ink_class_set_reader_key_index(

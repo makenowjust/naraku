@@ -957,6 +957,61 @@ static void push_code(uint32_t** codes, size_t* len, size_t* cap, uint32_t code)
   (*codes)[(*len)++] = code;
 }
 
+static int compare_members(const void* a, const void* b) {
+  const uint32_t* x = a;
+  const uint32_t* y = b;
+  if (x[0] != y[0]) {
+    return x[0] < y[0] ? -1 : 1;
+  }
+  return x[1] < y[1] ? -1 : x[1] > y[1];
+}
+
+// Each code of the classes and the offset of its class, by code and offset.
+static void check_fold_members_cached(
+  nk_encoding_cache_t* cache,
+  const char* name,
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_case_fold_t case_fold,
+  const uint32_t* classes,
+  size_t len
+) {
+  uint32_t* expected = NULL;
+  size_t expected_len = 0;
+  size_t expected_cap = 0;
+  for (size_t i = 0; i < len;) {
+    size_t folded_len = classes[i];
+    size_t count = classes[i + 1 + folded_len];
+    if (folded_len == 1) {
+      push_code(&expected, &expected_len, &expected_cap, classes[i + 1]);
+      push_code(&expected, &expected_len, &expected_cap, (uint32_t)i);
+    }
+    for (size_t j = 0; j < count; j++) {
+      push_code(&expected, &expected_len, &expected_cap, classes[i + 2 + folded_len + j]);
+      push_code(&expected, &expected_len, &expected_cap, (uint32_t)i);
+    }
+    i += 2 + folded_len + count;
+  }
+  if (expected_len > 0) {
+    qsort(expected, expected_len / 2, 2 * sizeof(uint32_t), compare_members);
+  }
+  const uint32_t* members = NULL;
+  size_t members_len = SIZE_MAX;
+  nk_error_t err = ink_encoding_fold_members_cached(enc, m, case_fold, cache, &members, &members_len);
+  CHECK(
+    err == NK_SUCCESS && members != NULL && members_len == expected_len &&
+      (expected_len == 0 || memcmp(members, expected, expected_len * sizeof(uint32_t)) == 0),
+    "%s/%d: fold_members_cached(%u): %d, %zu elements of %zu",
+    name,
+    (int)m,
+    case_fold_id(case_fold),
+    (int)err,
+    members_len,
+    expected_len
+  );
+  free(expected);
+}
+
 static void check_fold_classes_cached(
   nk_encoding_cache_t* cache,
   const char* name,
@@ -986,6 +1041,7 @@ static void check_fold_classes_cached(
     return;
   }
   free(expected);
+  check_fold_members_cached(cache, name, enc, m, case_fold, classes, len);
   const uint32_t* again = NULL;
   size_t again_len = SIZE_MAX;
   err = nk_encoding_fold_classes_cached(enc, m, case_fold, cache, &again, &again_len);
@@ -1082,6 +1138,14 @@ static void test_fold_classes_cached(const void* arg) {
           nk_encoding_folded_from_others_cached(enc, m, invalid[i], cache, 'a', &folded),
           NK_ERR_INVALID_CASE_FOLD,
           "%s/%d: folded_from_others_cached with case_fold %u",
+          name,
+          mi,
+          case_fold_id(invalid[i])
+        );
+        CHECK_EQ(
+          ink_encoding_fold_members_cached(enc, m, invalid[i], cache, &classes, &len),
+          NK_ERR_INVALID_CASE_FOLD,
+          "%s/%d: fold_members_cached with case_fold %u",
           name,
           mi,
           case_fold_id(invalid[i])
