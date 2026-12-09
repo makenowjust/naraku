@@ -72,22 +72,30 @@ static bool reg_layout(const nk_program_t* prog, ink_reg_layout_t* layout) {
 // those entered at a position; the heights are above the bottom choice so that
 // no atomic group or lookaround takes it away.
 static void init_frame(const nk_program_t* prog, const ink_reg_layout_t* layout, size_t* frame) {
-  memset(frame, 0, layout->frame_size * sizeof(size_t));
+  frame[layout->ret] = 0;
   for (size_t i = 0; i <= prog->num_captures; i++) {
     frame[layout->starts + i] = NK_UNSET;
   }
   for (size_t i = 0; i < prog->num_repeats; i++) {
+    frame[layout->counts + i] = 0;
     frame[layout->loop_pos + i] = NK_UNSET;
+    frame[layout->loop_trail + i] = 0;
   }
   for (size_t i = 0; i < prog->num_atomics; i++) {
     frame[layout->atomics + 2 * i] = 1;
+    frame[layout->atomics + 2 * i + 1] = 0;
   }
   for (size_t i = 0; i < prog->num_looks; i++) {
     frame[layout->looks + 3 * i] = 1;
+    frame[layout->looks + 3 * i + 1] = 0;
+    frame[layout->looks + 3 * i + 2] = 0;
   }
   for (size_t i = 0; i < prog->num_shortest_matches; i++) {
-    frame[layout->shortest_matches + SHORTEST_REGS * i + SHORTEST_NEAREST] = NK_UNSET;
-    frame[layout->shortest_matches + SHORTEST_REGS * i + SHORTEST_HEIGHT] = 1;
+    size_t* regs = frame + layout->shortest_matches + SHORTEST_REGS * i;
+    regs[SHORTEST_BEGAN] = 0;
+    regs[SHORTEST_FROM] = 0;
+    regs[SHORTEST_NEAREST] = NK_UNSET;
+    regs[SHORTEST_HEIGHT] = 1;
   }
   for (size_t i = 0; i < 2 * (prog->num_captures + 1); i++) {
     frame[layout->levels + i] = NK_UNSET;
