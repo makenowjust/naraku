@@ -223,6 +223,51 @@ static void insertion_sort(
   }
 }
 
+static void reverse_items(unsigned char* data, size_t len, size_t size) {
+  for (size_t i = 0, j = len - 1; i < j; i++, j--) {
+    unsigned char* left = data + i * size;
+    unsigned char* right = data + j * size;
+    for (size_t k = 0; k < size; k++) {
+      unsigned char byte = left[k];
+      left[k] = right[k];
+      right[k] = byte;
+    }
+  }
+}
+
+__attribute__((noinline)) static bool reverse_descending(
+  unsigned char* data,
+  size_t len,
+  size_t sorted,
+  size_t item_size,
+  ink_compiler_compare_t compare,
+  void* context
+) {
+  if (sorted > 1 && compare(data, data + (sorted - 1) * item_size, context) != 0) {
+    return false;
+  }
+  size_t descending = sorted + 1;
+  bool ties = sorted > 1;
+  while (descending < len) {
+    int order = compare(data + (descending - 1) * item_size, data + descending * item_size, context);
+    if (order < 0) {
+      return false;
+    }
+    ties |= order == 0;
+    descending++;
+  }
+  reverse_items(data, len, item_size);
+  for (size_t lo = 0; ties && lo < len;) {
+    size_t hi = lo + 1;
+    while (hi < len && compare(data + lo * item_size, data + hi * item_size, context) == 0) {
+      hi++;
+    }
+    reverse_items(data + lo * item_size, hi - lo, item_size);
+    lo = hi;
+  }
+  return true;
+}
+
 // Stable: on a tie, the item of the first run goes first.
 static void merge(
   const unsigned char* src,
@@ -271,6 +316,9 @@ nk_error_t ink_compiler_sort(
     sorted++;
   }
   if (sorted >= len) {
+    return NK_SUCCESS;
+  }
+  if (reverse_descending(data, len, sorted, item_size, compare, context)) {
     return NK_SUCCESS;
   }
 

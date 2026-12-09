@@ -230,6 +230,12 @@ module EnginePrefilterTest
     end
   end
 
+  def test_literals_without_repeats_and_longer_ones
+    expected = [Naraku::Internal::PREFILTER_LITERALS, "\x02ab\x03pqr\x02xy"]
+    assert_equal expected, needle('xyz|abc|pqr|ab|xy|ab|abd|xy')
+    assert_equal expected, needle('ab|pqr|xyz|xy|abc')
+  end
+
   def test_rows_of_chains_of_negative_lookaheads
     max = Naraku::Compiler::Prefilter::Rows::MAX_ROW_LEN
     n = 2 * max
