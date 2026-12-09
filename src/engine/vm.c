@@ -31,27 +31,6 @@
 //
 // ============================================================================
 
-typedef struct {
-  size_t caps;
-  size_t marks;
-  size_t virt;
-  size_t run;
-  size_t frames;
-  // In a frame:
-  size_t ret;
-  size_t starts;
-  size_t counts;
-  size_t loop_pos;
-  size_t loop_trail;
-  size_t atomics;
-  size_t looks;
-  size_t shortest_matches;
-  // The ranges of the groups set at the depth, kept after its calls return.
-  size_t levels;
-  size_t frame_size;
-  size_t total;
-} reg_layout_t;
-
 enum {
   SHORTEST_BEGAN,
   SHORTEST_FROM,
@@ -61,7 +40,7 @@ enum {
   SHORTEST_REGS
 };
 
-static bool reg_layout(const nk_program_t* prog, reg_layout_t* layout) {
+static bool reg_layout(const nk_program_t* prog, ink_reg_layout_t* layout) {
   size_t groups = prog->num_captures + 1;
   size_t reps = prog->num_repeats;
   if (
@@ -92,7 +71,7 @@ static bool reg_layout(const nk_program_t* prog, reg_layout_t* layout) {
 // The beginnings are unset so that the keys of the memo table tell them from
 // those entered at a position; the heights are above the bottom choice so that
 // no atomic group or lookaround takes it away.
-static void init_frame(const nk_program_t* prog, const reg_layout_t* layout, size_t* frame) {
+static void init_frame(const nk_program_t* prog, const ink_reg_layout_t* layout, size_t* frame) {
   memset(frame, 0, layout->frame_size * sizeof(size_t));
   for (size_t i = 0; i <= prog->num_captures; i++) {
     frame[layout->starts + i] = NK_UNSET;
@@ -356,7 +335,7 @@ typedef char run_back_units_check_t[UNITS_LOOP_SET == UNITS_LOOP_BEFORE_SHORTEST
 VM_LOOP_ATTRIBUTES static nk_error_t run(
   const nk_program_t* prog,
   nk_matching_state_t* st,
-  const reg_layout_t* layout,
+  const ink_reg_layout_t* layout,
   const uint8_t* str,
   size_t len,
   size_t start,
@@ -1785,9 +1764,15 @@ error:
 //
 // ============================================================================
 
-static nk_error_t prepare(const nk_program_t* prog, nk_matching_state_t* state, reg_layout_t* layout) {
-  if (!reg_layout(prog, layout)) {
-    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+static nk_error_t prepare(const nk_program_t* prog, nk_matching_state_t* state) {
+  ink_reg_layout_t* layout = &state->vm_layout;
+  if (state->vm_prog != prog || state->vm_fingerprint != prog->fingerprint) {
+    state->vm_prog = NULL;
+    if (!reg_layout(prog, layout)) {
+      return NK_ERR_MEMORY_ALLOCATION_FAILED;
+    }
+    state->vm_prog = prog;
+    state->vm_fingerprint = prog->fingerprint;
   }
   if (state->regs_cap < layout->total) {
     return ink_matching_state_reserve(state, (void**)&state->regs, &state->regs_cap, layout->total, sizeof(size_t));
@@ -1811,8 +1796,7 @@ nk_error_t ink_vm_match_at(
   nk_match_t* match,
   bool* matched
 ) {
-  reg_layout_t layout;
-  nk_error_t err = prepare(prog, state, &layout);
+  nk_error_t err = prepare(prog, state);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -1822,7 +1806,7 @@ nk_error_t ink_vm_match_at(
   }
   run_result_t result;
   size_t at;
-  err = run(prog, state, &layout, str, len, pos, begin_of_matching, NULL, &at, &result);
+  err = run(prog, state, &state->vm_layout, str, len, pos, begin_of_matching, NULL, &at, &result);
   if (err == NK_SUCCESS && result == RUN_MATCH) {
     fill_match(prog, state, at, match);
     *matched = true;
@@ -1842,8 +1826,7 @@ nk_error_t ink_vm_search(
   nk_match_t* match,
   bool* matched
 ) {
-  reg_layout_t layout;
-  nk_error_t err = prepare(prog, state, &layout);
+  nk_error_t err = prepare(prog, state);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -1861,7 +1844,7 @@ nk_error_t ink_vm_search(
     if (prog->num_shortest_matches > 0) {
       ink_absences_begin_search(state, prog, str, len, first, again);
     }
-    err = run(prog, state, &layout, str, len, first, begin_of_matching, &cursor, &at, &result);
+    err = run(prog, state, &state->vm_layout, str, len, first, begin_of_matching, &cursor, &at, &result);
   } else {
     err = cursor.err;
   }

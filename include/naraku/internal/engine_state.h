@@ -146,6 +146,28 @@ typedef struct {
   size_t reads;
 } ink_absences_t;
 
+/** The registers of the virtual machine for a program. */
+typedef struct {
+  size_t caps;
+  size_t marks;
+  size_t virt;
+  size_t run;
+  size_t frames;
+  // In a frame:
+  size_t ret;
+  size_t starts;
+  size_t counts;
+  size_t loop_pos;
+  size_t loop_trail;
+  size_t atomics;
+  size_t looks;
+  size_t shortest_matches;
+  // The ranges of the groups set at the depth, kept after its calls return.
+  size_t levels;
+  size_t frame_size;
+  size_t total;
+} ink_reg_layout_t;
+
 struct nk_matching_state {
   ink_choice_t* choices;
   size_t choices_cap;
@@ -179,6 +201,10 @@ struct nk_matching_state {
   ink_dfa_t dfas[2];
   size_t dfa_limit;
   uint32_t engines_used;
+  /** `vm_fingerprint` tells `vm_prog` from another program at its address. */
+  const nk_program_t* vm_prog;
+  uint64_t vm_fingerprint;
+  ink_reg_layout_t vm_layout;
 };
 
 nk_error_t
