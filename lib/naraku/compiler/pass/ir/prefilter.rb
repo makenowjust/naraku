@@ -60,6 +60,34 @@ module Naraku
         end
       end
 
+      # A set of more bytes is read in the order of the bytes.
+      MAX_SPARSE_BYTES = 8 #: usize
+
+      # The bytes of a set, from the least.
+      #
+      #: (byte_set set) -> Array[u8]
+      def self.bytes_of(set)
+        bytes = Array.new(set.to_s(2).count('1'), 0) #: Array[u8]
+        if bytes.size > MAX_SPARSE_BYTES
+          byte = 0 #: usize
+          bytes.size.times do |i|
+            byte += 1 until set.anybits?(1 << byte)
+            bytes[i] = byte
+            byte += 1
+          end
+          return bytes
+        end
+
+        rest = set
+        i = bytes.size
+        until rest.zero?
+          i -= 1
+          bytes[i] = rest.bit_length - 1
+          rest ^= 1 << bytes[i]
+        end
+        bytes
+      end
+
       class ByteSets
         # @rbs @ir: IR
         # @rbs @enc: C::Encoding
@@ -424,9 +452,12 @@ module Naraku
             paths(block, i, prefix, MAX_LITERALS - @literals.size - @stack.size)
             return nil if !@literals.empty? && @literals.last.empty?
           end
-          # In the sorted literals, those that begin with one follow it.
+          # In the sorted literals, those that begin with one follow it. They
+          # come mostly in the descending order.
+          reversed = [] #: Array[Array[u8]]
+          @literals.size.times { reversed << @literals[@literals.size - 1 - it] }
           kept = [] #: Array[Array[u8]]
-          @literals.sort.each do |literal|
+          reversed.sort.each do |literal|
             kept << literal if kept.empty? || !begins_with?(literal, kept.last)
           end
           kept
@@ -535,10 +566,8 @@ module Naraku
               complete = false
               k = sets.size
             else
-              bytes = [] #: Array[u8]
-              256.times { bytes << it if sets[k].anybits?(1 << it) }
               count *= size
-              choices << bytes
+              choices << Prefilter.bytes_of(sets[k])
               k += 1
             end
           end
@@ -616,6 +645,7 @@ module Naraku
         # @rbs @byte_sets: ByteSets
         # @rbs @rows: Rows
         # @rbs @predecessors: Array[Array[usize]]
+        # @rbs @referenced: Set[u32]?
         # @rbs @best: Needle?
         # @rbs @best_value: u64
 
@@ -629,6 +659,7 @@ module Naraku
           @byte_sets = ByteSets.new(ir, enc, @lengths)
           @rows = Rows.new(ir, @lengths, @byte_sets)
           @predecessors = []
+          @referenced = nil
           @best = nil
           @best_value = 0
         end
@@ -657,7 +688,7 @@ module Naraku
           head = 0 #: usize
           unless at_position?(needle)
             table = head_table
-            needle = single_byte(table) if needle.nil?
+            needle = single_byte if needle.nil?
             if table && !at_position?(needle)
               flags |= Internal::PREFILTER_HEAD
               flags |= Internal::PREFILTER_LOOP_BEFORE_NEEDLE if loop_before_needle?(needle)
@@ -700,22 +731,18 @@ module Naraku
 
         #: (IR::assertion kind) -> bool
         def starts_with?(kind)
-          seen = Set.new #: Set[usize]
+          seen = Array.new(@ir.blocks.size, false)
           queue = [0] #: Array[usize]
           until queue.empty?
             block = queue.pop
-            next if seen.include?(block)
+            next if seen[block]
 
-            seen << block
+            seen[block] = true
             case meets_first(@ir.blocks[block].ops, kind)
             when :reading then return false
             when :assertion then next
             end
-
-            nexts = next_blocks(@ir.blocks[block].term)
-            return false if nexts.nil?
-
-            nexts.each { queue << it }
+            return false unless push_next_blocks(queue, @ir.blocks[block].term)
           end
           true
         end
@@ -741,16 +768,26 @@ module Naraku
           :neither
         end
 
-        #: (IR::term? term) -> Array[usize]?
-        def next_blocks(term)
+        # False if the term has no next block.
+        #
+        #: (Array[usize] queue, IR::term? term) -> bool
+        def push_next_blocks(queue, term) # rubocop:disable Naming/PredicateMethod
           case term
-          when IR::Goto then [term.block]
-          when IR::Split then term.blocks
-          when IR::Repeat then @ir.repeats[term.repeat][0].positive? ? [term.body] : [term.body, term.exit]
-          when IR::RepeatEnd then [term.head, term.exit]
-          when IR::IfSet, IR::IfSetLevel then [term.yes, term.no]
-          when IR::NegLook then [term.after]
+          when IR::Goto then queue << term.block
+          when IR::Split then term.blocks.each { queue << it }
+          when IR::Repeat
+            queue << term.body
+            queue << term.exit unless @ir.repeats[term.repeat][0].positive?
+          when IR::RepeatEnd
+            queue << term.head
+            queue << term.exit
+          when IR::IfSet, IR::IfSetLevel
+            queue << term.yes
+            queue << term.no
+          when IR::NegLook then queue << term.after
+          else return false
           end
+          true
         end
 
         # How every path begins with `.*`: `:once` if each `.` reads newlines
@@ -760,32 +797,30 @@ module Naraku
         #
         #: () -> dot_star
         def dot_star
-          referenced = referenced_groups
           found = false
           once = true
-          seen = Set.new #: Set[entered]
+          n = @ir.blocks.size
+          seen = Array.new(2 * n, false)
           queue = [[0, false]] #: Array[entered]
           until queue.empty?
-            entry = queue.pop
-            next if seen.include?(entry)
+            block, line = queue.pop
+            index = line ? n + block : block
+            next if seen[index]
 
-            seen << entry
-            block, line = entry
+            seen[index] = true
             dot = dot_star_dot(block)
             if dot
               found = true
               once = false unless dot.is_a?(IR::Any) && !line
               next
             end
-            @ir.blocks[block].ops.each do |op|
-              case op
-              when IR::CaptureBegin then return :none if referenced.include?(op.group)
-              when IR::Keep then next
-              when IR::Assert
-                return :none unless op.assertion == :begin_line
+            ops = @ir.blocks[block].ops
+            return :none unless ops.all? { before_dot_star?(it) }
 
-                line = true
-              else return :none
+            ops.each do |op|
+              case op
+              when IR::CaptureBegin then return :none if referenced?(op.group)
+              when IR::Assert then line = true
               end
             end
             term = @ir.blocks[block].term
@@ -798,6 +833,15 @@ module Naraku
           return :none unless found
 
           once ? :once : :next_line
+        end
+
+        #: (IR::op op) -> bool
+        def before_dot_star?(op)
+          case op
+          when IR::CaptureBegin, IR::Keep then true
+          when IR::Assert then op.assertion == :begin_line
+          else false
+          end
         end
 
         #: (usize block) -> IR::op?
@@ -827,6 +871,17 @@ module Naraku
             @ir.blocks.each_with_index { |b, i| @ir.successors(b.term).each { @predecessors[it] << i } }
           end
           @predecessors[block]
+        end
+
+        #: (u32 group) -> bool
+        def referenced?(group)
+          groups = @referenced
+          if groups.nil?
+            all = referenced_groups
+            @referenced = all
+            return all.include?(group)
+          end
+          groups.include?(group)
         end
 
         #: () -> Set[u32]
@@ -993,25 +1048,31 @@ module Naraku
           return [Internal::PREFILTER_SETS, @ir.str(pack_sets(needle.sets)), 0, 0, min_distance, max_distance] if needle.kind == :sets
 
           bytes = [] #: Array[u8]
-          needle.sets.each { bytes << (it.bit_length - 1) } # rubocop:disable Style/MapIntoArray
-          offsets = [] #: Array[usize]
-          bytes.size.times { offsets << it }
-          offsets.sort_by! { [rank(bytes[it]), it] }
-          offset2 = offsets.size > 1 ? offsets[1] : offsets[0]
-          [Internal::PREFILTER_LITERAL, @ir.str(bytes.pack('C*')), offsets[0], offset2, min_distance, max_distance]
+          ranks = [] #: Array[u8]
+          needle.sets.each do |set|
+            bytes << (set.bit_length - 1)
+            ranks << rank(bytes.last)
+          end
+          first = 0 #: usize
+          bytes.size.times { first = it if ranks[it] < ranks[first] }
+          second = first
+          bytes.size.times do |i|
+            next if i == first
+
+            second = i if second == first || ranks[i] < ranks[second]
+          end
+          [Internal::PREFILTER_LITERAL, @ir.str(bytes.pack('C*')), first, second, min_distance, max_distance]
         end
 
         #: (Array[byte_set] sets) -> String
         def pack_sets(sets)
-          bytes = [] #: Array[u8]
-          sets.each do |set|
-            32.times do |k|
-              byte = 0 #: u8
-              8.times do |j|
-                byte *= 2
-                byte += 1 if set.anybits?(1 << ((8 * k) + 7 - j))
-              end
-              bytes << byte
+          bytes = Array.new(32 * sets.size, 0) #: Array[u8]
+          sets.each_with_index do |set, i|
+            rest = set
+            until rest.zero?
+              bit = rest.bit_length - 1
+              bytes[(32 * i) + (bit / 8)] |= 128 >> (7 - (bit % 8))
+              rest ^= 1 << bit
             end
           end
           bytes.pack('C*')
@@ -1059,18 +1120,16 @@ module Naraku
 
         #: () -> bool
         def few_first_bytes?
-          table = head_table
-          return false if table.nil?
+          first = @first_bytes[0]
+          return false if first.allbits?(FirstBytes::ALL_BYTES)
 
-          count = 0 #: usize
-          256.times { count += 1 unless table.getbyte(it).zero? }
-          count <= MAX_SEARCHED_BYTES
+          (first & FirstBytes::ALL_BYTES).to_s(2).count('1') <= MAX_SEARCHED_BYTES
         end
 
         #: (Array[Array[u8]] literals) -> String
         def pack_literals(literals)
           bytes = [] #: Array[u8]
-          literals.sort.each do |literal|
+          literals.each do |literal|
             bytes << literal.size
             literal.each { bytes << it }
           end
@@ -1180,18 +1239,19 @@ module Naraku
         def bits_table(first)
           return nil if first.allbits?(FirstBytes::ALL_BYTES)
 
-          table = [] #: Array[u8]
-          TreeRewrites::INK_PEEK_SIZE.times { table << (first.anybits?(1 << it) ? 1 : 0) }
+          table = Array.new(TreeRewrites::INK_PEEK_SIZE, 0) #: Array[u8]
+          Prefilter.bytes_of(first & FirstBytes::ALL_BYTES).each { table[it] = 1 }
+          table[TreeRewrites::INK_PEEK_SIZE - 1] = 1 if first.anybits?(FirstBytes::END_OF_STRING)
           table.pack('C*')
         end
 
-        #: (String? table) -> Needle?
-        def single_byte(table)
-          return nil if table.nil? || !table.getbyte(256).zero?
+        #: () -> Needle?
+        def single_byte
+          first = @first_bytes[0]
+          return nil if first.anybits?(FirstBytes::END_OF_STRING)
 
-          only = [] #: Array[usize]
-          256.times { only << it if table.getbyte(it) == 1 }
-          only.size == 1 ? Needle.new(:literal, [1 << only[0]], 0, 0) : nil
+          bytes = first & FirstBytes::ALL_BYTES
+          bytes.to_s(2).count('1') == 1 ? Needle.new(:literal, [bytes], 0, 0) : nil
         end
 
         # In UTF-8, a byte that begins a character is as common as a lowercase

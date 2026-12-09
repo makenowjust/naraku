@@ -73,6 +73,11 @@
 #define INK_AUTOMATON_MAX_STATES ((size_t)0x7FFFFFFF)
 
 /**
+ * A set of more bytes is read in the order of the bytes.
+ */
+#define INK_PREFILTER_MAX_SPARSE_BYTES ((size_t)8)
+
+/**
  * A row ends there, and so does its scan, so that the rows from the
  * blocks of a chain do not take time in the square of their number.
  */
@@ -1607,9 +1612,12 @@ static inline size_t ink_alphabet_builtin_bits_bit_length(ink_alphabet_builtin_b
   for (size_t i = 1; i > 0; i--) {
     uint64_t word = bits.words[i - 1];
     if (word != 0) {
-      size_t length = 64 * (i - 1);
-      for (; word != 0; word >>= 1) {
-        length++;
+      size_t length = 64 * (i - 1) + 1;
+      for (unsigned shift = 32; shift > 0; shift /= 2) {
+        if ((word >> shift) != 0) {
+          word >>= shift;
+          length += shift;
+        }
       }
       return length;
     }
@@ -1777,9 +1785,12 @@ static inline size_t ink_first_bytes_byte_set_bit_length(ink_first_bytes_byte_se
   for (size_t i = 5; i > 0; i--) {
     uint64_t word = bits.words[i - 1];
     if (word != 0) {
-      size_t length = 64 * (i - 1);
-      for (; word != 0; word >>= 1) {
-        length++;
+      size_t length = 64 * (i - 1) + 1;
+      for (unsigned shift = 32; shift > 0; shift /= 2) {
+        if ((word >> shift) != 0) {
+          word >>= shift;
+          length += shift;
+        }
       }
       return length;
     }
@@ -1854,11 +1865,6 @@ typedef struct {
   size_t max;
 } ink_lengths_block_distance_t;
 
-typedef struct {
-  size_t block;
-  ink_lengths_length_t length;
-} ink_lengths_edge_t;
-
 typedef enum {
   INK_LENGTHS_END_ANCHOR_NONE,
   INK_LENGTHS_END_ANCHOR_END_STRING_LOOSE,
@@ -1891,7 +1897,7 @@ typedef struct {
 
 typedef struct {
   size_t node;
-  size_t next;
+  size_t at;
 } ink_lengths_frame_t;
 
 /**
@@ -1913,24 +1919,6 @@ typedef struct {
   size_t cap;
   ink_compiler_slots_t slots;
 } ink_lengths_folded_str_to_lengths_length_map_t;
-
-/**
- * An array of `ink_lengths_edge_t` in an arena of the compiler.
- */
-typedef struct {
-  ink_lengths_edge_t* items;
-  size_t len;
-  size_t cap;
-} ink_lengths_edge_array_t;
-
-/**
- * An array of `ink_lengths_edge_array_t*` in an arena of the compiler.
- */
-typedef struct {
-  ink_lengths_edge_array_t** items;
-  size_t len;
-  size_t cap;
-} ink_lengths_edge_array_array_t;
 
 /**
  * An array of `size_t` in an arena of the compiler.
@@ -2325,6 +2313,17 @@ typedef struct {
 } ink_prefilter_reader_entered_t;
 
 /**
+ * A Set of Ruby of `uint32_t`, in an arena of the compiler: its entries in the
+ * order of insertion, and their hash table.
+ */
+typedef struct {
+  uint32_t* entries;
+  size_t len;
+  size_t cap;
+  ink_compiler_slots_t slots;
+} ink_u32_set_t;
+
+/**
  * `ink_prefilter_reader_needle_t` or none (`nil` of Ruby): its value if `present`.
  */
 typedef struct {
@@ -2529,9 +2528,12 @@ static inline size_t ink_memo_locations_group_word_bit_length(ink_memo_locations
   for (size_t i = 1; i > 0; i--) {
     uint64_t word = bits.words[i - 1];
     if (word != 0) {
-      size_t length = 64 * (i - 1);
-      for (; word != 0; word >>= 1) {
-        length++;
+      size_t length = 64 * (i - 1) + 1;
+      for (unsigned shift = 32; shift > 0; shift /= 2) {
+        if ((word >> shift) != 0) {
+          word >>= shift;
+          length += shift;
+        }
       }
       return length;
     }
@@ -2916,17 +2918,6 @@ typedef struct {
 } ink_lengths_length_optional_t;
 
 /**
- * A Set of Ruby of `uint32_t`, in an arena of the compiler: its entries in the
- * order of insertion, and their hash table.
- */
-typedef struct {
-  uint32_t* entries;
-  size_t len;
-  size_t cap;
-  ink_compiler_slots_t slots;
-} ink_u32_set_t;
-
-/**
  * An entry of `ink_usize_to_memo_locations_location_map_t`.
  */
 typedef struct {
@@ -3047,6 +3038,15 @@ typedef struct {
 } ink_prefilter_literals_literal_place_set_t;
 
 /**
+ * An array of `ink_prefilter_reader_entered_t` in an arena of the compiler.
+ */
+typedef struct {
+  ink_prefilter_reader_entered_t* items;
+  size_t len;
+  size_t cap;
+} ink_prefilter_reader_entered_array_t;
+
+/**
  * A Set of Ruby of `size_t`, in an arena of the compiler: its entries in the order
  * of insertion, and their hash table.
  */
@@ -3056,26 +3056,6 @@ typedef struct {
   size_t cap;
   ink_compiler_slots_t slots;
 } ink_usize_set_t;
-
-/**
- * A Set of Ruby of `ink_prefilter_reader_entered_t`, in an arena of the compiler:
- * its entries in the order of insertion, and their hash table.
- */
-typedef struct {
-  ink_prefilter_reader_entered_t* entries;
-  size_t len;
-  size_t cap;
-  ink_compiler_slots_t slots;
-} ink_prefilter_reader_entered_set_t;
-
-/**
- * An array of `ink_prefilter_reader_entered_t` in an arena of the compiler.
- */
-typedef struct {
-  ink_prefilter_reader_entered_t* items;
-  size_t len;
-  size_t cap;
-} ink_prefilter_reader_entered_array_t;
 
 /**
  * `ink_memo_locations_count_left_t` or none (`nil` of Ruby): its value if `present`.
@@ -3328,10 +3308,14 @@ typedef struct {
   ink_ir_t* ir;
   const nk_encoding_t* enc;
   ink_lengths_folded_str_to_lengths_length_map_t* fold_lengths;
-  ink_lengths_edge_array_array_t* edges;
+  ink_usize_array_t* succ_starts;
+  ink_usize_array_t* succs;
+  ink_bool_array_t* succ_bounded;
   ink_usize_optional_array_t* depths;
   ink_lengths_length_array_t* weights;
-  ink_lengths_edge_array_array_t* preds;
+  ink_usize_array_t* pred_starts;
+  ink_usize_array_t* preds;
+  ink_bool_array_t* pred_bounded;
   ink_bool_array_t* reaches;
   ink_usize_optional_array_t* min_dists;
   ink_usize_optional_array_t* max_dists;
@@ -3409,6 +3393,7 @@ typedef struct {
   ink_prefilter_byte_sets_t* byte_sets;
   ink_prefilter_rows_t* rows;
   ink_usize_array_array_t* predecessors;
+  ink_u32_set_t* referenced;
   ink_prefilter_reader_needle_optional_t best;
   uint64_t best_value;
 } ink_prefilter_reader_t;
@@ -4163,18 +4148,6 @@ static inline nk_error_t ink_usize_array_new_filled(
   }
   (*out_array)->len = len;
   return NK_SUCCESS;
-}
-
-/**
- * Whether `array` has `item` (`array.include?(item)`).
- */
-static inline bool ink_usize_array_include(const ink_usize_array_t* array, size_t item) {
-  for (size_t i = 0; i < array->len; i++) {
-    if (array->items[i] == item) {
-      return true;
-    }
-  }
-  return false;
 }
 
 /**
@@ -5251,83 +5224,6 @@ static inline nk_error_t ink_first_bytes_byte_set_array_new_filled(
     (*out_array)->items[i] = item;
   }
   (*out_array)->len = len;
-  return NK_SUCCESS;
-}
-
-/**
- * Makes an empty array (`[]`).
- */
-static inline nk_error_t
-ink_lengths_edge_array_new(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_edge_array_t** out_array) {
-  void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_lengths_edge_array_t), &array);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  *out_array = (ink_lengths_edge_array_t*)array;
-  **out_array = (ink_lengths_edge_array_t){NULL, 0, 0};
-  return NK_SUCCESS;
-}
-
-/**
- * Adds `item` at the end of `array` (`array << item`).
- */
-static inline nk_error_t ink_lengths_edge_array_push(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_lengths_edge_array_t* array,
-  ink_lengths_edge_t item
-) {
-  if (array->len == array->cap) {
-    void* items = array->items;
-    nk_error_t err =
-      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_lengths_edge_t));
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    array->items = (ink_lengths_edge_t*)items;
-  }
-  array->items[array->len++] = item;
-  return NK_SUCCESS;
-}
-
-/**
- * Makes an empty array (`[]`).
- */
-static inline nk_error_t ink_lengths_edge_array_array_new(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_lengths_edge_array_array_t** out_array
-) {
-  void* array;
-  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_lengths_edge_array_array_t), &array);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  *out_array = (ink_lengths_edge_array_array_t*)array;
-  **out_array = (ink_lengths_edge_array_array_t){NULL, 0, 0};
-  return NK_SUCCESS;
-}
-
-/**
- * Adds `item` at the end of `array` (`array << item`).
- */
-static inline nk_error_t ink_lengths_edge_array_array_push(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_lengths_edge_array_array_t* array,
-  ink_lengths_edge_array_t* item
-) {
-  if (array->len == array->cap) {
-    void* items = array->items;
-    nk_error_t err =
-      ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_lengths_edge_array_t*));
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    array->items = (ink_lengths_edge_array_t**)items;
-  }
-  array->items[array->len++] = item;
   return NK_SUCCESS;
 }
 
@@ -7667,23 +7563,6 @@ static inline bool ink_prefilter_literals_literal_place_equal(
 /**
  * Mixes `value` into `hash`, by its contents.
  */
-static inline uint64_t ink_prefilter_reader_entered_hash(uint64_t hash, ink_prefilter_reader_entered_t value) {
-  hash = ink_compiler_hash_mix(hash, (uint64_t)value.block);
-  hash = ink_compiler_hash_mix(hash, (uint64_t)value.line);
-  return hash;
-}
-
-/**
- * Whether `left` and `right` are equal, by their contents (`left == right`).
- */
-static inline bool
-ink_prefilter_reader_entered_equal(ink_prefilter_reader_entered_t left, ink_prefilter_reader_entered_t right) {
-  return left.block == right.block && left.line == right.line;
-}
-
-/**
- * Mixes `value` into `hash`, by its contents.
- */
 static inline uint64_t ink_memo_locations_dep_hash(uint64_t hash, ink_memo_locations_dep_t value) {
   hash = ink_compiler_hash_mix(hash, (uint64_t)value.kind);
   hash = ink_compiler_hash_mix(hash, (uint64_t)value.index);
@@ -7960,23 +7839,6 @@ static inline bool ink_prefilter_literals_literal_place_key_equal(const void* le
   return ink_prefilter_literals_literal_place_equal(
     *(ink_prefilter_literals_literal_place_t const*)left,
     *(ink_prefilter_literals_literal_place_t const*)right
-  );
-}
-
-/**
- * The hash of the key at `key` (`ink_compiler_hash_t`).
- */
-static inline uint64_t ink_prefilter_reader_entered_key_hash(const void* key) {
-  return ink_prefilter_reader_entered_hash(0, *(ink_prefilter_reader_entered_t const*)key);
-}
-
-/**
- * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
- */
-static inline bool ink_prefilter_reader_entered_key_equal(const void* left, const void* right) {
-  return ink_prefilter_reader_entered_equal(
-    *(ink_prefilter_reader_entered_t const*)left,
-    *(ink_prefilter_reader_entered_t const*)right
   );
 }
 
@@ -9286,6 +9148,70 @@ static inline nk_error_t ink_automaton_copy_key_to_usize_map_put(
 }
 
 /**
+ * Makes an empty Set (`Set.new`).
+ */
+static inline nk_error_t ink_u32_set_new(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_set_t** out_table) {
+  void* table;
+  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_u32_set_t), &table);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  *out_table = (ink_u32_set_t*)table;
+  **out_table = (ink_u32_set_t){NULL, 0, 0, {NULL, 0}};
+  return NK_SUCCESS;
+}
+
+/**
+ * The index of the entry of `key` in `table`, or the number of its entries if it has none.
+ */
+static inline size_t ink_u32_set_index(const ink_u32_set_t* table, uint32_t key) {
+  return ink_compiler_table_find(
+    &table->slots,
+    table->entries,
+    table->len,
+    sizeof(uint32_t),
+    &key,
+    ink_u32_key_hash,
+    ink_u32_key_equal
+  );
+}
+
+/**
+ * Adds `item` to `set` if it does not have it (`set << item`).
+ */
+static inline nk_error_t
+ink_u32_set_add(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_set_t* set, uint32_t item) {
+  if (ink_u32_set_index(set, item) < set->len) {
+    return NK_SUCCESS;
+  }
+  if (set->len == set->cap) {
+    void* entries = set->entries;
+    nk_error_t err = ink_compiler_grow(compiler, arena, &entries, &set->cap, set->len + 1, sizeof(uint32_t));
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    set->entries = (uint32_t*)entries;
+  }
+  set->entries[set->len++] = item;
+  return ink_compiler_table_add(
+    compiler,
+    arena,
+    &set->slots,
+    set->entries,
+    set->len,
+    sizeof(uint32_t),
+    ink_u32_key_hash
+  );
+}
+
+/**
+ * Whether `table` has `key` (`set.include?(key)`).
+ */
+static inline bool ink_u32_set_include(const ink_u32_set_t* table, uint32_t key) {
+  return ink_u32_set_index(table, key) < table->len;
+}
+
+/**
  * Makes an empty Hash (`{}`).
  */
 static inline nk_error_t
@@ -9356,70 +9282,6 @@ static inline nk_error_t ink_usize_to_bool_map_put(
  */
 static inline bool ink_usize_to_bool_map_include(const ink_usize_to_bool_map_t* table, size_t key) {
   return ink_usize_to_bool_map_index(table, key) < table->len;
-}
-
-/**
- * Makes an empty Set (`Set.new`).
- */
-static inline nk_error_t ink_u32_set_new(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_set_t** out_table) {
-  void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_u32_set_t), &table);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  *out_table = (ink_u32_set_t*)table;
-  **out_table = (ink_u32_set_t){NULL, 0, 0, {NULL, 0}};
-  return NK_SUCCESS;
-}
-
-/**
- * The index of the entry of `key` in `table`, or the number of its entries if it has none.
- */
-static inline size_t ink_u32_set_index(const ink_u32_set_t* table, uint32_t key) {
-  return ink_compiler_table_find(
-    &table->slots,
-    table->entries,
-    table->len,
-    sizeof(uint32_t),
-    &key,
-    ink_u32_key_hash,
-    ink_u32_key_equal
-  );
-}
-
-/**
- * Adds `item` to `set` if it does not have it (`set << item`).
- */
-static inline nk_error_t
-ink_u32_set_add(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_set_t* set, uint32_t item) {
-  if (ink_u32_set_index(set, item) < set->len) {
-    return NK_SUCCESS;
-  }
-  if (set->len == set->cap) {
-    void* entries = set->entries;
-    nk_error_t err = ink_compiler_grow(compiler, arena, &entries, &set->cap, set->len + 1, sizeof(uint32_t));
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    set->entries = (uint32_t*)entries;
-  }
-  set->entries[set->len++] = item;
-  return ink_compiler_table_add(
-    compiler,
-    arena,
-    &set->slots,
-    set->entries,
-    set->len,
-    sizeof(uint32_t),
-    ink_u32_key_hash
-  );
-}
-
-/**
- * Whether `table` has `key` (`set.include?(key)`).
- */
-static inline bool ink_u32_set_include(const ink_u32_set_t* table, uint32_t key) {
-  return ink_u32_set_index(table, key) < table->len;
 }
 
 /**
@@ -9635,85 +9497,6 @@ ink_usize_set_add(ink_compiler_t* compiler, ink_arena_t* arena, ink_usize_set_t*
  */
 static inline bool ink_usize_set_include(const ink_usize_set_t* table, size_t key) {
   return ink_usize_set_index(table, key) < table->len;
-}
-
-/**
- * Makes an empty Set (`Set.new`).
- */
-static inline nk_error_t ink_prefilter_reader_entered_set_new(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_prefilter_reader_entered_set_t** out_table
-) {
-  void* table;
-  nk_error_t err = ink_compiler_alloc(compiler, arena, sizeof(ink_prefilter_reader_entered_set_t), &table);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  *out_table = (ink_prefilter_reader_entered_set_t*)table;
-  **out_table = (ink_prefilter_reader_entered_set_t){NULL, 0, 0, {NULL, 0}};
-  return NK_SUCCESS;
-}
-
-/**
- * The index of the entry of `key` in `table`, or the number of its entries if it has none.
- */
-static inline size_t ink_prefilter_reader_entered_set_index(
-  const ink_prefilter_reader_entered_set_t* table,
-  ink_prefilter_reader_entered_t key
-) {
-  return ink_compiler_table_find(
-    &table->slots,
-    table->entries,
-    table->len,
-    sizeof(ink_prefilter_reader_entered_t),
-    &key,
-    ink_prefilter_reader_entered_key_hash,
-    ink_prefilter_reader_entered_key_equal
-  );
-}
-
-/**
- * Adds `item` to `set` if it does not have it (`set << item`).
- */
-static inline nk_error_t ink_prefilter_reader_entered_set_add(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_prefilter_reader_entered_set_t* set,
-  ink_prefilter_reader_entered_t item
-) {
-  if (ink_prefilter_reader_entered_set_index(set, item) < set->len) {
-    return NK_SUCCESS;
-  }
-  if (set->len == set->cap) {
-    void* entries = set->entries;
-    nk_error_t err =
-      ink_compiler_grow(compiler, arena, &entries, &set->cap, set->len + 1, sizeof(ink_prefilter_reader_entered_t));
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    set->entries = (ink_prefilter_reader_entered_t*)entries;
-  }
-  set->entries[set->len++] = item;
-  return ink_compiler_table_add(
-    compiler,
-    arena,
-    &set->slots,
-    set->entries,
-    set->len,
-    sizeof(ink_prefilter_reader_entered_t),
-    ink_prefilter_reader_entered_key_hash
-  );
-}
-
-/**
- * Whether `table` has `key` (`set.include?(key)`).
- */
-static inline bool ink_prefilter_reader_entered_set_include(
-  const ink_prefilter_reader_entered_set_t* table,
-  ink_prefilter_reader_entered_t key
-) {
-  return ink_prefilter_reader_entered_set_index(table, key) < table->len;
 }
 
 /**
@@ -10066,25 +9849,9 @@ static inline void ink_u32_array_clear(ink_compiler_t* compiler, ink_u32_array_t
 /**
  * Empties `array` (`array.clear`) and gives its items back to their arena.
  */
-static inline void ink_lengths_edge_array_array_clear(ink_compiler_t* compiler, ink_lengths_edge_array_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lengths_edge_array_t*));
-  *array = (ink_lengths_edge_array_array_t){NULL, 0, 0};
-}
-
-/**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
- */
-static inline void ink_lengths_edge_array_clear(ink_compiler_t* compiler, ink_lengths_edge_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lengths_edge_t));
-  *array = (ink_lengths_edge_array_t){NULL, 0, 0};
-}
-
-/**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
- */
-static inline void ink_lengths_length_array_clear(ink_compiler_t* compiler, ink_lengths_length_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lengths_length_t));
-  *array = (ink_lengths_length_array_t){NULL, 0, 0};
+static inline void ink_usize_array_clear(ink_compiler_t* compiler, ink_usize_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(size_t));
+  *array = (ink_usize_array_t){NULL, 0, 0};
 }
 
 /**
@@ -10093,6 +9860,14 @@ static inline void ink_lengths_length_array_clear(ink_compiler_t* compiler, ink_
 static inline void ink_bool_array_clear(ink_compiler_t* compiler, ink_bool_array_t* array) {
   ink_compiler_put_back(compiler, array->items, array->cap * sizeof(bool));
   *array = (ink_bool_array_t){NULL, 0, 0};
+}
+
+/**
+ * Empties `array` (`array.clear`) and gives its items back to their arena.
+ */
+static inline void ink_lengths_length_array_clear(ink_compiler_t* compiler, ink_lengths_length_array_t* array) {
+  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lengths_length_t));
+  *array = (ink_lengths_length_array_t){NULL, 0, 0};
 }
 
 /**
@@ -10229,14 +10004,6 @@ static inline void
 ink_lowering_label_optional_array_clear(ink_compiler_t* compiler, ink_lowering_label_optional_array_t* array) {
   ink_compiler_put_back(compiler, array->items, array->cap * sizeof(ink_lowering_label_optional_t));
   *array = (ink_lowering_label_optional_array_t){NULL, 0, 0};
-}
-
-/**
- * Empties `array` (`array.clear`) and gives its items back to their arena.
- */
-static inline void ink_usize_array_clear(ink_compiler_t* compiler, ink_usize_array_t* array) {
-  ink_compiler_put_back(compiler, array->items, array->cap * sizeof(size_t));
-  *array = (ink_usize_array_t){NULL, 0, 0};
 }
 
 /**
@@ -12434,6 +12201,16 @@ bool ink_prefilter_zero_width(ink_ir_op_t op);
 size_t ink_prefilter_look_end_index(ink_ir_op_array_t* ops, size_t i, size_t stop);
 
 size_t ink_prefilter_next_block(ink_ir_t* ir, ink_ir_term_t term);
+
+/**
+ * The bytes of a set, from the least.
+ */
+nk_error_t ink_prefilter_bytes_of(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_first_bytes_byte_set_t set,
+  ink_u8_array_t** out_result
+);
 
 void ink_prefilter_byte_sets_init(
   ink_prefilter_byte_sets_t* self,
