@@ -1,8 +1,6 @@
-// The Unicode charset and its table of the bits of the ctype char_props.
+// The Unicode charsets.
 
 #include <naraku/internal/charset.h>
-
-#include "generated/ctype_unicode.h"
 
 const ink_charset_t ink_charset_unicode = {
   .format_version = INK_CHARSET_FORMAT_VERSION,
@@ -32,10 +30,3 @@ const ink_charset_t ink_charset_unicode_ascii = {
   .unfolds = NULL,
   .max_code = 0x7F,
 };
-
-typedef char ctype_char_props_are_0_to_15
-  [(NK_CHAR_PROP_NEWLINE == 0 && NK_CHAR_PROP_PUNCT == INK_CTYPE_CHAR_PROP_COUNT - 1) ? 1 : -1];
-
-bool ink_charset_unicode_has_ctype(uint32_t code, nk_char_prop_t char_prop) {
-  return code < 0x110000 && ((unicode_ctype_bits(code) >> char_prop) & 1) != 0;
-}
