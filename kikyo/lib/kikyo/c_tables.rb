@@ -119,9 +119,13 @@ module Kikyo
         case type
         when Types::Array
           out.line('hash = ink_compiler_hash_mix(hash, (uint64_t)value->len);')
-          out.line('for (size_t i = 0; i < value->len; i++) {')
-          out.indented { out.statement('hash = ', hash_of(type.elem, 'hash', 'value->items[i]'), ';') }
-          out.line('}')
+          if type.elem == Types::INTS.fetch(:u8)
+            out.line('hash = ink_compiler_hash_bytes(hash, value->items, value->len);')
+          else
+            out.line('for (size_t i = 0; i < value->len; i++) {')
+            out.indented { out.statement('hash = ', hash_of(type.elem, 'hash', 'value->items[i]'), ';') }
+            out.line('}')
+          end
         else
           type.fields.zip(type.types).each { |field, t| out.statement('hash = ', hash_of(t, 'hash', "value.#{field}"), ';') }
         end

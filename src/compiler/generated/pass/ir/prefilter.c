@@ -1177,11 +1177,14 @@ nk_error_t ink_prefilter_literals_find(
       return ink_compiler_leave(scratch, scratch_mark, NK_SUCCESS);
     }
   }
+  // The literals kept before one are no longer than it, and those as
+  // long are other bytes.
   ink_u8_array_array_t* kept;
   err = ink_u8_array_array_new(compiler, arena, &kept);
   if (err != NK_SUCCESS) {
     return ink_compiler_leave(scratch, scratch_mark, err);
   }
+  size_t shorter = 0;
   ink_u8_array_array_t* sorted;
   ink_u8_array_array_t* unique;
   err = ink_u8_array_array_uniq(compiler, scratch, self->literals, &unique);
@@ -1198,15 +1201,16 @@ nk_error_t ink_prefilter_literals_find(
   }
   for (size_t j = 0; j < sorted->len; j++) {
     ink_u8_array_t* literal = sorted->items[j];
-    bool found = false;
-    for (size_t k = 0; k < kept->len; k++) {
-      ink_u8_array_t* item = kept->items[k];
-      if (ink_prefilter_literals_begins_with(literal, item)) {
-        found = true;
-        break;
-      }
+    while (shorter < kept->len && kept->items[shorter]->len < literal->len) {
+      INK_ASSERT(shorter <= SIZE_MAX - 1);
+      shorter += 1;
     }
-    if (!found) {
+    size_t k = 0;
+    while (k < shorter && !ink_prefilter_literals_begins_with(literal, kept->items[k])) {
+      INK_ASSERT(k <= SIZE_MAX - 1);
+      k += 1;
+    }
+    if (k == shorter) {
       err = ink_u8_array_array_push(compiler, arena, kept, literal);
       if (err != NK_SUCCESS) {
         return ink_compiler_leave(scratch, scratch_mark, err);
@@ -1486,32 +1490,33 @@ static nk_error_t ink_prefilter_literals_spell(
   bool complete = true;
   size_t k = 0;
   while (k < sets->len) {
-    ink_u8_array_t* bytes;
-    err = ink_u8_array_new(compiler, scratch, &bytes);
-    if (err != NK_SUCCESS) {
-      return ink_compiler_leave(scratch, scratch_mark, err);
-    }
-    for (size_t item = 0; item < 256; item++) {
-      if (ink_first_bytes_byte_set_has_bit(sets->items[k], item)) {
-        INK_ASSERT(item <= UINT8_MAX);
-        err = ink_u8_array_push(compiler, scratch, bytes, (uint8_t)item);
-        if (err != NK_SUCCESS) {
-          return ink_compiler_leave(scratch, scratch_mark, err);
-        }
-      }
-    }
+    size_t size = ink_first_bytes_byte_set_count(sets->items[k]);
     INK_ASSERT(prefix->len <= SIZE_MAX - choices->len);
     bool either = prefix->len + choices->len == INK_PREFILTER_LITERALS_MAX_LITERAL_LEN;
     if (!either) {
-      INK_ASSERT(bytes->len == 0 || count <= SIZE_MAX / bytes->len);
-      either = count * bytes->len > budget;
+      INK_ASSERT(size == 0 || count <= SIZE_MAX / size);
+      either = count * size > budget;
     }
     if (either) {
       complete = false;
       k = sets->len;
     } else {
-      INK_ASSERT(bytes->len == 0 || count <= SIZE_MAX / bytes->len);
-      count *= bytes->len;
+      ink_u8_array_t* bytes;
+      err = ink_u8_array_new(compiler, scratch, &bytes);
+      if (err != NK_SUCCESS) {
+        return ink_compiler_leave(scratch, scratch_mark, err);
+      }
+      for (size_t item = 0; item < 256; item++) {
+        if (ink_first_bytes_byte_set_has_bit(sets->items[k], item)) {
+          INK_ASSERT(item <= UINT8_MAX);
+          err = ink_u8_array_push(compiler, scratch, bytes, (uint8_t)item);
+          if (err != NK_SUCCESS) {
+            return ink_compiler_leave(scratch, scratch_mark, err);
+          }
+        }
+      }
+      INK_ASSERT(size == 0 || count <= SIZE_MAX / size);
+      count *= size;
       err = ink_u8_array_array_push(compiler, scratch, choices, bytes);
       if (err != NK_SUCCESS) {
         return ink_compiler_leave(scratch, scratch_mark, err);
