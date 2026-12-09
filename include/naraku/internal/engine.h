@@ -338,6 +338,8 @@ typedef struct {
   const nk_match_limits_t* match_limits;
   /** Copied; NULL for the default. */
   const nk_match_options_t* match_options;
+  /** Made by the compiler: the verifier checks it only in the builds with the assertions. */
+  bool compiled;
 } ink_program_desc_t;
 
 #define INK_NO_MEMO INK_SLOT_A_MAX

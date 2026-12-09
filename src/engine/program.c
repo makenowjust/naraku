@@ -1,4 +1,5 @@
 #include <naraku/internal/allocator.h>
+#include <naraku/internal/assertions.h>
 #include <naraku/internal/engine.h>
 #include <naraku/scheme.h>
 
@@ -543,7 +544,7 @@ static bool program_valid(const nk_program_t* prog, uint64_t* starts, uint64_t* 
 }
 
 // Also sets the keys and the strides; the keys of the locations with groups
-// come after those in the bits.
+// come after those in the bits. The labels are not checked if `starts` is NULL.
 static bool memo_locations_valid(nk_program_t* prog, const uint64_t* starts) {
   // The keys of the countdown saturate at `SIZE_MAX`.
   size_t keys = 0;
@@ -552,7 +553,7 @@ static bool memo_locations_valid(nk_program_t* prog, const uint64_t* starts) {
   for (size_t m = 0; m < prog->num_memo_locations; m++) {
     const ink_memo_location_t* loc = &prog->memo_locations[m];
     if (loc->look_end != INK_NO_MEMO) {
-      if (!label_valid(prog, starts, loc->look_end)) {
+      if (starts != NULL && !label_valid(prog, starts, loc->look_end)) {
         return false;
       }
       uint32_t end_op = ink_insn_op(&prog->insns[loc->look_end]);
@@ -719,6 +720,12 @@ static bool options_valid(const nk_program_t* prog) {
 //
 // ============================================================================
 
+#ifdef NARAKU_ASSERTIONS
+#define VERIFY_COMPILED true
+#else
+#define VERIFY_COMPILED false
+#endif
+
 static bool reserve(size_t* offset, size_t count, size_t size, size_t align, size_t* at) {
   size_t begin = (*offset + align - 1) / align * align;
   if (begin < *offset || (size != 0 && count > (SIZE_MAX - begin) / size)) {
@@ -877,6 +884,7 @@ static nk_error_t new_absences_program(const nk_encoding_t* enc, const ink_progr
     .nfa = desc->absences_nfa,
     .reverse_nfa = desc->absences_reverse_nfa,
     .alphabet = desc->absences_alphabet,
+    .compiled = desc->compiled,
   };
   automata.nfa.start = 0;
   automata.nfa.search_start = 0;
@@ -1175,20 +1183,25 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->alphabet.ranges = alphabet_ranges;
   prog->class_codes = (uint32_t*)(void*)(block + class_codes_at);
 
-  size_t starts_words = desc->num_insns / 64 + 1;
-  size_t bits_size = (starts_words + desc->num_memo_locations / 64 + 1) * sizeof(uint64_t);
-  uint64_t* bits = NARAKU_XMALLOC(bits_size);
-  if (bits == NULL) {
-    NARAKU_XFREE_SIZED(prog, size);
-    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  bool valid;
+  if (!desc->compiled || VERIFY_COMPILED) {
+    size_t starts_words = desc->num_insns / 64 + 1;
+    size_t bits_size = (starts_words + desc->num_memo_locations / 64 + 1) * sizeof(uint64_t);
+    uint64_t* bits = NARAKU_XMALLOC(bits_size);
+    if (bits == NULL) {
+      NARAKU_XFREE_SIZED(prog, size);
+      return NK_ERR_MEMORY_ALLOCATION_FAILED;
+    }
+    memset(bits, 0, bits_size);
+    valid = program_valid(prog, bits, bits + starts_words) && memo_locations_valid(prog, bits) &&
+            prefilter_valid(prog) && nfa_valid(prog, &prog->nfa) && nfa_valid(prog, &prog->reverse_nfa) &&
+            alphabet_valid(prog) && options_valid(prog);
+    NARAKU_XFREE_SIZED(bits, bits_size);
+    INK_ASSERT(valid || !desc->compiled);
+  } else {
+    valid = memo_locations_valid(prog, NULL);
   }
-  memset(bits, 0, bits_size);
-  bool valid = program_valid(prog, bits, bits + starts_words) && memo_locations_valid(prog, bits);
-  NARAKU_XFREE_SIZED(bits, bits_size);
-  if (
-    !valid || !prefilter_valid(prog) || !nfa_valid(prog, &prog->nfa) || !nfa_valid(prog, &prog->reverse_nfa) ||
-    !alphabet_valid(prog) || !options_valid(prog)
-  ) {
+  if (!valid) {
     NARAKU_XFREE_SIZED(prog, size);
     return NK_ERR_INVALID_PROGRAM;
   }

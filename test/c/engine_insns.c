@@ -88,8 +88,41 @@ static void test_memo_operand(const void* arg) {
   CHECK_EQ(new_program(insns, 3), NK_ERR_INVALID_PROGRAM, "a location of two instructions");
 }
 
+static void test_compiled(const void* arg) {
+  (void)arg;
+  ink_insn_t insns[2];
+  const uint32_t location = 0;
+  const uint32_t none = INK_NO_MEMO;
+  CHECK(ink_insn_encode(opcode("memo"), &location, &insns[0]), "MEMO");
+  CHECK(ink_insn_encode(opcode("match"), &none, &insns[1]), "MATCH");
+  ink_program_desc_t desc = {
+    .insns = insns,
+    .num_insns = 2,
+    .strs = STRS,
+    .num_strs = 1,
+    .num_captures = 1,
+    .memo_locations = LOCATIONS,
+    .num_memo_locations = 1,
+    .prefilter =
+      {.kind = INK_PREFILTER_NONE, .max_to_end = INK_PREFILTER_NO_BOUND, .max_reach = INK_PREFILTER_NO_BOUND},
+  };
+  nk_program_t* verified = NULL;
+  nk_program_t* compiled = NULL;
+  CHECK_EQ(ink_program_new(&nk_encoding_utf_8, &desc, &verified), NK_SUCCESS, "the verified program");
+  desc.compiled = true;
+  CHECK_EQ(ink_program_new(&nk_encoding_utf_8, &desc, &compiled), NK_SUCCESS, "the program of the compiler");
+  CHECK_EQ(compiled->size, verified->size, "the size");
+  CHECK_EQ(compiled->fingerprint, verified->fingerprint, "the fingerprint");
+  CHECK_EQ(compiled->memo_all_keys, verified->memo_all_keys, "the memo keys");
+  CHECK_EQ(compiled->memo_bases[0], verified->memo_bases[0], "the base of the memo location");
+  CHECK_EQ(compiled->memo_value_bits[0], verified->memo_value_bits[0], "the bits of the memo location");
+  nk_program_free(verified);
+  nk_program_free(compiled);
+}
+
 void engine_insns_register(test_add_fn_t add) {
   add("engine_insns/second_unit", test_second_unit, NULL);
   add("engine_insns/slot_a", test_slot_a, NULL);
   add("engine_insns/memo_operand", test_memo_operand, NULL);
+  add("engine_insns/compiled", test_compiled, NULL);
 }
