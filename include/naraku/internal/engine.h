@@ -405,10 +405,16 @@ struct nk_program {
   /** A search finds the next of at most 3 bytes without the table. */
   uint16_t prefilter_num_bytes;
   uint8_t prefilter_bytes[3];
-  /** For `INK_PREFILTER_SETS`, the shift of Sunday's quick search by each byte after the sets. */
-  uint16_t* prefilter_shift;
-  uint16_t* prefilter_back_shift;
-  ink_teddy_t* prefilter_teddy;
+  union {
+    /**
+     * For `INK_PREFILTER_SETS`, the shift of Sunday's quick search by each
+     * byte after the sets, then that of the search backward by each byte
+     * before them.
+     */
+    uint16_t* shift;
+    /** For `INK_PREFILTER_LITERALS`. */
+    ink_teddy_t* teddy;
+  } prefilter_needle;
   /** Whether each byte begins a character wherever it is. */
   const bool* heads;
   /** Whether the newline is its byte, which is no other byte of a character. */
@@ -417,7 +423,6 @@ struct nk_program {
   ink_nfa_t nfa;
   ink_nfa_t reverse_nfa;
   ink_alphabet_t alphabet;
-  uint16_t ascii_classes[0x80];
   uint32_t* class_codes;
   nk_match_limits_t match_limits;
   nk_match_options_t match_options;
@@ -428,6 +433,8 @@ struct nk_program {
   /** Tells the program from another one made at its address after it was freed. */
   uint64_t fingerprint;
   size_t size;
+  /** Only in a program with a DFA. */
+  uint16_t ascii_classes[];
 };
 
 static inline const uint8_t* ink_str_bytes(const nk_program_t* prog, size_t i) {
