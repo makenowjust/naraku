@@ -192,12 +192,20 @@ ink_lengths_op_length(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_
       ink_lengths_length_t cached = (ink_lengths_length_t){0};
       ink_lengths_folded_str_t key =
         (ink_lengths_folded_str_t){.fold_str = op.as.str_fold.fold_str, .fold = op.as.str_fold.fold};
-      size_t index = ink_lengths_folded_str_to_lengths_length_map_index(&self->fold_lengths, key);
+      uint64_t hash;
+      size_t index = ink_lengths_folded_str_to_lengths_length_map_find(&self->fold_lengths, key, &hash);
       if (index < self->fold_lengths.len) {
         cached = self->fold_lengths.entries[index].value;
       } else {
         cached = ink_lengths_fold_length(compiler, arena, self, op.as.str_fold.fold_str, op.as.str_fold.fold);
-        ink_lengths_folded_str_to_lengths_length_map_put(compiler, arena, &self->fold_lengths, key, cached);
+        ink_lengths_folded_str_to_lengths_length_map_put_with_hash(
+          compiler,
+          arena,
+          &self->fold_lengths,
+          key,
+          hash,
+          cached
+        );
       }
       return cached;
     }

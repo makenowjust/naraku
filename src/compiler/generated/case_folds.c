@@ -222,12 +222,13 @@ ink_u32_array_array_t* ink_case_folds_classes(
 ) {
   ink_u32_array_array_t* cached = NULL;
   ink_case_folds_table_key_t key = (ink_case_folds_table_key_t){.case_fold = case_fold, .mode = mode};
-  size_t index = ink_case_folds_table_key_to_u32_array_array_map_index(&self->classes, key);
+  uint64_t hash;
+  size_t index = ink_case_folds_table_key_to_u32_array_array_map_find(&self->classes, key, &hash);
   if (index < self->classes.len) {
     cached = self->classes.entries[index].value;
   } else {
     cached = ink_case_folds_classes_of(compiler, arena, self, case_fold, mode);
-    ink_case_folds_table_key_to_u32_array_array_map_put(compiler, arena, &self->classes, key, cached);
+    ink_case_folds_table_key_to_u32_array_array_map_put_with_hash(compiler, arena, &self->classes, key, hash, cached);
   }
   return cached;
 }

@@ -6,14 +6,21 @@
 /**
  * Compares two items by the key of the block of `sort_by` in `normalize`.
  */
-static int ink_code_ranges_normalize_block(const void* left, const void* right, void* context) {
+static inline int
+ink_code_ranges_normalize_block(const nk_range_t* left, const nk_range_t* right, const void* context) {
   (void)context;
-  nk_range_t item_left = *(const nk_range_t*)left;
-  nk_range_t item_right = *(const nk_range_t*)right;
+  nk_range_t item_left = *left;
+  nk_range_t item_right = *right;
   uint32_t key_left = item_left.first;
   uint32_t key_right = item_right.first;
   return (key_left > key_right) - (key_left < key_right);
 }
+
+#define INK_SORT_NAME ink_code_ranges_normalize_block_sort
+#define INK_SORT_ITEM nk_range_t
+#define INK_SORT_CONTEXT const void*
+#define INK_SORT_COMPARE ink_code_ranges_normalize_block
+#include <naraku/internal/compiler_sort.h>
 
 ink_range_array_t* ink_code_ranges_normalize(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_t* ranges) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
@@ -22,7 +29,7 @@ ink_range_array_t* ink_code_ranges_normalize(ink_compiler_t* compiler, ink_arena
   ink_range_array_t* merged = ink_range_array_new(compiler, arena);
   ink_range_array_t* sorted = NULL;
   sorted = ink_range_array_dup(compiler, scratch, ranges);
-  ink_range_array_sort(compiler, scratch, sorted, ink_code_ranges_normalize_block, NULL);
+  ink_code_ranges_normalize_block_sort(compiler, scratch, sorted->items, sorted->len, NULL);
   for (size_t i = 0; i < sorted->len; i++) {
     nk_range_t range = sorted->items[i];
     if (merged->len == 0 || range.first > (int64_t)merged->items[merged->len - 1].last + 1) {
@@ -122,16 +129,38 @@ typedef struct {
 /**
  * Whether an item satisfies the condition of the block of `bsearch_index` in `include?`.
  */
-static bool ink_code_ranges_include_block(const void* element, void* context) {
+static inline bool
+ink_code_ranges_include_block(const nk_range_t* element, const ink_code_ranges_include_block_context_t* context) {
   const ink_code_ranges_include_block_context_t* captured = context;
   uint32_t code = captured->code;
-  nk_range_t item = *(const nk_range_t*)element;
+  nk_range_t item = *element;
   return item.last >= code;
+}
+
+/**
+ * The index of the first of `items` that satisfies the block, or `len` if none does.
+ */
+static inline size_t ink_code_ranges_include_block_index(
+  const nk_range_t* items,
+  size_t len,
+  const ink_code_ranges_include_block_context_t* context
+) {
+  size_t low = 0;
+  size_t high = len;
+  while (low < high) {
+    size_t middle = low + (high - low) / 2;
+    if (ink_code_ranges_include_block(&items[middle], context)) {
+      high = middle;
+    } else {
+      low = middle + 1;
+    }
+  }
+  return low;
 }
 
 bool ink_code_ranges_include(ink_range_array_t* a, uint32_t code) {
   ink_code_ranges_include_block_context_t context = {.code = code};
-  size_t i = ink_range_array_bsearch_index(a, ink_code_ranges_include_block, &context);
+  size_t i = ink_code_ranges_include_block_index(a->items, a->len, &context);
   return i < a->len && a->items[i].first <= code;
 }
 

@@ -1294,11 +1294,35 @@ typedef struct {
 /**
  * Whether an item satisfies the condition of the block of `bsearch_index` in `insert_least`.
  */
-static bool ink_memo_locations_insert_least_block(const void* element, void* context) {
+static inline bool ink_memo_locations_insert_least_block(
+  const uint32_t* element,
+  const ink_memo_locations_insert_least_block_context_t* context
+) {
   const ink_memo_locations_insert_least_block_context_t* captured = context;
   uint32_t n = captured->n;
-  uint32_t item = *(const uint32_t*)element;
+  uint32_t item = *element;
   return item >= n;
+}
+
+/**
+ * The index of the first of `items` that satisfies the block, or `len` if none does.
+ */
+static inline size_t ink_memo_locations_insert_least_block_index(
+  const uint32_t* items,
+  size_t len,
+  const ink_memo_locations_insert_least_block_context_t* context
+) {
+  size_t low = 0;
+  size_t high = len;
+  while (low < high) {
+    size_t middle = low + (high - low) / 2;
+    if (ink_memo_locations_insert_least_block(&items[middle], context)) {
+      high = middle;
+    } else {
+      low = middle + 1;
+    }
+  }
+  return low;
 }
 
 static void ink_memo_locations_insert_least(
@@ -1309,7 +1333,7 @@ static void ink_memo_locations_insert_least(
   size_t most
 ) {
   ink_memo_locations_insert_least_block_context_t context = {.n = n};
-  size_t i = ink_u32_array_bsearch_index(groups, ink_memo_locations_insert_least_block, &context);
+  size_t i = ink_memo_locations_insert_least_block_index(groups->items, groups->len, &context);
   if (i == most || (i < groups->len && groups->items[i] == n)) {
     return;
   }

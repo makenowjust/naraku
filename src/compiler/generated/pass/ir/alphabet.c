@@ -6,22 +6,45 @@
 /**
  * Compares two items by the key of the block of `sort_by` in `of`.
  */
-static int ink_alphabet_of_block(const void* left, const void* right, void* context) {
+static inline int ink_alphabet_of_block(const uint32_t* left, const uint32_t* right, const void* context) {
   (void)context;
-  uint32_t item_left = *(const uint32_t*)left;
-  uint32_t item_right = *(const uint32_t*)right;
+  uint32_t item_left = *left;
+  uint32_t item_right = *right;
   uint32_t key_left = item_left;
   uint32_t key_right = item_right;
   return (key_left > key_right) - (key_left < key_right);
 }
 
+#define INK_SORT_NAME ink_alphabet_of_block_sort
+#define INK_SORT_ITEM uint32_t
+#define INK_SORT_CONTEXT const void*
+#define INK_SORT_COMPARE ink_alphabet_of_block
+#include <naraku/internal/compiler_sort.h>
+
 /**
  * Whether an item satisfies the condition of the block of `bsearch_index` in `of`.
  */
-static bool ink_alphabet_of_block_2(const void* element, void* context) {
+static inline bool ink_alphabet_of_block_2(const uint32_t* element, const void* context) {
   (void)context;
-  uint32_t item = *(const uint32_t*)element;
+  uint32_t item = *element;
   return item > INK_ALPHABET_NEWLINE;
+}
+
+/**
+ * The index of the first of `items` that satisfies the block, or `len` if none does.
+ */
+static inline size_t ink_alphabet_of_block_2_index(const uint32_t* items, size_t len, const void* context) {
+  size_t low = 0;
+  size_t high = len;
+  while (low < high) {
+    size_t middle = low + (high - low) / 2;
+    if (ink_alphabet_of_block_2(&items[middle], context)) {
+      high = middle;
+    } else {
+      low = middle + 1;
+    }
+  }
+  return low;
 }
 
 ink_alphabet_classes_optional_t ink_alphabet_of(
@@ -103,7 +126,7 @@ ink_alphabet_classes_optional_t ink_alphabet_of(
   sets = ink_range_array_array_uniq(compiler, scratch, sets);
   ink_u32_array_t* unique = ink_u32_array_uniq(compiler, scratch, codes);
   codes = ink_u32_array_dup(compiler, scratch, unique);
-  ink_u32_array_sort(compiler, scratch, codes, ink_alphabet_of_block, NULL);
+  ink_alphabet_of_block_sort(compiler, scratch, codes->items, codes->len, NULL);
   uint32_t limit = 0;
   if (loose) {
     limit = INK_ALPHABET_MAX_CLASSES - 3;
@@ -135,8 +158,8 @@ ink_alphabet_classes_optional_t ink_alphabet_of(
   } else {
     num = (int64_t)num_codes + 2;
   }
-  INK_ASSERT(ink_u32_array_bsearch_index(intervals, ink_alphabet_of_block_2, NULL) >= 1);
-  size_t newline = ink_u32_array_bsearch_index(intervals, ink_alphabet_of_block_2, NULL) - 1;
+  INK_ASSERT(ink_alphabet_of_block_2_index(intervals->items, intervals->len, NULL) >= 1);
+  size_t newline = ink_alphabet_of_block_2_index(intervals->items, intervals->len, NULL) - 1;
   int64_t final_newline = 0;
   if (loose) {
     final_newline = (int64_t)num_codes + 2;
@@ -189,14 +212,20 @@ ink_range_array_t* ink_alphabet_peek_set(ink_compiler_t* compiler, ink_arena_t* 
 /**
  * Compares two items by the key of the block of `sort_by` in `intervals_of`.
  */
-static int ink_alphabet_intervals_of_block(const void* left, const void* right, void* context) {
+static inline int ink_alphabet_intervals_of_block(const uint32_t* left, const uint32_t* right, const void* context) {
   (void)context;
-  uint32_t item_left = *(const uint32_t*)left;
-  uint32_t item_right = *(const uint32_t*)right;
+  uint32_t item_left = *left;
+  uint32_t item_right = *right;
   uint32_t key_left = item_left;
   uint32_t key_right = item_right;
   return (key_left > key_right) - (key_left < key_right);
 }
+
+#define INK_SORT_NAME ink_alphabet_intervals_of_block_sort
+#define INK_SORT_ITEM uint32_t
+#define INK_SORT_CONTEXT const void*
+#define INK_SORT_COMPARE ink_alphabet_intervals_of_block
+#include <naraku/internal/compiler_sort.h>
 
 ink_u32_array_t* ink_alphabet_intervals_of(
   ink_compiler_t* compiler,
@@ -232,7 +261,7 @@ ink_u32_array_t* ink_alphabet_intervals_of(
     }
   }
   cuts = ink_u32_array_dup(compiler, scratch, cuts);
-  ink_u32_array_sort(compiler, scratch, cuts, ink_alphabet_intervals_of_block, NULL);
+  ink_alphabet_intervals_of_block_sort(compiler, scratch, cuts->items, cuts->len, NULL);
   ink_u32_array_t* intervals = ink_u32_array_new(compiler, arena);
   for (size_t i = 0; i < cuts->len; i++) {
     uint32_t item = cuts->items[i];
@@ -255,11 +284,33 @@ typedef struct {
 /**
  * Whether an item satisfies the condition of the block of `bsearch_index` in `index_from`.
  */
-static bool ink_alphabet_index_from_block(const void* element, void* context) {
+static inline bool
+ink_alphabet_index_from_block(const uint32_t* element, const ink_alphabet_index_from_block_context_t* context) {
   const ink_alphabet_index_from_block_context_t* captured = context;
   uint32_t code = captured->code;
-  uint32_t item = *(const uint32_t*)element;
+  uint32_t item = *element;
   return item >= code;
+}
+
+/**
+ * The index of the first of `items` that satisfies the block, or `len` if none does.
+ */
+static inline size_t ink_alphabet_index_from_block_index(
+  const uint32_t* items,
+  size_t len,
+  const ink_alphabet_index_from_block_context_t* context
+) {
+  size_t low = 0;
+  size_t high = len;
+  while (low < high) {
+    size_t middle = low + (high - low) / 2;
+    if (ink_alphabet_index_from_block(&items[middle], context)) {
+      high = middle;
+    } else {
+      low = middle + 1;
+    }
+  }
+  return low;
 }
 
 size_t ink_alphabet_index_from(ink_u32_array_t* intervals, size_t i, uint32_t code) {
@@ -280,7 +331,7 @@ size_t ink_alphabet_index_from(ink_u32_array_t* intervals, size_t i, uint32_t co
     }
   }
   ink_alphabet_index_from_block_context_t context = {.code = code};
-  return ink_u32_array_bsearch_index(intervals, ink_alphabet_index_from_block, &context);
+  return ink_alphabet_index_from_block_index(intervals->items, intervals->len, &context);
 }
 
 ink_u32_array_t* ink_alphabet_classes_of(
@@ -433,14 +484,20 @@ leave:
 /**
  * Compares two items by the key of the block of `sort_by` in `builtin_classes`.
  */
-static int ink_alphabet_builtin_classes_block(const void* left, const void* right, void* context) {
+static inline int ink_alphabet_builtin_classes_block(const uint32_t* left, const uint32_t* right, const void* context) {
   (void)context;
-  uint32_t item_left = *(const uint32_t*)left;
-  uint32_t item_right = *(const uint32_t*)right;
+  uint32_t item_left = *left;
+  uint32_t item_right = *right;
   uint32_t key_left = item_left;
   uint32_t key_right = item_right;
   return (key_left > key_right) - (key_left < key_right);
 }
+
+#define INK_SORT_NAME ink_alphabet_builtin_classes_block_sort
+#define INK_SORT_ITEM uint32_t
+#define INK_SORT_CONTEXT const void*
+#define INK_SORT_COMPARE ink_alphabet_builtin_classes_block
+#include <naraku/internal/compiler_sort.h>
 
 ink_u32_array_t* ink_alphabet_builtin_classes(
   ink_compiler_t* compiler,
@@ -456,7 +513,7 @@ ink_u32_array_t* ink_alphabet_builtin_classes(
   ink_compiler_enter(compiler, &scratch_frame, scratch);
   ink_u32_array_t* returned = NULL;
   keys = ink_u32_array_dup(compiler, scratch, keys);
-  ink_u32_array_sort(compiler, scratch, keys, ink_alphabet_builtin_classes_block, NULL);
+  ink_alphabet_builtin_classes_block_sort(compiler, scratch, keys->items, keys->len, NULL);
   ink_u32_array_t* cached = NULL;
   const uint32_t* classes = NULL;
   size_t classes_len = 0;

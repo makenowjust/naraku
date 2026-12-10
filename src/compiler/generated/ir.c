@@ -171,14 +171,15 @@ size_t ink_ir_new_region(
 size_t ink_ir_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, ink_u8_array_t* bytes) {
   bytes = ink_u8_array_dup(compiler, arena, bytes);
   size_t cached = 0;
-  size_t index = ink_u8_array_to_usize_map_index(&self->str_index, bytes);
+  uint64_t hash;
+  size_t index = ink_u8_array_to_usize_map_find(&self->str_index, bytes, &hash);
   if (index < self->str_index.len) {
     cached = self->str_index.entries[index].value;
   } else {
     ink_u8_array_array_push(compiler, arena, self->strs, bytes);
     INK_ASSERT(self->strs->len >= 1);
     cached = self->strs->len - 1;
-    ink_u8_array_to_usize_map_put(compiler, arena, &self->str_index, bytes, cached);
+    ink_u8_array_to_usize_map_put_with_hash(compiler, arena, &self->str_index, bytes, hash, cached);
   }
   return cached;
 }
@@ -186,14 +187,15 @@ size_t ink_ir_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, 
 size_t ink_ir_fold_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, ink_u32_array_t* codes) {
   ink_u32_array_t* key = ink_u32_array_dup(compiler, arena, codes);
   size_t cached = 0;
-  size_t index = ink_u32_array_to_usize_map_index(&self->fold_str_index, key);
+  uint64_t hash;
+  size_t index = ink_u32_array_to_usize_map_find(&self->fold_str_index, key, &hash);
   if (index < self->fold_str_index.len) {
     cached = self->fold_str_index.entries[index].value;
   } else {
     ink_u32_array_array_push(compiler, arena, self->fold_strs, key);
     INK_ASSERT(self->fold_strs->len >= 1);
     cached = self->fold_strs->len - 1;
-    ink_u32_array_to_usize_map_put(compiler, arena, &self->fold_str_index, key, cached);
+    ink_u32_array_to_usize_map_put_with_hash(compiler, arena, &self->fold_str_index, key, hash, cached);
   }
   return cached;
 }
@@ -201,14 +203,15 @@ size_t ink_ir_fold_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* s
 size_t ink_ir_fold(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, ink_ir_fold_t fold) {
   ink_ir_fold_t key = fold;
   size_t cached = 0;
-  size_t index = ink_ir_fold_to_usize_map_index(&self->fold_index, key);
+  uint64_t hash;
+  size_t index = ink_ir_fold_to_usize_map_find(&self->fold_index, key, &hash);
   if (index < self->fold_index.len) {
     cached = self->fold_index.entries[index].value;
   } else {
     ink_ir_fold_array_push(compiler, arena, self->folds, key);
     INK_ASSERT(self->folds->len >= 1);
     cached = self->folds->len - 1;
-    ink_ir_fold_to_usize_map_put(compiler, arena, &self->fold_index, key, cached);
+    ink_ir_fold_to_usize_map_put_with_hash(compiler, arena, &self->fold_index, key, hash, cached);
   }
   return cached;
 }
@@ -227,14 +230,15 @@ ink_ir_case_folding_t ink_ir_case_fold_of(ink_ir_t* self, size_t fold) {
 size_t ink_ir_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, ink_range_array_t* ranges) {
   ink_range_array_t* key = ink_range_array_dup(compiler, arena, ranges);
   size_t cached = 0;
-  size_t index = ink_range_array_to_usize_map_index(&self->set_index, key);
+  uint64_t hash;
+  size_t index = ink_range_array_to_usize_map_find(&self->set_index, key, &hash);
   if (index < self->set_index.len) {
     cached = self->set_index.entries[index].value;
   } else {
     ink_range_array_array_push(compiler, arena, self->sets, key);
     INK_ASSERT(self->sets->len >= 1);
     cached = self->sets->len - 1;
-    ink_range_array_to_usize_map_put(compiler, arena, &self->set_index, key, cached);
+    ink_range_array_to_usize_map_put_with_hash(compiler, arena, &self->set_index, key, hash, cached);
   }
   return cached;
 }
@@ -294,14 +298,15 @@ uint64_t ink_ir_builtin_key(ink_ir_t* self, size_t set) {
 size_t ink_ir_group_list(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, ink_u32_array_t* nums) {
   ink_u32_array_t* key = ink_u32_array_dup(compiler, arena, nums);
   size_t cached = 0;
-  size_t index = ink_u32_array_to_usize_map_index(&self->group_list_index, key);
+  uint64_t hash;
+  size_t index = ink_u32_array_to_usize_map_find(&self->group_list_index, key, &hash);
   if (index < self->group_list_index.len) {
     cached = self->group_list_index.entries[index].value;
   } else {
     ink_u32_array_array_push(compiler, arena, self->group_lists, key);
     INK_ASSERT(self->group_lists->len >= 1);
     cached = self->group_lists->len - 1;
-    ink_u32_array_to_usize_map_put(compiler, arena, &self->group_list_index, key, cached);
+    ink_u32_array_to_usize_map_put_with_hash(compiler, arena, &self->group_list_index, key, hash, cached);
   }
   return cached;
 }

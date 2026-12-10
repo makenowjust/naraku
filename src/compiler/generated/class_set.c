@@ -159,11 +159,15 @@ typedef struct {
 /**
  * Compares two items by the key of the block of `sort_by` in `evaluate`.
  */
-static int ink_class_set_evaluate_block(const void* left, const void* right, void* context) {
+static inline int ink_class_set_evaluate_block(
+  const size_t* left,
+  const size_t* right,
+  const ink_class_set_evaluate_block_context_t* context
+) {
   const ink_class_set_evaluate_block_context_t* captured = context;
   ink_class_set_t* self = captured->self;
-  size_t k_left = *(const size_t*)left;
-  size_t k_right = *(const size_t*)right;
+  size_t k_left = *left;
+  size_t k_right = *right;
   INK_ASSERT(self->keys->items[k_left].codes->len <= INT64_MAX);
   int64_t key_left = -(int64_t)self->keys->items[k_left].codes->len;
   INK_ASSERT(self->keys->items[k_right].codes->len <= INT64_MAX);
@@ -175,6 +179,12 @@ static int ink_class_set_evaluate_block(const void* left, const void* right, voi
   size_t key_right_2 = k_right;
   return (key_left_2 > key_right_2) - (key_left_2 < key_right_2);
 }
+
+#define INK_SORT_NAME ink_class_set_evaluate_block_sort
+#define INK_SORT_ITEM size_t
+#define INK_SORT_CONTEXT const ink_class_set_evaluate_block_context_t*
+#define INK_SORT_COMPARE ink_class_set_evaluate_block
+#include <naraku/internal/compiler_sort.h>
 
 /**
  * Under `i`, a sequence whose case folding is that of a character of the
@@ -218,7 +228,7 @@ static void ink_class_set_evaluate(ink_compiler_t* compiler, ink_arena_t* arena,
   }
   self->singles = ink_class_set_singles_of_nodes(compiler, arena, self);
   ink_class_set_evaluate_block_context_t context = {.self = self};
-  ink_usize_array_sort(compiler, arena, found, ink_class_set_evaluate_block, &context);
+  ink_class_set_evaluate_block_sort(compiler, arena, found->items, found->len, &context);
   for (size_t j = 0; j < found->len; j++) {
     size_t item = found->items[j];
     ink_u32_array_array_push(compiler, arena, self->sequences, self->keys->items[item].codes);
@@ -261,14 +271,20 @@ static void ink_class_set_index_nodes(ink_compiler_t* compiler, ink_arena_t* are
 /**
  * Compares two items by the key of the block of `sort_by` in `mark_members`.
  */
-static int ink_class_set_mark_members_block(const void* left, const void* right, void* context) {
+static inline int ink_class_set_mark_members_block(const size_t* left, const size_t* right, const void* context) {
   (void)context;
-  size_t item_left = *(const size_t*)left;
-  size_t item_right = *(const size_t*)right;
+  size_t item_left = *left;
+  size_t item_right = *right;
   size_t key_left = item_left;
   size_t key_right = item_right;
   return (key_left > key_right) - (key_left < key_right);
 }
+
+#define INK_SORT_NAME ink_class_set_mark_members_block_sort
+#define INK_SORT_ITEM size_t
+#define INK_SORT_CONTEXT const void*
+#define INK_SORT_COMPARE ink_class_set_mark_members_block
+#include <naraku/internal/compiler_sort.h>
 
 /**
  * Gives the nodes marked as having the sequence of the key `k`: the items
@@ -304,7 +320,7 @@ static ink_usize_array_t* ink_class_set_mark_members(
   // The children, after their parents, are marked first.
   ink_usize_array_t* order = NULL;
   order = ink_usize_array_dup(compiler, arena, marked);
-  ink_usize_array_sort(compiler, arena, order, ink_class_set_mark_members_block, NULL);
+  ink_class_set_mark_members_block_sort(compiler, arena, order->items, order->len, NULL);
   size_t j = order->len;
   while (j > 0) {
     INK_ASSERT(j >= 1);
@@ -964,12 +980,13 @@ static size_t ink_class_set_reader_key_index(
   ink_u32_array_t* codes
 ) {
   size_t k = 0;
-  size_t index = ink_u32_array_to_usize_map_index(&self->key_indices, codes);
+  uint64_t hash;
+  size_t index = ink_u32_array_to_usize_map_find(&self->key_indices, codes, &hash);
   if (index < self->key_indices.len) {
     k = self->key_indices.entries[index].value;
   } else {
     k = self->keys->len;
-    ink_u32_array_to_usize_map_put(compiler, arena, &self->key_indices, codes, k);
+    ink_u32_array_to_usize_map_put_with_hash(compiler, arena, &self->key_indices, codes, hash, k);
   }
   if (k == self->keys->len) {
     ink_u32_array_t* chars_of = ink_class_set_reader_chars_of(compiler, arena, self, codes);

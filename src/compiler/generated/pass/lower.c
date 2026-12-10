@@ -289,12 +289,13 @@ ink_lowering_memoization(ink_compiler_t* compiler, ink_arena_t* arena, ink_lower
       linear = false;
     }
     size_t start = 0;
-    size_t index = ink_memo_locations_dep_array_to_usize_map_index(starts, block_deps);
+    uint64_t hash;
+    size_t index = ink_memo_locations_dep_array_to_usize_map_find(starts, block_deps, &hash);
     if (index < starts->len) {
       start = starts->entries[index].value;
     } else {
       start = ink_lowering_add_deps(compiler, arena, deps, block_deps);
-      ink_memo_locations_dep_array_to_usize_map_put(compiler, scratch, starts, block_deps, start);
+      ink_memo_locations_dep_array_to_usize_map_put_with_hash(compiler, scratch, starts, block_deps, hash, start);
     }
     ink_lowering_fix(self, insn, ink_lowering_memo_operand(self->insns->items[insn].op), locations->len);
     size_t look_end = ink_lowering_look_end(compiler, arena, self, look);

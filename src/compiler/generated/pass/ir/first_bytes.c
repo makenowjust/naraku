@@ -94,12 +94,13 @@ ink_first_bytes_after_ops(ink_compiler_t* compiler, ink_arena_t* arena, ink_firs
 ink_first_bytes_byte_set_t
 ink_first_bytes_peek_bits(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_t* self, size_t str) {
   ink_first_bytes_byte_set_t cached = (ink_first_bytes_byte_set_t){0};
-  size_t index = ink_usize_to_first_bytes_byte_set_map_index(&self->peeks, str);
+  uint64_t hash;
+  size_t index = ink_usize_to_first_bytes_byte_set_map_find(&self->peeks, str, &hash);
   if (index < self->peeks.len) {
     cached = self->peeks.entries[index].value;
   } else {
     cached = ink_first_bytes_table_bits(self->ir->strs->items[str]);
-    ink_usize_to_first_bytes_byte_set_map_put(compiler, arena, &self->peeks, str, cached);
+    ink_usize_to_first_bytes_byte_set_map_put_with_hash(compiler, arena, &self->peeks, str, hash, cached);
   }
   return cached;
 }
@@ -235,12 +236,20 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
     case INK_IR_OP_CHAR_SET:
     {
       ink_first_bytes_byte_set_t cached = (ink_first_bytes_byte_set_t){0};
-      size_t index = ink_usize_to_first_bytes_byte_set_map_index(&self->sets, op.as.char_set.set);
+      uint64_t hash;
+      size_t index = ink_usize_to_first_bytes_byte_set_map_find(&self->sets, op.as.char_set.set, &hash);
       if (index < self->sets.len) {
         cached = self->sets.entries[index].value;
       } else {
         cached = ink_first_bytes_first_bytes(self, self->ir->sets->items[op.as.char_set.set]);
-        ink_usize_to_first_bytes_byte_set_map_put(compiler, arena, &self->sets, op.as.char_set.set, cached);
+        ink_usize_to_first_bytes_byte_set_map_put_with_hash(
+          compiler,
+          arena,
+          &self->sets,
+          op.as.char_set.set,
+          hash,
+          cached
+        );
       }
       return cached;
     }
@@ -249,13 +258,21 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
       ink_first_bytes_byte_set_t cached_2 = (ink_first_bytes_byte_set_t){0};
       ink_first_bytes_folded_str_t key =
         (ink_first_bytes_folded_str_t){.fold_str = op.as.str_fold.fold_str, .fold = op.as.str_fold.fold};
-      size_t index_2 = ink_first_bytes_folded_str_to_first_bytes_byte_set_map_index(&self->fold_strs, key);
+      uint64_t hash_2;
+      size_t index_2 = ink_first_bytes_folded_str_to_first_bytes_byte_set_map_find(&self->fold_strs, key, &hash_2);
       if (index_2 < self->fold_strs.len) {
         cached_2 = self->fold_strs.entries[index_2].value;
       } else {
         cached_2 =
           ink_first_bytes_fold_first_bytes(compiler, arena, self, op.as.str_fold.fold_str, op.as.str_fold.fold);
-        ink_first_bytes_folded_str_to_first_bytes_byte_set_map_put(compiler, arena, &self->fold_strs, key, cached_2);
+        ink_first_bytes_folded_str_to_first_bytes_byte_set_map_put_with_hash(
+          compiler,
+          arena,
+          &self->fold_strs,
+          key,
+          hash_2,
+          cached_2
+        );
       }
       return cached_2;
     }

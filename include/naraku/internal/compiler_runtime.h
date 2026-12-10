@@ -102,10 +102,6 @@ static inline void ink_compiler_leave(ink_compiler_t* compiler, ink_compiler_fra
   ink_arena_release(frame->arena, frame->mark);
 }
 
-typedef int (*ink_compiler_compare_t)(const void* left, const void* right, void* context);
-
-typedef bool (*ink_compiler_predicate_t)(const void* item, void* context);
-
 void ink_compiler_init(ink_compiler_t* compiler, size_t size_limit);
 
 /** Also after an error, which may leave a stage running. */
@@ -208,26 +204,6 @@ static inline void* ink_compiler_alloc_with_items(
   return array;
 }
 
-/** Stable, unlike `sort_by!` of Ruby; takes room as large as the items from `arena` while it sorts. */
-void ink_compiler_sort(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  void* items,
-  size_t len,
-  size_t item_size,
-  ink_compiler_compare_t compare,
-  void* context
-);
-
-/** The items that do not satisfy `predicate` must all be before those that do. `len` if none does. */
-size_t ink_compiler_bsearch_index(
-  const void* items,
-  size_t len,
-  size_t item_size,
-  ink_compiler_predicate_t predicate,
-  void* context
-);
-
 /**
  * The hash table of a Hash or a Set of Ruby, over the entries in the order of
  * insertion, each beginning with its key. `len` is 0 or a power of two, each
@@ -237,10 +213,6 @@ typedef struct {
   size_t* items;
   size_t len;
 } ink_compiler_slots_t;
-
-typedef uint64_t (*ink_compiler_hash_t)(const void* key);
-
-typedef bool (*ink_compiler_equal_t)(const void* left, const void* right);
 
 static inline uint64_t ink_compiler_hash_mix(uint64_t hash, uint64_t value) {
   hash = (hash ^ value) * UINT64_C(0x9e3779b97f4a7c15);
@@ -262,26 +234,31 @@ static inline uint64_t ink_compiler_hash_bytes(uint64_t hash, const uint8_t* byt
   return ink_compiler_hash_mix(hash, rest);
 }
 
-/** `len` if none is. */
-size_t ink_compiler_table_find(
-  const ink_compiler_slots_t* slots,
-  const void* entries,
-  size_t len,
-  size_t entry_size,
-  const void* key,
-  ink_compiler_hash_t hash,
-  ink_compiler_equal_t equal
-);
+// The hash is mixed by the finalizer of SplitMix64 so that its low bits depend
+// on all of its bits.
+static inline size_t ink_compiler_first_slot(uint64_t hash, size_t mask) {
+  hash ^= hash >> 30;
+  hash *= UINT64_C(0xbf58476d1ce4e5b9);
+  hash ^= hash >> 27;
+  hash *= UINT64_C(0x94d049bb133111eb);
+  hash ^= hash >> 31;
+  return (size_t)hash & mask;
+}
 
-/** Adds the last of the entries to `slots`, which has the others. */
-void ink_compiler_table_add(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_compiler_slots_t* slots,
-  const void* entries,
-  size_t len,
-  size_t entry_size,
-  ink_compiler_hash_t hash
-);
+/** Puts the entry at `index`, whose key has `hash`, in a free slot of `slots`. */
+static inline void ink_compiler_slots_put(ink_compiler_slots_t* slots, uint64_t hash, size_t index) {
+  size_t mask = slots->len - 1;
+  size_t i = ink_compiler_first_slot(hash, mask);
+  while (slots->items[i] != 0) {
+    i = (i + 1) & mask;
+  }
+  slots->items[i] = index + 1;
+}
+
+/**
+ * Makes `slots` large enough for `len` entries. If it makes new slots, they are
+ * empty, and it returns true.
+ */
+bool ink_compiler_slots_reserve(ink_compiler_t* compiler, ink_arena_t* arena, ink_compiler_slots_t* slots, size_t len);
 
 #endif  // NARAKU_INTERNAL_COMPILER_RUNTIME_H

@@ -199,7 +199,9 @@ module Kikyo
       map = stable(value(ir.map), ir.map.type, 'map')
       key = stable(value(ir.key), ir.key.type, 'key')
       index = temp_name('index')
-      @out.statement("size_t #{index} = ", Call.new(array_fn(ir.map.type, :index), [map, key]), ';')
+      hash = temp_name('hash')
+      @out.line("uint64_t #{hash};")
+      @out.statement("size_t #{index} = ", Call.new(array_fn(ir.map.type, :find), [map, key, text("&#{hash}")]), ';')
       len = "#{deref(map)}len"
       if lvalue
         @out.line("if (#{index} < #{len}) {")
@@ -215,7 +217,7 @@ module Kikyo
         else
           result = value(ir.value)
         end
-        call_statement(Call.new(array_fn(ir.map.type, :put), [text('compiler'), arena_for(ir), map, key, result]))
+        call_statement(Call.new(array_fn(ir.map.type, :put_with_hash), [text('compiler'), arena_for(ir), map, key, text(hash), result]))
       end
       @out.line('}')
     end
@@ -370,30 +372,6 @@ module Kikyo
       inner = text("(int64_t)#{operand(inner, UNARY)}", UNARY) unless c_int(ir.operand) == Types::I64
       inner_text = inner.flat.start_with?('-') ? "(#{inner.flat})" : operand(inner, UNARY)
       text("-#{inner_text}", UNARY)
-    end
-
-    # The function gives the length of the array if no element is found.
-    def bsearch_index(ir)
-      array = value(ir.array)
-      call = Call.new(array_fn(ir.array.type, :bsearch_index), [array, text(@block_names[ir.block]), text(block_context(ir.block))])
-      return call if ir.fallback.is_a?(IR::ArraySize) && same_place?(ir.fallback.array, ir.array)
-
-      name = temp_name('index')
-      @out.statement("size_t #{name} = ", call, ';')
-      lines = @out.indented { @out.capture { @fallback = value(ir.fallback) } }
-      @out.line("if (#{name} == #{deref(array)}len) {")
-      @out.add(lines)
-      @out.indented { @out.line("#{name} = #{@fallback.flat};") }
-      @out.line('}')
-      text(name)
-    end
-
-    def same_place?(a, b)
-      case [a, b]
-      in [IR::LocalRef, IR::LocalRef] then a.local.equal?(b.local)
-      in [IR::FieldRef, IR::FieldRef] then a.field.name == b.field.name
-      else false
-      end
     end
 
     # Two integers of C are compared as their values, with casts where the
@@ -572,8 +550,7 @@ module Kikyo
     def sorted_copy_into(lvalue, ir)
       type = ir.type
       @out.statement("#{lvalue} = ", Call.new(array_fn(type, :dup), [text('compiler'), arena_for(ir), value(ir.array)]), ';')
-      context = block_context(ir.block)
-      call_statement(Call.new(array_fn(type, :sort), [text('compiler'), arena_for(ir), text(lvalue), text(@block_names[ir.block]), text(context)]))
+      call_statement(sort_call(ir.block, arena_for(ir), text(lvalue)))
     end
 
     def quantified_into(lvalue, ir, declare: false)

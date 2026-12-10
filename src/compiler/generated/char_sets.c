@@ -224,12 +224,13 @@ ink_range_array_t* ink_char_sets_prop(
 ) {
   ink_range_array_t* cached = NULL;
   ink_char_sets_prop_key_t key = (ink_char_sets_prop_key_t){.prop = prop, .mode = mode};
-  size_t index = ink_char_sets_prop_key_to_range_array_map_index(&self->props, key);
+  uint64_t hash;
+  size_t index = ink_char_sets_prop_key_to_range_array_map_find(&self->props, key, &hash);
   if (index < self->props.len) {
     cached = self->props.entries[index].value;
   } else {
     cached = ink_char_sets_prop_ranges(compiler, arena, self, prop, mode);
-    ink_char_sets_prop_key_to_range_array_map_put(compiler, arena, &self->props, key, cached);
+    ink_char_sets_prop_key_to_range_array_map_put_with_hash(compiler, arena, &self->props, key, hash, cached);
   }
   return cached;
 }
@@ -393,12 +394,13 @@ ink_char_sets_char_set_t ink_char_sets_ignore_case(
   size_t i
 ) {
   ink_char_sets_char_set_t cached = (ink_char_sets_char_set_t){0};
-  size_t index = ink_usize_to_char_sets_char_set_map_index(&self->ignored_case, i);
+  uint64_t hash;
+  size_t index = ink_usize_to_char_sets_char_set_map_find(&self->ignored_case, i, &hash);
   if (index < self->ignored_case.len) {
     cached = self->ignored_case.entries[index].value;
   } else {
     cached = ink_char_sets_ignore_case_of(compiler, arena, self, tree, i);
-    ink_usize_to_char_sets_char_set_map_put(compiler, arena, &self->ignored_case, i, cached);
+    ink_usize_to_char_sets_char_set_map_put_with_hash(compiler, arena, &self->ignored_case, i, hash, cached);
   }
   return cached;
 }
@@ -406,14 +408,20 @@ ink_char_sets_char_set_t ink_char_sets_ignore_case(
 /**
  * Compares two items by the key of the block of `sort_by` in `duplicates`.
  */
-static int ink_char_sets_duplicates_block(const void* left, const void* right, void* context) {
+static inline int ink_char_sets_duplicates_block(const size_t* left, const size_t* right, const void* context) {
   (void)context;
-  size_t item_left = *(const size_t*)left;
-  size_t item_right = *(const size_t*)right;
+  size_t item_left = *left;
+  size_t item_right = *right;
   size_t key_left = item_left;
   size_t key_right = item_right;
   return (key_left > key_right) - (key_left < key_right);
 }
+
+#define INK_SORT_NAME ink_char_sets_duplicates_block_sort
+#define INK_SORT_ITEM size_t
+#define INK_SORT_CONTEXT const void*
+#define INK_SORT_COMPARE ink_char_sets_duplicates_block
+#include <naraku/internal/compiler_sort.h>
 
 ink_usize_array_t* ink_char_sets_duplicates(
   ink_compiler_t* compiler,
@@ -493,21 +501,23 @@ ink_usize_array_t* ink_char_sets_duplicates(
       }
     }
   }
-  ink_usize_array_sort(compiler, arena, found, ink_char_sets_duplicates_block, NULL);
+  ink_char_sets_duplicates_block_sort(compiler, arena, found->items, found->len, NULL);
   if (node.class_sets) {
     returned = found;
     goto leave;
   }
-  size_t index = ink_usize_to_range_array_map_index(&self->written, e);
+  uint64_t hash;
+  size_t index = ink_usize_to_range_array_map_find(&self->written, e, &hash);
   if (index == self->written.len) {
-    ink_usize_to_range_array_map_put(compiler, arena, &self->written, e, results->items[0]);
+    ink_usize_to_range_array_map_put_with_hash(compiler, arena, &self->written, e, hash, results->items[0]);
   }
   if (exprs->items[e].type == NK_CLASS_EXPR_COMPLEMENT) {
     INK_ASSERT(e <= SIZE_MAX - 1);
     size_t key = e + 1;
-    size_t index_2 = ink_usize_to_range_array_map_index(&self->written, key);
+    uint64_t hash_2;
+    size_t index_2 = ink_usize_to_range_array_map_find(&self->written, key, &hash_2);
     if (index_2 == self->written.len) {
-      ink_usize_to_range_array_map_put(compiler, arena, &self->written, key, results->items[1]);
+      ink_usize_to_range_array_map_put_with_hash(compiler, arena, &self->written, key, hash_2, results->items[1]);
     }
   }
   returned = found;
@@ -647,12 +657,13 @@ static ink_range_array_t* ink_char_sets_written_set(
   bool string_escapes
 ) {
   ink_range_array_t* cached = NULL;
-  size_t index = ink_usize_to_range_array_map_index(&self->written, e);
+  uint64_t hash;
+  size_t index = ink_usize_to_range_array_map_find(&self->written, e, &hash);
   if (index < self->written.len) {
     cached = self->written.entries[index].value;
   } else {
     cached = ink_char_sets_of_expr(compiler, arena, self, tree, e, mode, string_escapes, true, false);
-    ink_usize_to_range_array_map_put(compiler, arena, &self->written, e, cached);
+    ink_usize_to_range_array_map_put_with_hash(compiler, arena, &self->written, e, hash, cached);
   }
   return cached;
 }
@@ -1044,11 +1055,15 @@ typedef struct {
 /**
  * Compares two items by the key of the block of `sort_by` in `by_length`.
  */
-static int ink_char_sets_by_length_block(const void* left, const void* right, void* context) {
+static inline int ink_char_sets_by_length_block(
+  const size_t* left,
+  const size_t* right,
+  const ink_char_sets_by_length_block_context_t* context
+) {
   const ink_char_sets_by_length_block_context_t* captured = context;
   ink_u32_array_array_t* unique = captured->unique;
-  size_t k_left = *(const size_t*)left;
-  size_t k_right = *(const size_t*)right;
+  size_t k_left = *left;
+  size_t k_right = *right;
   size_t key_left = unique->items[k_left]->len;
   size_t key_right = unique->items[k_right]->len;
   if (key_left != key_right) {
@@ -1058,6 +1073,12 @@ static int ink_char_sets_by_length_block(const void* left, const void* right, vo
   size_t key_right_2 = k_right;
   return (key_left_2 > key_right_2) - (key_left_2 < key_right_2);
 }
+
+#define INK_SORT_NAME ink_char_sets_by_length_block_sort
+#define INK_SORT_ITEM size_t
+#define INK_SORT_CONTEXT const ink_char_sets_by_length_block_context_t*
+#define INK_SORT_COMPARE ink_char_sets_by_length_block
+#include <naraku/internal/compiler_sort.h>
 
 static ink_u32_array_array_t*
 ink_char_sets_by_length(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_array_array_t* sequences) {
@@ -1070,7 +1091,7 @@ ink_char_sets_by_length(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_ar
     ink_usize_array_push(compiler, scratch, order, item);
   }
   ink_char_sets_by_length_block_context_t context = {.unique = unique};
-  ink_usize_array_sort(compiler, arena, order, ink_char_sets_by_length_block, &context);
+  ink_char_sets_by_length_block_sort(compiler, arena, order->items, order->len, &context);
   ink_u32_array_array_t* result = ink_u32_array_array_new(compiler, arena);
   for (size_t i = 0; i < order->len; i++) {
     size_t item = order->items[i];

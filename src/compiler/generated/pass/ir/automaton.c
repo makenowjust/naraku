@@ -1029,12 +1029,13 @@ static size_t ink_automaton_block_state(
   if (inner == 0 || self->contexts->items[inner].body != block) {
     size_t cached_2 = 0;
     ink_automaton_block_key_t key = (ink_automaton_block_key_t){.block = block, .ctx = inner};
-    size_t index = ink_automaton_block_key_to_usize_map_index(self->block_states, key);
+    uint64_t hash;
+    size_t index = ink_automaton_block_key_to_usize_map_find(self->block_states, key, &hash);
     if (index < self->block_states->len) {
       cached_2 = self->block_states->entries[index].value;
     } else {
       cached_2 = ink_automaton_new_block_state(compiler, arena, self, block, inner);
-      ink_automaton_block_key_to_usize_map_put(compiler, arena, self->block_states, key, cached_2);
+      ink_automaton_block_key_to_usize_map_put_with_hash(compiler, arena, self->block_states, key, hash, cached_2);
     }
     return cached_2;
   }
@@ -1558,7 +1559,8 @@ static size_t ink_automaton_head_state(
   }
   size_t cached = 0;
   ink_automaton_head_key_t key = (ink_automaton_head_key_t){.repeat = term.as.repeat.repeat, .ctx = ctx, .count = k};
-  size_t index = ink_automaton_head_key_to_usize_map_index(self->head_states, key);
+  uint64_t hash;
+  size_t index = ink_automaton_head_key_to_usize_map_find(self->head_states, key, &hash);
   if (index < self->head_states->len) {
     cached = self->head_states->entries[index].value;
   } else {
@@ -1574,7 +1576,7 @@ static size_t ink_automaton_head_state(
       ctx,
       k
     );
-    ink_automaton_head_key_to_usize_map_put(compiler, arena, self->head_states, key, cached);
+    ink_automaton_head_key_to_usize_map_put_with_hash(compiler, arena, self->head_states, key, hash, cached);
   }
   return cached;
 }
@@ -1864,12 +1866,13 @@ ink_automaton_copy(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t
   if (fresh != SIZE_MAX) {
     size_t cached = 0;
     ink_automaton_copy_key_t key = (ink_automaton_copy_key_t){.state = s, .fresh = fresh};
-    size_t index = ink_automaton_copy_key_to_usize_map_index(self->copies, key);
+    uint64_t hash;
+    size_t index = ink_automaton_copy_key_to_usize_map_find(self->copies, key, &hash);
     if (index < self->copies->len) {
       cached = self->copies->entries[index].value;
     } else {
       cached = ink_automaton_new_copy(compiler, arena, self, s, fresh);
-      ink_automaton_copy_key_to_usize_map_put(compiler, arena, self->copies, key, cached);
+      ink_automaton_copy_key_to_usize_map_put_with_hash(compiler, arena, self->copies, key, hash, cached);
     }
     return cached;
   }

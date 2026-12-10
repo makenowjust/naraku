@@ -238,10 +238,8 @@ module Kikyo
           when IR::BitLength then bit_lengths << ir.type
           when IR::Concat then used[ir.type] << :concat
           when IR::Slice then used[ir.type] << :slice
-          when IR::SortedCopy then used[ir.type].push(:dup, :sort)
-          when IR::SortInPlace then used[ir.array.type] << :sort
+          when IR::SortedCopy then used[ir.type] << :dup
           when IR::SortKey then ir.values.select { Types.reference?(it.type) }.each { used[Types.storage(it.type)] << :compare }
-          when IR::BsearchIndex then used[ir.array.type] << :bsearch_index
           when IR::ArrayMax then used[ir.array.type] << :max
           when IR::Flatten then flattened << ir.array.type
           when IR::CCall, IR::CArrayField then c_api_functions(ir, used)
@@ -260,8 +258,6 @@ module Kikyo
         array_new_filled(out, type) if used[type].include?(:new_filled)
         array_include(out, type) if used[type].include?(:include)
         array_compare(out, type) if used[type].include?(:compare)
-        array_sort(out, type) if used[type].include?(:sort)
-        array_bsearch_index(out, type) if used[type].include?(:bsearch_index)
         array_max(out, type) if used[type].include?(:max)
         c_api_array_functions(out, type, used[type])
       end
@@ -424,32 +420,6 @@ module Kikyo
         out.line('}')
         out.line('result->len = len;')
         out.line('return result;')
-      end
-      out.line('}')
-    end
-
-    def array_sort(out, type)
-      out.line
-      out.doc(['Sorts `array` in place by `compare` (`array.sort_by! { ... }`).'])
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* array"), text('ink_compiler_compare_t compare'),
-                text('void* context')]
-      out.function_head('static inline void', Call.new(array_fn(type, :sort), params), ' {')
-      out.indented do
-        args = %w[compiler arena array->items array->len] + ["sizeof(#{Types.c_value(type.elem)})", 'compare', 'context']
-        out.statement('', Call.new('ink_compiler_sort', args.map { text(it) }), ';')
-      end
-      out.line('}')
-    end
-
-    def array_bsearch_index(out, type)
-      out.line
-      out.doc(['The index of the first item of `array` that satisfies `predicate`, or the length of `array`',
-               '(`array.bsearch_index { ... } || array.size`).'])
-      params = [text("const #{type.c}* array"), text('ink_compiler_predicate_t predicate'), text('void* context')]
-      out.function_head('static inline size_t', Call.new(array_fn(type, :bsearch_index), params), ' {')
-      out.indented do
-        args = %w[array->items array->len] + ["sizeof(#{Types.c_value(type.elem)})", 'predicate', 'context']
-        out.statement('return ', Call.new('ink_compiler_bsearch_index', args.map { text(it) }), ';')
       end
       out.line('}')
     end

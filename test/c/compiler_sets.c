@@ -246,12 +246,16 @@ typedef struct {
   uint32_t index;
 } keyed_t;
 
-static int compare_keys(const void* left, const void* right, void* context) {
-  ++*(size_t*)context;
-  uint32_t a = ((const keyed_t*)left)->key;
-  uint32_t b = ((const keyed_t*)right)->key;
-  return (a > b) - (a < b);
+static int compare_keys(const keyed_t* left, const keyed_t* right, size_t* calls) {
+  ++*calls;
+  return (left->key > right->key) - (left->key < right->key);
 }
+
+#define INK_SORT_NAME sort_keyed
+#define INK_SORT_ITEM keyed_t
+#define INK_SORT_CONTEXT size_t*
+#define INK_SORT_COMPARE compare_keys
+#include <naraku/internal/compiler_sort.h>
 
 enum { MAX_SORTED = 1000 };
 
@@ -271,7 +275,7 @@ static void sort_body(ink_compiler_t* compiler, void* context) {
       items[i] = (keyed_t){(seed >> 16) % 23, (uint32_t)i};
     }
     size_t calls = 0;
-    ink_compiler_sort(compiler, arena, items, len, sizeof(keyed_t), compare_keys, &calls);
+    sort_keyed(compiler, arena, items, len, &calls);
     for (size_t i = 1; i < len; i++) {
       const keyed_t* a = &items[i - 1];
       const keyed_t* b = &items[i];
@@ -293,7 +297,7 @@ static void sort_body(ink_compiler_t* compiler, void* context) {
         items[i] = (keyed_t){(uint32_t)(len - 1 - i) / step, (uint32_t)i};
       }
       size_t calls = 0;
-      ink_compiler_sort(compiler, arena, items, len, sizeof(keyed_t), compare_keys, &calls);
+      sort_keyed(compiler, arena, items, len, &calls);
       CHECK(calls < 2 * len, "the comparisons of %zu descending items by %u", len, step);
       for (size_t i = 1; i < len; i++) {
         const keyed_t* a = &items[i - 1];
@@ -315,7 +319,7 @@ static void sort_in_small_arena_body(ink_compiler_t* compiler, void* context) {
     sorted_items[i] = (keyed_t){(seed >> 16) % 23, (uint32_t)i};
   }
   size_t calls = 0;
-  ink_compiler_sort(compiler, &compiler->arenas[0], sorted_items, MAX_SORTED, sizeof(keyed_t), compare_keys, &calls);
+  sort_keyed(compiler, &compiler->arenas[0], sorted_items, MAX_SORTED, &calls);
 }
 
 static void test_sort(const void* arg) {
@@ -328,31 +332,10 @@ static void test_sort(const void* arg) {
   );
 }
 
-static bool at_least(const void* item, void* context) {
-  return *(const uint32_t*)item >= *(const uint32_t*)context;
-}
-
-static void test_bsearch_index(const void* arg) {
-  (void)arg;
-  static const uint32_t codes[] = {2, 4, 4, 4, 9, 10, 15};
-  enum { LEN = sizeof(codes) / sizeof(codes[0]) };
-  for (uint32_t code = 0; code <= 16; code++) {
-    size_t expected = 0;
-    while (expected < LEN && codes[expected] < code) {
-      expected++;
-    }
-    for (size_t len = 0; len <= LEN; len++) {
-      size_t index = ink_compiler_bsearch_index(codes, len, sizeof(uint32_t), at_least, &code);
-      CHECK_EQ(index, expected < len ? expected : len, "the first code of %zu at least %u", len, (unsigned)code);
-    }
-  }
-}
-
 void compiler_sets_register(test_add_fn_t add) {
   add("compiler_sets/complement_at_the_largest_code", test_complement_at_the_largest_code, NULL);
   add("compiler_sets/operations", test_operations, NULL);
   add("compiler_sets/class_sets", test_class_sets, NULL);
   add("compiler_sets/arena_limit", test_arena_limit, NULL);
   add("compiler_sets/sort", test_sort, NULL);
-  add("compiler_sets/bsearch_index", test_bsearch_index, NULL);
 }

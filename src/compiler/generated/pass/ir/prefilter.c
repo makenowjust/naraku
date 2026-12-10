@@ -878,15 +878,22 @@ void ink_prefilter_literals_init(
 /**
  * Compares two items by the key of the block of `sort_by` in `find`.
  */
-static int ink_prefilter_literals_find_block(const void* left, const void* right, void* context) {
+static inline int
+ink_prefilter_literals_find_block(ink_u8_array_t* const* left, ink_u8_array_t* const* right, const void* context) {
   (void)context;
-  ink_u8_array_t* item_left = *(ink_u8_array_t* const*)left;
-  ink_u8_array_t* item_right = *(ink_u8_array_t* const*)right;
+  ink_u8_array_t* item_left = *left;
+  ink_u8_array_t* item_right = *right;
   ink_u8_array_t* key_left = item_left;
   ink_u8_array_t* key_right = item_right;
   int order = ink_u8_array_compare(key_left, key_right);
   return order;
 }
+
+#define INK_SORT_NAME ink_prefilter_literals_find_block_sort
+#define INK_SORT_ITEM ink_u8_array_t*
+#define INK_SORT_CONTEXT const void*
+#define INK_SORT_COMPARE ink_prefilter_literals_find_block
+#include <naraku/internal/compiler_sort.h>
 
 ink_u8_array_array_t*
 ink_prefilter_literals_find(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_literals_t* self) {
@@ -945,7 +952,7 @@ ink_prefilter_literals_find(ink_compiler_t* compiler, ink_arena_t* arena, ink_pr
   ink_u8_array_array_t* kept = ink_u8_array_array_new(compiler, arena);
   ink_u8_array_array_t* sorted = NULL;
   sorted = ink_u8_array_array_dup(compiler, scratch, reversed);
-  ink_u8_array_array_sort(compiler, scratch, sorted, ink_prefilter_literals_find_block, NULL);
+  ink_prefilter_literals_find_block_sort(compiler, scratch, sorted->items, sorted->len, NULL);
   for (size_t j = 0; j < sorted->len; j++) {
     ink_u8_array_t* literal = sorted->items[j];
     if (kept->len == 0 || !ink_prefilter_literals_begins_with(literal, kept->items[kept->len - 1])) {

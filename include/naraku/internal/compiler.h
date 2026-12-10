@@ -3594,28 +3594,6 @@ static inline bool ink_u32_array_include(const ink_u32_array_t* array, uint32_t 
 }
 
 /**
- * Sorts `array` in place by `compare` (`array.sort_by! { ... }`).
- */
-static inline void ink_u32_array_sort(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_u32_array_t* array,
-  ink_compiler_compare_t compare,
-  void* context
-) {
-  ink_compiler_sort(compiler, arena, array->items, array->len, sizeof(uint32_t), compare, context);
-}
-
-/**
- * The index of the first item of `array` that satisfies `predicate`, or the length of `array`
- * (`array.bsearch_index { ... } || array.size`).
- */
-static inline size_t
-ink_u32_array_bsearch_index(const ink_u32_array_t* array, ink_compiler_predicate_t predicate, void* context) {
-  return ink_compiler_bsearch_index(array->items, array->len, sizeof(uint32_t), predicate, context);
-}
-
-/**
  * The largest item of `array`, which is not empty (`array.max`).
  */
 static inline uint32_t ink_u32_array_max(const ink_u32_array_t* array) {
@@ -4004,19 +3982,6 @@ ink_usize_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, size_t 
 }
 
 /**
- * Sorts `array` in place by `compare` (`array.sort_by! { ... }`).
- */
-static inline void ink_usize_array_sort(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_usize_array_t* array,
-  ink_compiler_compare_t compare,
-  void* context
-) {
-  ink_compiler_sort(compiler, arena, array->items, array->len, sizeof(size_t), compare, context);
-}
-
-/**
  * Makes an empty array (`[]`).
  */
 static inline ink_range_array_t* ink_range_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
@@ -4086,28 +4051,6 @@ static inline ink_range_array_t* ink_range_array_concat(
 static inline void
 ink_range_array_reserve(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_t* result, size_t cap) {
   result->items = (nk_range_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(nk_range_t));
-}
-
-/**
- * Sorts `array` in place by `compare` (`array.sort_by! { ... }`).
- */
-static inline void ink_range_array_sort(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_range_array_t* array,
-  ink_compiler_compare_t compare,
-  void* context
-) {
-  ink_compiler_sort(compiler, arena, array->items, array->len, sizeof(nk_range_t), compare, context);
-}
-
-/**
- * The index of the first item of `array` that satisfies `predicate`, or the length of `array`
- * (`array.bsearch_index { ... } || array.size`).
- */
-static inline size_t
-ink_range_array_bsearch_index(const ink_range_array_t* array, ink_compiler_predicate_t predicate, void* context) {
-  return ink_compiler_bsearch_index(array->items, array->len, sizeof(nk_range_t), predicate, context);
 }
 
 /**
@@ -4406,19 +4349,6 @@ ink_u8_array_array_dup(ink_compiler_t* compiler, ink_arena_t* arena, const ink_u
     result->len = array->len;
   }
   return result;
-}
-
-/**
- * Sorts `array` in place by `compare` (`array.sort_by! { ... }`).
- */
-static inline void ink_u8_array_array_sort(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_u8_array_array_t* array,
-  ink_compiler_compare_t compare,
-  void* context
-) {
-  ink_compiler_sort(compiler, arena, array->items, array->len, sizeof(ink_u8_array_t*), compare, context);
 }
 
 /**
@@ -6832,270 +6762,1101 @@ static inline bool ink_memo_locations_dep_array_equal(
 }
 
 /**
- * The hash of the key at `key` (`ink_compiler_hash_t`).
+ * The hash of `key` in a hash table.
  */
-static inline uint64_t ink_case_folds_table_key_key_hash(const void* key) {
-  return ink_case_folds_table_key_hash(0, *(ink_case_folds_table_key_t const*)key);
+static inline uint64_t ink_case_folds_table_key_key_hash(ink_case_folds_table_key_t key) {
+  return ink_case_folds_table_key_hash(0, key);
 }
 
 /**
- * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ * The index of the entry of `key`, whose hash is `hash`, of the `len` entries that begin with their keys,
+ * or `len` if none is of `key`.
  */
-static inline bool ink_case_folds_table_key_key_equal(const void* left, const void* right) {
-  return ink_case_folds_table_key_equal(
-    *(ink_case_folds_table_key_t const*)left,
-    *(ink_case_folds_table_key_t const*)right
-  );
+static inline size_t ink_case_folds_table_key_table_find(
+  const ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  ink_case_folds_table_key_t key,
+  uint64_t hash
+) {
+  if (slots->len == 0) {
+    return len;
+  }
+  // One slot is free, as the table is at most half full.
+  const unsigned char* data = entries;
+  size_t mask = slots->len - 1;
+  for (size_t i = ink_compiler_first_slot(hash, mask);; i = (i + 1) & mask) {
+    size_t slot = slots->items[i];
+    if (slot == 0) {
+      return len;
+    }
+    const unsigned char* entry = data + (slot - 1) * entry_size;
+    ink_case_folds_table_key_t entry_key = *(ink_case_folds_table_key_t const*)entry;
+    if (ink_case_folds_table_key_equal(entry_key, key)) {
+      return slot - 1;
+    }
+  }
 }
 
 /**
- * The hash of the key at `key` (`ink_compiler_hash_t`).
+ * Adds the last of the `len` entries, whose key has `hash`, to `slots`, which has the others.
  */
-static inline uint64_t ink_char_sets_prop_key_key_hash(const void* key) {
-  return ink_char_sets_prop_key_hash(0, *(ink_char_sets_prop_key_t const*)key);
+static inline void ink_case_folds_table_key_table_add(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  uint64_t hash
+) {
+  if (ink_compiler_slots_reserve(compiler, arena, slots, len)) {
+    const unsigned char* data = entries;
+    for (size_t i = 0; i + 1 < len; i++) {
+      const unsigned char* entry = data + i * entry_size;
+      ink_case_folds_table_key_t entry_key = *(ink_case_folds_table_key_t const*)entry;
+      ink_compiler_slots_put(slots, ink_case_folds_table_key_key_hash(entry_key), i);
+    }
+  }
+  ink_compiler_slots_put(slots, hash, len - 1);
 }
 
 /**
- * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ * The hash of `key` in a hash table.
  */
-static inline bool ink_char_sets_prop_key_key_equal(const void* left, const void* right) {
-  return ink_char_sets_prop_key_equal(*(ink_char_sets_prop_key_t const*)left, *(ink_char_sets_prop_key_t const*)right);
+static inline uint64_t ink_char_sets_prop_key_key_hash(ink_char_sets_prop_key_t key) {
+  return ink_char_sets_prop_key_hash(0, key);
 }
 
 /**
- * The hash of the key at `key` (`ink_compiler_hash_t`).
+ * The index of the entry of `key`, whose hash is `hash`, of the `len` entries that begin with their keys,
+ * or `len` if none is of `key`.
  */
-static inline uint64_t ink_usize_key_hash(const void* key) {
-  return ink_compiler_hash_mix(0, (uint64_t)*(size_t const*)key);
+static inline size_t ink_char_sets_prop_key_table_find(
+  const ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  ink_char_sets_prop_key_t key,
+  uint64_t hash
+) {
+  if (slots->len == 0) {
+    return len;
+  }
+  // One slot is free, as the table is at most half full.
+  const unsigned char* data = entries;
+  size_t mask = slots->len - 1;
+  for (size_t i = ink_compiler_first_slot(hash, mask);; i = (i + 1) & mask) {
+    size_t slot = slots->items[i];
+    if (slot == 0) {
+      return len;
+    }
+    const unsigned char* entry = data + (slot - 1) * entry_size;
+    ink_char_sets_prop_key_t entry_key = *(ink_char_sets_prop_key_t const*)entry;
+    if (ink_char_sets_prop_key_equal(entry_key, key)) {
+      return slot - 1;
+    }
+  }
 }
 
 /**
- * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ * Adds the last of the `len` entries, whose key has `hash`, to `slots`, which has the others.
  */
-static inline bool ink_usize_key_equal(const void* left, const void* right) {
-  return *(size_t const*)left == *(size_t const*)right;
+static inline void ink_char_sets_prop_key_table_add(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  uint64_t hash
+) {
+  if (ink_compiler_slots_reserve(compiler, arena, slots, len)) {
+    const unsigned char* data = entries;
+    for (size_t i = 0; i + 1 < len; i++) {
+      const unsigned char* entry = data + i * entry_size;
+      ink_char_sets_prop_key_t entry_key = *(ink_char_sets_prop_key_t const*)entry;
+      ink_compiler_slots_put(slots, ink_char_sets_prop_key_key_hash(entry_key), i);
+    }
+  }
+  ink_compiler_slots_put(slots, hash, len - 1);
 }
 
 /**
- * The hash of the key at `key` (`ink_compiler_hash_t`).
+ * The hash of `key` in a hash table.
  */
-static inline uint64_t ink_u32_array_key_hash(const void* key) {
-  return ink_u32_array_hash(0, *(ink_u32_array_t* const*)key);
+static inline uint64_t ink_usize_key_hash(size_t key) {
+  return ink_compiler_hash_mix(0, (uint64_t)key);
 }
 
 /**
- * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ * The index of the entry of `key`, whose hash is `hash`, of the `len` entries that begin with their keys,
+ * or `len` if none is of `key`.
  */
-static inline bool ink_u32_array_key_equal(const void* left, const void* right) {
-  return ink_u32_array_equal(*(ink_u32_array_t* const*)left, *(ink_u32_array_t* const*)right);
+static inline size_t ink_usize_table_find(
+  const ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  size_t key,
+  uint64_t hash
+) {
+  if (slots->len == 0) {
+    return len;
+  }
+  // One slot is free, as the table is at most half full.
+  const unsigned char* data = entries;
+  size_t mask = slots->len - 1;
+  for (size_t i = ink_compiler_first_slot(hash, mask);; i = (i + 1) & mask) {
+    size_t slot = slots->items[i];
+    if (slot == 0) {
+      return len;
+    }
+    const unsigned char* entry = data + (slot - 1) * entry_size;
+    size_t entry_key = *(size_t const*)entry;
+    if (entry_key == key) {
+      return slot - 1;
+    }
+  }
 }
 
 /**
- * The hash of the key at `key` (`ink_compiler_hash_t`).
+ * Adds the last of the `len` entries, whose key has `hash`, to `slots`, which has the others.
  */
-static inline uint64_t ink_u8_array_key_hash(const void* key) {
-  return ink_u8_array_hash(0, *(ink_u8_array_t* const*)key);
+static inline void ink_usize_table_add(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  uint64_t hash
+) {
+  if (ink_compiler_slots_reserve(compiler, arena, slots, len)) {
+    const unsigned char* data = entries;
+    for (size_t i = 0; i + 1 < len; i++) {
+      const unsigned char* entry = data + i * entry_size;
+      size_t entry_key = *(size_t const*)entry;
+      ink_compiler_slots_put(slots, ink_usize_key_hash(entry_key), i);
+    }
+  }
+  ink_compiler_slots_put(slots, hash, len - 1);
 }
 
 /**
- * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ * The hash of `key` in a hash table.
  */
-static inline bool ink_u8_array_key_equal(const void* left, const void* right) {
-  return ink_u8_array_equal(*(ink_u8_array_t* const*)left, *(ink_u8_array_t* const*)right);
+static inline uint64_t ink_u32_array_key_hash(ink_u32_array_t* key) {
+  return ink_u32_array_hash(0, key);
 }
 
 /**
- * The hash of the key at `key` (`ink_compiler_hash_t`).
+ * The index of the entry of `key`, whose hash is `hash`, of the `len` entries that begin with their keys,
+ * or `len` if none is of `key`.
  */
-static inline uint64_t ink_ir_fold_key_hash(const void* key) {
-  return ink_ir_fold_hash(0, *(ink_ir_fold_t const*)key);
+static inline size_t ink_u32_array_table_find(
+  const ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  ink_u32_array_t* key,
+  uint64_t hash
+) {
+  if (slots->len == 0) {
+    return len;
+  }
+  // One slot is free, as the table is at most half full.
+  const unsigned char* data = entries;
+  size_t mask = slots->len - 1;
+  for (size_t i = ink_compiler_first_slot(hash, mask);; i = (i + 1) & mask) {
+    size_t slot = slots->items[i];
+    if (slot == 0) {
+      return len;
+    }
+    const unsigned char* entry = data + (slot - 1) * entry_size;
+    ink_u32_array_t* entry_key = *(ink_u32_array_t* const*)entry;
+    if (ink_u32_array_equal(entry_key, key)) {
+      return slot - 1;
+    }
+  }
 }
 
 /**
- * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ * Adds the last of the `len` entries, whose key has `hash`, to `slots`, which has the others.
  */
-static inline bool ink_ir_fold_key_equal(const void* left, const void* right) {
-  return ink_ir_fold_equal(*(ink_ir_fold_t const*)left, *(ink_ir_fold_t const*)right);
+static inline void ink_u32_array_table_add(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  uint64_t hash
+) {
+  if (ink_compiler_slots_reserve(compiler, arena, slots, len)) {
+    const unsigned char* data = entries;
+    for (size_t i = 0; i + 1 < len; i++) {
+      const unsigned char* entry = data + i * entry_size;
+      ink_u32_array_t* entry_key = *(ink_u32_array_t* const*)entry;
+      ink_compiler_slots_put(slots, ink_u32_array_key_hash(entry_key), i);
+    }
+  }
+  ink_compiler_slots_put(slots, hash, len - 1);
 }
 
 /**
- * The hash of the key at `key` (`ink_compiler_hash_t`).
+ * The hash of `key` in a hash table.
  */
-static inline uint64_t ink_range_array_key_hash(const void* key) {
-  return ink_range_array_hash(0, *(ink_range_array_t* const*)key);
+static inline uint64_t ink_u8_array_key_hash(ink_u8_array_t* key) {
+  return ink_u8_array_hash(0, key);
 }
 
 /**
- * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ * The index of the entry of `key`, whose hash is `hash`, of the `len` entries that begin with their keys,
+ * or `len` if none is of `key`.
  */
-static inline bool ink_range_array_key_equal(const void* left, const void* right) {
-  return ink_range_array_equal(*(ink_range_array_t* const*)left, *(ink_range_array_t* const*)right);
+static inline size_t ink_u8_array_table_find(
+  const ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  ink_u8_array_t* key,
+  uint64_t hash
+) {
+  if (slots->len == 0) {
+    return len;
+  }
+  // One slot is free, as the table is at most half full.
+  const unsigned char* data = entries;
+  size_t mask = slots->len - 1;
+  for (size_t i = ink_compiler_first_slot(hash, mask);; i = (i + 1) & mask) {
+    size_t slot = slots->items[i];
+    if (slot == 0) {
+      return len;
+    }
+    const unsigned char* entry = data + (slot - 1) * entry_size;
+    ink_u8_array_t* entry_key = *(ink_u8_array_t* const*)entry;
+    if (ink_u8_array_equal(entry_key, key)) {
+      return slot - 1;
+    }
+  }
 }
 
 /**
- * The hash of the key at `key` (`ink_compiler_hash_t`).
+ * Adds the last of the `len` entries, whose key has `hash`, to `slots`, which has the others.
  */
-static inline uint64_t ink_builder_subroutine_key_hash(const void* key) {
-  return ink_builder_subroutine_hash(0, *(ink_builder_subroutine_t const*)key);
+static inline void ink_u8_array_table_add(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  uint64_t hash
+) {
+  if (ink_compiler_slots_reserve(compiler, arena, slots, len)) {
+    const unsigned char* data = entries;
+    for (size_t i = 0; i + 1 < len; i++) {
+      const unsigned char* entry = data + i * entry_size;
+      ink_u8_array_t* entry_key = *(ink_u8_array_t* const*)entry;
+      ink_compiler_slots_put(slots, ink_u8_array_key_hash(entry_key), i);
+    }
+  }
+  ink_compiler_slots_put(slots, hash, len - 1);
 }
 
 /**
- * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ * The hash of `key` in a hash table.
  */
-static inline bool ink_builder_subroutine_key_equal(const void* left, const void* right) {
-  return ink_builder_subroutine_equal(*(ink_builder_subroutine_t const*)left, *(ink_builder_subroutine_t const*)right);
+static inline uint64_t ink_ir_fold_key_hash(ink_ir_fold_t key) {
+  return ink_ir_fold_hash(0, key);
 }
 
 /**
- * The hash of the key at `key` (`ink_compiler_hash_t`).
+ * The index of the entry of `key`, whose hash is `hash`, of the `len` entries that begin with their keys,
+ * or `len` if none is of `key`.
  */
-static inline uint64_t ink_builder_trie_edge_key_hash(const void* key) {
-  return ink_builder_trie_edge_hash(0, *(ink_builder_trie_edge_t const*)key);
+static inline size_t ink_ir_fold_table_find(
+  const ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  ink_ir_fold_t key,
+  uint64_t hash
+) {
+  if (slots->len == 0) {
+    return len;
+  }
+  // One slot is free, as the table is at most half full.
+  const unsigned char* data = entries;
+  size_t mask = slots->len - 1;
+  for (size_t i = ink_compiler_first_slot(hash, mask);; i = (i + 1) & mask) {
+    size_t slot = slots->items[i];
+    if (slot == 0) {
+      return len;
+    }
+    const unsigned char* entry = data + (slot - 1) * entry_size;
+    ink_ir_fold_t entry_key = *(ink_ir_fold_t const*)entry;
+    if (ink_ir_fold_equal(entry_key, key)) {
+      return slot - 1;
+    }
+  }
 }
 
 /**
- * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ * Adds the last of the `len` entries, whose key has `hash`, to `slots`, which has the others.
  */
-static inline bool ink_builder_trie_edge_key_equal(const void* left, const void* right) {
-  return ink_builder_trie_edge_equal(*(ink_builder_trie_edge_t const*)left, *(ink_builder_trie_edge_t const*)right);
+static inline void ink_ir_fold_table_add(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  uint64_t hash
+) {
+  if (ink_compiler_slots_reserve(compiler, arena, slots, len)) {
+    const unsigned char* data = entries;
+    for (size_t i = 0; i + 1 < len; i++) {
+      const unsigned char* entry = data + i * entry_size;
+      ink_ir_fold_t entry_key = *(ink_ir_fold_t const*)entry;
+      ink_compiler_slots_put(slots, ink_ir_fold_key_hash(entry_key), i);
+    }
+  }
+  ink_compiler_slots_put(slots, hash, len - 1);
 }
 
 /**
- * The hash of the key at `key` (`ink_compiler_hash_t`).
+ * The hash of `key` in a hash table.
  */
-static inline uint64_t ink_first_bytes_folded_str_key_hash(const void* key) {
-  return ink_first_bytes_folded_str_hash(0, *(ink_first_bytes_folded_str_t const*)key);
+static inline uint64_t ink_range_array_key_hash(ink_range_array_t* key) {
+  return ink_range_array_hash(0, key);
 }
 
 /**
- * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ * The index of the entry of `key`, whose hash is `hash`, of the `len` entries that begin with their keys,
+ * or `len` if none is of `key`.
  */
-static inline bool ink_first_bytes_folded_str_key_equal(const void* left, const void* right) {
-  return ink_first_bytes_folded_str_equal(
-    *(ink_first_bytes_folded_str_t const*)left,
-    *(ink_first_bytes_folded_str_t const*)right
-  );
+static inline size_t ink_range_array_table_find(
+  const ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  ink_range_array_t* key,
+  uint64_t hash
+) {
+  if (slots->len == 0) {
+    return len;
+  }
+  // One slot is free, as the table is at most half full.
+  const unsigned char* data = entries;
+  size_t mask = slots->len - 1;
+  for (size_t i = ink_compiler_first_slot(hash, mask);; i = (i + 1) & mask) {
+    size_t slot = slots->items[i];
+    if (slot == 0) {
+      return len;
+    }
+    const unsigned char* entry = data + (slot - 1) * entry_size;
+    ink_range_array_t* entry_key = *(ink_range_array_t* const*)entry;
+    if (ink_range_array_equal(entry_key, key)) {
+      return slot - 1;
+    }
+  }
 }
 
 /**
- * The hash of the key at `key` (`ink_compiler_hash_t`).
+ * Adds the last of the `len` entries, whose key has `hash`, to `slots`, which has the others.
  */
-static inline uint64_t ink_lengths_folded_str_key_hash(const void* key) {
-  return ink_lengths_folded_str_hash(0, *(ink_lengths_folded_str_t const*)key);
+static inline void ink_range_array_table_add(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  uint64_t hash
+) {
+  if (ink_compiler_slots_reserve(compiler, arena, slots, len)) {
+    const unsigned char* data = entries;
+    for (size_t i = 0; i + 1 < len; i++) {
+      const unsigned char* entry = data + i * entry_size;
+      ink_range_array_t* entry_key = *(ink_range_array_t* const*)entry;
+      ink_compiler_slots_put(slots, ink_range_array_key_hash(entry_key), i);
+    }
+  }
+  ink_compiler_slots_put(slots, hash, len - 1);
 }
 
 /**
- * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ * The hash of `key` in a hash table.
  */
-static inline bool ink_lengths_folded_str_key_equal(const void* left, const void* right) {
-  return ink_lengths_folded_str_equal(*(ink_lengths_folded_str_t const*)left, *(ink_lengths_folded_str_t const*)right);
+static inline uint64_t ink_builder_subroutine_key_hash(ink_builder_subroutine_t key) {
+  return ink_builder_subroutine_hash(0, key);
 }
 
 /**
- * The hash of the key at `key` (`ink_compiler_hash_t`).
+ * The index of the entry of `key`, whose hash is `hash`, of the `len` entries that begin with their keys,
+ * or `len` if none is of `key`.
  */
-static inline uint64_t ink_automaton_block_key_key_hash(const void* key) {
-  return ink_automaton_block_key_hash(0, *(ink_automaton_block_key_t const*)key);
+static inline size_t ink_builder_subroutine_table_find(
+  const ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  ink_builder_subroutine_t key,
+  uint64_t hash
+) {
+  if (slots->len == 0) {
+    return len;
+  }
+  // One slot is free, as the table is at most half full.
+  const unsigned char* data = entries;
+  size_t mask = slots->len - 1;
+  for (size_t i = ink_compiler_first_slot(hash, mask);; i = (i + 1) & mask) {
+    size_t slot = slots->items[i];
+    if (slot == 0) {
+      return len;
+    }
+    const unsigned char* entry = data + (slot - 1) * entry_size;
+    ink_builder_subroutine_t entry_key = *(ink_builder_subroutine_t const*)entry;
+    if (ink_builder_subroutine_equal(entry_key, key)) {
+      return slot - 1;
+    }
+  }
 }
 
 /**
- * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ * Adds the last of the `len` entries, whose key has `hash`, to `slots`, which has the others.
  */
-static inline bool ink_automaton_block_key_key_equal(const void* left, const void* right) {
-  return ink_automaton_block_key_equal(
-    *(ink_automaton_block_key_t const*)left,
-    *(ink_automaton_block_key_t const*)right
-  );
+static inline void ink_builder_subroutine_table_add(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  uint64_t hash
+) {
+  if (ink_compiler_slots_reserve(compiler, arena, slots, len)) {
+    const unsigned char* data = entries;
+    for (size_t i = 0; i + 1 < len; i++) {
+      const unsigned char* entry = data + i * entry_size;
+      ink_builder_subroutine_t entry_key = *(ink_builder_subroutine_t const*)entry;
+      ink_compiler_slots_put(slots, ink_builder_subroutine_key_hash(entry_key), i);
+    }
+  }
+  ink_compiler_slots_put(slots, hash, len - 1);
 }
 
 /**
- * The hash of the key at `key` (`ink_compiler_hash_t`).
+ * The hash of `key` in a hash table.
  */
-static inline uint64_t ink_automaton_head_key_key_hash(const void* key) {
-  return ink_automaton_head_key_hash(0, *(ink_automaton_head_key_t const*)key);
+static inline uint64_t ink_builder_trie_edge_key_hash(ink_builder_trie_edge_t key) {
+  return ink_builder_trie_edge_hash(0, key);
 }
 
 /**
- * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ * The index of the entry of `key`, whose hash is `hash`, of the `len` entries that begin with their keys,
+ * or `len` if none is of `key`.
  */
-static inline bool ink_automaton_head_key_key_equal(const void* left, const void* right) {
-  return ink_automaton_head_key_equal(*(ink_automaton_head_key_t const*)left, *(ink_automaton_head_key_t const*)right);
+static inline size_t ink_builder_trie_edge_table_find(
+  const ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  ink_builder_trie_edge_t key,
+  uint64_t hash
+) {
+  if (slots->len == 0) {
+    return len;
+  }
+  // One slot is free, as the table is at most half full.
+  const unsigned char* data = entries;
+  size_t mask = slots->len - 1;
+  for (size_t i = ink_compiler_first_slot(hash, mask);; i = (i + 1) & mask) {
+    size_t slot = slots->items[i];
+    if (slot == 0) {
+      return len;
+    }
+    const unsigned char* entry = data + (slot - 1) * entry_size;
+    ink_builder_trie_edge_t entry_key = *(ink_builder_trie_edge_t const*)entry;
+    if (ink_builder_trie_edge_equal(entry_key, key)) {
+      return slot - 1;
+    }
+  }
 }
 
 /**
- * The hash of the key at `key` (`ink_compiler_hash_t`).
+ * Adds the last of the `len` entries, whose key has `hash`, to `slots`, which has the others.
  */
-static inline uint64_t ink_automaton_copy_key_key_hash(const void* key) {
-  return ink_automaton_copy_key_hash(0, *(ink_automaton_copy_key_t const*)key);
+static inline void ink_builder_trie_edge_table_add(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  uint64_t hash
+) {
+  if (ink_compiler_slots_reserve(compiler, arena, slots, len)) {
+    const unsigned char* data = entries;
+    for (size_t i = 0; i + 1 < len; i++) {
+      const unsigned char* entry = data + i * entry_size;
+      ink_builder_trie_edge_t entry_key = *(ink_builder_trie_edge_t const*)entry;
+      ink_compiler_slots_put(slots, ink_builder_trie_edge_key_hash(entry_key), i);
+    }
+  }
+  ink_compiler_slots_put(slots, hash, len - 1);
 }
 
 /**
- * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ * The hash of `key` in a hash table.
  */
-static inline bool ink_automaton_copy_key_key_equal(const void* left, const void* right) {
-  return ink_automaton_copy_key_equal(*(ink_automaton_copy_key_t const*)left, *(ink_automaton_copy_key_t const*)right);
+static inline uint64_t ink_first_bytes_folded_str_key_hash(ink_first_bytes_folded_str_t key) {
+  return ink_first_bytes_folded_str_hash(0, key);
 }
 
 /**
- * The hash of the key at `key` (`ink_compiler_hash_t`).
+ * The index of the entry of `key`, whose hash is `hash`, of the `len` entries that begin with their keys,
+ * or `len` if none is of `key`.
  */
-static inline uint64_t ink_u32_key_hash(const void* key) {
-  return ink_compiler_hash_mix(0, (uint64_t)*(uint32_t const*)key);
+static inline size_t ink_first_bytes_folded_str_table_find(
+  const ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  ink_first_bytes_folded_str_t key,
+  uint64_t hash
+) {
+  if (slots->len == 0) {
+    return len;
+  }
+  // One slot is free, as the table is at most half full.
+  const unsigned char* data = entries;
+  size_t mask = slots->len - 1;
+  for (size_t i = ink_compiler_first_slot(hash, mask);; i = (i + 1) & mask) {
+    size_t slot = slots->items[i];
+    if (slot == 0) {
+      return len;
+    }
+    const unsigned char* entry = data + (slot - 1) * entry_size;
+    ink_first_bytes_folded_str_t entry_key = *(ink_first_bytes_folded_str_t const*)entry;
+    if (ink_first_bytes_folded_str_equal(entry_key, key)) {
+      return slot - 1;
+    }
+  }
 }
 
 /**
- * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ * Adds the last of the `len` entries, whose key has `hash`, to `slots`, which has the others.
  */
-static inline bool ink_u32_key_equal(const void* left, const void* right) {
-  return *(uint32_t const*)left == *(uint32_t const*)right;
+static inline void ink_first_bytes_folded_str_table_add(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  uint64_t hash
+) {
+  if (ink_compiler_slots_reserve(compiler, arena, slots, len)) {
+    const unsigned char* data = entries;
+    for (size_t i = 0; i + 1 < len; i++) {
+      const unsigned char* entry = data + i * entry_size;
+      ink_first_bytes_folded_str_t entry_key = *(ink_first_bytes_folded_str_t const*)entry;
+      ink_compiler_slots_put(slots, ink_first_bytes_folded_str_key_hash(entry_key), i);
+    }
+  }
+  ink_compiler_slots_put(slots, hash, len - 1);
 }
 
 /**
- * The hash of the key at `key` (`ink_compiler_hash_t`).
+ * The hash of `key` in a hash table.
  */
-static inline uint64_t ink_prefilter_literals_literal_place_key_hash(const void* key) {
-  return ink_prefilter_literals_literal_place_hash(0, *(ink_prefilter_literals_literal_place_t const*)key);
+static inline uint64_t ink_lengths_folded_str_key_hash(ink_lengths_folded_str_t key) {
+  return ink_lengths_folded_str_hash(0, key);
 }
 
 /**
- * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ * The index of the entry of `key`, whose hash is `hash`, of the `len` entries that begin with their keys,
+ * or `len` if none is of `key`.
  */
-static inline bool ink_prefilter_literals_literal_place_key_equal(const void* left, const void* right) {
-  return ink_prefilter_literals_literal_place_equal(
-    *(ink_prefilter_literals_literal_place_t const*)left,
-    *(ink_prefilter_literals_literal_place_t const*)right
-  );
+static inline size_t ink_lengths_folded_str_table_find(
+  const ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  ink_lengths_folded_str_t key,
+  uint64_t hash
+) {
+  if (slots->len == 0) {
+    return len;
+  }
+  // One slot is free, as the table is at most half full.
+  const unsigned char* data = entries;
+  size_t mask = slots->len - 1;
+  for (size_t i = ink_compiler_first_slot(hash, mask);; i = (i + 1) & mask) {
+    size_t slot = slots->items[i];
+    if (slot == 0) {
+      return len;
+    }
+    const unsigned char* entry = data + (slot - 1) * entry_size;
+    ink_lengths_folded_str_t entry_key = *(ink_lengths_folded_str_t const*)entry;
+    if (ink_lengths_folded_str_equal(entry_key, key)) {
+      return slot - 1;
+    }
+  }
 }
 
 /**
- * The hash of the key at `key` (`ink_compiler_hash_t`).
+ * Adds the last of the `len` entries, whose key has `hash`, to `slots`, which has the others.
  */
-static inline uint64_t ink_memo_locations_dep_array_key_hash(const void* key) {
-  return ink_memo_locations_dep_array_hash(0, *(ink_memo_locations_dep_array_t* const*)key);
+static inline void ink_lengths_folded_str_table_add(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  uint64_t hash
+) {
+  if (ink_compiler_slots_reserve(compiler, arena, slots, len)) {
+    const unsigned char* data = entries;
+    for (size_t i = 0; i + 1 < len; i++) {
+      const unsigned char* entry = data + i * entry_size;
+      ink_lengths_folded_str_t entry_key = *(ink_lengths_folded_str_t const*)entry;
+      ink_compiler_slots_put(slots, ink_lengths_folded_str_key_hash(entry_key), i);
+    }
+  }
+  ink_compiler_slots_put(slots, hash, len - 1);
 }
 
 /**
- * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ * The hash of `key` in a hash table.
  */
-static inline bool ink_memo_locations_dep_array_key_equal(const void* left, const void* right) {
-  return ink_memo_locations_dep_array_equal(
-    *(ink_memo_locations_dep_array_t* const*)left,
-    *(ink_memo_locations_dep_array_t* const*)right
-  );
+static inline uint64_t ink_automaton_block_key_key_hash(ink_automaton_block_key_t key) {
+  return ink_automaton_block_key_hash(0, key);
 }
 
 /**
- * The hash of the key at `key` (`ink_compiler_hash_t`).
+ * The index of the entry of `key`, whose hash is `hash`, of the `len` entries that begin with their keys,
+ * or `len` if none is of `key`.
  */
-static inline uint64_t ink_automaton_fold_way_key_hash(const void* key) {
-  return ink_automaton_fold_way_hash(0, *(ink_automaton_fold_way_t const*)key);
+static inline size_t ink_automaton_block_key_table_find(
+  const ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  ink_automaton_block_key_t key,
+  uint64_t hash
+) {
+  if (slots->len == 0) {
+    return len;
+  }
+  // One slot is free, as the table is at most half full.
+  const unsigned char* data = entries;
+  size_t mask = slots->len - 1;
+  for (size_t i = ink_compiler_first_slot(hash, mask);; i = (i + 1) & mask) {
+    size_t slot = slots->items[i];
+    if (slot == 0) {
+      return len;
+    }
+    const unsigned char* entry = data + (slot - 1) * entry_size;
+    ink_automaton_block_key_t entry_key = *(ink_automaton_block_key_t const*)entry;
+    if (ink_automaton_block_key_equal(entry_key, key)) {
+      return slot - 1;
+    }
+  }
 }
 
 /**
- * Whether the keys at `left` and `right` are equal (`ink_compiler_equal_t`).
+ * Adds the last of the `len` entries, whose key has `hash`, to `slots`, which has the others.
  */
-static inline bool ink_automaton_fold_way_key_equal(const void* left, const void* right) {
-  return ink_automaton_fold_way_equal(*(ink_automaton_fold_way_t const*)left, *(ink_automaton_fold_way_t const*)right);
+static inline void ink_automaton_block_key_table_add(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  uint64_t hash
+) {
+  if (ink_compiler_slots_reserve(compiler, arena, slots, len)) {
+    const unsigned char* data = entries;
+    for (size_t i = 0; i + 1 < len; i++) {
+      const unsigned char* entry = data + i * entry_size;
+      ink_automaton_block_key_t entry_key = *(ink_automaton_block_key_t const*)entry;
+      ink_compiler_slots_put(slots, ink_automaton_block_key_key_hash(entry_key), i);
+    }
+  }
+  ink_compiler_slots_put(slots, hash, len - 1);
+}
+
+/**
+ * The hash of `key` in a hash table.
+ */
+static inline uint64_t ink_automaton_head_key_key_hash(ink_automaton_head_key_t key) {
+  return ink_automaton_head_key_hash(0, key);
+}
+
+/**
+ * The index of the entry of `key`, whose hash is `hash`, of the `len` entries that begin with their keys,
+ * or `len` if none is of `key`.
+ */
+static inline size_t ink_automaton_head_key_table_find(
+  const ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  ink_automaton_head_key_t key,
+  uint64_t hash
+) {
+  if (slots->len == 0) {
+    return len;
+  }
+  // One slot is free, as the table is at most half full.
+  const unsigned char* data = entries;
+  size_t mask = slots->len - 1;
+  for (size_t i = ink_compiler_first_slot(hash, mask);; i = (i + 1) & mask) {
+    size_t slot = slots->items[i];
+    if (slot == 0) {
+      return len;
+    }
+    const unsigned char* entry = data + (slot - 1) * entry_size;
+    ink_automaton_head_key_t entry_key = *(ink_automaton_head_key_t const*)entry;
+    if (ink_automaton_head_key_equal(entry_key, key)) {
+      return slot - 1;
+    }
+  }
+}
+
+/**
+ * Adds the last of the `len` entries, whose key has `hash`, to `slots`, which has the others.
+ */
+static inline void ink_automaton_head_key_table_add(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  uint64_t hash
+) {
+  if (ink_compiler_slots_reserve(compiler, arena, slots, len)) {
+    const unsigned char* data = entries;
+    for (size_t i = 0; i + 1 < len; i++) {
+      const unsigned char* entry = data + i * entry_size;
+      ink_automaton_head_key_t entry_key = *(ink_automaton_head_key_t const*)entry;
+      ink_compiler_slots_put(slots, ink_automaton_head_key_key_hash(entry_key), i);
+    }
+  }
+  ink_compiler_slots_put(slots, hash, len - 1);
+}
+
+/**
+ * The hash of `key` in a hash table.
+ */
+static inline uint64_t ink_automaton_copy_key_key_hash(ink_automaton_copy_key_t key) {
+  return ink_automaton_copy_key_hash(0, key);
+}
+
+/**
+ * The index of the entry of `key`, whose hash is `hash`, of the `len` entries that begin with their keys,
+ * or `len` if none is of `key`.
+ */
+static inline size_t ink_automaton_copy_key_table_find(
+  const ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  ink_automaton_copy_key_t key,
+  uint64_t hash
+) {
+  if (slots->len == 0) {
+    return len;
+  }
+  // One slot is free, as the table is at most half full.
+  const unsigned char* data = entries;
+  size_t mask = slots->len - 1;
+  for (size_t i = ink_compiler_first_slot(hash, mask);; i = (i + 1) & mask) {
+    size_t slot = slots->items[i];
+    if (slot == 0) {
+      return len;
+    }
+    const unsigned char* entry = data + (slot - 1) * entry_size;
+    ink_automaton_copy_key_t entry_key = *(ink_automaton_copy_key_t const*)entry;
+    if (ink_automaton_copy_key_equal(entry_key, key)) {
+      return slot - 1;
+    }
+  }
+}
+
+/**
+ * Adds the last of the `len` entries, whose key has `hash`, to `slots`, which has the others.
+ */
+static inline void ink_automaton_copy_key_table_add(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  uint64_t hash
+) {
+  if (ink_compiler_slots_reserve(compiler, arena, slots, len)) {
+    const unsigned char* data = entries;
+    for (size_t i = 0; i + 1 < len; i++) {
+      const unsigned char* entry = data + i * entry_size;
+      ink_automaton_copy_key_t entry_key = *(ink_automaton_copy_key_t const*)entry;
+      ink_compiler_slots_put(slots, ink_automaton_copy_key_key_hash(entry_key), i);
+    }
+  }
+  ink_compiler_slots_put(slots, hash, len - 1);
+}
+
+/**
+ * The hash of `key` in a hash table.
+ */
+static inline uint64_t ink_u32_key_hash(uint32_t key) {
+  return ink_compiler_hash_mix(0, (uint64_t)key);
+}
+
+/**
+ * The index of the entry of `key`, whose hash is `hash`, of the `len` entries that begin with their keys,
+ * or `len` if none is of `key`.
+ */
+static inline size_t ink_u32_table_find(
+  const ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  uint32_t key,
+  uint64_t hash
+) {
+  if (slots->len == 0) {
+    return len;
+  }
+  // One slot is free, as the table is at most half full.
+  const unsigned char* data = entries;
+  size_t mask = slots->len - 1;
+  for (size_t i = ink_compiler_first_slot(hash, mask);; i = (i + 1) & mask) {
+    size_t slot = slots->items[i];
+    if (slot == 0) {
+      return len;
+    }
+    const unsigned char* entry = data + (slot - 1) * entry_size;
+    uint32_t entry_key = *(uint32_t const*)entry;
+    if (entry_key == key) {
+      return slot - 1;
+    }
+  }
+}
+
+/**
+ * Adds the last of the `len` entries, whose key has `hash`, to `slots`, which has the others.
+ */
+static inline void ink_u32_table_add(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  uint64_t hash
+) {
+  if (ink_compiler_slots_reserve(compiler, arena, slots, len)) {
+    const unsigned char* data = entries;
+    for (size_t i = 0; i + 1 < len; i++) {
+      const unsigned char* entry = data + i * entry_size;
+      uint32_t entry_key = *(uint32_t const*)entry;
+      ink_compiler_slots_put(slots, ink_u32_key_hash(entry_key), i);
+    }
+  }
+  ink_compiler_slots_put(slots, hash, len - 1);
+}
+
+/**
+ * The hash of `key` in a hash table.
+ */
+static inline uint64_t ink_prefilter_literals_literal_place_key_hash(ink_prefilter_literals_literal_place_t key) {
+  return ink_prefilter_literals_literal_place_hash(0, key);
+}
+
+/**
+ * The index of the entry of `key`, whose hash is `hash`, of the `len` entries that begin with their keys,
+ * or `len` if none is of `key`.
+ */
+static inline size_t ink_prefilter_literals_literal_place_table_find(
+  const ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  ink_prefilter_literals_literal_place_t key,
+  uint64_t hash
+) {
+  if (slots->len == 0) {
+    return len;
+  }
+  // One slot is free, as the table is at most half full.
+  const unsigned char* data = entries;
+  size_t mask = slots->len - 1;
+  for (size_t i = ink_compiler_first_slot(hash, mask);; i = (i + 1) & mask) {
+    size_t slot = slots->items[i];
+    if (slot == 0) {
+      return len;
+    }
+    const unsigned char* entry = data + (slot - 1) * entry_size;
+    ink_prefilter_literals_literal_place_t entry_key = *(ink_prefilter_literals_literal_place_t const*)entry;
+    if (ink_prefilter_literals_literal_place_equal(entry_key, key)) {
+      return slot - 1;
+    }
+  }
+}
+
+/**
+ * Adds the last of the `len` entries, whose key has `hash`, to `slots`, which has the others.
+ */
+static inline void ink_prefilter_literals_literal_place_table_add(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  uint64_t hash
+) {
+  if (ink_compiler_slots_reserve(compiler, arena, slots, len)) {
+    const unsigned char* data = entries;
+    for (size_t i = 0; i + 1 < len; i++) {
+      const unsigned char* entry = data + i * entry_size;
+      ink_prefilter_literals_literal_place_t entry_key = *(ink_prefilter_literals_literal_place_t const*)entry;
+      ink_compiler_slots_put(slots, ink_prefilter_literals_literal_place_key_hash(entry_key), i);
+    }
+  }
+  ink_compiler_slots_put(slots, hash, len - 1);
+}
+
+/**
+ * The hash of `key` in a hash table.
+ */
+static inline uint64_t ink_memo_locations_dep_array_key_hash(ink_memo_locations_dep_array_t* key) {
+  return ink_memo_locations_dep_array_hash(0, key);
+}
+
+/**
+ * The index of the entry of `key`, whose hash is `hash`, of the `len` entries that begin with their keys,
+ * or `len` if none is of `key`.
+ */
+static inline size_t ink_memo_locations_dep_array_table_find(
+  const ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  ink_memo_locations_dep_array_t* key,
+  uint64_t hash
+) {
+  if (slots->len == 0) {
+    return len;
+  }
+  // One slot is free, as the table is at most half full.
+  const unsigned char* data = entries;
+  size_t mask = slots->len - 1;
+  for (size_t i = ink_compiler_first_slot(hash, mask);; i = (i + 1) & mask) {
+    size_t slot = slots->items[i];
+    if (slot == 0) {
+      return len;
+    }
+    const unsigned char* entry = data + (slot - 1) * entry_size;
+    ink_memo_locations_dep_array_t* entry_key = *(ink_memo_locations_dep_array_t* const*)entry;
+    if (ink_memo_locations_dep_array_equal(entry_key, key)) {
+      return slot - 1;
+    }
+  }
+}
+
+/**
+ * Adds the last of the `len` entries, whose key has `hash`, to `slots`, which has the others.
+ */
+static inline void ink_memo_locations_dep_array_table_add(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  uint64_t hash
+) {
+  if (ink_compiler_slots_reserve(compiler, arena, slots, len)) {
+    const unsigned char* data = entries;
+    for (size_t i = 0; i + 1 < len; i++) {
+      const unsigned char* entry = data + i * entry_size;
+      ink_memo_locations_dep_array_t* entry_key = *(ink_memo_locations_dep_array_t* const*)entry;
+      ink_compiler_slots_put(slots, ink_memo_locations_dep_array_key_hash(entry_key), i);
+    }
+  }
+  ink_compiler_slots_put(slots, hash, len - 1);
+}
+
+/**
+ * The hash of `key` in a hash table.
+ */
+static inline uint64_t ink_automaton_fold_way_key_hash(ink_automaton_fold_way_t key) {
+  return ink_automaton_fold_way_hash(0, key);
+}
+
+/**
+ * The index of the entry of `key`, whose hash is `hash`, of the `len` entries that begin with their keys,
+ * or `len` if none is of `key`.
+ */
+static inline size_t ink_automaton_fold_way_table_find(
+  const ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  ink_automaton_fold_way_t key,
+  uint64_t hash
+) {
+  if (slots->len == 0) {
+    return len;
+  }
+  // One slot is free, as the table is at most half full.
+  const unsigned char* data = entries;
+  size_t mask = slots->len - 1;
+  for (size_t i = ink_compiler_first_slot(hash, mask);; i = (i + 1) & mask) {
+    size_t slot = slots->items[i];
+    if (slot == 0) {
+      return len;
+    }
+    const unsigned char* entry = data + (slot - 1) * entry_size;
+    ink_automaton_fold_way_t entry_key = *(ink_automaton_fold_way_t const*)entry;
+    if (ink_automaton_fold_way_equal(entry_key, key)) {
+      return slot - 1;
+    }
+  }
+}
+
+/**
+ * Adds the last of the `len` entries, whose key has `hash`, to `slots`, which has the others.
+ */
+static inline void ink_automaton_fold_way_table_add(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_compiler_slots_t* slots,
+  const void* entries,
+  size_t len,
+  size_t entry_size,
+  uint64_t hash
+) {
+  if (ink_compiler_slots_reserve(compiler, arena, slots, len)) {
+    const unsigned char* data = entries;
+    for (size_t i = 0; i + 1 < len; i++) {
+      const unsigned char* entry = data + i * entry_size;
+      ink_automaton_fold_way_t entry_key = *(ink_automaton_fold_way_t const*)entry;
+      ink_compiler_slots_put(slots, ink_automaton_fold_way_key_hash(entry_key), i);
+    }
+  }
+  ink_compiler_slots_put(slots, hash, len - 1);
 }
 
 /**
@@ -7116,28 +7877,55 @@ static inline size_t ink_case_folds_table_key_to_u32_array_array_map_index(
   const ink_case_folds_table_key_to_u32_array_array_map_t* table,
   ink_case_folds_table_key_t key
 ) {
-  return ink_compiler_table_find(
+  return ink_case_folds_table_key_table_find(
     &table->slots,
     table->entries,
     table->len,
     sizeof(ink_case_folds_table_key_to_u32_array_array_map_entry_t),
-    &key,
-    ink_case_folds_table_key_key_hash,
-    ink_case_folds_table_key_key_equal
+    key,
+    ink_case_folds_table_key_key_hash(key)
   );
 }
 
 /**
- * Sets `value` for `key` in `map` (`map[key] = value`).
+ * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
+ * in `hash`.
  */
-static inline void ink_case_folds_table_key_to_u32_array_array_map_put(
+static inline size_t ink_case_folds_table_key_to_u32_array_array_map_find(
+  const ink_case_folds_table_key_to_u32_array_array_map_t* map,
+  ink_case_folds_table_key_t key,
+  uint64_t* hash
+) {
+  *hash = ink_case_folds_table_key_key_hash(key);
+  return ink_case_folds_table_key_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_case_folds_table_key_to_u32_array_array_map_entry_t),
+    key,
+    *hash
+  );
+}
+
+/**
+ * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
+ */
+static inline void ink_case_folds_table_key_to_u32_array_array_map_put_with_hash(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_table_key_to_u32_array_array_map_t* map,
   ink_case_folds_table_key_t key,
+  uint64_t hash,
   ink_u32_array_array_t* value
 ) {
-  size_t index = ink_case_folds_table_key_to_u32_array_array_map_index(map, key);
+  size_t index = ink_case_folds_table_key_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_case_folds_table_key_to_u32_array_array_map_entry_t),
+    key,
+    hash
+  );
   if (index < map->len) {
     map->entries[index].value = value;
     return;
@@ -7155,14 +7943,34 @@ static inline void ink_case_folds_table_key_to_u32_array_array_map_put(
     map->entries = (ink_case_folds_table_key_to_u32_array_array_map_entry_t*)entries;
   }
   map->entries[map->len++] = (ink_case_folds_table_key_to_u32_array_array_map_entry_t){key, value};
-  ink_compiler_table_add(
+  ink_case_folds_table_key_table_add(
     compiler,
     arena,
     &map->slots,
     map->entries,
     map->len,
     sizeof(ink_case_folds_table_key_to_u32_array_array_map_entry_t),
-    ink_case_folds_table_key_key_hash
+    hash
+  );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline void ink_case_folds_table_key_to_u32_array_array_map_put(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_case_folds_table_key_to_u32_array_array_map_t* map,
+  ink_case_folds_table_key_t key,
+  ink_u32_array_array_t* value
+) {
+  ink_case_folds_table_key_to_u32_array_array_map_put_with_hash(
+    compiler,
+    arena,
+    map,
+    key,
+    ink_case_folds_table_key_key_hash(key),
+    value
   );
 }
 
@@ -7184,28 +7992,55 @@ static inline size_t ink_char_sets_prop_key_to_range_array_map_index(
   const ink_char_sets_prop_key_to_range_array_map_t* table,
   ink_char_sets_prop_key_t key
 ) {
-  return ink_compiler_table_find(
+  return ink_char_sets_prop_key_table_find(
     &table->slots,
     table->entries,
     table->len,
     sizeof(ink_char_sets_prop_key_to_range_array_map_entry_t),
-    &key,
-    ink_char_sets_prop_key_key_hash,
-    ink_char_sets_prop_key_key_equal
+    key,
+    ink_char_sets_prop_key_key_hash(key)
   );
 }
 
 /**
- * Sets `value` for `key` in `map` (`map[key] = value`).
+ * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
+ * in `hash`.
  */
-static inline void ink_char_sets_prop_key_to_range_array_map_put(
+static inline size_t ink_char_sets_prop_key_to_range_array_map_find(
+  const ink_char_sets_prop_key_to_range_array_map_t* map,
+  ink_char_sets_prop_key_t key,
+  uint64_t* hash
+) {
+  *hash = ink_char_sets_prop_key_key_hash(key);
+  return ink_char_sets_prop_key_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_char_sets_prop_key_to_range_array_map_entry_t),
+    key,
+    *hash
+  );
+}
+
+/**
+ * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
+ */
+static inline void ink_char_sets_prop_key_to_range_array_map_put_with_hash(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_char_sets_prop_key_to_range_array_map_t* map,
   ink_char_sets_prop_key_t key,
+  uint64_t hash,
   ink_range_array_t* value
 ) {
-  size_t index = ink_char_sets_prop_key_to_range_array_map_index(map, key);
+  size_t index = ink_char_sets_prop_key_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_char_sets_prop_key_to_range_array_map_entry_t),
+    key,
+    hash
+  );
   if (index < map->len) {
     map->entries[index].value = value;
     return;
@@ -7223,14 +8058,34 @@ static inline void ink_char_sets_prop_key_to_range_array_map_put(
     map->entries = (ink_char_sets_prop_key_to_range_array_map_entry_t*)entries;
   }
   map->entries[map->len++] = (ink_char_sets_prop_key_to_range_array_map_entry_t){key, value};
-  ink_compiler_table_add(
+  ink_char_sets_prop_key_table_add(
     compiler,
     arena,
     &map->slots,
     map->entries,
     map->len,
     sizeof(ink_char_sets_prop_key_to_range_array_map_entry_t),
-    ink_char_sets_prop_key_key_hash
+    hash
+  );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline void ink_char_sets_prop_key_to_range_array_map_put(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_char_sets_prop_key_to_range_array_map_t* map,
+  ink_char_sets_prop_key_t key,
+  ink_range_array_t* value
+) {
+  ink_char_sets_prop_key_to_range_array_map_put_with_hash(
+    compiler,
+    arena,
+    map,
+    key,
+    ink_char_sets_prop_key_key_hash(key),
+    value
   );
 }
 
@@ -7249,14 +8104,64 @@ ink_usize_to_range_array_map_new(ink_compiler_t* compiler, ink_arena_t* arena) {
  * The index of the entry of `key` in `table`, or the number of its entries if it has none.
  */
 static inline size_t ink_usize_to_range_array_map_index(const ink_usize_to_range_array_map_t* table, size_t key) {
-  return ink_compiler_table_find(
+  return ink_usize_table_find(
     &table->slots,
     table->entries,
     table->len,
     sizeof(ink_usize_to_range_array_map_entry_t),
-    &key,
-    ink_usize_key_hash,
-    ink_usize_key_equal
+    key,
+    ink_usize_key_hash(key)
+  );
+}
+
+/**
+ * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
+ * in `hash`.
+ */
+static inline size_t
+ink_usize_to_range_array_map_find(const ink_usize_to_range_array_map_t* map, size_t key, uint64_t* hash) {
+  *hash = ink_usize_key_hash(key);
+  return ink_usize_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_usize_to_range_array_map_entry_t),
+    key,
+    *hash
+  );
+}
+
+/**
+ * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
+ */
+static inline void ink_usize_to_range_array_map_put_with_hash(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_usize_to_range_array_map_t* map,
+  size_t key,
+  uint64_t hash,
+  ink_range_array_t* value
+) {
+  size_t index =
+    ink_usize_table_find(&map->slots, map->entries, map->len, sizeof(ink_usize_to_range_array_map_entry_t), key, hash);
+  if (index < map->len) {
+    map->entries[index].value = value;
+    return;
+  }
+  if (map->len == map->cap) {
+    void* entries = map->entries;
+    ink_compiler_grow(compiler, arena, &entries, &map->cap, map->len + 1, sizeof(ink_usize_to_range_array_map_entry_t));
+    map->entries = (ink_usize_to_range_array_map_entry_t*)entries;
+  }
+  map->entries[map->len++] = (ink_usize_to_range_array_map_entry_t){key, value};
+  ink_usize_table_add(
+    compiler,
+    arena,
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_usize_to_range_array_map_entry_t),
+    hash
   );
 }
 
@@ -7270,26 +8175,7 @@ static inline void ink_usize_to_range_array_map_put(
   size_t key,
   ink_range_array_t* value
 ) {
-  size_t index = ink_usize_to_range_array_map_index(map, key);
-  if (index < map->len) {
-    map->entries[index].value = value;
-    return;
-  }
-  if (map->len == map->cap) {
-    void* entries = map->entries;
-    ink_compiler_grow(compiler, arena, &entries, &map->cap, map->len + 1, sizeof(ink_usize_to_range_array_map_entry_t));
-    map->entries = (ink_usize_to_range_array_map_entry_t*)entries;
-  }
-  map->entries[map->len++] = (ink_usize_to_range_array_map_entry_t){key, value};
-  ink_compiler_table_add(
-    compiler,
-    arena,
-    &map->slots,
-    map->entries,
-    map->len,
-    sizeof(ink_usize_to_range_array_map_entry_t),
-    ink_usize_key_hash
-  );
+  ink_usize_to_range_array_map_put_with_hash(compiler, arena, map, key, ink_usize_key_hash(key), value);
 }
 
 /**
@@ -7308,28 +8194,52 @@ ink_usize_to_char_sets_char_set_map_new(ink_compiler_t* compiler, ink_arena_t* a
  */
 static inline size_t
 ink_usize_to_char_sets_char_set_map_index(const ink_usize_to_char_sets_char_set_map_t* table, size_t key) {
-  return ink_compiler_table_find(
+  return ink_usize_table_find(
     &table->slots,
     table->entries,
     table->len,
     sizeof(ink_usize_to_char_sets_char_set_map_entry_t),
-    &key,
-    ink_usize_key_hash,
-    ink_usize_key_equal
+    key,
+    ink_usize_key_hash(key)
   );
 }
 
 /**
- * Sets `value` for `key` in `map` (`map[key] = value`).
+ * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
+ * in `hash`.
  */
-static inline void ink_usize_to_char_sets_char_set_map_put(
+static inline size_t
+ink_usize_to_char_sets_char_set_map_find(const ink_usize_to_char_sets_char_set_map_t* map, size_t key, uint64_t* hash) {
+  *hash = ink_usize_key_hash(key);
+  return ink_usize_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_usize_to_char_sets_char_set_map_entry_t),
+    key,
+    *hash
+  );
+}
+
+/**
+ * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
+ */
+static inline void ink_usize_to_char_sets_char_set_map_put_with_hash(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_usize_to_char_sets_char_set_map_t* map,
   size_t key,
+  uint64_t hash,
   ink_char_sets_char_set_t value
 ) {
-  size_t index = ink_usize_to_char_sets_char_set_map_index(map, key);
+  size_t index = ink_usize_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_usize_to_char_sets_char_set_map_entry_t),
+    key,
+    hash
+  );
   if (index < map->len) {
     map->entries[index].value = value;
     return;
@@ -7347,15 +8257,28 @@ static inline void ink_usize_to_char_sets_char_set_map_put(
     map->entries = (ink_usize_to_char_sets_char_set_map_entry_t*)entries;
   }
   map->entries[map->len++] = (ink_usize_to_char_sets_char_set_map_entry_t){key, value};
-  ink_compiler_table_add(
+  ink_usize_table_add(
     compiler,
     arena,
     &map->slots,
     map->entries,
     map->len,
     sizeof(ink_usize_to_char_sets_char_set_map_entry_t),
-    ink_usize_key_hash
+    hash
   );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline void ink_usize_to_char_sets_char_set_map_put(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_usize_to_char_sets_char_set_map_t* map,
+  size_t key,
+  ink_char_sets_char_set_t value
+) {
+  ink_usize_to_char_sets_char_set_map_put_with_hash(compiler, arena, map, key, ink_usize_key_hash(key), value);
 }
 
 /**
@@ -7373,14 +8296,70 @@ ink_u32_array_to_usize_map_new(ink_compiler_t* compiler, ink_arena_t* arena) {
  * The index of the entry of `key` in `table`, or the number of its entries if it has none.
  */
 static inline size_t ink_u32_array_to_usize_map_index(const ink_u32_array_to_usize_map_t* table, ink_u32_array_t* key) {
-  return ink_compiler_table_find(
+  return ink_u32_array_table_find(
     &table->slots,
     table->entries,
     table->len,
     sizeof(ink_u32_array_to_usize_map_entry_t),
-    &key,
-    ink_u32_array_key_hash,
-    ink_u32_array_key_equal
+    key,
+    ink_u32_array_key_hash(key)
+  );
+}
+
+/**
+ * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
+ * in `hash`.
+ */
+static inline size_t
+ink_u32_array_to_usize_map_find(const ink_u32_array_to_usize_map_t* map, ink_u32_array_t* key, uint64_t* hash) {
+  *hash = ink_u32_array_key_hash(key);
+  return ink_u32_array_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_u32_array_to_usize_map_entry_t),
+    key,
+    *hash
+  );
+}
+
+/**
+ * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
+ */
+static inline void ink_u32_array_to_usize_map_put_with_hash(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_u32_array_to_usize_map_t* map,
+  ink_u32_array_t* key,
+  uint64_t hash,
+  size_t value
+) {
+  size_t index = ink_u32_array_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_u32_array_to_usize_map_entry_t),
+    key,
+    hash
+  );
+  if (index < map->len) {
+    map->entries[index].value = value;
+    return;
+  }
+  if (map->len == map->cap) {
+    void* entries = map->entries;
+    ink_compiler_grow(compiler, arena, &entries, &map->cap, map->len + 1, sizeof(ink_u32_array_to_usize_map_entry_t));
+    map->entries = (ink_u32_array_to_usize_map_entry_t*)entries;
+  }
+  map->entries[map->len++] = (ink_u32_array_to_usize_map_entry_t){key, value};
+  ink_u32_array_table_add(
+    compiler,
+    arena,
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_u32_array_to_usize_map_entry_t),
+    hash
   );
 }
 
@@ -7394,26 +8373,7 @@ static inline void ink_u32_array_to_usize_map_put(
   ink_u32_array_t* key,
   size_t value
 ) {
-  size_t index = ink_u32_array_to_usize_map_index(map, key);
-  if (index < map->len) {
-    map->entries[index].value = value;
-    return;
-  }
-  if (map->len == map->cap) {
-    void* entries = map->entries;
-    ink_compiler_grow(compiler, arena, &entries, &map->cap, map->len + 1, sizeof(ink_u32_array_to_usize_map_entry_t));
-    map->entries = (ink_u32_array_to_usize_map_entry_t*)entries;
-  }
-  map->entries[map->len++] = (ink_u32_array_to_usize_map_entry_t){key, value};
-  ink_compiler_table_add(
-    compiler,
-    arena,
-    &map->slots,
-    map->entries,
-    map->len,
-    sizeof(ink_u32_array_to_usize_map_entry_t),
-    ink_u32_array_key_hash
-  );
+  ink_u32_array_to_usize_map_put_with_hash(compiler, arena, map, key, ink_u32_array_key_hash(key), value);
 }
 
 /**
@@ -7430,14 +8390,64 @@ static inline ink_u8_array_to_usize_map_t* ink_u8_array_to_usize_map_new(ink_com
  * The index of the entry of `key` in `table`, or the number of its entries if it has none.
  */
 static inline size_t ink_u8_array_to_usize_map_index(const ink_u8_array_to_usize_map_t* table, ink_u8_array_t* key) {
-  return ink_compiler_table_find(
+  return ink_u8_array_table_find(
     &table->slots,
     table->entries,
     table->len,
     sizeof(ink_u8_array_to_usize_map_entry_t),
-    &key,
-    ink_u8_array_key_hash,
-    ink_u8_array_key_equal
+    key,
+    ink_u8_array_key_hash(key)
+  );
+}
+
+/**
+ * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
+ * in `hash`.
+ */
+static inline size_t
+ink_u8_array_to_usize_map_find(const ink_u8_array_to_usize_map_t* map, ink_u8_array_t* key, uint64_t* hash) {
+  *hash = ink_u8_array_key_hash(key);
+  return ink_u8_array_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_u8_array_to_usize_map_entry_t),
+    key,
+    *hash
+  );
+}
+
+/**
+ * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
+ */
+static inline void ink_u8_array_to_usize_map_put_with_hash(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_u8_array_to_usize_map_t* map,
+  ink_u8_array_t* key,
+  uint64_t hash,
+  size_t value
+) {
+  size_t index =
+    ink_u8_array_table_find(&map->slots, map->entries, map->len, sizeof(ink_u8_array_to_usize_map_entry_t), key, hash);
+  if (index < map->len) {
+    map->entries[index].value = value;
+    return;
+  }
+  if (map->len == map->cap) {
+    void* entries = map->entries;
+    ink_compiler_grow(compiler, arena, &entries, &map->cap, map->len + 1, sizeof(ink_u8_array_to_usize_map_entry_t));
+    map->entries = (ink_u8_array_to_usize_map_entry_t*)entries;
+  }
+  map->entries[map->len++] = (ink_u8_array_to_usize_map_entry_t){key, value};
+  ink_u8_array_table_add(
+    compiler,
+    arena,
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_u8_array_to_usize_map_entry_t),
+    hash
   );
 }
 
@@ -7451,26 +8461,7 @@ static inline void ink_u8_array_to_usize_map_put(
   ink_u8_array_t* key,
   size_t value
 ) {
-  size_t index = ink_u8_array_to_usize_map_index(map, key);
-  if (index < map->len) {
-    map->entries[index].value = value;
-    return;
-  }
-  if (map->len == map->cap) {
-    void* entries = map->entries;
-    ink_compiler_grow(compiler, arena, &entries, &map->cap, map->len + 1, sizeof(ink_u8_array_to_usize_map_entry_t));
-    map->entries = (ink_u8_array_to_usize_map_entry_t*)entries;
-  }
-  map->entries[map->len++] = (ink_u8_array_to_usize_map_entry_t){key, value};
-  ink_compiler_table_add(
-    compiler,
-    arena,
-    &map->slots,
-    map->entries,
-    map->len,
-    sizeof(ink_u8_array_to_usize_map_entry_t),
-    ink_u8_array_key_hash
-  );
+  ink_u8_array_to_usize_map_put_with_hash(compiler, arena, map, key, ink_u8_array_key_hash(key), value);
 }
 
 /**
@@ -7487,14 +8478,64 @@ static inline ink_ir_fold_to_usize_map_t* ink_ir_fold_to_usize_map_new(ink_compi
  * The index of the entry of `key` in `table`, or the number of its entries if it has none.
  */
 static inline size_t ink_ir_fold_to_usize_map_index(const ink_ir_fold_to_usize_map_t* table, ink_ir_fold_t key) {
-  return ink_compiler_table_find(
+  return ink_ir_fold_table_find(
     &table->slots,
     table->entries,
     table->len,
     sizeof(ink_ir_fold_to_usize_map_entry_t),
-    &key,
-    ink_ir_fold_key_hash,
-    ink_ir_fold_key_equal
+    key,
+    ink_ir_fold_key_hash(key)
+  );
+}
+
+/**
+ * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
+ * in `hash`.
+ */
+static inline size_t
+ink_ir_fold_to_usize_map_find(const ink_ir_fold_to_usize_map_t* map, ink_ir_fold_t key, uint64_t* hash) {
+  *hash = ink_ir_fold_key_hash(key);
+  return ink_ir_fold_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_ir_fold_to_usize_map_entry_t),
+    key,
+    *hash
+  );
+}
+
+/**
+ * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
+ */
+static inline void ink_ir_fold_to_usize_map_put_with_hash(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_ir_fold_to_usize_map_t* map,
+  ink_ir_fold_t key,
+  uint64_t hash,
+  size_t value
+) {
+  size_t index =
+    ink_ir_fold_table_find(&map->slots, map->entries, map->len, sizeof(ink_ir_fold_to_usize_map_entry_t), key, hash);
+  if (index < map->len) {
+    map->entries[index].value = value;
+    return;
+  }
+  if (map->len == map->cap) {
+    void* entries = map->entries;
+    ink_compiler_grow(compiler, arena, &entries, &map->cap, map->len + 1, sizeof(ink_ir_fold_to_usize_map_entry_t));
+    map->entries = (ink_ir_fold_to_usize_map_entry_t*)entries;
+  }
+  map->entries[map->len++] = (ink_ir_fold_to_usize_map_entry_t){key, value};
+  ink_ir_fold_table_add(
+    compiler,
+    arena,
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_ir_fold_to_usize_map_entry_t),
+    hash
   );
 }
 
@@ -7508,26 +8549,7 @@ static inline void ink_ir_fold_to_usize_map_put(
   ink_ir_fold_t key,
   size_t value
 ) {
-  size_t index = ink_ir_fold_to_usize_map_index(map, key);
-  if (index < map->len) {
-    map->entries[index].value = value;
-    return;
-  }
-  if (map->len == map->cap) {
-    void* entries = map->entries;
-    ink_compiler_grow(compiler, arena, &entries, &map->cap, map->len + 1, sizeof(ink_ir_fold_to_usize_map_entry_t));
-    map->entries = (ink_ir_fold_to_usize_map_entry_t*)entries;
-  }
-  map->entries[map->len++] = (ink_ir_fold_to_usize_map_entry_t){key, value};
-  ink_compiler_table_add(
-    compiler,
-    arena,
-    &map->slots,
-    map->entries,
-    map->len,
-    sizeof(ink_ir_fold_to_usize_map_entry_t),
-    ink_ir_fold_key_hash
-  );
+  ink_ir_fold_to_usize_map_put_with_hash(compiler, arena, map, key, ink_ir_fold_key_hash(key), value);
 }
 
 /**
@@ -7546,14 +8568,70 @@ ink_range_array_to_usize_map_new(ink_compiler_t* compiler, ink_arena_t* arena) {
  */
 static inline size_t
 ink_range_array_to_usize_map_index(const ink_range_array_to_usize_map_t* table, ink_range_array_t* key) {
-  return ink_compiler_table_find(
+  return ink_range_array_table_find(
     &table->slots,
     table->entries,
     table->len,
     sizeof(ink_range_array_to_usize_map_entry_t),
-    &key,
-    ink_range_array_key_hash,
-    ink_range_array_key_equal
+    key,
+    ink_range_array_key_hash(key)
+  );
+}
+
+/**
+ * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
+ * in `hash`.
+ */
+static inline size_t
+ink_range_array_to_usize_map_find(const ink_range_array_to_usize_map_t* map, ink_range_array_t* key, uint64_t* hash) {
+  *hash = ink_range_array_key_hash(key);
+  return ink_range_array_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_range_array_to_usize_map_entry_t),
+    key,
+    *hash
+  );
+}
+
+/**
+ * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
+ */
+static inline void ink_range_array_to_usize_map_put_with_hash(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_range_array_to_usize_map_t* map,
+  ink_range_array_t* key,
+  uint64_t hash,
+  size_t value
+) {
+  size_t index = ink_range_array_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_range_array_to_usize_map_entry_t),
+    key,
+    hash
+  );
+  if (index < map->len) {
+    map->entries[index].value = value;
+    return;
+  }
+  if (map->len == map->cap) {
+    void* entries = map->entries;
+    ink_compiler_grow(compiler, arena, &entries, &map->cap, map->len + 1, sizeof(ink_range_array_to_usize_map_entry_t));
+    map->entries = (ink_range_array_to_usize_map_entry_t*)entries;
+  }
+  map->entries[map->len++] = (ink_range_array_to_usize_map_entry_t){key, value};
+  ink_range_array_table_add(
+    compiler,
+    arena,
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_range_array_to_usize_map_entry_t),
+    hash
   );
 }
 
@@ -7567,26 +8645,7 @@ static inline void ink_range_array_to_usize_map_put(
   ink_range_array_t* key,
   size_t value
 ) {
-  size_t index = ink_range_array_to_usize_map_index(map, key);
-  if (index < map->len) {
-    map->entries[index].value = value;
-    return;
-  }
-  if (map->len == map->cap) {
-    void* entries = map->entries;
-    ink_compiler_grow(compiler, arena, &entries, &map->cap, map->len + 1, sizeof(ink_range_array_to_usize_map_entry_t));
-    map->entries = (ink_range_array_to_usize_map_entry_t*)entries;
-  }
-  map->entries[map->len++] = (ink_range_array_to_usize_map_entry_t){key, value};
-  ink_compiler_table_add(
-    compiler,
-    arena,
-    &map->slots,
-    map->entries,
-    map->len,
-    sizeof(ink_range_array_to_usize_map_entry_t),
-    ink_range_array_key_hash
-  );
+  ink_range_array_to_usize_map_put_with_hash(compiler, arena, map, key, ink_range_array_key_hash(key), value);
 }
 
 /**
@@ -7607,28 +8666,55 @@ static inline size_t ink_builder_subroutine_to_usize_map_index(
   const ink_builder_subroutine_to_usize_map_t* table,
   ink_builder_subroutine_t key
 ) {
-  return ink_compiler_table_find(
+  return ink_builder_subroutine_table_find(
     &table->slots,
     table->entries,
     table->len,
     sizeof(ink_builder_subroutine_to_usize_map_entry_t),
-    &key,
-    ink_builder_subroutine_key_hash,
-    ink_builder_subroutine_key_equal
+    key,
+    ink_builder_subroutine_key_hash(key)
   );
 }
 
 /**
- * Sets `value` for `key` in `map` (`map[key] = value`).
+ * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
+ * in `hash`.
  */
-static inline void ink_builder_subroutine_to_usize_map_put(
+static inline size_t ink_builder_subroutine_to_usize_map_find(
+  const ink_builder_subroutine_to_usize_map_t* map,
+  ink_builder_subroutine_t key,
+  uint64_t* hash
+) {
+  *hash = ink_builder_subroutine_key_hash(key);
+  return ink_builder_subroutine_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_builder_subroutine_to_usize_map_entry_t),
+    key,
+    *hash
+  );
+}
+
+/**
+ * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
+ */
+static inline void ink_builder_subroutine_to_usize_map_put_with_hash(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_builder_subroutine_to_usize_map_t* map,
   ink_builder_subroutine_t key,
+  uint64_t hash,
   size_t value
 ) {
-  size_t index = ink_builder_subroutine_to_usize_map_index(map, key);
+  size_t index = ink_builder_subroutine_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_builder_subroutine_to_usize_map_entry_t),
+    key,
+    hash
+  );
   if (index < map->len) {
     map->entries[index].value = value;
     return;
@@ -7646,14 +8732,34 @@ static inline void ink_builder_subroutine_to_usize_map_put(
     map->entries = (ink_builder_subroutine_to_usize_map_entry_t*)entries;
   }
   map->entries[map->len++] = (ink_builder_subroutine_to_usize_map_entry_t){key, value};
-  ink_compiler_table_add(
+  ink_builder_subroutine_table_add(
     compiler,
     arena,
     &map->slots,
     map->entries,
     map->len,
     sizeof(ink_builder_subroutine_to_usize_map_entry_t),
-    ink_builder_subroutine_key_hash
+    hash
+  );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline void ink_builder_subroutine_to_usize_map_put(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_builder_subroutine_to_usize_map_t* map,
+  ink_builder_subroutine_t key,
+  size_t value
+) {
+  ink_builder_subroutine_to_usize_map_put_with_hash(
+    compiler,
+    arena,
+    map,
+    key,
+    ink_builder_subroutine_key_hash(key),
+    value
   );
 }
 
@@ -7675,28 +8781,55 @@ static inline size_t ink_builder_trie_edge_to_usize_map_index(
   const ink_builder_trie_edge_to_usize_map_t* table,
   ink_builder_trie_edge_t key
 ) {
-  return ink_compiler_table_find(
+  return ink_builder_trie_edge_table_find(
     &table->slots,
     table->entries,
     table->len,
     sizeof(ink_builder_trie_edge_to_usize_map_entry_t),
-    &key,
-    ink_builder_trie_edge_key_hash,
-    ink_builder_trie_edge_key_equal
+    key,
+    ink_builder_trie_edge_key_hash(key)
   );
 }
 
 /**
- * Sets `value` for `key` in `map` (`map[key] = value`).
+ * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
+ * in `hash`.
  */
-static inline void ink_builder_trie_edge_to_usize_map_put(
+static inline size_t ink_builder_trie_edge_to_usize_map_find(
+  const ink_builder_trie_edge_to_usize_map_t* map,
+  ink_builder_trie_edge_t key,
+  uint64_t* hash
+) {
+  *hash = ink_builder_trie_edge_key_hash(key);
+  return ink_builder_trie_edge_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_builder_trie_edge_to_usize_map_entry_t),
+    key,
+    *hash
+  );
+}
+
+/**
+ * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
+ */
+static inline void ink_builder_trie_edge_to_usize_map_put_with_hash(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_builder_trie_edge_to_usize_map_t* map,
   ink_builder_trie_edge_t key,
+  uint64_t hash,
   size_t value
 ) {
-  size_t index = ink_builder_trie_edge_to_usize_map_index(map, key);
+  size_t index = ink_builder_trie_edge_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_builder_trie_edge_to_usize_map_entry_t),
+    key,
+    hash
+  );
   if (index < map->len) {
     map->entries[index].value = value;
     return;
@@ -7714,14 +8847,34 @@ static inline void ink_builder_trie_edge_to_usize_map_put(
     map->entries = (ink_builder_trie_edge_to_usize_map_entry_t*)entries;
   }
   map->entries[map->len++] = (ink_builder_trie_edge_to_usize_map_entry_t){key, value};
-  ink_compiler_table_add(
+  ink_builder_trie_edge_table_add(
     compiler,
     arena,
     &map->slots,
     map->entries,
     map->len,
     sizeof(ink_builder_trie_edge_to_usize_map_entry_t),
-    ink_builder_trie_edge_key_hash
+    hash
+  );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline void ink_builder_trie_edge_to_usize_map_put(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_builder_trie_edge_to_usize_map_t* map,
+  ink_builder_trie_edge_t key,
+  size_t value
+) {
+  ink_builder_trie_edge_to_usize_map_put_with_hash(
+    compiler,
+    arena,
+    map,
+    key,
+    ink_builder_trie_edge_key_hash(key),
+    value
   );
 }
 
@@ -7741,28 +8894,55 @@ ink_usize_to_first_bytes_byte_set_map_new(ink_compiler_t* compiler, ink_arena_t*
  */
 static inline size_t
 ink_usize_to_first_bytes_byte_set_map_index(const ink_usize_to_first_bytes_byte_set_map_t* table, size_t key) {
-  return ink_compiler_table_find(
+  return ink_usize_table_find(
     &table->slots,
     table->entries,
     table->len,
     sizeof(ink_usize_to_first_bytes_byte_set_map_entry_t),
-    &key,
-    ink_usize_key_hash,
-    ink_usize_key_equal
+    key,
+    ink_usize_key_hash(key)
   );
 }
 
 /**
- * Sets `value` for `key` in `map` (`map[key] = value`).
+ * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
+ * in `hash`.
  */
-static inline void ink_usize_to_first_bytes_byte_set_map_put(
+static inline size_t ink_usize_to_first_bytes_byte_set_map_find(
+  const ink_usize_to_first_bytes_byte_set_map_t* map,
+  size_t key,
+  uint64_t* hash
+) {
+  *hash = ink_usize_key_hash(key);
+  return ink_usize_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_usize_to_first_bytes_byte_set_map_entry_t),
+    key,
+    *hash
+  );
+}
+
+/**
+ * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
+ */
+static inline void ink_usize_to_first_bytes_byte_set_map_put_with_hash(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_usize_to_first_bytes_byte_set_map_t* map,
   size_t key,
+  uint64_t hash,
   ink_first_bytes_byte_set_t value
 ) {
-  size_t index = ink_usize_to_first_bytes_byte_set_map_index(map, key);
+  size_t index = ink_usize_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_usize_to_first_bytes_byte_set_map_entry_t),
+    key,
+    hash
+  );
   if (index < map->len) {
     map->entries[index].value = value;
     return;
@@ -7780,15 +8960,28 @@ static inline void ink_usize_to_first_bytes_byte_set_map_put(
     map->entries = (ink_usize_to_first_bytes_byte_set_map_entry_t*)entries;
   }
   map->entries[map->len++] = (ink_usize_to_first_bytes_byte_set_map_entry_t){key, value};
-  ink_compiler_table_add(
+  ink_usize_table_add(
     compiler,
     arena,
     &map->slots,
     map->entries,
     map->len,
     sizeof(ink_usize_to_first_bytes_byte_set_map_entry_t),
-    ink_usize_key_hash
+    hash
   );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline void ink_usize_to_first_bytes_byte_set_map_put(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_usize_to_first_bytes_byte_set_map_t* map,
+  size_t key,
+  ink_first_bytes_byte_set_t value
+) {
+  ink_usize_to_first_bytes_byte_set_map_put_with_hash(compiler, arena, map, key, ink_usize_key_hash(key), value);
 }
 
 /**
@@ -7810,28 +9003,55 @@ static inline size_t ink_first_bytes_folded_str_to_first_bytes_byte_set_map_inde
   const ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t* table,
   ink_first_bytes_folded_str_t key
 ) {
-  return ink_compiler_table_find(
+  return ink_first_bytes_folded_str_table_find(
     &table->slots,
     table->entries,
     table->len,
     sizeof(ink_first_bytes_folded_str_to_first_bytes_byte_set_map_entry_t),
-    &key,
-    ink_first_bytes_folded_str_key_hash,
-    ink_first_bytes_folded_str_key_equal
+    key,
+    ink_first_bytes_folded_str_key_hash(key)
   );
 }
 
 /**
- * Sets `value` for `key` in `map` (`map[key] = value`).
+ * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
+ * in `hash`.
  */
-static inline void ink_first_bytes_folded_str_to_first_bytes_byte_set_map_put(
+static inline size_t ink_first_bytes_folded_str_to_first_bytes_byte_set_map_find(
+  const ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t* map,
+  ink_first_bytes_folded_str_t key,
+  uint64_t* hash
+) {
+  *hash = ink_first_bytes_folded_str_key_hash(key);
+  return ink_first_bytes_folded_str_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_first_bytes_folded_str_to_first_bytes_byte_set_map_entry_t),
+    key,
+    *hash
+  );
+}
+
+/**
+ * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
+ */
+static inline void ink_first_bytes_folded_str_to_first_bytes_byte_set_map_put_with_hash(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t* map,
   ink_first_bytes_folded_str_t key,
+  uint64_t hash,
   ink_first_bytes_byte_set_t value
 ) {
-  size_t index = ink_first_bytes_folded_str_to_first_bytes_byte_set_map_index(map, key);
+  size_t index = ink_first_bytes_folded_str_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_first_bytes_folded_str_to_first_bytes_byte_set_map_entry_t),
+    key,
+    hash
+  );
   if (index < map->len) {
     map->entries[index].value = value;
     return;
@@ -7849,14 +9069,34 @@ static inline void ink_first_bytes_folded_str_to_first_bytes_byte_set_map_put(
     map->entries = (ink_first_bytes_folded_str_to_first_bytes_byte_set_map_entry_t*)entries;
   }
   map->entries[map->len++] = (ink_first_bytes_folded_str_to_first_bytes_byte_set_map_entry_t){key, value};
-  ink_compiler_table_add(
+  ink_first_bytes_folded_str_table_add(
     compiler,
     arena,
     &map->slots,
     map->entries,
     map->len,
     sizeof(ink_first_bytes_folded_str_to_first_bytes_byte_set_map_entry_t),
-    ink_first_bytes_folded_str_key_hash
+    hash
+  );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline void ink_first_bytes_folded_str_to_first_bytes_byte_set_map_put(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t* map,
+  ink_first_bytes_folded_str_t key,
+  ink_first_bytes_byte_set_t value
+) {
+  ink_first_bytes_folded_str_to_first_bytes_byte_set_map_put_with_hash(
+    compiler,
+    arena,
+    map,
+    key,
+    ink_first_bytes_folded_str_key_hash(key),
+    value
   );
 }
 
@@ -7878,28 +9118,55 @@ static inline size_t ink_lengths_folded_str_to_lengths_length_map_index(
   const ink_lengths_folded_str_to_lengths_length_map_t* table,
   ink_lengths_folded_str_t key
 ) {
-  return ink_compiler_table_find(
+  return ink_lengths_folded_str_table_find(
     &table->slots,
     table->entries,
     table->len,
     sizeof(ink_lengths_folded_str_to_lengths_length_map_entry_t),
-    &key,
-    ink_lengths_folded_str_key_hash,
-    ink_lengths_folded_str_key_equal
+    key,
+    ink_lengths_folded_str_key_hash(key)
   );
 }
 
 /**
- * Sets `value` for `key` in `map` (`map[key] = value`).
+ * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
+ * in `hash`.
  */
-static inline void ink_lengths_folded_str_to_lengths_length_map_put(
+static inline size_t ink_lengths_folded_str_to_lengths_length_map_find(
+  const ink_lengths_folded_str_to_lengths_length_map_t* map,
+  ink_lengths_folded_str_t key,
+  uint64_t* hash
+) {
+  *hash = ink_lengths_folded_str_key_hash(key);
+  return ink_lengths_folded_str_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_lengths_folded_str_to_lengths_length_map_entry_t),
+    key,
+    *hash
+  );
+}
+
+/**
+ * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
+ */
+static inline void ink_lengths_folded_str_to_lengths_length_map_put_with_hash(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_lengths_folded_str_to_lengths_length_map_t* map,
   ink_lengths_folded_str_t key,
+  uint64_t hash,
   ink_lengths_length_t value
 ) {
-  size_t index = ink_lengths_folded_str_to_lengths_length_map_index(map, key);
+  size_t index = ink_lengths_folded_str_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_lengths_folded_str_to_lengths_length_map_entry_t),
+    key,
+    hash
+  );
   if (index < map->len) {
     map->entries[index].value = value;
     return;
@@ -7917,14 +9184,34 @@ static inline void ink_lengths_folded_str_to_lengths_length_map_put(
     map->entries = (ink_lengths_folded_str_to_lengths_length_map_entry_t*)entries;
   }
   map->entries[map->len++] = (ink_lengths_folded_str_to_lengths_length_map_entry_t){key, value};
-  ink_compiler_table_add(
+  ink_lengths_folded_str_table_add(
     compiler,
     arena,
     &map->slots,
     map->entries,
     map->len,
     sizeof(ink_lengths_folded_str_to_lengths_length_map_entry_t),
-    ink_lengths_folded_str_key_hash
+    hash
+  );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline void ink_lengths_folded_str_to_lengths_length_map_put(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_lengths_folded_str_to_lengths_length_map_t* map,
+  ink_lengths_folded_str_t key,
+  ink_lengths_length_t value
+) {
+  ink_lengths_folded_str_to_lengths_length_map_put_with_hash(
+    compiler,
+    arena,
+    map,
+    key,
+    ink_lengths_folded_str_key_hash(key),
+    value
   );
 }
 
@@ -7946,28 +9233,55 @@ static inline size_t ink_automaton_block_key_to_usize_map_index(
   const ink_automaton_block_key_to_usize_map_t* table,
   ink_automaton_block_key_t key
 ) {
-  return ink_compiler_table_find(
+  return ink_automaton_block_key_table_find(
     &table->slots,
     table->entries,
     table->len,
     sizeof(ink_automaton_block_key_to_usize_map_entry_t),
-    &key,
-    ink_automaton_block_key_key_hash,
-    ink_automaton_block_key_key_equal
+    key,
+    ink_automaton_block_key_key_hash(key)
   );
 }
 
 /**
- * Sets `value` for `key` in `map` (`map[key] = value`).
+ * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
+ * in `hash`.
  */
-static inline void ink_automaton_block_key_to_usize_map_put(
+static inline size_t ink_automaton_block_key_to_usize_map_find(
+  const ink_automaton_block_key_to_usize_map_t* map,
+  ink_automaton_block_key_t key,
+  uint64_t* hash
+) {
+  *hash = ink_automaton_block_key_key_hash(key);
+  return ink_automaton_block_key_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_automaton_block_key_to_usize_map_entry_t),
+    key,
+    *hash
+  );
+}
+
+/**
+ * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
+ */
+static inline void ink_automaton_block_key_to_usize_map_put_with_hash(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_block_key_to_usize_map_t* map,
   ink_automaton_block_key_t key,
+  uint64_t hash,
   size_t value
 ) {
-  size_t index = ink_automaton_block_key_to_usize_map_index(map, key);
+  size_t index = ink_automaton_block_key_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_automaton_block_key_to_usize_map_entry_t),
+    key,
+    hash
+  );
   if (index < map->len) {
     map->entries[index].value = value;
     return;
@@ -7985,14 +9299,34 @@ static inline void ink_automaton_block_key_to_usize_map_put(
     map->entries = (ink_automaton_block_key_to_usize_map_entry_t*)entries;
   }
   map->entries[map->len++] = (ink_automaton_block_key_to_usize_map_entry_t){key, value};
-  ink_compiler_table_add(
+  ink_automaton_block_key_table_add(
     compiler,
     arena,
     &map->slots,
     map->entries,
     map->len,
     sizeof(ink_automaton_block_key_to_usize_map_entry_t),
-    ink_automaton_block_key_key_hash
+    hash
+  );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline void ink_automaton_block_key_to_usize_map_put(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_automaton_block_key_to_usize_map_t* map,
+  ink_automaton_block_key_t key,
+  size_t value
+) {
+  ink_automaton_block_key_to_usize_map_put_with_hash(
+    compiler,
+    arena,
+    map,
+    key,
+    ink_automaton_block_key_key_hash(key),
+    value
   );
 }
 
@@ -8014,28 +9348,55 @@ static inline size_t ink_automaton_head_key_to_usize_map_index(
   const ink_automaton_head_key_to_usize_map_t* table,
   ink_automaton_head_key_t key
 ) {
-  return ink_compiler_table_find(
+  return ink_automaton_head_key_table_find(
     &table->slots,
     table->entries,
     table->len,
     sizeof(ink_automaton_head_key_to_usize_map_entry_t),
-    &key,
-    ink_automaton_head_key_key_hash,
-    ink_automaton_head_key_key_equal
+    key,
+    ink_automaton_head_key_key_hash(key)
   );
 }
 
 /**
- * Sets `value` for `key` in `map` (`map[key] = value`).
+ * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
+ * in `hash`.
  */
-static inline void ink_automaton_head_key_to_usize_map_put(
+static inline size_t ink_automaton_head_key_to_usize_map_find(
+  const ink_automaton_head_key_to_usize_map_t* map,
+  ink_automaton_head_key_t key,
+  uint64_t* hash
+) {
+  *hash = ink_automaton_head_key_key_hash(key);
+  return ink_automaton_head_key_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_automaton_head_key_to_usize_map_entry_t),
+    key,
+    *hash
+  );
+}
+
+/**
+ * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
+ */
+static inline void ink_automaton_head_key_to_usize_map_put_with_hash(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_head_key_to_usize_map_t* map,
   ink_automaton_head_key_t key,
+  uint64_t hash,
   size_t value
 ) {
-  size_t index = ink_automaton_head_key_to_usize_map_index(map, key);
+  size_t index = ink_automaton_head_key_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_automaton_head_key_to_usize_map_entry_t),
+    key,
+    hash
+  );
   if (index < map->len) {
     map->entries[index].value = value;
     return;
@@ -8053,14 +9414,34 @@ static inline void ink_automaton_head_key_to_usize_map_put(
     map->entries = (ink_automaton_head_key_to_usize_map_entry_t*)entries;
   }
   map->entries[map->len++] = (ink_automaton_head_key_to_usize_map_entry_t){key, value};
-  ink_compiler_table_add(
+  ink_automaton_head_key_table_add(
     compiler,
     arena,
     &map->slots,
     map->entries,
     map->len,
     sizeof(ink_automaton_head_key_to_usize_map_entry_t),
-    ink_automaton_head_key_key_hash
+    hash
+  );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline void ink_automaton_head_key_to_usize_map_put(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_automaton_head_key_to_usize_map_t* map,
+  ink_automaton_head_key_t key,
+  size_t value
+) {
+  ink_automaton_head_key_to_usize_map_put_with_hash(
+    compiler,
+    arena,
+    map,
+    key,
+    ink_automaton_head_key_key_hash(key),
+    value
   );
 }
 
@@ -8082,28 +9463,55 @@ static inline size_t ink_automaton_copy_key_to_usize_map_index(
   const ink_automaton_copy_key_to_usize_map_t* table,
   ink_automaton_copy_key_t key
 ) {
-  return ink_compiler_table_find(
+  return ink_automaton_copy_key_table_find(
     &table->slots,
     table->entries,
     table->len,
     sizeof(ink_automaton_copy_key_to_usize_map_entry_t),
-    &key,
-    ink_automaton_copy_key_key_hash,
-    ink_automaton_copy_key_key_equal
+    key,
+    ink_automaton_copy_key_key_hash(key)
   );
 }
 
 /**
- * Sets `value` for `key` in `map` (`map[key] = value`).
+ * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
+ * in `hash`.
  */
-static inline void ink_automaton_copy_key_to_usize_map_put(
+static inline size_t ink_automaton_copy_key_to_usize_map_find(
+  const ink_automaton_copy_key_to_usize_map_t* map,
+  ink_automaton_copy_key_t key,
+  uint64_t* hash
+) {
+  *hash = ink_automaton_copy_key_key_hash(key);
+  return ink_automaton_copy_key_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_automaton_copy_key_to_usize_map_entry_t),
+    key,
+    *hash
+  );
+}
+
+/**
+ * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
+ */
+static inline void ink_automaton_copy_key_to_usize_map_put_with_hash(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_copy_key_to_usize_map_t* map,
   ink_automaton_copy_key_t key,
+  uint64_t hash,
   size_t value
 ) {
-  size_t index = ink_automaton_copy_key_to_usize_map_index(map, key);
+  size_t index = ink_automaton_copy_key_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_automaton_copy_key_to_usize_map_entry_t),
+    key,
+    hash
+  );
   if (index < map->len) {
     map->entries[index].value = value;
     return;
@@ -8121,14 +9529,34 @@ static inline void ink_automaton_copy_key_to_usize_map_put(
     map->entries = (ink_automaton_copy_key_to_usize_map_entry_t*)entries;
   }
   map->entries[map->len++] = (ink_automaton_copy_key_to_usize_map_entry_t){key, value};
-  ink_compiler_table_add(
+  ink_automaton_copy_key_table_add(
     compiler,
     arena,
     &map->slots,
     map->entries,
     map->len,
     sizeof(ink_automaton_copy_key_to_usize_map_entry_t),
-    ink_automaton_copy_key_key_hash
+    hash
+  );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline void ink_automaton_copy_key_to_usize_map_put(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_automaton_copy_key_to_usize_map_t* map,
+  ink_automaton_copy_key_t key,
+  size_t value
+) {
+  ink_automaton_copy_key_to_usize_map_put_with_hash(
+    compiler,
+    arena,
+    map,
+    key,
+    ink_automaton_copy_key_key_hash(key),
+    value
   );
 }
 
@@ -8145,22 +9573,16 @@ static inline ink_u32_set_t* ink_u32_set_new(ink_compiler_t* compiler, ink_arena
  * The index of the entry of `key` in `table`, or the number of its entries if it has none.
  */
 static inline size_t ink_u32_set_index(const ink_u32_set_t* table, uint32_t key) {
-  return ink_compiler_table_find(
-    &table->slots,
-    table->entries,
-    table->len,
-    sizeof(uint32_t),
-    &key,
-    ink_u32_key_hash,
-    ink_u32_key_equal
-  );
+  return ink_u32_table_find(&table->slots, table->entries, table->len, sizeof(uint32_t), key, ink_u32_key_hash(key));
 }
 
 /**
  * Adds `item` to `set` if it does not have it (`set << item`).
  */
 static inline void ink_u32_set_add(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_set_t* set, uint32_t item) {
-  if (ink_u32_set_index(set, item) < set->len) {
+  uint64_t hash = ink_u32_key_hash(item);
+  size_t index = ink_u32_table_find(&set->slots, set->entries, set->len, sizeof(uint32_t), item, hash);
+  if (index < set->len) {
     return;
   }
   if (set->len == set->cap) {
@@ -8169,7 +9591,7 @@ static inline void ink_u32_set_add(ink_compiler_t* compiler, ink_arena_t* arena,
     set->entries = (uint32_t*)entries;
   }
   set->entries[set->len++] = item;
-  ink_compiler_table_add(compiler, arena, &set->slots, set->entries, set->len, sizeof(uint32_t), ink_u32_key_hash);
+  ink_u32_table_add(compiler, arena, &set->slots, set->entries, set->len, sizeof(uint32_t), hash);
 }
 
 /**
@@ -8193,14 +9615,13 @@ static inline ink_usize_to_bool_map_t* ink_usize_to_bool_map_new(ink_compiler_t*
  * The index of the entry of `key` in `table`, or the number of its entries if it has none.
  */
 static inline size_t ink_usize_to_bool_map_index(const ink_usize_to_bool_map_t* table, size_t key) {
-  return ink_compiler_table_find(
+  return ink_usize_table_find(
     &table->slots,
     table->entries,
     table->len,
     sizeof(ink_usize_to_bool_map_entry_t),
-    &key,
-    ink_usize_key_hash,
-    ink_usize_key_equal
+    key,
+    ink_usize_key_hash(key)
   );
 }
 
@@ -8214,7 +9635,9 @@ static inline void ink_usize_to_bool_map_put(
   size_t key,
   bool value
 ) {
-  size_t index = ink_usize_to_bool_map_index(map, key);
+  uint64_t hash = ink_usize_key_hash(key);
+  size_t index =
+    ink_usize_table_find(&map->slots, map->entries, map->len, sizeof(ink_usize_to_bool_map_entry_t), key, hash);
   if (index < map->len) {
     map->entries[index].value = value;
     return;
@@ -8225,14 +9648,14 @@ static inline void ink_usize_to_bool_map_put(
     map->entries = (ink_usize_to_bool_map_entry_t*)entries;
   }
   map->entries[map->len++] = (ink_usize_to_bool_map_entry_t){key, value};
-  ink_compiler_table_add(
+  ink_usize_table_add(
     compiler,
     arena,
     &map->slots,
     map->entries,
     map->len,
     sizeof(ink_usize_to_bool_map_entry_t),
-    ink_usize_key_hash
+    hash
   );
 }
 
@@ -8259,14 +9682,13 @@ ink_usize_to_memo_locations_location_map_new(ink_compiler_t* compiler, ink_arena
  */
 static inline size_t
 ink_usize_to_memo_locations_location_map_index(const ink_usize_to_memo_locations_location_map_t* table, size_t key) {
-  return ink_compiler_table_find(
+  return ink_usize_table_find(
     &table->slots,
     table->entries,
     table->len,
     sizeof(ink_usize_to_memo_locations_location_map_entry_t),
-    &key,
-    ink_usize_key_hash,
-    ink_usize_key_equal
+    key,
+    ink_usize_key_hash(key)
   );
 }
 
@@ -8280,7 +9702,15 @@ static inline void ink_usize_to_memo_locations_location_map_put(
   size_t key,
   ink_memo_locations_location_t value
 ) {
-  size_t index = ink_usize_to_memo_locations_location_map_index(map, key);
+  uint64_t hash = ink_usize_key_hash(key);
+  size_t index = ink_usize_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_usize_to_memo_locations_location_map_entry_t),
+    key,
+    hash
+  );
   if (index < map->len) {
     map->entries[index].value = value;
     return;
@@ -8298,14 +9728,14 @@ static inline void ink_usize_to_memo_locations_location_map_put(
     map->entries = (ink_usize_to_memo_locations_location_map_entry_t*)entries;
   }
   map->entries[map->len++] = (ink_usize_to_memo_locations_location_map_entry_t){key, value};
-  ink_compiler_table_add(
+  ink_usize_table_add(
     compiler,
     arena,
     &map->slots,
     map->entries,
     map->len,
     sizeof(ink_usize_to_memo_locations_location_map_entry_t),
-    ink_usize_key_hash
+    hash
   );
 }
 
@@ -8327,14 +9757,13 @@ static inline size_t ink_prefilter_literals_literal_place_set_index(
   const ink_prefilter_literals_literal_place_set_t* table,
   ink_prefilter_literals_literal_place_t key
 ) {
-  return ink_compiler_table_find(
+  return ink_prefilter_literals_literal_place_table_find(
     &table->slots,
     table->entries,
     table->len,
     sizeof(ink_prefilter_literals_literal_place_t),
-    &key,
-    ink_prefilter_literals_literal_place_key_hash,
-    ink_prefilter_literals_literal_place_key_equal
+    key,
+    ink_prefilter_literals_literal_place_key_hash(key)
   );
 }
 
@@ -8347,7 +9776,16 @@ static inline void ink_prefilter_literals_literal_place_set_add(
   ink_prefilter_literals_literal_place_set_t* set,
   ink_prefilter_literals_literal_place_t item
 ) {
-  if (ink_prefilter_literals_literal_place_set_index(set, item) < set->len) {
+  uint64_t hash = ink_prefilter_literals_literal_place_key_hash(item);
+  size_t index = ink_prefilter_literals_literal_place_table_find(
+    &set->slots,
+    set->entries,
+    set->len,
+    sizeof(ink_prefilter_literals_literal_place_t),
+    item,
+    hash
+  );
+  if (index < set->len) {
     return;
   }
   if (set->len == set->cap) {
@@ -8363,14 +9801,14 @@ static inline void ink_prefilter_literals_literal_place_set_add(
     set->entries = (ink_prefilter_literals_literal_place_t*)entries;
   }
   set->entries[set->len++] = item;
-  ink_compiler_table_add(
+  ink_prefilter_literals_literal_place_table_add(
     compiler,
     arena,
     &set->slots,
     set->entries,
     set->len,
     sizeof(ink_prefilter_literals_literal_place_t),
-    ink_prefilter_literals_literal_place_key_hash
+    hash
   );
 }
 
@@ -8387,22 +9825,16 @@ static inline ink_usize_set_t* ink_usize_set_new(ink_compiler_t* compiler, ink_a
  * The index of the entry of `key` in `table`, or the number of its entries if it has none.
  */
 static inline size_t ink_usize_set_index(const ink_usize_set_t* table, size_t key) {
-  return ink_compiler_table_find(
-    &table->slots,
-    table->entries,
-    table->len,
-    sizeof(size_t),
-    &key,
-    ink_usize_key_hash,
-    ink_usize_key_equal
-  );
+  return ink_usize_table_find(&table->slots, table->entries, table->len, sizeof(size_t), key, ink_usize_key_hash(key));
 }
 
 /**
  * Adds `item` to `set` if it does not have it (`set << item`).
  */
 static inline void ink_usize_set_add(ink_compiler_t* compiler, ink_arena_t* arena, ink_usize_set_t* set, size_t item) {
-  if (ink_usize_set_index(set, item) < set->len) {
+  uint64_t hash = ink_usize_key_hash(item);
+  size_t index = ink_usize_table_find(&set->slots, set->entries, set->len, sizeof(size_t), item, hash);
+  if (index < set->len) {
     return;
   }
   if (set->len == set->cap) {
@@ -8411,7 +9843,7 @@ static inline void ink_usize_set_add(ink_compiler_t* compiler, ink_arena_t* aren
     set->entries = (size_t*)entries;
   }
   set->entries[set->len++] = item;
-  ink_compiler_table_add(compiler, arena, &set->slots, set->entries, set->len, sizeof(size_t), ink_usize_key_hash);
+  ink_usize_table_add(compiler, arena, &set->slots, set->entries, set->len, sizeof(size_t), hash);
 }
 
 /**
@@ -8439,28 +9871,55 @@ static inline size_t ink_memo_locations_dep_array_to_usize_map_index(
   const ink_memo_locations_dep_array_to_usize_map_t* table,
   ink_memo_locations_dep_array_t* key
 ) {
-  return ink_compiler_table_find(
+  return ink_memo_locations_dep_array_table_find(
     &table->slots,
     table->entries,
     table->len,
     sizeof(ink_memo_locations_dep_array_to_usize_map_entry_t),
-    &key,
-    ink_memo_locations_dep_array_key_hash,
-    ink_memo_locations_dep_array_key_equal
+    key,
+    ink_memo_locations_dep_array_key_hash(key)
   );
 }
 
 /**
- * Sets `value` for `key` in `map` (`map[key] = value`).
+ * The index of the entry of `key` in `map`, or the number of its entries if it has none; gives the hash of `key`
+ * in `hash`.
  */
-static inline void ink_memo_locations_dep_array_to_usize_map_put(
+static inline size_t ink_memo_locations_dep_array_to_usize_map_find(
+  const ink_memo_locations_dep_array_to_usize_map_t* map,
+  ink_memo_locations_dep_array_t* key,
+  uint64_t* hash
+) {
+  *hash = ink_memo_locations_dep_array_key_hash(key);
+  return ink_memo_locations_dep_array_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_memo_locations_dep_array_to_usize_map_entry_t),
+    key,
+    *hash
+  );
+}
+
+/**
+ * Sets `value` for `key`, whose hash is `hash`, in `map` (`map[key] = value`).
+ */
+static inline void ink_memo_locations_dep_array_to_usize_map_put_with_hash(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_memo_locations_dep_array_to_usize_map_t* map,
   ink_memo_locations_dep_array_t* key,
+  uint64_t hash,
   size_t value
 ) {
-  size_t index = ink_memo_locations_dep_array_to_usize_map_index(map, key);
+  size_t index = ink_memo_locations_dep_array_table_find(
+    &map->slots,
+    map->entries,
+    map->len,
+    sizeof(ink_memo_locations_dep_array_to_usize_map_entry_t),
+    key,
+    hash
+  );
   if (index < map->len) {
     map->entries[index].value = value;
     return;
@@ -8478,14 +9937,34 @@ static inline void ink_memo_locations_dep_array_to_usize_map_put(
     map->entries = (ink_memo_locations_dep_array_to_usize_map_entry_t*)entries;
   }
   map->entries[map->len++] = (ink_memo_locations_dep_array_to_usize_map_entry_t){key, value};
-  ink_compiler_table_add(
+  ink_memo_locations_dep_array_table_add(
     compiler,
     arena,
     &map->slots,
     map->entries,
     map->len,
     sizeof(ink_memo_locations_dep_array_to_usize_map_entry_t),
-    ink_memo_locations_dep_array_key_hash
+    hash
+  );
+}
+
+/**
+ * Sets `value` for `key` in `map` (`map[key] = value`).
+ */
+static inline void ink_memo_locations_dep_array_to_usize_map_put(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_memo_locations_dep_array_to_usize_map_t* map,
+  ink_memo_locations_dep_array_t* key,
+  size_t value
+) {
+  ink_memo_locations_dep_array_to_usize_map_put_with_hash(
+    compiler,
+    arena,
+    map,
+    key,
+    ink_memo_locations_dep_array_key_hash(key),
+    value
   );
 }
 
@@ -8500,28 +9979,14 @@ ink_u32_array_array_uniq(ink_compiler_t* compiler, ink_arena_t* arena, const ink
   ink_compiler_enter(compiler, &frame, scratch);
   ink_compiler_slots_t slots = {NULL, 0};
   for (size_t i = 0; i < array->len; i++) {
-    size_t found = ink_compiler_table_find(
-      &slots,
-      result->items,
-      result->len,
-      sizeof(ink_u32_array_t*),
-      &array->items[i],
-      ink_u32_array_key_hash,
-      ink_u32_array_key_equal
-    );
+    uint64_t hash = ink_u32_array_key_hash(array->items[i]);
+    size_t found =
+      ink_u32_array_table_find(&slots, result->items, result->len, sizeof(ink_u32_array_t*), array->items[i], hash);
     if (found < result->len) {
       continue;
     }
     ink_u32_array_array_push(compiler, arena, result, array->items[i]);
-    ink_compiler_table_add(
-      compiler,
-      scratch,
-      &slots,
-      result->items,
-      result->len,
-      sizeof(ink_u32_array_t*),
-      ink_u32_array_key_hash
-    );
+    ink_u32_array_table_add(compiler, scratch, &slots, result->items, result->len, sizeof(ink_u32_array_t*), hash);
   }
   ink_compiler_leave(compiler, &frame);
   return result;
@@ -8538,20 +10003,13 @@ ink_usize_array_uniq(ink_compiler_t* compiler, ink_arena_t* arena, const ink_usi
   ink_compiler_enter(compiler, &frame, scratch);
   ink_compiler_slots_t slots = {NULL, 0};
   for (size_t i = 0; i < array->len; i++) {
-    size_t found = ink_compiler_table_find(
-      &slots,
-      result->items,
-      result->len,
-      sizeof(size_t),
-      &array->items[i],
-      ink_usize_key_hash,
-      ink_usize_key_equal
-    );
+    uint64_t hash = ink_usize_key_hash(array->items[i]);
+    size_t found = ink_usize_table_find(&slots, result->items, result->len, sizeof(size_t), array->items[i], hash);
     if (found < result->len) {
       continue;
     }
     ink_usize_array_push(compiler, arena, result, array->items[i]);
-    ink_compiler_table_add(compiler, scratch, &slots, result->items, result->len, sizeof(size_t), ink_usize_key_hash);
+    ink_usize_table_add(compiler, scratch, &slots, result->items, result->len, sizeof(size_t), hash);
   }
   ink_compiler_leave(compiler, &frame);
   return result;
@@ -8568,28 +10026,14 @@ ink_range_array_array_uniq(ink_compiler_t* compiler, ink_arena_t* arena, const i
   ink_compiler_enter(compiler, &frame, scratch);
   ink_compiler_slots_t slots = {NULL, 0};
   for (size_t i = 0; i < array->len; i++) {
-    size_t found = ink_compiler_table_find(
-      &slots,
-      result->items,
-      result->len,
-      sizeof(ink_range_array_t*),
-      &array->items[i],
-      ink_range_array_key_hash,
-      ink_range_array_key_equal
-    );
+    uint64_t hash = ink_range_array_key_hash(array->items[i]);
+    size_t found =
+      ink_range_array_table_find(&slots, result->items, result->len, sizeof(ink_range_array_t*), array->items[i], hash);
     if (found < result->len) {
       continue;
     }
     ink_range_array_array_push(compiler, arena, result, array->items[i]);
-    ink_compiler_table_add(
-      compiler,
-      scratch,
-      &slots,
-      result->items,
-      result->len,
-      sizeof(ink_range_array_t*),
-      ink_range_array_key_hash
-    );
+    ink_range_array_table_add(compiler, scratch, &slots, result->items, result->len, sizeof(ink_range_array_t*), hash);
   }
   ink_compiler_leave(compiler, &frame);
   return result;
@@ -8606,20 +10050,13 @@ ink_u32_array_uniq(ink_compiler_t* compiler, ink_arena_t* arena, const ink_u32_a
   ink_compiler_enter(compiler, &frame, scratch);
   ink_compiler_slots_t slots = {NULL, 0};
   for (size_t i = 0; i < array->len; i++) {
-    size_t found = ink_compiler_table_find(
-      &slots,
-      result->items,
-      result->len,
-      sizeof(uint32_t),
-      &array->items[i],
-      ink_u32_key_hash,
-      ink_u32_key_equal
-    );
+    uint64_t hash = ink_u32_key_hash(array->items[i]);
+    size_t found = ink_u32_table_find(&slots, result->items, result->len, sizeof(uint32_t), array->items[i], hash);
     if (found < result->len) {
       continue;
     }
     ink_u32_array_push(compiler, arena, result, array->items[i]);
-    ink_compiler_table_add(compiler, scratch, &slots, result->items, result->len, sizeof(uint32_t), ink_u32_key_hash);
+    ink_u32_table_add(compiler, scratch, &slots, result->items, result->len, sizeof(uint32_t), hash);
   }
   ink_compiler_leave(compiler, &frame);
   return result;
@@ -8639,27 +10076,27 @@ static inline ink_automaton_fold_way_array_t* ink_automaton_fold_way_array_uniq(
   ink_compiler_enter(compiler, &frame, scratch);
   ink_compiler_slots_t slots = {NULL, 0};
   for (size_t i = 0; i < array->len; i++) {
-    size_t found = ink_compiler_table_find(
+    uint64_t hash = ink_automaton_fold_way_key_hash(array->items[i]);
+    size_t found = ink_automaton_fold_way_table_find(
       &slots,
       result->items,
       result->len,
       sizeof(ink_automaton_fold_way_t),
-      &array->items[i],
-      ink_automaton_fold_way_key_hash,
-      ink_automaton_fold_way_key_equal
+      array->items[i],
+      hash
     );
     if (found < result->len) {
       continue;
     }
     ink_automaton_fold_way_array_push(compiler, arena, result, array->items[i]);
-    ink_compiler_table_add(
+    ink_automaton_fold_way_table_add(
       compiler,
       scratch,
       &slots,
       result->items,
       result->len,
       sizeof(ink_automaton_fold_way_t),
-      ink_automaton_fold_way_key_hash
+      hash
     );
   }
   ink_compiler_leave(compiler, &frame);

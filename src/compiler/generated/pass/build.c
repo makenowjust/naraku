@@ -1016,12 +1016,13 @@ static size_t ink_builder_trie_child(
 ) {
   ink_builder_trie_edge_t key = (ink_builder_trie_edge_t){.node = node, .unit = unit};
   size_t cached = 0;
-  size_t index = ink_builder_trie_edge_to_usize_map_index(&self->trie_indices, key);
+  uint64_t hash;
+  size_t index = ink_builder_trie_edge_to_usize_map_find(&self->trie_indices, key, &hash);
   if (index < self->trie_indices.len) {
     cached = self->trie_indices.entries[index].value;
   } else {
     cached = ink_builder_add_trie_child(compiler, arena, self, node, unit);
-    ink_builder_trie_edge_to_usize_map_put(compiler, arena, &self->trie_indices, key, cached);
+    ink_builder_trie_edge_to_usize_map_put_with_hash(compiler, arena, &self->trie_indices, key, hash, cached);
   }
   return cached;
 }
@@ -1817,14 +1818,20 @@ static void ink_builder_build_back_ref(ink_compiler_t* compiler, ink_arena_t* ar
 /**
  * Compares two items by the key of the block of `sort_by` in `descending`.
  */
-static int ink_builder_descending_block(const void* left, const void* right, void* context) {
+static inline int ink_builder_descending_block(const uint32_t* left, const uint32_t* right, const void* context) {
   (void)context;
-  uint32_t item_left = *(const uint32_t*)left;
-  uint32_t item_right = *(const uint32_t*)right;
+  uint32_t item_left = *left;
+  uint32_t item_right = *right;
   uint32_t key_left = item_left;
   uint32_t key_right = item_right;
   return (key_left > key_right) - (key_left < key_right);
 }
+
+#define INK_SORT_NAME ink_builder_descending_block_sort
+#define INK_SORT_ITEM uint32_t
+#define INK_SORT_CONTEXT const void*
+#define INK_SORT_COMPARE ink_builder_descending_block
+#include <naraku/internal/compiler_sort.h>
 
 static ink_u32_array_t* ink_builder_descending(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_array_t* nums) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
@@ -1832,7 +1839,7 @@ static ink_u32_array_t* ink_builder_descending(ink_compiler_t* compiler, ink_are
   ink_u32_array_t* returned = NULL;
   ink_u32_array_t* sorted = NULL;
   sorted = ink_u32_array_dup(compiler, scratch, nums);
-  ink_u32_array_sort(compiler, scratch, sorted, ink_builder_descending_block, NULL);
+  ink_builder_descending_block_sort(compiler, scratch, sorted->items, sorted->len, NULL);
   ink_u32_array_t* result = ink_u32_array_new(compiler, arena);
   for (size_t item = 0, count = sorted->len; item < count; item++) {
     INK_ASSERT(sorted->len >= 1);
@@ -1966,12 +1973,13 @@ static void
 ink_builder_call_subroutine(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, uint32_t num) {
   ink_builder_subroutine_t key = (ink_builder_subroutine_t){.group = num, .dir = self->dir};
   size_t index = 0;
-  size_t index_2 = ink_builder_subroutine_to_usize_map_index(&self->subroutine_indices, key);
+  uint64_t hash;
+  size_t index_2 = ink_builder_subroutine_to_usize_map_find(&self->subroutine_indices, key, &hash);
   if (index_2 < self->subroutine_indices.len) {
     index = self->subroutine_indices.entries[index_2].value;
   } else {
     index = ink_builder_add_subroutine(compiler, arena, self, key);
-    ink_builder_subroutine_to_usize_map_put(compiler, arena, &self->subroutine_indices, key, index);
+    ink_builder_subroutine_to_usize_map_put_with_hash(compiler, arena, &self->subroutine_indices, key, hash, index);
   }
   size_t after = ink_ir_new_block(compiler, arena, self->ir);
   ink_ir_terminate(

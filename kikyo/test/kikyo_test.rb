@@ -109,8 +109,8 @@ class KikyoTest < Minitest::Test
     C
   end
 
-  def test_sort_by_and_bsearch_index_call_the_runtime
-    header, c = translate(<<~RUBY)
+  def test_sort_by_and_bsearch_index_expand_their_blocks
+    _, c = translate(<<~RUBY)
       #: (Array[code_range] ranges, u32 code) -> usize
       def first_after(ranges, code)
         sorted = ranges.sort_by(&:first)
@@ -122,34 +122,59 @@ class KikyoTest < Minitest::Test
         keys.sort_by! { |k| [-sizes[k], k] }
       end
     RUBY
-    assert_includes header, 'static inline void ink_code_range_array_sort('
-    assert_includes header, 'return ink_compiler_bsearch_index(array->items, array->len, sizeof(ink_code_range_t), predicate, context);'
     assert_includes c, <<~C
-      static int ink_sample_first_after_block(const void* left, const void* right, void* context) {
+      static inline int
+      ink_sample_first_after_block(const ink_code_range_t* left, const ink_code_range_t* right, const void* context) {
         (void)context;
-        ink_code_range_t item_left = *(const ink_code_range_t*)left;
-        ink_code_range_t item_right = *(const ink_code_range_t*)right;
+        ink_code_range_t item_left = *left;
+        ink_code_range_t item_right = *right;
         uint32_t key_left = item_left.first;
         uint32_t key_right = item_right.first;
         return (key_left > key_right) - (key_left < key_right);
       }
+
+      #define INK_SORT_NAME ink_sample_first_after_block_sort
+      #define INK_SORT_ITEM ink_code_range_t
+      #define INK_SORT_CONTEXT const void*
+      #define INK_SORT_COMPARE ink_sample_first_after_block
+      #include <naraku/internal/compiler_sort.h>
     C
     assert_includes c, "typedef struct {\n  uint32_t code;\n} ink_sample_first_after_block_2_context_t;"
     assert_includes c, <<~C
-      static bool ink_sample_first_after_block_2(const void* element, void* context) {
+      static inline bool ink_sample_first_after_block_2(
+        const ink_code_range_t* element,
+        const ink_sample_first_after_block_2_context_t* context
+      ) {
         const ink_sample_first_after_block_2_context_t* captured = context;
         uint32_t code = captured->code;
-        uint32_t first = ((const ink_code_range_t*)element)->first;
+        uint32_t first = element->first;
         return first > code;
       }
     C
     assert_includes c, <<~C
-      sorted = ink_code_range_array_dup(compiler, scratch, ranges);
-        ink_code_range_array_sort(compiler, scratch, sorted, ink_sample_first_after_block, NULL);
+      static inline size_t ink_sample_first_after_block_2_index(
+        const ink_code_range_t* items,
+        size_t len,
+        const ink_sample_first_after_block_2_context_t* context
+      ) {
+        size_t low = 0;
+        size_t high = len;
+        while (low < high) {
+          size_t middle = low + (high - low) / 2;
+          if (ink_sample_first_after_block_2(&items[middle], context)) {
+            high = middle;
+          } else {
+            low = middle + 1;
+          }
+        }
+        return low;
+      }
     C
     assert_includes c, <<~C
-      ink_sample_first_after_block_2_context_t context = {.code = code};
-        returned = ink_code_range_array_bsearch_index(sorted, ink_sample_first_after_block_2, &context);
+      sorted = ink_code_range_array_dup(compiler, scratch, ranges);
+        ink_sample_first_after_block_sort(compiler, scratch, sorted->items, sorted->len, NULL);
+        ink_sample_first_after_block_2_context_t context = {.code = code};
+        returned = ink_sample_first_after_block_2_index(sorted->items, sorted->len, &context);
     C
     assert_includes c, <<~C
       int64_t key_left = -(int64_t)sizes->items[k_left];
@@ -161,7 +186,8 @@ class KikyoTest < Minitest::Test
         size_t key_right_2 = k_right;
         return (key_left_2 > key_right_2) - (key_left_2 < key_right_2);
     C
-    assert_includes c, "ink_usize_array_sort(compiler, arena, keys, ink_sample_by_size_block, &context);\n}"
+    assert_includes c, "#define INK_SORT_CONTEXT const ink_sample_by_size_block_context_t*\n"
+    assert_includes c, "ink_sample_by_size_block_sort(compiler, arena, keys->items, keys->len, &context);\n}"
   end
 
   def test_allocations_return_their_values
@@ -221,17 +247,48 @@ class KikyoTest < Minitest::Test
         ink_compiler_slots_t slots;
       } ink_u32_to_u32_array_map_t;
     C
-    assert_includes header, "static inline uint64_t ink_u32_key_hash(const void* key) {\n  " \
-                            "return ink_compiler_hash_mix(0, (uint64_t)*(uint32_t const*)key);\n}"
+    assert_includes header, "static inline uint64_t ink_u32_key_hash(uint32_t key) {\n  return ink_compiler_hash_mix(0, (uint64_t)key);\n}"
+    # The tables of a type of keys hash and compare their keys directly.
+    assert_includes header, <<~C.gsub(/^/, '  ')
+      for (size_t i = ink_compiler_first_slot(hash, mask);; i = (i + 1) & mask) {
+        size_t slot = slots->items[i];
+        if (slot == 0) {
+          return len;
+        }
+        const unsigned char* entry = data + (slot - 1) * entry_size;
+        uint32_t entry_key = *(uint32_t const*)entry;
+        if (entry_key == key) {
+          return slot - 1;
+        }
+      }
+    C
+    assert_includes header, <<~C.gsub(/^/, '  ')
+      if (ink_compiler_slots_reserve(compiler, arena, slots, len)) {
+        const unsigned char* data = entries;
+        for (size_t i = 0; i + 1 < len; i++) {
+          const unsigned char* entry = data + i * entry_size;
+          uint32_t entry_key = *(uint32_t const*)entry;
+          ink_compiler_slots_put(slots, ink_u32_key_hash(entry_key), i);
+        }
+      }
+      ink_compiler_slots_put(slots, hash, len - 1);
+    C
+    assert_includes header, <<~C.gsub(/^/, '  ')
+      uint64_t hash = ink_u32_key_hash(item);
+      size_t index = ink_u32_table_find(&set->slots, set->entries, set->len, sizeof(uint32_t), item, hash);
+      if (index < set->len) {
+    C
     assert_includes header, 'static inline void ink_u32_set_add(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_set_t* set, uint32_t item) {'
     assert_includes c, "if (ink_u32_set_include(seen, last)) {\n      continue;\n    }"
+    # `||=` hashes a new key once.
     assert_includes c, <<~C
-      size_t index = ink_u32_to_u32_array_map_index(result, first);
+      uint64_t hash;
+          size_t index = ink_u32_to_u32_array_map_find(result, first, &hash);
           if (index < result->len) {
             lasts = result->entries[index].value;
           } else {
             lasts = ink_u32_array_new(compiler, arena);
-            ink_u32_to_u32_array_map_put(compiler, arena, result, first, lasts);
+            ink_u32_to_u32_array_map_put_with_hash(compiler, arena, result, first, hash, lasts);
           }
     C
     assert_includes c, "for (size_t i = 0; i < value->len; i++) {\n    ink_u32_set_add(compiler, scratch, seen, value->items[i]);"
@@ -242,9 +299,10 @@ class KikyoTest < Minitest::Test
     C
     assert_includes c, <<~C
       ink_code_range_t key = (ink_code_range_t){.first = code, .last = code};
-        size_t index = ink_code_range_to_u32_map_index(counts, key);
+        uint64_t hash;
+        size_t index = ink_code_range_to_u32_map_find(counts, key, &hash);
         if (index == counts->len) {
-          ink_code_range_to_u32_map_put(compiler, arena, counts, key, 1);
+          ink_code_range_to_u32_map_put_with_hash(compiler, arena, counts, key, hash, 1);
         }
       }
     C
@@ -969,14 +1027,15 @@ class KikyoTest < Minitest::Test
         return ink_sample_bits_count(set) + ink_sample_bits_bit_length(set) + a / b;
     C
     assert_includes c, <<~C
-      ink_u8_array_t* item_left = *(ink_u8_array_t* const*)left;
-        ink_u8_array_t* item_right = *(ink_u8_array_t* const*)right;
+      ink_u8_array_t* item_left = *left;
+        ink_u8_array_t* item_right = *right;
         ink_u8_array_t* key_left = item_left;
         ink_u8_array_t* key_right = item_right;
         int order = ink_u8_array_compare(key_left, key_right);
         return order;
     C
-    assert_includes c, '  ink_u8_array_array_sort(compiler, scratch, sorted, ink_sample_sorted_block, NULL);'
+    assert_includes c, "#define INK_SORT_ITEM ink_u8_array_t*\n"
+    assert_includes c, '  ink_sample_sorted_block_sort(compiler, scratch, sorted->items, sorted->len, NULL);'
     assert_includes c, 'both = ink_u8_array_equal(literals->items[0], array);'
   end
 

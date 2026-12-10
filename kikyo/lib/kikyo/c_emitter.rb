@@ -167,9 +167,7 @@ module Kikyo
       when IR::MapCache then cache_into(nil, ir)
       when IR::Perform then perform(ir.call)
       when IR::SortInPlace
-        array = value(ir.array)
-        context = block_context(ir.block)
-        call_statement(Call.new(array_fn(ir.array.type, :sort), [text('compiler'), text('arena'), array, text(@block_names[ir.block]), text(context)]))
+        call_statement(sort_call(ir.block, text('arena'), stable(value(ir.array), ir.array.type, 'array')))
       when IR::If then if_statement(ir)
       when IR::Case then case_statement(ir)
       when IR::While then while_statement(ir)
