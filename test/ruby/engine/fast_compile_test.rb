@@ -2,7 +2,7 @@
 
 require_relative '../test_helper'
 
-module EngineMinimalProgramTest
+module EngineFastCompileTest
   include NarakuImplementations
 
   ENC = Naraku::Encoding::UTF_8
@@ -12,7 +12,7 @@ module EngineMinimalProgramTest
   def test_parts_left_out
     PATTERNS.each do |source|
       [true, false].each do |optimize|
-        args = lower_tree(source.b, Naraku.parse(source.b, ENC), ENC, optimize:, minimal: true)
+        args = lower_tree(source.b, Naraku.parse(source.b, ENC), ENC, optimize:, fast_compile: true)
         assert_equal [[], [], false, false, nil], args[11], source
         assert_equal Naraku::Compiler::Prefilter.none, args[12], source unless optimize
         assert_nil args[13], source
@@ -30,32 +30,32 @@ module EngineMinimalProgramTest
 
   def test_first_bytes_and_their_prefilter
     FIRST_BYTES_PREFILTERS.each do |source, expected|
-      args = lower_tree(source.b, Naraku.parse(source.b, ENC), ENC, minimal: true)
+      args = lower_tree(source.b, Naraku.parse(source.b, ENC), ENC, fast_compile: true)
       assert_equal [[], [], false, false, nil], args[11], source
       assert_equal expected, args[12].values_at(0, 6), source
       assert_nil args[13], source
     end
   end
 
-  def test_settings_that_need_the_full_program
+  def test_settings_that_need_the_full_compile
     source = '(a|b)*c'
     [{ no_backtrack: true }, { must_be_memoizable: true }].each do |options|
-      program = compile_tree(source.b, Naraku.parse(source.b, ENC), ENC, minimal: true, **options)
+      program = compile_tree(source.b, Naraku.parse(source.b, ENC), ENC, fast_compile: true, **options)
       assert program.nfa?, options.inspect
       assert program.linear_time?, options.inspect
     end
     %w[no_backtrack must_be_memoizable].each do |setting|
       head = "(**#{setting})#{source}"
-      program = compile_tree(head.b, Naraku.parse(head.b, ENC), ENC, minimal: true)
+      program = compile_tree(head.b, Naraku.parse(head.b, ENC), ENC, fast_compile: true)
       assert program.nfa?, head
       assert program.linear_time?, head
     end
   end
 end
 
-NarakuImplementations.test_classes(EngineMinimalProgramTest)
+NarakuImplementations.test_classes(EngineFastCompileTest)
 
-class EngineMinimalProgramPlacesTest < Minitest::Test
+class EngineFastCompilePlacesTest < Minitest::Test
   ENC = Naraku::Encoding::UTF_8
 
   PLACES = {
@@ -76,7 +76,7 @@ class EngineMinimalProgramPlacesTest < Minitest::Test
         result = Naraku.parse(source.b, ENC)
         ir = Naraku::Compiler.new(source.b, result, ENC, NARAKU_ENCODING_CACHE, implementation: :ruby, optimize:).build
         lowered = Naraku::Compiler::Pipeline.lower(ir, ENC.c_encoding, NARAKU_ENCODING_CACHE, settings(source, result, optimize))
-        assert lowered.minimal, source
+        assert lowered.fast_compile, source
         lowered.num_places
       end
       assert_equal expected, places, source
@@ -87,17 +87,17 @@ class EngineMinimalProgramPlacesTest < Minitest::Test
 
   def settings(source, result, optimize)
     Naraku::Compiler::Pipeline::Settings.new(
-      optimize:, minimal: true, max_nfa_size: result.limits.max_nfa_size,
+      optimize:, fast_compile: true, max_nfa_size: result.limits.max_nfa_size,
       max_linear_memo_keys_per_char: Naraku::Compiler::Lowering::DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR,
       no_backtrack: false, must_be_memoizable: false, pattern_length: source.bytesize
     )
   end
 end
 
-# The programs of the C API, minimal unless the settings need the full program.
-class EngineMinimalProgramSwitchTest < Minitest::Test
+# The programs of the C API, fast compiles unless the settings need the full compile.
+class EngineFastCompileSwitchTest < Minitest::Test
   ENC = Naraku::Encoding::UTF_8
-  MAX_LEN = Naraku::Internal::MINIMAL_PROGRAM_MAX_LEN
+  MAX_LEN = Naraku::Internal::FAST_COMPILE_MAX_LEN
 
   # Exponential without the memo table, before the alternative that matches.
   BLOWING_UP = '\A(?:(a|ab|b)*c|(?:ab)*d)'
@@ -106,21 +106,21 @@ class EngineMinimalProgramSwitchTest < Minitest::Test
 
   def search(regexp, string, direction: :forward) = regexp.search(string, ENC, direction == :forward ? 0 : string.bytesize, direction:)&.to_a
 
-  def test_short_strings_by_the_minimal_program
+  def test_short_strings_by_the_fast_compile
     regexp = new_regexp('(a|b)*c')
-    assert regexp.program.minimal?
+    assert regexp.program.fast_compile?
     assert_equal [[0, 5], [3, 4]], search(regexp, 'ababc')
     assert_nil search(regexp, 'xyz')
     assert_equal [[2, 3], nil], search(regexp, 'xbcx', direction: :backward)
     refute regexp.program.full_compiled?
   end
 
-  def test_settings_of_the_full_program
+  def test_settings_of_the_full_compile
     ['(**no_backtrack)(a|b)*c', '(**must_be_memoizable)(a|b)*c'].each do |source|
-      refute new_regexp(source).program.minimal?, source
+      refute new_regexp(source).program.fast_compile?, source
     end
     [{ no_backtrack: true }, { must_be_memoizable: true }].each do |options|
-      refute new_regexp('(a|b)*c', **options).program.minimal?, options.inspect
+      refute new_regexp('(a|b)*c', **options).program.fast_compile?, options.inspect
     end
   end
 
@@ -145,7 +145,7 @@ class EngineMinimalProgramSwitchTest < Minitest::Test
     refute regexp.program.full_compiled?
   end
 
-  def test_long_strings_by_the_full_program
+  def test_long_strings_by_the_full_compile
     regexp = new_regexp('abc')
     assert_equal [[MAX_LEN - 2, MAX_LEN + 1]], search(regexp, "#{'x' * (MAX_LEN - 2)}abc")
     assert regexp.program.full_compiled?
@@ -154,7 +154,7 @@ class EngineMinimalProgramSwitchTest < Minitest::Test
     assert regexp.program.full_compiled?
   end
 
-  def test_engines_and_memo_modes_of_the_full_program
+  def test_engines_and_memo_modes_of_the_full_compile
     [%i[engine= pike], %i[engine= dfa], %i[memo_mode= always]].each do |setter, value|
       regexp = new_regexp('(a|b)*c')
       regexp.public_send(setter, value)
@@ -175,12 +175,12 @@ class EngineMinimalProgramSwitchTest < Minitest::Test
     assert_equal 100, regexp.program.memo_visits
   end
 
-  def test_linear_time_of_the_full_program
+  def test_linear_time_of_the_full_compile
     assert new_regexp('(a|b)*c').linear_time?
     refute new_regexp('(a|b)*c\1').linear_time?
   end
 
-  def test_full_program_after_the_pattern_is_freed
+  def test_full_compile_after_the_pattern_is_freed
     regexp = new_regexp(BLOWING_UP)
     program = regexp.program
     Naraku::C.pattern_free(regexp.instance_variable_get(:@c_pattern))

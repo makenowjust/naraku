@@ -471,7 +471,7 @@ static void test_match_at(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
-// The matching switches to the full program, which it compiles with a cache of
+// The matching switches to the full compile, which it compiles with a cache of
 // its own.
 static void test_no_encoding_cache(const void* arg) {
   (void)arg;
@@ -482,7 +482,7 @@ static void test_no_encoding_cache(const void* arg) {
     cache != NULL ? compile("\\A(?:(a|ab|b)*c|(?:ab)*d)", nk_pattern_options_default(), cache) : NULL;
   nk_encoding_cache_free(cache);
   if (program != NULL && state != NULL) {
-    CHECK(program->minimal, "a minimal program");
+    CHECK(program->fast_compile, "a fast compile");
     const uint8_t str[] = "ababababababababababababababababd";
     size_t len = sizeof(str) - 1;
     size_t captures[4];
@@ -490,14 +490,14 @@ static void test_no_encoding_cache(const void* arg) {
     bool matched;
     CHECK_EQ(nk_search(program, state, NULL, str, len, 0, &match, &matched), NK_SUCCESS, "nk_search");
     CHECK(matched && captures[0] == 0 && captures[1] == len, "the match of the whole string");
-    CHECK(ink_program_current(program) != program, "by the full program");
+    CHECK(ink_program_current(program) != program, "by the full compile");
   }
   nk_program_free(program);
   nk_matching_state_free(state);
 }
 
 // `abc` has no memo place, and each search ticks at each position it fails
-// from; the matching after the ticks past the limit is by the full program.
+// from; the matching after the ticks past the limit is by the full compile.
 static void test_switch_by_ticks(const void* arg) {
   (void)arg;
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
@@ -505,22 +505,22 @@ static void test_switch_by_ticks(const void* arg) {
   CHECK_EQ(nk_matching_state_new(&state), NK_SUCCESS, "nk_matching_state_new");
   nk_program_t* program = cache != NULL ? compile("abc", nk_pattern_options_default(), cache) : NULL;
   if (program != NULL && state != NULL) {
-    CHECK(program->minimal, "a minimal program");
+    CHECK(program->fast_compile, "a fast compile");
     const uint8_t str[] = "xxxxxxxxxxxxxxxxab";
     size_t captures[2];
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched = true;
     size_t calls = 0;
-    while (!ink_program_ticked_out(program) && calls <= INK_MINIMAL_PROGRAM_MAX_TICKS) {
-      CHECK(ink_program_current(program) == program, "the call %zu by the minimal program", calls);
+    while (!ink_program_ticked_out(program) && calls <= INK_FAST_COMPILE_MAX_TICKS) {
+      CHECK(ink_program_current(program) == program, "the call %zu by the fast compile", calls);
       CHECK_EQ(nk_search(program, state, cache, str, sizeof(str) - 1, 0, &match, &matched), NK_SUCCESS, "nk_search");
       CHECK(!matched, "no match");
       calls++;
     }
-    CHECK(calls >= 2, "more calls than one by the minimal program");
-    CHECK(ink_program_current(program) == program, "the full program not yet compiled");
+    CHECK(calls >= 2, "more calls than one by the fast compile");
+    CHECK(ink_program_current(program) == program, "the full compile not yet made");
     CHECK_EQ(nk_search(program, state, cache, str, sizeof(str) - 1, 0, &match, &matched), NK_SUCCESS, "nk_search");
-    CHECK(ink_program_current(program) != program, "by the full program after %zu calls", calls);
+    CHECK(ink_program_current(program) != program, "by the full compile after %zu calls", calls);
   }
   nk_program_free(program);
   nk_matching_state_free(state);

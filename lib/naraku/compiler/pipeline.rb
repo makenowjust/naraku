@@ -12,7 +12,7 @@ module Naraku
         # Without the automata and the memo locations, and with a prefilter of
         # the first bytes alone, unless the pattern needs an automaton or the
         # memo table.
-        :minimal, #: bool
+        :fast_compile, #: bool
         # In bytes.
         :max_nfa_size, #: usize
         :max_linear_memo_keys_per_char, #: u64
@@ -45,8 +45,8 @@ module Naraku
         :nfa, #: Automaton::nfa?
         :nfa_too_large, #: bool
         :absences, #: Automaton::absences?
-        :minimal, #: bool
-        # The memo locations laid out, of a minimal program too.
+        :fast_compile, #: bool
+        # The memo locations laid out, of a fast compile too.
         :num_places #: usize
       )
 
@@ -103,7 +103,7 @@ module Naraku
       #
       #: %a{stage} (IR ir, C::Encoding enc, C::EncodingCache encoding_cache, Settings settings) -> Lowered
       def lower(ir, enc, encoding_cache, settings)
-        return lower_minimal(ir, enc, encoding_cache, settings) if minimal?(settings)
+        return lower_fast_compile(ir, enc, encoding_cache, settings) if fast_compile?(settings)
 
         memo_locations = MemoLocations.new(ir)
         locations = memo_locations.locations
@@ -127,10 +127,10 @@ module Naraku
       end
 
       #: (Settings settings) -> bool
-      def minimal?(settings) = settings.minimal && !settings.no_backtrack && !settings.must_be_memoizable
+      def fast_compile?(settings) = settings.fast_compile && !settings.no_backtrack && !settings.must_be_memoizable
 
       #: (IR ir, C::Encoding enc, C::EncodingCache encoding_cache, Settings settings) -> Lowered
-      def lower_minimal(ir, enc, encoding_cache, settings)
+      def lower_fast_compile(ir, enc, encoding_cache, settings)
         locations = {} #: Hash[usize, MemoLocations::location]
         first_bytes = nil #: FirstBytes?
         first_bytes = FirstBytes.new(ir, enc, encoding_cache, false) if settings.optimize

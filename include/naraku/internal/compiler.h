@@ -2771,7 +2771,7 @@ typedef struct {
   // Without the automata and the memo locations, and with a prefilter of
   // the first bytes alone, unless the pattern needs an automaton or the
   // memo table.
-  bool minimal;
+  bool fast_compile;
   // In bytes.
   size_t max_nfa_size;
   uint64_t max_linear_memo_keys_per_char;
@@ -2822,8 +2822,8 @@ typedef struct {
   ink_automaton_nfa_optional_t nfa;
   bool nfa_too_large;
   ink_automaton_absences_optional_t absences;
-  bool minimal;
-  // The memo locations laid out, of a minimal program too.
+  bool fast_compile;
+  // The memo locations laid out, of a fast compile too.
   size_t num_places;
 } ink_pipeline_lowered_t;
 
@@ -3432,7 +3432,7 @@ typedef struct {
   // The memo locations laid out, memoized or not.
   size_t num_places;
   bool optimize;
-  bool minimal;
+  bool fast_compile;
   uint64_t max_linear_keys;
   ink_usize_to_bool_map_t* memo_places;
   ink_memo_locations_location_optional_array_t memo_deps;
@@ -12535,7 +12535,7 @@ ink_memo_locations_locations(ink_compiler_t* compiler, ink_arena_t* arena, ink_m
 bool ink_memo_locations_backward(ink_memo_locations_t* self, ink_usize_to_memo_locations_location_map_t* locations);
 
 /**
- * A minimal program has a MEMO of no location at each memo location not
+ * A fast compile has a MEMO of no location at each memo location not
  * in the instruction of the head of a loop, so that its visits count.
  */
 void ink_lowering_init(
@@ -12548,7 +12548,7 @@ void ink_lowering_init(
   ink_first_bytes_t* first_bytes,
   uint64_t max_linear_keys,
   bool optimize,
-  bool minimal
+  bool fast_compile
 );
 
 void ink_lowering_lower_program(
@@ -12620,9 +12620,9 @@ ink_pipeline_lowered_t ink_pipeline_lower(
   const ink_pipeline_settings_t* settings
 );
 
-bool ink_pipeline_minimal(const ink_pipeline_settings_t* settings);
+bool ink_pipeline_fast_compile(const ink_pipeline_settings_t* settings);
 
-ink_pipeline_lowered_t ink_pipeline_lower_minimal(
+ink_pipeline_lowered_t ink_pipeline_lower_fast_compile(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_ir_t* ir,

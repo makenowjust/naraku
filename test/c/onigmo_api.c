@@ -294,15 +294,15 @@ static void test_scan(const void* arg) {
   onig_free(reg);
 }
 
-// Matched by the minimal program and by its full program, on a short string
+// Matched by the fast compile and by its full compile, on a short string
 // after the visits of its memo places and on a long one from the start.
-static void test_minimal_program(const void* arg) {
+static void test_fast_compile(const void* arg) {
   (void)arg;
   OnigRegex reg = new_regex("\\A(?:(a|ab|b)*c|(?:ab)*d)", ONIG_OPTION_NONE);
   if (reg == NULL) {
     return;
   }
-  static char str[INK_MINIMAL_PROGRAM_MAX_LEN + 4];
+  static char str[INK_FAST_COMPILE_MAX_LEN + 4];
   OnigRegion* region = onig_region_new();
   const size_t lens[] = {3, 31, sizeof(str) - 1};
   for (size_t i = 0; i < sizeof(lens) / sizeof(lens[0]); i++) {
@@ -320,7 +320,7 @@ static void test_minimal_program(const void* arg) {
     const OnigPosition looped[] = {0, (OnigPosition)len, (OnigPosition)len - 2, (OnigPosition)len - 1};
     CHECK(region_is(region, 2, looped), "the region of a search of %zu bytes by the loop", len);
   }
-  CHECK_EQ(onig_check_linear_time(reg), 1, "linear time by the full program");
+  CHECK_EQ(onig_check_linear_time(reg), 1, "linear time by the full compile");
   onig_region_free(region, 1);
   onig_free(reg);
 }
@@ -577,7 +577,7 @@ void onigmo_api_register(test_add_fn_t add) {
   add("onigmo_api/errors", test_errors, NULL);
   add("onigmo_api/scan", test_scan, NULL);
   add("onigmo_api/copy", test_copy, NULL);
-  add("onigmo_api/minimal_program", test_minimal_program, NULL);
+  add("onigmo_api/fast_compile", test_fast_compile, NULL);
   add("onigmo_api/encodings", test_onig_encodings, NULL);
   add("onigmo_api/fold_codes", test_fold_codes, NULL);
   add("onigmo_api/mbc_case_fold", test_mbc_case_fold, NULL);

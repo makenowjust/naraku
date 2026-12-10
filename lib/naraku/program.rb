@@ -247,13 +247,13 @@ module Naraku
 
     # Whether the program has an NFA.
     def nfa?
-      compile_full
+      full_compile
       Internal.program_has_nfa(@program)
     end
 
     # Whether the program has a DFA of its NFA.
     def dfa?
-      compile_full
+      full_compile
       Internal.program_has_dfa(@program)
     end
 
@@ -267,29 +267,29 @@ module Naraku
     # The bytes that the program takes.
     def size = C.program_size(@program)
 
-    # Whether the program is minimal, and matches by its full program when it needs to.
-    def minimal? = Internal.program_t(@program)[:minimal] # :nodoc:
+    # Whether the program is a fast compile, and matches by its full compile when it needs to.
+    def fast_compile? = Internal.program_t(@program)[:fast_compile] # :nodoc:
 
-    # Whether a matching has compiled the full program of the minimal program.
-    def full_compiled? = !Internal.program_t(@program)[:full].nil? # :nodoc:
+    # Whether a matching has made the full compile of the fast compile.
+    def full_compiled? = !Internal.program_t(@program)[:full_compile].nil? # :nodoc:
 
-    # Compiles the full program of the minimal program, by which the matchings
+    # Makes the full compile of the fast compile, by which the matchings
     # go on from then.
-    def compile_full # :nodoc:
-      Internal.program_full(@program, @encoding_cache)
+    def full_compile # :nodoc:
+      Internal.program_full_compile(@program, @encoding_cache)
       self
     end
 
-    # Those of the full program.
-    def repeats = full_t[:repeats] # :nodoc:
+    # Those of the full compile.
+    def repeats = full_compile_t[:repeats] # :nodoc:
 
     # The keys that the countdown of `:auto` counts before using the memo table.
-    def memo_countdown_keys = full_t[:memo_countdown_keys] # :nodoc:
+    def memo_countdown_keys = full_compile_t[:memo_countdown_keys] # :nodoc:
 
     # The keys of each position of the memo locations without groups.
-    def memo_keys = full_t[:memo_keys] # :nodoc:
+    def memo_keys = full_compile_t[:memo_keys] # :nodoc:
 
-    def memo_all_keys = full_t[:memo_all_keys] # :nodoc:
+    def memo_all_keys = full_compile_t[:memo_all_keys] # :nodoc:
 
     # The visits of the memo locations by the last search and the searches
     # again after it, while they used the memo table.
@@ -301,10 +301,10 @@ module Naraku
 
     private
 
-    def full_t
-      compile_full
+    def full_compile_t
+      full_compile
       fields = Internal.program_t(@program)
-      fields[:full] || fields
+      fields[:full_compile] || fields
     end
 
     def run(result)

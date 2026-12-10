@@ -490,12 +490,12 @@ static bool memo_failure_only(const nk_program_t* prog, uint32_t m) {
 }
 
 // Unless the key was reached before, the instruction runs again without a visit.
-// A minimal program stops for its full program instead of using the memo table.
+// A fast compile stops for its full compile instead of using the memo table.
 VM_COLD static vm_step_t memo_visit(vm_t* m) {
   nk_matching_state_t* st = m->st;
   const nk_program_t* prog = m->prog;
-  if (prog->minimal) {
-    m->err = INK_ERR_FULL_PROGRAM_NEEDED;
+  if (prog->fast_compile) {
+    m->err = INK_ERR_FULL_COMPILE_NEEDED;
     return VM_ERROR;
   }
   if (!m->memo_on) {
@@ -1469,7 +1469,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       m->memo_counting = true;
       m->memo_countdown = st->memo.countdown;
     }
-  } else if (prog->minimal && prog->full_compiler != NULL && st->memo.mode == INK_MEMO_AUTO && !st->memo.off) {
+  } else if (prog->fast_compile && prog->full_compile_ops != NULL && st->memo.mode == INK_MEMO_AUTO && !st->memo.off) {
     m->memo_counting = true;
     m->memo_countdown = st->memo.countdown;
   }
@@ -1637,7 +1637,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
     if (m->memo_counting && !m->memo_on) {                                                       \
       m->st->memo.countdown = memo_countdown;                                                    \
     }                                                                                            \
-    if (prog->minimal) {                                                                         \
+    if (prog->fast_compile) {                                                                    \
       ink_program_add_ticks(prog, m->checks * INK_CHECK_TICKS + (INK_CHECK_TICKS - ticks_left)); \
     }                                                                                            \
   } while (0)
@@ -2450,7 +2450,7 @@ nk_error_t ink_vm_search(
     err = run(prog, state, &state->vm_layout, str, len, first, begin_of_matching, &cursor, first - start, &at, &result);
   } else {
     err = cursor.err;
-    if (prog->minimal) {
+    if (prog->fast_compile) {
       ink_program_add_ticks(prog, len - start);
     }
   }

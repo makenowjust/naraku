@@ -254,7 +254,7 @@ static ink_program_desc_t desc_of(ink_compiler_t* compiler, ink_arena_t* arena, 
       .max_reach = lowered.prefilter.max_reach,
     },
   };
-  desc.minimal = lowered.minimal;
+  desc.fast_compile = lowered.fast_compile;
   desc.num_places = lowered.num_places;
   parts_of(compiler, arena, &lowered, &desc);
   memo_of(compiler, arena, &lowered, &desc);
@@ -267,7 +267,7 @@ settings_of(const ink_parser_t* parser, const ink_compile_options_t* options, bo
   nk_execution_setting_t specified = parser->execution_settings.specified;
   return (ink_pipeline_settings_t){
     .optimize = options->optimize,
-    .minimal = options->minimal,
+    .fast_compile = options->fast_compile,
     .max_nfa_size = parser->limits.max_nfa_size,
     .max_linear_memo_keys_per_char = options->max_linear_memo_keys_per_char,
     .no_backtrack = checks && (options->no_backtrack || (specified & NK_EXECUTION_SETTING_NO_BACKTRACK) != 0),

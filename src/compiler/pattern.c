@@ -129,43 +129,43 @@ warnings_of(const ink_pattern_checks_warning_array_t* places, nk_parser_warning_
   return NK_SUCCESS;
 }
 
-// What the full program of a minimal one is compiled from.
+// What the full compile of a fast compile is made from.
 typedef struct {
   const nk_encoding_t* source_enc;
   nk_pattern_options_t options;
   size_t source_len;
   uint8_t source[];
-} full_source_t;
+} full_compile_source_t;
 
-static size_t full_source_size(const void* source) {
-  return sizeof(full_source_t) + ((const full_source_t*)source)->source_len;
+static size_t full_compile_source_size(const void* source) {
+  return sizeof(full_compile_source_t) + ((const full_compile_source_t*)source)->source_len;
 }
 
-static void full_source_free(void* source) {
-  NARAKU_XFREE_SIZED(source, full_source_size(source));
+static void full_compile_source_free(void* source) {
+  NARAKU_XFREE_SIZED(source, full_compile_source_size(source));
 }
 
 static nk_error_t
-compile_full(const void* source, const nk_encoding_t* enc, nk_encoding_cache_t* cache, nk_program_t** out);
+full_compile(const void* source, const nk_encoding_t* enc, nk_encoding_cache_t* cache, nk_program_t** out);
 
-static const ink_full_compiler_t full_compiler = {
-  .compile = compile_full,
-  .size = full_source_size,
-  .free = full_source_free,
+static const ink_full_compile_ops_t full_compile_ops = {
+  .compile = full_compile,
+  .size = full_compile_source_size,
+  .free = full_compile_source_free,
 };
 
 // Frees the program if it fails.
-static nk_error_t with_full_source(
+static nk_error_t with_full_compile_source(
   nk_program_t* prog,
   const uint8_t* source,
   size_t source_len,
   const nk_encoding_t* source_enc,
   const nk_pattern_options_t* options
 ) {
-  if (prog == NULL || !prog->minimal) {
+  if (prog == NULL || !prog->fast_compile) {
     return NK_SUCCESS;
   }
-  full_source_t* full = NARAKU_XMALLOC(sizeof(full_source_t) + source_len);
+  full_compile_source_t* full = NARAKU_XMALLOC(sizeof(full_compile_source_t) + source_len);
   if (full == NULL) {
     nk_program_free(prog);
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
@@ -177,14 +177,14 @@ static nk_error_t with_full_source(
   if (source_len > 0) {
     memcpy(full->source, source, source_len);
   }
-  ink_program_set_full_compiler(prog, &full_compiler, full);
+  ink_program_set_full_compile_ops(prog, &full_compile_ops, full);
   return NK_SUCCESS;
 }
 
-static ink_compile_options_t compile_options_of(const nk_pattern_options_t* options, bool minimal) {
+static ink_compile_options_t compile_options_of(const nk_pattern_options_t* options, bool fast_compile) {
   return (ink_compile_options_t){
     .optimize = true,
-    .minimal = minimal,
+    .fast_compile = fast_compile,
     .max_linear_memo_keys_per_char = INK_LOWERING_DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR,
     .match_limits = &options->match_limits,
     .match_options = &options->match_options,
@@ -439,7 +439,7 @@ nk_error_t ink_pattern_new(
   }
   (*out_pattern)->enc = pattern_enc;
   (*out_pattern)->fixed_encoding = fixed;
-  ink_compile_options_t compile_options = compile_options_of(&options, INK_MINIMAL_PROGRAMS);
+  ink_compile_options_t compile_options = compile_options_of(&options, INK_FAST_COMPILE);
   compiled_t compiled = {
     .parser = parser,
     .tree = checked.tree,
@@ -450,7 +450,7 @@ nk_error_t ink_pattern_new(
   err = ink_compiler_run(&compiler, compile_tree, &compiled);
   ink_compiler_free(&compiler);
   if (err == NK_SUCCESS) {
-    err = with_full_source(compiled.program, source, (size_t)(source_end - source), parser->enc, &options);
+    err = with_full_compile_source(compiled.program, source, (size_t)(source_end - source), parser->enc, &options);
   }
   *out_program = err == NK_SUCCESS ? compiled.program : NULL;
   if (err == NK_SUCCESS || program_error(err)) {
@@ -585,7 +585,7 @@ uint32_t nk_pattern_group_number(
   return entry->group_nums[entry->num_groups - 1];
 }
 
-// A minimal program keeps what compiles its full program.
+// A fast compile keeps what makes its full compile.
 static nk_error_t program_of_source(
   const uint8_t* source,
   size_t source_len,
@@ -593,7 +593,7 @@ static nk_error_t program_of_source(
   const nk_pattern_options_t* pattern_options,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
-  bool minimal,
+  bool fast_compile,
   nk_parser_error_t* out_error,
   nk_program_t** out_program
 ) {
@@ -605,7 +605,7 @@ static nk_error_t program_of_source(
   if (err == NK_SUCCESS) {
     ink_compiler_t compiler;
     ink_compiler_init(&compiler, parser.limits.max_parse_arena_size);
-    ink_compile_options_t options = compile_options_of(pattern_options, minimal);
+    ink_compile_options_t options = compile_options_of(pattern_options, fast_compile);
     compiled_t compiled = {
       .parser = &parser,
       .root = root,
@@ -617,7 +617,7 @@ static nk_error_t program_of_source(
     set_compiler_error(&compiler, err, out_error);
     ink_compiler_free(&compiler);
     if (err == NK_SUCCESS) {
-      err = with_full_source(compiled.program, source, source_len, source_enc, pattern_options);
+      err = with_full_compile_source(compiled.program, source, source_len, source_enc, pattern_options);
     }
     if (err == NK_SUCCESS) {
       *out_program = compiled.program;
@@ -628,8 +628,8 @@ static nk_error_t program_of_source(
 }
 
 static nk_error_t
-compile_full(const void* source, const nk_encoding_t* enc, nk_encoding_cache_t* cache, nk_program_t** out) {
-  const full_source_t* full = source;
+full_compile(const void* source, const nk_encoding_t* enc, nk_encoding_cache_t* cache, nk_program_t** out) {
+  const full_compile_source_t* full = source;
   return program_of_source(
     full->source,
     full->source_len,
@@ -658,7 +658,7 @@ nk_error_t nk_program_new(
     &pattern->options,
     enc,
     encoding_cache,
-    INK_MINIMAL_PROGRAMS,
+    INK_FAST_COMPILE,
     out_error,
     out_program
   );

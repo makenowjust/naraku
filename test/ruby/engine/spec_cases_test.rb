@@ -24,11 +24,11 @@ module EngineSpecCasesTest
     define_method("test_#{spec_case.name}_unoptimized") do
       spec_case.asserts.each { check(it, :auto, optimize: false, engine: :backtrack) }
     end
-    define_method("test_#{spec_case.name}_minimal") do
-      spec_case.asserts.each { check(it, :auto, minimal: true) }
+    define_method("test_#{spec_case.name}_fast_compile") do
+      spec_case.asserts.each { check(it, :auto, fast_compile: true) }
     end
-    define_method("test_#{spec_case.name}_minimal_unoptimized") do
-      spec_case.asserts.each { check(it, :auto, optimize: false, minimal: true) }
+    define_method("test_#{spec_case.name}_fast_compile_unoptimized") do
+      spec_case.asserts.each { check(it, :auto, optimize: false, fast_compile: true) }
     end
     define_method("test_#{spec_case.name}_by_pike") do
       checked = spec_case.asserts.map { check(it, :auto, engine: :pike) }
@@ -43,9 +43,9 @@ module EngineSpecCasesTest
   private
 
   # False if the program has no automaton to run by.
-  def check(assert, memo_mode, optimize: true, minimal: false, engine: :auto)
+  def check(assert, memo_mode, optimize: true, fast_compile: false, engine: :auto)
     kind, expected = assert.result
-    regexp, string, enc = regexp_by(assert, memo_mode, optimize, minimal, engine)
+    regexp, string, enc = regexp_by(assert, memo_mode, optimize, fast_compile, engine)
     return false if regexp.equal?(NO_AUTOMATON)
 
     match = search_by(assert, regexp, string, enc)
@@ -68,11 +68,11 @@ module EngineSpecCasesTest
     skip "#{assert.line}: #{e.message}"
   end
 
-  def regexp_by(assert, memo_mode, optimize, minimal, engine)
+  def regexp_by(assert, memo_mode, optimize, fast_compile, engine)
     pattern = Inputs.pattern_of(assert) { |flag| skip "#{assert.line}: the flag #{flag}" }
     string, enc = Inputs.string_of(assert)
     regexp = new_regexp(pattern.bytes, pattern.encoding, fixed_encoding: pattern.fixed_encoding,
-                                                         no_encoding: pattern.no_encoding, optimize:, minimal:,
+                                                         no_encoding: pattern.no_encoding, optimize:, fast_compile:,
                                                          **pattern.options)
     regexp.memo_mode = memo_mode
     regexp.engine = engine

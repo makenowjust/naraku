@@ -125,8 +125,8 @@ ink_pipeline_lowered_t ink_pipeline_lower(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_pipeline_lowered_t returned = (ink_pipeline_lowered_t){0};
-  if (ink_pipeline_minimal(settings)) {
-    returned = ink_pipeline_lower_minimal(compiler, arena, ir, enc, encoding_cache, settings);
+  if (ink_pipeline_fast_compile(settings)) {
+    returned = ink_pipeline_lower_fast_compile(compiler, arena, ir, enc, encoding_cache, settings);
     goto leave;
   }
   ink_memo_locations_t* memo_locations =
@@ -211,7 +211,7 @@ ink_pipeline_lowered_t ink_pipeline_lower(
     .nfa = nfa,
     .nfa_too_large = ink_automaton_too_large(automaton),
     .absences = absences,
-    .minimal = false,
+    .fast_compile = false,
     .num_places = lowering->num_places,
   };
 leave:
@@ -219,11 +219,11 @@ leave:
   return returned;
 }
 
-bool ink_pipeline_minimal(const ink_pipeline_settings_t* settings) {
-  return settings->minimal && !settings->no_backtrack && !settings->must_be_memoizable;
+bool ink_pipeline_fast_compile(const ink_pipeline_settings_t* settings) {
+  return settings->fast_compile && !settings->no_backtrack && !settings->must_be_memoizable;
 }
 
-ink_pipeline_lowered_t ink_pipeline_lower_minimal(
+ink_pipeline_lowered_t ink_pipeline_lower_fast_compile(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_ir_t* ir,
@@ -295,7 +295,7 @@ ink_pipeline_lowered_t ink_pipeline_lower_minimal(
     .nfa = (ink_automaton_nfa_optional_t){.present = false},
     .nfa_too_large = false,
     .absences = (ink_automaton_absences_optional_t){.present = false},
-    .minimal = true,
+    .fast_compile = true,
     .num_places = lowering->num_places,
   };
   ink_arena_release(scratch, scratch_mark);

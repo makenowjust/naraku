@@ -346,45 +346,45 @@ typedef struct {
   const nk_match_options_t* match_options;
   /** Made by the compiler: the verifier checks it only in the builds with the assertions. */
   bool compiled;
-  /** Without the prefilter, the automata and the memo locations of its full program. */
-  bool minimal;
-  /** Of a minimal program: the memo places, whose visits count down to its full program as to the memo table. */
+  /** Without the prefilter, the automata and the memo locations of its full compile. */
+  bool fast_compile;
+  /** Of a fast compile: the memo places, whose visits count down to its full compile as to the memo table. */
   size_t num_places;
 } ink_program_desc_t;
 
 /**
- * What compiles the full program of a minimal program from `source`, which the
- * compiler gives the minimal program: `size` is the bytes of `source`, and
+ * What makes the full compile of a fast compile from `source`, which the
+ * compiler gives the fast compile: `size` is the bytes of `source`, and
  * `free` frees it with the program.
  */
 typedef struct {
   nk_error_t (*compile)(const void* source, const nk_encoding_t* enc, nk_encoding_cache_t* cache, nk_program_t** out);
   size_t (*size)(const void* source);
   void (*free)(void* source);
-} ink_full_compiler_t;
+} ink_full_compile_ops_t;
 
 #if defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)
-/** Whether the compiler makes minimal programs, whose full programs the threads share by atomic pointers. */
-#define INK_MINIMAL_PROGRAMS 1
+/** Whether the compiler makes fast compiles, whose full compiles the threads share by atomic pointers. */
+#define INK_FAST_COMPILE 1
 #else
-#define INK_MINIMAL_PROGRAMS 0
+#define INK_FAST_COMPILE 0
 #endif
 
 /**
- * What the virtual machine returns when a minimal program has reached its
- * memo places as many times as its full program would start the memo table:
- * the matching starts again by the full program.
+ * What the virtual machine returns when a fast compile has reached its
+ * memo places as many times as its full compile would start the memo table:
+ * the matching starts again by the full compile.
  */
-#define INK_ERR_FULL_PROGRAM_NEEDED ((nk_error_t)199)
+#define INK_ERR_FULL_COMPILE_NEEDED ((nk_error_t)199)
 
-/** A minimal program matches a string longer than this by its full program. */
-#define INK_MINIMAL_PROGRAM_MAX_LEN ((size_t)4096)
+/** A fast compile matches a string longer than this by its full compile. */
+#define INK_FAST_COMPILE_MAX_LEN ((size_t)4096)
 
 /**
- * After the matchings by a minimal program have taken more ticks of the
- * virtual machine than this in all, the next ones are by its full program.
+ * After the matchings by a fast compile have taken more ticks of the
+ * virtual machine than this in all, the next ones are by its full compile.
  */
-#define INK_MINIMAL_PROGRAM_MAX_TICKS ((size_t)10000)
+#define INK_FAST_COMPILE_MAX_TICKS ((size_t)10000)
 
 #define INK_NO_MEMO INK_SLOT_A_MAX
 
@@ -432,7 +432,7 @@ struct nk_program {
   size_t memo_all_keys;
   /**
    * `memo_all_keys`, with a dependency on the iterations left counted as one on
-   * the number of the iterations; the memo places of a minimal program.
+   * the number of the iterations; the memo places of a fast compile.
    */
   size_t memo_countdown_keys;
   /** Whether an instruction reads the groups set at a depth of the calls. */
@@ -481,14 +481,14 @@ struct nk_program {
   ink_absence_t* absences;
   /** NULL if no absence operator has automata; freed with this one. */
   struct nk_program* absences_program;
-  bool minimal;
-  /** NULL if the full program of a minimal one cannot be compiled. */
-  const ink_full_compiler_t* full_compiler;
-  void* full_source;
-  /** The full program of a minimal one once compiled, read and set atomically; freed with this one. */
-  struct nk_program* full;
-  /** The ticks that the matchings by a minimal program have taken, added atomically. */
-  size_t minimal_ticks;
+  bool fast_compile;
+  /** NULL if a fast compile cannot make its full compile. */
+  const ink_full_compile_ops_t* full_compile_ops;
+  void* full_compile_source;
+  /** The full compile of a fast compile once made, read and set atomically; freed with this one. */
+  struct nk_program* full_compile;
+  /** The ticks that the matchings by a fast compile have taken, added atomically. */
+  size_t fast_compile_ticks;
   /** Tells the program from another one made at its address after it was freed. */
   uint64_t fingerprint;
   size_t size;
@@ -503,22 +503,23 @@ static inline const uint8_t* ink_str_bytes(const nk_program_t* prog, size_t i) {
 /** Copies `desc`, and returns `NK_ERR_INVALID_PROGRAM` if the verifier rejects it. */
 nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, nk_program_t** out);
 
-/** Gives a minimal program what compiles its full program; `source` is freed with the program. */
-void ink_program_set_full_compiler(nk_program_t* prog, const ink_full_compiler_t* compiler, void* source);
+/** Gives a fast compile what makes its full compile; `source` is freed with the program. */
+void ink_program_set_full_compile_ops(nk_program_t* prog, const ink_full_compile_ops_t* compiler, void* source);
 
 /**
- * The full program of `prog`, compiled with `cache` (or a cache of its own if it
- * is NULL) at the first call and then shared by the threads; `prog` itself if it is not minimal or has no compiler.
+ * The full compile of `prog`, made with `cache` (or a cache of its own if it
+ * is NULL) at the first call and then shared by the threads; `prog` itself if it is not a fast compile or has no
+ * compiler.
  */
-nk_error_t ink_program_full(const nk_program_t* prog, nk_encoding_cache_t* cache, const nk_program_t** out);
+nk_error_t ink_program_full_compile(const nk_program_t* prog, nk_encoding_cache_t* cache, const nk_program_t** out);
 
-/** Adds `ticks` to those of a minimal program, from any thread. */
+/** Adds `ticks` to those of a fast compile, from any thread. */
 void ink_program_add_ticks(const nk_program_t* prog, size_t ticks);
 
-/** Whether the matchings by a minimal program have taken more than `INK_MINIMAL_PROGRAM_MAX_TICKS` ticks. */
+/** Whether the matchings by a fast compile have taken more than `INK_FAST_COMPILE_MAX_TICKS` ticks. */
 bool ink_program_ticked_out(const nk_program_t* prog);
 
-/** The full program of `prog` if it is compiled, `prog` otherwise. */
+/** The full compile of `prog` if it is made, `prog` otherwise. */
 const nk_program_t* ink_program_current(const nk_program_t* prog);
 
 size_t ink_insn_count(void);

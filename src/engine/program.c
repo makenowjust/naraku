@@ -1122,11 +1122,11 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->memo_strides = (size_t*)(void*)(block + memo_strides_at);
   prog->absences = (ink_absence_t*)(void*)(block + absences_at);
   prog->absences_program = NULL;
-  prog->minimal = desc->minimal;
-  prog->full_compiler = NULL;
-  prog->full_source = NULL;
-  prog->full = NULL;
-  prog->minimal_ticks = 0;
+  prog->fast_compile = desc->fast_compile;
+  prog->full_compile_ops = NULL;
+  prog->full_compile_source = NULL;
+  prog->full_compile = NULL;
+  prog->fast_compile_ticks = 0;
   prog->memo_keys = 0;
   prog->memo_all_keys = 0;
   prog->memo_countdown_keys = 0;
@@ -1258,7 +1258,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     NARAKU_XFREE_SIZED(prog, size);
     return err;
   }
-  if (prog->minimal) {
+  if (prog->fast_compile) {
     prog->memo_countdown_keys = desc->num_places;
   }
   set_prefilter_tables(prog, own_entries ? block + prefilter_table_at : NULL);
@@ -1313,12 +1313,12 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
 
 // ============================================================================
 //
-// The full program of a minimal one
+// The full compile of a fast compile
 //
 // ============================================================================
 
 #if defined(__GNUC__) || defined(__clang__)
-static nk_program_t* load_full(nk_program_t* const* full) {
+static nk_program_t* load_full_compile(nk_program_t* const* full) {
   return __atomic_load_n(full, __ATOMIC_ACQUIRE);
 }
 
@@ -1330,8 +1330,8 @@ static size_t load_ticks(const size_t* ticks) {
   return __atomic_load_n(ticks, __ATOMIC_RELAXED);
 }
 
-// The full program set first, either `made` or one by another thread.
-static nk_program_t* set_full(nk_program_t** full, nk_program_t* made) {
+// The full compile set first, either `made` or one by another thread.
+static nk_program_t* set_full_compile(nk_program_t** full, nk_program_t* made) {
   nk_program_t* expected = NULL;
   if (__atomic_compare_exchange_n(full, &expected, made, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
     return made;
@@ -1339,11 +1339,11 @@ static nk_program_t* set_full(nk_program_t** full, nk_program_t* made) {
   return expected;
 }
 #elif defined(_MSC_VER)
-static nk_program_t* load_full(nk_program_t* const* full) {
+static nk_program_t* load_full_compile(nk_program_t* const* full) {
   return (nk_program_t*)_InterlockedCompareExchangePointer((void* volatile*)full, NULL, NULL);
 }
 
-static nk_program_t* set_full(nk_program_t** full, nk_program_t* made) {
+static nk_program_t* set_full_compile(nk_program_t** full, nk_program_t* made) {
   nk_program_t* set = (nk_program_t*)_InterlockedCompareExchangePointer((void* volatile*)full, made, NULL);
   return set == NULL ? made : set;
 }
@@ -1366,12 +1366,12 @@ static size_t load_ticks(const size_t* ticks) {
 }
 #endif
 #else
-// No program is minimal (`INK_MINIMAL_PROGRAMS`).
-static nk_program_t* load_full(nk_program_t* const* full) {
+// No program is a fast compile (`INK_FAST_COMPILE`).
+static nk_program_t* load_full_compile(nk_program_t* const* full) {
   return *full;
 }
 
-static nk_program_t* set_full(nk_program_t** full, nk_program_t* made) {
+static nk_program_t* set_full_compile(nk_program_t** full, nk_program_t* made) {
   if (*full == NULL) {
     *full = made;
   }
@@ -1387,29 +1387,30 @@ static size_t load_ticks(const size_t* ticks) {
 }
 #endif
 
-void ink_program_set_full_compiler(nk_program_t* prog, const ink_full_compiler_t* compiler, void* source) {
-  prog->full_compiler = compiler;
-  prog->full_source = source;
+void ink_program_set_full_compile_ops(nk_program_t* prog, const ink_full_compile_ops_t* compiler, void* source) {
+  prog->full_compile_ops = compiler;
+  prog->full_compile_source = source;
 }
 
-nk_error_t ink_program_full(const nk_program_t* prog, nk_encoding_cache_t* cache, const nk_program_t** out) {
+nk_error_t ink_program_full_compile(const nk_program_t* prog, nk_encoding_cache_t* cache, const nk_program_t** out) {
   *out = prog;
-  if (!prog->minimal || prog->full_compiler == NULL) {
+  if (!prog->fast_compile || prog->full_compile_ops == NULL) {
     return NK_SUCCESS;
   }
   // The program does not change but in the pointer to the full one.
-  nk_program_t** full = &((nk_program_t*)(uintptr_t)prog)->full;
-  nk_program_t* made = load_full(full);
+  nk_program_t** full = &((nk_program_t*)(uintptr_t)prog)->full_compile;
+  nk_program_t* made = load_full_compile(full);
   if (made == NULL) {
     nk_encoding_cache_t* own = cache == NULL ? nk_encoding_cache_new() : NULL;
-    nk_error_t err = cache == NULL && own == NULL
-                       ? NK_ERR_MEMORY_ALLOCATION_FAILED
-                       : prog->full_compiler->compile(prog->full_source, prog->enc, cache != NULL ? cache : own, &made);
+    nk_error_t err =
+      cache == NULL && own == NULL
+        ? NK_ERR_MEMORY_ALLOCATION_FAILED
+        : prog->full_compile_ops->compile(prog->full_compile_source, prog->enc, cache != NULL ? cache : own, &made);
     nk_encoding_cache_free(own);
     if (err != NK_SUCCESS) {
       return err;
     }
-    nk_program_t* set = set_full(full, made);
+    nk_program_t* set = set_full_compile(full, made);
     if (set != made) {
       nk_program_free(made);
     }
@@ -1421,24 +1422,24 @@ nk_error_t ink_program_full(const nk_program_t* prog, nk_encoding_cache_t* cache
 
 void ink_program_add_ticks(const nk_program_t* prog, size_t ticks) {
   // The program does not change but in its ticks.
-  add_ticks(&((nk_program_t*)(uintptr_t)prog)->minimal_ticks, ticks);
+  add_ticks(&((nk_program_t*)(uintptr_t)prog)->fast_compile_ticks, ticks);
 }
 
 bool ink_program_ticked_out(const nk_program_t* prog) {
-  return load_ticks(&prog->minimal_ticks) > INK_MINIMAL_PROGRAM_MAX_TICKS;
+  return load_ticks(&prog->fast_compile_ticks) > INK_FAST_COMPILE_MAX_TICKS;
 }
 
 const nk_program_t* ink_program_current(const nk_program_t* prog) {
-  const nk_program_t* made = load_full(&prog->full);
+  const nk_program_t* made = load_full_compile(&prog->full_compile);
   return made != NULL ? made : prog;
 }
 
 void nk_program_free(nk_program_t* program) {
   if (program != NULL) {
     nk_program_free(program->absences_program);
-    nk_program_free(program->full);
-    if (program->full_compiler != NULL) {
-      program->full_compiler->free(program->full_source);
+    nk_program_free(program->full_compile);
+    if (program->full_compile_ops != NULL) {
+      program->full_compile_ops->free(program->full_compile_source);
     }
     NARAKU_XFREE_SIZED(program, program->size);
   }
@@ -1448,10 +1449,10 @@ size_t nk_program_num_captures(const nk_program_t* program) {
   return program->num_captures;
 }
 
-// False if the full program of a minimal one cannot be compiled.
+// False if a fast compile cannot make its full compile.
 bool nk_program_linear_time(const nk_program_t* program) {
   const nk_program_t* full;
-  if (ink_program_full(program, NULL, &full) != NK_SUCCESS) {
+  if (ink_program_full_compile(program, NULL, &full) != NK_SUCCESS) {
     return false;
   }
   return full->memo_linear || full->no_backtrack;
@@ -1462,10 +1463,10 @@ size_t nk_program_size(const nk_program_t* program) {
   if (program->absences_program != NULL) {
     size += nk_program_size(program->absences_program);
   }
-  if (program->full_compiler != NULL) {
-    size += program->full_compiler->size(program->full_source);
+  if (program->full_compile_ops != NULL) {
+    size += program->full_compile_ops->size(program->full_compile_source);
   }
-  const nk_program_t* full = load_full(&program->full);
+  const nk_program_t* full = load_full_compile(&program->full_compile);
   return full != NULL ? size + nk_program_size(full) : size;
 }
 

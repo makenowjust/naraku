@@ -226,10 +226,10 @@ static bool by_vm(const nk_program_t* prog, const nk_matching_state_t* state) {
   return !prog->no_backtrack || state->engine == INK_ENGINE_BACKTRACK;
 }
 
-// A minimal program runs only on a short string, by the virtual machine,
+// A fast compile runs only on a short string, by the virtual machine,
 // without the memo table.
-static bool by_full(const nk_matching_state_t* state, size_t len) {
-  return len > INK_MINIMAL_PROGRAM_MAX_LEN || state->engine == INK_ENGINE_PIKE || state->engine == INK_ENGINE_DFA ||
+static bool by_full_compile(const nk_matching_state_t* state, size_t len) {
+  return len > INK_FAST_COMPILE_MAX_LEN || state->engine == INK_ENGINE_PIKE || state->engine == INK_ENGINE_DFA ||
          state->memo.mode == INK_MEMO_ALWAYS;
 }
 
@@ -243,12 +243,12 @@ static nk_error_t program_for(
 ) {
   state->keeps_deadline = false;
   state->memo_from_start = false;
-  if (!prog->minimal) {
+  if (!prog->fast_compile) {
     *out = prog;
     return NK_SUCCESS;
   }
-  if (by_full(state, len) || ink_program_ticked_out(prog)) {
-    return ink_program_full(prog, cache, out);
+  if (by_full_compile(state, len) || ink_program_ticked_out(prog)) {
+    return ink_program_full_compile(prog, cache, out);
   }
   *out = ink_program_current(prog);
   return NK_SUCCESS;
@@ -426,10 +426,10 @@ nk_error_t ink_match_at(
   if (err == NK_SUCCESS) {
     err = match_at(by, state, str, len, pos, begin_of_matching, match, matched);
   }
-  if (err != INK_ERR_FULL_PROGRAM_NEEDED) {
+  if (err != INK_ERR_FULL_COMPILE_NEEDED) {
     return err;
   }
-  err = ink_program_full(prog, cache, &by);
+  err = ink_program_full_compile(prog, cache, &by);
   state->keeps_deadline = true;
   state->memo_from_start = true;
   return err != NK_SUCCESS ? err : match_at(by, state, str, len, pos, begin_of_matching, match, matched);
@@ -593,10 +593,10 @@ static nk_error_t search_by_program(
   if (err == NK_SUCCESS) {
     err = search_from(by, state, str, len, start, begin_of_matching, again, exists, match, matched);
   }
-  if (err != INK_ERR_FULL_PROGRAM_NEEDED) {
+  if (err != INK_ERR_FULL_COMPILE_NEEDED) {
     return err;
   }
-  err = ink_program_full(prog, cache, &by);
+  err = ink_program_full_compile(prog, cache, &by);
   state->keeps_deadline = true;
   state->memo_from_start = true;
   return err != NK_SUCCESS ? err
@@ -1016,10 +1016,10 @@ nk_error_t nk_search_backward(
   if (err == NK_SUCCESS) {
     err = search_backward(by, state, str, len, start, match, out_matched);
   }
-  if (err != INK_ERR_FULL_PROGRAM_NEEDED) {
+  if (err != INK_ERR_FULL_COMPILE_NEEDED) {
     return err;
   }
-  err = ink_program_full(program, encoding_cache, &by);
+  err = ink_program_full_compile(program, encoding_cache, &by);
   state->keeps_deadline = true;
   state->memo_from_start = true;
   return err != NK_SUCCESS ? err : search_backward(by, state, str, len, start, match, out_matched);
