@@ -10,10 +10,10 @@ ink_pipeline_lowered_t ink_pipeline_compile(
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   uint32_t num_captures,
-  ink_pipeline_settings_t settings
+  const ink_pipeline_settings_t* settings
 ) {
   ink_compiler_begin_stage(compiler);
-  ink_ir_t* ir = ink_pipeline_build(compiler, arena, tree, enc, encoding_cache, num_captures, settings.optimize);
+  ink_ir_t* ir = ink_pipeline_build(compiler, arena, tree, enc, encoding_cache, num_captures, settings->optimize);
   ink_compiler_copy_stage(compiler);
   ir = ink_ir_copy(compiler, arena, ir);
   ink_compiler_end_stage(compiler);
@@ -22,8 +22,8 @@ ink_pipeline_lowered_t ink_pipeline_compile(
   ink_compiler_copy_stage(compiler);
   lowered = ink_pipeline_lowered_copy(compiler, arena, lowered);
   ink_compiler_end_stage(compiler);
-  ink_pipeline_check_parts(compiler, arena, lowered, settings);
-  ink_pipeline_check_execution_settings(compiler, arena, lowered, settings);
+  ink_pipeline_check_parts(compiler, arena, &lowered, settings);
+  ink_pipeline_check_execution_settings(compiler, arena, &lowered, settings);
   return lowered;
 }
 
@@ -120,7 +120,7 @@ ink_pipeline_lowered_t ink_pipeline_lower(
   ink_ir_t* ir,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
-  ink_pipeline_settings_t settings
+  const ink_pipeline_settings_t* settings
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
@@ -133,7 +133,7 @@ ink_pipeline_lowered_t ink_pipeline_lower(
     ink_memo_locations_locations(compiler, scratch, memo_locations);
   bool memo_backward = ink_memo_locations_backward(memo_locations, locations);
   ink_first_bytes_t* first_bytes = NULL;
-  if (settings.optimize) {
+  if (settings->optimize) {
     ink_first_bytes_t* first_bytes_2 =
       (ink_first_bytes_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_first_bytes_t));
     *first_bytes_2 = (ink_first_bytes_t){0};
@@ -141,7 +141,7 @@ ink_pipeline_lowered_t ink_pipeline_lower(
     first_bytes = first_bytes_2;
   }
   ink_first_bytes_t* first_units = NULL;
-  if (settings.optimize && ink_first_bytes_units(enc)) {
+  if (settings->optimize && ink_first_bytes_units(enc)) {
     ink_first_bytes_t* first_bytes_3 =
       (ink_first_bytes_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_first_bytes_t));
     *first_bytes_3 = (ink_first_bytes_t){0};
@@ -158,8 +158,8 @@ ink_pipeline_lowered_t ink_pipeline_lower(
     memo_locations->places,
     locations,
     first_bytes,
-    settings.max_linear_memo_keys_per_char,
-    settings.optimize
+    settings->max_linear_memo_keys_per_char,
+    settings->optimize
   );
   ink_lowering_lower_program(compiler, arena, lowering, enc);
   ink_lowering_memoization_t memo = ink_lowering_memoization(compiler, arena, lowering);
@@ -171,7 +171,15 @@ ink_pipeline_lowered_t ink_pipeline_lower(
   }
   ink_automaton_t* automaton = (ink_automaton_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_automaton_t));
   *automaton = (ink_automaton_t){0};
-  ink_automaton_init(compiler, scratch, automaton, ir, enc, encoding_cache, settings.max_nfa_size / INK_NFA_STATE_SIZE);
+  ink_automaton_init(
+    compiler,
+    scratch,
+    automaton,
+    ir,
+    enc,
+    encoding_cache,
+    settings->max_nfa_size / INK_NFA_STATE_SIZE
+  );
   ink_automaton_nfa_optional_t nfa = ink_automaton_to_a(compiler, arena, automaton);
   ink_automaton_absences_optional_t absences = (ink_automaton_absences_optional_t){.present = false};
   if (ir->num_shortest_matches > 0) {
@@ -206,27 +214,28 @@ ink_pipeline_lowered_t ink_pipeline_lower(
 void ink_pipeline_check_parts(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_pipeline_lowered_t lowered,
-  ink_pipeline_settings_t settings
+  const ink_pipeline_lowered_t* lowered,
+  const ink_pipeline_settings_t* settings
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_lowering_memoization_t memoization = lowered.memo;
+  ink_lowering_memoization_t memoization = lowered->memo;
   ink_lowering_memo_location_array_t* locations = memoization.locations;
   ink_usize_array_t* counts = NULL;
   counts = ink_usize_array_new(compiler, scratch);
-  ink_usize_array_push(compiler, scratch, counts, lowered.num_units);
+  ink_usize_array_reserve(compiler, scratch, counts, 11);
+  ink_usize_array_push(compiler, scratch, counts, lowered->num_units);
   INK_ASSERT(locations->len <= SIZE_MAX - 1);
   ink_usize_array_push(compiler, scratch, counts, locations->len + 1);
-  ink_usize_array_push(compiler, scratch, counts, lowered.strs->len);
-  ink_usize_array_push(compiler, scratch, counts, lowered.fold_strs->len);
-  ink_usize_array_push(compiler, scratch, counts, lowered.folds->len);
-  ink_usize_array_push(compiler, scratch, counts, lowered.sets->len);
-  ink_usize_array_push(compiler, scratch, counts, lowered.group_lists->len);
-  ink_usize_array_push(compiler, scratch, counts, lowered.repeats->len);
-  ink_usize_array_push(compiler, scratch, counts, lowered.num_atomics);
-  ink_usize_array_push(compiler, scratch, counts, lowered.num_looks);
-  ink_usize_array_push(compiler, scratch, counts, lowered.num_shortest_matches);
+  ink_usize_array_push(compiler, scratch, counts, lowered->strs->len);
+  ink_usize_array_push(compiler, scratch, counts, lowered->fold_strs->len);
+  ink_usize_array_push(compiler, scratch, counts, lowered->folds->len);
+  ink_usize_array_push(compiler, scratch, counts, lowered->sets->len);
+  ink_usize_array_push(compiler, scratch, counts, lowered->group_lists->len);
+  ink_usize_array_push(compiler, scratch, counts, lowered->repeats->len);
+  ink_usize_array_push(compiler, scratch, counts, lowered->num_atomics);
+  ink_usize_array_push(compiler, scratch, counts, lowered->num_looks);
+  ink_usize_array_push(compiler, scratch, counts, lowered->num_shortest_matches);
   bool found = false;
   for (size_t i = 0; i < counts->len; i++) {
     size_t item = counts->items[i];
@@ -238,7 +247,7 @@ void ink_pipeline_check_parts(
   if (!found) {
     goto leave;
   }
-  ink_compiler_error(compiler, NK_ERR_PROGRAM_TOO_LARGE, 0, settings.pattern_length);
+  ink_compiler_error(compiler, NK_ERR_PROGRAM_TOO_LARGE, 0, settings->pattern_length);
 leave:
   ink_arena_release(scratch, scratch_mark);
 }
@@ -246,22 +255,22 @@ leave:
 void ink_pipeline_check_execution_settings(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_pipeline_lowered_t lowered,
-  ink_pipeline_settings_t settings
+  const ink_pipeline_lowered_t* lowered,
+  const ink_pipeline_settings_t* settings
 ) {
   (void)arena;
-  if (settings.no_backtrack && !lowered.nfa.present) {
+  if (settings->no_backtrack && !lowered->nfa.present) {
     nk_error_t code = 0;
-    if (lowered.nfa_too_large) {
+    if (lowered->nfa_too_large) {
       code = NK_ERR_NFA_SIZE_LIMIT_EXCEEDED;
     } else {
       code = NK_ERR_BACKTRACKING_REQUIRED;
     }
-    ink_compiler_error(compiler, code, 0, settings.pattern_length);
+    ink_compiler_error(compiler, code, 0, settings->pattern_length);
   }
-  ink_lowering_memoization_t memoization = lowered.memo;
+  ink_lowering_memoization_t memoization = lowered->memo;
   bool linear = memoization.linear;
-  if (settings.must_be_memoizable && !linear) {
-    ink_compiler_error(compiler, NK_ERR_NOT_MEMOIZABLE, 0, settings.pattern_length);
+  if (settings->must_be_memoizable && !linear) {
+    ink_compiler_error(compiler, NK_ERR_NOT_MEMOIZABLE, 0, settings->pattern_length);
   }
 }

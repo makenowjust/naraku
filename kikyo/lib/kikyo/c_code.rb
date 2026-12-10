@@ -46,9 +46,27 @@ module Kikyo
       def flat = operands.join(" #{op} ")
     end
 
+    # The address of a container that is in the struct of its instance.
+    Address = Data.define(:place) do
+      def prec = UNARY
+      def flat = "&#{place}"
+    end
+
+    # The Struct that a parameter points to.
+    Deref = Data.define(:pointer) do
+      def prec = UNARY
+      def flat = "*#{pointer}"
+    end
+
     def text(text, prec = PRIMARY) = Text.new(text, prec)
 
     def operand(expr, prec) = expr.prec < prec ? "(#{expr.flat})" : expr.flat
+
+    # The start of a member of the object that `expr` points to.
+    def deref(expr) = expr.is_a?(Address) ? "#{expr.place}." : "#{operand(expr, PRIMARY)}->"
+
+    # The start of a member of the Struct `expr`.
+    def dot(expr) = expr.is_a?(Deref) ? "#{expr.pointer}->" : "#{operand(expr, PRIMARY)}."
 
     RESERVED = %w[
       auto break case char const continue default do double else enum extern float for goto if inline int long
@@ -85,7 +103,9 @@ module Kikyo
       params = []
       params.push('ink_compiler_t* compiler', 'ink_arena_t* arena') if method.fallible
       params << "#{method.namespace.c_struct}* self" if method.instance? && method.uses_self
-      method.params.each { |name, type| params << "#{Types.c_value(type)} #{CCode.local_name(name)}" }
+      method.params.zip(method.pointer_params) do |(name, type), pointer|
+        params << (pointer ? "const #{type.c}* #{CCode.local_name(name)}" : "#{Types.c_value(type)} #{CCode.local_name(name)}")
+      end
       result = method.return_type
       ret = result == Types::VOID ? 'void' : Types.c_value(result)
       params << 'void' if params.empty?

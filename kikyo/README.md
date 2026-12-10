@@ -80,6 +80,9 @@ A `rescue` of exception classes runs the call that it covers in `ink_compiler_ru
 
 Kikyo allocates each object in the arena that the caller passes if the object may outlive the function, and otherwise in another arena, where it releases what it allocated when it returns.
 
+An instance has an Array, a String, a Hash or a Set of an instance variable in its struct, not behind a pointer, if only `initialize` sets the variable, once and out of a loop, to a new one, and no other object has it and no stage gives it out; reading the variable gives its address.
+A method takes a Struct or a Data that it does not assign as a `const` pointer.
+
 Kikyo inserts `INK_ASSERT` for what it cannot prove, such as that an integer fits its type or that an array is not empty.
 
 The build compiles the generated sources with the runtime (`src/compiler/runtime.c`) as one translation unit, `src/compiler/compiler.c`, which `rake generate` writes.

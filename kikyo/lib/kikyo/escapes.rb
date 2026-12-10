@@ -3,6 +3,7 @@
 require_relative 'ir'
 require_relative 'types'
 require_relative 'clears'
+require_relative 'embedded_fields'
 require_relative 'views'
 
 module Kikyo
@@ -47,8 +48,13 @@ module Kikyo
       end
       functions.each { visit.call(it) }
       Clears.new(functions, analyses).check
+      embedded = EmbeddedFields.new(functions, analyses)
+      analyses.each_value { embedded.escape_owners(it) }
       analyses
     end
+
+    # The key of an instance variable among the parts of a class of objects.
+    def self.field_key(namespace, name) = :"#{namespace.c_prefix}@#{name}"
 
     def self.callees(function)
       callees = []
@@ -105,6 +111,20 @@ module Kikyo
     def self_node = @self&.find
 
     def port_nodes = [@self, *@ports, *@results].compact.map(&:find).uniq
+
+    def result_nodes = @results
+
+    # Marks the class and all that it reaches as reachable after the function returns.
+    def escape(node)
+      stack = [node]
+      until stack.empty?
+        node = stack.pop.find
+        next if node.escapes
+
+        node.escapes = true
+        stack.concat(node.parts.values)
+      end
+    end
 
     # The `[owner, key]` of the parts that are each class.
     def owners
@@ -180,17 +200,6 @@ module Kikyo
     def place(ir, nodes)
       nodes.each { it.find.dirty = true }
       (@places[ir] ||= []).concat(nodes)
-    end
-
-    def escape(node)
-      stack = [node]
-      until stack.empty?
-        node = stack.pop.find
-        next if node.escapes
-
-        node.escapes = true
-        stack.concat(node.parts.values)
-      end
     end
 
     def summarize(ports)
@@ -393,7 +402,8 @@ module Kikyo
     def assign(target, nodes, receiver = target_receiver(target))
       case target
       when IR::LocalTarget then bind(target.local, nodes)
-      when IR::FieldTarget, IR::InstanceFieldTarget then store(receiver, target.field.name, nodes)
+      when IR::FieldTarget then store(receiver, Escapes.field_key(@function.decl.namespace, target.field.name), nodes)
+      when IR::InstanceFieldTarget then store(receiver, Escapes.field_key(target.instance.type.klass, target.field.name), nodes)
       when IR::ElementTarget
         write(target, receiver)
         store(receiver, :items, nodes)
@@ -424,11 +434,11 @@ module Kikyo
     def expression(ir)
       case ir
       when IR::LocalRef then @env.fetch(ir.local, [])
-      when IR::FieldRef then part([@self], ir.field.name)
+      when IR::FieldRef then part([@self], Escapes.field_key(@function.decl.namespace, ir.field.name))
       when IR::Element
         value(ir.index)
         part(value(ir.array), :items)
-      when IR::InstanceField then part(value(ir.instance), ir.field.name)
+      when IR::InstanceField then part(value(ir.instance), Escapes.field_key(ir.instance.type.klass, ir.field.name))
       when IR::Member then part(value(ir.base), ir.field)
       when IR::Pop
         array = value(ir.array)

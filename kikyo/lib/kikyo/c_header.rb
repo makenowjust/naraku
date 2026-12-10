@@ -6,6 +6,8 @@ require_relative 'c_bits'
 require_relative 'c_constants'
 require_relative 'c_copies'
 require_relative 'c_tables'
+require_relative 'embedded_fields'
+require_relative 'escapes'
 require_relative 'ir'
 
 module Kikyo
@@ -21,6 +23,7 @@ module Kikyo
       @program = program
       @functions = functions
       @path = path
+      @embedded = EmbeddedFields.new(functions, Escapes.of(functions))
     end
 
     def to_s
@@ -45,7 +48,7 @@ module Kikyo
       array_functions(out)
       constants.write_strings(out)
       CTables.new(all_types, @functions).write(out)
-      CCopies.new(@functions).write(out)
+      CCopies.new(@functions, @embedded).write(out)
       prototypes(out)
       out.line
       out.line("#endif  // #{GUARD}")
@@ -127,7 +130,7 @@ module Kikyo
         end
         out.line
         out.doc(ns.doc)
-        struct(out, ns.c_struct, ns.fields.values.map { [it.name, it.type, it.doc] })
+        struct(out, ns.c_struct, ns.fields.values.map { [it.name, @embedded.embedded?(ns, it.name) ? it.type.c : it.type, it.doc] })
       end
       with_instances.each { type(out, it) }
     end
@@ -227,7 +230,8 @@ module Kikyo
         IR.walk(function.body) do |ir|
           case ir
           when IR::DupArray then used[Types.storage(ir.type)] << :dup
-          when IR::FilledArray then used[ir.type] << :new_filled
+          when IR::FilledArray then used[Types.storage(ir.type)] << :new_filled
+          when IR::ArrayLiteral then used[Types.storage(ir.type)] << :reserve
           # `include?` of elements compared by a function is written after that function.
           when IR::Contains then used[ir.array.type] << :include if Types.scalar?(ir.array.type.elem)
           when IR::MinMax then min_max << [ir.op, ir.type]
@@ -252,6 +256,7 @@ module Kikyo
         array_dup(out, type) if used[type].include?(:dup)
         array_concat(out, type) if used[type].include?(:concat)
         array_slice(out, type) if used[type].include?(:slice)
+        array_reserve(out, type) if used[type].include?(:reserve)
         array_new_filled(out, type) if used[type].include?(:new_filled)
         array_include(out, type) if used[type].include?(:include)
         array_compare(out, type) if used[type].include?(:compare)
@@ -449,14 +454,24 @@ module Kikyo
       out.line('}')
     end
 
+    def array_reserve(out, type)
+      out.line
+      out.doc(['Makes room for `cap` items (1 or more) in `result`, an empty array.'])
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* result"), text('size_t cap')]
+      out.function_head('static inline void', Call.new(array_fn(type, :reserve), params), ' {')
+      out.indented { alloc_items(out, Types.c_value(type.elem), 'cap') }
+      out.line('}')
+    end
+
     def array_new_filled(out, type)
       elem = Types.c_value(type.elem)
       out.line
-      out.doc(['Makes an array of `len` items, each `item` (`Array.new(len, item)`).'])
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text('size_t len'), text("#{elem} item")]
-      out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :new_filled), params), ' {')
+      out.doc(['Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).'])
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* result"), text('size_t len'),
+                text("#{elem} item")]
+      out.function_head('static inline void', Call.new(array_fn(type, :fill), params), ' {')
       out.indented do
-        call_line(out, "#{type.c}* result = ", array_fn(type, :new), %w[compiler arena])
+        out.line("*result = (#{type.c}){NULL, 0, 0};")
         out.line('if (len > 0) {')
         out.indented { alloc_items(out, elem, 'len') }
         out.line('}')
@@ -464,6 +479,15 @@ module Kikyo
         out.indented { out.line('result->items[i] = item;') }
         out.line('}')
         out.line('result->len = len;')
+      end
+      out.line('}')
+      out.line
+      out.doc(['Makes an array of `len` items, each `item` (`Array.new(len, item)`).'])
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text('size_t len'), text("#{elem} item")]
+      out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :new_filled), params), ' {')
+      out.indented do
+        cast_line(out, "#{type.c}* result = ", "#{type.c}*", 'ink_compiler_alloc', %W[compiler arena sizeof(#{type.c})])
+        call_line(out, '', array_fn(type, :fill), %w[compiler arena result len item])
         out.line('return result;')
       end
       out.line('}')

@@ -137,6 +137,10 @@ module Kikyo
     # The method whose statements before `rescue` this one has, or nil.
     attr_accessor :body_of
 
+    # For each parameter, whether it is a Struct that the method does not
+    # assign, which it takes as a pointer.
+    attr_accessor :pointer_params
+
     def initialize(name:, namespace:, kind:, params:, return_type:, node:, file:, doc:, private:)
       @name = name
       @namespace = namespace
@@ -153,6 +157,7 @@ module Kikyo
       @stage = false
       @rescued = false
       @body_of = nil
+      @pointer_params = params.map { false }
     end
 
     def self.stage?(file, node, type)

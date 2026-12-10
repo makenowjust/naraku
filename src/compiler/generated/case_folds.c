@@ -20,9 +20,11 @@ void ink_case_folds_init(
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache
 ) {
+  (void)compiler;
+  (void)arena;
   self->enc = enc;
   self->encoding_cache = encoding_cache;
-  self->classes = ink_case_folds_table_key_to_u32_array_array_map_new(compiler, arena);
+  self->classes = (ink_case_folds_table_key_to_u32_array_array_map_t){NULL, 0, 0, {NULL, 0}};
 }
 
 ink_u32_array_t* ink_case_folds_fold(
@@ -220,12 +222,12 @@ ink_u32_array_array_t* ink_case_folds_classes(
 ) {
   ink_u32_array_array_t* cached = NULL;
   ink_case_folds_table_key_t key = (ink_case_folds_table_key_t){.case_fold = case_fold, .mode = mode};
-  size_t index = ink_case_folds_table_key_to_u32_array_array_map_index(self->classes, key);
-  if (index < self->classes->len) {
-    cached = self->classes->entries[index].value;
+  size_t index = ink_case_folds_table_key_to_u32_array_array_map_index(&self->classes, key);
+  if (index < self->classes.len) {
+    cached = self->classes.entries[index].value;
   } else {
     cached = ink_case_folds_classes_of(compiler, arena, self, case_fold, mode);
-    ink_case_folds_table_key_to_u32_array_array_map_put(compiler, arena, self->classes, key, cached);
+    ink_case_folds_table_key_to_u32_array_array_map_put(compiler, arena, &self->classes, key, cached);
   }
   return cached;
 }

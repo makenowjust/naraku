@@ -64,7 +64,7 @@ module Kikyo
       optional = type.is_a?(Types::Optional)
       type = Types.storage(optional ? type.inner : type)
       if optional
-        @out.line("if (#{object} != NULL) {")
+        @out.line("if (#{object.flat} != NULL) {")
         @out.indented { clear_object(object, type, contents) }
         @out.line('}')
         return
@@ -72,16 +72,16 @@ module Kikyo
       contents.group_by(&:key).each do |key, group|
         index = fresh_index
         @loop_indices.push(index)
-        @out.line("for (size_t #{index} = 0; #{index} < #{object}->len; #{index}++) {")
+        @out.line("for (size_t #{index} = 0; #{index} < #{deref(object)}len; #{index}++) {")
         @out.indented do
-          item = type.is_a?(Types::Array) ? "#{object}->items[#{index}]" : "#{object}->entries[#{index}]"
+          item = "#{deref(object)}#{type.is_a?(Types::Array) ? 'items' : 'entries'}[#{index}]"
           item = "#{item}.#{key == :keys ? 'key' : 'value'}" if type.is_a?(Types::Map)
-          group.each { clear_object(it.field ? "#{item}.#{it.field}" : item, it.type, it.contents) }
+          group.each { clear_object(text(it.field ? "#{item}.#{it.field}" : item), it.type, it.contents) }
         end
         @out.line('}')
         @loop_indices.pop
       end
-      @out.line("#{array_fn(type, :clear)}(compiler, #{object});")
+      @out.line("#{array_fn(type, :clear)}(compiler, #{object.flat});")
     end
   end
 end

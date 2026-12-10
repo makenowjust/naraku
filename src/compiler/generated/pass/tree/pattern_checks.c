@@ -9,7 +9,7 @@ static bool ink_pattern_checks_reaches_keep(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_pattern_checks_t* self,
-  ink_tree_node_t node
+  const ink_tree_node_t* node
 );
 static bool ink_pattern_checks_lookaround(nk_assertion_type_t type);
 static void ink_pattern_checks_check_recursion(
@@ -93,7 +93,7 @@ ink_pattern_checks_warnings(ink_compiler_t* compiler, ink_arena_t* arena, ink_pa
 }
 
 static size_t ink_pattern_checks_call_target(ink_pattern_checks_t* self, uint32_t num) {
-  return num == 0 ? 0 : self->tree->groups->items[num];
+  return num == 0 ? 0 : self->tree->groups.items[num];
 }
 
 /**
@@ -106,7 +106,7 @@ static void ink_pattern_checks_check_keeps(ink_compiler_t* compiler, ink_arena_t
   for (size_t i = 0; i < nodes->len; i++) {
     ink_tree_node_t node = nodes->items[i];
     if (i < lookaround_end) {
-      bool reaches_keep = ink_pattern_checks_reaches_keep(compiler, arena, self, node);
+      bool reaches_keep = ink_pattern_checks_reaches_keep(compiler, arena, self, &node);
       if (reaches_keep) {
         ink_compiler_error(compiler, NK_ERR_KEEP_IN_LOOKAROUND, node.span_offset, node.span_length);
       }
@@ -120,15 +120,15 @@ static bool ink_pattern_checks_reaches_keep(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_pattern_checks_t* self,
-  ink_tree_node_t node
+  const ink_tree_node_t* node
 ) {
-  if (node.type == NK_NODE_TYPE_KEEP) {
+  if (node->type == NK_NODE_TYPE_KEEP) {
     return true;
   }
-  bool both = node.type == NK_NODE_TYPE_CALL;
+  bool both = node->type == NK_NODE_TYPE_CALL;
   if (both) {
     bool keep_reachable =
-      ink_tree_keep_reachable(compiler, arena, self->tree, ink_pattern_checks_call_target(self, node.capture_num));
+      ink_tree_keep_reachable(compiler, arena, self->tree, ink_pattern_checks_call_target(self, node->capture_num));
     both = keep_reachable;
   }
   return both;

@@ -237,10 +237,10 @@ void ink_automaton_init(
   // The shortest match whose contents are made, `nil` for the pattern.
   self->absence = SIZE_MAX;
   self->backward = false;
-  self->visits = ink_usize_array_new_filled(compiler, arena, ir->blocks->len, 0);
+  ink_usize_array_fill(compiler, arena, &self->visits, ir->blocks.len, 0);
   self->visit = 0;
   self->skipped_states = 0;
-  self->decoded = ink_u32_array_optional_array_new_filled(compiler, arena, ir->strs->len, NULL);
+  ink_u32_array_optional_array_fill(compiler, arena, &self->decoded, ir->strs->len, NULL);
 }
 
 /**
@@ -327,16 +327,14 @@ ink_automaton_absences_t ink_automaton_absences(ink_compiler_t* compiler, ink_ar
   ink_automaton_state_array_t* backward_states = ink_automaton_state_array_new(compiler, scratch);
   ink_automaton_absence_array_t* absences = ink_automaton_absence_array_new(compiler, arena);
   ink_usize_array_array_t* successors = ink_usize_array_array_new(compiler, scratch);
-  ink_ir_block_array_t* blocks = self->ir->blocks;
-  for (size_t j = 0; j < blocks->len; j++) {
-    ink_ir_block_t item = blocks->items[j];
+  for (size_t j = 0; j < self->ir->blocks.len; j++) {
+    ink_ir_block_t item = self->ir->blocks.items[j];
     ink_usize_array_t* successors_2 = ink_ir_successors(compiler, arena, item.term);
     ink_usize_array_array_push(compiler, scratch, successors, successors_2);
   }
-  ink_ir_shortest_match_contents_array_t* shortest_match_contents = self->ir->shortest_match_contents;
-  for (size_t index = 0; index < shortest_match_contents->len; index++) {
-    size_t entry = shortest_match_contents->items[index].entry;
-    bool backward = shortest_match_contents->items[index].backward;
+  for (size_t index = 0; index < self->ir->shortest_match_contents.len; index++) {
+    size_t entry = self->ir->shortest_match_contents.items[index].entry;
+    bool backward = self->ir->shortest_match_contents.items[index].backward;
     ink_absence_flag_t value = 0;
     bool reusable = ink_automaton_reusable(compiler, arena, self, entry, index, successors);
     if (reusable) {
@@ -431,16 +429,17 @@ static bool ink_automaton_reusable(
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   bool returned = false;
   size_t visit = ink_automaton_new_visit(self);
-  self->visits->items[entry] = visit;
+  self->visits.items[entry] = visit;
   ink_usize_array_t* pending = NULL;
   pending = ink_usize_array_new(compiler, scratch);
+  ink_usize_array_reserve(compiler, scratch, pending, 2);
   ink_usize_array_push(compiler, scratch, pending, entry);
   while (pending->len != 0) {
     INK_ASSERT(pending->len > 0);
     size_t last = pending->items[pending->len - 1];
     pending->len--;
     size_t i = last;
-    ink_ir_block_t block = self->ir->blocks->items[i];
+    ink_ir_block_t block = self->ir->blocks.items[i];
     bool found = false;
     ink_ir_op_array_t* ops = block.ops;
     for (size_t j = 0; j < ops->len; j++) {
@@ -465,10 +464,10 @@ static bool ink_automaton_reusable(
     ink_usize_array_t* array = successors->items[i];
     for (size_t j = 0; j < array->len; j++) {
       size_t s = array->items[j];
-      if (self->visits->items[s] != visit) {
+      if (self->visits.items[s] != visit) {
         ink_usize_array_push(compiler, scratch, pending, s);
       }
-      self->visits->items[s] = visit;
+      self->visits.items[s] = visit;
     }
   }
   returned = true;
@@ -558,6 +557,7 @@ static ink_automaton_absence_automata_optional_t ink_automaton_contents_automata
   ink_automaton_rooted_t reversed = ink_automaton_reverse(compiler, arena, self, states, start);
   ink_range_array_t* array = NULL;
   array = ink_range_array_new(compiler, scratch);
+  ink_range_array_reserve(compiler, scratch, array, 2);
   ink_range_array_push(compiler, scratch, array, (nk_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE});
   size_t any = ink_ir_set(compiler, arena, self->ir, array);
   size_t search = states->len;
@@ -676,24 +676,25 @@ ink_automaton_check_constructions(ink_compiler_t* compiler, ink_arena_t* arena, 
   size_t visit = ink_automaton_new_visit(self);
   ink_usize_array_t* queue = NULL;
   queue = ink_usize_array_new(compiler, scratch);
+  ink_usize_array_reserve(compiler, scratch, queue, 2);
   ink_usize_array_push(compiler, scratch, queue, entry);
   size_t done = 0;
   while (done < queue->len) {
     size_t block = queue->items[done];
     INK_ASSERT(done <= SIZE_MAX - 1);
     done += 1;
-    if (self->visits->items[block] == visit) {
+    if (self->visits.items[block] == visit) {
       continue;
     }
-    self->visits->items[block] = visit;
-    ink_ir_op_array_t* ops = self->ir->blocks->items[block].ops;
+    self->visits.items[block] = visit;
+    ink_ir_op_array_t* ops = self->ir->blocks.items[block].ops;
     for (size_t i = 0; i < ops->len; i++) {
       ink_ir_op_t item = ops->items[i];
       if (!ink_automaton_supported(self, item)) {
         ink_compiler_throw(compiler, INK_AUTOMATON_UNSUPPORTED);
       }
     }
-    ink_ir_term_t term = self->ir->blocks->items[block].term;
+    ink_ir_term_t term = self->ir->blocks.items[block].term;
     if (ink_automaton_absence_end(self, term)) {
       continue;
     }
@@ -713,7 +714,7 @@ ink_automaton_check_constructions(ink_compiler_t* compiler, ink_arena_t* arena, 
       case INK_IR_TERM_REPEAT:
       {
         size_t repeat = term.as.repeat.repeat;
-        if (self->ir->repeats->items[repeat].checks_empty && self->ir->repeat_sets_groups->items[repeat]) {
+        if (self->ir->repeats->items[repeat].checks_empty && self->ir->repeat_sets_groups.items[repeat]) {
           ink_compiler_throw(compiler, INK_AUTOMATON_UNSUPPORTED);
         }
         ink_usize_array_push(compiler, scratch, queue, term.as.repeat.body);
@@ -846,6 +847,7 @@ static size_t ink_automaton_add_search(
   );
   ink_range_array_t* array = NULL;
   array = ink_range_array_new(compiler, scratch);
+  ink_range_array_reserve(compiler, scratch, array, 2);
   ink_range_array_push(compiler, scratch, array, (nk_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE});
   size_t set = ink_ir_set(compiler, arena, self->ir, array);
   ink_automaton_state_array_push(
@@ -945,6 +947,7 @@ ink_automaton_forward(ink_compiler_t* compiler, ink_arena_t* arena, ink_automato
   self->head_states = ink_automaton_head_key_to_usize_map_new(compiler, arena);
   self->pending_blocks = ink_automaton_pending_block_array_new(compiler, arena);
   self->contexts = ink_automaton_context_array_new(compiler, arena);
+  ink_automaton_context_array_reserve(compiler, arena, self->contexts, 2);
   ink_automaton_context_array_push(
     compiler,
     arena,
@@ -961,9 +964,8 @@ ink_automaton_forward(ink_compiler_t* compiler, ink_arena_t* arena, ink_automato
     }
   );
   self->repeat_regions = ink_usize_optional_array_new_filled(compiler, arena, self->ir->repeats->len, SIZE_MAX);
-  ink_ir_region_array_t* regions = self->ir->regions;
-  for (size_t i = 0; i < regions->len; i++) {
-    ink_ir_region_t region = regions->items[i];
+  for (size_t i = 0; i < self->ir->regions.len; i++) {
+    ink_ir_region_t region = self->ir->regions.items[i];
     ink_ir_region_kind_t kind = region.kind;
     if (kind.tag == INK_IR_REGION_KIND_REPEAT_REGION) {
       INK_ASSERT(i != SIZE_MAX);
@@ -1069,7 +1071,7 @@ static size_t ink_automaton_new_block_state(
  */
 static size_t
 ink_automaton_within(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t ctx, size_t block) {
-  size_t region = self->ir->blocks->items[block].region;
+  size_t region = self->ir->blocks.items[block].region;
   for (;;) {
     bool both = ctx != 0;
     if (both) {
@@ -1102,7 +1104,7 @@ static bool ink_automaton_inside(ink_automaton_t* self, size_t region, size_t ou
     if (region <= outer) {
       return region == outer;
     }
-    region = self->ir->regions->items[region].parent;
+    region = self->ir->regions.items[region].parent;
   }
   return false;
 }
@@ -1114,7 +1116,7 @@ static size_t ink_automaton_emit_block(
   size_t block,
   size_t ctx
 ) {
-  ink_ir_op_array_t* ops = self->ir->blocks->items[block].ops;
+  ink_ir_op_array_t* ops = self->ir->blocks.items[block].ops;
   size_t nxt = ink_automaton_emit_term(compiler, arena, self, block, ctx);
   for (size_t item = 0, count = ops->len; item < count; item++) {
     INK_ASSERT(ops->len >= 1);
@@ -1252,6 +1254,7 @@ static size_t ink_automaton_any_set(ink_compiler_t* compiler, ink_arena_t* arena
   size_t returned = 0;
   ink_range_array_t* array = NULL;
   array = ink_range_array_new(compiler, scratch);
+  ink_range_array_reserve(compiler, scratch, array, 2);
   ink_range_array_push(compiler, scratch, array, (nk_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE});
   returned = ink_ir_set(compiler, arena, self->ir, array);
   ink_compiler_leave(compiler, &scratch_frame);
@@ -1265,6 +1268,7 @@ static size_t ink_automaton_any_but_newline_set(ink_compiler_t* compiler, ink_ar
   size_t returned = 0;
   ink_range_array_t* array = NULL;
   array = ink_range_array_new(compiler, scratch);
+  ink_range_array_reserve(compiler, scratch, array, 2);
   ink_range_array_push(compiler, scratch, array, (nk_range_t){.first = 0, .last = INK_AUTOMATON_NEWLINE - 1});
   ink_range_array_push(
     compiler,
@@ -1297,15 +1301,15 @@ static ink_automaton_op_t ink_automaton_assertion_op(ink_ir_assertion_t assertio
 
 static ink_u32_array_t*
 ink_automaton_str_codes(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t str) {
-  if (str >= self->decoded->len) {
+  if (str >= self->decoded.len) {
     return ink_automaton_decode(compiler, arena, self, self->ir->strs->items[str]);
   }
-  ink_u32_array_t* cached = self->decoded->items[str];
+  ink_u32_array_t* cached = self->decoded.items[str];
   if (cached != NULL) {
     return cached;
   }
   ink_u32_array_t* codes = ink_automaton_decode(compiler, arena, self, self->ir->strs->items[str]);
-  self->decoded->items[str] = codes;
+  self->decoded.items[str] = codes;
   return codes;
 }
 
@@ -1434,6 +1438,7 @@ static size_t ink_automaton_read_folded(
   if (code == 0) {
     ink_range_array_t* array = NULL;
     array = ink_range_array_new(compiler, scratch);
+    ink_range_array_reserve(compiler, scratch, array, 2);
     ink_range_array_push(compiler, scratch, array, (nk_range_t){.first = 0, .last = 0});
     size_t set = ink_ir_set(compiler, arena, self->ir, array);
     value = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_SET, set, nxt, 0);
@@ -1447,7 +1452,7 @@ static size_t ink_automaton_read_folded(
 
 static size_t
 ink_automaton_emit_term(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t block, size_t ctx) {
-  ink_ir_term_t term = self->ir->blocks->items[block].term;
+  ink_ir_term_t term = self->ir->blocks.items[block].term;
   if (ink_automaton_absence_end(self, term)) {
     return ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_MATCH, 0, 0, 0);
   }
@@ -1501,8 +1506,8 @@ static size_t ink_automaton_split_state(
 
 static size_t
 ink_automaton_goto(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t block, size_t ctx) {
-  ink_ir_term_t term = self->ir->blocks->items[block].term;
-  if (!(term.tag == INK_IR_TERM_REPEAT && self->ir->blocks->items[block].ops->len == 0)) {
+  ink_ir_term_t term = self->ir->blocks.items[block].term;
+  if (!(term.tag == INK_IR_TERM_REPEAT && self->ir->blocks.items[block].ops->len == 0)) {
     return ink_automaton_block_state(compiler, arena, self, block, ctx);
   }
   size_t within = ink_automaton_within(compiler, arena, self, ctx, block);
@@ -1541,7 +1546,7 @@ static size_t ink_automaton_head_state(
   size_t ctx,
   size_t k
 ) {
-  ink_ir_term_t term = self->ir->blocks->items[head].term;
+  ink_ir_term_t term = self->ir->blocks.items[head].term;
   if (term.tag != INK_IR_TERM_REPEAT) {
     ink_compiler_throw(compiler, NK_ERR_INTERNAL_ERROR);
   }
@@ -1588,7 +1593,7 @@ static size_t ink_automaton_next_head_state(
   ink_automaton_context_t context = self->contexts->items[inner];
   size_t outer = context.parent;
   size_t k = context.count;
-  ink_ir_term_t term = self->ir->blocks->items[head].term;
+  ink_ir_term_t term = self->ir->blocks.items[head].term;
   if (term.tag != INK_IR_TERM_REPEAT) {
     ink_compiler_throw(compiler, NK_ERR_INTERNAL_ERROR);
   }
@@ -1640,7 +1645,7 @@ static size_t ink_automaton_new_head_state(
   uint32_t min = repetition.min;
   uint64_t max = repetition.max;
   bool checks_empty = repetition.checks_empty;
-  if (checks_empty && self->ir->repeat_sets_groups->items[repeat]) {
+  if (checks_empty && self->ir->repeat_sets_groups.items[repeat]) {
     ink_compiler_throw(compiler, INK_AUTOMATON_UNSUPPORTED);
   }
   // Counted as the GOTO to the head, which `compact` would remove.

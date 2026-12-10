@@ -19,12 +19,12 @@ void ink_tree_init(
       num_groups = (size_t)((int64_t)item.capture_num + 1);
     }
   }
-  self->groups = ink_usize_array_new_filled(compiler, arena, num_groups, nodes->len);
-  self->groups->items[0] = 0;
+  ink_usize_array_fill(compiler, arena, &self->groups, num_groups, nodes->len);
+  self->groups.items[0] = 0;
   for (size_t i = 0; i < nodes->len; i++) {
     ink_tree_node_t node = nodes->items[i];
     if (node.type == NK_NODE_TYPE_CAPTURE) {
-      self->groups->items[node.capture_num] = i;
+      self->groups.items[node.capture_num] = i;
     }
   }
 }
@@ -58,9 +58,10 @@ bool ink_tree_keep_reachable(ink_compiler_t* compiler, ink_arena_t* arena, ink_t
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   bool returned = false;
-  ink_bool_array_t* called = ink_bool_array_new_filled(compiler, scratch, self->groups->len, false);
+  ink_bool_array_t* called = ink_bool_array_new_filled(compiler, scratch, self->groups.len, false);
   ink_usize_array_t* pending = NULL;
   pending = ink_usize_array_new(compiler, scratch);
+  ink_usize_array_reserve(compiler, scratch, pending, 2);
   ink_usize_array_push(compiler, scratch, pending, index);
   while (pending->len != 0) {
     INK_ASSERT(pending->len > 0);
@@ -76,7 +77,7 @@ bool ink_tree_keep_reachable(ink_compiler_t* compiler, ink_arena_t* arena, ink_t
       }
       if (node.type == NK_NODE_TYPE_CALL && !called->items[node.capture_num]) {
         called->items[node.capture_num] = true;
-        ink_usize_array_push(compiler, scratch, pending, self->groups->items[node.capture_num]);
+        ink_usize_array_push(compiler, scratch, pending, self->groups.items[node.capture_num]);
       }
       INK_ASSERT(i <= SIZE_MAX - 1);
       i += 1;

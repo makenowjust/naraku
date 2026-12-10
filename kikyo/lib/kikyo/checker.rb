@@ -32,6 +32,7 @@ module Kikyo
       functions = @program.methods.flat_map { check(it) }
       CallGraph.mark(functions)
       functions.each do |function|
+        function.decl.pointer_params = function.params.map { pointer_param?(function, it) }
         blocks_cannot_fail(function)
         clauses_rescue_raised(function)
         c_errors_rescued(function)
@@ -72,6 +73,15 @@ module Kikyo
     end
 
     def error(node, message) = Error.at(@file.path, node, message)
+
+    def pointer_param?(function, local)
+      type = local.type
+      return false unless type.is_a?(Types::Record) && !type.extern
+
+      assigned = false
+      IR.walk(function.body) { assigned = true if it.is_a?(IR::LocalTarget) && it.local.equal?(local) }
+      !assigned
+    end
 
     # Rescues.
 

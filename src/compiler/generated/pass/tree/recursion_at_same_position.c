@@ -6,21 +6,21 @@
 static size_t ink_recursion_at_same_position_key_of(uint32_t num, ink_direction_t dir);
 static size_t ink_recursion_at_same_position_target_of(
   ink_recursion_at_same_position_t* self,
-  ink_recursion_at_same_position_edge_t edge
+  const ink_recursion_at_same_position_edge_t* edge
 );
 static ink_bool_array_t* ink_recursion_at_same_position_may_read_nodes(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_recursion_at_same_position_t* self
 );
-static bool ink_recursion_at_same_position_repeats(ink_tree_node_t node);
+static bool ink_recursion_at_same_position_repeats(const ink_tree_node_t* node);
 static bool ink_recursion_at_same_position_any_child(
   ink_recursion_at_same_position_t* self,
   ink_bool_array_t* values,
   size_t index
 );
 static ink_recursion_at_same_position_reading_t ink_recursion_at_same_position_then_read(
-  ink_recursion_at_same_position_reading_t reading,
+  const ink_recursion_at_same_position_reading_t* reading,
   ink_direction_t dir,
   bool may_read,
   bool nullable
@@ -45,7 +45,7 @@ static void ink_recursion_at_same_position_push_children(
   ink_recursion_at_same_position_visit_array_t* pending,
   size_t index,
   ink_direction_t dir,
-  ink_recursion_at_same_position_reading_t reading
+  const ink_recursion_at_same_position_reading_t* reading
 );
 static void ink_recursion_at_same_position_add_children(
   ink_compiler_t* compiler,
@@ -54,7 +54,7 @@ static void ink_recursion_at_same_position_add_children(
   ink_recursion_at_same_position_visit_array_t* pending,
   size_t index,
   ink_direction_t dir,
-  ink_recursion_at_same_position_reading_t reading
+  const ink_recursion_at_same_position_reading_t* reading
 );
 static void
 ink_recursion_at_same_position_reverse_from(ink_recursion_at_same_position_visit_array_t* pending, size_t first);
@@ -75,7 +75,8 @@ void ink_recursion_at_same_position_init(
 ) {
   self->tree = tree;
   self->nullable = nullable;
-  self->may_read = ink_recursion_at_same_position_may_read_nodes(compiler, arena, self);
+  ink_bool_array_t* may_read_nodes = ink_recursion_at_same_position_may_read_nodes(compiler, arena, self);
+  self->may_read = *may_read_nodes;
 }
 
 size_t ink_recursion_at_same_position_find(
@@ -92,8 +93,8 @@ size_t ink_recursion_at_same_position_find(
     returned = SIZE_MAX;
     goto leave;
   }
-  INK_ASSERT(self->tree->groups->len <= SIZE_MAX / 2);
-  size_t num_keys = self->tree->groups->len * 2;
+  INK_ASSERT(self->tree->groups.len <= SIZE_MAX / 2);
+  size_t num_keys = self->tree->groups.len * 2;
   ink_bool_array_t* found = ink_bool_array_new_filled(compiler, scratch, self->tree->nodes->len, false);
   ink_bool_array_t* empty = ink_bool_array_new(compiler, scratch);
   for (size_t j = 0; j < edges->len; j++) {
@@ -104,7 +105,7 @@ size_t ink_recursion_at_same_position_find(
     ink_recursion_at_same_position_components(compiler, scratch, self, edges, empty);
   for (size_t j = 0; j < edges->len; j++) {
     ink_recursion_at_same_position_edge_t edge = edges->items[j];
-    size_t target = ink_recursion_at_same_position_target_of(self, edge);
+    size_t target = ink_recursion_at_same_position_target_of(self, &edge);
     if (edge.reading.none && empty_components->items[edge.from] == empty_components->items[target]) {
       found->items[edge.call] = true;
     }
@@ -116,7 +117,7 @@ size_t ink_recursion_at_same_position_find(
   for (size_t j = 0; j < edges->len; j++) {
     ink_recursion_at_same_position_edge_t edge = edges->items[j];
     size_t component = all->items[edge.from];
-    if (component != all->items[ink_recursion_at_same_position_target_of(self, edge)]) {
+    if (component != all->items[ink_recursion_at_same_position_target_of(self, &edge)]) {
       continue;
     }
     if (edge.reading.forward) {
@@ -130,7 +131,7 @@ size_t ink_recursion_at_same_position_find(
   for (size_t j = 0; j < edges->len; j++) {
     ink_recursion_at_same_position_edge_t edge = edges->items[j];
     size_t component = all->items[edge.from];
-    if (component != all->items[ink_recursion_at_same_position_target_of(self, edge)]) {
+    if (component != all->items[ink_recursion_at_same_position_target_of(self, &edge)]) {
       continue;
     }
     if (forward->items[component] && backward->items[component]) {
@@ -157,9 +158,9 @@ static size_t ink_recursion_at_same_position_key_of(uint32_t num, ink_direction_
 
 static size_t ink_recursion_at_same_position_target_of(
   ink_recursion_at_same_position_t* self,
-  ink_recursion_at_same_position_edge_t edge
+  const ink_recursion_at_same_position_edge_t* edge
 ) {
-  return ink_recursion_at_same_position_key_of(self->tree->nodes->items[edge.call].capture_num, edge.dir);
+  return ink_recursion_at_same_position_key_of(self->tree->nodes->items[edge->call].capture_num, edge->dir);
 }
 
 /**
@@ -187,7 +188,7 @@ static ink_bool_array_t* ink_recursion_at_same_position_may_read_nodes(
         may_read->items[i] = false;
         break;
       case NK_NODE_TYPE_QUANTIFIER:
-        may_read->items[i] = ink_recursion_at_same_position_repeats(node) && children;
+        may_read->items[i] = ink_recursion_at_same_position_repeats(&node) && children;
         break;
       case NK_NODE_TYPE_CAPTURE:
       case NK_NODE_TYPE_GROUP:
@@ -205,8 +206,8 @@ static ink_bool_array_t* ink_recursion_at_same_position_may_read_nodes(
   return may_read;
 }
 
-static bool ink_recursion_at_same_position_repeats(ink_tree_node_t node) {
-  uint64_t upper = node.upper_bound;
+static bool ink_recursion_at_same_position_repeats(const ink_tree_node_t* node) {
+  uint64_t upper = node->upper_bound;
   return upper == UINT64_MAX || (uint32_t)upper > 0;
 }
 
@@ -227,15 +228,15 @@ static bool ink_recursion_at_same_position_any_child(
 }
 
 static ink_recursion_at_same_position_reading_t ink_recursion_at_same_position_then_read(
-  ink_recursion_at_same_position_reading_t reading,
+  const ink_recursion_at_same_position_reading_t* reading,
   ink_direction_t dir,
   bool may_read,
   bool nullable
 ) {
   return (ink_recursion_at_same_position_reading_t){
-    .none = reading.none && nullable,
-    .forward = reading.forward || (may_read && dir == INK_DIRECTION_FORWARD),
-    .backward = reading.backward || (may_read && dir == INK_DIRECTION_BACKWARD),
+    .none = reading->none && nullable,
+    .forward = reading->forward || (may_read && dir == INK_DIRECTION_FORWARD),
+    .backward = reading->backward || (may_read && dir == INK_DIRECTION_BACKWARD),
   };
 }
 
@@ -247,12 +248,13 @@ static ink_recursion_at_same_position_edge_array_t* ink_recursion_at_same_positi
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_recursion_at_same_position_edge_array_t* returned = NULL;
-  INK_ASSERT(self->tree->groups->len <= SIZE_MAX / 2);
-  ink_bool_array_t* entered = ink_bool_array_new_filled(compiler, scratch, self->tree->groups->len * 2, false);
+  INK_ASSERT(self->tree->groups.len <= SIZE_MAX / 2);
+  ink_bool_array_t* entered = ink_bool_array_new_filled(compiler, scratch, self->tree->groups.len * 2, false);
   size_t start = ink_recursion_at_same_position_key_of(0, INK_DIRECTION_FORWARD);
   entered->items[start] = true;
   ink_usize_array_t* keys = NULL;
   keys = ink_usize_array_new(compiler, scratch);
+  ink_usize_array_reserve(compiler, scratch, keys, 2);
   ink_usize_array_push(compiler, scratch, keys, start);
   ink_recursion_at_same_position_edge_array_t* edges = ink_recursion_at_same_position_edge_array_new(compiler, arena);
   ink_recursion_at_same_position_visit_array_t* pending =
@@ -262,7 +264,8 @@ static ink_recursion_at_same_position_edge_array_t* ink_recursion_at_same_positi
     size_t first = edges->len;
     ink_recursion_at_same_position_add_calls(compiler, arena, self, edges, pending, keys->items[k]);
     while (first < edges->len) {
-      size_t target = ink_recursion_at_same_position_target_of(self, edges->items[first]);
+      ink_recursion_at_same_position_edge_t edge = edges->items[first];
+      size_t target = ink_recursion_at_same_position_target_of(self, &edge);
       if (!entered->items[target]) {
         entered->items[target] = true;
         ink_usize_array_push(compiler, scratch, keys, target);
@@ -298,7 +301,7 @@ static void ink_recursion_at_same_position_add_calls(
     arena,
     pending,
     (ink_recursion_at_same_position_visit_t){
-      .index = self->tree->groups->items[from / 2],
+      .index = self->tree->groups.items[from / 2],
       .dir = from % 2 == 0 ? INK_DIRECTION_FORWARD : INK_DIRECTION_BACKWARD,
       .reading = start,
     }
@@ -332,7 +335,7 @@ static void ink_recursion_at_same_position_add_calls(
               pending,
               index,
               INK_DIRECTION_FORWARD,
-              reading
+              &reading
             );
             break;
           case NK_ASSERTION_TYPE_POSITIVE_LOOKBEHIND:
@@ -344,7 +347,7 @@ static void ink_recursion_at_same_position_add_calls(
               pending,
               index,
               INK_DIRECTION_BACKWARD,
-              reading
+              &reading
             );
             break;
           default:
@@ -353,44 +356,33 @@ static void ink_recursion_at_same_position_add_calls(
         break;
       case NK_NODE_TYPE_QUANTIFIER:
       {
-        if (!ink_recursion_at_same_position_repeats(node)) {
+        if (!ink_recursion_at_same_position_repeats(&node)) {
           continue;
         }
         uint64_t upper = node.upper_bound;
         bool more = upper == UINT64_MAX || (uint32_t)upper > 1;
-        ink_recursion_at_same_position_push_children(
-          compiler,
-          arena,
-          self,
-          pending,
-          index,
+        ink_recursion_at_same_position_reading_t reading_2 = ink_recursion_at_same_position_then_read(
+          &reading,
           dir,
-          ink_recursion_at_same_position_then_read(
-            reading,
-            dir,
-            more && ink_recursion_at_same_position_any_child(self, self->may_read, index),
-            true
-          )
+          more && ink_recursion_at_same_position_any_child(self, &self->may_read, index),
+          true
         );
+        ink_recursion_at_same_position_push_children(compiler, arena, self, pending, index, dir, &reading_2);
         break;
       }
       case NK_NODE_TYPE_ABSENCE:
+      {
         // X is read from the current position, or after it.
-        ink_recursion_at_same_position_push_children(
-          compiler,
-          arena,
-          self,
-          pending,
-          index,
-          dir,
-          ink_recursion_at_same_position_then_read(reading, dir, true, true)
-        );
+        ink_recursion_at_same_position_reading_t reading_3 =
+          ink_recursion_at_same_position_then_read(&reading, dir, true, true);
+        ink_recursion_at_same_position_push_children(compiler, arena, self, pending, index, dir, &reading_3);
         break;
+      }
       case NK_NODE_TYPE_CONCAT:
       {
         // Each child after the readings of those before it in the direction.
         size_t first = pending->len;
-        ink_recursion_at_same_position_add_children(compiler, arena, self, pending, index, dir, reading);
+        ink_recursion_at_same_position_add_children(compiler, arena, self, pending, index, dir, &reading);
         if (dir == INK_DIRECTION_FORWARD) {
           ink_recursion_at_same_position_reverse_from(pending, first);
         }
@@ -402,16 +394,16 @@ static void ink_recursion_at_same_position_add_calls(
           size_t child = visit_2.index;
           pending->items[j] = (ink_recursion_at_same_position_visit_t){.index = child, .dir = dir, .reading = reading};
           reading = ink_recursion_at_same_position_then_read(
-            reading,
+            &reading,
             dir,
-            self->may_read->items[child],
+            self->may_read.items[child],
             ink_nullable_nullable(self->nullable, child)
           );
         }
         break;
       }
       default:
-        ink_recursion_at_same_position_push_children(compiler, arena, self, pending, index, dir, reading);
+        ink_recursion_at_same_position_push_children(compiler, arena, self, pending, index, dir, &reading);
         break;
     }
   }
@@ -427,7 +419,7 @@ static void ink_recursion_at_same_position_push_children(
   ink_recursion_at_same_position_visit_array_t* pending,
   size_t index,
   ink_direction_t dir,
-  ink_recursion_at_same_position_reading_t reading
+  const ink_recursion_at_same_position_reading_t* reading
 ) {
   size_t first = pending->len;
   ink_recursion_at_same_position_add_children(compiler, arena, self, pending, index, dir, reading);
@@ -444,7 +436,7 @@ static void ink_recursion_at_same_position_add_children(
   ink_recursion_at_same_position_visit_array_t* pending,
   size_t index,
   ink_direction_t dir,
-  ink_recursion_at_same_position_reading_t reading
+  const ink_recursion_at_same_position_reading_t* reading
 ) {
   ink_tree_node_array_t* nodes = self->tree->nodes;
   INK_ASSERT(index <= SIZE_MAX - 1);
@@ -454,7 +446,7 @@ static void ink_recursion_at_same_position_add_children(
       compiler,
       arena,
       pending,
-      (ink_recursion_at_same_position_visit_t){.index = child, .dir = dir, .reading = reading}
+      (ink_recursion_at_same_position_visit_t){.index = child, .dir = dir, .reading = *reading}
     );
     child = nodes->items[child].subtree_end;
   }
@@ -493,8 +485,8 @@ static ink_usize_array_t* ink_recursion_at_same_position_components(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_usize_array_t* returned = NULL;
-  INK_ASSERT(self->tree->groups->len <= SIZE_MAX / 2);
-  size_t num_keys = self->tree->groups->len * 2;
+  INK_ASSERT(self->tree->groups.len <= SIZE_MAX / 2);
+  size_t num_keys = self->tree->groups.len * 2;
   ink_usize_array_array_t* outgoing = ink_usize_array_array_new(compiler, scratch);
   ink_usize_array_array_t* incoming = ink_usize_array_array_new(compiler, scratch);
   for (size_t m = 0; m < num_keys; m++) {
@@ -509,7 +501,7 @@ static ink_usize_array_t* ink_recursion_at_same_position_components(
       continue;
     }
     ink_usize_array_push(compiler, scratch, outgoing->items[edge.from], i);
-    ink_usize_array_push(compiler, scratch, incoming->items[ink_recursion_at_same_position_target_of(self, edge)], i);
+    ink_usize_array_push(compiler, scratch, incoming->items[ink_recursion_at_same_position_target_of(self, &edge)], i);
   }
   ink_usize_array_t* order = ink_usize_array_new(compiler, scratch);
   ink_bool_array_t* visited = ink_bool_array_new_filled(compiler, scratch, num_keys, false);
@@ -520,6 +512,7 @@ static ink_usize_array_t* ink_recursion_at_same_position_components(
     visited->items[root] = true;
     ink_recursion_at_same_position_cursor_array_t* stack = NULL;
     stack = ink_recursion_at_same_position_cursor_array_new(compiler, scratch);
+    ink_recursion_at_same_position_cursor_array_reserve(compiler, scratch, stack, 2);
     ink_recursion_at_same_position_cursor_array_push(
       compiler,
       scratch,
@@ -539,7 +532,8 @@ static ink_usize_array_t* ink_recursion_at_same_position_components(
       INK_ASSERT(stack->len >= 1);
       INK_ASSERT(k <= SIZE_MAX - 1);
       stack->items[stack->len - 1] = (ink_recursion_at_same_position_cursor_t){.key = key, .next = k + 1};
-      size_t target = ink_recursion_at_same_position_target_of(self, edges->items[outgoing->items[key]->items[k]]);
+      ink_recursion_at_same_position_edge_t edge_2 = edges->items[outgoing->items[key]->items[k]];
+      size_t target = ink_recursion_at_same_position_target_of(self, &edge_2);
       if (visited->items[target]) {
         continue;
       }
@@ -563,6 +557,7 @@ static ink_usize_array_t* ink_recursion_at_same_position_components(
     component->items[root] = root;
     ink_usize_array_t* pending = NULL;
     pending = ink_usize_array_new(compiler, scratch);
+    ink_usize_array_reserve(compiler, scratch, pending, 2);
     ink_usize_array_push(compiler, scratch, pending, root);
     while (pending->len != 0) {
       INK_ASSERT(pending->len > 0);

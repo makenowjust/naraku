@@ -46,31 +46,41 @@ void ink_first_bytes_init(
   self->ir = ir;
   self->enc = enc;
   self->units = units;
-  self->sets = ink_usize_to_first_bytes_byte_set_map_new(compiler, arena);
-  self->fold_strs = ink_first_bytes_folded_str_to_first_bytes_byte_set_map_new(compiler, arena);
-  self->peeks = ink_usize_to_first_bytes_byte_set_map_new(compiler, arena);
+  self->sets = (ink_usize_to_first_bytes_byte_set_map_t){NULL, 0, 0, {NULL, 0}};
+  self->fold_strs = (ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t){NULL, 0, 0, {NULL, 0}};
+  self->peeks = (ink_usize_to_first_bytes_byte_set_map_t){NULL, 0, 0, {NULL, 0}};
   ink_case_folds_t* case_folds = (ink_case_folds_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_case_folds_t));
   *case_folds = (ink_case_folds_t){0};
   ink_case_folds_init(compiler, arena, case_folds, enc, encoding_cache);
   self->case_folds = case_folds;
-  self->entries =
-    ink_first_bytes_byte_set_array_new_filled(compiler, arena, ir->blocks->len, (ink_first_bytes_byte_set_t){{0}});
-  self->after_looks =
-    ink_first_bytes_byte_set_array_new_filled(compiler, arena, ir->num_looks, (ink_first_bytes_byte_set_t){{0}});
+  ink_first_bytes_byte_set_array_fill(
+    compiler,
+    arena,
+    &self->entries,
+    ir->blocks.len,
+    (ink_first_bytes_byte_set_t){{0}}
+  );
+  ink_first_bytes_byte_set_array_fill(
+    compiler,
+    arena,
+    &self->after_looks,
+    ir->num_looks,
+    (ink_first_bytes_byte_set_t){{0}}
+  );
   self->changed = false;
   ink_first_bytes_solve(compiler, arena, self);
 }
 
 ink_first_bytes_byte_set_t ink_first_bytes_at(ink_first_bytes_t* self, size_t block) {
-  return self->entries->items[block];
+  return self->entries.items[block];
 }
 
 ink_first_bytes_byte_set_array_t*
 ink_first_bytes_after_ops(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_t* self, size_t block) {
-  ink_ir_op_array_t* ops = self->ir->blocks->items[block].ops;
+  ink_ir_op_array_t* ops = self->ir->blocks.items[block].ops;
   ink_first_bytes_byte_set_array_t* values =
     ink_first_bytes_byte_set_array_new_filled(compiler, arena, ops->len, (ink_first_bytes_byte_set_t){{0}});
-  ink_first_bytes_byte_set_t value = ink_first_bytes_after_term(self, self->ir->blocks->items[block].term);
+  ink_first_bytes_byte_set_t value = ink_first_bytes_after_term(self, self->ir->blocks.items[block].term);
   for (size_t k = 0, count = ops->len; k < count; k++) {
     INK_ASSERT(ops->len >= 1);
     INK_ASSERT(ops->len - 1 >= k);
@@ -84,12 +94,12 @@ ink_first_bytes_after_ops(ink_compiler_t* compiler, ink_arena_t* arena, ink_firs
 ink_first_bytes_byte_set_t
 ink_first_bytes_peek_bits(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_t* self, size_t str) {
   ink_first_bytes_byte_set_t cached = (ink_first_bytes_byte_set_t){0};
-  size_t index = ink_usize_to_first_bytes_byte_set_map_index(self->peeks, str);
-  if (index < self->peeks->len) {
-    cached = self->peeks->entries[index].value;
+  size_t index = ink_usize_to_first_bytes_byte_set_map_index(&self->peeks, str);
+  if (index < self->peeks.len) {
+    cached = self->peeks.entries[index].value;
   } else {
     cached = ink_first_bytes_table_bits(self->ir->strs->items[str]);
-    ink_usize_to_first_bytes_byte_set_map_put(compiler, arena, self->peeks, str, cached);
+    ink_usize_to_first_bytes_byte_set_map_put(compiler, arena, &self->peeks, str, cached);
   }
   return cached;
 }
@@ -109,16 +119,16 @@ bool ink_first_bytes_units(const nk_encoding_t* enc) {
 }
 
 bool ink_first_bytes_backward(ink_ir_t* ir, size_t block) {
-  size_t region = ir->blocks->items[block].region;
+  size_t region = ir->blocks.items[block].region;
   while (region != SIZE_MAX) {
-    ink_ir_region_kind_t kind = ir->regions->items[region].kind;
-    if (kind.tag == INK_IR_REGION_KIND_LOOKAROUND_REGION && ir->looks->items[kind.as.lookaround_region.look].backward) {
+    ink_ir_region_kind_t kind = ir->regions.items[region].kind;
+    if (kind.tag == INK_IR_REGION_KIND_LOOKAROUND_REGION && ir->looks.items[kind.as.lookaround_region.look].backward) {
       return true;
     }
     if (kind.tag == INK_IR_REGION_KIND_SUBROUTINE_REGION && kind.as.subroutine_region.backward) {
       return true;
     }
-    region = ir->regions->items[region].parent;
+    region = ir->regions.items[region].parent;
   }
   return false;
 }
@@ -126,16 +136,16 @@ bool ink_first_bytes_backward(ink_ir_t* ir, size_t block) {
 static void ink_first_bytes_solve(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_t* self) {
   for (;;) {
     self->changed = false;
-    size_t n = self->ir->blocks->len;
+    size_t n = self->ir->blocks.len;
     for (size_t k = 0; k < n; k++) {
       INK_ASSERT(n >= 1);
       INK_ASSERT(n - 1 >= k);
       size_t i = n - 1 - k;
       ink_first_bytes_byte_set_t value = ink_first_bytes_transfer(compiler, arena, self, i);
-      if (ink_first_bytes_byte_set_equal(value, self->entries->items[i])) {
+      if (ink_first_bytes_byte_set_equal(value, self->entries.items[i])) {
         continue;
       }
-      self->entries->items[i] = value;
+      self->entries.items[i] = value;
       self->changed = true;
     }
     if (!self->changed) {
@@ -146,8 +156,8 @@ static void ink_first_bytes_solve(ink_compiler_t* compiler, ink_arena_t* arena, 
 
 static ink_first_bytes_byte_set_t
 ink_first_bytes_transfer(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_t* self, size_t block) {
-  ink_ir_op_array_t* ops = self->ir->blocks->items[block].ops;
-  ink_first_bytes_byte_set_t value = ink_first_bytes_after_term(self, self->ir->blocks->items[block].term);
+  ink_ir_op_array_t* ops = self->ir->blocks.items[block].ops;
+  ink_first_bytes_byte_set_t value = ink_first_bytes_after_term(self, self->ir->blocks.items[block].term);
   for (size_t k = 0, count = ops->len; k < count; k++) {
     INK_ASSERT(ops->len >= 1);
     INK_ASSERT(ops->len - 1 >= k);
@@ -159,35 +169,35 @@ ink_first_bytes_transfer(ink_compiler_t* compiler, ink_arena_t* arena, ink_first
 static ink_first_bytes_byte_set_t ink_first_bytes_after_term(ink_first_bytes_t* self, ink_ir_term_t term) {
   switch (term.tag) {
     case INK_IR_TERM_GOTO:
-      return self->entries->items[term.as.goto_.block];
+      return self->entries.items[term.as.goto_.block];
     case INK_IR_TERM_CALL:
-      return self->entries->items[term.as.call.target];
+      return self->entries.items[term.as.call.target];
     case INK_IR_TERM_SPLIT:
       return ink_first_bytes_entries_of(self, term.as.split.blocks);
     case INK_IR_TERM_REPEAT:
       return ink_first_bytes_byte_set_or(
-        self->entries->items[term.as.repeat.body],
-        self->entries->items[term.as.repeat.exit]
+        self->entries.items[term.as.repeat.body],
+        self->entries.items[term.as.repeat.exit]
       );
     case INK_IR_TERM_REPEAT_END:
       return ink_first_bytes_byte_set_or(
-        self->entries->items[term.as.repeat_end.head],
-        self->entries->items[term.as.repeat_end.exit]
+        self->entries.items[term.as.repeat_end.head],
+        self->entries.items[term.as.repeat_end.exit]
       );
     case INK_IR_TERM_IF_SET:
       return ink_first_bytes_byte_set_or(
-        self->entries->items[term.as.if_set.yes],
-        self->entries->items[term.as.if_set.no]
+        self->entries.items[term.as.if_set.yes],
+        self->entries.items[term.as.if_set.no]
       );
     case INK_IR_TERM_IF_SET_LEVEL:
       return ink_first_bytes_byte_set_or(
-        self->entries->items[term.as.if_set_level.yes],
-        self->entries->items[term.as.if_set_level.no]
+        self->entries.items[term.as.if_set_level.yes],
+        self->entries.items[term.as.if_set_level.no]
       );
     case INK_IR_TERM_NEG_LOOK:
-      return self->entries->items[term.as.neg_look.after];
+      return self->entries.items[term.as.neg_look.after];
     case INK_IR_TERM_SHORTEST_MATCH:
-      return self->entries->items[term.as.shortest_match.after];
+      return self->entries.items[term.as.shortest_match.after];
     case INK_IR_TERM_FAIL:
       return (ink_first_bytes_byte_set_t){{0}};
     default:
@@ -199,7 +209,7 @@ static ink_first_bytes_byte_set_t ink_first_bytes_entries_of(ink_first_bytes_t* 
   ink_first_bytes_byte_set_t value = (ink_first_bytes_byte_set_t){{0}};
   for (size_t i = 0; i < blocks->len; i++) {
     size_t item = blocks->items[i];
-    value = ink_first_bytes_byte_set_or(value, self->entries->items[item]);
+    value = ink_first_bytes_byte_set_or(value, self->entries.items[item]);
   }
   return value;
 }
@@ -225,12 +235,12 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
     case INK_IR_OP_CHAR_SET:
     {
       ink_first_bytes_byte_set_t cached = (ink_first_bytes_byte_set_t){0};
-      size_t index = ink_usize_to_first_bytes_byte_set_map_index(self->sets, op.as.char_set.set);
-      if (index < self->sets->len) {
-        cached = self->sets->entries[index].value;
+      size_t index = ink_usize_to_first_bytes_byte_set_map_index(&self->sets, op.as.char_set.set);
+      if (index < self->sets.len) {
+        cached = self->sets.entries[index].value;
       } else {
         cached = ink_first_bytes_first_bytes(self, self->ir->sets->items[op.as.char_set.set]);
-        ink_usize_to_first_bytes_byte_set_map_put(compiler, arena, self->sets, op.as.char_set.set, cached);
+        ink_usize_to_first_bytes_byte_set_map_put(compiler, arena, &self->sets, op.as.char_set.set, cached);
       }
       return cached;
     }
@@ -239,13 +249,13 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
       ink_first_bytes_byte_set_t cached_2 = (ink_first_bytes_byte_set_t){0};
       ink_first_bytes_folded_str_t key =
         (ink_first_bytes_folded_str_t){.fold_str = op.as.str_fold.fold_str, .fold = op.as.str_fold.fold};
-      size_t index_2 = ink_first_bytes_folded_str_to_first_bytes_byte_set_map_index(self->fold_strs, key);
-      if (index_2 < self->fold_strs->len) {
-        cached_2 = self->fold_strs->entries[index_2].value;
+      size_t index_2 = ink_first_bytes_folded_str_to_first_bytes_byte_set_map_index(&self->fold_strs, key);
+      if (index_2 < self->fold_strs.len) {
+        cached_2 = self->fold_strs.entries[index_2].value;
       } else {
         cached_2 =
           ink_first_bytes_fold_first_bytes(compiler, arena, self, op.as.str_fold.fold_str, op.as.str_fold.fold);
-        ink_first_bytes_folded_str_to_first_bytes_byte_set_map_put(compiler, arena, self->fold_strs, key, cached_2);
+        ink_first_bytes_folded_str_to_first_bytes_byte_set_map_put(compiler, arena, &self->fold_strs, key, cached_2);
       }
       return cached_2;
     }
@@ -297,10 +307,10 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
     case INK_IR_OP_LOOK_BEGIN:
     {
       ink_first_bytes_byte_set_t value_5 = (ink_first_bytes_byte_set_t){0};
-      if (self->ir->looks->items[op.as.look_begin.look].backward) {
-        value_5 = self->after_looks->items[op.as.look_begin.look];
+      if (self->ir->looks.items[op.as.look_begin.look].backward) {
+        value_5 = self->after_looks.items[op.as.look_begin.look];
       } else {
-        value_5 = ink_first_bytes_byte_set_and(value, self->after_looks->items[op.as.look_begin.look]);
+        value_5 = ink_first_bytes_byte_set_and(value, self->after_looks.items[op.as.look_begin.look]);
       }
       return value_5;
     }
@@ -311,9 +321,9 @@ static ink_first_bytes_byte_set_t ink_first_bytes_before_op(
 
 static ink_first_bytes_byte_set_t
 ink_first_bytes_end_look(ink_first_bytes_t* self, size_t look, ink_first_bytes_byte_set_t value) {
-  ink_first_bytes_byte_set_t after = ink_first_bytes_byte_set_or(self->after_looks->items[look], value);
-  if (!ink_first_bytes_byte_set_equal(after, self->after_looks->items[look])) {
-    self->after_looks->items[look] = after;
+  ink_first_bytes_byte_set_t after = ink_first_bytes_byte_set_or(self->after_looks.items[look], value);
+  if (!ink_first_bytes_byte_set_equal(after, self->after_looks.items[look])) {
+    self->after_looks.items[look] = after;
     self->changed = true;
   }
   return INK_FIRST_BYTES_ANYTHING;

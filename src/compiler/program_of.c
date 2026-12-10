@@ -323,7 +323,7 @@ static ink_program_desc_t lower(
   ink_pipeline_settings_t settings
 ) {
   ink_pipeline_lowered_t lowered =
-    ink_pipeline_compile(compiler, arena, tree, enc, encoding_cache, parser->num_capture_groups, settings);
+    ink_pipeline_compile(compiler, arena, tree, enc, encoding_cache, parser->num_capture_groups, &settings);
   return desc_of(compiler, arena, lowered);
 }
 

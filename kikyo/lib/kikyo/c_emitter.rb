@@ -5,6 +5,7 @@ require_relative 'c_arenas'
 require_relative 'c_blocks'
 require_relative 'c_calls'
 require_relative 'c_code'
+require_relative 'c_embedded'
 require_relative 'c_expressions'
 require_relative 'c_optionals'
 require_relative 'escapes'
@@ -21,6 +22,7 @@ module Kikyo
     include CCalls
     include CApiCalls
     include CArenas
+    include CEmbedded
 
     INDEX_NAMES = %w[i j k m n].freeze
 
@@ -30,6 +32,7 @@ module Kikyo
       @header = header
       @line_directives = line_directives
       @escapes = Escapes.of(functions)
+      @embedded = EmbeddedFields.new(functions, @escapes)
     end
 
     def source(path)
@@ -70,11 +73,13 @@ module Kikyo
       @temps = []
       @loop_indices = []
       @gotos = 0
+      @pointer_locals = {}.compare_by_identity
     end
 
     def function_definition(out, function)
       method = function.decl
       start_function(out, function)
+      function.params.zip(method.pointer_params) { |local, pointer| @pointer_locals[local] = true if pointer }
       @declared = function.params.to_h { [it, true] }.compare_by_identity
       @placement = Placement.new(function)
       @method_block = @file.leading_block(method.node)
@@ -149,10 +154,8 @@ module Kikyo
         array = value(ir.array)
         item = value(ir.value)
         call_statement(Call.new(array_fn(ir.array.type, :push), [text('compiler'), arena_for(ir), array, item]))
-      when IR::Drop
-        array = nonempty(ir.array).flat
-        @out.line("#{array}->len--;")
-      when IR::Clear then clear_object(value(ir.target).flat, ir.target.type, @escapes[@function.decl].clear_contents(ir))
+      when IR::Drop then @out.line("#{deref(nonempty(ir.array))}len--;")
+      when IR::Clear then clear_object(value(ir.target), ir.target.type, @escapes[@function.decl].clear_contents(ir))
       when IR::MapPut
         map = value(ir.map)
         key = value(ir.key)
@@ -194,7 +197,9 @@ module Kikyo
 
     def assign(ir)
       target = ir.target
-      if target.is_a?(IR::LocalTarget) && !@declared[target.local]
+      if target.is_a?(IR::FieldTarget) && @embedded.embedded?(@method.namespace, target.field.name)
+        embedded_into("self->#{target.field.name}", ir.value)
+      elsif target.is_a?(IR::LocalTarget) && !@declared[target.local]
         local = target.local
         @declared[local] = true
         into(local.c_name, ir.value, declare: local.type)
@@ -247,7 +252,7 @@ module Kikyo
       case target
       when IR::ElementTarget, IR::Element
         array = save_value('array', target.array.type, value(target.array))
-        index = save_value('index', Types::USIZE, element_index(target, array))
+        index = save_value('index', Types::USIZE, element_index(target, "#{array}->"))
         "#{array}->items[#{index}]"
       when IR::MemberTarget, IR::Member then "#{multi_assign_place(target.base)}.#{target.field}"
       when IR::FieldRef then value(target).flat
@@ -413,7 +418,7 @@ module Kikyo
     end
 
     def declaration_line?(line)
-      line.match?(/\A\s*(?:const )?[a-z_][a-z0-9_]*\** \**[a-z_][a-z0-9_]*(?: = .*)?;\z/) &&
+      line.match?(/\A\s*(?:const )?[a-z_][a-z0-9_]*\** \**[a-z_][a-z0-9_]*(?:(?: = .*)?;| =)\z/) &&
         !line.match?(/\A\s*(?:return|break|continue|goto)\b/)
     end
 
@@ -469,10 +474,10 @@ module Kikyo
       array = loop_array(ir.array)
       index = ir.index&.c_name || fresh_index
       @loop_indices.push(index)
-      @out.line("for (size_t #{index} = 0; #{index} < #{array}->len; #{index}++) {")
+      @out.line("for (size_t #{index} = 0; #{index} < #{array}len; #{index}++) {")
       @out.indented do
         map = ir.array.type.is_a?(Types::Map)
-        element_lines(map ? nil : ir.array.type.elem, ir.params, "#{array}->#{map ? 'entries' : 'items'}[#{index}]")
+        element_lines(map ? nil : ir.array.type.elem, ir.params, "#{array}#{map ? 'entries' : 'items'}[#{index}]")
         block(ir.body, @placement.id_of(ir.body))
       end
       @out.line('}')
@@ -492,21 +497,25 @@ module Kikyo
       end
     end
 
+    # The start of the members of the array of a loop.
     def loop_array(ir)
-      c = value(ir).flat
-      return c if c.match?(/\A[a-z_][a-z0-9_]*\z/) || c.match?(/\Aself->[a-z_][a-z0-9_]*\z/)
+      expr = value(ir)
+      return deref(expr) if expr.is_a?(Address)
+
+      c = expr.flat
+      return "#{c}->" if c.match?(/\A[a-z_][a-z0-9_]*\z/) || c.match?(/\Aself->[a-z_][a-z0-9_]*\z/)
 
       name = temp_name(c[/([a-z_][a-z0-9_]*)\z/, 1] || 'array')
       @out.line("#{Types.c_value(ir.type)} #{name} = #{c};")
-      name
+      "#{name}->"
     end
 
     def merge_into_set(ir)
       set = value(ir.set)
       array = loop_array(ir.array)
       index = fresh_index
-      @out.line("for (size_t #{index} = 0; #{index} < #{array}->len; #{index}++) {")
-      @out.indented { call_statement(Call.new(array_fn(ir.set.type, :add), [text('compiler'), arena_for(ir), set, text("#{array}->items[#{index}]")])) }
+      @out.line("for (size_t #{index} = 0; #{index} < #{array}len; #{index}++) {")
+      @out.indented { call_statement(Call.new(array_fn(ir.set.type, :add), [text('compiler'), arena_for(ir), set, text("#{array}items[#{index}]")])) }
       @out.line('}')
     end
 
@@ -562,8 +571,8 @@ module Kikyo
       case target
       when IR::LocalTarget then target.local.c_name
       when IR::FieldTarget then "self->#{target.field.name}"
-      when IR::InstanceFieldTarget then "#{operand(value(target.instance), PRIMARY)}->#{target.field.name}"
-      when IR::ElementTarget then "#{operand(value(target.array), PRIMARY)}->items[#{value(target.index).flat}]"
+      when IR::InstanceFieldTarget then "#{deref(value(target.instance))}#{target.field.name}"
+      when IR::ElementTarget then "#{deref(value(target.array))}items[#{value(target.index).flat}]"
       when IR::MemberTarget then "#{operand(value(target.base), PRIMARY)}.#{target.field}"
       end
     end

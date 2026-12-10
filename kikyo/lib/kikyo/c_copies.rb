@@ -63,8 +63,12 @@ module Kikyo
 
     def self.function(type) = "#{Types.c_stem(copied(type))}_copy"
 
-    def initialize(functions)
+    # The function that copies a container that the struct of an instance has into that of its copy.
+    def self.into_function(type) = "#{function(type)}_into"
+
+    def initialize(functions, embedded)
       @types = self.class.order(functions.map(&:decl).select(&:stage).map(&:return_type))
+      @embedded = embedded
     end
 
     def write(out)
@@ -103,37 +107,52 @@ module Kikyo
       out.line('}')
     end
 
-    def array_copy(out, type)
-      elem = Types.c_value(type.elem)
-      head(out, type, 'Copies the array `value` of the result of a stage into `arena`, once, with the objects ' \
-                      'that its items point to.')
+    def into_head(out, type, doc)
+      out.doc(wrap(doc))
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* copy"), text("const #{type.c}* value")]
+      out.function_head('static inline void', Call.new(self.class.into_function(type), params), ' {')
+    end
+
+    def copy_object_into(out, type, what)
+      head(out, type, "Copies the #{what} `value` of the result of a stage into `arena`, once.")
       out.indented do
-        object_copy(out, type, 'array')
-        out.line("*array = (#{type.c}){NULL, 0, 0};")
-        out.line('if (value->len == 0) {')
-        out.indented { out.line('return array;') }
-        out.line('}')
-        cast_line(out, 'array->items = ', "#{elem}*", 'ink_compiler_dup', ['compiler', 'arena', 'value->items', "value->len * sizeof(#{elem})"])
-        out.line('array->len = value->len;')
-        out.line('array->cap = value->len;')
-        if self.class.copied(type.elem)
-          out.line('for (size_t i = 0; i < value->len; i++) {')
-          out.indented { copy_into(out, type.elem, 'value->items[i]', 'array->items[i]') }
-          out.line('}')
-        end
-        out.line('return array;')
+        object_copy(out, type, 'copy')
+        call_line(out, '', self.class.into_function(type), %w[compiler arena copy value])
+        out.line('return copy;')
       end
       out.line('}')
+    end
+
+    def array_copy(out, type)
+      elem = Types.c_value(type.elem)
+      into_head(out, type, 'Copies the items of the array `value` of the result of a stage into `copy` in `arena`, ' \
+                           'with the objects that they point to.')
+      out.indented do
+        out.line("*copy = (#{type.c}){NULL, 0, 0};")
+        out.line('if (value->len == 0) {')
+        out.indented { out.line('return;') }
+        out.line('}')
+        cast_line(out, 'copy->items = ', "#{elem}*", 'ink_compiler_dup', ['compiler', 'arena', 'value->items', "value->len * sizeof(#{elem})"])
+        out.line('copy->len = value->len;')
+        out.line('copy->cap = value->len;')
+        if self.class.copied(type.elem)
+          out.line('for (size_t i = 0; i < value->len; i++) {')
+          out.indented { copy_into(out, type.elem, 'value->items[i]', 'copy->items[i]') }
+          out.line('}')
+        end
+      end
+      out.line('}')
+      out.line
+      copy_object_into(out, type, 'array')
     end
 
     # The hash table is copied as it is: the indices of the entries stay.
     def table_copy(out, type)
       map = type.is_a?(Types::Map)
-      name = map ? 'map' : 'set'
-      head(out, type, "Copies the #{map ? 'Hash' : 'Set'} `value` of the result of a stage into `arena`, " \
-                      'once, with the objects that its entries point to.')
+      name = 'copy'
+      into_head(out, type, "Copies the entries of the #{map ? 'Hash' : 'Set'} `value` of the result of a stage into " \
+                           '`copy` in `arena`, with the objects that they point to.')
       out.indented do
-        object_copy(out, type, name)
         out.line("*#{name} = (#{type.c}){NULL, 0, 0, {NULL, 0}};")
         out.line('if (value->len > 0) {')
         out.indented do
@@ -158,9 +177,10 @@ module Kikyo
           out.line("#{name}->slots = (ink_compiler_slots_t){(size_t*)slots, value->slots.len};")
         end
         out.line('}')
-        out.line("return #{name};")
       end
       out.line('}')
+      out.line
+      copy_object_into(out, type, map ? 'Hash' : 'Set')
     end
 
     def instance_copy(out, type)
@@ -169,7 +189,11 @@ module Kikyo
       out.indented do
         object_copy(out, type, 'instance')
         type.klass.fields.values.select { self.class.copied(it.type) }.each do |field|
-          copy_into(out, field.type, "value->#{field.name}", "instance->#{field.name}")
+          if @embedded.embedded?(type.klass, field.name)
+            call_line(out, '', self.class.into_function(field.type), %W[compiler arena &instance->#{field.name} &value->#{field.name}])
+          else
+            copy_into(out, field.type, "value->#{field.name}", "instance->#{field.name}")
+          end
         end
         out.line('return instance;')
       end

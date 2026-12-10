@@ -73,7 +73,8 @@ module Kikyo
       return 'NULL' if fields.empty?
 
       name = temp_name('context')
-      values = fields.map { |_, field| ".#{field} = #{field}" }
+      pointers = block.captures.filter_map { it.c_name if @pointer_locals[it] }
+      values = fields.map { |_, field| ".#{field} = #{'*' if pointers.include?(field)}#{field}" }
       @out.line("#{@block_names[block]}_context_t #{name} = {#{values.join(', ')}};")
       "&#{name}"
     end

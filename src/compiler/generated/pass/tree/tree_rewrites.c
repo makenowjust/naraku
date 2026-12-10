@@ -99,6 +99,7 @@ ink_tree_rewrites_one_char_set(ink_compiler_t* compiler, ink_arena_t* arena, ink
       if (char_.status == NK_CHAR_VALID && char_.len == node.buf->len) {
         ink_range_array_t* array = NULL;
         array = ink_range_array_new(compiler, arena);
+        ink_range_array_reserve(compiler, arena, array, 2);
         ink_range_array_push(compiler, arena, array, (nk_range_t){.first = char_.code, .last = char_.code});
         value = array;
       } else {
@@ -113,11 +114,13 @@ ink_tree_rewrites_one_char_set(ink_compiler_t* compiler, ink_arena_t* arena, ink
       if (node.allows_newline) {
         ink_range_array_t* array_2 = NULL;
         array_2 = ink_range_array_new(compiler, arena);
+        ink_range_array_reserve(compiler, arena, array_2, 2);
         ink_range_array_push(compiler, arena, array_2, (nk_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE});
         value_2 = array_2;
       } else {
         ink_range_array_t* array_3 = NULL;
         array_3 = ink_range_array_new(compiler, arena);
+        ink_range_array_reserve(compiler, arena, array_3, 2);
         ink_range_array_push(compiler, arena, array_3, (nk_range_t){.first = 0, .last = INK_TREE_REWRITES_NEWLINE - 1});
         ink_range_array_push(
           compiler,

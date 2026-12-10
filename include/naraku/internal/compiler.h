@@ -3073,7 +3073,7 @@ typedef struct {
 typedef struct {
   const nk_encoding_t* enc;
   nk_encoding_cache_t* encoding_cache;
-  ink_case_folds_table_key_to_u32_array_array_map_t* classes;
+  ink_case_folds_table_key_to_u32_array_array_map_t classes;
 } ink_case_folds_t;
 
 /**
@@ -3093,7 +3093,7 @@ typedef struct {
   ink_tree_node_array_t* nodes;
   ink_tree_class_expr_array_t* exprs;
   // By the group number; `nodes.size` for a number of no capture.
-  ink_usize_array_t* groups;
+  ink_usize_array_t groups;
 } ink_tree_t;
 
 /**
@@ -3101,14 +3101,14 @@ typedef struct {
  * ranges in the encoding the pattern is compiled for.
  */
 typedef struct {
-  ink_char_sets_builtin_array_t* builtins;
+  ink_char_sets_builtin_array_t builtins;
   const nk_encoding_t* enc;
   nk_encoding_cache_t* encoding_cache;
   ink_names_t* names;
   ink_case_folds_t* folds;
-  ink_char_sets_prop_key_to_range_array_map_t* props;
-  ink_usize_to_range_array_map_t* written;
-  ink_usize_to_char_sets_char_set_map_t* ignored_case;
+  ink_char_sets_prop_key_to_range_array_map_t props;
+  ink_usize_to_range_array_map_t written;
+  ink_usize_to_char_sets_char_set_map_t ignored_case;
 } ink_char_sets_t;
 
 /**
@@ -3144,7 +3144,7 @@ typedef struct {
   nk_charset_mode_t mode;
   nk_case_fold_t case_fold;
   bool string_escapes;
-  ink_u32_array_to_usize_map_t* key_indices;
+  ink_u32_array_to_usize_map_t key_indices;
 } ink_class_set_reader_t;
 
 /**
@@ -3153,7 +3153,7 @@ typedef struct {
  */
 typedef struct {
   ink_tree_t* tree;
-  ink_bool_array_t* groups;
+  ink_bool_array_t groups;
   ink_bool_array_t* nodes;
 } ink_nullable_t;
 
@@ -3176,7 +3176,7 @@ typedef struct {
 typedef struct {
   ink_tree_t* tree;
   ink_nullable_t* nullable;
-  ink_bool_array_t* may_read;
+  ink_bool_array_t may_read;
 } ink_recursion_at_same_position_t;
 
 /**
@@ -3207,29 +3207,29 @@ typedef struct {
  * also the name of its instruction.
  */
 typedef struct {
-  ink_ir_block_array_t* blocks;
-  ink_ir_region_array_t* regions;
+  ink_ir_block_array_t blocks;
+  ink_ir_region_array_t regions;
   ink_u8_array_array_t* strs;
   ink_u32_array_array_t* fold_strs;
   ink_ir_fold_array_t* folds;
   ink_range_array_array_t* sets;
   ink_u32_array_array_t* group_lists;
   ink_ir_repetition_array_t* repeats;
-  ink_bool_array_t* repeat_sets_groups;
-  ink_ir_look_array_t* looks;
-  ink_ir_shortest_match_contents_array_t* shortest_match_contents;
+  ink_bool_array_t repeat_sets_groups;
+  ink_ir_look_array_t looks;
+  ink_ir_shortest_match_contents_array_t shortest_match_contents;
   size_t num_atomics;
   size_t num_looks;
   size_t num_shortest_matches;
   uint32_t num_captures;
   size_t current_region;
   // The sets that are those of the built-in classes, with their keys.
-  ink_ir_builtin_set_array_t* builtin_sets;
-  ink_u8_array_to_usize_map_t* str_index;
-  ink_u32_array_to_usize_map_t* fold_str_index;
-  ink_ir_fold_to_usize_map_t* fold_index;
-  ink_range_array_to_usize_map_t* set_index;
-  ink_u32_array_to_usize_map_t* group_list_index;
+  ink_ir_builtin_set_array_t builtin_sets;
+  ink_u8_array_to_usize_map_t str_index;
+  ink_u32_array_to_usize_map_t fold_str_index;
+  ink_ir_fold_to_usize_map_t fold_index;
+  ink_range_array_to_usize_map_t set_index;
+  ink_u32_array_to_usize_map_t group_list_index;
 } ink_ir_t;
 
 /**
@@ -3246,22 +3246,22 @@ typedef struct {
   ink_nullable_t* nullable;
   ink_tree_rewrites_t* rewrites;
   ink_bool_array_t* inlined;
-  ink_bool_array_t* called;
+  ink_bool_array_t called;
   bool in_subroutine;
-  ink_range_array_array_t* class_set_singles;
-  ink_u32_array_array_array_t* class_set_sequences;
+  ink_range_array_array_t class_set_singles;
+  ink_u32_array_array_array_t class_set_sequences;
   ink_ir_t* ir;
   size_t region;
   ink_direction_t dir;
   size_t block;
-  ink_builder_task_array_t* tasks;
-  ink_builder_subroutine_array_t* subroutines;
-  ink_usize_array_t* subroutine_entries;
-  ink_builder_subroutine_to_usize_map_t* subroutine_indices;
-  ink_u8_array_array_t* trie_units;
-  ink_usize_array_array_t* trie_children;
-  ink_bool_array_t* trie_terminals;
-  ink_builder_trie_edge_to_usize_map_t* trie_indices;
+  ink_builder_task_array_t tasks;
+  ink_builder_subroutine_array_t subroutines;
+  ink_usize_array_t subroutine_entries;
+  ink_builder_subroutine_to_usize_map_t subroutine_indices;
+  ink_u8_array_array_t trie_units;
+  ink_usize_array_array_t trie_children;
+  ink_bool_array_t trie_terminals;
+  ink_builder_trie_edge_to_usize_map_t trie_indices;
 } ink_builder_t;
 
 /**
@@ -3275,12 +3275,12 @@ typedef struct {
 typedef struct {
   ink_ir_t* ir;
   const nk_encoding_t* enc;
-  ink_usize_to_first_bytes_byte_set_map_t* sets;
-  ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t* fold_strs;
-  ink_usize_to_first_bytes_byte_set_map_t* peeks;
+  ink_usize_to_first_bytes_byte_set_map_t sets;
+  ink_first_bytes_folded_str_to_first_bytes_byte_set_map_t fold_strs;
+  ink_usize_to_first_bytes_byte_set_map_t peeks;
   ink_case_folds_t* case_folds;
-  ink_first_bytes_byte_set_array_t* entries;
-  ink_first_bytes_byte_set_array_t* after_looks;
+  ink_first_bytes_byte_set_array_t entries;
+  ink_first_bytes_byte_set_array_t after_looks;
   bool changed;
   bool units;
 } ink_first_bytes_t;
@@ -3299,16 +3299,16 @@ typedef struct {
   size_t reach;
   ink_ir_t* ir;
   const nk_encoding_t* enc;
-  ink_lengths_folded_str_to_lengths_length_map_t* fold_lengths;
-  ink_usize_array_t* succ_starts;
-  ink_usize_array_t* succs;
-  ink_bool_array_t* succ_bounded;
+  ink_lengths_folded_str_to_lengths_length_map_t fold_lengths;
+  ink_usize_array_t succ_starts;
+  ink_usize_array_t succs;
+  ink_bool_array_t succ_bounded;
   ink_usize_optional_array_t* depths;
-  ink_lengths_length_array_t* weights;
-  ink_usize_array_t* pred_starts;
-  ink_usize_array_t* preds;
-  ink_bool_array_t* pred_bounded;
-  ink_bool_array_t* reaches;
+  ink_lengths_length_array_t weights;
+  ink_usize_array_t pred_starts;
+  ink_usize_array_t preds;
+  ink_bool_array_t pred_bounded;
+  ink_bool_array_t reaches;
   ink_usize_optional_array_t* min_dists;
   ink_usize_optional_array_t* max_dists;
   ink_u8_array_t* ranks;
@@ -3339,8 +3339,8 @@ typedef struct {
   ink_usize_optional_array_t* plain_copies;
   ink_automaton_pending_copy_array_t* pending_copies;
   ink_automaton_state_array_t* copied;
-  ink_usize_array_t* visits;
-  ink_u32_array_optional_array_t* decoded;
+  ink_usize_array_t visits;
+  ink_u32_array_optional_array_t decoded;
   size_t visit;
 } ink_automaton_t;
 
@@ -3354,23 +3354,23 @@ typedef struct {
   ink_ir_t* ir;
   ink_lengths_t* lengths;
   ink_prefilter_byte_sets_t* byte_sets;
-  ink_prefilter_rows_row_array_t* rows;
+  ink_prefilter_rows_row_array_t rows;
   ink_first_bytes_byte_set_array_t* row;
   ink_lengths_length_t row_pos;
   bool full;
-  ink_bool_array_t* required;
-  ink_first_bytes_byte_set_array_array_t* spare;
-  ink_prefilter_rows_frame_array_t* frames;
-  ink_usize_array_t* scanned;
+  ink_bool_array_t required;
+  ink_first_bytes_byte_set_array_array_t spare;
+  ink_prefilter_rows_frame_array_t frames;
+  ink_usize_array_t scanned;
   size_t scans;
 } ink_prefilter_rows_t;
 
 typedef struct {
   ink_ir_t* ir;
   ink_prefilter_byte_sets_t* byte_sets;
-  ink_prefilter_literals_literal_place_array_t* stack;
-  ink_u8_array_array_t* literals;
-  ink_u8_array_array_t* spelled;
+  ink_prefilter_literals_literal_place_array_t stack;
+  ink_u8_array_array_t literals;
+  ink_u8_array_array_t spelled;
 } ink_prefilter_literals_t;
 
 /**
@@ -3384,7 +3384,7 @@ typedef struct {
   ink_lengths_t* lengths;
   ink_prefilter_byte_sets_t* byte_sets;
   ink_prefilter_rows_t* rows;
-  ink_usize_array_array_t* predecessors;
+  ink_usize_array_array_t predecessors;
   ink_u32_set_t* referenced;
   ink_prefilter_reader_needle_optional_t best;
   uint64_t best_value;
@@ -3406,10 +3406,10 @@ typedef struct {
   // The blocks of the memo locations, memoized or not.
   ink_usize_to_bool_map_t* places;
   ink_ir_t* ir;
-  ink_usize_array_t* atomic_regions;
-  ink_usize_array_t* look_regions;
-  ink_usize_optional_array_t* range_heads;
-  ink_usize_array_array_t* successors;
+  ink_usize_array_t atomic_regions;
+  ink_usize_array_t look_regions;
+  ink_usize_optional_array_t range_heads;
+  ink_usize_array_array_t successors;
 } ink_memo_locations_t;
 
 /**
@@ -3425,16 +3425,16 @@ typedef struct {
   bool optimize;
   uint64_t max_linear_keys;
   ink_usize_to_bool_map_t* memo_places;
-  ink_memo_locations_location_optional_array_t* memo_deps;
-  ink_lowering_memoized_array_t* memo;
+  ink_memo_locations_location_optional_array_t memo_deps;
+  ink_lowering_memoized_array_t memo;
   size_t places;
   size_t location;
-  ink_usize_optional_array_t* look_ends;
-  ink_lowering_fixup_array_t* fixups;
-  ink_lowering_label_optional_array_t* exit_labels;
-  ink_usize_optional_array_t* block_starts;
-  ink_usize_array_t* stub_starts;
-  ink_lowering_stub_array_t* stubs;
+  ink_usize_optional_array_t look_ends;
+  ink_lowering_fixup_array_t fixups;
+  ink_lowering_label_optional_array_t exit_labels;
+  ink_usize_optional_array_t block_starts;
+  ink_usize_array_t stub_starts;
+  ink_lowering_stub_array_t stubs;
   const nk_encoding_t* enc;
   ink_first_bytes_t* first_bytes;
   ink_lowering_char_loop_optional_array_t* char_loops;
@@ -3574,6 +3574,14 @@ static inline ink_u32_array_t* ink_u32_array_slice(
 }
 
 /**
+ * Makes room for `cap` items (1 or more) in `result`, an empty array.
+ */
+static inline void
+ink_u32_array_reserve(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_array_t* result, size_t cap) {
+  result->items = (uint32_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(uint32_t));
+}
+
+/**
  * Whether `array` has `item` (`array.include?(item)`).
  */
 static inline bool ink_u32_array_include(const ink_u32_array_t* array, uint32_t item) {
@@ -3702,6 +3710,15 @@ static inline ink_u32_array_array_t* ink_u32_array_array_concat(
 }
 
 /**
+ * Makes room for `cap` items (1 or more) in `result`, an empty array.
+ */
+static inline void
+ink_u32_array_array_reserve(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_array_array_t* result, size_t cap) {
+  result->items =
+    (ink_u32_array_t**)ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_u32_array_t*));
+}
+
+/**
  * Makes a new array of the strings of `strings`, each an array of its codes.
  */
 static inline ink_u32_array_array_t*
@@ -3778,11 +3795,19 @@ static inline ink_u8_array_t* ink_u8_array_concat(
 }
 
 /**
- * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ * Makes room for `cap` items (1 or more) in `result`, an empty array.
  */
-static inline ink_u8_array_t*
-ink_u8_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, size_t len, uint8_t item) {
-  ink_u8_array_t* result = ink_u8_array_new(compiler, arena);
+static inline void
+ink_u8_array_reserve(ink_compiler_t* compiler, ink_arena_t* arena, ink_u8_array_t* result, size_t cap) {
+  result->items = (uint8_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(uint8_t));
+}
+
+/**
+ * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline void
+ink_u8_array_fill(ink_compiler_t* compiler, ink_arena_t* arena, ink_u8_array_t* result, size_t len, uint8_t item) {
+  *result = (ink_u8_array_t){NULL, 0, 0};
   if (len > 0) {
     result->items = (uint8_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(uint8_t));
   }
@@ -3790,6 +3815,15 @@ ink_u8_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, size_t len
     result->items[i] = item;
   }
   result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline ink_u8_array_t*
+ink_u8_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, size_t len, uint8_t item) {
+  ink_u8_array_t* result = (ink_u8_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u8_array_t));
+  ink_u8_array_fill(compiler, arena, result, len, item);
   return result;
 }
 
@@ -3937,11 +3971,19 @@ static inline ink_usize_array_t* ink_usize_array_slice(
 }
 
 /**
- * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ * Makes room for `cap` items (1 or more) in `result`, an empty array.
  */
-static inline ink_usize_array_t*
-ink_usize_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, size_t len, size_t item) {
-  ink_usize_array_t* result = ink_usize_array_new(compiler, arena);
+static inline void
+ink_usize_array_reserve(ink_compiler_t* compiler, ink_arena_t* arena, ink_usize_array_t* result, size_t cap) {
+  result->items = (size_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(size_t));
+}
+
+/**
+ * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline void
+ink_usize_array_fill(ink_compiler_t* compiler, ink_arena_t* arena, ink_usize_array_t* result, size_t len, size_t item) {
+  *result = (ink_usize_array_t){NULL, 0, 0};
   if (len > 0) {
     result->items = (size_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(size_t));
   }
@@ -3949,6 +3991,15 @@ ink_usize_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, size_t 
     result->items[i] = item;
   }
   result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline ink_usize_array_t*
+ink_usize_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, size_t len, size_t item) {
+  ink_usize_array_t* result = (ink_usize_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_usize_array_t));
+  ink_usize_array_fill(compiler, arena, result, len, item);
   return result;
 }
 
@@ -4027,6 +4078,14 @@ static inline ink_range_array_t* ink_range_array_concat(
   }
   result->len = len;
   return result;
+}
+
+/**
+ * Makes room for `cap` items (1 or more) in `result`, an empty array.
+ */
+static inline void
+ink_range_array_reserve(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_t* result, size_t cap) {
+  result->items = (nk_range_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(nk_range_t));
 }
 
 /**
@@ -4195,11 +4254,11 @@ ink_bool_array_push(ink_compiler_t* compiler, ink_arena_t* arena, ink_bool_array
 }
 
 /**
- * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
-static inline ink_bool_array_t*
-ink_bool_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, size_t len, bool item) {
-  ink_bool_array_t* result = ink_bool_array_new(compiler, arena);
+static inline void
+ink_bool_array_fill(ink_compiler_t* compiler, ink_arena_t* arena, ink_bool_array_t* result, size_t len, bool item) {
+  *result = (ink_bool_array_t){NULL, 0, 0};
   if (len > 0) {
     result->items = (bool*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(bool));
   }
@@ -4207,6 +4266,15 @@ ink_bool_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, size_t l
     result->items[i] = item;
   }
   result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline ink_bool_array_t*
+ink_bool_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, size_t len, bool item) {
+  ink_bool_array_t* result = (ink_bool_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_bool_array_t));
+  ink_bool_array_fill(compiler, arena, result, len, item);
   return result;
 }
 
@@ -4403,11 +4471,16 @@ static inline void ink_range_array_array_push(
 }
 
 /**
- * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
-static inline ink_range_array_array_t*
-ink_range_array_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, size_t len, ink_range_array_t* item) {
-  ink_range_array_array_t* result = ink_range_array_array_new(compiler, arena);
+static inline void ink_range_array_array_fill(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_range_array_array_t* result,
+  size_t len,
+  ink_range_array_t* item
+) {
+  *result = (ink_range_array_array_t){NULL, 0, 0};
   if (len > 0) {
     result->items =
       (ink_range_array_t**)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_range_array_t*));
@@ -4416,6 +4489,16 @@ ink_range_array_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, s
     result->items[i] = item;
   }
   result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline ink_range_array_array_t*
+ink_range_array_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, size_t len, ink_range_array_t* item) {
+  ink_range_array_array_t* result =
+    (ink_range_array_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_range_array_array_t));
+  ink_range_array_array_fill(compiler, arena, result, len, item);
   return result;
 }
 
@@ -4551,15 +4634,16 @@ static inline void ink_u32_array_array_array_push(
 }
 
 /**
- * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
-static inline ink_u32_array_array_array_t* ink_u32_array_array_array_new_filled(
+static inline void ink_u32_array_array_array_fill(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
+  ink_u32_array_array_array_t* result,
   size_t len,
   ink_u32_array_array_t* item
 ) {
-  ink_u32_array_array_array_t* result = ink_u32_array_array_array_new(compiler, arena);
+  *result = (ink_u32_array_array_array_t){NULL, 0, 0};
   if (len > 0) {
     result->items = (ink_u32_array_array_t**)
       ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_u32_array_array_t*));
@@ -4568,6 +4652,20 @@ static inline ink_u32_array_array_array_t* ink_u32_array_array_array_new_filled(
     result->items[i] = item;
   }
   result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline ink_u32_array_array_array_t* ink_u32_array_array_array_new_filled(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  size_t len,
+  ink_u32_array_array_t* item
+) {
+  ink_u32_array_array_array_t* result =
+    (ink_u32_array_array_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u32_array_array_array_t));
+  ink_u32_array_array_array_fill(compiler, arena, result, len, item);
   return result;
 }
 
@@ -4596,6 +4694,19 @@ static inline void ink_builder_task_array_push(
     array->items = (ink_builder_task_t*)items;
   }
   array->items[array->len++] = item;
+}
+
+/**
+ * Makes room for `cap` items (1 or more) in `result`, an empty array.
+ */
+static inline void ink_builder_task_array_reserve(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_builder_task_array_t* result,
+  size_t cap
+) {
+  result->items =
+    (ink_builder_task_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_builder_task_t));
 }
 
 /**
@@ -4677,15 +4788,29 @@ static inline ink_first_bytes_byte_set_array_t* ink_first_bytes_byte_set_array_s
 }
 
 /**
- * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ * Makes room for `cap` items (1 or more) in `result`, an empty array.
  */
-static inline ink_first_bytes_byte_set_array_t* ink_first_bytes_byte_set_array_new_filled(
+static inline void ink_first_bytes_byte_set_array_reserve(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
+  ink_first_bytes_byte_set_array_t* result,
+  size_t cap
+) {
+  result->items = (ink_first_bytes_byte_set_t*)
+    ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_first_bytes_byte_set_t));
+}
+
+/**
+ * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline void ink_first_bytes_byte_set_array_fill(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_first_bytes_byte_set_array_t* result,
   size_t len,
   ink_first_bytes_byte_set_t item
 ) {
-  ink_first_bytes_byte_set_array_t* result = ink_first_bytes_byte_set_array_new(compiler, arena);
+  *result = (ink_first_bytes_byte_set_array_t){NULL, 0, 0};
   if (len > 0) {
     result->items = (ink_first_bytes_byte_set_t*)
       ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_first_bytes_byte_set_t));
@@ -4694,6 +4819,20 @@ static inline ink_first_bytes_byte_set_array_t* ink_first_bytes_byte_set_array_n
     result->items[i] = item;
   }
   result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline ink_first_bytes_byte_set_array_t* ink_first_bytes_byte_set_array_new_filled(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  size_t len,
+  ink_first_bytes_byte_set_t item
+) {
+  ink_first_bytes_byte_set_array_t* result =
+    (ink_first_bytes_byte_set_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_first_bytes_byte_set_array_t));
+  ink_first_bytes_byte_set_array_fill(compiler, arena, result, len, item);
   return result;
 }
 
@@ -4725,11 +4864,16 @@ static inline void ink_usize_optional_array_push(
 }
 
 /**
- * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
-static inline ink_usize_optional_array_t*
-ink_usize_optional_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, size_t len, size_t item) {
-  ink_usize_optional_array_t* result = ink_usize_optional_array_new(compiler, arena);
+static inline void ink_usize_optional_array_fill(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_usize_optional_array_t* result,
+  size_t len,
+  size_t item
+) {
+  *result = (ink_usize_optional_array_t){NULL, 0, 0};
   if (len > 0) {
     result->items = (size_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(size_t));
   }
@@ -4737,6 +4881,16 @@ ink_usize_optional_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena
     result->items[i] = item;
   }
   result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline ink_usize_optional_array_t*
+ink_usize_optional_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, size_t len, size_t item) {
+  ink_usize_optional_array_t* result =
+    (ink_usize_optional_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_usize_optional_array_t));
+  ink_usize_optional_array_fill(compiler, arena, result, len, item);
   return result;
 }
 
@@ -4823,15 +4977,16 @@ static inline ink_automaton_state_array_t* ink_automaton_state_array_concat(
 }
 
 /**
- * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
-static inline ink_automaton_state_array_t* ink_automaton_state_array_new_filled(
+static inline void ink_automaton_state_array_fill(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
+  ink_automaton_state_array_t* result,
   size_t len,
   ink_automaton_state_t item
 ) {
-  ink_automaton_state_array_t* result = ink_automaton_state_array_new(compiler, arena);
+  *result = (ink_automaton_state_array_t){NULL, 0, 0};
   if (len > 0) {
     result->items = (ink_automaton_state_t*)
       ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_automaton_state_t));
@@ -4840,6 +4995,20 @@ static inline ink_automaton_state_array_t* ink_automaton_state_array_new_filled(
     result->items[i] = item;
   }
   result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline ink_automaton_state_array_t* ink_automaton_state_array_new_filled(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  size_t len,
+  ink_automaton_state_t item
+) {
+  ink_automaton_state_array_t* result =
+    (ink_automaton_state_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_automaton_state_array_t));
+  ink_automaton_state_array_fill(compiler, arena, result, len, item);
   return result;
 }
 
@@ -4872,15 +5041,16 @@ static inline void ink_alphabet_nfa_state_array_push(
 }
 
 /**
- * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
-static inline ink_alphabet_nfa_state_array_t* ink_alphabet_nfa_state_array_new_filled(
+static inline void ink_alphabet_nfa_state_array_fill(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
+  ink_alphabet_nfa_state_array_t* result,
   size_t len,
   ink_alphabet_nfa_state_t item
 ) {
-  ink_alphabet_nfa_state_array_t* result = ink_alphabet_nfa_state_array_new(compiler, arena);
+  *result = (ink_alphabet_nfa_state_array_t){NULL, 0, 0};
   if (len > 0) {
     result->items = (ink_alphabet_nfa_state_t*)
       ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_alphabet_nfa_state_t));
@@ -4889,6 +5059,20 @@ static inline ink_alphabet_nfa_state_array_t* ink_alphabet_nfa_state_array_new_f
     result->items[i] = item;
   }
   result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline ink_alphabet_nfa_state_array_t* ink_alphabet_nfa_state_array_new_filled(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  size_t len,
+  ink_alphabet_nfa_state_t item
+) {
+  ink_alphabet_nfa_state_array_t* result =
+    (ink_alphabet_nfa_state_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_alphabet_nfa_state_array_t));
+  ink_alphabet_nfa_state_array_fill(compiler, arena, result, len, item);
   return result;
 }
 
@@ -4977,6 +5161,19 @@ static inline void ink_automaton_context_array_push(
 }
 
 /**
+ * Makes room for `cap` items (1 or more) in `result`, an empty array.
+ */
+static inline void ink_automaton_context_array_reserve(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_automaton_context_array_t* result,
+  size_t cap
+) {
+  result->items = (ink_automaton_context_t*)
+    ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_automaton_context_t));
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline ink_automaton_pending_copy_array_t*
@@ -5033,15 +5230,16 @@ static inline void ink_u32_array_optional_array_push(
 }
 
 /**
- * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
-static inline ink_u32_array_optional_array_t* ink_u32_array_optional_array_new_filled(
+static inline void ink_u32_array_optional_array_fill(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
+  ink_u32_array_optional_array_t* result,
   size_t len,
   ink_u32_array_t* item
 ) {
-  ink_u32_array_optional_array_t* result = ink_u32_array_optional_array_new(compiler, arena);
+  *result = (ink_u32_array_optional_array_t){NULL, 0, 0};
   if (len > 0) {
     result->items =
       (ink_u32_array_t**)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_u32_array_t*));
@@ -5050,6 +5248,20 @@ static inline ink_u32_array_optional_array_t* ink_u32_array_optional_array_new_f
     result->items[i] = item;
   }
   result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline ink_u32_array_optional_array_t* ink_u32_array_optional_array_new_filled(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  size_t len,
+  ink_u32_array_t* item
+) {
+  ink_u32_array_optional_array_t* result =
+    (ink_u32_array_optional_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u32_array_optional_array_t));
+  ink_u32_array_optional_array_fill(compiler, arena, result, len, item);
   return result;
 }
 
@@ -5173,6 +5385,19 @@ static inline void ink_prefilter_literals_literal_place_array_push(
 }
 
 /**
+ * Makes room for `cap` items (1 or more) in `result`, an empty array.
+ */
+static inline void ink_prefilter_literals_literal_place_array_reserve(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_prefilter_literals_literal_place_array_t* result,
+  size_t cap
+) {
+  result->items = (ink_prefilter_literals_literal_place_t*)
+    ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_prefilter_literals_literal_place_t));
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline ink_memo_locations_dep_array_t*
@@ -5291,16 +5516,16 @@ static inline void ink_memo_locations_location_optional_array_push(
 }
 
 /**
- * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
-static inline ink_memo_locations_location_optional_array_t* ink_memo_locations_location_optional_array_new_filled(
+static inline void ink_memo_locations_location_optional_array_fill(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
+  ink_memo_locations_location_optional_array_t* result,
   size_t len,
   ink_memo_locations_location_optional_t item
 ) {
-  ink_memo_locations_location_optional_array_t* result =
-    ink_memo_locations_location_optional_array_new(compiler, arena);
+  *result = (ink_memo_locations_location_optional_array_t){NULL, 0, 0};
   if (len > 0) {
     result->items = (ink_memo_locations_location_optional_t*)
       ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_memo_locations_location_optional_t));
@@ -5309,6 +5534,20 @@ static inline ink_memo_locations_location_optional_array_t* ink_memo_locations_l
     result->items[i] = item;
   }
   result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline ink_memo_locations_location_optional_array_t* ink_memo_locations_location_optional_array_new_filled(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  size_t len,
+  ink_memo_locations_location_optional_t item
+) {
+  ink_memo_locations_location_optional_array_t* result = (ink_memo_locations_location_optional_array_t*)
+    ink_compiler_alloc(compiler, arena, sizeof(ink_memo_locations_location_optional_array_t));
+  ink_memo_locations_location_optional_array_fill(compiler, arena, result, len, item);
   return result;
 }
 
@@ -5396,15 +5635,16 @@ static inline void ink_lowering_label_optional_array_push(
 }
 
 /**
- * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
-static inline ink_lowering_label_optional_array_t* ink_lowering_label_optional_array_new_filled(
+static inline void ink_lowering_label_optional_array_fill(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
+  ink_lowering_label_optional_array_t* result,
   size_t len,
   ink_lowering_label_optional_t item
 ) {
-  ink_lowering_label_optional_array_t* result = ink_lowering_label_optional_array_new(compiler, arena);
+  *result = (ink_lowering_label_optional_array_t){NULL, 0, 0};
   if (len > 0) {
     result->items = (ink_lowering_label_optional_t*)
       ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_lowering_label_optional_t));
@@ -5413,6 +5653,20 @@ static inline ink_lowering_label_optional_array_t* ink_lowering_label_optional_a
     result->items[i] = item;
   }
   result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline ink_lowering_label_optional_array_t* ink_lowering_label_optional_array_new_filled(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  size_t len,
+  ink_lowering_label_optional_t item
+) {
+  ink_lowering_label_optional_array_t* result = (ink_lowering_label_optional_array_t*)
+    ink_compiler_alloc(compiler, arena, sizeof(ink_lowering_label_optional_array_t));
+  ink_lowering_label_optional_array_fill(compiler, arena, result, len, item);
   return result;
 }
 
@@ -5472,15 +5726,16 @@ static inline void ink_lowering_char_loop_optional_array_push(
 }
 
 /**
- * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
-static inline ink_lowering_char_loop_optional_array_t* ink_lowering_char_loop_optional_array_new_filled(
+static inline void ink_lowering_char_loop_optional_array_fill(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
+  ink_lowering_char_loop_optional_array_t* result,
   size_t len,
   ink_lowering_char_loop_optional_t item
 ) {
-  ink_lowering_char_loop_optional_array_t* result = ink_lowering_char_loop_optional_array_new(compiler, arena);
+  *result = (ink_lowering_char_loop_optional_array_t){NULL, 0, 0};
   if (len > 0) {
     result->items = (ink_lowering_char_loop_optional_t*)
       ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_lowering_char_loop_optional_t));
@@ -5489,6 +5744,20 @@ static inline ink_lowering_char_loop_optional_array_t* ink_lowering_char_loop_op
     result->items[i] = item;
   }
   result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline ink_lowering_char_loop_optional_array_t* ink_lowering_char_loop_optional_array_new_filled(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  size_t len,
+  ink_lowering_char_loop_optional_t item
+) {
+  ink_lowering_char_loop_optional_array_t* result = (ink_lowering_char_loop_optional_array_t*)
+    ink_compiler_alloc(compiler, arena, sizeof(ink_lowering_char_loop_optional_array_t));
+  ink_lowering_char_loop_optional_array_fill(compiler, arena, result, len, item);
   return result;
 }
 
@@ -5703,6 +5972,19 @@ static inline void ink_lengths_fold_way_array_push(
 }
 
 /**
+ * Makes room for `cap` items (1 or more) in `result`, an empty array.
+ */
+static inline void ink_lengths_fold_way_array_reserve(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_lengths_fold_way_array_t* result,
+  size_t cap
+) {
+  result->items = (ink_lengths_fold_way_t*)
+    ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_lengths_fold_way_t));
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline ink_lengths_heap_item_array_t*
@@ -5728,6 +6010,19 @@ static inline void ink_lengths_heap_item_array_push(
     array->items = (ink_lengths_heap_item_t*)items;
   }
   array->items[array->len++] = item;
+}
+
+/**
+ * Makes room for `cap` items (1 or more) in `result`, an empty array.
+ */
+static inline void ink_lengths_heap_item_array_reserve(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_lengths_heap_item_array_t* result,
+  size_t cap
+) {
+  result->items = (ink_lengths_heap_item_t*)
+    ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_lengths_heap_item_t));
 }
 
 /**
@@ -5759,15 +6054,16 @@ static inline void ink_memo_locations_sureness_array_push(
 }
 
 /**
- * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
-static inline ink_memo_locations_sureness_array_t* ink_memo_locations_sureness_array_new_filled(
+static inline void ink_memo_locations_sureness_array_fill(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
+  ink_memo_locations_sureness_array_t* result,
   size_t len,
   ink_memo_locations_sureness_t item
 ) {
-  ink_memo_locations_sureness_array_t* result = ink_memo_locations_sureness_array_new(compiler, arena);
+  *result = (ink_memo_locations_sureness_array_t){NULL, 0, 0};
   if (len > 0) {
     result->items = (ink_memo_locations_sureness_t*)
       ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_memo_locations_sureness_t));
@@ -5776,6 +6072,20 @@ static inline ink_memo_locations_sureness_array_t* ink_memo_locations_sureness_a
     result->items[i] = item;
   }
   result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline ink_memo_locations_sureness_array_t* ink_memo_locations_sureness_array_new_filled(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  size_t len,
+  ink_memo_locations_sureness_t item
+) {
+  ink_memo_locations_sureness_array_t* result = (ink_memo_locations_sureness_array_t*)
+    ink_compiler_alloc(compiler, arena, sizeof(ink_memo_locations_sureness_array_t));
+  ink_memo_locations_sureness_array_fill(compiler, arena, result, len, item);
   return result;
 }
 
@@ -5920,6 +6230,19 @@ static inline void ink_recursion_at_same_position_cursor_array_push(
 }
 
 /**
+ * Makes room for `cap` items (1 or more) in `result`, an empty array.
+ */
+static inline void ink_recursion_at_same_position_cursor_array_reserve(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_recursion_at_same_position_cursor_array_t* result,
+  size_t cap
+) {
+  result->items = (ink_recursion_at_same_position_cursor_t*)
+    ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_recursion_at_same_position_cursor_t));
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline ink_u32_optional_array_t* ink_u32_optional_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
@@ -5947,11 +6270,16 @@ static inline void ink_u32_optional_array_push(
 }
 
 /**
- * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
  */
-static inline ink_u32_optional_array_t*
-ink_u32_optional_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, size_t len, uint64_t item) {
-  ink_u32_optional_array_t* result = ink_u32_optional_array_new(compiler, arena);
+static inline void ink_u32_optional_array_fill(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_u32_optional_array_t* result,
+  size_t len,
+  uint64_t item
+) {
+  *result = (ink_u32_optional_array_t){NULL, 0, 0};
   if (len > 0) {
     result->items = (uint64_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(uint64_t));
   }
@@ -5959,6 +6287,16 @@ ink_u32_optional_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, 
     result->items[i] = item;
   }
   result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline ink_u32_optional_array_t*
+ink_u32_optional_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, size_t len, uint64_t item) {
+  ink_u32_optional_array_t* result =
+    (ink_u32_optional_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u32_optional_array_t));
+  ink_u32_optional_array_fill(compiler, arena, result, len, item);
   return result;
 }
 
@@ -6018,6 +6356,19 @@ static inline void ink_lengths_frame_array_push(
 }
 
 /**
+ * Makes room for `cap` items (1 or more) in `result`, an empty array.
+ */
+static inline void ink_lengths_frame_array_reserve(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_lengths_frame_array_t* result,
+  size_t cap
+) {
+  result->items =
+    (ink_lengths_frame_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_lengths_frame_t));
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline ink_automaton_fold_way_array_t*
@@ -6071,6 +6422,19 @@ static inline void ink_prefilter_reader_entered_array_push(
     array->items = (ink_prefilter_reader_entered_t*)items;
   }
   array->items[array->len++] = item;
+}
+
+/**
+ * Makes room for `cap` items (1 or more) in `result`, an empty array.
+ */
+static inline void ink_prefilter_reader_entered_array_reserve(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_prefilter_reader_entered_array_t* result,
+  size_t cap
+) {
+  result->items = (ink_prefilter_reader_entered_t*)
+    ink_compiler_alloc_items(compiler, arena, &result->cap, cap, sizeof(ink_prefilter_reader_entered_t));
 }
 
 /**
@@ -8544,47 +8908,71 @@ static inline void ink_memo_locations_dep_array_clear(ink_compiler_t* compiler, 
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once, with the
- * objects that its items point to.
+ * Copies the items of the array `value` of the result of a stage into `copy` in
+ * `arena`, with the objects that they point to.
+ */
+static inline void ink_ir_op_array_copy_into(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_ir_op_array_t* copy,
+  const ink_ir_op_array_t* value
+) {
+  *copy = (ink_ir_op_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return;
+  }
+  copy->items = (ink_ir_op_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_ir_op_t));
+  copy->len = value->len;
+  copy->cap = value->len;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into `arena`, once.
  */
 static inline ink_ir_op_array_t*
 ink_ir_op_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_ir_op_array_t* value) {
   bool fresh;
-  ink_ir_op_array_t* array =
+  ink_ir_op_array_t* copy =
     (ink_ir_op_array_t*)ink_compiler_copy(compiler, arena, value, sizeof(ink_ir_op_array_t), &fresh);
   if (!fresh) {
-    return array;
+    return copy;
   }
-  *array = (ink_ir_op_array_t){NULL, 0, 0};
-  if (value->len == 0) {
-    return array;
-  }
-  array->items = (ink_ir_op_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_ir_op_t));
-  array->len = value->len;
-  array->cap = value->len;
-  return array;
+  ink_ir_op_array_copy_into(compiler, arena, copy, value);
+  return copy;
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once, with the
- * objects that its items point to.
+ * Copies the items of the array `value` of the result of a stage into `copy` in
+ * `arena`, with the objects that they point to.
+ */
+static inline void ink_usize_array_copy_into(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_usize_array_t* copy,
+  const ink_usize_array_t* value
+) {
+  *copy = (ink_usize_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return;
+  }
+  copy->items = (size_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(size_t));
+  copy->len = value->len;
+  copy->cap = value->len;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into `arena`, once.
  */
 static inline ink_usize_array_t*
 ink_usize_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_usize_array_t* value) {
   bool fresh;
-  ink_usize_array_t* array =
+  ink_usize_array_t* copy =
     (ink_usize_array_t*)ink_compiler_copy(compiler, arena, value, sizeof(ink_usize_array_t), &fresh);
   if (!fresh) {
-    return array;
+    return copy;
   }
-  *array = (ink_usize_array_t){NULL, 0, 0};
-  if (value->len == 0) {
-    return array;
-  }
-  array->items = (size_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(size_t));
-  array->len = value->len;
-  array->cap = value->len;
-  return array;
+  ink_usize_array_copy_into(compiler, arena, copy, value);
+  return copy;
 }
 
 /**
@@ -8619,287 +9007,448 @@ static inline ink_ir_block_t ink_ir_block_copy(ink_compiler_t* compiler, ink_are
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once, with the
- * objects that its items point to.
+ * Copies the items of the array `value` of the result of a stage into `copy` in
+ * `arena`, with the objects that they point to.
+ */
+static inline void ink_ir_block_array_copy_into(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_ir_block_array_t* copy,
+  const ink_ir_block_array_t* value
+) {
+  *copy = (ink_ir_block_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return;
+  }
+  copy->items = (ink_ir_block_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_ir_block_t));
+  copy->len = value->len;
+  copy->cap = value->len;
+  for (size_t i = 0; i < value->len; i++) {
+    copy->items[i] = ink_ir_block_copy(compiler, arena, value->items[i]);
+  }
+}
+
+/**
+ * Copies the array `value` of the result of a stage into `arena`, once.
  */
 static inline ink_ir_block_array_t*
 ink_ir_block_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_ir_block_array_t* value) {
   bool fresh;
-  ink_ir_block_array_t* array =
+  ink_ir_block_array_t* copy =
     (ink_ir_block_array_t*)ink_compiler_copy(compiler, arena, value, sizeof(ink_ir_block_array_t), &fresh);
   if (!fresh) {
-    return array;
+    return copy;
   }
-  *array = (ink_ir_block_array_t){NULL, 0, 0};
-  if (value->len == 0) {
-    return array;
-  }
-  array->items = (ink_ir_block_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_ir_block_t));
-  array->len = value->len;
-  array->cap = value->len;
-  for (size_t i = 0; i < value->len; i++) {
-    array->items[i] = ink_ir_block_copy(compiler, arena, value->items[i]);
-  }
-  return array;
+  ink_ir_block_array_copy_into(compiler, arena, copy, value);
+  return copy;
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once, with the
- * objects that its items point to.
+ * Copies the items of the array `value` of the result of a stage into `copy` in
+ * `arena`, with the objects that they point to.
+ */
+static inline void ink_ir_region_array_copy_into(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_ir_region_array_t* copy,
+  const ink_ir_region_array_t* value
+) {
+  *copy = (ink_ir_region_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return;
+  }
+  copy->items = (ink_ir_region_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_ir_region_t));
+  copy->len = value->len;
+  copy->cap = value->len;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into `arena`, once.
  */
 static inline ink_ir_region_array_t*
 ink_ir_region_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_ir_region_array_t* value) {
   bool fresh;
-  ink_ir_region_array_t* array =
+  ink_ir_region_array_t* copy =
     (ink_ir_region_array_t*)ink_compiler_copy(compiler, arena, value, sizeof(ink_ir_region_array_t), &fresh);
   if (!fresh) {
-    return array;
+    return copy;
   }
-  *array = (ink_ir_region_array_t){NULL, 0, 0};
-  if (value->len == 0) {
-    return array;
-  }
-  array->items =
-    (ink_ir_region_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_ir_region_t));
-  array->len = value->len;
-  array->cap = value->len;
-  return array;
+  ink_ir_region_array_copy_into(compiler, arena, copy, value);
+  return copy;
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once, with the
- * objects that its items point to.
+ * Copies the items of the array `value` of the result of a stage into `copy` in
+ * `arena`, with the objects that they point to.
+ */
+static inline void ink_u8_array_copy_into(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_u8_array_t* copy,
+  const ink_u8_array_t* value
+) {
+  *copy = (ink_u8_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return;
+  }
+  copy->items = (uint8_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(uint8_t));
+  copy->len = value->len;
+  copy->cap = value->len;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into `arena`, once.
  */
 static inline ink_u8_array_t*
 ink_u8_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_u8_array_t* value) {
   bool fresh;
-  ink_u8_array_t* array = (ink_u8_array_t*)ink_compiler_copy(compiler, arena, value, sizeof(ink_u8_array_t), &fresh);
+  ink_u8_array_t* copy = (ink_u8_array_t*)ink_compiler_copy(compiler, arena, value, sizeof(ink_u8_array_t), &fresh);
   if (!fresh) {
-    return array;
+    return copy;
   }
-  *array = (ink_u8_array_t){NULL, 0, 0};
-  if (value->len == 0) {
-    return array;
-  }
-  array->items = (uint8_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(uint8_t));
-  array->len = value->len;
-  array->cap = value->len;
-  return array;
+  ink_u8_array_copy_into(compiler, arena, copy, value);
+  return copy;
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once, with the
- * objects that its items point to.
+ * Copies the items of the array `value` of the result of a stage into `copy` in
+ * `arena`, with the objects that they point to.
+ */
+static inline void ink_u8_array_array_copy_into(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_u8_array_array_t* copy,
+  const ink_u8_array_array_t* value
+) {
+  *copy = (ink_u8_array_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return;
+  }
+  copy->items = (ink_u8_array_t**)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_u8_array_t*));
+  copy->len = value->len;
+  copy->cap = value->len;
+  for (size_t i = 0; i < value->len; i++) {
+    copy->items[i] = ink_u8_array_copy(compiler, arena, value->items[i]);
+  }
+}
+
+/**
+ * Copies the array `value` of the result of a stage into `arena`, once.
  */
 static inline ink_u8_array_array_t*
 ink_u8_array_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_u8_array_array_t* value) {
   bool fresh;
-  ink_u8_array_array_t* array =
+  ink_u8_array_array_t* copy =
     (ink_u8_array_array_t*)ink_compiler_copy(compiler, arena, value, sizeof(ink_u8_array_array_t), &fresh);
   if (!fresh) {
-    return array;
+    return copy;
   }
-  *array = (ink_u8_array_array_t){NULL, 0, 0};
-  if (value->len == 0) {
-    return array;
-  }
-  array->items =
-    (ink_u8_array_t**)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_u8_array_t*));
-  array->len = value->len;
-  array->cap = value->len;
-  for (size_t i = 0; i < value->len; i++) {
-    array->items[i] = ink_u8_array_copy(compiler, arena, value->items[i]);
-  }
-  return array;
+  ink_u8_array_array_copy_into(compiler, arena, copy, value);
+  return copy;
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once, with the
- * objects that its items point to.
+ * Copies the items of the array `value` of the result of a stage into `copy` in
+ * `arena`, with the objects that they point to.
+ */
+static inline void ink_u32_array_copy_into(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_u32_array_t* copy,
+  const ink_u32_array_t* value
+) {
+  *copy = (ink_u32_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return;
+  }
+  copy->items = (uint32_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(uint32_t));
+  copy->len = value->len;
+  copy->cap = value->len;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into `arena`, once.
  */
 static inline ink_u32_array_t*
 ink_u32_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_u32_array_t* value) {
   bool fresh;
-  ink_u32_array_t* array = (ink_u32_array_t*)ink_compiler_copy(compiler, arena, value, sizeof(ink_u32_array_t), &fresh);
+  ink_u32_array_t* copy = (ink_u32_array_t*)ink_compiler_copy(compiler, arena, value, sizeof(ink_u32_array_t), &fresh);
   if (!fresh) {
-    return array;
+    return copy;
   }
-  *array = (ink_u32_array_t){NULL, 0, 0};
-  if (value->len == 0) {
-    return array;
-  }
-  array->items = (uint32_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(uint32_t));
-  array->len = value->len;
-  array->cap = value->len;
-  return array;
+  ink_u32_array_copy_into(compiler, arena, copy, value);
+  return copy;
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once, with the
- * objects that its items point to.
+ * Copies the items of the array `value` of the result of a stage into `copy` in
+ * `arena`, with the objects that they point to.
+ */
+static inline void ink_u32_array_array_copy_into(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_u32_array_array_t* copy,
+  const ink_u32_array_array_t* value
+) {
+  *copy = (ink_u32_array_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return;
+  }
+  copy->items =
+    (ink_u32_array_t**)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_u32_array_t*));
+  copy->len = value->len;
+  copy->cap = value->len;
+  for (size_t i = 0; i < value->len; i++) {
+    copy->items[i] = ink_u32_array_copy(compiler, arena, value->items[i]);
+  }
+}
+
+/**
+ * Copies the array `value` of the result of a stage into `arena`, once.
  */
 static inline ink_u32_array_array_t*
 ink_u32_array_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_u32_array_array_t* value) {
   bool fresh;
-  ink_u32_array_array_t* array =
+  ink_u32_array_array_t* copy =
     (ink_u32_array_array_t*)ink_compiler_copy(compiler, arena, value, sizeof(ink_u32_array_array_t), &fresh);
   if (!fresh) {
-    return array;
+    return copy;
   }
-  *array = (ink_u32_array_array_t){NULL, 0, 0};
-  if (value->len == 0) {
-    return array;
-  }
-  array->items =
-    (ink_u32_array_t**)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_u32_array_t*));
-  array->len = value->len;
-  array->cap = value->len;
-  for (size_t i = 0; i < value->len; i++) {
-    array->items[i] = ink_u32_array_copy(compiler, arena, value->items[i]);
-  }
-  return array;
+  ink_u32_array_array_copy_into(compiler, arena, copy, value);
+  return copy;
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once, with the
- * objects that its items point to.
+ * Copies the items of the array `value` of the result of a stage into `copy` in
+ * `arena`, with the objects that they point to.
+ */
+static inline void ink_ir_fold_array_copy_into(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_ir_fold_array_t* copy,
+  const ink_ir_fold_array_t* value
+) {
+  *copy = (ink_ir_fold_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return;
+  }
+  copy->items = (ink_ir_fold_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_ir_fold_t));
+  copy->len = value->len;
+  copy->cap = value->len;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into `arena`, once.
  */
 static inline ink_ir_fold_array_t*
 ink_ir_fold_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_ir_fold_array_t* value) {
   bool fresh;
-  ink_ir_fold_array_t* array =
+  ink_ir_fold_array_t* copy =
     (ink_ir_fold_array_t*)ink_compiler_copy(compiler, arena, value, sizeof(ink_ir_fold_array_t), &fresh);
   if (!fresh) {
-    return array;
+    return copy;
   }
-  *array = (ink_ir_fold_array_t){NULL, 0, 0};
-  if (value->len == 0) {
-    return array;
-  }
-  array->items = (ink_ir_fold_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_ir_fold_t));
-  array->len = value->len;
-  array->cap = value->len;
-  return array;
+  ink_ir_fold_array_copy_into(compiler, arena, copy, value);
+  return copy;
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once, with the
- * objects that its items point to.
+ * Copies the items of the array `value` of the result of a stage into `copy` in
+ * `arena`, with the objects that they point to.
+ */
+static inline void ink_range_array_copy_into(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_range_array_t* copy,
+  const ink_range_array_t* value
+) {
+  *copy = (ink_range_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return;
+  }
+  copy->items = (nk_range_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(nk_range_t));
+  copy->len = value->len;
+  copy->cap = value->len;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into `arena`, once.
  */
 static inline ink_range_array_t*
 ink_range_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_range_array_t* value) {
   bool fresh;
-  ink_range_array_t* array =
+  ink_range_array_t* copy =
     (ink_range_array_t*)ink_compiler_copy(compiler, arena, value, sizeof(ink_range_array_t), &fresh);
   if (!fresh) {
-    return array;
+    return copy;
   }
-  *array = (ink_range_array_t){NULL, 0, 0};
-  if (value->len == 0) {
-    return array;
-  }
-  array->items = (nk_range_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(nk_range_t));
-  array->len = value->len;
-  array->cap = value->len;
-  return array;
+  ink_range_array_copy_into(compiler, arena, copy, value);
+  return copy;
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once, with the
- * objects that its items point to.
+ * Copies the items of the array `value` of the result of a stage into `copy` in
+ * `arena`, with the objects that they point to.
+ */
+static inline void ink_range_array_array_copy_into(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_range_array_array_t* copy,
+  const ink_range_array_array_t* value
+) {
+  *copy = (ink_range_array_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return;
+  }
+  copy->items =
+    (ink_range_array_t**)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_range_array_t*));
+  copy->len = value->len;
+  copy->cap = value->len;
+  for (size_t i = 0; i < value->len; i++) {
+    copy->items[i] = ink_range_array_copy(compiler, arena, value->items[i]);
+  }
+}
+
+/**
+ * Copies the array `value` of the result of a stage into `arena`, once.
  */
 static inline ink_range_array_array_t*
 ink_range_array_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_range_array_array_t* value) {
   bool fresh;
-  ink_range_array_array_t* array =
+  ink_range_array_array_t* copy =
     (ink_range_array_array_t*)ink_compiler_copy(compiler, arena, value, sizeof(ink_range_array_array_t), &fresh);
   if (!fresh) {
-    return array;
+    return copy;
   }
-  *array = (ink_range_array_array_t){NULL, 0, 0};
-  if (value->len == 0) {
-    return array;
-  }
-  array->items =
-    (ink_range_array_t**)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_range_array_t*));
-  array->len = value->len;
-  array->cap = value->len;
-  for (size_t i = 0; i < value->len; i++) {
-    array->items[i] = ink_range_array_copy(compiler, arena, value->items[i]);
-  }
-  return array;
+  ink_range_array_array_copy_into(compiler, arena, copy, value);
+  return copy;
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once, with the
- * objects that its items point to.
+ * Copies the items of the array `value` of the result of a stage into `copy` in
+ * `arena`, with the objects that they point to.
+ */
+static inline void ink_ir_repetition_array_copy_into(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_ir_repetition_array_t* copy,
+  const ink_ir_repetition_array_t* value
+) {
+  *copy = (ink_ir_repetition_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return;
+  }
+  copy->items =
+    (ink_ir_repetition_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_ir_repetition_t));
+  copy->len = value->len;
+  copy->cap = value->len;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into `arena`, once.
  */
 static inline ink_ir_repetition_array_t*
 ink_ir_repetition_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_ir_repetition_array_t* value) {
   bool fresh;
-  ink_ir_repetition_array_t* array =
+  ink_ir_repetition_array_t* copy =
     (ink_ir_repetition_array_t*)ink_compiler_copy(compiler, arena, value, sizeof(ink_ir_repetition_array_t), &fresh);
   if (!fresh) {
-    return array;
+    return copy;
   }
-  *array = (ink_ir_repetition_array_t){NULL, 0, 0};
-  if (value->len == 0) {
-    return array;
-  }
-  array->items =
-    (ink_ir_repetition_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_ir_repetition_t));
-  array->len = value->len;
-  array->cap = value->len;
-  return array;
+  ink_ir_repetition_array_copy_into(compiler, arena, copy, value);
+  return copy;
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once, with the
- * objects that its items point to.
+ * Copies the items of the array `value` of the result of a stage into `copy` in
+ * `arena`, with the objects that they point to.
+ */
+static inline void ink_bool_array_copy_into(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_bool_array_t* copy,
+  const ink_bool_array_t* value
+) {
+  *copy = (ink_bool_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return;
+  }
+  copy->items = (bool*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(bool));
+  copy->len = value->len;
+  copy->cap = value->len;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into `arena`, once.
  */
 static inline ink_bool_array_t*
 ink_bool_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_bool_array_t* value) {
   bool fresh;
-  ink_bool_array_t* array =
+  ink_bool_array_t* copy =
     (ink_bool_array_t*)ink_compiler_copy(compiler, arena, value, sizeof(ink_bool_array_t), &fresh);
   if (!fresh) {
-    return array;
+    return copy;
   }
-  *array = (ink_bool_array_t){NULL, 0, 0};
-  if (value->len == 0) {
-    return array;
-  }
-  array->items = (bool*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(bool));
-  array->len = value->len;
-  array->cap = value->len;
-  return array;
+  ink_bool_array_copy_into(compiler, arena, copy, value);
+  return copy;
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once, with the
- * objects that its items point to.
+ * Copies the items of the array `value` of the result of a stage into `copy` in
+ * `arena`, with the objects that they point to.
+ */
+static inline void ink_ir_look_array_copy_into(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_ir_look_array_t* copy,
+  const ink_ir_look_array_t* value
+) {
+  *copy = (ink_ir_look_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return;
+  }
+  copy->items = (ink_ir_look_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_ir_look_t));
+  copy->len = value->len;
+  copy->cap = value->len;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into `arena`, once.
  */
 static inline ink_ir_look_array_t*
 ink_ir_look_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_ir_look_array_t* value) {
   bool fresh;
-  ink_ir_look_array_t* array =
+  ink_ir_look_array_t* copy =
     (ink_ir_look_array_t*)ink_compiler_copy(compiler, arena, value, sizeof(ink_ir_look_array_t), &fresh);
   if (!fresh) {
-    return array;
+    return copy;
   }
-  *array = (ink_ir_look_array_t){NULL, 0, 0};
-  if (value->len == 0) {
-    return array;
-  }
-  array->items = (ink_ir_look_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_ir_look_t));
-  array->len = value->len;
-  array->cap = value->len;
-  return array;
+  ink_ir_look_array_copy_into(compiler, arena, copy, value);
+  return copy;
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once, with the
- * objects that its items point to.
+ * Copies the items of the array `value` of the result of a stage into `copy` in
+ * `arena`, with the objects that they point to.
+ */
+static inline void ink_ir_shortest_match_contents_array_copy_into(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_ir_shortest_match_contents_array_t* copy,
+  const ink_ir_shortest_match_contents_array_t* value
+) {
+  *copy = (ink_ir_shortest_match_contents_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return;
+  }
+  copy->items = (ink_ir_shortest_match_contents_t*)
+    ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_ir_shortest_match_contents_t));
+  copy->len = value->len;
+  copy->cap = value->len;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into `arena`, once.
  */
 static inline ink_ir_shortest_match_contents_array_t* ink_ir_shortest_match_contents_array_copy(
   ink_compiler_t* compiler,
@@ -8907,77 +9456,119 @@ static inline ink_ir_shortest_match_contents_array_t* ink_ir_shortest_match_cont
   const ink_ir_shortest_match_contents_array_t* value
 ) {
   bool fresh;
-  ink_ir_shortest_match_contents_array_t* array = (ink_ir_shortest_match_contents_array_t*)
+  ink_ir_shortest_match_contents_array_t* copy = (ink_ir_shortest_match_contents_array_t*)
     ink_compiler_copy(compiler, arena, value, sizeof(ink_ir_shortest_match_contents_array_t), &fresh);
   if (!fresh) {
-    return array;
+    return copy;
   }
-  *array = (ink_ir_shortest_match_contents_array_t){NULL, 0, 0};
-  if (value->len == 0) {
-    return array;
-  }
-  array->items = (ink_ir_shortest_match_contents_t*)
-    ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_ir_shortest_match_contents_t));
-  array->len = value->len;
-  array->cap = value->len;
-  return array;
+  ink_ir_shortest_match_contents_array_copy_into(compiler, arena, copy, value);
+  return copy;
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once, with the
- * objects that its items point to.
+ * Copies the items of the array `value` of the result of a stage into `copy` in
+ * `arena`, with the objects that they point to.
+ */
+static inline void ink_ir_builtin_set_array_copy_into(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_ir_builtin_set_array_t* copy,
+  const ink_ir_builtin_set_array_t* value
+) {
+  *copy = (ink_ir_builtin_set_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return;
+  }
+  copy->items =
+    (ink_ir_builtin_set_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_ir_builtin_set_t));
+  copy->len = value->len;
+  copy->cap = value->len;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into `arena`, once.
  */
 static inline ink_ir_builtin_set_array_t*
 ink_ir_builtin_set_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_ir_builtin_set_array_t* value) {
   bool fresh;
-  ink_ir_builtin_set_array_t* array =
+  ink_ir_builtin_set_array_t* copy =
     (ink_ir_builtin_set_array_t*)ink_compiler_copy(compiler, arena, value, sizeof(ink_ir_builtin_set_array_t), &fresh);
   if (!fresh) {
-    return array;
+    return copy;
   }
-  *array = (ink_ir_builtin_set_array_t){NULL, 0, 0};
-  if (value->len == 0) {
-    return array;
-  }
-  array->items =
-    (ink_ir_builtin_set_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_ir_builtin_set_t));
-  array->len = value->len;
-  array->cap = value->len;
-  return array;
+  ink_ir_builtin_set_array_copy_into(compiler, arena, copy, value);
+  return copy;
 }
 
 /**
- * Copies the Hash `value` of the result of a stage into `arena`, once, with the
- * objects that its entries point to.
+ * Copies the entries of the Hash `value` of the result of a stage into `copy` in
+ * `arena`, with the objects that they point to.
+ */
+static inline void ink_u8_array_to_usize_map_copy_into(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_u8_array_to_usize_map_t* copy,
+  const ink_u8_array_to_usize_map_t* value
+) {
+  *copy = (ink_u8_array_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+  if (value->len > 0) {
+    copy->entries = (ink_u8_array_to_usize_map_entry_t*)
+      ink_compiler_dup(compiler, arena, value->entries, value->len * sizeof(ink_u8_array_to_usize_map_entry_t));
+    copy->len = value->len;
+    copy->cap = value->len;
+  }
+  for (size_t i = 0; i < copy->len; i++) {
+    copy->entries[i].key = ink_u8_array_copy(compiler, arena, value->entries[i].key);
+  }
+  if (value->slots.len > 0) {
+    void* slots = ink_compiler_dup(compiler, arena, value->slots.items, value->slots.len * sizeof(size_t));
+    copy->slots = (ink_compiler_slots_t){(size_t*)slots, value->slots.len};
+  }
+}
+
+/**
+ * Copies the Hash `value` of the result of a stage into `arena`, once.
  */
 static inline ink_u8_array_to_usize_map_t*
 ink_u8_array_to_usize_map_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_u8_array_to_usize_map_t* value) {
   bool fresh;
-  ink_u8_array_to_usize_map_t* map = (ink_u8_array_to_usize_map_t*)
+  ink_u8_array_to_usize_map_t* copy = (ink_u8_array_to_usize_map_t*)
     ink_compiler_copy(compiler, arena, value, sizeof(ink_u8_array_to_usize_map_t), &fresh);
   if (!fresh) {
-    return map;
+    return copy;
   }
-  *map = (ink_u8_array_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
-  if (value->len > 0) {
-    map->entries = (ink_u8_array_to_usize_map_entry_t*)
-      ink_compiler_dup(compiler, arena, value->entries, value->len * sizeof(ink_u8_array_to_usize_map_entry_t));
-    map->len = value->len;
-    map->cap = value->len;
-  }
-  for (size_t i = 0; i < map->len; i++) {
-    map->entries[i].key = ink_u8_array_copy(compiler, arena, value->entries[i].key);
-  }
-  if (value->slots.len > 0) {
-    void* slots = ink_compiler_dup(compiler, arena, value->slots.items, value->slots.len * sizeof(size_t));
-    map->slots = (ink_compiler_slots_t){(size_t*)slots, value->slots.len};
-  }
-  return map;
+  ink_u8_array_to_usize_map_copy_into(compiler, arena, copy, value);
+  return copy;
 }
 
 /**
- * Copies the Hash `value` of the result of a stage into `arena`, once, with the
- * objects that its entries point to.
+ * Copies the entries of the Hash `value` of the result of a stage into `copy` in
+ * `arena`, with the objects that they point to.
+ */
+static inline void ink_u32_array_to_usize_map_copy_into(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_u32_array_to_usize_map_t* copy,
+  const ink_u32_array_to_usize_map_t* value
+) {
+  *copy = (ink_u32_array_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+  if (value->len > 0) {
+    copy->entries = (ink_u32_array_to_usize_map_entry_t*)
+      ink_compiler_dup(compiler, arena, value->entries, value->len * sizeof(ink_u32_array_to_usize_map_entry_t));
+    copy->len = value->len;
+    copy->cap = value->len;
+  }
+  for (size_t i = 0; i < copy->len; i++) {
+    copy->entries[i].key = ink_u32_array_copy(compiler, arena, value->entries[i].key);
+  }
+  if (value->slots.len > 0) {
+    void* slots = ink_compiler_dup(compiler, arena, value->slots.items, value->slots.len * sizeof(size_t));
+    copy->slots = (ink_compiler_slots_t){(size_t*)slots, value->slots.len};
+  }
+}
+
+/**
+ * Copies the Hash `value` of the result of a stage into `arena`, once.
  */
 static inline ink_u32_array_to_usize_map_t* ink_u32_array_to_usize_map_copy(
   ink_compiler_t* compiler,
@@ -8985,57 +9576,81 @@ static inline ink_u32_array_to_usize_map_t* ink_u32_array_to_usize_map_copy(
   const ink_u32_array_to_usize_map_t* value
 ) {
   bool fresh;
-  ink_u32_array_to_usize_map_t* map = (ink_u32_array_to_usize_map_t*)
+  ink_u32_array_to_usize_map_t* copy = (ink_u32_array_to_usize_map_t*)
     ink_compiler_copy(compiler, arena, value, sizeof(ink_u32_array_to_usize_map_t), &fresh);
   if (!fresh) {
-    return map;
+    return copy;
   }
-  *map = (ink_u32_array_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
-  if (value->len > 0) {
-    map->entries = (ink_u32_array_to_usize_map_entry_t*)
-      ink_compiler_dup(compiler, arena, value->entries, value->len * sizeof(ink_u32_array_to_usize_map_entry_t));
-    map->len = value->len;
-    map->cap = value->len;
-  }
-  for (size_t i = 0; i < map->len; i++) {
-    map->entries[i].key = ink_u32_array_copy(compiler, arena, value->entries[i].key);
-  }
-  if (value->slots.len > 0) {
-    void* slots = ink_compiler_dup(compiler, arena, value->slots.items, value->slots.len * sizeof(size_t));
-    map->slots = (ink_compiler_slots_t){(size_t*)slots, value->slots.len};
-  }
-  return map;
+  ink_u32_array_to_usize_map_copy_into(compiler, arena, copy, value);
+  return copy;
 }
 
 /**
- * Copies the Hash `value` of the result of a stage into `arena`, once, with the
- * objects that its entries point to.
+ * Copies the entries of the Hash `value` of the result of a stage into `copy` in
+ * `arena`, with the objects that they point to.
+ */
+static inline void ink_ir_fold_to_usize_map_copy_into(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_ir_fold_to_usize_map_t* copy,
+  const ink_ir_fold_to_usize_map_t* value
+) {
+  *copy = (ink_ir_fold_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+  if (value->len > 0) {
+    copy->entries = (ink_ir_fold_to_usize_map_entry_t*)
+      ink_compiler_dup(compiler, arena, value->entries, value->len * sizeof(ink_ir_fold_to_usize_map_entry_t));
+    copy->len = value->len;
+    copy->cap = value->len;
+  }
+  if (value->slots.len > 0) {
+    void* slots = ink_compiler_dup(compiler, arena, value->slots.items, value->slots.len * sizeof(size_t));
+    copy->slots = (ink_compiler_slots_t){(size_t*)slots, value->slots.len};
+  }
+}
+
+/**
+ * Copies the Hash `value` of the result of a stage into `arena`, once.
  */
 static inline ink_ir_fold_to_usize_map_t*
 ink_ir_fold_to_usize_map_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_ir_fold_to_usize_map_t* value) {
   bool fresh;
-  ink_ir_fold_to_usize_map_t* map =
+  ink_ir_fold_to_usize_map_t* copy =
     (ink_ir_fold_to_usize_map_t*)ink_compiler_copy(compiler, arena, value, sizeof(ink_ir_fold_to_usize_map_t), &fresh);
   if (!fresh) {
-    return map;
+    return copy;
   }
-  *map = (ink_ir_fold_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
-  if (value->len > 0) {
-    map->entries = (ink_ir_fold_to_usize_map_entry_t*)
-      ink_compiler_dup(compiler, arena, value->entries, value->len * sizeof(ink_ir_fold_to_usize_map_entry_t));
-    map->len = value->len;
-    map->cap = value->len;
-  }
-  if (value->slots.len > 0) {
-    void* slots = ink_compiler_dup(compiler, arena, value->slots.items, value->slots.len * sizeof(size_t));
-    map->slots = (ink_compiler_slots_t){(size_t*)slots, value->slots.len};
-  }
-  return map;
+  ink_ir_fold_to_usize_map_copy_into(compiler, arena, copy, value);
+  return copy;
 }
 
 /**
- * Copies the Hash `value` of the result of a stage into `arena`, once, with the
- * objects that its entries point to.
+ * Copies the entries of the Hash `value` of the result of a stage into `copy` in
+ * `arena`, with the objects that they point to.
+ */
+static inline void ink_range_array_to_usize_map_copy_into(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_range_array_to_usize_map_t* copy,
+  const ink_range_array_to_usize_map_t* value
+) {
+  *copy = (ink_range_array_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
+  if (value->len > 0) {
+    copy->entries = (ink_range_array_to_usize_map_entry_t*)
+      ink_compiler_dup(compiler, arena, value->entries, value->len * sizeof(ink_range_array_to_usize_map_entry_t));
+    copy->len = value->len;
+    copy->cap = value->len;
+  }
+  for (size_t i = 0; i < copy->len; i++) {
+    copy->entries[i].key = ink_range_array_copy(compiler, arena, value->entries[i].key);
+  }
+  if (value->slots.len > 0) {
+    void* slots = ink_compiler_dup(compiler, arena, value->slots.items, value->slots.len * sizeof(size_t));
+    copy->slots = (ink_compiler_slots_t){(size_t*)slots, value->slots.len};
+  }
+}
+
+/**
+ * Copies the Hash `value` of the result of a stage into `arena`, once.
  */
 static inline ink_range_array_to_usize_map_t* ink_range_array_to_usize_map_copy(
   ink_compiler_t* compiler,
@@ -9043,26 +9658,13 @@ static inline ink_range_array_to_usize_map_t* ink_range_array_to_usize_map_copy(
   const ink_range_array_to_usize_map_t* value
 ) {
   bool fresh;
-  ink_range_array_to_usize_map_t* map = (ink_range_array_to_usize_map_t*)
+  ink_range_array_to_usize_map_t* copy = (ink_range_array_to_usize_map_t*)
     ink_compiler_copy(compiler, arena, value, sizeof(ink_range_array_to_usize_map_t), &fresh);
   if (!fresh) {
-    return map;
+    return copy;
   }
-  *map = (ink_range_array_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
-  if (value->len > 0) {
-    map->entries = (ink_range_array_to_usize_map_entry_t*)
-      ink_compiler_dup(compiler, arena, value->entries, value->len * sizeof(ink_range_array_to_usize_map_entry_t));
-    map->len = value->len;
-    map->cap = value->len;
-  }
-  for (size_t i = 0; i < map->len; i++) {
-    map->entries[i].key = ink_range_array_copy(compiler, arena, value->entries[i].key);
-  }
-  if (value->slots.len > 0) {
-    void* slots = ink_compiler_dup(compiler, arena, value->slots.items, value->slots.len * sizeof(size_t));
-    map->slots = (ink_compiler_slots_t){(size_t*)slots, value->slots.len};
-  }
-  return map;
+  ink_range_array_to_usize_map_copy_into(compiler, arena, copy, value);
+  return copy;
 }
 
 /**
@@ -9075,53 +9677,88 @@ static inline ink_ir_t* ink_ir_copy(ink_compiler_t* compiler, ink_arena_t* arena
   if (!fresh) {
     return instance;
   }
-  instance->blocks = ink_ir_block_array_copy(compiler, arena, value->blocks);
-  instance->regions = ink_ir_region_array_copy(compiler, arena, value->regions);
+  ink_ir_block_array_copy_into(compiler, arena, &instance->blocks, &value->blocks);
+  ink_ir_region_array_copy_into(compiler, arena, &instance->regions, &value->regions);
   instance->strs = ink_u8_array_array_copy(compiler, arena, value->strs);
   instance->fold_strs = ink_u32_array_array_copy(compiler, arena, value->fold_strs);
   instance->folds = ink_ir_fold_array_copy(compiler, arena, value->folds);
   instance->sets = ink_range_array_array_copy(compiler, arena, value->sets);
   instance->group_lists = ink_u32_array_array_copy(compiler, arena, value->group_lists);
   instance->repeats = ink_ir_repetition_array_copy(compiler, arena, value->repeats);
-  instance->repeat_sets_groups = ink_bool_array_copy(compiler, arena, value->repeat_sets_groups);
-  instance->looks = ink_ir_look_array_copy(compiler, arena, value->looks);
-  instance->shortest_match_contents =
-    ink_ir_shortest_match_contents_array_copy(compiler, arena, value->shortest_match_contents);
-  instance->builtin_sets = ink_ir_builtin_set_array_copy(compiler, arena, value->builtin_sets);
-  instance->str_index = ink_u8_array_to_usize_map_copy(compiler, arena, value->str_index);
-  instance->fold_str_index = ink_u32_array_to_usize_map_copy(compiler, arena, value->fold_str_index);
-  instance->fold_index = ink_ir_fold_to_usize_map_copy(compiler, arena, value->fold_index);
-  instance->set_index = ink_range_array_to_usize_map_copy(compiler, arena, value->set_index);
-  instance->group_list_index = ink_u32_array_to_usize_map_copy(compiler, arena, value->group_list_index);
+  ink_bool_array_copy_into(compiler, arena, &instance->repeat_sets_groups, &value->repeat_sets_groups);
+  ink_ir_look_array_copy_into(compiler, arena, &instance->looks, &value->looks);
+  ink_ir_shortest_match_contents_array_copy_into(
+    compiler,
+    arena,
+    &instance->shortest_match_contents,
+    &value->shortest_match_contents
+  );
+  ink_ir_builtin_set_array_copy_into(compiler, arena, &instance->builtin_sets, &value->builtin_sets);
+  ink_u8_array_to_usize_map_copy_into(compiler, arena, &instance->str_index, &value->str_index);
+  ink_u32_array_to_usize_map_copy_into(compiler, arena, &instance->fold_str_index, &value->fold_str_index);
+  ink_ir_fold_to_usize_map_copy_into(compiler, arena, &instance->fold_index, &value->fold_index);
+  ink_range_array_to_usize_map_copy_into(compiler, arena, &instance->set_index, &value->set_index);
+  ink_u32_array_to_usize_map_copy_into(compiler, arena, &instance->group_list_index, &value->group_list_index);
   return instance;
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once, with the
- * objects that its items point to.
+ * Copies the items of the array `value` of the result of a stage into `copy` in
+ * `arena`, with the objects that they point to.
+ */
+static inline void ink_lowering_insn_array_copy_into(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_lowering_insn_array_t* copy,
+  const ink_lowering_insn_array_t* value
+) {
+  *copy = (ink_lowering_insn_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return;
+  }
+  copy->items =
+    (ink_lowering_insn_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_lowering_insn_t));
+  copy->len = value->len;
+  copy->cap = value->len;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into `arena`, once.
  */
 static inline ink_lowering_insn_array_t*
 ink_lowering_insn_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_lowering_insn_array_t* value) {
   bool fresh;
-  ink_lowering_insn_array_t* array =
+  ink_lowering_insn_array_t* copy =
     (ink_lowering_insn_array_t*)ink_compiler_copy(compiler, arena, value, sizeof(ink_lowering_insn_array_t), &fresh);
   if (!fresh) {
-    return array;
+    return copy;
   }
-  *array = (ink_lowering_insn_array_t){NULL, 0, 0};
-  if (value->len == 0) {
-    return array;
-  }
-  array->items =
-    (ink_lowering_insn_t*)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_lowering_insn_t));
-  array->len = value->len;
-  array->cap = value->len;
-  return array;
+  ink_lowering_insn_array_copy_into(compiler, arena, copy, value);
+  return copy;
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once, with the
- * objects that its items point to.
+ * Copies the items of the array `value` of the result of a stage into `copy` in
+ * `arena`, with the objects that they point to.
+ */
+static inline void ink_lowering_memo_location_array_copy_into(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_lowering_memo_location_array_t* copy,
+  const ink_lowering_memo_location_array_t* value
+) {
+  *copy = (ink_lowering_memo_location_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return;
+  }
+  copy->items = (ink_lowering_memo_location_t*)
+    ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_lowering_memo_location_t));
+  copy->len = value->len;
+  copy->cap = value->len;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into `arena`, once.
  */
 static inline ink_lowering_memo_location_array_t* ink_lowering_memo_location_array_copy(
   ink_compiler_t* compiler,
@@ -9129,25 +9766,37 @@ static inline ink_lowering_memo_location_array_t* ink_lowering_memo_location_arr
   const ink_lowering_memo_location_array_t* value
 ) {
   bool fresh;
-  ink_lowering_memo_location_array_t* array = (ink_lowering_memo_location_array_t*)
+  ink_lowering_memo_location_array_t* copy = (ink_lowering_memo_location_array_t*)
     ink_compiler_copy(compiler, arena, value, sizeof(ink_lowering_memo_location_array_t), &fresh);
   if (!fresh) {
-    return array;
+    return copy;
   }
-  *array = (ink_lowering_memo_location_array_t){NULL, 0, 0};
-  if (value->len == 0) {
-    return array;
-  }
-  array->items = (ink_lowering_memo_location_t*)
-    ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_lowering_memo_location_t));
-  array->len = value->len;
-  array->cap = value->len;
-  return array;
+  ink_lowering_memo_location_array_copy_into(compiler, arena, copy, value);
+  return copy;
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once, with the
- * objects that its items point to.
+ * Copies the items of the array `value` of the result of a stage into `copy` in
+ * `arena`, with the objects that they point to.
+ */
+static inline void ink_memo_locations_dep_array_copy_into(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_memo_locations_dep_array_t* copy,
+  const ink_memo_locations_dep_array_t* value
+) {
+  *copy = (ink_memo_locations_dep_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return;
+  }
+  copy->items = (ink_memo_locations_dep_t*)
+    ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_memo_locations_dep_t));
+  copy->len = value->len;
+  copy->cap = value->len;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into `arena`, once.
  */
 static inline ink_memo_locations_dep_array_t* ink_memo_locations_dep_array_copy(
   ink_compiler_t* compiler,
@@ -9155,20 +9804,13 @@ static inline ink_memo_locations_dep_array_t* ink_memo_locations_dep_array_copy(
   const ink_memo_locations_dep_array_t* value
 ) {
   bool fresh;
-  ink_memo_locations_dep_array_t* array = (ink_memo_locations_dep_array_t*)
+  ink_memo_locations_dep_array_t* copy = (ink_memo_locations_dep_array_t*)
     ink_compiler_copy(compiler, arena, value, sizeof(ink_memo_locations_dep_array_t), &fresh);
   if (!fresh) {
-    return array;
+    return copy;
   }
-  *array = (ink_memo_locations_dep_array_t){NULL, 0, 0};
-  if (value->len == 0) {
-    return array;
-  }
-  array->items = (ink_memo_locations_dep_t*)
-    ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_memo_locations_dep_t));
-  array->len = value->len;
-  array->cap = value->len;
-  return array;
+  ink_memo_locations_dep_array_copy_into(compiler, arena, copy, value);
+  return copy;
 }
 
 /**
@@ -9182,8 +9824,27 @@ ink_lowering_memoization_copy(ink_compiler_t* compiler, ink_arena_t* arena, ink_
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once, with the
- * objects that its items point to.
+ * Copies the items of the array `value` of the result of a stage into `copy` in
+ * `arena`, with the objects that they point to.
+ */
+static inline void ink_alphabet_nfa_state_array_copy_into(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_alphabet_nfa_state_array_t* copy,
+  const ink_alphabet_nfa_state_array_t* value
+) {
+  *copy = (ink_alphabet_nfa_state_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return;
+  }
+  copy->items = (ink_alphabet_nfa_state_t*)
+    ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_alphabet_nfa_state_t));
+  copy->len = value->len;
+  copy->cap = value->len;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into `arena`, once.
  */
 static inline ink_alphabet_nfa_state_array_t* ink_alphabet_nfa_state_array_copy(
   ink_compiler_t* compiler,
@@ -9191,20 +9852,13 @@ static inline ink_alphabet_nfa_state_array_t* ink_alphabet_nfa_state_array_copy(
   const ink_alphabet_nfa_state_array_t* value
 ) {
   bool fresh;
-  ink_alphabet_nfa_state_array_t* array = (ink_alphabet_nfa_state_array_t*)
+  ink_alphabet_nfa_state_array_t* copy = (ink_alphabet_nfa_state_array_t*)
     ink_compiler_copy(compiler, arena, value, sizeof(ink_alphabet_nfa_state_array_t), &fresh);
   if (!fresh) {
-    return array;
+    return copy;
   }
-  *array = (ink_alphabet_nfa_state_array_t){NULL, 0, 0};
-  if (value->len == 0) {
-    return array;
-  }
-  array->items = (ink_alphabet_nfa_state_t*)
-    ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_alphabet_nfa_state_t));
-  array->len = value->len;
-  array->cap = value->len;
-  return array;
+  ink_alphabet_nfa_state_array_copy_into(compiler, arena, copy, value);
+  return copy;
 }
 
 /**
@@ -9253,8 +9907,27 @@ ink_automaton_nfa_optional_copy(ink_compiler_t* compiler, ink_arena_t* arena, in
 }
 
 /**
- * Copies the array `value` of the result of a stage into `arena`, once, with the
- * objects that its items point to.
+ * Copies the items of the array `value` of the result of a stage into `copy` in
+ * `arena`, with the objects that they point to.
+ */
+static inline void ink_automaton_absence_array_copy_into(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_automaton_absence_array_t* copy,
+  const ink_automaton_absence_array_t* value
+) {
+  *copy = (ink_automaton_absence_array_t){NULL, 0, 0};
+  if (value->len == 0) {
+    return;
+  }
+  copy->items = (ink_automaton_absence_t*)
+    ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_automaton_absence_t));
+  copy->len = value->len;
+  copy->cap = value->len;
+}
+
+/**
+ * Copies the array `value` of the result of a stage into `arena`, once.
  */
 static inline ink_automaton_absence_array_t* ink_automaton_absence_array_copy(
   ink_compiler_t* compiler,
@@ -9262,20 +9935,13 @@ static inline ink_automaton_absence_array_t* ink_automaton_absence_array_copy(
   const ink_automaton_absence_array_t* value
 ) {
   bool fresh;
-  ink_automaton_absence_array_t* array = (ink_automaton_absence_array_t*)
+  ink_automaton_absence_array_t* copy = (ink_automaton_absence_array_t*)
     ink_compiler_copy(compiler, arena, value, sizeof(ink_automaton_absence_array_t), &fresh);
   if (!fresh) {
-    return array;
+    return copy;
   }
-  *array = (ink_automaton_absence_array_t){NULL, 0, 0};
-  if (value->len == 0) {
-    return array;
-  }
-  array->items = (ink_automaton_absence_t*)
-    ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_automaton_absence_t));
-  array->len = value->len;
-  array->cap = value->len;
-  return array;
+  ink_automaton_absence_array_copy_into(compiler, arena, copy, value);
+  return copy;
 }
 
 /**
@@ -10188,7 +10854,7 @@ ink_pipeline_lowered_t ink_pipeline_compile(
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
   uint32_t num_captures,
-  ink_pipeline_settings_t settings
+  const ink_pipeline_settings_t* settings
 );
 
 /**
@@ -10226,21 +10892,21 @@ ink_pipeline_lowered_t ink_pipeline_lower(
   ink_ir_t* ir,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
-  ink_pipeline_settings_t settings
+  const ink_pipeline_settings_t* settings
 );
 
 void ink_pipeline_check_parts(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_pipeline_lowered_t lowered,
-  ink_pipeline_settings_t settings
+  const ink_pipeline_lowered_t* lowered,
+  const ink_pipeline_settings_t* settings
 );
 
 void ink_pipeline_check_execution_settings(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
-  ink_pipeline_lowered_t lowered,
-  ink_pipeline_settings_t settings
+  const ink_pipeline_lowered_t* lowered,
+  const ink_pipeline_settings_t* settings
 );
 
 #endif  // NARAKU_INTERNAL_COMPILER_H

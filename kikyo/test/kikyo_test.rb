@@ -1173,21 +1173,47 @@ class KikyoTest < Minitest::Test
         when :large then item.size
         end
       end
+
+      #: (Array[Item] items, Item first) -> usize
+      def total(items, first)
+        item = items[0]
+        weight(item) + weight(items[1]) + weight(first) + weight(Item.new(:small, 0))
+      end
+
+      #: (Item item) -> Item
+      def other(item)
+        item = Item.new(:large, item.size)
+        item
+      end
     RUBY
       # @rbs!
       #   type kind = :small | :large
     TYPES
     assert_includes header, "typedef enum {\n  INK_SAMPLE_KIND_SMALL,\n  INK_SAMPLE_KIND_LARGE,\n} ink_sample_kind_t;"
     assert_includes header, "typedef struct {\n  ink_sample_kind_t kind;\n  size_t size;\n} ink_sample_item_t;"
+    # A Struct that the method does not assign is a pointer.
+    assert_includes c, "size_t ink_sample_weight(const ink_sample_item_t* item) {\n"
     assert_includes c, <<~C
-      switch (item.kind) {
+      switch (item->kind) {
           case INK_SAMPLE_KIND_SMALL:
             return 1;
           case INK_SAMPLE_KIND_LARGE:
           default:
-            return item.size;
+            return item->size;
         }
     C
+    # A local is passed as it is, and another Struct as a copy.
+    assert_includes c, "size_t ink_sample_total(ink_sample_item_array_t* items, const ink_sample_item_t* first) {\n"
+    assert_includes c, "  size_t value = ink_sample_weight(&item);\n"
+    assert_includes c, "  ink_sample_item_t item_2 = items->items[1];\n"
+    assert_includes c, "  size_t value_2 = ink_sample_weight(&item_2);\n"
+    assert_includes c, "  size_t value_4 = ink_sample_weight(first);\n"
+    assert_includes c, <<~C.gsub(/^/, '  ')
+      ink_sample_item_t item_3 = (ink_sample_item_t){.kind = INK_SAMPLE_KIND_SMALL, .size = 0};
+      size_t value_5 = value_3 + value_4;
+      size_t value_6 = ink_sample_weight(&item_3);
+    C
+    assert_includes c, "ink_sample_item_t ink_sample_other(ink_sample_item_t item) {\n"
   end
 
   SHAPES = <<~RUBY
@@ -1525,43 +1551,52 @@ class KikyoTest < Minitest::Test
         ink_compiler_end_stage(compiler);
     C
     assert_includes header, <<~C
+      static inline void ink_u8_array_array_copy_into(
+        ink_compiler_t* compiler,
+        ink_arena_t* arena,
+        ink_u8_array_array_t* copy,
+        const ink_u8_array_array_t* value
+      ) {
+        *copy = (ink_u8_array_array_t){NULL, 0, 0};
+        if (value->len == 0) {
+          return;
+        }
+        copy->items = (ink_u8_array_t**)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_u8_array_t*));
+        copy->len = value->len;
+        copy->cap = value->len;
+        for (size_t i = 0; i < value->len; i++) {
+          copy->items[i] = ink_u8_array_copy(compiler, arena, value->items[i]);
+        }
+      }
+    C
+    assert_includes header, <<~C
       static inline ink_u8_array_array_t*
       ink_u8_array_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_u8_array_array_t* value) {
         bool fresh;
-        ink_u8_array_array_t* array =
+        ink_u8_array_array_t* copy =
           (ink_u8_array_array_t*)ink_compiler_copy(compiler, arena, value, sizeof(ink_u8_array_array_t), &fresh);
         if (!fresh) {
-          return array;
+          return copy;
         }
-        *array = (ink_u8_array_array_t){NULL, 0, 0};
-        if (value->len == 0) {
-          return array;
-        }
-        array->items =
-          (ink_u8_array_t**)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_u8_array_t*));
-        array->len = value->len;
-        array->cap = value->len;
-        for (size_t i = 0; i < value->len; i++) {
-          array->items[i] = ink_u8_array_copy(compiler, arena, value->items[i]);
-        }
-        return array;
+        ink_u8_array_array_copy_into(compiler, arena, copy, value);
+        return copy;
       }
     C
     assert_includes header, <<~C
-        for (size_t i = 0; i < map->len; i++) {
-          map->entries[i].key = ink_u8_array_copy(compiler, arena, value->entries[i].key);
+        for (size_t i = 0; i < copy->len; i++) {
+          copy->entries[i].key = ink_u8_array_copy(compiler, arena, value->entries[i].key);
         }
         if (value->slots.len > 0) {
           void* slots = ink_compiler_dup(compiler, arena, value->slots.items, value->slots.len * sizeof(size_t));
-          map->slots = (ink_compiler_slots_t){(size_t*)slots, value->slots.len};
+          copy->slots = (ink_compiler_slots_t){(size_t*)slots, value->slots.len};
         }
-        return map;
       }
     C
+    # The containers that the instance has in its struct are copied there.
     assert_includes header, <<~C
         instance->strs = ink_u8_array_array_copy(compiler, arena, value->strs);
-        instance->index = ink_u8_array_to_u32_map_copy(compiler, arena, value->index);
-        instance->seen = ink_u32_set_copy(compiler, arena, value->seen);
+        ink_u8_array_to_u32_map_copy_into(compiler, arena, &instance->index, &value->index);
+        ink_u32_set_copy_into(compiler, arena, &instance->seen, &value->seen);
         return instance;
       }
     C

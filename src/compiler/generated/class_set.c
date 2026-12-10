@@ -62,7 +62,7 @@ static size_t ink_class_set_reader_operation(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_class_set_reader_t* self,
-  ink_tree_class_expr_t expr
+  const ink_tree_class_expr_t* expr
 );
 static void
 ink_class_set_reader_item(ink_compiler_t* compiler, ink_arena_t* arena, ink_class_set_reader_t* self, size_t e);
@@ -564,7 +564,7 @@ void ink_class_set_reader_init(
   self->ignore_case = node.ignore_case;
   self->nodes = ink_class_set_node_array_new(compiler, arena);
   self->keys = ink_class_set_key_array_new(compiler, arena);
-  self->key_indices = ink_u32_array_to_usize_map_new(compiler, arena);
+  self->key_indices = (ink_u32_array_to_usize_map_t){NULL, 0, 0, {NULL, 0}};
   switch (node.type) {
     case NK_NODE_TYPE_CHAR_CLASS:
     case NK_NODE_TYPE_CHAR_PROP:
@@ -603,7 +603,7 @@ static void ink_class_set_reader_expression(
       case NK_CLASS_EXPR_DIFFERENCE:
       case NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE:
       {
-        size_t operation = ink_class_set_reader_operation(compiler, arena, self, expr);
+        size_t operation = ink_class_set_reader_operation(compiler, arena, self, &expr);
         ink_class_set_reader_operation_array_push(
           compiler,
           scratch,
@@ -665,9 +665,9 @@ static size_t ink_class_set_reader_operation(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_class_set_reader_t* self,
-  ink_tree_class_expr_t expr
+  const ink_tree_class_expr_t* expr
 ) {
-  switch (expr.type) {
+  switch (expr->type) {
     case NK_CLASS_EXPR_COMPLEMENT:
     {
       ink_range_array_t* array = ink_range_array_new(compiler, arena);
@@ -679,8 +679,8 @@ static size_t ink_class_set_reader_operation(
         INK_CLASS_SET_KIND_COMPLEMENT,
         array,
         array_2,
-        expr.span_offset,
-        expr.span_length
+        expr->span_offset,
+        expr->span_length
       );
     }
     case NK_CLASS_EXPR_UNION:
@@ -747,6 +747,7 @@ ink_class_set_reader_item(ink_compiler_t* compiler, ink_arena_t* arena, ink_clas
     {
       ink_range_array_t* array = NULL;
       array = ink_range_array_new(compiler, arena);
+      ink_range_array_reserve(compiler, arena, array, 2);
       ink_range_array_push(compiler, arena, array, (nk_range_t){.first = expr.code, .last = expr.code});
       ink_usize_array_t* array_2 = ink_usize_array_new(compiler, arena);
       ink_class_set_reader_add_node(compiler, arena, self, INK_CLASS_SET_KIND_RANGES, array, array_2, 0, 0);
@@ -811,12 +812,14 @@ ink_class_set_reader_item(ink_compiler_t* compiler, ink_arena_t* arena, ink_clas
       if (name_kind == NK_CHAR_NAME_CHAR) {
         ink_range_array_t* array_6 = NULL;
         array_6 = ink_range_array_new(compiler, arena);
+        ink_range_array_reserve(compiler, arena, array_6, 2);
         ink_range_array_push(compiler, arena, array_6, (nk_range_t){.first = codes->items[0], .last = codes->items[0]});
         ink_usize_array_t* array_7 = ink_usize_array_new(compiler, arena);
         ink_class_set_reader_add_node(compiler, arena, self, INK_CLASS_SET_KIND_RANGES, array_6, array_7, 0, 0);
       } else {
         ink_u32_array_array_t* array_8 = NULL;
         array_8 = ink_u32_array_array_new(compiler, scratch);
+        ink_u32_array_array_reserve(compiler, scratch, array_8, 2);
         ink_u32_array_array_push(compiler, scratch, array_8, codes);
         ink_class_set_reader_strings(compiler, arena, self, array_8);
       }
@@ -826,6 +829,7 @@ ink_class_set_reader_item(ink_compiler_t* compiler, ink_arena_t* arena, ink_clas
     {
       ink_u32_array_array_t* array_9 = NULL;
       array_9 = ink_u32_array_array_new(compiler, scratch);
+      ink_u32_array_array_reserve(compiler, scratch, array_9, 2);
       ink_u32_array_t* string_codes = ink_class_set_reader_string_codes(compiler, arena, self, e);
       ink_u32_array_array_push(compiler, scratch, array_9, string_codes);
       ink_class_set_reader_strings(compiler, arena, self, array_9);
@@ -960,12 +964,12 @@ static size_t ink_class_set_reader_key_index(
   ink_u32_array_t* codes
 ) {
   size_t k = 0;
-  size_t index = ink_u32_array_to_usize_map_index(self->key_indices, codes);
-  if (index < self->key_indices->len) {
-    k = self->key_indices->entries[index].value;
+  size_t index = ink_u32_array_to_usize_map_index(&self->key_indices, codes);
+  if (index < self->key_indices.len) {
+    k = self->key_indices.entries[index].value;
   } else {
     k = self->keys->len;
-    ink_u32_array_to_usize_map_put(compiler, arena, self->key_indices, codes, k);
+    ink_u32_array_to_usize_map_put(compiler, arena, &self->key_indices, codes, k);
   }
   if (k == self->keys->len) {
     ink_u32_array_t* chars_of = ink_class_set_reader_chars_of(compiler, arena, self, codes);
@@ -1015,6 +1019,7 @@ static ink_u32_array_t* ink_class_set_reader_chars_of(
     ink_u32_array_t* value = NULL;
     if (k->len == 1) {
       value = ink_u32_array_new(compiler, arena);
+      ink_u32_array_reserve(compiler, arena, value, 2);
       ink_u32_array_push(compiler, arena, value, k->items[0]);
     } else {
       value = ink_u32_array_new(compiler, arena);

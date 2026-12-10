@@ -22,7 +22,7 @@ module Kikyo
       when IR::Call
         args = [text('compiler'), arena_for(ir)]
         args << (ir.receiver ? value(ir.receiver) : text('self')) if ir.callee.instance? && ir.callee.uses_self
-        args.concat(ir.args.map { value(it) })
+        args.concat(call_args(ir.callee, ir.args))
         Call.new(ir.callee.c_name, args)
       when IR::NewArray, IR::NewMap then Call.new(array_fn(ir.type, :new), [text('compiler'), arena_for(ir)])
       when IR::FilledArray then Call.new(array_fn(ir.type, :new_filled), [text('compiler'), arena_for(ir), value(ir.size), value(ir.value)])
@@ -40,6 +40,20 @@ module Kikyo
     end
 
     def call_statement(call) = @out.statement('', call, ';')
+
+    # A Struct that the callee takes as a pointer is passed as that of the
+    # parameter or the local, or of a copy.
+    def call_args(callee, args)
+      args.zip(callee.pointer_params).map do |arg, pointer|
+        next value(arg) unless pointer
+
+        expr = value(arg)
+        next text(expr.pointer) if expr.is_a?(Deref)
+        next text("&#{expr.flat}", UNARY) if arg.is_a?(IR::LocalRef)
+
+        text("&#{save_value(Kikyo.snake(arg.type.short_name), arg.type, expr)}", UNARY)
+      end
+    end
 
     def throw_statement(code) = call_statement(Call.new('ink_compiler_throw', [text('compiler'), code]))
 
@@ -91,8 +105,10 @@ module Kikyo
       out.line("static void #{method.c_name}_rescued(ink_compiler_t* compiler, void* context) {")
       out.indented do
         out.line("#{rescued_struct(method)}* rescued = (#{rescued_struct(method)}*)context;")
-        args = [text('compiler'), *fields.reject { it[1] == 'result' }.map { text("rescued->#{it[1]}") }]
-        call = Call.new(ir.call.callee.c_name, args)
+        callee = ir.call.callee
+        pointers = callee.params.zip(callee.pointer_params).to_h { |(name, _), pointer| [CCode.local_name(name), pointer] }
+        args = fields.reject { it[1] == 'result' }.map { |_, name| text("#{'&' if pointers[name]}rescued->#{name}") }
+        call = Call.new(callee.c_name, [text('compiler'), *args])
         out.statement(fields.last[1] == 'result' ? 'rescued->result = ' : '', call, ';')
       end
       out.line('}')

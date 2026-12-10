@@ -667,7 +667,7 @@ static VALUE nullable_body(VALUE arg) {
   for (size_t i = 0; i < tree.nodes->len; i++) {
     rb_ary_push(nodes, ink_nullable_nullable(&nullable, i) ? Qtrue : Qfalse);
   }
-  return rb_assoc_new(sizes_to_ruby(tree.groups), nodes);
+  return rb_assoc_new(sizes_to_ruby(&tree.groups), nodes);
 }
 
 static VALUE c_internal_nullable_nullable(VALUE self, VALUE tree) {
@@ -1203,9 +1203,9 @@ static VALUE region_kind_to_ruby(const ink_ir_region_kind_t* kind) {
 }
 
 static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* ir) {
-  VALUE blocks = rb_ary_new_capa((long)ir->blocks->len);
-  for (size_t i = 0; i < ir->blocks->len; i++) {
-    const ink_ir_block_t* block = &ir->blocks->items[i];
+  VALUE blocks = rb_ary_new_capa((long)ir->blocks.len);
+  for (size_t i = 0; i < ir->blocks.len; i++) {
+    const ink_ir_block_t* block = &ir->blocks.items[i];
     VALUE ops = rb_ary_new_capa((long)block->ops->len);
     for (size_t j = 0; j < block->ops->len; j++) {
       rb_ary_push(ops, op_to_ruby(&block->ops->items[j]));
@@ -1221,9 +1221,9 @@ static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* 
     };
     rb_ary_push(blocks, rb_ary_new_from_values((long)(sizeof(values) / sizeof(values[0])), values));
   }
-  VALUE regions = rb_ary_new_capa((long)ir->regions->len);
-  for (size_t i = 0; i < ir->regions->len; i++) {
-    const ink_ir_region_t* region = &ir->regions->items[i];
+  VALUE regions = rb_ary_new_capa((long)ir->regions.len);
+  for (size_t i = 0; i < ir->regions.len; i++) {
+    const ink_ir_region_t* region = &ir->regions.items[i];
     VALUE values[] = {
       region_kind_to_ruby(&region->kind),
       optional_size_to_ruby(region->parent),
@@ -1252,9 +1252,9 @@ static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* 
     VALUE values[] = {UINT2NUM(repeat->min), max, NK_RBOOL(repeat->checks_empty)};
     rb_ary_push(repeats, rb_ary_new_from_values(3, values));
   }
-  VALUE looks = rb_ary_new_capa((long)ir->looks->len);
-  for (size_t i = 0; i < ir->looks->len; i++) {
-    const ink_ir_look_t* look = &ir->looks->items[i];
+  VALUE looks = rb_ary_new_capa((long)ir->looks.len);
+  for (size_t i = 0; i < ir->looks.len; i++) {
+    const ink_ir_look_t* look = &ir->looks.items[i];
     VALUE values[] = {NK_RBOOL(look->positive), NK_RBOOL(look->sets_groups), NK_RBOOL(look->backward)};
     rb_ary_push(looks, rb_ary_new_from_values(3, values));
   }
@@ -1266,9 +1266,9 @@ static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* 
   for (size_t i = 0; i < ir->group_lists->len; i++) {
     rb_ary_push(group_lists, codes_to_ruby(ir->group_lists->items[i]));
   }
-  VALUE builtin_sets = rb_ary_new_capa((long)ir->builtin_sets->len);
-  for (size_t i = 0; i < ir->builtin_sets->len; i++) {
-    const ink_ir_builtin_set_t* builtin = &ir->builtin_sets->items[i];
+  VALUE builtin_sets = rb_ary_new_capa((long)ir->builtin_sets.len);
+  for (size_t i = 0; i < ir->builtin_sets.len; i++) {
+    const ink_ir_builtin_set_t* builtin = &ir->builtin_sets.items[i];
     rb_ary_push(builtin_sets, rb_assoc_new(SIZET2NUM(builtin->set), UINT2NUM(builtin->key)));
   }
   VALUE values[] = {
@@ -1281,7 +1281,7 @@ static VALUE ir_to_ruby(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* 
     builtin_sets,
     group_lists,
     repeats,
-    bools_to_ruby(ir->repeat_sets_groups),
+    bools_to_ruby(&ir->repeat_sets_groups),
     looks,
     SIZET2NUM(ir->num_atomics),
     SIZET2NUM(ir->num_looks),
@@ -1308,9 +1308,9 @@ static VALUE build_body(VALUE arg) {
     parsed->parser->num_capture_groups,
     optimize
   );
-  VALUE contents = rb_ary_new_capa((long)ir->shortest_match_contents->len);
-  for (size_t i = 0; i < ir->shortest_match_contents->len; i++) {
-    const ink_ir_shortest_match_contents_t* x = &ir->shortest_match_contents->items[i];
+  VALUE contents = rb_ary_new_capa((long)ir->shortest_match_contents.len);
+  for (size_t i = 0; i < ir->shortest_match_contents.len; i++) {
+    const ink_ir_shortest_match_contents_t* x = &ir->shortest_match_contents.items[i];
     rb_ary_push(contents, rb_assoc_new(SIZET2NUM(x->entry), NK_RBOOL(x->backward)));
   }
   return rb_assoc_new(ir_to_ruby(compiler, arena, ir), contents);
@@ -1504,7 +1504,7 @@ static VALUE alphabet_body(VALUE arg) {
       .set = size_from_ruby(rb_ary_entry(builtin, 0)),
       .key = code_from_ruby(rb_ary_entry(builtin, 1)),
     };
-    ink_ir_builtin_set_array_push(compiler, arena, ir.builtin_sets, item);
+    ink_ir_builtin_set_array_push(compiler, arena, &ir.builtin_sets, item);
   }
   ink_alphabet_classes_optional_t classes =
     ink_alphabet_of(compiler, arena, &ir, states, naraku_encoding_get(call->args[4]), call->encoding_cache);
@@ -1555,10 +1555,10 @@ static VALUE first_bytes_body(VALUE arg) {
     call->encoding_cache,
     RTEST(call->args[2])
   );
-  VALUE entries = rb_ary_new_capa((long)ir.blocks->len);
-  VALUE after_ops = rb_ary_new_capa((long)ir.blocks->len);
-  VALUE backward = rb_ary_new_capa((long)ir.blocks->len);
-  for (size_t i = 0; i < ir.blocks->len; i++) {
+  VALUE entries = rb_ary_new_capa((long)ir.blocks.len);
+  VALUE after_ops = rb_ary_new_capa((long)ir.blocks.len);
+  VALUE backward = rb_ary_new_capa((long)ir.blocks.len);
+  for (size_t i = 0; i < ir.blocks.len; i++) {
     rb_ary_push(entries, byte_set_to_ruby(ink_first_bytes_at(&first_bytes, i)));
     ink_first_bytes_byte_set_array_t* values = ink_first_bytes_after_ops(compiler, arena, &first_bytes, i);
     VALUE ary = rb_ary_new_capa((long)values->len);
@@ -1625,15 +1625,15 @@ static VALUE lengths_body(VALUE arg) {
   replay_ir(compiler, arena, call->args[0], &ir);
   ink_lengths_t lengths = {0};
   ink_lengths_init(compiler, arena, &lengths, &ir, naraku_encoding_get(call->args[1]));
-  VALUE depths = rb_ary_new_capa((long)ir.blocks->len);
-  VALUE distances = rb_ary_new_capa((long)ir.blocks->len);
-  VALUE op_lengths = rb_ary_new_capa((long)ir.blocks->len);
-  VALUE fold_options = rb_ary_new_capa((long)ir.blocks->len);
-  for (size_t i = 0; i < ir.blocks->len; i++) {
+  VALUE depths = rb_ary_new_capa((long)ir.blocks.len);
+  VALUE distances = rb_ary_new_capa((long)ir.blocks.len);
+  VALUE op_lengths = rb_ary_new_capa((long)ir.blocks.len);
+  VALUE fold_options = rb_ary_new_capa((long)ir.blocks.len);
+  for (size_t i = 0; i < ir.blocks.len; i++) {
     rb_ary_push(depths, optional_size_to_ruby(ink_lengths_depth(&lengths, i)));
     ink_lengths_block_distance_t distance = ink_lengths_distance(&lengths, i);
     rb_ary_push(distances, rb_assoc_new(optional_size_to_ruby(distance.min), optional_size_to_ruby(distance.max)));
-    ink_ir_op_array_t* ops = ir.blocks->items[i].ops;
+    ink_ir_op_array_t* ops = ir.blocks.items[i].ops;
     VALUE block_lengths = rb_ary_new_capa((long)ops->len);
     VALUE block_options = rb_ary_new_capa((long)ops->len);
     for (size_t j = 0; j < ops->len; j++) {
@@ -1685,7 +1685,7 @@ static VALUE automaton_body(VALUE arg) {
       .entry = size_from_ruby(rb_ary_entry(entry, 0)),
       .backward = RTEST(rb_ary_entry(entry, 1)),
     };
-    ink_ir_shortest_match_contents_array_push(compiler, arena, ir.shortest_match_contents, item);
+    ink_ir_shortest_match_contents_array_push(compiler, arena, &ir.shortest_match_contents, item);
   }
   ink_automaton_t automaton = {0};
   ink_automaton_init(

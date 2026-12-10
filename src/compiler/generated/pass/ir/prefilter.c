@@ -43,7 +43,7 @@ static void ink_prefilter_rows_resume_row(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_rows_t* self,
-  ink_prefilter_rows_frame_t frame
+  const ink_prefilter_rows_frame_t* frame
 );
 static ink_lengths_length_t ink_prefilter_rows_scan_op(
   ink_compiler_t* compiler,
@@ -129,7 +129,7 @@ static void ink_prefilter_reader_consider_row(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
-  ink_prefilter_rows_row_t row
+  const ink_prefilter_rows_row_t* row
 );
 static void ink_prefilter_reader_consider(
   ink_compiler_t* compiler,
@@ -149,7 +149,7 @@ static bool ink_prefilter_reader_better(
   size_t size,
   size_t min,
   size_t max,
-  ink_prefilter_reader_needle_t best,
+  const ink_prefilter_reader_needle_t* best,
   uint64_t best_value
 );
 static uint64_t ink_prefilter_reader_spread(size_t min, size_t max);
@@ -607,20 +607,20 @@ void ink_prefilter_rows_init(
   self->ir = ir;
   self->lengths = lengths;
   self->byte_sets = byte_sets;
-  self->required = ink_bool_array_new_filled(compiler, arena, ir->blocks->len, false);
+  ink_bool_array_fill(compiler, arena, &self->required, ir->blocks.len, false);
   ink_usize_array_t* required_blocks = lengths->required_blocks;
   for (size_t i = 0; i < required_blocks->len; i++) {
     size_t item = required_blocks->items[i];
-    self->required->items[item] = true;
+    self->required.items[item] = true;
   }
-  self->rows = ink_prefilter_rows_row_array_new(compiler, arena);
+  self->rows = (ink_prefilter_rows_row_array_t){NULL, 0, 0};
   self->row = ink_first_bytes_byte_set_array_new(compiler, arena);
   self->row_pos = (ink_lengths_length_t){.min = 0, .max = 0};
   self->full = false;
   // Reused so that the scans of all the blocks take the space of one.
-  self->spare = ink_first_bytes_byte_set_array_array_new(compiler, arena);
-  self->frames = ink_prefilter_rows_frame_array_new(compiler, arena);
-  self->scanned = ink_usize_array_new_filled(compiler, arena, ir->blocks->len, 0);
+  self->spare = (ink_first_bytes_byte_set_array_array_t){NULL, 0, 0};
+  self->frames = (ink_prefilter_rows_frame_array_t){NULL, 0, 0};
+  ink_usize_array_fill(compiler, arena, &self->scanned, ir->blocks.len, 0);
   self->scans = 0;
 }
 
@@ -633,7 +633,7 @@ ink_prefilter_rows_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilte
   size_t min = block_distance.min;
   size_t max = block_distance.max;
   if (depth == SIZE_MAX || !(depth == 0) || min == SIZE_MAX) {
-    return self->rows;
+    return &self->rows;
   }
   ink_lengths_length_optional_t pos =
     (ink_lengths_length_optional_t){.present = true, .value = (ink_lengths_length_t){.min = min, .max = max}};
@@ -641,39 +641,39 @@ ink_prefilter_rows_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilte
   self->scans += 1;
   INK_ASSERT(block != SIZE_MAX);
   size_t current = block;
-  while (current != SIZE_MAX && self->scanned->items[current] != self->scans && pos.present) {
+  while (current != SIZE_MAX && self->scanned.items[current] != self->scans && pos.present) {
     if (current != block && self->row->len == 0 && ink_prefilter_rows_own_rows(self, current, pos.value)) {
       break;
     }
-    self->scanned->items[current] = self->scans;
-    pos = ink_prefilter_rows_scan(compiler, arena, self, self->ir->blocks->items[current].ops, pos.value);
-    current = ink_prefilter_next_block(self->ir, self->ir->blocks->items[current].term);
+    self->scanned.items[current] = self->scans;
+    pos = ink_prefilter_rows_scan(compiler, arena, self, self->ir->blocks.items[current].ops, pos.value);
+    current = ink_prefilter_next_block(self->ir, self->ir->blocks.items[current].term);
   }
   ink_prefilter_rows_flush(compiler, arena, self);
-  return self->rows;
+  return &self->rows;
 }
 
 static void ink_prefilter_rows_recycle_rows(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_rows_t* self) {
-  while (self->rows->len != 0) {
-    ink_first_bytes_byte_set_array_t* sets = self->rows->items[self->rows->len - 1].sets;
+  while (self->rows.len != 0) {
+    ink_first_bytes_byte_set_array_t* sets = self->rows.items[self->rows.len - 1].sets;
     while (sets->len != 0) {
       INK_ASSERT(sets->len > 0);
       sets->len--;
     }
-    ink_first_bytes_byte_set_array_array_push(compiler, arena, self->spare, sets);
-    INK_ASSERT(self->rows->len > 0);
-    self->rows->len--;
+    ink_first_bytes_byte_set_array_array_push(compiler, arena, &self->spare, sets);
+    INK_ASSERT(self->rows.len > 0);
+    self->rows.len--;
   }
 }
 
 static ink_first_bytes_byte_set_array_t*
 ink_prefilter_rows_new_row(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_rows_t* self) {
-  if (self->spare->len == 0) {
+  if (self->spare.len == 0) {
     return ink_first_bytes_byte_set_array_new(compiler, arena);
   }
-  INK_ASSERT(self->spare->len > 0);
-  ink_first_bytes_byte_set_array_t* last = self->spare->items[self->spare->len - 1];
-  self->spare->len--;
+  INK_ASSERT(self->spare.len > 0);
+  ink_first_bytes_byte_set_array_t* last = self->spare.items[self->spare.len - 1];
+  self->spare.len--;
   return last;
 }
 
@@ -683,7 +683,7 @@ ink_prefilter_rows_new_row(ink_compiler_t* compiler, ink_arena_t* arena, ink_pre
  */
 static bool ink_prefilter_rows_own_rows(ink_prefilter_rows_t* self, size_t block, ink_lengths_length_t pos) {
   size_t depth = ink_lengths_depth(self->lengths, block);
-  if (!self->required->items[block] || depth == SIZE_MAX || !(depth == 0)) {
+  if (!self->required.items[block] || depth == SIZE_MAX || !(depth == 0)) {
     return false;
   }
   ink_lengths_block_distance_t block_distance = ink_lengths_distance(self->lengths, block);
@@ -708,7 +708,7 @@ static ink_lengths_length_optional_t ink_prefilter_rows_scan(
   ink_ir_op_array_t* ops,
   ink_lengths_length_t pos
 ) {
-  ink_prefilter_rows_frame_array_t* frames = self->frames;
+  ink_prefilter_rows_frame_array_t* frames = &self->frames;
   size_t i = 0;
   size_t stop = ops->len;
   while (i < stop || frames->len != 0) {
@@ -721,7 +721,7 @@ static ink_lengths_length_optional_t ink_prefilter_rows_scan(
       i = frame.resume;
       stop = frame.stop;
       pos = frame.pos;
-      ink_prefilter_rows_resume_row(compiler, arena, self, frame);
+      ink_prefilter_rows_resume_row(compiler, arena, self, &frame);
       continue;
     }
     ink_ir_op_t op = ops->items[i];
@@ -732,7 +732,7 @@ static ink_lengths_length_optional_t ink_prefilter_rows_scan(
           return (ink_lengths_length_optional_t){.present = false};
         }
         i = stop;
-      } else if (self->ir->looks->items[op.as.look_begin.look].backward) {
+      } else if (self->ir->looks.items[op.as.look_begin.look].backward) {
         i = j + 1;
       } else {
         ink_prefilter_rows_frame_array_push(
@@ -763,7 +763,8 @@ static ink_lengths_length_optional_t ink_prefilter_rows_scan(
           INK_ASSERT(frames->len > 0);
           ink_prefilter_rows_frame_t last_2 = frames->items[frames->len - 1];
           frames->len--;
-          ink_prefilter_rows_resume_row(compiler, arena, self, last_2);
+          ink_prefilter_rows_frame_t frame_2 = last_2;
+          ink_prefilter_rows_resume_row(compiler, arena, self, &frame_2);
           ink_prefilter_rows_flush(compiler, arena, self);
         }
         return (ink_lengths_length_optional_t){.present = false};
@@ -777,11 +778,11 @@ static void ink_prefilter_rows_resume_row(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_rows_t* self,
-  ink_prefilter_rows_frame_t frame
+  const ink_prefilter_rows_frame_t* frame
 ) {
-  ink_first_bytes_byte_set_array_array_push(compiler, arena, self->spare, self->row);
-  self->row = frame.row;
-  self->row_pos = frame.row_pos;
+  ink_first_bytes_byte_set_array_array_push(compiler, arena, &self->spare, self->row);
+  self->row = frame->row;
+  self->row_pos = frame->row_pos;
 }
 
 static ink_lengths_length_t ink_prefilter_rows_scan_op(
@@ -846,7 +847,7 @@ static void ink_prefilter_rows_flush(ink_compiler_t* compiler, ink_arena_t* aren
   ink_prefilter_rows_row_array_push(
     compiler,
     arena,
-    self->rows,
+    &self->rows,
     (ink_prefilter_rows_row_t){.sets = self->row, .min = min, .max = max}
   );
   self->row = ink_prefilter_rows_new_row(compiler, arena, self);
@@ -861,16 +862,17 @@ void ink_prefilter_literals_init(
 ) {
   self->ir = ir;
   self->byte_sets = byte_sets;
-  self->stack = ink_prefilter_literals_literal_place_array_new(compiler, arena);
+  self->stack = (ink_prefilter_literals_literal_place_array_t){NULL, 0, 0};
+  ink_prefilter_literals_literal_place_array_reserve(compiler, arena, &self->stack, 2);
   ink_u8_array_t* array = ink_u8_array_new(compiler, arena);
   ink_prefilter_literals_literal_place_array_push(
     compiler,
     arena,
-    self->stack,
+    &self->stack,
     (ink_prefilter_literals_literal_place_t){.block = 0, .index = 0, .prefix = array}
   );
-  self->literals = ink_u8_array_array_new(compiler, arena);
-  self->spelled = ink_u8_array_array_new(compiler, arena);
+  self->literals = (ink_u8_array_array_t){NULL, 0, 0};
+  self->spelled = (ink_u8_array_array_t){NULL, 0, 0};
 }
 
 /**
@@ -894,10 +896,10 @@ ink_prefilter_literals_find(ink_compiler_t* compiler, ink_arena_t* arena, ink_pr
   ink_bool_array_t* joined = ink_prefilter_literals_joins(compiler, scratch, self);
   ink_prefilter_literals_literal_place_set_t* seen = ink_prefilter_literals_literal_place_set_new(compiler, scratch);
   size_t count = 0;
-  while (self->stack->len != 0) {
-    INK_ASSERT(self->stack->len > 0);
-    ink_prefilter_literals_literal_place_t last = self->stack->items[self->stack->len - 1];
-    self->stack->len--;
+  while (self->stack.len != 0) {
+    INK_ASSERT(self->stack.len > 0);
+    ink_prefilter_literals_literal_place_t last = self->stack.items[self->stack.len - 1];
+    self->stack.len--;
     ink_prefilter_literals_literal_place_t place = last;
     ink_prefilter_literals_literal_place_t literal_place = place;
     size_t block = literal_place.block;
@@ -916,8 +918,8 @@ ink_prefilter_literals_find(ink_compiler_t* compiler, ink_arena_t* arena, ink_pr
     }
     INK_ASSERT(count <= SIZE_MAX - 1);
     count += 1;
-    INK_ASSERT(INK_PREFILTER_LITERALS_MAX_LITERALS >= self->literals->len);
-    INK_ASSERT(INK_PREFILTER_LITERALS_MAX_LITERALS - self->literals->len >= self->stack->len);
+    INK_ASSERT(INK_PREFILTER_LITERALS_MAX_LITERALS >= self->literals.len);
+    INK_ASSERT(INK_PREFILTER_LITERALS_MAX_LITERALS - self->literals.len >= self->stack.len);
     ink_prefilter_literals_paths(
       compiler,
       arena,
@@ -925,9 +927,9 @@ ink_prefilter_literals_find(ink_compiler_t* compiler, ink_arena_t* arena, ink_pr
       block,
       i,
       prefix,
-      INK_PREFILTER_LITERALS_MAX_LITERALS - self->literals->len - self->stack->len
+      INK_PREFILTER_LITERALS_MAX_LITERALS - self->literals.len - self->stack.len
     );
-    if (self->literals->len != 0 && self->literals->items[self->literals->len - 1]->len == 0) {
+    if (self->literals.len != 0 && self->literals.items[self->literals.len - 1]->len == 0) {
       returned = NULL;
       goto leave;
     }
@@ -935,10 +937,10 @@ ink_prefilter_literals_find(ink_compiler_t* compiler, ink_arena_t* arena, ink_pr
   // In the sorted literals, those that begin with one follow it. They
   // come mostly in the descending order.
   ink_u8_array_array_t* reversed = ink_u8_array_array_new(compiler, scratch);
-  for (size_t item = 0, count_2 = self->literals->len; item < count_2; item++) {
-    INK_ASSERT(self->literals->len >= 1);
-    INK_ASSERT(self->literals->len - 1 >= item);
-    ink_u8_array_array_push(compiler, scratch, reversed, self->literals->items[self->literals->len - 1 - item]);
+  for (size_t item = 0, count_2 = self->literals.len; item < count_2; item++) {
+    INK_ASSERT(self->literals.len >= 1);
+    INK_ASSERT(self->literals.len - 1 >= item);
+    ink_u8_array_array_push(compiler, scratch, reversed, self->literals.items[self->literals.len - 1 - item]);
   }
   ink_u8_array_array_t* kept = ink_u8_array_array_new(compiler, arena);
   ink_u8_array_array_t* sorted = NULL;
@@ -961,12 +963,11 @@ ink_prefilter_literals_joins(ink_compiler_t* compiler, ink_arena_t* arena, ink_p
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_bool_array_t* returned = NULL;
-  ink_bool_array_t* entered = ink_bool_array_new_filled(compiler, scratch, self->ir->blocks->len, false);
-  ink_bool_array_t* joins = ink_bool_array_new_filled(compiler, arena, self->ir->blocks->len, false);
+  ink_bool_array_t* entered = ink_bool_array_new_filled(compiler, scratch, self->ir->blocks.len, false);
+  ink_bool_array_t* joins = ink_bool_array_new_filled(compiler, arena, self->ir->blocks.len, false);
   entered->items[0] = true;
-  ink_ir_block_array_t* blocks = self->ir->blocks;
-  for (size_t i = 0; i < blocks->len; i++) {
-    ink_ir_block_t b = blocks->items[i];
+  for (size_t i = 0; i < self->ir->blocks.len; i++) {
+    ink_ir_block_t b = self->ir->blocks.items[i];
     ink_ir_term_t term = b.term;
     switch (term.tag) {
       case INK_IR_TERM_GOTO:
@@ -974,9 +975,9 @@ ink_prefilter_literals_joins(ink_compiler_t* compiler, ink_arena_t* arena, ink_p
         break;
       case INK_IR_TERM_SPLIT:
       {
-        ink_usize_array_t* blocks_2 = term.as.split.blocks;
-        for (size_t j = 0; j < blocks_2->len; j++) {
-          size_t item = blocks_2->items[j];
+        ink_usize_array_t* blocks = term.as.split.blocks;
+        for (size_t j = 0; j < blocks->len; j++) {
+          size_t item = blocks->items[j];
           ink_prefilter_literals_enter(entered, joins, item);
         }
         break;
@@ -1027,13 +1028,13 @@ static void ink_prefilter_literals_paths(
 ) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_ir_op_array_t* ops = self->ir->blocks->items[block].ops;
+  ink_ir_op_array_t* ops = self->ir->blocks.items[block].ops;
   while (i < ops->len) {
     ink_ir_op_t op = ops->items[i];
     if (op.tag == INK_IR_OP_LOOK_BEGIN) {
       size_t j = ink_prefilter_look_end_index(ops, i, ops->len);
       if (j == SIZE_MAX) {
-        ink_u8_array_array_push(compiler, arena, self->literals, prefix);
+        ink_u8_array_array_push(compiler, arena, &self->literals, prefix);
         goto leave;
       }
       i = j + 1;
@@ -1053,31 +1054,31 @@ static void ink_prefilter_literals_paths(
       bool all = known.all;
       bool complete = ink_prefilter_literals_spell(compiler, arena, self, prefix, sets, budget);
       if (!(complete && all)) {
-        for (size_t k = 0; k < self->spelled->len; k++) {
-          ink_u8_array_t* item = self->spelled->items[k];
-          ink_u8_array_array_push(compiler, arena, self->literals, item);
+        for (size_t k = 0; k < self->spelled.len; k++) {
+          ink_u8_array_t* item = self->spelled.items[k];
+          ink_u8_array_array_push(compiler, arena, &self->literals, item);
         }
         goto leave;
       }
-      if (self->spelled->len > 1) {
-        for (size_t k = 0; k < self->spelled->len; k++) {
-          ink_u8_array_t* item = self->spelled->items[k];
+      if (self->spelled.len > 1) {
+        for (size_t k = 0; k < self->spelled.len; k++) {
+          ink_u8_array_t* item = self->spelled.items[k];
           INK_ASSERT(i <= SIZE_MAX - 1);
           ink_prefilter_literals_literal_place_array_push(
             compiler,
             arena,
-            self->stack,
+            &self->stack,
             (ink_prefilter_literals_literal_place_t){.block = block, .index = i + 1, .prefix = item}
           );
         }
         goto leave;
       }
-      prefix = self->spelled->items[0];
+      prefix = self->spelled.items[0];
       INK_ASSERT(i <= SIZE_MAX - 1);
       i += 1;
     }
   }
-  ink_prefilter_literals_paths_after(compiler, arena, self, self->ir->blocks->items[block].term, prefix, budget);
+  ink_prefilter_literals_paths_after(compiler, arena, self, self->ir->blocks.items[block].term, prefix, budget);
 leave:
   ink_arena_release(scratch, scratch_mark);
 }
@@ -1095,14 +1096,14 @@ static void ink_prefilter_literals_paths_after(
       ink_prefilter_literals_literal_place_array_push(
         compiler,
         arena,
-        self->stack,
+        &self->stack,
         (ink_prefilter_literals_literal_place_t){.block = term.as.goto_.block, .index = 0, .prefix = prefix}
       );
       break;
     case INK_IR_TERM_SPLIT:
     {
       if (term.as.split.blocks->len > budget) {
-        ink_u8_array_array_push(compiler, arena, self->literals, prefix);
+        ink_u8_array_array_push(compiler, arena, &self->literals, prefix);
       } else {
         ink_usize_array_t* blocks = term.as.split.blocks;
         for (size_t i = 0; i < blocks->len; i++) {
@@ -1110,7 +1111,7 @@ static void ink_prefilter_literals_paths_after(
           ink_prefilter_literals_literal_place_array_push(
             compiler,
             arena,
-            self->stack,
+            &self->stack,
             (ink_prefilter_literals_literal_place_t){.block = item, .index = 0, .prefix = prefix}
           );
         }
@@ -1122,24 +1123,24 @@ static void ink_prefilter_literals_paths_after(
         ink_prefilter_literals_literal_place_array_push(
           compiler,
           arena,
-          self->stack,
+          &self->stack,
           (ink_prefilter_literals_literal_place_t){.block = term.as.repeat.body, .index = 0, .prefix = prefix}
         );
       } else {
-        ink_u8_array_array_push(compiler, arena, self->literals, prefix);
+        ink_u8_array_array_push(compiler, arena, &self->literals, prefix);
       }
       break;
     case INK_IR_TERM_NEG_LOOK:
       ink_prefilter_literals_literal_place_array_push(
         compiler,
         arena,
-        self->stack,
+        &self->stack,
         (ink_prefilter_literals_literal_place_t){.block = term.as.neg_look.after, .index = 0, .prefix = prefix}
       );
       break;
     default:
       if (term.tag != INK_IR_TERM_FAIL) {
-        ink_u8_array_array_push(compiler, arena, self->literals, prefix);
+        ink_u8_array_array_push(compiler, arena, &self->literals, prefix);
       }
       break;
   }
@@ -1159,7 +1160,7 @@ static bool ink_prefilter_literals_spell(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   bool returned = false;
-  ink_u8_array_array_clear(compiler, self->spelled);
+  ink_u8_array_array_clear(compiler, &self->spelled);
   ink_u8_array_array_t* choices = ink_u8_array_array_new(compiler, scratch);
   size_t count = 1;
   bool complete = true;
@@ -1185,7 +1186,7 @@ static bool ink_prefilter_literals_spell(
     }
   }
   if (choices->len == 0) {
-    ink_u8_array_array_push(compiler, arena, self->spelled, prefix);
+    ink_u8_array_array_push(compiler, arena, &self->spelled, prefix);
     returned = complete;
     goto leave;
   }
@@ -1197,7 +1198,7 @@ static bool ink_prefilter_literals_spell(
       after->items[d] = bytes->items[digits->items[d]];
     }
     ink_u8_array_t* joined = ink_u8_array_concat(compiler, arena, prefix, after);
-    ink_u8_array_array_push(compiler, arena, self->spelled, joined);
+    ink_u8_array_array_push(compiler, arena, &self->spelled, joined);
     size_t d = choices->len;
     while (d > 0) {
       INK_ASSERT(d >= 1);
@@ -1242,7 +1243,7 @@ void ink_prefilter_reader_init(
   *rows = (ink_prefilter_rows_t){0};
   ink_prefilter_rows_init(compiler, arena, rows, ir, self->lengths, self->byte_sets);
   self->rows = rows;
-  self->predecessors = ink_usize_array_array_new(compiler, arena);
+  self->predecessors = (ink_usize_array_array_t){NULL, 0, 0};
   self->referenced = NULL;
   self->best = (ink_prefilter_reader_needle_optional_t){.present = false};
   self->best_value = 0;
@@ -1422,9 +1423,10 @@ static bool ink_prefilter_reader_starts_with(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   bool returned = false;
-  ink_bool_array_t* seen = ink_bool_array_new_filled(compiler, scratch, self->ir->blocks->len, false);
+  ink_bool_array_t* seen = ink_bool_array_new_filled(compiler, scratch, self->ir->blocks.len, false);
   ink_usize_array_t* queue = NULL;
   queue = ink_usize_array_new(compiler, scratch);
+  ink_usize_array_reserve(compiler, scratch, queue, 2);
   ink_usize_array_push(compiler, scratch, queue, 0);
   while (queue->len != 0) {
     INK_ASSERT(queue->len > 0);
@@ -1435,7 +1437,7 @@ static bool ink_prefilter_reader_starts_with(
       continue;
     }
     seen->items[block] = true;
-    switch (ink_prefilter_reader_meets_first(self->ir->blocks->items[block].ops, kind)) {
+    switch (ink_prefilter_reader_meets_first(self->ir->blocks.items[block].ops, kind)) {
       case INK_PREFILTER_READER_MEETING_READING:
         returned = false;
         goto leave;
@@ -1445,7 +1447,7 @@ static bool ink_prefilter_reader_starts_with(
         break;
     }
     bool push_next_blocks =
-      ink_prefilter_reader_push_next_blocks(compiler, scratch, self, queue, self->ir->blocks->items[block].term);
+      ink_prefilter_reader_push_next_blocks(compiler, scratch, self, queue, self->ir->blocks.items[block].term);
     if (!push_next_blocks) {
       returned = false;
       goto leave;
@@ -1542,11 +1544,12 @@ ink_prefilter_reader_dot_star(ink_compiler_t* compiler, ink_arena_t* arena, ink_
   ink_prefilter_reader_dot_star_t returned = INK_PREFILTER_READER_DOT_STAR_NONE;
   bool found = false;
   bool once = true;
-  size_t n = self->ir->blocks->len;
+  size_t n = self->ir->blocks.len;
   INK_ASSERT(n <= SIZE_MAX / 2);
   ink_bool_array_t* seen = ink_bool_array_new_filled(compiler, scratch, 2 * n, false);
   ink_prefilter_reader_entered_array_t* queue = NULL;
   queue = ink_prefilter_reader_entered_array_new(compiler, scratch);
+  ink_prefilter_reader_entered_array_reserve(compiler, scratch, queue, 2);
   ink_prefilter_reader_entered_array_push(
     compiler,
     scratch,
@@ -1579,7 +1582,7 @@ ink_prefilter_reader_dot_star(ink_compiler_t* compiler, ink_arena_t* arena, ink_
       }
       continue;
     }
-    ink_ir_op_array_t* ops = self->ir->blocks->items[block].ops;
+    ink_ir_op_array_t* ops = self->ir->blocks.items[block].ops;
     bool all = true;
     for (size_t i = 0; i < ops->len; i++) {
       ink_ir_op_t item = ops->items[i];
@@ -1611,7 +1614,7 @@ ink_prefilter_reader_dot_star(ink_compiler_t* compiler, ink_arena_t* arena, ink_
           break;
       }
     }
-    ink_ir_term_t term = self->ir->blocks->items[block].term;
+    ink_ir_term_t term = self->ir->blocks.items[block].term;
     switch (term.tag) {
       case INK_IR_TERM_GOTO:
         ink_prefilter_reader_entered_array_push(
@@ -1671,7 +1674,7 @@ static ink_ir_op_t ink_prefilter_reader_dot_star_dot(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_ir_op_t returned = (ink_ir_op_t){.tag = INK_IR_OP_NONE};
-  ink_ir_block_t head = self->ir->blocks->items[block];
+  ink_ir_block_t head = self->ir->blocks.items[block];
   ink_ir_term_t term = head.term;
   if (!(head.ops->len == 0 && term.tag == INK_IR_TERM_SPLIT && term.as.split.blocks->len == 2)) {
     returned = (ink_ir_op_t){.tag = INK_IR_OP_NONE};
@@ -1680,8 +1683,8 @@ static ink_ir_op_t ink_prefilter_reader_dot_star_dot(
   ink_usize_array_t* blocks = term.as.split.blocks;
   for (size_t i = 0; i < blocks->len; i++) {
     size_t body = blocks->items[i];
-    ink_ir_op_array_t* ops = self->ir->blocks->items[body].ops;
-    ink_ir_term_t back = self->ir->blocks->items[body].term;
+    ink_ir_op_array_t* ops = self->ir->blocks.items[body].ops;
+    ink_ir_term_t back = self->ir->blocks.items[body].term;
     if (!(back.tag == INK_IR_TERM_GOTO && back.as.goto_.block == block && ops->len == 1)) {
       continue;
     }
@@ -1695,6 +1698,7 @@ static ink_ir_op_t ink_prefilter_reader_dot_star_dot(
       ink_usize_array_t* predecessors_of_2 = ink_prefilter_reader_predecessors_of(compiler, arena, self, body);
       ink_usize_array_t* array = NULL;
       array = ink_usize_array_new(compiler, scratch);
+      ink_usize_array_reserve(compiler, scratch, array, 2);
       ink_usize_array_push(compiler, scratch, array, block);
       both = ink_usize_array_equal(predecessors_of_2, array);
     }
@@ -1719,22 +1723,21 @@ static ink_usize_array_t* ink_prefilter_reader_predecessors_of(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_usize_array_t* returned = NULL;
-  if (self->predecessors->len == 0) {
-    for (size_t j = 0, count = self->ir->blocks->len; j < count; j++) {
+  if (self->predecessors.len == 0) {
+    for (size_t j = 0, count = self->ir->blocks.len; j < count; j++) {
       ink_usize_array_t* array = ink_usize_array_new(compiler, arena);
-      ink_usize_array_array_push(compiler, arena, self->predecessors, array);
+      ink_usize_array_array_push(compiler, arena, &self->predecessors, array);
     }
-    ink_ir_block_array_t* blocks = self->ir->blocks;
-    for (size_t i = 0; i < blocks->len; i++) {
-      ink_ir_block_t b = blocks->items[i];
+    for (size_t i = 0; i < self->ir->blocks.len; i++) {
+      ink_ir_block_t b = self->ir->blocks.items[i];
       ink_usize_array_t* successors = ink_ir_successors(compiler, scratch, b.term);
       for (size_t j = 0; j < successors->len; j++) {
         size_t item = successors->items[j];
-        ink_usize_array_push(compiler, arena, self->predecessors->items[item], i);
+        ink_usize_array_push(compiler, arena, self->predecessors.items[item], i);
       }
     }
   }
-  returned = self->predecessors->items[block];
+  returned = self->predecessors.items[block];
   ink_arena_release(scratch, scratch_mark);
   return returned;
 }
@@ -1757,9 +1760,8 @@ static bool ink_prefilter_reader_referenced(
 static ink_u32_set_t*
 ink_prefilter_reader_referenced_groups(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_reader_t* self) {
   ink_u32_set_t* groups = ink_u32_set_new(compiler, arena);
-  ink_ir_block_array_t* blocks = self->ir->blocks;
-  for (size_t i = 0; i < blocks->len; i++) {
-    ink_ir_block_t b = blocks->items[i];
+  for (size_t i = 0; i < self->ir->blocks.len; i++) {
+    ink_ir_block_t b = self->ir->blocks.items[i];
     ink_ir_op_array_t* ops = b.ops;
     for (size_t j = 0; j < ops->len; j++) {
       ink_ir_op_t op = ops->items[j];
@@ -1865,7 +1867,7 @@ ink_prefilter_reader_best_needle(ink_compiler_t* compiler, ink_arena_t* arena, i
     ink_prefilter_rows_row_array_t* of = ink_prefilter_rows_of(compiler, arena, self->rows, block);
     for (size_t j = 0; j < of->len; j++) {
       ink_prefilter_rows_row_t item = of->items[j];
-      ink_prefilter_reader_consider_row(compiler, arena, self, item);
+      ink_prefilter_reader_consider_row(compiler, arena, self, &item);
     }
   }
   return self->best;
@@ -1875,11 +1877,11 @@ static void ink_prefilter_reader_consider_row(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
-  ink_prefilter_rows_row_t row
+  const ink_prefilter_rows_row_t* row
 ) {
-  ink_first_bytes_byte_set_array_t* sets = row.sets;
-  size_t min = row.min;
-  size_t max = row.max;
+  ink_first_bytes_byte_set_array_t* sets = row->sets;
+  size_t min = row->min;
+  size_t max = row->max;
   bool all = true;
   for (size_t k = 0; k < sets->len; k++) {
     ink_first_bytes_byte_set_t item = sets->items[k];
@@ -1974,7 +1976,12 @@ static void ink_prefilter_reader_consider(
     return;
   }
   ink_prefilter_reader_needle_optional_t best = self->best;
-  if (!(!best.present || ink_prefilter_reader_better(value, size, min, max, best.value, self->best_value))) {
+  bool either = !best.present;
+  if (!either) {
+    ink_prefilter_reader_needle_t needle = best.value;
+    either = ink_prefilter_reader_better(value, size, min, max, &needle, self->best_value);
+  }
+  if (!either) {
     return;
   }
   ink_first_bytes_byte_set_array_t* part = ink_first_bytes_byte_set_array_slice(compiler, arena, sets, first, size);
@@ -2001,22 +2008,22 @@ static bool ink_prefilter_reader_better(
   size_t size,
   size_t min,
   size_t max,
-  ink_prefilter_reader_needle_t best,
+  const ink_prefilter_reader_needle_t* best,
   uint64_t best_value
 ) {
   int32_t order = ink_prefilter_reader_compare_ratios(
     value,
     ink_prefilter_reader_spread(min, max),
     best_value,
-    ink_prefilter_reader_spread(best.min, best.max)
+    ink_prefilter_reader_spread(best->min, best->max)
   );
   if (!(order == 0)) {
     return order > 0;
   }
-  if (min != best.min) {
-    return min < best.min;
+  if (min != best->min) {
+    return min < best->min;
   }
-  return size > best.sets->len;
+  return size > best->sets->len;
 }
 
 static uint64_t ink_prefilter_reader_spread(size_t min, size_t max) {
@@ -2381,7 +2388,7 @@ static size_t ink_prefilter_reader_loop_exit(
   while (!ink_usize_set_include(seen, block)) {
     ink_usize_set_add(compiler, scratch, seen, block);
     bool all = true;
-    ink_ir_op_array_t* ops = self->ir->blocks->items[block].ops;
+    ink_ir_op_array_t* ops = self->ir->blocks.items[block].ops;
     for (size_t i = 0; i < ops->len; i++) {
       ink_ir_op_t item = ops->items[i];
       bool loop_op = ink_prefilter_reader_loop_op(compiler, arena, self, item, bytes);
@@ -2394,7 +2401,7 @@ static size_t ink_prefilter_reader_loop_exit(
       returned = SIZE_MAX;
       goto leave;
     }
-    ink_ir_term_t term = self->ir->blocks->items[block].term;
+    ink_ir_term_t term = self->ir->blocks.items[block].term;
     switch (term.tag) {
       case INK_IR_TERM_GOTO:
         block = term.as.goto_.block;
@@ -2445,8 +2452,8 @@ static bool ink_prefilter_reader_loop_body(
   size_t head,
   ink_first_bytes_byte_set_t bytes
 ) {
-  ink_ir_op_array_t* ops = self->ir->blocks->items[body].ops;
-  ink_ir_term_t back = self->ir->blocks->items[body].term;
+  ink_ir_op_array_t* ops = self->ir->blocks.items[body].ops;
+  ink_ir_term_t back = self->ir->blocks.items[body].term;
   bool both = back.tag == INK_IR_TERM_GOTO && back.as.goto_.block == head;
   if (both) {
     bool all = true;
@@ -2516,7 +2523,7 @@ static bool ink_prefilter_reader_reads_first(
   size_t current = block;
   while (current != SIZE_MAX && !ink_usize_set_include(seen, current)) {
     ink_usize_set_add(compiler, scratch, seen, current);
-    ink_ir_op_array_t* ops = self->ir->blocks->items[current].ops;
+    ink_ir_op_array_t* ops = self->ir->blocks.items[current].ops;
     size_t i = 0;
     while (i < ops->len) {
       ink_ir_op_t op = ops->items[i];
@@ -2553,7 +2560,7 @@ static bool ink_prefilter_reader_reads_first(
       INK_ASSERT(i <= SIZE_MAX - 1);
       i += 1;
     }
-    current = ink_prefilter_next_block(self->ir, self->ir->blocks->items[current].term);
+    current = ink_prefilter_next_block(self->ir, self->ir->blocks.items[current].term);
   }
   returned = false;
 leave:
@@ -2603,6 +2610,7 @@ ink_prefilter_reader_single_byte(ink_compiler_t* compiler, ink_arena_t* arena, i
   if (ink_first_bytes_byte_set_count(bytes) == 1) {
     ink_first_bytes_byte_set_array_t* array = NULL;
     array = ink_first_bytes_byte_set_array_new(compiler, arena);
+    ink_first_bytes_byte_set_array_reserve(compiler, arena, array, 2);
     ink_first_bytes_byte_set_array_push(compiler, arena, array, bytes);
     value = (ink_prefilter_reader_needle_optional_t){
       .present = true,

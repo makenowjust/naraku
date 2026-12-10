@@ -84,6 +84,7 @@ ink_alphabet_classes_optional_t ink_alphabet_of(
   if (lines) {
     ink_range_array_t* array = NULL;
     array = ink_range_array_new(compiler, arena);
+    ink_range_array_reserve(compiler, arena, array, 2);
     ink_range_array_push(
       compiler,
       arena,
@@ -209,6 +210,7 @@ ink_u32_array_t* ink_alphabet_intervals_of(
   ink_u32_array_t* returned = NULL;
   ink_u32_array_t* cuts = NULL;
   cuts = ink_u32_array_new(compiler, scratch);
+  ink_u32_array_reserve(compiler, scratch, cuts, 2);
   ink_u32_array_push(compiler, scratch, cuts, 0);
   for (size_t i = 0; i < sets->len; i++) {
     ink_range_array_t* ranges = sets->items[i];
@@ -487,6 +489,7 @@ ink_u32_array_t* ink_alphabet_swept(ink_compiler_t* compiler, ink_arena_t* arena
   ink_alphabet_builtin_bits_array_t* classes = ink_alphabet_builtin_bits_array_new(compiler, scratch);
   ink_u32_array_t* base = NULL;
   base = ink_u32_array_new(compiler, arena);
+  ink_u32_array_reserve(compiler, arena, base, 2);
   ink_u32_array_push(compiler, arena, base, 0);
   ink_alphabet_builtin_bits_t inside = (ink_alphabet_builtin_bits_t){{0}};
   uint32_t code = 0;
@@ -525,6 +528,7 @@ ink_u32_array_t* ink_alphabet_swept(ink_compiler_t* compiler, ink_arena_t* arena
   if (classes->len > INK_ALPHABET_MAX_CLASSES - 2) {
     ink_u32_array_t* array = NULL;
     array = ink_u32_array_new(compiler, arena);
+    ink_u32_array_reserve(compiler, arena, array, 2);
     ink_u32_array_push(compiler, arena, array, 0);
     returned = array;
     goto leave;

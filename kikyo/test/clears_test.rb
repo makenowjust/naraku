@@ -153,7 +153,7 @@ class ClearsTest < Minitest::Test
         counter.drain
       end
     RUBY
-    assert_includes c, "  size_t n = self->items->len;\n  ink_u32_array_array_clear(compiler, self->items);\n"
+    assert_includes c, "  size_t n = self->items.len;\n  ink_u32_array_array_clear(compiler, &self->items);\n"
   end
 
   def test_an_instance_variable_given_out_is_an_error

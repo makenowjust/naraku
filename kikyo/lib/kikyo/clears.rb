@@ -51,7 +51,7 @@ module Kikyo
         records.each do |_, nodes, env|
           nodes.map(&:find).uniq.each do |node|
             fail_clear('it may be a constant') if node.constant
-            local ? check_local(node) : check_field(node, target.field.name)
+            local ? check_local(node) : check_field(node, Escapes.field_key(analysis.function.decl.namespace, target.field.name))
             other = env.find { |l, ns| !l.equal?(local) && ns.any? { it.find.equal?(node) } }
             fail_clear("the local #{other[0].name} may have it too") if other
           end
@@ -77,7 +77,7 @@ module Kikyo
           decl = function.decl
           if decl.instance? && decl.namespace.equal?(klass)
             summary = @analyses.fetch(decl).summary
-            index = summary.parts[summary.self_port][name] if summary.self_port
+            index = summary.parts[summary.self_port][Escapes.field_key(klass, name)] if summary.self_port
             fail_clear("#{decl} may give it out") if index && references(summary, index) != 1
           end
           IR.walk(function.body) do |ir|
