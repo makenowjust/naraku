@@ -471,6 +471,31 @@ static void test_match_at(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
+// The matching switches to the full program, which it compiles with a cache of
+// its own.
+static void test_no_encoding_cache(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  nk_matching_state_t* state = NULL;
+  CHECK_EQ(nk_matching_state_new(&state), NK_SUCCESS, "nk_matching_state_new");
+  nk_program_t* program =
+    cache != NULL ? compile("\\A(?:(a|ab|b)*c|(?:ab)*d)", nk_pattern_options_default(), cache) : NULL;
+  nk_encoding_cache_free(cache);
+  if (program != NULL && state != NULL) {
+    CHECK(program->minimal, "a minimal program");
+    const uint8_t str[] = "ababababababababababababababababd";
+    size_t len = sizeof(str) - 1;
+    size_t captures[4];
+    nk_match_t match = {.captures = captures, .tried_at = 0};
+    bool matched;
+    CHECK_EQ(nk_search(program, state, NULL, str, len, 0, &match, &matched), NK_SUCCESS, "nk_search");
+    CHECK(matched && captures[0] == 0 && captures[1] == len, "the match of the whole string");
+    CHECK(ink_program_current(program) != program, "by the full program");
+  }
+  nk_program_free(program);
+  nk_matching_state_free(state);
+}
+
 typedef struct {
   const char* source;
   const char* str;
@@ -1019,6 +1044,7 @@ void engine_api_register(test_add_fn_t add) {
   add("engine_api/successive_matches", test_successive_matches, NULL);
   add("engine_api/programs_in_turn", test_programs_in_turn, NULL);
   add("engine_api/match_at", test_match_at, NULL);
+  add("engine_api/no_encoding_cache", test_no_encoding_cache, NULL);
   add("engine_api/search_exists", test_search_exists, NULL);
   add("engine_api/pattern_encodings", test_pattern_encodings, NULL);
   add("engine_api/matching_encodings", test_matching_encodings, NULL);

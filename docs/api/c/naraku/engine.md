@@ -348,10 +348,11 @@ nk_error_t nk_search(
 );
 ```
 
-Searches `str` of `len` bytes from `start` for the first match, with `\G` at
-`start`, building what it needs into `encoding_cache`; the result is undefined
-unless `start` is a boundary of the characters. On an error, such as a
-timeout, `*out_matched` is false.
+Searches `str` of `len` bytes from `start`, a boundary of the characters (the
+result is undefined from another position), for the first match with `\G` at
+`start`; on an error, such as a timeout, `*out_matched` is false. It builds
+what it needs into `encoding_cache`, or if that is NULL, into a cache of its
+own that it frees.
 
 ## `nk_search_exists`
 
@@ -407,8 +408,8 @@ nk_error_t nk_search_backward(
 
 Searches backward from `start` for the first match, as `String#rindex` does,
 trying the boundaries of the characters from the last one not after `start`,
-with `\G` at `start`. It builds what it needs into `encoding_cache`, as
-`nk_search` does.
+with `\G` at `start`. It builds what it needs into `encoding_cache`, which may
+be NULL, as `nk_search` does.
 
 ## `nk_match_at`
 
@@ -425,7 +426,7 @@ nk_error_t nk_match_at(
 );
 ```
 
-Matches only from `pos`, with `\G` at `pos`, building what it needs into
-`encoding_cache`; the result is undefined unless `pos` is a boundary of the
-characters.
+Matches only from `pos`, a boundary of the characters (the result is undefined
+from another position), with `\G` at `pos`. It builds what it needs into
+`encoding_cache`, which may be NULL, as `nk_search` does.
 

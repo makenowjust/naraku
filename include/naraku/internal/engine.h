@@ -499,8 +499,8 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
 void ink_program_set_full_compiler(nk_program_t* prog, const ink_full_compiler_t* compiler, void* source);
 
 /**
- * The full program of `prog`, compiled with `cache` at the first call and then
- * shared by the threads; `prog` itself if it is not minimal or has no compiler.
+ * The full program of `prog`, compiled with `cache` (or a cache of its own if it
+ * is NULL) at the first call and then shared by the threads; `prog` itself if it is not minimal or has no compiler.
  */
 nk_error_t ink_program_full(const nk_program_t* prog, nk_encoding_cache_t* cache, const nk_program_t** out);
 

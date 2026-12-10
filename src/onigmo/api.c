@@ -5,7 +5,6 @@
 #include <naraku/error.h>
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/compile.h>
-#include <naraku/internal/engine.h>
 #include <naraku/internal/error_messages.h>
 #include <naraku/scheme.h>
 
@@ -1324,16 +1323,6 @@ static OnigPosition run_matching(
     return ONIGERR_MEMORY;
   }
   nk_matching_state_t* state = take_matching_state(reg);
-  // As at `onig_new`, a cache of its own, made only if the matching may compile
-  // the full program.
-  nk_encoding_cache_t* cache = NULL;
-  if (state != NULL && reg->program->minimal && ink_program_current(reg->program) == reg->program) {
-    cache = nk_encoding_cache_new();
-    if (cache == NULL) {
-      leave_matching_state(reg, state);
-      state = NULL;
-    }
-  }
   OnigPosition result = ONIGERR_MEMORY;
   if (state != NULL) {
     nk_match_t match = {.captures = captures};
@@ -1341,18 +1330,17 @@ static OnigPosition run_matching(
     nk_error_t err;
     switch (kind) {
       case MATCHING_FORWARD:
-        err = nk_search(reg->program, state, cache, str, len, start, &match, &matched);
+        err = nk_search(reg->program, state, NULL, str, len, start, &match, &matched);
         matched = matched && match.tried_at <= range;
         break;
       case MATCHING_BACKWARD:
-        err = nk_search_backward(reg->program, state, cache, str, len, start, &match, &matched);
+        err = nk_search_backward(reg->program, state, NULL, str, len, start, &match, &matched);
         matched = matched && match.tried_at >= range;
         break;
       default:
-        err = nk_match_at(reg->program, state, cache, str, len, start, &match, &matched);
+        err = nk_match_at(reg->program, state, NULL, str, len, start, &match, &matched);
         break;
     }
-    nk_encoding_cache_free(cache);
     leave_matching_state(reg, state);
     if (err != NK_SUCCESS) {
       result = code_of(err);

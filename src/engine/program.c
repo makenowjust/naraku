@@ -1366,7 +1366,11 @@ nk_error_t ink_program_full(const nk_program_t* prog, nk_encoding_cache_t* cache
   nk_program_t** full = &((nk_program_t*)(uintptr_t)prog)->full;
   nk_program_t* made = load_full(full);
   if (made == NULL) {
-    nk_error_t err = prog->full_compiler->compile(prog->full_source, prog->enc, cache, &made);
+    nk_encoding_cache_t* own = cache == NULL ? nk_encoding_cache_new() : NULL;
+    nk_error_t err = cache == NULL && own == NULL
+                       ? NK_ERR_MEMORY_ALLOCATION_FAILED
+                       : prog->full_compiler->compile(prog->full_source, prog->enc, cache != NULL ? cache : own, &made);
+    nk_encoding_cache_free(own);
     if (err != NK_SUCCESS) {
       return err;
     }
@@ -1400,17 +1404,11 @@ size_t nk_program_num_captures(const nk_program_t* program) {
   return program->num_captures;
 }
 
-// False if the full program of a minimal one cannot be compiled, with a cache
-// of its own.
+// False if the full program of a minimal one cannot be compiled.
 bool nk_program_linear_time(const nk_program_t* program) {
-  const nk_program_t* full = ink_program_current(program);
-  if (full == program && program->minimal && program->full_compiler != NULL) {
-    nk_encoding_cache_t* cache = nk_encoding_cache_new();
-    nk_error_t err = cache == NULL ? NK_ERR_MEMORY_ALLOCATION_FAILED : ink_program_full(program, cache, &full);
-    nk_encoding_cache_free(cache);
-    if (err != NK_SUCCESS) {
-      return false;
-    }
+  const nk_program_t* full;
+  if (ink_program_full(program, NULL, &full) != NK_SUCCESS) {
+    return false;
   }
   return full->memo_linear || full->no_backtrack;
 }
