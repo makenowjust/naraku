@@ -122,7 +122,7 @@ class KikyoTest < Minitest::Test
         keys.sort_by! { |k| [-sizes[k], k] }
       end
     RUBY
-    assert_includes header, 'static inline nk_error_t ink_code_range_array_sort('
+    assert_includes header, 'static inline void ink_code_range_array_sort('
     assert_includes header, 'return ink_compiler_bsearch_index(array->items, array->len, sizeof(ink_code_range_t), predicate, context);'
     assert_includes c, <<~C
       static int ink_sample_first_after_block(const void* left, const void* right, void* context) {
@@ -144,15 +144,12 @@ class KikyoTest < Minitest::Test
       }
     C
     assert_includes c, <<~C
-      err = ink_code_range_array_dup(compiler, scratch, ranges, &sorted);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
-        err = ink_code_range_array_sort(compiler, scratch, sorted, ink_sample_first_after_block, NULL);
+      sorted = ink_code_range_array_dup(compiler, scratch, ranges);
+        ink_code_range_array_sort(compiler, scratch, sorted, ink_sample_first_after_block, NULL);
     C
     assert_includes c, <<~C
       ink_sample_first_after_block_2_context_t context = {.code = code};
-        *out_result = ink_code_range_array_bsearch_index(sorted, ink_sample_first_after_block_2, &context);
+        returned = ink_code_range_array_bsearch_index(sorted, ink_sample_first_after_block_2, &context);
     C
     assert_includes c, <<~C
       int64_t key_left = -(int64_t)sizes->items[k_left];
@@ -164,10 +161,10 @@ class KikyoTest < Minitest::Test
         size_t key_right_2 = k_right;
         return (key_left_2 > key_right_2) - (key_left_2 < key_right_2);
     C
-    assert_includes c, 'return ink_usize_array_sort(compiler, arena, keys, ink_sample_by_size_block, &context);'
+    assert_includes c, "ink_usize_array_sort(compiler, arena, keys, ink_sample_by_size_block, &context);\n}"
   end
 
-  def test_allocations_return_their_errors
+  def test_allocations_return_their_values
     header, c = translate(<<~RUBY)
       #: (u32 code) -> Array[u32]
       def single(code)
@@ -179,27 +176,18 @@ class KikyoTest < Minitest::Test
       #: (u32 code) -> usize
       def size_of_single(code) = single(code).size
     RUBY
-    assert_includes header, 'nk_error_t ink_sample_single(ink_compiler_t* compiler, ink_arena_t* arena, uint32_t code, ink_u32_array_t** out_result);'
+    assert_includes header, 'ink_u32_array_t* ink_sample_single(ink_compiler_t* compiler, ink_arena_t* arena, uint32_t code);'
     assert_includes c, <<~C
-      ink_u32_array_t* result = NULL;
-        err = ink_u32_array_new(compiler, arena, &result);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
-        err = ink_u32_array_push(compiler, arena, result, code);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
-        *out_result = result;
-        return NK_SUCCESS;
+      ink_u32_array_t* result = ink_u32_array_new(compiler, arena);
+        ink_u32_array_push(compiler, arena, result, code);
+        return result;
     C
     assert_includes c, <<~C
-      ink_u32_array_t* single = NULL;
-        err = ink_sample_single(compiler, scratch, code, &single);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
-        *out_result = single->len;
+      size_t returned = 0;
+        ink_u32_array_t* single = ink_sample_single(compiler, scratch, code);
+        returned = single->len;
+        ink_arena_release(scratch, scratch_mark);
+        return returned;
     C
   end
 
@@ -235,20 +223,18 @@ class KikyoTest < Minitest::Test
     C
     assert_includes header, "static inline uint64_t ink_u32_key_hash(const void* key) {\n  " \
                             "return ink_compiler_hash_mix(0, (uint64_t)*(uint32_t const*)key);\n}"
-    assert_includes header, "static inline nk_error_t\nink_u32_set_add(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_set_t* set, uint32_t item) {"
+    assert_includes header, 'static inline void ink_u32_set_add(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_set_t* set, uint32_t item) {'
     assert_includes c, "if (ink_u32_set_include(seen, last)) {\n      continue;\n    }"
     assert_includes c, <<~C
       size_t index = ink_u32_to_u32_array_map_index(result, first);
           if (index < result->len) {
             lasts = result->entries[index].value;
           } else {
-            err = ink_u32_array_new(compiler, arena, &lasts);
-            if (err != NK_SUCCESS) {
-              goto leave;
-            }
-            err = ink_u32_to_u32_array_map_put(compiler, arena, result, first, lasts);
+            lasts = ink_u32_array_new(compiler, arena);
+            ink_u32_to_u32_array_map_put(compiler, arena, result, first, lasts);
+          }
     C
-    assert_includes c, "for (size_t i = 0; i < value->len; i++) {\n    err = ink_u32_set_add(compiler, scratch, seen, value->items[i]);"
+    assert_includes c, "for (size_t i = 0; i < value->len; i++) {\n    ink_u32_set_add(compiler, scratch, seen, value->items[i]);"
     assert_includes header, <<~C
       static inline bool ink_code_range_equal(ink_code_range_t left, ink_code_range_t right) {
         return left.first == right.first && left.last == right.last;
@@ -258,12 +244,9 @@ class KikyoTest < Minitest::Test
       ink_code_range_t key = (ink_code_range_t){.first = code, .last = code};
         size_t index = ink_code_range_to_u32_map_index(counts, key);
         if (index == counts->len) {
-          err = ink_code_range_to_u32_map_put(compiler, arena, counts, key, 1);
-          if (err != NK_SUCCESS) {
-            return err;
-          }
+          ink_code_range_to_u32_map_put(compiler, arena, counts, key, 1);
         }
-        return NK_SUCCESS;
+      }
     C
   end
 
@@ -326,15 +309,10 @@ class KikyoTest < Minitest::Test
       end
     RUBY
     assert_includes c, <<~C
-      ink_u32_array_t* single = NULL;
-        err = ink_sample_single(compiler, scratch, code, &single);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
-        ink_u32_array_t* single_2 = NULL;
-        err = ink_sample_single(compiler, scratch, code, &single_2);
-      leave:
-        return ink_compiler_leave(scratch, scratch_mark, err);
+      ink_sample_single(compiler, scratch, code);
+        ink_sample_single(compiler, scratch, code);
+        ink_arena_release(scratch, scratch_mark);
+      }
     C
   end
 
@@ -401,9 +379,9 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'return (nk_case_fold_t){.kind = NK_CASE_FOLD_FULL, .locale = NK_CASE_FOLD_LOCALE_NONE};'
     assert_includes c, "nk_scheme_info_t info = *nk_scheme_info(enc->scheme);\n"
     assert_includes c, '(info.flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 && nk_scheme_info(enc->scheme)->max_len == 1'
-    assert_includes c, 'return ink_u64_array_from(compiler, arena, nk_scheme_info(enc->scheme)->single_byte_chars, 4, out_result);'
-    assert_includes header, "static inline nk_error_t ink_u64_array_from(\n  ink_compiler_t* compiler,\n  ink_arena_t* arena,\n  " \
-                            "const uint64_t* items,\n  size_t len,\n  ink_u64_array_t** out_array\n) {"
+    assert_includes c, 'return ink_u64_array_from(compiler, arena, nk_scheme_info(enc->scheme)->single_byte_chars, 4);'
+    assert_includes header, "static inline ink_u64_array_t*\n" \
+                            'ink_u64_array_from(ink_compiler_t* compiler, ink_arena_t* arena, const uint64_t* items, size_t len) {'
   end
 
   def test_calls_of_the_c_api_with_outputs
@@ -437,7 +415,8 @@ class KikyoTest < Minitest::Test
       uint32_t codes[NK_MAX_FOLD_LEN];
         size_t count = nk_encoding_fold(enc, NK_CHARSET_COMPAT, case_fold, code, codes);
         INK_ASSERT(count <= NK_MAX_FOLD_LEN);
-        err = ink_u32_array_from(compiler, arena, codes, count, out_result);
+        encoding_fold = ink_u32_array_from(compiler, arena, codes, count);
+        return encoding_fold;
     C
     assert_includes c, <<~C
       nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
@@ -446,10 +425,7 @@ class KikyoTest < Minitest::Test
     assert_includes header, "typedef struct {\n  nk_unfold_item_t* items;\n  size_t len;\n  size_t cap;\n} ink_unfold_item_array_t;"
     assert_includes c, <<~C
       ink_u32_array_t* elements = NULL;
-        err = ink_u32_array_new_capacity(compiler, arena, cap, &elements);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
+        elements = ink_u32_array_new_capacity(compiler, arena, cap);
         size_t total = nk_encoding_fold_classes(enc, NK_CHARSET_COMPAT, case_fold, elements->items, cap);
         elements->len = total < cap ? total : cap;
     C
@@ -458,18 +434,15 @@ class KikyoTest < Minitest::Test
         size_t classes_len = 0;
         err = nk_encoding_fold_classes_cached(enc, NK_CHARSET_COMPAT, case_fold, cache, &classes, &classes_len);
         if (err != NK_SUCCESS) {
-          return err;
+          ink_compiler_throw(compiler, err);
         }
-        err = ink_u32_array_view(compiler, arena, classes, classes_len, out_result);
+        encoding_fold_classes_cached = ink_u32_array_view(compiler, arena, classes, classes_len);
     C
-    assert_includes header, "  (*out_array)->items = (uint32_t*)items;\n  (*out_array)->len = len;\n  (*out_array)->cap = len;\n"
+    assert_includes header, "  result->items = (uint32_t*)items;\n  result->len = len;\n  result->cap = len;\n  return result;\n"
     assert_includes c, <<~C
       size_t cap = 4;
         ink_u8_array_t* bytes = NULL;
-        err = ink_u8_array_new_capacity(compiler, arena, cap, &bytes);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
+        bytes = ink_u8_array_new_capacity(compiler, arena, cap);
         nk_encode_t result = nk_scheme_encode(scheme, code, bytes->items, cap);
         bytes->len = result.written < cap ? result.written : cap;
     C
@@ -513,22 +486,20 @@ class KikyoTest < Minitest::Test
     assert_includes c, <<~C
       nk_pbuf_t name_buf =
           (nk_pbuf_t){.type = NK_PBUF_VIEW, .cap = 0, .bytes = name->items, .bytes_end = ink_u8_array_at(name, name->len)};
-        err = ink_lookup_prop_name(enc, NK_CHARSET_COMPAT, true, false, &name_buf, out_result);
+        nk_prop_name_t lookup_prop_name = (nk_prop_name_t){0};
+        err = ink_lookup_prop_name(enc, NK_CHARSET_COMPAT, true, false, &name_buf, &lookup_prop_name);
         if (err != NK_SUCCESS) {
           nk_error_t e = err;
-          return ink_compiler_error(compiler, e, offset, name->len);
+          ink_compiler_error(compiler, e, offset, name->len);
         }
-        return NK_SUCCESS;
+        return lookup_prop_name;
     C
     assert_includes c, <<~C
       nk_prop_name_t prop = (nk_prop_name_t){0};
         err = ink_lookup_prop_name(enc, NK_CHARSET_COMPAT, true, true, &name_buf, &prop);
         if (err != NK_SUCCESS) {
-          err = ink_u32_array_push(compiler, arena, found, 0);
-          if (err != NK_SUCCESS) {
-            return err;
-          }
-          return NK_SUCCESS;
+          ink_u32_array_push(compiler, arena, found, 0);
+          return;
         }
         if (prop.kind == NK_PROP_NAME_STRING) {
     C
@@ -538,18 +509,14 @@ class KikyoTest < Minitest::Test
       nk_ranges_t ranges = {0};
         err = nk_encoding_prop_ranges_cached(enc, NK_CHARSET_COMPAT, prop, cache, &ranges);
         if (err != NK_SUCCESS) {
-          return err;
+          ink_compiler_throw(compiler, err);
         }
-        err = ink_range_array_view(compiler, arena, ranges.ranges, ranges.len, out_result);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
-        return NK_SUCCESS;
+        encoding_prop_ranges_cached = ink_range_array_view(compiler, arena, ranges.ranges, ranges.len);
+        return encoding_prop_ranges_cached;
     C
-    assert_includes c, 'err = ink_u32_array_array_of_strings(compiler, arena, strings, out_result);'
-    assert_includes header, 'err = ink_u32_array_from(compiler, arena, &strings.data[i + 1], strings.data[i], &string);'
-    assert_includes c, "err = ink_sample_ranges(compiler, scratch, enc, cache, prop, &ranges);\n  if (err != NK_SUCCESS) {\n    " \
-                       "goto leave;\n"
+    assert_includes c, 'encoding_string_prop_strings_cached = ink_u32_array_array_of_strings(compiler, arena, strings);'
+    assert_includes header, 'ink_u32_array_t* string = ink_u32_array_from(compiler, arena, &strings.data[i + 1], strings.data[i]);'
+    assert_includes c, "ink_range_array_t* ranges = ink_sample_ranges(compiler, scratch, enc, cache, prop);\n  returned = ranges->len;\n"
     assert_includes c, "nk_encoding_cache_t* cache = nk_encoding_cache_new();\n  if (cache == NULL) {\n    return false;\n"
   end
 
@@ -568,7 +535,7 @@ class KikyoTest < Minitest::Test
         INK_ASSERT(n <= s->len - i);
         return nk_scheme_next(scheme, ink_u8_array_at(s, i), n).len;
     C
-    assert_includes c, 'return ink_u32_array_from(compiler, arena, lookup_char_name.string, 5, out_result);'
+    assert_includes c, 'return ink_u32_array_from(compiler, arena, lookup_char_name.string, 5);'
   end
 
   def test_raise_of_a_pattern_error
@@ -578,7 +545,7 @@ class KikyoTest < Minitest::Test
         raise PatternError.new(C::ERR_COMPLEMENT_OF_STRINGS, offset, 1)
       end
     RUBY
-    assert_includes c, 'return ink_compiler_error(compiler, NK_ERR_COMPLEMENT_OF_STRINGS, offset, 1);'
+    assert_includes c, "ink_compiler_error(compiler, NK_ERR_COMPLEMENT_OF_STRINGS, offset, 1);\n}"
   end
 
   def test_ranges_of_the_c_api_made
@@ -591,11 +558,11 @@ class KikyoTest < Minitest::Test
       end
     RUBY
     refute_includes header, '} nk_range_t;'
-    assert_includes c, 'err = ink_range_array_push(compiler, arena, result, (nk_range_t){.first = code, .last = code});'
+    assert_includes c, 'ink_range_array_push(compiler, arena, result, (nk_range_t){.first = code, .last = code});'
     assert_includes c, <<~C
       nk_range_t item = ranges->items[i];
           INK_ASSERT((int64_t)item.last + 1 <= UINT32_MAX);
-          err = ink_range_array_push(
+          ink_range_array_push(
             compiler,
             arena,
             result,
@@ -613,7 +580,7 @@ class KikyoTest < Minitest::Test
         1
       end
     RUBY
-    assert_includes c, "if (!nk_case_fold_valid(case_fold)) {\n    return NK_ERR_INVALID_CASE_FOLD;\n  }"
+    assert_includes c, "if (!nk_case_fold_valid(case_fold)) {\n    ink_compiler_throw(compiler, NK_ERR_INVALID_CASE_FOLD);\n  }"
   end
 
   EXCEPTIONS = "class Failed < StandardError; end\nclass Big < Failed; end\n"
@@ -662,37 +629,96 @@ class KikyoTest < Minitest::Test
       // The codes of the exception classes are those of the internal errors.
       typedef char ink_compiler_exceptions_check_t[INK_COMPILER_EXCEPTIONS + 2 <= 200 ? 1 : -1];
     C
-    assert_includes c, "  if (x > 10) {\n    return INK_SAMPLE_BIG;\n  }\n  if (x == 0) {\n    return INK_SAMPLE_FAILED;\n  }\n"
+    assert_includes c, "  if (x > 10) {\n    ink_compiler_throw(compiler, INK_SAMPLE_BIG);\n  }\n  " \
+                       "if (x == 0) {\n    ink_compiler_throw(compiler, INK_SAMPLE_FAILED);\n  }\n"
     assert_includes c, <<~C
-      nk_error_t ink_sample_checked(ink_compiler_t* compiler, ink_arena_t* arena, uint32_t x, uint32_t* out_result) {
+      typedef struct {
+        ink_arena_t* arena;
+        uint32_t x;
+        uint32_t result;
+      } ink_sample_checked_rescued_t;
+
+      static void ink_sample_checked_rescued(ink_compiler_t* compiler, void* context) {
+        ink_sample_checked_rescued_t* rescued = (ink_sample_checked_rescued_t*)context;
+        rescued->result = ink_sample_checked_body(compiler, rescued->arena, rescued->x);
+      }
+
+      uint32_t ink_sample_checked(ink_compiler_t* compiler, ink_arena_t* arena, uint32_t x) {
         nk_error_t err;
-        err = ink_sample_checked_body(compiler, arena, x, out_result);
+        ink_sample_checked_rescued_t rescued = (ink_sample_checked_rescued_t){.arena = arena, .x = x};
+        err = ink_compiler_run(compiler, ink_sample_checked_rescued, &rescued);
+        if (err == NK_SUCCESS) {
+          return rescued.result;
+        }
         if (err == INK_SAMPLE_BIG) {
-          *out_result = 10;
-          return NK_SUCCESS;
+          return 10;
         }
         if (err == INK_SAMPLE_FAILED) {
-          *out_result = 0;
-          return NK_SUCCESS;
+          return 0;
         }
-        return err;
+        ink_compiler_throw(compiler, err);
       }
     C
     assert_includes c, <<~C
-      nk_error_t ink_sample_note(ink_compiler_t* compiler, ink_arena_t* arena, uint32_t x, ink_u32_array_t* out) {
+      void ink_sample_note(ink_compiler_t* compiler, ink_arena_t* arena, uint32_t x, ink_u32_array_t* out) {
         nk_error_t err;
-        err = ink_sample_note_body(compiler, arena, x, out);
-        if (err == INK_SAMPLE_FAILED || err == INK_SAMPLE_BIG) {
-          err = ink_u32_array_push(compiler, arena, out, 0);
-          if (err != NK_SUCCESS) {
-            return err;
-          }
-          return NK_SUCCESS;
+        ink_sample_note_rescued_t rescued = (ink_sample_note_rescued_t){.arena = arena, .x = x, .out = out};
+        err = ink_compiler_run(compiler, ink_sample_note_rescued, &rescued);
+        if (err == NK_SUCCESS) {
+          return;
         }
-        return err;
+        if (err == INK_SAMPLE_FAILED || err == INK_SAMPLE_BIG) {
+          ink_u32_array_push(compiler, arena, out, 0);
+          return;
+        }
+        ink_compiler_throw(compiler, err);
       }
     C
-    assert_includes c, "static nk_error_t\nink_sample_checked_body(ink_compiler_t* compiler, ink_arena_t* arena, uint32_t x, uint32_t* out_result);"
+    assert_includes c, 'static uint32_t ink_sample_checked_body(ink_compiler_t* compiler, ink_arena_t* arena, uint32_t x);'
+  end
+
+  def test_scratch_arenas_in_frames_before_a_rescue
+    _, c = translate(<<~RUBY, declarations: EXCEPTIONS)
+      #: (u32 x) -> u32
+      def check(x)
+        raise Failed if x.zero?
+
+        x
+      end
+
+      #: (Array[u32] a) -> usize
+      def counted(a)
+        t = a.dup
+        t << check(t[0])
+        t.size
+      end
+
+      #: (Array[u32] a) -> usize
+      def safe(a)
+        counted(a)
+      rescue Failed
+        0
+      end
+
+      #: (Array[u32] a) -> usize
+      def unsafe(a) = counted(a.dup)
+    RUBY
+    assert_includes c, <<~C
+      size_t ink_sample_counted(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_array_t* a) {
+        ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+        ink_compiler_frame_t scratch_frame;
+        ink_compiler_enter(compiler, &scratch_frame, scratch);
+        size_t returned = 0;
+        ink_u32_array_t* t = ink_u32_array_dup(compiler, scratch, a);
+        uint32_t check = ink_sample_check(compiler, arena, t->items[0]);
+        ink_u32_array_push(compiler, scratch, t, check);
+        returned = t->len;
+        ink_compiler_leave(compiler, &scratch_frame);
+        return returned;
+      }
+    C
+    assert_includes c, "ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);\n  size_t returned = 0;\n  " \
+                       "ink_u32_array_t* copy = ink_u32_array_dup(compiler, scratch, a);\n"
   end
 
   def test_errors_of_exception_classes
@@ -815,7 +841,7 @@ class KikyoTest < Minitest::Test
       #: (u32 x, bool b) -> u32
       def pick(x, b) = b ? x : 0
     RUBY
-    assert_includes c, "  size_t goto_ = 0;\n  err = ink_sample_goto(compiler, arena, a, &goto_);\n"
+    assert_includes c, "  size_t goto_ = ink_sample_goto(compiler, arena, a);\n"
     assert_includes c, '  return b ? x : 0;'
   end
 
@@ -950,7 +976,7 @@ class KikyoTest < Minitest::Test
         int order = ink_u8_array_compare(key_left, key_right);
         return order;
     C
-    assert_includes c, 'err = ink_u8_array_array_sort(compiler, scratch, sorted, ink_sample_sorted_block, NULL);'
+    assert_includes c, '  ink_u8_array_array_sort(compiler, scratch, sorted, ink_sample_sorted_block, NULL);'
     assert_includes c, 'both = ink_u8_array_equal(literals->items[0], array);'
   end
 
@@ -982,19 +1008,15 @@ class KikyoTest < Minitest::Test
         (x | 0x80) ^ ((counter.count & 0xFF) >> shift)
       end
     RUBY
-    assert_includes c, 'err = ink_u32_array_slice(compiler, scratch, a, 1, 2, &part);'
+    assert_includes c, 'ink_u32_array_t* part = ink_u32_array_slice(compiler, scratch, a, 1, 2);'
     assert_includes c, <<~C
-      void* allocated = NULL;
-        err = ink_compiler_alloc(compiler, scratch, sizeof(ink_sample_counter_t), &allocated);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
-        ink_sample_counter_t* counter = (ink_sample_counter_t*)allocated;
+      ink_sample_counter_t* counter =
+          (ink_sample_counter_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_sample_counter_t));
         *counter = (ink_sample_counter_t){0};
         INK_ASSERT(part->len <= UINT32_MAX);
         ink_sample_counter_init(counter, (uint32_t)part->len);
         INK_ASSERT(shift < 32);
-        *out_result = (x | 0x80) ^ ((counter->count & 0xFF) >> shift);
+        returned = (x | 0x80) ^ ((counter->count & 0xFF) >> shift);
     C
   end
 
@@ -1025,11 +1047,11 @@ class KikyoTest < Minitest::Test
       end
     RUBY
     assert_includes c, <<~C
-      ink_sample_counter_t* counter = (ink_sample_counter_t*)allocated;
+      ink_sample_counter_t* counter =
+          (ink_sample_counter_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_sample_counter_t));
         *counter = (ink_sample_counter_t){0};
         ink_sample_counter_init(counter, count);
-        *out_result = counter;
-        return NK_SUCCESS;
+        return counter;
     C
   end
 
@@ -1081,8 +1103,8 @@ class KikyoTest < Minitest::Test
         end
       end
     RUBY
-    assert_includes c, "  } else {\n    ink_u32_array_t* copy = NULL;\n"
-    assert_includes c, "      }\n    }\n  }\n  err = NK_SUCCESS;\nleave:\n  return ink_compiler_leave(scratch, scratch_mark, err);\n"
+    assert_includes c, "  } else {\n    ink_u32_array_t* copy = ink_u32_array_dup(compiler, scratch, codes);\n"
+    assert_includes c, "      ink_u32_array_push(compiler, arena, codes, 0);\n    }\n  }\n  ink_arena_release(scratch, scratch_mark);\n}\n"
   end
 
   def test_a_field_of_a_struct_of_the_c_api_and_negative_integers
@@ -1300,8 +1322,8 @@ class KikyoTest < Minitest::Test
     RUBY
     assert_includes header, "typedef struct {\n  size_t* items;\n  size_t len;\n  size_t cap;\n} ink_usize_optional_array_t;"
     assert_includes c, "  ink_sample_span_t span = s;\n  self->low = span.low;\n  self->high = span.high;\n"
-    assert_includes c, "  if (status == NK_ENCODE_OK && bytes->len != 0) {\n    *out_result = bytes;\n  } else {\n    " \
-                       "err = ink_u8_array_new(compiler, arena, out_result);\n"
+    assert_includes c, "  if (status == NK_ENCODE_OK && bytes->len != 0) {\n    value = bytes;\n  } else {\n    " \
+                       "value = ink_u8_array_new(compiler, arena);\n"
     assert_includes c, 'size_t ink_sample_reached(ink_usize_optional_array_t* dists) {'
   end
 
@@ -1334,9 +1356,9 @@ class KikyoTest < Minitest::Test
     assert_includes c, "      uint32_t first = ranges->items[i].first;\n      uint32_t last = ranges->items[i].last;\n      " \
                        "if (first == 0 || last > 0x7F) {\n"
     assert_includes c, "  if (either) {\n    return NULL;\n  }\n  return small ? ranges : NULL;\n"
-    assert_includes c, "  if (ranges == NULL) {\n    *out_result = NULL;\n"
-    assert_includes c, 'err = ink_u8_array_dup(compiler, arena, table, &copy);'
-    assert_includes c, "    default:\n      *out_result = NULL;\n      return NK_SUCCESS;\n"
+    assert_includes c, "  if (ranges == NULL) {\n    returned = NULL;\n    goto leave;\n"
+    assert_includes c, 'ink_u8_array_t* copy = ink_u8_array_dup(compiler, arena, table);'
+    assert_includes c, "    default:\n      return NULL;\n"
   end
 
   def test_instances_or_nil
@@ -1490,139 +1512,85 @@ class KikyoTest < Minitest::Test
       def made_of(table) = Made.new([table.strs, 1], Leaf.new(table.strs), 0)
     RUBY
     assert_includes c, <<~C
-      nk_error_t ink_sample_compile(
-        ink_compiler_t* compiler,
-        ink_arena_t* arena,
-        ink_u32_array_t* codes,
-        uint32_t n,
-        uint32_t* out_result
-      ) {
-        nk_error_t err;
-        ink_sample_table_t* table = NULL;
+      uint32_t ink_sample_compile(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_array_t* codes, uint32_t n) {
         ink_compiler_begin_stage(compiler);
-        err = ink_sample_build(compiler, arena, codes, &table);
-        if (err != NK_SUCCESS) {
-          ink_compiler_fail_stage(compiler);
-          return err;
-        }
+        ink_sample_table_t* table = ink_sample_build(compiler, arena, codes);
         ink_compiler_copy_stage(compiler);
-        err = ink_sample_table_copy(compiler, arena, table, &table);
+        table = ink_sample_table_copy(compiler, arena, table);
         ink_compiler_end_stage(compiler);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
-        ink_sample_made_t made = (ink_sample_made_t){0};
         ink_compiler_begin_stage(compiler);
-        made = ink_sample_made_of(table);
+        ink_sample_made_t made = ink_sample_made_of(table);
         ink_compiler_copy_stage(compiler);
-        err = ink_sample_made_copy(compiler, arena, made, &made);
+        made = ink_sample_made_copy(compiler, arena, made);
         ink_compiler_end_stage(compiler);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
     C
     assert_includes header, <<~C
-      static inline nk_error_t ink_u8_array_array_copy(
-        ink_compiler_t* compiler,
-        ink_arena_t* arena,
-        const ink_u8_array_array_t* value,
-        ink_u8_array_array_t** out_value
-      ) {
-        void* copy;
+      static inline ink_u8_array_array_t*
+      ink_u8_array_array_copy(ink_compiler_t* compiler, ink_arena_t* arena, const ink_u8_array_array_t* value) {
         bool fresh;
-        nk_error_t err = ink_compiler_copy(compiler, arena, value, sizeof(ink_u8_array_array_t), &copy, &fresh);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
-        *out_value = (ink_u8_array_array_t*)copy;
+        ink_u8_array_array_t* array =
+          (ink_u8_array_array_t*)ink_compiler_copy(compiler, arena, value, sizeof(ink_u8_array_array_t), &fresh);
         if (!fresh) {
-          return NK_SUCCESS;
+          return array;
         }
-        ink_u8_array_array_t* array = *out_value;
         *array = (ink_u8_array_array_t){NULL, 0, 0};
         if (value->len == 0) {
-          return NK_SUCCESS;
+          return array;
         }
-        void* items;
-        err = ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_u8_array_t*), &items);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
-        array->items = (ink_u8_array_t**)items;
+        array->items =
+          (ink_u8_array_t**)ink_compiler_dup(compiler, arena, value->items, value->len * sizeof(ink_u8_array_t*));
         array->len = value->len;
         array->cap = value->len;
         for (size_t i = 0; i < value->len; i++) {
-          err = ink_u8_array_copy(compiler, arena, value->items[i], &array->items[i]);
+          array->items[i] = ink_u8_array_copy(compiler, arena, value->items[i]);
+        }
+        return array;
+      }
     C
     assert_includes header, <<~C
         for (size_t i = 0; i < map->len; i++) {
-          err = ink_u8_array_copy(compiler, arena, value->entries[i].key, &map->entries[i].key);
-          if (err != NK_SUCCESS) {
-            return err;
-          }
+          map->entries[i].key = ink_u8_array_copy(compiler, arena, value->entries[i].key);
         }
         if (value->slots.len > 0) {
-          void* slots;
-          err = ink_compiler_dup(compiler, arena, value->slots.items, value->slots.len * sizeof(size_t), &slots);
-          if (err != NK_SUCCESS) {
-            return err;
-          }
+          void* slots = ink_compiler_dup(compiler, arena, value->slots.items, value->slots.len * sizeof(size_t));
           map->slots = (ink_compiler_slots_t){(size_t*)slots, value->slots.len};
         }
-        return NK_SUCCESS;
+        return map;
       }
     C
     assert_includes header, <<~C
-        ink_sample_table_t* instance = *out_value;
-        err = ink_u8_array_array_copy(compiler, arena, value->strs, &instance->strs);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
-        err = ink_u8_array_to_u32_map_copy(compiler, arena, value->index, &instance->index);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
-        return ink_u32_set_copy(compiler, arena, value->seen, &instance->seen);
+        instance->strs = ink_u8_array_array_copy(compiler, arena, value->strs);
+        instance->index = ink_u8_array_to_u32_map_copy(compiler, arena, value->index);
+        instance->seen = ink_u32_set_copy(compiler, arena, value->seen);
+        return instance;
       }
     C
     assert_includes header, <<~C
-        *out_value = value;
-        if (!value.present) {
-          return NK_SUCCESS;
+        if (value.present) {
+          value.value = ink_sample_counted_copy(compiler, arena, value.value);
         }
-        return ink_sample_counted_copy(compiler, arena, value.value, &out_value->value);
+        return value;
       }
     C
     assert_includes header, <<~C
-      static inline nk_error_t ink_sample_shape_copy(
-        ink_compiler_t* compiler,
-        ink_arena_t* arena,
-        ink_sample_shape_t value,
-        ink_sample_shape_t* out_value
-      ) {
-        *out_value = value;
+      static inline ink_sample_shape_t
+      ink_sample_shape_copy(ink_compiler_t* compiler, ink_arena_t* arena, ink_sample_shape_t value) {
         switch (value.tag) {
           case INK_SAMPLE_SHAPE_LEAF:
-            return ink_sample_leaf_copy(compiler, arena, value.as.leaf, &out_value->as.leaf);
+            value.as.leaf = ink_sample_leaf_copy(compiler, arena, value.as.leaf);
+            break;
           default:
-            return NK_SUCCESS;
+            break;
         }
+        return value;
       }
     C
     assert_includes header, <<~C
-      static inline nk_error_t ink_sample_made_copy(
-        ink_compiler_t* compiler,
-        ink_arena_t* arena,
-        ink_sample_made_t value,
-        ink_sample_made_t* out_value
-      ) {
-        nk_error_t err;
-        *out_value = value;
-        err = ink_sample_counted_optional_copy(compiler, arena, value.counted, &out_value->counted);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
-        return ink_sample_shape_copy(compiler, arena, value.shape, &out_value->shape);
+      static inline ink_sample_made_t
+      ink_sample_made_copy(ink_compiler_t* compiler, ink_arena_t* arena, ink_sample_made_t value) {
+        value.counted = ink_sample_counted_optional_copy(compiler, arena, value.counted);
+        value.shape = ink_sample_shape_copy(compiler, arena, value.shape);
+        return value;
       }
     C
     refute_includes header, 'ink_sample_mark_copy'

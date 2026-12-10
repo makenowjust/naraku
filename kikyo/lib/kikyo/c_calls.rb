@@ -11,98 +11,111 @@ module Kikyo
 
     private
 
-    def perform(call, tail: false)
+    def perform(call)
       return c_call_statement(call) if call.is_a?(IR::CCall)
 
-      if call.callee.fallible
-        result = nil
-        unless call.type == Types::VOID
-          name = temp_name(temp_base(call))
-          @out.line("#{Types.c_value(call.type)} #{name} = #{Types.c_zero(call.type)};")
-          result = text("&#{name}")
-        end
-        return leave(@out, fallible_call(call, result)) if tail
-
-        call_checked(fallible_call(call, result))
-      else
-        @out.statement('', value(call), ';')
-      end
+      @out.statement('', call.callee.fallible ? fallible_call(call) : value(call), ';')
     end
 
-    def fallible_call(ir, result)
+    def fallible_call(ir)
       case ir
       when IR::Call
         args = [text('compiler'), arena_for(ir)]
         args << (ir.receiver ? value(ir.receiver) : text('self')) if ir.callee.instance? && ir.callee.uses_self
         args.concat(ir.args.map { value(it) })
-        args << result if result
         Call.new(ir.callee.c_name, args)
-      when IR::NewArray, IR::NewMap then Call.new(array_fn(ir.type, :new), [text('compiler'), arena_for(ir), result])
-      when IR::FilledArray then Call.new(array_fn(ir.type, :new_filled), [text('compiler'), arena_for(ir), value(ir.size), value(ir.value), result])
-      when IR::DupArray then Call.new(array_fn(ir.type, :dup), [text('compiler'), arena_for(ir), value(ir.array), result])
-      when IR::Concat then Call.new(array_fn(ir.type, :concat), [text('compiler'), arena_for(ir), value(ir.left), value(ir.right), result])
-      when IR::Uniq then Call.new(array_fn(ir.type, :uniq), [text('compiler'), arena_for(ir), value(ir.array), result])
-      when IR::Flatten then Call.new(array_fn(ir.array.type, :flatten), [text('compiler'), arena_for(ir), value(ir.array), result])
+      when IR::NewArray, IR::NewMap then Call.new(array_fn(ir.type, :new), [text('compiler'), arena_for(ir)])
+      when IR::FilledArray then Call.new(array_fn(ir.type, :new_filled), [text('compiler'), arena_for(ir), value(ir.size), value(ir.value)])
+      when IR::DupArray then Call.new(array_fn(ir.type, :dup), [text('compiler'), arena_for(ir), value(ir.array)])
+      when IR::Concat then Call.new(array_fn(ir.type, :concat), [text('compiler'), arena_for(ir), value(ir.left), value(ir.right)])
+      when IR::Uniq then Call.new(array_fn(ir.type, :uniq), [text('compiler'), arena_for(ir), value(ir.array)])
+      when IR::Flatten then Call.new(array_fn(ir.array.type, :flatten), [text('compiler'), arena_for(ir), value(ir.array)])
       when IR::Slice
-        Call.new(array_fn(ir.type, :slice), [text('compiler'), arena_for(ir), value(ir.array), value(ir.start), value(ir.length), result])
+        Call.new(array_fn(ir.type, :slice), [text('compiler'), arena_for(ir), value(ir.array), value(ir.start), value(ir.length)])
       when IR::CArrayField
         base = c_struct_pointer(ir.base)
         items = base ? "#{operand(base, PRIMARY)}->#{ir.field}" : "#{operand(value(ir.base), PRIMARY)}.#{ir.field}"
-        Call.new(array_fn(ir.type, :from), [text('compiler'), arena_for(ir), text(items), text(ir.length.to_s), result])
+        Call.new(array_fn(ir.type, :from), [text('compiler'), arena_for(ir), text(items), text(ir.length.to_s)])
       end
     end
 
-    def call_checked(call)
-      @out.statement('err = ', call, ';')
-      return_on_error(@out)
-    end
+    def call_statement(call) = @out.statement('', call, ';')
 
+    def throw_statement(code) = call_statement(Call.new('ink_compiler_throw', [text('compiler'), code]))
+
+    # An error of the stage leaves it running, and `ink_compiler_free` frees its arenas.
     def stage_statement(ir)
       call = ir.call
       local = ir.target&.local
-      result = nil
-      if local
-        @out.line("#{Types.c_value(local.type)} #{local.c_name} = #{Types.c_zero(local.type)};") unless @declared[local]
-        @declared[local] = true
-        result = text("&#{local.c_name}")
-      end
-      fallible = call.callee.fallible
-      expr = fallible ? fallible_call(call, result) : value(call)
+      expr = call.callee.fallible ? fallible_call(call) : value(call)
       @out.line('ink_compiler_begin_stage(compiler);')
-      if fallible
-        @out.statement('err = ', expr, ';')
-        @out.line('if (err != NK_SUCCESS) {')
-        @out.indented do
-          @out.line('ink_compiler_fail_stage(compiler);')
-          leave(@out, 'err')
-        end
-        @out.line('}')
+      if local
+        @out.statement(@declared[local] ? "#{local.c_name} = " : "#{Types.c_value(local.type)} #{local.c_name} = ", expr, ';')
+        @declared[local] = true
       else
-        @out.statement(local ? "#{local.c_name} = " : '', expr, ';')
+        call_statement(expr)
       end
       @out.line('ink_compiler_copy_stage(compiler);')
-      unless local && CCopies.copied(local.type)
-        @out.line('ink_compiler_end_stage(compiler);')
-        return
+      if local && CCopies.copied(local.type)
+        copy = Call.new(CCopies.function(local.type), [text('compiler'), text('arena'), text(local.c_name)])
+        @out.statement("#{local.c_name} = ", copy, ';')
       end
-
-      copy = Call.new(CCopies.function(local.type), [text('compiler'), text('arena'), text(local.c_name), text("&#{local.c_name}")])
-      @out.statement('err = ', copy, ';')
       @out.line('ink_compiler_end_stage(compiler);')
-      return_on_error(@out)
+    end
+
+    def rescued_struct(method) = "#{method.c_name}_rescued_t"
+
+    # The fields of the context of `ink_compiler_run` for the call of the
+    # statements before `rescue`: its arguments and its result.
+    def rescued_fields(ir)
+      callee = ir.call.callee
+      fields = [['ink_arena_t*', 'arena']]
+      fields << ["#{callee.namespace.c_struct}*", 'self'] if callee.instance? && callee.uses_self
+      callee.params.each { |name, type| fields << [Types.c_value(type), CCode.local_name(name)] }
+      fields << [Types.c_value(callee.return_type), 'result'] unless callee.return_type == Types::VOID
+      fields
+    end
+
+    # The context and the body of `ink_compiler_run` for the `rescue` of `function`.
+    def rescued_body(out, function)
+      ir = function.body[0]
+      return unless ir.is_a?(IR::RescueClasses)
+
+      method = function.decl
+      fields = rescued_fields(ir)
+      out.line
+      out.line('typedef struct {')
+      out.indented { fields.each { |type, name| out.line("#{type} #{name};") } }
+      out.line("} #{rescued_struct(method)};")
+      out.line
+      out.line("static void #{method.c_name}_rescued(ink_compiler_t* compiler, void* context) {")
+      out.indented do
+        out.line("#{rescued_struct(method)}* rescued = (#{rescued_struct(method)}*)context;")
+        args = [text('compiler'), *fields.reject { it[1] == 'result' }.map { text("rescued->#{it[1]}") }]
+        call = Call.new(ir.call.callee.c_name, args)
+        out.statement(fields.last[1] == 'result' ? 'rescued->result = ' : '', call, ';')
+      end
+      out.line('}')
     end
 
     # An `if` per clause, not a `switch`: the codes are not of `nk_error_t`, so
     # a `case` would be out of the enum.
     def rescue_classes_statement(ir)
-      result = ir.target == :result ? text('out_result') : nil
-      @out.statement('err = ', fallible_call(ir.call, result), ';')
+      call = ir.call
+      values = [['arena', arena_for(call)]]
+      values << ['self', call.receiver ? value(call.receiver) : text('self')] if call.callee.instance? && call.callee.uses_self
+      call.callee.params.map(&:first).zip(call.args) { |name, arg| values << [CCode.local_name(name), value(arg)] }
+      @out.statement("#{rescued_struct(@method)} rescued = ", Braced.new(rescued_struct(@method), values), ';')
+      @out.statement('err = ', Call.new('ink_compiler_run', [text('compiler'), text("#{@method.c_name}_rescued"), text('&rescued')]), ';')
+      @out.line('if (err == NK_SUCCESS) {')
+      @out.indented { leave(@out, ir.target == :result ? 'rescued.result' : nil) }
+      @out.line('}')
       ir.clauses.each do |clause|
         @out.line("if (#{clause.exceptions.map { "err == #{it.c_code}" }.join(' || ')}) {")
         @out.indented { block(clause.handler, @placement.id_of(clause.handler)) }
         @out.line('}')
       end
-      leave(@out, 'err')
+      throw_statement(text('err'))
     end
   end
 end

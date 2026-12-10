@@ -87,33 +87,20 @@ module Kikyo
       out.doc(wrap(doc))
       c = Types.c_value(type)
       value = Types.reference?(type) ? "const #{c} value" : "#{c} value"
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text(value), text("#{c}* out_value")]
-      out.function_head('static inline nk_error_t', Call.new(self.class.function(type), params), ' {')
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text(value)]
+      out.function_head("static inline #{c}", Call.new(self.class.function(type), params), ' {')
     end
 
-    def copy_of(type, from, to) = Call.new(self.class.function(type), [text('compiler'), text('arena'), text(from), text(to)])
+    def copy_of(type, from) = Call.new(self.class.function(type), [text('compiler'), text('arena'), text(from)])
 
-    def copies(out, copies)
-      return out.line('return NK_SUCCESS;') if copies.empty?
-
-      *rest, last = copies
-      rest.each do |type, from, to|
-        out.statement('err = ', copy_of(type, from, to), ';')
-        return_on_error(out)
-      end
-      out.statement('return ', copy_of(*last), ';')
-    end
+    def copy_into(out, type, from, to) = out.statement("#{to} = ", copy_of(type, from), ';')
 
     def object_copy(out, type, name)
-      out.line('void* copy;')
       out.line('bool fresh;')
-      call_line(out, 'nk_error_t err = ', 'ink_compiler_copy', ['compiler', 'arena', 'value', "sizeof(#{type.c})", '&copy', '&fresh'])
-      return_on_error(out)
-      out.line("*out_value = (#{type.c}*)copy;")
+      cast_line(out, "#{type.c}* #{name} = ", "#{type.c}*", 'ink_compiler_copy', ['compiler', 'arena', 'value', "sizeof(#{type.c})", '&fresh'])
       out.line('if (!fresh) {')
-      out.indented { out.line('return NK_SUCCESS;') }
+      out.indented { out.line("return #{name};") }
       out.line('}')
-      out.line("#{type.c}* #{name} = *out_value;")
     end
 
     def array_copy(out, type)
@@ -124,23 +111,17 @@ module Kikyo
         object_copy(out, type, 'array')
         out.line("*array = (#{type.c}){NULL, 0, 0};")
         out.line('if (value->len == 0) {')
-        out.indented { out.line('return NK_SUCCESS;') }
+        out.indented { out.line('return array;') }
         out.line('}')
-        out.line('void* items;')
-        call_line(out, 'err = ', 'ink_compiler_dup', ['compiler', 'arena', 'value->items', "value->len * sizeof(#{elem})", '&items'])
-        return_on_error(out)
-        out.line("array->items = (#{elem}*)items;")
+        cast_line(out, 'array->items = ', "#{elem}*", 'ink_compiler_dup', ['compiler', 'arena', 'value->items', "value->len * sizeof(#{elem})"])
         out.line('array->len = value->len;')
         out.line('array->cap = value->len;')
         if self.class.copied(type.elem)
           out.line('for (size_t i = 0; i < value->len; i++) {')
-          out.indented do
-            out.statement('err = ', copy_of(type.elem, 'value->items[i]', '&array->items[i]'), ';')
-            return_on_error(out)
-          end
+          out.indented { copy_into(out, type.elem, 'value->items[i]', 'array->items[i]') }
           out.line('}')
         end
-        out.line('return NK_SUCCESS;')
+        out.line('return array;')
       end
       out.line('}')
     end
@@ -156,10 +137,8 @@ module Kikyo
         out.line("*#{name} = (#{type.c}){NULL, 0, 0, {NULL, 0}};")
         out.line('if (value->len > 0) {')
         out.indented do
-          out.line('void* entries;')
-          call_line(out, 'err = ', 'ink_compiler_dup', ['compiler', 'arena', 'value->entries', "value->len * sizeof(#{type.entry_c})", '&entries'])
-          return_on_error(out)
-          out.line("#{name}->entries = (#{type.entry_c}*)entries;")
+          cast_line(out, "#{name}->entries = ", "#{type.entry_c}*", 'ink_compiler_dup',
+                    ['compiler', 'arena', 'value->entries', "value->len * sizeof(#{type.entry_c})"])
           out.line("#{name}->len = value->len;")
           out.line("#{name}->cap = value->len;")
         end
@@ -169,22 +148,17 @@ module Kikyo
         unless parts.empty?
           out.line("for (size_t i = 0; i < #{name}->len; i++) {")
           out.indented do
-            parts.each do |t, field|
-              out.statement('err = ', copy_of(t, "value->entries[i]#{field}", "&#{name}->entries[i]#{field}"), ';')
-              return_on_error(out)
-            end
+            parts.each { |t, field| copy_into(out, t, "value->entries[i]#{field}", "#{name}->entries[i]#{field}") }
           end
           out.line('}')
         end
         out.line('if (value->slots.len > 0) {')
         out.indented do
-          out.line('void* slots;')
-          call_line(out, 'err = ', 'ink_compiler_dup', ['compiler', 'arena', 'value->slots.items', 'value->slots.len * sizeof(size_t)', '&slots'])
-          return_on_error(out)
+          call_line(out, 'void* slots = ', 'ink_compiler_dup', ['compiler', 'arena', 'value->slots.items', 'value->slots.len * sizeof(size_t)'])
           out.line("#{name}->slots = (ink_compiler_slots_t){(size_t*)slots, value->slots.len};")
         end
         out.line('}')
-        out.line('return NK_SUCCESS;')
+        out.line("return #{name};")
       end
       out.line('}')
     end
@@ -194,8 +168,10 @@ module Kikyo
                       'that its instance variables point to.')
       out.indented do
         object_copy(out, type, 'instance')
-        fields = type.klass.fields.values.select { self.class.copied(it.type) }
-        copies(out, fields.map { [it.type, "value->#{it.name}", "&instance->#{it.name}"] })
+        type.klass.fields.values.select { self.class.copied(it.type) }.each do |field|
+          copy_into(out, field.type, "value->#{field.name}", "instance->#{field.name}")
+        end
+        out.line('return instance;')
       end
       out.line('}')
     end
@@ -203,10 +179,10 @@ module Kikyo
     def record_copy(out, type)
       head(out, type, VALUE_DOC)
       out.indented do
-        fields = type.fields.zip(type.types).select { |_, t| self.class.copied(t) }
-        out.line('nk_error_t err;') if fields.size > 1
-        out.line('*out_value = value;')
-        copies(out, fields.map { |field, t| [t, "value.#{field}", "&out_value->#{field}"] })
+        type.fields.zip(type.types).select { |_, t| self.class.copied(t) }.each do |field, t|
+          copy_into(out, t, "value.#{field}", "value.#{field}")
+        end
+        out.line('return value;')
       end
       out.line('}')
     end
@@ -214,18 +190,21 @@ module Kikyo
     def union_copy(out, type)
       head(out, type, VALUE_DOC)
       out.indented do
-        out.line('*out_value = value;')
         out.line('switch (value.tag) {')
         out.indented do
           type.variants.select { self.class.copied(it) }.each do |record|
             member = type.member_of(record)
             out.line("case #{type.tag.constant(type.symbol_of(record))}:")
-            out.indented { out.statement('return ', copy_of(record, "value.as.#{member}", "&out_value->as.#{member}"), ';') }
+            out.indented do
+              copy_into(out, record, "value.as.#{member}", "value.as.#{member}")
+              out.line('break;')
+            end
           end
           out.line('default:')
-          out.indented { out.line('return NK_SUCCESS;') }
+          out.indented { out.line('break;') }
         end
         out.line('}')
+        out.line('return value;')
       end
       out.line('}')
     end
@@ -233,11 +212,10 @@ module Kikyo
     def optional_copy(out, type)
       head(out, type, VALUE_DOC)
       out.indented do
-        out.line('*out_value = value;')
-        out.line('if (!value.present) {')
-        out.indented { out.line('return NK_SUCCESS;') }
+        out.line('if (value.present) {')
+        out.indented { copy_into(out, type.inner, 'value.value', 'value.value') }
         out.line('}')
-        out.statement('return ', copy_of(type.inner, 'value.value', '&out_value->value'), ';')
+        out.line('return value;')
       end
       out.line('}')
     end

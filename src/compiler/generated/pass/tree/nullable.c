@@ -4,35 +4,20 @@
 #include <naraku/internal/compiler.h>
 
 static bool ink_nullable_add_groups(ink_nullable_t* self);
-static nk_error_t ink_nullable_nodes_nullable(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_nullable_t* self,
-  ink_bool_array_t** out_result
-);
+static ink_bool_array_t*
+ink_nullable_nodes_nullable(ink_compiler_t* compiler, ink_arena_t* arena, ink_nullable_t* self);
 static bool ink_nullable_all_children(ink_nullable_t* self, ink_bool_array_t* nullable, size_t index);
 static bool ink_nullable_any_child(ink_nullable_t* self, ink_bool_array_t* nullable, size_t index);
 static size_t ink_nullable_num_children(ink_nullable_t* self, size_t index);
 
-nk_error_t ink_nullable_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_nullable_t* self, ink_tree_t* tree) {
-  nk_error_t err;
+void ink_nullable_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_nullable_t* self, ink_tree_t* tree) {
   self->tree = tree;
   // The least fixed point, from no groups.
-  err = ink_bool_array_new_filled(compiler, arena, tree->groups->len, false, &self->groups);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = ink_nullable_nodes_nullable(compiler, arena, self, &self->nodes);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  self->groups = ink_bool_array_new_filled(compiler, arena, tree->groups->len, false);
+  self->nodes = ink_nullable_nodes_nullable(compiler, arena, self);
   while (ink_nullable_add_groups(self)) {
-    err = ink_nullable_nodes_nullable(compiler, arena, self, &self->nodes);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    self->nodes = ink_nullable_nodes_nullable(compiler, arena, self);
   }
-  return NK_SUCCESS;
 }
 
 bool ink_nullable_nullable(ink_nullable_t* self, size_t index) {
@@ -56,19 +41,10 @@ static bool ink_nullable_add_groups(ink_nullable_t* self) {
 /**
  * From the last node, so that the children of a node come before it.
  */
-static nk_error_t ink_nullable_nodes_nullable(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_nullable_t* self,
-  ink_bool_array_t** out_result
-) {
-  nk_error_t err;
+static ink_bool_array_t*
+ink_nullable_nodes_nullable(ink_compiler_t* compiler, ink_arena_t* arena, ink_nullable_t* self) {
   ink_tree_node_array_t* nodes = self->tree->nodes;
-  ink_bool_array_t* nullable = NULL;
-  err = ink_bool_array_new_filled(compiler, arena, nodes->len, false, &nullable);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  ink_bool_array_t* nullable = ink_bool_array_new_filled(compiler, arena, nodes->len, false);
   for (size_t k = 0, count = nodes->len; k < count; k++) {
     INK_ASSERT(nodes->len >= 1);
     INK_ASSERT(nodes->len - 1 >= k);
@@ -122,8 +98,7 @@ static nk_error_t ink_nullable_nodes_nullable(
         break;
     }
   }
-  *out_result = nullable;
-  return NK_SUCCESS;
+  return nullable;
 }
 
 static bool ink_nullable_all_children(ink_nullable_t* self, ink_bool_array_t* nullable, size_t index) {

@@ -50,6 +50,7 @@ module Kikyo
           @block_names[block] = "#{function.decl.c_name}_block#{"_#{i + 1}" if i.positive?}"
           block_function(out, function, block)
         end
+        rescued_body(out, function)
         out.line
         function_definition(out, function)
       end
@@ -63,12 +64,12 @@ module Kikyo
       @function = function
       @method = function.decl
       @file = function.decl.file
-      @names = function.locals.map(&:c_name) + %w[compiler arena scratch scratch_mark self err out_result]
+      @names = function.locals.map(&:c_name) + %w[compiler arena scratch scratch_mark scratch_frame self err returned rescued]
       @escapes_of = @escapes.fetch(@method)
       @releases = @method.fallible && @escapes_of.scratch? && !@escapes_of.stages?
       @temps = []
       @loop_indices = []
-      @left = false
+      @gotos = 0
     end
 
     def function_definition(out, function)
@@ -79,7 +80,6 @@ module Kikyo
       @method_block = @file.leading_block(method.node)
       # A statement of Ruby may be several of C: each comment is written once.
       @commented = Set.new
-      @tail = method.fallible && method.return_type == Types::VOID ? function.body.last : nil
       out.doc(method.doc) if method.private
       line_directive(out, method.node)
       ret, call = signature(method)
@@ -87,7 +87,6 @@ module Kikyo
       out.indented do
         body = out.capture do
           block(function.body, @placement.root)
-          finish(function)
           exit_label(out)
         end
         out.line('nk_error_t err;') if body.any? { it.match?(/\berr (?:=|!=) /) }
@@ -96,7 +95,7 @@ module Kikyo
         scratch = body.any? { it.match?(/\bscratch\b/) }
         out.line('(void)arena;') if method.fallible && !scratch && body.none? { it.match?(/\barena\b/) }
         out.line('ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);') if scratch
-        out.line('ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);') if @releases
+        enter_scratch(out) if @releases
         out.add(body)
       end
       out.line('}')
@@ -112,17 +111,6 @@ module Kikyo
         true
       else false
       end
-    end
-
-    def finish(function)
-      return unless function.decl.fallible && function.decl.return_type == Types::VOID
-
-      last = function.body.last
-      return if [*Checker::ENDS, IR::RescueClasses].any? { last.is_a?(it) }
-      return if last.is_a?(IR::Perform) && last.call.is_a?(IR::Call) && last.call.callee.fallible
-      return if last.is_a?(IR::SortInPlace)
-
-      leave(@out, 'NK_SUCCESS')
     end
 
     def line_directive(out, node)
@@ -160,7 +148,7 @@ module Kikyo
       when IR::Push
         array = value(ir.array)
         item = value(ir.value)
-        call_checked(Call.new(array_fn(ir.array.type, :push), [text('compiler'), arena_for(ir), array, item]))
+        call_statement(Call.new(array_fn(ir.array.type, :push), [text('compiler'), arena_for(ir), array, item]))
       when IR::Drop
         array = nonempty(ir.array).flat
         @out.line("#{array}->len--;")
@@ -168,18 +156,17 @@ module Kikyo
       when IR::MapPut
         map = value(ir.map)
         key = value(ir.key)
-        call_checked(Call.new(array_fn(ir.map.type, :put), [text('compiler'), arena_for(ir), map, key, value(ir.value)]))
+        call_statement(Call.new(array_fn(ir.map.type, :put), [text('compiler'), arena_for(ir), map, key, value(ir.value)]))
       when IR::SetAdd
         set = value(ir.set)
-        call_checked(Call.new(array_fn(ir.set.type, :add), [text('compiler'), arena_for(ir), set, value(ir.item)]))
+        call_statement(Call.new(array_fn(ir.set.type, :add), [text('compiler'), arena_for(ir), set, value(ir.item)]))
       when IR::SetMerge then merge_into_set(ir)
       when IR::MapCache then cache_into(nil, ir)
-      when IR::Perform then perform(ir.call, tail: ir.equal?(@tail))
+      when IR::Perform then perform(ir.call)
       when IR::SortInPlace
         array = value(ir.array)
         context = block_context(ir.block)
-        call = Call.new(array_fn(ir.array.type, :sort), [text('compiler'), text('arena'), array, text(@block_names[ir.block]), text(context)])
-        ir.equal?(@tail) ? leave(@out, call) : call_checked(call)
+        call_statement(Call.new(array_fn(ir.array.type, :sort), [text('compiler'), text('arena'), array, text(@block_names[ir.block]), text(context)]))
       when IR::If then if_statement(ir)
       when IR::Case then case_statement(ir)
       when IR::While then while_statement(ir)
@@ -193,11 +180,10 @@ module Kikyo
       when IR::Next then @out.line('continue;')
       when IR::Return then return_statement(ir)
       when IR::RaisePattern
-        args = [text('compiler'), value(ir.code), value(ir.offset), value(ir.length)]
-        leave(@out, Call.new('ink_compiler_error', args))
-      when IR::RaiseCError then leave(@out, value(ir.code))
-      when IR::RaiseInternal then leave(@out, 'NK_ERR_INTERNAL_ERROR')
-      when IR::RaiseException then leave(@out, ir.exception.c_code)
+        call_statement(Call.new('ink_compiler_error', [text('compiler'), value(ir.code), value(ir.offset), value(ir.length)]))
+      when IR::RaiseCError then throw_statement(value(ir.code))
+      when IR::RaiseInternal then throw_statement(text('NK_ERR_INTERNAL_ERROR'))
+      when IR::RaiseException then throw_statement(text(ir.exception.c_code))
       when IR::RescueCall then rescue_call_statement(ir)
       when IR::CResults then c_results_statement(ir)
       when IR::Stage then stage_statement(ir)
@@ -288,10 +274,12 @@ module Kikyo
             @out.line("#{lvalue} = #{temp.flat};")
             return
           end
-          @out.line("#{Types.c_value(declare)} #{lvalue} = #{Types.c_zero(declare)};") if declare
-          return sorted_copy_into(lvalue, ir) if ir.is_a?(IR::SortedCopy)
+          if ir.is_a?(IR::SortedCopy)
+            @out.line("#{Types.c_value(declare)} #{lvalue} = #{Types.c_zero(declare)};") if declare
+            return sorted_copy_into(lvalue, ir)
+          end
 
-          call_checked(fallible_call(ir, text(address_of(lvalue))))
+          @out.statement(declare ? "#{Types.c_value(declare)} #{lvalue} = " : "#{lvalue} = ", fallible_call(ir), ';')
           return
         end
       when IR::NewInstance
@@ -518,7 +506,7 @@ module Kikyo
       array = loop_array(ir.array)
       index = fresh_index
       @out.line("for (size_t #{index} = 0; #{index} < #{array}->len; #{index}++) {")
-      @out.indented { call_checked(Call.new(array_fn(ir.set.type, :add), [text('compiler'), arena_for(ir), set, text("#{array}->items[#{index}]")])) }
+      @out.indented { call_statement(Call.new(array_fn(ir.set.type, :add), [text('compiler'), arena_for(ir), set, text("#{array}->items[#{index}]")])) }
       @out.line('}')
     end
 
@@ -561,13 +549,13 @@ module Kikyo
 
         return @out.statement('return ', value(ir.value), ';')
       end
-      if ir.value && fallible_ir?(ir.value) && !ir.value.is_a?(IR::SortedCopy) && !ir.value.is_a?(IR::MapCache) &&
+      return leave(@out, nil) unless ir.value
+      if fallible_ir?(ir.value) && !ir.value.is_a?(IR::SortedCopy) && !ir.value.is_a?(IR::MapCache) &&
          !ir.value.is_a?(IR::ArrayLiteral) && !ir.value.is_a?(IR::NewInstance) && !ir.value.is_a?(IR::CCall)
-        return leave(@out, fallible_call(ir.value, text('out_result')))
+        return leave(@out, fallible_call(ir.value))
       end
 
-      into('*out_result', ir.value, direct: true) if ir.value
-      leave(@out, 'NK_SUCCESS')
+      leave(@out, value(ir.value))
     end
 
     def lvalue(target)

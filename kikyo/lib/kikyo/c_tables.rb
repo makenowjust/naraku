@@ -184,15 +184,12 @@ module Kikyo
     def table_new(out, type)
       out.line
       out.doc(["Makes an empty #{type.is_a?(Types::Map) ? 'Hash (`{}`)' : 'Set (`Set.new`)'}."])
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}** out_table")]
-      out.function_head('static inline nk_error_t', Call.new(array_fn(type, :new), params), ' {')
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena')]
+      out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :new), params), ' {')
       out.indented do
-        out.line('void* table;')
-        call_line(out, 'nk_error_t err = ', 'ink_compiler_alloc', ['compiler', 'arena', "sizeof(#{type.c})", '&table'])
-        return_on_error(out)
-        out.line("*out_table = (#{type.c}*)table;")
-        out.line("**out_table = (#{type.c}){NULL, 0, 0, {NULL, 0}};")
-        out.line('return NK_SUCCESS;')
+        cast_line(out, "#{type.c}* table = ", "#{type.c}*", 'ink_compiler_alloc', %W[compiler arena sizeof(#{type.c})])
+        out.line("*table = (#{type.c}){NULL, 0, 0, {NULL, 0}};")
+        out.line('return table;')
       end
       out.line('}')
     end
@@ -241,13 +238,13 @@ module Kikyo
       out.doc(['Sets `value` for `key` in `map` (`map[key] = value`).'])
       params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* map"), text("#{Types.c_value(type.key)} key"),
                 text("#{Types.c_value(type.value)} value")]
-      out.function_head('static inline nk_error_t', Call.new(array_fn(type, :put), params), ' {')
+      out.function_head('static inline void', Call.new(array_fn(type, :put), params), ' {')
       out.indented do
         out.line("size_t index = #{array_fn(type, :index)}(map, key);")
         out.line('if (index < map->len) {')
         out.indented do
           out.line('map->entries[index].value = value;')
-          out.line('return NK_SUCCESS;')
+          out.line('return;')
         end
         out.line('}')
         append(out, type, 'map', "(#{type.entry_c}){key, value}")
@@ -259,10 +256,10 @@ module Kikyo
       out.line
       out.doc(['Adds `item` to `set` if it does not have it (`set << item`).'])
       params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* set"), text("#{Types.c_value(type.elem)} item")]
-      out.function_head('static inline nk_error_t', Call.new(array_fn(type, :add), params), ' {')
+      out.function_head('static inline void', Call.new(array_fn(type, :add), params), ' {')
       out.indented do
         out.line("if (#{array_fn(type, :index)}(set, item) < set->len) {")
-        out.indented { out.line('return NK_SUCCESS;') }
+        out.indented { out.line('return;') }
         out.line('}')
         append(out, type, 'set', 'item')
       end
@@ -274,14 +271,13 @@ module Kikyo
       out.indented do
         out.line("void* entries = #{table}->entries;")
         args = ['compiler', 'arena', '&entries', "&#{table}->cap", "#{table}->len + 1", "sizeof(#{type.entry_c})"]
-        out.statement('nk_error_t err = ', Call.new('ink_compiler_grow', args.map { text(it) }), ';')
-        return_on_error(out)
+        out.statement('', Call.new('ink_compiler_grow', args.map { text(it) }), ';')
         out.line("#{table}->entries = (#{type.entry_c}*)entries;")
       end
       out.line('}')
       out.line("#{table}->entries[#{table}->len++] = #{entry};")
       args = %W[compiler arena &#{table}->slots #{table}->entries #{table}->len sizeof(#{type.entry_c}) #{stem(type.key)}_key_hash]
-      out.statement('return ', Call.new('ink_compiler_table_add', args.map { text(it) }), ';')
+      out.statement('', Call.new('ink_compiler_table_add', args.map { text(it) }), ';')
     end
 
     # The hash table is in the arena of the temporary objects, released before it returns.
@@ -290,38 +286,29 @@ module Kikyo
       key = stem(type.elem)
       out.line
       out.doc(['Makes an array of the items of `array` but those equal to one before them (`array.uniq`).'])
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{type.c}* array"), text("#{type.c}** out_array")]
-      out.function_head('static inline nk_error_t', Call.new(array_fn(type, :uniq), params), ' {')
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{type.c}* array")]
+      out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :uniq), params), ' {')
       out.indented do
-        out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, arena, out_array);")
-        return_on_error(out)
+        call_line(out, "#{type.c}* result = ", array_fn(type, :new), %w[compiler arena])
         out.line('ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);')
-        out.line('ink_arena_mark_t mark = ink_arena_mark(scratch);')
+        out.line('ink_compiler_frame_t frame;')
+        out.line('ink_compiler_enter(compiler, &frame, scratch);')
         out.line('ink_compiler_slots_t slots = {NULL, 0};')
         out.line('for (size_t i = 0; i < array->len; i++) {')
         out.indented do
-          out.line("#{type.c}* result = *out_array;")
           args = %W[&slots result->items result->len sizeof(#{elem}) &array->items[i] #{key}_key_hash #{key}_key_equal]
           out.statement('size_t found = ', Call.new('ink_compiler_table_find', args.map { text(it) }), ';')
           out.line('if (found < result->len) {')
           out.indented { out.line('continue;') }
           out.line('}')
-          call_line(out, 'err = ', array_fn(type, :push), %w[compiler arena result array->items[i]])
-          break_on_error(out)
+          call_line(out, '', array_fn(type, :push), %w[compiler arena result array->items[i]])
           args = %W[compiler scratch &slots result->items result->len sizeof(#{elem}) #{key}_key_hash]
-          call_line(out, 'err = ', 'ink_compiler_table_add', args)
-          break_on_error(out)
+          call_line(out, '', 'ink_compiler_table_add', args)
         end
         out.line('}')
-        out.line('ink_arena_release(scratch, mark);')
-        out.line('return err;')
+        out.line('ink_compiler_leave(compiler, &frame);')
+        out.line('return result;')
       end
-      out.line('}')
-    end
-
-    def break_on_error(out)
-      out.line('if (err != NK_SUCCESS) {')
-      out.indented { out.line('break;') }
       out.line('}')
     end
 

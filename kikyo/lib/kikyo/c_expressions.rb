@@ -157,7 +157,7 @@ module Kikyo
 
     def push_value(ir)
       array = stable(value(ir.array), ir.array.type, 'array')
-      call_checked(Call.new(array_fn(ir.array.type, :push), [text('compiler'), arena_for(ir), array, value(ir.value)]))
+      call_statement(Call.new(array_fn(ir.array.type, :push), [text('compiler'), arena_for(ir), array, value(ir.value)]))
       array
     end
 
@@ -207,16 +207,16 @@ module Kikyo
         else
           result = value(ir.value)
         end
-        call_checked(Call.new(array_fn(ir.map.type, :put), [text('compiler'), arena_for(ir), map, key, result]))
+        call_statement(Call.new(array_fn(ir.map.type, :put), [text('compiler'), arena_for(ir), map, key, result]))
       end
       @out.line('}')
     end
 
     def array_literal_into(lvalue, ir)
-      call_checked(Call.new(array_fn(ir.type, :new), [text('compiler'), arena_for(ir), text(address_of(lvalue))]))
+      @out.statement("#{lvalue} = ", Call.new(array_fn(ir.type, :new), [text('compiler'), arena_for(ir)]), ';')
       ir.elements.each do |item|
         item_c = value(item)
-        call_checked(Call.new(array_fn(ir.type, :push), [text('compiler'), arena_for(ir), text(lvalue), item_c]))
+        call_statement(Call.new(array_fn(ir.type, :push), [text('compiler'), arena_for(ir), text(lvalue), item_c]))
       end
     end
 
@@ -514,8 +514,7 @@ module Kikyo
         @out.line("#{Types.c_value(type)} #{name} = #{Types.c_zero(type)};")
         array_literal_into(name, ir)
       else
-        @out.line("#{Types.c_value(type)} #{name} = #{Types.c_zero(type)};")
-        call_checked(fallible_call(ir, text("&#{name}")))
+        @out.statement("#{Types.c_value(type)} #{name} = ", fallible_call(ir), ';')
       end
       text(name)
     end
@@ -542,23 +541,20 @@ module Kikyo
 
     def new_instance_into(lvalue, ir)
       type = ir.type
-      allocated = temp_name('allocated')
-      @out.line("void* #{allocated} = NULL;")
-      call_checked(Call.new('ink_compiler_alloc', [text('compiler'), arena_for(ir), text("sizeof(#{type.c})"), text("&#{allocated}")]))
-      @out.line("#{Types.c_value(type)} #{lvalue} = (#{Types.c_value(type)})#{allocated};")
+      alloc = cast_call(Types.c_value(type), 'ink_compiler_alloc', [text('compiler'), arena_for(ir), text("sizeof(#{type.c})")])
+      @out.statement("#{Types.c_value(type)} #{lvalue} = ", alloc, ';')
       @out.line("*#{lvalue} = (#{type.c}){0};")
       return unless ir.init
 
       args = [*(ir.init.fallible ? [text('compiler'), arena_for(ir)] : []), text(lvalue), *ir.args.map { value(it) }]
-      call = Call.new(ir.init.c_name, args)
-      ir.init.fallible ? call_checked(call) : @out.statement('', call, ';')
+      call_statement(Call.new(ir.init.c_name, args))
     end
 
     def sorted_copy_into(lvalue, ir)
       type = ir.type
-      call_checked(Call.new(array_fn(type, :dup), [text('compiler'), arena_for(ir), value(ir.array), text(address_of(lvalue))]))
+      @out.statement("#{lvalue} = ", Call.new(array_fn(type, :dup), [text('compiler'), arena_for(ir), value(ir.array)]), ';')
       context = block_context(ir.block)
-      call_checked(Call.new(array_fn(type, :sort), [text('compiler'), arena_for(ir), text(lvalue), text(@block_names[ir.block]), text(context)]))
+      call_statement(Call.new(array_fn(type, :sort), [text('compiler'), arena_for(ir), text(lvalue), text(@block_names[ir.block]), text(context)]))
     end
 
     def quantified_into(lvalue, ir, declare: false)

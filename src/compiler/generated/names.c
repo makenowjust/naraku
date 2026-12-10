@@ -7,7 +7,7 @@ void ink_names_init(ink_names_t* self, const nk_encoding_t* enc) {
   self->enc = enc;
 }
 
-nk_error_t ink_names_prop(
+ink_names_prop_name_t ink_names_prop(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_names_t* self,
@@ -16,8 +16,7 @@ nk_error_t ink_names_prop(
   size_t name_length,
   nk_charset_mode_t mode,
   bool class_sets,
-  bool string_escapes,
-  ink_names_prop_name_t* out_result
+  bool string_escapes
 ) {
   nk_error_t err;
   (void)arena;
@@ -27,16 +26,15 @@ nk_error_t ink_names_prop(
   err = ink_lookup_prop_name(self->enc, mode, class_sets, string_escapes, &name_buf, &found);
   if (err != NK_SUCCESS) {
     nk_error_t e = err;
-    return ink_compiler_error(compiler, e, name_offset, name_length);
+    ink_compiler_error(compiler, e, name_offset, name_length);
   }
-  *out_result = (ink_names_prop_name_t){
+  return (ink_names_prop_name_t){
     .kind = found.kind,
     .number = found.kind == NK_PROP_NAME_CHAR ? found.char_prop : found.string_prop,
   };
-  return NK_SUCCESS;
 }
 
-nk_error_t ink_names_char_name(
+ink_names_char_name_t ink_names_char_name(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_names_t* self,
@@ -44,38 +42,28 @@ nk_error_t ink_names_char_name(
   size_t name_offset,
   size_t name_length,
   nk_charset_mode_t mode,
-  bool string_escapes,
-  ink_names_char_name_t* out_result
+  bool string_escapes
 ) {
   nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_names_char_name_t returned = (ink_names_char_name_t){0};
   nk_pbuf_t name_buf =
     (nk_pbuf_t){.type = NK_PBUF_VIEW, .cap = 0, .bytes = name->items, .bytes_end = ink_u8_array_at(name, name->len)};
   nk_char_name_t found = (nk_char_name_t){0};
   err = ink_lookup_char_name(self->enc, mode, string_escapes, &name_buf, &found);
   if (err != NK_SUCCESS) {
     nk_error_t e = err;
-    err = ink_compiler_error(compiler, e, name_offset, name_length);
-    goto leave;
+    ink_compiler_error(compiler, e, name_offset, name_length);
   }
-  ink_u32_array_t* string = NULL;
-  err = ink_u32_array_from(compiler, scratch, found.string, 5, &string);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_u32_array_t* part = NULL;
-  err = ink_u32_array_slice(compiler, arena, string, 1, string->items[0], &part);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  *out_result = (ink_names_char_name_t){.kind = found.kind, .codes = part};
-  err = NK_SUCCESS;
-leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_u32_array_t* string = ink_u32_array_from(compiler, scratch, found.string, 5);
+  ink_u32_array_t* part = ink_u32_array_slice(compiler, arena, string, 1, string->items[0]);
+  returned = (ink_names_char_name_t){.kind = found.kind, .codes = part};
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
-nk_error_t ink_names_range_end(
+uint32_t ink_names_range_end(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_names_t* self,
@@ -83,25 +71,19 @@ nk_error_t ink_names_range_end(
   size_t name_offset,
   size_t name_length,
   nk_charset_mode_t mode,
-  bool string_escapes,
-  uint32_t* out_result
+  bool string_escapes
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_names_char_name_t char_name = (ink_names_char_name_t){0};
-  err = ink_names_char_name(compiler, scratch, self, name, name_offset, name_length, mode, string_escapes, &char_name);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  uint32_t returned = 0;
+  ink_names_char_name_t char_name =
+    ink_names_char_name(compiler, scratch, self, name, name_offset, name_length, mode, string_escapes);
   nk_char_name_kind_t kind = char_name.kind;
   ink_u32_array_t* codes = char_name.codes;
   if (kind != NK_CHAR_NAME_CHAR) {
-    err = ink_compiler_error(compiler, NK_ERR_INVALID_CHAR_CLASS_RANGE, name_offset, name_length);
-    goto leave;
+    ink_compiler_error(compiler, NK_ERR_INVALID_CHAR_CLASS_RANGE, name_offset, name_length);
   }
-  *out_result = codes->items[0];
-  err = NK_SUCCESS;
-leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  returned = codes->items[0];
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }

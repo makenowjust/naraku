@@ -32,6 +32,11 @@ module Kikyo
       def flat = "#{name}(#{args.map(&:flat).join(', ')})"
     end
 
+    Cast = Data.define(:type, :call) do
+      def prec = UNARY
+      def flat = "(#{type})#{call.flat}"
+    end
+
     Braced = Data.define(:type, :fields) do
       def prec = PRIMARY
       def flat = "(#{type}){#{fields.map { |field, value| ".#{field} = #{value.flat}" }.join(', ')}}"
@@ -48,7 +53,7 @@ module Kikyo
     RESERVED = %w[
       auto break case char const continue default do double else enum extern float for goto if inline int long
       register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while
-      bool true false compiler arena scratch scratch_mark self err out_result
+      bool true false compiler arena scratch scratch_mark scratch_frame self err returned rescued
     ].freeze
 
     def self.local_name(name)
@@ -63,6 +68,10 @@ module Kikyo
 
     def call_line(out, prefix, name, args, suffix = ';') = out.statement(prefix, Call.new(name, args.map { text(it) }), suffix)
 
+    def cast_call(type, name, args) = Cast.new(type, Call.new(name, args.map { it.is_a?(String) ? text(it) : it }))
+
+    def cast_line(out, prefix, type, name, args) = out.statement(prefix, cast_call(type, name, args), ';')
+
     def wrap(text, width = 80)
       text.split.each_with_object([+'']) do |word, lines|
         if lines.last.empty? then lines.last << word
@@ -72,24 +81,13 @@ module Kikyo
       end
     end
 
-    def return_on_error(out)
-      out.line('if (err != NK_SUCCESS) {')
-      out.indented { out.line('return err;') }
-      out.line('}')
-    end
-
     def signature(method)
       params = []
       params.push('ink_compiler_t* compiler', 'ink_arena_t* arena') if method.fallible
       params << "#{method.namespace.c_struct}* self" if method.instance? && method.uses_self
       method.params.each { |name, type| params << "#{Types.c_value(type)} #{CCode.local_name(name)}" }
       result = method.return_type
-      if method.fallible
-        params << "#{Types.c_value(result)}* out_result" unless result == Types::VOID
-        ret = 'nk_error_t'
-      else
-        ret = result == Types::VOID ? 'void' : Types.c_value(result)
-      end
+      ret = result == Types::VOID ? 'void' : Types.c_value(result)
       params << 'void' if params.empty?
       [ret, Call.new(method.c_name, params.map { text(it) })]
     end
@@ -123,13 +121,15 @@ module Kikyo
       # Breaks a statement that does not fit as clang-format does.
       def statement(prefix, expr, suffix)
         flat = "#{prefix}#{expr.flat}#{suffix}"
-        return line(flat) if fits?(flat) || !(expr.is_a?(Call) || expr.is_a?(Braced) || expr.is_a?(Chain))
+        return line(flat) if fits?(flat) || !(expr.is_a?(Call) || expr.is_a?(Braced) || expr.is_a?(Chain) || expr.is_a?(Cast))
         return chain(prefix, expr, suffix) if expr.is_a?(Chain)
 
         if prefix.end_with?(' = ') && !prefix.start_with?('.') && fits?("  #{expr.flat}#{suffix}")
           line(prefix.rstrip)
           return indented { line("#{expr.flat}#{suffix}") }
         end
+
+        return cast(prefix, expr, suffix) if expr.is_a?(Cast)
 
         if expr.is_a?(Braced)
           # The comma after the last field keeps clang-format from putting the
@@ -144,6 +144,21 @@ module Kikyo
           expr.args.each_with_index { |arg, i| statement('', arg, i == expr.args.size - 1 ? '' : ',') }
         end
         line(")#{suffix}")
+      end
+
+      # A cast of a call is broken after the cast if the call fits a line, and
+      # in its arguments if not.
+      def cast(prefix, expr, suffix)
+        if prefix.end_with?(' = ') && !fits?("#{prefix}(#{expr.type})")
+          line(prefix.rstrip)
+          return indented { statement('', expr, suffix) }
+        end
+        if fits?("  #{expr.call.flat}#{suffix}")
+          line("#{prefix}(#{expr.type})")
+          return indented { line("#{expr.call.flat}#{suffix}") }
+        end
+
+        statement(prefix, Call.new("(#{expr.type})#{expr.call.name}", expr.call.args), suffix)
       end
 
       # The lines after the first are aligned with the first operand
@@ -164,10 +179,11 @@ module Kikyo
         lines.each { line(it) }
       end
 
+      # clang-format puts no return type of a single keyword on its own line.
       def function_head(type, call, suffix)
         flat = "#{call.flat}#{suffix}"
         return line("#{type} #{flat}") if fits?("#{type} #{flat}")
-        return statement("#{type} ", call, suffix) unless fits?(flat)
+        return statement("#{type} ", call, suffix) if !fits?(flat) || %w[void bool int].include?(type)
 
         line(type)
         line(flat)

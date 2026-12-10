@@ -13,13 +13,8 @@
 #include <naraku/syntax.h>
 
 /** `Tree.of` of the parsed and postprocessed tree. */
-nk_error_t ink_tree_of(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  const ink_parser_t* parser,
-  const nk_node_t* root,
-  ink_tree_t** out_tree
-);
+ink_tree_t*
+ink_tree_of(ink_compiler_t* compiler, ink_arena_t* arena, const ink_parser_t* parser, const nk_node_t* root);
 
 /** The options of `Naraku::Compiler.new`. */
 typedef struct {
@@ -37,14 +32,13 @@ typedef struct {
  * settings, for the tests. The objects of the arenas of `compiler` before the
  * call are freed, and the description is in the first of the arenas after it.
  */
-nk_error_t ink_lower(
+ink_program_desc_t ink_lower(
   ink_compiler_t* compiler,
   const ink_parser_t* parser,
   const nk_node_t* root,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
-  const ink_compile_options_t* options,
-  ink_program_desc_t* out_desc
+  const ink_compile_options_t* options
 );
 
 /**
@@ -52,17 +46,19 @@ nk_error_t ink_lower(
  * `Pipeline.check`; the arenas are freed. The caller frees the program with
  * `nk_program_free`.
  */
-nk_error_t ink_program_of_tree(
+nk_program_t* ink_program_of_tree(
   ink_compiler_t* compiler,
   const ink_parser_t* parser,
   ink_tree_t* tree,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache,
-  const ink_compile_options_t* options,
-  nk_program_t** out_prog
+  const ink_compile_options_t* options
 );
 
-/** `Pipeline.check` in `enc` and the program of the tree of `root`. */
+/**
+ * `Pipeline.check` in `enc` and the program of the tree of `root`, in
+ * `ink_compiler_run`.
+ */
 nk_error_t ink_program_of(
   ink_compiler_t* compiler,
   const ink_parser_t* parser,

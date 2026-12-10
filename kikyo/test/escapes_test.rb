@@ -201,25 +201,19 @@ class EscapesTest < Minitest::Test
       def copy(a) = a.dup
     RUBY
     assert_includes c, <<~C
-      ) {
-        nk_error_t err;
+      ink_u32_array_t* ink_sample_odd(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_array_t* a) {
         ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
         ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-        ink_u32_array_t* t = NULL;
-        err = ink_u32_array_new(compiler, scratch, &t);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
-        ink_u32_array_t* out = NULL;
-        err = ink_u32_array_new(compiler, arena, &out);
+        ink_u32_array_t* returned = NULL;
+        ink_u32_array_t* t = ink_u32_array_new(compiler, scratch);
+        ink_u32_array_t* out = ink_u32_array_new(compiler, arena);
     C
-    assert_includes c, 'err = ink_u32_array_push(compiler, scratch, t, item);'
-    assert_includes c, 'err = ink_u32_array_push(compiler, arena, out, item);'
-    assert_includes c, "  *out_result = out;\n  err = NK_SUCCESS;\nleave:\n  return ink_compiler_leave(scratch, scratch_mark, err);\n}"
+    assert_includes c, 'ink_u32_array_push(compiler, scratch, t, item);'
+    assert_includes c, 'ink_u32_array_push(compiler, arena, out, item);'
+    assert_includes c, "  returned = out;\n  ink_arena_release(scratch, scratch_mark);\n  return returned;\n}"
     assert_includes c, <<~C
-      nk_error_t
-      ink_sample_copy(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_array_t* a, ink_u32_array_t** out_result) {
-        return ink_u32_array_dup(compiler, arena, a, out_result);
+      ink_u32_array_t* ink_sample_copy(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_array_t* a) {
+        return ink_u32_array_dup(compiler, arena, a);
       }
     C
   end

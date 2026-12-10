@@ -23,7 +23,7 @@ class ViewsTest < Minitest::Test
       #: (C::Encoding enc, C::EncodingCache cache, C::case_fold_t cf) -> Array[u32]
       def cached(enc, cache, cf) = C.encoding_fold_classes_cached(enc, C::CHARSET_COMPAT, cf, cache)
     RUBY
-    assert_includes c, 'ink_u32_array_view(compiler, arena, classes, classes_len, out_result)'
+    assert_includes c, 'ink_u32_array_view(compiler, arena, classes, classes_len);'
   end
 
   def test_a_copy_of_a_view_written
@@ -153,7 +153,7 @@ class ViewsTest < Minitest::Test
       #: (C::Encoding enc, C::EncodingCache cache, C::char_prop_t prop) -> u32
       def f(enc, cache, prop) = C.encoding_prop_ranges_cached(enc, C::CHARSET_COMPAT, prop, cache)[0].last
     RUBY
-    assert_includes c, 'err = ink_range_array_view(compiler, scratch, ranges.ranges, ranges.len, &encoding_prop_ranges_cached);'
+    assert_includes c, 'encoding_prop_ranges_cached = ink_range_array_view(compiler, scratch, ranges.ranges, ranges.len);'
     error = assert_raises(Kikyo::Error) { emit(<<~RUBY) }
       #: (C::Encoding enc, C::EncodingCache cache, C::char_prop_t prop) -> void
       def f(enc, cache, prop)

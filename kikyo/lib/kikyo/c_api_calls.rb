@@ -86,10 +86,10 @@ module Kikyo
 
     def c_error_check(ir)
       rescued = @rescued if @rescued&.call.equal?(ir)
-      return return_on_error(@out) unless rescued
-
       @out.line('if (err != NK_SUCCESS) {')
       @out.indented do
+        next throw_statement(text('err')) unless rescued
+
         exception = rescued.exception
         if exception && reads?(rescued.handler, exception)
           @declared[exception] = true
@@ -182,7 +182,7 @@ module Kikyo
       when :capped
         cap = inputs[output.cap][0]
         array = operand(lvalue_text(lvalue), PRIMARY)
-        call_checked(Call.new(array_fn(output.type, :new_capacity), [text('compiler'), @c_call_arena, cap, text(address_of(lvalue))]))
+        @out.statement("#{lvalue} = ", Call.new(array_fn(output.type, :new_capacity), [text('compiler'), @c_call_arena, cap]), ';')
         after << (lambda do |total|
           total = text("#{operand(total, PRIMARY)}.written") if output.total == :written
           @out.line("#{array}->len = #{operand(total, RELATIONAL + 1)} < #{operand(cap, RELATIONAL + 1)} ? " \
@@ -194,7 +194,7 @@ module Kikyo
         @out.line("#{Types.c_value(output.elem)} #{items}[#{output.fixed}];")
         after << (lambda do |count|
           assert_line("#{operand(count, RELATIONAL + 1)} <= #{output.fixed}")
-          call_checked(Call.new(array_fn(output.type, :from), [text('compiler'), @c_call_arena, text(items), count, text(address_of(lvalue))]))
+          @out.statement("#{lvalue} = ", Call.new(array_fn(output.type, :from), [text('compiler'), @c_call_arena, text(items), count]), ';')
         end)
         text(items)
       when :view
@@ -204,23 +204,22 @@ module Kikyo
         @out.line("const #{Types.c_value(output.elem)}* #{items} = NULL;")
         @out.line("size_t #{len} = 0;")
         after << (lambda do |_|
-          call_checked(Call.new(array_fn(output.type, :view), [text('compiler'), @c_call_arena, text(items), text(len), text(address_of(lvalue))]))
+          @out.statement("#{lvalue} = ", Call.new(array_fn(output.type, :view), [text('compiler'), @c_call_arena, text(items), text(len)]), ';')
         end)
         [text("&#{items}", UNARY), text("&#{len}", UNARY)]
       when :ranges
         ranges = temp_name(output.param.name.delete_prefix('out_'))
         @out.line("nk_ranges_t #{ranges} = {0};")
         after << (lambda do |_|
-          call_checked(Call.new(array_fn(output.type, :view),
-                                [text('compiler'), @c_call_arena, text("#{ranges}.ranges"), text("#{ranges}.len"), text(address_of(lvalue))]))
+          view = Call.new(array_fn(output.type, :view), [text('compiler'), @c_call_arena, text("#{ranges}.ranges"), text("#{ranges}.len")])
+          @out.statement("#{lvalue} = ", view, ';')
         end)
         text("&#{ranges}", UNARY)
       when :strings
         strings = temp_name(output.param.name.delete_prefix('out_'))
         @out.line("nk_strings_t #{strings} = {0};")
         after << (lambda do |_|
-          call_checked(Call.new(array_fn(Types.storage(output.type), :of_strings),
-                                [text('compiler'), @c_call_arena, text(strings), text(address_of(lvalue))]))
+          @out.statement("#{lvalue} = ", Call.new(array_fn(Types.storage(output.type), :of_strings), [text('compiler'), @c_call_arena, text(strings)]), ';')
         end)
         text("&#{strings}", UNARY)
       else text(address_of(lvalue), UNARY)

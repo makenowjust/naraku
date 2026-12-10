@@ -4,24 +4,21 @@
 #include <naraku/internal/compiler.h>
 
 static size_t ink_pattern_checks_call_target(ink_pattern_checks_t* self, uint32_t num);
-static nk_error_t
-ink_pattern_checks_check_keeps(ink_compiler_t* compiler, ink_arena_t* arena, ink_pattern_checks_t* self);
-static nk_error_t ink_pattern_checks_reaches_keep(
+static void ink_pattern_checks_check_keeps(ink_compiler_t* compiler, ink_arena_t* arena, ink_pattern_checks_t* self);
+static bool ink_pattern_checks_reaches_keep(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_pattern_checks_t* self,
-  ink_tree_node_t node,
-  bool* out_result
+  ink_tree_node_t node
 );
 static bool ink_pattern_checks_lookaround(nk_assertion_type_t type);
-static nk_error_t ink_pattern_checks_check_recursion(
+static void ink_pattern_checks_check_recursion(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_pattern_checks_t* self,
   size_t call
 );
-static nk_error_t
-ink_pattern_checks_check_names(ink_compiler_t* compiler, ink_arena_t* arena, ink_pattern_checks_t* self);
+static void ink_pattern_checks_check_names(ink_compiler_t* compiler, ink_arena_t* arena, ink_pattern_checks_t* self);
 
 void ink_pattern_checks_init(ink_pattern_checks_t* self, ink_tree_t* tree, ink_names_t* names, ink_char_sets_t* sets) {
   self->tree = tree;
@@ -29,57 +26,39 @@ void ink_pattern_checks_init(ink_pattern_checks_t* self, ink_tree_t* tree, ink_n
   self->char_sets = sets;
 }
 
-nk_error_t
-ink_pattern_checks_check(ink_compiler_t* compiler, ink_arena_t* arena, ink_pattern_checks_t* self, size_t recursion) {
-  nk_error_t err;
-  err = ink_pattern_checks_check_keeps(compiler, arena, self);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = ink_pattern_checks_check_recursion(compiler, arena, self, recursion);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  return ink_pattern_checks_check_names(compiler, arena, self);
-}
-
-nk_error_t ink_pattern_checks_warnings(
+void ink_pattern_checks_check(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_pattern_checks_t* self,
-  ink_pattern_checks_warning_array_t** out_result
+  size_t recursion
 ) {
-  nk_error_t err;
+  ink_pattern_checks_check_keeps(compiler, arena, self);
+  ink_pattern_checks_check_recursion(compiler, arena, self, recursion);
+  ink_pattern_checks_check_names(compiler, arena, self);
+}
+
+ink_pattern_checks_warning_array_t*
+ink_pattern_checks_warnings(ink_compiler_t* compiler, ink_arena_t* arena, ink_pattern_checks_t* self) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_pattern_checks_warning_array_t* returned = NULL;
   ink_tree_class_expr_t expr = (ink_tree_class_expr_t){0};
-  ink_pattern_checks_warning_array_t* warnings = NULL;
-  err = ink_pattern_checks_warning_array_new(compiler, arena, &warnings);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_pattern_checks_warning_array_t* warnings = ink_pattern_checks_warning_array_new(compiler, arena);
   ink_tree_node_array_t* nodes = self->tree->nodes;
   for (size_t i = 0; i < nodes->len; i++) {
     ink_tree_node_t node = nodes->items[i];
     if (node.type != NK_NODE_TYPE_CHAR_CLASS) {
       continue;
     }
-    ink_usize_array_t* found = NULL;
-    err = ink_char_sets_duplicates(compiler, arena, self->char_sets, self->tree, i, &found);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
-    ink_usize_array_t* complements = NULL;
-    err = ink_char_sets_complements_of_strings(compiler, scratch, self->char_sets, self->tree, i, &complements);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_usize_array_t* found = ink_char_sets_duplicates(compiler, arena, self->char_sets, self->tree, i);
+    ink_usize_array_t* complements =
+      ink_char_sets_complements_of_strings(compiler, scratch, self->char_sets, self->tree, i);
     size_t d = 0;
     size_t c = 0;
     while (d < found->len || c < complements->len) {
       if (c == complements->len || (d < found->len && found->items[d] <= complements->items[c])) {
         expr = self->tree->exprs->items[found->items[d]];
-        err = ink_pattern_checks_warning_array_push(
+        ink_pattern_checks_warning_array_push(
           compiler,
           arena,
           warnings,
@@ -89,14 +68,11 @@ nk_error_t ink_pattern_checks_warnings(
             .length = expr.span_length,
           }
         );
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
         INK_ASSERT(d <= SIZE_MAX - 1);
         d += 1;
       } else {
         expr = self->tree->exprs->items[complements->items[c]];
-        err = ink_pattern_checks_warning_array_push(
+        ink_pattern_checks_warning_array_push(
           compiler,
           arena,
           warnings,
@@ -106,18 +82,14 @@ nk_error_t ink_pattern_checks_warnings(
             .length = expr.span_length,
           }
         );
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
         INK_ASSERT(c <= SIZE_MAX - 1);
         c += 1;
       }
     }
   }
-  *out_result = warnings;
-  err = NK_SUCCESS;
-leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  returned = warnings;
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
 static size_t ink_pattern_checks_call_target(ink_pattern_checks_t* self, uint32_t num) {
@@ -128,58 +100,38 @@ static size_t ink_pattern_checks_call_target(ink_pattern_checks_t* self, uint32_
  * `\K` in a lookaround, or in a group that a call in it reaches, is an
  * error, so that a match does not begin after its end or before the search.
  */
-static nk_error_t
-ink_pattern_checks_check_keeps(ink_compiler_t* compiler, ink_arena_t* arena, ink_pattern_checks_t* self) {
-  nk_error_t err;
+static void ink_pattern_checks_check_keeps(ink_compiler_t* compiler, ink_arena_t* arena, ink_pattern_checks_t* self) {
   size_t lookaround_end = 0;
   ink_tree_node_array_t* nodes = self->tree->nodes;
   for (size_t i = 0; i < nodes->len; i++) {
     ink_tree_node_t node = nodes->items[i];
     if (i < lookaround_end) {
-      bool reaches_keep = false;
-      err = ink_pattern_checks_reaches_keep(compiler, arena, self, node, &reaches_keep);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+      bool reaches_keep = ink_pattern_checks_reaches_keep(compiler, arena, self, node);
       if (reaches_keep) {
-        return ink_compiler_error(compiler, NK_ERR_KEEP_IN_LOOKAROUND, node.span_offset, node.span_length);
+        ink_compiler_error(compiler, NK_ERR_KEEP_IN_LOOKAROUND, node.span_offset, node.span_length);
       }
     } else if (node.type == NK_NODE_TYPE_ASSERTION && ink_pattern_checks_lookaround(node.assertion_type)) {
       lookaround_end = node.subtree_end;
     }
   }
-  return NK_SUCCESS;
 }
 
-static nk_error_t ink_pattern_checks_reaches_keep(
+static bool ink_pattern_checks_reaches_keep(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_pattern_checks_t* self,
-  ink_tree_node_t node,
-  bool* out_result
+  ink_tree_node_t node
 ) {
-  nk_error_t err;
   if (node.type == NK_NODE_TYPE_KEEP) {
-    *out_result = true;
-    return NK_SUCCESS;
+    return true;
   }
   bool both = node.type == NK_NODE_TYPE_CALL;
   if (both) {
-    bool keep_reachable = false;
-    err = ink_tree_keep_reachable(
-      compiler,
-      arena,
-      self->tree,
-      ink_pattern_checks_call_target(self, node.capture_num),
-      &keep_reachable
-    );
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    bool keep_reachable =
+      ink_tree_keep_reachable(compiler, arena, self->tree, ink_pattern_checks_call_target(self, node.capture_num));
     both = keep_reachable;
   }
-  *out_result = both;
-  return NK_SUCCESS;
+  return both;
 }
 
 static bool ink_pattern_checks_lookaround(nk_assertion_type_t type) {
@@ -194,7 +146,7 @@ static bool ink_pattern_checks_lookaround(nk_assertion_type_t type) {
   }
 }
 
-static nk_error_t ink_pattern_checks_check_recursion(
+static void ink_pattern_checks_check_recursion(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_pattern_checks_t* self,
@@ -202,18 +154,16 @@ static nk_error_t ink_pattern_checks_check_recursion(
 ) {
   (void)arena;
   if (call == SIZE_MAX) {
-    return NK_SUCCESS;
+    return;
   }
   ink_tree_node_t node = self->tree->nodes->items[call];
-  return ink_compiler_error(compiler, NK_ERR_RECURSION_AT_SAME_POSITION, node.span_offset, node.span_length);
+  ink_compiler_error(compiler, NK_ERR_RECURSION_AT_SAME_POSITION, node.span_offset, node.span_length);
 }
 
 /**
  * In the order of the pattern, so that the first error is given.
  */
-static nk_error_t
-ink_pattern_checks_check_names(ink_compiler_t* compiler, ink_arena_t* arena, ink_pattern_checks_t* self) {
-  nk_error_t err;
+static void ink_pattern_checks_check_names(ink_compiler_t* compiler, ink_arena_t* arena, ink_pattern_checks_t* self) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_tree_class_expr_t expr = (ink_tree_class_expr_t){0};
@@ -222,10 +172,8 @@ ink_pattern_checks_check_names(ink_compiler_t* compiler, ink_arena_t* arena, ink
     ink_tree_node_t node = nodes->items[i];
     switch (node.type) {
       case NK_NODE_TYPE_CHAR_PROP:
-      {
         expr = self->tree->exprs->items[node.expr];
-        ink_names_prop_name_t prop = (ink_names_prop_name_t){0};
-        err = ink_names_prop(
+        ink_names_prop(
           compiler,
           arena,
           self->names,
@@ -234,19 +182,12 @@ ink_pattern_checks_check_names(ink_compiler_t* compiler, ink_arena_t* arena, ink
           expr.name_length,
           node.charset_mode,
           node.class_sets,
-          node.string_escapes,
-          &prop
+          node.string_escapes
         );
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
         break;
-      }
       case NK_NODE_TYPE_CHAR_NAME:
-      {
         expr = self->tree->exprs->items[node.expr];
-        ink_names_char_name_t char_name = (ink_names_char_name_t){0};
-        err = ink_names_char_name(
+        ink_names_char_name(
           compiler,
           scratch,
           self->names,
@@ -254,25 +195,15 @@ ink_pattern_checks_check_names(ink_compiler_t* compiler, ink_arena_t* arena, ink
           expr.name_offset,
           expr.name_length,
           node.charset_mode,
-          node.string_escapes,
-          &char_name
+          node.string_escapes
         );
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
         break;
-      }
       case NK_NODE_TYPE_CHAR_CLASS:
-        err = ink_char_sets_check_names(compiler, arena, self->char_sets, self->tree, i, node.class_sets);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
+        ink_char_sets_check_names(compiler, arena, self->char_sets, self->tree, i, node.class_sets);
         break;
       default:
         break;
     }
   }
-  err = NK_SUCCESS;
-leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_arena_release(scratch, scratch_mark);
 }

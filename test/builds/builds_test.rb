@@ -125,6 +125,18 @@ class BuildsTest < Minitest::Test
     assert_none direct, 'some objects built with NARAKU_XALLOCATOR call the allocator of the C library'
   end
 
+  def test_xallocator_objects_jump_by_the_host
+    build('xallocator')
+    dir = directory('xallocator')
+    objects = variables('xallocator', 'OBJECTS').fetch('OBJECTS')
+    undefined = symbols(dir, objects, '-u')
+    direct = undefined.filter_map do |file, _, name|
+      "#{from_root(dir, file)} calls #{name}" if name.match?(/\A_?(longjmp|_longjmp|siglongjmp)\z/)
+    end
+    assert_none direct, 'some objects built with NARAKU_XJMP call longjmp of the C library'
+    assert(undefined.any? { |_, _, name| name.match?(/\A_?counting_longjmp\z/) }, 'no object jumps by NARAKU_XLONGJMP')
+  end
+
   def test_scheme_objects_do_not_allocate
     dir = directory('xallocator')
     allocating = symbols(dir, scheme_objects, '-u').filter_map do |file, _, name|

@@ -60,6 +60,9 @@ void ink_compiler_init(ink_compiler_t* compiler, size_t size_limit) {
   compiler->stage = INK_COMPILER_NO_STAGE;
   compiler->size_limit = size_limit;
   drop_copies(compiler);
+  compiler->rescue = NULL;
+  compiler->frames = NULL;
+  compiler->thrown = NK_SUCCESS;
   compiler->error_code = NK_SUCCESS;
   compiler->error_offset = 0;
   compiler->error_length = 0;
@@ -74,6 +77,33 @@ void ink_compiler_free(ink_compiler_t* compiler) {
   drop_copies(compiler);
 }
 
+nk_error_t ink_compiler_run(ink_compiler_t* compiler, ink_compiler_body_t body, void* context) {
+  ink_compiler_rescue_t rescue = {.prev = compiler->rescue, .frames = compiler->frames};
+  compiler->rescue = &rescue;
+  if (NARAKU_XSETJMP(rescue.env) == 0) {
+    body(compiler, context);
+    INK_ASSERT(compiler->rescue == &rescue && compiler->frames == rescue.frames);
+    compiler->rescue = rescue.prev;
+    return NK_SUCCESS;
+  }
+  return compiler->thrown;
+}
+
+void ink_compiler_throw(ink_compiler_t* compiler, nk_error_t code) {
+  ink_compiler_rescue_t* rescue = compiler->rescue;
+  INK_ASSERT(rescue != NULL && code != NK_SUCCESS);
+  // The frames are released before the jump, which leaves the memory that they are in.
+  for (ink_compiler_frame_t* frame = compiler->frames; frame != rescue->frames; frame = frame->prev) {
+    ink_arena_release(frame->arena, frame->mark);
+  }
+  compiler->frames = rescue->frames;
+  compiler->rescue = rescue->prev;
+  compiler->thrown = code;
+  NARAKU_XLONGJMP(rescue->env, 1);
+  // That of the host may not be declared not to return.
+  __builtin_unreachable();
+}
+
 void ink_compiler_begin_stage(ink_compiler_t* compiler) {
   INK_ASSERT(compiler->stage == INK_COMPILER_NO_STAGE);
   for (size_t i = 0; i < 2; i++) {
@@ -81,16 +111,6 @@ void ink_compiler_begin_stage(ink_compiler_t* compiler) {
     init_arena(compiler, &compiler->arenas[i], 0);
   }
   compiler->stage = INK_COMPILER_RUNNING_STAGE;
-}
-
-void ink_compiler_fail_stage(ink_compiler_t* compiler) {
-  INK_ASSERT(compiler->stage == INK_COMPILER_RUNNING_STAGE);
-  for (size_t i = 0; i < 2; i++) {
-    ink_arena_free(&compiler->arenas[i]);
-    compiler->arenas[i] = compiler->caller_arenas[i];
-    init_arena(compiler, &compiler->caller_arenas[i], 0);
-  }
-  compiler->stage = INK_COMPILER_NO_STAGE;
 }
 
 void ink_compiler_copy_stage(ink_compiler_t* compiler) {
@@ -113,24 +133,31 @@ void ink_compiler_end_stage(ink_compiler_t* compiler) {
   drop_copies(compiler);
 }
 
-nk_error_t ink_compiler_error(ink_compiler_t* compiler, nk_error_t code, size_t offset, size_t length) {
+void ink_compiler_error(ink_compiler_t* compiler, nk_error_t code, size_t offset, size_t length) {
   compiler->error_code = code;
   compiler->error_offset = offset;
   compiler->error_length = length;
-  return code;
+  ink_compiler_throw(compiler, code);
 }
 
-nk_error_t ink_compiler_alloc_slow(ink_compiler_t* compiler, ink_arena_t* arena, size_t size, void** out_ptr) {
+static void check(ink_compiler_t* compiler, nk_error_t err) {
+  if (err != NK_SUCCESS) {
+    ink_compiler_throw(compiler, err);
+  }
+}
+
+void* ink_compiler_alloc_slow(ink_compiler_t* compiler, ink_arena_t* arena, size_t size) {
   if (size < arena->run_size) {
-    *out_ptr = ink_arena_take_run(arena, ink_arena_align_up(size == 0 ? 1 : size));
-    return NK_SUCCESS;
+    return ink_arena_take_run(arena, ink_arena_align_up(size == 0 ? 1 : size));
   }
   limit_arena(compiler, arena, size);
-  return ink_arena_alloc(arena, size, out_ptr);
+  void* ptr;
+  check(compiler, ink_arena_alloc(arena, size, &ptr));
+  return ptr;
 }
 
 // Kept out of `ink_compiler_grow` so that its fast paths have a small frame.
-static __attribute__((noinline)) nk_error_t grow_slow(
+static __attribute__((noinline)) void grow_slow(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   void** items,
@@ -141,15 +168,11 @@ static __attribute__((noinline)) nk_error_t grow_slow(
 ) {
   limit_arena(compiler, arena, new_size);
   // The items of an array that the scratch arena has may grow in the other.
-  nk_error_t err = ink_arena_grow_either(arena, ink_compiler_scratch(compiler, arena), items, old_size, new_size);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  check(compiler, ink_arena_grow_either(arena, ink_compiler_scratch(compiler, arena), items, old_size, new_size));
   *cap = new_cap;
-  return NK_SUCCESS;
 }
 
-nk_error_t ink_compiler_grow(
+void ink_compiler_grow(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   void** items,
@@ -158,19 +181,19 @@ nk_error_t ink_compiler_grow(
   size_t item_size
 ) {
   if (min_cap <= *cap) {
-    return NK_SUCCESS;
+    return;
   }
 
   size_t new_cap = *cap < 2 ? 2 : *cap;
   while (new_cap < min_cap) {
     if (new_cap > SIZE_MAX / 2) {
-      return NK_ERR_MEMORY_ALLOCATION_FAILED;
+      ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
     }
     new_cap *= 2;
   }
   size_t new_size;
   if (__builtin_mul_overflow(new_cap, item_size, &new_size)) {
-    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+    ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
   }
   size_t old_size = *cap * item_size;
   size_t aligned_size = ink_arena_align_up(new_size);
@@ -179,12 +202,12 @@ nk_error_t ink_compiler_grow(
     if (new_size < arena->run_size) {
       *items = ink_arena_take_run(arena, aligned_size);
       *cap = new_cap;
-      return NK_SUCCESS;
+      return;
     }
     if (ink_arena_fits(arena, new_size) && ink_arena_no_free_object(arena, aligned_size)) {
       *items = ink_arena_bump(arena, aligned_size);
       *cap = new_cap;
-      return NK_SUCCESS;
+      return;
     }
   } else if (
     // The last object of the first chunk grows where it is, as in `ink_arena_grow_either`.
@@ -195,9 +218,9 @@ nk_error_t ink_compiler_grow(
     INK_ARENA_UNPOISON((unsigned char*)chunk->data + chunk->used, used - chunk->used);
     chunk->used = used;
     *cap = new_cap;
-    return NK_SUCCESS;
+    return;
   }
-  return grow_slow(compiler, arena, items, cap, new_cap, old_size, new_size);
+  grow_slow(compiler, arena, items, cap, new_cap, old_size, new_size);
 }
 
 #define SORT_RUN 16
@@ -317,7 +340,7 @@ static void merge(
   memcpy(dst + k * size, src + j * size, (hi - j) * size);
 }
 
-nk_error_t ink_compiler_sort(
+void ink_compiler_sort(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   void* items,
@@ -332,23 +355,17 @@ nk_error_t ink_compiler_sort(
     sorted++;
   }
   if (sorted >= len) {
-    return NK_SUCCESS;
+    return;
   }
   if (reverse_descending(data, len, sorted, item_size, compare, context)) {
-    return NK_SUCCESS;
+    return;
   }
 
   // The items are in memory, so that their size does not overflow.
   size_t bytes = len * item_size;
-  ink_arena_mark_t mark = ink_arena_mark(arena);
-  void* scratch;
-  nk_error_t err = ink_compiler_alloc(compiler, arena, bytes, &scratch);
-  if (err != NK_SUCCESS) {
-    ink_arena_release(arena, mark);
-    return err;
-  }
-
-  unsigned char* room = scratch;
+  ink_compiler_frame_t frame;
+  ink_compiler_enter(compiler, &frame, arena);
+  unsigned char* room = ink_compiler_alloc(compiler, arena, bytes);
   for (size_t lo = 0; lo < len; lo += SORT_RUN) {
     insertion_sort(data + lo * item_size, len - lo < SORT_RUN ? len - lo : SORT_RUN, item_size, compare, context, room);
   }
@@ -371,8 +388,7 @@ nk_error_t ink_compiler_sort(
   if (src != data) {
     memcpy(data, src, bytes);
   }
-  ink_arena_release(arena, mark);
-  return NK_SUCCESS;
+  ink_compiler_leave(compiler, &frame);
 }
 
 size_t ink_compiler_bsearch_index(
@@ -442,7 +458,7 @@ static void put_slot(size_t* items, size_t mask, uint64_t hash, size_t index) {
   items[i] = index + 1;
 }
 
-nk_error_t ink_compiler_table_add(
+void ink_compiler_table_add(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_compiler_slots_t* slots,
@@ -456,15 +472,11 @@ nk_error_t ink_compiler_table_add(
     size_t new_len = slots->len == 0 ? 8 : slots->len;
     while (len > new_len / 2) {
       if (new_len > SIZE_MAX / sizeof(size_t) / 2) {
-        return NK_ERR_MEMORY_ALLOCATION_FAILED;
+        ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
       }
       new_len *= 2;
     }
-    void* items;
-    nk_error_t err = ink_compiler_alloc(compiler, arena, new_len * sizeof(size_t), &items);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    size_t* items = ink_compiler_alloc(compiler, arena, new_len * sizeof(size_t));
     memset(items, 0, new_len * sizeof(size_t));
     for (size_t i = 0; i + 1 < len; i++) {
       put_slot(items, new_len - 1, hash(data + i * entry_size), i);
@@ -476,7 +488,6 @@ nk_error_t ink_compiler_table_add(
     slots->len = new_len;
   }
   put_slot(slots->items, slots->len - 1, hash(data + (len - 1) * entry_size), len - 1);
-  return NK_SUCCESS;
 }
 
 // The table has a free entry, as it is at most half full.
@@ -490,24 +501,21 @@ static ink_compiler_copied_t* copied_entry(const ink_compiler_t* compiler, const
   }
 }
 
-static nk_error_t grow_copies(ink_compiler_t* compiler) {
+static void grow_copies(ink_compiler_t* compiler) {
   if (compiler->copies_len == 0) {
     memset(compiler->first_copies, 0, sizeof(compiler->first_copies));
     compiler->copies = compiler->first_copies;
     compiler->copies_len = INK_COMPILER_FIRST_COPIES;
-    return NK_SUCCESS;
+    return;
   }
   if (compiler->copies_len > SIZE_MAX / sizeof(ink_compiler_copied_t) / 2) {
-    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+    ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
   }
   size_t new_len = compiler->copies_len * 2;
   ink_arena_t* arena = &compiler->stage_arenas[0];
   limit_arena(compiler, arena, new_len * sizeof(ink_compiler_copied_t));
   void* entries;
-  nk_error_t err = ink_arena_calloc(arena, new_len * sizeof(ink_compiler_copied_t), &entries);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  check(compiler, ink_arena_calloc(arena, new_len * sizeof(ink_compiler_copied_t), &entries));
   ink_compiler_copied_t* old = compiler->copies;
   size_t old_len = compiler->copies_len;
   compiler->copies = (ink_compiler_copied_t*)entries;
@@ -520,59 +528,43 @@ static nk_error_t grow_copies(ink_compiler_t* compiler) {
   if (old != compiler->first_copies) {
     ink_arena_put_back(arena, old, old_len * sizeof(ink_compiler_copied_t));
   }
-  return NK_SUCCESS;
 }
 
-nk_error_t ink_compiler_copy(
+void* ink_compiler_copy(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   const void* object,
   size_t size,
-  void** out_copy,
   bool* out_fresh
 ) {
-  *out_copy = NULL;
   *out_fresh = false;
   if (object == NULL) {
-    return NK_SUCCESS;
+    return NULL;
   }
   INK_ASSERT(compiler->stage == INK_COMPILER_COPYING_STAGE);
   ink_compiler_copied_t* entry = NULL;
   if (compiler->copies_len > 0) {
     entry = copied_entry(compiler, object);
     if (entry->object != NULL) {
-      *out_copy = entry->copy;
-      return NK_SUCCESS;
+      return entry->copy;
     }
   }
   if (compiler->num_copies + 1 > compiler->copies_len / 2) {
-    nk_error_t err = grow_copies(compiler);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    grow_copies(compiler);
     entry = copied_entry(compiler, object);
   }
-  void* copy;
-  nk_error_t err = ink_compiler_alloc(compiler, arena, size, &copy);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  void* copy = ink_compiler_alloc(compiler, arena, size);
   if (size > 0) {
     memcpy(copy, object, size);
   }
   *entry = (ink_compiler_copied_t){.object = object, .copy = copy};
   compiler->num_copies++;
-  *out_copy = copy;
   *out_fresh = true;
-  return NK_SUCCESS;
+  return copy;
 }
 
-nk_error_t
-ink_compiler_dup(ink_compiler_t* compiler, ink_arena_t* arena, const void* bytes, size_t size, void** out_copy) {
-  nk_error_t err = ink_compiler_alloc(compiler, arena, size, out_copy);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  memcpy(*out_copy, bytes, size);
-  return NK_SUCCESS;
+void* ink_compiler_dup(ink_compiler_t* compiler, ink_arena_t* arena, const void* bytes, size_t size) {
+  void* copy = ink_compiler_alloc(compiler, arena, size);
+  memcpy(copy, bytes, size);
+  return copy;
 }

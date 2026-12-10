@@ -48,6 +48,21 @@ module Kikyo
       propagate(calls, :c_errors) { true }
       propagate(calls, :uses_self) { |call| call.callee.instance? && call.receiver.nil? }
       propagate_exceptions(calls, rescued)
+      mark_rescued(calls, rescued.keys.map(&:callee))
+    end
+
+    # The errors before a `rescue` release the scratch arenas of the methods
+    # that they leave. A stage is not among them, as no translated method calls
+    # a method that runs a stage.
+    def mark_rescued(calls, bodies)
+      queue = bodies.dup
+      until queue.empty?
+        method = queue.shift
+        next if method.rescued
+
+        method.rescued = true
+        calls.fetch(method, []).each { queue << it.callee }
+      end
     end
 
     def propagate_exceptions(calls, rescued)

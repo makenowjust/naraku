@@ -74,7 +74,9 @@ The available types are:
 
 ## Generated C
 
-A method that may fail or that clears a collection becomes a function that returns `nk_error_t`, and gives its value, if any, through its last parameter.
+A method that may fail, allocate or clear a collection takes the compiler and an arena, and returns its value.
+An error, of the pattern or of the C API, goes to the latest `ink_compiler_run` by `ink_compiler_throw`, which releases on the way what the functions that the run covers have allocated in their other arenas.
+A `rescue` of exception classes runs the call that it covers in `ink_compiler_run`.
 
 Kikyo allocates each object in the arena that the caller passes if the object may outlive the function, and otherwise in another arena, where it releases what it allocated when it returns.
 

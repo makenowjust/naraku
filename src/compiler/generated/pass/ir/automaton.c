@@ -3,246 +3,160 @@
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/compiler.h>
 
-static nk_error_t ink_automaton_to_a_body(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  ink_automaton_nfa_optional_t* out_result
-);
-static nk_error_t ink_automaton_reusable(
+static ink_automaton_nfa_optional_t
+ink_automaton_to_a_body(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self);
+static bool ink_automaton_reusable(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   size_t entry,
   size_t index,
-  ink_usize_array_array_t* successors,
-  bool* out_result
+  ink_usize_array_array_t* successors
 );
 static size_t ink_automaton_new_visit(ink_automaton_t* self);
 static bool ink_automaton_reads_groups_or_start(ink_ir_op_t op);
-static nk_error_t ink_automaton_absence_automata(
+static ink_automaton_absence_automata_optional_t ink_automaton_absence_automata(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   size_t entry,
   size_t index,
   bool backward,
-  size_t room,
-  ink_automaton_absence_automata_optional_t* out_result
+  size_t room
 );
-static nk_error_t ink_automaton_contents_automata_body(
+static ink_automaton_absence_automata_optional_t ink_automaton_contents_automata_body(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   size_t entry,
-  size_t room,
-  ink_automaton_absence_automata_optional_t* out_result
+  size_t room
 );
-static nk_error_t ink_automaton_contents_automata(
+static ink_automaton_absence_automata_optional_t ink_automaton_contents_automata(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   size_t entry,
-  size_t room,
-  ink_automaton_absence_automata_optional_t* out_result
+  size_t room
 );
-static nk_error_t ink_automaton_append(
+static size_t ink_automaton_append(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_state_array_t* all,
-  ink_automaton_rooted_t automaton,
-  size_t* out_result
+  ink_automaton_rooted_t automaton
 );
-static nk_error_t
+static void
 ink_automaton_check_constructions(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t entry);
 static bool ink_automaton_supported(ink_automaton_t* self, ink_ir_op_t op);
-static nk_error_t ink_automaton_reverse_of_body(
+static ink_automaton_rooted_t ink_automaton_reverse_of_body(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   ink_automaton_state_array_t* states,
-  size_t start,
-  ink_automaton_rooted_t* out_result
+  size_t start
 );
-static nk_error_t ink_automaton_reverse_of(
+static ink_automaton_rooted_t ink_automaton_reverse_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   ink_automaton_state_array_t* states,
-  size_t start,
-  ink_automaton_rooted_t* out_result
+  size_t start
 );
-static nk_error_t ink_automaton_add_search(
+static size_t ink_automaton_add_search(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   ink_automaton_state_array_t* states,
-  size_t start,
-  size_t* out_result
+  size_t start
 );
-static nk_error_t ink_automaton_nfa_states(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_state_array_t* states,
-  ink_alphabet_nfa_state_array_t** out_result
-);
-static nk_error_t
-ink_automaton_nfa_op(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_op_t op, ink_nfa_op_t* out_result);
+static ink_alphabet_nfa_state_array_t*
+ink_automaton_nfa_states(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_state_array_t* states);
+static ink_nfa_op_t ink_automaton_nfa_op(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_op_t op);
 static bool ink_automaton_absence_end(ink_automaton_t* self, ink_ir_term_t term);
-static nk_error_t ink_automaton_forward(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  size_t entry,
-  ink_automaton_rooted_t* out_result
-);
-static nk_error_t ink_automaton_new_state(
+static ink_automaton_rooted_t
+ink_automaton_forward(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t entry);
+static size_t ink_automaton_new_state(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   ink_automaton_op_t op,
   size_t arg,
   size_t nxt,
-  size_t alt,
-  size_t* out_result
+  size_t alt
 );
-static nk_error_t ink_automaton_block_state(
+static size_t ink_automaton_block_state(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   size_t block,
-  size_t ctx,
-  size_t* out_result
+  size_t ctx
 );
-static nk_error_t ink_automaton_new_block_state(
+static size_t ink_automaton_new_block_state(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   size_t block,
-  size_t ctx,
-  size_t* out_result
+  size_t ctx
 );
-static nk_error_t ink_automaton_within(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  size_t ctx,
-  size_t block,
-  size_t* out_result
-);
-static nk_error_t ink_automaton_repeat_region(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  size_t repeat,
-  size_t* out_result
-);
+static size_t
+ink_automaton_within(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t ctx, size_t block);
+static size_t
+ink_automaton_repeat_region(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t repeat);
 static bool ink_automaton_inside(ink_automaton_t* self, size_t region, size_t outer);
-static nk_error_t ink_automaton_emit_block(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  size_t block,
-  size_t ctx,
-  size_t* out_result
-);
-static nk_error_t ink_automaton_emit_op(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  ink_ir_op_t op,
-  size_t nxt,
-  size_t* out_result
-);
-static nk_error_t
-ink_automaton_any_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t* out_result);
-static nk_error_t ink_automaton_any_but_newline_set(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  size_t* out_result
-);
+static size_t
+ink_automaton_emit_block(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t block, size_t ctx);
+static size_t
+ink_automaton_emit_op(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, ink_ir_op_t op, size_t nxt);
+static size_t ink_automaton_any_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self);
+static size_t ink_automaton_any_but_newline_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self);
 static ink_automaton_op_t ink_automaton_assertion_op(ink_ir_assertion_t assertion);
-static nk_error_t ink_automaton_str_codes(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  size_t str,
-  ink_u32_array_t** out_result
-);
-static nk_error_t ink_automaton_decode(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  ink_u8_array_t* bytes,
-  ink_u32_array_t** out_result
-);
-static nk_error_t ink_automaton_emit_fold(
+static ink_u32_array_t*
+ink_automaton_str_codes(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t str);
+static ink_u32_array_t*
+ink_automaton_decode(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, ink_u8_array_t* bytes);
+static size_t ink_automaton_emit_fold(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   size_t fold_str,
   size_t fold,
-  size_t nxt,
-  size_t* out_result
+  size_t nxt
 );
-static nk_error_t ink_automaton_read_folded(
+static size_t ink_automaton_read_folded(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   uint32_t code,
-  size_t nxt,
-  size_t* out_result
+  size_t nxt
 );
-static nk_error_t ink_automaton_emit_term(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  size_t block,
-  size_t ctx,
-  size_t* out_result
-);
-static nk_error_t ink_automaton_split_state(
+static size_t
+ink_automaton_emit_term(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t block, size_t ctx);
+static size_t ink_automaton_split_state(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   ink_usize_array_t* blocks,
-  size_t ctx,
-  size_t* out_result
+  size_t ctx
 );
-static nk_error_t ink_automaton_goto(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  size_t block,
-  size_t ctx,
-  size_t* out_result
-);
-static nk_error_t ink_automaton_choices(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  ink_usize_array_t* states,
-  size_t* out_result
-);
-static nk_error_t ink_automaton_head_state(
+static size_t
+ink_automaton_goto(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t block, size_t ctx);
+static size_t
+ink_automaton_choices(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, ink_usize_array_t* states);
+static size_t ink_automaton_head_state(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   size_t head,
   size_t ctx,
-  size_t k,
-  size_t* out_result
+  size_t k
 );
-static nk_error_t ink_automaton_next_head_state(
+static size_t ink_automaton_next_head_state(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   size_t head,
-  size_t inner,
-  size_t* out_result
+  size_t inner
 );
-static nk_error_t ink_automaton_new_head_state(
+static size_t ink_automaton_new_head_state(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
@@ -251,93 +165,62 @@ static nk_error_t ink_automaton_new_head_state(
   size_t body,
   size_t exit_state,
   size_t ctx,
-  size_t k,
-  size_t* out_result
+  size_t k
 );
-static nk_error_t ink_automaton_repeat_end(
+static size_t ink_automaton_repeat_end(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   size_t repeat,
   size_t head,
   size_t exit_block,
-  size_t ctx,
-  size_t* out_result
+  size_t ctx
 );
 static size_t ink_automaton_depth(ink_automaton_t* self, size_t ctx);
-static nk_error_t ink_automaton_unfold_loops(
+static ink_automaton_rooted_t ink_automaton_unfold_loops(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   ink_automaton_state_array_t* states,
-  size_t start,
-  ink_automaton_rooted_t* out_result
+  size_t start
 );
 static bool ink_automaton_loop_op(ink_automaton_op_t op);
-static nk_error_t ink_automaton_copy(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  size_t s,
-  size_t fresh,
-  size_t* out_result
-);
-static nk_error_t ink_automaton_new_copy(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  size_t s,
-  size_t fresh,
-  size_t* out_result
-);
-static nk_error_t ink_automaton_compact(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_state_array_t* states,
-  size_t root,
-  ink_automaton_rooted_t* out_result
-);
-static nk_error_t ink_automaton_keep(
+static size_t
+ink_automaton_copy(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t s, size_t fresh);
+static size_t
+ink_automaton_new_copy(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t s, size_t fresh);
+static ink_automaton_rooted_t
+ink_automaton_compact(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_state_array_t* states, size_t root);
+static void ink_automaton_keep(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_usize_optional_array_t* index,
   ink_usize_array_t* order,
   size_t i
 );
-static nk_error_t ink_automaton_target(
+static size_t ink_automaton_target(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_state_array_t* states,
   ink_usize_array_t* targets,
   ink_usize_array_t* path,
-  size_t i,
-  size_t* out_result
+  size_t i
 );
-static nk_error_t ink_automaton_renumbered(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_usize_optional_array_t* index,
-  size_t i,
-  size_t* out_result
-);
+static size_t
+ink_automaton_renumbered(ink_compiler_t* compiler, ink_arena_t* arena, ink_usize_optional_array_t* index, size_t i);
 static size_t ink_automaton_successor_count(ink_automaton_op_t op);
-static nk_error_t ink_automaton_reverse(
+static ink_automaton_rooted_t ink_automaton_reverse(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   ink_automaton_state_array_t* states,
-  size_t start,
-  ink_automaton_rooted_t* out_result
+  size_t start
 );
-static nk_error_t ink_automaton_predecessors(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_state_array_t* states,
-  ink_automaton_predecessors_t* out_result
-);
+static ink_automaton_predecessors_t
+ink_automaton_predecessors(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_state_array_t* states);
 static bool ink_automaton_check(ink_automaton_op_t op);
 
-nk_error_t ink_automaton_init(
+void ink_automaton_init(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
@@ -346,7 +229,6 @@ nk_error_t ink_automaton_init(
   nk_encoding_cache_t* encoding_cache,
   size_t max_states
 ) {
-  nk_error_t err;
   self->ir = ir;
   self->enc = enc;
   self->encoding_cache = encoding_cache;
@@ -355,88 +237,43 @@ nk_error_t ink_automaton_init(
   // The shortest match whose contents are made, `nil` for the pattern.
   self->absence = SIZE_MAX;
   self->backward = false;
-  err = ink_usize_array_new_filled(compiler, arena, ir->blocks->len, 0, &self->visits);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  self->visits = ink_usize_array_new_filled(compiler, arena, ir->blocks->len, 0);
   self->visit = 0;
   self->skipped_states = 0;
-  err = ink_u32_array_optional_array_new_filled(compiler, arena, ir->strs->len, NULL, &self->decoded);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  return NK_SUCCESS;
+  self->decoded = ink_u32_array_optional_array_new_filled(compiler, arena, ir->strs->len, NULL);
 }
 
 /**
  * The statements of `to_a` before its `rescue`.
  */
-static nk_error_t ink_automaton_to_a_body(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  ink_automaton_nfa_optional_t* out_result
-) {
-  nk_error_t err;
-  err = ink_automaton_check_constructions(compiler, arena, self, 0);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  ink_automaton_rooted_t rooted = (ink_automaton_rooted_t){0};
-  err = ink_automaton_forward(compiler, arena, self, 0, &rooted);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+static ink_automaton_nfa_optional_t
+ink_automaton_to_a_body(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self) {
+  ink_automaton_check_constructions(compiler, arena, self, 0);
+  ink_automaton_rooted_t rooted = ink_automaton_forward(compiler, arena, self, 0);
   ink_automaton_state_array_t* states = rooted.states;
   size_t start = rooted.root;
-  ink_automaton_rooted_t rooted_2 = (ink_automaton_rooted_t){0};
-  err = ink_automaton_unfold_loops(compiler, arena, self, states, start, &rooted_2);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  ink_automaton_rooted_t rooted_2 = ink_automaton_unfold_loops(compiler, arena, self, states, start);
   states = rooted_2.states;
   start = rooted_2.root;
-  ink_automaton_rooted_t rooted_3 = (ink_automaton_rooted_t){0};
-  err = ink_automaton_reverse_of(compiler, arena, self, states, start, &rooted_3);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  ink_automaton_rooted_t rooted_3 = ink_automaton_reverse_of(compiler, arena, self, states, start);
   ink_automaton_state_array_t* reverse_states = rooted_3.states;
   size_t reverse_start = rooted_3.root;
-  size_t search_start = 0;
-  err = ink_automaton_add_search(compiler, arena, self, states, start, &search_start);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  size_t search_start = ink_automaton_add_search(compiler, arena, self, states, start);
   size_t reverse_search_start = 0;
   if (reverse_states->len == 0) {
     reverse_search_start = reverse_start;
   } else {
-    err = ink_automaton_add_search(compiler, arena, self, reverse_states, reverse_start, &reverse_search_start);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    reverse_search_start = ink_automaton_add_search(compiler, arena, self, reverse_states, reverse_start);
   }
-  ink_alphabet_nfa_state_array_t* nfa = NULL;
-  err = ink_automaton_nfa_states(compiler, arena, states, &nfa);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  ink_alphabet_classes_optional_t alphabet = (ink_alphabet_classes_optional_t){.present = false};
-  err = ink_alphabet_of(compiler, arena, self->ir, nfa, self->enc, self->encoding_cache, &alphabet);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  ink_alphabet_nfa_state_array_t* nfa = ink_automaton_nfa_states(compiler, arena, states);
+  ink_alphabet_classes_optional_t alphabet =
+    ink_alphabet_of(compiler, arena, self->ir, nfa, self->enc, self->encoding_cache);
   INK_ASSERT(start <= UINT32_MAX);
   INK_ASSERT(search_start <= UINT32_MAX);
-  ink_alphabet_nfa_state_array_t* nfa_states = NULL;
-  err = ink_automaton_nfa_states(compiler, arena, reverse_states, &nfa_states);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  ink_alphabet_nfa_state_array_t* nfa_states = ink_automaton_nfa_states(compiler, arena, reverse_states);
   INK_ASSERT(reverse_start <= UINT32_MAX);
   INK_ASSERT(reverse_search_start <= UINT32_MAX);
-  *out_result = (ink_automaton_nfa_optional_t){
+  return (ink_automaton_nfa_optional_t){
     .present = true,
     .value = (ink_automaton_nfa_t){
       .states = nfa,
@@ -448,136 +285,95 @@ static nk_error_t ink_automaton_to_a_body(
       .alphabet = alphabet,
     },
   };
-  return NK_SUCCESS;
 }
 
-nk_error_t ink_automaton_to_a(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  ink_automaton_nfa_optional_t* out_result
-) {
+typedef struct {
+  ink_arena_t* arena;
+  ink_automaton_t* self;
+  ink_automaton_nfa_optional_t result;
+} ink_automaton_to_a_rescued_t;
+
+static void ink_automaton_to_a_rescued(ink_compiler_t* compiler, void* context) {
+  ink_automaton_to_a_rescued_t* rescued = (ink_automaton_to_a_rescued_t*)context;
+  rescued->result = ink_automaton_to_a_body(compiler, rescued->arena, rescued->self);
+}
+
+ink_automaton_nfa_optional_t ink_automaton_to_a(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self) {
   nk_error_t err;
-  err = ink_automaton_to_a_body(compiler, arena, self, out_result);
+  ink_automaton_to_a_rescued_t rescued = (ink_automaton_to_a_rescued_t){.arena = arena, .self = self};
+  err = ink_compiler_run(compiler, ink_automaton_to_a_rescued, &rescued);
+  if (err == NK_SUCCESS) {
+    return rescued.result;
+  }
   if (err == INK_AUTOMATON_TOO_LARGE) {
     self->too_large = true;
-    *out_result = (ink_automaton_nfa_optional_t){.present = false};
-    return NK_SUCCESS;
+    return (ink_automaton_nfa_optional_t){.present = false};
   }
   if (err == INK_AUTOMATON_UNSUPPORTED) {
-    *out_result = (ink_automaton_nfa_optional_t){.present = false};
-    return NK_SUCCESS;
+    return (ink_automaton_nfa_optional_t){.present = false};
   }
-  return err;
+  ink_compiler_throw(compiler, err);
 }
 
 bool ink_automaton_too_large(ink_automaton_t* self) {
   return self->too_large;
 }
 
-nk_error_t ink_automaton_absences(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  ink_automaton_absences_t* out_result
-) {
-  nk_error_t err;
+ink_automaton_absences_t ink_automaton_absences(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_automaton_state_array_t* forward_states = NULL;
-  err = ink_automaton_state_array_new(compiler, scratch, &forward_states);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_automaton_state_array_t* backward_states = NULL;
-  err = ink_automaton_state_array_new(compiler, scratch, &backward_states);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_automaton_absence_array_t* absences = NULL;
-  err = ink_automaton_absence_array_new(compiler, arena, &absences);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_usize_array_array_t* successors = NULL;
-  err = ink_usize_array_array_new(compiler, scratch, &successors);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_automaton_absences_t returned = (ink_automaton_absences_t){0};
+  ink_automaton_state_array_t* forward_states = ink_automaton_state_array_new(compiler, scratch);
+  ink_automaton_state_array_t* backward_states = ink_automaton_state_array_new(compiler, scratch);
+  ink_automaton_absence_array_t* absences = ink_automaton_absence_array_new(compiler, arena);
+  ink_usize_array_array_t* successors = ink_usize_array_array_new(compiler, scratch);
   ink_ir_block_array_t* blocks = self->ir->blocks;
   for (size_t j = 0; j < blocks->len; j++) {
     ink_ir_block_t item = blocks->items[j];
-    ink_usize_array_t* successors_2 = NULL;
-    err = ink_ir_successors(compiler, arena, item.term, &successors_2);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
-    err = ink_usize_array_array_push(compiler, scratch, successors, successors_2);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_usize_array_t* successors_2 = ink_ir_successors(compiler, arena, item.term);
+    ink_usize_array_array_push(compiler, scratch, successors, successors_2);
   }
   ink_ir_shortest_match_contents_array_t* shortest_match_contents = self->ir->shortest_match_contents;
   for (size_t index = 0; index < shortest_match_contents->len; index++) {
     size_t entry = shortest_match_contents->items[index].entry;
     bool backward = shortest_match_contents->items[index].backward;
     ink_absence_flag_t value = 0;
-    bool reusable = false;
-    err = ink_automaton_reusable(compiler, arena, self, entry, index, successors, &reusable);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    bool reusable = ink_automaton_reusable(compiler, arena, self, entry, index, successors);
     if (reusable) {
       value = INK_ABSENCE_REUSABLE;
     } else {
       value = 0;
     }
     ink_absence_flag_t flags = (backward ? INK_ABSENCE_BACKWARD : 0) | value;
-    ink_automaton_absence_automata_optional_t automata = (ink_automaton_absence_automata_optional_t){.present = false};
     INK_ASSERT(self->max_states >= forward_states->len);
     INK_ASSERT(self->max_states - forward_states->len >= backward_states->len);
-    err = ink_automaton_absence_automata(
+    ink_automaton_absence_automata_optional_t automata = ink_automaton_absence_automata(
       compiler,
       arena,
       self,
       entry,
       index,
       backward,
-      self->max_states - forward_states->len - backward_states->len,
-      &automata
+      self->max_states - forward_states->len - backward_states->len
     );
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
     if (!automata.present) {
-      err = ink_automaton_absence_array_push(
+      ink_automaton_absence_array_push(
         compiler,
         arena,
         absences,
         (ink_automaton_absence_t){.flags = flags, .search = 0, .reverse = 0}
       );
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
       continue;
     }
     ink_automaton_absence_automata_t absence_automata = automata.value;
     ink_automaton_rooted_t search = absence_automata.search;
     ink_automaton_rooted_t reversed = absence_automata.reversed;
-    size_t search_start = 0;
-    err = ink_automaton_append(compiler, scratch, backward ? backward_states : forward_states, search, &search_start);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
-    size_t reverse_start = 0;
-    err =
-      ink_automaton_append(compiler, scratch, backward ? forward_states : backward_states, reversed, &reverse_start);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    size_t search_start = ink_automaton_append(compiler, scratch, backward ? backward_states : forward_states, search);
+    size_t reverse_start =
+      ink_automaton_append(compiler, scratch, backward ? forward_states : backward_states, reversed);
     INK_ASSERT(search_start <= UINT32_MAX);
     INK_ASSERT(reverse_start <= UINT32_MAX);
-    err = ink_automaton_absence_array_push(
+    ink_automaton_absence_array_push(
       compiler,
       arena,
       absences,
@@ -587,26 +383,13 @@ nk_error_t ink_automaton_absences(
         .reverse = (uint32_t)reverse_start,
       }
     );
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
   }
   ink_alphabet_classes_optional_t alphabet = (ink_alphabet_classes_optional_t){.present = false};
   if (forward_states->len != 0) {
-    ink_alphabet_nfa_state_array_t* nfa_states = NULL;
-    ink_automaton_state_array_t* joined = NULL;
-    err = ink_automaton_state_array_concat(compiler, scratch, forward_states, backward_states, &joined);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
-    err = ink_automaton_nfa_states(compiler, scratch, joined, &nfa_states);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
-    err = ink_alphabet_of(compiler, arena, self->ir, nfa_states, self->enc, self->encoding_cache, &alphabet);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_automaton_state_array_t* joined =
+      ink_automaton_state_array_concat(compiler, scratch, forward_states, backward_states);
+    ink_alphabet_nfa_state_array_t* nfa_states = ink_automaton_nfa_states(compiler, scratch, joined);
+    alphabet = ink_alphabet_of(compiler, arena, self->ir, nfa_states, self->enc, self->encoding_cache);
   }
   if (!alphabet.present) {
     for (size_t i = 0; i < absences->len; i++) {
@@ -617,63 +400,41 @@ nk_error_t ink_automaton_absences(
         .reverse = 0,
       };
     }
-    err = ink_automaton_state_array_new(compiler, scratch, &forward_states);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
-    err = ink_automaton_state_array_new(compiler, scratch, &backward_states);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    forward_states = ink_automaton_state_array_new(compiler, scratch);
+    backward_states = ink_automaton_state_array_new(compiler, scratch);
   }
-  ink_alphabet_nfa_state_array_t* nfa_states_2 = NULL;
-  err = ink_automaton_nfa_states(compiler, arena, forward_states, &nfa_states_2);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_alphabet_nfa_state_array_t* nfa_states_3 = NULL;
-  err = ink_automaton_nfa_states(compiler, arena, backward_states, &nfa_states_3);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  *out_result = (ink_automaton_absences_t){
+  ink_alphabet_nfa_state_array_t* nfa_states_2 = ink_automaton_nfa_states(compiler, arena, forward_states);
+  ink_alphabet_nfa_state_array_t* nfa_states_3 = ink_automaton_nfa_states(compiler, arena, backward_states);
+  returned = (ink_automaton_absences_t){
     .absences = absences,
     .forward_states = nfa_states_2,
     .backward_states = nfa_states_3,
     .alphabet = alphabet,
   };
-  err = NK_SUCCESS;
-leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
 /**
  * Whether the nearest end of the shortest match `index` depends only on
  * the position.
  */
-static nk_error_t ink_automaton_reusable(
+static bool ink_automaton_reusable(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   size_t entry,
   size_t index,
-  ink_usize_array_array_t* successors,
-  bool* out_result
+  ink_usize_array_array_t* successors
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  bool returned = false;
   size_t visit = ink_automaton_new_visit(self);
   self->visits->items[entry] = visit;
   ink_usize_array_t* pending = NULL;
-  err = ink_usize_array_new(compiler, scratch, &pending);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  err = ink_usize_array_push(compiler, scratch, pending, entry);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  pending = ink_usize_array_new(compiler, scratch);
+  ink_usize_array_push(compiler, scratch, pending, entry);
   while (pending->len != 0) {
     INK_ASSERT(pending->len > 0);
     size_t last = pending->items[pending->len - 1];
@@ -690,14 +451,12 @@ static nk_error_t ink_automaton_reusable(
       }
     }
     if (found) {
-      *out_result = false;
-      err = NK_SUCCESS;
+      returned = false;
       goto leave;
     }
     ink_ir_term_t term = block.term;
     if (term.tag == INK_IR_TERM_IF_SET || term.tag == INK_IR_TERM_IF_SET_LEVEL || term.tag == INK_IR_TERM_CALL) {
-      *out_result = false;
-      err = NK_SUCCESS;
+      returned = false;
       goto leave;
     }
     if (term.tag == INK_IR_TERM_SHORTEST_MATCH_END && term.as.shortest_match_end.shortest_match == index) {
@@ -707,18 +466,15 @@ static nk_error_t ink_automaton_reusable(
     for (size_t j = 0; j < array->len; j++) {
       size_t s = array->items[j];
       if (self->visits->items[s] != visit) {
-        err = ink_usize_array_push(compiler, scratch, pending, s);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
+        ink_usize_array_push(compiler, scratch, pending, s);
       }
       self->visits->items[s] = visit;
     }
   }
-  *out_result = true;
-  err = NK_SUCCESS;
+  returned = true;
 leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
 static size_t ink_automaton_new_visit(ink_automaton_t* self) {
@@ -745,64 +501,47 @@ static bool ink_automaton_reads_groups_or_start(ink_ir_op_t op) {
   }
 }
 
-static nk_error_t ink_automaton_absence_automata(
+static ink_automaton_absence_automata_optional_t ink_automaton_absence_automata(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   size_t entry,
   size_t index,
   bool backward,
-  size_t room,
-  ink_automaton_absence_automata_optional_t* out_result
+  size_t room
 ) {
-  nk_error_t err;
   size_t max_states = self->max_states;
   INK_ASSERT(index != SIZE_MAX);
   self->absence = index;
   self->backward = backward;
   self->max_states = room;
-  ink_automaton_absence_automata_optional_t automata = (ink_automaton_absence_automata_optional_t){.present = false};
-  err = ink_automaton_contents_automata(compiler, arena, self, entry, room, &automata);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  ink_automaton_absence_automata_optional_t automata =
+    ink_automaton_contents_automata(compiler, arena, self, entry, room);
   self->absence = SIZE_MAX;
   self->backward = false;
   self->max_states = max_states;
-  *out_result = automata;
-  return NK_SUCCESS;
+  return automata;
 }
 
 /**
  * The statements of `contents_automata` before its `rescue`.
  */
-static nk_error_t ink_automaton_contents_automata_body(
+static ink_automaton_absence_automata_optional_t ink_automaton_contents_automata_body(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   size_t entry,
-  size_t room,
-  ink_automaton_absence_automata_optional_t* out_result
+  size_t room
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  err = ink_automaton_check_constructions(compiler, arena, self, entry);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_automaton_rooted_t rooted = (ink_automaton_rooted_t){0};
-  err = ink_automaton_forward(compiler, arena, self, entry, &rooted);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_compiler_frame_t scratch_frame;
+  ink_compiler_enter(compiler, &scratch_frame, scratch);
+  ink_automaton_absence_automata_optional_t returned = (ink_automaton_absence_automata_optional_t){.present = false};
+  ink_automaton_check_constructions(compiler, arena, self, entry);
+  ink_automaton_rooted_t rooted = ink_automaton_forward(compiler, arena, self, entry);
   ink_automaton_state_array_t* states = rooted.states;
   size_t start = rooted.root;
-  ink_automaton_rooted_t rooted_2 = (ink_automaton_rooted_t){0};
-  err = ink_automaton_unfold_loops(compiler, arena, self, states, start, &rooted_2);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_automaton_rooted_t rooted_2 = ink_automaton_unfold_loops(compiler, arena, self, states, start);
   states = rooted_2.states;
   start = rooted_2.root;
   bool found = false;
@@ -814,90 +553,82 @@ static nk_error_t ink_automaton_contents_automata_body(
     }
   }
   if (found) {
-    err = INK_AUTOMATON_UNSUPPORTED;
-    goto leave;
+    ink_compiler_throw(compiler, INK_AUTOMATON_UNSUPPORTED);
   }
-  ink_automaton_rooted_t reversed = (ink_automaton_rooted_t){0};
-  err = ink_automaton_reverse(compiler, arena, self, states, start, &reversed);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  size_t any = 0;
+  ink_automaton_rooted_t reversed = ink_automaton_reverse(compiler, arena, self, states, start);
   ink_range_array_t* array = NULL;
-  err = ink_range_array_new(compiler, scratch, &array);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  err = ink_range_array_push(compiler, scratch, array, (nk_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE});
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  err = ink_ir_set(compiler, arena, self->ir, array, &any);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  array = ink_range_array_new(compiler, scratch);
+  ink_range_array_push(compiler, scratch, array, (nk_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE});
+  size_t any = ink_ir_set(compiler, arena, self->ir, array);
   size_t search = states->len;
   INK_ASSERT(search <= SIZE_MAX - 1);
-  err = ink_automaton_state_array_push(
+  ink_automaton_state_array_push(
     compiler,
     arena,
     states,
     (ink_automaton_state_t){.op = INK_AUTOMATON_OP_SPLIT, .arg = 0, .next = start, .alt = search + 1}
   );
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  err = ink_automaton_state_array_push(
+  ink_automaton_state_array_push(
     compiler,
     arena,
     states,
     (ink_automaton_state_t){.op = INK_AUTOMATON_OP_SET, .arg = any, .next = search, .alt = 0}
   );
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
   INK_ASSERT(states->len <= SIZE_MAX - reversed.states->len);
   if (states->len + reversed.states->len > room) {
-    err = INK_AUTOMATON_TOO_LARGE;
-    goto leave;
+    ink_compiler_throw(compiler, INK_AUTOMATON_TOO_LARGE);
   }
-  *out_result = (ink_automaton_absence_automata_optional_t){
+  returned = (ink_automaton_absence_automata_optional_t){
     .present = true,
     .value = (ink_automaton_absence_automata_t){
       .search = (ink_automaton_rooted_t){.states = states, .root = search},
       .reversed = reversed,
     },
   };
-  err = NK_SUCCESS;
-leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_compiler_leave(compiler, &scratch_frame);
+  return returned;
 }
 
-static nk_error_t ink_automaton_contents_automata(
+typedef struct {
+  ink_arena_t* arena;
+  ink_automaton_t* self;
+  size_t entry;
+  size_t room;
+  ink_automaton_absence_automata_optional_t result;
+} ink_automaton_contents_automata_rescued_t;
+
+static void ink_automaton_contents_automata_rescued(ink_compiler_t* compiler, void* context) {
+  ink_automaton_contents_automata_rescued_t* rescued = (ink_automaton_contents_automata_rescued_t*)context;
+  rescued->result =
+    ink_automaton_contents_automata_body(compiler, rescued->arena, rescued->self, rescued->entry, rescued->room);
+}
+
+static ink_automaton_absence_automata_optional_t ink_automaton_contents_automata(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   size_t entry,
-  size_t room,
-  ink_automaton_absence_automata_optional_t* out_result
+  size_t room
 ) {
   nk_error_t err;
-  err = ink_automaton_contents_automata_body(compiler, arena, self, entry, room, out_result);
-  if (err == INK_AUTOMATON_UNSUPPORTED || err == INK_AUTOMATON_TOO_LARGE) {
-    *out_result = (ink_automaton_absence_automata_optional_t){.present = false};
-    return NK_SUCCESS;
+  ink_automaton_contents_automata_rescued_t rescued =
+    (ink_automaton_contents_automata_rescued_t){.arena = arena, .self = self, .entry = entry, .room = room};
+  err = ink_compiler_run(compiler, ink_automaton_contents_automata_rescued, &rescued);
+  if (err == NK_SUCCESS) {
+    return rescued.result;
   }
-  return err;
+  if (err == INK_AUTOMATON_UNSUPPORTED || err == INK_AUTOMATON_TOO_LARGE) {
+    return (ink_automaton_absence_automata_optional_t){.present = false};
+  }
+  ink_compiler_throw(compiler, err);
 }
 
-static nk_error_t ink_automaton_append(
+static size_t ink_automaton_append(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_state_array_t* all,
-  ink_automaton_rooted_t automaton,
-  size_t* out_result
+  ink_automaton_rooted_t automaton
 ) {
-  nk_error_t err;
   ink_automaton_rooted_t rooted = automaton;
   ink_automaton_state_array_t* states = rooted.states;
   size_t root = rooted.root;
@@ -922,40 +653,30 @@ static nk_error_t ink_automaton_append(
     } else {
       value_2 = 0;
     }
-    err = ink_automaton_state_array_push(
+    ink_automaton_state_array_push(
       compiler,
       arena,
       all,
       (ink_automaton_state_t){.op = op, .arg = arg, .next = value, .alt = value_2}
     );
-    if (err != NK_SUCCESS) {
-      return err;
-    }
   }
   INK_ASSERT(root <= SIZE_MAX - offset);
-  *out_result = root + offset;
-  return NK_SUCCESS;
+  return root + offset;
 }
 
 /**
  * Raises `Unsupported` before the states are made, so that such a
  * pattern is not taken as too large.
  */
-static nk_error_t
+static void
 ink_automaton_check_constructions(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t entry) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_compiler_frame_t scratch_frame;
+  ink_compiler_enter(compiler, &scratch_frame, scratch);
   size_t visit = ink_automaton_new_visit(self);
   ink_usize_array_t* queue = NULL;
-  err = ink_usize_array_new(compiler, scratch, &queue);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  err = ink_usize_array_push(compiler, scratch, queue, entry);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  queue = ink_usize_array_new(compiler, scratch);
+  ink_usize_array_push(compiler, scratch, queue, entry);
   size_t done = 0;
   while (done < queue->len) {
     size_t block = queue->items[done];
@@ -969,8 +690,7 @@ ink_automaton_check_constructions(ink_compiler_t* compiler, ink_arena_t* arena, 
     for (size_t i = 0; i < ops->len; i++) {
       ink_ir_op_t item = ops->items[i];
       if (!ink_automaton_supported(self, item)) {
-        err = INK_AUTOMATON_UNSUPPORTED;
-        goto leave;
+        ink_compiler_throw(compiler, INK_AUTOMATON_UNSUPPORTED);
       }
     }
     ink_ir_term_t term = self->ir->blocks->items[block].term;
@@ -979,20 +699,14 @@ ink_automaton_check_constructions(ink_compiler_t* compiler, ink_arena_t* arena, 
     }
     switch (term.tag) {
       case INK_IR_TERM_GOTO:
-        err = ink_usize_array_push(compiler, scratch, queue, term.as.goto_.block);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
+        ink_usize_array_push(compiler, scratch, queue, term.as.goto_.block);
         break;
       case INK_IR_TERM_SPLIT:
       {
         ink_usize_array_t* blocks = term.as.split.blocks;
         for (size_t i = 0; i < blocks->len; i++) {
           size_t item = blocks->items[i];
-          err = ink_usize_array_push(compiler, scratch, queue, item);
-          if (err != NK_SUCCESS) {
-            goto leave;
-          }
+          ink_usize_array_push(compiler, scratch, queue, item);
         }
         break;
       }
@@ -1000,40 +714,24 @@ ink_automaton_check_constructions(ink_compiler_t* compiler, ink_arena_t* arena, 
       {
         size_t repeat = term.as.repeat.repeat;
         if (self->ir->repeats->items[repeat].checks_empty && self->ir->repeat_sets_groups->items[repeat]) {
-          err = INK_AUTOMATON_UNSUPPORTED;
-          goto leave;
+          ink_compiler_throw(compiler, INK_AUTOMATON_UNSUPPORTED);
         }
-        err = ink_usize_array_push(compiler, scratch, queue, term.as.repeat.body);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
-        err = ink_usize_array_push(compiler, scratch, queue, term.as.repeat.exit);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
+        ink_usize_array_push(compiler, scratch, queue, term.as.repeat.body);
+        ink_usize_array_push(compiler, scratch, queue, term.as.repeat.exit);
         break;
       }
       case INK_IR_TERM_REPEAT_END:
-        err = ink_usize_array_push(compiler, scratch, queue, term.as.repeat_end.head);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
-        err = ink_usize_array_push(compiler, scratch, queue, term.as.repeat_end.exit);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
+        ink_usize_array_push(compiler, scratch, queue, term.as.repeat_end.head);
+        ink_usize_array_push(compiler, scratch, queue, term.as.repeat_end.exit);
         break;
       case INK_IR_TERM_MATCH:
       case INK_IR_TERM_FAIL:
         continue;
       default:
-        err = INK_AUTOMATON_UNSUPPORTED;
-        goto leave;
+        ink_compiler_throw(compiler, INK_AUTOMATON_UNSUPPORTED);
     }
   }
-  err = NK_SUCCESS;
-leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_compiler_leave(compiler, &scratch_frame);
 }
 
 /**
@@ -1070,15 +768,13 @@ static bool ink_automaton_supported(ink_automaton_t* self, ink_ir_op_t op) {
 /**
  * The statements of `reverse_of` before its `rescue`.
  */
-static nk_error_t ink_automaton_reverse_of_body(
+static ink_automaton_rooted_t ink_automaton_reverse_of_body(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   ink_automaton_state_array_t* states,
-  size_t start,
-  ink_automaton_rooted_t* out_result
+  size_t start
 ) {
-  nk_error_t err;
   bool found = false;
   for (size_t i = 0; i < states->len; i++) {
     ink_automaton_state_t item = states->items[i];
@@ -1088,121 +784,98 @@ static nk_error_t ink_automaton_reverse_of_body(
     }
   }
   if (found) {
-    ink_automaton_state_array_t* array = NULL;
-    err = ink_automaton_state_array_new(compiler, arena, &array);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    *out_result = (ink_automaton_rooted_t){.states = array, .root = 0};
-    return NK_SUCCESS;
+    ink_automaton_state_array_t* array = ink_automaton_state_array_new(compiler, arena);
+    return (ink_automaton_rooted_t){.states = array, .root = 0};
   }
-  return ink_automaton_reverse(compiler, arena, self, states, start, out_result);
+  return ink_automaton_reverse(compiler, arena, self, states, start);
 }
 
-static nk_error_t ink_automaton_reverse_of(
+typedef struct {
+  ink_arena_t* arena;
+  ink_automaton_t* self;
+  ink_automaton_state_array_t* states;
+  size_t start;
+  ink_automaton_rooted_t result;
+} ink_automaton_reverse_of_rescued_t;
+
+static void ink_automaton_reverse_of_rescued(ink_compiler_t* compiler, void* context) {
+  ink_automaton_reverse_of_rescued_t* rescued = (ink_automaton_reverse_of_rescued_t*)context;
+  rescued->result =
+    ink_automaton_reverse_of_body(compiler, rescued->arena, rescued->self, rescued->states, rescued->start);
+}
+
+static ink_automaton_rooted_t ink_automaton_reverse_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   ink_automaton_state_array_t* states,
-  size_t start,
-  ink_automaton_rooted_t* out_result
+  size_t start
 ) {
   nk_error_t err;
-  err = ink_automaton_reverse_of_body(compiler, arena, self, states, start, out_result);
+  ink_automaton_reverse_of_rescued_t rescued =
+    (ink_automaton_reverse_of_rescued_t){.arena = arena, .self = self, .states = states, .start = start};
+  err = ink_compiler_run(compiler, ink_automaton_reverse_of_rescued, &rescued);
+  if (err == NK_SUCCESS) {
+    return rescued.result;
+  }
   if (err == INK_AUTOMATON_UNSUPPORTED || err == INK_AUTOMATON_TOO_LARGE) {
-    ink_automaton_state_array_t* array = NULL;
-    err = ink_automaton_state_array_new(compiler, arena, &array);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    *out_result = (ink_automaton_rooted_t){.states = array, .root = 0};
-    return NK_SUCCESS;
+    ink_automaton_state_array_t* array = ink_automaton_state_array_new(compiler, arena);
+    return (ink_automaton_rooted_t){.states = array, .root = 0};
   }
-  return err;
+  ink_compiler_throw(compiler, err);
 }
 
-static nk_error_t ink_automaton_add_search(
+static size_t ink_automaton_add_search(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   ink_automaton_state_array_t* states,
-  size_t start,
-  size_t* out_result
+  size_t start
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_compiler_frame_t scratch_frame;
+  ink_compiler_enter(compiler, &scratch_frame, scratch);
+  size_t returned = 0;
   size_t search_start = states->len;
   INK_ASSERT(search_start <= SIZE_MAX - 1);
-  err = ink_automaton_state_array_push(
+  ink_automaton_state_array_push(
     compiler,
     arena,
     states,
     (ink_automaton_state_t){.op = INK_AUTOMATON_OP_SPLIT, .arg = 0, .next = start, .alt = search_start + 1}
   );
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  size_t set = 0;
   ink_range_array_t* array = NULL;
-  err = ink_range_array_new(compiler, scratch, &array);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  err = ink_range_array_push(compiler, scratch, array, (nk_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE});
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  err = ink_ir_set(compiler, arena, self->ir, array, &set);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  err = ink_automaton_state_array_push(
+  array = ink_range_array_new(compiler, scratch);
+  ink_range_array_push(compiler, scratch, array, (nk_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE});
+  size_t set = ink_ir_set(compiler, arena, self->ir, array);
+  ink_automaton_state_array_push(
     compiler,
     arena,
     states,
     (ink_automaton_state_t){.op = INK_AUTOMATON_OP_SET, .arg = set, .next = search_start, .alt = 0}
   );
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  *out_result = search_start;
-  err = NK_SUCCESS;
-leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  returned = search_start;
+  ink_compiler_leave(compiler, &scratch_frame);
+  return returned;
 }
 
 /**
  * The argument of SPLIT is its other state.
  */
-static nk_error_t ink_automaton_nfa_states(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_state_array_t* states,
-  ink_alphabet_nfa_state_array_t** out_result
-) {
-  nk_error_t err;
-  ink_alphabet_nfa_state_array_t* out = NULL;
-  err = ink_alphabet_nfa_state_array_new_filled(
+static ink_alphabet_nfa_state_array_t*
+ink_automaton_nfa_states(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_state_array_t* states) {
+  ink_alphabet_nfa_state_array_t* out = ink_alphabet_nfa_state_array_new_filled(
     compiler,
     arena,
     states->len,
-    (ink_alphabet_nfa_state_t){.op = INK_NFA_FAIL, .arg = 0, .next = 0},
-    &out
+    (ink_alphabet_nfa_state_t){.op = INK_NFA_FAIL, .arg = 0, .next = 0}
   );
-  if (err != NK_SUCCESS) {
-    return err;
-  }
   for (size_t i = 0; i < states->len; i++) {
     ink_automaton_op_t op = states->items[i].op;
     size_t arg = states->items[i].arg;
     size_t nxt = states->items[i].next;
     size_t alt = states->items[i].alt;
-    ink_nfa_op_t nfa_op = 0;
-    err = ink_automaton_nfa_op(compiler, arena, op, &nfa_op);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    ink_nfa_op_t nfa_op = ink_automaton_nfa_op(compiler, arena, op);
     uint32_t value = 0;
     if (op == INK_AUTOMATON_OP_SPLIT) {
       INK_ASSERT(alt <= UINT32_MAX);
@@ -1214,62 +887,44 @@ static nk_error_t ink_automaton_nfa_states(
     INK_ASSERT(nxt <= UINT32_MAX);
     out->items[i] = (ink_alphabet_nfa_state_t){.op = nfa_op, .arg = value, .next = (uint32_t)nxt};
   }
-  *out_result = out;
-  return NK_SUCCESS;
+  return out;
 }
 
-static nk_error_t
-ink_automaton_nfa_op(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_op_t op, ink_nfa_op_t* out_result) {
-  (void)compiler;
+static ink_nfa_op_t ink_automaton_nfa_op(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_op_t op) {
   (void)arena;
   switch (op) {
     case INK_AUTOMATON_OP_CODE:
-      *out_result = INK_NFA_CODE;
-      return NK_SUCCESS;
+      return INK_NFA_CODE;
     case INK_AUTOMATON_OP_SET:
-      *out_result = INK_NFA_SET;
-      return NK_SUCCESS;
+      return INK_NFA_SET;
     case INK_AUTOMATON_OP_SPLIT:
-      *out_result = INK_NFA_SPLIT;
-      return NK_SUCCESS;
+      return INK_NFA_SPLIT;
     case INK_AUTOMATON_OP_BEGIN_LINE:
-      *out_result = INK_NFA_BEGIN_LINE;
-      return NK_SUCCESS;
+      return INK_NFA_BEGIN_LINE;
     case INK_AUTOMATON_OP_END_LINE:
-      *out_result = INK_NFA_END_LINE;
-      return NK_SUCCESS;
+      return INK_NFA_END_LINE;
     case INK_AUTOMATON_OP_BEGIN_STRING:
-      *out_result = INK_NFA_BEGIN_STRING;
-      return NK_SUCCESS;
+      return INK_NFA_BEGIN_STRING;
     case INK_AUTOMATON_OP_END_STRING:
-      *out_result = INK_NFA_END_STRING;
-      return NK_SUCCESS;
+      return INK_NFA_END_STRING;
     case INK_AUTOMATON_OP_END_STRING_LOOSE:
-      *out_result = INK_NFA_END_STRING_LOOSE;
-      return NK_SUCCESS;
+      return INK_NFA_END_STRING_LOOSE;
     case INK_AUTOMATON_OP_BEGIN_MATCHING:
-      *out_result = INK_NFA_BEGIN_MATCHING;
-      return NK_SUCCESS;
+      return INK_NFA_BEGIN_MATCHING;
     case INK_AUTOMATON_OP_WORD_BOUNDARY:
-      *out_result = INK_NFA_WORD_BOUNDARY;
-      return NK_SUCCESS;
+      return INK_NFA_WORD_BOUNDARY;
     case INK_AUTOMATON_OP_NOT_WORD_BOUNDARY:
-      *out_result = INK_NFA_NOT_WORD_BOUNDARY;
-      return NK_SUCCESS;
+      return INK_NFA_NOT_WORD_BOUNDARY;
     case INK_AUTOMATON_OP_PEEK:
-      *out_result = INK_NFA_PEEK;
-      return NK_SUCCESS;
+      return INK_NFA_PEEK;
     case INK_AUTOMATON_OP_SAVE:
-      *out_result = INK_NFA_SAVE;
-      return NK_SUCCESS;
+      return INK_NFA_SAVE;
     case INK_AUTOMATON_OP_MATCH:
-      *out_result = INK_NFA_MATCH;
-      return NK_SUCCESS;
+      return INK_NFA_MATCH;
     case INK_AUTOMATON_OP_FAIL:
-      *out_result = INK_NFA_FAIL;
-      return NK_SUCCESS;
+      return INK_NFA_FAIL;
     default:
-      return NK_ERR_INTERNAL_ERROR;
+      ink_compiler_throw(compiler, NK_ERR_INTERNAL_ERROR);
   }
 }
 
@@ -1282,36 +937,15 @@ static bool ink_automaton_absence_end(ink_automaton_t* self, ink_ir_term_t term)
 /**
  * The contents read backward are made from their last characters.
  */
-static nk_error_t ink_automaton_forward(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  size_t entry,
-  ink_automaton_rooted_t* out_result
-) {
-  nk_error_t err;
-  err = ink_automaton_state_array_new(compiler, arena, &self->states);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+static ink_automaton_rooted_t
+ink_automaton_forward(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t entry) {
+  self->states = ink_automaton_state_array_new(compiler, arena);
   self->skipped_states = 0;
-  err = ink_automaton_block_key_to_usize_map_new(compiler, arena, &self->block_states);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = ink_automaton_head_key_to_usize_map_new(compiler, arena, &self->head_states);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = ink_automaton_pending_block_array_new(compiler, arena, &self->pending_blocks);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = ink_automaton_context_array_new(compiler, arena, &self->contexts);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = ink_automaton_context_array_push(
+  self->block_states = ink_automaton_block_key_to_usize_map_new(compiler, arena);
+  self->head_states = ink_automaton_head_key_to_usize_map_new(compiler, arena);
+  self->pending_blocks = ink_automaton_pending_block_array_new(compiler, arena);
+  self->contexts = ink_automaton_context_array_new(compiler, arena);
+  ink_automaton_context_array_push(
     compiler,
     arena,
     self->contexts,
@@ -1326,13 +960,7 @@ static nk_error_t ink_automaton_forward(
       .body_state = SIZE_MAX,
     }
   );
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = ink_usize_optional_array_new_filled(compiler, arena, self->ir->repeats->len, SIZE_MAX, &self->repeat_regions);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  self->repeat_regions = ink_usize_optional_array_new_filled(compiler, arena, self->ir->repeats->len, SIZE_MAX);
   ink_ir_region_array_t* regions = self->ir->regions;
   for (size_t i = 0; i < regions->len; i++) {
     ink_ir_region_t region = regions->items[i];
@@ -1342,11 +970,7 @@ static nk_error_t ink_automaton_forward(
       self->repeat_regions->items[kind.as.repeat_region.repeat] = i;
     }
   }
-  size_t start = 0;
-  err = ink_automaton_block_state(compiler, arena, self, entry, 0, &start);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  size_t start = ink_automaton_block_state(compiler, arena, self, entry, 0);
   size_t done = 0;
   while (done < self->pending_blocks->len) {
     ink_automaton_pending_block_t pending_block = self->pending_blocks->items[done];
@@ -1355,18 +979,10 @@ static nk_error_t ink_automaton_forward(
     size_t ctx = pending_block.ctx;
     INK_ASSERT(done <= SIZE_MAX - 1);
     done += 1;
-    size_t emit_block = 0;
-    err = ink_automaton_emit_block(compiler, arena, self, block, ctx, &emit_block);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    size_t emit_block = ink_automaton_emit_block(compiler, arena, self, block, ctx);
     self->states->items[at].next = emit_block;
   }
-  ink_automaton_rooted_t rooted = (ink_automaton_rooted_t){0};
-  err = ink_automaton_compact(compiler, arena, self->states, start, &rooted);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  ink_automaton_rooted_t rooted = ink_automaton_compact(compiler, arena, self->states, start);
   self->skipped_states = 0;
   ink_automaton_state_array_clear(compiler, self->states);
   ink_automaton_block_key_to_usize_map_clear(compiler, self->block_states);
@@ -1374,135 +990,90 @@ static nk_error_t ink_automaton_forward(
   ink_automaton_pending_block_array_clear(compiler, self->pending_blocks);
   ink_automaton_context_array_clear(compiler, self->contexts);
   ink_usize_optional_array_clear(compiler, self->repeat_regions);
-  *out_result = rooted;
-  return NK_SUCCESS;
+  return rooted;
 }
 
-static nk_error_t ink_automaton_new_state(
+static size_t ink_automaton_new_state(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   ink_automaton_op_t op,
   size_t arg,
   size_t nxt,
-  size_t alt,
-  size_t* out_result
+  size_t alt
 ) {
-  nk_error_t err;
   INK_ASSERT(self->states->len <= SIZE_MAX - self->skipped_states);
   if (self->states->len + self->skipped_states >= self->max_states) {
-    return INK_AUTOMATON_TOO_LARGE;
+    ink_compiler_throw(compiler, INK_AUTOMATON_TOO_LARGE);
   }
-  err = ink_automaton_state_array_push(
+  ink_automaton_state_array_push(
     compiler,
     arena,
     self->states,
     (ink_automaton_state_t){.op = op, .arg = arg, .next = nxt, .alt = alt}
   );
-  if (err != NK_SUCCESS) {
-    return err;
-  }
   INK_ASSERT(self->states->len >= 1);
-  *out_result = self->states->len - 1;
-  return NK_SUCCESS;
+  return self->states->len - 1;
 }
 
-static nk_error_t ink_automaton_block_state(
+static size_t ink_automaton_block_state(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   size_t block,
-  size_t ctx,
-  size_t* out_result
+  size_t ctx
 ) {
-  nk_error_t err;
-  size_t inner = 0;
-  err = ink_automaton_within(compiler, arena, self, ctx, block, &inner);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  size_t inner = ink_automaton_within(compiler, arena, self, ctx, block);
   if (inner == 0 || self->contexts->items[inner].body != block) {
+    size_t cached_2 = 0;
     ink_automaton_block_key_t key = (ink_automaton_block_key_t){.block = block, .ctx = inner};
     size_t index = ink_automaton_block_key_to_usize_map_index(self->block_states, key);
     if (index < self->block_states->len) {
-      *out_result = self->block_states->entries[index].value;
+      cached_2 = self->block_states->entries[index].value;
     } else {
-      err = ink_automaton_new_block_state(compiler, arena, self, block, inner, out_result);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
-      err = ink_automaton_block_key_to_usize_map_put(compiler, arena, self->block_states, key, *out_result);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+      cached_2 = ink_automaton_new_block_state(compiler, arena, self, block, inner);
+      ink_automaton_block_key_to_usize_map_put(compiler, arena, self->block_states, key, cached_2);
     }
-    return NK_SUCCESS;
+    return cached_2;
   }
   size_t cached = self->contexts->items[inner].body_state;
   if (cached != SIZE_MAX) {
-    *out_result = cached;
-    return NK_SUCCESS;
+    return cached;
   }
-  size_t at = 0;
-  err = ink_automaton_new_block_state(compiler, arena, self, block, inner, &at);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  size_t at = ink_automaton_new_block_state(compiler, arena, self, block, inner);
   INK_ASSERT(at != SIZE_MAX);
   self->contexts->items[inner].body_state = at;
-  *out_result = at;
-  return NK_SUCCESS;
+  return at;
 }
 
-static nk_error_t ink_automaton_new_block_state(
+static size_t ink_automaton_new_block_state(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   size_t block,
-  size_t ctx,
-  size_t* out_result
+  size_t ctx
 ) {
-  nk_error_t err;
-  size_t at = 0;
-  err = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_GOTO, 0, 0, 0, &at);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = ink_automaton_pending_block_array_push(
+  size_t at = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_GOTO, 0, 0, 0);
+  ink_automaton_pending_block_array_push(
     compiler,
     arena,
     self->pending_blocks,
     (ink_automaton_pending_block_t){.at = at, .block = block, .ctx = ctx}
   );
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  *out_result = at;
-  return NK_SUCCESS;
+  return at;
 }
 
 /**
  * The context restricted to the repetitions whose regions have the
  * block, which are the first ones of the context.
  */
-static nk_error_t ink_automaton_within(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  size_t ctx,
-  size_t block,
-  size_t* out_result
-) {
-  nk_error_t err;
+static size_t
+ink_automaton_within(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t ctx, size_t block) {
   size_t region = self->ir->blocks->items[block].region;
   for (;;) {
     bool both = ctx != 0;
     if (both) {
-      size_t repeat_region = 0;
-      err = ink_automaton_repeat_region(compiler, arena, self, self->contexts->items[ctx].repeat, &repeat_region);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+      size_t repeat_region = ink_automaton_repeat_region(compiler, arena, self, self->contexts->items[ctx].repeat);
       both = !ink_automaton_inside(self, region, repeat_region);
     }
     if (!both) {
@@ -1510,25 +1081,17 @@ static nk_error_t ink_automaton_within(
     }
     ctx = self->contexts->items[ctx].parent;
   }
-  *out_result = ctx;
-  return NK_SUCCESS;
+  return ctx;
 }
 
-static nk_error_t ink_automaton_repeat_region(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  size_t repeat,
-  size_t* out_result
-) {
-  (void)compiler;
+static size_t
+ink_automaton_repeat_region(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t repeat) {
   (void)arena;
   size_t region = self->repeat_regions->items[repeat];
   if (region == SIZE_MAX) {
-    return NK_ERR_INTERNAL_ERROR;
+    ink_compiler_throw(compiler, NK_ERR_INTERNAL_ERROR);
   }
-  *out_result = region;
-  return NK_SUCCESS;
+  return region;
 }
 
 /**
@@ -1544,145 +1107,70 @@ static bool ink_automaton_inside(ink_automaton_t* self, size_t region, size_t ou
   return false;
 }
 
-static nk_error_t ink_automaton_emit_block(
+static size_t ink_automaton_emit_block(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   size_t block,
-  size_t ctx,
-  size_t* out_result
+  size_t ctx
 ) {
-  nk_error_t err;
   ink_ir_op_array_t* ops = self->ir->blocks->items[block].ops;
-  size_t nxt = 0;
-  err = ink_automaton_emit_term(compiler, arena, self, block, ctx, &nxt);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  size_t nxt = ink_automaton_emit_term(compiler, arena, self, block, ctx);
   for (size_t item = 0, count = ops->len; item < count; item++) {
     INK_ASSERT(ops->len >= 1);
     INK_ASSERT(ops->len - 1 >= item);
-    err = ink_automaton_emit_op(compiler, arena, self, ops->items[ops->len - 1 - item], nxt, &nxt);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    nxt = ink_automaton_emit_op(compiler, arena, self, ops->items[ops->len - 1 - item], nxt);
   }
-  *out_result = nxt;
-  return NK_SUCCESS;
+  return nxt;
 }
 
-static nk_error_t ink_automaton_emit_op(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  ink_ir_op_t op,
-  size_t nxt,
-  size_t* out_result
-) {
-  nk_error_t err;
+static size_t
+ink_automaton_emit_op(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, ink_ir_op_t op, size_t nxt) {
   ink_u32_array_t* codes = NULL;
   switch (op.tag) {
     case INK_IR_OP_STR:
-      err = ink_automaton_str_codes(compiler, arena, self, op.as.str.str, &codes);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+      codes = ink_automaton_str_codes(compiler, arena, self, op.as.str.str);
       for (size_t item = 0, count = codes->len; item < count; item++) {
         INK_ASSERT(codes->len >= 1);
         INK_ASSERT(codes->len - 1 >= item);
-        err = ink_automaton_new_state(
+        nxt = ink_automaton_new_state(
           compiler,
           arena,
           self,
           INK_AUTOMATON_OP_CODE,
           codes->items[codes->len - 1 - item],
           nxt,
-          0,
-          &nxt
+          0
         );
-        if (err != NK_SUCCESS) {
-          return err;
-        }
       }
-      *out_result = nxt;
-      return NK_SUCCESS;
+      return nxt;
     case INK_IR_OP_STR_BACK:
     {
-      err = ink_automaton_str_codes(compiler, arena, self, op.as.str_back.str, &codes);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+      codes = ink_automaton_str_codes(compiler, arena, self, op.as.str_back.str);
       for (size_t i = 0; i < codes->len; i++) {
         uint32_t item = codes->items[i];
-        err = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_CODE, item, nxt, 0, &nxt);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
+        nxt = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_CODE, item, nxt, 0);
       }
-      *out_result = nxt;
-      return NK_SUCCESS;
+      return nxt;
     }
     case INK_IR_OP_CHAR_SET:
-      return ink_automaton_new_state(
-        compiler,
-        arena,
-        self,
-        INK_AUTOMATON_OP_SET,
-        op.as.char_set.set,
-        nxt,
-        0,
-        out_result
-      );
+      return ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_SET, op.as.char_set.set, nxt, 0);
     case INK_IR_OP_CHAR_SET_BACK:
-      return ink_automaton_new_state(
-        compiler,
-        arena,
-        self,
-        INK_AUTOMATON_OP_SET,
-        op.as.char_set_back.set,
-        nxt,
-        0,
-        out_result
-      );
+      return ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_SET, op.as.char_set_back.set, nxt, 0);
     case INK_IR_OP_ANY:
     case INK_IR_OP_ANY_BACK:
     {
-      size_t any_set = 0;
-      err = ink_automaton_any_set(compiler, arena, self, &any_set);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
-      return ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_SET, any_set, nxt, 0, out_result);
+      size_t any_set = ink_automaton_any_set(compiler, arena, self);
+      return ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_SET, any_set, nxt, 0);
     }
     case INK_IR_OP_ANY_BUT_NEWLINE:
     case INK_IR_OP_ANY_BUT_NEWLINE_BACK:
     {
-      size_t any_but_newline_set = 0;
-      err = ink_automaton_any_but_newline_set(compiler, arena, self, &any_but_newline_set);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
-      return ink_automaton_new_state(
-        compiler,
-        arena,
-        self,
-        INK_AUTOMATON_OP_SET,
-        any_but_newline_set,
-        nxt,
-        0,
-        out_result
-      );
+      size_t any_but_newline_set = ink_automaton_any_but_newline_set(compiler, arena, self);
+      return ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_SET, any_but_newline_set, nxt, 0);
     }
     case INK_IR_OP_STR_FOLD:
-      return ink_automaton_emit_fold(
-        compiler,
-        arena,
-        self,
-        op.as.str_fold.fold_str,
-        op.as.str_fold.fold,
-        nxt,
-        out_result
-      );
+      return ink_automaton_emit_fold(compiler, arena, self, op.as.str_fold.fold_str, op.as.str_fold.fold, nxt);
     case INK_IR_OP_ASSERT:
       return ink_automaton_new_state(
         compiler,
@@ -1691,20 +1179,10 @@ static nk_error_t ink_automaton_emit_op(
         ink_automaton_assertion_op(op.as.assert.assertion),
         0,
         nxt,
-        0,
-        out_result
+        0
       );
     case INK_IR_OP_PEEK:
-      return ink_automaton_new_state(
-        compiler,
-        arena,
-        self,
-        INK_AUTOMATON_OP_PEEK,
-        op.as.peek.table,
-        nxt,
-        0,
-        out_result
-      );
+      return ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_PEEK, op.as.peek.table, nxt, 0);
     case INK_IR_OP_WORD_BOUNDARY:
       return ink_automaton_new_state(
         compiler,
@@ -1713,8 +1191,7 @@ static nk_error_t ink_automaton_emit_op(
         INK_AUTOMATON_OP_WORD_BOUNDARY,
         op.as.word_boundary.set,
         nxt,
-        0,
-        out_result
+        0
       );
     case INK_IR_OP_NOT_WORD_BOUNDARY:
       return ink_automaton_new_state(
@@ -1724,8 +1201,7 @@ static nk_error_t ink_automaton_emit_op(
         INK_AUTOMATON_OP_NOT_WORD_BOUNDARY,
         op.as.not_word_boundary.set,
         nxt,
-        0,
-        out_result
+        0
       );
     case INK_IR_OP_CAPTURE_BEGIN:
       return ink_automaton_new_state(
@@ -1735,8 +1211,7 @@ static nk_error_t ink_automaton_emit_op(
         INK_AUTOMATON_OP_SAVE,
         (size_t)(2 * (int64_t)op.as.capture_begin.group),
         nxt,
-        0,
-        out_result
+        0
       );
     case INK_IR_OP_CAPTURE_END:
       return ink_automaton_new_state(
@@ -1746,8 +1221,7 @@ static nk_error_t ink_automaton_emit_op(
         INK_AUTOMATON_OP_SAVE,
         (size_t)(2 * (int64_t)op.as.capture_end.group + 1),
         nxt,
-        0,
-        out_result
+        0
       );
     case INK_IR_OP_CAPTURE_END_BACK:
       return ink_automaton_new_state(
@@ -1757,71 +1231,50 @@ static nk_error_t ink_automaton_emit_op(
         INK_AUTOMATON_OP_SAVE,
         (size_t)(2 * (int64_t)op.as.capture_end_back.group + 1),
         nxt,
-        0,
-        out_result
+        0
       );
     case INK_IR_OP_KEEP:
-      return ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_SAVE, 0, nxt, 0, out_result);
+      return ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_SAVE, 0, nxt, 0);
     case INK_IR_OP_REPEAT_INIT:
-      *out_result = nxt;
-      return NK_SUCCESS;
+      return nxt;
     default:
-      return INK_AUTOMATON_UNSUPPORTED;
+      ink_compiler_throw(compiler, INK_AUTOMATON_UNSUPPORTED);
   }
 }
 
 /**
  * A Hash of the subset would not have the entries of all the assertions.
  */
-static nk_error_t
-ink_automaton_any_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t* out_result) {
-  nk_error_t err;
+static size_t ink_automaton_any_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_compiler_frame_t scratch_frame;
+  ink_compiler_enter(compiler, &scratch_frame, scratch);
+  size_t returned = 0;
   ink_range_array_t* array = NULL;
-  err = ink_range_array_new(compiler, scratch, &array);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  err = ink_range_array_push(compiler, scratch, array, (nk_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE});
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  err = ink_ir_set(compiler, arena, self->ir, array, out_result);
-leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  array = ink_range_array_new(compiler, scratch);
+  ink_range_array_push(compiler, scratch, array, (nk_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE});
+  returned = ink_ir_set(compiler, arena, self->ir, array);
+  ink_compiler_leave(compiler, &scratch_frame);
+  return returned;
 }
 
-static nk_error_t ink_automaton_any_but_newline_set(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  size_t* out_result
-) {
-  nk_error_t err;
+static size_t ink_automaton_any_but_newline_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_compiler_frame_t scratch_frame;
+  ink_compiler_enter(compiler, &scratch_frame, scratch);
+  size_t returned = 0;
   ink_range_array_t* array = NULL;
-  err = ink_range_array_new(compiler, scratch, &array);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  err = ink_range_array_push(compiler, scratch, array, (nk_range_t){.first = 0, .last = INK_AUTOMATON_NEWLINE - 1});
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  err = ink_range_array_push(
+  array = ink_range_array_new(compiler, scratch);
+  ink_range_array_push(compiler, scratch, array, (nk_range_t){.first = 0, .last = INK_AUTOMATON_NEWLINE - 1});
+  ink_range_array_push(
     compiler,
     scratch,
     array,
     (nk_range_t){.first = INK_AUTOMATON_NEWLINE + 1, .last = INK_CODE_RANGES_MAX_CODE}
   );
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  err = ink_ir_set(compiler, arena, self->ir, array, out_result);
-leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  returned = ink_ir_set(compiler, arena, self->ir, array);
+  ink_compiler_leave(compiler, &scratch_frame);
+  return returned;
 }
 
 static ink_automaton_op_t ink_automaton_assertion_op(ink_ir_assertion_t assertion) {
@@ -1842,45 +1295,23 @@ static ink_automaton_op_t ink_automaton_assertion_op(ink_ir_assertion_t assertio
   }
 }
 
-static nk_error_t ink_automaton_str_codes(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  size_t str,
-  ink_u32_array_t** out_result
-) {
-  nk_error_t err;
+static ink_u32_array_t*
+ink_automaton_str_codes(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t str) {
   if (str >= self->decoded->len) {
-    return ink_automaton_decode(compiler, arena, self, self->ir->strs->items[str], out_result);
+    return ink_automaton_decode(compiler, arena, self, self->ir->strs->items[str]);
   }
   ink_u32_array_t* cached = self->decoded->items[str];
   if (cached != NULL) {
-    *out_result = cached;
-    return NK_SUCCESS;
+    return cached;
   }
-  ink_u32_array_t* codes = NULL;
-  err = ink_automaton_decode(compiler, arena, self, self->ir->strs->items[str], &codes);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  ink_u32_array_t* codes = ink_automaton_decode(compiler, arena, self, self->ir->strs->items[str]);
   self->decoded->items[str] = codes;
-  *out_result = codes;
-  return NK_SUCCESS;
+  return codes;
 }
 
-static nk_error_t ink_automaton_decode(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  ink_u8_array_t* bytes,
-  ink_u32_array_t** out_result
-) {
-  nk_error_t err;
-  ink_u32_array_t* codes = NULL;
-  err = ink_u32_array_new(compiler, arena, &codes);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+static ink_u32_array_t*
+ink_automaton_decode(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, ink_u8_array_t* bytes) {
+  ink_u32_array_t* codes = ink_u32_array_new(compiler, arena);
   size_t offset = 0;
   while (offset < bytes->len) {
     INK_ASSERT(bytes->len >= offset);
@@ -1889,212 +1320,144 @@ static nk_error_t ink_automaton_decode(
     INK_ASSERT(length <= bytes->len - offset);
     nk_char_t char_ = nk_scheme_next(self->enc->scheme, ink_u8_array_at(bytes, offset), length);
     if (char_.status != NK_CHAR_VALID) {
-      return INK_AUTOMATON_UNSUPPORTED;
+      ink_compiler_throw(compiler, INK_AUTOMATON_UNSUPPORTED);
     }
-    err = ink_u32_array_push(compiler, arena, codes, char_.code);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    ink_u32_array_push(compiler, arena, codes, char_.code);
     INK_ASSERT(offset <= SIZE_MAX - char_.len);
     offset += char_.len;
   }
-  *out_result = codes;
-  return NK_SUCCESS;
+  return codes;
 }
 
 /**
  * The characters whose case foldings, joined, are the codes of a string.
  */
-static nk_error_t ink_automaton_emit_fold(
+static size_t ink_automaton_emit_fold(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   size_t fold_str,
   size_t fold,
-  size_t nxt,
-  size_t* out_result
+  size_t nxt
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_compiler_frame_t scratch_frame;
+  ink_compiler_enter(compiler, &scratch_frame, scratch);
+  size_t returned = 0;
   ink_u32_array_t* codes = self->ir->fold_strs->items[fold_str];
   ink_ir_case_folding_t case_folding = ink_ir_case_fold_of(self->ir, fold);
   nk_charset_mode_t charset_mode = case_folding.charset_mode;
   nk_case_fold_t case_fold = case_folding.case_fold;
-  ink_usize_optional_array_t* at = NULL;
   INK_ASSERT(codes->len <= SIZE_MAX - 1);
-  err = ink_usize_optional_array_new_filled(compiler, scratch, codes->len + 1, SIZE_MAX, &at);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_usize_optional_array_t* at = ink_usize_optional_array_new_filled(compiler, scratch, codes->len + 1, SIZE_MAX);
   INK_ASSERT(nxt != SIZE_MAX);
   at->items[codes->len] = nxt;
   for (size_t k = 0, count = codes->len; k < count; k++) {
     INK_ASSERT(codes->len >= 1);
     INK_ASSERT(codes->len - 1 >= k);
     size_t i = codes->len - 1 - k;
-    ink_automaton_fold_way_array_t* ways = NULL;
-    err = ink_automaton_fold_way_array_new(compiler, scratch, &ways);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
-    ink_u32_array_t* part = NULL;
-    err = ink_u32_array_slice(compiler, scratch, codes, i, NK_MAX_FOLD_LEN, &part);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_automaton_fold_way_array_t* ways = ink_automaton_fold_way_array_new(compiler, scratch);
+    ink_u32_array_t* part = ink_u32_array_slice(compiler, scratch, codes, i, NK_MAX_FOLD_LEN);
     ink_unfold_item_array_t* unfolded = NULL;
     nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
     size_t count_2 = nk_encoding_unfold(self->enc, charset_mode, case_fold, part->items, part->len, items);
     INK_ASSERT(count_2 <= NK_MAX_UNFOLD_ITEMS);
-    err = ink_unfold_item_array_from(compiler, scratch, items, count_2, &unfolded);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    unfolded = ink_unfold_item_array_from(compiler, scratch, items, count_2);
     for (size_t j = 0; j < unfolded->len; j++) {
       nk_unfold_item_t item = unfolded->items[j];
-      err = ink_automaton_fold_way_array_push(
+      ink_automaton_fold_way_array_push(
         compiler,
         scratch,
         ways,
         (ink_automaton_fold_way_t){.folded_len = item.folded_len, .code = item.code}
       );
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
     }
     ink_u32_array_t* folded = NULL;
     uint32_t codes_2[NK_MAX_FOLD_LEN];
     size_t count_3 = nk_encoding_fold(self->enc, charset_mode, case_fold, codes->items[i], codes_2);
     INK_ASSERT(count_3 <= NK_MAX_FOLD_LEN);
-    err = ink_u32_array_from(compiler, scratch, codes_2, count_3, &folded);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    folded = ink_u32_array_from(compiler, scratch, codes_2, count_3);
     if (folded->len == 1 && folded->items[0] == codes->items[i]) {
-      err = ink_automaton_fold_way_array_push(
+      ink_automaton_fold_way_array_push(
         compiler,
         scratch,
         ways,
         (ink_automaton_fold_way_t){.folded_len = 1, .code = codes->items[i]}
       );
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
     }
-    ink_usize_array_t* states = NULL;
-    err = ink_usize_array_new(compiler, scratch, &states);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
-    ink_automaton_fold_way_array_t* unique = NULL;
-    err = ink_automaton_fold_way_array_uniq(compiler, scratch, ways, &unique);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_usize_array_t* states = ink_usize_array_new(compiler, scratch);
+    ink_automaton_fold_way_array_t* unique = ink_automaton_fold_way_array_uniq(compiler, scratch, ways);
     for (size_t j = 0; j < unique->len; j++) {
       size_t n = unique->items[j].folded_len;
       uint32_t code = unique->items[j].code;
       INK_ASSERT(i <= SIZE_MAX - n);
       size_t after = at->items[i + n];
       if (after != SIZE_MAX) {
-        size_t read_folded = 0;
-        err = ink_automaton_read_folded(compiler, arena, self, code, after, &read_folded);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
-        err = ink_usize_array_push(compiler, scratch, states, read_folded);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
+        size_t read_folded = ink_automaton_read_folded(compiler, arena, self, code, after);
+        ink_usize_array_push(compiler, scratch, states, read_folded);
       }
     }
     if (states->len == 0) {
       continue;
     }
-    size_t choices = 0;
-    err = ink_automaton_choices(compiler, arena, self, states, &choices);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    size_t choices = ink_automaton_choices(compiler, arena, self, states);
     size_t value = choices;
     INK_ASSERT(value != SIZE_MAX);
     at->items[i] = value;
   }
   size_t first = at->items[0];
   if (first != SIZE_MAX) {
-    *out_result = first;
-    err = NK_SUCCESS;
+    returned = first;
     goto leave;
   }
-  err = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_FAIL, 0, 0, 0, out_result);
+  returned = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_FAIL, 0, 0, 0);
 leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_compiler_leave(compiler, &scratch_frame);
+  return returned;
 }
 
 /**
  * An invalid character reads as the code 0.
  */
-static nk_error_t ink_automaton_read_folded(
+static size_t ink_automaton_read_folded(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   uint32_t code,
-  size_t nxt,
-  size_t* out_result
+  size_t nxt
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_compiler_frame_t scratch_frame;
+  ink_compiler_enter(compiler, &scratch_frame, scratch);
+  size_t returned = 0;
+  size_t value = 0;
   if (code == 0) {
-    size_t set = 0;
     ink_range_array_t* array = NULL;
-    err = ink_range_array_new(compiler, scratch, &array);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
-    err = ink_range_array_push(compiler, scratch, array, (nk_range_t){.first = 0, .last = 0});
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
-    err = ink_ir_set(compiler, arena, self->ir, array, &set);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
-    err = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_SET, set, nxt, 0, out_result);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    array = ink_range_array_new(compiler, scratch);
+    ink_range_array_push(compiler, scratch, array, (nk_range_t){.first = 0, .last = 0});
+    size_t set = ink_ir_set(compiler, arena, self->ir, array);
+    value = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_SET, set, nxt, 0);
   } else {
-    err = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_CODE, code, nxt, 0, out_result);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    value = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_CODE, code, nxt, 0);
   }
-  err = NK_SUCCESS;
-leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  returned = value;
+  ink_compiler_leave(compiler, &scratch_frame);
+  return returned;
 }
 
-static nk_error_t ink_automaton_emit_term(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  size_t block,
-  size_t ctx,
-  size_t* out_result
-) {
+static size_t
+ink_automaton_emit_term(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t block, size_t ctx) {
   ink_ir_term_t term = self->ir->blocks->items[block].term;
   if (ink_automaton_absence_end(self, term)) {
-    return ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_MATCH, 0, 0, 0, out_result);
+    return ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_MATCH, 0, 0, 0);
   }
   switch (term.tag) {
     case INK_IR_TERM_GOTO:
-      return ink_automaton_goto(compiler, arena, self, term.as.goto_.block, ctx, out_result);
+      return ink_automaton_goto(compiler, arena, self, term.as.goto_.block, ctx);
     case INK_IR_TERM_SPLIT:
-      return ink_automaton_split_state(compiler, arena, self, term.as.split.blocks, ctx, out_result);
+      return ink_automaton_split_state(compiler, arena, self, term.as.split.blocks, ctx);
     case INK_IR_TERM_REPEAT:
-      return ink_automaton_head_state(compiler, arena, self, block, ctx, 0, out_result);
+      return ink_automaton_head_state(compiler, arena, self, block, ctx, 0);
     case INK_IR_TERM_REPEAT_END:
       return ink_automaton_repeat_end(
         compiler,
@@ -2103,120 +1466,84 @@ static nk_error_t ink_automaton_emit_term(
         term.as.repeat_end.repeat,
         term.as.repeat_end.head,
         term.as.repeat_end.exit,
-        ctx,
-        out_result
+        ctx
       );
     case INK_IR_TERM_MATCH:
-      return ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_MATCH, 0, 0, 0, out_result);
+      return ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_MATCH, 0, 0, 0);
     case INK_IR_TERM_FAIL:
-      return ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_FAIL, 0, 0, 0, out_result);
+      return ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_FAIL, 0, 0, 0);
     default:
-      return INK_AUTOMATON_UNSUPPORTED;
+      ink_compiler_throw(compiler, INK_AUTOMATON_UNSUPPORTED);
   }
 }
 
-static nk_error_t ink_automaton_split_state(
+static size_t ink_automaton_split_state(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   ink_usize_array_t* blocks,
-  size_t ctx,
-  size_t* out_result
+  size_t ctx
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_usize_array_t* states = NULL;
-  err = ink_usize_array_new(compiler, scratch, &states);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_compiler_frame_t scratch_frame;
+  ink_compiler_enter(compiler, &scratch_frame, scratch);
+  size_t returned = 0;
+  ink_usize_array_t* states = ink_usize_array_new(compiler, scratch);
   for (size_t i = 0; i < blocks->len; i++) {
     size_t item = blocks->items[i];
-    size_t goto_ = 0;
-    err = ink_automaton_goto(compiler, arena, self, item, ctx, &goto_);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
-    err = ink_usize_array_push(compiler, scratch, states, goto_);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    size_t goto_ = ink_automaton_goto(compiler, arena, self, item, ctx);
+    ink_usize_array_push(compiler, scratch, states, goto_);
   }
-  err = ink_automaton_choices(compiler, arena, self, states, out_result);
-leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  returned = ink_automaton_choices(compiler, arena, self, states);
+  ink_compiler_leave(compiler, &scratch_frame);
+  return returned;
 }
 
-static nk_error_t ink_automaton_goto(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  size_t block,
-  size_t ctx,
-  size_t* out_result
-) {
-  nk_error_t err;
+static size_t
+ink_automaton_goto(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t block, size_t ctx) {
   ink_ir_term_t term = self->ir->blocks->items[block].term;
   if (!(term.tag == INK_IR_TERM_REPEAT && self->ir->blocks->items[block].ops->len == 0)) {
-    return ink_automaton_block_state(compiler, arena, self, block, ctx, out_result);
+    return ink_automaton_block_state(compiler, arena, self, block, ctx);
   }
-  size_t within = 0;
-  err = ink_automaton_within(compiler, arena, self, ctx, block, &within);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  return ink_automaton_head_state(compiler, arena, self, block, within, 0, out_result);
+  size_t within = ink_automaton_within(compiler, arena, self, ctx, block);
+  return ink_automaton_head_state(compiler, arena, self, block, within, 0);
 }
 
-static nk_error_t ink_automaton_choices(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  ink_usize_array_t* states,
-  size_t* out_result
-) {
-  nk_error_t err;
+static size_t
+ink_automaton_choices(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, ink_usize_array_t* states) {
   size_t rest = states->items[states->len - 1];
   INK_ASSERT(states->len >= 1);
   for (size_t item = 0, count = states->len - 1; item < count; item++) {
     INK_ASSERT(states->len >= 2);
     INK_ASSERT(states->len - 2 >= item);
-    err = ink_automaton_new_state(
+    rest = ink_automaton_new_state(
       compiler,
       arena,
       self,
       INK_AUTOMATON_OP_SPLIT,
       0,
       states->items[states->len - 2 - item],
-      rest,
-      &rest
+      rest
     );
-    if (err != NK_SUCCESS) {
-      return err;
-    }
   }
-  *out_result = rest;
-  return NK_SUCCESS;
+  return rest;
 }
 
 /**
  * Without an upper bound, the iterations after the lower bound are one
  * copy.
  */
-static nk_error_t ink_automaton_head_state(
+static size_t ink_automaton_head_state(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   size_t head,
   size_t ctx,
-  size_t k,
-  size_t* out_result
+  size_t k
 ) {
-  nk_error_t err;
   ink_ir_term_t term = self->ir->blocks->items[head].term;
   if (term.tag != INK_IR_TERM_REPEAT) {
-    return NK_ERR_INTERNAL_ERROR;
+    ink_compiler_throw(compiler, NK_ERR_INTERNAL_ERROR);
   }
   ink_ir_repetition_t repetition = self->ir->repeats->items[term.as.repeat.repeat];
   uint32_t min = repetition.min;
@@ -2224,17 +1551,14 @@ static nk_error_t ink_automaton_head_state(
   if (max == UINT64_MAX && k > min) {
     k = min;
   }
+  size_t cached = 0;
   ink_automaton_head_key_t key = (ink_automaton_head_key_t){.repeat = term.as.repeat.repeat, .ctx = ctx, .count = k};
   size_t index = ink_automaton_head_key_to_usize_map_index(self->head_states, key);
   if (index < self->head_states->len) {
-    *out_result = self->head_states->entries[index].value;
+    cached = self->head_states->entries[index].value;
   } else {
-    size_t block_state = 0;
-    err = ink_automaton_block_state(compiler, arena, self, term.as.repeat.exit, ctx, &block_state);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    err = ink_automaton_new_head_state(
+    size_t block_state = ink_automaton_block_state(compiler, arena, self, term.as.repeat.exit, ctx);
+    cached = ink_automaton_new_head_state(
       compiler,
       arena,
       self,
@@ -2243,39 +1567,30 @@ static nk_error_t ink_automaton_head_state(
       term.as.repeat.body,
       block_state,
       ctx,
-      k,
-      out_result
+      k
     );
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    err = ink_automaton_head_key_to_usize_map_put(compiler, arena, self->head_states, key, *out_result);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    ink_automaton_head_key_to_usize_map_put(compiler, arena, self->head_states, key, cached);
   }
-  return NK_SUCCESS;
+  return cached;
 }
 
 /**
  * The head after the iterations of the context `inner`, kept with the
  * context unless the count stays at the lower bound.
  */
-static nk_error_t ink_automaton_next_head_state(
+static size_t ink_automaton_next_head_state(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   size_t head,
-  size_t inner,
-  size_t* out_result
+  size_t inner
 ) {
-  nk_error_t err;
   ink_automaton_context_t context = self->contexts->items[inner];
   size_t outer = context.parent;
   size_t k = context.count;
   ink_ir_term_t term = self->ir->blocks->items[head].term;
   if (term.tag != INK_IR_TERM_REPEAT) {
-    return NK_ERR_INTERNAL_ERROR;
+    ink_compiler_throw(compiler, NK_ERR_INTERNAL_ERROR);
   }
   ink_ir_repetition_t repetition = self->ir->repeats->items[term.as.repeat.repeat];
   uint32_t min = repetition.min;
@@ -2287,16 +1602,14 @@ static nk_error_t ink_automaton_next_head_state(
   }
   if (both) {
     INK_ASSERT(k <= SIZE_MAX - 1);
-    return ink_automaton_head_state(compiler, arena, self, head, outer, k + 1, out_result);
+    return ink_automaton_head_state(compiler, arena, self, head, outer, k + 1);
   }
   size_t cached = self->contexts->items[inner].next_head;
   if (cached != SIZE_MAX) {
-    *out_result = cached;
-    return NK_SUCCESS;
+    return cached;
   }
-  size_t at = 0;
   INK_ASSERT(k <= SIZE_MAX - 1);
-  err = ink_automaton_new_head_state(
+  size_t at = ink_automaton_new_head_state(
     compiler,
     arena,
     self,
@@ -2305,19 +1618,14 @@ static nk_error_t ink_automaton_next_head_state(
     term.as.repeat.body,
     self->contexts->items[inner].exit_state,
     outer,
-    k + 1,
-    &at
+    k + 1
   );
-  if (err != NK_SUCCESS) {
-    return err;
-  }
   INK_ASSERT(at != SIZE_MAX);
   self->contexts->items[inner].next_head = at;
-  *out_result = at;
-  return NK_SUCCESS;
+  return at;
 }
 
-static nk_error_t ink_automaton_new_head_state(
+static size_t ink_automaton_new_head_state(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
@@ -2326,27 +1634,24 @@ static nk_error_t ink_automaton_new_head_state(
   size_t body,
   size_t exit_state,
   size_t ctx,
-  size_t k,
-  size_t* out_result
+  size_t k
 ) {
-  nk_error_t err;
   ink_ir_repetition_t repetition = self->ir->repeats->items[repeat];
   uint32_t min = repetition.min;
   uint64_t max = repetition.max;
   bool checks_empty = repetition.checks_empty;
   if (checks_empty && self->ir->repeat_sets_groups->items[repeat]) {
-    return INK_AUTOMATON_UNSUPPORTED;
+    ink_compiler_throw(compiler, INK_AUTOMATON_UNSUPPORTED);
   }
   // Counted as the GOTO to the head, which `compact` would remove.
   INK_ASSERT(self->states->len <= SIZE_MAX - self->skipped_states);
   if (self->states->len + self->skipped_states >= self->max_states) {
-    return INK_AUTOMATON_TOO_LARGE;
+    ink_compiler_throw(compiler, INK_AUTOMATON_TOO_LARGE);
   }
   INK_ASSERT(self->skipped_states <= SIZE_MAX - 1);
   self->skipped_states += 1;
   if (max != UINT64_MAX && k >= (uint32_t)max) {
-    *out_result = exit_state;
-    return NK_SUCCESS;
+    return exit_state;
   }
   // Made once for each head, so that the same iterations are the same
   // context.
@@ -2358,7 +1663,7 @@ static nk_error_t ink_automaton_new_head_state(
   } else {
     value = ink_automaton_depth(self, ctx);
   }
-  err = ink_automaton_context_array_push(
+  ink_automaton_context_array_push(
     compiler,
     arena,
     self->contexts,
@@ -2373,60 +1678,40 @@ static nk_error_t ink_automaton_new_head_state(
       .body_state = SIZE_MAX,
     }
   );
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  size_t entry = 0;
   INK_ASSERT(self->contexts->len >= 1);
-  err = ink_automaton_block_state(compiler, arena, self, body, self->contexts->len - 1, &entry);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  size_t entry = ink_automaton_block_state(compiler, arena, self, body, self->contexts->len - 1);
   if (k >= min) {
     if (checks_empty) {
-      err = ink_automaton_new_state(
+      entry = ink_automaton_new_state(
         compiler,
         arena,
         self,
         INK_AUTOMATON_OP_LOOP_ENTER,
         ink_automaton_depth(self, ctx),
         entry,
-        0,
-        &entry
+        0
       );
-      if (err != NK_SUCCESS) {
-        return err;
-      }
     }
     if (greedy) {
-      err = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_SPLIT, 0, entry, exit_state, &entry);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+      entry = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_SPLIT, 0, entry, exit_state);
     } else {
-      err = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_SPLIT, 0, exit_state, entry, &entry);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+      entry = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_SPLIT, 0, exit_state, entry);
     }
   }
-  *out_result = entry;
-  return NK_SUCCESS;
+  return entry;
 }
 
-static nk_error_t ink_automaton_repeat_end(
+static size_t ink_automaton_repeat_end(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   size_t repeat,
   size_t head,
   size_t exit_block,
-  size_t ctx,
-  size_t* out_result
+  size_t ctx
 ) {
-  nk_error_t err;
   if (ctx == 0 || self->contexts->items[ctx].repeat != repeat) {
-    return INK_AUTOMATON_UNSUPPORTED;
+    ink_compiler_throw(compiler, INK_AUTOMATON_UNSUPPORTED);
   }
   ink_ir_repetition_t repetition = self->ir->repeats->items[repeat];
   uint32_t min = repetition.min;
@@ -2434,20 +1719,11 @@ static nk_error_t ink_automaton_repeat_end(
   ink_automaton_context_t context = self->contexts->items[ctx];
   size_t outer = context.parent;
   size_t k = context.count;
-  size_t nxt = 0;
-  err = ink_automaton_next_head_state(compiler, arena, self, head, ctx, &nxt);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  size_t nxt = ink_automaton_next_head_state(compiler, arena, self, head, ctx);
   if (!(checks_empty && k >= min)) {
-    *out_result = nxt;
-    return NK_SUCCESS;
+    return nxt;
   }
-  size_t block_state = 0;
-  err = ink_automaton_block_state(compiler, arena, self, exit_block, outer, &block_state);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  size_t block_state = ink_automaton_block_state(compiler, arena, self, exit_block, outer);
   return ink_automaton_new_state(
     compiler,
     arena,
@@ -2455,8 +1731,7 @@ static nk_error_t ink_automaton_repeat_end(
     INK_AUTOMATON_OP_LOOP_END,
     ink_automaton_depth(self, outer),
     nxt,
-    block_state,
-    out_result
+    block_state
   );
 }
 
@@ -2470,15 +1745,13 @@ static size_t ink_automaton_depth(ink_automaton_t* self, size_t ctx) {
  * its iteration began since then. Without them, the copies would be the
  * states as they are.
  */
-static nk_error_t ink_automaton_unfold_loops(
+static ink_automaton_rooted_t ink_automaton_unfold_loops(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   ink_automaton_state_array_t* states,
-  size_t start,
-  ink_automaton_rooted_t* out_result
+  size_t start
 ) {
-  nk_error_t err;
   bool found = false;
   for (size_t i = 0; i < states->len; i++) {
     ink_automaton_state_t item = states->items[i];
@@ -2488,30 +1761,13 @@ static nk_error_t ink_automaton_unfold_loops(
     }
   }
   if (!found) {
-    *out_result = (ink_automaton_rooted_t){.states = states, .root = start};
-    return NK_SUCCESS;
+    return (ink_automaton_rooted_t){.states = states, .root = start};
   }
-  err = ink_automaton_copy_key_to_usize_map_new(compiler, arena, &self->copies);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = ink_usize_optional_array_new_filled(compiler, arena, states->len, SIZE_MAX, &self->plain_copies);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = ink_automaton_pending_copy_array_new(compiler, arena, &self->pending_copies);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = ink_automaton_state_array_new(compiler, arena, &self->copied);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  size_t root = 0;
-  err = ink_automaton_copy(compiler, arena, self, start, SIZE_MAX, &root);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  self->copies = ink_automaton_copy_key_to_usize_map_new(compiler, arena);
+  self->plain_copies = ink_usize_optional_array_new_filled(compiler, arena, states->len, SIZE_MAX);
+  self->pending_copies = ink_automaton_pending_copy_array_new(compiler, arena);
+  self->copied = ink_automaton_state_array_new(compiler, arena);
+  size_t root = ink_automaton_copy(compiler, arena, self, start, SIZE_MAX);
   size_t done = 0;
   while (done < self->pending_copies->len) {
     ink_automaton_pending_copy_t pending_copy = self->pending_copies->items[done];
@@ -2529,26 +1785,14 @@ static nk_error_t ink_automaton_unfold_loops(
       case INK_AUTOMATON_OP_CODE:
       case INK_AUTOMATON_OP_SET:
       {
-        size_t copy = 0;
-        err = ink_automaton_copy(compiler, arena, self, nxt, SIZE_MAX, &copy);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
+        size_t copy = ink_automaton_copy(compiler, arena, self, nxt, SIZE_MAX);
         self->copied->items[at] = (ink_automaton_state_t){.op = op, .arg = arg, .next = copy, .alt = 0};
         break;
       }
       case INK_AUTOMATON_OP_SPLIT:
       {
-        size_t copy_2 = 0;
-        err = ink_automaton_copy(compiler, arena, self, nxt, fresh, &copy_2);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
-        size_t copy_3 = 0;
-        err = ink_automaton_copy(compiler, arena, self, alt, fresh, &copy_3);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
+        size_t copy_2 = ink_automaton_copy(compiler, arena, self, nxt, fresh);
+        size_t copy_3 = ink_automaton_copy(compiler, arena, self, alt, fresh);
         self->copied->items[at] = (ink_automaton_state_t){.op = op, .arg = 0, .next = copy_2, .alt = copy_3};
         break;
       }
@@ -2560,12 +1804,8 @@ static nk_error_t ink_automaton_unfold_loops(
         } else {
           least = arg;
         }
-        size_t copy_4 = 0;
         INK_ASSERT(least != SIZE_MAX);
-        err = ink_automaton_copy(compiler, arena, self, nxt, least, &copy_4);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
+        size_t copy_4 = ink_automaton_copy(compiler, arena, self, nxt, least);
         self->copied->items[at] =
           (ink_automaton_state_t){.op = INK_AUTOMATON_OP_GOTO, .arg = 0, .next = copy_4, .alt = 0};
         break;
@@ -2578,18 +1818,8 @@ static nk_error_t ink_automaton_unfold_loops(
         } else {
           target = alt;
         }
-        size_t copy_5 = 0;
-        err = ink_automaton_copy(
-          compiler,
-          arena,
-          self,
-          target,
-          fresh != SIZE_MAX && fresh < arg ? fresh : SIZE_MAX,
-          &copy_5
-        );
-        if (err != NK_SUCCESS) {
-          return err;
-        }
+        size_t copy_5 =
+          ink_automaton_copy(compiler, arena, self, target, fresh != SIZE_MAX && fresh < arg ? fresh : SIZE_MAX);
         self->copied->items[at] =
           (ink_automaton_state_t){.op = INK_AUTOMATON_OP_GOTO, .arg = 0, .next = copy_5, .alt = 0};
         break;
@@ -2600,27 +1830,18 @@ static nk_error_t ink_automaton_unfold_loops(
         break;
       default:
       {
-        size_t copy_6 = 0;
-        err = ink_automaton_copy(compiler, arena, self, nxt, fresh, &copy_6);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
+        size_t copy_6 = ink_automaton_copy(compiler, arena, self, nxt, fresh);
         self->copied->items[at] = (ink_automaton_state_t){.op = op, .arg = arg, .next = copy_6, .alt = 0};
         break;
       }
     }
   }
-  ink_automaton_rooted_t rooted = (ink_automaton_rooted_t){0};
-  err = ink_automaton_compact(compiler, arena, self->copied, root, &rooted);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  ink_automaton_rooted_t rooted = ink_automaton_compact(compiler, arena, self->copied, root);
   ink_automaton_copy_key_to_usize_map_clear(compiler, self->copies);
   ink_usize_optional_array_clear(compiler, self->plain_copies);
   ink_automaton_pending_copy_array_clear(compiler, self->pending_copies);
   ink_automaton_state_array_clear(compiler, self->copied);
-  *out_result = rooted;
-  return NK_SUCCESS;
+  return rooted;
 }
 
 static bool ink_automaton_loop_op(ink_automaton_op_t op) {
@@ -2633,142 +1854,75 @@ static bool ink_automaton_loop_op(ink_automaton_op_t op) {
   }
 }
 
-static nk_error_t ink_automaton_copy(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  size_t s,
-  size_t fresh,
-  size_t* out_result
-) {
-  nk_error_t err;
+static size_t
+ink_automaton_copy(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t s, size_t fresh) {
   if (fresh != SIZE_MAX) {
+    size_t cached = 0;
     ink_automaton_copy_key_t key = (ink_automaton_copy_key_t){.state = s, .fresh = fresh};
     size_t index = ink_automaton_copy_key_to_usize_map_index(self->copies, key);
     if (index < self->copies->len) {
-      *out_result = self->copies->entries[index].value;
+      cached = self->copies->entries[index].value;
     } else {
-      err = ink_automaton_new_copy(compiler, arena, self, s, fresh, out_result);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
-      err = ink_automaton_copy_key_to_usize_map_put(compiler, arena, self->copies, key, *out_result);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+      cached = ink_automaton_new_copy(compiler, arena, self, s, fresh);
+      ink_automaton_copy_key_to_usize_map_put(compiler, arena, self->copies, key, cached);
     }
-    return NK_SUCCESS;
+    return cached;
   }
   size_t plain = self->plain_copies->items[s];
   if (plain != SIZE_MAX) {
-    *out_result = plain;
-    return NK_SUCCESS;
+    return plain;
   }
-  size_t at = 0;
-  err = ink_automaton_new_copy(compiler, arena, self, s, SIZE_MAX, &at);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  size_t at = ink_automaton_new_copy(compiler, arena, self, s, SIZE_MAX);
   INK_ASSERT(at != SIZE_MAX);
   self->plain_copies->items[s] = at;
-  *out_result = at;
-  return NK_SUCCESS;
+  return at;
 }
 
-static nk_error_t ink_automaton_new_copy(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_t* self,
-  size_t s,
-  size_t fresh,
-  size_t* out_result
-) {
-  nk_error_t err;
+static size_t
+ink_automaton_new_copy(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_t* self, size_t s, size_t fresh) {
   if (self->copied->len >= self->max_states) {
-    return INK_AUTOMATON_TOO_LARGE;
+    ink_compiler_throw(compiler, INK_AUTOMATON_TOO_LARGE);
   }
-  err = ink_automaton_state_array_push(
+  ink_automaton_state_array_push(
     compiler,
     arena,
     self->copied,
     (ink_automaton_state_t){.op = INK_AUTOMATON_OP_GOTO, .arg = 0, .next = 0, .alt = 0}
   );
-  if (err != NK_SUCCESS) {
-    return err;
-  }
   INK_ASSERT(self->copied->len >= 1);
-  err = ink_automaton_pending_copy_array_push(
+  ink_automaton_pending_copy_array_push(
     compiler,
     arena,
     self->pending_copies,
     (ink_automaton_pending_copy_t){.state = s, .fresh = fresh, .at = self->copied->len - 1}
   );
-  if (err != NK_SUCCESS) {
-    return err;
-  }
   INK_ASSERT(self->copied->len >= 1);
-  *out_result = self->copied->len - 1;
-  return NK_SUCCESS;
+  return self->copied->len - 1;
 }
 
 /**
  * The states reachable from `root`, renumbered, without GOTO.
  */
-static nk_error_t ink_automaton_compact(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_state_array_t* states,
-  size_t root,
-  ink_automaton_rooted_t* out_result
-) {
-  nk_error_t err;
+static ink_automaton_rooted_t
+ink_automaton_compact(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_state_array_t* states, size_t root) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_compiler_frame_t scratch_frame;
+  ink_compiler_enter(compiler, &scratch_frame, scratch);
+  ink_automaton_rooted_t returned = (ink_automaton_rooted_t){0};
   ink_automaton_op_t op = INK_AUTOMATON_OP_CODE;
   size_t count = 0;
   size_t after = 0;
   size_t other = 0;
-  ink_usize_optional_array_t* index = NULL;
-  err = ink_usize_optional_array_new_filled(compiler, scratch, states->len, SIZE_MAX, &index);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_usize_array_t* targets = NULL;
+  ink_usize_optional_array_t* index = ink_usize_optional_array_new_filled(compiler, scratch, states->len, SIZE_MAX);
   INK_ASSERT(states->len <= SIZE_MAX - 1);
-  err = ink_usize_array_new_filled(compiler, scratch, states->len, states->len + 1, &targets);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_usize_array_t* path = NULL;
-  err = ink_usize_array_new(compiler, scratch, &path);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_usize_array_t* order = NULL;
-  err = ink_usize_array_new(compiler, scratch, &order);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  size_t start = 0;
-  err = ink_automaton_target(compiler, scratch, states, targets, path, root, &start);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  err = ink_automaton_keep(compiler, scratch, index, order, start);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_usize_array_t* targets = ink_usize_array_new_filled(compiler, scratch, states->len, states->len + 1);
+  ink_usize_array_t* path = ink_usize_array_new(compiler, scratch);
+  ink_usize_array_t* order = ink_usize_array_new(compiler, scratch);
+  size_t start = ink_automaton_target(compiler, scratch, states, targets, path, root);
+  ink_automaton_keep(compiler, scratch, index, order, start);
   // The successors of the kept states, after their GOTOs.
-  ink_usize_array_t* afters = NULL;
-  err = ink_usize_array_new_filled(compiler, scratch, states->len, 0, &afters);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_usize_array_t* others = NULL;
-  err = ink_usize_array_new_filled(compiler, scratch, states->len, 0, &others);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_usize_array_t* afters = ink_usize_array_new_filled(compiler, scratch, states->len, 0);
+  ink_usize_array_t* others = ink_usize_array_new_filled(compiler, scratch, states->len, 0);
   size_t done = 0;
   while (done < order->len) {
     size_t i = order->items[done];
@@ -2780,49 +1934,32 @@ static nk_error_t ink_automaton_compact(
     size_t alt = state.alt;
     count = ink_automaton_successor_count(op);
     if (count >= 1) {
-      err = ink_automaton_target(compiler, scratch, states, targets, path, nxt, &after);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      after = ink_automaton_target(compiler, scratch, states, targets, path, nxt);
     } else {
       after = 0;
     }
     if (count == 2) {
-      err = ink_automaton_target(compiler, scratch, states, targets, path, alt, &other);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      other = ink_automaton_target(compiler, scratch, states, targets, path, alt);
     } else {
       other = 0;
     }
     if (count >= 1) {
-      err = ink_automaton_keep(compiler, scratch, index, order, after);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      ink_automaton_keep(compiler, scratch, index, order, after);
     }
     if (count == 2) {
-      err = ink_automaton_keep(compiler, scratch, index, order, other);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      ink_automaton_keep(compiler, scratch, index, order, other);
     }
     INK_ASSERT(done >= 1);
     afters->items[done - 1] = after;
     INK_ASSERT(done >= 1);
     others->items[done - 1] = other;
   }
-  ink_automaton_state_array_t* out = NULL;
-  err = ink_automaton_state_array_new_filled(
+  ink_automaton_state_array_t* out = ink_automaton_state_array_new_filled(
     compiler,
     arena,
     order->len,
-    (ink_automaton_state_t){.op = INK_AUTOMATON_OP_FAIL, .arg = 0, .next = 0, .alt = 0},
-    &out
+    (ink_automaton_state_t){.op = INK_AUTOMATON_OP_FAIL, .arg = 0, .next = 0, .alt = 0}
   );
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
   for (size_t k = 0; k < order->len; k++) {
     size_t i = order->items[k];
     ink_automaton_state_t state_2 = states->items[i];
@@ -2830,81 +1967,60 @@ static nk_error_t ink_automaton_compact(
     size_t arg = state_2.arg;
     count = ink_automaton_successor_count(op);
     if (count >= 1) {
-      err = ink_automaton_renumbered(compiler, arena, index, afters->items[k], &after);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      after = ink_automaton_renumbered(compiler, arena, index, afters->items[k]);
     } else {
       after = 0;
     }
     if (count == 2) {
-      err = ink_automaton_renumbered(compiler, arena, index, others->items[k], &other);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      other = ink_automaton_renumbered(compiler, arena, index, others->items[k]);
     } else {
       other = 0;
     }
     out->items[k] = (ink_automaton_state_t){.op = op, .arg = arg, .next = after, .alt = other};
   }
-  size_t renumbered = 0;
-  err = ink_automaton_renumbered(compiler, arena, index, start, &renumbered);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  *out_result = (ink_automaton_rooted_t){.states = out, .root = renumbered};
-  err = NK_SUCCESS;
-leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  size_t renumbered = ink_automaton_renumbered(compiler, arena, index, start);
+  returned = (ink_automaton_rooted_t){.states = out, .root = renumbered};
+  ink_compiler_leave(compiler, &scratch_frame);
+  return returned;
 }
 
-static nk_error_t ink_automaton_keep(
+static void ink_automaton_keep(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_usize_optional_array_t* index,
   ink_usize_array_t* order,
   size_t i
 ) {
-  nk_error_t err;
   if (index->items[i] != SIZE_MAX) {
-    return NK_SUCCESS;
+    return;
   }
   INK_ASSERT(order->len != SIZE_MAX);
   index->items[i] = order->len;
-  err = ink_usize_array_push(compiler, arena, order, i);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  return NK_SUCCESS;
+  ink_usize_array_push(compiler, arena, order, i);
 }
 
 /**
  * The state after the GOTOs from `i`; a way back to a GOTO on the path is
  * a loop.
  */
-static nk_error_t ink_automaton_target(
+static size_t ink_automaton_target(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_state_array_t* states,
   ink_usize_array_t* targets,
   ink_usize_array_t* path,
-  size_t i,
-  size_t* out_result
+  size_t i
 ) {
-  nk_error_t err;
   while (states->items[i].op == INK_AUTOMATON_OP_GOTO && targets->items[i] > states->len) {
     targets->items[i] = states->len;
-    err = ink_usize_array_push(compiler, arena, path, i);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    ink_usize_array_push(compiler, arena, path, i);
     i = states->items[i].next;
   }
   if (states->items[i].op == INK_AUTOMATON_OP_GOTO) {
     i = targets->items[i];
   }
   if (i == states->len) {
-    return INK_AUTOMATON_UNSUPPORTED;
+    ink_compiler_throw(compiler, INK_AUTOMATON_UNSUPPORTED);
   }
   while (path->len != 0) {
     INK_ASSERT(path->len > 0);
@@ -2912,25 +2028,17 @@ static nk_error_t ink_automaton_target(
     path->len--;
     targets->items[last] = i;
   }
-  *out_result = i;
-  return NK_SUCCESS;
+  return i;
 }
 
-static nk_error_t ink_automaton_renumbered(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_usize_optional_array_t* index,
-  size_t i,
-  size_t* out_result
-) {
-  (void)compiler;
+static size_t
+ink_automaton_renumbered(ink_compiler_t* compiler, ink_arena_t* arena, ink_usize_optional_array_t* index, size_t i) {
   (void)arena;
   size_t at = index->items[i];
   if (at == SIZE_MAX) {
-    return NK_ERR_INTERNAL_ERROR;
+    ink_compiler_throw(compiler, NK_ERR_INTERNAL_ERROR);
   }
-  *out_result = at;
-  return NK_SUCCESS;
+  return at;
 }
 
 static size_t ink_automaton_successor_count(ink_automaton_op_t op) {
@@ -2950,39 +2058,27 @@ static size_t ink_automaton_successor_count(ink_automaton_op_t op) {
  * The reverse NFA: at each state, a choice of the ways the matching came
  * to it, and the match at the start; from a choice of the matches.
  */
-static nk_error_t ink_automaton_reverse(
+static ink_automaton_rooted_t ink_automaton_reverse(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_automaton_t* self,
   ink_automaton_state_array_t* states,
-  size_t start,
-  ink_automaton_rooted_t* out_result
+  size_t start
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_automaton_predecessors_t predecessors = (ink_automaton_predecessors_t){0};
-  err = ink_automaton_predecessors(compiler, scratch, states, &predecessors);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_compiler_frame_t scratch_frame;
+  ink_compiler_enter(compiler, &scratch_frame, scratch);
+  ink_automaton_rooted_t returned = (ink_automaton_rooted_t){0};
+  ink_automaton_predecessors_t predecessors = ink_automaton_predecessors(compiler, scratch, states);
   ink_usize_array_t* starts = predecessors.starts;
   ink_usize_array_t* preds = predecessors.preds;
-  err = ink_automaton_state_array_new_filled(
+  self->states = ink_automaton_state_array_new_filled(
     compiler,
     arena,
     states->len,
-    (ink_automaton_state_t){.op = INK_AUTOMATON_OP_GOTO, .arg = 0, .next = 0, .alt = 0},
-    &self->states
+    (ink_automaton_state_t){.op = INK_AUTOMATON_OP_GOTO, .arg = 0, .next = 0, .alt = 0}
   );
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_usize_array_t* ways = NULL;
-  err = ink_usize_array_new(compiler, scratch, &ways);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_usize_array_t* ways = ink_usize_array_new(compiler, scratch);
   for (size_t y = 0, count = states->len; y < count; y++) {
     while (ways->len != 0) {
       INK_ASSERT(ways->len > 0);
@@ -3000,102 +2096,58 @@ static nk_error_t ink_automaton_reverse(
       size_t arg = state.arg;
       size_t value = 0;
       if (ink_automaton_check(op)) {
-        err = ink_automaton_new_state(compiler, arena, self, op, arg, x, 0, &value);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
+        value = ink_automaton_new_state(compiler, arena, self, op, arg, x, 0);
       } else {
         value = x;
       }
-      err = ink_usize_array_push(compiler, scratch, ways, value);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      ink_usize_array_push(compiler, scratch, ways, value);
       INK_ASSERT(k <= SIZE_MAX - 1);
       k += 1;
     }
     if (y == start) {
-      size_t new_state = 0;
-      err = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_MATCH, 0, 0, 0, &new_state);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
-      err = ink_usize_array_push(compiler, scratch, ways, new_state);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      size_t new_state = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_MATCH, 0, 0, 0);
+      ink_usize_array_push(compiler, scratch, ways, new_state);
     }
     size_t value_2 = 0;
     if (ways->len == 0) {
-      err = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_FAIL, 0, 0, 0, &value_2);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      value_2 = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_FAIL, 0, 0, 0);
     } else {
-      err = ink_automaton_choices(compiler, arena, self, ways, &value_2);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      value_2 = ink_automaton_choices(compiler, arena, self, ways);
     }
     self->states->items[y] = (ink_automaton_state_t){.op = INK_AUTOMATON_OP_GOTO, .arg = 0, .next = value_2, .alt = 0};
   }
-  ink_usize_array_t* matches = NULL;
-  err = ink_usize_array_new(compiler, scratch, &matches);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_usize_array_t* matches = ink_usize_array_new(compiler, scratch);
   for (size_t i = 0; i < states->len; i++) {
     ink_automaton_op_t op = states->items[i].op;
     if (op == INK_AUTOMATON_OP_MATCH) {
-      err = ink_usize_array_push(compiler, scratch, matches, i);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      ink_usize_array_push(compiler, scratch, matches, i);
     }
   }
   size_t root = 0;
   if (matches->len == 0) {
-    err = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_FAIL, 0, 0, 0, &root);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    root = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_FAIL, 0, 0, 0);
   } else {
-    err = ink_automaton_choices(compiler, arena, self, matches, &root);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    root = ink_automaton_choices(compiler, arena, self, matches);
   }
-  ink_automaton_rooted_t rooted = (ink_automaton_rooted_t){0};
-  err = ink_automaton_compact(compiler, arena, self->states, root, &rooted);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_automaton_rooted_t rooted = ink_automaton_compact(compiler, arena, self->states, root);
   ink_automaton_state_array_clear(compiler, self->states);
-  *out_result = rooted;
-  err = NK_SUCCESS;
-leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  returned = rooted;
+  ink_compiler_leave(compiler, &scratch_frame);
+  return returned;
 }
 
 /**
  * Those of the state `y` are `preds[starts[y]]` up to
  * `preds[starts[y + 1]]`, without an array for each state.
  */
-static nk_error_t ink_automaton_predecessors(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_automaton_state_array_t* states,
-  ink_automaton_predecessors_t* out_result
-) {
-  nk_error_t err;
+static ink_automaton_predecessors_t
+ink_automaton_predecessors(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_state_array_t* states) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_usize_array_t* starts = NULL;
+  ink_compiler_frame_t scratch_frame;
+  ink_compiler_enter(compiler, &scratch_frame, scratch);
+  ink_automaton_predecessors_t returned = (ink_automaton_predecessors_t){0};
   INK_ASSERT(states->len <= SIZE_MAX - 1);
-  err = ink_usize_array_new_filled(compiler, arena, states->len + 1, 0, &starts);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_usize_array_t* starts = ink_usize_array_new_filled(compiler, arena, states->len + 1, 0);
   for (size_t i = 0; i < states->len; i++) {
     ink_automaton_op_t op = states->items[i].op;
     size_t nxt = states->items[i].next;
@@ -3120,16 +2172,8 @@ static nk_error_t ink_automaton_predecessors(
     INK_ASSERT(starts->items[item + 1] <= SIZE_MAX - starts->items[item]);
     starts->items[item + 1] = starts->items[item + 1] + starts->items[item];
   }
-  ink_usize_array_t* preds = NULL;
-  err = ink_usize_array_new_filled(compiler, arena, starts->items[states->len], 0, &preds);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_usize_array_t* filled = NULL;
-  err = ink_usize_array_slice(compiler, scratch, starts, 0, states->len, &filled);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_usize_array_t* preds = ink_usize_array_new_filled(compiler, arena, starts->items[states->len], 0);
+  ink_usize_array_t* filled = ink_usize_array_slice(compiler, scratch, starts, 0, states->len);
   for (size_t x = 0; x < states->len; x++) {
     ink_automaton_op_t op = states->items[x].op;
     size_t nxt = states->items[x].next;
@@ -3147,10 +2191,9 @@ static nk_error_t ink_automaton_predecessors(
     INK_ASSERT(filled->items[alt] <= SIZE_MAX - 1);
     filled->items[alt] = filled->items[alt] + 1;
   }
-  *out_result = (ink_automaton_predecessors_t){.starts = starts, .preds = preds};
-  err = NK_SUCCESS;
-leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  returned = (ink_automaton_predecessors_t){.starts = starts, .preds = preds};
+  ink_compiler_leave(compiler, &scratch_frame);
+  return returned;
 }
 
 static bool ink_automaton_check(ink_automaton_op_t op) {

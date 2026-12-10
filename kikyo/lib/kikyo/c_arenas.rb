@@ -13,24 +13,49 @@ module Kikyo
     # The C of the arena of the place `ir`: `arena` or `scratch`.
     def arena_for(ir) = text(@escapes_of.arena_of(ir))
 
-    # Returns `value`. A function that releases its `scratch` goes to its
-    # exit with it in `err`, so that the release is written once.
+    # Returns `value`, or nothing if it is nil. A function that releases its
+    # `scratch` goes to its exit with it in `returned`, so that the release is
+    # written once.
     def leave(out, value)
       value = text(value) if value.is_a?(String)
-      return out.statement('return ', value, ';') unless @releases
+      unless @releases
+        return value ? out.statement('return ', value, ';') : out.line('return;')
+      end
 
-      out.statement('err = ', value, ';') unless value.flat == 'err'
+      out.statement('returned = ', value, ';') if value
       out.line('goto leave;')
-      @left = true
+      @gotos += 1
     end
 
-    # The exit of a function that went to it, where it releases its `scratch`.
-    def exit_label(out)
-      return unless @left
+    # The mark of `scratch` at the start of a function that releases it. A
+    # method that may run before a `rescue` has it in a frame, which an error
+    # that leaves the method releases.
+    def enter_scratch(out)
+      if @method.rescued
+        out.line('ink_compiler_frame_t scratch_frame;')
+        out.line('ink_compiler_enter(compiler, &scratch_frame, scratch);')
+      else
+        out.line('ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);')
+      end
+      type = @method.return_type
+      out.line("#{Types.c_value(type)} returned = #{Types.c_zero(type)};") unless type == Types::VOID
+    end
 
-      out.lines.pop if out.lines.last == "#{out.indent_text}goto leave;"
-      out.label('leave')
-      out.line('return ink_compiler_leave(scratch, scratch_mark, err);')
+    # The release of `scratch` at the end of a function that releases it.
+    def exit_label(out)
+      return unless @releases
+
+      if out.lines.last == "#{out.indent_text}goto leave;"
+        out.lines.pop
+        @gotos -= 1
+      end
+      out.label('leave') if @gotos.positive?
+      if @method.rescued
+        out.line('ink_compiler_leave(compiler, &scratch_frame);')
+      else
+        out.line('ink_arena_release(scratch, scratch_mark);')
+      end
+      out.line('return returned;') unless @method.return_type == Types::VOID
     end
 
     # Empties `object` of `clear`, after the objects `contents` that its items
@@ -57,12 +82,6 @@ module Kikyo
         @loop_indices.pop
       end
       @out.line("#{array_fn(type, :clear)}(compiler, #{object});")
-    end
-
-    def return_on_error(out)
-      out.line('if (err != NK_SUCCESS) {')
-      out.indented { leave(out, 'err') }
-      out.line('}')
     end
   end
 end

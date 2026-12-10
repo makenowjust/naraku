@@ -272,6 +272,52 @@ static nk_error_t pattern_of(
   return NK_SUCCESS;
 }
 
+typedef struct {
+  const ink_parser_t* parser;
+  const nk_node_t* root;
+  const nk_encoding_t* enc;
+  nk_encoding_cache_t* encoding_cache;
+  bool fixed;
+  ink_tree_t* tree;
+  ink_pattern_checks_warning_array_t* warnings;
+} checked_t;
+
+static void check_tree(ink_compiler_t* compiler, void* context) {
+  checked_t* checked = context;
+  checked->tree = ink_tree_of(compiler, &compiler->arenas[0], checked->parser, checked->root);
+  if (!checked->fixed) {
+    checked->fixed = !ascii_only(checked->parser, checked->tree);
+  }
+  const nk_encoding_t* enc = checked->fixed ? checked->enc : &nk_encoding_us_ascii;
+  checked->warnings =
+    ink_pipeline_check(compiler, &compiler->arenas[0], checked->tree, enc, checked->encoding_cache, true);
+}
+
+typedef struct {
+  const ink_parser_t* parser;
+  const nk_node_t* root;
+  ink_tree_t* tree;
+  const nk_encoding_t* enc;
+  nk_encoding_cache_t* encoding_cache;
+  const ink_compile_options_t* options;
+  nk_program_t* program;
+} compiled_t;
+
+static void compile_tree(ink_compiler_t* compiler, void* context) {
+  compiled_t* compiled = context;
+  if (compiled->tree == NULL) {
+    compiled->tree = ink_tree_of(compiler, &compiler->arenas[0], compiled->parser, compiled->root);
+  }
+  compiled->program = ink_program_of_tree(
+    compiler,
+    compiled->parser,
+    compiled->tree,
+    compiled->enc,
+    compiled->encoding_cache,
+    compiled->options
+  );
+}
+
 nk_error_t ink_pattern_new(
   const uint8_t* source,
   const uint8_t* source_end,
@@ -314,20 +360,20 @@ nk_error_t ink_pattern_new(
   }
   ink_compiler_t compiler;
   ink_compiler_init(&compiler, parser->limits.max_parse_arena_size);
-  ink_tree_t* tree = NULL;
-  err = ink_tree_of(&compiler, &compiler.arenas[0], parser, root, &tree);
-  if (err == NK_SUCCESS && !fixed) {
-    fixed = !ascii_only(parser, tree);
-  }
+  checked_t checked = {
+    .parser = parser,
+    .root = root,
+    .enc = enc,
+    .encoding_cache = encoding_cache,
+    .fixed = fixed,
+  };
+  err = ink_compiler_run(&compiler, check_tree, &checked);
+  fixed = checked.fixed;
   const nk_encoding_t* pattern_enc = fixed ? enc : &nk_encoding_us_ascii;
-  ink_pattern_checks_warning_array_t* places = NULL;
-  if (err == NK_SUCCESS) {
-    err = ink_pipeline_check(&compiler, &compiler.arenas[0], tree, pattern_enc, encoding_cache, true, &places);
-  }
   nk_parser_warning_t* warnings = NULL;
   size_t num_warnings = 0;
   if (err == NK_SUCCESS) {
-    err = warnings_of(places, &warnings, &num_warnings);
+    err = warnings_of(checked.warnings, &warnings, &num_warnings);
   }
   if (err == NK_SUCCESS) {
     err = pattern_of(parser, source, (size_t)(source_end - source), options, warnings, num_warnings, out_pattern);
@@ -341,7 +387,15 @@ nk_error_t ink_pattern_new(
   (*out_pattern)->enc = pattern_enc;
   (*out_pattern)->fixed_encoding = fixed;
   ink_compile_options_t compile_options = compile_options_of(&options);
-  err = ink_program_of_tree(&compiler, parser, tree, enc, encoding_cache, &compile_options, out_program);
+  compiled_t compiled = {
+    .parser = parser,
+    .tree = checked.tree,
+    .enc = enc,
+    .encoding_cache = encoding_cache,
+    .options = &compile_options,
+  };
+  err = ink_compiler_run(&compiler, compile_tree, &compiled);
+  *out_program = compiled.program;
   ink_compiler_free(&compiler);
   if (err == NK_SUCCESS || program_error(err)) {
     return NK_SUCCESS;
@@ -498,12 +552,16 @@ nk_error_t nk_program_new(
   if (err == NK_SUCCESS) {
     ink_compiler_t compiler;
     ink_compiler_init(&compiler, parser.limits.max_parse_arena_size);
-    ink_tree_t* tree;
-    err = ink_tree_of(&compiler, &compiler.arenas[0], &parser, root, &tree);
-    if (err == NK_SUCCESS) {
-      ink_compile_options_t options = compile_options_of(&pattern->options);
-      err = ink_program_of_tree(&compiler, &parser, tree, enc, encoding_cache, &options, out_program);
-    }
+    ink_compile_options_t options = compile_options_of(&pattern->options);
+    compiled_t compiled = {
+      .parser = &parser,
+      .root = root,
+      .enc = enc,
+      .encoding_cache = encoding_cache,
+      .options = &options,
+    };
+    err = ink_compiler_run(&compiler, compile_tree, &compiled);
+    *out_program = compiled.program;
     set_compiler_error(&compiler, err, out_error);
     ink_compiler_free(&compiler);
   }

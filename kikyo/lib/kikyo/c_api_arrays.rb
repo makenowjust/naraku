@@ -62,24 +62,24 @@ module Kikyo
       out.line('}')
     end
 
+    # `len` items (1 or more) of `result`, an empty array.
+    def alloc_items(out, elem, len)
+      call = cast_call("#{elem}*", 'ink_compiler_alloc_items', %W[compiler arena &result->cap #{len} sizeof(#{elem})])
+      out.statement('result->items = ', call, ';')
+    end
+
     def array_new_capacity(out, type)
       elem = Types.c_value(type.elem)
       out.line
       out.doc(['Makes an empty array with room for `cap` items, into which a function of the C API writes.'])
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text('size_t cap'), text("#{type.c}** out_array")]
-      out.function_head('static inline nk_error_t', Call.new(array_fn(type, :new_capacity), params), ' {')
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text('size_t cap')]
+      out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :new_capacity), params), ' {')
       out.indented do
-        out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, arena, out_array);")
-        return_on_error(out)
+        call_line(out, "#{type.c}* result = ", array_fn(type, :new), %w[compiler arena])
         out.line('if (cap > 0) {')
-        out.indented do
-          out.line('void* items = NULL;')
-          call_line(out, 'err = ', 'ink_compiler_alloc_items', ['compiler', 'arena', '&items', '&(*out_array)->cap', 'cap', "sizeof(#{elem})"])
-          return_on_error(out)
-          out.line("(*out_array)->items = (#{elem}*)items;")
-        end
+        out.indented { alloc_items(out, elem, 'cap') }
         out.line('}')
-        out.line('return NK_SUCCESS;')
+        out.line('return result;')
       end
       out.line('}')
     end
@@ -88,22 +88,18 @@ module Kikyo
       elem = Types.c_value(type.elem)
       out.line
       out.doc(['Makes a new array of the `len` items at `items` (copies of them).'])
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{elem}* items"), text('size_t len'), text("#{type.c}** out_array")]
-      out.function_head('static inline nk_error_t', Call.new(array_fn(type, :from), params), ' {')
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{elem}* items"), text('size_t len')]
+      out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :from), params), ' {')
       out.indented do
-        out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, arena, out_array);")
-        return_on_error(out)
+        call_line(out, "#{type.c}* result = ", array_fn(type, :new), %w[compiler arena])
         out.line('if (len > 0) {')
         out.indented do
-          out.line('void* copied = NULL;')
-          call_line(out, 'err = ', 'ink_compiler_alloc_items', ['compiler', 'arena', '&copied', '&(*out_array)->cap', 'len', "sizeof(#{elem})"])
-          return_on_error(out)
-          out.line("(*out_array)->items = (#{elem}*)copied;")
-          call_line(out, '', 'memcpy', ['copied', 'items', "len * sizeof(#{elem})"])
-          out.line('(*out_array)->len = len;')
+          alloc_items(out, elem, 'len')
+          call_line(out, '', 'memcpy', ['result->items', 'items', "len * sizeof(#{elem})"])
+          out.line('result->len = len;')
         end
         out.line('}')
-        out.line('return NK_SUCCESS;')
+        out.line('return result;')
       end
       out.line('}')
     end
@@ -112,15 +108,14 @@ module Kikyo
       elem = Types.c_value(type.elem)
       out.line
       out.doc(['Makes an array that shares the `len` items at `items`, which are not written.'])
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{elem}* items"), text('size_t len'), text("#{type.c}** out_array")]
-      out.function_head('static inline nk_error_t', Call.new(array_fn(type, :view), params), ' {')
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{elem}* items"), text('size_t len')]
+      out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :view), params), ' {')
       out.indented do
-        out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, arena, out_array);")
-        return_on_error(out)
-        out.line("(*out_array)->items = (#{elem}*)items;")
-        out.line('(*out_array)->len = len;')
-        out.line('(*out_array)->cap = len;')
-        out.line('return NK_SUCCESS;')
+        call_line(out, "#{type.c}* result = ", array_fn(type, :new), %w[compiler arena])
+        out.line("result->items = (#{elem}*)items;")
+        out.line('result->len = len;')
+        out.line('result->cap = len;')
+        out.line('return result;')
       end
       out.line('}')
     end
@@ -129,20 +124,18 @@ module Kikyo
       codes = type.elem
       out.line
       out.doc(['Makes a new array of the strings of `strings`, each an array of its codes.'])
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text('nk_strings_t strings'), text("#{type.c}** out_array")]
-      out.function_head('static inline nk_error_t', Call.new(array_fn(type, :of_strings), params), ' {')
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text('nk_strings_t strings')]
+      out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :of_strings), params), ' {')
       out.indented do
-        out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, arena, out_array);")
-        out.line('for (size_t i = 0; err == NK_SUCCESS && i < strings.size; i += 1 + strings.data[i]) {')
+        call_line(out, "#{type.c}* result = ", array_fn(type, :new), %w[compiler arena])
+        out.line('for (size_t i = 0; i < strings.size; i += 1 + strings.data[i]) {')
         out.indented do
-          out.line("#{codes.c}* string = NULL;")
-          call_line(out, 'err = ', array_fn(codes, :from), ['compiler', 'arena', '&strings.data[i + 1]', 'strings.data[i]', '&string'])
-          out.line('if (err == NK_SUCCESS) {')
-          out.indented { call_line(out, 'err = ', array_fn(type, :push), ['compiler', 'arena', '*out_array', 'string']) }
-          out.line('}')
+          from = Call.new(array_fn(codes, :from), ['compiler', 'arena', '&strings.data[i + 1]', 'strings.data[i]'].map { text(it) })
+          out.statement("#{codes.c}* string = ", from, ';')
+          call_line(out, '', array_fn(type, :push), %w[compiler arena result string])
         end
         out.line('}')
-        out.line('return err;')
+        out.line('return result;')
       end
       out.line('}')
     end
