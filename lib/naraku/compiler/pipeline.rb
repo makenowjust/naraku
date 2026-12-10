@@ -112,7 +112,7 @@ module Naraku
         first_units = nil #: FirstBytes?
         first_units = FirstBytes.new(ir, enc, encoding_cache, true) if settings.optimize && FirstBytes.units?(enc)
         lowering = Lowering.new(ir, memo_locations.places, locations, first_bytes, settings.max_linear_memo_keys_per_char,
-                                settings.optimize)
+                                settings.optimize, false)
         lowering.lower_program(enc)
         memo = lowering.memoization
         prefilter = first_bytes.nil? ? Prefilter.none : Prefilter.of(ir, enc, first_bytes, first_units)
@@ -132,7 +132,7 @@ module Naraku
       def lower_minimal(ir, enc, settings)
         locations = {} #: Hash[usize, MemoLocations::location]
         lowering = Lowering.new(ir, MemoLocations.places(ir), locations, nil, settings.max_linear_memo_keys_per_char,
-                                settings.optimize)
+                                settings.optimize, true)
         lowering.lower_program(enc)
         memo = [[], [], false] #: Lowering::memoization
         Lowered.new(lowering.insns, lowering.num_units, ir.strs, ir.fold_strs, ir.folds, ir.sets, ir.group_lists, ir.repeats,

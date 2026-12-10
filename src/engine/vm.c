@@ -488,9 +488,14 @@ static bool memo_failure_only(const nk_program_t* prog, uint32_t m) {
 }
 
 // Unless the key was reached before, the instruction runs again without a visit.
+// A minimal program stops for its full program instead of using the memo table.
 VM_COLD static vm_step_t memo_visit(vm_t* m) {
   nk_matching_state_t* st = m->st;
   const nk_program_t* prog = m->prog;
+  if (prog->minimal) {
+    m->err = INK_ERR_FULL_PROGRAM_NEEDED;
+    return VM_ERROR;
+  }
   if (!m->memo_on) {
     bool on;
     if ((m->err = ink_memo_start(st, prog, m->len, &on)) != NK_SUCCESS) {
@@ -1458,6 +1463,9 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       m->memo_counting = true;
       m->memo_countdown = st->memo.countdown;
     }
+  } else if (prog->minimal && prog->full_compiler != NULL && st->memo.mode == INK_MEMO_AUTO && !st->memo.off) {
+    m->memo_counting = true;
+    m->memo_countdown = st->memo.countdown;
   }
 
   for (size_t i = 0; i < 2 * (prog->num_captures + 1); i++) {

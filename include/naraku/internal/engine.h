@@ -346,7 +346,39 @@ typedef struct {
   const nk_match_options_t* match_options;
   /** Made by the compiler: the verifier checks it only in the builds with the assertions. */
   bool compiled;
+  /** Without the prefilter, the automata and the memo locations of its full program. */
+  bool minimal;
+  /** Of a minimal program: the memo places, whose visits count down to its full program as to the memo table. */
+  size_t num_places;
 } ink_program_desc_t;
+
+/**
+ * What compiles the full program of a minimal program from `source`, which the
+ * compiler gives the minimal program: `size` is the bytes of `source`, and
+ * `free` frees it with the program.
+ */
+typedef struct {
+  nk_error_t (*compile)(const void* source, const nk_encoding_t* enc, nk_program_t** out);
+  size_t (*size)(const void* source);
+  void (*free)(void* source);
+} ink_full_compiler_t;
+
+#if defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)
+/** Whether the compiler makes minimal programs, whose full programs the threads share by atomic pointers. */
+#define INK_MINIMAL_PROGRAMS 1
+#else
+#define INK_MINIMAL_PROGRAMS 0
+#endif
+
+/**
+ * What the virtual machine returns when a minimal program has reached its
+ * memo places as many times as its full program would start the memo table:
+ * the matching starts again by the full program.
+ */
+#define INK_ERR_FULL_PROGRAM_NEEDED ((nk_error_t)199)
+
+/** A minimal program matches a string longer than this by its full program. */
+#define INK_MINIMAL_PROGRAM_MAX_LEN ((size_t)4096)
 
 #define INK_NO_MEMO INK_SLOT_A_MAX
 
@@ -392,7 +424,10 @@ struct nk_program {
   /** The keys in the bits of the memo table for each position; those of the locations with groups are after them. */
   size_t memo_keys;
   size_t memo_all_keys;
-  /** `memo_all_keys`, with a dependency on the iterations left counted as one on the number of the iterations. */
+  /**
+   * `memo_all_keys`, with a dependency on the iterations left counted as one on
+   * the number of the iterations; the memo places of a minimal program.
+   */
   size_t memo_countdown_keys;
   /** Whether an instruction reads the groups set at a depth of the calls. */
   bool has_levels;
@@ -440,6 +475,12 @@ struct nk_program {
   ink_absence_t* absences;
   /** NULL if no absence operator has automata; freed with this one. */
   struct nk_program* absences_program;
+  bool minimal;
+  /** NULL if the full program of a minimal one cannot be compiled. */
+  const ink_full_compiler_t* full_compiler;
+  void* full_source;
+  /** The full program of a minimal one once compiled, read and set atomically; freed with this one. */
+  struct nk_program* full;
   /** Tells the program from another one made at its address after it was freed. */
   uint64_t fingerprint;
   size_t size;
@@ -453,6 +494,18 @@ static inline const uint8_t* ink_str_bytes(const nk_program_t* prog, size_t i) {
 
 /** Copies `desc`, and returns `NK_ERR_INVALID_PROGRAM` if the verifier rejects it. */
 nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, nk_program_t** out);
+
+/** Gives a minimal program what compiles its full program; `source` is freed with the program. */
+void ink_program_set_full_compiler(nk_program_t* prog, const ink_full_compiler_t* compiler, void* source);
+
+/**
+ * The full program of `prog`, compiled at the first call and then shared by
+ * the threads; `prog` itself if it is not minimal or has no compiler.
+ */
+nk_error_t ink_program_full(const nk_program_t* prog, const nk_program_t** out);
+
+/** The full program of `prog` if it is compiled, `prog` otherwise. */
+const nk_program_t* ink_program_current(const nk_program_t* prog);
 
 size_t ink_insn_count(void);
 

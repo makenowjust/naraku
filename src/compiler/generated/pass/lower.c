@@ -147,10 +147,12 @@ void ink_lowering_init(
   ink_usize_to_memo_locations_location_map_t* memo_locations,
   ink_first_bytes_t* first_bytes,
   uint64_t max_linear_keys,
-  bool optimize
+  bool optimize,
+  bool minimal
 ) {
   self->ir = ir;
   self->optimize = optimize;
+  self->minimal = minimal;
   self->max_linear_keys = max_linear_keys;
   self->memo_places = memo_places;
   ink_memo_locations_location_optional_array_fill(
@@ -471,7 +473,7 @@ static void ink_lowering_emit_block(ink_compiler_t* compiler, ink_arena_t* arena
     bool both_2 = !in_head;
     if (both_2) {
       bool memo_location = ink_lowering_memo_location(compiler, arena, self);
-      both_2 = memo_location;
+      both_2 = memo_location || self->minimal;
     }
     if (both_2) {
       ink_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_MEMO, INK_LOWERING_NO_MEMO, 0, 0);

@@ -430,6 +430,42 @@ static nk_error_t match(void) {
   return err;
 }
 
+static uint8_t switch_subjects[2][INK_MINIMAL_PROGRAM_MAX_LEN + 3];
+
+// A minimal program made without failing allocations goes on to its full
+// program, on a short string by the visits of its memo places and on a long
+// one from the start.
+static nk_error_t switch_to_full(void) {
+  size_t failing = fail_at;
+  fail_at = SIZE_MAX;
+  static const char* const source = "\\A(?:(a|ab|b)*c|(?:ab)*d)";
+  nk_program_t* progs[2] = {program_by_api(source), program_by_api(source)};
+  check(progs[0]->minimal && progs[1]->minimal, "switch_to_full: the programs are minimal");
+  fail_at = failing;
+  allocations = 0;
+  static const size_t lens[2] = {31, sizeof(switch_subjects[1])};
+  nk_error_t err = NK_SUCCESS;
+  for (size_t i = 0; i < 2 && err == NK_SUCCESS; i++) {
+    nk_matching_state_t* state;
+    err = nk_matching_state_new(&state);
+    if (err != NK_SUCCESS) {
+      break;
+    }
+    size_t captures[2 * 2];
+    nk_match_t match = {.captures = captures, .tried_at = 0};
+    bool matched = false;
+    err = nk_search(progs[i], state, switch_subjects[i], lens[i], 0, &match, &matched);
+    if (err == NK_SUCCESS) {
+      check(matched && captures[0] == 0 && captures[1] == lens[i], "switch_to_full: matches the whole string");
+      check(ink_program_current(progs[i]) != progs[i], "switch_to_full: by the full program");
+    }
+    nk_matching_state_free(state);
+  }
+  nk_program_free(progs[1]);
+  nk_program_free(progs[0]);
+  return err;
+}
+
 static void check_normalize(void) {
   static uint8_t text[1 + 200 * 4];
   size_t n = 0;
@@ -528,6 +564,14 @@ int main(void) {
     api_subject[i] = i % 3 == 2 ? 'b' : 'a';
   }
   check_use(search_by_api, "search_by_api");
+  for (size_t i = 0; i < 2; i++) {
+    for (size_t j = 0; j < sizeof(switch_subjects[i]); j++) {
+      switch_subjects[i][j] = j % 2 == 0 ? 'a' : 'b';
+    }
+  }
+  switch_subjects[0][30] = 'd';
+  switch_subjects[1][sizeof(switch_subjects[1]) - 1] = 'd';
+  check_use(switch_to_full, "switch_to_full");
   check_normalize();
   nk_program_free(by_api[1]);
   nk_program_free(by_api[0]);

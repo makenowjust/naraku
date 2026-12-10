@@ -259,15 +259,29 @@ module Naraku
     # The bytes that the program takes.
     def size = C.program_size(@program)
 
-    def repeats = Internal.program_t(@program)[:repeats] # :nodoc:
+    # Whether the program is minimal, and matches by its full program when it needs to.
+    def minimal? = Internal.program_t(@program)[:minimal] # :nodoc:
+
+    # Whether a matching has compiled the full program of the minimal program.
+    def full_compiled? = !Internal.program_t(@program)[:full].nil? # :nodoc:
+
+    # Compiles the full program of the minimal program, by which the matchings
+    # go on from then.
+    def compile_full # :nodoc:
+      Internal.program_full(@program)
+      self
+    end
+
+    # Those of the full program.
+    def repeats = full_t[:repeats] # :nodoc:
 
     # The keys that the countdown of `:auto` counts before using the memo table.
-    def memo_countdown_keys = Internal.program_t(@program)[:memo_countdown_keys] # :nodoc:
+    def memo_countdown_keys = full_t[:memo_countdown_keys] # :nodoc:
 
     # The keys of each position of the memo locations without groups.
-    def memo_keys = Internal.program_t(@program)[:memo_keys] # :nodoc:
+    def memo_keys = full_t[:memo_keys] # :nodoc:
 
-    def memo_all_keys = Internal.program_t(@program)[:memo_all_keys] # :nodoc:
+    def memo_all_keys = full_t[:memo_all_keys] # :nodoc:
 
     # The visits of the memo locations by the last search and the searches
     # again after it, while they used the memo table.
@@ -278,6 +292,12 @@ module Naraku
     def absence_reads = Internal.matching_state_absence_reads(@state) # :nodoc:
 
     private
+
+    def full_t
+      compile_full
+      fields = Internal.program_t(@program)
+      fields[:full] || fields
+    end
 
     def run(result)
       match, matched = result

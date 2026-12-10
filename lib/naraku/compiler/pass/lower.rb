@@ -69,6 +69,7 @@ module Naraku
       attr_reader :num_places #: usize
 
       # @rbs @optimize: bool
+      # @rbs @minimal: bool
       # @rbs @max_linear_keys: u64
       # @rbs @memo_places: Hash[usize, bool]
       # @rbs @memo_deps: Array[MemoLocations::location?]
@@ -87,11 +88,15 @@ module Naraku
       # @rbs @layout: Array[usize]
       # @rbs @position: Array[usize?]
 
+      # A minimal program has a MEMO of no location at each memo location not
+      # in the instruction of the head of a loop, so that its visits count.
+      #
       #: (IR ir, Hash[usize, bool] memo_places, Hash[usize, MemoLocations::location] memo_locations,
-      #   FirstBytes? first_bytes, u64 max_linear_keys, bool optimize) -> void
-      def initialize(ir, memo_places, memo_locations, first_bytes, max_linear_keys, optimize)
+      #   FirstBytes? first_bytes, u64 max_linear_keys, bool optimize, bool minimal) -> void
+      def initialize(ir, memo_places, memo_locations, first_bytes, max_linear_keys, optimize, minimal)
         @ir = ir
         @optimize = optimize
+        @minimal = minimal
         @max_linear_keys = max_linear_keys
         @memo_places = memo_places
         @memo_deps = Array.new(ir.blocks.size, nil)
@@ -267,7 +272,7 @@ module Naraku
         if @location
           @num_places += 1
           in_head = ops.empty? && loop_head?(block)
-          emit(:memo, NO_MEMO, 0, 0) if !in_head && memo_location
+          emit(:memo, NO_MEMO, 0, 0) if !in_head && (memo_location || @minimal)
         end
         ops.each { emit_op(it) }
         emit_term(@ir.blocks[block].term, block)

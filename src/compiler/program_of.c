@@ -254,6 +254,8 @@ static ink_program_desc_t desc_of(ink_compiler_t* compiler, ink_arena_t* arena, 
       .max_reach = lowered.prefilter.max_reach,
     },
   };
+  desc.minimal = lowered.minimal;
+  desc.num_places = lowered.num_places;
   parts_of(compiler, arena, &lowered, &desc);
   memo_of(compiler, arena, &lowered, &desc);
   automata_of(compiler, arena, &lowered, &desc);

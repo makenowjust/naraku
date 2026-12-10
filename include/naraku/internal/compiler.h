@@ -3431,6 +3431,7 @@ typedef struct {
   // The memo locations laid out, memoized or not.
   size_t num_places;
   bool optimize;
+  bool minimal;
   uint64_t max_linear_keys;
   ink_usize_to_bool_map_t* memo_places;
   ink_memo_locations_location_optional_array_t memo_deps;
@@ -12518,6 +12519,10 @@ ink_memo_locations_locations(ink_compiler_t* compiler, ink_arena_t* arena, ink_m
  */
 bool ink_memo_locations_backward(ink_memo_locations_t* self, ink_usize_to_memo_locations_location_map_t* locations);
 
+/**
+ * A minimal program has a MEMO of no location at each memo location not
+ * in the instruction of the head of a loop, so that its visits count.
+ */
 void ink_lowering_init(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -12527,7 +12532,8 @@ void ink_lowering_init(
   ink_usize_to_memo_locations_location_map_t* memo_locations,
   ink_first_bytes_t* first_bytes,
   uint64_t max_linear_keys,
-  bool optimize
+  bool optimize,
+  bool minimal
 );
 
 void ink_lowering_lower_program(

@@ -163,7 +163,8 @@ ink_pipeline_lowered_t ink_pipeline_lower(
     locations,
     first_bytes,
     settings->max_linear_memo_keys_per_char,
-    settings->optimize
+    settings->optimize,
+    false
   );
   ink_lowering_lower_program(compiler, arena, lowering, enc);
   ink_lowering_memoization_t memo = ink_lowering_memoization(compiler, arena, lowering);
@@ -246,7 +247,8 @@ ink_pipeline_lowered_t ink_pipeline_lower_minimal(
     locations,
     NULL,
     settings->max_linear_memo_keys_per_char,
-    settings->optimize
+    settings->optimize,
+    true
   );
   ink_lowering_lower_program(compiler, arena, lowering, enc);
   ink_lowering_memo_location_array_t* array = ink_lowering_memo_location_array_new(compiler, arena);

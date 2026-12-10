@@ -197,6 +197,8 @@ struct nk_matching_state {
   ink_memo_table_t memo;
   ink_absences_t absences;
   ink_engine_t engine;
+  /** Whether the matching starts again by the full program, before the deadline of the minimal one. */
+  bool keeps_deadline;
   ink_pike_buffers_t pike;
   ink_dfa_t dfas[2];
   size_t dfa_limit;

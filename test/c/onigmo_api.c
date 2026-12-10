@@ -4,6 +4,7 @@
 
 #include <naraku/encoding.h>
 #include <naraku/error.h>
+#include <naraku/internal/engine.h>
 #include <naraku/internal/error_messages.h>
 #include <naraku/internal/onigmo_encodings.h>
 #include <naraku/scheme.h>
@@ -293,6 +294,37 @@ static void test_scan(const void* arg) {
   onig_free(reg);
 }
 
+// Matched by the minimal program and by its full program, on a short string
+// after the visits of its memo places and on a long one from the start.
+static void test_minimal_program(const void* arg) {
+  (void)arg;
+  OnigRegex reg = new_regex("\\A(?:(a|ab|b)*c|(?:ab)*d)", ONIG_OPTION_NONE);
+  if (reg == NULL) {
+    return;
+  }
+  static char str[INK_MINIMAL_PROGRAM_MAX_LEN + 4];
+  OnigRegion* region = onig_region_new();
+  const size_t lens[] = {3, 31, sizeof(str) - 1};
+  for (size_t i = 0; i < sizeof(lens) / sizeof(lens[0]); i++) {
+    size_t len = lens[i];
+    for (size_t j = 0; j + 1 < len; j++) {
+      str[j] = j % 2 == 0 ? 'a' : 'b';
+    }
+    str[len - 1] = 'd';
+    str[len] = '\0';
+    CHECK_EQ(search(reg, str, 0, len, region), 0, "a search of %zu bytes", len);
+    const OnigPosition found[] = {0, (OnigPosition)len, -1, -1};
+    CHECK(region_is(region, 2, found), "the region of a search of %zu bytes", len);
+    str[len - 1] = 'c';
+    CHECK_EQ(search(reg, str, 0, len, region), 0, "a search of %zu bytes by the loop", len);
+    const OnigPosition looped[] = {0, (OnigPosition)len, (OnigPosition)len - 2, (OnigPosition)len - 1};
+    CHECK(region_is(region, 2, looped), "the region of a search of %zu bytes by the loop", len);
+  }
+  CHECK_EQ(onig_check_linear_time(reg), 1, "linear time by the full program");
+  onig_region_free(region, 1);
+  onig_free(reg);
+}
+
 static void test_copy(const void* arg) {
   (void)arg;
   OnigRegex reg = new_regex("(?<x>A)", ONIG_OPTION_IGNORECASE);
@@ -545,6 +577,7 @@ void onigmo_api_register(test_add_fn_t add) {
   add("onigmo_api/errors", test_errors, NULL);
   add("onigmo_api/scan", test_scan, NULL);
   add("onigmo_api/copy", test_copy, NULL);
+  add("onigmo_api/minimal_program", test_minimal_program, NULL);
   add("onigmo_api/encodings", test_onig_encodings, NULL);
   add("onigmo_api/fold_codes", test_fold_codes, NULL);
   add("onigmo_api/mbc_case_fold", test_mbc_case_fold, NULL);

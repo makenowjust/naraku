@@ -9,6 +9,10 @@
 
 #include <string.h>
 
+#if defined(_MSC_VER) && !defined(__clang__)
+#include <intrin.h>
+#endif
+
 // ============================================================================
 //
 // The instructions
@@ -1118,6 +1122,10 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->memo_strides = (size_t*)(void*)(block + memo_strides_at);
   prog->absences = (ink_absence_t*)(void*)(block + absences_at);
   prog->absences_program = NULL;
+  prog->minimal = desc->minimal;
+  prog->full_compiler = NULL;
+  prog->full_source = NULL;
+  prog->full = NULL;
   prog->memo_keys = 0;
   prog->memo_all_keys = 0;
   prog->memo_countdown_keys = 0;
@@ -1249,6 +1257,9 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     NARAKU_XFREE_SIZED(prog, size);
     return err;
   }
+  if (prog->minimal) {
+    prog->memo_countdown_keys = desc->num_places;
+  }
   set_prefilter_tables(prog, own_entries ? block + prefilter_table_at : NULL);
   set_classes(prog);
   for (size_t i = 0; i < prog->num_sets; i++) {
@@ -1299,9 +1310,88 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   return NK_SUCCESS;
 }
 
+// ============================================================================
+//
+// The full program of a minimal one
+//
+// ============================================================================
+
+#if defined(__GNUC__) || defined(__clang__)
+static nk_program_t* load_full(nk_program_t* const* full) {
+  return __atomic_load_n(full, __ATOMIC_ACQUIRE);
+}
+
+// The full program set first, either `made` or one by another thread.
+static nk_program_t* set_full(nk_program_t** full, nk_program_t* made) {
+  nk_program_t* expected = NULL;
+  if (__atomic_compare_exchange_n(full, &expected, made, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+    return made;
+  }
+  return expected;
+}
+#elif defined(_MSC_VER)
+static nk_program_t* load_full(nk_program_t* const* full) {
+  return (nk_program_t*)_InterlockedCompareExchangePointer((void* volatile*)full, NULL, NULL);
+}
+
+static nk_program_t* set_full(nk_program_t** full, nk_program_t* made) {
+  nk_program_t* set = (nk_program_t*)_InterlockedCompareExchangePointer((void* volatile*)full, made, NULL);
+  return set == NULL ? made : set;
+}
+#else
+// No program is minimal (`INK_MINIMAL_PROGRAMS`).
+static nk_program_t* load_full(nk_program_t* const* full) {
+  return *full;
+}
+
+static nk_program_t* set_full(nk_program_t** full, nk_program_t* made) {
+  if (*full == NULL) {
+    *full = made;
+  }
+  return *full;
+}
+#endif
+
+void ink_program_set_full_compiler(nk_program_t* prog, const ink_full_compiler_t* compiler, void* source) {
+  prog->full_compiler = compiler;
+  prog->full_source = source;
+}
+
+nk_error_t ink_program_full(const nk_program_t* prog, const nk_program_t** out) {
+  *out = prog;
+  if (!prog->minimal || prog->full_compiler == NULL) {
+    return NK_SUCCESS;
+  }
+  // The program does not change but in the pointer to the full one.
+  nk_program_t** full = &((nk_program_t*)(uintptr_t)prog)->full;
+  nk_program_t* made = load_full(full);
+  if (made == NULL) {
+    nk_error_t err = prog->full_compiler->compile(prog->full_source, prog->enc, &made);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    nk_program_t* set = set_full(full, made);
+    if (set != made) {
+      nk_program_free(made);
+    }
+    made = set;
+  }
+  *out = made;
+  return NK_SUCCESS;
+}
+
+const nk_program_t* ink_program_current(const nk_program_t* prog) {
+  const nk_program_t* made = load_full(&prog->full);
+  return made != NULL ? made : prog;
+}
+
 void nk_program_free(nk_program_t* program) {
   if (program != NULL) {
     nk_program_free(program->absences_program);
+    nk_program_free(program->full);
+    if (program->full_compiler != NULL) {
+      program->full_compiler->free(program->full_source);
+    }
     NARAKU_XFREE_SIZED(program, program->size);
   }
 }
@@ -1310,12 +1400,25 @@ size_t nk_program_num_captures(const nk_program_t* program) {
   return program->num_captures;
 }
 
+// False if the full program of a minimal one cannot be compiled.
 bool nk_program_linear_time(const nk_program_t* program) {
-  return program->memo_linear || program->no_backtrack;
+  const nk_program_t* full;
+  if (ink_program_full(program, &full) != NK_SUCCESS) {
+    return false;
+  }
+  return full->memo_linear || full->no_backtrack;
 }
 
 size_t nk_program_size(const nk_program_t* program) {
-  return program->size + (program->absences_program != NULL ? nk_program_size(program->absences_program) : 0);
+  size_t size = program->size;
+  if (program->absences_program != NULL) {
+    size += nk_program_size(program->absences_program);
+  }
+  if (program->full_compiler != NULL) {
+    size += program->full_compiler->size(program->full_source);
+  }
+  const nk_program_t* full = load_full(&program->full);
+  return full != NULL ? size + nk_program_size(full) : size;
 }
 
 const nk_match_limits_t* nk_program_match_limits(const nk_program_t* program) {

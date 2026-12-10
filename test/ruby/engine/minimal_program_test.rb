@@ -76,3 +76,97 @@ class EngineMinimalProgramPlacesTest < Minitest::Test
     )
   end
 end
+
+# The programs of the C API, minimal unless the settings need the full program.
+class EngineMinimalProgramSwitchTest < Minitest::Test
+  ENC = Naraku::Encoding::UTF_8
+  MAX_LEN = Naraku::Internal::MINIMAL_PROGRAM_MAX_LEN
+
+  # Exponential without the memo table, before the alternative that matches.
+  BLOWING_UP = '\A(?:(a|ab|b)*c|(?:ab)*d)'
+
+  def new_regexp(source, **) = Naraku::Regexp.new(source.b, ENC, **)
+
+  def search(regexp, string, direction: :forward) = regexp.search(string, ENC, direction == :forward ? 0 : string.bytesize, direction:)&.to_a
+
+  def test_short_strings_by_the_minimal_program
+    regexp = new_regexp('(a|b)*c')
+    assert regexp.program.minimal?
+    assert_equal [[0, 5], [3, 4]], search(regexp, 'ababc')
+    assert_nil search(regexp, 'xyz')
+    assert_equal [[2, 3], nil], search(regexp, 'xbcx', direction: :backward)
+    refute regexp.program.full_compiled?
+  end
+
+  def test_settings_of_the_full_program
+    ['(**no_backtrack)(a|b)*c', '(**must_be_memoizable)(a|b)*c'].each do |source|
+      refute new_regexp(source).program.minimal?, source
+    end
+    [{ no_backtrack: true }, { must_be_memoizable: true }].each do |options|
+      refute new_regexp('(a|b)*c', **options).program.minimal?, options.inspect
+    end
+  end
+
+  def test_visits_past_the_memo_places
+    regexp = new_regexp(BLOWING_UP)
+    assert_nil search(regexp, 'ab' * 15)
+    assert regexp.program.full_compiled?
+    # From each position.
+    regexp = new_regexp('(a|b)*c')
+    assert_nil search(regexp, 'abab')
+    assert regexp.program.full_compiled?
+    %i[forward backward].each do |direction|
+      regexp = new_regexp(BLOWING_UP)
+      assert_equal [[0, 31], nil], search(regexp, "#{'ab' * 15}d", direction:), direction
+      assert regexp.program.full_compiled?, direction
+    end
+  end
+
+  def test_no_place_no_switch
+    regexp = new_regexp('abc')
+    assert_equal [[MAX_LEN - 3, MAX_LEN]], search(regexp, "#{'x' * (MAX_LEN - 3)}abc")
+    refute regexp.program.full_compiled?
+  end
+
+  def test_long_strings_by_the_full_program
+    regexp = new_regexp('abc')
+    assert_equal [[MAX_LEN - 2, MAX_LEN + 1]], search(regexp, "#{'x' * (MAX_LEN - 2)}abc")
+    assert regexp.program.full_compiled?
+    regexp = new_regexp(BLOWING_UP)
+    assert_nil search(regexp, 'ab' * ((MAX_LEN / 2) + 1))
+    assert regexp.program.full_compiled?
+  end
+
+  def test_engines_and_memo_modes_of_the_full_program
+    [%i[engine= pike], %i[engine= dfa], %i[memo_mode= always]].each do |setter, value|
+      regexp = new_regexp('(a|b)*c')
+      regexp.public_send(setter, value)
+      assert_equal [[0, 3], [1, 2]], search(regexp, 'abc'), value
+      assert regexp.program.full_compiled?, value
+    end
+  end
+
+  def test_visits_of_the_minimal_program_not_counted_by_the_full_one
+    regexp = new_regexp(BLOWING_UP)
+    string = "#{'ab' * 15}d"
+    search(regexp, string)
+    assert regexp.program.full_compiled?
+    visits = regexp.program.memo_visits
+    assert_operator visits, :>, 0
+    search(regexp, string)
+    assert_equal visits, regexp.program.memo_visits
+  end
+
+  def test_linear_time_of_the_full_program
+    assert new_regexp('(a|b)*c').linear_time?
+    refute new_regexp('(a|b)*c\1').linear_time?
+  end
+
+  def test_full_program_after_the_pattern_is_freed
+    regexp = new_regexp(BLOWING_UP)
+    program = regexp.program
+    Naraku::C.pattern_free(regexp.instance_variable_get(:@c_pattern))
+    assert_equal [0, 31, nil, nil], program.search("#{'ab' * 15}d".b, 0).first
+    assert program.full_compiled?
+  end
+end

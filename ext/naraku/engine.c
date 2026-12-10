@@ -847,16 +847,26 @@ static VALUE c_internal_program_new(VALUE self, VALUE enc, VALUE desc, VALUE pro
   return Qnil;
 }
 
+// The full program of a minimal one.
+static const nk_program_t* full_program_get(VALUE program) {
+  const nk_program_t* prog;
+  naraku_c_check_error(ink_program_full(program_get(program), &prog));
+  return prog;
+}
+
 static VALUE c_internal_program_has_nfa(VALUE self, VALUE program) {
-  return NK_RBOOL(ink_program_has_nfa(program_get(program)));
+  VALUE has = NK_RBOOL(ink_program_has_nfa(full_program_get(program)));
+  RB_GC_GUARD(program);
+  return has;
 }
 
 static VALUE c_internal_program_has_dfa(VALUE self, VALUE program) {
-  return NK_RBOOL(ink_program_has_dfa(program_get(program)));
+  VALUE has = NK_RBOOL(ink_program_has_dfa(full_program_get(program)));
+  RB_GC_GUARD(program);
+  return has;
 }
 
-static VALUE c_internal_program_t(VALUE self, VALUE program) {
-  const nk_program_t* prog = program_get(program);
+static VALUE program_fields(const nk_program_t* prog) {
   VALUE repeats = rb_ary_new_capa((long)prog->num_repeats);
   for (size_t i = 0; i < prog->num_repeats; i++) {
     const ink_repeat_t* repeat = &prog->repeats[i];
@@ -868,8 +878,24 @@ static VALUE c_internal_program_t(VALUE self, VALUE program) {
   SET(h, "memo_keys", SIZET2NUM(prog->memo_keys));
   SET(h, "memo_all_keys", SIZET2NUM(prog->memo_all_keys));
   SET(h, "memo_countdown_keys", SIZET2NUM(prog->memo_countdown_keys));
+  SET(h, "minimal", NK_RBOOL(prog->minimal));
+  return h;
+}
+
+// With those of the full program of a minimal one at `full` once it is compiled.
+static VALUE c_internal_program_t(VALUE self, VALUE program) {
+  const nk_program_t* prog = program_get(program);
+  VALUE h = program_fields(prog);
+  const nk_program_t* full = ink_program_current(prog);
+  SET(h, "full", full != prog ? program_fields(full) : Qnil);
   RB_GC_GUARD(program);
   return h;
+}
+
+static VALUE c_internal_program_full(VALUE self, VALUE program) {
+  full_program_get(program);
+  RB_GC_GUARD(program);
+  return Qnil;
 }
 
 // ----------------------------------------------------------------------------
@@ -1217,6 +1243,7 @@ void Init_naraku_engine(void) {
   rb_define_module_function(mInternal, "program_has_nfa", c_internal_program_has_nfa, 1);
   rb_define_module_function(mInternal, "program_has_dfa", c_internal_program_has_dfa, 1);
   rb_define_module_function(mInternal, "program_t", c_internal_program_t, 1);
+  rb_define_module_function(mInternal, "program_full", c_internal_program_full, 1);
   rb_define_module_function(mInternal, "insn_count", c_internal_insn_count, 0);
   rb_define_module_function(mInternal, "insn_name", c_internal_insn_name, 1);
   rb_define_module_function(mInternal, "insn_num_operands", c_internal_insn_num_operands, 1);
@@ -1230,6 +1257,7 @@ void Init_naraku_engine(void) {
   rb_define_module_function(mInternal, "matching_state_engines_used", c_internal_matching_state_engines_used, 1);
   rb_define_module_function(mInternal, "search_again", c_internal_search_again, 5);
 
+  DEFINE_CONSTANT(INK_MINIMAL_PROGRAM_MAX_LEN);
   DEFINE_CONSTANT(INK_NFA_CODE);
   DEFINE_CONSTANT(INK_NFA_SET);
   DEFINE_CONSTANT(INK_NFA_SPLIT);

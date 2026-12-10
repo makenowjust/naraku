@@ -72,13 +72,21 @@ static void fit_stacks(nk_matching_state_t* state) {
   ink_memo_stop(state);
 }
 
+static void begin_check(nk_matching_state_t* state, const nk_match_limits_t* limits) {
+  if (state->keeps_deadline) {
+    state->keeps_deadline = false;
+  } else {
+    ink_check_begin(&state->check, limits->match_timeout_ns);
+  }
+}
+
 static void begin_matching(const nk_program_t* prog, nk_matching_state_t* state) {
   const nk_match_limits_t* limits = state->has_limits ? &state->limits : &prog->match_limits;
   state->stack_limit = limits->max_match_stack_size;
   fit_stacks(state);
   state->memo.limit = limits->max_memo_table_size;
   state->dfa_limit = limits->max_dfa_cache_size;
-  ink_check_begin(&state->check, limits->match_timeout_ns);
+  begin_check(state, limits);
   const nk_match_options_t* options = state->has_options ? &state->options : &prog->match_options;
   switch (options->memo_table) {
     case NK_MEMO_TABLE_STRATEGY_KEEP_ALL:
@@ -216,6 +224,28 @@ static bool by_pike(const nk_program_t* prog, const nk_matching_state_t* state) 
 
 static bool by_vm(const nk_program_t* prog, const nk_matching_state_t* state) {
   return !prog->no_backtrack || state->engine == INK_ENGINE_BACKTRACK;
+}
+
+// A minimal program runs only on a short string, by the virtual machine,
+// without the memo table.
+static bool by_full(const nk_matching_state_t* state, size_t len) {
+  return len > INK_MINIMAL_PROGRAM_MAX_LEN || state->engine == INK_ENGINE_PIKE || state->engine == INK_ENGINE_DFA ||
+         state->memo.mode == INK_MEMO_ALWAYS;
+}
+
+// The program that a matching of `prog` begins by.
+static nk_error_t
+program_for(const nk_program_t* prog, nk_matching_state_t* state, size_t len, const nk_program_t** out) {
+  state->keeps_deadline = false;
+  if (!prog->minimal) {
+    *out = prog;
+    return NK_SUCCESS;
+  }
+  if (by_full(state, len)) {
+    return ink_program_full(prog, out);
+  }
+  *out = ink_program_current(prog);
+  return NK_SUCCESS;
 }
 
 static nk_error_t pike_search(
@@ -356,7 +386,7 @@ static nk_error_t match_from(
   return vm_match_at(prog, state, str, len, pos, begin_of_matching, again, match, matched);
 }
 
-nk_error_t ink_match_at(
+static nk_error_t match_at(
   const nk_program_t* prog,
   nk_matching_state_t* state,
   const uint8_t* str,
@@ -374,6 +404,29 @@ nk_error_t ink_match_at(
   return match_from(prog, state, str, len, pos, begin_of_matching, false, match, matched);
 }
 
+nk_error_t ink_match_at(
+  const nk_program_t* prog,
+  nk_matching_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t pos,
+  size_t begin_of_matching,
+  nk_match_t* match,
+  bool* matched
+) {
+  const nk_program_t* by;
+  nk_error_t err = program_for(prog, state, len, &by);
+  if (err == NK_SUCCESS) {
+    err = match_at(by, state, str, len, pos, begin_of_matching, match, matched);
+  }
+  if (err != INK_ERR_FULL_PROGRAM_NEEDED) {
+    return err;
+  }
+  err = ink_program_full(prog, &by);
+  state->keeps_deadline = true;
+  return err != NK_SUCCESS ? err : match_at(by, state, str, len, pos, begin_of_matching, match, matched);
+}
+
 // The stacks, the memo table and the DFA are not used, so only the check
 // begins.
 static nk_error_t literal_search(
@@ -386,7 +439,7 @@ static nk_error_t literal_search(
   bool* matched
 ) {
   const nk_match_limits_t* limits = state->has_limits ? &state->limits : &prog->match_limits;
-  ink_check_begin(&state->check, limits->match_timeout_ns);
+  begin_check(state, limits);
   state->engines_used = 0;
   ink_prefilter_cursor_t cursor = {.check = &state->check, .scan_left = INK_CHECK_SCAN_BYTES, .err = NK_SUCCESS};
   size_t known = start;
@@ -491,6 +544,55 @@ static nk_error_t search(
   return ink_vm_search(prog, state, str, len, start, begin_of_matching, again, match, matched);
 }
 
+static nk_error_t search_from(
+  const nk_program_t* prog,
+  nk_matching_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t begin_of_matching,
+  bool again,
+  bool exists,
+  nk_match_t* match,
+  bool* matched
+) {
+  *matched = false;
+  if (start > len || (!again && len < prog->prefilter.min_len)) {
+    return NK_SUCCESS;
+  }
+  if (by_no_engine(prog, state)) {
+    return search_by_no_engine(prog, state, str, len, start, match, matched);
+  }
+  begin_matching(prog, state);
+  return search(prog, state, str, len, start, begin_of_matching, again, exists, match, matched);
+}
+
+static nk_error_t search_by_program(
+  const nk_program_t* prog,
+  nk_matching_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t begin_of_matching,
+  bool again,
+  bool exists,
+  nk_match_t* match,
+  bool* matched
+) {
+  const nk_program_t* by;
+  nk_error_t err = program_for(prog, state, len, &by);
+  if (err == NK_SUCCESS) {
+    err = search_from(by, state, str, len, start, begin_of_matching, again, exists, match, matched);
+  }
+  if (err != INK_ERR_FULL_PROGRAM_NEEDED) {
+    return err;
+  }
+  err = ink_program_full(prog, &by);
+  state->keeps_deadline = true;
+  return err != NK_SUCCESS ? err
+                           : search_from(by, state, str, len, start, begin_of_matching, again, exists, match, matched);
+}
+
 nk_error_t nk_search(
   const nk_program_t* program,
   nk_matching_state_t* state,
@@ -500,15 +602,7 @@ nk_error_t nk_search(
   nk_match_t* match,
   bool* out_matched
 ) {
-  *out_matched = false;
-  if (start > len || len < program->prefilter.min_len) {
-    return NK_SUCCESS;
-  }
-  if (by_no_engine(program, state)) {
-    return search_by_no_engine(program, state, str, len, start, match, out_matched);
-  }
-  begin_matching(program, state);
-  return search(program, state, str, len, start, start, false, false, match, out_matched);
+  return search_by_program(program, state, str, len, start, start, false, false, match, out_matched);
 }
 
 nk_error_t nk_search_exists(
@@ -520,15 +614,7 @@ nk_error_t nk_search_exists(
   nk_match_t* match,
   bool* out_matched
 ) {
-  *out_matched = false;
-  if (start > len || len < program->prefilter.min_len) {
-    return NK_SUCCESS;
-  }
-  if (by_no_engine(program, state)) {
-    return search_by_no_engine(program, state, str, len, start, match, out_matched);
-  }
-  begin_matching(program, state);
-  return search(program, state, str, len, start, start, false, true, match, out_matched);
+  return search_by_program(program, state, str, len, start, start, false, true, match, out_matched);
 }
 
 nk_error_t ink_search_again(
@@ -541,15 +627,7 @@ nk_error_t ink_search_again(
   nk_match_t* match,
   bool* matched
 ) {
-  *matched = false;
-  if (start > len) {
-    return NK_SUCCESS;
-  }
-  if (by_no_engine(prog, state)) {
-    return search_by_no_engine(prog, state, str, len, start, match, matched);
-  }
-  begin_matching(prog, state);
-  return search(prog, state, str, len, start, begin_of_matching, true, false, match, matched);
+  return search_by_program(prog, state, str, len, start, begin_of_matching, true, false, match, matched);
 }
 
 nk_error_t nk_match_at(
@@ -815,7 +893,7 @@ static nk_error_t back_by_dfa(back_cursor_t* c, size_t* pos, bool* none) {
   return NK_SUCCESS;
 }
 
-nk_error_t nk_search_backward(
+static nk_error_t search_backward(
   const nk_program_t* program,
   nk_matching_state_t* state,
   const uint8_t* str,
@@ -906,4 +984,26 @@ nk_error_t nk_search_backward(
     }
   }
   return NK_SUCCESS;
+}
+
+nk_error_t nk_search_backward(
+  const nk_program_t* program,
+  nk_matching_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  nk_match_t* match,
+  bool* out_matched
+) {
+  const nk_program_t* by;
+  nk_error_t err = program_for(program, state, len, &by);
+  if (err == NK_SUCCESS) {
+    err = search_backward(by, state, str, len, start, match, out_matched);
+  }
+  if (err != INK_ERR_FULL_PROGRAM_NEEDED) {
+    return err;
+  }
+  err = ink_program_full(program, &by);
+  state->keeps_deadline = true;
+  return err != NK_SUCCESS ? err : search_backward(by, state, str, len, start, match, out_matched);
 }
