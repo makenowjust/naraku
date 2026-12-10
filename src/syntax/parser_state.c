@@ -232,6 +232,12 @@ void ink_parser_write_setting(ink_parser_t* parser, nk_execution_setting_t setti
     case NK_EXECUTION_SETTING_MEMO_TABLE:
       settings->match_options.memo_table = (nk_memo_table_strategy_t)value;
       break;
+    case NK_EXECUTION_SETTING_UPGRADE_LEN:
+      settings->match_options.upgrade_len = (size_t)value;
+      break;
+    case NK_EXECUTION_SETTING_UPGRADE_TICKS:
+      settings->match_options.upgrade_ticks = (size_t)value;
+      break;
     case NK_EXECUTION_SETTING_NO_BACKTRACK:
     case NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE:
       break;

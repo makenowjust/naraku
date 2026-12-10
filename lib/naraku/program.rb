@@ -131,7 +131,9 @@ module Naraku
       when :memo_table
         MEMO_TABLE_STRATEGIES.fetch(value) { raise ArgumentError, "unknown strategy of the memo table: #{value.inspect}" }
       when :upgrade_len, :upgrade_ticks
-        Integer(value)
+        raise ArgumentError, "invalid #{key}: #{value.inspect}" unless value.is_a?(Integer) && !value.negative?
+
+        value
       else
         raise ArgumentError, "unknown option of the matchings: #{key.inspect}"
       end

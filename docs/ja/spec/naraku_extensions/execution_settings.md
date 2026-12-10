@@ -33,6 +33,8 @@ Regexp.new('(**foo)a')        # => RegexpError (target of repeat operator is not
 ほかの制限の0は正しい値です (例: `(*max_parse_depth=0)` のパターンにはグループを書けません)。
 
 エンジンは知らない名前の実装の設定を、警告を出して無視します (テストケース `implementation_setting`、`implementation_setting_name`、`implementation_setting_wrong_form`)。
+コンパイルの手間を決める `(**upgrade_len=値)` と `(**upgrade_ticks=値)` は、マッチの結果を変えない実装の設定です (テストケース `implementation_setting_upgrade`)。
+どちらかが0なら、始めからすべてをコンパイルします。
 知らない名前の値は `)` までのどんな文字でもかまいません。
 名前はASCIIの英字、数字、`_` を1文字以上並べて書きます。
 名前のない `(**)` や、名前にほかの文字を含む `(***foo)` は、`(*名前)` のない名前と同じくエラー `UNDEFINED_SWITCH` です。

@@ -227,11 +227,13 @@ static bool by_vm(const ink_program_body_t* prog, const nk_matching_state_t* sta
 }
 
 // A fast compile runs only on a short string, by the virtual machine,
-// without the memo table, until the matchings have taken too many ticks.
+// without the memo table, until the matchings have taken too many ticks; 0
+// for either option upgrades it at the start.
 static bool upgrades(const nk_program_t* prog, const nk_matching_state_t* state, size_t len) {
   const nk_match_options_t* options = state->has_options ? &state->options : &prog->match_options;
-  return len > options->upgrade_len || state->engine == INK_ENGINE_PIKE || state->engine == INK_ENGINE_DFA ||
-         state->memo.mode == INK_MEMO_ALWAYS || ink_program_accumulated_ticks(prog) > options->upgrade_ticks;
+  return options->upgrade_len == 0 || options->upgrade_ticks == 0 || len > options->upgrade_len ||
+         state->engine == INK_ENGINE_PIKE || state->engine == INK_ENGINE_DFA || state->memo.mode == INK_MEMO_ALWAYS ||
+         ink_program_accumulated_ticks(prog) > options->upgrade_ticks;
 }
 
 // The body that a matching of `prog` begins by.

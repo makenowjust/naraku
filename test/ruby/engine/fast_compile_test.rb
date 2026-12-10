@@ -51,6 +51,21 @@ module EngineFastCompileTest
       assert program.linear_time?, head
     end
   end
+
+  # 0 for either option upgrades at the start: the full compile from the start.
+  def test_upgrade_options_at_zero
+    source = '(a|b)*c'
+    %i[upgrade_len upgrade_ticks].each do |name|
+      head = "(**#{name}=0)#{source}"
+      args = lower_tree(head.b, Naraku.parse(head.b, ENC), ENC, fast_compile: true)
+      refute_nil args[13], head
+      args = lower_tree(source.b, Naraku.parse(source.b, ENC), ENC, fast_compile: true, match_options: { name => 0 })
+      refute_nil args[13], name
+      head = "(**#{name}=1)#{source}"
+      args = lower_tree(head.b, Naraku.parse(head.b, ENC), ENC, fast_compile: true, match_options: { name => 0 })
+      assert_nil args[13], head
+    end
+  end
 end
 
 NarakuImplementations.test_classes(EngineFastCompileTest)
@@ -204,7 +219,7 @@ class EngineUpgradeTest < Minitest::Test
 
   # The first search of `abc` takes some ticks.
   def test_upgrade_ticks
-    regexp = new_regexp('abc', match_options: { upgrade_ticks: 0 })
+    regexp = new_regexp('abc', match_options: { upgrade_ticks: 1 })
     assert_nil search(regexp, 'xxxxab')
     refute regexp.program.upgraded?
     assert_nil search(regexp, 'xxxxab')
@@ -212,8 +227,32 @@ class EngineUpgradeTest < Minitest::Test
     regexp = new_regexp('abc')
     2.times { assert_nil search(regexp, 'xxxxab') }
     refute regexp.program.upgraded?
-    regexp.program.match_options = { upgrade_ticks: 0 }
+    regexp.program.match_options = { upgrade_ticks: 1 }
     assert_nil search(regexp, 'xxxxab')
     assert regexp.program.upgraded?
+  end
+
+  def test_upgrade_options_at_zero
+    %i[upgrade_len upgrade_ticks].each do |name|
+      [new_regexp("(**#{name}=0)abc"), new_regexp('abc', match_options: { name => 0 })].each do |regexp|
+        refute regexp.program.fast_compile?, name
+        assert_equal [[0, 3]], search(regexp, 'abc'), name
+        refute regexp.program.upgraded?, name
+      end
+      regexp = new_regexp("(**#{name}=1)abc", match_options: { name => 0 })
+      assert regexp.program.fast_compile?, name
+      assert_equal({ upgrade_len: 4096, upgrade_ticks: 10_000, name => 1 }, regexp.program.match_options.slice(:upgrade_len, :upgrade_ticks))
+      regexp = new_regexp('abc')
+      regexp.program.match_options = { name => 0 }
+      assert_equal [[0, 3]], search(regexp, 'abc'), name
+      assert regexp.program.upgraded?, name
+    end
+  end
+
+  def test_invalid_upgrade_options
+    [-1, 1.0, '1', nil].each do |value|
+      assert_raises(ArgumentError) { new_regexp('abc', match_options: { upgrade_len: value }) }
+      assert_raises(ArgumentError) { new_regexp('abc').program.match_options = { upgrade_ticks: value } }
+    end
   end
 end

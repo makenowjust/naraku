@@ -60,7 +60,10 @@ module Naraku
 
     # Without the checks of the execution settings.
     def lower # :nodoc:
-      return Program.args_of(Internal.lower(@result.c_root, @enc.c_encoding, @encoding_cache, c_options({}))) if @implementation == :c
+      if @implementation == :c
+        options = c_options(Program.settings_of(match_options: @match_options))
+        return Program.args_of(Internal.lower(@result.c_root, @enc.c_encoding, @encoding_cache, options))
+      end
 
       settings = pipeline_settings(checks: false)
       program_args(Pipeline.compile(checked_tree, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, settings))
@@ -101,7 +104,7 @@ module Naraku
       settings = @result.execution_settings
       Pipeline::Settings.new(
         optimize: @optimize,
-        fast_compile: @fast_compile,
+        fast_compile: @fast_compile && !upgrades_at_start?(settings),
         max_nfa_size: @result.limits.max_nfa_size,
         max_linear_memo_keys_per_char: @max_linear_memo_keys_per_char,
         no_backtrack: checks && (@no_backtrack || settings.fetch(:no_backtrack, false)),
@@ -138,10 +141,19 @@ module Naraku
 
     def states_args(states) = states.flat_map(&:itself)
 
+    def upgrade_options(settings)
+      options = { upgrade_len: C::DEFAULT_UPGRADE_LEN, upgrade_ticks: C::DEFAULT_UPGRADE_TICKS }.merge(@match_options.slice(:upgrade_len, :upgrade_ticks))
+      options.merge(settings.slice(:upgrade_len, :upgrade_ticks))
+    end
+
+    # The matchings upgrade the fast compile from the start.
+    def upgrades_at_start?(settings) = upgrade_options(settings).value?(0)
+
     def program_settings(settings)
       limits = @match_limits.to_h { |field, host| [field, [host, settings[field]].compact.min] }
       options = { memo_table: :auto }.merge(@match_options)
       options[:memo_table] = settings[:memo_table] if settings.key?(:memo_table)
+      options.merge!(upgrade_options(settings))
       { match_limits: MatchLimits.new(**limits), match_options: options, no_backtrack: @no_backtrack || settings.fetch(:no_backtrack, false) }
     end
 

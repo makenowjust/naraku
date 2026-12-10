@@ -268,7 +268,7 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - `ERR_UNTERMINATED_SWITCH`: [`NK_ERR_UNTERMINATED_SWITCH`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_WRONG_SWITCH_FORM`: [`NK_ERR_WRONG_SWITCH_FORM`](../../c/naraku/error.md#enum-nk_error)
 
-### `EXECUTION_SETTING_*` (12 constants)
+### `EXECUTION_SETTING_*` (14 constants)
 
 - `EXECUTION_SETTING_MATCH_TIMEOUT_NS`: [`NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS`](../../c/naraku/syntax.md#nk_execution_setting_t)
 - `EXECUTION_SETTING_MAX_DFA_CACHE_SIZE`: [`NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE`](../../c/naraku/syntax.md#nk_execution_setting_t)
@@ -282,6 +282,8 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - `EXECUTION_SETTING_MEMO_TABLE`: [`NK_EXECUTION_SETTING_MEMO_TABLE`](../../c/naraku/syntax.md#nk_execution_setting_t)
 - `EXECUTION_SETTING_MUST_BE_MEMOIZABLE`: [`NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE`](../../c/naraku/syntax.md#nk_execution_setting_t)
 - `EXECUTION_SETTING_NO_BACKTRACK`: [`NK_EXECUTION_SETTING_NO_BACKTRACK`](../../c/naraku/syntax.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_UPGRADE_LEN`: [`NK_EXECUTION_SETTING_UPGRADE_LEN`](../../c/naraku/syntax.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_UPGRADE_TICKS`: [`NK_EXECUTION_SETTING_UPGRADE_TICKS`](../../c/naraku/syntax.md#nk_execution_setting_t)
 
 ### `NODE_TYPE_*` (21 constants)
 

@@ -36,7 +36,9 @@ typedef enum {
 
 /**
  * The options of the matchings that are not limits, given when the pattern is
- * compiled; a matching may be given options of its own instead.
+ * compiled; a matching may be given options of its own instead. 0 for
+ * `upgrade_len` or `upgrade_ticks` compiles the full compile from the start,
+ * or, for a matching, upgrades the program at its start.
  */
 typedef struct {
   nk_memo_table_strategy_t memo_table;

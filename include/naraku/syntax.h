@@ -481,6 +481,10 @@ typedef enum {
   NK_EXECUTION_SETTING_MEMO_TABLE = 1 << 10,
   /** `(**max_nfa_size=...)`. */
   NK_EXECUTION_SETTING_MAX_NFA_SIZE = 1 << 11,
+  /** `(**upgrade_len=...)`. */
+  NK_EXECUTION_SETTING_UPGRADE_LEN = 1 << 12,
+  /** `(**upgrade_ticks=...)`. */
+  NK_EXECUTION_SETTING_UPGRADE_TICKS = 1 << 13,
 } nk_execution_setting_t;
 
 /**

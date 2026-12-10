@@ -2073,6 +2073,21 @@ class ParserTest < Minitest::Test
     end
   end
 
+  def test_upgrade_settings
+    %i[upgrade_len upgrade_ticks].each do |name|
+      assert_equal({ name => 0 }, execution_settings_of("(**#{name}=0)a"), name)
+      assert_equal({ name => SIZE_MAX }, execution_settings_of("(**#{name}=#{SIZE_MAX})a"), name)
+      head = "(**#{name}="
+      value = (SIZE_MAX + 1).to_s
+      assert_parse_error("#{head}#{value})a", 'invalid switch value', offset: head.size, length: value.size)
+      assert_parse_error("#{head}1.5)a", 'invalid switch value', offset: head.size, length: 3)
+      message = 'switch in the wrong form: `(*name)` for the specification, `(**name)` for the implementation'
+      assert_parse_error("(*#{name}=1)a", message, offset: 2, length: name.size)
+    end
+    assert_equal({ upgrade_len: 1, upgrade_ticks: 2, memo_table: :none },
+                 execution_settings_of('(**upgrade_len=1)(**memo_table=none)(**upgrade_ticks=2)a'))
+  end
+
   def test_limit_switch_values
     assert_equal({ max_parse_depth: 7 }, execution_settings_of('(*max_parse_depth=007)a'))
     assert_equal({ max_parse_depth: 0 }, execution_settings_of('(*max_parse_depth=0)ab*'))

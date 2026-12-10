@@ -2361,6 +2361,8 @@ static const setting_switch_t SETTING_SWITCHES[] = {
   {"no_backtrack", NK_EXECUTION_SETTING_NO_BACKTRACK, true, SETTING_VALUE_NONE},
   {"must_be_memoizable", NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE, true, SETTING_VALUE_NONE},
   {"memo_table", NK_EXECUTION_SETTING_MEMO_TABLE, true, SETTING_VALUE_MEMO_TABLE_STRATEGY},
+  {"upgrade_len", NK_EXECUTION_SETTING_UPGRADE_LEN, true, SETTING_VALUE_SIZE},
+  {"upgrade_ticks", NK_EXECUTION_SETTING_UPGRADE_TICKS, true, SETTING_VALUE_SIZE},
 };
 
 static const char* const MEMO_TABLE_STRATEGY_NAMES[] = {"auto", "keep_all", "evict", "none"};

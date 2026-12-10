@@ -136,6 +136,8 @@ module Naraku
       [C::EXECUTION_SETTING_NO_BACKTRACK, :no_backtrack, nil],
       [C::EXECUTION_SETTING_MUST_BE_MEMOIZABLE, :must_be_memoizable, nil],
       [C::EXECUTION_SETTING_MEMO_TABLE, :memo_table, :match_options],
+      [C::EXECUTION_SETTING_UPGRADE_LEN, :upgrade_len, :match_options],
+      [C::EXECUTION_SETTING_UPGRADE_TICKS, :upgrade_ticks, :match_options],
     ].freeze
 
     def self.options(enc, options)
@@ -171,11 +173,13 @@ module Naraku
 
         result[name] = case field
                        when nil then true
-                       when :match_options then MEMO_TABLE_STRATEGIES[settings[:match_options][:memo_table]]
+                       when :match_options then match_option(name, settings[:match_options][name])
                        else settings[field][name]
                        end
       end
     end
+
+    def self.match_option(name, value) = name == :memo_table ? MEMO_TABLE_STRATEGIES[value] : value
 
     def self.capture_entries(entries)
       entries.map do |entry|
