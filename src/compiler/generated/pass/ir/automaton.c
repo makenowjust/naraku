@@ -326,11 +326,11 @@ ink_automaton_absences_t ink_automaton_absences(ink_compiler_t* compiler, ink_ar
   ink_automaton_state_array_t* forward_states = ink_automaton_state_array_new(compiler, scratch);
   ink_automaton_state_array_t* backward_states = ink_automaton_state_array_new(compiler, scratch);
   ink_automaton_absence_array_t* absences = ink_automaton_absence_array_new(compiler, arena);
-  ink_usize_array_array_t* successors = ink_usize_array_array_new(compiler, scratch);
-  for (size_t j = 0; j < self->ir->blocks.len; j++) {
+  ink_usize_array_array_t* successors = ink_usize_array_array_new_sized(compiler, scratch, self->ir->blocks.len);
+  for (size_t j = 0; j < successors->len; j++) {
     ink_ir_block_t item = self->ir->blocks.items[j];
     ink_usize_array_t* successors_2 = ink_ir_successors(compiler, arena, item.term);
-    ink_usize_array_array_push(compiler, scratch, successors, successors_2);
+    successors->items[j] = successors_2;
   }
   for (size_t index = 0; index < self->ir->shortest_match_contents.len; index++) {
     size_t entry = self->ir->shortest_match_contents.items[index].entry;
@@ -1494,13 +1494,13 @@ static size_t ink_automaton_split_state(
   ink_compiler_frame_t scratch_frame;
   ink_compiler_enter(compiler, &scratch_frame, scratch);
   size_t returned = 0;
-  ink_usize_array_t* states = ink_usize_array_new(compiler, scratch);
-  for (size_t i = 0; i < blocks->len; i++) {
+  ink_usize_array_t* mapped = ink_usize_array_new_sized(compiler, scratch, blocks->len);
+  for (size_t i = 0; i < mapped->len; i++) {
     size_t item = blocks->items[i];
     size_t goto_ = ink_automaton_goto(compiler, arena, self, item, ctx);
-    ink_usize_array_push(compiler, scratch, states, goto_);
+    mapped->items[i] = goto_;
   }
-  returned = ink_automaton_choices(compiler, arena, self, states);
+  returned = ink_automaton_choices(compiler, arena, self, mapped);
   ink_compiler_leave(compiler, &scratch_frame);
   return returned;
 }

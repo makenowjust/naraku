@@ -239,11 +239,12 @@ static void ink_class_set_evaluate(ink_compiler_t* compiler, ink_arena_t* arena,
 static void ink_class_set_index_nodes(ink_compiler_t* compiler, ink_arena_t* arena, ink_class_set_t* self) {
   self->parents = ink_usize_array_new_filled(compiler, arena, self->nodes->len, 0);
   self->num_children = ink_usize_array_new_filled(compiler, arena, self->nodes->len, 0);
-  self->strings_of_keys = ink_usize_array_array_new(compiler, arena);
-  for (size_t j = 0, count = self->keys->len; j < count; j++) {
-    ink_usize_array_t* array = ink_usize_array_new(compiler, arena);
-    ink_usize_array_array_push(compiler, arena, self->strings_of_keys, array);
+  ink_usize_array_array_t* array = ink_usize_array_array_new_sized(compiler, arena, self->keys->len);
+  for (size_t j = 0; j < array->len; j++) {
+    ink_usize_array_t* array_2 = ink_usize_array_new(compiler, arena);
+    array->items[j] = array_2;
   }
+  self->strings_of_keys = array;
   self->ranges_nodes = ink_usize_array_new(compiler, arena);
   for (size_t i = 0; i < self->nodes->len; i++) {
     ink_class_set_node_t node = self->nodes->items[i];
@@ -906,12 +907,12 @@ static size_t ink_class_set_reader_strings(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   size_t returned = 0;
-  ink_usize_array_t* keys = ink_usize_array_new(compiler, scratch);
-  for (size_t i = 0; i < list->len; i++) {
+  ink_usize_array_t* keys = ink_usize_array_new_sized(compiler, scratch, list->len);
+  for (size_t i = 0; i < keys->len; i++) {
     ink_u32_array_t* item = list->items[i];
     ink_u32_array_t* key = ink_class_set_reader_key(compiler, arena, self, item);
     size_t key_index = ink_class_set_reader_key_index(compiler, arena, self, key);
-    ink_usize_array_push(compiler, scratch, keys, key_index);
+    keys->items[i] = key_index;
   }
   ink_range_array_t* array = ink_range_array_new(compiler, arena);
   ink_usize_array_t* unique = ink_usize_array_uniq(compiler, arena, keys);

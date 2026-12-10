@@ -3633,6 +3633,32 @@ ink_u32_array_view(ink_compiler_t* compiler, ink_arena_t* arena, const uint32_t*
 }
 
 /**
+ * Makes a frozen array of `len` items, which the caller writes, in one object with them.
+ */
+static inline ink_u32_array_t* ink_u32_array_new_frozen(ink_compiler_t* compiler, ink_arena_t* arena, size_t len) {
+  if (len == 0) {
+    return ink_u32_array_new(compiler, arena);
+  }
+  void* items;
+  ink_u32_array_t* result = (ink_u32_array_t*)
+    ink_compiler_alloc_with_items(compiler, arena, sizeof(ink_u32_array_t), len, sizeof(uint32_t), &items);
+  *result = (ink_u32_array_t){(uint32_t*)items, len, len};
+  return result;
+}
+
+/**
+ * Makes a frozen copy of `array` (`array.dup.freeze`).
+ */
+static inline ink_u32_array_t*
+ink_u32_array_frozen_dup(ink_compiler_t* compiler, ink_arena_t* arena, const ink_u32_array_t* array) {
+  ink_u32_array_t* result = ink_u32_array_new_frozen(compiler, arena, array->len);
+  if (array->len > 0) {
+    memcpy(result->items, array->items, array->len * sizeof(uint32_t));
+  }
+  return result;
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline ink_u32_array_array_t* ink_u32_array_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
@@ -3705,6 +3731,67 @@ ink_u32_array_array_of_strings(ink_compiler_t* compiler, ink_arena_t* arena, nk_
   for (size_t i = 0; i < strings.size; i += 1 + strings.data[i]) {
     ink_u32_array_t* string = ink_u32_array_from(compiler, arena, &strings.data[i + 1], strings.data[i]);
     ink_u32_array_array_push(compiler, arena, result, string);
+  }
+  return result;
+}
+
+/**
+ * Makes `result` an array of `len` items, which the caller writes (`array.map { ... }`, `Array.new(len) { ... }`).
+ */
+static inline void ink_u32_array_array_init_sized(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_u32_array_array_t* result,
+  size_t len
+) {
+  *result = (ink_u32_array_array_t){NULL, 0, 0};
+  if (len > 0) {
+    result->items =
+      (ink_u32_array_t**)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_u32_array_t*));
+  }
+  result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, which the caller writes (`array.map { ... }`, `Array.new(len) { ... }`).
+ */
+static inline ink_u32_array_array_t*
+ink_u32_array_array_new_sized(ink_compiler_t* compiler, ink_arena_t* arena, size_t len) {
+  ink_u32_array_array_t* result =
+    (ink_u32_array_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u32_array_array_t));
+  ink_u32_array_array_init_sized(compiler, arena, result, len);
+  return result;
+}
+
+/**
+ * Makes a frozen array of `len` items, which the caller writes, in one object with them.
+ */
+static inline ink_u32_array_array_t*
+ink_u32_array_array_new_frozen(ink_compiler_t* compiler, ink_arena_t* arena, size_t len) {
+  if (len == 0) {
+    return ink_u32_array_array_new(compiler, arena);
+  }
+  void* items;
+  ink_u32_array_array_t* result = (ink_u32_array_array_t*)ink_compiler_alloc_with_items(
+    compiler,
+    arena,
+    sizeof(ink_u32_array_array_t),
+    len,
+    sizeof(ink_u32_array_t*),
+    &items
+  );
+  *result = (ink_u32_array_array_t){(ink_u32_array_t**)items, len, len};
+  return result;
+}
+
+/**
+ * Makes a frozen copy of `array` (`array.dup.freeze`).
+ */
+static inline ink_u32_array_array_t*
+ink_u32_array_array_frozen_dup(ink_compiler_t* compiler, ink_arena_t* arena, const ink_u32_array_array_t* array) {
+  ink_u32_array_array_t* result = ink_u32_array_array_new_frozen(compiler, arena, array->len);
+  if (array->len > 0) {
+    memcpy(result->items, array->items, array->len * sizeof(ink_u32_array_t*));
   }
   return result;
 }
@@ -3982,6 +4069,27 @@ ink_usize_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, size_t 
 }
 
 /**
+ * Makes `result` an array of `len` items, which the caller writes (`array.map { ... }`, `Array.new(len) { ... }`).
+ */
+static inline void
+ink_usize_array_init_sized(ink_compiler_t* compiler, ink_arena_t* arena, ink_usize_array_t* result, size_t len) {
+  *result = (ink_usize_array_t){NULL, 0, 0};
+  if (len > 0) {
+    result->items = (size_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(size_t));
+  }
+  result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, which the caller writes (`array.map { ... }`, `Array.new(len) { ... }`).
+ */
+static inline ink_usize_array_t* ink_usize_array_new_sized(ink_compiler_t* compiler, ink_arena_t* arena, size_t len) {
+  ink_usize_array_t* result = (ink_usize_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_usize_array_t));
+  ink_usize_array_init_sized(compiler, arena, result, len);
+  return result;
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline ink_range_array_t* ink_range_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
@@ -4062,6 +4170,53 @@ ink_range_array_view(ink_compiler_t* compiler, ink_arena_t* arena, const nk_rang
   result->items = (nk_range_t*)items;
   result->len = len;
   result->cap = len;
+  return result;
+}
+
+/**
+ * Makes `result` an array of `len` items, which the caller writes (`array.map { ... }`, `Array.new(len) { ... }`).
+ */
+static inline void
+ink_range_array_init_sized(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_t* result, size_t len) {
+  *result = (ink_range_array_t){NULL, 0, 0};
+  if (len > 0) {
+    result->items = (nk_range_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(nk_range_t));
+  }
+  result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, which the caller writes (`array.map { ... }`, `Array.new(len) { ... }`).
+ */
+static inline ink_range_array_t* ink_range_array_new_sized(ink_compiler_t* compiler, ink_arena_t* arena, size_t len) {
+  ink_range_array_t* result = (ink_range_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_range_array_t));
+  ink_range_array_init_sized(compiler, arena, result, len);
+  return result;
+}
+
+/**
+ * Makes a frozen array of `len` items, which the caller writes, in one object with them.
+ */
+static inline ink_range_array_t* ink_range_array_new_frozen(ink_compiler_t* compiler, ink_arena_t* arena, size_t len) {
+  if (len == 0) {
+    return ink_range_array_new(compiler, arena);
+  }
+  void* items;
+  ink_range_array_t* result = (ink_range_array_t*)
+    ink_compiler_alloc_with_items(compiler, arena, sizeof(ink_range_array_t), len, sizeof(nk_range_t), &items);
+  *result = (ink_range_array_t){(nk_range_t*)items, len, len};
+  return result;
+}
+
+/**
+ * Makes a frozen copy of `array` (`array.dup.freeze`).
+ */
+static inline ink_range_array_t*
+ink_range_array_frozen_dup(ink_compiler_t* compiler, ink_arena_t* arena, const ink_range_array_t* array) {
+  ink_range_array_t* result = ink_range_array_new_frozen(compiler, arena, array->len);
+  if (array->len > 0) {
+    memcpy(result->items, array->items, array->len * sizeof(nk_range_t));
+  }
   return result;
 }
 
@@ -4175,6 +4330,34 @@ static inline void ink_usize_array_array_push(
 }
 
 /**
+ * Makes `result` an array of `len` items, which the caller writes (`array.map { ... }`, `Array.new(len) { ... }`).
+ */
+static inline void ink_usize_array_array_init_sized(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_usize_array_array_t* result,
+  size_t len
+) {
+  *result = (ink_usize_array_array_t){NULL, 0, 0};
+  if (len > 0) {
+    result->items =
+      (ink_usize_array_t**)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_usize_array_t*));
+  }
+  result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, which the caller writes (`array.map { ... }`, `Array.new(len) { ... }`).
+ */
+static inline ink_usize_array_array_t*
+ink_usize_array_array_new_sized(ink_compiler_t* compiler, ink_arena_t* arena, size_t len) {
+  ink_usize_array_array_t* result =
+    (ink_usize_array_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_usize_array_array_t));
+  ink_usize_array_array_init_sized(compiler, arena, result, len);
+  return result;
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline ink_bool_array_t* ink_bool_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
@@ -4231,6 +4414,27 @@ static inline bool ink_bool_array_include(const ink_bool_array_t* array, bool it
     }
   }
   return false;
+}
+
+/**
+ * Makes `result` an array of `len` items, which the caller writes (`array.map { ... }`, `Array.new(len) { ... }`).
+ */
+static inline void
+ink_bool_array_init_sized(ink_compiler_t* compiler, ink_arena_t* arena, ink_bool_array_t* result, size_t len) {
+  *result = (ink_bool_array_t){NULL, 0, 0};
+  if (len > 0) {
+    result->items = (bool*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(bool));
+  }
+  result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, which the caller writes (`array.map { ... }`, `Array.new(len) { ... }`).
+ */
+static inline ink_bool_array_t* ink_bool_array_new_sized(ink_compiler_t* compiler, ink_arena_t* arena, size_t len) {
+  ink_bool_array_t* result = (ink_bool_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_bool_array_t));
+  ink_bool_array_init_sized(compiler, arena, result, len);
+  return result;
 }
 
 /**
@@ -4348,6 +4552,30 @@ ink_u8_array_array_dup(ink_compiler_t* compiler, ink_arena_t* arena, const ink_u
     memcpy(result->items, array->items, array->len * sizeof(ink_u8_array_t*));
     result->len = array->len;
   }
+  return result;
+}
+
+/**
+ * Makes `result` an array of `len` items, which the caller writes (`array.map { ... }`, `Array.new(len) { ... }`).
+ */
+static inline void
+ink_u8_array_array_init_sized(ink_compiler_t* compiler, ink_arena_t* arena, ink_u8_array_array_t* result, size_t len) {
+  *result = (ink_u8_array_array_t){NULL, 0, 0};
+  if (len > 0) {
+    result->items =
+      (ink_u8_array_t**)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_u8_array_t*));
+  }
+  result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, which the caller writes (`array.map { ... }`, `Array.new(len) { ... }`).
+ */
+static inline ink_u8_array_array_t*
+ink_u8_array_array_new_sized(ink_compiler_t* compiler, ink_arena_t* arena, size_t len) {
+  ink_u8_array_array_t* result =
+    (ink_u8_array_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_u8_array_array_t));
+  ink_u8_array_array_init_sized(compiler, arena, result, len);
   return result;
 }
 

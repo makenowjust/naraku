@@ -32,6 +32,7 @@ module Kikyo
       when IR::ArrayLiteral
         @out.line("#{place} = (#{type.c}){NULL, 0, 0};")
         array_literal_items(Address.new(place), ir)
+      when IR::MapArray, IR::BlockArray then block_array_embedded(place, ir)
       else
         expr = value(ir)
         expr = text(save_value('value', ir.type, expr)) unless expr.flat.match?(/\A[a-z_][a-z0-9_]*\z/)

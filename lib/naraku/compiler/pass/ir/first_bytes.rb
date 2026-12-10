@@ -188,9 +188,7 @@ module Naraku
         [codes.size, C::MAX_FOLD_LEN].min.times do |i|
           @case_folds.folding_to(codes[0, i + 1], case_fold, charset_mode).each { chars << it }
         end
-        ranges = [] #: Array[C::range]
-        chars.uniq.each { ranges << (it..it) } # rubocop:disable Style/MapIntoArray
-        first_bytes(CodeRanges.normalize(ranges))
+        first_bytes(CodeRanges.normalize(chars.uniq.map { it..it }))
       end
 
       # An invalid byte sequence is read as the code 0.

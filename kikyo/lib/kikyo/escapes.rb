@@ -4,6 +4,7 @@ require_relative 'ir'
 require_relative 'types'
 require_relative 'clears'
 require_relative 'embedded_fields'
+require_relative 'summaries'
 require_relative 'views'
 
 module Kikyo
@@ -12,12 +13,13 @@ module Kikyo
   # releases at its exit. A call passes `arena` if a class of the objects that
   # the callee gives out escapes in the caller, and `scratch` otherwise.
   class Escapes
+    include Summaries
     include Views
 
     # A class of objects. Only its root (`find`) has `parts`. `dirty` is
     # whether one of them may be allocated or grown in `arena`.
     class Node
-      attr_accessor :parent, :escapes, :dirty, :constant, :written, :view
+      attr_accessor :parent, :escapes, :dirty, :constant, :written, :view, :frozen
       attr_reader :parts
 
       def initialize(dirty: false, constant: false)
@@ -34,7 +36,7 @@ module Kikyo
     end
 
     # The classes that a function reaches from its ports, by their indices.
-    Summary = Data.define(:parts, :dirty, :written, :view, :self_port, :params, :result)
+    Summary = Data.define(:parts, :dirty, :written, :view, :frozen, :self_port, :params, :result)
 
     # Each function is analyzed after the methods that it calls.
     def self.of(functions)
@@ -172,6 +174,7 @@ module Kikyo
       left.constant ||= right.constant
       left.written ||= right.written
       left.view ||= right.view
+      left.frozen ||= right.frozen
       right.parts.each do |key, part|
         left = left.find
         left.parts[key] = left.parts.key?(key) ? unify(left.parts[key], part) : part
@@ -200,30 +203,6 @@ module Kikyo
     def place(ir, nodes)
       nodes.each { it.find.dirty = true }
       (@places[ir] ||= []).concat(nodes)
-    end
-
-    def summarize(ports)
-      index = {}.compare_by_identity
-      parts = []
-      dirty = []
-      written = []
-      view = []
-      number = lambda do |node|
-        return nil if node.nil?
-
-        node = node.find
-        return index[node] if index.key?(node)
-
-        index[node] = parts.size
-        parts << nil
-        dirty << node.dirty
-        written << node.written
-        view << node.view
-        parts[index[node]] = node.parts.transform_values { number.call(it) }
-        index[node]
-      end
-      Summary.new(parts:, dirty:, written:, view:, self_port: number.call(@self), params: ports.map { number.call(it) },
-                  result: @results.map { number.call(it) }.uniq)
     end
 
     def bind(local, nodes)
@@ -475,6 +454,20 @@ module Kikyo
         store(nodes, :items, value(ir.value))
         nodes
       when IR::DupArray, IR::Uniq then allocate(ir, ir.array)
+      when IR::MapArray, IR::BlockArray
+        nodes = allocate(ir)
+        value(ir.size) if ir.is_a?(IR::BlockArray)
+        elements = ir.is_a?(IR::MapArray) ? elements(ir.array, ir.params) : []
+        loop_of do
+          elements.each { |local, items| bind(local, items) }
+          run(ir.body)
+          store(nodes, :items, value(ir.value)) if @env
+        end
+        nodes
+      when IR::Freeze
+        nodes = value(ir.array)
+        nodes.each { it.find.frozen = true }
+        nodes
       when IR::Flatten
         nodes = allocate(ir)
         store(nodes, :items, part(part(value(ir.array), :items), :items))
@@ -578,40 +571,6 @@ module Kikyo
       sources = value(source)
       (ir.type.is_a?(Types::Map) ? %i[keys values] : %i[items]).each { store(nodes, it, part(sources, it)) }
       nodes
-    end
-
-    # A class that the callee reaches from two ports, or twice from one, unifies
-    # the classes of the caller there.
-    def call(ir, callee, receivers, args)
-      values = args.map { value(it) }
-      @stages ||= @analyses.fetch(callee).stages?
-      summary = @analyses.fetch(callee).summary
-      images = {}
-      instantiate = lambda do |index, nodes|
-        return if index.nil? || nodes.empty?
-
-        if images.key?(index)
-          images[index] = [unify_all(images[index] + nodes)]
-        else
-          images[index] = nodes
-          summary.parts[index].each { |key, inner| instantiate.call(inner, part(nodes, key)) }
-        end
-      end
-      instantiate.call(summary.self_port, receivers) if callee.instance?
-      summary.params.zip(values) { |index, nodes| instantiate.call(index, nodes) }
-      # The other classes are of objects that the callee makes, which it writes
-      # before the caller has them.
-      reached = images.keys
-      result = summary.result.flat_map do |index|
-        instantiate.call(index, [made(ir, index)]) unless images.key?(index)
-        images[index]
-      end
-      images.each do |index, nodes|
-        place(ir, nodes) if summary.dirty[index]
-        write(ir, nodes, callee) if summary.written[index] && reached.include?(index)
-        nodes.each { it.find.view ||= summary.view[index] }
-      end
-      result
     end
   end
 end

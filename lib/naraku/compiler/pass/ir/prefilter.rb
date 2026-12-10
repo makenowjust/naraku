@@ -200,8 +200,7 @@ module Naraku
           options = @lengths.fold_options(fold_str, fold, i)
           return [] if options.empty? || options.any? { |n, bytes| n > 1 || bytes.empty? }
 
-          encoded = [] #: Array[String]
-          options.each { encoded << it[1] } # rubocop:disable Style/MapIntoArray
+          encoded = options.map { it[1] }
           encoded.all? { it.bytesize == encoded[0].bytesize } ? encoded : []
         end
       end

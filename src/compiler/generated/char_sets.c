@@ -1086,18 +1086,18 @@ ink_char_sets_by_length(ink_compiler_t* compiler, ink_arena_t* arena, ink_u32_ar
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_u32_array_array_t* returned = NULL;
   ink_u32_array_array_t* unique = ink_u32_array_array_uniq(compiler, scratch, sequences);
-  ink_usize_array_t* order = ink_usize_array_new(compiler, scratch);
-  for (size_t item = 0, count = unique->len; item < count; item++) {
-    ink_usize_array_push(compiler, scratch, order, item);
+  ink_usize_array_t* order = ink_usize_array_new_sized(compiler, scratch, unique->len);
+  for (size_t item = 0; item < order->len; item++) {
+    order->items[item] = item;
   }
   ink_char_sets_by_length_block_context_t context = {.unique = unique};
   ink_char_sets_by_length_block_sort(compiler, arena, order->items, order->len, &context);
-  ink_u32_array_array_t* result = ink_u32_array_array_new(compiler, arena);
-  for (size_t i = 0; i < order->len; i++) {
+  ink_u32_array_array_t* mapped = ink_u32_array_array_new_sized(compiler, arena, order->len);
+  for (size_t i = 0; i < mapped->len; i++) {
     size_t item = order->items[i];
-    ink_u32_array_array_push(compiler, arena, result, unique->items[item]);
+    mapped->items[i] = unique->items[item];
   }
-  returned = result;
+  returned = mapped;
   ink_arena_release(scratch, scratch_mark);
   return returned;
 }

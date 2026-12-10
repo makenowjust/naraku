@@ -7,6 +7,7 @@ require_relative 'c_calls'
 require_relative 'c_code'
 require_relative 'c_embedded'
 require_relative 'c_expressions'
+require_relative 'c_new_arrays'
 require_relative 'c_optionals'
 require_relative 'escapes'
 require_relative 'ir'
@@ -23,8 +24,10 @@ module Kikyo
     include CApiCalls
     include CArenas
     include CEmbedded
+    include CNewArrays
 
     INDEX_NAMES = %w[i j k m n].freeze
+    NEW_ARRAYS = [IR::MapArray, IR::BlockArray, IR::Freeze].freeze
 
     def initialize(program, functions, header:, line_directives: false)
       @program = program
@@ -112,7 +115,7 @@ module Kikyo
       when IR::CCall then ir.fallible?
       when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::Concat, IR::SortedCopy, IR::SortInPlace,
            IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::MapPut, IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq,
-           IR::Flatten, IR::Slice, IR::NewInstance, IR::CArrayField
+           IR::Flatten, IR::Slice, IR::NewInstance, IR::CArrayField, IR::MapArray, IR::BlockArray, IR::Freeze
         true
       else false
       end
@@ -269,6 +272,8 @@ module Kikyo
         end
       when IR::CCall
         return c_call_into(ir, [[lvalue, declare]]) if ir.function.statements? && (declare || direct)
+      when *NEW_ARRAYS
+        return new_array_into(lvalue, ir) if declare
       when IR::Call, IR::NewArray, IR::FilledArray, IR::DupArray, IR::Concat, IR::SortedCopy, IR::NewMap, IR::Uniq,
            IR::Flatten, IR::Slice, IR::CArrayField
         if fallible_ir?(ir)
@@ -558,7 +563,8 @@ module Kikyo
       end
       return leave(@out, nil) unless ir.value
       if fallible_ir?(ir.value) && !ir.value.is_a?(IR::SortedCopy) && !ir.value.is_a?(IR::MapCache) &&
-         !ir.value.is_a?(IR::ArrayLiteral) && !ir.value.is_a?(IR::NewInstance) && !ir.value.is_a?(IR::CCall)
+         !ir.value.is_a?(IR::ArrayLiteral) && !ir.value.is_a?(IR::NewInstance) && !ir.value.is_a?(IR::CCall) &&
+         NEW_ARRAYS.none? { ir.value.is_a?(it) }
         return leave(@out, fallible_call(ir.value))
       end
 

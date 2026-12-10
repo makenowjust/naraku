@@ -143,8 +143,7 @@ module Naraku
         forward_states = [] #: Array[state]
         backward_states = [] #: Array[state]
         absences = [] #: Array[absence]
-        successors = [] #: Array[Array[usize]]
-        @ir.blocks.each { successors << @ir.successors(it.term) } # rubocop:disable Style/MapIntoArray
+        successors = @ir.blocks.map { @ir.successors(it.term) }
         @ir.shortest_match_contents.each_with_index do |(entry, backward), index|
           flags = (backward ? Internal::ABSENCE_BACKWARD : 0) | (reusable?(entry, index, successors) ? Internal::ABSENCE_REUSABLE : 0) #: Internal::absence_flag_t
           automata = absence_automata(entry, index, backward, @max_states - forward_states.size - backward_states.size)
@@ -586,9 +585,7 @@ module Naraku
 
       #: (Array[usize] blocks, usize ctx) -> usize
       def split_state(blocks, ctx)
-        states = [] #: Array[usize]
-        blocks.each { states << goto(it, ctx) } # rubocop:disable Style/MapIntoArray
-        choices(states)
+        choices(blocks.map { goto(it, ctx) })
       end
 
       #: (usize block, usize ctx) -> usize

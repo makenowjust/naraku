@@ -92,7 +92,7 @@ module Naraku
       #
       #: (C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[Array[u32]]
       def classes(case_fold, mode)
-        @classes[[case_fold, mode]] ||= classes_of(case_fold, mode).freeze
+        @classes[[case_fold, mode]] ||= classes_of(case_fold, mode).dup.freeze
       end
 
       #: (Array[u32] folded, C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[u32]
@@ -118,10 +118,8 @@ module Naraku
           count = elements[codes] #: usize
           count += 1 if own
           if count >= 2
-            members = [] #: Array[u32]
-            members << elements[i + 1] if own
-            elements[codes].times { members << elements[codes + 1 + it] }
-            classes << members.freeze
+            skip = own ? 0 : 1 #: usize
+            classes << Array.new(count) { |k| own && k.zero? ? elements[i + 1] : elements[codes + skip + k] }.freeze
           end
           i = next_class(elements, i)
         end

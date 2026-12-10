@@ -118,7 +118,8 @@ module Kikyo
         args.concat(call_args(ir.callee, ir.args))
         Call.new(ir.callee.c_name, args)
       when IR::NewArray, IR::FilledArray, IR::DupArray, IR::CaseValue, IR::Quantified, IR::Concat, IR::SortedCopy,
-           IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::Uniq, IR::Flatten, IR::Slice, IR::NewInstance, IR::CArrayField
+           IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::Uniq, IR::Flatten, IR::Slice, IR::NewInstance, IR::CArrayField,
+           IR::MapArray, IR::BlockArray, IR::Freeze
         hoist(ir)
       when IR::Bitwise, IR::BitsLit, IR::BitsBit, IR::BitsOp, IR::BitsTest, IR::BitsSize then bits_value(ir)
       when IR::MapHas then Call.new(array_fn(ir.map.type, :include), [value(ir.map), value(ir.key)])
@@ -507,6 +508,7 @@ module Kikyo
         @out.line("#{Types.c_value(type)} #{name} = #{Types.c_zero(type)};")
         cache_into(name, ir)
       when IR::NewInstance then new_instance_into(name, ir)
+      when IR::MapArray, IR::BlockArray, IR::Freeze then new_array_into(name, ir)
       when IR::ArrayLiteral
         @out.line("#{Types.c_value(type)} #{name} = #{Types.c_zero(type)};")
         array_literal_into(name, ir)
@@ -519,7 +521,9 @@ module Kikyo
     def temp_base(ir)
       case ir
       when IR::Call then Kikyo.snake(ir.callee.name.to_s.delete_suffix('?').delete_suffix('!'))
-      when IR::NewArray, IR::ArrayLiteral then 'array'
+      when IR::NewArray, IR::ArrayLiteral, IR::BlockArray then 'array'
+      when IR::MapArray then 'mapped'
+      when IR::Freeze then temp_base(ir.array)
       when IR::NewInstance then Kikyo.snake(ir.type.klass.names.last)
       when IR::Slice then 'part'
       when IR::NewMap then ir.type.is_a?(Types::Set) ? 'set' : 'map'

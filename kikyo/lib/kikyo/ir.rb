@@ -89,17 +89,17 @@ module Kikyo
     end
     Negate = Data.define(:operand, :type, :range, :overflow, :node)
     Concat = Data.define(:left, :right, :node) do
-      def type = left.type
+      def type = Types.thawed(left.type)
     end
     SortedCopy = Data.define(:array, :block, :node) do
-      def type = array.type
+      def type = Types.thawed(array.type)
     end
     BsearchIndex = Data.define(:array, :block, :fallback, :range, :node) do
       def type = Types::USIZE
     end
     ArrayLiteral = Data.define(:type, :elements, :node)
     Slice = Data.define(:array, :start, :length, :node) do
-      def type = array.type
+      def type = Types.thawed(array.type)
     end
     NewInstance = Data.define(:type, :init, :args, :node)
     # `check` is whether a shift is asserted to be narrower than the type.
@@ -139,7 +139,7 @@ module Kikyo
       def type = array.type
     end
     Uniq = Data.define(:array, :node) do
-      def type = array.type
+      def type = Types.thawed(array.type)
     end
     ArrayMax = Data.define(:array, :node) do
       def type = array.type.elem
@@ -149,6 +149,12 @@ module Kikyo
       def type = array.type.elem
     end
     Flatten = Data.define(:array, :type, :node)
+    # `array.map { ... }`: `body` runs for each item of `array`, and `value` is the item of the result.
+    MapArray = Data.define(:array, :params, :body, :value, :type, :node)
+    # `Array.new(size) { |index| ... }`.
+    BlockArray = Data.define(:size, :index, :body, :value, :type, :node)
+    # `array.freeze` of a new array.
+    Freeze = Data.define(:array, :type, :node)
 
     NilLit = Data.define(:type, :node)
     # `check` is whether an integer may be the largest of its type, which is

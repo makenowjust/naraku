@@ -381,13 +381,13 @@ static ink_first_bytes_byte_set_t ink_first_bytes_fold_first_bytes(
       ink_u32_array_push(compiler, scratch, chars, item);
     }
   }
-  ink_range_array_t* ranges = ink_range_array_new(compiler, scratch);
   ink_u32_array_t* unique = ink_u32_array_uniq(compiler, scratch, chars);
-  for (size_t j = 0; j < unique->len; j++) {
+  ink_range_array_t* mapped = ink_range_array_new_sized(compiler, scratch, unique->len);
+  for (size_t j = 0; j < mapped->len; j++) {
     uint32_t item = unique->items[j];
-    ink_range_array_push(compiler, scratch, ranges, (nk_range_t){.first = item, .last = item});
+    mapped->items[j] = (nk_range_t){.first = item, .last = item};
   }
-  ink_range_array_t* normalize = ink_code_ranges_normalize(compiler, scratch, ranges);
+  ink_range_array_t* normalize = ink_code_ranges_normalize(compiler, scratch, mapped);
   returned = ink_first_bytes_first_bytes(self, normalize);
   ink_arena_release(scratch, scratch_mark);
   return returned;

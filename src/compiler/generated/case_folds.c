@@ -227,7 +227,9 @@ ink_u32_array_array_t* ink_case_folds_classes(
   if (index < self->classes.len) {
     cached = self->classes.entries[index].value;
   } else {
-    cached = ink_case_folds_classes_of(compiler, arena, self, case_fold, mode);
+    ink_u32_array_array_t* classes_of = ink_case_folds_classes_of(compiler, arena, self, case_fold, mode);
+    ink_u32_array_array_t* copy = ink_u32_array_array_frozen_dup(compiler, arena, classes_of);
+    cached = copy;
     ink_case_folds_table_key_to_u32_array_array_map_put_with_hash(compiler, arena, &self->classes, key, hash, cached);
   }
   return cached;
@@ -294,17 +296,26 @@ static ink_u32_array_array_t* ink_case_folds_classes_of(
       count += 1;
     }
     if (count >= 2) {
-      ink_u32_array_t* members = ink_u32_array_new(compiler, arena);
+      size_t skip = 0;
       if (own) {
-        INK_ASSERT(i <= SIZE_MAX - 1);
-        ink_u32_array_push(compiler, arena, members, elements->items[i + 1]);
+        skip = 0;
+      } else {
+        skip = 1;
       }
-      for (size_t item = 0, count_2 = elements->items[codes]; item < count_2; item++) {
-        INK_ASSERT(codes <= SIZE_MAX - 1);
-        INK_ASSERT(codes + 1 <= SIZE_MAX - item);
-        ink_u32_array_push(compiler, arena, members, elements->items[codes + 1 + item]);
+      ink_u32_array_t* array = ink_u32_array_new_frozen(compiler, arena, count);
+      for (size_t k = 0; k < array->len; k++) {
+        uint32_t value = 0;
+        if (own && k == 0) {
+          INK_ASSERT(i <= SIZE_MAX - 1);
+          value = elements->items[i + 1];
+        } else {
+          INK_ASSERT(codes <= SIZE_MAX - skip);
+          INK_ASSERT(codes + skip <= SIZE_MAX - k);
+          value = elements->items[codes + skip + k];
+        }
+        array->items[k] = value;
       }
-      ink_u32_array_array_push(compiler, arena, classes, members);
+      ink_u32_array_array_push(compiler, arena, classes, array);
     }
     i = ink_case_folds_next_class(elements, i);
   }

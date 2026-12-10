@@ -47,7 +47,7 @@ module Kikyo
       end
       return optional(ir, type, node) if type.is_a?(Types::Optional) && from != type
       return IR::ToUnion.new(ir, type, from, node) if type.is_a?(Types::Union) && type.variants.include?(from)
-      raise error(node, "#{from} for #{type}") unless from == type
+      raise error(node, "#{from} for #{type}") unless from == type || Types.thawed(from) == type
 
       ir
     end
@@ -222,7 +222,7 @@ module Kikyo
     # Calls.
 
     def call(node, expected)
-      if node.block && !QUANTIFIERS.key?(node.name) && !BLOCK_FUNCTIONS.include?(node.name)
+      if node.block && !QUANTIFIERS.key?(node.name) && !BLOCK_FUNCTIONS.include?(node.name) && node.name != :map && !array_new?(node)
         raise error(node, "a block of #{node.name} out of the subset (blocks are of the statements of loops)")
       end
       raise error(node, '&. is out of the subset') if node.safe_navigation?
@@ -237,21 +237,21 @@ module Kikyo
       return c_api_call(c_api_of(node.receiver), node) if c_api_of(node.receiver)
       return constant_call(node, args, expected) if constant_receiver?(node.receiver)
 
-      # C does not change a shared value either, so `freeze` is the value itself.
       if name == :freeze
         raise error(node, 'freeze takes no arguments') unless args.empty?
 
-        return expression(node.receiver, expected)
+        return freeze(node, expected)
       end
 
       # An array literal on the left of `+` takes the type of the sum.
-      receiver = expression(node.receiver, name == :+ && expected.is_a?(Types::Array) ? expected : nil)
+      receiver = expression(node.receiver, name == :+ && expected.is_a?(Types::Array) ? Types.thawed(expected) : nil)
       return negate(receiver, node) if name == :-@
+      return map_array(receiver, args, node, expected) if name == :map && receiver.type.is_a?(Types::Array)
 
       if name == :+ && receiver.type.is_a?(Types::Array)
         raise error(node, '+ takes one array') unless args.size == 1
 
-        return IR::Concat.new(receiver, value(args[0], receiver.type), node)
+        return IR::Concat.new(receiver, value(args[0], Types.thawed(receiver.type)), node)
       end
       return bits_call(receiver, name, args, node) if receiver.type.is_a?(Types::Bits)
       return between(receiver, args, node) if name == :between? && receiver.type.is_a?(Types::Int)
@@ -439,9 +439,10 @@ module Kikyo
     def constant_call(node, args, expected)
       names = constant_name(node.receiver)
       if names == %w[Array] && node.name == :new
-        raise error(node, 'Array.new of the subset takes the size and a value') unless args.size == 2
+        return block_array(args, node, expected) if node.block
+        raise error(node, 'Array.new of the subset takes the size and a value, or the size and a block') unless args.size == 2
 
-        type = expected.is_a?(Types::Array) ? expected : nil
+        type = expected.is_a?(Types::Array) ? Types.thawed(expected) : nil
         fill = expression(args[1], type&.elem)
         type ||= Types::Array.new(fill.type)
         raise error(node, 'the elements of Array.new need their type') if fill.type.is_a?(Types::Literal) && !expected
@@ -491,7 +492,7 @@ module Kikyo
         IR::Element.new(array, value(args[0], Types::USIZE), :index, node)
       when :dup
         no_args.call
-        IR::DupArray.new(array, array.type, node)
+        IR::DupArray.new(array, Types.thawed(array.type), node)
       when :pack
         unless elem == Types::INTS.fetch(:u8) && args.size == 1 && args[0].is_a?(Prism::StringNode) && args[0].unescaped == 'C*'
           raise error(node, "pack of the subset is pack('C*') of an array of u8")
@@ -513,11 +514,11 @@ module Kikyo
       when :sort_by! then raise error(node, 'sort_by! is a statement (its value is not used)')
       when :pop
         no_args.call
-        IR::Pop.new(array, node)
+        IR::Pop.new(mutable(array, name, node), node)
       when :<<, :push
         raise error(node, "#{name} of the subset adds one value") unless args.size == 1
 
-        IR::PushValue.new(array, value(args[0], elem), node)
+        IR::PushValue.new(mutable(array, name, node), value(args[0], elem), node)
       when :uniq
         no_args.call
         raise error(node, "uniq of an array of #{elem} (whose elements are not compared by their contents)") unless Types.hashable?(elem)

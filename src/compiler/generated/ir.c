@@ -185,7 +185,7 @@ size_t ink_ir_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, 
 }
 
 size_t ink_ir_fold_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, ink_u32_array_t* codes) {
-  ink_u32_array_t* key = ink_u32_array_dup(compiler, arena, codes);
+  ink_u32_array_t* key = ink_u32_array_frozen_dup(compiler, arena, codes);
   size_t cached = 0;
   uint64_t hash;
   size_t index = ink_u32_array_to_usize_map_find(&self->fold_str_index, key, &hash);
@@ -228,7 +228,7 @@ ink_ir_case_folding_t ink_ir_case_fold_of(ink_ir_t* self, size_t fold) {
 }
 
 size_t ink_ir_set(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, ink_range_array_t* ranges) {
-  ink_range_array_t* key = ink_range_array_dup(compiler, arena, ranges);
+  ink_range_array_t* key = ink_range_array_frozen_dup(compiler, arena, ranges);
   size_t cached = 0;
   uint64_t hash;
   size_t index = ink_range_array_to_usize_map_find(&self->set_index, key, &hash);
@@ -296,7 +296,7 @@ uint64_t ink_ir_builtin_key(ink_ir_t* self, size_t set) {
 }
 
 size_t ink_ir_group_list(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* self, ink_u32_array_t* nums) {
-  ink_u32_array_t* key = ink_u32_array_dup(compiler, arena, nums);
+  ink_u32_array_t* key = ink_u32_array_frozen_dup(compiler, arena, nums);
   size_t cached = 0;
   uint64_t hash;
   size_t index = ink_u32_array_to_usize_map_find(&self->group_list_index, key, &hash);

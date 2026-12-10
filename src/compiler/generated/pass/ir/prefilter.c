@@ -574,10 +574,10 @@ static ink_u8_array_array_t* ink_prefilter_byte_sets_fold_variants(
   if (either) {
     return ink_u8_array_array_new(compiler, arena);
   }
-  ink_u8_array_array_t* encoded = ink_u8_array_array_new(compiler, arena);
-  for (size_t j = 0; j < options->len; j++) {
+  ink_u8_array_array_t* encoded = ink_u8_array_array_new_sized(compiler, arena, options->len);
+  for (size_t j = 0; j < encoded->len; j++) {
     ink_lengths_fold_option_t item = options->items[j];
-    ink_u8_array_array_push(compiler, arena, encoded, item.bytes);
+    encoded->items[j] = item.bytes;
   }
   ink_u8_array_array_t* value = NULL;
   bool all = true;

@@ -96,13 +96,13 @@ size_t ink_recursion_at_same_position_find(
   INK_ASSERT(self->tree->groups.len <= SIZE_MAX / 2);
   size_t num_keys = self->tree->groups.len * 2;
   ink_bool_array_t* found = ink_bool_array_new_filled(compiler, scratch, self->tree->nodes->len, false);
-  ink_bool_array_t* empty = ink_bool_array_new(compiler, scratch);
-  for (size_t j = 0; j < edges->len; j++) {
+  ink_bool_array_t* mapped = ink_bool_array_new_sized(compiler, scratch, edges->len);
+  for (size_t j = 0; j < mapped->len; j++) {
     ink_recursion_at_same_position_edge_t item = edges->items[j];
-    ink_bool_array_push(compiler, scratch, empty, item.reading.none);
+    mapped->items[j] = item.reading.none;
   }
   ink_usize_array_t* empty_components =
-    ink_recursion_at_same_position_components(compiler, scratch, self, edges, empty);
+    ink_recursion_at_same_position_components(compiler, scratch, self, edges, mapped);
   for (size_t j = 0; j < edges->len; j++) {
     ink_recursion_at_same_position_edge_t edge = edges->items[j];
     size_t target = ink_recursion_at_same_position_target_of(self, &edge);

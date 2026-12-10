@@ -22,7 +22,7 @@ module Kikyo
           when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Push, IR::RaisePattern, IR::RaiseInternal,
                IR::Concat, IR::SortedCopy, IR::SortInPlace, IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::MapPut,
                IR::SetAdd, IR::SetMerge, IR::PushValue, IR::Uniq, IR::Flatten, IR::Slice, IR::Stage, IR::CArrayField,
-               IR::Clear
+               IR::Clear, IR::MapArray, IR::BlockArray, IR::Freeze
             method.fallible = true
           when IR::RescueCall then rescued_c_calls[ir.call] = true
           when IR::CCall

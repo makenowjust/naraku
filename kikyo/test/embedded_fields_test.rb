@@ -96,6 +96,26 @@ class EmbeddedFieldsTest < Minitest::Test
     assert_includes c, "  ink_u32_array_reserve(compiler, arena, array, 3);\n"
   end
 
+  def test_items_of_a_block_into_the_struct_and_a_frozen_array_behind_a_pointer
+    header, c = translate(holder(<<~RUBY, fields: "# @rbs @frozen: Array[u32]\n"))
+      #: (u32 n) -> void
+      def initialize(n)
+        @items = Array.new(n) { it }
+        @frozen = Array.new(n) { it }.freeze
+      end
+    RUBY
+    assert_includes header, "  ink_u32_array_t items;\n"
+    assert_includes header, "  ink_u32_array_t* frozen;\n"
+    assert_includes c, <<~C.gsub(/^/, '  ')
+      ink_u32_array_init_sized(compiler, arena, &self->items, n);
+      for (size_t item = 0; item < self->items.len; item++) {
+        INK_ASSERT(item <= UINT32_MAX);
+        self->items.items[item] = (uint32_t)item;
+      }
+    C
+    assert_includes c, "  ink_u32_array_t* array = ink_u32_array_new_frozen(compiler, arena, n);\n"
+  end
+
   private
 
   def holder(init, fields: '')

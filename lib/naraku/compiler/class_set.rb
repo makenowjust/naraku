@@ -94,8 +94,7 @@ module Naraku
       def index_nodes
         @parents = Array.new(@nodes.size, 0)
         @num_children = Array.new(@nodes.size, 0)
-        @strings_of_keys = []
-        @keys.size.times { @strings_of_keys << [] }
+        @strings_of_keys = Array.new(@keys.size) { [] }
         @ranges_nodes = []
         @nodes.each_with_index do |node, i|
           child = i + 1
@@ -369,8 +368,7 @@ module Naraku
 
         #: (Array[Array[u32]] list) -> usize
         def strings(list)
-          keys = [] #: Array[usize]
-          list.each { keys << key_index(key(it)) } # rubocop:disable Style/MapIntoArray
+          keys = list.map { key_index(key(it)) }
           add_node(:strings, [], keys.uniq, 0, 0)
         end
 

@@ -14,9 +14,9 @@ module Kikyo
 
     # The values that are new objects.
     FRESH = [IR::NewArray, IR::NewMap, IR::FilledArray, IR::ArrayLiteral, IR::DupArray, IR::Slice, IR::Concat,
-             IR::SortedCopy, IR::Uniq, IR::Flatten, IR::CArrayField].freeze
+             IR::SortedCopy, IR::Uniq, IR::Flatten, IR::CArrayField, IR::MapArray, IR::BlockArray].freeze
 
-    LOOPS = [IR::While, IR::Loop, IR::Each, IR::Times].freeze
+    LOOPS = [IR::While, IR::Loop, IR::Each, IR::Times, IR::MapArray, IR::BlockArray].freeze
 
     def initialize(functions, analyses)
       @analyses = analyses
@@ -109,7 +109,7 @@ module Kikyo
 
         stack.concat(summary.parts[index].values.compact)
       end
-      summary.result.none? { reached.include?(it) } && analysis.result_nodes.none? { it.find.constant }
+      summary.result.none? { reached.include?(it) } && analysis.result_nodes.none? { it.find.constant || it.find.frozen }
     end
   end
 end

@@ -51,6 +51,7 @@ module Kikyo
         records.each do |_, nodes, env|
           nodes.map(&:find).uniq.each do |node|
             fail_clear('it may be a constant') if node.constant
+            fail_clear('it may be frozen') if node.frozen
             local ? check_local(node) : check_field(node, Escapes.field_key(analysis.function.decl.namespace, target.field.name))
             other = env.find { |l, ns| !l.equal?(local) && ns.any? { it.find.equal?(node) } }
             fail_clear("the local #{other[0].name} may have it too") if other
@@ -121,7 +122,7 @@ module Kikyo
       end
 
       def only_part?(node, owner, key, env)
-        return false if !sole_owner?(node, owner, key) || node.escapes || node.constant
+        return false if !sole_owner?(node, owner, key) || node.escapes || node.constant || node.frozen
 
         env.none? { |_, ns| ns.any? { it.find.equal?(node) } }
       end

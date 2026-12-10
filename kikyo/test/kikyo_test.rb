@@ -1741,6 +1741,118 @@ class KikyoTest < Minitest::Test
                        '} else if (kind == INK_SAMPLE_KIND_LARGE) {'
   end
 
+  def test_map_and_array_new_with_a_block_allocate_the_items_once
+    header, c = translate(<<~RUBY)
+      #: (Array[u32] a) -> Array[u64]
+      def squares(a)
+        a.map do |x|
+          y = x #: u64
+          y * y
+        end
+      end
+
+      #: (usize n) -> Array[usize]
+      def evens(n) = Array.new(n) { |i| i * 2 }
+
+      #: (Array[u32] a) -> usize
+      def sizes(a)
+        b = a.map { [it] } #: Array[Array[u32]]
+        b.size
+      end
+    RUBY
+    assert_includes header, <<~C
+      static inline void
+      ink_u64_array_init_sized(ink_compiler_t* compiler, ink_arena_t* arena, ink_u64_array_t* result, size_t len) {
+        *result = (ink_u64_array_t){NULL, 0, 0};
+        if (len > 0) {
+          result->items = (uint64_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(uint64_t));
+        }
+        result->len = len;
+      }
+    C
+    assert_includes c, <<~C.gsub(/^/, '  ')
+      ink_u64_array_t* mapped = ink_u64_array_new_sized(compiler, arena, a->len);
+      for (size_t i = 0; i < mapped->len; i++) {
+        uint32_t x = a->items[i];
+        uint64_t y = x;
+        INK_ASSERT(y == 0 || y <= UINT64_MAX / y);
+        mapped->items[i] = y * y;
+      }
+      return mapped;
+    C
+    assert_includes c, <<~C.gsub(/^/, '  ')
+      ink_usize_array_t* array = ink_usize_array_new_sized(compiler, arena, n);
+      for (size_t i = 0; i < array->len; i++) {
+        INK_ASSERT(i <= SIZE_MAX / 2);
+        array->items[i] = i * 2;
+      }
+      return array;
+    C
+    assert_includes c, 'ink_u32_array_array_t* b = ink_u32_array_array_new_sized(compiler, scratch, a->len);'
+  end
+
+  def test_frozen_arrays_are_one_object_with_their_items
+    header, c = translate(<<~RUBY)
+      #: (Array[u32] a) -> Array[u32]
+      def copy(a)
+        frozen = a.dup.freeze
+        frozen
+      end
+
+      #: (u32 x) -> Array[Array[u32]]
+      def nested(x) = [[x, x].freeze, Array.new(2) { x }.freeze].freeze
+    RUBY
+    assert_includes header, <<~C
+      static inline ink_u32_array_t* ink_u32_array_new_frozen(ink_compiler_t* compiler, ink_arena_t* arena, size_t len) {
+        if (len == 0) {
+          return ink_u32_array_new(compiler, arena);
+        }
+        void* items;
+        ink_u32_array_t* result = (ink_u32_array_t*)
+          ink_compiler_alloc_with_items(compiler, arena, sizeof(ink_u32_array_t), len, sizeof(uint32_t), &items);
+        *result = (ink_u32_array_t){(uint32_t*)items, len, len};
+        return result;
+      }
+    C
+    assert_includes c, '  ink_u32_array_t* frozen = ink_u32_array_frozen_dup(compiler, arena, a);'
+    assert_includes c, <<~C.gsub(/^/, '  ')
+      ink_u32_array_array_t* array = ink_u32_array_array_new_frozen(compiler, arena, 2);
+      ink_u32_array_t* array_2 = ink_u32_array_new_frozen(compiler, arena, 2);
+      array_2->items[0] = x;
+      array_2->items[1] = x;
+      array->items[0] = array_2;
+      ink_u32_array_t* array_3 = ink_u32_array_new_frozen(compiler, arena, 2);
+      for (size_t i = 0; i < array_3->len; i++) {
+        array_3->items[i] = x;
+      }
+      array->items[1] = array_3;
+      return array;
+    C
+  end
+
+  def test_errors_of_frozen_arrays
+    {
+      "#: (Array[u32] a) -> Array[u32]\ndef f(a) = a.freeze\n" => [2, 'freeze of the subset is of an expression that makes a new array'],
+      "#: (Array[u32] a) -> Array[u32]\ndef f(a) = g(a).freeze\n#: (Array[u32] a) -> Array[u32]\ndef g(a) = a\n" =>
+        [2, 'freeze of the subset is of an expression that makes a new array'],
+      "#: (Array[u32] a) -> void\ndef f(a)\n  b = a.dup.freeze\n  b.freeze\nend\n" =>
+        [4, 'freeze of the subset is of an expression that makes a new array'],
+      "#: (Array[u32] a) -> void\ndef f(a)\n  b = a.dup.freeze\n  b << 1\nend\n" => [4, '<< of a frozen array'],
+      "#: (Array[u32] a) -> u32\ndef f(a)\n  b = a.dup.freeze\n  b.pop\nend\n" => [4, 'pop of a frozen array'],
+      "#: (Array[u32] a) -> void\ndef f(a)\n  b = a.dup.freeze\n  b[0] = 1\nend\n" => [4, '[]= of a frozen array'],
+      "#: (Array[u32] a) -> void\ndef f(a)\n  b = a.dup.freeze\n  b.sort_by! { it }\nend\n" => [4, 'sort_by! of a frozen array'],
+      "#: (Array[u32] a) -> void\ndef f(a)\n  b = a.dup.freeze\n  b.clear\nend\n" => [4, 'clear of a frozen array'],
+      "#: (Array[u32] a) -> Array[u32]\ndef f(a)\n  a.map do\n    break if it.zero?\n\n    it\n  end\nend\n" =>
+        [4, 'break and next of the block of map or Array.new are out of the subset'],
+      "#: (usize n) -> Array[u32]\ndef f(n) = Array.new(n) { |i, j| 0 }\n" => [2, 'the block of Array.new takes the index'],
+      "#: (Array[u32] a) -> usize\ndef f(a) = a.map { 1 }.size\n" => [2, 'the items of map need their type from where it goes'],
+    }.each do |body, (line, message)|
+      error = assert_raises(Kikyo::Error, body) { translate(body) }
+      assert error.message.start_with?("#{PATH}:#{FIRST_LINE + line - 1}: "), "#{body}: #{error.message}"
+      assert_includes error.message, message, body
+    end
+  end
+
   def test_errors_at_the_lines_of_the_ruby
     {
       "#: (Array[u32] a) -> void\ndef f(a)\n  a.map { it + 1 }\nend\n" => [3, 'a call with a block out of the subset: map'],

@@ -936,12 +936,12 @@ static void ink_builder_add_folded_ways(
     ink_u32_array_t* chars =
       ink_case_folds_folding_to(compiler, scratch, self->folds, first, node.case_fold, node.charset_mode);
     if (chars->len != 0) {
-      ink_range_array_t* ranges = ink_range_array_new(compiler, scratch);
-      for (size_t j = 0; j < chars->len; j++) {
+      ink_range_array_t* mapped = ink_range_array_new_sized(compiler, scratch, chars->len);
+      for (size_t j = 0; j < mapped->len; j++) {
         uint32_t item = chars->items[j];
-        ink_range_array_push(compiler, scratch, ranges, (nk_range_t){.first = item, .last = item});
+        mapped->items[j] = (nk_range_t){.first = item, .last = item};
       }
-      ink_range_array_t* normalize = ink_code_ranges_normalize(compiler, arena, ranges);
+      ink_range_array_t* normalize = ink_code_ranges_normalize(compiler, arena, mapped);
       ink_builder_task_array_push(
         compiler,
         arena,
@@ -1153,12 +1153,12 @@ static void ink_builder_build_newline(ink_compiler_t* compiler, ink_arena_t* are
     ink_u32_array_push(compiler, scratch, codes, 0x2028);
     ink_u32_array_push(compiler, scratch, codes, 0x2029);
   }
-  ink_range_array_t* ranges = ink_range_array_new(compiler, scratch);
-  for (size_t i = 0; i < codes->len; i++) {
+  ink_range_array_t* mapped = ink_range_array_new_sized(compiler, scratch, codes->len);
+  for (size_t i = 0; i < mapped->len; i++) {
     uint32_t item = codes->items[i];
-    ink_range_array_push(compiler, scratch, ranges, (nk_range_t){.first = item, .last = item});
+    mapped->items[i] = (nk_range_t){.first = item, .last = item};
   }
-  ink_range_array_t* newlines = ink_code_ranges_normalize(compiler, arena, ranges);
+  ink_range_array_t* newlines = ink_code_ranges_normalize(compiler, arena, mapped);
   ink_builder_begin_atomic(compiler, arena, self);
   ink_builder_task_array_t* array_2 = NULL;
   array_2 = ink_builder_task_array_new(compiler, scratch);

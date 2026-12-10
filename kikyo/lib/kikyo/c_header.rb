@@ -5,6 +5,7 @@ require_relative 'c_code'
 require_relative 'c_bits'
 require_relative 'c_constants'
 require_relative 'c_copies'
+require_relative 'c_sized_arrays'
 require_relative 'c_tables'
 require_relative 'embedded_fields'
 require_relative 'escapes'
@@ -16,6 +17,7 @@ module Kikyo
   class CHeader
     include CCode
     include CApiArrays
+    include CSizedArrays
 
     GUARD = 'NARAKU_INTERNAL_COMPILER_H'
 
@@ -226,22 +228,25 @@ module Kikyo
       min_max = []
       bit_lengths = []
       flattened = []
+      frozen = {}.compare_by_identity
       @functions.each do |function|
         IR.walk(function.body) do |ir|
+          sized_functions(ir, used, frozen)
+          next if frozen[ir] && FROZEN_COPIES.none? { ir.is_a?(it) }
+
           case ir
-          when IR::DupArray then used[Types.storage(ir.type)] << :dup
+          when IR::DupArray, IR::SortedCopy then used[Types.storage(ir.type)] << :dup
           when IR::FilledArray then used[Types.storage(ir.type)] << :new_filled
           when IR::ArrayLiteral then used[Types.storage(ir.type)] << :reserve
           # `include?` of elements compared by a function is written after that function.
-          when IR::Contains then used[ir.array.type] << :include if Types.scalar?(ir.array.type.elem)
+          when IR::Contains then used[Types.storage(ir.array.type)] << :include if Types.scalar?(ir.array.type.elem)
           when IR::MinMax then min_max << [ir.op, ir.type]
           when IR::BitLength then bit_lengths << ir.type
-          when IR::Concat then used[ir.type] << :concat
-          when IR::Slice then used[ir.type] << :slice
-          when IR::SortedCopy then used[ir.type] << :dup
+          when IR::Concat then used[Types.storage(ir.type)] << :concat
+          when IR::Slice then used[Types.storage(ir.type)] << :slice
           when IR::SortKey then ir.values.select { Types.reference?(it.type) }.each { used[Types.storage(it.type)] << :compare }
-          when IR::ArrayMax then used[ir.array.type] << :max
-          when IR::Flatten then flattened << ir.array.type
+          when IR::ArrayMax then used[Types.storage(ir.array.type)] << :max
+          when IR::Flatten then flattened << Types.storage(ir.array.type)
           when IR::CCall, IR::CArrayField then c_api_functions(ir, used)
           end
         end
@@ -260,6 +265,7 @@ module Kikyo
         array_compare(out, type) if used[type].include?(:compare)
         array_max(out, type) if used[type].include?(:max)
         c_api_array_functions(out, type, used[type])
+        sized_array_functions(out, type, used[type])
       end
       flattened.uniq.each { array_flatten(out, it) }
     end
