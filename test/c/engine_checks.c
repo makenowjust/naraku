@@ -294,7 +294,7 @@ static void test_no_match_at_a_stop(const void* arg) {
     return;
   }
   CHECK_EQ(nk_program_num_captures(prog), 0, "no groups");
-  const nk_program_t* full;
+  const ink_match_data_t* full;
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
   if (!CHECK(cache != NULL, "the encoding cache")) {
     nk_program_free(prog);

@@ -111,11 +111,11 @@ static void test_compiled(const void* arg) {
   CHECK_EQ(ink_program_new(&nk_encoding_utf_8, &desc, &verified), NK_SUCCESS, "the verified program");
   desc.compiled = true;
   CHECK_EQ(ink_program_new(&nk_encoding_utf_8, &desc, &compiled), NK_SUCCESS, "the program of the compiler");
-  CHECK_EQ(compiled->size, verified->size, "the size");
-  CHECK_EQ(compiled->fingerprint, verified->fingerprint, "the fingerprint");
-  CHECK_EQ(compiled->memo_all_keys, verified->memo_all_keys, "the memo keys");
-  CHECK_EQ(compiled->memo_bases[0], verified->memo_bases[0], "the base of the memo location");
-  CHECK_EQ(compiled->memo_value_bits[0], verified->memo_value_bits[0], "the bits of the memo location");
+  CHECK_EQ(compiled->data->size, verified->data->size, "the size");
+  CHECK_EQ(compiled->data->fingerprint, verified->data->fingerprint, "the fingerprint");
+  CHECK_EQ(compiled->data->memo_all_keys, verified->data->memo_all_keys, "the memo keys");
+  CHECK_EQ(compiled->data->memo_bases[0], verified->data->memo_bases[0], "the base of the memo location");
+  CHECK_EQ(compiled->data->memo_value_bits[0], verified->data->memo_value_bits[0], "the bits of the memo location");
   nk_program_free(verified);
   nk_program_free(compiled);
 }

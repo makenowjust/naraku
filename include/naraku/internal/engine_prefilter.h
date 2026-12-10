@@ -40,8 +40,13 @@ static inline bool ink_scan_count(ink_prefilter_cursor_t* cur, size_t from, size
 }
 
 // By the bytes alone: the position may not be a boundary of the characters.
-static inline size_t
-ink_needle_find(const nk_program_t* prog, ink_prefilter_cursor_t* cur, const uint8_t* str, size_t len, size_t from) {
+static inline size_t ink_needle_find(
+  const ink_match_data_t* prog,
+  ink_prefilter_cursor_t* cur,
+  const uint8_t* str,
+  size_t len,
+  size_t from
+) {
   const ink_prefilter_t* pf = &prog->prefilter;
   const ink_str_t* s = &prog->strs[pf->str];
   const uint8_t* s_bytes = ink_str_bytes(prog, pf->str);
@@ -126,7 +131,7 @@ static inline size_t ink_scan_begin_back(const ink_prefilter_cursor_t* cur, size
 }
 
 static inline size_t ink_needle_find_back(
-  const nk_program_t* prog,
+  const ink_match_data_t* prog,
   ink_prefilter_cursor_t* cur,
   const uint8_t* str,
   size_t len,
@@ -203,8 +208,13 @@ static inline size_t ink_needle_find_back(
   return SIZE_MAX;
 }
 
-static inline size_t
-ink_needle_after(const nk_program_t* prog, ink_prefilter_cursor_t* cur, const uint8_t* str, size_t len, size_t from) {
+static inline size_t ink_needle_after(
+  const ink_match_data_t* prog,
+  ink_prefilter_cursor_t* cur,
+  const uint8_t* str,
+  size_t len,
+  size_t from
+) {
   if (cur->needle_from == SIZE_MAX || from < cur->needle_from || from > cur->needle_at) {
     cur->needle_from = from;
     cur->needle_at = ink_needle_find(prog, cur, str, len, from);
@@ -232,7 +242,7 @@ static inline bool ink_heads_by_units(nk_scheme_t s) {
 }
 
 static inline size_t
-ink_table_skip(const nk_program_t* prog, ink_prefilter_cursor_t* cur, const uint8_t* str, size_t len, size_t at) {
+ink_table_skip(const ink_match_data_t* prog, ink_prefilter_cursor_t* cur, const uint8_t* str, size_t len, size_t at) {
   if (at >= len) {
     return at;
   }
@@ -276,7 +286,7 @@ ink_table_skip(const nk_program_t* prog, ink_prefilter_cursor_t* cur, const uint
 
 // `known` must be a boundary at or before `at`.
 static inline size_t ink_boundary_from(
-  const nk_program_t* prog,
+  const ink_match_data_t* prog,
   ink_prefilter_cursor_t* cur,
   nk_scheme_t s,
   bool ascii,
@@ -313,7 +323,7 @@ static inline size_t ink_boundary_from(
 
 // As `^`, a newline that ends the string begins no line.
 static inline bool
-ink_line_head_at(const nk_program_t* prog, nk_scheme_t s, bool ascii, const uint8_t* str, size_t len, size_t at) {
+ink_line_head_at(const ink_match_data_t* prog, nk_scheme_t s, bool ascii, const uint8_t* str, size_t len, size_t at) {
   if (at == 0) {
     return true;
   }
@@ -324,7 +334,7 @@ ink_line_head_at(const nk_program_t* prog, nk_scheme_t s, bool ascii, const uint
 }
 
 static inline size_t ink_next_line(
-  const nk_program_t* prog,
+  const ink_match_data_t* prog,
   ink_prefilter_cursor_t* cur,
   nk_scheme_t s,
   bool ascii,
@@ -366,8 +376,13 @@ static inline size_t ink_next_line(
   return SIZE_MAX;
 }
 
-static inline size_t
-ink_loop_run_start(const nk_program_t* prog, ink_prefilter_cursor_t* cur, const uint8_t* str, size_t at, size_t found) {
+static inline size_t ink_loop_run_start(
+  const ink_match_data_t* prog,
+  ink_prefilter_cursor_t* cur,
+  const uint8_t* str,
+  size_t at,
+  size_t found
+) {
   if ((prog->prefilter.flags & INK_PREFILTER_LOOP_BEFORE_NEEDLE) == 0) {
     return at;
   }
@@ -379,7 +394,7 @@ ink_loop_run_start(const nk_program_t* prog, ink_prefilter_cursor_t* cur, const 
 }
 
 static inline size_t ink_prefilter_next_table(
-  const nk_program_t* prog,
+  const ink_match_data_t* prog,
   nk_scheme_t s,
   bool ascii,
   const uint8_t* str,
@@ -423,7 +438,7 @@ static inline size_t ink_prefilter_next_table(
 }
 
 static inline size_t ink_prefilter_next(
-  const nk_program_t* prog,
+  const ink_match_data_t* prog,
   nk_scheme_t s,
   bool ascii,
   const uint8_t* str,
@@ -521,7 +536,7 @@ ink_units_skip(const uint8_t* table, const uint8_t* str, size_t len, size_t at, 
 
 // `ink_prefilter_next` for `INK_PREFILTER_HEAD_BY_UNITS`, from a boundary.
 static inline size_t ink_prefilter_next_by_units(
-  const nk_program_t* prog,
+  const ink_match_data_t* prog,
   nk_scheme_t s,
   bool ascii,
   const uint8_t* str,
@@ -568,7 +583,7 @@ static inline size_t ink_prefilter_next_by_units(
 // Not for `INK_SEARCH_NEXT_SKIP`. It may return a position that fails, but never
 // passes one from which the matching may succeed.
 static inline size_t ink_prefilter_next_try(
-  const nk_program_t* prog,
+  const ink_match_data_t* prog,
   nk_scheme_t s,
   bool ascii,
   const uint8_t* str,
@@ -590,7 +605,7 @@ static inline size_t ink_prefilter_next_try(
 
 // False if no match fits in the string.
 static inline bool
-ink_prefilter_begin(const nk_program_t* prog, size_t len, ink_check_t* check, ink_prefilter_cursor_t* cur) {
+ink_prefilter_begin(const ink_match_data_t* prog, size_t len, ink_check_t* check, ink_prefilter_cursor_t* cur) {
   const ink_prefilter_t* pf = &prog->prefilter;
   cur->check = check;
   cur->scan_left = INK_CHECK_SCAN_BYTES;

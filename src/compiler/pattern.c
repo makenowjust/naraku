@@ -146,7 +146,7 @@ static void full_compile_source_free(void* source) {
 }
 
 static nk_error_t
-full_compile(const void* source, const nk_encoding_t* enc, nk_encoding_cache_t* cache, nk_program_t** out);
+full_compile(const void* source, const nk_encoding_t* enc, nk_encoding_cache_t* cache, ink_match_data_t** out);
 
 static const ink_full_compile_ops_t full_compile_ops = {
   .compile = full_compile,
@@ -162,7 +162,7 @@ static nk_error_t with_full_compile_source(
   const nk_encoding_t* source_enc,
   const nk_pattern_options_t* options
 ) {
-  if (prog == NULL || !prog->fast_compile) {
+  if (prog == NULL || !prog->data->fast_compile) {
     return NK_SUCCESS;
   }
   full_compile_source_t* full = NARAKU_XMALLOC(sizeof(full_compile_source_t) + source_len);
@@ -628,19 +628,13 @@ static nk_error_t program_of_source(
 }
 
 static nk_error_t
-full_compile(const void* source, const nk_encoding_t* enc, nk_encoding_cache_t* cache, nk_program_t** out) {
+full_compile(const void* source, const nk_encoding_t* enc, nk_encoding_cache_t* cache, ink_match_data_t** out) {
   const full_compile_source_t* full = source;
-  return program_of_source(
-    full->source,
-    full->source_len,
-    full->source_enc,
-    &full->options,
-    enc,
-    cache,
-    false,
-    NULL,
-    out
-  );
+  nk_program_t* prog;
+  nk_error_t err =
+    program_of_source(full->source, full->source_len, full->source_enc, &full->options, enc, cache, false, NULL, &prog);
+  *out = err == NK_SUCCESS ? ink_program_release_data(prog) : NULL;
+  return err;
 }
 
 nk_error_t nk_program_new(
