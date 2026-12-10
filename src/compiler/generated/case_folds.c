@@ -3,185 +3,149 @@
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/compiler.h>
 
-static nk_error_t ink_case_folds_classes_of(
+static ink_u32_array_array_t* ink_case_folds_classes_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
   nk_case_fold_t case_fold,
-  nk_charset_mode_t mode,
-  ink_u32_array_array_t** out_result
+  nk_charset_mode_t mode
 );
 static size_t ink_case_folds_codes_at(ink_u32_array_t* elements, size_t i);
 static size_t ink_case_folds_next_class(ink_u32_array_t* elements, size_t i);
 
-nk_error_t ink_case_folds_init(
+void ink_case_folds_init(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
   const nk_encoding_t* enc,
   nk_encoding_cache_t* encoding_cache
 ) {
-  nk_error_t err;
+  (void)compiler;
+  (void)arena;
   self->enc = enc;
   self->encoding_cache = encoding_cache;
-  err = ink_case_folds_table_key_to_u32_array_array_map_new(compiler, arena, &self->classes);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  return NK_SUCCESS;
+  self->classes = (ink_case_folds_table_key_to_u32_array_array_map_t){NULL, 0, 0, {NULL, 0}};
 }
 
-nk_error_t ink_case_folds_fold(
+ink_u32_array_t* ink_case_folds_fold(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
   uint32_t code,
   nk_case_fold_t case_fold,
-  nk_charset_mode_t mode,
-  ink_u32_array_t** out_result
+  nk_charset_mode_t mode
 ) {
-  nk_error_t err;
+  ink_u32_array_t* encoding_fold = NULL;
   uint32_t codes[NK_MAX_FOLD_LEN];
   size_t count = nk_encoding_fold(self->enc, mode, case_fold, code, codes);
   INK_ASSERT(count <= NK_MAX_FOLD_LEN);
-  err = ink_u32_array_from(compiler, arena, codes, count, out_result);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  return NK_SUCCESS;
+  encoding_fold = ink_u32_array_from(compiler, arena, codes, count);
+  return encoding_fold;
 }
 
-nk_error_t ink_case_folds_fold_classes(
+ink_u32_array_t* ink_case_folds_fold_classes(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
   nk_case_fold_t case_fold,
-  nk_charset_mode_t mode,
-  ink_u32_array_t** out_result
+  nk_charset_mode_t mode
 ) {
   nk_error_t err;
+  ink_u32_array_t* encoding_fold_classes_cached = NULL;
   const uint32_t* classes = NULL;
   size_t classes_len = 0;
   err = nk_encoding_fold_classes_cached(self->enc, mode, case_fold, self->encoding_cache, &classes, &classes_len);
   if (err != NK_SUCCESS) {
-    return err;
+    ink_compiler_throw(compiler, err);
   }
-  err = ink_u32_array_view(compiler, arena, classes, classes_len, out_result);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  return NK_SUCCESS;
+  encoding_fold_classes_cached = ink_u32_array_view(compiler, arena, classes, classes_len);
+  return encoding_fold_classes_cached;
 }
 
-nk_error_t ink_case_folds_fold_members(
+ink_u32_array_t* ink_case_folds_fold_members(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
   nk_case_fold_t case_fold,
-  nk_charset_mode_t mode,
-  ink_u32_array_t** out_result
+  nk_charset_mode_t mode
 ) {
   nk_error_t err;
+  ink_u32_array_t* encoding_fold_members_cached = NULL;
   const uint32_t* members = NULL;
   size_t members_len = 0;
   err = ink_encoding_fold_members_cached(self->enc, mode, case_fold, self->encoding_cache, &members, &members_len);
   if (err != NK_SUCCESS) {
-    return err;
+    ink_compiler_throw(compiler, err);
   }
-  err = ink_u32_array_view(compiler, arena, members, members_len, out_result);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  return NK_SUCCESS;
+  encoding_fold_members_cached = ink_u32_array_view(compiler, arena, members, members_len);
+  return encoding_fold_members_cached;
 }
 
-nk_error_t ink_case_folds_simple_classes(
+ink_u32_array_t* ink_case_folds_simple_classes(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
   nk_case_fold_t case_fold,
-  nk_charset_mode_t mode,
-  ink_u32_array_t** out_result
+  nk_charset_mode_t mode
 ) {
   return ink_case_folds_fold_classes(
     compiler,
     arena,
     self,
     (nk_case_fold_t){.kind = NK_CASE_FOLD_SIMPLE, .locale = case_fold.locale},
-    mode,
-    out_result
+    mode
   );
 }
 
-nk_error_t ink_case_folds_simple_members(
+ink_u32_array_t* ink_case_folds_simple_members(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
   nk_case_fold_t case_fold,
-  nk_charset_mode_t mode,
-  ink_u32_array_t** out_result
+  nk_charset_mode_t mode
 ) {
   return ink_case_folds_fold_members(
     compiler,
     arena,
     self,
     (nk_case_fold_t){.kind = NK_CASE_FOLD_SIMPLE, .locale = case_fold.locale},
-    mode,
-    out_result
+    mode
   );
 }
 
-nk_error_t ink_case_folds_class_of(
+ink_u32_array_t* ink_case_folds_class_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
   uint32_t code,
   nk_case_fold_t case_fold,
-  nk_charset_mode_t mode,
-  ink_u32_array_t** out_result
+  nk_charset_mode_t mode
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_u32_array_t* folded = NULL;
-  err = ink_case_folds_fold(compiler, scratch, self, code, case_fold, mode, &folded);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_u32_array_t* members = NULL;
-  err = ink_u32_array_new(compiler, arena, &members);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_u32_array_t* returned = NULL;
+  ink_u32_array_t* folded = ink_case_folds_fold(compiler, scratch, self, code, case_fold, mode);
+  ink_u32_array_t* members = ink_u32_array_new(compiler, arena);
   if (folded->len == 1) {
-    err = ink_u32_array_push(compiler, arena, members, folded->items[0]);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_u32_array_push(compiler, arena, members, folded->items[0]);
   }
   ink_unfold_item_array_t* others = NULL;
   nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
   size_t count = nk_encoding_unfold_exact(self->enc, mode, case_fold, folded->items, folded->len, items);
   INK_ASSERT(count <= NK_MAX_UNFOLD_ITEMS);
-  err = ink_unfold_item_array_from(compiler, scratch, items, count, &others);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  others = ink_unfold_item_array_from(compiler, scratch, items, count);
   if (others->len == 0) {
-    err = ink_u32_array_new(compiler, arena, out_result);
+    returned = ink_u32_array_new(compiler, arena);
     goto leave;
   }
   for (size_t i = 0; i < others->len; i++) {
     nk_unfold_item_t item = others->items[i];
-    err = ink_u32_array_push(compiler, arena, members, item.code);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_u32_array_push(compiler, arena, members, item.code);
   }
-  *out_result = members;
-  err = NK_SUCCESS;
+  returned = members;
 leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
 size_t ink_case_folds_first_member(ink_u32_array_t* members, size_t from, uint32_t code) {
@@ -224,130 +188,104 @@ size_t ink_case_folds_first_member(ink_u32_array_t* members, size_t from, uint32
   return 2 * low;
 }
 
-nk_error_t ink_case_folds_folded_from_others(
+bool ink_case_folds_folded_from_others(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
   uint32_t code,
   nk_case_fold_t case_fold,
-  nk_charset_mode_t mode,
-  bool* out_result
+  nk_charset_mode_t mode
 ) {
   nk_error_t err;
-  (void)compiler;
   (void)arena;
-  err = nk_encoding_folded_from_others_cached(self->enc, mode, case_fold, self->encoding_cache, code, out_result);
+  bool encoding_folded_from_others_cached = false;
+  err = nk_encoding_folded_from_others_cached(
+    self->enc,
+    mode,
+    case_fold,
+    self->encoding_cache,
+    code,
+    &encoding_folded_from_others_cached
+  );
   if (err != NK_SUCCESS) {
-    return err;
+    ink_compiler_throw(compiler, err);
   }
-  return NK_SUCCESS;
+  return encoding_folded_from_others_cached;
 }
 
-nk_error_t ink_case_folds_classes(
+ink_u32_array_array_t* ink_case_folds_classes(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
   nk_case_fold_t case_fold,
-  nk_charset_mode_t mode,
-  ink_u32_array_array_t** out_result
+  nk_charset_mode_t mode
 ) {
-  nk_error_t err;
+  ink_u32_array_array_t* cached = NULL;
   ink_case_folds_table_key_t key = (ink_case_folds_table_key_t){.case_fold = case_fold, .mode = mode};
-  size_t index = ink_case_folds_table_key_to_u32_array_array_map_index(self->classes, key);
-  if (index < self->classes->len) {
-    *out_result = self->classes->entries[index].value;
+  uint64_t hash;
+  size_t index = ink_case_folds_table_key_to_u32_array_array_map_find(&self->classes, key, &hash);
+  if (index < self->classes.len) {
+    cached = self->classes.entries[index].value;
   } else {
-    err = ink_case_folds_classes_of(compiler, arena, self, case_fold, mode, out_result);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    err = ink_case_folds_table_key_to_u32_array_array_map_put(compiler, arena, self->classes, key, *out_result);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    ink_u32_array_array_t* classes_of = ink_case_folds_classes_of(compiler, arena, self, case_fold, mode);
+    ink_u32_array_array_t* copy = ink_u32_array_array_frozen_dup(compiler, arena, classes_of);
+    cached = copy;
+    ink_case_folds_table_key_to_u32_array_array_map_put_with_hash(compiler, arena, &self->classes, key, hash, cached);
   }
-  return NK_SUCCESS;
+  return cached;
 }
 
-nk_error_t ink_case_folds_folding_to(
+ink_u32_array_t* ink_case_folds_folding_to(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
   ink_u32_array_t* folded,
   nk_case_fold_t case_fold,
-  nk_charset_mode_t mode,
-  ink_u32_array_t** out_result
+  nk_charset_mode_t mode
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_u32_array_t* codes = NULL;
-  err = ink_u32_array_new(compiler, arena, &codes);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_u32_array_t* returned = NULL;
+  ink_u32_array_t* codes = ink_u32_array_new(compiler, arena);
   if (folded->len > NK_MAX_FOLD_LEN) {
-    *out_result = codes;
-    err = NK_SUCCESS;
+    returned = codes;
     goto leave;
   }
   ink_unfold_item_array_t* encoding_unfold_exact = NULL;
   nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
   size_t count = nk_encoding_unfold_exact(self->enc, mode, case_fold, folded->items, folded->len, items);
   INK_ASSERT(count <= NK_MAX_UNFOLD_ITEMS);
-  err = ink_unfold_item_array_from(compiler, scratch, items, count, &encoding_unfold_exact);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  encoding_unfold_exact = ink_unfold_item_array_from(compiler, scratch, items, count);
   for (size_t i = 0; i < encoding_unfold_exact->len; i++) {
     nk_unfold_item_t item = encoding_unfold_exact->items[i];
-    err = ink_u32_array_push(compiler, arena, codes, item.code);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_u32_array_push(compiler, arena, codes, item.code);
   }
   bool both = folded->len == 1;
   if (both) {
-    ink_u32_array_t* fold = NULL;
-    err = ink_case_folds_fold(compiler, scratch, self, folded->items[0], case_fold, mode, &fold);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_u32_array_t* fold = ink_case_folds_fold(compiler, scratch, self, folded->items[0], case_fold, mode);
     both = ink_u32_array_equal(fold, folded);
   }
   if (both) {
-    err = ink_u32_array_push(compiler, arena, codes, folded->items[0]);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_u32_array_push(compiler, arena, codes, folded->items[0]);
   }
-  *out_result = codes;
-  err = NK_SUCCESS;
+  returned = codes;
 leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
-static nk_error_t ink_case_folds_classes_of(
+static ink_u32_array_array_t* ink_case_folds_classes_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_case_folds_t* self,
   nk_case_fold_t case_fold,
-  nk_charset_mode_t mode,
-  ink_u32_array_array_t** out_result
+  nk_charset_mode_t mode
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_u32_array_array_t* classes = NULL;
-  err = ink_u32_array_array_new(compiler, arena, &classes);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_u32_array_t* elements = NULL;
-  err = ink_case_folds_fold_classes(compiler, scratch, self, case_fold, mode, &elements);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_u32_array_array_t* returned = NULL;
+  ink_u32_array_array_t* classes = ink_u32_array_array_new(compiler, arena);
+  ink_u32_array_t* elements = ink_case_folds_fold_classes(compiler, scratch, self, case_fold, mode);
   size_t i = 0;
   while (i < elements->len) {
     size_t codes = ink_case_folds_codes_at(elements, i);
@@ -358,37 +296,32 @@ static nk_error_t ink_case_folds_classes_of(
       count += 1;
     }
     if (count >= 2) {
-      ink_u32_array_t* members = NULL;
-      err = ink_u32_array_new(compiler, arena, &members);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      size_t skip = 0;
       if (own) {
-        INK_ASSERT(i <= SIZE_MAX - 1);
-        err = ink_u32_array_push(compiler, arena, members, elements->items[i + 1]);
-        if (err != NK_SUCCESS) {
-          goto leave;
+        skip = 0;
+      } else {
+        skip = 1;
+      }
+      ink_u32_array_t* array = ink_u32_array_new_frozen(compiler, arena, count);
+      for (size_t k = 0; k < array->len; k++) {
+        uint32_t value = 0;
+        if (own && k == 0) {
+          INK_ASSERT(i <= SIZE_MAX - 1);
+          value = elements->items[i + 1];
+        } else {
+          INK_ASSERT(codes <= SIZE_MAX - skip);
+          INK_ASSERT(codes + skip <= SIZE_MAX - k);
+          value = elements->items[codes + skip + k];
         }
+        array->items[k] = value;
       }
-      for (size_t item = 0, count_2 = elements->items[codes]; item < count_2; item++) {
-        INK_ASSERT(codes <= SIZE_MAX - 1);
-        INK_ASSERT(codes + 1 <= SIZE_MAX - item);
-        err = ink_u32_array_push(compiler, arena, members, elements->items[codes + 1 + item]);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
-      }
-      err = ink_u32_array_array_push(compiler, arena, classes, members);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      ink_u32_array_array_push(compiler, arena, classes, array);
     }
     i = ink_case_folds_next_class(elements, i);
   }
-  *out_result = classes;
-  err = NK_SUCCESS;
-leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  returned = classes;
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
 static size_t ink_case_folds_codes_at(ink_u32_array_t* elements, size_t i) {

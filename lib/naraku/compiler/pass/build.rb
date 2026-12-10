@@ -473,11 +473,7 @@ module Naraku
           first = @dir == :forward ? folded[0, n] : folded[folded.size - n, n]
           rest = @dir == :forward ? folded[n, folded.size - n] : folded[0, folded.size - n]
           chars = @folds.folding_to(first, node.case_fold, node.charset_mode)
-          unless chars.empty?
-            ranges = [] #: Array[C::range]
-            chars.each { ranges << (it..it) } # rubocop:disable Style/MapIntoArray
-            ways << ReadFolded.new(CodeRanges.normalize(ranges), rest, i)
-          end
+          ways << ReadFolded.new(CodeRanges.normalize(chars.map { it..it }), rest, i) unless chars.empty?
           n += 1
         end
       end
@@ -568,9 +564,7 @@ module Naraku
           codes << 0x2028
           codes << 0x2029
         end
-        ranges = [] #: Array[C::range]
-        codes.each { ranges << (it..it) } # rubocop:disable Style/MapIntoArray
-        newlines = CodeRanges.normalize(ranges)
+        newlines = CodeRanges.normalize(codes.map { it..it })
         begin_atomic
         push_ways([ReadStr.new(crlf), ReadSet.new(newlines)])
       end

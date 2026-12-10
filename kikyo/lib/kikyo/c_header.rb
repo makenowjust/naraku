@@ -5,7 +5,10 @@ require_relative 'c_code'
 require_relative 'c_bits'
 require_relative 'c_constants'
 require_relative 'c_copies'
+require_relative 'c_sized_arrays'
 require_relative 'c_tables'
+require_relative 'embedded_fields'
+require_relative 'escapes'
 require_relative 'ir'
 
 module Kikyo
@@ -14,6 +17,7 @@ module Kikyo
   class CHeader
     include CCode
     include CApiArrays
+    include CSizedArrays
 
     GUARD = 'NARAKU_INTERNAL_COMPILER_H'
 
@@ -21,6 +25,7 @@ module Kikyo
       @program = program
       @functions = functions
       @path = path
+      @embedded = EmbeddedFields.new(functions, Escapes.of(functions))
     end
 
     def to_s
@@ -45,7 +50,7 @@ module Kikyo
       array_functions(out)
       constants.write_strings(out)
       CTables.new(all_types, @functions).write(out)
-      CCopies.new(@functions).write(out)
+      CCopies.new(@functions, @embedded).write(out)
       prototypes(out)
       out.line
       out.line("#endif  // #{GUARD}")
@@ -127,7 +132,7 @@ module Kikyo
         end
         out.line
         out.doc(ns.doc)
-        struct(out, ns.c_struct, ns.fields.values.map { [it.name, it.type, it.doc] })
+        struct(out, ns.c_struct, ns.fields.values.map { [it.name, @embedded.embedded?(ns, it.name) ? it.type.c : it.type, it.doc] })
       end
       with_instances.each { type(out, it) }
     end
@@ -223,23 +228,25 @@ module Kikyo
       min_max = []
       bit_lengths = []
       flattened = []
+      frozen = {}.compare_by_identity
       @functions.each do |function|
         IR.walk(function.body) do |ir|
+          sized_functions(ir, used, frozen)
+          next if frozen[ir] && FROZEN_COPIES.none? { ir.is_a?(it) }
+
           case ir
-          when IR::DupArray then used[Types.storage(ir.type)] << :dup
-          when IR::FilledArray then used[ir.type] << :new_filled
+          when IR::DupArray, IR::SortedCopy then used[Types.storage(ir.type)] << :dup
+          when IR::FilledArray then used[Types.storage(ir.type)] << :new_filled
+          when IR::ArrayLiteral then used[Types.storage(ir.type)] << :reserve
           # `include?` of elements compared by a function is written after that function.
-          when IR::Contains then used[ir.array.type] << :include if Types.scalar?(ir.array.type.elem)
+          when IR::Contains then used[Types.storage(ir.array.type)] << :include if Types.scalar?(ir.array.type.elem)
           when IR::MinMax then min_max << [ir.op, ir.type]
           when IR::BitLength then bit_lengths << ir.type
-          when IR::Concat then used[ir.type] << :concat
-          when IR::Slice then used[ir.type] << :slice
-          when IR::SortedCopy then used[ir.type].push(:dup, :sort)
-          when IR::SortInPlace then used[ir.array.type] << :sort
+          when IR::Concat then used[Types.storage(ir.type)] << :concat
+          when IR::Slice then used[Types.storage(ir.type)] << :slice
           when IR::SortKey then ir.values.select { Types.reference?(it.type) }.each { used[Types.storage(it.type)] << :compare }
-          when IR::BsearchIndex then used[ir.array.type] << :bsearch_index
-          when IR::ArrayMax then used[ir.array.type] << :max
-          when IR::Flatten then flattened << ir.array.type
+          when IR::ArrayMax then used[Types.storage(ir.array.type)] << :max
+          when IR::Flatten then flattened << Types.storage(ir.array.type)
           when IR::CCall, IR::CArrayField then c_api_functions(ir, used)
           end
         end
@@ -252,13 +259,13 @@ module Kikyo
         array_dup(out, type) if used[type].include?(:dup)
         array_concat(out, type) if used[type].include?(:concat)
         array_slice(out, type) if used[type].include?(:slice)
+        array_reserve(out, type) if used[type].include?(:reserve)
         array_new_filled(out, type) if used[type].include?(:new_filled)
         array_include(out, type) if used[type].include?(:include)
         array_compare(out, type) if used[type].include?(:compare)
-        array_sort(out, type) if used[type].include?(:sort)
-        array_bsearch_index(out, type) if used[type].include?(:bsearch_index)
         array_max(out, type) if used[type].include?(:max)
         c_api_array_functions(out, type, used[type])
+        sized_array_functions(out, type, used[type])
       end
       flattened.uniq.each { array_flatten(out, it) }
     end
@@ -304,20 +311,18 @@ module Kikyo
       flat = Types::Array.new(type.elem.types[0])
       out.line
       out.doc(['Makes an array of the fields of the items of `array`, in their order (`array.flatten`).'])
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{type.c}* array"), text("#{flat.c}** out_array")]
-      out.function_head('static inline nk_error_t', Call.new(array_fn(type, :flatten), params), ' {')
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{type.c}* array")]
+      out.function_head("static inline #{flat.c}*", Call.new(array_fn(type, :flatten), params), ' {')
       out.indented do
-        out.line("nk_error_t err = #{array_fn(flat, :new)}(compiler, arena, out_array);")
-        return_on_error(out)
+        call_line(out, "#{flat.c}* result = ", array_fn(flat, :new), %w[compiler arena])
         out.line('for (size_t i = 0; i < array->len; i++) {')
         out.indented do
           type.elem.fields.each do |field|
-            call_line(out, 'err = ', array_fn(flat, :push), ['compiler', 'arena', '*out_array', "array->items[i].#{field}"])
-            return_on_error(out)
+            call_line(out, '', array_fn(flat, :push), ['compiler', 'arena', 'result', "array->items[i].#{field}"])
           end
         end
         out.line('}')
-        out.line('return NK_SUCCESS;')
+        out.line('return result;')
       end
       out.line('}')
     end
@@ -325,15 +330,12 @@ module Kikyo
     def array_new(out, type)
       out.line
       out.doc(['Makes an empty array (`[]`).'])
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}** out_array")]
-      out.function_head('static inline nk_error_t', Call.new(array_fn(type, :new), params), ' {')
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena')]
+      out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :new), params), ' {')
       out.indented do
-        out.line('void* array;')
-        call_line(out, 'nk_error_t err = ', 'ink_compiler_alloc', ['compiler', 'arena', "sizeof(#{type.c})", '&array'])
-        return_on_error(out)
-        out.line("*out_array = (#{type.c}*)array;")
-        out.line("**out_array = (#{type.c}){NULL, 0, 0};")
-        out.line('return NK_SUCCESS;')
+        cast_line(out, "#{type.c}* array = ", "#{type.c}*", 'ink_compiler_alloc', %W[compiler arena sizeof(#{type.c})])
+        out.line("*array = (#{type.c}){NULL, 0, 0};")
+        out.line('return array;')
       end
       out.line('}')
     end
@@ -343,18 +345,16 @@ module Kikyo
       out.line
       out.doc(['Adds `item` at the end of `array` (`array << item`).'])
       params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* array"), text("#{elem} item")]
-      out.function_head('static inline nk_error_t', Call.new(array_fn(type, :push), params), ' {')
+      out.function_head('static inline void', Call.new(array_fn(type, :push), params), ' {')
       out.indented do
         out.line('if (array->len == array->cap) {')
         out.indented do
           out.line('void* items = array->items;')
-          call_line(out, 'nk_error_t err = ', 'ink_compiler_grow', ['compiler', 'arena', '&items', '&array->cap', 'array->len + 1', "sizeof(#{elem})"])
-          return_on_error(out)
+          call_line(out, '', 'ink_compiler_grow', ['compiler', 'arena', '&items', '&array->cap', 'array->len + 1', "sizeof(#{elem})"])
           out.line("array->items = (#{elem}*)items;")
         end
         out.line('}')
         out.line('array->items[array->len++] = item;')
-        out.line('return NK_SUCCESS;')
       end
       out.line('}')
     end
@@ -363,22 +363,18 @@ module Kikyo
       elem = Types.c_value(type.elem)
       out.line
       out.doc(['Makes a copy of `array` (`array.dup`).'])
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{type.c}* array"), text("#{type.c}** out_array")]
-      out.function_head('static inline nk_error_t', Call.new(array_fn(type, :dup), params), ' {')
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{type.c}* array")]
+      out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :dup), params), ' {')
       out.indented do
-        out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, arena, out_array);")
-        return_on_error(out)
+        call_line(out, "#{type.c}* result = ", array_fn(type, :new), %w[compiler arena])
         out.line('if (array->len > 0) {')
         out.indented do
-          out.line('void* items = NULL;')
-          call_line(out, 'err = ', 'ink_compiler_alloc_items', ['compiler', 'arena', '&items', '&(*out_array)->cap', 'array->len', "sizeof(#{elem})"])
-          return_on_error(out)
-          out.line("(*out_array)->items = (#{elem}*)items;")
-          call_line(out, '', 'memcpy', ['items', 'array->items', "array->len * sizeof(#{elem})"])
-          out.line('(*out_array)->len = array->len;')
+          alloc_items(out, elem, 'array->len')
+          call_line(out, '', 'memcpy', ['result->items', 'array->items', "array->len * sizeof(#{elem})"])
+          out.line('result->len = array->len;')
         end
         out.line('}')
-        out.line('return NK_SUCCESS;')
+        out.line('return result;')
       end
       out.line('}')
     end
@@ -387,25 +383,20 @@ module Kikyo
       elem = Types.c_value(type.elem)
       out.line
       out.doc(['Makes `array[start, length]`, where `start` is at most the length of `array`.'])
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{type.c}* array"), text('size_t start'), text('size_t length'),
-                text("#{type.c}** out_array")]
-      out.function_head('static inline nk_error_t', Call.new(array_fn(type, :slice), params), ' {')
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{type.c}* array"), text('size_t start'), text('size_t length')]
+      out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :slice), params), ' {')
       out.indented do
         out.line('INK_ASSERT(start <= array->len);')
-        out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, arena, out_array);")
-        return_on_error(out)
+        call_line(out, "#{type.c}* result = ", array_fn(type, :new), %w[compiler arena])
         out.line('size_t len = array->len - start < length ? array->len - start : length;')
         out.line('if (len > 0) {')
         out.indented do
-          out.line('void* items = NULL;')
-          call_line(out, 'err = ', 'ink_compiler_alloc_items', ['compiler', 'arena', '&items', '&(*out_array)->cap', 'len', "sizeof(#{elem})"])
-          return_on_error(out)
-          out.line("(*out_array)->items = (#{elem}*)items;")
-          call_line(out, '', 'memcpy', ['items', 'array->items + start', "len * sizeof(#{elem})"])
-          out.line('(*out_array)->len = len;')
+          alloc_items(out, elem, 'len')
+          call_line(out, '', 'memcpy', ['result->items', 'array->items + start', "len * sizeof(#{elem})"])
+          out.line('result->len = len;')
         end
         out.line('}')
-        out.line('return NK_SUCCESS;')
+        out.line('return result;')
       end
       out.line('}')
     end
@@ -414,84 +405,66 @@ module Kikyo
       elem = Types.c_value(type.elem)
       out.line
       out.doc(['Makes a new array of the items of `left` and then those of `right` (`left + right`).'])
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{type.c}* left"), text("const #{type.c}* right"),
-                text("#{type.c}** out_array")]
-      out.function_head('static inline nk_error_t', Call.new(array_fn(type, :concat), params), ' {')
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{type.c}* left"), text("const #{type.c}* right")]
+      out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :concat), params), ' {')
       out.indented do
-        out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, arena, out_array);")
-        return_on_error(out)
+        call_line(out, "#{type.c}* result = ", array_fn(type, :new), %w[compiler arena])
         out.line('if (right->len > SIZE_MAX - left->len) {')
-        out.indented { out.line('return NK_ERR_MEMORY_ALLOCATION_FAILED;') }
+        out.indented { out.line('ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);') }
         out.line('}')
         out.line('size_t len = left->len + right->len;')
         out.line('if (len > 0) {')
         out.indented do
-          out.line('void* items = NULL;')
-          call_line(out, 'err = ', 'ink_compiler_alloc_items', ['compiler', 'arena', '&items', '&(*out_array)->cap', 'len', "sizeof(#{elem})"])
-          return_on_error(out)
-          out.line("(*out_array)->items = (#{elem}*)items;")
+          alloc_items(out, elem, 'len')
           out.line('if (left->len > 0) {')
-          out.indented { call_line(out, '', 'memcpy', ['(*out_array)->items', 'left->items', "left->len * sizeof(#{elem})"]) }
+          out.indented { call_line(out, '', 'memcpy', ['result->items', 'left->items', "left->len * sizeof(#{elem})"]) }
           out.line('}')
           out.line('if (right->len > 0) {')
-          out.indented { call_line(out, '', 'memcpy', ['(*out_array)->items + left->len', 'right->items', "right->len * sizeof(#{elem})"]) }
+          out.indented { call_line(out, '', 'memcpy', ['result->items + left->len', 'right->items', "right->len * sizeof(#{elem})"]) }
           out.line('}')
         end
         out.line('}')
-        out.line('(*out_array)->len = len;')
-        out.line('return NK_SUCCESS;')
+        out.line('result->len = len;')
+        out.line('return result;')
       end
       out.line('}')
     end
 
-    def array_sort(out, type)
+    def array_reserve(out, type)
       out.line
-      out.doc(['Sorts `array` in place by `compare` (`array.sort_by! { ... }`).'])
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* array"), text('ink_compiler_compare_t compare'),
-                text('void* context')]
-      out.function_head('static inline nk_error_t', Call.new(array_fn(type, :sort), params), ' {')
-      out.indented do
-        args = %w[compiler arena array->items array->len] + ["sizeof(#{Types.c_value(type.elem)})", 'compare', 'context']
-        out.statement('return ', Call.new('ink_compiler_sort', args.map { text(it) }), ';')
-      end
-      out.line('}')
-    end
-
-    def array_bsearch_index(out, type)
-      out.line
-      out.doc(['The index of the first item of `array` that satisfies `predicate`, or the length of `array`',
-               '(`array.bsearch_index { ... } || array.size`).'])
-      params = [text("const #{type.c}* array"), text('ink_compiler_predicate_t predicate'), text('void* context')]
-      out.function_head('static inline size_t', Call.new(array_fn(type, :bsearch_index), params), ' {')
-      out.indented do
-        args = %w[array->items array->len] + ["sizeof(#{Types.c_value(type.elem)})", 'predicate', 'context']
-        out.statement('return ', Call.new('ink_compiler_bsearch_index', args.map { text(it) }), ';')
-      end
+      out.doc(['Makes room for `cap` items (1 or more) in `result`, an empty array.'])
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* result"), text('size_t cap')]
+      out.function_head('static inline void', Call.new(array_fn(type, :reserve), params), ' {')
+      out.indented { alloc_items(out, Types.c_value(type.elem), 'cap') }
       out.line('}')
     end
 
     def array_new_filled(out, type)
       elem = Types.c_value(type.elem)
       out.line
-      out.doc(['Makes an array of `len` items, each `item` (`Array.new(len, item)`).'])
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text('size_t len'), text("#{elem} item"), text("#{type.c}** out_array")]
-      out.function_head('static inline nk_error_t', Call.new(array_fn(type, :new_filled), params), ' {')
+      out.doc(['Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).'])
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* result"), text('size_t len'),
+                text("#{elem} item")]
+      out.function_head('static inline void', Call.new(array_fn(type, :fill), params), ' {')
       out.indented do
-        out.line("nk_error_t err = #{array_fn(type, :new)}(compiler, arena, out_array);")
-        return_on_error(out)
+        out.line("*result = (#{type.c}){NULL, 0, 0};")
         out.line('if (len > 0) {')
-        out.indented do
-          out.line('void* items = NULL;')
-          call_line(out, 'err = ', 'ink_compiler_alloc_items', ['compiler', 'arena', '&items', '&(*out_array)->cap', 'len', "sizeof(#{elem})"])
-          return_on_error(out)
-          out.line("(*out_array)->items = (#{elem}*)items;")
-        end
+        out.indented { alloc_items(out, elem, 'len') }
         out.line('}')
         out.line('for (size_t i = 0; i < len; i++) {')
-        out.indented { out.line('(*out_array)->items[i] = item;') }
+        out.indented { out.line('result->items[i] = item;') }
         out.line('}')
-        out.line('(*out_array)->len = len;')
-        out.line('return NK_SUCCESS;')
+        out.line('result->len = len;')
+      end
+      out.line('}')
+      out.line
+      out.doc(['Makes an array of `len` items, each `item` (`Array.new(len, item)`).'])
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text('size_t len'), text("#{elem} item")]
+      out.function_head("static inline #{type.c}*", Call.new(array_fn(type, :new_filled), params), ' {')
+      out.indented do
+        cast_line(out, "#{type.c}* result = ", "#{type.c}*", 'ink_compiler_alloc', %W[compiler arena sizeof(#{type.c})])
+        call_line(out, '', array_fn(type, :fill), %w[compiler arena result len item])
+        out.line('return result;')
       end
       out.line('}')
     end

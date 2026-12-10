@@ -112,6 +112,10 @@ module GeneratedRules
          { generator: g::CompilerC.method(:source), args: [translated, CompilerTranslation::HEADER, path, line_directives?],
            inputs: [*kikyo, *translated], group: 'compiler' }]
       end,
+      CompilerTranslation::UNITY => {
+        generator: g::CompilerC.method(:unity), args: [CompilerTranslation::UNITY, CompilerTranslation::PARTS],
+        inputs: ['rakelib/translated_files.rb']
+      },
       'include/naraku/prism_encodings.h' => {
         generator: g::Encodings.method(:prism_header), args: [], inputs: encodings
       },

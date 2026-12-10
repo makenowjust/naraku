@@ -52,7 +52,9 @@ The available types are:
 
 - No method calls itself, directly or through other methods.
 - Parameters are positional and required, and methods take no block.
-- `map`, `select` and the other methods that build an array from a block are not available; build the array with `each` and `<<`.
+- Of the methods that build an array from a block, only `map` and `Array.new(n) { ... }` are available; build another array with `each` and `<<`.
+  Their block may have statements before the item, but no `break` or `next` of its own.
+- `freeze` of an array is of an expression that makes a new one (`dup`, `map`, `Array.new`, a literal, ...), and nothing changes the frozen array.
 - The block of `sort_by`, `sort_by!` or `bsearch_index` is a single expression that cannot fail and assigns nothing.
 - The key of `sort_by` and `sort_by!` is an integer or an array literal of integers.
 - The result must not depend on the order in which `sort_by` and `sort_by!` put the items of equal keys.
@@ -74,8 +76,16 @@ The available types are:
 
 ## Generated C
 
-A method that may fail or that clears a collection becomes a function that returns `nk_error_t`, and gives its value, if any, through its last parameter.
+A method that may fail, allocate or clear a collection takes the compiler and an arena, and returns its value.
+An error, of the pattern or of the C API, goes to the latest `ink_compiler_run` by `ink_compiler_throw`, which releases on the way what the functions that the run covers have allocated in their other arenas.
+A `rescue` of exception classes runs the call that it covers in `ink_compiler_run`.
 
 Kikyo allocates each object in the arena that the caller passes if the object may outlive the function, and otherwise in another arena, where it releases what it allocated when it returns.
 
+An instance has an Array, a String, a Hash or a Set of an instance variable in its struct, not behind a pointer, if only `initialize` sets the variable, once and out of a loop, to a new one, and no other object has it and no stage gives it out; reading the variable gives its address.
+A method takes a Struct or a Data that it does not assign as a `const` pointer.
+`map` and `Array.new(n) { ... }` allocate the items of their arrays at once, and a frozen array has its items in the same object as its struct.
+
 Kikyo inserts `INK_ASSERT` for what it cannot prove, such as that an integer fits its type or that an array is not empty.
+
+The build compiles the generated sources with the runtime (`src/compiler/runtime.c`) as one translation unit, `src/compiler/compiler.c`, which `rake generate` writes.

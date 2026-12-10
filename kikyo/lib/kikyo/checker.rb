@@ -32,6 +32,7 @@ module Kikyo
       functions = @program.methods.flat_map { check(it) }
       CallGraph.mark(functions)
       functions.each do |function|
+        function.decl.pointer_params = function.params.map { pointer_param?(function, it) }
         blocks_cannot_fail(function)
         clauses_rescue_raised(function)
         c_errors_rescued(function)
@@ -66,12 +67,22 @@ module Kikyo
       @scopes = [{}]
       @locals = []
       @loops = 0
+      @loop_floor = 0
       @narrowings = []
       @local_names = local_names(method.node)
       @it_name = @local_names.include?(:item) ? 'item_' : 'item'
     end
 
     def error(node, message) = Error.at(@file.path, node, message)
+
+    def pointer_param?(function, local)
+      type = local.type
+      return false unless type.is_a?(Types::Record) && !type.extern
+
+      assigned = false
+      IR.walk(function.body) { assigned = true if it.is_a?(IR::LocalTarget) && it.local.equal?(local) }
+      !assigned
+    end
 
     # Rescues.
 
@@ -93,7 +104,7 @@ module Kikyo
             when IR::Call then inner.callee.fallible
             when IR::CCall then inner.fallible?
             when IR::NewArray, IR::FilledArray, IR::DupArray, IR::Concat, IR::SortedCopy, IR::ArrayLiteral, IR::NewMap,
-                 IR::MapCache, IR::CArrayField
+                 IR::MapCache, IR::CArrayField, IR::MapArray, IR::BlockArray, IR::Freeze
               true
             else false
             end
@@ -240,6 +251,7 @@ module Kikyo
       when Prism::WhileNode, Prism::UntilNode then [while_statement(node)]
       when Prism::BreakNode, Prism::NextNode
         raise error(node, "#{node.type == :break_node ? 'break' : 'next'} out of a loop") if @loops.zero?
+        raise error(node, 'break and next of the block of map or Array.new are out of the subset') if @loops == @loop_floor
         raise error(node, 'break and next take no value') if node.arguments
 
         [node.is_a?(Prism::BreakNode) ? IR::Break.new(node) : IR::Next.new(node)]
@@ -298,7 +310,7 @@ module Kikyo
 
       receiver = expression(receiver_node)
       case receiver.type
-      when Types::Array then IR::ElementTarget.new(receiver, value(args[0], Types::USIZE), node)
+      when Types::Array then IR::ElementTarget.new(mutable(receiver, :[]=, node), value(args[0], Types::USIZE), node)
       when Types::Tuple
         raise error(node, 'a range of the C API is a Range of Ruby, whose ends are not written') if receiver.type == CApi::Mapping::RANGE
 
@@ -449,7 +461,7 @@ module Kikyo
           args = node.arguments&.arguments || []
           raise error(node, "#{node.name} of the subset adds one value") unless args.size == 1
 
-          return [IR::Push.new(array, value(args[0], array.type.elem), node)]
+          return [IR::Push.new(mutable(array, node.name, node), value(args[0], array.type.elem), node)]
         end
       end
 
@@ -480,7 +492,7 @@ module Kikyo
       array = expression(node.receiver)
       raise error(node, "sort_by! of #{array.type}") unless array.type.is_a?(Types::Array)
 
-      IR::SortInPlace.new(array, sort_block(node, array.type.elem), node)
+      IR::SortInPlace.new(mutable(array, :sort_by!, node), sort_block(node, array.type.elem), node)
     end
 
     def clear_statement(node)
@@ -493,7 +505,7 @@ module Kikyo
         raise error(node, 'clear of an expression (the subset clears a local or an instance variable)')
       end
 
-      IR::Clear.new(target, node)
+      IR::Clear.new(mutable(target, :clear, node), node)
     end
 
     def raise_statement(node)

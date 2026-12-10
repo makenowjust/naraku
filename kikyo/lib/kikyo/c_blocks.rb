@@ -5,8 +5,9 @@ require_relative 'ir'
 
 module Kikyo
   # The C functions of the blocks of `sort_by`, `sort_by!` and
-  # `bsearch_index`. The values that a block reads of its method are passed
-  # in a struct as the context.
+  # `bsearch_index`, each with the sort or the binary search that calls it.
+  # The values that a block reads of its method are passed in a struct as the
+  # context.
   module CBlocks
     include CCode
 
@@ -33,22 +34,91 @@ module Kikyo
       end
       out.line
       context = temp_name('context')
+      item = item_pointer(block.elem)
+      context_c = fields.empty? ? 'const void*' : "const #{name}_context_t*"
       if compare
         out.doc(["Compares two items by the key of the block of `sort_by` in `#{@method.name}`."])
         sides = [temp_name('left'), temp_name('right')]
-        params = [*sides.map { "const void* #{it}" }, "void* #{context}"]
-        out.function_head('static int', Call.new(name, params.map { text(it) }), ' {')
+        params = [*sides.map { "#{item} #{it}" }, "#{context_c} #{context}"]
+        out.function_head('static inline int', Call.new(name, params.map { text(it) }), ' {')
       else
         out.doc(["Whether an item satisfies the condition of the block of `bsearch_index` in `#{@method.name}`."])
         sides = [temp_name('element')]
-        params = ["const void* #{sides[0]}", "void* #{context}"]
-        out.function_head('static bool', Call.new(name, params.map { text(it) }), ' {')
+        params = ["#{item} #{sides[0]}", "#{context_c} #{context}"]
+        out.function_head('static inline bool', Call.new(name, params.map { text(it) }), ' {')
       end
       out.indented do
         context_locals(fields, context, name)
         compare ? compare_body(block, *sides) : predicate_body(block, sides[0])
       end
       out.line('}')
+      compare ? sort_function(out, block, name, context_c) : bsearch_function(out, block, name, context_c)
+    end
+
+    # The item that is a pointer is const, not what it points to.
+    def item_pointer(elem) = Types.reference?(elem) ? "#{Types.c_value(elem)} const*" : "const #{Types.c_value(elem)}*"
+
+    def sort_function(out, block, name, context_c)
+      out.line
+      out.line("#define INK_SORT_NAME #{name}_sort")
+      out.line("#define INK_SORT_ITEM #{Types.c_value(block.elem)}")
+      out.line("#define INK_SORT_CONTEXT #{context_c}")
+      out.line("#define INK_SORT_COMPARE #{name}")
+      out.line('#include <naraku/internal/compiler_sort.h>')
+    end
+
+    def bsearch_function(out, block, name, context_c)
+      out.line
+      out.doc(['The index of the first of `items` that satisfies the block, or `len` if none does.'])
+      params = ["#{item_pointer(block.elem)} items", 'size_t len', "#{context_c} context"]
+      out.function_head('static inline size_t', Call.new("#{name}_index", params.map { text(it) }), ' {')
+      out.indented do
+        out.line('size_t low = 0;')
+        out.line('size_t high = len;')
+        out.line('while (low < high) {')
+        out.indented do
+          out.line('size_t middle = low + (high - low) / 2;')
+          out.line("if (#{name}(&items[middle], context)) {")
+          out.indented { out.line('high = middle;') }
+          out.line('} else {')
+          out.indented { out.line('low = middle + 1;') }
+          out.line('}')
+        end
+        out.line('}')
+        out.line('return low;')
+      end
+      out.line('}')
+    end
+
+    # The function gives the length of the array if no element is found.
+    def bsearch_index(ir)
+      array = stable(value(ir.array), ir.array.type, 'array')
+      args = [text("#{deref(array)}items"), text("#{deref(array)}len"), text(block_context(ir.block))]
+      call = Call.new("#{@block_names[ir.block]}_index", args)
+      return call if ir.fallback.is_a?(IR::ArraySize) && same_place?(ir.fallback.array, ir.array)
+
+      name = temp_name('index')
+      @out.statement("size_t #{name} = ", call, ';')
+      lines = @out.indented { @out.capture { @fallback = value(ir.fallback) } }
+      @out.line("if (#{name} == #{deref(array)}len) {")
+      @out.add(lines)
+      @out.indented { @out.line("#{name} = #{@fallback.flat};") }
+      @out.line('}')
+      text(name)
+    end
+
+    def same_place?(a, b)
+      case [a, b]
+      in [IR::LocalRef, IR::LocalRef] then a.local.equal?(b.local)
+      in [IR::FieldRef, IR::FieldRef] then a.field.name == b.field.name
+      else false
+      end
+    end
+
+    # Sorts the items of `array`, an expression that can be read twice, by the block.
+    def sort_call(block, arena, array)
+      context = block_context(block)
+      Call.new("#{@block_names[block]}_sort", [text('compiler'), arena, text("#{deref(array)}items"), text("#{deref(array)}len"), text(context)])
     end
 
     def context_fields(block)
@@ -73,7 +143,8 @@ module Kikyo
       return 'NULL' if fields.empty?
 
       name = temp_name('context')
-      values = fields.map { |_, field| ".#{field} = #{field}" }
+      pointers = block.captures.filter_map { it.c_name if @pointer_locals[it] }
+      values = fields.map { |_, field| ".#{field} = #{'*' if pointers.include?(field)}#{field}" }
       @out.line("#{@block_names[block]}_context_t #{name} = {#{values.join(', ')}};")
       "&#{name}"
     end
@@ -100,18 +171,15 @@ module Kikyo
       used = used_params(block)
       return @out.line("(void)#{pointer};") if used.none?
 
-      elem = Types.c_value(block.elem)
       if block.params.size == 1
         local = block.params[0]
-        # The item that is a pointer is const, not what it points to.
-        item = Types.reference?(block.elem) ? "#{elem} const*" : "const #{elem}*"
-        @out.line("#{Types.c_value(local.type)} #{local.c_name} = *(#{item})#{pointer};")
+        @out.line("#{Types.c_value(local.type)} #{local.c_name} = *#{pointer};")
         return
       end
       block.params.each_with_index do |local, i|
         next unless used[i]
 
-        @out.line("#{Types.c_value(local.type)} #{local.c_name} = ((const #{elem}*)#{pointer})->#{block.elem.fields[i]};")
+        @out.line("#{Types.c_value(local.type)} #{local.c_name} = #{pointer}->#{block.elem.fields[i]};")
       end
     end
 

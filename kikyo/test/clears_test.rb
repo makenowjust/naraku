@@ -144,6 +144,37 @@ class ClearsTest < Minitest::Test
     assert_includes c, "  size_t m = t->len;\n  ink_u8_array_array_clear(compiler, t);\n"
   end
 
+  def test_a_frozen_array_in_an_array
+    c = emit(<<~RUBY)
+      #: (Array[u32] a) -> usize
+      def f(a)
+        t = [] #: Array[Array[u32]]
+        t << a.dup.freeze
+        t << g(a)
+        n = t.size
+        t.clear
+        n
+      end
+
+      #: (Array[u32] a) -> Array[u32]
+      def g(a) = a.dup.freeze
+    RUBY
+    assert_includes c, "  size_t n = t->len;\n  ink_u32_array_array_clear(compiler, t);\n"
+  end
+
+  def test_a_frozen_array_is_an_error
+    error = assert_raises(Kikyo::Error) { emit(<<~RUBY) }
+      #: (Array[u32] a) -> usize
+      def f(a)
+        t = a.dup.freeze #: Array[u32]
+        n = t.size
+        t.clear
+        n
+      end
+    RUBY
+    assert_includes error.message, 'the object of t is cleared, but it may be frozen'
+  end
+
   def test_an_instance_variable
     c = emit(<<~RUBY, declarations: counter('#: () -> usize', 'def size = @items.size'))
       #: (u32 n) -> usize
@@ -153,7 +184,7 @@ class ClearsTest < Minitest::Test
         counter.drain
       end
     RUBY
-    assert_includes c, "  size_t n = self->items->len;\n  ink_u32_array_array_clear(compiler, self->items);\n"
+    assert_includes c, "  size_t n = self->items.len;\n  ink_u32_array_array_clear(compiler, &self->items);\n"
   end
 
   def test_an_instance_variable_given_out_is_an_error

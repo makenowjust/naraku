@@ -110,6 +110,14 @@ module Kikyo
       def c_value = "#{c}*"
     end
 
+    # The value of `freeze` of a new array, whose struct and items are one
+    # object. It is never changed, and goes where an Array goes.
+    class FrozenArray < Array
+      def to_s = "frozen Array[#{elem}]"
+    end
+
+    def self.thawed(type) = type.is_a?(FrozenArray) ? Array.new(type.elem) : type
+
     Str = Data.define do
       def to_s = 'String'
       def stem = 'ink_u8_array'

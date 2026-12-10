@@ -5,7 +5,91 @@ require_relative 'types'
 
 module Kikyo
   module LibraryBlocks
+    # The expressions that make a new array, which `freeze` takes.
+    NEW_ARRAYS = [IR::NewArray, IR::ArrayLiteral, IR::FilledArray, IR::DupArray, IR::Slice, IR::Concat, IR::SortedCopy,
+                  IR::Uniq, IR::Flatten, IR::MapArray, IR::BlockArray, IR::CArrayField].freeze
+
     private
+
+    def array_new?(node) = node.name == :new && constant_name(node.receiver) == %w[Array]
+
+    def freeze(node, expected)
+      array = expression(node.receiver, Types.thawed(expected))
+      # C does not change a shared value of another type either.
+      return array unless array.type.is_a?(Types::Array)
+      unless NEW_ARRAYS.any? { array.is_a?(it) }
+        raise error(node, 'freeze of the subset is of an expression that makes a new array (dup, map, Array.new, a literal, ...)')
+      end
+
+      IR::Freeze.new(array, Types::FrozenArray.new(array.type.elem), node)
+    end
+
+    def mutable(array, name, node)
+      raise error(node, "#{name} of a frozen array") if array.type.is_a?(Types::FrozenArray)
+
+      array
+    end
+
+    def map_array(array, args, node, expected)
+      raise error(node, 'map takes no arguments') unless args.empty?
+
+      type = expected.is_a?(Types::Array) ? Types.thawed(expected) : nil
+      item_block(node) do |params|
+        locals = element_locals(node, params, array.type.elem)
+        body, item, type = block_item(node, type)
+        IR::MapArray.new(array, locals, body, item, type, node)
+      end
+    end
+
+    def block_array(args, node, expected)
+      raise error(node, 'Array.new with a block takes the size') unless args.size == 1
+
+      size = value(args[0], Types::USIZE)
+      type = expected.is_a?(Types::Array) ? Types.thawed(expected) : nil
+      item_block(node) do |params|
+        raise error(node, 'the block of Array.new takes the index') unless params.size <= 1 && !params[0].is_a?(::Array)
+
+        index = declare_param(params[0], Types::USIZE)
+        body, item, type = block_item(node, type)
+        IR::BlockArray.new(size, index, body, item, type, node)
+      end
+    end
+
+    # The block of `map` or `Array.new`, which is a loop whose turns give the
+    # items, and so has no `break` or `next` of its own.
+    def item_block(node)
+      block = node.block
+      raise error(node, "#{node.name} of the subset takes a literal block") unless block.is_a?(Prism::BlockNode)
+
+      @scopes.push({})
+      @loops += 1
+      floor = @loop_floor
+      @loop_floor = @loops
+      yield block_params(block)
+    ensure
+      if block.is_a?(Prism::BlockNode)
+        @loop_floor = floor
+        @loops -= 1
+        @scopes.pop
+      end
+    end
+
+    # The statements of the block, and its last expression, the item.
+    def block_item(node, type)
+      stmts = statements_of(node.block.body)
+      raise error(node, "the block of #{node.name} gives an item") if stmts.empty?
+
+      item = nil
+      body = statement_list(stmts) do |stmt, last|
+        next statement(stmt) unless last
+
+        item = type ? value(stmt, type.elem) : expression(stmt)
+        []
+      end
+      raise error(node, "the items of #{node.name} need their type from where it goes") if item.type.is_a?(Types::Literal)
+
+      [body, item, type || Types::Array.new(item.type)]
+    end
 
     def identity_key(elem, node)
       @scopes.push({})

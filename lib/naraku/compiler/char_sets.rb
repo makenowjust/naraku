@@ -425,12 +425,9 @@ module Naraku
       #: (Array[Array[u32]] sequences) -> Array[Array[u32]]
       def by_length(sequences)
         unique = sequences.uniq
-        order = [] #: Array[usize]
-        unique.size.times { order << it }
+        order = Array.new(unique.size) { it }
         order.sort_by! { |k| [unique[k].size, k] }
-        result = [] #: Array[Array[u32]]
-        order.each { result << unique[it] } # rubocop:disable Style/MapIntoArray
-        result
+        order.map { unique[it] }
       end
 
       #: (Tree tree, usize i) -> Array[Array[u32]]

@@ -3,12 +3,8 @@
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/compiler.h>
 
-static nk_error_t ink_memo_locations_find_places(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_memo_locations_t* self,
-  ink_usize_to_bool_map_t** out_result
-);
+static ink_usize_to_bool_map_t*
+ink_memo_locations_find_places(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self);
 static void ink_memo_locations_add_ways_out(
   ink_memo_locations_t* self,
   ink_ir_term_t term,
@@ -16,86 +12,61 @@ static void ink_memo_locations_add_ways_out(
   ink_usize_array_t* incoming
 );
 static bool ink_memo_locations_fixed_head(ink_memo_locations_t* self, ink_ir_term_t term);
-static nk_error_t ink_memo_locations_sure_to_match(
+static bool ink_memo_locations_sure_to_match(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_memo_locations_t* self,
   size_t i,
-  ink_memo_locations_sureness_array_t* sure,
-  bool* out_result
+  ink_memo_locations_sureness_array_t* sure
 );
 static bool ink_memo_locations_sure_op(ink_ir_op_t op);
 static bool ink_memo_locations_in_shortest_match(ink_memo_locations_t* self, size_t i);
 static size_t ink_memo_locations_start_region(ink_memo_locations_t* self, size_t i);
 static bool ink_memo_locations_reads_levels(ink_memo_locations_t* self);
-static nk_error_t ink_memo_locations_groups_read(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_memo_locations_t* self,
-  ink_u32_array_array_t** out_result
-);
-static nk_error_t ink_memo_locations_groups_tested(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_memo_locations_t* self,
-  ink_u32_array_array_t** out_result
-);
-static nk_error_t ink_memo_locations_sets_compared(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_memo_locations_t* self,
-  ink_memo_locations_group_word_array_array_t** out_result
-);
-static nk_error_t ink_memo_locations_groups_compared(
+static ink_u32_array_array_t*
+ink_memo_locations_groups_read(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self);
+static ink_u32_array_array_t*
+ink_memo_locations_groups_tested(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self);
+static ink_memo_locations_group_word_array_array_t*
+ink_memo_locations_sets_compared(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self);
+static ink_u32_array_array_t* ink_memo_locations_groups_compared(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_memo_locations_t* self,
   ink_memo_locations_group_word_array_array_t* sets,
   ink_memo_locations_group_word_array_t* forward,
   bool in_forward,
-  size_t most,
-  ink_u32_array_array_t** out_result
+  size_t most
 );
 static bool ink_memo_locations_checks_with_groups(ink_memo_locations_t* self, size_t k);
-static nk_error_t ink_memo_locations_groups_set_from(
+static ink_memo_locations_group_word_array_t* ink_memo_locations_groups_set_from(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_memo_locations_t* self,
   size_t body,
-  size_t k,
-  ink_memo_locations_group_word_array_t** out_result
+  size_t k
 );
-static nk_error_t ink_memo_locations_groups_set_forward(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_memo_locations_t* self,
-  ink_memo_locations_group_word_array_t** out_result
-);
-static nk_error_t ink_memo_locations_groups_set_in_subroutines(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_memo_locations_t* self,
-  ink_memo_locations_group_word_array_t** out_result
-);
+static ink_memo_locations_group_word_array_t*
+ink_memo_locations_groups_set_forward(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self);
+static ink_memo_locations_group_word_array_t*
+ink_memo_locations_groups_set_in_subroutines(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self);
 static bool ink_memo_locations_look_or_subroutine(ink_ir_region_kind_t kind);
 static bool ink_memo_locations_open(ink_memo_locations_t* self, size_t i, size_t n);
-static nk_error_t ink_memo_locations_reach(
+static ink_u32_array_array_t* ink_memo_locations_reach(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_memo_locations_t* self,
   ink_u32_array_array_t* own,
-  size_t most,
-  ink_u32_array_array_t** out_result
+  size_t most
 );
-static nk_error_t ink_memo_locations_location_of(
+static ink_memo_locations_location_optional_t ink_memo_locations_location_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_memo_locations_t* self,
   size_t region,
-  size_t head,
-  ink_memo_locations_location_optional_t* out_result
+  size_t head
 );
-static nk_error_t ink_memo_locations_add_atomic_deps(
+static void ink_memo_locations_add_atomic_deps(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_memo_locations_dep_array_t* deps,
@@ -103,7 +74,7 @@ static nk_error_t ink_memo_locations_add_atomic_deps(
 );
 static void
 ink_memo_locations_count_left(ink_memo_locations_t* self, ink_memo_locations_dep_array_t* deps, size_t head);
-static nk_error_t ink_memo_locations_add_count_dep(
+static void ink_memo_locations_add_count_dep(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_memo_locations_t* self,
@@ -111,12 +82,9 @@ static nk_error_t ink_memo_locations_add_count_dep(
   size_t k,
   bool head
 );
-static nk_error_t ink_memo_locations_no_groups(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_memo_locations_group_word_array_t** out_result
-);
-static nk_error_t ink_memo_locations_add_group(
+static ink_memo_locations_group_word_array_t*
+ink_memo_locations_no_groups(ink_compiler_t* compiler, ink_arena_t* arena);
+static void ink_memo_locations_add_group(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_memo_locations_group_word_array_t* groups,
@@ -126,7 +94,7 @@ static void ink_memo_locations_delete_group(ink_memo_locations_group_word_array_
 static ink_memo_locations_group_word_t
 ink_memo_locations_word_of(ink_memo_locations_group_word_array_t* groups, size_t k);
 static bool ink_memo_locations_group(ink_memo_locations_group_word_array_t* groups, size_t n);
-static nk_error_t ink_memo_locations_add_numbers(
+static void ink_memo_locations_add_numbers(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_u32_array_t* groups,
@@ -134,14 +102,14 @@ static nk_error_t ink_memo_locations_add_numbers(
   ink_memo_locations_group_word_t word,
   size_t most
 );
-static nk_error_t ink_memo_locations_insert_least(
+static void ink_memo_locations_insert_least(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_u32_array_t* groups,
   uint32_t n,
   size_t most
 );
-static nk_error_t ink_memo_locations_merge_least(
+static void ink_memo_locations_merge_least(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_u32_array_t* merged,
@@ -149,13 +117,12 @@ static nk_error_t ink_memo_locations_merge_least(
   ink_u32_array_t* b,
   size_t most
 );
-static nk_error_t ink_memo_locations_least_but(
+static ink_u32_array_t* ink_memo_locations_least_but(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_u32_array_t* groups,
   ink_u32_array_t* skipped,
-  size_t most,
-  ink_u32_array_t** out_result
+  size_t most
 );
 
 uint64_t
@@ -225,144 +192,78 @@ ink_memo_locations_keys(ink_memo_locations_dep_array_t* deps, size_t look, ink_i
   return keys;
 }
 
-nk_error_t
-ink_memo_locations_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self, ink_ir_t* ir) {
-  nk_error_t err;
+void ink_memo_locations_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self, ink_ir_t* ir) {
   self->ir = ir;
-  err = ink_usize_array_new_filled(compiler, arena, ir->num_atomics, 0, &self->atomic_regions);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = ink_usize_array_new_filled(compiler, arena, ir->looks->len, 0, &self->look_regions);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = ink_usize_optional_array_new_filled(compiler, arena, ir->blocks->len, SIZE_MAX, &self->range_heads);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  ink_ir_region_array_t* regions = ir->regions;
-  for (size_t i = 0; i < regions->len; i++) {
-    ink_ir_region_t region = regions->items[i];
+  ink_usize_array_fill(compiler, arena, &self->atomic_regions, ir->num_atomics, 0);
+  ink_usize_array_fill(compiler, arena, &self->look_regions, ir->looks.len, 0);
+  ink_usize_optional_array_fill(compiler, arena, &self->range_heads, ir->blocks.len, SIZE_MAX);
+  for (size_t i = 0; i < ir->regions.len; i++) {
+    ink_ir_region_t region = ir->regions.items[i];
     ink_ir_region_kind_t kind = region.kind;
     switch (kind.tag) {
       case INK_IR_REGION_KIND_ATOMIC_REGION:
-        self->atomic_regions->items[kind.as.atomic_region.atomic] = i;
+        self->atomic_regions.items[kind.as.atomic_region.atomic] = i;
         break;
       case INK_IR_REGION_KIND_LOOKAROUND_REGION:
-        self->look_regions->items[kind.as.lookaround_region.look] = i;
+        self->look_regions.items[kind.as.lookaround_region.look] = i;
         break;
       case INK_IR_REGION_KIND_LOOP_REGION:
         if (kind.as.loop_region.shortest_match != SIZE_MAX) {
-          self->range_heads->items[region.entry] = kind.as.loop_region.shortest_match;
+          self->range_heads.items[region.entry] = kind.as.loop_region.shortest_match;
         }
         break;
       default:
         break;
     }
   }
-  err = ink_usize_array_array_new(compiler, arena, &self->successors);
-  if (err != NK_SUCCESS) {
-    return err;
+  self->successors = (ink_usize_array_array_t){NULL, 0, 0};
+  for (size_t j = 0; j < ir->blocks.len; j++) {
+    ink_ir_block_t item = ir->blocks.items[j];
+    ink_usize_array_t* successors = ink_ir_successors(compiler, arena, item.term);
+    ink_usize_array_array_push(compiler, arena, &self->successors, successors);
   }
-  ink_ir_block_array_t* blocks = ir->blocks;
-  for (size_t j = 0; j < blocks->len; j++) {
-    ink_ir_block_t item = blocks->items[j];
-    ink_usize_array_t* successors = NULL;
-    err = ink_ir_successors(compiler, arena, item.term, &successors);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    err = ink_usize_array_array_push(compiler, arena, self->successors, successors);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-  }
-  err = ink_memo_locations_find_places(compiler, arena, self, &self->places);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  return NK_SUCCESS;
+  self->places = ink_memo_locations_find_places(compiler, arena, self);
 }
 
-nk_error_t ink_memo_locations_locations(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_memo_locations_t* self,
-  ink_usize_to_memo_locations_location_map_t** out_result
-) {
-  nk_error_t err;
+ink_usize_to_memo_locations_location_map_t*
+ink_memo_locations_locations(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_usize_to_memo_locations_location_map_t* result = NULL;
-  err = ink_usize_to_memo_locations_location_map_new(compiler, arena, &result);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_usize_to_memo_locations_location_map_t* returned = NULL;
+  ink_usize_to_memo_locations_location_map_t* result = ink_usize_to_memo_locations_location_map_new(compiler, arena);
   if (ink_memo_locations_reads_levels(self)) {
-    *out_result = result;
-    err = NK_SUCCESS;
+    returned = result;
     goto leave;
   }
-  ink_u32_array_array_t* reads = NULL;
-  err = ink_memo_locations_groups_read(compiler, scratch, self, &reads);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_u32_array_array_t* tested = NULL;
-  err = ink_memo_locations_groups_tested(compiler, scratch, self, &tested);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_memo_locations_group_word_array_t* forward = NULL;
-  err = ink_memo_locations_groups_set_forward(compiler, scratch, self, &forward);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_memo_locations_group_word_array_array_t* compared = NULL;
-  err = ink_memo_locations_sets_compared(compiler, scratch, self, &compared);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_u32_array_array_t* compared_values = NULL;
-  err = ink_memo_locations_groups_compared(
+  ink_u32_array_array_t* reads = ink_memo_locations_groups_read(compiler, scratch, self);
+  ink_u32_array_array_t* tested = ink_memo_locations_groups_tested(compiler, scratch, self);
+  ink_memo_locations_group_word_array_t* forward = ink_memo_locations_groups_set_forward(compiler, scratch, self);
+  ink_memo_locations_group_word_array_array_t* compared = ink_memo_locations_sets_compared(compiler, scratch, self);
+  ink_u32_array_array_t* compared_values = ink_memo_locations_groups_compared(
     compiler,
     scratch,
     self,
     compared,
     forward,
     false,
-    INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS,
-    &compared_values
+    INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS
   );
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_u32_array_array_t* compared_bits = NULL;
-  err = ink_memo_locations_groups_compared(
+  ink_u32_array_array_t* compared_bits = ink_memo_locations_groups_compared(
     compiler,
     scratch,
     self,
     compared,
     forward,
     true,
-    INK_MEMO_LOCATIONS_MAX_BIT_GROUPS,
-    &compared_bits
+    INK_MEMO_LOCATIONS_MAX_BIT_GROUPS
   );
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_memo_locations_group_word_array_t* called = NULL;
-  err = ink_memo_locations_groups_set_in_subroutines(compiler, scratch, self, &called);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_memo_locations_group_word_array_t* called = ink_memo_locations_groups_set_in_subroutines(compiler, scratch, self);
   for (size_t j = 0; j < self->places->len; j++) {
     size_t i = self->places->entries[j].key;
     if (ink_memo_locations_in_shortest_match(self, i)) {
       continue;
     }
-    ink_ir_term_t term = self->ir->blocks->items[i].term;
+    ink_ir_term_t term = self->ir->blocks.items[i].term;
     size_t head = SIZE_MAX;
     if (term.tag == INK_IR_TERM_REPEAT) {
       INK_ASSERT(term.as.repeat.repeat != SIZE_MAX);
@@ -370,24 +271,16 @@ nk_error_t ink_memo_locations_locations(
     } else {
       head = SIZE_MAX;
     }
-    ink_memo_locations_location_optional_t location = (ink_memo_locations_location_optional_t){.present = false};
-    err =
-      ink_memo_locations_location_of(compiler, arena, self, ink_memo_locations_start_region(self, i), head, &location);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_memo_locations_location_optional_t location =
+      ink_memo_locations_location_of(compiler, arena, self, ink_memo_locations_start_region(self, i), head);
     if (!location.present) {
       continue;
     }
     ink_memo_locations_location_t location_2 = location.value;
     ink_memo_locations_dep_array_t* deps = location_2.deps;
     size_t look = location_2.look;
-    ink_u32_array_t* groups = NULL;
-    err = ink_u32_array_new(compiler, scratch, &groups);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
-    err = ink_memo_locations_merge_least(
+    ink_u32_array_t* groups = ink_u32_array_new(compiler, scratch);
+    ink_memo_locations_merge_least(
       compiler,
       scratch,
       groups,
@@ -395,10 +288,7 @@ nk_error_t ink_memo_locations_locations(
       compared_values->items[i],
       INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS
     );
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
-    size_t nearest = self->range_heads->items[i];
+    size_t nearest = self->range_heads.items[i];
     size_t num_values = 0;
     if (nearest == SIZE_MAX) {
       num_values = groups->len;
@@ -409,18 +299,11 @@ nk_error_t ink_memo_locations_locations(
     if (num_values > INK_MEMO_LOCATIONS_MAX_GROUPS_OF_LOCATION) {
       continue;
     }
-    ink_usize_array_t* entered = NULL;
-    err = ink_usize_array_new(compiler, scratch, &entered);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_usize_array_t* entered = ink_usize_array_new(compiler, scratch);
     for (size_t k = 0; k < groups->len; k++) {
       uint32_t item = groups->items[k];
       if (ink_memo_locations_group(called, item) && ink_memo_locations_open(self, i, item)) {
-        err = ink_usize_array_push(compiler, scratch, entered, item);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
+        ink_usize_array_push(compiler, scratch, entered, item);
       }
     }
     INK_ASSERT(num_values <= SIZE_MAX - entered->len);
@@ -428,45 +311,32 @@ nk_error_t ink_memo_locations_locations(
       continue;
     }
     size_t bits = INK_MEMO_LOCATIONS_MAX_GROUP_BITS_OF_LOCATION;
-    ink_u32_array_t* emptied = NULL;
     INK_ASSERT(bits <= SIZE_MAX - 1);
-    err = ink_memo_locations_least_but(compiler, scratch, compared_bits->items[i], groups, bits + 1, &emptied);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
-    ink_u32_array_t* set = NULL;
+    ink_u32_array_t* emptied =
+      ink_memo_locations_least_but(compiler, scratch, compared_bits->items[i], groups, bits + 1);
     INK_ASSERT(bits <= SIZE_MAX - 1);
-    err = ink_memo_locations_least_but(compiler, scratch, tested->items[i], groups, bits + 1, &set);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_u32_array_t* set = ink_memo_locations_least_but(compiler, scratch, tested->items[i], groups, bits + 1);
     INK_ASSERT(emptied->len <= SIZE_MAX - set->len);
     if (emptied->len + set->len > bits) {
       continue;
     }
     for (size_t k = 0; k < emptied->len; k++) {
       uint32_t item = emptied->items[k];
-      err = ink_memo_locations_dep_array_push(
+      ink_memo_locations_dep_array_push(
         compiler,
         arena,
         deps,
         (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_GROUP_EMPTY, .index = item, .radix = 2}
       );
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
     }
     for (size_t k = 0; k < set->len; k++) {
       uint32_t item = set->items[k];
-      err = ink_memo_locations_dep_array_push(
+      ink_memo_locations_dep_array_push(
         compiler,
         arena,
         deps,
         (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_GROUP_SET, .index = item, .radix = 2}
       );
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
     }
     bool both = look == SIZE_MAX && num_values == 0;
     if (both) {
@@ -488,43 +358,31 @@ nk_error_t ink_memo_locations_locations(
     }
     for (size_t k = 0; k < groups->len; k++) {
       uint32_t item = groups->items[k];
-      err = ink_memo_locations_dep_array_push(
+      ink_memo_locations_dep_array_push(
         compiler,
         arena,
         deps,
         (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_GROUP, .index = item, .radix = 0}
       );
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
     }
     for (size_t k = 0; k < entered->len; k++) {
       size_t item = entered->items[k];
-      err = ink_memo_locations_dep_array_push(
+      ink_memo_locations_dep_array_push(
         compiler,
         arena,
         deps,
         (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_GROUP_ENTERED, .index = item, .radix = 0}
       );
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
     }
     if (nearest != SIZE_MAX) {
-      err = ink_memo_locations_dep_array_push(
+      ink_memo_locations_dep_array_push(
         compiler,
         arena,
         deps,
         (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_NEAREST_END, .index = nearest, .radix = 0}
       );
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
     }
-    err = ink_usize_to_memo_locations_location_map_put(compiler, arena, result, i, location.value);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_usize_to_memo_locations_location_map_put(compiler, arena, result, i, location.value);
   }
   for (size_t j = 0; j < reads->len; j++) {
     ink_u32_array_clear(compiler, reads->items[j]);
@@ -548,10 +406,10 @@ nk_error_t ink_memo_locations_locations(
   }
   ink_u32_array_array_clear(compiler, compared_bits);
   ink_memo_locations_group_word_array_clear(compiler, called);
-  *out_result = result;
-  err = NK_SUCCESS;
+  returned = result;
 leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
 bool ink_memo_locations_backward(ink_memo_locations_t* self, ink_usize_to_memo_locations_location_map_t* locations) {
@@ -559,78 +417,51 @@ bool ink_memo_locations_backward(ink_memo_locations_t* self, ink_usize_to_memo_l
     size_t i = locations->entries[j].key;
     size_t region = ink_memo_locations_start_region(self, i);
     while (region != SIZE_MAX) {
-      ink_ir_region_kind_t kind = self->ir->regions->items[region].kind;
+      ink_ir_region_kind_t kind = self->ir->regions.items[region].kind;
       if (
         kind.tag == INK_IR_REGION_KIND_LOOKAROUND_REGION &&
-        self->ir->looks->items[kind.as.lookaround_region.look].backward
+        self->ir->looks.items[kind.as.lookaround_region.look].backward
       ) {
         return true;
       }
-      region = self->ir->regions->items[region].parent;
+      region = self->ir->regions.items[region].parent;
     }
   }
   return false;
 }
 
-static nk_error_t ink_memo_locations_find_places(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_memo_locations_t* self,
-  ink_usize_to_bool_map_t** out_result
-) {
-  nk_error_t err;
+static ink_usize_to_bool_map_t*
+ink_memo_locations_find_places(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_usize_array_t* incoming = NULL;
-  err = ink_usize_array_new_filled(compiler, scratch, self->ir->blocks->len, 0, &incoming);
-  if (err != NK_SUCCESS) {
-    goto leave;
+  ink_usize_to_bool_map_t* returned = NULL;
+  ink_usize_array_t* incoming = ink_usize_array_new_filled(compiler, scratch, self->ir->blocks.len, 0);
+  for (size_t i = 0; i < self->ir->blocks.len; i++) {
+    ink_ir_block_t block = self->ir->blocks.items[i];
+    ink_memo_locations_add_ways_out(self, block.term, self->successors.items[i], incoming);
   }
-  ink_ir_block_array_t* blocks = self->ir->blocks;
-  for (size_t i = 0; i < blocks->len; i++) {
-    ink_ir_block_t block = blocks->items[i];
-    ink_memo_locations_add_ways_out(self, block.term, self->successors->items[i], incoming);
-  }
-  ink_memo_locations_sureness_array_t* sure = NULL;
-  err = ink_memo_locations_sureness_array_new_filled(
+  ink_memo_locations_sureness_array_t* sure = ink_memo_locations_sureness_array_new_filled(
     compiler,
     scratch,
-    self->ir->blocks->len,
-    INK_MEMO_LOCATIONS_SURENESS_UNKNOWN,
-    &sure
+    self->ir->blocks.len,
+    INK_MEMO_LOCATIONS_SURENESS_UNKNOWN
   );
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_usize_to_bool_map_t* places = NULL;
-  err = ink_usize_to_bool_map_new(compiler, arena, &places);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_ir_block_array_t* blocks_2 = self->ir->blocks;
-  for (size_t i = 0; i < blocks_2->len; i++) {
-    ink_ir_block_t block = blocks_2->items[i];
+  ink_usize_to_bool_map_t* places = ink_usize_to_bool_map_new(compiler, arena);
+  for (size_t i = 0; i < self->ir->blocks.len; i++) {
+    ink_ir_block_t block = self->ir->blocks.items[i];
     bool both = incoming->items[i] >= 2;
     if (both) {
-      bool sure_to_match = false;
-      err = ink_memo_locations_sure_to_match(compiler, arena, self, i, sure, &sure_to_match);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      bool sure_to_match = ink_memo_locations_sure_to_match(compiler, arena, self, i, sure);
       both = !sure_to_match;
     }
     if (!(both && !ink_memo_locations_fixed_head(self, block.term))) {
       continue;
     }
-    err = ink_usize_to_bool_map_put(compiler, arena, places, ink_ir_through(self->ir, i), true);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_usize_to_bool_map_put(compiler, arena, places, ink_ir_through(self->ir, i), true);
   }
-  *out_result = places;
-  err = NK_SUCCESS;
-leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  returned = places;
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
 /**
@@ -701,32 +532,24 @@ static bool ink_memo_locations_fixed_head(ink_memo_locations_t* self, ink_ir_ter
  * Whether the matching from the block `i` goes to the match without a
  * failing operation or a choice.
  */
-static nk_error_t ink_memo_locations_sure_to_match(
+static bool ink_memo_locations_sure_to_match(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_memo_locations_t* self,
   size_t i,
-  ink_memo_locations_sureness_array_t* sure,
-  bool* out_result
+  ink_memo_locations_sureness_array_t* sure
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_usize_array_t* path = NULL;
-  err = ink_usize_array_new(compiler, scratch, &path);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  bool returned = false;
+  ink_usize_array_t* path = ink_usize_array_new(compiler, scratch);
   size_t block = i;
   while (sure->items[block] == INK_MEMO_LOCATIONS_SURENESS_UNKNOWN) {
     // A loop of the blocks that only go to another does not match.
     sure->items[block] = INK_MEMO_LOCATIONS_SURENESS_UNSURE;
-    err = ink_usize_array_push(compiler, scratch, path, block);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_usize_array_push(compiler, scratch, path, block);
     bool all = true;
-    ink_ir_op_array_t* ops = self->ir->blocks->items[block].ops;
+    ink_ir_op_array_t* ops = self->ir->blocks.items[block].ops;
     for (size_t j = 0; j < ops->len; j++) {
       ink_ir_op_t item = ops->items[j];
       if (!ink_memo_locations_sure_op(item)) {
@@ -737,7 +560,7 @@ static nk_error_t ink_memo_locations_sure_to_match(
     if (!all) {
       break;
     }
-    ink_ir_term_t term = self->ir->blocks->items[block].term;
+    ink_ir_term_t term = self->ir->blocks.items[block].term;
     if (term.tag == INK_IR_TERM_MATCH) {
       sure->items[block] = INK_MEMO_LOCATIONS_SURENESS_SURE;
     }
@@ -751,10 +574,9 @@ static nk_error_t ink_memo_locations_sure_to_match(
     size_t item = path->items[j];
     sure->items[item] = found ? INK_MEMO_LOCATIONS_SURENESS_SURE : INK_MEMO_LOCATIONS_SURENESS_UNSURE;
   }
-  *out_result = found;
-  err = NK_SUCCESS;
-leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  returned = found;
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
 static bool ink_memo_locations_sure_op(ink_ir_op_t op) {
@@ -777,10 +599,10 @@ static bool ink_memo_locations_sure_op(ink_ir_op_t op) {
 static bool ink_memo_locations_in_shortest_match(ink_memo_locations_t* self, size_t i) {
   size_t region = ink_memo_locations_start_region(self, i);
   while (region != SIZE_MAX) {
-    if (self->ir->regions->items[region].kind.tag == INK_IR_REGION_KIND_SHORTEST_MATCH_REGION) {
+    if (self->ir->regions.items[region].kind.tag == INK_IR_REGION_KIND_SHORTEST_MATCH_REGION) {
       return true;
     }
-    region = self->ir->regions->items[region].parent;
+    region = self->ir->regions.items[region].parent;
   }
   return false;
 }
@@ -791,26 +613,26 @@ static bool ink_memo_locations_in_shortest_match(ink_memo_locations_t* self, siz
  * dependencies.
  */
 static size_t ink_memo_locations_start_region(ink_memo_locations_t* self, size_t i) {
-  ink_ir_op_array_t* ops = self->ir->blocks->items[i].ops;
-  size_t region = self->ir->blocks->items[i].region;
+  ink_ir_op_array_t* ops = self->ir->blocks.items[i].ops;
+  size_t region = self->ir->blocks.items[i].region;
   for (size_t k = 0, count = ops->len; k < count; k++) {
     INK_ASSERT(ops->len >= 1);
     INK_ASSERT(ops->len - 1 >= k);
     ink_ir_op_t op = ops->items[ops->len - 1 - k];
     switch (op.tag) {
       case INK_IR_OP_ATOMIC_END:
-        INK_ASSERT(self->atomic_regions->items[op.as.atomic_end.atomic] != SIZE_MAX);
-        region = self->atomic_regions->items[op.as.atomic_end.atomic];
+        INK_ASSERT(self->atomic_regions.items[op.as.atomic_end.atomic] != SIZE_MAX);
+        region = self->atomic_regions.items[op.as.atomic_end.atomic];
         break;
       case INK_IR_OP_LOOK_END:
-        INK_ASSERT(self->look_regions->items[op.as.look_end.look] != SIZE_MAX);
-        region = self->look_regions->items[op.as.look_end.look];
+        INK_ASSERT(self->look_regions.items[op.as.look_end.look] != SIZE_MAX);
+        region = self->look_regions.items[op.as.look_end.look];
         break;
       case INK_IR_OP_ATOMIC_BEGIN:
-        region = self->ir->regions->items[self->atomic_regions->items[op.as.atomic_begin.atomic]].parent;
+        region = self->ir->regions.items[self->atomic_regions.items[op.as.atomic_begin.atomic]].parent;
         break;
       case INK_IR_OP_LOOK_BEGIN:
-        region = self->ir->regions->items[self->look_regions->items[op.as.look_begin.look]].parent;
+        region = self->ir->regions.items[self->look_regions.items[op.as.look_begin.look]].parent;
         break;
       default:
         break;
@@ -820,9 +642,8 @@ static size_t ink_memo_locations_start_region(ink_memo_locations_t* self, size_t
 }
 
 static bool ink_memo_locations_reads_levels(ink_memo_locations_t* self) {
-  ink_ir_block_array_t* blocks = self->ir->blocks;
-  for (size_t i = 0; i < blocks->len; i++) {
-    ink_ir_block_t block = blocks->items[i];
+  for (size_t i = 0; i < self->ir->blocks.len; i++) {
+    ink_ir_block_t block = self->ir->blocks.items[i];
     if (block.term.tag == INK_IR_TERM_IF_SET_LEVEL) {
       return true;
     }
@@ -843,26 +664,12 @@ static bool ink_memo_locations_reads_levels(ink_memo_locations_t* self) {
   return false;
 }
 
-static nk_error_t ink_memo_locations_groups_read(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_memo_locations_t* self,
-  ink_u32_array_array_t** out_result
-) {
-  nk_error_t err;
-  ink_u32_array_array_t* own = NULL;
-  err = ink_u32_array_array_new(compiler, arena, &own);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  ink_ir_block_array_t* blocks = self->ir->blocks;
-  for (size_t i = 0; i < blocks->len; i++) {
-    ink_ir_block_t block = blocks->items[i];
-    ink_u32_array_t* groups = NULL;
-    err = ink_u32_array_new(compiler, arena, &groups);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+static ink_u32_array_array_t*
+ink_memo_locations_groups_read(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self) {
+  ink_u32_array_array_t* own = ink_u32_array_array_new(compiler, arena);
+  for (size_t i = 0; i < self->ir->blocks.len; i++) {
+    ink_ir_block_t block = self->ir->blocks.items[i];
+    ink_u32_array_t* groups = ink_u32_array_new(compiler, arena);
     ink_ir_op_array_t* ops = block.ops;
     for (size_t j = 0; j < ops->len; j++) {
       ink_ir_op_t op = ops->items[j];
@@ -872,10 +679,7 @@ static nk_error_t ink_memo_locations_groups_read(
           ink_u32_array_t* array = self->ir->group_lists->items[op.as.back_ref.groups];
           for (size_t k = 0; k < array->len; k++) {
             uint32_t item = array->items[k];
-            err = ink_memo_locations_insert_least(compiler, arena, groups, item, INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS);
-            if (err != NK_SUCCESS) {
-              return err;
-            }
+            ink_memo_locations_insert_least(compiler, arena, groups, item, INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS);
           }
           break;
         }
@@ -884,10 +688,7 @@ static nk_error_t ink_memo_locations_groups_read(
           ink_u32_array_t* array_2 = self->ir->group_lists->items[op.as.back_ref_back.groups];
           for (size_t k = 0; k < array_2->len; k++) {
             uint32_t item = array_2->items[k];
-            err = ink_memo_locations_insert_least(compiler, arena, groups, item, INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS);
-            if (err != NK_SUCCESS) {
-              return err;
-            }
+            ink_memo_locations_insert_least(compiler, arena, groups, item, INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS);
           }
           break;
         }
@@ -896,10 +697,7 @@ static nk_error_t ink_memo_locations_groups_read(
           ink_u32_array_t* array_3 = self->ir->group_lists->items[op.as.back_ref_fold.groups];
           for (size_t k = 0; k < array_3->len; k++) {
             uint32_t item = array_3->items[k];
-            err = ink_memo_locations_insert_least(compiler, arena, groups, item, INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS);
-            if (err != NK_SUCCESS) {
-              return err;
-            }
+            ink_memo_locations_insert_least(compiler, arena, groups, item, INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS);
           }
           break;
         }
@@ -908,10 +706,7 @@ static nk_error_t ink_memo_locations_groups_read(
           ink_u32_array_t* array_4 = self->ir->group_lists->items[op.as.back_ref_fold_back.groups];
           for (size_t k = 0; k < array_4->len; k++) {
             uint32_t item = array_4->items[k];
-            err = ink_memo_locations_insert_least(compiler, arena, groups, item, INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS);
-            if (err != NK_SUCCESS) {
-              return err;
-            }
+            ink_memo_locations_insert_least(compiler, arena, groups, item, INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS);
           }
           break;
         }
@@ -919,125 +714,63 @@ static nk_error_t ink_memo_locations_groups_read(
           break;
       }
     }
-    err = ink_u32_array_array_push(compiler, arena, own, groups);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    ink_u32_array_array_push(compiler, arena, own, groups);
   }
-  return ink_memo_locations_reach(compiler, arena, self, own, INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS, out_result);
+  return ink_memo_locations_reach(compiler, arena, self, own, INK_MEMO_LOCATIONS_MAX_VALUE_GROUPS);
 }
 
-static nk_error_t ink_memo_locations_groups_tested(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_memo_locations_t* self,
-  ink_u32_array_array_t** out_result
-) {
-  nk_error_t err;
-  ink_u32_array_array_t* own = NULL;
-  err = ink_u32_array_array_new(compiler, arena, &own);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  ink_ir_block_array_t* blocks = self->ir->blocks;
-  for (size_t i = 0; i < blocks->len; i++) {
-    ink_ir_block_t block = blocks->items[i];
-    ink_u32_array_t* groups = NULL;
-    err = ink_u32_array_new(compiler, arena, &groups);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+static ink_u32_array_array_t*
+ink_memo_locations_groups_tested(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self) {
+  ink_u32_array_array_t* own = ink_u32_array_array_new(compiler, arena);
+  for (size_t i = 0; i < self->ir->blocks.len; i++) {
+    ink_ir_block_t block = self->ir->blocks.items[i];
+    ink_u32_array_t* groups = ink_u32_array_new(compiler, arena);
     ink_ir_term_t term = block.term;
     if (term.tag == INK_IR_TERM_IF_SET) {
-      err = ink_u32_array_push(compiler, arena, groups, term.as.if_set.group);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+      ink_u32_array_push(compiler, arena, groups, term.as.if_set.group);
     }
-    err = ink_u32_array_array_push(compiler, arena, own, groups);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    ink_u32_array_array_push(compiler, arena, own, groups);
   }
-  return ink_memo_locations_reach(compiler, arena, self, own, INK_MEMO_LOCATIONS_MAX_BIT_GROUPS, out_result);
+  return ink_memo_locations_reach(compiler, arena, self, own, INK_MEMO_LOCATIONS_MAX_BIT_GROUPS);
 }
 
-static nk_error_t ink_memo_locations_sets_compared(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_memo_locations_t* self,
-  ink_memo_locations_group_word_array_array_t** out_result
-) {
-  nk_error_t err;
-  ink_memo_locations_group_word_array_array_t* sets = NULL;
-  err = ink_memo_locations_group_word_array_array_new(compiler, arena, &sets);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+static ink_memo_locations_group_word_array_array_t*
+ink_memo_locations_sets_compared(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self) {
+  ink_memo_locations_group_word_array_array_t* sets = ink_memo_locations_group_word_array_array_new(compiler, arena);
   for (size_t i = 0, count = self->ir->repeats->len; i < count; i++) {
-    ink_memo_locations_group_word_array_t* no_groups = NULL;
-    err = ink_memo_locations_no_groups(compiler, arena, &no_groups);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    err = ink_memo_locations_group_word_array_array_push(compiler, arena, sets, no_groups);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    ink_memo_locations_group_word_array_t* no_groups = ink_memo_locations_no_groups(compiler, arena);
+    ink_memo_locations_group_word_array_array_push(compiler, arena, sets, no_groups);
   }
-  ink_ir_block_array_t* blocks = self->ir->blocks;
-  for (size_t i = 0; i < blocks->len; i++) {
-    ink_ir_block_t block = blocks->items[i];
+  for (size_t i = 0; i < self->ir->blocks.len; i++) {
+    ink_ir_block_t block = self->ir->blocks.items[i];
     ink_ir_term_t term = block.term;
     if (!(term.tag == INK_IR_TERM_REPEAT && ink_memo_locations_checks_with_groups(self, term.as.repeat.repeat))) {
       continue;
     }
-    ink_memo_locations_group_word_array_t* groups_set_from = NULL;
-    err = ink_memo_locations_groups_set_from(
-      compiler,
-      arena,
-      self,
-      term.as.repeat.body,
-      term.as.repeat.repeat,
-      &groups_set_from
-    );
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    ink_memo_locations_group_word_array_t* groups_set_from =
+      ink_memo_locations_groups_set_from(compiler, arena, self, term.as.repeat.body, term.as.repeat.repeat);
     sets->items[term.as.repeat.repeat] = groups_set_from;
   }
-  *out_result = sets;
-  return NK_SUCCESS;
+  return sets;
 }
 
 /**
  * The groups that the checks of the empty iterations after each block may
  * compare, of `forward` or not by `in_forward`.
  */
-static nk_error_t ink_memo_locations_groups_compared(
+static ink_u32_array_array_t* ink_memo_locations_groups_compared(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_memo_locations_t* self,
   ink_memo_locations_group_word_array_array_t* sets,
   ink_memo_locations_group_word_array_t* forward,
   bool in_forward,
-  size_t most,
-  ink_u32_array_array_t** out_result
+  size_t most
 ) {
-  nk_error_t err;
-  ink_u32_array_array_t* own = NULL;
-  err = ink_u32_array_array_new(compiler, arena, &own);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  ink_ir_block_array_t* blocks = self->ir->blocks;
-  for (size_t i = 0; i < blocks->len; i++) {
-    ink_ir_block_t block = blocks->items[i];
-    ink_u32_array_t* groups = NULL;
-    err = ink_u32_array_new(compiler, arena, &groups);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+  ink_u32_array_array_t* own = ink_u32_array_array_new(compiler, arena);
+  for (size_t i = 0; i < self->ir->blocks.len; i++) {
+    ink_ir_block_t block = self->ir->blocks.items[i];
+    ink_u32_array_t* groups = ink_u32_array_new(compiler, arena);
     ink_ir_term_t term = block.term;
     if (term.tag == INK_IR_TERM_REPEAT_END) {
       ink_memo_locations_group_word_array_t* array = sets->items[term.as.repeat_end.repeat];
@@ -1045,7 +778,7 @@ static nk_error_t ink_memo_locations_groups_compared(
         ink_memo_locations_group_word_t word = array->items[k];
         ink_memo_locations_group_word_t both =
           ink_memo_locations_group_word_and(word, ink_memo_locations_word_of(forward, k));
-        err = ink_memo_locations_add_numbers(
+        ink_memo_locations_add_numbers(
           compiler,
           arena,
           groups,
@@ -1053,17 +786,11 @@ static nk_error_t ink_memo_locations_groups_compared(
           in_forward ? both : ink_memo_locations_group_word_xor(word, both),
           most
         );
-        if (err != NK_SUCCESS) {
-          return err;
-        }
       }
     }
-    err = ink_u32_array_array_push(compiler, arena, own, groups);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    ink_u32_array_array_push(compiler, arena, own, groups);
   }
-  return ink_memo_locations_reach(compiler, arena, self, own, most, out_result);
+  return ink_memo_locations_reach(compiler, arena, self, own, most);
 }
 
 /**
@@ -1075,183 +802,117 @@ static bool ink_memo_locations_checks_with_groups(ink_memo_locations_t* self, si
   uint32_t min = repetition.min;
   uint64_t max = repetition.max;
   bool checks_empty = repetition.checks_empty;
-  return checks_empty && self->ir->repeat_sets_groups->items[k] && (max == UINT64_MAX || (uint32_t)max != min);
+  return checks_empty && self->ir->repeat_sets_groups.items[k] && (max == UINT64_MAX || (uint32_t)max != min);
 }
 
 /**
  * Not in the negative lookarounds, which restore the groups.
  */
-static nk_error_t ink_memo_locations_groups_set_from(
+static ink_memo_locations_group_word_array_t* ink_memo_locations_groups_set_from(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_memo_locations_t* self,
   size_t body,
-  size_t k,
-  ink_memo_locations_group_word_array_t** out_result
+  size_t k
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_usize_set_t* seen = NULL;
-  err = ink_usize_set_new(compiler, scratch, &seen);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  err = ink_usize_set_add(compiler, scratch, seen, body);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_memo_locations_group_word_array_t* returned = NULL;
+  ink_usize_set_t* seen = ink_usize_set_new(compiler, scratch);
+  ink_usize_set_add(compiler, scratch, seen, body);
   ink_usize_array_t* pending = NULL;
-  err = ink_usize_array_new(compiler, scratch, &pending);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  err = ink_usize_array_push(compiler, scratch, pending, body);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_memo_locations_group_word_array_t* groups = NULL;
-  err = ink_memo_locations_no_groups(compiler, arena, &groups);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  pending = ink_usize_array_new(compiler, scratch);
+  ink_usize_array_reserve(compiler, scratch, pending, 2);
+  ink_usize_array_push(compiler, scratch, pending, body);
+  ink_memo_locations_group_word_array_t* groups = ink_memo_locations_no_groups(compiler, arena);
   while (pending->len != 0) {
     INK_ASSERT(pending->len > 0);
     size_t last = pending->items[pending->len - 1];
     pending->len--;
     size_t i = last;
-    ink_ir_op_array_t* ops = self->ir->blocks->items[i].ops;
+    ink_ir_op_array_t* ops = self->ir->blocks.items[i].ops;
     for (size_t j = 0; j < ops->len; j++) {
       ink_ir_op_t op = ops->items[j];
       switch (op.tag) {
         case INK_IR_OP_CAPTURE_BEGIN:
-          err = ink_memo_locations_add_group(compiler, arena, groups, op.as.capture_begin.group);
-          if (err != NK_SUCCESS) {
-            goto leave;
-          }
+          ink_memo_locations_add_group(compiler, arena, groups, op.as.capture_begin.group);
           break;
         case INK_IR_OP_CAPTURE_END:
-          err = ink_memo_locations_add_group(compiler, arena, groups, op.as.capture_end.group);
-          if (err != NK_SUCCESS) {
-            goto leave;
-          }
+          ink_memo_locations_add_group(compiler, arena, groups, op.as.capture_end.group);
           break;
         case INK_IR_OP_CAPTURE_END_BACK:
-          err = ink_memo_locations_add_group(compiler, arena, groups, op.as.capture_end_back.group);
-          if (err != NK_SUCCESS) {
-            goto leave;
-          }
+          ink_memo_locations_add_group(compiler, arena, groups, op.as.capture_end_back.group);
           break;
         default:
           break;
       }
     }
-    ink_ir_term_t term = self->ir->blocks->items[i].term;
+    ink_ir_term_t term = self->ir->blocks.items[i].term;
     if (term.tag == INK_IR_TERM_REPEAT_END && term.as.repeat_end.repeat == k) {
       continue;
     }
     ink_usize_array_t* successors = NULL;
     if (term.tag == INK_IR_TERM_NEG_LOOK) {
-      err = ink_usize_array_new(compiler, scratch, &successors);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
-      err = ink_usize_array_push(compiler, scratch, successors, term.as.neg_look.after);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      successors = ink_usize_array_new(compiler, scratch);
+      ink_usize_array_reserve(compiler, scratch, successors, 2);
+      ink_usize_array_push(compiler, scratch, successors, term.as.neg_look.after);
     } else {
-      successors = self->successors->items[i];
+      successors = self->successors.items[i];
     }
     for (size_t j = 0; j < successors->len; j++) {
       size_t s = successors->items[j];
       if (!ink_usize_set_include(seen, s)) {
-        err = ink_usize_array_push(compiler, scratch, pending, s);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
+        ink_usize_array_push(compiler, scratch, pending, s);
       }
-      err = ink_usize_set_add(compiler, scratch, seen, s);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      ink_usize_set_add(compiler, scratch, seen, s);
     }
   }
-  *out_result = groups;
-  err = NK_SUCCESS;
-leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  returned = groups;
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
-static nk_error_t ink_memo_locations_groups_set_forward(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_memo_locations_t* self,
-  ink_memo_locations_group_word_array_t** out_result
-) {
-  nk_error_t err;
-  ink_memo_locations_group_word_array_t* groups = NULL;
-  err = ink_memo_locations_no_groups(compiler, arena, &groups);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+static ink_memo_locations_group_word_array_t*
+ink_memo_locations_groups_set_forward(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self) {
+  ink_memo_locations_group_word_array_t* groups = ink_memo_locations_no_groups(compiler, arena);
   for (size_t item = 0, count = (size_t)((int64_t)self->ir->num_captures + 1); item < count; item++) {
-    err = ink_memo_locations_add_group(compiler, arena, groups, item);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    ink_memo_locations_add_group(compiler, arena, groups, item);
   }
-  ink_ir_region_array_t* regions = self->ir->regions;
-  for (size_t i = 0; i < regions->len; i++) {
-    ink_ir_region_t region = regions->items[i];
+  for (size_t i = 0; i < self->ir->regions.len; i++) {
+    ink_ir_region_t region = self->ir->regions.items[i];
     ink_ir_region_kind_t kind = region.kind;
     if (kind.tag != INK_IR_REGION_KIND_CAPTURE_REGION) {
       continue;
     }
     size_t outer = region.parent;
-    while (outer != SIZE_MAX && !ink_memo_locations_look_or_subroutine(self->ir->regions->items[outer].kind)) {
-      outer = self->ir->regions->items[outer].parent;
+    while (outer != SIZE_MAX && !ink_memo_locations_look_or_subroutine(self->ir->regions.items[outer].kind)) {
+      outer = self->ir->regions.items[outer].parent;
     }
     if (outer != SIZE_MAX) {
       ink_memo_locations_delete_group(groups, kind.as.capture_region.group);
     }
   }
-  *out_result = groups;
-  return NK_SUCCESS;
+  return groups;
 }
 
-static nk_error_t ink_memo_locations_groups_set_in_subroutines(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_memo_locations_t* self,
-  ink_memo_locations_group_word_array_t** out_result
-) {
-  nk_error_t err;
-  ink_memo_locations_group_word_array_t* groups = NULL;
-  err = ink_memo_locations_no_groups(compiler, arena, &groups);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  ink_ir_region_array_t* regions = self->ir->regions;
-  for (size_t i = 0; i < regions->len; i++) {
-    ink_ir_region_t region = regions->items[i];
+static ink_memo_locations_group_word_array_t*
+ink_memo_locations_groups_set_in_subroutines(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self) {
+  ink_memo_locations_group_word_array_t* groups = ink_memo_locations_no_groups(compiler, arena);
+  for (size_t i = 0; i < self->ir->regions.len; i++) {
+    ink_ir_region_t region = self->ir->regions.items[i];
     ink_ir_region_kind_t kind = region.kind;
     if (kind.tag != INK_IR_REGION_KIND_CAPTURE_REGION) {
       continue;
     }
     size_t outer = region.parent;
-    while (outer != SIZE_MAX && self->ir->regions->items[outer].kind.tag != INK_IR_REGION_KIND_SUBROUTINE_REGION) {
-      outer = self->ir->regions->items[outer].parent;
+    while (outer != SIZE_MAX && self->ir->regions.items[outer].kind.tag != INK_IR_REGION_KIND_SUBROUTINE_REGION) {
+      outer = self->ir->regions.items[outer].parent;
     }
     if (outer != SIZE_MAX) {
-      err = ink_memo_locations_add_group(compiler, arena, groups, kind.as.capture_region.group);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+      ink_memo_locations_add_group(compiler, arena, groups, kind.as.capture_region.group);
     }
   }
-  *out_result = groups;
-  return NK_SUCCESS;
+  return groups;
 }
 
 static bool ink_memo_locations_look_or_subroutine(ink_ir_region_kind_t kind) {
@@ -1263,7 +924,7 @@ static bool ink_memo_locations_look_or_subroutine(ink_ir_region_kind_t kind) {
  * block `i`, at the depth of the calls there.
  */
 static bool ink_memo_locations_open(ink_memo_locations_t* self, size_t i, size_t n) {
-  ink_ir_op_array_t* ops = self->ir->blocks->items[i].ops;
+  ink_ir_op_array_t* ops = self->ir->blocks.items[i].ops;
   for (size_t j = 0; j < ops->len; j++) {
     ink_ir_op_t op = ops->items[j];
     switch (op.tag) {
@@ -1287,12 +948,12 @@ static bool ink_memo_locations_open(ink_memo_locations_t* self, size_t i, size_t
     }
   }
   size_t region = ink_memo_locations_start_region(self, i);
-  while (region != SIZE_MAX && !ink_memo_locations_look_or_subroutine(self->ir->regions->items[region].kind)) {
-    ink_ir_region_kind_t kind = self->ir->regions->items[region].kind;
+  while (region != SIZE_MAX && !ink_memo_locations_look_or_subroutine(self->ir->regions.items[region].kind)) {
+    ink_ir_region_kind_t kind = self->ir->regions.items[region].kind;
     if (kind.tag == INK_IR_REGION_KIND_CAPTURE_REGION && kind.as.capture_region.group == n) {
       return true;
     }
-    region = self->ir->regions->items[region].parent;
+    region = self->ir->regions.items[region].parent;
   }
   return false;
 }
@@ -1301,29 +962,24 @@ static bool ink_memo_locations_open(ink_memo_locations_t* self, size_t i, size_t
  * The least `most` groups that the matching from each block may read,
  * changing `own`; all of them would take the blocks times the groups.
  */
-static nk_error_t ink_memo_locations_reach(
+static ink_u32_array_array_t* ink_memo_locations_reach(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_memo_locations_t* self,
   ink_u32_array_array_t* own,
-  size_t most,
-  ink_u32_array_array_t** out_result
+  size_t most
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_u32_array_t* merged = NULL;
-  err = ink_u32_array_new(compiler, scratch, &merged);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_u32_array_array_t* returned = NULL;
+  ink_u32_array_t* merged = ink_u32_array_new(compiler, scratch);
   for (;;) {
     bool changed = false;
-    for (size_t k = 0, count = self->ir->blocks->len; k < count; k++) {
-      INK_ASSERT(self->ir->blocks->len >= 1);
-      INK_ASSERT(self->ir->blocks->len - 1 >= k);
-      size_t i = self->ir->blocks->len - 1 - k;
-      ink_usize_array_t* array = self->successors->items[i];
+    for (size_t k = 0, count = self->ir->blocks.len; k < count; k++) {
+      INK_ASSERT(self->ir->blocks.len >= 1);
+      INK_ASSERT(self->ir->blocks.len - 1 >= k);
+      size_t i = self->ir->blocks.len - 1 - k;
+      ink_usize_array_t* array = self->successors.items[i];
       for (size_t j = 0; j < array->len; j++) {
         size_t s = array->items[j];
         if (own->items[s]->len == 0) {
@@ -1333,10 +989,7 @@ static nk_error_t ink_memo_locations_reach(
           INK_ASSERT(merged->len > 0);
           merged->len--;
         }
-        err = ink_memo_locations_merge_least(compiler, scratch, merged, own->items[i], own->items[s], most);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
+        ink_memo_locations_merge_least(compiler, scratch, merged, own->items[i], own->items[s], most);
         if (ink_u32_array_equal(merged, own->items[i])) {
           continue;
         }
@@ -1347,10 +1000,7 @@ static nk_error_t ink_memo_locations_reach(
         }
         for (size_t m = 0; m < merged->len; m++) {
           uint32_t item = merged->items[m];
-          err = ink_u32_array_push(compiler, arena, own->items[i], item);
-          if (err != NK_SUCCESS) {
-            goto leave;
-          }
+          ink_u32_array_push(compiler, arena, own->items[i], item);
         }
         changed = true;
       }
@@ -1359,68 +1009,48 @@ static nk_error_t ink_memo_locations_reach(
       break;
     }
   }
-  *out_result = own;
-  err = NK_SUCCESS;
-leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  returned = own;
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
-static nk_error_t ink_memo_locations_location_of(
+static ink_memo_locations_location_optional_t ink_memo_locations_location_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_memo_locations_t* self,
   size_t region,
-  size_t head,
-  ink_memo_locations_location_optional_t* out_result
+  size_t head
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_memo_locations_dep_array_t* deps = NULL;
-  err = ink_memo_locations_dep_array_new(compiler, arena, &deps);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_usize_array_t* atomics = NULL;
-  err = ink_usize_array_new(compiler, scratch, &atomics);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_memo_locations_location_optional_t returned = (ink_memo_locations_location_optional_t){.present = false};
+  ink_memo_locations_dep_array_t* deps = ink_memo_locations_dep_array_new(compiler, arena);
+  ink_usize_array_t* atomics = ink_usize_array_new(compiler, scratch);
   if (head != SIZE_MAX) {
-    err = ink_memo_locations_add_count_dep(compiler, arena, self, deps, head, true);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
-    if (self->ir->repeats->items[head].checks_empty && self->ir->repeat_sets_groups->items[head]) {
-      err = ink_memo_locations_dep_array_push(
+    ink_memo_locations_add_count_dep(compiler, arena, self, deps, head, true);
+    if (self->ir->repeats->items[head].checks_empty && self->ir->repeat_sets_groups.items[head]) {
+      ink_memo_locations_dep_array_push(
         compiler,
         arena,
         deps,
         (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_EMPTY_SKIP, .index = head, .radix = 1}
       );
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
     }
   }
   while (region != SIZE_MAX) {
-    ink_ir_region_kind_t kind = self->ir->regions->items[region].kind;
+    ink_ir_region_kind_t kind = self->ir->regions.items[region].kind;
     switch (kind.tag) {
       case INK_IR_REGION_KIND_SUBROUTINE_REGION:
-        *out_result = (ink_memo_locations_location_optional_t){.present = false};
-        err = NK_SUCCESS;
+        returned = (ink_memo_locations_location_optional_t){.present = false};
         goto leave;
       case INK_IR_REGION_KIND_LOOKAROUND_REGION:
       {
-        ink_ir_look_t look = self->ir->looks->items[kind.as.lookaround_region.look];
+        ink_ir_look_t look = self->ir->looks.items[kind.as.lookaround_region.look];
         bool positive = look.positive;
         bool sets_groups = look.sets_groups;
-        err = ink_memo_locations_add_atomic_deps(compiler, arena, deps, atomics);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
+        ink_memo_locations_add_atomic_deps(compiler, arena, deps, atomics);
         INK_ASSERT(kind.as.lookaround_region.look != SIZE_MAX);
-        *out_result = (ink_memo_locations_location_optional_t){
+        returned = (ink_memo_locations_location_optional_t){
           .present = true,
           .value = (ink_memo_locations_location_t){
             .deps = deps,
@@ -1428,70 +1058,56 @@ static nk_error_t ink_memo_locations_location_of(
             .captures = positive && sets_groups,
           },
         };
-        err = NK_SUCCESS;
         goto leave;
       }
       case INK_IR_REGION_KIND_ATOMIC_REGION:
-        err = ink_usize_array_push(compiler, scratch, atomics, kind.as.atomic_region.atomic);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
+        ink_usize_array_push(compiler, scratch, atomics, kind.as.atomic_region.atomic);
         break;
       case INK_IR_REGION_KIND_REPEAT_REGION:
       {
         size_t k = kind.as.repeat_region.repeat;
-        err = ink_memo_locations_add_count_dep(compiler, arena, self, deps, k, false);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
+        ink_memo_locations_add_count_dep(compiler, arena, self, deps, k, false);
         if (self->ir->repeats->items[k].checks_empty) {
           uint32_t value = 0;
-          if (self->ir->repeat_sets_groups->items[k]) {
+          if (self->ir->repeat_sets_groups.items[k]) {
             value = INK_MEMO_LOCATIONS_EMPTY_SKIP;
           } else {
             value = INK_MEMO_LOCATIONS_EMPTY;
           }
-          err = ink_memo_locations_dep_array_push(
+          ink_memo_locations_dep_array_push(
             compiler,
             arena,
             deps,
             (ink_memo_locations_dep_t){.kind = value, .index = k, .radix = 1}
           );
-          if (err != NK_SUCCESS) {
-            goto leave;
-          }
         }
         break;
       }
       default:
         break;
     }
-    region = self->ir->regions->items[region].parent;
+    region = self->ir->regions.items[region].parent;
   }
-  err = ink_memo_locations_add_atomic_deps(compiler, arena, deps, atomics);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  *out_result = (ink_memo_locations_location_optional_t){
+  ink_memo_locations_add_atomic_deps(compiler, arena, deps, atomics);
+  returned = (ink_memo_locations_location_optional_t){
     .present = true,
     .value = (ink_memo_locations_location_t){.deps = deps, .look = SIZE_MAX, .captures = false},
   };
-  err = NK_SUCCESS;
 leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
-static nk_error_t ink_memo_locations_add_atomic_deps(
+static void ink_memo_locations_add_atomic_deps(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_memo_locations_dep_array_t* deps,
   ink_usize_array_t* atomics
 ) {
-  nk_error_t err;
   for (size_t item = 0, count = atomics->len; item < count; item++) {
     INK_ASSERT(atomics->len >= 1);
     INK_ASSERT(atomics->len - 1 >= item);
-    err = ink_memo_locations_dep_array_push(
+    ink_memo_locations_dep_array_push(
       compiler,
       arena,
       deps,
@@ -1501,11 +1117,7 @@ static nk_error_t ink_memo_locations_add_atomic_deps(
         .radix = 0,
       }
     );
-    if (err != NK_SUCCESS) {
-      return err;
-    }
   }
-  return NK_SUCCESS;
 }
 
 /**
@@ -1577,7 +1189,7 @@ ink_memo_locations_count_left(ink_memo_locations_t* self, ink_memo_locations_dep
  * upper bound; without one, the numbers from the lower bound are one key,
  * which the head always has.
  */
-static nk_error_t ink_memo_locations_add_count_dep(
+static void ink_memo_locations_add_count_dep(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_memo_locations_t* self,
@@ -1585,60 +1197,44 @@ static nk_error_t ink_memo_locations_add_count_dep(
   size_t k,
   bool head
 ) {
-  nk_error_t err;
   ink_ir_repetition_t repetition = self->ir->repeats->items[k];
   uint32_t min = repetition.min;
   uint64_t max = repetition.max;
   if (max != UINT64_MAX) {
-    err = ink_memo_locations_dep_array_push(
+    ink_memo_locations_dep_array_push(
       compiler,
       arena,
       deps,
       (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_COUNT, .index = k, .radix = ink_max_u32((uint32_t)max, 1)}
     );
-    if (err != NK_SUCCESS) {
-      return err;
-    }
   } else if (!(min == 0) && !head) {
-    err = ink_memo_locations_dep_array_push(
+    ink_memo_locations_dep_array_push(
       compiler,
       arena,
       deps,
       (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_COUNT, .index = k, .radix = (uint64_t)((int64_t)min + 1)}
     );
-    if (err != NK_SUCCESS) {
-      return err;
-    }
   }
-  return NK_SUCCESS;
 }
 
-static nk_error_t ink_memo_locations_no_groups(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_memo_locations_group_word_array_t** out_result
-) {
-  return ink_memo_locations_group_word_array_new(compiler, arena, out_result);
+static ink_memo_locations_group_word_array_t*
+ink_memo_locations_no_groups(ink_compiler_t* compiler, ink_arena_t* arena) {
+  return ink_memo_locations_group_word_array_new(compiler, arena);
 }
 
-static nk_error_t ink_memo_locations_add_group(
+static void ink_memo_locations_add_group(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_memo_locations_group_word_array_t* groups,
   size_t n
 ) {
-  nk_error_t err;
   while (groups->len <= n / INK_MEMO_LOCATIONS_WORD_BITS) {
-    err = ink_memo_locations_group_word_array_push(compiler, arena, groups, (ink_memo_locations_group_word_t){{0}});
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    ink_memo_locations_group_word_array_push(compiler, arena, groups, (ink_memo_locations_group_word_t){{0}});
   }
   groups->items[n / INK_MEMO_LOCATIONS_WORD_BITS] = ink_memo_locations_group_word_or(
     groups->items[n / INK_MEMO_LOCATIONS_WORD_BITS],
     ink_memo_locations_group_word_bit(n % INK_MEMO_LOCATIONS_WORD_BITS)
   );
-  return NK_SUCCESS;
 }
 
 static void ink_memo_locations_delete_group(ink_memo_locations_group_word_array_t* groups, size_t n) {
@@ -1664,7 +1260,7 @@ static bool ink_memo_locations_group(ink_memo_locations_group_word_array_t* grou
   );
 }
 
-static nk_error_t ink_memo_locations_add_numbers(
+static void ink_memo_locations_add_numbers(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_u32_array_t* groups,
@@ -1672,9 +1268,8 @@ static nk_error_t ink_memo_locations_add_numbers(
   ink_memo_locations_group_word_t word,
   size_t most
 ) {
-  nk_error_t err;
   if (ink_memo_locations_group_word_zero_bits(word)) {
-    return NK_SUCCESS;
+    return;
   }
   for (size_t bit = 0, count = INK_MEMO_LOCATIONS_WORD_BITS; bit < count; bit++) {
     if (groups->len >= most) {
@@ -1684,13 +1279,9 @@ static nk_error_t ink_memo_locations_add_numbers(
       INK_ASSERT(INK_MEMO_LOCATIONS_WORD_BITS == 0 || k <= SIZE_MAX / INK_MEMO_LOCATIONS_WORD_BITS);
       INK_ASSERT(k * INK_MEMO_LOCATIONS_WORD_BITS <= SIZE_MAX - bit);
       INK_ASSERT(k * INK_MEMO_LOCATIONS_WORD_BITS + bit <= UINT32_MAX);
-      err = ink_u32_array_push(compiler, arena, groups, (uint32_t)(k * INK_MEMO_LOCATIONS_WORD_BITS + bit));
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+      ink_u32_array_push(compiler, arena, groups, (uint32_t)(k * INK_MEMO_LOCATIONS_WORD_BITS + bit));
     }
   }
-  return NK_SUCCESS;
 }
 
 /**
@@ -1703,30 +1294,50 @@ typedef struct {
 /**
  * Whether an item satisfies the condition of the block of `bsearch_index` in `insert_least`.
  */
-static bool ink_memo_locations_insert_least_block(const void* element, void* context) {
+static inline bool ink_memo_locations_insert_least_block(
+  const uint32_t* element,
+  const ink_memo_locations_insert_least_block_context_t* context
+) {
   const ink_memo_locations_insert_least_block_context_t* captured = context;
   uint32_t n = captured->n;
-  uint32_t item = *(const uint32_t*)element;
+  uint32_t item = *element;
   return item >= n;
 }
 
-static nk_error_t ink_memo_locations_insert_least(
+/**
+ * The index of the first of `items` that satisfies the block, or `len` if none does.
+ */
+static inline size_t ink_memo_locations_insert_least_block_index(
+  const uint32_t* items,
+  size_t len,
+  const ink_memo_locations_insert_least_block_context_t* context
+) {
+  size_t low = 0;
+  size_t high = len;
+  while (low < high) {
+    size_t middle = low + (high - low) / 2;
+    if (ink_memo_locations_insert_least_block(&items[middle], context)) {
+      high = middle;
+    } else {
+      low = middle + 1;
+    }
+  }
+  return low;
+}
+
+static void ink_memo_locations_insert_least(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_u32_array_t* groups,
   uint32_t n,
   size_t most
 ) {
-  nk_error_t err;
   ink_memo_locations_insert_least_block_context_t context = {.n = n};
-  size_t i = ink_u32_array_bsearch_index(groups, ink_memo_locations_insert_least_block, &context);
+  size_t i = ink_memo_locations_insert_least_block_index(groups->items, groups->len, &context);
   if (i == most || (i < groups->len && groups->items[i] == n)) {
-    return NK_SUCCESS;
+    return;
   }
-  err = ink_u32_array_push(compiler, arena, groups, n);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  ink_u32_array_push(compiler, arena, groups, n);
   INK_ASSERT(groups->len >= 1);
   size_t k = groups->len - 1;
   while (k > i) {
@@ -1740,10 +1351,9 @@ static nk_error_t ink_memo_locations_insert_least(
     INK_ASSERT(groups->len > 0);
     groups->len--;
   }
-  return NK_SUCCESS;
 }
 
-static nk_error_t ink_memo_locations_merge_least(
+static void ink_memo_locations_merge_least(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_u32_array_t* merged,
@@ -1751,7 +1361,6 @@ static nk_error_t ink_memo_locations_merge_least(
   ink_u32_array_t* b,
   size_t most
 ) {
-  nk_error_t err;
   size_t i = 0;
   size_t j = 0;
   while (merged->len < most && (i < a->len || j < b->len)) {
@@ -1760,50 +1369,33 @@ static nk_error_t ink_memo_locations_merge_least(
         INK_ASSERT(j <= SIZE_MAX - 1);
         j += 1;
       }
-      err = ink_u32_array_push(compiler, arena, merged, a->items[i]);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+      ink_u32_array_push(compiler, arena, merged, a->items[i]);
       INK_ASSERT(i <= SIZE_MAX - 1);
       i += 1;
     } else {
-      err = ink_u32_array_push(compiler, arena, merged, b->items[j]);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+      ink_u32_array_push(compiler, arena, merged, b->items[j]);
       INK_ASSERT(j <= SIZE_MAX - 1);
       j += 1;
     }
   }
-  return NK_SUCCESS;
 }
 
-static nk_error_t ink_memo_locations_least_but(
+static ink_u32_array_t* ink_memo_locations_least_but(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_u32_array_t* groups,
   ink_u32_array_t* skipped,
-  size_t most,
-  ink_u32_array_t** out_result
+  size_t most
 ) {
-  nk_error_t err;
-  ink_u32_array_t* numbers = NULL;
-  err = ink_u32_array_new(compiler, arena, &numbers);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  ink_u32_array_t* numbers = ink_u32_array_new(compiler, arena);
   for (size_t i = 0; i < groups->len; i++) {
     uint32_t n = groups->items[i];
     if (numbers->len == most) {
       break;
     }
     if (!ink_u32_array_include(skipped, n)) {
-      err = ink_u32_array_push(compiler, arena, numbers, n);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+      ink_u32_array_push(compiler, arena, numbers, n);
     }
   }
-  *out_result = numbers;
-  return NK_SUCCESS;
+  return numbers;
 }

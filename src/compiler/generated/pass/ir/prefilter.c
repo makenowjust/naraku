@@ -4,74 +4,61 @@
 #include <naraku/internal/compiler.h>
 
 static bool ink_prefilter_byte_sets_ascii_compatible(ink_prefilter_byte_sets_t* self);
-static nk_error_t ink_prefilter_byte_sets_append_bytes(
+static void ink_prefilter_byte_sets_append_bytes(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_first_bytes_byte_set_array_t* sets,
   ink_u8_array_t* bytes,
   size_t max
 );
-static nk_error_t ink_prefilter_byte_sets_append_fold(
+static bool ink_prefilter_byte_sets_append_fold(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_byte_sets_t* self,
   ink_first_bytes_byte_set_array_t* sets,
   size_t fold_str,
   size_t fold,
-  size_t max,
-  bool* out_result
+  size_t max
 );
-static nk_error_t ink_prefilter_byte_sets_fold_variants(
+static ink_u8_array_array_t* ink_prefilter_byte_sets_fold_variants(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_byte_sets_t* self,
   size_t fold_str,
   size_t fold,
-  size_t i,
-  ink_u8_array_array_t** out_result
+  size_t i
 );
-static nk_error_t
-ink_prefilter_rows_recycle_rows(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_rows_t* self);
-static nk_error_t ink_prefilter_rows_new_row(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_prefilter_rows_t* self,
-  ink_first_bytes_byte_set_array_t** out_result
-);
+static void ink_prefilter_rows_recycle_rows(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_rows_t* self);
+static ink_first_bytes_byte_set_array_t*
+ink_prefilter_rows_new_row(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_rows_t* self);
 static bool ink_prefilter_rows_own_rows(ink_prefilter_rows_t* self, size_t block, ink_lengths_length_t pos);
-static nk_error_t ink_prefilter_rows_scan(
+static ink_lengths_length_optional_t ink_prefilter_rows_scan(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_rows_t* self,
   ink_ir_op_array_t* ops,
-  ink_lengths_length_t pos,
-  ink_lengths_length_optional_t* out_result
+  ink_lengths_length_t pos
 );
-static nk_error_t ink_prefilter_rows_resume_row(
+static void ink_prefilter_rows_resume_row(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_rows_t* self,
-  ink_prefilter_rows_frame_t frame
+  const ink_prefilter_rows_frame_t* frame
 );
-static nk_error_t ink_prefilter_rows_scan_op(
+static ink_lengths_length_t ink_prefilter_rows_scan_op(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_rows_t* self,
   ink_ir_op_t op,
-  ink_lengths_length_t pos,
-  ink_lengths_length_t* out_result
+  ink_lengths_length_t pos
 );
 static ink_lengths_length_t ink_prefilter_rows_add(ink_lengths_length_t pos, ink_lengths_length_t len);
-static nk_error_t ink_prefilter_rows_flush(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_rows_t* self);
-static nk_error_t ink_prefilter_literals_joins(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_prefilter_literals_t* self,
-  ink_bool_array_t** out_result
-);
+static void ink_prefilter_rows_flush(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_rows_t* self);
+static ink_bool_array_t*
+ink_prefilter_literals_joins(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_literals_t* self);
 static void ink_prefilter_literals_enter(ink_bool_array_t* entered, ink_bool_array_t* joins, size_t block);
 static bool ink_prefilter_literals_begins_with(ink_u8_array_t* literal, ink_u8_array_t* prefix);
-static nk_error_t ink_prefilter_literals_paths(
+static void ink_prefilter_literals_paths(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_literals_t* self,
@@ -80,7 +67,7 @@ static nk_error_t ink_prefilter_literals_paths(
   ink_u8_array_t* prefix,
   size_t budget
 );
-static nk_error_t ink_prefilter_literals_paths_after(
+static void ink_prefilter_literals_paths_after(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_literals_t* self,
@@ -88,85 +75,63 @@ static nk_error_t ink_prefilter_literals_paths_after(
   ink_u8_array_t* prefix,
   size_t budget
 );
-static nk_error_t ink_prefilter_literals_spell(
+static bool ink_prefilter_literals_spell(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_literals_t* self,
   ink_u8_array_t* prefix,
   ink_first_bytes_byte_set_array_t* sets,
-  size_t budget,
-  bool* out_result
+  size_t budget
 );
 static uint32_t ink_prefilter_reader_bound(size_t value);
-static nk_error_t ink_prefilter_reader_max_to_end(
+static uint32_t
+ink_prefilter_reader_max_to_end(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_reader_t* self);
+static bool ink_prefilter_reader_starts_with(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
-  uint32_t* out_result
-);
-static nk_error_t ink_prefilter_reader_starts_with(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_prefilter_reader_t* self,
-  ink_ir_assertion_t kind,
-  bool* out_result
+  ink_ir_assertion_t kind
 );
 static ink_prefilter_reader_meeting_t ink_prefilter_reader_meets_first(ink_ir_op_array_t* ops, ink_ir_assertion_t kind);
-static nk_error_t ink_prefilter_reader_push_next_blocks(
+static bool ink_prefilter_reader_push_next_blocks(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
   ink_usize_array_t* queue,
-  ink_ir_term_t term,
-  bool* out_result
+  ink_ir_term_t term
 );
-static nk_error_t ink_prefilter_reader_dot_star(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_prefilter_reader_t* self,
-  ink_prefilter_reader_dot_star_t* out_result
-);
+static ink_prefilter_reader_dot_star_t
+ink_prefilter_reader_dot_star(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_reader_t* self);
 static bool ink_prefilter_reader_before_dot_star(ink_ir_op_t op);
-static nk_error_t ink_prefilter_reader_dot_star_dot(
+static ink_ir_op_t ink_prefilter_reader_dot_star_dot(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
-  size_t block,
-  ink_ir_op_t* out_result
+  size_t block
 );
-static nk_error_t ink_prefilter_reader_predecessors_of(
+static ink_usize_array_t* ink_prefilter_reader_predecessors_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
-  size_t block,
-  ink_usize_array_t** out_result
+  size_t block
 );
-static nk_error_t ink_prefilter_reader_referenced(
+static bool ink_prefilter_reader_referenced(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
-  uint32_t group,
-  bool* out_result
+  uint32_t group
 );
-static nk_error_t ink_prefilter_reader_referenced_groups(
+static ink_u32_set_t*
+ink_prefilter_reader_referenced_groups(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_reader_t* self);
+static ink_prefilter_reader_needle_optional_t
+ink_prefilter_reader_best_needle(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_reader_t* self);
+static void ink_prefilter_reader_consider_row(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
-  ink_u32_set_t** out_result
+  const ink_prefilter_rows_row_t* row
 );
-static nk_error_t ink_prefilter_reader_best_needle(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_prefilter_reader_t* self,
-  ink_prefilter_reader_needle_optional_t* out_result
-);
-static nk_error_t ink_prefilter_reader_consider_row(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_prefilter_reader_t* self,
-  ink_prefilter_rows_row_t row
-);
-static nk_error_t ink_prefilter_reader_consider(
+static void ink_prefilter_reader_consider(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
@@ -184,7 +149,7 @@ static bool ink_prefilter_reader_better(
   size_t size,
   size_t min,
   size_t max,
-  ink_prefilter_reader_needle_t best,
+  const ink_prefilter_reader_needle_t* best,
   uint64_t best_value
 );
 static uint64_t ink_prefilter_reader_spread(size_t min, size_t max);
@@ -199,119 +164,84 @@ static uint64_t ink_prefilter_reader_value_of(
 );
 static uint64_t ink_prefilter_reader_value_of_set(ink_prefilter_reader_t* self, ink_first_bytes_byte_set_t set);
 static uint64_t ink_prefilter_reader_log2(size_t n);
-static nk_error_t ink_prefilter_reader_needle_fields(
+static ink_prefilter_reader_needle_fields_t ink_prefilter_reader_needle_fields(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
-  ink_prefilter_reader_needle_optional_t needle,
-  ink_prefilter_reader_needle_fields_t* out_result
+  ink_prefilter_reader_needle_optional_t needle
 );
-static nk_error_t ink_prefilter_reader_pack_sets(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_first_bytes_byte_set_array_t* sets,
-  ink_u8_array_t** out_result
-);
-static nk_error_t ink_prefilter_reader_literals_of(
+static ink_u8_array_t*
+ink_prefilter_reader_pack_sets(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_byte_set_array_t* sets);
+static ink_u8_array_array_t* ink_prefilter_reader_literals_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
-  ink_prefilter_reader_needle_optional_t best,
-  ink_u8_array_array_t** out_result
+  ink_prefilter_reader_needle_optional_t best
 );
 static uint64_t ink_prefilter_reader_literal_value(ink_prefilter_reader_t* self, ink_u8_array_t* literal);
 static bool ink_prefilter_reader_few_first_bytes(ink_prefilter_reader_t* self);
-static nk_error_t ink_prefilter_reader_pack_literals(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_u8_array_array_t* literals,
-  ink_u8_array_t** out_result
-);
-static nk_error_t ink_prefilter_reader_loop_before_needle(
+static ink_u8_array_t*
+ink_prefilter_reader_pack_literals(ink_compiler_t* compiler, ink_arena_t* arena, ink_u8_array_array_t* literals);
+static bool ink_prefilter_reader_loop_before_needle(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
-  ink_prefilter_reader_needle_optional_t needle,
-  bool* out_result
+  ink_prefilter_reader_needle_optional_t needle
 );
-static nk_error_t ink_prefilter_reader_loop_exit(
+static size_t ink_prefilter_reader_loop_exit(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
-  ink_first_bytes_byte_set_t bytes,
-  size_t* out_result
+  ink_first_bytes_byte_set_t bytes
 );
-static nk_error_t ink_prefilter_reader_loop_body(
+static bool ink_prefilter_reader_loop_body(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
   size_t body,
   size_t head,
-  ink_first_bytes_byte_set_t bytes,
-  bool* out_result
+  ink_first_bytes_byte_set_t bytes
 );
-static nk_error_t ink_prefilter_reader_loop_op(
+static bool ink_prefilter_reader_loop_op(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
   ink_ir_op_t op,
-  ink_first_bytes_byte_set_t bytes,
-  bool* out_result
+  ink_first_bytes_byte_set_t bytes
 );
-static nk_error_t ink_prefilter_reader_reads_first(
+static bool ink_prefilter_reader_reads_first(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
   size_t block,
-  ink_first_bytes_byte_set_array_t* sets,
-  bool* out_result
+  ink_first_bytes_byte_set_array_t* sets
 );
-static nk_error_t ink_prefilter_reader_head_table(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_prefilter_reader_t* self,
-  ink_u8_array_t** out_result
-);
-static nk_error_t ink_prefilter_reader_bits_table(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_first_bytes_byte_set_t first,
-  ink_u8_array_t** out_result
-);
-static nk_error_t ink_prefilter_reader_single_byte(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_prefilter_reader_t* self,
-  ink_prefilter_reader_needle_optional_t* out_result
-);
+static ink_u8_array_t*
+ink_prefilter_reader_head_table(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_reader_t* self);
+static ink_u8_array_t*
+ink_prefilter_reader_bits_table(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_byte_set_t first);
+static ink_prefilter_reader_needle_optional_t
+ink_prefilter_reader_single_byte(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_reader_t* self);
 static uint8_t ink_prefilter_reader_rank(ink_prefilter_reader_t* self, uint8_t byte);
 
-nk_error_t ink_prefilter_of(
+ink_prefilter_fields_t ink_prefilter_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_ir_t* ir,
   const nk_encoding_t* enc,
   ink_first_bytes_t* first_bytes,
-  ink_first_bytes_t* first_units,
-  ink_prefilter_fields_t* out_result
+  ink_first_bytes_t* first_units
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  void* allocated = NULL;
-  err = ink_compiler_alloc(compiler, scratch, sizeof(ink_prefilter_reader_t), &allocated);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_prefilter_reader_t* reader = (ink_prefilter_reader_t*)allocated;
+  ink_prefilter_fields_t returned = (ink_prefilter_fields_t){0};
+  ink_prefilter_reader_t* reader =
+    (ink_prefilter_reader_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_prefilter_reader_t));
   *reader = (ink_prefilter_reader_t){0};
-  err = ink_prefilter_reader_init(compiler, scratch, reader, ir, enc, first_bytes, first_units);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  err = ink_prefilter_reader_fields(compiler, arena, reader, out_result);
-leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_prefilter_reader_init(compiler, scratch, reader, ir, enc, first_bytes, first_units);
+  returned = ink_prefilter_reader_fields(compiler, arena, reader);
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
 ink_prefilter_fields_t ink_prefilter_none(void) {
@@ -393,18 +323,8 @@ size_t ink_prefilter_next_block(ink_ir_t* ir, ink_ir_term_t term) {
   }
 }
 
-nk_error_t ink_prefilter_bytes_of(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_first_bytes_byte_set_t set,
-  ink_u8_array_t** out_result
-) {
-  nk_error_t err;
-  ink_u8_array_t* bytes = NULL;
-  err = ink_u8_array_new_filled(compiler, arena, ink_first_bytes_byte_set_count(set), 0, &bytes);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+ink_u8_array_t* ink_prefilter_bytes_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_byte_set_t set) {
+  ink_u8_array_t* bytes = ink_u8_array_new_filled(compiler, arena, ink_first_bytes_byte_set_count(set), 0);
   if (bytes->len > INK_PREFILTER_MAX_SPARSE_BYTES) {
     size_t byte = 0;
     for (size_t i = 0, count = bytes->len; i < count; i++) {
@@ -417,8 +337,7 @@ nk_error_t ink_prefilter_bytes_of(
       INK_ASSERT(byte <= SIZE_MAX - 1);
       byte += 1;
     }
-    *out_result = bytes;
-    return NK_SUCCESS;
+    return bytes;
   }
   ink_first_bytes_byte_set_t rest = set;
   size_t i = bytes->len;
@@ -430,8 +349,7 @@ nk_error_t ink_prefilter_bytes_of(
     bytes->items[i] = (uint8_t)(ink_first_bytes_byte_set_bit_length(rest) - 1);
     rest = ink_first_bytes_byte_set_xor(rest, ink_first_bytes_byte_set_bit(bytes->items[i]));
   }
-  *out_result = bytes;
-  return NK_SUCCESS;
+  return bytes;
 }
 
 void ink_prefilter_byte_sets_init(
@@ -445,61 +363,40 @@ void ink_prefilter_byte_sets_init(
   self->lengths = lengths;
 }
 
-nk_error_t ink_prefilter_byte_sets_of(
+ink_prefilter_known_t ink_prefilter_byte_sets_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_byte_sets_t* self,
   ink_ir_op_t op,
-  size_t max,
-  ink_prefilter_known_t* out_result
+  size_t max
 ) {
-  nk_error_t err;
-  ink_first_bytes_byte_set_array_t* sets = NULL;
-  err = ink_first_bytes_byte_set_array_new(compiler, arena, &sets);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  bool all = false;
-  err = ink_prefilter_byte_sets_append(compiler, arena, self, sets, op, max, &all);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  *out_result = (ink_prefilter_known_t){.sets = sets, .all = all};
-  return NK_SUCCESS;
+  ink_first_bytes_byte_set_array_t* sets = ink_first_bytes_byte_set_array_new(compiler, arena);
+  bool all = ink_prefilter_byte_sets_append(compiler, arena, self, sets, op, max);
+  return (ink_prefilter_known_t){.sets = sets, .all = all};
 }
 
-nk_error_t ink_prefilter_byte_sets_append(
+bool ink_prefilter_byte_sets_append(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_byte_sets_t* self,
   ink_first_bytes_byte_set_array_t* sets,
   ink_ir_op_t op,
-  size_t max,
-  bool* out_result
+  size_t max
 ) {
-  nk_error_t err;
   switch (op.tag) {
     case INK_IR_OP_STR:
     {
       ink_u8_array_t* bytes = self->ir->strs->items[op.as.str.str];
-      err = ink_prefilter_byte_sets_append_bytes(compiler, arena, sets, bytes, max);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
-      *out_result = bytes->len <= max;
-      return NK_SUCCESS;
+      ink_prefilter_byte_sets_append_bytes(compiler, arena, sets, bytes, max);
+      return bytes->len <= max;
     }
     case INK_IR_OP_CHAR_SET:
     {
       size_t first = sets->len;
-      err = ink_prefilter_byte_sets_append_set(compiler, arena, self, sets, op.as.char_set.set);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+      ink_prefilter_byte_sets_append_set(compiler, arena, self, sets, op.as.char_set.set);
       INK_ASSERT(sets->len >= first);
       if (sets->len - first <= max) {
-        *out_result = sets->len != first;
-        return NK_SUCCESS;
+        return sets->len != first;
       }
       for (;;) {
         INK_ASSERT(sets->len >= first);
@@ -509,8 +406,7 @@ nk_error_t ink_prefilter_byte_sets_append(
         INK_ASSERT(sets->len > 0);
         sets->len--;
       }
-      *out_result = false;
-      return NK_SUCCESS;
+      return false;
     }
     case INK_IR_OP_STR_FOLD:
       return ink_prefilter_byte_sets_append_fold(
@@ -520,66 +416,43 @@ nk_error_t ink_prefilter_byte_sets_append(
         sets,
         op.as.str_fold.fold_str,
         op.as.str_fold.fold,
-        max,
-        out_result
+        max
       );
     default:
-      *out_result = false;
-      return NK_SUCCESS;
+      return false;
   }
 }
 
-nk_error_t ink_prefilter_byte_sets_of_set(
+ink_first_bytes_byte_set_array_t* ink_prefilter_byte_sets_of_set(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_byte_sets_t* self,
-  size_t set,
-  ink_first_bytes_byte_set_array_t** out_result
+  size_t set
 ) {
-  nk_error_t err;
-  ink_first_bytes_byte_set_array_t* sets = NULL;
-  err = ink_first_bytes_byte_set_array_new(compiler, arena, &sets);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = ink_prefilter_byte_sets_append_set(compiler, arena, self, sets, set);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  *out_result = sets;
-  return NK_SUCCESS;
+  ink_first_bytes_byte_set_array_t* sets = ink_first_bytes_byte_set_array_new(compiler, arena);
+  ink_prefilter_byte_sets_append_set(compiler, arena, self, sets, set);
+  return sets;
 }
 
-nk_error_t ink_prefilter_byte_sets_append_set(
+void ink_prefilter_byte_sets_append_set(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_byte_sets_t* self,
   ink_first_bytes_byte_set_array_t* sets,
   size_t set
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_range_array_t* ranges = self->ir->sets->items[set];
   if (ranges->len == 0 || ranges->items[0].first == 0) {
-    err = NK_SUCCESS;
     goto leave;
   }
   if (ranges->len == 1 && ranges->items[0].first == ranges->items[0].last) {
-    ink_u8_array_t* char_ = NULL;
-    err = ink_prefilter_byte_sets_encode(compiler, scratch, self, ranges->items[0].first, &char_);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
-    err = ink_prefilter_byte_sets_append_bytes(compiler, arena, sets, char_, char_->len);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
-    err = NK_SUCCESS;
+    ink_u8_array_t* char_ = ink_prefilter_byte_sets_encode(compiler, scratch, self, ranges->items[0].first);
+    ink_prefilter_byte_sets_append_bytes(compiler, arena, sets, char_, char_->len);
     goto leave;
   }
   if (!(ink_prefilter_byte_sets_ascii_compatible(self) && ranges->items[ranges->len - 1].last <= 0x7F)) {
-    err = NK_SUCCESS;
     goto leave;
   }
   ink_first_bytes_byte_set_t bytes = (ink_first_bytes_byte_set_t){{0}};
@@ -592,93 +465,70 @@ nk_error_t ink_prefilter_byte_sets_append_set(
       code += 1;
     }
   }
-  err = ink_first_bytes_byte_set_array_push(compiler, arena, sets, bytes);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  err = NK_SUCCESS;
+  ink_first_bytes_byte_set_array_push(compiler, arena, sets, bytes);
 leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_arena_release(scratch, scratch_mark);
 }
 
-nk_error_t ink_prefilter_byte_sets_encode(
+ink_u8_array_t* ink_prefilter_byte_sets_encode(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_byte_sets_t* self,
-  uint32_t code,
-  ink_u8_array_t** out_result
+  uint32_t code
 ) {
-  nk_error_t err;
   size_t cap = NK_SCHEME_MAX_CHAR_LEN;
   ink_u8_array_t* bytes = NULL;
-  err = ink_u8_array_new_capacity(compiler, arena, cap, &bytes);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  bytes = ink_u8_array_new_capacity(compiler, arena, cap);
   nk_encode_t result = nk_scheme_encode(self->enc->scheme, code, bytes->items, cap);
   bytes->len = result.written < cap ? result.written : cap;
+  ink_u8_array_t* value = NULL;
   if (result.status == NK_ENCODE_OK) {
-    *out_result = bytes;
+    value = bytes;
   } else {
-    err = ink_u8_array_new(compiler, arena, out_result);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    value = ink_u8_array_new(compiler, arena);
   }
-  return NK_SUCCESS;
+  return value;
 }
 
 static bool ink_prefilter_byte_sets_ascii_compatible(ink_prefilter_byte_sets_t* self) {
   return (nk_scheme_info(self->enc->scheme)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
 }
 
-static nk_error_t ink_prefilter_byte_sets_append_bytes(
+static void ink_prefilter_byte_sets_append_bytes(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_first_bytes_byte_set_array_t* sets,
   ink_u8_array_t* bytes,
   size_t max
 ) {
-  nk_error_t err;
   for (size_t item = 0, count = ink_min_usize(bytes->len, max); item < count; item++) {
-    err = ink_first_bytes_byte_set_array_push(compiler, arena, sets, ink_first_bytes_byte_set_bit(bytes->items[item]));
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    ink_first_bytes_byte_set_array_push(compiler, arena, sets, ink_first_bytes_byte_set_bit(bytes->items[item]));
   }
-  return NK_SUCCESS;
 }
 
-static nk_error_t ink_prefilter_byte_sets_append_fold(
+static bool ink_prefilter_byte_sets_append_fold(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_byte_sets_t* self,
   ink_first_bytes_byte_set_array_t* sets,
   size_t fold_str,
   size_t fold,
-  size_t max,
-  bool* out_result
+  size_t max
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  bool returned = false;
   size_t first = sets->len;
   for (size_t i = 0, count = self->ir->fold_strs->items[fold_str]->len; i < count; i++) {
-    ink_u8_array_array_t* encoded = NULL;
-    err = ink_prefilter_byte_sets_fold_variants(compiler, scratch, self, fold_str, fold, i, &encoded);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_u8_array_array_t* encoded = ink_prefilter_byte_sets_fold_variants(compiler, scratch, self, fold_str, fold, i);
     if (encoded->len == 0) {
-      *out_result = false;
-      err = NK_SUCCESS;
+      returned = false;
       goto leave;
     }
     for (size_t j = 0, count_2 = encoded->items[0]->len; j < count_2; j++) {
       INK_ASSERT(sets->len >= first);
       if (sets->len - first == max) {
-        *out_result = false;
-        err = NK_SUCCESS;
+        returned = false;
         goto leave;
       }
       ink_first_bytes_byte_set_t set = (ink_first_bytes_byte_set_t){{0}};
@@ -686,36 +536,28 @@ static nk_error_t ink_prefilter_byte_sets_append_fold(
         ink_u8_array_t* item = encoded->items[k];
         set = ink_first_bytes_byte_set_or(set, ink_first_bytes_byte_set_bit(item->items[j]));
       }
-      err = ink_first_bytes_byte_set_array_push(compiler, arena, sets, set);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      ink_first_bytes_byte_set_array_push(compiler, arena, sets, set);
     }
   }
-  *out_result = true;
-  err = NK_SUCCESS;
+  returned = true;
 leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
-static nk_error_t ink_prefilter_byte_sets_fold_variants(
+static ink_u8_array_array_t* ink_prefilter_byte_sets_fold_variants(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_byte_sets_t* self,
   size_t fold_str,
   size_t fold,
-  size_t i,
-  ink_u8_array_array_t** out_result
+  size_t i
 ) {
-  nk_error_t err;
   if (self->ir->fold_strs->items[fold_str]->items[i] == 0) {
-    return ink_u8_array_array_new(compiler, arena, out_result);
+    return ink_u8_array_array_new(compiler, arena);
   }
-  ink_lengths_fold_option_array_t* options = NULL;
-  err = ink_lengths_fold_options(compiler, arena, self->lengths, fold_str, fold, i, &options);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  ink_lengths_fold_option_array_t* options =
+    ink_lengths_fold_options(compiler, arena, self->lengths, fold_str, fold, i);
   bool either = options->len == 0;
   if (!either) {
     bool found = false;
@@ -730,20 +572,14 @@ static nk_error_t ink_prefilter_byte_sets_fold_variants(
     either = found;
   }
   if (either) {
-    return ink_u8_array_array_new(compiler, arena, out_result);
+    return ink_u8_array_array_new(compiler, arena);
   }
-  ink_u8_array_array_t* encoded = NULL;
-  err = ink_u8_array_array_new(compiler, arena, &encoded);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  for (size_t j = 0; j < options->len; j++) {
+  ink_u8_array_array_t* encoded = ink_u8_array_array_new_sized(compiler, arena, options->len);
+  for (size_t j = 0; j < encoded->len; j++) {
     ink_lengths_fold_option_t item = options->items[j];
-    err = ink_u8_array_array_push(compiler, arena, encoded, item.bytes);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    encoded->items[j] = item.bytes;
   }
+  ink_u8_array_array_t* value = NULL;
   bool all = true;
   for (size_t j = 0; j < encoded->len; j++) {
     ink_u8_array_t* item = encoded->items[j];
@@ -753,17 +589,14 @@ static nk_error_t ink_prefilter_byte_sets_fold_variants(
     }
   }
   if (all) {
-    *out_result = encoded;
+    value = encoded;
   } else {
-    err = ink_u8_array_array_new(compiler, arena, out_result);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    value = ink_u8_array_array_new(compiler, arena);
   }
-  return NK_SUCCESS;
+  return value;
 }
 
-nk_error_t ink_prefilter_rows_init(
+void ink_prefilter_rows_init(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_rows_t* self,
@@ -771,66 +604,36 @@ nk_error_t ink_prefilter_rows_init(
   ink_lengths_t* lengths,
   ink_prefilter_byte_sets_t* byte_sets
 ) {
-  nk_error_t err;
   self->ir = ir;
   self->lengths = lengths;
   self->byte_sets = byte_sets;
-  err = ink_bool_array_new_filled(compiler, arena, ir->blocks->len, false, &self->required);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  ink_bool_array_fill(compiler, arena, &self->required, ir->blocks.len, false);
   ink_usize_array_t* required_blocks = lengths->required_blocks;
   for (size_t i = 0; i < required_blocks->len; i++) {
     size_t item = required_blocks->items[i];
-    self->required->items[item] = true;
+    self->required.items[item] = true;
   }
-  err = ink_prefilter_rows_row_array_new(compiler, arena, &self->rows);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = ink_first_bytes_byte_set_array_new(compiler, arena, &self->row);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  self->rows = (ink_prefilter_rows_row_array_t){NULL, 0, 0};
+  self->row = ink_first_bytes_byte_set_array_new(compiler, arena);
   self->row_pos = (ink_lengths_length_t){.min = 0, .max = 0};
   self->full = false;
   // Reused so that the scans of all the blocks take the space of one.
-  err = ink_first_bytes_byte_set_array_array_new(compiler, arena, &self->spare);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = ink_prefilter_rows_frame_array_new(compiler, arena, &self->frames);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = ink_usize_array_new_filled(compiler, arena, ir->blocks->len, 0, &self->scanned);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  self->spare = (ink_first_bytes_byte_set_array_array_t){NULL, 0, 0};
+  self->frames = (ink_prefilter_rows_frame_array_t){NULL, 0, 0};
+  ink_usize_array_fill(compiler, arena, &self->scanned, ir->blocks.len, 0);
   self->scans = 0;
-  return NK_SUCCESS;
 }
 
-nk_error_t ink_prefilter_rows_of(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_prefilter_rows_t* self,
-  size_t block,
-  ink_prefilter_rows_row_array_t** out_result
-) {
-  nk_error_t err;
-  err = ink_prefilter_rows_recycle_rows(compiler, arena, self);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+ink_prefilter_rows_row_array_t*
+ink_prefilter_rows_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_rows_t* self, size_t block) {
+  ink_prefilter_rows_recycle_rows(compiler, arena, self);
   self->full = false;
   size_t depth = ink_lengths_depth(self->lengths, block);
   ink_lengths_block_distance_t block_distance = ink_lengths_distance(self->lengths, block);
   size_t min = block_distance.min;
   size_t max = block_distance.max;
   if (depth == SIZE_MAX || !(depth == 0) || min == SIZE_MAX) {
-    *out_result = self->rows;
-    return NK_SUCCESS;
+    return &self->rows;
   }
   ink_lengths_length_optional_t pos =
     (ink_lengths_length_optional_t){.present = true, .value = (ink_lengths_length_t){.min = min, .max = max}};
@@ -838,58 +641,40 @@ nk_error_t ink_prefilter_rows_of(
   self->scans += 1;
   INK_ASSERT(block != SIZE_MAX);
   size_t current = block;
-  while (current != SIZE_MAX && self->scanned->items[current] != self->scans && pos.present) {
+  while (current != SIZE_MAX && self->scanned.items[current] != self->scans && pos.present) {
     if (current != block && self->row->len == 0 && ink_prefilter_rows_own_rows(self, current, pos.value)) {
       break;
     }
-    self->scanned->items[current] = self->scans;
-    err = ink_prefilter_rows_scan(compiler, arena, self, self->ir->blocks->items[current].ops, pos.value, &pos);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    current = ink_prefilter_next_block(self->ir, self->ir->blocks->items[current].term);
+    self->scanned.items[current] = self->scans;
+    pos = ink_prefilter_rows_scan(compiler, arena, self, self->ir->blocks.items[current].ops, pos.value);
+    current = ink_prefilter_next_block(self->ir, self->ir->blocks.items[current].term);
   }
-  err = ink_prefilter_rows_flush(compiler, arena, self);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  *out_result = self->rows;
-  return NK_SUCCESS;
+  ink_prefilter_rows_flush(compiler, arena, self);
+  return &self->rows;
 }
 
-static nk_error_t
-ink_prefilter_rows_recycle_rows(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_rows_t* self) {
-  nk_error_t err;
-  while (self->rows->len != 0) {
-    ink_first_bytes_byte_set_array_t* sets = self->rows->items[self->rows->len - 1].sets;
+static void ink_prefilter_rows_recycle_rows(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_rows_t* self) {
+  while (self->rows.len != 0) {
+    ink_first_bytes_byte_set_array_t* sets = self->rows.items[self->rows.len - 1].sets;
     while (sets->len != 0) {
       INK_ASSERT(sets->len > 0);
       sets->len--;
     }
-    err = ink_first_bytes_byte_set_array_array_push(compiler, arena, self->spare, sets);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    INK_ASSERT(self->rows->len > 0);
-    self->rows->len--;
+    ink_first_bytes_byte_set_array_array_push(compiler, arena, &self->spare, sets);
+    INK_ASSERT(self->rows.len > 0);
+    self->rows.len--;
   }
-  return NK_SUCCESS;
 }
 
-static nk_error_t ink_prefilter_rows_new_row(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_prefilter_rows_t* self,
-  ink_first_bytes_byte_set_array_t** out_result
-) {
-  if (self->spare->len == 0) {
-    return ink_first_bytes_byte_set_array_new(compiler, arena, out_result);
+static ink_first_bytes_byte_set_array_t*
+ink_prefilter_rows_new_row(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_rows_t* self) {
+  if (self->spare.len == 0) {
+    return ink_first_bytes_byte_set_array_new(compiler, arena);
   }
-  INK_ASSERT(self->spare->len > 0);
-  ink_first_bytes_byte_set_array_t* last = self->spare->items[self->spare->len - 1];
-  self->spare->len--;
-  *out_result = last;
-  return NK_SUCCESS;
+  INK_ASSERT(self->spare.len > 0);
+  ink_first_bytes_byte_set_array_t* last = self->spare.items[self->spare.len - 1];
+  self->spare.len--;
+  return last;
 }
 
 /**
@@ -898,7 +683,7 @@ static nk_error_t ink_prefilter_rows_new_row(
  */
 static bool ink_prefilter_rows_own_rows(ink_prefilter_rows_t* self, size_t block, ink_lengths_length_t pos) {
   size_t depth = ink_lengths_depth(self->lengths, block);
-  if (!self->required->items[block] || depth == SIZE_MAX || !(depth == 0)) {
+  if (!self->required.items[block] || depth == SIZE_MAX || !(depth == 0)) {
     return false;
   }
   ink_lengths_block_distance_t block_distance = ink_lengths_distance(self->lengths, block);
@@ -916,24 +701,19 @@ static bool ink_prefilter_rows_own_rows(ink_prefilter_rows_t* self, size_t block
   return max != SIZE_MAX && max == pos_max;
 }
 
-static nk_error_t ink_prefilter_rows_scan(
+static ink_lengths_length_optional_t ink_prefilter_rows_scan(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_rows_t* self,
   ink_ir_op_array_t* ops,
-  ink_lengths_length_t pos,
-  ink_lengths_length_optional_t* out_result
+  ink_lengths_length_t pos
 ) {
-  nk_error_t err;
-  ink_prefilter_rows_frame_array_t* frames = self->frames;
+  ink_prefilter_rows_frame_array_t* frames = &self->frames;
   size_t i = 0;
   size_t stop = ops->len;
   while (i < stop || frames->len != 0) {
     if (i == stop) {
-      err = ink_prefilter_rows_flush(compiler, arena, self);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+      ink_prefilter_rows_flush(compiler, arena, self);
       INK_ASSERT(frames->len > 0);
       ink_prefilter_rows_frame_t last = frames->items[frames->len - 1];
       frames->len--;
@@ -941,10 +721,7 @@ static nk_error_t ink_prefilter_rows_scan(
       i = frame.resume;
       stop = frame.stop;
       pos = frame.pos;
-      err = ink_prefilter_rows_resume_row(compiler, arena, self, frame);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+      ink_prefilter_rows_resume_row(compiler, arena, self, &frame);
       continue;
     }
     ink_ir_op_t op = ops->items[i];
@@ -952,14 +729,13 @@ static nk_error_t ink_prefilter_rows_scan(
       size_t j = ink_prefilter_look_end_index(ops, i, stop);
       if (j == SIZE_MAX) {
         if (frames->len == 0) {
-          *out_result = (ink_lengths_length_optional_t){.present = false};
-          return NK_SUCCESS;
+          return (ink_lengths_length_optional_t){.present = false};
         }
         i = stop;
-      } else if (self->ir->looks->items[op.as.look_begin.look].backward) {
+      } else if (self->ir->looks.items[op.as.look_begin.look].backward) {
         i = j + 1;
       } else {
-        err = ink_prefilter_rows_frame_array_push(
+        ink_prefilter_rows_frame_array_push(
           compiler,
           arena,
           frames,
@@ -971,23 +747,14 @@ static nk_error_t ink_prefilter_rows_scan(
             .row_pos = self->row_pos,
           }
         );
-        if (err != NK_SUCCESS) {
-          return err;
-        }
-        err = ink_prefilter_rows_new_row(compiler, arena, self, &self->row);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
+        self->row = ink_prefilter_rows_new_row(compiler, arena, self);
         stop = j;
         INK_ASSERT(i <= SIZE_MAX - 1);
         i += 1;
       }
     } else {
       if (!ink_prefilter_zero_width(op)) {
-        err = ink_prefilter_rows_scan_op(compiler, arena, self, op, pos, &pos);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
+        pos = ink_prefilter_rows_scan_op(compiler, arena, self, op, pos);
       }
       INK_ASSERT(i <= SIZE_MAX - 1);
       i += 1;
@@ -996,58 +763,40 @@ static nk_error_t ink_prefilter_rows_scan(
           INK_ASSERT(frames->len > 0);
           ink_prefilter_rows_frame_t last_2 = frames->items[frames->len - 1];
           frames->len--;
-          err = ink_prefilter_rows_resume_row(compiler, arena, self, last_2);
-          if (err != NK_SUCCESS) {
-            return err;
-          }
-          err = ink_prefilter_rows_flush(compiler, arena, self);
-          if (err != NK_SUCCESS) {
-            return err;
-          }
+          ink_prefilter_rows_frame_t frame_2 = last_2;
+          ink_prefilter_rows_resume_row(compiler, arena, self, &frame_2);
+          ink_prefilter_rows_flush(compiler, arena, self);
         }
-        *out_result = (ink_lengths_length_optional_t){.present = false};
-        return NK_SUCCESS;
+        return (ink_lengths_length_optional_t){.present = false};
       }
     }
   }
-  *out_result = (ink_lengths_length_optional_t){.present = true, .value = pos};
-  return NK_SUCCESS;
+  return (ink_lengths_length_optional_t){.present = true, .value = pos};
 }
 
-static nk_error_t ink_prefilter_rows_resume_row(
+static void ink_prefilter_rows_resume_row(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_rows_t* self,
-  ink_prefilter_rows_frame_t frame
+  const ink_prefilter_rows_frame_t* frame
 ) {
-  nk_error_t err;
-  err = ink_first_bytes_byte_set_array_array_push(compiler, arena, self->spare, self->row);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  self->row = frame.row;
-  self->row_pos = frame.row_pos;
-  return NK_SUCCESS;
+  ink_first_bytes_byte_set_array_array_push(compiler, arena, &self->spare, self->row);
+  self->row = frame->row;
+  self->row_pos = frame->row_pos;
 }
 
-static nk_error_t ink_prefilter_rows_scan_op(
+static ink_lengths_length_t ink_prefilter_rows_scan_op(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_rows_t* self,
   ink_ir_op_t op,
-  ink_lengths_length_t pos,
-  ink_lengths_length_t* out_result
+  ink_lengths_length_t pos
 ) {
-  nk_error_t err;
   INK_ASSERT(INK_PREFILTER_ROWS_MAX_ROW_LEN >= self->row->len);
   size_t room = INK_PREFILTER_ROWS_MAX_ROW_LEN - self->row->len;
   size_t first = self->row->len;
-  bool all = false;
   INK_ASSERT(room <= SIZE_MAX - 1);
-  err = ink_prefilter_byte_sets_append(compiler, arena, self->byte_sets, self->row, op, room + 1, &all);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  bool all = ink_prefilter_byte_sets_append(compiler, arena, self->byte_sets, self->row, op, room + 1);
   INK_ASSERT(self->row->len >= first);
   size_t added = self->row->len - first;
   if (first == 0 && added > 0) {
@@ -1056,30 +805,17 @@ static nk_error_t ink_prefilter_rows_scan_op(
   if (added > room) {
     INK_ASSERT(self->row->len > 0);
     self->row->len--;
-    err = ink_prefilter_rows_flush(compiler, arena, self);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    ink_prefilter_rows_flush(compiler, arena, self);
     self->full = true;
-    *out_result = pos;
-    return NK_SUCCESS;
+    return pos;
   }
   if (all) {
     INK_ASSERT(added != SIZE_MAX);
-    *out_result = ink_prefilter_rows_add(pos, (ink_lengths_length_t){.min = added, .max = added});
-    return NK_SUCCESS;
+    return ink_prefilter_rows_add(pos, (ink_lengths_length_t){.min = added, .max = added});
   }
-  err = ink_prefilter_rows_flush(compiler, arena, self);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  ink_lengths_length_t op_length = (ink_lengths_length_t){0};
-  err = ink_lengths_op_length(compiler, arena, self->lengths, op, &op_length);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  *out_result = ink_prefilter_rows_add(pos, op_length);
-  return NK_SUCCESS;
+  ink_prefilter_rows_flush(compiler, arena, self);
+  ink_lengths_length_t op_length = ink_lengths_op_length(compiler, arena, self->lengths, op);
+  return ink_prefilter_rows_add(pos, op_length);
 }
 
 static ink_lengths_length_t ink_prefilter_rows_add(ink_lengths_length_t pos, ink_lengths_length_t len) {
@@ -1101,106 +837,76 @@ static ink_lengths_length_t ink_prefilter_rows_add(ink_lengths_length_t pos, ink
   return (ink_lengths_length_t){.min = min + len_min, .max = value};
 }
 
-static nk_error_t ink_prefilter_rows_flush(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_rows_t* self) {
-  nk_error_t err;
+static void ink_prefilter_rows_flush(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_rows_t* self) {
   if (self->row->len == 0) {
-    return NK_SUCCESS;
+    return;
   }
   ink_lengths_length_t length = self->row_pos;
   size_t min = length.min;
   size_t max = length.max;
-  err = ink_prefilter_rows_row_array_push(
+  ink_prefilter_rows_row_array_push(
     compiler,
     arena,
-    self->rows,
+    &self->rows,
     (ink_prefilter_rows_row_t){.sets = self->row, .min = min, .max = max}
   );
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = ink_prefilter_rows_new_row(compiler, arena, self, &self->row);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  return NK_SUCCESS;
+  self->row = ink_prefilter_rows_new_row(compiler, arena, self);
 }
 
-nk_error_t ink_prefilter_literals_init(
+void ink_prefilter_literals_init(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_literals_t* self,
   ink_ir_t* ir,
   ink_prefilter_byte_sets_t* byte_sets
 ) {
-  nk_error_t err;
   self->ir = ir;
   self->byte_sets = byte_sets;
-  err = ink_prefilter_literals_literal_place_array_new(compiler, arena, &self->stack);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  ink_u8_array_t* array = NULL;
-  err = ink_u8_array_new(compiler, arena, &array);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = ink_prefilter_literals_literal_place_array_push(
+  self->stack = (ink_prefilter_literals_literal_place_array_t){NULL, 0, 0};
+  ink_prefilter_literals_literal_place_array_reserve(compiler, arena, &self->stack, 2);
+  ink_u8_array_t* array = ink_u8_array_new(compiler, arena);
+  ink_prefilter_literals_literal_place_array_push(
     compiler,
     arena,
-    self->stack,
+    &self->stack,
     (ink_prefilter_literals_literal_place_t){.block = 0, .index = 0, .prefix = array}
   );
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = ink_u8_array_array_new(compiler, arena, &self->literals);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = ink_u8_array_array_new(compiler, arena, &self->spelled);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  return NK_SUCCESS;
+  self->literals = (ink_u8_array_array_t){NULL, 0, 0};
+  self->spelled = (ink_u8_array_array_t){NULL, 0, 0};
 }
 
 /**
  * Compares two items by the key of the block of `sort_by` in `find`.
  */
-static int ink_prefilter_literals_find_block(const void* left, const void* right, void* context) {
+static inline int
+ink_prefilter_literals_find_block(ink_u8_array_t* const* left, ink_u8_array_t* const* right, const void* context) {
   (void)context;
-  ink_u8_array_t* item_left = *(ink_u8_array_t* const*)left;
-  ink_u8_array_t* item_right = *(ink_u8_array_t* const*)right;
+  ink_u8_array_t* item_left = *left;
+  ink_u8_array_t* item_right = *right;
   ink_u8_array_t* key_left = item_left;
   ink_u8_array_t* key_right = item_right;
   int order = ink_u8_array_compare(key_left, key_right);
   return order;
 }
 
-nk_error_t ink_prefilter_literals_find(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_prefilter_literals_t* self,
-  ink_u8_array_array_t** out_result
-) {
-  nk_error_t err;
+#define INK_SORT_NAME ink_prefilter_literals_find_block_sort
+#define INK_SORT_ITEM ink_u8_array_t*
+#define INK_SORT_CONTEXT const void*
+#define INK_SORT_COMPARE ink_prefilter_literals_find_block
+#include <naraku/internal/compiler_sort.h>
+
+ink_u8_array_array_t*
+ink_prefilter_literals_find(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_literals_t* self) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_bool_array_t* joined = NULL;
-  err = ink_prefilter_literals_joins(compiler, scratch, self, &joined);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_prefilter_literals_literal_place_set_t* seen = NULL;
-  err = ink_prefilter_literals_literal_place_set_new(compiler, scratch, &seen);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_u8_array_array_t* returned = NULL;
+  ink_bool_array_t* joined = ink_prefilter_literals_joins(compiler, scratch, self);
+  ink_prefilter_literals_literal_place_set_t* seen = ink_prefilter_literals_literal_place_set_new(compiler, scratch);
   size_t count = 0;
-  while (self->stack->len != 0) {
-    INK_ASSERT(self->stack->len > 0);
-    ink_prefilter_literals_literal_place_t last = self->stack->items[self->stack->len - 1];
-    self->stack->len--;
+  while (self->stack.len != 0) {
+    INK_ASSERT(self->stack.len > 0);
+    ink_prefilter_literals_literal_place_t last = self->stack.items[self->stack.len - 1];
+    self->stack.len--;
     ink_prefilter_literals_literal_place_t place = last;
     ink_prefilter_literals_literal_place_t literal_place = place;
     size_t block = literal_place.block;
@@ -1208,108 +914,67 @@ nk_error_t ink_prefilter_literals_find(
     ink_u8_array_t* prefix = literal_place.prefix;
     if (i == 0 && joined->items[block]) {
       size_t before = seen->len;
-      err = ink_prefilter_literals_literal_place_set_add(compiler, scratch, seen, place);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      ink_prefilter_literals_literal_place_set_add(compiler, scratch, seen, place);
       if (seen->len == before) {
         continue;
       }
     }
     if (count == INK_PREFILTER_LITERALS_MAX_LITERAL_STATES) {
-      *out_result = NULL;
-      err = NK_SUCCESS;
+      returned = NULL;
       goto leave;
     }
     INK_ASSERT(count <= SIZE_MAX - 1);
     count += 1;
-    INK_ASSERT(INK_PREFILTER_LITERALS_MAX_LITERALS >= self->literals->len);
-    INK_ASSERT(INK_PREFILTER_LITERALS_MAX_LITERALS - self->literals->len >= self->stack->len);
-    err = ink_prefilter_literals_paths(
+    INK_ASSERT(INK_PREFILTER_LITERALS_MAX_LITERALS >= self->literals.len);
+    INK_ASSERT(INK_PREFILTER_LITERALS_MAX_LITERALS - self->literals.len >= self->stack.len);
+    ink_prefilter_literals_paths(
       compiler,
       arena,
       self,
       block,
       i,
       prefix,
-      INK_PREFILTER_LITERALS_MAX_LITERALS - self->literals->len - self->stack->len
+      INK_PREFILTER_LITERALS_MAX_LITERALS - self->literals.len - self->stack.len
     );
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
-    if (self->literals->len != 0 && self->literals->items[self->literals->len - 1]->len == 0) {
-      *out_result = NULL;
-      err = NK_SUCCESS;
+    if (self->literals.len != 0 && self->literals.items[self->literals.len - 1]->len == 0) {
+      returned = NULL;
       goto leave;
     }
   }
   // In the sorted literals, those that begin with one follow it. They
   // come mostly in the descending order.
-  ink_u8_array_array_t* reversed = NULL;
-  err = ink_u8_array_array_new(compiler, scratch, &reversed);
-  if (err != NK_SUCCESS) {
-    goto leave;
+  ink_u8_array_array_t* reversed = ink_u8_array_array_new(compiler, scratch);
+  for (size_t item = 0, count_2 = self->literals.len; item < count_2; item++) {
+    INK_ASSERT(self->literals.len >= 1);
+    INK_ASSERT(self->literals.len - 1 >= item);
+    ink_u8_array_array_push(compiler, scratch, reversed, self->literals.items[self->literals.len - 1 - item]);
   }
-  for (size_t item = 0, count_2 = self->literals->len; item < count_2; item++) {
-    INK_ASSERT(self->literals->len >= 1);
-    INK_ASSERT(self->literals->len - 1 >= item);
-    err = ink_u8_array_array_push(compiler, scratch, reversed, self->literals->items[self->literals->len - 1 - item]);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
-  }
-  ink_u8_array_array_t* kept = NULL;
-  err = ink_u8_array_array_new(compiler, arena, &kept);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_u8_array_array_t* kept = ink_u8_array_array_new(compiler, arena);
   ink_u8_array_array_t* sorted = NULL;
-  err = ink_u8_array_array_dup(compiler, scratch, reversed, &sorted);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  err = ink_u8_array_array_sort(compiler, scratch, sorted, ink_prefilter_literals_find_block, NULL);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  sorted = ink_u8_array_array_dup(compiler, scratch, reversed);
+  ink_prefilter_literals_find_block_sort(compiler, scratch, sorted->items, sorted->len, NULL);
   for (size_t j = 0; j < sorted->len; j++) {
     ink_u8_array_t* literal = sorted->items[j];
     if (kept->len == 0 || !ink_prefilter_literals_begins_with(literal, kept->items[kept->len - 1])) {
-      err = ink_u8_array_array_push(compiler, arena, kept, literal);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      ink_u8_array_array_push(compiler, arena, kept, literal);
     }
   }
-  *out_result = kept;
-  err = NK_SUCCESS;
+  returned = kept;
 leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
-static nk_error_t ink_prefilter_literals_joins(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_prefilter_literals_t* self,
-  ink_bool_array_t** out_result
-) {
-  nk_error_t err;
+static ink_bool_array_t*
+ink_prefilter_literals_joins(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_literals_t* self) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_bool_array_t* entered = NULL;
-  err = ink_bool_array_new_filled(compiler, scratch, self->ir->blocks->len, false, &entered);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_bool_array_t* joins = NULL;
-  err = ink_bool_array_new_filled(compiler, arena, self->ir->blocks->len, false, &joins);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_bool_array_t* returned = NULL;
+  ink_bool_array_t* entered = ink_bool_array_new_filled(compiler, scratch, self->ir->blocks.len, false);
+  ink_bool_array_t* joins = ink_bool_array_new_filled(compiler, arena, self->ir->blocks.len, false);
   entered->items[0] = true;
-  ink_ir_block_array_t* blocks = self->ir->blocks;
-  for (size_t i = 0; i < blocks->len; i++) {
-    ink_ir_block_t b = blocks->items[i];
+  for (size_t i = 0; i < self->ir->blocks.len; i++) {
+    ink_ir_block_t b = self->ir->blocks.items[i];
     ink_ir_term_t term = b.term;
     switch (term.tag) {
       case INK_IR_TERM_GOTO:
@@ -1317,9 +982,9 @@ static nk_error_t ink_prefilter_literals_joins(
         break;
       case INK_IR_TERM_SPLIT:
       {
-        ink_usize_array_t* blocks_2 = term.as.split.blocks;
-        for (size_t j = 0; j < blocks_2->len; j++) {
-          size_t item = blocks_2->items[j];
+        ink_usize_array_t* blocks = term.as.split.blocks;
+        for (size_t j = 0; j < blocks->len; j++) {
+          size_t item = blocks->items[j];
           ink_prefilter_literals_enter(entered, joins, item);
         }
         break;
@@ -1334,10 +999,9 @@ static nk_error_t ink_prefilter_literals_joins(
         break;
     }
   }
-  *out_result = joins;
-  err = NK_SUCCESS;
-leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  returned = joins;
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
 static void ink_prefilter_literals_enter(ink_bool_array_t* entered, ink_bool_array_t* joins, size_t block) {
@@ -1360,7 +1024,7 @@ static bool ink_prefilter_literals_begins_with(ink_u8_array_t* literal, ink_u8_a
   return true;
 }
 
-static nk_error_t ink_prefilter_literals_paths(
+static void ink_prefilter_literals_paths(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_literals_t* self,
@@ -1369,20 +1033,15 @@ static nk_error_t ink_prefilter_literals_paths(
   ink_u8_array_t* prefix,
   size_t budget
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_ir_op_array_t* ops = self->ir->blocks->items[block].ops;
+  ink_ir_op_array_t* ops = self->ir->blocks.items[block].ops;
   while (i < ops->len) {
     ink_ir_op_t op = ops->items[i];
     if (op.tag == INK_IR_OP_LOOK_BEGIN) {
       size_t j = ink_prefilter_look_end_index(ops, i, ops->len);
       if (j == SIZE_MAX) {
-        err = ink_u8_array_array_push(compiler, arena, self->literals, prefix);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
-        err = NK_SUCCESS;
+        ink_u8_array_array_push(compiler, arena, &self->literals, prefix);
         goto leave;
       }
       i = j + 1;
@@ -1390,65 +1049,48 @@ static nk_error_t ink_prefilter_literals_paths(
       INK_ASSERT(i <= SIZE_MAX - 1);
       i += 1;
     } else {
-      ink_prefilter_known_t known = (ink_prefilter_known_t){0};
       INK_ASSERT(INK_PREFILTER_LITERALS_MAX_LITERAL_LEN + 1 >= prefix->len);
-      err = ink_prefilter_byte_sets_of(
+      ink_prefilter_known_t known = ink_prefilter_byte_sets_of(
         compiler,
         scratch,
         self->byte_sets,
         op,
-        INK_PREFILTER_LITERALS_MAX_LITERAL_LEN + 1 - prefix->len,
-        &known
+        INK_PREFILTER_LITERALS_MAX_LITERAL_LEN + 1 - prefix->len
       );
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
       ink_first_bytes_byte_set_array_t* sets = known.sets;
       bool all = known.all;
-      bool complete = false;
-      err = ink_prefilter_literals_spell(compiler, arena, self, prefix, sets, budget, &complete);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      bool complete = ink_prefilter_literals_spell(compiler, arena, self, prefix, sets, budget);
       if (!(complete && all)) {
-        for (size_t k = 0; k < self->spelled->len; k++) {
-          ink_u8_array_t* item = self->spelled->items[k];
-          err = ink_u8_array_array_push(compiler, arena, self->literals, item);
-          if (err != NK_SUCCESS) {
-            goto leave;
-          }
+        for (size_t k = 0; k < self->spelled.len; k++) {
+          ink_u8_array_t* item = self->spelled.items[k];
+          ink_u8_array_array_push(compiler, arena, &self->literals, item);
         }
-        err = NK_SUCCESS;
         goto leave;
       }
-      if (self->spelled->len > 1) {
-        for (size_t k = 0; k < self->spelled->len; k++) {
-          ink_u8_array_t* item = self->spelled->items[k];
+      if (self->spelled.len > 1) {
+        for (size_t k = 0; k < self->spelled.len; k++) {
+          ink_u8_array_t* item = self->spelled.items[k];
           INK_ASSERT(i <= SIZE_MAX - 1);
-          err = ink_prefilter_literals_literal_place_array_push(
+          ink_prefilter_literals_literal_place_array_push(
             compiler,
             arena,
-            self->stack,
+            &self->stack,
             (ink_prefilter_literals_literal_place_t){.block = block, .index = i + 1, .prefix = item}
           );
-          if (err != NK_SUCCESS) {
-            goto leave;
-          }
         }
-        err = NK_SUCCESS;
         goto leave;
       }
-      prefix = self->spelled->items[0];
+      prefix = self->spelled.items[0];
       INK_ASSERT(i <= SIZE_MAX - 1);
       i += 1;
     }
   }
-  err = ink_prefilter_literals_paths_after(compiler, arena, self, self->ir->blocks->items[block].term, prefix, budget);
+  ink_prefilter_literals_paths_after(compiler, arena, self, self->ir->blocks.items[block].term, prefix, budget);
 leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_arena_release(scratch, scratch_mark);
 }
 
-static nk_error_t ink_prefilter_literals_paths_after(
+static void ink_prefilter_literals_paths_after(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_literals_t* self,
@@ -1456,105 +1098,77 @@ static nk_error_t ink_prefilter_literals_paths_after(
   ink_u8_array_t* prefix,
   size_t budget
 ) {
-  nk_error_t err;
   switch (term.tag) {
     case INK_IR_TERM_GOTO:
-      err = ink_prefilter_literals_literal_place_array_push(
+      ink_prefilter_literals_literal_place_array_push(
         compiler,
         arena,
-        self->stack,
+        &self->stack,
         (ink_prefilter_literals_literal_place_t){.block = term.as.goto_.block, .index = 0, .prefix = prefix}
       );
-      if (err != NK_SUCCESS) {
-        return err;
-      }
       break;
     case INK_IR_TERM_SPLIT:
     {
       if (term.as.split.blocks->len > budget) {
-        err = ink_u8_array_array_push(compiler, arena, self->literals, prefix);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
+        ink_u8_array_array_push(compiler, arena, &self->literals, prefix);
       } else {
         ink_usize_array_t* blocks = term.as.split.blocks;
         for (size_t i = 0; i < blocks->len; i++) {
           size_t item = blocks->items[i];
-          err = ink_prefilter_literals_literal_place_array_push(
+          ink_prefilter_literals_literal_place_array_push(
             compiler,
             arena,
-            self->stack,
+            &self->stack,
             (ink_prefilter_literals_literal_place_t){.block = item, .index = 0, .prefix = prefix}
           );
-          if (err != NK_SUCCESS) {
-            return err;
-          }
         }
       }
       break;
     }
     case INK_IR_TERM_REPEAT:
       if (self->ir->repeats->items[term.as.repeat.repeat].min > 0) {
-        err = ink_prefilter_literals_literal_place_array_push(
+        ink_prefilter_literals_literal_place_array_push(
           compiler,
           arena,
-          self->stack,
+          &self->stack,
           (ink_prefilter_literals_literal_place_t){.block = term.as.repeat.body, .index = 0, .prefix = prefix}
         );
-        if (err != NK_SUCCESS) {
-          return err;
-        }
       } else {
-        err = ink_u8_array_array_push(compiler, arena, self->literals, prefix);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
+        ink_u8_array_array_push(compiler, arena, &self->literals, prefix);
       }
       break;
     case INK_IR_TERM_NEG_LOOK:
-      err = ink_prefilter_literals_literal_place_array_push(
+      ink_prefilter_literals_literal_place_array_push(
         compiler,
         arena,
-        self->stack,
+        &self->stack,
         (ink_prefilter_literals_literal_place_t){.block = term.as.neg_look.after, .index = 0, .prefix = prefix}
       );
-      if (err != NK_SUCCESS) {
-        return err;
-      }
       break;
     default:
       if (term.tag != INK_IR_TERM_FAIL) {
-        err = ink_u8_array_array_push(compiler, arena, self->literals, prefix);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
+        ink_u8_array_array_push(compiler, arena, &self->literals, prefix);
       }
       break;
   }
-  return NK_SUCCESS;
 }
 
 /**
  * False if not all the sets are spelled within the limits.
  */
-static nk_error_t ink_prefilter_literals_spell(
+static bool ink_prefilter_literals_spell(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_literals_t* self,
   ink_u8_array_t* prefix,
   ink_first_bytes_byte_set_array_t* sets,
-  size_t budget,
-  bool* out_result
+  size_t budget
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_u8_array_array_clear(compiler, self->spelled);
-  ink_u8_array_array_t* choices = NULL;
-  err = ink_u8_array_array_new(compiler, scratch, &choices);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  bool returned = false;
+  ink_u8_array_array_clear(compiler, &self->spelled);
+  ink_u8_array_array_t* choices = ink_u8_array_array_new(compiler, scratch);
   size_t count = 1;
   bool complete = true;
   size_t k = 0;
@@ -1572,52 +1186,26 @@ static nk_error_t ink_prefilter_literals_spell(
     } else {
       INK_ASSERT(size == 0 || count <= SIZE_MAX / size);
       count *= size;
-      ink_u8_array_t* bytes_of = NULL;
-      err = ink_prefilter_bytes_of(compiler, scratch, sets->items[k], &bytes_of);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
-      err = ink_u8_array_array_push(compiler, scratch, choices, bytes_of);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      ink_u8_array_t* bytes_of = ink_prefilter_bytes_of(compiler, scratch, sets->items[k]);
+      ink_u8_array_array_push(compiler, scratch, choices, bytes_of);
       INK_ASSERT(k <= SIZE_MAX - 1);
       k += 1;
     }
   }
   if (choices->len == 0) {
-    err = ink_u8_array_array_push(compiler, arena, self->spelled, prefix);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
-    *out_result = complete;
-    err = NK_SUCCESS;
+    ink_u8_array_array_push(compiler, arena, &self->spelled, prefix);
+    returned = complete;
     goto leave;
   }
-  ink_usize_array_t* digits = NULL;
-  err = ink_usize_array_new_filled(compiler, scratch, choices->len, 0, &digits);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_u8_array_t* after = NULL;
-  err = ink_u8_array_new_filled(compiler, scratch, choices->len, 0, &after);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_usize_array_t* digits = ink_usize_array_new_filled(compiler, scratch, choices->len, 0);
+  ink_u8_array_t* after = ink_u8_array_new_filled(compiler, scratch, choices->len, 0);
   for (size_t i = 0; i < count; i++) {
     for (size_t d = 0; d < choices->len; d++) {
       ink_u8_array_t* bytes = choices->items[d];
       after->items[d] = bytes->items[digits->items[d]];
     }
-    ink_u8_array_t* joined = NULL;
-    err = ink_u8_array_concat(compiler, arena, prefix, after, &joined);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
-    err = ink_u8_array_array_push(compiler, arena, self->spelled, joined);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_u8_array_t* joined = ink_u8_array_concat(compiler, arena, prefix, after);
+    ink_u8_array_array_push(compiler, arena, &self->spelled, joined);
     size_t d = choices->len;
     while (d > 0) {
       INK_ASSERT(d >= 1);
@@ -1630,13 +1218,13 @@ static nk_error_t ink_prefilter_literals_spell(
       digits->items[d] = 0;
     }
   }
-  *out_result = complete;
-  err = NK_SUCCESS;
+  returned = complete;
 leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
-nk_error_t ink_prefilter_reader_init(
+void ink_prefilter_reader_init(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
@@ -1645,78 +1233,41 @@ nk_error_t ink_prefilter_reader_init(
   ink_first_bytes_t* first_bytes,
   ink_first_bytes_t* first_units
 ) {
-  nk_error_t err;
   self->ir = ir;
   self->enc = enc;
   self->first_bytes = first_bytes;
   self->first_units = first_units;
-  void* allocated = NULL;
-  err = ink_compiler_alloc(compiler, arena, sizeof(ink_lengths_t), &allocated);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  ink_lengths_t* lengths = (ink_lengths_t*)allocated;
+  ink_lengths_t* lengths = (ink_lengths_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_lengths_t));
   *lengths = (ink_lengths_t){0};
-  err = ink_lengths_init(compiler, arena, lengths, ir, enc);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  ink_lengths_init(compiler, arena, lengths, ir, enc);
   self->lengths = lengths;
-  void* allocated_2 = NULL;
-  err = ink_compiler_alloc(compiler, arena, sizeof(ink_prefilter_byte_sets_t), &allocated_2);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  ink_prefilter_byte_sets_t* byte_sets = (ink_prefilter_byte_sets_t*)allocated_2;
+  ink_prefilter_byte_sets_t* byte_sets =
+    (ink_prefilter_byte_sets_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_prefilter_byte_sets_t));
   *byte_sets = (ink_prefilter_byte_sets_t){0};
   ink_prefilter_byte_sets_init(byte_sets, ir, enc, self->lengths);
   self->byte_sets = byte_sets;
-  void* allocated_3 = NULL;
-  err = ink_compiler_alloc(compiler, arena, sizeof(ink_prefilter_rows_t), &allocated_3);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  ink_prefilter_rows_t* rows = (ink_prefilter_rows_t*)allocated_3;
+  ink_prefilter_rows_t* rows = (ink_prefilter_rows_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_prefilter_rows_t));
   *rows = (ink_prefilter_rows_t){0};
-  err = ink_prefilter_rows_init(compiler, arena, rows, ir, self->lengths, self->byte_sets);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  ink_prefilter_rows_init(compiler, arena, rows, ir, self->lengths, self->byte_sets);
   self->rows = rows;
-  err = ink_usize_array_array_new(compiler, arena, &self->predecessors);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  self->predecessors = (ink_usize_array_array_t){NULL, 0, 0};
   self->referenced = NULL;
   self->best = (ink_prefilter_reader_needle_optional_t){.present = false};
   self->best_value = 0;
-  return NK_SUCCESS;
 }
 
-nk_error_t ink_prefilter_reader_fields(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_prefilter_reader_t* self,
-  ink_prefilter_fields_t* out_result
-) {
-  nk_error_t err;
+ink_prefilter_fields_t
+ink_prefilter_reader_fields(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_reader_t* self) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_prefilter_fields_t returned = (ink_prefilter_fields_t){0};
   INK_ASSERT(self->lengths->min != SIZE_MAX);
   uint32_t min_len = ink_prefilter_reader_bound(self->lengths->min);
-  uint32_t to_end = 0;
-  err = ink_prefilter_reader_max_to_end(compiler, arena, self, &to_end);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  uint32_t to_end = ink_prefilter_reader_max_to_end(compiler, arena, self);
   uint32_t reach = ink_prefilter_reader_bound(self->lengths->reach);
-  bool starts_with = false;
-  err = ink_prefilter_reader_starts_with(compiler, arena, self, INK_IR_ASSERTION_BEGIN_STRING, &starts_with);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  bool starts_with = ink_prefilter_reader_starts_with(compiler, arena, self, INK_IR_ASSERTION_BEGIN_STRING);
   if (starts_with) {
-    *out_result = (ink_prefilter_fields_t){
+    returned = (ink_prefilter_fields_t){
       .kind = INK_PREFILTER_BEGIN_STRING,
       .str = 0,
       .offset = 0,
@@ -1729,16 +1280,11 @@ nk_error_t ink_prefilter_reader_fields(
       .max_to_end = to_end,
       .max_reach = reach,
     };
-    err = NK_SUCCESS;
     goto leave;
   }
-  bool starts_with_2 = false;
-  err = ink_prefilter_reader_starts_with(compiler, arena, self, INK_IR_ASSERTION_BEGIN_MATCHING, &starts_with_2);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  bool starts_with_2 = ink_prefilter_reader_starts_with(compiler, arena, self, INK_IR_ASSERTION_BEGIN_MATCHING);
   if (starts_with_2) {
-    *out_result = (ink_prefilter_fields_t){
+    returned = (ink_prefilter_fields_t){
       .kind = INK_PREFILTER_BEGIN_MATCHING,
       .str = 0,
       .offset = 0,
@@ -1751,23 +1297,14 @@ nk_error_t ink_prefilter_reader_fields(
       .max_to_end = to_end,
       .max_reach = reach,
     };
-    err = NK_SUCCESS;
     goto leave;
   }
   ink_prefilter_flag_t flags = 0;
-  bool starts_with_3 = false;
-  err = ink_prefilter_reader_starts_with(compiler, arena, self, INK_IR_ASSERTION_BEGIN_LINE, &starts_with_3);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  bool starts_with_3 = ink_prefilter_reader_starts_with(compiler, arena, self, INK_IR_ASSERTION_BEGIN_LINE);
   if (starts_with_3) {
     flags = flags | INK_PREFILTER_LINE_HEAD;
   }
-  ink_prefilter_reader_dot_star_t dot_star = INK_PREFILTER_READER_DOT_STAR_NONE;
-  err = ink_prefilter_reader_dot_star(compiler, arena, self, &dot_star);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_prefilter_reader_dot_star_t dot_star = ink_prefilter_reader_dot_star(compiler, arena, self);
   switch (dot_star) {
     case INK_PREFILTER_READER_DOT_STAR_ONCE:
       flags = flags | INK_PREFILTER_ONCE;
@@ -1778,30 +1315,14 @@ nk_error_t ink_prefilter_reader_fields(
     default:
       break;
   }
-  ink_prefilter_reader_needle_optional_t needle = (ink_prefilter_reader_needle_optional_t){.present = false};
-  err = ink_prefilter_reader_best_needle(compiler, arena, self, &needle);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_u8_array_array_t* literals = NULL;
-  err = ink_prefilter_reader_literals_of(compiler, scratch, self, needle, &literals);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_prefilter_reader_needle_optional_t needle = ink_prefilter_reader_best_needle(compiler, arena, self);
+  ink_u8_array_array_t* literals = ink_prefilter_reader_literals_of(compiler, scratch, self, needle);
   if (literals != NULL) {
-    size_t str_2 = 0;
-    ink_u8_array_t* pack_literals = NULL;
-    err = ink_prefilter_reader_pack_literals(compiler, scratch, literals, &pack_literals);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
-    err = ink_ir_str(compiler, arena, self->ir, pack_literals, &str_2);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_u8_array_t* pack_literals = ink_prefilter_reader_pack_literals(compiler, scratch, literals);
+    size_t str_2 = ink_ir_str(compiler, arena, self->ir, pack_literals);
     size_t value = str_2;
     INK_ASSERT(value <= UINT32_MAX);
-    *out_result = (ink_prefilter_fields_t){
+    returned = (ink_prefilter_fields_t){
       .kind = INK_PREFILTER_LITERALS,
       .str = (uint32_t)value,
       .offset = 0,
@@ -1814,57 +1335,33 @@ nk_error_t ink_prefilter_reader_fields(
       .max_to_end = to_end,
       .max_reach = reach,
     };
-    err = NK_SUCCESS;
     goto leave;
   }
   size_t head = 0;
   if (!ink_prefilter_reader_at_position(needle)) {
-    ink_u8_array_t* table = NULL;
-    err = ink_prefilter_reader_head_table(compiler, scratch, self, &table);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_u8_array_t* table = ink_prefilter_reader_head_table(compiler, scratch, self);
     if (!needle.present) {
-      err = ink_prefilter_reader_single_byte(compiler, scratch, self, &needle);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      needle = ink_prefilter_reader_single_byte(compiler, scratch, self);
     }
     if (table != NULL && !ink_prefilter_reader_at_position(needle)) {
       flags = flags | INK_PREFILTER_HEAD;
-      bool loop_before_needle = false;
-      err = ink_prefilter_reader_loop_before_needle(compiler, arena, self, needle, &loop_before_needle);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      bool loop_before_needle = ink_prefilter_reader_loop_before_needle(compiler, arena, self, needle);
       if (loop_before_needle) {
         flags = flags | INK_PREFILTER_LOOP_BEFORE_NEEDLE;
       }
-      err = ink_ir_str(compiler, arena, self->ir, table, &head);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      head = ink_ir_str(compiler, arena, self->ir, table);
     }
     ink_first_bytes_t* units = self->first_units;
     if (table == NULL && units != NULL && !ink_prefilter_reader_at_position(needle)) {
-      err = ink_prefilter_reader_bits_table(compiler, scratch, ink_first_bytes_at(units, 0), &table);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      table = ink_prefilter_reader_bits_table(compiler, scratch, ink_first_bytes_at(units, 0));
       if (table != NULL) {
         flags = flags | INK_PREFILTER_HEAD_BY_UNITS;
-        err = ink_ir_str(compiler, arena, self->ir, table, &head);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
+        head = ink_ir_str(compiler, arena, self->ir, table);
       }
     }
   }
-  ink_prefilter_reader_needle_fields_t needle_fields = (ink_prefilter_reader_needle_fields_t){0};
-  err = ink_prefilter_reader_needle_fields(compiler, arena, self, needle, &needle_fields);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_prefilter_reader_needle_fields_t needle_fields =
+    ink_prefilter_reader_needle_fields(compiler, arena, self, needle);
   uint32_t kind = needle_fields.kind;
   uint32_t str = needle_fields.str;
   uint32_t offset = needle_fields.offset;
@@ -1872,7 +1369,7 @@ nk_error_t ink_prefilter_reader_fields(
   uint32_t min_distance = needle_fields.min_distance;
   uint32_t max_distance = needle_fields.max_distance;
   INK_ASSERT(head <= UINT32_MAX);
-  *out_result = (ink_prefilter_fields_t){
+  returned = (ink_prefilter_fields_t){
     .kind = kind,
     .str = str,
     .offset = offset,
@@ -1885,9 +1382,9 @@ nk_error_t ink_prefilter_reader_fields(
     .max_to_end = to_end,
     .max_reach = reach,
   };
-  err = NK_SUCCESS;
 leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
 static uint32_t ink_prefilter_reader_bound(size_t value) {
@@ -1901,62 +1398,43 @@ static uint32_t ink_prefilter_reader_bound(size_t value) {
   return value_2;
 }
 
-static nk_error_t ink_prefilter_reader_max_to_end(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_prefilter_reader_t* self,
-  uint32_t* out_result
-) {
-  nk_error_t err;
+static uint32_t
+ink_prefilter_reader_max_to_end(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_reader_t* self) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  uint32_t returned = 0;
   size_t max = self->lengths->max;
   if (self->lengths->end_anchor == INK_LENGTHS_END_ANCHOR_NONE || max == SIZE_MAX) {
-    *out_result = INK_PREFILTER_NO_BOUND;
-    err = NK_SUCCESS;
+    returned = INK_PREFILTER_NO_BOUND;
     goto leave;
   }
   size_t newline = 0;
   if (self->lengths->end_anchor == INK_LENGTHS_END_ANCHOR_END_STRING_LOOSE) {
-    ink_u8_array_t* bytes = NULL;
-    err = ink_prefilter_byte_sets_encode(compiler, scratch, self->byte_sets, 0x0A, &bytes);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_u8_array_t* bytes = ink_prefilter_byte_sets_encode(compiler, scratch, self->byte_sets, 0x0A);
     newline = bytes->len == 0 ? nk_scheme_info(self->enc->scheme)->max_len : bytes->len;
   }
   INK_ASSERT(max <= SIZE_MAX - newline);
   INK_ASSERT(max + newline != SIZE_MAX);
-  *out_result = ink_prefilter_reader_bound(max + newline);
-  err = NK_SUCCESS;
+  returned = ink_prefilter_reader_bound(max + newline);
 leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
-static nk_error_t ink_prefilter_reader_starts_with(
+static bool ink_prefilter_reader_starts_with(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
-  ink_ir_assertion_t kind,
-  bool* out_result
+  ink_ir_assertion_t kind
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_bool_array_t* seen = NULL;
-  err = ink_bool_array_new_filled(compiler, scratch, self->ir->blocks->len, false, &seen);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  bool returned = false;
+  ink_bool_array_t* seen = ink_bool_array_new_filled(compiler, scratch, self->ir->blocks.len, false);
   ink_usize_array_t* queue = NULL;
-  err = ink_usize_array_new(compiler, scratch, &queue);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  err = ink_usize_array_push(compiler, scratch, queue, 0);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  queue = ink_usize_array_new(compiler, scratch);
+  ink_usize_array_reserve(compiler, scratch, queue, 2);
+  ink_usize_array_push(compiler, scratch, queue, 0);
   while (queue->len != 0) {
     INK_ASSERT(queue->len > 0);
     size_t last = queue->items[queue->len - 1];
@@ -1966,38 +1444,26 @@ static nk_error_t ink_prefilter_reader_starts_with(
       continue;
     }
     seen->items[block] = true;
-    switch (ink_prefilter_reader_meets_first(self->ir->blocks->items[block].ops, kind)) {
+    switch (ink_prefilter_reader_meets_first(self->ir->blocks.items[block].ops, kind)) {
       case INK_PREFILTER_READER_MEETING_READING:
-        *out_result = false;
-        err = NK_SUCCESS;
+        returned = false;
         goto leave;
       case INK_PREFILTER_READER_MEETING_ASSERTION:
         continue;
       default:
         break;
     }
-    bool push_next_blocks = false;
-    err = ink_prefilter_reader_push_next_blocks(
-      compiler,
-      scratch,
-      self,
-      queue,
-      self->ir->blocks->items[block].term,
-      &push_next_blocks
-    );
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    bool push_next_blocks =
+      ink_prefilter_reader_push_next_blocks(compiler, scratch, self, queue, self->ir->blocks.items[block].term);
     if (!push_next_blocks) {
-      *out_result = false;
-      err = NK_SUCCESS;
+      returned = false;
       goto leave;
     }
   }
-  *out_result = true;
-  err = NK_SUCCESS;
+  returned = true;
 leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
 static ink_prefilter_reader_meeting_t
@@ -2025,88 +1491,51 @@ ink_prefilter_reader_meets_first(ink_ir_op_array_t* ops, ink_ir_assertion_t kind
 /**
  * False if the term has no next block.
  */
-static nk_error_t ink_prefilter_reader_push_next_blocks(
+static bool ink_prefilter_reader_push_next_blocks(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
   ink_usize_array_t* queue,
-  ink_ir_term_t term,
-  bool* out_result
+  ink_ir_term_t term
 ) {
-  nk_error_t err;
   switch (term.tag) {
     case INK_IR_TERM_GOTO:
-      err = ink_usize_array_push(compiler, arena, queue, term.as.goto_.block);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+      ink_usize_array_push(compiler, arena, queue, term.as.goto_.block);
       break;
     case INK_IR_TERM_SPLIT:
     {
       ink_usize_array_t* blocks = term.as.split.blocks;
       for (size_t i = 0; i < blocks->len; i++) {
         size_t item = blocks->items[i];
-        err = ink_usize_array_push(compiler, arena, queue, item);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
+        ink_usize_array_push(compiler, arena, queue, item);
       }
       break;
     }
     case INK_IR_TERM_REPEAT:
-      err = ink_usize_array_push(compiler, arena, queue, term.as.repeat.body);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+      ink_usize_array_push(compiler, arena, queue, term.as.repeat.body);
       if (!(self->ir->repeats->items[term.as.repeat.repeat].min > 0)) {
-        err = ink_usize_array_push(compiler, arena, queue, term.as.repeat.exit);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
+        ink_usize_array_push(compiler, arena, queue, term.as.repeat.exit);
       }
       break;
     case INK_IR_TERM_REPEAT_END:
-      err = ink_usize_array_push(compiler, arena, queue, term.as.repeat_end.head);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
-      err = ink_usize_array_push(compiler, arena, queue, term.as.repeat_end.exit);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+      ink_usize_array_push(compiler, arena, queue, term.as.repeat_end.head);
+      ink_usize_array_push(compiler, arena, queue, term.as.repeat_end.exit);
       break;
     case INK_IR_TERM_IF_SET:
-      err = ink_usize_array_push(compiler, arena, queue, term.as.if_set.yes);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
-      err = ink_usize_array_push(compiler, arena, queue, term.as.if_set.no);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+      ink_usize_array_push(compiler, arena, queue, term.as.if_set.yes);
+      ink_usize_array_push(compiler, arena, queue, term.as.if_set.no);
       break;
     case INK_IR_TERM_IF_SET_LEVEL:
-      err = ink_usize_array_push(compiler, arena, queue, term.as.if_set_level.yes);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
-      err = ink_usize_array_push(compiler, arena, queue, term.as.if_set_level.no);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+      ink_usize_array_push(compiler, arena, queue, term.as.if_set_level.yes);
+      ink_usize_array_push(compiler, arena, queue, term.as.if_set_level.no);
       break;
     case INK_IR_TERM_NEG_LOOK:
-      err = ink_usize_array_push(compiler, arena, queue, term.as.neg_look.after);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+      ink_usize_array_push(compiler, arena, queue, term.as.neg_look.after);
       break;
     default:
-      *out_result = false;
-      return NK_SUCCESS;
+      return false;
   }
-  *out_result = true;
-  return NK_SUCCESS;
+  return true;
 }
 
 /**
@@ -2115,38 +1544,25 @@ static nk_error_t ink_prefilter_reader_push_next_blocks(
  * from a position, it fails from those up to the next newline, unless a
  * capture around `.*` is referred to.
  */
-static nk_error_t ink_prefilter_reader_dot_star(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_prefilter_reader_t* self,
-  ink_prefilter_reader_dot_star_t* out_result
-) {
-  nk_error_t err;
+static ink_prefilter_reader_dot_star_t
+ink_prefilter_reader_dot_star(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_reader_t* self) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_prefilter_reader_dot_star_t returned = INK_PREFILTER_READER_DOT_STAR_NONE;
   bool found = false;
   bool once = true;
-  size_t n = self->ir->blocks->len;
-  ink_bool_array_t* seen = NULL;
+  size_t n = self->ir->blocks.len;
   INK_ASSERT(n <= SIZE_MAX / 2);
-  err = ink_bool_array_new_filled(compiler, scratch, 2 * n, false, &seen);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_bool_array_t* seen = ink_bool_array_new_filled(compiler, scratch, 2 * n, false);
   ink_prefilter_reader_entered_array_t* queue = NULL;
-  err = ink_prefilter_reader_entered_array_new(compiler, scratch, &queue);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  err = ink_prefilter_reader_entered_array_push(
+  queue = ink_prefilter_reader_entered_array_new(compiler, scratch);
+  ink_prefilter_reader_entered_array_reserve(compiler, scratch, queue, 2);
+  ink_prefilter_reader_entered_array_push(
     compiler,
     scratch,
     queue,
     (ink_prefilter_reader_entered_t){.block = 0, .line = false}
   );
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
   while (queue->len != 0) {
     INK_ASSERT(queue->len > 0);
     ink_prefilter_reader_entered_t last = queue->items[queue->len - 1];
@@ -2165,11 +1581,7 @@ static nk_error_t ink_prefilter_reader_dot_star(
       continue;
     }
     seen->items[index] = true;
-    ink_ir_op_t dot = (ink_ir_op_t){.tag = INK_IR_OP_NONE};
-    err = ink_prefilter_reader_dot_star_dot(compiler, arena, self, block, &dot);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_ir_op_t dot = ink_prefilter_reader_dot_star_dot(compiler, arena, self, block);
     if (dot.tag != INK_IR_OP_NONE) {
       found = true;
       if (!(dot.tag == INK_IR_OP_ANY && !line)) {
@@ -2177,7 +1589,7 @@ static nk_error_t ink_prefilter_reader_dot_star(
       }
       continue;
     }
-    ink_ir_op_array_t* ops = self->ir->blocks->items[block].ops;
+    ink_ir_op_array_t* ops = self->ir->blocks.items[block].ops;
     bool all = true;
     for (size_t i = 0; i < ops->len; i++) {
       ink_ir_op_t item = ops->items[i];
@@ -2187,8 +1599,7 @@ static nk_error_t ink_prefilter_reader_dot_star(
       }
     }
     if (!all) {
-      *out_result = INK_PREFILTER_READER_DOT_STAR_NONE;
-      err = NK_SUCCESS;
+      returned = INK_PREFILTER_READER_DOT_STAR_NONE;
       goto leave;
     }
     for (size_t i = 0; i < ops->len; i++) {
@@ -2196,14 +1607,9 @@ static nk_error_t ink_prefilter_reader_dot_star(
       switch (op.tag) {
         case INK_IR_OP_CAPTURE_BEGIN:
         {
-          bool referenced = false;
-          err = ink_prefilter_reader_referenced(compiler, arena, self, op.as.capture_begin.group, &referenced);
-          if (err != NK_SUCCESS) {
-            goto leave;
-          }
+          bool referenced = ink_prefilter_reader_referenced(compiler, arena, self, op.as.capture_begin.group);
           if (referenced) {
-            *out_result = INK_PREFILTER_READER_DOT_STAR_NONE;
-            err = NK_SUCCESS;
+            returned = INK_PREFILTER_READER_DOT_STAR_NONE;
             goto leave;
           }
           break;
@@ -2215,51 +1621,43 @@ static nk_error_t ink_prefilter_reader_dot_star(
           break;
       }
     }
-    ink_ir_term_t term = self->ir->blocks->items[block].term;
+    ink_ir_term_t term = self->ir->blocks.items[block].term;
     switch (term.tag) {
       case INK_IR_TERM_GOTO:
-        err = ink_prefilter_reader_entered_array_push(
+        ink_prefilter_reader_entered_array_push(
           compiler,
           scratch,
           queue,
           (ink_prefilter_reader_entered_t){.block = term.as.goto_.block, .line = line}
         );
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
         break;
       case INK_IR_TERM_SPLIT:
       {
         ink_usize_array_t* blocks = term.as.split.blocks;
         for (size_t i = 0; i < blocks->len; i++) {
           size_t item = blocks->items[i];
-          err = ink_prefilter_reader_entered_array_push(
+          ink_prefilter_reader_entered_array_push(
             compiler,
             scratch,
             queue,
             (ink_prefilter_reader_entered_t){.block = item, .line = line}
           );
-          if (err != NK_SUCCESS) {
-            goto leave;
-          }
         }
         break;
       }
       default:
-        *out_result = INK_PREFILTER_READER_DOT_STAR_NONE;
-        err = NK_SUCCESS;
+        returned = INK_PREFILTER_READER_DOT_STAR_NONE;
         goto leave;
     }
   }
   if (!found) {
-    *out_result = INK_PREFILTER_READER_DOT_STAR_NONE;
-    err = NK_SUCCESS;
+    returned = INK_PREFILTER_READER_DOT_STAR_NONE;
     goto leave;
   }
-  *out_result = once ? INK_PREFILTER_READER_DOT_STAR_ONCE : INK_PREFILTER_READER_DOT_STAR_NEXT_LINE;
-  err = NK_SUCCESS;
+  returned = once ? INK_PREFILTER_READER_DOT_STAR_ONCE : INK_PREFILTER_READER_DOT_STAR_NEXT_LINE;
 leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
 static bool ink_prefilter_reader_before_dot_star(ink_ir_op_t op) {
@@ -2274,28 +1672,26 @@ static bool ink_prefilter_reader_before_dot_star(ink_ir_op_t op) {
   }
 }
 
-static nk_error_t ink_prefilter_reader_dot_star_dot(
+static ink_ir_op_t ink_prefilter_reader_dot_star_dot(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
-  size_t block,
-  ink_ir_op_t* out_result
+  size_t block
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_ir_block_t head = self->ir->blocks->items[block];
+  ink_ir_op_t returned = (ink_ir_op_t){.tag = INK_IR_OP_NONE};
+  ink_ir_block_t head = self->ir->blocks.items[block];
   ink_ir_term_t term = head.term;
   if (!(head.ops->len == 0 && term.tag == INK_IR_TERM_SPLIT && term.as.split.blocks->len == 2)) {
-    *out_result = (ink_ir_op_t){.tag = INK_IR_OP_NONE};
-    err = NK_SUCCESS;
+    returned = (ink_ir_op_t){.tag = INK_IR_OP_NONE};
     goto leave;
   }
   ink_usize_array_t* blocks = term.as.split.blocks;
   for (size_t i = 0; i < blocks->len; i++) {
     size_t body = blocks->items[i];
-    ink_ir_op_array_t* ops = self->ir->blocks->items[body].ops;
-    ink_ir_term_t back = self->ir->blocks->items[body].term;
+    ink_ir_op_array_t* ops = self->ir->blocks.items[body].ops;
+    ink_ir_term_t back = self->ir->blocks.items[body].term;
     if (!(back.tag == INK_IR_TERM_GOTO && back.as.goto_.block == block && ops->len == 1)) {
       continue;
     }
@@ -2303,125 +1699,76 @@ static nk_error_t ink_prefilter_reader_dot_star_dot(
     if (!(op.tag == INK_IR_OP_ANY || op.tag == INK_IR_OP_ANY_BUT_NEWLINE)) {
       continue;
     }
-    ink_usize_array_t* predecessors_of = NULL;
-    err = ink_prefilter_reader_predecessors_of(compiler, arena, self, block, &predecessors_of);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_usize_array_t* predecessors_of = ink_prefilter_reader_predecessors_of(compiler, arena, self, block);
     bool both = predecessors_of->len == 2;
     if (both) {
-      ink_usize_array_t* predecessors_of_2 = NULL;
-      err = ink_prefilter_reader_predecessors_of(compiler, arena, self, body, &predecessors_of_2);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      ink_usize_array_t* predecessors_of_2 = ink_prefilter_reader_predecessors_of(compiler, arena, self, body);
       ink_usize_array_t* array = NULL;
-      err = ink_usize_array_new(compiler, scratch, &array);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
-      err = ink_usize_array_push(compiler, scratch, array, block);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      array = ink_usize_array_new(compiler, scratch);
+      ink_usize_array_reserve(compiler, scratch, array, 2);
+      ink_usize_array_push(compiler, scratch, array, block);
       both = ink_usize_array_equal(predecessors_of_2, array);
     }
     if (!both) {
       continue;
     }
-    *out_result = op;
-    err = NK_SUCCESS;
+    returned = op;
     goto leave;
   }
-  *out_result = (ink_ir_op_t){.tag = INK_IR_OP_NONE};
-  err = NK_SUCCESS;
+  returned = (ink_ir_op_t){.tag = INK_IR_OP_NONE};
 leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
-static nk_error_t ink_prefilter_reader_predecessors_of(
+static ink_usize_array_t* ink_prefilter_reader_predecessors_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
-  size_t block,
-  ink_usize_array_t** out_result
+  size_t block
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  if (self->predecessors->len == 0) {
-    for (size_t j = 0, count = self->ir->blocks->len; j < count; j++) {
-      ink_usize_array_t* array = NULL;
-      err = ink_usize_array_new(compiler, arena, &array);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
-      err = ink_usize_array_array_push(compiler, arena, self->predecessors, array);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+  ink_usize_array_t* returned = NULL;
+  if (self->predecessors.len == 0) {
+    for (size_t j = 0, count = self->ir->blocks.len; j < count; j++) {
+      ink_usize_array_t* array = ink_usize_array_new(compiler, arena);
+      ink_usize_array_array_push(compiler, arena, &self->predecessors, array);
     }
-    ink_ir_block_array_t* blocks = self->ir->blocks;
-    for (size_t i = 0; i < blocks->len; i++) {
-      ink_ir_block_t b = blocks->items[i];
-      ink_usize_array_t* successors = NULL;
-      err = ink_ir_successors(compiler, scratch, b.term, &successors);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+    for (size_t i = 0; i < self->ir->blocks.len; i++) {
+      ink_ir_block_t b = self->ir->blocks.items[i];
+      ink_usize_array_t* successors = ink_ir_successors(compiler, scratch, b.term);
       for (size_t j = 0; j < successors->len; j++) {
         size_t item = successors->items[j];
-        err = ink_usize_array_push(compiler, arena, self->predecessors->items[item], i);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
+        ink_usize_array_push(compiler, arena, self->predecessors.items[item], i);
       }
     }
   }
-  *out_result = self->predecessors->items[block];
-  err = NK_SUCCESS;
-leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  returned = self->predecessors.items[block];
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
-static nk_error_t ink_prefilter_reader_referenced(
+static bool ink_prefilter_reader_referenced(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
-  uint32_t group,
-  bool* out_result
+  uint32_t group
 ) {
-  nk_error_t err;
   ink_u32_set_t* groups = self->referenced;
   if (groups == NULL) {
-    ink_u32_set_t* all = NULL;
-    err = ink_prefilter_reader_referenced_groups(compiler, arena, self, &all);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    ink_u32_set_t* all = ink_prefilter_reader_referenced_groups(compiler, arena, self);
     self->referenced = all;
-    *out_result = ink_u32_set_include(all, group);
-    return NK_SUCCESS;
+    return ink_u32_set_include(all, group);
   }
-  *out_result = ink_u32_set_include(groups, group);
-  return NK_SUCCESS;
+  return ink_u32_set_include(groups, group);
 }
 
-static nk_error_t ink_prefilter_reader_referenced_groups(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_prefilter_reader_t* self,
-  ink_u32_set_t** out_result
-) {
-  nk_error_t err;
-  ink_u32_set_t* groups = NULL;
-  err = ink_u32_set_new(compiler, arena, &groups);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  ink_ir_block_array_t* blocks = self->ir->blocks;
-  for (size_t i = 0; i < blocks->len; i++) {
-    ink_ir_block_t b = blocks->items[i];
+static ink_u32_set_t*
+ink_prefilter_reader_referenced_groups(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_reader_t* self) {
+  ink_u32_set_t* groups = ink_u32_set_new(compiler, arena);
+  for (size_t i = 0; i < self->ir->blocks.len; i++) {
+    ink_ir_block_t b = self->ir->blocks.items[i];
     ink_ir_op_array_t* ops = b.ops;
     for (size_t j = 0; j < ops->len; j++) {
       ink_ir_op_t op = ops->items[j];
@@ -2431,10 +1778,7 @@ static nk_error_t ink_prefilter_reader_referenced_groups(
           ink_u32_array_t* array = self->ir->group_lists->items[op.as.back_ref.groups];
           for (size_t k = 0; k < array->len; k++) {
             uint32_t item = array->items[k];
-            err = ink_u32_set_add(compiler, arena, groups, item);
-            if (err != NK_SUCCESS) {
-              return err;
-            }
+            ink_u32_set_add(compiler, arena, groups, item);
           }
           break;
         }
@@ -2443,10 +1787,7 @@ static nk_error_t ink_prefilter_reader_referenced_groups(
           ink_u32_array_t* array_2 = self->ir->group_lists->items[op.as.back_ref_back.groups];
           for (size_t k = 0; k < array_2->len; k++) {
             uint32_t item = array_2->items[k];
-            err = ink_u32_set_add(compiler, arena, groups, item);
-            if (err != NK_SUCCESS) {
-              return err;
-            }
+            ink_u32_set_add(compiler, arena, groups, item);
           }
           break;
         }
@@ -2455,10 +1796,7 @@ static nk_error_t ink_prefilter_reader_referenced_groups(
           ink_u32_array_t* array_3 = self->ir->group_lists->items[op.as.back_ref_fold.groups];
           for (size_t k = 0; k < array_3->len; k++) {
             uint32_t item = array_3->items[k];
-            err = ink_u32_set_add(compiler, arena, groups, item);
-            if (err != NK_SUCCESS) {
-              return err;
-            }
+            ink_u32_set_add(compiler, arena, groups, item);
           }
           break;
         }
@@ -2467,10 +1805,7 @@ static nk_error_t ink_prefilter_reader_referenced_groups(
           ink_u32_array_t* array_4 = self->ir->group_lists->items[op.as.back_ref_fold_back.groups];
           for (size_t k = 0; k < array_4->len; k++) {
             uint32_t item = array_4->items[k];
-            err = ink_u32_set_add(compiler, arena, groups, item);
-            if (err != NK_SUCCESS) {
-              return err;
-            }
+            ink_u32_set_add(compiler, arena, groups, item);
           }
           break;
         }
@@ -2479,10 +1814,7 @@ static nk_error_t ink_prefilter_reader_referenced_groups(
           ink_u32_array_t* array_5 = self->ir->group_lists->items[op.as.back_ref_level.groups];
           for (size_t k = 0; k < array_5->len; k++) {
             uint32_t item = array_5->items[k];
-            err = ink_u32_set_add(compiler, arena, groups, item);
-            if (err != NK_SUCCESS) {
-              return err;
-            }
+            ink_u32_set_add(compiler, arena, groups, item);
           }
           break;
         }
@@ -2491,10 +1823,7 @@ static nk_error_t ink_prefilter_reader_referenced_groups(
           ink_u32_array_t* array_6 = self->ir->group_lists->items[op.as.back_ref_level_back.groups];
           for (size_t k = 0; k < array_6->len; k++) {
             uint32_t item = array_6->items[k];
-            err = ink_u32_set_add(compiler, arena, groups, item);
-            if (err != NK_SUCCESS) {
-              return err;
-            }
+            ink_u32_set_add(compiler, arena, groups, item);
           }
           break;
         }
@@ -2503,10 +1832,7 @@ static nk_error_t ink_prefilter_reader_referenced_groups(
           ink_u32_array_t* array_7 = self->ir->group_lists->items[op.as.back_ref_level_fold.groups];
           for (size_t k = 0; k < array_7->len; k++) {
             uint32_t item = array_7->items[k];
-            err = ink_u32_set_add(compiler, arena, groups, item);
-            if (err != NK_SUCCESS) {
-              return err;
-            }
+            ink_u32_set_add(compiler, arena, groups, item);
           }
           break;
         }
@@ -2515,10 +1841,7 @@ static nk_error_t ink_prefilter_reader_referenced_groups(
           ink_u32_array_t* array_8 = self->ir->group_lists->items[op.as.back_ref_level_fold_back.groups];
           for (size_t k = 0; k < array_8->len; k++) {
             uint32_t item = array_8->items[k];
-            err = ink_u32_set_add(compiler, arena, groups, item);
-            if (err != NK_SUCCESS) {
-              return err;
-            }
+            ink_u32_set_add(compiler, arena, groups, item);
           }
           break;
         }
@@ -2529,64 +1852,43 @@ static nk_error_t ink_prefilter_reader_referenced_groups(
     ink_ir_term_t term = b.term;
     switch (term.tag) {
       case INK_IR_TERM_IF_SET:
-        err = ink_u32_set_add(compiler, arena, groups, term.as.if_set.group);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
+        ink_u32_set_add(compiler, arena, groups, term.as.if_set.group);
         break;
       case INK_IR_TERM_IF_SET_LEVEL:
-        err = ink_u32_set_add(compiler, arena, groups, term.as.if_set_level.group);
-        if (err != NK_SUCCESS) {
-          return err;
-        }
+        ink_u32_set_add(compiler, arena, groups, term.as.if_set_level.group);
         break;
       default:
         break;
     }
   }
-  *out_result = groups;
-  return NK_SUCCESS;
+  return groups;
 }
 
-static nk_error_t ink_prefilter_reader_best_needle(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_prefilter_reader_t* self,
-  ink_prefilter_reader_needle_optional_t* out_result
-) {
-  nk_error_t err;
+static ink_prefilter_reader_needle_optional_t
+ink_prefilter_reader_best_needle(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_reader_t* self) {
   self->best = (ink_prefilter_reader_needle_optional_t){.present = false};
   self->best_value = 0;
   ink_usize_array_t* required_blocks = self->lengths->required_blocks;
   for (size_t i = 0; i < required_blocks->len; i++) {
     size_t block = required_blocks->items[i];
-    ink_prefilter_rows_row_array_t* of = NULL;
-    err = ink_prefilter_rows_of(compiler, arena, self->rows, block, &of);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    ink_prefilter_rows_row_array_t* of = ink_prefilter_rows_of(compiler, arena, self->rows, block);
     for (size_t j = 0; j < of->len; j++) {
       ink_prefilter_rows_row_t item = of->items[j];
-      err = ink_prefilter_reader_consider_row(compiler, arena, self, item);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+      ink_prefilter_reader_consider_row(compiler, arena, self, &item);
     }
   }
-  *out_result = self->best;
-  return NK_SUCCESS;
+  return self->best;
 }
 
-static nk_error_t ink_prefilter_reader_consider_row(
+static void ink_prefilter_reader_consider_row(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
-  ink_prefilter_rows_row_t row
+  const ink_prefilter_rows_row_t* row
 ) {
-  nk_error_t err;
-  ink_first_bytes_byte_set_array_t* sets = row.sets;
-  size_t min = row.min;
-  size_t max = row.max;
+  ink_first_bytes_byte_set_array_t* sets = row->sets;
+  size_t min = row->min;
+  size_t max = row->max;
   bool all = true;
   for (size_t k = 0; k < sets->len; k++) {
     ink_first_bytes_byte_set_t item = sets->items[k];
@@ -2596,7 +1898,7 @@ static nk_error_t ink_prefilter_reader_consider_row(
     }
   }
   if (all) {
-    err = ink_prefilter_reader_consider(
+    ink_prefilter_reader_consider(
       compiler,
       arena,
       self,
@@ -2607,12 +1909,9 @@ static nk_error_t ink_prefilter_reader_consider_row(
       min,
       max
     );
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    return NK_SUCCESS;
+    return;
   }
-  err = ink_prefilter_reader_consider(
+  ink_prefilter_reader_consider(
     compiler,
     arena,
     self,
@@ -2623,9 +1922,6 @@ static nk_error_t ink_prefilter_reader_consider_row(
     min,
     max
   );
-  if (err != NK_SUCCESS) {
-    return err;
-  }
   size_t i = 0;
   while (i < sets->len) {
     size_t j = i;
@@ -2644,7 +1940,7 @@ static nk_error_t ink_prefilter_reader_consider_row(
         INK_ASSERT(max + i != SIZE_MAX);
         value = max + i;
       }
-      err = ink_prefilter_reader_consider(
+      ink_prefilter_reader_consider(
         compiler,
         arena,
         self,
@@ -2655,21 +1951,17 @@ static nk_error_t ink_prefilter_reader_consider_row(
         min + i,
         value
       );
-      if (err != NK_SUCCESS) {
-        return err;
-      }
     }
     INK_ASSERT(j <= SIZE_MAX - 1);
     i = j + 1;
   }
-  return NK_SUCCESS;
 }
 
 /**
  * A set of one byte at the position is the table of the first bytes.
  * The sets are copied, as the rows reuse their arrays.
  */
-static nk_error_t ink_prefilter_reader_consider(
+static void ink_prefilter_reader_consider(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
@@ -2680,32 +1972,31 @@ static nk_error_t ink_prefilter_reader_consider(
   size_t min,
   size_t max
 ) {
-  nk_error_t err;
   uint64_t value = ink_prefilter_reader_value_of(self, kind, sets, first, size);
   if (kind == INK_PREFILTER_READER_NEEDLE_KIND_SETS && size == 1 && ink_prefilter_reader_zero_distance(min, max)) {
-    return NK_SUCCESS;
+    return;
   }
   if (max == SIZE_MAX && value < INK_PREFILTER_READER_MIN_UNBOUNDED_VALUE) {
-    return NK_SUCCESS;
+    return;
   }
   if (kind == INK_PREFILTER_READER_NEEDLE_KIND_SETS && value < INK_PREFILTER_READER_MIN_SETS_VALUE) {
-    return NK_SUCCESS;
+    return;
   }
   ink_prefilter_reader_needle_optional_t best = self->best;
-  if (!(!best.present || ink_prefilter_reader_better(value, size, min, max, best.value, self->best_value))) {
-    return NK_SUCCESS;
+  bool either = !best.present;
+  if (!either) {
+    ink_prefilter_reader_needle_t needle = best.value;
+    either = ink_prefilter_reader_better(value, size, min, max, &needle, self->best_value);
   }
-  ink_first_bytes_byte_set_array_t* part = NULL;
-  err = ink_first_bytes_byte_set_array_slice(compiler, arena, sets, first, size, &part);
-  if (err != NK_SUCCESS) {
-    return err;
+  if (!either) {
+    return;
   }
+  ink_first_bytes_byte_set_array_t* part = ink_first_bytes_byte_set_array_slice(compiler, arena, sets, first, size);
   self->best = (ink_prefilter_reader_needle_optional_t){
     .present = true,
     .value = (ink_prefilter_reader_needle_t){.kind = kind, .sets = part, .min = min, .max = max},
   };
   self->best_value = value;
-  return NK_SUCCESS;
 }
 
 static bool ink_prefilter_reader_at_position(ink_prefilter_reader_needle_optional_t needle) {
@@ -2724,22 +2015,22 @@ static bool ink_prefilter_reader_better(
   size_t size,
   size_t min,
   size_t max,
-  ink_prefilter_reader_needle_t best,
+  const ink_prefilter_reader_needle_t* best,
   uint64_t best_value
 ) {
   int32_t order = ink_prefilter_reader_compare_ratios(
     value,
     ink_prefilter_reader_spread(min, max),
     best_value,
-    ink_prefilter_reader_spread(best.min, best.max)
+    ink_prefilter_reader_spread(best->min, best->max)
   );
   if (!(order == 0)) {
     return order > 0;
   }
-  if (min != best.min) {
-    return min < best.min;
+  if (min != best->min) {
+    return min < best->min;
   }
-  return size > best.sets->len;
+  return size > best->sets->len;
 }
 
 static uint64_t ink_prefilter_reader_spread(size_t min, size_t max) {
@@ -2857,18 +2148,17 @@ static uint64_t ink_prefilter_reader_log2(size_t n) {
   return result;
 }
 
-static nk_error_t ink_prefilter_reader_needle_fields(
+static ink_prefilter_reader_needle_fields_t ink_prefilter_reader_needle_fields(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
-  ink_prefilter_reader_needle_optional_t needle,
-  ink_prefilter_reader_needle_fields_t* out_result
+  ink_prefilter_reader_needle_optional_t needle
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_prefilter_reader_needle_fields_t returned = (ink_prefilter_reader_needle_fields_t){0};
   if (!needle.present) {
-    *out_result = (ink_prefilter_reader_needle_fields_t){
+    returned = (ink_prefilter_reader_needle_fields_t){
       .kind = INK_PREFILTER_NONE,
       .str = 0,
       .offset = 0,
@@ -2876,26 +2166,17 @@ static nk_error_t ink_prefilter_reader_needle_fields(
       .min_distance = 0,
       .max_distance = 0,
     };
-    err = NK_SUCCESS;
     goto leave;
   }
   INK_ASSERT(needle.value.min != SIZE_MAX);
   uint32_t min_distance = ink_prefilter_reader_bound(needle.value.min);
   uint32_t max_distance = ink_prefilter_reader_bound(needle.value.max);
   if (needle.value.kind == INK_PREFILTER_READER_NEEDLE_KIND_SETS) {
-    size_t str = 0;
-    ink_u8_array_t* pack_sets = NULL;
-    err = ink_prefilter_reader_pack_sets(compiler, scratch, needle.value.sets, &pack_sets);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
-    err = ink_ir_str(compiler, arena, self->ir, pack_sets, &str);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_u8_array_t* pack_sets = ink_prefilter_reader_pack_sets(compiler, scratch, needle.value.sets);
+    size_t str = ink_ir_str(compiler, arena, self->ir, pack_sets);
     size_t value = str;
     INK_ASSERT(value <= UINT32_MAX);
-    *out_result = (ink_prefilter_reader_needle_fields_t){
+    returned = (ink_prefilter_reader_needle_fields_t){
       .kind = INK_PREFILTER_SETS,
       .str = (uint32_t)value,
       .offset = 0,
@@ -2903,32 +2184,17 @@ static nk_error_t ink_prefilter_reader_needle_fields(
       .min_distance = min_distance,
       .max_distance = max_distance,
     };
-    err = NK_SUCCESS;
     goto leave;
   }
-  ink_u8_array_t* bytes = NULL;
-  err = ink_u8_array_new(compiler, scratch, &bytes);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_u8_array_t* ranks = NULL;
-  err = ink_u8_array_new(compiler, scratch, &ranks);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_u8_array_t* bytes = ink_u8_array_new(compiler, scratch);
+  ink_u8_array_t* ranks = ink_u8_array_new(compiler, scratch);
   ink_first_bytes_byte_set_array_t* sets = needle.value.sets;
   for (size_t j = 0; j < sets->len; j++) {
     ink_first_bytes_byte_set_t set = sets->items[j];
     INK_ASSERT(ink_first_bytes_byte_set_bit_length(set) >= 1);
     INK_ASSERT(ink_first_bytes_byte_set_bit_length(set) - 1 <= UINT8_MAX);
-    err = ink_u8_array_push(compiler, scratch, bytes, (uint8_t)(ink_first_bytes_byte_set_bit_length(set) - 1));
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
-    err = ink_u8_array_push(compiler, scratch, ranks, ink_prefilter_reader_rank(self, bytes->items[bytes->len - 1]));
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_u8_array_push(compiler, scratch, bytes, (uint8_t)(ink_first_bytes_byte_set_bit_length(set) - 1));
+    ink_u8_array_push(compiler, scratch, ranks, ink_prefilter_reader_rank(self, bytes->items[bytes->len - 1]));
   }
   size_t first = 0;
   for (size_t item = 0, count = bytes->len; item < count; item++) {
@@ -2945,21 +2211,13 @@ static nk_error_t ink_prefilter_reader_needle_fields(
       second = i;
     }
   }
-  size_t str_2 = 0;
-  ink_u8_array_t* copy = NULL;
-  err = ink_u8_array_dup(compiler, scratch, bytes, &copy);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  err = ink_ir_str(compiler, arena, self->ir, copy, &str_2);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_u8_array_t* copy = ink_u8_array_dup(compiler, scratch, bytes);
+  size_t str_2 = ink_ir_str(compiler, arena, self->ir, copy);
   size_t value_2 = str_2;
   INK_ASSERT(value_2 <= UINT32_MAX);
   INK_ASSERT(first <= UINT32_MAX);
   INK_ASSERT(second <= UINT32_MAX);
-  *out_result = (ink_prefilter_reader_needle_fields_t){
+  returned = (ink_prefilter_reader_needle_fields_t){
     .kind = INK_PREFILTER_LITERAL,
     .str = (uint32_t)value_2,
     .offset = (uint32_t)first,
@@ -2967,26 +2225,18 @@ static nk_error_t ink_prefilter_reader_needle_fields(
     .min_distance = min_distance,
     .max_distance = max_distance,
   };
-  err = NK_SUCCESS;
 leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
-static nk_error_t ink_prefilter_reader_pack_sets(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_first_bytes_byte_set_array_t* sets,
-  ink_u8_array_t** out_result
-) {
-  nk_error_t err;
+static ink_u8_array_t*
+ink_prefilter_reader_pack_sets(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_byte_set_array_t* sets) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_u8_array_t* bytes = NULL;
+  ink_u8_array_t* returned = NULL;
   INK_ASSERT(sets->len <= SIZE_MAX / 32);
-  err = ink_u8_array_new_filled(compiler, scratch, 32 * sets->len, 0, &bytes);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_u8_array_t* bytes = ink_u8_array_new_filled(compiler, scratch, 32 * sets->len, 0);
   for (size_t i = 0; i < sets->len; i++) {
     ink_first_bytes_byte_set_t set = sets->items[i];
     ink_first_bytes_byte_set_t rest = set;
@@ -3001,9 +2251,9 @@ static nk_error_t ink_prefilter_reader_pack_sets(
       rest = ink_first_bytes_byte_set_xor(rest, ink_first_bytes_byte_set_bit(bit));
     }
   }
-  err = ink_u8_array_dup(compiler, arena, bytes, out_result);
-leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  returned = ink_u8_array_dup(compiler, arena, bytes);
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
 /**
@@ -3011,40 +2261,25 @@ leave:
  * search finds it first, and for literals of one byte each when the
  * first bytes are few, which a search finds faster than Teddy.
  */
-static nk_error_t ink_prefilter_reader_literals_of(
+static ink_u8_array_array_t* ink_prefilter_reader_literals_of(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
-  ink_prefilter_reader_needle_optional_t best,
-  ink_u8_array_array_t** out_result
+  ink_prefilter_reader_needle_optional_t best
 ) {
-  nk_error_t err;
   if (best.present) {
     size_t max = best.value.max;
     if (max == SIZE_MAX || max == 0) {
-      *out_result = NULL;
-      return NK_SUCCESS;
+      return NULL;
     }
   }
-  ink_u8_array_array_t* literals = NULL;
-  void* allocated = NULL;
-  err = ink_compiler_alloc(compiler, arena, sizeof(ink_prefilter_literals_t), &allocated);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  ink_prefilter_literals_t* literals_2 = (ink_prefilter_literals_t*)allocated;
+  ink_prefilter_literals_t* literals_2 =
+    (ink_prefilter_literals_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_prefilter_literals_t));
   *literals_2 = (ink_prefilter_literals_t){0};
-  err = ink_prefilter_literals_init(compiler, arena, literals_2, self->ir, self->byte_sets);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  err = ink_prefilter_literals_find(compiler, arena, literals_2, &literals);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  ink_prefilter_literals_init(compiler, arena, literals_2, self->ir, self->byte_sets);
+  ink_u8_array_array_t* literals = ink_prefilter_literals_find(compiler, arena, literals_2);
   if (literals == NULL || literals->len < 2) {
-    *out_result = NULL;
-    return NK_SUCCESS;
+    return NULL;
   }
   if (best.present) {
     uint64_t weakest = ink_prefilter_reader_literal_value(self, literals->items[0]);
@@ -3056,8 +2291,7 @@ static nk_error_t ink_prefilter_reader_literals_of(
     INK_ASSERT(value <= UINT64_MAX / 2);
     uint64_t penalty = 2 * value;
     if (weakest <= penalty) {
-      *out_result = NULL;
-      return NK_SUCCESS;
+      return NULL;
     }
     INK_ASSERT(weakest >= penalty);
     int32_t order = ink_prefilter_reader_compare_ratios(
@@ -3067,8 +2301,7 @@ static nk_error_t ink_prefilter_reader_literals_of(
       ink_prefilter_reader_spread(best.value.min, best.value.max)
     );
     if (order <= 0) {
-      *out_result = NULL;
-      return NK_SUCCESS;
+      return NULL;
     }
   }
   bool all = true;
@@ -3080,11 +2313,9 @@ static nk_error_t ink_prefilter_reader_literals_of(
     }
   }
   if (all && ink_prefilter_reader_few_first_bytes(self)) {
-    *out_result = NULL;
-    return NK_SUCCESS;
+    return NULL;
   }
-  *out_result = literals;
-  return NK_SUCCESS;
+  return literals;
 }
 
 static uint64_t ink_prefilter_reader_literal_value(ink_prefilter_reader_t* self, ink_u8_array_t* literal) {
@@ -3106,115 +2337,78 @@ static bool ink_prefilter_reader_few_first_bytes(ink_prefilter_reader_t* self) {
   return ink_first_bytes_byte_set_count(ink_first_bytes_byte_set_and(first, INK_FIRST_BYTES_ALL_BYTES)) <= INK_PREFILTER_READER_MAX_SEARCHED_BYTES;
 }
 
-static nk_error_t ink_prefilter_reader_pack_literals(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_u8_array_array_t* literals,
-  ink_u8_array_t** out_result
-) {
-  nk_error_t err;
+static ink_u8_array_t*
+ink_prefilter_reader_pack_literals(ink_compiler_t* compiler, ink_arena_t* arena, ink_u8_array_array_t* literals) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_u8_array_t* bytes = NULL;
-  err = ink_u8_array_new(compiler, scratch, &bytes);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_u8_array_t* returned = NULL;
+  ink_u8_array_t* bytes = ink_u8_array_new(compiler, scratch);
   for (size_t i = 0; i < literals->len; i++) {
     ink_u8_array_t* literal = literals->items[i];
     INK_ASSERT(literal->len <= UINT8_MAX);
-    err = ink_u8_array_push(compiler, scratch, bytes, (uint8_t)literal->len);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_u8_array_push(compiler, scratch, bytes, (uint8_t)literal->len);
     for (size_t j = 0; j < literal->len; j++) {
       uint8_t item = literal->items[j];
-      err = ink_u8_array_push(compiler, scratch, bytes, item);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      ink_u8_array_push(compiler, scratch, bytes, item);
     }
   }
-  err = ink_u8_array_dup(compiler, arena, bytes, out_result);
-leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  returned = ink_u8_array_dup(compiler, arena, bytes);
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
-static nk_error_t ink_prefilter_reader_loop_before_needle(
+static bool ink_prefilter_reader_loop_before_needle(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
-  ink_prefilter_reader_needle_optional_t needle,
-  bool* out_result
+  ink_prefilter_reader_needle_optional_t needle
 ) {
-  nk_error_t err;
   if (!needle.present || needle.value.max != SIZE_MAX) {
-    *out_result = false;
-    return NK_SUCCESS;
+    return false;
   }
-  size_t after = SIZE_MAX;
-  err = ink_prefilter_reader_loop_exit(
+  size_t after = ink_prefilter_reader_loop_exit(
     compiler,
     arena,
     self,
-    ink_first_bytes_byte_set_and(ink_first_bytes_at(self->first_bytes, 0), INK_FIRST_BYTES_ALL_BYTES),
-    &after
+    ink_first_bytes_byte_set_and(ink_first_bytes_at(self->first_bytes, 0), INK_FIRST_BYTES_ALL_BYTES)
   );
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  bool value = false;
   if (after == SIZE_MAX) {
-    *out_result = false;
+    value = false;
   } else {
-    err = ink_prefilter_reader_reads_first(compiler, arena, self, after, needle.value.sets, out_result);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
+    value = ink_prefilter_reader_reads_first(compiler, arena, self, after, needle.value.sets);
   }
-  return NK_SUCCESS;
+  return value;
 }
 
-static nk_error_t ink_prefilter_reader_loop_exit(
+static size_t ink_prefilter_reader_loop_exit(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
-  ink_first_bytes_byte_set_t bytes,
-  size_t* out_result
+  ink_first_bytes_byte_set_t bytes
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  size_t returned = SIZE_MAX;
   size_t block = 0;
-  ink_usize_set_t* seen = NULL;
-  err = ink_usize_set_new(compiler, scratch, &seen);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_usize_set_t* seen = ink_usize_set_new(compiler, scratch);
   while (!ink_usize_set_include(seen, block)) {
-    err = ink_usize_set_add(compiler, scratch, seen, block);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
+    ink_usize_set_add(compiler, scratch, seen, block);
     bool all = true;
-    ink_ir_op_array_t* ops = self->ir->blocks->items[block].ops;
+    ink_ir_op_array_t* ops = self->ir->blocks.items[block].ops;
     for (size_t i = 0; i < ops->len; i++) {
       ink_ir_op_t item = ops->items[i];
-      bool loop_op = false;
-      err = ink_prefilter_reader_loop_op(compiler, arena, self, item, bytes, &loop_op);
-      if (err != NK_SUCCESS) {
-        goto leave;
-      }
+      bool loop_op = ink_prefilter_reader_loop_op(compiler, arena, self, item, bytes);
       if (!loop_op) {
         all = false;
         break;
       }
     }
     if (!all) {
-      *out_result = SIZE_MAX;
-      err = NK_SUCCESS;
+      returned = SIZE_MAX;
       goto leave;
     }
-    ink_ir_term_t term = self->ir->blocks->items[block].term;
+    ink_ir_term_t term = self->ir->blocks.items[block].term;
     switch (term.tag) {
       case INK_IR_TERM_GOTO:
         block = term.as.goto_.block;
@@ -3222,77 +2416,57 @@ static nk_error_t ink_prefilter_reader_loop_exit(
       case INK_IR_TERM_SPLIT:
       {
         if (term.as.split.blocks->len != 2) {
-          *out_result = SIZE_MAX;
-          err = NK_SUCCESS;
+          returned = SIZE_MAX;
           goto leave;
         }
         size_t first = term.as.split.blocks->items[0];
         size_t second = term.as.split.blocks->items[1];
         if (first == second) {
-          *out_result = SIZE_MAX;
-          err = NK_SUCCESS;
+          returned = SIZE_MAX;
           goto leave;
         }
-        bool loop_body = false;
-        err = ink_prefilter_reader_loop_body(compiler, arena, self, first, block, bytes, &loop_body);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
+        bool loop_body = ink_prefilter_reader_loop_body(compiler, arena, self, first, block, bytes);
         if (loop_body) {
           INK_ASSERT(second != SIZE_MAX);
-          *out_result = second;
-          err = NK_SUCCESS;
+          returned = second;
           goto leave;
         }
-        bool loop_body_2 = false;
-        err = ink_prefilter_reader_loop_body(compiler, arena, self, second, block, bytes, &loop_body_2);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
+        bool loop_body_2 = ink_prefilter_reader_loop_body(compiler, arena, self, second, block, bytes);
         if (loop_body_2) {
           INK_ASSERT(first != SIZE_MAX);
-          *out_result = first;
-          err = NK_SUCCESS;
+          returned = first;
           goto leave;
         }
-        *out_result = SIZE_MAX;
-        err = NK_SUCCESS;
+        returned = SIZE_MAX;
         goto leave;
       }
       default:
-        *out_result = SIZE_MAX;
-        err = NK_SUCCESS;
+        returned = SIZE_MAX;
         goto leave;
     }
   }
-  *out_result = SIZE_MAX;
-  err = NK_SUCCESS;
+  returned = SIZE_MAX;
 leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
-static nk_error_t ink_prefilter_reader_loop_body(
+static bool ink_prefilter_reader_loop_body(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
   size_t body,
   size_t head,
-  ink_first_bytes_byte_set_t bytes,
-  bool* out_result
+  ink_first_bytes_byte_set_t bytes
 ) {
-  nk_error_t err;
-  ink_ir_op_array_t* ops = self->ir->blocks->items[body].ops;
-  ink_ir_term_t back = self->ir->blocks->items[body].term;
+  ink_ir_op_array_t* ops = self->ir->blocks.items[body].ops;
+  ink_ir_term_t back = self->ir->blocks.items[body].term;
   bool both = back.tag == INK_IR_TERM_GOTO && back.as.goto_.block == head;
   if (both) {
     bool all = true;
     for (size_t i = 0; i < ops->len; i++) {
       ink_ir_op_t item = ops->items[i];
-      bool loop_op = false;
-      err = ink_prefilter_reader_loop_op(compiler, arena, self, item, bytes, &loop_op);
-      if (err != NK_SUCCESS) {
-        return err;
-      }
+      bool loop_op = ink_prefilter_reader_loop_op(compiler, arena, self, item, bytes);
       if (!loop_op) {
         all = false;
         break;
@@ -3301,8 +2475,7 @@ static nk_error_t ink_prefilter_reader_loop_body(
     both = all;
   }
   if (!both) {
-    *out_result = false;
-    return NK_SUCCESS;
+    return false;
   }
   size_t reads = 0;
   for (size_t i = 0; i < ops->len; i++) {
@@ -3312,157 +2485,113 @@ static nk_error_t ink_prefilter_reader_loop_body(
       reads += 1;
     }
   }
-  *out_result = reads == 1;
-  return NK_SUCCESS;
+  return reads == 1;
 }
 
-static nk_error_t ink_prefilter_reader_loop_op(
+static bool ink_prefilter_reader_loop_op(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
   ink_ir_op_t op,
-  ink_first_bytes_byte_set_t bytes,
-  bool* out_result
+  ink_first_bytes_byte_set_t bytes
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  bool returned = false;
   if (ink_prefilter_zero_width(op)) {
-    *out_result = true;
-    err = NK_SUCCESS;
+    returned = true;
     goto leave;
   }
   if (op.tag != INK_IR_OP_CHAR_SET) {
-    *out_result = false;
-    err = NK_SUCCESS;
+    returned = false;
     goto leave;
   }
-  ink_first_bytes_byte_set_array_t* sets = NULL;
-  err = ink_prefilter_byte_sets_of_set(compiler, scratch, self->byte_sets, op.as.char_set.set, &sets);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  *out_result = sets->len == 1 && ink_first_bytes_byte_set_all_bits(bytes, sets->items[0]);
-  err = NK_SUCCESS;
+  ink_first_bytes_byte_set_array_t* sets =
+    ink_prefilter_byte_sets_of_set(compiler, scratch, self->byte_sets, op.as.char_set.set);
+  returned = sets->len == 1 && ink_first_bytes_byte_set_all_bits(bytes, sets->items[0]);
 leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
-static nk_error_t ink_prefilter_reader_reads_first(
+static bool ink_prefilter_reader_reads_first(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_prefilter_reader_t* self,
   size_t block,
-  ink_first_bytes_byte_set_array_t* sets,
-  bool* out_result
+  ink_first_bytes_byte_set_array_t* sets
 ) {
-  nk_error_t err;
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  bool returned = false;
   size_t k = 0;
-  ink_usize_set_t* seen = NULL;
-  err = ink_usize_set_new(compiler, scratch, &seen);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_usize_set_t* seen = ink_usize_set_new(compiler, scratch);
   INK_ASSERT(block != SIZE_MAX);
   size_t current = block;
   while (current != SIZE_MAX && !ink_usize_set_include(seen, current)) {
-    err = ink_usize_set_add(compiler, scratch, seen, current);
-    if (err != NK_SUCCESS) {
-      goto leave;
-    }
-    ink_ir_op_array_t* ops = self->ir->blocks->items[current].ops;
+    ink_usize_set_add(compiler, scratch, seen, current);
+    ink_ir_op_array_t* ops = self->ir->blocks.items[current].ops;
     size_t i = 0;
     while (i < ops->len) {
       ink_ir_op_t op = ops->items[i];
       if (op.tag == INK_IR_OP_LOOK_BEGIN) {
         size_t j = ink_prefilter_look_end_index(ops, i, ops->len);
         if (j == SIZE_MAX) {
-          *out_result = false;
-          err = NK_SUCCESS;
+          returned = false;
           goto leave;
         }
         i = j;
       } else if (!ink_prefilter_zero_width(op)) {
-        ink_prefilter_known_t known = (ink_prefilter_known_t){0};
         INK_ASSERT(sets->len >= k);
-        err = ink_prefilter_byte_sets_of(compiler, scratch, self->byte_sets, op, sets->len - k, &known);
-        if (err != NK_SUCCESS) {
-          goto leave;
-        }
+        ink_prefilter_known_t known = ink_prefilter_byte_sets_of(compiler, scratch, self->byte_sets, op, sets->len - k);
         ink_first_bytes_byte_set_array_t* read = known.sets;
         bool all = known.all;
         for (size_t m = 0; m < read->len; m++) {
           ink_first_bytes_byte_set_t set = read->items[m];
           if (!ink_first_bytes_byte_set_all_bits(sets->items[k], set)) {
-            *out_result = false;
-            err = NK_SUCCESS;
+            returned = false;
             goto leave;
           }
           INK_ASSERT(k <= SIZE_MAX - 1);
           k += 1;
           if (k == sets->len) {
-            *out_result = true;
-            err = NK_SUCCESS;
+            returned = true;
             goto leave;
           }
         }
         if (!all) {
-          *out_result = false;
-          err = NK_SUCCESS;
+          returned = false;
           goto leave;
         }
       }
       INK_ASSERT(i <= SIZE_MAX - 1);
       i += 1;
     }
-    current = ink_prefilter_next_block(self->ir, self->ir->blocks->items[current].term);
+    current = ink_prefilter_next_block(self->ir, self->ir->blocks.items[current].term);
   }
-  *out_result = false;
-  err = NK_SUCCESS;
+  returned = false;
 leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
-static nk_error_t ink_prefilter_reader_head_table(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_prefilter_reader_t* self,
-  ink_u8_array_t** out_result
-) {
-  return ink_prefilter_reader_bits_table(compiler, arena, ink_first_bytes_at(self->first_bytes, 0), out_result);
+static ink_u8_array_t*
+ink_prefilter_reader_head_table(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_reader_t* self) {
+  return ink_prefilter_reader_bits_table(compiler, arena, ink_first_bytes_at(self->first_bytes, 0));
 }
 
-static nk_error_t ink_prefilter_reader_bits_table(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_first_bytes_byte_set_t first,
-  ink_u8_array_t** out_result
-) {
-  nk_error_t err;
+static ink_u8_array_t*
+ink_prefilter_reader_bits_table(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_byte_set_t first) {
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_u8_array_t* returned = NULL;
   if (ink_first_bytes_byte_set_all_bits(first, INK_FIRST_BYTES_ALL_BYTES)) {
-    *out_result = NULL;
-    err = NK_SUCCESS;
+    returned = NULL;
     goto leave;
   }
-  ink_u8_array_t* table = NULL;
-  err = ink_u8_array_new_filled(compiler, scratch, INK_TREE_REWRITES_INK_PEEK_SIZE, 0, &table);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  ink_u8_array_t* bytes_of = NULL;
-  err = ink_prefilter_bytes_of(
-    compiler,
-    scratch,
-    ink_first_bytes_byte_set_and(first, INK_FIRST_BYTES_ALL_BYTES),
-    &bytes_of
-  );
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
+  ink_u8_array_t* table = ink_u8_array_new_filled(compiler, scratch, INK_TREE_REWRITES_INK_PEEK_SIZE, 0);
+  ink_u8_array_t* bytes_of =
+    ink_prefilter_bytes_of(compiler, scratch, ink_first_bytes_byte_set_and(first, INK_FIRST_BYTES_ALL_BYTES));
   for (size_t i = 0; i < bytes_of->len; i++) {
     uint8_t item = bytes_of->items[i];
     table->items[item] = 1;
@@ -3470,41 +2599,27 @@ static nk_error_t ink_prefilter_reader_bits_table(
   if (ink_first_bytes_byte_set_any_bits(first, INK_FIRST_BYTES_END_OF_STRING)) {
     table->items[INK_TREE_REWRITES_INK_PEEK_SIZE - 1] = 1;
   }
-  ink_u8_array_t* copy = NULL;
-  err = ink_u8_array_dup(compiler, arena, table, &copy);
-  if (err != NK_SUCCESS) {
-    goto leave;
-  }
-  *out_result = copy;
-  err = NK_SUCCESS;
+  ink_u8_array_t* copy = ink_u8_array_dup(compiler, arena, table);
+  returned = copy;
 leave:
-  return ink_compiler_leave(scratch, scratch_mark, err);
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
 }
 
-static nk_error_t ink_prefilter_reader_single_byte(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_prefilter_reader_t* self,
-  ink_prefilter_reader_needle_optional_t* out_result
-) {
-  nk_error_t err;
+static ink_prefilter_reader_needle_optional_t
+ink_prefilter_reader_single_byte(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_reader_t* self) {
   ink_first_bytes_byte_set_t first = ink_first_bytes_at(self->first_bytes, 0);
   if (ink_first_bytes_byte_set_any_bits(first, INK_FIRST_BYTES_END_OF_STRING)) {
-    *out_result = (ink_prefilter_reader_needle_optional_t){.present = false};
-    return NK_SUCCESS;
+    return (ink_prefilter_reader_needle_optional_t){.present = false};
   }
   ink_first_bytes_byte_set_t bytes = ink_first_bytes_byte_set_and(first, INK_FIRST_BYTES_ALL_BYTES);
+  ink_prefilter_reader_needle_optional_t value = (ink_prefilter_reader_needle_optional_t){.present = false};
   if (ink_first_bytes_byte_set_count(bytes) == 1) {
     ink_first_bytes_byte_set_array_t* array = NULL;
-    err = ink_first_bytes_byte_set_array_new(compiler, arena, &array);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    err = ink_first_bytes_byte_set_array_push(compiler, arena, array, bytes);
-    if (err != NK_SUCCESS) {
-      return err;
-    }
-    *out_result = (ink_prefilter_reader_needle_optional_t){
+    array = ink_first_bytes_byte_set_array_new(compiler, arena);
+    ink_first_bytes_byte_set_array_reserve(compiler, arena, array, 2);
+    ink_first_bytes_byte_set_array_push(compiler, arena, array, bytes);
+    value = (ink_prefilter_reader_needle_optional_t){
       .present = true,
       .value = (ink_prefilter_reader_needle_t){
         .kind = INK_PREFILTER_READER_NEEDLE_KIND_LITERAL,
@@ -3514,9 +2629,9 @@ static nk_error_t ink_prefilter_reader_single_byte(
       },
     };
   } else {
-    *out_result = (ink_prefilter_reader_needle_optional_t){.present = false};
+    value = (ink_prefilter_reader_needle_optional_t){.present = false};
   }
-  return NK_SUCCESS;
+  return value;
 }
 
 /**

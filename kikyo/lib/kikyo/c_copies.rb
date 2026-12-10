@@ -63,8 +63,12 @@ module Kikyo
 
     def self.function(type) = "#{Types.c_stem(copied(type))}_copy"
 
-    def initialize(functions)
+    # The function that copies a container that the struct of an instance has into that of its copy.
+    def self.into_function(type) = "#{function(type)}_into"
+
+    def initialize(functions, embedded)
       @types = self.class.order(functions.map(&:decl).select(&:stage).map(&:return_type))
+      @embedded = embedded
     end
 
     def write(out)
@@ -87,79 +91,73 @@ module Kikyo
       out.doc(wrap(doc))
       c = Types.c_value(type)
       value = Types.reference?(type) ? "const #{c} value" : "#{c} value"
-      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text(value), text("#{c}* out_value")]
-      out.function_head('static inline nk_error_t', Call.new(self.class.function(type), params), ' {')
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text(value)]
+      out.function_head("static inline #{c}", Call.new(self.class.function(type), params), ' {')
     end
 
-    def copy_of(type, from, to) = Call.new(self.class.function(type), [text('compiler'), text('arena'), text(from), text(to)])
+    def copy_of(type, from) = Call.new(self.class.function(type), [text('compiler'), text('arena'), text(from)])
 
-    def copies(out, copies)
-      return out.line('return NK_SUCCESS;') if copies.empty?
-
-      *rest, last = copies
-      rest.each do |type, from, to|
-        out.statement('err = ', copy_of(type, from, to), ';')
-        return_on_error(out)
-      end
-      out.statement('return ', copy_of(*last), ';')
-    end
+    def copy_into(out, type, from, to) = out.statement("#{to} = ", copy_of(type, from), ';')
 
     def object_copy(out, type, name)
-      out.line('void* copy;')
       out.line('bool fresh;')
-      call_line(out, 'nk_error_t err = ', 'ink_compiler_copy', ['compiler', 'arena', 'value', "sizeof(#{type.c})", '&copy', '&fresh'])
-      return_on_error(out)
-      out.line("*out_value = (#{type.c}*)copy;")
+      cast_line(out, "#{type.c}* #{name} = ", "#{type.c}*", 'ink_compiler_copy', ['compiler', 'arena', 'value', "sizeof(#{type.c})", '&fresh'])
       out.line('if (!fresh) {')
-      out.indented { out.line('return NK_SUCCESS;') }
+      out.indented { out.line("return #{name};") }
       out.line('}')
-      out.line("#{type.c}* #{name} = *out_value;")
+    end
+
+    def into_head(out, type, doc)
+      out.doc(wrap(doc))
+      params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("#{type.c}* copy"), text("const #{type.c}* value")]
+      out.function_head('static inline void', Call.new(self.class.into_function(type), params), ' {')
+    end
+
+    def copy_object_into(out, type, what)
+      head(out, type, "Copies the #{what} `value` of the result of a stage into `arena`, once.")
+      out.indented do
+        object_copy(out, type, 'copy')
+        call_line(out, '', self.class.into_function(type), %w[compiler arena copy value])
+        out.line('return copy;')
+      end
+      out.line('}')
     end
 
     def array_copy(out, type)
       elem = Types.c_value(type.elem)
-      head(out, type, 'Copies the array `value` of the result of a stage into `arena`, once, with the objects ' \
-                      'that its items point to.')
+      into_head(out, type, 'Copies the items of the array `value` of the result of a stage into `copy` in `arena`, ' \
+                           'with the objects that they point to.')
       out.indented do
-        object_copy(out, type, 'array')
-        out.line("*array = (#{type.c}){NULL, 0, 0};")
+        out.line("*copy = (#{type.c}){NULL, 0, 0};")
         out.line('if (value->len == 0) {')
-        out.indented { out.line('return NK_SUCCESS;') }
+        out.indented { out.line('return;') }
         out.line('}')
-        out.line('void* items;')
-        call_line(out, 'err = ', 'ink_compiler_dup', ['compiler', 'arena', 'value->items', "value->len * sizeof(#{elem})", '&items'])
-        return_on_error(out)
-        out.line("array->items = (#{elem}*)items;")
-        out.line('array->len = value->len;')
-        out.line('array->cap = value->len;')
+        cast_line(out, 'copy->items = ', "#{elem}*", 'ink_compiler_dup', ['compiler', 'arena', 'value->items', "value->len * sizeof(#{elem})"])
+        out.line('copy->len = value->len;')
+        out.line('copy->cap = value->len;')
         if self.class.copied(type.elem)
           out.line('for (size_t i = 0; i < value->len; i++) {')
-          out.indented do
-            out.statement('err = ', copy_of(type.elem, 'value->items[i]', '&array->items[i]'), ';')
-            return_on_error(out)
-          end
+          out.indented { copy_into(out, type.elem, 'value->items[i]', 'copy->items[i]') }
           out.line('}')
         end
-        out.line('return NK_SUCCESS;')
       end
       out.line('}')
+      out.line
+      copy_object_into(out, type, 'array')
     end
 
     # The hash table is copied as it is: the indices of the entries stay.
     def table_copy(out, type)
       map = type.is_a?(Types::Map)
-      name = map ? 'map' : 'set'
-      head(out, type, "Copies the #{map ? 'Hash' : 'Set'} `value` of the result of a stage into `arena`, " \
-                      'once, with the objects that its entries point to.')
+      name = 'copy'
+      into_head(out, type, "Copies the entries of the #{map ? 'Hash' : 'Set'} `value` of the result of a stage into " \
+                           '`copy` in `arena`, with the objects that they point to.')
       out.indented do
-        object_copy(out, type, name)
         out.line("*#{name} = (#{type.c}){NULL, 0, 0, {NULL, 0}};")
         out.line('if (value->len > 0) {')
         out.indented do
-          out.line('void* entries;')
-          call_line(out, 'err = ', 'ink_compiler_dup', ['compiler', 'arena', 'value->entries', "value->len * sizeof(#{type.entry_c})", '&entries'])
-          return_on_error(out)
-          out.line("#{name}->entries = (#{type.entry_c}*)entries;")
+          cast_line(out, "#{name}->entries = ", "#{type.entry_c}*", 'ink_compiler_dup',
+                    ['compiler', 'arena', 'value->entries', "value->len * sizeof(#{type.entry_c})"])
           out.line("#{name}->len = value->len;")
           out.line("#{name}->cap = value->len;")
         end
@@ -169,24 +167,20 @@ module Kikyo
         unless parts.empty?
           out.line("for (size_t i = 0; i < #{name}->len; i++) {")
           out.indented do
-            parts.each do |t, field|
-              out.statement('err = ', copy_of(t, "value->entries[i]#{field}", "&#{name}->entries[i]#{field}"), ';')
-              return_on_error(out)
-            end
+            parts.each { |t, field| copy_into(out, t, "value->entries[i]#{field}", "#{name}->entries[i]#{field}") }
           end
           out.line('}')
         end
         out.line('if (value->slots.len > 0) {')
         out.indented do
-          out.line('void* slots;')
-          call_line(out, 'err = ', 'ink_compiler_dup', ['compiler', 'arena', 'value->slots.items', 'value->slots.len * sizeof(size_t)', '&slots'])
-          return_on_error(out)
+          call_line(out, 'void* slots = ', 'ink_compiler_dup', ['compiler', 'arena', 'value->slots.items', 'value->slots.len * sizeof(size_t)'])
           out.line("#{name}->slots = (ink_compiler_slots_t){(size_t*)slots, value->slots.len};")
         end
         out.line('}')
-        out.line('return NK_SUCCESS;')
       end
       out.line('}')
+      out.line
+      copy_object_into(out, type, map ? 'Hash' : 'Set')
     end
 
     def instance_copy(out, type)
@@ -194,8 +188,14 @@ module Kikyo
                       'that its instance variables point to.')
       out.indented do
         object_copy(out, type, 'instance')
-        fields = type.klass.fields.values.select { self.class.copied(it.type) }
-        copies(out, fields.map { [it.type, "value->#{it.name}", "&instance->#{it.name}"] })
+        type.klass.fields.values.select { self.class.copied(it.type) }.each do |field|
+          if @embedded.embedded?(type.klass, field.name)
+            call_line(out, '', self.class.into_function(field.type), %W[compiler arena &instance->#{field.name} &value->#{field.name}])
+          else
+            copy_into(out, field.type, "value->#{field.name}", "instance->#{field.name}")
+          end
+        end
+        out.line('return instance;')
       end
       out.line('}')
     end
@@ -203,10 +203,10 @@ module Kikyo
     def record_copy(out, type)
       head(out, type, VALUE_DOC)
       out.indented do
-        fields = type.fields.zip(type.types).select { |_, t| self.class.copied(t) }
-        out.line('nk_error_t err;') if fields.size > 1
-        out.line('*out_value = value;')
-        copies(out, fields.map { |field, t| [t, "value.#{field}", "&out_value->#{field}"] })
+        type.fields.zip(type.types).select { |_, t| self.class.copied(t) }.each do |field, t|
+          copy_into(out, t, "value.#{field}", "value.#{field}")
+        end
+        out.line('return value;')
       end
       out.line('}')
     end
@@ -214,18 +214,21 @@ module Kikyo
     def union_copy(out, type)
       head(out, type, VALUE_DOC)
       out.indented do
-        out.line('*out_value = value;')
         out.line('switch (value.tag) {')
         out.indented do
           type.variants.select { self.class.copied(it) }.each do |record|
             member = type.member_of(record)
             out.line("case #{type.tag.constant(type.symbol_of(record))}:")
-            out.indented { out.statement('return ', copy_of(record, "value.as.#{member}", "&out_value->as.#{member}"), ';') }
+            out.indented do
+              copy_into(out, record, "value.as.#{member}", "value.as.#{member}")
+              out.line('break;')
+            end
           end
           out.line('default:')
-          out.indented { out.line('return NK_SUCCESS;') }
+          out.indented { out.line('break;') }
         end
         out.line('}')
+        out.line('return value;')
       end
       out.line('}')
     end
@@ -233,11 +236,10 @@ module Kikyo
     def optional_copy(out, type)
       head(out, type, VALUE_DOC)
       out.indented do
-        out.line('*out_value = value;')
-        out.line('if (!value.present) {')
-        out.indented { out.line('return NK_SUCCESS;') }
+        out.line('if (value.present) {')
+        out.indented { copy_into(out, type.inner, 'value.value', 'value.value') }
         out.line('}')
-        out.statement('return ', copy_of(type.inner, 'value.value', '&out_value->value'), ';')
+        out.line('return value;')
       end
       out.line('}')
     end

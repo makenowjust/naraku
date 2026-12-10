@@ -25,7 +25,9 @@ ALL_TARGETS := $(sort $(basename $(notdir $(wildcard targets/*.c))))
 TARGETS ?= $(ALL_TARGETS)
 
 HEADERS := $(wildcard $(ROOT)/include/*.h $(ROOT)/include/naraku/*.h $(ROOT)/include/naraku/internal/*.h $(ROOT)/src/*/generated/*.h $(ROOT)/src/*/*/generated/*.h) $(ROOT)/src/encoding/scheme/common.h
-LIB_SOURCES := $(wildcard $(ROOT)/src/*.c $(ROOT)/src/*/*.c $(ROOT)/src/*/*/*.c $(ROOT)/src/*/*/*/*.c $(ROOT)/src/*/*/*/*/*.c)
+# src/compiler/compiler.c includes these, which are not compiled alone.
+COMPILER_PARTS := $(wildcard $(ROOT)/src/compiler/generated/*.c $(ROOT)/src/compiler/generated/*/*.c $(ROOT)/src/compiler/generated/*/*/*.c) $(ROOT)/src/compiler/runtime.c
+LIB_SOURCES := $(filter-out $(COMPILER_PARTS),$(wildcard $(ROOT)/src/*.c $(ROOT)/src/*/*.c $(ROOT)/src/*/*/*.c $(ROOT)/src/*/*/*/*.c $(ROOT)/src/*/*/*/*/*.c))
 TEST_SOURCES := $(filter-out %/test_main.c,$(wildcard $(ROOT)/test/c/*.c))
 TEST_HEADERS := $(wildcard $(ROOT)/test/c/*.h)
 SUPPORT_HEADERS := $(wildcard include/*.h) $(TEST_HEADERS)
@@ -41,6 +43,8 @@ define objects
 $(1)_LIB := $$(patsubst $(ROOT)/src/%.c,$(OUT)/$(1)/src/%.o,$$(LIB_SOURCES))
 $(1)_TEST := $$(patsubst $(ROOT)/test/c/%.c,$(OUT)/$(1)/test/%.o,$$(TEST_SOURCES))
 $(1)_SUPPORT := $(OUT)/$(1)/fuzz_support.o
+
+$(OUT)/$(1)/src/compiler/compiler.o: $$(COMPILER_PARTS)
 
 $(OUT)/$(1)/src/%.o: $(ROOT)/src/%.c $$(HEADERS) Makefile
 	$$(ECHO) "compiling $$(@:$(ROOT)/%=%)"

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../generated_files'
+require_relative '../translated_files'
 require_relative '../../tools/lib/encodings'
 
 module Generators
@@ -136,11 +137,11 @@ module Generators
       syntax = Dir.glob(SYNTAX_SOURCE_GLOBS) - light_parser
       prism = Dir.glob(PRISM_SOURCE_GLOBS)
       engine = Dir.glob(ENGINE_SOURCE_GLOBS)
-      compiler = Dir.glob(COMPILER_SOURCE_GLOBS)
+      compiler = Dir.glob(COMPILER_SOURCE_GLOBS) - CompilerTranslation::PARTS
       onigmo = Dir.glob(ONIGMO_SOURCE_GLOBS)
       onigmo_encodings = ENCODINGS.keys.flat_map { onigmo_encoding_sources(it) }
       common = Dir.glob('src/**/*.c') - encodings_by_source.keys - light_parser - syntax - prism - engine - compiler -
-               onigmo - onigmo_encodings
+               CompilerTranslation::PARTS - onigmo - onigmo_encodings
       missing = encodings_by_source.keys.reject { File.exist?(it) }
       raise "missing sources: #{missing.join(' ')}" unless missing.empty?
 
@@ -177,6 +178,8 @@ module Generators
         - NARAKU_ENGINE_SOURCES: the matching, on the common sources.
         - NARAKU_COMPILER_SOURCES: the compiler, on the common sources and the
           sources of the light parser, the parser, us_ascii and utf_8.
+          #{CompilerTranslation::UNITY} includes the generated sources of the
+          compiler and its runtime, which are not compiled alone.
         - NARAKU_ONIGMO_SOURCES: the API of Onigmo, on the common sources, the
           sources of the light parser, the parser, the matching and the compiler,
           and the sources of ascii_8bit with its encoding of the API of Onigmo

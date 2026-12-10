@@ -222,14 +222,19 @@ static nk_error_t bump_alloc(ink_arena_t* arena, size_t aligned_size, void** out
   return NK_SUCCESS;
 }
 
-// `NULL` if the object was put back before the innermost mark and is too small
-// to be borrowed.
-static void* take_first(ink_arena_t* arena, unsigned k, size_t size, size_t number) {
+// `NULL` in `out_ptr` if the object was put back before the innermost mark and
+// is too small to be borrowed.
+static nk_error_t take_first(ink_arena_t* arena, unsigned k, size_t size, size_t number, void** out_ptr) {
   void* ptr = arena->free_lists[k];
+  *out_ptr = NULL;
   if (number < arena->free_floor) {
+    if (size < BORROW_MIN_SIZE) {
+      return NK_SUCCESS;
+    }
     void* room;
-    if (size < BORROW_MIN_SIZE || bump_alloc(arena, align_up(sizeof(ink_arena_borrowed_t)), &room) != NK_SUCCESS) {
-      return NULL;
+    nk_error_t err = bump_alloc(arena, align_up(sizeof(ink_arena_borrowed_t)), &room);
+    if (err != NK_SUCCESS) {
+      return err;
     }
     ink_arena_borrowed_t* borrowed = (ink_arena_borrowed_t*)room;
     borrowed->next = arena->borrowed;
@@ -239,7 +244,8 @@ static void* take_first(ink_arena_t* arena, unsigned k, size_t size, size_t numb
     arena->borrowed = borrowed;
   }
   pop_free(arena, k);
-  return ptr;
+  *out_ptr = ptr;
+  return NK_SUCCESS;
 }
 
 // The rest of a free object cut: the run if it is larger than the run, whose
@@ -258,7 +264,9 @@ static void cut(ink_arena_t* arena, unsigned char* rest, size_t size) {
   }
 }
 
-static void* take_free(ink_arena_t* arena, size_t aligned_size) {
+// `NULL` in `out_ptr` if no free object is taken.
+static nk_error_t take_free(ink_arena_t* arena, size_t aligned_size, void** out_ptr) {
+  *out_ptr = NULL;
   unsigned k = free_class(aligned_size);
   unsigned long long classes = (arena->free_classes & (arena->fresh_classes | BORROW_CLASSES)) >> k;
   while (classes != 0) {
@@ -270,19 +278,26 @@ static void* take_free(ink_arena_t* arena, size_t aligned_size) {
     size_t number = first.number;
     // The numbers go down along a list: if its first object cannot be taken
     // after the mark, none can.
-    void* ptr = size >= aligned_size ? take_first(arena, k, size, number) : NULL;
+    void* ptr = NULL;
+    if (size >= aligned_size) {
+      nk_error_t err = take_first(arena, k, size, number, &ptr);
+      if (err != NK_SUCCESS) {
+        return err;
+      }
+    }
     if (number < arena->free_floor) {
       arena->fresh_classes &= ~(1ULL << k);
     }
     if (ptr != NULL) {
       cut(arena, (unsigned char*)ptr + aligned_size, size - aligned_size);
       ARENA_UNPOISON(ptr, aligned_size);
-      return ptr;
+      *out_ptr = ptr;
+      return NK_SUCCESS;
     }
     classes >>= 1;
     k++;
   }
-  return NULL;
+  return NK_SUCCESS;
 }
 
 // Kept out of `ink_arena_alloc` so that its fast path has no frame.
@@ -297,10 +312,9 @@ ARENA_SLOW_PATH nk_error_t ink_arena_alloc_slow(ink_arena_t* arena, size_t size,
     return NK_SUCCESS;
   }
   if (arena->free_classes != 0) {
-    void* ptr = take_free(arena, aligned_size);
-    if (ptr != NULL) {
-      *out_ptr = ptr;
-      return NK_SUCCESS;
+    nk_error_t err = take_free(arena, aligned_size, out_ptr);
+    if (err != NK_SUCCESS || *out_ptr != NULL) {
+      return err;
     }
   }
   return bump_alloc(arena, aligned_size, out_ptr);

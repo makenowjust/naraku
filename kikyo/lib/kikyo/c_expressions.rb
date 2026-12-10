@@ -23,6 +23,8 @@ module Kikyo
 
     BITWISE = { :| => BIT_OR, :& => BIT_AND, :^ => BIT_XOR, :>> => SHIFT }.freeze
 
+    PLACE = /\A[a-z_][a-z0-9_]*(?:(?:->|\.)[a-z_][a-z0-9_]*)*\z/
+
     def self.bits_literal(type, value)
       return "(#{type.c}){{0}}" if value.zero?
 
@@ -84,13 +86,13 @@ module Kikyo
       when IR::BoolLit then text(ir.value.to_s)
       when IR::EnumLit then text(ir.type.constant(ir.symbol))
       when IR::ConstRef then text(ir.const.c)
-      when IR::LocalRef then text(ir.local.c_name)
-      when IR::FieldRef then text("self->#{ir.field.name}")
+      when IR::LocalRef then local_value(ir.local)
+      when IR::FieldRef then field_value('self->', @method.namespace, ir.field.name)
       when IR::Element then element(ir)
-      when IR::ArraySize then text("#{operand(value(ir.array), PRIMARY)}->len")
-      when IR::ArrayEmpty then text("#{operand(value(ir.array), PRIMARY)}->len == 0", EQUALITY)
+      when IR::ArraySize then text("#{deref(value(ir.array))}len")
+      when IR::ArrayEmpty then text("#{deref(value(ir.array))}len == 0", EQUALITY)
       when IR::Member then member(ir)
-      when IR::InstanceField then text("#{operand(value(ir.instance), PRIMARY)}->#{ir.field.name}")
+      when IR::InstanceField then field_value(deref(value(ir.instance)), ir.instance.type.klass, ir.field.name)
       when IR::Arith then arith(ir)
       when IR::Compare then compare(ir)
       when IR::Logic then logic(ir)
@@ -113,16 +115,17 @@ module Kikyo
 
         args = []
         args << (ir.receiver ? value(ir.receiver) : text('self')) if ir.callee.instance? && ir.callee.uses_self
-        args.concat(ir.args.map { value(it) })
+        args.concat(call_args(ir.callee, ir.args))
         Call.new(ir.callee.c_name, args)
       when IR::NewArray, IR::FilledArray, IR::DupArray, IR::CaseValue, IR::Quantified, IR::Concat, IR::SortedCopy,
-           IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::Uniq, IR::Flatten, IR::Slice, IR::NewInstance, IR::CArrayField
+           IR::ArrayLiteral, IR::NewMap, IR::MapCache, IR::Uniq, IR::Flatten, IR::Slice, IR::NewInstance, IR::CArrayField,
+           IR::MapArray, IR::BlockArray, IR::Freeze
         hoist(ir)
       when IR::Bitwise, IR::BitsLit, IR::BitsBit, IR::BitsOp, IR::BitsTest, IR::BitsSize then bits_value(ir)
       when IR::MapHas then Call.new(array_fn(ir.map.type, :include), [value(ir.map), value(ir.key)])
       when IR::With then with(ir)
-      when IR::ByteSize then text("#{operand(value(ir.string), PRIMARY)}->len")
-      when IR::GetByte then text("#{operand(value(ir.string), PRIMARY)}->items[#{value(ir.index).flat}]")
+      when IR::ByteSize then text("#{deref(value(ir.string))}len")
+      when IR::GetByte then text("#{deref(value(ir.string))}items[#{value(ir.index).flat}]")
       when IR::PushValue then push_value(ir)
       when IR::ArrayMax then Call.new(array_fn(ir.array.type, :max), [nonempty(ir.array)])
       when IR::Pop then pop(ir)
@@ -146,7 +149,7 @@ module Kikyo
         if pointer
           "#{operand(stable(pointer, Types::Opaque.new(name: nil, c: "const #{ir.type.c}*", stem: nil), 'base'), PRIMARY)}->"
         else
-          "#{operand(stable(value(ir.base), ir.base.type, 'base'), PRIMARY)}."
+          dot(stable(value(ir.base), ir.base.type, 'base'))
         end
       values = ir.values.to_h
       fields = ir.type.fields.map do |field|
@@ -157,26 +160,32 @@ module Kikyo
 
     def push_value(ir)
       array = stable(value(ir.array), ir.array.type, 'array')
-      call_checked(Call.new(array_fn(ir.array.type, :push), [text('compiler'), arena_for(ir), array, value(ir.value)]))
+      call_statement(Call.new(array_fn(ir.array.type, :push), [text('compiler'), arena_for(ir), array, value(ir.value)]))
       array
     end
 
     def nonempty(array_ir)
       array = stable(value(array_ir), array_ir.type, 'array')
-      assert_line("#{operand(array, PRIMARY)}->len > 0")
-      text(operand(array, PRIMARY))
+      assert_line("#{deref(array)}len > 0")
+      array
     end
 
     def pop(ir)
-      array = nonempty(ir.array).flat
+      array = deref(nonempty(ir.array))
       name = temp_name('last')
-      @out.line("#{Types.c_value(ir.type)} #{name} = #{array}->items[#{array}->len - 1];")
-      @out.line("#{array}->len--;")
+      @out.line("#{Types.c_value(ir.type)} #{name} = #{array}items[#{array}len - 1];")
+      @out.line("#{array}len--;")
       text(name)
     end
 
     def stable(expr, type, base)
-      return expr if expr.flat.match?(/\A[a-z_][a-z0-9_]*(?:(?:->|\.)[a-z_][a-z0-9_]*)*\z/)
+      place =
+        case expr
+        when Address then expr.place
+        when Deref then expr.pointer
+        else expr.flat
+        end
+      return expr if place.match?(PLACE)
 
       text(save_value(base, type, expr))
     end
@@ -191,11 +200,13 @@ module Kikyo
       map = stable(value(ir.map), ir.map.type, 'map')
       key = stable(value(ir.key), ir.key.type, 'key')
       index = temp_name('index')
-      @out.statement("size_t #{index} = ", Call.new(array_fn(ir.map.type, :index), [map, key]), ';')
-      len = "#{operand(map, PRIMARY)}->len"
+      hash = temp_name('hash')
+      @out.line("uint64_t #{hash};")
+      @out.statement("size_t #{index} = ", Call.new(array_fn(ir.map.type, :find), [map, key, text("&#{hash}")]), ';')
+      len = "#{deref(map)}len"
       if lvalue
         @out.line("if (#{index} < #{len}) {")
-        @out.indented { @out.line("#{lvalue} = #{operand(map, PRIMARY)}->entries[#{index}].value;") }
+        @out.indented { @out.line("#{lvalue} = #{deref(map)}entries[#{index}].value;") }
         @out.line('} else {')
       else
         @out.line("if (#{index} == #{len}) {")
@@ -207,16 +218,26 @@ module Kikyo
         else
           result = value(ir.value)
         end
-        call_checked(Call.new(array_fn(ir.map.type, :put), [text('compiler'), arena_for(ir), map, key, result]))
+        call_statement(Call.new(array_fn(ir.map.type, :put_with_hash), [text('compiler'), arena_for(ir), map, key, text(hash), result]))
       end
       @out.line('}')
     end
 
     def array_literal_into(lvalue, ir)
-      call_checked(Call.new(array_fn(ir.type, :new), [text('compiler'), arena_for(ir), text(address_of(lvalue))]))
+      @out.statement("#{lvalue} = ", Call.new(array_fn(ir.type, :new), [text('compiler'), arena_for(ir)]), ';')
+      array_literal_items(text(lvalue), ir)
+    end
+
+    # The items of an array literal, in `array`, an empty array, at once.
+    def array_literal_items(array, ir)
+      return if ir.elements.empty?
+
+      # Room for 2 at least, as `ink_compiler_grow` would make.
+      cap = [ir.elements.size, 2].max
+      call_statement(Call.new(array_fn(ir.type, :reserve), [text('compiler'), arena_for(ir), array, text(cap.to_s)]))
       ir.elements.each do |item|
         item_c = value(item)
-        call_checked(Call.new(array_fn(ir.type, :push), [text('compiler'), arena_for(ir), text(lvalue), item_c]))
+        call_statement(Call.new(array_fn(ir.type, :push), [text('compiler'), arena_for(ir), array, item_c]))
       end
     end
 
@@ -227,14 +248,15 @@ module Kikyo
     end
 
     def element(ir)
-      array = operand(value(ir.array), PRIMARY)
-      text("#{array}->items[#{element_index(ir, array).flat}]")
+      array = deref(value(ir.array))
+      text("#{array}items[#{element_index(ir, array).flat}]")
     end
 
+    # `array` is the start of the members of the array.
     def element_index(ir, array)
       return value(ir.index) if ir.index
 
-      ir.which == :first ? text('0') : text("#{array}->len - 1", ADDITIVE)
+      ir.which == :first ? text('0') : text("#{array}len - 1", ADDITIVE)
     end
 
     def arith(ir)
@@ -353,30 +375,6 @@ module Kikyo
       text("-#{inner_text}", UNARY)
     end
 
-    # The function gives the length of the array if no element is found.
-    def bsearch_index(ir)
-      array = value(ir.array)
-      call = Call.new(array_fn(ir.array.type, :bsearch_index), [array, text(@block_names[ir.block]), text(block_context(ir.block))])
-      return call if ir.fallback.is_a?(IR::ArraySize) && same_place?(ir.fallback.array, ir.array)
-
-      name = temp_name('index')
-      @out.statement("size_t #{name} = ", call, ';')
-      lines = @out.indented { @out.capture { @fallback = value(ir.fallback) } }
-      @out.line("if (#{name} == #{operand(array, PRIMARY)}->len) {")
-      @out.add(lines)
-      @out.indented { @out.line("#{name} = #{@fallback.flat};") }
-      @out.line('}')
-      text(name)
-    end
-
-    def same_place?(a, b)
-      case [a, b]
-      in [IR::LocalRef, IR::LocalRef] then a.local.equal?(b.local)
-      in [IR::FieldRef, IR::FieldRef] then a.field.name == b.field.name
-      else false
-      end
-    end
-
     # Two integers of C are compared as their values, with casts where the
     # usual conversions of C would turn a signed value unsigned.
     def compare(ir)
@@ -443,7 +441,7 @@ module Kikyo
       when IR::Compare
         opposite = { :< => :>=, :<= => :>, :> => :<=, :>= => :<, :== => :!=, :!= => :== }.fetch(ir.op)
         value(ir.with(op: opposite))
-      when IR::ArrayEmpty then text("#{operand(value(ir.array), PRIMARY)}->len != 0", EQUALITY)
+      when IR::ArrayEmpty then text("#{deref(value(ir.array))}len != 0", EQUALITY)
       when IR::Present then present(ir.value, false)
       when IR::IsA then tag_test(ir, '!=')
       else text("!#{operand(value(ir), UNARY)}", UNARY)
@@ -510,12 +508,12 @@ module Kikyo
         @out.line("#{Types.c_value(type)} #{name} = #{Types.c_zero(type)};")
         cache_into(name, ir)
       when IR::NewInstance then new_instance_into(name, ir)
+      when IR::MapArray, IR::BlockArray, IR::Freeze then new_array_into(name, ir)
       when IR::ArrayLiteral
         @out.line("#{Types.c_value(type)} #{name} = #{Types.c_zero(type)};")
         array_literal_into(name, ir)
       else
-        @out.line("#{Types.c_value(type)} #{name} = #{Types.c_zero(type)};")
-        call_checked(fallible_call(ir, text("&#{name}")))
+        @out.statement("#{Types.c_value(type)} #{name} = ", fallible_call(ir), ';')
       end
       text(name)
     end
@@ -523,7 +521,9 @@ module Kikyo
     def temp_base(ir)
       case ir
       when IR::Call then Kikyo.snake(ir.callee.name.to_s.delete_suffix('?').delete_suffix('!'))
-      when IR::NewArray, IR::ArrayLiteral then 'array'
+      when IR::NewArray, IR::ArrayLiteral, IR::BlockArray then 'array'
+      when IR::MapArray then 'mapped'
+      when IR::Freeze then temp_base(ir.array)
       when IR::NewInstance then Kikyo.snake(ir.type.klass.names.last)
       when IR::Slice then 'part'
       when IR::NewMap then ir.type.is_a?(Types::Set) ? 'set' : 'map'
@@ -542,23 +542,19 @@ module Kikyo
 
     def new_instance_into(lvalue, ir)
       type = ir.type
-      allocated = temp_name('allocated')
-      @out.line("void* #{allocated} = NULL;")
-      call_checked(Call.new('ink_compiler_alloc', [text('compiler'), arena_for(ir), text("sizeof(#{type.c})"), text("&#{allocated}")]))
-      @out.line("#{Types.c_value(type)} #{lvalue} = (#{Types.c_value(type)})#{allocated};")
+      alloc = cast_call(Types.c_value(type), 'ink_compiler_alloc', [text('compiler'), arena_for(ir), text("sizeof(#{type.c})")])
+      @out.statement("#{Types.c_value(type)} #{lvalue} = ", alloc, ';')
       @out.line("*#{lvalue} = (#{type.c}){0};")
       return unless ir.init
 
-      args = [*(ir.init.fallible ? [text('compiler'), arena_for(ir)] : []), text(lvalue), *ir.args.map { value(it) }]
-      call = Call.new(ir.init.c_name, args)
-      ir.init.fallible ? call_checked(call) : @out.statement('', call, ';')
+      args = [*(ir.init.fallible ? [text('compiler'), arena_for(ir)] : []), text(lvalue), *call_args(ir.init, ir.args)]
+      call_statement(Call.new(ir.init.c_name, args))
     end
 
     def sorted_copy_into(lvalue, ir)
       type = ir.type
-      call_checked(Call.new(array_fn(type, :dup), [text('compiler'), arena_for(ir), value(ir.array), text(address_of(lvalue))]))
-      context = block_context(ir.block)
-      call_checked(Call.new(array_fn(type, :sort), [text('compiler'), arena_for(ir), text(lvalue), text(@block_names[ir.block]), text(context)]))
+      @out.statement("#{lvalue} = ", Call.new(array_fn(type, :dup), [text('compiler'), arena_for(ir), value(ir.array)]), ';')
+      call_statement(sort_call(ir.block, arena_for(ir), text(lvalue)))
     end
 
     def quantified_into(lvalue, ir, declare: false)
@@ -567,9 +563,9 @@ module Kikyo
       array = loop_array(ir.array)
       index = fresh_index
       @loop_indices.push(index)
-      @out.line("for (size_t #{index} = 0; #{index} < #{array}->len; #{index}++) {")
+      @out.line("for (size_t #{index} = 0; #{index} < #{array}len; #{index}++) {")
       @out.indented do
-        element_lines(ir.array.type.elem, ir.params, "#{array}->items[#{index}]")
+        element_lines(ir.array.type.elem, ir.params, "#{array}items[#{index}]")
         cond = ir.kind == :all ? negate(ir.cond) : value(ir.cond)
         @out.line("if (#{cond.flat}) {")
         @out.indented do

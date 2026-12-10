@@ -131,9 +131,15 @@ module Kikyo
     attr_reader :name, :namespace, :kind, :params, :return_type, :node, :file, :doc
     # `uses_self` and `exceptions` include those of the methods it calls.
     attr_accessor :private, :fallible, :uses_self, :exceptions, :stage, :c_errors
+    # Whether it may run in the statements of a method before its `rescue`.
+    attr_accessor :rescued
 
     # The method whose statements before `rescue` this one has, or nil.
     attr_accessor :body_of
+
+    # For each parameter, whether it is a Struct that the method does not
+    # assign, which it takes as a pointer.
+    attr_accessor :pointer_params
 
     def initialize(name:, namespace:, kind:, params:, return_type:, node:, file:, doc:, private:)
       @name = name
@@ -149,7 +155,9 @@ module Kikyo
       @uses_self = false
       @exceptions = []
       @stage = false
+      @rescued = false
       @body_of = nil
+      @pointer_params = params.map { false }
     end
 
     def self.stage?(file, node, type)

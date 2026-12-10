@@ -64,13 +64,26 @@ module Kikyo
       end
     end
 
-    def visit_expr(node, path, stmt)
-      IR.walk(node) do |ir|
+    # The body of `map` or `Array.new` is a block of a loop in the expression.
+    def visit_expr(ir, path, stmt)
+      case ir
+      when ::Array then ir.each { visit_expr(it, path, stmt) }
+      when IR::MapArray, IR::BlockArray
+        map = ir.is_a?(IR::MapArray)
+        visit_expr(map ? ir.array : ir.size, path, stmt)
+        (map ? ir.params : [ir.index]).compact.each { @own[it] = true }
+        inner = [*path, id_of(ir.body)]
+        visit_block(ir.body, inner, true)
+        visit_expr(ir.value, inner, ir)
+      when Data
+        return unless ir.class.name.start_with?('Kikyo::IR::')
+
         case ir
         when IR::LocalRef, IR::LocalTarget then use(ir.local, path, stmt)
         when IR::Quantified then ir.params.compact.each { @own[it] = true }
         when IR::Block then IR.walk(ir.body) { |inner| @own[inner.local] = true if inner.is_a?(IR::LocalRef) && ir.captures.none? { it.equal?(inner.local) } }
         end
+        ir.to_h.each_value { visit_expr(it, path, stmt) }
       end
     end
 

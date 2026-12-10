@@ -52,9 +52,7 @@ module Naraku
 
         num_keys = @tree.groups.size * 2
         found = Array.new(@tree.nodes.size, false)
-        empty = [] #: Array[bool]
-        edges.each { empty << it.reading.none } # rubocop:disable Style/MapIntoArray
-        empty_components = components(edges, empty)
+        empty_components = components(edges, edges.map { it.reading.none })
         edges.each do |edge|
           target = target_of(edge)
           found[edge.call] = true if edge.reading.none && empty_components[edge.from] == empty_components[target]

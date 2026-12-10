@@ -14,6 +14,7 @@
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/encoding_cache.h>
 #include <naraku/internal/engine.h>
+#include <naraku/internal/jump.h>
 #include <naraku/internal/syntax.h>
 #include <naraku/syntax.h>
 
@@ -36,6 +37,21 @@ typedef enum {
 
 #define INK_COMPILER_FIRST_COPIES 64
 
+/** The scratch arena of a function that an error may leave, which the error releases. */
+typedef struct ink_compiler_frame {
+  ink_arena_t* arena;
+  ink_arena_mark_t mark;
+  struct ink_compiler_frame* prev;
+} ink_compiler_frame_t;
+
+/** Where an error goes: the innermost `ink_compiler_run`. */
+typedef struct ink_compiler_rescue {
+  NARAKU_XJMP_BUF env;
+  struct ink_compiler_rescue* prev;
+  // The frames before the run.
+  ink_compiler_frame_t* frames;
+} ink_compiler_rescue_t;
+
 /**
  * A stage (a method of `%a{stage}`) runs in arenas of its own, and its caller
  * copies its result into new arenas and frees the old ones, so a function that
@@ -57,7 +73,11 @@ typedef struct {
   size_t num_copies;
   // The first table of the copies, so that the copies of a small result take no chunk.
   ink_compiler_copied_t first_copies[INK_COMPILER_FIRST_COPIES];
-  // The last error and its span in bytes.
+  ink_compiler_rescue_t* rescue;
+  ink_compiler_frame_t* frames;
+  // The code of the error that went to `rescue`.
+  nk_error_t thrown;
+  // The last error of the pattern and its span in bytes.
   nk_error_t error_code;
   size_t error_offset;
   size_t error_length;
@@ -68,23 +88,39 @@ static inline ink_arena_t* ink_compiler_scratch(ink_compiler_t* compiler, const 
   return arena == &compiler->arenas[0] ? &compiler->arenas[1] : &compiler->arenas[0];
 }
 
-static inline nk_error_t ink_compiler_leave(ink_arena_t* scratch, ink_arena_mark_t mark, nk_error_t err) {
-  ink_arena_release(scratch, mark);
-  return err;
+static inline void ink_compiler_enter(ink_compiler_t* compiler, ink_compiler_frame_t* frame, ink_arena_t* scratch) {
+  frame->arena = scratch;
+  frame->mark = ink_arena_mark(scratch);
+  frame->prev = compiler->frames;
+  compiler->frames = frame;
 }
 
-typedef int (*ink_compiler_compare_t)(const void* left, const void* right, void* context);
-
-typedef bool (*ink_compiler_predicate_t)(const void* item, void* context);
+/** Releases the scratch arena of `frame`, the innermost frame. */
+static inline void ink_compiler_leave(ink_compiler_t* compiler, ink_compiler_frame_t* frame) {
+  INK_ASSERT(compiler->frames == frame);
+  compiler->frames = frame->prev;
+  ink_arena_release(frame->arena, frame->mark);
+}
 
 void ink_compiler_init(ink_compiler_t* compiler, size_t size_limit);
 
+/** Also after an error, which may leave a stage running. */
 void ink_compiler_free(ink_compiler_t* compiler);
+
+typedef void (*ink_compiler_body_t)(ink_compiler_t* compiler, void* context);
+
+/**
+ * Runs `body`, and returns `NK_SUCCESS` or the code of the error that it
+ * threw. The functions of the compiler throw their errors, and so they are
+ * called in `body`.
+ */
+nk_error_t ink_compiler_run(ink_compiler_t* compiler, ink_compiler_body_t body, void* context);
+
+/** Goes to the innermost `ink_compiler_run` with `code`, releasing the frames that it leaves. */
+__attribute__((noreturn)) void ink_compiler_throw(ink_compiler_t* compiler, nk_error_t code);
 
 /** No other stage may be running. */
 void ink_compiler_begin_stage(ink_compiler_t* compiler);
-
-void ink_compiler_fail_stage(ink_compiler_t* compiler);
 
 void ink_compiler_copy_stage(ink_compiler_t* compiler);
 
@@ -95,40 +131,32 @@ void ink_compiler_end_stage(ink_compiler_t* compiler);
  * An object already copied gives the same copy (`*out_fresh` false); a fresh
  * copy has only its bytes, and the caller copies the objects it points to.
  */
-nk_error_t ink_compiler_copy(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  const void* object,
-  size_t size,
-  void** out_copy,
-  bool* out_fresh
-);
+void* ink_compiler_copy(ink_compiler_t* compiler, ink_arena_t* arena, const void* object, size_t size, bool* out_fresh);
 
 /** `size` is 1 or more. */
-nk_error_t
-ink_compiler_dup(ink_compiler_t* compiler, ink_arena_t* arena, const void* bytes, size_t size, void** out_copy);
+void* ink_compiler_dup(ink_compiler_t* compiler, ink_arena_t* arena, const void* bytes, size_t size);
 
-/** `raise PatternError.new(code, offset, length)`: returns `code`. */
-nk_error_t ink_compiler_error(ink_compiler_t* compiler, nk_error_t code, size_t offset, size_t length);
+/** `raise PatternError.new(code, offset, length)`. */
+__attribute__((noreturn)) void
+ink_compiler_error(ink_compiler_t* compiler, nk_error_t code, size_t offset, size_t length);
 
 /** The first code of the internal exceptions, which the translated functions rescue; one passing out is a bug. */
 #define INK_COMPILER_EXCEPTIONS 150
 
 /** `ink_compiler_alloc` but for its fast path. */
-nk_error_t ink_compiler_alloc_slow(ink_compiler_t* compiler, ink_arena_t* arena, size_t size, void** out_ptr);
+void* ink_compiler_alloc_slow(ink_compiler_t* compiler, ink_arena_t* arena, size_t size);
 
 /** Not initialized. */
-static inline nk_error_t ink_compiler_alloc(ink_compiler_t* compiler, ink_arena_t* arena, size_t size, void** out_ptr) {
+static inline void* ink_compiler_alloc(ink_compiler_t* compiler, ink_arena_t* arena, size_t size) {
   size_t aligned_size = ink_arena_align_up(size == 0 ? 1 : size);
   if (ink_arena_fits(arena, size) && ink_arena_no_free_object(arena, aligned_size)) {
-    *out_ptr = ink_arena_bump(arena, aligned_size);
-    return NK_SUCCESS;
+    return ink_arena_bump(arena, aligned_size);
   }
-  return ink_compiler_alloc_slow(compiler, arena, size, out_ptr);
+  return ink_compiler_alloc_slow(compiler, arena, size);
 }
 
 /** Doubles as an Array of Ruby, and to 2 at least as most arrays of the compiler are short. */
-nk_error_t ink_compiler_grow(
+void ink_compiler_grow(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   void** items,
@@ -143,71 +171,38 @@ static inline void ink_compiler_put_back(ink_compiler_t* compiler, void* ptr, si
 }
 
 /** Exactly `len` items (1 or more). */
-static inline nk_error_t ink_compiler_alloc_items(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  void** items,
-  size_t* cap,
-  size_t len,
-  size_t item_size
-) {
+static inline void*
+ink_compiler_alloc_items(ink_compiler_t* compiler, ink_arena_t* arena, size_t* cap, size_t len, size_t item_size) {
   INK_ASSERT(*cap == 0 && len > 0);
   if (len > SIZE_MAX / item_size) {
-    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+    ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
   }
-  nk_error_t err = ink_compiler_alloc(compiler, arena, len * item_size, items);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
+  void* items = ink_compiler_alloc(compiler, arena, len * item_size);
   *cap = len;
-  return NK_SUCCESS;
+  return items;
 }
 
 /**
  * An array of `size` bytes and its `len` items (1 or more) after it, in one
  * object. Not initialized.
  */
-static inline nk_error_t ink_compiler_alloc_with_items(
+static inline void* ink_compiler_alloc_with_items(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   size_t size,
   size_t len,
   size_t item_size,
-  void** out_array,
   void** out_items
 ) {
   INK_ASSERT(len > 0);
   size_t offset = ink_arena_align_up(size);
   if (len > (SIZE_MAX - offset) / item_size) {
-    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+    ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
   }
-  nk_error_t err = ink_compiler_alloc(compiler, arena, offset + len * item_size, out_array);
-  if (err != NK_SUCCESS) {
-    return err;
-  }
-  *out_items = (unsigned char*)*out_array + offset;
-  return NK_SUCCESS;
+  void* array = ink_compiler_alloc(compiler, arena, offset + len * item_size);
+  *out_items = (unsigned char*)array + offset;
+  return array;
 }
-
-/** Stable, unlike `sort_by!` of Ruby; takes room as large as the items from `arena` while it sorts. */
-nk_error_t ink_compiler_sort(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  void* items,
-  size_t len,
-  size_t item_size,
-  ink_compiler_compare_t compare,
-  void* context
-);
-
-/** The items that do not satisfy `predicate` must all be before those that do. `len` if none does. */
-size_t ink_compiler_bsearch_index(
-  const void* items,
-  size_t len,
-  size_t item_size,
-  ink_compiler_predicate_t predicate,
-  void* context
-);
 
 /**
  * The hash table of a Hash or a Set of Ruby, over the entries in the order of
@@ -218,10 +213,6 @@ typedef struct {
   size_t* items;
   size_t len;
 } ink_compiler_slots_t;
-
-typedef uint64_t (*ink_compiler_hash_t)(const void* key);
-
-typedef bool (*ink_compiler_equal_t)(const void* left, const void* right);
 
 static inline uint64_t ink_compiler_hash_mix(uint64_t hash, uint64_t value) {
   hash = (hash ^ value) * UINT64_C(0x9e3779b97f4a7c15);
@@ -243,26 +234,31 @@ static inline uint64_t ink_compiler_hash_bytes(uint64_t hash, const uint8_t* byt
   return ink_compiler_hash_mix(hash, rest);
 }
 
-/** `len` if none is. */
-size_t ink_compiler_table_find(
-  const ink_compiler_slots_t* slots,
-  const void* entries,
-  size_t len,
-  size_t entry_size,
-  const void* key,
-  ink_compiler_hash_t hash,
-  ink_compiler_equal_t equal
-);
+// The hash is mixed by the finalizer of SplitMix64 so that its low bits depend
+// on all of its bits.
+static inline size_t ink_compiler_first_slot(uint64_t hash, size_t mask) {
+  hash ^= hash >> 30;
+  hash *= UINT64_C(0xbf58476d1ce4e5b9);
+  hash ^= hash >> 27;
+  hash *= UINT64_C(0x94d049bb133111eb);
+  hash ^= hash >> 31;
+  return (size_t)hash & mask;
+}
 
-/** Adds the last of the entries to `slots`, which has the others. */
-nk_error_t ink_compiler_table_add(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_compiler_slots_t* slots,
-  const void* entries,
-  size_t len,
-  size_t entry_size,
-  ink_compiler_hash_t hash
-);
+/** Puts the entry at `index`, whose key has `hash`, in a free slot of `slots`. */
+static inline void ink_compiler_slots_put(ink_compiler_slots_t* slots, uint64_t hash, size_t index) {
+  size_t mask = slots->len - 1;
+  size_t i = ink_compiler_first_slot(hash, mask);
+  while (slots->items[i] != 0) {
+    i = (i + 1) & mask;
+  }
+  slots->items[i] = index + 1;
+}
+
+/**
+ * Makes `slots` large enough for `len` entries. If it makes new slots, they are
+ * empty, and it returns true.
+ */
+bool ink_compiler_slots_reserve(ink_compiler_t* compiler, ink_arena_t* arena, ink_compiler_slots_t* slots, size_t len);
 
 #endif  // NARAKU_INTERNAL_COMPILER_RUNTIME_H

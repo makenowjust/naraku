@@ -4,6 +4,7 @@
 #include <naraku/syntax.h>
 
 #include "naraku_xallocator.h"
+#include "naraku_xjmp.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -56,6 +57,13 @@ static void remove_block(void* ptr, size_t size, bool sized) {
     }
   }
   unknown_pointers++;
+}
+
+static size_t longjmps;
+
+void counting_longjmp(jmp_buf env, int val) {
+  longjmps++;
+  longjmp(env, val);
 }
 
 static bool fails(void) {
@@ -498,6 +506,7 @@ int main(void) {
   check_use(derive_ranges, "derive_ranges");
   check_use(build_fold_classes, "build_fold_classes");
   check_use(compile, "compile");
+  check(longjmps > 0, "the compiler gives its errors through NARAKU_XJMP");
   fail_at = SIZE_MAX;
   if (
     compile_pattern("(?:(?=(a|ab))(?:a|a)|(?~xy))*b", &backtracked) != NK_SUCCESS ||
