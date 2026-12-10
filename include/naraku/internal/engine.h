@@ -380,18 +380,11 @@ typedef struct {
 /** A minimal program matches a string longer than this by its full program. */
 #define INK_MINIMAL_PROGRAM_MAX_LEN ((size_t)4096)
 
-#ifndef INK_MINIMAL_PROGRAM_MAX_TICKS
 /**
  * After the matchings by a minimal program have taken more ticks of the
  * virtual machine than this in all, the next ones are by its full program.
  */
 #define INK_MINIMAL_PROGRAM_MAX_TICKS ((size_t)10000)
-#endif
-
-#ifndef INK_MINIMAL_FIRST_BYTES
-/** Whether the minimal programs of the C API have the first bytes and a prefilter of them alone. */
-#define INK_MINIMAL_FIRST_BYTES 0
-#endif
 
 #define INK_NO_MEMO INK_SLOT_A_MAX
 

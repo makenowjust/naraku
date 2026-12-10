@@ -14,7 +14,7 @@ module EngineMinimalProgramTest
       [true, false].each do |optimize|
         args = lower_tree(source.b, Naraku.parse(source.b, ENC), ENC, optimize:, minimal: true)
         assert_equal [[], [], false, false, nil], args[11], source
-        assert_equal Naraku::Compiler::Prefilter.none, args[12], source
+        assert_equal Naraku::Compiler::Prefilter.none, args[12], source unless optimize
         assert_nil args[13], source
       end
     end
@@ -30,7 +30,7 @@ module EngineMinimalProgramTest
 
   def test_first_bytes_and_their_prefilter
     FIRST_BYTES_PREFILTERS.each do |source, expected|
-      args = lower_tree(source.b, Naraku.parse(source.b, ENC), ENC, minimal: true, minimal_first_bytes: true)
+      args = lower_tree(source.b, Naraku.parse(source.b, ENC), ENC, minimal: true)
       assert_equal [[], [], false, false, nil], args[11], source
       assert_equal expected, args[12].values_at(0, 6), source
       assert_nil args[13], source
@@ -87,7 +87,7 @@ class EngineMinimalProgramPlacesTest < Minitest::Test
 
   def settings(source, result, optimize)
     Naraku::Compiler::Pipeline::Settings.new(
-      optimize:, minimal: true, minimal_first_bytes: false, max_nfa_size: result.limits.max_nfa_size,
+      optimize:, minimal: true, max_nfa_size: result.limits.max_nfa_size,
       max_linear_memo_keys_per_char: Naraku::Compiler::Lowering::DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR,
       no_backtrack: false, must_be_memoizable: false, pattern_length: source.bytesize
     )

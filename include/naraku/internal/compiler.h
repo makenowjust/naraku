@@ -2768,12 +2768,10 @@ typedef struct {
 
 typedef struct {
   bool optimize;
-  // Without the prefilter, the first bytes, the automata and the memo
-  // locations, unless the pattern needs an automaton or the memo table.
+  // Without the automata and the memo locations, and with a prefilter of
+  // the first bytes alone, unless the pattern needs an automaton or the
+  // memo table.
   bool minimal;
-  // With `optimize`, a minimal program has the first bytes and the
-  // prefilter of them alone.
-  bool minimal_first_bytes;
   // In bytes.
   size_t max_nfa_size;
   uint64_t max_linear_memo_keys_per_char;

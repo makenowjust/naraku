@@ -237,7 +237,7 @@ ink_pipeline_lowered_t ink_pipeline_lower_minimal(
   ink_usize_to_memo_locations_location_map_t* locations =
     ink_usize_to_memo_locations_location_map_new(compiler, scratch);
   ink_first_bytes_t* first_bytes = NULL;
-  if (settings->optimize && settings->minimal_first_bytes) {
+  if (settings->optimize) {
     ink_first_bytes_t* first_bytes_2 =
       (ink_first_bytes_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_first_bytes_t));
     *first_bytes_2 = (ink_first_bytes_t){0};

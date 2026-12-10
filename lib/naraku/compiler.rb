@@ -15,19 +15,18 @@ module Naraku
     OPCODES = Program::INSNS.each_with_index.to_h { |(name, _), op| [name, op] }.freeze # :nodoc:
 
     # :call-seq:
-    #   compile(pattern, result, enc, encoding_cache, implementation: :c, optimize: true, minimal: false, minimal_first_bytes: false, **options) -> Naraku::Program
+    #   compile(pattern, result, enc, encoding_cache, implementation: :c, optimize: true, minimal: false, **options) -> Naraku::Program
     #
     # Compiles the tree of `result`, the `Naraku::ParseResult` of `pattern`,
     # for `enc`, raising a `Naraku::ParseError` for an error of the pattern.
     # `encoding_cache` is a `Naraku::C::EncodingCache` that the caller reuses
-    # across compilations. `minimal` leaves out the prefilter, the automata
-    # and the memoization, but with `minimal_first_bytes` the program has the
-    # first bytes and a prefilter of them alone.
+    # across compilations. `minimal` leaves out the automata, the memoization
+    # and the prefilter but one of the first bytes alone.
     def self.compile(pattern, result, enc, encoding_cache, **) = new(pattern, result, enc, encoding_cache, **).compile
 
     # :nodoc:
     def initialize(pattern, result, enc, encoding_cache, implementation: :c, optimize: true, minimal: false, # rubocop:disable Metrics/ParameterLists
-                   minimal_first_bytes: false, match_limits: MatchLimits::DEFAULT, match_options: nil, no_backtrack: false, must_be_memoizable: false,
+                   match_limits: MatchLimits::DEFAULT, match_options: nil, no_backtrack: false, must_be_memoizable: false,
                    max_linear_memo_keys_per_char: Lowering::DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR)
       raise ArgumentError, "unknown implementation: #{implementation.inspect}" unless IMPLEMENTATIONS.include?(implementation)
 
@@ -38,7 +37,6 @@ module Naraku
       @implementation = implementation
       @optimize = optimize
       @minimal = minimal
-      @minimal_first_bytes = minimal_first_bytes
       @match_limits = match_limits
       @match_options = match_options || {}
       @no_backtrack = no_backtrack
@@ -93,9 +91,9 @@ module Naraku
     # the pattern.
     def c_options(settings)
       {
-        optimize: @optimize, minimal: @minimal, minimal_first_bytes: @minimal_first_bytes,
-        max_linear_memo_keys_per_char: @max_linear_memo_keys_per_char, match_limits: settings[:match_limits],
-        match_options: settings[:match_options], no_backtrack: @no_backtrack, must_be_memoizable: @must_be_memoizable
+        optimize: @optimize, minimal: @minimal, max_linear_memo_keys_per_char: @max_linear_memo_keys_per_char,
+        match_limits: settings[:match_limits], match_options: settings[:match_options], no_backtrack: @no_backtrack,
+        must_be_memoizable: @must_be_memoizable
       }
     end
 
@@ -104,7 +102,6 @@ module Naraku
       Pipeline::Settings.new(
         optimize: @optimize,
         minimal: @minimal,
-        minimal_first_bytes: @minimal_first_bytes,
         max_nfa_size: @result.limits.max_nfa_size,
         max_linear_memo_keys_per_char: @max_linear_memo_keys_per_char,
         no_backtrack: checks && (@no_backtrack || settings.fetch(:no_backtrack, false)),

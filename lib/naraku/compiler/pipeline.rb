@@ -9,12 +9,10 @@ module Naraku
     module Pipeline # :nodoc:
       Settings = Struct.new(
         :optimize, #: bool
-        # Without the prefilter, the first bytes, the automata and the memo
-        # locations, unless the pattern needs an automaton or the memo table.
+        # Without the automata and the memo locations, and with a prefilter of
+        # the first bytes alone, unless the pattern needs an automaton or the
+        # memo table.
         :minimal, #: bool
-        # With `optimize`, a minimal program has the first bytes and the
-        # prefilter of them alone.
-        :minimal_first_bytes, #: bool
         # In bytes.
         :max_nfa_size, #: usize
         :max_linear_memo_keys_per_char, #: u64
@@ -135,7 +133,7 @@ module Naraku
       def lower_minimal(ir, enc, encoding_cache, settings)
         locations = {} #: Hash[usize, MemoLocations::location]
         first_bytes = nil #: FirstBytes?
-        first_bytes = FirstBytes.new(ir, enc, encoding_cache, false) if settings.optimize && settings.minimal_first_bytes
+        first_bytes = FirstBytes.new(ir, enc, encoding_cache, false) if settings.optimize
         lowering = Lowering.new(ir, MemoLocations.places(ir), locations, first_bytes, settings.max_linear_memo_keys_per_char,
                                 settings.optimize, true)
         lowering.lower_program(enc)
