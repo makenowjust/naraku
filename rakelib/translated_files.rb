@@ -31,5 +31,11 @@ module CompilerTranslation
 
   HEADER = 'include/naraku/internal/compiler.h'
 
+  # The one source of the compiler in C that the build compiles: it includes
+  # PARTS, which are not compiled alone.
+  UNITY = 'src/compiler/compiler.c'
+
   def self.source(path) = "src/compiler/generated/#{path.delete_prefix("#{DIR}/").delete_suffix('.rb')}.c"
+
+  PARTS = [*FILES.map { source(it) }, 'src/compiler/runtime.c'].sort.freeze
 end

@@ -11,6 +11,8 @@ OBJECTS := $(patsubst $(TOP)src/%.c,$(OUT)/src/%.o,$(SOURCES))
 
 all: $(OUT)/xallocator
 
+$(OUT)/src/compiler/compiler.o: $(COMPILER_PARTS)
+
 $(OUT)/src/%.o: $(TOP)src/%.c Makefile $(TOP)config.mk $(HEADERS) $(GENERATED_HEADERS) naraku_xallocator.h
 	$(ECHO) "compiling $(@:$(TOP)%=%)"
 	$(Q) $(MAKEDIRS) $(@D)

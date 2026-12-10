@@ -2,7 +2,7 @@
 include config.mk
 
 GENERATED_SOURCES := $(wildcard src/*/generated/*.c src/*/*/generated/*.c src/*/generated/*/*.c src/*/generated/*/*/*.c)
-FORMAT_FILES := $(HEADERS) $(filter-out $(GENERATED_SOURCES),$(SOURCES)) $(wildcard ext/*/*.h ext/*/*.c test/c/*.h test/c/*.c test/builds/*/*.h test/builds/*/*.c verify/fuzz/include/*.h verify/fuzz/src/*.c verify/fuzz/targets/*.c)
+FORMAT_FILES := $(HEADERS) $(filter-out $(GENERATED_SOURCES),$(SOURCES) $(COMPILER_PARTS)) $(wildcard ext/*/*.h ext/*/*.c test/c/*.h test/c/*.c test/builds/*/*.h test/builds/*/*.c verify/fuzz/include/*.h verify/fuzz/src/*.c verify/fuzz/targets/*.c)
 STATIC_OBJECTS := $(subst src/,build/static/,$(SOURCES:.c=.o))
 
 include prism_sources.mk
@@ -18,6 +18,8 @@ build/libnaraku.a build/libnaraku-prism.a build/libnaraku-prism-minimal.a:
 	$(ECHO) "building $@ with $(AR)"
 	$(Q) $(RMALL) $@
 	$(Q) $(AR) $(ARFLAGS) $@ $(filter %.o,$^)
+
+build/static/compiler/compiler.o: $(COMPILER_PARTS)
 
 build/static/%.o: src/%.c Makefile config.mk $(HEADERS) $(GENERATED_HEADERS)
 	$(ECHO) "compiling $@"
@@ -46,6 +48,8 @@ $(TEST_C_DIR)/libnaraku.a: $(TEST_C_LIB_OBJECTS)
 	$(ECHO) "building $@ with $(AR)"
 	$(Q) $(RMALL) $@
 	$(Q) $(AR) $(ARFLAGS) $@ $(TEST_C_LIB_OBJECTS)
+
+$(TEST_C_DIR)/src/compiler/compiler.o: $(COMPILER_PARTS)
 
 $(TEST_C_DIR)/src/%.o: src/%.c Makefile config.mk $(HEADERS) $(GENERATED_HEADERS)
 	$(ECHO) "compiling $@"

@@ -79,3 +79,5 @@ A method that may fail or that clears a collection becomes a function that retur
 Kikyo allocates each object in the arena that the caller passes if the object may outlive the function, and otherwise in another arena, where it releases what it allocated when it returns.
 
 Kikyo inserts `INK_ASSERT` for what it cannot prove, such as that an integer fits its type or that an array is not empty.
+
+The build compiles the generated sources with the runtime (`src/compiler/runtime.c`) as one translation unit, `src/compiler/compiler.c`, which `rake generate` writes.
