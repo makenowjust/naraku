@@ -1451,7 +1451,9 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   m->graphemes = NULL;
   if (prog->memo_all_keys > 0 && !st->memo.off) {
     // A search again goes on with the memo table of the last one.
-    if (st->memo.mode == INK_MEMO_ALWAYS || (st->memo.mode == INK_MEMO_AUTO && st->memo.active)) {
+    if (
+      st->memo.mode == INK_MEMO_ALWAYS || (st->memo.mode == INK_MEMO_AUTO && (st->memo.active || st->memo_from_start))
+    ) {
       bool on;
       nk_error_t err = ink_memo_start(st, prog, len, &on);
       if (err != NK_SUCCESS) {

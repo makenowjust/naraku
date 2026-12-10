@@ -242,6 +242,7 @@ static nk_error_t program_for(
   const nk_program_t** out
 ) {
   state->keeps_deadline = false;
+  state->memo_from_start = false;
   if (!prog->minimal) {
     *out = prog;
     return NK_SUCCESS;
@@ -430,6 +431,7 @@ nk_error_t ink_match_at(
   }
   err = ink_program_full(prog, cache, &by);
   state->keeps_deadline = true;
+  state->memo_from_start = true;
   return err != NK_SUCCESS ? err : match_at(by, state, str, len, pos, begin_of_matching, match, matched);
 }
 
@@ -596,6 +598,7 @@ static nk_error_t search_by_program(
   }
   err = ink_program_full(prog, cache, &by);
   state->keeps_deadline = true;
+  state->memo_from_start = true;
   return err != NK_SUCCESS ? err
                            : search_from(by, state, str, len, start, begin_of_matching, again, exists, match, matched);
 }
@@ -1018,5 +1021,6 @@ nk_error_t nk_search_backward(
   }
   err = ink_program_full(program, encoding_cache, &by);
   state->keeps_deadline = true;
+  state->memo_from_start = true;
   return err != NK_SUCCESS ? err : search_backward(by, state, str, len, start, match, out_matched);
 }

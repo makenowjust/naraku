@@ -146,15 +146,16 @@ class EngineMinimalProgramSwitchTest < Minitest::Test
     end
   end
 
-  def test_visits_of_the_minimal_program_not_counted_by_the_full_one
+  # The matching that switches has the memo table from its start, as with the
+  # memo mode always, and a later one counts the visits before it.
+  def test_memo_from_the_start_after_the_switch
     regexp = new_regexp(BLOWING_UP)
     string = "#{'ab' * 15}d"
     search(regexp, string)
     assert regexp.program.full_compiled?
-    visits = regexp.program.memo_visits
-    assert_operator visits, :>, 0
+    assert_equal 92, regexp.program.memo_visits
     search(regexp, string)
-    assert_equal visits, regexp.program.memo_visits
+    assert_equal 100, regexp.program.memo_visits
   end
 
   def test_linear_time_of_the_full_program
