@@ -118,7 +118,7 @@ module EngineSearchBackwardTest
   def test_reverse_dfa
     string = "ad#{'a' * 3000}"
     regexp = new_regexp('a[bc]*d'.b, UTF_8)
-    regexp.program(UTF_8).full_compile
+    regexp.program(UTF_8).upgrade
     %i[auto dfa].each do |engine|
       regexp.engine = engine
       assert_equal [[0, 2]], regexp.search(string, UTF_8, string.bytesize, direction: :backward)&.to_a, engine

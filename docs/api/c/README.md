@@ -17,7 +17,7 @@ as the compiler reads them and their documentation comments
 | [naraku/engine.h](naraku/engine.md) | 36 | 0 |
 | [naraku/error.h](naraku/error.md) | 8 | 0 |
 | [naraku/limits.h](naraku/limits.md) | 15 | 9 |
-| [naraku/match_options.h](naraku/match_options.md) | 4 | 0 |
+| [naraku/match_options.h](naraku/match_options.md) | 6 | 0 |
 | [naraku/prism_encodings.h](naraku/prism_encodings.md) | 92 | 90 |
 | [naraku/prop_names.h](naraku/prop_names.md) | 942 | 942 |
 | [naraku/scheme.h](naraku/scheme.md) | 36 | 8 |

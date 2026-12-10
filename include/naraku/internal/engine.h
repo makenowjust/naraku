@@ -373,18 +373,9 @@ typedef struct {
 /**
  * What the virtual machine returns when a fast compile has reached its
  * memo places as many times as its full compile would start the memo table:
- * the matching starts again by the full compile.
+ * the matching upgrades and starts again.
  */
-#define INK_ERR_FULL_COMPILE_NEEDED ((nk_error_t)199)
-
-/** A fast compile matches a string longer than this by its full compile. */
-#define INK_FAST_COMPILE_MAX_LEN ((size_t)4096)
-
-/**
- * After the matchings by a fast compile have taken more ticks of the
- * virtual machine than this in all, the next ones are by its full compile.
- */
-#define INK_FAST_COMPILE_MAX_TICKS ((size_t)10000)
+#define INK_ERR_UPGRADE_NEEDED ((nk_error_t)199)
 
 #define INK_NO_MEMO INK_SLOT_A_MAX
 
@@ -488,7 +479,7 @@ struct nk_program {
   /** The full compile of a fast compile once made, read and set atomically; freed with this one. */
   struct nk_program* full_compile;
   /** The ticks that the matchings by a fast compile have taken, added atomically. */
-  size_t fast_compile_ticks;
+  size_t accumulated_ticks;
   /** Tells the program from another one made at its address after it was freed. */
   uint64_t fingerprint;
   size_t size;
@@ -507,19 +498,19 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
 void ink_program_set_full_compile_ops(nk_program_t* prog, const ink_full_compile_ops_t* compiler, void* source);
 
 /**
- * The full compile of `prog`, made with `cache` (or a cache of its own if it
- * is NULL) at the first call and then shared by the threads; `prog` itself if it is not a fast compile or has no
- * compiler.
+ * Upgrades `prog` to its full compile, made with `cache` (or a cache of its own
+ * if it is NULL) at the first upgrade and then shared by the threads; `prog`
+ * itself if it is not a fast compile or has no compiler.
  */
-nk_error_t ink_program_full_compile(const nk_program_t* prog, nk_encoding_cache_t* cache, const nk_program_t** out);
+nk_error_t ink_program_upgrade(const nk_program_t* prog, nk_encoding_cache_t* cache, const nk_program_t** out);
 
 /** Adds `ticks` to those of a fast compile, from any thread. */
 void ink_program_add_ticks(const nk_program_t* prog, size_t ticks);
 
-/** Whether the matchings by a fast compile have taken more than `INK_FAST_COMPILE_MAX_TICKS` ticks. */
-bool ink_program_ticked_out(const nk_program_t* prog);
+/** The ticks that the matchings by a fast compile have taken, from any thread. */
+size_t ink_program_accumulated_ticks(const nk_program_t* prog);
 
-/** The full compile of `prog` if it is made, `prog` otherwise. */
+/** The full compile of `prog` if it is upgraded, `prog` otherwise. */
 const nk_program_t* ink_program_current(const nk_program_t* prog);
 
 size_t ink_insn_count(void);

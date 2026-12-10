@@ -28,18 +28,32 @@ typedef enum {
 /** The default strategy of the memo table. */
 #define NK_DEFAULT_MEMO_TABLE_STRATEGY NK_MEMO_TABLE_STRATEGY_AUTO
 
+/** The default `upgrade_len`. */
+#define NK_DEFAULT_UPGRADE_LEN ((size_t)4096)
+
+/** The default `upgrade_ticks`. */
+#define NK_DEFAULT_UPGRADE_TICKS ((size_t)10000)
+
 /**
  * The options of the matchings that are not limits, given when the pattern is
  * compiled; a matching may be given options of its own instead.
  */
 typedef struct {
   nk_memo_table_strategy_t memo_table;
+  /** A matching of a string longer than this upgrades the program from its fast compile to its full compile at the
+   * start. */
+  size_t upgrade_len;
+  /** After the matchings by the fast compile have taken more ticks than this in all, the next ones upgrade the program.
+   */
+  size_t upgrade_ticks;
 } nk_match_options_t;
 
 /** Returns the default options of the matchings. */
 static inline nk_match_options_t nk_match_options_default(void) {
   return (nk_match_options_t){
     .memo_table = NK_DEFAULT_MEMO_TABLE_STRATEGY,
+    .upgrade_len = NK_DEFAULT_UPGRADE_LEN,
+    .upgrade_ticks = NK_DEFAULT_UPGRADE_TICKS,
   };
 }
 

@@ -308,10 +308,12 @@ static nk_match_limits_t match_limits_of(const ink_parser_t* parser, const ink_c
 
 static nk_match_options_t match_options_of(const ink_parser_t* parser, const ink_compile_options_t* options) {
   const nk_execution_settings_t* settings = &parser->execution_settings;
+  nk_match_options_t match_options =
+    options->match_options != NULL ? *options->match_options : nk_match_options_default();
   if ((settings->specified & NK_EXECUTION_SETTING_MEMO_TABLE) != 0) {
-    return settings->match_options;
+    match_options.memo_table = settings->match_options.memo_table;
   }
-  return options->match_options != NULL ? *options->match_options : nk_match_options_default();
+  return match_options;
 }
 
 // The tree is in `arena`, which the first stage of the flow frees; the parts

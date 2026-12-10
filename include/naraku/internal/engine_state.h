@@ -197,9 +197,9 @@ struct nk_matching_state {
   ink_memo_table_t memo;
   ink_absences_t absences;
   ink_engine_t engine;
-  /** Whether the matching starts again by the full compile, before the deadline of the fast compile. */
+  /** Whether the matching has upgraded and starts again, before the deadline of the fast compile. */
   bool keeps_deadline;
-  /** Whether the matching starts again by the full compile after the fast compile reached its places too often. */
+  /** Whether the matching has upgraded and starts again after the fast compile reached its places too often. */
   bool memo_from_start;
   ink_pike_buffers_t pike;
   ink_dfa_t dfas[2];

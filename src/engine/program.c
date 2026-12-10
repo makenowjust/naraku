@@ -1126,7 +1126,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->full_compile_ops = NULL;
   prog->full_compile_source = NULL;
   prog->full_compile = NULL;
-  prog->fast_compile_ticks = 0;
+  prog->accumulated_ticks = 0;
   prog->memo_keys = 0;
   prog->memo_all_keys = 0;
   prog->memo_countdown_keys = 0;
@@ -1313,7 +1313,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
 
 // ============================================================================
 //
-// The full compile of a fast compile
+// The upgrade of a fast compile
 //
 // ============================================================================
 
@@ -1392,7 +1392,7 @@ void ink_program_set_full_compile_ops(nk_program_t* prog, const ink_full_compile
   prog->full_compile_source = source;
 }
 
-nk_error_t ink_program_full_compile(const nk_program_t* prog, nk_encoding_cache_t* cache, const nk_program_t** out) {
+nk_error_t ink_program_upgrade(const nk_program_t* prog, nk_encoding_cache_t* cache, const nk_program_t** out) {
   *out = prog;
   if (!prog->fast_compile || prog->full_compile_ops == NULL) {
     return NK_SUCCESS;
@@ -1422,11 +1422,11 @@ nk_error_t ink_program_full_compile(const nk_program_t* prog, nk_encoding_cache_
 
 void ink_program_add_ticks(const nk_program_t* prog, size_t ticks) {
   // The program does not change but in its ticks.
-  add_ticks(&((nk_program_t*)(uintptr_t)prog)->fast_compile_ticks, ticks);
+  add_ticks(&((nk_program_t*)(uintptr_t)prog)->accumulated_ticks, ticks);
 }
 
-bool ink_program_ticked_out(const nk_program_t* prog) {
-  return load_ticks(&prog->fast_compile_ticks) > INK_FAST_COMPILE_MAX_TICKS;
+size_t ink_program_accumulated_ticks(const nk_program_t* prog) {
+  return load_ticks(&prog->accumulated_ticks);
 }
 
 const nk_program_t* ink_program_current(const nk_program_t* prog) {
@@ -1449,10 +1449,10 @@ size_t nk_program_num_captures(const nk_program_t* program) {
   return program->num_captures;
 }
 
-// False if a fast compile cannot make its full compile.
+// False if a fast compile cannot upgrade.
 bool nk_program_linear_time(const nk_program_t* program) {
   const nk_program_t* full;
-  if (ink_program_full_compile(program, NULL, &full) != NK_SUCCESS) {
+  if (ink_program_upgrade(program, NULL, &full) != NK_SUCCESS) {
     return false;
   }
   return full->memo_linear || full->no_backtrack;

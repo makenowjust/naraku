@@ -734,7 +734,10 @@ class CTest < Minitest::Test
       max_match_stack_size: C::DEFAULT_MAX_MATCH_STACK_SIZE, max_memo_table_size: C::DEFAULT_MAX_MEMO_TABLE_SIZE,
       max_dfa_cache_size: C::DEFAULT_MAX_DFA_CACHE_SIZE, match_timeout_ns: C::DEFAULT_MATCH_TIMEOUT_NS
     }.freeze,
-    match_options: { memo_table: C::DEFAULT_MEMO_TABLE_STRATEGY }.freeze,
+    match_options: {
+      memo_table: C::DEFAULT_MEMO_TABLE_STRATEGY, upgrade_len: C::DEFAULT_UPGRADE_LEN,
+      upgrade_ticks: C::DEFAULT_UPGRADE_TICKS
+    }.freeze,
     no_backtrack: false,
     must_be_memoizable: false,
     fixed_encoding: false,

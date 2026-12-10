@@ -46,6 +46,8 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - `CHAR_TYPE_SPACE`: [`NK_CHAR_TYPE_SPACE`](../../c/naraku/syntax.md#nk_char_type_t)
 - `CHAR_TYPE_WORD`: [`NK_CHAR_TYPE_WORD`](../../c/naraku/syntax.md#nk_char_type_t)
 - `DEFAULT_MEMO_TABLE_STRATEGY`: [`NK_DEFAULT_MEMO_TABLE_STRATEGY`](../../c/naraku/match_options.md#nk_default_memo_table_strategy)
+- `DEFAULT_UPGRADE_LEN`: [`NK_DEFAULT_UPGRADE_LEN`](../../c/naraku/match_options.md#nk_default_upgrade_len)
+- `DEFAULT_UPGRADE_TICKS`: [`NK_DEFAULT_UPGRADE_TICKS`](../../c/naraku/match_options.md#nk_default_upgrade_ticks)
 - `ENCODE_INVALID_CODE`: [`NK_ENCODE_INVALID_CODE`](../../c/naraku/scheme.md#nk_encode_status_t)
 - `ENCODE_NO_ROOM`: [`NK_ENCODE_NO_ROOM`](../../c/naraku/scheme.md#nk_encode_status_t)
 - `ENCODE_OK`: [`NK_ENCODE_OK`](../../c/naraku/scheme.md#nk_encode_status_t)

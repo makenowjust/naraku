@@ -294,15 +294,15 @@ static void test_scan(const void* arg) {
   onig_free(reg);
 }
 
-// Matched by the fast compile and by its full compile, on a short string
-// after the visits of its memo places and on a long one from the start.
+// Matched by the fast compile, which upgrades on a short string after the
+// visits of its memo places and on a long one from the start.
 static void test_fast_compile(const void* arg) {
   (void)arg;
   OnigRegex reg = new_regex("\\A(?:(a|ab|b)*c|(?:ab)*d)", ONIG_OPTION_NONE);
   if (reg == NULL) {
     return;
   }
-  static char str[INK_FAST_COMPILE_MAX_LEN + 4];
+  static char str[NK_DEFAULT_UPGRADE_LEN + 4];
   OnigRegion* region = onig_region_new();
   const size_t lens[] = {3, 31, sizeof(str) - 1};
   for (size_t i = 0; i < sizeof(lens) / sizeof(lens[0]); i++) {

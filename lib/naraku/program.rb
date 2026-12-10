@@ -20,6 +20,11 @@ module Naraku
     }.freeze
     private_constant :MEMO_TABLE_STRATEGIES
 
+    DEFAULT_MATCH_OPTIONS = { # :nodoc:
+      memo_table: C::DEFAULT_MEMO_TABLE_STRATEGY, upgrade_len: C::DEFAULT_UPGRADE_LEN,
+      upgrade_ticks: C::DEFAULT_UPGRADE_TICKS
+    }.freeze
+
     MEMO_MODES = { auto: Internal::MEMO_AUTO, always: Internal::MEMO_ALWAYS, never: Internal::MEMO_NEVER }.freeze
     ENGINES = {
       auto: Internal::ENGINE_AUTO, backtrack: Internal::ENGINE_BACKTRACK, pike: Internal::ENGINE_PIKE,
@@ -96,7 +101,7 @@ module Naraku
       settings ||= {}
       {
         match_limits: (settings[:match_limits] || MatchLimits::DEFAULT).to_ext,
-        match_options: options_of({ memo_table: C::DEFAULT_MEMO_TABLE_STRATEGY }, settings[:match_options]),
+        match_options: options_of(DEFAULT_MATCH_OPTIONS, settings[:match_options]),
         no_backtrack: settings.fetch(:no_backtrack, false),
       }
     end
@@ -116,15 +121,22 @@ module Naraku
       return options if hash.nil?
 
       hash.each do |key, value|
-        raise ArgumentError, "unknown option of the matchings: #{key.inspect}" unless key == :memo_table
-
-        options = options.merge(memo_table: MEMO_TABLE_STRATEGIES.fetch(value) do
-          raise ArgumentError, "unknown strategy of the memo table: #{value.inspect}"
-        end)
+        options = options.merge(key => option_value(key, value))
       end
       options
     end
-    private_class_method :alphabet_desc, :alphabet_args
+
+    def self.option_value(key, value)
+      case key
+      when :memo_table
+        MEMO_TABLE_STRATEGIES.fetch(value) { raise ArgumentError, "unknown strategy of the memo table: #{value.inspect}" }
+      when :upgrade_len, :upgrade_ticks
+        Integer(value)
+      else
+        raise ArgumentError, "unknown option of the matchings: #{key.inspect}"
+      end
+    end
+    private_class_method :alphabet_desc, :alphabet_args, :option_value
 
     # :call-seq:
     #   search(string, start) -> [ranges, tried_at] or nil
@@ -215,7 +227,8 @@ module Naraku
     # The options of the matchings that the program keeps, with the strategy
     # of the memo table by its name.
     def match_options
-      C.program_match_options(@program).transform_values { MEMO_TABLE_STRATEGIES.key(it) }
+      options = C.program_match_options(@program)
+      options.merge(memo_table: MEMO_TABLE_STRATEGIES.key(options[:memo_table]))
     end
 
     def engines_used # :nodoc:
@@ -247,13 +260,13 @@ module Naraku
 
     # Whether the program has an NFA.
     def nfa?
-      full_compile
+      upgrade
       Internal.program_has_nfa(@program)
     end
 
     # Whether the program has a DFA of its NFA.
     def dfa?
-      full_compile
+      upgrade
       Internal.program_has_dfa(@program)
     end
 
@@ -267,16 +280,16 @@ module Naraku
     # The bytes that the program takes.
     def size = C.program_size(@program)
 
-    # Whether the program is a fast compile, and matches by its full compile when it needs to.
+    # Whether the program is a fast compile, and upgrades to its full compile when it needs to.
     def fast_compile? = Internal.program_t(@program)[:fast_compile] # :nodoc:
 
-    # Whether a matching has made the full compile of the fast compile.
-    def full_compiled? = !Internal.program_t(@program)[:full_compile].nil? # :nodoc:
+    # Whether a matching has upgraded the fast compile.
+    def upgraded? = !Internal.program_t(@program)[:full_compile].nil? # :nodoc:
 
-    # Makes the full compile of the fast compile, by which the matchings
-    # go on from then.
-    def full_compile # :nodoc:
-      Internal.program_full_compile(@program, @encoding_cache)
+    # Upgrades the fast compile to its full compile, by which the matchings go
+    # on from then.
+    def upgrade # :nodoc:
+      Internal.program_upgrade(@program, @encoding_cache)
       self
     end
 
@@ -302,7 +315,7 @@ module Naraku
     private
 
     def full_compile_t
-      full_compile
+      upgrade
       fields = Internal.program_t(@program)
       fields[:full_compile] || fields
     end

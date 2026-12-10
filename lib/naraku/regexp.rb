@@ -170,7 +170,7 @@ module Naraku
       options = {
         parser_options: Parsing.options(enc, @parser_options),
         match_limits: @compile_options[:match_limits].to_ext,
-        match_options: Program.options_of({ memo_table: C::DEFAULT_MEMO_TABLE_STRATEGY }, @compile_options[:match_options]),
+        match_options: Program.options_of(Program::DEFAULT_MATCH_OPTIONS, @compile_options[:match_options]),
         **@compile_options.slice(:no_backtrack, :must_be_memoizable), fixed_encoding:, no_encoding:
       }
       error, pattern, program = Internal.pattern_new(@pattern, enc.c_encoding, options, @encoding_cache)

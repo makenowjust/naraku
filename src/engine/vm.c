@@ -490,12 +490,12 @@ static bool memo_failure_only(const nk_program_t* prog, uint32_t m) {
 }
 
 // Unless the key was reached before, the instruction runs again without a visit.
-// A fast compile stops for its full compile instead of using the memo table.
+// A fast compile upgrades instead of using the memo table.
 VM_COLD static vm_step_t memo_visit(vm_t* m) {
   nk_matching_state_t* st = m->st;
   const nk_program_t* prog = m->prog;
   if (prog->fast_compile) {
-    m->err = INK_ERR_FULL_COMPILE_NEEDED;
+    m->err = INK_ERR_UPGRADE_NEEDED;
     return VM_ERROR;
   }
   if (!m->memo_on) {

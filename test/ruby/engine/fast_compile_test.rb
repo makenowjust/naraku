@@ -95,9 +95,9 @@ class EngineFastCompilePlacesTest < Minitest::Test
 end
 
 # The programs of the C API, fast compiles unless the settings need the full compile.
-class EngineFastCompileSwitchTest < Minitest::Test
+class EngineUpgradeTest < Minitest::Test
   ENC = Naraku::Encoding::UTF_8
-  MAX_LEN = Naraku::Internal::FAST_COMPILE_MAX_LEN
+  UPGRADE_LEN = 4096
 
   # Exponential without the memo table, before the alternative that matches.
   BLOWING_UP = '\A(?:(a|ab|b)*c|(?:ab)*d)'
@@ -112,7 +112,7 @@ class EngineFastCompileSwitchTest < Minitest::Test
     assert_equal [[0, 5], [3, 4]], search(regexp, 'ababc')
     assert_nil search(regexp, 'xyz')
     assert_equal [[2, 3], nil], search(regexp, 'xbcx', direction: :backward)
-    refute regexp.program.full_compiled?
+    refute regexp.program.upgraded?
   end
 
   def test_settings_of_the_full_compile
@@ -124,52 +124,52 @@ class EngineFastCompileSwitchTest < Minitest::Test
     end
   end
 
-  def test_visits_past_the_memo_places
+  def test_upgrade_by_the_visits_past_the_memo_places
     regexp = new_regexp(BLOWING_UP)
     assert_nil search(regexp, 'ab' * 15)
-    assert regexp.program.full_compiled?
+    assert regexp.program.upgraded?
     # From each position.
     regexp = new_regexp('(a|b)*c')
     assert_nil search(regexp, 'abab')
-    assert regexp.program.full_compiled?
+    assert regexp.program.upgraded?
     %i[forward backward].each do |direction|
       regexp = new_regexp(BLOWING_UP)
       assert_equal [[0, 31], nil], search(regexp, "#{'ab' * 15}d", direction:), direction
-      assert regexp.program.full_compiled?, direction
+      assert regexp.program.upgraded?, direction
     end
   end
 
-  def test_no_place_no_switch
+  def test_no_upgrade_at_the_upgrade_len
     regexp = new_regexp('abc')
-    assert_equal [[MAX_LEN - 3, MAX_LEN]], search(regexp, "#{'x' * (MAX_LEN - 3)}abc")
-    refute regexp.program.full_compiled?
+    assert_equal [[UPGRADE_LEN - 3, UPGRADE_LEN]], search(regexp, "#{'x' * (UPGRADE_LEN - 3)}abc")
+    refute regexp.program.upgraded?
   end
 
-  def test_long_strings_by_the_full_compile
+  def test_upgrade_on_long_strings
     regexp = new_regexp('abc')
-    assert_equal [[MAX_LEN - 2, MAX_LEN + 1]], search(regexp, "#{'x' * (MAX_LEN - 2)}abc")
-    assert regexp.program.full_compiled?
+    assert_equal [[UPGRADE_LEN - 2, UPGRADE_LEN + 1]], search(regexp, "#{'x' * (UPGRADE_LEN - 2)}abc")
+    assert regexp.program.upgraded?
     regexp = new_regexp(BLOWING_UP)
-    assert_nil search(regexp, 'ab' * ((MAX_LEN / 2) + 1))
-    assert regexp.program.full_compiled?
+    assert_nil search(regexp, 'ab' * ((UPGRADE_LEN / 2) + 1))
+    assert regexp.program.upgraded?
   end
 
-  def test_engines_and_memo_modes_of_the_full_compile
+  def test_upgrade_by_engines_and_memo_modes
     [%i[engine= pike], %i[engine= dfa], %i[memo_mode= always]].each do |setter, value|
       regexp = new_regexp('(a|b)*c')
       regexp.public_send(setter, value)
       assert_equal [[0, 3], [1, 2]], search(regexp, 'abc'), value
-      assert regexp.program.full_compiled?, value
+      assert regexp.program.upgraded?, value
     end
   end
 
-  # The matching that switches has the memo table from its start, as with the
+  # The matching that upgrades has the memo table from its start, as with the
   # memo mode always, and a later one counts the visits before it.
-  def test_memo_from_the_start_after_the_switch
+  def test_memo_from_the_start_after_the_upgrade
     regexp = new_regexp(BLOWING_UP)
     string = "#{'ab' * 15}d"
     search(regexp, string)
-    assert regexp.program.full_compiled?
+    assert regexp.program.upgraded?
     assert_equal 92, regexp.program.memo_visits
     search(regexp, string)
     assert_equal 100, regexp.program.memo_visits
@@ -180,11 +180,40 @@ class EngineFastCompileSwitchTest < Minitest::Test
     refute new_regexp('(a|b)*c\1').linear_time?
   end
 
-  def test_full_compile_after_the_pattern_is_freed
+  def test_upgrade_after_the_pattern_is_freed
     regexp = new_regexp(BLOWING_UP)
     program = regexp.program
     Naraku::C.pattern_free(regexp.instance_variable_get(:@c_pattern))
     assert_equal [0, 31, nil, nil], program.search("#{'ab' * 15}d".b, 0).first
-    assert program.full_compiled?
+    assert program.upgraded?
+  end
+
+  def test_upgrade_len
+    regexp = new_regexp('abc', match_options: { upgrade_len: 5 })
+    assert_equal [[2, 5]], search(regexp, 'xxabc')
+    refute regexp.program.upgraded?
+    assert_equal [[3, 6]], search(regexp, 'xxxabc')
+    assert regexp.program.upgraded?
+    regexp = new_regexp('abc')
+    regexp.program.match_options = { upgrade_len: 3 }
+    assert_equal [[0, 3]], search(regexp, 'abc')
+    refute regexp.program.upgraded?
+    assert_equal [[1, 4]], search(regexp, 'xabc')
+    assert regexp.program.upgraded?
+  end
+
+  # The first search of `abc` takes some ticks.
+  def test_upgrade_ticks
+    regexp = new_regexp('abc', match_options: { upgrade_ticks: 0 })
+    assert_nil search(regexp, 'xxxxab')
+    refute regexp.program.upgraded?
+    assert_nil search(regexp, 'xxxxab')
+    assert regexp.program.upgraded?
+    regexp = new_regexp('abc')
+    2.times { assert_nil search(regexp, 'xxxxab') }
+    refute regexp.program.upgraded?
+    regexp.program.match_options = { upgrade_ticks: 0 }
+    assert_nil search(regexp, 'xxxxab')
+    assert regexp.program.upgraded?
   end
 end
