@@ -847,20 +847,20 @@ static VALUE c_internal_program_new(VALUE self, VALUE enc, VALUE desc, VALUE pro
   return Qnil;
 }
 
-// Those of the data of the full compile once the program is upgraded.
+// Those of the body of the full compile once the program is upgraded.
 static VALUE c_internal_program_has_nfa(VALUE self, VALUE program) {
-  VALUE has = NK_RBOOL(ink_program_has_nfa(ink_program_data(program_get(program))));
+  VALUE has = NK_RBOOL(ink_program_has_nfa(ink_program_body(program_get(program))));
   RB_GC_GUARD(program);
   return has;
 }
 
 static VALUE c_internal_program_has_dfa(VALUE self, VALUE program) {
-  VALUE has = NK_RBOOL(ink_program_has_dfa(ink_program_data(program_get(program))));
+  VALUE has = NK_RBOOL(ink_program_has_dfa(ink_program_body(program_get(program))));
   RB_GC_GUARD(program);
   return has;
 }
 
-static VALUE data_fields(const ink_match_data_t* prog) {
+static VALUE body_fields(const ink_program_body_t* prog) {
   VALUE repeats = rb_ary_new_capa((long)prog->num_repeats);
   for (size_t i = 0; i < prog->num_repeats; i++) {
     const ink_repeat_t* repeat = &prog->repeats[i];
@@ -876,20 +876,20 @@ static VALUE data_fields(const ink_match_data_t* prog) {
   return h;
 }
 
-// Those of the first data, with those of the data of the full compile at
+// Those of the first body, with those of the body of the full compile at
 // `full_compile` once the program is upgraded.
 static VALUE c_internal_program_t(VALUE self, VALUE program) {
   const nk_program_t* prog = program_get(program);
-  const ink_match_data_t* data = ink_program_data(prog);
-  bool upgraded = prog->fast_compile_data != NULL;
-  VALUE h = data_fields(upgraded ? prog->fast_compile_data : data);
-  SET(h, "full_compile", upgraded ? data_fields(data) : Qnil);
+  const ink_program_body_t* body = ink_program_body(prog);
+  bool upgraded = prog->fast_compile_body != NULL;
+  VALUE h = body_fields(upgraded ? prog->fast_compile_body : body);
+  SET(h, "full_compile", upgraded ? body_fields(body) : Qnil);
   RB_GC_GUARD(program);
   return h;
 }
 
 static VALUE c_internal_program_upgrade(VALUE self, VALUE program, VALUE encoding_cache) {
-  const ink_match_data_t* full;
+  const ink_program_body_t* full;
   naraku_c_check_error(ink_program_upgrade(program_get(program), naraku_c_encoding_cache_get(encoding_cache), &full));
   RB_GC_GUARD(program);
   RB_GC_GUARD(encoding_cache);

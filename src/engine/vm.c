@@ -40,7 +40,7 @@ enum {
   SHORTEST_REGS
 };
 
-static bool reg_layout(const ink_match_data_t* prog, ink_reg_layout_t* layout) {
+static bool reg_layout(const ink_program_body_t* prog, ink_reg_layout_t* layout) {
   size_t groups = prog->num_captures + 1;
   size_t reps = prog->num_repeats;
   if (
@@ -71,7 +71,7 @@ static bool reg_layout(const ink_match_data_t* prog, ink_reg_layout_t* layout) {
 // The beginnings are unset so that the keys of the memo table tell them from
 // those entered at a position; the heights are above the bottom choice so that
 // no atomic group or lookaround takes it away.
-static void init_frame(const ink_match_data_t* prog, const ink_reg_layout_t* layout, size_t* frame) {
+static void init_frame(const ink_program_body_t* prog, const ink_reg_layout_t* layout, size_t* frame) {
   frame[layout->ret] = 0;
   for (size_t i = 0; i <= prog->num_captures; i++) {
     frame[layout->starts + i] = NK_UNSET;
@@ -322,7 +322,7 @@ typedef enum {
 // `run` keeps the most used of these in locals, and writes them here when it
 // calls out.
 typedef struct {
-  const ink_match_data_t* prog;
+  const ink_program_body_t* prog;
   nk_matching_state_t* st;
   const ink_reg_layout_t* layout;
   const nk_encoding_t* enc;
@@ -483,7 +483,7 @@ static void memo_off(vm_t* m) {
 }
 
 // If so, the keys of the location wait for no choice.
-static bool memo_failure_only(const ink_match_data_t* prog, uint32_t m) {
+static bool memo_failure_only(const ink_program_body_t* prog, uint32_t m) {
   uint32_t atomics;
   ink_memo_atomics(prog, m, 0, &atomics);
   return atomics == 0 && prog->memo_locations[m].look_end == INK_NO_MEMO && prog->memo_location_groups[m] == 0;
@@ -493,7 +493,7 @@ static bool memo_failure_only(const ink_match_data_t* prog, uint32_t m) {
 // A fast compile upgrades instead of using the memo table.
 VM_COLD static vm_step_t memo_visit(vm_t* m) {
   nk_matching_state_t* st = m->st;
-  const ink_match_data_t* prog = m->prog;
+  const ink_program_body_t* prog = m->prog;
   if (prog->fast_compile) {
     m->err = INK_ERR_UPGRADE_NEEDED;
     return VM_ERROR;
@@ -604,7 +604,7 @@ VM_COLD static vm_step_t memo_visit(vm_t* m) {
 // LOOP_SET.
 VM_COLD static vm_step_t loop_set_visit(vm_t* m, uint32_t mm, size_t end) {
   nk_matching_state_t* st = m->st;
-  const ink_match_data_t* prog = m->prog;
+  const ink_program_body_t* prog = m->prog;
   st->memo.visits++;
   uint64_t* w = ink_memo_plain_words(st, prog, mm, end);
   ink_memo_result_t visited;
@@ -890,7 +890,7 @@ static size_t* levels_at(const vm_t* m, uint32_t level) {
 #define BACK_REF_FUNCTION(name, NAME, CAPS, UNITS, READ)                \
   VM_COLD static vm_step_t name(vm_t* m) {                              \
     const ink_insn_t* pc = m->pc;                                       \
-    const ink_match_data_t* prog = m->prog;                             \
+    const ink_program_body_t* prog = m->prog;                           \
     const ink_groups_t* groups = &prog->group_lists[ARG(NAME, GROUPS)]; \
     size_t* at_level = (CAPS);                                          \
     for (size_t i = 0; at_level != NULL && i < groups->len; i++) {      \
@@ -1395,7 +1395,7 @@ VM_COLD static vm_step_t run_back_head_linear(vm_t* m, size_t from) {
 #define VM_LOOP_ATTRIBUTES
 #endif
 VM_LOOP_ATTRIBUTES static nk_error_t run(
-  const ink_match_data_t* prog,
+  const ink_program_body_t* prog,
   nk_matching_state_t* st,
   const ink_reg_layout_t* layout,
   const uint8_t* str,
@@ -2363,7 +2363,7 @@ error:
 //
 // ============================================================================
 
-static nk_error_t prepare(const ink_match_data_t* prog, nk_matching_state_t* state) {
+static nk_error_t prepare(const ink_program_body_t* prog, nk_matching_state_t* state) {
   ink_reg_layout_t* layout = &state->vm_layout;
   if (state->vm_prog != prog || state->vm_fingerprint != prog->fingerprint) {
     state->vm_prog = NULL;
@@ -2379,7 +2379,7 @@ static nk_error_t prepare(const ink_match_data_t* prog, nk_matching_state_t* sta
   return NK_SUCCESS;
 }
 
-static void fill_match(const ink_match_data_t* prog, const nk_matching_state_t* state, size_t at, nk_match_t* match) {
+static void fill_match(const ink_program_body_t* prog, const nk_matching_state_t* state, size_t at, nk_match_t* match) {
   match->captures[0] = state->regs[0];
   match->captures[1] = state->regs[1];
   if (prog->num_captures > 0) {
@@ -2389,7 +2389,7 @@ static void fill_match(const ink_match_data_t* prog, const nk_matching_state_t* 
 }
 
 nk_error_t ink_vm_match_at(
-  const ink_match_data_t* prog,
+  const ink_program_body_t* prog,
   nk_matching_state_t* state,
   const uint8_t* str,
   size_t len,
@@ -2419,7 +2419,7 @@ nk_error_t ink_vm_match_at(
 }
 
 nk_error_t ink_vm_search(
-  const ink_match_data_t* prog,
+  const ink_program_body_t* prog,
   nk_matching_state_t* state,
   const uint8_t* str,
   size_t len,

@@ -88,7 +88,7 @@ static size_t first(
   size_t found = 0;
   ink_dfa_result_t result;
   nk_error_t err =
-    ink_dfa_first(program->data, dfa, &check, limit, STRING, STRING_LEN, reverse, root, pos, bound, &found, &result);
+    ink_dfa_first(program->body, dfa, &check, limit, STRING, STRING_LEN, reverse, root, pos, bound, &found, &result);
   CHECK_EQ(err, NK_SUCCESS, "the DFA from %zu (reverse %d, root %u)", pos, (int)reverse, root);
   switch (result) {
     case INK_DFA_MATCH:

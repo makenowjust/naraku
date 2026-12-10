@@ -80,7 +80,7 @@ static void test_head_of_prefilter(const void* arg) {
     if (heads[i] == NULL) {
       continue;
     }
-    const uint8_t* entries = heads[i]->data->prefilter_table;
+    const uint8_t* entries = heads[i]->body->prefilter_table;
     CHECK(entries['a'] == 1 && entries['x'] == 0 && entries[INK_PEEK_SIZE - 1] == 0, "the table %zu", i);
     check_search(heads[i], 2, i == 0 ? "the head" : "the head and the PEEK");
   }
@@ -98,7 +98,7 @@ static void test_classes_without_dfa(const void* arg) {
   nk_program_t* prog = new_program(&desc);
   if (prog != NULL) {
     CHECK(
-      nk_program_size(prog) - sizeof(nk_program_t) - offsetof(ink_match_data_t, ascii_classes) <
+      nk_program_size(prog) - sizeof(nk_program_t) - offsetof(ink_program_body_t, ascii_classes) <
         0x80 * sizeof(uint16_t),
       "the size %zu",
       nk_program_size(prog)
@@ -126,7 +126,7 @@ static void test_set_of_all_codes(const void* arg) {
     CHECK_EQ(nk_program_size(all) + 2 * sizeof(uint32_t), nk_program_size(unicode), "the ranges shared");
   }
   if (all != NULL) {
-    const ink_code_set_t* set = &all->data->sets[0];
+    const ink_code_set_t* set = &all->body->sets[0];
     CHECK(set->num_ranges == 1 && set->ranges[0] == 0 && set->ranges[1] == UINT32_MAX, "the ranges");
     CHECK(set->ascii[0] == UINT32_MAX && set->ascii[3] == UINT32_MAX, "the ASCII characters");
     check_search(all, 0, "the set of all the codes");
@@ -169,14 +169,14 @@ static void test_heads_of_schemes(const void* arg) {
     if (first != NULL && second != NULL) {
       for (unsigned b = 0; b < 256; b++) {
         CHECK_EQ(
-          first->data->heads[b],
+          first->body->heads[b],
           !nk_scheme_can_be_non_first_byte(s, (uint8_t)b),
           "%s: the head %02X",
           test_encodings[e].name,
           b
         );
       }
-      CHECK_EQ(first->data->heads == second->data->heads, shared_heads(s), "%s: shared heads", test_encodings[e].name);
+      CHECK_EQ(first->body->heads == second->body->heads, shared_heads(s), "%s: shared heads", test_encodings[e].name);
     }
     nk_program_free(first);
     nk_program_free(second);

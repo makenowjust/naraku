@@ -452,7 +452,7 @@ static nk_error_t upgrade(void) {
   static const char* const source = "\\A(?:(a|ab|b)*c|(?:ab)*d)";
   nk_program_t* progs[2] = {program_by_api(source), program_by_api(source)};
   check(
-    ink_program_data(progs[0])->fast_compile && ink_program_data(progs[1])->fast_compile,
+    ink_program_body(progs[0])->fast_compile && ink_program_body(progs[1])->fast_compile,
     "upgrade: the programs are fast compiles"
   );
   fail_at = failing;
@@ -477,7 +477,7 @@ static nk_error_t upgrade(void) {
     err = nk_search(progs[i], state, cache, upgrade_subjects[i], lens[i], 0, &match, &matched);
     if (err == NK_SUCCESS) {
       check(matched && captures[0] == 0 && captures[1] == lens[i], "upgrade: matches the whole string");
-      check(!ink_program_data(progs[i])->fast_compile, "upgrade: upgraded");
+      check(!ink_program_body(progs[i])->fast_compile, "upgrade: upgraded");
     }
     nk_encoding_cache_free(cache);
     nk_matching_state_free(state);

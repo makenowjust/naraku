@@ -483,7 +483,7 @@ static void test_no_encoding_cache(const void* arg) {
     cache != NULL ? compile("\\A(?:(a|ab|b)*c|(?:ab)*d)", nk_pattern_options_default(), cache) : NULL;
   nk_encoding_cache_free(cache);
   if (program != NULL && state != NULL) {
-    CHECK(ink_program_data(program)->fast_compile, "a fast compile");
+    CHECK(ink_program_body(program)->fast_compile, "a fast compile");
     const uint8_t str[] = "ababababababababababababababababd";
     size_t len = sizeof(str) - 1;
     size_t captures[4];
@@ -491,7 +491,7 @@ static void test_no_encoding_cache(const void* arg) {
     bool matched;
     CHECK_EQ(nk_search(program, state, NULL, str, len, 0, &match, &matched), NK_SUCCESS, "nk_search");
     CHECK(matched && captures[0] == 0 && captures[1] == len, "the match of the whole string");
-    CHECK(!ink_program_data(program)->fast_compile, "upgraded");
+    CHECK(!ink_program_body(program)->fast_compile, "upgraded");
   }
   nk_program_free(program);
   nk_matching_state_free(state);
@@ -506,31 +506,31 @@ static void test_upgrade_by_ticks(const void* arg) {
   CHECK_EQ(nk_matching_state_new(&state), NK_SUCCESS, "nk_matching_state_new");
   nk_program_t* program = cache != NULL ? compile("abc", nk_pattern_options_default(), cache) : NULL;
   if (program != NULL && state != NULL) {
-    CHECK(ink_program_data(program)->fast_compile, "a fast compile");
+    CHECK(ink_program_body(program)->fast_compile, "a fast compile");
     const uint8_t str[] = "xxxxxxxxxxxxxxxxab";
     size_t captures[2];
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched = true;
     size_t calls = 0;
     while (ink_program_accumulated_ticks(program) <= NK_DEFAULT_UPGRADE_TICKS && calls <= NK_DEFAULT_UPGRADE_TICKS) {
-      CHECK(ink_program_data(program)->fast_compile, "the call %zu by the fast compile", calls);
+      CHECK(ink_program_body(program)->fast_compile, "the call %zu by the fast compile", calls);
       CHECK_EQ(nk_search(program, state, cache, str, sizeof(str) - 1, 0, &match, &matched), NK_SUCCESS, "nk_search");
       CHECK(!matched, "no match");
       calls++;
     }
     CHECK(calls >= 2, "more calls than one by the fast compile");
-    CHECK(ink_program_data(program)->fast_compile, "not yet upgraded");
+    CHECK(ink_program_body(program)->fast_compile, "not yet upgraded");
     CHECK_EQ(nk_search(program, state, cache, str, sizeof(str) - 1, 0, &match, &matched), NK_SUCCESS, "nk_search");
-    CHECK(!ink_program_data(program)->fast_compile, "upgraded after %zu calls", calls);
+    CHECK(!ink_program_body(program)->fast_compile, "upgraded after %zu calls", calls);
   }
   nk_program_free(program);
   nk_matching_state_free(state);
   nk_encoding_cache_free(cache);
 }
 
-// A state that matched by the data of the fast compile runs the data of the
+// A state that matched by the body of the fast compile runs the body of the
 // full compile after another state has upgraded the program, and keeps
-// nothing made for the data of the fast compile.
+// nothing made for the body of the fast compile.
 static void test_state_after_upgrade(const void* arg) {
   (void)arg;
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
@@ -541,7 +541,7 @@ static void test_state_after_upgrade(const void* arg) {
   nk_program_t* program =
     cache != NULL ? compile("\\A(?:(a|ab|b)*c|(?:ab)*d)", nk_pattern_options_default(), cache) : NULL;
   if (program != NULL && first != NULL && second != NULL) {
-    const ink_match_data_t* fast = ink_program_data(program);
+    const ink_program_body_t* fast = ink_program_body(program);
     CHECK(fast->fast_compile, "a fast compile");
     size_t captures[4];
     nk_match_t match = {.captures = captures, .tried_at = 0};
@@ -549,18 +549,18 @@ static void test_state_after_upgrade(const void* arg) {
     const uint8_t short_str[] = "abc";
     CHECK_EQ(nk_search(program, first, cache, short_str, 3, 0, &match, &matched), NK_SUCCESS, "the first search");
     CHECK(matched && captures[0] == 0 && captures[1] == 3, "the match of the first search");
-    CHECK(first->vm_prog == fast, "the first state by the data of the fast compile");
+    CHECK(first->vm_prog == fast, "the first state by the body of the fast compile");
     const uint8_t long_str[] = "ababababababababababababababababd";
     size_t len = sizeof(long_str) - 1;
     CHECK_EQ(nk_search(program, second, cache, long_str, len, 0, &match, &matched), NK_SUCCESS, "the upgrade");
     CHECK(matched && captures[0] == 0 && captures[1] == len, "the match of the upgrade");
-    const ink_match_data_t* full = ink_program_data(program);
-    CHECK(full != fast && !full->fast_compile, "the data of the full compile");
-    CHECK(program->fast_compile_data == fast, "the data of the fast compile kept");
+    const ink_program_body_t* full = ink_program_body(program);
+    CHECK(full != fast && !full->fast_compile, "the body of the full compile");
+    CHECK(program->fast_compile_body == fast, "the body of the fast compile kept");
     CHECK(first->vm_prog == fast, "the first state not yet used again");
     CHECK_EQ(nk_search(program, first, cache, long_str, len, 0, &match, &matched), NK_SUCCESS, "the first state again");
     CHECK(matched && captures[0] == 0 && captures[1] == len, "the match of the first state again");
-    CHECK(first->vm_prog == full, "the first state by the data of the full compile");
+    CHECK(first->vm_prog == full, "the first state by the body of the full compile");
     CHECK(first->memo.prog == NULL || first->memo.prog == full, "the memo table of the first state");
     CHECK(first->absences.prog == NULL || first->absences.prog == full, "the absences of the first state");
     ink_matching_state_set_engine(first, INK_ENGINE_PIKE);
@@ -593,7 +593,7 @@ search_upgrades(nk_program_t* program, nk_matching_state_t* state, nk_encoding_c
     str
   );
   CHECK(matched == (len >= 3 && strcmp(str + len - 3, "abc") == 0), "the match in %s", str);
-  return !ink_program_data(program)->fast_compile;
+  return !ink_program_body(program)->fast_compile;
 }
 
 // `upgrade_len` of the program, or of a matching, upgrades the program at the
