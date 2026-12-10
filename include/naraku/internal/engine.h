@@ -380,6 +380,19 @@ typedef struct {
 /** A minimal program matches a string longer than this by its full program. */
 #define INK_MINIMAL_PROGRAM_MAX_LEN ((size_t)4096)
 
+#ifndef INK_MINIMAL_PROGRAM_MAX_TICKS
+/**
+ * After the matchings by a minimal program have taken more ticks of the
+ * virtual machine than this in all, the next ones are by its full program.
+ */
+#define INK_MINIMAL_PROGRAM_MAX_TICKS ((size_t)10000)
+#endif
+
+#ifndef INK_MINIMAL_FIRST_BYTES
+/** Whether the minimal programs of the C API have the first bytes and a prefilter of them alone. */
+#define INK_MINIMAL_FIRST_BYTES 0
+#endif
+
 #define INK_NO_MEMO INK_SLOT_A_MAX
 
 #define INK_MEMO_MAX_KEYS UINT32_MAX
@@ -481,6 +494,8 @@ struct nk_program {
   void* full_source;
   /** The full program of a minimal one once compiled, read and set atomically; freed with this one. */
   struct nk_program* full;
+  /** The ticks that the matchings by a minimal program have taken, added atomically. */
+  size_t minimal_ticks;
   /** Tells the program from another one made at its address after it was freed. */
   uint64_t fingerprint;
   size_t size;
@@ -503,6 +518,12 @@ void ink_program_set_full_compiler(nk_program_t* prog, const ink_full_compiler_t
  * is NULL) at the first call and then shared by the threads; `prog` itself if it is not minimal or has no compiler.
  */
 nk_error_t ink_program_full(const nk_program_t* prog, nk_encoding_cache_t* cache, const nk_program_t** out);
+
+/** Adds `ticks` to those of a minimal program, from any thread. */
+void ink_program_add_ticks(const nk_program_t* prog, size_t ticks);
+
+/** Whether the matchings by a minimal program have taken more than `INK_MINIMAL_PROGRAM_MAX_TICKS` ticks. */
+bool ink_program_ticked_out(const nk_program_t* prog);
 
 /** The full program of `prog` if it is compiled, `prog` otherwise. */
 const nk_program_t* ink_program_current(const nk_program_t* prog);

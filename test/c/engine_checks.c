@@ -393,6 +393,42 @@ static void test_no_match_at_a_stop(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
+// The positions that the prefilter passes over take ticks, so the checks run
+// once for each `INK_CHECK_TICKS` of them.
+static void test_checks_while_the_prefilter_passes_over(const void* arg) {
+  (void)arg;
+  nk_program_t* prog = compile("xy\\d");
+  if (prog == NULL) {
+    return;
+  }
+  size_t len = (size_t)1 << 20;
+  uint8_t* str = (uint8_t*)malloc(len);
+  nk_matching_state_t* state = new_state();
+  if (CHECK(str != NULL, "the string") && state != NULL) {
+    memset(str, 'z', len);
+    for (size_t at = 0; at < len; at += (size_t)1 << 16) {
+      str[at + ((size_t)1 << 16) - 2] = 'x';
+      str[at + ((size_t)1 << 16) - 1] = 'y';
+    }
+    ink_matching_state_set_engine(state, INK_ENGINE_BACKTRACK);
+    interrupt_t interrupt = {.after = SIZE_MAX, .calls = 0};
+    nk_matching_state_set_interrupt_check(state, interrupt_after, &interrupt);
+    nk_encoding_cache_t* cache = nk_encoding_cache_new();
+    size_t captures[2];
+    nk_match_t match = {.captures = captures, .tried_at = 0};
+    bool matched = true;
+    if (CHECK(cache != NULL, "the encoding cache")) {
+      CHECK_EQ(nk_search(prog, state, cache, str, len, 0, &match, &matched), NK_SUCCESS, "nk_search");
+      CHECK(!matched, "no match");
+      CHECK_EQ(interrupt.calls, 64, "the calls of the interrupt check, one for each 2^14 bytes");
+    }
+    nk_encoding_cache_free(cache);
+  }
+  nk_matching_state_free(state);
+  free(str);
+  nk_program_free(prog);
+}
+
 static void test_errors(const void* arg) {
   (void)arg;
   CHECK_EQ(nk_error_category(NK_ERR_MATCH_TIMEOUT), NK_ERROR_CATEGORY_LIMIT, "the timeout is an exceeded limit");
@@ -428,5 +464,6 @@ void engine_checks_register(test_add_fn_t add) {
   add("engine_checks/state_after_a_stop", test_state_after_a_stop, NULL);
   add("engine_checks/deadline_at_the_end_of_time", test_deadline_at_the_end_of_time, NULL);
   add("engine_checks/no_match_at_a_stop", test_no_match_at_a_stop, NULL);
+  add("engine_checks/checks_while_the_prefilter_passes_over", test_checks_while_the_prefilter_passes_over, NULL);
   add("engine_checks/errors", test_errors, NULL);
 }

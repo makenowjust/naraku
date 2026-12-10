@@ -2771,6 +2771,9 @@ typedef struct {
   // Without the prefilter, the first bytes, the automata and the memo
   // locations, unless the pattern needs an automaton or the memo table.
   bool minimal;
+  // With `optimize`, a minimal program has the first bytes and the
+  // prefilter of them alone.
+  bool minimal_first_bytes;
   // In bytes.
   size_t max_nfa_size;
   uint64_t max_linear_memo_keys_per_char;
@@ -12364,6 +12367,20 @@ ink_prefilter_fields_t ink_prefilter_of(
   ink_first_bytes_t* first_units
 );
 
+/**
+ * The prefilter of the first bytes alone: the first byte if it is one,
+ * or else the table of the first bytes, or of the first units.
+ */
+ink_prefilter_fields_t ink_prefilter_of_first_bytes(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_ir_t* ir,
+  ink_first_bytes_t* first_bytes,
+  ink_first_bytes_t* first_units
+);
+
+ink_u8_array_t* ink_prefilter_head_bits(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_byte_set_t first);
+
 ink_prefilter_fields_t ink_prefilter_none(void);
 
 bool ink_prefilter_zero_width(ink_ir_op_t op);
@@ -12612,6 +12629,7 @@ ink_pipeline_lowered_t ink_pipeline_lower_minimal(
   ink_arena_t* arena,
   ink_ir_t* ir,
   const nk_encoding_t* enc,
+  nk_encoding_cache_t* encoding_cache,
   const ink_pipeline_settings_t* settings
 );
 

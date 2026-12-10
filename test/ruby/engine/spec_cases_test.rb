@@ -27,6 +27,9 @@ module EngineSpecCasesTest
     define_method("test_#{spec_case.name}_minimal") do
       spec_case.asserts.each { check(it, :auto, minimal: true) }
     end
+    define_method("test_#{spec_case.name}_minimal_first_bytes") do
+      spec_case.asserts.each { check(it, :auto, minimal: :first_bytes) }
+    end
     define_method("test_#{spec_case.name}_minimal_unoptimized") do
       spec_case.asserts.each { check(it, :auto, optimize: false, minimal: true) }
     end
@@ -42,7 +45,8 @@ module EngineSpecCasesTest
 
   private
 
-  # False if the program has no automaton to run by.
+  # False if the program has no automaton to run by. `minimal` is
+  # `:first_bytes` for a minimal program with the first bytes.
   def check(assert, memo_mode, optimize: true, minimal: false, engine: :auto)
     kind, expected = assert.result
     regexp, string, enc = regexp_by(assert, memo_mode, optimize, minimal, engine)
@@ -72,7 +76,9 @@ module EngineSpecCasesTest
     pattern = Inputs.pattern_of(assert) { |flag| skip "#{assert.line}: the flag #{flag}" }
     string, enc = Inputs.string_of(assert)
     regexp = new_regexp(pattern.bytes, pattern.encoding, fixed_encoding: pattern.fixed_encoding,
-                                                         no_encoding: pattern.no_encoding, optimize:, minimal:,
+                                                         no_encoding: pattern.no_encoding, optimize:,
+                                                         minimal: minimal != false,
+                                                         minimal_first_bytes: minimal == :first_bytes,
                                                          **pattern.options)
     regexp.memo_mode = memo_mode
     regexp.engine = engine

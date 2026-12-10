@@ -247,7 +247,7 @@ static nk_error_t program_for(
     *out = prog;
     return NK_SUCCESS;
   }
-  if (by_full(state, len)) {
+  if (by_full(state, len) || ink_program_ticked_out(prog)) {
     return ink_program_full(prog, cache, out);
   }
   *out = ink_program_current(prog);

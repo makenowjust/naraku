@@ -63,13 +63,14 @@ module Naraku
     # of C with `optimize` and without `minimal` are those of the C API
     # (`nk_pattern_new` and `nk_program_new`).
     def initialize(pattern, enc, encoding_cache: C.encoding_cache_new, # rubocop:disable Metrics/ParameterLists
-                   fixed_encoding: false, no_encoding: false, optimize: true, minimal: false, implementation: :c,
-                   match_limits: MatchLimits::DEFAULT, match_options: nil, no_backtrack: false, must_be_memoizable: false,
+                   fixed_encoding: false, no_encoding: false, optimize: true, minimal: false, minimal_first_bytes: false,
+                   implementation: :c, match_limits: MatchLimits::DEFAULT, match_options: nil, no_backtrack: false, must_be_memoizable: false,
                    **parser_options)
       @encoding_cache = encoding_cache
       @by_c = implementation == :c && optimize && !minimal
       @optimize = optimize
-      @compile_options = { implementation:, minimal:, match_limits:, match_options:, no_backtrack:, must_be_memoizable: }
+      @compile_options = { implementation:, minimal:, minimal_first_bytes:, match_limits:, match_options:, no_backtrack:,
+                           must_be_memoizable: }
       @pattern = pattern.b
       @parser_options = parser_options
       @c_pattern, c_program = c_pattern(enc, fixed_encoding, no_encoding)

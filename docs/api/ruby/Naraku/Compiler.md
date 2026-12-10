@@ -25,14 +25,15 @@ Defined in `lib/naraku/compiler.rb`.
 ### `.compile`
 
 ```ruby
-compile(pattern, result, enc, encoding_cache, implementation: :c, optimize: true, minimal: false, **options) -> Naraku::Program
+compile(pattern, result, enc, encoding_cache, implementation: :c, optimize: true, minimal: false, minimal_first_bytes: false, **options) -> Naraku::Program
 ```
 
 Compiles the tree of `result`, the [`Naraku::ParseResult`](ParseResult.md) of `pattern`,
 for `enc`, raising a [`Naraku::ParseError`](ParseError.md) for an error of the pattern.
 `encoding_cache` is a [`Naraku::C::EncodingCache`](C/EncodingCache.md) that the caller reuses
 across compilations. `minimal` leaves out the prefilter, the automata
-and the memoization.
+and the memoization, but with `minimal_first_bytes` the program has the
+first bytes and a prefilter of them alone.
 
 Defined in `lib/naraku/compiler.rb`.
 

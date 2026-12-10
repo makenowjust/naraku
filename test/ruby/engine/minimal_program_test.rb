@@ -20,6 +20,23 @@ module EngineMinimalProgramTest
     end
   end
 
+  # The kind and the flags of the prefilter.
+  FIRST_BYTES_PREFILTERS = {
+    'abc' => [Naraku::Internal::PREFILTER_LITERAL, 0],
+    'foo|bar|baz' => [Naraku::Internal::PREFILTER_NONE, Naraku::Internal::PREFILTER_HEAD],
+    '\d{4}-\d\d' => [Naraku::Internal::PREFILTER_NONE, Naraku::Internal::PREFILTER_HEAD],
+    'a*' => [Naraku::Internal::PREFILTER_NONE, 0],
+  }.freeze
+
+  def test_first_bytes_and_their_prefilter
+    FIRST_BYTES_PREFILTERS.each do |source, expected|
+      args = lower_tree(source.b, Naraku.parse(source.b, ENC), ENC, minimal: true, minimal_first_bytes: true)
+      assert_equal [[], [], false, false, nil], args[11], source
+      assert_equal expected, args[12].values_at(0, 6), source
+      assert_nil args[13], source
+    end
+  end
+
   def test_settings_that_need_the_full_program
     source = '(a|b)*c'
     [{ no_backtrack: true }, { must_be_memoizable: true }].each do |options|
@@ -70,7 +87,7 @@ class EngineMinimalProgramPlacesTest < Minitest::Test
 
   def settings(source, result, optimize)
     Naraku::Compiler::Pipeline::Settings.new(
-      optimize:, minimal: true, max_nfa_size: result.limits.max_nfa_size,
+      optimize:, minimal: true, minimal_first_bytes: false, max_nfa_size: result.limits.max_nfa_size,
       max_linear_memo_keys_per_char: Naraku::Compiler::Lowering::DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR,
       no_backtrack: false, must_be_memoizable: false, pattern_length: source.bytesize
     )

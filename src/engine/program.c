@@ -1126,6 +1126,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   prog->full_compiler = NULL;
   prog->full_source = NULL;
   prog->full = NULL;
+  prog->minimal_ticks = 0;
   prog->memo_keys = 0;
   prog->memo_all_keys = 0;
   prog->memo_countdown_keys = 0;
@@ -1321,6 +1322,14 @@ static nk_program_t* load_full(nk_program_t* const* full) {
   return __atomic_load_n(full, __ATOMIC_ACQUIRE);
 }
 
+static void add_ticks(size_t* ticks, size_t n) {
+  __atomic_fetch_add(ticks, n, __ATOMIC_RELAXED);
+}
+
+static size_t load_ticks(const size_t* ticks) {
+  return __atomic_load_n(ticks, __ATOMIC_RELAXED);
+}
+
 // The full program set first, either `made` or one by another thread.
 static nk_program_t* set_full(nk_program_t** full, nk_program_t* made) {
   nk_program_t* expected = NULL;
@@ -1338,6 +1347,24 @@ static nk_program_t* set_full(nk_program_t** full, nk_program_t* made) {
   nk_program_t* set = (nk_program_t*)_InterlockedCompareExchangePointer((void* volatile*)full, made, NULL);
   return set == NULL ? made : set;
 }
+
+#ifdef _WIN64
+static void add_ticks(size_t* ticks, size_t n) {
+  _InterlockedExchangeAdd64((volatile __int64*)ticks, (__int64)n);
+}
+
+static size_t load_ticks(const size_t* ticks) {
+  return (size_t)_InterlockedCompareExchange64((volatile __int64*)ticks, 0, 0);
+}
+#else
+static void add_ticks(size_t* ticks, size_t n) {
+  _InterlockedExchangeAdd((volatile long*)ticks, (long)n);
+}
+
+static size_t load_ticks(const size_t* ticks) {
+  return (size_t)_InterlockedCompareExchange((volatile long*)ticks, 0, 0);
+}
+#endif
 #else
 // No program is minimal (`INK_MINIMAL_PROGRAMS`).
 static nk_program_t* load_full(nk_program_t* const* full) {
@@ -1349,6 +1376,14 @@ static nk_program_t* set_full(nk_program_t** full, nk_program_t* made) {
     *full = made;
   }
   return *full;
+}
+
+static void add_ticks(size_t* ticks, size_t n) {
+  *ticks += n;
+}
+
+static size_t load_ticks(const size_t* ticks) {
+  return *ticks;
 }
 #endif
 
@@ -1382,6 +1417,15 @@ nk_error_t ink_program_full(const nk_program_t* prog, nk_encoding_cache_t* cache
   }
   *out = made;
   return NK_SUCCESS;
+}
+
+void ink_program_add_ticks(const nk_program_t* prog, size_t ticks) {
+  // The program does not change but in its ticks.
+  add_ticks(&((nk_program_t*)(uintptr_t)prog)->minimal_ticks, ticks);
+}
+
+bool ink_program_ticked_out(const nk_program_t* prog) {
+  return load_ticks(&prog->minimal_ticks) > INK_MINIMAL_PROGRAM_MAX_TICKS;
 }
 
 const nk_program_t* ink_program_current(const nk_program_t* prog) {

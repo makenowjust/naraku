@@ -12,6 +12,9 @@ module Naraku
         # Without the prefilter, the first bytes, the automata and the memo
         # locations, unless the pattern needs an automaton or the memo table.
         :minimal, #: bool
+        # With `optimize`, a minimal program has the first bytes and the
+        # prefilter of them alone.
+        :minimal_first_bytes, #: bool
         # In bytes.
         :max_nfa_size, #: usize
         :max_linear_memo_keys_per_char, #: u64
@@ -102,7 +105,7 @@ module Naraku
       #
       #: %a{stage} (IR ir, C::Encoding enc, C::EncodingCache encoding_cache, Settings settings) -> Lowered
       def lower(ir, enc, encoding_cache, settings)
-        return lower_minimal(ir, enc, settings) if minimal?(settings)
+        return lower_minimal(ir, enc, encoding_cache, settings) if minimal?(settings)
 
         memo_locations = MemoLocations.new(ir)
         locations = memo_locations.locations
@@ -128,16 +131,24 @@ module Naraku
       #: (Settings settings) -> bool
       def minimal?(settings) = settings.minimal && !settings.no_backtrack && !settings.must_be_memoizable
 
-      #: (IR ir, C::Encoding enc, Settings settings) -> Lowered
-      def lower_minimal(ir, enc, settings)
+      #: (IR ir, C::Encoding enc, C::EncodingCache encoding_cache, Settings settings) -> Lowered
+      def lower_minimal(ir, enc, encoding_cache, settings)
         locations = {} #: Hash[usize, MemoLocations::location]
-        lowering = Lowering.new(ir, MemoLocations.places(ir), locations, nil, settings.max_linear_memo_keys_per_char,
+        first_bytes = nil #: FirstBytes?
+        first_bytes = FirstBytes.new(ir, enc, encoding_cache, false) if settings.optimize && settings.minimal_first_bytes
+        lowering = Lowering.new(ir, MemoLocations.places(ir), locations, first_bytes, settings.max_linear_memo_keys_per_char,
                                 settings.optimize, true)
         lowering.lower_program(enc)
         memo = [[], [], false] #: Lowering::memoization
+        prefilter = Prefilter.none
+        unless first_bytes.nil?
+          first_units = nil #: FirstBytes?
+          first_units = FirstBytes.new(ir, enc, encoding_cache, true) if FirstBytes.units?(enc)
+          prefilter = Prefilter.of_first_bytes(ir, first_bytes, first_units)
+        end
         Lowered.new(lowering.insns, lowering.num_units, ir.strs, ir.fold_strs, ir.folds, ir.sets, ir.group_lists, ir.repeats,
                     lowering.repeat_exits, ir.num_atomics, ir.num_looks, ir.num_shortest_matches, ir.num_captures, memo,
-                    false, Prefilter.none, nil, false, nil, true, lowering.num_places)
+                    false, prefilter, nil, false, nil, true, lowering.num_places)
       end
 
       #: (Lowered lowered, Settings settings) -> void

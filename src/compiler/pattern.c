@@ -185,6 +185,7 @@ static ink_compile_options_t compile_options_of(const nk_pattern_options_t* opti
   return (ink_compile_options_t){
     .optimize = true,
     .minimal = minimal,
+    .minimal_first_bytes = INK_MINIMAL_FIRST_BYTES != 0,
     .max_linear_memo_keys_per_char = INK_LOWERING_DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR,
     .match_limits = &options->match_limits,
     .match_options = &options->match_options,

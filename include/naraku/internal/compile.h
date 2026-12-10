@@ -20,6 +20,7 @@ ink_tree_of(ink_compiler_t* compiler, ink_arena_t* arena, const ink_parser_t* pa
 typedef struct {
   bool optimize;
   bool minimal;
+  bool minimal_first_bytes;
   uint64_t max_linear_memo_keys_per_char;
   /** Those of the host, which the settings at the head of the pattern tighten; NULL for the defaults. */
   const nk_match_limits_t* match_limits;

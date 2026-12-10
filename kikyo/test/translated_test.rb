@@ -208,8 +208,9 @@ class TranslatedCompilerTest < Minitest::Test
   # An NFA larger than the limit is an error with `(**no_backtrack)` too.
   SETTINGS_PREFIXES = ['(**no_backtrack)', '(**must_be_memoizable)', '(**max_nfa_size=1600)(**no_backtrack)'].freeze
 
-  # `optimize` and `minimal`.
-  LOWERING_MODES = [[true, false], [false, false], [true, true], [false, true]].freeze
+  # `optimize`, `minimal` and `minimal_first_bytes`.
+  LOWERING_MODES = [[true, false, false], [false, false, false], [true, true, false], [false, true, false],
+                    [true, true, true]].freeze
 
   IR_VOID_METHODS = %i[add_op terminate note_builtin num_atomics= num_looks= num_shortest_matches= num_captures=
                        current_region=].freeze
@@ -441,8 +442,8 @@ class TranslatedCompilerTest < Minitest::Test
     rescue Naraku::ParseError
       next
     else
-      LOWERING_MODES.each do |optimize, minimal|
-        lowerings[check_lowering([bytes, enc, options], result, optimize, minimal)] += 1
+      LOWERING_MODES.each do |optimize, minimal, minimal_first_bytes|
+        lowerings[check_lowering([bytes, enc, options], result, optimize, minimal, minimal_first_bytes)] += 1
       end
     end
     patterns.each_slice(25).map(&:first).product(SETTINGS_PREFIXES).each do |(source, enc, options), prefix|
@@ -451,8 +452,8 @@ class TranslatedCompilerTest < Minitest::Test
     rescue Naraku::ParseError
       next
     else
-      LOWERING_MODES.each do |optimize, minimal|
-        lowerings[check_settings([bytes, enc, options], result, optimize, minimal)] += 1
+      LOWERING_MODES.each do |optimize, minimal, minimal_first_bytes|
+        lowerings[check_settings([bytes, enc, options], result, optimize, minimal, minimal_first_bytes)] += 1
       end
     end
     assert_operator lowerings[:program], :>, 3000, lowerings.inspect
@@ -467,8 +468,8 @@ class TranslatedCompilerTest < Minitest::Test
                "(?<=#{words.first(50).join('|')})a", "x(?:#{words.first(50).join('|')}|)y", '(?:ab|cd)*e']
     sources.each do |source|
       result = Naraku.parse(source.b, enc)
-      LOWERING_MODES.each do |optimize, minimal|
-        assert_equal :program, check_lowering([source.b, enc, {}], result, optimize, minimal)
+      LOWERING_MODES.each do |optimize, minimal, minimal_first_bytes|
+        assert_equal :program, check_lowering([source.b, enc, {}], result, optimize, minimal, minimal_first_bytes)
       end
     end
   end
@@ -1055,26 +1056,26 @@ class TranslatedCompilerTest < Minitest::Test
     :ir
   end
 
-  def check_lowering(pattern, result, optimize, minimal)
+  def check_lowering(pattern, result, optimize, minimal, minimal_first_bytes)
     bytes, enc, options = pattern
-    message = [bytes, enc.name, options, optimize, minimal].inspect
+    message = [bytes, enc.name, options, optimize, minimal, minimal_first_bytes].inspect
     begin
-      args = Naraku::Compiler.new(bytes, result, enc, NARAKU_ENCODING_CACHE, implementation: :ruby, optimize:, minimal:).lower
+      args = Naraku::Compiler.new(bytes, result, enc, NARAKU_ENCODING_CACHE, implementation: :ruby, optimize:, minimal:, minimal_first_bytes:).lower
     rescue Naraku::ParseError
       assert_raises(Naraku::ParseError, message) do
-        Naraku::Compiler.new(bytes, result, enc, NARAKU_ENCODING_CACHE, optimize:, minimal:).lower
+        Naraku::Compiler.new(bytes, result, enc, NARAKU_ENCODING_CACHE, optimize:, minimal:, minimal_first_bytes:).lower
       end
       return :error
     end
-    assert_equal args, Naraku::Compiler.new(bytes, result, enc, NARAKU_ENCODING_CACHE, optimize:, minimal:).lower, message
+    assert_equal args, Naraku::Compiler.new(bytes, result, enc, NARAKU_ENCODING_CACHE, optimize:, minimal:, minimal_first_bytes:).lower, message
     :program
   end
 
-  def check_settings(pattern, result, optimize, minimal)
+  def check_settings(pattern, result, optimize, minimal, minimal_first_bytes)
     bytes, enc, options = pattern
-    message = [bytes, enc.name, options, optimize, minimal].inspect
+    message = [bytes, enc.name, options, optimize, minimal, minimal_first_bytes].inspect
     error, c_error = %i[ruby c].map do |implementation|
-      Naraku::Compiler.compile(bytes, result, enc, NARAKU_ENCODING_CACHE, implementation:, optimize:, minimal:)
+      Naraku::Compiler.compile(bytes, result, enc, NARAKU_ENCODING_CACHE, implementation:, optimize:, minimal:, minimal_first_bytes:)
       nil
     rescue Naraku::ParseError => e
       [e.code, e.offset, e.length]

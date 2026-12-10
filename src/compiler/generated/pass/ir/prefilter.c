@@ -244,6 +244,121 @@ ink_prefilter_fields_t ink_prefilter_of(
   return returned;
 }
 
+ink_prefilter_fields_t ink_prefilter_of_first_bytes(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_ir_t* ir,
+  ink_first_bytes_t* first_bytes,
+  ink_first_bytes_t* first_units
+) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_prefilter_fields_t returned = (ink_prefilter_fields_t){0};
+  uint32_t no_bound = INK_PREFILTER_NO_BOUND;
+  ink_first_bytes_byte_set_t first = ink_first_bytes_at(first_bytes, 0);
+  ink_first_bytes_byte_set_t bytes = ink_first_bytes_byte_set_and(first, INK_FIRST_BYTES_ALL_BYTES);
+  if (
+    !ink_first_bytes_byte_set_any_bits(first, INK_FIRST_BYTES_END_OF_STRING) &&
+    ink_first_bytes_byte_set_count(bytes) == 1
+  ) {
+    ink_u8_array_t* literal = ink_u8_array_new(compiler, scratch);
+    INK_ASSERT(ink_first_bytes_byte_set_bit_length(bytes) >= 1);
+    INK_ASSERT(ink_first_bytes_byte_set_bit_length(bytes) - 1 <= UINT8_MAX);
+    ink_u8_array_push(compiler, scratch, literal, (uint8_t)(ink_first_bytes_byte_set_bit_length(bytes) - 1));
+    ink_u8_array_t* copy = ink_u8_array_dup(compiler, scratch, literal);
+    size_t str = ink_ir_str(compiler, arena, ir, copy);
+    INK_ASSERT(str <= UINT32_MAX);
+    returned = (ink_prefilter_fields_t){
+      .kind = INK_PREFILTER_LITERAL,
+      .str = (uint32_t)str,
+      .offset = 0,
+      .offset2 = 0,
+      .min_distance = 0,
+      .max_distance = 0,
+      .flags = 0,
+      .head = 0,
+      .min_len = 0,
+      .max_to_end = no_bound,
+      .max_reach = no_bound,
+    };
+    goto leave;
+  }
+  ink_u8_array_t* table = ink_prefilter_head_bits(compiler, scratch, first);
+  if (table != NULL) {
+    size_t str_2 = ink_ir_str(compiler, arena, ir, table);
+    size_t value = str_2;
+    INK_ASSERT(value <= UINT32_MAX);
+    returned = (ink_prefilter_fields_t){
+      .kind = INK_PREFILTER_NONE,
+      .str = 0,
+      .offset = 0,
+      .offset2 = 0,
+      .min_distance = 0,
+      .max_distance = 0,
+      .flags = INK_PREFILTER_HEAD,
+      .head = (uint32_t)value,
+      .min_len = 0,
+      .max_to_end = no_bound,
+      .max_reach = no_bound,
+    };
+    goto leave;
+  }
+  if (first_units == NULL) {
+    returned = ink_prefilter_none();
+    goto leave;
+  }
+  table = ink_prefilter_head_bits(compiler, scratch, ink_first_bytes_at(first_units, 0));
+  if (table == NULL) {
+    returned = ink_prefilter_none();
+    goto leave;
+  }
+  size_t str_3 = ink_ir_str(compiler, arena, ir, table);
+  size_t value_2 = str_3;
+  INK_ASSERT(value_2 <= UINT32_MAX);
+  returned = (ink_prefilter_fields_t){
+    .kind = INK_PREFILTER_NONE,
+    .str = 0,
+    .offset = 0,
+    .offset2 = 0,
+    .min_distance = 0,
+    .max_distance = 0,
+    .flags = INK_PREFILTER_HEAD_BY_UNITS,
+    .head = (uint32_t)value_2,
+    .min_len = 0,
+    .max_to_end = no_bound,
+    .max_reach = no_bound,
+  };
+leave:
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
+}
+
+ink_u8_array_t*
+ink_prefilter_head_bits(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_byte_set_t first) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_u8_array_t* returned = NULL;
+  if (ink_first_bytes_byte_set_all_bits(first, INK_FIRST_BYTES_ALL_BYTES)) {
+    returned = NULL;
+    goto leave;
+  }
+  ink_u8_array_t* table = ink_u8_array_new_filled(compiler, scratch, INK_TREE_REWRITES_INK_PEEK_SIZE, 0);
+  ink_u8_array_t* bytes_of =
+    ink_prefilter_bytes_of(compiler, scratch, ink_first_bytes_byte_set_and(first, INK_FIRST_BYTES_ALL_BYTES));
+  for (size_t i = 0; i < bytes_of->len; i++) {
+    uint8_t item = bytes_of->items[i];
+    table->items[item] = 1;
+  }
+  if (ink_first_bytes_byte_set_any_bits(first, INK_FIRST_BYTES_END_OF_STRING)) {
+    table->items[INK_TREE_REWRITES_INK_PEEK_SIZE - 1] = 1;
+  }
+  ink_u8_array_t* copy = ink_u8_array_dup(compiler, arena, table);
+  returned = copy;
+leave:
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
+}
+
 ink_prefilter_fields_t ink_prefilter_none(void) {
   return (ink_prefilter_fields_t){
     .kind = INK_PREFILTER_NONE,

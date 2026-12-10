@@ -268,6 +268,7 @@ settings_of(const ink_parser_t* parser, const ink_compile_options_t* options, bo
   return (ink_pipeline_settings_t){
     .optimize = options->optimize,
     .minimal = options->minimal,
+    .minimal_first_bytes = options->minimal_first_bytes,
     .max_nfa_size = parser->limits.max_nfa_size,
     .max_linear_memo_keys_per_char = options->max_linear_memo_keys_per_char,
     .no_backtrack = checks && (options->no_backtrack || (specified & NK_EXECUTION_SETTING_NO_BACKTRACK) != 0),

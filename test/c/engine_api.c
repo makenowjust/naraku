@@ -496,6 +496,37 @@ static void test_no_encoding_cache(const void* arg) {
   nk_matching_state_free(state);
 }
 
+// `abc` has no memo place, and each search ticks at each position it fails
+// from; the matching after the ticks past the limit is by the full program.
+static void test_switch_by_ticks(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  nk_matching_state_t* state = NULL;
+  CHECK_EQ(nk_matching_state_new(&state), NK_SUCCESS, "nk_matching_state_new");
+  nk_program_t* program = cache != NULL ? compile("abc", nk_pattern_options_default(), cache) : NULL;
+  if (program != NULL && state != NULL) {
+    CHECK(program->minimal, "a minimal program");
+    const uint8_t str[] = "xxxxxxxxxxxxxxxxab";
+    size_t captures[2];
+    nk_match_t match = {.captures = captures, .tried_at = 0};
+    bool matched = true;
+    size_t calls = 0;
+    while (!ink_program_ticked_out(program) && calls <= INK_MINIMAL_PROGRAM_MAX_TICKS) {
+      CHECK(ink_program_current(program) == program, "the call %zu by the minimal program", calls);
+      CHECK_EQ(nk_search(program, state, cache, str, sizeof(str) - 1, 0, &match, &matched), NK_SUCCESS, "nk_search");
+      CHECK(!matched, "no match");
+      calls++;
+    }
+    CHECK(calls >= 2, "more calls than one by the minimal program");
+    CHECK(ink_program_current(program) == program, "the full program not yet compiled");
+    CHECK_EQ(nk_search(program, state, cache, str, sizeof(str) - 1, 0, &match, &matched), NK_SUCCESS, "nk_search");
+    CHECK(ink_program_current(program) != program, "by the full program after %zu calls", calls);
+  }
+  nk_program_free(program);
+  nk_matching_state_free(state);
+  nk_encoding_cache_free(cache);
+}
+
 typedef struct {
   const char* source;
   const char* str;
@@ -1045,6 +1076,7 @@ void engine_api_register(test_add_fn_t add) {
   add("engine_api/programs_in_turn", test_programs_in_turn, NULL);
   add("engine_api/match_at", test_match_at, NULL);
   add("engine_api/no_encoding_cache", test_no_encoding_cache, NULL);
+  add("engine_api/switch_by_ticks", test_switch_by_ticks, NULL);
   add("engine_api/search_exists", test_search_exists, NULL);
   add("engine_api/pattern_encodings", test_pattern_encodings, NULL);
   add("engine_api/matching_encodings", test_matching_encodings, NULL);
