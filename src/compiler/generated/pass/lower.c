@@ -166,9 +166,8 @@ void ink_lowering_init(
     self->memo_deps.items[block] = (ink_memo_locations_location_optional_t){.present = true, .value = location};
   }
   self->first_bytes = first_bytes;
-  // `@places` counts the memo locations laid out, memoized or not.
   self->memo = (ink_lowering_memoized_array_t){NULL, 0, 0};
-  self->places = 0;
+  self->num_places = 0;
   self->location = SIZE_MAX;
   ink_usize_optional_array_fill(compiler, arena, &self->look_ends, ir->num_looks, SIZE_MAX);
   self->insns = ink_lowering_insn_array_new(compiler, arena);
@@ -311,7 +310,7 @@ ink_lowering_memoization(ink_compiler_t* compiler, ink_arena_t* arena, ink_lower
       }
     );
   }
-  linear = linear && locations->len == self->places && keys <= self->max_linear_keys;
+  linear = linear && locations->len == self->num_places && keys <= self->max_linear_keys;
   ink_lowering_memoized_array_clear(compiler, &self->memo);
   ink_memo_locations_location_optional_array_clear(compiler, &self->memo_deps);
   ink_usize_optional_array_clear(compiler, &self->look_ends);
@@ -461,8 +460,8 @@ static void ink_lowering_emit_block(ink_compiler_t* compiler, ink_arena_t* arena
   }
   self->location = value;
   if (self->location != SIZE_MAX) {
-    INK_ASSERT(self->places <= SIZE_MAX - 1);
-    self->places += 1;
+    INK_ASSERT(self->num_places <= SIZE_MAX - 1);
+    self->num_places += 1;
     bool both = ops->len == 0;
     if (both) {
       bool loop_head = ink_lowering_loop_head(compiler, arena, self, block);
@@ -1513,7 +1512,7 @@ static bool ink_lowering_loop_peek(
   size_t block,
   ink_usize_array_t* targets
 ) {
-  bool both = self->optimize && targets->len == 2;
+  bool both = self->first_bytes != NULL && targets->len == 2;
   if (both) {
     bool placed_next = ink_lowering_placed_next(compiler, arena, self, block, targets->items[0]);
     both = !placed_next;

@@ -65,12 +65,14 @@ module Naraku
 
       attr_reader :num_units #: usize
 
+      # The memo locations laid out, memoized or not.
+      attr_reader :num_places #: usize
+
       # @rbs @optimize: bool
       # @rbs @max_linear_keys: u64
       # @rbs @memo_places: Hash[usize, bool]
       # @rbs @memo_deps: Array[MemoLocations::location?]
       # @rbs @memo: Array[memoized]
-      # @rbs @places: usize
       # @rbs @location: usize?
       # @rbs @look_ends: Array[usize?]
       # @rbs @fixups: Array[fixup]
@@ -95,9 +97,8 @@ module Naraku
         @memo_deps = Array.new(ir.blocks.size, nil)
         memo_locations.each { |block, location| @memo_deps[block] = location }
         @first_bytes = first_bytes
-        # `@places` counts the memo locations laid out, memoized or not.
         @memo = []
-        @places = 0
+        @num_places = 0
         @location = nil
         @look_ends = Array.new(ir.num_looks, nil)
         @insns = []
@@ -168,7 +169,7 @@ module Naraku
           fix(insn, memo_operand(@insns[insn][0]), locations.size)
           locations << [start, block_deps.size, look_end(look), captures]
         end
-        linear = linear && locations.size == @places && keys <= @max_linear_keys
+        linear = linear && locations.size == @num_places && keys <= @max_linear_keys
         @memo.clear
         @memo_deps.clear
         @look_ends.clear
@@ -264,7 +265,7 @@ module Naraku
         ops = simplify(block)
         @location = @memo_places.key?(block) ? block : nil
         if @location
-          @places += 1
+          @num_places += 1
           in_head = ops.empty? && loop_head?(block)
           emit(:memo, NO_MEMO, 0, 0) if !in_head && memo_location
         end
@@ -627,7 +628,7 @@ module Naraku
 
       #: (usize block, Array[usize] targets) -> bool
       def loop_peek?(block, targets)
-        @optimize && targets.size == 2 && !placed_next?(block, targets[0]) && placed_next?(block, targets[1])
+        !@first_bytes.nil? && targets.size == 2 && !placed_next?(block, targets[0]) && placed_next?(block, targets[1])
       end
 
       # The next instruction is the memo location of the block laid out, if it

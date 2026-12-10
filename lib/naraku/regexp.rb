@@ -60,16 +60,16 @@ module Naraku
     # that of the compiler (`:c` or `:ruby`); `no_backtrack` and
     # `must_be_memoizable` act as the settings at the head of the pattern, and
     # the other options are those of the parser. The programs of the compiler
-    # of C with `optimize` are those of the C API (`nk_pattern_new` and
-    # `nk_program_new`).
+    # of C with `optimize` and without `minimal` are those of the C API
+    # (`nk_pattern_new` and `nk_program_new`).
     def initialize(pattern, enc, encoding_cache: C.encoding_cache_new, # rubocop:disable Metrics/ParameterLists
-                   fixed_encoding: false, no_encoding: false, optimize: true, implementation: :c,
+                   fixed_encoding: false, no_encoding: false, optimize: true, minimal: false, implementation: :c,
                    match_limits: MatchLimits::DEFAULT, match_options: nil, no_backtrack: false, must_be_memoizable: false,
                    **parser_options)
       @encoding_cache = encoding_cache
-      @by_c = implementation == :c && optimize
+      @by_c = implementation == :c && optimize && !minimal
       @optimize = optimize
-      @compile_options = { implementation:, match_limits:, match_options:, no_backtrack:, must_be_memoizable: }
+      @compile_options = { implementation:, minimal:, match_limits:, match_options:, no_backtrack:, must_be_memoizable: }
       @pattern = pattern.b
       @parser_options = parser_options
       @c_pattern, c_program = c_pattern(enc, fixed_encoding, no_encoding)

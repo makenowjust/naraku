@@ -3,23 +3,6 @@
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/compiler.h>
 
-static ink_usize_to_bool_map_t*
-ink_memo_locations_find_places(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self);
-static void ink_memo_locations_add_ways_out(
-  ink_memo_locations_t* self,
-  ink_ir_term_t term,
-  ink_usize_array_t* successors,
-  ink_usize_array_t* incoming
-);
-static bool ink_memo_locations_fixed_head(ink_memo_locations_t* self, ink_ir_term_t term);
-static bool ink_memo_locations_sure_to_match(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_memo_locations_t* self,
-  size_t i,
-  ink_memo_locations_sureness_array_t* sure
-);
-static bool ink_memo_locations_sure_op(ink_ir_op_t op);
 static bool ink_memo_locations_in_shortest_match(ink_memo_locations_t* self, size_t i);
 static size_t ink_memo_locations_start_region(ink_memo_locations_t* self, size_t i);
 static bool ink_memo_locations_reads_levels(ink_memo_locations_t* self);
@@ -192,6 +175,187 @@ ink_memo_locations_keys(ink_memo_locations_dep_array_t* deps, size_t look, ink_i
   return keys;
 }
 
+ink_usize_to_bool_map_t* ink_memo_locations_places(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* ir) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_usize_to_bool_map_t* returned = NULL;
+  ink_usize_array_t* incoming = ink_usize_array_new_filled(compiler, scratch, ir->blocks.len, 0);
+  for (size_t j = 0; j < ir->blocks.len; j++) {
+    ink_ir_block_t item = ir->blocks.items[j];
+    ink_memo_locations_add_ways_out(ir, item.term, incoming);
+  }
+  ink_memo_locations_sureness_array_t* sure = ink_memo_locations_sureness_array_new_filled(
+    compiler,
+    scratch,
+    ir->blocks.len,
+    INK_MEMO_LOCATIONS_SURENESS_UNKNOWN
+  );
+  ink_usize_to_bool_map_t* places = ink_usize_to_bool_map_new(compiler, arena);
+  for (size_t i = 0; i < ir->blocks.len; i++) {
+    ink_ir_block_t block = ir->blocks.items[i];
+    bool both = incoming->items[i] >= 2;
+    if (both) {
+      bool sure_to_match = ink_memo_locations_sure_to_match(compiler, arena, ir, i, sure);
+      both = !sure_to_match;
+    }
+    if (!(both && !ink_memo_locations_fixed_head(ir, block.term))) {
+      continue;
+    }
+    ink_usize_to_bool_map_put(compiler, arena, places, ink_ir_through(ir, i), true);
+  }
+  returned = places;
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
+}
+
+void ink_memo_locations_add_ways_out(ink_ir_t* ir, ink_ir_term_t term, ink_usize_array_t* incoming) {
+  switch (term.tag) {
+    case INK_IR_TERM_GOTO:
+      INK_ASSERT(incoming->items[term.as.goto_.block] <= SIZE_MAX - 1);
+      incoming->items[term.as.goto_.block] = incoming->items[term.as.goto_.block] + 1;
+      break;
+    case INK_IR_TERM_SPLIT:
+    {
+      ink_usize_array_t* blocks = term.as.split.blocks;
+      for (size_t i = 0; i < blocks->len; i++) {
+        size_t item = blocks->items[i];
+        INK_ASSERT(incoming->items[item] <= SIZE_MAX - 1);
+        incoming->items[item] = incoming->items[item] + 1;
+      }
+      break;
+    }
+    case INK_IR_TERM_REPEAT:
+    {
+      ink_ir_repetition_t repetition = ir->repeats->items[term.as.repeat.repeat];
+      uint32_t min = repetition.min;
+      uint64_t max = repetition.max;
+      INK_ASSERT(incoming->items[term.as.repeat.body] <= SIZE_MAX - 1);
+      incoming->items[term.as.repeat.body] = incoming->items[term.as.repeat.body] + 1;
+      INK_ASSERT(incoming->items[term.as.repeat.exit] <= SIZE_MAX - 1);
+      incoming->items[term.as.repeat.exit] = incoming->items[term.as.repeat.exit] + 1;
+      if (max != UINT64_MAX && (uint32_t)max > min) {
+        INK_ASSERT(incoming->items[term.as.repeat.exit] <= SIZE_MAX - 1);
+        incoming->items[term.as.repeat.exit] = incoming->items[term.as.repeat.exit] + 1;
+      }
+      break;
+    }
+    case INK_IR_TERM_REPEAT_END:
+      INK_ASSERT(incoming->items[term.as.repeat_end.head] <= SIZE_MAX - 1);
+      incoming->items[term.as.repeat_end.head] = incoming->items[term.as.repeat_end.head] + 1;
+      if (ir->repeats->items[term.as.repeat_end.repeat].checks_empty) {
+        INK_ASSERT(incoming->items[term.as.repeat_end.exit] <= SIZE_MAX - 1);
+        incoming->items[term.as.repeat_end.exit] = incoming->items[term.as.repeat_end.exit] + 1;
+      }
+      break;
+    case INK_IR_TERM_IF_SET:
+      INK_ASSERT(incoming->items[term.as.if_set.no] <= SIZE_MAX - 1);
+      incoming->items[term.as.if_set.no] = incoming->items[term.as.if_set.no] + 1;
+      INK_ASSERT(incoming->items[term.as.if_set.yes] <= SIZE_MAX - 1);
+      incoming->items[term.as.if_set.yes] = incoming->items[term.as.if_set.yes] + 1;
+      break;
+    case INK_IR_TERM_IF_SET_LEVEL:
+      INK_ASSERT(incoming->items[term.as.if_set_level.no] <= SIZE_MAX - 1);
+      incoming->items[term.as.if_set_level.no] = incoming->items[term.as.if_set_level.no] + 1;
+      INK_ASSERT(incoming->items[term.as.if_set_level.yes] <= SIZE_MAX - 1);
+      incoming->items[term.as.if_set_level.yes] = incoming->items[term.as.if_set_level.yes] + 1;
+      break;
+    case INK_IR_TERM_NEG_LOOK:
+      INK_ASSERT(incoming->items[term.as.neg_look.body] <= SIZE_MAX - 1);
+      incoming->items[term.as.neg_look.body] = incoming->items[term.as.neg_look.body] + 1;
+      INK_ASSERT(incoming->items[term.as.neg_look.after] <= SIZE_MAX - 1);
+      incoming->items[term.as.neg_look.after] = incoming->items[term.as.neg_look.after] + 1;
+      break;
+    case INK_IR_TERM_SHORTEST_MATCH:
+      INK_ASSERT(incoming->items[term.as.shortest_match.body] <= SIZE_MAX - 1);
+      incoming->items[term.as.shortest_match.body] = incoming->items[term.as.shortest_match.body] + 1;
+      INK_ASSERT(incoming->items[term.as.shortest_match.after] <= SIZE_MAX - 1);
+      incoming->items[term.as.shortest_match.after] = incoming->items[term.as.shortest_match.after] + 1;
+      break;
+    case INK_IR_TERM_CALL:
+      INK_ASSERT(incoming->items[term.as.call.after] <= SIZE_MAX - 2);
+      incoming->items[term.as.call.after] = incoming->items[term.as.call.after] + 2;
+      INK_ASSERT(incoming->items[term.as.call.target] <= SIZE_MAX - 1);
+      incoming->items[term.as.call.target] = incoming->items[term.as.call.target] + 1;
+      break;
+    default:
+      break;
+  }
+}
+
+bool ink_memo_locations_fixed_head(ink_ir_t* ir, ink_ir_term_t term) {
+  if (term.tag != INK_IR_TERM_REPEAT) {
+    return false;
+  }
+  ink_ir_repetition_t repetition = ir->repeats->items[term.as.repeat.repeat];
+  uint32_t min = repetition.min;
+  uint64_t max = repetition.max;
+  return max != UINT64_MAX && (uint32_t)max == min;
+}
+
+bool ink_memo_locations_sure_to_match(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_ir_t* ir,
+  size_t i,
+  ink_memo_locations_sureness_array_t* sure
+) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  bool returned = false;
+  ink_usize_array_t* path = ink_usize_array_new(compiler, scratch);
+  size_t block = i;
+  while (sure->items[block] == INK_MEMO_LOCATIONS_SURENESS_UNKNOWN) {
+    // A loop of the blocks that only go to another does not match.
+    sure->items[block] = INK_MEMO_LOCATIONS_SURENESS_UNSURE;
+    ink_usize_array_push(compiler, scratch, path, block);
+    bool all = true;
+    ink_ir_op_array_t* ops = ir->blocks.items[block].ops;
+    for (size_t j = 0; j < ops->len; j++) {
+      ink_ir_op_t item = ops->items[j];
+      if (!ink_memo_locations_sure_op(item)) {
+        all = false;
+        break;
+      }
+    }
+    if (!all) {
+      break;
+    }
+    ink_ir_term_t term = ir->blocks.items[block].term;
+    if (term.tag == INK_IR_TERM_MATCH) {
+      sure->items[block] = INK_MEMO_LOCATIONS_SURENESS_SURE;
+    }
+    if (term.tag != INK_IR_TERM_GOTO) {
+      break;
+    }
+    block = term.as.goto_.block;
+  }
+  bool found = sure->items[block] == INK_MEMO_LOCATIONS_SURENESS_SURE;
+  for (size_t j = 0; j < path->len; j++) {
+    size_t item = path->items[j];
+    sure->items[item] = found ? INK_MEMO_LOCATIONS_SURENESS_SURE : INK_MEMO_LOCATIONS_SURENESS_UNSURE;
+  }
+  returned = found;
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
+}
+
+bool ink_memo_locations_sure_op(ink_ir_op_t op) {
+  switch (op.tag) {
+    case INK_IR_OP_CAPTURE_BEGIN:
+    case INK_IR_OP_CAPTURE_END:
+    case INK_IR_OP_CAPTURE_END_BACK:
+    case INK_IR_OP_KEEP:
+    case INK_IR_OP_ATOMIC_BEGIN:
+    case INK_IR_OP_ATOMIC_END:
+    case INK_IR_OP_REPEAT_INIT:
+    case INK_IR_OP_LOOK_BEGIN:
+    case INK_IR_OP_LOOK_END:
+      return true;
+    default:
+      return false;
+  }
+}
+
 void ink_memo_locations_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self, ink_ir_t* ir) {
   self->ir = ir;
   ink_usize_array_fill(compiler, arena, &self->atomic_regions, ir->num_atomics, 0);
@@ -222,7 +386,7 @@ void ink_memo_locations_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_m
     ink_usize_array_t* successors = ink_ir_successors(compiler, arena, item.term);
     ink_usize_array_array_push(compiler, arena, &self->successors, successors);
   }
-  self->places = ink_memo_locations_find_places(compiler, arena, self);
+  self->places = ink_memo_locations_places(compiler, arena, ir);
 }
 
 ink_usize_to_memo_locations_location_map_t*
@@ -428,172 +592,6 @@ bool ink_memo_locations_backward(ink_memo_locations_t* self, ink_usize_to_memo_l
     }
   }
   return false;
-}
-
-static ink_usize_to_bool_map_t*
-ink_memo_locations_find_places(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self) {
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_usize_to_bool_map_t* returned = NULL;
-  ink_usize_array_t* incoming = ink_usize_array_new_filled(compiler, scratch, self->ir->blocks.len, 0);
-  for (size_t i = 0; i < self->ir->blocks.len; i++) {
-    ink_ir_block_t block = self->ir->blocks.items[i];
-    ink_memo_locations_add_ways_out(self, block.term, self->successors.items[i], incoming);
-  }
-  ink_memo_locations_sureness_array_t* sure = ink_memo_locations_sureness_array_new_filled(
-    compiler,
-    scratch,
-    self->ir->blocks.len,
-    INK_MEMO_LOCATIONS_SURENESS_UNKNOWN
-  );
-  ink_usize_to_bool_map_t* places = ink_usize_to_bool_map_new(compiler, arena);
-  for (size_t i = 0; i < self->ir->blocks.len; i++) {
-    ink_ir_block_t block = self->ir->blocks.items[i];
-    bool both = incoming->items[i] >= 2;
-    if (both) {
-      bool sure_to_match = ink_memo_locations_sure_to_match(compiler, arena, self, i, sure);
-      both = !sure_to_match;
-    }
-    if (!(both && !ink_memo_locations_fixed_head(self, block.term))) {
-      continue;
-    }
-    ink_usize_to_bool_map_put(compiler, arena, places, ink_ir_through(self->ir, i), true);
-  }
-  returned = places;
-  ink_arena_release(scratch, scratch_mark);
-  return returned;
-}
-
-/**
- * Counts a way to a block once for each way it may take there that the
- * keys of the block do not tell apart.
- */
-static void ink_memo_locations_add_ways_out(
-  ink_memo_locations_t* self,
-  ink_ir_term_t term,
-  ink_usize_array_t* successors,
-  ink_usize_array_t* incoming
-) {
-  switch (term.tag) {
-    case INK_IR_TERM_REPEAT:
-    {
-      ink_ir_repetition_t repetition = self->ir->repeats->items[term.as.repeat.repeat];
-      uint32_t min = repetition.min;
-      uint64_t max = repetition.max;
-      INK_ASSERT(incoming->items[term.as.repeat.body] <= SIZE_MAX - 1);
-      incoming->items[term.as.repeat.body] = incoming->items[term.as.repeat.body] + 1;
-      INK_ASSERT(incoming->items[term.as.repeat.exit] <= SIZE_MAX - 1);
-      incoming->items[term.as.repeat.exit] = incoming->items[term.as.repeat.exit] + 1;
-      if (max != UINT64_MAX && (uint32_t)max > min) {
-        INK_ASSERT(incoming->items[term.as.repeat.exit] <= SIZE_MAX - 1);
-        incoming->items[term.as.repeat.exit] = incoming->items[term.as.repeat.exit] + 1;
-      }
-      break;
-    }
-    case INK_IR_TERM_REPEAT_END:
-      INK_ASSERT(incoming->items[term.as.repeat_end.head] <= SIZE_MAX - 1);
-      incoming->items[term.as.repeat_end.head] = incoming->items[term.as.repeat_end.head] + 1;
-      if (self->ir->repeats->items[term.as.repeat_end.repeat].checks_empty) {
-        INK_ASSERT(incoming->items[term.as.repeat_end.exit] <= SIZE_MAX - 1);
-        incoming->items[term.as.repeat_end.exit] = incoming->items[term.as.repeat_end.exit] + 1;
-      }
-      break;
-    default:
-    {
-      for (size_t i = 0; i < successors->len; i++) {
-        size_t item = successors->items[i];
-        INK_ASSERT(incoming->items[item] <= SIZE_MAX - 1);
-        incoming->items[item] = incoming->items[item] + 1;
-      }
-      if (term.tag == INK_IR_TERM_CALL) {
-        INK_ASSERT(incoming->items[term.as.call.after] <= SIZE_MAX - 1);
-        incoming->items[term.as.call.after] = incoming->items[term.as.call.after] + 1;
-      }
-      break;
-    }
-  }
-}
-
-/**
- * The head of a repetition whose bounds are the same never visits the
- * memo table.
- */
-static bool ink_memo_locations_fixed_head(ink_memo_locations_t* self, ink_ir_term_t term) {
-  if (term.tag != INK_IR_TERM_REPEAT) {
-    return false;
-  }
-  ink_ir_repetition_t repetition = self->ir->repeats->items[term.as.repeat.repeat];
-  uint32_t min = repetition.min;
-  uint64_t max = repetition.max;
-  return max != UINT64_MAX && (uint32_t)max == min;
-}
-
-/**
- * Whether the matching from the block `i` goes to the match without a
- * failing operation or a choice.
- */
-static bool ink_memo_locations_sure_to_match(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_memo_locations_t* self,
-  size_t i,
-  ink_memo_locations_sureness_array_t* sure
-) {
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  bool returned = false;
-  ink_usize_array_t* path = ink_usize_array_new(compiler, scratch);
-  size_t block = i;
-  while (sure->items[block] == INK_MEMO_LOCATIONS_SURENESS_UNKNOWN) {
-    // A loop of the blocks that only go to another does not match.
-    sure->items[block] = INK_MEMO_LOCATIONS_SURENESS_UNSURE;
-    ink_usize_array_push(compiler, scratch, path, block);
-    bool all = true;
-    ink_ir_op_array_t* ops = self->ir->blocks.items[block].ops;
-    for (size_t j = 0; j < ops->len; j++) {
-      ink_ir_op_t item = ops->items[j];
-      if (!ink_memo_locations_sure_op(item)) {
-        all = false;
-        break;
-      }
-    }
-    if (!all) {
-      break;
-    }
-    ink_ir_term_t term = self->ir->blocks.items[block].term;
-    if (term.tag == INK_IR_TERM_MATCH) {
-      sure->items[block] = INK_MEMO_LOCATIONS_SURENESS_SURE;
-    }
-    if (term.tag != INK_IR_TERM_GOTO) {
-      break;
-    }
-    block = term.as.goto_.block;
-  }
-  bool found = sure->items[block] == INK_MEMO_LOCATIONS_SURENESS_SURE;
-  for (size_t j = 0; j < path->len; j++) {
-    size_t item = path->items[j];
-    sure->items[item] = found ? INK_MEMO_LOCATIONS_SURENESS_SURE : INK_MEMO_LOCATIONS_SURENESS_UNSURE;
-  }
-  returned = found;
-  ink_arena_release(scratch, scratch_mark);
-  return returned;
-}
-
-static bool ink_memo_locations_sure_op(ink_ir_op_t op) {
-  switch (op.tag) {
-    case INK_IR_OP_CAPTURE_BEGIN:
-    case INK_IR_OP_CAPTURE_END:
-    case INK_IR_OP_CAPTURE_END_BACK:
-    case INK_IR_OP_KEEP:
-    case INK_IR_OP_ATOMIC_BEGIN:
-    case INK_IR_OP_ATOMIC_END:
-    case INK_IR_OP_REPEAT_INIT:
-    case INK_IR_OP_LOOK_BEGIN:
-    case INK_IR_OP_LOOK_END:
-      return true;
-    default:
-      return false;
-  }
 }
 
 static bool ink_memo_locations_in_shortest_match(ink_memo_locations_t* self, size_t i) {

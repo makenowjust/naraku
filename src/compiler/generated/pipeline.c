@@ -125,6 +125,10 @@ ink_pipeline_lowered_t ink_pipeline_lower(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_pipeline_lowered_t returned = (ink_pipeline_lowered_t){0};
+  if (ink_pipeline_minimal(settings)) {
+    returned = ink_pipeline_lower_minimal(compiler, arena, ir, enc, settings);
+    goto leave;
+  }
   ink_memo_locations_t* memo_locations =
     (ink_memo_locations_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_memo_locations_t));
   *memo_locations = (ink_memo_locations_t){0};
@@ -206,6 +210,70 @@ ink_pipeline_lowered_t ink_pipeline_lower(
     .nfa = nfa,
     .nfa_too_large = ink_automaton_too_large(automaton),
     .absences = absences,
+    .minimal = false,
+    .num_places = lowering->num_places,
+  };
+leave:
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
+}
+
+bool ink_pipeline_minimal(const ink_pipeline_settings_t* settings) {
+  return settings->minimal && !settings->no_backtrack && !settings->must_be_memoizable;
+}
+
+ink_pipeline_lowered_t ink_pipeline_lower_minimal(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_ir_t* ir,
+  const nk_encoding_t* enc,
+  const ink_pipeline_settings_t* settings
+) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_pipeline_lowered_t returned = (ink_pipeline_lowered_t){0};
+  ink_usize_to_memo_locations_location_map_t* locations =
+    ink_usize_to_memo_locations_location_map_new(compiler, scratch);
+  ink_lowering_t* lowering = (ink_lowering_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_lowering_t));
+  *lowering = (ink_lowering_t){0};
+  ink_usize_to_bool_map_t* places = ink_memo_locations_places(compiler, scratch, ir);
+  ink_lowering_init(
+    compiler,
+    arena,
+    lowering,
+    ir,
+    places,
+    locations,
+    NULL,
+    settings->max_linear_memo_keys_per_char,
+    settings->optimize
+  );
+  ink_lowering_lower_program(compiler, arena, lowering, enc);
+  ink_lowering_memo_location_array_t* array = ink_lowering_memo_location_array_new(compiler, arena);
+  ink_memo_locations_dep_array_t* array_2 = ink_memo_locations_dep_array_new(compiler, arena);
+  ink_lowering_memoization_t memo = (ink_lowering_memoization_t){.locations = array, .deps = array_2, .linear = false};
+  returned = (ink_pipeline_lowered_t){
+    .insns = lowering->insns,
+    .num_units = lowering->num_units,
+    .strs = ir->strs,
+    .fold_strs = ir->fold_strs,
+    .folds = ir->folds,
+    .sets = ir->sets,
+    .group_lists = ir->group_lists,
+    .repeats = ir->repeats,
+    .repeat_exits = lowering->repeat_exits,
+    .num_atomics = ir->num_atomics,
+    .num_looks = ir->num_looks,
+    .num_shortest_matches = ir->num_shortest_matches,
+    .num_captures = ir->num_captures,
+    .memo = memo,
+    .memo_backward = false,
+    .prefilter = ink_prefilter_none(),
+    .nfa = (ink_automaton_nfa_optional_t){.present = false},
+    .nfa_too_large = false,
+    .absences = (ink_automaton_absences_optional_t){.present = false},
+    .minimal = true,
+    .num_places = lowering->num_places,
   };
   ink_arena_release(scratch, scratch_mark);
   return returned;

@@ -1875,9 +1875,10 @@ typedef struct {
 } compile_call_t;
 
 static void compile_options_get(VALUE value, compile_call_t* call) {
-  VALUE hash = naraku_c_struct(value, 6);
+  VALUE hash = naraku_c_struct(value, 7);
   call->options = (ink_compile_options_t){
     .optimize = RTEST(NARAKU_C_FIELD(hash, "optimize")),
+    .minimal = RTEST(NARAKU_C_FIELD(hash, "minimal")),
     .max_linear_memo_keys_per_char = NUM2ULL(NARAKU_C_FIELD(hash, "max_linear_memo_keys_per_char")),
     .no_backtrack = RTEST(NARAKU_C_FIELD(hash, "no_backtrack")),
     .must_be_memoizable = RTEST(NARAKU_C_FIELD(hash, "must_be_memoizable")),

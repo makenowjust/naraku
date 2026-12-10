@@ -24,6 +24,12 @@ module EngineSpecCasesTest
     define_method("test_#{spec_case.name}_unoptimized") do
       spec_case.asserts.each { check(it, :auto, optimize: false, engine: :backtrack) }
     end
+    define_method("test_#{spec_case.name}_minimal") do
+      spec_case.asserts.each { check(it, :auto, minimal: true) }
+    end
+    define_method("test_#{spec_case.name}_minimal_unoptimized") do
+      spec_case.asserts.each { check(it, :auto, optimize: false, minimal: true) }
+    end
     define_method("test_#{spec_case.name}_by_pike") do
       checked = spec_case.asserts.map { check(it, :auto, engine: :pike) }
       skip 'no NFA' unless checked.any?
@@ -37,9 +43,9 @@ module EngineSpecCasesTest
   private
 
   # False if the program has no automaton to run by.
-  def check(assert, memo_mode, optimize: true, engine: :auto)
+  def check(assert, memo_mode, optimize: true, minimal: false, engine: :auto)
     kind, expected = assert.result
-    regexp, string, enc = regexp_by(assert, memo_mode, optimize, engine)
+    regexp, string, enc = regexp_by(assert, memo_mode, optimize, minimal, engine)
     return false if regexp.equal?(NO_AUTOMATON)
 
     match = search_by(assert, regexp, string, enc)
@@ -62,11 +68,11 @@ module EngineSpecCasesTest
     skip "#{assert.line}: #{e.message}"
   end
 
-  def regexp_by(assert, memo_mode, optimize, engine)
+  def regexp_by(assert, memo_mode, optimize, minimal, engine)
     pattern = Inputs.pattern_of(assert) { |flag| skip "#{assert.line}: the flag #{flag}" }
     string, enc = Inputs.string_of(assert)
     regexp = new_regexp(pattern.bytes, pattern.encoding, fixed_encoding: pattern.fixed_encoding,
-                                                         no_encoding: pattern.no_encoding, optimize:,
+                                                         no_encoding: pattern.no_encoding, optimize:, minimal:,
                                                          **pattern.options)
     regexp.memo_mode = memo_mode
     regexp.engine = engine
