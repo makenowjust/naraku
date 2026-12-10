@@ -78,7 +78,7 @@ module Naraku
       @source_enc = @fixed_encoding ? @enc : enc
       @names = C.pattern_group_names(@c_pattern).to_h { |name, nums| [name.freeze, nums.freeze] }.freeze
       @programs = {}
-      @programs[@source_enc] = configure(Program.new(@source_enc) { c_program }) if @by_c && c_program
+      @programs[@source_enc] = configure(Program.new(@source_enc, @encoding_cache) { c_program }) if @by_c && c_program
     end
 
     # Whether the encoding of the pattern is fixed.
@@ -199,7 +199,7 @@ module Naraku
       error, program = C.program_new(@c_pattern, enc.c_encoding, @encoding_cache)
       raise pattern_error(error, enc) unless program
 
-      Program.new(enc) { program }
+      Program.new(enc, @encoding_cache) { program }
     end
 
     def compile_ruby(enc)

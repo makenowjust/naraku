@@ -339,6 +339,7 @@ Sets the interrupt check called at the check points, NULL for none.
 nk_error_t nk_search(
   const nk_program_t* program,
   nk_matching_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
   size_t start,
@@ -347,10 +348,10 @@ nk_error_t nk_search(
 );
 ```
 
-Searches the string `str` of `len` bytes from `start`, a boundary of the
-characters, for the first match, with `\G` at `start`. The result is undefined
-from another position. On an error, such as a timeout, `*out_matched` is
-false.
+Searches `str` of `len` bytes from `start` for the first match, with `\G` at
+`start`, building what it needs into `encoding_cache`; the result is undefined
+unless `start` is a boundary of the characters. On an error, such as a
+timeout, `*out_matched` is false.
 
 ## `nk_search_exists`
 
@@ -358,6 +359,7 @@ false.
 nk_error_t nk_search_exists(
   const nk_program_t* program,
   nk_matching_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
   size_t start,
@@ -375,6 +377,7 @@ does, leaving `match` with no meaning.
 nk_error_t nk_search_next(
   const nk_program_t* program,
   nk_matching_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
   const nk_match_t* previous,
@@ -383,9 +386,9 @@ nk_error_t nk_search_next(
 );
 ```
 
-Searches for the match after `previous`, which `state` found with `program`
-in the string unchanged since then, as `String#scan` takes the matches one by
-one; `previous` may be `match`.
+Searches for the match after `previous`, which `state` found with `program` in
+the string unchanged since then, as `String#scan` takes the matches; `previous`
+may be `match`.
 
 ## `nk_search_backward`
 
@@ -393,6 +396,7 @@ one; `previous` may be `match`.
 nk_error_t nk_search_backward(
   const nk_program_t* program,
   nk_matching_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
   size_t start,
@@ -401,10 +405,10 @@ nk_error_t nk_search_backward(
 );
 ```
 
-Searches the string backward from `start` for the first match, as
-`String#rindex` does: it tries the boundaries of the characters from the last
-one not after `start` to the head of the string, with `\G` at `start`, and
-reads forward from each.
+Searches backward from `start` for the first match, as `String#rindex` does,
+trying the boundaries of the characters from the last one not after `start`,
+with `\G` at `start`. It builds what it needs into `encoding_cache`, as
+`nk_search` does.
 
 ## `nk_match_at`
 
@@ -412,6 +416,7 @@ reads forward from each.
 nk_error_t nk_match_at(
   const nk_program_t* program,
   nk_matching_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
   size_t pos,
@@ -420,6 +425,7 @@ nk_error_t nk_match_at(
 );
 ```
 
-Matches only from `pos`, a boundary of the characters, with `\G` at `pos`.
-The result is undefined from another position.
+Matches only from `pos`, with `\G` at `pos`, building what it needs into
+`encoding_cache`; the result is undefined unless `pos` is a boundary of the
+characters.
 

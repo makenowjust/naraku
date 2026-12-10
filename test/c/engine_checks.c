@@ -83,10 +83,12 @@ static nk_error_t run(const nk_program_t* prog, nk_matching_state_t* state, bool
   size_t captures[2];
   nk_match_t match = {.captures = captures, .tried_at = 0};
   *matched = false;
-  if (match_at) {
-    return nk_match_at(prog, state, STRING, 3, 0, &match, matched);
-  }
-  return nk_search(prog, state, STRING, 3, 0, &match, matched);
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  nk_error_t err = cache == NULL ? NK_ERR_MEMORY_ALLOCATION_FAILED
+                   : match_at    ? nk_match_at(prog, state, cache, STRING, 3, 0, &match, matched)
+                                 : nk_search(prog, state, cache, STRING, 3, 0, &match, matched);
+  nk_encoding_cache_free(cache);
+  return err;
 }
 
 static nk_matching_state_t* new_state(void) {
@@ -293,12 +295,18 @@ static void test_no_match_at_a_stop(const void* arg) {
   }
   CHECK_EQ(nk_program_num_captures(prog), 0, "no groups");
   const nk_program_t* full;
-  CHECK_EQ(ink_program_full(prog, &full), NK_SUCCESS, "the full program");
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "the encoding cache")) {
+    nk_program_free(prog);
+    return;
+  }
+  CHECK_EQ(ink_program_full(prog, cache, &full), NK_SUCCESS, "the full program");
   CHECK(ink_program_has_nfa(full), "an NFA, for the Pike VM");
   CHECK(ink_program_has_dfa(full), "a DFA");
   size_t len = 1 + ((size_t)1 << 20);
   uint8_t* str = (uint8_t*)malloc(len);
   if (!CHECK(str != NULL, "the string")) {
+    nk_encoding_cache_free(cache);
     nk_program_free(prog);
     return;
   }
@@ -319,8 +327,8 @@ static void test_no_match_at_a_stop(const void* arg) {
         size_t captures[2] = {UNWRITTEN, UNWRITTEN};
         nk_match_t match = {.captures = captures, .tried_at = UNWRITTEN};
         bool matched = true;
-        nk_error_t err = match_at != 0 ? nk_match_at(prog, state, str, len, 0, &match, &matched)
-                                       : nk_search(prog, state, str, len, 0, &match, &matched);
+        nk_error_t err = match_at != 0 ? nk_match_at(prog, state, cache, str, len, 0, &match, &matched)
+                                       : nk_search(prog, state, cache, str, len, 0, &match, &matched);
         const char* name = stop == STOP_BY_TIMEOUT ? "timeout" : stop == STOP_BY_INTERRUPT ? "interrupt" : "no stop";
         CHECK_EQ(
           ink_matching_state_engines_used(state),
@@ -382,6 +390,7 @@ static void test_no_match_at_a_stop(const void* arg) {
   nk_matching_state_free(state);
   free(str);
   nk_program_free(prog);
+  nk_encoding_cache_free(cache);
 }
 
 static void test_errors(const void* arg) {

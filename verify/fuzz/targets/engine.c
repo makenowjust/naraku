@@ -334,6 +334,10 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   if (nk_matching_state_new(&state) != NK_SUCCESS) {
     abort();
   }
+  static nk_encoding_cache_t* cache;
+  if (cache == NULL && (cache = nk_encoding_cache_new()) == NULL) {
+    abort();
+  }
   nk_match_limits_t limits = nk_match_limits_default();
   limits.match_timeout_ns = TIMEOUT;
   limits.max_match_stack_size = STACK_LIMIT;
@@ -347,7 +351,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   nk_match_t match = {.captures = captures, .tried_at = 0};
   nk_match_t at_match = {.captures = at_captures, .tried_at = 0};
   bool matched;
-  err = nk_search(prog, state, str, len, start, &match, &matched);
+  err = nk_search(prog, state, cache, str, len, start, &match, &matched);
   CHECK(
     err == NK_SUCCESS || err == NK_ERR_MATCH_TIMEOUT || err == NK_ERR_MATCH_STACK_LIMIT_EXCEEDED ||
       err == NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED || err == NK_ERR_MEMORY_ALLOCATION_FAILED,
@@ -371,7 +375,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
         continue;
       }
       bool at_matched;
-      nk_error_t at_err = ink_match_at(prog, state, str, len, pos, start, &at_match, &at_matched);
+      nk_error_t at_err = ink_match_at(prog, state, cache, str, len, pos, start, &at_match, &at_matched);
       if (at_err != NK_SUCCESS) {
         // A match from one position may stop where the search did not.
         found = true;
@@ -426,7 +430,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     size_t from =
       again == 0 || start >= len ? start : start + nk_scheme_next(te->encoding->scheme, str + start, len - start).len;
     bool again_matched;
-    nk_error_t again_err = ink_search_again(prog, state, str, len, from, start, &at_match, &again_matched);
+    nk_error_t again_err = ink_search_again(prog, state, cache, str, len, from, start, &at_match, &again_matched);
     CHECK(
       again_err == NK_SUCCESS || again_err == NK_ERR_MATCH_TIMEOUT || again_err == NK_ERR_MATCH_STACK_LIMIT_EXCEEDED ||
         again_err == NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED || again_err == NK_ERR_MEMORY_ALLOCATION_FAILED,

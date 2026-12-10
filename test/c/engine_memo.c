@@ -82,7 +82,10 @@ static void check_search(
   nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = false;
   size_t len = strlen(str);
-  nk_error_t err = nk_search(prog, state, (const uint8_t*)str, len, 0, &match, &matched);
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  nk_error_t err = cache == NULL ? NK_ERR_MEMORY_ALLOCATION_FAILED
+                                 : nk_search(prog, state, cache, (const uint8_t*)str, len, 0, &match, &matched);
+  nk_encoding_cache_free(cache);
   CHECK_EQ(err, NK_SUCCESS, "%s after %zu: the error", str, shift);
   CHECK(matched, "%s after %zu: a match", str, shift);
   if (!matched) {
@@ -162,7 +165,10 @@ static size_t check_match_at(const nk_program_t* prog, nk_matching_state_t* stat
   size_t captures[4];
   nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = false;
-  nk_error_t err = nk_match_at(prog, state, str, len, 0, &match, &matched);
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  nk_error_t err =
+    cache == NULL ? NK_ERR_MEMORY_ALLOCATION_FAILED : nk_match_at(prog, state, cache, str, len, 0, &match, &matched);
+  nk_encoding_cache_free(cache);
   CHECK_EQ(err, NK_SUCCESS, "%zu bytes: the error", len);
   if (CHECK(matched, "%zu bytes: a match", len)) {
     CHECK_EQ(captures[0], 0, "%zu bytes: the beginning", len);

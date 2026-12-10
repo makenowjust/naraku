@@ -358,7 +358,7 @@ typedef struct {
  * `free` frees it with the program.
  */
 typedef struct {
-  nk_error_t (*compile)(const void* source, const nk_encoding_t* enc, nk_program_t** out);
+  nk_error_t (*compile)(const void* source, const nk_encoding_t* enc, nk_encoding_cache_t* cache, nk_program_t** out);
   size_t (*size)(const void* source);
   void (*free)(void* source);
 } ink_full_compiler_t;
@@ -499,10 +499,10 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
 void ink_program_set_full_compiler(nk_program_t* prog, const ink_full_compiler_t* compiler, void* source);
 
 /**
- * The full program of `prog`, compiled at the first call and then shared by
- * the threads; `prog` itself if it is not minimal or has no compiler.
+ * The full program of `prog`, compiled with `cache` at the first call and then
+ * shared by the threads; `prog` itself if it is not minimal or has no compiler.
  */
-nk_error_t ink_program_full(const nk_program_t* prog, const nk_program_t** out);
+nk_error_t ink_program_full(const nk_program_t* prog, nk_encoding_cache_t* cache, const nk_program_t** out);
 
 /** The full program of `prog` if it is compiled, `prog` otherwise. */
 const nk_program_t* ink_program_current(const nk_program_t* prog);
@@ -566,6 +566,7 @@ const char* ink_nfa_op_name(size_t op);
 nk_error_t ink_search_again(
   const nk_program_t* prog,
   nk_matching_state_t* state,
+  nk_encoding_cache_t* cache,
   const uint8_t* str,
   size_t len,
   size_t start,
@@ -578,6 +579,7 @@ nk_error_t ink_search_again(
 nk_error_t ink_match_at(
   const nk_program_t* prog,
   nk_matching_state_t* state,
+  nk_encoding_cache_t* cache,
   const uint8_t* str,
   size_t len,
   size_t pos,

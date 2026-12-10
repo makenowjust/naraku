@@ -145,7 +145,8 @@ static void full_source_free(void* source) {
   NARAKU_XFREE_SIZED(source, full_source_size(source));
 }
 
-static nk_error_t compile_full(const void* source, const nk_encoding_t* enc, nk_program_t** out);
+static nk_error_t
+compile_full(const void* source, const nk_encoding_t* enc, nk_encoding_cache_t* cache, nk_program_t** out);
 
 static const ink_full_compiler_t full_compiler = {
   .compile = compile_full,
@@ -626,19 +627,20 @@ static nk_error_t program_of_source(
   return err;
 }
 
-// With an encoding cache of its own, as the program may be shared by the
-// threads after the pattern and the cache of the host are freed.
-static nk_error_t compile_full(const void* source, const nk_encoding_t* enc, nk_program_t** out) {
+static nk_error_t
+compile_full(const void* source, const nk_encoding_t* enc, nk_encoding_cache_t* cache, nk_program_t** out) {
   const full_source_t* full = source;
-  nk_encoding_cache_t* cache = nk_encoding_cache_new();
-  if (cache == NULL) {
-    *out = NULL;
-    return NK_ERR_MEMORY_ALLOCATION_FAILED;
-  }
-  nk_error_t err =
-    program_of_source(full->source, full->source_len, full->source_enc, &full->options, enc, cache, false, NULL, out);
-  nk_encoding_cache_free(cache);
-  return err;
+  return program_of_source(
+    full->source,
+    full->source_len,
+    full->source_enc,
+    &full->options,
+    enc,
+    cache,
+    false,
+    NULL,
+    out
+  );
 }
 
 nk_error_t nk_program_new(

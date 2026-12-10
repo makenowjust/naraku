@@ -665,7 +665,7 @@ head_cache_t(cache)
 ### `.match_at`
 
 ```ruby
-match_at(program, state, str, pos)
+match_at(program, state, encoding_cache, str, pos)
 ```
 
 [`nk_match_at`](../../c/naraku/engine.md#nk_match_at)
@@ -1065,7 +1065,7 @@ scheme_scan(s, bytes)
 ### `.search`
 
 ```ruby
-search(program, state, str, start)
+search(program, state, encoding_cache, str, start)
 ```
 
 [`nk_search`](../../c/naraku/engine.md#nk_search)
@@ -1073,7 +1073,7 @@ search(program, state, str, start)
 ### `.search_backward`
 
 ```ruby
-search_backward(program, state, str, start)
+search_backward(program, state, encoding_cache, str, start)
 ```
 
 [`nk_search_backward`](../../c/naraku/engine.md#nk_search_backward)
@@ -1081,7 +1081,7 @@ search_backward(program, state, str, start)
 ### `.search_exists`
 
 ```ruby
-search_exists(program, state, str, start)
+search_exists(program, state, encoding_cache, str, start)
 ```
 
 [`nk_search_exists`](../../c/naraku/engine.md#nk_search_exists)
@@ -1089,7 +1089,7 @@ search_exists(program, state, str, start)
 ### `.search_next`
 
 ```ruby
-search_next(program, state, str, previous)
+search_next(program, state, encoding_cache, str, previous)
 ```
 
 [`nk_search_next`](../../c/naraku/engine.md#nk_search_next)

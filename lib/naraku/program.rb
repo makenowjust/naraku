@@ -31,8 +31,9 @@ module Naraku
 
     # :nodoc:
     #
-    # With a block, the block gives the `Naraku::C::Program`.
-    def initialize(enc, *args)
+    # With a block, the block gives the `Naraku::C::Program`. The matchings
+    # build what they need into `encoding_cache`.
+    def initialize(enc, encoding_cache, *args)
       if block_given?
         @program = yield
       else
@@ -42,6 +43,7 @@ module Naraku
         Internal.program_new(enc.c_encoding, desc, @program)
       end
       @encoding = enc
+      @encoding_cache = encoding_cache
       @state = C.matching_state_new
       @clock_now = 0
       @interrupt_calls = 0
@@ -131,14 +133,14 @@ module Naraku
     # `start`. `ranges` is the begin and end of the whole match and then of
     # each group, `nil` for a group not set.
     def search(string, start)
-      run(C.search(@program, @state, string, start))
+      run(C.search(@program, @state, @encoding_cache, string, start))
     end
 
     # :call-seq:
     #   search_exists?(string, start) -> true or false
     #
     # Whether `search` finds a match.
-    def search_exists?(string, start) = C.search_exists(@program, @state, string, start)
+    def search_exists?(string, start) = C.search_exists(@program, @state, @encoding_cache, string, start)
 
     # :call-seq:
     #   search_next(string, previous) -> [ranges, tried_at] or nil
@@ -147,7 +149,7 @@ module Naraku
     # `search_next` on `string`, as `gsub`, `scan` and `split` take them.
     def search_next(string, previous)
       ranges, tried_at = previous
-      run(C.search_next(@program, @state, string, { captures: ranges.map { it || C::UNSET }, tried_at: }))
+      run(C.search_next(@program, @state, @encoding_cache, string, { captures: ranges.map { it || C::UNSET }, tried_at: }))
     end
 
     # :call-seq:
@@ -156,7 +158,7 @@ module Naraku
     # Searches the bytes of `string` from the byte `start` toward its head, as
     # `String#rindex` does, with `\G` at `start`.
     def search_backward(string, start)
-      run(C.search_backward(@program, @state, string, start))
+      run(C.search_backward(@program, @state, @encoding_cache, string, start))
     end
 
     # :call-seq:
@@ -165,7 +167,7 @@ module Naraku
     # `search` with `\G` at `begin_of_matching`, on the same string as the
     # last search, keeping the records of its memo table.
     def search_again(string, start, begin_of_matching)
-      run(Internal.search_again(@program, @state, string, start, begin_of_matching))
+      run(Internal.search_again(@program, @state, @encoding_cache, string, start, begin_of_matching))
     end
 
     # :call-seq:
@@ -173,7 +175,7 @@ module Naraku
     #
     # `search` only from the byte `pos`.
     def match_at(string, pos)
-      run(C.match_at(@program, @state, string, pos))
+      run(C.match_at(@program, @state, @encoding_cache, string, pos))
     end
 
     def memo_mode=(mode) # :nodoc:
@@ -244,10 +246,16 @@ module Naraku
     attr_reader :interrupt_calls # :nodoc:
 
     # Whether the program has an NFA.
-    def nfa? = Internal.program_has_nfa(@program)
+    def nfa?
+      compile_full
+      Internal.program_has_nfa(@program)
+    end
 
     # Whether the program has a DFA of its NFA.
-    def dfa? = Internal.program_has_dfa(@program)
+    def dfa?
+      compile_full
+      Internal.program_has_dfa(@program)
+    end
 
     # The number of the capture groups.
     def num_captures = C.program_num_captures(@program)
@@ -268,7 +276,7 @@ module Naraku
     # Compiles the full program of the minimal program, by which the matchings
     # go on from then.
     def compile_full # :nodoc:
-      Internal.program_full(@program)
+      Internal.program_full(@program, @encoding_cache)
       self
     end
 

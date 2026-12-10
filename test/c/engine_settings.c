@@ -59,8 +59,11 @@ static uint32_t engines_of(const nk_program_t* prog, nk_matching_state_t* state,
   size_t captures[2];
   nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = false;
-  nk_error_t err = match_at ? nk_match_at(prog, state, STRING, 3, 1, &match, &matched)
-                            : nk_search(prog, state, STRING, 3, 1, &match, &matched);
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  nk_error_t err = cache == NULL ? NK_ERR_MEMORY_ALLOCATION_FAILED
+                   : match_at    ? nk_match_at(prog, state, cache, STRING, 3, 1, &match, &matched)
+                                 : nk_search(prog, state, cache, STRING, 3, 1, &match, &matched);
+  nk_encoding_cache_free(cache);
   CHECK_EQ(err, NK_SUCCESS, "the matching (match_at %d)", (int)match_at);
   CHECK(matched, "a match (match_at %d)", (int)match_at);
   CHECK_EQ(captures[0], 1u, "the beginning of the match (match_at %d)", (int)match_at);

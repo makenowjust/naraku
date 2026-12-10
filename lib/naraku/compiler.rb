@@ -47,13 +47,13 @@ module Naraku
     def compile # :nodoc:
       if @implementation == :c
         options = c_options(Program.settings_of(match_limits: @match_limits, match_options: @match_options))
-        return Program.new(@enc) do
+        return Program.new(@enc, @encoding_cache) do
           C::Program.allocate.tap { Internal.program_of(@result.c_root, @enc.c_encoding, @encoding_cache, options, it) }
         end
       end
 
       lowered = Pipeline.compile(checked_tree, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, pipeline_settings)
-      Program.new(@enc, *program_args(lowered), program_settings(@result.execution_settings))
+      Program.new(@enc, @encoding_cache, *program_args(lowered), program_settings(@result.execution_settings))
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
     end

@@ -370,14 +370,14 @@ static void test_successive_matches(const void* arg) {
     size_t captures[4];
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched;
-    nk_error_t err = nk_search(program, state, str, len, 0, &match, &matched);
+    nk_error_t err = nk_search(program, state, cache, str, len, 0, &match, &matched);
     size_t found = 0;
     while (err == NK_SUCCESS && matched && found < MAX_MATCHES) {
       if (found < c->num_matches) {
         CHECK(memcmp(captures, c->ranges[found], n * sizeof(size_t)) == 0, "/%s/: the match %zu", c->source, found);
       }
       found++;
-      err = nk_search_next(program, state, str, len, &match, &match, &matched);
+      err = nk_search_next(program, state, cache, str, len, &match, &match, &matched);
     }
     CHECK_EQ(err, NK_SUCCESS, "/%s/", c->source);
     CHECK_EQ(found, c->num_matches, "/%s/: the matches", c->source);
@@ -390,6 +390,7 @@ static void test_successive_matches(const void* arg) {
 static void check_search(
   const nk_program_t* program,
   nk_matching_state_t* state,
+  nk_encoding_cache_t* cache,
   const nk_match_t* previous,
   const size_t* expected,
   size_t n,
@@ -399,8 +400,8 @@ static void check_search(
   size_t captures[8];
   nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = false;
-  nk_error_t err = previous == NULL ? nk_search(program, state, str, 7, 0, &match, &matched)
-                                    : nk_search_next(program, state, str, 7, previous, &match, &matched);
+  nk_error_t err = previous == NULL ? nk_search(program, state, cache, str, 7, 0, &match, &matched)
+                                    : nk_search_next(program, state, cache, str, 7, previous, &match, &matched);
   CHECK_EQ(err, NK_SUCCESS, "%s", what);
   CHECK(matched && memcmp(captures, expected, n * sizeof(size_t)) == 0, "%s", what);
 }
@@ -419,10 +420,10 @@ static void test_programs_in_turn(const void* arg) {
     size_t next_word[2] = {4, 7};
     nk_match_t previous_groups = {.captures = first_groups, .tried_at = 0};
     nk_match_t previous_word = {.captures = first_word, .tried_at = 0};
-    check_search(word, state, NULL, first_word, 2, "the first word");
-    check_search(groups, state, NULL, first_groups, 8, "the first match of the groups");
-    check_search(word, state, &previous_word, next_word, 2, "the next word");
-    check_search(groups, state, &previous_groups, next_groups, 8, "the next match of the groups");
+    check_search(word, state, cache, NULL, first_word, 2, "the first word");
+    check_search(groups, state, cache, NULL, first_groups, 8, "the first match of the groups");
+    check_search(word, state, cache, &previous_word, next_word, 2, "the next word");
+    check_search(groups, state, cache, &previous_groups, next_groups, 8, "the next match of the groups");
     for (size_t i = 0; i < 4; i++) {
       nk_program_free(groups);
       groups = compile(i % 2 == 0 ? "(?>(\\w))" : "(?>(\\w)(\\w)(\\w))", nk_pattern_options_default(), cache);
@@ -433,6 +434,7 @@ static void test_programs_in_turn(const void* arg) {
       check_search(
         groups,
         state,
+        cache,
         NULL,
         i % 2 == 0 ? one_group : first_groups,
         i % 2 == 0 ? 4 : 8,
@@ -457,11 +459,11 @@ static void test_match_at(const void* arg) {
     size_t captures[2];
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched;
-    CHECK_EQ(nk_match_at(program, state, str, 3, 1, &match, &matched), NK_SUCCESS, "nk_match_at");
+    CHECK_EQ(nk_match_at(program, state, cache, str, 3, 1, &match, &matched), NK_SUCCESS, "nk_match_at");
     CHECK(matched && captures[0] == 1 && captures[1] == 2 && match.tried_at == 1, "the match at 1");
-    CHECK_EQ(nk_match_at(program, state, str, 3, 0, &match, &matched), NK_SUCCESS, "nk_match_at");
+    CHECK_EQ(nk_match_at(program, state, cache, str, 3, 0, &match, &matched), NK_SUCCESS, "nk_match_at");
     CHECK(!matched, "no match at 0");
-    CHECK_EQ(nk_search(program, state, str, 3, 0, &match, &matched), NK_SUCCESS, "nk_search");
+    CHECK_EQ(nk_search(program, state, cache, str, 3, 0, &match, &matched), NK_SUCCESS, "nk_search");
     CHECK(!matched, "`\\G` at the start of the search");
   }
   nk_program_free(program);
@@ -535,7 +537,7 @@ static void test_search_exists(const void* arg) {
       ink_matching_state_set_engine(state, engines[e]);
       for (int again = 0; again < 2; again++) {
         bool matched = !c->matches;
-        CHECK_EQ(nk_search(program, state, str, len, c->start, &match, &matched), NK_SUCCESS, "/%s/", c->source);
+        CHECK_EQ(nk_search(program, state, cache, str, len, c->start, &match, &matched), NK_SUCCESS, "/%s/", c->source);
         CHECK_EQ(
           matched,
           c->matches,
@@ -546,7 +548,12 @@ static void test_search_exists(const void* arg) {
           e
         );
         matched = !c->matches;
-        CHECK_EQ(nk_search_exists(program, state, str, len, c->start, &match, &matched), NK_SUCCESS, "/%s/", c->source);
+        CHECK_EQ(
+          nk_search_exists(program, state, cache, str, len, c->start, &match, &matched),
+          NK_SUCCESS,
+          "/%s/",
+          c->source
+        );
         CHECK_EQ(
           matched,
           c->matches,
@@ -867,7 +874,11 @@ static void test_group_names(const void* arg) {
       nk_match_t match = {.captures = captures, .tried_at = 0};
       bool matched = false;
       const uint8_t* str = (const uint8_t*)matches[i].str;
-      CHECK_EQ(nk_search(program, state, str, strlen(matches[i].str), 0, &match, &matched), NK_SUCCESS, "nk_search");
+      CHECK_EQ(
+        nk_search(program, state, cache, str, strlen(matches[i].str), 0, &match, &matched),
+        NK_SUCCESS,
+        "nk_search"
+      );
       if (CHECK(matched, "a match of %s", matches[i].str)) {
         CHECK_EQ(nk_pattern_group_number(pattern, b, b + 1, &match), matches[i].num, "b in %s", matches[i].str);
       }
@@ -920,7 +931,7 @@ static void check_backward(
   size_t captures[4];
   nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = true;
-  err = nk_search_backward(program, state, (const uint8_t*)str, len, c->start, &match, &matched);
+  err = nk_search_backward(program, state, cache, (const uint8_t*)str, len, c->start, &match, &matched);
   CHECK_EQ(err, NK_SUCCESS, "/%s/ from %zu", c->source, c->start);
   if (c->begin == NO_MATCH) {
     CHECK(!matched, "/%s/ from %zu: no match", c->source, c->start);
