@@ -24,29 +24,6 @@ charset as `mode:`, `:compat` (the default) or `:consistent`.
 
 ## Constants
 
-### `UNICODE_OLDEST_VERSION`
-
-```ruby
-UNICODE_OLDEST_VERSION = C::UNICODE_OLDEST_VERSION
-```
-
-The oldest version of Unicode that `Encoding.unicode_upper_or_titlecase?`
-and `starts_constant?` answer for ([`NK_UNICODE_OLDEST_VERSION`](../../c/naraku/unicode_versions.md#nk_unicode_oldest_version)), in the
-form of `UNICODE_VERSION`.
-
-Defined in `lib/naraku/encoding.rb`.
-
-### `UNICODE_VERSION`
-
-```ruby
-UNICODE_VERSION = C::UNICODE_VERSION
-```
-
-The version of Unicode of the Unicode charset ([`NK_UNICODE_VERSION`](../../c/naraku/unicode_versions.md#nk_unicode_version)), as
-`(major << 16) | (minor << 8) | update`.
-
-Defined in `lib/naraku/encoding.rb`.
-
 ### The constants of `Naraku::C::Encoding` (98 constants)
 
 ```ruby
@@ -179,19 +156,6 @@ The property of characters or of strings that the name `name` of
 unknown name.
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_prop_name_lookup`](../../c/naraku/encoding.md#nk_prop_name_lookup) (through [`Naraku::C.prop_name_lookup`](C.md#prop_name_lookup)).
-
-### `.unicode_upper_or_titlecase?`
-
-```ruby
-unicode_upper_or_titlecase?(code, unicode_version: UNICODE_VERSION)
-```
-
-Whether the code point `code` is uppercase or titlecase in the version
-`unicode_version` of Unicode ([`nk_unicode_is_upper_or_titlecase`](../../c/naraku/encoding.md#nk_unicode_is_upper_or_titlecase)). A
-version out of `UNICODE_OLDEST_VERSION` to `UNICODE_VERSION` is answered
-as the nearest one.
-
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_unicode_is_upper_or_titlecase`](../../c/naraku/encoding.md#nk_unicode_is_upper_or_titlecase) (through [`Naraku::C.unicode_is_upper_or_titlecase`](C.md#unicode_is_upper_or_titlecase)).
 
 ## Instance methods
 
@@ -646,12 +610,11 @@ Defined in `lib/naraku/encoding.rb`. Calls [`nk_scheme_info_is_single_byte_char`
 ### `#starts_constant?`
 
 ```ruby
-starts_constant?(code, mode: :compat, unicode_version: UNICODE_VERSION)
+starts_constant?(code, mode: :compat)
 ```
 
 Whether the code `code` begins a constant name of Ruby with the charset
-of `mode` ([`nk_encoding_starts_constant`](../../c/naraku/encoding.md#nk_encoding_starts_constant)). Only the Unicode charset uses
-`unicode_version`.
+of `mode` ([`nk_encoding_starts_constant`](../../c/naraku/encoding.md#nk_encoding_starts_constant)).
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_starts_constant`](../../c/naraku/encoding.md#nk_encoding_starts_constant) (through [`Naraku::C.encoding_starts_constant`](C.md#encoding_starts_constant)).
 

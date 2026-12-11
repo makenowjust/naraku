@@ -13,7 +13,7 @@ as the compiler reads them and their documentation comments
 | [naraku_oniguruma.h](naraku_oniguruma.md) | 4 | 4 |
 | [naraku_prism.h](naraku_prism.md) | 9 | 0 |
 | [naraku/common.h](naraku/common.md) | 8 | 8 |
-| [naraku/encoding.h](naraku/encoding.md) | 167 | 99 |
+| [naraku/encoding.h](naraku/encoding.md) | 166 | 99 |
 | [naraku/engine.h](naraku/engine.md) | 38 | 0 |
 | [naraku/error.h](naraku/error.md) | 8 | 0 |
 | [naraku/limits.h](naraku/limits.md) | 15 | 9 |

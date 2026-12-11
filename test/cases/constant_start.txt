@@ -1,12 +1,13 @@
 # Constant names: whether a character begins a constant name of Ruby
 # (`nk_encoding_starts_constant`, as Ruby's `rb_sym_constant_char_p`). With
-# the Unicode charset, an uppercase or titlecase letter in the version of
-# Unicode; with the others, an uppercase character, or a character neither
-# uppercase nor lowercase that the case folding changes.
+# the Unicode charset, an uppercase or titlecase letter; with the others, an
+# uppercase character, or a character neither uppercase nor lowercase that the
+# case folding changes.
 #
-#     starts_constant ENCODING CODE [mode=compat|consistent] [version=V] => BOOL
+#     starts_constant ENCODING CODE [mode=compat|consistent] => BOOL
+#     prism_starts_constant PRISM_ENCODING CODE [version=V] => BOOL
 #
-# The version is `MAJOR.MINOR.UPDATE` or `latest` (the default).
+# The version of Unicode is `MAJOR.MINOR.UPDATE` or `latest` (the default).
 
 group several = ASCII-8BIT US-ASCII UTF-8 CESU-8 ISO-8859-1 Windows-1252 Shift_JIS EUC-JP GBK GB18030 Big5 EUC-KR Emacs-Mule
 
@@ -20,7 +21,7 @@ starts_constant @several 61,7A,5F,30,39,40,5B,20 mode=compat,consistent => false
 starts_constant ASCII-8BIT C0,D7,FF => false
 
 # ---------------------------------------------------------------------------
-# The Unicode charset, by the version of Unicode
+# The Unicode charset
 # ---------------------------------------------------------------------------
 
 # Lu, Lt and Other_Uppercase (LATIN CAPITAL LETTER A WITH GRAVE, LATIN CAPITAL
@@ -29,12 +30,7 @@ starts_constant UTF-8,CESU-8 C0,1C5,2160 => true
 starts_constant UTF-8,CESU-8 DF,1C6,2170,3042 => false
 # CYRILLIC CAPITAL LETTER TJE was added in Unicode 16.0, LATIN CAPITAL LETTER
 # DOUBLE THORN in Unicode 17.0.
-starts_constant UTF-8,CESU-8 1C89,A7D2 version=15.0.0 => false
-starts_constant UTF-8,CESU-8 1C89 version=16.0.0 => true
-starts_constant UTF-8,CESU-8 A7D2 version=16.0.0 => false
-starts_constant UTF-8,CESU-8 1C89,A7D2 version=latest => true
-# The other charsets do not use the version.
-starts_constant ISO-8859-1 C0 version=15.0.0,latest => true
+starts_constant UTF-8,CESU-8 1C89,A7D2 => true
 
 # ---------------------------------------------------------------------------
 # The compat charsets of single-byte encodings
@@ -105,12 +101,17 @@ starts_constant Windows-1252 8A,C0 mode=consistent => true
 starts_constant Windows-1252 D7,AF mode=consistent => false
 
 # ---------------------------------------------------------------------------
-# The encodings for prism (`nk_prism_encoding_starts_constant`)
+# The encodings for prism (`nk_prism_encoding_starts_constant`), by the
+# version of Unicode
 # ---------------------------------------------------------------------------
 
 prism_starts_constant shift_jis 8260,41 => true
 prism_starts_constant shift_jis 8281 => false
 prism_starts_constant windows_1252 8A => true
 prism_starts_constant windows_1252 D7 => false
-prism_starts_constant utf_8 1C89 version=15.0.0 => false
-prism_starts_constant utf_8 1C89 => true
+prism_starts_constant utf_8 1C89,A7D2 version=15.0.0 => false
+prism_starts_constant utf_8 1C89 version=16.0.0 => true
+prism_starts_constant utf_8 A7D2 version=16.0.0 => false
+prism_starts_constant utf_8 1C89,A7D2 version=latest => true
+# The other encodings do not use the version.
+prism_starts_constant windows_1252 8A version=15.0.0,latest => true

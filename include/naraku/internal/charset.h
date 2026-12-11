@@ -382,6 +382,7 @@ uint32_t ink_charset_mapped_from_unicode_near(const ink_charset_t* cs, uint32_t 
  */
 uint32_t ink_charset_mapped_from_unicode(const ink_charset_t* cs, uint32_t u);
 bool ink_charset_unicode_starts_constant_by_rule(uint32_t code);
+bool ink_unicode_is_upper_or_titlecase(uint32_t code, uint32_t unicode_version);
 
 /** Without the locales, as the tables of the mapped charsets. */
 static inline nk_case_fold_t ink_charset_unicode_form_case_fold(nk_case_fold_t case_fold) {

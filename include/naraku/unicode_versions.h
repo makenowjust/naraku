@@ -11,8 +11,8 @@
 
 /**
  * The oldest version of Unicode (15.0.0) that
- * `nk_unicode_is_upper_or_titlecase` answers for. The versions between it
- * and NK_UNICODE_VERSION that it answers for exactly: 15.0.0, 15.1.0, 16.0.0, 17.0.0.
+ * `nk_prism_encoding_starts_constant` answers for. The versions between it
+ * and NK_UNICODE_VERSION that the function answers for exactly: 15.0.0, 15.1.0, 16.0.0, 17.0.0.
  */
 #define NK_UNICODE_OLDEST_VERSION 0x0F0000
 

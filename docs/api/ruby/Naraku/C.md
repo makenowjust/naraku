@@ -566,7 +566,7 @@ encoding_prop_ranges_cached(enc, m, char_prop, cache)
 ### `.encoding_starts_constant`
 
 ```ruby
-encoding_starts_constant(enc, m, code, unicode_version)
+encoding_starts_constant(enc, m, code)
 ```
 
 [`nk_encoding_starts_constant`](../../c/naraku/encoding.md#nk_encoding_starts_constant)
@@ -1106,14 +1106,6 @@ search_next(program, state, encoding_cache, str, previous)
 ```
 
 [`nk_search_next`](../../c/naraku/engine.md#nk_search_next)
-
-### `.unicode_is_upper_or_titlecase`
-
-```ruby
-unicode_is_upper_or_titlecase(code, unicode_version)
-```
-
-[`nk_unicode_is_upper_or_titlecase`](../../c/naraku/encoding.md#nk_unicode_is_upper_or_titlecase)
 
 ### `.warning_message`
 

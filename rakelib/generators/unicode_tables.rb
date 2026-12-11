@@ -348,8 +348,8 @@ module Generators
       out.puts
       out.puts '/**'
       out.puts " * The oldest version of Unicode (#{olders.first}) that"
-      out.puts ' * `nk_unicode_is_upper_or_titlecase` answers for. The versions between it'
-      out.puts " * and NK_UNICODE_VERSION that it answers for exactly: #{olders.join(', ')}."
+      out.puts ' * `nk_prism_encoding_starts_constant` answers for. The versions between it'
+      out.puts " * and NK_UNICODE_VERSION that the function answers for exactly: #{olders.join(', ')}."
       out.puts ' */'
       out.puts "#define NK_UNICODE_OLDEST_VERSION 0x#{format('%06X', version_number(olders.first))}"
       out.puts

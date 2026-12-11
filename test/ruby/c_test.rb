@@ -29,7 +29,7 @@ class CTest < Minitest::Test
   }.freeze
 
   MODE_CALLS = {
-    encoding_prop_kind: [0], encoding_has: [0x61, 0], encoding_starts_constant: [0x41, C::UNICODE_VERSION],
+    encoding_prop_kind: [0], encoding_has: [0x61, 0], encoding_starts_constant: [0x41],
     encoding_string_prop_kind: [0], encoding_char_name_lookup: ['DIGIT ZERO'], encoding_fold: [CASE_FOLD, 0x41],
     encoding_unfold: [CASE_FOLD, [0x61]], encoding_unfold_prefixes: [CASE_FOLD, [0x61]],
     encoding_fold_classes: [CASE_FOLD, 0], encoding_case_map: [C::CASE_MAP_UPCASE, C::CASE_MAP_LOCALE_NONE, nil, 'a', 8],
@@ -1164,6 +1164,14 @@ class CTest < Minitest::Test
     assert_raises(ArgumentError) { Naraku::Internal.lookup_prop_name(SHIFT_JIS, 2, false, false, 'Lu') }
     assert_raises(TypeError) { Naraku::Internal.lookup_prop_name(SHIFT_JIS, C::CHARSET_COMPAT, false, false, nil) }
     assert_raises(TypeError) { Naraku::Internal.lookup_prop_name(nil, C::CHARSET_COMPAT, false, false, 'Lu') }
+  end
+
+  def test_internal_unicode_is_upper_or_titlecase
+    assert Naraku::Internal.unicode_is_upper_or_titlecase(0x41, C::UNICODE_VERSION)
+    assert Naraku::Internal.unicode_is_upper_or_titlecase(0x1C5, C::UNICODE_VERSION)
+    refute Naraku::Internal.unicode_is_upper_or_titlecase(0x61, C::UNICODE_VERSION)
+    assert Naraku::Internal.unicode_is_upper_or_titlecase(0x1C89, 0x100000)
+    refute Naraku::Internal.unicode_is_upper_or_titlecase(0x1C89, C::UNICODE_OLDEST_VERSION)
   end
 
   # ---- The number of the arguments

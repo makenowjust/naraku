@@ -77,7 +77,6 @@ class EncodingLookupTest < Minitest::Test
     refute UTF_8.starts_constant?(0x61)
     # CYRILLIC CAPITAL LETTER TJE was added in Unicode 16.0.
     assert UTF_8.starts_constant?(0x1C89)
-    refute UTF_8.starts_constant?(0x1C89, unicode_version: 0x0F0000)
     assert SHIFT_JIS.starts_constant?(0x8260)
     assert SHIFT_JIS.starts_constant?(0x8260, mode: :consistent)
   end
@@ -92,14 +91,6 @@ class EncodingLookupTest < Minitest::Test
       assert_predicate result, :frozen?
       assert(result.all? { it.frozen? && !it.exclude_end? })
     end
-  end
-
-  def test_unicode_upper_or_titlecase
-    assert Naraku::Encoding.unicode_upper_or_titlecase?(0x41)
-    assert Naraku::Encoding.unicode_upper_or_titlecase?(0x1C5)
-    refute Naraku::Encoding.unicode_upper_or_titlecase?(0x61)
-    assert Naraku::Encoding.unicode_upper_or_titlecase?(0x1C89, unicode_version: 0x100000)
-    refute Naraku::Encoding.unicode_upper_or_titlecase?(0x1C89, unicode_version: Naraku::Encoding::UNICODE_OLDEST_VERSION)
   end
 
   def test_string_prop_kind
