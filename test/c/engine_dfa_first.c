@@ -84,7 +84,7 @@ static size_t first(
 ) {
   ink_check_t check;
   memset(&check, 0, sizeof(check));
-  ink_check_begin(&check, 0);
+  ink_check_begin(&check);
   size_t found = 0;
   ink_dfa_result_t result;
   nk_error_t err =

@@ -36,11 +36,7 @@ typedef struct {
   size_t cap_slots;
   size_t bytes;
   uint32_t stamp;
-  /** `classes_fingerprint` tells `classes_prog` from another body at its address. */
-  const ink_program_body_t* classes_prog;
-  uint64_t classes_fingerprint;
   size_t classes_states;
-  uint32_t classes_count;
   uint64_t* classes;
   uint8_t* classes_ready;
   size_t classes_words;
@@ -97,10 +93,8 @@ typedef struct {
   uint32_t ctx;
 } ink_dfa_state_t;
 
-/** `fingerprint` tells `prog` from another body at its address. */
 typedef struct {
   const ink_program_body_t* prog;
-  uint64_t fingerprint;
   bool reverse;
   size_t limit;
   bool usable;

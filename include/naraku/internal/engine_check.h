@@ -28,8 +28,7 @@ typedef struct {
 
 #define INK_CHECK_SCAN_BYTES ((size_t)1 << 22)
 
-static inline void ink_check_begin(ink_check_t* check, uint64_t timeout_ns) {
-  check->timeout_ns = timeout_ns;
+static inline void ink_check_begin(ink_check_t* check) {
   check->deadline = 0;
   check->has_deadline = false;
 }

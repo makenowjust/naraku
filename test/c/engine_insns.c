@@ -112,7 +112,7 @@ static void test_compiled(const void* arg) {
   desc.compiled = true;
   CHECK_EQ(ink_program_new(&nk_encoding_utf_8, &desc, &compiled), NK_SUCCESS, "the program of the compiler");
   CHECK_EQ(compiled->body->size, verified->body->size, "the size");
-  CHECK_EQ(compiled->body->fingerprint, verified->body->fingerprint, "the fingerprint");
+  CHECK_EQ(compiled->body->layout.total, verified->body->layout.total, "the registers");
   CHECK_EQ(compiled->body->memo_all_keys, verified->body->memo_all_keys, "the memo keys");
   CHECK_EQ(compiled->body->memo_bases[0], verified->body->memo_bases[0], "the base of the memo location");
   CHECK_EQ(compiled->body->memo_value_bits[0], verified->body->memo_value_bits[0], "the bits of the memo location");

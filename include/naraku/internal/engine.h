@@ -393,6 +393,28 @@ typedef struct {
  * The body of a program, what its matchings read, which an upgrade replaces:
  * the encoding and the number of the groups are those of the program.
  */
+/** The registers of the virtual machine for a program. */
+typedef struct {
+  size_t caps;
+  size_t marks;
+  size_t virt;
+  size_t run;
+  size_t frames;
+  // In a frame:
+  size_t ret;
+  size_t starts;
+  size_t counts;
+  size_t loop_pos;
+  size_t loop_trail;
+  size_t atomics;
+  size_t looks;
+  size_t shortest_matches;
+  // The ranges of the groups set at the depth, kept after its calls return.
+  size_t levels;
+  size_t frame_size;
+  size_t total;
+} ink_reg_layout_t;
+
 struct ink_program_body {
   const nk_encoding_t* enc;
   /** Those of the program, then SEARCH_NEXT and NO_MATCH, the bottom choices of the tries, and RUN_BACK. */
@@ -482,8 +504,7 @@ struct ink_program_body {
   /** NULL if no absence operator has automata; freed with this one. */
   struct ink_program_body* absences_data;
   bool fast_compile;
-  /** Tells the body from another body made at its address after it was freed. */
-  uint64_t fingerprint;
+  ink_reg_layout_t layout;
   size_t size;
   /** Only in a body with a DFA. */
   uint16_t ascii_classes[];
@@ -511,6 +532,8 @@ struct nk_program {
 static inline const uint8_t* ink_str_bytes(const ink_program_body_t* prog, size_t i) {
   return prog->str_bytes + prog->strs[i].offset;
 }
+
+bool ink_reg_layout(const ink_program_body_t* prog, ink_reg_layout_t* layout);
 
 /** Copies `desc`, and returns `NK_ERR_INVALID_PROGRAM` if the verifier rejects it. */
 nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, nk_program_t** out);
@@ -601,6 +624,7 @@ const char* ink_nfa_op_name(size_t op);
  */
 nk_error_t ink_search_again(
   const nk_program_t* prog,
+  const nk_match_settings_t* settings,
   nk_match_state_t* state,
   nk_encoding_cache_t* cache,
   const uint8_t* str,
@@ -614,6 +638,7 @@ nk_error_t ink_search_again(
 /** `nk_match_at` with `\G` at `begin_of_matching`. */
 nk_error_t ink_match_at(
   const nk_program_t* prog,
+  const nk_match_settings_t* settings,
   nk_match_state_t* state,
   nk_encoding_cache_t* cache,
   const uint8_t* str,

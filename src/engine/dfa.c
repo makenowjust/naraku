@@ -138,14 +138,12 @@ static uint32_t bits_of_class(const ink_dfa_t* d, uint32_t c) {
 }
 
 static nk_error_t prepare(ink_dfa_t* d, const ink_program_body_t* prog, bool reverse, size_t limit) {
-  if (d->prog == prog && d->fingerprint == prog->fingerprint && d->reverse == reverse && d->limit == limit) {
+  if (d->prog != NULL) {
     return NK_SUCCESS;
   }
-  ink_dfa_free(d);
   size_t n = prog->nfa.num_states > prog->reverse_nfa.num_states ? prog->nfa.num_states : prog->reverse_nfa.num_states;
   uint32_t num_classes = prog->alphabet.num_classes;
   d->prog = prog;
-  d->fingerprint = prog->fingerprint;
   d->reverse = reverse;
   d->limit = limit;
   d->usable = true;

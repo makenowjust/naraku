@@ -654,7 +654,7 @@ head_cache_t(cache)
 ### `.match_at`
 
 ```ruby
-match_at(program, state, encoding_cache, str, pos)
+match_at(program, settings, state, encoding_cache, str, pos)
 ```
 
 [`nk_match_at`](../../c/naraku/engine.md#nk_match_at)
@@ -666,46 +666,6 @@ match_state_free(state)
 ```
 
 [`nk_match_state_free`](../../c/naraku/engine.md#nk_match_state_free)
-
-### `.match_state_new`
-
-```ruby
-match_state_new
-```
-
-[`nk_match_state_new`](../../c/naraku/engine.md#nk_match_state_new)
-
-### `.match_state_set_clock`
-
-```ruby
-match_state_set_clock(state, clock)
-```
-
-[`nk_match_state_set_clock`](../../c/naraku/engine.md#nk_match_state_set_clock)
-
-### `.match_state_set_interrupt_check`
-
-```ruby
-match_state_set_interrupt_check(state, check)
-```
-
-[`nk_match_state_set_interrupt_check`](../../c/naraku/engine.md#nk_match_state_set_interrupt_check)
-
-### `.match_state_set_match_limits`
-
-```ruby
-match_state_set_match_limits(state, limits)
-```
-
-[`nk_match_state_set_match_limits`](../../c/naraku/engine.md#nk_match_state_set_match_limits)
-
-### `.match_state_set_match_options`
-
-```ruby
-match_state_set_match_options(state, options)
-```
-
-[`nk_match_state_set_match_options`](../../c/naraku/engine.md#nk_match_state_set_match_options)
 
 ### `.match_state_upgraded`
 
@@ -1070,7 +1030,7 @@ scheme_scan(s, bytes)
 ### `.search`
 
 ```ruby
-search(program, state, encoding_cache, str, start)
+search(program, settings, state, encoding_cache, str, start)
 ```
 
 [`nk_search`](../../c/naraku/engine.md#nk_search)
@@ -1078,7 +1038,7 @@ search(program, state, encoding_cache, str, start)
 ### `.search_backward`
 
 ```ruby
-search_backward(program, state, encoding_cache, str, start)
+search_backward(program, settings, state, encoding_cache, str, start)
 ```
 
 [`nk_search_backward`](../../c/naraku/engine.md#nk_search_backward)
@@ -1086,7 +1046,7 @@ search_backward(program, state, encoding_cache, str, start)
 ### `.search_exists`
 
 ```ruby
-search_exists(program, state, encoding_cache, str, start)
+search_exists(program, settings, state, encoding_cache, str, start)
 ```
 
 [`nk_search_exists`](../../c/naraku/engine.md#nk_search_exists)
@@ -1094,7 +1054,7 @@ search_exists(program, state, encoding_cache, str, start)
 ### `.search_next`
 
 ```ruby
-search_next(program, state, encoding_cache, str, previous)
+search_next(program, settings, state, encoding_cache, str, previous)
 ```
 
 [`nk_search_next`](../../c/naraku/engine.md#nk_search_next)

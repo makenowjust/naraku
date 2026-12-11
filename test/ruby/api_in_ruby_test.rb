@@ -113,7 +113,7 @@ class ApiInRubyTest < Minitest::Test
     assert_instance_of Naraku::C::HeadCache, Naraku::C::HeadCache.allocate
     assert_instance_of Naraku::C::GraphemeCache, Naraku::C::GraphemeCache.allocate
     assert_raises(TypeError) { Naraku::C::Pattern.allocate }
-    assert_raises(TypeError) { Naraku::C::MatchState.allocate }
+    assert_instance_of Naraku::C::MatchState, Naraku::C::MatchState.allocate
     assert_instance_of Naraku::C::Program, Naraku::C::Program.allocate
   end
 

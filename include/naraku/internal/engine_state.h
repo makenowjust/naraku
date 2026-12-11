@@ -11,6 +11,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+typedef struct ink_match_state ink_match_state_t;
+
 typedef struct {
   uint32_t pc;
   size_t pos;
@@ -113,8 +115,6 @@ typedef struct {
   size_t countdown;
   size_t visits;
   const ink_program_body_t* prog;
-  const uint8_t* str;
-  size_t len;
   size_t begin;
   /** Where keys of the matching that was not over may be recorded (`SIZE_MAX` for no match). */
   size_t open_pos;
@@ -137,7 +137,6 @@ typedef struct {
   ink_absence_table_t* tables;
   size_t cap;
   const ink_program_body_t* prog;
-  const uint8_t* str;
   size_t len;
   size_t start;
   /** Counted in `bytes` of the memo table too, whose limit they share. */
@@ -145,39 +144,11 @@ typedef struct {
   size_t reads;
 } ink_absences_t;
 
-/** The registers of the virtual machine for a program. */
-typedef struct {
-  size_t caps;
-  size_t marks;
-  size_t virt;
-  size_t run;
-  size_t frames;
-  // In a frame:
-  size_t ret;
-  size_t starts;
-  size_t counts;
-  size_t loop_pos;
-  size_t loop_trail;
-  size_t atomics;
-  size_t looks;
-  size_t shortest_matches;
-  // The ranges of the groups set at the depth, kept after its calls return.
-  size_t levels;
-  size_t frame_size;
-  size_t total;
-} ink_reg_layout_t;
-
 #define INK_STATE_CHOICES 16
 #define INK_STATE_TRAIL 16
 #define INK_STATE_REGS 64
 
-typedef enum {
-  INK_STATE_READY_PIKE = 1 << 0,
-  INK_STATE_READY_DFAS = 1 << 1,
-  INK_STATE_READY_ABSENCE_DFAS = 1 << 2,
-} ink_state_ready_t;
-
-struct nk_match_state {
+struct ink_match_state {
   /** The stacks are the arrays at the end of the state until they grow. */
   ink_choice_t* choices;
   size_t choices_cap;
@@ -185,12 +156,6 @@ struct nk_match_state {
   size_t trail_cap;
   size_t* regs;
   size_t regs_cap;
-  /** If `has_limits`; otherwise those of the program of each matching. */
-  nk_match_limits_t limits;
-  bool has_limits;
-  /** If `has_options`; otherwise those of the program of each matching. */
-  nk_match_options_t options;
-  bool has_options;
   size_t stack_limit;
   ink_check_t check;
   uint64_t* grapheme_bits[2];
@@ -206,7 +171,7 @@ struct nk_match_state {
   ink_memo_table_t memo;
   ink_absences_t absences;
   ink_engine_t engine;
-  /** The program of the matching, whose body it runs. */
+  nk_memo_table_strategy_t memo_table;
   const nk_program_t* program;
   /** Whether the matching has upgraded and starts again, before the deadline of the fast compile. */
   bool keeps_deadline;
@@ -215,13 +180,6 @@ struct nk_match_state {
   bool upgraded;
   size_t dfa_limit;
   uint32_t engines_used;
-  /** `vm_fingerprint` tells `vm_prog` from another body at its address. */
-  const ink_program_body_t* vm_prog;
-  uint64_t vm_fingerprint;
-  /** The `ink_state_ready_t` of the blocks below that have been initialized. */
-  uint32_t ready;
-  // Not initialized when the state is made.
-  ink_reg_layout_t vm_layout;
   nk_grapheme_cache_t graphemes[2];
   ink_pike_buffers_t pike;
   ink_dfa_t dfas[2];
@@ -231,17 +189,30 @@ struct nk_match_state {
   size_t state_regs[INK_STATE_REGS];
 };
 
+typedef union {
+  nk_match_state_t storage;
+  ink_match_state_t state;
+} ink_match_state_storage_t;
+
+static inline ink_match_state_t* ink_match_state_of(nk_match_state_t* state) {
+  return &((ink_match_state_storage_t*)(void*)state)->state;
+}
+
+static inline const ink_match_state_t* ink_match_state_of_const(const nk_match_state_t* state) {
+  return &((const ink_match_state_storage_t*)(const void*)state)->state;
+}
+
 nk_error_t
-ink_match_state_reserve(const nk_match_state_t* state, void** items, size_t* cap, size_t new_cap, size_t size);
-nk_error_t ink_match_state_grow(const nk_match_state_t* state, void** items, size_t* cap, size_t size);
+ink_match_state_reserve(const ink_match_state_t* state, void** items, size_t* cap, size_t new_cap, size_t size);
+nk_error_t ink_match_state_grow(const ink_match_state_t* state, void** items, size_t* cap, size_t size);
 
 /** Begins the cache of the grapheme clusters with the charset of `m` for a string of `len` bytes. */
 nk_error_t
-ink_match_state_graphemes(nk_match_state_t* state, nk_charset_mode_t m, size_t len, nk_grapheme_cache_t** out);
+ink_match_state_graphemes(ink_match_state_t* state, nk_charset_mode_t m, size_t len, nk_grapheme_cache_t** out);
 
 nk_error_t ink_vm_match_at(
   const ink_program_body_t* prog,
-  nk_match_state_t* state,
+  ink_match_state_t* state,
   const uint8_t* str,
   size_t len,
   size_t pos,
@@ -254,7 +225,7 @@ nk_error_t ink_vm_match_at(
 /** A NULL `match` only tells in `*matched` whether a match exists. */
 nk_error_t ink_vm_search(
   const ink_program_body_t* prog,
-  nk_match_state_t* state,
+  ink_match_state_t* state,
   const uint8_t* str,
   size_t len,
   size_t start,

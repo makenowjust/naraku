@@ -50,10 +50,37 @@ share it.
 ## `nk_match_state_t`
 
 ```c
-typedef struct nk_match_state nk_match_state_t;
+typedef union {
+  unsigned char opaque[3464];
+  uint64_t align_u64;
+  void* align_ptr;
+} nk_match_state_t;
 ```
 
-What a matching keeps for the next ones, by any program; one matching at a time.
+Where a matching, or a series of matchings that `nk_search_next` goes on with,
+works, by one program in one string. It is zeroed (as by `= {0}`) before the
+first, and is not moved until `nk_match_state_free` after the last.
+
+## `nk_match_settings_t`
+
+```c
+typedef struct {
+  const nk_match_limits_t* match_limits;
+  const nk_match_options_t* match_options;
+  nk_clock_t clock;
+  void* clock_data;
+  nk_interrupt_check_t interrupt_check;
+  void* interrupt_data;
+} nk_match_settings_t;
+```
+
+The settings of a matching, where NULL is as a zeroed one.
+
+- `match_limits`: NULL for those of the program.
+- `match_options`: NULL for those of the program; a strategy out of the enumeration is taken as the automatic one.
+- `clock`: NULL for no timeout. The first check point of a matching sets the deadline,
+  and one after it stops the matching with `NK_ERR_MATCH_TIMEOUT`.
+- `interrupt_check`: Called at the check points; NULL for none.
 
 ## `NK_UNSET`
 
@@ -290,60 +317,13 @@ const nk_match_options_t* nk_program_match_options(const nk_program_t* program);
 Returns the options of the matchings of the program, those of the pattern
 options unless the execution settings write them. They live as long as the program.
 
-## `nk_match_state_new`
-
-```c
-nk_error_t nk_match_state_new(nk_match_state_t** out_state);
-```
-
-Makes a match state with no clock, no interrupt check, and the limits and the options of each program.
-
 ## `nk_match_state_free`
 
 ```c
 void nk_match_state_free(nk_match_state_t* state);
 ```
 
-Frees the match state.
-
-## `nk_match_state_set_match_limits`
-
-```c
-void nk_match_state_set_match_limits(nk_match_state_t* state, const nk_match_limits_t* limits);
-```
-
-Copies the limits of the matchings, which replace those of the program; NULL
-for those of the program. A memo table over its limit drops its records of
-the first positions, or, if its strategy keeps them, fails with
-`NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED`.
-
-## `nk_match_state_set_match_options`
-
-```c
-void nk_match_state_set_match_options(nk_match_state_t* state, const nk_match_options_t* options);
-```
-
-Copies the options of the matchings, which replace those of the program; NULL
-for those of the program. A strategy out of the enumeration is taken as the
-automatic one.
-
-## `nk_match_state_set_clock`
-
-```c
-void nk_match_state_set_clock(nk_match_state_t* state, nk_clock_t clock, void* user_data);
-```
-
-Sets the clock of the timeout, NULL for none. The first check point of a
-matching sets the deadline, and one after it stops the matching with
-`NK_ERR_MATCH_TIMEOUT`.
-
-## `nk_match_state_set_interrupt_check`
-
-```c
-void nk_match_state_set_interrupt_check(nk_match_state_t* state, nk_interrupt_check_t check, void* user_data);
-```
-
-Sets the interrupt check called at the check points, NULL for none.
+Frees what the matchings have allocated in the state, but not the state.
 
 ## `nk_match_state_upgraded`
 
@@ -351,14 +331,15 @@ Sets the interrupt check called at the check points, NULL for none.
 bool nk_match_state_upgraded(const nk_match_state_t* state);
 ```
 
-Returns whether the last matching by the state upgraded its program, false if
-another matching had replaced the fast compile first.
+Returns whether a matching by the state upgraded its program, false if another
+matching had replaced the fast compile first.
 
 ## `nk_search`
 
 ```c
 nk_error_t nk_search(
   const nk_program_t* program,
+  const nk_match_settings_t* settings,
   nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
@@ -380,6 +361,7 @@ own that it frees.
 ```c
 nk_error_t nk_search_exists(
   const nk_program_t* program,
+  const nk_match_settings_t* settings,
   nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
@@ -398,6 +380,7 @@ does. It builds what it needs into `encoding_cache`, which may be NULL, as
 ```c
 nk_error_t nk_search_next(
   const nk_program_t* program,
+  const nk_match_settings_t* settings,
   nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
@@ -408,16 +391,17 @@ nk_error_t nk_search_next(
 );
 ```
 
-Searches for the match after `previous`, which `state` found with `program` in
-the string unchanged since then, as `String#scan` takes the matches; `previous`
-may be `match`. It builds what it needs into `encoding_cache`, which may be
-NULL, as `nk_search` does.
+Searches for the match after `previous`, which `state` found with `program` and
+`settings` in the string unchanged since then, as `String#scan` takes the
+matches; `previous` may be `match`. It builds what it needs into
+`encoding_cache`, which may be NULL, as `nk_search` does.
 
 ## `nk_search_backward`
 
 ```c
 nk_error_t nk_search_backward(
   const nk_program_t* program,
+  const nk_match_settings_t* settings,
   nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
@@ -438,6 +422,7 @@ be NULL, as `nk_search` does.
 ```c
 nk_error_t nk_match_at(
   const nk_program_t* program,
+  const nk_match_settings_t* settings,
   nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,

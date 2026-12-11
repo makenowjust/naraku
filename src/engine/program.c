@@ -313,61 +313,6 @@ static void set_classes(ink_program_body_t* prog) {
   }
 }
 
-static uint64_t hash_bytes(uint64_t h, const void* bytes, size_t n) {
-  const uint8_t* p = bytes;
-  for (; n >= 8; p += 8, n -= 8) {
-    uint64_t w;
-    memcpy(&w, p, 8);
-    h = (h ^ w) * UINT64_C(0x9E3779B97F4A7C15);
-    h ^= h >> 32;
-  }
-  for (; n > 0; p++, n--) {
-    h = (h ^ *p) * UINT64_C(0x100000001B3);
-  }
-  return h;
-}
-
-// The hash of the parts of the program that the automata read.
-static uint64_t fingerprint(const ink_program_body_t* prog) {
-  uint64_t h = UINT64_C(0xCBF29CE484222325);
-  h = hash_bytes(h, &prog->nfa.num_states, sizeof(prog->nfa.num_states));
-  h = hash_bytes(h, prog->nfa.states, prog->nfa.num_states * sizeof(ink_nfa_state_t));
-  h = hash_bytes(h, &prog->nfa.start, sizeof(prog->nfa.start));
-  h = hash_bytes(h, &prog->nfa.search_start, sizeof(prog->nfa.search_start));
-  h = hash_bytes(h, &prog->reverse_nfa.num_states, sizeof(prog->reverse_nfa.num_states));
-  h = hash_bytes(h, prog->reverse_nfa.states, prog->reverse_nfa.num_states * sizeof(ink_nfa_state_t));
-  h = hash_bytes(h, &prog->reverse_nfa.start, sizeof(prog->reverse_nfa.start));
-  h = hash_bytes(h, &prog->reverse_nfa.search_start, sizeof(prog->reverse_nfa.search_start));
-  h = hash_bytes(h, &prog->alphabet.num_ranges, sizeof(prog->alphabet.num_ranges));
-  h = hash_bytes(h, prog->alphabet.ranges, prog->alphabet.num_ranges * 2 * sizeof(uint32_t));
-  const ink_alphabet_t* a = &prog->alphabet;
-  uint32_t specials[] = {a->num_classes, a->invalid, a->end, a->final_newline};
-  h = hash_bytes(h, specials, sizeof(specials));
-  h = hash_bytes(h, &prog->num_sets, sizeof(prog->num_sets));
-  for (size_t i = 0; i < prog->num_sets; i++) {
-    h = hash_bytes(h, &prog->sets[i].num_ranges, sizeof(prog->sets[i].num_ranges));
-    h = hash_bytes(h, prog->sets[i].ranges, prog->sets[i].num_ranges * 2 * sizeof(uint32_t));
-  }
-  h = hash_bytes(h, &prog->num_strs, sizeof(prog->num_strs));
-  for (size_t i = 0; i < prog->num_strs; i++) {
-    h = hash_bytes(h, &prog->strs[i].len, sizeof(prog->strs[i].len));
-    h = hash_bytes(h, ink_str_bytes(prog, i), prog->strs[i].len);
-  }
-  h = hash_bytes(h, &prog->enc, sizeof(prog->enc));
-  h = hash_bytes(h, &prog->search_next, sizeof(prog->search_next));
-  h = hash_bytes(h, &prog->prefilter.kind, sizeof(prog->prefilter.kind));
-  h = hash_bytes(h, &prog->prefilter.flags, sizeof(prog->prefilter.flags));
-  size_t counts[] = {
-    prog->num_captures,
-    prog->num_repeats,
-    prog->num_atomics,
-    prog->num_looks,
-    prog->num_shortest_matches,
-  };
-  h = hash_bytes(h, counts, sizeof(counts));
-  return h;
-}
-
 static bool prefilter_valid(const ink_program_body_t* prog) {
   const ink_prefilter_t* pf = &prog->prefilter;
   const ink_prefilter_flag_t flags = INK_PREFILTER_HEAD | INK_PREFILTER_LINE_HEAD | INK_PREFILTER_NEXT_LINE |
@@ -1263,6 +1208,10 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     NARAKU_XFREE_SIZED(prog, size);
     return NK_ERR_INVALID_PROGRAM;
   }
+  if (!ink_reg_layout(prog, &prog->layout)) {
+    NARAKU_XFREE_SIZED(prog, size);
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
   nk_error_t err = new_absences_data(enc, desc, prog);
   if (err != NK_SUCCESS) {
     NARAKU_XFREE_SIZED(prog, size);
@@ -1276,7 +1225,6 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   for (size_t i = 0; i < prog->num_sets; i++) {
     set_ascii_bitmap(&prog->sets[i]);
   }
-  prog->fingerprint = fingerprint(prog);
   prog->nfa_saves = false;
   for (size_t i = 0; i < prog->nfa.num_states; i++) {
     prog->nfa_saves = prog->nfa_saves || prog->nfa.states[i].op == INK_NFA_SAVE;

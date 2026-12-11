@@ -22,7 +22,6 @@ static void free_classes(ink_pike_buffers_t* buf) {
   if (buf->classes_bytes != 0) {
     NARAKU_XFREE_SIZED(buf->classes, buf->classes_bytes);
   }
-  buf->classes_prog = NULL;
   buf->classes = NULL;
   buf->classes_ready = NULL;
   buf->classes_bytes = 0;
@@ -99,10 +98,7 @@ static nk_error_t prepare_classes(ink_pike_buffers_t* buf, const ink_program_bod
   if (count == 0) {
     return NK_SUCCESS;
   }
-  if (
-    buf->classes_bytes <= limit - buf->bytes && buf->classes_prog == prog &&
-    buf->classes_fingerprint == prog->fingerprint && buf->classes_states == states && buf->classes_count == count
-  ) {
+  if (buf->classes != NULL && buf->classes_bytes <= limit - buf->bytes) {
     *usable = true;
     return NK_SUCCESS;
   }
@@ -120,10 +116,7 @@ static nk_error_t prepare_classes(ink_pike_buffers_t* buf, const ink_program_bod
   if (block == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  buf->classes_prog = prog;
-  buf->classes_fingerprint = prog->fingerprint;
   buf->classes_states = states;
-  buf->classes_count = count;
   buf->classes = (uint64_t*)(void*)block;
   buf->classes_ready = block + rows;
   buf->classes_words = words;
