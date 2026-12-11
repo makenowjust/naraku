@@ -1317,10 +1317,6 @@ void ink_program_set_full_compile_ops(nk_program_t* prog, const ink_full_compile
   prog->full_compile_source = source;
 }
 
-const ink_program_body_t* ink_program_body(const nk_program_t* prog) {
-  return prog->body;
-}
-
 nk_error_t ink_program_upgrade(
   const nk_program_t* prog,
   nk_encoding_cache_t* cache,
@@ -1354,15 +1350,6 @@ nk_error_t ink_program_upgrade(
   }
   *out = made;
   return NK_SUCCESS;
-}
-
-void ink_program_add_ticks(const nk_program_t* prog, size_t ticks) {
-  // The program does not change but in its ticks.
-  ((nk_program_t*)(uintptr_t)prog)->accumulated_ticks += ticks;
-}
-
-size_t ink_program_accumulated_ticks(const nk_program_t* prog) {
-  return prog->accumulated_ticks;
 }
 
 void nk_program_free(nk_program_t* program) {

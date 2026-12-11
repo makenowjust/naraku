@@ -553,12 +553,19 @@ nk_error_t ink_program_upgrade(
   bool* out_replaced
 );
 
-void ink_program_add_ticks(const nk_program_t* prog, size_t ticks);
+static inline void ink_program_add_ticks(const nk_program_t* prog, size_t ticks) {
+  // The program does not change but in its ticks.
+  ((nk_program_t*)(uintptr_t)prog)->accumulated_ticks += ticks;
+}
 
-size_t ink_program_accumulated_ticks(const nk_program_t* prog);
+static inline size_t ink_program_accumulated_ticks(const nk_program_t* prog) {
+  return prog->accumulated_ticks;
+}
 
 /** The body that a matching of `prog` begins by. */
-const ink_program_body_t* ink_program_body(const nk_program_t* prog);
+static inline const ink_program_body_t* ink_program_body(const nk_program_t* prog) {
+  return prog->body;
+}
 
 size_t ink_insn_count(void);
 
