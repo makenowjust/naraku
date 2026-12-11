@@ -203,6 +203,15 @@ class EngineUpgradeTest < Minitest::Test
     assert program.upgraded?
   end
 
+  def test_upgraded_after_the_release_of_the_fast_compile
+    regexp = new_regexp(BLOWING_UP)
+    assert_nil search(regexp, 'ab' * 15)
+    Naraku::C.program_release_fast_compile(regexp.program.instance_variable_get(:@program))
+    assert regexp.program.fast_compile?
+    assert regexp.program.upgraded?
+    assert_equal [[0, 31], nil], search(regexp, "#{'ab' * 15}d")
+  end
+
   def test_upgrade_len
     regexp = new_regexp('abc', match_options: { upgrade_len: 5 })
     assert_equal [[2, 5]], search(regexp, 'xxabc')

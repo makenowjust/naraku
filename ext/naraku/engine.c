@@ -881,14 +881,12 @@ static VALUE body_fields(const ink_program_body_t* prog) {
   return h;
 }
 
-// Those of the first body, with those of the body of the full compile at
-// `full_compile` once the program is upgraded.
+// Those of the body that the matchings use now.
 static VALUE c_internal_program_t(VALUE self, VALUE program) {
   const nk_program_t* prog = program_get(program);
   const ink_program_body_t* body = ink_program_body(prog);
-  bool upgraded = prog->fast_compile_body != NULL;
-  VALUE h = body_fields(upgraded ? prog->fast_compile_body : body);
-  SET(h, "full_compile", upgraded ? body_fields(body) : Qnil);
+  VALUE h = body_fields(body);
+  SET(h, "upgraded", NK_RBOOL(prog->full_compile_ops != NULL && !body->fast_compile));
   RB_GC_GUARD(program);
   return h;
 }
