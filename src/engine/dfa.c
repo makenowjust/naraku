@@ -712,12 +712,7 @@ transition(ink_dfa_t* d, search_t* x, size_t read, uint32_t* cur, uint32_t c, ui
 }
 
 static nk_error_t
-initial(ink_dfa_t* d, search_t* x, size_t read, uint32_t ctx, uint32_t root, uint32_t* out, bool* fits) {
-  if (d->initial_row != UNKNOWN && d->initial_ctx == ctx && d->initial_root == root) {
-    *fits = true;
-    *out = d->initial_row;
-    return NK_SUCCESS;
-  }
+add_initial(ink_dfa_t* d, search_t* x, size_t read, uint32_t ctx, uint32_t root, uint32_t* out, bool* fits) {
   uint32_t index = DEAD;
   nk_error_t err = find_or_add(d, ctx, &root, 1, &index, fits);
   if (err == NK_SUCCESS && !*fits) {
@@ -731,6 +726,16 @@ initial(ink_dfa_t* d, search_t* x, size_t read, uint32_t ctx, uint32_t root, uin
     d->initial_row = *out;
   }
   return err;
+}
+
+static inline nk_error_t
+initial(ink_dfa_t* d, search_t* x, size_t read, uint32_t ctx, uint32_t root, uint32_t* out, bool* fits) {
+  if (d->initial_row != UNKNOWN && d->initial_ctx == ctx && d->initial_root == root) {
+    *fits = true;
+    *out = d->initial_row;
+    return NK_SUCCESS;
+  }
+  return add_initial(d, x, read, ctx, root, out, fits);
 }
 
 // ============================================================================
