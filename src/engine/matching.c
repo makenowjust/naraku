@@ -435,7 +435,7 @@ static bool by_dfa(const ink_program_body_t* prog, const ink_match_state_t* stat
 }
 
 // `*done` is false if the DFA gave up.
-static nk_error_t dfa_search(
+NARAKU_INLINE nk_error_t dfa_search(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
   const uint8_t* str,
