@@ -922,6 +922,22 @@ class CTest < Minitest::Test
     assert C.program_linear_time(new_program('a*b', cache, no_backtrack: true))
   end
 
+  def test_matching_state_upgraded_and_program_release_fast_compile
+    cache = C.encoding_cache_new
+    program = new_program('abc', cache, match_options: PATTERN_OPTIONS[:match_options].merge(upgrade_len: 3))
+    state = C.matching_state_new
+    refute C.matching_state_upgraded(state)
+    assert_equal [1, 4], C.search(program, state, cache, 'xabc', 0).first[:captures]
+    assert C.matching_state_upgraded(state)
+    assert_nil C.program_release_fast_compile(program)
+    assert_equal [1, 4], C.search(program, state, cache, 'xabc', 0).first[:captures]
+    refute C.matching_state_upgraded(state)
+    C.program_free(program)
+    assert_raises(ArgumentError) { C.program_release_fast_compile(program) }
+    C.matching_state_free(state)
+    assert_raises(ArgumentError) { C.matching_state_upgraded(state) }
+  end
+
   def test_pike_stack_limit_on_reusing_the_state
     cache = C.encoding_cache_new
     large = new_program('(**no_backtrack)(a{200})', cache)

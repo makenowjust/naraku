@@ -300,7 +300,7 @@ static void test_no_match_at_a_stop(const void* arg) {
     nk_program_free(prog);
     return;
   }
-  CHECK_EQ(ink_program_upgrade(prog, cache, &full), NK_SUCCESS, "the upgrade");
+  CHECK_EQ(ink_program_upgrade(prog, cache, &full, NULL), NK_SUCCESS, "the upgrade");
   CHECK(ink_program_has_nfa(full), "an NFA, for the Pike VM");
   CHECK(ink_program_has_dfa(full), "a DFA");
   size_t len = 1 + ((size_t)1 << 20);

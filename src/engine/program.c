@@ -1443,9 +1443,17 @@ const ink_program_body_t* ink_program_body(const nk_program_t* prog) {
   return load_body(&prog->body);
 }
 
-nk_error_t ink_program_upgrade(const nk_program_t* prog, nk_encoding_cache_t* cache, const ink_program_body_t** out) {
+nk_error_t ink_program_upgrade(
+  const nk_program_t* prog,
+  nk_encoding_cache_t* cache,
+  const ink_program_body_t** out,
+  bool* out_replaced
+) {
   ink_program_body_t* body = load_body(&prog->body);
   *out = body;
+  if (out_replaced != NULL) {
+    *out_replaced = false;
+  }
   if (!body->fast_compile || prog->full_compile_ops == NULL) {
     return NK_SUCCESS;
   }
@@ -1459,12 +1467,14 @@ nk_error_t ink_program_upgrade(const nk_program_t* prog, nk_encoding_cache_t* ca
   if (err != NK_SUCCESS) {
     return err;
   }
-  // The program does not change but in its body, and the body of the fast
-  // compile is freed with it.
+  // The program does not change but in its body.
   nk_program_t* program = (nk_program_t*)(uintptr_t)prog;
   ink_program_body_t* set = set_body(&program->body, body, made);
   if (set == made) {
     program->fast_compile_body = body;
+    if (out_replaced != NULL) {
+      *out_replaced = true;
+    }
   } else {
     body_free(made);
   }
@@ -1492,6 +1502,11 @@ void nk_program_free(nk_program_t* program) {
   }
 }
 
+void nk_program_release_fast_compile(nk_program_t* program) {
+  body_free(program->fast_compile_body);
+  program->fast_compile_body = NULL;
+}
+
 size_t nk_program_num_captures(const nk_program_t* program) {
   return program->num_captures;
 }
@@ -1499,7 +1514,7 @@ size_t nk_program_num_captures(const nk_program_t* program) {
 // False if a fast compile cannot upgrade.
 bool nk_program_linear_time(const nk_program_t* program) {
   const ink_program_body_t* full;
-  if (ink_program_upgrade(program, NULL, &full) != NK_SUCCESS) {
+  if (ink_program_upgrade(program, NULL, &full, NULL) != NK_SUCCESS) {
     return false;
   }
   return full->memo_linear || full->no_backtrack;

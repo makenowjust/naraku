@@ -203,6 +203,7 @@ struct nk_matching_state {
   bool keeps_deadline;
   /** Whether the matching has upgraded and starts again after the fast compile reached its places too often. */
   bool memo_from_start;
+  bool upgraded;
   ink_pike_buffers_t pike;
   ink_dfa_t dfas[2];
   size_t dfa_limit;

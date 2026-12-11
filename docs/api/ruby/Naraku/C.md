@@ -722,6 +722,14 @@ matching_state_set_match_options(state, options)
 
 [`nk_matching_state_set_match_options`](../../c/naraku/engine.md#nk_matching_state_set_match_options)
 
+### `.matching_state_upgraded`
+
+```ruby
+matching_state_upgraded(state)
+```
+
+[`nk_matching_state_upgraded`](../../c/naraku/engine.md#nk_matching_state_upgraded)
+
 ### `.node_t`
 
 ```ruby
@@ -961,6 +969,14 @@ program_num_captures(program)
 ```
 
 [`nk_program_num_captures`](../../c/naraku/engine.md#nk_program_num_captures)
+
+### `.program_release_fast_compile`
+
+```ruby
+program_release_fast_compile(program)
+```
+
+[`nk_program_release_fast_compile`](../../c/naraku/engine.md#nk_program_release_fast_compile)
 
 ### `.program_size`
 

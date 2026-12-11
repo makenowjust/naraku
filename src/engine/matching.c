@@ -49,6 +49,10 @@ void nk_matching_state_set_interrupt_check(nk_matching_state_t* state, nk_interr
   state->check.interrupt_data = user_data;
 }
 
+bool nk_matching_state_upgraded(const nk_matching_state_t* state) {
+  return state->upgraded;
+}
+
 static size_t stack_bytes(const nk_matching_state_t* state) {
   return state->choices_cap * sizeof(ink_choice_t) + state->trail_cap * sizeof(ink_trail_t) +
          state->regs_cap * sizeof(size_t) + state->memo.stack_cap * sizeof(ink_memo_entry_t);
@@ -247,9 +251,10 @@ static nk_error_t body_for(
   state->program = prog;
   state->keeps_deadline = false;
   state->memo_from_start = false;
+  state->upgraded = false;
   const ink_program_body_t* body = ink_program_body(prog);
   if (body->fast_compile && upgrades(prog, state, len)) {
-    return ink_program_upgrade(prog, cache, out);
+    return ink_program_upgrade(prog, cache, out, &state->upgraded);
   }
   *out = body;
   return NK_SUCCESS;
@@ -430,7 +435,7 @@ nk_error_t ink_match_at(
   if (err != INK_ERR_UPGRADE_NEEDED) {
     return err;
   }
-  err = ink_program_upgrade(prog, cache, &by);
+  err = ink_program_upgrade(prog, cache, &by, &state->upgraded);
   state->keeps_deadline = true;
   state->memo_from_start = true;
   return err != NK_SUCCESS ? err : match_at(by, state, str, len, pos, begin_of_matching, match, matched);
@@ -597,7 +602,7 @@ static nk_error_t search_by_program(
   if (err != INK_ERR_UPGRADE_NEEDED) {
     return err;
   }
-  err = ink_program_upgrade(prog, cache, &by);
+  err = ink_program_upgrade(prog, cache, &by, &state->upgraded);
   state->keeps_deadline = true;
   state->memo_from_start = true;
   return err != NK_SUCCESS ? err
@@ -1020,7 +1025,7 @@ nk_error_t nk_search_backward(
   if (err != INK_ERR_UPGRADE_NEEDED) {
     return err;
   }
-  err = ink_program_upgrade(program, encoding_cache, &by);
+  err = ink_program_upgrade(program, encoding_cache, &by, &state->upgraded);
   state->keeps_deadline = true;
   state->memo_from_start = true;
   return err != NK_SUCCESS ? err : search_backward(by, state, str, len, start, match, out_matched);
