@@ -3,21 +3,18 @@
 
 // A matching that ends within the first interval reaches no interrupt point.
 
+#include <naraku/engine.h>
 #include <naraku/error.h>
-#include <naraku/limits.h>
 
-#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
 typedef struct {
-  nk_clock_t clock;
-  void* clock_data;
-  nk_interrupt_check_t interrupt_check;
-  void* interrupt_data;
+  /** Those of the call, or NULL for none. */
+  const nk_match_settings_t* settings;
   uint64_t timeout_ns;
+  /** 0 until the first read of the clock. */
   uint64_t deadline;
-  bool has_deadline;
   size_t reached;
 } ink_interrupt_point_t;
 
@@ -31,7 +28,6 @@ typedef struct {
 
 static inline void ink_interrupt_point_begin(ink_interrupt_point_t* interrupt_point) {
   interrupt_point->deadline = 0;
-  interrupt_point->has_deadline = false;
 }
 
 /** The first read of the clock sets the deadline. */

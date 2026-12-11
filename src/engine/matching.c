@@ -76,11 +76,8 @@ static void begin_call(
     state->program = prog;
   }
   state->memo.limit = limits->max_memo_table_size;
+  state->interrupt_point.settings = settings;
   state->interrupt_point.timeout_ns = limits->match_timeout_ns;
-  state->interrupt_point.clock = settings != NULL ? settings->clock : NULL;
-  state->interrupt_point.clock_data = settings != NULL ? settings->clock_data : NULL;
-  state->interrupt_point.interrupt_check = settings != NULL ? settings->interrupt_check : NULL;
-  state->interrupt_point.interrupt_data = settings != NULL ? settings->interrupt_data : NULL;
   state->memo_table = options_of(prog, settings)->memo_table;
 }
 
@@ -121,17 +118,20 @@ static void begin_matching(ink_match_state_t* state) {
 
 nk_error_t ink_interrupt_point(ink_interrupt_point_t* interrupt_point) {
   interrupt_point->reached++;
-  if (interrupt_point->interrupt_check != NULL && interrupt_point->interrupt_check(interrupt_point->interrupt_data)) {
-    return NK_ERR_MATCH_INTERRUPTED;
-  }
-  if (interrupt_point->clock == NULL || interrupt_point->timeout_ns == 0) {
+  const nk_match_settings_t* settings = interrupt_point->settings;
+  if (settings == NULL) {
     return NK_SUCCESS;
   }
-  uint64_t now = interrupt_point->clock(interrupt_point->clock_data);
-  if (!interrupt_point->has_deadline) {
+  if (settings->interrupt_check != NULL && settings->interrupt_check(settings->interrupt_data)) {
+    return NK_ERR_MATCH_INTERRUPTED;
+  }
+  if (settings->clock == NULL || interrupt_point->timeout_ns == 0) {
+    return NK_SUCCESS;
+  }
+  uint64_t now = settings->clock(settings->clock_data);
+  if (interrupt_point->deadline == 0) {
     interrupt_point->deadline =
       now > UINT64_MAX - interrupt_point->timeout_ns ? UINT64_MAX : now + interrupt_point->timeout_ns;
-    interrupt_point->has_deadline = true;
     return NK_SUCCESS;
   }
   return now > interrupt_point->deadline ? NK_ERR_MATCH_TIMEOUT : NK_SUCCESS;
