@@ -79,7 +79,7 @@ static VALUE program_alloc(VALUE klass) {
   return obj;
 }
 
-static const nk_program_t* program_get(VALUE obj) {
+static nk_program_t* program_get(VALUE obj) {
   program_data_t* data = (program_data_t*)rb_check_typeddata(obj, &program_type);
   if (data->prog == NULL) {
     rb_raise(rb_eArgError, "the program is not made");
@@ -413,6 +413,11 @@ static VALUE c_program_free(VALUE self, VALUE program) {
   program_data_t* data = (program_data_t*)rb_check_typeddata(program, &program_type);
   nk_program_free(data->prog);
   data->prog = NULL;
+  return Qnil;
+}
+
+static VALUE c_program_release_fast_compile(VALUE self, VALUE program) {
+  nk_program_release_fast_compile(program_get(program));
   return Qnil;
 }
 
@@ -876,21 +881,21 @@ static VALUE body_fields(const ink_program_body_t* prog) {
   return h;
 }
 
-// Those of the first body, with those of the body of the full compile at
-// `full_compile` once the program is upgraded.
+// Those of the body that the matchings use now.
 static VALUE c_internal_program_t(VALUE self, VALUE program) {
   const nk_program_t* prog = program_get(program);
   const ink_program_body_t* body = ink_program_body(prog);
-  bool upgraded = prog->fast_compile_body != NULL;
-  VALUE h = body_fields(upgraded ? prog->fast_compile_body : body);
-  SET(h, "full_compile", upgraded ? body_fields(body) : Qnil);
+  VALUE h = body_fields(body);
+  SET(h, "upgraded", NK_RBOOL(prog->full_compile_ops != NULL && !body->fast_compile));
   RB_GC_GUARD(program);
   return h;
 }
 
 static VALUE c_internal_program_upgrade(VALUE self, VALUE program, VALUE encoding_cache) {
   const ink_program_body_t* full;
-  naraku_c_check_error(ink_program_upgrade(program_get(program), naraku_c_encoding_cache_get(encoding_cache), &full));
+  naraku_c_check_error(
+    ink_program_upgrade(program_get(program), naraku_c_encoding_cache_get(encoding_cache), &full, NULL)
+  );
   RB_GC_GUARD(program);
   RB_GC_GUARD(encoding_cache);
   return Qnil;
@@ -1001,6 +1006,10 @@ static VALUE c_matching_state_set_interrupt_check(VALUE self, VALUE state, VALUE
     nk_matching_state_set_interrupt_check(data->state, interrupt_check_of_state, data);
   }
   return Qnil;
+}
+
+static VALUE c_matching_state_upgraded(VALUE self, VALUE state) {
+  return NK_RBOOL(nk_matching_state_upgraded(matching_state_get(state)->state));
 }
 
 static VALUE c_internal_matching_state_set_memo_mode(VALUE self, VALUE state, VALUE mode) {
@@ -1233,6 +1242,7 @@ void Init_naraku_engine(void) {
   rb_define_module_function(mC, "pattern_group_number", c_pattern_group_number, 3);
   rb_define_module_function(mC, "program_new", c_program_new, 3);
   rb_define_module_function(mC, "program_free", c_program_free, 1);
+  rb_define_module_function(mC, "program_release_fast_compile", c_program_release_fast_compile, 1);
   rb_define_module_function(mC, "program_num_captures", c_program_num_captures, 1);
   rb_define_module_function(mC, "program_linear_time", c_program_linear_time, 1);
   rb_define_module_function(mC, "program_size", c_program_size, 1);
@@ -1244,6 +1254,7 @@ void Init_naraku_engine(void) {
   rb_define_module_function(mC, "matching_state_set_match_options", c_matching_state_set_match_options, 2);
   rb_define_module_function(mC, "matching_state_set_clock", c_matching_state_set_clock, 2);
   rb_define_module_function(mC, "matching_state_set_interrupt_check", c_matching_state_set_interrupt_check, 2);
+  rb_define_module_function(mC, "matching_state_upgraded", c_matching_state_upgraded, 1);
   rb_define_module_function(mC, "search", c_search, 5);
   rb_define_module_function(mC, "search_exists", c_search_exists, 5);
   rb_define_module_function(mC, "search_next", c_search_next, 5);

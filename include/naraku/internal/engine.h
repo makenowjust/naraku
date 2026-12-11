@@ -496,7 +496,9 @@ struct nk_program {
   nk_match_options_t match_options;
   /** Read and set atomically: an upgrade replaces the body of the fast compile with that of the full compile. */
   ink_program_body_t* body;
-  /** The body of the fast compile after an upgrade, which the matchings begun before it may read; freed with this one.
+  /**
+   * The body of the fast compile after an upgrade, which the matchings begun
+   * before it may read; freed by `nk_program_release_fast_compile` or with this one.
    */
   ink_program_body_t* fast_compile_body;
   /** NULL if a fast compile cannot make its full compile. */
@@ -523,8 +525,14 @@ void ink_program_set_full_compile_ops(nk_program_t* prog, const ink_full_compile
  * Upgrades `prog` to the body of its full compile, made with `cache` (or a
  * cache of its own if it is NULL) at the first upgrade and then shared by the
  * threads; the body of `prog` if it is not a fast compile or has no compiler.
+ * `*out_replaced` (if not NULL) is whether this call replaced the body.
  */
-nk_error_t ink_program_upgrade(const nk_program_t* prog, nk_encoding_cache_t* cache, const ink_program_body_t** out);
+nk_error_t ink_program_upgrade(
+  const nk_program_t* prog,
+  nk_encoding_cache_t* cache,
+  const ink_program_body_t** out,
+  bool* out_replaced
+);
 
 /** Adds `ticks` to those of a fast compile, from any thread. */
 void ink_program_add_ticks(const nk_program_t* prog, size_t ticks);

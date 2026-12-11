@@ -283,10 +283,10 @@ module Naraku
     def size = C.program_size(@program)
 
     # Whether the program is a fast compile, and upgrades to its full compile when it needs to.
-    def fast_compile? = Internal.program_t(@program)[:fast_compile] # :nodoc:
+    def fast_compile? = Internal.program_t(@program).values_at(:fast_compile, :upgraded).any? # :nodoc:
 
     # Whether a matching has upgraded the fast compile.
-    def upgraded? = !Internal.program_t(@program)[:full_compile].nil? # :nodoc:
+    def upgraded? = Internal.program_t(@program)[:upgraded] # :nodoc:
 
     # Upgrades the fast compile to its full compile, by which the matchings go
     # on from then.
@@ -318,8 +318,7 @@ module Naraku
 
     def full_compile_t
       upgrade
-      fields = Internal.program_t(@program)
-      fields[:full_compile] || fields
+      Internal.program_t(@program)
     end
 
     def run(result)

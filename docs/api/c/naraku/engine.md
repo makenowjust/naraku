@@ -234,6 +234,16 @@ void nk_program_free(nk_program_t* program);
 
 Frees the program.
 
+## `nk_program_release_fast_compile`
+
+```c
+void nk_program_release_fast_compile(nk_program_t* program);
+```
+
+Frees the body of the fast compile that an upgrade has replaced, and does
+nothing if there is none. The caller ensures that no matching begun before the
+upgrade is still running.
+
 ## `nk_program_num_captures`
 
 ```c
@@ -332,6 +342,15 @@ void nk_matching_state_set_interrupt_check(nk_matching_state_t* state, nk_interr
 ```
 
 Sets the interrupt check called at the check points, NULL for none.
+
+## `nk_matching_state_upgraded`
+
+```c
+bool nk_matching_state_upgraded(const nk_matching_state_t* state);
+```
+
+Returns whether the last matching by the state upgraded its program, false if
+another matching had replaced the fast compile first.
 
 ## `nk_search`
 
