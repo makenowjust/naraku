@@ -12,15 +12,10 @@
 
 #include <string.h>
 
-static void free_block(ink_pike_buffers_t* buf) {
+void ink_pike_buffers_free(ink_pike_buffers_t* buf) {
   if (buf->bytes != 0) {
     NARAKU_XFREE_SIZED(buf->marks[0], buf->bytes);
   }
-}
-
-void ink_pike_buffers_free(ink_pike_buffers_t* buf) {
-  free_block(buf);
-  memset(buf, 0, sizeof(*buf));
 }
 
 static void free_table(ink_pike_classes_t* classes) {
@@ -78,7 +73,7 @@ static nk_error_t reserve(ink_pike_buffers_t* buf, size_t states, size_t slots, 
   if (block == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  free_block(buf);
+  ink_pike_buffers_free(buf);
   for (int l = 0; l < 2; l++) {
     buf->marks[l] = (uint32_t*)(void*)(block + marks_at[l]);
     buf->threads[l] = (ink_pike_thread_t*)(void*)(block + threads_at[l]);

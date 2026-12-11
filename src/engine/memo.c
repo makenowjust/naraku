@@ -46,12 +46,28 @@ void ink_memo_clear(ink_match_state_t* state) {
 }
 
 void ink_memo_free(ink_match_state_t* state) {
-  ink_memo_clear(state);
-  NARAKU_XFREE_SIZED(state->memo.chunks, state->memo.chunks_cap * sizeof(uint64_t*));
-  NARAKU_XFREE_SIZED(state->memo.stack, state->memo.stack_cap * sizeof(ink_memo_entry_t));
-  NARAKU_XFREE_SIZED(state->memo.slots, state->memo.slots_cap * sizeof(ink_memo_slot_t));
-  NARAKU_XFREE_SIZED(state->memo.values, state->memo.values_cap * sizeof(size_t));
-  NARAKU_XFREE_SIZED(state->memo.scratch, state->memo.scratch_cap * sizeof(size_t));
+  ink_memo_table_t* memo = &state->memo;
+  if (memo->chunks != NULL) {
+    size_t bytes = memo->chunk_words * sizeof(uint64_t);
+    for (size_t c = memo->lo; c < memo->hi; c++) {
+      if (memo->chunks[c] != NULL) {
+        NARAKU_XFREE_SIZED(memo->chunks[c], bytes);
+      }
+    }
+    NARAKU_XFREE_SIZED(memo->chunks, memo->chunks_cap * sizeof(uint64_t*));
+  }
+  if (memo->stack != NULL) {
+    NARAKU_XFREE_SIZED(memo->stack, memo->stack_cap * sizeof(ink_memo_entry_t));
+  }
+  if (memo->slots != NULL) {
+    NARAKU_XFREE_SIZED(memo->slots, memo->slots_cap * sizeof(ink_memo_slot_t));
+  }
+  if (memo->values != NULL) {
+    NARAKU_XFREE_SIZED(memo->values, memo->values_cap * sizeof(size_t));
+  }
+  if (memo->scratch != NULL) {
+    NARAKU_XFREE_SIZED(memo->scratch, memo->scratch_cap * sizeof(size_t));
+  }
 }
 
 void ink_memo_stop(ink_match_state_t* state) {
@@ -736,10 +752,15 @@ static void absences_clear(ink_match_state_t* state) {
 
 void ink_absences_free(ink_match_state_t* state) {
   ink_absences_t* a = &state->absences;
-  absences_clear(state);
+  if (a->tables == NULL) {
+    return;
+  }
+  for (size_t k = 0; k < a->cap; k++) {
+    if (a->tables[k].ends != NULL) {
+      NARAKU_XFREE_SIZED(a->tables[k].ends, (a->len + 1) * sizeof(size_t));
+    }
+  }
   NARAKU_XFREE_SIZED(a->tables, a->cap * sizeof(ink_absence_table_t));
-  a->tables = NULL;
-  a->cap = 0;
 }
 
 void ink_absences_begin_search(

@@ -37,7 +37,7 @@ static bool in_state(const ink_match_state_t* state, const void* items) {
 }
 
 static void free_stack(const ink_match_state_t* state, void* items, size_t bytes) {
-  if (!in_state(state, items)) {
+  if (items != NULL && !in_state(state, items)) {
     NARAKU_XFREE_SIZED(items, bytes);
   }
 }
@@ -180,6 +180,12 @@ uint32_t ink_match_state_engines_used(const nk_match_state_t* state) {
   return ink_match_state_of_const(state)->engines_used;
 }
 
+static void free_if_any(void* items, size_t bytes) {
+  if (items != NULL) {
+    NARAKU_XFREE_SIZED(items, bytes);
+  }
+}
+
 void nk_match_state_destroy(nk_match_state_t* match_state) {
   ink_match_state_t* state = ink_match_state_of(match_state);
   ink_memo_free(state);
@@ -188,14 +194,20 @@ void nk_match_state_destroy(nk_match_state_t* match_state) {
   free_stack(state, state->trail, state->trail_cap * sizeof(ink_trail_t));
   free_stack(state, state->regs, state->regs_cap * sizeof(size_t));
   for (size_t m = 0; m < 2; m++) {
-    NARAKU_XFREE_SIZED(state->grapheme_bits[m], state->grapheme_bits_cap[m] * sizeof(uint64_t));
+    free_if_any(state->grapheme_bits[m], state->grapheme_bits_cap[m] * sizeof(uint64_t));
   }
-  NARAKU_XFREE_SIZED(state->head_bits, state->head_bits_cap * sizeof(uint64_t));
-  NARAKU_XFREE_SIZED(state->back_marks, state->back_marks_cap * sizeof(size_t));
-  NARAKU_XFREE_SIZED(state->back_bits, state->back_bits_cap * sizeof(uint64_t));
-  ink_pike_buffers_free(&state->pike);
-  ink_dfa_work_free(&state->dfa_work);
-  free_own_program_cache(state);
+  free_if_any(state->head_bits, state->head_bits_cap * sizeof(uint64_t));
+  free_if_any(state->back_marks, state->back_marks_cap * sizeof(size_t));
+  free_if_any(state->back_bits, state->back_bits_cap * sizeof(uint64_t));
+  if (state->pike.bytes != 0) {
+    ink_pike_buffers_free(&state->pike);
+  }
+  if (state->dfa_work.num_nfa_states > 0) {
+    ink_dfa_work_free(&state->dfa_work);
+  }
+  if (state->owns_program_cache) {
+    nk_program_cache_free(state->program_cache);
+  }
 }
 
 nk_error_t
