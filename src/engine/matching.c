@@ -114,27 +114,8 @@ static void begin_interrupt_points(ink_match_state_t* state) {
   }
 }
 
-static void begin_matching(const ink_program_body_t* prog, ink_match_state_t* state) {
+static void begin_matching(ink_match_state_t* state) {
   begin_interrupt_points(state);
-  switch (state->memo_table) {
-    case NK_MEMO_TABLE_STRATEGY_KEEP_ALL:
-      state->memo.keeps = true;
-      state->memo.off = false;
-      break;
-    case NK_MEMO_TABLE_STRATEGY_EVICT:
-      state->memo.keeps = false;
-      state->memo.off = false;
-      break;
-    case NK_MEMO_TABLE_STRATEGY_NONE:
-      state->memo.keeps = false;
-      state->memo.off = true;
-      break;
-    case NK_MEMO_TABLE_STRATEGY_AUTO:
-    default:
-      state->memo.keeps = prog->memo_linear;
-      state->memo.off = false;
-      break;
-  }
   state->engines_used = 0;
 }
 
@@ -556,7 +537,7 @@ static nk_error_t match_at(
   if (pos > len) {
     return NK_SUCCESS;
   }
-  begin_matching(prog, state);
+  begin_matching(state);
   return match_from(prog, state, str, len, pos, begin_of_matching, false, match, matched);
 }
 
@@ -732,7 +713,7 @@ static nk_error_t search_from(
   if (by_no_engine(prog, state)) {
     return search_by_no_engine(prog, state, str, len, start, match, matched);
   }
-  begin_matching(prog, state);
+  begin_matching(state);
   return search(prog, state, str, len, start, begin_of_matching, again, match, matched);
 }
 
@@ -1167,7 +1148,7 @@ static nk_error_t search_backward(
   if (err != NK_SUCCESS) {
     return err;
   }
-  begin_matching(program, state);
+  begin_matching(state);
   nk_scheme_t s = program->enc->scheme;
   back_cursor_t c = {
     .prog = program,

@@ -2374,7 +2374,30 @@ static bool uses_absences(const ink_program_body_t* prog) {
   return prog->num_shortest_matches > 0 && prog->memo_all_keys > 0;
 }
 
+static void begin_memo(const ink_program_body_t* prog, ink_match_state_t* state) {
+  switch (state->memo_table) {
+    case NK_MEMO_TABLE_STRATEGY_KEEP_ALL:
+      state->memo.keeps = true;
+      state->memo.off = false;
+      break;
+    case NK_MEMO_TABLE_STRATEGY_EVICT:
+      state->memo.keeps = false;
+      state->memo.off = false;
+      break;
+    case NK_MEMO_TABLE_STRATEGY_NONE:
+      state->memo.keeps = false;
+      state->memo.off = true;
+      break;
+    case NK_MEMO_TABLE_STRATEGY_AUTO:
+    default:
+      state->memo.keeps = prog->memo_linear;
+      state->memo.off = false;
+      break;
+  }
+}
+
 static nk_error_t prepare(const ink_program_body_t* prog, ink_match_state_t* state) {
+  begin_memo(prog, state);
   if (state->regs_cap < prog->layout.total) {
     return ink_match_state_reserve(state, (void**)&state->regs, &state->regs_cap, prog->layout.total, sizeof(size_t));
   }
