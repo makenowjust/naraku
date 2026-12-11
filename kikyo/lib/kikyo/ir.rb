@@ -213,7 +213,7 @@ module Kikyo
       def fallible? = function.fallible?
     end
     CStruct = Data.define(:object, :type, :node)
-    CArrayField = Data.define(:base, :field, :type, :node) do
+    CArrayField = Data.define(:base, :field, :len_field, :type, :node) do
       def length = base.type.field_type(field).length
     end
     # A view of the bytes of the String, not a copy.

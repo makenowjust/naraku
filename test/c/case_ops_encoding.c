@@ -709,12 +709,10 @@ static nk_error_t lookup_char_name(
   nk_error_t err = nk_encoding_char_name_lookup(enc, m, exact, len, out);
   free(exact);
   if (err == NK_SUCCESS) {
-    nk_strings_t strings = nk_char_name_strings(out);
-    uint32_t count = out->string[0];
+    size_t count = out->codes_len;
     CHECK(
-      count >= 1 && count <= NK_MAX_CHAR_NAME_CODES && strings.count == 1 && strings.size == 1 + (size_t)count &&
-        strings.data == out->string && (out->kind == NK_CHAR_NAME_SEQUENCE) == (count > 1),
-      "the codes of %s: kind %d, %u codes",
+      count >= 1 && count <= NK_CHAR_NAME_MAX_CODES && (out->kind == NK_CHAR_NAME_SEQUENCE) == (count > 1),
+      "the codes of %s: kind %d, %zu codes",
       token,
       (int)out->kind,
       count
@@ -734,8 +732,8 @@ static void char_name_result(case_call_t* call, nk_error_t err, const nk_char_na
   if (with_kind) {
     case_result_word(call, NULL, char_name->kind == NK_CHAR_NAME_SEQUENCE ? "sequence" : "char");
   }
-  for (uint32_t i = 0; i < char_name->string[0] && i < NK_MAX_CHAR_NAME_CODES; i++) {
-    case_result_code(call, NULL, char_name->string[1 + i]);
+  for (size_t i = 0; i < char_name->codes_len && i < NK_CHAR_NAME_MAX_CODES; i++) {
+    case_result_code(call, NULL, char_name->codes[i]);
   }
 }
 

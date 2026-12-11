@@ -45,9 +45,6 @@ ink_names_char_name_t ink_names_char_name(
   bool string_escapes
 ) {
   nk_error_t err;
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_names_char_name_t returned = (ink_names_char_name_t){0};
   nk_pbuf_t name_buf =
     (nk_pbuf_t){.type = NK_PBUF_VIEW, .cap = 0, .bytes = name->items, .bytes_end = ink_u8_array_at(name, name->len)};
   nk_char_name_t found = (nk_char_name_t){0};
@@ -56,11 +53,8 @@ ink_names_char_name_t ink_names_char_name(
     nk_error_t e = err;
     ink_compiler_error(compiler, e, name_offset, name_length);
   }
-  ink_u32_array_t* string = ink_u32_array_from(compiler, scratch, found.string, 5);
-  ink_u32_array_t* part = ink_u32_array_slice(compiler, arena, string, 1, string->items[0]);
-  returned = (ink_names_char_name_t){.kind = found.kind, .codes = part};
-  ink_arena_release(scratch, scratch_mark);
-  return returned;
+  ink_u32_array_t* codes = ink_u32_array_from(compiler, arena, found.codes, found.codes_len);
+  return (ink_names_char_name_t){.kind = found.kind, .codes = codes};
 }
 
 uint32_t ink_names_range_end(

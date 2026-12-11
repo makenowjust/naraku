@@ -59,8 +59,7 @@ VALUE naraku_encoding_value(const nk_encoding_t* enc);
 // The cache is not freed.
 nk_encoding_cache_t* naraku_c_encoding_cache_get(VALUE obj);
 
-// `string` of `nk_char_name_t` is an Array of its `1 + NK_MAX_CHAR_NAME_CODES`
-// elements.
+// `codes` of `nk_char_name_t` is an Array of its `codes_len` codes.
 VALUE naraku_c_prop_name_new(const nk_prop_name_t* prop);
 VALUE naraku_c_char_name_new(const nk_char_name_t* char_name);
 

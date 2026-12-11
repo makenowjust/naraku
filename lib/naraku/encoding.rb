@@ -131,7 +131,7 @@ module Naraku
       # capacity.
     end
 
-    # A property that a name of `\p{...}` names (`nk_prop_name_t`).
+    # The property of a `\p{...}` name (`nk_prop_name_t`).
     PropName = Data.define(:kind, :char_prop, :string_prop)
 
     class PropName
@@ -151,7 +151,8 @@ module Naraku
       # A value of `nk_string_prop_t`, or `nil`.
     end
 
-    # The characters that a name of `\N{...}` names (`nk_char_name_t`).
+    # The codes of the character or the named character sequence of a `\N{...}`
+    # name (`nk_char_name_t`).
     CharName = Data.define(:kind, :codes)
 
     class CharName
@@ -548,7 +549,7 @@ module Naraku
     # a name that the charset cannot give.
     def char_name_lookup(name, mode: :compat)
       char_name = C.encoding_char_name_lookup(@c_encoding, charset_mode(mode), name)
-      CharName.new(kind: char_name[:kind] == C::CHAR_NAME_CHAR ? :char : :sequence, codes: C.char_name_strings(char_name).first)
+      CharName.new(kind: char_name[:kind] == C::CHAR_NAME_CHAR ? :char : :sequence, codes: char_name[:codes])
     end
 
     # How the charset of `mode` has the property of strings `string_prop`

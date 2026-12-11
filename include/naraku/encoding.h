@@ -187,13 +187,13 @@ typedef uint32_t nk_char_prop_t;
  */
 typedef uint32_t nk_string_prop_t;
 
-/** The kind of property a name names. */
+/** Whether a `\p{...}` name is of a property of characters or of strings. */
 typedef enum {
   NK_PROP_NAME_CHAR = 0,
   NK_PROP_NAME_STRING = 1,
 } nk_prop_name_kind_t;
 
-/** The property a name names; the field of the other kind is 0. */
+/** The property of a `\p{...}` name; the field of the other kind is 0. */
 typedef struct {
   nk_prop_name_kind_t kind;
   nk_char_prop_t char_prop;
@@ -362,29 +362,21 @@ nk_error_t nk_encoding_string_prop_strings_cached(
 //
 // ============================================================================
 
-/** What a name of `nk_encoding_char_name_lookup` names. */
+/** Whether a `\N{...}` name is of a character or of a named character sequence. */
 typedef enum {
   NK_CHAR_NAME_CHAR = 0,
   NK_CHAR_NAME_SEQUENCE = 1,
 } nk_char_name_kind_t;
 
-/** The largest number of the characters a name names. */
-#define NK_MAX_CHAR_NAME_CODES 4
+/** The maximum length of `codes` of `nk_char_name_t`. */
+#define NK_CHAR_NAME_MAX_CODES 4
 
-/**
- * The characters a name names, as codes of an encoding: `string` is one
- * string of `nk_strings_t`.
- */
+/** The codes of the character or the named character sequence of a `\N{...}` name. */
 typedef struct {
   nk_char_name_kind_t kind;
-  uint32_t string[1 + NK_MAX_CHAR_NAME_CODES];
+  uint32_t codes[NK_CHAR_NAME_MAX_CODES];
+  size_t codes_len;
 } nk_char_name_t;
-
-/** The codes of `char_name` as a list of one string, pointing into `char_name`. */
-NARAKU_INLINE nk_strings_t nk_char_name_strings(const nk_char_name_t* char_name) {
-  nk_strings_t strings = {1, 1 + (size_t)char_name->string[0], char_name->string};
-  return strings;
-}
 
 /**
  * Looks up a character or a named character sequence by its name (as in

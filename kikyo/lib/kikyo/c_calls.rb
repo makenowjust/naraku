@@ -34,8 +34,9 @@ module Kikyo
         Call.new(array_fn(ir.type, :slice), [text('compiler'), arena_for(ir), value(ir.array), value(ir.start), value(ir.length)])
       when IR::CArrayField
         base = c_struct_pointer(ir.base)
-        items = base ? "#{operand(base, PRIMARY)}->#{ir.field}" : "#{operand(value(ir.base), PRIMARY)}.#{ir.field}"
-        Call.new(array_fn(ir.type, :from), [text('compiler'), arena_for(ir), text(items), text(ir.length.to_s)])
+        member = base ? "#{operand(base, PRIMARY)}->" : "#{operand(value(ir.base), PRIMARY)}."
+        length = ir.len_field ? "#{member}#{ir.len_field}" : ir.length.to_s
+        Call.new(array_fn(ir.type, :from), [text('compiler'), arena_for(ir), text("#{member}#{ir.field}"), text(length)])
       end
     end
 

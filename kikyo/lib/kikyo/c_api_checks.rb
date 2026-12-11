@@ -139,7 +139,11 @@ module Kikyo
       raise error(node, "#{record.c} has no field #{field}") unless record.fields.include?(field)
 
       type = record.field_type(field)
-      return IR::CArrayField.new(base, field, Types::Array.new(type.elem), node) if type.is_a?(Types::FixedArray)
+      array_field, len_field = CApi::Mapping::ARRAY_FIELD_LENGTHS[record.c]&.map(&:to_sym)
+      if type.is_a?(Types::FixedArray)
+        return IR::CArrayField.new(base, field, field == array_field ? len_field : nil, Types::Array.new(type.elem), node)
+      end
+      raise error(node, "the field #{field} of #{record.c} is the size of #{array_field}, struct[:#{array_field}].size") if field == len_field
 
       c_field_type(record, field, node)
       IR::Member.new(base, field, node)

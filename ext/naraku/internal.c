@@ -31,7 +31,7 @@ static VALUE c_internal_lookup_char_name(VALUE self, VALUE enc, VALUE mode, VALU
     .bytes = NARAKU_BYTES_PTR(name_buf),
     .bytes_end = NARAKU_BYTES_PTR(name_buf) + NARAKU_BYTES_LEN(name_buf),
   };
-  nk_char_name_t char_name = {NK_CHAR_NAME_CHAR, {0}};
+  nk_char_name_t char_name = {NK_CHAR_NAME_CHAR, {0}, 0};
   nk_error_t err = ink_lookup_char_name(encoding, m, RTEST(string_escapes), &name, &char_name);
   RB_GC_GUARD(name_buf);
   naraku_c_check_error(err);

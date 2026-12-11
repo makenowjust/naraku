@@ -184,10 +184,10 @@ static bool exact_target(const char* name, nk_char_name_t* out) {
          NK_SUCCESS;
 }
 
-// The codes after the count are not set.
+// The codes after `codes_len` are not set.
 static bool same_codes(const nk_char_name_t* a, const nk_char_name_t* b) {
-  return a->kind == b->kind && a->string[0] == b->string[0] && a->string[0] <= NK_MAX_CHAR_NAME_CODES &&
-         memcmp(a->string + 1, b->string + 1, a->string[0] * sizeof(uint32_t)) == 0;
+  return a->kind == b->kind && a->codes_len == b->codes_len && a->codes_len <= NK_CHAR_NAME_MAX_CODES &&
+         memcmp(a->codes, b->codes, a->codes_len * sizeof(uint32_t)) == 0;
 }
 
 static const char* const HANGUL_PREFIX = "hangulsyllable";
@@ -208,7 +208,7 @@ static key_table_t all_keys(void) {
       &cap,
       name,
       r == CHAR_NAME_HYPHEN_KEPT_RECORD,
-      sequence ? 0 : target.string[1],
+      sequence ? 0 : target.codes[0],
       sequence ? (int32_t)r : -1
     );
   }
@@ -294,12 +294,12 @@ static void check_against_keys(const key_table_t* table, const char* name, size_
     );
   } else {
     CHECK(
-      got.kind == NK_CHAR_NAME_CHAR && got.string[0] == 1 && got.string[1] == found->code,
+      got.kind == NK_CHAR_NAME_CHAR && got.codes_len == 1 && got.codes[0] == found->code,
       "\"%.*s\": kind %d, U+%04X (expected U+%04X)",
       (int)n,
       name,
       (int)got.kind,
-      got.string[1],
+      got.codes[0],
       found->code
     );
   }
@@ -446,7 +446,7 @@ static void test_pattern_ranges(const void* arg) {
           in = in || (code >= CHAR_NAME_PATTERN_RANGES[2 * s] && code <= CHAR_NAME_PATTERN_RANGES[2 * s + 1]);
         }
         if (in) {
-          CHECK(err == NK_SUCCESS && got.string[0] == 1 && got.string[1] == code, "%s: %d", name, (int)err);
+          CHECK(err == NK_SUCCESS && got.codes_len == 1 && got.codes[0] == code, "%s: %d", name, (int)err);
         } else {
           CHECK(err == NK_ERR_INVALID_CHAR_NAME, "%s is found: %d", name, (int)err);
         }

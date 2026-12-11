@@ -100,9 +100,8 @@ static void check_char(const test_encoding_t* te, nk_charset_mode_t m, const uin
   bool unicode_codes = (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_UNICODE_CODES) != 0;
   if (unicode_codes) {
     CHECK(
-      err == base_err &&
-        (err != NK_SUCCESS || (got.kind == base.kind && got.string[0] == base.string[0] &&
-                               memcmp(got.string, base.string, (1 + base.string[0]) * sizeof(uint32_t)) == 0)),
+      err == base_err && (err != NK_SUCCESS || (got.kind == base.kind && got.codes_len == base.codes_len &&
+                                                memcmp(got.codes, base.codes, base.codes_len * sizeof(uint32_t)) == 0)),
       "%s: %d, not as in UTF-8 (%d)",
       te->name,
       (int)err,
@@ -119,7 +118,7 @@ static void check_char(const test_encoding_t* te, nk_charset_mode_t m, const uin
     return;
   }
   test_buf_t text = {NULL, 0, 0};
-  bool encodable = test_unicode_to_text(enc, base.string + 1, base.string[0], &text);
+  bool encodable = test_unicode_to_text(enc, base.codes, base.codes_len, &text);
   test_buf_free(&text);
   if (!CHECK(
         err == (encodable ? NK_SUCCESS : NK_ERR_CHAR_NAME_NOT_IN_ENCODING),
@@ -134,23 +133,23 @@ static void check_char(const test_encoding_t* te, nk_charset_mode_t m, const uin
     return;
   }
   CHECK(
-    got.kind == base.kind && got.string[0] == base.string[0],
-    "%s: kind %d, %u codes",
+    got.kind == base.kind && got.codes_len == base.codes_len,
+    "%s: kind %d, %zu codes",
     te->name,
     (int)got.kind,
-    got.string[0]
+    got.codes_len
   );
-  for (size_t i = 0; i < got.string[0] && i < NK_MAX_CHAR_NAME_CODES; i++) {
+  for (size_t i = 0; i < got.codes_len && i < NK_CHAR_NAME_MAX_CODES; i++) {
     uint8_t bytes[NK_SCHEME_MAX_CHAR_LEN];
-    size_t len = test_encode(enc->scheme, got.string[1 + i], bytes, sizeof(bytes));
+    size_t len = test_encode(enc->scheme, got.codes[i], bytes, sizeof(bytes));
     uint32_t chars[4];
     size_t count = len > 0 ? test_text_to_unicode(enc, m, bytes, len, chars, 4) : 0;
     CHECK(
-      count == 1 && chars[0] == base.string[1 + i],
+      count == 1 && chars[0] == base.codes[i],
       "%s: the code %X of U+%04X is %zu characters from U+%04X",
       te->name,
-      got.string[1 + i],
-      base.string[1 + i],
+      got.codes[i],
+      base.codes[i],
       count,
       count > 0 ? chars[0] : 0
     );

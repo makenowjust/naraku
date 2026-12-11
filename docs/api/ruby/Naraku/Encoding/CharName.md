@@ -4,7 +4,8 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/encoding.rb`.
 
-The characters that a name of `\N{...}` names ([`nk_char_name_t`](../../../c/naraku/encoding.md#nk_char_name_t)).
+The codes of the character or the named character sequence of a `\N{...}`
+name ([`nk_char_name_t`](../../../c/naraku/encoding.md#nk_char_name_t)).
 
 ## Instance methods
 
