@@ -191,7 +191,6 @@ struct ink_match_state {
   size_t stack_limit;
   ink_interrupt_point_t interrupt_point;
   ink_memo_state_t memo;
-  /** The visits of the memo locations left before the memo table is used, or before a fast compile upgrades. */
   size_t visits_left;
   size_t visits;
   ink_dfa_work_t dfa_work;

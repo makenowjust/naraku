@@ -143,7 +143,6 @@ typedef struct {
 
 void ink_dfa_free(ink_dfa_t* dfa);
 
-/** The head of the block of its arrays. */
 typedef struct {
   uint32_t* marks;
   uint32_t* list;

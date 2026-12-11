@@ -10,7 +10,6 @@
 #include <stdint.h>
 
 typedef struct {
-  /** Those of the call, or NULL for none. */
   const nk_match_settings_t* settings;
   uint64_t timeout_ns;
   /** 0 until the first read of the clock. */

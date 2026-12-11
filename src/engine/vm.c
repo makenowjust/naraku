@@ -2369,7 +2369,6 @@ error:
 //
 // ============================================================================
 
-// The tables of the absence operators are used only with the memo table.
 static bool uses_absences(const ink_program_body_t* prog) {
   return prog->num_shortest_matches > 0 && prog->memo_all_keys > 0;
 }
