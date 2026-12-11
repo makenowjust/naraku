@@ -372,13 +372,6 @@ typedef struct {
   void (*free)(void* source);
 } ink_full_compile_ops_t;
 
-#if defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)
-/** Whether the compiler makes fast compiles, whose full compiles the threads share by atomic pointers. */
-#define INK_FAST_COMPILE 1
-#else
-#define INK_FAST_COMPILE 0
-#endif
-
 /**
  * What the virtual machine returns when a fast compile has reached its
  * memo places as many times as its full compile would start the memo table:
@@ -518,7 +511,6 @@ struct nk_program {
   size_t max_program_cache_size;
   nk_match_limits_t match_limits;
   nk_match_options_t match_options;
-  /** Read and set atomically: an upgrade replaces the body of the fast compile with that of the full compile. */
   ink_program_body_t* body;
   /**
    * The body of the fast compile after an upgrade, which the matchings begun
@@ -528,7 +520,7 @@ struct nk_program {
   /** NULL if a fast compile cannot make its full compile. */
   const ink_full_compile_ops_t* full_compile_ops;
   void* full_compile_source;
-  /** The ticks that the matchings by a fast compile have taken, added atomically. */
+  /** The ticks that the matchings by a fast compile have taken. */
   size_t accumulated_ticks;
 };
 
@@ -549,9 +541,9 @@ void ink_program_set_full_compile_ops(nk_program_t* prog, const ink_full_compile
 
 /**
  * Upgrades `prog` to the body of its full compile, made with `cache` (or a
- * cache of its own if it is NULL) at the first upgrade and then shared by the
- * threads; the body of `prog` if it is not a fast compile or has no compiler.
- * `*out_replaced` (if not NULL) is whether this call replaced the body.
+ * cache of its own if it is NULL) at the first upgrade; the body of `prog` if
+ * it is not a fast compile or has no compiler. `*out_replaced` (if not NULL)
+ * is whether this call replaced the body.
  */
 nk_error_t ink_program_upgrade(
   const nk_program_t* prog,
@@ -560,13 +552,11 @@ nk_error_t ink_program_upgrade(
   bool* out_replaced
 );
 
-/** Adds `ticks` to those of a fast compile, from any thread. */
 void ink_program_add_ticks(const nk_program_t* prog, size_t ticks);
 
-/** The ticks that the matchings by a fast compile have taken, from any thread. */
 size_t ink_program_accumulated_ticks(const nk_program_t* prog);
 
-/** The body that a matching of `prog` begins by, read atomically. */
+/** The body that a matching of `prog` begins by. */
 const ink_program_body_t* ink_program_body(const nk_program_t* prog);
 
 size_t ink_insn_count(void);

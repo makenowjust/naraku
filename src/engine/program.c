@@ -1,6 +1,5 @@
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/assertions.h>
-#include <naraku/internal/atomic.h>
 #include <naraku/internal/engine.h>
 #include <naraku/internal/engine_prefilter.h>
 #include <naraku/internal/scheme.h>
@@ -1272,19 +1271,6 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
 //
 // ============================================================================
 
-static ink_program_body_t* load_body(ink_program_body_t* const* body) {
-  return (ink_program_body_t*)ink_atomic_load_ptr((void* const*)body);
-}
-
-// The body that replaces `old` first, either `made` or that of another thread.
-static ink_program_body_t* set_body(ink_program_body_t** body, ink_program_body_t* old, ink_program_body_t* made) {
-  void* expected = old;
-  if (ink_atomic_cas_ptr((void**)body, &expected, made)) {
-    return made;
-  }
-  return (ink_program_body_t*)expected;
-}
-
 nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, nk_program_t** out) {
   *out = NULL;
   nk_match_options_t options = desc->match_options != NULL ? *desc->match_options : nk_match_options_default();
@@ -1330,7 +1316,7 @@ void ink_program_set_full_compile_ops(nk_program_t* prog, const ink_full_compile
 }
 
 const ink_program_body_t* ink_program_body(const nk_program_t* prog) {
-  return load_body(&prog->body);
+  return prog->body;
 }
 
 nk_error_t ink_program_upgrade(
@@ -1339,7 +1325,7 @@ nk_error_t ink_program_upgrade(
   const ink_program_body_t** out,
   bool* out_replaced
 ) {
-  ink_program_body_t* body = load_body(&prog->body);
+  ink_program_body_t* body = prog->body;
   *out = body;
   if (out_replaced != NULL) {
     *out_replaced = false;
@@ -1359,26 +1345,22 @@ nk_error_t ink_program_upgrade(
   }
   // The program does not change but in its body.
   nk_program_t* program = (nk_program_t*)(uintptr_t)prog;
-  ink_program_body_t* set = set_body(&program->body, body, made);
-  if (set == made) {
-    program->fast_compile_body = body;
-    if (out_replaced != NULL) {
-      *out_replaced = true;
-    }
-  } else {
-    body_free(made);
+  program->body = made;
+  program->fast_compile_body = body;
+  if (out_replaced != NULL) {
+    *out_replaced = true;
   }
-  *out = set;
+  *out = made;
   return NK_SUCCESS;
 }
 
 void ink_program_add_ticks(const nk_program_t* prog, size_t ticks) {
   // The program does not change but in its ticks.
-  ink_atomic_add_size(&((nk_program_t*)(uintptr_t)prog)->accumulated_ticks, ticks);
+  ((nk_program_t*)(uintptr_t)prog)->accumulated_ticks += ticks;
 }
 
 size_t ink_program_accumulated_ticks(const nk_program_t* prog) {
-  return ink_atomic_load_size(&prog->accumulated_ticks);
+  return prog->accumulated_ticks;
 }
 
 void nk_program_free(nk_program_t* program) {
@@ -1411,7 +1393,7 @@ bool nk_program_linear_time(const nk_program_t* program) {
 }
 
 size_t nk_program_size(const nk_program_t* program) {
-  size_t size = sizeof(nk_program_t) + body_size(load_body(&program->body));
+  size_t size = sizeof(nk_program_t) + body_size(program->body);
   if (program->fast_compile_body != NULL) {
     size += body_size(program->fast_compile_body);
   }

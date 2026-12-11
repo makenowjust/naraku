@@ -44,8 +44,7 @@ Returns the default options of a pattern.
 typedef struct nk_program nk_program_t;
 ```
 
-A pattern compiled for an encoding. It does not change, so the threads may
-share it.
+A pattern compiled for an encoding, which one thread uses at a time.
 
 ## `nk_match_state_t`
 
