@@ -1,5 +1,6 @@
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/assertions.h>
+#include <naraku/internal/atomic.h>
 #include <naraku/internal/engine.h>
 #include <naraku/internal/engine_prefilter.h>
 #include <naraku/internal/scheme.h>
@@ -8,10 +9,6 @@
 #include "generated/insns.h"
 
 #include <string.h>
-
-#if defined(_MSC_VER) && !defined(__clang__)
-#include <intrin.h>
-#endif
 
 // ============================================================================
 //
@@ -1275,75 +1272,18 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
 //
 // ============================================================================
 
-#if defined(__GNUC__) || defined(__clang__)
 static ink_program_body_t* load_body(ink_program_body_t* const* body) {
-  return __atomic_load_n(body, __ATOMIC_ACQUIRE);
-}
-
-static void add_ticks(size_t* ticks, size_t n) {
-  __atomic_fetch_add(ticks, n, __ATOMIC_RELAXED);
-}
-
-static size_t load_ticks(const size_t* ticks) {
-  return __atomic_load_n(ticks, __ATOMIC_RELAXED);
+  return (ink_program_body_t*)ink_atomic_load_ptr((void* const*)body);
 }
 
 // The body that replaces `old` first, either `made` or that of another thread.
 static ink_program_body_t* set_body(ink_program_body_t** body, ink_program_body_t* old, ink_program_body_t* made) {
-  ink_program_body_t* expected = old;
-  if (__atomic_compare_exchange_n(body, &expected, made, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+  void* expected = old;
+  if (ink_atomic_cas_ptr((void**)body, &expected, made)) {
     return made;
   }
-  return expected;
+  return (ink_program_body_t*)expected;
 }
-#elif defined(_MSC_VER)
-static ink_program_body_t* load_body(ink_program_body_t* const* body) {
-  return (ink_program_body_t*)_InterlockedCompareExchangePointer((void* volatile*)body, NULL, NULL);
-}
-
-static ink_program_body_t* set_body(ink_program_body_t** body, ink_program_body_t* old, ink_program_body_t* made) {
-  ink_program_body_t* set = (ink_program_body_t*)_InterlockedCompareExchangePointer((void* volatile*)body, made, old);
-  return set == old ? made : set;
-}
-
-#ifdef _WIN64
-static void add_ticks(size_t* ticks, size_t n) {
-  _InterlockedExchangeAdd64((volatile __int64*)ticks, (__int64)n);
-}
-
-static size_t load_ticks(const size_t* ticks) {
-  return (size_t)_InterlockedCompareExchange64((volatile __int64*)ticks, 0, 0);
-}
-#else
-static void add_ticks(size_t* ticks, size_t n) {
-  _InterlockedExchangeAdd((volatile long*)ticks, (long)n);
-}
-
-static size_t load_ticks(const size_t* ticks) {
-  return (size_t)_InterlockedCompareExchange((volatile long*)ticks, 0, 0);
-}
-#endif
-#else
-// No program is a fast compile (`INK_FAST_COMPILE`).
-static ink_program_body_t* load_body(ink_program_body_t* const* body) {
-  return *body;
-}
-
-static ink_program_body_t* set_body(ink_program_body_t** body, ink_program_body_t* old, ink_program_body_t* made) {
-  if (*body == old) {
-    *body = made;
-  }
-  return *body;
-}
-
-static void add_ticks(size_t* ticks, size_t n) {
-  *ticks += n;
-}
-
-static size_t load_ticks(const size_t* ticks) {
-  return *ticks;
-}
-#endif
 
 nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, nk_program_t** out) {
   *out = NULL;
@@ -1365,8 +1305,8 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   *program = (nk_program_t){
     .enc = enc,
     .num_captures = body->num_captures,
-    .max_program_cache_size = desc->pattern_limits != NULL ? desc->pattern_limits->max_program_cache_size
-                                                            : NK_DEFAULT_MAX_PROGRAM_CACHE_SIZE,
+    .max_program_cache_size =
+      desc->pattern_limits != NULL ? desc->pattern_limits->max_program_cache_size : NK_DEFAULT_MAX_PROGRAM_CACHE_SIZE,
     .match_limits = desc->match_limits != NULL ? *desc->match_limits : nk_match_limits_default(),
     .match_options = options,
     .body = body,
@@ -1434,11 +1374,11 @@ nk_error_t ink_program_upgrade(
 
 void ink_program_add_ticks(const nk_program_t* prog, size_t ticks) {
   // The program does not change but in its ticks.
-  add_ticks(&((nk_program_t*)(uintptr_t)prog)->accumulated_ticks, ticks);
+  ink_atomic_add_size(&((nk_program_t*)(uintptr_t)prog)->accumulated_ticks, ticks);
 }
 
 size_t ink_program_accumulated_ticks(const nk_program_t* prog) {
-  return load_ticks(&prog->accumulated_ticks);
+  return ink_atomic_load_size(&prog->accumulated_ticks);
 }
 
 void nk_program_free(nk_program_t* program) {
