@@ -26,7 +26,7 @@ module Kagura
       chars_before = {}
       pos = 0
       while pos < bytes.bytesize
-        char = enc.next_char(bytes.byteslice(pos, bytes.bytesize - pos))
+        char = enc.scheme.next(bytes.byteslice(pos, bytes.bytesize - pos))
         len = char.len
         len = 1 if len < 1
         len = bytes.bytesize - pos if pos + len > bytes.bytesize

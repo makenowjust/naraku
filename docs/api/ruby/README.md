@@ -43,15 +43,12 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::ClassExpr::SymmetricDifference](Naraku/ClassExpr/SymmetricDifference.md) | 0 | 0 | 3 | 2 |
 | [Naraku::ClassExpr::Union](Naraku/ClassExpr/Union.md) | 0 | 0 | 3 | 2 |
 | [Naraku::Compiler](Naraku/Compiler.md) | 1 | 1 | 0 | 0 |
-| [Naraku::Encoding](Naraku/Encoding.md) | 98 | 2 | 47 | 1 |
-| [Naraku::Encoding::CaseMapResult](Naraku/Encoding/CaseMapResult.md) | 0 | 0 | 5 | 2 |
-| [Naraku::Encoding::Char](Naraku/Encoding/Char.md) | 0 | 0 | 4 | 0 |
+| [Naraku::Encoding](Naraku/Encoding.md) | 98 | 2 | 26 | 2 |
+| [Naraku::Encoding::CaseMap](Naraku/Encoding/CaseMap.md) | 0 | 0 | 5 | 2 |
 | [Naraku::Encoding::CharName](Naraku/Encoding/CharName.md) | 0 | 0 | 2 | 0 |
-| [Naraku::Encoding::EncodeResult](Naraku/Encoding/EncodeResult.md) | 0 | 0 | 3 | 0 |
 | [Naraku::Encoding::FoldClass](Naraku/Encoding/FoldClass.md) | 0 | 0 | 2 | 1 |
-| [Naraku::Encoding::NormalizeResult](Naraku/Encoding/NormalizeResult.md) | 0 | 0 | 4 | 2 |
+| [Naraku::Encoding::Normalize](Naraku/Encoding/Normalize.md) | 0 | 0 | 4 | 2 |
 | [Naraku::Encoding::PropName](Naraku/Encoding/PropName.md) | 0 | 0 | 3 | 0 |
-| [Naraku::Encoding::ScanResult](Naraku/Encoding/ScanResult.md) | 0 | 0 | 2 | 0 |
 | [Naraku::Encoding::UnfoldPrefix](Naraku/Encoding/UnfoldPrefix.md) | 0 | 0 | 2 | 2 |
 | [Naraku::ErrorCode](Naraku/ErrorCode.md) | 97 | 0 | 0 | 0 |
 | [Naraku::LightParseResult](Naraku/LightParseResult.md) | 0 | 0 | 6 | 3 |
@@ -85,6 +82,10 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::PatternLimits](Naraku/PatternLimits.md) | 1 | 2 | 6 | 7 |
 | [Naraku::Program](Naraku/Program.md) | 0 | 0 | 14 | 1 |
 | [Naraku::Regexp](Naraku/Regexp.md) | 0 | 1 | 9 | 0 |
+| [Naraku::Scheme](Naraku/Scheme.md) | 22 | 1 | 22 | 22 |
+| [Naraku::Scheme::Char](Naraku/Scheme/Char.md) | 0 | 0 | 4 | 0 |
+| [Naraku::Scheme::Encode](Naraku/Scheme/Encode.md) | 0 | 0 | 3 | 0 |
+| [Naraku::Scheme::Scan](Naraku/Scheme/Scan.md) | 0 | 0 | 2 | 0 |
 | [Naraku::WarningCode](Naraku/WarningCode.md) | 11 | 0 | 0 | 0 |
 
 ## Without a description
@@ -103,10 +104,10 @@ Ruby by the functions of `Naraku::C`.
 - [Naraku::ClassExpr::String](Naraku/ClassExpr/String.md): `#span_length`, `#span_offset`
 - [Naraku::ClassExpr::SymmetricDifference](Naraku/ClassExpr/SymmetricDifference.md): `#span_length`, `#span_offset`
 - [Naraku::ClassExpr::Union](Naraku/ClassExpr/Union.md): `#span_length`, `#span_offset`
-- [Naraku::Encoding](Naraku/Encoding.md): `#name`
-- [Naraku::Encoding::CaseMapResult](Naraku/Encoding/CaseMapResult.md): `#bytes`, `#modified?`
+- [Naraku::Encoding](Naraku/Encoding.md): `#name`, `#scheme`
+- [Naraku::Encoding::CaseMap](Naraku/Encoding/CaseMap.md): `#bytes`, `#modified?`
 - [Naraku::Encoding::FoldClass](Naraku/Encoding/FoldClass.md): `#folded`
-- [Naraku::Encoding::NormalizeResult](Naraku/Encoding/NormalizeResult.md): `#bytes`, `#modified?`
+- [Naraku::Encoding::Normalize](Naraku/Encoding/Normalize.md): `#bytes`, `#modified?`
 - [Naraku::Encoding::UnfoldPrefix](Naraku/Encoding/UnfoldPrefix.md): `#code`, `#folded_len`
 - [Naraku::LightParseResult](Naraku/LightParseResult.md): `#has_named_captures?`, `#num_capture_groups`, `#warnings`
 - [Naraku::Match](Naraku/Match.md): `#range`
@@ -137,6 +138,7 @@ Ruby by the functions of `Naraku::C`.
 - [Naraku::ParserWarning](Naraku/ParserWarning.md): `#code`, `#enc`, `#message`, `#pattern`
 - [Naraku::PatternLimits](Naraku/PatternLimits.md): `.from_ext`, `#max_interval_bound`, `#max_nfa_size`, `#max_parse_arena_size`, `#max_parse_depth`, `#max_parse_stack_size`, `#to_ext`
 - [Naraku::Program](Naraku/Program.md): `#encoding`
+- [Naraku::Scheme](Naraku/Scheme.md): `BIG5`, `BIG5_HKSCS`, `BIG5_UAO`, `CESU_8`, `CP949`, `EMACS_MULE`, `EUC_JP`, `EUC_KR`, `EUC_TW`, `GB18030`, `GBK`, `SHIFT_JIS`, `SINGLE_BYTE`, `US_ASCII`, `UTF_*` (5 constants), `WTF_16BE`, `WTF_16LE`, `WTF_8`
 
 ## Writing the descriptions
 

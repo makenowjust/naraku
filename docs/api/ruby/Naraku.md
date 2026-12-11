@@ -25,6 +25,7 @@ Naraku, the regular expression engine.
 - [`Naraku::PatternLimits`](Naraku/PatternLimits.md)
 - [`Naraku::Program`](Naraku/Program.md)
 - [`Naraku::Regexp`](Naraku/Regexp.md)
+- [`Naraku::Scheme`](Naraku/Scheme.md)
 - [`Naraku::WarningCode`](Naraku/WarningCode.md)
 
 ## Constants

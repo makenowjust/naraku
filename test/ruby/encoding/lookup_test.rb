@@ -40,9 +40,9 @@ class EncodingLookupTest < Minitest::Test
   end
 
   def test_jis_script_names_flag
-    assert_predicate SHIFT_JIS, :compat_jis_script_names?
-    assert_predicate Naraku::Encoding::EUC_JP, :compat_jis_script_names?
-    refute_predicate UTF_8, :compat_jis_script_names?
+    assert_predicate SHIFT_JIS.scheme, :compat_jis_script_names?
+    assert_predicate Naraku::Encoding::EUC_JP.scheme, :compat_jis_script_names?
+    refute_predicate UTF_8.scheme, :compat_jis_script_names?
   end
 
   def test_case_fold_of_folds

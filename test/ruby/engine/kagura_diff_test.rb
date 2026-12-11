@@ -180,7 +180,7 @@ module EngineKaguraDiffTest
     positions = [0]
     pos = 0
     while pos < bytes.bytesize
-      pos += UTF_8.next_char(bytes.byteslice(pos, bytes.bytesize - pos)).len
+      pos += UTF_8.scheme.next(bytes.byteslice(pos, bytes.bytesize - pos)).len
       positions << pos
     end
     positions

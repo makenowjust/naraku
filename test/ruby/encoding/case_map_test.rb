@@ -59,18 +59,18 @@ class CaseMapTest < Minitest::Test
 
   def test_case_map_capacity
     result = US_ASCII.case_map(:upcase, 'abc', cap: 3)
-    assert_equal Naraku::Encoding::CaseMapResult.new(read: 3, bytes: 'ABC'.b, modified?: true, no_room?: false, state: result.state), result
+    assert_equal Naraku::Encoding::CaseMap.new(read: 3, bytes: 'ABC'.b, modified?: true, no_room?: false, state: result.state), result
     assert_raises(ArgumentError) { US_ASCII.case_map(:upcase, 'abc', cap: -1) }
   end
 
   def test_case_map_continues
     utf8 = Naraku::Encoding::UTF_8
     first = utf8.case_map(:capitalize, 'abc', cap: 2)
-    assert_pattern { first => Naraku::Encoding::CaseMapResult[read: 2, bytes: 'Ab', modified?: true, no_room?: false] }
+    assert_pattern { first => Naraku::Encoding::CaseMap[read: 2, bytes: 'Ab', modified?: true, no_room?: false] }
     rest = utf8.case_map(:capitalize, 'c', cap: 2, state: first.state)
-    assert_pattern { rest => Naraku::Encoding::CaseMapResult[read: 1, bytes: 'c', modified?: false, no_room?: false] }
+    assert_pattern { rest => Naraku::Encoding::CaseMap[read: 1, bytes: 'c', modified?: false, no_room?: false] }
     assert_pattern { utf8.case_map(:capitalize, 'c') => { bytes: 'C' } }
-    assert_pattern { utf8.case_map(:upcase, "\u00DF", cap: 1) => Naraku::Encoding::CaseMapResult[read: 0, bytes: '', no_room?: true] }
+    assert_pattern { utf8.case_map(:upcase, "\u00DF", cap: 1) => Naraku::Encoding::CaseMap[read: 0, bytes: '', no_room?: true] }
   end
 
   def test_case_map_errors
