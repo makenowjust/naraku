@@ -383,11 +383,6 @@ typedef struct {
 
 #define INK_MEMO_MAX_KEYS UINT32_MAX
 
-/** The sources of the engine read it; the others take the functions below. */
-/**
- * The body of a program, what its matchings read, which an upgrade replaces:
- * the encoding and the number of the groups are those of the program.
- */
 /** The registers of the virtual machine for a program. */
 typedef struct {
   size_t caps;
@@ -410,6 +405,11 @@ typedef struct {
   size_t total;
 } ink_reg_layout_t;
 
+/** The sources of the engine read it; the others take the functions below. */
+/**
+ * The body of a program, what its matchings read, which an upgrade replaces:
+ * the encoding and the number of the groups are those of the program.
+ */
 struct ink_program_body {
   const nk_encoding_t* enc;
   /** Those of the program, then SEARCH_NEXT and NO_MATCH, the bottom choices of the tries, and RUN_BACK. */

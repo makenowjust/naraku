@@ -212,7 +212,6 @@ void nk_match_state_destroy(nk_match_state_t* match_state) {
   }
 }
 
-// The arrays in the frame count in the limit of the stacks as those that grew.
 void ink_match_state_begin_stacks(ink_match_state_t* state, ink_vm_stacks_t* stacks) {
   ink_match_state_end_stacks(state);
   bool fits = sizeof(ink_vm_stacks_t) <= state->stack_limit;

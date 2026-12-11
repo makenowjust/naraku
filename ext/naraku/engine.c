@@ -137,7 +137,6 @@ static nk_match_state_t* match_state_get(VALUE obj) {
 // ----------------------------------------------------------------------------
 
 typedef struct {
-  // `NULL` after `program_cache_free`.
   nk_program_cache_t* cache;
 } program_cache_data_t;
 
