@@ -331,6 +331,7 @@ static void test_copy(const void* arg) {
   if (reg == NULL) {
     return;
   }
+  reg->timelimit = 5;
   OnigRegex copy = NULL;
   CHECK_EQ(onig_reg_copy(&copy, reg), ONIG_NORMAL, "onig_reg_copy");
   onig_free(reg);
@@ -338,8 +339,25 @@ static void test_copy(const void* arg) {
     CHECK_EQ(search(copy, "xa", 0, 2, NULL), 1, "a search of the copy");
     CHECK_EQ(onig_number_of_names(copy), 1, "the names of the copy");
     CHECK_EQ(onig_get_options(copy) & ONIG_OPTION_IGNORECASE, ONIG_OPTION_IGNORECASE, "the options of the copy");
+    CHECK_EQ(copy->timelimit, 5, "the timelimit of the copy");
     onig_free(copy);
   }
+}
+
+static void test_timelimit(const void* arg) {
+  (void)arg;
+  OnigRegex reg = new_regex("\\A(a)(?:\\1|ab)*c", ONIG_OPTION_NONE);
+  if (reg == NULL) {
+    return;
+  }
+  CHECK_EQ(reg->timelimit, 0, "the timelimit of a new regex");
+  static OnigUChar str[1 << 18];
+  memset(str, 'a', sizeof(str));
+  reg->timelimit = 1;
+  const OnigUChar* end = str + sizeof(str);
+  CHECK_EQ(onig_search(reg, str, end, str, end, NULL, ONIG_OPTION_NONE), ONIG_MISMATCH, "a search with a timelimit");
+  CHECK_EQ(onig_match(reg, str, end, str, NULL, ONIG_OPTION_NONE), ONIG_MISMATCH, "a match with a timelimit");
+  onig_free(reg);
 }
 
 static void test_onig_encodings(const void* arg) {
@@ -577,6 +595,7 @@ void onigmo_api_register(test_add_fn_t add) {
   add("onigmo_api/errors", test_errors, NULL);
   add("onigmo_api/scan", test_scan, NULL);
   add("onigmo_api/copy", test_copy, NULL);
+  add("onigmo_api/timelimit", test_timelimit, NULL);
   add("onigmo_api/fast_compile", test_fast_compile, NULL);
   add("onigmo_api/encodings", test_onig_encodings, NULL);
   add("onigmo_api/fold_codes", test_fold_codes, NULL);

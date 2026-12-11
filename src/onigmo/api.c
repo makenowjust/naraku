@@ -14,11 +14,16 @@
 #include <stdio.h>
 #include <string.h>
 
-#if defined(__GNUC__) || defined(__clang__)
-#define EXCHANGE_POINTER(ptr, value) __atomic_exchange_n((ptr), (value), __ATOMIC_ACQ_REL)
-#elif defined(_MSC_VER)
-#include <intrin.h>
-#define EXCHANGE_POINTER(ptr, value) _InterlockedExchangePointer((ptr), (value))
+// With `-DNARAKU_ONIGMO_XCHECK`, the host defines these in
+// `naraku_onigmo_xcheck.h`: its clock and interrupt check, which the matchings
+// call with NULL, and the timeout in nanoseconds of a regex whose timelimit is
+// 0, 0 for none.
+#ifdef NARAKU_ONIGMO_XCHECK
+#include "naraku_onigmo_xcheck.h"
+#if !defined(NARAKU_ONIGMO_XCLOCK) || !defined(NARAKU_ONIGMO_XINTERRUPT_CHECK) || !defined(NARAKU_ONIGMO_XTIMEOUT_NS)
+#error \
+  "naraku_onigmo_xcheck.h must define NARAKU_ONIGMO_XCLOCK, NARAKU_ONIGMO_XINTERRUPT_CHECK and NARAKU_ONIGMO_XTIMEOUT_NS"
+#endif
 #endif
 
 #define SYN_POSIX_COMMON_OP                                                                                     \
@@ -525,6 +530,7 @@ static int code_of(nk_error_t err) {
     case NK_ERR_MEMORY_ALLOCATION_FAILED:
       return ONIGERR_MEMORY;
     case NK_ERR_MATCH_TIMEOUT:
+    case NK_ERR_MATCH_INTERRUPTED:
       return ONIGERR_TIMEOUT;
     case NK_ERR_MATCH_STACK_LIMIT_EXCEEDED:
       return ONIGERR_MATCH_STACK_LIMIT_OVER;
@@ -754,7 +760,6 @@ static void clear_body(OnigRegex reg) {
   reg->program = NULL;
   reg->num_mem = 0;
   reg->name_group_numbers = NULL;
-  reg->idle_matching_state = NULL;
 }
 
 int onig_reg_init(
@@ -788,6 +793,7 @@ int onig_reg_init(
   reg->enc = enc;
   reg->syntax = syntax;
   reg->case_fold_flag = case_fold_flag;
+  reg->timelimit = 0;
   return ONIG_NORMAL;
 }
 
@@ -941,7 +947,6 @@ void onig_free_body(OnigRegex reg) {
   if (reg->pattern != NULL) {
     NARAKU_XFREE_SIZED(reg->name_group_numbers, num_name_group_numbers(reg->pattern) * sizeof(int));
   }
-  nk_matching_state_free(reg->idle_matching_state);
   nk_program_free(reg->program);
   nk_pattern_free(reg->pattern);
   clear_body(reg);
@@ -1267,24 +1272,27 @@ typedef enum {
 
 #define LOCAL_CAPTURES 16
 
-static nk_matching_state_t* take_matching_state(OnigRegex reg) {
+static nk_matching_state_t* new_matching_state(const OnigRegexType* reg) {
   nk_matching_state_t* state = NULL;
-#ifdef EXCHANGE_POINTER
-  state = EXCHANGE_POINTER(&reg->idle_matching_state, NULL);
-#endif
-  if (state == NULL && nk_matching_state_new(&state) != NK_SUCCESS) {
+  if (nk_matching_state_new(&state) != NK_SUCCESS) {
     return NULL;
   }
-  return state;
-}
-
-static void leave_matching_state(OnigRegex reg, nk_matching_state_t* state) {
-#ifdef EXCHANGE_POINTER
-  state = EXCHANGE_POINTER(&reg->idle_matching_state, state);
+#ifdef NARAKU_ONIGMO_XCHECK
+  uint64_t timeout_ns = reg->timelimit != 0 ? reg->timelimit : (uint64_t)(NARAKU_ONIGMO_XTIMEOUT_NS);
+  const nk_match_limits_t* program_limits = nk_program_match_limits(reg->program);
+  if (timeout_ns != 0) {
+    nk_match_limits_t limits = *program_limits;
+    limits.match_timeout_ns = timeout_ns;
+    nk_matching_state_set_match_limits(state, &limits);
+  }
+  if (timeout_ns != 0 || program_limits->match_timeout_ns != 0) {
+    nk_matching_state_set_clock(state, NARAKU_ONIGMO_XCLOCK, NULL);
+  }
+  nk_matching_state_set_interrupt_check(state, NARAKU_ONIGMO_XINTERRUPT_CHECK, NULL);
 #else
   (void)reg;
 #endif
-  nk_matching_state_free(state);
+  return state;
 }
 
 static OnigPosition run_matching(
@@ -1322,7 +1330,7 @@ static OnigPosition run_matching(
   if (captures == NULL) {
     return ONIGERR_MEMORY;
   }
-  nk_matching_state_t* state = take_matching_state(reg);
+  nk_matching_state_t* state = new_matching_state(reg);
   OnigPosition result = ONIGERR_MEMORY;
   if (state != NULL) {
     nk_match_t match = {.captures = captures};
@@ -1341,7 +1349,7 @@ static OnigPosition run_matching(
         err = nk_match_at(reg->program, state, NULL, str, len, start, &match, &matched);
         break;
     }
-    leave_matching_state(reg, state);
+    nk_matching_state_free(state);
     if (err != NK_SUCCESS) {
       result = code_of(err);
     } else if (!matched) {
