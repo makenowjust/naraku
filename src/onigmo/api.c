@@ -1279,13 +1279,13 @@ static nk_matching_state_t* new_matching_state(const OnigRegexType* reg) {
   }
 #ifdef NARAKU_ONIGMO_XCHECK
   uint64_t timeout_ns = reg->timelimit != 0 ? reg->timelimit : (uint64_t)(NARAKU_ONIGMO_XTIMEOUT_NS);
+  const nk_match_limits_t* program_limits = nk_program_match_limits(reg->program);
   if (timeout_ns != 0) {
-    const nk_match_limits_t* program_limits = nk_program_match_limits(reg->program);
-    if (program_limits->match_timeout_ns == 0 || timeout_ns < program_limits->match_timeout_ns) {
-      nk_match_limits_t limits = *program_limits;
-      limits.match_timeout_ns = timeout_ns;
-      nk_matching_state_set_match_limits(state, &limits);
-    }
+    nk_match_limits_t limits = *program_limits;
+    limits.match_timeout_ns = timeout_ns;
+    nk_matching_state_set_match_limits(state, &limits);
+  }
+  if (timeout_ns != 0 || program_limits->match_timeout_ns != 0) {
     nk_matching_state_set_clock(state, NARAKU_ONIGMO_XCLOCK, NULL);
   }
   nk_matching_state_set_interrupt_check(state, NARAKU_ONIGMO_XINTERRUPT_CHECK, NULL);

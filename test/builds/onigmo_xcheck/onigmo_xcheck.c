@@ -106,18 +106,26 @@ int main(void) {
 
   reset(1000000000, 0, SIZE_MAX);
   switched->timelimit = 2000000000;
-  check(search(switched) == ONIGERR_TIMEOUT, "the timeout of the switch, shorter than the timelimit");
-  check(clock_calls == 3, "the clock until the timeout of the switch");
+  check(search(switched) == ONIGERR_TIMEOUT, "the timelimit, longer than the timeout of the switch");
+  check(clock_calls == 4, "the clock until the timelimit longer than the switch");
 
   reset(1000000000, 0, SIZE_MAX);
   switched->timelimit = 500000000;
   check(search(switched) == ONIGERR_TIMEOUT, "the timelimit, shorter than the timeout of the switch");
   check(clock_calls == 2, "the clock until the timelimit shorter than the switch");
 
-  reset(1, 0, SIZE_MAX);
+  reset(1000000000, 2000000000, SIZE_MAX);
   switched->timelimit = 0;
-  check(search(switched) == ONIG_MISMATCH, "no clock for the switch alone");
-  check(clock_calls == 0, "no clock for the switch alone: the calls");
+  check(search(switched) == ONIGERR_TIMEOUT, "the timeout of the host, longer than the timeout of the switch");
+  check(clock_calls == 4, "the clock until the timeout of the host longer than the switch");
+
+  reset(1000000000, 0, SIZE_MAX);
+  check(search(switched) == ONIGERR_TIMEOUT, "the timeout of the switch alone stops a search");
+  check(clock_calls == 3, "the clock until the timeout of the switch alone");
+
+  reset(1000000000, 0, SIZE_MAX);
+  check(match(switched) == ONIGERR_TIMEOUT, "the timeout of the switch alone stops a match");
+  check(clock_calls == 3, "the clock until the timeout of the switch alone in a match");
 
   reset(1, 0, 3);
   reg->timelimit = 0;
