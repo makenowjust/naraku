@@ -18,6 +18,7 @@ typedef struct {
   uint64_t timeout_ns;
   uint64_t deadline;
   bool has_deadline;
+  size_t reached;
 } ink_interrupt_point_t;
 
 #define INK_INTERRUPT_POINT_TICKS ((size_t)1 << 14)

@@ -178,12 +178,12 @@ struct ink_match_state {
   /** Whether the matching has upgraded and starts again after the fast compile reached its places too often. */
   bool memo_from_start;
   bool upgraded;
-  size_t dfa_limit;
+  bool owns_program_cache;
   uint32_t engines_used;
+  nk_program_cache_t* program_cache;
   nk_grapheme_cache_t graphemes[2];
   ink_pike_buffers_t pike;
-  ink_dfa_t dfas[2];
-  ink_dfa_t absence_dfas[2];
+  ink_dfa_work_t dfa_work;
   ink_choice_t state_choices[INK_STATE_CHOICES];
   ink_trail_t state_trail[INK_STATE_TRAIL];
   size_t state_regs[INK_STATE_REGS];
@@ -205,6 +205,8 @@ static inline const ink_match_state_t* ink_match_state_of_const(const nk_match_s
 nk_error_t
 ink_match_state_reserve(const ink_match_state_t* state, void** items, size_t* cap, size_t new_cap, size_t size);
 nk_error_t ink_match_state_grow(const ink_match_state_t* state, void** items, size_t* cap, size_t size);
+
+nk_error_t ink_match_state_program_cache(ink_match_state_t* state, nk_program_cache_t** out);
 
 /** Begins the cache of the grapheme clusters with the charset of `m` for a string of `len` bytes. */
 nk_error_t

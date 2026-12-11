@@ -46,11 +46,19 @@ typedef struct nk_program nk_program_t;
 
 A pattern compiled for an encoding, which one thread uses at a time.
 
+## `nk_program_cache_t`
+
+```c
+typedef struct nk_program_cache nk_program_cache_t;
+```
+
+What the matchings of a program build as they need it and share, which one thread uses at a time.
+
 ## `nk_match_state_t`
 
 ```c
 typedef union {
-  unsigned char opaque[3464];
+  unsigned char opaque[2184];
   uint64_t align_u64;
   void* align_ptr;
 } nk_match_state_t;
@@ -315,6 +323,22 @@ const nk_match_options_t* nk_program_match_options(const nk_program_t* program);
 Returns the options of the matchings of the program, those of the pattern
 options unless the execution settings write them. They live as long as the program.
 
+## `nk_program_cache_new`
+
+```c
+nk_error_t nk_program_cache_new(const nk_program_t* program, nk_program_cache_t** out_cache);
+```
+
+Makes an empty program cache, which only the matchings of `program` may use.
+
+## `nk_program_cache_free`
+
+```c
+void nk_program_cache_free(nk_program_cache_t* cache);
+```
+
+Frees the program cache; the caller ensures that no matching uses it.
+
 ## `nk_match_state_destroy`
 
 ```c
@@ -338,6 +362,7 @@ matching had replaced the fast compile first.
 nk_error_t nk_search(
   const nk_program_t* program,
   const nk_match_settings_t* settings,
+  nk_program_cache_t* program_cache,
   nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
@@ -351,8 +376,8 @@ nk_error_t nk_search(
 Searches `str` of `len` bytes from `start`, a boundary of the characters (the
 result is undefined from another position), for the first match with `\G` at
 `start`; on an error, such as a timeout, `*out_matched` is false. It builds
-what it needs into `encoding_cache`, or if that is NULL, into a cache of its
-own that it frees.
+what it needs into `program_cache` and `encoding_cache`, or, for either that
+is NULL, into a cache of its own that it frees.
 
 ## `nk_search_exists`
 
@@ -360,6 +385,7 @@ own that it frees.
 nk_error_t nk_search_exists(
   const nk_program_t* program,
   const nk_match_settings_t* settings,
+  nk_program_cache_t* program_cache,
   nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
@@ -370,8 +396,8 @@ nk_error_t nk_search_exists(
 ```
 
 Tells in `*out_matched` whether `nk_search` finds a match, as `Regexp#match?`
-does. It builds what it needs into `encoding_cache`, which may be NULL, as
-`nk_search` does.
+does. It builds what it needs into `program_cache` and `encoding_cache`, which
+may be NULL, as `nk_search` does.
 
 ## `nk_search_next`
 
@@ -379,6 +405,7 @@ does. It builds what it needs into `encoding_cache`, which may be NULL, as
 nk_error_t nk_search_next(
   const nk_program_t* program,
   const nk_match_settings_t* settings,
+  nk_program_cache_t* program_cache,
   nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
@@ -392,7 +419,7 @@ nk_error_t nk_search_next(
 Searches for the match after `previous`, which `state` found with `program` and
 `settings` in the string unchanged since then, as `String#scan` takes the
 matches; `previous` may be `match`. It builds what it needs into
-`encoding_cache`, which may be NULL, as `nk_search` does.
+`program_cache` and `encoding_cache`, which may be NULL, as `nk_search` does.
 
 ## `nk_search_backward`
 
@@ -400,6 +427,7 @@ matches; `previous` may be `match`. It builds what it needs into
 nk_error_t nk_search_backward(
   const nk_program_t* program,
   const nk_match_settings_t* settings,
+  nk_program_cache_t* program_cache,
   nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
@@ -412,8 +440,8 @@ nk_error_t nk_search_backward(
 
 Searches backward from `start` for the first match, as `String#rindex` does,
 trying the boundaries of the characters from the last one not after `start`,
-with `\G` at `start`. It builds what it needs into `encoding_cache`, which may
-be NULL, as `nk_search` does.
+with `\G` at `start`. It builds what it needs into `program_cache` and
+`encoding_cache`, which may be NULL, as `nk_search` does.
 
 ## `nk_match_at`
 
@@ -421,6 +449,7 @@ be NULL, as `nk_search` does.
 nk_error_t nk_match_at(
   const nk_program_t* program,
   const nk_match_settings_t* settings,
+  nk_program_cache_t* program_cache,
   nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
@@ -433,5 +462,5 @@ nk_error_t nk_match_at(
 
 Matches only from `pos`, a boundary of the characters (the result is undefined
 from another position), with `\G` at `pos`. It builds what it needs into
-`encoding_cache`, which may be NULL, as `nk_search` does.
+`program_cache` and `encoding_cache`, which may be NULL, as `nk_search` does.
 

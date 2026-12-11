@@ -130,6 +130,7 @@ NARAKU_ENGINE_SOURCES = \
 	src/engine/memo.c \
 	src/engine/pike.c \
 	src/engine/program.c \
+	src/engine/program_cache.c \
 	src/engine/vm.c
 
 NARAKU_COMPILER_SOURCES = \

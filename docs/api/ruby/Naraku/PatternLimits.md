@@ -4,8 +4,9 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/limits.rb`.
 
-The limits of reading and compiling a pattern ([`nk_pattern_limits_t`](../../c/naraku/limits.md#nk_pattern_limits_t)). The
-switches at the head of a pattern may lower them, but not raise them.
+The limits of reading and compiling a pattern, and of the program caches of
+its programs ([`nk_pattern_limits_t`](../../c/naraku/limits.md#nk_pattern_limits_t)). The switches at the head of a pattern
+may lower them, but not raise them.
 
 ## Constants
 

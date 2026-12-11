@@ -15,7 +15,7 @@ Ruby by the functions of `Naraku::C`.
 | Module or class | Constants | Class methods | Instance methods | Without a description |
 |---|--:|--:|--:|--:|
 | [Naraku](Naraku.md) | 1 | 3 | 0 | 0 |
-| [Naraku::C](Naraku/C.md) | 317 | 86 | 0 | 0 |
+| [Naraku::C](Naraku/C.md) | 317 | 88 | 0 | 0 |
 | [Naraku::C::Encoding](Naraku/C/Encoding.md) | 98 | 0 | 0 | 0 |
 | [Naraku::C::EncodingCache](Naraku/C/EncodingCache.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::Error](Naraku/C/Error.md) | 0 | 1 | 2 | 0 |
@@ -27,6 +27,7 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::C::Pattern](Naraku/C/Pattern.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::PrismEncoding](Naraku/C/PrismEncoding.md) | 90 | 0 | 0 | 0 |
 | [Naraku::C::Program](Naraku/C/Program.md) | 0 | 0 | 0 | 0 |
+| [Naraku::C::ProgramCache](Naraku/C/ProgramCache.md) | 0 | 0 | 0 | 0 |
 | [Naraku::CaptureEntry](Naraku/CaptureEntry.md) | 0 | 0 | 4 | 2 |
 | [Naraku::CaseFold](Naraku/CaseFold.md) | 1 | 2 | 4 | 2 |
 | [Naraku::ClassExpr](Naraku/ClassExpr.md) | 0 | 0 | 2 | 0 |

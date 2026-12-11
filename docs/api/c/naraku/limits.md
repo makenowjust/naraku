@@ -31,14 +31,14 @@ typedef struct {
 } nk_pattern_limits_t;
 ```
 
-The limits of parsing and compiling a pattern. A pattern may lower a limit by
-its switch at its head.
+The limits of parsing and compiling a pattern, and of the program caches of
+its programs. A pattern may lower a limit by its switch at its head.
 
 - `max_parse_depth`: Of groups and character classes; `(?i)` nests the rest of its group.
 - `max_parse_arena_size`: In bytes.
 - `max_parse_stack_size`: In bytes from the stack base of the options; `SIZE_MAX` does not check it.
 - `max_nfa_size`: In bytes; a pattern whose NFA would be larger backtracks, or fails to compile with `(**no_backtrack)`.
-- `max_program_cache_size`: In bytes for each DFA; exceeding it drops the states without an error.
+- `max_program_cache_size`: In bytes for each program cache; exceeding it drops a part of the cache without an error.
 
 ## `nk_pattern_limits_default`
 

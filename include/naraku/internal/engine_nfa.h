@@ -36,14 +36,22 @@ typedef struct {
   size_t cap_slots;
   size_t bytes;
   uint32_t stamp;
-  size_t classes_states;
-  uint64_t* classes;
-  uint8_t* classes_ready;
-  size_t classes_words;
-  size_t classes_bytes;
 } ink_pike_buffers_t;
 
 void ink_pike_buffers_free(ink_pike_buffers_t* buf);
+
+typedef struct {
+  const ink_program_body_t* prog;
+  size_t states;
+  uint64_t* rows;
+  uint8_t* ready;
+  size_t words;
+  size_t bytes;
+} ink_pike_classes_t;
+
+void ink_pike_classes_free(ink_pike_classes_t* classes);
+
+size_t ink_pike_classes_drop(ink_pike_classes_t* classes);
 
 /** `code` must be valid. */
 static inline uint32_t ink_class_of_code(const ink_program_body_t* prog, uint32_t code, size_t* range) {
@@ -74,6 +82,7 @@ static inline uint32_t ink_class_of_code(const ink_program_body_t* prog, uint32_
 nk_error_t ink_pike_search(
   const ink_program_body_t* prog,
   ink_pike_buffers_t* buf,
+  nk_program_cache_t* cache,
   ink_interrupt_point_t* interrupt_point,
   size_t stack_limit,
   const uint8_t* str,
@@ -94,9 +103,9 @@ typedef struct {
 } ink_dfa_state_t;
 
 typedef struct {
+  nk_program_cache_t* cache;
   const ink_program_body_t* prog;
   bool reverse;
-  size_t limit;
   bool usable;
   uint32_t num_classes;
   uint32_t shift;
@@ -118,9 +127,6 @@ typedef struct {
   uint32_t num_peek_tables;
   uint32_t key_mask;
   bool skips;
-  /** Whether a search reads from the first position that the prefilter lets through as a match at it, before a search.
-   */
-  bool anchors_first;
   uint32_t skip_count;
   size_t skipped;
   uint32_t start_ctx;
@@ -128,18 +134,42 @@ typedef struct {
   uint32_t initial_ctx;
   uint32_t initial_root;
   uint32_t initial_row;
+  size_t fixed_bytes;
+} ink_dfa_t;
+
+void ink_dfa_free(ink_dfa_t* dfa);
+
+size_t ink_dfa_drop(ink_dfa_t* dfa);
+
+typedef struct {
   uint32_t* marks;
   uint32_t* list;
   uint32_t* next;
   uint32_t* saved;
   uint32_t* stack;
+  size_t num_nfa_states;
   uint32_t stamp;
-  size_t fixed_bytes;
-  size_t cleared_at;
-  size_t early_clears;
-} ink_dfa_t;
+  size_t limit;
+  bool no_match_at_first;
+} ink_dfa_work_t;
 
-void ink_dfa_free(ink_dfa_t* dfa);
+void ink_dfa_work_free(ink_dfa_work_t* work);
+
+#define INK_DFA_FORWARD 0
+#define INK_DFA_REVERSE 1
+#define INK_DFA_ABSENCE_FORWARD 2
+#define INK_DFA_ABSENCE_REVERSE 3
+#define INK_DFA_ROLES 4
+
+struct nk_program_cache {
+  size_t limit;
+  size_t bytes;
+  size_t drops;
+  ink_dfa_t dfas[INK_DFA_ROLES];
+  ink_pike_classes_t classes;
+};
+
+bool ink_program_cache_reserve(nk_program_cache_t* cache, const void* keep, size_t more);
 
 typedef enum {
   INK_DFA_NO_MATCH,
@@ -153,10 +183,9 @@ typedef enum {
  */
 nk_error_t ink_dfa_search(
   const ink_program_body_t* prog,
-  ink_dfa_t* forward,
-  ink_dfa_t* reverse,
+  nk_program_cache_t* cache,
+  ink_dfa_work_t* work,
   ink_interrupt_point_t* interrupt_point,
-  size_t cache_limit,
   const uint8_t* str,
   size_t len,
   size_t start,
@@ -172,8 +201,8 @@ nk_error_t ink_dfa_search(
 nk_error_t ink_dfa_first(
   const ink_program_body_t* prog,
   ink_dfa_t* dfa,
+  ink_dfa_work_t* work,
   ink_interrupt_point_t* interrupt_point,
-  size_t cache_limit,
   const uint8_t* str,
   size_t len,
   bool reverse,
@@ -188,8 +217,8 @@ nk_error_t ink_dfa_first(
 nk_error_t ink_dfa_last_begin(
   const ink_program_body_t* prog,
   ink_dfa_t* reverse,
+  ink_dfa_work_t* work,
   ink_interrupt_point_t* interrupt_point,
-  size_t cache_limit,
   const uint8_t* str,
   size_t len,
   size_t limit,

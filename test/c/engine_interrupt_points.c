@@ -86,8 +86,8 @@ static nk_error_t run(const nk_program_t* prog, const nk_match_settings_t* setti
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
   nk_match_state_t state = {0};
   nk_error_t err = cache == NULL ? NK_ERR_MEMORY_ALLOCATION_FAILED
-                   : match_at    ? nk_match_at(prog, settings, &state, cache, STRING, 3, 0, &match, matched)
-                                 : nk_search(prog, settings, &state, cache, STRING, 3, 0, &match, matched);
+                   : match_at    ? nk_match_at(prog, settings, NULL, &state, cache, STRING, 3, 0, &match, matched)
+                                 : nk_search(prog, settings, NULL, &state, cache, STRING, 3, 0, &match, matched);
   nk_match_state_destroy(&state);
   nk_encoding_cache_free(cache);
   return err;
@@ -306,8 +306,9 @@ static void test_no_match_at_a_stop(const void* arg) {
         bool matched = true;
         nk_match_state_t state = {0};
         ink_match_state_set_engine(&state, engines[e]);
-        nk_error_t err = match_at != 0 ? nk_match_at(prog, &settings, &state, cache, str, len, 0, &match, &matched)
-                                       : nk_search(prog, &settings, &state, cache, str, len, 0, &match, &matched);
+        nk_error_t err = match_at != 0
+                           ? nk_match_at(prog, &settings, NULL, &state, cache, str, len, 0, &match, &matched)
+                           : nk_search(prog, &settings, NULL, &state, cache, str, len, 0, &match, &matched);
         uint32_t engines_used = ink_match_state_engines_used(&state);
         nk_match_state_destroy(&state);
         const char* name = stop == STOP_BY_TIMEOUT ? "timeout" : stop == STOP_BY_INTERRUPT ? "interrupt" : "no stop";
@@ -398,7 +399,7 @@ static void test_interrupt_points_while_the_prefilter_passes_over(const void* ar
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched = true;
     if (CHECK(cache != NULL, "the encoding cache")) {
-      CHECK_EQ(nk_search(prog, &settings, &state, cache, str, len, 0, &match, &matched), NK_SUCCESS, "nk_search");
+      CHECK_EQ(nk_search(prog, &settings, NULL, &state, cache, str, len, 0, &match, &matched), NK_SUCCESS, "nk_search");
       CHECK(!matched, "no match");
       CHECK_EQ(interrupt.calls, 64, "the calls of the interrupt check, one for each 2^14 bytes");
     }

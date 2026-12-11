@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
 module Naraku
-  # The limits of reading and compiling a pattern (`nk_pattern_limits_t`). The
-  # switches at the head of a pattern may lower them, but not raise them.
+  # The limits of reading and compiling a pattern, and of the program caches of
+  # its programs (`nk_pattern_limits_t`). The switches at the head of a pattern
+  # may lower them, but not raise them.
   PatternLimits = Data.define(:max_interval_bound, :max_parse_depth, :max_parse_arena_size, :max_parse_stack_size, :max_nfa_size,
                               :max_program_cache_size)
 

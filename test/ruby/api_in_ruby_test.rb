@@ -39,7 +39,7 @@ class ApiInRubyTest < Minitest::Test
   def test_modules_and_classes_of_the_api
     assert_equal %w[Naraku::C Naraku::C::Encoding Naraku::C::EncodingCache Naraku::C::Error Naraku::C::GraphemeCache Naraku::C::HeadCache
                     Naraku::C::MatchState Naraku::C::Node Naraku::C::ParseResult Naraku::C::Pattern Naraku::C::PrismEncoding
-                    Naraku::C::Program Naraku::Internal], IN_C.map(&:name)
+                    Naraku::C::Program Naraku::C::ProgramCache Naraku::Internal], IN_C.map(&:name)
     assert_includes API, Naraku
     assert_operator API.size, :>, 50
     %w[Naraku::Encoding Naraku::Scheme Naraku::Scheme::Char Naraku::Node Naraku::Node::Capture Naraku::ClassExpr::Range Naraku::ParseResult
@@ -115,6 +115,7 @@ class ApiInRubyTest < Minitest::Test
     assert_raises(TypeError) { Naraku::C::Pattern.allocate }
     assert_instance_of Naraku::C::MatchState, Naraku::C::MatchState.allocate
     assert_instance_of Naraku::C::Program, Naraku::C::Program.allocate
+    assert_raises(TypeError) { Naraku::C::ProgramCache.allocate }
   end
 
   def test_members_of_true_or_false_are_questions

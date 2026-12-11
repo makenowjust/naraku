@@ -26,8 +26,8 @@ extern "C" {
 #define NK_DEFAULT_MATCH_TIMEOUT_NS 0u
 
 /**
- * The limits of parsing and compiling a pattern. A pattern may lower a limit by
- * its switch at its head.
+ * The limits of parsing and compiling a pattern, and of the program caches of
+ * its programs. A pattern may lower a limit by its switch at its head.
  */
 typedef struct {
   uint32_t max_interval_bound;
@@ -39,7 +39,7 @@ typedef struct {
   size_t max_parse_stack_size;
   /** In bytes; a pattern whose NFA would be larger backtracks, or fails to compile with `(**no_backtrack)`. */
   size_t max_nfa_size;
-  /** In bytes for each DFA; exceeding it drops the states without an error. */
+  /** In bytes for each program cache; exceeding it drops a part of the cache without an error. */
   size_t max_program_cache_size;
 } nk_pattern_limits_t;
 

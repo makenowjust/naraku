@@ -618,6 +618,7 @@ const char* ink_nfa_op_name(size_t op);
 nk_error_t ink_search_again(
   const nk_program_t* prog,
   const nk_match_settings_t* settings,
+  nk_program_cache_t* program_cache,
   nk_match_state_t* state,
   nk_encoding_cache_t* cache,
   const uint8_t* str,
@@ -632,6 +633,7 @@ nk_error_t ink_search_again(
 nk_error_t ink_match_at(
   const nk_program_t* prog,
   const nk_match_settings_t* settings,
+  nk_program_cache_t* program_cache,
   nk_match_state_t* state,
   nk_encoding_cache_t* cache,
   const uint8_t* str,

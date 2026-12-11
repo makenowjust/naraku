@@ -740,8 +740,6 @@ void ink_absences_free(ink_match_state_t* state) {
   NARAKU_XFREE_SIZED(a->tables, a->cap * sizeof(ink_absence_table_t));
   a->tables = NULL;
   a->cap = 0;
-  ink_dfa_free(&state->absence_dfas[0]);
-  ink_dfa_free(&state->absence_dfas[1]);
 }
 
 void ink_absences_begin_search(
@@ -848,14 +846,18 @@ static nk_error_t absence_ahead(
   ink_absences_t* a = &state->absences;
   const ink_program_body_t* automata = prog->absences_data;
   const ink_absence_t* absence = &prog->absences[k];
-  size_t limit = state->dfa_limit;
+  nk_program_cache_t* cache;
+  nk_error_t err = ink_match_state_program_cache(state, &cache);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
   size_t end;
   ink_dfa_result_t result;
-  nk_error_t err = ink_dfa_first(
+  err = ink_dfa_first(
     automata,
-    &state->absence_dfas[0],
+    &cache->dfas[INK_DFA_ABSENCE_FORWARD],
+    &state->dfa_work,
     &state->interrupt_point,
-    limit,
     x->str,
     x->len,
     false,
@@ -879,9 +881,9 @@ static nk_error_t absence_ahead(
   size_t begin;
   err = ink_dfa_first(
     automata,
-    &state->absence_dfas[1],
+    &cache->dfas[INK_DFA_ABSENCE_REVERSE],
+    &state->dfa_work,
     &state->interrupt_point,
-    limit,
     x->str,
     x->len,
     true,
@@ -912,16 +914,20 @@ static nk_error_t absence_behind(
   ink_absences_t* a = &state->absences;
   const ink_program_body_t* automata = prog->absences_data;
   const ink_absence_t* absence = &prog->absences[k];
-  size_t limit = state->dfa_limit;
+  nk_program_cache_t* cache;
+  nk_error_t err = ink_match_state_program_cache(state, &cache);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
   size_t pos = x->len;
   for (;;) {
     size_t end;
     ink_dfa_result_t result;
-    nk_error_t err = ink_dfa_first(
+    err = ink_dfa_first(
       automata,
-      &state->absence_dfas[1],
+      &cache->dfas[INK_DFA_ABSENCE_REVERSE],
+      &state->dfa_work,
       &state->interrupt_point,
-      limit,
       x->str,
       x->len,
       true,
@@ -943,9 +949,9 @@ static nk_error_t absence_behind(
       a->reads += pos - end;
       err = ink_dfa_first(
         automata,
-        &state->absence_dfas[0],
+        &cache->dfas[INK_DFA_ABSENCE_FORWARD],
+        &state->dfa_work,
         &state->interrupt_point,
-        limit,
         x->str,
         x->len,
         false,
