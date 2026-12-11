@@ -296,7 +296,7 @@ nk_error_t nk_search(
 
 /**
  * Tells in `*out_matched` whether `nk_search` finds a match, as `Regexp#match?`
- * does, leaving `match` with no meaning.
+ * does.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_search_exists(
@@ -306,7 +306,6 @@ nk_error_t nk_search_exists(
   const uint8_t* str,
   size_t len,
   size_t start,
-  nk_match_t* match,
   bool* out_matched
 );
 

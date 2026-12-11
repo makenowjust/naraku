@@ -74,6 +74,7 @@ static inline uint32_t ink_class_of_code(const ink_program_body_t* prog, uint32_
   return ranges[2 * lo + 1];
 }
 
+/** A NULL `match` only tells in `*matched` whether a match exists. */
 nk_error_t ink_pike_search(
   const ink_program_body_t* prog,
   ink_pike_buffers_t* buf,

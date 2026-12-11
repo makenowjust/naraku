@@ -106,12 +106,11 @@ static inline void ink_memo_begin_search(
  * A matching that stopped at an error leaves keys wrongly recorded as failed
  * anywhere before where it stopped; a match leaves them at its end at most.
  */
-static inline void
-ink_memo_end_search(nk_matching_state_t* state, nk_error_t err, bool matched, const nk_match_t* match) {
+static inline void ink_memo_end_search(nk_matching_state_t* state, nk_error_t err, bool matched) {
   if (err != NK_SUCCESS) {
     state->memo.prog = NULL;
   } else {
-    state->memo.open_pos = matched ? match->captures[1] : SIZE_MAX;
+    state->memo.open_pos = matched ? state->regs[1] : SIZE_MAX;
   }
 }
 
