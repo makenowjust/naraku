@@ -250,9 +250,9 @@ ink_lengths_fold_option_array_t* ink_lengths_fold_options(
   ink_lengths_fold_option_array_t* options = ink_lengths_fold_option_array_new(compiler, arena);
   ink_u32_array_t* part = ink_u32_array_slice(compiler, scratch, codes, i, NK_MAX_FOLD_LEN);
   ink_unfold_prefix_array_t* encoding_unfold_prefixes = NULL;
-  nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_LEN];
+  nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_PREFIXES];
   size_t count = nk_encoding_unfold_prefixes(self->enc, charset_mode, case_fold, part->items, part->len, prefixes);
-  INK_ASSERT(count <= NK_MAX_UNFOLD_LEN);
+  INK_ASSERT(count <= NK_MAX_UNFOLD_PREFIXES);
   encoding_unfold_prefixes = ink_unfold_prefix_array_from(compiler, scratch, prefixes, count);
   for (size_t j = 0; j < encoding_unfold_prefixes->len; j++) {
     nk_unfold_prefix_t prefix = encoding_unfold_prefixes->items[j];

@@ -296,7 +296,7 @@ static VALUE c_encoding_unfold_prefixes(VALUE self, VALUE enc, VALUE m, VALUE ca
   nk_case_fold_t fold = naraku_c_case_fold_get(case_fold);
   uint32_t folded[NK_MAX_FOLD_LEN];
   size_t len = folded_codes_get(codes, folded);
-  nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_LEN];
+  nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_PREFIXES];
   size_t written = nk_encoding_unfold_prefixes(encoding, mode, fold, folded, len, prefixes);
   VALUE ary = rb_ary_new_capa((long)written);
   for (size_t i = 0; i < written; i++) {
@@ -853,6 +853,7 @@ void Init_naraku_encoding(void) {
 
   rb_define_const(mC, "MAX_FOLD_LEN", INT2FIX(NK_MAX_FOLD_LEN));
   rb_define_const(mC, "MAX_UNFOLD_LEN", INT2FIX(NK_MAX_UNFOLD_LEN));
+  rb_define_const(mC, "MAX_UNFOLD_PREFIXES", INT2FIX(NK_MAX_UNFOLD_PREFIXES));
 
   DEFINE_CONSTANT(NK_CASE_MAP_UPCASE);
   DEFINE_CONSTANT(NK_CASE_MAP_DOWNCASE);

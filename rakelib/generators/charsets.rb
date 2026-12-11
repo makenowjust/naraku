@@ -300,20 +300,21 @@ module Generators
     end
 
     # -------------------------------------------------------------------------
-    # NK_MAX_UNFOLD_LEN
+    # NK_MAX_UNFOLD_LEN and NK_MAX_UNFOLD_PREFIXES
     # -------------------------------------------------------------------------
     #
-    # The unfold prefixes of the codes F[0..len) are the codes that fold to
-    # F[0..k) (k = 1..len), other than F[0] itself.
+    # The unfold prefixes of the codes F[0..len) are the codes, other than F[0]
+    # itself, that fold to F[0..k) (k = 1..len), and the unfolding is those of
+    # k = len.
 
-    def max_unfold_len(codes_of)
-      codes_of.keys.map do |folded|
-        (1..folded.size).sum do |k|
-          prefix = folded.first(k)
-          codes = codes_of.fetch(prefix, [])
-          k == 1 ? (codes - [folded.first]).size : codes.size
-        end
-      end.max || 0
+    def unfold_count(codes_of, folded)
+      codes = codes_of.fetch(folded, [])
+      folded.size == 1 ? (codes - [folded.first]).size : codes.size
+    end
+
+    def unfold_limits(codes_of)
+      prefixes = codes_of.keys.map { |folded| (1..folded.size).sum { unfold_count(codes_of, folded.first(it)) } }
+      { len: codes_of.keys.map { unfold_count(codes_of, it) }.max || 0, prefixes: prefixes.max || 0 }
     end
 
     def charset_label(prefix)
@@ -337,7 +338,7 @@ module Generators
           codes_of[folded] << code unless folded == [code]
         end
         name = "the Unicode charset (#{[mode, language].compact.join(', ')})"
-        limits[name] = max_unfold_len(codes_of)
+        limits[name] = unfold_limits(codes_of)
         unicode_codes_of[mode] = codes_of if language.nil?
       end
       unicode_codes_of
@@ -368,28 +369,40 @@ module Generators
             'full' => [:full, entries.select { it[:full_only] || !with_full.include?(it[:code]) }] }.each do |flags, (mode, applied)|
             codes_of = applied.group_by { it[:to] }.transform_values { |list| list.map { it[:code] } }
             codes_of = unicode_codes_of[mode].merge(codes_of) { |_, a, b| a + b } if unicode_form
-            limits["#{charset_label(prefix)} (#{flags})"] = max_unfold_len(codes_of)
+            limits["#{charset_label(prefix)} (#{flags})"] = unfold_limits(codes_of)
           end
         end
       end
 
-      max = limits.values.max
-      largest = limits.select { |_, n| n == max }.keys.sort
-      others = largest.size > 1 ? ' and others' : nil
+      max_len, len_largest = unfold_limit_largest(limits, :len)
+      max_prefixes, prefixes_largest = unfold_limit_largest(limits, :prefixes)
 
       out.puts "// #{NOTICE}"
       out.puts
       out.puts '#ifndef NARAKU_UNFOLD_LIMIT_H'
       out.puts '#define NARAKU_UNFOLD_LIMIT_H'
       out.puts
-      out.puts '/**'
-      out.puts ' * The maximum length of the results of `nk_encoding_unfold` and'
-      out.puts " * `nk_encoding_unfold_prefixes` for any charset (Unicode #{version}): the"
-      out.puts " * largest one is of #{largest.first}#{others}."
-      out.puts ' */'
-      out.puts "#define NK_MAX_UNFOLD_LEN #{max}"
+      write_doc_comment(out, 'The maximum length of the result of `nk_encoding_unfold` for any charset ' \
+                             "(Unicode #{version}): the largest one is of #{len_largest}.")
+      out.puts "#define NK_MAX_UNFOLD_LEN #{max_len}"
+      out.puts
+      write_doc_comment(out, 'The maximum number of the prefixes of `nk_encoding_unfold_prefixes` for any ' \
+                             "charset (Unicode #{version}): the largest one is of #{prefixes_largest}.")
+      out.puts "#define NK_MAX_UNFOLD_PREFIXES #{max_prefixes}"
       out.puts
       out.puts '#endif  // NARAKU_UNFOLD_LIMIT_H'
+    end
+
+    def write_doc_comment(out, text)
+      out.puts '/**'
+      text.scan(/\S.{0,76}(?=\s|\z)/).each { out.puts " * #{it}" }
+      out.puts ' */'
+    end
+
+    def unfold_limit_largest(limits, key)
+      max = limits.values.map { it[key] }.max
+      largest = limits.select { |_, limit| limit[key] == max }.keys.sort
+      [max, "#{largest.first}#{' and others' if largest.size > 1}"]
     end
   end
 end

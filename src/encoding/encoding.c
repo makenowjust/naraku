@@ -404,15 +404,15 @@ static size_t limited_unicode_unfold(
   }
   nk_case_fold_t tries[LIMITED_UNICODE_FOLD_TRIES];
   limited_unicode_fold_tries(case_fold, tries);
-  nk_unfold_prefix_t found[LIMITED_UNICODE_FOLD_TRIES * NK_MAX_UNFOLD_LEN];
+  nk_unfold_prefix_t found[LIMITED_UNICODE_FOLD_TRIES * NK_MAX_UNFOLD_PREFIXES];
   size_t count = 0;
   for (size_t t = 0; t < LIMITED_UNICODE_FOLD_TRIES; t++) {
     if (t > 0 && same_case_fold(tries[t], tries[t - 1])) {
       continue;
     }
-    nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_LEN];
-    size_t n = ink_charset_unicode_unfold(tries[t], codes, len, prefixes, NK_MAX_UNFOLD_LEN, exact);
-    for (size_t i = 0; i < n && i < NK_MAX_UNFOLD_LEN; i++) {
+    nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_PREFIXES];
+    size_t n = ink_charset_unicode_unfold(tries[t], codes, len, prefixes, NK_MAX_UNFOLD_PREFIXES, exact);
+    for (size_t i = 0; i < n && i < NK_MAX_UNFOLD_PREFIXES; i++) {
       uint32_t code = prefixes[i].code;
       size_t folded_len = prefixes[i].folded_len;
       uint32_t folded[NK_MAX_FOLD_LEN];
@@ -533,7 +533,7 @@ size_t nk_encoding_unfold_prefixes(
   size_t len,
   nk_unfold_prefix_t* out_prefixes
 ) {
-  return unfold(enc, m, case_fold, codes, len, out_prefixes, NK_MAX_UNFOLD_LEN, false);
+  return unfold(enc, m, case_fold, codes, len, out_prefixes, NK_MAX_UNFOLD_PREFIXES, false);
 }
 
 static nk_error_t each_fold(

@@ -58,6 +58,7 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - `MAX_CASE_MAP_LEN`: [`NK_MAX_CASE_MAP_LEN`](../../c/naraku/encoding.md#nk_max_case_map_len)
 - `MAX_FOLD_LEN`: [`NK_MAX_FOLD_LEN`](../../c/naraku/encoding.md#nk_max_fold_len)
 - `MAX_UNFOLD_LEN`: [`NK_MAX_UNFOLD_LEN`](../../c/naraku/unfold_limit.md#nk_max_unfold_len)
+- `MAX_UNFOLD_PREFIXES`: [`NK_MAX_UNFOLD_PREFIXES`](../../c/naraku/unfold_limit.md#nk_max_unfold_prefixes)
 - `MEMO_TABLE_STRATEGY_AUTO`: [`NK_MEMO_TABLE_STRATEGY_AUTO`](../../c/naraku/match_options.md#nk_memo_table_strategy_t)
 - `MEMO_TABLE_STRATEGY_EVICT`: [`NK_MEMO_TABLE_STRATEGY_EVICT`](../../c/naraku/match_options.md#nk_memo_table_strategy_t)
 - `MEMO_TABLE_STRATEGY_KEEP_ALL`: [`NK_MEMO_TABLE_STRATEGY_KEEP_ALL`](../../c/naraku/match_options.md#nk_memo_table_strategy_t)

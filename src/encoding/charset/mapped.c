@@ -682,17 +682,17 @@ size_t ink_charset_unicode_form_unfold(
   bool exact
 ) {
   nk_case_fold_t unicode_fold = ink_charset_unicode_form_case_fold(case_fold);
-  nk_unfold_prefix_t prefixes[2 * NK_MAX_UNFOLD_LEN];
-  size_t total = ink_charset_unicode_unfold(unicode_fold, codes, len, prefixes, NK_MAX_UNFOLD_LEN, exact);
+  nk_unfold_prefix_t prefixes[2 * NK_MAX_UNFOLD_PREFIXES];
+  size_t total = ink_charset_unicode_unfold(unicode_fold, codes, len, prefixes, NK_MAX_UNFOLD_PREFIXES, exact);
   size_t count = 0;
-  for (size_t i = 0; i < total && i < NK_MAX_UNFOLD_LEN; i++) {
+  for (size_t i = 0; i < total && i < NK_MAX_UNFOLD_PREFIXES; i++) {
     if (unicode_form_prefix_folds(unicode_fold, &prefixes[i], codes)) {
       prefixes[count++] = prefixes[i];
     }
   }
   if (cs->unfold_count > 0) {
-    size_t extra = ink_charset_table_unfold(cs, case_fold, codes, len, prefixes + count, NK_MAX_UNFOLD_LEN, exact);
-    count += extra < NK_MAX_UNFOLD_LEN ? extra : NK_MAX_UNFOLD_LEN;
+    size_t extra = ink_charset_table_unfold(cs, case_fold, codes, len, prefixes + count, NK_MAX_UNFOLD_PREFIXES, exact);
+    count += extra < NK_MAX_UNFOLD_PREFIXES ? extra : NK_MAX_UNFOLD_PREFIXES;
     // In the order of the tables of the mapped charsets.
     for (size_t i = 1; i < count; i++) {
       nk_unfold_prefix_t prefix = prefixes[i];

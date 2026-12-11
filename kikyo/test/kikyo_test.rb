@@ -477,7 +477,7 @@ class KikyoTest < Minitest::Test
         return encoding_fold;
     C
     assert_includes c, <<~C
-      nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_LEN];
+      nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_PREFIXES];
         size_t count = nk_encoding_unfold_prefixes(enc, NK_CHARSET_COMPAT, case_fold, codes->items, codes->len, prefixes);
     C
     assert_includes header, "typedef struct {\n  nk_unfold_prefix_t* items;\n  size_t len;\n  size_t cap;\n} ink_unfold_prefix_array_t;"

@@ -599,9 +599,9 @@ size_t nk_encoding_unfold_prefixes(
 ```
 
 Writes the codes, other than `codes[0]`, that fold to a prefix of the folded
-codes `codes[0..len)` to `out_prefixes` (`NK_MAX_UNFOLD_LEN` prefixes), and
-returns their number, or 0 for an invalid `case_fold` or `len` out of
-1..`NK_MAX_FOLD_LEN`.
+codes `codes[0..len)` to `out_prefixes` (`NK_MAX_UNFOLD_PREFIXES`
+prefixes), and returns their number, or 0 for an invalid `case_fold` or `len`
+out of 1..`NK_MAX_FOLD_LEN`.
 
 ## `nk_encoding_fold_classes`
 

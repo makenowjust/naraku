@@ -649,8 +649,8 @@ static size_t unfold_prefixes(
   nk_unfold_prefix_t* prefixes
 ) {
   size_t count = nk_encoding_unfold_prefixes(unit->encoding, unit->mode, case_fold, codes, len, prefixes);
-  CHECK(count <= NK_MAX_UNFOLD_LEN, "%s: unfold_prefixes of %X: %zu prefixes", unit->name, codes[0], count);
-  return count < NK_MAX_UNFOLD_LEN ? count : NK_MAX_UNFOLD_LEN;
+  CHECK(count <= NK_MAX_UNFOLD_PREFIXES, "%s: unfold_prefixes of %X: %zu prefixes", unit->name, codes[0], count);
+  return count < NK_MAX_UNFOLD_PREFIXES ? count : NK_MAX_UNFOLD_PREFIXES;
 }
 
 static size_t unfold_codes(
@@ -701,11 +701,11 @@ bool test_check_fold_code(const charset_unit_t* unit, nk_case_fold_t case_fold, 
       out[k]
     );
   }
-  nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_LEN];
+  nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_PREFIXES];
   size_t prefix_n = changed ? unfold_prefixes(unit, case_fold, out, n, prefixes)
                             : nk_encoding_unfold_prefixes(enc, m, case_fold, out, n, prefixes);
-  if (prefix_n > NK_MAX_UNFOLD_LEN) {
-    prefix_n = NK_MAX_UNFOLD_LEN;
+  if (prefix_n > NK_MAX_UNFOLD_PREFIXES) {
+    prefix_n = NK_MAX_UNFOLD_PREFIXES;
   }
   bool found = !changed;
   for (size_t k = 0; k < prefix_n; k++) {
@@ -820,11 +820,11 @@ static void check_case_fold(const charset_unit_t* unit, nk_case_fold_t case_fold
 
   for (size_t i = 0; i < c.class_count; i++) {
     const fold_class_t* k = &c.classes[i];
-    nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_LEN];
+    nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_PREFIXES];
     size_t prefix_n = unfold_prefixes(unit, case_fold, k->folded, k->folded_len, prefixes);
     CHECK(
-      prefix_n <= NK_MAX_UNFOLD_LEN,
-      "%s: unfold_prefixes(%u) of the class of %X (length %zu): %zu prefixes, more than NK_MAX_UNFOLD_LEN",
+      prefix_n <= NK_MAX_UNFOLD_PREFIXES,
+      "%s: unfold_prefixes(%u) of the class of %X (length %zu): %zu prefixes, more than NK_MAX_UNFOLD_PREFIXES",
       name,
       case_fold_id(case_fold),
       k->folded[0],
@@ -832,7 +832,7 @@ static void check_case_fold(const charset_unit_t* unit, nk_case_fold_t case_fold
       prefix_n
     );
     for (size_t len = 1; len <= k->folded_len; len++) {
-      uint32_t got[NK_MAX_UNFOLD_LEN];
+      uint32_t got[NK_MAX_UNFOLD_PREFIXES];
       size_t got_n = 0;
       for (size_t j = 0; j < prefix_n; j++) {
         if (prefixes[j].folded_len == len) {
@@ -917,7 +917,7 @@ static void test_fold(const void* arg) {
     const nk_encoding_t* enc = unit->encoding;
     uint32_t out[NK_MAX_FOLD_LEN];
     uint32_t a = 'a';
-    nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_LEN];
+    nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_PREFIXES];
     uint32_t unfolded[NK_MAX_UNFOLD_LEN];
     CHECK(!nk_case_fold_valid(case_fold), "case fold %u", case_fold_id(case_fold));
     CHECK_EQ(
@@ -1547,7 +1547,8 @@ static bool check_expanded_unfold(
   size_t len,
   bool exact
 ) {
-  nk_unfold_prefix_t expected[NK_MAX_UNFOLD_LEN + 1];
+  size_t bound = exact ? NK_MAX_UNFOLD_LEN : NK_MAX_UNFOLD_PREFIXES;
+  nk_unfold_prefix_t expected[NK_MAX_UNFOLD_PREFIXES + 1];
   size_t count = 0;
   for (size_t k = exact ? len : 1; k <= len; k++) {
     size_t lo = 0;
@@ -1561,13 +1562,13 @@ static bool check_expanded_unfold(
       }
     }
     for (size_t i = lo; i < sorted->count && expanded_key_compare(&sorted->entries[i], codes, k) == 0; i++) {
-      if (!CHECK(count <= NK_MAX_UNFOLD_LEN, "%s: more than NK_MAX_UNFOLD_LEN for 0x%X", unit->name, codes[0])) {
+      if (!CHECK(count <= bound, "%s: more than %zu for 0x%X", unit->name, bound, codes[0])) {
         return false;
       }
       expected[count++] = (nk_unfold_prefix_t){.folded_len = k, .code = sorted->entries[i].code};
     }
   }
-  nk_unfold_prefix_t actual[NK_MAX_UNFOLD_LEN];
+  nk_unfold_prefix_t actual[NK_MAX_UNFOLD_PREFIXES];
   uint32_t actual_codes[NK_MAX_UNFOLD_LEN];
   size_t n = exact ? nk_encoding_unfold(unit->encoding, unit->mode, case_fold, codes, len, actual_codes)
                    : nk_encoding_unfold_prefixes(unit->encoding, unit->mode, case_fold, codes, len, actual);

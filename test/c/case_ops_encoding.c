@@ -847,7 +847,7 @@ static size_t get_unfold_prefixes(
     return SIZE_MAX;
   }
   size_t n = nk_encoding_unfold_prefixes(enc, m, case_fold, codes, len, prefixes);
-  return n < NK_MAX_UNFOLD_LEN ? n : NK_MAX_UNFOLD_LEN;
+  return n < NK_MAX_UNFOLD_PREFIXES ? n : NK_MAX_UNFOLD_PREFIXES;
 }
 
 static void prefix_text(const nk_unfold_prefix_t* prefix, char* buf, size_t cap) {
@@ -856,7 +856,7 @@ static void prefix_text(const nk_unfold_prefix_t* prefix, char* buf, size_t cap)
 
 static void op_unfold_prefixes(case_call_t* call) {
   ENC(0);
-  nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_LEN];
+  nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_PREFIXES];
   size_t n = get_unfold_prefixes(call, enc, call->args[1], prefixes);
   if (n == SIZE_MAX) {
     return;
@@ -873,7 +873,7 @@ static void op_unfold_prefixes(case_call_t* call) {
 
 static void op_unfold_prefixes_has(case_call_t* call) {
   ENC(0);
-  nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_LEN];
+  nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_PREFIXES];
   size_t n = get_unfold_prefixes(call, enc, call->args[1], prefixes);
   if (n == SIZE_MAX) {
     return;

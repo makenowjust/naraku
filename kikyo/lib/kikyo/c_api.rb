@@ -78,7 +78,7 @@ module Kikyo
       FIXED_OUTPUTS = {
         'nk_encoding_fold' => %w[out_codes NK_MAX_FOLD_LEN],
         'nk_encoding_unfold' => %w[out_codes NK_MAX_UNFOLD_LEN],
-        'nk_encoding_unfold_prefixes' => %w[out_prefixes NK_MAX_UNFOLD_LEN],
+        'nk_encoding_unfold_prefixes' => %w[out_prefixes NK_MAX_UNFOLD_PREFIXES],
       }.freeze
 
       ARRAY_FIELD_LENGTHS = { 'nk_char_name_t' => %w[codes codes_len] }.freeze
