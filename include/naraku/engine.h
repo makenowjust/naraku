@@ -76,15 +76,12 @@ typedef union {
 typedef struct {
   /** NULL for those of the program. */
   const nk_match_limits_t* match_limits;
-  /** NULL for those of the program; a strategy out of the enumeration is taken as the automatic one. */
+  /** NULL for those of the program. */
   const nk_match_options_t* match_options;
-  /**
-   * NULL for no timeout. The first check point of a matching sets the deadline,
-   * and one after it stops the matching with `NK_ERR_MATCH_TIMEOUT`.
-   */
+  /** NULL for no timeout. */
   nk_clock_t clock;
   void* clock_data;
-  /** Called at the check points; NULL for none. */
+  /** NULL for none. */
   nk_interrupt_check_t interrupt_check;
   void* interrupt_data;
 } nk_match_settings_t;

@@ -77,10 +77,9 @@ typedef struct {
 The settings of a matching, where NULL is as a zeroed one.
 
 - `match_limits`: NULL for those of the program.
-- `match_options`: NULL for those of the program; a strategy out of the enumeration is taken as the automatic one.
-- `clock`: NULL for no timeout. The first check point of a matching sets the deadline,
-  and one after it stops the matching with `NK_ERR_MATCH_TIMEOUT`.
-- `interrupt_check`: Called at the check points; NULL for none.
+- `match_options`: NULL for those of the program.
+- `clock`: NULL for no timeout.
+- `interrupt_check`: NULL for none.
 
 ## `NK_UNSET`
 
