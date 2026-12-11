@@ -22,34 +22,34 @@ typedef enum {
 
 // Inline: a search is short in a scan of many matches.
 
-void ink_memo_free(nk_matching_state_t* state);
+void ink_memo_free(ink_match_state_t* state);
 
-void ink_memo_clear(nk_matching_state_t* state);
+void ink_memo_clear(ink_match_state_t* state);
 
-void ink_memo_stop(nk_matching_state_t* state);
+void ink_memo_stop(ink_match_state_t* state);
 
-void ink_memo_free_chunks_below(nk_matching_state_t* state, size_t pos);
+void ink_memo_free_chunks_below(ink_match_state_t* state, size_t pos);
 
 /** Returns an error if the memo table must be used but is over the limit. */
-nk_error_t ink_memo_start(nk_matching_state_t* state, const ink_program_body_t* prog, size_t len, bool* on);
+nk_error_t ink_memo_start(ink_match_state_t* state, const ink_program_body_t* prog, size_t len, bool* on);
 
 /** Only for a program without memo locations in lookbehinds, which does not read them again. */
-static inline void ink_memo_release_below(nk_matching_state_t* state, size_t pos) {
+static inline void ink_memo_release_below(ink_match_state_t* state, size_t pos) {
   if (state->memo.lo < state->memo.hi && state->memo.lo < pos >> INK_MEMO_CHUNK_SHIFT) {
     ink_memo_free_chunks_below(state, pos);
   }
 }
 
-void ink_memo_free_chunks_from(nk_matching_state_t* state, size_t pos);
+void ink_memo_free_chunks_from(ink_match_state_t* state, size_t pos);
 
 /** The caller's tries of a backward search, this one and those before it, read no position from `pos` on. */
-static inline void ink_memo_release_from(nk_matching_state_t* state, size_t pos) {
+static inline void ink_memo_release_from(ink_match_state_t* state, size_t pos) {
   if (state->memo.lo < state->memo.hi && state->memo.hi > (pos + 63) >> INK_MEMO_CHUNK_SHIFT) {
     ink_memo_free_chunks_from(state, pos);
   }
 }
 
-static inline void ink_memo_clear_column(nk_matching_state_t* state, size_t pos) {
+static inline void ink_memo_clear_column(ink_match_state_t* state, size_t pos) {
   size_t c = pos >> INK_MEMO_CHUNK_SHIFT;
   if (c < state->memo.lo || c >= state->memo.hi || state->memo.chunks[c] == NULL) {
     return;
@@ -68,17 +68,15 @@ typedef enum {
 } ink_memo_again_t;
 
 static inline void ink_memo_begin_search(
-  nk_matching_state_t* state,
+  ink_match_state_t* state,
   const ink_program_body_t* prog,
-  const uint8_t* str,
   size_t len,
   size_t start,
   size_t begin,
   ink_memo_again_t again
 ) {
   if (
-    again != INK_MEMO_FRESH && state->memo.prog == prog && state->memo.str == str && state->memo.len == len &&
-    (!prog->reads_begin || state->memo.begin == begin) &&
+    again != INK_MEMO_FRESH && state->memo.prog == prog && (!prog->reads_begin || state->memo.begin == begin) &&
     (state->memo.open_pos == SIZE_MAX || (again == INK_MEMO_AGAIN_AFTER && start >= state->memo.open_pos))
   ) {
     state->memo.top = 0;
@@ -96,8 +94,6 @@ static inline void ink_memo_begin_search(
     state->memo.countdown = keys == 0 || len >= SIZE_MAX / keys ? SIZE_MAX : (len + 1) * keys;
     state->memo.visits = 0;
     state->memo.prog = prog;
-    state->memo.str = str;
-    state->memo.len = len;
     state->memo.begin = begin;
   }
 }
@@ -106,7 +102,7 @@ static inline void ink_memo_begin_search(
  * A matching that stopped at an error leaves keys wrongly recorded as failed
  * anywhere before where it stopped; a match leaves them at its end at most.
  */
-static inline void ink_memo_end_search(nk_matching_state_t* state, nk_error_t err, bool matched) {
+static inline void ink_memo_end_search(ink_match_state_t* state, nk_error_t err, bool matched) {
   if (err != NK_SUCCESS) {
     state->memo.prog = NULL;
   } else {
@@ -115,7 +111,7 @@ static inline void ink_memo_end_search(nk_matching_state_t* state, nk_error_t er
 }
 
 static inline uint64_t*
-ink_memo_plain_words(const nk_matching_state_t* state, const ink_program_body_t* prog, uint32_t m, size_t pos) {
+ink_memo_plain_words(const ink_match_state_t* state, const ink_program_body_t* prog, uint32_t m, size_t pos) {
   size_t c = pos >> INK_MEMO_CHUNK_SHIFT;
   if (prog->memo_plain_keys[m] == SIZE_MAX || c < state->memo.lo || c >= state->memo.hi) {
     return NULL;
@@ -127,7 +123,7 @@ ink_memo_plain_words(const nk_matching_state_t* state, const ink_program_body_t*
 uint32_t ink_memo_atomics(const ink_program_body_t* prog, uint32_t m, uint32_t level, uint32_t* count);
 
 ink_memo_result_t ink_memo_settle(
-  nk_matching_state_t* state,
+  ink_match_state_t* state,
   const ink_program_body_t* prog,
   size_t height,
   bool ended,
@@ -139,13 +135,13 @@ ink_memo_result_t ink_memo_settle(
 
 /** Relies on the heights of the waiting keys not going down from the bottom of the stack. */
 ink_memo_result_t
-ink_memo_settle_failed(nk_matching_state_t* state, const ink_program_body_t* prog, size_t ctop, nk_error_t* err);
+ink_memo_settle_failed(ink_match_state_t* state, const ink_program_body_t* prog, size_t ctop, nk_error_t* err);
 
-void ink_memo_commit(nk_matching_state_t* state, size_t height, uint32_t atomic, size_t cut);
+void ink_memo_commit(ink_match_state_t* state, size_t height, uint32_t atomic, size_t cut);
 
 /** Sets `*err` if it returns `INK_MEMO_OFF` for an error. */
 ink_memo_result_t ink_memo_visit(
-  nk_matching_state_t* state,
+  ink_match_state_t* state,
   const ink_program_body_t* prog,
   uint32_t m,
   const size_t* counts,
@@ -161,12 +157,11 @@ ink_memo_result_t ink_memo_visit(
   nk_error_t* err
 );
 
-void ink_absences_free(nk_matching_state_t* state);
+void ink_absences_free(ink_match_state_t* state);
 
 void ink_absences_begin_search(
-  nk_matching_state_t* state,
+  ink_match_state_t* state,
   const ink_program_body_t* prog,
-  const uint8_t* str,
   size_t len,
   size_t start,
   bool again
@@ -174,7 +169,7 @@ void ink_absences_begin_search(
 
 /** Returns false if the end is neither known nor found by the DFAs. */
 bool ink_absence_nearest(
-  nk_matching_state_t* state,
+  ink_match_state_t* state,
   const ink_program_body_t* prog,
   uint32_t k,
   const uint8_t* str,
@@ -185,6 +180,6 @@ bool ink_absence_nearest(
 );
 
 nk_error_t
-ink_absence_keep(nk_matching_state_t* state, const ink_program_body_t* prog, uint32_t k, size_t pos, size_t end);
+ink_absence_keep(ink_match_state_t* state, const ink_program_body_t* prog, uint32_t k, size_t pos, size_t end);
 
 #endif

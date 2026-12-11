@@ -154,7 +154,8 @@ module Naraku
       options = { memo_table: :auto }.merge(@match_options)
       options[:memo_table] = settings[:memo_table] if settings.key?(:memo_table)
       options.merge!(upgrade_options(settings))
-      { match_limits: MatchLimits.new(**limits), match_options: options, no_backtrack: @no_backtrack || settings.fetch(:no_backtrack, false) }
+      { pattern_limits: @result.limits, match_limits: MatchLimits.new(**limits), match_options: options,
+        no_backtrack: @no_backtrack || settings.fetch(:no_backtrack, false) }
     end
 
     class PatternError < StandardError # :nodoc:

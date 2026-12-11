@@ -9,10 +9,6 @@
 
 #include <string.h>
 
-#if defined(_MSC_VER) && !defined(__clang__)
-#include <intrin.h>
-#endif
-
 // ============================================================================
 //
 // The instructions
@@ -311,61 +307,6 @@ static void set_classes(ink_program_body_t* prog) {
     prog->class_codes[a->invalid] = 0;
     prog->class_codes[a->end] = 0;
   }
-}
-
-static uint64_t hash_bytes(uint64_t h, const void* bytes, size_t n) {
-  const uint8_t* p = bytes;
-  for (; n >= 8; p += 8, n -= 8) {
-    uint64_t w;
-    memcpy(&w, p, 8);
-    h = (h ^ w) * UINT64_C(0x9E3779B97F4A7C15);
-    h ^= h >> 32;
-  }
-  for (; n > 0; p++, n--) {
-    h = (h ^ *p) * UINT64_C(0x100000001B3);
-  }
-  return h;
-}
-
-// The hash of the parts of the program that the automata read.
-static uint64_t fingerprint(const ink_program_body_t* prog) {
-  uint64_t h = UINT64_C(0xCBF29CE484222325);
-  h = hash_bytes(h, &prog->nfa.num_states, sizeof(prog->nfa.num_states));
-  h = hash_bytes(h, prog->nfa.states, prog->nfa.num_states * sizeof(ink_nfa_state_t));
-  h = hash_bytes(h, &prog->nfa.start, sizeof(prog->nfa.start));
-  h = hash_bytes(h, &prog->nfa.search_start, sizeof(prog->nfa.search_start));
-  h = hash_bytes(h, &prog->reverse_nfa.num_states, sizeof(prog->reverse_nfa.num_states));
-  h = hash_bytes(h, prog->reverse_nfa.states, prog->reverse_nfa.num_states * sizeof(ink_nfa_state_t));
-  h = hash_bytes(h, &prog->reverse_nfa.start, sizeof(prog->reverse_nfa.start));
-  h = hash_bytes(h, &prog->reverse_nfa.search_start, sizeof(prog->reverse_nfa.search_start));
-  h = hash_bytes(h, &prog->alphabet.num_ranges, sizeof(prog->alphabet.num_ranges));
-  h = hash_bytes(h, prog->alphabet.ranges, prog->alphabet.num_ranges * 2 * sizeof(uint32_t));
-  const ink_alphabet_t* a = &prog->alphabet;
-  uint32_t specials[] = {a->num_classes, a->invalid, a->end, a->final_newline};
-  h = hash_bytes(h, specials, sizeof(specials));
-  h = hash_bytes(h, &prog->num_sets, sizeof(prog->num_sets));
-  for (size_t i = 0; i < prog->num_sets; i++) {
-    h = hash_bytes(h, &prog->sets[i].num_ranges, sizeof(prog->sets[i].num_ranges));
-    h = hash_bytes(h, prog->sets[i].ranges, prog->sets[i].num_ranges * 2 * sizeof(uint32_t));
-  }
-  h = hash_bytes(h, &prog->num_strs, sizeof(prog->num_strs));
-  for (size_t i = 0; i < prog->num_strs; i++) {
-    h = hash_bytes(h, &prog->strs[i].len, sizeof(prog->strs[i].len));
-    h = hash_bytes(h, ink_str_bytes(prog, i), prog->strs[i].len);
-  }
-  h = hash_bytes(h, &prog->enc, sizeof(prog->enc));
-  h = hash_bytes(h, &prog->search_next, sizeof(prog->search_next));
-  h = hash_bytes(h, &prog->prefilter.kind, sizeof(prog->prefilter.kind));
-  h = hash_bytes(h, &prog->prefilter.flags, sizeof(prog->prefilter.flags));
-  size_t counts[] = {
-    prog->num_captures,
-    prog->num_repeats,
-    prog->num_atomics,
-    prog->num_looks,
-    prog->num_shortest_matches,
-  };
-  h = hash_bytes(h, counts, sizeof(counts));
-  return h;
 }
 
 static bool prefilter_valid(const ink_program_body_t* prog) {
@@ -1263,6 +1204,10 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     NARAKU_XFREE_SIZED(prog, size);
     return NK_ERR_INVALID_PROGRAM;
   }
+  if (!ink_reg_layout(prog, &prog->layout)) {
+    NARAKU_XFREE_SIZED(prog, size);
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
   nk_error_t err = new_absences_data(enc, desc, prog);
   if (err != NK_SUCCESS) {
     NARAKU_XFREE_SIZED(prog, size);
@@ -1276,7 +1221,6 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   for (size_t i = 0; i < prog->num_sets; i++) {
     set_ascii_bitmap(&prog->sets[i]);
   }
-  prog->fingerprint = fingerprint(prog);
   prog->nfa_saves = false;
   for (size_t i = 0; i < prog->nfa.num_states; i++) {
     prog->nfa_saves = prog->nfa_saves || prog->nfa.states[i].op == INK_NFA_SAVE;
@@ -1327,76 +1271,6 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
 //
 // ============================================================================
 
-#if defined(__GNUC__) || defined(__clang__)
-static ink_program_body_t* load_body(ink_program_body_t* const* body) {
-  return __atomic_load_n(body, __ATOMIC_ACQUIRE);
-}
-
-static void add_ticks(size_t* ticks, size_t n) {
-  __atomic_fetch_add(ticks, n, __ATOMIC_RELAXED);
-}
-
-static size_t load_ticks(const size_t* ticks) {
-  return __atomic_load_n(ticks, __ATOMIC_RELAXED);
-}
-
-// The body that replaces `old` first, either `made` or that of another thread.
-static ink_program_body_t* set_body(ink_program_body_t** body, ink_program_body_t* old, ink_program_body_t* made) {
-  ink_program_body_t* expected = old;
-  if (__atomic_compare_exchange_n(body, &expected, made, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
-    return made;
-  }
-  return expected;
-}
-#elif defined(_MSC_VER)
-static ink_program_body_t* load_body(ink_program_body_t* const* body) {
-  return (ink_program_body_t*)_InterlockedCompareExchangePointer((void* volatile*)body, NULL, NULL);
-}
-
-static ink_program_body_t* set_body(ink_program_body_t** body, ink_program_body_t* old, ink_program_body_t* made) {
-  ink_program_body_t* set = (ink_program_body_t*)_InterlockedCompareExchangePointer((void* volatile*)body, made, old);
-  return set == old ? made : set;
-}
-
-#ifdef _WIN64
-static void add_ticks(size_t* ticks, size_t n) {
-  _InterlockedExchangeAdd64((volatile __int64*)ticks, (__int64)n);
-}
-
-static size_t load_ticks(const size_t* ticks) {
-  return (size_t)_InterlockedCompareExchange64((volatile __int64*)ticks, 0, 0);
-}
-#else
-static void add_ticks(size_t* ticks, size_t n) {
-  _InterlockedExchangeAdd((volatile long*)ticks, (long)n);
-}
-
-static size_t load_ticks(const size_t* ticks) {
-  return (size_t)_InterlockedCompareExchange((volatile long*)ticks, 0, 0);
-}
-#endif
-#else
-// No program is a fast compile (`INK_FAST_COMPILE`).
-static ink_program_body_t* load_body(ink_program_body_t* const* body) {
-  return *body;
-}
-
-static ink_program_body_t* set_body(ink_program_body_t** body, ink_program_body_t* old, ink_program_body_t* made) {
-  if (*body == old) {
-    *body = made;
-  }
-  return *body;
-}
-
-static void add_ticks(size_t* ticks, size_t n) {
-  *ticks += n;
-}
-
-static size_t load_ticks(const size_t* ticks) {
-  return *ticks;
-}
-#endif
-
 nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, nk_program_t** out) {
   *out = NULL;
   nk_match_options_t options = desc->match_options != NULL ? *desc->match_options : nk_match_options_default();
@@ -1417,6 +1291,10 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   *program = (nk_program_t){
     .enc = enc,
     .num_captures = body->num_captures,
+    .max_dfa_cache_size =
+      desc->pattern_limits != NULL ? desc->pattern_limits->max_dfa_cache_size : NK_DEFAULT_MAX_DFA_CACHE_SIZE,
+    .max_pike_cache_size =
+      desc->pattern_limits != NULL ? desc->pattern_limits->max_pike_cache_size : NK_DEFAULT_MAX_PIKE_CACHE_SIZE,
     .match_limits = desc->match_limits != NULL ? *desc->match_limits : nk_match_limits_default(),
     .match_options = options,
     .body = body,
@@ -1439,17 +1317,13 @@ void ink_program_set_full_compile_ops(nk_program_t* prog, const ink_full_compile
   prog->full_compile_source = source;
 }
 
-const ink_program_body_t* ink_program_body(const nk_program_t* prog) {
-  return load_body(&prog->body);
-}
-
 nk_error_t ink_program_upgrade(
   const nk_program_t* prog,
   nk_encoding_cache_t* cache,
   const ink_program_body_t** out,
   bool* out_replaced
 ) {
-  ink_program_body_t* body = load_body(&prog->body);
+  ink_program_body_t* body = prog->body;
   *out = body;
   if (out_replaced != NULL) {
     *out_replaced = false;
@@ -1469,26 +1343,13 @@ nk_error_t ink_program_upgrade(
   }
   // The program does not change but in its body.
   nk_program_t* program = (nk_program_t*)(uintptr_t)prog;
-  ink_program_body_t* set = set_body(&program->body, body, made);
-  if (set == made) {
-    program->fast_compile_body = body;
-    if (out_replaced != NULL) {
-      *out_replaced = true;
-    }
-  } else {
-    body_free(made);
+  program->body = made;
+  program->fast_compile_body = body;
+  if (out_replaced != NULL) {
+    *out_replaced = true;
   }
-  *out = set;
+  *out = made;
   return NK_SUCCESS;
-}
-
-void ink_program_add_ticks(const nk_program_t* prog, size_t ticks) {
-  // The program does not change but in its ticks.
-  add_ticks(&((nk_program_t*)(uintptr_t)prog)->accumulated_ticks, ticks);
-}
-
-size_t ink_program_accumulated_ticks(const nk_program_t* prog) {
-  return load_ticks(&prog->accumulated_ticks);
 }
 
 void nk_program_free(nk_program_t* program) {
@@ -1521,7 +1382,7 @@ bool nk_program_linear_time(const nk_program_t* program) {
 }
 
 size_t nk_program_size(const nk_program_t* program) {
-  size_t size = sizeof(nk_program_t) + body_size(load_body(&program->body));
+  size_t size = sizeof(nk_program_t) + body_size(program->body);
   if (program->fast_compile_body != NULL) {
     size += body_size(program->fast_compile_body);
   }

@@ -3,7 +3,7 @@
 require_relative '../test_helper'
 
 # The fake clock goes on by a step at each call: with a timeout of 1
-# nanosecond, the second check point is past the deadline.
+# nanosecond, the second interrupt point is past the deadline.
 module EngineTimeoutTest
   include NarakuImplementations
 
@@ -14,7 +14,7 @@ module EngineTimeoutTest
 
   CLOCK_STEP = 1_000_000
 
-  # The bytes that the scans of a prefilter read between two check points.
+  # The bytes that the scans of a prefilter read between two interrupt points.
   SCAN_BYTES = 4 << 20
 
   LONG_MATCHINGS = [

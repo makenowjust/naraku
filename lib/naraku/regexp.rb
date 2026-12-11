@@ -94,11 +94,6 @@ module Naraku
       @programs.each_value { it.engine = engine }
     end
 
-    def dfa_cache_size=(bytes) # :nodoc:
-      @dfa_cache_size = bytes
-      @programs.each_value { it.dfa_cache_size = bytes }
-    end
-
     def program(enc = @source_enc) = @programs[enc] ||= compile(enc) # :nodoc:
 
     # The program for `string` in the encoding `enc`, as `re.c` decides it
@@ -191,7 +186,6 @@ module Naraku
     def configure(prog)
       prog.memo_mode = @memo_mode if @memo_mode
       prog.engine = @engine if @engine
-      prog.dfa_cache_size = @dfa_cache_size if @dfa_cache_size
       prog
     end
 

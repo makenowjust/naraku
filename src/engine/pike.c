@@ -12,26 +12,26 @@
 
 #include <string.h>
 
-static void free_block(ink_pike_buffers_t* buf) {
+void ink_pike_buffers_free(ink_pike_buffers_t* buf) {
   if (buf->bytes != 0) {
     NARAKU_XFREE_SIZED(buf->marks[0], buf->bytes);
   }
 }
 
-static void free_classes(ink_pike_buffers_t* buf) {
-  if (buf->classes_bytes != 0) {
-    NARAKU_XFREE_SIZED(buf->classes, buf->classes_bytes);
+static void free_table(ink_pike_classes_t* classes) {
+  if (classes->bytes != 0) {
+    NARAKU_XFREE_SIZED(classes->rows, classes->bytes);
   }
-  buf->classes_prog = NULL;
-  buf->classes = NULL;
-  buf->classes_ready = NULL;
-  buf->classes_bytes = 0;
+  classes->rows = NULL;
+  classes->slots = NULL;
+  classes->num_rows = 0;
+  classes->cap_rows = 0;
+  classes->bytes = 0;
 }
 
-void ink_pike_buffers_free(ink_pike_buffers_t* buf) {
-  free_block(buf);
-  free_classes(buf);
-  memset(buf, 0, sizeof(*buf));
+void ink_pike_classes_free(ink_pike_classes_t* classes) {
+  free_table(classes);
+  classes->prog = NULL;
 }
 
 static bool take(size_t* offset, size_t count, size_t size, size_t align, size_t* at) {
@@ -73,7 +73,7 @@ static nk_error_t reserve(ink_pike_buffers_t* buf, size_t states, size_t slots, 
   if (block == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  free_block(buf);
+  ink_pike_buffers_free(buf);
   for (int l = 0; l < 2; l++) {
     buf->marks[l] = (uint32_t*)(void*)(block + marks_at[l]);
     buf->threads[l] = (ink_pike_thread_t*)(void*)(block + threads_at[l]);
@@ -91,45 +91,43 @@ static nk_error_t reserve(ink_pike_buffers_t* buf, size_t states, size_t slots, 
   return NK_SUCCESS;
 }
 
-// The table is made only if it fits with the buffers in `limit` bytes.
-static nk_error_t prepare_classes(ink_pike_buffers_t* buf, const ink_program_body_t* prog, size_t limit, bool* usable) {
+static nk_error_t prepare_classes(ink_pike_classes_t* classes, const ink_program_body_t* prog) {
   size_t states = prog->nfa.num_states;
   uint32_t count = prog->alphabet.num_classes;
-  *usable = false;
-  if (count == 0) {
+  if (classes->prog != prog) {
+    free_table(classes);
+    classes->prog = prog;
+  }
+  if (classes->rows != NULL || count == 0) {
     return NK_SUCCESS;
   }
-  if (
-    buf->classes_bytes <= limit - buf->bytes && buf->classes_prog == prog &&
-    buf->classes_fingerprint == prog->fingerprint && buf->classes_states == states && buf->classes_count == count
-  ) {
-    *usable = true;
-    return NK_SUCCESS;
-  }
-  free_classes(buf);
   size_t words = states / 64 + 1;
-  if (words > (SIZE_MAX - count) / sizeof(uint64_t) / count) {
+  size_t slots = count * sizeof(uint32_t);
+  if (words > SIZE_MAX / sizeof(uint64_t) || slots > classes->limit) {
     return NK_SUCCESS;
   }
-  size_t rows = count * words * sizeof(uint64_t);
-  size_t bytes = rows + count;
-  if (buf->bytes > limit || bytes > limit - buf->bytes) {
+  size_t row = words * sizeof(uint64_t);
+  size_t cap = (classes->limit - slots) / row;
+  if (cap == 0) {
     return NK_SUCCESS;
   }
+  if (cap > count) {
+    cap = count;
+  }
+  size_t bytes = cap * row + slots;
   uint8_t* block = NARAKU_XMALLOC(bytes);
   if (block == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  buf->classes_prog = prog;
-  buf->classes_fingerprint = prog->fingerprint;
-  buf->classes_states = states;
-  buf->classes_count = count;
-  buf->classes = (uint64_t*)(void*)block;
-  buf->classes_ready = block + rows;
-  buf->classes_words = words;
-  buf->classes_bytes = bytes;
-  memset(buf->classes_ready, 0, count);
-  *usable = true;
+  classes->states = states;
+  classes->count = count;
+  classes->rows = (uint64_t*)(void*)block;
+  classes->slots = (uint32_t*)(void*)(block + cap * row);
+  classes->words = words;
+  classes->num_rows = 0;
+  classes->cap_rows = cap;
+  classes->bytes = bytes;
+  memset(classes->slots, 0, slots);
   return NK_SUCCESS;
 }
 
@@ -139,6 +137,7 @@ typedef struct {
   const ink_program_body_t* prog;
   const ink_nfa_state_t* states;
   ink_pike_buffers_t* buf;
+  ink_pike_classes_t* classes;
   const uint8_t* str;
   size_t len;
   size_t begin_of_matching;
@@ -153,34 +152,41 @@ typedef struct {
   uint32_t stamp[2];
   size_t count[2];
   ink_prefilter_cursor_t cursor;
-  bool by_classes;
   size_t range;
 } pike_t;
 
 // An invalid character reads as the code 0, by a set only.
-static void make_row(pike_t* p, uint32_t c, uint64_t* row) {
-  ink_pike_buffers_t* b = p->buf;
+static const uint64_t* make_row(pike_t* p, uint32_t c) {
+  ink_pike_classes_t* b = p->classes;
   const ink_program_body_t* prog = p->prog;
+  if (b->num_rows == b->cap_rows) {
+    memset(b->slots, 0, b->count * sizeof(uint32_t));
+    b->num_rows = 0;
+    b->drops++;
+  }
+  size_t r = b->num_rows++;
+  uint64_t* row = b->rows + r * b->words;
   bool valid = c != prog->alphabet.invalid;
   uint32_t code = prog->class_codes[c];
-  memset(row, 0, b->classes_words * sizeof(uint64_t));
-  p->work += b->classes_states;
-  for (size_t s = 0; s < b->classes_states; s++) {
+  memset(row, 0, b->words * sizeof(uint64_t));
+  p->work += b->states;
+  for (size_t s = 0; s < b->states; s++) {
     const ink_nfa_state_t* st = &p->states[s];
     bool reads = st->op == INK_NFA_CODE ? valid && code == st->arg
                                         : st->op == INK_NFA_SET && ink_set_has(&prog->sets[st->arg], code);
     row[s / 64] |= (uint64_t)reads << (s % 64);
   }
-  b->classes_ready[c] = 1;
+  b->slots[c] = (uint32_t)r + 1;
+  return row;
 }
 
 static inline const uint64_t* class_row(pike_t* p, uint32_t c) {
-  ink_pike_buffers_t* b = p->buf;
-  uint64_t* row = b->classes + (size_t)c * b->classes_words;
-  if (!b->classes_ready[c]) {
-    make_row(p, c, row);
+  ink_pike_classes_t* b = p->classes;
+  uint32_t slot = b->slots[c];
+  if (slot == 0) {
+    return make_row(p, c);
   }
-  return row;
+  return b->rows + (size_t)(slot - 1) * b->words;
 }
 
 static inline const uint64_t* row_at(pike_t* p, size_t pos, size_t* clen) {
@@ -410,7 +416,8 @@ static nk_error_t try_from(pike_t* p, int l, size_t pos) {
 nk_error_t ink_pike_search(
   const ink_program_body_t* prog,
   ink_pike_buffers_t* buf,
-  ink_check_t* check,
+  nk_program_cache_t* cache,
+  ink_interrupt_point_t* interrupt_point,
   size_t stack_limit,
   const uint8_t* str,
   size_t len,
@@ -436,6 +443,7 @@ nk_error_t ink_pike_search(
     .prog = prog,
     .states = nfa->states,
     .buf = buf,
+    .classes = &cache->classes,
     .str = str,
     .len = len,
     .begin_of_matching = begin_of_matching,
@@ -449,14 +457,13 @@ nk_error_t ink_pike_search(
     .work = 0,
     .stamp = {0, 0},
     .count = {0, 0},
-    .cursor = {.check = check, .scan_left = INK_CHECK_SCAN_BYTES, .err = NK_SUCCESS},
-    .by_classes = false,
+    .cursor = {.interrupt_point = interrupt_point, .scan_left = INK_INTERRUPT_POINT_SCAN_BYTES, .err = NK_SUCCESS},
     .range = 0,
   };
   // The next try, `SIZE_MAX` for none; one before `pos` is yet to be found.
   size_t want = start;
   if (!anchored) {
-    if (!ink_prefilter_begin(prog, len, check, &p.cursor)) {
+    if (!ink_prefilter_begin(prog, len, interrupt_point, &p.cursor)) {
       return NK_SUCCESS;
     }
     want = ink_prefilter_next(prog, s, p.ascii, str, len, start, begin_of_matching, &p.cursor);
@@ -464,9 +471,10 @@ nk_error_t ink_pike_search(
       return p.cursor.err;
     }
   }
-  if ((err = prepare_classes(buf, prog, stack_limit, &p.by_classes)) != NK_SUCCESS) {
+  if ((err = prepare_classes(&cache->classes, prog)) != NK_SUCCESS) {
     return err;
   }
+  bool by_classes = p.classes->rows != NULL;
   // The search reports the match only when it ends without an error.
   bool found = false;
   ink_pike_cap_t best_cap = 0;
@@ -475,8 +483,8 @@ nk_error_t ink_pike_search(
   clear_list(&p, cur);
   size_t pos = want;
   for (;;) {
-    if (p.work >= INK_CHECK_PIKE_WORK) {
-      if ((err = ink_check(check)) != NK_SUCCESS) {
+    if (p.work >= INK_INTERRUPT_POINT_PIKE_WORK) {
+      if ((err = ink_interrupt_point(interrupt_point)) != NK_SUCCESS) {
         return err;
       }
       p.work = 0;
@@ -508,7 +516,7 @@ nk_error_t ink_pike_search(
     uint32_t code = 0;
     const uint64_t* row = NULL;
     if (pos < len) {
-      if (p.by_classes) {
+      if (by_classes) {
         row = row_at(&p, pos, &clen);
       } else {
         code = read_valid(&p, pos, &clen, &valid);

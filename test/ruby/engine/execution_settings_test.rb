@@ -16,20 +16,19 @@ module EngineExecutionSettingsTest
   LIMIT_SWITCHES = {
     max_match_stack_size: ->(n) { "(**max_match_stack_size=#{n})" },
     max_memo_table_size: ->(n) { "(**max_memo_table_size=#{n})" },
-    max_dfa_cache_size: ->(n) { "(**max_dfa_cache_size=#{n})" },
     match_timeout_ns: ->(n) { format('(*timeout=%d.%09d)', n / 1_000_000_000, n % 1_000_000_000) },
   }.freeze
 
   def test_match_limits
     assert_equal Naraku::MatchLimits.new(
       max_match_stack_size: Naraku::C::DEFAULT_MAX_MATCH_STACK_SIZE, max_memo_table_size: Naraku::C::DEFAULT_MAX_MEMO_TABLE_SIZE,
-      max_dfa_cache_size: Naraku::C::DEFAULT_MAX_DFA_CACHE_SIZE, match_timeout_ns: nil
+      match_timeout_ns: nil
     ), DEFAULTS
     assert_equal Naraku::C::DEFAULT_MATCH_TIMEOUT_NS, DEFAULTS.to_ext[:match_timeout_ns]
     assert_raises(ArgumentError) { Naraku::MatchLimits.new(timeout: 1) }
 
-    limits = Naraku::MatchLimits.new(max_match_stack_size: 1, max_memo_table_size: 2, max_dfa_cache_size: 3, match_timeout_ns: 4)
-    assert_equal({ max_match_stack_size: 1, max_memo_table_size: 2, max_dfa_cache_size: 3, match_timeout_ns: 4 }, limits.to_ext)
+    limits = Naraku::MatchLimits.new(max_match_stack_size: 1, max_memo_table_size: 2, match_timeout_ns: 4)
+    assert_equal({ max_match_stack_size: 1, max_memo_table_size: 2, match_timeout_ns: 4 }, limits.to_ext)
     assert_equal limits, Naraku::MatchLimits.from_ext(limits.to_ext)
     assert_equal limits, compile('a', match_limits: limits).match_limits
 
@@ -219,19 +218,18 @@ module EngineExecutionSettingsTest
       refute_includes engines_of(regexp, string), :backtrack, source
       expected = new_regexp(source.b, ENC).matches(string, ENC).map(&:to_a)
       assert_equal expected, regexp.matches(string, ENC).map(&:to_a), source
-      regexp.dfa_cache_size = 1
+      regexp = new_regexp("(**max_dfa_cache_size=1)(**no_backtrack)#{source}".b, ENC)
       refute_includes engines_of(regexp, string), :backtrack, "#{source} with a small DFA cache"
       assert_equal expected, regexp.matches(string, ENC).map(&:to_a), "#{source} with a small DFA cache"
     end
-    regexp = new_regexp('[ab]*c'.b, ENC)
+    regexp = new_regexp('(**max_dfa_cache_size=1)[ab]*c'.b, ENC)
     regexp.program(ENC).upgrade
-    regexp.dfa_cache_size = 1
     assert_equal [0, 2001], regexp.search("#{'ab' * 1000}c", ENC)&.range
     assert_equal %i[backtrack dfa], regexp.program(ENC).engines_used, 'after the DFA gave up'
     regexp = new_regexp('(**no_backtrack)[ab]*c'.b, ENC)
     assert_equal [0, 2001], regexp.search("#{'ab' * 1000}c", ENC)&.range
     assert_equal %i[dfa], regexp.program(ENC).engines_used
-    regexp.dfa_cache_size = 1
+    regexp = new_regexp('(**max_dfa_cache_size=1)(**no_backtrack)[ab]*c'.b, ENC)
     assert_equal [0, 2001], regexp.search("#{'ab' * 1000}c", ENC)&.range
     assert_equal %i[pike dfa], regexp.program(ENC).engines_used, 'after the DFA gave up'
   end

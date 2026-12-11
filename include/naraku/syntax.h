@@ -485,6 +485,8 @@ typedef enum {
   NK_EXECUTION_SETTING_UPGRADE_LEN = 1 << 12,
   /** `(**upgrade_ticks=...)`. */
   NK_EXECUTION_SETTING_UPGRADE_TICKS = 1 << 13,
+  /** `(**max_pike_cache_size=...)`. */
+  NK_EXECUTION_SETTING_MAX_PIKE_CACHE_SIZE = 1 << 14,
 } nk_execution_setting_t;
 
 /**

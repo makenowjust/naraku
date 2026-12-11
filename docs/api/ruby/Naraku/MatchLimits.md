@@ -35,7 +35,7 @@ Defined in `lib/naraku/limits.rb`.
 
 ```ruby
 new(max_match_stack_size: C::DEFAULT_MAX_MATCH_STACK_SIZE, max_memo_table_size: C::DEFAULT_MAX_MEMO_TABLE_SIZE,
-    max_dfa_cache_size: C::DEFAULT_MAX_DFA_CACHE_SIZE, match_timeout_ns: nil)
+    match_timeout_ns: nil)
 ```
 
 (No description.)
@@ -48,16 +48,6 @@ Defined in `lib/naraku/limits.rb` (`initialize`).
 
 ```ruby
 match_timeout_ns
-```
-
-(No description.)
-
-A member, defined in `lib/naraku/limits.rb`.
-
-### `#max_dfa_cache_size`
-
-```ruby
-max_dfa_cache_size
 ```
 
 (No description.)
@@ -99,7 +89,6 @@ Defined in `lib/naraku/limits.rb`.
 - `.from_ext`
 - `.new`
 - `#match_timeout_ns`
-- `#max_dfa_cache_size`
 - `#max_match_stack_size`
 - `#max_memo_table_size`
 - `#to_ext`

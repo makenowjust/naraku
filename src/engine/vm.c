@@ -40,7 +40,7 @@ enum {
   SHORTEST_REGS
 };
 
-static bool reg_layout(const ink_program_body_t* prog, ink_reg_layout_t* layout) {
+bool ink_reg_layout(const ink_program_body_t* prog, ink_reg_layout_t* layout) {
   size_t groups = prog->num_captures + 1;
   size_t reps = prog->num_repeats;
   if (
@@ -141,12 +141,12 @@ static inline bool codes_reversed(const uint32_t* a, const uint32_t* b, size_t n
 }
 
 static nk_error_t
-grapheme_cache(nk_matching_state_t* st, nk_charset_mode_t m, size_t len, bool* ready, nk_grapheme_cache_t** out) {
+grapheme_cache(ink_match_state_t* st, nk_charset_mode_t m, size_t len, bool* ready, nk_grapheme_cache_t** out) {
   if (ready[m]) {
     *out = &st->graphemes[m];
     return NK_SUCCESS;
   }
-  nk_error_t err = ink_matching_state_graphemes(st, m, len, out);
+  nk_error_t err = ink_match_state_graphemes(st, m, len, out);
   ready[m] = err == NK_SUCCESS;
   return err;
 }
@@ -323,7 +323,7 @@ typedef enum {
 // calls out.
 typedef struct {
   const ink_program_body_t* prog;
-  nk_matching_state_t* st;
+  ink_match_state_t* st;
   const ink_reg_layout_t* layout;
   const nk_encoding_t* enc;
   const uint8_t* str;
@@ -365,7 +365,7 @@ typedef struct {
   size_t ctop;
   size_t ttop;
   size_t ticks_left;
-  size_t checks;
+  size_t interrupt_points;
   nk_error_t err;
   // With `INK_MEMO_AUTO`, the memo table is used when the visits have counted
   // `memo_countdown` down; it is then 0, so that each visit looks it up.
@@ -410,8 +410,8 @@ static inline vm_step_t jump(vm_t* m, uint32_t target) {
 }
 
 VM_COLD static vm_step_t grow_choices(vm_t* m) {
-  nk_matching_state_t* st = m->st;
-  m->err = ink_matching_state_grow(st, (void**)&st->choices, &st->choices_cap, sizeof(ink_choice_t));
+  ink_match_state_t* st = m->st;
+  m->err = ink_match_state_grow(st, (void**)&st->choices, &st->choices_cap, sizeof(ink_choice_t));
   if (m->err != NK_SUCCESS) {
     return VM_ERROR;
   }
@@ -421,8 +421,8 @@ VM_COLD static vm_step_t grow_choices(vm_t* m) {
 }
 
 VM_COLD static vm_step_t grow_trail(vm_t* m) {
-  nk_matching_state_t* st = m->st;
-  m->err = ink_matching_state_grow(st, (void**)&st->trail, &st->trail_cap, sizeof(ink_trail_t));
+  ink_match_state_t* st = m->st;
+  m->err = ink_match_state_grow(st, (void**)&st->trail, &st->trail_cap, sizeof(ink_trail_t));
   if (m->err != NK_SUCCESS) {
     return VM_ERROR;
   }
@@ -431,12 +431,12 @@ VM_COLD static vm_step_t grow_trail(vm_t* m) {
   return VM_STAY;
 }
 
-VM_COLD static vm_step_t check_time(vm_t* m) {
-  if ((m->err = ink_check(&m->st->check)) != NK_SUCCESS) {
+VM_COLD static vm_step_t reach_interrupt_point(vm_t* m) {
+  if ((m->err = ink_interrupt_point(&m->st->interrupt_point)) != NK_SUCCESS) {
     return VM_ERROR;
   }
-  m->ticks_left = INK_CHECK_TICKS;
-  m->checks++;
+  m->ticks_left = INK_INTERRUPT_POINT_TICKS;
+  m->interrupt_points++;
   return VM_STAY;
 }
 
@@ -465,12 +465,12 @@ static inline bool push_trail(vm_t* m, ink_trail_kind_t kind, uint32_t index, si
 }
 
 static inline bool tick(vm_t* m) {
-  return --m->ticks_left != 0 || check_time(m) != VM_ERROR;
+  return --m->ticks_left != 0 || reach_interrupt_point(m) != VM_ERROR;
 }
 
 static inline bool ticks(vm_t* m, size_t n) {
   if (n >= m->ticks_left) {
-    return check_time(m) != VM_ERROR;
+    return reach_interrupt_point(m) != VM_ERROR;
   }
   m->ticks_left -= n;
   return true;
@@ -492,7 +492,7 @@ static bool memo_failure_only(const ink_program_body_t* prog, uint32_t m) {
 // Unless the key was reached before, the instruction runs again without a visit.
 // A fast compile upgrades instead of using the memo table.
 VM_COLD static vm_step_t memo_visit(vm_t* m) {
-  nk_matching_state_t* st = m->st;
+  ink_match_state_t* st = m->st;
   const ink_program_body_t* prog = m->prog;
   if (prog->fast_compile) {
     m->err = INK_ERR_UPGRADE_NEEDED;
@@ -603,7 +603,7 @@ VM_COLD static vm_step_t memo_visit(vm_t* m) {
 // As at `memo_visit`, for a key that waits for no choice, at `end` in a run of
 // LOOP_SET.
 VM_COLD static vm_step_t loop_set_visit(vm_t* m, uint32_t mm, size_t end) {
-  nk_matching_state_t* st = m->st;
+  ink_match_state_t* st = m->st;
   const ink_program_body_t* prog = m->prog;
   st->memo.visits++;
   uint64_t* w = ink_memo_plain_words(st, prog, mm, end);
@@ -659,7 +659,7 @@ static inline bool memo_settle(vm_t* m, size_t height, bool ended) {
 
 // For a backtrack to the choice at `ctop`.
 VM_COLD static vm_step_t memo_settle_failed(vm_t* m) {
-  nk_matching_state_t* st = m->st;
+  ink_match_state_t* st = m->st;
   if (
     st->memo.top > 0 && st->memo.stack[st->memo.top - 1].height > m->ctop &&
     ink_memo_settle_failed(st, m->prog, m->ctop, &m->err) == INK_MEMO_OFF
@@ -1203,7 +1203,7 @@ VM_COLD static vm_step_t loop_before_shortest_match(vm_t* m) {
 
 VM_COLD static vm_step_t call(vm_t* m) {
   const ink_insn_t* pc = m->pc;
-  nk_matching_state_t* st = m->st;
+  ink_match_state_t* st = m->st;
   const ink_reg_layout_t* layout = m->layout;
   if (!tick(m)) {
     return VM_ERROR;
@@ -1211,7 +1211,7 @@ VM_COLD static vm_step_t call(vm_t* m) {
   size_t callee = m->frame + layout->frame_size;
   if (m->depth + 1 == m->frames_ready) {
     while (st->regs_cap - callee < layout->frame_size) {
-      if ((m->err = ink_matching_state_grow(st, (void**)&st->regs, &st->regs_cap, sizeof(size_t))) != NK_SUCCESS) {
+      if ((m->err = ink_match_state_grow(st, (void**)&st->regs, &st->regs_cap, sizeof(size_t))) != NK_SUCCESS) {
         return VM_ERROR;
       }
     }
@@ -1362,7 +1362,7 @@ VM_NOINLINE static void next_line(vm_t* m) {
 // so the heads found from there agree with the reading, even for a run that
 // began in the middle of a character.
 VM_COLD static vm_step_t run_back_head_linear(vm_t* m, size_t from) {
-  nk_matching_state_t* st = m->st;
+  ink_match_state_t* st = m->st;
   size_t pos = m->pos;
   if (m->heads_from != from || pos - 1 - from >= m->heads.bits_cap * 64) {
     size_t words = (pos - 1 - from) / 64 + 1;
@@ -1396,7 +1396,7 @@ VM_COLD static vm_step_t run_back_head_linear(vm_t* m, size_t from) {
 #endif
 VM_LOOP_ATTRIBUTES static nk_error_t run(
   const ink_program_body_t* prog,
-  nk_matching_state_t* st,
+  ink_match_state_t* st,
   const ink_reg_layout_t* layout,
   const uint8_t* str,
   size_t len,
@@ -1445,7 +1445,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   m->trail = st->trail;
   m->trail_cap = st->trail_cap;
   m->err = NK_SUCCESS;
-  m->checks = 0;
+  m->interrupt_points = 0;
   m->memo_on = false;
   m->memo_counting = false;
   m->memo_countdown = SIZE_MAX;
@@ -1496,7 +1496,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   ink_trail_t* trail = m->trail;
   size_t ctop = 0;
   size_t ttop = 0;
-  size_t ticks_left = INK_CHECK_TICKS;
+  size_t ticks_left = INK_INTERRUPT_POINT_TICKS;
   size_t memo_countdown = m->memo_countdown;
 
 #define SPILL()                         \
@@ -1614,34 +1614,37 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
 #endif
 // Every loop of a program goes through a backtrack or a move to a label, which
 // tick, and the other instructions take a time bounded by the program or by
-// what they read, which ticks too; so every matching reaches its check points.
-#define TICK()                         \
-  do {                                 \
-    if (UNLIKELY(--ticks_left == 0)) { \
-      vm_step_t step_;                 \
-      CALL_OUT(step_, check_time(m));  \
-    }                                  \
+// what they read, which ticks too; so every matching reaches its interrupt points.
+#define TICK()                                   \
+  do {                                           \
+    if (UNLIKELY(--ticks_left == 0)) {           \
+      vm_step_t step_;                           \
+      CALL_OUT(step_, reach_interrupt_point(m)); \
+    }                                            \
   } while (0)
 // A position that the prefilter passes over takes a tick too.
-#define TICKS(n)                         \
-  do {                                   \
-    size_t n_ = (n);                     \
-    while (UNLIKELY(n_ >= ticks_left)) { \
-      n_ -= ticks_left;                  \
-      ticks_left = 0;                    \
-      vm_step_t step_;                   \
-      CALL_OUT(step_, check_time(m));    \
-    }                                    \
-    ticks_left -= n_;                    \
+#define TICKS(n)                                 \
+  do {                                           \
+    size_t n_ = (n);                             \
+    while (UNLIKELY(n_ >= ticks_left)) {         \
+      n_ -= ticks_left;                          \
+      ticks_left = 0;                            \
+      vm_step_t step_;                           \
+      CALL_OUT(step_, reach_interrupt_point(m)); \
+    }                                            \
+    ticks_left -= n_;                            \
   } while (0)
-#define SAVE_COUNTS()                                                                                      \
-  do {                                                                                                     \
-    if (m->memo_counting && !m->memo_on) {                                                                 \
-      m->st->memo.countdown = memo_countdown;                                                              \
-    }                                                                                                      \
-    if (prog->fast_compile) {                                                                              \
-      ink_program_add_ticks(m->st->program, m->checks * INK_CHECK_TICKS + (INK_CHECK_TICKS - ticks_left)); \
-    }                                                                                                      \
+#define SAVE_COUNTS()                                                                              \
+  do {                                                                                             \
+    if (m->memo_counting && !m->memo_on) {                                                         \
+      m->st->memo.countdown = memo_countdown;                                                      \
+    }                                                                                              \
+    if (prog->fast_compile) {                                                                      \
+      ink_program_add_ticks(                                                                       \
+        m->st->program,                                                                            \
+        m->interrupt_points * INK_INTERRUPT_POINT_TICKS + (INK_INTERRUPT_POINT_TICKS - ticks_left) \
+      );                                                                                           \
+    }                                                                                              \
   } while (0)
 #define NEXT()  \
   do {          \
@@ -2363,23 +2366,14 @@ error:
 //
 // ============================================================================
 
-static nk_error_t prepare(const ink_program_body_t* prog, nk_matching_state_t* state) {
-  ink_reg_layout_t* layout = &state->vm_layout;
-  if (state->vm_prog != prog || state->vm_fingerprint != prog->fingerprint) {
-    state->vm_prog = NULL;
-    if (!reg_layout(prog, layout)) {
-      return NK_ERR_MEMORY_ALLOCATION_FAILED;
-    }
-    state->vm_prog = prog;
-    state->vm_fingerprint = prog->fingerprint;
-  }
-  if (state->regs_cap < layout->total) {
-    return ink_matching_state_reserve(state, (void**)&state->regs, &state->regs_cap, layout->total, sizeof(size_t));
+static nk_error_t prepare(const ink_program_body_t* prog, ink_match_state_t* state) {
+  if (state->regs_cap < prog->layout.total) {
+    return ink_match_state_reserve(state, (void**)&state->regs, &state->regs_cap, prog->layout.total, sizeof(size_t));
   }
   return NK_SUCCESS;
 }
 
-static void fill_match(const ink_program_body_t* prog, const nk_matching_state_t* state, size_t at, nk_match_t* match) {
+static void fill_match(const ink_program_body_t* prog, const ink_match_state_t* state, size_t at, nk_match_t* match) {
   if (match == NULL) {
     return;
   }
@@ -2391,9 +2385,9 @@ static void fill_match(const ink_program_body_t* prog, const nk_matching_state_t
   match->tried_at = at;
 }
 
-nk_error_t ink_vm_match_at(
+static nk_error_t match_at(
   const ink_program_body_t* prog,
-  nk_matching_state_t* state,
+  ink_match_state_t* state,
   const uint8_t* str,
   size_t len,
   size_t pos,
@@ -2406,13 +2400,13 @@ nk_error_t ink_vm_match_at(
   if (err != NK_SUCCESS) {
     return err;
   }
-  ink_memo_begin_search(state, prog, str, len, pos, begin_of_matching, again ? INK_MEMO_AGAIN_BEFORE : INK_MEMO_FRESH);
+  ink_memo_begin_search(state, prog, len, pos, begin_of_matching, again ? INK_MEMO_AGAIN_BEFORE : INK_MEMO_FRESH);
   if (prog->num_shortest_matches > 0) {
-    ink_absences_begin_search(state, prog, str, len, pos, again);
+    ink_absences_begin_search(state, prog, len, pos, again);
   }
   run_result_t result;
   size_t at;
-  err = run(prog, state, &state->vm_layout, str, len, pos, begin_of_matching, NULL, 0, &at, &result);
+  err = run(prog, state, &prog->layout, str, len, pos, begin_of_matching, NULL, 0, &at, &result);
   if (err == NK_SUCCESS && result == RUN_MATCH) {
     fill_match(prog, state, at, match);
     *matched = true;
@@ -2421,9 +2415,9 @@ nk_error_t ink_vm_match_at(
   return err;
 }
 
-nk_error_t ink_vm_search(
+static nk_error_t search(
   const ink_program_body_t* prog,
-  nk_matching_state_t* state,
+  ink_match_state_t* state,
   const uint8_t* str,
   size_t len,
   size_t start,
@@ -2436,12 +2430,12 @@ nk_error_t ink_vm_search(
   if (err != NK_SUCCESS) {
     return err;
   }
-  ink_memo_begin_search(state, prog, str, len, start, begin_of_matching, again ? INK_MEMO_AGAIN_AFTER : INK_MEMO_FRESH);
+  ink_memo_begin_search(state, prog, len, start, begin_of_matching, again ? INK_MEMO_AGAIN_AFTER : INK_MEMO_FRESH);
   nk_scheme_t s = prog->enc->scheme;
   bool ascii = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
   ink_prefilter_cursor_t cursor;
   size_t first = SIZE_MAX;
-  if (ink_prefilter_begin(prog, len, &state->check, &cursor)) {
+  if (ink_prefilter_begin(prog, len, &state->interrupt_point, &cursor)) {
     first = (prog->prefilter.flags & INK_PREFILTER_HEAD_BY_UNITS) != 0
               ? ink_prefilter_next_by_units(prog, s, ascii, str, len, start, begin_of_matching, &cursor)
               : ink_prefilter_next(prog, s, ascii, str, len, start, begin_of_matching, &cursor);
@@ -2450,9 +2444,9 @@ nk_error_t ink_vm_search(
   size_t at;
   if (first != SIZE_MAX) {
     if (prog->num_shortest_matches > 0) {
-      ink_absences_begin_search(state, prog, str, len, first, again);
+      ink_absences_begin_search(state, prog, len, first, again);
     }
-    err = run(prog, state, &state->vm_layout, str, len, first, begin_of_matching, &cursor, first - start, &at, &result);
+    err = run(prog, state, &prog->layout, str, len, first, begin_of_matching, &cursor, first - start, &at, &result);
   } else {
     err = cursor.err;
     if (prog->fast_compile) {
@@ -2464,5 +2458,41 @@ nk_error_t ink_vm_search(
     *matched = true;
   }
   ink_memo_end_search(state, err, *matched);
+  return err;
+}
+
+nk_error_t ink_vm_match_at(
+  const ink_program_body_t* prog,
+  ink_match_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t pos,
+  size_t begin_of_matching,
+  bool again,
+  nk_match_t* match,
+  bool* matched
+) {
+  ink_vm_stacks_t stacks;
+  ink_match_state_begin_stacks(state, &stacks);
+  nk_error_t err = match_at(prog, state, str, len, pos, begin_of_matching, again, match, matched);
+  ink_match_state_end_stacks(state);
+  return err;
+}
+
+nk_error_t ink_vm_search(
+  const ink_program_body_t* prog,
+  ink_match_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t begin_of_matching,
+  bool again,
+  nk_match_t* match,
+  bool* matched
+) {
+  ink_vm_stacks_t stacks;
+  ink_match_state_begin_stacks(state, &stacks);
+  nk_error_t err = search(prog, state, str, len, start, begin_of_matching, again, match, matched);
+  ink_match_state_end_stacks(state);
   return err;
 }

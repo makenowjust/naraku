@@ -49,10 +49,11 @@ module Naraku
       end
       @encoding = enc
       @encoding_cache = encoding_cache
-      @state = C.matching_state_new
+      @state = nil
+      @program_cache = nil
+      @clock = MONOTONIC_CLOCK
       @clock_now = 0
       @interrupt_calls = 0
-      C.matching_state_set_clock(@state, MONOTONIC_CLOCK)
     end
 
     # :nodoc:
@@ -74,7 +75,7 @@ module Naraku
         alphabet: alphabet_desc(alphabet), absences: fields,
         absences_nfa: { states: absences_states, start: 0, search_start: 0 },
         absences_reverse_nfa: { states: absences_reverse_states, start: 0, search_start: 0 },
-        absences_alphabet: alphabet_desc(absences_alphabet), match_limits: nil, match_options: nil
+        absences_alphabet: alphabet_desc(absences_alphabet), pattern_limits: nil, match_limits: nil, match_options: nil
       }
     end
 
@@ -100,6 +101,7 @@ module Naraku
     def self.settings_of(settings)
       settings ||= {}
       {
+        pattern_limits: (settings[:pattern_limits] || PatternLimits::DEFAULT).to_ext,
         match_limits: (settings[:match_limits] || MatchLimits::DEFAULT).to_ext,
         match_options: options_of(DEFAULT_MATCH_OPTIONS, settings[:match_options]),
         no_backtrack: settings.fetch(:no_backtrack, false),
@@ -147,14 +149,14 @@ module Naraku
     # `start`. `ranges` is the begin and end of the whole match and then of
     # each group, `nil` for a group not set.
     def search(string, start)
-      run(C.search(@program, @state, @encoding_cache, string, start))
+      run(C.search(@program, settings, program_cache, new_state, @encoding_cache, string, start))
     end
 
     # :call-seq:
     #   search_exists?(string, start) -> true or false
     #
     # Whether `search` finds a match.
-    def search_exists?(string, start) = C.search_exists(@program, @state, @encoding_cache, string, start)
+    def search_exists?(string, start) = C.search_exists(@program, settings, program_cache, new_state, @encoding_cache, string, start)
 
     # :call-seq:
     #   search_next(string, previous) -> [ranges, tried_at] or nil
@@ -163,7 +165,8 @@ module Naraku
     # `search_next` on `string`, as `gsub`, `scan` and `split` take them.
     def search_next(string, previous)
       ranges, tried_at = previous
-      run(C.search_next(@program, @state, @encoding_cache, string, { captures: ranges.map { it || C::UNSET }, tried_at: }))
+      match = { captures: ranges.map { it || C::UNSET }, tried_at: }
+      run(C.search_next(@program, settings, program_cache, @state || new_state, @encoding_cache, string, match))
     end
 
     # :call-seq:
@@ -172,7 +175,7 @@ module Naraku
     # Searches the bytes of `string` from the byte `start` toward its head, as
     # `String#rindex` does, with `\G` at `start`.
     def search_backward(string, start)
-      run(C.search_backward(@program, @state, @encoding_cache, string, start))
+      run(C.search_backward(@program, settings, program_cache, new_state, @encoding_cache, string, start))
     end
 
     # :call-seq:
@@ -181,7 +184,7 @@ module Naraku
     # `search` with `\G` at `begin_of_matching`, on the same string as the
     # last search, keeping the records of its memo table.
     def search_again(string, start, begin_of_matching)
-      run(Internal.search_again(@program, @state, @encoding_cache, string, start, begin_of_matching))
+      run(Internal.search_again(@program, settings, program_cache, @state || new_state, @encoding_cache, string, start, begin_of_matching))
     end
 
     # :call-seq:
@@ -189,38 +192,30 @@ module Naraku
     #
     # `search` only from the byte `pos`.
     def match_at(string, pos)
-      run(C.match_at(@program, @state, @encoding_cache, string, pos))
+      run(C.match_at(@program, settings, program_cache, new_state, @encoding_cache, string, pos))
     end
 
     def memo_mode=(mode) # :nodoc:
-      value = MEMO_MODES.fetch(mode) { raise ArgumentError, "unknown memo mode: #{mode.inspect}" }
-      Internal.matching_state_set_memo_mode(@state, value)
+      @memo_mode = MEMO_MODES.fetch(mode) { raise ArgumentError, "unknown memo mode: #{mode.inspect}" }
+      Internal.match_state_set_memo_mode(@state, @memo_mode) if @state
     end
 
     # An engine that the program has no NFA or DFA for falls back to the
     # virtual machine.
     def engine=(engine) # :nodoc:
-      value = ENGINES.fetch(engine) { raise ArgumentError, "unknown engine: #{engine.inspect}" }
-      Internal.matching_state_set_engine(@state, value)
-    end
-
-    def dfa_cache_size=(bytes) # :nodoc:
-      self.match_limits = (@match_limits || match_limits).with(max_dfa_cache_size: bytes)
+      @engine = ENGINES.fetch(engine) { raise ArgumentError, "unknown engine: #{engine.inspect}" }
+      Internal.match_state_set_engine(@state, @engine) if @state
     end
 
     # `nil` for those of the program.
-    def match_limits=(limits) # :nodoc:
-      @match_limits = limits
-      C.matching_state_set_match_limits(@state, limits&.to_ext)
-    end
+    attr_writer :match_limits # :nodoc:
 
     # The limits of the matchings that the program keeps.
     def match_limits = MatchLimits.from_ext(C.program_match_limits(@program))
 
     # `nil` for those of the program.
     def match_options=(options) # :nodoc:
-      merged = options && Program.options_of(C.program_match_options(@program), options)
-      C.matching_state_set_match_options(@state, merged)
+      @match_options = options && Program.options_of(C.program_match_options(@program), options)
     end
 
     # :call-seq:
@@ -234,7 +229,7 @@ module Naraku
     end
 
     def engines_used # :nodoc:
-      used = Internal.matching_state_engines_used(@state)
+      used = @state ? Internal.match_state_engines_used(@state) : 0
       %i[backtrack pike dfa].select { used.anybits?(1 << ENGINES.fetch(it)) }
     end
 
@@ -243,7 +238,7 @@ module Naraku
     def clock_step=(ns) # :nodoc:
       @clock_calls = 0
       @clock_step = ns
-      C.matching_state_set_clock(@state, ns && method(:tick))
+      @clock = ns && method(:tick)
     end
 
     # The calls of the fake clock since its step was set.
@@ -254,7 +249,7 @@ module Naraku
     def interrupt_after=(n) # :nodoc:
       @interrupt_calls = 0
       @interrupt_after = n
-      C.matching_state_set_interrupt_check(@state, n && method(:interrupt?))
+      @interrupt_check = n && method(:interrupt?)
     end
 
     # The calls of the interrupt check since it was set.
@@ -308,17 +303,31 @@ module Naraku
 
     # The visits of the memo locations by the last search and the searches
     # again after it, while they used the memo table.
-    def memo_visits = Internal.matching_state_memo_visits(@state) # :nodoc:
+    def memo_visits = @state ? Internal.match_state_memo_visits(@state) : 0 # :nodoc:
 
     # The bytes that the DFAs of the absence operators read by the last search
     # and the searches again after it.
-    def absence_reads = Internal.matching_state_absence_reads(@state) # :nodoc:
+    def absence_reads = @state ? Internal.match_state_absence_reads(@state) : 0 # :nodoc:
 
     private
 
     def full_compile_t
       upgrade
       Internal.program_t(@program)
+    end
+
+    def settings
+      { match_limits: @match_limits&.to_ext, match_options: @match_options, clock: @clock, interrupt_check: @interrupt_check }
+    end
+
+    def program_cache = @program_cache ||= C.program_cache_new(@program)
+
+    def new_state
+      C.match_state_destroy(@state) if @state
+      @state = C::MatchState.allocate
+      Internal.match_state_set_memo_mode(@state, @memo_mode) if @memo_mode
+      Internal.match_state_set_engine(@state, @engine) if @engine
+      @state
     end
 
     def run(result)

@@ -310,9 +310,6 @@ static nk_match_limits_t match_limits_of(const ink_parser_t* parser, const ink_c
   if ((settings->specified & NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE) != 0) {
     lower_size(&limits.max_memo_table_size, settings->match_limits.max_memo_table_size);
   }
-  if ((settings->specified & NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE) != 0) {
-    lower_size(&limits.max_dfa_cache_size, settings->match_limits.max_dfa_cache_size);
-  }
   // A timeout of 0 is none, the longest.
   uint64_t timeout_ns = settings->match_limits.match_timeout_ns;
   if (
@@ -377,6 +374,7 @@ nk_program_t* ink_program_of_tree(
   nk_match_limits_t match_limits = match_limits_of(parser, options);
   nk_match_options_t match_options = match_options_of(parser, options);
   desc.no_backtrack = settings.no_backtrack;
+  desc.pattern_limits = &parser->limits;
   desc.match_limits = &match_limits;
   desc.match_options = &match_options;
   desc.compiled = true;

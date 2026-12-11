@@ -1272,27 +1272,24 @@ typedef enum {
 
 #define LOCAL_CAPTURES 16
 
-static nk_matching_state_t* new_matching_state(const OnigRegexType* reg) {
-  nk_matching_state_t* state = NULL;
-  if (nk_matching_state_new(&state) != NK_SUCCESS) {
-    return NULL;
-  }
+static void settings_of(const OnigRegexType* reg, nk_match_limits_t* limits, nk_match_settings_t* settings) {
 #ifdef NARAKU_ONIGMO_XCHECK
   uint64_t timeout_ns = reg->timelimit != 0 ? reg->timelimit : (uint64_t)(NARAKU_ONIGMO_XTIMEOUT_NS);
   const nk_match_limits_t* program_limits = nk_program_match_limits(reg->program);
   if (timeout_ns != 0) {
-    nk_match_limits_t limits = *program_limits;
-    limits.match_timeout_ns = timeout_ns;
-    nk_matching_state_set_match_limits(state, &limits);
+    *limits = *program_limits;
+    limits->match_timeout_ns = timeout_ns;
+    settings->match_limits = limits;
   }
   if (timeout_ns != 0 || program_limits->match_timeout_ns != 0) {
-    nk_matching_state_set_clock(state, NARAKU_ONIGMO_XCLOCK, NULL);
+    settings->clock = NARAKU_ONIGMO_XCLOCK;
   }
-  nk_matching_state_set_interrupt_check(state, NARAKU_ONIGMO_XINTERRUPT_CHECK, NULL);
+  settings->interrupt_check = NARAKU_ONIGMO_XINTERRUPT_CHECK;
 #else
   (void)reg;
+  (void)limits;
+  (void)settings;
 #endif
-  return state;
 }
 
 static OnigPosition run_matching(
@@ -1330,40 +1327,41 @@ static OnigPosition run_matching(
   if (captures == NULL) {
     return ONIGERR_MEMORY;
   }
-  nk_matching_state_t* state = new_matching_state(reg);
-  OnigPosition result = ONIGERR_MEMORY;
-  if (state != NULL) {
-    nk_match_t match = {.captures = captures};
-    bool matched = false;
-    nk_error_t err;
-    switch (kind) {
-      case MATCHING_FORWARD:
-        err = nk_search(reg->program, state, NULL, str, len, start, &match, &matched);
-        matched = matched && match.tried_at <= range;
-        break;
-      case MATCHING_BACKWARD:
-        err = nk_search_backward(reg->program, state, NULL, str, len, start, &match, &matched);
-        matched = matched && match.tried_at >= range;
-        break;
-      default:
-        err = nk_match_at(reg->program, state, NULL, str, len, start, &match, &matched);
-        break;
-    }
-    nk_matching_state_free(state);
-    if (err != NK_SUCCESS) {
-      result = code_of(err);
-    } else if (!matched) {
-      result = ONIG_MISMATCH;
-    } else {
-      if (region != NULL) {
-        for (int i = 0; i < region->num_regs; i++) {
-          size_t beg = captures[2 * i];
-          region->beg[i] = beg == NK_UNSET ? ONIG_REGION_NOTPOS : (OnigPosition)beg;
-          region->end[i] = beg == NK_UNSET ? ONIG_REGION_NOTPOS : (OnigPosition)captures[2 * i + 1];
-        }
+  nk_match_limits_t limits;
+  nk_match_settings_t settings = {0};
+  settings_of(reg, &limits, &settings);
+  nk_match_state_t state = {0};
+  nk_match_t match = {.captures = captures};
+  bool matched = false;
+  nk_error_t err;
+  switch (kind) {
+    case MATCHING_FORWARD:
+      err = nk_search(reg->program, &settings, NULL, &state, NULL, str, len, start, &match, &matched);
+      matched = matched && match.tried_at <= range;
+      break;
+    case MATCHING_BACKWARD:
+      err = nk_search_backward(reg->program, &settings, NULL, &state, NULL, str, len, start, &match, &matched);
+      matched = matched && match.tried_at >= range;
+      break;
+    default:
+      err = nk_match_at(reg->program, &settings, NULL, &state, NULL, str, len, start, &match, &matched);
+      break;
+  }
+  nk_match_state_destroy(&state);
+  OnigPosition result;
+  if (err != NK_SUCCESS) {
+    result = code_of(err);
+  } else if (!matched) {
+    result = ONIG_MISMATCH;
+  } else {
+    if (region != NULL) {
+      for (int i = 0; i < region->num_regs; i++) {
+        size_t beg = captures[2 * i];
+        region->beg[i] = beg == NK_UNSET ? ONIG_REGION_NOTPOS : (OnigPosition)beg;
+        region->end[i] = beg == NK_UNSET ? ONIG_REGION_NOTPOS : (OnigPosition)captures[2 * i + 1];
       }
-      result = kind == MATCHING_AT ? (OnigPosition)(captures[1] - start) : (OnigPosition)match.tried_at;
     }
+    result = kind == MATCHING_AT ? (OnigPosition)(captures[1] - start) : (OnigPosition)match.tried_at;
   }
   if (captures != local) {
     NARAKU_XFREE_SIZED(captures, num_captures * sizeof(size_t));

@@ -124,9 +124,8 @@ module EngineAutomataTest
       vm = new_regexp(pattern.b, enc)
       vm.program(enc).upgrade
       vm.engine = :backtrack
-      regexp = new_regexp(pattern.b, enc)
+      regexp = new_regexp(pattern.b, enc, limits: Naraku::PatternLimits.new(max_dfa_cache_size: 3072))
       regexp.engine = :dfa
-      regexp.dfa_cache_size = 3072
       strings.each { compare(vm, regexp, enc, pattern, (it * 20).b, :dfa) }
     end
   end

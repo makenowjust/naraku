@@ -7,9 +7,10 @@
 #include "test_support.h"
 
 #include <naraku/internal/engine.h>
-#include <naraku/internal/engine_check.h>
+#include <naraku/internal/engine_interrupt_point.h>
 #include <naraku/internal/engine_nfa.h>
 
+#include <stdlib.h>
 #include <string.h>
 
 // The NFA of `abc|b`, and from the state 6, a lazy loop over the characters before it.
@@ -53,17 +54,20 @@ static uint32_t opcode(const char* name) {
   return 0;
 }
 
-static nk_program_t* new_program(void) {
+static nk_program_t* new_program_of(const ink_nfa_t* nfa, const ink_nfa_t* reverse_nfa, size_t limit) {
   ink_insn_t insns[1];
   memset(insns, 0, sizeof(insns));
   insns[0].words[0] = opcode("fail");
+  nk_pattern_limits_t limits = nk_pattern_limits_default();
+  limits.max_dfa_cache_size = limit;
   ink_program_desc_t desc = {
+    .pattern_limits = &limits,
     .insns = insns,
     .num_insns = 1,
     .sets = ALL_SETS,
     .num_sets = 1,
-    .nfa = {.states = FORWARD, .num_states = 8, .start = 0, .search_start = 6},
-    .reverse_nfa = {.states = REVERSE, .num_states = 8, .start = 0, .search_start = 6},
+    .nfa = *nfa,
+    .reverse_nfa = *reverse_nfa,
     .alphabet = {.num_classes = 7, .invalid = 5, .end = 6, .final_newline = 0, .ranges = RANGES, .num_ranges = 5},
     .prefilter =
       {.kind = INK_PREFILTER_NONE, .max_to_end = INK_PREFILTER_NO_BOUND, .max_reach = INK_PREFILTER_NO_BOUND},
@@ -73,24 +77,54 @@ static nk_program_t* new_program(void) {
   return prog;
 }
 
-static size_t first(
+static nk_program_t* new_program(size_t limit) {
+  ink_nfa_t nfa = {.states = FORWARD, .num_states = 8, .start = 0, .search_start = 6};
+  ink_nfa_t reverse_nfa = {.states = REVERSE, .num_states = 8, .start = 0, .search_start = 6};
+  return new_program_of(&nfa, &reverse_nfa, limit);
+}
+
+static ink_dfa_result_t first_in(
   const nk_program_t* program,
-  ink_dfa_t* dfa,
-  size_t limit,
+  nk_program_cache_t* cache,
+  ink_interrupt_point_t* interrupt_point,
+  const uint8_t* str,
+  size_t len,
   bool reverse,
   uint32_t root,
   size_t pos,
-  size_t bound
+  size_t bound,
+  size_t* found
 ) {
-  ink_check_t check;
-  memset(&check, 0, sizeof(check));
-  ink_check_begin(&check, 0);
-  size_t found = 0;
+  ink_dfa_work_t work;
+  memset(&work, 0, sizeof(work));
+  work.limit = SIZE_MAX;
   ink_dfa_result_t result;
-  nk_error_t err =
-    ink_dfa_first(program->body, dfa, &check, limit, STRING, STRING_LEN, reverse, root, pos, bound, &found, &result);
+  nk_error_t err = ink_dfa_first(
+    program->body,
+    &cache->dfas[reverse ? INK_DFA_REVERSE : INK_DFA_FORWARD],
+    &work,
+    interrupt_point,
+    str,
+    len,
+    reverse,
+    root,
+    pos,
+    bound,
+    found,
+    &result
+  );
+  ink_dfa_work_free(&work);
   CHECK_EQ(err, NK_SUCCESS, "the DFA from %zu (reverse %d, root %u)", pos, (int)reverse, root);
-  switch (result) {
+  return result;
+}
+
+static size_t
+first(const nk_program_t* program, nk_program_cache_t* cache, bool reverse, uint32_t root, size_t pos, size_t bound) {
+  ink_interrupt_point_t interrupt_point;
+  memset(&interrupt_point, 0, sizeof(interrupt_point));
+  ink_interrupt_point_begin(&interrupt_point);
+  size_t found = 0;
+  switch (first_in(program, cache, &interrupt_point, STRING, STRING_LEN, reverse, root, pos, bound, &found)) {
     case INK_DFA_MATCH:
       return found;
     case INK_DFA_NO_MATCH:
@@ -102,16 +136,20 @@ static size_t first(
 
 #define LIMIT ((size_t)1 << 20)
 
+static nk_program_cache_t* new_cache(const nk_program_t* prog) {
+  nk_program_cache_t* cache = NULL;
+  CHECK_EQ(nk_program_cache_new(prog, &cache), NK_SUCCESS, "the program cache");
+  return cache;
+}
+
 static void test_first_matches(const void* arg) {
   (void)arg;
-  nk_program_t* prog = new_program();
-  if (prog == NULL) {
+  nk_program_t* prog = new_program(LIMIT);
+  nk_program_cache_t* cache = prog != NULL ? new_cache(prog) : NULL;
+  if (cache == NULL) {
+    nk_program_free(prog);
     return;
   }
-  ink_dfa_t forward;
-  ink_dfa_t reverse;
-  memset(&forward, 0, sizeof(forward));
-  memset(&reverse, 0, sizeof(reverse));
   const struct {
     bool reverse;
     uint32_t root;
@@ -133,19 +171,112 @@ static void test_first_matches(const void* arg) {
     {true, 6, 1, 0, SIZE_MAX},
   };
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    ink_dfa_t* dfa = cases[i].reverse ? &reverse : &forward;
-    size_t found = first(prog, dfa, LIMIT, cases[i].reverse, cases[i].root, cases[i].pos, cases[i].bound);
+    size_t found = first(prog, cache, cases[i].reverse, cases[i].root, cases[i].pos, cases[i].bound);
     CHECK_EQ(found, cases[i].expected, "case %zu", i);
   }
-  ink_dfa_free(&forward);
-  ink_dfa_free(&reverse);
-  ink_dfa_t none;
-  memset(&none, 0, sizeof(none));
-  CHECK_EQ(first(prog, &none, 0, false, 6, 0, 0), SIZE_MAX - 1, "without a cache");
-  ink_dfa_free(&none);
+  nk_program_cache_free(cache);
   nk_program_free(prog);
+  prog = new_program(0);
+  cache = prog != NULL ? new_cache(prog) : NULL;
+  if (cache != NULL) {
+    CHECK_EQ(first(prog, cache, false, 6, 0, 0), SIZE_MAX - 1, "without room in the cache");
+  }
+  nk_program_cache_free(cache);
+  nk_program_free(prog);
+}
+
+#define CHAIN ((size_t)1 << 17)
+#define TAIL 4
+#define CHAIN_STATES (CHAIN + TAIL + 5)
+
+static ink_nfa_state_t* chain_states(void) {
+  ink_nfa_state_t* states = malloc(CHAIN_STATES * sizeof(ink_nfa_state_t));
+  if (states == NULL) {
+    return NULL;
+  }
+  uint32_t a = (uint32_t)(2 + CHAIN);
+  states[0] = (ink_nfa_state_t){.op = INK_NFA_SPLIT, .arg = 1, .next = 2};
+  states[1] = (ink_nfa_state_t){.op = INK_NFA_SET, .arg = 0, .next = 0};
+  for (uint32_t i = 2; i < a; i++) {
+    states[i] = (ink_nfa_state_t){.op = INK_NFA_SAVE, .arg = 0, .next = i + 1};
+  }
+  states[a] = (ink_nfa_state_t){.op = INK_NFA_CODE, .arg = 'a', .next = a + 1};
+  for (uint32_t i = a + 1; i <= a + TAIL; i++) {
+    states[i] = (ink_nfa_state_t){.op = INK_NFA_SET, .arg = 0, .next = i + 1};
+  }
+  states[a + TAIL + 1] = (ink_nfa_state_t){.op = INK_NFA_CODE, .arg = 'c', .next = a + TAIL + 2};
+  states[a + TAIL + 2] = (ink_nfa_state_t){.op = INK_NFA_MATCH, .arg = 0, .next = 0};
+  return states;
+}
+
+static size_t chain_end(const uint8_t* str, size_t len) {
+  for (size_t i = 0; i + TAIL + 1 < len; i++) {
+    if (str[i] == 'a' && str[i + TAIL + 1] == 'c') {
+      return i + TAIL + 2;
+    }
+  }
+  return SIZE_MAX;
+}
+
+typedef struct {
+  const nk_program_t* program;
+  nk_program_cache_t* cache;
+  test_rng_t rng;
+  size_t calls;
+  size_t wrong;
+} chain_nested_t;
+
+static bool search_in_the_transition(void* user_data) {
+  chain_nested_t* n = (chain_nested_t*)user_data;
+  uint8_t str[48];
+  for (size_t j = 0; j < sizeof(str); j++) {
+    str[j] = test_rng_below(&n->rng, 2) == 0 ? 'a' : 'b';
+  }
+  ink_interrupt_point_t interrupt_point;
+  memset(&interrupt_point, 0, sizeof(interrupt_point));
+  size_t found = SIZE_MAX;
+  ink_dfa_result_t result = first_in(n->program, n->cache, &interrupt_point, str, sizeof(str), false, 0, 0, 0, &found);
+  if (result != INK_DFA_GAVE_UP && (result == INK_DFA_MATCH ? found : SIZE_MAX) != chain_end(str, sizeof(str))) {
+    n->wrong++;
+  }
+  n->calls++;
+  return false;
+}
+
+static void test_nested_in_a_transition(const void* arg) {
+  (void)arg;
+  ink_nfa_state_t* states = chain_states();
+  static const size_t limits[] = {LIMIT, 1200};
+  static const uint8_t str[] = "bbbbbbbbbbabbbbc";
+  for (size_t l = 0; l < 2 && states != NULL; l++) {
+    ink_nfa_t nfa = {.states = states, .num_states = CHAIN_STATES, .start = 0, .search_start = 0};
+    ink_nfa_t none = {.states = NULL, .num_states = 0, .start = 0, .search_start = 0};
+    nk_program_t* prog = new_program_of(&nfa, &none, limits[l]);
+    nk_program_cache_t* cache = prog != NULL ? new_cache(prog) : NULL;
+    if (cache != NULL) {
+      chain_nested_t nested = {.program = prog, .cache = cache, .rng = test_rng_new(l + 1), .calls = 0, .wrong = 0};
+      ink_interrupt_point_t interrupt_point;
+      memset(&interrupt_point, 0, sizeof(interrupt_point));
+      interrupt_point.interrupt_check = search_in_the_transition;
+      interrupt_point.interrupt_data = &nested;
+      size_t found = SIZE_MAX;
+      ink_dfa_result_t result = first_in(prog, cache, &interrupt_point, str, sizeof(str) - 1, false, 0, 0, 0, &found);
+      CHECK(result == INK_DFA_MATCH && found == 16, "within %zu bytes: the outer match", limits[l]);
+      CHECK(nested.calls > 0, "within %zu bytes: the nested matchings", limits[l]);
+      CHECK_EQ(nested.wrong, 0, "within %zu bytes: the wrong nested matches", limits[l]);
+      const ink_dfa_t* dfa = &cache->dfas[INK_DFA_FORWARD];
+      CHECK(dfa->bytes <= limits[l], "within %zu bytes: the DFA within its limit", limits[l]);
+      if (limits[l] != LIMIT) {
+        CHECK(dfa->drops > 0, "within %zu bytes: dropped", limits[l]);
+      }
+    }
+    nk_program_cache_free(cache);
+    nk_program_free(prog);
+  }
+  free(states);
 }
 
 void engine_dfa_first_register(test_add_fn_t add) {
   add("engine_dfa_first/first_matches", test_first_matches, NULL);
+  add("engine_dfa_first/nested_in_a_transition", test_nested_in_a_transition, NULL);
 }

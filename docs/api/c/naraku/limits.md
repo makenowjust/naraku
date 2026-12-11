@@ -4,7 +4,7 @@
 
 ## `NK_DEFAULT_*`
 
-9 macros without a description.
+10 macros without a description.
 
 ```c
 #define NK_DEFAULT_MAX_INTERVAL_BOUND 100000u
@@ -12,9 +12,10 @@
 #define NK_DEFAULT_MAX_PARSE_ARENA_SIZE ((size_t)1 << 30)
 #define NK_DEFAULT_MAX_PARSE_STACK_SIZE SIZE_MAX
 #define NK_DEFAULT_MAX_NFA_SIZE ((size_t)1 << 20)
+#define NK_DEFAULT_MAX_DFA_CACHE_SIZE ((size_t)2 << 20)
+#define NK_DEFAULT_MAX_PIKE_CACHE_SIZE ((size_t)2 << 20)
 #define NK_DEFAULT_MAX_MATCH_STACK_SIZE ((size_t)64 << 20)
 #define NK_DEFAULT_MAX_MEMO_TABLE_SIZE ((size_t)64 << 20)
-#define NK_DEFAULT_MAX_DFA_CACHE_SIZE ((size_t)2 << 20)
 #define NK_DEFAULT_MATCH_TIMEOUT_NS 0u
 ```
 
@@ -27,16 +28,20 @@ typedef struct {
   size_t max_parse_arena_size;
   size_t max_parse_stack_size;
   size_t max_nfa_size;
+  size_t max_dfa_cache_size;
+  size_t max_pike_cache_size;
 } nk_pattern_limits_t;
 ```
 
-The limits of parsing and compiling a pattern. A pattern may lower a limit by
-its switch at its head.
+The limits of parsing and compiling a pattern, and of the program caches of
+its programs. A pattern may lower a limit by its switch at its head.
 
 - `max_parse_depth`: Of groups and character classes; `(?i)` nests the rest of its group.
 - `max_parse_arena_size`: In bytes.
 - `max_parse_stack_size`: In bytes from the stack base of the options; `SIZE_MAX` does not check it.
 - `max_nfa_size`: In bytes; a pattern whose NFA would be larger backtracks, or fails to compile with `(**no_backtrack)`.
+- `max_dfa_cache_size`: In bytes for each DFA; exceeding it drops the states without an error.
+- `max_pike_cache_size`: In bytes for the table of the character classes of the Pike VM; exceeding it drops the rows without an error.
 
 ## `nk_pattern_limits_default`
 
@@ -52,7 +57,6 @@ Returns the default limits of reading a pattern.
 typedef struct {
   size_t max_match_stack_size;
   size_t max_memo_table_size;
-  size_t max_dfa_cache_size;
   uint64_t match_timeout_ns;
 } nk_match_limits_t;
 ```
@@ -62,7 +66,6 @@ instead of an error. A pattern may lower a limit by its switch at its head.
 
 - `max_match_stack_size`: In bytes; `SIZE_MAX` does not check it.
 - `max_memo_table_size`: In bytes, with the tables of the absence operators; `SIZE_MAX` does not check it.
-- `max_dfa_cache_size`: In bytes for each DFA; exceeding it drops the states without an error.
 - `match_timeout_ns`: 0 for no timeout; the switch `(*timeout=...)` is in seconds.
 
 ## `nk_match_limits_default`
@@ -92,5 +95,5 @@ true stops it with `NK_ERR_MATCH_INTERRUPTED`.
 
 ## Declarations without a description
 
-- `NK_DEFAULT_*` (9 macros)
+- `NK_DEFAULT_*` (10 macros)
 

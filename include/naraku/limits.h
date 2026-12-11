@@ -20,14 +20,15 @@ extern "C" {
 #define NK_DEFAULT_MAX_PARSE_ARENA_SIZE ((size_t)1 << 30)
 #define NK_DEFAULT_MAX_PARSE_STACK_SIZE SIZE_MAX
 #define NK_DEFAULT_MAX_NFA_SIZE ((size_t)1 << 20)
+#define NK_DEFAULT_MAX_DFA_CACHE_SIZE ((size_t)2 << 20)
+#define NK_DEFAULT_MAX_PIKE_CACHE_SIZE ((size_t)2 << 20)
 #define NK_DEFAULT_MAX_MATCH_STACK_SIZE ((size_t)64 << 20)
 #define NK_DEFAULT_MAX_MEMO_TABLE_SIZE ((size_t)64 << 20)
-#define NK_DEFAULT_MAX_DFA_CACHE_SIZE ((size_t)2 << 20)
 #define NK_DEFAULT_MATCH_TIMEOUT_NS 0u
 
 /**
- * The limits of parsing and compiling a pattern. A pattern may lower a limit by
- * its switch at its head.
+ * The limits of parsing and compiling a pattern, and of the program caches of
+ * its programs. A pattern may lower a limit by its switch at its head.
  */
 typedef struct {
   uint32_t max_interval_bound;
@@ -39,6 +40,10 @@ typedef struct {
   size_t max_parse_stack_size;
   /** In bytes; a pattern whose NFA would be larger backtracks, or fails to compile with `(**no_backtrack)`. */
   size_t max_nfa_size;
+  /** In bytes for each DFA; exceeding it drops the states without an error. */
+  size_t max_dfa_cache_size;
+  /** In bytes for the table of the character classes of the Pike VM; exceeding it drops the rows without an error. */
+  size_t max_pike_cache_size;
 } nk_pattern_limits_t;
 
 /** Returns the default limits of reading a pattern. */
@@ -49,6 +54,8 @@ static inline nk_pattern_limits_t nk_pattern_limits_default(void) {
     .max_parse_arena_size = NK_DEFAULT_MAX_PARSE_ARENA_SIZE,
     .max_parse_stack_size = NK_DEFAULT_MAX_PARSE_STACK_SIZE,
     .max_nfa_size = NK_DEFAULT_MAX_NFA_SIZE,
+    .max_dfa_cache_size = NK_DEFAULT_MAX_DFA_CACHE_SIZE,
+    .max_pike_cache_size = NK_DEFAULT_MAX_PIKE_CACHE_SIZE,
   };
 }
 
@@ -61,8 +68,6 @@ typedef struct {
   size_t max_match_stack_size;
   /** In bytes, with the tables of the absence operators; `SIZE_MAX` does not check it. */
   size_t max_memo_table_size;
-  /** In bytes for each DFA; exceeding it drops the states without an error. */
-  size_t max_dfa_cache_size;
   /** 0 for no timeout; the switch `(*timeout=...)` is in seconds. */
   uint64_t match_timeout_ns;
 } nk_match_limits_t;
@@ -72,7 +77,6 @@ static inline nk_match_limits_t nk_match_limits_default(void) {
   return (nk_match_limits_t){
     .max_match_stack_size = NK_DEFAULT_MAX_MATCH_STACK_SIZE,
     .max_memo_table_size = NK_DEFAULT_MAX_MEMO_TABLE_SIZE,
-    .max_dfa_cache_size = NK_DEFAULT_MAX_DFA_CACHE_SIZE,
     .match_timeout_ns = NK_DEFAULT_MATCH_TIMEOUT_NS,
   };
 }

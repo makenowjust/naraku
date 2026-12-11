@@ -439,7 +439,7 @@ nk_error_t ink_pattern_new(
   }
   (*out_pattern)->enc = pattern_enc;
   (*out_pattern)->fixed_encoding = fixed;
-  ink_compile_options_t compile_options = compile_options_of(&options, INK_FAST_COMPILE);
+  ink_compile_options_t compile_options = compile_options_of(&options, true);
   compiled_t compiled = {
     .parser = parser,
     .tree = checked.tree,
@@ -674,7 +674,7 @@ nk_error_t nk_program_new(
     &pattern->options,
     enc,
     encoding_cache != NULL ? encoding_cache : own,
-    INK_FAST_COMPILE,
+    true,
     out_error,
     out_program
   );

@@ -833,6 +833,7 @@ typedef enum {
   NK_EXECUTION_SETTING_MAX_NFA_SIZE = 1 << 11,
   NK_EXECUTION_SETTING_UPGRADE_LEN = 1 << 12,
   NK_EXECUTION_SETTING_UPGRADE_TICKS = 1 << 13,
+  NK_EXECUTION_SETTING_MAX_PIKE_CACHE_SIZE = 1 << 14,
 } nk_execution_setting_t;
 ```
 
@@ -854,6 +855,7 @@ is one of Naraku's engine, which another engine may ignore.
 - `NK_EXECUTION_SETTING_MAX_NFA_SIZE` = 2048: `(**max_nfa_size=...)`.
 - `NK_EXECUTION_SETTING_UPGRADE_LEN` = 4096: `(**upgrade_len=...)`.
 - `NK_EXECUTION_SETTING_UPGRADE_TICKS` = 8192: `(**upgrade_ticks=...)`.
+- `NK_EXECUTION_SETTING_MAX_PIKE_CACHE_SIZE` = 16384: `(**max_pike_cache_size=...)`.
 
 ## `nk_execution_settings_t`
 

@@ -11,12 +11,13 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - [`Naraku::C::Error`](C/Error.md)
 - [`Naraku::C::GraphemeCache`](C/GraphemeCache.md)
 - [`Naraku::C::HeadCache`](C/HeadCache.md)
-- [`Naraku::C::MatchingState`](C/MatchingState.md)
+- [`Naraku::C::MatchState`](C/MatchState.md)
 - [`Naraku::C::Node`](C/Node.md)
 - [`Naraku::C::ParseResult`](C/ParseResult.md)
 - [`Naraku::C::Pattern`](C/Pattern.md)
 - [`Naraku::C::PrismEncoding`](C/PrismEncoding.md)
 - [`Naraku::C::Program`](C/Program.md)
+- [`Naraku::C::ProgramCache`](C/ProgramCache.md)
 
 ## Constants
 
@@ -147,7 +148,7 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - `CLASS_EXPR_SYMMETRIC_DIFFERENCE`: [`NK_CLASS_EXPR_SYMMETRIC_DIFFERENCE`](../../c/naraku/syntax.md#nk_class_expr_type_t)
 - `CLASS_EXPR_UNION`: [`NK_CLASS_EXPR_UNION`](../../c/naraku/syntax.md#nk_class_expr_type_t)
 
-### `DEFAULT_*` (9 constants)
+### `DEFAULT_*` (10 constants)
 
 - `DEFAULT_MATCH_TIMEOUT_NS`: [`NK_DEFAULT_MATCH_TIMEOUT_NS`](../../c/naraku/limits.md#nk_default_)
 - `DEFAULT_MAX_DFA_CACHE_SIZE`: [`NK_DEFAULT_MAX_DFA_CACHE_SIZE`](../../c/naraku/limits.md#nk_default_)
@@ -158,6 +159,7 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - `DEFAULT_MAX_PARSE_ARENA_SIZE`: [`NK_DEFAULT_MAX_PARSE_ARENA_SIZE`](../../c/naraku/limits.md#nk_default_)
 - `DEFAULT_MAX_PARSE_DEPTH`: [`NK_DEFAULT_MAX_PARSE_DEPTH`](../../c/naraku/limits.md#nk_default_)
 - `DEFAULT_MAX_PARSE_STACK_SIZE`: [`NK_DEFAULT_MAX_PARSE_STACK_SIZE`](../../c/naraku/limits.md#nk_default_)
+- `DEFAULT_MAX_PIKE_CACHE_SIZE`: [`NK_DEFAULT_MAX_PIKE_CACHE_SIZE`](../../c/naraku/limits.md#nk_default_)
 
 ### `ERROR_CATEGORY_*` (7 constants)
 
@@ -269,7 +271,7 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - `ERR_UNTERMINATED_SWITCH`: [`NK_ERR_UNTERMINATED_SWITCH`](../../c/naraku/error.md#enum-nk_error)
 - `ERR_WRONG_SWITCH_FORM`: [`NK_ERR_WRONG_SWITCH_FORM`](../../c/naraku/error.md#enum-nk_error)
 
-### `EXECUTION_SETTING_*` (14 constants)
+### `EXECUTION_SETTING_*` (15 constants)
 
 - `EXECUTION_SETTING_MATCH_TIMEOUT_NS`: [`NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS`](../../c/naraku/syntax.md#nk_execution_setting_t)
 - `EXECUTION_SETTING_MAX_DFA_CACHE_SIZE`: [`NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE`](../../c/naraku/syntax.md#nk_execution_setting_t)
@@ -280,6 +282,7 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - `EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE`: [`NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE`](../../c/naraku/syntax.md#nk_execution_setting_t)
 - `EXECUTION_SETTING_MAX_PARSE_DEPTH`: [`NK_EXECUTION_SETTING_MAX_PARSE_DEPTH`](../../c/naraku/syntax.md#nk_execution_setting_t)
 - `EXECUTION_SETTING_MAX_PARSE_STACK_SIZE`: [`NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE`](../../c/naraku/syntax.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_MAX_PIKE_CACHE_SIZE`: [`NK_EXECUTION_SETTING_MAX_PIKE_CACHE_SIZE`](../../c/naraku/syntax.md#nk_execution_setting_t)
 - `EXECUTION_SETTING_MEMO_TABLE`: [`NK_EXECUTION_SETTING_MEMO_TABLE`](../../c/naraku/syntax.md#nk_execution_setting_t)
 - `EXECUTION_SETTING_MUST_BE_MEMOIZABLE`: [`NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE`](../../c/naraku/syntax.md#nk_execution_setting_t)
 - `EXECUTION_SETTING_NO_BACKTRACK`: [`NK_EXECUTION_SETTING_NO_BACKTRACK`](../../c/naraku/syntax.md#nk_execution_setting_t)
@@ -654,66 +657,26 @@ head_cache_t(cache)
 ### `.match_at`
 
 ```ruby
-match_at(program, state, encoding_cache, str, pos)
+match_at(program, settings, program_cache, state, encoding_cache, str, pos)
 ```
 
 [`nk_match_at`](../../c/naraku/engine.md#nk_match_at)
 
-### `.matching_state_free`
+### `.match_state_destroy`
 
 ```ruby
-matching_state_free(state)
+match_state_destroy(state)
 ```
 
-[`nk_matching_state_free`](../../c/naraku/engine.md#nk_matching_state_free)
+[`nk_match_state_destroy`](../../c/naraku/engine.md#nk_match_state_destroy)
 
-### `.matching_state_new`
+### `.match_state_upgraded`
 
 ```ruby
-matching_state_new
+match_state_upgraded(state)
 ```
 
-[`nk_matching_state_new`](../../c/naraku/engine.md#nk_matching_state_new)
-
-### `.matching_state_set_clock`
-
-```ruby
-matching_state_set_clock(state, clock)
-```
-
-[`nk_matching_state_set_clock`](../../c/naraku/engine.md#nk_matching_state_set_clock)
-
-### `.matching_state_set_interrupt_check`
-
-```ruby
-matching_state_set_interrupt_check(state, check)
-```
-
-[`nk_matching_state_set_interrupt_check`](../../c/naraku/engine.md#nk_matching_state_set_interrupt_check)
-
-### `.matching_state_set_match_limits`
-
-```ruby
-matching_state_set_match_limits(state, limits)
-```
-
-[`nk_matching_state_set_match_limits`](../../c/naraku/engine.md#nk_matching_state_set_match_limits)
-
-### `.matching_state_set_match_options`
-
-```ruby
-matching_state_set_match_options(state, options)
-```
-
-[`nk_matching_state_set_match_options`](../../c/naraku/engine.md#nk_matching_state_set_match_options)
-
-### `.matching_state_upgraded`
-
-```ruby
-matching_state_upgraded(state)
-```
-
-[`nk_matching_state_upgraded`](../../c/naraku/engine.md#nk_matching_state_upgraded)
+[`nk_match_state_upgraded`](../../c/naraku/engine.md#nk_match_state_upgraded)
 
 ### `.node_t`
 
@@ -907,6 +870,22 @@ prism_parse_regexp_fragments(fragments, enc, options, fixed_encoding, no_encodin
 
 [`nk_prism_parse_regexp_fragments`](../../c/naraku_prism.md#nk_prism_parse_regexp_fragments)
 
+### `.program_cache_free`
+
+```ruby
+program_cache_free(cache)
+```
+
+[`nk_program_cache_free`](../../c/naraku/engine.md#nk_program_cache_free)
+
+### `.program_cache_new`
+
+```ruby
+program_cache_new(program)
+```
+
+[`nk_program_cache_new`](../../c/naraku/engine.md#nk_program_cache_new)
+
 ### `.program_free`
 
 ```ruby
@@ -1070,7 +1049,7 @@ scheme_scan(s, bytes)
 ### `.search`
 
 ```ruby
-search(program, state, encoding_cache, str, start)
+search(program, settings, program_cache, state, encoding_cache, str, start)
 ```
 
 [`nk_search`](../../c/naraku/engine.md#nk_search)
@@ -1078,7 +1057,7 @@ search(program, state, encoding_cache, str, start)
 ### `.search_backward`
 
 ```ruby
-search_backward(program, state, encoding_cache, str, start)
+search_backward(program, settings, program_cache, state, encoding_cache, str, start)
 ```
 
 [`nk_search_backward`](../../c/naraku/engine.md#nk_search_backward)
@@ -1086,7 +1065,7 @@ search_backward(program, state, encoding_cache, str, start)
 ### `.search_exists`
 
 ```ruby
-search_exists(program, state, encoding_cache, str, start)
+search_exists(program, settings, program_cache, state, encoding_cache, str, start)
 ```
 
 [`nk_search_exists`](../../c/naraku/engine.md#nk_search_exists)
@@ -1094,7 +1073,7 @@ search_exists(program, state, encoding_cache, str, start)
 ### `.search_next`
 
 ```ruby
-search_next(program, state, encoding_cache, str, previous)
+search_next(program, settings, program_cache, state, encoding_cache, str, previous)
 ```
 
 [`nk_search_next`](../../c/naraku/engine.md#nk_search_next)

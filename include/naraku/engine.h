@@ -55,14 +55,36 @@ static inline nk_pattern_options_t nk_pattern_options_default(void) {
   };
 }
 
-/**
- * A pattern compiled for an encoding. It does not change, so the threads may
- * share it.
- */
+/** A pattern compiled for an encoding. */
 typedef struct nk_program nk_program_t;
 
-/** What a matching keeps for the next ones, by any program; one matching at a time. */
-typedef struct nk_matching_state nk_matching_state_t;
+/** What the matchings of a program build as they need it and share. */
+typedef struct nk_program_cache nk_program_cache_t;
+
+/**
+ * Where a matching, or a series of matchings that `nk_search_next` goes on with,
+ * works, by one program in one string. It is zeroed (as by `= {0}`) before the
+ * first, and is not moved until `nk_match_state_destroy` after the last.
+ */
+typedef union {
+  unsigned char opaque[784];
+  uint64_t align_u64;
+  void* align_ptr;
+} nk_match_state_t;
+
+/** The settings of a matching, where NULL is as a zeroed one. */
+typedef struct {
+  /** NULL for those of the program. */
+  const nk_match_limits_t* match_limits;
+  /** NULL for those of the program. */
+  const nk_match_options_t* match_options;
+  /** NULL for no timeout. */
+  nk_clock_t clock;
+  void* clock_data;
+  /** NULL for none. */
+  nk_interrupt_check_t interrupt_check;
+  void* interrupt_data;
+} nk_match_settings_t;
 
 /** The position of a group that is not set. */
 #define NK_UNSET SIZE_MAX
@@ -233,61 +255,38 @@ const nk_match_limits_t* nk_program_match_limits(const nk_program_t* program);
 NARAKU_EXPORTED_FUNCTION
 const nk_match_options_t* nk_program_match_options(const nk_program_t* program);
 
-/** Makes a matching state with no clock, no interrupt check, and the limits and the options of each program. */
+/** Makes an empty program cache, which only the matchings of `program` may use. */
 NARAKU_EXPORTED_FUNCTION
-nk_error_t nk_matching_state_new(nk_matching_state_t** out_state);
+nk_error_t nk_program_cache_new(const nk_program_t* program, nk_program_cache_t** out_cache);
 
-/** Frees the matching state. */
+/** Frees the program cache; the caller ensures that no matching uses it. */
 NARAKU_EXPORTED_FUNCTION
-void nk_matching_state_free(nk_matching_state_t* state);
+void nk_program_cache_free(nk_program_cache_t* cache);
 
-/**
- * Copies the limits of the matchings, which replace those of the program; NULL
- * for those of the program. A memo table over its limit drops its records of
- * the first positions, or, if its strategy keeps them, fails with
- * `NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED`.
- */
+/** Frees what the matchings have allocated in the state, but not the state. */
 NARAKU_EXPORTED_FUNCTION
-void nk_matching_state_set_match_limits(nk_matching_state_t* state, const nk_match_limits_t* limits);
+void nk_match_state_destroy(nk_match_state_t* state);
 
 /**
- * Copies the options of the matchings, which replace those of the program; NULL
- * for those of the program. A strategy out of the enumeration is taken as the
- * automatic one.
+ * Returns whether a matching by the state upgraded its program, false if another
+ * matching had replaced the fast compile first.
  */
 NARAKU_EXPORTED_FUNCTION
-void nk_matching_state_set_match_options(nk_matching_state_t* state, const nk_match_options_t* options);
-
-/**
- * Sets the clock of the timeout, NULL for none. The first check point of a
- * matching sets the deadline, and one after it stops the matching with
- * `NK_ERR_MATCH_TIMEOUT`.
- */
-NARAKU_EXPORTED_FUNCTION
-void nk_matching_state_set_clock(nk_matching_state_t* state, nk_clock_t clock, void* user_data);
-
-/** Sets the interrupt check called at the check points, NULL for none. */
-NARAKU_EXPORTED_FUNCTION
-void nk_matching_state_set_interrupt_check(nk_matching_state_t* state, nk_interrupt_check_t check, void* user_data);
-
-/**
- * Returns whether the last matching by the state upgraded its program, false if
- * another matching had replaced the fast compile first.
- */
-NARAKU_EXPORTED_FUNCTION
-bool nk_matching_state_upgraded(const nk_matching_state_t* state);
+bool nk_match_state_upgraded(const nk_match_state_t* state);
 
 /**
  * Searches `str` of `len` bytes from `start`, a boundary of the characters (the
  * result is undefined from another position), for the first match with `\G` at
  * `start`; on an error, such as a timeout, `*out_matched` is false. It builds
- * what it needs into `encoding_cache`, or if that is NULL, into a cache of its
- * own that it frees.
+ * what it needs into `program_cache` and `encoding_cache`, or, for either that
+ * is NULL, into a cache of its own that it frees.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_search(
   const nk_program_t* program,
-  nk_matching_state_t* state,
+  const nk_match_settings_t* settings,
+  nk_program_cache_t* program_cache,
+  nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
@@ -298,13 +297,15 @@ nk_error_t nk_search(
 
 /**
  * Tells in `*out_matched` whether `nk_search` finds a match, as `Regexp#match?`
- * does. It builds what it needs into `encoding_cache`, which may be NULL, as
- * `nk_search` does.
+ * does. It builds what it needs into `program_cache` and `encoding_cache`, which
+ * may be NULL, as `nk_search` does.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_search_exists(
   const nk_program_t* program,
-  nk_matching_state_t* state,
+  const nk_match_settings_t* settings,
+  nk_program_cache_t* program_cache,
+  nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
@@ -313,15 +314,17 @@ nk_error_t nk_search_exists(
 );
 
 /**
- * Searches for the match after `previous`, which `state` found with `program` in
- * the string unchanged since then, as `String#scan` takes the matches; `previous`
- * may be `match`. It builds what it needs into `encoding_cache`, which may be
- * NULL, as `nk_search` does.
+ * Searches for the match after `previous`, which `state` found with `program` and
+ * `settings` in the string unchanged since then, as `String#scan` takes the
+ * matches; `previous` may be `match`. It builds what it needs into
+ * `program_cache` and `encoding_cache`, which may be NULL, as `nk_search` does.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_search_next(
   const nk_program_t* program,
-  nk_matching_state_t* state,
+  const nk_match_settings_t* settings,
+  nk_program_cache_t* program_cache,
+  nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
@@ -333,13 +336,15 @@ nk_error_t nk_search_next(
 /**
  * Searches backward from `start` for the first match, as `String#rindex` does,
  * trying the boundaries of the characters from the last one not after `start`,
- * with `\G` at `start`. It builds what it needs into `encoding_cache`, which may
- * be NULL, as `nk_search` does.
+ * with `\G` at `start`. It builds what it needs into `program_cache` and
+ * `encoding_cache`, which may be NULL, as `nk_search` does.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_search_backward(
   const nk_program_t* program,
-  nk_matching_state_t* state,
+  const nk_match_settings_t* settings,
+  nk_program_cache_t* program_cache,
+  nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
@@ -351,12 +356,14 @@ nk_error_t nk_search_backward(
 /**
  * Matches only from `pos`, a boundary of the characters (the result is undefined
  * from another position), with `\G` at `pos`. It builds what it needs into
- * `encoding_cache`, which may be NULL, as `nk_search` does.
+ * `program_cache` and `encoding_cache`, which may be NULL, as `nk_search` does.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_match_at(
   const nk_program_t* program,
-  nk_matching_state_t* state,
+  const nk_match_settings_t* settings,
+  nk_program_cache_t* program_cache,
+  nk_match_state_t* state,
   nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,

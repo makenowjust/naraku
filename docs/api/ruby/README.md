@@ -15,18 +15,19 @@ Ruby by the functions of `Naraku::C`.
 | Module or class | Constants | Class methods | Instance methods | Without a description |
 |---|--:|--:|--:|--:|
 | [Naraku](Naraku.md) | 1 | 3 | 0 | 0 |
-| [Naraku::C](Naraku/C.md) | 317 | 91 | 0 | 0 |
+| [Naraku::C](Naraku/C.md) | 319 | 88 | 0 | 0 |
 | [Naraku::C::Encoding](Naraku/C/Encoding.md) | 98 | 0 | 0 | 0 |
 | [Naraku::C::EncodingCache](Naraku/C/EncodingCache.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::Error](Naraku/C/Error.md) | 0 | 1 | 2 | 0 |
 | [Naraku::C::GraphemeCache](Naraku/C/GraphemeCache.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::HeadCache](Naraku/C/HeadCache.md) | 0 | 0 | 0 | 0 |
-| [Naraku::C::MatchingState](Naraku/C/MatchingState.md) | 0 | 0 | 0 | 0 |
+| [Naraku::C::MatchState](Naraku/C/MatchState.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::Node](Naraku/C/Node.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::ParseResult](Naraku/C/ParseResult.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::Pattern](Naraku/C/Pattern.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::PrismEncoding](Naraku/C/PrismEncoding.md) | 90 | 0 | 0 | 0 |
 | [Naraku::C::Program](Naraku/C/Program.md) | 0 | 0 | 0 | 0 |
+| [Naraku::C::ProgramCache](Naraku/C/ProgramCache.md) | 0 | 0 | 0 | 0 |
 | [Naraku::CaptureEntry](Naraku/CaptureEntry.md) | 0 | 0 | 4 | 2 |
 | [Naraku::CaseFold](Naraku/CaseFold.md) | 1 | 2 | 4 | 2 |
 | [Naraku::ClassExpr](Naraku/ClassExpr.md) | 0 | 0 | 2 | 0 |
@@ -53,7 +54,7 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::ErrorCode](Naraku/ErrorCode.md) | 97 | 0 | 0 | 0 |
 | [Naraku::LightParseResult](Naraku/LightParseResult.md) | 0 | 0 | 6 | 3 |
 | [Naraku::Match](Naraku/Match.md) | 0 | 0 | 9 | 1 |
-| [Naraku::MatchLimits](Naraku/MatchLimits.md) | 1 | 2 | 5 | 7 |
+| [Naraku::MatchLimits](Naraku/MatchLimits.md) | 1 | 2 | 4 | 6 |
 | [Naraku::Node](Naraku/Node.md) | 0 | 0 | 2 | 0 |
 | [Naraku::Node::Absence](Naraku/Node/Absence.md) | 0 | 0 | 3 | 3 |
 | [Naraku::Node::Alt](Naraku/Node/Alt.md) | 0 | 0 | 3 | 3 |
@@ -79,7 +80,7 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::ParseError](Naraku/ParseError.md) | 0 | 1 | 9 | 1 |
 | [Naraku::ParseResult](Naraku/ParseResult.md) | 0 | 0 | 8 | 2 |
 | [Naraku::ParserWarning](Naraku/ParserWarning.md) | 0 | 0 | 6 | 4 |
-| [Naraku::PatternLimits](Naraku/PatternLimits.md) | 1 | 2 | 6 | 7 |
+| [Naraku::PatternLimits](Naraku/PatternLimits.md) | 1 | 2 | 8 | 9 |
 | [Naraku::Program](Naraku/Program.md) | 0 | 0 | 14 | 1 |
 | [Naraku::Regexp](Naraku/Regexp.md) | 0 | 1 | 9 | 0 |
 | [Naraku::Scheme](Naraku/Scheme.md) | 22 | 1 | 22 | 22 |
@@ -111,7 +112,7 @@ Ruby by the functions of `Naraku::C`.
 - [Naraku::Encoding::UnfoldPrefix](Naraku/Encoding/UnfoldPrefix.md): `#code`, `#folded_len`
 - [Naraku::LightParseResult](Naraku/LightParseResult.md): `#has_named_captures?`, `#num_capture_groups`, `#warnings`
 - [Naraku::Match](Naraku/Match.md): `#range`
-- [Naraku::MatchLimits](Naraku/MatchLimits.md): `.from_ext`, `.new`, `#match_timeout_ns`, `#max_dfa_cache_size`, `#max_match_stack_size`, `#max_memo_table_size`, `#to_ext`
+- [Naraku::MatchLimits](Naraku/MatchLimits.md): `.from_ext`, `.new`, `#match_timeout_ns`, `#max_match_stack_size`, `#max_memo_table_size`, `#to_ext`
 - [Naraku::Node::Absence](Naraku/Node/Absence.md): `#child`, `#span_length`, `#span_offset`
 - [Naraku::Node::Alt](Naraku/Node/Alt.md): `#children`, `#span_length`, `#span_offset`
 - [Naraku::Node::Assertion](Naraku/Node/Assertion.md): `#span_length`, `#span_offset`
@@ -136,7 +137,7 @@ Ruby by the functions of `Naraku::C`.
 - [Naraku::ParseError](Naraku/ParseError.md): `#pattern`
 - [Naraku::ParseResult](Naraku/ParseResult.md): `#has_named_captures?`, `#warnings`
 - [Naraku::ParserWarning](Naraku/ParserWarning.md): `#code`, `#enc`, `#message`, `#pattern`
-- [Naraku::PatternLimits](Naraku/PatternLimits.md): `.from_ext`, `#max_interval_bound`, `#max_nfa_size`, `#max_parse_arena_size`, `#max_parse_depth`, `#max_parse_stack_size`, `#to_ext`
+- [Naraku::PatternLimits](Naraku/PatternLimits.md): `.from_ext`, `#max_dfa_cache_size`, `#max_interval_bound`, `#max_nfa_size`, `#max_parse_arena_size`, `#max_parse_depth`, `#max_parse_stack_size`, `#max_pike_cache_size`, `#to_ext`
 - [Naraku::Program](Naraku/Program.md): `#encoding`
 - [Naraku::Scheme](Naraku/Scheme.md): `BIG5`, `BIG5_HKSCS`, `BIG5_UAO`, `CESU_8`, `CP949`, `EMACS_MULE`, `EUC_JP`, `EUC_KR`, `EUC_TW`, `GB18030`, `GBK`, `SHIFT_JIS`, `SINGLE_BYTE`, `US_ASCII`, `UTF_*` (5 constants), `WTF_16BE`, `WTF_16LE`, `WTF_8`
 

@@ -527,12 +527,12 @@ int main(int argc, char** argv) {
   engine_bytes_register(add_case);
   engine_api_register(add_case);
   onigmo_api_register(add_case);
-  engine_checks_register(add_case);
+  engine_interrupt_points_register(add_case);
   engine_settings_register(add_case);
   engine_memo_register(add_case);
   engine_insns_register(add_case);
   engine_dfa_first_register(add_case);
-  engine_dfa_cache_register(add_case);
+  engine_program_cache_register(add_case);
   engine_program_size_register(add_case);
   compiler_sets_register(add_case);
   compiler_maps_register(add_case);
