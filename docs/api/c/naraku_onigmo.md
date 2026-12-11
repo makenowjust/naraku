@@ -1036,8 +1036,6 @@ struct re_pattern_buffer {
 
 (No description.)
 
-- `timelimit`: The timeout of a matching in nanoseconds, 0 for that of the host; it needs the clock of the host.
-
 ## `OnigRegexType`
 
 ```c
