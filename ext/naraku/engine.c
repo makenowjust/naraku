@@ -249,10 +249,11 @@ typedef struct {
 } pattern_args_t;
 
 // The objects are made before the pattern, so that no error leaks it.
-static void pattern_args(pattern_args_t* a, VALUE source, VALUE enc, VALUE options, VALUE encoding_cache) {
+static void
+pattern_args(pattern_args_t* a, VALUE source, VALUE enc, VALUE options, nk_encoding_cache_t* encoding_cache) {
   a->enc = naraku_encoding_get(enc);
   a->options = pattern_options_get(options);
-  a->cache = naraku_c_encoding_cache_get(encoding_cache);
+  a->cache = encoding_cache;
   a->obj = TypedData_Make_Struct(c_cPattern, pattern_data_t, &pattern_type, a->data);
   a->data->pattern = NULL;
   a->program = program_alloc(c_cProgram);
@@ -274,7 +275,7 @@ static VALUE pattern_result(pattern_args_t* a, nk_error_t err) {
 static VALUE c_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE options, VALUE encoding_cache) {
   StringValue(source);
   pattern_args_t a;
-  pattern_args(&a, source, enc, options, encoding_cache);
+  pattern_args(&a, source, enc, options, naraku_c_encoding_cache_or_null(encoding_cache));
   nk_error_t err =
     nk_pattern_new(a.bytes, a.end, a.enc, a.options, a.cache, &a.error, &a.data->pattern, pattern_program(&a));
   RB_GC_GUARD(source);
@@ -284,7 +285,7 @@ static VALUE c_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE options, V
 static VALUE c_internal_pattern_new(VALUE self, VALUE source, VALUE enc, VALUE options, VALUE encoding_cache) {
   StringValue(source);
   pattern_args_t a;
-  pattern_args(&a, source, enc, options, encoding_cache);
+  pattern_args(&a, source, enc, options, naraku_c_encoding_cache_get(encoding_cache));
   ink_parser_t parser;
   nk_error_t err = ink_pattern_new(
     a.bytes,
@@ -400,7 +401,7 @@ static VALUE c_pattern_execution_settings(VALUE self, VALUE pattern) {
 static VALUE c_program_new(VALUE self, VALUE pattern, VALUE enc, VALUE encoding_cache) {
   const nk_pattern_t* pat = pattern_get(pattern);
   const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_encoding_cache_t* cache = naraku_c_encoding_cache_get(encoding_cache);
+  nk_encoding_cache_t* cache = naraku_c_encoding_cache_or_null(encoding_cache);
   VALUE obj = program_alloc(c_cProgram);
   program_data_t* data = (program_data_t*)rb_check_typeddata(obj, &program_type);
   nk_parser_error_t error;
@@ -1066,10 +1067,10 @@ typedef struct {
   bool matched;
 } matching_t;
 
-static void matching_begin(matching_t* m, VALUE program, VALUE state, VALUE encoding_cache, VALUE str) {
+static void matching_begin(matching_t* m, VALUE program, VALUE state, nk_encoding_cache_t* encoding_cache, VALUE str) {
   m->prog = program_get(program);
   m->data = matching_state_get(state);
-  m->cache = naraku_c_encoding_cache_get(encoding_cache);
+  m->cache = encoding_cache;
   m->str = NARAKU_BYTES_PTR(str);
   m->len = NARAKU_BYTES_LEN(str);
   m->n = 2 * (nk_program_num_captures(m->prog) + 1);
@@ -1108,7 +1109,7 @@ static VALUE c_search(VALUE self, VALUE program, VALUE state, VALUE encoding_cac
   StringValue(str);
   size_t pos = naraku_c_position(str, start);
   matching_t m;
-  matching_begin(&m, program, state, encoding_cache, str);
+  matching_begin(&m, program, state, naraku_c_encoding_cache_or_null(encoding_cache), str);
   nk_error_t err = nk_search(m.prog, m.data->state, m.cache, m.str, m.len, pos, &m.match, &m.matched);
   RB_GC_GUARD(program);
   RB_GC_GUARD(state);
@@ -1122,7 +1123,7 @@ static VALUE c_search_exists(VALUE self, VALUE program, VALUE state, VALUE encod
   size_t pos = naraku_c_position(str, start);
   const nk_program_t* prog = program_get(program);
   matching_state_data_t* data = matching_state_get(state);
-  nk_encoding_cache_t* cache = naraku_c_encoding_cache_get(encoding_cache);
+  nk_encoding_cache_t* cache = naraku_c_encoding_cache_or_null(encoding_cache);
   data->raised = Qnil;
   bool matched = false;
   nk_error_t err =
@@ -1158,7 +1159,7 @@ static VALUE c_search_next(VALUE self, VALUE program, VALUE state, VALUE encodin
   size_t* captures = ALLOCV_N(size_t, buf_v, n);
   nk_match_t prev = {.captures = captures, .tried_at = match_get(previous, n, captures)};
   matching_t m;
-  matching_begin(&m, program, state, encoding_cache, str);
+  matching_begin(&m, program, state, naraku_c_encoding_cache_or_null(encoding_cache), str);
   nk_error_t err = nk_search_next(m.prog, m.data->state, m.cache, m.str, m.len, &prev, &m.match, &m.matched);
   ALLOCV_END(buf_v);
   RB_GC_GUARD(program);
@@ -1172,7 +1173,7 @@ static VALUE c_search_backward(VALUE self, VALUE program, VALUE state, VALUE enc
   StringValue(str);
   size_t pos = NUM2SIZET(start);
   matching_t m;
-  matching_begin(&m, program, state, encoding_cache, str);
+  matching_begin(&m, program, state, naraku_c_encoding_cache_or_null(encoding_cache), str);
   nk_error_t err = nk_search_backward(m.prog, m.data->state, m.cache, m.str, m.len, pos, &m.match, &m.matched);
   RB_GC_GUARD(program);
   RB_GC_GUARD(state);
@@ -1185,7 +1186,7 @@ static VALUE c_match_at(VALUE self, VALUE program, VALUE state, VALUE encoding_c
   StringValue(str);
   size_t at = naraku_c_position(str, pos);
   matching_t m;
-  matching_begin(&m, program, state, encoding_cache, str);
+  matching_begin(&m, program, state, naraku_c_encoding_cache_or_null(encoding_cache), str);
   nk_error_t err = nk_match_at(m.prog, m.data->state, m.cache, m.str, m.len, at, &m.match, &m.matched);
   RB_GC_GUARD(program);
   RB_GC_GUARD(state);
@@ -1207,7 +1208,7 @@ static VALUE c_internal_search_again(
   size_t pos = naraku_c_position(str, start);
   size_t begin = NUM2SIZET(begin_of_matching);
   matching_t m;
-  matching_begin(&m, program, state, encoding_cache, str);
+  matching_begin(&m, program, state, naraku_c_encoding_cache_get(encoding_cache), str);
   nk_error_t err = ink_search_again(m.prog, m.data->state, m.cache, m.str, m.len, pos, begin, &m.match, &m.matched);
   RB_GC_GUARD(program);
   RB_GC_GUARD(state);

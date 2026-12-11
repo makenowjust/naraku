@@ -56,10 +56,24 @@ nk_error_t nk_encoding_string_prop_strings(
   nk_encoding_cache_t* cache,
   nk_strings_t* out_strings
 ) {
+  *out_strings = (nk_strings_t){.data = NO_STRINGS};
   const ink_charset_t* cs = NULL;
   nk_prop_kind_t kind = string_prop_kind_of(enc, m, string_prop, &cs);
   if (kind == NK_PROP_UNSUPPORTED) {
     return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
+  }
+  if (kind == NK_PROP_DERIVED && cache == NULL) {
+    ink_string_props_t props;
+    uint32_t* data;
+    size_t cap;
+    nk_error_t err = ink_string_props_build(cs, &props, &data, &cap);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    nk_strings_t strings = strings_of(&props, string_prop);
+    memmove(data, strings.data, strings.size * sizeof(uint32_t));
+    *out_strings = (nk_strings_t){.count = strings.count, .size = strings.size, .data = data, .cap = cap};
+    return NK_SUCCESS;
   }
   if (kind == NK_PROP_DERIVED) {
     ink_string_props_t props;
@@ -84,6 +98,12 @@ nk_error_t nk_encoding_string_prop_strings(
   }
   *out_strings = strings_of(props, string_prop);
   return NK_SUCCESS;
+}
+
+void nk_strings_free(nk_strings_t* strings) {
+  if (strings->cap > 0) {
+    NARAKU_XFREE_SIZED((uint32_t*)(uintptr_t)strings->data, strings->cap * sizeof(uint32_t));
+  }
 }
 
 // The strings built at run time are those of Unicode with every code of each

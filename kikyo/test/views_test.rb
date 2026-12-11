@@ -23,7 +23,7 @@ class ViewsTest < Minitest::Test
       #: (C::Encoding enc, C::EncodingCache cache, C::case_fold_t cf) -> Array[u32]
       def cached(enc, cache, cf) = C.encoding_fold_classes(enc, C::CHARSET_COMPAT, cf, cache)
     RUBY
-    assert_includes c, 'ink_u32_array_view(compiler, arena, classes, classes_len);'
+    assert_includes c, 'ink_u32_array_view(compiler, arena, classes.elements, classes.len);'
   end
 
   def test_a_copy_of_a_view_written

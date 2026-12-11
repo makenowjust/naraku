@@ -226,6 +226,19 @@ nk_error_t ink_encoding_cache_string_props(
   return NK_SUCCESS;
 }
 
+static nk_error_t derive_prop_ranges(
+  const ink_charset_t* cs,
+  nk_scheme_t scheme,
+  nk_char_prop_t char_prop,
+  nk_range_t** out_ranges,
+  size_t* out_len,
+  size_t* out_cap
+) {
+  return cs->kind == INK_CHARSET_KIND_UNICODE
+           ? ink_charset_unicode_limited_prop_ranges(cs, scheme, char_prop, out_ranges, out_len, out_cap)
+           : ink_charset_mapped_prop_ranges(cs, char_prop, out_ranges, out_len, out_cap);
+}
+
 nk_error_t nk_encoding_prop_ranges(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
@@ -233,6 +246,7 @@ nk_error_t nk_encoding_prop_ranges(
   nk_encoding_cache_t* cache,
   nk_ranges_t* out_ranges
 ) {
+  *out_ranges = (nk_ranges_t){0};
   if (char_prop > NK_MAX_CHAR_PROP) {
     return NK_ERR_UNSUPPORTED_CHAR_PROPERTY;
   }
@@ -240,6 +254,17 @@ nk_error_t nk_encoding_prop_ranges(
   bool limited = cs->kind == INK_CHARSET_KIND_UNICODE && INK_CHARSET_UNICODE_IS_LIMITED(cs);
   if (cs->kind != INK_CHARSET_KIND_MAPPED && !limited) {
     return static_prop_ranges(enc, m, char_prop, out_ranges);
+  }
+
+  nk_range_t* ranges;
+  size_t len;
+  size_t cap;
+  if (cache == NULL) {
+    nk_error_t err = derive_prop_ranges(cs, enc->scheme, char_prop, &ranges, &len, &cap);
+    if (err == NK_SUCCESS) {
+      *out_ranges = (nk_ranges_t){.len = len, .ranges = ranges, .cap = cap};
+    }
+    return err;
   }
 
   for (size_t i = 0; i < cache->len; i++) {
@@ -252,24 +277,20 @@ nk_error_t nk_encoding_prop_ranges(
   }
 
   if (cache->len == cache->cap) {
-    size_t cap = cache->cap == 0 ? 8 : cache->cap * 2;
+    size_t entries_cap = cache->cap == 0 ? 8 : cache->cap * 2;
     prop_ranges_cache_entry_t* entries = NARAKU_XREALLOC_SIZED(
       cache->entries,
-      cap * sizeof(prop_ranges_cache_entry_t),
+      entries_cap * sizeof(prop_ranges_cache_entry_t),
       cache->cap * sizeof(prop_ranges_cache_entry_t)
     );
     if (entries == NULL) {
       return NK_ERR_MEMORY_ALLOCATION_FAILED;
     }
     cache->entries = entries;
-    cache->cap = cap;
+    cache->cap = entries_cap;
   }
 
-  nk_range_t* ranges;
-  size_t len;
-  size_t cap;
-  nk_error_t err = limited ? ink_charset_unicode_limited_prop_ranges(cs, enc->scheme, char_prop, &ranges, &len, &cap)
-                           : ink_charset_mapped_prop_ranges(cs, char_prop, &ranges, &len, &cap);
+  nk_error_t err = derive_prop_ranges(cs, enc->scheme, char_prop, &ranges, &len, &cap);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -284,6 +305,12 @@ nk_error_t nk_encoding_prop_ranges(
   out_ranges->len = len;
   out_ranges->ranges = ranges;
   return NK_SUCCESS;
+}
+
+void nk_ranges_free(nk_ranges_t* ranges) {
+  if (ranges->cap > 0) {
+    NARAKU_XFREE_SIZED((nk_range_t*)(uintptr_t)ranges->ranges, ranges->cap * sizeof(nk_range_t));
+  }
 }
 
 typedef char ctype_char_props_are_0_to_15
@@ -1471,28 +1498,25 @@ typedef struct {
   nk_case_fold_t case_fold;
   uint32_t* out;
   size_t cap;
-  /** Also the elements beyond `cap`. */
   size_t size;
-  /** Whether `out` is allocated and grows past `cap`. */
-  bool grows;
   bool failed;
 } fold_classes_t;
 
 static void fold_classes_put(fold_classes_t* c, uint32_t value) {
-  if (c->size == c->cap && c->grows && !c->failed) {
+  if (c->failed) {
+    return;
+  }
+  if (c->size == c->cap) {
     size_t cap = c->cap == 0 ? 1024 : c->cap * 2;
     uint32_t* out = NARAKU_XREALLOC_SIZED(c->out, cap * sizeof(uint32_t), c->cap * sizeof(uint32_t));
     if (out == NULL) {
       c->failed = true;
-    } else {
-      c->out = out;
-      c->cap = cap;
+      return;
     }
+    c->out = out;
+    c->cap = cap;
   }
-  if (c->size < c->cap) {
-    c->out[c->size] = value;
-  }
-  c->size++;
+  c->out[c->size++] = value;
 }
 
 static nk_error_t fold_class_visit(uint32_t code, const uint32_t* folded, size_t folded_len, void* user_data) {
@@ -1524,6 +1548,26 @@ static nk_error_t fold_class_visit(uint32_t code, const uint32_t* folded, size_t
     fold_classes_put(c, codes[i]);
   }
   return NK_SUCCESS;
+}
+
+static nk_error_t build_fold_classes(
+  const nk_encoding_t* enc,
+  nk_charset_mode_t m,
+  nk_case_fold_t case_fold,
+  uint32_t** out_classes,
+  size_t* out_len,
+  size_t* out_cap
+) {
+  fold_classes_t c = {.enc = enc, .mode = m, .case_fold = case_fold};
+  each_fold(enc, m, case_fold, fold_class_visit, &c);
+  if (c.failed || c.size == 0) {
+    NARAKU_XFREE_SIZED(c.out, c.cap * sizeof(uint32_t));
+    c = (fold_classes_t){.failed = c.failed};
+  }
+  *out_classes = c.out;
+  *out_len = c.size;
+  *out_cap = c.cap;
+  return c.failed ? NK_ERR_MEMORY_ALLOCATION_FAILED : NK_SUCCESS;
 }
 
 #define SORT_DIGIT_BITS 11
@@ -1698,22 +1742,22 @@ static nk_error_t fold_classes_cache_entry(
     cache->fold_classes_cap = cap;
   }
 
-  fold_classes_t c = {.enc = enc, .mode = m, .case_fold = case_fold, .grows = true};
-  each_fold(enc, m, case_fold, fold_class_visit, &c);
+  uint32_t* built;
+  size_t len;
+  size_t cap;
+  nk_error_t err = build_fold_classes(enc, m, case_fold, &built, &len, &cap);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
   fold_classes_cache_entry_t entry = {.charset = cs, .case_fold = case_fold};
-  if (c.failed || c.size == 0) {
-    NARAKU_XFREE_SIZED(c.out, c.cap * sizeof(uint32_t));
-    if (c.failed) {
-      return NK_ERR_MEMORY_ALLOCATION_FAILED;
-    }
-  } else {
-    uint32_t* classes = NARAKU_XREALLOC_SIZED(c.out, c.size * sizeof(uint32_t), c.cap * sizeof(uint32_t));
+  if (len > 0) {
+    uint32_t* classes = NARAKU_XREALLOC_SIZED(built, len * sizeof(uint32_t), cap * sizeof(uint32_t));
     if (classes == NULL) {
-      NARAKU_XFREE_SIZED(c.out, c.cap * sizeof(uint32_t));
+      NARAKU_XFREE_SIZED(built, cap * sizeof(uint32_t));
       return NK_ERR_MEMORY_ALLOCATION_FAILED;
     }
     entry.classes = classes;
-    entry.classes_len = c.size;
+    entry.classes_len = len;
   }
   cache->fold_classes[cache->fold_classes_len] = entry;
   *out_entry = &cache->fold_classes[cache->fold_classes_len++];
@@ -1729,19 +1773,64 @@ nk_error_t nk_encoding_fold_classes(
   nk_charset_mode_t m,
   nk_case_fold_t case_fold,
   nk_encoding_cache_t* cache,
-  const uint32_t** out_classes,
-  size_t* out_len
+  nk_fold_classes_t* out_classes
 ) {
+  *out_classes = (nk_fold_classes_t){.elements = no_fold_classes};
   if (!nk_case_fold_valid(case_fold)) {
     return NK_ERR_INVALID_CASE_FOLD;
+  }
+  if (cache == NULL) {
+    uint32_t* classes;
+    size_t len;
+    size_t cap;
+    nk_error_t err = build_fold_classes(enc, m, case_fold, &classes, &len, &cap);
+    if (err == NK_SUCCESS && len > 0) {
+      *out_classes = (nk_fold_classes_t){.len = len, .elements = classes, .cap = cap};
+    }
+    return err;
   }
   fold_classes_cache_entry_t* entry;
   nk_error_t err = fold_classes_cache_entry(enc, m, case_fold, cache, &entry);
   if (err != NK_SUCCESS) {
     return err;
   }
-  *out_classes = entry->classes != NULL ? entry->classes : no_fold_classes;
-  *out_len = entry->classes_len;
+  if (entry->classes != NULL) {
+    out_classes->len = entry->classes_len;
+    out_classes->elements = entry->classes;
+  }
+  return NK_SUCCESS;
+}
+
+void nk_fold_classes_free(nk_fold_classes_t* classes) {
+  if (classes->cap > 0) {
+    NARAKU_XFREE_SIZED((uint32_t*)(uintptr_t)classes->elements, classes->cap * sizeof(uint32_t));
+  }
+}
+
+typedef struct {
+  const nk_encoding_t* enc;
+  nk_charset_mode_t mode;
+  nk_case_fold_t case_fold;
+  uint32_t code;
+  bool found;
+} folded_from_others_t;
+
+static nk_error_t folded_from_others_visit(uint32_t code, const uint32_t* folded, size_t folded_len, void* user_data) {
+  folded_from_others_t* f = (folded_from_others_t*)user_data;
+  bool contains = false;
+  for (size_t i = 0; i < folded_len; i++) {
+    contains = contains || folded[i] == f->code;
+  }
+  if (!contains || f->found) {
+    return NK_SUCCESS;
+  }
+  uint32_t unfolded[NK_MAX_UNFOLD_LEN];
+  size_t total = nk_encoding_unfold(f->enc, f->mode, f->case_fold, folded, folded_len, unfolded);
+  uint32_t smallest = UINT32_MAX;
+  for (size_t i = 0; i < total; i++) {
+    smallest = unfolded[i] < smallest ? unfolded[i] : smallest;
+  }
+  f->found = total > 0 && smallest == code;
   return NK_SUCCESS;
 }
 
@@ -1762,6 +1851,12 @@ nk_error_t nk_encoding_folded_from_others(
     !INK_CHARSET_UNICODE_IS_LIMITED(cs)
   ) {
     *out_folded = ((INK_UNICODE_ASCII_FOLDED_FROM_OTHERS[case_fold.kind][code / 64] >> (code % 64)) & 1) != 0;
+    return NK_SUCCESS;
+  }
+  if (cache == NULL) {
+    folded_from_others_t f = {.enc = enc, .mode = m, .case_fold = case_fold, .code = code};
+    each_fold(enc, m, case_fold, folded_from_others_visit, &f);
+    *out_folded = f.found;
     return NK_SUCCESS;
   }
   fold_classes_cache_entry_t* entry;

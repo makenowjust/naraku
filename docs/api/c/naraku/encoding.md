@@ -287,10 +287,21 @@ An inclusive range of codes, `first..last`.
 typedef struct {
   size_t len;
   const nk_range_t* ranges;
+  size_t cap;
 } nk_ranges_t;
 ```
 
 Ranges of codes, sorted, neither overlapping nor adjacent.
+
+- `cap`: The number of the ranges allocated for the caller, 0 when the caller does not own them.
+
+## `nk_ranges_free`
+
+```c
+void nk_ranges_free(nk_ranges_t* ranges);
+```
+
+Frees the ranges if the caller owns them.
 
 ## `nk_encoding_cache_t`
 
@@ -332,9 +343,9 @@ nk_error_t nk_encoding_prop_ranges(
 
 Writes the ranges of `char_prop` to `out_ranges`: those of a `NK_PROP_STATIC`
 property are static data and may contain codes that are not valid characters
-of the scheme; those of a `NK_PROP_DERIVED` property are derived into `cache`
-and contain only valid codes, except that a range of the four-byte codes of
-GB18030 may cover invalid codes.
+of the scheme; those of a `NK_PROP_DERIVED` property are derived into `cache`,
+or allocated for the caller if `cache` is NULL, and contain only valid codes,
+except that a range of the four-byte codes of GB18030 may cover invalid codes.
 
 ## `nk_strings_t`
 
@@ -343,11 +354,22 @@ typedef struct {
   size_t count;
   size_t size;
   const uint32_t* data;
+  size_t cap;
 } nk_strings_t;
 ```
 
 `count` strings of codes in the `size` elements of `data`, each its length
 (at least 1) and then its codes. `data` is not NULL, also for no strings.
+
+- `cap`: The number of the elements allocated for the caller, 0 when the caller does not own them.
+
+## `nk_strings_free`
+
+```c
+void nk_strings_free(nk_strings_t* strings);
+```
+
+Frees the strings if the caller owns them.
 
 ## `nk_encoding_string_prop_kind`
 
@@ -375,9 +397,9 @@ nk_error_t nk_encoding_string_prop_strings(
 
 Writes the strings of `string_prop` in the codes of the charset of mode `m`
 to `out_strings`: static data for a `NK_PROP_STATIC` property, built into
-`cache` for a `NK_PROP_DERIVED` one. They are without duplicates, in the
-order of the parts of `NK_STRING_PROP_RGI_EMOJI`, each part sorted by the
-codes.
+`cache`, or allocated for the caller if `cache` is NULL, for a
+`NK_PROP_DERIVED` one. They are without duplicates, in the order of the parts
+of `NK_STRING_PROP_RGI_EMOJI`, each part sorted by the codes.
 
 ## `nk_char_name_kind_t`
 
@@ -562,6 +584,30 @@ codes `codes[0..len)` to `out_prefixes` (`NK_MAX_UNFOLD_PREFIXES`
 prefixes), and returns their number, or 0 for an invalid `case_fold` or `len`
 out of 1..`NK_MAX_FOLD_LEN`.
 
+## `nk_fold_classes_t`
+
+```c
+typedef struct {
+  size_t len;
+  const uint32_t* elements;
+  size_t cap;
+} nk_fold_classes_t;
+```
+
+The classes of case folding in the `len` elements of `elements`, each a
+folded sequence and the sorted other codes that fold to it, each its length
+and then its codes. `elements` is not NULL, also for no class.
+
+- `cap`: The number of the elements allocated for the caller, 0 when the caller does not own them.
+
+## `nk_fold_classes_free`
+
+```c
+void nk_fold_classes_free(nk_fold_classes_t* classes);
+```
+
+Frees the classes if the caller owns them.
+
 ## `nk_encoding_fold_classes`
 
 ```c
@@ -570,15 +616,12 @@ nk_error_t nk_encoding_fold_classes(
   nk_charset_mode_t m,
   nk_case_fold_t case_fold,
   nk_encoding_cache_t* cache,
-  const uint32_t** out_classes,
-  size_t* out_len
+  nk_fold_classes_t* out_classes
 );
 ```
 
-Builds the classes of case folding into `cache` and writes them to
-`out_classes`, not NULL also for no class, and the number of their elements
-to `out_len`. A class is a folded sequence and the sorted other codes that
-fold to it, each its length and then its codes.
+Builds the classes of case folding into `cache`, or allocates them for the
+caller if `cache` is NULL, and writes them to `out_classes`.
 
 ## `nk_encoding_folded_from_others`
 
@@ -594,7 +637,8 @@ nk_error_t nk_encoding_folded_from_others(
 ```
 
 Writes to `out_folded` whether some other code folds to a sequence
-containing `code`, by the classes built into `cache`.
+containing `code`, by the classes built into `cache`, or without a cache if
+`cache` is NULL.
 
 ## `nk_case_map_op_t`
 

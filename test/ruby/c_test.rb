@@ -281,7 +281,8 @@ class CTest < Minitest::Test
     assert_raises(ArgumentError) { C.encoding_string_prop_strings(UTF_8, C::CHARSET_COMPAT, 0, cache) }
     assert_raises(ArgumentError) { C.encoding_fold_classes(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, cache) }
     assert_raises(ArgumentError) { C.encoding_folded_from_others(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, cache, 0x61) }
-    [nil, 'cache', UTF_8, C::HeadCache.allocate].each do |object|
+    assert_raises(TypeError) { C.encoding_cache_free(nil) }
+    ['cache', UTF_8, C::HeadCache.allocate].each do |object|
       assert_raises(TypeError) { C.encoding_cache_free(object) }
       assert_raises(TypeError) { C.encoding_prop_ranges(UTF_8, C::CHARSET_COMPAT, hiragana, object) }
       assert_raises(TypeError) { C.encoding_string_prop_strings(UTF_8, C::CHARSET_COMPAT, 0, object) }
@@ -290,6 +291,38 @@ class CTest < Minitest::Test
     end
     assert_raises(TypeError) { C::EncodingCache.allocate }
     assert_raises(TypeError) { C::EncodingCache.new }
+  end
+
+  def test_no_encoding_cache
+    cache = NARAKU_ENCODING_CACHE
+    kddi = C::Encoding::UTF8_KDDI
+    hiragana = C.prop_name_lookup('Hiragana')[:char_prop]
+    emoji = C.prop_name_lookup('RGI_Emoji_ZWJ_Sequence')[:string_prop]
+    assert_equal C.encoding_prop_ranges(SHIFT_JIS, C::CHARSET_CONSISTENT, hiragana, cache),
+                 C.encoding_prop_ranges(SHIFT_JIS, C::CHARSET_CONSISTENT, hiragana, nil)
+    assert_equal C.encoding_string_prop_strings(kddi, C::CHARSET_CONSISTENT, emoji, cache),
+                 C.encoding_string_prop_strings(kddi, C::CHARSET_CONSISTENT, emoji, nil)
+    assert_equal C.encoding_fold_classes(SHIFT_JIS, C::CHARSET_CONSISTENT, CASE_FOLD, cache),
+                 C.encoding_fold_classes(SHIFT_JIS, C::CHARSET_CONSISTENT, CASE_FOLD, nil)
+    [0x3B9, 0x345, 0x2C65].each do |code|
+      assert_equal C.encoding_folded_from_others(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, cache, code),
+                   C.encoding_folded_from_others(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, nil, code), code.to_s(16)
+    end
+    error, pattern, program = C.pattern_new('\p{Hiragana}', SHIFT_JIS, PATTERN_OPTIONS, nil)
+    assert_equal NO_ERROR, error
+    C.program_free(program)
+    error, program = C.program_new(pattern, C::Encoding::EUC_JP, nil)
+    assert_equal NO_ERROR, error
+    C.program_free(program)
+    program = new_program('(a)', nil)
+    state = C.matching_state_new
+    match, matched = C.search(program, state, nil, 'xa', 0)
+    assert_equal [true, [1, 2, 1, 2]], [matched, match[:captures]]
+    assert C.search_exists(program, state, nil, 'xa', 0)
+    refute C.search_next(program, state, nil, 'xa', match).last
+    assert C.search_backward(program, state, nil, 'xa', 2).last
+    assert C.match_at(program, state, nil, 'xa', 1).last
+    C.matching_state_free(state)
   end
 
   def test_char_name

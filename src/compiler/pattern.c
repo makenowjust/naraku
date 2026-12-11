@@ -471,10 +471,27 @@ nk_error_t nk_pattern_new(
   nk_pattern_t** out_pattern,
   nk_program_t** out_program
 ) {
+  nk_encoding_cache_t* own = encoding_cache == NULL ? nk_encoding_cache_new() : NULL;
+  if (encoding_cache == NULL && own == NULL) {
+    *out_pattern = NULL;
+    *out_program = NULL;
+    set_error(out_error, NK_SUCCESS, 0, 0);
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
   ink_parser_t parser;
-  nk_error_t err =
-    ink_pattern_new(source, source_end, enc, options, encoding_cache, out_error, out_pattern, out_program, &parser);
+  nk_error_t err = ink_pattern_new(
+    source,
+    source_end,
+    enc,
+    options,
+    encoding_cache != NULL ? encoding_cache : own,
+    out_error,
+    out_pattern,
+    out_program,
+    &parser
+  );
   ink_parser_free(&parser);
+  nk_encoding_cache_free(own);
   return err;
 }
 
@@ -645,15 +662,22 @@ nk_error_t nk_program_new(
   nk_program_t** out_program
 ) {
   set_error(out_error, NK_SUCCESS, 0, 0);
-  return program_of_source(
+  nk_encoding_cache_t* own = encoding_cache == NULL ? nk_encoding_cache_new() : NULL;
+  if (encoding_cache == NULL && own == NULL) {
+    *out_program = NULL;
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  nk_error_t err = program_of_source(
     pattern->source,
     pattern->source_len,
     pattern->source_enc,
     &pattern->options,
     enc,
-    encoding_cache,
+    encoding_cache != NULL ? encoding_cache : own,
     INK_FAST_COMPILE,
     out_error,
     out_program
   );
+  nk_encoding_cache_free(own);
+  return err;
 }

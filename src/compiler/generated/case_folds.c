@@ -52,13 +52,12 @@ ink_u32_array_t* ink_case_folds_fold_classes(
 ) {
   nk_error_t err;
   ink_u32_array_t* encoding_fold_classes = NULL;
-  const uint32_t* classes = NULL;
-  size_t classes_len = 0;
-  err = nk_encoding_fold_classes(self->enc, mode, case_fold, self->encoding_cache, &classes, &classes_len);
+  nk_fold_classes_t classes = {0};
+  err = nk_encoding_fold_classes(self->enc, mode, case_fold, self->encoding_cache, &classes);
   if (err != NK_SUCCESS) {
     ink_compiler_throw(compiler, err);
   }
-  encoding_fold_classes = ink_u32_array_view(compiler, arena, classes, classes_len);
+  encoding_fold_classes = ink_u32_array_view(compiler, arena, classes.elements, classes.len);
   return encoding_fold_classes;
 }
 

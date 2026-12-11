@@ -560,7 +560,7 @@ static void op_prop_size(case_call_t* call) {
   if (!get_ranges(call, enc, "mode", &r)) {
     return;
   }
-  prop_ranges_t other = {{0, NULL}, NULL};
+  prop_ranges_t other = {{0}, NULL};
   bool minus = case_option(call, "minus", NULL) != NULL;
   if (minus && !get_ranges(call, enc, "minus", &other)) {
     nk_encoding_cache_free(r.cache);
@@ -936,7 +936,10 @@ static bool get_fold_classes(
   fold_classes_t* out
 ) {
   out->cache = nk_encoding_cache_new();
-  nk_error_t err = nk_encoding_fold_classes(enc, m, case_fold, out->cache, &out->data, &out->size);
+  nk_fold_classes_t classes;
+  nk_error_t err = nk_encoding_fold_classes(enc, m, case_fold, out->cache, &classes);
+  out->data = classes.elements;
+  out->size = classes.len;
   if (err != NK_SUCCESS) {
     case_result_word(call, NULL, error_name(err));
     nk_encoding_cache_free(out->cache);

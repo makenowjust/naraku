@@ -509,8 +509,9 @@ module Naraku
 
     # The codes that have the property of characters `prop` in the charset of
     # `mode`, as a frozen Array of inclusive Ranges (`nk_encoding_prop_ranges`),
-    # derived into `cache`, by default the Ractor's, for a derived property.
-    # Raises `Naraku::Error` for a property that the charset does not have.
+    # derived into `cache`, by default the Ractor's, or without a cache if
+    # `cache` is `nil`, for a derived property. Raises `Naraku::Error` for a
+    # property that the charset does not have.
     def prop_ranges(prop, mode: :compat, cache: ractor_cache)
       C.encoding_prop_ranges(@c_encoding, charset_mode(mode), prop, cache)
     end
@@ -531,8 +532,9 @@ module Naraku
 
     # The strings of the property of strings `string_prop` in the charset of
     # `mode`, as arrays of codes (`nk_encoding_string_prop_strings`), built
-    # into `cache`, by default the Ractor's, for a derived property. Raises
-    # `Naraku::Error` for a property that the charset does not have.
+    # into `cache`, by default the Ractor's, or without a cache if `cache` is
+    # `nil`, for a derived property. Raises `Naraku::Error` for a property that
+    # the charset does not have.
     def string_prop_strings(string_prop, mode: :compat, cache: ractor_cache)
       C.encoding_string_prop_strings(@c_encoding, charset_mode(mode), string_prop, cache)
     end
@@ -600,7 +602,8 @@ module Naraku
     end
 
     # The classes of case folding by `case_fold` in the charset of `mode`
-    # (`nk_encoding_fold_classes`), built into `cache`, by default the Ractor's.
+    # (`nk_encoding_fold_classes`), built into `cache`, by default the Ractor's,
+    # or without a cache if `cache` is `nil`.
     def fold_classes(case_fold: CaseFold::DEFAULT, mode: :compat, cache: ractor_cache)
       case_fold = case_fold.to_ext
       elements = C.encoding_fold_classes(@c_encoding, charset_mode(mode), case_fold, cache)

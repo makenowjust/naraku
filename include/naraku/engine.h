@@ -86,7 +86,8 @@ typedef struct {
 /**
  * Parses the pattern from `source` to `source_end` in `enc`, fixes its
  * encoding or not, and compiles it into `*out_program` for `enc`, or for UTF-8
- * or ASCII-8BIT if an escape switched the pattern to it.
+ * or ASCII-8BIT if an escape switched the pattern to it. It builds what it
+ * needs into `encoding_cache`, which may be NULL, as `nk_search` does.
  *
  * An error that every encoding of a program has, such as an error of parsing,
  * is returned with no pattern; `*out_error` (if not NULL) is the error with its
@@ -178,7 +179,8 @@ const nk_execution_settings_t* nk_pattern_execution_settings(const nk_pattern_t*
 /**
  * Compiles the pattern for the strings in `enc`. `*out_error` (if not NULL) is
  * the error with its place, one that the encoding may change (`nk_pattern_new`),
- * or `NK_SUCCESS` for none.
+ * or `NK_SUCCESS` for none. It builds what it needs into `encoding_cache`, which
+ * may be NULL, as `nk_search` does.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_program_new(
@@ -296,7 +298,8 @@ nk_error_t nk_search(
 
 /**
  * Tells in `*out_matched` whether `nk_search` finds a match, as `Regexp#match?`
- * does.
+ * does. It builds what it needs into `encoding_cache`, which may be NULL, as
+ * `nk_search` does.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_search_exists(
@@ -312,7 +315,8 @@ nk_error_t nk_search_exists(
 /**
  * Searches for the match after `previous`, which `state` found with `program` in
  * the string unchanged since then, as `String#scan` takes the matches; `previous`
- * may be `match`.
+ * may be `match`. It builds what it needs into `encoding_cache`, which may be
+ * NULL, as `nk_search` does.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_search_next(

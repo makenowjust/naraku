@@ -64,7 +64,7 @@ static bool indexed_contains(const indexed_strings_t* ix, const uint32_t* codes,
 }
 
 static nk_strings_t unicode_strings(nk_string_prop_t p) {
-  nk_strings_t list = {0, 0, NULL};
+  nk_strings_t list = {0};
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
   nk_error_t err = cache != NULL
                      ? nk_encoding_string_prop_strings(&nk_encoding_utf_8, NK_CHARSET_CONSISTENT, p, cache, &list)
@@ -473,7 +473,7 @@ static void test_strings(const void* arg) {
         continue;
       }
       const nk_strings_t* got = &lists[INDEX(p)];
-      nk_strings_t again = {0, 0, NULL};
+      nk_strings_t again = {0};
       CHECK(
         nk_encoding_string_prop_strings(enc, m, p, cache, &again) == NK_SUCCESS && again.data == got->data &&
           again.count == got->count && again.size == got->size,
@@ -481,7 +481,7 @@ static void test_strings(const void* arg) {
         name,
         PART_NAMES[INDEX(p)]
       );
-      nk_strings_t shared = {0, 0, NULL};
+      nk_strings_t shared = {0};
       CHECK(
         nk_encoding_string_prop_strings(enc, m, p, shared_cache, &shared) == NK_SUCCESS && shared.count == got->count &&
           shared.size == got->size && memcmp(shared.data, got->data, got->size * sizeof(uint32_t)) == 0 &&
@@ -490,6 +490,16 @@ static void test_strings(const void* arg) {
         name,
         PART_NAMES[INDEX(p)]
       );
+      nk_strings_t own;
+      CHECK(
+        nk_encoding_string_prop_strings(enc, m, p, NULL, &own) == NK_SUCCESS && own.count == got->count &&
+          own.size == got->size && memcmp(own.data, got->data, got->size * sizeof(uint32_t)) == 0 &&
+          (own.cap > 0) == built && got->cap == 0,
+        "%s %s: the strings without a cache",
+        name,
+        PART_NAMES[INDEX(p)]
+      );
+      nk_strings_free(&own);
     }
     check_out_of_range(enc, m, name);
     if (!ok) {

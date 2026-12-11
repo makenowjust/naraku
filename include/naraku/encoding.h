@@ -246,7 +246,13 @@ typedef struct {
 typedef struct {
   size_t len;
   const nk_range_t* ranges;
+  /** The number of the ranges allocated for the caller, 0 when the caller does not own them. */
+  size_t cap;
 } nk_ranges_t;
+
+/** Frees the ranges if the caller owns them. */
+NARAKU_EXPORTED_FUNCTION
+void nk_ranges_free(nk_ranges_t* ranges);
 
 /**
  * The cache of an encoding's data built on demand, owned by the host, which
@@ -266,9 +272,9 @@ void nk_encoding_cache_free(nk_encoding_cache_t* cache);
 /**
  * Writes the ranges of `char_prop` to `out_ranges`: those of a `NK_PROP_STATIC`
  * property are static data and may contain codes that are not valid characters
- * of the scheme; those of a `NK_PROP_DERIVED` property are derived into `cache`
- * and contain only valid codes, except that a range of the four-byte codes of
- * GB18030 may cover invalid codes.
+ * of the scheme; those of a `NK_PROP_DERIVED` property are derived into `cache`,
+ * or allocated for the caller if `cache` is NULL, and contain only valid codes,
+ * except that a range of the four-byte codes of GB18030 may cover invalid codes.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_encoding_prop_ranges(
@@ -293,7 +299,13 @@ typedef struct {
   size_t count;
   size_t size;
   const uint32_t* data;
+  /** The number of the elements allocated for the caller, 0 when the caller does not own them. */
+  size_t cap;
 } nk_strings_t;
+
+/** Frees the strings if the caller owns them. */
+NARAKU_EXPORTED_FUNCTION
+void nk_strings_free(nk_strings_t* strings);
 
 /**
  * Returns how the charset of mode `m` has the property of strings
@@ -308,9 +320,9 @@ nk_encoding_string_prop_kind(const nk_encoding_t* enc, nk_charset_mode_t m, nk_s
 /**
  * Writes the strings of `string_prop` in the codes of the charset of mode `m`
  * to `out_strings`: static data for a `NK_PROP_STATIC` property, built into
- * `cache` for a `NK_PROP_DERIVED` one. They are without duplicates, in the
- * order of the parts of `NK_STRING_PROP_RGI_EMOJI`, each part sorted by the
- * codes.
+ * `cache`, or allocated for the caller if `cache` is NULL, for a
+ * `NK_PROP_DERIVED` one. They are without duplicates, in the order of the parts
+ * of `NK_STRING_PROP_RGI_EMOJI`, each part sorted by the codes.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_encoding_string_prop_strings(
@@ -460,10 +472,24 @@ size_t nk_encoding_unfold_prefixes(
 );
 
 /**
- * Builds the classes of case folding into `cache` and writes them to
- * `out_classes`, not NULL also for no class, and the number of their elements
- * to `out_len`. A class is a folded sequence and the sorted other codes that
- * fold to it, each its length and then its codes.
+ * The classes of case folding in the `len` elements of `elements`, each a
+ * folded sequence and the sorted other codes that fold to it, each its length
+ * and then its codes. `elements` is not NULL, also for no class.
+ */
+typedef struct {
+  size_t len;
+  const uint32_t* elements;
+  /** The number of the elements allocated for the caller, 0 when the caller does not own them. */
+  size_t cap;
+} nk_fold_classes_t;
+
+/** Frees the classes if the caller owns them. */
+NARAKU_EXPORTED_FUNCTION
+void nk_fold_classes_free(nk_fold_classes_t* classes);
+
+/**
+ * Builds the classes of case folding into `cache`, or allocates them for the
+ * caller if `cache` is NULL, and writes them to `out_classes`.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_encoding_fold_classes(
@@ -471,13 +497,13 @@ nk_error_t nk_encoding_fold_classes(
   nk_charset_mode_t m,
   nk_case_fold_t case_fold,
   nk_encoding_cache_t* cache,
-  const uint32_t** out_classes,
-  size_t* out_len
+  nk_fold_classes_t* out_classes
 );
 
 /**
  * Writes to `out_folded` whether some other code folds to a sequence
- * containing `code`, by the classes built into `cache`.
+ * containing `code`, by the classes built into `cache`, or without a cache if
+ * `cache` is NULL.
  */
 NARAKU_EXPORTED_FUNCTION
 nk_error_t nk_encoding_folded_from_others(

@@ -336,7 +336,8 @@ fold_classes(case_fold: CaseFold::DEFAULT, mode: :compat, cache: ractor_cache)
 ```
 
 The classes of case folding by `case_fold` in the charset of `mode`
-([`nk_encoding_fold_classes`](../../c/naraku/encoding.md#nk_encoding_fold_classes)), built into `cache`, by default the Ractor's.
+([`nk_encoding_fold_classes`](../../c/naraku/encoding.md#nk_encoding_fold_classes)), built into `cache`, by default the Ractor's,
+or without a cache if `cache` is `nil`.
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_fold_classes`](../../c/naraku/encoding.md#nk_encoding_fold_classes) (through [`Naraku::C.encoding_fold_classes`](C.md#encoding_fold_classes)).
 
@@ -548,8 +549,9 @@ prop_ranges(prop, mode: :compat, cache: ractor_cache)
 
 The codes that have the property of characters `prop` in the charset of
 `mode`, as a frozen Array of inclusive Ranges ([`nk_encoding_prop_ranges`](../../c/naraku/encoding.md#nk_encoding_prop_ranges)),
-derived into `cache`, by default the Ractor's, for a derived property.
-Raises [`Naraku::Error`](C/Error.md) for a property that the charset does not have.
+derived into `cache`, by default the Ractor's, or without a cache if
+`cache` is `nil`, for a derived property. Raises [`Naraku::Error`](C/Error.md) for a
+property that the charset does not have.
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_prop_ranges`](../../c/naraku/encoding.md#nk_encoding_prop_ranges) (through [`Naraku::C.encoding_prop_ranges`](C.md#encoding_prop_ranges)).
 
@@ -637,8 +639,9 @@ string_prop_strings(string_prop, mode: :compat, cache: ractor_cache)
 
 The strings of the property of strings `string_prop` in the charset of
 `mode`, as arrays of codes ([`nk_encoding_string_prop_strings`](../../c/naraku/encoding.md#nk_encoding_string_prop_strings)), built
-into `cache`, by default the Ractor's, for a derived property. Raises
-[`Naraku::Error`](C/Error.md) for a property that the charset does not have.
+into `cache`, by default the Ractor's, or without a cache if `cache` is
+`nil`, for a derived property. Raises [`Naraku::Error`](C/Error.md) for a property that
+the charset does not have.
 
 Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_string_prop_strings`](../../c/naraku/encoding.md#nk_encoding_string_prop_strings) (through [`Naraku::C.encoding_string_prop_strings`](C.md#encoding_string_prop_strings)).
 

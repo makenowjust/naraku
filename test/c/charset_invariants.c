@@ -242,7 +242,7 @@ static void check_prop(
   }
   CHECK(!named || kind != NK_PROP_UNSUPPORTED, "%s: char_prop %u has a name but no property", unit->name, char_prop);
 
-  nk_ranges_t ranges = {0, NULL};
+  nk_ranges_t ranges = {0};
   nk_error_t err = nk_encoding_prop_ranges(enc, m, char_prop, cache, &ranges);
   if (kind == NK_PROP_UNSUPPORTED) {
     CHECK(err == NK_ERR_UNSUPPORTED_CHAR_PROPERTY, "%s: char_prop %u: prop_ranges %d", unit->name, char_prop, (int)err);
@@ -265,7 +265,7 @@ static void check_prop(
   }
   if (kind != NK_PROP_STATIC) {
     CHECK(kind == NK_PROP_DERIVED, "%s: char_prop %u: kind %u", unit->name, char_prop, (unsigned)kind);
-    nk_ranges_t again = {0, NULL};
+    nk_ranges_t again = {0};
     CHECK(
       nk_encoding_prop_ranges(enc, m, char_prop, cache, &again) == NK_SUCCESS && again.len == ranges.len &&
         again.ranges == ranges.ranges,
@@ -407,7 +407,7 @@ static void test_prop_ranges_sorted_and_apart(const void* arg) {
   }
   for (nk_char_prop_t char_prop = 0; char_prop <= NK_MAX_CHAR_PROP; char_prop++) {
     nk_prop_kind_t kind = nk_encoding_prop_kind(unit->encoding, unit->mode, char_prop);
-    nk_ranges_t ranges = {0, NULL};
+    nk_ranges_t ranges = {0};
     nk_error_t err = nk_encoding_prop_ranges(unit->encoding, unit->mode, char_prop, cache, &ranges);
     if (kind == NK_PROP_UNSUPPORTED) {
       CHECK(
@@ -553,9 +553,10 @@ static bool collect_classes(fold_collect_t* c) {
   if (!CHECK(cache != NULL, "%s: encoding_cache_new", name)) {
     return false;
   }
-  const uint32_t* data = NULL;
-  size_t size = 0;
-  nk_error_t err = nk_encoding_fold_classes(enc, unit->mode, c->case_fold, cache, &data, &size);
+  nk_fold_classes_t classes;
+  nk_error_t err = nk_encoding_fold_classes(enc, unit->mode, c->case_fold, cache, &classes);
+  const uint32_t* data = classes.elements;
+  size_t size = classes.len;
   bool ok = CHECK(err == NK_SUCCESS, "%s: fold_classes(%u): %d", name, case_fold_id(c->case_fold), (int)err);
 
   for (size_t i = 0; ok && i < size;) {
@@ -1003,25 +1004,18 @@ static void check_fold_classes_cache(
   nk_case_fold_t case_fold
 ) {
   unsigned id = case_fold_id(case_fold);
-  const uint32_t* classes = NULL;
-  size_t len = SIZE_MAX;
-  nk_error_t err = nk_encoding_fold_classes(enc, m, case_fold, cache, &classes, &len);
-  if (!CHECK(
-        err == NK_SUCCESS && classes != NULL && len != SIZE_MAX,
-        "%s/%d: fold_classes(%u): %d",
-        name,
-        (int)m,
-        id,
-        (int)err
-      )) {
+  nk_fold_classes_t got;
+  nk_error_t err = nk_encoding_fold_classes(enc, m, case_fold, cache, &got);
+  if (!CHECK(err == NK_SUCCESS && got.elements != NULL, "%s/%d: fold_classes(%u): %d", name, (int)m, id, (int)err)) {
     return;
   }
+  const uint32_t* classes = got.elements;
+  size_t len = got.len;
   check_fold_members_cached(cache, name, enc, m, case_fold, classes, len);
-  const uint32_t* again = NULL;
-  size_t again_len = SIZE_MAX;
-  err = nk_encoding_fold_classes(enc, m, case_fold, cache, &again, &again_len);
+  nk_fold_classes_t again;
+  err = nk_encoding_fold_classes(enc, m, case_fold, cache, &again);
   CHECK(
-    err == NK_SUCCESS && again == classes && again_len == len,
+    err == NK_SUCCESS && again.elements == classes && again.len == len,
     "%s/%d: fold_classes(%u) again: the same classes",
     name,
     (int)m,
@@ -1098,11 +1092,12 @@ static void test_fold_classes_cache(const void* arg) {
         check_fold_classes_cache(cache, name, enc, m, CASE_FOLDS[i]);
       }
       for (size_t i = 0; i < sizeof(invalid) / sizeof(invalid[0]); i++) {
+        nk_fold_classes_t fold_classes;
         const uint32_t* classes = NULL;
         size_t len = 0;
         bool folded = false;
         CHECK_EQ(
-          nk_encoding_fold_classes(enc, m, invalid[i], cache, &classes, &len),
+          nk_encoding_fold_classes(enc, m, invalid[i], cache, &fold_classes),
           NK_ERR_INVALID_CASE_FOLD,
           "%s/%d: fold_classes with case_fold %u",
           name,
@@ -1701,6 +1696,80 @@ static void test_alphabets_cached(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
+static void check_ranges_without_cache(nk_encoding_cache_t* cache, const nk_encoding_t* enc, nk_charset_mode_t m) {
+  static const nk_char_prop_t props[] = {NK_CHAR_PROP_ALPHA, NK_CHAR_PROP_WORD, NK_CHAR_PROP_SCRIPT_GREEK};
+  for (size_t i = 0; i < sizeof(props) / sizeof(props[0]); i++) {
+    nk_ranges_t cached;
+    nk_ranges_t own;
+    nk_error_t err = nk_encoding_prop_ranges(enc, m, props[i], cache, &cached);
+    CHECK_EQ(nk_encoding_prop_ranges(enc, m, props[i], NULL, &own), err, "prop_ranges %u", props[i]);
+    bool derived = nk_encoding_prop_kind(enc, m, props[i]) == NK_PROP_DERIVED;
+    CHECK(
+      err != NK_SUCCESS ||
+        (own.len == cached.len && memcmp(own.ranges, cached.ranges, own.len * sizeof(nk_range_t)) == 0 &&
+         (own.cap > 0) == derived && cached.cap == 0),
+      "prop_ranges %u without a cache",
+      props[i]
+    );
+    nk_ranges_free(&own);
+    nk_ranges_free(&cached);
+  }
+}
+
+static void
+check_fold_classes_without_cache(nk_encoding_cache_t* cache, const nk_encoding_t* enc, nk_charset_mode_t m) {
+  for (size_t i = 0; i < sizeof(CASE_FOLDS) / sizeof(CASE_FOLDS[0]); i += 3) {
+    nk_fold_classes_t cached;
+    nk_fold_classes_t own;
+    if (
+      !CHECK_EQ(nk_encoding_fold_classes(enc, m, CASE_FOLDS[i], cache, &cached), NK_SUCCESS, "fold_classes") ||
+      !CHECK_EQ(nk_encoding_fold_classes(enc, m, CASE_FOLDS[i], NULL, &own), NK_SUCCESS, "fold_classes without a cache")
+    ) {
+      continue;
+    }
+    CHECK(
+      own.len == cached.len && own.elements != NULL &&
+        memcmp(own.elements, cached.elements, own.len * sizeof(uint32_t)) == 0 && (own.cap > 0) == (own.len > 0) &&
+        cached.cap == 0,
+      "fold_classes(%u) without a cache",
+      case_fold_id(CASE_FOLDS[i])
+    );
+    for (size_t j = 0; j < own.len; j++) {
+      for (uint32_t code = own.elements[j]; code <= own.elements[j] + 1; code++) {
+        bool expected = false;
+        bool got = !expected;
+        CHECK_EQ(nk_encoding_folded_from_others(enc, m, CASE_FOLDS[i], cache, code, &expected), NK_SUCCESS, "cached");
+        CHECK_EQ(nk_encoding_folded_from_others(enc, m, CASE_FOLDS[i], NULL, code, &got), NK_SUCCESS, "own");
+        CHECK(got == expected, "folded_from_others(%u) of %X without a cache", case_fold_id(CASE_FOLDS[i]), code);
+      }
+    }
+    nk_fold_classes_free(&own);
+    nk_fold_classes_free(&cached);
+  }
+}
+
+static void test_without_cache(const void* arg) {
+  (void)arg;
+  static const struct {
+    const nk_encoding_t* enc;
+    nk_charset_mode_t m;
+  } units[] = {
+    {&nk_encoding_utf_8, NK_CHARSET_COMPAT},
+    {&nk_encoding_us_ascii, NK_CHARSET_CONSISTENT},
+    {&nk_encoding_shift_jis, NK_CHARSET_CONSISTENT},
+    {&nk_encoding_euc_jp, NK_CHARSET_COMPAT},
+  };
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "encoding_cache_new")) {
+    return;
+  }
+  for (size_t i = 0; i < sizeof(units) / sizeof(units[0]); i++) {
+    check_ranges_without_cache(cache, units[i].enc, units[i].m);
+    check_fold_classes_without_cache(cache, units[i].enc, units[i].m);
+  }
+  nk_encoding_cache_free(cache);
+}
+
 void charset_invariants_register(test_add_fn_t add) {
   const charset_unit_t* collected;
   test_charset_units(&collected);
@@ -1720,6 +1789,7 @@ void charset_invariants_register(test_add_fn_t add) {
   }
   add("charset/fold_classes_cache", test_fold_classes_cache, NULL);
   add("charset/alphabets_cached", test_alphabets_cached, NULL);
+  add("charset/without_cache", test_without_cache, NULL);
   for (size_t i = 0; i < unit_count; i++) {
     snprintf(name, sizeof(name), "charset/case_map_code/%.96s", units[i].name);
     add(name, test_case_map_code, &units[i]);

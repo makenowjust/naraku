@@ -173,6 +173,16 @@ static nk_error_t derive_ranges(void) {
       fprintf(stderr, "no ranges: %s\n", queries[i].name);
       abort();
     }
+    if (err == NK_SUCCESS) {
+      nk_ranges_t own;
+      err = nk_encoding_prop_ranges(queries[i].enc, NK_CHARSET_CONSISTENT, prop.char_prop, NULL, &own);
+      check(
+        err != NK_SUCCESS ||
+          (own.len == ranges.len && memcmp(own.ranges, ranges.ranges, own.len * sizeof(nk_range_t)) == 0),
+        "the ranges without a cache"
+      );
+      nk_ranges_free(&own);
+    }
   }
   nk_encoding_cache_free(cache);
   return err;
@@ -200,8 +210,7 @@ static void build_expected_fold_classes(void) {
   fail_at = SIZE_MAX;
   expected_fold_classes = nk_encoding_cache_new();
   for (size_t i = 0; i < sizeof(fold_class_queries) / sizeof(fold_class_queries[0]); i++) {
-    const uint32_t* classes;
-    size_t len;
+    nk_fold_classes_t classes;
     if (
       expected_fold_classes == NULL ||
       nk_encoding_fold_classes(
@@ -209,10 +218,9 @@ static void build_expected_fold_classes(void) {
         fold_class_queries[i].mode,
         fold_class_queries[i].case_fold,
         expected_fold_classes,
-        &classes,
-        &len
+        &classes
       ) != NK_SUCCESS ||
-      len == 0
+      classes.len == 0
     ) {
       fprintf(stderr, "the expected classes of case folding\n");
       abort();
@@ -230,22 +238,26 @@ static nk_error_t build_fold_classes(void) {
     const nk_encoding_t* enc = fold_class_queries[i].enc;
     nk_charset_mode_t m = fold_class_queries[i].mode;
     nk_case_fold_t case_fold = fold_class_queries[i].case_fold;
-    const uint32_t* classes;
-    size_t len;
-    nk_error_t err = nk_encoding_fold_classes(enc, m, case_fold, cache, &classes, &len);
-    if (err == NK_SUCCESS) {
-      const uint32_t* expected;
-      size_t expected_len;
-      check(
-        nk_encoding_fold_classes(enc, m, case_fold, expected_fold_classes, &expected, &expected_len) == NK_SUCCESS &&
-          len == expected_len && memcmp(classes, expected, len * sizeof(uint32_t)) == 0,
-        "the classes of the cache"
-      );
-    } else if (first == NK_SUCCESS) {
-      first = err;
+    nk_fold_classes_t expected;
+    if (nk_encoding_fold_classes(enc, m, case_fold, expected_fold_classes, &expected) != NK_SUCCESS) {
+      abort();
+    }
+    for (int own = 0; own < 2; own++) {
+      nk_fold_classes_t classes;
+      nk_error_t err = nk_encoding_fold_classes(enc, m, case_fold, own ? NULL : cache, &classes);
+      if (err == NK_SUCCESS) {
+        check(
+          classes.len == expected.len &&
+            memcmp(classes.elements, expected.elements, classes.len * sizeof(uint32_t)) == 0,
+          own ? "the classes without a cache" : "the classes of the cache"
+        );
+      } else if (first == NK_SUCCESS) {
+        first = err;
+      }
+      nk_fold_classes_free(&classes);
     }
     bool folded = false;
-    err = nk_encoding_folded_from_others(enc, m, case_fold, cache, 'a', &folded);
+    nk_error_t err = nk_encoding_folded_from_others(enc, m, case_fold, cache, 'a', &folded);
     if (err == NK_SUCCESS) {
       check(folded, "a is folded from A");
     } else if (first == NK_SUCCESS) {

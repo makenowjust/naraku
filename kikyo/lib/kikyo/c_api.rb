@@ -74,6 +74,9 @@ module Kikyo
 
       STRINGS = Types::Array.new(Types::Array.new(Types::INTS.fetch(:u32)))
 
+      # The structs of the items in a field and their number in `len`, read in place as a view is.
+      LISTS = { 'nk_ranges_t' => 'ranges', 'nk_fold_classes_t' => 'elements' }.freeze
+
       # Fixed outputs without a capacity; the returned `size_t` is the number written, not a result.
       FIXED_OUTPUTS = {
         'nk_encoding_fold' => %w[out_codes NK_MAX_FOLD_LEN],
@@ -175,6 +178,7 @@ module Kikyo
         case c
         when 'nk_range_t' then return RANGE
         when 'nk_ranges_t' then return Types::Array.new(RANGE)
+        when 'nk_fold_classes_t' then return Types::Array.new(Types::INTS.fetch(:u32))
         when 'nk_strings_t' then return STRINGS
         when 'nk_pbuf_t' then return Types::STRING
         end
@@ -227,9 +231,9 @@ module Kikyo
     # `kind`: `:value`, `:pointer`, `:bytes`, `:bytes_end`, `:array`, `:pbuf` or `:cap` (the capacity of an output).
     Input = Data.define(:kind, :type, :object, :params)
 
-    # `kind`: `:capped`, `:fixed`, `:view` (not copied), `:value`, `:ranges` (read in place as a view is) or `:strings`.
+    # `kind`: `:capped`, `:fixed`, `:view` (not copied), `:value`, `:list` (of `Mapping::LISTS`) or `:strings`.
     Output = Data.define(:kind, :param, :type, :elem, :cap, :fixed) do
-      def allocates? = %i[capped fixed view ranges strings].include?(kind)
+      def allocates? = %i[capped fixed view list strings].include?(kind)
     end
 
     # `kind`: `:value`, `:struct`, `:object` (`T?`, as it may be `NULL`), `:count`, `:error` or `:void`.
@@ -305,9 +309,8 @@ module Kikyo
       end
 
       def self.output_value(target, param, mapping, where)
-        case target.name
-        when 'nk_ranges_t', 'nk_strings_t'
-          return Output.new(kind: target.name == 'nk_ranges_t' ? :ranges : :strings, param:,
+        if Mapping::LISTS.key?(target.name) || target.name == 'nk_strings_t'
+          return Output.new(kind: target.name == 'nk_strings_t' ? :strings : :list, param:,
                             type: mapping.named_type(target.name), elem: nil, cap: nil, fixed: nil)
         end
         type = mapping.value_type(target)

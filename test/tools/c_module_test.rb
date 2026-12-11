@@ -28,6 +28,9 @@ class CModuleTest < Minitest::Test
     'read for each reference of a tree by `Naraku::C.node_t` (`resolved_capture_nums`)' => %w[
       nk_node_get_resolved_capture_nums
     ],
+    'called by the bindings of the functions that give the result, which copy it into Ruby objects' => %w[
+      nk_ranges_free nk_strings_free nk_fold_classes_free
+    ],
     'not bound yet: the API in Ruby does not use it' => %w[
       nk_prism_encoding_starts_constant nk_prism_error_message
     ],

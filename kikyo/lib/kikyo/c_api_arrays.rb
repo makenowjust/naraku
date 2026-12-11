@@ -42,7 +42,7 @@ module Kikyo
         case output.kind
         when :capped then used[type] << :new_capacity
         when :fixed then used[type] << :from
-        when :view, :ranges then used[type] << :view
+        when :view, :list then used[type] << :view
         when :strings
           used[type] << :of_strings
           used[type.elem] << :from

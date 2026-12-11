@@ -476,13 +476,12 @@ class KikyoTest < Minitest::Test
     C
     assert_includes header, "typedef struct {\n  nk_unfold_prefix_t* items;\n  size_t len;\n  size_t cap;\n} ink_unfold_prefix_array_t;"
     assert_includes c, <<~C
-      const uint32_t* classes = NULL;
-        size_t classes_len = 0;
-        err = nk_encoding_fold_classes(enc, NK_CHARSET_COMPAT, case_fold, cache, &classes, &classes_len);
+      nk_fold_classes_t classes = {0};
+        err = nk_encoding_fold_classes(enc, NK_CHARSET_COMPAT, case_fold, cache, &classes);
         if (err != NK_SUCCESS) {
           ink_compiler_throw(compiler, err);
         }
-        encoding_fold_classes = ink_u32_array_view(compiler, arena, classes, classes_len);
+        encoding_fold_classes = ink_u32_array_view(compiler, arena, classes.elements, classes.len);
     C
     assert_includes header, "  result->items = (uint32_t*)items;\n  result->len = len;\n  result->cap = len;\n  return result;\n"
     assert_includes c, <<~C

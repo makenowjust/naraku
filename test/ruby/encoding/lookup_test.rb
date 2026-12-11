@@ -124,13 +124,17 @@ class EncodingLookupTest < Minitest::Test
     cache = Naraku::C.encoding_cache_new
     string_prop = Naraku::Encoding.prop_name_lookup('RGI_Emoji_ZWJ_Sequence').string_prop
     kddi = Naraku::Encoding::UTF8_KDDI
+    hiragana = Naraku::Encoding.prop_name_lookup('Hiragana').char_prop
     assert_equal kddi.string_prop_strings(string_prop, mode: :consistent),
                  kddi.string_prop_strings(string_prop, mode: :consistent, cache:)
-    assert_equal SHIFT_JIS.prop_ranges('Hiragana', mode: :consistent), SHIFT_JIS.prop_ranges('Hiragana', mode: :consistent, cache:)
+    assert_equal SHIFT_JIS.prop_ranges(hiragana, mode: :consistent), SHIFT_JIS.prop_ranges(hiragana, mode: :consistent, cache:)
     assert_equal UTF_8.fold_classes, UTF_8.fold_classes(cache:)
     Naraku::C.encoding_cache_free(cache)
     assert_raises(ArgumentError) { UTF_8.fold_classes(cache:) }
-    assert_raises(TypeError) { UTF_8.prop_ranges('Alpha', cache: nil) }
+    assert_equal kddi.string_prop_strings(string_prop, mode: :consistent),
+                 kddi.string_prop_strings(string_prop, mode: :consistent, cache: nil)
+    assert_equal SHIFT_JIS.prop_ranges(hiragana, mode: :consistent), SHIFT_JIS.prop_ranges(hiragana, mode: :consistent, cache: nil)
+    assert_equal SHIFT_JIS.fold_classes(mode: :consistent), SHIFT_JIS.fold_classes(mode: :consistent, cache: nil)
   end
 
   def test_grapheme_boundaries
