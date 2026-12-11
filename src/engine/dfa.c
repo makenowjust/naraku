@@ -84,24 +84,16 @@ static void free_states(ink_dfa_t* d) {
   d->initial_row = UNKNOWN;
 }
 
-size_t ink_dfa_drop(ink_dfa_t* d) {
-  if (d->cap_states == 0 && d->pool_cap == 0) {
-    return 0;
-  }
-  size_t bytes = held_bytes(d);
-  free_states(d);
-  return bytes;
-}
-
 static void reset(ink_dfa_t* d) {
-  nk_program_cache_t* cache = d->cache;
-  cache->bytes -= ink_dfa_drop(d);
+  free_states(d);
   if (d->prog != NULL) {
     NARAKU_XFREE_SIZED(d->class_bits, d->num_classes * sizeof(uint32_t));
-    cache->bytes -= d->fixed_bytes;
   }
+  size_t limit = d->limit;
+  size_t drops = d->drops;
   memset(d, 0, sizeof(*d));
-  d->cache = cache;
+  d->limit = limit;
+  d->drops = drops;
 }
 
 void ink_dfa_free(ink_dfa_t* d) {
@@ -119,6 +111,10 @@ void ink_dfa_work_free(ink_dfa_work_t* w) {
   w->stack = NULL;
   w->num_nfa_states = 0;
   w->stamp = 0;
+}
+
+static bool within_limit(const ink_dfa_t* d, size_t more) {
+  return more <= d->limit && d->bytes <= d->limit - more;
 }
 
 static nk_error_t reserve_work(ink_dfa_work_t* w, size_t n, bool* fits) {
@@ -214,15 +210,14 @@ static nk_error_t prepare(ink_dfa_t* d, const ink_program_body_t* prog, bool rev
   size_t n = prog->nfa.num_states > prog->reverse_nfa.num_states ? prog->nfa.num_states : prog->reverse_nfa.num_states;
   uint32_t num_classes = prog->alphabet.num_classes;
   size_t fixed = num_classes * sizeof(uint32_t);
-  if (!ink_program_cache_reserve(d->cache, d, fixed)) {
+  if (!within_limit(d, fixed)) {
     return NK_SUCCESS;
   }
   d->class_bits = NARAKU_XMALLOC(fixed);
   if (d->class_bits == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  d->cache->bytes += fixed;
-  d->fixed_bytes = fixed;
+  d->bytes = fixed;
   d->prog = prog;
   d->reverse = reverse;
   d->usable = true;
@@ -302,7 +297,7 @@ static nk_error_t grow(ink_dfa_t* d, size_t cap, size_t pool_cap, bool* fits) {
   size_t row = (size_t)1 << d->shift;
   size_t held = held_bytes(d);
   size_t bytes = states_bytes(cap, row, pool_cap);
-  *fits = bytes != SIZE_MAX && ink_program_cache_reserve(d->cache, d, bytes - held);
+  *fits = bytes != SIZE_MAX && within_limit(d, bytes - held);
   if (!*fits) {
     return NK_SUCCESS;
   }
@@ -311,7 +306,7 @@ static nk_error_t grow(ink_dfa_t* d, size_t cap, size_t pool_cap, bool* fits) {
       NARAKU_XREALLOC_SIZED(d->states, cap * sizeof(ink_dfa_state_t), d->cap_states * sizeof(ink_dfa_state_t));
     if (states == NULL) {
       free_states(d);
-      d->cache->bytes -= held;
+      d->bytes -= held;
       return NK_ERR_MEMORY_ALLOCATION_FAILED;
     }
     d->states = states;
@@ -319,7 +314,7 @@ static nk_error_t grow(ink_dfa_t* d, size_t cap, size_t pool_cap, bool* fits) {
     uint32_t* trans = NARAKU_XREALLOC_SIZED(d->trans, cap * row * sizeof(uint32_t), d->trans_cap * sizeof(uint32_t));
     if (trans == NULL) {
       free_states(d);
-      d->cache->bytes -= held;
+      d->bytes -= held;
       return NK_ERR_MEMORY_ALLOCATION_FAILED;
     }
     d->trans = trans;
@@ -328,7 +323,7 @@ static nk_error_t grow(ink_dfa_t* d, size_t cap, size_t pool_cap, bool* fits) {
     uint32_t* table = NARAKU_XMALLOC(table_cap * sizeof(uint32_t));
     if (table == NULL) {
       free_states(d);
-      d->cache->bytes -= held;
+      d->bytes -= held;
       return NK_ERR_MEMORY_ALLOCATION_FAILED;
     }
     NARAKU_XFREE_SIZED(d->table, d->table_cap * sizeof(uint32_t));
@@ -349,13 +344,13 @@ static nk_error_t grow(ink_dfa_t* d, size_t cap, size_t pool_cap, bool* fits) {
     uint32_t* pool = NARAKU_XREALLOC_SIZED(d->pool, pool_cap * sizeof(uint32_t), d->pool_cap * sizeof(uint32_t));
     if (pool == NULL) {
       free_states(d);
-      d->cache->bytes -= held;
+      d->bytes -= held;
       return NK_ERR_MEMORY_ALLOCATION_FAILED;
     }
     d->pool = pool;
     d->pool_cap = pool_cap;
   }
-  d->cache->bytes += bytes - held;
+  d->bytes += bytes - held;
   return NK_SUCCESS;
 }
 
@@ -476,7 +471,7 @@ static nk_error_t drop_and_add(
     return NK_SUCCESS;
   }
   x->cleared_at = read;
-  d->cache->drops++;
+  d->drops++;
   clear(d);
   nk_error_t err = NK_SUCCESS;
   *a_index = DEAD;

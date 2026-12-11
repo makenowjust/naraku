@@ -2038,8 +2038,8 @@ class ParserTest < Minitest::Test
   # ========================================================================
 
   UINT32_LIMITS = %i[max_interval_bound max_parse_depth].freeze
-  SIZE_LIMITS = %i[max_parse_arena_size max_parse_stack_size max_nfa_size max_program_cache_size max_match_stack_size
-                   max_memo_table_size].freeze
+  SIZE_LIMITS = %i[max_parse_arena_size max_parse_stack_size max_nfa_size max_dfa_cache_size max_pike_cache_size
+                   max_match_stack_size max_memo_table_size].freeze
   IMPLEMENTATION_FLAGS = %i[no_backtrack must_be_memoizable].freeze
   UINT32_MAX = (1 << 32) - 1
   SIZE_MAX = (1 << (8 * [0].pack('J').bytesize)) - 1
@@ -2167,15 +2167,17 @@ class ParserTest < Minitest::Test
       max_parse_arena_size: Naraku::C::DEFAULT_MAX_PARSE_ARENA_SIZE,
       max_parse_stack_size: nil,
       max_nfa_size: Naraku::C::DEFAULT_MAX_NFA_SIZE,
-      max_program_cache_size: Naraku::C::DEFAULT_MAX_PROGRAM_CACHE_SIZE
+      max_dfa_cache_size: Naraku::C::DEFAULT_MAX_DFA_CACHE_SIZE,
+      max_pike_cache_size: Naraku::C::DEFAULT_MAX_PIKE_CACHE_SIZE
     )
     assert_equal defaults, limits_of('a')
     assert_equal defaults.with(max_parse_depth: 5, max_nfa_size: 100),
                  limits_of('a', limits: limits(max_parse_depth: 5, max_nfa_size: 100))
     head = '(*max_interval_bound=10)(*max_parse_depth=20)(**max_parse_arena_size=1000000)' \
-           '(**max_parse_stack_size=1000000)(**max_nfa_size=4096)(**max_program_cache_size=8192)'
+           '(**max_parse_stack_size=1000000)(**max_nfa_size=4096)(**max_dfa_cache_size=8192)(**max_pike_cache_size=4096)'
     lowered = limits(max_interval_bound: 10, max_parse_depth: 20, max_parse_arena_size: 1_000_000,
-                     max_parse_stack_size: 1_000_000, max_nfa_size: 4096, max_program_cache_size: 8192)
+                     max_parse_stack_size: 1_000_000, max_nfa_size: 4096, max_dfa_cache_size: 8192,
+                     max_pike_cache_size: 4096)
     assert_equal lowered, limits_of("#{head}a")
     assert_equal lowered.with(max_parse_depth: 5, max_nfa_size: 100),
                  limits_of("#{head}a", limits: limits(max_parse_depth: 5, max_nfa_size: 100))

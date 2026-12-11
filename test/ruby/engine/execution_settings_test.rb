@@ -218,18 +218,18 @@ module EngineExecutionSettingsTest
       refute_includes engines_of(regexp, string), :backtrack, source
       expected = new_regexp(source.b, ENC).matches(string, ENC).map(&:to_a)
       assert_equal expected, regexp.matches(string, ENC).map(&:to_a), source
-      regexp = new_regexp("(**max_program_cache_size=1)(**no_backtrack)#{source}".b, ENC)
-      refute_includes engines_of(regexp, string), :backtrack, "#{source} with a small program cache"
-      assert_equal expected, regexp.matches(string, ENC).map(&:to_a), "#{source} with a small program cache"
+      regexp = new_regexp("(**max_dfa_cache_size=1)(**no_backtrack)#{source}".b, ENC)
+      refute_includes engines_of(regexp, string), :backtrack, "#{source} with a small DFA cache"
+      assert_equal expected, regexp.matches(string, ENC).map(&:to_a), "#{source} with a small DFA cache"
     end
-    regexp = new_regexp('(**max_program_cache_size=1)[ab]*c'.b, ENC)
+    regexp = new_regexp('(**max_dfa_cache_size=1)[ab]*c'.b, ENC)
     regexp.program(ENC).upgrade
     assert_equal [0, 2001], regexp.search("#{'ab' * 1000}c", ENC)&.range
     assert_equal %i[backtrack dfa], regexp.program(ENC).engines_used, 'after the DFA gave up'
     regexp = new_regexp('(**no_backtrack)[ab]*c'.b, ENC)
     assert_equal [0, 2001], regexp.search("#{'ab' * 1000}c", ENC)&.range
     assert_equal %i[dfa], regexp.program(ENC).engines_used
-    regexp = new_regexp('(**max_program_cache_size=1)(**no_backtrack)[ab]*c'.b, ENC)
+    regexp = new_regexp('(**max_dfa_cache_size=1)(**no_backtrack)[ab]*c'.b, ENC)
     assert_equal [0, 2001], regexp.search("#{'ab' * 1000}c", ENC)&.range
     assert_equal %i[pike dfa], regexp.program(ENC).engines_used, 'after the DFA gave up'
   end

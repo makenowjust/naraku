@@ -59,7 +59,7 @@ static nk_program_t* new_program_of(const ink_nfa_t* nfa, const ink_nfa_t* rever
   memset(insns, 0, sizeof(insns));
   insns[0].words[0] = opcode("fail");
   nk_pattern_limits_t limits = nk_pattern_limits_default();
-  limits.max_program_cache_size = limit;
+  limits.max_dfa_cache_size = limit;
   ink_program_desc_t desc = {
     .pattern_limits = &limits,
     .insns = insns,
@@ -264,9 +264,10 @@ static void test_nested_in_a_transition(const void* arg) {
       CHECK(result == INK_DFA_MATCH && found == 16, "within %zu bytes: the outer match", limits[l]);
       CHECK(nested.calls > 0, "within %zu bytes: the nested matchings", limits[l]);
       CHECK_EQ(nested.wrong, 0, "within %zu bytes: the wrong nested matches", limits[l]);
-      CHECK(cache->bytes <= limits[l], "within %zu bytes: the cache within its limit", limits[l]);
+      const ink_dfa_t* dfa = &cache->dfas[INK_DFA_FORWARD];
+      CHECK(dfa->bytes <= limits[l], "within %zu bytes: the DFA within its limit", limits[l]);
       if (limits[l] != LIMIT) {
-        CHECK(cache->drops > 0, "within %zu bytes: dropped", limits[l]);
+        CHECK(dfa->drops > 0, "within %zu bytes: dropped", limits[l]);
       }
     }
     nk_program_cache_free(cache);

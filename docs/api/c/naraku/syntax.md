@@ -826,13 +826,14 @@ typedef enum {
   NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE = 1 << 4,
   NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE = 1 << 5,
   NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE = 1 << 6,
-  NK_EXECUTION_SETTING_MAX_PROGRAM_CACHE_SIZE = 1 << 7,
+  NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE = 1 << 7,
   NK_EXECUTION_SETTING_NO_BACKTRACK = 1 << 8,
   NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE = 1 << 9,
   NK_EXECUTION_SETTING_MEMO_TABLE = 1 << 10,
   NK_EXECUTION_SETTING_MAX_NFA_SIZE = 1 << 11,
   NK_EXECUTION_SETTING_UPGRADE_LEN = 1 << 12,
   NK_EXECUTION_SETTING_UPGRADE_TICKS = 1 << 13,
+  NK_EXECUTION_SETTING_MAX_PIKE_CACHE_SIZE = 1 << 14,
 } nk_execution_setting_t;
 ```
 
@@ -847,13 +848,14 @@ is one of Naraku's engine, which another engine may ignore.
 - `NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE` = 16: `(**max_parse_stack_size=...)`.
 - `NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE` = 32: `(**max_match_stack_size=...)`.
 - `NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE` = 64: `(**max_memo_table_size=...)`.
-- `NK_EXECUTION_SETTING_MAX_PROGRAM_CACHE_SIZE` = 128: `(**max_program_cache_size=...)`.
+- `NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE` = 128: `(**max_dfa_cache_size=...)`.
 - `NK_EXECUTION_SETTING_NO_BACKTRACK` = 256: `(**no_backtrack)`.
 - `NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE` = 512: `(**must_be_memoizable)`: compiling fails unless `Regexp.linear_time?` would be true.
 - `NK_EXECUTION_SETTING_MEMO_TABLE` = 1024: `(**memo_table=...)`.
 - `NK_EXECUTION_SETTING_MAX_NFA_SIZE` = 2048: `(**max_nfa_size=...)`.
 - `NK_EXECUTION_SETTING_UPGRADE_LEN` = 4096: `(**upgrade_len=...)`.
 - `NK_EXECUTION_SETTING_UPGRADE_TICKS` = 8192: `(**upgrade_ticks=...)`.
+- `NK_EXECUTION_SETTING_MAX_PIKE_CACHE_SIZE` = 16384: `(**max_pike_cache_size=...)`.
 
 ## `nk_execution_settings_t`
 

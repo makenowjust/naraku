@@ -16,7 +16,8 @@ class CTest < Minitest::Test
     limits: {
       max_interval_bound: C::DEFAULT_MAX_INTERVAL_BOUND, max_parse_depth: C::DEFAULT_MAX_PARSE_DEPTH,
       max_parse_arena_size: C::DEFAULT_MAX_PARSE_ARENA_SIZE, max_parse_stack_size: C::DEFAULT_MAX_PARSE_STACK_SIZE,
-      max_nfa_size: C::DEFAULT_MAX_NFA_SIZE, max_program_cache_size: C::DEFAULT_MAX_PROGRAM_CACHE_SIZE
+      max_nfa_size: C::DEFAULT_MAX_NFA_SIZE, max_dfa_cache_size: C::DEFAULT_MAX_DFA_CACHE_SIZE,
+      max_pike_cache_size: C::DEFAULT_MAX_PIKE_CACHE_SIZE
     }.freeze,
     stack_base: 0
   }.freeze

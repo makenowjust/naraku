@@ -43,15 +43,18 @@ void ink_pike_buffers_free(ink_pike_buffers_t* buf);
 typedef struct {
   const ink_program_body_t* prog;
   size_t states;
+  uint32_t count;
   uint64_t* rows;
-  uint8_t* ready;
+  uint32_t* slots;
   size_t words;
+  size_t num_rows;
+  size_t cap_rows;
+  size_t limit;
   size_t bytes;
+  size_t drops;
 } ink_pike_classes_t;
 
 void ink_pike_classes_free(ink_pike_classes_t* classes);
-
-size_t ink_pike_classes_drop(ink_pike_classes_t* classes);
 
 /** `code` must be valid. */
 static inline uint32_t ink_class_of_code(const ink_program_body_t* prog, uint32_t code, size_t* range) {
@@ -103,7 +106,6 @@ typedef struct {
 } ink_dfa_state_t;
 
 typedef struct {
-  nk_program_cache_t* cache;
   const ink_program_body_t* prog;
   bool reverse;
   bool usable;
@@ -134,12 +136,12 @@ typedef struct {
   uint32_t initial_ctx;
   uint32_t initial_root;
   uint32_t initial_row;
-  size_t fixed_bytes;
+  size_t limit;
+  size_t bytes;
+  size_t drops;
 } ink_dfa_t;
 
 void ink_dfa_free(ink_dfa_t* dfa);
-
-size_t ink_dfa_drop(ink_dfa_t* dfa);
 
 typedef struct {
   uint32_t* marks;
@@ -162,14 +164,9 @@ void ink_dfa_work_free(ink_dfa_work_t* work);
 #define INK_DFA_ROLES 4
 
 struct nk_program_cache {
-  size_t limit;
-  size_t bytes;
-  size_t drops;
   ink_dfa_t dfas[INK_DFA_ROLES];
   ink_pike_classes_t classes;
 };
-
-bool ink_program_cache_reserve(nk_program_cache_t* cache, const void* keep, size_t more);
 
 typedef enum {
   INK_DFA_NO_MATCH,

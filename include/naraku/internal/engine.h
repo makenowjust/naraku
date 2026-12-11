@@ -508,7 +508,8 @@ struct ink_program_body {
 struct nk_program {
   const nk_encoding_t* enc;
   size_t num_captures;
-  size_t max_program_cache_size;
+  size_t max_dfa_cache_size;
+  size_t max_pike_cache_size;
   nk_match_limits_t match_limits;
   nk_match_options_t match_options;
   ink_program_body_t* body;

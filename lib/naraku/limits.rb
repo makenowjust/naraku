@@ -5,13 +5,14 @@ module Naraku
   # its programs (`nk_pattern_limits_t`). The switches at the head of a pattern
   # may lower them, but not raise them.
   PatternLimits = Data.define(:max_interval_bound, :max_parse_depth, :max_parse_arena_size, :max_parse_stack_size, :max_nfa_size,
-                              :max_program_cache_size)
+                              :max_dfa_cache_size, :max_pike_cache_size)
 
   class PatternLimits
     # The limits, each the default one of the C API unless it is given.
     def initialize(max_interval_bound: C::DEFAULT_MAX_INTERVAL_BOUND, max_parse_depth: C::DEFAULT_MAX_PARSE_DEPTH,
                    max_parse_arena_size: C::DEFAULT_MAX_PARSE_ARENA_SIZE, max_parse_stack_size: nil,
-                   max_nfa_size: C::DEFAULT_MAX_NFA_SIZE, max_program_cache_size: C::DEFAULT_MAX_PROGRAM_CACHE_SIZE)
+                   max_nfa_size: C::DEFAULT_MAX_NFA_SIZE, max_dfa_cache_size: C::DEFAULT_MAX_DFA_CACHE_SIZE,
+                   max_pike_cache_size: C::DEFAULT_MAX_PIKE_CACHE_SIZE)
       super
     end
 
