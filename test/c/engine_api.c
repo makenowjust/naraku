@@ -472,6 +472,59 @@ static void test_match_at(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
+static void test_stacks_past_the_state(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  char source[160] = "";
+  for (size_t i = 0; i < 40; i++) {
+    strcat(source, "(a)");
+  }
+  strcat(source, "(a|b)*b");
+  nk_program_t* program = cache != NULL ? compile(source, nk_pattern_options_default(), cache) : NULL;
+  nk_program_t* small = cache != NULL ? compile("(a|b)\\1", nk_pattern_options_default(), cache) : NULL;
+  nk_matching_state_t* state = NULL;
+  CHECK_EQ(nk_matching_state_new(&state), NK_SUCCESS, "nk_matching_state_new");
+  if (program != NULL && state != NULL) {
+    uint8_t str[80];
+    memset(str, 'a', 40);
+    for (size_t i = 40; i < 80; i += 2) {
+      str[i] = 'a';
+      str[i + 1] = 'b';
+    }
+    size_t captures[84];
+    nk_match_t match = {.captures = captures, .tried_at = 0};
+    bool matched;
+    ink_matching_state_set_engine(state, INK_ENGINE_BACKTRACK);
+    CHECK_EQ(nk_match_at(program, state, cache, str, 80, 0, &match, &matched), NK_SUCCESS, "nk_match_at");
+    CHECK(matched && captures[0] == 0 && captures[1] == 80, "the match of the whole string");
+    CHECK(matched && captures[2] == 0 && captures[3] == 1 && captures[82] == 78 && captures[83] == 79, "the groups");
+    CHECK(state->choices != state->state_choices, "the choices grown out of the state");
+    CHECK(state->trail != state->state_trail, "the trail grown out of the state");
+    CHECK(state->regs != state->state_regs, "the registers grown out of the state");
+    nk_matching_state_free(state);
+    state = NULL;
+    CHECK_EQ(nk_matching_state_new(&state), NK_SUCCESS, "nk_matching_state_new");
+  }
+  if (small != NULL && state != NULL) {
+    nk_match_limits_t limits = nk_match_limits_default();
+    limits.max_match_stack_size = 1;
+    nk_matching_state_set_match_limits(state, &limits);
+    const uint8_t str[] = "aa";
+    size_t captures[4];
+    nk_match_t match = {.captures = captures, .tried_at = 0};
+    bool matched;
+    CHECK_EQ(
+      nk_match_at(small, state, cache, str, 2, 0, &match, &matched),
+      NK_ERR_MATCH_STACK_LIMIT_EXCEEDED,
+      "the stacks in a new state over the limit"
+    );
+  }
+  nk_program_free(program);
+  nk_program_free(small);
+  nk_matching_state_free(state);
+  nk_encoding_cache_free(cache);
+}
+
 // The matching upgrades the program, whose full compile it makes with a cache
 // of its own.
 static void test_no_encoding_cache(const void* arg) {
@@ -565,11 +618,19 @@ static void test_state_after_upgrade(const void* arg) {
     CHECK(first->absences.prog == NULL || first->absences.prog == full, "the absences of the first state");
     ink_matching_state_set_engine(first, INK_ENGINE_PIKE);
     CHECK_EQ(nk_search(program, first, cache, long_str, len, 0, &match, &matched), NK_SUCCESS, "by the Pike VM");
-    CHECK(first->pike.classes_prog == NULL || first->pike.classes_prog == full, "the classes of the Pike VM");
+    CHECK(
+      (first->ready & INK_STATE_READY_PIKE) == 0 || first->pike.classes_prog == NULL ||
+        first->pike.classes_prog == full,
+      "the classes of the Pike VM"
+    );
     ink_matching_state_set_engine(first, INK_ENGINE_DFA);
     CHECK_EQ(nk_search(program, first, cache, long_str, len, 0, &match, &matched), NK_SUCCESS, "by the DFA");
     for (size_t i = 0; i < 2; i++) {
-      CHECK(first->dfas[i].prog == NULL || first->dfas[i].prog == full, "the DFA %zu", i);
+      CHECK(
+        (first->ready & INK_STATE_READY_DFAS) == 0 || first->dfas[i].prog == NULL || first->dfas[i].prog == full,
+        "the DFA %zu",
+        i
+      );
     }
   }
   nk_program_free(program);
@@ -1388,6 +1449,7 @@ void engine_api_register(test_add_fn_t add) {
   add("engine_api/successive_matches", test_successive_matches, NULL);
   add("engine_api/programs_in_turn", test_programs_in_turn, NULL);
   add("engine_api/match_at", test_match_at, NULL);
+  add("engine_api/stacks_past_the_state", test_stacks_past_the_state, NULL);
   add("engine_api/no_encoding_cache", test_no_encoding_cache, NULL);
   add("engine_api/upgrade_by_ticks", test_upgrade_by_ticks, NULL);
   add("engine_api/upgrade_len", test_upgrade_len, NULL);

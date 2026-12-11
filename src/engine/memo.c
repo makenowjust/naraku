@@ -740,8 +740,10 @@ void ink_absences_free(nk_matching_state_t* state) {
   NARAKU_XFREE_SIZED(a->tables, a->cap * sizeof(ink_absence_table_t));
   a->tables = NULL;
   a->cap = 0;
-  ink_dfa_free(&a->dfas[0]);
-  ink_dfa_free(&a->dfas[1]);
+  if ((state->ready & INK_STATE_READY_ABSENCE_DFAS) != 0) {
+    ink_dfa_free(&state->absence_dfas[0]);
+    ink_dfa_free(&state->absence_dfas[1]);
+  }
 }
 
 void ink_absences_begin_search(
@@ -753,6 +755,10 @@ void ink_absences_begin_search(
   bool again
 ) {
   ink_absences_t* a = &state->absences;
+  if ((state->ready & INK_STATE_READY_ABSENCE_DFAS) == 0) {
+    memset(state->absence_dfas, 0, sizeof(state->absence_dfas));
+    state->ready |= INK_STATE_READY_ABSENCE_DFAS;
+  }
   if (!again || a->prog != prog || a->str != str || a->len != len) {
     absences_clear(state);
     a->prog = prog;
@@ -855,7 +861,7 @@ static nk_error_t absence_ahead(
   ink_dfa_result_t result;
   nk_error_t err = ink_dfa_first(
     automata,
-    &a->dfas[0],
+    &state->absence_dfas[0],
     &state->check,
     limit,
     x->str,
@@ -881,7 +887,7 @@ static nk_error_t absence_ahead(
   size_t begin;
   err = ink_dfa_first(
     automata,
-    &a->dfas[1],
+    &state->absence_dfas[1],
     &state->check,
     limit,
     x->str,
@@ -921,7 +927,7 @@ static nk_error_t absence_behind(
     ink_dfa_result_t result;
     nk_error_t err = ink_dfa_first(
       automata,
-      &a->dfas[1],
+      &state->absence_dfas[1],
       &state->check,
       limit,
       x->str,
@@ -945,7 +951,7 @@ static nk_error_t absence_behind(
       a->reads += pos - end;
       err = ink_dfa_first(
         automata,
-        &a->dfas[0],
+        &state->absence_dfas[0],
         &state->check,
         limit,
         x->str,

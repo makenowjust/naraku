@@ -142,7 +142,6 @@ typedef struct {
   size_t start;
   /** Counted in `bytes` of the memo table too, whose limit they share. */
   size_t bytes;
-  ink_dfa_t dfas[2];
   size_t reads;
 } ink_absences_t;
 
@@ -168,7 +167,18 @@ typedef struct {
   size_t total;
 } ink_reg_layout_t;
 
+#define INK_STATE_CHOICES 16
+#define INK_STATE_TRAIL 16
+#define INK_STATE_REGS 64
+
+typedef enum {
+  INK_STATE_READY_PIKE = 1 << 0,
+  INK_STATE_READY_DFAS = 1 << 1,
+  INK_STATE_READY_ABSENCE_DFAS = 1 << 2,
+} ink_state_ready_t;
+
 struct nk_matching_state {
+  /** The stacks are the arrays at the end of the state until they grow. */
   ink_choice_t* choices;
   size_t choices_cap;
   ink_trail_t* trail;
@@ -183,7 +193,6 @@ struct nk_matching_state {
   bool has_options;
   size_t stack_limit;
   ink_check_t check;
-  nk_grapheme_cache_t graphemes[2];
   uint64_t* grapheme_bits[2];
   size_t grapheme_bits_cap[2];
   /** For a scheme where finding the head of a character may go back to the start. */
@@ -204,14 +213,22 @@ struct nk_matching_state {
   /** Whether the matching has upgraded and starts again after the fast compile reached its places too often. */
   bool memo_from_start;
   bool upgraded;
-  ink_pike_buffers_t pike;
-  ink_dfa_t dfas[2];
   size_t dfa_limit;
   uint32_t engines_used;
   /** `vm_fingerprint` tells `vm_prog` from another body at its address. */
   const ink_program_body_t* vm_prog;
   uint64_t vm_fingerprint;
+  /** The `ink_state_ready_t` of the blocks below that have been initialized. */
+  uint32_t ready;
+  // Not initialized when the state is made.
   ink_reg_layout_t vm_layout;
+  nk_grapheme_cache_t graphemes[2];
+  ink_pike_buffers_t pike;
+  ink_dfa_t dfas[2];
+  ink_dfa_t absence_dfas[2];
+  ink_choice_t state_choices[INK_STATE_CHOICES];
+  ink_trail_t state_trail[INK_STATE_TRAIL];
+  size_t state_regs[INK_STATE_REGS];
 };
 
 nk_error_t
