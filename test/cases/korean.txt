@@ -46,7 +46,7 @@ fold @korean A3C1 case_fold=simple mode=consistent => A3E1
 fold @korean A5C1 case_fold=simple mode=consistent => A5E1
 fold @korean ACA1 case_fold=simple mode=consistent => ACD1
 fold @korean A5B0 case_fold=simple mode=consistent => A5A1
-unfold @korean A3E1 case_fold=simple mode=consistent => 1:A3C1
+unfold @korean A3E1 case_fold=simple mode=consistent => A3C1
 case_map @korean upcase a3e1a5e1b0a1 mode=consistent => a3c1a5c1b0a1
 # KS X 1001 has the dotless ı (0xA9A5) but not İ: the Turkic upcase of i
 # falls back to I (the mapping without the locale).

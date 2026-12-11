@@ -129,18 +129,18 @@ ink_u32_array_t* ink_case_folds_class_of(
   if (folded->len == 1) {
     ink_u32_array_push(compiler, arena, members, folded->items[0]);
   }
-  ink_unfold_item_array_t* others = NULL;
-  nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
-  size_t count = nk_encoding_unfold_exact(self->enc, mode, case_fold, folded->items, folded->len, items);
-  INK_ASSERT(count <= NK_MAX_UNFOLD_ITEMS);
-  others = ink_unfold_item_array_from(compiler, scratch, items, count);
+  ink_u32_array_t* others = NULL;
+  uint32_t codes[NK_MAX_UNFOLD_LEN];
+  size_t count = nk_encoding_unfold(self->enc, mode, case_fold, folded->items, folded->len, codes);
+  INK_ASSERT(count <= NK_MAX_UNFOLD_LEN);
+  others = ink_u32_array_from(compiler, scratch, codes, count);
   if (others->len == 0) {
     returned = ink_u32_array_new(compiler, arena);
     goto leave;
   }
   for (size_t i = 0; i < others->len; i++) {
-    nk_unfold_item_t item = others->items[i];
-    ink_u32_array_push(compiler, arena, members, item.code);
+    uint32_t item = others->items[i];
+    ink_u32_array_push(compiler, arena, members, item);
   }
   returned = members;
 leave:
@@ -251,14 +251,14 @@ ink_u32_array_t* ink_case_folds_folding_to(
     returned = codes;
     goto leave;
   }
-  ink_unfold_item_array_t* encoding_unfold_exact = NULL;
-  nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
-  size_t count = nk_encoding_unfold_exact(self->enc, mode, case_fold, folded->items, folded->len, items);
-  INK_ASSERT(count <= NK_MAX_UNFOLD_ITEMS);
-  encoding_unfold_exact = ink_unfold_item_array_from(compiler, scratch, items, count);
-  for (size_t i = 0; i < encoding_unfold_exact->len; i++) {
-    nk_unfold_item_t item = encoding_unfold_exact->items[i];
-    ink_u32_array_push(compiler, arena, codes, item.code);
+  ink_u32_array_t* encoding_unfold = NULL;
+  uint32_t codes_2[NK_MAX_UNFOLD_LEN];
+  size_t count = nk_encoding_unfold(self->enc, mode, case_fold, folded->items, folded->len, codes_2);
+  INK_ASSERT(count <= NK_MAX_UNFOLD_LEN);
+  encoding_unfold = ink_u32_array_from(compiler, scratch, codes_2, count);
+  for (size_t i = 0; i < encoding_unfold->len; i++) {
+    uint32_t item = encoding_unfold->items[i];
+    ink_u32_array_push(compiler, arena, codes, item);
   }
   bool both = folded->len == 1;
   if (both) {

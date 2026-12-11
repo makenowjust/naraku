@@ -267,40 +267,45 @@ static VALUE c_encoding_fold(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VA
   return naraku_c_codes_new(folded, len);
 }
 
-typedef size_t
-unfold_t(const nk_encoding_t*, nk_charset_mode_t, nk_case_fold_t, const uint32_t*, size_t, nk_unfold_item_t*);
-
-static VALUE unfold(unfold_t* function, VALUE enc, VALUE m, VALUE case_fold, VALUE codes) {
-  const nk_encoding_t* encoding = naraku_encoding_get(enc);
-  nk_charset_mode_t mode = naraku_c_charset_mode(m);
-  nk_case_fold_t fold = naraku_c_case_fold_get(case_fold);
+static size_t folded_codes_get(VALUE codes, uint32_t* out_codes) {
   Check_Type(codes, T_ARRAY);
   long len = RARRAY_LEN(codes);
   if (len < 1 || len > NK_MAX_FOLD_LEN) {
     rb_raise(rb_eArgError, "invalid length of codes");
   }
-  uint32_t folded[NK_MAX_FOLD_LEN];
   for (long i = 0; i < len; i++) {
-    folded[i] = NUM2UINT(rb_ary_entry(codes, i));
+    out_codes[i] = NUM2UINT(rb_ary_entry(codes, i));
   }
-  nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
-  size_t written = function(encoding, mode, fold, folded, (size_t)len, items);
-  VALUE ary = rb_ary_new_capa((long)written);
-  for (size_t i = 0; i < written; i++) {
-    VALUE h = rb_hash_new();
-    SET(h, "folded_len", SIZET2NUM(items[i].folded_len));
-    SET(h, "code", UINT2NUM(items[i].code));
-    rb_ary_push(ary, h);
-  }
-  return ary;
+  return (size_t)len;
 }
 
 static VALUE c_encoding_unfold(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VALUE codes) {
-  return unfold(nk_encoding_unfold, enc, m, case_fold, codes);
+  const nk_encoding_t* encoding = naraku_encoding_get(enc);
+  nk_charset_mode_t mode = naraku_c_charset_mode(m);
+  nk_case_fold_t fold = naraku_c_case_fold_get(case_fold);
+  uint32_t folded[NK_MAX_FOLD_LEN];
+  size_t len = folded_codes_get(codes, folded);
+  uint32_t unfolded[NK_MAX_UNFOLD_LEN];
+  size_t written = nk_encoding_unfold(encoding, mode, fold, folded, len, unfolded);
+  return naraku_c_codes_new(unfolded, written);
 }
 
-static VALUE c_encoding_unfold_exact(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VALUE codes) {
-  return unfold(nk_encoding_unfold_exact, enc, m, case_fold, codes);
+static VALUE c_encoding_unfold_prefixes(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VALUE codes) {
+  const nk_encoding_t* encoding = naraku_encoding_get(enc);
+  nk_charset_mode_t mode = naraku_c_charset_mode(m);
+  nk_case_fold_t fold = naraku_c_case_fold_get(case_fold);
+  uint32_t folded[NK_MAX_FOLD_LEN];
+  size_t len = folded_codes_get(codes, folded);
+  nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_PREFIXES];
+  size_t written = nk_encoding_unfold_prefixes(encoding, mode, fold, folded, len, prefixes);
+  VALUE ary = rb_ary_new_capa((long)written);
+  for (size_t i = 0; i < written; i++) {
+    VALUE h = rb_hash_new();
+    SET(h, "folded_len", SIZET2NUM(prefixes[i].folded_len));
+    SET(h, "code", UINT2NUM(prefixes[i].code));
+    rb_ary_push(ary, h);
+  }
+  return ary;
 }
 
 static VALUE c_encoding_fold_classes(VALUE self, VALUE enc, VALUE m, VALUE case_fold, VALUE cap) {
@@ -789,7 +794,7 @@ void Init_naraku_encoding(void) {
   rb_define_module_function(mC, "case_fold_valid", c_case_fold_valid, 1);
   rb_define_module_function(mC, "encoding_fold", c_encoding_fold, 4);
   rb_define_module_function(mC, "encoding_unfold", c_encoding_unfold, 4);
-  rb_define_module_function(mC, "encoding_unfold_exact", c_encoding_unfold_exact, 4);
+  rb_define_module_function(mC, "encoding_unfold_prefixes", c_encoding_unfold_prefixes, 4);
   rb_define_module_function(mC, "encoding_fold_classes", c_encoding_fold_classes, 4);
   rb_define_module_function(mC, "encoding_fold_classes_cached", c_encoding_fold_classes_cached, 4);
   rb_define_module_function(mC, "encoding_folded_from_others_cached", c_encoding_folded_from_others_cached, 5);
@@ -847,7 +852,8 @@ void Init_naraku_encoding(void) {
   DEFINE_CONSTANT(NK_CASE_FOLD_LOCALE_ASCII);
 
   rb_define_const(mC, "MAX_FOLD_LEN", INT2FIX(NK_MAX_FOLD_LEN));
-  rb_define_const(mC, "MAX_UNFOLD_ITEMS", INT2FIX(NK_MAX_UNFOLD_ITEMS));
+  rb_define_const(mC, "MAX_UNFOLD_LEN", INT2FIX(NK_MAX_UNFOLD_LEN));
+  rb_define_const(mC, "MAX_UNFOLD_PREFIXES", INT2FIX(NK_MAX_UNFOLD_PREFIXES));
 
   DEFINE_CONSTANT(NK_CASE_MAP_UPCASE);
   DEFINE_CONSTANT(NK_CASE_MAP_DOWNCASE);

@@ -167,17 +167,9 @@ module Naraku
       # In the encoding.
     end
 
-    # A code that folds to the head of a sequence of codes
-    # (`nk_unfold_item_t`).
-    UnfoldItem = Data.define(:folded_len, :code)
-
-    class UnfoldItem
-      ##
-      # :attr_reader: folded_len
-      #
-      # The number of the codes at the head of the given sequence that the
-      # code folds to.
-    end
+    # A code that folds to the first `folded_len` codes of the sequence given to
+    # `Naraku::Encoding#unfold_prefixes` (`nk_unfold_prefix_t`).
+    UnfoldPrefix = Data.define(:folded_len, :code)
 
     # A class of case folding: the codes that fold to the same codes.
     FoldClass = Data.define(:folded, :codes)
@@ -617,19 +609,17 @@ module Naraku
       C.encoding_fold(@c_encoding, charset_mode(mode), case_fold, code)
     end
 
+    # The codes that fold, by `case_fold` in the charset of `mode`, to the
+    # sequence of codes `codes` (`nk_encoding_unfold`).
+    def unfold(codes, case_fold: CaseFold::DEFAULT, mode: :compat)
+      C.encoding_unfold(@c_encoding, charset_mode(mode), case_fold.to_ext, codes)
+    end
+
     # The codes that fold, by `case_fold` in the charset of `mode`, to the head
-    # of the sequence of codes `codes` (`nk_encoding_unfold`). With
-    # `exact: true`, only the codes that fold to all of `codes`
-    # (`nk_encoding_unfold_exact`).
-    def unfold(codes, case_fold: CaseFold::DEFAULT, mode: :compat, exact: false)
-      case_fold = case_fold.to_ext
-      mode = charset_mode(mode)
-      items = if exact
-                C.encoding_unfold_exact(@c_encoding, mode, case_fold, codes)
-              else
-                C.encoding_unfold(@c_encoding, mode, case_fold, codes)
-              end
-      items.map { UnfoldItem.new(folded_len: it[:folded_len], code: it[:code]) }
+    # of the sequence of codes `codes` (`nk_encoding_unfold_prefixes`).
+    def unfold_prefixes(codes, case_fold: CaseFold::DEFAULT, mode: :compat)
+      prefixes = C.encoding_unfold_prefixes(@c_encoding, charset_mode(mode), case_fold.to_ext, codes)
+      prefixes.map { UnfoldPrefix.new(folded_len: it[:folded_len], code: it[:code]) }
     end
 
     # The classes of case folding by `case_fold` in the charset of `mode`

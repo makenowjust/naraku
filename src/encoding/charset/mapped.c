@@ -653,10 +653,11 @@ ink_charset_unicode_form_fold(const ink_charset_t* cs, nk_case_fold_t case_fold,
 
 // The Unicode charset lists also, with the full case folding, a code whose
 // simple folding is the key but whose full folding is another one.
-static bool unicode_form_item_folds(nk_case_fold_t case_fold, const nk_unfold_item_t* item, const uint32_t* codes) {
+static bool
+unicode_form_prefix_folds(nk_case_fold_t case_fold, const nk_unfold_prefix_t* prefix, const uint32_t* codes) {
   uint32_t folded[NK_MAX_FOLD_LEN];
-  size_t n = ink_charset_unicode_fold(case_fold, item->code, folded);
-  if (n != item->folded_len) {
+  size_t n = ink_charset_unicode_fold(case_fold, prefix->code, folded);
+  if (n != prefix->folded_len) {
     return false;
   }
   for (size_t i = 0; i < n; i++) {
@@ -667,7 +668,7 @@ static bool unicode_form_item_folds(nk_case_fold_t case_fold, const nk_unfold_it
   return true;
 }
 
-static inline bool unfold_item_after(const nk_unfold_item_t* a, const nk_unfold_item_t* b) {
+static inline bool unfold_prefix_after(const nk_unfold_prefix_t* a, const nk_unfold_prefix_t* b) {
   return a->folded_len != b->folded_len ? a->folded_len > b->folded_len : a->code > b->code;
 }
 
@@ -676,35 +677,35 @@ size_t ink_charset_unicode_form_unfold(
   nk_case_fold_t case_fold,
   const uint32_t* codes,
   size_t len,
-  nk_unfold_item_t* out_items,
+  nk_unfold_prefix_t* out_prefixes,
   size_t cap,
   bool exact
 ) {
   nk_case_fold_t unicode_fold = ink_charset_unicode_form_case_fold(case_fold);
-  nk_unfold_item_t items[2 * NK_MAX_UNFOLD_ITEMS];
-  size_t total = ink_charset_unicode_unfold(unicode_fold, codes, len, items, NK_MAX_UNFOLD_ITEMS, exact);
+  nk_unfold_prefix_t prefixes[2 * NK_MAX_UNFOLD_PREFIXES];
+  size_t total = ink_charset_unicode_unfold(unicode_fold, codes, len, prefixes, NK_MAX_UNFOLD_PREFIXES, exact);
   size_t count = 0;
-  for (size_t i = 0; i < total && i < NK_MAX_UNFOLD_ITEMS; i++) {
-    if (unicode_form_item_folds(unicode_fold, &items[i], codes)) {
-      items[count++] = items[i];
+  for (size_t i = 0; i < total && i < NK_MAX_UNFOLD_PREFIXES; i++) {
+    if (unicode_form_prefix_folds(unicode_fold, &prefixes[i], codes)) {
+      prefixes[count++] = prefixes[i];
     }
   }
   if (cs->unfold_count > 0) {
-    size_t extra = ink_charset_table_unfold(cs, case_fold, codes, len, items + count, NK_MAX_UNFOLD_ITEMS, exact);
-    count += extra < NK_MAX_UNFOLD_ITEMS ? extra : NK_MAX_UNFOLD_ITEMS;
+    size_t extra = ink_charset_table_unfold(cs, case_fold, codes, len, prefixes + count, NK_MAX_UNFOLD_PREFIXES, exact);
+    count += extra < NK_MAX_UNFOLD_PREFIXES ? extra : NK_MAX_UNFOLD_PREFIXES;
     // In the order of the tables of the mapped charsets.
     for (size_t i = 1; i < count; i++) {
-      nk_unfold_item_t item = items[i];
+      nk_unfold_prefix_t prefix = prefixes[i];
       size_t j = i;
-      while (j > 0 && unfold_item_after(&items[j - 1], &item)) {
-        items[j] = items[j - 1];
+      while (j > 0 && unfold_prefix_after(&prefixes[j - 1], &prefix)) {
+        prefixes[j] = prefixes[j - 1];
         j--;
       }
-      items[j] = item;
+      prefixes[j] = prefix;
     }
   }
   for (size_t i = 0; i < count && i < cap; i++) {
-    out_items[i] = items[i];
+    out_prefixes[i] = prefixes[i];
   }
   return count;
 }

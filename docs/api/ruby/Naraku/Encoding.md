@@ -20,7 +20,7 @@ charset as `mode:`, `:compat` (the default) or `:consistent`.
 - [`Naraku::Encoding::NormalizeResult`](Encoding/NormalizeResult.md)
 - [`Naraku::Encoding::PropName`](Encoding/PropName.md)
 - [`Naraku::Encoding::ScanResult`](Encoding/ScanResult.md)
-- [`Naraku::Encoding::UnfoldItem`](Encoding/UnfoldItem.md)
+- [`Naraku::Encoding::UnfoldPrefix`](Encoding/UnfoldPrefix.md)
 
 ## Constants
 
@@ -681,15 +681,24 @@ Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_string_prop_strings_cac
 ### `#unfold`
 
 ```ruby
-unfold(codes, case_fold: CaseFold::DEFAULT, mode: :compat, exact: false)
+unfold(codes, case_fold: CaseFold::DEFAULT, mode: :compat)
+```
+
+The codes that fold, by `case_fold` in the charset of `mode`, to the
+sequence of codes `codes` ([`nk_encoding_unfold`](../../c/naraku/encoding.md#nk_encoding_unfold)).
+
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_unfold`](../../c/naraku/encoding.md#nk_encoding_unfold) (through [`Naraku::C.encoding_unfold`](C.md#encoding_unfold)).
+
+### `#unfold_prefixes`
+
+```ruby
+unfold_prefixes(codes, case_fold: CaseFold::DEFAULT, mode: :compat)
 ```
 
 The codes that fold, by `case_fold` in the charset of `mode`, to the head
-of the sequence of codes `codes` ([`nk_encoding_unfold`](../../c/naraku/encoding.md#nk_encoding_unfold)). With
-`exact: true`, only the codes that fold to all of `codes`
-([`nk_encoding_unfold_exact`](../../c/naraku/encoding.md#nk_encoding_unfold_exact)).
+of the sequence of codes `codes` ([`nk_encoding_unfold_prefixes`](../../c/naraku/encoding.md#nk_encoding_unfold_prefixes)).
 
-Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_unfold_exact`](../../c/naraku/encoding.md#nk_encoding_unfold_exact), [`nk_encoding_unfold`](../../c/naraku/encoding.md#nk_encoding_unfold) (through [`Naraku::C.encoding_unfold_exact`](C.md#encoding_unfold_exact), [`Naraku::C.encoding_unfold`](C.md#encoding_unfold)).
+Defined in `lib/naraku/encoding.rb`. Calls [`nk_encoding_unfold_prefixes`](../../c/naraku/encoding.md#nk_encoding_unfold_prefixes) (through [`Naraku::C.encoding_unfold_prefixes`](C.md#encoding_unfold_prefixes)).
 
 ### `#unicode?`
 

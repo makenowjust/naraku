@@ -83,7 +83,7 @@ module Kagura
       return [] if k.empty?
       return k.size == 1 ? [k[0]] : [] unless @ignore_case
 
-      chars = @sets.unfold_exact(k, @case_fold, @mode)
+      chars = @sets.unfold(k, @case_fold, @mode)
       chars += [k[0]] if k.size == 1 && @sets.fold(k[0], @case_fold, @mode) == k
       chars
     end

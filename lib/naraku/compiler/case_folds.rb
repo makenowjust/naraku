@@ -50,10 +50,10 @@ module Naraku
         folded = fold(code, case_fold, mode)
         members = [] #: Array[u32]
         members << folded[0] if folded.size == 1
-        others = C.encoding_unfold_exact(@enc, mode, case_fold, folded)
+        others = C.encoding_unfold(@enc, mode, case_fold, folded)
         return [] if others.empty?
 
-        others.each { members << it[:code] }
+        others.each { members << it }
         members
       end
 
@@ -100,7 +100,7 @@ module Naraku
         codes = [] #: Array[u32]
         return codes if folded.size > C::MAX_FOLD_LEN
 
-        C.encoding_unfold_exact(@enc, mode, case_fold, folded).each { codes << it[:code] }
+        C.encoding_unfold(@enc, mode, case_fold, folded).each { codes << it }
         codes << folded[0] if folded.size == 1 && fold(folded[0], case_fold, mode) == folded
         codes
       end

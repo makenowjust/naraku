@@ -46,11 +46,11 @@ module Kagura
       folded = fold(code, simple, mode)
       return [code] unless folded.size == 1
 
-      ([code, folded[0]] + @enc.unfold(folded, case_fold: simple, mode:).filter_map { it.code if it.folded_len == 1 }).uniq
+      ([code, folded[0]] + @enc.unfold(folded, case_fold: simple, mode:)).uniq
     end
 
-    def unfold_exact(folded, case_fold, mode)
-      @enc.unfold(folded, case_fold:, mode:, exact: true).map(&:code)
+    def unfold(folded, case_fold, mode)
+      @enc.unfold(folded, case_fold:, mode:)
     end
 
     def string_prop_strings(string_prop, mode)

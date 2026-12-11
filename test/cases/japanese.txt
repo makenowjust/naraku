@@ -49,7 +49,7 @@ fold Windows-31J 8260 case_fold=simple => 8281
 # The consistent charset: the codes of a cased character are one class (Ⅰ of
 # NEC and IBM, ⅰ of NEC-selected and IBM); the codes of an uncased one are not (纊).
 fold Windows-31J 8754,FA4A,FA40,EEEF case_fold=simple mode=consistent => EEEF
-unfold Windows-31J EEEF case_fold=simple mode=consistent => 1:8754 1:FA40 1:FA4A
+unfold Windows-31J EEEF case_fold=simple mode=consistent => 8754 FA40 FA4A
 fold Windows-31J ED40 case_fold=simple mode=consistent => ED40
 fold Windows-31J FA5C case_fold=simple mode=consistent => FA5C
 # The user-defined area maps to the private use area (as Ruby's converter).
@@ -98,7 +98,7 @@ has EUC-JIS-2004 A1EF Sc mode=consistent => true
 # Shift_JIS-2004 is not in Ruby: its compat charset is the consistent one (À → à).
 fold Shift_JIS-2004 8556 case_fold=simple => 8575
 fold Shift_JIS-2004 8556 case_fold=simple mode=consistent => 8575
-unfold Shift_JIS-2004 8575 case_fold=simple => 1:8556
+unfold Shift_JIS-2004 8575 case_fold=simple => 8556
 # 𠂉 (plane 2), not a user-defined area.
 has Shift_JIS-2004 F040 Han => true
 has Shift_JIS-2004 F040 Co => false

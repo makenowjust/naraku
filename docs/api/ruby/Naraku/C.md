@@ -57,7 +57,8 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - `GRAPHEME_STATE_INIT`: [`NK_GRAPHEME_STATE_INIT`](../../c/naraku/encoding.md#nk_grapheme_state_init)
 - `MAX_CASE_MAP_LEN`: [`NK_MAX_CASE_MAP_LEN`](../../c/naraku/encoding.md#nk_max_case_map_len)
 - `MAX_FOLD_LEN`: [`NK_MAX_FOLD_LEN`](../../c/naraku/encoding.md#nk_max_fold_len)
-- `MAX_UNFOLD_ITEMS`: [`NK_MAX_UNFOLD_ITEMS`](../../c/naraku/unfold_limit.md#nk_max_unfold_items)
+- `MAX_UNFOLD_LEN`: [`NK_MAX_UNFOLD_LEN`](../../c/naraku/unfold_limit.md#nk_max_unfold_len)
+- `MAX_UNFOLD_PREFIXES`: [`NK_MAX_UNFOLD_PREFIXES`](../../c/naraku/unfold_limit.md#nk_max_unfold_prefixes)
 - `MEMO_TABLE_STRATEGY_AUTO`: [`NK_MEMO_TABLE_STRATEGY_AUTO`](../../c/naraku/match_options.md#nk_memo_table_strategy_t)
 - `MEMO_TABLE_STRATEGY_EVICT`: [`NK_MEMO_TABLE_STRATEGY_EVICT`](../../c/naraku/match_options.md#nk_memo_table_strategy_t)
 - `MEMO_TABLE_STRATEGY_KEEP_ALL`: [`NK_MEMO_TABLE_STRATEGY_KEEP_ALL`](../../c/naraku/match_options.md#nk_memo_table_strategy_t)
@@ -602,13 +603,13 @@ encoding_unfold(enc, m, case_fold, codes)
 
 [`nk_encoding_unfold`](../../c/naraku/encoding.md#nk_encoding_unfold)
 
-### `.encoding_unfold_exact`
+### `.encoding_unfold_prefixes`
 
 ```ruby
-encoding_unfold_exact(enc, m, case_fold, codes)
+encoding_unfold_prefixes(enc, m, case_fold, codes)
 ```
 
-[`nk_encoding_unfold_exact`](../../c/naraku/encoding.md#nk_encoding_unfold_exact)
+[`nk_encoding_unfold_prefixes`](../../c/naraku/encoding.md#nk_encoding_unfold_prefixes)
 
 ### `.error_category`
 

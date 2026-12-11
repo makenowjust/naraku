@@ -122,11 +122,11 @@ fold_classes US-ASCII => 26
 # Full case folding: ß folds to "ss"; `S` folds to a prefix (`s`) of "ss".
 fold ISO-8859-1 DF case_fold=simple => DF
 fold ISO-8859-1 DF => 73 73
-unfold ISO-8859-1 73+73 => 1:53 2:DF
+unfold_prefixes ISO-8859-1 73+73 => 1:53 2:DF
 fold UTF-8 DF case_fold=simple => DF
 fold UTF-8 DF => 73 73
-unfold_has UTF-8 73+73 2:DF,2:1E9E => true
-unfold UTF-8 73+73 exact=true => 2:DF 2:1E9E 2:1DF95
+unfold_prefixes_has UTF-8 73+73 2:DF,2:1E9E => true
+unfold UTF-8 73+73 => DF 1E9E 1DF95
 # LATIN SMALL LIGATURE LONG S WITH DESCENDER S (added in Unicode 18.0) folds
 # to ß (simple) and to "ss" (full), as LATIN CAPITAL LETTER SHARP S.
 fold UTF-8 1E9E,1DF95 case_fold=simple => DF
@@ -137,7 +137,7 @@ fold UTF-8 49 case_fold=simple case_fold_locale=turkic => 131
 fold UTF-8 130 case_fold=simple case_fold_locale=turkic => 69
 fold UTF-8 49 case_fold=simple => 69
 fold @seven 41 case_fold=simple case_fold_locale=ascii => 61
-unfold @seven 61 case_fold=simple case_fold_locale=ascii => 1:41
+unfold @seven 61 case_fold=simple case_fold_locale=ascii => 41
 fold UTF-8 212A case_fold=simple case_fold_locale=ascii => 212A
 fold ISO-8859-1 C9 case_fold=simple case_fold_locale=ascii => C9
 # The folding of ASCII only with the full folding is the same as alone.
@@ -148,11 +148,11 @@ group invalid_case_fold_kinds = 0x2 0x100
 group invalid_case_fold_locales = 0x4 0x100
 fold @seven 41 case_fold=@invalid_case_fold_kinds => -
 unfold @seven 61 case_fold=@invalid_case_fold_kinds => -
-unfold @seven 61 case_fold=@invalid_case_fold_kinds exact=true => -
+unfold_prefixes @seven 61 case_fold=@invalid_case_fold_kinds => -
 fold_classes @seven case_fold=@invalid_case_fold_kinds => -
 fold @seven 41 case_fold_locale=@invalid_case_fold_locales => -
 unfold @seven 61 case_fold_locale=@invalid_case_fold_locales => -
-unfold @seven 61 case_fold_locale=@invalid_case_fold_locales exact=true => -
+unfold_prefixes @seven 61 case_fold_locale=@invalid_case_fold_locales => -
 fold_classes @seven case_fold_locale=@invalid_case_fold_locales => -
 
 # ---------------------------------------------------------------------------
@@ -244,12 +244,12 @@ starts_constant ASCII-8BIT C0 mode=consistent => false
 # `ß` (U+00DF) nor U+1E9E. With the Turkic folding, `I` (to U+0131, out of
 # the charset) falls back to the folding without it.
 fold US-ASCII,ASCII-8BIT 4B case_fold=simple mode=consistent => 6B
-unfold US-ASCII,ASCII-8BIT 6B case_fold=simple mode=consistent => 1:4B
-unfold US-ASCII,ASCII-8BIT 73 case_fold=simple mode=consistent => 1:53
-unfold US-ASCII,ASCII-8BIT 73+73 mode=consistent => 1:53
-unfold US-ASCII,ASCII-8BIT 73+73 mode=consistent exact=true => -
+unfold US-ASCII,ASCII-8BIT 6B case_fold=simple mode=consistent => 4B
+unfold US-ASCII,ASCII-8BIT 73 case_fold=simple mode=consistent => 53
+unfold_prefixes US-ASCII,ASCII-8BIT 73+73 mode=consistent => 1:53
+unfold US-ASCII,ASCII-8BIT 73+73 mode=consistent => -
 fold US-ASCII,ASCII-8BIT 49 case_fold=simple case_fold_locale=turkic mode=consistent => 69
-unfold US-ASCII,ASCII-8BIT 69 case_fold=simple case_fold_locale=turkic mode=consistent => 1:49
+unfold US-ASCII,ASCII-8BIT 69 case_fold=simple case_fold_locale=turkic mode=consistent => 49
 fold ASCII-8BIT E9 case_fold=simple mode=consistent => E9
 unfold ASCII-8BIT E9 case_fold=simple mode=consistent => -
 ci ASCII-8BIT C9 E9 mode=consistent => false

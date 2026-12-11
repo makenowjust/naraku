@@ -290,8 +290,8 @@ static int expanded_fold_items(
   }
   int count = 1;
   for (size_t i = 0; i < len; i++) {
-    nk_unfold_item_t variants[NK_MAX_UNFOLD_ITEMS];
-    size_t n = nk_encoding_unfold_exact(enc, NK_CHARSET_COMPAT, fold, &folded[i], 1, variants);
+    uint32_t variants[NK_MAX_UNFOLD_LEN];
+    size_t n = nk_encoding_unfold(enc, NK_CHARSET_COMPAT, fold, &folded[i], 1, variants);
     int before = count;
     for (size_t j = 0; j < n; j++) {
       if (count + before > ONIGENC_GET_CASE_FOLD_CODES_MAX_NUM) {
@@ -299,7 +299,7 @@ static int expanded_fold_items(
       }
       for (int k = 0; k < before; k++) {
         acs[count] = acs[k];
-        acs[count++].code[i] = variants[j].code;
+        acs[count++].code[i] = variants[j];
       }
     }
   }
@@ -343,16 +343,16 @@ int ink_onigmo_get_case_fold_codes_by_str(
 
     memcpy(folded + len, codes, n * sizeof(*codes));
     len += n;
-    nk_unfold_item_t items[NK_MAX_UNFOLD_ITEMS];
-    size_t matches = nk_encoding_unfold_exact(nk, NK_CHARSET_COMPAT, fold, folded, len, items);
+    uint32_t unfolded[NK_MAX_UNFOLD_LEN];
+    size_t matches = nk_encoding_unfold(nk, NK_CHARSET_COMPAT, fold, folded, len, unfolded);
     for (size_t i = 0; i < matches; i++) {
-      if (first && items[i].code == c.code) {
+      if (first && unfolded[i] == c.code) {
         continue;
       }
       if (count == ONIGENC_GET_CASE_FOLD_CODES_MAX_NUM) {
         return ONIG_NO_SUPPORT_CONFIG;
       }
-      acs[count++] = (OnigCaseFoldCodeItem){.byte_len = bytes, .code_len = 1, .code = {items[i].code}};
+      acs[count++] = (OnigCaseFoldCodeItem){.byte_len = bytes, .code_len = 1, .code = {unfolded[i]}};
     }
     if (fold.kind == NK_CASE_FOLD_SIMPLE) {
       break;
