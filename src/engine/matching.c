@@ -65,7 +65,7 @@ static void begin_call(const nk_program_t* prog, const nk_match_settings_t* sett
     state->regs_cap = fits ? INK_STATE_REGS : 0;
   }
   state->memo.limit = limits->max_memo_table_size;
-  state->dfa_limit = limits->max_dfa_cache_size;
+  state->dfa_limit = prog->max_program_cache_size;
   state->check.timeout_ns = limits->match_timeout_ns;
   state->check.clock = settings != NULL ? settings->clock : NULL;
   state->check.clock_data = settings != NULL ? settings->clock_data : NULL;

@@ -1365,6 +1365,8 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   *program = (nk_program_t){
     .enc = enc,
     .num_captures = body->num_captures,
+    .max_program_cache_size = desc->pattern_limits != NULL ? desc->pattern_limits->max_program_cache_size
+                                                            : NK_DEFAULT_MAX_PROGRAM_CACHE_SIZE,
     .match_limits = desc->match_limits != NULL ? *desc->match_limits : nk_match_limits_default(),
     .match_options = options,
     .body = body,

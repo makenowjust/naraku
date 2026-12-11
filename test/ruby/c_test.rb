@@ -16,7 +16,7 @@ class CTest < Minitest::Test
     limits: {
       max_interval_bound: C::DEFAULT_MAX_INTERVAL_BOUND, max_parse_depth: C::DEFAULT_MAX_PARSE_DEPTH,
       max_parse_arena_size: C::DEFAULT_MAX_PARSE_ARENA_SIZE, max_parse_stack_size: C::DEFAULT_MAX_PARSE_STACK_SIZE,
-      max_nfa_size: C::DEFAULT_MAX_NFA_SIZE
+      max_nfa_size: C::DEFAULT_MAX_NFA_SIZE, max_program_cache_size: C::DEFAULT_MAX_PROGRAM_CACHE_SIZE
     }.freeze,
     stack_base: 0
   }.freeze
@@ -739,7 +739,7 @@ class CTest < Minitest::Test
     parser_options: OPTIONS,
     match_limits: {
       max_match_stack_size: C::DEFAULT_MAX_MATCH_STACK_SIZE, max_memo_table_size: C::DEFAULT_MAX_MEMO_TABLE_SIZE,
-      max_dfa_cache_size: C::DEFAULT_MAX_DFA_CACHE_SIZE, match_timeout_ns: C::DEFAULT_MATCH_TIMEOUT_NS
+      match_timeout_ns: C::DEFAULT_MATCH_TIMEOUT_NS
     }.freeze,
     match_options: {
       memo_table: C::DEFAULT_MEMO_TABLE_STRATEGY, upgrade_len: C::DEFAULT_UPGRADE_LEN,

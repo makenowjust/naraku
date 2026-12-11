@@ -471,8 +471,8 @@ typedef enum {
   NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE = 1 << 5,
   /** `(**max_memo_table_size=...)`. */
   NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE = 1 << 6,
-  /** `(**max_dfa_cache_size=...)`. */
-  NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE = 1 << 7,
+  /** `(**max_program_cache_size=...)`. */
+  NK_EXECUTION_SETTING_MAX_PROGRAM_CACHE_SIZE = 1 << 7,
   /** `(**no_backtrack)`. */
   NK_EXECUTION_SETTING_NO_BACKTRACK = 1 << 8,
   /** `(**must_be_memoizable)`: compiling fails unless `Regexp.linear_time?` would be true. */

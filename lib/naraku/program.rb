@@ -74,7 +74,7 @@ module Naraku
         alphabet: alphabet_desc(alphabet), absences: fields,
         absences_nfa: { states: absences_states, start: 0, search_start: 0 },
         absences_reverse_nfa: { states: absences_reverse_states, start: 0, search_start: 0 },
-        absences_alphabet: alphabet_desc(absences_alphabet), match_limits: nil, match_options: nil
+        absences_alphabet: alphabet_desc(absences_alphabet), pattern_limits: nil, match_limits: nil, match_options: nil
       }
     end
 
@@ -100,6 +100,7 @@ module Naraku
     def self.settings_of(settings)
       settings ||= {}
       {
+        pattern_limits: (settings[:pattern_limits] || PatternLimits::DEFAULT).to_ext,
         match_limits: (settings[:match_limits] || MatchLimits::DEFAULT).to_ext,
         match_options: options_of(DEFAULT_MATCH_OPTIONS, settings[:match_options]),
         no_backtrack: settings.fetch(:no_backtrack, false),
@@ -203,10 +204,6 @@ module Naraku
     def engine=(engine) # :nodoc:
       @engine = ENGINES.fetch(engine) { raise ArgumentError, "unknown engine: #{engine.inspect}" }
       Internal.match_state_set_engine(@state, @engine) if @state
-    end
-
-    def dfa_cache_size=(bytes) # :nodoc:
-      self.match_limits = (@match_limits || match_limits).with(max_dfa_cache_size: bytes)
     end
 
     # `nil` for those of the program.

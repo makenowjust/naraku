@@ -150,7 +150,6 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 ### `DEFAULT_*` (9 constants)
 
 - `DEFAULT_MATCH_TIMEOUT_NS`: [`NK_DEFAULT_MATCH_TIMEOUT_NS`](../../c/naraku/limits.md#nk_default_)
-- `DEFAULT_MAX_DFA_CACHE_SIZE`: [`NK_DEFAULT_MAX_DFA_CACHE_SIZE`](../../c/naraku/limits.md#nk_default_)
 - `DEFAULT_MAX_INTERVAL_BOUND`: [`NK_DEFAULT_MAX_INTERVAL_BOUND`](../../c/naraku/limits.md#nk_default_)
 - `DEFAULT_MAX_MATCH_STACK_SIZE`: [`NK_DEFAULT_MAX_MATCH_STACK_SIZE`](../../c/naraku/limits.md#nk_default_)
 - `DEFAULT_MAX_MEMO_TABLE_SIZE`: [`NK_DEFAULT_MAX_MEMO_TABLE_SIZE`](../../c/naraku/limits.md#nk_default_)
@@ -158,6 +157,7 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - `DEFAULT_MAX_PARSE_ARENA_SIZE`: [`NK_DEFAULT_MAX_PARSE_ARENA_SIZE`](../../c/naraku/limits.md#nk_default_)
 - `DEFAULT_MAX_PARSE_DEPTH`: [`NK_DEFAULT_MAX_PARSE_DEPTH`](../../c/naraku/limits.md#nk_default_)
 - `DEFAULT_MAX_PARSE_STACK_SIZE`: [`NK_DEFAULT_MAX_PARSE_STACK_SIZE`](../../c/naraku/limits.md#nk_default_)
+- `DEFAULT_MAX_PROGRAM_CACHE_SIZE`: [`NK_DEFAULT_MAX_PROGRAM_CACHE_SIZE`](../../c/naraku/limits.md#nk_default_)
 
 ### `ERROR_CATEGORY_*` (7 constants)
 
@@ -272,7 +272,6 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 ### `EXECUTION_SETTING_*` (14 constants)
 
 - `EXECUTION_SETTING_MATCH_TIMEOUT_NS`: [`NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS`](../../c/naraku/syntax.md#nk_execution_setting_t)
-- `EXECUTION_SETTING_MAX_DFA_CACHE_SIZE`: [`NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE`](../../c/naraku/syntax.md#nk_execution_setting_t)
 - `EXECUTION_SETTING_MAX_INTERVAL_BOUND`: [`NK_EXECUTION_SETTING_MAX_INTERVAL_BOUND`](../../c/naraku/syntax.md#nk_execution_setting_t)
 - `EXECUTION_SETTING_MAX_MATCH_STACK_SIZE`: [`NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE`](../../c/naraku/syntax.md#nk_execution_setting_t)
 - `EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE`: [`NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE`](../../c/naraku/syntax.md#nk_execution_setting_t)
@@ -280,6 +279,7 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - `EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE`: [`NK_EXECUTION_SETTING_MAX_PARSE_ARENA_SIZE`](../../c/naraku/syntax.md#nk_execution_setting_t)
 - `EXECUTION_SETTING_MAX_PARSE_DEPTH`: [`NK_EXECUTION_SETTING_MAX_PARSE_DEPTH`](../../c/naraku/syntax.md#nk_execution_setting_t)
 - `EXECUTION_SETTING_MAX_PARSE_STACK_SIZE`: [`NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE`](../../c/naraku/syntax.md#nk_execution_setting_t)
+- `EXECUTION_SETTING_MAX_PROGRAM_CACHE_SIZE`: [`NK_EXECUTION_SETTING_MAX_PROGRAM_CACHE_SIZE`](../../c/naraku/syntax.md#nk_execution_setting_t)
 - `EXECUTION_SETTING_MEMO_TABLE`: [`NK_EXECUTION_SETTING_MEMO_TABLE`](../../c/naraku/syntax.md#nk_execution_setting_t)
 - `EXECUTION_SETTING_MUST_BE_MEMOIZABLE`: [`NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE`](../../c/naraku/syntax.md#nk_execution_setting_t)
 - `EXECUTION_SETTING_NO_BACKTRACK`: [`NK_EXECUTION_SETTING_NO_BACKTRACK`](../../c/naraku/syntax.md#nk_execution_setting_t)

@@ -3,13 +3,14 @@
 module Naraku
   # The limits of reading and compiling a pattern (`nk_pattern_limits_t`). The
   # switches at the head of a pattern may lower them, but not raise them.
-  PatternLimits = Data.define(:max_interval_bound, :max_parse_depth, :max_parse_arena_size, :max_parse_stack_size, :max_nfa_size)
+  PatternLimits = Data.define(:max_interval_bound, :max_parse_depth, :max_parse_arena_size, :max_parse_stack_size, :max_nfa_size,
+                              :max_program_cache_size)
 
   class PatternLimits
     # The limits, each the default one of the C API unless it is given.
     def initialize(max_interval_bound: C::DEFAULT_MAX_INTERVAL_BOUND, max_parse_depth: C::DEFAULT_MAX_PARSE_DEPTH,
                    max_parse_arena_size: C::DEFAULT_MAX_PARSE_ARENA_SIZE, max_parse_stack_size: nil,
-                   max_nfa_size: C::DEFAULT_MAX_NFA_SIZE)
+                   max_nfa_size: C::DEFAULT_MAX_NFA_SIZE, max_program_cache_size: C::DEFAULT_MAX_PROGRAM_CACHE_SIZE)
       super
     end
 
@@ -28,7 +29,7 @@ module Naraku
 
   # The limits of a matching (`nk_match_limits_t`). The switches at the head of
   # a pattern may lower them, but not raise them.
-  MatchLimits = Data.define(:max_match_stack_size, :max_memo_table_size, :max_dfa_cache_size, :match_timeout_ns)
+  MatchLimits = Data.define(:max_match_stack_size, :max_memo_table_size, :match_timeout_ns)
 
   class MatchLimits
     SIZE_MAX = [-1].pack('j').unpack1('J')
@@ -36,7 +37,7 @@ module Naraku
     private_constant :SIZE_MAX, :NO_LIMITS
 
     def initialize(max_match_stack_size: C::DEFAULT_MAX_MATCH_STACK_SIZE, max_memo_table_size: C::DEFAULT_MAX_MEMO_TABLE_SIZE,
-                   max_dfa_cache_size: C::DEFAULT_MAX_DFA_CACHE_SIZE, match_timeout_ns: nil)
+                   match_timeout_ns: nil)
       super
     end
 

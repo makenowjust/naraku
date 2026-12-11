@@ -343,6 +343,8 @@ typedef struct {
   ink_nfa_t absences_reverse_nfa;
   ink_alphabet_t absences_alphabet;
   /** Copied; NULL for the default. */
+  const nk_pattern_limits_t* pattern_limits;
+  /** Copied; NULL for the default. */
   const nk_match_limits_t* match_limits;
   /** Copied; NULL for the default. */
   const nk_match_options_t* match_options;
@@ -513,6 +515,7 @@ struct ink_program_body {
 struct nk_program {
   const nk_encoding_t* enc;
   size_t num_captures;
+  size_t max_program_cache_size;
   nk_match_limits_t match_limits;
   nk_match_options_t match_options;
   /** Read and set atomically: an upgrade replaces the body of the fast compile with that of the full compile. */

@@ -610,9 +610,14 @@ static VALUE prefilter_new(const ink_prefilter_t* prefilter) {
 }
 
 // `keep` keeps the Strings of the description alive.
-static ink_program_desc_t
-program_desc_get(VALUE value, VALUE keep, nk_match_limits_t* limits, nk_match_options_t* options) {
-  VALUE hash = naraku_c_struct(value, 26);
+static ink_program_desc_t program_desc_get(
+  VALUE value,
+  VALUE keep,
+  nk_pattern_limits_t* pattern_limits,
+  nk_match_limits_t* limits,
+  nk_match_options_t* options
+) {
+  VALUE hash = naraku_c_struct(value, 27);
   ink_program_desc_t desc = {0};
 
   VALUE insns = NARAKU_C_FIELD(hash, "insns");
@@ -757,6 +762,11 @@ program_desc_get(VALUE value, VALUE keep, nk_match_limits_t* limits, nk_match_op
   desc.absences_reverse_nfa = nfa_get(NARAKU_C_FIELD(hash, "absences_reverse_nfa"), keep);
   desc.absences_alphabet = alphabet_get(NARAKU_C_FIELD(hash, "absences_alphabet"), keep);
 
+  VALUE limits_of_pattern = NARAKU_C_FIELD(hash, "pattern_limits");
+  if (!NIL_P(limits_of_pattern)) {
+    *pattern_limits = naraku_c_pattern_limits_get(limits_of_pattern);
+    desc.pattern_limits = pattern_limits;
+  }
   VALUE match_limits = NARAKU_C_FIELD(hash, "match_limits");
   if (!NIL_P(match_limits)) {
     *limits = naraku_c_match_limits_get(match_limits);
@@ -857,6 +867,7 @@ VALUE naraku_internal_program_desc_new(const ink_program_desc_t* desc) {
   SET(h, "absences_nfa", nfa_new(&desc->absences_nfa));
   SET(h, "absences_reverse_nfa", nfa_new(&desc->absences_reverse_nfa));
   SET(h, "absences_alphabet", alphabet_new(&desc->absences_alphabet));
+  SET(h, "pattern_limits", desc->pattern_limits != NULL ? naraku_c_pattern_limits_new(desc->pattern_limits) : Qnil);
   SET(h, "match_limits", desc->match_limits != NULL ? naraku_c_match_limits_new(desc->match_limits) : Qnil);
   SET(h, "match_options", desc->match_options != NULL ? naraku_c_match_options_new(desc->match_options) : Qnil);
   return h;
@@ -877,9 +888,10 @@ static VALUE c_internal_program_new(VALUE self, VALUE enc, VALUE desc, VALUE pro
     rb_raise(rb_eArgError, "the program is already made");
   }
   VALUE keep = rb_ary_new();
+  nk_pattern_limits_t pattern_limits;
   nk_match_limits_t limits;
   nk_match_options_t options;
-  ink_program_desc_t d = program_desc_get(desc, keep, &limits, &options);
+  ink_program_desc_t d = program_desc_get(desc, keep, &pattern_limits, &limits, &options);
   nk_program_t* prog = NULL;
   nk_error_t err = ink_program_new(encoding, &d, &prog);
   RB_GC_GUARD(keep);

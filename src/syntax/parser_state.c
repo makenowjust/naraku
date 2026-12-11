@@ -217,14 +217,15 @@ void ink_parser_write_setting(ink_parser_t* parser, nk_execution_setting_t setti
       specified->max_nfa_size = (size_t)value;
       lower_size(&limits->max_nfa_size, (size_t)value);
       break;
+    case NK_EXECUTION_SETTING_MAX_PROGRAM_CACHE_SIZE:
+      specified->max_program_cache_size = (size_t)value;
+      lower_size(&limits->max_program_cache_size, (size_t)value);
+      break;
     case NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE:
       settings->match_limits.max_match_stack_size = (size_t)value;
       break;
     case NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE:
       settings->match_limits.max_memo_table_size = (size_t)value;
-      break;
-    case NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE:
-      settings->match_limits.max_dfa_cache_size = (size_t)value;
       break;
     case NK_EXECUTION_SETTING_MATCH_TIMEOUT_NS:
       settings->match_limits.match_timeout_ns = value;

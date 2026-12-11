@@ -826,7 +826,7 @@ typedef enum {
   NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE = 1 << 4,
   NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE = 1 << 5,
   NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE = 1 << 6,
-  NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE = 1 << 7,
+  NK_EXECUTION_SETTING_MAX_PROGRAM_CACHE_SIZE = 1 << 7,
   NK_EXECUTION_SETTING_NO_BACKTRACK = 1 << 8,
   NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE = 1 << 9,
   NK_EXECUTION_SETTING_MEMO_TABLE = 1 << 10,
@@ -847,7 +847,7 @@ is one of Naraku's engine, which another engine may ignore.
 - `NK_EXECUTION_SETTING_MAX_PARSE_STACK_SIZE` = 16: `(**max_parse_stack_size=...)`.
 - `NK_EXECUTION_SETTING_MAX_MATCH_STACK_SIZE` = 32: `(**max_match_stack_size=...)`.
 - `NK_EXECUTION_SETTING_MAX_MEMO_TABLE_SIZE` = 64: `(**max_memo_table_size=...)`.
-- `NK_EXECUTION_SETTING_MAX_DFA_CACHE_SIZE` = 128: `(**max_dfa_cache_size=...)`.
+- `NK_EXECUTION_SETTING_MAX_PROGRAM_CACHE_SIZE` = 128: `(**max_program_cache_size=...)`.
 - `NK_EXECUTION_SETTING_NO_BACKTRACK` = 256: `(**no_backtrack)`.
 - `NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE` = 512: `(**must_be_memoizable)`: compiling fails unless `Regexp.linear_time?` would be true.
 - `NK_EXECUTION_SETTING_MEMO_TABLE` = 1024: `(**memo_table=...)`.

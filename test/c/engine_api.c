@@ -303,11 +303,10 @@ static void test_merged_limits(const void* arg) {
     CHECK_EQ(nk_program_match_options(program)->memo_table, NK_MEMO_TABLE_STRATEGY_EVICT, "the strategy specified");
     nk_program_free(program);
   }
-  program = compile("(**max_memo_table_size=100)(**max_dfa_cache_size=200)a", options, cache);
+  program = compile("(**max_memo_table_size=100)a", options, cache);
   if (program != NULL) {
     const nk_match_limits_t* limits = nk_program_match_limits(program);
     CHECK_EQ(limits->max_memo_table_size, 100, "the memo table lowered by the pattern");
-    CHECK_EQ(limits->max_dfa_cache_size, 200, "the DFA cache lowered by the pattern");
     CHECK_EQ(limits->max_match_stack_size, 1000, "the stack of the host");
     nk_program_free(program);
   }
