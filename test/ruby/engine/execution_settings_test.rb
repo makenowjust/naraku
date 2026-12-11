@@ -89,12 +89,13 @@ module EngineExecutionSettingsTest
     strategies = %i[auto keep_all evict none]
     strategies.each do |strategy|
       [nil, *strategies].each do |host|
-        options = host && { memo_table: host }
+        options = host && { memo_table: host, upgrade_len: 1, upgrade_ticks: 2 }
         prog = compile("(**memo_table=#{strategy})a", match_options: options)
-        assert_equal({ memo_table: strategy }, prog.match_options, "#{strategy} over #{host.inspect}")
+        expected = host ? { memo_table: strategy, upgrade_len: 1, upgrade_ticks: 2 } : { memo_table: strategy, upgrade_len: 4096, upgrade_ticks: 10_000 }
+        assert_equal(expected, prog.match_options, "#{strategy} over #{host.inspect}")
       end
       prog = compile('a', match_options: { memo_table: strategy })
-      assert_equal({ memo_table: strategy }, prog.match_options, "#{strategy} of the host")
+      assert_equal({ memo_table: strategy, upgrade_len: 4096, upgrade_ticks: 10_000 }, prog.match_options, "#{strategy} of the host")
     end
     assert_equal :auto, compile('a').match_options[:memo_table]
   end
@@ -223,6 +224,7 @@ module EngineExecutionSettingsTest
       assert_equal expected, regexp.matches(string, ENC).map(&:to_a), "#{source} with a small DFA cache"
     end
     regexp = new_regexp('[ab]*c'.b, ENC)
+    regexp.program(ENC).upgrade
     regexp.dfa_cache_size = 1
     assert_equal [0, 2001], regexp.search("#{'ab' * 1000}c", ENC)&.range
     assert_equal %i[backtrack dfa], regexp.program(ENC).engines_used, 'after the DFA gave up'
@@ -245,6 +247,7 @@ module EngineExecutionSettingsTest
       string = 'ab cd'.encode(name).b
       { '\w+' => engines, '(**no_backtrack)\w+' => no_backtrack_engines }.each do |source, used|
         regexp = new_regexp(source.encode(name).b, enc)
+        regexp.program(enc).upgrade
         assert_equal ranges, regexp.matches(string, enc).map(&:range), "#{source} in #{name}"
         assert_equal used, regexp.program(enc).engines_used, "#{source} in #{name}"
         assert regexp.match?(string, enc), "#{source} in #{name}"
@@ -255,6 +258,7 @@ module EngineExecutionSettingsTest
 
   def test_searches_of_a_string_alone
     regexp = new_regexp('needle'.b, ENC)
+    regexp.program(ENC).upgrade
     assert_equal [4, 10], regexp.search('nee needle', ENC)&.range
     assert_empty regexp.program(ENC).engines_used
     assert_nil regexp.search('needl', ENC)
@@ -374,6 +378,7 @@ module EngineExecutionSettingsTest
     string = "x#{'ab' * 50}y"
     { 100 * STATE_SIZE => %i[backtrack], 1_000 * STATE_SIZE => %i[dfa] }.each do |written, engines|
       regexp = new_regexp("(**max_nfa_size=#{written})[ab]{100}".b, ENC)
+      regexp.program(ENC).upgrade
       assert_equal [1, 101], regexp.search(string, ENC)&.range, written
       assert_equal engines, regexp.program(ENC).engines_used, written
     end

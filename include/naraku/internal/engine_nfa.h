@@ -36,8 +36,8 @@ typedef struct {
   size_t cap_slots;
   size_t bytes;
   uint32_t stamp;
-  /** `classes_fingerprint` tells `classes_prog` from another program at its address. */
-  const nk_program_t* classes_prog;
+  /** `classes_fingerprint` tells `classes_prog` from another body at its address. */
+  const ink_program_body_t* classes_prog;
   uint64_t classes_fingerprint;
   size_t classes_states;
   uint32_t classes_count;
@@ -50,7 +50,7 @@ typedef struct {
 void ink_pike_buffers_free(ink_pike_buffers_t* buf);
 
 /** `code` must be valid. */
-static inline uint32_t ink_class_of_code(const nk_program_t* prog, uint32_t code, size_t* range) {
+static inline uint32_t ink_class_of_code(const ink_program_body_t* prog, uint32_t code, size_t* range) {
   if (code < 0x80) {
     return prog->ascii_classes[code];
   }
@@ -75,7 +75,7 @@ static inline uint32_t ink_class_of_code(const nk_program_t* prog, uint32_t code
 }
 
 nk_error_t ink_pike_search(
-  const nk_program_t* prog,
+  const ink_program_body_t* prog,
   ink_pike_buffers_t* buf,
   ink_check_t* check,
   size_t stack_limit,
@@ -96,9 +96,9 @@ typedef struct {
   uint32_t ctx;
 } ink_dfa_state_t;
 
-/** `fingerprint` tells `prog` from another program at its address. */
+/** `fingerprint` tells `prog` from another body at its address. */
 typedef struct {
-  const nk_program_t* prog;
+  const ink_program_body_t* prog;
   uint64_t fingerprint;
   bool reverse;
   size_t limit;
@@ -157,7 +157,7 @@ typedef enum {
  * `exists`, only `*result` tells of the match.
  */
 nk_error_t ink_dfa_search(
-  const nk_program_t* prog,
+  const ink_program_body_t* prog,
   ink_dfa_t* forward,
   ink_dfa_t* reverse,
   ink_check_t* check,
@@ -175,7 +175,7 @@ nk_error_t ink_dfa_search(
 
 /** Gives up in a scheme where the head of a character is not found from the bytes near it. */
 nk_error_t ink_dfa_first(
-  const nk_program_t* prog,
+  const ink_program_body_t* prog,
   ink_dfa_t* dfa,
   ink_check_t* check,
   size_t cache_limit,
@@ -191,7 +191,7 @@ nk_error_t ink_dfa_first(
 
 /** The caller checks that the position found is a boundary of the characters read forward. */
 nk_error_t ink_dfa_last_begin(
-  const nk_program_t* prog,
+  const ink_program_body_t* prog,
   ink_dfa_t* reverse,
   ink_check_t* check,
   size_t cache_limit,

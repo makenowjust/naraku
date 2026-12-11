@@ -29,16 +29,40 @@ it has backtracked enough times.
 
 The default strategy of the memo table.
 
+## `NK_DEFAULT_UPGRADE_LEN`
+
+```c
+#define NK_DEFAULT_UPGRADE_LEN ((size_t)4096)
+```
+
+The default `upgrade_len`.
+
+## `NK_DEFAULT_UPGRADE_TICKS`
+
+```c
+#define NK_DEFAULT_UPGRADE_TICKS ((size_t)10000)
+```
+
+The default `upgrade_ticks`.
+
 ## `nk_match_options_t`
 
 ```c
 typedef struct {
   nk_memo_table_strategy_t memo_table;
+  size_t upgrade_len;
+  size_t upgrade_ticks;
 } nk_match_options_t;
 ```
 
 The options of the matchings that are not limits, given when the pattern is
-compiled; a matching may be given options of its own instead.
+compiled; a matching may be given options of its own instead. 0 for
+`upgrade_len` or `upgrade_ticks` compiles the full compile from the start,
+or, for a matching, upgrades the program at its start.
+
+- `upgrade_len`: A matching of a string longer than this upgrades the program from its fast compile to its full compile at the
+  start.
+- `upgrade_ticks`: After the matchings by the fast compile have taken more ticks than this in all, the next ones upgrade the program.
 
 ## `nk_match_options_default`
 

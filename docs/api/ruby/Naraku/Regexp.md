@@ -13,7 +13,7 @@ matches, whose encoding the C API ([`nk_pattern_new`](../../c/naraku/engine.md#n
 
 ```ruby
 new(pattern, enc, encoding_cache: C.encoding_cache_new,
-    fixed_encoding: false, no_encoding: false, optimize: true, implementation: :c,
+    fixed_encoding: false, no_encoding: false, optimize: true, fast_compile: false, implementation: :c,
     match_limits: MatchLimits::DEFAULT, match_options: nil, no_backtrack: false, must_be_memoizable: false,
     **parser_options)
 ```
@@ -26,8 +26,8 @@ the specification take the pattern as a literal. `implementation` is
 that of the compiler (`:c` or `:ruby`); `no_backtrack` and
 `must_be_memoizable` act as the settings at the head of the pattern, and
 the other options are those of the parser. The programs of the compiler
-of C with `optimize` are those of the C API ([`nk_pattern_new`](../../c/naraku/engine.md#nk_pattern_new) and
-[`nk_program_new`](../../c/naraku/engine.md#nk_program_new)).
+of C with `optimize` and without `fast_compile` are those of the C API
+([`nk_pattern_new`](../../c/naraku/engine.md#nk_pattern_new) and [`nk_program_new`](../../c/naraku/engine.md#nk_program_new)).
 
 Defined in `lib/naraku/regexp.rb` (`initialize`). Calls [`nk_pattern_fixed_encoding`](../../c/naraku/engine.md#nk_pattern_fixed_encoding), [`nk_pattern_encoding`](../../c/naraku/engine.md#nk_pattern_encoding), [`nk_pattern_group_names`](../../c/naraku/engine.md#nk_pattern_group_names) (through [`Naraku::C.pattern_fixed_encoding`](C.md#pattern_fixed_encoding), [`Naraku::C.pattern_encoding`](C.md#pattern_encoding), [`Naraku::C.pattern_group_names`](C.md#pattern_group_names)).
 

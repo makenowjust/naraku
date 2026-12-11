@@ -15,17 +15,18 @@ module Naraku
     OPCODES = Program::INSNS.each_with_index.to_h { |(name, _), op| [name, op] }.freeze # :nodoc:
 
     # :call-seq:
-    #   compile(pattern, result, enc, encoding_cache, implementation: :c, optimize: true, **options) -> Naraku::Program
+    #   compile(pattern, result, enc, encoding_cache, implementation: :c, optimize: true, fast_compile: false, **options) -> Naraku::Program
     #
     # Compiles the tree of `result`, the `Naraku::ParseResult` of `pattern`,
     # for `enc`, raising a `Naraku::ParseError` for an error of the pattern.
     # `encoding_cache` is a `Naraku::C::EncodingCache` that the caller reuses
-    # across compilations.
+    # across compilations. `fast_compile` leaves out the automata, the memoization
+    # and the prefilter but one of the first bytes alone.
     def self.compile(pattern, result, enc, encoding_cache, **) = new(pattern, result, enc, encoding_cache, **).compile
 
     # :nodoc:
-    def initialize(pattern, result, enc, encoding_cache, implementation: :c, optimize: true, match_limits: MatchLimits::DEFAULT, # rubocop:disable Metrics/ParameterLists
-                   match_options: nil, no_backtrack: false, must_be_memoizable: false,
+    def initialize(pattern, result, enc, encoding_cache, implementation: :c, optimize: true, fast_compile: false, # rubocop:disable Metrics/ParameterLists
+                   match_limits: MatchLimits::DEFAULT, match_options: nil, no_backtrack: false, must_be_memoizable: false,
                    max_linear_memo_keys_per_char: Lowering::DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR)
       raise ArgumentError, "unknown implementation: #{implementation.inspect}" unless IMPLEMENTATIONS.include?(implementation)
 
@@ -35,6 +36,7 @@ module Naraku
       @encoding_cache = encoding_cache
       @implementation = implementation
       @optimize = optimize
+      @fast_compile = fast_compile
       @match_limits = match_limits
       @match_options = match_options || {}
       @no_backtrack = no_backtrack
@@ -45,20 +47,23 @@ module Naraku
     def compile # :nodoc:
       if @implementation == :c
         options = c_options(Program.settings_of(match_limits: @match_limits, match_options: @match_options))
-        return Program.new(@enc) do
+        return Program.new(@enc, @encoding_cache) do
           C::Program.allocate.tap { Internal.program_of(@result.c_root, @enc.c_encoding, @encoding_cache, options, it) }
         end
       end
 
       lowered = Pipeline.compile(checked_tree, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, pipeline_settings)
-      Program.new(@enc, *program_args(lowered), program_settings(@result.execution_settings))
+      Program.new(@enc, @encoding_cache, *program_args(lowered), program_settings(@result.execution_settings))
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
     end
 
     # Without the checks of the execution settings.
     def lower # :nodoc:
-      return Program.args_of(Internal.lower(@result.c_root, @enc.c_encoding, @encoding_cache, c_options({}))) if @implementation == :c
+      if @implementation == :c
+        options = c_options(Program.settings_of(match_options: @match_options))
+        return Program.args_of(Internal.lower(@result.c_root, @enc.c_encoding, @encoding_cache, options))
+      end
 
       settings = pipeline_settings(checks: false)
       program_args(Pipeline.compile(checked_tree, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, settings))
@@ -89,7 +94,7 @@ module Naraku
     # the pattern.
     def c_options(settings)
       {
-        optimize: @optimize, max_linear_memo_keys_per_char: @max_linear_memo_keys_per_char,
+        optimize: @optimize, fast_compile: @fast_compile, max_linear_memo_keys_per_char: @max_linear_memo_keys_per_char,
         match_limits: settings[:match_limits], match_options: settings[:match_options], no_backtrack: @no_backtrack,
         must_be_memoizable: @must_be_memoizable
       }
@@ -99,6 +104,7 @@ module Naraku
       settings = @result.execution_settings
       Pipeline::Settings.new(
         optimize: @optimize,
+        fast_compile: @fast_compile && !upgrades_at_start?(settings),
         max_nfa_size: @result.limits.max_nfa_size,
         max_linear_memo_keys_per_char: @max_linear_memo_keys_per_char,
         no_backtrack: checks && (@no_backtrack || settings.fetch(:no_backtrack, false)),
@@ -135,10 +141,19 @@ module Naraku
 
     def states_args(states) = states.flat_map(&:itself)
 
+    def upgrade_options(settings)
+      options = { upgrade_len: C::DEFAULT_UPGRADE_LEN, upgrade_ticks: C::DEFAULT_UPGRADE_TICKS }.merge(@match_options.slice(:upgrade_len, :upgrade_ticks))
+      options.merge(settings.slice(:upgrade_len, :upgrade_ticks))
+    end
+
+    # The matchings upgrade the fast compile from the start.
+    def upgrades_at_start?(settings) = upgrade_options(settings).value?(0)
+
     def program_settings(settings)
       limits = @match_limits.to_h { |field, host| [field, [host, settings[field]].compact.min] }
       options = { memo_table: :auto }.merge(@match_options)
       options[:memo_table] = settings[:memo_table] if settings.key?(:memo_table)
+      options.merge!(upgrade_options(settings))
       { match_limits: MatchLimits.new(**limits), match_options: options, no_backtrack: @no_backtrack || settings.fetch(:no_backtrack, false) }
     end
 

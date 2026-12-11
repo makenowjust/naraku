@@ -60,16 +60,16 @@ module Naraku
     # that of the compiler (`:c` or `:ruby`); `no_backtrack` and
     # `must_be_memoizable` act as the settings at the head of the pattern, and
     # the other options are those of the parser. The programs of the compiler
-    # of C with `optimize` are those of the C API (`nk_pattern_new` and
-    # `nk_program_new`).
+    # of C with `optimize` and without `fast_compile` are those of the C API
+    # (`nk_pattern_new` and `nk_program_new`).
     def initialize(pattern, enc, encoding_cache: C.encoding_cache_new, # rubocop:disable Metrics/ParameterLists
-                   fixed_encoding: false, no_encoding: false, optimize: true, implementation: :c,
+                   fixed_encoding: false, no_encoding: false, optimize: true, fast_compile: false, implementation: :c,
                    match_limits: MatchLimits::DEFAULT, match_options: nil, no_backtrack: false, must_be_memoizable: false,
                    **parser_options)
       @encoding_cache = encoding_cache
-      @by_c = implementation == :c && optimize
+      @by_c = implementation == :c && optimize && !fast_compile
       @optimize = optimize
-      @compile_options = { implementation:, match_limits:, match_options:, no_backtrack:, must_be_memoizable: }
+      @compile_options = { implementation:, fast_compile:, match_limits:, match_options:, no_backtrack:, must_be_memoizable: }
       @pattern = pattern.b
       @parser_options = parser_options
       @c_pattern, c_program = c_pattern(enc, fixed_encoding, no_encoding)
@@ -78,7 +78,7 @@ module Naraku
       @source_enc = @fixed_encoding ? @enc : enc
       @names = C.pattern_group_names(@c_pattern).to_h { |name, nums| [name.freeze, nums.freeze] }.freeze
       @programs = {}
-      @programs[@source_enc] = configure(Program.new(@source_enc) { c_program }) if @by_c && c_program
+      @programs[@source_enc] = configure(Program.new(@source_enc, @encoding_cache) { c_program }) if @by_c && c_program
     end
 
     # Whether the encoding of the pattern is fixed.
@@ -170,7 +170,7 @@ module Naraku
       options = {
         parser_options: Parsing.options(enc, @parser_options),
         match_limits: @compile_options[:match_limits].to_ext,
-        match_options: Program.options_of({ memo_table: C::DEFAULT_MEMO_TABLE_STRATEGY }, @compile_options[:match_options]),
+        match_options: Program.options_of(Program::DEFAULT_MATCH_OPTIONS, @compile_options[:match_options]),
         **@compile_options.slice(:no_backtrack, :must_be_memoizable), fixed_encoding:, no_encoding:
       }
       error, pattern, program = Internal.pattern_new(@pattern, enc.c_encoding, options, @encoding_cache)
@@ -199,7 +199,7 @@ module Naraku
       error, program = C.program_new(@c_pattern, enc.c_encoding, @encoding_cache)
       raise pattern_error(error, enc) unless program
 
-      Program.new(enc) { program }
+      Program.new(enc, @encoding_cache) { program }
     end
 
     def compile_ruby(enc)

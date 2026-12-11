@@ -20,6 +20,11 @@ module Naraku
     }.freeze
     private_constant :MEMO_TABLE_STRATEGIES
 
+    DEFAULT_MATCH_OPTIONS = { # :nodoc:
+      memo_table: C::DEFAULT_MEMO_TABLE_STRATEGY, upgrade_len: C::DEFAULT_UPGRADE_LEN,
+      upgrade_ticks: C::DEFAULT_UPGRADE_TICKS
+    }.freeze
+
     MEMO_MODES = { auto: Internal::MEMO_AUTO, always: Internal::MEMO_ALWAYS, never: Internal::MEMO_NEVER }.freeze
     ENGINES = {
       auto: Internal::ENGINE_AUTO, backtrack: Internal::ENGINE_BACKTRACK, pike: Internal::ENGINE_PIKE,
@@ -31,8 +36,9 @@ module Naraku
 
     # :nodoc:
     #
-    # With a block, the block gives the `Naraku::C::Program`.
-    def initialize(enc, *args)
+    # With a block, the block gives the `Naraku::C::Program`. The matchings
+    # build what they need into `encoding_cache`.
+    def initialize(enc, encoding_cache, *args)
       if block_given?
         @program = yield
       else
@@ -42,6 +48,7 @@ module Naraku
         Internal.program_new(enc.c_encoding, desc, @program)
       end
       @encoding = enc
+      @encoding_cache = encoding_cache
       @state = C.matching_state_new
       @clock_now = 0
       @interrupt_calls = 0
@@ -94,7 +101,7 @@ module Naraku
       settings ||= {}
       {
         match_limits: (settings[:match_limits] || MatchLimits::DEFAULT).to_ext,
-        match_options: options_of({ memo_table: C::DEFAULT_MEMO_TABLE_STRATEGY }, settings[:match_options]),
+        match_options: options_of(DEFAULT_MATCH_OPTIONS, settings[:match_options]),
         no_backtrack: settings.fetch(:no_backtrack, false),
       }
     end
@@ -114,15 +121,24 @@ module Naraku
       return options if hash.nil?
 
       hash.each do |key, value|
-        raise ArgumentError, "unknown option of the matchings: #{key.inspect}" unless key == :memo_table
-
-        options = options.merge(memo_table: MEMO_TABLE_STRATEGIES.fetch(value) do
-          raise ArgumentError, "unknown strategy of the memo table: #{value.inspect}"
-        end)
+        options = options.merge(key => option_value(key, value))
       end
       options
     end
-    private_class_method :alphabet_desc, :alphabet_args
+
+    def self.option_value(key, value)
+      case key
+      when :memo_table
+        MEMO_TABLE_STRATEGIES.fetch(value) { raise ArgumentError, "unknown strategy of the memo table: #{value.inspect}" }
+      when :upgrade_len, :upgrade_ticks
+        raise ArgumentError, "invalid #{key}: #{value.inspect}" unless value.is_a?(Integer) && !value.negative?
+
+        value
+      else
+        raise ArgumentError, "unknown option of the matchings: #{key.inspect}"
+      end
+    end
+    private_class_method :alphabet_desc, :alphabet_args, :option_value
 
     # :call-seq:
     #   search(string, start) -> [ranges, tried_at] or nil
@@ -131,14 +147,14 @@ module Naraku
     # `start`. `ranges` is the begin and end of the whole match and then of
     # each group, `nil` for a group not set.
     def search(string, start)
-      run(C.search(@program, @state, string, start))
+      run(C.search(@program, @state, @encoding_cache, string, start))
     end
 
     # :call-seq:
     #   search_exists?(string, start) -> true or false
     #
     # Whether `search` finds a match.
-    def search_exists?(string, start) = C.search_exists(@program, @state, string, start)
+    def search_exists?(string, start) = C.search_exists(@program, @state, @encoding_cache, string, start)
 
     # :call-seq:
     #   search_next(string, previous) -> [ranges, tried_at] or nil
@@ -147,7 +163,7 @@ module Naraku
     # `search_next` on `string`, as `gsub`, `scan` and `split` take them.
     def search_next(string, previous)
       ranges, tried_at = previous
-      run(C.search_next(@program, @state, string, { captures: ranges.map { it || C::UNSET }, tried_at: }))
+      run(C.search_next(@program, @state, @encoding_cache, string, { captures: ranges.map { it || C::UNSET }, tried_at: }))
     end
 
     # :call-seq:
@@ -156,7 +172,7 @@ module Naraku
     # Searches the bytes of `string` from the byte `start` toward its head, as
     # `String#rindex` does, with `\G` at `start`.
     def search_backward(string, start)
-      run(C.search_backward(@program, @state, string, start))
+      run(C.search_backward(@program, @state, @encoding_cache, string, start))
     end
 
     # :call-seq:
@@ -165,7 +181,7 @@ module Naraku
     # `search` with `\G` at `begin_of_matching`, on the same string as the
     # last search, keeping the records of its memo table.
     def search_again(string, start, begin_of_matching)
-      run(Internal.search_again(@program, @state, string, start, begin_of_matching))
+      run(Internal.search_again(@program, @state, @encoding_cache, string, start, begin_of_matching))
     end
 
     # :call-seq:
@@ -173,7 +189,7 @@ module Naraku
     #
     # `search` only from the byte `pos`.
     def match_at(string, pos)
-      run(C.match_at(@program, @state, string, pos))
+      run(C.match_at(@program, @state, @encoding_cache, string, pos))
     end
 
     def memo_mode=(mode) # :nodoc:
@@ -213,7 +229,8 @@ module Naraku
     # The options of the matchings that the program keeps, with the strategy
     # of the memo table by its name.
     def match_options
-      C.program_match_options(@program).transform_values { MEMO_TABLE_STRATEGIES.key(it) }
+      options = C.program_match_options(@program)
+      options.merge(memo_table: MEMO_TABLE_STRATEGIES.key(options[:memo_table]))
     end
 
     def engines_used # :nodoc:
@@ -244,10 +261,16 @@ module Naraku
     attr_reader :interrupt_calls # :nodoc:
 
     # Whether the program has an NFA.
-    def nfa? = Internal.program_has_nfa(@program)
+    def nfa?
+      upgrade
+      Internal.program_has_nfa(@program)
+    end
 
     # Whether the program has a DFA of its NFA.
-    def dfa? = Internal.program_has_dfa(@program)
+    def dfa?
+      upgrade
+      Internal.program_has_dfa(@program)
+    end
 
     # The number of the capture groups.
     def num_captures = C.program_num_captures(@program)
@@ -259,15 +282,29 @@ module Naraku
     # The bytes that the program takes.
     def size = C.program_size(@program)
 
-    def repeats = Internal.program_t(@program)[:repeats] # :nodoc:
+    # Whether the program is a fast compile, and upgrades to its full compile when it needs to.
+    def fast_compile? = Internal.program_t(@program)[:fast_compile] # :nodoc:
+
+    # Whether a matching has upgraded the fast compile.
+    def upgraded? = !Internal.program_t(@program)[:full_compile].nil? # :nodoc:
+
+    # Upgrades the fast compile to its full compile, by which the matchings go
+    # on from then.
+    def upgrade # :nodoc:
+      Internal.program_upgrade(@program, @encoding_cache)
+      self
+    end
+
+    # Those of the full compile.
+    def repeats = full_compile_t[:repeats] # :nodoc:
 
     # The keys that the countdown of `:auto` counts before using the memo table.
-    def memo_countdown_keys = Internal.program_t(@program)[:memo_countdown_keys] # :nodoc:
+    def memo_countdown_keys = full_compile_t[:memo_countdown_keys] # :nodoc:
 
     # The keys of each position of the memo locations without groups.
-    def memo_keys = Internal.program_t(@program)[:memo_keys] # :nodoc:
+    def memo_keys = full_compile_t[:memo_keys] # :nodoc:
 
-    def memo_all_keys = Internal.program_t(@program)[:memo_all_keys] # :nodoc:
+    def memo_all_keys = full_compile_t[:memo_all_keys] # :nodoc:
 
     # The visits of the memo locations by the last search and the searches
     # again after it, while they used the memo table.
@@ -278,6 +315,12 @@ module Naraku
     def absence_reads = Internal.matching_state_absence_reads(@state) # :nodoc:
 
     private
+
+    def full_compile_t
+      upgrade
+      fields = Internal.program_t(@program)
+      fields[:full_compile] || fields
+    end
 
     def run(result)
       match, matched = result

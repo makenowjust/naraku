@@ -95,6 +95,97 @@ module Naraku
         keys
       end
 
+      # The blocks of the memo locations, which the matching may reach in more
+      # than one way and from which it may fail.
+      #
+      #: (IR ir) -> Hash[usize, bool]
+      def self.places(ir)
+        incoming = Array.new(ir.blocks.size, 0) #: Array[usize]
+        ir.blocks.each { MemoLocations.add_ways_out(ir, it.term, incoming) }
+        sure = Array.new(ir.blocks.size, :unknown) #: Array[sureness]
+        places = {} #: Hash[usize, bool]
+        ir.blocks.each_with_index do |block, i|
+          next unless incoming[i] >= 2 && !MemoLocations.sure_to_match?(ir, i, sure) &&
+                      !MemoLocations.fixed_head?(ir, block.term)
+
+          places[ir.through(i)] = true
+        end
+        places
+      end
+
+      # Counts a way to a block once for each way it may take there that the
+      # keys of the block do not tell apart.
+      #
+      #: (IR ir, IR::term? term, Array[usize] incoming) -> void
+      def self.add_ways_out(ir, term, incoming)
+        case term
+        when IR::Goto then incoming[term.block] += 1
+        when IR::Split then term.blocks.each { incoming[it] += 1 }
+        when IR::Repeat
+          min, max, = ir.repeats[term.repeat]
+          incoming[term.body] += 1
+          incoming[term.exit] += 1
+          incoming[term.exit] += 1 if !max.nil? && max > min
+        when IR::RepeatEnd
+          incoming[term.head] += 1
+          incoming[term.exit] += 1 if ir.repeats[term.repeat][2]
+        when IR::IfSet, IR::IfSetLevel
+          incoming[term.no] += 1
+          incoming[term.yes] += 1
+        when IR::NegLook, IR::ShortestMatch
+          incoming[term.body] += 1
+          incoming[term.after] += 1
+        when IR::Call
+          incoming[term.after] += 2
+          incoming[term.target] += 1
+        end
+      end
+
+      # The head of a repetition whose bounds are the same never visits the
+      # memo table.
+      #
+      #: (IR ir, IR::term? term) -> bool
+      def self.fixed_head?(ir, term)
+        return false unless term.is_a?(IR::Repeat)
+
+        min, max, = ir.repeats[term.repeat]
+        !max.nil? && max == min
+      end
+
+      # Whether the matching from the block `i` goes to the match without a
+      # failing operation or a choice.
+      #
+      #: (IR ir, usize i, Array[sureness] sure) -> bool
+      def self.sure_to_match?(ir, i, sure)
+        path = [] #: Array[usize]
+        block = i
+        while sure[block] == :unknown
+          # A loop of the blocks that only go to another does not match.
+          sure[block] = :unsure
+          path << block
+          break unless ir.blocks[block].ops.all? { MemoLocations.sure_op?(it) }
+
+          term = ir.blocks[block].term
+          sure[block] = :sure if term.is_a?(IR::Match)
+          break unless term.is_a?(IR::Goto)
+
+          block = term.block
+        end
+        found = sure[block] == :sure
+        path.each { sure[it] = found ? :sure : :unsure }
+        found
+      end
+
+      #: (IR::op op) -> bool
+      def self.sure_op?(op)
+        case op
+        when IR::CaptureBegin, IR::CaptureEnd, IR::CaptureEndBack, IR::Keep, IR::AtomicBegin, IR::AtomicEnd,
+             IR::RepeatInit, IR::LookBegin, IR::LookEnd
+          true
+        else false
+        end
+      end
+
       #: (IR ir) -> void
       def initialize(ir)
         @ir = ir
@@ -112,7 +203,7 @@ module Naraku
         end
         @successors = []
         ir.blocks.each { @successors << ir.successors(it.term) }
-        @places = find_places
+        @places = MemoLocations.places(ir)
       end
 
       #: () -> Hash[usize, location]
@@ -188,85 +279,6 @@ module Naraku
       end
 
       private
-
-      #: () -> Hash[usize, bool]
-      def find_places
-        incoming = Array.new(@ir.blocks.size, 0) #: Array[usize]
-        @ir.blocks.each_with_index { |block, i| add_ways_out(block.term, @successors[i], incoming) }
-        sure = Array.new(@ir.blocks.size, :unknown) #: Array[sureness]
-        places = {} #: Hash[usize, bool]
-        @ir.blocks.each_with_index do |block, i|
-          next unless incoming[i] >= 2 && !sure_to_match?(i, sure) && !fixed_head?(block.term)
-
-          places[@ir.through(i)] = true
-        end
-        places
-      end
-
-      # Counts a way to a block once for each way it may take there that the
-      # keys of the block do not tell apart.
-      #
-      #: (IR::term? term, Array[usize] successors, Array[usize] incoming) -> void
-      def add_ways_out(term, successors, incoming)
-        case term
-        when IR::Repeat
-          min, max, = @ir.repeats[term.repeat]
-          incoming[term.body] += 1
-          incoming[term.exit] += 1
-          incoming[term.exit] += 1 if !max.nil? && max > min
-        when IR::RepeatEnd
-          incoming[term.head] += 1
-          incoming[term.exit] += 1 if @ir.repeats[term.repeat][2]
-        else
-          successors.each { incoming[it] += 1 }
-          incoming[term.after] += 1 if term.is_a?(IR::Call)
-        end
-      end
-
-      # The head of a repetition whose bounds are the same never visits the
-      # memo table.
-      #
-      #: (IR::term? term) -> bool
-      def fixed_head?(term)
-        return false unless term.is_a?(IR::Repeat)
-
-        min, max, = @ir.repeats[term.repeat]
-        !max.nil? && max == min
-      end
-
-      # Whether the matching from the block `i` goes to the match without a
-      # failing operation or a choice.
-      #
-      #: (usize i, Array[sureness] sure) -> bool
-      def sure_to_match?(i, sure)
-        path = [] #: Array[usize]
-        block = i
-        while sure[block] == :unknown
-          # A loop of the blocks that only go to another does not match.
-          sure[block] = :unsure
-          path << block
-          break unless @ir.blocks[block].ops.all? { sure_op?(it) }
-
-          term = @ir.blocks[block].term
-          sure[block] = :sure if term.is_a?(IR::Match)
-          break unless term.is_a?(IR::Goto)
-
-          block = term.block
-        end
-        found = sure[block] == :sure
-        path.each { sure[it] = found ? :sure : :unsure }
-        found
-      end
-
-      #: (IR::op op) -> bool
-      def sure_op?(op)
-        case op
-        when IR::CaptureBegin, IR::CaptureEnd, IR::CaptureEndBack, IR::Keep, IR::AtomicBegin, IR::AtomicEnd,
-             IR::RepeatInit, IR::LookBegin, IR::LookEnd
-          true
-        else false
-        end
-      end
 
       #: (usize i) -> bool
       def in_shortest_match?(i)

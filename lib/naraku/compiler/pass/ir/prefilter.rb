@@ -21,6 +21,40 @@ module Naraku
       #: (IR ir, C::Encoding enc, FirstBytes first_bytes, FirstBytes? first_units) -> fields
       def self.of(ir, enc, first_bytes, first_units) = Reader.new(ir, enc, first_bytes, first_units).fields
 
+      # The prefilter of the first bytes alone: the first byte if it is one,
+      # or else the table of the first bytes, or of the first units.
+      #
+      #: (IR ir, FirstBytes first_bytes, FirstBytes? first_units) -> fields
+      def self.of_first_bytes(ir, first_bytes, first_units)
+        no_bound = Internal::PREFILTER_NO_BOUND
+        first = first_bytes[0]
+        bytes = first & FirstBytes::ALL_BYTES
+        if !first.anybits?(FirstBytes::END_OF_STRING) && bytes.to_s(2).count('1') == 1
+          literal = [] #: Array[u8]
+          literal << (bytes.bit_length - 1)
+          str = ir.str(literal.pack('C*'))
+          return [Internal::PREFILTER_LITERAL, str, 0, 0, 0, 0, 0, 0, 0, no_bound, no_bound]
+        end
+        table = head_bits(first)
+        return [Internal::PREFILTER_NONE, 0, 0, 0, 0, 0, Internal::PREFILTER_HEAD, ir.str(table), 0, no_bound, no_bound] if table
+        return none if first_units.nil?
+
+        table = head_bits(first_units[0])
+        return none if table.nil?
+
+        [Internal::PREFILTER_NONE, 0, 0, 0, 0, 0, Internal::PREFILTER_HEAD_BY_UNITS, ir.str(table), 0, no_bound, no_bound]
+      end
+
+      #: (FirstBytes::byte_set first) -> String?
+      def self.head_bits(first)
+        return nil if first.allbits?(FirstBytes::ALL_BYTES)
+
+        table = Array.new(TreeRewrites::INK_PEEK_SIZE, 0) #: Array[u8]
+        bytes_of(first & FirstBytes::ALL_BYTES).each { table[it] = 1 }
+        table[TreeRewrites::INK_PEEK_SIZE - 1] = 1 if first.anybits?(FirstBytes::END_OF_STRING)
+        table.pack('C*')
+      end
+
       #: () -> fields
       def self.none
         [Internal::PREFILTER_NONE, 0, 0, 0, 0, 0, 0, 0, 0, Internal::PREFILTER_NO_BOUND, Internal::PREFILTER_NO_BOUND]

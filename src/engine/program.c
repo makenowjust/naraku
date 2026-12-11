@@ -9,6 +9,10 @@
 
 #include <string.h>
 
+#if defined(_MSC_VER) && !defined(__clang__)
+#include <intrin.h>
+#endif
+
 // ============================================================================
 //
 // The instructions
@@ -126,7 +130,7 @@ static void bit_set(uint64_t* bits, size_t i) {
   bits[i >> 6] |= UINT64_C(1) << (i & 63);
 }
 
-static bool label_valid(const nk_program_t* prog, const uint64_t* starts, uint32_t value) {
+static bool label_valid(const ink_program_body_t* prog, const uint64_t* starts, uint32_t value) {
   return value < prog->num_insns && bit_get(starts, value);
 }
 
@@ -135,7 +139,7 @@ static bool falls_through(uint32_t op) {
          op != INK_OP_NEG_LOOK_END && op != INK_OP_RETURN && op != INK_OP_SHORTEST_MATCH_END;
 }
 
-static bool peek_valid(const nk_program_t* prog, size_t i) {
+static bool peek_valid(const ink_program_body_t* prog, size_t i) {
   if (prog->strs[i].len != INK_PEEK_SIZE) {
     return false;
   }
@@ -148,7 +152,7 @@ static bool peek_valid(const nk_program_t* prog, size_t i) {
   return true;
 }
 
-static bool operand_valid(const nk_program_t* prog, const uint64_t* starts, uint8_t kind, uint32_t value) {
+static bool operand_valid(const ink_program_body_t* prog, const uint64_t* starts, uint8_t kind, uint32_t value) {
   switch ((ink_operand_kind_t)kind) {
     case INK_OPERAND_NONE:
       return value == 0;
@@ -200,7 +204,7 @@ static bool set_valid(const ink_code_set_t* set) {
   return true;
 }
 
-static bool nfa_valid(const nk_program_t* prog, const ink_nfa_t* nfa) {
+static bool nfa_valid(const ink_program_body_t* prog, const ink_nfa_t* nfa) {
   size_t n = nfa->num_states;
   if (n == 0) {
     return true;
@@ -255,7 +259,7 @@ static bool nfa_valid(const nk_program_t* prog, const ink_nfa_t* nfa) {
 
 // The classes of an invalid character, of the end, and of the final newline
 // (unless it is the class of the newline) are not those of the ranges.
-static bool alphabet_valid(const nk_program_t* prog) {
+static bool alphabet_valid(const ink_program_body_t* prog) {
   const ink_alphabet_t* a = &prog->alphabet;
   uint32_t n = a->num_classes;
   if (n == 0) {
@@ -289,7 +293,7 @@ static bool alphabet_valid(const nk_program_t* prog) {
   return true;
 }
 
-static void set_classes(nk_program_t* prog) {
+static void set_classes(ink_program_body_t* prog) {
   const ink_alphabet_t* a = &prog->alphabet;
   for (uint32_t c = 0; c < a->num_classes; c++) {
     prog->class_codes[c] = 0;
@@ -324,7 +328,7 @@ static uint64_t hash_bytes(uint64_t h, const void* bytes, size_t n) {
 }
 
 // The hash of the parts of the program that the automata read.
-static uint64_t fingerprint(const nk_program_t* prog) {
+static uint64_t fingerprint(const ink_program_body_t* prog) {
   uint64_t h = UINT64_C(0xCBF29CE484222325);
   h = hash_bytes(h, &prog->nfa.num_states, sizeof(prog->nfa.num_states));
   h = hash_bytes(h, prog->nfa.states, prog->nfa.num_states * sizeof(ink_nfa_state_t));
@@ -364,7 +368,7 @@ static uint64_t fingerprint(const nk_program_t* prog) {
   return h;
 }
 
-static bool prefilter_valid(const nk_program_t* prog) {
+static bool prefilter_valid(const ink_program_body_t* prog) {
   const ink_prefilter_t* pf = &prog->prefilter;
   const ink_prefilter_flag_t flags = INK_PREFILTER_HEAD | INK_PREFILTER_LINE_HEAD | INK_PREFILTER_NEXT_LINE |
                                      INK_PREFILTER_ONCE | INK_PREFILTER_LOOP_BEFORE_NEEDLE |
@@ -418,7 +422,7 @@ static bool prefilter_valid(const nk_program_t* prog) {
 
 // `entries` is NULL if the table is the static array of the scheme, and may be
 // the bytes of the head.
-static void set_prefilter_tables(nk_program_t* prog, uint8_t* entries) {
+static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries) {
   nk_scheme_t s = prog->enc->scheme;
   const ink_prefilter_t* pf = &prog->prefilter;
   if (entries != NULL) {
@@ -477,7 +481,7 @@ static void set_prefilter_tables(nk_program_t* prog, uint8_t* entries) {
 }
 
 // A memo location is in at most one instruction.
-static bool program_valid(const nk_program_t* prog, uint64_t* starts, uint64_t* memos) {
+static bool program_valid(const ink_program_body_t* prog, uint64_t* starts, uint64_t* memos) {
   // A label and a memo location are in 24 bits.
   if (prog->num_insns == 0 || prog->num_insns > (size_t)INK_SLOT_A_MAX + 1 || prog->num_memo_locations > INK_NO_MEMO) {
     return false;
@@ -562,7 +566,7 @@ static bool program_valid(const nk_program_t* prog, uint64_t* starts, uint64_t* 
 
 // Also sets the keys and the strides; the keys of the locations with groups
 // come after those in the bits. The labels are not checked if `starts` is NULL.
-static bool memo_locations_valid(nk_program_t* prog, const uint64_t* starts) {
+static bool memo_locations_valid(ink_program_body_t* prog, const uint64_t* starts) {
   // The keys of the countdown saturate at `SIZE_MAX`.
   size_t keys = 0;
   size_t bits_keys = 0;
@@ -717,11 +721,12 @@ static bool memo_locations_valid(nk_program_t* prog, const uint64_t* starts) {
   return true;
 }
 
-static bool options_valid(const nk_program_t* prog) {
-  if (prog->no_backtrack && prog->nfa.num_states == 0) {
-    return false;
-  }
-  switch (prog->match_options.memo_table) {
+static bool no_backtrack_valid(const ink_program_body_t* prog) {
+  return !prog->no_backtrack || prog->nfa.num_states > 0;
+}
+
+static bool options_valid(const nk_match_options_t* options) {
+  switch (options->memo_table) {
     case NK_MEMO_TABLE_STRATEGY_AUTO:
     case NK_MEMO_TABLE_STRATEGY_KEEP_ALL:
     case NK_MEMO_TABLE_STRATEGY_EVICT:
@@ -899,7 +904,21 @@ static void set_ascii_bitmap(ink_code_set_t* set) {
 
 // The program of the automata of the absence operators shares the sets and the
 // strings of `prog`, and its instructions FAIL.
-static nk_error_t new_absences_program(const nk_encoding_t* enc, const ink_program_desc_t* desc, nk_program_t* prog) {
+static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, ink_program_body_t** out);
+
+static void body_free(ink_program_body_t* body) {
+  if (body != NULL) {
+    body_free(body->absences_data);
+    NARAKU_XFREE_SIZED(body, body->size);
+  }
+}
+
+static size_t body_size(const ink_program_body_t* body) {
+  return body->size + (body->absences_data != NULL ? body_size(body->absences_data) : 0);
+}
+
+static nk_error_t
+new_absences_data(const nk_encoding_t* enc, const ink_program_desc_t* desc, ink_program_body_t* prog) {
   bool any = false;
   for (size_t i = 0; i < prog->num_shortest_matches; i++) {
     any = any || (prog->absences[i].flags & INK_ABSENCE_DFA) != 0;
@@ -928,8 +947,8 @@ static nk_error_t new_absences_program(const nk_encoding_t* enc, const ink_progr
   automata.nfa.search_start = 0;
   automata.reverse_nfa.start = 0;
   automata.reverse_nfa.search_start = 0;
-  nk_program_t* sub;
-  nk_error_t err = ink_program_new(enc, &automata, &sub);
+  ink_program_body_t* sub;
+  nk_error_t err = body_new(enc, &automata, &sub);
   if (err != NK_SUCCESS) {
     return err;
   }
@@ -941,17 +960,18 @@ static nk_error_t new_absences_program(const nk_encoding_t* enc, const ink_progr
       (sub->alphabet.num_classes == 0 || a->search >= (backward ? sub->reverse_nfa : sub->nfa).num_states ||
        a->start >= (backward ? sub->nfa : sub->reverse_nfa).num_states)
     ) {
-      nk_program_free(sub);
+      body_free(sub);
       return NK_ERR_INVALID_PROGRAM;
     }
   }
-  prog->absences_program = sub;
+  prog->absences_data = sub;
   return NK_SUCCESS;
 }
 
-nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, nk_program_t** out) {
+static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, ink_program_body_t** out) {
   *out = NULL;
-  size_t size = offsetof(nk_program_t, ascii_classes) + (desc->alphabet.num_classes > 0 ? 0x80 * sizeof(uint16_t) : 0);
+  size_t size =
+    offsetof(ink_program_body_t, ascii_classes) + (desc->alphabet.num_classes > 0 ? 0x80 * sizeof(uint16_t) : 0);
   size_t insns_at, strs_at, fold_strs_at, folds_at, sets_at, group_lists_at, repeats_at, bytes_at, codes_at, nums_at,
     ranges_at, memo_locations_at, memo_deps_at, memo_bases_at, memo_value_bits_at, memo_location_groups_at,
     memo_plain_keys_at, memo_strides_at, nfa_at, reverse_nfa_at, alphabet_at, class_codes_at, absences_at,
@@ -1067,7 +1087,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   if (block == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  nk_program_t* prog = (nk_program_t*)(void*)block;
+  ink_program_body_t* prog = (ink_program_body_t*)(void*)block;
   prog->enc = enc;
   prog->insns = (ink_insn_t*)(void*)(block + insns_at);
   prog->num_insns = desc->num_insns;
@@ -1109,15 +1129,14 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     prog->heads = scheme->heads;
   }
   prog->prefilter_table = own_entries ? block + prefilter_table_at : scheme->entries;
-  prog->match_limits = desc->match_limits != NULL ? *desc->match_limits : nk_match_limits_default();
-  prog->match_options = desc->match_options != NULL ? *desc->match_options : nk_match_options_default();
   prog->memo_bases = (size_t*)(void*)(block + memo_bases_at);
   prog->memo_value_bits = (uint32_t*)(void*)(block + memo_value_bits_at);
   prog->memo_location_groups = (uint32_t*)(void*)(block + memo_location_groups_at);
   prog->memo_plain_keys = (size_t*)(void*)(block + memo_plain_keys_at);
   prog->memo_strides = (size_t*)(void*)(block + memo_strides_at);
   prog->absences = (ink_absence_t*)(void*)(block + absences_at);
-  prog->absences_program = NULL;
+  prog->absences_data = NULL;
+  prog->fast_compile = desc->fast_compile;
   prog->memo_keys = 0;
   prog->memo_all_keys = 0;
   prog->memo_countdown_keys = 0;
@@ -1234,7 +1253,7 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     memset(bits, 0, bits_size);
     valid = program_valid(prog, bits, bits + starts_words) && memo_locations_valid(prog, bits) &&
             prefilter_valid(prog) && nfa_valid(prog, &prog->nfa) && nfa_valid(prog, &prog->reverse_nfa) &&
-            alphabet_valid(prog) && options_valid(prog);
+            alphabet_valid(prog) && no_backtrack_valid(prog);
     NARAKU_XFREE_SIZED(bits, bits_size);
     INK_ASSERT(valid || !desc->compiled);
   } else {
@@ -1244,10 +1263,13 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     NARAKU_XFREE_SIZED(prog, size);
     return NK_ERR_INVALID_PROGRAM;
   }
-  nk_error_t err = new_absences_program(enc, desc, prog);
+  nk_error_t err = new_absences_data(enc, desc, prog);
   if (err != NK_SUCCESS) {
     NARAKU_XFREE_SIZED(prog, size);
     return err;
+  }
+  if (prog->fast_compile) {
+    prog->memo_countdown_keys = desc->num_places;
   }
   set_prefilter_tables(prog, own_entries ? block + prefilter_table_at : NULL);
   set_classes(prog);
@@ -1288,21 +1310,185 @@ nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   const ink_prefilter_t* pf = &prog->prefilter;
   prog->literal_search = prog->num_insns == 2 && ink_insn_op(&prog->insns[0]) == INK_OP_STR &&
                          ink_insn_op(&prog->insns[1]) == INK_OP_MATCH && prog->num_captures == 0 &&
-                         prog->absences_program == NULL && pf->kind == INK_PREFILTER_LITERAL &&
+                         prog->absences_data == NULL && pf->kind == INK_PREFILTER_LITERAL &&
                          pf->str == ink_insn_slot(&prog->insns[0], INK_ARG_STR_STR) && pf->min_distance == 0 &&
                          pf->max_distance == 0 && pf->flags == 0 && prog->search_next == INK_SEARCH_NEXT_PREFILTER;
   prog->grapheme_search = prog->num_insns == 2 && ink_insn_op(&prog->insns[0]) == INK_OP_GRAPHEME_CLUSTER &&
                           ink_insn_op(&prog->insns[1]) == INK_OP_MATCH && prog->num_captures == 0 &&
-                          prog->absences_program == NULL && pf->kind == INK_PREFILTER_NONE && pf->flags == 0 &&
+                          prog->absences_data == NULL && pf->kind == INK_PREFILTER_NONE && pf->flags == 0 &&
                           pf->max_to_end == INK_PREFILTER_NO_BOUND && prog->search_next == INK_SEARCH_NEXT_TABLE;
   *out = prog;
   return NK_SUCCESS;
 }
 
+// ============================================================================
+//
+// The upgrade of a fast compile
+//
+// ============================================================================
+
+#if defined(__GNUC__) || defined(__clang__)
+static ink_program_body_t* load_body(ink_program_body_t* const* body) {
+  return __atomic_load_n(body, __ATOMIC_ACQUIRE);
+}
+
+static void add_ticks(size_t* ticks, size_t n) {
+  __atomic_fetch_add(ticks, n, __ATOMIC_RELAXED);
+}
+
+static size_t load_ticks(const size_t* ticks) {
+  return __atomic_load_n(ticks, __ATOMIC_RELAXED);
+}
+
+// The body that replaces `old` first, either `made` or that of another thread.
+static ink_program_body_t* set_body(ink_program_body_t** body, ink_program_body_t* old, ink_program_body_t* made) {
+  ink_program_body_t* expected = old;
+  if (__atomic_compare_exchange_n(body, &expected, made, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+    return made;
+  }
+  return expected;
+}
+#elif defined(_MSC_VER)
+static ink_program_body_t* load_body(ink_program_body_t* const* body) {
+  return (ink_program_body_t*)_InterlockedCompareExchangePointer((void* volatile*)body, NULL, NULL);
+}
+
+static ink_program_body_t* set_body(ink_program_body_t** body, ink_program_body_t* old, ink_program_body_t* made) {
+  ink_program_body_t* set = (ink_program_body_t*)_InterlockedCompareExchangePointer((void* volatile*)body, made, old);
+  return set == old ? made : set;
+}
+
+#ifdef _WIN64
+static void add_ticks(size_t* ticks, size_t n) {
+  _InterlockedExchangeAdd64((volatile __int64*)ticks, (__int64)n);
+}
+
+static size_t load_ticks(const size_t* ticks) {
+  return (size_t)_InterlockedCompareExchange64((volatile __int64*)ticks, 0, 0);
+}
+#else
+static void add_ticks(size_t* ticks, size_t n) {
+  _InterlockedExchangeAdd((volatile long*)ticks, (long)n);
+}
+
+static size_t load_ticks(const size_t* ticks) {
+  return (size_t)_InterlockedCompareExchange((volatile long*)ticks, 0, 0);
+}
+#endif
+#else
+// No program is a fast compile (`INK_FAST_COMPILE`).
+static ink_program_body_t* load_body(ink_program_body_t* const* body) {
+  return *body;
+}
+
+static ink_program_body_t* set_body(ink_program_body_t** body, ink_program_body_t* old, ink_program_body_t* made) {
+  if (*body == old) {
+    *body = made;
+  }
+  return *body;
+}
+
+static void add_ticks(size_t* ticks, size_t n) {
+  *ticks += n;
+}
+
+static size_t load_ticks(const size_t* ticks) {
+  return *ticks;
+}
+#endif
+
+nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, nk_program_t** out) {
+  *out = NULL;
+  nk_match_options_t options = desc->match_options != NULL ? *desc->match_options : nk_match_options_default();
+  if ((!desc->compiled || VERIFY_COMPILED) && !options_valid(&options)) {
+    INK_ASSERT(!desc->compiled);
+    return NK_ERR_INVALID_PROGRAM;
+  }
+  nk_program_t* program = NARAKU_XMALLOC(sizeof(nk_program_t));
+  if (program == NULL) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  ink_program_body_t* body;
+  nk_error_t err = body_new(enc, desc, &body);
+  if (err != NK_SUCCESS) {
+    NARAKU_XFREE_SIZED(program, sizeof(nk_program_t));
+    return err;
+  }
+  *program = (nk_program_t){
+    .enc = enc,
+    .num_captures = body->num_captures,
+    .match_limits = desc->match_limits != NULL ? *desc->match_limits : nk_match_limits_default(),
+    .match_options = options,
+    .body = body,
+  };
+  *out = program;
+  return NK_SUCCESS;
+}
+
+ink_program_body_t* ink_program_release_body(nk_program_t* prog) {
+  ink_program_body_t* body = prog->body;
+  if (prog->full_compile_ops != NULL) {
+    prog->full_compile_ops->free(prog->full_compile_source);
+  }
+  NARAKU_XFREE_SIZED(prog, sizeof(nk_program_t));
+  return body;
+}
+
+void ink_program_set_full_compile_ops(nk_program_t* prog, const ink_full_compile_ops_t* compiler, void* source) {
+  prog->full_compile_ops = compiler;
+  prog->full_compile_source = source;
+}
+
+const ink_program_body_t* ink_program_body(const nk_program_t* prog) {
+  return load_body(&prog->body);
+}
+
+nk_error_t ink_program_upgrade(const nk_program_t* prog, nk_encoding_cache_t* cache, const ink_program_body_t** out) {
+  ink_program_body_t* body = load_body(&prog->body);
+  *out = body;
+  if (!body->fast_compile || prog->full_compile_ops == NULL) {
+    return NK_SUCCESS;
+  }
+  ink_program_body_t* made;
+  nk_encoding_cache_t* own = cache == NULL ? nk_encoding_cache_new() : NULL;
+  nk_error_t err =
+    cache == NULL && own == NULL
+      ? NK_ERR_MEMORY_ALLOCATION_FAILED
+      : prog->full_compile_ops->compile(prog->full_compile_source, prog->enc, cache != NULL ? cache : own, &made);
+  nk_encoding_cache_free(own);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  // The program does not change but in its body, and the body of the fast
+  // compile is freed with it.
+  nk_program_t* program = (nk_program_t*)(uintptr_t)prog;
+  ink_program_body_t* set = set_body(&program->body, body, made);
+  if (set == made) {
+    program->fast_compile_body = body;
+  } else {
+    body_free(made);
+  }
+  *out = set;
+  return NK_SUCCESS;
+}
+
+void ink_program_add_ticks(const nk_program_t* prog, size_t ticks) {
+  // The program does not change but in its ticks.
+  add_ticks(&((nk_program_t*)(uintptr_t)prog)->accumulated_ticks, ticks);
+}
+
+size_t ink_program_accumulated_ticks(const nk_program_t* prog) {
+  return load_ticks(&prog->accumulated_ticks);
+}
+
 void nk_program_free(nk_program_t* program) {
   if (program != NULL) {
-    nk_program_free(program->absences_program);
-    NARAKU_XFREE_SIZED(program, program->size);
+    body_free(program->body);
+    body_free(program->fast_compile_body);
+    if (program->full_compile_ops != NULL) {
+      program->full_compile_ops->free(program->full_compile_source);
+    }
+    NARAKU_XFREE_SIZED(program, sizeof(nk_program_t));
   }
 }
 
@@ -1310,12 +1496,24 @@ size_t nk_program_num_captures(const nk_program_t* program) {
   return program->num_captures;
 }
 
+// False if a fast compile cannot upgrade.
 bool nk_program_linear_time(const nk_program_t* program) {
-  return program->memo_linear || program->no_backtrack;
+  const ink_program_body_t* full;
+  if (ink_program_upgrade(program, NULL, &full) != NK_SUCCESS) {
+    return false;
+  }
+  return full->memo_linear || full->no_backtrack;
 }
 
 size_t nk_program_size(const nk_program_t* program) {
-  return program->size + (program->absences_program != NULL ? nk_program_size(program->absences_program) : 0);
+  size_t size = sizeof(nk_program_t) + body_size(load_body(&program->body));
+  if (program->fast_compile_body != NULL) {
+    size += body_size(program->fast_compile_body);
+  }
+  if (program->full_compile_ops != NULL) {
+    size += program->full_compile_ops->size(program->full_compile_source);
+  }
+  return size;
 }
 
 const nk_match_limits_t* nk_program_match_limits(const nk_program_t* program) {
@@ -1326,10 +1524,10 @@ const nk_match_options_t* nk_program_match_options(const nk_program_t* program) 
   return &program->match_options;
 }
 
-bool ink_program_has_nfa(const nk_program_t* prog) {
+bool ink_program_has_nfa(const ink_program_body_t* prog) {
   return prog->nfa.num_states > 0;
 }
 
-bool ink_program_has_dfa(const nk_program_t* prog) {
+bool ink_program_has_dfa(const ink_program_body_t* prog) {
   return prog->alphabet.num_classes > 0;
 }

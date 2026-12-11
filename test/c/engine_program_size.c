@@ -30,14 +30,15 @@ static nk_program_t* new_program(const ink_program_desc_t* desc) {
 static void check_search(const nk_program_t* prog, size_t begin, const char* name) {
   nk_matching_state_t* state = NULL;
   CHECK_EQ(nk_matching_state_new(&state), NK_SUCCESS, "nk_matching_state_new");
-  if (state == NULL) {
-    return;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (state != NULL && CHECK(cache != NULL, "the encoding cache")) {
+    size_t captures[2];
+    nk_match_t match = {.captures = captures, .tried_at = 0};
+    bool matched = false;
+    CHECK_EQ(nk_search(prog, state, cache, (const uint8_t*)"xxa", 3, 0, &match, &matched), NK_SUCCESS, "%s", name);
+    CHECK(matched && captures[0] == begin, "the match of %s", name);
   }
-  size_t captures[2];
-  nk_match_t match = {.captures = captures, .tried_at = 0};
-  bool matched = false;
-  CHECK_EQ(nk_search(prog, state, (const uint8_t*)"xxa", 3, 0, &match, &matched), NK_SUCCESS, "%s", name);
-  CHECK(matched && captures[0] == begin, "the match of %s", name);
+  nk_encoding_cache_free(cache);
   nk_matching_state_free(state);
 }
 
@@ -79,7 +80,7 @@ static void test_head_of_prefilter(const void* arg) {
     if (heads[i] == NULL) {
       continue;
     }
-    const uint8_t* entries = heads[i]->prefilter_table;
+    const uint8_t* entries = heads[i]->body->prefilter_table;
     CHECK(entries['a'] == 1 && entries['x'] == 0 && entries[INK_PEEK_SIZE - 1] == 0, "the table %zu", i);
     check_search(heads[i], 2, i == 0 ? "the head" : "the head and the PEEK");
   }
@@ -97,7 +98,8 @@ static void test_classes_without_dfa(const void* arg) {
   nk_program_t* prog = new_program(&desc);
   if (prog != NULL) {
     CHECK(
-      nk_program_size(prog) - offsetof(nk_program_t, ascii_classes) < 0x80 * sizeof(uint16_t),
+      nk_program_size(prog) - sizeof(nk_program_t) - offsetof(ink_program_body_t, ascii_classes) <
+        0x80 * sizeof(uint16_t),
       "the size %zu",
       nk_program_size(prog)
     );
@@ -124,7 +126,7 @@ static void test_set_of_all_codes(const void* arg) {
     CHECK_EQ(nk_program_size(all) + 2 * sizeof(uint32_t), nk_program_size(unicode), "the ranges shared");
   }
   if (all != NULL) {
-    const ink_code_set_t* set = &all->sets[0];
+    const ink_code_set_t* set = &all->body->sets[0];
     CHECK(set->num_ranges == 1 && set->ranges[0] == 0 && set->ranges[1] == UINT32_MAX, "the ranges");
     CHECK(set->ascii[0] == UINT32_MAX && set->ascii[3] == UINT32_MAX, "the ASCII characters");
     check_search(all, 0, "the set of all the codes");
@@ -167,14 +169,14 @@ static void test_heads_of_schemes(const void* arg) {
     if (first != NULL && second != NULL) {
       for (unsigned b = 0; b < 256; b++) {
         CHECK_EQ(
-          first->heads[b],
+          first->body->heads[b],
           !nk_scheme_can_be_non_first_byte(s, (uint8_t)b),
           "%s: the head %02X",
           test_encodings[e].name,
           b
         );
       }
-      CHECK_EQ(first->heads == second->heads, shared_heads(s), "%s: shared heads", test_encodings[e].name);
+      CHECK_EQ(first->body->heads == second->body->heads, shared_heads(s), "%s: shared heads", test_encodings[e].name);
     }
     nk_program_free(first);
     nk_program_free(second);

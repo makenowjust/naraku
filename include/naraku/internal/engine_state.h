@@ -112,7 +112,7 @@ typedef struct {
   bool active;
   size_t countdown;
   size_t visits;
-  const nk_program_t* prog;
+  const ink_program_body_t* prog;
   const uint8_t* str;
   size_t len;
   size_t begin;
@@ -136,7 +136,7 @@ typedef struct {
 typedef struct {
   ink_absence_table_t* tables;
   size_t cap;
-  const nk_program_t* prog;
+  const ink_program_body_t* prog;
   const uint8_t* str;
   size_t len;
   size_t start;
@@ -197,12 +197,18 @@ struct nk_matching_state {
   ink_memo_table_t memo;
   ink_absences_t absences;
   ink_engine_t engine;
+  /** The program of the matching, whose body it runs. */
+  const nk_program_t* program;
+  /** Whether the matching has upgraded and starts again, before the deadline of the fast compile. */
+  bool keeps_deadline;
+  /** Whether the matching has upgraded and starts again after the fast compile reached its places too often. */
+  bool memo_from_start;
   ink_pike_buffers_t pike;
   ink_dfa_t dfas[2];
   size_t dfa_limit;
   uint32_t engines_used;
-  /** `vm_fingerprint` tells `vm_prog` from another program at its address. */
-  const nk_program_t* vm_prog;
+  /** `vm_fingerprint` tells `vm_prog` from another body at its address. */
+  const ink_program_body_t* vm_prog;
   uint64_t vm_fingerprint;
   ink_reg_layout_t vm_layout;
 };
@@ -216,7 +222,7 @@ nk_error_t
 ink_matching_state_graphemes(nk_matching_state_t* state, nk_charset_mode_t m, size_t len, nk_grapheme_cache_t** out);
 
 nk_error_t ink_vm_match_at(
-  const nk_program_t* prog,
+  const ink_program_body_t* prog,
   nk_matching_state_t* state,
   const uint8_t* str,
   size_t len,
@@ -228,7 +234,7 @@ nk_error_t ink_vm_match_at(
 );
 
 nk_error_t ink_vm_search(
-  const nk_program_t* prog,
+  const ink_program_body_t* prog,
   nk_matching_state_t* state,
   const uint8_t* str,
   size_t len,

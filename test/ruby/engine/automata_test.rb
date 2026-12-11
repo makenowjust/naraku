@@ -109,6 +109,7 @@ module EngineAutomataTest
   def test_by_the_automata
     [*CASES, *JUMPS, *CAPTURES, *CLASSES].each do |enc, pattern, strings|
       vm = new_regexp(pattern.b, enc)
+      vm.program(enc).upgrade
       vm.engine = :backtrack
       ENGINES.each do |engine|
         regexp = new_regexp(pattern.b, enc)
@@ -121,6 +122,7 @@ module EngineAutomataTest
   def test_by_a_small_dfa
     CASES.each do |enc, pattern, strings|
       vm = new_regexp(pattern.b, enc)
+      vm.program(enc).upgrade
       vm.engine = :backtrack
       regexp = new_regexp(pattern.b, enc)
       regexp.engine = :dfa

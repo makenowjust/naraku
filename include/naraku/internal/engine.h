@@ -21,6 +21,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+typedef struct ink_program_body ink_program_body_t;
+
 typedef struct {
   uint32_t words[2];
 } ink_insn_t;
@@ -346,14 +348,52 @@ typedef struct {
   const nk_match_options_t* match_options;
   /** Made by the compiler: the verifier checks it only in the builds with the assertions. */
   bool compiled;
+  /** Without the prefilter, the automata and the memo locations of its full compile. */
+  bool fast_compile;
+  /** Of a fast compile: the memo places, whose visits count down to its full compile as to the memo table. */
+  size_t num_places;
 } ink_program_desc_t;
+
+/**
+ * What makes the full compile of a fast compile from `source`, which the
+ * compiler gives the fast compile: `size` is the bytes of `source`, and
+ * `free` frees it with the program.
+ */
+typedef struct {
+  nk_error_t (*compile)(
+    const void* source,
+    const nk_encoding_t* enc,
+    nk_encoding_cache_t* cache,
+    ink_program_body_t** out
+  );
+  size_t (*size)(const void* source);
+  void (*free)(void* source);
+} ink_full_compile_ops_t;
+
+#if defined(__GNUC__) || defined(__clang__) || defined(_MSC_VER)
+/** Whether the compiler makes fast compiles, whose full compiles the threads share by atomic pointers. */
+#define INK_FAST_COMPILE 1
+#else
+#define INK_FAST_COMPILE 0
+#endif
+
+/**
+ * What the virtual machine returns when a fast compile has reached its
+ * memo places as many times as its full compile would start the memo table:
+ * the matching upgrades and starts again.
+ */
+#define INK_ERR_UPGRADE_NEEDED ((nk_error_t)199)
 
 #define INK_NO_MEMO INK_SLOT_A_MAX
 
 #define INK_MEMO_MAX_KEYS UINT32_MAX
 
 /** The sources of the engine read it; the others take the functions below. */
-struct nk_program {
+/**
+ * The body of a program, what its matchings read, which an upgrade replaces:
+ * the encoding and the number of the groups are those of the program.
+ */
+struct ink_program_body {
   const nk_encoding_t* enc;
   /** Those of the program, then SEARCH_NEXT and NO_MATCH, the bottom choices of the tries, and RUN_BACK. */
   ink_insn_t* insns;
@@ -392,7 +432,10 @@ struct nk_program {
   /** The keys in the bits of the memo table for each position; those of the locations with groups are after them. */
   size_t memo_keys;
   size_t memo_all_keys;
-  /** `memo_all_keys`, with a dependency on the iterations left counted as one on the number of the iterations. */
+  /**
+   * `memo_all_keys`, with a dependency on the iterations left counted as one on
+   * the number of the iterations; the memo places of a fast compile.
+   */
   size_t memo_countdown_keys;
   /** Whether an instruction reads the groups set at a depth of the calls. */
   bool has_levels;
@@ -434,25 +477,63 @@ struct nk_program {
   ink_nfa_t reverse_nfa;
   ink_alphabet_t alphabet;
   uint32_t* class_codes;
-  nk_match_limits_t match_limits;
-  nk_match_options_t match_options;
   /** `num_shortest_matches` of them. */
   ink_absence_t* absences;
   /** NULL if no absence operator has automata; freed with this one. */
-  struct nk_program* absences_program;
-  /** Tells the program from another one made at its address after it was freed. */
+  struct ink_program_body* absences_data;
+  bool fast_compile;
+  /** Tells the body from another body made at its address after it was freed. */
   uint64_t fingerprint;
   size_t size;
-  /** Only in a program with a DFA. */
+  /** Only in a body with a DFA. */
   uint16_t ascii_classes[];
 };
 
-static inline const uint8_t* ink_str_bytes(const nk_program_t* prog, size_t i) {
+struct nk_program {
+  const nk_encoding_t* enc;
+  size_t num_captures;
+  nk_match_limits_t match_limits;
+  nk_match_options_t match_options;
+  /** Read and set atomically: an upgrade replaces the body of the fast compile with that of the full compile. */
+  ink_program_body_t* body;
+  /** The body of the fast compile after an upgrade, which the matchings begun before it may read; freed with this one.
+   */
+  ink_program_body_t* fast_compile_body;
+  /** NULL if a fast compile cannot make its full compile. */
+  const ink_full_compile_ops_t* full_compile_ops;
+  void* full_compile_source;
+  /** The ticks that the matchings by a fast compile have taken, added atomically. */
+  size_t accumulated_ticks;
+};
+
+static inline const uint8_t* ink_str_bytes(const ink_program_body_t* prog, size_t i) {
   return prog->str_bytes + prog->strs[i].offset;
 }
 
 /** Copies `desc`, and returns `NK_ERR_INVALID_PROGRAM` if the verifier rejects it. */
 nk_error_t ink_program_new(const nk_encoding_t* enc, const ink_program_desc_t* desc, nk_program_t** out);
+
+/** The body of `prog`, which the caller takes over; frees the rest of `prog`, which has not upgraded. */
+ink_program_body_t* ink_program_release_body(nk_program_t* prog);
+
+/** Gives a fast compile what makes its full compile; `source` is freed with the program. */
+void ink_program_set_full_compile_ops(nk_program_t* prog, const ink_full_compile_ops_t* compiler, void* source);
+
+/**
+ * Upgrades `prog` to the body of its full compile, made with `cache` (or a
+ * cache of its own if it is NULL) at the first upgrade and then shared by the
+ * threads; the body of `prog` if it is not a fast compile or has no compiler.
+ */
+nk_error_t ink_program_upgrade(const nk_program_t* prog, nk_encoding_cache_t* cache, const ink_program_body_t** out);
+
+/** Adds `ticks` to those of a fast compile, from any thread. */
+void ink_program_add_ticks(const nk_program_t* prog, size_t ticks);
+
+/** The ticks that the matchings by a fast compile have taken, from any thread. */
+size_t ink_program_accumulated_ticks(const nk_program_t* prog);
+
+/** The body that a matching of `prog` begins by, read atomically. */
+const ink_program_body_t* ink_program_body(const nk_program_t* prog);
 
 size_t ink_insn_count(void);
 
@@ -500,9 +581,9 @@ void ink_matching_state_set_engine(nk_matching_state_t* state, ink_engine_t engi
 /** The bit `1 << engine` for each engine that ran a part of the last matching. */
 uint32_t ink_matching_state_engines_used(const nk_matching_state_t* state);
 
-bool ink_program_has_nfa(const nk_program_t* prog);
+bool ink_program_has_nfa(const ink_program_body_t* prog);
 
-bool ink_program_has_dfa(const nk_program_t* prog);
+bool ink_program_has_dfa(const ink_program_body_t* prog);
 
 const char* ink_nfa_op_name(size_t op);
 
@@ -513,6 +594,7 @@ const char* ink_nfa_op_name(size_t op);
 nk_error_t ink_search_again(
   const nk_program_t* prog,
   nk_matching_state_t* state,
+  nk_encoding_cache_t* cache,
   const uint8_t* str,
   size_t len,
   size_t start,
@@ -525,6 +607,7 @@ nk_error_t ink_search_again(
 nk_error_t ink_match_at(
   const nk_program_t* prog,
   nk_matching_state_t* state,
+  nk_encoding_cache_t* cache,
   const uint8_t* str,
   size_t len,
   size_t pos,

@@ -72,14 +72,22 @@ static void fit_stacks(nk_matching_state_t* state) {
   ink_memo_stop(state);
 }
 
-static void begin_matching(const nk_program_t* prog, nk_matching_state_t* state) {
-  const nk_match_limits_t* limits = state->has_limits ? &state->limits : &prog->match_limits;
+static void begin_check(nk_matching_state_t* state, const nk_match_limits_t* limits) {
+  if (state->keeps_deadline) {
+    state->keeps_deadline = false;
+  } else {
+    ink_check_begin(&state->check, limits->match_timeout_ns);
+  }
+}
+
+static void begin_matching(const ink_program_body_t* prog, nk_matching_state_t* state) {
+  const nk_match_limits_t* limits = state->has_limits ? &state->limits : &state->program->match_limits;
   state->stack_limit = limits->max_match_stack_size;
   fit_stacks(state);
   state->memo.limit = limits->max_memo_table_size;
   state->dfa_limit = limits->max_dfa_cache_size;
-  ink_check_begin(&state->check, limits->match_timeout_ns);
-  const nk_match_options_t* options = state->has_options ? &state->options : &prog->match_options;
+  begin_check(state, limits);
+  const nk_match_options_t* options = state->has_options ? &state->options : &state->program->match_options;
   switch (options->memo_table) {
     case NK_MEMO_TABLE_STRATEGY_KEEP_ALL:
       state->memo.keeps = true;
@@ -210,16 +218,45 @@ nk_error_t ink_matching_state_grow(const nk_matching_state_t* state, void** item
 
 #define ENGINE_BIT(engine) (UINT32_C(1) << (engine))
 
-static bool by_pike(const nk_program_t* prog, const nk_matching_state_t* state) {
+static bool by_pike(const ink_program_body_t* prog, const nk_matching_state_t* state) {
   return state->engine == INK_ENGINE_PIKE && prog->nfa.num_states > 0;
 }
 
-static bool by_vm(const nk_program_t* prog, const nk_matching_state_t* state) {
+static bool by_vm(const ink_program_body_t* prog, const nk_matching_state_t* state) {
   return !prog->no_backtrack || state->engine == INK_ENGINE_BACKTRACK;
 }
 
-static nk_error_t pike_search(
+// A fast compile runs only on a short string, by the virtual machine,
+// without the memo table, until the matchings have taken too many ticks; 0
+// for either option upgrades it at the start.
+static bool upgrades(const nk_program_t* prog, const nk_matching_state_t* state, size_t len) {
+  const nk_match_options_t* options = state->has_options ? &state->options : &prog->match_options;
+  return options->upgrade_len == 0 || options->upgrade_ticks == 0 || len > options->upgrade_len ||
+         state->engine == INK_ENGINE_PIKE || state->engine == INK_ENGINE_DFA || state->memo.mode == INK_MEMO_ALWAYS ||
+         ink_program_accumulated_ticks(prog) > options->upgrade_ticks;
+}
+
+// The body that a matching of `prog` begins by.
+static nk_error_t body_for(
   const nk_program_t* prog,
+  nk_matching_state_t* state,
+  nk_encoding_cache_t* cache,
+  size_t len,
+  const ink_program_body_t** out
+) {
+  state->program = prog;
+  state->keeps_deadline = false;
+  state->memo_from_start = false;
+  const ink_program_body_t* body = ink_program_body(prog);
+  if (body->fast_compile && upgrades(prog, state, len)) {
+    return ink_program_upgrade(prog, cache, out);
+  }
+  *out = body;
+  return NK_SUCCESS;
+}
+
+static nk_error_t pike_search(
+  const ink_program_body_t* prog,
   nk_matching_state_t* state,
   const uint8_t* str,
   size_t len,
@@ -246,7 +283,7 @@ static nk_error_t pike_search(
 }
 
 static nk_error_t vm_match_at(
-  const nk_program_t* prog,
+  const ink_program_body_t* prog,
   nk_matching_state_t* state,
   const uint8_t* str,
   size_t len,
@@ -260,7 +297,7 @@ static nk_error_t vm_match_at(
   return ink_vm_match_at(prog, state, str, len, pos, begin_of_matching, again, match, matched);
 }
 
-static bool by_dfa(const nk_program_t* prog, const nk_matching_state_t* state, bool anchored) {
+static bool by_dfa(const ink_program_body_t* prog, const nk_matching_state_t* state, bool anchored) {
   switch (state->engine) {
     case INK_ENGINE_AUTO:
       return anchored ? prog->auto_dfa_match : prog->auto_dfa_search;
@@ -273,7 +310,7 @@ static bool by_dfa(const nk_program_t* prog, const nk_matching_state_t* state, b
 
 // `*done` is false if the DFA gave up.
 static nk_error_t dfa_search(
-  const nk_program_t* prog,
+  const ink_program_body_t* prog,
   nk_matching_state_t* state,
   const uint8_t* str,
   size_t len,
@@ -330,7 +367,7 @@ static nk_error_t dfa_search(
 }
 
 static nk_error_t match_from(
-  const nk_program_t* prog,
+  const ink_program_body_t* prog,
   nk_matching_state_t* state,
   const uint8_t* str,
   size_t len,
@@ -356,8 +393,8 @@ static nk_error_t match_from(
   return vm_match_at(prog, state, str, len, pos, begin_of_matching, again, match, matched);
 }
 
-nk_error_t ink_match_at(
-  const nk_program_t* prog,
+static nk_error_t match_at(
+  const ink_program_body_t* prog,
   nk_matching_state_t* state,
   const uint8_t* str,
   size_t len,
@@ -374,10 +411,35 @@ nk_error_t ink_match_at(
   return match_from(prog, state, str, len, pos, begin_of_matching, false, match, matched);
 }
 
+nk_error_t ink_match_at(
+  const nk_program_t* prog,
+  nk_matching_state_t* state,
+  nk_encoding_cache_t* cache,
+  const uint8_t* str,
+  size_t len,
+  size_t pos,
+  size_t begin_of_matching,
+  nk_match_t* match,
+  bool* matched
+) {
+  const ink_program_body_t* by;
+  nk_error_t err = body_for(prog, state, cache, len, &by);
+  if (err == NK_SUCCESS) {
+    err = match_at(by, state, str, len, pos, begin_of_matching, match, matched);
+  }
+  if (err != INK_ERR_UPGRADE_NEEDED) {
+    return err;
+  }
+  err = ink_program_upgrade(prog, cache, &by);
+  state->keeps_deadline = true;
+  state->memo_from_start = true;
+  return err != NK_SUCCESS ? err : match_at(by, state, str, len, pos, begin_of_matching, match, matched);
+}
+
 // The stacks, the memo table and the DFA are not used, so only the check
 // begins.
 static nk_error_t literal_search(
-  const nk_program_t* prog,
+  const ink_program_body_t* prog,
   nk_matching_state_t* state,
   const uint8_t* str,
   size_t len,
@@ -385,8 +447,8 @@ static nk_error_t literal_search(
   nk_match_t* match,
   bool* matched
 ) {
-  const nk_match_limits_t* limits = state->has_limits ? &state->limits : &prog->match_limits;
-  ink_check_begin(&state->check, limits->match_timeout_ns);
+  const nk_match_limits_t* limits = state->has_limits ? &state->limits : &state->program->match_limits;
+  begin_check(state, limits);
   state->engines_used = 0;
   ink_prefilter_cursor_t cursor = {.check = &state->check, .scan_left = INK_CHECK_SCAN_BYTES, .err = NK_SUCCESS};
   size_t known = start;
@@ -416,7 +478,7 @@ static nk_error_t literal_search(
 }
 
 static nk_error_t grapheme_search(
-  const nk_program_t* prog,
+  const ink_program_body_t* prog,
   nk_matching_state_t* state,
   const uint8_t* str,
   size_t len,
@@ -441,12 +503,12 @@ static nk_error_t grapheme_search(
   return NK_SUCCESS;
 }
 
-static bool by_no_engine(const nk_program_t* prog, const nk_matching_state_t* state) {
+static bool by_no_engine(const ink_program_body_t* prog, const nk_matching_state_t* state) {
   return (prog->literal_search || prog->grapheme_search) && state->engine == INK_ENGINE_AUTO;
 }
 
 static nk_error_t search_by_no_engine(
-  const nk_program_t* prog,
+  const ink_program_body_t* prog,
   nk_matching_state_t* state,
   const uint8_t* str,
   size_t len,
@@ -463,7 +525,7 @@ static nk_error_t search_by_no_engine(
 // Keeps the records of the memo table if `again`; tells only whether a match
 // exists if `exists`.
 static nk_error_t search(
-  const nk_program_t* prog,
+  const ink_program_body_t* prog,
   nk_matching_state_t* state,
   const uint8_t* str,
   size_t len,
@@ -491,49 +553,87 @@ static nk_error_t search(
   return ink_vm_search(prog, state, str, len, start, begin_of_matching, again, match, matched);
 }
 
+static nk_error_t search_from(
+  const ink_program_body_t* prog,
+  nk_matching_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t begin_of_matching,
+  bool again,
+  bool exists,
+  nk_match_t* match,
+  bool* matched
+) {
+  *matched = false;
+  if (start > len || (!again && len < prog->prefilter.min_len)) {
+    return NK_SUCCESS;
+  }
+  if (by_no_engine(prog, state)) {
+    return search_by_no_engine(prog, state, str, len, start, match, matched);
+  }
+  begin_matching(prog, state);
+  return search(prog, state, str, len, start, begin_of_matching, again, exists, match, matched);
+}
+
+static nk_error_t search_by_program(
+  const nk_program_t* prog,
+  nk_matching_state_t* state,
+  nk_encoding_cache_t* cache,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t begin_of_matching,
+  bool again,
+  bool exists,
+  nk_match_t* match,
+  bool* matched
+) {
+  const ink_program_body_t* by;
+  nk_error_t err = body_for(prog, state, cache, len, &by);
+  if (err == NK_SUCCESS) {
+    err = search_from(by, state, str, len, start, begin_of_matching, again, exists, match, matched);
+  }
+  if (err != INK_ERR_UPGRADE_NEEDED) {
+    return err;
+  }
+  err = ink_program_upgrade(prog, cache, &by);
+  state->keeps_deadline = true;
+  state->memo_from_start = true;
+  return err != NK_SUCCESS ? err
+                           : search_from(by, state, str, len, start, begin_of_matching, again, exists, match, matched);
+}
+
 nk_error_t nk_search(
   const nk_program_t* program,
   nk_matching_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
   size_t start,
   nk_match_t* match,
   bool* out_matched
 ) {
-  *out_matched = false;
-  if (start > len || len < program->prefilter.min_len) {
-    return NK_SUCCESS;
-  }
-  if (by_no_engine(program, state)) {
-    return search_by_no_engine(program, state, str, len, start, match, out_matched);
-  }
-  begin_matching(program, state);
-  return search(program, state, str, len, start, start, false, false, match, out_matched);
+  return search_by_program(program, state, encoding_cache, str, len, start, start, false, false, match, out_matched);
 }
 
 nk_error_t nk_search_exists(
   const nk_program_t* program,
   nk_matching_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
   size_t start,
   nk_match_t* match,
   bool* out_matched
 ) {
-  *out_matched = false;
-  if (start > len || len < program->prefilter.min_len) {
-    return NK_SUCCESS;
-  }
-  if (by_no_engine(program, state)) {
-    return search_by_no_engine(program, state, str, len, start, match, out_matched);
-  }
-  begin_matching(program, state);
-  return search(program, state, str, len, start, start, false, true, match, out_matched);
+  return search_by_program(program, state, encoding_cache, str, len, start, start, false, true, match, out_matched);
 }
 
 nk_error_t ink_search_again(
   const nk_program_t* prog,
   nk_matching_state_t* state,
+  nk_encoding_cache_t* cache,
   const uint8_t* str,
   size_t len,
   size_t start,
@@ -541,32 +641,26 @@ nk_error_t ink_search_again(
   nk_match_t* match,
   bool* matched
 ) {
-  *matched = false;
-  if (start > len) {
-    return NK_SUCCESS;
-  }
-  if (by_no_engine(prog, state)) {
-    return search_by_no_engine(prog, state, str, len, start, match, matched);
-  }
-  begin_matching(prog, state);
-  return search(prog, state, str, len, start, begin_of_matching, true, false, match, matched);
+  return search_by_program(prog, state, cache, str, len, start, begin_of_matching, true, false, match, matched);
 }
 
 nk_error_t nk_match_at(
   const nk_program_t* program,
   nk_matching_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
   size_t pos,
   nk_match_t* match,
   bool* out_matched
 ) {
-  return ink_match_at(program, state, str, len, pos, pos, match, out_matched);
+  return ink_match_at(program, state, encoding_cache, str, len, pos, pos, match, out_matched);
 }
 
 nk_error_t nk_search_next(
   const nk_program_t* program,
   nk_matching_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
   const uint8_t* str,
   size_t len,
   const nk_match_t* previous,
@@ -584,7 +678,7 @@ nk_error_t nk_search_next(
     start += nk_scheme_next(program->enc->scheme, str + end, len - end).len;
   }
   for (;;) {
-    nk_error_t err = ink_search_again(program, state, str, len, start, end, match, out_matched);
+    nk_error_t err = ink_search_again(program, state, encoding_cache, str, len, start, end, match, out_matched);
     if (err != NK_SUCCESS || !*out_matched || match->captures[0] != begin || match->captures[1] != end) {
       return err;
     }
@@ -605,7 +699,7 @@ nk_error_t nk_search_next(
 #define BACK_TRIES_BEFORE_DFA 16
 
 typedef struct {
-  const nk_program_t* prog;
+  const ink_program_body_t* prog;
   nk_matching_state_t* state;
   const uint8_t* str;
   size_t len;
@@ -737,7 +831,7 @@ static nk_error_t back_prev(back_cursor_t* c, size_t pos, size_t* out_pos) {
 }
 
 static bool back_may_begin(const back_cursor_t* c, size_t pos) {
-  const nk_program_t* prog = c->prog;
+  const ink_program_body_t* prog = c->prog;
   if (prog->prefilter_table[pos < c->len ? c->str[pos] : INK_PEEK_SIZE - 1] == 0) {
     return false;
   }
@@ -745,7 +839,7 @@ static bool back_may_begin(const back_cursor_t* c, size_t pos) {
          ink_line_head_at(prog, c->s, c->ascii, c->str, c->len, pos);
 }
 
-static bool back_has_needle(const nk_program_t* prog) {
+static bool back_has_needle(const ink_program_body_t* prog) {
   ink_prefilter_kind_t kind = prog->prefilter.kind;
   return kind == INK_PREFILTER_LITERAL || kind == INK_PREFILTER_SETS || kind == INK_PREFILTER_LITERALS;
 }
@@ -772,7 +866,7 @@ static nk_error_t back_needle_target(back_cursor_t* c, size_t pos, size_t* targe
   return NK_SUCCESS;
 }
 
-static size_t back_dfa_after(const nk_program_t* prog, const nk_matching_state_t* state) {
+static size_t back_dfa_after(const ink_program_body_t* prog, const nk_matching_state_t* state) {
   ink_prefilter_kind_t kind = prog->prefilter.kind;
   if (prog->alphabet.num_classes == 0 || kind == INK_PREFILTER_BEGIN_STRING || kind == INK_PREFILTER_BEGIN_MATCHING) {
     return SIZE_MAX;
@@ -815,8 +909,8 @@ static nk_error_t back_by_dfa(back_cursor_t* c, size_t* pos, bool* none) {
   return NK_SUCCESS;
 }
 
-nk_error_t nk_search_backward(
-  const nk_program_t* program,
+static nk_error_t search_backward(
+  const ink_program_body_t* program,
   nk_matching_state_t* state,
   const uint8_t* str,
   size_t len,
@@ -906,4 +1000,28 @@ nk_error_t nk_search_backward(
     }
   }
   return NK_SUCCESS;
+}
+
+nk_error_t nk_search_backward(
+  const nk_program_t* program,
+  nk_matching_state_t* state,
+  nk_encoding_cache_t* encoding_cache,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  nk_match_t* match,
+  bool* out_matched
+) {
+  const ink_program_body_t* by;
+  nk_error_t err = body_for(program, state, encoding_cache, len, &by);
+  if (err == NK_SUCCESS) {
+    err = search_backward(by, state, str, len, start, match, out_matched);
+  }
+  if (err != INK_ERR_UPGRADE_NEEDED) {
+    return err;
+  }
+  err = ink_program_upgrade(program, encoding_cache, &by);
+  state->keeps_deadline = true;
+  state->memo_from_start = true;
+  return err != NK_SUCCESS ? err : search_backward(by, state, str, len, start, match, out_matched);
 }

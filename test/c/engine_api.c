@@ -3,6 +3,7 @@
 #include <naraku/engine.h>
 #include <naraku/syntax.h>
 #include <naraku/internal/engine.h>
+#include <naraku/internal/engine_state.h>
 
 #include <stdlib.h>
 #include <string.h>
@@ -370,14 +371,14 @@ static void test_successive_matches(const void* arg) {
     size_t captures[4];
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched;
-    nk_error_t err = nk_search(program, state, str, len, 0, &match, &matched);
+    nk_error_t err = nk_search(program, state, cache, str, len, 0, &match, &matched);
     size_t found = 0;
     while (err == NK_SUCCESS && matched && found < MAX_MATCHES) {
       if (found < c->num_matches) {
         CHECK(memcmp(captures, c->ranges[found], n * sizeof(size_t)) == 0, "/%s/: the match %zu", c->source, found);
       }
       found++;
-      err = nk_search_next(program, state, str, len, &match, &match, &matched);
+      err = nk_search_next(program, state, cache, str, len, &match, &match, &matched);
     }
     CHECK_EQ(err, NK_SUCCESS, "/%s/", c->source);
     CHECK_EQ(found, c->num_matches, "/%s/: the matches", c->source);
@@ -390,6 +391,7 @@ static void test_successive_matches(const void* arg) {
 static void check_search(
   const nk_program_t* program,
   nk_matching_state_t* state,
+  nk_encoding_cache_t* cache,
   const nk_match_t* previous,
   const size_t* expected,
   size_t n,
@@ -399,8 +401,8 @@ static void check_search(
   size_t captures[8];
   nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = false;
-  nk_error_t err = previous == NULL ? nk_search(program, state, str, 7, 0, &match, &matched)
-                                    : nk_search_next(program, state, str, 7, previous, &match, &matched);
+  nk_error_t err = previous == NULL ? nk_search(program, state, cache, str, 7, 0, &match, &matched)
+                                    : nk_search_next(program, state, cache, str, 7, previous, &match, &matched);
   CHECK_EQ(err, NK_SUCCESS, "%s", what);
   CHECK(matched && memcmp(captures, expected, n * sizeof(size_t)) == 0, "%s", what);
 }
@@ -419,10 +421,10 @@ static void test_programs_in_turn(const void* arg) {
     size_t next_word[2] = {4, 7};
     nk_match_t previous_groups = {.captures = first_groups, .tried_at = 0};
     nk_match_t previous_word = {.captures = first_word, .tried_at = 0};
-    check_search(word, state, NULL, first_word, 2, "the first word");
-    check_search(groups, state, NULL, first_groups, 8, "the first match of the groups");
-    check_search(word, state, &previous_word, next_word, 2, "the next word");
-    check_search(groups, state, &previous_groups, next_groups, 8, "the next match of the groups");
+    check_search(word, state, cache, NULL, first_word, 2, "the first word");
+    check_search(groups, state, cache, NULL, first_groups, 8, "the first match of the groups");
+    check_search(word, state, cache, &previous_word, next_word, 2, "the next word");
+    check_search(groups, state, cache, &previous_groups, next_groups, 8, "the next match of the groups");
     for (size_t i = 0; i < 4; i++) {
       nk_program_free(groups);
       groups = compile(i % 2 == 0 ? "(?>(\\w))" : "(?>(\\w)(\\w)(\\w))", nk_pattern_options_default(), cache);
@@ -433,6 +435,7 @@ static void test_programs_in_turn(const void* arg) {
       check_search(
         groups,
         state,
+        cache,
         NULL,
         i % 2 == 0 ? one_group : first_groups,
         i % 2 == 0 ? 4 : 8,
@@ -457,12 +460,245 @@ static void test_match_at(const void* arg) {
     size_t captures[2];
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched;
-    CHECK_EQ(nk_match_at(program, state, str, 3, 1, &match, &matched), NK_SUCCESS, "nk_match_at");
+    CHECK_EQ(nk_match_at(program, state, cache, str, 3, 1, &match, &matched), NK_SUCCESS, "nk_match_at");
     CHECK(matched && captures[0] == 1 && captures[1] == 2 && match.tried_at == 1, "the match at 1");
-    CHECK_EQ(nk_match_at(program, state, str, 3, 0, &match, &matched), NK_SUCCESS, "nk_match_at");
+    CHECK_EQ(nk_match_at(program, state, cache, str, 3, 0, &match, &matched), NK_SUCCESS, "nk_match_at");
     CHECK(!matched, "no match at 0");
-    CHECK_EQ(nk_search(program, state, str, 3, 0, &match, &matched), NK_SUCCESS, "nk_search");
+    CHECK_EQ(nk_search(program, state, cache, str, 3, 0, &match, &matched), NK_SUCCESS, "nk_search");
     CHECK(!matched, "`\\G` at the start of the search");
+  }
+  nk_program_free(program);
+  nk_matching_state_free(state);
+  nk_encoding_cache_free(cache);
+}
+
+// The matching upgrades the program, whose full compile it makes with a cache
+// of its own.
+static void test_no_encoding_cache(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  nk_matching_state_t* state = NULL;
+  CHECK_EQ(nk_matching_state_new(&state), NK_SUCCESS, "nk_matching_state_new");
+  nk_program_t* program =
+    cache != NULL ? compile("\\A(?:(a|ab|b)*c|(?:ab)*d)", nk_pattern_options_default(), cache) : NULL;
+  nk_encoding_cache_free(cache);
+  if (program != NULL && state != NULL) {
+    CHECK(ink_program_body(program)->fast_compile, "a fast compile");
+    const uint8_t str[] = "ababababababababababababababababd";
+    size_t len = sizeof(str) - 1;
+    size_t captures[4];
+    nk_match_t match = {.captures = captures, .tried_at = 0};
+    bool matched;
+    CHECK_EQ(nk_search(program, state, NULL, str, len, 0, &match, &matched), NK_SUCCESS, "nk_search");
+    CHECK(matched && captures[0] == 0 && captures[1] == len, "the match of the whole string");
+    CHECK(!ink_program_body(program)->fast_compile, "upgraded");
+  }
+  nk_program_free(program);
+  nk_matching_state_free(state);
+}
+
+// `abc` has no memo place, and each search ticks at each position it fails
+// from; the matching after the ticks past `upgrade_ticks` upgrades the program.
+static void test_upgrade_by_ticks(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  nk_matching_state_t* state = NULL;
+  CHECK_EQ(nk_matching_state_new(&state), NK_SUCCESS, "nk_matching_state_new");
+  nk_program_t* program = cache != NULL ? compile("abc", nk_pattern_options_default(), cache) : NULL;
+  if (program != NULL && state != NULL) {
+    CHECK(ink_program_body(program)->fast_compile, "a fast compile");
+    const uint8_t str[] = "xxxxxxxxxxxxxxxxab";
+    size_t captures[2];
+    nk_match_t match = {.captures = captures, .tried_at = 0};
+    bool matched = true;
+    size_t calls = 0;
+    while (ink_program_accumulated_ticks(program) <= NK_DEFAULT_UPGRADE_TICKS && calls <= NK_DEFAULT_UPGRADE_TICKS) {
+      CHECK(ink_program_body(program)->fast_compile, "the call %zu by the fast compile", calls);
+      CHECK_EQ(nk_search(program, state, cache, str, sizeof(str) - 1, 0, &match, &matched), NK_SUCCESS, "nk_search");
+      CHECK(!matched, "no match");
+      calls++;
+    }
+    CHECK(calls >= 2, "more calls than one by the fast compile");
+    CHECK(ink_program_body(program)->fast_compile, "not yet upgraded");
+    CHECK_EQ(nk_search(program, state, cache, str, sizeof(str) - 1, 0, &match, &matched), NK_SUCCESS, "nk_search");
+    CHECK(!ink_program_body(program)->fast_compile, "upgraded after %zu calls", calls);
+  }
+  nk_program_free(program);
+  nk_matching_state_free(state);
+  nk_encoding_cache_free(cache);
+}
+
+// A state that matched by the body of the fast compile runs the body of the
+// full compile after another state has upgraded the program, and keeps
+// nothing made for the body of the fast compile.
+static void test_state_after_upgrade(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  nk_matching_state_t* first = NULL;
+  nk_matching_state_t* second = NULL;
+  CHECK_EQ(nk_matching_state_new(&first), NK_SUCCESS, "nk_matching_state_new");
+  CHECK_EQ(nk_matching_state_new(&second), NK_SUCCESS, "nk_matching_state_new");
+  nk_program_t* program =
+    cache != NULL ? compile("\\A(?:(a|ab|b)*c|(?:ab)*d)", nk_pattern_options_default(), cache) : NULL;
+  if (program != NULL && first != NULL && second != NULL) {
+    const ink_program_body_t* fast = ink_program_body(program);
+    CHECK(fast->fast_compile, "a fast compile");
+    size_t captures[4];
+    nk_match_t match = {.captures = captures, .tried_at = 0};
+    bool matched;
+    const uint8_t short_str[] = "abc";
+    CHECK_EQ(nk_search(program, first, cache, short_str, 3, 0, &match, &matched), NK_SUCCESS, "the first search");
+    CHECK(matched && captures[0] == 0 && captures[1] == 3, "the match of the first search");
+    CHECK(first->vm_prog == fast, "the first state by the body of the fast compile");
+    const uint8_t long_str[] = "ababababababababababababababababd";
+    size_t len = sizeof(long_str) - 1;
+    CHECK_EQ(nk_search(program, second, cache, long_str, len, 0, &match, &matched), NK_SUCCESS, "the upgrade");
+    CHECK(matched && captures[0] == 0 && captures[1] == len, "the match of the upgrade");
+    const ink_program_body_t* full = ink_program_body(program);
+    CHECK(full != fast && !full->fast_compile, "the body of the full compile");
+    CHECK(program->fast_compile_body == fast, "the body of the fast compile kept");
+    CHECK(first->vm_prog == fast, "the first state not yet used again");
+    CHECK_EQ(nk_search(program, first, cache, long_str, len, 0, &match, &matched), NK_SUCCESS, "the first state again");
+    CHECK(matched && captures[0] == 0 && captures[1] == len, "the match of the first state again");
+    CHECK(first->vm_prog == full, "the first state by the body of the full compile");
+    CHECK(first->memo.prog == NULL || first->memo.prog == full, "the memo table of the first state");
+    CHECK(first->absences.prog == NULL || first->absences.prog == full, "the absences of the first state");
+    ink_matching_state_set_engine(first, INK_ENGINE_PIKE);
+    CHECK_EQ(nk_search(program, first, cache, long_str, len, 0, &match, &matched), NK_SUCCESS, "by the Pike VM");
+    CHECK(first->pike.classes_prog == NULL || first->pike.classes_prog == full, "the classes of the Pike VM");
+    ink_matching_state_set_engine(first, INK_ENGINE_DFA);
+    CHECK_EQ(nk_search(program, first, cache, long_str, len, 0, &match, &matched), NK_SUCCESS, "by the DFA");
+    for (size_t i = 0; i < 2; i++) {
+      CHECK(first->dfas[i].prog == NULL || first->dfas[i].prog == full, "the DFA %zu", i);
+    }
+  }
+  nk_program_free(program);
+  nk_matching_state_free(first);
+  nk_matching_state_free(second);
+  nk_encoding_cache_free(cache);
+}
+
+// Searches `str` for `abc` by `program`, and returns whether the search has
+// upgraded it.
+static bool
+search_upgrades(nk_program_t* program, nk_matching_state_t* state, nk_encoding_cache_t* cache, const char* str) {
+  size_t captures[2];
+  nk_match_t match = {.captures = captures, .tried_at = 0};
+  bool matched;
+  size_t len = strlen(str);
+  CHECK_EQ(
+    nk_search(program, state, cache, (const uint8_t*)str, len, 0, &match, &matched),
+    NK_SUCCESS,
+    "nk_search %s",
+    str
+  );
+  CHECK(matched == (len >= 3 && strcmp(str + len - 3, "abc") == 0), "the match in %s", str);
+  return !ink_program_body(program)->fast_compile;
+}
+
+// `upgrade_len` of the program, or of a matching, upgrades the program at the
+// start of a matching of a longer string.
+static void test_upgrade_len(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  nk_matching_state_t* state = NULL;
+  CHECK_EQ(nk_matching_state_new(&state), NK_SUCCESS, "nk_matching_state_new");
+  nk_pattern_options_t options = nk_pattern_options_default();
+  options.match_options.upgrade_len = 5;
+  nk_program_t* program = cache != NULL ? compile("abc", options, cache) : NULL;
+  if (program != NULL && state != NULL) {
+    CHECK(!search_upgrades(program, state, cache, "xxabc"), "no upgrade at the length 5");
+    CHECK(search_upgrades(program, state, cache, "xxxabc"), "an upgrade at the length 6");
+  }
+  nk_program_free(program);
+  program = cache != NULL ? compile("abc", nk_pattern_options_default(), cache) : NULL;
+  if (program != NULL && state != NULL) {
+    nk_match_options_t by_matching = nk_match_options_default();
+    by_matching.upgrade_len = 3;
+    nk_matching_state_set_match_options(state, &by_matching);
+    CHECK(!search_upgrades(program, state, cache, "abc"), "no upgrade at the length 3 of the matching");
+    CHECK(search_upgrades(program, state, cache, "xabc"), "an upgrade at the length 4 of the matching");
+    nk_matching_state_set_match_options(state, NULL);
+  }
+  nk_program_free(program);
+  nk_matching_state_free(state);
+  nk_encoding_cache_free(cache);
+}
+
+// 0 for `upgrade_len` or `upgrade_ticks` at the head of the pattern or in
+// the options of the compilation compiles the full compile from the start,
+// and 0 in the options of a matching upgrades the program at its start. A
+// setting at the head of the pattern replaces that option alone.
+static void test_upgrade_at_start(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  nk_matching_state_t* state = NULL;
+  CHECK_EQ(nk_matching_state_new(&state), NK_SUCCESS, "nk_matching_state_new");
+  static const char* const sources[] = {"(**upgrade_len=0)abc", "(**upgrade_ticks=0)abc"};
+  for (size_t i = 0; i < 2; i++) {
+    nk_program_t* program = cache != NULL ? compile(sources[i], nk_pattern_options_default(), cache) : NULL;
+    if (program != NULL) {
+      CHECK(!ink_program_body(program)->fast_compile, "the full compile of %s", sources[i]);
+    }
+    nk_program_free(program);
+  }
+  for (size_t i = 0; i < 2; i++) {
+    nk_pattern_options_t options = nk_pattern_options_default();
+    *(i == 0 ? &options.match_options.upgrade_len : &options.match_options.upgrade_ticks) = 0;
+    nk_program_t* program = cache != NULL ? compile("abc", options, cache) : NULL;
+    if (program != NULL) {
+      CHECK(!ink_program_body(program)->fast_compile, "the full compile by the option %zu", i);
+    }
+    nk_program_free(program);
+  }
+  nk_pattern_options_t options = nk_pattern_options_default();
+  options.match_options.upgrade_ticks = 9;
+  nk_program_t* program = cache != NULL ? compile("(**upgrade_len=7)abc", options, cache) : NULL;
+  if (program != NULL) {
+    CHECK(ink_program_body(program)->fast_compile, "a fast compile with the setting 7");
+    CHECK_EQ(nk_program_match_options(program)->upgrade_len, 7, "upgrade_len of the setting");
+    CHECK_EQ(nk_program_match_options(program)->upgrade_ticks, 9, "upgrade_ticks of the options");
+  }
+  nk_program_free(program);
+  for (size_t i = 0; i < 2 && state != NULL; i++) {
+    program = cache != NULL ? compile("abc", nk_pattern_options_default(), cache) : NULL;
+    if (program != NULL) {
+      nk_match_options_t by_matching = nk_match_options_default();
+      *(i == 0 ? &by_matching.upgrade_len : &by_matching.upgrade_ticks) = 0;
+      nk_matching_state_set_match_options(state, &by_matching);
+      CHECK(search_upgrades(program, state, cache, "abc"), "an upgrade by the option %zu of the first matching", i);
+      nk_matching_state_set_match_options(state, NULL);
+    }
+    nk_program_free(program);
+  }
+  nk_matching_state_free(state);
+  nk_encoding_cache_free(cache);
+}
+
+// `upgrade_ticks` of the program, or of a matching, upgrades the program after
+// the matchings have taken more ticks: the first search of `abc` takes some.
+static void test_upgrade_ticks(const void* arg) {
+  (void)arg;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  nk_matching_state_t* state = NULL;
+  CHECK_EQ(nk_matching_state_new(&state), NK_SUCCESS, "nk_matching_state_new");
+  nk_pattern_options_t options = nk_pattern_options_default();
+  options.match_options.upgrade_ticks = 1;
+  nk_program_t* program = cache != NULL ? compile("abc", options, cache) : NULL;
+  if (program != NULL && state != NULL) {
+    CHECK(!search_upgrades(program, state, cache, "xxxxab"), "no upgrade by the first search");
+    CHECK(search_upgrades(program, state, cache, "xxxxab"), "an upgrade by the second search");
+  }
+  nk_program_free(program);
+  program = cache != NULL ? compile("abc", nk_pattern_options_default(), cache) : NULL;
+  if (program != NULL && state != NULL) {
+    CHECK(!search_upgrades(program, state, cache, "xxxxab"), "no upgrade by the first search");
+    CHECK(!search_upgrades(program, state, cache, "xxxxab"), "no upgrade by the default upgrade_ticks");
+    nk_match_options_t by_matching = nk_match_options_default();
+    by_matching.upgrade_ticks = 1;
+    nk_matching_state_set_match_options(state, &by_matching);
+    CHECK(search_upgrades(program, state, cache, "xxxxab"), "an upgrade by upgrade_ticks of the matching");
+    nk_matching_state_set_match_options(state, NULL);
   }
   nk_program_free(program);
   nk_matching_state_free(state);
@@ -535,7 +771,7 @@ static void test_search_exists(const void* arg) {
       ink_matching_state_set_engine(state, engines[e]);
       for (int again = 0; again < 2; again++) {
         bool matched = !c->matches;
-        CHECK_EQ(nk_search(program, state, str, len, c->start, &match, &matched), NK_SUCCESS, "/%s/", c->source);
+        CHECK_EQ(nk_search(program, state, cache, str, len, c->start, &match, &matched), NK_SUCCESS, "/%s/", c->source);
         CHECK_EQ(
           matched,
           c->matches,
@@ -546,7 +782,12 @@ static void test_search_exists(const void* arg) {
           e
         );
         matched = !c->matches;
-        CHECK_EQ(nk_search_exists(program, state, str, len, c->start, &match, &matched), NK_SUCCESS, "/%s/", c->source);
+        CHECK_EQ(
+          nk_search_exists(program, state, cache, str, len, c->start, &match, &matched),
+          NK_SUCCESS,
+          "/%s/",
+          c->source
+        );
         CHECK_EQ(
           matched,
           c->matches,
@@ -867,7 +1108,11 @@ static void test_group_names(const void* arg) {
       nk_match_t match = {.captures = captures, .tried_at = 0};
       bool matched = false;
       const uint8_t* str = (const uint8_t*)matches[i].str;
-      CHECK_EQ(nk_search(program, state, str, strlen(matches[i].str), 0, &match, &matched), NK_SUCCESS, "nk_search");
+      CHECK_EQ(
+        nk_search(program, state, cache, str, strlen(matches[i].str), 0, &match, &matched),
+        NK_SUCCESS,
+        "nk_search"
+      );
       if (CHECK(matched, "a match of %s", matches[i].str)) {
         CHECK_EQ(nk_pattern_group_number(pattern, b, b + 1, &match), matches[i].num, "b in %s", matches[i].str);
       }
@@ -920,7 +1165,7 @@ static void check_backward(
   size_t captures[4];
   nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = true;
-  err = nk_search_backward(program, state, (const uint8_t*)str, len, c->start, &match, &matched);
+  err = nk_search_backward(program, state, cache, (const uint8_t*)str, len, c->start, &match, &matched);
   CHECK_EQ(err, NK_SUCCESS, "/%s/ from %zu", c->source, c->start);
   if (c->begin == NO_MATCH) {
     CHECK(!matched, "/%s/ from %zu: no match", c->source, c->start);
@@ -1008,6 +1253,12 @@ void engine_api_register(test_add_fn_t add) {
   add("engine_api/successive_matches", test_successive_matches, NULL);
   add("engine_api/programs_in_turn", test_programs_in_turn, NULL);
   add("engine_api/match_at", test_match_at, NULL);
+  add("engine_api/no_encoding_cache", test_no_encoding_cache, NULL);
+  add("engine_api/upgrade_by_ticks", test_upgrade_by_ticks, NULL);
+  add("engine_api/upgrade_len", test_upgrade_len, NULL);
+  add("engine_api/upgrade_ticks", test_upgrade_ticks, NULL);
+  add("engine_api/upgrade_at_start", test_upgrade_at_start, NULL);
+  add("engine_api/state_after_upgrade", test_state_after_upgrade, NULL);
   add("engine_api/search_exists", test_search_exists, NULL);
   add("engine_api/pattern_encodings", test_pattern_encodings, NULL);
   add("engine_api/matching_encodings", test_matching_encodings, NULL);

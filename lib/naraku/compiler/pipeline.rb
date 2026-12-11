@@ -9,6 +9,10 @@ module Naraku
     module Pipeline # :nodoc:
       Settings = Struct.new(
         :optimize, #: bool
+        # Without the automata and the memo locations, and with a prefilter of
+        # the first bytes alone, unless the pattern needs an automaton or the
+        # memo table.
+        :fast_compile, #: bool
         # In bytes.
         :max_nfa_size, #: usize
         :max_linear_memo_keys_per_char, #: u64
@@ -40,7 +44,10 @@ module Naraku
         :prefilter, #: Prefilter::fields
         :nfa, #: Automaton::nfa?
         :nfa_too_large, #: bool
-        :absences #: Automaton::absences?
+        :absences, #: Automaton::absences?
+        :fast_compile, #: bool
+        # The memo locations laid out, of a fast compile too.
+        :num_places #: usize
       )
 
       # The most units of the instructions, and of each part they refer to by
@@ -96,6 +103,8 @@ module Naraku
       #
       #: %a{stage} (IR ir, C::Encoding enc, C::EncodingCache encoding_cache, Settings settings) -> Lowered
       def lower(ir, enc, encoding_cache, settings)
+        return lower_fast_compile(ir, enc, encoding_cache, settings) if fast_compile?(settings)
+
         memo_locations = MemoLocations.new(ir)
         locations = memo_locations.locations
         memo_backward = memo_locations.backward?(locations)
@@ -104,7 +113,7 @@ module Naraku
         first_units = nil #: FirstBytes?
         first_units = FirstBytes.new(ir, enc, encoding_cache, true) if settings.optimize && FirstBytes.units?(enc)
         lowering = Lowering.new(ir, memo_locations.places, locations, first_bytes, settings.max_linear_memo_keys_per_char,
-                                settings.optimize)
+                                settings.optimize, false)
         lowering.lower_program(enc)
         memo = lowering.memoization
         prefilter = first_bytes.nil? ? Prefilter.none : Prefilter.of(ir, enc, first_bytes, first_units)
@@ -114,7 +123,30 @@ module Naraku
         absences = automaton.absences if ir.num_shortest_matches.positive?
         Lowered.new(lowering.insns, lowering.num_units, ir.strs, ir.fold_strs, ir.folds, ir.sets, ir.group_lists, ir.repeats,
                     lowering.repeat_exits, ir.num_atomics, ir.num_looks, ir.num_shortest_matches, ir.num_captures, memo,
-                    memo_backward, prefilter, nfa, automaton.too_large?, absences)
+                    memo_backward, prefilter, nfa, automaton.too_large?, absences, false, lowering.num_places)
+      end
+
+      #: (Settings settings) -> bool
+      def fast_compile?(settings) = settings.fast_compile && !settings.no_backtrack && !settings.must_be_memoizable
+
+      #: (IR ir, C::Encoding enc, C::EncodingCache encoding_cache, Settings settings) -> Lowered
+      def lower_fast_compile(ir, enc, encoding_cache, settings)
+        locations = {} #: Hash[usize, MemoLocations::location]
+        first_bytes = nil #: FirstBytes?
+        first_bytes = FirstBytes.new(ir, enc, encoding_cache, false) if settings.optimize
+        lowering = Lowering.new(ir, MemoLocations.places(ir), locations, first_bytes, settings.max_linear_memo_keys_per_char,
+                                settings.optimize, true)
+        lowering.lower_program(enc)
+        memo = [[], [], false] #: Lowering::memoization
+        prefilter = Prefilter.none
+        unless first_bytes.nil?
+          first_units = nil #: FirstBytes?
+          first_units = FirstBytes.new(ir, enc, encoding_cache, true) if FirstBytes.units?(enc)
+          prefilter = Prefilter.of_first_bytes(ir, first_bytes, first_units)
+        end
+        Lowered.new(lowering.insns, lowering.num_units, ir.strs, ir.fold_strs, ir.folds, ir.sets, ir.group_lists, ir.repeats,
+                    lowering.repeat_exits, ir.num_atomics, ir.num_looks, ir.num_shortest_matches, ir.num_captures, memo,
+                    false, prefilter, nil, false, nil, true, lowering.num_places)
       end
 
       #: (Lowered lowered, Settings settings) -> void

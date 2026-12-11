@@ -336,6 +336,11 @@ static nk_error_t search_in_new_state(const nk_program_t* prog, api_call_t call)
   if (err != NK_SUCCESS) {
     return err;
   }
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (cache == NULL) {
+    nk_matching_state_free(state);
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
   const size_t len = sizeof(api_subject);
   size_t captures[2 * 8];
   size_t next_captures[2 * 8];
@@ -345,25 +350,26 @@ static nk_error_t search_in_new_state(const nk_program_t* prog, api_call_t call)
   switch (call) {
     case API_SEARCH:
     case API_SEARCH_NEXT:
-      err = nk_search(prog, state, api_subject, len, 0, &match, &matched);
+      err = nk_search(prog, state, cache, api_subject, len, 0, &match, &matched);
       if (call == API_SEARCH_NEXT && err == NK_SUCCESS && matched) {
-        err = nk_search_next(prog, state, api_subject, len, &match, &next, &matched);
+        err = nk_search_next(prog, state, cache, api_subject, len, &match, &next, &matched);
       }
       break;
     case API_SEARCH_BACKWARD:
-      err = nk_search_backward(prog, state, api_subject, len, len, &match, &matched);
+      err = nk_search_backward(prog, state, cache, api_subject, len, len, &match, &matched);
       break;
     case API_SEARCH_EXISTS:
-      err = nk_search_exists(prog, state, api_subject, len, 0, &match, &matched);
+      err = nk_search_exists(prog, state, cache, api_subject, len, 0, &match, &matched);
       break;
     default:
-      err = nk_match_at(prog, state, api_subject, len, 3, &match, &matched);
+      err = nk_match_at(prog, state, cache, api_subject, len, 3, &match, &matched);
       break;
   }
   if (err == NK_SUCCESS && !matched) {
     fprintf(stderr, "no match by the API\n");
     abort();
   }
+  nk_encoding_cache_free(cache);
   nk_matching_state_free(state);
   return err;
 }
@@ -402,19 +408,25 @@ static nk_error_t search_by(const nk_program_t* prog, ink_engine_t engine, ink_m
   if (err != NK_SUCCESS) {
     return err;
   }
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (cache == NULL) {
+    nk_matching_state_free(state);
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
   ink_matching_state_set_engine(state, engine);
   ink_matching_state_set_memo_mode(state, memo);
   size_t captures[2 * 8];
   nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = false;
-  err = nk_search(prog, state, subject, sizeof(subject), 0, &match, &matched);
+  err = nk_search(prog, state, cache, subject, sizeof(subject), 0, &match, &matched);
   if (err == NK_SUCCESS) {
-    err = ink_search_again(prog, state, subject, sizeof(subject), 1, 0, &match, &matched);
+    err = ink_search_again(prog, state, cache, subject, sizeof(subject), 1, 0, &match, &matched);
   }
   if (err == NK_SUCCESS && !matched) {
     fprintf(stderr, "no match\n");
     abort();
   }
+  nk_encoding_cache_free(cache);
   nk_matching_state_free(state);
   return err;
 }
@@ -427,6 +439,51 @@ static nk_error_t match(void) {
   if (err == NK_SUCCESS) {
     err = search_by(automata, INK_ENGINE_DFA, INK_MEMO_NEVER);
   }
+  return err;
+}
+
+static uint8_t upgrade_subjects[2][NK_DEFAULT_UPGRADE_LEN + 3];
+
+// A fast compile made without failing allocations upgrades, on a short string
+// by the visits of its memo places and on a long one from the start.
+static nk_error_t upgrade(void) {
+  size_t failing = fail_at;
+  fail_at = SIZE_MAX;
+  static const char* const source = "\\A(?:(a|ab|b)*c|(?:ab)*d)";
+  nk_program_t* progs[2] = {program_by_api(source), program_by_api(source)};
+  check(
+    ink_program_body(progs[0])->fast_compile && ink_program_body(progs[1])->fast_compile,
+    "upgrade: the programs are fast compiles"
+  );
+  fail_at = failing;
+  allocations = 0;
+  static const size_t lens[2] = {31, sizeof(upgrade_subjects[1])};
+  nk_error_t err = NK_SUCCESS;
+  for (size_t i = 0; i < 2 && err == NK_SUCCESS; i++) {
+    nk_matching_state_t* state;
+    err = nk_matching_state_new(&state);
+    if (err != NK_SUCCESS) {
+      break;
+    }
+    nk_encoding_cache_t* cache = nk_encoding_cache_new();
+    if (cache == NULL) {
+      nk_matching_state_free(state);
+      err = NK_ERR_MEMORY_ALLOCATION_FAILED;
+      break;
+    }
+    size_t captures[2 * 2];
+    nk_match_t match = {.captures = captures, .tried_at = 0};
+    bool matched = false;
+    err = nk_search(progs[i], state, cache, upgrade_subjects[i], lens[i], 0, &match, &matched);
+    if (err == NK_SUCCESS) {
+      check(matched && captures[0] == 0 && captures[1] == lens[i], "upgrade: matches the whole string");
+      check(!ink_program_body(progs[i])->fast_compile, "upgrade: upgraded");
+    }
+    nk_encoding_cache_free(cache);
+    nk_matching_state_free(state);
+  }
+  nk_program_free(progs[1]);
+  nk_program_free(progs[0]);
   return err;
 }
 
@@ -528,6 +585,14 @@ int main(void) {
     api_subject[i] = i % 3 == 2 ? 'b' : 'a';
   }
   check_use(search_by_api, "search_by_api");
+  for (size_t i = 0; i < 2; i++) {
+    for (size_t j = 0; j < sizeof(upgrade_subjects[i]); j++) {
+      upgrade_subjects[i][j] = j % 2 == 0 ? 'a' : 'b';
+    }
+  }
+  upgrade_subjects[0][30] = 'd';
+  upgrade_subjects[1][sizeof(upgrade_subjects[1]) - 1] = 'd';
+  check_use(upgrade, "upgrade");
   check_normalize();
   nk_program_free(by_api[1]);
   nk_program_free(by_api[0]);

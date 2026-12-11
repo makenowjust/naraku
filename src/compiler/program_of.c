@@ -254,17 +254,38 @@ static ink_program_desc_t desc_of(ink_compiler_t* compiler, ink_arena_t* arena, 
       .max_reach = lowered.prefilter.max_reach,
     },
   };
+  desc.fast_compile = lowered.fast_compile;
+  desc.num_places = lowered.num_places;
   parts_of(compiler, arena, &lowered, &desc);
   memo_of(compiler, arena, &lowered, &desc);
   automata_of(compiler, arena, &lowered, &desc);
   return desc;
 }
 
+static nk_match_options_t match_options_of(const ink_parser_t* parser, const ink_compile_options_t* options) {
+  const nk_execution_settings_t* settings = &parser->execution_settings;
+  nk_match_options_t match_options =
+    options->match_options != NULL ? *options->match_options : nk_match_options_default();
+  if ((settings->specified & NK_EXECUTION_SETTING_MEMO_TABLE) != 0) {
+    match_options.memo_table = settings->match_options.memo_table;
+  }
+  if ((settings->specified & NK_EXECUTION_SETTING_UPGRADE_LEN) != 0) {
+    match_options.upgrade_len = settings->match_options.upgrade_len;
+  }
+  if ((settings->specified & NK_EXECUTION_SETTING_UPGRADE_TICKS) != 0) {
+    match_options.upgrade_ticks = settings->match_options.upgrade_ticks;
+  }
+  return match_options;
+}
+
+// No fast compile if the matchings upgrade it from the start.
 static ink_pipeline_settings_t
 settings_of(const ink_parser_t* parser, const ink_compile_options_t* options, bool checks) {
   nk_execution_setting_t specified = parser->execution_settings.specified;
+  nk_match_options_t match_options = match_options_of(parser, options);
   return (ink_pipeline_settings_t){
     .optimize = options->optimize,
+    .fast_compile = options->fast_compile && match_options.upgrade_len != 0 && match_options.upgrade_ticks != 0,
     .max_nfa_size = parser->limits.max_nfa_size,
     .max_linear_memo_keys_per_char = options->max_linear_memo_keys_per_char,
     .no_backtrack = checks && (options->no_backtrack || (specified & NK_EXECUTION_SETTING_NO_BACKTRACK) != 0),
@@ -301,14 +322,6 @@ static nk_match_limits_t match_limits_of(const ink_parser_t* parser, const ink_c
     limits.match_timeout_ns = timeout_ns;
   }
   return limits;
-}
-
-static nk_match_options_t match_options_of(const ink_parser_t* parser, const ink_compile_options_t* options) {
-  const nk_execution_settings_t* settings = &parser->execution_settings;
-  if ((settings->specified & NK_EXECUTION_SETTING_MEMO_TABLE) != 0) {
-    return settings->match_options;
-  }
-  return options->match_options != NULL ? *options->match_options : nk_match_options_default();
 }
 
 // The tree is in `arena`, which the first stage of the flow frees; the parts

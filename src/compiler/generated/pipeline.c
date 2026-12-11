@@ -125,6 +125,10 @@ ink_pipeline_lowered_t ink_pipeline_lower(
   ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_pipeline_lowered_t returned = (ink_pipeline_lowered_t){0};
+  if (ink_pipeline_fast_compile(settings)) {
+    returned = ink_pipeline_lower_fast_compile(compiler, arena, ir, enc, encoding_cache, settings);
+    goto leave;
+  }
   ink_memo_locations_t* memo_locations =
     (ink_memo_locations_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_memo_locations_t));
   *memo_locations = (ink_memo_locations_t){0};
@@ -159,7 +163,8 @@ ink_pipeline_lowered_t ink_pipeline_lower(
     locations,
     first_bytes,
     settings->max_linear_memo_keys_per_char,
-    settings->optimize
+    settings->optimize,
+    false
   );
   ink_lowering_lower_program(compiler, arena, lowering, enc);
   ink_lowering_memoization_t memo = ink_lowering_memoization(compiler, arena, lowering);
@@ -206,6 +211,92 @@ ink_pipeline_lowered_t ink_pipeline_lower(
     .nfa = nfa,
     .nfa_too_large = ink_automaton_too_large(automaton),
     .absences = absences,
+    .fast_compile = false,
+    .num_places = lowering->num_places,
+  };
+leave:
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
+}
+
+bool ink_pipeline_fast_compile(const ink_pipeline_settings_t* settings) {
+  return settings->fast_compile && !settings->no_backtrack && !settings->must_be_memoizable;
+}
+
+ink_pipeline_lowered_t ink_pipeline_lower_fast_compile(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_ir_t* ir,
+  const nk_encoding_t* enc,
+  nk_encoding_cache_t* encoding_cache,
+  const ink_pipeline_settings_t* settings
+) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_pipeline_lowered_t returned = (ink_pipeline_lowered_t){0};
+  ink_usize_to_memo_locations_location_map_t* locations =
+    ink_usize_to_memo_locations_location_map_new(compiler, scratch);
+  ink_first_bytes_t* first_bytes = NULL;
+  if (settings->optimize) {
+    ink_first_bytes_t* first_bytes_2 =
+      (ink_first_bytes_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_first_bytes_t));
+    *first_bytes_2 = (ink_first_bytes_t){0};
+    ink_first_bytes_init(compiler, scratch, first_bytes_2, ir, enc, encoding_cache, false);
+    first_bytes = first_bytes_2;
+  }
+  ink_lowering_t* lowering = (ink_lowering_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_lowering_t));
+  *lowering = (ink_lowering_t){0};
+  ink_usize_to_bool_map_t* places = ink_memo_locations_places(compiler, scratch, ir);
+  ink_lowering_init(
+    compiler,
+    arena,
+    lowering,
+    ir,
+    places,
+    locations,
+    first_bytes,
+    settings->max_linear_memo_keys_per_char,
+    settings->optimize,
+    true
+  );
+  ink_lowering_lower_program(compiler, arena, lowering, enc);
+  ink_lowering_memo_location_array_t* array = ink_lowering_memo_location_array_new(compiler, arena);
+  ink_memo_locations_dep_array_t* array_2 = ink_memo_locations_dep_array_new(compiler, arena);
+  ink_lowering_memoization_t memo = (ink_lowering_memoization_t){.locations = array, .deps = array_2, .linear = false};
+  ink_prefilter_fields_t prefilter = ink_prefilter_none();
+  if (first_bytes != NULL) {
+    ink_first_bytes_t* first_units = NULL;
+    if (ink_first_bytes_units(enc)) {
+      ink_first_bytes_t* first_bytes_3 =
+        (ink_first_bytes_t*)ink_compiler_alloc(compiler, scratch, sizeof(ink_first_bytes_t));
+      *first_bytes_3 = (ink_first_bytes_t){0};
+      ink_first_bytes_init(compiler, scratch, first_bytes_3, ir, enc, encoding_cache, true);
+      first_units = first_bytes_3;
+    }
+    prefilter = ink_prefilter_of_first_bytes(compiler, arena, ir, first_bytes, first_units);
+  }
+  returned = (ink_pipeline_lowered_t){
+    .insns = lowering->insns,
+    .num_units = lowering->num_units,
+    .strs = ir->strs,
+    .fold_strs = ir->fold_strs,
+    .folds = ir->folds,
+    .sets = ir->sets,
+    .group_lists = ir->group_lists,
+    .repeats = ir->repeats,
+    .repeat_exits = lowering->repeat_exits,
+    .num_atomics = ir->num_atomics,
+    .num_looks = ir->num_looks,
+    .num_shortest_matches = ir->num_shortest_matches,
+    .num_captures = ir->num_captures,
+    .memo = memo,
+    .memo_backward = false,
+    .prefilter = prefilter,
+    .nfa = (ink_automaton_nfa_optional_t){.present = false},
+    .nfa_too_large = false,
+    .absences = (ink_automaton_absences_optional_t){.present = false},
+    .fast_compile = true,
+    .num_places = lowering->num_places,
   };
   ink_arena_release(scratch, scratch_mark);
   return returned;

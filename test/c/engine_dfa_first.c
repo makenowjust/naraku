@@ -73,15 +73,22 @@ static nk_program_t* new_program(void) {
   return prog;
 }
 
-static size_t
-first(const nk_program_t* prog, ink_dfa_t* dfa, size_t limit, bool reverse, uint32_t root, size_t pos, size_t bound) {
+static size_t first(
+  const nk_program_t* program,
+  ink_dfa_t* dfa,
+  size_t limit,
+  bool reverse,
+  uint32_t root,
+  size_t pos,
+  size_t bound
+) {
   ink_check_t check;
   memset(&check, 0, sizeof(check));
   ink_check_begin(&check, 0);
   size_t found = 0;
   ink_dfa_result_t result;
   nk_error_t err =
-    ink_dfa_first(prog, dfa, &check, limit, STRING, STRING_LEN, reverse, root, pos, bound, &found, &result);
+    ink_dfa_first(program->body, dfa, &check, limit, STRING, STRING_LEN, reverse, root, pos, bound, &found, &result);
   CHECK_EQ(err, NK_SUCCESS, "the DFA from %zu (reverse %d, root %u)", pos, (int)reverse, root);
   switch (result) {
     case INK_DFA_MATCH:

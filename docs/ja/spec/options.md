@@ -270,6 +270,32 @@ Rubyの正規表現リテラルの `/.../u` などはエンコーディングの
 >
 > 仕様のスイッチの名前は、実装の設定の形で書けません。
 
+### コンパイルの手間の設定
+
+実装の設定 `(**upgrade_len=値)` と `(**upgrade_ticks=値)` は、コンパイルの手間をどこまで省くかを決めます。
+エンジンはパターンをまず手間を省いてコンパイルし、長い文字列のマッチングや手間のかかるマッチングになったときに、すべてをコンパイルし直せます。
+`upgrade_len` は手間を省いた形でマッチングする文字列の長さ (バイト数) の上限、`upgrade_ticks` は手間を省いた形で行うマッチングの手間の合計の上限です。
+どちらかが0なら、始めからすべてをコンパイルします。
+
+どちらの設定も、マッチの結果を変えません。
+値はASCIIの10進数の数字だけで書き、0以上です。
+値がないとき、数字でない文字を含むとき、取れる値より大きいときは、エラー `INVALID_SWITCH_VALUE` です。
+パターンの先頭の設定は、ホストが渡したその項目の値だけを置き換えます。
+資源の制限と違い、ホストの値より大きい値も使います。
+
+> **テストケース**: `implementation_setting_upgrade`
+>
+> * `/(**upgrade_len=0)(a|b)*c/ =~ "abac"` => MATCH `[(0, 4), (2, 3)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(**upgrade_ticks=0)(a|b)*c/ =~ "abac"` => MATCH `[(0, 4), (2, 3)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(**upgrade_len=1)(**upgrade_ticks=1)(a|b)*c/ =~ "xabac"` => MATCH `[(1, 5), (3, 4)]` (onigmo=ERROR `"target of repeat operator is not specified"`)
+> * `/(**upgrade_len=18446744073709551616)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
+> * `/(**upgrade_ticks=1.5)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
+> * `/(**upgrade_len)a/ =~ "a"` => ERROR `INVALID_SWITCH_VALUE`
+> * `/(**upgrade_len=1)(**upgrade_len=2)a/ =~ "a"` => ERROR `DUPLICATE_EXECUTION_SETTING`
+> * `/(*upgrade_ticks=1)a/ =~ "a"` => ERROR `WRONG_SWITCH_FORM`
+>
+> 0は始めからすべてをコンパイルし、ほかの値でもマッチの結果は同じです。
+
 ## 空白とコメント
 
 `x` フラグのもとでは、パターンの空白 (空白、`\t`、`\n`、`\v`、`\f`、`\r`) を無視し、`#` から行の終わりまでをコメントとして無視します。

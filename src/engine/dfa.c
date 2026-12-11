@@ -107,7 +107,7 @@ static uint32_t find_look(const uint32_t* items, uint32_t count, uint32_t item) 
 }
 
 static uint32_t bits_of_class(const ink_dfa_t* d, uint32_t c) {
-  const nk_program_t* prog = d->prog;
+  const ink_program_body_t* prog = d->prog;
   const ink_alphabet_t* a = &prog->alphabet;
   uint32_t bits = 0;
   bool is_char = c != a->end;
@@ -137,7 +137,7 @@ static uint32_t bits_of_class(const ink_dfa_t* d, uint32_t c) {
   return bits;
 }
 
-static nk_error_t prepare(ink_dfa_t* d, const nk_program_t* prog, bool reverse, size_t limit) {
+static nk_error_t prepare(ink_dfa_t* d, const ink_program_body_t* prog, bool reverse, size_t limit) {
   if (d->prog == prog && d->fingerprint == prog->fingerprint && d->reverse == reverse && d->limit == limit) {
     return NK_SUCCESS;
   }
@@ -353,7 +353,7 @@ static nk_error_t find_or_add(ink_dfa_t* d, uint32_t ctx, const uint32_t* list, 
   return NK_SUCCESS;
 }
 
-static nk_error_t begin_search(ink_dfa_t* d, const nk_program_t* prog, bool reverse, size_t limit, bool* usable) {
+static nk_error_t begin_search(ink_dfa_t* d, const ink_program_body_t* prog, bool reverse, size_t limit, bool* usable) {
   nk_error_t err = prepare(d, prog, reverse, limit);
   *usable = d->usable;
   if (err != NK_SUCCESS || !*usable) {
@@ -505,7 +505,7 @@ static inline void begin_reading(
 // If the DFA drops its states, `*cur` is the row of the state again.
 static nk_error_t
 transition(ink_dfa_t* d, search_t* x, size_t read, uint32_t* cur, uint32_t c, uint32_t* out, bool* fits) {
-  const nk_program_t* prog = d->prog;
+  const ink_program_body_t* prog = d->prog;
   const ink_nfa_t* nfa = nfa_of(d);
   const ink_nfa_state_t* states = nfa->states;
   ink_dfa_state_t st = d->states[*cur >> d->shift];
@@ -625,7 +625,7 @@ static nk_error_t initial(ink_dfa_t* d, size_t read, uint32_t ctx, uint32_t root
 //
 // ============================================================================
 
-static inline uint32_t class_of_code(const nk_program_t* prog, search_t* x, uint32_t code) {
+static inline uint32_t class_of_code(const ink_program_body_t* prog, search_t* x, uint32_t code) {
   return ink_class_of_code(prog, code, &x->range);
 }
 
@@ -640,7 +640,7 @@ static inline nk_char_t char_at(const search_t* x, size_t pos) {
   }
 }
 
-static inline uint32_t class_at(const nk_program_t* prog, search_t* x, size_t pos, size_t* clen) {
+static inline uint32_t class_at(const ink_program_body_t* prog, search_t* x, size_t pos, size_t* clen) {
   uint32_t c;
   if (x->ascii && x->str[pos] < 0x80) {
     *clen = 1;
@@ -686,7 +686,7 @@ static void stop_skipping(ink_dfa_t* d) {
   }
 }
 
-static size_t skip(const nk_program_t* prog, search_t* x, size_t pos) {
+static size_t skip(const ink_program_body_t* prog, search_t* x, size_t pos) {
   return ink_prefilter_next_try(prog, x->s, x->ascii, x->str, x->len, pos, x->begin_of_matching, &x->cursor);
 }
 
@@ -696,7 +696,7 @@ static inline size_t next_check(const search_t* x, size_t pos) {
 
 // With `first`, `*end` is the first end of a match that it reads.
 static nk_error_t forward(ink_dfa_t* d, search_t* x, size_t start, uint32_t root, bool first, size_t* end, bool* fits) {
-  const nk_program_t* prog = d->prog;
+  const ink_program_body_t* prog = d->prog;
   const uint8_t* str = x->str;
   size_t len = x->len;
   *end = SIZE_MAX;
@@ -813,7 +813,7 @@ static nk_error_t backward(
   size_t* begin,
   bool* fits
 ) {
-  const nk_program_t* prog = d->prog;
+  const ink_program_body_t* prog = d->prog;
   const uint8_t* str = x->str;
   size_t len = x->len;
   size_t clen;
@@ -889,7 +889,7 @@ static nk_error_t backward(
 }
 
 nk_error_t ink_dfa_search(
-  const nk_program_t* prog,
+  const ink_program_body_t* prog,
   ink_dfa_t* fwd,
   ink_dfa_t* rev,
   ink_check_t* check,
@@ -979,7 +979,7 @@ nk_error_t ink_dfa_search(
 }
 
 static nk_error_t first_of(
-  const nk_program_t* prog,
+  const ink_program_body_t* prog,
   ink_dfa_t* dfa,
   ink_check_t* check,
   size_t cache_limit,
@@ -1023,7 +1023,7 @@ static nk_error_t first_of(
 }
 
 nk_error_t ink_dfa_first(
-  const nk_program_t* prog,
+  const ink_program_body_t* prog,
   ink_dfa_t* dfa,
   ink_check_t* check,
   size_t cache_limit,
@@ -1040,7 +1040,7 @@ nk_error_t ink_dfa_first(
 }
 
 nk_error_t ink_dfa_last_begin(
-  const nk_program_t* prog,
+  const ink_program_body_t* prog,
   ink_dfa_t* reverse,
   ink_check_t* check,
   size_t cache_limit,

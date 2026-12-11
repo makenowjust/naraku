@@ -2768,6 +2768,10 @@ typedef struct {
 
 typedef struct {
   bool optimize;
+  // Without the automata and the memo locations, and with a prefilter of
+  // the first bytes alone, unless the pattern needs an automaton or the
+  // memo table.
+  bool fast_compile;
   // In bytes.
   size_t max_nfa_size;
   uint64_t max_linear_memo_keys_per_char;
@@ -2818,6 +2822,9 @@ typedef struct {
   ink_automaton_nfa_optional_t nfa;
   bool nfa_too_large;
   ink_automaton_absences_optional_t absences;
+  bool fast_compile;
+  // The memo locations laid out, of a fast compile too.
+  size_t num_places;
 } ink_pipeline_lowered_t;
 
 /**
@@ -2909,6 +2916,15 @@ typedef struct {
 } ink_lengths_length_optional_t;
 
 /**
+ * An array of `ink_memo_locations_sureness_t` in an arena of the compiler.
+ */
+typedef struct {
+  ink_memo_locations_sureness_t* items;
+  size_t len;
+  size_t cap;
+} ink_memo_locations_sureness_array_t;
+
+/**
  * An entry of `ink_usize_to_memo_locations_location_map_t`.
  */
 typedef struct {
@@ -2926,15 +2942,6 @@ typedef struct {
   size_t cap;
   ink_compiler_slots_t slots;
 } ink_usize_to_memo_locations_location_map_t;
-
-/**
- * An array of `ink_memo_locations_sureness_t` in an arena of the compiler.
- */
-typedef struct {
-  ink_memo_locations_sureness_t* items;
-  size_t len;
-  size_t cap;
-} ink_memo_locations_sureness_array_t;
 
 /**
  * An array of `ink_memo_locations_group_word_t` in an arena of the compiler.
@@ -3422,12 +3429,14 @@ typedef struct {
   // 0 for a repetition not laid out.
   ink_usize_array_t* repeat_exits;
   size_t num_units;
+  // The memo locations laid out, memoized or not.
+  size_t num_places;
   bool optimize;
+  bool fast_compile;
   uint64_t max_linear_keys;
   ink_usize_to_bool_map_t* memo_places;
   ink_memo_locations_location_optional_array_t memo_deps;
   ink_lowering_memoized_array_t memo;
-  size_t places;
   size_t location;
   ink_usize_optional_array_t look_ends;
   ink_lowering_fixup_array_t fixups;
@@ -12356,6 +12365,20 @@ ink_prefilter_fields_t ink_prefilter_of(
   ink_first_bytes_t* first_units
 );
 
+/**
+ * The prefilter of the first bytes alone: the first byte if it is one,
+ * or else the table of the first bytes, or of the first units.
+ */
+ink_prefilter_fields_t ink_prefilter_of_first_bytes(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_ir_t* ir,
+  ink_first_bytes_t* first_bytes,
+  ink_first_bytes_t* first_units
+);
+
+ink_u8_array_t* ink_prefilter_head_bits(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_byte_set_t first);
+
 ink_prefilter_fields_t ink_prefilter_none(void);
 
 bool ink_prefilter_zero_width(ink_ir_op_t op);
@@ -12469,6 +12492,38 @@ ink_prefilter_reader_fields(ink_compiler_t* compiler, ink_arena_t* arena, ink_pr
  */
 uint64_t ink_memo_locations_keys(ink_memo_locations_dep_array_t* deps, size_t look, ink_ir_repetition_array_t* repeats);
 
+/**
+ * The blocks of the memo locations, which the matching may reach in more
+ * than one way and from which it may fail.
+ */
+ink_usize_to_bool_map_t* ink_memo_locations_places(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* ir);
+
+/**
+ * Counts a way to a block once for each way it may take there that the
+ * keys of the block do not tell apart.
+ */
+void ink_memo_locations_add_ways_out(ink_ir_t* ir, ink_ir_term_t term, ink_usize_array_t* incoming);
+
+/**
+ * The head of a repetition whose bounds are the same never visits the
+ * memo table.
+ */
+bool ink_memo_locations_fixed_head(ink_ir_t* ir, ink_ir_term_t term);
+
+/**
+ * Whether the matching from the block `i` goes to the match without a
+ * failing operation or a choice.
+ */
+bool ink_memo_locations_sure_to_match(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_ir_t* ir,
+  size_t i,
+  ink_memo_locations_sureness_array_t* sure
+);
+
+bool ink_memo_locations_sure_op(ink_ir_op_t op);
+
 void ink_memo_locations_init(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_t* self, ink_ir_t* ir);
 
 ink_usize_to_memo_locations_location_map_t*
@@ -12479,6 +12534,10 @@ ink_memo_locations_locations(ink_compiler_t* compiler, ink_arena_t* arena, ink_m
  */
 bool ink_memo_locations_backward(ink_memo_locations_t* self, ink_usize_to_memo_locations_location_map_t* locations);
 
+/**
+ * A fast compile has a MEMO of no location at each memo location not
+ * in the instruction of the head of a loop, so that its visits count.
+ */
 void ink_lowering_init(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
@@ -12488,7 +12547,8 @@ void ink_lowering_init(
   ink_usize_to_memo_locations_location_map_t* memo_locations,
   ink_first_bytes_t* first_bytes,
   uint64_t max_linear_keys,
-  bool optimize
+  bool optimize,
+  bool fast_compile
 );
 
 void ink_lowering_lower_program(
@@ -12552,6 +12612,17 @@ ink_ir_t* ink_pipeline_build(
  * the IR, in this order.
  */
 ink_pipeline_lowered_t ink_pipeline_lower(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_ir_t* ir,
+  const nk_encoding_t* enc,
+  nk_encoding_cache_t* encoding_cache,
+  const ink_pipeline_settings_t* settings
+);
+
+bool ink_pipeline_fast_compile(const ink_pipeline_settings_t* settings);
+
+ink_pipeline_lowered_t ink_pipeline_lower_fast_compile(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
   ink_ir_t* ir,

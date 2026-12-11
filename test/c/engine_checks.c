@@ -83,10 +83,12 @@ static nk_error_t run(const nk_program_t* prog, nk_matching_state_t* state, bool
   size_t captures[2];
   nk_match_t match = {.captures = captures, .tried_at = 0};
   *matched = false;
-  if (match_at) {
-    return nk_match_at(prog, state, STRING, 3, 0, &match, matched);
-  }
-  return nk_search(prog, state, STRING, 3, 0, &match, matched);
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  nk_error_t err = cache == NULL ? NK_ERR_MEMORY_ALLOCATION_FAILED
+                   : match_at    ? nk_match_at(prog, state, cache, STRING, 3, 0, &match, matched)
+                                 : nk_search(prog, state, cache, STRING, 3, 0, &match, matched);
+  nk_encoding_cache_free(cache);
+  return err;
 }
 
 static nk_matching_state_t* new_state(void) {
@@ -292,11 +294,19 @@ static void test_no_match_at_a_stop(const void* arg) {
     return;
   }
   CHECK_EQ(nk_program_num_captures(prog), 0, "no groups");
-  CHECK(ink_program_has_nfa(prog), "an NFA, for the Pike VM");
-  CHECK(ink_program_has_dfa(prog), "a DFA");
+  const ink_program_body_t* full;
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  if (!CHECK(cache != NULL, "the encoding cache")) {
+    nk_program_free(prog);
+    return;
+  }
+  CHECK_EQ(ink_program_upgrade(prog, cache, &full), NK_SUCCESS, "the upgrade");
+  CHECK(ink_program_has_nfa(full), "an NFA, for the Pike VM");
+  CHECK(ink_program_has_dfa(full), "a DFA");
   size_t len = 1 + ((size_t)1 << 20);
   uint8_t* str = (uint8_t*)malloc(len);
   if (!CHECK(str != NULL, "the string")) {
+    nk_encoding_cache_free(cache);
     nk_program_free(prog);
     return;
   }
@@ -317,8 +327,8 @@ static void test_no_match_at_a_stop(const void* arg) {
         size_t captures[2] = {UNWRITTEN, UNWRITTEN};
         nk_match_t match = {.captures = captures, .tried_at = UNWRITTEN};
         bool matched = true;
-        nk_error_t err = match_at != 0 ? nk_match_at(prog, state, str, len, 0, &match, &matched)
-                                       : nk_search(prog, state, str, len, 0, &match, &matched);
+        nk_error_t err = match_at != 0 ? nk_match_at(prog, state, cache, str, len, 0, &match, &matched)
+                                       : nk_search(prog, state, cache, str, len, 0, &match, &matched);
         const char* name = stop == STOP_BY_TIMEOUT ? "timeout" : stop == STOP_BY_INTERRUPT ? "interrupt" : "no stop";
         CHECK_EQ(
           ink_matching_state_engines_used(state),
@@ -380,6 +390,43 @@ static void test_no_match_at_a_stop(const void* arg) {
   nk_matching_state_free(state);
   free(str);
   nk_program_free(prog);
+  nk_encoding_cache_free(cache);
+}
+
+// The positions that the prefilter passes over take ticks, so the checks run
+// once for each `INK_CHECK_TICKS` of them.
+static void test_checks_while_the_prefilter_passes_over(const void* arg) {
+  (void)arg;
+  nk_program_t* prog = compile("xy\\d");
+  if (prog == NULL) {
+    return;
+  }
+  size_t len = (size_t)1 << 20;
+  uint8_t* str = (uint8_t*)malloc(len);
+  nk_matching_state_t* state = new_state();
+  if (CHECK(str != NULL, "the string") && state != NULL) {
+    memset(str, 'z', len);
+    for (size_t at = 0; at < len; at += (size_t)1 << 16) {
+      str[at + ((size_t)1 << 16) - 2] = 'x';
+      str[at + ((size_t)1 << 16) - 1] = 'y';
+    }
+    ink_matching_state_set_engine(state, INK_ENGINE_BACKTRACK);
+    interrupt_t interrupt = {.after = SIZE_MAX, .calls = 0};
+    nk_matching_state_set_interrupt_check(state, interrupt_after, &interrupt);
+    nk_encoding_cache_t* cache = nk_encoding_cache_new();
+    size_t captures[2];
+    nk_match_t match = {.captures = captures, .tried_at = 0};
+    bool matched = true;
+    if (CHECK(cache != NULL, "the encoding cache")) {
+      CHECK_EQ(nk_search(prog, state, cache, str, len, 0, &match, &matched), NK_SUCCESS, "nk_search");
+      CHECK(!matched, "no match");
+      CHECK_EQ(interrupt.calls, 64, "the calls of the interrupt check, one for each 2^14 bytes");
+    }
+    nk_encoding_cache_free(cache);
+  }
+  nk_matching_state_free(state);
+  free(str);
+  nk_program_free(prog);
 }
 
 static void test_errors(const void* arg) {
@@ -417,5 +464,6 @@ void engine_checks_register(test_add_fn_t add) {
   add("engine_checks/state_after_a_stop", test_state_after_a_stop, NULL);
   add("engine_checks/deadline_at_the_end_of_time", test_deadline_at_the_end_of_time, NULL);
   add("engine_checks/no_match_at_a_stop", test_no_match_at_a_stop, NULL);
+  add("engine_checks/checks_while_the_prefilter_passes_over", test_checks_while_the_prefilter_passes_over, NULL);
   add("engine_checks/errors", test_errors, NULL);
 }

@@ -125,7 +125,7 @@ static nk_program_t* new_program(ink_prefilter_t prefilter) {
   });
 }
 
-static void search(const nk_program_t* prog, ink_dfa_t* forward, ink_dfa_t* reverse, const char* what) {
+static void search(const ink_program_body_t* prog, ink_dfa_t* forward, ink_dfa_t* reverse, const char* what) {
   ink_check_t check;
   memset(&check, 0, sizeof(check));
   ink_check_begin(&check, 0);
@@ -167,18 +167,19 @@ static void test_prefilter_at_same_address(const void* arg) {
     nk_program_free(once);
     return;
   }
-  nk_program_t saved = *prog;
+  ink_program_body_t* body = prog->body;
+  ink_program_body_t saved = *body;
   ink_dfa_t forward;
   ink_dfa_t reverse;
   memset(&forward, 0, sizeof(forward));
   memset(&reverse, 0, sizeof(reverse));
-  search(prog, &forward, &reverse, "with the prefilter");
+  search(body, &forward, &reverse, "with the prefilter");
   CHECK(forward.skips, "skips by the prefilter");
-  *prog = *once;
-  search(prog, &forward, &reverse, "tried once");
+  *body = *once->body;
+  search(body, &forward, &reverse, "tried once");
   CHECK(!forward.skips, "skips in a search tried once");
-  *prog = saved;
-  search(prog, &forward, &reverse, "with the prefilter again");
+  *body = saved;
+  search(body, &forward, &reverse, "with the prefilter again");
   CHECK(forward.skips, "skips by the prefilter again");
   ink_dfa_free(&forward);
   ink_dfa_free(&reverse);
@@ -198,17 +199,18 @@ static void check_same_bytes_at_same_address(ink_program_desc_t first, ink_progr
     nk_program_free(other);
     return;
   }
-  nk_program_t saved = *prog;
+  ink_program_body_t* body = prog->body;
+  ink_program_body_t saved = *body;
   ink_dfa_t forward;
   ink_dfa_t reverse;
   memset(&forward, 0, sizeof(forward));
   memset(&reverse, 0, sizeof(reverse));
-  search(prog, &forward, &reverse, what);
+  search(body, &forward, &reverse, what);
   CHECK_EQ(forward.num_classes, first.alphabet.num_classes, "the classes of the first %s", what);
-  *prog = *other;
-  search(prog, &forward, &reverse, what);
+  *body = *other->body;
+  search(body, &forward, &reverse, what);
   CHECK_EQ(forward.num_classes, second.alphabet.num_classes, "the classes of the second %s", what);
-  *prog = saved;
+  *body = saved;
   ink_dfa_free(&forward);
   ink_dfa_free(&reverse);
   nk_program_free(prog);

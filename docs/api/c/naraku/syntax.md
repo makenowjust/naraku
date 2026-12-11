@@ -831,6 +831,8 @@ typedef enum {
   NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE = 1 << 9,
   NK_EXECUTION_SETTING_MEMO_TABLE = 1 << 10,
   NK_EXECUTION_SETTING_MAX_NFA_SIZE = 1 << 11,
+  NK_EXECUTION_SETTING_UPGRADE_LEN = 1 << 12,
+  NK_EXECUTION_SETTING_UPGRADE_TICKS = 1 << 13,
 } nk_execution_setting_t;
 ```
 
@@ -850,6 +852,8 @@ is one of Naraku's engine, which another engine may ignore.
 - `NK_EXECUTION_SETTING_MUST_BE_MEMOIZABLE` = 512: `(**must_be_memoizable)`: compiling fails unless `Regexp.linear_time?` would be true.
 - `NK_EXECUTION_SETTING_MEMO_TABLE` = 1024: `(**memo_table=...)`.
 - `NK_EXECUTION_SETTING_MAX_NFA_SIZE` = 2048: `(**max_nfa_size=...)`.
+- `NK_EXECUTION_SETTING_UPGRADE_LEN` = 4096: `(**upgrade_len=...)`.
+- `NK_EXECUTION_SETTING_UPGRADE_TICKS` = 8192: `(**upgrade_ticks=...)`.
 
 ## `nk_execution_settings_t`
 
