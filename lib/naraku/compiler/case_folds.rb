@@ -28,7 +28,7 @@ module Naraku
       # They are the cache's, not copied.
       #
       #: (C::case_fold_t case_fold, C::charset_mode_t mode) -> Array[u32]
-      def fold_classes(case_fold, mode) = C.encoding_fold_classes_cached(@enc, mode, case_fold, @encoding_cache)
+      def fold_classes(case_fold, mode) = C.encoding_fold_classes(@enc, mode, case_fold, @encoding_cache)
 
       # Each code of the classes and the offset of its class, by code; the
       # cache's, not copied.
@@ -85,7 +85,7 @@ module Naraku
 
       #: (u32 code, C::case_fold_t case_fold, C::charset_mode_t mode) -> bool
       def folded_from_others?(code, case_fold, mode)
-        C.encoding_folded_from_others_cached(@enc, mode, case_fold, @encoding_cache, code)
+        C.encoding_folded_from_others(@enc, mode, case_fold, @encoding_cache, code)
       end
 
       # Each of two codes or more.

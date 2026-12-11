@@ -509,7 +509,7 @@ module Kikyo
         ir.args.each { value(it) }
         # One class for all the objects of the results.
         nodes = [made(ir)]
-        nodes[0].view = ir.function if ir.function.outputs.any? { %i[view ranges].include?(it.kind) }
+        nodes[0].view = ir.function if ir.function.outputs.any? { %i[view list].include?(it.kind) }
         ir.results.each { allocate_all(ir, nodes, it) }
         ir.results.any? { Types.arena?(it) } ? nodes : []
       when IR::ConstRef

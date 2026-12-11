@@ -14,7 +14,7 @@
 #include <stdint.h>
 
 /**
- * Each code of the classes of `nk_encoding_fold_classes_cached` (`folded[0]`
+ * Each code of the classes of `nk_encoding_fold_classes` (`folded[0]`
  * of a class of one folded code, and the codes that fold to it), followed by
  * the offset of its class in them, sorted by the code and then the offset.
  */

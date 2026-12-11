@@ -287,25 +287,21 @@ An inclusive range of codes, `first..last`.
 typedef struct {
   size_t len;
   const nk_range_t* ranges;
+  size_t cap;
 } nk_ranges_t;
 ```
 
 Ranges of codes, sorted, neither overlapping nor adjacent.
 
-## `nk_encoding_prop_ranges`
+- `cap`: The number of the ranges allocated for the caller, 0 when the caller does not own them.
+
+## `nk_ranges_free`
 
 ```c
-nk_error_t nk_encoding_prop_ranges(
-  const nk_encoding_t* enc,
-  nk_charset_mode_t m,
-  nk_char_prop_t char_prop,
-  nk_ranges_t* out_ranges
-);
+void nk_ranges_free(nk_ranges_t* ranges);
 ```
 
-Writes the ranges of `char_prop`, a `NK_PROP_STATIC` property, to
-`out_ranges`. They may contain codes that are not valid characters of the
-scheme.
+Frees the ranges if the caller owns them.
 
 ## `nk_encoding_cache_t`
 
@@ -333,10 +329,10 @@ void nk_encoding_cache_free(nk_encoding_cache_t* cache);
 
 Frees a cache; the data given from it become invalid.
 
-## `nk_encoding_prop_ranges_cached`
+## `nk_encoding_prop_ranges`
 
 ```c
-nk_error_t nk_encoding_prop_ranges_cached(
+nk_error_t nk_encoding_prop_ranges(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_char_prop_t char_prop,
@@ -345,9 +341,11 @@ nk_error_t nk_encoding_prop_ranges_cached(
 );
 ```
 
-`nk_encoding_prop_ranges` that also derives the ranges of a `NK_PROP_DERIVED`
-property into `cache`. They contain only valid codes, except that a range of
-the four-byte codes of GB18030 may cover invalid codes.
+Writes the ranges of `char_prop` to `out_ranges`: those of a `NK_PROP_STATIC`
+property are static data and may contain codes that are not valid characters
+of the scheme; those of a `NK_PROP_DERIVED` property are derived into `cache`,
+or allocated for the caller if `cache` is NULL, and contain only valid codes,
+except that a range of the four-byte codes of GB18030 may cover invalid codes.
 
 ## `nk_strings_t`
 
@@ -356,11 +354,22 @@ typedef struct {
   size_t count;
   size_t size;
   const uint32_t* data;
+  size_t cap;
 } nk_strings_t;
 ```
 
 `count` strings of codes in the `size` elements of `data`, each its length
 (at least 1) and then its codes. `data` is not NULL, also for no strings.
+
+- `cap`: The number of the elements allocated for the caller, 0 when the caller does not own them.
+
+## `nk_strings_free`
+
+```c
+void nk_strings_free(nk_strings_t* strings);
+```
+
+Frees the strings if the caller owns them.
 
 ## `nk_encoding_string_prop_kind`
 
@@ -381,29 +390,16 @@ nk_error_t nk_encoding_string_prop_strings(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_string_prop_t string_prop,
-  nk_strings_t* out_strings
-);
-```
-
-Writes the strings of `string_prop`, a `NK_PROP_STATIC` property, in the
-codes of the charset of mode `m` to `out_strings`. They are static data,
-without duplicates, in the order of the parts of `NK_STRING_PROP_RGI_EMOJI`,
-each part sorted by the codes.
-
-## `nk_encoding_string_prop_strings_cached`
-
-```c
-nk_error_t nk_encoding_string_prop_strings_cached(
-  const nk_encoding_t* enc,
-  nk_charset_mode_t m,
-  nk_string_prop_t string_prop,
   nk_encoding_cache_t* cache,
   nk_strings_t* out_strings
 );
 ```
 
-`nk_encoding_string_prop_strings` that also builds the strings of a
-`NK_PROP_DERIVED` property into `cache`.
+Writes the strings of `string_prop` in the codes of the charset of mode `m`
+to `out_strings`: static data for a `NK_PROP_STATIC` property, built into
+`cache`, or allocated for the caller if `cache` is NULL, for a
+`NK_PROP_DERIVED` one. They are without duplicates, in the order of the parts
+of `NK_STRING_PROP_RGI_EMOJI`, each part sorted by the codes.
 
 ## `nk_char_name_kind_t`
 
@@ -588,43 +584,49 @@ codes `codes[0..len)` to `out_prefixes` (`NK_MAX_UNFOLD_PREFIXES`
 prefixes), and returns their number, or 0 for an invalid `case_fold` or `len`
 out of 1..`NK_MAX_FOLD_LEN`.
 
+## `nk_fold_classes_t`
+
+```c
+typedef struct {
+  size_t len;
+  const uint32_t* elements;
+  size_t cap;
+} nk_fold_classes_t;
+```
+
+The classes of case folding in the `len` elements of `elements`, each a
+folded sequence and the sorted other codes that fold to it, each its length
+and then its codes. `elements` is not NULL, also for no class.
+
+- `cap`: The number of the elements allocated for the caller, 0 when the caller does not own them.
+
+## `nk_fold_classes_free`
+
+```c
+void nk_fold_classes_free(nk_fold_classes_t* classes);
+```
+
+Frees the classes if the caller owns them.
+
 ## `nk_encoding_fold_classes`
 
 ```c
-size_t nk_encoding_fold_classes(
-  const nk_encoding_t* enc,
-  nk_charset_mode_t m,
-  nk_case_fold_t case_fold,
-  uint32_t* out_elements,
-  size_t cap
-);
-```
-
-Writes at most `cap` elements of the classes of case folding to
-`out_elements`, and returns the number of the elements of all of them, or 0
-for an invalid `case_fold`. A class is a folded sequence and the other codes
-that fold to it (sorted), each its length and then its codes.
-
-## `nk_encoding_fold_classes_cached`
-
-```c
-nk_error_t nk_encoding_fold_classes_cached(
+nk_error_t nk_encoding_fold_classes(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_case_fold_t case_fold,
   nk_encoding_cache_t* cache,
-  const uint32_t** out_classes,
-  size_t* out_len
+  nk_fold_classes_t* out_classes
 );
 ```
 
-`nk_encoding_fold_classes` built into `cache`; `*out_classes` is not NULL,
-also for no class.
+Builds the classes of case folding into `cache`, or allocates them for the
+caller if `cache` is NULL, and writes them to `out_classes`.
 
-## `nk_encoding_folded_from_others_cached`
+## `nk_encoding_folded_from_others`
 
 ```c
-nk_error_t nk_encoding_folded_from_others_cached(
+nk_error_t nk_encoding_folded_from_others(
   const nk_encoding_t* enc,
   nk_charset_mode_t m,
   nk_case_fold_t case_fold,
@@ -635,7 +637,8 @@ nk_error_t nk_encoding_folded_from_others_cached(
 ```
 
 Writes to `out_folded` whether some other code folds to a sequence
-containing `code`, by the classes built into `cache`.
+containing `code`, by the classes built into `cache`, or without a cache if
+`cache` is NULL.
 
 ## `nk_case_map_op_t`
 

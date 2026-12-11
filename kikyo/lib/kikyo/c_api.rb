@@ -74,6 +74,9 @@ module Kikyo
 
       STRINGS = Types::Array.new(Types::Array.new(Types::INTS.fetch(:u32)))
 
+      # The structs of the items in a field and their number in `len`, read in place as a view is.
+      LISTS = { 'nk_ranges_t' => 'ranges', 'nk_fold_classes_t' => 'elements' }.freeze
+
       # Fixed outputs without a capacity; the returned `size_t` is the number written, not a result.
       FIXED_OUTPUTS = {
         'nk_encoding_fold' => %w[out_codes NK_MAX_FOLD_LEN],
@@ -175,6 +178,7 @@ module Kikyo
         case c
         when 'nk_range_t' then return RANGE
         when 'nk_ranges_t' then return Types::Array.new(RANGE)
+        when 'nk_fold_classes_t' then return Types::Array.new(Types::INTS.fetch(:u32))
         when 'nk_strings_t' then return STRINGS
         when 'nk_pbuf_t' then return Types::STRING
         end
@@ -227,9 +231,9 @@ module Kikyo
     # `kind`: `:value`, `:pointer`, `:bytes`, `:bytes_end`, `:array`, `:pbuf` or `:cap` (the capacity of an output).
     Input = Data.define(:kind, :type, :object, :params)
 
-    # `kind`: `:capped`, `:fixed`, `:view` (not copied), `:value`, `:ranges` (read in place as a view is) or `:strings`.
-    Output = Data.define(:kind, :param, :type, :elem, :cap, :fixed, :total) do
-      def allocates? = %i[capped fixed view ranges strings].include?(kind)
+    # `kind`: `:capped`, `:fixed`, `:view` (not copied), `:value`, `:list` (of `Mapping::LISTS`) or `:strings`.
+    Output = Data.define(:kind, :param, :type, :elem, :cap, :fixed) do
+      def allocates? = %i[capped fixed view list strings].include?(kind)
     end
 
     # `kind`: `:value`, `:struct`, `:object` (`T?`, as it may be `NULL`), `:count`, `:error` or `:void`.
@@ -254,7 +258,7 @@ module Kikyo
           if param.name.to_s.start_with?('out_')
             if view_of?(type, after)
               elem = mapping.value_type(type.target.target)
-              outputs << Output.new(kind: :view, param:, type: Types::Array.new(elem), elem:, cap: nil, fixed: nil, total: nil)
+              outputs << Output.new(kind: :view, param:, type: Types::Array.new(elem), elem:, cap: nil, fixed: nil)
               slots << [:output, outputs.size - 1, 0] << [:output, outputs.size - 1, 1]
               i += 2
               next
@@ -264,15 +268,14 @@ module Kikyo
             target = type.target
             if param.name == fixed_param
               elem = mapping.value_type(target)
-              outputs << Output.new(kind: :fixed, param:, type: Types::Array.new(elem), elem:, cap: nil, fixed: fixed_macro,
-                                    total: nil)
+              outputs << Output.new(kind: :fixed, param:, type: Types::Array.new(elem), elem:, cap: nil, fixed: fixed_macro)
             elsif after&.name == 'cap' && after.type.name == 'size_t' && !after.type.pointer?
               elem = mapping.value_type(target)
               raise Unsupported, "#{where} has a capacity: it is of integers or structs" if elem.is_a?(Types::FixedArray)
 
               array = elem == Types::INTS.fetch(:u8) ? Types::STRING : Types::Array.new(elem)
               inputs << Input.new(kind: :cap, type: Types::USIZE, object: nil, params: [after])
-              outputs << Output.new(kind: :capped, param:, type: array, elem:, cap: inputs.size - 1, fixed: nil, total: nil)
+              outputs << Output.new(kind: :capped, param:, type: array, elem:, cap: inputs.size - 1, fixed: nil)
               slots << [:output, outputs.size - 1] << [:input, inputs.size - 1, 0]
               i += 2
               next
@@ -290,7 +293,7 @@ module Kikyo
           i += 1
         end
         returned = returned_of(function, mapping, fixed_param)
-        outputs = outputs.map { it.kind == :capped ? it.with(total: total_of(returned, name)) : it }
+        check_written(returned, name) if outputs.any? { it.kind == :capped }
         new(name:, inputs:, outputs:, returned:, slots:)
       end
 
@@ -299,24 +302,21 @@ module Kikyo
           after.type.pointers == 1 && !after.type.const
       end
 
-      def self.total_of(returned, name)
-        if returned.kind == :value
-          return :returned if returned.type == Types::USIZE
-          return :written if returned.type.is_a?(Types::Record) && returned.type.fields.include?(:written)
-        end
-        raise Unsupported, "#{name} has an output with a capacity, but returns no total (a size_t or a written)"
+      def self.check_written(returned, name)
+        return if returned.kind == :value && returned.type.is_a?(Types::Record) && returned.type.fields.include?(:written)
+
+        raise Unsupported, "#{name} has an output with a capacity, but returns no written"
       end
 
       def self.output_value(target, param, mapping, where)
-        case target.name
-        when 'nk_ranges_t', 'nk_strings_t'
-          return Output.new(kind: target.name == 'nk_ranges_t' ? :ranges : :strings, param:,
-                            type: mapping.named_type(target.name), elem: nil, cap: nil, fixed: nil, total: nil)
+        if Mapping::LISTS.key?(target.name) || target.name == 'nk_strings_t'
+          return Output.new(kind: target.name == 'nk_strings_t' ? :strings : :list, param:,
+                            type: mapping.named_type(target.name), elem: nil, cap: nil, fixed: nil)
         end
         type = mapping.value_type(target)
         raise Unsupported, "#{where} is out of the outputs of Naraku::C" if type.is_a?(Types::FixedArray)
 
-        Output.new(kind: :value, param:, type:, elem: nil, cap: nil, fixed: nil, total: nil)
+        Output.new(kind: :value, param:, type:, elem: nil, cap: nil, fixed: nil)
       end
 
       def self.input_of(params, i, mapping, where)

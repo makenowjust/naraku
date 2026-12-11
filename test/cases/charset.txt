@@ -149,11 +149,11 @@ group invalid_case_fold_locales = 0x4 0x100
 fold @seven 41 case_fold=@invalid_case_fold_kinds => -
 unfold @seven 61 case_fold=@invalid_case_fold_kinds => -
 unfold_prefixes @seven 61 case_fold=@invalid_case_fold_kinds => -
-fold_classes @seven case_fold=@invalid_case_fold_kinds => -
+fold_classes @seven case_fold=@invalid_case_fold_kinds => invalid_case_fold
 fold @seven 41 case_fold_locale=@invalid_case_fold_locales => -
 unfold @seven 61 case_fold_locale=@invalid_case_fold_locales => -
 unfold_prefixes @seven 61 case_fold_locale=@invalid_case_fold_locales => -
-fold_classes @seven case_fold_locale=@invalid_case_fold_locales => -
+fold_classes @seven case_fold_locale=@invalid_case_fold_locales => invalid_case_fold
 
 # ---------------------------------------------------------------------------
 # The Unicode charset

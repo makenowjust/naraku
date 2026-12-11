@@ -25,11 +25,11 @@ class CModuleTest < Minitest::Test
       nk_case_fold_default nk_parser_options_default nk_pattern_limits_default nk_match_limits_default
       nk_match_options_default nk_pattern_options_default
     ],
-    'the version without a cache of a function that is bound with a cache' => %w[
-      nk_encoding_prop_ranges nk_encoding_string_prop_strings
-    ],
     'read for each reference of a tree by `Naraku::C.node_t` (`resolved_capture_nums`)' => %w[
       nk_node_get_resolved_capture_nums
+    ],
+    'called by the bindings of the functions that give the result, which copy it into Ruby objects' => %w[
+      nk_ranges_free nk_strings_free nk_fold_classes_free
     ],
     'not bound yet: the API in Ruby does not use it' => %w[
       nk_prism_encoding_starts_constant nk_prism_error_message

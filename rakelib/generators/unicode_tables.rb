@@ -273,7 +273,7 @@ module Generators
 
       out.puts 'static const nk_ranges_t UNICODE_CHAR_PROP_RANGES[] = {'
       cat.char_props.each do |char_prop|
-        out.puts "  {#{char_prop.range_set.range_size}, UNICODE_CHAR_PROP_#{char_prop.constant_name}_RANGE},"
+        out.puts "  {#{char_prop.range_set.range_size}, UNICODE_CHAR_PROP_#{char_prop.constant_name}_RANGE, 0},"
       end
       out.puts '};'
     end

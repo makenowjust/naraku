@@ -51,15 +51,14 @@ ink_u32_array_t* ink_case_folds_fold_classes(
   nk_charset_mode_t mode
 ) {
   nk_error_t err;
-  ink_u32_array_t* encoding_fold_classes_cached = NULL;
-  const uint32_t* classes = NULL;
-  size_t classes_len = 0;
-  err = nk_encoding_fold_classes_cached(self->enc, mode, case_fold, self->encoding_cache, &classes, &classes_len);
+  ink_u32_array_t* encoding_fold_classes = NULL;
+  nk_fold_classes_t classes = {0};
+  err = nk_encoding_fold_classes(self->enc, mode, case_fold, self->encoding_cache, &classes);
   if (err != NK_SUCCESS) {
     ink_compiler_throw(compiler, err);
   }
-  encoding_fold_classes_cached = ink_u32_array_view(compiler, arena, classes, classes_len);
-  return encoding_fold_classes_cached;
+  encoding_fold_classes = ink_u32_array_view(compiler, arena, classes.elements, classes.len);
+  return encoding_fold_classes;
 }
 
 ink_u32_array_t* ink_case_folds_fold_members(
@@ -198,19 +197,19 @@ bool ink_case_folds_folded_from_others(
 ) {
   nk_error_t err;
   (void)arena;
-  bool encoding_folded_from_others_cached = false;
-  err = nk_encoding_folded_from_others_cached(
+  bool encoding_folded_from_others = false;
+  err = nk_encoding_folded_from_others(
     self->enc,
     mode,
     case_fold,
     self->encoding_cache,
     code,
-    &encoding_folded_from_others_cached
+    &encoding_folded_from_others
   );
   if (err != NK_SUCCESS) {
     ink_compiler_throw(compiler, err);
   }
-  return encoding_folded_from_others_cached;
+  return encoding_folded_from_others;
 }
 
 ink_u32_array_array_t* ink_case_folds_classes(

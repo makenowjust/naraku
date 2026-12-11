@@ -5,7 +5,7 @@ require_relative '../lib/kikyo'
 
 class ViewsTest < Minitest::Test
   PATH = 'lib/naraku/compiler/sample.rb'
-  MESSAGE = 'an Array that nk_encoding_fold_classes_cached gives read in place (its items are those of C)'
+  MESSAGE = 'an Array that nk_encoding_fold_classes gives read in place (its items are those of C)'
 
   def test_a_view_read
     c = emit(<<~RUBY)
@@ -21,16 +21,16 @@ class ViewsTest < Minitest::Test
       def count(a) = a.size
 
       #: (C::Encoding enc, C::EncodingCache cache, C::case_fold_t cf) -> Array[u32]
-      def cached(enc, cache, cf) = C.encoding_fold_classes_cached(enc, C::CHARSET_COMPAT, cf, cache)
+      def cached(enc, cache, cf) = C.encoding_fold_classes(enc, C::CHARSET_COMPAT, cf, cache)
     RUBY
-    assert_includes c, 'ink_u32_array_view(compiler, arena, classes, classes_len);'
+    assert_includes c, 'ink_u32_array_view(compiler, arena, classes.elements, classes.len);'
   end
 
   def test_a_copy_of_a_view_written
     c = emit(<<~RUBY)
       #: (C::Encoding enc, C::EncodingCache cache, C::case_fold_t cf) -> Array[u32]
       def f(enc, cache, cf)
-        classes = C.encoding_fold_classes_cached(enc, C::CHARSET_COMPAT, cf, cache).dup
+        classes = C.encoding_fold_classes(enc, C::CHARSET_COMPAT, cf, cache).dup
         classes << 0
         classes[0] = 1
         classes
@@ -45,7 +45,7 @@ class ViewsTest < Minitest::Test
       error = assert_raises(Kikyo::Error, write) { emit(<<~RUBY) }
         #: (C::Encoding enc, C::EncodingCache cache, C::case_fold_t cf) -> void
         def f(enc, cache, cf)
-          classes = C.encoding_fold_classes_cached(enc, C::CHARSET_COMPAT, cf, cache)
+          classes = C.encoding_fold_classes(enc, C::CHARSET_COMPAT, cf, cache)
           #{write}
         end
       RUBY
@@ -59,7 +59,7 @@ class ViewsTest < Minitest::Test
       #: (C::Encoding enc, C::EncodingCache cache, C::case_fold_t cf, bool fresh) -> void
       def f(enc, cache, cf, fresh)
         a = [] #: Array[u32]
-        a = C.encoding_fold_classes_cached(enc, C::CHARSET_COMPAT, cf, cache) unless fresh
+        a = C.encoding_fold_classes(enc, C::CHARSET_COMPAT, cf, cache) unless fresh
         a << 0
       end
     RUBY
@@ -70,7 +70,7 @@ class ViewsTest < Minitest::Test
     error = assert_raises(Kikyo::Error) { emit(<<~RUBY) }
       #: (C::Encoding enc, C::EncodingCache cache, C::case_fold_t cf) -> void
       def f(enc, cache, cf)
-        add(C.encoding_fold_classes_cached(enc, C::CHARSET_COMPAT, cf, cache))
+        add(C.encoding_fold_classes(enc, C::CHARSET_COMPAT, cf, cache))
       end
 
       #: (Array[u32] a) -> void
@@ -85,7 +85,7 @@ class ViewsTest < Minitest::Test
     error = assert_raises(Kikyo::Error) { emit(<<~RUBY) }
       #: (C::Encoding enc, C::EncodingCache cache, C::case_fold_t cf) -> usize
       def f(enc, cache, cf)
-        n = add(C.encoding_fold_classes_cached(enc, C::CHARSET_COMPAT, cf, cache))
+        n = add(C.encoding_fold_classes(enc, C::CHARSET_COMPAT, cf, cache))
         n
       end
 
@@ -107,7 +107,7 @@ class ViewsTest < Minitest::Test
       end
 
       #: (C::Encoding enc, C::EncodingCache cache, C::case_fold_t cf) -> Array[u32]
-      def cached(enc, cache, cf) = C.encoding_fold_classes_cached(enc, C::CHARSET_COMPAT, cf, cache)
+      def cached(enc, cache, cf) = C.encoding_fold_classes(enc, C::CHARSET_COMPAT, cf, cache)
     RUBY
     assert_includes error.message, "this may write #{MESSAGE}"
   end
@@ -116,7 +116,7 @@ class ViewsTest < Minitest::Test
     error = assert_raises(Kikyo::Error) { emit(<<~RUBY) }
       #: (C::Encoding enc, C::EncodingCache cache, C::case_fold_t cf) -> void
       def f(enc, cache, cf)
-        all = [C.encoding_fold_classes_cached(enc, C::CHARSET_COMPAT, cf, cache)] #: Array[Array[u32]]
+        all = [C.encoding_fold_classes(enc, C::CHARSET_COMPAT, cf, cache)] #: Array[Array[u32]]
         all.each { it.sort_by! { |x| x } }
       end
     RUBY
@@ -136,7 +136,7 @@ class ViewsTest < Minitest::Test
 
         #: (C::Encoding enc, C::EncodingCache cache, C::case_fold_t cf) -> void
         def initialize(enc, cache, cf)
-          @classes = C.encoding_fold_classes_cached(enc, C::CHARSET_COMPAT, cf, cache)
+          @classes = C.encoding_fold_classes(enc, C::CHARSET_COMPAT, cf, cache)
         end
 
         #: () -> void
@@ -151,25 +151,25 @@ class ViewsTest < Minitest::Test
   def test_ranges_read_in_place_and_written
     c = emit(<<~RUBY)
       #: (C::Encoding enc, C::EncodingCache cache, C::char_prop_t prop) -> u32
-      def f(enc, cache, prop) = C.encoding_prop_ranges_cached(enc, C::CHARSET_COMPAT, prop, cache)[0].last
+      def f(enc, cache, prop) = C.encoding_prop_ranges(enc, C::CHARSET_COMPAT, prop, cache)[0].last
     RUBY
-    assert_includes c, 'encoding_prop_ranges_cached = ink_range_array_view(compiler, scratch, ranges.ranges, ranges.len);'
+    assert_includes c, 'encoding_prop_ranges = ink_range_array_view(compiler, scratch, ranges.ranges, ranges.len);'
     error = assert_raises(Kikyo::Error) { emit(<<~RUBY) }
       #: (C::Encoding enc, C::EncodingCache cache, C::char_prop_t prop) -> void
       def f(enc, cache, prop)
-        ranges = C.encoding_prop_ranges_cached(enc, C::CHARSET_COMPAT, prop, cache)
+        ranges = C.encoding_prop_ranges(enc, C::CHARSET_COMPAT, prop, cache)
         ranges << (0..0)
       end
     RUBY
     assert_includes error.message,
-                    'this may write an Array that nk_encoding_prop_ranges_cached gives read in place (its items are those of C)'
+                    'this may write an Array that nk_encoding_prop_ranges gives read in place (its items are those of C)'
   end
 
   def test_an_array_made_and_written_by_a_callee_with_a_view
     c = emit(<<~RUBY)
       #: (C::Encoding enc, C::EncodingCache cache, C::case_fold_t cf, bool fresh) -> usize
       def f(enc, cache, cf, fresh)
-        classes = fresh ? made : C.encoding_fold_classes_cached(enc, C::CHARSET_COMPAT, cf, cache)
+        classes = fresh ? made : C.encoding_fold_classes(enc, C::CHARSET_COMPAT, cf, cache)
         classes.size
       end
 
@@ -184,7 +184,7 @@ class ViewsTest < Minitest::Test
     error = assert_raises(Kikyo::Error) { emit(<<~RUBY) }
       #: (C::Encoding enc, C::EncodingCache cache, C::case_fold_t cf, bool fresh) -> usize
       def f(enc, cache, cf, fresh)
-        classes = fresh ? [] : C.encoding_fold_classes_cached(enc, C::CHARSET_COMPAT, cf, cache) #: Array[u32]
+        classes = fresh ? [] : C.encoding_fold_classes(enc, C::CHARSET_COMPAT, cf, cache) #: Array[u32]
         added(classes).size
       end
 
