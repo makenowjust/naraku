@@ -309,9 +309,8 @@ Frees the ranges if the caller owns them.
 typedef struct nk_encoding_cache nk_encoding_cache_t;
 ```
 
-The cache of an encoding's data built on demand, owned by the host, which
-decides its lifetime and synchronizes it between threads. A cache may be
-shared by all the encodings and modes.
+The cache of an encoding's data built on demand. A cache may be shared by all
+the encodings and modes.
 
 ## `nk_encoding_cache_new`
 

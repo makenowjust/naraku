@@ -55,10 +55,10 @@ static inline nk_pattern_options_t nk_pattern_options_default(void) {
   };
 }
 
-/** A pattern compiled for an encoding, which one thread uses at a time. */
+/** A pattern compiled for an encoding. */
 typedef struct nk_program nk_program_t;
 
-/** What the matchings of a program build as they need it and share, which one thread uses at a time. */
+/** What the matchings of a program build as they need it and share. */
 typedef struct nk_program_cache nk_program_cache_t;
 
 /**
