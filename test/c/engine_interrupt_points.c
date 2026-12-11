@@ -373,9 +373,9 @@ static void test_no_match_at_a_stop(const void* arg) {
   nk_encoding_cache_free(cache);
 }
 
-// The positions that the prefilter passes over take ticks, so the checks run
-// once for each `INK_CHECK_TICKS` of them.
-static void test_checks_while_the_prefilter_passes_over(const void* arg) {
+// The positions that the prefilter passes over take ticks, so the interrupt points
+// are reached once for each `INK_INTERRUPT_POINT_TICKS` of them.
+static void test_interrupt_points_while_the_prefilter_passes_over(const void* arg) {
   (void)arg;
   nk_program_t* prog = compile("xy\\d");
   if (prog == NULL) {
@@ -435,14 +435,18 @@ static void test_errors(const void* arg) {
   }
 }
 
-void engine_checks_register(test_add_fn_t add) {
-  add("engine_checks/timeout", test_timeout, NULL);
-  add("engine_checks/interrupt", test_interrupt, NULL);
-  add("engine_checks/no_timeout", test_no_timeout, NULL);
-  add("engine_checks/quick_matching", test_quick_matching, NULL);
-  add("engine_checks/limits_of_the_settings", test_limits_of_the_settings, NULL);
-  add("engine_checks/deadline_at_the_end_of_time", test_deadline_at_the_end_of_time, NULL);
-  add("engine_checks/no_match_at_a_stop", test_no_match_at_a_stop, NULL);
-  add("engine_checks/checks_while_the_prefilter_passes_over", test_checks_while_the_prefilter_passes_over, NULL);
-  add("engine_checks/errors", test_errors, NULL);
+void engine_interrupt_points_register(test_add_fn_t add) {
+  add("engine_interrupt_points/timeout", test_timeout, NULL);
+  add("engine_interrupt_points/interrupt", test_interrupt, NULL);
+  add("engine_interrupt_points/no_timeout", test_no_timeout, NULL);
+  add("engine_interrupt_points/quick_matching", test_quick_matching, NULL);
+  add("engine_interrupt_points/limits_of_the_settings", test_limits_of_the_settings, NULL);
+  add("engine_interrupt_points/deadline_at_the_end_of_time", test_deadline_at_the_end_of_time, NULL);
+  add("engine_interrupt_points/no_match_at_a_stop", test_no_match_at_a_stop, NULL);
+  add(
+    "engine_interrupt_points/interrupt_points_while_the_prefilter_passes_over",
+    test_interrupt_points_while_the_prefilter_passes_over,
+    NULL
+  );
+  add("engine_interrupt_points/errors", test_errors, NULL);
 }

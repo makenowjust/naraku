@@ -365,7 +365,7 @@ typedef struct {
   size_t ctop;
   size_t ttop;
   size_t ticks_left;
-  size_t checks;
+  size_t interrupt_points;
   nk_error_t err;
   // With `INK_MEMO_AUTO`, the memo table is used when the visits have counted
   // `memo_countdown` down; it is then 0, so that each visit looks it up.
@@ -431,12 +431,12 @@ VM_COLD static vm_step_t grow_trail(vm_t* m) {
   return VM_STAY;
 }
 
-VM_COLD static vm_step_t check_time(vm_t* m) {
-  if ((m->err = ink_check(&m->st->check)) != NK_SUCCESS) {
+VM_COLD static vm_step_t reach_interrupt_point(vm_t* m) {
+  if ((m->err = ink_interrupt_point(&m->st->interrupt_point)) != NK_SUCCESS) {
     return VM_ERROR;
   }
-  m->ticks_left = INK_CHECK_TICKS;
-  m->checks++;
+  m->ticks_left = INK_INTERRUPT_POINT_TICKS;
+  m->interrupt_points++;
   return VM_STAY;
 }
 
@@ -465,12 +465,12 @@ static inline bool push_trail(vm_t* m, ink_trail_kind_t kind, uint32_t index, si
 }
 
 static inline bool tick(vm_t* m) {
-  return --m->ticks_left != 0 || check_time(m) != VM_ERROR;
+  return --m->ticks_left != 0 || reach_interrupt_point(m) != VM_ERROR;
 }
 
 static inline bool ticks(vm_t* m, size_t n) {
   if (n >= m->ticks_left) {
-    return check_time(m) != VM_ERROR;
+    return reach_interrupt_point(m) != VM_ERROR;
   }
   m->ticks_left -= n;
   return true;
@@ -1445,7 +1445,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   m->trail = st->trail;
   m->trail_cap = st->trail_cap;
   m->err = NK_SUCCESS;
-  m->checks = 0;
+  m->interrupt_points = 0;
   m->memo_on = false;
   m->memo_counting = false;
   m->memo_countdown = SIZE_MAX;
@@ -1496,7 +1496,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
   ink_trail_t* trail = m->trail;
   size_t ctop = 0;
   size_t ttop = 0;
-  size_t ticks_left = INK_CHECK_TICKS;
+  size_t ticks_left = INK_INTERRUPT_POINT_TICKS;
   size_t memo_countdown = m->memo_countdown;
 
 #define SPILL()                         \
@@ -1614,34 +1614,37 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
 #endif
 // Every loop of a program goes through a backtrack or a move to a label, which
 // tick, and the other instructions take a time bounded by the program or by
-// what they read, which ticks too; so every matching reaches its check points.
-#define TICK()                         \
-  do {                                 \
-    if (UNLIKELY(--ticks_left == 0)) { \
-      vm_step_t step_;                 \
-      CALL_OUT(step_, check_time(m));  \
-    }                                  \
+// what they read, which ticks too; so every matching reaches its interrupt points.
+#define TICK()                                   \
+  do {                                           \
+    if (UNLIKELY(--ticks_left == 0)) {           \
+      vm_step_t step_;                           \
+      CALL_OUT(step_, reach_interrupt_point(m)); \
+    }                                            \
   } while (0)
 // A position that the prefilter passes over takes a tick too.
-#define TICKS(n)                         \
-  do {                                   \
-    size_t n_ = (n);                     \
-    while (UNLIKELY(n_ >= ticks_left)) { \
-      n_ -= ticks_left;                  \
-      ticks_left = 0;                    \
-      vm_step_t step_;                   \
-      CALL_OUT(step_, check_time(m));    \
-    }                                    \
-    ticks_left -= n_;                    \
+#define TICKS(n)                                 \
+  do {                                           \
+    size_t n_ = (n);                             \
+    while (UNLIKELY(n_ >= ticks_left)) {         \
+      n_ -= ticks_left;                          \
+      ticks_left = 0;                            \
+      vm_step_t step_;                           \
+      CALL_OUT(step_, reach_interrupt_point(m)); \
+    }                                            \
+    ticks_left -= n_;                            \
   } while (0)
-#define SAVE_COUNTS()                                                                                      \
-  do {                                                                                                     \
-    if (m->memo_counting && !m->memo_on) {                                                                 \
-      m->st->memo.countdown = memo_countdown;                                                              \
-    }                                                                                                      \
-    if (prog->fast_compile) {                                                                              \
-      ink_program_add_ticks(m->st->program, m->checks * INK_CHECK_TICKS + (INK_CHECK_TICKS - ticks_left)); \
-    }                                                                                                      \
+#define SAVE_COUNTS()                                                                              \
+  do {                                                                                             \
+    if (m->memo_counting && !m->memo_on) {                                                         \
+      m->st->memo.countdown = memo_countdown;                                                      \
+    }                                                                                              \
+    if (prog->fast_compile) {                                                                      \
+      ink_program_add_ticks(                                                                       \
+        m->st->program,                                                                            \
+        m->interrupt_points * INK_INTERRUPT_POINT_TICKS + (INK_INTERRUPT_POINT_TICKS - ticks_left) \
+      );                                                                                           \
+    }                                                                                              \
   } while (0)
 #define NEXT()  \
   do {          \
@@ -2432,7 +2435,7 @@ nk_error_t ink_vm_search(
   bool ascii = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
   ink_prefilter_cursor_t cursor;
   size_t first = SIZE_MAX;
-  if (ink_prefilter_begin(prog, len, &state->check, &cursor)) {
+  if (ink_prefilter_begin(prog, len, &state->interrupt_point, &cursor)) {
     first = (prog->prefilter.flags & INK_PREFILTER_HEAD_BY_UNITS) != 0
               ? ink_prefilter_next_by_units(prog, s, ascii, str, len, start, begin_of_matching, &cursor)
               : ink_prefilter_next(prog, s, ascii, str, len, start, begin_of_matching, &cursor);

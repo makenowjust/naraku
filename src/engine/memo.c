@@ -854,7 +854,7 @@ static nk_error_t absence_ahead(
   nk_error_t err = ink_dfa_first(
     automata,
     &state->absence_dfas[0],
-    &state->check,
+    &state->interrupt_point,
     limit,
     x->str,
     x->len,
@@ -880,7 +880,7 @@ static nk_error_t absence_ahead(
   err = ink_dfa_first(
     automata,
     &state->absence_dfas[1],
-    &state->check,
+    &state->interrupt_point,
     limit,
     x->str,
     x->len,
@@ -920,7 +920,7 @@ static nk_error_t absence_behind(
     nk_error_t err = ink_dfa_first(
       automata,
       &state->absence_dfas[1],
-      &state->check,
+      &state->interrupt_point,
       limit,
       x->str,
       x->len,
@@ -944,7 +944,7 @@ static nk_error_t absence_behind(
       err = ink_dfa_first(
         automata,
         &state->absence_dfas[0],
-        &state->check,
+        &state->interrupt_point,
         limit,
         x->str,
         x->len,

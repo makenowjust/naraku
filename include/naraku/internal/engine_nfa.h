@@ -3,7 +3,7 @@
 
 #include <naraku/error.h>
 #include <naraku/internal/engine.h>
-#include <naraku/internal/engine_check.h>
+#include <naraku/internal/engine_interrupt_point.h>
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -74,7 +74,7 @@ static inline uint32_t ink_class_of_code(const ink_program_body_t* prog, uint32_
 nk_error_t ink_pike_search(
   const ink_program_body_t* prog,
   ink_pike_buffers_t* buf,
-  ink_check_t* check,
+  ink_interrupt_point_t* interrupt_point,
   size_t stack_limit,
   const uint8_t* str,
   size_t len,
@@ -155,7 +155,7 @@ nk_error_t ink_dfa_search(
   const ink_program_body_t* prog,
   ink_dfa_t* forward,
   ink_dfa_t* reverse,
-  ink_check_t* check,
+  ink_interrupt_point_t* interrupt_point,
   size_t cache_limit,
   const uint8_t* str,
   size_t len,
@@ -172,7 +172,7 @@ nk_error_t ink_dfa_search(
 nk_error_t ink_dfa_first(
   const ink_program_body_t* prog,
   ink_dfa_t* dfa,
-  ink_check_t* check,
+  ink_interrupt_point_t* interrupt_point,
   size_t cache_limit,
   const uint8_t* str,
   size_t len,
@@ -188,7 +188,7 @@ nk_error_t ink_dfa_first(
 nk_error_t ink_dfa_last_begin(
   const ink_program_body_t* prog,
   ink_dfa_t* reverse,
-  ink_check_t* check,
+  ink_interrupt_point_t* interrupt_point,
   size_t cache_limit,
   const uint8_t* str,
   size_t len,

@@ -465,7 +465,7 @@ typedef struct {
   bool ascii;
   // Whether the head of a character is found from the bytes near it.
   bool sync;
-  ink_check_t* check;
+  ink_interrupt_point_t* interrupt_point;
   size_t states_left;
   size_t begin_of_matching;
   ink_prefilter_cursor_t cursor;
@@ -478,7 +478,7 @@ static inline void begin_reading(
   size_t len,
   nk_scheme_t s,
   uint32_t flags,
-  ink_check_t* check,
+  ink_interrupt_point_t* interrupt_point,
   size_t begin_of_matching
 ) {
   x->str = str;
@@ -486,16 +486,16 @@ static inline void begin_reading(
   x->s = s;
   x->ascii = (flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
   x->sync = (flags & NK_SCHEME_FLAG_SELF_SYNC) != 0;
-  x->check = check;
-  x->states_left = INK_CHECK_DFA_BYTES;
+  x->interrupt_point = interrupt_point;
+  x->states_left = INK_INTERRUPT_POINT_DFA_BYTES;
   x->begin_of_matching = begin_of_matching;
   x->cursor.low = 0;
   x->cursor.last = 0;
   x->cursor.needle_from = 0;
   x->cursor.needle_at = 0;
   x->cursor.needle_limit = 0;
-  x->cursor.check = check;
-  x->cursor.scan_left = INK_CHECK_SCAN_BYTES;
+  x->cursor.interrupt_point = interrupt_point;
+  x->cursor.scan_left = INK_INTERRUPT_POINT_SCAN_BYTES;
   x->cursor.err = NK_SUCCESS;
   x->range = 0;
 }
@@ -523,8 +523,8 @@ transition(ink_dfa_t* d, search_t* x, size_t read, uint32_t* cur, uint32_t c, ui
     while (goes_on && d->marks[s] != stamp) {
       d->marks[s] = stamp;
       if (--x->states_left == 0) {
-        x->states_left = INK_CHECK_DFA_BYTES;
-        nk_error_t err = ink_check(x->check);
+        x->states_left = INK_INTERRUPT_POINT_DFA_BYTES;
+        nk_error_t err = ink_interrupt_point(x->interrupt_point);
         if (err != NK_SUCCESS) {
           return err;
         }
@@ -688,8 +688,8 @@ static size_t skip(const ink_program_body_t* prog, search_t* x, size_t pos) {
   return ink_prefilter_next_try(prog, x->s, x->ascii, x->str, x->len, pos, x->begin_of_matching, &x->cursor);
 }
 
-static inline size_t next_check(const search_t* x, size_t pos) {
-  return x->len - pos > INK_CHECK_DFA_BYTES ? pos + INK_CHECK_DFA_BYTES : SIZE_MAX;
+static inline size_t next_interrupt_point(const search_t* x, size_t pos) {
+  return x->len - pos > INK_INTERRUPT_POINT_DFA_BYTES ? pos + INK_INTERRUPT_POINT_DFA_BYTES : SIZE_MAX;
 }
 
 // With `first`, `*end` is the first end of a match that it reads.
@@ -722,16 +722,16 @@ static nk_error_t forward(ink_dfa_t* d, search_t* x, size_t start, uint32_t root
   // The last byte may be the newline that ends the string.
   size_t fast_end = x->ascii && len > 0 ? len - 1 : 0;
   size_t pos = start;
-  size_t check_at = next_check(x, pos);
+  size_t interrupt_at = next_interrupt_point(x, pos);
   for (;;) {
-    if (pos >= check_at) {
-      if ((err = ink_check(x->check)) != NK_SUCCESS) {
+    if (pos >= interrupt_at) {
+      if ((err = ink_interrupt_point(x->interrupt_point)) != NK_SUCCESS) {
         return err;
       }
-      check_at = next_check(x, pos);
+      interrupt_at = next_interrupt_point(x, pos);
     }
     // A transition not made yet has the bits of the special ones.
-    size_t stop = fast_end < check_at ? fast_end : check_at;
+    size_t stop = fast_end < interrupt_at ? fast_end : interrupt_at;
     while (pos < stop && str[pos] < 0x80) {
       uint32_t t = trans[cur + ascii_classes[str[pos]]];
       if ((t & T_SPECIAL) != 0) {
@@ -828,19 +828,19 @@ static nk_error_t backward(
   const uint16_t* ascii_classes = prog->ascii_classes;
   size_t pos = end;
   *begin = SIZE_MAX;
-  size_t check_at = pos - start > INK_CHECK_DFA_BYTES ? pos - INK_CHECK_DFA_BYTES : 0;
+  size_t interrupt_at = pos - start > INK_INTERRUPT_POINT_DFA_BYTES ? pos - INK_INTERRUPT_POINT_DFA_BYTES : 0;
   for (;;) {
-    if (pos < check_at) {
-      if ((err = ink_check(x->check)) != NK_SUCCESS) {
+    if (pos < interrupt_at) {
+      if ((err = ink_interrupt_point(x->interrupt_point)) != NK_SUCCESS) {
         return err;
       }
-      check_at = pos - start > INK_CHECK_DFA_BYTES ? pos - INK_CHECK_DFA_BYTES : 0;
+      interrupt_at = pos - start > INK_INTERRUPT_POINT_DFA_BYTES ? pos - INK_INTERRUPT_POINT_DFA_BYTES : 0;
     }
     // An ASCII byte is a character of its own (the scheme is
     // self-synchronizing), but the last one may be the newline that ends the
     // string.
     if (x->ascii) {
-      size_t stop = start > check_at ? start : check_at;
+      size_t stop = start > interrupt_at ? start : interrupt_at;
       while (pos > stop && pos < len && str[pos - 1] < 0x80) {
         uint32_t t = trans[cur + ascii_classes[str[pos - 1]]];
         if ((t & T_SPECIAL) != 0) {
@@ -890,7 +890,7 @@ nk_error_t ink_dfa_search(
   const ink_program_body_t* prog,
   ink_dfa_t* fwd,
   ink_dfa_t* rev,
-  ink_check_t* check,
+  ink_interrupt_point_t* interrupt_point,
   size_t cache_limit,
   const uint8_t* str,
   size_t len,
@@ -918,10 +918,10 @@ nk_error_t ink_dfa_search(
     cache_limit = UINT32_MAX;
   }
   search_t x;
-  begin_reading(&x, str, len, s, flags, check, begin_of_matching);
+  begin_reading(&x, str, len, s, flags, interrupt_point, begin_of_matching);
   if (!anchored) {
     size_t first = SIZE_MAX;
-    if (ink_prefilter_begin(prog, len, check, &x.cursor)) {
+    if (ink_prefilter_begin(prog, len, interrupt_point, &x.cursor)) {
       first = ink_prefilter_next(prog, s, x.ascii, str, len, start, begin_of_matching, &x.cursor);
     }
     if (first == SIZE_MAX) {
@@ -979,7 +979,7 @@ nk_error_t ink_dfa_search(
 static nk_error_t first_of(
   const ink_program_body_t* prog,
   ink_dfa_t* dfa,
-  ink_check_t* check,
+  ink_interrupt_point_t* interrupt_point,
   size_t cache_limit,
   const uint8_t* str,
   size_t len,
@@ -1001,7 +1001,7 @@ static nk_error_t first_of(
     cache_limit = UINT32_MAX;
   }
   search_t x;
-  begin_reading(&x, str, len, s, flags, check, SIZE_MAX);
+  begin_reading(&x, str, len, s, flags, interrupt_point, SIZE_MAX);
   bool usable;
   nk_error_t err = begin_search(dfa, prog, reverse, cache_limit, &usable);
   if (err != NK_SUCCESS || !usable) {
@@ -1023,7 +1023,7 @@ static nk_error_t first_of(
 nk_error_t ink_dfa_first(
   const ink_program_body_t* prog,
   ink_dfa_t* dfa,
-  ink_check_t* check,
+  ink_interrupt_point_t* interrupt_point,
   size_t cache_limit,
   const uint8_t* str,
   size_t len,
@@ -1034,13 +1034,27 @@ nk_error_t ink_dfa_first(
   size_t* found,
   ink_dfa_result_t* result
 ) {
-  return first_of(prog, dfa, check, cache_limit, str, len, reverse, root, pos, bound, SIZE_MAX, found, result);
+  return first_of(
+    prog,
+    dfa,
+    interrupt_point,
+    cache_limit,
+    str,
+    len,
+    reverse,
+    root,
+    pos,
+    bound,
+    SIZE_MAX,
+    found,
+    result
+  );
 }
 
 nk_error_t ink_dfa_last_begin(
   const ink_program_body_t* prog,
   ink_dfa_t* reverse,
-  ink_check_t* check,
+  ink_interrupt_point_t* interrupt_point,
   size_t cache_limit,
   const uint8_t* str,
   size_t len,
@@ -1053,5 +1067,19 @@ nk_error_t ink_dfa_last_begin(
   if (nfa->num_states == 0 || nfa->search_start == nfa->start) {
     return NK_SUCCESS;
   }
-  return first_of(prog, reverse, check, cache_limit, str, len, true, nfa->search_start, len, 0, limit, found, result);
+  return first_of(
+    prog,
+    reverse,
+    interrupt_point,
+    cache_limit,
+    str,
+    len,
+    true,
+    nfa->search_start,
+    len,
+    0,
+    limit,
+    found,
+    result
+  );
 }

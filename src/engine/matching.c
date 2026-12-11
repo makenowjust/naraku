@@ -66,11 +66,11 @@ static void begin_call(const nk_program_t* prog, const nk_match_settings_t* sett
   }
   state->memo.limit = limits->max_memo_table_size;
   state->dfa_limit = prog->max_program_cache_size;
-  state->check.timeout_ns = limits->match_timeout_ns;
-  state->check.clock = settings != NULL ? settings->clock : NULL;
-  state->check.clock_data = settings != NULL ? settings->clock_data : NULL;
-  state->check.interrupt_check = settings != NULL ? settings->interrupt_check : NULL;
-  state->check.interrupt_data = settings != NULL ? settings->interrupt_data : NULL;
+  state->interrupt_point.timeout_ns = limits->match_timeout_ns;
+  state->interrupt_point.clock = settings != NULL ? settings->clock : NULL;
+  state->interrupt_point.clock_data = settings != NULL ? settings->clock_data : NULL;
+  state->interrupt_point.interrupt_check = settings != NULL ? settings->interrupt_check : NULL;
+  state->interrupt_point.interrupt_data = settings != NULL ? settings->interrupt_data : NULL;
   state->memo_table = options_of(prog, settings)->memo_table;
 }
 
@@ -83,16 +83,16 @@ static size_t stack_bytes(const ink_match_state_t* state) {
          state->regs_cap * sizeof(size_t) + state->memo.stack_cap * sizeof(ink_memo_entry_t);
 }
 
-static void begin_check(ink_match_state_t* state) {
+static void begin_interrupt_points(ink_match_state_t* state) {
   if (state->keeps_deadline) {
     state->keeps_deadline = false;
   } else {
-    ink_check_begin(&state->check);
+    ink_interrupt_point_begin(&state->interrupt_point);
   }
 }
 
 static void begin_matching(const ink_program_body_t* prog, ink_match_state_t* state) {
-  begin_check(state);
+  begin_interrupt_points(state);
   switch (state->memo_table) {
     case NK_MEMO_TABLE_STRATEGY_KEEP_ALL:
       state->memo.keeps = true;
@@ -115,20 +115,21 @@ static void begin_matching(const ink_program_body_t* prog, ink_match_state_t* st
   state->engines_used = 0;
 }
 
-nk_error_t ink_check(ink_check_t* check) {
-  if (check->interrupt_check != NULL && check->interrupt_check(check->interrupt_data)) {
+nk_error_t ink_interrupt_point(ink_interrupt_point_t* interrupt_point) {
+  if (interrupt_point->interrupt_check != NULL && interrupt_point->interrupt_check(interrupt_point->interrupt_data)) {
     return NK_ERR_MATCH_INTERRUPTED;
   }
-  if (check->clock == NULL || check->timeout_ns == 0) {
+  if (interrupt_point->clock == NULL || interrupt_point->timeout_ns == 0) {
     return NK_SUCCESS;
   }
-  uint64_t now = check->clock(check->clock_data);
-  if (!check->has_deadline) {
-    check->deadline = now > UINT64_MAX - check->timeout_ns ? UINT64_MAX : now + check->timeout_ns;
-    check->has_deadline = true;
+  uint64_t now = interrupt_point->clock(interrupt_point->clock_data);
+  if (!interrupt_point->has_deadline) {
+    interrupt_point->deadline =
+      now > UINT64_MAX - interrupt_point->timeout_ns ? UINT64_MAX : now + interrupt_point->timeout_ns;
+    interrupt_point->has_deadline = true;
     return NK_SUCCESS;
   }
-  return now > check->deadline ? NK_ERR_MATCH_TIMEOUT : NK_SUCCESS;
+  return now > interrupt_point->deadline ? NK_ERR_MATCH_TIMEOUT : NK_SUCCESS;
 }
 
 void ink_match_state_set_memo_mode(nk_match_state_t* state, ink_memo_mode_t mode) {
@@ -301,7 +302,7 @@ static nk_error_t pike_search(
   return ink_pike_search(
     prog,
     &state->pike,
-    &state->check,
+    &state->interrupt_point,
     state->stack_limit,
     str,
     len,
@@ -361,7 +362,7 @@ static nk_error_t dfa_search(
     prog,
     &d[0],
     &d[1],
-    &state->check,
+    &state->interrupt_point,
     state->dfa_limit,
     str,
     len,
@@ -472,8 +473,8 @@ nk_error_t ink_match_at(
   return err;
 }
 
-// The stacks, the memo table and the DFA are not used, so only the check
-// begins.
+// The stacks, the memo table and the DFA are not used, so only the interrupt
+// points begin.
 static nk_error_t literal_search(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
@@ -483,9 +484,13 @@ static nk_error_t literal_search(
   nk_match_t* match,
   bool* matched
 ) {
-  begin_check(state);
+  begin_interrupt_points(state);
   state->engines_used = 0;
-  ink_prefilter_cursor_t cursor = {.check = &state->check, .scan_left = INK_CHECK_SCAN_BYTES, .err = NK_SUCCESS};
+  ink_prefilter_cursor_t cursor = {
+    .interrupt_point = &state->interrupt_point,
+    .scan_left = INK_INTERRUPT_POINT_SCAN_BYTES,
+    .err = NK_SUCCESS
+  };
   size_t known = start;
   size_t at = start;
   for (;;) {
@@ -931,8 +936,17 @@ static nk_error_t back_by_dfa(back_cursor_t* c, size_t* pos, bool* none) {
   st->engines_used |= ENGINE_BIT(INK_ENGINE_DFA);
   size_t begin;
   ink_dfa_result_t result;
-  nk_error_t err =
-    ink_dfa_last_begin(c->prog, &st->dfas[1], &st->check, st->dfa_limit, c->str, c->len, *pos, &begin, &result);
+  nk_error_t err = ink_dfa_last_begin(
+    c->prog,
+    &st->dfas[1],
+    &st->interrupt_point,
+    st->dfa_limit,
+    c->str,
+    c->len,
+    *pos,
+    &begin,
+    &result
+  );
   if (err != NK_SUCCESS || result == INK_DFA_GAVE_UP) {
     return err;
   }
@@ -978,7 +992,7 @@ static nk_error_t search_backward(
     .s = s,
     .ascii = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0,
     .num_marks = 0,
-    .cur = {.check = &state->check, .scan_left = INK_CHECK_SCAN_BYTES, .err = NK_SUCCESS},
+    .cur = {.interrupt_point = &state->interrupt_point, .scan_left = INK_INTERRUPT_POINT_SCAN_BYTES, .err = NK_SUCCESS},
     .needle_known = false,
   };
   size_t low = pf->max_to_end != INK_PREFILTER_NO_BOUND && len > pf->max_to_end ? len - pf->max_to_end : 0;

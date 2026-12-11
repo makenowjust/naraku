@@ -16,7 +16,7 @@
 #define MAX_STRING 64
 #define STACK_LIMIT ((size_t)1 << 20)
 
-// More than the timeout at each call, so that a matching stops at its second check point, whatever the speed.
+// More than the timeout at each call, so that a matching stops at its second interrupt point, whatever the speed.
 #define CLOCK_STEP 1000
 #define TIMEOUT 1
 

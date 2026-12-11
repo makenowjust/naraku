@@ -4,7 +4,7 @@
 #include <naraku/encoding.h>
 #include <naraku/error.h>
 #include <naraku/internal/engine.h>
-#include <naraku/internal/engine_check.h>
+#include <naraku/internal/engine_interrupt_point.h>
 #include <naraku/internal/engine_nfa.h>
 
 #include <stdbool.h>
@@ -157,7 +157,7 @@ struct ink_match_state {
   size_t* regs;
   size_t regs_cap;
   size_t stack_limit;
-  ink_check_t check;
+  ink_interrupt_point_t interrupt_point;
   uint64_t* grapheme_bits[2];
   size_t grapheme_bits_cap[2];
   /** For a scheme where finding the head of a character may go back to the start. */

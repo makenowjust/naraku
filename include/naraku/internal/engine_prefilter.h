@@ -3,7 +3,7 @@
 
 #include <naraku/internal/engine.h>
 #include <naraku/internal/engine_bytes.h>
-#include <naraku/internal/engine_check.h>
+#include <naraku/internal/engine_interrupt_point.h>
 #include <naraku/internal/engine_read.h>
 #include <naraku/scheme.h>
 
@@ -12,7 +12,7 @@
 #include <stdint.h>
 #include <string.h>
 
-// A check point that stops the search leaves its error in `err`, and the scan
+// An interrupt point that stops the search leaves its error in `err`, and the scan
 // finds nothing (`SIZE_MAX`).
 typedef struct {
   size_t low;
@@ -20,7 +20,7 @@ typedef struct {
   size_t needle_from;
   size_t needle_at;
   size_t needle_limit;
-  ink_check_t* check;
+  ink_interrupt_point_t* interrupt_point;
   size_t scan_left;
   nk_error_t err;
 } ink_prefilter_cursor_t;
@@ -34,8 +34,8 @@ static inline bool ink_scan_count(ink_prefilter_cursor_t* cur, size_t from, size
     cur->scan_left -= to - from;
     return true;
   }
-  cur->scan_left = INK_CHECK_SCAN_BYTES;
-  cur->err = ink_check(cur->check);
+  cur->scan_left = INK_INTERRUPT_POINT_SCAN_BYTES;
+  cur->err = ink_interrupt_point(cur->interrupt_point);
   return cur->err == NK_SUCCESS;
 }
 
@@ -604,11 +604,15 @@ static inline size_t ink_prefilter_next_try(
 }
 
 // False if no match fits in the string.
-static inline bool
-ink_prefilter_begin(const ink_program_body_t* prog, size_t len, ink_check_t* check, ink_prefilter_cursor_t* cur) {
+static inline bool ink_prefilter_begin(
+  const ink_program_body_t* prog,
+  size_t len,
+  ink_interrupt_point_t* interrupt_point,
+  ink_prefilter_cursor_t* cur
+) {
   const ink_prefilter_t* pf = &prog->prefilter;
-  cur->check = check;
-  cur->scan_left = INK_CHECK_SCAN_BYTES;
+  cur->interrupt_point = interrupt_point;
+  cur->scan_left = INK_INTERRUPT_POINT_SCAN_BYTES;
   cur->err = NK_SUCCESS;
   if (len < pf->min_len) {
     return false;
