@@ -1030,11 +1030,13 @@ struct re_pattern_buffer {
   const OnigSyntaxType* syntax;
   OnigCaseFoldType case_fold_flag;
   int* name_group_numbers;
-  void* idle_matching_state;
+  uint64_t timelimit;
 };
 ```
 
 (No description.)
+
+- `timelimit`: The timeout of a matching in nanoseconds, 0 for that of the host; it needs the clock of the host.
 
 ## `OnigRegexType`
 
@@ -1048,7 +1050,7 @@ typedef struct re_pattern_buffer {
   const OnigSyntaxType* syntax;
   OnigCaseFoldType case_fold_flag;
   int* name_group_numbers;
-  void* idle_matching_state;
+  uint64_t timelimit;
 } OnigRegexType;
 ```
 

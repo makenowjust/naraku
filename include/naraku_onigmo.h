@@ -10,6 +10,7 @@
 #include <naraku/common.h>
 
 #include <stddef.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -692,7 +693,8 @@ typedef struct re_pattern_buffer {
   const OnigSyntaxType* syntax;
   OnigCaseFoldType case_fold_flag;
   int* name_group_numbers;
-  void* idle_matching_state;
+  /** The timeout of a matching in nanoseconds, 0 for that of the host; it needs the clock of the host. */
+  uint64_t timelimit;
 } OnigRegexType;
 
 typedef OnigRegexType* OnigRegex;

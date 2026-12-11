@@ -158,6 +158,11 @@ class BuildsTest < Minitest::Test
     run_program(output('xallocator', 'xallocator'))
   end
 
+  def test_onigmo_xcheck_stops_the_matchings_by_the_clock_and_the_interrupt_check_of_the_host
+    build('onigmo_xcheck')
+    run_program(output('onigmo_xcheck', 'onigmo_xcheck'))
+  end
+
   def test_onigmo_programs_run_on_naraku_and_onigmo
     build('onigmo_programs')
     %w[naraku/onigmo_program naraku/oniguruma_program onigmo/onigmo_program].each do |program|
