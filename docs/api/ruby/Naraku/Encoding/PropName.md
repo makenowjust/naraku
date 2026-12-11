@@ -4,7 +4,7 @@
 
 A class, a subclass of `Data`, defined in `lib/naraku/encoding.rb`.
 
-A property that a name of `\p{...}` names ([`nk_prop_name_t`](../../../c/naraku/encoding.md#nk_prop_name_t)).
+The property of a `\p{...}` name ([`nk_prop_name_t`](../../../c/naraku/encoding.md#nk_prop_name_t)).
 
 ## Instance methods
 

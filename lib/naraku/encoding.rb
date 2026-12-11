@@ -131,7 +131,7 @@ module Naraku
       # capacity.
     end
 
-    # A property that a name of `\p{...}` names (`nk_prop_name_t`).
+    # The property of a `\p{...}` name (`nk_prop_name_t`).
     PropName = Data.define(:kind, :char_prop, :string_prop)
 
     class PropName
@@ -151,7 +151,8 @@ module Naraku
       # A value of `nk_string_prop_t`, or `nil`.
     end
 
-    # The characters that a name of `\N{...}` names (`nk_char_name_t`).
+    # The codes of the character or the named character sequence of a `\N{...}`
+    # name (`nk_char_name_t`).
     CharName = Data.define(:kind, :codes)
 
     class CharName

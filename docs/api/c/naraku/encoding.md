@@ -201,7 +201,7 @@ typedef enum {
 } nk_prop_name_kind_t;
 ```
 
-The kind of property a name names.
+Whether a `\p{...}` name is of a property of characters or of strings.
 
 - `NK_PROP_NAME_CHAR` = 0
 - `NK_PROP_NAME_STRING` = 1
@@ -216,7 +216,7 @@ typedef struct {
 } nk_prop_name_t;
 ```
 
-The property a name names; the field of the other kind is 0.
+The property of a `\p{...}` name; the field of the other kind is 0.
 
 ## `nk_prop_name_lookup`
 
@@ -429,7 +429,7 @@ typedef enum {
 } nk_char_name_kind_t;
 ```
 
-What a name of `nk_encoding_char_name_lookup` names.
+Whether a `\N{...}` name is of a character or of a named character sequence.
 
 - `NK_CHAR_NAME_CHAR` = 0
 - `NK_CHAR_NAME_SEQUENCE` = 1
@@ -440,7 +440,7 @@ What a name of `nk_encoding_char_name_lookup` names.
 #define NK_CHAR_NAME_MAX_CODES 4
 ```
 
-The most codes that one name names.
+The maximum length of `codes` of `nk_char_name_t`.
 
 ## `nk_char_name_t`
 
@@ -452,7 +452,7 @@ typedef struct {
 } nk_char_name_t;
 ```
 
-The characters that a name names, in the codes of an encoding.
+The codes of the character or the named character sequence of a `\N{...}` name.
 
 ## `nk_encoding_char_name_lookup`
 
