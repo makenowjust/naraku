@@ -143,7 +143,7 @@ static inline bool codes_reversed(const uint32_t* a, const uint32_t* b, size_t n
 static nk_error_t
 grapheme_cache(ink_match_state_t* st, nk_charset_mode_t m, size_t len, bool* ready, nk_grapheme_cache_t** out) {
   if (ready[m]) {
-    *out = &st->graphemes[m];
+    *out = &st->extra->graphemes[m];
     return NK_SUCCESS;
   }
   nk_error_t err = ink_match_state_graphemes(st, m, len, out);
@@ -515,8 +515,8 @@ VM_COLD static vm_step_t memo_visit(vm_t* m) {
     return VM_NEXT;
   }
   size_t pos = m->pos;
-  st->memo.visits++;
-  uint64_t* w = ink_memo_plain_words(st, prog, mm, pos);
+  st->visits++;
+  uint64_t* w = ink_memo_plain_words(&st->extra->memo, prog, mm, pos);
   if (w != NULL) {
     size_t k = prog->memo_plain_keys[mm];
     uint64_t b = UINT64_C(1) << (pos & 63);
@@ -560,10 +560,10 @@ VM_COLD static vm_step_t memo_visit(vm_t* m) {
         }
       } else if (v == count + 2 && loc->look_end != INK_NO_MEMO) {
         if (loc->look_captures) {
-          for (size_t i = 0; i < st->memo.replay_count; i++) {
+          for (size_t i = 0; i < st->extra->memo.replay_count; i++) {
             // A group entered at the depth before the key begins where it was
             // entered; the others get their ranges without being entered.
-            const size_t* g = st->memo.values + st->memo.replay + 3 * i;
+            const size_t* g = st->extra->memo.values + st->extra->memo.replay + 3 * i;
             uint32_t n = (uint32_t)(g[0] >> 2);
             if ((g[0] & 1) != 0) {
               bool backward = (g[0] & 2) != 0;
@@ -605,8 +605,8 @@ VM_COLD static vm_step_t memo_visit(vm_t* m) {
 VM_COLD static vm_step_t loop_set_visit(vm_t* m, uint32_t mm, size_t end) {
   ink_match_state_t* st = m->st;
   const ink_program_body_t* prog = m->prog;
-  st->memo.visits++;
-  uint64_t* w = ink_memo_plain_words(st, prog, mm, end);
+  st->visits++;
+  uint64_t* w = ink_memo_plain_words(&st->extra->memo, prog, mm, end);
   ink_memo_result_t visited;
   if (w != NULL) {
     uint64_t b = UINT64_C(1) << (end & 63);
@@ -661,7 +661,7 @@ static inline bool memo_settle(vm_t* m, size_t height, bool ended) {
 VM_COLD static vm_step_t memo_settle_failed(vm_t* m) {
   ink_match_state_t* st = m->st;
   if (
-    st->memo.top > 0 && st->memo.stack[st->memo.top - 1].height > m->ctop &&
+    st->memo.top > 0 && st->extra->memo.stack[st->memo.top - 1].height > m->ctop &&
     ink_memo_settle_failed(st, m->prog, m->ctop, &m->err) == INK_MEMO_OFF
   ) {
     if (m->err != NK_SUCCESS) {
@@ -678,7 +678,7 @@ VM_COLD static void memo_commit_atomic(vm_t* m, uint32_t k, size_t height) {
 }
 
 VM_COLD static void memo_release_below_start(vm_t* m) {
-  ink_memo_release_below(m->st, m->start);
+  ink_memo_release_below(&m->st->extra->memo, m->start);
 }
 
 VM_COLD static vm_step_t set_level(vm_t* m, uint32_t n) {
@@ -1362,21 +1362,24 @@ VM_NOINLINE static void next_line(vm_t* m) {
 // so the heads found from there agree with the reading, even for a run that
 // began in the middle of a character.
 VM_COLD static vm_step_t run_back_head_linear(vm_t* m, size_t from) {
-  ink_match_state_t* st = m->st;
   size_t pos = m->pos;
   if (m->heads_from != from || pos - 1 - from >= m->heads.bits_cap * 64) {
     size_t words = (pos - 1 - from) / 64 + 1;
-    if (st->head_bits_cap < words) {
+    ink_match_extra_t* extra;
+    if ((m->err = ink_match_state_extra(m->st, &extra)) != NK_SUCCESS) {
+      return VM_ERROR;
+    }
+    if (extra->head_bits_cap < words) {
       uint64_t* bits =
-        NARAKU_XREALLOC_SIZED(st->head_bits, words * sizeof(uint64_t), st->head_bits_cap * sizeof(uint64_t));
+        NARAKU_XREALLOC_SIZED(extra->head_bits, words * sizeof(uint64_t), extra->head_bits_cap * sizeof(uint64_t));
       if (bits == NULL) {
         m->err = NK_ERR_MEMORY_ALLOCATION_FAILED;
         return VM_ERROR;
       }
-      st->head_bits = bits;
-      st->head_bits_cap = words;
+      extra->head_bits = bits;
+      extra->head_bits_cap = words;
     }
-    nk_head_cache_init(&m->heads, st->head_bits, words);
+    nk_head_cache_init(&m->heads, extra->head_bits, words);
     m->heads_from = from;
   }
   m->pos = from + nk_scheme_char_head_cached(m->s, m->str + from, m->len - from, pos - 1 - from, &m->heads);
@@ -1467,13 +1470,13 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
       m->memo_countdown = on ? 0 : SIZE_MAX;
     } else if (st->memo.mode == INK_MEMO_AUTO) {
       m->memo_counting = true;
-      m->memo_countdown = st->memo.countdown;
+      m->memo_countdown = st->visits_left;
     }
   } else if (
     prog->fast_compile && st->program->full_compile_ops != NULL && st->memo.mode == INK_MEMO_AUTO && !st->memo.off
   ) {
     m->memo_counting = true;
-    m->memo_countdown = st->memo.countdown;
+    m->memo_countdown = st->visits_left;
   }
 
   for (size_t i = 0; i < 2 * (prog->num_captures + 1); i++) {
@@ -1637,7 +1640,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
 #define SAVE_COUNTS()                                                                              \
   do {                                                                                             \
     if (m->memo_counting && !m->memo_on) {                                                         \
-      m->st->memo.countdown = memo_countdown;                                                      \
+      m->st->visits_left = memo_countdown;                                                         \
     }                                                                                              \
     if (prog->fast_compile) {                                                                      \
       ink_program_add_ticks(                                                                       \
@@ -2366,7 +2369,34 @@ error:
 //
 // ============================================================================
 
+static bool uses_absences(const ink_program_body_t* prog) {
+  return prog->num_shortest_matches > 0 && prog->memo_all_keys > 0;
+}
+
+static void begin_memo(const ink_program_body_t* prog, ink_match_state_t* state) {
+  switch (state->memo_table) {
+    case NK_MEMO_TABLE_STRATEGY_KEEP_ALL:
+      state->memo.keeps = true;
+      state->memo.off = false;
+      break;
+    case NK_MEMO_TABLE_STRATEGY_EVICT:
+      state->memo.keeps = false;
+      state->memo.off = false;
+      break;
+    case NK_MEMO_TABLE_STRATEGY_NONE:
+      state->memo.keeps = false;
+      state->memo.off = true;
+      break;
+    case NK_MEMO_TABLE_STRATEGY_AUTO:
+    default:
+      state->memo.keeps = prog->memo_linear;
+      state->memo.off = false;
+      break;
+  }
+}
+
 static nk_error_t prepare(const ink_program_body_t* prog, ink_match_state_t* state) {
+  begin_memo(prog, state);
   if (state->regs_cap < prog->layout.total) {
     return ink_match_state_reserve(state, (void**)&state->regs, &state->regs_cap, prog->layout.total, sizeof(size_t));
   }
@@ -2401,12 +2431,14 @@ static nk_error_t match_at(
     return err;
   }
   ink_memo_begin_search(state, prog, len, pos, begin_of_matching, again ? INK_MEMO_AGAIN_BEFORE : INK_MEMO_FRESH);
-  if (prog->num_shortest_matches > 0) {
-    ink_absences_begin_search(state, prog, len, pos, again);
+  if (uses_absences(prog)) {
+    err = ink_absences_begin_search(state, prog, len, pos, again);
   }
   run_result_t result;
   size_t at;
-  err = run(prog, state, &prog->layout, str, len, pos, begin_of_matching, NULL, 0, &at, &result);
+  if (err == NK_SUCCESS) {
+    err = run(prog, state, &prog->layout, str, len, pos, begin_of_matching, NULL, 0, &at, &result);
+  }
   if (err == NK_SUCCESS && result == RUN_MATCH) {
     fill_match(prog, state, at, match);
     *matched = true;
@@ -2443,10 +2475,12 @@ static nk_error_t search(
   run_result_t result = RUN_NO_MATCH;
   size_t at;
   if (first != SIZE_MAX) {
-    if (prog->num_shortest_matches > 0) {
-      ink_absences_begin_search(state, prog, len, first, again);
+    if (uses_absences(prog)) {
+      err = ink_absences_begin_search(state, prog, len, first, again);
     }
-    err = run(prog, state, &prog->layout, str, len, first, begin_of_matching, &cursor, first - start, &at, &result);
+    if (err == NK_SUCCESS) {
+      err = run(prog, state, &prog->layout, str, len, first, begin_of_matching, &cursor, first - start, &at, &result);
+    }
   } else {
     err = cursor.err;
     if (prog->fast_compile) {

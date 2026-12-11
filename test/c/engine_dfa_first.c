@@ -255,10 +255,10 @@ static void test_nested_in_a_transition(const void* arg) {
     nk_program_cache_t* cache = prog != NULL ? new_cache(prog) : NULL;
     if (cache != NULL) {
       chain_nested_t nested = {.program = prog, .cache = cache, .rng = test_rng_new(l + 1), .calls = 0, .wrong = 0};
+      nk_match_settings_t settings = {.interrupt_check = search_in_the_transition, .interrupt_data = &nested};
       ink_interrupt_point_t interrupt_point;
       memset(&interrupt_point, 0, sizeof(interrupt_point));
-      interrupt_point.interrupt_check = search_in_the_transition;
-      interrupt_point.interrupt_data = &nested;
+      interrupt_point.settings = &settings;
       size_t found = SIZE_MAX;
       ink_dfa_result_t result = first_in(prog, cache, &interrupt_point, str, sizeof(str) - 1, false, 0, 0, 0, &found);
       CHECK(result == INK_DFA_MATCH && found == 16, "within %zu bytes: the outer match", limits[l]);

@@ -151,6 +151,11 @@ typedef struct {
   uint32_t* stack;
   size_t num_nfa_states;
   uint32_t stamp;
+} ink_dfa_scratch_t;
+
+typedef struct {
+  /** NULL until a DFA first needs it. */
+  ink_dfa_scratch_t* scratch;
   size_t limit;
   bool no_match_at_first;
 } ink_dfa_work_t;

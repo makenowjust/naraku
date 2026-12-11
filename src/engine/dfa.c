@@ -100,17 +100,15 @@ void ink_dfa_free(ink_dfa_t* d) {
   reset(d);
 }
 
+static size_t scratch_bytes(size_t n) {
+  return sizeof(ink_dfa_scratch_t) + (6 * n + 1) * sizeof(uint32_t);
+}
+
 void ink_dfa_work_free(ink_dfa_work_t* w) {
-  if (w->num_nfa_states > 0) {
-    NARAKU_XFREE_SIZED(w->marks, (6 * w->num_nfa_states + 1) * sizeof(uint32_t));
+  if (w->scratch != NULL) {
+    NARAKU_XFREE_SIZED(w->scratch, scratch_bytes(w->scratch->num_nfa_states));
+    w->scratch = NULL;
   }
-  w->marks = NULL;
-  w->list = NULL;
-  w->next = NULL;
-  w->saved = NULL;
-  w->stack = NULL;
-  w->num_nfa_states = 0;
-  w->stamp = 0;
 }
 
 static bool within_limit(const ink_dfa_t* d, size_t more) {
@@ -119,26 +117,30 @@ static bool within_limit(const ink_dfa_t* d, size_t more) {
 
 static nk_error_t reserve_work(ink_dfa_work_t* w, size_t n, bool* fits) {
   *fits = true;
-  if (w->num_nfa_states >= n) {
+  if (w->scratch != NULL && w->scratch->num_nfa_states >= n) {
     return NK_SUCCESS;
   }
-  if (n > (SIZE_MAX / sizeof(uint32_t) - 1) / 6 || (6 * n + 1) * sizeof(uint32_t) > w->limit) {
+  if (
+    n > ((SIZE_MAX - sizeof(ink_dfa_scratch_t)) / sizeof(uint32_t) - 1) / 6 || (6 * n + 1) * sizeof(uint32_t) > w->limit
+  ) {
     *fits = false;
     return NK_SUCCESS;
   }
-  uint32_t* block = NARAKU_XMALLOC((6 * n + 1) * sizeof(uint32_t));
-  if (block == NULL) {
+  ink_dfa_scratch_t* s = NARAKU_XMALLOC(scratch_bytes(n));
+  if (s == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
   ink_dfa_work_free(w);
-  w->marks = block;
-  w->list = block + n;
-  w->next = block + 2 * n;
-  w->saved = block + 3 * n;
-  w->stack = block + 4 * n;
-  w->num_nfa_states = n;
-  w->stamp = 0;
-  memset(w->marks, 0, n * sizeof(uint32_t));
+  uint32_t* block = (uint32_t*)(void*)(s + 1);
+  s->marks = block;
+  s->list = block + n;
+  s->next = block + 2 * n;
+  s->saved = block + 3 * n;
+  s->stack = block + 4 * n;
+  s->num_nfa_states = n;
+  s->stamp = 0;
+  memset(s->marks, 0, n * sizeof(uint32_t));
+  w->scratch = s;
   return NK_SUCCESS;
 }
 
@@ -517,11 +519,12 @@ static nk_error_t interrupt(ink_dfa_t* d, search_t* x, size_t read, uint32_t* ro
   if (err != NK_SUCCESS || !*fits) {
     return err;
   }
-  memcpy(x->work->saved, d->pool + st.at, st.len * sizeof(uint32_t));
+  uint32_t* saved = x->work->scratch->saved;
+  memcpy(saved, d->pool + st.at, st.len * sizeof(uint32_t));
   if ((err = ink_interrupt_point(x->interrupt_point)) != NK_SUCCESS) {
     return err;
   }
-  return find_again(d, x, read, st.ctx, x->work->saved, st.len, row, fits);
+  return find_again(d, x, read, st.ctx, saved, st.len, row, fits);
 }
 
 // ============================================================================
@@ -530,7 +533,7 @@ static nk_error_t interrupt(ink_dfa_t* d, search_t* x, size_t read, uint32_t* ro
 //
 // ============================================================================
 
-static uint32_t new_stamp(ink_dfa_work_t* w) {
+static uint32_t new_stamp(ink_dfa_scratch_t* w) {
   if (++w->stamp == 0) {
     memset(w->marks, 0, w->num_nfa_states * sizeof(uint32_t));
     w->stamp = 1;
@@ -606,11 +609,11 @@ static inline void begin_reading(
 // If the DFA drops its states, `*cur` is the row of the state again.
 static nk_error_t
 transition(ink_dfa_t* d, search_t* x, size_t read, uint32_t* cur, uint32_t c, uint32_t* out, bool* fits) {
-  ink_dfa_work_t* w = x->work;
-  nk_error_t err = reserve_work(w, d->num_nfa_states, fits);
+  nk_error_t err = reserve_work(x->work, d->num_nfa_states, fits);
   if (err != NK_SUCCESS || !*fits) {
     return err;
   }
+  ink_dfa_scratch_t* w = x->work->scratch;
   const ink_program_body_t* prog = d->prog;
   const ink_nfa_t* nfa = nfa_of(d);
   const ink_nfa_state_t* states = nfa->states;

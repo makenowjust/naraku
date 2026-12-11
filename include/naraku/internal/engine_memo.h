@@ -22,41 +22,41 @@ typedef enum {
 
 // Inline: a search is short in a scan of many matches.
 
-void ink_memo_free(ink_match_state_t* state);
+void ink_memo_free(ink_memo_table_t* memo);
 
 void ink_memo_clear(ink_match_state_t* state);
 
 void ink_memo_stop(ink_match_state_t* state);
 
-void ink_memo_free_chunks_below(ink_match_state_t* state, size_t pos);
+void ink_memo_free_chunks_below(ink_memo_table_t* memo, size_t pos);
 
 /** Returns an error if the memo table must be used but is over the limit. */
 nk_error_t ink_memo_start(ink_match_state_t* state, const ink_program_body_t* prog, size_t len, bool* on);
 
 /** Only for a program without memo locations in lookbehinds, which does not read them again. */
-static inline void ink_memo_release_below(ink_match_state_t* state, size_t pos) {
-  if (state->memo.lo < state->memo.hi && state->memo.lo < pos >> INK_MEMO_CHUNK_SHIFT) {
-    ink_memo_free_chunks_below(state, pos);
+static inline void ink_memo_release_below(ink_memo_table_t* memo, size_t pos) {
+  if (memo->lo < memo->hi && memo->lo < pos >> INK_MEMO_CHUNK_SHIFT) {
+    ink_memo_free_chunks_below(memo, pos);
   }
 }
 
-void ink_memo_free_chunks_from(ink_match_state_t* state, size_t pos);
+void ink_memo_free_chunks_from(ink_memo_table_t* memo, size_t pos);
 
 /** The caller's tries of a backward search, this one and those before it, read no position from `pos` on. */
-static inline void ink_memo_release_from(ink_match_state_t* state, size_t pos) {
-  if (state->memo.lo < state->memo.hi && state->memo.hi > (pos + 63) >> INK_MEMO_CHUNK_SHIFT) {
-    ink_memo_free_chunks_from(state, pos);
+static inline void ink_memo_release_from(ink_memo_table_t* memo, size_t pos) {
+  if (memo->lo < memo->hi && memo->hi > (pos + 63) >> INK_MEMO_CHUNK_SHIFT) {
+    ink_memo_free_chunks_from(memo, pos);
   }
 }
 
-static inline void ink_memo_clear_column(ink_match_state_t* state, size_t pos) {
+static inline void ink_memo_clear_column(ink_memo_table_t* memo, size_t pos) {
   size_t c = pos >> INK_MEMO_CHUNK_SHIFT;
-  if (c < state->memo.lo || c >= state->memo.hi || state->memo.chunks[c] == NULL) {
+  if (c < memo->lo || c >= memo->hi || memo->chunks[c] == NULL) {
     return;
   }
-  uint64_t* words = state->memo.chunks[c];
+  uint64_t* words = memo->chunks[c];
   uint64_t mask = ~(UINT64_C(1) << (pos & 63));
-  for (size_t k = 0; k < state->memo.chunk_words; k++) {
+  for (size_t k = 0; k < memo->chunk_words; k++) {
     words[k] &= mask;
   }
 }
@@ -80,19 +80,20 @@ static inline void ink_memo_begin_search(
     (state->memo.open_pos == SIZE_MAX || (again == INK_MEMO_AGAIN_AFTER && start >= state->memo.open_pos))
   ) {
     state->memo.top = 0;
-    if (state->memo.lo < state->memo.hi) {
+    ink_memo_table_t* memo = state->extra != NULL ? &state->extra->memo : NULL;
+    if (memo != NULL && memo->lo < memo->hi) {
       if (start == state->memo.open_pos) {
-        ink_memo_clear_column(state, start);
+        ink_memo_clear_column(memo, start);
       }
       if (again == INK_MEMO_AGAIN_AFTER && !prog->memo_backward) {
-        ink_memo_release_below(state, start);
+        ink_memo_release_below(memo, start);
       }
     }
   } else {
     ink_memo_clear(state);
     size_t keys = prog->memo_countdown_keys;
-    state->memo.countdown = keys == 0 || len >= SIZE_MAX / keys ? SIZE_MAX : (len + 1) * keys;
-    state->memo.visits = 0;
+    state->visits_left = keys == 0 || len >= SIZE_MAX / keys ? SIZE_MAX : (len + 1) * keys;
+    state->visits = 0;
     state->memo.prog = prog;
     state->memo.begin = begin;
   }
@@ -111,12 +112,12 @@ static inline void ink_memo_end_search(ink_match_state_t* state, nk_error_t err,
 }
 
 static inline uint64_t*
-ink_memo_plain_words(const ink_match_state_t* state, const ink_program_body_t* prog, uint32_t m, size_t pos) {
+ink_memo_plain_words(const ink_memo_table_t* memo, const ink_program_body_t* prog, uint32_t m, size_t pos) {
   size_t c = pos >> INK_MEMO_CHUNK_SHIFT;
-  if (prog->memo_plain_keys[m] == SIZE_MAX || c < state->memo.lo || c >= state->memo.hi) {
+  if (prog->memo_plain_keys[m] == SIZE_MAX || c < memo->lo || c >= memo->hi) {
     return NULL;
   }
-  return state->memo.chunks[c];
+  return memo->chunks[c];
 }
 
 /** `level` counts from 1, the outermost. */
@@ -157,9 +158,9 @@ ink_memo_result_t ink_memo_visit(
   nk_error_t* err
 );
 
-void ink_absences_free(ink_match_state_t* state);
+void ink_absences_free(ink_absences_t* absences);
 
-void ink_absences_begin_search(
+nk_error_t ink_absences_begin_search(
   ink_match_state_t* state,
   const ink_program_body_t* prog,
   size_t len,

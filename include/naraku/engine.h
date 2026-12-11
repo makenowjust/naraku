@@ -66,10 +66,12 @@ typedef struct nk_program_cache nk_program_cache_t;
  * works, by one program in one string. It is zeroed (as by `= {0}`) before the
  * first, and is not moved until `nk_match_state_destroy` after the last.
  */
-typedef union {
-  unsigned char opaque[784];
-  uint64_t align_u64;
-  void* align_ptr;
+typedef struct {
+#if defined(__GNUC__) || defined(__clang__)
+  unsigned char opaque[224] __attribute__((aligned(8)));
+#else
+  uint64_t opaque[28];
+#endif
 } nk_match_state_t;
 
 /** The settings of a matching, where NULL is as a zeroed one. */
