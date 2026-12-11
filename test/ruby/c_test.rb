@@ -319,7 +319,7 @@ class CTest < Minitest::Test
     match, matched = C.search(program, nil, state, nil, 'xa', 0)
     assert_equal [true, [1, 2, 1, 2]], [matched, match[:captures]]
     refute C.search_next(program, nil, state, nil, 'xa', match).last
-    C.match_state_free(state)
+    C.match_state_destroy(state)
     assert C.search_exists(program, nil, C::MatchState.allocate, nil, 'xa', 0)
     assert C.search_backward(program, nil, C::MatchState.allocate, nil, 'xa', 2).last
     assert C.match_at(program, nil, C::MatchState.allocate, nil, 'xa', 1).last
@@ -945,7 +945,7 @@ class CTest < Minitest::Test
     refute C.match_state_upgraded(other)
     C.program_free(program)
     assert_raises(ArgumentError) { C.program_release_fast_compile(program) }
-    C.match_state_free(state)
+    C.match_state_destroy(state)
     assert_raises(ArgumentError) { C.match_state_upgraded(state) }
   end
 
@@ -993,7 +993,7 @@ class CTest < Minitest::Test
     end
     assert_equal([[0, 1, 0, 1], [1, 2, 1, 2], [2, 2, C::UNSET, C::UNSET], [3, 3, C::UNSET, C::UNSET]], matches.map { it[:captures] })
     assert_raises(ArgumentError) { C.search_next(program, nil, state, cache, 'aab', { captures: [0, 1], tried_at: 0 }) }
-    assert_nil C.match_state_free(state)
+    assert_nil C.match_state_destroy(state)
     assert_raises(ArgumentError) { C.search(program, nil, state, cache, 'aab', 0) }
     assert_equal [{ captures: [1, 2, 1, 2], tried_at: 1 }, true], C.match_at(program, nil, C::MatchState.allocate, cache, 'aab', 1)
     assert_equal [1, 2], C.search(program, nil, C::MatchState.allocate, cache, 'aab', 1).first[:captures].first(2), '\G at the start'
@@ -1014,7 +1014,7 @@ class CTest < Minitest::Test
     assert_equal false, exists.call(program, '', 0)
     assert_equal false, exists.call(new_program('\Ga', cache), 'ba', 0)
     state = C::MatchState.allocate
-    C.match_state_free(state)
+    C.match_state_destroy(state)
     assert_raises(ArgumentError) { C.search_exists(program, nil, state, cache, 'a', 0) }
   end
 

@@ -1347,7 +1347,7 @@ static OnigPosition run_matching(
       err = nk_match_at(reg->program, &settings, &state, NULL, str, len, start, &match, &matched);
       break;
   }
-  nk_match_state_free(&state);
+  nk_match_state_destroy(&state);
   OnigPosition result;
   if (err != NK_SUCCESS) {
     result = code_of(err);

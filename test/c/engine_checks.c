@@ -88,7 +88,7 @@ static nk_error_t run(const nk_program_t* prog, const nk_match_settings_t* setti
   nk_error_t err = cache == NULL ? NK_ERR_MEMORY_ALLOCATION_FAILED
                    : match_at    ? nk_match_at(prog, settings, &state, cache, STRING, 3, 0, &match, matched)
                                  : nk_search(prog, settings, &state, cache, STRING, 3, 0, &match, matched);
-  nk_match_state_free(&state);
+  nk_match_state_destroy(&state);
   nk_encoding_cache_free(cache);
   return err;
 }
@@ -309,7 +309,7 @@ static void test_no_match_at_a_stop(const void* arg) {
         nk_error_t err = match_at != 0 ? nk_match_at(prog, &settings, &state, cache, str, len, 0, &match, &matched)
                                        : nk_search(prog, &settings, &state, cache, str, len, 0, &match, &matched);
         uint32_t engines_used = ink_match_state_engines_used(&state);
-        nk_match_state_free(&state);
+        nk_match_state_destroy(&state);
         const char* name = stop == STOP_BY_TIMEOUT ? "timeout" : stop == STOP_BY_INTERRUPT ? "interrupt" : "no stop";
         CHECK_EQ(
           engines_used,
@@ -403,7 +403,7 @@ static void test_checks_while_the_prefilter_passes_over(const void* arg) {
       CHECK_EQ(interrupt.calls, 64, "the calls of the interrupt check, one for each 2^14 bytes");
     }
     nk_encoding_cache_free(cache);
-    nk_match_state_free(&state);
+    nk_match_state_destroy(&state);
   }
   free(str);
   nk_program_free(prog);

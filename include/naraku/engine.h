@@ -64,7 +64,7 @@ typedef struct nk_program nk_program_t;
 /**
  * Where a matching, or a series of matchings that `nk_search_next` goes on with,
  * works, by one program in one string. It is zeroed (as by `= {0}`) before the
- * first, and is not moved until `nk_match_state_free` after the last.
+ * first, and is not moved until `nk_match_state_destroy` after the last.
  */
 typedef union {
   unsigned char opaque[3464];
@@ -260,7 +260,7 @@ const nk_match_options_t* nk_program_match_options(const nk_program_t* program);
 
 /** Frees what the matchings have allocated in the state, but not the state. */
 NARAKU_EXPORTED_FUNCTION
-void nk_match_state_free(nk_match_state_t* state);
+void nk_match_state_destroy(nk_match_state_t* state);
 
 /**
  * Returns whether a matching by the state upgraded its program, false if another

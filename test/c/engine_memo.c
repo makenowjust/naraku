@@ -68,13 +68,13 @@ static void test_stack_freed_when_the_memo_table_stops(const void* arg) {
   );
   const ink_match_state_t* st = ink_match_state_of(&short_state);
   CHECK(st->memo.stack != NULL, "the stack of the waiting keys without a stop");
-  nk_match_state_free(&short_state);
+  nk_match_state_destroy(&short_state);
   nk_match_state_t state = {0};
   CHECK(check_match_at(prog, &state, str, LONG_LEN) > 0, "the visits of the long string");
   st = ink_match_state_of(&state);
   CHECK(st->memo.stack == NULL, "the stack of the waiting keys after the stop");
   CHECK_EQ(st->memo.stack_cap, 0, "the capacity of the stack after the stop");
-  nk_match_state_free(&state);
+  nk_match_state_destroy(&state);
   nk_program_free(prog);
 }
 

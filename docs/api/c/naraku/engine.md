@@ -59,7 +59,7 @@ typedef union {
 
 Where a matching, or a series of matchings that `nk_search_next` goes on with,
 works, by one program in one string. It is zeroed (as by `= {0}`) before the
-first, and is not moved until `nk_match_state_free` after the last.
+first, and is not moved until `nk_match_state_destroy` after the last.
 
 ## `nk_match_settings_t`
 
@@ -317,10 +317,10 @@ const nk_match_options_t* nk_program_match_options(const nk_program_t* program);
 Returns the options of the matchings of the program, those of the pattern
 options unless the execution settings write them. They live as long as the program.
 
-## `nk_match_state_free`
+## `nk_match_state_destroy`
 
 ```c
-void nk_match_state_free(nk_match_state_t* state);
+void nk_match_state_destroy(nk_match_state_t* state);
 ```
 
 Frees what the matchings have allocated in the state, but not the state.

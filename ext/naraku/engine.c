@@ -102,13 +102,13 @@ void naraku_internal_program_set(VALUE program, nk_program_t* prog) {
 
 typedef struct {
   nk_match_state_t state;
-  bool freed;
+  bool destroyed;
 } match_state_data_t;
 
 static void match_state_data_free(void* ptr) {
   match_state_data_t* data = (match_state_data_t*)ptr;
-  if (!data->freed) {
-    nk_match_state_free(&data->state);
+  if (!data->destroyed) {
+    nk_match_state_destroy(&data->state);
   }
   xfree(data);
 }
@@ -126,8 +126,8 @@ static VALUE match_state_alloc(VALUE klass) {
 
 static nk_match_state_t* match_state_get(VALUE obj) {
   match_state_data_t* data = (match_state_data_t*)rb_check_typeddata(obj, &match_state_type);
-  if (data->freed) {
-    rb_raise(rb_eArgError, "the match state is freed");
+  if (data->destroyed) {
+    rb_raise(rb_eArgError, "the match state is destroyed");
   }
   return &data->state;
 }
@@ -983,11 +983,11 @@ static VALUE c_internal_nfa_op_name(VALUE self, VALUE op) {
 // The match states
 // ----------------------------------------------------------------------------
 
-static VALUE c_match_state_free(VALUE self, VALUE state) {
+static VALUE c_match_state_destroy(VALUE self, VALUE state) {
   match_state_data_t* data = (match_state_data_t*)rb_check_typeddata(state, &match_state_type);
-  if (!data->freed) {
-    nk_match_state_free(&data->state);
-    data->freed = true;
+  if (!data->destroyed) {
+    nk_match_state_destroy(&data->state);
+    data->destroyed = true;
   }
   return Qnil;
 }
@@ -1256,7 +1256,7 @@ void Init_naraku_engine(void) {
   rb_define_module_function(mC, "program_size", c_program_size, 1);
   rb_define_module_function(mC, "program_match_limits", c_program_match_limits, 1);
   rb_define_module_function(mC, "program_match_options", c_program_match_options, 1);
-  rb_define_module_function(mC, "match_state_free", c_match_state_free, 1);
+  rb_define_module_function(mC, "match_state_destroy", c_match_state_destroy, 1);
   rb_define_module_function(mC, "match_state_upgraded", c_match_state_upgraded, 1);
   rb_define_module_function(mC, "search", c_search, 6);
   rb_define_module_function(mC, "search_exists", c_search_exists, 6);

@@ -405,7 +405,7 @@ static nk_error_t search_in_new_state(const nk_program_t* prog, api_call_t call)
     abort();
   }
   nk_encoding_cache_free(cache);
-  nk_match_state_free(&state);
+  nk_match_state_destroy(&state);
   return err;
 }
 
@@ -457,7 +457,7 @@ static nk_error_t search_by(const nk_program_t* prog, ink_engine_t engine, ink_m
     abort();
   }
   nk_encoding_cache_free(cache);
-  nk_match_state_free(&state);
+  nk_match_state_destroy(&state);
   return err;
 }
 
@@ -505,7 +505,7 @@ static nk_error_t upgrade(void) {
       check(!ink_program_body(progs[i])->fast_compile, "upgrade: upgraded");
     }
     nk_encoding_cache_free(cache);
-    nk_match_state_free(&state);
+    nk_match_state_destroy(&state);
   }
   nk_program_free(progs[1]);
   nk_program_free(progs[0]);

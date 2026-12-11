@@ -659,13 +659,13 @@ match_at(program, settings, state, encoding_cache, str, pos)
 
 [`nk_match_at`](../../c/naraku/engine.md#nk_match_at)
 
-### `.match_state_free`
+### `.match_state_destroy`
 
 ```ruby
-match_state_free(state)
+match_state_destroy(state)
 ```
 
-[`nk_match_state_free`](../../c/naraku/engine.md#nk_match_state_free)
+[`nk_match_state_destroy`](../../c/naraku/engine.md#nk_match_state_destroy)
 
 ### `.match_state_upgraded`
 

@@ -375,7 +375,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
       nk_match_state_t at_state = {0};
       ink_match_state_set_memo_mode(&at_state, mode);
       nk_error_t at_err = ink_match_at(prog, &settings, &at_state, cache, str, len, pos, start, &at_match, &at_matched);
-      nk_match_state_free(&at_state);
+      nk_match_state_destroy(&at_state);
       if (at_err != NK_SUCCESS) {
         // A match from one position may stop where the search did not.
         found = true;
@@ -460,7 +460,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     }
   }
 
-  nk_match_state_free(&state);
+  nk_match_state_destroy(&state);
   nk_program_free(prog);
   fuzz_free_copy(str, 0);
   fuzz_end(te->name);

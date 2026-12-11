@@ -43,7 +43,7 @@ static void check_search(const nk_program_t* prog, size_t begin, const char* nam
     CHECK(matched && captures[0] == begin, "the match of %s", name);
   }
   nk_encoding_cache_free(cache);
-  nk_match_state_free(&state);
+  nk_match_state_destroy(&state);
 }
 
 // `a`, with a PEEK of the head of the prefilter before it if `peek`.

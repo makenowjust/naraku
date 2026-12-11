@@ -388,7 +388,7 @@ static nk_error_t match_once(
 ) {
   nk_match_state_t state = {0};
   nk_error_t err = match_by(kind, program, settings, &state, cache, str, len, pos, match, matched);
-  nk_match_state_free(&state);
+  nk_match_state_destroy(&state);
   return err;
 }
 
@@ -420,7 +420,7 @@ static void test_successive_matches(const void* arg) {
       found++;
       err = nk_search_next(program, NULL, &state, cache, str, len, &match, &match, &matched);
     }
-    nk_match_state_free(&state);
+    nk_match_state_destroy(&state);
     CHECK_EQ(err, NK_SUCCESS, "/%s/", c->source);
     CHECK_EQ(found, c->num_matches, "/%s/: the matches", c->source);
     nk_program_free(program);
@@ -477,7 +477,7 @@ static void test_stacks_past_the_state(const void* arg) {
     CHECK(st->choices != st->state_choices, "the choices grown out of the state");
     CHECK(st->trail != st->state_trail, "the trail grown out of the state");
     CHECK(st->regs != st->state_regs, "the registers grown out of the state");
-    nk_match_state_free(&state);
+    nk_match_state_destroy(&state);
   }
   if (small != NULL) {
     nk_match_limits_t limits = nk_match_limits_default();
@@ -596,7 +596,7 @@ static void test_state_after_upgrade(const void* arg) {
     for (size_t i = 0; i < 2; i++) {
       CHECK(st->dfas[i].prog == NULL || st->dfas[i].prog == full, "the DFA %zu", i);
     }
-    nk_match_state_free(&first);
+    nk_match_state_destroy(&first);
   }
   nk_program_free(program);
   nk_encoding_cache_free(cache);
@@ -758,15 +758,15 @@ static void test_match_state_upgraded(const void* arg) {
       CHECK(!nk_match_state_upgraded(&state), "no matching yet");
       CHECK_EQ(match_end(program, &state, cache, kind, "abc", backward ? 3 : 0), 3, "%s on abc", name);
       CHECK(!nk_match_state_upgraded(&state), "%s by the fast compile", name);
-      nk_match_state_free(&state);
+      nk_match_state_destroy(&state);
       state = (nk_match_state_t){0};
       CHECK_EQ(match_end(program, &state, cache, kind, "xabc", backward ? 4 : 1), 4, "%s on xabc", name);
       CHECK(nk_match_state_upgraded(&state), "%s upgraded at the start", name);
-      nk_match_state_free(&state);
+      nk_match_state_destroy(&state);
       state = (nk_match_state_t){0};
       CHECK_EQ(match_end(program, &state, cache, kind, "xabc", backward ? 4 : 1), 4, "%s again", name);
       CHECK(!nk_match_state_upgraded(&state), "%s after the upgrade", name);
-      nk_match_state_free(&state);
+      nk_match_state_destroy(&state);
     }
     nk_program_free(program);
     program = compile("\\A(?:(a|ab|b)*c|(?:ab)*d)", nk_pattern_options_default(), cache);
@@ -774,7 +774,7 @@ static void test_match_state_upgraded(const void* arg) {
       nk_match_state_t state = {0};
       CHECK_EQ(match_end(program, &state, cache, kind, "abc", backward ? 3 : 0), 3, "%s on abc", name);
       CHECK(!nk_match_state_upgraded(&state), "%s by the fast compile", name);
-      nk_match_state_free(&state);
+      nk_match_state_destroy(&state);
       state = (nk_match_state_t){0};
       CHECK_EQ(match_end(program, &state, cache, kind, blowing_up, backward ? len : 0), len, "%s blowing up", name);
       CHECK(nk_match_state_upgraded(&state), "%s upgraded on the way", name);
@@ -782,8 +782,8 @@ static void test_match_state_upgraded(const void* arg) {
       CHECK_EQ(match_end(program, &other, cache, kind, blowing_up, backward ? len : 0), len, "%s by the other", name);
       CHECK(!nk_match_state_upgraded(&other), "%s by the other state after the upgrade", name);
       CHECK(nk_match_state_upgraded(&state), "%s upgraded after the other matching", name);
-      nk_match_state_free(&state);
-      nk_match_state_free(&other);
+      nk_match_state_destroy(&state);
+      nk_match_state_destroy(&other);
     }
     nk_program_free(program);
   }
@@ -798,7 +798,7 @@ static void test_match_state_upgraded(const void* arg) {
     CHECK(matched && captures[1] == 4 && nk_match_state_upgraded(&state), "upgraded by the first search");
     CHECK_EQ(nk_search_next(program, NULL, &state, cache, str, 7, &match, &match, &matched), NK_SUCCESS, "next");
     CHECK(matched && captures[1] == 7 && nk_match_state_upgraded(&state), "upgraded by the series");
-    nk_match_state_free(&state);
+    nk_match_state_destroy(&state);
   }
   nk_program_free(program);
   nk_encoding_cache_free(cache);
@@ -829,7 +829,7 @@ static bool check_whole_match(
     what
   );
   bool upgraded = nk_match_state_upgraded(&state);
-  nk_match_state_free(&state);
+  nk_match_state_destroy(&state);
   return upgraded;
 }
 
@@ -932,7 +932,7 @@ static void test_search_exists(const void* arg) {
         "/%s/",
         c->source
       );
-      nk_match_state_free(&state);
+      nk_match_state_destroy(&state);
       CHECK_EQ(
         matched,
         c->matches,
@@ -951,7 +951,7 @@ static void test_search_exists(const void* arg) {
         "/%s/",
         c->source
       );
-      nk_match_state_free(&state);
+      nk_match_state_destroy(&state);
       CHECK_EQ(
         matched,
         c->matches,

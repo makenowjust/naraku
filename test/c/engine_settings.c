@@ -64,7 +64,7 @@ static uint32_t engines_of(const nk_program_t* prog, ink_engine_t engine, bool m
   CHECK(matched, "a match (match_at %d)", (int)match_at);
   CHECK_EQ(captures[0], 1u, "the beginning of the match (match_at %d)", (int)match_at);
   uint32_t engines = ink_match_state_engines_used(&state);
-  nk_match_state_free(&state);
+  nk_match_state_destroy(&state);
   return engines;
 }
 

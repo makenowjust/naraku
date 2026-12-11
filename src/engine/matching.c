@@ -151,7 +151,7 @@ uint32_t ink_match_state_engines_used(const nk_match_state_t* state) {
   return ink_match_state_of_const(state)->engines_used;
 }
 
-void nk_match_state_free(nk_match_state_t* match_state) {
+void nk_match_state_destroy(nk_match_state_t* match_state) {
   ink_match_state_t* state = ink_match_state_of(match_state);
   ink_memo_free(state);
   ink_absences_free(state);
