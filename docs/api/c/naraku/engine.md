@@ -58,7 +58,7 @@ What the matchings of a program build as they need it and share.
 
 ```c
 typedef union {
-  unsigned char opaque[2184];
+  unsigned char opaque[784];
   uint64_t align_u64;
   void* align_ptr;
 } nk_match_state_t;

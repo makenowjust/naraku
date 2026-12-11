@@ -2385,7 +2385,7 @@ static void fill_match(const ink_program_body_t* prog, const ink_match_state_t* 
   match->tried_at = at;
 }
 
-nk_error_t ink_vm_match_at(
+static nk_error_t match_at(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
   const uint8_t* str,
@@ -2415,7 +2415,7 @@ nk_error_t ink_vm_match_at(
   return err;
 }
 
-nk_error_t ink_vm_search(
+static nk_error_t search(
   const ink_program_body_t* prog,
   ink_match_state_t* state,
   const uint8_t* str,
@@ -2458,5 +2458,41 @@ nk_error_t ink_vm_search(
     *matched = true;
   }
   ink_memo_end_search(state, err, *matched);
+  return err;
+}
+
+nk_error_t ink_vm_match_at(
+  const ink_program_body_t* prog,
+  ink_match_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t pos,
+  size_t begin_of_matching,
+  bool again,
+  nk_match_t* match,
+  bool* matched
+) {
+  ink_vm_stacks_t stacks;
+  ink_match_state_begin_stacks(state, &stacks);
+  nk_error_t err = match_at(prog, state, str, len, pos, begin_of_matching, again, match, matched);
+  ink_match_state_end_stacks(state);
+  return err;
+}
+
+nk_error_t ink_vm_search(
+  const ink_program_body_t* prog,
+  ink_match_state_t* state,
+  const uint8_t* str,
+  size_t len,
+  size_t start,
+  size_t begin_of_matching,
+  bool again,
+  nk_match_t* match,
+  bool* matched
+) {
+  ink_vm_stacks_t stacks;
+  ink_match_state_begin_stacks(state, &stacks);
+  nk_error_t err = search(prog, state, str, len, start, begin_of_matching, again, match, matched);
+  ink_match_state_end_stacks(state);
   return err;
 }

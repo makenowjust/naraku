@@ -474,9 +474,8 @@ static void test_stacks_past_the_state(const void* arg) {
     CHECK(matched && captures[0] == 0 && captures[1] == 80, "the match of the whole string");
     CHECK(matched && captures[2] == 0 && captures[3] == 1 && captures[82] == 78 && captures[83] == 79, "the groups");
     const ink_match_state_t* st = ink_match_state_of(&state);
-    CHECK(st->choices != st->state_choices, "the choices grown out of the state");
-    CHECK(st->trail != st->state_trail, "the trail grown out of the state");
-    CHECK(st->regs != st->state_regs, "the registers grown out of the state");
+    CHECK(st->choices != NULL && st->trail != NULL && st->regs != NULL, "the stacks grown out of the frame kept");
+    CHECK_EQ(st->in_frame, 0, "no stack in the frame");
     nk_match_state_destroy(&state);
   }
   if (small != NULL) {

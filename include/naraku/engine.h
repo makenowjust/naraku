@@ -67,7 +67,7 @@ typedef struct nk_program_cache nk_program_cache_t;
  * first, and is not moved until `nk_match_state_destroy` after the last.
  */
 typedef union {
-  unsigned char opaque[2184];
+  unsigned char opaque[784];
   uint64_t align_u64;
   void* align_ptr;
 } nk_match_state_t;

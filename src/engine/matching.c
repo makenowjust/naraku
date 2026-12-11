@@ -15,9 +15,6 @@
 
 #define INITIAL_CAP 64
 
-#define STATE_STACK_BYTES \
-  (INK_STATE_CHOICES * sizeof(ink_choice_t) + INK_STATE_TRAIL * sizeof(ink_trail_t) + INK_STATE_REGS * sizeof(size_t))
-
 typedef char storage_fits[sizeof(ink_match_state_storage_t) == sizeof(nk_match_state_t) ? 1 : -1];
 
 typedef struct {
@@ -32,12 +29,18 @@ typedef struct {
 
 typedef char storage_aligned[offsetof(storage_alignment_t, storage) == offsetof(public_alignment_t, storage) ? 1 : -1];
 
-static bool in_state(const ink_match_state_t* state, const void* items) {
-  return items == state->state_choices || items == state->state_trail || items == state->state_regs;
+static uint8_t in_frame_bit(const ink_match_state_t* state, void* const* items) {
+  if (items == (void* const*)(const void*)&state->choices) {
+    return INK_IN_FRAME_CHOICES;
+  }
+  if (items == (void* const*)(const void*)&state->trail) {
+    return INK_IN_FRAME_TRAIL;
+  }
+  return items == (void* const*)(const void*)&state->regs ? INK_IN_FRAME_REGS : 0;
 }
 
-static void free_stack(const ink_match_state_t* state, void* items, size_t bytes) {
-  if (items != NULL && !in_state(state, items)) {
+static void free_stack(const ink_match_state_t* state, void* items, uint8_t bit, size_t bytes) {
+  if (items != NULL && (state->in_frame & bit) == 0) {
     NARAKU_XFREE_SIZED(items, bytes);
   }
 }
@@ -58,7 +61,6 @@ static void free_own_program_cache(ink_match_state_t* state) {
   state->program_cache = NULL;
 }
 
-// The arrays in the state count in the limit of the stacks as those that grew.
 static void begin_call(
   const nk_program_t* prog,
   const nk_match_settings_t* settings,
@@ -72,13 +74,6 @@ static void begin_call(
   state->dfa_work.limit = limits->max_match_stack_size;
   if (state->program == NULL) {
     state->program = prog;
-    bool fits = STATE_STACK_BYTES <= state->stack_limit;
-    state->choices = state->state_choices;
-    state->choices_cap = fits ? INK_STATE_CHOICES : 0;
-    state->trail = state->state_trail;
-    state->trail_cap = fits ? INK_STATE_TRAIL : 0;
-    state->regs = state->state_regs;
-    state->regs_cap = fits ? INK_STATE_REGS : 0;
   }
   state->memo.limit = limits->max_memo_table_size;
   state->interrupt_point.timeout_ns = limits->match_timeout_ns;
@@ -190,9 +185,9 @@ void nk_match_state_destroy(nk_match_state_t* match_state) {
   ink_match_state_t* state = ink_match_state_of(match_state);
   ink_memo_free(state);
   ink_absences_free(state);
-  free_stack(state, state->choices, state->choices_cap * sizeof(ink_choice_t));
-  free_stack(state, state->trail, state->trail_cap * sizeof(ink_trail_t));
-  free_stack(state, state->regs, state->regs_cap * sizeof(size_t));
+  free_stack(state, state->choices, INK_IN_FRAME_CHOICES, state->choices_cap * sizeof(ink_choice_t));
+  free_stack(state, state->trail, INK_IN_FRAME_TRAIL, state->trail_cap * sizeof(ink_trail_t));
+  free_stack(state, state->regs, INK_IN_FRAME_REGS, state->regs_cap * sizeof(size_t));
   for (size_t m = 0; m < 2; m++) {
     free_if_any(state->grapheme_bits[m], state->grapheme_bits_cap[m] * sizeof(uint64_t));
   }
@@ -210,8 +205,44 @@ void nk_match_state_destroy(nk_match_state_t* match_state) {
   }
 }
 
-nk_error_t
-ink_match_state_reserve(const ink_match_state_t* state, void** items, size_t* cap, size_t new_cap, size_t size) {
+// The arrays in the frame count in the limit of the stacks as those that grew.
+void ink_match_state_begin_stacks(ink_match_state_t* state, ink_vm_stacks_t* stacks) {
+  ink_match_state_end_stacks(state);
+  bool fits = sizeof(ink_vm_stacks_t) <= state->stack_limit;
+  if (state->choices == NULL) {
+    state->choices = stacks->choices;
+    state->choices_cap = fits ? INK_STATE_CHOICES : 0;
+    state->in_frame |= INK_IN_FRAME_CHOICES;
+  }
+  if (state->trail == NULL) {
+    state->trail = stacks->trail;
+    state->trail_cap = fits ? INK_STATE_TRAIL : 0;
+    state->in_frame |= INK_IN_FRAME_TRAIL;
+  }
+  if (state->regs == NULL) {
+    state->regs = stacks->regs;
+    state->regs_cap = fits ? INK_STATE_REGS : 0;
+    state->in_frame |= INK_IN_FRAME_REGS;
+  }
+}
+
+void ink_match_state_end_stacks(ink_match_state_t* state) {
+  if ((state->in_frame & INK_IN_FRAME_CHOICES) != 0) {
+    state->choices = NULL;
+    state->choices_cap = 0;
+  }
+  if ((state->in_frame & INK_IN_FRAME_TRAIL) != 0) {
+    state->trail = NULL;
+    state->trail_cap = 0;
+  }
+  if ((state->in_frame & INK_IN_FRAME_REGS) != 0) {
+    state->regs = NULL;
+    state->regs_cap = 0;
+  }
+  state->in_frame = 0;
+}
+
+nk_error_t ink_match_state_reserve(ink_match_state_t* state, void** items, size_t* cap, size_t new_cap, size_t size) {
   if (new_cap > SIZE_MAX / size) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
@@ -220,10 +251,14 @@ ink_match_state_reserve(const ink_match_state_t* state, void** items, size_t* ca
     return NK_ERR_MATCH_STACK_LIMIT_EXCEEDED;
   }
   void* grown;
-  if (in_state(state, *items)) {
+  uint8_t bit = in_frame_bit(state, items);
+  if ((state->in_frame & bit) != 0) {
     grown = NARAKU_XMALLOC(new_cap * size);
     if (grown != NULL && *cap > 0) {
       memcpy(grown, *items, *cap * size);
+    }
+    if (grown != NULL) {
+      state->in_frame &= (uint8_t)~bit;
     }
   } else {
     grown = NARAKU_XREALLOC_SIZED(*items, new_cap * size, *cap * size);
@@ -259,7 +294,7 @@ ink_match_state_graphemes(ink_match_state_t* state, nk_charset_mode_t m, size_t 
   return NK_SUCCESS;
 }
 
-nk_error_t ink_match_state_grow(const ink_match_state_t* state, void** items, size_t* cap, size_t size) {
+nk_error_t ink_match_state_grow(ink_match_state_t* state, void** items, size_t* cap, size_t size) {
   size_t new_cap = *cap < INITIAL_CAP ? INITIAL_CAP : *cap * 2;
   if (new_cap < *cap) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;

@@ -148,8 +148,18 @@ typedef struct {
 #define INK_STATE_TRAIL 16
 #define INK_STATE_REGS 64
 
+typedef struct {
+  ink_choice_t choices[INK_STATE_CHOICES];
+  ink_trail_t trail[INK_STATE_TRAIL];
+  size_t regs[INK_STATE_REGS];
+} ink_vm_stacks_t;
+
+#define INK_IN_FRAME_CHOICES 1
+#define INK_IN_FRAME_TRAIL 2
+#define INK_IN_FRAME_REGS 4
+
 struct ink_match_state {
-  /** The stacks are the arrays at the end of the state until they grow. */
+  /** Each stack is in the frame of the virtual machine (`in_frame`) until it grows; NULL out of it. */
   ink_choice_t* choices;
   size_t choices_cap;
   ink_trail_t* trail;
@@ -179,14 +189,12 @@ struct ink_match_state {
   bool memo_from_start;
   bool upgraded;
   bool owns_program_cache;
+  uint8_t in_frame;
   uint32_t engines_used;
   nk_program_cache_t* program_cache;
   nk_grapheme_cache_t graphemes[2];
   ink_pike_buffers_t pike;
   ink_dfa_work_t dfa_work;
-  ink_choice_t state_choices[INK_STATE_CHOICES];
-  ink_trail_t state_trail[INK_STATE_TRAIL];
-  size_t state_regs[INK_STATE_REGS];
 };
 
 typedef union {
@@ -202,9 +210,12 @@ static inline const ink_match_state_t* ink_match_state_of_const(const nk_match_s
   return &((const ink_match_state_storage_t*)(const void*)state)->state;
 }
 
-nk_error_t
-ink_match_state_reserve(const ink_match_state_t* state, void** items, size_t* cap, size_t new_cap, size_t size);
-nk_error_t ink_match_state_grow(const ink_match_state_t* state, void** items, size_t* cap, size_t size);
+nk_error_t ink_match_state_reserve(ink_match_state_t* state, void** items, size_t* cap, size_t new_cap, size_t size);
+nk_error_t ink_match_state_grow(ink_match_state_t* state, void** items, size_t* cap, size_t size);
+
+/** The stacks begin in `stacks` until `ink_match_state_end_stacks`, which the frame outlives. */
+void ink_match_state_begin_stacks(ink_match_state_t* state, ink_vm_stacks_t* stacks);
+void ink_match_state_end_stacks(ink_match_state_t* state);
 
 nk_error_t ink_match_state_program_cache(ink_match_state_t* state, nk_program_cache_t** out);
 
