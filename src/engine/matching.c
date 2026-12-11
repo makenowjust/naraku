@@ -204,7 +204,7 @@ void nk_match_state_destroy(nk_match_state_t* match_state) {
   if (state->pike.bytes != 0) {
     ink_pike_buffers_free(&state->pike);
   }
-  if (state->dfa_work.num_nfa_states > 0) {
+  if (state->dfa_work.scratch != NULL) {
     ink_dfa_work_free(&state->dfa_work);
   }
   if (state->owns_program_cache) {
