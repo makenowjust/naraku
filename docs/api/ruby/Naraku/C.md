@@ -11,7 +11,7 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - [`Naraku::C::Error`](C/Error.md)
 - [`Naraku::C::GraphemeCache`](C/GraphemeCache.md)
 - [`Naraku::C::HeadCache`](C/HeadCache.md)
-- [`Naraku::C::MatchingState`](C/MatchingState.md)
+- [`Naraku::C::MatchState`](C/MatchState.md)
 - [`Naraku::C::Node`](C/Node.md)
 - [`Naraku::C::ParseResult`](C/ParseResult.md)
 - [`Naraku::C::Pattern`](C/Pattern.md)
@@ -659,61 +659,61 @@ match_at(program, state, encoding_cache, str, pos)
 
 [`nk_match_at`](../../c/naraku/engine.md#nk_match_at)
 
-### `.matching_state_free`
+### `.match_state_free`
 
 ```ruby
-matching_state_free(state)
+match_state_free(state)
 ```
 
-[`nk_matching_state_free`](../../c/naraku/engine.md#nk_matching_state_free)
+[`nk_match_state_free`](../../c/naraku/engine.md#nk_match_state_free)
 
-### `.matching_state_new`
+### `.match_state_new`
 
 ```ruby
-matching_state_new
+match_state_new
 ```
 
-[`nk_matching_state_new`](../../c/naraku/engine.md#nk_matching_state_new)
+[`nk_match_state_new`](../../c/naraku/engine.md#nk_match_state_new)
 
-### `.matching_state_set_clock`
+### `.match_state_set_clock`
 
 ```ruby
-matching_state_set_clock(state, clock)
+match_state_set_clock(state, clock)
 ```
 
-[`nk_matching_state_set_clock`](../../c/naraku/engine.md#nk_matching_state_set_clock)
+[`nk_match_state_set_clock`](../../c/naraku/engine.md#nk_match_state_set_clock)
 
-### `.matching_state_set_interrupt_check`
+### `.match_state_set_interrupt_check`
 
 ```ruby
-matching_state_set_interrupt_check(state, check)
+match_state_set_interrupt_check(state, check)
 ```
 
-[`nk_matching_state_set_interrupt_check`](../../c/naraku/engine.md#nk_matching_state_set_interrupt_check)
+[`nk_match_state_set_interrupt_check`](../../c/naraku/engine.md#nk_match_state_set_interrupt_check)
 
-### `.matching_state_set_match_limits`
+### `.match_state_set_match_limits`
 
 ```ruby
-matching_state_set_match_limits(state, limits)
+match_state_set_match_limits(state, limits)
 ```
 
-[`nk_matching_state_set_match_limits`](../../c/naraku/engine.md#nk_matching_state_set_match_limits)
+[`nk_match_state_set_match_limits`](../../c/naraku/engine.md#nk_match_state_set_match_limits)
 
-### `.matching_state_set_match_options`
+### `.match_state_set_match_options`
 
 ```ruby
-matching_state_set_match_options(state, options)
+match_state_set_match_options(state, options)
 ```
 
-[`nk_matching_state_set_match_options`](../../c/naraku/engine.md#nk_matching_state_set_match_options)
+[`nk_match_state_set_match_options`](../../c/naraku/engine.md#nk_match_state_set_match_options)
 
-### `.matching_state_upgraded`
+### `.match_state_upgraded`
 
 ```ruby
-matching_state_upgraded(state)
+match_state_upgraded(state)
 ```
 
-[`nk_matching_state_upgraded`](../../c/naraku/engine.md#nk_matching_state_upgraded)
+[`nk_match_state_upgraded`](../../c/naraku/engine.md#nk_match_state_upgraded)
 
 ### `.node_t`
 

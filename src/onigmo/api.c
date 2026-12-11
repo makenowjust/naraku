@@ -1272,9 +1272,9 @@ typedef enum {
 
 #define LOCAL_CAPTURES 16
 
-static nk_matching_state_t* new_matching_state(const OnigRegexType* reg) {
-  nk_matching_state_t* state = NULL;
-  if (nk_matching_state_new(&state) != NK_SUCCESS) {
+static nk_match_state_t* new_match_state(const OnigRegexType* reg) {
+  nk_match_state_t* state = NULL;
+  if (nk_match_state_new(&state) != NK_SUCCESS) {
     return NULL;
   }
 #ifdef NARAKU_ONIGMO_XCHECK
@@ -1283,12 +1283,12 @@ static nk_matching_state_t* new_matching_state(const OnigRegexType* reg) {
   if (timeout_ns != 0) {
     nk_match_limits_t limits = *program_limits;
     limits.match_timeout_ns = timeout_ns;
-    nk_matching_state_set_match_limits(state, &limits);
+    nk_match_state_set_match_limits(state, &limits);
   }
   if (timeout_ns != 0 || program_limits->match_timeout_ns != 0) {
-    nk_matching_state_set_clock(state, NARAKU_ONIGMO_XCLOCK, NULL);
+    nk_match_state_set_clock(state, NARAKU_ONIGMO_XCLOCK, NULL);
   }
-  nk_matching_state_set_interrupt_check(state, NARAKU_ONIGMO_XINTERRUPT_CHECK, NULL);
+  nk_match_state_set_interrupt_check(state, NARAKU_ONIGMO_XINTERRUPT_CHECK, NULL);
 #else
   (void)reg;
 #endif
@@ -1330,7 +1330,7 @@ static OnigPosition run_matching(
   if (captures == NULL) {
     return ONIGERR_MEMORY;
   }
-  nk_matching_state_t* state = new_matching_state(reg);
+  nk_match_state_t* state = new_match_state(reg);
   OnigPosition result = ONIGERR_MEMORY;
   if (state != NULL) {
     nk_match_t match = {.captures = captures};
@@ -1349,7 +1349,7 @@ static OnigPosition run_matching(
         err = nk_match_at(reg->program, state, NULL, str, len, start, &match, &matched);
         break;
     }
-    nk_matching_state_free(state);
+    nk_match_state_free(state);
     if (err != NK_SUCCESS) {
       result = code_of(err);
     } else if (!matched) {

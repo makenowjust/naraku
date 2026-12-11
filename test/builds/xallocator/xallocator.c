@@ -370,14 +370,14 @@ typedef enum {
 } api_call_t;
 
 static nk_error_t search_in_new_state(const nk_program_t* prog, api_call_t call) {
-  nk_matching_state_t* state;
-  nk_error_t err = nk_matching_state_new(&state);
+  nk_match_state_t* state;
+  nk_error_t err = nk_match_state_new(&state);
   if (err != NK_SUCCESS) {
     return err;
   }
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
   if (cache == NULL) {
-    nk_matching_state_free(state);
+    nk_match_state_free(state);
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
   const size_t len = sizeof(api_subject);
@@ -409,7 +409,7 @@ static nk_error_t search_in_new_state(const nk_program_t* prog, api_call_t call)
     abort();
   }
   nk_encoding_cache_free(cache);
-  nk_matching_state_free(state);
+  nk_match_state_free(state);
   return err;
 }
 
@@ -442,18 +442,18 @@ static nk_program_t* program_by_api(const char* source) {
 }
 
 static nk_error_t search_by(const nk_program_t* prog, ink_engine_t engine, ink_memo_mode_t memo) {
-  nk_matching_state_t* state;
-  nk_error_t err = nk_matching_state_new(&state);
+  nk_match_state_t* state;
+  nk_error_t err = nk_match_state_new(&state);
   if (err != NK_SUCCESS) {
     return err;
   }
   nk_encoding_cache_t* cache = nk_encoding_cache_new();
   if (cache == NULL) {
-    nk_matching_state_free(state);
+    nk_match_state_free(state);
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  ink_matching_state_set_engine(state, engine);
-  ink_matching_state_set_memo_mode(state, memo);
+  ink_match_state_set_engine(state, engine);
+  ink_match_state_set_memo_mode(state, memo);
   size_t captures[2 * 8];
   nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = false;
@@ -466,7 +466,7 @@ static nk_error_t search_by(const nk_program_t* prog, ink_engine_t engine, ink_m
     abort();
   }
   nk_encoding_cache_free(cache);
-  nk_matching_state_free(state);
+  nk_match_state_free(state);
   return err;
 }
 
@@ -499,14 +499,14 @@ static nk_error_t upgrade(void) {
   static const size_t lens[2] = {31, sizeof(upgrade_subjects[1])};
   nk_error_t err = NK_SUCCESS;
   for (size_t i = 0; i < 2 && err == NK_SUCCESS; i++) {
-    nk_matching_state_t* state;
-    err = nk_matching_state_new(&state);
+    nk_match_state_t* state;
+    err = nk_match_state_new(&state);
     if (err != NK_SUCCESS) {
       break;
     }
     nk_encoding_cache_t* cache = nk_encoding_cache_new();
     if (cache == NULL) {
-      nk_matching_state_free(state);
+      nk_match_state_free(state);
       err = NK_ERR_MEMORY_ALLOCATION_FAILED;
       break;
     }
@@ -519,7 +519,7 @@ static nk_error_t upgrade(void) {
       check(!ink_program_body(progs[i])->fast_compile, "upgrade: upgraded");
     }
     nk_encoding_cache_free(cache);
-    nk_matching_state_free(state);
+    nk_match_state_free(state);
   }
   nk_program_free(progs[1]);
   nk_program_free(progs[0]);

@@ -49,10 +49,10 @@ module Naraku
       end
       @encoding = enc
       @encoding_cache = encoding_cache
-      @state = C.matching_state_new
+      @state = C.match_state_new
       @clock_now = 0
       @interrupt_calls = 0
-      C.matching_state_set_clock(@state, MONOTONIC_CLOCK)
+      C.match_state_set_clock(@state, MONOTONIC_CLOCK)
     end
 
     # :nodoc:
@@ -194,14 +194,14 @@ module Naraku
 
     def memo_mode=(mode) # :nodoc:
       value = MEMO_MODES.fetch(mode) { raise ArgumentError, "unknown memo mode: #{mode.inspect}" }
-      Internal.matching_state_set_memo_mode(@state, value)
+      Internal.match_state_set_memo_mode(@state, value)
     end
 
     # An engine that the program has no NFA or DFA for falls back to the
     # virtual machine.
     def engine=(engine) # :nodoc:
       value = ENGINES.fetch(engine) { raise ArgumentError, "unknown engine: #{engine.inspect}" }
-      Internal.matching_state_set_engine(@state, value)
+      Internal.match_state_set_engine(@state, value)
     end
 
     def dfa_cache_size=(bytes) # :nodoc:
@@ -211,7 +211,7 @@ module Naraku
     # `nil` for those of the program.
     def match_limits=(limits) # :nodoc:
       @match_limits = limits
-      C.matching_state_set_match_limits(@state, limits&.to_ext)
+      C.match_state_set_match_limits(@state, limits&.to_ext)
     end
 
     # The limits of the matchings that the program keeps.
@@ -220,7 +220,7 @@ module Naraku
     # `nil` for those of the program.
     def match_options=(options) # :nodoc:
       merged = options && Program.options_of(C.program_match_options(@program), options)
-      C.matching_state_set_match_options(@state, merged)
+      C.match_state_set_match_options(@state, merged)
     end
 
     # :call-seq:
@@ -234,7 +234,7 @@ module Naraku
     end
 
     def engines_used # :nodoc:
-      used = Internal.matching_state_engines_used(@state)
+      used = Internal.match_state_engines_used(@state)
       %i[backtrack pike dfa].select { used.anybits?(1 << ENGINES.fetch(it)) }
     end
 
@@ -243,7 +243,7 @@ module Naraku
     def clock_step=(ns) # :nodoc:
       @clock_calls = 0
       @clock_step = ns
-      C.matching_state_set_clock(@state, ns && method(:tick))
+      C.match_state_set_clock(@state, ns && method(:tick))
     end
 
     # The calls of the fake clock since its step was set.
@@ -254,7 +254,7 @@ module Naraku
     def interrupt_after=(n) # :nodoc:
       @interrupt_calls = 0
       @interrupt_after = n
-      C.matching_state_set_interrupt_check(@state, n && method(:interrupt?))
+      C.match_state_set_interrupt_check(@state, n && method(:interrupt?))
     end
 
     # The calls of the interrupt check since it was set.
@@ -308,11 +308,11 @@ module Naraku
 
     # The visits of the memo locations by the last search and the searches
     # again after it, while they used the memo table.
-    def memo_visits = Internal.matching_state_memo_visits(@state) # :nodoc:
+    def memo_visits = Internal.match_state_memo_visits(@state) # :nodoc:
 
     # The bytes that the DFAs of the absence operators read by the last search
     # and the searches again after it.
-    def absence_reads = Internal.matching_state_absence_reads(@state) # :nodoc:
+    def absence_reads = Internal.match_state_absence_reads(@state) # :nodoc:
 
     private
 

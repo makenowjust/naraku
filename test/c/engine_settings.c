@@ -47,15 +47,15 @@ new_program(bool nfa, bool memo_linear, bool no_backtrack, const nk_match_option
   return ink_program_new(&nk_encoding_utf_8, &desc, out);
 }
 
-static nk_matching_state_t* new_state(void) {
-  nk_matching_state_t* state = NULL;
-  CHECK_EQ(nk_matching_state_new(&state), NK_SUCCESS, "nk_matching_state_new");
+static nk_match_state_t* new_state(void) {
+  nk_match_state_t* state = NULL;
+  CHECK_EQ(nk_match_state_new(&state), NK_SUCCESS, "nk_match_state_new");
   return state;
 }
 
 static const uint8_t STRING[] = "abc";
 
-static uint32_t engines_of(const nk_program_t* prog, nk_matching_state_t* state, bool match_at) {
+static uint32_t engines_of(const nk_program_t* prog, nk_match_state_t* state, bool match_at) {
   size_t captures[2];
   nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = false;
@@ -67,7 +67,7 @@ static uint32_t engines_of(const nk_program_t* prog, nk_matching_state_t* state,
   CHECK_EQ(err, NK_SUCCESS, "the matching (match_at %d)", (int)match_at);
   CHECK(matched, "a match (match_at %d)", (int)match_at);
   CHECK_EQ(captures[0], 1u, "the beginning of the match (match_at %d)", (int)match_at);
-  return ink_matching_state_engines_used(state);
+  return ink_match_state_engines_used(state);
 }
 
 #define BIT(engine) (UINT32_C(1) << (engine))
@@ -132,19 +132,19 @@ static void test_no_backtrack(const void* arg) {
     {false, INK_ENGINE_PIKE, BIT(INK_ENGINE_PIKE)},
     {true, INK_ENGINE_BACKTRACK, BIT(INK_ENGINE_BACKTRACK)},
   };
-  nk_matching_state_t* state = new_state();
+  nk_match_state_t* state = new_state();
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     nk_program_t* prog;
     if (!CHECK_EQ(new_program(true, false, cases[i].no_backtrack, NULL, &prog), NK_SUCCESS, "case %zu", i)) {
       continue;
     }
-    ink_matching_state_set_engine(state, cases[i].engine);
+    ink_match_state_set_engine(state, cases[i].engine);
     for (int match_at = 0; match_at < 2; match_at++) {
       CHECK_EQ(engines_of(prog, state, match_at != 0), cases[i].engines, "case %zu, match_at %d", i, match_at);
     }
     nk_program_free(prog);
   }
-  nk_matching_state_free(state);
+  nk_match_state_free(state);
 }
 
 static void test_errors(const void* arg) {

@@ -177,7 +177,7 @@ typedef enum {
   INK_STATE_READY_ABSENCE_DFAS = 1 << 2,
 } ink_state_ready_t;
 
-struct nk_matching_state {
+struct nk_match_state {
   /** The stacks are the arrays at the end of the state until they grow. */
   ink_choice_t* choices;
   size_t choices_cap;
@@ -232,16 +232,16 @@ struct nk_matching_state {
 };
 
 nk_error_t
-ink_matching_state_reserve(const nk_matching_state_t* state, void** items, size_t* cap, size_t new_cap, size_t size);
-nk_error_t ink_matching_state_grow(const nk_matching_state_t* state, void** items, size_t* cap, size_t size);
+ink_match_state_reserve(const nk_match_state_t* state, void** items, size_t* cap, size_t new_cap, size_t size);
+nk_error_t ink_match_state_grow(const nk_match_state_t* state, void** items, size_t* cap, size_t size);
 
 /** Begins the cache of the grapheme clusters with the charset of `m` for a string of `len` bytes. */
 nk_error_t
-ink_matching_state_graphemes(nk_matching_state_t* state, nk_charset_mode_t m, size_t len, nk_grapheme_cache_t** out);
+ink_match_state_graphemes(nk_match_state_t* state, nk_charset_mode_t m, size_t len, nk_grapheme_cache_t** out);
 
 nk_error_t ink_vm_match_at(
   const ink_program_body_t* prog,
-  nk_matching_state_t* state,
+  nk_match_state_t* state,
   const uint8_t* str,
   size_t len,
   size_t pos,
@@ -254,7 +254,7 @@ nk_error_t ink_vm_match_at(
 /** A NULL `match` only tells in `*matched` whether a match exists. */
 nk_error_t ink_vm_search(
   const ink_program_body_t* prog,
-  nk_matching_state_t* state,
+  nk_match_state_t* state,
   const uint8_t* str,
   size_t len,
   size_t start,

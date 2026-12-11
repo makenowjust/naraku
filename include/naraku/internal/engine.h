@@ -566,13 +566,13 @@ typedef enum {
 } ink_memo_mode_t;
 
 /** Never used with `NK_MEMO_TABLE_STRATEGY_NONE`. */
-void ink_matching_state_set_memo_mode(nk_matching_state_t* state, ink_memo_mode_t mode);
+void ink_match_state_set_memo_mode(nk_match_state_t* state, ink_memo_mode_t mode);
 
 /** By the last search and the searches again after it, while it used the memo table. */
-size_t ink_matching_state_memo_visits(const nk_matching_state_t* state);
+size_t ink_match_state_memo_visits(const nk_match_state_t* state);
 
 /** Since the last search that did not keep the nearest ends. */
-size_t ink_matching_state_absence_reads(const nk_matching_state_t* state);
+size_t ink_match_state_absence_reads(const nk_match_state_t* state);
 
 /** The Pike VM runs a `no_backtrack` program where the virtual machine would with `INK_ENGINE_AUTO` or the DFA. */
 typedef enum {
@@ -584,10 +584,10 @@ typedef enum {
   INK_ENGINE_DFA,
 } ink_engine_t;
 
-void ink_matching_state_set_engine(nk_matching_state_t* state, ink_engine_t engine);
+void ink_match_state_set_engine(nk_match_state_t* state, ink_engine_t engine);
 
 /** The bit `1 << engine` for each engine that ran a part of the last matching. */
-uint32_t ink_matching_state_engines_used(const nk_matching_state_t* state);
+uint32_t ink_match_state_engines_used(const nk_match_state_t* state);
 
 bool ink_program_has_nfa(const ink_program_body_t* prog);
 
@@ -601,7 +601,7 @@ const char* ink_nfa_op_name(size_t op);
  */
 nk_error_t ink_search_again(
   const nk_program_t* prog,
-  nk_matching_state_t* state,
+  nk_match_state_t* state,
   nk_encoding_cache_t* cache,
   const uint8_t* str,
   size_t len,
@@ -614,7 +614,7 @@ nk_error_t ink_search_again(
 /** `nk_match_at` with `\G` at `begin_of_matching`. */
 nk_error_t ink_match_at(
   const nk_program_t* prog,
-  nk_matching_state_t* state,
+  nk_match_state_t* state,
   nk_encoding_cache_t* cache,
   const uint8_t* str,
   size_t len,

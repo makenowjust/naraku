@@ -71,7 +71,7 @@ static nk_program_t* new_program(size_t num_captures) {
 
 static void check_search(
   const nk_program_t* prog,
-  nk_matching_state_t* state,
+  nk_match_state_t* state,
   const char* str,
   size_t end,
   size_t begin1,
@@ -97,8 +97,8 @@ static void check_search(
   CHECK_EQ(captures[3], end1, "%s after %zu: the end of the group 1", str, shift);
 }
 
-static void check_replayed(const nk_matching_state_t* state, size_t shift) {
-  CHECK_EQ(ink_matching_state_memo_visits(state), 2, "after %zu: the visits of the key", shift);
+static void check_replayed(const nk_match_state_t* state, size_t shift) {
+  CHECK_EQ(ink_match_state_memo_visits(state), 2, "after %zu: the visits of the key", shift);
   size_t recorded = 0;
   for (size_t i = 0; i < state->memo.slots_cap; i++) {
     const ink_memo_slot_t* slot = &state->memo.slots[i];
@@ -120,16 +120,16 @@ static void test_programs_with_other_groups(const void* arg) {
   nk_program_t* one = new_program(1);
   nk_program_t* two = new_program(2);
   for (size_t shift = 0; shift < 8; shift++) {
-    nk_matching_state_t* state = NULL;
-    CHECK_EQ(nk_matching_state_new(&state), NK_SUCCESS, "nk_matching_state_new");
-    ink_matching_state_set_memo_mode(state, INK_MEMO_ALWAYS);
+    nk_match_state_t* state = NULL;
+    CHECK_EQ(nk_match_state_new(&state), NK_SUCCESS, "nk_match_state_new");
+    ink_match_state_set_memo_mode(state, INK_MEMO_ALWAYS);
     check_search(one, state, "abc", 3, 1, 2, shift);
     for (size_t i = 0; i < shift; i++) {
       check_search(two, state, "bc", 2, 0, 1, shift);
     }
     check_search(two, state, "abc", 3, 1, 2, shift);
     check_replayed(state, shift);
-    nk_matching_state_free(state);
+    nk_match_state_free(state);
   }
   nk_program_free(two);
   nk_program_free(one);
@@ -161,7 +161,7 @@ static nk_program_t* compile(const char* source) {
   return prog;
 }
 
-static size_t check_match_at(const nk_program_t* prog, nk_matching_state_t* state, const uint8_t* str, size_t len) {
+static size_t check_match_at(const nk_program_t* prog, nk_match_state_t* state, const uint8_t* str, size_t len) {
   size_t captures[4];
   nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = false;
@@ -174,14 +174,14 @@ static size_t check_match_at(const nk_program_t* prog, nk_matching_state_t* stat
     CHECK_EQ(captures[0], 0, "%zu bytes: the beginning", len);
     CHECK_EQ(captures[1], len, "%zu bytes: the end", len);
   }
-  return ink_matching_state_memo_visits(state);
+  return ink_match_state_memo_visits(state);
 }
 
-static nk_matching_state_t* new_backtrack_state(void) {
-  nk_matching_state_t* state = NULL;
-  if (CHECK_EQ(nk_matching_state_new(&state), NK_SUCCESS, "nk_matching_state_new")) {
-    ink_matching_state_set_engine(state, INK_ENGINE_BACKTRACK);
-    ink_matching_state_set_memo_mode(state, INK_MEMO_ALWAYS);
+static nk_match_state_t* new_backtrack_state(void) {
+  nk_match_state_t* state = NULL;
+  if (CHECK_EQ(nk_match_state_new(&state), NK_SUCCESS, "nk_match_state_new")) {
+    ink_match_state_set_engine(state, INK_ENGINE_BACKTRACK);
+    ink_match_state_set_memo_mode(state, INK_MEMO_ALWAYS);
   }
   return state;
 }
@@ -197,8 +197,8 @@ static void test_stack_freed_when_the_memo_table_stops(const void* arg) {
   memset(str, 'a', LONG_LEN);
   str[LONG_LEN - 2] = 'c';
   const uint8_t* short_str = str + LONG_LEN - SHORT_LEN;
-  nk_matching_state_t* fresh = new_backtrack_state();
-  nk_matching_state_t* state = new_backtrack_state();
+  nk_match_state_t* fresh = new_backtrack_state();
+  nk_match_state_t* state = new_backtrack_state();
   if (fresh != NULL && state != NULL) {
     size_t visits = check_match_at(prog, fresh, short_str, SHORT_LEN);
     CHECK(visits > 0, "the visits of the short string");
@@ -211,8 +211,8 @@ static void test_stack_freed_when_the_memo_table_stops(const void* arg) {
       "the visits of the short string after the stop"
     );
   }
-  nk_matching_state_free(state);
-  nk_matching_state_free(fresh);
+  nk_match_state_free(state);
+  nk_match_state_free(fresh);
   nk_program_free(prog);
 }
 

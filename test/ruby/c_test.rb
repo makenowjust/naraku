@@ -315,14 +315,14 @@ class CTest < Minitest::Test
     assert_equal NO_ERROR, error
     C.program_free(program)
     program = new_program('(a)', nil)
-    state = C.matching_state_new
+    state = C.match_state_new
     match, matched = C.search(program, state, nil, 'xa', 0)
     assert_equal [true, [1, 2, 1, 2]], [matched, match[:captures]]
     assert C.search_exists(program, state, nil, 'xa', 0)
     refute C.search_next(program, state, nil, 'xa', match).last
     assert C.search_backward(program, state, nil, 'xa', 2).last
     assert C.match_at(program, state, nil, 'xa', 1).last
-    C.matching_state_free(state)
+    C.match_state_free(state)
   end
 
   def test_char_name
@@ -929,32 +929,32 @@ class CTest < Minitest::Test
     assert C.program_linear_time(new_program('a*b', cache, no_backtrack: true))
   end
 
-  def test_matching_state_upgraded_and_program_release_fast_compile
+  def test_match_state_upgraded_and_program_release_fast_compile
     cache = C.encoding_cache_new
     program = new_program('abc', cache, match_options: PATTERN_OPTIONS[:match_options].merge(upgrade_len: 3))
-    state = C.matching_state_new
-    refute C.matching_state_upgraded(state)
+    state = C.match_state_new
+    refute C.match_state_upgraded(state)
     assert_equal [1, 4], C.search(program, state, cache, 'xabc', 0).first[:captures]
-    assert C.matching_state_upgraded(state)
+    assert C.match_state_upgraded(state)
     assert_nil C.program_release_fast_compile(program)
     assert_equal [1, 4], C.search(program, state, cache, 'xabc', 0).first[:captures]
-    refute C.matching_state_upgraded(state)
+    refute C.match_state_upgraded(state)
     C.program_free(program)
     assert_raises(ArgumentError) { C.program_release_fast_compile(program) }
-    C.matching_state_free(state)
-    assert_raises(ArgumentError) { C.matching_state_upgraded(state) }
+    C.match_state_free(state)
+    assert_raises(ArgumentError) { C.match_state_upgraded(state) }
   end
 
   def test_pike_stack_limit_on_reusing_the_state
     cache = C.encoding_cache_new
     large = new_program('(**no_backtrack)(a{200})', cache)
     small = new_program('(**no_backtrack)(a)', cache)
-    state = C.matching_state_new
+    state = C.match_state_new
     assert C.match_at(large, state, cache, 'a' * 200, 0).last
-    C.matching_state_set_match_limits(state, PATTERN_OPTIONS[:match_limits].merge(max_match_stack_size: 8192))
+    C.match_state_set_match_limits(state, PATTERN_OPTIONS[:match_limits].merge(max_match_stack_size: 8192))
     assert_c_error(C::ERR_MATCH_STACK_LIMIT_EXCEEDED) { C.match_at(large, state, cache, 'a' * 200, 0) }
     assert C.match_at(small, state, cache, 'a', 0).last
-    C.matching_state_set_match_limits(state, PATTERN_OPTIONS[:match_limits].merge(max_match_stack_size: 1))
+    C.match_state_set_match_limits(state, PATTERN_OPTIONS[:match_limits].merge(max_match_stack_size: 1))
     assert_c_error(C::ERR_MATCH_STACK_LIMIT_EXCEEDED) { C.match_at(small, state, cache, 'a', 0) }
   end
 
@@ -962,20 +962,20 @@ class CTest < Minitest::Test
     cache = C.encoding_cache_new
     large = new_program('(a|b)*\1', cache)
     small = new_program('(a|b)\1', cache)
-    state = C.matching_state_new
+    state = C.match_state_new
     assert C.match_at(large, state, cache, 'a' * 1000, 0).last
-    C.matching_state_set_match_limits(state, PATTERN_OPTIONS[:match_limits].merge(max_match_stack_size: 8192))
+    C.match_state_set_match_limits(state, PATTERN_OPTIONS[:match_limits].merge(max_match_stack_size: 8192))
     assert_c_error(C::ERR_MATCH_STACK_LIMIT_EXCEEDED) { C.match_at(large, state, cache, 'a' * 1000, 0) }
     assert C.match_at(small, state, cache, 'aa', 0).last
-    C.matching_state_set_match_limits(state, PATTERN_OPTIONS[:match_limits].merge(max_match_stack_size: 1))
+    C.match_state_set_match_limits(state, PATTERN_OPTIONS[:match_limits].merge(max_match_stack_size: 1))
     assert_c_error(C::ERR_MATCH_STACK_LIMIT_EXCEEDED) { C.match_at(small, state, cache, 'aa', 0) }
   end
 
   def test_search
     cache = C.encoding_cache_new
     program = new_program('\G(a)|x*', cache)
-    state = C.matching_state_new
-    assert_instance_of C::MatchingState, state
+    state = C.match_state_new
+    assert_instance_of C::MatchState, state
     match, matched = C.search(program, state, cache, 'aab', 0)
     assert matched
     assert_equal({ captures: [0, 1, 0, 1], tried_at: 0 }, match)
@@ -992,21 +992,21 @@ class CTest < Minitest::Test
     assert_raises(ArgumentError) { C.search_next(program, state, cache, 'aab', { captures: [0, 1], tried_at: 0 }) }
     assert_equal [{ captures: [1, 2, 1, 2], tried_at: 1 }, true], C.search_backward(program, state, cache, 'aab', 1)
     assert_equal [{ captures: [2, 2, C::UNSET, C::UNSET], tried_at: 2 }, true], C.search_backward(program, state, cache, 'aab', 2)
-    assert_nil C.matching_state_free(state)
+    assert_nil C.match_state_free(state)
     assert_raises(ArgumentError) { C.search(program, state, cache, 'aab', 0) }
   end
 
   def test_search_exists
     cache = C.encoding_cache_new
     program = new_program('(a)(b)?', cache)
-    state = C.matching_state_new
+    state = C.match_state_new
     assert_equal true, C.search_exists(program, state, cache, 'xxab', 0)
     assert_equal true, C.search_exists(program, state, cache, 'xxab', 2)
     assert_equal false, C.search_exists(program, state, cache, 'xxab', 3)
     assert_equal false, C.search_exists(program, state, cache, 'xxb', 0)
     assert_equal false, C.search_exists(program, state, cache, '', 0)
     assert_equal false, C.search_exists(new_program('\Ga', cache), state, cache, 'ba', 0)
-    C.matching_state_free(state)
+    C.match_state_free(state)
     assert_raises(ArgumentError) { C.search_exists(program, state, cache, 'a', 0) }
   end
 

@@ -21,7 +21,7 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::C::Error](Naraku/C/Error.md) | 0 | 1 | 2 | 0 |
 | [Naraku::C::GraphemeCache](Naraku/C/GraphemeCache.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::HeadCache](Naraku/C/HeadCache.md) | 0 | 0 | 0 | 0 |
-| [Naraku::C::MatchingState](Naraku/C/MatchingState.md) | 0 | 0 | 0 | 0 |
+| [Naraku::C::MatchState](Naraku/C/MatchState.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::Node](Naraku/C/Node.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::ParseResult](Naraku/C/ParseResult.md) | 0 | 0 | 0 | 0 |
 | [Naraku::C::Pattern](Naraku/C/Pattern.md) | 0 | 0 | 0 | 0 |

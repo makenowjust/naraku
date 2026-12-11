@@ -330,8 +330,8 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     return 0;
   }
 
-  nk_matching_state_t* state;
-  if (nk_matching_state_new(&state) != NK_SUCCESS) {
+  nk_match_state_t* state;
+  if (nk_match_state_new(&state) != NK_SUCCESS) {
     abort();
   }
   static nk_encoding_cache_t* cache;
@@ -342,9 +342,9 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   limits.match_timeout_ns = TIMEOUT;
   limits.max_match_stack_size = STACK_LIMIT;
   limits.max_memo_table_size = memo_limits[(memo_byte >> 5) & 3];
-  nk_matching_state_set_match_limits(state, &limits);
-  nk_matching_state_set_clock(state, fuzz_clock, NULL);
-  ink_matching_state_set_memo_mode(state, memo_mode > INK_MEMO_NEVER ? INK_MEMO_NEVER : (ink_memo_mode_t)memo_mode);
+  nk_match_state_set_match_limits(state, &limits);
+  nk_match_state_set_clock(state, fuzz_clock, NULL);
+  ink_match_state_set_memo_mode(state, memo_mode > INK_MEMO_NEVER ? INK_MEMO_NEVER : (ink_memo_mode_t)memo_mode);
   bool memo_used = memo_mode == INK_MEMO_AUTO || memo_mode == INK_MEMO_ALWAYS;
   size_t captures[2 * 8];
   size_t at_captures[2 * 8];
@@ -459,7 +459,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     }
   }
 
-  nk_matching_state_free(state);
+  nk_match_state_free(state);
   nk_program_free(prog);
   fuzz_free_copy(str, 0);
   fuzz_end(te->name);
