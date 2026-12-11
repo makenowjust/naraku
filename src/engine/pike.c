@@ -556,7 +556,7 @@ nk_error_t ink_pike_search(
     cur = next;
     pos += clen;
   }
-  if (found) {
+  if (found && match != NULL) {
     if (cow) {
       memcpy(match->captures, buf->best, num_groups * sizeof(size_t));
       match->tried_at = buf->best[num_groups];
@@ -569,7 +569,7 @@ nk_error_t ink_pike_search(
       match->tried_at = best_cap;
     }
     match->captures[1] = best_end;
-    *matched = true;
   }
+  *matched = found;
   return NK_SUCCESS;
 }

@@ -322,7 +322,6 @@ static nk_error_t dfa_search(
   size_t start,
   size_t begin_of_matching,
   bool anchored,
-  bool exists,
   nk_match_t* match,
   bool* matched,
   bool* done
@@ -342,7 +341,7 @@ static nk_error_t dfa_search(
     start,
     begin_of_matching,
     anchored,
-    exists,
+    match == NULL,
     &begin,
     &end,
     &result
@@ -351,7 +350,7 @@ static nk_error_t dfa_search(
   if (err != NK_SUCCESS || result != INK_DFA_MATCH) {
     return err;
   }
-  if (exists) {
+  if (match == NULL) {
     *matched = true;
     return NK_SUCCESS;
   }
@@ -387,7 +386,7 @@ static nk_error_t match_from(
   }
   if (by_dfa(prog, state, true)) {
     bool done;
-    nk_error_t err = dfa_search(prog, state, str, len, pos, begin_of_matching, true, false, match, matched, &done);
+    nk_error_t err = dfa_search(prog, state, str, len, pos, begin_of_matching, true, match, matched, &done);
     if (done) {
       return err;
     }
@@ -475,9 +474,11 @@ static nk_error_t literal_search(
   if (at == SIZE_MAX) {
     return cursor.err;
   }
-  match->captures[0] = at;
-  match->captures[1] = at + prog->strs[prog->prefilter.str].len;
-  match->tried_at = at;
+  if (match != NULL) {
+    match->captures[0] = at;
+    match->captures[1] = at + prog->strs[prog->prefilter.str].len;
+    match->tried_at = at;
+  }
   *matched = true;
   return NK_SUCCESS;
 }
@@ -495,15 +496,17 @@ static nk_error_t grapheme_search(
   if (start >= len) {
     return NK_SUCCESS;
   }
-  nk_charset_mode_t m = (nk_charset_mode_t)ink_insn_slot(&prog->insns[0], INK_ARG_GRAPHEME_CLUSTER_MODE);
-  nk_grapheme_cache_t* graphemes;
-  nk_error_t err = ink_matching_state_graphemes(state, m, len, &graphemes);
-  if (err != NK_SUCCESS) {
-    return err;
+  if (match != NULL) {
+    nk_charset_mode_t m = (nk_charset_mode_t)ink_insn_slot(&prog->insns[0], INK_ARG_GRAPHEME_CLUSTER_MODE);
+    nk_grapheme_cache_t* graphemes;
+    nk_error_t err = ink_matching_state_graphemes(state, m, len, &graphemes);
+    if (err != NK_SUCCESS) {
+      return err;
+    }
+    match->captures[0] = start;
+    match->captures[1] = nk_encoding_grapheme_next_boundary(prog->enc, m, str, len, start, graphemes);
+    match->tried_at = start;
   }
-  match->captures[0] = start;
-  match->captures[1] = nk_encoding_grapheme_next_boundary(prog->enc, m, str, len, start, graphemes);
-  match->tried_at = start;
   *matched = true;
   return NK_SUCCESS;
 }
@@ -528,7 +531,7 @@ static nk_error_t search_by_no_engine(
 }
 
 // Keeps the records of the memo table if `again`; tells only whether a match
-// exists if `exists`.
+// exists if `match` is NULL.
 static nk_error_t search(
   const ink_program_body_t* prog,
   nk_matching_state_t* state,
@@ -537,7 +540,6 @@ static nk_error_t search(
   size_t start,
   size_t begin_of_matching,
   bool again,
-  bool exists,
   nk_match_t* match,
   bool* matched
 ) {
@@ -546,7 +548,7 @@ static nk_error_t search(
   }
   if (by_dfa(prog, state, false)) {
     bool done;
-    nk_error_t err = dfa_search(prog, state, str, len, start, begin_of_matching, false, exists, match, matched, &done);
+    nk_error_t err = dfa_search(prog, state, str, len, start, begin_of_matching, false, match, matched, &done);
     if (done) {
       return err;
     }
@@ -566,7 +568,6 @@ static nk_error_t search_from(
   size_t start,
   size_t begin_of_matching,
   bool again,
-  bool exists,
   nk_match_t* match,
   bool* matched
 ) {
@@ -578,7 +579,7 @@ static nk_error_t search_from(
     return search_by_no_engine(prog, state, str, len, start, match, matched);
   }
   begin_matching(prog, state);
-  return search(prog, state, str, len, start, begin_of_matching, again, exists, match, matched);
+  return search(prog, state, str, len, start, begin_of_matching, again, match, matched);
 }
 
 static nk_error_t search_by_program(
@@ -590,14 +591,13 @@ static nk_error_t search_by_program(
   size_t start,
   size_t begin_of_matching,
   bool again,
-  bool exists,
   nk_match_t* match,
   bool* matched
 ) {
   const ink_program_body_t* by;
   nk_error_t err = body_for(prog, state, cache, len, &by);
   if (err == NK_SUCCESS) {
-    err = search_from(by, state, str, len, start, begin_of_matching, again, exists, match, matched);
+    err = search_from(by, state, str, len, start, begin_of_matching, again, match, matched);
   }
   if (err != INK_ERR_UPGRADE_NEEDED) {
     return err;
@@ -605,8 +605,7 @@ static nk_error_t search_by_program(
   err = ink_program_upgrade(prog, cache, &by, &state->upgraded);
   state->keeps_deadline = true;
   state->memo_from_start = true;
-  return err != NK_SUCCESS ? err
-                           : search_from(by, state, str, len, start, begin_of_matching, again, exists, match, matched);
+  return err != NK_SUCCESS ? err : search_from(by, state, str, len, start, begin_of_matching, again, match, matched);
 }
 
 nk_error_t nk_search(
@@ -619,7 +618,7 @@ nk_error_t nk_search(
   nk_match_t* match,
   bool* out_matched
 ) {
-  return search_by_program(program, state, encoding_cache, str, len, start, start, false, false, match, out_matched);
+  return search_by_program(program, state, encoding_cache, str, len, start, start, false, match, out_matched);
 }
 
 nk_error_t nk_search_exists(
@@ -629,10 +628,9 @@ nk_error_t nk_search_exists(
   const uint8_t* str,
   size_t len,
   size_t start,
-  nk_match_t* match,
   bool* out_matched
 ) {
-  return search_by_program(program, state, encoding_cache, str, len, start, start, false, true, match, out_matched);
+  return search_by_program(program, state, encoding_cache, str, len, start, start, false, NULL, out_matched);
 }
 
 nk_error_t ink_search_again(
@@ -646,7 +644,7 @@ nk_error_t ink_search_again(
   nk_match_t* match,
   bool* matched
 ) {
-  return search_by_program(prog, state, cache, str, len, start, begin_of_matching, true, false, match, matched);
+  return search_by_program(prog, state, cache, str, len, start, begin_of_matching, true, match, matched);
 }
 
 nk_error_t nk_match_at(

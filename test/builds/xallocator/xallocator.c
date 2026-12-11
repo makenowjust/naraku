@@ -359,7 +359,7 @@ static nk_error_t search_in_new_state(const nk_program_t* prog, api_call_t call)
       err = nk_search_backward(prog, state, cache, api_subject, len, len, &match, &matched);
       break;
     case API_SEARCH_EXISTS:
-      err = nk_search_exists(prog, state, cache, api_subject, len, 0, &match, &matched);
+      err = nk_search_exists(prog, state, cache, api_subject, len, 0, &matched);
       break;
     default:
       err = nk_match_at(prog, state, cache, api_subject, len, 3, &match, &matched);

@@ -234,6 +234,7 @@ nk_error_t ink_vm_match_at(
   bool* matched
 );
 
+/** A NULL `match` only tells in `*matched` whether a match exists. */
 nk_error_t ink_vm_search(
   const ink_program_body_t* prog,
   nk_matching_state_t* state,

@@ -891,6 +891,10 @@ static void test_search_exists(const void* arg) {
     {"(a*)\\1c", "aab", 0, false},
     {"\xE3\x81\x82", "\xE3\x81\x84\xE3\x81\x82", 0, true},
     {"\xE3\x81\x82", "\xE3\x81\x84\xE3\x81\x82", 3, true},
+    {"\\X", "", 0, false},
+    {"\\X", "a\xCC\x81z", 0, true},
+    {"\\X", "a\xCC\x81z", 3, true},
+    {"\\X", "ab", 2, false},
   };
   const ink_engine_t engines[] = {INK_ENGINE_AUTO, INK_ENGINE_BACKTRACK, INK_ENGINE_PIKE, INK_ENGINE_DFA};
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
@@ -918,12 +922,7 @@ static void test_search_exists(const void* arg) {
           e
         );
         matched = !c->matches;
-        CHECK_EQ(
-          nk_search_exists(program, state, cache, str, len, c->start, &match, &matched),
-          NK_SUCCESS,
-          "/%s/",
-          c->source
-        );
+        CHECK_EQ(nk_search_exists(program, state, cache, str, len, c->start, &matched), NK_SUCCESS, "/%s/", c->source);
         CHECK_EQ(
           matched,
           c->matches,

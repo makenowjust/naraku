@@ -1082,18 +1082,22 @@ static void matching_begin(matching_t* m, VALUE program, VALUE state, VALUE enco
   m->data->raised = Qnil;
 }
 
+static void matching_check_error(matching_state_data_t* data, nk_error_t err) {
+  VALUE raised = data->raised;
+  if (!NIL_P(raised)) {
+    data->raised = Qnil;
+    rb_exc_raise(raised);
+  }
+  naraku_c_check_error(err);
+}
+
 static VALUE matching_end(matching_t* m, nk_error_t err) {
   VALUE values = rb_ary_new_capa((long)m->n);
   for (size_t i = 0; i < m->n; i++) {
     rb_ary_push(values, written_value(m->match.captures[i]));
   }
   xfree(m->match.captures);
-  VALUE raised = m->data->raised;
-  if (!NIL_P(raised)) {
-    m->data->raised = Qnil;
-    rb_exc_raise(raised);
-  }
-  naraku_c_check_error(err);
+  matching_check_error(m->data, err);
   VALUE h = rb_hash_new();
   SET(h, "captures", values);
   SET(h, "tried_at", written_value(m->match.tried_at));
@@ -1116,14 +1120,19 @@ static VALUE c_search(VALUE self, VALUE program, VALUE state, VALUE encoding_cac
 static VALUE c_search_exists(VALUE self, VALUE program, VALUE state, VALUE encoding_cache, VALUE str, VALUE start) {
   StringValue(str);
   size_t pos = naraku_c_position(str, start);
-  matching_t m;
-  matching_begin(&m, program, state, encoding_cache, str);
-  nk_error_t err = nk_search_exists(m.prog, m.data->state, m.cache, m.str, m.len, pos, &m.match, &m.matched);
+  const nk_program_t* prog = program_get(program);
+  matching_state_data_t* data = matching_state_get(state);
+  nk_encoding_cache_t* cache = naraku_c_encoding_cache_get(encoding_cache);
+  data->raised = Qnil;
+  bool matched = false;
+  nk_error_t err =
+    nk_search_exists(prog, data->state, cache, NARAKU_BYTES_PTR(str), NARAKU_BYTES_LEN(str), pos, &matched);
   RB_GC_GUARD(program);
   RB_GC_GUARD(state);
   RB_GC_GUARD(encoding_cache);
   RB_GC_GUARD(str);
-  return rb_ary_entry(matching_end(&m, err), 1);
+  matching_check_error(data, err);
+  return NK_RBOOL(matched);
 }
 
 // Reads `match`, a Hash of the fields of an `nk_match_t` with `n` values of the

@@ -2380,6 +2380,9 @@ static nk_error_t prepare(const ink_program_body_t* prog, nk_matching_state_t* s
 }
 
 static void fill_match(const ink_program_body_t* prog, const nk_matching_state_t* state, size_t at, nk_match_t* match) {
+  if (match == NULL) {
+    return;
+  }
   match->captures[0] = state->regs[0];
   match->captures[1] = state->regs[1];
   if (prog->num_captures > 0) {
@@ -2414,7 +2417,7 @@ nk_error_t ink_vm_match_at(
     fill_match(prog, state, at, match);
     *matched = true;
   }
-  ink_memo_end_search(state, err, *matched, match);
+  ink_memo_end_search(state, err, *matched);
   return err;
 }
 
@@ -2460,6 +2463,6 @@ nk_error_t ink_vm_search(
     fill_match(prog, state, at, match);
     *matched = true;
   }
-  ink_memo_end_search(state, err, *matched, match);
+  ink_memo_end_search(state, err, *matched);
   return err;
 }
