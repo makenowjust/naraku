@@ -377,7 +377,7 @@ static ink_memo_result_t memo_add_values(ink_match_state_t* state, size_t n, siz
 }
 
 // The key has no slot, and `vals` are not in the values of the memo table.
-static ink_memo_result_t memo_insert(
+NARAKU_INLINE ink_memo_result_t memo_insert(
   ink_match_state_t* state,
   size_t key,
   size_t pos,
