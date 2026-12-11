@@ -101,8 +101,9 @@ bool nk_match_state_upgraded(const nk_match_state_t* state) {
 }
 
 static size_t stack_bytes(const ink_match_state_t* state) {
+  size_t memo_stack_cap = state->extra != NULL ? state->extra->memo.stack_cap : 0;
   return state->choices_cap * sizeof(ink_choice_t) + state->trail_cap * sizeof(ink_trail_t) +
-         state->regs_cap * sizeof(size_t) + state->memo.stack_cap * sizeof(ink_memo_entry_t);
+         state->regs_cap * sizeof(size_t) + memo_stack_cap * sizeof(ink_memo_entry_t);
 }
 
 static void begin_interrupt_points(ink_match_state_t* state) {
@@ -160,11 +161,12 @@ void ink_match_state_set_memo_mode(nk_match_state_t* state, ink_memo_mode_t mode
 }
 
 size_t ink_match_state_memo_visits(const nk_match_state_t* state) {
-  return ink_match_state_of_const(state)->memo.visits;
+  return ink_match_state_of_const(state)->visits;
 }
 
 size_t ink_match_state_absence_reads(const nk_match_state_t* state) {
-  return ink_match_state_of_const(state)->absences.reads;
+  const ink_match_extra_t* extra = ink_match_state_of_const(state)->extra;
+  return extra != NULL ? extra->absences.reads : 0;
 }
 
 void ink_match_state_set_engine(nk_match_state_t* state, ink_engine_t engine) {
@@ -181,29 +183,41 @@ static void free_if_any(void* items, size_t bytes) {
   }
 }
 
+nk_error_t ink_match_state_make_extra(ink_match_state_t* state) {
+  ink_match_extra_t* extra = NARAKU_XMALLOC(sizeof(ink_match_extra_t));
+  if (extra == NULL) {
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  memset(extra, 0, sizeof(ink_match_extra_t));
+  state->extra = extra;
+  return NK_SUCCESS;
+}
+
+static void free_extra(ink_match_extra_t* extra) {
+  ink_memo_free(&extra->memo);
+  if (extra->absences.tables != NULL) {
+    ink_absences_free(&extra->absences);
+  }
+  if (extra->pike.bytes != 0) {
+    ink_pike_buffers_free(&extra->pike);
+  }
+  for (size_t m = 0; m < 2; m++) {
+    free_if_any(extra->grapheme_bits[m], extra->grapheme_bits_cap[m] * sizeof(uint64_t));
+  }
+  free_if_any(extra->head_bits, extra->head_bits_cap * sizeof(uint64_t));
+  free_if_any(extra->back_marks, extra->back_marks_cap * sizeof(size_t));
+  free_if_any(extra->back_bits, extra->back_bits_cap * sizeof(uint64_t));
+  NARAKU_XFREE_SIZED(extra, sizeof(ink_match_extra_t));
+}
+
 void nk_match_state_destroy(nk_match_state_t* match_state) {
   ink_match_state_t* state = ink_match_state_of(match_state);
-  const ink_memo_table_t* memo = &state->memo;
-  if (
-    memo->chunks != NULL || memo->stack != NULL || memo->slots != NULL || memo->values != NULL || memo->scratch != NULL
-  ) {
-    ink_memo_free(state);
-  }
-  if (state->absences.tables != NULL) {
-    ink_absences_free(state);
+  if (state->extra != NULL) {
+    free_extra(state->extra);
   }
   free_stack(state, state->choices, INK_IN_FRAME_CHOICES, state->choices_cap * sizeof(ink_choice_t));
   free_stack(state, state->trail, INK_IN_FRAME_TRAIL, state->trail_cap * sizeof(ink_trail_t));
   free_stack(state, state->regs, INK_IN_FRAME_REGS, state->regs_cap * sizeof(size_t));
-  for (size_t m = 0; m < 2; m++) {
-    free_if_any(state->grapheme_bits[m], state->grapheme_bits_cap[m] * sizeof(uint64_t));
-  }
-  free_if_any(state->head_bits, state->head_bits_cap * sizeof(uint64_t));
-  free_if_any(state->back_marks, state->back_marks_cap * sizeof(size_t));
-  free_if_any(state->back_bits, state->back_bits_cap * sizeof(uint64_t));
-  if (state->pike.bytes != 0) {
-    ink_pike_buffers_free(&state->pike);
-  }
   if (state->dfa_work.scratch != NULL) {
     ink_dfa_work_free(&state->dfa_work);
   }
@@ -279,24 +293,29 @@ nk_error_t ink_match_state_reserve(ink_match_state_t* state, void** items, size_
 
 nk_error_t
 ink_match_state_graphemes(ink_match_state_t* state, nk_charset_mode_t m, size_t len, nk_grapheme_cache_t** out) {
+  ink_match_extra_t* extra;
+  nk_error_t err = ink_match_state_extra(state, &extra);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
   size_t words = len / 64 + 1;
-  if (state->grapheme_bits_cap[m] < words) {
+  if (extra->grapheme_bits_cap[m] < words) {
     if (words > SIZE_MAX / sizeof(uint64_t)) {
       return NK_ERR_MEMORY_ALLOCATION_FAILED;
     }
     uint64_t* bits = NARAKU_XREALLOC_SIZED(
-      state->grapheme_bits[m],
+      extra->grapheme_bits[m],
       words * sizeof(uint64_t),
-      state->grapheme_bits_cap[m] * sizeof(uint64_t)
+      extra->grapheme_bits_cap[m] * sizeof(uint64_t)
     );
     if (bits == NULL) {
       return NK_ERR_MEMORY_ALLOCATION_FAILED;
     }
-    state->grapheme_bits[m] = bits;
-    state->grapheme_bits_cap[m] = words;
+    extra->grapheme_bits[m] = bits;
+    extra->grapheme_bits_cap[m] = words;
   }
-  nk_grapheme_cache_init(&state->graphemes[m], state->grapheme_bits[m], state->grapheme_bits_cap[m]);
-  *out = &state->graphemes[m];
+  nk_grapheme_cache_init(&extra->graphemes[m], extra->grapheme_bits[m], extra->grapheme_bits_cap[m]);
+  *out = &extra->graphemes[m];
   return NK_SUCCESS;
 }
 
@@ -388,12 +407,13 @@ static nk_error_t pike_search(
   state->engines_used |= ENGINE_BIT(INK_ENGINE_PIKE);
   nk_program_cache_t* cache;
   nk_error_t err = ink_match_state_program_cache(state, &cache);
-  if (err != NK_SUCCESS) {
+  ink_match_extra_t* extra;
+  if (err != NK_SUCCESS || (err = ink_match_state_extra(state, &extra)) != NK_SUCCESS) {
     return err;
   }
   return ink_pike_search(
     prog,
-    &state->pike,
+    &extra->pike,
     cache,
     &state->interrupt_point,
     state->stack_limit,
@@ -905,6 +925,7 @@ nk_error_t nk_search_next(
 typedef struct {
   const ink_program_body_t* prog;
   ink_match_state_t* state;
+  ink_match_extra_t* extra;
   const uint8_t* str;
   size_t len;
   nk_scheme_t s;
@@ -938,12 +959,12 @@ static nk_error_t back_grow(void** items, size_t* cap, size_t n, size_t size) {
 }
 
 static nk_error_t back_push_mark(back_cursor_t* c, size_t pos) {
-  ink_match_state_t* st = c->state;
-  void* marks = st->back_marks;
-  nk_error_t err = back_grow(&marks, &st->back_marks_cap, c->num_marks + 1, sizeof(size_t));
-  st->back_marks = (size_t*)marks;
+  ink_match_extra_t* extra = c->extra;
+  void* marks = extra->back_marks;
+  nk_error_t err = back_grow(&marks, &extra->back_marks_cap, c->num_marks + 1, sizeof(size_t));
+  extra->back_marks = (size_t*)marks;
   if (err == NK_SUCCESS) {
-    st->back_marks[c->num_marks++] = pos;
+    extra->back_marks[c->num_marks++] = pos;
   }
   return err;
 }
@@ -978,17 +999,17 @@ static nk_error_t back_mark_up_to(back_cursor_t* c, size_t x) {
 }
 
 static nk_error_t back_fill_piece(back_cursor_t* c, size_t x, size_t* out_pos) {
-  ink_match_state_t* st = c->state;
-  c->lo = st->back_marks[c->num_marks - 1];
+  ink_match_extra_t* extra = c->extra;
+  c->lo = extra->back_marks[c->num_marks - 1];
   size_t words = (x - c->lo) / 64 + 1;
-  void* bits = st->back_bits;
-  nk_error_t err = back_grow(&bits, &st->back_bits_cap, words, sizeof(uint64_t));
-  st->back_bits = (uint64_t*)bits;
+  void* bits = extra->back_bits;
+  nk_error_t err = back_grow(&bits, &extra->back_bits_cap, words, sizeof(uint64_t));
+  extra->back_bits = (uint64_t*)bits;
   if (err != NK_SUCCESS) {
     return err;
   }
-  memset(st->back_bits, 0, words * sizeof(uint64_t));
-  st->back_bits[0] = 1;
+  memset(extra->back_bits, 0, words * sizeof(uint64_t));
+  extra->back_bits[0] = 1;
   size_t pos = c->lo;
   while (pos < x) {
     size_t next = ink_char_end(c->s, c->ascii, c->str, c->len, pos);
@@ -996,7 +1017,7 @@ static nk_error_t back_fill_piece(back_cursor_t* c, size_t x, size_t* out_pos) {
       break;
     }
     pos = next;
-    st->back_bits[(pos - c->lo) / 64] |= UINT64_C(1) << ((pos - c->lo) % 64);
+    extra->back_bits[(pos - c->lo) / 64] |= UINT64_C(1) << ((pos - c->lo) % 64);
   }
   *out_pos = pos;
   return back_count(c, c->lo, pos);
@@ -1013,11 +1034,11 @@ static nk_error_t back_jump(back_cursor_t* c, size_t y, size_t* out_pos) {
     size_t i = y - c->lo + 1;
     do {
       i--;
-    } while ((c->state->back_bits[i / 64] >> (i % 64) & 1) == 0);
+    } while ((c->extra->back_bits[i / 64] >> (i % 64) & 1) == 0);
     *out_pos = c->lo + i;
     return back_count(c, *out_pos, y);
   }
-  while (c->num_marks > 0 && c->state->back_marks[c->num_marks - 1] > y) {
+  while (c->num_marks > 0 && c->extra->back_marks[c->num_marks - 1] > y) {
     c->num_marks--;
   }
   nk_error_t err = c->num_marks == 0 ? back_mark_up_to(c, y) : NK_SUCCESS;
@@ -1141,11 +1162,17 @@ static nk_error_t search_backward(
   if (len < pf->min_len) {
     return NK_SUCCESS;
   }
+  ink_match_extra_t* extra;
+  nk_error_t err = ink_match_state_extra(state, &extra);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
   begin_matching(program, state);
   nk_scheme_t s = program->enc->scheme;
   back_cursor_t c = {
     .prog = program,
     .state = state,
+    .extra = extra,
     .str = str,
     .len = len,
     .s = s,
@@ -1163,7 +1190,7 @@ static nk_error_t search_backward(
     return NK_SUCCESS;
   }
   size_t pos;
-  nk_error_t err = back_start(&c, x, &pos);
+  err = back_start(&c, x, &pos);
   if (err != NK_SUCCESS || (pf->kind == INK_PREFILTER_BEGIN_MATCHING && pos != start)) {
     return err;
   }
@@ -1201,7 +1228,7 @@ static nk_error_t search_backward(
     if (back_may_begin(&c, pos)) {
       bool again = (state->engines_used & ENGINE_BIT(INK_ENGINE_BACKTRACK)) != 0;
       if (again && pf->max_reach != INK_PREFILTER_NO_BOUND && pos <= SIZE_MAX - 64 - pf->max_reach) {
-        ink_memo_release_from(state, pos + pf->max_reach);
+        ink_memo_release_from(&extra->memo, pos + pf->max_reach);
       }
       err = match_from(program, state, str, len, pos, start, again, match, out_matched);
       tries++;

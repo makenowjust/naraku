@@ -86,14 +86,8 @@ typedef struct {
   size_t hi;
   size_t chunk_words;
   size_t bytes;
-  size_t limit;
-  ink_memo_mode_t mode;
-  /** Whether it stops with an error at the limit instead of dropping the records. */
-  bool keeps;
-  bool off;
   ink_memo_entry_t* stack;
   size_t stack_cap;
-  size_t top;
   /**
    * `slots_cap` is a power of 2, or 0. In `values`, a group set is three values:
    * 4 times the number, plus 1 if its start is where it was entered at the depth
@@ -111,14 +105,21 @@ typedef struct {
   size_t stamp;
   size_t replay;
   size_t replay_count;
+} ink_memo_table_t;
+
+typedef struct {
+  size_t limit;
+  ink_memo_mode_t mode;
+  /** Whether it stops with an error at the limit instead of dropping the records. */
+  bool keeps;
+  bool off;
   bool active;
-  size_t countdown;
-  size_t visits;
+  size_t top;
   const ink_program_body_t* prog;
   size_t begin;
   /** Where keys of the matching that was not over may be recorded (`SIZE_MAX` for no match). */
   size_t open_pos;
-} ink_memo_table_t;
+} ink_memo_state_t;
 
 #define INK_ABSENCE_UNKNOWN (SIZE_MAX - 1)
 
@@ -158,7 +159,28 @@ typedef struct {
 #define INK_IN_FRAME_TRAIL 2
 #define INK_IN_FRAME_REGS 4
 
+typedef struct {
+  ink_memo_table_t memo;
+  ink_absences_t absences;
+  ink_pike_buffers_t pike;
+  uint64_t* grapheme_bits[2];
+  size_t grapheme_bits_cap[2];
+  nk_grapheme_cache_t graphemes[2];
+  /** For a scheme where finding the head of a character may go back to the start. */
+  uint64_t* head_bits;
+  size_t head_bits_cap;
+  /** The boundaries of the characters that a backward search has read. */
+  size_t* back_marks;
+  size_t back_marks_cap;
+  uint64_t* back_bits;
+  size_t back_bits_cap;
+} ink_match_extra_t;
+
 struct ink_match_state {
+  const nk_program_t* program;
+  nk_program_cache_t* program_cache;
+  /** NULL until a matching first needs it. */
+  ink_match_extra_t* extra;
   /** Each stack is in the frame of the virtual machine (`in_frame`) until it grows; NULL out of it. */
   ink_choice_t* choices;
   size_t choices_cap;
@@ -168,21 +190,14 @@ struct ink_match_state {
   size_t regs_cap;
   size_t stack_limit;
   ink_interrupt_point_t interrupt_point;
-  uint64_t* grapheme_bits[2];
-  size_t grapheme_bits_cap[2];
-  /** For a scheme where finding the head of a character may go back to the start. */
-  uint64_t* head_bits;
-  size_t head_bits_cap;
-  /** The boundaries of the characters that a backward search has read. */
-  size_t* back_marks;
-  size_t back_marks_cap;
-  uint64_t* back_bits;
-  size_t back_bits_cap;
-  ink_memo_table_t memo;
-  ink_absences_t absences;
+  ink_memo_state_t memo;
+  /** The visits of the memo locations left before the memo table is used, or before a fast compile upgrades. */
+  size_t visits_left;
+  size_t visits;
+  ink_dfa_work_t dfa_work;
   ink_engine_t engine;
   nk_memo_table_strategy_t memo_table;
-  const nk_program_t* program;
+  uint32_t engines_used;
   /** Whether the matching has upgraded and starts again, before the deadline of the fast compile. */
   bool keeps_deadline;
   /** Whether the matching has upgraded and starts again after the fast compile reached its places too often. */
@@ -190,11 +205,6 @@ struct ink_match_state {
   bool upgraded;
   bool owns_program_cache;
   uint8_t in_frame;
-  uint32_t engines_used;
-  nk_program_cache_t* program_cache;
-  nk_grapheme_cache_t graphemes[2];
-  ink_pike_buffers_t pike;
-  ink_dfa_work_t dfa_work;
 };
 
 typedef union {
@@ -218,6 +228,14 @@ void ink_match_state_begin_stacks(ink_match_state_t* state, ink_vm_stacks_t* sta
 void ink_match_state_end_stacks(ink_match_state_t* state);
 
 nk_error_t ink_match_state_program_cache(ink_match_state_t* state, nk_program_cache_t** out);
+
+nk_error_t ink_match_state_make_extra(ink_match_state_t* state);
+
+static inline nk_error_t ink_match_state_extra(ink_match_state_t* state, ink_match_extra_t** out) {
+  nk_error_t err = state->extra != NULL ? NK_SUCCESS : ink_match_state_make_extra(state);
+  *out = state->extra;
+  return err;
+}
 
 /** Begins the cache of the grapheme clusters with the charset of `m` for a string of `len` bytes. */
 nk_error_t

@@ -585,7 +585,10 @@ static void test_state_after_upgrade(const void* arg) {
     CHECK(!matched, "no next match");
     const ink_match_state_t* st = ink_match_state_of(&first);
     CHECK(st->memo.prog == NULL || st->memo.prog == full, "the memo table of the first state");
-    CHECK(st->absences.prog == NULL || st->absences.prog == full, "the absences of the first state");
+    CHECK(
+      st->extra == NULL || st->extra->absences.prog == NULL || st->extra->absences.prog == full,
+      "the absences of the first state"
+    );
     ink_match_state_set_engine(&first, INK_ENGINE_DFA);
     nk_program_cache_t* program_cache = NULL;
     CHECK_EQ(nk_program_cache_new(program, &program_cache), NK_SUCCESS, "the program cache");

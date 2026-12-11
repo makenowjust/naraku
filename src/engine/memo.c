@@ -21,32 +21,34 @@
 #include <string.h>
 
 void ink_memo_clear(ink_match_state_t* state) {
-  size_t bytes = state->memo.chunk_words * sizeof(uint64_t);
-  for (size_t c = state->memo.lo; c < state->memo.hi; c++) {
-    if (state->memo.chunks[c] != NULL) {
-      NARAKU_XFREE_SIZED(state->memo.chunks[c], bytes);
-      state->memo.chunks[c] = NULL;
-    }
-  }
-  state->memo.lo = 0;
-  state->memo.hi = 0;
-  if (state->memo.slots_used > 0) {
-    for (size_t i = 0; i < state->memo.slots_cap; i++) {
-      state->memo.slots[i].key = SIZE_MAX;
-    }
-    state->memo.slots_used = 0;
-  }
-  state->memo.values_len = 0;
   state->memo.active = false;
-  // The tables of the absence operators share its limit.
-  state->memo.bytes = state->memo.chunks_cap * sizeof(uint64_t*) + state->memo.slots_cap * sizeof(ink_memo_slot_t) +
-                      state->memo.values_cap * sizeof(size_t) + state->memo.scratch_cap * sizeof(size_t) +
-                      state->absences.bytes;
   state->memo.top = 0;
+  if (state->extra == NULL) {
+    return;
+  }
+  ink_memo_table_t* memo = &state->extra->memo;
+  size_t bytes = memo->chunk_words * sizeof(uint64_t);
+  for (size_t c = memo->lo; c < memo->hi; c++) {
+    if (memo->chunks[c] != NULL) {
+      NARAKU_XFREE_SIZED(memo->chunks[c], bytes);
+      memo->chunks[c] = NULL;
+    }
+  }
+  memo->lo = 0;
+  memo->hi = 0;
+  if (memo->slots_used > 0) {
+    for (size_t i = 0; i < memo->slots_cap; i++) {
+      memo->slots[i].key = SIZE_MAX;
+    }
+    memo->slots_used = 0;
+  }
+  memo->values_len = 0;
+  // The tables of the absence operators share its limit.
+  memo->bytes = memo->chunks_cap * sizeof(uint64_t*) + memo->slots_cap * sizeof(ink_memo_slot_t) +
+                memo->values_cap * sizeof(size_t) + memo->scratch_cap * sizeof(size_t) + state->extra->absences.bytes;
 }
 
-void ink_memo_free(ink_match_state_t* state) {
-  ink_memo_table_t* memo = &state->memo;
+void ink_memo_free(ink_memo_table_t* memo) {
   if (memo->chunks != NULL) {
     size_t bytes = memo->chunk_words * sizeof(uint64_t);
     for (size_t c = memo->lo; c < memo->hi; c++) {
@@ -71,9 +73,10 @@ void ink_memo_free(ink_match_state_t* state) {
 }
 
 void ink_memo_stop(ink_match_state_t* state) {
-  NARAKU_XFREE_SIZED(state->memo.stack, state->memo.stack_cap * sizeof(ink_memo_entry_t));
-  state->memo.stack = NULL;
-  state->memo.stack_cap = 0;
+  ink_memo_table_t* memo = &state->extra->memo;
+  NARAKU_XFREE_SIZED(memo->stack, memo->stack_cap * sizeof(ink_memo_entry_t));
+  memo->stack = NULL;
+  memo->stack_cap = 0;
   state->memo.top = 0;
 }
 
@@ -83,50 +86,56 @@ nk_error_t ink_memo_start(ink_match_state_t* state, const ink_program_body_t* pr
   if (prog->memo_keys > SIZE_MAX / sizeof(uint64_t) || need > SIZE_MAX / sizeof(uint64_t*)) {
     return state->memo.keeps ? NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED : NK_SUCCESS;
   }
-  if (state->memo.chunks_cap < need) {
+  ink_match_extra_t* extra;
+  nk_error_t err = ink_match_state_extra(state, &extra);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  ink_memo_table_t* memo = &extra->memo;
+  if (memo->chunks_cap < need) {
     if (need * sizeof(uint64_t*) > state->memo.limit) {
       return state->memo.keeps ? NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED : NK_SUCCESS;
     }
     uint64_t** chunks =
-      NARAKU_XREALLOC_SIZED(state->memo.chunks, need * sizeof(uint64_t*), state->memo.chunks_cap * sizeof(uint64_t*));
+      NARAKU_XREALLOC_SIZED(memo->chunks, need * sizeof(uint64_t*), memo->chunks_cap * sizeof(uint64_t*));
     if (chunks == NULL) {
       return NK_ERR_MEMORY_ALLOCATION_FAILED;
     }
-    for (size_t c = state->memo.chunks_cap; c < need; c++) {
+    for (size_t c = memo->chunks_cap; c < need; c++) {
       chunks[c] = NULL;
     }
-    state->memo.chunks = chunks;
-    state->memo.bytes += (need - state->memo.chunks_cap) * sizeof(uint64_t*);
-    state->memo.chunks_cap = need;
+    memo->chunks = chunks;
+    memo->bytes += (need - memo->chunks_cap) * sizeof(uint64_t*);
+    memo->chunks_cap = need;
   }
-  state->memo.chunk_words = prog->memo_keys;
+  memo->chunk_words = prog->memo_keys;
   state->memo.active = true;
   *on = true;
   return NK_SUCCESS;
 }
 
-void ink_memo_free_chunks_below(ink_match_state_t* state, size_t pos) {
-  size_t bytes = state->memo.chunk_words * sizeof(uint64_t);
+void ink_memo_free_chunks_below(ink_memo_table_t* memo, size_t pos) {
+  size_t bytes = memo->chunk_words * sizeof(uint64_t);
   size_t end = pos >> INK_MEMO_CHUNK_SHIFT;
-  while (state->memo.lo < state->memo.hi && state->memo.lo < end) {
-    if (state->memo.chunks[state->memo.lo] != NULL) {
-      NARAKU_XFREE_SIZED(state->memo.chunks[state->memo.lo], bytes);
-      state->memo.chunks[state->memo.lo] = NULL;
-      state->memo.bytes -= bytes;
+  while (memo->lo < memo->hi && memo->lo < end) {
+    if (memo->chunks[memo->lo] != NULL) {
+      NARAKU_XFREE_SIZED(memo->chunks[memo->lo], bytes);
+      memo->chunks[memo->lo] = NULL;
+      memo->bytes -= bytes;
     }
-    state->memo.lo++;
+    memo->lo++;
   }
 }
 
-void ink_memo_free_chunks_from(ink_match_state_t* state, size_t pos) {
-  size_t bytes = state->memo.chunk_words * sizeof(uint64_t);
+void ink_memo_free_chunks_from(ink_memo_table_t* memo, size_t pos) {
+  size_t bytes = memo->chunk_words * sizeof(uint64_t);
   size_t end = (pos + 63) >> INK_MEMO_CHUNK_SHIFT;
-  while (state->memo.lo < state->memo.hi && state->memo.hi > end) {
-    state->memo.hi--;
-    if (state->memo.chunks[state->memo.hi] != NULL) {
-      NARAKU_XFREE_SIZED(state->memo.chunks[state->memo.hi], bytes);
-      state->memo.chunks[state->memo.hi] = NULL;
-      state->memo.bytes -= bytes;
+  while (memo->lo < memo->hi && memo->hi > end) {
+    memo->hi--;
+    if (memo->chunks[memo->hi] != NULL) {
+      NARAKU_XFREE_SIZED(memo->chunks[memo->hi], bytes);
+      memo->chunks[memo->hi] = NULL;
+      memo->bytes -= bytes;
     }
   }
 }
@@ -134,21 +143,22 @@ void ink_memo_free_chunks_from(ink_match_state_t* state, size_t pos) {
 // Drops the chunks of the first positions to fit, unless the matching keeps
 // the records.
 static ink_memo_result_t memo_make_chunk(ink_match_state_t* state, size_t c, nk_error_t* err) {
-  size_t bytes = state->memo.chunk_words * sizeof(uint64_t);
-  while (bytes > state->memo.limit || state->memo.bytes > state->memo.limit - bytes) {
+  ink_memo_table_t* memo = &state->extra->memo;
+  size_t bytes = memo->chunk_words * sizeof(uint64_t);
+  while (bytes > state->memo.limit || memo->bytes > state->memo.limit - bytes) {
     if (state->memo.keeps) {
       *err = NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED;
       return INK_MEMO_OFF;
     }
-    while (state->memo.lo < state->memo.hi && state->memo.chunks[state->memo.lo] == NULL) {
-      state->memo.lo++;
+    while (memo->lo < memo->hi && memo->chunks[memo->lo] == NULL) {
+      memo->lo++;
     }
-    if (state->memo.lo == state->memo.hi) {
+    if (memo->lo == memo->hi) {
       return INK_MEMO_OFF;
     }
-    NARAKU_XFREE_SIZED(state->memo.chunks[state->memo.lo], bytes);
-    state->memo.chunks[state->memo.lo] = NULL;
-    state->memo.bytes -= bytes;
+    NARAKU_XFREE_SIZED(memo->chunks[memo->lo], bytes);
+    memo->chunks[memo->lo] = NULL;
+    memo->bytes -= bytes;
   }
   uint64_t* chunk = NARAKU_XMALLOC(bytes);
   if (chunk == NULL) {
@@ -156,28 +166,29 @@ static ink_memo_result_t memo_make_chunk(ink_match_state_t* state, size_t c, nk_
     return INK_MEMO_OFF;
   }
   memset(chunk, 0, bytes);
-  state->memo.chunks[c] = chunk;
-  state->memo.bytes += bytes;
-  if (state->memo.lo == state->memo.hi) {
-    state->memo.lo = c;
-    state->memo.hi = c + 1;
-  } else if (c < state->memo.lo) {
-    state->memo.lo = c;
-  } else if (c >= state->memo.hi) {
-    state->memo.hi = c + 1;
+  memo->chunks[c] = chunk;
+  memo->bytes += bytes;
+  if (memo->lo == memo->hi) {
+    memo->lo = c;
+    memo->hi = c + 1;
+  } else if (c < memo->lo) {
+    memo->lo = c;
+  } else if (c >= memo->hi) {
+    memo->hi = c + 1;
   }
   return INK_MEMO_NEW;
 }
 
 static ink_memo_result_t memo_chunk(ink_match_state_t* state, size_t pos, uint64_t** words, nk_error_t* err) {
+  ink_memo_table_t* memo = &state->extra->memo;
   size_t c = pos >> INK_MEMO_CHUNK_SHIFT;
-  if (state->memo.chunks[c] == NULL) {
+  if (memo->chunks[c] == NULL) {
     ink_memo_result_t made = memo_make_chunk(state, c, err);
     if (made != INK_MEMO_NEW) {
       return made;
     }
   }
-  *words = state->memo.chunks[c];
+  *words = memo->chunks[c];
   return INK_MEMO_NEW;
 }
 
@@ -250,7 +261,8 @@ static uint32_t memo_failed_value(const ink_program_body_t* prog, const ink_memo
 }
 
 static bool memo_fits(const ink_match_state_t* state, size_t extra) {
-  return extra <= state->memo.limit && state->memo.bytes <= state->memo.limit - extra;
+  ink_memo_table_t* memo = &state->extra->memo;
+  return extra <= state->memo.limit && memo->bytes <= state->memo.limit - extra;
 }
 
 static ink_memo_result_t memo_full(const ink_match_state_t* state, nk_error_t* err) {
@@ -271,14 +283,14 @@ static uint64_t memo_hash(size_t key, size_t pos, const size_t* vals, uint32_t n
 }
 
 static size_t memo_slot(const ink_match_state_t* state, size_t key, size_t pos, const size_t* vals, uint32_t nvals) {
-  size_t mask = state->memo.slots_cap - 1;
+  ink_memo_table_t* memo = &state->extra->memo;
+  size_t mask = memo->slots_cap - 1;
   size_t i = (size_t)memo_hash(key, pos, vals, nvals) & mask;
   for (;;) {
-    const ink_memo_slot_t* slot = &state->memo.slots[i];
+    const ink_memo_slot_t* slot = &memo->slots[i];
     if (
-      slot->key == SIZE_MAX ||
-      (slot->key == key && slot->pos == pos && slot->nvals == nvals &&
-       (nvals == 0 || memcmp(state->memo.values + slot->vals, vals, nvals * sizeof(size_t)) == 0))
+      slot->key == SIZE_MAX || (slot->key == key && slot->pos == pos && slot->nvals == nvals &&
+                                (nvals == 0 || memcmp(memo->values + slot->vals, vals, nvals * sizeof(size_t)) == 0))
     ) {
       return i;
     }
@@ -287,18 +299,20 @@ static size_t memo_slot(const ink_match_state_t* state, size_t key, size_t pos, 
 }
 
 static size_t memo_find(const ink_match_state_t* state, size_t key, size_t pos, const size_t* vals, uint32_t nvals) {
-  if (state->memo.slots_cap == 0) {
+  ink_memo_table_t* memo = &state->extra->memo;
+  if (memo->slots_cap == 0) {
     return SIZE_MAX;
   }
   size_t i = memo_slot(state, key, pos, vals, nvals);
-  return state->memo.slots[i].key == SIZE_MAX ? SIZE_MAX : i;
+  return memo->slots[i].key == SIZE_MAX ? SIZE_MAX : i;
 }
 
 static ink_memo_result_t memo_reserve_slot(ink_match_state_t* state, nk_error_t* err) {
-  if (state->memo.slots_used < state->memo.slots_cap / 2) {
+  ink_memo_table_t* memo = &state->extra->memo;
+  if (memo->slots_used < memo->slots_cap / 2) {
     return INK_MEMO_NEW;
   }
-  size_t old_cap = state->memo.slots_cap;
+  size_t old_cap = memo->slots_cap;
   size_t cap = old_cap == 0 ? 64 : 2 * old_cap;
   if (cap < old_cap || cap > SIZE_MAX / sizeof(ink_memo_slot_t) || !memo_fits(state, cap * sizeof(ink_memo_slot_t))) {
     return memo_full(state, err);
@@ -311,21 +325,22 @@ static ink_memo_result_t memo_reserve_slot(ink_match_state_t* state, nk_error_t*
   for (size_t i = 0; i < cap; i++) {
     slots[i].key = SIZE_MAX;
   }
-  ink_memo_slot_t* old = state->memo.slots;
-  state->memo.slots = slots;
-  state->memo.slots_cap = cap;
+  ink_memo_slot_t* old = memo->slots;
+  memo->slots = slots;
+  memo->slots_cap = cap;
   for (size_t i = 0; i < old_cap; i++) {
     if (old[i].key != SIZE_MAX) {
-      slots[memo_slot(state, old[i].key, old[i].pos, state->memo.values + old[i].vals, old[i].nvals)] = old[i];
+      slots[memo_slot(state, old[i].key, old[i].pos, memo->values + old[i].vals, old[i].nvals)] = old[i];
     }
   }
   NARAKU_XFREE_SIZED(old, old_cap * sizeof(ink_memo_slot_t));
-  state->memo.bytes += cap * sizeof(ink_memo_slot_t) - old_cap * sizeof(ink_memo_slot_t);
+  memo->bytes += cap * sizeof(ink_memo_slot_t) - old_cap * sizeof(ink_memo_slot_t);
   return INK_MEMO_NEW;
 }
 
 static ink_memo_result_t
 memo_reserve_values(ink_match_state_t* state, size_t** items, size_t* cap, size_t need, nk_error_t* err) {
+  ink_memo_table_t* memo = &state->extra->memo;
   if (need <= *cap) {
     return INK_MEMO_NEW;
   }
@@ -341,23 +356,23 @@ memo_reserve_values(ink_match_state_t* state, size_t** items, size_t* cap, size_
     *err = NK_ERR_MEMORY_ALLOCATION_FAILED;
     return INK_MEMO_OFF;
   }
-  state->memo.bytes += (new_cap - *cap) * sizeof(size_t);
+  memo->bytes += (new_cap - *cap) * sizeof(size_t);
   *items = grown;
   *cap = new_cap;
   return INK_MEMO_NEW;
 }
 
 static ink_memo_result_t memo_add_values(ink_match_state_t* state, size_t n, size_t* at, nk_error_t* err) {
-  if (n > SIZE_MAX - state->memo.values_len) {
+  ink_memo_table_t* memo = &state->extra->memo;
+  if (n > SIZE_MAX - memo->values_len) {
     return memo_full(state, err);
   }
-  ink_memo_result_t reserved =
-    memo_reserve_values(state, &state->memo.values, &state->memo.values_cap, state->memo.values_len + n, err);
+  ink_memo_result_t reserved = memo_reserve_values(state, &memo->values, &memo->values_cap, memo->values_len + n, err);
   if (reserved != INK_MEMO_NEW) {
     return reserved;
   }
-  *at = state->memo.values_len;
-  state->memo.values_len += n;
+  *at = memo->values_len;
+  memo->values_len += n;
   return INK_MEMO_NEW;
 }
 
@@ -371,6 +386,7 @@ static ink_memo_result_t memo_insert(
   size_t* index,
   nk_error_t* err
 ) {
+  ink_memo_table_t* memo = &state->extra->memo;
   ink_memo_result_t reserved = memo_reserve_slot(state, err);
   if (reserved != INK_MEMO_NEW) {
     return reserved;
@@ -381,10 +397,10 @@ static ink_memo_result_t memo_insert(
     return reserved;
   }
   if (nvals > 0) {
-    memcpy(state->memo.values + at, vals, nvals * sizeof(size_t));
+    memcpy(memo->values + at, vals, nvals * sizeof(size_t));
   }
   size_t i = memo_slot(state, key, pos, vals, nvals);
-  ink_memo_slot_t* slot = &state->memo.slots[i];
+  ink_memo_slot_t* slot = &memo->slots[i];
   slot->key = key;
   slot->pos = pos;
   slot->vals = at;
@@ -392,7 +408,7 @@ static ink_memo_result_t memo_insert(
   slot->value = 0;
   slot->at = SIZE_MAX;
   slot->count = 0;
-  state->memo.slots_used++;
+  memo->slots_used++;
   *index = i;
   return INK_MEMO_NEW;
 }
@@ -411,7 +427,8 @@ static ink_memo_result_t memo_record_groups(
   const size_t* caps,
   nk_error_t* err
 ) {
-  if (state->memo.slots[i].at != SIZE_MAX) {
+  ink_memo_table_t* memo = &state->extra->memo;
+  if (memo->slots[i].at != SIZE_MAX) {
     // Recorded before: the matching from the key set the same groups.
     return INK_MEMO_NEW;
   }
@@ -423,15 +440,15 @@ static ink_memo_result_t memo_record_groups(
   if (added != INK_MEMO_NEW) {
     return added;
   }
-  size_t* values = state->memo.values + at;
+  size_t* values = memo->values + at;
   for (size_t j = 0; j < count; j++) {
     size_t n = list[j] / 4;
     values[3 * j] = entered[n] == stamp ? 4 * n : list[j];
     values[3 * j + 1] = caps[2 * n];
     values[3 * j + 2] = caps[2 * n + 1];
   }
-  state->memo.slots[i].at = at;
-  state->memo.slots[i].count = count;
+  memo->slots[i].at = at;
+  memo->slots[i].count = count;
   return INK_MEMO_NEW;
 }
 
@@ -443,9 +460,10 @@ static ink_memo_result_t memo_entry_slot(
   size_t* index,
   nk_error_t* err
 ) {
+  ink_memo_table_t* memo = &state->extra->memo;
   uint32_t nvals = 2 * prog->memo_location_groups[entry->location];
   // The values of the memo table do not move while the slot is found.
-  const size_t* vals = nvals == 0 ? NULL : state->memo.values + entry->vals;
+  const size_t* vals = nvals == 0 ? NULL : memo->values + entry->vals;
   *index = memo_find(state, entry->key, entry->pos, vals, nvals);
   if (*index != SIZE_MAX) {
     return INK_MEMO_NEW;
@@ -466,6 +484,7 @@ ink_memo_result_t ink_memo_settle(
   const size_t* caps,
   nk_error_t* err
 ) {
+  ink_memo_table_t* memo = &state->extra->memo;
   // The groups set after the keys are read back in the trail: listed in the
   // last third of the scratch, stamped in its first, and in its second if
   // entered at the depth of the keys. `deeper` counts the depths of the calls
@@ -475,10 +494,10 @@ ink_memo_result_t ink_memo_settle(
   size_t listed = 0;
   size_t groups = prog->num_captures + 1;
   if (ended) {
-    state->memo.stamp++;
+    memo->stamp++;
   }
   while (state->memo.top > height) {
-    const ink_memo_entry_t* entry = &state->memo.stack[state->memo.top - 1];
+    const ink_memo_entry_t* entry = &memo->stack[state->memo.top - 1];
     const ink_memo_location_t* loc = &prog->memo_locations[entry->location];
     bool in_slot = prog->memo_location_groups[entry->location] != 0;
     uint32_t value;
@@ -487,20 +506,19 @@ ink_memo_result_t ink_memo_settle(
       ink_memo_atomics(prog, entry->location, 0, &count);
       value = loc->look_end == INK_NO_MEMO ? 0 : count + 2;
       if (value != 0 && loc->look_captures) {
-        if (state->memo.scratch_groups != groups) {
+        if (memo->scratch_groups != groups) {
           // Laid out for another number of the groups, the scratch may have
           // a value equal to the stamp where the stamps are now.
-          ink_memo_result_t reserved =
-            memo_reserve_values(state, &state->memo.scratch, &state->memo.scratch_cap, 3 * groups, err);
+          ink_memo_result_t reserved = memo_reserve_values(state, &memo->scratch, &memo->scratch_cap, 3 * groups, err);
           if (reserved != INK_MEMO_NEW) {
             return reserved == INK_MEMO_SKIP ? INK_MEMO_OFF : reserved;
           }
-          memset(state->memo.scratch, 0, 2 * groups * sizeof(size_t));
-          state->memo.scratch_groups = groups;
+          memset(memo->scratch, 0, 2 * groups * sizeof(size_t));
+          memo->scratch_groups = groups;
         }
-        size_t* stamps = state->memo.scratch;
-        size_t* entered = state->memo.scratch + groups;
-        size_t* list = state->memo.scratch + 2 * groups;
+        size_t* stamps = memo->scratch;
+        size_t* entered = memo->scratch + groups;
+        size_t* list = memo->scratch + 2 * groups;
         INK_ASSERT(entry->trail <= scanned);
         for (size_t t = scanned; t > entry->trail; t--) {
           const ink_trail_t* e = &trail[t - 1];
@@ -510,15 +528,15 @@ ink_memo_result_t ink_memo_settle(
             deeper--;
           } else if (e->kind == INK_TRAIL_CAPTURE || e->kind == INK_TRAIL_CAPTURE_ENTER) {
             size_t n = e->index;
-            if (stamps[n] != state->memo.stamp) {
+            if (stamps[n] != memo->stamp) {
               // Its last change: at its end at the depth of the keys, or to a
               // range of its own (deeper, or replayed).
-              stamps[n] = state->memo.stamp;
+              stamps[n] = memo->stamp;
               bool at_end = e->kind == INK_TRAIL_CAPTURE && deeper == 0 && e->c != INK_TRAIL_SET_REPLAYED;
               list[listed++] = 4 * n + (at_end ? (e->c == INK_TRAIL_SET_BACKWARD ? 3 : 1) : 0);
             }
             if (e->kind == INK_TRAIL_CAPTURE_ENTER && deeper == 0) {
-              entered[n] = state->memo.stamp;
+              entered[n] = memo->stamp;
             }
           }
         }
@@ -528,7 +546,7 @@ ink_memo_result_t ink_memo_settle(
         size_t i;
         ink_memo_result_t recorded = memo_entry_slot(state, prog, entry, &i, err);
         if (recorded == INK_MEMO_NEW) {
-          recorded = memo_record_groups(state, i, list, listed, entered, state->memo.stamp, caps, err);
+          recorded = memo_record_groups(state, i, list, listed, entered, memo->stamp, caps, err);
         }
         if (recorded == INK_MEMO_SKIP) {
           value = 0;
@@ -543,8 +561,8 @@ ink_memo_result_t ink_memo_settle(
       if (in_slot) {
         size_t i;
         ink_memo_result_t found = memo_entry_slot(state, prog, entry, &i, err);
-        if (found == INK_MEMO_NEW && state->memo.slots[i].value == 0) {
-          state->memo.slots[i].value = value;
+        if (found == INK_MEMO_NEW && memo->slots[i].value == 0) {
+          memo->slots[i].value = value;
         } else if (found != INK_MEMO_NEW && found != INK_MEMO_SKIP) {
           return found;
         }
@@ -562,16 +580,18 @@ ink_memo_result_t ink_memo_settle(
 
 ink_memo_result_t
 ink_memo_settle_failed(ink_match_state_t* state, const ink_program_body_t* prog, size_t ctop, nk_error_t* err) {
+  ink_memo_table_t* memo = &state->extra->memo;
   size_t height = state->memo.top;
-  while (height > 0 && state->memo.stack[height - 1].height > ctop) {
+  while (height > 0 && memo->stack[height - 1].height > ctop) {
     height--;
   }
   return ink_memo_settle(state, prog, height, false, NULL, 0, NULL, err);
 }
 
 void ink_memo_commit(ink_match_state_t* state, size_t height, uint32_t atomic, size_t cut) {
+  ink_memo_table_t* memo = &state->extra->memo;
   for (size_t i = height; i < state->memo.top; i++) {
-    ink_memo_entry_t* entry = &state->memo.stack[i];
+    ink_memo_entry_t* entry = &memo->stack[i];
     entry->atomic = atomic;
     if (cut < entry->height) {
       entry->height = cut;
@@ -580,11 +600,12 @@ void ink_memo_commit(ink_match_state_t* state, size_t height, uint32_t atomic, s
 }
 
 static ink_memo_result_t memo_replay_of(ink_match_state_t* state, size_t i) {
-  if (i == SIZE_MAX || state->memo.slots[i].at == SIZE_MAX) {
+  ink_memo_table_t* memo = &state->extra->memo;
+  if (i == SIZE_MAX || memo->slots[i].at == SIZE_MAX) {
     return INK_MEMO_SKIP;
   }
-  state->memo.replay = state->memo.slots[i].at;
-  state->memo.replay_count = state->memo.slots[i].count;
+  memo->replay = memo->slots[i].at;
+  memo->replay_count = memo->slots[i].count;
   return INK_MEMO_HIT;
 }
 
@@ -604,6 +625,7 @@ ink_memo_result_t ink_memo_visit(
   uint32_t* value,
   nk_error_t* err
 ) {
+  ink_memo_table_t* memo = &state->extra->memo;
   const ink_memo_location_t* loc = &prog->memo_locations[m];
   size_t x = 0;
   // `left` is 0 under the lower bound.
@@ -696,8 +718,8 @@ ink_memo_result_t ink_memo_visit(
         return inserted;
       }
     }
-    *value = state->memo.slots[slot].value;
-    vals_at = state->memo.slots[slot].vals;
+    *value = memo->slots[slot].value;
+    vals_at = memo->slots[slot].vals;
   }
   if (*value != 0) {
     if (loc->look_captures) {
@@ -709,9 +731,8 @@ ink_memo_result_t ink_memo_visit(
     }
     return INK_MEMO_HIT;
   }
-  if (state->memo.top == state->memo.stack_cap) {
-    nk_error_t grown =
-      ink_match_state_grow(state, (void**)&state->memo.stack, &state->memo.stack_cap, sizeof(ink_memo_entry_t));
+  if (state->memo.top == memo->stack_cap) {
+    nk_error_t grown = ink_match_state_grow(state, (void**)&memo->stack, &memo->stack_cap, sizeof(ink_memo_entry_t));
     if (grown != NK_SUCCESS && (grown != NK_ERR_MATCH_STACK_LIMIT_EXCEEDED || state->memo.keeps)) {
       *err = grown;
     }
@@ -719,7 +740,7 @@ ink_memo_result_t ink_memo_visit(
       return INK_MEMO_OFF;
     }
   }
-  ink_memo_entry_t* entry = &state->memo.stack[state->memo.top++];
+  ink_memo_entry_t* entry = &memo->stack[state->memo.top++];
   entry->key = key;
   entry->pos = pos;
   entry->height = height;
@@ -737,24 +758,20 @@ ink_memo_result_t ink_memo_visit(
 // ============================================================================
 
 // Frees the tables, not the DFAs.
-static void absences_clear(ink_match_state_t* state) {
-  ink_absences_t* a = &state->absences;
+static void absences_clear(ink_match_extra_t* extra) {
+  ink_absences_t* a = &extra->absences;
   for (size_t k = 0; k < a->cap; k++) {
     if (a->tables[k].ends != NULL) {
       NARAKU_XFREE_SIZED(a->tables[k].ends, (a->len + 1) * sizeof(size_t));
     }
     a->tables[k] = (ink_absence_table_t){.ends = NULL};
   }
-  state->memo.bytes -= a->bytes;
+  extra->memo.bytes -= a->bytes;
   a->bytes = 0;
   a->reads = 0;
 }
 
-void ink_absences_free(ink_match_state_t* state) {
-  ink_absences_t* a = &state->absences;
-  if (a->tables == NULL) {
-    return;
-  }
+void ink_absences_free(ink_absences_t* a) {
   for (size_t k = 0; k < a->cap; k++) {
     if (a->tables[k].ends != NULL) {
       NARAKU_XFREE_SIZED(a->tables[k].ends, (a->len + 1) * sizeof(size_t));
@@ -763,26 +780,33 @@ void ink_absences_free(ink_match_state_t* state) {
   NARAKU_XFREE_SIZED(a->tables, a->cap * sizeof(ink_absence_table_t));
 }
 
-void ink_absences_begin_search(
+nk_error_t ink_absences_begin_search(
   ink_match_state_t* state,
   const ink_program_body_t* prog,
   size_t len,
   size_t start,
   bool again
 ) {
-  ink_absences_t* a = &state->absences;
+  ink_match_extra_t* extra;
+  nk_error_t err = ink_match_state_extra(state, &extra);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  ink_absences_t* a = &extra->absences;
   if (!again || a->prog != prog) {
-    absences_clear(state);
+    absences_clear(extra);
     a->prog = prog;
     a->len = len;
   }
   a->start = start < len ? start : len;
+  return NK_SUCCESS;
 }
 
 // NULL if it does not fit in the limit of the memo table, or on an error.
 static ink_absence_table_t*
 absence_table(ink_match_state_t* state, const ink_program_body_t* prog, uint32_t k, nk_error_t* err) {
-  ink_absences_t* a = &state->absences;
+  ink_memo_table_t* memo = &state->extra->memo;
+  ink_absences_t* a = &state->extra->absences;
   if (a->cap < prog->num_shortest_matches) {
     size_t n = prog->num_shortest_matches;
     ink_absence_table_t* tables =
@@ -803,7 +827,7 @@ absence_table(ink_match_state_t* state, const ink_program_body_t* prog, uint32_t
       return NULL;
     }
     size_t bytes = (a->len + 1) * sizeof(size_t);
-    if (bytes > state->memo.limit || state->memo.bytes > state->memo.limit - bytes) {
+    if (bytes > state->memo.limit || memo->bytes > state->memo.limit - bytes) {
       return NULL;
     }
     size_t* ends = NARAKU_XMALLOC(bytes);
@@ -812,7 +836,7 @@ absence_table(ink_match_state_t* state, const ink_program_body_t* prog, uint32_t
       return NULL;
     }
     a->bytes += bytes;
-    state->memo.bytes += bytes;
+    memo->bytes += bytes;
     *t = (ink_absence_table_t){.ends = ends, .set_lo = a->start, .set_hi = a->start, .lo = a->start, .hi = a->start};
   }
   return t;
@@ -864,7 +888,7 @@ static nk_error_t absence_ahead(
   size_t* next,
   bool* gave_up
 ) {
-  ink_absences_t* a = &state->absences;
+  ink_absences_t* a = &state->extra->absences;
   const ink_program_body_t* automata = prog->absences_data;
   const ink_absence_t* absence = &prog->absences[k];
   nk_program_cache_t* cache;
@@ -932,7 +956,7 @@ static nk_error_t absence_behind(
   ink_absence_table_t* t,
   const absence_string_t* x
 ) {
-  ink_absences_t* a = &state->absences;
+  ink_absences_t* a = &state->extra->absences;
   const ink_program_body_t* automata = prog->absences_data;
   const ink_absence_t* absence = &prog->absences[k];
   nk_program_cache_t* cache;
@@ -1060,7 +1084,7 @@ ink_absence_keep(ink_match_state_t* state, const ink_program_body_t* prog, uint3
   }
   nk_error_t err = NK_SUCCESS;
   ink_absence_table_t* t = absence_table(state, prog, k, &err);
-  if (t != NULL && pos <= state->absences.len) {
+  if (t != NULL && pos <= state->extra->absences.len) {
     absence_set(t, pos, pos);
     t->ends[pos] = end;
   }
