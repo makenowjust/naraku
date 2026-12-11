@@ -51,9 +51,9 @@ A pattern compiled for an encoding.
 ```c
 typedef struct {
 #if defined(__GNUC__) || defined(__clang__)
-  unsigned char opaque[224] __attribute__((aligned(8)));
+  unsigned char opaque[208] __attribute__((aligned(8)));
 #else
-  uint64_t opaque[28];
+  uint64_t opaque[26];
 #endif
 } nk_match_state_t;
 ```
