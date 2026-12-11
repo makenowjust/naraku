@@ -183,8 +183,15 @@ static void free_if_any(void* items, size_t bytes) {
 
 void nk_match_state_destroy(nk_match_state_t* match_state) {
   ink_match_state_t* state = ink_match_state_of(match_state);
-  ink_memo_free(state);
-  ink_absences_free(state);
+  const ink_memo_table_t* memo = &state->memo;
+  if (
+    memo->chunks != NULL || memo->stack != NULL || memo->slots != NULL || memo->values != NULL || memo->scratch != NULL
+  ) {
+    ink_memo_free(state);
+  }
+  if (state->absences.tables != NULL) {
+    ink_absences_free(state);
+  }
   free_stack(state, state->choices, INK_IN_FRAME_CHOICES, state->choices_cap * sizeof(ink_choice_t));
   free_stack(state, state->trail, INK_IN_FRAME_TRAIL, state->trail_cap * sizeof(ink_trail_t));
   free_stack(state, state->regs, INK_IN_FRAME_REGS, state->regs_cap * sizeof(size_t));
