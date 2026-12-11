@@ -646,11 +646,11 @@ static size_t unfold_prefixes(
   nk_case_fold_t case_fold,
   const uint32_t* codes,
   size_t len,
-  nk_unfold_prefix_t* items
+  nk_unfold_prefix_t* prefixes
 ) {
-  size_t count = nk_encoding_unfold_prefixes(unit->encoding, unit->mode, case_fold, codes, len, items);
-  CHECK(count <= NK_MAX_UNFOLD_ITEMS, "%s: unfold_prefixes of %X: %zu items", unit->name, codes[0], count);
-  return count < NK_MAX_UNFOLD_ITEMS ? count : NK_MAX_UNFOLD_ITEMS;
+  size_t count = nk_encoding_unfold_prefixes(unit->encoding, unit->mode, case_fold, codes, len, prefixes);
+  CHECK(count <= NK_MAX_UNFOLD_LEN, "%s: unfold_prefixes of %X: %zu prefixes", unit->name, codes[0], count);
+  return count < NK_MAX_UNFOLD_LEN ? count : NK_MAX_UNFOLD_LEN;
 }
 
 static size_t unfold_codes(
@@ -661,8 +661,8 @@ static size_t unfold_codes(
   uint32_t* out_codes
 ) {
   size_t count = nk_encoding_unfold(unit->encoding, unit->mode, case_fold, codes, len, out_codes);
-  CHECK(count <= NK_MAX_UNFOLD_ITEMS, "%s: unfold of %X: %zu codes", unit->name, codes[0], count);
-  return count < NK_MAX_UNFOLD_ITEMS ? count : NK_MAX_UNFOLD_ITEMS;
+  CHECK(count <= NK_MAX_UNFOLD_LEN, "%s: unfold of %X: %zu codes", unit->name, codes[0], count);
+  return count < NK_MAX_UNFOLD_LEN ? count : NK_MAX_UNFOLD_LEN;
 }
 
 bool test_check_fold_code(const charset_unit_t* unit, nk_case_fold_t case_fold, uint32_t code) {
@@ -701,29 +701,29 @@ bool test_check_fold_code(const charset_unit_t* unit, nk_case_fold_t case_fold, 
       out[k]
     );
   }
-  nk_unfold_prefix_t items[NK_MAX_UNFOLD_ITEMS];
-  size_t item_n = changed ? unfold_prefixes(unit, case_fold, out, n, items)
-                          : nk_encoding_unfold_prefixes(enc, m, case_fold, out, n, items);
-  if (item_n > NK_MAX_UNFOLD_ITEMS) {
-    item_n = NK_MAX_UNFOLD_ITEMS;
+  nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_LEN];
+  size_t prefix_n = changed ? unfold_prefixes(unit, case_fold, out, n, prefixes)
+                            : nk_encoding_unfold_prefixes(enc, m, case_fold, out, n, prefixes);
+  if (prefix_n > NK_MAX_UNFOLD_LEN) {
+    prefix_n = NK_MAX_UNFOLD_LEN;
   }
   bool found = !changed;
-  for (size_t k = 0; k < item_n; k++) {
-    found = found || (items[k].code == code && items[k].folded_len == n);
-    uint32_t item_folded[NK_MAX_FOLD_LEN];
-    size_t item_folded_n = nk_encoding_fold(enc, m, case_fold, items[k].code, item_folded);
+  for (size_t k = 0; k < prefix_n; k++) {
+    found = found || (prefixes[k].code == code && prefixes[k].folded_len == n);
+    uint32_t prefix_folded[NK_MAX_FOLD_LEN];
+    size_t prefix_folded_n = nk_encoding_fold(enc, m, case_fold, prefixes[k].code, prefix_folded);
     CHECK(
-      items[k].folded_len >= 1 && items[k].folded_len <= n && test_codes_contain(valid, items[k].code) &&
-        !(items[k].code == out[0] && items[k].folded_len == 1) &&
-        same_codes(item_folded, item_folded_n, out, items[k].folded_len),
+      prefixes[k].folded_len >= 1 && prefixes[k].folded_len <= n && test_codes_contain(valid, prefixes[k].code) &&
+        !(prefixes[k].code == out[0] && prefixes[k].folded_len == 1) &&
+        same_codes(prefix_folded, prefix_folded_n, out, prefixes[k].folded_len),
       "%s: unfold_prefixes(fold(%X), %u) has %X (of %zu codes), which folds to %zu codes from %X",
       name,
       code,
       case_fold_id(case_fold),
-      items[k].code,
-      items[k].folded_len,
-      item_folded_n,
-      item_folded[0]
+      prefixes[k].code,
+      prefixes[k].folded_len,
+      prefix_folded_n,
+      prefix_folded[0]
     );
   }
   CHECK(found, "%s: unfold_prefixes(fold(%X), %u) does not have it", name, code, case_fold_id(case_fold));
@@ -820,23 +820,23 @@ static void check_case_fold(const charset_unit_t* unit, nk_case_fold_t case_fold
 
   for (size_t i = 0; i < c.class_count; i++) {
     const fold_class_t* k = &c.classes[i];
-    nk_unfold_prefix_t items[NK_MAX_UNFOLD_ITEMS];
-    size_t item_n = unfold_prefixes(unit, case_fold, k->folded, k->folded_len, items);
+    nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_LEN];
+    size_t prefix_n = unfold_prefixes(unit, case_fold, k->folded, k->folded_len, prefixes);
     CHECK(
-      item_n <= NK_MAX_UNFOLD_ITEMS,
-      "%s: unfold_prefixes(%u) of the class of %X (length %zu): %zu items, more than NK_MAX_UNFOLD_ITEMS",
+      prefix_n <= NK_MAX_UNFOLD_LEN,
+      "%s: unfold_prefixes(%u) of the class of %X (length %zu): %zu prefixes, more than NK_MAX_UNFOLD_LEN",
       name,
       case_fold_id(case_fold),
       k->folded[0],
       k->folded_len,
-      item_n
+      prefix_n
     );
     for (size_t len = 1; len <= k->folded_len; len++) {
-      uint32_t got[NK_MAX_UNFOLD_ITEMS];
+      uint32_t got[NK_MAX_UNFOLD_LEN];
       size_t got_n = 0;
-      for (size_t j = 0; j < item_n; j++) {
-        if (items[j].folded_len == len) {
-          got[got_n++] = items[j].code;
+      for (size_t j = 0; j < prefix_n; j++) {
+        if (prefixes[j].folded_len == len) {
+          got[got_n++] = prefixes[j].code;
         }
       }
       qsort(got, got_n, sizeof(uint32_t), compare_u32);
@@ -845,7 +845,7 @@ static void check_case_fold(const charset_unit_t* unit, nk_case_fold_t case_fold
       size_t expected_n = prefix != NULL ? prefix->count : 0;
       CHECK(
         same_codes(got, got_n, expected, expected_n),
-        "%s: unfold_prefixes(%u) of the class of %X (length %zu): the items of length %zu",
+        "%s: unfold_prefixes(%u) of the class of %X (length %zu): the prefixes of length %zu",
         name,
         case_fold_id(case_fold),
         k->folded[0],
@@ -853,13 +853,13 @@ static void check_case_fold(const charset_unit_t* unit, nk_case_fold_t case_fold
         len
       );
     }
-    uint32_t exact[NK_MAX_UNFOLD_ITEMS];
+    uint32_t exact[NK_MAX_UNFOLD_LEN];
     size_t exact_n = unfold_codes(unit, case_fold, k->folded, k->folded_len, exact);
     size_t expected_exact = 0;
     bool exact_ok = true;
-    for (size_t j = 0; exact_ok && j < item_n; j++) {
-      if (items[j].folded_len == k->folded_len) {
-        exact_ok = expected_exact < exact_n && exact[expected_exact] == items[j].code;
+    for (size_t j = 0; exact_ok && j < prefix_n; j++) {
+      if (prefixes[j].folded_len == k->folded_len) {
+        exact_ok = expected_exact < exact_n && exact[expected_exact] == prefixes[j].code;
         expected_exact++;
       }
     }
@@ -876,7 +876,7 @@ static void check_case_fold(const charset_unit_t* unit, nk_case_fold_t case_fold
       longer[j] = k->folded[j < k->folded_len ? j : 0];
     }
     CHECK_EQ(
-      unfold_prefixes(unit, case_fold, longer, NK_MAX_FOLD_LEN + 1, items),
+      unfold_prefixes(unit, case_fold, longer, NK_MAX_FOLD_LEN + 1, prefixes),
       0,
       "%s: unfold_prefixes(%u) of the class of %X followed by more codes",
       name,
@@ -917,8 +917,8 @@ static void test_fold(const void* arg) {
     const nk_encoding_t* enc = unit->encoding;
     uint32_t out[NK_MAX_FOLD_LEN];
     uint32_t a = 'a';
-    nk_unfold_prefix_t items[NK_MAX_UNFOLD_ITEMS];
-    uint32_t unfolded[NK_MAX_UNFOLD_ITEMS];
+    nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_LEN];
+    uint32_t unfolded[NK_MAX_UNFOLD_LEN];
     CHECK(!nk_case_fold_valid(case_fold), "case fold %u", case_fold_id(case_fold));
     CHECK_EQ(
       nk_encoding_fold(enc, unit->mode, case_fold, 'A', out),
@@ -935,7 +935,7 @@ static void test_fold(const void* arg) {
       case_fold_id(case_fold)
     );
     CHECK_EQ(
-      nk_encoding_unfold_prefixes(enc, unit->mode, case_fold, &a, 1, items),
+      nk_encoding_unfold_prefixes(enc, unit->mode, case_fold, &a, 1, prefixes),
       0,
       "%s: unfold_prefixes with case_fold %u",
       unit->name,
@@ -1547,7 +1547,7 @@ static bool check_expanded_unfold(
   size_t len,
   bool exact
 ) {
-  nk_unfold_prefix_t expected[NK_MAX_UNFOLD_ITEMS + 1];
+  nk_unfold_prefix_t expected[NK_MAX_UNFOLD_LEN + 1];
   size_t count = 0;
   for (size_t k = exact ? len : 1; k <= len; k++) {
     size_t lo = 0;
@@ -1561,14 +1561,14 @@ static bool check_expanded_unfold(
       }
     }
     for (size_t i = lo; i < sorted->count && expanded_key_compare(&sorted->entries[i], codes, k) == 0; i++) {
-      if (!CHECK(count <= NK_MAX_UNFOLD_ITEMS, "%s: more than NK_MAX_UNFOLD_ITEMS for 0x%X", unit->name, codes[0])) {
+      if (!CHECK(count <= NK_MAX_UNFOLD_LEN, "%s: more than NK_MAX_UNFOLD_LEN for 0x%X", unit->name, codes[0])) {
         return false;
       }
       expected[count++] = (nk_unfold_prefix_t){.folded_len = k, .code = sorted->entries[i].code};
     }
   }
-  nk_unfold_prefix_t actual[NK_MAX_UNFOLD_ITEMS];
-  uint32_t actual_codes[NK_MAX_UNFOLD_ITEMS];
+  nk_unfold_prefix_t actual[NK_MAX_UNFOLD_LEN];
+  uint32_t actual_codes[NK_MAX_UNFOLD_LEN];
   size_t n = exact ? nk_encoding_unfold(unit->encoding, unit->mode, case_fold, codes, len, actual_codes)
                    : nk_encoding_unfold_prefixes(unit->encoding, unit->mode, case_fold, codes, len, actual);
   bool same = n == count;
@@ -1578,7 +1578,7 @@ static bool check_expanded_unfold(
   }
   return CHECK(
     same,
-    "%s: unfold%s of 0x%X (%zu codes; mode %d, locale %d): %zu items, %zu expected",
+    "%s: unfold%s of 0x%X (%zu codes; mode %d, locale %d): %zu written, %zu expected",
     unit->name,
     exact ? "" : "_prefixes",
     codes[0],

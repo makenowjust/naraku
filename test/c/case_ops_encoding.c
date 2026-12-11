@@ -823,18 +823,22 @@ static void op_unfold(case_call_t* call) {
   if (!get_unfold_args(call, call->args[1], codes, &len, &case_fold, &m)) {
     return;
   }
-  uint32_t unfolded[NK_MAX_UNFOLD_ITEMS];
+  uint32_t unfolded[NK_MAX_UNFOLD_LEN];
   size_t n = nk_encoding_unfold(enc, m, case_fold, codes, len, unfolded);
   if (n == 0) {
     case_result_none(call);
   }
-  for (size_t i = 0; i < n && i < NK_MAX_UNFOLD_ITEMS; i++) {
+  for (size_t i = 0; i < n && i < NK_MAX_UNFOLD_LEN; i++) {
     case_result_code(call, NULL, unfolded[i]);
   }
 }
 
-static size_t
-get_unfold_prefixes(case_call_t* call, const nk_encoding_t* enc, const char* codes_token, nk_unfold_prefix_t* items) {
+static size_t get_unfold_prefixes(
+  case_call_t* call,
+  const nk_encoding_t* enc,
+  const char* codes_token,
+  nk_unfold_prefix_t* prefixes
+) {
   uint32_t codes[NK_MAX_FOLD_LEN];
   size_t len;
   nk_case_fold_t case_fold;
@@ -842,18 +846,18 @@ get_unfold_prefixes(case_call_t* call, const nk_encoding_t* enc, const char* cod
   if (!get_unfold_args(call, codes_token, codes, &len, &case_fold, &m)) {
     return SIZE_MAX;
   }
-  size_t n = nk_encoding_unfold_prefixes(enc, m, case_fold, codes, len, items);
-  return n < NK_MAX_UNFOLD_ITEMS ? n : NK_MAX_UNFOLD_ITEMS;
+  size_t n = nk_encoding_unfold_prefixes(enc, m, case_fold, codes, len, prefixes);
+  return n < NK_MAX_UNFOLD_LEN ? n : NK_MAX_UNFOLD_LEN;
 }
 
-static void item_text(const nk_unfold_prefix_t* item, char* buf, size_t cap) {
-  snprintf(buf, cap, "%zu:%X", item->folded_len, (unsigned)item->code);
+static void prefix_text(const nk_unfold_prefix_t* prefix, char* buf, size_t cap) {
+  snprintf(buf, cap, "%zu:%X", prefix->folded_len, (unsigned)prefix->code);
 }
 
 static void op_unfold_prefixes(case_call_t* call) {
   ENC(0);
-  nk_unfold_prefix_t items[NK_MAX_UNFOLD_ITEMS];
-  size_t n = get_unfold_prefixes(call, enc, call->args[1], items);
+  nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_LEN];
+  size_t n = get_unfold_prefixes(call, enc, call->args[1], prefixes);
   if (n == SIZE_MAX) {
     return;
   }
@@ -862,22 +866,22 @@ static void op_unfold_prefixes(case_call_t* call) {
   }
   for (size_t i = 0; i < n; i++) {
     char buf[32];
-    item_text(&items[i], buf, sizeof(buf));
+    prefix_text(&prefixes[i], buf, sizeof(buf));
     case_result_word(call, NULL, buf);
   }
 }
 
 static void op_unfold_prefixes_has(case_call_t* call) {
   ENC(0);
-  nk_unfold_prefix_t items[NK_MAX_UNFOLD_ITEMS];
-  size_t n = get_unfold_prefixes(call, enc, call->args[1], items);
+  nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_LEN];
+  size_t n = get_unfold_prefixes(call, enc, call->args[1], prefixes);
   if (n == SIZE_MAX) {
     return;
   }
   bool found = false;
   for (size_t i = 0; i < n; i++) {
     char buf[32];
-    item_text(&items[i], buf, sizeof(buf));
+    prefix_text(&prefixes[i], buf, sizeof(buf));
     found = found || strcmp(buf, call->args[2]) == 0;
   }
   case_result_bool(call, NULL, found);
@@ -896,9 +900,9 @@ static void op_fold_class(case_call_t* call) {
   if (!case_hex(call, call->args[1], &folded) || !get_mode(call, "mode", &m)) {
     return;
   }
-  uint32_t codes[NK_MAX_UNFOLD_ITEMS];
+  uint32_t codes[NK_MAX_UNFOLD_LEN];
   size_t n = nk_encoding_unfold(enc, m, SIMPLE_CASE_FOLD, &folded, 1, codes);
-  size_t count = n < NK_MAX_UNFOLD_ITEMS ? n : NK_MAX_UNFOLD_ITEMS;
+  size_t count = n < NK_MAX_UNFOLD_LEN ? n : NK_MAX_UNFOLD_LEN;
   qsort(codes, count, sizeof(uint32_t), compare_u32);
   if (count == 0) {
     case_result_none(call);

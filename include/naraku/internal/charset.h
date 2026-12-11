@@ -273,7 +273,7 @@ size_t ink_charset_unicode_unfold(
   nk_case_fold_t case_fold,
   const uint32_t* codes,
   size_t len,
-  nk_unfold_prefix_t* out_items,
+  nk_unfold_prefix_t* out_prefixes,
   size_t cap,
   bool exact
 );
@@ -394,7 +394,7 @@ static inline bool ink_charset_unicode_form_may_fold(const ink_charset_t* cs, ui
   return cs->fold_count > 0 && code >= cs->folds[0].code && code <= cs->folds[cs->fold_count - 1].code;
 }
 
-/** The items of the unfolding are in the same order as `ink_charset_table_unfold`. */
+/** The prefixes of the unfolding are in the same order as `ink_charset_table_unfold`. */
 size_t
 ink_charset_unicode_form_fold(const ink_charset_t* cs, nk_case_fold_t case_fold, uint32_t code, uint32_t* out_codes);
 size_t ink_charset_unicode_form_unfold(
@@ -402,7 +402,7 @@ size_t ink_charset_unicode_form_unfold(
   nk_case_fold_t case_fold,
   const uint32_t* codes,
   size_t len,
-  nk_unfold_prefix_t* out_items,
+  nk_unfold_prefix_t* out_prefixes,
   size_t cap,
   bool exact
 );
@@ -462,7 +462,7 @@ size_t ink_charset_table_unfold(
   nk_case_fold_t case_fold,
   const uint32_t* codes,
   size_t len,
-  nk_unfold_prefix_t* out_items,
+  nk_unfold_prefix_t* out_prefixes,
   size_t cap,
   bool exact
 );

@@ -455,7 +455,7 @@ size_t nk_encoding_fold(
 
 /**
  * Writes the codes, other than `codes[0]`, that fold to the folded codes
- * `codes[0..len)` to `out_codes` (`NK_MAX_UNFOLD_ITEMS` codes), and returns
+ * `codes[0..len)` to `out_codes` (`NK_MAX_UNFOLD_LEN` codes), and returns
  * their number, or 0 for an invalid `case_fold` or `len` out of
  * 1..`NK_MAX_FOLD_LEN`.
  */
@@ -470,8 +470,8 @@ size_t nk_encoding_unfold(
 );
 
 /**
- * An item of `nk_encoding_unfold_prefixes`: `code` folds to the first
- * `folded_len` codes of the given sequence.
+ * A code that folds to the first `folded_len` codes of the sequence given to
+ * `nk_encoding_unfold_prefixes`.
  */
 typedef struct {
   size_t folded_len;
@@ -480,7 +480,7 @@ typedef struct {
 
 /**
  * Writes the codes, other than `codes[0]`, that fold to a prefix of the folded
- * codes `codes[0..len)` to `out_items` (`NK_MAX_UNFOLD_ITEMS` items), and
+ * codes `codes[0..len)` to `out_prefixes` (`NK_MAX_UNFOLD_LEN` prefixes), and
  * returns their number, or 0 for an invalid `case_fold` or `len` out of
  * 1..`NK_MAX_FOLD_LEN`.
  */
@@ -491,7 +491,7 @@ size_t nk_encoding_unfold_prefixes(
   nk_case_fold_t case_fold,
   const uint32_t* codes,
   size_t len,
-  nk_unfold_prefix_t* out_items
+  nk_unfold_prefix_t* out_prefixes
 );
 
 /**

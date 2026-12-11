@@ -335,11 +335,11 @@ class CTest < Minitest::Test
   end
 
   def test_unfold
-    items = C.encoding_unfold_prefixes(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, [0x73, 0x73])
-    assert_equal 5, items.size
-    assert_includes items, { folded_len: 2, code: 0xDF }
+    prefixes = C.encoding_unfold_prefixes(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, [0x73, 0x73])
+    assert_equal 5, prefixes.size
+    assert_includes prefixes, { folded_len: 2, code: 0xDF }
     exact = C.encoding_unfold(UTF_8, C::CHARSET_COMPAT, CASE_FOLD, [0x73, 0x73])
-    assert_equal(items.select { it[:folded_len] == 2 }.map { it[:code] }, exact)
+    assert_equal(prefixes.select { it[:folded_len] == 2 }.map { it[:code] }, exact)
     %i[encoding_unfold encoding_unfold_prefixes].each do |name|
       [[], [0x61] * (C::MAX_FOLD_LEN + 1)].each do |codes|
         assert_raises(ArgumentError) { C.public_send(name, UTF_8, C::CHARSET_COMPAT, CASE_FOLD, codes) }

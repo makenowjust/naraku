@@ -52,7 +52,7 @@ Ruby by the functions of `Naraku::C`.
 | [Naraku::Encoding::NormalizeResult](Naraku/Encoding/NormalizeResult.md) | 0 | 0 | 4 | 2 |
 | [Naraku::Encoding::PropName](Naraku/Encoding/PropName.md) | 0 | 0 | 3 | 0 |
 | [Naraku::Encoding::ScanResult](Naraku/Encoding/ScanResult.md) | 0 | 0 | 2 | 0 |
-| [Naraku::Encoding::UnfoldPrefix](Naraku/Encoding/UnfoldPrefix.md) | 0 | 0 | 2 | 1 |
+| [Naraku::Encoding::UnfoldPrefix](Naraku/Encoding/UnfoldPrefix.md) | 0 | 0 | 2 | 2 |
 | [Naraku::ErrorCode](Naraku/ErrorCode.md) | 97 | 0 | 0 | 0 |
 | [Naraku::LightParseResult](Naraku/LightParseResult.md) | 0 | 0 | 6 | 3 |
 | [Naraku::Match](Naraku/Match.md) | 0 | 0 | 9 | 1 |
@@ -107,7 +107,7 @@ Ruby by the functions of `Naraku::C`.
 - [Naraku::Encoding::CaseMapResult](Naraku/Encoding/CaseMapResult.md): `#bytes`, `#modified?`
 - [Naraku::Encoding::FoldClass](Naraku/Encoding/FoldClass.md): `#folded`
 - [Naraku::Encoding::NormalizeResult](Naraku/Encoding/NormalizeResult.md): `#bytes`, `#modified?`
-- [Naraku::Encoding::UnfoldPrefix](Naraku/Encoding/UnfoldPrefix.md): `#code`
+- [Naraku::Encoding::UnfoldPrefix](Naraku/Encoding/UnfoldPrefix.md): `#code`, `#folded_len`
 - [Naraku::LightParseResult](Naraku/LightParseResult.md): `#has_named_captures?`, `#num_capture_groups`, `#warnings`
 - [Naraku::Match](Naraku/Match.md): `#range`
 - [Naraku::MatchLimits](Naraku/MatchLimits.md): `.from_ext`, `.new`, `#match_timeout_ns`, `#max_dfa_cache_size`, `#max_match_stack_size`, `#max_memo_table_size`, `#to_ext`

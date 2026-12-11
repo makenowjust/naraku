@@ -300,13 +300,13 @@ module Generators
     end
 
     # -------------------------------------------------------------------------
-    # NK_MAX_UNFOLD_ITEMS
+    # NK_MAX_UNFOLD_LEN
     # -------------------------------------------------------------------------
     #
-    # The items of the codes F[0..len) are the codes that fold to a prefix
-    # F[0..k) of them (k = 1..len), other than F[0] itself.
+    # The unfold prefixes of the codes F[0..len) are the codes that fold to
+    # F[0..k) (k = 1..len), other than F[0] itself.
 
-    def max_items(codes_of)
+    def max_unfold_len(codes_of)
       codes_of.keys.map do |folded|
         (1..folded.size).sum do |k|
           prefix = folded.first(k)
@@ -337,7 +337,7 @@ module Generators
           codes_of[folded] << code unless folded == [code]
         end
         name = "the Unicode charset (#{[mode, language].compact.join(', ')})"
-        limits[name] = max_items(codes_of)
+        limits[name] = max_unfold_len(codes_of)
         unicode_codes_of[mode] = codes_of if language.nil?
       end
       unicode_codes_of
@@ -368,7 +368,7 @@ module Generators
             'full' => [:full, entries.select { it[:full_only] || !with_full.include?(it[:code]) }] }.each do |flags, (mode, applied)|
             codes_of = applied.group_by { it[:to] }.transform_values { |list| list.map { it[:code] } }
             codes_of = unicode_codes_of[mode].merge(codes_of) { |_, a, b| a + b } if unicode_form
-            limits["#{charset_label(prefix)} (#{flags})"] = max_items(codes_of)
+            limits["#{charset_label(prefix)} (#{flags})"] = max_unfold_len(codes_of)
           end
         end
       end
@@ -383,10 +383,11 @@ module Generators
       out.puts '#define NARAKU_UNFOLD_LIMIT_H'
       out.puts
       out.puts '/**'
-      out.puts ' * The maximum number of the items of `nk_encoding_unfold_prefixes` for any charset'
-      out.puts " * (Unicode #{version}): the largest one is of #{largest.first}#{others}."
+      out.puts ' * The maximum length of the results of `nk_encoding_unfold` and'
+      out.puts " * `nk_encoding_unfold_prefixes` for any charset (Unicode #{version}): the"
+      out.puts " * largest one is of #{largest.first}#{others}."
       out.puts ' */'
-      out.puts "#define NK_MAX_UNFOLD_ITEMS #{max}"
+      out.puts "#define NK_MAX_UNFOLD_LEN #{max}"
       out.puts
       out.puts '#endif  // NARAKU_UNFOLD_LIMIT_H'
     end

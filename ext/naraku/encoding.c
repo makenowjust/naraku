@@ -285,7 +285,7 @@ static VALUE c_encoding_unfold(VALUE self, VALUE enc, VALUE m, VALUE case_fold, 
   nk_case_fold_t fold = naraku_c_case_fold_get(case_fold);
   uint32_t folded[NK_MAX_FOLD_LEN];
   size_t len = folded_codes_get(codes, folded);
-  uint32_t unfolded[NK_MAX_UNFOLD_ITEMS];
+  uint32_t unfolded[NK_MAX_UNFOLD_LEN];
   size_t written = nk_encoding_unfold(encoding, mode, fold, folded, len, unfolded);
   return naraku_c_codes_new(unfolded, written);
 }
@@ -296,13 +296,13 @@ static VALUE c_encoding_unfold_prefixes(VALUE self, VALUE enc, VALUE m, VALUE ca
   nk_case_fold_t fold = naraku_c_case_fold_get(case_fold);
   uint32_t folded[NK_MAX_FOLD_LEN];
   size_t len = folded_codes_get(codes, folded);
-  nk_unfold_prefix_t items[NK_MAX_UNFOLD_ITEMS];
-  size_t written = nk_encoding_unfold_prefixes(encoding, mode, fold, folded, len, items);
+  nk_unfold_prefix_t prefixes[NK_MAX_UNFOLD_LEN];
+  size_t written = nk_encoding_unfold_prefixes(encoding, mode, fold, folded, len, prefixes);
   VALUE ary = rb_ary_new_capa((long)written);
   for (size_t i = 0; i < written; i++) {
     VALUE h = rb_hash_new();
-    SET(h, "folded_len", SIZET2NUM(items[i].folded_len));
-    SET(h, "code", UINT2NUM(items[i].code));
+    SET(h, "folded_len", SIZET2NUM(prefixes[i].folded_len));
+    SET(h, "code", UINT2NUM(prefixes[i].code));
     rb_ary_push(ary, h);
   }
   return ary;
@@ -852,7 +852,7 @@ void Init_naraku_encoding(void) {
   DEFINE_CONSTANT(NK_CASE_FOLD_LOCALE_ASCII);
 
   rb_define_const(mC, "MAX_FOLD_LEN", INT2FIX(NK_MAX_FOLD_LEN));
-  rb_define_const(mC, "MAX_UNFOLD_ITEMS", INT2FIX(NK_MAX_UNFOLD_ITEMS));
+  rb_define_const(mC, "MAX_UNFOLD_LEN", INT2FIX(NK_MAX_UNFOLD_LEN));
 
   DEFINE_CONSTANT(NK_CASE_MAP_UPCASE);
   DEFINE_CONSTANT(NK_CASE_MAP_DOWNCASE);

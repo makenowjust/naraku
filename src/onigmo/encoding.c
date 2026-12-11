@@ -290,7 +290,7 @@ static int expanded_fold_items(
   }
   int count = 1;
   for (size_t i = 0; i < len; i++) {
-    uint32_t variants[NK_MAX_UNFOLD_ITEMS];
+    uint32_t variants[NK_MAX_UNFOLD_LEN];
     size_t n = nk_encoding_unfold(enc, NK_CHARSET_COMPAT, fold, &folded[i], 1, variants);
     int before = count;
     for (size_t j = 0; j < n; j++) {
@@ -343,7 +343,7 @@ int ink_onigmo_get_case_fold_codes_by_str(
 
     memcpy(folded + len, codes, n * sizeof(*codes));
     len += n;
-    uint32_t unfolded[NK_MAX_UNFOLD_ITEMS];
+    uint32_t unfolded[NK_MAX_UNFOLD_LEN];
     size_t matches = nk_encoding_unfold(nk, NK_CHARSET_COMPAT, fold, folded, len, unfolded);
     for (size_t i = 0; i < matches; i++) {
       if (first && unfolded[i] == c.code) {

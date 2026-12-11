@@ -53,9 +53,9 @@ class EncodingLookupTest < Minitest::Test
     assert_equal [0xDF], UTF_8.fold(0xDF, case_fold: simple)
     assert_equal [0x131], UTF_8.fold(0x49, case_fold: turkic)
 
-    item = Naraku::Encoding::UnfoldPrefix
-    assert_includes UTF_8.unfold_prefixes([0x73, 0x73]), item.new(folded_len: 2, code: 0xDF)
-    refute_includes UTF_8.unfold_prefixes([0x73, 0x73], case_fold: simple), item.new(folded_len: 2, code: 0xDF)
+    unfold_prefix = Naraku::Encoding::UnfoldPrefix
+    assert_includes UTF_8.unfold_prefixes([0x73, 0x73]), unfold_prefix.new(folded_len: 2, code: 0xDF)
+    refute_includes UTF_8.unfold_prefixes([0x73, 0x73], case_fold: simple), unfold_prefix.new(folded_len: 2, code: 0xDF)
     assert_equal [0xDF, 0x1E9E], UTF_8.unfold([0x73, 0x73]).first(2)
     assert_empty UTF_8.unfold([0x73, 0x73], case_fold: simple)
 
