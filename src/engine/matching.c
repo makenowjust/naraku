@@ -10,9 +10,33 @@
 
 #include "generated/insns.h"
 
+#include <stddef.h>
 #include <string.h>
 
 #define INITIAL_CAP 64
+
+#define STATE_STACK_BYTES \
+  (INK_STATE_CHOICES * sizeof(ink_choice_t) + INK_STATE_TRAIL * sizeof(ink_trail_t) + INK_STATE_REGS * sizeof(size_t))
+
+static bool in_state(const nk_matching_state_t* state, const void* items) {
+  return items == state->state_choices || items == state->state_trail || items == state->state_regs;
+}
+
+static void free_stack(const nk_matching_state_t* state, void* items, size_t bytes) {
+  if (!in_state(state, items)) {
+    NARAKU_XFREE_SIZED(items, bytes);
+  }
+}
+
+// The arrays in the state count in the limit of the stacks as those that grew.
+static void use_state_stacks(nk_matching_state_t* state, bool fits) {
+  state->choices = state->state_choices;
+  state->choices_cap = fits ? INK_STATE_CHOICES : 0;
+  state->trail = state->state_trail;
+  state->trail_cap = fits ? INK_STATE_TRAIL : 0;
+  state->regs = state->state_regs;
+  state->regs_cap = fits ? INK_STATE_REGS : 0;
+}
 
 nk_error_t nk_matching_state_new(nk_matching_state_t** out_state) {
   nk_matching_state_t* state = NARAKU_XMALLOC(sizeof(nk_matching_state_t));
@@ -20,9 +44,26 @@ nk_error_t nk_matching_state_new(nk_matching_state_t** out_state) {
     *out_state = NULL;
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
-  memset(state, 0, sizeof(*state));
+  memset(state, 0, offsetof(nk_matching_state_t, vm_layout));
+  use_state_stacks(state, true);
   *out_state = state;
   return NK_SUCCESS;
+}
+
+static ink_pike_buffers_t* pike_buffers(nk_matching_state_t* state) {
+  if ((state->ready & INK_STATE_READY_PIKE) == 0) {
+    memset(&state->pike, 0, sizeof(state->pike));
+    state->ready |= INK_STATE_READY_PIKE;
+  }
+  return &state->pike;
+}
+
+static ink_dfa_t* dfas(nk_matching_state_t* state) {
+  if ((state->ready & INK_STATE_READY_DFAS) == 0) {
+    memset(state->dfas, 0, sizeof(state->dfas));
+    state->ready |= INK_STATE_READY_DFAS;
+  }
+  return state->dfas;
 }
 
 void nk_matching_state_set_match_limits(nk_matching_state_t* state, const nk_match_limits_t* limits) {
@@ -64,15 +105,10 @@ static void fit_stacks(nk_matching_state_t* state) {
   if (stack_bytes(state) <= state->stack_limit) {
     return;
   }
-  NARAKU_XFREE_SIZED(state->choices, state->choices_cap * sizeof(ink_choice_t));
-  state->choices = NULL;
-  state->choices_cap = 0;
-  NARAKU_XFREE_SIZED(state->trail, state->trail_cap * sizeof(ink_trail_t));
-  state->trail = NULL;
-  state->trail_cap = 0;
-  NARAKU_XFREE_SIZED(state->regs, state->regs_cap * sizeof(size_t));
-  state->regs = NULL;
-  state->regs_cap = 0;
+  free_stack(state, state->choices, state->choices_cap * sizeof(ink_choice_t));
+  free_stack(state, state->trail, state->trail_cap * sizeof(ink_trail_t));
+  free_stack(state, state->regs, state->regs_cap * sizeof(size_t));
+  use_state_stacks(state, STATE_STACK_BYTES <= state->stack_limit);
   ink_memo_stop(state);
 }
 
@@ -156,18 +192,22 @@ void nk_matching_state_free(nk_matching_state_t* state) {
   }
   ink_memo_free(state);
   ink_absences_free(state);
-  NARAKU_XFREE_SIZED(state->choices, state->choices_cap * sizeof(ink_choice_t));
-  NARAKU_XFREE_SIZED(state->trail, state->trail_cap * sizeof(ink_trail_t));
-  NARAKU_XFREE_SIZED(state->regs, state->regs_cap * sizeof(size_t));
+  free_stack(state, state->choices, state->choices_cap * sizeof(ink_choice_t));
+  free_stack(state, state->trail, state->trail_cap * sizeof(ink_trail_t));
+  free_stack(state, state->regs, state->regs_cap * sizeof(size_t));
   for (size_t m = 0; m < 2; m++) {
     NARAKU_XFREE_SIZED(state->grapheme_bits[m], state->grapheme_bits_cap[m] * sizeof(uint64_t));
   }
   NARAKU_XFREE_SIZED(state->head_bits, state->head_bits_cap * sizeof(uint64_t));
   NARAKU_XFREE_SIZED(state->back_marks, state->back_marks_cap * sizeof(size_t));
   NARAKU_XFREE_SIZED(state->back_bits, state->back_bits_cap * sizeof(uint64_t));
-  ink_pike_buffers_free(&state->pike);
-  ink_dfa_free(&state->dfas[0]);
-  ink_dfa_free(&state->dfas[1]);
+  if ((state->ready & INK_STATE_READY_PIKE) != 0) {
+    ink_pike_buffers_free(&state->pike);
+  }
+  if ((state->ready & INK_STATE_READY_DFAS) != 0) {
+    ink_dfa_free(&state->dfas[0]);
+    ink_dfa_free(&state->dfas[1]);
+  }
   NARAKU_XFREE_SIZED(state, sizeof(*state));
 }
 
@@ -180,7 +220,15 @@ ink_matching_state_reserve(const nk_matching_state_t* state, void** items, size_
   if (new_cap * size > state->stack_limit || others > state->stack_limit - new_cap * size) {
     return NK_ERR_MATCH_STACK_LIMIT_EXCEEDED;
   }
-  void* grown = NARAKU_XREALLOC_SIZED(*items, new_cap * size, *cap * size);
+  void* grown;
+  if (in_state(state, *items)) {
+    grown = NARAKU_XMALLOC(new_cap * size);
+    if (grown != NULL && *cap > 0) {
+      memcpy(grown, *items, *cap * size);
+    }
+  } else {
+    grown = NARAKU_XREALLOC_SIZED(*items, new_cap * size, *cap * size);
+  }
   if (grown == NULL) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
@@ -213,7 +261,7 @@ ink_matching_state_graphemes(nk_matching_state_t* state, nk_charset_mode_t m, si
 }
 
 nk_error_t ink_matching_state_grow(const nk_matching_state_t* state, void** items, size_t* cap, size_t size) {
-  size_t new_cap = *cap == 0 ? INITIAL_CAP : *cap * 2;
+  size_t new_cap = *cap < INITIAL_CAP ? INITIAL_CAP : *cap * 2;
   if (new_cap < *cap) {
     return NK_ERR_MEMORY_ALLOCATION_FAILED;
   }
@@ -274,7 +322,7 @@ static nk_error_t pike_search(
   state->engines_used |= ENGINE_BIT(INK_ENGINE_PIKE);
   return ink_pike_search(
     prog,
-    &state->pike,
+    pike_buffers(state),
     &state->check,
     state->stack_limit,
     str,
@@ -330,10 +378,11 @@ static nk_error_t dfa_search(
   size_t end;
   ink_dfa_result_t result;
   state->engines_used |= ENGINE_BIT(INK_ENGINE_DFA);
+  ink_dfa_t* d = dfas(state);
   nk_error_t err = ink_dfa_search(
     prog,
-    &state->dfas[0],
-    &state->dfas[1],
+    &d[0],
+    &d[1],
     &state->check,
     state->dfa_limit,
     str,
@@ -890,7 +939,7 @@ static nk_error_t back_by_dfa(back_cursor_t* c, size_t* pos, bool* none) {
   size_t begin;
   ink_dfa_result_t result;
   nk_error_t err =
-    ink_dfa_last_begin(c->prog, &st->dfas[1], &st->check, st->dfa_limit, c->str, c->len, *pos, &begin, &result);
+    ink_dfa_last_begin(c->prog, &dfas(st)[1], &st->check, st->dfa_limit, c->str, c->len, *pos, &begin, &result);
   if (err != NK_SUCCESS || result == INK_DFA_GAVE_UP) {
     return err;
   }
