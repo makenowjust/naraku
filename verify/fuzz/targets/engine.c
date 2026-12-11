@@ -348,7 +348,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   nk_match_t match = {.captures = captures, .tried_at = 0};
   nk_match_t at_match = {.captures = at_captures, .tried_at = 0};
   bool matched;
-  err = nk_search(prog, &settings, NULL, &state, cache, str, len, start, &match, &matched);
+  err = nk_search(prog, &settings, &state, cache, str, len, start, &match, &matched);
   CHECK(
     err == NK_SUCCESS || err == NK_ERR_MATCH_TIMEOUT || err == NK_ERR_MATCH_STACK_LIMIT_EXCEEDED ||
       err == NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED || err == NK_ERR_MEMORY_ALLOCATION_FAILED,
@@ -374,8 +374,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
       bool at_matched;
       nk_match_state_t at_state = {0};
       ink_match_state_set_memo_mode(&at_state, mode);
-      nk_error_t at_err =
-        ink_match_at(prog, &settings, NULL, &at_state, cache, str, len, pos, start, &at_match, &at_matched);
+      nk_error_t at_err = ink_match_at(prog, &settings, &at_state, cache, str, len, pos, start, &at_match, &at_matched);
       nk_match_state_destroy(&at_state);
       if (at_err != NK_SUCCESS) {
         // A match from one position may stop where the search did not.
@@ -432,7 +431,7 @@ int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
       again == 0 || start >= len ? start : start + nk_scheme_next(te->encoding->scheme, str + start, len - start).len;
     bool again_matched;
     nk_error_t again_err =
-      ink_search_again(prog, &settings, NULL, &state, cache, str, len, from, start, &at_match, &again_matched);
+      ink_search_again(prog, &settings, &state, cache, str, len, from, start, &at_match, &again_matched);
     CHECK(
       again_err == NK_SUCCESS || again_err == NK_ERR_MATCH_TIMEOUT || again_err == NK_ERR_MATCH_STACK_LIMIT_EXCEEDED ||
         again_err == NK_ERR_MATCH_MEMO_LIMIT_EXCEEDED || again_err == NK_ERR_MEMORY_ALLOCATION_FAILED,

@@ -35,7 +35,7 @@ static void check_search(const nk_program_t* prog, size_t begin, const char* nam
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched = false;
     CHECK_EQ(
-      nk_search(prog, NULL, NULL, &state, cache, (const uint8_t*)"xxa", 3, 0, &match, &matched),
+      nk_search(prog, NULL, &state, cache, (const uint8_t*)"xxa", 3, 0, &match, &matched),
       NK_SUCCESS,
       "%s",
       name

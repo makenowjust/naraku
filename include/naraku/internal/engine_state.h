@@ -178,7 +178,6 @@ typedef struct {
 
 struct ink_match_state {
   const nk_program_t* program;
-  nk_program_cache_t* program_cache;
   /** NULL until a matching first needs it. */
   ink_match_extra_t* extra;
   /** Each stack is in the frame of the virtual machine (`in_frame`) until it grows; NULL out of it. */
@@ -202,7 +201,6 @@ struct ink_match_state {
   /** Whether the matching has upgraded and starts again after the fast compile reached its places too often. */
   bool memo_from_start;
   bool upgraded;
-  bool owns_program_cache;
   uint8_t in_frame;
 };
 
@@ -225,8 +223,6 @@ nk_error_t ink_match_state_grow(ink_match_state_t* state, void** items, size_t* 
 /** The stacks begin in `stacks` until `ink_match_state_end_stacks`, which the frame outlives. */
 void ink_match_state_begin_stacks(ink_match_state_t* state, ink_vm_stacks_t* stacks);
 void ink_match_state_end_stacks(ink_match_state_t* state);
-
-nk_error_t ink_match_state_program_cache(ink_match_state_t* state, nk_program_cache_t** out);
 
 nk_error_t ink_match_state_make_extra(ink_match_state_t* state);
 

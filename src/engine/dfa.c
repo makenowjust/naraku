@@ -1019,7 +1019,7 @@ static nk_error_t backward(
 
 nk_error_t ink_dfa_search(
   const ink_program_body_t* prog,
-  nk_program_cache_t* cache,
+  ink_program_cache_t* cache,
   ink_dfa_work_t* work,
   ink_interrupt_point_t* interrupt_point,
   const uint8_t* str,

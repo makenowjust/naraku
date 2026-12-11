@@ -416,7 +416,7 @@ static nk_error_t try_from(pike_t* p, int l, size_t pos) {
 nk_error_t ink_pike_search(
   const ink_program_body_t* prog,
   ink_pike_buffers_t* buf,
-  nk_program_cache_t* cache,
+  ink_program_cache_t* cache,
   ink_interrupt_point_t* interrupt_point,
   size_t stack_limit,
   const uint8_t* str,

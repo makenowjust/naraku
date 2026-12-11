@@ -85,7 +85,7 @@ static inline uint32_t ink_class_of_code(const ink_program_body_t* prog, uint32_
 nk_error_t ink_pike_search(
   const ink_program_body_t* prog,
   ink_pike_buffers_t* buf,
-  nk_program_cache_t* cache,
+  ink_program_cache_t* cache,
   ink_interrupt_point_t* interrupt_point,
   size_t stack_limit,
   const uint8_t* str,
@@ -168,7 +168,7 @@ void ink_dfa_work_free(ink_dfa_work_t* work);
 #define INK_DFA_ABSENCE_REVERSE 3
 #define INK_DFA_ROLES 4
 
-struct nk_program_cache {
+struct ink_program_cache {
   ink_dfa_t dfas[INK_DFA_ROLES];
   ink_pike_classes_t classes;
 };
@@ -185,7 +185,7 @@ typedef enum {
  */
 nk_error_t ink_dfa_search(
   const ink_program_body_t* prog,
-  nk_program_cache_t* cache,
+  ink_program_cache_t* cache,
   ink_dfa_work_t* work,
   ink_interrupt_point_t* interrupt_point,
   const uint8_t* str,

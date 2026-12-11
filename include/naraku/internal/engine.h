@@ -505,6 +505,8 @@ struct ink_program_body {
   uint16_t ascii_classes[];
 };
 
+typedef struct ink_program_cache ink_program_cache_t;
+
 struct nk_program {
   const nk_encoding_t* enc;
   size_t num_captures;
@@ -523,6 +525,8 @@ struct nk_program {
   void* full_compile_source;
   /** The ticks that the matchings by a fast compile have taken. */
   size_t accumulated_ticks;
+  /** NULL until a matching first needs it. */
+  ink_program_cache_t* cache;
 };
 
 static inline const uint8_t* ink_str_bytes(const ink_program_body_t* prog, size_t i) {
@@ -565,6 +569,16 @@ static inline size_t ink_program_accumulated_ticks(const nk_program_t* prog) {
 /** The body that a matching of `prog` begins by. */
 static inline const ink_program_body_t* ink_program_body(const nk_program_t* prog) {
   return prog->body;
+}
+
+nk_error_t ink_program_make_cache(const nk_program_t* prog);
+
+void ink_program_cache_free(ink_program_cache_t* cache);
+
+static inline nk_error_t ink_program_cache_of(const nk_program_t* prog, ink_program_cache_t** out) {
+  nk_error_t err = prog->cache != NULL ? NK_SUCCESS : ink_program_make_cache(prog);
+  *out = prog->cache;
+  return err;
 }
 
 size_t ink_insn_count(void);
@@ -626,7 +640,6 @@ const char* ink_nfa_op_name(size_t op);
 nk_error_t ink_search_again(
   const nk_program_t* prog,
   const nk_match_settings_t* settings,
-  nk_program_cache_t* program_cache,
   nk_match_state_t* state,
   nk_encoding_cache_t* cache,
   const uint8_t* str,
@@ -641,7 +654,6 @@ nk_error_t ink_search_again(
 nk_error_t ink_match_at(
   const nk_program_t* prog,
   const nk_match_settings_t* settings,
-  nk_program_cache_t* program_cache,
   nk_match_state_t* state,
   nk_encoding_cache_t* cache,
   const uint8_t* str,

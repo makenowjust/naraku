@@ -1308,6 +1308,7 @@ ink_program_body_t* ink_program_release_body(nk_program_t* prog) {
   if (prog->full_compile_ops != NULL) {
     prog->full_compile_ops->free(prog->full_compile_source);
   }
+  ink_program_cache_free(prog->cache);
   NARAKU_XFREE_SIZED(prog, sizeof(nk_program_t));
   return body;
 }
@@ -1359,6 +1360,7 @@ void nk_program_free(nk_program_t* program) {
     if (program->full_compile_ops != NULL) {
       program->full_compile_ops->free(program->full_compile_source);
     }
+    ink_program_cache_free(program->cache);
     NARAKU_XFREE_SIZED(program, sizeof(nk_program_t));
   }
 }
