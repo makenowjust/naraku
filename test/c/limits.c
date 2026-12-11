@@ -145,7 +145,8 @@ static void test_max_nfa_size_setting(const void* arg) {
   check_max_nfa_size_setting("(**max_nfa_size=2097152)a", NK_DEFAULT_MAX_NFA_SIZE, 2097152, NK_DEFAULT_MAX_NFA_SIZE);
 }
 
-static void check_max_program_cache_size_setting(const char* pattern, size_t host_limit, size_t specified, size_t limit) {
+static void
+check_max_program_cache_size_setting(const char* pattern, size_t host_limit, size_t specified, size_t limit) {
   size_t offset = offsetof(nk_pattern_limits_t, max_program_cache_size);
   check_size_setting(pattern, NK_EXECUTION_SETTING_MAX_PROGRAM_CACHE_SIZE, offset, host_limit, specified, limit);
 }
