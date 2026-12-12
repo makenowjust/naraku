@@ -942,11 +942,12 @@ size_t ink_teddy_rfind(
 // ============================================================================
 
 static inline bool sets_at(const uint8_t* sets, size_t n, const uint8_t* p) {
-  size_t i = 0;
-  while (i < n && ((sets[32 * i + (p[i] >> 3)] >> (p[i] & 7)) & 1) != 0) {
-    i++;
+  for (const uint8_t* end = p + n; p < end; p++, sets += 32) {
+    if (((sets[*p >> 3] >> (*p & 7)) & 1) == 0) {
+      return false;
+    }
   }
-  return i == n;
+  return true;
 }
 
 // The search of pairs reads fewer positions than a block one by one, which
