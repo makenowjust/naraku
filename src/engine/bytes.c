@@ -1,10 +1,17 @@
-// The searches of bytes for the prefilters, by SIMD where it is the baseline of
-// the target. A search reads no byte past the range that the caller gives.
-// The scalar versions are always compiled for the tests.
+// The searches of bytes and of the needles for the prefilters, by SIMD where it
+// is the baseline of the target. A search reads no byte past the range that the
+// caller gives. The scalar versions are always compiled for the tests.
 
 #include <naraku/internal/engine_bytes.h>
+#include <naraku/internal/engine_prefilter.h>
 
 #include <string.h>
+
+#if defined(__GNUC__) || defined(__clang__)
+#define BYTES_NOINLINE __attribute__((noinline))
+#else
+#define BYTES_NOINLINE
+#endif
 
 #if !defined(NARAKU_NO_SIMD) && (defined(__x86_64__) || defined(_M_X64))
 #define SIMD_SSE2 1
@@ -221,6 +228,10 @@ size_t ink_find_byte3(const uint8_t* str, size_t len, size_t from, uint8_t b1, u
 }
 
 #if defined(SIMD_SSE2)
+static inline __m128i sse2_splat(uint8_t b) {
+  return _mm_shuffle_epi32(_mm_cvtsi32_si128((int)(UINT32_C(0x01010101) * b)), 0);
+}
+
 static inline __m128i sse2_pair_block(const uint8_t* p, size_t k1, __m128i v1, size_t k2, __m128i v2) {
   __m128i x1 = _mm_loadu_si128((const __m128i*)(const void*)(p + k1));
   __m128i x2 = _mm_loadu_si128((const __m128i*)(const void*)(p + k2));
@@ -242,8 +253,8 @@ find_pair(const uint8_t* str, size_t from, size_t end, size_t k1, uint8_t b1, si
   // positions go one block at a time, for a pair near `from`.
   size_t near = end - at > 256 ? at + 256 : end;
 #if defined(SIMD_SSE2)
-  const __m128i v1 = _mm_set1_epi8((char)b1);
-  const __m128i v2 = _mm_set1_epi8((char)b2);
+  const __m128i v1 = sse2_splat(b1);
+  const __m128i v2 = sse2_splat(b2);
   while (near - at >= 16) {
     uint32_t mask = (uint32_t)_mm_movemask_epi8(sse2_pair_block(str + at, k1, v1, k2, v2));
     if (mask != 0) {
@@ -922,4 +933,181 @@ size_t ink_teddy_rfind(
 #else
   return ink_teddy_rfind_scalar(teddy, lits, str, len, from, upto);
 #endif
+}
+
+// ============================================================================
+//
+// The needles of the prefilters
+//
+// ============================================================================
+
+static inline bool sets_at(const uint8_t* sets, size_t n, const uint8_t* p) {
+  size_t i = 0;
+  while (i < n && ((sets[32 * i + (p[i] >> 3)] >> (p[i] & 7)) & 1) != 0) {
+    i++;
+  }
+  return i == n;
+}
+
+static inline bool needle_at(const uint8_t* str, size_t at, const uint8_t* s_bytes, size_t n, bool sets) {
+  return sets ? sets_at(s_bytes, n, str + at) : memcmp(str + at, s_bytes, n) == 0;
+}
+
+static BYTES_NOINLINE size_t needle_find_pair_long(
+  ink_prefilter_cursor_t* cur,
+  const uint8_t* str,
+  size_t end,
+  size_t at,
+  const uint8_t* s_bytes,
+  size_t n,
+  bool sets,
+  size_t k1,
+  uint8_t b1,
+  size_t k2,
+  uint8_t b2
+) {
+  ink_pair_scan_t scan = ink_pair_scan_begin(at);
+  while (at < end) {
+    size_t piece = ink_scan_end(cur, at, end);
+    size_t next;
+    if (k1 == k2) {
+      const uint8_t* found = memchr(str + at + k1, b1, piece - at);
+      next = found == NULL ? piece : (size_t)(found - str) - k1;
+    } else {
+      next = ink_find_pair_adaptive(&scan, str, at, piece, k1, b1, k2, b2);
+    }
+    bool candidate = next < piece;
+    if (!ink_scan_count(cur, at, next + candidate)) {
+      return SIZE_MAX;
+    }
+    if (candidate && needle_at(str, next, s_bytes, n, sets)) {
+      return next;
+    }
+    at = next + candidate;
+  }
+  return SIZE_MAX;
+}
+
+NARAKU_INLINE size_t needle_scan(
+  const uint8_t* str,
+  size_t at,
+  size_t end,
+  const uint8_t* s_bytes,
+  size_t n,
+  bool sets,
+  size_t k1,
+  uint8_t b1,
+  size_t k2,
+  uint8_t b2,
+  bool pair
+) {
+  for (;;) {
+    if (pair) {
+      at = find_pair(str, at, end, k1, b1, k2, b2);
+    } else {
+      const uint8_t* found = memchr(str + at + k1, b1, end - at);
+      at = found == NULL ? end : (size_t)(found - str) - k1;
+    }
+    if (at == end || needle_at(str, at, s_bytes, n, sets)) {
+      return at;
+    }
+    at++;
+  }
+}
+
+NARAKU_INLINE size_t needle_find_pair(
+  ink_prefilter_cursor_t* cur,
+  const uint8_t* str,
+  size_t len,
+  size_t at,
+  const uint8_t* s_bytes,
+  size_t n,
+  bool sets,
+  size_t k1,
+  uint8_t b1,
+  size_t k2,
+  uint8_t b2
+) {
+  if (at > len || len - at < n) {
+    return SIZE_MAX;
+  }
+  size_t end = len - n + 1;
+  if (end - at >= cur->scan_left || (k1 != k2 && end - at > INK_PAIR_START_SPAN)) {
+    return needle_find_pair_long(cur, str, end, at, s_bytes, n, sets, k1, b1, k2, b2);
+  }
+  size_t found = k1 == k2 ? needle_scan(str, at, end, s_bytes, n, sets, k1, b1, k2, b2, false)
+                          : needle_scan(str, at, end, s_bytes, n, sets, k1, b1, k2, b2, true);
+  cur->scan_left -= found + (found < end) - at;
+  return found < end ? found : SIZE_MAX;
+}
+
+size_t ink_needle_find(
+  const ink_program_body_t* prog,
+  ink_prefilter_cursor_t* cur,
+  const uint8_t* str,
+  size_t len,
+  size_t from
+) {
+  const ink_prefilter_t* pf = &prog->prefilter;
+  const ink_str_t* s = &prog->strs[pf->str];
+  const uint8_t* s_bytes = ink_str_bytes(prog, pf->str);
+  size_t at = from;
+  if (pf->kind == INK_PREFILTER_LITERAL) {
+    size_t k1 = pf->offset;
+    size_t k2 = pf->offset2;
+    return needle_find_pair(cur, str, len, at, s_bytes, s->len, false, k1, s_bytes[k1], k2, s_bytes[k2]);
+  }
+  if (pf->kind == INK_PREFILTER_LITERALS) {
+    // A piece is searched with the bytes of the longest literal after it, so
+    // that a literal that begins in it is found whole.
+    while (at < len) {
+      size_t piece = ink_scan_end(cur, at, len);
+      size_t window = len - piece > UINT8_MAX ? piece + UINT8_MAX : len;
+      size_t found = ink_teddy_find(prog->prefilter_needle.teddy, s_bytes, str, window, at);
+      if (found < piece) {
+        return ink_scan_count(cur, at, found + 1) ? found : SIZE_MAX;
+      }
+      if (!ink_scan_count(cur, at, piece)) {
+        return SIZE_MAX;
+      }
+      at = piece;
+    }
+    return SIZE_MAX;
+  }
+  // INK_PREFILTER_SETS
+  size_t n = s->len / 32;
+  const uint8_t* sets = s_bytes;
+  if (pf->offset < n) {
+    return needle_find_pair(
+      cur,
+      str,
+      len,
+      at,
+      sets,
+      n,
+      true,
+      pf->offset,
+      prog->prefilter_pair[0],
+      pf->offset2,
+      prog->prefilter_pair[1]
+    );
+  }
+  size_t counted = at;
+  while (at <= len && len - at >= n) {
+    if (at - counted >= cur->scan_left) {
+      if (!ink_scan_count(cur, counted, at)) {
+        return SIZE_MAX;
+      }
+      counted = at;
+    }
+    if (sets_at(sets, n, str + at)) {
+      return ink_scan_count(cur, counted, at) ? at : SIZE_MAX;
+    }
+    if (len - at == n) {
+      break;
+    }
+    at += prog->prefilter_needle.shift[str[at + n]];
+  }
+  (void)ink_scan_count(cur, counted, at);
+  return SIZE_MAX;
 }
