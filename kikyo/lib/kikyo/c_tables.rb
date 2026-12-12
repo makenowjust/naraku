@@ -26,6 +26,8 @@ module Kikyo
         next if Types.scalar?(type)
 
         hash_function(out, type) if hashed.include?(type)
+        next if type.is_a?(Types::Bits)
+
         equal_function(out, type) if hashed.include?(type) || compared.include?(type)
       end
       keys.each { key_functions(out, it) }
@@ -131,6 +133,10 @@ module Kikyo
       out.function_head('static inline uint64_t', Call.new("#{stem(type)}_hash", params), ' {')
       out.indented do
         case type
+        when Types::Bits
+          out.line("for (size_t i = 0; i < #{type.words}; i++) {")
+          out.indented { out.line('hash = ink_compiler_hash_mix(hash, value.words[i]);') }
+          out.line('}')
         when Types::Array
           out.line('hash = ink_compiler_hash_mix(hash, (uint64_t)value->len);')
           if type.elem == Types::INTS.fetch(:u8)

@@ -217,7 +217,7 @@ module Kikyo
 
     def self.hashable?(type)
       case type
-      when Int, Enum, Str then true
+      when Int, Enum, Str, Bits then true
       when Simple then type == BOOL
       when Tuple, Record then type.types.all? { hashable?(it) }
       when Array then hashable?(type.elem)
