@@ -1107,9 +1107,7 @@ module Naraku
           sets.size.times do |i|
             first = i if single?(sets[i]) && (first == none || byte_rank(sets[i]) < byte_rank(sets[first]))
           end
-          if first == none || byte_rank(sets[first]) > MAX_ANCHOR_RANK
-            return [Internal::PREFILTER_SETS, str, none, none, min_distance, max_distance]
-          end
+          return [Internal::PREFILTER_SETS, str, none, none, min_distance, max_distance] if first == none || byte_rank(sets[first]) > MAX_ANCHOR_RANK
 
           second = first
           sets.size.times do |i|

@@ -1253,8 +1253,7 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   // not read backward, and a matching that records groups, which the virtual
   // machine would find again.
   bool dfa = prog->alphabet.num_classes > 0;
-  bool backward =
-    prog->reverse_nfa.num_states > 0 && (prog->scheme_flags & NK_SCHEME_FLAG_SELF_SYNC) != 0;
+  bool backward = prog->reverse_nfa.num_states > 0 && (prog->scheme_flags & NK_SCHEME_FLAG_SELF_SYNC) != 0;
   prog->auto_dfa_search = dfa && backward && prog->search_next != INK_SEARCH_NEXT_SKIP;
   prog->auto_dfa_match = dfa && !prog->nfa_saves;
   prog->has_levels = false;
