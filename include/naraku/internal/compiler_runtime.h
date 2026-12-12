@@ -261,4 +261,9 @@ static inline void ink_compiler_slots_put(ink_compiler_slots_t* slots, uint64_t 
  */
 bool ink_compiler_slots_reserve(ink_compiler_t* compiler, ink_arena_t* arena, ink_compiler_slots_t* slots, size_t len);
 
+#define INK_PEEK_TABLE_LEN 257
+
+size_t
+ink_peek_table(const uint64_t* first, size_t first_len, const uint64_t* rest, size_t rest_len, uint8_t* out_table);
+
 #endif  // NARAKU_INTERNAL_COMPILER_RUNTIME_H

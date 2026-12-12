@@ -74,12 +74,6 @@ static size_t ink_lowering_peek_table(
   ink_first_bytes_byte_set_t a,
   ink_first_bytes_byte_set_t b
 );
-static ink_u8_array_t* ink_lowering_table_bytes(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_first_bytes_byte_set_t a,
-  ink_first_bytes_byte_set_t b
-);
 static size_t ink_lowering_peek_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self, size_t table);
 static ink_usize_optional_array_t*
 ink_lowering_rotated_loops(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self);
@@ -1272,44 +1266,18 @@ static size_t ink_lowering_peek_table(
   if (index < self->peek_tables.len) {
     cached = self->peek_tables.entries[index].value;
   } else {
-    ink_u8_array_t* table_bytes = ink_lowering_table_bytes(compiler, scratch, a, b);
-    cached = ink_ir_str(compiler, arena, self->ir, table_bytes);
+    ink_u8_array_t* peek_table = NULL;
+    uint8_t table[INK_PEEK_TABLE_LEN];
+    size_t count = ink_peek_table(a.words, 5, b.words, 5, table);
+    INK_ASSERT(count <= INK_PEEK_TABLE_LEN);
+    peek_table = ink_u8_array_from(compiler, scratch, table, count);
+    cached = ink_ir_str(compiler, arena, self->ir, peek_table);
     ink_lowering_peek_ways_to_usize_map_put_with_hash(compiler, arena, &self->peek_tables, key, hash, cached);
   }
   size_t value = cached;
   INK_ASSERT(value != SIZE_MAX);
   returned = value;
 leave:
-  ink_arena_release(scratch, scratch_mark);
-  return returned;
-}
-
-static ink_u8_array_t* ink_lowering_table_bytes(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_first_bytes_byte_set_t a,
-  ink_first_bytes_byte_set_t b
-) {
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  ink_u8_array_t* returned = NULL;
-  ink_u8_array_t* table = ink_u8_array_new_filled(compiler, scratch, 257, 0);
-  for (size_t byte = 0; byte < 257; byte++) {
-    uint8_t first_way = 0;
-    if (ink_first_bytes_byte_set_has_bit(a, byte)) {
-      first_way = 1;
-    } else {
-      first_way = 0;
-    }
-    uint8_t rest_way = 0;
-    if (ink_first_bytes_byte_set_has_bit(b, byte)) {
-      rest_way = 2;
-    } else {
-      rest_way = 0;
-    }
-    table->items[byte] = first_way | rest_way;
-  }
-  returned = ink_u8_array_dup(compiler, arena, table);
   ink_arena_release(scratch, scratch_mark);
   return returned;
 }

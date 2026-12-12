@@ -3961,6 +3961,20 @@ static inline ink_u8_array_t* ink_u8_array_new_capacity(ink_compiler_t* compiler
 }
 
 /**
+ * Makes a new array of the `len` items at `items` (copies of them).
+ */
+static inline ink_u8_array_t*
+ink_u8_array_from(ink_compiler_t* compiler, ink_arena_t* arena, const uint8_t* items, size_t len) {
+  ink_u8_array_t* result = ink_u8_array_new(compiler, arena);
+  if (len > 0) {
+    result->items = (uint8_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(uint8_t));
+    memcpy(result->items, items, len * sizeof(uint8_t));
+    result->len = len;
+  }
+  return result;
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline ink_tree_node_array_t* ink_tree_node_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {

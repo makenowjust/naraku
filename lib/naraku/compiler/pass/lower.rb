@@ -533,18 +533,7 @@ module Naraku
       def peek_table(a, b)
         return nil if (a & b) == FirstBytes::ANYTHING
 
-        @peek_tables[[a, b]] ||= @ir.str(table_bytes(a, b))
-      end
-
-      #: (FirstBytes::byte_set a, FirstBytes::byte_set b) -> String
-      def table_bytes(a, b)
-        table = Array.new(257, 0) #: Array[u8]
-        257.times do |byte|
-          first_way = a.anybits?(1 << byte) ? 1 : 0 #: u8
-          rest_way = b.anybits?(1 << byte) ? 2 : 0 #: u8
-          table[byte] = first_way | rest_way
-        end
-        table.pack('C*')
+        @peek_tables[[a, b]] ||= @ir.str(Internal.peek_table(a, b))
       end
 
       #: (usize? table) -> usize

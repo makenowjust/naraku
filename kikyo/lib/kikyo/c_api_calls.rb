@@ -120,6 +120,11 @@ module Kikyo
         when :cap then [stable(value(arg), Types::USIZE, 'cap')]
         when :pointer then [c_pointer(arg, input)]
         when :array
+          if arg.type.is_a?(Types::Bits)
+            bits = stable(value(arg), arg.type, 'bits')
+            next [text("#{operand(bits, PRIMARY)}.words"), text(arg.type.words.to_s)]
+          end
+
           array = deref(stable(value(arg), arg.type, 'array'))
           [text("#{array}items"), text("#{array}len")]
         when :bytes then c_bytes(arg).values_at(0, 1)

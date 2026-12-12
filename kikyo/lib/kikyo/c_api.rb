@@ -82,6 +82,7 @@ module Kikyo
         'nk_encoding_fold' => %w[out_codes NK_MAX_FOLD_LEN],
         'nk_encoding_unfold' => %w[out_codes NK_MAX_UNFOLD_LEN],
         'nk_encoding_unfold_prefixes' => %w[out_prefixes NK_MAX_UNFOLD_PREFIXES],
+        'ink_peek_table' => %w[out_table INK_PEEK_TABLE_LEN],
       }.freeze
 
       ARRAY_FIELD_LENGTHS = { 'nk_char_name_t' => %w[codes codes_len] }.freeze
@@ -268,7 +269,8 @@ module Kikyo
             target = type.target
             if param.name == fixed_param
               elem = mapping.value_type(target)
-              outputs << Output.new(kind: :fixed, param:, type: Types::Array.new(elem), elem:, cap: nil, fixed: fixed_macro)
+              array = elem == Types::INTS.fetch(:u8) ? Types::STRING : Types::Array.new(elem)
+              outputs << Output.new(kind: :fixed, param:, type: array, elem:, cap: nil, fixed: fixed_macro)
             elsif after&.name == 'cap' && after.type.name == 'size_t' && !after.type.pointer?
               elem = mapping.value_type(target)
               raise Unsupported, "#{where} has a capacity: it is of integers or structs" if elem.is_a?(Types::FixedArray)
