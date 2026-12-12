@@ -565,6 +565,9 @@ module Kikyo
 
     def quantified(array, name, node)
       block = node.block
+      args = node.arguments&.arguments || []
+      return quantified_kind(array, name, args[0], node) if block.nil? && args.size == 1
+
       raise error(node, "#{name} of the subset takes a block") unless block.is_a?(Prism::BlockNode)
 
       @scopes.push({})
@@ -577,6 +580,19 @@ module Kikyo
       IR::Quantified.new(QUANTIFIERS.fetch(name), array, locals, condition(stmts[0]), node)
     ensure
       @scopes.pop if block.is_a?(Prism::BlockNode)
+    end
+
+    # `any?(Klass)` of an array of a union, as `any? { it.is_a?(Klass) }`.
+    def quantified_kind(array, name, klass, node)
+      union = union_of(array.type.elem)
+      raise error(node, "#{name} of the subset takes a block or a class of a union") if union.nil?
+
+      @scopes.push({})
+      local = declare_param(:it, array.type.elem)
+      cond = IR::IsA.new(IR::LocalRef.new(local, node), class_of(klass, union), node)
+      IR::Quantified.new(QUANTIFIERS.fetch(name), array, [local], cond, node)
+    ensure
+      @scopes.pop if union
     end
 
     # An operand that may be negative (a difference) is asserted not to be, as a `u64`.

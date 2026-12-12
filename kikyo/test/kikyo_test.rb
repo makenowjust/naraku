@@ -960,6 +960,30 @@ class KikyoTest < Minitest::Test
                        'ink_sample_bits_has_bit(set, 3);'
   end
 
+  def test_hashes_keyed_by_sets_of_bits
+    header, = translate(<<~RUBY, declarations: <<~TYPES)
+      #: (Hash[pair, u32] counts, bits a, bits b) -> u32
+      def count(counts, a, b) = counts[[a, b]] ||= 1
+    RUBY
+      # @rbs!
+      #   %a{bits: 130}
+      #   type bits = Integer
+      #
+      #   %a{fields: first second}
+      #   type pair = [bits, bits]
+    TYPES
+    assert_includes header, <<~C
+      static inline uint64_t ink_sample_bits_hash(uint64_t hash, ink_sample_bits_t value) {
+        for (size_t i = 0; i < 3; i++) {
+          hash = ink_compiler_hash_mix(hash, value.words[i]);
+        }
+        return hash;
+      }
+    C
+    assert_includes header, 'return ink_sample_bits_equal(left.first, right.first) && ink_sample_bits_equal(left.second, right.second);'
+    assert_equal 1, header.scan('static inline bool ink_sample_bits_equal(').size
+  end
+
   def test_computed_constants_and_strings
     header, c = translate(<<~'RUBY')
       FRACTION_BITS = 30 #: usize
@@ -1330,6 +1354,17 @@ class KikyoTest < Minitest::Test
     C
     assert_includes c, "if (s.tag != INK_SAMPLE_SHAPE_PAIR) {\n      continue;\n    }\n"
     assert_includes c, 'sum += s.as.pair.left;'
+  end
+
+  def test_quantifiers_of_a_class_of_a_union
+    _, c = translate(<<~RUBY, declarations: SHAPES)
+      #: (Array[shape] shapes) -> bool
+      def pairs?(shapes) = shapes.any?(Pair) && !shapes.all?(Leaf)
+    RUBY
+    assert_includes c, "if (item.tag == INK_SAMPLE_SHAPE_PAIR) {\n      found = true;\n      break;\n    }"
+    assert_includes c, "if (item.tag != INK_SAMPLE_SHAPE_LEAF) {\n        all = false;\n        break;\n      }"
+    error = assert_raises(Kikyo::Error) { translate("#: (Array[u32] codes) -> bool\ndef f(codes) = codes.any?(Pair)\n") }
+    assert_includes error.message, 'any? of the subset takes a block or a class of a union'
   end
 
   def test_values_or_nil

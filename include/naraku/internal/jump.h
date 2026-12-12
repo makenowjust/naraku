@@ -17,8 +17,13 @@
 #else
 #include <setjmp.h>
 #define NARAKU_XJMP_BUF jmp_buf
+#ifdef __APPLE__
+#define NARAKU_XSETJMP(env) _setjmp(env)
+#define NARAKU_XLONGJMP(env, val) _longjmp((env), (val))
+#else
 #define NARAKU_XSETJMP(env) setjmp(env)
 #define NARAKU_XLONGJMP(env, val) longjmp((env), (val))
+#endif
 #endif
 
 #endif  // NARAKU_INTERNAL_JUMP_H
