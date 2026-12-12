@@ -84,8 +84,16 @@ static void free_states(ink_dfa_t* d) {
   d->initial_row = UNKNOWN;
 }
 
+static size_t initials_per_root(const ink_dfa_t* d) {
+  return ((size_t)d->num_classes + 1) << ((d->key_mask & CTX_BEGIN_MATCHING) != 0);
+}
+
 static void reset(ink_dfa_t* d) {
   free_states(d);
+  if (d->initial_rows != NULL) {
+    NARAKU_XFREE_SIZED(d->initial_roots, d->num_initial_roots * sizeof(uint32_t));
+    NARAKU_XFREE_SIZED(d->initial_rows, d->num_initial_roots * initials_per_root(d) * sizeof(uint32_t));
+  }
   if (d->prog != NULL) {
     NARAKU_XFREE_SIZED(d->class_bits, d->num_classes * sizeof(uint32_t));
   }
@@ -750,16 +758,59 @@ initial(ink_dfa_t* d, search_t* x, size_t read, uint32_t ctx, uint32_t root, uin
   return err;
 }
 
-static void initial_found(const ink_dfa_t* d, uint32_t ctx, uint32_t root, uint32_t* out, bool* fits) {
-  if (d->initial_row != UNKNOWN && d->initial_ctx == ctx && d->initial_root == root) {
-    *fits = true;
-    *out = d->initial_row;
-    return;
+static nk_error_t make_initials(ink_dfa_t* d, const uint32_t* roots, size_t num_roots, bool* fits) {
+  bool matching = (d->key_mask & CTX_BEGIN_MATCHING) != 0;
+  size_t per_root = initials_per_root(d);
+  *fits = num_roots <= SIZE_MAX / sizeof(uint32_t) / (per_root + 1) &&
+          within_limit(d, num_roots * (per_root + 1) * sizeof(uint32_t));
+  if (!*fits || num_roots == 0) {
+    return NK_SUCCESS;
   }
-  size_t at;
-  uint32_t index = DEAD;
-  *fits = find(d, ctx, &root, 1, hash_of(ctx, &root, 1), &at, &index);
-  *out = index << d->shift;
+  uint32_t* initial_roots = NARAKU_XMALLOC(num_roots * sizeof(uint32_t));
+  uint32_t* rows = NARAKU_XMALLOC(num_roots * per_root * sizeof(uint32_t));
+  if (initial_roots == NULL || rows == NULL) {
+    NARAKU_XFREE_SIZED(initial_roots, num_roots * sizeof(uint32_t));
+    NARAKU_XFREE_SIZED(rows, num_roots * per_root * sizeof(uint32_t));
+    return NK_ERR_MEMORY_ALLOCATION_FAILED;
+  }
+  memcpy(initial_roots, roots, num_roots * sizeof(uint32_t));
+  for (size_t r = 0; r < num_roots; r++) {
+    for (size_t i = 0; i < per_root; i++) {
+      size_t context = matching ? i >> 1 : i;
+      uint32_t ctx = context < d->num_classes ? d->class_bits[context] & d->key_mask : 0;
+      if (matching && (i & 1) != 0) {
+        ctx |= CTX_BEGIN_MATCHING;
+      }
+      size_t at;
+      uint32_t index;
+      rows[r * per_root + i] =
+        find(d, ctx, &roots[r], 1, hash_of(ctx, &roots[r], 1), &at, &index) ? index << d->shift : UNKNOWN;
+    }
+  }
+  d->initial_roots = initial_roots;
+  d->num_initial_roots = num_roots;
+  d->initial_rows = rows;
+  d->bytes += num_roots * (per_root + 1) * sizeof(uint32_t);
+  return NK_SUCCESS;
+}
+
+static const uint32_t* initials_of(const ink_dfa_t* d, uint32_t root) {
+  for (size_t r = 0; r < d->num_initial_roots; r++) {
+    if (d->initial_roots[r] == root) {
+      return d->initial_rows + r * initials_per_root(d);
+    }
+  }
+  return NULL;
+}
+
+static void
+initial_read(const ink_dfa_t* d, const uint32_t* initials, uint32_t context, bool matching, uint32_t* out, bool* fits) {
+  *out = UNKNOWN;
+  if (initials != NULL) {
+    size_t i = (d->key_mask & CTX_BEGIN_MATCHING) != 0 ? (size_t)context << 1 | matching : context;
+    *out = initials[i];
+  }
+  *fits = *out != UNKNOWN;
 }
 
 // ============================================================================
@@ -801,10 +852,14 @@ static inline uint32_t class_at(const ink_program_body_t* prog, search_t* x, siz
 
 // The assertions read the character before `pos` from the head of its last
 // byte.
-static uint32_t bits_before(const ink_dfa_t* d, search_t* x, size_t pos) {
+static uint32_t class_before(const ink_dfa_t* d, search_t* x, size_t pos) {
   size_t head = nk_scheme_char_head_inline(x->s, x->str, x->len, pos - 1);
   size_t clen;
-  return d->class_bits[class_at(d->prog, x, head, &clen)];
+  return class_at(d->prog, x, head, &clen);
+}
+
+static uint32_t bits_before(const ink_dfa_t* d, search_t* x, size_t pos) {
+  return d->class_bits[class_before(d, x, pos)];
 }
 
 // The head of the last byte of the character may be another character in an
@@ -859,24 +914,28 @@ NARAKU_INLINE nk_error_t forward_by(
     return NK_SUCCESS;
   }
   uint32_t ctx = 0;
-  if ((d->key_mask & ~CTX_BEGIN_MATCHING) != 0) {
-    ctx = (start == 0 ? d->class_bits[prog->alphabet.end] : bits_before(d, x, start)) & d->key_mask;
-  }
-  if (start == x->begin_of_matching) {
-    ctx |= CTX_BEGIN_MATCHING & d->key_mask;
-  }
   uint32_t cur;
   nk_error_t err = NK_SUCCESS;
+  const uint32_t* initials = NULL;
   if (stateless) {
-    initial_found(d, ctx, root, &cur, fits);
+    initials = initials_of(d, root);
+    uint32_t context = d->num_classes;
+    if ((d->key_mask & ~CTX_BEGIN_MATCHING) != 0) {
+      context = start == 0 ? prog->alphabet.end : class_before(d, x, start);
+    }
+    initial_read(d, initials, context, start == x->begin_of_matching, &cur, fits);
   } else {
+    if ((d->key_mask & ~CTX_BEGIN_MATCHING) != 0) {
+      ctx = (start == 0 ? d->class_bits[prog->alphabet.end] : bits_before(d, x, start)) & d->key_mask;
+    }
+    if (start == x->begin_of_matching) {
+      ctx |= CTX_BEGIN_MATCHING & d->key_mask;
+    }
     err = initial(d, x, 0, ctx, root, &cur, fits);
   }
   if (err != NK_SUCCESS || !*fits) {
     return err;
   }
-  uint32_t start_ctx = 0;
-  uint32_t start_row = UNKNOWN;
   const uint32_t* trans = d->trans;
   const uint16_t* ascii_classes = prog->ascii_classes;
   uint32_t end_class = prog->alphabet.end;
@@ -944,10 +1003,10 @@ NARAKU_INLINE nk_error_t forward_by(
         return x->cursor.err;
       }
       if (x->interrupt_point->reached != reached) {
-        uint32_t special_ctx = d->class_bits[c] & d->key_mask;
         if (stateless) {
-          initial_found(d, special_ctx, nfa_of(d)->search_start, &cur, fits);
+          initial_read(d, initials_of(d, nfa_of(d)->search_start), c, false, &cur, fits);
         } else {
+          uint32_t special_ctx = d->class_bits[c] & d->key_mask;
           err = initial(d, x, pos - start, special_ctx, nfa_of(d)->search_start, &cur, fits);
         }
         if (err != NK_SUCCESS || !*fits) {
@@ -967,17 +1026,13 @@ NARAKU_INLINE nk_error_t forward_by(
       }
       if (next != pos) {
         pos = next;
-        ctx = before_bits == 0 ? 0 : bits_before(d, x, pos) & d->key_mask;
         if (stateless) {
-          if (start_row == UNKNOWN || start_ctx != ctx) {
-            initial_found(d, ctx, root, &start_row, fits);
-            if (!*fits) {
-              return NK_SUCCESS;
-            }
-            start_ctx = ctx;
+          initial_read(d, initials, before_bits == 0 ? d->num_classes : class_before(d, x, pos), false, &cur, fits);
+          if (!*fits) {
+            return NK_SUCCESS;
           }
-          cur = start_row;
         } else {
+          ctx = before_bits == 0 ? 0 : bits_before(d, x, pos) & d->key_mask;
           if (d->start_row == UNKNOWN || d->start_ctx != ctx) {
             if ((err = initial(d, x, pos - start, ctx, root, &cur, fits)) != NK_SUCCESS || !*fits) {
               return err;
@@ -1018,15 +1073,19 @@ NARAKU_INLINE nk_error_t backward_by(
   const uint8_t* str = x->str;
   size_t len = x->len;
   size_t clen;
-  uint32_t ctx = 0;
-  if (d->key_mask != 0) {
-    ctx = d->class_bits[end == len ? prog->alphabet.end : class_at(prog, x, end, &clen)] & d->key_mask;
-  }
   uint32_t cur;
   nk_error_t err = NK_SUCCESS;
   if (stateless) {
-    initial_found(d, ctx, root, &cur, fits);
+    uint32_t context = d->num_classes;
+    if (d->key_mask != 0) {
+      context = end == len ? prog->alphabet.end : class_at(prog, x, end, &clen);
+    }
+    initial_read(d, initials_of(d, root), context, false, &cur, fits);
   } else {
+    uint32_t ctx = 0;
+    if (d->key_mask != 0) {
+      ctx = d->class_bits[end == len ? prog->alphabet.end : class_at(prog, x, end, &clen)] & d->key_mask;
+    }
     err = initial(d, x, 0, ctx, root, &cur, fits);
   }
   if (err != NK_SUCCESS || !*fits) {
@@ -1336,6 +1395,9 @@ nk_error_t ink_dfa_complete(
         err = transition(d, &x, 0, &cur, c, &t, fits);
       }
     }
+  }
+  if (err == NK_SUCCESS && *fits) {
+    err = make_initials(d, roots, num_roots, fits);
   }
   ink_dfa_work_free(&work);
   if (err != NK_SUCCESS || !*fits) {

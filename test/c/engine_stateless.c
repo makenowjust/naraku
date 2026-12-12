@@ -154,6 +154,7 @@ typedef struct {
   void* pool[INK_DFA_ROLES];
   void* table[INK_DFA_ROLES];
   void* class_bits[INK_DFA_ROLES];
+  void* initial_rows[INK_DFA_ROLES];
   void* rows;
   void* slots;
 } snapshot_t;
@@ -164,6 +165,11 @@ static size_t states_bytes(const ink_dfa_t* d) {
 
 static size_t class_bits_bytes(const ink_dfa_t* d) {
   return d->prog != NULL ? d->num_classes * sizeof(uint32_t) : 0;
+}
+
+static size_t initial_rows_bytes(const ink_dfa_t* d) {
+  size_t per_root = ((size_t)d->num_classes + 1) << ((d->key_mask >> 31) & 1);
+  return d->initial_rows != NULL ? d->num_initial_roots * per_root * sizeof(uint32_t) : 0;
 }
 
 static size_t rows_bytes(const ink_pike_classes_t* c) {
@@ -186,6 +192,7 @@ static void take_snapshot(const nk_program_t* program, snapshot_t* s) {
     s->pool[r] = copy_of(d->pool, d->pool_cap * sizeof(uint32_t));
     s->table[r] = copy_of(d->table, d->table_cap * sizeof(uint32_t));
     s->class_bits[r] = copy_of(d->class_bits, class_bits_bytes(d));
+    s->initial_rows[r] = copy_of(d->initial_rows, initial_rows_bytes(d));
   }
   s->rows = copy_of(cache->classes.rows, rows_bytes(&cache->classes));
   s->slots = copy_of(cache->classes.slots, cache->classes.rows != NULL ? cache->classes.count * sizeof(uint32_t) : 0);
@@ -204,7 +211,8 @@ static bool same_as_snapshot(const nk_program_t* program, const snapshot_t* s) {
            same(s->trans[r], d->trans, d->trans_cap * sizeof(uint32_t)) &&
            same(s->pool[r], d->pool, d->pool_cap * sizeof(uint32_t)) &&
            same(s->table[r], d->table, d->table_cap * sizeof(uint32_t)) &&
-           same(s->class_bits[r], d->class_bits, class_bits_bytes(d));
+           same(s->class_bits[r], d->class_bits, class_bits_bytes(d)) &&
+           same(s->initial_rows[r], d->initial_rows, initial_rows_bytes(d));
   }
   const ink_pike_classes_t* c = &cache->classes;
   return kept && same(s->rows, c->rows, rows_bytes(c)) &&
@@ -218,6 +226,7 @@ static void free_snapshot(snapshot_t* s) {
     free(s->pool[r]);
     free(s->table[r]);
     free(s->class_bits[r]);
+    free(s->initial_rows[r]);
   }
   free(s->rows);
   free(s->slots);
@@ -353,24 +362,146 @@ static void test_without_caches(const void* arg) {
   nk_program_free(program);
 }
 
-static void test_fast_compile(const void* arg) {
-  (void)arg;
+static nk_program_t* compile_fast(const char* source) {
   nk_pattern_options_t options = nk_pattern_options_default();
   options.match_options.upgrade_len = SIZE_MAX;
   options.match_options.upgrade_ticks = SIZE_MAX;
-  nk_program_t* program = compile_with("(?:a|b)*a(?:a|b){3}", options);
-  if (program == NULL) {
+  return compile_with(source, options);
+}
+
+static void test_fast_compile(const void* arg) {
+  (void)arg;
+  nk_program_t* programs[NUM_CASES];
+  size_t fast = 0;
+  for (size_t i = 0; i < NUM_CASES; i++) {
+    programs[i] = compile_fast(CASES[i].pattern);
+    if (programs[i] != NULL) {
+      fast += ink_program_body(programs[i])->fast_compile;
+      CHECK(nk_program_complete(programs[i]), "/%s/: completed", CASES[i].pattern);
+      CHECK(nk_program_stateless(programs[i]), "/%s/: stateless", CASES[i].pattern);
+      CHECK(!ink_program_body(programs[i])->fast_compile, "/%s/: upgraded", CASES[i].pattern);
+      CHECK(programs[i]->fast_compile_body == NULL, "/%s/: the fast compile freed", CASES[i].pattern);
+    }
+  }
+  CHECK(fast > 0, "fast compiles");
+  CHECK_EQ(run_all(programs), 0, "the matchings after the completion");
+  for (size_t i = 0; i < NUM_CASES; i++) {
+    nk_program_free(programs[i]);
+  }
+}
+
+static void test_fast_compile_upgraded(const void* arg) {
+  (void)arg;
+  nk_program_t* program = compile_fast("(?:a|b)*a(?:a|b){3}");
+  if (program == NULL || !CHECK(ink_program_body(program)->fast_compile, "a fast compile")) {
+    nk_program_free(program);
     return;
   }
-  CHECK(ink_program_body(program)->fast_compile, "a fast compile");
-  CHECK(!nk_program_complete(program), "not completed before the upgrade");
-  CHECK(!nk_program_stateless(program), "not stateless before the upgrade");
-  CHECK_EQ(program->completion, INK_COMPLETION_NOT_TRIED, "tried again after the upgrade");
   nk_program_linear_time(program);
-  CHECK(!ink_program_body(program)->fast_compile, "upgraded");
-  CHECK(nk_program_complete(program), "completed after the upgrade");
-  CHECK(nk_program_stateless(program), "stateless after the upgrade");
+  CHECK(program->fast_compile_body != NULL, "upgraded with the fast compile kept");
+  CHECK(nk_program_complete(program), "completed");
+  CHECK(program->fast_compile_body == NULL, "the fast compile freed");
   nk_program_free(program);
+}
+
+static const ink_full_compile_ops_t* full_compile_ops;
+
+static nk_error_t
+failing_compile(const void* source, const nk_encoding_t* enc, nk_encoding_cache_t* cache, ink_program_body_t** out) {
+  (void)source;
+  (void)enc;
+  (void)cache;
+  *out = NULL;
+  return NK_ERR_MEMORY_ALLOCATION_FAILED;
+}
+
+static size_t failing_size(const void* source) {
+  return full_compile_ops->size(source);
+}
+
+static void failing_free(void* source) {
+  full_compile_ops->free(source);
+}
+
+static const ink_full_compile_ops_t failing_ops = {
+  .compile = failing_compile,
+  .size = failing_size,
+  .free = failing_free,
+};
+
+static void test_failed_upgrade(const void* arg) {
+  (void)arg;
+  nk_program_t* program = compile_fast("(?:a|b)*a(?:a|b){3}");
+  if (program == NULL || !CHECK(ink_program_body(program)->fast_compile, "a fast compile")) {
+    nk_program_free(program);
+    return;
+  }
+  full_compile_ops = program->full_compile_ops;
+  program->full_compile_ops = &failing_ops;
+  CHECK(!nk_program_complete(program), "not completed");
+  CHECK(!nk_program_stateless(program), "not stateless");
+  CHECK_EQ(program->completion, INK_COMPLETION_NOT_TRIED, "tried again");
+  CHECK(ink_program_body(program)->fast_compile, "not upgraded");
+  CHECK(program->cache == NULL, "no cache");
+  program->full_compile_ops = full_compile_ops;
+  CHECK(nk_program_complete(program), "completed by the next try");
+  CHECK(nk_program_stateless(program), "stateless by the next try");
+  nk_program_free(program);
+}
+
+#define CTX_BEGIN_MATCHING (UINT32_C(1) << 31)
+
+static uint32_t initial_by_states(const ink_dfa_t* d, uint32_t ctx, uint32_t root) {
+  for (size_t i = 1; i < d->num_states; i++) {
+    const ink_dfa_state_t* st = &d->states[i];
+    if (st->ctx == ctx && st->len == 1 && d->pool[st->at] == root) {
+      return (uint32_t)i << d->shift;
+    }
+  }
+  return UINT32_MAX;
+}
+
+static void test_initial_states(const void* arg) {
+  (void)arg;
+  for (size_t i = 0; i < NUM_CASES; i++) {
+    nk_program_t* program = compile(CASES[i].pattern);
+    if (program == NULL || !CHECK(nk_program_complete(program), "/%s/: completed", CASES[i].pattern)) {
+      nk_program_free(program);
+      continue;
+    }
+    for (size_t r = 0; r < INK_DFA_ROLES; r++) {
+      const ink_dfa_t* d = &program->cache->dfas[r];
+      if (d->num_states <= 1) {
+        continue;
+      }
+      bool matching = (d->key_mask & CTX_BEGIN_MATCHING) != 0;
+      size_t contexts = (size_t)d->num_classes + 1;
+      CHECK(d->num_initial_roots > 0, "/%s/: the roots of the DFA %zu", CASES[i].pattern, r);
+      const uint32_t* rows = d->initial_rows;
+      for (size_t k = 0; k < d->num_initial_roots; k++) {
+        for (size_t c = 0; c < contexts; c++) {
+          for (uint32_t m = 0; m <= (uint32_t)matching; m++) {
+            uint32_t ctx =
+              (c < d->num_classes ? d->class_bits[c] & d->key_mask : 0) | (m != 0 ? CTX_BEGIN_MATCHING : 0);
+            uint32_t row = *rows++;
+            CHECK_EQ(
+              row,
+              initial_by_states(d, ctx, d->initial_roots[k]),
+              "/%s/: the DFA %zu from the root %zu after the class %zu",
+              CASES[i].pattern,
+              r,
+              k,
+              c
+            );
+            if (m == 0) {
+              CHECK(row != UINT32_MAX, "/%s/: the DFA %zu made from the root %zu", CASES[i].pattern, r, k);
+            }
+          }
+        }
+      }
+    }
+    nk_program_free(program);
+  }
 }
 
 static void search_once(const nk_program_t* program, const char* source, size_t expected_end) {
@@ -480,6 +611,9 @@ void engine_stateless_register(test_add_fn_t add) {
   add("engine_stateless/absences_by_their_dfas", test_absences_by_their_dfas, NULL);
   add("engine_stateless/without_caches", test_without_caches, NULL);
   add("engine_stateless/fast_compile", test_fast_compile, NULL);
+  add("engine_stateless/fast_compile_upgraded", test_fast_compile_upgraded, NULL);
+  add("engine_stateless/failed_upgrade", test_failed_upgrade, NULL);
+  add("engine_stateless/initial_states", test_initial_states, NULL);
   add("engine_stateless/over_the_limits", test_over_the_limits, NULL);
   add("engine_stateless/threads", test_threads, NULL);
 }
