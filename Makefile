@@ -35,6 +35,8 @@ TEST_C_SOURCES := $(wildcard test/c/*.c)
 TEST_C_HEADERS := $(wildcard test/c/*.h)
 TEST_C_CONFIG_FLAGS_asan := -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined \
   -DNARAKU_TEST_TIME_FACTOR=10 -DNARAKU_TEST_INSTRUMENTED
+TEST_C_CONFIG_FLAGS_tsan := -fsanitize=thread -fno-omit-frame-pointer -DNARAKU_TEST_TIME_FACTOR=10 \
+  -DNARAKU_TEST_INSTRUMENTED
 TEST_C_CONFIG_FLAGS_filc := -DNARAKU_TEST_TIME_FACTOR=10 -DNARAKU_TEST_INSTRUMENTED
 TEST_C_FLAGS := $(ASSERTIONS_FLAGS) $(TEST_C_CONFIG_FLAGS_$(TEST_C_CONFIG))
 TEST_C_LIB_OBJECTS := $(patsubst src/%.c,$(TEST_C_DIR)/src/%.o,$(SOURCES))

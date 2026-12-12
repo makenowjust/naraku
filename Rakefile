@@ -239,6 +239,9 @@ namespace :test do
     desc 'Run the tests in C with AddressSanitizer and UBSan (CC defaults to clang)'
     task(:asan) { run_c_tests('asan', ENV.fetch('CC', 'clang')) }
 
+    desc 'Run the tests in C with ThreadSanitizer (CC defaults to clang)'
+    task(:tsan) { run_c_tests('tsan', ENV.fetch('CC', 'clang')) }
+
     desc 'Run the tests in C built with Fil-C (FILC_CC: <fil-c>/build/bin/clang of a release, Linux only)'
     task(:filc) { run_c_tests('filc', ENV.fetch('FILC_CC') { abort 'Set FILC_CC to the clang of Fil-C.' }) }
   end
