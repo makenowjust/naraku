@@ -213,7 +213,7 @@ itemには次のものを書けます。
 >
 > * `/[[:\x61lpha:]]/ =~ "1a"` => MATCH `[(1, 2)]` (onigmo=ERROR `"invalid POSIX bracket type"`)
 > * `/[[:^\x61lpha:]]/ =~ "a1"` => MATCH `[(1, 2)]` (onigmo=ERROR `"invalid POSIX bracket type"`)
-> * `/[[:alpha:]]/ =~ "1a"` => MATCH `[(1, 2)]` (onigmo=ERROR `"invalid POSIX bracket type"`)
+> * `/[[:alpha:]]/ =~ "1a"` => MATCH `[(1, 2)]`
 > * `/[[:\x66oo:]]/ =~ "a"` => ERROR `INVALID_POSIX_CHAR_CLASS_NAME`
 >
 > Onigmoは、名前の中のエスケープを文字として読まず、エラーにしました ([`escapes_in_posix_bracket_names`](./onigmo_quirks/escapes_in_posix_bracket_names.md))。
