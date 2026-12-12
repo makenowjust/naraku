@@ -15,6 +15,12 @@
 
 #define INITIAL_CAP 64
 
+#if defined(__GNUC__) || defined(__clang__)
+#define MATCHING_NOINLINE __attribute__((noinline))
+#else
+#define MATCHING_NOINLINE
+#endif
+
 typedef char storage_fits[sizeof(ink_match_state_storage_t) == sizeof(nk_match_state_t) ? 1 : -1];
 
 typedef struct {
@@ -164,8 +170,7 @@ static void free_extra(ink_match_extra_t* extra) {
   NARAKU_XFREE_SIZED(extra, sizeof(ink_match_extra_t));
 }
 
-void nk_match_state_destroy(nk_match_state_t* match_state) {
-  ink_match_state_t* state = ink_match_state_of(match_state);
+static MATCHING_NOINLINE void destroy_owned(ink_match_state_t* state) {
   if (state->extra != NULL) {
     free_extra(state->extra);
   }
@@ -174,6 +179,16 @@ void nk_match_state_destroy(nk_match_state_t* match_state) {
   free_stack(state, state->regs, INK_IN_FRAME_REGS, state->regs_cap * sizeof(size_t));
   if (state->dfa_work.scratch != NULL) {
     ink_dfa_work_free(&state->dfa_work);
+  }
+}
+
+void nk_match_state_destroy(nk_match_state_t* match_state) {
+  ink_match_state_t* state = ink_match_state_of(match_state);
+  if (
+    state->extra != NULL || state->choices != NULL || state->trail != NULL || state->regs != NULL ||
+    state->dfa_work.scratch != NULL
+  ) {
+    destroy_owned(state);
   }
 }
 
