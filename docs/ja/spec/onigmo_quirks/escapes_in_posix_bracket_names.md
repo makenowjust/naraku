@@ -7,7 +7,7 @@ Onigmoは、POSIXブラケットの名前の中のエスケープを文字とし
 
 ```ruby
 Regexp.new('[[:\x61lpha:]]')    # => RegexpError (invalid POSIX bracket type)
-Regexp.new('[[:alpha:]]')  # => RegexpError (invalid POSIX bracket type)
+Regexp.new('[[:alpha:]]')       # => /[[:alpha:]]/
 /[[:\x61lpha:]]/                # => SyntaxError (invalid POSIX bracket type)
 ```
 
