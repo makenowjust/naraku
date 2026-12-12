@@ -15,6 +15,12 @@
 #define INK_CODE_RANGES_MAX_CODE UINT32_C(0xFFFFFFFF)
 
 /**
+ * In `disjoint_union` and `disjoint?`, the ranges of a set of more ranges
+ * are not sorted again with the others.
+ */
+#define INK_CODE_RANGES_SORTED_SET ((size_t)8)
+
+/**
  * In the counts of `widen`, the members of a class in the set, and
  * whether one of them is in the items or is ASCII.
  */
@@ -11924,11 +11930,17 @@ ink_code_ranges_difference(ink_compiler_t* compiler, ink_arena_t* arena, ink_ran
 bool ink_code_ranges_include(ink_range_array_t* a, uint32_t code);
 
 /**
- * The union of the sets, merged in pairs, or nil if two of them have a
- * code in common.
+ * The union of the sets, or nil if two of them have a code in common.
  */
 ink_range_array_t*
 ink_code_ranges_disjoint_union(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_array_t* sets);
+
+/**
+ * Whether no two of the sets have a code in common.
+ */
+bool ink_code_ranges_disjoint(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_array_t* sets);
+
+bool ink_code_ranges_intersect(ink_range_array_t* a, ink_range_array_t* b);
 
 ink_range_array_t* ink_code_ranges_disjoint_merge(
   ink_compiler_t* compiler,
