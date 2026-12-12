@@ -80,6 +80,9 @@ module Naraku
       end
 
       #: () -> bool
+      def calls? = @nodes.any? { it.type == C::NODE_TYPE_CALL }
+
+      #: () -> bool
       def reads_levels? = @nodes.any? { (it.type == C::NODE_TYPE_BACK_REF || it.type == C::NODE_TYPE_CONDITIONAL) && it.has_depth } # rubocop:disable Style/MultipleComparison
 
       #: (usize index) -> bool

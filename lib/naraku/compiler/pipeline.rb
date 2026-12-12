@@ -77,7 +77,8 @@ module Naraku
       def check(tree, enc, encoding_cache, warnings)
         names = Names.new(enc)
         char_sets = CharSets.new(enc, encoding_cache, names, CaseFolds.new(enc, encoding_cache))
-        recursion = RecursionAtSamePosition.new(tree, Nullable.new(tree)).find
+        recursion = nil #: usize?
+        recursion = RecursionAtSamePosition.new(tree, Nullable.new(tree)).find if tree.calls?
         checks = PatternChecks.new(tree, names, char_sets)
         checks.check(recursion)
         return [] unless warnings

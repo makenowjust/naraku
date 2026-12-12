@@ -12096,6 +12096,8 @@ void ink_tree_init(
 
 bool ink_tree_sets_groups(ink_tree_t* self, size_t index);
 
+bool ink_tree_calls(ink_tree_t* self);
+
 bool ink_tree_reads_levels(ink_tree_t* self);
 
 bool ink_tree_keep_reachable(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_t* self, size_t index);
