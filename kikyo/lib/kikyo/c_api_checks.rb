@@ -71,6 +71,9 @@ module Kikyo
 
         ir = expression(arg, input.type)
         input.object && ir.type == input.object ? ir : coerce(ir, input.type, arg)
+      when :array
+        ir = expression(arg, input.type)
+        ir.type.is_a?(Types::Bits) && input.type.elem == Types::INTS.fetch(:u64) ? ir : coerce(ir, input.type, arg)
       else value(arg, input.type)
       end
     end

@@ -945,6 +945,25 @@ class KikyoTest < Minitest::Test
     C
   end
 
+  def test_sets_of_bits_to_the_c_api
+    _, c = translate(<<~RUBY, declarations: <<~TYPES)
+      #: (bits a, bits b) -> String
+      def table(a, b) = Internal.peek_table(a, a | b)
+    RUBY
+      # @rbs!
+      #   %a{bits: 130}
+      #   type bits = Integer
+    TYPES
+    assert_includes c, <<~C
+      ink_sample_bits_t bits = ink_sample_bits_or(a, b);
+        ink_u8_array_t* peek_table = NULL;
+        uint8_t table[INK_PEEK_TABLE_LEN];
+        size_t count = ink_peek_table(a.words, 3, bits.words, 3, table);
+        INK_ASSERT(count <= INK_PEEK_TABLE_LEN);
+        peek_table = ink_u8_array_from(compiler, arena, table, count);
+    C
+  end
+
   def test_tests_of_a_single_bit
     header, c = translate(<<~RUBY, declarations: <<~TYPES)
       #: (bits set, u32 code) -> bool

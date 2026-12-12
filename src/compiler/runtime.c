@@ -322,3 +322,36 @@ void* ink_compiler_dup(ink_compiler_t* compiler, ink_arena_t* arena, const void*
   memcpy(copy, bytes, size);
   return copy;
 }
+
+typedef char peek_table_len_check_t[INK_PEEK_TABLE_LEN % 64 == 1 ? 1 : -1];
+
+static uint64_t word_at(const uint64_t* words, size_t len, size_t index) {
+  return index < len ? words[index] : 0;
+}
+
+static uint64_t spread_bits(uint64_t byte) {
+  uint64_t bits = byte & 0xFF;
+  bits = (bits | (bits << 28)) & UINT64_C(0x0000000F0000000F);
+  bits = (bits | (bits << 14)) & UINT64_C(0x0003000300030003);
+  bits = (bits | (bits << 7)) & UINT64_C(0x0101010101010101);
+  return bits;
+}
+
+size_t
+ink_peek_table(const uint64_t* first, size_t first_len, const uint64_t* rest, size_t rest_len, uint8_t* out_table) {
+  for (size_t i = 0; i < INK_PEEK_TABLE_LEN / 64; i++) {
+    uint64_t first_word = word_at(first, first_len, i);
+    uint64_t rest_word = word_at(rest, rest_len, i);
+    for (size_t j = 0; j < 8; j++) {
+      uint64_t ways = spread_bits(first_word >> (j * 8)) | (spread_bits(rest_word >> (j * 8)) << 1);
+      for (size_t k = 0; k < 8; k++) {
+        out_table[i * 64 + j * 8 + k] = (uint8_t)(ways >> (k * 8));
+      }
+    }
+  }
+  size_t last = INK_PEEK_TABLE_LEN - 1;
+  uint64_t first_last = word_at(first, first_len, last / 64) >> (last % 64);
+  uint64_t rest_last = word_at(rest, rest_len, last / 64) >> (last % 64);
+  out_table[last] = (uint8_t)((first_last & 1) | ((rest_last & 1) << 1));
+  return INK_PEEK_TABLE_LEN;
+}
