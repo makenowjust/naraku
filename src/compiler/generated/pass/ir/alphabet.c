@@ -239,27 +239,50 @@ ink_u32_array_t* ink_alphabet_intervals_of(
   ink_compiler_frame_t scratch_frame;
   ink_compiler_enter(compiler, &scratch_frame, scratch);
   ink_u32_array_t* returned = NULL;
-  ink_u32_array_t* cuts = NULL;
-  cuts = ink_u32_array_new(compiler, scratch);
-  ink_u32_array_reserve(compiler, scratch, cuts, 2);
-  ink_u32_array_push(compiler, scratch, cuts, 0);
+  INK_ASSERT(1 <= SIZE_MAX - codes->len);
+  size_t size = 1 + codes->len;
+  for (size_t i = 0; i < sets->len; i++) {
+    ink_range_array_t* ranges = sets->items[i];
+    for (size_t j = 0; j < ranges->len; j++) {
+      nk_range_t item = ranges->items[j];
+      INK_ASSERT(size <= SIZE_MAX - (item.last < INK_CODE_RANGES_MAX_CODE ? 2 : 1));
+      size += item.last < INK_CODE_RANGES_MAX_CODE ? 2 : 1;
+    }
+  }
+  for (size_t i = 0; i < codes->len; i++) {
+    uint32_t item = codes->items[i];
+    if (item < INK_CODE_RANGES_MAX_CODE) {
+      INK_ASSERT(size <= SIZE_MAX - 1);
+      size += 1;
+    }
+  }
+  ink_u32_array_t* cuts = ink_u32_array_new_filled(compiler, scratch, size, 0);
+  size_t k = 1;
   for (size_t i = 0; i < sets->len; i++) {
     ink_range_array_t* ranges = sets->items[i];
     for (size_t j = 0; j < ranges->len; j++) {
       nk_range_t range = ranges->items[j];
-      ink_u32_array_push(compiler, scratch, cuts, range.first);
+      cuts->items[k] = range.first;
+      INK_ASSERT(k <= SIZE_MAX - 1);
+      k += 1;
       if (range.last < INK_CODE_RANGES_MAX_CODE) {
         INK_ASSERT((int64_t)range.last + 1 <= UINT32_MAX);
-        ink_u32_array_push(compiler, scratch, cuts, (uint32_t)((int64_t)range.last + 1));
+        cuts->items[k] = (uint32_t)((int64_t)range.last + 1);
+        INK_ASSERT(k <= SIZE_MAX - 1);
+        k += 1;
       }
     }
   }
   for (size_t i = 0; i < codes->len; i++) {
     uint32_t code = codes->items[i];
-    ink_u32_array_push(compiler, scratch, cuts, code);
+    cuts->items[k] = code;
+    INK_ASSERT(k <= SIZE_MAX - 1);
+    k += 1;
     if (code < INK_CODE_RANGES_MAX_CODE) {
       INK_ASSERT((int64_t)code + 1 <= UINT32_MAX);
-      ink_u32_array_push(compiler, scratch, cuts, (uint32_t)((int64_t)code + 1));
+      cuts->items[k] = (uint32_t)((int64_t)code + 1);
+      INK_ASSERT(k <= SIZE_MAX - 1);
+      k += 1;
     }
   }
   cuts = ink_u32_array_dup(compiler, scratch, cuts);
@@ -348,11 +371,11 @@ ink_u32_array_t* ink_alphabet_classes_of(
   ink_compiler_frame_t scratch_frame;
   ink_compiler_enter(compiler, &scratch_frame, scratch);
   ink_u32_array_t* returned = NULL;
-  ink_usize_array_t* parts = ink_usize_array_new(compiler, scratch);
   INK_ASSERT(codes->len <= SIZE_MAX - 1);
   ink_usize_array_t* sizes = ink_usize_array_new_filled(compiler, scratch, codes->len + 1, 0);
   size_t k = 0;
-  for (size_t i = 0; i < intervals->len; i++) {
+  ink_usize_array_t* parts = ink_usize_array_new_sized(compiler, scratch, intervals->len);
+  for (size_t i = 0; i < parts->len; i++) {
     uint32_t first = intervals->items[i];
     while (k < codes->len && codes->items[k] < first) {
       INK_ASSERT(k <= SIZE_MAX - 1);
@@ -364,9 +387,9 @@ ink_u32_array_t* ink_alphabet_classes_of(
     } else {
       part = codes->len;
     }
-    ink_usize_array_push(compiler, scratch, parts, part);
     INK_ASSERT(sizes->items[part] <= SIZE_MAX - 1);
     sizes->items[part] = sizes->items[part] + 1;
+    parts->items[i] = part;
   }
   returned = ink_alphabet_parted(compiler, arena, intervals, parts, sizes, sets, limit);
   ink_compiler_leave(compiler, &scratch_frame);
@@ -463,21 +486,22 @@ ink_u32_array_t* ink_alphabet_parted(
     }
   }
   ink_u32_optional_array_t* ids = ink_u32_optional_array_new_filled(compiler, scratch, sizes->len, UINT64_MAX);
-  ink_u32_array_t* classes = ink_u32_array_new(compiler, arena);
   uint32_t next_id = 0;
-  for (size_t j = 0; j < parts->len; j++) {
+  ink_u32_array_t* mapped = ink_u32_array_new_sized(compiler, arena, parts->len);
+  for (size_t j = 0; j < mapped->len; j++) {
     size_t part = parts->items[j];
-    uint64_t id = ids->items[part];
-    if (id == UINT64_MAX) {
-      ids->items[part] = next_id;
-      ink_u32_array_push(compiler, arena, classes, next_id);
+    uint64_t found = ids->items[part];
+    uint32_t id = next_id;
+    if (found == UINT64_MAX) {
+      ids->items[part] = id;
       INK_ASSERT((int64_t)next_id + 1 <= UINT32_MAX);
       next_id += 1;
     } else {
-      ink_u32_array_push(compiler, arena, classes, (uint32_t)id);
+      id = (uint32_t)found;
     }
+    mapped->items[j] = id;
   }
-  returned = classes;
+  returned = mapped;
 leave:
   ink_compiler_leave(compiler, &scratch_frame);
   return returned;

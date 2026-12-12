@@ -73,12 +73,12 @@ module Naraku
         # The edges from each block, and those to it, are those of the ranges
         # of the starts; the most of an edge is 0 if it is bounded, and
         # otherwise unbounded, and the least is 0.
-        @succ_starts = [0]
+        @succ_starts = Array.new(ir.blocks.size + 1, 0)
         @succs = []
         @succ_bounded = []
-        ir.blocks.each do |b|
+        ir.blocks.each_with_index do |b, i|
           add_successors(b.term)
-          @succ_starts << @succs.size
+          @succ_starts[i + 1] = @succs.size
         end
         @depths = depths
         @weights = weights
@@ -365,9 +365,10 @@ module Naraku
 
       #: () -> Array[length]
       def weights
-        weights = [] #: Array[length]
-        @depths.each_with_index { |depth, i| weights << (depth ? weight(i, depth) : [0, 0]) }
-        weights
+        Array.new(@depths.size) do |i|
+          depth = @depths[i]
+          depth ? weight(i, depth) : [0, 0]
+        end
       end
 
       #: (usize block, usize depth) -> length
@@ -739,7 +740,7 @@ module Naraku
         return [] unless @reaches[0]
 
         sink = @ir.blocks.size
-        succ_starts = [0] #: Array[usize]
+        succ_starts = Array.new(sink + 2, 0) #: Array[usize]
         succs = [] #: Array[usize]
         added = Array.new(sink, sink) #: Array[usize]
         sink.times do |b|
@@ -754,9 +755,9 @@ module Naraku
             end
             succs << sink if match?(b)
           end
-          succ_starts << succs.size
+          succ_starts[b + 1] = succs.size
         end
-        succ_starts << succs.size
+        succ_starts[sink + 1] = succs.size
         pred_starts = Array.new(sink + 2, 0) #: Array[usize]
         succs.each { pred_starts[it + 1] += 1 }
         (sink + 1).times { pred_starts[it + 1] += pred_starts[it] }
@@ -781,9 +782,7 @@ module Naraku
           b = idom[b]
         end
         chain << 0
-        required = [] #: Array[usize]
-        chain.size.times { |i| required << chain[chain.size - 1 - i] }
-        required
+        Array.new(chain.size) { |i| chain[chain.size - 1 - i] }
       end
 
       #: (Array[usize] starts, Array[usize] succs) -> Array[usize]

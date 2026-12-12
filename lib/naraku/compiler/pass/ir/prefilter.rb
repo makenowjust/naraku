@@ -1081,12 +1081,8 @@ module Naraku
           max_distance = bound(needle.max)
           return sets_fields(needle.sets, min_distance, max_distance) if needle.kind == :sets
 
-          bytes = [] #: Array[u8]
-          ranks = [] #: Array[u8]
-          needle.sets.each do |set|
-            bytes << (set.bit_length - 1)
-            ranks << rank(bytes.last)
-          end
+          bytes = needle.sets.map { it.bit_length - 1 } #: Array[u8]
+          ranks = bytes.map { rank(it) }
           first = 0 #: usize
           bytes.size.times { first = it if ranks[it] < ranks[first] }
           second = first
@@ -1184,10 +1180,17 @@ module Naraku
 
         #: (Array[Array[u8]] literals) -> String
         def pack_literals(literals)
-          bytes = [] #: Array[u8]
+          size = 0 #: usize
+          literals.each { size += 1 + it.size }
+          bytes = Array.new(size, 0) #: Array[u8]
+          k = 0 #: usize
           literals.each do |literal|
-            bytes << literal.size
-            literal.each { bytes << it }
+            bytes[k] = literal.size
+            k += 1
+            literal.each do |byte|
+              bytes[k] = byte
+              k += 1
+            end
           end
           bytes.pack('C*')
         end

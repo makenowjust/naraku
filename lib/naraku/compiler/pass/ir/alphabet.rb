@@ -110,16 +110,30 @@ module Naraku
 
       #: (Array[Array[C::range]] sets, Array[u32] codes) -> Array[u32]
       def intervals_of(sets, codes)
-        cuts = [0] #: Array[u32]
+        size = 1 + codes.size #: usize
+        sets.each do |ranges|
+          ranges.each { size += it.last < CodeRanges::MAX_CODE ? 2 : 1 }
+        end
+        codes.each { size += 1 if it < CodeRanges::MAX_CODE }
+        cuts = Array.new(size, 0) #: Array[u32]
+        k = 1 #: usize
         sets.each do |ranges|
           ranges.each do |range|
-            cuts << range.first
-            cuts << (range.last + 1) if range.last < CodeRanges::MAX_CODE
+            cuts[k] = range.first
+            k += 1
+            if range.last < CodeRanges::MAX_CODE
+              cuts[k] = range.last + 1
+              k += 1
+            end
           end
         end
         codes.each do |code|
-          cuts << code
-          cuts << (code + 1) if code < CodeRanges::MAX_CODE
+          cuts[k] = code
+          k += 1
+          if code < CodeRanges::MAX_CODE
+            cuts[k] = code + 1
+            k += 1
+          end
         end
         cuts = cuts.sort
         intervals = [] #: Array[u32]
@@ -142,14 +156,13 @@ module Naraku
       #
       #: (Array[u32] intervals, Array[Array[C::range]] sets, Array[u32] codes, usize limit) -> Array[u32]?
       def classes_of(intervals, sets, codes, limit)
-        parts = [] #: Array[usize]
         sizes = Array.new(codes.size + 1, 0) #: Array[usize]
         k = 0 #: usize
-        intervals.each do |first|
+        parts = intervals.map do |first|
           k += 1 while k < codes.size && codes[k] < first
           part = k < codes.size && codes[k] == first ? k : codes.size
-          parts << part
           sizes[part] += 1
+          part
         end
         parted(intervals, parts, sizes, sets, limit)
       end
@@ -209,19 +222,18 @@ module Naraku
           end
         end
         ids = Array.new(sizes.size, nil) #: Array[u32?]
-        classes = [] #: Array[u32]
         next_id = 0 #: u32
-        parts.each do |part|
-          id = ids[part]
-          if id.nil?
-            ids[part] = next_id
-            classes << next_id
+        parts.map do |part|
+          found = ids[part]
+          id = next_id
+          if found.nil?
+            ids[part] = id
             next_id += 1
           else
-            classes << id
+            id = found
           end
+          id
         end
-        classes
       end
 
       # The number of the classes of `sets`, 0 if there are too many, and
