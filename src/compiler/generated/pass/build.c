@@ -518,14 +518,23 @@ static bool ink_builder_child(ink_builder_t* self, size_t i) {
 
 static ink_usize_array_t*
 ink_builder_children_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_builder_t* self, size_t i) {
-  ink_usize_array_t* children = ink_usize_array_new(compiler, arena);
+  size_t count = 0;
   INK_ASSERT(i <= SIZE_MAX - 1);
   size_t child = i + 1;
   while (child < self->tree->nodes->items[i].subtree_end) {
-    ink_usize_array_push(compiler, arena, children, child);
+    INK_ASSERT(count <= SIZE_MAX - 1);
+    count += 1;
     child = self->tree->nodes->items[child].subtree_end;
   }
-  return children;
+  INK_ASSERT(i <= SIZE_MAX - 1);
+  child = i + 1;
+  ink_usize_array_t* array = ink_usize_array_new_sized(compiler, arena, count);
+  for (size_t j = 0; j < array->len; j++) {
+    size_t at = child;
+    child = self->tree->nodes->items[child].subtree_end;
+    array->items[j] = at;
+  }
+  return array;
 }
 
 static void ink_builder_build_literal(

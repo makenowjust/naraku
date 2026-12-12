@@ -285,13 +285,18 @@ module Naraku
 
       #: (usize i) -> Array[usize]
       def children_of(i)
-        children = [] #: Array[usize]
+        count = 0 #: usize
         child = i + 1
         while child < @tree.nodes[i].subtree_end
-          children << child
+          count += 1
           child = @tree.nodes[child].subtree_end
         end
-        children
+        child = i + 1
+        Array.new(count) do
+          at = child
+          child = @tree.nodes[child].subtree_end
+          at
+        end
       end
 
       # ----------------------------------------------------------------------
