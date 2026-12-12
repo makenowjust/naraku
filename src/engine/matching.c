@@ -430,6 +430,23 @@ NARAKU_INLINE nk_error_t dfa_search(
   size_t end;
   ink_dfa_result_t result;
   state->engines_used |= ENGINE_BIT(INK_ENGINE_DFA);
+  if (!ink_dfa_reads(prog, anchored, start, begin_of_matching)) {
+    *done = false;
+    return NK_SUCCESS;
+  }
+  ink_prefilter_cursor_t cursor;
+  if (!anchored) {
+    size_t first = SIZE_MAX;
+    if (ink_prefilter_begin(prog, len, &state->interrupt_point, &cursor)) {
+      bool ascii = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
+      first = ink_prefilter_next(prog, prog->enc->scheme, ascii, str, len, start, begin_of_matching, &cursor);
+    }
+    if (first == SIZE_MAX) {
+      *done = true;
+      return cursor.err;
+    }
+    start = first;
+  }
   ink_program_cache_t* cache;
   nk_error_t err = ink_program_cache_of(state->program, &cache);
   if (err != NK_SUCCESS) {
@@ -441,6 +458,7 @@ NARAKU_INLINE nk_error_t dfa_search(
     cache,
     &state->dfa_work,
     &state->interrupt_point,
+    &cursor,
     str,
     len,
     start,

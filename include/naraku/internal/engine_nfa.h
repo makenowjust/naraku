@@ -4,6 +4,7 @@
 #include <naraku/error.h>
 #include <naraku/internal/engine.h>
 #include <naraku/internal/engine_interrupt_point.h>
+#include <naraku/internal/engine_prefilter.h>
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -179,6 +180,13 @@ typedef enum {
   INK_DFA_GAVE_UP,
 } ink_dfa_result_t;
 
+// `\G` after where the search begins; reading backward in a scheme where the
+// head of a character is not found from the bytes near it.
+static inline bool ink_dfa_reads(const ink_program_body_t* prog, bool anchored, size_t start, size_t begin_of_matching) {
+  return prog->alphabet.num_classes > 0 && !(prog->reads_begin && begin_of_matching > start) &&
+         (anchored || (prog->reverse_nfa.num_states > 0 && (prog->scheme_flags & NK_SCHEME_FLAG_SELF_SYNC) != 0));
+}
+
 /**
  * `*begin` is the beginning of the first try that matched, before `\K`; with
  * `exists`, only `*result` tells of the match.
@@ -188,6 +196,7 @@ nk_error_t ink_dfa_search(
   ink_program_cache_t* cache,
   ink_dfa_work_t* work,
   ink_interrupt_point_t* interrupt_point,
+  const ink_prefilter_cursor_t* cursor,
   const uint8_t* str,
   size_t len,
   size_t start,

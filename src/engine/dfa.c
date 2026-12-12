@@ -1022,6 +1022,7 @@ nk_error_t ink_dfa_search(
   ink_program_cache_t* cache,
   ink_dfa_work_t* work,
   ink_interrupt_point_t* interrupt_point,
+  const ink_prefilter_cursor_t* cursor,
   const uint8_t* str,
   size_t len,
   size_t start,
@@ -1033,28 +1034,10 @@ nk_error_t ink_dfa_search(
   ink_dfa_result_t* result
 ) {
   *result = INK_DFA_GAVE_UP;
-  nk_scheme_t s = prog->enc->scheme;
-  nk_scheme_flag_t flags = prog->scheme_flags;
-  // `\G` after where the search begins; reading backward in a scheme where
-  // the head of a character is not found from the bytes near it.
-  if (
-    prog->alphabet.num_classes == 0 || (prog->reads_begin && begin_of_matching > start) ||
-    (!anchored && (prog->reverse_nfa.num_states == 0 || (flags & NK_SCHEME_FLAG_SELF_SYNC) == 0))
-  ) {
-    return NK_SUCCESS;
-  }
   search_t x;
-  begin_reading(&x, str, len, s, flags, interrupt_point, work, begin_of_matching);
+  begin_reading(&x, str, len, prog->enc->scheme, prog->scheme_flags, interrupt_point, work, begin_of_matching);
   if (!anchored) {
-    size_t first = SIZE_MAX;
-    if (ink_prefilter_begin(prog, len, interrupt_point, &x.cursor)) {
-      first = ink_prefilter_next(prog, s, x.ascii, str, len, start, begin_of_matching, &x.cursor);
-    }
-    if (first == SIZE_MAX) {
-      *result = INK_DFA_NO_MATCH;
-      return x.cursor.err;
-    }
-    start = first;
+    x.cursor = *cursor;
   }
   ink_dfa_t* fwd = &cache->dfas[INK_DFA_FORWARD];
   bool usable;
