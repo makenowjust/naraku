@@ -1,0 +1,485 @@
+#include "test_support.h"
+
+#include <naraku/engine.h>
+#include <naraku/internal/engine.h>
+#include <naraku/internal/engine_nfa.h>
+#include <naraku/internal/engine_state.h>
+
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define NONE SIZE_MAX
+
+static nk_program_t* compile_with(const char* source, nk_pattern_options_t options) {
+  nk_encoding_cache_t* cache = nk_encoding_cache_new();
+  nk_pattern_t* pattern = NULL;
+  nk_program_t* program = NULL;
+  const uint8_t* bytes = (const uint8_t*)source;
+  nk_error_t err =
+    cache == NULL
+      ? NK_ERR_MEMORY_ALLOCATION_FAILED
+      : nk_pattern_new(bytes, bytes + strlen(source), &nk_encoding_utf_8, options, cache, NULL, &pattern, &program);
+  CHECK_EQ(err, NK_SUCCESS, "the program of %s", source);
+  nk_pattern_free(pattern);
+  nk_encoding_cache_free(cache);
+  return program;
+}
+
+static nk_program_t* compile(const char* source) {
+  nk_pattern_options_t options = nk_pattern_options_default();
+  options.match_options.upgrade_len = 0;
+  return compile_with(source, options);
+}
+
+#define ABX10 "abxabxabxabxabxabxabxabxabxabx"
+
+typedef struct {
+  const char* pattern;
+  const char* str;
+  size_t begin;
+  size_t end;
+  bool memo;
+} stateless_case_t;
+
+static const stateless_case_t CASES[] = {
+  {"\\d{4}-\\d\\d-\\d\\d", "released on 2026-12-10 at noon", 12, 22, false},
+  {"\\d{4}-\\d\\d-\\d\\d", "released on the tenth of december", NONE, NONE, false},
+  {"(\\w+)@(\\w+)\\.com", "mail me at user@example.com", 11, 27, false},
+  {"(?:a|b)*a(?:a|b){3}", "bbabab", 0, 6, false},
+  {"(?:a|b)*a(?:a|b){3}", "bbbbbab", NONE, NONE, false},
+  {"\\bfoo\\w*", "afoo foobar", 5, 11, false},
+  {"[\xCE\xB1-\xCF\x89]+", "ab\xCE\xB3\xCE\xB4\xCE\xB5z", 2, 8, false},
+  {"ab+c", ABX10 ABX10 ABX10 "abbc", 90, 94, false},
+  {"^ab+c$", "abx\nabbc\nx", 4, 8, false},
+  {"(**no_backtrack)(a|b)*c", "xababc", 1, 6, false},
+  {"(**no_backtrack)x(a|b)*c$", "xab\nxababc", 4, 10, false},
+  {"(a*)\\1b", "xaaaab", 1, 6, false},
+  {"a\\X{2}b",
+   "xa\xC3\xA9"
+   "cb",
+   1,
+   6,
+   false},
+  {"\\X", "xy", 0, 1, false},
+  {"\\A(?~ab)", "xxaab", 0, 4, false},
+  {"\\A.*(?~a.*b)c", "xaxc", 0, 4, true},
+  {"\\A.*(?~a.*b)c", "aaaaaaaa", NONE, NONE, true},
+  {"(?<=c(?~b.*a).*\\z)", "baaaa", NONE, NONE, true},
+};
+
+#define NUM_CASES (sizeof(CASES) / sizeof(CASES[0]))
+
+static const ink_engine_t ENGINES[] = {INK_ENGINE_AUTO, INK_ENGINE_DFA, INK_ENGINE_PIKE, INK_ENGINE_BACKTRACK};
+
+#define NUM_ENGINES (sizeof(ENGINES) / sizeof(ENGINES[0]))
+
+static void begin_state(nk_match_state_t* state, ink_engine_t engine, bool memo) {
+  *state = (nk_match_state_t){0};
+  ink_match_state_set_engine(state, engine);
+  if (memo) {
+    ink_match_state_set_memo_mode(state, INK_MEMO_ALWAYS);
+  }
+}
+
+static size_t run_case(const nk_program_t* program, const stateless_case_t* c, ink_engine_t engine) {
+  const uint8_t* str = (const uint8_t*)c->str;
+  size_t len = strlen(c->str);
+  size_t captures[6];
+  nk_match_t match = {.captures = captures, .tried_at = 0};
+  bool matched = false;
+  bool expected = c->begin != NONE;
+  size_t wrong = 0;
+  nk_match_state_t state;
+  begin_state(&state, engine, c->memo);
+  nk_error_t err = nk_search(program, NULL, &state, NULL, str, len, 0, &match, &matched);
+  nk_match_state_destroy(&state);
+  wrong += err != NK_SUCCESS || matched != expected || (matched && (captures[0] != c->begin || captures[1] != c->end));
+  begin_state(&state, engine, c->memo);
+  err = nk_search_exists(program, NULL, &state, NULL, str, len, 0, &matched);
+  nk_match_state_destroy(&state);
+  wrong += err != NK_SUCCESS || matched != expected;
+  begin_state(&state, engine, c->memo);
+  err = nk_search_backward(program, NULL, &state, NULL, str, len, len, &match, &matched);
+  nk_match_state_destroy(&state);
+  wrong += err != NK_SUCCESS || matched != expected;
+  if (expected) {
+    begin_state(&state, engine, c->memo);
+    err = nk_match_at(program, NULL, &state, NULL, str, len, c->begin, &match, &matched);
+    nk_match_state_destroy(&state);
+    wrong += err != NK_SUCCESS || !matched || captures[1] != c->end;
+  }
+  begin_state(&state, engine, c->memo);
+  err = nk_search(program, NULL, &state, NULL, str, len, 0, &match, &matched);
+  size_t found = 0;
+  while (err == NK_SUCCESS && matched && found < len + 2) {
+    found++;
+    err = nk_search_next(program, NULL, &state, NULL, str, len, &match, &match, &matched);
+  }
+  nk_match_state_destroy(&state);
+  wrong += err != NK_SUCCESS || (found > 0) != expected;
+  return wrong;
+}
+
+static size_t run_all(nk_program_t* const* programs) {
+  size_t wrong = 0;
+  for (size_t i = 0; i < NUM_CASES; i++) {
+    for (size_t e = 0; e < NUM_ENGINES; e++) {
+      wrong += programs[i] != NULL ? run_case(programs[i], &CASES[i], ENGINES[e]) : 1;
+    }
+  }
+  return wrong;
+}
+
+static void* copy_of(const void* items, size_t bytes) {
+  if (items == NULL || bytes == 0) {
+    return NULL;
+  }
+  void* copy = test_xmalloc(bytes);
+  memcpy(copy, items, bytes);
+  return copy;
+}
+
+static bool same(const void* a, const void* b, size_t bytes) {
+  return (a == NULL) == (b == NULL) && (a == NULL || memcmp(a, b, bytes) == 0);
+}
+
+typedef struct {
+  nk_program_t program;
+  ink_program_cache_t cache;
+  size_t size;
+  void* states[INK_DFA_ROLES];
+  void* trans[INK_DFA_ROLES];
+  void* pool[INK_DFA_ROLES];
+  void* table[INK_DFA_ROLES];
+  void* class_bits[INK_DFA_ROLES];
+  void* rows;
+  void* slots;
+} snapshot_t;
+
+static size_t states_bytes(const ink_dfa_t* d) {
+  return d->cap_states * sizeof(ink_dfa_state_t);
+}
+
+static size_t class_bits_bytes(const ink_dfa_t* d) {
+  return d->prog != NULL ? d->num_classes * sizeof(uint32_t) : 0;
+}
+
+static size_t rows_bytes(const ink_pike_classes_t* c) {
+  return c->cap_rows * c->words * sizeof(uint64_t);
+}
+
+static void take_snapshot(const nk_program_t* program, snapshot_t* s) {
+  memset(s, 0, sizeof(*s));
+  memcpy(&s->program, program, sizeof(*program));
+  s->size = nk_program_size(program);
+  const ink_program_cache_t* cache = program->cache;
+  if (cache == NULL) {
+    return;
+  }
+  memcpy(&s->cache, cache, sizeof(*cache));
+  for (size_t r = 0; r < INK_DFA_ROLES; r++) {
+    const ink_dfa_t* d = &cache->dfas[r];
+    s->states[r] = copy_of(d->states, states_bytes(d));
+    s->trans[r] = copy_of(d->trans, d->trans_cap * sizeof(uint32_t));
+    s->pool[r] = copy_of(d->pool, d->pool_cap * sizeof(uint32_t));
+    s->table[r] = copy_of(d->table, d->table_cap * sizeof(uint32_t));
+    s->class_bits[r] = copy_of(d->class_bits, class_bits_bytes(d));
+  }
+  s->rows = copy_of(cache->classes.rows, rows_bytes(&cache->classes));
+  s->slots = copy_of(cache->classes.slots, cache->classes.rows != NULL ? cache->classes.count * sizeof(uint32_t) : 0);
+}
+
+static bool same_as_snapshot(const nk_program_t* program, const snapshot_t* s) {
+  const ink_program_cache_t* cache = program->cache;
+  bool kept = memcmp(&s->program, program, sizeof(*program)) == 0 && s->size == nk_program_size(program);
+  if (!kept || cache == NULL) {
+    return kept;
+  }
+  kept = memcmp(&s->cache, cache, sizeof(*cache)) == 0;
+  for (size_t r = 0; r < INK_DFA_ROLES && kept; r++) {
+    const ink_dfa_t* d = &cache->dfas[r];
+    kept = same(s->states[r], d->states, states_bytes(d)) &&
+           same(s->trans[r], d->trans, d->trans_cap * sizeof(uint32_t)) &&
+           same(s->pool[r], d->pool, d->pool_cap * sizeof(uint32_t)) &&
+           same(s->table[r], d->table, d->table_cap * sizeof(uint32_t)) &&
+           same(s->class_bits[r], d->class_bits, class_bits_bytes(d));
+  }
+  const ink_pike_classes_t* c = &cache->classes;
+  return kept && same(s->rows, c->rows, rows_bytes(c)) &&
+         same(s->slots, c->slots, c->rows != NULL ? c->count * sizeof(uint32_t) : 0);
+}
+
+static void free_snapshot(snapshot_t* s) {
+  for (size_t r = 0; r < INK_DFA_ROLES; r++) {
+    free(s->states[r]);
+    free(s->trans[r]);
+    free(s->pool[r]);
+    free(s->table[r]);
+    free(s->class_bits[r]);
+  }
+  free(s->rows);
+  free(s->slots);
+}
+
+static size_t cache_size(const ink_program_cache_t* cache) {
+  size_t size = sizeof(ink_program_cache_t) + cache->classes.bytes;
+  for (size_t r = 0; r < INK_DFA_ROLES; r++) {
+    size += cache->dfas[r].bytes;
+  }
+  return size;
+}
+
+static void test_matchings_write_nothing(const void* arg) {
+  (void)arg;
+  for (int warm = 0; warm < 2; warm++) {
+    nk_program_t* programs[NUM_CASES];
+    for (size_t i = 0; i < NUM_CASES; i++) {
+      programs[i] = compile(CASES[i].pattern);
+    }
+    if (warm == 1) {
+      CHECK_EQ(run_all(programs), 0, "the matchings before the completion");
+    }
+    snapshot_t snapshots[NUM_CASES];
+    for (size_t i = 0; i < NUM_CASES; i++) {
+      if (programs[i] == NULL) {
+        continue;
+      }
+      size_t size = nk_program_size(programs[i]);
+      bool made = programs[i]->cache == NULL;
+      CHECK(nk_program_complete(programs[i]), "/%s/: completed", CASES[i].pattern);
+      CHECK(nk_program_stateless(programs[i]), "/%s/: stateless", CASES[i].pattern);
+      if (made && CHECK(programs[i]->cache != NULL, "/%s/: the cache", CASES[i].pattern)) {
+        CHECK_EQ(
+          nk_program_size(programs[i]),
+          size + cache_size(programs[i]->cache),
+          "/%s/: the size with the caches",
+          CASES[i].pattern
+        );
+      }
+      take_snapshot(programs[i], &snapshots[i]);
+    }
+    for (int round = 0; round < 3; round++) {
+      CHECK_EQ(run_all(programs), 0, "the matchings of the round %d after the completion", round);
+    }
+    for (size_t i = 0; i < NUM_CASES; i++) {
+      if (programs[i] == NULL) {
+        continue;
+      }
+      CHECK(same_as_snapshot(programs[i], &snapshots[i]), "/%s/ on %s: unchanged", CASES[i].pattern, CASES[i].str);
+      free_snapshot(&snapshots[i]);
+      nk_program_free(programs[i]);
+    }
+  }
+}
+
+static void test_by_the_dfas(const void* arg) {
+  (void)arg;
+  static const struct {
+    const char* pattern;
+    const char* str;
+    ink_engine_t engine;
+    uint32_t used;
+  } cases[] = {
+    {"(?:a|b)*a(?:a|b){3}", "bbababbb", INK_ENGINE_DFA, 1U << INK_ENGINE_DFA},
+    {"ab+c", ABX10 ABX10 ABX10 "abbc", INK_ENGINE_DFA, 1U << INK_ENGINE_DFA},
+    {"(**no_backtrack)(a|b)*c", "xababc", INK_ENGINE_AUTO, 1U << INK_ENGINE_DFA | 1U << INK_ENGINE_PIKE},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    nk_program_t* program = compile(cases[i].pattern);
+    if (program == NULL || !CHECK(nk_program_complete(program), "/%s/: completed", cases[i].pattern)) {
+      nk_program_free(program);
+      continue;
+    }
+    const uint8_t* str = (const uint8_t*)cases[i].str;
+    size_t captures[4];
+    nk_match_t match = {.captures = captures, .tried_at = 0};
+    bool matched = false;
+    nk_match_state_t state = {0};
+    ink_match_state_set_engine(&state, cases[i].engine);
+    nk_error_t err = nk_search(program, NULL, &state, NULL, str, strlen(cases[i].str), 0, &match, &matched);
+    uint32_t used = ink_match_state_engines_used(&state);
+    nk_match_state_destroy(&state);
+    CHECK(err == NK_SUCCESS && matched, "/%s/: the match", cases[i].pattern);
+    CHECK_EQ(used, cases[i].used, "/%s/: the engines", cases[i].pattern);
+    nk_program_free(program);
+  }
+}
+
+static void test_absences_by_their_dfas(const void* arg) {
+  (void)arg;
+  static const char* const sources[] = {"\\A.*(?~a.*b)c", "(?<=c(?~b.*a).*\\z)"};
+  static const char* const strs[] = {"aaaaaaaaaaaaaaaa", "baaaaaaaaaaaaaaa"};
+  for (size_t i = 0; i < 2; i++) {
+    nk_program_t* program = compile(sources[i]);
+    if (program == NULL || !CHECK(nk_program_complete(program), "/%s/: completed", sources[i])) {
+      nk_program_free(program);
+      continue;
+    }
+    const ink_program_cache_t* cache = program->cache;
+    CHECK(cache->dfas[INK_DFA_ABSENCE_FORWARD].num_states > 1, "/%s/: the forward DFA of X", sources[i]);
+    CHECK(cache->dfas[INK_DFA_ABSENCE_REVERSE].num_states > 1, "/%s/: the reverse DFA of X", sources[i]);
+    snapshot_t snapshot;
+    take_snapshot(program, &snapshot);
+    const uint8_t* str = (const uint8_t*)strs[i];
+    size_t captures[2];
+    nk_match_t match = {.captures = captures, .tried_at = 0};
+    bool matched = true;
+    nk_match_state_t state = {0};
+    ink_match_state_set_memo_mode(&state, INK_MEMO_ALWAYS);
+    nk_error_t err = nk_search(program, NULL, &state, NULL, str, strlen(strs[i]), 0, &match, &matched);
+    size_t reads = ink_match_state_absence_reads(&state);
+    nk_match_state_destroy(&state);
+    CHECK(err == NK_SUCCESS && !matched, "/%s/: no match", sources[i]);
+    CHECK(reads > 0, "/%s/: read by the DFAs", sources[i]);
+    CHECK(same_as_snapshot(program, &snapshot), "/%s/: unchanged", sources[i]);
+    free_snapshot(&snapshot);
+    nk_program_free(program);
+  }
+}
+
+static void test_without_caches(const void* arg) {
+  (void)arg;
+  nk_program_t* program = compile("(a*)\\1b");
+  if (program == NULL) {
+    return;
+  }
+  CHECK(nk_program_complete(program), "completed");
+  for (size_t r = 0; program->cache != NULL && r < INK_DFA_ROLES; r++) {
+    CHECK_EQ(program->cache->dfas[r].num_states, 0, "no state of the DFA %zu", r);
+  }
+  CHECK(program->cache != NULL && program->cache->classes.rows == NULL, "no table of the Pike VM");
+  nk_program_free(program);
+}
+
+static void test_fast_compile(const void* arg) {
+  (void)arg;
+  nk_pattern_options_t options = nk_pattern_options_default();
+  options.match_options.upgrade_len = SIZE_MAX;
+  options.match_options.upgrade_ticks = SIZE_MAX;
+  nk_program_t* program = compile_with("(?:a|b)*a(?:a|b){3}", options);
+  if (program == NULL) {
+    return;
+  }
+  CHECK(ink_program_body(program)->fast_compile, "a fast compile");
+  CHECK(!nk_program_complete(program), "not completed before the upgrade");
+  CHECK(!nk_program_stateless(program), "not stateless before the upgrade");
+  CHECK_EQ(program->completion, INK_COMPLETION_NOT_TRIED, "tried again after the upgrade");
+  nk_program_linear_time(program);
+  CHECK(!ink_program_body(program)->fast_compile, "upgraded");
+  CHECK(nk_program_complete(program), "completed after the upgrade");
+  CHECK(nk_program_stateless(program), "stateless after the upgrade");
+  nk_program_free(program);
+}
+
+static void search_once(const nk_program_t* program, const char* source, size_t expected_end) {
+  uint8_t str[64];
+  memset(str, 'a', sizeof(str));
+  str[0] = 'c';
+  size_t captures[4];
+  nk_match_t match = {.captures = captures, .tried_at = 0};
+  bool matched = false;
+  nk_match_state_t state = {0};
+  nk_error_t err = nk_search(program, NULL, &state, NULL, str, sizeof(str), 0, &match, &matched);
+  nk_match_state_destroy(&state);
+  CHECK(err == NK_SUCCESS && matched && captures[1] == expected_end, "/%s/: the match", source);
+}
+
+static void test_over_the_limits(const void* arg) {
+  (void)arg;
+  static const struct {
+    const char* source;
+    size_t end;
+  } cases[] = {
+    {"(**max_dfa_cache_size=4096)c(?:a|b)*a(?:a|b){12}", 64},
+    {"(**max_dfa_cache_size=4096)(**no_backtrack)c((?:a|b)*a)(?:a|b){12}", 64},
+    {"(**max_pike_cache_size=40)(**no_backtrack)c((?:a|b)*a)(?:a|b){2}", 64},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    nk_program_t* program = compile(cases[i].source);
+    if (program == NULL) {
+      continue;
+    }
+    CHECK(!nk_program_complete(program), "/%s/: not completed", cases[i].source);
+    CHECK(!nk_program_stateless(program), "/%s/: not stateless", cases[i].source);
+    CHECK_EQ(program->completion, INK_COMPLETION_FAILED, "/%s/: not tried again", cases[i].source);
+    const ink_program_cache_t* cache = program->cache;
+    if (CHECK(cache != NULL, "/%s/: the cache", cases[i].source)) {
+      for (size_t r = 0; r < INK_DFA_ROLES; r++) {
+        CHECK(cache->dfas[r].bytes <= cache->dfas[r].limit, "/%s/: the DFA %zu within its limit", cases[i].source, r);
+        CHECK(!cache->dfas[r].frozen, "/%s/: the DFA %zu not frozen", cases[i].source, r);
+      }
+      CHECK(cache->classes.bytes <= cache->classes.limit, "/%s/: the Pike VM within its limit", cases[i].source);
+      CHECK(!cache->classes.frozen, "/%s/: the Pike VM not frozen", cases[i].source);
+    }
+    search_once(program, cases[i].source, cases[i].end);
+    snapshot_t snapshot;
+    take_snapshot(program, &snapshot);
+    CHECK(!nk_program_complete(program), "/%s/: not completed again", cases[i].source);
+    CHECK(same_as_snapshot(program, &snapshot), "/%s/: not tried again", cases[i].source);
+    free_snapshot(&snapshot);
+    search_once(program, cases[i].source, cases[i].end);
+    nk_program_free(program);
+  }
+}
+
+#define THREADS 4
+#define ROUNDS 20
+
+typedef struct {
+  nk_program_t* const* programs;
+  size_t wrong;
+} worker_t;
+
+static void* run_worker(void* arg) {
+  worker_t* w = (worker_t*)arg;
+  for (size_t round = 0; round < ROUNDS; round++) {
+    w->wrong += run_all(w->programs);
+  }
+  return NULL;
+}
+
+static void test_threads(const void* arg) {
+  (void)arg;
+  nk_program_t* programs[NUM_CASES];
+  snapshot_t snapshots[NUM_CASES];
+  for (size_t i = 0; i < NUM_CASES; i++) {
+    programs[i] = compile(CASES[i].pattern);
+    if (programs[i] != NULL) {
+      CHECK(nk_program_complete(programs[i]), "/%s/: completed", CASES[i].pattern);
+      take_snapshot(programs[i], &snapshots[i]);
+    }
+  }
+  worker_t workers[THREADS];
+  pthread_t threads[THREADS];
+  bool started[THREADS];
+  for (size_t t = 0; t < THREADS; t++) {
+    workers[t] = (worker_t){.programs = programs, .wrong = 0};
+    started[t] = pthread_create(&threads[t], NULL, run_worker, &workers[t]) == 0;
+    CHECK(started[t], "the thread %zu", t);
+  }
+  for (size_t t = 0; t < THREADS; t++) {
+    if (started[t]) {
+      pthread_join(threads[t], NULL);
+      CHECK_EQ(workers[t].wrong, 0, "the wrong matches of the thread %zu", t);
+    }
+  }
+  for (size_t i = 0; i < NUM_CASES; i++) {
+    if (programs[i] != NULL) {
+      CHECK(same_as_snapshot(programs[i], &snapshots[i]), "/%s/: unchanged", CASES[i].pattern);
+      free_snapshot(&snapshots[i]);
+      nk_program_free(programs[i]);
+    }
+  }
+}
+
+void engine_stateless_register(test_add_fn_t add) {
+  add("engine_stateless/matchings_write_nothing", test_matchings_write_nothing, NULL);
+  add("engine_stateless/by_the_dfas", test_by_the_dfas, NULL);
+  add("engine_stateless/absences_by_their_dfas", test_absences_by_their_dfas, NULL);
+  add("engine_stateless/without_caches", test_without_caches, NULL);
+  add("engine_stateless/fast_compile", test_fast_compile, NULL);
+  add("engine_stateless/over_the_limits", test_over_the_limits, NULL);
+  add("engine_stateless/threads", test_threads, NULL);
+}

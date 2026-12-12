@@ -53,9 +53,12 @@ typedef struct {
   size_t limit;
   size_t bytes;
   size_t drops;
+  bool frozen;
 } ink_pike_classes_t;
 
 void ink_pike_classes_free(ink_pike_classes_t* classes);
+
+nk_error_t ink_pike_complete(ink_pike_classes_t* classes, const ink_program_body_t* prog, bool* fits);
 
 /** `code` must be valid. */
 static inline uint32_t ink_class_of_code(const ink_program_body_t* prog, uint32_t code, size_t* range) {
@@ -140,9 +143,20 @@ typedef struct {
   size_t limit;
   size_t bytes;
   size_t drops;
+  bool frozen;
 } ink_dfa_t;
 
 void ink_dfa_free(ink_dfa_t* dfa);
+
+nk_error_t ink_dfa_complete(
+  ink_dfa_t* dfa,
+  const ink_program_body_t* prog,
+  bool reverse,
+  const uint32_t* roots,
+  size_t num_roots,
+  bool begin_matching,
+  bool* fits
+);
 
 typedef struct {
   uint32_t* marks;

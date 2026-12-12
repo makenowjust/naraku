@@ -471,10 +471,16 @@ nk_error_t ink_pike_search(
       return p.cursor.err;
     }
   }
-  if ((err = prepare_classes(&cache->classes, prog)) != NK_SUCCESS) {
-    return err;
+  ink_pike_classes_t* classes = &cache->classes;
+  bool by_classes;
+  if (classes->frozen) {
+    by_classes = classes->prog == prog && classes->rows != NULL && classes->num_rows == classes->count;
+  } else {
+    if ((err = prepare_classes(classes, prog)) != NK_SUCCESS) {
+      return err;
+    }
+    by_classes = classes->rows != NULL;
   }
-  bool by_classes = p.classes->rows != NULL;
   // The search reports the match only when it ends without an error.
   bool found = false;
   ink_pike_cap_t best_cap = 0;
@@ -579,5 +585,27 @@ nk_error_t ink_pike_search(
     match->captures[1] = best_end;
   }
   *matched = found;
+  return NK_SUCCESS;
+}
+
+nk_error_t ink_pike_complete(ink_pike_classes_t* classes, const ink_program_body_t* prog, bool* fits) {
+  *fits = true;
+  if (prog->nfa.num_states == 0 || prog->alphabet.num_classes == 0) {
+    return NK_SUCCESS;
+  }
+  nk_error_t err = prepare_classes(classes, prog);
+  if (err != NK_SUCCESS) {
+    return err;
+  }
+  if (classes->rows == NULL || classes->cap_rows < classes->count) {
+    *fits = false;
+    return NK_SUCCESS;
+  }
+  pike_t p = {.prog = prog, .states = prog->nfa.states, .classes = classes};
+  for (uint32_t c = 0; c < classes->count; c++) {
+    if (classes->slots[c] == 0) {
+      make_row(&p, c);
+    }
+  }
   return NK_SUCCESS;
 }
