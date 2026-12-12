@@ -170,6 +170,15 @@ static ink_prefilter_reader_needle_fields_t ink_prefilter_reader_needle_fields(
   ink_prefilter_reader_t* self,
   ink_prefilter_reader_needle_optional_t needle
 );
+static ink_prefilter_reader_needle_fields_t ink_prefilter_reader_sets_fields(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_prefilter_reader_t* self,
+  ink_first_bytes_byte_set_array_t* sets,
+  uint32_t min_distance,
+  uint32_t max_distance
+);
+static uint8_t ink_prefilter_reader_byte_rank(ink_prefilter_reader_t* self, ink_first_bytes_byte_set_t set);
 static ink_u8_array_t*
 ink_prefilter_reader_pack_sets(ink_compiler_t* compiler, ink_arena_t* arena, ink_first_bytes_byte_set_array_t* sets);
 static ink_u8_array_array_t* ink_prefilter_reader_literals_of(
@@ -2287,18 +2296,7 @@ static ink_prefilter_reader_needle_fields_t ink_prefilter_reader_needle_fields(
   uint32_t min_distance = ink_prefilter_reader_bound(needle.value.min);
   uint32_t max_distance = ink_prefilter_reader_bound(needle.value.max);
   if (needle.value.kind == INK_PREFILTER_READER_NEEDLE_KIND_SETS) {
-    ink_u8_array_t* pack_sets = ink_prefilter_reader_pack_sets(compiler, scratch, needle.value.sets);
-    size_t str = ink_ir_str(compiler, arena, self->ir, pack_sets);
-    size_t value = str;
-    INK_ASSERT(value <= UINT32_MAX);
-    returned = (ink_prefilter_reader_needle_fields_t){
-      .kind = INK_PREFILTER_SETS,
-      .str = (uint32_t)value,
-      .offset = 0,
-      .offset2 = 0,
-      .min_distance = min_distance,
-      .max_distance = max_distance,
-    };
+    returned = ink_prefilter_reader_sets_fields(compiler, arena, self, needle.value.sets, min_distance, max_distance);
     goto leave;
   }
   ink_u8_array_t* bytes = ink_u8_array_new(compiler, scratch);
@@ -2327,14 +2325,14 @@ static ink_prefilter_reader_needle_fields_t ink_prefilter_reader_needle_fields(
     }
   }
   ink_u8_array_t* copy = ink_u8_array_dup(compiler, scratch, bytes);
-  size_t str_2 = ink_ir_str(compiler, arena, self->ir, copy);
-  size_t value_2 = str_2;
-  INK_ASSERT(value_2 <= UINT32_MAX);
+  size_t str = ink_ir_str(compiler, arena, self->ir, copy);
+  size_t value = str;
+  INK_ASSERT(value <= UINT32_MAX);
   INK_ASSERT(first <= UINT32_MAX);
   INK_ASSERT(second <= UINT32_MAX);
   returned = (ink_prefilter_reader_needle_fields_t){
     .kind = INK_PREFILTER_LITERAL,
-    .str = (uint32_t)value_2,
+    .str = (uint32_t)value,
     .offset = (uint32_t)first,
     .offset2 = (uint32_t)second,
     .min_distance = min_distance,
@@ -2343,6 +2341,79 @@ static ink_prefilter_reader_needle_fields_t ink_prefilter_reader_needle_fields(
 leave:
   ink_arena_release(scratch, scratch_mark);
   return returned;
+}
+
+static ink_prefilter_reader_needle_fields_t ink_prefilter_reader_sets_fields(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_prefilter_reader_t* self,
+  ink_first_bytes_byte_set_array_t* sets,
+  uint32_t min_distance,
+  uint32_t max_distance
+) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  ink_prefilter_reader_needle_fields_t returned = (ink_prefilter_reader_needle_fields_t){0};
+  ink_u8_array_t* pack_sets = ink_prefilter_reader_pack_sets(compiler, scratch, sets);
+  size_t str = ink_ir_str(compiler, arena, self->ir, pack_sets);
+  size_t none = sets->len;
+  size_t first = none;
+  for (size_t i = 0, count = sets->len; i < count; i++) {
+    if (
+      ink_prefilter_reader_single(sets->items[i]) &&
+      (first == none || ink_prefilter_reader_byte_rank(self, sets->items[i]) < ink_prefilter_reader_byte_rank(self, sets->items[first]))
+    ) {
+      first = i;
+    }
+  }
+  if (
+    first == none || ink_prefilter_reader_byte_rank(self, sets->items[first]) > INK_PREFILTER_READER_MAX_ANCHOR_RANK
+  ) {
+    INK_ASSERT(str <= UINT32_MAX);
+    INK_ASSERT(none <= UINT32_MAX);
+    INK_ASSERT(none <= UINT32_MAX);
+    returned = (ink_prefilter_reader_needle_fields_t){
+      .kind = INK_PREFILTER_SETS,
+      .str = (uint32_t)str,
+      .offset = (uint32_t)none,
+      .offset2 = (uint32_t)none,
+      .min_distance = min_distance,
+      .max_distance = max_distance,
+    };
+    goto leave;
+  }
+  size_t second = first;
+  for (size_t i = 0, count_2 = sets->len; i < count_2; i++) {
+    if (i == first || !ink_prefilter_reader_single(sets->items[i])) {
+      continue;
+    }
+    if (
+      second == first ||
+      ink_prefilter_reader_byte_rank(self, sets->items[i]) < ink_prefilter_reader_byte_rank(self, sets->items[second])
+    ) {
+      second = i;
+    }
+  }
+  INK_ASSERT(str <= UINT32_MAX);
+  INK_ASSERT(first <= UINT32_MAX);
+  INK_ASSERT(second <= UINT32_MAX);
+  returned = (ink_prefilter_reader_needle_fields_t){
+    .kind = INK_PREFILTER_SETS,
+    .str = (uint32_t)str,
+    .offset = (uint32_t)first,
+    .offset2 = (uint32_t)second,
+    .min_distance = min_distance,
+    .max_distance = max_distance,
+  };
+leave:
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
+}
+
+static uint8_t ink_prefilter_reader_byte_rank(ink_prefilter_reader_t* self, ink_first_bytes_byte_set_t set) {
+  INK_ASSERT(ink_first_bytes_byte_set_bit_length(set) >= 1);
+  INK_ASSERT(ink_first_bytes_byte_set_bit_length(set) - 1 <= UINT8_MAX);
+  return ink_prefilter_reader_rank(self, (uint8_t)(ink_first_bytes_byte_set_bit_length(set) - 1));
 }
 
 static ink_u8_array_t*

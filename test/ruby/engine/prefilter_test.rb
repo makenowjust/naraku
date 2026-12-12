@@ -93,6 +93,8 @@ module EnginePrefilterTest
     [UTF_8, "(?i)\u043B\u043E\u043A", ["\u041B\u041E\u041A \u043B\u043E\u043A", "\u041B\u043E\u043A"]],
     [UTF_8, '[Nn]eedle', ['a Needle', 'nNeedle']],
     [UTF_8, 'a[bc]d', ['abd acd', 'aad']],
+    [UTF_8, '\d{4}-\d\d-\d\d', ['on 2026-12-10', 'ab-cd-ef 1234-5x-67 1234-56-78', "#{'-' * 20}2026-12-10", '12-34-56']],
+    [UTF_8, '\d\d:\d\d', ['at 12:34', 'a:b 1:23 12:3x 98:76', "#{':' * 30}11:22", '1:2']],
     [UTF_8, 'need[lL]e', %w[needLe needle]],
     # An invalid byte sequence is read as the code 0.
     [UTF_8, '[\0]a', ["\x80a", "\0a", 'a']],
@@ -175,6 +177,7 @@ module EnginePrefilterTest
     ]],
     [UTF_8, '[ab]...', ["#{'-' * 20_000}a---", 'ab-' * 5000]],
     [UTF_8, '[abcd]...', ["#{'-' * 20_000}d---", 'cd-' * 5000]],
+    [UTF_8, '\d{4}-\d\d-\d\d', ["#{'x' * 20_000}2026-12-10", "#{'1-2-' * 5000}1234-56-78", '12-34-5' * 3000]],
   ].freeze
 
   def test_prefilters
@@ -261,6 +264,12 @@ module EnginePrefilterTest
     assert_equal %w[l d], rarest_bytes('needle')
   end
 
+  def test_rarest_sets
+    { '\d{4}-\d\d-\d\d' => [4, 7], '\d{2}-\d' => [2, 2], 'a[bc]d' => [3, 3], '(?i)needle' => [6, 6] }.each do |pattern, offsets|
+      assert_equal [Naraku::Internal::PREFILTER_SETS, *offsets], sets_offsets(pattern), "/#{pattern}/"
+    end
+  end
+
   def test_needle_of_a_long_literal
     max = Naraku::Compiler::Prefilter::Rows::MAX_ROW_LEN
     literal = Array.new(4 * max) { |i| (97 + ((i * 7) % 26)).chr }.join
@@ -308,6 +317,11 @@ module EnginePrefilterTest
     args = lower_tree(pattern.b, Naraku.parse(pattern.b, UTF_8), UTF_8)
     _, str, offset, offset2 = args[-2]
     [args[1][str][offset], args[1][str][offset2]]
+  end
+
+  def sets_offsets(pattern)
+    kind, _, offset, offset2 = lower_tree(pattern.b, Naraku.parse(pattern.b, UTF_8), UTF_8)[-2]
+    [kind, offset, offset2]
   end
 
   def boundaries(units, size)

@@ -39,6 +39,53 @@ static inline bool ink_scan_count(ink_prefilter_cursor_t* cur, size_t from, size
   return cur->err == NK_SUCCESS;
 }
 
+static inline bool ink_sets_at(const uint8_t* sets, size_t n, const uint8_t* p) {
+  size_t i = 0;
+  while (i < n && ((sets[32 * i + (p[i] >> 3)] >> (p[i] & 7)) & 1) != 0) {
+    i++;
+  }
+  return i == n;
+}
+
+NARAKU_INLINE size_t ink_needle_find_pair(
+  ink_prefilter_cursor_t* cur,
+  const uint8_t* str,
+  size_t len,
+  size_t at,
+  const uint8_t* s_bytes,
+  size_t n,
+  bool sets,
+  size_t k1,
+  uint8_t b1,
+  size_t k2,
+  uint8_t b2
+) {
+  if (at > len || len - at < n) {
+    return SIZE_MAX;
+  }
+  size_t end = len - n + 1;
+  ink_pair_scan_t scan = ink_pair_scan_begin(at);
+  while (at < end) {
+    size_t piece = ink_scan_end(cur, at, end);
+    size_t next;
+    if (k1 == k2) {
+      const uint8_t* found = memchr(str + at + k1, b1, piece - at);
+      next = found == NULL ? piece : (size_t)(found - str) - k1;
+    } else {
+      next = ink_find_pair_adaptive(&scan, str, at, piece, k1, b1, k2, b2);
+    }
+    bool candidate = next < piece;
+    if (!ink_scan_count(cur, at, next + candidate)) {
+      return SIZE_MAX;
+    }
+    if (candidate && (sets ? ink_sets_at(s_bytes, n, str + next) : memcmp(str + next, s_bytes, n) == 0)) {
+      return next;
+    }
+    at = next + candidate;
+  }
+  return SIZE_MAX;
+}
+
 // By the bytes alone: the position may not be a boundary of the characters.
 static inline size_t ink_needle_find(
   const ink_program_body_t* prog,
@@ -52,35 +99,9 @@ static inline size_t ink_needle_find(
   const uint8_t* s_bytes = ink_str_bytes(prog, pf->str);
   size_t at = from;
   if (pf->kind == INK_PREFILTER_LITERAL) {
-    size_t n = s->len;
-    if (at > len || len - at < n) {
-      return SIZE_MAX;
-    }
-    size_t end = len - n + 1;
     size_t k1 = pf->offset;
     size_t k2 = pf->offset2;
-    uint8_t b1 = s_bytes[k1];
-    uint8_t b2 = s_bytes[k2];
-    ink_pair_scan_t scan = ink_pair_scan_begin(at);
-    while (at < end) {
-      size_t piece = ink_scan_end(cur, at, end);
-      size_t next;
-      if (k1 == k2) {
-        const uint8_t* found = memchr(str + at + k1, b1, piece - at);
-        next = found == NULL ? piece : (size_t)(found - str) - k1;
-      } else {
-        next = ink_find_pair_adaptive(&scan, str, at, piece, k1, b1, k2, b2);
-      }
-      bool candidate = next < piece;
-      if (!ink_scan_count(cur, at, next + candidate)) {
-        return SIZE_MAX;
-      }
-      if (candidate && memcmp(str + next, s_bytes, n) == 0) {
-        return next;
-      }
-      at = next + candidate;
-    }
-    return SIZE_MAX;
+    return ink_needle_find_pair(cur, str, len, at, s_bytes, s->len, false, k1, s_bytes[k1], k2, s_bytes[k2]);
   }
   if (pf->kind == INK_PREFILTER_LITERALS) {
     // A piece is searched with the bytes of the longest literal after it, so
@@ -102,6 +123,21 @@ static inline size_t ink_needle_find(
   // INK_PREFILTER_SETS
   size_t n = s->len / 32;
   const uint8_t* sets = s_bytes;
+  if (pf->offset < n) {
+    return ink_needle_find_pair(
+      cur,
+      str,
+      len,
+      at,
+      sets,
+      n,
+      true,
+      pf->offset,
+      prog->prefilter_pair[0],
+      pf->offset2,
+      prog->prefilter_pair[1]
+    );
+  }
   size_t counted = at;
   while (at <= len && len - at >= n) {
     if (at - counted >= cur->scan_left) {
@@ -110,11 +146,7 @@ static inline size_t ink_needle_find(
       }
       counted = at;
     }
-    size_t i = 0;
-    while (i < n && ((sets[32 * i + (str[at + i] >> 3)] >> (str[at + i] & 7)) & 1) != 0) {
-      i++;
-    }
-    if (i == n) {
+    if (ink_sets_at(sets, n, str + at)) {
       return ink_scan_count(cur, counted, at) ? at : SIZE_MAX;
     }
     if (len - at == n) {
