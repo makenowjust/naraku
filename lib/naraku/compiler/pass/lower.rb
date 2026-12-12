@@ -44,6 +44,9 @@ module Naraku
       #   %a{fields: dep_begin num_deps look_end captures}
       #   type memo_location = [usize, usize, usize?, bool]
       #
+      #   %a{fields: first rest}
+      #   type peek_ways = [FirstBytes::byte_set, FirstBytes::byte_set]
+      #
       #   %a{fields: locations deps linear}
       #   type memoization = [Array[memo_location], Array[MemoLocations::dep], bool]
 
@@ -87,6 +90,7 @@ module Naraku
       # @rbs @rotated: Array[usize?]
       # @rbs @layout: Array[usize]
       # @rbs @position: Array[usize?]
+      # @rbs @peek_tables: Hash[peek_ways, usize]
 
       # A fast compile has a MEMO of no location at each memo location not
       # in the instruction of the head of a loop, so that its visits count.
@@ -114,6 +118,7 @@ module Naraku
         @block_starts = Array.new(ir.blocks.size, nil)
         @stub_starts = []
         @stubs = []
+        @peek_tables = {}
       end
 
       #: (C::Encoding enc) -> void
@@ -140,6 +145,7 @@ module Naraku
         @rotated.clear
         @layout.clear
         @position.clear
+        @peek_tables.clear
       end
 
       # The locations beyond `MAX_MEMO_KEYS` are not memoized. The program is
@@ -491,7 +497,7 @@ module Naraku
           emit(:push, 0, 0, 0)
           label_operand(1, target)
         else
-          emit(:split_peek, @ir.str(table), 0, 0)
+          emit(:split_peek, table, 0, 0)
           label_operand(2, target)
         end
       end
@@ -512,7 +518,7 @@ module Naraku
         rest
       end
 
-      #: (Array[usize] targets, usize from, Array[FirstBytes::byte_set] rest) -> String?
+      #: (Array[usize] targets, usize from, Array[FirstBytes::byte_set] rest) -> usize?
       def table(targets, from, rest)
         first_bytes = @first_bytes
         return nil if first_bytes.nil? || rest.empty?
@@ -520,12 +526,18 @@ module Naraku
         peek_table(first_bytes[targets[from]], rest[from + 1])
       end
 
-      # Bit 0 for `a` and bit 1 for `b`, or `nil` if both may succeed from each.
+      # The string of the table of bit 0 for `a` and bit 1 for `b`, or `nil` if
+      # both may succeed from each.
       #
-      #: (FirstBytes::byte_set a, FirstBytes::byte_set b) -> String?
+      #: (FirstBytes::byte_set a, FirstBytes::byte_set b) -> usize?
       def peek_table(a, b)
         return nil if (a & b) == FirstBytes::ANYTHING
 
+        @peek_tables[[a, b]] ||= @ir.str(table_bytes(a, b))
+      end
+
+      #: (FirstBytes::byte_set a, FirstBytes::byte_set b) -> String
+      def table_bytes(a, b)
         table = Array.new(257, 0) #: Array[u8]
         257.times do |byte|
           first_way = a.anybits?(1 << byte) ? 1 : 0 #: u8
@@ -535,9 +547,9 @@ module Naraku
         table.pack('C*')
       end
 
-      #: (String? table) -> usize
+      #: (usize? table) -> usize
       def peek_str(table)
-        return @ir.str(table) unless table.nil?
+        return table unless table.nil?
 
         all_ways = Array.new(257, 3) #: Array[u8]
         @ir.str(all_ways.pack('C*'))
