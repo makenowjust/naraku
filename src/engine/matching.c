@@ -713,9 +713,9 @@ static nk_error_t search_from(
   return search(prog, state, str, len, start, begin_of_matching, again, match, matched);
 }
 
-static MATCHING_NOINLINE nk_error_t search_by_fast_compile(
+// `again_after` if a search by the fast compile asked for the upgrade.
+static MATCHING_NOINLINE nk_error_t search_after_upgrade(
   const nk_program_t* prog,
-  const nk_match_settings_t* settings,
   ink_match_state_t* state,
   nk_encoding_cache_t* cache,
   const uint8_t* str,
@@ -724,20 +724,16 @@ static MATCHING_NOINLINE nk_error_t search_by_fast_compile(
   size_t begin_of_matching,
   bool again,
   nk_match_t* match,
-  bool* matched
+  bool* matched,
+  bool again_after
 ) {
-  const ink_program_body_t* by = ink_program_body(prog);
-  nk_error_t err;
-  if (upgrades(prog, options_of(prog, settings), state, len)) {
-    err = upgrade(prog, state, cache, &by);
-    return err != NK_SUCCESS ? err : search_from(by, state, str, len, start, begin_of_matching, again, match, matched);
-  }
-  err = search_from(by, state, str, len, start, begin_of_matching, again, match, matched);
-  if (err != INK_ERR_UPGRADE_NEEDED) {
+  const ink_program_body_t* by;
+  nk_error_t err = upgrade(prog, state, cache, &by);
+  if (err != NK_SUCCESS) {
     return err;
   }
-  if ((err = upgrade(prog, state, cache, &by)) != NK_SUCCESS) {
-    return err;
+  if (!again_after) {
+    return search_from(by, state, str, len, start, begin_of_matching, again, match, matched);
   }
   begin_again(state);
   err = search_from(by, state, str, len, start, begin_of_matching, again, match, matched);
@@ -761,10 +757,17 @@ NARAKU_INLINE nk_error_t search_by_program(
   ink_match_state_t* state = ink_match_state_of(match_state);
   begin_call(prog, settings, state);
   const ink_program_body_t* body = ink_program_body(prog);
-  if (body->fast_compile) {
-    return search_by_fast_compile(prog, settings, state, cache, str, len, start, begin_of_matching, again, match, matched);
+  if (!body->fast_compile) {
+    return search_from(body, state, str, len, start, begin_of_matching, again, match, matched);
   }
-  return search_from(body, state, str, len, start, begin_of_matching, again, match, matched);
+  if (upgrades(prog, options_of(prog, settings), state, len)) {
+    return search_after_upgrade(prog, state, cache, str, len, start, begin_of_matching, again, match, matched, false);
+  }
+  nk_error_t err = search_from(body, state, str, len, start, begin_of_matching, again, match, matched);
+  if (err != INK_ERR_UPGRADE_NEEDED) {
+    return err;
+  }
+  return search_after_upgrade(prog, state, cache, str, len, start, begin_of_matching, again, match, matched, true);
 }
 
 nk_error_t nk_search(
