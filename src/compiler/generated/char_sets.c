@@ -1455,23 +1455,35 @@ static ink_range_array_t* ink_char_sets_combine(
   ink_range_array_array_t* results
 ) {
   bool union_ = tree->exprs->items[i].type == NK_CLASS_EXPR_UNION;
+  size_t size = 0;
+  INK_ASSERT(i <= SIZE_MAX - 1);
+  size_t child = i + 1;
+  while (union_ && child < tree->exprs->items[i].subtree_end) {
+    INK_ASSERT(child >= e);
+    INK_ASSERT(size <= SIZE_MAX - results->items[child - e]->len);
+    size += results->items[child - e]->len;
+    child = tree->exprs->items[child].subtree_end;
+  }
   ink_range_array_t* result = NULL;
   if (union_) {
-    result = ink_range_array_new(compiler, arena);
+    result = ink_range_array_new_filled(compiler, arena, size, (nk_range_t){.first = 0, .last = 0});
   } else {
     result = ink_range_array_new(compiler, arena);
     ink_range_array_reserve(compiler, arena, result, 2);
     ink_range_array_push(compiler, arena, result, (nk_range_t){.first = 0, .last = INK_CODE_RANGES_MAX_CODE});
   }
+  size_t k = 0;
   INK_ASSERT(i <= SIZE_MAX - 1);
-  size_t child = i + 1;
+  child = i + 1;
   while (child < tree->exprs->items[i].subtree_end) {
     INK_ASSERT(child >= e);
     ink_range_array_t* other = results->items[child - e];
     if (union_) {
       for (size_t j = 0; j < other->len; j++) {
-        nk_range_t item = other->items[j];
-        ink_range_array_push(compiler, arena, result, item);
+        nk_range_t range = other->items[j];
+        result->items[k] = range;
+        INK_ASSERT(k <= SIZE_MAX - 1);
+        k += 1;
       }
     } else {
       result = ink_code_ranges_intersection(compiler, arena, result, other);
@@ -1669,15 +1681,24 @@ static ink_range_array_array_t* ink_char_sets_children_sets(
   size_t e,
   ink_range_array_array_t* results
 ) {
-  ink_range_array_array_t* sets = ink_range_array_array_new(compiler, arena);
+  size_t count = 0;
   INK_ASSERT(i <= SIZE_MAX - 1);
   size_t child = i + 1;
   while (child < tree->exprs->items[i].subtree_end) {
-    INK_ASSERT(child >= e);
-    ink_range_array_array_push(compiler, arena, sets, results->items[child - e]);
+    INK_ASSERT(count <= SIZE_MAX - 1);
+    count += 1;
     child = tree->exprs->items[child].subtree_end;
   }
-  return sets;
+  INK_ASSERT(i <= SIZE_MAX - 1);
+  child = i + 1;
+  ink_range_array_array_t* array = ink_range_array_array_new_sized(compiler, arena, count);
+  for (size_t j = 0; j < array->len; j++) {
+    INK_ASSERT(child >= e);
+    ink_range_array_t* set = results->items[child - e];
+    child = tree->exprs->items[child].subtree_end;
+    array->items[j] = set;
+  }
+  return array;
 }
 
 /**

@@ -4871,6 +4871,36 @@ ink_range_array_reserve(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_
 }
 
 /**
+ * Makes `result` an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline void ink_range_array_fill(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_range_array_t* result,
+  size_t len,
+  nk_range_t item
+) {
+  *result = (ink_range_array_t){NULL, 0, 0};
+  if (len > 0) {
+    result->items = (nk_range_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(nk_range_t));
+  }
+  for (size_t i = 0; i < len; i++) {
+    result->items[i] = item;
+  }
+  result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, each `item` (`Array.new(len, item)`).
+ */
+static inline ink_range_array_t*
+ink_range_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, size_t len, nk_range_t item) {
+  ink_range_array_t* result = (ink_range_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_range_array_t));
+  ink_range_array_fill(compiler, arena, result, len, item);
+  return result;
+}
+
+/**
  * Makes an array that shares the `len` items at `items`, which are not written.
  */
 static inline ink_range_array_t*
@@ -5201,6 +5231,34 @@ ink_range_array_array_new_filled(ink_compiler_t* compiler, ink_arena_t* arena, s
   ink_range_array_array_t* result =
     (ink_range_array_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_range_array_array_t));
   ink_range_array_array_fill(compiler, arena, result, len, item);
+  return result;
+}
+
+/**
+ * Makes `result` an array of `len` items, which the caller writes (`array.map { ... }`, `Array.new(len) { ... }`).
+ */
+static inline void ink_range_array_array_init_sized(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_range_array_array_t* result,
+  size_t len
+) {
+  *result = (ink_range_array_array_t){NULL, 0, 0};
+  if (len > 0) {
+    result->items =
+      (ink_range_array_t**)ink_compiler_alloc_items(compiler, arena, &result->cap, len, sizeof(ink_range_array_t*));
+  }
+  result->len = len;
+}
+
+/**
+ * Makes an array of `len` items, which the caller writes (`array.map { ... }`, `Array.new(len) { ... }`).
+ */
+static inline ink_range_array_array_t*
+ink_range_array_array_new_sized(ink_compiler_t* compiler, ink_arena_t* arena, size_t len) {
+  ink_range_array_array_t* result =
+    (ink_range_array_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_range_array_array_t));
+  ink_range_array_array_init_sized(compiler, arena, result, len);
   return result;
 }
 
