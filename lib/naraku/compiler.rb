@@ -27,7 +27,7 @@ module Naraku
     # :nodoc:
     def initialize(pattern, result, enc, encoding_cache, implementation: :c, optimize: true, fast_compile: false, # rubocop:disable Metrics/ParameterLists
                    match_limits: MatchLimits::DEFAULT, match_options: nil, no_backtrack: false, must_be_memoizable: false,
-                   max_linear_memo_keys_per_char: Lowering::DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR)
+                   max_linear_memo_keys_per_char: Lowering::DEFAULT_MAX_LINEAR_MEMO_KEYS_PER_CHAR, tree_lowering: true)
       raise ArgumentError, "unknown implementation: #{implementation.inspect}" unless IMPLEMENTATIONS.include?(implementation)
 
       @pattern = pattern
@@ -42,6 +42,7 @@ module Naraku
       @no_backtrack = no_backtrack
       @must_be_memoizable = must_be_memoizable
       @max_linear_memo_keys_per_char = max_linear_memo_keys_per_char
+      @tree_lowering = tree_lowering
     end
 
     def compile # :nodoc:
@@ -52,7 +53,7 @@ module Naraku
         end
       end
 
-      lowered = Pipeline.compile(checked_tree, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, pipeline_settings)
+      lowered = pipeline_compile(pipeline_settings)
       Program.new(@enc, @encoding_cache, *program_args(lowered), program_settings(@result.execution_settings))
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
@@ -65,8 +66,7 @@ module Naraku
         return Program.args_of(Internal.lower(@result.c_root, @enc.c_encoding, @encoding_cache, options))
       end
 
-      settings = pipeline_settings(checks: false)
-      program_args(Pipeline.compile(checked_tree, @enc.c_encoding, @encoding_cache, @result.num_capture_groups, settings))
+      program_args(pipeline_compile(pipeline_settings(checks: false)))
     rescue PatternError => e
       raise_at(e.code, e.offset, e.length)
     end
@@ -84,6 +84,16 @@ module Naraku
 
     private
 
+    def pipeline_compile(settings)
+      tree = checked_tree
+      inlined = @tree_lowering ? Pipeline.tree_lowering_calls(tree, settings) : nil
+      enc = @enc.c_encoding
+      num_captures = @result.num_capture_groups
+      return Pipeline.compile(tree, enc, @encoding_cache, num_captures, settings) if inlined.nil?
+
+      Pipeline.compile_tree(tree, enc, @encoding_cache, num_captures, settings, inlined)
+    end
+
     def checked_tree
       tree, = Tree.of(@result.tree)
       Pipeline.check(tree, @enc.c_encoding, @encoding_cache, false)
@@ -96,7 +106,7 @@ module Naraku
       {
         optimize: @optimize, fast_compile: @fast_compile, max_linear_memo_keys_per_char: @max_linear_memo_keys_per_char,
         match_limits: settings[:match_limits], match_options: settings[:match_options], no_backtrack: @no_backtrack,
-        must_be_memoizable: @must_be_memoizable
+        must_be_memoizable: @must_be_memoizable, no_tree_lowering: !@tree_lowering
       }
     end
 
@@ -193,4 +203,5 @@ require_relative 'compiler/pass/build'
 require_relative 'compiler/pass/ir/alphabet'
 require_relative 'compiler/pass/ir/automaton'
 require_relative 'compiler/pass/lower'
+require_relative 'compiler/pass/lower_tree'
 require_relative 'compiler/pipeline'
