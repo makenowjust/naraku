@@ -509,7 +509,15 @@ ink_lowering_simplify(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering
     returned = ops;
     goto leave;
   }
-  if (!ink_first_bytes_backward(self->ir, block)) {
+  bool found = false;
+  for (size_t j = 0; j < ops->len; j++) {
+    ink_ir_op_t item = ops->items[j];
+    if (item.tag == INK_IR_OP_PEEK) {
+      found = true;
+      break;
+    }
+  }
+  if (found && !ink_first_bytes_backward(self->ir, block)) {
     ink_first_bytes_byte_set_array_t* after = ink_first_bytes_after_ops(compiler, arena, first_bytes, block);
     ink_ir_op_array_t* kept = ink_ir_op_array_new(compiler, scratch);
     for (size_t i = 0; i < ops->len; i++) {

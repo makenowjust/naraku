@@ -293,7 +293,7 @@ module Naraku
         first_bytes = @first_bytes
         return ops if first_bytes.nil?
 
-        unless FirstBytes.backward?(@ir, block)
+        if ops.any? { it.is_a?(IR::Peek) } && !FirstBytes.backward?(@ir, block)
           after = first_bytes.after_ops(block)
           kept = [] #: Array[IR::op]
           ops.each_with_index do |op, i|
