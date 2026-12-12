@@ -82,14 +82,14 @@ static inline nk_match_limits_t nk_match_limits_default(void) {
 }
 
 /**
- * A monotonic clock of the host in nanoseconds, for the timeout. Naraku reads
- * no clock of its own. A matching without a timeout does not call it.
+ * A monotonic clock in nanoseconds, for the timeout. Naraku reads no clock of
+ * its own. A matching without a timeout does not call it.
  */
 typedef uint64_t (*nk_clock_t)(void* user_data);
 
 /**
- * An interrupt check of the host, called where the matching reads the clock:
- * true stops it with `NK_ERR_MATCH_INTERRUPTED`.
+ * An interrupt check, called from time to time during a matching: true stops
+ * it with `NK_ERR_MATCH_INTERRUPTED`.
  */
 typedef bool (*nk_interrupt_check_t)(void* user_data);
 
