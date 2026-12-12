@@ -74,16 +74,7 @@ static size_t ink_lowering_peek_table(
   ink_first_bytes_byte_set_t a,
   ink_first_bytes_byte_set_t b
 );
-static size_t ink_lowering_peek_table_in(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_ir_t* ir,
-  ink_lowering_peek_ways_to_usize_map_t* tables,
-  ink_first_bytes_byte_set_t a,
-  ink_first_bytes_byte_set_t b
-);
 static size_t ink_lowering_peek_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self, size_t table);
-static size_t ink_lowering_peek_str_in(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* ir, size_t table);
 static ink_usize_optional_array_t*
 ink_lowering_rotated_loops(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self);
 static bool ink_lowering_in_region(ink_lowering_t* self, size_t region, size_t outer);
@@ -136,7 +127,6 @@ static void ink_lowering_emit(
   uint32_t b,
   uint32_t c
 );
-static size_t ink_lowering_units(ink_lowering_opcode_t op);
 static size_t ink_lowering_memo_operand(ink_lowering_opcode_t op);
 static void ink_lowering_label_operand(
   ink_compiler_t* compiler,
@@ -330,6 +320,74 @@ ink_lowering_memoization(ink_compiler_t* compiler, ink_arena_t* arena, ink_lower
   returned = (ink_lowering_memoization_t){.locations = locations, .deps = deps, .linear = linear};
   ink_arena_release(scratch, scratch_mark);
   return returned;
+}
+
+size_t ink_lowering_peek_table_in(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_ir_t* ir,
+  ink_lowering_peek_ways_to_usize_map_t* tables,
+  ink_first_bytes_byte_set_t a,
+  ink_first_bytes_byte_set_t b
+) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  size_t returned = SIZE_MAX;
+  if (ink_first_bytes_byte_set_equal(ink_first_bytes_byte_set_and(a, b), INK_FIRST_BYTES_ANYTHING)) {
+    returned = SIZE_MAX;
+    goto leave;
+  }
+  size_t cached = 0;
+  ink_lowering_peek_ways_t key = (ink_lowering_peek_ways_t){.first = a, .rest = b};
+  uint64_t hash;
+  size_t index = ink_lowering_peek_ways_to_usize_map_find(tables, key, &hash);
+  if (index < tables->len) {
+    cached = tables->entries[index].value;
+  } else {
+    ink_u8_array_t* peek_table = NULL;
+    uint8_t table[INK_PEEK_TABLE_LEN];
+    size_t count = ink_peek_table(a.words, 5, b.words, 5, table);
+    INK_ASSERT(count <= INK_PEEK_TABLE_LEN);
+    peek_table = ink_u8_array_from(compiler, scratch, table, count);
+    cached = ink_ir_str(compiler, arena, ir, peek_table);
+    ink_lowering_peek_ways_to_usize_map_put_with_hash(compiler, arena, tables, key, hash, cached);
+  }
+  size_t value = cached;
+  INK_ASSERT(value != SIZE_MAX);
+  returned = value;
+leave:
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
+}
+
+size_t ink_lowering_peek_str_in(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* ir, size_t table) {
+  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
+  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
+  size_t returned = 0;
+  if (table != SIZE_MAX) {
+    returned = table;
+    goto leave;
+  }
+  ink_u8_array_t* all_ways = ink_u8_array_new_filled(compiler, scratch, 257, 3);
+  ink_u8_array_t* copy = ink_u8_array_dup(compiler, scratch, all_ways);
+  returned = ink_ir_str(compiler, arena, ir, copy);
+leave:
+  ink_arena_release(scratch, scratch_mark);
+  return returned;
+}
+
+size_t ink_lowering_units(ink_lowering_opcode_t op) {
+  switch (op) {
+    case INK_LOWERING_OPCODE_LOOP_SET:
+    case INK_LOWERING_OPCODE_LOOP_PEEK:
+    case INK_LOWERING_OPCODE_LOOP_BEFORE_SHORTEST_MATCH:
+    case INK_LOWERING_OPCODE_BACK_REF_LEVEL_FOLD:
+    case INK_LOWERING_OPCODE_BACK_REF_LEVEL_FOLD_BACK:
+    case INK_LOWERING_OPCODE_JUMP_IF_SET_LEVEL:
+      return 2;
+    default:
+      return 1;
+  }
 }
 
 static size_t ink_lowering_add_deps(
@@ -1260,66 +1318,8 @@ static size_t ink_lowering_peek_table(
   return ink_lowering_peek_table_in(compiler, arena, self->ir, &self->peek_tables, a, b);
 }
 
-/**
- * The string of the table of bit 0 for `a` and bit 1 for `b`, or `nil` if
- * both may succeed from each.
- */
-static size_t ink_lowering_peek_table_in(
-  ink_compiler_t* compiler,
-  ink_arena_t* arena,
-  ink_ir_t* ir,
-  ink_lowering_peek_ways_to_usize_map_t* tables,
-  ink_first_bytes_byte_set_t a,
-  ink_first_bytes_byte_set_t b
-) {
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  size_t returned = SIZE_MAX;
-  if (ink_first_bytes_byte_set_equal(ink_first_bytes_byte_set_and(a, b), INK_FIRST_BYTES_ANYTHING)) {
-    returned = SIZE_MAX;
-    goto leave;
-  }
-  size_t cached = 0;
-  ink_lowering_peek_ways_t key = (ink_lowering_peek_ways_t){.first = a, .rest = b};
-  uint64_t hash;
-  size_t index = ink_lowering_peek_ways_to_usize_map_find(tables, key, &hash);
-  if (index < tables->len) {
-    cached = tables->entries[index].value;
-  } else {
-    ink_u8_array_t* peek_table = NULL;
-    uint8_t table[INK_PEEK_TABLE_LEN];
-    size_t count = ink_peek_table(a.words, 5, b.words, 5, table);
-    INK_ASSERT(count <= INK_PEEK_TABLE_LEN);
-    peek_table = ink_u8_array_from(compiler, scratch, table, count);
-    cached = ink_ir_str(compiler, arena, ir, peek_table);
-    ink_lowering_peek_ways_to_usize_map_put_with_hash(compiler, arena, tables, key, hash, cached);
-  }
-  size_t value = cached;
-  INK_ASSERT(value != SIZE_MAX);
-  returned = value;
-leave:
-  ink_arena_release(scratch, scratch_mark);
-  return returned;
-}
-
 static size_t ink_lowering_peek_str(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self, size_t table) {
   return ink_lowering_peek_str_in(compiler, arena, self->ir, table);
-}
-
-static size_t ink_lowering_peek_str_in(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* ir, size_t table) {
-  ink_arena_t* scratch = ink_compiler_scratch(compiler, arena);
-  ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
-  size_t returned = 0;
-  if (table != SIZE_MAX) {
-    returned = table;
-    goto leave;
-  }
-  ink_u8_array_t* all_ways = ink_u8_array_new_filled(compiler, scratch, 257, 3);
-  ink_u8_array_t* copy = ink_u8_array_dup(compiler, scratch, all_ways);
-  returned = ink_ir_str(compiler, arena, ir, copy);
-leave:
-  ink_arena_release(scratch, scratch_mark);
-  return returned;
 }
 
 static ink_usize_optional_array_t*
@@ -1618,20 +1618,6 @@ static void ink_lowering_emit(
   ink_lowering_insn_array_push(compiler, arena, self->insns, (ink_lowering_insn_t){.op = op, .a = a, .b = b, .c = c});
   INK_ASSERT(self->num_units <= SIZE_MAX - ink_lowering_units(op));
   self->num_units += ink_lowering_units(op);
-}
-
-static size_t ink_lowering_units(ink_lowering_opcode_t op) {
-  switch (op) {
-    case INK_LOWERING_OPCODE_LOOP_SET:
-    case INK_LOWERING_OPCODE_LOOP_PEEK:
-    case INK_LOWERING_OPCODE_LOOP_BEFORE_SHORTEST_MATCH:
-    case INK_LOWERING_OPCODE_BACK_REF_LEVEL_FOLD:
-    case INK_LOWERING_OPCODE_BACK_REF_LEVEL_FOLD_BACK:
-    case INK_LOWERING_OPCODE_JUMP_IF_SET_LEVEL:
-      return 2;
-    default:
-      return 1;
-  }
 }
 
 static size_t ink_lowering_memo_operand(ink_lowering_opcode_t op) {

@@ -4,7 +4,7 @@ module Naraku
   class Compiler
     # Lowers a tree to the program of a fast compile that `Builder` and
     # `Lowering` make, without the IR.
-    class TreeLowering # :nodoc:
+    class TreeLowering # :nodoc: # rubocop:disable Metrics/ClassLength
       # @rbs!
       #   type label_kind = :through | :start | :stub
       #
@@ -361,7 +361,7 @@ module Naraku
           literal_facts(i, @strings[i])
         when C::NODE_TYPE_CHAR_TYPE
           @ranges[i] = @char_sets.of_node(@tree, i)
-          set_facts(@ranges[i])
+          facts_of_set(@ranges[i])
         when C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS then class_facts(i)
         when C::NODE_TYPE_DOT
           return read_facts(FirstBytes::ALL_BYTES, FirstBytes::ALL_BYTES) if node.allows_newline
@@ -399,7 +399,7 @@ module Naraku
       end
 
       #: (Array[C::range] ranges) -> Facts
-      def set_facts(ranges) = read_facts(@bits.set(ranges), @unit_bits.set(ranges))
+      def facts_of_set(ranges) = read_facts(@bits.set(ranges), @unit_bits.set(ranges))
 
       #: (usize i) -> Facts
       def copy_facts(i) = Facts.new(@own[i], @pass[i], @unit_own[i], @unit_pass[i], @sure[i], @terms[i], @ops[i])
@@ -455,14 +455,14 @@ module Naraku
           @ranges[i] = @char_sets.of_node(@tree, i)
           @sequences[i] = @char_sets.strings(@tree, i)
         end
-        return set_facts(@ranges[i]) if @sequences[i].empty?
+        return facts_of_set(@ranges[i]) if @sequences[i].empty?
 
         ways_facts(sequence_ways(i, @ranges[i], @sequences[i], true, true))
       end
 
       #: (Array[task] ways) -> Facts
       def ways_facts(ways)
-        return set_facts([]) if ways.empty?
+        return facts_of_set([]) if ways.empty?
         return task_facts(ways[0]) if ways.size == 1
 
         own = 0 #: FirstBytes::byte_set
@@ -483,8 +483,8 @@ module Naraku
       def task_facts(task)
         case task
         when Build then copy_facts(task.node)
-        when ReadSet then set_facts(task.ranges)
-        when ReadFolded then with_ops(set_facts(task.ranges), 1)
+        when ReadSet then facts_of_set(task.ranges)
+        when ReadFolded then with_ops(facts_of_set(task.ranges), 1)
         when ReadTrie
           Facts.new(@bits.str(task.bytes), 0, @unit_bits.str(task.bytes), 0, false, trie_term(task.trie), 2)
         else empty_facts
@@ -598,9 +598,8 @@ module Naraku
       def rest_kind(child, min, max)
         checks_empty = @nullable.nullable?(child)
         return UNCOUNTED if !checks_empty && min.zero? && max.nil?
-        if min.zero? && !max.nil? && (max == 1 || (!checks_empty && max * subtree_size(child) <= Builder::UNROLL_LIMIT))
-          return OPTIONALS
-        end
+        return COUNTED unless min.zero? && !max.nil?
+        return OPTIONALS if max == 1 || (!checks_empty && max * subtree_size(child) <= Builder::UNROLL_LIMIT)
 
         COUNTED
       end
@@ -725,14 +724,9 @@ module Naraku
         when Build
           first = @own[task.node] | (after & @pass[task.node])
           sure = @sure[task.node] && sure_after
-        when ReadSet then first = @bits.set(task.ranges)
-        when ReadStr then first = @bits.str(task.bytes)
-        when ReadNothing
-          first = after
-          sure = sure_after
-        when ReadFolded then first = @bits.set(task.ranges)
-        when ReadTrie then first = @bits.str(task.bytes)
-        when EndCapture
+        when ReadSet, ReadFolded then first = @bits.set(task.ranges)
+        when ReadStr, ReadTrie then first = @bits.str(task.bytes)
+        when ReadNothing, EndCapture
           first = after
           sure = sure_after
         when EndAtomic, EndLook
@@ -839,20 +833,19 @@ module Naraku
 
           path << current
           task = @frame_tasks[current]
-          back = @frame_backs[current]
           ends = true
+          term = PURE
           case task
           when Build
             term = @terms[task.node]
             ends = term != PURE
-            back = back || term == BACKWARD
           when EndCapture, EndAtomic, EndLook, ReadSet, ReadStr, ReadNothing, ReadFolded then ends = false
           when RepeatRest
             max = task.max
             ends = !(task.unrolled && !max.nil? && max.zero?)
           end
           if ends
-            found = back
+            found = @frame_backs[current] || term == BACKWARD
             break
           end
           current = @frame_nexts[current]
@@ -1170,6 +1163,7 @@ module Naraku
       #: (Array[task] ways, usize nxt, bool forward, bool back) -> usize?
       def push_ways(ways, nxt, forward, back)
         return new_frame(ways[0], nxt, forward, back) if ways.size == 1
+
         if ways.empty?
           flush_strs
           emit(:fail, 0, 0, 0)

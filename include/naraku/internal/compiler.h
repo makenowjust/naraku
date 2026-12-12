@@ -13845,6 +13845,23 @@ void ink_lowering_lower_program(
  */
 ink_lowering_memoization_t ink_lowering_memoization(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_t* self);
 
+/**
+ * The string of the table of bit 0 for `a` and bit 1 for `b`, or `nil` if
+ * both may succeed from each.
+ */
+size_t ink_lowering_peek_table_in(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_ir_t* ir,
+  ink_lowering_peek_ways_to_usize_map_t* tables,
+  ink_first_bytes_byte_set_t a,
+  ink_first_bytes_byte_set_t b
+);
+
+size_t ink_lowering_peek_str_in(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_t* ir, size_t table);
+
+size_t ink_lowering_units(ink_lowering_opcode_t op);
+
 void ink_tree_lowering_init(
   ink_compiler_t* compiler,
   ink_arena_t* arena,
