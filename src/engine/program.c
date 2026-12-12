@@ -387,19 +387,32 @@ static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries) {
   const ink_prefilter_t* pf = &prog->prefilter;
   if (entries != NULL) {
     const uint8_t* head = (pf->flags & INK_PREFILTER_HEAD) != 0 ? ink_str_bytes(prog, pf->head) : NULL;
-    for (size_t b = 0; b < 256; b++) {
-      entries[b] = head != NULL && head[b] == 0 ? 0 : prog->heads[b] ? 1 : 2;
+    // By blocks, as `entries` may be `head`.
+    for (size_t b = 0; b < 256; b += 16) {
+      uint8_t block[16];
+      uint8_t heads[16];
+      memcpy(heads, prog->heads + b, sizeof(heads));
+      if (head == NULL) {
+        memset(block, 1, sizeof(block));
+      } else {
+        memcpy(block, head + b, sizeof(block));
+      }
+      for (size_t k = 0; k < 16; k++) {
+        block[k] = (uint8_t)((block[k] != 0) * (2 - heads[k]));
+      }
+      memcpy(entries + b, block, sizeof(block));
     }
     entries[INK_PEEK_SIZE - 1] = head != NULL && head[INK_PEEK_SIZE - 1] == 0 ? 0 : 1;
   }
-  prog->prefilter_num_bytes = 0;
-  memset(prog->prefilter_bytes, 0, sizeof(prog->prefilter_bytes));
+  uint16_t num_bytes = 0;
   for (size_t b = 0; b < 256; b++) {
+    num_bytes += prog->prefilter_table[b] != 0;
+  }
+  prog->prefilter_num_bytes = num_bytes;
+  memset(prog->prefilter_bytes, 0, sizeof(prog->prefilter_bytes));
+  for (size_t b = 0, k = 0; k < 3 && k < num_bytes; b++) {
     if (prog->prefilter_table[b] != 0) {
-      if (prog->prefilter_num_bytes < 3) {
-        prog->prefilter_bytes[prog->prefilter_num_bytes] = (uint8_t)b;
-      }
-      prog->prefilter_num_bytes++;
+      prog->prefilter_bytes[k++] = (uint8_t)b;
     }
   }
   prog->newline_byte = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 && prog->heads['\n'];
@@ -810,6 +823,8 @@ static void ascii_folds_of(const nk_encoding_t* enc, const ink_fold_t* fold, uin
   }
 }
 
+#define SHARED_FOLDS_KEPT 8
+
 static const uint32_t* shared_ascii_folds_of(const uint32_t* folds) {
   for (size_t i = 0; i < sizeof(shared_ascii_folds) / sizeof(shared_ascii_folds[0]); i++) {
     if (memcmp(shared_ascii_folds[i], folds, sizeof(shared_ascii_folds[i])) == 0) {
@@ -859,9 +874,11 @@ static void set_ascii_bitmap(ink_code_set_t* set) {
   memset(set->ascii, 0, sizeof(set->ascii));
   for (size_t i = 0; i < set->num_ranges; i++) {
     uint32_t first = set->ranges[2 * i];
-    uint32_t last = set->ranges[2 * i + 1];
-    for (uint32_t c = first; c <= last && c < 0x80; c++) {
-      set->ascii[c >> 5] |= UINT32_C(1) << (c & 31);
+    uint32_t last = set->ranges[2 * i + 1] < 0x7F ? set->ranges[2 * i + 1] : 0x7F;
+    for (uint32_t c = first; c <= last;) {
+      uint32_t end = (c | 31) < last ? c | 31 : last;
+      set->ascii[c >> 5] |= (uint32_t)(((UINT64_C(2) << (end - c)) - 1) << (c & 31));
+      c = end + 1;
     }
   }
 }
@@ -983,6 +1000,7 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     scheme = scheme_bytes_of(heads);
   }
   size_t own_folds = 0;
+  const uint32_t* shared_folds[SHARED_FOLDS_KEPT];
   for (size_t i = 0; i < desc->num_folds; i++) {
     const ink_fold_t* fold = &desc->folds[i];
     if ((uint32_t)fold->mode > NK_CHARSET_CONSISTENT || !nk_case_fold_valid(fold->case_fold)) {
@@ -990,7 +1008,11 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     }
     uint32_t folds[0x80];
     ascii_folds_of(enc, fold, folds);
-    own_folds += shared_ascii_folds_of(folds) == NULL;
+    const uint32_t* shared = shared_ascii_folds_of(folds);
+    own_folds += shared == NULL;
+    if (i < SHARED_FOLDS_KEPT) {
+      shared_folds[i] = shared;
+    }
   }
   bool has_head = (desc->prefilter.flags & INK_PREFILTER_HEAD) != 0;
   bool own_entries = scheme == NULL || has_head;
@@ -1152,8 +1174,11 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
     fold->mode = desc->folds[i].mode;
     fold->case_fold = desc->folds[i].case_fold;
     uint32_t folds[0x80];
-    ascii_folds_of(enc, fold, folds);
-    fold->ascii = shared_ascii_folds_of(folds);
+    fold->ascii = i < SHARED_FOLDS_KEPT ? shared_folds[i] : NULL;
+    if (fold->ascii == NULL) {
+      ascii_folds_of(enc, fold, folds);
+      fold->ascii = i < SHARED_FOLDS_KEPT ? NULL : shared_ascii_folds_of(folds);
+    }
     if (fold->ascii == NULL) {
       memcpy(own_ascii_folds, folds, sizeof(folds));
       fold->ascii = own_ascii_folds;
