@@ -963,9 +963,8 @@ class CTest < Minitest::Test
     assert_equal [2, 6, 4, 5], C.search(program, nil, C::MatchState.allocate, cache, 'xxabcd', 0).first[:captures]
     assert_equal size, C.program_size(program)
     fast = new_program('abc', cache, match_options: PATTERN_OPTIONS[:match_options].merge(upgrade_len: 3))
-    refute C.program_complete(fast)
-    C.search(fast, nil, C::MatchState.allocate, cache, 'xabcabc', 0)
     assert C.program_complete(fast)
+    assert C.program_stateless(fast)
     over = new_program('(**max_dfa_cache_size=4096)(?:a|b)*a(?:a|b){12}', cache, match_options: full)
     refute C.program_complete(over)
     refute C.program_complete(over)

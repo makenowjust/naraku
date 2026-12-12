@@ -93,7 +93,11 @@ bool nk_program_complete(nk_program_t* program) {
   if (program->completion != INK_COMPLETION_NOT_TRIED) {
     return program->completion == INK_COMPLETION_STATELESS;
   }
-  const ink_program_body_t* body = program->body;
+  const ink_program_body_t* body;
+  if (ink_program_upgrade(program, NULL, &body, NULL) != NK_SUCCESS) {
+    return false;
+  }
+  nk_program_release_fast_compile(program);
   ink_program_cache_t* cache;
   if (body->fast_compile || ink_program_cache_of(program, &cache) != NK_SUCCESS) {
     return false;

@@ -140,6 +140,9 @@ typedef struct {
   uint32_t initial_ctx;
   uint32_t initial_root;
   uint32_t initial_row;
+  uint32_t* initial_roots;
+  size_t num_initial_roots;
+  uint32_t* initial_rows;
   size_t limit;
   size_t bytes;
   size_t drops;

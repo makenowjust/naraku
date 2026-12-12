@@ -225,10 +225,10 @@ NARAKU_EXPORTED_FUNCTION
 void nk_program_release_fast_compile(nk_program_t* program);
 
 /**
- * Makes every cache that the matchings of the program may use, and returns
- * whether the program is stateless: not for a fast compile before its upgrade,
- * nor, from the first try on, if the caches would exceed their limits. The
- * caller ensures that no other matching is running with the program.
+ * Upgrades a fast compile and frees its body, makes every cache that the
+ * matchings of the program may use, and returns whether the program is
+ * stateless: not, from the first try on, if the caches would exceed their
+ * limits. The caller ensures that no other matching is running with the program.
  */
 NARAKU_EXPORTED_FUNCTION
 bool nk_program_complete(nk_program_t* program);
