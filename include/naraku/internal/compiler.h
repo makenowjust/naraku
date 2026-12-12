@@ -2917,14 +2917,11 @@ typedef struct {
 } ink_tree_lowering_repeat_rest_t;
 
 /**
- * What a node reads first and lets pass to what follows it, in the
- * bytes and in the units.
+ * What a node reads first and lets pass to what follows it.
  */
 typedef struct {
   ink_first_bytes_byte_set_t own;
   ink_first_bytes_byte_set_t pass;
-  ink_first_bytes_byte_set_t unit_own;
-  ink_first_bytes_byte_set_t unit_pass;
   bool sure;
   uint8_t term;
   uint8_t ops;
@@ -3833,11 +3830,10 @@ typedef struct {
   ink_bool_array_t* inlined;
   ink_first_byte_sets_t* bits;
   ink_first_byte_sets_t* unit_bits;
+  ink_first_byte_sets_t* facts_bits;
   bool units;
   ink_first_bytes_byte_set_array_t own;
   ink_first_bytes_byte_set_array_t pass;
-  ink_first_bytes_byte_set_array_t unit_own;
-  ink_first_bytes_byte_set_array_t unit_pass;
   ink_bool_array_t sure;
   ink_u8_array_t terms;
   ink_u8_array_t ops;

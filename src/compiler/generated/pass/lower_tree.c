@@ -5,11 +5,11 @@
 
 static void ink_tree_lowering_analyze(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self);
 static void ink_tree_lowering_store(ink_tree_lowering_t* self, size_t i, const ink_tree_lowering_facts_t* facts);
+static void ink_tree_lowering_clear_facts(ink_tree_lowering_t* self);
 static ink_tree_lowering_facts_t
 ink_tree_lowering_facts_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t i);
 static ink_tree_lowering_facts_t ink_tree_lowering_empty_facts(void);
-static ink_tree_lowering_facts_t
-ink_tree_lowering_read_facts(ink_first_bytes_byte_set_t own, ink_first_bytes_byte_set_t unit_own);
+static ink_tree_lowering_facts_t ink_tree_lowering_read_facts(ink_first_bytes_byte_set_t own);
 static ink_tree_lowering_facts_t ink_tree_lowering_with_ops(const ink_tree_lowering_facts_t* facts, uint8_t ops);
 static ink_tree_lowering_facts_t ink_tree_lowering_facts_of_set(ink_tree_lowering_t* self, ink_range_array_t* ranges);
 static ink_tree_lowering_facts_t ink_tree_lowering_copy_facts(ink_tree_lowering_t* self, size_t i);
@@ -397,12 +397,11 @@ void ink_tree_lowering_init(
   *first_byte_sets_2 = (ink_first_byte_sets_t){0};
   ink_first_byte_sets_init(first_byte_sets_2, enc, self->folds, true);
   self->unit_bits = first_byte_sets_2;
+  self->facts_bits = self->bits;
   self->units = ink_first_bytes_units(enc);
   size_t n = tree->nodes->len;
   ink_first_bytes_byte_set_array_fill(compiler, arena, &self->own, n, (ink_first_bytes_byte_set_t){{0}});
   ink_first_bytes_byte_set_array_fill(compiler, arena, &self->pass, n, (ink_first_bytes_byte_set_t){{0}});
-  ink_first_bytes_byte_set_array_fill(compiler, arena, &self->unit_own, n, (ink_first_bytes_byte_set_t){{0}});
-  ink_first_bytes_byte_set_array_fill(compiler, arena, &self->unit_pass, n, (ink_first_bytes_byte_set_t){{0}});
   ink_bool_array_fill(compiler, arena, &self->sure, n, false);
   ink_u8_array_fill(compiler, arena, &self->terms, n, INK_TREE_LOWERING_PURE);
   ink_u8_array_fill(compiler, arena, &self->ops, n, 0);
@@ -529,6 +528,14 @@ void ink_tree_lowering_lower(
   uint32_t num_captures
 ) {
   self->ir->num_captures = num_captures;
+  ink_first_bytes_byte_set_t first_unit = (ink_first_bytes_byte_set_t){{0}};
+  if (self->units) {
+    self->facts_bits = self->unit_bits;
+    ink_tree_lowering_analyze(compiler, arena, self);
+    first_unit = ink_first_bytes_byte_set_or(self->own.items[0], self->pass.items[0]);
+    ink_tree_lowering_clear_facts(self);
+    self->facts_bits = self->bits;
+  }
   ink_tree_lowering_analyze(compiler, arena, self);
   ink_tree_lowering_frame_array_push(
     compiler,
@@ -586,12 +593,6 @@ void ink_tree_lowering_lower(
     size_t item = self->repeat_exit_points.items[i];
     ink_usize_array_push(compiler, arena, self->repeat_exits, self->points.items[item].start);
   }
-  ink_first_bytes_byte_set_t first_unit = (ink_first_bytes_byte_set_t){0};
-  if (self->units) {
-    first_unit = ink_first_bytes_byte_set_or(self->unit_own.items[0], self->unit_pass.items[0]);
-  } else {
-    first_unit = (ink_first_bytes_byte_set_t){{0}};
-  }
   self->prefilter = ink_prefilter_of_first_bytes(
     compiler,
     arena,
@@ -629,20 +630,26 @@ static void ink_tree_lowering_analyze(ink_compiler_t* compiler, ink_arena_t* are
 static void ink_tree_lowering_store(ink_tree_lowering_t* self, size_t i, const ink_tree_lowering_facts_t* facts) {
   if (
     !ink_first_bytes_byte_set_equal(self->own.items[i], facts->own) ||
-    !ink_first_bytes_byte_set_equal(self->pass.items[i], facts->pass) ||
-    !ink_first_bytes_byte_set_equal(self->unit_own.items[i], facts->unit_own) ||
-    !ink_first_bytes_byte_set_equal(self->unit_pass.items[i], facts->unit_pass) || self->sure.items[i] != facts->sure ||
+    !ink_first_bytes_byte_set_equal(self->pass.items[i], facts->pass) || self->sure.items[i] != facts->sure ||
     self->terms.items[i] != facts->term || self->ops.items[i] != facts->ops
   ) {
     self->changed = true;
   }
   self->own.items[i] = facts->own;
   self->pass.items[i] = facts->pass;
-  self->unit_own.items[i] = facts->unit_own;
-  self->unit_pass.items[i] = facts->unit_pass;
   self->sure.items[i] = facts->sure;
   self->terms.items[i] = facts->term;
   self->ops.items[i] = facts->ops;
+}
+
+static void ink_tree_lowering_clear_facts(ink_tree_lowering_t* self) {
+  for (size_t i = 0, count = self->tree->nodes->len; i < count; i++) {
+    self->own.items[i] = (ink_first_bytes_byte_set_t){{0}};
+    self->pass.items[i] = (ink_first_bytes_byte_set_t){{0}};
+    self->sure.items[i] = false;
+    self->terms.items[i] = INK_TREE_LOWERING_PURE;
+    self->ops.items[i] = 0;
+  }
 }
 
 static ink_tree_lowering_facts_t
@@ -675,16 +682,13 @@ ink_tree_lowering_facts_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_tre
       goto leave;
     case NK_NODE_TYPE_DOT:
       if (node.allows_newline) {
-        returned = ink_tree_lowering_read_facts(INK_FIRST_BYTES_ALL_BYTES, INK_FIRST_BYTES_ALL_BYTES);
+        returned = ink_tree_lowering_read_facts(INK_FIRST_BYTES_ALL_BYTES);
         goto leave;
       }
-      returned = ink_tree_lowering_read_facts(
-        ink_first_byte_sets_any_but_newline(self->bits),
-        ink_first_byte_sets_any_but_newline(self->unit_bits)
-      );
+      returned = ink_tree_lowering_read_facts(ink_first_byte_sets_any_but_newline(self->facts_bits));
       goto leave;
     case NK_NODE_TYPE_GRAPHEME_CLUSTER:
-      returned = ink_tree_lowering_read_facts(INK_FIRST_BYTES_ALL_BYTES, INK_FIRST_BYTES_ALL_BYTES);
+      returned = ink_tree_lowering_read_facts(INK_FIRST_BYTES_ALL_BYTES);
       goto leave;
     case NK_NODE_TYPE_NEWLINE:
     {
@@ -692,15 +696,10 @@ ink_tree_lowering_facts_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_tre
       ink_range_array_t* newlines = ink_tree_reads_newlines(compiler, scratch, self->reads);
       returned = (ink_tree_lowering_facts_t){
         .own = ink_first_bytes_byte_set_or(
-          ink_first_byte_sets_str(self->bits, crlf),
-          ink_first_byte_sets_set(self->bits, newlines)
+          ink_first_byte_sets_str(self->facts_bits, crlf),
+          ink_first_byte_sets_set(self->facts_bits, newlines)
         ),
         .pass = (ink_first_bytes_byte_set_t){{0}},
-        .unit_own = ink_first_bytes_byte_set_or(
-          ink_first_byte_sets_str(self->unit_bits, crlf),
-          ink_first_byte_sets_set(self->unit_bits, newlines)
-        ),
-        .unit_pass = (ink_first_bytes_byte_set_t){{0}},
         .sure = false,
         .term = INK_TREE_LOWERING_TERMINATED,
         .ops = 2,
@@ -735,7 +734,7 @@ ink_tree_lowering_facts_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_tre
       goto leave;
     }
     case NK_NODE_TYPE_BACK_REF:
-      returned = ink_tree_lowering_read_facts(INK_FIRST_BYTES_ANYTHING, INK_FIRST_BYTES_ANYTHING);
+      returned = ink_tree_lowering_read_facts(INK_FIRST_BYTES_ANYTHING);
       goto leave;
     case NK_NODE_TYPE_CALL:
       returned = ink_tree_lowering_copy_facts(self, self->tree->groups.items[node.capture_num]);
@@ -744,8 +743,6 @@ ink_tree_lowering_facts_of(ink_compiler_t* compiler, ink_arena_t* arena, ink_tre
       returned = (ink_tree_lowering_facts_t){
         .own = (ink_first_bytes_byte_set_t){{0}},
         .pass = INK_FIRST_BYTES_ANYTHING,
-        .unit_own = (ink_first_bytes_byte_set_t){{0}},
-        .unit_pass = INK_FIRST_BYTES_ANYTHING,
         .sure = true,
         .term = INK_TREE_LOWERING_PURE,
         .ops = 1,
@@ -770,21 +767,16 @@ static ink_tree_lowering_facts_t ink_tree_lowering_empty_facts(void) {
   return (ink_tree_lowering_facts_t){
     .own = (ink_first_bytes_byte_set_t){{0}},
     .pass = INK_FIRST_BYTES_ANYTHING,
-    .unit_own = (ink_first_bytes_byte_set_t){{0}},
-    .unit_pass = INK_FIRST_BYTES_ANYTHING,
     .sure = true,
     .term = INK_TREE_LOWERING_PURE,
     .ops = 0,
   };
 }
 
-static ink_tree_lowering_facts_t
-ink_tree_lowering_read_facts(ink_first_bytes_byte_set_t own, ink_first_bytes_byte_set_t unit_own) {
+static ink_tree_lowering_facts_t ink_tree_lowering_read_facts(ink_first_bytes_byte_set_t own) {
   return (ink_tree_lowering_facts_t){
     .own = own,
     .pass = (ink_first_bytes_byte_set_t){{0}},
-    .unit_own = unit_own,
-    .unit_pass = (ink_first_bytes_byte_set_t){{0}},
     .sure = false,
     .term = INK_TREE_LOWERING_PURE,
     .ops = 1,
@@ -795,8 +787,6 @@ static ink_tree_lowering_facts_t ink_tree_lowering_with_ops(const ink_tree_lower
   return (ink_tree_lowering_facts_t){
     .own = facts->own,
     .pass = facts->pass,
-    .unit_own = facts->unit_own,
-    .unit_pass = facts->unit_pass,
     .sure = facts->sure,
     .term = facts->term,
     .ops = ink_tree_lowering_add_ops(facts->ops, ops),
@@ -804,18 +794,13 @@ static ink_tree_lowering_facts_t ink_tree_lowering_with_ops(const ink_tree_lower
 }
 
 static ink_tree_lowering_facts_t ink_tree_lowering_facts_of_set(ink_tree_lowering_t* self, ink_range_array_t* ranges) {
-  return ink_tree_lowering_read_facts(
-    ink_first_byte_sets_set(self->bits, ranges),
-    ink_first_byte_sets_set(self->unit_bits, ranges)
-  );
+  return ink_tree_lowering_read_facts(ink_first_byte_sets_set(self->facts_bits, ranges));
 }
 
 static ink_tree_lowering_facts_t ink_tree_lowering_copy_facts(ink_tree_lowering_t* self, size_t i) {
   return (ink_tree_lowering_facts_t){
     .own = self->own.items[i],
     .pass = self->pass.items[i],
-    .unit_own = self->unit_own.items[i],
-    .unit_pass = self->unit_pass.items[i],
     .sure = self->sure.items[i],
     .term = self->terms.items[i],
     .ops = self->ops.items[i],
@@ -848,11 +833,6 @@ ink_tree_lowering_prepend(ink_tree_lowering_t* self, const ink_tree_lowering_fac
       ink_first_bytes_byte_set_and(facts->own, self->pass.items[i])
     ),
     .pass = ink_first_bytes_byte_set_and(facts->pass, self->pass.items[i]),
-    .unit_own = ink_first_bytes_byte_set_or(
-      self->unit_own.items[i],
-      ink_first_bytes_byte_set_and(facts->unit_own, self->unit_pass.items[i])
-    ),
-    .unit_pass = ink_first_bytes_byte_set_and(facts->unit_pass, self->unit_pass.items[i]),
     .sure = facts->sure && self->sure.items[i],
     .term = self->terms.items[i] == INK_TREE_LOWERING_PURE ? facts->term : self->terms.items[i],
     .ops = ink_tree_lowering_add_ops(facts->ops, self->ops.items[i]),
@@ -863,8 +843,6 @@ static ink_tree_lowering_facts_t ink_tree_lowering_atomic(const ink_tree_lowerin
   return (ink_tree_lowering_facts_t){
     .own = ink_first_bytes_byte_set_or(facts->own, facts->pass),
     .pass = (ink_first_bytes_byte_set_t){{0}},
-    .unit_own = ink_first_bytes_byte_set_or(facts->unit_own, facts->unit_pass),
-    .unit_pass = (ink_first_bytes_byte_set_t){{0}},
     .sure = facts->sure,
     .term = facts->term,
     .ops = ink_tree_lowering_add_ops(facts->ops, 2),
@@ -882,10 +860,7 @@ static ink_tree_lowering_facts_t ink_tree_lowering_literal_facts(
   ink_arena_mark_t scratch_mark = ink_arena_mark(scratch);
   ink_tree_lowering_facts_t returned = (ink_tree_lowering_facts_t){0};
   if (!self->tree->nodes->items[i].ignore_case) {
-    returned = ink_tree_lowering_read_facts(
-      ink_first_byte_sets_str(self->bits, buf),
-      ink_first_byte_sets_str(self->unit_bits, buf)
-    );
+    returned = ink_tree_lowering_read_facts(ink_first_byte_sets_str(self->facts_bits, buf));
     goto leave;
   }
   ink_u32_array_array_t* parts = ink_tree_reads_literal_parts(compiler, arena, self->reads, i, buf);
@@ -905,14 +880,10 @@ static ink_tree_lowering_facts_t ink_tree_lowering_literal_facts(
   if (folded_from_others) {
     ink_tree_node_t node = self->tree->nodes->items[i];
     ink_first_bytes_byte_set_t fold_str =
-      ink_first_byte_sets_fold_str(compiler, arena, self->bits, first, node.charset_mode, node.case_fold);
-    ink_first_bytes_byte_set_t fold_str_2 =
-      ink_first_byte_sets_fold_str(compiler, arena, self->unit_bits, first, node.charset_mode, node.case_fold);
+      ink_first_byte_sets_fold_str(compiler, arena, self->facts_bits, first, node.charset_mode, node.case_fold);
     returned = (ink_tree_lowering_facts_t){
       .own = fold_str,
       .pass = (ink_first_bytes_byte_set_t){{0}},
-      .unit_own = fold_str_2,
-      .unit_pass = (ink_first_bytes_byte_set_t){{0}},
       .sure = false,
       .term = INK_TREE_LOWERING_PURE,
       .ops = ops,
@@ -921,10 +892,8 @@ static ink_tree_lowering_facts_t ink_tree_lowering_literal_facts(
   }
   ink_u8_array_t* bytes = ink_tree_reads_encode_all(compiler, scratch, self->reads, first);
   returned = (ink_tree_lowering_facts_t){
-    .own = ink_first_byte_sets_str(self->bits, bytes),
+    .own = ink_first_byte_sets_str(self->facts_bits, bytes),
     .pass = (ink_first_bytes_byte_set_t){{0}},
-    .unit_own = ink_first_byte_sets_str(self->unit_bits, bytes),
-    .unit_pass = (ink_first_bytes_byte_set_t){{0}},
     .sure = false,
     .term = INK_TREE_LOWERING_PURE,
     .ops = ops,
@@ -984,21 +953,15 @@ static ink_tree_lowering_facts_t ink_tree_lowering_ways_facts(
   }
   ink_first_bytes_byte_set_t own = (ink_first_bytes_byte_set_t){{0}};
   ink_first_bytes_byte_set_t pass = (ink_first_bytes_byte_set_t){{0}};
-  ink_first_bytes_byte_set_t unit_own = (ink_first_bytes_byte_set_t){{0}};
-  ink_first_bytes_byte_set_t unit_pass = (ink_first_bytes_byte_set_t){{0}};
   for (size_t i = 0; i < ways->len; i++) {
     ink_tree_lowering_task_t way = ways->items[i];
     ink_tree_lowering_facts_t facts = ink_tree_lowering_task_facts(compiler, arena, self, way);
     own = ink_first_bytes_byte_set_or(own, facts.own);
     pass = ink_first_bytes_byte_set_or(pass, facts.pass);
-    unit_own = ink_first_bytes_byte_set_or(unit_own, facts.unit_own);
-    unit_pass = ink_first_bytes_byte_set_or(unit_pass, facts.unit_pass);
   }
   returned = (ink_tree_lowering_facts_t){
     .own = own,
     .pass = pass,
-    .unit_own = unit_own,
-    .unit_pass = unit_pass,
     .sure = false,
     .term = INK_TREE_LOWERING_TERMINATED,
     .ops = 2,
@@ -1028,10 +991,8 @@ static ink_tree_lowering_facts_t ink_tree_lowering_task_facts(
     {
       uint8_t trie_term = ink_tree_lowering_trie_term(compiler, arena, self, task.as.read_trie.trie);
       return (ink_tree_lowering_facts_t){
-        .own = ink_first_byte_sets_str(self->bits, task.as.read_trie.bytes),
+        .own = ink_first_byte_sets_str(self->facts_bits, task.as.read_trie.bytes),
         .pass = (ink_first_bytes_byte_set_t){{0}},
-        .unit_own = ink_first_byte_sets_str(self->unit_bits, task.as.read_trie.bytes),
-        .unit_pass = (ink_first_bytes_byte_set_t){{0}},
         .sure = false,
         .term = trie_term,
         .ops = 2,
@@ -1084,8 +1045,6 @@ ink_tree_lowering_assertion_facts(ink_compiler_t* compiler, ink_arena_t* arena, 
         return (ink_tree_lowering_facts_t){
           .own = (ink_first_bytes_byte_set_t){{0}},
           .pass = ink_first_byte_sets_table_bits(peek),
-          .unit_own = (ink_first_bytes_byte_set_t){{0}},
-          .unit_pass = INK_FIRST_BYTES_ANYTHING,
           .sure = false,
           .term = INK_TREE_LOWERING_PURE,
           .ops = 1,
@@ -1095,8 +1054,6 @@ ink_tree_lowering_assertion_facts(ink_compiler_t* compiler, ink_arena_t* arena, 
         return (ink_tree_lowering_facts_t){
           .own = (ink_first_bytes_byte_set_t){{0}},
           .pass = INK_FIRST_BYTES_ANYTHING,
-          .unit_own = (ink_first_bytes_byte_set_t){{0}},
-          .unit_pass = INK_FIRST_BYTES_ANYTHING,
           .sure = false,
           .term = INK_TREE_LOWERING_TERMINATED,
           .ops = 2,
@@ -1106,8 +1063,6 @@ ink_tree_lowering_assertion_facts(ink_compiler_t* compiler, ink_arena_t* arena, 
       return (ink_tree_lowering_facts_t){
         .own = (ink_first_bytes_byte_set_t){{0}},
         .pass = ink_first_bytes_byte_set_or(facts.own, facts.pass),
-        .unit_own = (ink_first_bytes_byte_set_t){{0}},
-        .unit_pass = ink_first_bytes_byte_set_or(facts.unit_own, facts.unit_pass),
         .sure = facts.sure,
         .term = facts.term,
         .ops = ink_tree_lowering_add_ops(facts.ops, 2),
@@ -1125,8 +1080,6 @@ ink_tree_lowering_assertion_facts(ink_compiler_t* compiler, ink_arena_t* arena, 
       return (ink_tree_lowering_facts_t){
         .own = (ink_first_bytes_byte_set_t){{0}},
         .pass = INK_FIRST_BYTES_ANYTHING,
-        .unit_own = (ink_first_bytes_byte_set_t){{0}},
-        .unit_pass = INK_FIRST_BYTES_ANYTHING,
         .sure = facts.sure,
         .term = term,
         .ops = ink_tree_lowering_add_ops(facts.ops, 2),
@@ -1136,8 +1089,6 @@ ink_tree_lowering_assertion_facts(ink_compiler_t* compiler, ink_arena_t* arena, 
       return (ink_tree_lowering_facts_t){
         .own = (ink_first_bytes_byte_set_t){{0}},
         .pass = INK_FIRST_BYTES_ANYTHING,
-        .unit_own = (ink_first_bytes_byte_set_t){{0}},
-        .unit_pass = INK_FIRST_BYTES_ANYTHING,
         .sure = false,
         .term = INK_TREE_LOWERING_TERMINATED,
         .ops = 2,
@@ -1146,8 +1097,6 @@ ink_tree_lowering_assertion_facts(ink_compiler_t* compiler, ink_arena_t* arena, 
       return (ink_tree_lowering_facts_t){
         .own = (ink_first_bytes_byte_set_t){{0}},
         .pass = INK_FIRST_BYTES_ANYTHING,
-        .unit_own = (ink_first_bytes_byte_set_t){{0}},
-        .unit_pass = INK_FIRST_BYTES_ANYTHING,
         .sure = false,
         .term = INK_TREE_LOWERING_PURE,
         .ops = 1,
@@ -1197,8 +1146,6 @@ ink_tree_lowering_rest_facts(ink_tree_lowering_t* self, size_t child, uint32_t m
     return (ink_tree_lowering_facts_t){
       .own = (ink_first_bytes_byte_set_t){{0}},
       .pass = INK_FIRST_BYTES_ANYTHING,
-      .unit_own = (ink_first_bytes_byte_set_t){{0}},
-      .unit_pass = INK_FIRST_BYTES_ANYTHING,
       .sure = true,
       .term = INK_TREE_LOWERING_TERMINATED,
       .ops = 0,
@@ -1207,8 +1154,6 @@ ink_tree_lowering_rest_facts(ink_tree_lowering_t* self, size_t child, uint32_t m
   return (ink_tree_lowering_facts_t){
     .own = self->own.items[child],
     .pass = INK_FIRST_BYTES_ANYTHING,
-    .unit_own = self->unit_own.items[child],
-    .unit_pass = INK_FIRST_BYTES_ANYTHING,
     .sure = false,
     .term = INK_TREE_LOWERING_TERMINATED,
     .ops = 2,

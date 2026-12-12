@@ -89,13 +89,10 @@ module Naraku
       #   type task = Build | ReadSet | ReadStr | ReadNothing | ReadFolded | ReadTrie | EndCapture | EndAtomic | EndLook
       #             | EndNegLook | Goto | RepeatEnd | Optional | RepeatRest | Match
 
-      # What a node reads first and lets pass to what follows it, in the
-      # bytes and in the units.
+      # What a node reads first and lets pass to what follows it.
       Facts = Struct.new(
         :own, #: FirstBytes::byte_set
         :pass, #: FirstBytes::byte_set
-        :unit_own, #: FirstBytes::byte_set
-        :unit_pass, #: FirstBytes::byte_set
         :sure, #: bool
         :term, #: u8
         :ops #: u8
@@ -164,11 +161,10 @@ module Naraku
       # @rbs @inlined: Array[bool]
       # @rbs @bits: FirstByteSets
       # @rbs @unit_bits: FirstByteSets
+      # @rbs @facts_bits: FirstByteSets
       # @rbs @units: bool
       # @rbs @own: Array[FirstBytes::byte_set]
       # @rbs @pass: Array[FirstBytes::byte_set]
-      # @rbs @unit_own: Array[FirstBytes::byte_set]
-      # @rbs @unit_pass: Array[FirstBytes::byte_set]
       # @rbs @sure: Array[bool]
       # @rbs @terms: Array[u8]
       # @rbs @ops: Array[u8]
@@ -208,12 +204,11 @@ module Naraku
         @inlined = inlined
         @bits = FirstByteSets.new(enc, @folds, false)
         @unit_bits = FirstByteSets.new(enc, @folds, true)
+        @facts_bits = @bits
         @units = FirstBytes.units?(enc)
         n = tree.nodes.size
         @own = Array.new(n, 0)
         @pass = Array.new(n, 0)
-        @unit_own = Array.new(n, 0)
-        @unit_pass = Array.new(n, 0)
         @sure = Array.new(n, false)
         @terms = Array.new(n, PURE)
         @ops = Array.new(n, 0)
@@ -282,6 +277,14 @@ module Naraku
       #: (u32 num_captures) -> void
       def lower(num_captures)
         @ir.num_captures = num_captures
+        first_unit = 0 #: FirstBytes::byte_set
+        if @units
+          @facts_bits = @unit_bits
+          analyze
+          first_unit = @own[0] | @pass[0]
+          clear_facts
+          @facts_bits = @bits
+        end
         analyze
         @frames << Frame.new(Match.new, MATCH_FRAME, FirstBytes::ANYTHING, true, true, false, PURE)
         @pending << new_point(new_frame(Build.new(0), MATCH_FRAME, true, false), false)
@@ -300,7 +303,6 @@ module Naraku
         emit_stubs
         @fixups.each { |at, operand, target| fix(at, operand, start_of(target)) }
         @repeat_exit_points.each { @repeat_exits << @points[it].start }
-        first_unit = @units ? @unit_own[0] | @unit_pass[0] : 0 #: FirstBytes::byte_set
         @prefilter = Prefilter.of_first_bytes(@ir, @own[0] | @pass[0], @units, first_unit)
       end
 
@@ -326,17 +328,26 @@ module Naraku
 
       #: (usize i, Facts facts) -> void
       def store(i, facts)
-        if @own[i] != facts.own || @pass[i] != facts.pass || @unit_own[i] != facts.unit_own ||
-           @unit_pass[i] != facts.unit_pass || @sure[i] != facts.sure || @terms[i] != facts.term || @ops[i] != facts.ops
+        if @own[i] != facts.own || @pass[i] != facts.pass || @sure[i] != facts.sure || @terms[i] != facts.term ||
+           @ops[i] != facts.ops
           @changed = true
         end
         @own[i] = facts.own
         @pass[i] = facts.pass
-        @unit_own[i] = facts.unit_own
-        @unit_pass[i] = facts.unit_pass
         @sure[i] = facts.sure
         @terms[i] = facts.term
         @ops[i] = facts.ops
+      end
+
+      #: () -> void
+      def clear_facts
+        @tree.nodes.size.times do |i|
+          @own[i] = 0
+          @pass[i] = 0
+          @sure[i] = false
+          @terms[i] = PURE
+          @ops[i] = 0
+        end
       end
 
       #: (usize i) -> Facts
@@ -352,14 +363,14 @@ module Naraku
           facts_of_set(@ranges[i])
         when C::NODE_TYPE_CHAR_PROP, C::NODE_TYPE_CHAR_CLASS then class_facts(i)
         when C::NODE_TYPE_DOT
-          return read_facts(FirstBytes::ALL_BYTES, FirstBytes::ALL_BYTES) if node.allows_newline
+          return read_facts(FirstBytes::ALL_BYTES) if node.allows_newline
 
-          read_facts(@bits.any_but_newline, @unit_bits.any_but_newline)
-        when C::NODE_TYPE_GRAPHEME_CLUSTER then read_facts(FirstBytes::ALL_BYTES, FirstBytes::ALL_BYTES)
+          read_facts(@facts_bits.any_but_newline)
+        when C::NODE_TYPE_GRAPHEME_CLUSTER then read_facts(FirstBytes::ALL_BYTES)
         when C::NODE_TYPE_NEWLINE
           crlf = @reads.crlf
           newlines = @reads.newlines
-          Facts.new(@bits.str(crlf) | @bits.set(newlines), 0, @unit_bits.str(crlf) | @unit_bits.set(newlines), 0, false,
+          Facts.new(@facts_bits.str(crlf) | @facts_bits.set(newlines), 0, false,
                     TERMINATED, 2)
         when C::NODE_TYPE_ASSERTION then assertion_facts(i)
         when C::NODE_TYPE_QUANTIFIER then quantifier_facts(i)
@@ -367,30 +378,30 @@ module Naraku
           node.capture_num.positive? ? with_ops(child_facts(i), 2) : child_facts(i)
         when C::NODE_TYPE_GROUP then child_facts(i)
         when C::NODE_TYPE_ATOMIC then atomic(child_facts(i))
-        when C::NODE_TYPE_BACK_REF then read_facts(FirstBytes::ANYTHING, FirstBytes::ANYTHING)
+        when C::NODE_TYPE_BACK_REF then read_facts(FirstBytes::ANYTHING)
         when C::NODE_TYPE_CALL then copy_facts(@tree.groups[node.capture_num])
-        when C::NODE_TYPE_KEEP then Facts.new(0, FirstBytes::ANYTHING, 0, FirstBytes::ANYTHING, true, PURE, 1)
+        when C::NODE_TYPE_KEEP then Facts.new(0, FirstBytes::ANYTHING, true, PURE, 1)
         when C::NODE_TYPE_CONCAT then concat_facts(i)
         else ways_facts(alt_ways(i))
         end
       end
 
       #: () -> Facts
-      def empty_facts = Facts.new(0, FirstBytes::ANYTHING, 0, FirstBytes::ANYTHING, true, PURE, 0)
+      def empty_facts = Facts.new(0, FirstBytes::ANYTHING, true, PURE, 0)
 
-      #: (FirstBytes::byte_set own, FirstBytes::byte_set unit_own) -> Facts
-      def read_facts(own, unit_own) = Facts.new(own, 0, unit_own, 0, false, PURE, 1)
+      #: (FirstBytes::byte_set own) -> Facts
+      def read_facts(own) = Facts.new(own, 0, false, PURE, 1)
 
       #: (Facts facts, u8 ops) -> Facts
       def with_ops(facts, ops)
-        Facts.new(facts.own, facts.pass, facts.unit_own, facts.unit_pass, facts.sure, facts.term, add_ops(facts.ops, ops))
+        Facts.new(facts.own, facts.pass, facts.sure, facts.term, add_ops(facts.ops, ops))
       end
 
       #: (Array[C::range] ranges) -> Facts
-      def facts_of_set(ranges) = read_facts(@bits.set(ranges), @unit_bits.set(ranges))
+      def facts_of_set(ranges) = read_facts(@facts_bits.set(ranges))
 
       #: (usize i) -> Facts
-      def copy_facts(i) = Facts.new(@own[i], @pass[i], @unit_own[i], @unit_pass[i], @sure[i], @terms[i], @ops[i])
+      def copy_facts(i) = Facts.new(@own[i], @pass[i], @sure[i], @terms[i], @ops[i])
 
       #: (usize i) -> Facts
       def child_facts(i) = child?(i) ? copy_facts(i + 1) : empty_facts
@@ -402,20 +413,19 @@ module Naraku
       #
       #: (Facts facts, usize i) -> Facts
       def prepend(facts, i)
-        Facts.new(@own[i] | (facts.own & @pass[i]), facts.pass & @pass[i], @unit_own[i] | (facts.unit_own & @unit_pass[i]),
-                  facts.unit_pass & @unit_pass[i], facts.sure && @sure[i], @terms[i] == PURE ? facts.term : @terms[i],
+        Facts.new(@own[i] | (facts.own & @pass[i]), facts.pass & @pass[i], facts.sure && @sure[i], @terms[i] == PURE ? facts.term : @terms[i],
                   add_ops(facts.ops, @ops[i]))
       end
 
       #: (Facts facts) -> Facts
       def atomic(facts)
-        Facts.new(facts.own | facts.pass, 0, facts.unit_own | facts.unit_pass, 0, facts.sure, facts.term,
+        Facts.new(facts.own | facts.pass, 0, facts.sure, facts.term,
                   add_ops(facts.ops, 2))
       end
 
       #: (usize i, String buf) -> Facts
       def literal_facts(i, buf)
-        return read_facts(@bits.str(buf), @unit_bits.str(buf)) unless @tree.nodes[i].ignore_case
+        return read_facts(@facts_bits.str(buf)) unless @tree.nodes[i].ignore_case
 
         parts = @reads.literal_parts(i, buf)
         @literal_parts[i] = parts
@@ -425,12 +435,11 @@ module Naraku
         ops = parts.size > 1 ? 2 : 1 #: u8
         if @reads.folded_from_others?(first.first, i)
           node = @tree.nodes[i]
-          return Facts.new(@bits.fold_str(first, node.charset_mode, node.case_fold), 0,
-                           @unit_bits.fold_str(first, node.charset_mode, node.case_fold), 0, false, PURE, ops)
+          return Facts.new(@facts_bits.fold_str(first, node.charset_mode, node.case_fold), 0, false, PURE, ops)
         end
 
         bytes = @reads.encode_all(first)
-        Facts.new(@bits.str(bytes), 0, @unit_bits.str(bytes), 0, false, PURE, ops)
+        Facts.new(@facts_bits.str(bytes), 0, false, PURE, ops)
       end
 
       #: (usize i) -> Facts
@@ -455,16 +464,12 @@ module Naraku
 
         own = 0 #: FirstBytes::byte_set
         pass = 0 #: FirstBytes::byte_set
-        unit_own = 0 #: FirstBytes::byte_set
-        unit_pass = 0 #: FirstBytes::byte_set
         ways.each do |way|
           facts = task_facts(way)
           own |= facts.own
           pass |= facts.pass
-          unit_own |= facts.unit_own
-          unit_pass |= facts.unit_pass
         end
-        Facts.new(own, pass, unit_own, unit_pass, false, TERMINATED, 2)
+        Facts.new(own, pass, false, TERMINATED, 2)
       end
 
       #: (task task) -> Facts
@@ -474,7 +479,7 @@ module Naraku
         when ReadSet then facts_of_set(task.ranges)
         when ReadFolded then with_ops(facts_of_set(task.ranges), 1)
         when ReadTrie
-          Facts.new(@bits.str(task.bytes), 0, @unit_bits.str(task.bytes), 0, false, trie_term(task.trie), 2)
+          Facts.new(@facts_bits.str(task.bytes), 0, false, trie_term(task.trie), 2)
         else empty_facts
         end
       end
@@ -503,21 +508,19 @@ module Naraku
         when C::ASSERTION_TYPE_POSITIVE_LOOKAHEAD, C::ASSERTION_TYPE_NEGATIVE_LOOKAHEAD
           peek = @rewrites.byte_peek(i)
           @peeks[i] = peek
-          return Facts.new(0, FirstByteSets.table_bits(peek), 0, FirstBytes::ANYTHING, false, PURE, 1) unless peek.nil?
-          if node.assertion_type == C::ASSERTION_TYPE_NEGATIVE_LOOKAHEAD
-            return Facts.new(0, FirstBytes::ANYTHING, 0, FirstBytes::ANYTHING, false, TERMINATED, 2)
-          end
+          return Facts.new(0, FirstByteSets.table_bits(peek), false, PURE, 1) unless peek.nil?
+          return Facts.new(0, FirstBytes::ANYTHING, false, TERMINATED, 2) if node.assertion_type == C::ASSERTION_TYPE_NEGATIVE_LOOKAHEAD
 
           facts = child_facts(i)
-          Facts.new(0, facts.own | facts.pass, 0, facts.unit_own | facts.unit_pass, facts.sure, facts.term,
+          Facts.new(0, facts.own | facts.pass, facts.sure, facts.term,
                     add_ops(facts.ops, 2))
         when C::ASSERTION_TYPE_POSITIVE_LOOKBEHIND
           facts = child_facts(i)
           term = facts.term == PURE ? PURE : BACKWARD
-          Facts.new(0, FirstBytes::ANYTHING, 0, FirstBytes::ANYTHING, facts.sure, term, add_ops(facts.ops, 2))
+          Facts.new(0, FirstBytes::ANYTHING, facts.sure, term, add_ops(facts.ops, 2))
         when C::ASSERTION_TYPE_NEGATIVE_LOOKBEHIND
-          Facts.new(0, FirstBytes::ANYTHING, 0, FirstBytes::ANYTHING, false, TERMINATED, 2)
-        else Facts.new(0, FirstBytes::ANYTHING, 0, FirstBytes::ANYTHING, false, PURE, 1)
+          Facts.new(0, FirstBytes::ANYTHING, false, TERMINATED, 2)
+        else Facts.new(0, FirstBytes::ANYTHING, false, PURE, 1)
         end
       end
 
@@ -541,11 +544,9 @@ module Naraku
       #: (usize child, u32 min, u32? max, bool unrolled) -> Facts
       def rest_facts(child, min, max, unrolled)
         return empty_facts if unrolled && !max.nil? && max.zero?
-        if !max.nil? && max.zero? && rest_kind(child, min, max) == OPTIONALS
-          return Facts.new(0, FirstBytes::ANYTHING, 0, FirstBytes::ANYTHING, true, TERMINATED, 0)
-        end
+        return Facts.new(0, FirstBytes::ANYTHING, true, TERMINATED, 0) if !max.nil? && max.zero? && rest_kind(child, min, max) == OPTIONALS
 
-        Facts.new(@own[child], FirstBytes::ANYTHING, @unit_own[child], FirstBytes::ANYTHING, false, TERMINATED, 2)
+        Facts.new(@own[child], FirstBytes::ANYTHING, false, TERMINATED, 2)
       end
 
       #: (usize i) -> Facts
