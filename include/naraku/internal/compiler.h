@@ -7902,9 +7902,16 @@ static inline ink_u32_array_t* ink_alphabet_class_range_array_flatten(
   const ink_alphabet_class_range_array_t* array
 ) {
   ink_u32_array_t* result = ink_u32_array_new(compiler, arena);
-  for (size_t i = 0; i < array->len; i++) {
-    ink_u32_array_push(compiler, arena, result, array->items[i].first);
-    ink_u32_array_push(compiler, arena, result, array->items[i].klass);
+  if (array->len > 0) {
+    if (array->len > SIZE_MAX / 2) {
+      ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);
+    }
+    result->items =
+      (uint32_t*)ink_compiler_alloc_items(compiler, arena, &result->cap, array->len * 2, sizeof(uint32_t));
+    for (size_t i = 0; i < array->len; i++) {
+      result->items[result->len++] = array->items[i].first;
+      result->items[result->len++] = array->items[i].klass;
+    }
   }
   return result;
 }

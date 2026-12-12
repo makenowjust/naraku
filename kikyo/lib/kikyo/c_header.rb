@@ -315,13 +315,20 @@ module Kikyo
       out.doc(['Makes an array of the fields of the items of `array`, in their order (`array.flatten`).'])
       params = [text('ink_compiler_t* compiler'), text('ink_arena_t* arena'), text("const #{type.c}* array")]
       out.function_head("static inline #{flat.c}*", Call.new(array_fn(type, :flatten), params), ' {')
+      fields = type.elem.fields
       out.indented do
         call_line(out, "#{flat.c}* result = ", array_fn(flat, :new), %w[compiler arena])
-        out.line('for (size_t i = 0; i < array->len; i++) {')
+        out.line('if (array->len > 0) {')
         out.indented do
-          type.elem.fields.each do |field|
-            call_line(out, '', array_fn(flat, :push), ['compiler', 'arena', 'result', "array->items[i].#{field}"])
+          out.line("if (array->len > SIZE_MAX / #{fields.size}) {")
+          out.indented { out.line('ink_compiler_throw(compiler, NK_ERR_MEMORY_ALLOCATION_FAILED);') }
+          out.line('}')
+          alloc_items(out, Types.c_value(flat.elem), "array->len * #{fields.size}")
+          out.line('for (size_t i = 0; i < array->len; i++) {')
+          out.indented do
+            fields.each { |field| out.line("result->items[result->len++] = array->items[i].#{field};") }
           end
+          out.line('}')
         end
         out.line('}')
         out.line('return result;')
