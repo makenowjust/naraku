@@ -153,10 +153,7 @@ module Kikyo
       case ir
       when IR::Assign then assign(ir)
       when IR::MultiAssign then multi_assign(ir)
-      when IR::Push
-        array = value(ir.array)
-        item = value(ir.value)
-        call_statement(Call.new(array_fn(ir.array.type, :push), [text('compiler'), arena_for(ir), array, item]))
+      when IR::Push then push_item(ir)
       when IR::Drop then @out.line("#{deref(nonempty(ir.array))}len--;")
       when IR::Clear then clear_object(value(ir.target), ir.target.type, @escapes[@function.decl].clear_contents(ir))
       when IR::MapPut

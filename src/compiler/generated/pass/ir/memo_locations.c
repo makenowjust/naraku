@@ -486,21 +486,17 @@ ink_memo_locations_locations(ink_compiler_t* compiler, ink_arena_t* arena, ink_m
     }
     for (size_t k = 0; k < emptied->len; k++) {
       uint32_t item = emptied->items[k];
-      ink_memo_locations_dep_array_push(
-        compiler,
-        arena,
-        deps,
-        (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_GROUP_EMPTY, .index = item, .radix = 2}
-      );
+      ink_memo_locations_dep_array_room(compiler, arena, deps);
+      deps->items[deps->len] =
+        (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_GROUP_EMPTY, .index = item, .radix = 2};
+      deps->len++;
     }
     for (size_t k = 0; k < set->len; k++) {
       uint32_t item = set->items[k];
-      ink_memo_locations_dep_array_push(
-        compiler,
-        arena,
-        deps,
-        (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_GROUP_SET, .index = item, .radix = 2}
-      );
+      ink_memo_locations_dep_array_room(compiler, arena, deps);
+      deps->items[deps->len] =
+        (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_GROUP_SET, .index = item, .radix = 2};
+      deps->len++;
     }
     bool both = look == SIZE_MAX && num_values == 0;
     if (both) {
@@ -522,29 +518,22 @@ ink_memo_locations_locations(ink_compiler_t* compiler, ink_arena_t* arena, ink_m
     }
     for (size_t k = 0; k < groups->len; k++) {
       uint32_t item = groups->items[k];
-      ink_memo_locations_dep_array_push(
-        compiler,
-        arena,
-        deps,
-        (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_GROUP, .index = item, .radix = 0}
-      );
+      ink_memo_locations_dep_array_room(compiler, arena, deps);
+      deps->items[deps->len] = (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_GROUP, .index = item, .radix = 0};
+      deps->len++;
     }
     for (size_t k = 0; k < entered->len; k++) {
       size_t item = entered->items[k];
-      ink_memo_locations_dep_array_push(
-        compiler,
-        arena,
-        deps,
-        (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_GROUP_ENTERED, .index = item, .radix = 0}
-      );
+      ink_memo_locations_dep_array_room(compiler, arena, deps);
+      deps->items[deps->len] =
+        (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_GROUP_ENTERED, .index = item, .radix = 0};
+      deps->len++;
     }
     if (nearest != SIZE_MAX) {
-      ink_memo_locations_dep_array_push(
-        compiler,
-        arena,
-        deps,
-        (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_NEAREST_END, .index = nearest, .radix = 0}
-      );
+      ink_memo_locations_dep_array_room(compiler, arena, deps);
+      deps->items[deps->len] =
+        (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_NEAREST_END, .index = nearest, .radix = 0};
+      deps->len++;
     }
     ink_usize_to_memo_locations_location_map_put(compiler, arena, result, i, location.value);
   }
@@ -1027,12 +1016,10 @@ static ink_memo_locations_location_optional_t ink_memo_locations_location_of(
   if (head != SIZE_MAX) {
     ink_memo_locations_add_count_dep(compiler, arena, self, deps, head, true);
     if (self->ir->repeats->items[head].checks_empty && self->ir->repeat_sets_groups.items[head]) {
-      ink_memo_locations_dep_array_push(
-        compiler,
-        arena,
-        deps,
-        (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_EMPTY_SKIP, .index = head, .radix = 1}
-      );
+      ink_memo_locations_dep_array_room(compiler, arena, deps);
+      deps->items[deps->len] =
+        (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_EMPTY_SKIP, .index = head, .radix = 1};
+      deps->len++;
     }
   }
   while (region != SIZE_MAX) {
@@ -1072,12 +1059,9 @@ static ink_memo_locations_location_optional_t ink_memo_locations_location_of(
           } else {
             value = INK_MEMO_LOCATIONS_EMPTY;
           }
-          ink_memo_locations_dep_array_push(
-            compiler,
-            arena,
-            deps,
-            (ink_memo_locations_dep_t){.kind = value, .index = k, .radix = 1}
-          );
+          ink_memo_locations_dep_array_room(compiler, arena, deps);
+          deps->items[deps->len] = (ink_memo_locations_dep_t){.kind = value, .index = k, .radix = 1};
+          deps->len++;
         }
         break;
       }
@@ -1105,16 +1089,13 @@ static void ink_memo_locations_add_atomic_deps(
   for (size_t item = 0, count = atomics->len; item < count; item++) {
     INK_ASSERT(atomics->len >= 1);
     INK_ASSERT(atomics->len - 1 >= item);
-    ink_memo_locations_dep_array_push(
-      compiler,
-      arena,
-      deps,
-      (ink_memo_locations_dep_t){
-        .kind = INK_MEMO_LOCATIONS_ATOMIC,
-        .index = atomics->items[atomics->len - 1 - item],
-        .radix = 0,
-      }
-    );
+    ink_memo_locations_dep_array_room(compiler, arena, deps);
+    deps->items[deps->len] = (ink_memo_locations_dep_t){
+      .kind = INK_MEMO_LOCATIONS_ATOMIC,
+      .index = atomics->items[atomics->len - 1 - item],
+      .radix = 0,
+    };
+    deps->len++;
   }
 }
 
@@ -1206,12 +1187,10 @@ static void ink_memo_locations_add_count_dep(
       (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_COUNT, .index = k, .radix = ink_max_u32((uint32_t)max, 1)}
     );
   } else if (!(min == 0) && !head) {
-    ink_memo_locations_dep_array_push(
-      compiler,
-      arena,
-      deps,
-      (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_COUNT, .index = k, .radix = (uint64_t)((int64_t)min + 1)}
-    );
+    ink_memo_locations_dep_array_room(compiler, arena, deps);
+    deps->items[deps->len] =
+      (ink_memo_locations_dep_t){.kind = INK_MEMO_LOCATIONS_COUNT, .index = k, .radix = (uint64_t)((int64_t)min + 1)};
+    deps->len++;
   }
 }
 

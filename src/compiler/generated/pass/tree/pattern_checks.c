@@ -58,30 +58,24 @@ ink_pattern_checks_warnings(ink_compiler_t* compiler, ink_arena_t* arena, ink_pa
     while (d < found->len || c < complements->len) {
       if (c == complements->len || (d < found->len && found->items[d] <= complements->items[c])) {
         expr = self->tree->exprs->items[found->items[d]];
-        ink_pattern_checks_warning_array_push(
-          compiler,
-          arena,
-          warnings,
-          (ink_pattern_checks_warning_t){
-            .warning = NK_WARN_DUPLICATE_RANGE_IN_CHAR_CLASS,
-            .offset = expr.span_offset,
-            .length = expr.span_length,
-          }
-        );
+        ink_pattern_checks_warning_array_room(compiler, arena, warnings);
+        warnings->items[warnings->len] = (ink_pattern_checks_warning_t){
+          .warning = NK_WARN_DUPLICATE_RANGE_IN_CHAR_CLASS,
+          .offset = expr.span_offset,
+          .length = expr.span_length,
+        };
+        warnings->len++;
         INK_ASSERT(d <= SIZE_MAX - 1);
         d += 1;
       } else {
         expr = self->tree->exprs->items[complements->items[c]];
-        ink_pattern_checks_warning_array_push(
-          compiler,
-          arena,
-          warnings,
-          (ink_pattern_checks_warning_t){
-            .warning = NK_WARN_NEGATED_CLASS_IGNORES_STRINGS,
-            .offset = expr.span_offset,
-            .length = expr.span_length,
-          }
-        );
+        ink_pattern_checks_warning_array_room(compiler, arena, warnings);
+        warnings->items[warnings->len] = (ink_pattern_checks_warning_t){
+          .warning = NK_WARN_NEGATED_CLASS_IGNORES_STRINGS,
+          .offset = expr.span_offset,
+          .length = expr.span_length,
+        };
+        warnings->len++;
         INK_ASSERT(c <= SIZE_MAX - 1);
         c += 1;
       }

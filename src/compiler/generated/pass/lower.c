@@ -1508,12 +1508,10 @@ static ink_lowering_label_t ink_lowering_stub(
   ink_first_bytes_byte_set_array_t* rest,
   size_t block
 ) {
-  ink_lowering_stub_array_push(
-    compiler,
-    arena,
-    &self->stubs,
-    (ink_lowering_stub_t){.block = block, .targets = targets, .from = from, .rest = rest}
-  );
+  ink_lowering_stub_array_room(compiler, arena, &self->stubs);
+  self->stubs.items[self->stubs.len] =
+    (ink_lowering_stub_t){.block = block, .targets = targets, .from = from, .rest = rest};
+  self->stubs.len++;
   INK_ASSERT(self->stubs.len >= 1);
   return (ink_lowering_label_t){.kind = INK_LOWERING_LABEL_KIND_STUB, .index = self->stubs.len - 1};
 }
@@ -1562,12 +1560,9 @@ static bool ink_lowering_memo_location(ink_compiler_t* compiler, ink_arena_t* ar
   if (location == SIZE_MAX || !self->memo_deps.items[location].present) {
     return false;
   }
-  ink_lowering_memoized_array_push(
-    compiler,
-    arena,
-    &self->memo,
-    (ink_lowering_memoized_t){.insn = self->insns->len, .block = location}
-  );
+  ink_lowering_memoized_array_room(compiler, arena, &self->memo);
+  self->memo.items[self->memo.len] = (ink_lowering_memoized_t){.insn = self->insns->len, .block = location};
+  self->memo.len++;
   return true;
 }
 
@@ -1615,7 +1610,9 @@ static void ink_lowering_emit(
   uint32_t b,
   uint32_t c
 ) {
-  ink_lowering_insn_array_push(compiler, arena, self->insns, (ink_lowering_insn_t){.op = op, .a = a, .b = b, .c = c});
+  ink_lowering_insn_array_room(compiler, arena, self->insns);
+  self->insns->items[self->insns->len] = (ink_lowering_insn_t){.op = op, .a = a, .b = b, .c = c};
+  self->insns->len++;
   INK_ASSERT(self->num_units <= SIZE_MAX - ink_lowering_units(op));
   self->num_units += ink_lowering_units(op);
 }
@@ -1640,12 +1637,10 @@ static void ink_lowering_label_operand(
   ink_lowering_label_t target
 ) {
   INK_ASSERT(self->insns->len >= 1);
-  ink_lowering_fixup_array_push(
-    compiler,
-    arena,
-    &self->fixups,
-    (ink_lowering_fixup_t){.insn = self->insns->len - 1, .operand = operand, .label = target}
-  );
+  ink_lowering_fixup_array_room(compiler, arena, &self->fixups);
+  self->fixups.items[self->fixups.len] =
+    (ink_lowering_fixup_t){.insn = self->insns->len - 1, .operand = operand, .label = target};
+  self->fixups.len++;
 }
 
 static void ink_lowering_fix(ink_lowering_t* self, size_t at, size_t operand, size_t pc) {

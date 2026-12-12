@@ -662,7 +662,9 @@ static ink_char_sets_char_set_t ink_char_sets_ignore_case_of(
     ink_u32_array_t* folding_to = ink_case_folds_folding_to(compiler, scratch, self->folds, codes, case_fold, mode);
     for (size_t k = 0; k < folding_to->len; k++) {
       uint32_t item = folding_to->items[k];
-      ink_range_array_push(compiler, scratch, singles, (nk_range_t){.first = item, .last = item});
+      ink_range_array_room(compiler, scratch, singles);
+      singles->items[singles->len] = (nk_range_t){.first = item, .last = item};
+      singles->len++;
     }
   }
   ink_range_array_t* union_ = ink_code_ranges_union(compiler, arena, widened, singles);
@@ -753,12 +755,9 @@ static ink_range_array_t* ink_char_sets_builtin(
   uint32_t key,
   ink_range_array_t* ranges
 ) {
-  ink_char_sets_builtin_array_push(
-    compiler,
-    arena,
-    &self->builtins,
-    (ink_char_sets_builtin_t){.key = key, .ranges = ranges}
-  );
+  ink_char_sets_builtin_array_room(compiler, arena, &self->builtins);
+  self->builtins.items[self->builtins.len] = (ink_char_sets_builtin_t){.key = key, .ranges = ranges};
+  self->builtins.len++;
   return ranges;
 }
 
@@ -968,7 +967,9 @@ static ink_range_array_t* ink_char_sets_widen(
         (count & INK_CHAR_SETS_BY_ITEMS) != 0 ||
         ((count & INK_CHAR_SETS_ASCII_MEMBER) != 0 && ink_code_ranges_include(ascii, code))
       ) {
-        ink_range_array_push(compiler, scratch, added, (nk_range_t){.first = code, .last = code});
+        ink_range_array_room(compiler, scratch, added);
+        added->items[added->len] = (nk_range_t){.first = code, .last = code};
+        added->len++;
       }
     }
   }
@@ -1018,7 +1019,9 @@ static ink_range_array_t* ink_char_sets_widen_by_codes(
           continue;
         }
         if (by_items || ink_code_ranges_include(ascii, other)) {
-          ink_range_array_push(compiler, scratch, added, (nk_range_t){.first = other, .last = other});
+          ink_range_array_room(compiler, scratch, added);
+          added->items[added->len] = (nk_range_t){.first = other, .last = other};
+          added->len++;
         }
       }
     }

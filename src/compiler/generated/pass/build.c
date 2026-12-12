@@ -1275,12 +1275,10 @@ static void ink_builder_build_absence(ink_compiler_t* compiler, ink_arena_t* are
   );
   size_t x = ink_ir_new_block(compiler, arena, self->ir);
   size_t step = ink_ir_new_block(compiler, arena, self->ir);
-  ink_ir_shortest_match_contents_array_push(
-    compiler,
-    arena,
-    &self->ir->shortest_match_contents,
-    (ink_ir_shortest_match_contents_t){.entry = x, .backward = self->dir == INK_DIRECTION_BACKWARD}
-  );
+  ink_ir_shortest_match_contents_array_room(compiler, arena, &self->ir->shortest_match_contents);
+  self->ir->shortest_match_contents.items[self->ir->shortest_match_contents.len] =
+    (ink_ir_shortest_match_contents_t){.entry = x, .backward = self->dir == INK_DIRECTION_BACKWARD};
+  self->ir->shortest_match_contents.len++;
   ink_ir_add_op(
     compiler,
     arena,

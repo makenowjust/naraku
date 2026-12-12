@@ -4810,6 +4810,17 @@ ink_range_array_push(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_arr
 }
 
 /**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void ink_range_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_range_array_t* array) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(nk_range_t));
+    array->items = (nk_range_t*)items;
+  }
+}
+
+/**
  * Makes a copy of `array` (`array.dup`).
  */
 static inline ink_range_array_t*
@@ -4947,6 +4958,18 @@ static inline void ink_char_sets_builtin_array_push(
 }
 
 /**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void
+ink_char_sets_builtin_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_char_sets_builtin_array_t* array) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_char_sets_builtin_t));
+    array->items = (ink_char_sets_builtin_t*)items;
+  }
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline ink_class_set_node_array_t* ink_class_set_node_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
@@ -4971,6 +4994,18 @@ static inline void ink_class_set_node_array_push(
     array->items = (ink_class_set_node_t*)items;
   }
   array->items[array->len++] = item;
+}
+
+/**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void
+ink_class_set_node_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_class_set_node_array_t* array) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_class_set_node_t));
+    array->items = (ink_class_set_node_t*)items;
+  }
 }
 
 /**
@@ -5074,6 +5109,18 @@ static inline void ink_ir_region_array_push(
     array->items = (ink_ir_region_t*)items;
   }
   array->items[array->len++] = item;
+}
+
+/**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void
+ink_ir_region_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_region_array_t* array) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_ir_region_t));
+    array->items = (ink_ir_region_t*)items;
+  }
 }
 
 /**
@@ -5185,6 +5232,18 @@ static inline void ink_ir_repetition_array_push(
 }
 
 /**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void
+ink_ir_repetition_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_repetition_array_t* array) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_ir_repetition_t));
+    array->items = (ink_ir_repetition_t*)items;
+  }
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline ink_ir_look_array_t* ink_ir_look_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
@@ -5204,6 +5263,17 @@ ink_ir_look_array_push(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_look
     array->items = (ink_ir_look_t*)items;
   }
   array->items[array->len++] = item;
+}
+
+/**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void ink_ir_look_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_look_array_t* array) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_ir_look_t));
+    array->items = (ink_ir_look_t*)items;
+  }
 }
 
 /**
@@ -5235,6 +5305,21 @@ static inline void ink_ir_shortest_match_contents_array_push(
 }
 
 /**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void ink_ir_shortest_match_contents_array_room(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_ir_shortest_match_contents_array_t* array
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_ir_shortest_match_contents_t));
+    array->items = (ink_ir_shortest_match_contents_t*)items;
+  }
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline ink_ir_builtin_set_array_t* ink_ir_builtin_set_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
@@ -5259,6 +5344,18 @@ static inline void ink_ir_builtin_set_array_push(
     array->items = (ink_ir_builtin_set_t*)items;
   }
   array->items[array->len++] = item;
+}
+
+/**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void
+ink_ir_builtin_set_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_ir_builtin_set_array_t* array) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_ir_builtin_set_t));
+    array->items = (ink_ir_builtin_set_t*)items;
+  }
 }
 
 /**
@@ -5604,6 +5701,18 @@ static inline void ink_automaton_state_array_push(
 }
 
 /**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void
+ink_automaton_state_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_state_array_t* array) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_automaton_state_t));
+    array->items = (ink_automaton_state_t*)items;
+  }
+}
+
+/**
  * Makes a new array of the items of `left` and then those of `right` (`left + right`).
  */
 static inline ink_automaton_state_array_t* ink_automaton_state_array_concat(
@@ -5760,6 +5869,18 @@ static inline void ink_automaton_absence_array_push(
 }
 
 /**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void
+ink_automaton_absence_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_absence_array_t* array) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_automaton_absence_t));
+    array->items = (ink_automaton_absence_t*)items;
+  }
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline ink_automaton_pending_block_array_t*
@@ -5785,6 +5906,21 @@ static inline void ink_automaton_pending_block_array_push(
     array->items = (ink_automaton_pending_block_t*)items;
   }
   array->items[array->len++] = item;
+}
+
+/**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void ink_automaton_pending_block_array_room(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_automaton_pending_block_array_t* array
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_automaton_pending_block_t));
+    array->items = (ink_automaton_pending_block_t*)items;
+  }
 }
 
 /**
@@ -5854,6 +5990,21 @@ static inline void ink_automaton_pending_copy_array_push(
     array->items = (ink_automaton_pending_copy_t*)items;
   }
   array->items[array->len++] = item;
+}
+
+/**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void ink_automaton_pending_copy_array_room(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_automaton_pending_copy_array_t* array
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_automaton_pending_copy_t));
+    array->items = (ink_automaton_pending_copy_t*)items;
+  }
 }
 
 /**
@@ -5949,6 +6100,18 @@ static inline void ink_prefilter_rows_row_array_push(
 }
 
 /**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void
+ink_prefilter_rows_row_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_prefilter_rows_row_array_t* array) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_prefilter_rows_row_t));
+    array->items = (ink_prefilter_rows_row_t*)items;
+  }
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline ink_first_bytes_byte_set_array_array_t*
@@ -6005,6 +6168,21 @@ static inline void ink_prefilter_rows_frame_array_push(
 }
 
 /**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void ink_prefilter_rows_frame_array_room(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_prefilter_rows_frame_array_t* array
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_prefilter_rows_frame_t));
+    array->items = (ink_prefilter_rows_frame_t*)items;
+  }
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline ink_prefilter_literals_literal_place_array_t*
@@ -6037,6 +6215,28 @@ static inline void ink_prefilter_literals_literal_place_array_push(
     array->items = (ink_prefilter_literals_literal_place_t*)items;
   }
   array->items[array->len++] = item;
+}
+
+/**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void ink_prefilter_literals_literal_place_array_room(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_prefilter_literals_literal_place_array_t* array
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(
+      compiler,
+      arena,
+      &items,
+      &array->cap,
+      array->len + 1,
+      sizeof(ink_prefilter_literals_literal_place_t)
+    );
+    array->items = (ink_prefilter_literals_literal_place_t*)items;
+  }
 }
 
 /**
@@ -6078,6 +6278,18 @@ static inline void ink_memo_locations_dep_array_push(
     array->items = (ink_memo_locations_dep_t*)items;
   }
   array->items[array->len++] = item;
+}
+
+/**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void
+ink_memo_locations_dep_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_memo_locations_dep_array_t* array) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_memo_locations_dep_t));
+    array->items = (ink_memo_locations_dep_t*)items;
+  }
 }
 
 /**
@@ -6133,6 +6345,18 @@ static inline void ink_lowering_insn_array_push(
     array->items = (ink_lowering_insn_t*)items;
   }
   array->items[array->len++] = item;
+}
+
+/**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void
+ink_lowering_insn_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_insn_array_t* array) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_lowering_insn_t));
+    array->items = (ink_lowering_insn_t*)items;
+  }
 }
 
 /**
@@ -6235,6 +6459,18 @@ static inline void ink_lowering_memoized_array_push(
 }
 
 /**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void
+ink_lowering_memoized_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_memoized_array_t* array) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_lowering_memoized_t));
+    array->items = (ink_lowering_memoized_t*)items;
+  }
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline ink_lowering_fixup_array_t* ink_lowering_fixup_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
@@ -6259,6 +6495,18 @@ static inline void ink_lowering_fixup_array_push(
     array->items = (ink_lowering_fixup_t*)items;
   }
   array->items[array->len++] = item;
+}
+
+/**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void
+ink_lowering_fixup_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_fixup_array_t* array) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_lowering_fixup_t));
+    array->items = (ink_lowering_fixup_t*)items;
+  }
 }
 
 /**
@@ -6350,6 +6598,18 @@ static inline void ink_lowering_stub_array_push(
     array->items = (ink_lowering_stub_t*)items;
   }
   array->items[array->len++] = item;
+}
+
+/**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void
+ink_lowering_stub_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_lowering_stub_array_t* array) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_lowering_stub_t));
+    array->items = (ink_lowering_stub_t*)items;
+  }
 }
 
 /**
@@ -6610,6 +6870,21 @@ static inline void ink_tree_lowering_frame_array_push(
 }
 
 /**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void ink_tree_lowering_frame_array_room(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_lowering_frame_array_t* array
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_tree_lowering_frame_t));
+    array->items = (ink_tree_lowering_frame_t*)items;
+  }
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline ink_tree_lowering_point_array_t*
@@ -6635,6 +6910,21 @@ static inline void ink_tree_lowering_point_array_push(
     array->items = (ink_tree_lowering_point_t*)items;
   }
   array->items[array->len++] = item;
+}
+
+/**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void ink_tree_lowering_point_array_room(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_lowering_point_array_t* array
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_tree_lowering_point_t));
+    array->items = (ink_tree_lowering_point_t*)items;
+  }
 }
 
 /**
@@ -6666,6 +6956,18 @@ static inline void ink_tree_lowering_loop_array_push(
 }
 
 /**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void
+ink_tree_lowering_loop_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_loop_array_t* array) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_tree_lowering_loop_t));
+    array->items = (ink_tree_lowering_loop_t*)items;
+  }
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline ink_tree_lowering_fixup_array_t*
@@ -6694,6 +6996,21 @@ static inline void ink_tree_lowering_fixup_array_push(
 }
 
 /**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void ink_tree_lowering_fixup_array_room(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_lowering_fixup_array_t* array
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_tree_lowering_fixup_t));
+    array->items = (ink_tree_lowering_fixup_t*)items;
+  }
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline ink_tree_lowering_stub_array_t*
@@ -6719,6 +7036,18 @@ static inline void ink_tree_lowering_stub_array_push(
     array->items = (ink_tree_lowering_stub_t*)items;
   }
   array->items[array->len++] = item;
+}
+
+/**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void
+ink_tree_lowering_stub_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_stub_array_t* array) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_tree_lowering_stub_t));
+    array->items = (ink_tree_lowering_stub_t*)items;
+  }
 }
 
 /**
@@ -6813,6 +7142,28 @@ static inline void ink_recursion_at_same_position_edge_array_push(
 }
 
 /**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void ink_recursion_at_same_position_edge_array_room(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_recursion_at_same_position_edge_array_t* array
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(
+      compiler,
+      arena,
+      &items,
+      &array->cap,
+      array->len + 1,
+      sizeof(ink_recursion_at_same_position_edge_t)
+    );
+    array->items = (ink_recursion_at_same_position_edge_t*)items;
+  }
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline ink_recursion_at_same_position_visit_array_t*
@@ -6848,6 +7199,28 @@ static inline void ink_recursion_at_same_position_visit_array_push(
 }
 
 /**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void ink_recursion_at_same_position_visit_array_room(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_recursion_at_same_position_visit_array_t* array
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(
+      compiler,
+      arena,
+      &items,
+      &array->cap,
+      array->len + 1,
+      sizeof(ink_recursion_at_same_position_visit_t)
+    );
+    array->items = (ink_recursion_at_same_position_visit_t*)items;
+  }
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline ink_pattern_checks_warning_array_t*
@@ -6876,6 +7249,21 @@ static inline void ink_pattern_checks_warning_array_push(
 }
 
 /**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void ink_pattern_checks_warning_array_room(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_pattern_checks_warning_array_t* array
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_pattern_checks_warning_t));
+    array->items = (ink_pattern_checks_warning_t*)items;
+  }
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline ink_alphabet_class_range_array_t*
@@ -6901,6 +7289,21 @@ static inline void ink_alphabet_class_range_array_push(
     array->items = (ink_alphabet_class_range_t*)items;
   }
   array->items[array->len++] = item;
+}
+
+/**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void ink_alphabet_class_range_array_room(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_alphabet_class_range_array_t* array
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_alphabet_class_range_t));
+    array->items = (ink_alphabet_class_range_t*)items;
+  }
 }
 
 /**
@@ -7176,6 +7579,28 @@ static inline void ink_recursion_at_same_position_cursor_array_push(
 }
 
 /**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void ink_recursion_at_same_position_cursor_array_room(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_recursion_at_same_position_cursor_array_t* array
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(
+      compiler,
+      arena,
+      &items,
+      &array->cap,
+      array->len + 1,
+      sizeof(ink_recursion_at_same_position_cursor_t)
+    );
+    array->items = (ink_recursion_at_same_position_cursor_t*)items;
+  }
+}
+
+/**
  * Makes room for `cap` items (1 or more) in `result`, an empty array.
  */
 static inline void ink_recursion_at_same_position_cursor_array_reserve(
@@ -7348,6 +7773,18 @@ static inline void ink_lengths_frame_array_push(
 }
 
 /**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void
+ink_lengths_frame_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_lengths_frame_array_t* array) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_lengths_frame_t));
+    array->items = (ink_lengths_frame_t*)items;
+  }
+}
+
+/**
  * Makes room for `cap` items (1 or more) in `result`, an empty array.
  */
 static inline void ink_lengths_frame_array_reserve(
@@ -7389,6 +7826,18 @@ static inline void ink_automaton_fold_way_array_push(
 }
 
 /**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void
+ink_automaton_fold_way_array_room(ink_compiler_t* compiler, ink_arena_t* arena, ink_automaton_fold_way_array_t* array) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_automaton_fold_way_t));
+    array->items = (ink_automaton_fold_way_t*)items;
+  }
+}
+
+/**
  * Makes an empty array (`[]`).
  */
 static inline ink_prefilter_reader_entered_array_t*
@@ -7414,6 +7863,21 @@ static inline void ink_prefilter_reader_entered_array_push(
     array->items = (ink_prefilter_reader_entered_t*)items;
   }
   array->items[array->len++] = item;
+}
+
+/**
+ * Makes room for one more item at the end of `array`.
+ */
+static inline void ink_prefilter_reader_entered_array_room(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_prefilter_reader_entered_array_t* array
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_prefilter_reader_entered_t));
+    array->items = (ink_prefilter_reader_entered_t*)items;
+  }
 }
 
 /**

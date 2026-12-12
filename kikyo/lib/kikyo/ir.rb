@@ -282,6 +282,19 @@ module Kikyo
       end
     end
 
+    # The nodes of a struct that a push builds in the slot of its array, as a
+    # call could push to the array after the room is made.
+    IN_PLACE = [IntLit, BoolLit, EnumLit, ConstRef, LocalRef, FieldRef, Element, ArraySize, ArrayEmpty, InstanceField,
+                Member, Arith, Compare, Logic, Not, Convert, Choice, Compose, ToUnion, NilLit, Some, Unwrap,
+                Narrowed].freeze
+
+    def self.push_in_place?(push)
+      return false unless push.value.is_a?(Compose)
+
+      walk(push.value) { |node| return false unless IN_PLACE.include?(node.class) }
+      true
+    end
+
     # Visits the outer nodes first.
     def self.walk(node, &)
       case node

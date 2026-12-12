@@ -538,20 +538,17 @@ void ink_tree_lowering_lower(
     self->facts_bits = self->bits;
   }
   ink_tree_lowering_analyze(compiler, arena, self);
-  ink_tree_lowering_frame_array_push(
-    compiler,
-    arena,
-    &self->frames,
-    (ink_tree_lowering_frame_t){
-      .task = (ink_tree_lowering_task_t){.tag = INK_TREE_LOWERING_TASK_MATCH},
-      .nxt = INK_TREE_LOWERING_MATCH_FRAME,
-      .first_bytes = INK_FIRST_BYTES_ANYTHING,
-      .sure = true,
-      .forward = true,
-      .back = false,
-      .term_back = INK_TREE_LOWERING_PURE,
-    }
-  );
+  ink_tree_lowering_frame_array_room(compiler, arena, &self->frames);
+  self->frames.items[self->frames.len] = (ink_tree_lowering_frame_t){
+    .task = (ink_tree_lowering_task_t){.tag = INK_TREE_LOWERING_TASK_MATCH},
+    .nxt = INK_TREE_LOWERING_MATCH_FRAME,
+    .first_bytes = INK_FIRST_BYTES_ANYTHING,
+    .sure = true,
+    .forward = true,
+    .back = false,
+    .term_back = INK_TREE_LOWERING_PURE,
+  };
+  self->frames.len++;
   size_t new_frame = ink_tree_lowering_new_frame(
     compiler,
     arena,
@@ -1627,20 +1624,17 @@ static size_t ink_tree_lowering_new_frame(
     default:
       break;
   }
-  ink_tree_lowering_frame_array_push(
-    compiler,
-    arena,
-    &self->frames,
-    (ink_tree_lowering_frame_t){
-      .task = task,
-      .nxt = nxt,
-      .first_bytes = first,
-      .sure = sure,
-      .forward = forward,
-      .back = back,
-      .term_back = INK_TREE_LOWERING_PURE,
-    }
-  );
+  ink_tree_lowering_frame_array_room(compiler, arena, &self->frames);
+  self->frames.items[self->frames.len] = (ink_tree_lowering_frame_t){
+    .task = task,
+    .nxt = nxt,
+    .first_bytes = first,
+    .sure = sure,
+    .forward = forward,
+    .back = back,
+    .term_back = INK_TREE_LOWERING_PURE,
+  };
+  self->frames.len++;
   INK_ASSERT(self->frames.len >= 1);
   return self->frames.len - 1;
 }
@@ -1665,22 +1659,19 @@ static size_t ink_tree_lowering_new_point(
   bool place
 ) {
   size_t point = self->points.len;
-  ink_tree_lowering_point_array_push(
-    compiler,
-    arena,
-    &self->points,
-    (ink_tree_lowering_point_t){
-      .frame = frame,
-      .first_bytes = self->frames.items[frame].first_bytes,
-      .sure = self->frames.items[frame].sure,
-      .place = place,
-      .placed = false,
-      .start = 0,
-      .through = point,
-      .head = false,
-      .loop = 0,
-    }
-  );
+  ink_tree_lowering_point_array_room(compiler, arena, &self->points);
+  self->points.items[self->points.len] = (ink_tree_lowering_point_t){
+    .frame = frame,
+    .first_bytes = self->frames.items[frame].first_bytes,
+    .sure = self->frames.items[frame].sure,
+    .place = place,
+    .placed = false,
+    .start = 0,
+    .through = point,
+    .head = false,
+    .loop = 0,
+  };
+  self->points.len++;
   return point;
 }
 
@@ -1806,7 +1797,9 @@ static void ink_tree_lowering_emit(
   uint32_t b,
   uint32_t c
 ) {
-  ink_lowering_insn_array_push(compiler, arena, self->insns, (ink_lowering_insn_t){.op = op, .a = a, .b = b, .c = c});
+  ink_lowering_insn_array_room(compiler, arena, self->insns);
+  self->insns->items[self->insns->len] = (ink_lowering_insn_t){.op = op, .a = a, .b = b, .c = c};
+  self->insns->len++;
   INK_ASSERT(self->num_units <= SIZE_MAX - ink_lowering_units(op));
   self->num_units += ink_lowering_units(op);
 }
@@ -1860,12 +1853,10 @@ static void ink_tree_lowering_label_operand(
   ink_tree_lowering_label_t target
 ) {
   INK_ASSERT(self->insns->len >= 1);
-  ink_tree_lowering_fixup_array_push(
-    compiler,
-    arena,
-    &self->fixups,
-    (ink_tree_lowering_fixup_t){.insn = self->insns->len - 1, .operand = operand, .label = target}
-  );
+  ink_tree_lowering_fixup_array_room(compiler, arena, &self->fixups);
+  self->fixups.items[self->fixups.len] =
+    (ink_tree_lowering_fixup_t){.insn = self->insns->len - 1, .operand = operand, .label = target};
+  self->fixups.len++;
 }
 
 static void ink_tree_lowering_fix(ink_tree_lowering_t* self, size_t at, size_t operand, size_t pc) {
@@ -2905,12 +2896,9 @@ static void ink_tree_lowering_choose(
   INK_ASSERT(targets->len >= from);
   if (targets->len - from != 2) {
     INK_ASSERT(from <= SIZE_MAX - 1);
-    ink_tree_lowering_stub_array_push(
-      compiler,
-      arena,
-      &self->stubs,
-      (ink_tree_lowering_stub_t){.targets = targets, .from = from + 1, .rest = rest}
-    );
+    ink_tree_lowering_stub_array_room(compiler, arena, &self->stubs);
+    self->stubs.items[self->stubs.len] = (ink_tree_lowering_stub_t){.targets = targets, .from = from + 1, .rest = rest};
+    self->stubs.len++;
     INK_ASSERT(self->stubs.len >= 1);
     target = (ink_tree_lowering_label_t){.kind = INK_TREE_LOWERING_LABEL_KIND_STUB, .index = self->stubs.len - 1};
   }
@@ -3203,20 +3191,17 @@ static size_t ink_tree_lowering_uncounted_loop(
     char_set = SIZE_MAX;
   }
   size_t index = self->loops.len;
-  ink_tree_lowering_loop_array_push(
-    compiler,
-    arena,
-    &self->loops,
-    (ink_tree_lowering_loop_t){
-      .body = 0,
-      .exit = exit_point,
-      .greedy = greedy,
-      .repeat = SIZE_MAX,
-      .char_set = char_set,
-      .backward = back,
-      .waiting = false,
-    }
-  );
+  ink_tree_lowering_loop_array_room(compiler, arena, &self->loops);
+  self->loops.items[self->loops.len] = (ink_tree_lowering_loop_t){
+    .body = 0,
+    .exit = exit_point,
+    .greedy = greedy,
+    .repeat = SIZE_MAX,
+    .char_set = char_set,
+    .backward = back,
+    .waiting = false,
+  };
+  self->loops.len++;
   size_t head = ink_tree_lowering_new_head(
     compiler,
     arena,
@@ -3280,20 +3265,17 @@ static size_t ink_tree_lowering_counted_repeat(
     ink_tree_lowering_new_point(compiler, arena, self, nxt, incoming >= 2 && !self->frames.items[nxt].sure);
   size_t index = self->loops.len;
   INK_ASSERT(repeat != SIZE_MAX);
-  ink_tree_lowering_loop_array_push(
-    compiler,
-    arena,
-    &self->loops,
-    (ink_tree_lowering_loop_t){
-      .body = 0,
-      .exit = exit_point,
-      .greedy = greedy,
-      .repeat = repeat,
-      .char_set = SIZE_MAX,
-      .backward = back,
-      .waiting = false,
-    }
-  );
+  ink_tree_lowering_loop_array_room(compiler, arena, &self->loops);
+  self->loops.items[self->loops.len] = (ink_tree_lowering_loop_t){
+    .body = 0,
+    .exit = exit_point,
+    .greedy = greedy,
+    .repeat = repeat,
+    .char_set = SIZE_MAX,
+    .backward = back,
+    .waiting = false,
+  };
+  self->loops.len++;
   bool fixed = max != UINT64_MAX && (uint32_t)max == min;
   size_t head = ink_tree_lowering_new_head(
     compiler,

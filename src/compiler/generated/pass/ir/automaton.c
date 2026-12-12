@@ -355,12 +355,9 @@ ink_automaton_absences_t ink_automaton_absences(ink_compiler_t* compiler, ink_ar
       self->max_states - forward_states->len - backward_states->len
     );
     if (!automata.present) {
-      ink_automaton_absence_array_push(
-        compiler,
-        arena,
-        absences,
-        (ink_automaton_absence_t){.flags = flags, .search = 0, .reverse = 0}
-      );
+      ink_automaton_absence_array_room(compiler, arena, absences);
+      absences->items[absences->len] = (ink_automaton_absence_t){.flags = flags, .search = 0, .reverse = 0};
+      absences->len++;
       continue;
     }
     ink_automaton_absence_automata_t absence_automata = automata.value;
@@ -562,18 +559,14 @@ static ink_automaton_absence_automata_optional_t ink_automaton_contents_automata
   size_t any = ink_ir_set(compiler, arena, self->ir, array);
   size_t search = states->len;
   INK_ASSERT(search <= SIZE_MAX - 1);
-  ink_automaton_state_array_push(
-    compiler,
-    arena,
-    states,
-    (ink_automaton_state_t){.op = INK_AUTOMATON_OP_SPLIT, .arg = 0, .next = start, .alt = search + 1}
-  );
-  ink_automaton_state_array_push(
-    compiler,
-    arena,
-    states,
-    (ink_automaton_state_t){.op = INK_AUTOMATON_OP_SET, .arg = any, .next = search, .alt = 0}
-  );
+  ink_automaton_state_array_room(compiler, arena, states);
+  states->items[states->len] =
+    (ink_automaton_state_t){.op = INK_AUTOMATON_OP_SPLIT, .arg = 0, .next = start, .alt = search + 1};
+  states->len++;
+  ink_automaton_state_array_room(compiler, arena, states);
+  states->items[states->len] =
+    (ink_automaton_state_t){.op = INK_AUTOMATON_OP_SET, .arg = any, .next = search, .alt = 0};
+  states->len++;
   INK_ASSERT(states->len <= SIZE_MAX - reversed.states->len);
   if (states->len + reversed.states->len > room) {
     ink_compiler_throw(compiler, INK_AUTOMATON_TOO_LARGE);
@@ -839,12 +832,10 @@ static size_t ink_automaton_add_search(
   size_t returned = 0;
   size_t search_start = states->len;
   INK_ASSERT(search_start <= SIZE_MAX - 1);
-  ink_automaton_state_array_push(
-    compiler,
-    arena,
-    states,
-    (ink_automaton_state_t){.op = INK_AUTOMATON_OP_SPLIT, .arg = 0, .next = start, .alt = search_start + 1}
-  );
+  ink_automaton_state_array_room(compiler, arena, states);
+  states->items[states->len] =
+    (ink_automaton_state_t){.op = INK_AUTOMATON_OP_SPLIT, .arg = 0, .next = start, .alt = search_start + 1};
+  states->len++;
   ink_range_array_t* array = NULL;
   array = ink_range_array_new(compiler, scratch);
   ink_range_array_reserve(compiler, scratch, array, 2);
@@ -1008,12 +999,9 @@ static size_t ink_automaton_new_state(
   if (self->states->len + self->skipped_states >= self->max_states) {
     ink_compiler_throw(compiler, INK_AUTOMATON_TOO_LARGE);
   }
-  ink_automaton_state_array_push(
-    compiler,
-    arena,
-    self->states,
-    (ink_automaton_state_t){.op = op, .arg = arg, .next = nxt, .alt = alt}
-  );
+  ink_automaton_state_array_room(compiler, arena, self->states);
+  self->states->items[self->states->len] = (ink_automaton_state_t){.op = op, .arg = arg, .next = nxt, .alt = alt};
+  self->states->len++;
   INK_ASSERT(self->states->len >= 1);
   return self->states->len - 1;
 }
@@ -1057,12 +1045,10 @@ static size_t ink_automaton_new_block_state(
   size_t ctx
 ) {
   size_t at = ink_automaton_new_state(compiler, arena, self, INK_AUTOMATON_OP_GOTO, 0, 0, 0);
-  ink_automaton_pending_block_array_push(
-    compiler,
-    arena,
-    self->pending_blocks,
-    (ink_automaton_pending_block_t){.at = at, .block = block, .ctx = ctx}
-  );
+  ink_automaton_pending_block_array_room(compiler, arena, self->pending_blocks);
+  self->pending_blocks->items[self->pending_blocks->len] =
+    (ink_automaton_pending_block_t){.at = at, .block = block, .ctx = ctx};
+  self->pending_blocks->len++;
   return at;
 }
 
@@ -1370,12 +1356,9 @@ static size_t ink_automaton_emit_fold(
     unfolded = ink_unfold_prefix_array_from(compiler, scratch, prefixes, count_2);
     for (size_t j = 0; j < unfolded->len; j++) {
       nk_unfold_prefix_t item = unfolded->items[j];
-      ink_automaton_fold_way_array_push(
-        compiler,
-        scratch,
-        ways,
-        (ink_automaton_fold_way_t){.folded_len = item.folded_len, .code = item.code}
-      );
+      ink_automaton_fold_way_array_room(compiler, scratch, ways);
+      ways->items[ways->len] = (ink_automaton_fold_way_t){.folded_len = item.folded_len, .code = item.code};
+      ways->len++;
     }
     ink_u32_array_t* folded = NULL;
     uint32_t codes_2[NK_MAX_FOLD_LEN];
@@ -1383,12 +1366,9 @@ static size_t ink_automaton_emit_fold(
     INK_ASSERT(count_3 <= NK_MAX_FOLD_LEN);
     folded = ink_u32_array_from(compiler, scratch, codes_2, count_3);
     if (folded->len == 1 && folded->items[0] == codes->items[i]) {
-      ink_automaton_fold_way_array_push(
-        compiler,
-        scratch,
-        ways,
-        (ink_automaton_fold_way_t){.folded_len = 1, .code = codes->items[i]}
-      );
+      ink_automaton_fold_way_array_room(compiler, scratch, ways);
+      ways->items[ways->len] = (ink_automaton_fold_way_t){.folded_len = 1, .code = codes->items[i]};
+      ways->len++;
     }
     ink_usize_array_t* states = ink_usize_array_new(compiler, scratch);
     ink_automaton_fold_way_array_t* unique = ink_automaton_fold_way_array_uniq(compiler, scratch, ways);
@@ -1891,19 +1871,15 @@ ink_automaton_new_copy(ink_compiler_t* compiler, ink_arena_t* arena, ink_automat
   if (self->copied->len >= self->max_states) {
     ink_compiler_throw(compiler, INK_AUTOMATON_TOO_LARGE);
   }
-  ink_automaton_state_array_push(
-    compiler,
-    arena,
-    self->copied,
-    (ink_automaton_state_t){.op = INK_AUTOMATON_OP_GOTO, .arg = 0, .next = 0, .alt = 0}
-  );
+  ink_automaton_state_array_room(compiler, arena, self->copied);
+  self->copied->items[self->copied->len] =
+    (ink_automaton_state_t){.op = INK_AUTOMATON_OP_GOTO, .arg = 0, .next = 0, .alt = 0};
+  self->copied->len++;
   INK_ASSERT(self->copied->len >= 1);
-  ink_automaton_pending_copy_array_push(
-    compiler,
-    arena,
-    self->pending_copies,
-    (ink_automaton_pending_copy_t){.state = s, .fresh = fresh, .at = self->copied->len - 1}
-  );
+  ink_automaton_pending_copy_array_room(compiler, arena, self->pending_copies);
+  self->pending_copies->items[self->pending_copies->len] =
+    (ink_automaton_pending_copy_t){.state = s, .fresh = fresh, .at = self->copied->len - 1};
+  self->pending_copies->len++;
   INK_ASSERT(self->copied->len >= 1);
   return self->copied->len - 1;
 }
