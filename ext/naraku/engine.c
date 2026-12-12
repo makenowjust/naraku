@@ -862,6 +862,7 @@ VALUE naraku_internal_program_desc_new(const ink_program_desc_t* desc) {
   SET(h, "num_looks", SIZET2NUM(desc->num_looks));
   SET(h, "num_shortest_matches", SIZET2NUM(desc->num_shortest_matches));
   SET(h, "num_captures", SIZET2NUM(desc->num_captures));
+  SET(h, "num_places", SIZET2NUM(desc->num_places));
   SET(h, "memo_locations", memo_locations);
   SET(h, "memo_deps", memo_deps);
   SET(h, "memo_linear", NK_RBOOL(desc->memo_linear));
