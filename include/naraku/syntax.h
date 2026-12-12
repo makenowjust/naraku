@@ -492,7 +492,7 @@ typedef enum {
 /**
  * Structure representing the execution settings specified at the head of a
  * pattern; the fields of the settings not in `specified` are 0. A limit
- * specified there can only lower the limit of the host.
+ * specified there can only lower the limit given to the pattern.
  */
 typedef struct {
   nk_execution_setting_t specified;

@@ -310,6 +310,19 @@ static void set_classes(ink_program_body_t* prog) {
   }
 }
 
+static int set_byte(const uint8_t* set) {
+  int byte = -1;
+  for (int b = 0; b < 256; b++) {
+    if (((set[b >> 3] >> (b & 7)) & 1) != 0) {
+      if (byte >= 0) {
+        return -1;
+      }
+      byte = b;
+    }
+  }
+  return byte;
+}
+
 static bool prefilter_valid(const ink_program_body_t* prog) {
   const ink_prefilter_t* pf = &prog->prefilter;
   const ink_prefilter_flag_t flags = INK_PREFILTER_HEAD | INK_PREFILTER_LINE_HEAD | INK_PREFILTER_NEXT_LINE |
@@ -353,19 +366,24 @@ static bool prefilter_valid(const ink_program_body_t* prog) {
   if (pf->kind == INK_PREFILTER_LITERAL) {
     return pf->offset < len && pf->offset2 < len;
   }
-  if (pf->offset != 0 || pf->offset2 != 0) {
+  if (pf->kind == INK_PREFILTER_LITERALS) {
+    return pf->offset == 0 && pf->offset2 == 0 && ink_teddy_valid(ink_str_bytes(prog, pf->str), len);
+  }
+  size_t n = len / 32;
+  if (len == 0 || len % 32 != 0 || n > INK_PREFILTER_MAX_SETS) {
     return false;
   }
-  if (pf->kind == INK_PREFILTER_LITERALS) {
-    return ink_teddy_valid(ink_str_bytes(prog, pf->str), len);
+  if (pf->offset == n && pf->offset2 == n) {
+    return true;
   }
-  return len > 0 && len % 32 == 0 && len / 32 <= INK_PREFILTER_MAX_SETS;
+  const uint8_t* sets = ink_str_bytes(prog, pf->str);
+  return pf->offset < n && pf->offset2 < n && set_byte(sets + 32 * pf->offset) >= 0 &&
+         set_byte(sets + 32 * pf->offset2) >= 0;
 }
 
 // `entries` is NULL if the table is the static array of the scheme, and may be
 // the bytes of the head.
 static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries) {
-  nk_scheme_t s = prog->enc->scheme;
   const ink_prefilter_t* pf = &prog->prefilter;
   if (entries != NULL) {
     const uint8_t* head = (pf->flags & INK_PREFILTER_HEAD) != 0 ? ink_str_bytes(prog, pf->head) : NULL;
@@ -384,7 +402,7 @@ static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries) {
       prog->prefilter_num_bytes++;
     }
   }
-  prog->newline_byte = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 && prog->heads['\n'];
+  prog->newline_byte = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0 && prog->heads['\n'];
   bool only_head =
     (pf->flags & ~(uint32_t)(INK_PREFILTER_HEAD | INK_PREFILTER_LOOP_BEFORE_NEEDLE | INK_PREFILTER_HEAD_BY_UNITS)) == 0;
   bool needle =
@@ -415,6 +433,10 @@ static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries) {
           back_shift[b] = (uint16_t)(j + 1);
         }
       }
+    }
+    if (pf->offset < n) {
+      prog->prefilter_pair[0] = (uint8_t)set_byte(sets + 32 * pf->offset);
+      prog->prefilter_pair[1] = (uint8_t)set_byte(sets + 32 * pf->offset2);
     }
   }
   if (pf->kind == INK_PREFILTER_LITERALS) {
@@ -1031,6 +1053,7 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   }
   ink_program_body_t* prog = (ink_program_body_t*)(void*)block;
   prog->enc = enc;
+  prog->scheme_flags = nk_scheme_info(enc->scheme)->flags;
   prog->insns = (ink_insn_t*)(void*)(block + insns_at);
   prog->num_insns = desc->num_insns;
   prog->strs = (ink_str_t*)(void*)(block + strs_at);
@@ -1230,8 +1253,7 @@ static nk_error_t body_new(const nk_encoding_t* enc, const ink_program_desc_t* d
   // not read backward, and a matching that records groups, which the virtual
   // machine would find again.
   bool dfa = prog->alphabet.num_classes > 0;
-  bool backward =
-    prog->reverse_nfa.num_states > 0 && (nk_scheme_info(enc->scheme)->flags & NK_SCHEME_FLAG_SELF_SYNC) != 0;
+  bool backward = prog->reverse_nfa.num_states > 0 && (prog->scheme_flags & NK_SCHEME_FLAG_SELF_SYNC) != 0;
   prog->auto_dfa_search = dfa && backward && prog->search_next != INK_SEARCH_NEXT_SKIP;
   prog->auto_dfa_match = dfa && !prog->nfa_saves;
   prog->has_levels = false;

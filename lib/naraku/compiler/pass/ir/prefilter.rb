@@ -670,6 +670,8 @@ module Naraku
         # the table.
         MAX_SEARCHED_BYTES = 3 #: usize
 
+        MAX_ANCHOR_RANK = 200 #: u8
+
         # @rbs @ir: IR
         # @rbs @enc: C::Encoding
         # @rbs @first_bytes: FirstBytes
@@ -1078,7 +1080,7 @@ module Naraku
 
           min_distance = bound(needle.min)
           max_distance = bound(needle.max)
-          return [Internal::PREFILTER_SETS, @ir.str(pack_sets(needle.sets)), 0, 0, min_distance, max_distance] if needle.kind == :sets
+          return sets_fields(needle.sets, min_distance, max_distance) if needle.kind == :sets
 
           bytes = [] #: Array[u8]
           ranks = [] #: Array[u8]
@@ -1096,6 +1098,28 @@ module Naraku
           end
           [Internal::PREFILTER_LITERAL, @ir.str(bytes.pack('C*')), first, second, min_distance, max_distance]
         end
+
+        #: (Array[byte_set] sets, u32 min_distance, u32 max_distance) -> needle_fields
+        def sets_fields(sets, min_distance, max_distance)
+          str = @ir.str(pack_sets(sets))
+          none = sets.size
+          first = none
+          sets.size.times do |i|
+            first = i if single?(sets[i]) && (first == none || byte_rank(sets[i]) < byte_rank(sets[first]))
+          end
+          return [Internal::PREFILTER_SETS, str, none, none, min_distance, max_distance] if first == none || byte_rank(sets[first]) > MAX_ANCHOR_RANK
+
+          second = first
+          sets.size.times do |i|
+            next if i == first || !single?(sets[i])
+
+            second = i if second == first || byte_rank(sets[i]) < byte_rank(sets[second])
+          end
+          [Internal::PREFILTER_SETS, str, first, second, min_distance, max_distance]
+        end
+
+        #: (byte_set set) -> u8
+        def byte_rank(set) = rank(set.bit_length - 1)
 
         #: (Array[byte_set] sets) -> String
         def pack_sets(sets)

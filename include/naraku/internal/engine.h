@@ -204,7 +204,12 @@ typedef enum {
 typedef struct {
   ink_prefilter_kind_t kind;
   uint32_t str;
-  /** For `INK_PREFILTER_LITERAL`, the offsets of the two rarest bytes (the same for a literal of one byte). */
+  /**
+   * For `INK_PREFILTER_LITERAL`, the offsets of the two rarest bytes (the same
+   * for a literal of one byte); for `INK_PREFILTER_SETS`, those of the two
+   * rarest sets of one byte, which a search finds first, or the number of the
+   * sets for none.
+   */
   uint32_t offset;
   uint32_t offset2;
   uint32_t min_distance;
@@ -412,6 +417,7 @@ typedef struct {
  */
 struct ink_program_body {
   const nk_encoding_t* enc;
+  nk_scheme_flag_t scheme_flags;
   /** Those of the program, then SEARCH_NEXT and NO_MATCH, the bottom choices of the tries, and RUN_BACK. */
   ink_insn_t* insns;
   size_t num_insns;
@@ -475,6 +481,7 @@ struct ink_program_body {
   /** A search finds the next of at most 3 bytes without the table. */
   uint16_t prefilter_num_bytes;
   uint8_t prefilter_bytes[3];
+  uint8_t prefilter_pair[2];
   union {
     /**
      * For `INK_PREFILTER_SETS`, the shift of Sunday's quick search by each

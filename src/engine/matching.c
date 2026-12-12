@@ -15,6 +15,12 @@
 
 #define INITIAL_CAP 64
 
+#if defined(__GNUC__) || defined(__clang__)
+#define MATCHING_NOINLINE __attribute__((noinline))
+#else
+#define MATCHING_NOINLINE
+#endif
+
 typedef char storage_fits[sizeof(ink_match_state_storage_t) == sizeof(nk_match_state_t) ? 1 : -1];
 
 typedef struct {
@@ -164,8 +170,7 @@ static void free_extra(ink_match_extra_t* extra) {
   NARAKU_XFREE_SIZED(extra, sizeof(ink_match_extra_t));
 }
 
-void nk_match_state_destroy(nk_match_state_t* match_state) {
-  ink_match_state_t* state = ink_match_state_of(match_state);
+static MATCHING_NOINLINE void destroy_owned(ink_match_state_t* state) {
   if (state->extra != NULL) {
     free_extra(state->extra);
   }
@@ -174,6 +179,16 @@ void nk_match_state_destroy(nk_match_state_t* match_state) {
   free_stack(state, state->regs, INK_IN_FRAME_REGS, state->regs_cap * sizeof(size_t));
   if (state->dfa_work.scratch != NULL) {
     ink_dfa_work_free(&state->dfa_work);
+  }
+}
+
+void nk_match_state_destroy(nk_match_state_t* match_state) {
+  ink_match_state_t* state = ink_match_state_of(match_state);
+  if (
+    state->extra != NULL || state->choices != NULL || state->trail != NULL || state->regs != NULL ||
+    state->dfa_work.scratch != NULL
+  ) {
+    destroy_owned(state);
   }
 }
 
@@ -415,6 +430,23 @@ NARAKU_INLINE nk_error_t dfa_search(
   size_t end;
   ink_dfa_result_t result;
   state->engines_used |= ENGINE_BIT(INK_ENGINE_DFA);
+  if (!ink_dfa_reads(prog, anchored, start, begin_of_matching)) {
+    *done = false;
+    return NK_SUCCESS;
+  }
+  ink_prefilter_cursor_t cursor;
+  if (!anchored) {
+    size_t first = SIZE_MAX;
+    if (ink_prefilter_begin(prog, len, &state->interrupt_point, &cursor)) {
+      bool ascii = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
+      first = ink_prefilter_next(prog, prog->enc->scheme, ascii, str, len, start, begin_of_matching, &cursor);
+    }
+    if (first == SIZE_MAX) {
+      *done = true;
+      return cursor.err;
+    }
+    start = first;
+  }
   ink_program_cache_t* cache;
   nk_error_t err = ink_program_cache_of(state->program, &cache);
   if (err != NK_SUCCESS) {
@@ -426,6 +458,7 @@ NARAKU_INLINE nk_error_t dfa_search(
     cache,
     &state->dfa_work,
     &state->interrupt_point,
+    &cursor,
     str,
     len,
     start,
@@ -561,7 +594,7 @@ static nk_error_t literal_search(
       break;
     }
     nk_scheme_t s = prog->enc->scheme;
-    bool ascii = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
+    bool ascii = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
     known = ink_boundary_from(prog, &cursor, s, ascii, str, len, known, at);
     if (known == at || known == SIZE_MAX) {
       at = known;
@@ -1064,7 +1097,7 @@ static nk_error_t search_backward(
     .str = str,
     .len = len,
     .s = s,
-    .ascii = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0,
+    .ascii = (program->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0,
     .num_marks = 0,
     .cur = {.interrupt_point = &state->interrupt_point, .scan_left = INK_INTERRUPT_POINT_SCAN_BYTES, .err = NK_SUCCESS},
     .needle_known = false,

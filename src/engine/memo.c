@@ -1050,7 +1050,7 @@ bool ink_absence_nearest(
     .str = str,
     .len = len,
     .s = s,
-    .ascii = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0,
+    .ascii = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0,
   };
   if ((absence->flags & INK_ABSENCE_BACKWARD) != 0) {
     if (t->lo != 0 || t->hi != len + 1) {
