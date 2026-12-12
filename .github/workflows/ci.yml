@@ -65,6 +65,8 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Test in C with ASan and UBSan
         run: bundle exec rake test:c:asan
+      - name: Test the matchings of several threads in C with TSan
+        run: bundle exec rake test:c:tsan TESTOPTS="engine_stateless engine_program_cache/threads"
       - name: Replay the corpus of the fuzz targets
         run: bundle exec rake verify:fuzz:replay
       - name: Test in Ruby with ASan
