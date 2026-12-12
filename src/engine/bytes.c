@@ -949,6 +949,10 @@ static inline bool sets_at(const uint8_t* sets, size_t n, const uint8_t* p) {
   return i == n;
 }
 
+// The search of pairs reads fewer positions than a block one by one, which
+// costs more than `memchr` of the first byte.
+#define PAIR_MIN_POSITIONS 16
+
 static inline bool needle_at(const uint8_t* str, size_t at, const uint8_t* s_bytes, size_t n, bool sets) {
   return sets ? sets_at(s_bytes, n, str + at) : memcmp(str + at, s_bytes, n) == 0;
 }
@@ -1035,8 +1039,9 @@ NARAKU_INLINE size_t needle_find_pair(
   if (end - at >= cur->scan_left || (k1 != k2 && end - at > INK_PAIR_START_SPAN)) {
     return needle_find_pair_long(cur, str, end, at, s_bytes, n, sets, k1, b1, k2, b2);
   }
-  size_t found = k1 == k2 ? needle_scan(str, at, end, s_bytes, n, sets, k1, b1, k2, b2, false)
-                          : needle_scan(str, at, end, s_bytes, n, sets, k1, b1, k2, b2, true);
+  bool pair = k1 != k2 && end - at >= PAIR_MIN_POSITIONS;
+  size_t found = pair ? needle_scan(str, at, end, s_bytes, n, sets, k1, b1, k2, b2, true)
+                      : needle_scan(str, at, end, s_bytes, n, sets, k1, b1, k2, b2, false);
   cur->scan_left -= found + (found < end) - at;
   return found < end ? found : SIZE_MAX;
 }

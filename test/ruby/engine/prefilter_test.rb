@@ -94,6 +94,7 @@ module EnginePrefilterTest
     [UTF_8, '[Nn]eedle', ['a Needle', 'nNeedle']],
     [UTF_8, 'a[bc]d', ['abd acd', 'aad']],
     [UTF_8, '\d{4}-\d\d-\d\d', ['on 2026-12-10', 'ab-cd-ef 1234-5x-67 1234-56-78', "#{'-' * 20}2026-12-10", '12-34-56']],
+    [UTF_8, '\d{4}-\d\d-\d\d', ["#{'1-' * 7}2026-12-10", "#{'1-' * 7}x2026-12-10", "#{'1-' * 8}2026-12-10", '1-2' * 9]],
     [UTF_8, '\d\d:\d\d', ['at 12:34', 'a:b 1:23 12:3x 98:76', "#{':' * 30}11:22", '1:2']],
     [UTF_8, 'need[lL]e', %w[needLe needle]],
     # An invalid byte sequence is read as the code 0.
@@ -135,6 +136,7 @@ module EnginePrefilterTest
     [Naraku::Encoding::UTF_32LE, "b\x00\x00\x00", ["\x00b\x00\x00\x00b\x00\x00\x00", "bb\x00\x00\x00\x00\x00\x00"]],
     # Strings longer than the blocks of the searches of the bytes (16 bytes).
     [UTF_8, 'needle', ["#{'x' * 40}needle", "#{'needl' * 8}e needle", "#{'n' * 17}eedle#{'e' * 20}needle"]],
+    [UTF_8, 'needle', ["#{'dl' * 7}needle", "#{'dl' * 7}xneedle", "#{'dl' * 8}needle", 'ldl' * 9]],
     [UTF_8, 'example', ["#{'e' * 30}xample example", 'ex' * 20]],
     [UTF_8, '[ab]\w*foo', ["#{'-' * 33}a#{'x' * 20}foo", "#{'-' * 40}b-foo afoo", '.' * 50]],
     [UTF_8, '[abc]\w*foo', ["#{'-' * 33}c#{'x' * 20}foo", "#{'-' * 40}b-foo afoo"]],
