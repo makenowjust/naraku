@@ -1356,6 +1356,17 @@ class KikyoTest < Minitest::Test
     assert_includes c, 'sum += s.as.pair.left;'
   end
 
+  def test_quantifiers_of_a_class_of_a_union
+    _, c = translate(<<~RUBY, declarations: SHAPES)
+      #: (Array[shape] shapes) -> bool
+      def pairs?(shapes) = shapes.any?(Pair) && !shapes.all?(Leaf)
+    RUBY
+    assert_includes c, "if (item.tag == INK_SAMPLE_SHAPE_PAIR) {\n      found = true;\n      break;\n    }"
+    assert_includes c, "if (item.tag != INK_SAMPLE_SHAPE_LEAF) {\n        all = false;\n        break;\n      }"
+    error = assert_raises(Kikyo::Error) { translate("#: (Array[u32] codes) -> bool\ndef f(codes) = codes.any?(Pair)\n") }
+    assert_includes error.message, 'any? of the subset takes a block or a class of a union'
+  end
+
   def test_values_or_nil
     header, c = translate(<<~RUBY, declarations: "#{SHAPES}\n# @rbs!\n#   %a{fields: low high}\n#   type span = [u32, u32]\n")
       #: (u32? limit, Array[u32] codes) -> span?
