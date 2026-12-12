@@ -42,6 +42,14 @@ static bool within_limits(const ink_program_cache_t* cache) {
   return cache->classes.bytes <= cache->classes.limit;
 }
 
+static size_t cache_size(const ink_program_cache_t* cache) {
+  size_t size = sizeof(ink_program_cache_t) + cache->classes.bytes;
+  for (size_t r = 0; r < INK_DFA_ROLES; r++) {
+    size += cache->dfas[r].bytes;
+  }
+  return size;
+}
+
 typedef struct {
   const char* pattern;
   const char* str;
@@ -463,6 +471,7 @@ static void test_made_when_a_matching_needs_it(const void* arg) {
       continue;
     }
     CHECK(program->cache == NULL, "/%s/: no cache before a matching", cases[i].source);
+    size_t size = nk_program_size(program);
     const uint8_t* str = (const uint8_t*)cases[i].str;
     size_t captures[4];
     nk_match_t match = {.captures = captures, .tried_at = 0};
@@ -477,6 +486,8 @@ static void test_made_when_a_matching_needs_it(const void* arg) {
       cases[i].source
     );
     CHECK_EQ(program->cache != NULL, cases[i].made, "/%s/: the cache after the matching", cases[i].source);
+    size_t expected = program->cache != NULL ? size + cache_size(program->cache) : size;
+    CHECK_EQ(nk_program_size(program), expected, "/%s/: the size after the matching", cases[i].source);
     nk_program_free(program);
   }
 }

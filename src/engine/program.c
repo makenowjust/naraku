@@ -1,6 +1,7 @@
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/engine.h>
+#include <naraku/internal/engine_nfa.h>
 #include <naraku/internal/engine_prefilter.h>
 #include <naraku/internal/scheme.h>
 #include <naraku/scheme.h>
@@ -1390,6 +1391,13 @@ size_t nk_program_size(const nk_program_t* program) {
   }
   if (program->full_compile_ops != NULL) {
     size += program->full_compile_ops->size(program->full_compile_source);
+  }
+  const ink_program_cache_t* cache = program->cache;
+  if (cache != NULL) {
+    size += sizeof(ink_program_cache_t) + cache->classes.bytes;
+    for (size_t r = 0; r < INK_DFA_ROLES; r++) {
+      size += cache->dfas[r].bytes;
+    }
   }
   return size;
 }
