@@ -406,7 +406,7 @@ static void set_prefilter_tables(ink_program_body_t* prog, uint8_t* entries) {
   }
   uint16_t num_bytes = 0;
   for (size_t b = 0; b < 256; b++) {
-    num_bytes += prog->prefilter_table[b] != 0;
+    num_bytes = (uint16_t)(num_bytes + (prog->prefilter_table[b] != 0));
   }
   prog->prefilter_num_bytes = num_bytes;
   memset(prog->prefilter_bytes, 0, sizeof(prog->prefilter_bytes));
