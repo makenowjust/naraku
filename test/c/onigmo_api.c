@@ -5,6 +5,7 @@
 #include <naraku/encoding.h>
 #include <naraku/error.h>
 #include <naraku/internal/engine.h>
+#include <naraku/internal/engine_nfa.h>
 #include <naraku/internal/error_messages.h>
 #include <naraku/internal/onigmo_encodings.h>
 #include <naraku/scheme.h>
@@ -325,6 +326,29 @@ static void test_fast_compile(const void* arg) {
   onig_free(reg);
 }
 
+static void test_program_cache(const void* arg) {
+  (void)arg;
+  OnigRegex reg = new_regex("a[bc]+d", ONIG_OPTION_NONE);
+  if (reg == NULL) {
+    return;
+  }
+  CHECK(reg->program->cache == NULL, "no cache before a search");
+  static char str[NK_DEFAULT_UPGRADE_LEN + 8];
+  size_t len = sizeof(str) - 1;
+  memset(str, 'x', len - 5);
+  memcpy(str + len - 5, "abcbd", 6);
+  CHECK_EQ(search(reg, str, 0, len, NULL), (OnigPosition)(len - 5), "the first search");
+  const ink_program_cache_t* cache = reg->program->cache;
+  if (CHECK(cache != NULL, "the cache after the first search")) {
+    size_t states = cache->dfas[INK_DFA_FORWARD].num_states;
+    CHECK(states > 0, "the states of the DFA after the first search");
+    CHECK_EQ(search(reg, str, 0, len, NULL), (OnigPosition)(len - 5), "the second search");
+    CHECK(reg->program->cache == cache, "the cache of the first search kept");
+    CHECK_EQ(cache->dfas[INK_DFA_FORWARD].num_states, states, "the states of the first search kept");
+  }
+  onig_free(reg);
+}
+
 static void test_copy(const void* arg) {
   (void)arg;
   OnigRegex reg = new_regex("(?<x>A)", ONIG_OPTION_IGNORECASE);
@@ -597,6 +621,7 @@ void onigmo_api_register(test_add_fn_t add) {
   add("onigmo_api/copy", test_copy, NULL);
   add("onigmo_api/timelimit", test_timelimit, NULL);
   add("onigmo_api/fast_compile", test_fast_compile, NULL);
+  add("onigmo_api/program_cache", test_program_cache, NULL);
   add("onigmo_api/encodings", test_onig_encodings, NULL);
   add("onigmo_api/fold_codes", test_fold_codes, NULL);
   add("onigmo_api/mbc_case_fold", test_mbc_case_fold, NULL);

@@ -33,8 +33,8 @@ typedef struct {
 } nk_pattern_limits_t;
 ```
 
-The limits of parsing and compiling a pattern, and of the program caches of
-its programs. A pattern may lower a limit by its switch at its head.
+The limits of parsing and compiling a pattern, and of the caches of its
+programs. A pattern may lower a limit by its switch at its head.
 
 - `max_parse_depth`: Of groups and character classes; `(?i)` nests the rest of its group.
 - `max_parse_arena_size`: In bytes.

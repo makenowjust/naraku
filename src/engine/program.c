@@ -1,6 +1,7 @@
 #include <naraku/internal/allocator.h>
 #include <naraku/internal/assertions.h>
 #include <naraku/internal/engine.h>
+#include <naraku/internal/engine_nfa.h>
 #include <naraku/internal/engine_prefilter.h>
 #include <naraku/internal/scheme.h>
 #include <naraku/scheme.h>
@@ -1308,6 +1309,7 @@ ink_program_body_t* ink_program_release_body(nk_program_t* prog) {
   if (prog->full_compile_ops != NULL) {
     prog->full_compile_ops->free(prog->full_compile_source);
   }
+  ink_program_cache_free(prog->cache);
   NARAKU_XFREE_SIZED(prog, sizeof(nk_program_t));
   return body;
 }
@@ -1359,6 +1361,7 @@ void nk_program_free(nk_program_t* program) {
     if (program->full_compile_ops != NULL) {
       program->full_compile_ops->free(program->full_compile_source);
     }
+    ink_program_cache_free(program->cache);
     NARAKU_XFREE_SIZED(program, sizeof(nk_program_t));
   }
 }
@@ -1388,6 +1391,13 @@ size_t nk_program_size(const nk_program_t* program) {
   }
   if (program->full_compile_ops != NULL) {
     size += program->full_compile_ops->size(program->full_compile_source);
+  }
+  const ink_program_cache_t* cache = program->cache;
+  if (cache != NULL) {
+    size += sizeof(ink_program_cache_t) + cache->classes.bytes;
+    for (size_t r = 0; r < INK_DFA_ROLES; r++) {
+      size += cache->dfas[r].bytes;
+    }
   }
   return size;
 }

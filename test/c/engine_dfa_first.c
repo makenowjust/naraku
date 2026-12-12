@@ -85,7 +85,7 @@ static nk_program_t* new_program(size_t limit) {
 
 static ink_dfa_result_t first_in(
   const nk_program_t* program,
-  nk_program_cache_t* cache,
+  ink_program_cache_t* cache,
   ink_interrupt_point_t* interrupt_point,
   const uint8_t* str,
   size_t len,
@@ -119,7 +119,7 @@ static ink_dfa_result_t first_in(
 }
 
 static size_t
-first(const nk_program_t* program, nk_program_cache_t* cache, bool reverse, uint32_t root, size_t pos, size_t bound) {
+first(const nk_program_t* program, ink_program_cache_t* cache, bool reverse, uint32_t root, size_t pos, size_t bound) {
   ink_interrupt_point_t interrupt_point;
   memset(&interrupt_point, 0, sizeof(interrupt_point));
   ink_interrupt_point_begin(&interrupt_point);
@@ -136,16 +136,16 @@ first(const nk_program_t* program, nk_program_cache_t* cache, bool reverse, uint
 
 #define LIMIT ((size_t)1 << 20)
 
-static nk_program_cache_t* new_cache(const nk_program_t* prog) {
-  nk_program_cache_t* cache = NULL;
-  CHECK_EQ(nk_program_cache_new(prog, &cache), NK_SUCCESS, "the program cache");
+static ink_program_cache_t* cache_of(const nk_program_t* prog) {
+  ink_program_cache_t* cache = NULL;
+  CHECK_EQ(ink_program_cache_of(prog, &cache), NK_SUCCESS, "the program cache");
   return cache;
 }
 
 static void test_first_matches(const void* arg) {
   (void)arg;
   nk_program_t* prog = new_program(LIMIT);
-  nk_program_cache_t* cache = prog != NULL ? new_cache(prog) : NULL;
+  ink_program_cache_t* cache = prog != NULL ? cache_of(prog) : NULL;
   if (cache == NULL) {
     nk_program_free(prog);
     return;
@@ -174,14 +174,12 @@ static void test_first_matches(const void* arg) {
     size_t found = first(prog, cache, cases[i].reverse, cases[i].root, cases[i].pos, cases[i].bound);
     CHECK_EQ(found, cases[i].expected, "case %zu", i);
   }
-  nk_program_cache_free(cache);
   nk_program_free(prog);
   prog = new_program(0);
-  cache = prog != NULL ? new_cache(prog) : NULL;
+  cache = prog != NULL ? cache_of(prog) : NULL;
   if (cache != NULL) {
     CHECK_EQ(first(prog, cache, false, 6, 0, 0), SIZE_MAX - 1, "without room in the cache");
   }
-  nk_program_cache_free(cache);
   nk_program_free(prog);
 }
 
@@ -220,7 +218,7 @@ static size_t chain_end(const uint8_t* str, size_t len) {
 
 typedef struct {
   const nk_program_t* program;
-  nk_program_cache_t* cache;
+  ink_program_cache_t* cache;
   test_rng_t rng;
   size_t calls;
   size_t wrong;
@@ -252,7 +250,7 @@ static void test_nested_in_a_transition(const void* arg) {
     ink_nfa_t nfa = {.states = states, .num_states = CHAIN_STATES, .start = 0, .search_start = 0};
     ink_nfa_t none = {.states = NULL, .num_states = 0, .start = 0, .search_start = 0};
     nk_program_t* prog = new_program_of(&nfa, &none, limits[l]);
-    nk_program_cache_t* cache = prog != NULL ? new_cache(prog) : NULL;
+    ink_program_cache_t* cache = prog != NULL ? cache_of(prog) : NULL;
     if (cache != NULL) {
       chain_nested_t nested = {.program = prog, .cache = cache, .rng = test_rng_new(l + 1), .calls = 0, .wrong = 0};
       nk_match_settings_t settings = {.interrupt_check = search_in_the_transition, .interrupt_data = &nested};
@@ -270,7 +268,6 @@ static void test_nested_in_a_transition(const void* arg) {
         CHECK(dfa->drops > 0, "within %zu bytes: dropped", limits[l]);
       }
     }
-    nk_program_cache_free(cache);
     nk_program_free(prog);
   }
   free(states);

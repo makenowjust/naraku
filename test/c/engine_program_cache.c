@@ -33,19 +33,21 @@ static nk_program_t* compile(const char* source) {
   return compile_with(source, options);
 }
 
-static nk_program_cache_t* new_cache(const nk_program_t* program) {
-  nk_program_cache_t* cache = NULL;
-  CHECK_EQ(nk_program_cache_new(program, &cache), NK_SUCCESS, "the program cache");
-  return cache;
-}
-
-static bool within_limits(const nk_program_cache_t* cache) {
+static bool within_limits(const ink_program_cache_t* cache) {
   for (size_t r = 0; r < INK_DFA_ROLES; r++) {
     if (cache->dfas[r].bytes > cache->dfas[r].limit) {
       return false;
     }
   }
   return cache->classes.bytes <= cache->classes.limit;
+}
+
+static size_t cache_size(const ink_program_cache_t* cache) {
+  size_t size = sizeof(ink_program_cache_t) + cache->classes.bytes;
+  for (size_t r = 0; r < INK_DFA_ROLES; r++) {
+    size += cache->dfas[r].bytes;
+  }
+  return size;
 }
 
 typedef struct {
@@ -71,13 +73,7 @@ static const ink_engine_t ENGINES[] = {INK_ENGINE_AUTO, INK_ENGINE_DFA, INK_ENGI
 #define NUM_CASES (sizeof(CASES) / sizeof(CASES[0]))
 #define NUM_ENGINES (sizeof(ENGINES) / sizeof(ENGINES[0]))
 
-static void check_case(
-  const nk_program_t* program,
-  nk_program_cache_t* cache,
-  ink_engine_t engine,
-  const search_case_t* c,
-  const char* how
-) {
+static void check_case(const nk_program_t* program, ink_engine_t engine, const search_case_t* c, const char* how) {
   const uint8_t* str = (const uint8_t*)c->str;
   size_t len = strlen(c->str);
   size_t captures[8];
@@ -85,7 +81,7 @@ static void check_case(
   bool matched = false;
   nk_match_state_t state = {0};
   ink_match_state_set_engine(&state, engine);
-  nk_error_t err = nk_search(program, NULL, cache, &state, NULL, str, len, 0, &match, &matched);
+  nk_error_t err = nk_search(program, NULL, &state, NULL, str, len, 0, &match, &matched);
   nk_match_state_destroy(&state);
   CHECK_EQ(err, NK_SUCCESS, "/%s/ %s by the engine %d", c->pattern, how, (int)engine);
   if (
@@ -96,14 +92,14 @@ static void check_case(
   }
   nk_match_state_t exists = {0};
   ink_match_state_set_engine(&exists, engine);
-  err = nk_search_exists(program, NULL, cache, &exists, NULL, str, len, 0, &matched);
+  err = nk_search_exists(program, NULL, &exists, NULL, str, len, 0, &matched);
   nk_match_state_destroy(&exists);
   CHECK_EQ(err, NK_SUCCESS, "/%s/ %s by the engine %d: the existence", c->pattern, how, (int)engine);
   CHECK_EQ(matched, c->begin != NONE, "/%s/ %s by the engine %d: exists", c->pattern, how, (int)engine);
   if (c->begin != NONE) {
     nk_match_state_t at = {0};
     ink_match_state_set_engine(&at, engine);
-    err = nk_match_at(program, NULL, cache, &at, NULL, str, len, c->begin, &match, &matched);
+    err = nk_match_at(program, NULL, &at, NULL, str, len, c->begin, &match, &matched);
     nk_match_state_destroy(&at);
     CHECK(
       err == NK_SUCCESS && matched && captures[1] == c->end,
@@ -114,29 +110,30 @@ static void check_case(
     );
     nk_match_state_t back = {0};
     ink_match_state_set_engine(&back, engine);
-    err = nk_search_backward(program, NULL, cache, &back, NULL, str, len, len, &match, &matched);
+    err = nk_search_backward(program, NULL, &back, NULL, str, len, len, &match, &matched);
     nk_match_state_destroy(&back);
     CHECK(err == NK_SUCCESS && matched, "/%s/ %s by the engine %d: backward", c->pattern, how, (int)engine);
   }
 }
 
-static void test_with_and_without_a_cache(const void* arg) {
+static void test_shared_by_the_matchings(const void* arg) {
   (void)arg;
   for (size_t i = 0; i < NUM_CASES; i++) {
     nk_program_t* program = compile(CASES[i].pattern);
-    nk_program_cache_t* cache = program != NULL ? new_cache(program) : NULL;
-    if (cache == NULL) {
-      nk_program_free(program);
+    if (program == NULL) {
       continue;
     }
+    const ink_program_cache_t* first = NULL;
     for (int round = 0; round < 3; round++) {
       for (size_t e = 0; e < NUM_ENGINES; e++) {
-        check_case(program, cache, ENGINES[e], &CASES[i], "with the cache");
-        check_case(program, NULL, ENGINES[e], &CASES[i], "without a cache");
+        check_case(program, ENGINES[e], &CASES[i], round == 0 ? "in the first round" : "in a later round");
+      }
+      if (round == 0) {
+        first = program->cache;
       }
     }
-    CHECK(within_limits(cache), "/%s/: the cache within its limits", CASES[i].pattern);
-    nk_program_cache_free(cache);
+    CHECK(program->cache == first, "/%s/: the cache of the first round kept", CASES[i].pattern);
+    CHECK(first == NULL || within_limits(first), "/%s/: the cache within its limits", CASES[i].pattern);
     nk_program_free(program);
   }
 }
@@ -151,25 +148,23 @@ static void test_at_the_limit(const void* arg) {
       options.parser_options.limits.max_dfa_cache_size = limits[l];
       options.parser_options.limits.max_pike_cache_size = limits[l];
       nk_program_t* program = compile_with(CASES[i].pattern, options);
-      nk_program_cache_t* cache = program != NULL ? new_cache(program) : NULL;
-      if (cache == NULL) {
-        nk_program_free(program);
+      if (program == NULL) {
         continue;
       }
       char how[64];
       snprintf(how, sizeof(how), "within %zu bytes", limits[l]);
       for (int round = 0; round < 2; round++) {
         for (size_t e = 0; e < NUM_ENGINES; e++) {
-          check_case(program, cache, ENGINES[e], &CASES[i], how);
+          check_case(program, ENGINES[e], &CASES[i], how);
         }
       }
-      for (size_t r = 0; r < INK_DFA_ROLES; r++) {
+      const ink_program_cache_t* cache = program->cache;
+      for (size_t r = 0; cache != NULL && r < INK_DFA_ROLES; r++) {
         size_t bytes = cache->dfas[r].bytes;
         CHECK(bytes <= limits[l], "/%s/ %s: %zu bytes of the DFA %zu", CASES[i].pattern, how, bytes, r);
       }
-      size_t bytes = cache->classes.bytes;
+      size_t bytes = cache != NULL ? cache->classes.bytes : 0;
       CHECK(bytes <= limits[l], "/%s/ %s: %zu bytes of the table of the Pike VM", CASES[i].pattern, how, bytes);
-      nk_program_cache_free(cache);
       nk_program_free(program);
     }
   }
@@ -199,7 +194,6 @@ static void fill_periodic_ab(test_rng_t* rng, size_t period, uint8_t* str, size_
 
 static size_t search_end(
   const nk_program_t* program,
-  nk_program_cache_t* cache,
   const nk_match_settings_t* settings,
   ink_engine_t engine,
   const uint8_t* str,
@@ -212,7 +206,7 @@ static size_t search_end(
   bool matched = false;
   nk_match_state_t state = {0};
   ink_match_state_set_engine(&state, engine);
-  nk_error_t err = nk_search(program, settings, cache, &state, NULL, str, len, 0, &match, &matched);
+  nk_error_t err = nk_search(program, settings, &state, NULL, str, len, 0, &match, &matched);
   if (used != NULL) {
     *used |= ink_match_state_engines_used(&state);
   }
@@ -237,29 +231,26 @@ static void test_dfa_after_the_drops(const void* arg) {
   uint8_t str[400];
   for (size_t s = 0; s < 2; s++) {
     nk_program_t* program = compile(sources[s]);
-    nk_program_cache_t* cache = program != NULL ? new_cache(program) : NULL;
-    if (cache == NULL) {
-      nk_program_free(program);
+    if (program == NULL) {
       continue;
     }
     test_rng_t rng = test_rng_new(s + 1);
     for (int round = 0; round < 20; round++) {
       fill_periodic_ab(&rng, test_rng_range(&rng, 1, 12), str, sizeof(str));
       uint32_t used = 0;
-      size_t end = search_end(program, cache, NULL, INK_ENGINE_AUTO, str, sizeof(str), &used, NULL);
+      size_t end = search_end(program, NULL, INK_ENGINE_AUTO, str, sizeof(str), &used, NULL);
       CHECK_EQ(end, end_after_last_a(str, sizeof(str), 6), "%s: the round %d", sources[s], round);
       CHECK_EQ(used, DFA_ONLY, "%s: the DFA alone in the round %d", sources[s], round);
-      size_t without = search_end(program, NULL, NULL, INK_ENGINE_AUTO, str, sizeof(str), NULL, NULL);
-      CHECK_EQ(without, end, "%s: the round %d without a cache", sources[s], round);
     }
-    const ink_dfa_t* forward = &cache->dfas[INK_DFA_FORWARD];
-    if (s == 0) {
-      CHECK(forward->bytes <= 8192, "%s: within the limit", sources[s]);
-      CHECK(forward->drops > 0, "%s: dropped", sources[s]);
-    } else {
-      CHECK_EQ(forward->drops, 0, "%s: nothing dropped", sources[s]);
+    if (CHECK(program->cache != NULL, "%s: the cache", sources[s])) {
+      const ink_dfa_t* forward = &program->cache->dfas[INK_DFA_FORWARD];
+      if (s == 0) {
+        CHECK(forward->bytes <= 8192, "%s: within the limit", sources[s]);
+        CHECK(forward->drops > 0, "%s: dropped", sources[s]);
+      } else {
+        CHECK_EQ(forward->drops, 0, "%s: nothing dropped", sources[s]);
+      }
     }
-    nk_program_cache_free(cache);
     nk_program_free(program);
   }
 }
@@ -267,9 +258,7 @@ static void test_dfa_after_the_drops(const void* arg) {
 static void test_dfa_drops_only_its_states(const void* arg) {
   (void)arg;
   nk_program_t* program = compile("(**max_dfa_cache_size=4096)(**no_backtrack)c((?:a|b)*a)(?:a|b){6}");
-  nk_program_cache_t* cache = program != NULL ? new_cache(program) : NULL;
-  if (cache == NULL) {
-    nk_program_free(program);
+  if (program == NULL) {
     return;
   }
   uint8_t str[3 + 400];
@@ -282,7 +271,7 @@ static void test_dfa_drops_only_its_states(const void* arg) {
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched = false;
     nk_match_state_t state = {0};
-    nk_error_t err = nk_search(program, NULL, cache, &state, NULL, str, sizeof(str), 0, &match, &matched);
+    nk_error_t err = nk_search(program, NULL, &state, NULL, str, sizeof(str), 0, &match, &matched);
     uint32_t used = ink_match_state_engines_used(&state);
     nk_match_state_destroy(&state);
     CHECK(err == NK_SUCCESS && matched == (expected != NONE), "the match of the round %d", round);
@@ -292,16 +281,18 @@ static void test_dfa_drops_only_its_states(const void* arg) {
       CHECK_EQ(used, DFA_ONLY | 1U << INK_ENGINE_PIKE, "by the DFAs and the Pike VM in the round %d", round);
     }
   }
-  const ink_dfa_t* forward = &cache->dfas[INK_DFA_FORWARD];
-  const ink_dfa_t* reverse = &cache->dfas[INK_DFA_REVERSE];
-  CHECK(forward->drops > 0 && forward->bytes <= 4096, "the forward DFA dropped its states within its limit");
-  CHECK(reverse->num_states > 1 && reverse->drops == 0, "the states of the reverse DFA kept");
-  CHECK(cache->classes.num_rows > 0 && cache->classes.drops == 0, "the rows of the Pike VM kept");
-  nk_program_cache_free(cache);
+  const ink_program_cache_t* cache = program->cache;
+  if (CHECK(cache != NULL, "the cache")) {
+    const ink_dfa_t* forward = &cache->dfas[INK_DFA_FORWARD];
+    const ink_dfa_t* reverse = &cache->dfas[INK_DFA_REVERSE];
+    CHECK(forward->drops > 0 && forward->bytes <= 4096, "the forward DFA dropped its states within its limit");
+    CHECK(reverse->num_states > 1 && reverse->drops == 0, "the states of the reverse DFA kept");
+    CHECK(cache->classes.num_rows > 0 && cache->classes.drops == 0, "the rows of the Pike VM kept");
+  }
   nk_program_free(program);
 }
 
-static void check_rows(const nk_program_t* program, nk_program_cache_t* cache, const char* how) {
+static void check_rows(const nk_program_t* program, const char* how) {
   static const struct {
     const char* str;
     size_t captures[4];
@@ -318,7 +309,7 @@ static void check_rows(const nk_program_t* program, nk_program_cache_t* cache, c
       nk_match_state_t state = {0};
       ink_match_state_set_engine(&state, INK_ENGINE_PIKE);
       const uint8_t* str = (const uint8_t*)cases[i].str;
-      nk_error_t err = nk_search(program, NULL, cache, &state, NULL, str, strlen(cases[i].str), 0, &match, &matched);
+      nk_error_t err = nk_search(program, NULL, &state, NULL, str, strlen(cases[i].str), 0, &match, &matched);
       nk_match_state_destroy(&state);
       bool expected = cases[i].captures[0] != NONE;
       CHECK(err == NK_SUCCESS && matched == expected, "%s: the match of %s", how, cases[i].str);
@@ -338,12 +329,11 @@ static void test_pike_rows_within_the_limit(const void* arg) {
   }
   size_t count = program->body->alphabet.num_classes;
   size_t row = (program->body->nfa.num_states / 64 + 1) * sizeof(uint64_t);
-  nk_program_cache_t* cache = new_cache(program);
-  if (cache != NULL) {
-    check_rows(program, cache, "the default limit");
+  check_rows(program, "the default limit");
+  const ink_program_cache_t* cache = program->cache;
+  if (CHECK(cache != NULL, "the default limit: the cache")) {
     CHECK(cache->classes.cap_rows == count && cache->classes.drops == 0, "the default limit: a row for each class");
   }
-  nk_program_cache_free(cache);
   nk_program_free(program);
   size_t two_rows = count * sizeof(uint32_t) + 2 * row;
   const size_t limits[] = {two_rows, 1};
@@ -353,12 +343,15 @@ static void test_pike_rows_within_the_limit(const void* arg) {
     options.match_options.upgrade_len = 0;
     options.parser_options.limits.max_pike_cache_size = limit;
     program = compile_with(source, options);
-    cache = program != NULL ? new_cache(program) : NULL;
-    if (cache != NULL) {
+    if (program != NULL) {
       char how[64];
       snprintf(how, sizeof(how), "within %zu bytes", limit);
-      check_rows(program, cache, how);
-      const ink_pike_classes_t* classes = &cache->classes;
+      check_rows(program, how);
+      if (!CHECK(program->cache != NULL, "%s: the cache", how)) {
+        nk_program_free(program);
+        continue;
+      }
+      const ink_pike_classes_t* classes = &program->cache->classes;
       CHECK(classes->bytes <= limit, "%s: %zu bytes", how, classes->bytes);
       if (limit == two_rows) {
         CHECK(classes->cap_rows == 2 && classes->drops > 0, "%s: the rows dropped and made again", how);
@@ -366,7 +359,6 @@ static void test_pike_rows_within_the_limit(const void* arg) {
         CHECK(classes->rows == NULL, "%s: no table", how);
       }
     }
-    nk_program_cache_free(cache);
     nk_program_free(program);
   }
 }
@@ -375,9 +367,7 @@ static void test_early_drops(const void* arg) {
   (void)arg;
   const char* source = "(**max_dfa_cache_size=4096)(?:a|b)*a(?:a|b){12}";
   nk_program_t* program = compile(source);
-  nk_program_cache_t* cache = program != NULL ? new_cache(program) : NULL;
-  if (cache == NULL) {
-    nk_program_free(program);
+  if (program == NULL) {
     return;
   }
   uint8_t str[4000];
@@ -385,12 +375,11 @@ static void test_early_drops(const void* arg) {
   for (int round = 0; round < 5; round++) {
     fill_ab(&rng, str, sizeof(str));
     uint32_t used = 0;
-    size_t end = search_end(program, cache, NULL, INK_ENGINE_AUTO, str, sizeof(str), &used, NULL);
+    size_t end = search_end(program, NULL, INK_ENGINE_AUTO, str, sizeof(str), &used, NULL);
     CHECK_EQ(end, end_after_last_a(str, sizeof(str), 12), "the round %d", round);
     CHECK_EQ(used, DFA_ONLY | 1U << INK_ENGINE_BACKTRACK, "the DFA gave up in the round %d", round);
   }
-  CHECK(cache->dfas[INK_DFA_FORWARD].bytes <= 4096, "within the limit");
-  nk_program_cache_free(cache);
+  CHECK(program->cache != NULL && program->cache->dfas[INK_DFA_FORWARD].bytes <= 4096, "within the limit");
   nk_program_free(program);
 }
 
@@ -400,14 +389,13 @@ static void test_limits_of_the_pattern(const void* arg) {
   if (program != NULL) {
     CHECK_EQ(program->max_dfa_cache_size, 200, "the DFAs lowered by the switch");
     CHECK_EQ(program->max_pike_cache_size, 300, "the Pike VM lowered by the switch");
-    nk_program_cache_t* cache = new_cache(program);
-    if (cache != NULL) {
+    ink_program_cache_t* cache = NULL;
+    if (CHECK_EQ(ink_program_cache_of(program, &cache), NK_SUCCESS, "the cache")) {
       for (size_t r = 0; r < INK_DFA_ROLES; r++) {
         CHECK_EQ(cache->dfas[r].limit, 200, "the limit of the DFA %zu", r);
       }
       CHECK_EQ(cache->classes.limit, 300, "the limit of the table of the Pike VM");
     }
-    nk_program_cache_free(cache);
     nk_program_free(program);
   }
   nk_pattern_options_t options = nk_pattern_options_default();
@@ -430,9 +418,7 @@ static void test_limits_of_the_pattern(const void* arg) {
 static void test_stops_skipping(const void* arg) {
   (void)arg;
   nk_program_t* program = compile("ab+c");
-  nk_program_cache_t* cache = program != NULL ? new_cache(program) : NULL;
-  if (cache == NULL) {
-    nk_program_free(program);
+  if (program == NULL) {
     return;
   }
   uint8_t str[3 * 100 + 4];
@@ -446,15 +432,64 @@ static void test_stops_skipping(const void* arg) {
     bool matched = false;
     nk_match_state_t state = {0};
     ink_match_state_set_engine(&state, INK_ENGINE_DFA);
-    nk_error_t err = nk_search(program, NULL, cache, &state, NULL, str, sizeof(str), 0, &match, &matched);
+    nk_error_t err = nk_search(program, NULL, &state, NULL, str, sizeof(str), 0, &match, &matched);
     uint32_t used = ink_match_state_engines_used(&state);
     nk_match_state_destroy(&state);
     CHECK(err == NK_SUCCESS && matched && captures[0] == 300 && captures[1] == 304, "the match of the round %d", round);
     CHECK_EQ(used, DFA_ONLY, "by the DFA in the round %d", round);
-    CHECK(!cache->dfas[INK_DFA_FORWARD].skips, "the skips were short in the round %d", round);
+    CHECK(
+      program->cache != NULL && !program->cache->dfas[INK_DFA_FORWARD].skips,
+      "the skips were short in the round %d",
+      round
+    );
   }
-  nk_program_cache_free(cache);
   nk_program_free(program);
+}
+
+static void test_made_when_a_matching_needs_it(const void* arg) {
+  (void)arg;
+  static const struct {
+    const char* source;
+    bool fast_compile;
+    ink_engine_t engine;
+    const char* str;
+    size_t begin;
+    size_t end;
+    bool made;
+  } cases[] = {
+    {"a[bc]+d", false, INK_ENGINE_AUTO, "xxabcbd", 2, 7, true},
+    {"(a|b)*c", false, INK_ENGINE_PIKE, "xabc", 1, 4, true},
+    {"(a|b)+c", true, INK_ENGINE_AUTO, "xxabc", 2, 5, false},
+    {"abc", false, INK_ENGINE_AUTO, "xxabc", 2, 5, false},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    nk_pattern_options_t options = nk_pattern_options_default();
+    options.match_options.upgrade_len = cases[i].fast_compile ? SIZE_MAX : 0;
+    options.match_options.upgrade_ticks = cases[i].fast_compile ? SIZE_MAX : 0;
+    nk_program_t* program = compile_with(cases[i].source, options);
+    if (program == NULL) {
+      continue;
+    }
+    CHECK(program->cache == NULL, "/%s/: no cache before a matching", cases[i].source);
+    size_t size = nk_program_size(program);
+    const uint8_t* str = (const uint8_t*)cases[i].str;
+    size_t captures[4];
+    nk_match_t match = {.captures = captures, .tried_at = 0};
+    bool matched = false;
+    nk_match_state_t state = {0};
+    ink_match_state_set_engine(&state, cases[i].engine);
+    nk_error_t err = nk_search(program, NULL, &state, NULL, str, strlen(cases[i].str), 0, &match, &matched);
+    nk_match_state_destroy(&state);
+    CHECK(
+      err == NK_SUCCESS && matched && captures[0] == cases[i].begin && captures[1] == cases[i].end,
+      "/%s/: the match",
+      cases[i].source
+    );
+    CHECK_EQ(program->cache != NULL, cases[i].made, "/%s/: the cache after the matching", cases[i].source);
+    size_t expected = program->cache != NULL ? size + cache_size(program->cache) : size;
+    CHECK_EQ(nk_program_size(program), expected, "/%s/: the size after the matching", cases[i].source);
+    nk_program_free(program);
+  }
 }
 
 #define THREADS 4
@@ -488,8 +523,7 @@ static void* run_worker(void* arg) {
     );
   }
   nk_pattern_free(pattern);
-  nk_program_cache_t* cache = NULL;
-  w->compiled = program != NULL && nk_program_cache_new(program, &cache) == NK_SUCCESS;
+  w->compiled = program != NULL;
   test_rng_t rng = test_rng_new(w->seed);
   uint8_t str[256];
   for (size_t i = 0; i < ROUNDS && w->compiled; i++) {
@@ -497,13 +531,12 @@ static void* run_worker(void* arg) {
     fill_ab(&rng, str, len);
     size_t expected = end_after_last_a(str, len, 6);
     size_t group_end = NONE;
-    size_t end = search_end(program, cache, NULL, ENGINES[i % NUM_ENGINES], str, len, NULL, &group_end);
+    size_t end = search_end(program, NULL, ENGINES[i % NUM_ENGINES], str, len, NULL, &group_end);
     bool group_ok = nk_program_num_captures(program) == 0 || group_end == (expected == NONE ? NONE : expected - 6);
     if (end != expected || !group_ok) {
       w->wrong++;
     }
   }
-  nk_program_cache_free(cache);
   nk_program_free(program);
   nk_encoding_cache_free(encoding_cache);
   return NULL;
@@ -538,7 +571,6 @@ static void test_threads(const void* arg) {
 
 typedef struct {
   const nk_program_t* program;
-  nk_program_cache_t* cache;
   const nk_match_settings_t* settings;
   ink_engine_t engine;
   test_rng_t rng;
@@ -557,7 +589,7 @@ static bool run_nested(void* user_data) {
     bool matched = false;
     nk_match_state_t state = {0};
     ink_match_state_set_engine(&state, i % 2 == 0 ? n->engine : INK_ENGINE_AUTO);
-    nk_error_t err = nk_search(n->program, n->settings, n->cache, &state, NULL, str, sizeof(str), 0, &match, &matched);
+    nk_error_t err = nk_search(n->program, n->settings, &state, NULL, str, sizeof(str), 0, &match, &matched);
     n->upgraded = n->upgraded || nk_match_state_upgraded(&state);
     nk_match_state_destroy(&state);
     size_t expected = end_after_last_a(str, sizeof(str), 6);
@@ -579,24 +611,25 @@ static void test_nested_in_the_interrupt_check(const void* arg) {
   uint8_t* str = malloc(len);
   for (size_t s = 0; s < 2 && str != NULL; s++) {
     nk_program_t* program = compile(sources[s]);
-    nk_program_cache_t* cache = program != NULL ? new_cache(program) : NULL;
-    if (cache != NULL) {
-      nested_t nested = {.program = program, .cache = cache, .engine = INK_ENGINE_DFA, .rng = test_rng_new(7)};
+    if (program != NULL) {
+      nested_t nested = {.program = program, .engine = INK_ENGINE_DFA, .rng = test_rng_new(7)};
       nk_match_settings_t settings = {.interrupt_check = run_nested, .interrupt_data = &nested};
       test_rng_t rng = test_rng_new(8);
       fill_periodic_ab(&rng, 5, str, len);
       uint32_t used = 0;
-      size_t end = search_end(program, cache, &settings, INK_ENGINE_DFA, str, len, &used, NULL);
+      size_t end = search_end(program, &settings, INK_ENGINE_DFA, str, len, &used, NULL);
       CHECK_EQ(end, end_after_last_a(str, len, 6), "%s: the outer match", sources[s]);
       CHECK_EQ(used, DFA_ONLY, "%s: the outer match by the DFA", sources[s]);
       CHECK(nested.calls > 0, "%s: the nested matchings", sources[s]);
       CHECK_EQ(nested.wrong, 0, "%s: the wrong nested matches", sources[s]);
-      CHECK(within_limits(cache), "%s: the cache within its limits", sources[s]);
-      if (s == 1) {
-        CHECK(cache->dfas[INK_DFA_FORWARD].drops > 0, "%s: dropped", sources[s]);
+      const ink_program_cache_t* cache = program->cache;
+      if (CHECK(cache != NULL, "%s: the cache", sources[s])) {
+        CHECK(within_limits(cache), "%s: the cache within its limits", sources[s]);
+        if (s == 1) {
+          CHECK(cache->dfas[INK_DFA_FORWARD].drops > 0, "%s: dropped", sources[s]);
+        }
       }
     }
-    nk_program_cache_free(cache);
     nk_program_free(program);
   }
   free(str);
@@ -620,26 +653,27 @@ static void test_nested_while_skipping(const void* arg) {
   memcpy(str + 3 + gap, tail, sizeof(tail) - 1);
   for (size_t s = 0; s < 2; s++) {
     nk_program_t* program = compile(sources[s]);
-    nk_program_cache_t* cache = program != NULL ? new_cache(program) : NULL;
-    if (cache != NULL) {
-      nested_t nested = {.program = program, .cache = cache, .engine = INK_ENGINE_DFA, .rng = test_rng_new(9)};
+    if (program != NULL) {
+      nested_t nested = {.program = program, .engine = INK_ENGINE_DFA, .rng = test_rng_new(9)};
       nk_match_settings_t settings = {.interrupt_check = run_nested, .interrupt_data = &nested};
       size_t captures[2];
       nk_match_t match = {.captures = captures, .tried_at = 0};
       bool matched = false;
       nk_match_state_t state = {0};
       ink_match_state_set_engine(&state, INK_ENGINE_DFA);
-      nk_error_t err = nk_search(program, &settings, cache, &state, NULL, str, len, 0, &match, &matched);
+      nk_error_t err = nk_search(program, &settings, &state, NULL, str, len, 0, &match, &matched);
       uint32_t used = ink_match_state_engines_used(&state);
       nk_match_state_destroy(&state);
       CHECK(err == NK_SUCCESS && matched, "%s: the outer match", sources[s]);
       CHECK(captures[0] == 3 + gap && captures[1] == len, "%s: the range of the outer match", sources[s]);
       CHECK_EQ(used, DFA_ONLY, "%s: the outer match by the DFA", sources[s]);
       CHECK(nested.calls > 0 && nested.calls < 5, "%s: the nested matchings in the scan of the prefilter", sources[s]);
-      CHECK(cache->dfas[INK_DFA_FORWARD].skips, "%s: the DFA skips", sources[s]);
-      CHECK(within_limits(cache), "%s: the cache within its limits", sources[s]);
+      const ink_program_cache_t* cache = program->cache;
+      if (CHECK(cache != NULL, "%s: the cache", sources[s])) {
+        CHECK(cache->dfas[INK_DFA_FORWARD].skips, "%s: the DFA skips", sources[s]);
+        CHECK(within_limits(cache), "%s: the cache within its limits", sources[s]);
+      }
     }
-    nk_program_cache_free(cache);
     nk_program_free(program);
   }
   free(str);
@@ -657,29 +691,30 @@ static void test_nested_in_the_pike_vm(const void* arg) {
   for (size_t s = 0; s < 2 && str != NULL; s++) {
     for (size_t e = 0; e < 2; e++) {
       nk_program_t* program = compile(sources[s]);
-      nk_program_cache_t* cache = program != NULL ? new_cache(program) : NULL;
-      if (cache != NULL) {
-        nested_t nested = {.program = program, .cache = cache, .engine = nested_engines[e], .rng = test_rng_new(10)};
+      if (program != NULL) {
+        nested_t nested = {.program = program, .engine = nested_engines[e], .rng = test_rng_new(10)};
         nk_match_settings_t settings = {.interrupt_check = run_nested, .interrupt_data = &nested};
         test_rng_t rng = test_rng_new(11);
         fill_ab(&rng, str, len);
         uint32_t used = 0;
         size_t group_end = NONE;
-        size_t end = search_end(program, cache, &settings, INK_ENGINE_PIKE, str, len, &used, &group_end);
+        size_t end = search_end(program, &settings, INK_ENGINE_PIKE, str, len, &used, &group_end);
         size_t expected = end_after_last_a(str, len, 6);
         CHECK_EQ(end, expected, "%s with the nested engine %d: the outer match", sources[s], (int)nested_engines[e]);
         CHECK_EQ(group_end, expected - 6, "%s: the group of the outer match", sources[s]);
         CHECK_EQ(used, 1U << INK_ENGINE_PIKE, "%s: the outer match by the Pike VM", sources[s]);
         CHECK(nested.calls > 0, "%s: the nested matchings", sources[s]);
         CHECK_EQ(nested.wrong, 0, "%s: the wrong nested matches", sources[s]);
-        CHECK(within_limits(cache), "%s: the cache within its limits", sources[s]);
-        if (s == 1 && nested_engines[e] == INK_ENGINE_DFA) {
-          CHECK(cache->dfas[INK_DFA_FORWARD].drops > 0, "%s: the DFA dropped its states", sources[s]);
+        const ink_program_cache_t* cache = program->cache;
+        if (CHECK(cache != NULL, "%s: the cache", sources[s])) {
+          CHECK(within_limits(cache), "%s: the cache within its limits", sources[s]);
+          if (s == 1 && nested_engines[e] == INK_ENGINE_DFA) {
+            CHECK(cache->dfas[INK_DFA_FORWARD].drops > 0, "%s: the DFA dropped its states", sources[s]);
+          }
+          CHECK(cache->classes.rows != NULL, "%s: the table of the Pike VM kept", sources[s]);
+          CHECK_EQ(cache->classes.drops, 0, "%s: the rows of the Pike VM kept", sources[s]);
         }
-        CHECK(cache->classes.rows != NULL, "%s: the table of the Pike VM kept", sources[s]);
-        CHECK_EQ(cache->classes.drops, 0, "%s: the rows of the Pike VM kept", sources[s]);
       }
-      nk_program_cache_free(cache);
       nk_program_free(program);
     }
   }
@@ -692,10 +727,9 @@ static void test_nested_upgrade(const void* arg) {
   options.match_options.upgrade_len = SIZE_MAX;
   options.match_options.upgrade_ticks = SIZE_MAX;
   nk_program_t* program = compile_with("(?:a|b)*a(?:a|b){6}", options);
-  nk_program_cache_t* cache = program != NULL ? new_cache(program) : NULL;
   size_t len = (size_t)1 << 16;
   uint8_t* str = malloc(len);
-  if (cache != NULL && str != NULL) {
+  if (program != NULL && str != NULL) {
     const ink_program_body_t* fast = ink_program_body(program);
     CHECK(fast->fast_compile, "a fast compile");
     nk_match_options_t upgrade = options.match_options;
@@ -703,7 +737,6 @@ static void test_nested_upgrade(const void* arg) {
     nk_match_settings_t nested_settings = {.match_options = &upgrade};
     nested_t nested = {
       .program = program,
-      .cache = cache,
       .settings = &nested_settings,
       .engine = INK_ENGINE_DFA,
       .rng = test_rng_new(12),
@@ -715,7 +748,7 @@ static void test_nested_upgrade(const void* arg) {
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched = false;
     nk_match_state_t state = {0};
-    nk_error_t err = nk_search(program, &settings, cache, &state, NULL, str, len, 0, &match, &matched);
+    nk_error_t err = nk_search(program, &settings, &state, NULL, str, len, 0, &match, &matched);
     uint32_t used = ink_match_state_engines_used(&state);
     bool upgraded = nk_match_state_upgraded(&state);
     nk_match_state_destroy(&state);
@@ -725,15 +758,17 @@ static void test_nested_upgrade(const void* arg) {
     CHECK(nested.calls > 0 && nested.upgraded, "the nested matching upgraded");
     CHECK_EQ(nested.wrong, 0, "the wrong nested matches");
     CHECK(!ink_program_body(program)->fast_compile && program->fast_compile_body == fast, "upgraded");
-    CHECK(cache->dfas[INK_DFA_FORWARD].prog == ink_program_body(program), "the DFA of the full compile");
+    CHECK(
+      program->cache != NULL && program->cache->dfas[INK_DFA_FORWARD].prog == ink_program_body(program),
+      "the DFA of the full compile"
+    );
   }
   free(str);
-  nk_program_cache_free(cache);
   nk_program_free(program);
 }
 
 void engine_program_cache_register(test_add_fn_t add) {
-  add("engine_program_cache/with_and_without_a_cache", test_with_and_without_a_cache, NULL);
+  add("engine_program_cache/shared_by_the_matchings", test_shared_by_the_matchings, NULL);
   add("engine_program_cache/at_the_limit", test_at_the_limit, NULL);
   add("engine_program_cache/dfa_after_the_drops", test_dfa_after_the_drops, NULL);
   add("engine_program_cache/dfa_drops_only_its_states", test_dfa_drops_only_its_states, NULL);
@@ -741,6 +776,7 @@ void engine_program_cache_register(test_add_fn_t add) {
   add("engine_program_cache/early_drops", test_early_drops, NULL);
   add("engine_program_cache/limits_of_the_pattern", test_limits_of_the_pattern, NULL);
   add("engine_program_cache/stops_skipping", test_stops_skipping, NULL);
+  add("engine_program_cache/made_when_a_matching_needs_it", test_made_when_a_matching_needs_it, NULL);
   add("engine_program_cache/threads", test_threads, NULL);
   add("engine_program_cache/nested_in_the_interrupt_check", test_nested_in_the_interrupt_check, NULL);
   add("engine_program_cache/nested_while_skipping", test_nested_while_skipping, NULL);

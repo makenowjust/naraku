@@ -17,7 +17,6 @@ A module, defined in `ext/naraku/encoding.c`, `ext/naraku/engine.c`, `ext/naraku
 - [`Naraku::C::Pattern`](C/Pattern.md)
 - [`Naraku::C::PrismEncoding`](C/PrismEncoding.md)
 - [`Naraku::C::Program`](C/Program.md)
-- [`Naraku::C::ProgramCache`](C/ProgramCache.md)
 
 ## Constants
 
@@ -657,7 +656,7 @@ head_cache_t(cache)
 ### `.match_at`
 
 ```ruby
-match_at(program, settings, program_cache, state, encoding_cache, str, pos)
+match_at(program, settings, state, encoding_cache, str, pos)
 ```
 
 [`nk_match_at`](../../c/naraku/engine.md#nk_match_at)
@@ -870,22 +869,6 @@ prism_parse_regexp_fragments(fragments, enc, options, fixed_encoding, no_encodin
 
 [`nk_prism_parse_regexp_fragments`](../../c/naraku_prism.md#nk_prism_parse_regexp_fragments)
 
-### `.program_cache_free`
-
-```ruby
-program_cache_free(cache)
-```
-
-[`nk_program_cache_free`](../../c/naraku/engine.md#nk_program_cache_free)
-
-### `.program_cache_new`
-
-```ruby
-program_cache_new(program)
-```
-
-[`nk_program_cache_new`](../../c/naraku/engine.md#nk_program_cache_new)
-
 ### `.program_free`
 
 ```ruby
@@ -1049,7 +1032,7 @@ scheme_scan(s, bytes)
 ### `.search`
 
 ```ruby
-search(program, settings, program_cache, state, encoding_cache, str, start)
+search(program, settings, state, encoding_cache, str, start)
 ```
 
 [`nk_search`](../../c/naraku/engine.md#nk_search)
@@ -1057,7 +1040,7 @@ search(program, settings, program_cache, state, encoding_cache, str, start)
 ### `.search_backward`
 
 ```ruby
-search_backward(program, settings, program_cache, state, encoding_cache, str, start)
+search_backward(program, settings, state, encoding_cache, str, start)
 ```
 
 [`nk_search_backward`](../../c/naraku/engine.md#nk_search_backward)
@@ -1065,7 +1048,7 @@ search_backward(program, settings, program_cache, state, encoding_cache, str, st
 ### `.search_exists`
 
 ```ruby
-search_exists(program, settings, program_cache, state, encoding_cache, str, start)
+search_exists(program, settings, state, encoding_cache, str, start)
 ```
 
 [`nk_search_exists`](../../c/naraku/engine.md#nk_search_exists)
@@ -1073,7 +1056,7 @@ search_exists(program, settings, program_cache, state, encoding_cache, str, star
 ### `.search_next`
 
 ```ruby
-search_next(program, settings, program_cache, state, encoding_cache, str, previous)
+search_next(program, settings, state, encoding_cache, str, previous)
 ```
 
 [`nk_search_next`](../../c/naraku/engine.md#nk_search_next)

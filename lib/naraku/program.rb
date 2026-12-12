@@ -50,7 +50,6 @@ module Naraku
       @encoding = enc
       @encoding_cache = encoding_cache
       @state = nil
-      @program_cache = nil
       @clock = MONOTONIC_CLOCK
       @clock_now = 0
       @interrupt_calls = 0
@@ -149,14 +148,14 @@ module Naraku
     # `start`. `ranges` is the begin and end of the whole match and then of
     # each group, `nil` for a group not set.
     def search(string, start)
-      run(C.search(@program, settings, program_cache, new_state, @encoding_cache, string, start))
+      run(C.search(@program, settings, new_state, @encoding_cache, string, start))
     end
 
     # :call-seq:
     #   search_exists?(string, start) -> true or false
     #
     # Whether `search` finds a match.
-    def search_exists?(string, start) = C.search_exists(@program, settings, program_cache, new_state, @encoding_cache, string, start)
+    def search_exists?(string, start) = C.search_exists(@program, settings, new_state, @encoding_cache, string, start)
 
     # :call-seq:
     #   search_next(string, previous) -> [ranges, tried_at] or nil
@@ -166,7 +165,7 @@ module Naraku
     def search_next(string, previous)
       ranges, tried_at = previous
       match = { captures: ranges.map { it || C::UNSET }, tried_at: }
-      run(C.search_next(@program, settings, program_cache, @state || new_state, @encoding_cache, string, match))
+      run(C.search_next(@program, settings, @state || new_state, @encoding_cache, string, match))
     end
 
     # :call-seq:
@@ -175,7 +174,7 @@ module Naraku
     # Searches the bytes of `string` from the byte `start` toward its head, as
     # `String#rindex` does, with `\G` at `start`.
     def search_backward(string, start)
-      run(C.search_backward(@program, settings, program_cache, new_state, @encoding_cache, string, start))
+      run(C.search_backward(@program, settings, new_state, @encoding_cache, string, start))
     end
 
     # :call-seq:
@@ -184,7 +183,7 @@ module Naraku
     # `search` with `\G` at `begin_of_matching`, on the same string as the
     # last search, keeping the records of its memo table.
     def search_again(string, start, begin_of_matching)
-      run(Internal.search_again(@program, settings, program_cache, @state || new_state, @encoding_cache, string, start, begin_of_matching))
+      run(Internal.search_again(@program, settings, @state || new_state, @encoding_cache, string, start, begin_of_matching))
     end
 
     # :call-seq:
@@ -192,7 +191,7 @@ module Naraku
     #
     # `search` only from the byte `pos`.
     def match_at(string, pos)
-      run(C.match_at(@program, settings, program_cache, new_state, @encoding_cache, string, pos))
+      run(C.match_at(@program, settings, new_state, @encoding_cache, string, pos))
     end
 
     def memo_mode=(mode) # :nodoc:
@@ -319,8 +318,6 @@ module Naraku
     def settings
       { match_limits: @match_limits&.to_ext, match_options: @match_options, clock: @clock, interrupt_check: @interrupt_check }
     end
-
-    def program_cache = @program_cache ||= C.program_cache_new(@program)
 
     def new_state
       C.match_state_destroy(@state) if @state

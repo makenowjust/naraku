@@ -41,7 +41,7 @@ static size_t check_match_at(const nk_program_t* prog, nk_match_state_t* state, 
   ink_match_state_set_engine(state, INK_ENGINE_BACKTRACK);
   ink_match_state_set_memo_mode(state, INK_MEMO_ALWAYS);
   nk_error_t err = cache == NULL ? NK_ERR_MEMORY_ALLOCATION_FAILED
-                                 : nk_match_at(prog, NULL, NULL, state, cache, str, len, 0, &match, &matched);
+                                 : nk_match_at(prog, NULL, state, cache, str, len, 0, &match, &matched);
   nk_encoding_cache_free(cache);
   CHECK_EQ(err, NK_SUCCESS, "%zu bytes: the error", len);
   if (CHECK(matched, "%zu bytes: a match", len)) {

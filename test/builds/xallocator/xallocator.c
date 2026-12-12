@@ -353,11 +353,8 @@ static nk_error_t compile_by_api(void) {
   return err;
 }
 
-static nk_program_t* backtracked;
-static nk_program_t* automata;
 static uint8_t subject[300];
 
-static nk_program_t* by_api[2];
 static uint8_t api_subject[300];
 
 typedef enum {
@@ -385,19 +382,19 @@ static nk_error_t search_in_new_state(const nk_program_t* prog, api_call_t call)
   switch (call) {
     case API_SEARCH:
     case API_SEARCH_NEXT:
-      err = nk_search(prog, NULL, NULL, &state, cache, api_subject, len, 0, &match, &matched);
+      err = nk_search(prog, NULL, &state, cache, api_subject, len, 0, &match, &matched);
       if (call == API_SEARCH_NEXT && err == NK_SUCCESS && matched) {
-        err = nk_search_next(prog, NULL, NULL, &state, cache, api_subject, len, &match, &next, &matched);
+        err = nk_search_next(prog, NULL, &state, cache, api_subject, len, &match, &next, &matched);
       }
       break;
     case API_SEARCH_BACKWARD:
-      err = nk_search_backward(prog, NULL, NULL, &state, cache, api_subject, len, len, &match, &matched);
+      err = nk_search_backward(prog, NULL, &state, cache, api_subject, len, len, &match, &matched);
       break;
     case API_SEARCH_EXISTS:
-      err = nk_search_exists(prog, NULL, NULL, &state, cache, api_subject, len, 0, &matched);
+      err = nk_search_exists(prog, NULL, &state, cache, api_subject, len, 0, &matched);
       break;
     default:
-      err = nk_match_at(prog, NULL, NULL, &state, cache, api_subject, len, 3, &match, &matched);
+      err = nk_match_at(prog, NULL, &state, cache, api_subject, len, 3, &match, &matched);
       break;
   }
   if (err == NK_SUCCESS && !matched) {
@@ -406,16 +403,6 @@ static nk_error_t search_in_new_state(const nk_program_t* prog, api_call_t call)
   }
   nk_encoding_cache_free(cache);
   nk_match_state_destroy(&state);
-  return err;
-}
-
-static nk_error_t search_by_api(void) {
-  nk_error_t err = NK_SUCCESS;
-  for (size_t i = 0; i < sizeof(by_api) / sizeof(by_api[0]) && err == NK_SUCCESS; i++) {
-    for (int call = 0; call < API_CALL_COUNT && err == NK_SUCCESS; call++) {
-      err = search_in_new_state(by_api[i], (api_call_t)call);
-    }
-  }
   return err;
 }
 
@@ -448,9 +435,9 @@ static nk_error_t search_by(const nk_program_t* prog, ink_engine_t engine, ink_m
   size_t captures[2 * 8];
   nk_match_t match = {.captures = captures, .tried_at = 0};
   bool matched = false;
-  nk_error_t err = nk_search(prog, NULL, NULL, &state, cache, subject, sizeof(subject), 0, &match, &matched);
+  nk_error_t err = nk_search(prog, NULL, &state, cache, subject, sizeof(subject), 0, &match, &matched);
   if (err == NK_SUCCESS) {
-    err = ink_search_again(prog, NULL, NULL, &state, cache, subject, sizeof(subject), 1, 0, &match, &matched);
+    err = ink_search_again(prog, NULL, &state, cache, subject, sizeof(subject), 1, 0, &match, &matched);
   }
   if (err == NK_SUCCESS && !matched) {
     fprintf(stderr, "no match\n");
@@ -461,7 +448,40 @@ static nk_error_t search_by(const nk_program_t* prog, ink_engine_t engine, ink_m
   return err;
 }
 
+static nk_error_t search_by_api(void) {
+  size_t failing = fail_at;
+  fail_at = SIZE_MAX;
+  nk_program_t* by_api[2] = {
+    program_by_api("(?<x>a)(?:\\k<x>|[\\p{Greek}c])*?b"),
+    program_by_api("(?:a|a[\\p{Greek}c])*b"),
+  };
+  fail_at = failing;
+  allocations = 0;
+  nk_error_t err = NK_SUCCESS;
+  for (size_t i = 0; i < sizeof(by_api) / sizeof(by_api[0]) && err == NK_SUCCESS; i++) {
+    for (int call = 0; call < API_CALL_COUNT && err == NK_SUCCESS; call++) {
+      err = search_in_new_state(by_api[i], (api_call_t)call);
+    }
+  }
+  nk_program_free(by_api[1]);
+  nk_program_free(by_api[0]);
+  return err;
+}
+
 static nk_error_t match(void) {
+  size_t failing = fail_at;
+  fail_at = SIZE_MAX;
+  nk_program_t* backtracked = NULL;
+  nk_program_t* automata = NULL;
+  if (
+    compile_pattern("(?:(?=(a|ab))(?:a|a)|(?~xy))*b", &backtracked) != NK_SUCCESS ||
+    compile_pattern("(?:a|b[\\p{Greek}c])*b", &automata) != NK_SUCCESS
+  ) {
+    fprintf(stderr, "the programs to match\n");
+    abort();
+  }
+  fail_at = failing;
+  allocations = 0;
   nk_error_t err = search_by(backtracked, INK_ENGINE_BACKTRACK, INK_MEMO_ALWAYS);
   if (err == NK_SUCCESS) {
     err = search_by(automata, INK_ENGINE_PIKE, INK_MEMO_NEVER);
@@ -469,6 +489,8 @@ static nk_error_t match(void) {
   if (err == NK_SUCCESS) {
     err = search_by(automata, INK_ENGINE_DFA, INK_MEMO_NEVER);
   }
+  nk_program_free(automata);
+  nk_program_free(backtracked);
   return err;
 }
 
@@ -499,7 +521,7 @@ static nk_error_t upgrade(void) {
     size_t captures[2 * 2];
     nk_match_t match = {.captures = captures, .tried_at = 0};
     bool matched = false;
-    err = nk_search(progs[i], NULL, NULL, &state, cache, upgrade_subjects[i], lens[i], 0, &match, &matched);
+    err = nk_search(progs[i], NULL, &state, cache, upgrade_subjects[i], lens[i], 0, &match, &matched);
     if (err == NK_SUCCESS) {
       check(matched && captures[0] == 0 && captures[1] == lens[i], "upgrade: matches the whole string");
       check(!ink_program_body(progs[i])->fast_compile, "upgrade: upgraded");
@@ -591,23 +613,10 @@ int main(void) {
   nk_encoding_cache_free(expected_fold_classes);
   check_use(compile, "compile");
   check(longjmps > 0, "the compiler gives its errors through NARAKU_XJMP");
-  fail_at = SIZE_MAX;
-  if (
-    compile_pattern("(?:(?=(a|ab))(?:a|a)|(?~xy))*b", &backtracked) != NK_SUCCESS ||
-    compile_pattern("(?:a|b[\\p{Greek}c])*b", &automata) != NK_SUCCESS
-  ) {
-    fprintf(stderr, "the programs to match\n");
-    abort();
-  }
   memset(subject, 'a', sizeof(subject));
   subject[sizeof(subject) - 1] = 'b';
   check_use(match, "match");
-  nk_program_free(automata);
-  nk_program_free(backtracked);
   check_use(compile_by_api, "compile_by_api");
-  fail_at = SIZE_MAX;
-  by_api[0] = program_by_api("(?<x>a)(?:\\k<x>|[\\p{Greek}c])*?b");
-  by_api[1] = program_by_api("(?:a|a[\\p{Greek}c])*b");
   for (size_t i = 0; i < sizeof(api_subject); i++) {
     api_subject[i] = i % 3 == 2 ? 'b' : 'a';
   }
@@ -621,8 +630,6 @@ int main(void) {
   upgrade_subjects[1][sizeof(upgrade_subjects[1]) - 1] = 'd';
   check_use(upgrade, "upgrade");
   check_normalize();
-  nk_program_free(by_api[1]);
-  nk_program_free(by_api[0]);
   check(size_mismatches == 0, "the sizes given to the sized functions are those of the blocks");
   check(unsized_calls == 0, "Naraku gives the sizes (no call of NARAKU_XREALLOC or NARAKU_XFREE)");
   check(unknown_pointers == 0, "Naraku frees only the blocks of the allocator");
