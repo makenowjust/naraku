@@ -1034,7 +1034,7 @@ nk_error_t ink_dfa_search(
 ) {
   *result = INK_DFA_GAVE_UP;
   nk_scheme_t s = prog->enc->scheme;
-  nk_scheme_flag_t flags = nk_scheme_info(s)->flags;
+  nk_scheme_flag_t flags = prog->scheme_flags;
   // `\G` after where the search begins; reading backward in a scheme where
   // the head of a character is not found from the bytes near it.
   if (
@@ -1121,7 +1121,7 @@ static nk_error_t first_of(
 ) {
   *result = INK_DFA_GAVE_UP;
   nk_scheme_t s = prog->enc->scheme;
-  nk_scheme_flag_t flags = nk_scheme_info(s)->flags;
+  nk_scheme_flag_t flags = prog->scheme_flags;
   if (prog->alphabet.num_classes == 0 || (flags & NK_SCHEME_FLAG_SELF_SYNC) == 0) {
     return NK_SUCCESS;
   }

@@ -448,7 +448,7 @@ nk_error_t ink_pike_search(
     .len = len,
     .begin_of_matching = begin_of_matching,
     .s = s,
-    .ascii = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0,
+    .ascii = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0,
     .cow = cow,
     .num_slots = num_slots,
     .fresh = 0,

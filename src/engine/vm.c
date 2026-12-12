@@ -1412,7 +1412,7 @@ VM_LOOP_ATTRIBUTES static nk_error_t run(
 ) {
   vm_t machine;
   vm_t* const m = &machine;
-  nk_scheme_flag_t scheme_flags = nk_scheme_info(prog->enc->scheme)->flags;
+  nk_scheme_flag_t scheme_flags = prog->scheme_flags;
   m->prog = prog;
   m->st = st;
   m->layout = layout;
@@ -2464,7 +2464,7 @@ static nk_error_t search(
   }
   ink_memo_begin_search(state, prog, len, start, begin_of_matching, again ? INK_MEMO_AGAIN_AFTER : INK_MEMO_FRESH);
   nk_scheme_t s = prog->enc->scheme;
-  bool ascii = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
+  bool ascii = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
   ink_prefilter_cursor_t cursor;
   size_t first = SIZE_MAX;
   if (ink_prefilter_begin(prog, len, &state->interrupt_point, &cursor)) {

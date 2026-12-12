@@ -576,7 +576,7 @@ static nk_error_t literal_search(
       break;
     }
     nk_scheme_t s = prog->enc->scheme;
-    bool ascii = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
+    bool ascii = (prog->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0;
     known = ink_boundary_from(prog, &cursor, s, ascii, str, len, known, at);
     if (known == at || known == SIZE_MAX) {
       at = known;
@@ -1079,7 +1079,7 @@ static nk_error_t search_backward(
     .str = str,
     .len = len,
     .s = s,
-    .ascii = (nk_scheme_info(s)->flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0,
+    .ascii = (program->scheme_flags & NK_SCHEME_FLAG_ASCII_COMPATIBLE) != 0,
     .num_marks = 0,
     .cur = {.interrupt_point = &state->interrupt_point, .scan_left = INK_INTERRUPT_POINT_SCAN_BYTES, .err = NK_SUCCESS},
     .needle_known = false,

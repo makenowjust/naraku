@@ -412,6 +412,7 @@ typedef struct {
  */
 struct ink_program_body {
   const nk_encoding_t* enc;
+  nk_scheme_flag_t scheme_flags;
   /** Those of the program, then SEARCH_NEXT and NO_MATCH, the bottom choices of the tries, and RUN_BACK. */
   ink_insn_t* insns;
   size_t num_insns;
