@@ -2931,43 +2931,6 @@ typedef struct {
 } ink_tree_lowering_facts_t;
 
 /**
- * `repeat` is `nil` for a loop that counts nothing, and `char_set` is the
- * set of a loop of a character.
- */
-typedef struct {
-  size_t body;
-  size_t exit;
-  bool greedy;
-  size_t repeat;
-  size_t char_set;
-  bool backward;
-  bool waiting;
-} ink_tree_lowering_loop_t;
-
-typedef enum {
-  INK_TREE_LOWERING_LABEL_KIND_THROUGH,
-  INK_TREE_LOWERING_LABEL_KIND_START,
-  INK_TREE_LOWERING_LABEL_KIND_STUB,
-} ink_tree_lowering_label_kind_t;
-
-typedef struct {
-  ink_tree_lowering_label_kind_t kind;
-  size_t index;
-} ink_tree_lowering_label_t;
-
-typedef struct {
-  size_t insn;
-  size_t operand;
-  ink_tree_lowering_label_t label;
-} ink_tree_lowering_fixup_t;
-
-typedef struct {
-  ink_usize_array_t* targets;
-  size_t from;
-  ink_first_bytes_byte_set_array_t* rest;
-} ink_tree_lowering_stub_t;
-
-/**
  * The classes of the values of `ink_tree_lowering_task_t` (`:none` for `nil`).
  */
 typedef enum {
@@ -3008,6 +2971,65 @@ typedef struct {
   } as;
 } ink_tree_lowering_task_t;
 
+typedef struct {
+  ink_tree_lowering_task_t task;
+  size_t nxt;
+  ink_first_bytes_byte_set_t first_bytes;
+  bool sure;
+  bool forward;
+  bool back;
+  uint8_t term_back;
+} ink_tree_lowering_frame_t;
+
+typedef struct {
+  size_t frame;
+  ink_first_bytes_byte_set_t first_bytes;
+  bool sure;
+  bool place;
+  bool placed;
+  size_t start;
+  size_t through;
+  bool head;
+  size_t loop;
+} ink_tree_lowering_point_t;
+
+/**
+ * `repeat` is `nil` for a loop that counts nothing, and `char_set` is the
+ * set of a loop of a character.
+ */
+typedef struct {
+  size_t body;
+  size_t exit;
+  bool greedy;
+  size_t repeat;
+  size_t char_set;
+  bool backward;
+  bool waiting;
+} ink_tree_lowering_loop_t;
+
+typedef enum {
+  INK_TREE_LOWERING_LABEL_KIND_THROUGH,
+  INK_TREE_LOWERING_LABEL_KIND_START,
+  INK_TREE_LOWERING_LABEL_KIND_STUB,
+} ink_tree_lowering_label_kind_t;
+
+typedef struct {
+  ink_tree_lowering_label_kind_t kind;
+  size_t index;
+} ink_tree_lowering_label_t;
+
+typedef struct {
+  size_t insn;
+  size_t operand;
+  ink_tree_lowering_label_t label;
+} ink_tree_lowering_fixup_t;
+
+typedef struct {
+  ink_usize_array_t* targets;
+  size_t from;
+  ink_first_bytes_byte_set_array_t* rest;
+} ink_tree_lowering_stub_t;
+
 /**
  * An array of `ink_u8_array_t*` in an arena of the compiler.
  */
@@ -3034,6 +3056,24 @@ typedef struct {
   size_t len;
   size_t cap;
 } ink_tree_lowering_task_array_array_t;
+
+/**
+ * An array of `ink_tree_lowering_frame_t` in an arena of the compiler.
+ */
+typedef struct {
+  ink_tree_lowering_frame_t* items;
+  size_t len;
+  size_t cap;
+} ink_tree_lowering_frame_array_t;
+
+/**
+ * An array of `ink_tree_lowering_point_t` in an arena of the compiler.
+ */
+typedef struct {
+  ink_tree_lowering_point_t* items;
+  size_t len;
+  size_t cap;
+} ink_tree_lowering_point_array_t;
 
 /**
  * An array of `ink_tree_lowering_loop_t` in an arena of the compiler.
@@ -3810,22 +3850,8 @@ typedef struct {
   ink_tree_lowering_task_array_array_t alt_ways;
   ink_usize_array_t reduced;
   ink_u32_array_t reduced_mins;
-  ink_tree_lowering_task_array_t frame_tasks;
-  ink_usize_array_t frame_nexts;
-  ink_first_bytes_byte_set_array_t frame_firsts;
-  ink_bool_array_t frame_sures;
-  ink_bool_array_t frame_forwards;
-  ink_bool_array_t frame_backs;
-  ink_u8_array_t frame_term_backs;
-  ink_usize_array_t point_frames;
-  ink_first_bytes_byte_set_array_t point_firsts;
-  ink_bool_array_t point_sures;
-  ink_bool_array_t point_places;
-  ink_bool_array_t point_placed;
-  ink_usize_array_t point_starts;
-  ink_usize_array_t point_throughs;
-  ink_bool_array_t point_heads;
-  ink_usize_array_t point_loops;
+  ink_tree_lowering_frame_array_t frames;
+  ink_tree_lowering_point_array_t points;
   ink_tree_lowering_loop_array_t loops;
   ink_usize_array_t pending;
   size_t current;
@@ -6556,6 +6582,62 @@ static inline ink_tree_lowering_task_array_array_t* ink_tree_lowering_task_array
     ink_compiler_alloc(compiler, arena, sizeof(ink_tree_lowering_task_array_array_t));
   ink_tree_lowering_task_array_array_fill(compiler, arena, result, len, item);
   return result;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline ink_tree_lowering_frame_array_t*
+ink_tree_lowering_frame_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_tree_lowering_frame_array_t* array =
+    (ink_tree_lowering_frame_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_tree_lowering_frame_array_t));
+  *array = (ink_tree_lowering_frame_array_t){NULL, 0, 0};
+  return array;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline void ink_tree_lowering_frame_array_push(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_lowering_frame_array_t* array,
+  ink_tree_lowering_frame_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_tree_lowering_frame_t));
+    array->items = (ink_tree_lowering_frame_t*)items;
+  }
+  array->items[array->len++] = item;
+}
+
+/**
+ * Makes an empty array (`[]`).
+ */
+static inline ink_tree_lowering_point_array_t*
+ink_tree_lowering_point_array_new(ink_compiler_t* compiler, ink_arena_t* arena) {
+  ink_tree_lowering_point_array_t* array =
+    (ink_tree_lowering_point_array_t*)ink_compiler_alloc(compiler, arena, sizeof(ink_tree_lowering_point_array_t));
+  *array = (ink_tree_lowering_point_array_t){NULL, 0, 0};
+  return array;
+}
+
+/**
+ * Adds `item` at the end of `array` (`array << item`).
+ */
+static inline void ink_tree_lowering_point_array_push(
+  ink_compiler_t* compiler,
+  ink_arena_t* arena,
+  ink_tree_lowering_point_array_t* array,
+  ink_tree_lowering_point_t item
+) {
+  if (array->len == array->cap) {
+    void* items = array->items;
+    ink_compiler_grow(compiler, arena, &items, &array->cap, array->len + 1, sizeof(ink_tree_lowering_point_t));
+    array->items = (ink_tree_lowering_point_t*)items;
+  }
+  array->items[array->len++] = item;
 }
 
 /**

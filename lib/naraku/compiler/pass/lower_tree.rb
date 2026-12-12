@@ -101,6 +101,28 @@ module Naraku
         :ops #: u8
       )
 
+      Frame = Struct.new(
+        :task, #: task
+        :nxt, #: usize
+        :first_bytes, #: FirstBytes::byte_set
+        :sure, #: bool
+        :forward, #: bool
+        :back, #: bool
+        :term_back #: u8
+      )
+
+      Point = Struct.new(
+        :frame, #: usize
+        :first_bytes, #: FirstBytes::byte_set
+        :sure, #: bool
+        :place, #: bool
+        :placed, #: bool
+        :start, #: usize
+        :through, #: usize
+        :head, #: bool
+        :loop #: usize
+      )
+
       # `repeat` is `nil` for a loop that counts nothing, and `char_set` is the
       # set of a loop of a character.
       Loop = Struct.new(
@@ -159,22 +181,8 @@ module Naraku
       # @rbs @alt_ways: Array[Array[task]]
       # @rbs @reduced: Array[usize]
       # @rbs @reduced_mins: Array[u32]
-      # @rbs @frame_tasks: Array[task]
-      # @rbs @frame_nexts: Array[usize]
-      # @rbs @frame_firsts: Array[FirstBytes::byte_set]
-      # @rbs @frame_sures: Array[bool]
-      # @rbs @frame_forwards: Array[bool]
-      # @rbs @frame_backs: Array[bool]
-      # @rbs @frame_term_backs: Array[u8]
-      # @rbs @point_frames: Array[usize]
-      # @rbs @point_firsts: Array[FirstBytes::byte_set]
-      # @rbs @point_sures: Array[bool]
-      # @rbs @point_places: Array[bool]
-      # @rbs @point_placed: Array[bool]
-      # @rbs @point_starts: Array[usize]
-      # @rbs @point_throughs: Array[usize]
-      # @rbs @point_heads: Array[bool]
-      # @rbs @point_loops: Array[usize]
+      # @rbs @frames: Array[Frame]
+      # @rbs @points: Array[Point]
       # @rbs @loops: Array[Loop]
       # @rbs @pending: Array[usize]
       # @rbs @current: usize
@@ -224,22 +232,8 @@ module Naraku
         @repeat_exits = []
         @num_places = 0
         @prefilter = Prefilter.none
-        @frame_tasks = []
-        @frame_nexts = []
-        @frame_firsts = []
-        @frame_sures = []
-        @frame_forwards = []
-        @frame_backs = []
-        @frame_term_backs = []
-        @point_frames = []
-        @point_firsts = []
-        @point_sures = []
-        @point_places = []
-        @point_placed = []
-        @point_starts = []
-        @point_throughs = []
-        @point_heads = []
-        @point_loops = []
+        @frames = []
+        @points = []
         @loops = []
         @pending = []
         @current = 0
@@ -289,17 +283,11 @@ module Naraku
       def lower(num_captures)
         @ir.num_captures = num_captures
         analyze
-        @frame_tasks << Match.new
-        @frame_nexts << MATCH_FRAME
-        @frame_firsts << FirstBytes::ANYTHING
-        @frame_sures << true
-        @frame_forwards << true
-        @frame_backs << false
-        @frame_term_backs << PURE
+        @frames << Frame.new(Match.new, MATCH_FRAME, FirstBytes::ANYTHING, true, true, false, PURE)
         @pending << new_point(new_frame(Build.new(0), MATCH_FRAME, true, false), false)
         until @pending.empty?
           point = @pending.pop
-          next if @point_placed[point]
+          next if @points[point].placed
 
           current = enter(point) #: usize?
           loop do
@@ -311,7 +299,7 @@ module Naraku
         end
         emit_stubs
         @fixups.each { |at, operand, target| fix(at, operand, start_of(target)) }
-        @repeat_exit_points.each { @repeat_exits << @point_starts[it] }
+        @repeat_exit_points.each { @repeat_exits << @points[it].start }
         first_unit = @units ? @unit_own[0] | @unit_pass[0] : 0 #: FirstBytes::byte_set
         @prefilter = Prefilter.of_first_bytes(@ir, @own[0] | @pass[0], @units, first_unit)
       end
@@ -716,8 +704,8 @@ module Naraku
       #
       #: (task task, usize nxt, bool forward, bool back) -> usize
       def new_frame(task, nxt, forward, back)
-        after = @frame_firsts[nxt]
-        sure_after = @frame_sures[nxt]
+        after = @frames[nxt].first_bytes
+        sure_after = @frames[nxt].sure
         first = 0 #: FirstBytes::byte_set
         sure = false
         case task
@@ -734,9 +722,9 @@ module Naraku
           sure = sure_after
         when EndNegLook then first = FirstBytes::ANYTHING
         when Goto
-          first = @point_firsts[task.point]
-          sure = @point_sures[task.point]
-        when RepeatEnd then first = @point_firsts[task.head]
+          first = @points[task.point].first_bytes
+          sure = @points[task.point].sure
+        when RepeatEnd then first = @points[task.head].first_bytes
         when Optional then first = optional_first(task.child, task.exit, task.left)
         when RepeatRest
           facts = rest_facts(task.node + 1, task.min, task.max, task.unrolled)
@@ -746,59 +734,45 @@ module Naraku
           first = FirstBytes::ANYTHING
           sure = true
         end
-        @frame_tasks << task
-        @frame_nexts << nxt
-        @frame_firsts << first
-        @frame_sures << sure
-        @frame_forwards << forward
-        @frame_backs << back
-        @frame_term_backs << PURE
-        @frame_tasks.size - 1
+        @frames << Frame.new(task, nxt, first, sure, forward, back, PURE)
+        @frames.size - 1
       end
 
       #: (usize child, usize exit, u32 left) -> FirstBytes::byte_set
       def optional_first(child, exit, left)
-        value = @point_firsts[exit]
-        left.times { value = @own[child] | (value & @pass[child]) | @point_firsts[exit] }
+        value = @points[exit].first_bytes
+        left.times { value = @own[child] | (value & @pass[child]) | @points[exit].first_bytes }
         value
       end
 
       #: (usize frame, bool place) -> usize
       def new_point(frame, place)
-        point = @point_frames.size
-        @point_frames << frame
-        @point_firsts << @frame_firsts[frame]
-        @point_sures << @frame_sures[frame]
-        @point_places << place
-        @point_placed << false
-        @point_starts << 0
-        @point_throughs << point
-        @point_heads << false
-        @point_loops << 0
+        point = @points.size
+        @points << Point.new(frame, @frames[frame].first_bytes, @frames[frame].sure, place, false, 0, point, false, 0)
         point
       end
 
       #: (FirstBytes::byte_set first, bool place, usize loop) -> usize
       def new_head(first, place, loop)
         point = new_point(MATCH_FRAME, place)
-        @point_firsts[point] = first
-        @point_sures[point] = false
-        @point_heads[point] = true
-        @point_loops[point] = loop
+        @points[point].first_bytes = first
+        @points[point].sure = false
+        @points[point].head = true
+        @points[point].loop = loop
         point
       end
 
       #: (usize point) -> void
       def place(point)
-        @point_placed[point] = true
-        @point_starts[point] = @num_units
+        @points[point].placed = true
+        @points[point].start = @num_units
         @current = point
         @ops_in_block = 0
         @memo_insn = nil
-        return unless @point_places[point]
+        return unless @points[point].place
 
         @num_places += 1
-        return if @point_heads[point]
+        return if @points[point].head
 
         @memo_insn = @insns.size
         emit(:memo, Lowering::NO_MEMO, 0, 0)
@@ -807,13 +781,13 @@ module Naraku
       #: (usize point) -> usize
       def enter(point)
         place(point)
-        @point_frames[point]
+        @points[point].frame
       end
 
       #: (usize point) -> usize
       def through(point)
         found = point
-        found = @point_throughs[found] while @point_throughs[found] != found
+        found = @points[found].through while @points[found].through != found
         found
       end
 
@@ -825,14 +799,14 @@ module Naraku
         found = false
         current = frame
         loop do
-          known = @frame_term_backs[current]
+          known = @frames[current].term_back
           unless known == PURE
             found = known == BACKWARD
             break
           end
 
           path << current
-          task = @frame_tasks[current]
+          task = @frames[current].task
           ends = true
           term = PURE
           case task
@@ -845,12 +819,12 @@ module Naraku
             ends = !(task.unrolled && !max.nil? && max.zero?)
           end
           if ends
-            found = @frame_backs[current] || term == BACKWARD
+            found = @frames[current].back || term == BACKWARD
             break
           end
-          current = @frame_nexts[current]
+          current = @frames[current].nxt
         end
-        path.each { @frame_term_backs[it] = found ? BACKWARD : TERMINATED }
+        path.each { @frames[it].term_back = found ? BACKWARD : TERMINATED }
         found
       end
 
@@ -904,8 +878,8 @@ module Naraku
       def start_of(target)
         kind, index = target
         case kind
-        when :through then @point_starts[through(index)]
-        when :start then @point_starts[index]
+        when :through then @points[through(index)].start
+        when :start then @points[index].start
         else @stub_starts[index]
         end
       end
@@ -950,10 +924,10 @@ module Naraku
       #
       #: (usize frame) -> usize?
       def step(frame)
-        task = @frame_tasks[frame]
-        nxt = @frame_nexts[frame]
-        forward = @frame_forwards[frame]
-        back = @frame_backs[frame]
+        task = @frames[frame].task
+        nxt = @frames[frame].nxt
+        forward = @frames[frame].forward
+        back = @frames[frame].back
         case task
         when Build then build(task.node, nxt, forward, back)
         when ReadSet
@@ -1130,7 +1104,7 @@ module Naraku
         unless peek.nil?
           table = @ir.str(peek)
           @ops_in_block += 1
-          unless !terminator_back?(nxt) && FirstByteSets.table_bits(peek).allbits?(@frame_firsts[nxt])
+          unless !terminator_back?(nxt) && FirstByteSets.table_bits(peek).allbits?(@frames[nxt].first_bytes)
             flush_strs
             emit(:peek, table, 0, 0)
           end
@@ -1170,7 +1144,7 @@ module Naraku
           return nil
         end
 
-        join = new_point(nxt, !@frame_sures[nxt])
+        join = new_point(nxt, !@frames[nxt].sure)
         to_join = new_frame(Goto.new(join), MATCH_FRAME, forward, back)
         entries = ways.map { new_point(new_frame(it, to_join, forward, back), false) }
         split(entries, back)
@@ -1199,7 +1173,7 @@ module Naraku
           k = targets.size
           while k.positive?
             k -= 1
-            rest[k] = rest[k + 1] | @point_firsts[targets[k]]
+            rest[k] = rest[k + 1] | @points[targets[k]].first_bytes
           end
         end
         k = targets.size
@@ -1208,11 +1182,11 @@ module Naraku
           @pending << targets[k]
         end
         first = targets[0]
-        return loop_peek(targets, rest) if targets.size == 2 && @point_placed[first] && !@point_placed[targets[1]] &&
+        return loop_peek(targets, rest) if targets.size == 2 && @points[first].placed && !@points[targets[1]].placed &&
                                            memo_only?
 
         choose(targets, 0, rest)
-        if @point_placed[first]
+        if @points[first].placed
           jump(first)
           return nil
         end
@@ -1237,7 +1211,7 @@ module Naraku
         @num_units -= 1
         @memo_insn = nil
         table = nil #: usize?
-        table = Lowering.peek_table_in(@ir, @peek_tables, @point_firsts[targets[0]], rest[1]) unless rest.empty?
+        table = Lowering.peek_table_in(@ir, @peek_tables, @points[targets[0]].first_bytes, rest[1]) unless rest.empty?
         emit(:loop_peek, Lowering.peek_str_in(@ir, table), 0, Lowering::NO_MEMO)
         label_operand(2, [:through, targets[0]])
         @pending.pop
@@ -1255,7 +1229,7 @@ module Naraku
           target = [:stub, @stubs.size - 1]
         end
         table = nil #: usize?
-        table = Lowering.peek_table_in(@ir, @peek_tables, @point_firsts[targets[from]], rest[from + 1]) unless rest.empty?
+        table = Lowering.peek_table_in(@ir, @peek_tables, @points[targets[from]].first_bytes, rest[from + 1]) unless rest.empty?
         if table.nil?
           emit(:push, 0, 0, 0)
           label_operand(1, target)
@@ -1285,22 +1259,22 @@ module Naraku
       def goto(point)
         flush_strs
         if @ops_in_block.zero?
-          @point_throughs[@current] = point
+          @points[@current].through = point
           unless @memo_insn.nil?
             @insns.pop
             @num_units -= 1
             @num_places -= 1
             @memo_insn = nil
-            @point_places[point] = true unless @point_placed[point]
+            @points[point].place = true unless @points[point].placed
           end
         end
-        if @point_placed[point]
+        if @points[point].placed
           jump(point)
           return nil
         end
-        return enter(point) unless @point_heads[point]
+        return enter(point) unless @points[point].head
 
-        head = @loops[@point_loops[point]]
+        head = @loops[@points[point].loop]
         repeat = head.repeat
         return enter_repeat_head(point, head, repeat) unless repeat.nil?
 
@@ -1308,7 +1282,7 @@ module Naraku
         return enter_char_loop(point, head, char_set) unless char_set.nil?
         return enter_loop_head(point, head) if head.waiting
 
-        @loops[@point_loops[point]].waiting = true
+        @loops[@points[point].loop].waiting = true
         jump(point)
         enter(head.body)
       end
@@ -1344,7 +1318,7 @@ module Naraku
         when OPTIONALS
           count = 0 #: u32
           count = max unless max.nil?
-          exit_point = new_point(nxt, count.positive? && !@frame_sures[nxt])
+          exit_point = new_point(nxt, count.positive? && !@frames[nxt].sure)
           return goto(exit_point) if count.zero?
 
           optional(child, exit_point, greedy, count, forward, back)
@@ -1370,7 +1344,7 @@ module Naraku
         char_set = greedy && !back ? lone_set(child) : nil
         index = @loops.size
         @loops << Loop.new(0, exit_point, greedy, nil, char_set, back, false)
-        head = new_head(@own[child] | @point_firsts[exit_point], true, index)
+        head = new_head(@own[child] | @points[exit_point].first_bytes, true, index)
         body_frame = new_frame(Build.new(child), new_frame(Goto.new(head), MATCH_FRAME, forward, back), forward, back)
         @loops[index].body = new_point(body_frame, false)
         goto(head)
@@ -1385,11 +1359,11 @@ module Naraku
         incoming = 1 #: usize
         incoming += 1 if !max.nil? && max > min
         incoming += 1 if checks_empty
-        exit_point = new_point(nxt, incoming >= 2 && !@frame_sures[nxt])
+        exit_point = new_point(nxt, incoming >= 2 && !@frames[nxt].sure)
         index = @loops.size
         @loops << Loop.new(0, exit_point, greedy, repeat, nil, back, false)
         fixed = !max.nil? && max == min
-        head = new_head(@own[child] | @point_firsts[exit_point], !fixed, index)
+        head = new_head(@own[child] | @points[exit_point].first_bytes, !fixed, index)
         body_frame = new_frame(Build.new(child), new_frame(RepeatEnd.new(repeat, head), MATCH_FRAME, forward, back),
                                forward, back)
         @loops[index].body = new_point(body_frame, false)
@@ -1399,7 +1373,7 @@ module Naraku
       #: (usize head, Loop loop, usize char_set) -> usize
       def enter_char_loop(head, loop, char_set)
         place(head)
-        table = Lowering.peek_table_in(@ir, @peek_tables, @point_firsts[loop.body], @point_firsts[loop.exit])
+        table = Lowering.peek_table_in(@ir, @peek_tables, @points[loop.body].first_bytes, @points[loop.exit].first_bytes)
         emit(:loop_set, char_set, Lowering.peek_str_in(@ir, table), Lowering::NO_MEMO)
         enter(loop.exit)
       end
@@ -1409,8 +1383,8 @@ module Naraku
       #: (usize head, Loop loop) -> usize
       def enter_loop_head(head, loop)
         place(head)
-        body_first = @point_firsts[loop.body]
-        exit_first = @point_firsts[loop.exit]
+        body_first = @points[loop.body].first_bytes
+        exit_first = @points[loop.exit].first_bytes
         if loop.greedy
           table = nil #: usize?
           table = Lowering.peek_table_in(@ir, @peek_tables, body_first, exit_first) unless loop.backward
@@ -1440,8 +1414,8 @@ module Naraku
         flush_strs
         emit(:repeat_end, repeat, 0, 0)
         label_operand(2, [:start, head])
-        exit_point = @loops[@point_loops[head]].exit
-        return nil if @point_placed[exit_point]
+        exit_point = @loops[@points[head].loop].exit
+        return nil if @points[exit_point].placed
 
         enter(exit_point)
       end

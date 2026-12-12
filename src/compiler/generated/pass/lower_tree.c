@@ -429,22 +429,8 @@ void ink_tree_lowering_init(
   self->repeat_exits = ink_usize_array_new(compiler, arena);
   self->num_places = 0;
   self->prefilter = ink_prefilter_none();
-  self->frame_tasks = (ink_tree_lowering_task_array_t){NULL, 0, 0};
-  self->frame_nexts = (ink_usize_array_t){NULL, 0, 0};
-  self->frame_firsts = (ink_first_bytes_byte_set_array_t){NULL, 0, 0};
-  self->frame_sures = (ink_bool_array_t){NULL, 0, 0};
-  self->frame_forwards = (ink_bool_array_t){NULL, 0, 0};
-  self->frame_backs = (ink_bool_array_t){NULL, 0, 0};
-  self->frame_term_backs = (ink_u8_array_t){NULL, 0, 0};
-  self->point_frames = (ink_usize_array_t){NULL, 0, 0};
-  self->point_firsts = (ink_first_bytes_byte_set_array_t){NULL, 0, 0};
-  self->point_sures = (ink_bool_array_t){NULL, 0, 0};
-  self->point_places = (ink_bool_array_t){NULL, 0, 0};
-  self->point_placed = (ink_bool_array_t){NULL, 0, 0};
-  self->point_starts = (ink_usize_array_t){NULL, 0, 0};
-  self->point_throughs = (ink_usize_array_t){NULL, 0, 0};
-  self->point_heads = (ink_bool_array_t){NULL, 0, 0};
-  self->point_loops = (ink_usize_array_t){NULL, 0, 0};
+  self->frames = (ink_tree_lowering_frame_array_t){NULL, 0, 0};
+  self->points = (ink_tree_lowering_point_array_t){NULL, 0, 0};
   self->loops = (ink_tree_lowering_loop_array_t){NULL, 0, 0};
   self->pending = (ink_usize_array_t){NULL, 0, 0};
   self->current = 0;
@@ -544,18 +530,20 @@ void ink_tree_lowering_lower(
 ) {
   self->ir->num_captures = num_captures;
   ink_tree_lowering_analyze(compiler, arena, self);
-  ink_tree_lowering_task_array_push(
+  ink_tree_lowering_frame_array_push(
     compiler,
     arena,
-    &self->frame_tasks,
-    (ink_tree_lowering_task_t){.tag = INK_TREE_LOWERING_TASK_MATCH}
+    &self->frames,
+    (ink_tree_lowering_frame_t){
+      .task = (ink_tree_lowering_task_t){.tag = INK_TREE_LOWERING_TASK_MATCH},
+      .nxt = INK_TREE_LOWERING_MATCH_FRAME,
+      .first_bytes = INK_FIRST_BYTES_ANYTHING,
+      .sure = true,
+      .forward = true,
+      .back = false,
+      .term_back = INK_TREE_LOWERING_PURE,
+    }
   );
-  ink_usize_array_push(compiler, arena, &self->frame_nexts, INK_TREE_LOWERING_MATCH_FRAME);
-  ink_first_bytes_byte_set_array_push(compiler, arena, &self->frame_firsts, INK_FIRST_BYTES_ANYTHING);
-  ink_bool_array_push(compiler, arena, &self->frame_sures, true);
-  ink_bool_array_push(compiler, arena, &self->frame_forwards, true);
-  ink_bool_array_push(compiler, arena, &self->frame_backs, false);
-  ink_u8_array_push(compiler, arena, &self->frame_term_backs, INK_TREE_LOWERING_PURE);
   size_t new_frame = ink_tree_lowering_new_frame(
     compiler,
     arena,
@@ -572,7 +560,7 @@ void ink_tree_lowering_lower(
     size_t last = self->pending.items[self->pending.len - 1];
     self->pending.len--;
     size_t point = last;
-    if (self->point_placed.items[point]) {
+    if (self->points.items[point].placed) {
       continue;
     }
     size_t enter = ink_tree_lowering_enter(compiler, arena, self, point);
@@ -596,7 +584,7 @@ void ink_tree_lowering_lower(
   }
   for (size_t i = 0; i < self->repeat_exit_points.len; i++) {
     size_t item = self->repeat_exit_points.items[i];
-    ink_usize_array_push(compiler, arena, self->repeat_exits, self->point_starts.items[item]);
+    ink_usize_array_push(compiler, arena, self->repeat_exits, self->points.items[item].start);
   }
   ink_first_bytes_byte_set_t first_unit = (ink_first_bytes_byte_set_t){0};
   if (self->units) {
@@ -1629,8 +1617,8 @@ static size_t ink_tree_lowering_new_frame(
   bool forward,
   bool back
 ) {
-  ink_first_bytes_byte_set_t after = self->frame_firsts.items[nxt];
-  bool sure_after = self->frame_sures.items[nxt];
+  ink_first_bytes_byte_set_t after = self->frames.items[nxt].first_bytes;
+  bool sure_after = self->frames.items[nxt].sure;
   ink_first_bytes_byte_set_t first = (ink_first_bytes_byte_set_t){{0}};
   bool sure = false;
   switch (task.tag) {
@@ -1667,11 +1655,11 @@ static size_t ink_tree_lowering_new_frame(
       first = INK_FIRST_BYTES_ANYTHING;
       break;
     case INK_TREE_LOWERING_TASK_GOTO:
-      first = self->point_firsts.items[task.as.goto_.point];
-      sure = self->point_sures.items[task.as.goto_.point];
+      first = self->points.items[task.as.goto_.point].first_bytes;
+      sure = self->points.items[task.as.goto_.point].sure;
       break;
     case INK_TREE_LOWERING_TASK_REPEAT_END:
-      first = self->point_firsts.items[task.as.repeat_end.head];
+      first = self->points.items[task.as.repeat_end.head].first_bytes;
       break;
     case INK_TREE_LOWERING_TASK_OPTIONAL:
       first =
@@ -1696,24 +1684,31 @@ static size_t ink_tree_lowering_new_frame(
     default:
       break;
   }
-  ink_tree_lowering_task_array_push(compiler, arena, &self->frame_tasks, task);
-  ink_usize_array_push(compiler, arena, &self->frame_nexts, nxt);
-  ink_first_bytes_byte_set_array_push(compiler, arena, &self->frame_firsts, first);
-  ink_bool_array_push(compiler, arena, &self->frame_sures, sure);
-  ink_bool_array_push(compiler, arena, &self->frame_forwards, forward);
-  ink_bool_array_push(compiler, arena, &self->frame_backs, back);
-  ink_u8_array_push(compiler, arena, &self->frame_term_backs, INK_TREE_LOWERING_PURE);
-  INK_ASSERT(self->frame_tasks.len >= 1);
-  return self->frame_tasks.len - 1;
+  ink_tree_lowering_frame_array_push(
+    compiler,
+    arena,
+    &self->frames,
+    (ink_tree_lowering_frame_t){
+      .task = task,
+      .nxt = nxt,
+      .first_bytes = first,
+      .sure = sure,
+      .forward = forward,
+      .back = back,
+      .term_back = INK_TREE_LOWERING_PURE,
+    }
+  );
+  INK_ASSERT(self->frames.len >= 1);
+  return self->frames.len - 1;
 }
 
 static ink_first_bytes_byte_set_t
 ink_tree_lowering_optional_first(ink_tree_lowering_t* self, size_t child, size_t exit, uint32_t left) {
-  ink_first_bytes_byte_set_t value = self->point_firsts.items[exit];
+  ink_first_bytes_byte_set_t value = self->points.items[exit].first_bytes;
   for (size_t i = 0; i < left; i++) {
     value = ink_first_bytes_byte_set_or(
       ink_first_bytes_byte_set_or(self->own.items[child], ink_first_bytes_byte_set_and(value, self->pass.items[child])),
-      self->point_firsts.items[exit]
+      self->points.items[exit].first_bytes
     );
   }
   return value;
@@ -1726,16 +1721,23 @@ static size_t ink_tree_lowering_new_point(
   size_t frame,
   bool place
 ) {
-  size_t point = self->point_frames.len;
-  ink_usize_array_push(compiler, arena, &self->point_frames, frame);
-  ink_first_bytes_byte_set_array_push(compiler, arena, &self->point_firsts, self->frame_firsts.items[frame]);
-  ink_bool_array_push(compiler, arena, &self->point_sures, self->frame_sures.items[frame]);
-  ink_bool_array_push(compiler, arena, &self->point_places, place);
-  ink_bool_array_push(compiler, arena, &self->point_placed, false);
-  ink_usize_array_push(compiler, arena, &self->point_starts, 0);
-  ink_usize_array_push(compiler, arena, &self->point_throughs, point);
-  ink_bool_array_push(compiler, arena, &self->point_heads, false);
-  ink_usize_array_push(compiler, arena, &self->point_loops, 0);
+  size_t point = self->points.len;
+  ink_tree_lowering_point_array_push(
+    compiler,
+    arena,
+    &self->points,
+    (ink_tree_lowering_point_t){
+      .frame = frame,
+      .first_bytes = self->frames.items[frame].first_bytes,
+      .sure = self->frames.items[frame].sure,
+      .place = place,
+      .placed = false,
+      .start = 0,
+      .through = point,
+      .head = false,
+      .loop = 0,
+    }
+  );
   return point;
 }
 
@@ -1748,26 +1750,26 @@ static size_t ink_tree_lowering_new_head(
   size_t loop
 ) {
   size_t point = ink_tree_lowering_new_point(compiler, arena, self, INK_TREE_LOWERING_MATCH_FRAME, place);
-  self->point_firsts.items[point] = first;
-  self->point_sures.items[point] = false;
-  self->point_heads.items[point] = true;
-  self->point_loops.items[point] = loop;
+  self->points.items[point].first_bytes = first;
+  self->points.items[point].sure = false;
+  self->points.items[point].head = true;
+  self->points.items[point].loop = loop;
   return point;
 }
 
 static void
 ink_tree_lowering_place(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t point) {
-  self->point_placed.items[point] = true;
-  self->point_starts.items[point] = self->num_units;
+  self->points.items[point].placed = true;
+  self->points.items[point].start = self->num_units;
   self->current = point;
   self->ops_in_block = 0;
   self->memo_insn = SIZE_MAX;
-  if (!self->point_places.items[point]) {
+  if (!self->points.items[point].place) {
     return;
   }
   INK_ASSERT(self->num_places <= SIZE_MAX - 1);
   self->num_places += 1;
-  if (self->point_heads.items[point]) {
+  if (self->points.items[point].head) {
     return;
   }
   INK_ASSERT(self->insns->len != SIZE_MAX);
@@ -1778,13 +1780,13 @@ ink_tree_lowering_place(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_l
 static size_t
 ink_tree_lowering_enter(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t point) {
   ink_tree_lowering_place(compiler, arena, self, point);
-  return self->point_frames.items[point];
+  return self->points.items[point].frame;
 }
 
 static size_t ink_tree_lowering_through(ink_tree_lowering_t* self, size_t point) {
   size_t found = point;
-  while (self->point_throughs.items[found] != found) {
-    found = self->point_throughs.items[found];
+  while (self->points.items[found].through != found) {
+    found = self->points.items[found].through;
   }
   return found;
 }
@@ -1805,13 +1807,13 @@ static bool ink_tree_lowering_terminator_back(
   bool found = false;
   size_t current = frame;
   for (;;) {
-    uint8_t known = self->frame_term_backs.items[current];
+    uint8_t known = self->frames.items[current].term_back;
     if (known != INK_TREE_LOWERING_PURE) {
       found = known == INK_TREE_LOWERING_BACKWARD;
       break;
     }
     ink_usize_array_push(compiler, scratch, path, current);
-    ink_tree_lowering_task_t task = self->frame_tasks.items[current];
+    ink_tree_lowering_task_t task = self->frames.items[current].task;
     bool ends = true;
     uint8_t term = INK_TREE_LOWERING_PURE;
     switch (task.tag) {
@@ -1838,14 +1840,14 @@ static bool ink_tree_lowering_terminator_back(
         break;
     }
     if (ends) {
-      found = self->frame_backs.items[current] || term == INK_TREE_LOWERING_BACKWARD;
+      found = self->frames.items[current].back || term == INK_TREE_LOWERING_BACKWARD;
       break;
     }
-    current = self->frame_nexts.items[current];
+    current = self->frames.items[current].nxt;
   }
   for (size_t i = 0; i < path->len; i++) {
     size_t item = path->items[i];
-    self->frame_term_backs.items[item] = found ? INK_TREE_LOWERING_BACKWARD : INK_TREE_LOWERING_TERMINATED;
+    self->frames.items[item].term_back = found ? INK_TREE_LOWERING_BACKWARD : INK_TREE_LOWERING_TERMINATED;
   }
   returned = found;
   ink_arena_release(scratch, scratch_mark);
@@ -1946,9 +1948,9 @@ static size_t ink_tree_lowering_start_of(ink_tree_lowering_t* self, ink_tree_low
   size_t index = label.index;
   switch (kind) {
     case INK_TREE_LOWERING_LABEL_KIND_THROUGH:
-      return self->point_starts.items[ink_tree_lowering_through(self, index)];
+      return self->points.items[ink_tree_lowering_through(self, index)].start;
     case INK_TREE_LOWERING_LABEL_KIND_START:
-      return self->point_starts.items[index];
+      return self->points.items[index].start;
     default:
       return self->stub_starts.items[index];
   }
@@ -2039,10 +2041,10 @@ static void ink_tree_lowering_read_fold_str(
  */
 static size_t
 ink_tree_lowering_step(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t frame) {
-  ink_tree_lowering_task_t task = self->frame_tasks.items[frame];
-  size_t nxt = self->frame_nexts.items[frame];
-  bool forward = self->frame_forwards.items[frame];
-  bool back = self->frame_backs.items[frame];
+  ink_tree_lowering_task_t task = self->frames.items[frame].task;
+  size_t nxt = self->frames.items[frame].nxt;
+  bool forward = self->frames.items[frame].forward;
+  bool back = self->frames.items[frame].back;
   switch (task.tag) {
     case INK_TREE_LOWERING_TASK_BUILD:
       return ink_tree_lowering_build(compiler, arena, self, task.as.build.node, nxt, forward, back);
@@ -2645,7 +2647,7 @@ static size_t ink_tree_lowering_build_lookaround(
     self->ops_in_block += 1;
     bool terminator_back = ink_tree_lowering_terminator_back(compiler, arena, self, nxt);
     if (
-      !(!terminator_back && ink_first_bytes_byte_set_all_bits(ink_first_byte_sets_table_bits(peek), self->frame_firsts.items[nxt]))
+      !(!terminator_back && ink_first_bytes_byte_set_all_bits(ink_first_byte_sets_table_bits(peek), self->frames.items[nxt].first_bytes))
     ) {
       ink_tree_lowering_flush_strs(compiler, arena, self);
       INK_ASSERT(table <= UINT32_MAX);
@@ -2752,7 +2754,7 @@ static size_t ink_tree_lowering_push_ways(
     ink_tree_lowering_emit(compiler, arena, self, INK_LOWERING_OPCODE_FAIL, 0, 0, 0);
     return SIZE_MAX;
   }
-  size_t join = ink_tree_lowering_new_point(compiler, arena, self, nxt, !self->frame_sures.items[nxt]);
+  size_t join = ink_tree_lowering_new_point(compiler, arena, self, nxt, !self->frames.items[nxt].sure);
   size_t to_join = ink_tree_lowering_new_frame(
     compiler,
     arena,
@@ -2849,7 +2851,8 @@ static size_t ink_tree_lowering_split(
       INK_ASSERT(k >= 1);
       k -= 1;
       INK_ASSERT(k <= SIZE_MAX - 1);
-      rest->items[k] = ink_first_bytes_byte_set_or(rest->items[k + 1], self->point_firsts.items[targets->items[k]]);
+      rest->items[k] =
+        ink_first_bytes_byte_set_or(rest->items[k + 1], self->points.items[targets->items[k]].first_bytes);
     }
   }
   k = targets->len;
@@ -2860,7 +2863,7 @@ static size_t ink_tree_lowering_split(
   }
   size_t first = targets->items[0];
   if (
-    targets->len == 2 && self->point_placed.items[first] && !self->point_placed.items[targets->items[1]] &&
+    targets->len == 2 && self->points.items[first].placed && !self->points.items[targets->items[1]].placed &&
     ink_tree_lowering_memo_only(self)
   ) {
     size_t loop_peek = ink_tree_lowering_loop_peek(compiler, arena, self, targets, rest);
@@ -2869,7 +2872,7 @@ static size_t ink_tree_lowering_split(
     return value;
   }
   ink_tree_lowering_choose(compiler, arena, self, targets, 0, rest);
-  if (self->point_placed.items[first]) {
+  if (self->points.items[first].placed) {
     ink_tree_lowering_jump(compiler, arena, self, first);
     return SIZE_MAX;
   }
@@ -2910,7 +2913,7 @@ static size_t ink_tree_lowering_loop_peek(
       arena,
       self->ir,
       &self->peek_tables,
-      self->point_firsts.items[targets->items[0]],
+      self->points.items[targets->items[0]].first_bytes,
       rest->items[1]
     );
   }
@@ -2973,7 +2976,7 @@ static void ink_tree_lowering_choose(
       arena,
       self->ir,
       &self->peek_tables,
-      self->point_firsts.items[targets->items[from]],
+      self->points.items[targets->items[from]].first_bytes,
       rest->items[from + 1]
     );
   }
@@ -3017,7 +3020,7 @@ static size_t
 ink_tree_lowering_goto(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lowering_t* self, size_t point) {
   ink_tree_lowering_flush_strs(compiler, arena, self);
   if (self->ops_in_block == 0) {
-    self->point_throughs.items[self->current] = point;
+    self->points.items[self->current].through = point;
     if (self->memo_insn != SIZE_MAX) {
       INK_ASSERT(self->insns->len > 0);
       self->insns->len--;
@@ -3026,22 +3029,22 @@ ink_tree_lowering_goto(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lo
       INK_ASSERT(self->num_places >= 1);
       self->num_places -= 1;
       self->memo_insn = SIZE_MAX;
-      if (!self->point_placed.items[point]) {
-        self->point_places.items[point] = true;
+      if (!self->points.items[point].placed) {
+        self->points.items[point].place = true;
       }
     }
   }
-  if (self->point_placed.items[point]) {
+  if (self->points.items[point].placed) {
     ink_tree_lowering_jump(compiler, arena, self, point);
     return SIZE_MAX;
   }
-  if (!self->point_heads.items[point]) {
+  if (!self->points.items[point].head) {
     size_t enter = ink_tree_lowering_enter(compiler, arena, self, point);
     size_t value = enter;
     INK_ASSERT(value != SIZE_MAX);
     return value;
   }
-  ink_tree_lowering_loop_t head = self->loops.items[self->point_loops.items[point]];
+  ink_tree_lowering_loop_t head = self->loops.items[self->points.items[point].loop];
   size_t repeat = head.repeat;
   if (repeat != SIZE_MAX) {
     size_t enter_repeat_head = ink_tree_lowering_enter_repeat_head(compiler, arena, self, point, &head, repeat);
@@ -3062,7 +3065,7 @@ ink_tree_lowering_goto(ink_compiler_t* compiler, ink_arena_t* arena, ink_tree_lo
     INK_ASSERT(value_4 != SIZE_MAX);
     return value_4;
   }
-  self->loops.items[self->point_loops.items[point]].waiting = true;
+  self->loops.items[self->points.items[point].loop].waiting = true;
   ink_tree_lowering_jump(compiler, arena, self, point);
   size_t enter_2 = ink_tree_lowering_enter(compiler, arena, self, head.body);
   size_t value_5 = enter_2;
@@ -3160,7 +3163,7 @@ static size_t ink_tree_lowering_repeat_rest(
         count = (uint32_t)max;
       }
       size_t exit_point =
-        ink_tree_lowering_new_point(compiler, arena, self, nxt, count > 0 && !self->frame_sures.items[nxt]);
+        ink_tree_lowering_new_point(compiler, arena, self, nxt, count > 0 && !self->frames.items[nxt].sure);
       if (count == 0) {
         return ink_tree_lowering_goto(compiler, arena, self, exit_point);
       }
@@ -3272,7 +3275,7 @@ static size_t ink_tree_lowering_uncounted_loop(
     compiler,
     arena,
     self,
-    ink_first_bytes_byte_set_or(self->own.items[child], self->point_firsts.items[exit_point]),
+    ink_first_bytes_byte_set_or(self->own.items[child], self->points.items[exit_point].first_bytes),
     true,
     index
   );
@@ -3328,7 +3331,7 @@ static size_t ink_tree_lowering_counted_repeat(
     incoming += 1;
   }
   size_t exit_point =
-    ink_tree_lowering_new_point(compiler, arena, self, nxt, incoming >= 2 && !self->frame_sures.items[nxt]);
+    ink_tree_lowering_new_point(compiler, arena, self, nxt, incoming >= 2 && !self->frames.items[nxt].sure);
   size_t index = self->loops.len;
   INK_ASSERT(repeat != SIZE_MAX);
   ink_tree_lowering_loop_array_push(
@@ -3350,7 +3353,7 @@ static size_t ink_tree_lowering_counted_repeat(
     compiler,
     arena,
     self,
-    ink_first_bytes_byte_set_or(self->own.items[child], self->point_firsts.items[exit_point]),
+    ink_first_bytes_byte_set_or(self->own.items[child], self->points.items[exit_point].first_bytes),
     !fixed,
     index
   );
@@ -3395,8 +3398,8 @@ static size_t ink_tree_lowering_enter_char_loop(
     arena,
     self->ir,
     &self->peek_tables,
-    self->point_firsts.items[loop->body],
-    self->point_firsts.items[loop->exit]
+    self->points.items[loop->body].first_bytes,
+    self->points.items[loop->exit].first_bytes
   );
   INK_ASSERT(char_set <= UINT32_MAX);
   size_t peek_str_in = ink_lowering_peek_str_in(compiler, arena, self->ir, table);
@@ -3425,8 +3428,8 @@ static size_t ink_tree_lowering_enter_loop_head(
   const ink_tree_lowering_loop_t* loop
 ) {
   ink_tree_lowering_place(compiler, arena, self, head);
-  ink_first_bytes_byte_set_t body_first = self->point_firsts.items[loop->body];
-  ink_first_bytes_byte_set_t exit_first = self->point_firsts.items[loop->exit];
+  ink_first_bytes_byte_set_t body_first = self->points.items[loop->body].first_bytes;
+  ink_first_bytes_byte_set_t exit_first = self->points.items[loop->exit].first_bytes;
   if (loop->greedy) {
     size_t table = SIZE_MAX;
     if (!loop->backward) {
@@ -3514,8 +3517,8 @@ static size_t ink_tree_lowering_repeat_end(
     2,
     (ink_tree_lowering_label_t){.kind = INK_TREE_LOWERING_LABEL_KIND_START, .index = head}
   );
-  size_t exit_point = self->loops.items[self->point_loops.items[head]].exit;
-  if (self->point_placed.items[exit_point]) {
+  size_t exit_point = self->loops.items[self->points.items[head].loop].exit;
+  if (self->points.items[exit_point].placed) {
     return SIZE_MAX;
   }
   size_t enter = ink_tree_lowering_enter(compiler, arena, self, exit_point);
