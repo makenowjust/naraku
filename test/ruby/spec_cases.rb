@@ -4,7 +4,7 @@ module SpecCases
   SPEC_DIR = File.expand_path('../../docs/ja/spec', __dir__)
 
   Case = Data.define(:name, :file, :asserts)
-  Assert = Data.define(:line, :pattern, :flags, :string, :encoding, :string_encoding, :pos, :all, :result)
+  Assert = Data.define(:line, :pattern, :flags, :string, :encoding, :string_encoding, :pos, :all, :result, :onigmo)
 
   OPTIONS = %w[enc string_enc].freeze
 
@@ -14,7 +14,7 @@ module SpecCases
     (?:\s*\((?<options>(?:enc|string_enc)=[^)]+)\))?
     (?:\s*at\s+(?<pos>\d+))?
     \s*=>\s*(?<result>.*?)
-    (?:\s*\(onigmo=.*\))?\s*\z
+    (?:\s*\(onigmo=(?<onigmo>.*)\))?\s*\z
   }x
 
   def self.all
@@ -51,7 +51,8 @@ module SpecCases
       string_encoding: options['string_enc'] || options.fetch('enc', 'UTF-8'),
       pos: (m[:pos] || '0').to_i,
       all: result.first == :matches,
-      result:
+      result:,
+      onigmo: m[:onigmo]
     )
   end
 
